@@ -63,15 +63,39 @@ MESA_INCLUDES = -I. -I.. -I../../include
 #		fxglidew.o fxpipeline.o fxrender.o fxsanity.o fxsetup.o \
 #		fxtexman.o fxtrifuncs.o fxvsetup.o
 
-     TDFXSRCS = tdfx_xmesa.c tdfx_context.c tdfx_screen.c tdfx_lock.c \
-		tdfx_wrapper.c tdfx_dd.c tdfx_state.c tdfx_span.c \
-		tdfx_vb.c tdfx_tris.c tdfx_render.c \
-		tdfx_pipeline.c tdfx_fastpath.c tdfx_g3ext.c
+     TDFXSRCS = tdfx_context.c \
+		tdfx_dd.c \
+		tdfx_fastpath.c \
+		tdfx_g3ext.c \
+		tdfx_lock.c \
+		tdfx_pipeline.c \
+		tdfx_render.c \
+		tdfx_screen.c \
+		tdfx_span.c \
+		tdfx_state.c \
+		tdfx_tex.c \
+		tdfx_texman.c \
+		tdfx_tris.c \
+		tdfx_vb.c \
+		tdfx_wrapper.c \
+		tdfx_xmesa.c
 
-     TDFXOBJS = tdfx_xmesa.o tdfx_context.o tdfx_screen.o tdfx_lock.o \
-		tdfx_wrapper.o tdfx_dd.o tdfx_state.o tdfx_span.o \
-		tdfx_vb.o tdfx_tris.o tdfx_render.o \
-		tdfx_pipeline.o tdfx_fastpath.o tdfx_g3ext.o
+     TDFXOBJS = tdfx_context.o \
+		tdfx_dd.o \
+		tdfx_fastpath.o \
+		tdfx_g3ext.o \
+		tdfx_lock.o \
+		tdfx_pipeline.o \
+		tdfx_render.o \
+		tdfx_screen.o \
+		tdfx_span.o \
+		tdfx_state.o \
+		tdfx_tex.o \
+		tdfx_texman.o \
+		tdfx_tris.o \
+		tdfx_vb.o \
+		tdfx_wrapper.o \
+		tdfx_xmesa.o
 
      MESASRCS = ../../aatriangle.c \
 		../../accum.c \

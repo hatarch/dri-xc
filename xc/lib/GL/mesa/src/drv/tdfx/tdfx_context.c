@@ -108,7 +108,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 			     mesaVis->StencilBits &&
 			     mesaVis->DepthBits == 24 );
 
-
    fxMesa->screen_width = fxScreen->width;
    fxMesa->screen_height = fxScreen->height;
 

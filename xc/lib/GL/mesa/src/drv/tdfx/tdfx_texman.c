@@ -44,24 +44,58 @@
 /* fxtexman.c - 3Dfx VooDoo texture memory functions */
 
 
-#include "fxdrv.h"
-#include "fxtexman.h"
-#include "fxddtex.h"
+#include "tdfx_context.h"
+#include "tdfx_tex.h"
+#include "tdfx_texman.h"
 
 
 #define BAD_ADDRESS ((FxU32) -1)
 
 
 /*
+ * Allocate and initialize a new MemRange struct.
+ * Try to allocate it from the pool of free MemRange nodes rather than malloc.
+ */
+static tdfxMemRange *
+NewRangeNode(tdfxContextPtr fxMesa, FxU32 start, FxU32 end)
+{
+    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+    struct tdfxSharedState *shared = (struct tdfxSharedState *) mesaShared->DriverData;
+    tdfxMemRange *result;
+
+    _glthread_LOCK_MUTEX(mesaShared->Mutex);
+    if (shared && shared->tmPool) {
+        result = shared->tmPool;
+        shared->tmPool = shared->tmPool->next;
+    }
+    else {
+        result = MALLOC(sizeof(tdfxMemRange));
+
+    }
+    _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
+
+    if (!result) {
+        /*fprintf(stderr, "fxDriver: out of memory!\n");*/
+        return NULL;
+    }
+
+    result->startAddr = start;
+    result->endAddr = end;
+    result->next = NULL;
+
+    return result;
+}
+
+/*
  * Initialize texture memory.
  * We take care of one or both TMU's here.
  */
 void
-fxTMInit(fxMesaContext fxMesa)
+tdfxTMInit(tdfxContextPtr fxMesa)
 {
     if (!fxMesa->glCtx->Shared->DriverData) {
         const char *extensions;
-        struct TdfxSharedState *shared = CALLOC_STRUCT(TdfxSharedState);
+        struct tdfxSharedState *shared = CALLOC_STRUCT(tdfxSharedState);
         if (!shared)
            return;
 
@@ -94,7 +128,7 @@ fxTMInit(fxMesaContext fxMesa)
 
         shared->tmPool = NULL;
         fxMesa->glCtx->Shared->DriverData = shared;
-        /*printf("Texture memory init UMA: %d\n", shared->umaTexMemory);*/
+        printf("Texture memory init UMA: %d\n", shared->umaTexMemory);
     }
 }
 
@@ -103,17 +137,17 @@ fxTMInit(fxMesaContext fxMesa)
  * Clean-up texture memory before destroying context.
  */
 void
-fxTMClose(fxMesaContext fxMesa)
+tdfxTMClose(tdfxContextPtr fxMesa)
 {
     if (fxMesa->glCtx->Shared->RefCount == 1) {
         /* refcount will soon go to zero, free our 3dfx stuff */
-        struct TdfxSharedState *shared = (struct TdfxSharedState *) fxMesa->glCtx->Shared->DriverData;
+        struct tdfxSharedState *shared = (struct tdfxSharedState *) fxMesa->glCtx->Shared->DriverData;
 
         const int numTMUs = fxMesa->haveTwoTMUs ? 2 : 1;
         int tmu;
-        MemRange *tmp, *next;
+        tdfxMemRange *tmp, *next;
 
-        /* Deallocate the pool of free MemRange nodes */
+        /* Deallocate the pool of free tdfxMemRange nodes */
         tmp = shared->tmPool;
         while (tmp) {
             next = tmp->next;
@@ -121,7 +155,7 @@ fxTMClose(fxMesaContext fxMesa)
             tmp = next;
         }
 
-        /* Delete the texture memory block MemRange nodes */
+        /* Delete the texture memory block tdfxMemRange nodes */
         for (tmu = 0; tmu < numTMUs; tmu++) {
             tmp = shared->tmFree[tmu];
             while (tmp) {
@@ -148,9 +182,9 @@ fubar(void)
  * Sanity Check
  */
 static void
-sanity(fxMesaContext fxMesa)
+sanity(tdfxContextPtr fxMesa)
 {
-    MemRange *tmp, *prev, *pos;
+    tdfxMemRange *tmp, *prev, *pos;
 
     prev = 0;
     tmp = fxMesa->tmFree[0];
@@ -194,49 +228,15 @@ sanity(fxMesaContext fxMesa)
 #endif
 
 
-/*
- * Allocate and initialize a new MemRange struct.
- * Try to allocate it from the pool of free MemRange nodes rather than malloc.
- */
-static MemRange *
-NewRangeNode(fxMesaContext fxMesa, FxU32 start, FxU32 end)
-{
-    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
-    struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
-    MemRange *result;
-
-    _glthread_LOCK_MUTEX(mesaShared->Mutex);
-    if (shared && shared->tmPool) {
-        result = shared->tmPool;
-        shared->tmPool = shared->tmPool->next;
-    }
-    else {
-        result = MALLOC(sizeof(MemRange));
-
-    }
-    _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
-
-    if (!result) {
-        /*fprintf(stderr, "fxDriver: out of memory!\n");*/
-        return NULL;
-    }
-
-    result->startAddr = start;
-    result->endAddr = end;
-    result->next = NULL;
-
-    return result;
-}
-
 
 /*
- * Delete a MemRange struct.
- * We keep a linked list of free/available MemRange structs to
+ * Delete a tdfxMemRange struct.
+ * We keep a linked list of free/available tdfxMemRange structs to
  * avoid extra malloc/free calls.
  */
 #if 0
 static void
-DeleteRangeNode_NoLock(struct TdfxSharedState *shared, MemRange *range)
+DeleteRangeNode_NoLock(struct TdfxSharedState *shared, tdfxMemRange *range)
 {
     /* insert at head of list */
     range->next = shared->tmPool;
@@ -255,7 +255,7 @@ DeleteRangeNode_NoLock(struct TdfxSharedState *shared, MemRange *range)
  * determins the texture to throw out.
  */
 static struct gl_texture_object *
-FindOldestObject(fxMesaContext fxMesa, FxU32 tmu)
+FindOldestObject(tdfxContextPtr fxMesa, FxU32 tmu)
 {
     const GLuint bindnumber = fxMesa->texBindNumber;
     struct gl_texture_object *oldestObj, *obj, *lowestPriorityObj;
@@ -269,11 +269,11 @@ FindOldestObject(fxMesaContext fxMesa, FxU32 tmu)
     lowestPriorityObj = NULL;
 
     for (obj = fxMesa->glCtx->Shared->TexObjectList; obj; obj = obj->Next) {
-        tfxTexInfo *info = fxTMGetTexInfo(obj);
+        tdfxTexInfo *info = TDFX_TEXTURE_DATA(obj);
 
         if (info && info->isInTM &&
-            ((info->whichTMU == tmu) || (info->whichTMU == FX_TMU_BOTH) ||
-             (info->whichTMU == FX_TMU_SPLIT))) {
+            ((info->whichTMU == tmu) || (info->whichTMU == TDFX_TMU_BOTH) ||
+             (info->whichTMU == TDFX_TMU_SPLIT))) {
             GLuint age, lasttime;
 
             lasttime = info->lastTimeUsed;
@@ -318,16 +318,16 @@ FindOldestObject(fxMesaContext fxMesa, FxU32 tmu)
  * <size> is the texture size in bytes.
  */
 static FxU32
-FindStartAddr(fxMesaContext fxMesa, FxU32 tmu, FxU32 size)
+FindStartAddr(tdfxContextPtr fxMesa, FxU32 tmu, FxU32 size)
 {
     struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
-    struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
-    MemRange *prev, *block;
+    struct tdfxSharedState *shared = (struct tdfxSharedState *) mesaShared->DriverData;
+    tdfxMemRange *prev, *block;
     FxU32 result;
     struct gl_texture_object *obj;
 
     if (shared->umaTexMemory) {
-        assert(tmu == FX_TMU0);
+        assert(tmu == TDFX_TMU0);
     }
 
     _glthread_LOCK_MUTEX(mesaShared->Mutex);
@@ -363,7 +363,7 @@ FindStartAddr(fxMesaContext fxMesa, FxU32 tmu, FxU32 size)
             _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
             return BAD_ADDRESS;
         }
-        fxTMMoveOutTM_NoLock(fxMesa, obj);
+        tdfxTMMoveOutTM_NoLock(fxMesa, obj);
         fxMesa->stats.texSwaps++;
     }
 
@@ -374,17 +374,17 @@ FindStartAddr(fxMesaContext fxMesa, FxU32 tmu, FxU32 size)
 
 
 /*
- * Remove the given MemRange node from hardware texture memory.
+ * Remove the given tdfxMemRange node from hardware texture memory.
  */
 static void
-RemoveRange_NoLock(fxMesaContext fxMesa, FxU32 tmu, MemRange *range)
+RemoveRange_NoLock(tdfxContextPtr fxMesa, FxU32 tmu, tdfxMemRange *range)
 {
     struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
-    struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
-    MemRange *block, *prev;
+    struct tdfxSharedState *shared = (struct tdfxSharedState *) mesaShared->DriverData;
+    tdfxMemRange *block, *prev;
 
     if (shared->umaTexMemory) {
-       assert(tmu == FX_TMU0);
+       assert(tmu == TDFX_TMU0);
     }
 
     if (!range)
@@ -396,7 +396,7 @@ RemoveRange_NoLock(fxMesaContext fxMesa, FxU32 tmu, MemRange *range)
     }
     shared->freeTexMem[tmu] += range->endAddr - range->startAddr;
 
-    /* find position in linked list to insert this MemRange node */
+    /* find position in linked list to insert this tdfxMemRange node */
     prev = NULL;
     block = shared->tmFree[tmu];
     while (block) {
@@ -437,7 +437,7 @@ RemoveRange_NoLock(fxMesaContext fxMesa, FxU32 tmu, MemRange *range)
 
 
 static void
-RemoveRange(fxMesaContext fxMesa, FxU32 tmu, MemRange *range)
+RemoveRange(tdfxContextPtr fxMesa, FxU32 tmu, tdfxMemRange *range)
 {
     struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
     _glthread_LOCK_MUTEX(mesaShared->Mutex);
@@ -451,19 +451,20 @@ RemoveRange(fxMesaContext fxMesa, FxU32 tmu, MemRange *range)
  * <tmu> is the texture unit
  * <texmemsize> is the number of bytes to allocate
  */
-static MemRange *
-AllocTexMem(fxMesaContext fxMesa, FxU32 tmu, FxU32 texmemsize)
+static tdfxMemRange *
+AllocTexMem(tdfxContextPtr fxMesa, FxU32 tmu, FxU32 texmemsize)
 {
     FxU32 startAddr = FindStartAddr(fxMesa, tmu, texmemsize);
     if (startAddr == BAD_ADDRESS) {
         return NULL;
     }
     else {
-        MemRange *range;
+        tdfxMemRange *range;
         range = NewRangeNode(fxMesa, startAddr, startAddr + texmemsize);
         return range;
     }
 }
+
 
 
 /*
@@ -472,9 +473,9 @@ AllocTexMem(fxMesaContext fxMesa, FxU32 tmu, FxU32 texmemsize)
  * Called by fxTMMoveInTM_NoLock() and fxTMRestoreTextures().
  */
 static void
-DownloadTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
+DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
 {
-    tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+    tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
     int i, l;
     FxU32 targetTMU;
 
@@ -484,8 +485,8 @@ DownloadTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
     targetTMU = ti->whichTMU;
 
     switch (targetTMU) {
-    case FX_TMU0:
-    case FX_TMU1:
+    case TDFX_TMU0:
+    case TDFX_TMU1:
         if (ti->tm[targetTMU]) {
             for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
                  i <= FX_smallLodValue(ti->info); i++, l++)
@@ -499,12 +500,12 @@ DownloadTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
                                                    ti->mipmapLevel[l].data);
         }
         break;
-    case FX_TMU_SPLIT:
-        if (ti->tm[FX_TMU0] && ti->tm[FX_TMU1]) {
+    case TDFX_TMU_SPLIT:
+        if (ti->tm[TDFX_TMU0] && ti->tm[TDFX_TMU1]) {
             for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
                  i <= FX_smallLodValue(ti->info); i++, l++) {
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
-                                                  ti->tm[FX_TMU0]->startAddr,
+                                                  ti->tm[TDFX_TMU0]->startAddr,
                                                   FX_valueToLod(i),
                                                   FX_largeLodLog2(ti->info),
                                                   FX_aspectRatioLog2(ti->info),
@@ -513,7 +514,7 @@ DownloadTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
                                                   ti->mipmapLevel[l].data);
 
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU1,
-                                                  ti->tm[FX_TMU1]->startAddr,
+                                                  ti->tm[TDFX_TMU1]->startAddr,
                                                   FX_valueToLod(i),
                                                   FX_largeLodLog2(ti->info),
                                                   FX_aspectRatioLog2(ti->info),
@@ -523,12 +524,12 @@ DownloadTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
             }
         }
         break;
-    case FX_TMU_BOTH:
-        if (ti->tm[FX_TMU0] && ti->tm[FX_TMU1]) {
+    case TDFX_TMU_BOTH:
+        if (ti->tm[TDFX_TMU0] && ti->tm[TDFX_TMU1]) {
             for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
                  i <= FX_smallLodValue(ti->info); i++, l++) {
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
-                                                  ti->tm[FX_TMU0]->startAddr,
+                                                  ti->tm[TDFX_TMU0]->startAddr,
                                                   FX_valueToLod(i),
                                                   FX_largeLodLog2(ti->info),
                                                   FX_aspectRatioLog2(ti->info),
@@ -537,7 +538,7 @@ DownloadTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
                                                   ti->mipmapLevel[l].data);
 
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU1,
-                                                  ti->tm[FX_TMU1]->startAddr,
+                                                  ti->tm[TDFX_TMU1]->startAddr,
                                                   FX_valueToLod(i),
                                                   FX_largeLodLog2(ti->info),
                                                   FX_aspectRatioLog2(ti->info),
@@ -562,10 +563,10 @@ DownloadTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
  * download (copy) it into that space.
  */
 void
-fxTMMoveInTMLocked( fxMesaContext fxMesa, struct gl_texture_object *tObj,
-                    FxU32 targetTMU )
+tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
+                       FxU32 targetTMU )
 {
-    tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+    tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
     FxU32 texmemsize;
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
@@ -583,13 +584,13 @@ fxTMMoveInTMLocked( fxMesaContext fxMesa, struct gl_texture_object *tObj,
     if (ti->isInTM) {
         if (ti->whichTMU == targetTMU)
             return;
-        if (targetTMU == FX_TMU_SPLIT || ti->whichTMU == FX_TMU_SPLIT) {
-            fxTMMoveOutTM_NoLock(fxMesa, tObj);
+        if (targetTMU == TDFX_TMU_SPLIT || ti->whichTMU == TDFX_TMU_SPLIT) {
+            tdfxTMMoveOutTM_NoLock(fxMesa, tObj);
         }
         else {
-            if (ti->whichTMU == FX_TMU_BOTH)
+            if (ti->whichTMU == TDFX_TMU_BOTH)
                 return;
-            targetTMU = FX_TMU_BOTH;
+            targetTMU = TDFX_TMU_BOTH;
         }
     }
 
@@ -602,35 +603,35 @@ fxTMMoveInTMLocked( fxMesaContext fxMesa, struct gl_texture_object *tObj,
     ti->whichTMU = targetTMU;
 
     switch (targetTMU) {
-    case FX_TMU0:
-    case FX_TMU1:
+    case TDFX_TMU0:
+    case TDFX_TMU1:
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
         ti->tm[targetTMU] = AllocTexMem(fxMesa, targetTMU, texmemsize);
         DownloadTexture(fxMesa, tObj);
         break;
-    case FX_TMU_SPLIT:
+    case TDFX_TMU_SPLIT:
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_ODD,
                                                        &(ti->info));
-        ti->tm[FX_TMU0] = AllocTexMem(fxMesa, FX_TMU0, texmemsize);
-        if (ti->tm[FX_TMU0])
+        ti->tm[TDFX_TMU0] = AllocTexMem(fxMesa, TDFX_TMU0, texmemsize);
+        if (ti->tm[TDFX_TMU0])
            fxMesa->stats.memTexUpload += texmemsize;
 
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_EVEN,
                                                        &(ti->info));
-        ti->tm[FX_TMU1] = AllocTexMem(fxMesa, FX_TMU1, texmemsize);
+        ti->tm[TDFX_TMU1] = AllocTexMem(fxMesa, TDFX_TMU1, texmemsize);
         DownloadTexture(fxMesa, tObj);
         break;
-    case FX_TMU_BOTH:
+    case TDFX_TMU_BOTH:
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
-        ti->tm[FX_TMU0] = AllocTexMem(fxMesa, FX_TMU0, texmemsize);
-        if (ti->tm[FX_TMU0])
+        ti->tm[TDFX_TMU0] = AllocTexMem(fxMesa, TDFX_TMU0, texmemsize);
+        if (ti->tm[TDFX_TMU0])
            fxMesa->stats.memTexUpload += texmemsize;
 
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
-        ti->tm[FX_TMU1] = AllocTexMem(fxMesa, FX_TMU1, texmemsize);
+        ti->tm[TDFX_TMU1] = AllocTexMem(fxMesa, TDFX_TMU1, texmemsize);
         DownloadTexture(fxMesa, tObj);
         break;
     default:
@@ -646,11 +647,11 @@ fxTMMoveInTMLocked( fxMesaContext fxMesa, struct gl_texture_object *tObj,
 }
 
 void
-fxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
-                      GLint level)
+tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
+                        GLint level)
 {
-    fxMesaContext fxMesa = FX_CONTEXT(ctx);
-    tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+    tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
     GrLOD_t lodlevel;
     FxU32 tmu;
 
@@ -660,10 +661,10 @@ fxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     }
 
     tmu = ti->whichTMU;
-    fxTMMoveInTM(fxMesa, tObj, tmu);
+    tdfxTMMoveInTM(fxMesa, tObj, tmu);
 
-    fxTexGetInfo(ctx, ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
-                 &lodlevel, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+    tdfxTexGetInfo(ctx, ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
+                   &lodlevel, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 
 #ifdef FX_GLIDE3
     lodlevel -= level;
@@ -671,8 +672,8 @@ fxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     lodlevel += level;
 #endif
     switch (tmu) {
-    case FX_TMU0:
-    case FX_TMU1:
+    case TDFX_TMU0:
+    case TDFX_TMU1:
         FX_grTexDownloadMipMapLevel(fxMesa, tmu,
                                     ti->tm[tmu]->startAddr,
                                     FX_valueToLod(FX_lodToValue(lodlevel)),
@@ -682,7 +683,7 @@ fxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
                                     GR_MIPMAPLEVELMASK_BOTH,
                                     ti->mipmapLevel[level].data);
         break;
-    case FX_TMU_SPLIT:
+    case TDFX_TMU_SPLIT:
         FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU0,
                                     ti->tm[GR_TMU0]->startAddr,
                                     FX_valueToLod(FX_lodToValue(lodlevel)),
@@ -701,7 +702,7 @@ fxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
                                     GR_MIPMAPLEVELMASK_EVEN,
                                     ti->mipmapLevel[level].data);
         break;
-    case FX_TMU_BOTH:
+    case TDFX_TMU_BOTH:
         FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU0,
                                     ti->tm[GR_TMU0]->startAddr,
                                     FX_valueToLod(FX_lodToValue(lodlevel)),
@@ -738,8 +739,8 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
                          struct gl_texture_object *tObj,
                          GLint level, GLint yoffset, GLint height)
 {
-    fxMesaContext fxMesa = FX_CONTEXT(ctx);
-    tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+    tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
     GrLOD_t lodlevel;
     unsigned short *data;
     GLint tmu;
@@ -750,18 +751,18 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
     }
 
     tmu = (int) ti->whichTMU;
-    fxTMMoveInTM(fxMesa, tObj, tmu);
+    tdfxTMMoveInTM(fxMesa, tObj, tmu);
 
-    fxTexGetInfo(ctx, ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
-                 &lodlevel, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+    td fxTexGetInfo(ctx, ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
+                    &lodlevel, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 
     data = ti->mipmapLevel[level].data +
         yoffset * ti->mipmapLevel[level].width *
         ti->mipmapLevel[level].texelSize;
 
     switch (tmu) {
-    case FX_TMU0:
-    case FX_TMU1:
+    case TDFX_TMU0:
+    case TDFX_TMU1:
         FX_grTexDownloadMipMapLevelPartial(fxMesa, tmu,
                                            ti->tm[tmu]->startAddr,
                                            FX_valueToLod(FX_lodToValue
@@ -772,9 +773,9 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
                                            GR_MIPMAPLEVELMASK_BOTH, data,
                                            yoffset, yoffset + height - 1);
         break;
-    case FX_TMU_SPLIT:
+    case TDFX_TMU_SPLIT:
         FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU0,
-                                           ti->tm[FX_TMU0]->startAddr,
+                                           ti->tm[TDFX_TMU0]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
                                            FX_largeLodLog2(ti->info),
@@ -784,7 +785,7 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
                                            yoffset, yoffset + height - 1);
 
         FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU1,
-                                           ti->tm[FX_TMU1]->startAddr,
+                                           ti->tm[TDFX_TMU1]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
                                            FX_largeLodLog2(ti->info),
@@ -793,9 +794,9 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
                                            GR_MIPMAPLEVELMASK_EVEN, data,
                                            yoffset, yoffset + height - 1);
         break;
-    case FX_TMU_BOTH:
+    case TDFX_TMU_BOTH:
         FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU0,
-                                           ti->tm[FX_TMU0]->startAddr,
+                                           ti->tm[TDFX_TMU0]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
                                            FX_largeLodLog2(ti->info),
@@ -805,7 +806,7 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
                                            yoffset, yoffset + height - 1);
 
         FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU1,
-                                           ti->tm[FX_TMU1]->startAddr,
+                                           ti->tm[TDFX_TMU1]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
                                            FX_largeLodLog2(ti->info),
@@ -829,11 +830,11 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
  * This deallocates the texture's memory space.
  */
 void
-fxTMMoveOutTMLocked( fxMesaContext fxMesa, struct gl_texture_object *tObj )
+tdfxTMMoveOutTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj )
 {
     struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
-    struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
-    tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+    struct tdfxSharedState *shared = (struct tdfxSharedState *) mesaShared->DriverData;
+    tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxTMMoveOutTM(%x (%d))\n",
@@ -844,15 +845,15 @@ fxTMMoveOutTMLocked( fxMesaContext fxMesa, struct gl_texture_object *tObj )
         return;
 
     switch (ti->whichTMU) {
-    case FX_TMU0:
-    case FX_TMU1:
+    case TDFX_TMU0:
+    case TDFX_TMU1:
         RemoveRange_NoLock(fxMesa, ti->whichTMU, ti->tm[ti->whichTMU]);
         break;
-    case FX_TMU_SPLIT:
-    case FX_TMU_BOTH:
+    case TDFX_TMU_SPLIT:
+    case TDFX_TMU_BOTH:
         assert(!shared->umaTexMemory);
-        RemoveRange_NoLock(fxMesa, FX_TMU0, ti->tm[FX_TMU0]);
-        RemoveRange_NoLock(fxMesa, FX_TMU1, ti->tm[FX_TMU1]);
+        RemoveRange_NoLock(fxMesa, TDFX_TMU0, ti->tm[TDFX_TMU0]);
+        RemoveRange_NoLock(fxMesa, TDFX_TMU1, ti->tm[TDFX_TMU1]);
         break;
     default:
         fprintf(stderr, "fx Driver: internal error in fxTMMoveOutTM()\n");
@@ -860,19 +861,19 @@ fxTMMoveOutTMLocked( fxMesaContext fxMesa, struct gl_texture_object *tObj )
     }
 
     ti->isInTM = GL_FALSE;
-    ti->whichTMU = FX_TMU_NONE;
+    ti->whichTMU = TDFX_TMU_NONE;
 }
 
 /*
  * Called via glDeleteTexture to delete a texture object.
  */
 void
-fxTMFreeTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
+tdfxTMFreeTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
 {
-    tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+    tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
     if (ti) {
         int i;
-        fxTMMoveOutTM(fxMesa, tObj);
+        tdfxTMMoveOutTM(fxMesa, tObj);
         for (i = 0; i < MAX_TEXTURE_LEVELS; i++) {
             if (ti->mipmapLevel[i].data) {
                 FREE(ti->mipmapLevel[i].data);
@@ -890,14 +891,14 @@ fxTMFreeTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
  * After a context switch this function will be called to restore
  * texture memory for the new context.
  */
-void tdfxTMRestoreTexturesLocked( tdfxContextPtr fxMesa )
+void tdfxTMRestoreTextures_NoLock( tdfxContextPtr fxMesa )
 {
    GLcontext *ctx = fxMesa->glCtx;
    struct gl_texture_object *tObj;
    int i;
 
    for ( tObj = ctx->Shared->TexObjectList ; tObj ; tObj = tObj->Next ) {
-      tfxTexInfo *ti = fxTMGetTexInfo( tObj );
+      tdfxTexInfo *ti = TDFX_TEXTURE_DATA( tObj );
       if ( ti && ti->isInTM ) {
 	 for ( i = 0 ; i < MAX_TEXTURE_UNITS ; i++ ) {
 	    if ( ctx->Texture.Unit[i].Current == tObj ) {
@@ -906,7 +907,7 @@ void tdfxTMRestoreTexturesLocked( tdfxContextPtr fxMesa )
 	    }
 	 }
 	 if ( i == MAX_TEXTURE_UNITS ) {
-	    tdfxTMMoveOutTMLocked( fxMesa, tObj );
+	    tdfxTMMoveOutTM_NoLock( fxMesa, tObj );
 	 }
       }
    }

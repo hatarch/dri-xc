@@ -13,10 +13,8 @@
 
 #ifdef GLX_DIRECT_RENDERING
 
-#define tdfxTMGetTexInfo(o) ((tdfxTexInfo*)((o)->DriverData))
-#define TDFX_TEXTURE_DATA(t) tdfxTMGetTexInfo((t)->Current)
-
 extern void tdfxTMInit( tdfxContextPtr fxMesa );
+
 extern void tdfxTMClose( tdfxContextPtr fxMesa );
 
 extern void tdfxTMReloadMipMapLevel( GLcontext *ctx,
@@ -27,29 +25,30 @@ extern void tdfxTMReloadSubMipMapLevel( GLcontext *ctx,
 					GLint level, GLint yoffset,
 					GLint height );
 
-extern void tdfxTMMoveInTMLocked( tdfxContextPtr fxMesa,
-				  struct gl_texture_object *tObj,
-				  FxU32 targetTMU );
-extern void tdfxTMMoveOutTMLocked( tdfxContextPtr fxMesa,
-				   struct gl_texture_object *tObj );
+extern void tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa,
+                                   struct gl_texture_object *tObj,
+                                   FxU32 targetTMU );
+
+extern void tdfxTMMoveOutTM_NoLock( tdfxContextPtr fxMesa,
+                                    struct gl_texture_object *tObj );
 
 extern void tdfxTMFreeTexture( tdfxContextPtr fxMesa,
 			       struct gl_texture_object *tObj );
 
-extern void tdfxTMRestoreTexturesLocked( tdfxContextPtr fxMesa );
+extern void tdfxTMRestoreTextures_NoLock( tdfxContextPtr fxMesa );
 
 
-#define fxTMMoveInTM( fxMesa, tObj, targetTMU )			\
+#define tdfxTMMoveInTM( fxMesa, tObj, targetTMU )		\
    do {								\
       LOCK_HARDWARE( fxMesa );					\
-      tdfxTMMoveInTMLocked( fxMesa, tObj, targetTMU );		\
+      tdfxTMMoveInTM_NoLock( fxMesa, tObj, targetTMU );		\
       UNLOCK_HARDWARE( fxMesa );				\
    } while (0)
 
 #define tdfxTMMoveOutTM( fxMesa, tObj )				\
    do {								\
       LOCK_HARDWARE( fxMesa );					\
-      tdfxTMMoveOutTMLocked( fxMesa, tObj );			\
+      tdfxTMMoveOutTM_NoLock( fxMesa, tObj );			\
       UNLOCK_HARDWARE( fxMesa );				\
    } while (0)
 

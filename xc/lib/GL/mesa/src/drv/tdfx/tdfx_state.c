@@ -16,6 +16,7 @@
 #include "tdfx_context.h"
 #include "tdfx_state.h"
 #include "tdfx_vb.h"
+#include "tdfx_tex.h"
 #include "tdfx_tris.h"
 #include "tdfx_render.h"
 
@@ -654,6 +655,65 @@ static void tdfxDDNearFar( GLcontext *ctx, GLfloat nearVal, GLfloat farVal )
    FLUSH_BATCH( fxMesa );
    fxMesa->new_state |= TDFX_NEW_VIEWPORT;
 }
+
+
+/* =============================================================
+ * Texture
+ */
+
+static void tdfxUpdateTextureState( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+
+#if 0
+   /* from MGA driver */
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   mmesa->Fallback &= ~MGA_FALLBACK_TEXTURE;
+
+   if (mmesa->CurrentTexObj[0]) {
+      mmesa->CurrentTexObj[0]->bound = 0;
+      mmesa->CurrentTexObj[0] = 0;
+   }
+
+   if (mmesa->CurrentTexObj[1]) {
+      mmesa->CurrentTexObj[1]->bound = 0;
+      mmesa->CurrentTexObj[1] = 0;   
+   }
+
+   if (MGA_IS_G400(mmesa)) {
+      mgaUpdateTextureObject( ctx, 0 );		
+      mgaUpdateTextureEnvG400( ctx, 0 );
+
+      mmesa->Setup[MGA_CTXREG_TDUAL1] = mmesa->Setup[MGA_CTXREG_TDUAL0];
+
+      if (mmesa->multitex || 1) {
+	 mgaUpdateTextureObject( ctx, 1 );	
+	 mgaUpdateTextureEnvG400( ctx, 1 );
+      } 
+/*  else  */
+/*  	 mmesa->Setup[MGA_CTXREG_TDUAL1] = ( TD0_color_arg2_prevstage | */
+/*  					     TD0_color_sel_arg2 |  */
+/*  					     TD0_alpha_arg2_prevstage | */
+/*  					     TD0_alpha_sel_arg2); */
+
+      		
+      mmesa->dirty |= MGA_UPLOAD_TEX1;
+   } else {
+      mgaUpdateTextureObject( ctx, 0 );
+      mgaUpdateTextureEnvG200( ctx );		
+   }
+
+   mmesa->dirty |= MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0;
+
+   mmesa->Setup[MGA_CTXREG_DWGCTL] &= DC_opcod_MASK;
+   mmesa->Setup[MGA_CTXREG_DWGCTL] |= (ctx->Texture.ReallyEnabled 
+				       ? DC_opcod_texture_trap 
+				       : DC_opcod_trap);
+
+#endif
+}
+
+
 
 
 /* =============================================================
@@ -1564,7 +1624,7 @@ fxDDUpdateDDPointers(GLcontext * ctx)
    }
 }
 
-#endif
+#endif  /* end of old, disabled code */
 
 
 
@@ -1655,10 +1715,10 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
 
       if ( new_state & TDFX_NEW_WINDOW )
 	 tdfxUpdateWindow( ctx );
+#endif
 
       if ( new_state & TDFX_NEW_TEXTURE )
 	 tdfxUpdateTextureState( ctx );
-#endif
    }
 
    if ( 0 ) {
@@ -1912,6 +1972,7 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.BlendFunc		= tdfxDDBlendFunc;
    ctx->Driver.BlendFuncSeparate	= tdfxDDBlendFuncSeparate;
    ctx->Driver.ClearDepth		= tdfxDDClearDepth;
+   ctx->Driver.ClearStencil		= NULL;
    ctx->Driver.CullFace			= tdfxDDCullFace;
    ctx->Driver.FrontFace		= tdfxDDFrontFace;
    ctx->Driver.DepthFunc		= tdfxDDDepthFunc;
@@ -1931,7 +1992,12 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.Scissor			= tdfxDDScissor;
 #endif
    ctx->Driver.ShadeModel		= tdfxDDShadeModel;
-   ctx->Driver.ClearStencil		= NULL;
+
+   ctx->Driver.BindTexture		= tdfxDDBindTexture;
+   ctx->Driver.TexEnv			= tdfxDDTexEnv;
+   ctx->Driver.TexParameter		= tdfxDDTexParameter;
+   ctx->Driver.TexImage2D		= tdfxDDTexImage2D;
+   ctx->Driver.TexSubImage2D		= tdfxDDTexSubImage2D;
 
    if ( fxMesa->haveHwStencil ) {
       ctx->Driver.StencilFunc		= tdfxDDStencilFunc;
