@@ -205,12 +205,12 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
 	    }
 	    pConfigs[i].doubleBuffer		= TRUE;
 	    pConfigs[i].stereo			= FALSE;
-	    pConfigs[i].bufferSize		= 24;
+	    pConfigs[i].bufferSize		= 16;
 	    if ( stencil ) {	/* Simulated in software */
-	       pConfigs[i].depthSize		= 24;
+	       pConfigs[i].depthSize		= 16;
 	       pConfigs[i].stencilSize		= 8;
 	    } else {
-	       pConfigs[i].depthSize		= 32;
+	       pConfigs[i].depthSize		= 16;
 	       pConfigs[i].stencilSize		= 0;
 	    }
 	    pConfigs[i].auxBuffers		= 0;
@@ -596,14 +596,16 @@ static Bool ATIDRIAgpInit( ATIPtr pATI, ScreenPtr pScreen )
 /* Add a map for the MMIO registers that will be accessed by any
  * DRI-based clients.
  */
-static Bool ATIDRIMapInit( ATIPtr pATI, ScreenPtr pScreen )
+static Bool ATIDRIMapInit( ScreenPtr pScreen )
 {
+   ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
+   ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
 
    pATIDRIServer->regsSize = getpagesize();
    if ( drmAddMap( pATI->drmFD, pATI->Block1Base,
 		   pATIDRIServer->regsSize,
-		   DRM_REGISTERS, DRM_READ_ONLY,
+		   DRM_REGISTERS, 0 /*DRM_READ_ONLY*/,
 		   &pATIDRIServer->regsHandle ) < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR,
 		  "[drm] failed to map registers\n" );
@@ -617,9 +619,10 @@ static Bool ATIDRIMapInit( ATIPtr pATI, ScreenPtr pScreen )
 }
 
 /* Initialize the kernel data structures. */
-static Bool ATIDRIKernelInit( ATIPtr pATI, ScreenPtr pScreen )
+static Bool ATIDRIKernelInit( ScreenPtr pScreen )
 {
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
+   ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
    drmMach64Init info;
 
@@ -627,13 +630,13 @@ static Bool ATIDRIKernelInit( ATIPtr pATI, ScreenPtr pScreen )
 
    info.fb_bpp			= pATI->bitsPerPixel;
    info.front_offset		= pATIDRIServer->frontOffset;
-   info.front_pitch		= pScreenInfo->displayWidth;
+   info.front_pitch		= pATIDRIServer->frontPitch;
    info.back_offset		= pATIDRIServer->backOffset;
-   info.back_pitch		= pScreenInfo->displayWidth;
+   info.back_pitch		= pATIDRIServer->backPitch;
 
    info.depth_bpp		= pATI->bitsPerPixel;
    info.depth_offset		= pATIDRIServer->depthOffset;
-   info.depth_pitch		= pScreenInfo->displayWidth;
+   info.depth_pitch		= pATIDRIServer->depthPitch;
 
    info.fb_offset		= pATI->LinearBase;
    info.mmio_offset		= pATIDRIServer->regsHandle;
@@ -648,8 +651,10 @@ static Bool ATIDRIKernelInit( ATIPtr pATI, ScreenPtr pScreen )
 /* Add a map for the DMA buffers that will be accessed by any
  * DRI-based clients.
  */
-static Bool ATIDRIBufferInit( ATIPtr pATI, ScreenPtr pScreen )
+static Bool ATIDRIBufferInit( ScreenPtr pScreen )
 {
+   ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
+   ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
 
    pATIDRIServer->numBuffers = drmAddBufs( pATI->drmFD,
@@ -673,8 +678,9 @@ static Bool ATIDRIBufferInit( ATIPtr pATI, ScreenPtr pScreen )
 	return FALSE;
     }
     xf86DrvMsg( pScreen->myNum, X_INFO,
-		"[drm] Mapped %d DMA buffers\n",
-		pATIDRIServer->drmBuffers->count );
+		"[drm] Mapped %d DMA buffers at 0x%08lx\n",
+		pATIDRIServer->drmBuffers->count,
+		pATIDRIServer->drmBuffers->list->address );
 
     return TRUE;
 }
@@ -839,7 +845,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 
    pATI->pDRIServerInfo = pATIDRIServer;
 
-   if ( !ATIDRIMapInit( pATI, pScreen ) ) {
+   if ( !ATIDRIMapInit( pScreen ) ) {
       ATIDRICloseScreen( pScreen );
       return FALSE;
    }
@@ -881,13 +887,13 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
    }
 
    /* Initialize the kernel data structures */
-   if ( !ATIDRIKernelInit( pATI, pScreen ) ) {
+   if ( !ATIDRIKernelInit( pScreen ) ) {
       ATIDRICloseScreen( pScreen );
       return FALSE;
    }
 
    /* Initialize the DMA buffer list */
-   if ( !ATIDRIBufferInit( pATI, pScreen ) ) {
+   if ( !ATIDRIBufferInit( pScreen ) ) {
       ATIDRICloseScreen( pScreen );
       return FALSE;
    }
@@ -915,6 +921,9 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
    pATIDRI->textureOffset = pATIDRIServer->textureOffset;
    pATIDRI->textureSize	= pATIDRIServer->textureSize;
    pATIDRI->logTextureGranularity = pATIDRIServer->logTextureGranularity;
+
+   pATIDRI->regs = pATIDRIServer->regsHandle;
+   pATIDRI->regsSize = pATIDRIServer->regsSize;
 
    return TRUE;
 }

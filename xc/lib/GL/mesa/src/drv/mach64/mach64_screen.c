@@ -31,6 +31,10 @@
 
 #include "mach64_dri.h"
 #include "mach64_context.h"
+#include "mach64_ioctl.h"
+#include "mach64_pipeline.h"
+#include "mach64_tris.h"
+#include "mach64_vb.h"
 
 
 /* Create the device specific screen private data struct.
@@ -94,17 +98,6 @@ mach64ScreenPrivate *mach64CreateScreen( __DRIscreenPrivate *sPriv )
    mach64Screen->depthOffset	= serverInfo->depthOffset;
    mach64Screen->depthPitch	= serverInfo->depthPitch;
 
-#if 0
-   fprintf( stderr, "\n" );
-   fprintf( stderr, "front offset=0x%x pitch=%d\n",
-	    mach64Screen->frontOffset, mach64Screen->frontPitch );
-   fprintf( stderr, " back offset=0x%x pitch=%d\n",
-	    mach64Screen->backOffset, mach64Screen->backPitch );
-   fprintf( stderr, "depth offset=0x%x pitch=%d\n",
-	    mach64Screen->depthOffset, mach64Screen->depthPitch );
-   fprintf( stderr, "\n" );
-#endif
-
    mach64Screen->textureOffset[MACH64_CARD_HEAP] = serverInfo->textureOffset;
    mach64Screen->textureSize[MACH64_CARD_HEAP] = serverInfo->textureSize;
    mach64Screen->logTextureGranularity[MACH64_CARD_HEAP] =
@@ -118,6 +111,7 @@ mach64ScreenPrivate *mach64CreateScreen( __DRIscreenPrivate *sPriv )
       mach64Screen->numTextureHeaps = MACH64_NR_TEX_HEAPS - 1;
    }
 #endif
+   mach64Screen->numTextureHeaps = 1;
 
    mach64Screen->mmio.handle = serverInfo->regs;
    mach64Screen->mmio.size   = serverInfo->regsSize;
@@ -140,9 +134,9 @@ mach64ScreenPrivate *mach64CreateScreen( __DRIscreenPrivate *sPriv )
 
 #if 0
    mach64DDFastPathInit();
+#endif
    mach64DDTriangleFuncsInit();
    mach64DDSetupInit();
-#endif
 
    return mach64Screen;
 }

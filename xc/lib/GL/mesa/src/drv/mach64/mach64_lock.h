@@ -39,6 +39,8 @@ extern void mach64GetLock( mach64ContextPtr mmesa, GLuint flags );
 
 /* Turn DEBUG_LOCKING on to find locking conflicts.
  */
+#define DEBUG_LOCKING	0
+
 #if DEBUG_LOCKING
 extern char *prevLockFile;
 extern int   prevLockLine;

@@ -115,5 +115,10 @@ do {						\
 
 extern void mach64WaitForIdleLocked( mach64ContextPtr mmesa );
 
+/* HACK: Do all register programming here for now until we get DMA
+ * up and running.
+ */
+extern void mach64UploadHwStateLocked( mach64ContextPtr mmesa );
+
 #endif
 #endif /* __MACH64_IOCTL_H__ */

@@ -291,7 +291,7 @@ ATIScreenInit
 	int scanlines;
 
 	pATIDRIServer->frontOffset = 0;
-	pATIDRIServer->frontPitch = widthBytes;
+	pATIDRIServer->frontPitch = pScreenInfo->displayWidth;
 
 	/* Try for front, back, depth, and one viewport's worth of
 	 * pixmap cache.  Should be enough for at least a fullscreen
@@ -319,8 +319,13 @@ ATIScreenInit
 	 * rounding to a whole number of scanlines.
 	 * FIXME: Is this actually needed?
 	 */
+#if 0
+	/* GH: why did I change this? */
 	pATIDRIServer->textureOffset = scanlines * widthBytes;
 	pATIDRIServer->textureSize = fbSize - pATIDRIServer->textureOffset;
+#else
+	pATIDRIServer->textureOffset = total;
+#endif
 
 	ScreenArea.x1 = 0;
 	ScreenArea.y1 = 0;
@@ -358,7 +363,7 @@ ATIScreenInit
 
 	    pATIDRIServer->backOffset = (fbarea->box.y1 * widthBytes +
 					 fbarea->box.x1 * cpp);
-	    pATIDRIServer->backPitch = widthBytes;
+	    pATIDRIServer->backPitch = pScreenInfo->displayWidth;
 	}
 	else
 	{
@@ -382,7 +387,7 @@ ATIScreenInit
 
 	    pATIDRIServer->depthOffset = (fbarea->box.y1 * widthBytes +
 					  fbarea->box.x1 * cpp);
-	    pATIDRIServer->depthPitch = widthBytes;
+	    pATIDRIServer->depthPitch = pScreenInfo->displayWidth;
 	}
 	else
 	{
@@ -394,7 +399,8 @@ ATIScreenInit
 
 	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
 		   "Reserved %d kb for textures at offset 0x%x\n",
-		   pATIDRIServer->textureSize/1024, total);
+		   pATIDRIServer->textureSize/1024,
+		   pATIDRIServer->textureOffset);
     }
     else
 #endif

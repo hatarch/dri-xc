@@ -31,7 +31,10 @@
 
 #include "mach64_context.h"
 #include "mach64_ioctl.h"
+#include "mach64_pipeline.h"
 #include "mach64_state.h"
+#include "mach64_tris.h"
+#include "mach64_vb.h"
 
 #include "mmath.h"
 #include "pb.h"
@@ -45,8 +48,9 @@
 static void mach64UpdateAlphaMode( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   GLuint a = mmesa->setup.alpha_tst_cntl;
+   GLuint s = mmesa->setup.scale_3d_cntl;
 
-#if 0
    if ( ctx->Color.AlphaEnabled ) {
       GLubyte ref = ctx->Color.AlphaRef;
 
@@ -55,7 +59,6 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
       switch ( ctx->Color.AlphaFunc ) {
       case GL_NEVER:
 	 a |= MACH64_ALPHA_TEST_NEVER;
-	 ref = 0;
 	 break;
       case GL_LESS:
 	 a |= MACH64_ALPHA_TEST_LESS;
@@ -73,93 +76,95 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
 	 a |= MACH64_ALPHA_TEST_GREATER;
 	 break;
       case GL_NOTEQUAL:
-	 a |= MACH64_ALPHA_TEST_NEQUAL;
+	 a |= MACH64_ALPHA_TEST_NOTEQUAL;
 	 break;
       case GL_ALWAYS:
 	 a |= MACH64_ALPHA_TEST_ALWAYS;
 	 break;
       }
 
-      a |= ref & MACH64_REF_ALPHA_MASK;
-      t |= MACH64_ALPHA_TEST_ENABLE;
+      a |= (ref << MACH64_REF_ALPHA_SHIFT);
+      a |=  MACH64_ALPHA_TEST_EN;
    } else {
-      t &= ~MACH64_ALPHA_TEST_ENABLE;
+      a &= ~MACH64_ALPHA_TEST_EN;
    }
 
    if ( ctx->Color.BlendEnabled ) {
-      a &= ~(MACH64_ALPHA_BLEND_SRC_MASK | MACH64_ALPHA_BLEND_DST_MASK);
+      s &= ~(MACH64_ALPHA_BLEND_SRC_MASK |
+	     MACH64_ALPHA_BLEND_DST_MASK |
+	     MACH64_ALPHA_BLEND_SAT);
 
       switch ( ctx->Color.BlendSrcRGB ) {
       case GL_ZERO:
-	 a |= MACH64_ALPHA_BLEND_SRC_ZERO;
+	 s |= MACH64_ALPHA_BLEND_SRC_ZERO;
 	 break;
       case GL_ONE:
-	 a |= MACH64_ALPHA_BLEND_SRC_ONE;
+	 s |= MACH64_ALPHA_BLEND_SRC_ONE;
 	 break;
       case GL_DST_COLOR:
-	 a |= MACH64_ALPHA_BLEND_SRC_DESTCOLOR;
+	 s |= MACH64_ALPHA_BLEND_SRC_DSTCOLOR;
 	 break;
       case GL_ONE_MINUS_DST_COLOR:
-	 a |= MACH64_ALPHA_BLEND_SRC_INVDESTCOLOR;
+	 s |= MACH64_ALPHA_BLEND_SRC_INVDSTCOLOR;
 	 break;
       case GL_SRC_ALPHA:
-	 a |= MACH64_ALPHA_BLEND_SRC_SRCALPHA;
+	 s |= MACH64_ALPHA_BLEND_SRC_SRCALPHA;
 	 break;
       case GL_ONE_MINUS_SRC_ALPHA:
-	 a |= MACH64_ALPHA_BLEND_SRC_INVSRCALPHA;
+	 s |= MACH64_ALPHA_BLEND_SRC_INVSRCALPHA;
 	 break;
       case GL_DST_ALPHA:
-	 a |= MACH64_ALPHA_BLEND_SRC_DESTALPHA;
+	 s |= MACH64_ALPHA_BLEND_SRC_DSTALPHA;
 	 break;
       case GL_ONE_MINUS_DST_ALPHA:
-	 a |= MACH64_ALPHA_BLEND_SRC_INVDESTALPHA;
+	 s |= MACH64_ALPHA_BLEND_SRC_INVDSTALPHA;
 	 break;
       case GL_SRC_ALPHA_SATURATE:
-	 a |= MACH64_ALPHA_BLEND_SRC_SRCALPHASAT;
+	 s |= (MACH64_ALPHA_BLEND_SRC_SRCALPHA |
+	       MACH64_ALPHA_BLEND_SAT);
 	 break;
       }
 
       switch ( ctx->Color.BlendDstRGB ) {
       case GL_ZERO:
-	 a |= MACH64_ALPHA_BLEND_DST_ZERO;
+	 s |= MACH64_ALPHA_BLEND_DST_ZERO;
 	 break;
       case GL_ONE:
-	 a |= MACH64_ALPHA_BLEND_DST_ONE;
+	 s |= MACH64_ALPHA_BLEND_DST_ONE;
 	 break;
       case GL_SRC_COLOR:
-	 a |= MACH64_ALPHA_BLEND_DST_SRCCOLOR;
+	 s |= MACH64_ALPHA_BLEND_DST_SRCCOLOR;
 	 break;
       case GL_ONE_MINUS_SRC_COLOR:
-	 a |= MACH64_ALPHA_BLEND_DST_INVSRCCOLOR;
+	 s |= MACH64_ALPHA_BLEND_DST_INVSRCCOLOR;
 	 break;
       case GL_SRC_ALPHA:
-	 a |= MACH64_ALPHA_BLEND_DST_SRCALPHA;
+	 s |= MACH64_ALPHA_BLEND_DST_SRCALPHA;
 	 break;
       case GL_ONE_MINUS_SRC_ALPHA:
-	 a |= MACH64_ALPHA_BLEND_DST_INVSRCALPHA;
+	 s |= MACH64_ALPHA_BLEND_DST_INVSRCALPHA;
 	 break;
       case GL_DST_ALPHA:
-	 a |= MACH64_ALPHA_BLEND_DST_DESTALPHA;
+	 s |= MACH64_ALPHA_BLEND_DST_DSTALPHA;
 	 break;
       case GL_ONE_MINUS_DST_ALPHA:
-	 a |= MACH64_ALPHA_BLEND_DST_INVDESTALPHA;
+	 s |= MACH64_ALPHA_BLEND_DST_INVDSTALPHA;
 	 break;
       }
 
-      t |=  MACH64_ALPHA_ENABLE;
+      s |=  MACH64_ALPHA_FOG_EN_ALPHA;
    } else {
-      t &= ~MACH64_ALPHA_ENABLE;
+      s &= ~MACH64_ALPHA_FOG_EN_ALPHA;
    }
 
-   if ( mmesa->setup.misc_3d_state_cntl_reg != a ) {
-      mmesa->setup.misc_3d_state_cntl_reg = a;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_MASKS;
+   if ( mmesa->setup.alpha_tst_cntl != a ) {
+      mmesa->setup.alpha_tst_cntl = a;
+      mmesa->dirty |= MACH64_UPLOAD_Z_ALPHA_CNTL;
    }
-   if ( mmesa->setup.tex_cntl_c != t ) {
-      mmesa->setup.tex_cntl_c = t;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_MASKS;
+   if ( mmesa->setup.scale_3d_cntl != s ) {
+      mmesa->setup.scale_3d_cntl = s;
+      mmesa->dirty |= MACH64_UPLOAD_SCALE_3D_CNTL;
    }
-#endif
 }
 
 static void mach64DDAlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref )
@@ -187,8 +192,8 @@ static void mach64DDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
 }
 
 static void mach64DDBlendFuncSeparate( GLcontext *ctx,
-				     GLenum sfactorRGB, GLenum dfactorRGB,
-				     GLenum sfactorA, GLenum dfactorA )
+				       GLenum sfactorRGB, GLenum dfactorRGB,
+				       GLenum sfactorA, GLenum dfactorA )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
@@ -204,10 +209,11 @@ static void mach64DDBlendFuncSeparate( GLcontext *ctx,
 static void mach64UpdateZMode( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   GLuint z = mmesa->setup.z_cntl;
 
-#if 0
-   CARD32 z = mmesa->setup.z_sten_cntl_c;
-   CARD32 t = mmesa->setup.tex_cntl_c;
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+      fprintf( stderr, "%s:\n", __FUNCTION__ );
+   }
 
    if ( ctx->Depth.Test ) {
       z &= ~MACH64_Z_TEST_MASK;
@@ -223,42 +229,37 @@ static void mach64UpdateZMode( GLcontext *ctx )
 	 z |= MACH64_Z_TEST_LESS;
 	 break;
       case GL_LEQUAL:
-	 z |= MACH64_Z_TEST_LESSEQUAL;
+	 z |= MACH64_Z_TEST_LEQUAL;
 	 break;
       case GL_EQUAL:
 	 z |= MACH64_Z_TEST_EQUAL;
 	 break;
       case GL_GEQUAL:
-	 z |= MACH64_Z_TEST_GREATEREQUAL;
+	 z |= MACH64_Z_TEST_GEQUAL;
 	 break;
       case GL_GREATER:
 	 z |= MACH64_Z_TEST_GREATER;
 	 break;
       case GL_NOTEQUAL:
-	 z |= MACH64_Z_TEST_NEQUAL;
+	 z |= MACH64_Z_TEST_NOTEQUAL;
 	 break;
       }
 
-      t |=  MACH64_Z_ENABLE;
+      z |=  MACH64_Z_EN;
    } else {
-      t &= ~MACH64_Z_ENABLE;
+      z &= ~MACH64_Z_EN;
    }
 
    if ( ctx->Depth.Mask ) {
-      t |=  MACH64_Z_WRITE_ENABLE;
+      z |=  MACH64_Z_MASK_EN;
    } else {
-      t &= ~MACH64_Z_WRITE_ENABLE;
+      z &= ~MACH64_Z_MASK_EN;
    }
 
-   if ( mmesa->setup.z_sten_cntl_c != z ) {
-      mmesa->setup.z_sten_cntl_c = z;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
+   if ( mmesa->setup.z_cntl != z ) {
+      mmesa->setup.z_cntl = z;
+      mmesa->dirty |= MACH64_UPLOAD_Z_ALPHA_CNTL;
    }
-   if ( mmesa->setup.tex_cntl_c != t ) {
-      mmesa->setup.tex_cntl_c = t;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
-   }
-#endif
 }
 
 static void mach64DDDepthFunc( GLcontext *ctx, GLenum func )
@@ -281,17 +282,9 @@ static void mach64DDClearDepth( GLcontext *ctx, GLclampd d )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
-   switch ( mmesa->glCtx->Visual->DepthBits ) {
-   case 16:
-      mmesa->ClearDepth = d * 0x0000ffff;
-      break;
-   case 24:
-      mmesa->ClearDepth = d * 0x00ffffff;
-      break;
-   case 32:
-      mmesa->ClearDepth = d * 0xffffffff;
-      break;
-   }
+   /* Always have a 16-bit depth buffer.
+    */
+   mmesa->ClearDepth = d * 0xffff;
 }
 
 
@@ -314,7 +307,7 @@ static void mach64UpdateFogAttrib( GLcontext *ctx )
    }
 
    FLOAT_RGBA_TO_UBYTE_RGBA( c, ctx->Fog.Color );
-   col = mach64PackColor( 32, c[0], c[1], c[2], c[3] );
+   col = mach64PackColor( 4, c[0], c[1], c[2], c[3] );
 
    if ( mmesa->setup.fog_color_c != col ) {
       mmesa->setup.fog_color_c = col;
@@ -397,9 +390,9 @@ static void mach64UpdateClipping( GLcontext *ctx )
       }
 
       mmesa->setup.sc_top_left_c = ((x1 << 0) |
-				      (y1 << 16));
+				    (y1 << 16));
       mmesa->setup.sc_bottom_right_c = ((x2 << 0) |
-					  (y2 << 16));
+					(y2 << 16));
 
       mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
    }
@@ -407,7 +400,7 @@ static void mach64UpdateClipping( GLcontext *ctx )
 }
 
 static void mach64DDScissor( GLcontext *ctx,
-			   GLint x, GLint y, GLsizei w, GLsizei h )
+			     GLint x, GLint y, GLsizei w, GLsizei h )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
@@ -488,10 +481,10 @@ static void mach64UpdateMasks( GLcontext *ctx )
 
 #if 0
    GLuint mask = mach64PackColor( mmesa->BufferSize,
-				ctx->Color.ColorMask[RCOMP],
-				ctx->Color.ColorMask[GCOMP],
-				ctx->Color.ColorMask[BCOMP],
-				ctx->Color.ColorMask[ACOMP] );
+				  ctx->Color.ColorMask[RCOMP],
+				  ctx->Color.ColorMask[GCOMP],
+				  ctx->Color.ColorMask[BCOMP],
+				  ctx->Color.ColorMask[ACOMP] );
 
    if ( mmesa->setup.plane_3d_mask_c != mask ) {
       mmesa->setup.plane_3d_mask_c = mask;
@@ -501,8 +494,8 @@ static void mach64UpdateMasks( GLcontext *ctx )
 }
 
 static GLboolean mach64DDColorMask( GLcontext *ctx,
-				  GLboolean r, GLboolean g,
-				  GLboolean b, GLboolean a )
+				    GLboolean r, GLboolean g,
+				    GLboolean b, GLboolean a )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
@@ -551,7 +544,7 @@ static void mach64UpdateRenderAttrib( GLcontext *ctx )
 }
 
 static void mach64DDLightModelfv( GLcontext *ctx, GLenum pname,
-				const GLfloat *param )
+				  const GLfloat *param )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
@@ -564,49 +557,27 @@ static void mach64DDLightModelfv( GLcontext *ctx, GLenum pname,
 static void mach64DDShadeModel( GLcontext *ctx, GLenum mode )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-#if 0
-   CARD32 s = mmesa->setup.pm4_vc_fpu_setup;
+   GLuint s = mmesa->setup.setup_cntl;
 
-   s &= ~MACH64_FPU_COLOR_MASK;
+   s &= ~MACH64_FLAT_SHADE_MASK;
 
    switch ( mode ) {
    case GL_FLAT:
-      s |= MACH64_FPU_COLOR_FLAT;
+      s |= MACH64_FLAT_SHADE_VERTEX_3;
       break;
    case GL_SMOOTH:
-      s |= MACH64_FPU_COLOR_GOURAUD;
+      s |= MACH64_FLAT_SHADE_OFF;
       break;
    default:
       return;
    }
 
-   if ( mmesa->setup.pm4_vc_fpu_setup != s ) {
+   if ( mmesa->setup.setup_cntl != s ) {
       FLUSH_BATCH( mmesa );
-      mmesa->setup.pm4_vc_fpu_setup = s;
+      mmesa->setup.setup_cntl = s;
 
-      mmesa->new_state |= MACH64_NEW_CONTEXT;
-      mmesa->dirty |= MACH64_UPLOAD_SETUP;
+      mmesa->dirty |= MACH64_UPLOAD_SETUP_CNTL;
    }
-#endif
-}
-
-
-/* =============================================================
- * Window position
- */
-
-void mach64UpdateWindow( GLcontext *ctx )
-{
-   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-#if 0
-   int x = mmesa->driDrawable->x;
-   int y = mmesa->driDrawable->y;
-
-   mmesa->setup.window_xy_offset = ((y << MACH64_WINDOW_Y_SHIFT) |
-				      (x << MACH64_WINDOW_X_SHIFT));
-
-   mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_WINDOW;
-#endif
 }
 
 
@@ -615,25 +586,21 @@ void mach64UpdateWindow( GLcontext *ctx )
  */
 
 static void mach64DDClearColor( GLcontext *ctx,
-			      GLubyte r, GLubyte g, GLubyte b, GLubyte a )
+				GLubyte r, GLubyte g, GLubyte b, GLubyte a )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
-#if 0
-   mmesa->ClearColor = mach64PackColor( mmesa->mach64Screen->depth,
+   mmesa->ClearColor = mach64PackColor( mmesa->mach64Screen->cpp,
 					r, g, b, a );
-#endif
 }
 
 static void mach64DDColor( GLcontext *ctx,
-			 GLubyte r, GLubyte g, GLubyte b, GLubyte a )
+			   GLubyte r, GLubyte g, GLubyte b, GLubyte a )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
-#if 0
-   mmesa->Color = mach64PackColor( mmesa->mach64Screen->depth,
+   mmesa->Color = mach64PackColor( mmesa->mach64Screen->cpp,
 				   r, g, b, a );
-#endif
 }
 
 static void mach64DDLogicOpCode( GLcontext *ctx, GLenum opcode )
@@ -684,19 +651,17 @@ static GLboolean mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 	 break;
       }
 
-#if 0
-      mmesa->setup.dst_pitch_offset_c = (((mmesa->drawPitch/8) << 21) |
-					   (mmesa->drawOffset >> 5));
-      mmesa->new_state |= MACH64_NEW_WINDOW;
-#endif
+      mmesa->setup.dst_off_pitch = (((mmesa->drawPitch/8) << 22) |
+				    (mmesa->drawOffset >> 3));
+      mmesa->dirty |= MACH64_UPLOAD_DST_OFF_PITCH;
    }
 
    return found;
 }
 
 static void mach64DDSetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *colorBuffer,
-				 GLenum mode )
+				   GLframebuffer *colorBuffer,
+				   GLenum mode )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
@@ -726,7 +691,6 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
-#if 0
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s = %s )\n",
 	       __FUNCTION__, gl_lookup_enum_by_nr( cap ),
@@ -740,16 +704,19 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       mmesa->new_state |= MACH64_NEW_ALPHA;
       break;
 
+#if 0
    case GL_CULL_FACE:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_CULL;
       break;
+#endif
 
    case GL_DEPTH_TEST:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_DEPTH;
       break;
 
+#if 0
    case GL_DITHER:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_RENDER;
@@ -782,29 +749,11 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_TEXTURE;
       break;
-
-   case GL_POLYGON_STIPPLE:
-      if ( (ctx->Driver.TriangleCaps & DD_TRI_STIPPLE) &&
-	   ctx->PB->primitive == GL_POLYGON )
-      {
-	 FLUSH_BATCH( mmesa );
-	 mmesa->setup.dp_gui_master_cntl_c &= ~MACH64_GMC_BRUSH_NONE;
-	 if ( state ) {
-	    mmesa->setup.dp_gui_master_cntl_c |=
-	       MACH64_GMC_BRUSH_32x32_MONO_FG_LA;
-	 } else {
-	    mmesa->setup.dp_gui_master_cntl_c |=
-	       MACH64_GMC_BRUSH_SOLID_COLOR;
-	 }
-	 mmesa->new_state |= MACH64_NEW_CONTEXT;
-	 mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
-      }
-      break;
+#endif
 
    default:
       return;
    }
-#endif
 }
 
 
@@ -815,20 +764,21 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 static void mach64DDPrintDirty( const char *msg, GLuint state )
 {
    fprintf( stderr,
-	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s\n",
+	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s%s\n",
 	    msg,
 	    state,
-	    (state & MACH64_UPLOAD_CORE)	? "core, " : "",
-	    (state & MACH64_UPLOAD_CONTEXT)	? "context, " : "",
-	    (state & MACH64_UPLOAD_SETUP)	? "setup, " : "",
-	    (state & MACH64_UPLOAD_TEX0)	? "tex0, " : "",
-	    (state & MACH64_UPLOAD_TEX1)	? "tex1, " : "",
-	    (state & MACH64_UPLOAD_TEX0IMAGES)	? "tex0 images, " : "",
-	    (state & MACH64_UPLOAD_TEX1IMAGES)	? "tex1 images, " : "",
-	    (state & MACH64_UPLOAD_MASKS)	? "masks, " : "",
-	    (state & MACH64_UPLOAD_WINDOW)	? "window, " : "",
-	    (state & MACH64_UPLOAD_CLIPRECTS)	? "cliprects, " : "",
-	    (state & MACH64_REQUIRE_QUIESCENCE)	? "quiescence, " : "" );
+	    (state & MACH64_UPLOAD_DST_OFF_PITCH) ? "dst_off_pitch, " : "",
+	    (state & MACH64_UPLOAD_Z_ALPHA_CNTL)  ? "z_alpha_cntl, " : "",
+	    (state & MACH64_UPLOAD_SCALE_3D_CNTL) ? "scale_3d_cntl, " : "",
+	    (state & MACH64_UPLOAD_DP_FOG_CLR)    ? "dp_fog_clr, " : "",
+	    (state & MACH64_UPLOAD_DP_WRITE_MASK) ? "dp_write_mask, " : "",
+	    (state & MACH64_UPLOAD_DP_PIX_WIDTH)  ? "dp_pix_width, " : "",
+	    (state & MACH64_UPLOAD_SETUP_CNTL)    ? "setup_cntl, " : "",
+	    (state & MACH64_UPLOAD_TEXTURE)       ? "texture, " : "",
+	    (state & MACH64_UPLOAD_MISC)          ? "misc, " : "",
+	    (state & MACH64_UPLOAD_TEX0IMAGE)     ? "tex0 image, " : "",
+	    (state & MACH64_UPLOAD_TEX1IMAGE)     ? "tex1 image, " : "",
+	    (state & MACH64_UPLOAD_CLIPRECTS)     ? "cliprects, " : "" );
 }
 
 /*
@@ -844,51 +794,39 @@ static void mach64DDPrintDirty( const char *msg, GLuint state )
  */
 void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
 {
-#if 0
-   MACH64SAREAPrivPtr sarea = mmesa->sarea;
+   ATISAREAPrivPtr sarea = mmesa->sarea;
    mach64_context_regs_t *regs = &(mmesa->setup);
-   mach64TexObjPtr t0 = mmesa->CurrentTexObj[0];
-   mach64TexObjPtr t1 = mmesa->CurrentTexObj[1];
+   mach64TextureObjectPtr t0 = mmesa->CurrentTexObj[0];
+   mach64TextureObjectPtr t1 = mmesa->CurrentTexObj[1];
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
       mach64DDPrintDirty( "mach64EmitHwStateLocked", mmesa->dirty );
    }
 
-   if ( mmesa->dirty & MACH64_UPLOAD_TEX0IMAGES ) {
-      if ( t0 ) mach64UploadTexImages( mmesa, t0 );
-      mmesa->dirty &= ~MACH64_UPLOAD_TEX0IMAGES;
+   if ( mmesa->dirty & MACH64_UPLOAD_TEX0IMAGE ) {
+      if ( t0 ) mach64UploadTexImage( mmesa, t0 );
    }
-   if ( mmesa->dirty & MACH64_UPLOAD_TEX1IMAGES ) {
-      if ( t1 ) mach64UploadTexImages( mmesa, t1 );
-      mmesa->dirty &= ~MACH64_UPLOAD_TEX1IMAGES;
+   if ( mmesa->dirty & MACH64_UPLOAD_TEX1IMAGE ) {
+      if ( t1 ) mach64UploadTexImage( mmesa, t1 );
    }
 
-   if ( mmesa->dirty & (MACH64_UPLOAD_CONTEXT |
-			  MACH64_UPLOAD_SETUP |
-			  MACH64_UPLOAD_MASKS |
-			  MACH64_UPLOAD_WINDOW |
-			  MACH64_UPLOAD_CORE |
-			  MACH64_UPLOAD_TEX0) ) {
-      memcpy( &sarea->ContextState, regs, sizeof(sarea->ContextState) );
+   if ( mmesa->dirty & (MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_MISC) ) {
+      memcpy( &sarea->ContextState, regs,
+	      MACH64_NR_CONTEXT_REGS * sizeof(GLuint) );
    }
 
-   if ( (mmesa->dirty & MACH64_UPLOAD_TEX0) && t0 ) {
-      memcpy( &sarea->TexState[0], &t0->setup, sizeof(sarea->TexState[0]) );
-   }
-
-   if ( (mmesa->dirty & MACH64_UPLOAD_TEX1) && t1 ) {
-      memcpy( &sarea->TexState[1], &t1->setup, sizeof(sarea->TexState[1]) );
+   if ( mmesa->dirty & MACH64_UPLOAD_TEXTURE ) {
+      mach64EmitTexStateLocked( mmesa, t0, t1 );
    }
 
    sarea->vertsize = mmesa->vertsize;
-   sarea->vc_format = mmesa->vc_format;
 
-   /* Turn off the texture cache flushing */
-   mmesa->setup.tex_cntl_c &= ~MACH64_TEX_CACHE_FLUSH;
+   /* Turn off the texture cache flushing.
+    */
+   mmesa->setup.tex_cntl &= ~MACH64_TEX_CACHE_FLUSH;
 
    sarea->dirty |= mmesa->dirty;
-   mmesa->dirty &= MACH64_UPLOAD_CLIPRECTS;
-#endif
+   mmesa->dirty &= 0 /*MACH64_UPLOAD_CLIPRECTS*/;
 }
 
 static void mach64DDPrintState( const char *msg, GLuint flags )
@@ -914,9 +852,12 @@ void mach64DDUpdateHWState( GLcontext *ctx )
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    int new_state = mmesa->new_state;
 
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+      fprintf( stderr, "%s:\n", __FUNCTION__ );
+   }
+
    if ( new_state )
    {
-#if 0
       FLUSH_BATCH( mmesa );
 
       mmesa->new_state = 0;
@@ -938,6 +879,7 @@ void mach64DDUpdateHWState( GLcontext *ctx )
       if ( new_state & MACH64_NEW_CLIP )
 	 mach64UpdateClipping( ctx );
 
+#if 0
       if ( new_state & MACH64_NEW_CULL )
 	 mach64UpdateCull( ctx );
 
@@ -946,13 +888,10 @@ void mach64DDUpdateHWState( GLcontext *ctx )
 
       if ( new_state & MACH64_NEW_RENDER )
 	 mach64UpdateRenderAttrib( ctx );
-
-      if ( new_state & MACH64_NEW_WINDOW )
-	 mach64UpdateWindow( ctx );
+#endif
 
       if ( new_state & MACH64_NEW_TEXTURE )
 	 mach64UpdateTextureState( ctx );
-#endif
    }
 }
 
@@ -1008,7 +947,6 @@ static void mach64DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 
 void mach64DDUpdateState( GLcontext *ctx )
 {
-#if 0
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    if ( ctx->NewState & INTERESTED ) {
@@ -1032,180 +970,122 @@ void mach64DDUpdateState( GLcontext *ctx )
       ctx->Driver.TriangleFunc   = mmesa->TriangleFunc;
       ctx->Driver.QuadFunc       = mmesa->QuadFunc;
    }
-#endif
-
-   ctx->IndirectTriangles |= DD_SW_RASTERIZE;
 }
 
 
 /* Initialize the context's hardware state */
 void mach64DDInitState( mach64ContextPtr mmesa )
 {
-#if 0
-   int dst_bpp, depth_bpp;
-   CARD32 bias;
+   GLuint format;
 
-   switch ( mmesa->BufferSize ) {
-   case  8: dst_bpp = MACH64_GMC_DST_8BPP_CI; break;
-   case 15: dst_bpp = MACH64_GMC_DST_15BPP;   break;
-   case 16: dst_bpp = MACH64_GMC_DST_16BPP;   break;
-   case 24: dst_bpp = MACH64_GMC_DST_24BPP;   break;
-   case 32: dst_bpp = MACH64_GMC_DST_32BPP;   break;
+   switch ( mmesa->mach64Screen->cpp ) {
+   case 2:
+      format = MACH64_DATATYPE_RGB565;
+      break;
+   case 4:
+      format = MACH64_DATATYPE_ARGB8888;
+      break;
    default:
-      fprintf( stderr, "Error: Unsupported pixel depth %d... exiting\n",
-	       mmesa->BufferSize );
+      fprintf( stderr, "Error: Unsupported pixel depth... exiting\n" );
       exit( -1 );
    }
 
-   switch ( mmesa->DepthSize ) {
-   case 16:
-      mmesa->ClearDepth = 0x0000ffff;
-      depth_bpp = MACH64_Z_PIX_WIDTH_16;
-      mmesa->depth_scale = 1.0 / 65536.0;
-      break;
-   case 24:
-      mmesa->ClearDepth = 0x00ffffff;
-      depth_bpp = MACH64_Z_PIX_WIDTH_24;
-      mmesa->depth_scale = 1.0 / 16777216.0;
-      break;
-   case 32:
-      mmesa->ClearDepth = 0xffffffff;
-      depth_bpp = MACH64_Z_PIX_WIDTH_32;
-      mmesa->depth_scale = 1.0 / 4294967296.0;
-      break;
-   default:
-      fprintf( stderr, "Error: Unsupported depth %d... exiting\n",
-	       mmesa->DepthSize );
-      exit( -1 );
-   }
+   /* Always have a 16-bit depth buffer.
+    */
+   mmesa->depth_scale = 1.0 / (GLfloat)0xffff;
 
    mmesa->ClearColor = 0x00000000;
+   mmesa->ClearDepth = 0x0000ffff;
 
-   mmesa->RenderIndex  = MACH64_FALLBACK_BIT;
-   mmesa->PointsFunc   = NULL;
-   mmesa->LineFunc     = NULL;
-   mmesa->TriangleFunc = NULL;
-   mmesa->QuadFunc     = NULL;
+   mmesa->RenderIndex	= MACH64_FALLBACK_BIT;
+   mmesa->PointsFunc	= NULL;
+   mmesa->LineFunc	= NULL;
+   mmesa->TriangleFunc	= NULL;
+   mmesa->QuadFunc	= NULL;
 
    mmesa->IndirectTriangles = 0;
    mmesa->Fallback = 0;
-#endif
 
    if ( mmesa->glCtx->Visual->DBflag ) {
       mmesa->DrawBuffer = GL_BACK_LEFT;
-      mmesa->drawOffset = mmesa->readOffset =
-	 mmesa->mach64Screen->backOffset;
-      mmesa->drawPitch = mmesa->readPitch =
-	 mmesa->mach64Screen->backPitch;
+      mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->backOffset;
+      mmesa->drawPitch  = mmesa->readPitch  = mmesa->mach64Screen->backPitch;
    } else {
       mmesa->DrawBuffer = GL_FRONT_LEFT;
-      mmesa->drawOffset = mmesa->readOffset =
-	 mmesa->mach64Screen->frontOffset;
-      mmesa->drawPitch = mmesa->readPitch =
-	 mmesa->mach64Screen->frontPitch;
+      mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->frontOffset;
+      mmesa->drawPitch  = mmesa->readPitch  = mmesa->mach64Screen->frontPitch;
    }
 
-#if 0
    /* Harware state:
     */
-   mmesa->setup.dst_pitch_offset_c = (((mmesa->drawPitch/8) << 21) |
-					(mmesa->drawOffset >> 5));
+   mmesa->setup.dst_off_pitch = (((mmesa->drawPitch/8) << 22) |
+				 (mmesa->drawOffset >> 3));
 
-   mmesa->setup.dp_gui_master_cntl_c = (MACH64_GMC_DST_PITCH_OFFSET_CNTL |
-					  MACH64_GMC_DST_CLIPPING |
-					  MACH64_GMC_BRUSH_SOLID_COLOR |
-					  dst_bpp |
-					  MACH64_GMC_SRC_DATATYPE_COLOR |
-					  MACH64_GMC_BYTE_MSB_TO_LSB |
-					  MACH64_GMC_CONVERSION_TEMP_6500 |
-					  MACH64_ROP3_S |
-					  MACH64_DP_SRC_SOURCE_MEMORY |
-					  MACH64_GMC_3D_FCN_EN |
-					  MACH64_GMC_CLR_CMP_CNTL_DIS |
-					  MACH64_GMC_AUX_CLIP_DIS |
-					  MACH64_GMC_WR_MSK_DIS);
+   mmesa->setup.z_off_pitch = (((mmesa->mach64Screen->depthPitch/8) << 22) |
+			       (mmesa->mach64Screen->depthOffset >> 3));
 
-   mmesa->setup.sc_top_left_c     = 0x00000000;
-   mmesa->setup.sc_bottom_right_c = 0x1fff1fff;
+   mmesa->setup.z_cntl = (MACH64_Z_TEST_LESS |
+			  MACH64_Z_MASK_EN);
 
-   mmesa->setup.z_offset_c = mmesa->mach64Screen->depthOffset;
-   mmesa->setup.z_pitch_c = ((mmesa->mach64Screen->depthPitch >> 3) |
-			       MACH64_Z_TILE);
+   mmesa->setup.alpha_tst_cntl = (MACH64_ALPHA_TEST_ALWAYS |
+				  MACH64_ALPHA_DST_SRCALPHA |
+				  MACH64_ALPHA_TST_SRC_TEXEL |
+				  (0 << MACH64_REF_ALPHA_SHIFT));
 
-   mmesa->setup.z_sten_cntl_c = (depth_bpp |
-				   MACH64_Z_TEST_LESS |
-				   MACH64_STENCIL_TEST_ALWAYS |
-				   MACH64_STENCIL_S_FAIL_KEEP |
-				   MACH64_STENCIL_ZPASS_KEEP |
-				   MACH64_STENCIL_ZFAIL_KEEP);
+   mmesa->setup.scale_3d_cntl = (MACH64_SCALE_PIX_EXPAND_DYNAMIC_RANGE |
+				 MACH64_ROUND_EN |
+				 MACH64_SCALE_3D_FCN_SHADE |
+				 MACH64_ALPHA_FOG_DIS |
+				 MACH64_ALPHA_BLEND_SRC_ONE |
+				 MACH64_ALPHA_BLEND_DST_ZERO |
+				 MACH64_TEX_LIGHT_FCN_MODULATE |
+				 MACH64_MIP_MAP_DISABLE |
+				 MACH64_BILINEAR_TEX_EN |
+				 MACH64_TEX_BLEND_FCN_LINEAR);
 
-   bias = mmesa->lod_bias & 0xff;
-   mmesa->setup.tex_cntl_c = (MACH64_Z_WRITE_ENABLE |
-				MACH64_SHADE_ENABLE |
-				MACH64_DITHER_ENABLE |
-				MACH64_ALPHA_IN_TEX_COMPLETE_A |
-				MACH64_LIGHT_DIS |
-				MACH64_ALPHA_LIGHT_DIS |
-				MACH64_TEX_CACHE_FLUSH |
-				(bias << MACH64_LOD_BIAS_SHIFT));
+   mmesa->setup.sc_left_right = 0x1fff0000;
+   mmesa->setup.sc_top_bottom = 0x3fff0000;
 
-   mmesa->setup.misc_3d_state_cntl_reg = (MACH64_MISC_SCALE_3D_TEXMAP_SHADE |
-					    MACH64_MISC_SCALE_PIX_REPLICATE |
-					    MACH64_ALPHA_COMB_ADD_CLAMP |
-					    MACH64_FOG_VERTEX |
-					    MACH64_ALPHA_BLEND_SRC_ONE |
-					    MACH64_ALPHA_BLEND_DST_ZERO |
-					    MACH64_ALPHA_TEST_ALWAYS);
+   mmesa->setup.dp_fog_clr    = 0x00ffffff;
+   mmesa->setup.dp_write_mask = 0xffffffff;
 
-   mmesa->setup.texture_clr_cmp_clr_c = 0x00000000;
-   mmesa->setup.texture_clr_cmp_msk_c = 0xffffffff;
+   mmesa->setup.dp_pix_width = ((format << 0) |
+				(format << 4) |
+				(format << 8) |
+				(format << 16) |
+				(format << 28));
 
-   mmesa->setup.fog_color_c = 0x00000000;
+   mmesa->setup.dp_mix = (MACH64_BKGD_MIX_S |
+			  MACH64_FRGD_MIX_S);
+   mmesa->setup.dp_src = (MACH64_BKGD_SRC_3D |
+			  MACH64_FRGD_SRC_3D |
+			  MACH64_MONO_SRC_ONE);
 
-   mmesa->setup.pm4_vc_fpu_setup = (MACH64_FRONT_DIR_CCW |
-				      MACH64_BACKFACE_SOLID |
-				      MACH64_FRONTFACE_SOLID |
-				      MACH64_FPU_COLOR_GOURAUD |
-				      MACH64_FPU_SUB_PIX_2BITS |
-				      MACH64_FPU_MODE_3D |
-				      MACH64_TRAP_BITS_DISABLE |
-				      MACH64_XFACTOR_2 |
-				      MACH64_YFACTOR_2 |
-				      MACH64_FLAT_SHADE_VERTEX_OGL |
-				      MACH64_FPU_ROUND_TRUNCATE |
-				      MACH64_WM_SEL_8DW);
+   mmesa->setup.clr_cmp_cntl  = 0x00000000;
+   mmesa->setup.gui_traj_cntl = (MACH64_DST_X_LEFT_TO_RIGHT |
+				 MACH64_DST_Y_TOP_TO_BOTTOM);
 
-   mmesa->setup.setup_cntl = (MACH64_COLOR_GOURAUD |
-				MACH64_PRIM_TYPE_TRI |
-				MACH64_TEXTURE_ST_MULT_W |
-				MACH64_STARTING_VERTEX_1 |
-				MACH64_ENDING_VERTEX_3 |
-				MACH64_SU_POLY_LINE_NOT_LAST |
-				MACH64_SUB_PIX_2BITS);
+   mmesa->setup.setup_cntl = (MACH64_DONT_START_ANY |
+			      MACH64_FLAT_SHADE_OFF |
+			      MACH64_SOLID_MODE_OFF |
+			      MACH64_LOG_MAX_INC_ADJ);
+   mmesa->setup.setup_cntl = 0;
 
-   mmesa->setup.tex_size_pitch_c = 0x00000000;
-   mmesa->setup.constant_color_c = 0x00ffffff;
+   mmesa->setup.tex_size_pitch = 0x00000000;
 
-   mmesa->setup.dp_write_mask   = 0xffffffff;
-   mmesa->setup.sten_ref_mask_c = 0xffff0000;
-   mmesa->setup.plane_3d_mask_c = 0xffffffff;
+   mmesa->setup.tex_cntl = ((0 << MACH64_LOD_BIAS_SHIFT) |
+			    (0 << MACH64_COMP_FACTOR_SHIFT) |
+			    MACH64_COMP_COMBINE_MODULATE |
+			    MACH64_COMP_BLEND_NEAREST |
+			    MACH64_COMP_FILTER_NEAREST |
+			    /*MACH64_TEX_ST_DIRECT |*/
+			    MACH64_TEX_SRC_LOCAL |
+			    MACH64_TEX_UNCOMPRESSED |
+			    MACH64_TEX_CACHE_FLUSH |
+			    MACH64_TEX_CACHE_SIZE_4K);
 
-   mmesa->setup.window_xy_offset = 0x00000000;
-
-   mmesa->setup.scale_3d_cntl = (MACH64_SCALE_DITHER_TABLE |
-				   MACH64_TEX_CACHE_SIZE_FULL |
-				   MACH64_DITHER_INIT_RESET |
-				   MACH64_SCALE_3D_TEXMAP_SHADE |
-				   MACH64_SCALE_PIX_REPLICATE |
-				   MACH64_ALPHA_COMB_ADD_CLAMP |
-				   MACH64_FOG_VERTEX |
-				   MACH64_ALPHA_BLEND_SRC_ONE |
-				   MACH64_ALPHA_BLEND_DST_ZERO |
-				   MACH64_ALPHA_TEST_ALWAYS |
-				   MACH64_COMPOSITE_SHADOW_CMP_EQUAL |
-				   MACH64_TEX_MAP_ALPHA_IN_TEXTURE |
-				   MACH64_TEX_CACHE_LINE_SIZE_4QW);
-#endif
+   mmesa->setup.secondary_tex_off = 0x00000000;
+   mmesa->setup.tex_offset = 0x00000000;
 
    mmesa->new_state = MACH64_NEW_ALL;
 }

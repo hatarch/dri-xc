@@ -36,6 +36,9 @@
 #include "mach64_ioctl.h"
 #include "mach64_span.h"
 #include "mach64_state.h"
+#include "mach64_tex.h"
+#include "mach64_vb.h"
+#include "mach64_pipeline.h"
 
 #include "context.h"
 #include "mem.h"
@@ -43,13 +46,13 @@
 
 #ifndef MACH64_DEBUG
 int MACH64_DEBUG = (0
-/*		  | DEBUG_ALWAYS_SYNC */
-/*		  | DEBUG_VERBOSE_API */
-/*		  | DEBUG_VERBOSE_MSG */
-/*		  | DEBUG_VERBOSE_LRU */
-/*		  | DEBUG_VERBOSE_DRI */
-/*		  | DEBUG_VERBOSE_IOCTL */
-/*		  | DEBUG_VERBOSE_2D */
+/*		    | DEBUG_ALWAYS_SYNC */
+		    | DEBUG_VERBOSE_API
+		    | DEBUG_VERBOSE_MSG
+/*		    | DEBUG_VERBOSE_LRU */
+/*		    | DEBUG_VERBOSE_DRI */
+		    | DEBUG_VERBOSE_IOCTL
+/*		    | DEBUG_VERBOSE_2D */
    );
 #endif
 
@@ -68,7 +71,6 @@ GLboolean mach64CreateContext( Display *dpy, GLvisual *glVisual,
 
    ctx = driContextPriv->mesaContext;
 
-   /* Initialize mach64Context */
    mmesa->glCtx = ctx;
    mmesa->display = dpy;
 
@@ -85,20 +87,15 @@ GLboolean mach64CreateContext( Display *dpy, GLvisual *glVisual,
    mmesa->sarea = (ATISAREAPrivPtr)((char *)sPriv->pSAREA +
 				    sizeof(XF86DRISAREARec));
 
-   switch ( glVisual->DepthBits ) {
-   case 16:
-      mmesa->depth_scale = 1.0 / (GLdouble)0xffff;
-      mmesa->ClearDepth = 0xffff;
-      break;
-   case 24:
-      mmesa->depth_scale = 1.0 / (GLdouble)0xffffff;
-      mmesa->ClearDepth = 0xffffff00;
-      break;
-   case 32:
-      mmesa->depth_scale = 1.0 / (GLdouble)0xffffffff;
-      mmesa->ClearDepth = 0xffffffff;
-      break;
-   };
+   mmesa->CurrentTexObj[0] = NULL;
+   mmesa->CurrentTexObj[1] = NULL;
+   make_empty_list( &mmesa->SwappedOut );
+   for ( i = 0 ; i < mach64Screen->numTextureHeaps ; i++ ) {
+      make_empty_list( &mmesa->TexObjList[i] );
+      mmesa->texHeap[i] = mmInit( 0, mach64Screen->textureSize[i] );
+      mmesa->texAge[i] = -1;
+   }
+   mmesa->lastTexHeap = mach64Screen->numTextureHeaps;
 
    mmesa->RenderIndex = -1;		/* Impossible value */
    mmesa->new_state = MACH64_NEW_ALL;
@@ -112,10 +109,11 @@ GLboolean mach64CreateContext( Display *dpy, GLvisual *glVisual,
    mach64DDInitIoctlFuncs( ctx );
    mach64DDInitStateFuncs( ctx );
    mach64DDInitSpanFuncs( ctx );
+   mach64DDInitTextureFuncs( ctx );
 
-   ctx->Driver.TriangleCaps = (DD_TRI_CULL
-			       | DD_TRI_LIGHT_TWOSIDE
-			       | DD_TRI_OFFSET);
+   ctx->Driver.TriangleCaps = (DD_TRI_CULL |
+			       DD_TRI_LIGHT_TWOSIDE |
+			       DD_TRI_OFFSET);
 
    /* Ask Mesa to clip fog coordinates for us
     */
@@ -127,16 +125,29 @@ GLboolean mach64CreateContext( Display *dpy, GLvisual *glVisual,
    ctx->Shared->DefaultD[2][1].DriverData = NULL;
 
    if ( mach64Screen->textureSize[0] < 1*1024*1024 ) {
-      ctx->Const.MaxTextureLevels = 1;
       ctx->Const.MaxTextureSize = 1 << 8;
    } else if ( mach64Screen->textureSize[0] < 4*1024*1024 ) {
-      ctx->Const.MaxTextureLevels = 1;
       ctx->Const.MaxTextureSize = 1 << 9;
    } else {
-      ctx->Const.MaxTextureLevels = 1;
       ctx->Const.MaxTextureSize = 1 << 10;
    }
+   ctx->Const.MaxTextureLevels = 1;
    ctx->Const.MaxTextureUnits = 2;
+
+   /* If Mesa has current a vertex buffer, make sure the driver's VB
+    * data is up to date.
+    */
+   if ( ctx->VB )
+      mach64DDRegisterVB( ctx->VB );
+
+   /* Register our pipeline stages.
+    */
+   if ( ctx->NrPipelineStages ) {
+      ctx->NrPipelineStages =
+	 mach64DDRegisterPipelineStages( ctx->PipelineStage,
+					 ctx->PipelineStage,
+					 ctx->NrPipelineStages );
+   }
 
    mach64DDInitState( mmesa );
 

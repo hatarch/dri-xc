@@ -57,7 +57,7 @@ typedef struct {
 
    int agpMode;
 
-   int numTexHeaps;
+   int numTextureHeaps;
    int textureOffset[MACH64_NR_TEX_HEAPS];
    int textureSize[MACH64_NR_TEX_HEAPS];
    int logTextureGranularity[MACH64_NR_TEX_HEAPS];

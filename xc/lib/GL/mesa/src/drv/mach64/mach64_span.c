@@ -43,7 +43,7 @@
    mach64ScreenPrivate *mach64Screen = mmesa->mach64Screen;		\
    __DRIscreenPrivate *sPriv = mmesa->driScreen;			\
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;			\
-   GLuint pitch = mmesa->drawPitch;					\
+   GLuint pitch = mmesa->drawPitch * mach64Screen->cpp;			\
    GLuint height = dPriv->h;						\
    char *buf = (char *)(sPriv->pFB +					\
 			mmesa->drawOffset +				\
@@ -60,11 +60,11 @@
    mach64ScreenPrivate *mach64Screen = mmesa->mach64Screen;		\
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;			\
    __DRIscreenPrivate *sPriv = mmesa->driScreen;			\
-   GLuint pitch = mach64Screen->depthPitch;				\
+   GLuint pitch = mach64Screen->depthPitch * 2;				\
    GLuint height = dPriv->h;						\
    char *buf = (char *)(sPriv->pFB +					\
 			mach64Screen->depthOffset +			\
-			dPriv->x * mach64Screen->cpp +			\
+			dPriv->x * 2 +					\
 			dPriv->y * pitch)
 
 #define LOCAL_STENCIL_VARS	LOCAL_DEPTH_VARS

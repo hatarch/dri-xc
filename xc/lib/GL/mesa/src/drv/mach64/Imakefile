@@ -49,18 +49,26 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		mach64_dd.c \
 		mach64_ioctl.c \
 		mach64_lock.c \
+                mach64_pipeline.c \
                 mach64_screen.c \
 		mach64_span.c \
 		mach64_state.c \
+		mach64_tex.c \
+		mach64_tris.c \
+		mach64_vb.c \
 		mach64_xmesa.c
 
    MACH64OBJS = mach64_context.o \
 		mach64_dd.o \
 		mach64_ioctl.o \
 		mach64_lock.o \
+                mach64_pipeline.o \
                 mach64_screen.o \
 		mach64_span.o \
 		mach64_state.o \
+		mach64_tex.o \
+		mach64_tris.o \
+		mach64_vb.o \
 		mach64_xmesa.o
 
 #if !GlxUseBuiltInDRIDriver

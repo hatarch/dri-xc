@@ -43,6 +43,7 @@
 #include "xf86drmMach64.h"
 
 #include "types.h"
+#include "mm.h"
 
 #include "mach64_sarea.h"
 #include "mach64_reg.h"
@@ -80,13 +81,49 @@ typedef struct mach64_context *mach64ContextPtr;
 
 /* Subpixel offsets for window coordinates:
  */
-#define SUBPIXEL_X (-0.5F)
-#define SUBPIXEL_Y (-0.5F + 0.125)
+#define SUBPIXEL_X	(0.0F)
+#define SUBPIXEL_Y	(0.0F)
 
 typedef void (*mach64_interp_func)( GLfloat t,
 				    GLfloat *result,
 				    const GLfloat *in,
 				    const GLfloat *out );
+
+
+struct mach64_texture_object {
+   struct mach64_texture_object *next;
+   struct mach64_texture_object *prev;
+   struct gl_texture_object *tObj;
+
+   PMemBlock memBlock;
+   GLuint offset;
+   GLuint size;
+
+   GLuint dirty;
+   GLuint age;
+
+   GLint bound;
+   GLint heap;
+
+   GLint widthLog2;
+   GLint heightLog2;
+   GLint maxLog2;
+
+   GLint hasAlpha;
+   GLint textureFormat;
+   GLint texelBytes;
+
+   /* Have to keep these separate due to how they are programmed.
+    * FIXME: Why don't we just use the tObj values?
+    */
+   GLboolean BilinearMin;
+   GLboolean BilinearMag;
+   GLboolean ClampS;
+   GLboolean ClampT;
+};
+
+typedef struct mach64_texture_object *mach64TextureObjectPtr;
+
 
 struct mach64_context {
    GLcontext *glCtx;
@@ -95,9 +132,7 @@ struct mach64_context {
     */
    GLuint new_state;
    GLuint dirty;			/* Hardware state to be updated */
-#if 0
    mach64_context_regs_t setup;
-#endif
 
    GLuint vertsize;
    GLfloat depth_scale;
@@ -112,15 +147,13 @@ struct mach64_context {
    GLint tmu_source[2];
    GLint tex_dest[2];
 
-#if 0
    /* Texture object bookkeeping
     */
    GLint lastTexHeap;
-   struct mach64_texture_object CurrentTexObj[2];
+   struct mach64_texture_object *CurrentTexObj[2];
    struct mach64_texture_object SwappedOut;
    struct mach64_texture_object TexObjList[MACH64_NR_TEX_HEAPS];
    memHeap_t *texHeap[MACH64_NR_TEX_HEAPS];
-#endif
 
    /* Current rendering state, fallbacks
     */
@@ -137,7 +170,7 @@ struct mach64_context {
    GLuint SetupDone;
    GLuint SetupIndex;
    GLuint RenderIndex;
-   GLuint UsingFastPath;
+   GLuint OnFastPath;
    mach64_interp_func interp;
 
    /* DMA buffers
@@ -147,7 +180,6 @@ struct mach64_context {
    /* Visual, drawable, cliprect and scissor information
     */
    GLenum DrawBuffer;
-   GLint drawX, drawY;
    GLint drawOffset, drawPitch;
    GLenum ReadBuffer;
    GLint readOffset, readPitch;
@@ -173,6 +205,12 @@ struct mach64_context {
    mach64ScreenPrivate *mach64Screen;	/* Screen private DRI data */
    ATISAREAPrivPtr sarea;		/* Private SAREA data */
 
+   /* Texture aging and DMA based aging.
+    */
+   unsigned int texAge[MACH64_NR_TEX_HEAPS];
+   unsigned int dirtyAge;		/* buffer age for synchronization */
+   unsigned int lastSwap;		/* throttling runaway apps */
+
    /* Performance counters
     */
    GLuint boxes;			/* Draw performance boxes */
@@ -192,14 +230,50 @@ extern GLboolean mach64CreateContext( Display *dpy, GLvisual *glVisual,
 extern void mach64DestroyContext( mach64ContextPtr mach64ctx );
 
 
+/* ================================================================
+ * Color support:
+ */
+
+#define MACH64PACKCOLOR332(r, g, b)					\
+   (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
+
+#define MACH64PACKCOLOR1555(r, g, b, a)					\
+   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) |	\
+    ((a) ? 0x8000 : 0))
+
+#define MACH64PACKCOLOR565(r, g, b)					\
+   ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
+
+#define MACH64PACKCOLOR888(r, g, b)					\
+   (((r) << 16) | ((g) << 8) | (b))
+
+#define MACH64PACKCOLOR8888(r, g, b, a)					\
+   (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
+
+#define MACH64PACKCOLOR4444(r, g, b, a)					\
+   ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
+
+static __inline__ GLuint mach64PackColor( GLuint cpp,
+					  GLubyte r, GLubyte g,
+					  GLubyte b, GLubyte a )
+{
+   switch ( cpp ) {
+   case 2:
+      return MACH64PACKCOLOR565( r, g, b );
+   case 4:
+      return MACH64PACKCOLOR8888( r, g, b, a );
+   default:
+      return 0;
+   }
+}
+
 
 /* ================================================================
  * Debugging:
  */
-#define DEBUG			0
-#define DEBUG_LOCKING		0
+#define DO_DEBUG		0
 
-#if DEBUG
+#if DO_DEBUG
 extern int MACH64_DEBUG;
 #else
 #define MACH64_DEBUG		0
