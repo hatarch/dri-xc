@@ -66,6 +66,8 @@ static int XF86SmtClientPrivateIndex;
 #endif
 
 extern void XFree86SMTExtensionInit(void);
+extern void XFree86SMTWriteBufferEmptyEvent(ClientPtr client,
+					    int sequenceNumber);
 
 static DISPATCH_PROC(ProcXF86SMTDispatch);
 static DISPATCH_PROC(ProcXF86SMTQueryVersion);
