@@ -239,6 +239,7 @@ static void dmxConfigCopyFromOption(DMXConfigOptionPtr o)
     int                argc   = 0;
     char               **argv = NULL;
 
+    if (serverGeneration != 1) return; /* FIXME: only do once, for now */
     if (!o || !o->string) return;
     for (pt = o->option; pt; pt = pt->next) {
         if (pt->string) {
@@ -293,7 +294,7 @@ static void dmxConfigFromConfigFile(void)
 {
     DMXConfigEntryPtr pt;
     const char        *name;
-    
+
     for (pt = dmxConfigEntry; pt; pt = pt->next) {
                                 /* FIXME -- if an input is specified, use it */
         if (pt->type != dmxConfigVirtual) continue;
