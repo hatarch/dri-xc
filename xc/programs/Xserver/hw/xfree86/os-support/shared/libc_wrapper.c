@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/libc_wrapper.c,v 1.52 1999/07/18 08:14:37 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/libc_wrapper.c,v 1.56 1999/12/27 01:34:00 robin Exp $ */
 /*
  * Copyright 1997 by The XFree86 Project, Inc.
  *
@@ -183,7 +183,7 @@ void
 xf86qsort(void *base, xf86size_t nmemb, xf86size_t size,
 	  int (*comp)(const void *, const void *))
 {
-	return qsort(base, nmemb, size, comp);
+	qsort(base, nmemb, size, comp);
 }
 
 /* string functions */
@@ -327,7 +327,7 @@ xf86snprintf(char *s, xf86size_t len, const char *format, ...)
     int ret;
     va_list args;
     va_start(args, format);
-    ret = vsnprintf(s, len, format, args);
+    ret = vsnprintf(s, (size_t)len, format, args);
     va_end(args);
     return ret;
 }
@@ -717,7 +717,7 @@ xf86vsprintf(char *s, const char *format, va_list ap)
 int
 xf86vsnprintf(char *s, xf86size_t len, const char *format, va_list ap)
 {
-	return vsnprintf(s, len, format, ap);
+	return vsnprintf(s, (size_t)len, format, ap);
 }
 
 #ifdef HAVE_VFSCANF
@@ -1393,6 +1393,7 @@ int xf86mkdir(const char *pathname, xf86mode_t xfmode)
     xf86errno   = xf86GetErrno();
     return rc;
 }
+
 
 /* Several math functions */
 

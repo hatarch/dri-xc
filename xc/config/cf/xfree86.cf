@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.246 1999/08/29 12:20:50 dawes Exp $
+XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.255 2000/01/03 14:29:59 robin Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -18,17 +18,13 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #define XConfigDir		$(LIBDIR)
 #endif
 
-#ifndef NewInput
-#define NewInput YES
-#endif
-
 /*
  * Default settings for which X Servers to build.
  */
 
 /* XInput drivers */
 #ifndef XInputDrivers
-#if NewInput
+#if 1
 #define XInputDrivers		dynapro microtouch wacom
 #else
 #define XInputDrivers		dynapro elo2300 elographics magellan \
@@ -108,6 +104,14 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #ifndef XF86RAC
 #define XF86RAC			YES
 #endif
+/* int10 module */
+#ifndef XF86INT10
+#define XF86INT10               NO
+#endif
+#define X86EMU_GENERIC  1
+#define X86VM           2
+#define X86EMU_OS       3
+
 /*
  * Amiga framebuffer module.
  * This is for build testing only.  It isn't actually used on this platform.
@@ -122,7 +126,7 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 				neomagic i740 tdfx \
 				cirrus tseng trident chips apm \
 				GlideDriver fbdev \
-				ati vga XF86ExtraCardDrivers
+				ati r128 vga XF86ExtraCardDrivers
 #endif
 #endif
 
@@ -222,7 +226,7 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 
 /* Pure PCI drivers should go first */
 #ifndef XF86CardDrivers
-#define XF86CardDrivers		mga glint s3virge rendition tga \
+#define XF86CardDrivers		mga tdfx glint s3virge rendition tga \
 				vga XF86ExtraCardDrivers
 #endif
 #endif
@@ -476,6 +480,14 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #endif
 
 /*
+ * Build the Rush extension library (non standard extension for cooperation
+ * between glide library and X server). Enabled by default only for Linux.
+ */
+#ifndef BuildXF86RushExt
+#define BuildXF86RushExt	NO
+#endif
+
+/*
  * XIE
  */
 #ifndef BuildXIE
@@ -549,6 +561,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #ifndef BuildGLXLibrary
 #define BuildGLXLibrary		YES
 #endif
+#ifndef BuildXF86RushLibrary
+#define BuildXF86RushLibrary	BuildXF86RushExt
+#endif
 
 /*
  * Build the XFree86-VidMode extension
@@ -563,6 +578,13 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
  */
 #ifndef BuildXF86MiscExt
 #define BuildXF86MiscExt		NO
+#endif
+
+/*
+ * Build the XFree86-Bigfont extension
+ */
+#ifndef BuildXF86BigfontExt
+#define BuildXF86BigfontExt		HasShm
 #endif
 
 /*
@@ -782,15 +804,6 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #endif
 #endif
 
-/* A temporary addition for testing the new input device code. */
-#ifndef NewInputDefines
-#if NewInput
-#define NewInputDefines -DNEW_INPUT
-#else
-#define NewInputDefines /**/
-#endif
-#endif
-
 #if !HasSnprintf
 #define ServerSnprintfDefines -DNEED_SNPRINTF
 #else
@@ -804,12 +817,13 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 				XFree86LoaderDefines -DXFree86Server \
 				VidModeExtensionDefines \
 				ServerSnprintfDefines \
-				-DX_BYTE_ORDER=ByteOrder NewInputDefines
+				-DX_BYTE_ORDER=ByteOrder \
+				-DSMART_SCHEDULE
 #endif
 
 #ifndef XFree86ServerOSDefines
 #define XFree86ServerOSDefines	-DDDXOSINIT -DSERVER_LOCK -DDDXOSFATALERROR \
-				-DDDXOSVERRORF
+				-DDDXOSVERRORF -DSMART_SCHEDULE
 #endif
 
 #ifndef XFree86ConsoleDefines
@@ -913,7 +927,7 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 #endif
 
 #ifndef XFree86Version
-#define XFree86Version	3916
+#define XFree86Version	3917
 #endif
 
 #ifndef XVendorString

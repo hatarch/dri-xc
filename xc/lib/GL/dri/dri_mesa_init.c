@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/dri/dri_mesa_init.c,v 1.2 1999/06/27 14:07:23 dawes Exp $ */
+/* $XFree86: xc/lib/GL/dri/dri_mesa_init.c,v 1.3 1999/12/14 01:32:22 robin Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.

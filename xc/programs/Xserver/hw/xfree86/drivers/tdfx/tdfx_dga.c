@@ -4,8 +4,6 @@
 #include "xf86_OSproc.h"
 #include "xf86_ansic.h"
 #include "dgaproc.h"
-#include "xaa.h"
-#include "xaalocal.h"
 
 #include "tdfx.h"
 
@@ -27,137 +25,94 @@ DGAFunctionRec TDFX_DGAFuncs = {
   TDFX_SetMode,
   TDFX_SetViewport,
   TDFX_GetViewport,
-  0, /* Sync function must be filled in later */
+  TDFXSync,
   TDFX_FillRect,
   TDFX_BlitRect,
   TDFX_BlitTransRect
 };
-
-static DGAModePtr
-TDFXSetupDGAMode(ScrnInfoPtr pScrn, DGAModePtr modes, int *num, 
-		 int bitsPerPixel, int depth, Bool pixmap,
-		 unsigned long red, unsigned long green, unsigned long blue,
-		 short visualClass) {
-  DisplayModePtr firstMode, pMode;
-  TDFXPtr pTDFX = TDFXPTR(pScrn);
-  DGAModePtr mode, newmodes;
-  int Bpp = bitsPerPixel >> 3;
-
-  pMode = firstMode = pScrn->modes;
-
-  do {
-    if (!(newmodes = xrealloc(modes, (*num+1)*sizeof(DGAModeRec))))
-      break;
-    
-    modes = newmodes;
-    mode = modes+*num;
-
-    mode->mode = pMode;
-    mode->flags = DGA_CONCURRENT_ACCESS;
-
-    if (pixmap) mode->flags |= DGA_PIXMAP_AVAILABLE;
-    if (!pTDFX->NoAccel)
-      mode->flags |= DGA_FILL_RECT | DGA_BLIT_RECT;
-    if (pMode->Flags & V_DBLSCAN)
-      mode->flags |= DGA_DOUBLESCAN;
-    if (pMode->Flags & V_INTERLACE)
-      mode->flags |= DGA_INTERLACED;
-    mode->byteOrder = pScrn->imageByteOrder;
-    mode->depth = depth;
-    mode->bitsPerPixel = bitsPerPixel;
-    mode->red_mask = red;
-    mode->green_mask = green;
-    mode->blue_mask = blue;
-    mode->visualClass = visualClass;
-    mode->viewportWidth = pMode->HDisplay;
-    mode->viewportHeight = pMode->VDisplay;
-    mode->xViewportStep = 1;
-    mode->yViewportStep = 1;
-    mode->viewportFlags = DGA_FLIP_RETRACE;
-    mode->offset = pTDFX->fbOffset;
-    mode->address = pTDFX->FbBase;
-    mode->imageWidth=pMode->HDisplay;
-    mode->bytesPerScanline = mode->imageWidth*Bpp;
-    mode->imageHeight=pTDFX->FbMapSize/mode->bytesPerScanline;
-    if (mode->imageHeight>2046) mode->imageHeight=2046;
-    mode->pixmapWidth=mode->imageHeight;
-    mode->pixmapHeight=mode->viewportHeight;
-    mode->maxViewportX = mode->imageWidth - mode->viewportWidth;
-    mode->maxViewportY = mode->imageHeight - mode->viewportHeight;
-
-    (*num)++;
-    
-    pMode = pMode->next;
-  } while (pMode != firstMode);
-
-  return modes;
-}
-
 
 Bool
 TDFXDGAInit(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   TDFXPtr pTDFX;
-  DGAModePtr modes = 0;
-  int num = 0;
+  DisplayModePtr pMode, firstMode;
+  DGAModePtr modes=0, newmodes=0, currentMode;
+  int num=0;
+  Bool oneMore;
 
   pTDFX = TDFXPTR(pScrn);
+  pMode = firstMode = pScrn->modes;
 
-  /* 8bpp Pseudo Color */
-  modes = TDFXSetupDGAMode(pScrn, modes, &num, 8, 8,
-			   (pScrn->bitsPerPixel==8),
-			   0, 0, 0, PseudoColor);
+  while (pMode) {
+    newmodes = xrealloc(modes, (num+1)*sizeof(DGAModeRec));
+    oneMore = FALSE;
+    if (!newmodes) {
+      xfree(modes);
+      return FALSE;
+    }
+    modes = newmodes;
 
-#if 0
-  /* 15bpp True Color */
-  modes = TDFXSetupDGAMode(pScrn, modes, &num, 16, 15,
-			   (pScrn->bitsPerPixel==16),
-			   0x7c00, 0x03e0, 0x001f, TrueColor);
+SECOND_PASS:
 
-  /* 15bpp Direct Color */
-  modes = TDFXSetupDGAMode(pScrn, modes, &num, 16, 15,
-			   (pScrn->bitsPerPixel==16),
-			   0x7c00, 0x03e0, 0x001f, DirectColor);
-#endif
+    currentMode = modes+num;
+    num++;
+    currentMode->mode = pMode;
+    currentMode->flags = DGA_CONCURRENT_ACCESS | DGA_PIXMAP_AVAILABLE;
+    if (!pTDFX->NoAccel)
+      currentMode->flags |= DGA_FILL_RECT | DGA_BLIT_RECT;
+    if (pMode->Flags & V_DBLSCAN)
+      currentMode->flags |= DGA_DOUBLESCAN;
+    if (pMode->Flags & V_INTERLACE)
+      currentMode->flags |= DGA_INTERLACED;
+    currentMode->byteOrder = pScrn->imageByteOrder;
+    currentMode->depth = pScrn->depth;
+    currentMode->bitsPerPixel = pScrn->bitsPerPixel;
+    currentMode->red_mask = pScrn->mask.red;
+    currentMode->green_mask = pScrn->mask.green;
+    currentMode->blue_mask = pScrn->mask.blue;
+    currentMode->viewportWidth = pMode->HDisplay;
+    currentMode->viewportHeight = pMode->VDisplay;
+    currentMode->xViewportStep = (3 - pTDFX->cpp);
+    currentMode->yViewportStep = 1;
+    currentMode->viewportFlags = DGA_FLIP_RETRACE;
+    currentMode->offset = 0;
+    currentMode->address = pTDFX->FbBase;
 
-  /* 16bpp True Color */
-  modes = TDFXSetupDGAMode(pScrn, modes, &num, 16, 16,
-			   (pScrn->bitsPerPixel==16),
-			   0xf800, 0x07e0, 0x001f, TrueColor);
-
-  /* 16bpp Direct Color */
-  modes = TDFXSetupDGAMode(pScrn, modes, &num, 16, 15,
-			   (pScrn->bitsPerPixel==16),
-			   0xf800, 0x07e0, 0x001f, DirectColor);
-
-  /* 24bpp True Color */
-  modes = TDFXSetupDGAMode(pScrn, modes, &num, 24, 24,
-			   (pScrn->bitsPerPixel==24),
-			   0xff0000, 0x00ff00, 0x0000ff, TrueColor);
-
-  /* 24bpp Direct Color */
-  modes = TDFXSetupDGAMode(pScrn, modes, &num, 24, 24,
-			   (pScrn->bitsPerPixel==24),
-			   0xff0000, 0x00ff00, 0x0000ff, DirectColor);
-
-  /* 32bpp True Color */
-  modes = TDFXSetupDGAMode(pScrn, modes, &num, 32, 24,
-			   (pScrn->bitsPerPixel==24),
-			   0xff0000, 0x00ff00, 0x0000ff, TrueColor);
-
-  /* 32bpp Direct Color */
-  modes = TDFXSetupDGAMode(pScrn, modes, &num, 32, 24,
-			   (pScrn->bitsPerPixel==24),
-			   0xff0000, 0x00ff00, 0x0000ff, DirectColor);
-
-  pTDFX->numDGAModes = num;
+    if (oneMore) { /* first one is narrow width */
+      currentMode->bytesPerScanline = ((pMode->HDisplay * pTDFX->cpp) + 3) & ~3L;
+      currentMode->imageWidth = pMode->HDisplay;
+      currentMode->imageHeight =  pScrn->virtualY;
+      currentMode->pixmapWidth = currentMode->imageWidth;
+      currentMode->pixmapHeight = currentMode->imageHeight;
+      currentMode->maxViewportX = currentMode->imageWidth - 
+	currentMode->viewportWidth;
+      /* this might need to get clamped to some maximum */
+      currentMode->maxViewportY = currentMode->imageHeight -
+	currentMode->viewportHeight;
+      oneMore = FALSE;
+      goto SECOND_PASS;
+    } else {
+      currentMode->bytesPerScanline = ((pScrn->displayWidth * pTDFX->cpp) + 3) & ~3L;
+      currentMode->imageWidth = pScrn->displayWidth;
+      currentMode->imageHeight =  pScrn->virtualY;
+      currentMode->pixmapWidth = currentMode->imageWidth;
+      currentMode->pixmapHeight = currentMode->imageHeight;
+      currentMode->maxViewportX = currentMode->imageWidth - 
+	currentMode->viewportWidth;
+      /* this might need to get clamped to some maximum */
+      currentMode->maxViewportY = currentMode->imageHeight -
+	currentMode->viewportHeight;
+    }	    
+    
+    pMode = pMode->next;
+    if (pMode == firstMode) break;
+  }
+  
   pTDFX->DGAModes = modes;
-
-  TDFX_DGAFuncs.Sync=pTDFX->sync;
-  return DGAInit(pScreen, &TDFX_DGAFuncs, modes, num);
+  
+  return DGAInit(pScreen, &TDFX_DGAFuncs, modes, num);  
 }
-
 
 static Bool
 TDFX_SetMode(ScrnInfoPtr pScrn, DGAModePtr pMode)
@@ -171,7 +126,6 @@ TDFX_SetMode(ScrnInfoPtr pScrn, DGAModePtr pMode)
      /* put the ScreenParameters back */
      pScrn->displayWidth = OldDisplayWidth[index];
      TDFXSwitchMode(index, pScrn->currentMode, 0);
-     TDFXAdjustFrame(index, pScrn->frameX0, pScrn->frameY0, 0);
      pTDFX->DGAactive = FALSE;
    } else {
      if (!pTDFX->DGAactive) {  /* save the old parameters */
@@ -211,11 +165,10 @@ TDFX_FillRect(ScrnInfoPtr pScrn, int x, int y, int w, int h,
 {
   TDFXPtr pTDFX = TDFXPTR(pScrn);
 
-  if (!pTDFX->AccelInfoRec) return;
-
-  (*pTDFX->AccelInfoRec->SetupForSolidFill)(pScrn, color, GXcopy, ~0);
-  (*pTDFX->AccelInfoRec->SubsequentSolidFillRect)(pScrn, x, y, w, h);
-  SET_SYNC_FLAG(pTDFX->AccelInfoRec);
+  if (pTDFX->AccelInfoRec) {
+    (*pTDFX->AccelInfoRec->SetupForSolidFill)(pScrn, color, GXcopy, ~0);
+    (*pTDFX->AccelInfoRec->SubsequentSolidFillRect)(pScrn, x, y, w, h);
+  }
 }
 
 static void 
@@ -223,16 +176,16 @@ TDFX_BlitRect(ScrnInfoPtr pScrn, int srcx, int srcy, int w, int h,
 	      int dstx, int dsty)
 {
   TDFXPtr pTDFX = TDFXPTR(pScrn);
-  int xdir = ((srcx < dstx) && (srcy == dsty)) ? -1 : 1;
-  int ydir = (srcy < dsty) ? -1 : 1;
 
-  if (!pTDFX->AccelInfoRec) return;
+  if (pTDFX->AccelInfoRec) {
+    int xdir = ((srcx < dstx) && (srcy == dsty)) ? -1 : 1;
+    int ydir = (srcy < dsty) ? -1 : 1;
 
-  (*pTDFX->AccelInfoRec->SetupForScreenToScreenCopy)(pScrn, xdir, ydir, 
-						     GXcopy, ~0, -1);
-  (*pTDFX->AccelInfoRec->SubsequentScreenToScreenCopy)(pScrn, srcx, srcy, 
-						       dstx, dsty, w, h);
-  SET_SYNC_FLAG(pTDFX->AccelInfoRec);
+    (*pTDFX->AccelInfoRec->SetupForScreenToScreenCopy)(pScrn, xdir, ydir, 
+						       GXcopy, ~0, -1);
+    (*pTDFX->AccelInfoRec->SubsequentScreenToScreenCopy)(pScrn, srcx, srcy, 
+							 dstx, dsty, w, h);
+  }
 }
 
 
@@ -244,17 +197,8 @@ TDFX_BlitTransRect(
    int dstx, int dsty,
    unsigned long color
 ){
-  TDFXPtr pTDFX = TDFXPTR(pScrn);
-  int xdir = ((srcx < dstx) && (srcy == dsty)) ? -1 : 1;
-  int ydir = (srcy < dsty) ? -1 : 1;
-
-  if (!pTDFX->AccelInfoRec) return;
-
-  (*pTDFX->AccelInfoRec->SetupForScreenToScreenCopy)(pScrn, xdir, ydir, 
-						     GXcopy, ~0, color);
-  (*pTDFX->AccelInfoRec->SubsequentScreenToScreenCopy)(pScrn, srcx, srcy, 
-						       dstx, dsty, w, h);
-  SET_SYNC_FLAG(pTDFX->AccelInfoRec);
+  /* this one should be separate since the XAA function would
+     prohibit usage of ~0 as the key */
 }
 
 
@@ -277,4 +221,3 @@ TDFX_OpenFramebuffer(
 
     return TRUE;
 }
-

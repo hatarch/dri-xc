@@ -5,7 +5,7 @@
 
    Copyright: 1998,1999
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.5 1999/09/27 14:33:44 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.7 1999/12/27 01:33:58 robin Exp $ */
 
 #ifndef _TDFX_H_
 #define _TDFX_H_
@@ -140,7 +140,6 @@ typedef struct _TDFXRec {
   CloseScreenProcPtr CloseScreen;
   Bool usePIO;
   Bool NoAccel;
-  int numDGAModes;
   DGAModePtr DGAModes;
   Bool DGAactive;
   int DGAViewportStatus;
@@ -159,7 +158,7 @@ typedef struct _TDFXRec {
   int syncDone;
   int scanlineWidth;
   int *scanlineColorExpandBuffers[2];
-  PROPDATA;
+  PROPDATA
 #ifdef XF86DRI
   Bool directRenderingEnabled;
   DRIInfoPtr pDRIInfo;
@@ -172,7 +171,7 @@ typedef struct _TDFXRec {
 } TDFXRec;
 
 typedef struct {
-  PROPSAREADATA;
+  PROPSAREADATA
   int fifoOwner;
   int CtxOwner;
   int TexOwner;
@@ -222,7 +221,6 @@ extern void TDFXSetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 				  unsigned int planemask);
 extern void TDFXSubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, 
 					int w, int h);
-extern void TDFXLostContext(ScreenPtr pScreen);
 
 #ifndef PROP_3DFX
 #define DECLARE(a)
