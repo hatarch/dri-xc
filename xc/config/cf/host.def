@@ -2,16 +2,16 @@
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
 #define BuildServersOnly YES
-#define XF86CardDrivers vga tdfx i810 mga 
+#define XF86CardDrivers glint
 #define LinuxDistribution LinuxRedHat
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
                           -Wnested-externs
-#define DefaultCCOptions -ansi GccWarningOptions -pipe -g
+/* #define DefaultCCOptions -ansi GccWarningOptions -pipe -g */
 #define NormalLibGlx NO
 
 #define BuildXF86DRI YES
-#define HasGlide3 YES
+#define HasGlide3 NO
 
 /* Optionally turn these on for debugging */
 /* #define GlxBuiltInTdfx YES */
