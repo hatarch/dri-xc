@@ -239,7 +239,9 @@ static void TAG(emit)( GLcontext *ctx,
 #endif /* DO_PTEX */
 	 tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 +  tc0_stride);
 #elif DO_TEX1
-	 p += 3;
+	 LE32_OUT_FLOAT( p++, 0.0 );
+	 LE32_OUT_FLOAT( p++, 0.0 );
+	 LE32_OUT_FLOAT( p++, 0.0 );
 #endif
 
 #if DO_SPEC
@@ -259,21 +261,23 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_XYZW
 	 if (mask[i] == 0) {
 	    /* unclipped */
-	    LE32_OUT( p, VIEWPORT_Z( coord[0][2] ) );		/* VERTEX_?_Z */
-	 }
+	    LE32_OUT( p++, VIEWPORT_Z( coord[0][2] ) );		/* VERTEX_?_Z */
+	 } else {
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
-	 p++;
+	    LE32_OUT( p++, 0 );
+#endif
+#if DO_XYZW
+	 }
 #endif
 
 #if DO_RGBA
-	 ((GLubyte *)p)[0] = col[0][2];				/* VERTEX_?_B */
-	 ((GLubyte *)p)[1] = col[0][1];				/* VERTEX_?_G */
-	 ((GLubyte *)p)[2] = col[0][0];				/* VERTEX_?_R */
-	 ((GLubyte *)p)[3] = col[0][3];				/* VERTEX_?_A */
+	 *((GLubyte *)p)++ = col[0][2];				/* VERTEX_?_B */
+	 *((GLubyte *)p)++ = col[0][1];				/* VERTEX_?_G */
+	 *((GLubyte *)p)++ = col[0][0];				/* VERTEX_?_R */
+	 *((GLubyte *)p)++ = col[0][3];				/* VERTEX_?_A */
 	 STRIDE_4UB(col, col_stride);
-#endif
-#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
+#elif DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_XYZW
 	 p++;
 #endif
 
@@ -293,13 +297,17 @@ static void TAG(emit)( GLcontext *ctx,
 			LE32_IN( p - 2 )/65536.0,
 			*(GLuint *)(p - 1) );
 	    }
+	 } else {
+#endif
+#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
+	    LE32_OUT( p, 0 );
+#endif
+#if DO_XYZW
 	 }
 	 coord =  (GLfloat (*)[4])((GLubyte *)coord +  coord_stride);
 #endif
-#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
-	 p++;
-#endif
-	 assert( p == (CARD32 *)((GLuint *)v + mmesa->vertex_size));
+	 
+	 assert( p + 1 == (CARD32 *)((GLuint *)v + mmesa->vertex_size));
       }
    }
    else {
@@ -374,7 +382,9 @@ static void TAG(emit)( GLcontext *ctx,
 	 }
 #endif /* DO_PTEX */
 #elif DO_TEX1
-	 p += 3;
+	 LE32_OUT_FLOAT( p++, 0.0 );
+	 LE32_OUT_FLOAT( p++, 0.0 );
+	 LE32_OUT_FLOAT( p++, 0.0 );
 #endif
 
 #if DO_SPEC
@@ -383,7 +393,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 ((GLubyte *)p)[2] = spec[i][0];			/* VERTEX_?_SPEC_R */
 #endif
 #if DO_FOG
-	 ((GLubyte *)p)[3] = fog[0] * 255.0;			/* VERTEX_?_SPEC_A */
+	 ((GLubyte *)p)[3] = fog[i] * 255.0;			/* VERTEX_?_SPEC_A */
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG
 	 p++;
@@ -392,11 +402,14 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_XYZW
 	 if (mask[i] == 0) {
 	    /* unclipped */
-	    LE32_OUT( p, VIEWPORT_Z( coord[i][2] ) );		/* VERTEX_?_Z */
-	 }
+	    LE32_OUT( p++, VIEWPORT_Z( coord[i][2] ) );		/* VERTEX_?_Z */
+	 } else {
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
-	 p++;
+	    LE32_OUT( p++, 0 );
+#endif
+#if DO_XYZW
+	 }
 #endif
 
 #if DO_RGBA
@@ -425,12 +438,16 @@ static void TAG(emit)( GLcontext *ctx,
 			LE32_IN( p - 2 )/65536.0,
 			*(GLuint *)(p - 1) );
 	    }
-	 }
+	 } else {
 #endif
 #if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
-	 p++;
+	    LE32_OUT( p, 0 );
 #endif
-	 assert( p == (CARD32 *)((GLuint *)v + mmesa->vertex_size));
+#if DO_XYZW
+	 }
+#endif
+
+	 assert( p + 1 == (CARD32 *)((GLuint *)v + mmesa->vertex_size));
       }
    }
 }
@@ -589,7 +606,10 @@ static void TAG(interp)( GLcontext *ctx,
 #endif /* !DO_PTEX */
    }
 #elif DO_TEX1
-   dst += 3; out += 3; in += 3;
+   LE32_OUT_FLOAT( dst++, 0.0 );
+   LE32_OUT_FLOAT( dst++, 0.0 );
+   LE32_OUT_FLOAT( dst++, 0.0 );
+   out += 3; in += 3;
 #endif /* DO_TEX1 */
    
 #if DO_SPEC
@@ -636,7 +656,9 @@ static void TAG(interp)( GLcontext *ctx,
    LE32_OUT( dst,
 	     (VIEWPORT_X( dstclip[0] * w ) << 16) |		/* VERTEX_?_X */
 	     (VIEWPORT_Y( dstclip[1] * w ) & 0xffff) );		/* VERTEX_?_Y */
-   
+
+   assert( dst + 1 == (CARD32 *)(ddverts + (edst << shift)) + mmesa->vertex_size );
+
    if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
       fprintf( stderr, "%s: dst vert: %.2f %.2f %.2f %x\n",
 	       __FUNCTION__,

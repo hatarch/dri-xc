@@ -79,18 +79,18 @@ void TAG(translate_vertex)(GLcontext *ctx,
 	 dst->win[3] = LE32_IN_FLOAT( p++ );
 	
       case NOTEX_VERTEX_FORMAT:
-	 dst->specular[2] = *(((GLubyte *)p)++);
-	 dst->specular[1] = *(((GLubyte *)p)++);
-	 dst->specular[0] = *(((GLubyte *)p)++);
-	 dst->fog = *(((GLubyte *)p)++);
+	 dst->specular[2] = *((GLubyte *)p)++;
+	 dst->specular[1] = *((GLubyte *)p)++;
+	 dst->specular[0] = *((GLubyte *)p)++;
+	 dst->fog = *((GLubyte *)p)++;
 
       case TINY_VERTEX_FORMAT:
 	 dst->win[2] = UNVIEWPORT_Z( LE32_IN( p++ ) );
 
-	 dst->color[2] = *(((GLubyte *)p)++);
-	 dst->color[1] = *(((GLubyte *)p)++);
-	 dst->color[0] = *(((GLubyte *)p)++);
-	 dst->color[3] = *(((GLubyte *)p)++);
+	 dst->color[2] = *((GLubyte *)p)++;
+	 dst->color[1] = *((GLubyte *)p)++;
+	 dst->color[0] = *((GLubyte *)p)++;
+	 dst->color[3] = *((GLubyte *)p)++;
 	 
 	 {
 	    GLuint xy = LE32_IN( p );
@@ -100,6 +100,8 @@ void TAG(translate_vertex)(GLcontext *ctx,
 	 }
    }
 
+   assert( p + 1 == (CARD32 *)((GLuint *)src + mmesa->vertex_size));
+	 
    dst->pointSize = ctx->Point._Size;
 }
 
@@ -148,10 +150,10 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 	 {
 	    GLubyte r, g, b, a;
 	    
-	    b = *(((GLubyte *)p)++);
-	    g = *(((GLubyte *)p)++);
-	    r = *(((GLubyte *)p)++);
-	    a = *(((GLubyte *)p)++);
+	    b = *((GLubyte *)p)++;
+	    g = *((GLubyte *)p)++;
+	    r = *((GLubyte *)p)++;
+	    a = *((GLubyte *)p)++;
 	 }
 
       case TINY_VERTEX_FORMAT:
@@ -162,19 +164,21 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 	    
 	    z = LE32_IN( p++ ) / 65536.0;
 
-	    b = *(((GLubyte *)p)++);
-	    g = *(((GLubyte *)p)++);
-	    r = *(((GLubyte *)p)++);
-	    a = *(((GLubyte *)p)++);
+	    b = *((GLubyte *)p)++;
+	    g = *((GLubyte *)p)++;
+	    r = *((GLubyte *)p)++;
+	    a = *((GLubyte *)p)++;
 	 
 	    xy = LE32_IN( p );
-	    y = (GLfloat)(GLshort)( xy >> 16 ) / 4.0;
-	    x = (GLfloat)(GLshort)( xy & 0xffff ) / 4.0;
+	    x = (GLfloat)(GLshort)( xy >> 16 ) / 4.0;
+	    y = (GLfloat)(GLshort)( xy & 0xffff ) / 4.0;
 	    
 	    fprintf(stderr, "x %f y %f z %f\n", x, y, z);
 	    fprintf(stderr, "r %d g %d b %d a %d\n", r, g, b, a);
 	 }
    }
+   
+   assert( p + 1 == (CARD32 *)((GLuint *)v + mmesa->vertex_size));	 
 
    fprintf(stderr, "\n");
 }

@@ -95,6 +95,11 @@ typedef struct mach64_context *mach64ContextPtr;
 /* The vertex structures.
  */
 
+#if 0
+/* This isn't actually necessary since all accesses to the vertex
+ * structure must be made through the LE32_* macros.
+ */
+
 typedef struct {
    GLubyte	blue;
    GLubyte	green;
@@ -110,24 +115,16 @@ typedef struct {
    mach64_color_t color;		/* Diffuse color */
    GLushort y, x;			/* Coordinates in screen space */
 } mach64_vertex;
+#endif
 
 /* The size of this union is not of relevence:
  */
 union mach64_vertex_t {
-#if 0
-   /* No point in having this here. 
-    * Use the MACH64_VERTEX below to access the mach64_vertex structure instead.
-    */
-   mach64_vertex v;
-#endif
    GLfloat f[16];
    GLuint ui[16];
    GLushort us2[16][2];
    GLubyte ub4[16][4];
 };
-
-#define MACH64_VERTEX( v, vertex_size ) \
-	((mach64_vertex *)((GLuint *)v + vertex_size) - 1)
 
 typedef union mach64_vertex_t mach64Vertex, *mach64VertexPtr;
 

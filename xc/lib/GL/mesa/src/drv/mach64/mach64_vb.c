@@ -111,9 +111,19 @@ static struct {
 		       mmesa->drawY + SUBPIXEL_Y);	\
    const GLfloat sz = 1.0 / mmesa->depth_scale
 
+#if MACH64_NATIVE_VTXFMT
+   
+#define UNVIEWPORT_X(x)    ((GLfloat)(x) / 4.0)  +  dx
+#define UNVIEWPORT_Y(y)  - ((GLfloat)(y) / 4.0)  +  dy
+#define UNVIEWPORT_Z(z)    (GLfloat)((z) >> 15)  *  sz
+
+#else
+
 #define UNVIEWPORT_X(x)    x  +  dx;
 #define UNVIEWPORT_Y(y)  - y  +  dy;
 #define UNVIEWPORT_Z(z)    z  *  sz;
+
+#endif
 
 #define PTEX_FALLBACK() FALLBACK(MACH64_CONTEXT(ctx), MACH64_FALLBACK_TEXTURE, 1)
 

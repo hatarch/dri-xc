@@ -75,6 +75,8 @@ static void mach64RasterPrimitive( GLcontext *ctx, GLuint hwprim );
 static void mach64RenderPrimitive( GLcontext *ctx, GLenum prim );
 
 
+#define MACH64_PRINT_BUFFER 0
+
 /***********************************************************************
  *                    Emit primitives as inline vertices               *
  ***********************************************************************/
@@ -141,17 +143,20 @@ do {									\
 } while (0)
 #endif
 
-static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
+/*static __inline*/ void mach64_draw_quad( mach64ContextPtr mmesa,
 				       mach64VertexPtr v0,
 				       mach64VertexPtr v1,
 				       mach64VertexPtr v2,
 				       mach64VertexPtr v3 )
 {
+   unsigned i;
 #if MACH64_NATIVE_VTXFMT
    GLcontext *ctx = mmesa->glCtx;
-   GLuint vertsize = mmesa->vertex_size;
+   const GLuint vertsize = mmesa->vertex_size;
    GLint a;
    GLfloat ooa;
+   GLuint xy;
+   const GLuint xyoffset = vertsize - 1;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
    unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 4;
    CARD32 *vb, *vbchk;
@@ -168,21 +173,24 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
       mach64_print_vertex( ctx, v3 );
    }
    
-   xx[0] = MACH64_VERTEX( v0, vertsize )->x;
-   yy[0] = MACH64_VERTEX( v0, vertsize )->y;
+   xy = LE32_IN( &v0->ui[xyoffset] );
+   xx[0] = (GLshort)( xy >> 16 );
+   yy[0] = (GLshort)( xy & 0xffff );
    
-   xx[1] = MACH64_VERTEX( v1, vertsize )->x;
-   yy[1] = MACH64_VERTEX( v1, vertsize )->y;
+   xy = LE32_IN( &v1->ui[xyoffset] );
+   xx[1] = (GLshort)( xy >> 16 );
+   yy[1] = (GLshort)( xy & 0xffff );
    
-   xx[2] = MACH64_VERTEX( v3, vertsize )->x;
-   yy[2] = MACH64_VERTEX( v3, vertsize )->y;
+   xy = LE32_IN( &v3->ui[xyoffset] );
+   xx[2] = (GLshort)( xy >> 16 );
+   yy[2] = (GLshort)( xy & 0xffff );
 	   
    a = (xx[0] - xx[2]) * (yy[1] - yy[2]) -
        (yy[0] - yy[2]) * (xx[1] - xx[2]);
-   
-   if ( mmesa->backface_sign &&
+
+   if ( (mmesa->backface_sign &&
 	((a < 0 && !signbit( mmesa->backface_sign )) || 
-	(a > 0 && signbit( mmesa->backface_sign ))) ) {
+	(a > 0 && signbit( mmesa->backface_sign )))) ) {
       /* cull quad */
       if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS )
 	 fprintf(stderr,"Quad culled\n");
@@ -201,8 +209,9 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
-   xx[0] = MACH64_VERTEX( v2, vertsize )->x;
-   yy[0] = MACH64_VERTEX( v2, vertsize )->y;
+   xy = LE32_IN( &v2->ui[xyoffset] );
+   xx[0] = (GLshort)( xy >> 16 );
+   yy[0] = (GLshort)( xy & 0xffff );
 	   
    a = (xx[0] - xx[2]) * (yy[1] - yy[2]) -
        (yy[0] - yy[2]) * (xx[1] - xx[2]);
@@ -215,6 +224,13 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    assert( vb == vbchk );
+   
+#if MACH64_PRINT_BUFFER
+   fprintf(stderr, "quad:\n");
+   for (i = 0; i < vbsiz; i++)
+      fprintf(stderr, "  %08lx\n", *(vb - vbsiz + i));
+   fprintf(stderr, "\n");
+#endif
 #else
    GLuint vertsize = mmesa->vertex_size;
    GLint coloridx;
@@ -422,6 +438,16 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    LE32_OUT( &vb[vbidx++], *(GLuint *)&ooa );
 
    assert(vbsiz == vbidx);
+
+#if MACH64_PRINT_BUFFER
+   fprintf(stderr, "quad:\n");
+   for (i = 0; i < vbsiz; ++i)
+      fprintf(stderr, "  %08lx\n", *(vb + i));
+   fprintf(stderr, "\n");
+#endif
+#endif
+#if 0
+   exit(0);
 #endif
 }
 
@@ -436,6 +462,8 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    GLuint vertsize = mmesa->vertex_size;
    GLint a;
    GLfloat ooa;
+   GLuint xy;
+   const GLuint xyoffset = vertsize - 1;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
    unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 3 + 2;
    CARD32 *vb, *vbchk;
@@ -450,14 +478,17 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
       mach64_print_vertex( ctx, v2 );
    }
    
-   xx[0] = MACH64_VERTEX( v0, vertsize )->x;
-   yy[0] = MACH64_VERTEX( v0, vertsize )->y;
+   xy = LE32_IN( &v0->ui[xyoffset] );
+   xx[0] = (GLshort)( xy >> 16 );
+   yy[0] = (GLshort)( xy & 0xffff );
    
-   xx[1] = MACH64_VERTEX( v1, vertsize )->x;
-   yy[1] = MACH64_VERTEX( v1, vertsize )->y;
+   xy = LE32_IN( &v1->ui[xyoffset] );
+   xx[1] = (GLshort)( xy >> 16 );
+   yy[1] = (GLshort)( xy & 0xffff );
    
-   xx[2] = MACH64_VERTEX( v2, vertsize )->x;
-   yy[2] = MACH64_VERTEX( v2, vertsize )->y;
+   xy = LE32_IN( &v2->ui[xyoffset] );
+   xx[2] = (GLshort)( xy >> 16 );
+   yy[2] = (GLshort)( xy & 0xffff );
 	   
    a = (xx[0] - xx[2]) * (yy[1] - yy[2]) -
        (yy[0] - yy[2]) * (xx[1] - xx[2]);
@@ -484,10 +515,13 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    assert( vb == vbchk );
-/*
+
+#if MACH64_PRINT_BUFFER
+   fprintf(stderr, "tri:\n");
    for (i = 0; i < vbsiz; i++)
       fprintf(stderr, "  %08lx\n", *(vb - vbsiz + i));
-   exit(0);*/
+   fprintf(stderr, "\n");
+#endif
 #else
    GLuint vertsize = mmesa->vertex_size;
    GLint coloridx;
@@ -651,9 +685,13 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    LE32_OUT( &vb[vbidx++], *(GLuint *)&ooa );
 
    assert(vbsiz == vbidx);
-/*
+
+#if MACH64_PRINT_BUFFER
+   fprintf(stderr, "tri:\n");
    for (i = 0; i < vbsiz; ++i)
-      fprintf(stderr, "  %08lx\n", *(vb + i));*/
+      fprintf(stderr, "  %08lx\n", *(vb + i));
+   fprintf(stderr, "\n");
+#endif
 #endif
 }
 
@@ -1126,58 +1164,55 @@ static struct {
 
 #if MACH64_NATIVE_VTXFMT
 
-#define DEPTH_SCALE 1.0
+/* #define DEPTH_SCALE 65536.0 */
+#define DEPTH_SCALE 1
 #define UNFILLED_TRI unfilled_tri
 #define UNFILLED_QUAD unfilled_quad
-#define VERT_X(v) MACH64_VERTEX( v, vertex_size )->x
-#define VERT_Y(v) MACH64_VERTEX( v, vertex_size )->y
-#define VERT_Z(v) MACH64_VERTEX( v, vertex_size )->z
-#define AREA_IS_CCW( a ) (a > 0)
-#define GET_VERTEX(e) (mmesa->verts + (e<<mmesa->vertex_stride_shift))
+#define VERT_X(_v) ((GLfloat)(GLshort)(LE32_IN( &(_v)->ui[xyoffset] ) & 0xffff) / 4.0)
+#define VERT_Y(_v) ((GLfloat)(GLshort)(LE32_IN( &(_v)->ui[xyoffset] ) >> 16) / 4.0)
+#define VERT_Z(_v) ((GLfloat) LE32_IN( &(_v)->ui[zoffset] ))
+#define INSANE_VERTICES
+#define VERT_SET_Z(_v,val) LE32_OUT( &(_v)->ui[zoffset], (GLuint)(val) )
+#define VERT_Z_ADD(_v,val) LE32_OUT( &(_v)->ui[zoffset], LE32_IN( &(_v)->ui[zoffset] ) + (GLuint)(val) )
+#define AREA_IS_CCW( a ) ((a) > 0)
+#define GET_VERTEX(e) (mmesa->verts + ((e)<<mmesa->vertex_stride_shift))
 
-#define VERT_SET_RGBA( v, src )               					\
-do {										\
-   GLubyte *dst = (GLubyte *)(&MACH64_VERTEX( v, vertex_size )->color);		\
-   dst[0] = src[2];								\
-   dst[1] = src[1];								\
-   dst[2] = src[0];								\
-   dst[3] = src[3];								\
+#define MACH64_COLOR( dst, src )                \
+do {						\
+   dst[0] = src[2];				\
+   dst[1] = src[1];				\
+   dst[2] = src[0];				\
+   dst[3] = src[3];				\
 } while (0)
 
-#define VERT_COPY_RGBA( v0, v1 ) MACH64_VERTEX( v0, vertex_size )->color = MACH64_VERTEX( v1, vertex_size )->color
-#define VERT_SAVE_RGBA( idx )    color[idx] = MACH64_VERTEX( v[idx], vertex_size )->color
-#define VERT_RESTORE_RGBA( idx ) MACH64_VERTEX( v[idx], vertex_size )->color = color[idx]
-
-#define VERT_SET_SPEC( v, src )                					\
-do {										\
-   if (havespec) {								\
-      GLubyte *dst = (GLubyte *)(&MACH64_VERTEX( v, vertex_size )->specular);	\
-      dst[0] = src[2];								\
-      dst[1] = src[1];								\
-      dst[2] = src[0];								\
-   }										\
+#define MACH64_SPEC( dst, src )			\
+do {						\
+   dst[0] = src[2];				\
+   dst[1] = src[1];				\
+   dst[2] = src[0];				\
 } while (0)
 
-#define VERT_COPY_SPEC( v0, v1 )                				\
-do {										\
-   if (havespec) {								\
-      GLubyte *dst = (GLubyte *)(&MACH64_VERTEX( v0, vertex_size )->specular);	\
-      GLubyte *src = (GLubyte *)(&MACH64_VERTEX( v1, vertex_size )->specular);	\
-      dst[0] = src[0];								\
-      dst[1] = src[1];								\
-      dst[2] = src[2];								\
-   }										\
-} while (0)
+#define VERT_SET_RGBA( v, c )    MACH64_COLOR( v->ub4[coloroffset], c )
+#define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
+#define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[coloroffset]
+#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]
 
-#define VERT_SAVE_SPEC( idx )    if (havespec) spec[idx] = MACH64_VERTEX( v[idx], vertex_size )->specular
-#define VERT_RESTORE_SPEC( idx ) if (havespec) MACH64_VERTEX( v[idx], vertex_size )->specular = spec[idx]
+#define VERT_SET_SPEC( v, c )    if (havespec) MACH64_SPEC( v->ub4[specoffset], c )
+#define VERT_COPY_SPEC( v0, v1 ) if (havespec) COPY_3V( v0->ub4[specoffset], v1->ub4[specoffset] )
+#define VERT_SAVE_SPEC( idx )    if (havespec) spec[idx] = v[idx]->ui[specoffset]
+#define VERT_RESTORE_SPEC( idx ) if (havespec) v[idx]->ui[specoffset] = spec[idx]
 
 #define LOCAL_VARS(n)						\
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);		\
-   mach64_color_t color[n], spec[n];				\
+   GLuint color[n], spec[n];					\
    GLuint vertex_size = mmesa->vertex_size;			\
-   GLboolean havespec = vertex_size > 3 ? 1 : 0;		\
-   (void) color; (void) spec; (void) vertex_size; (void) havespec;
+   GLuint xyoffset = vertex_size - 1;				\
+   GLuint coloroffset = xyoffset - 1;				\
+   GLuint zoffset = coloroffset - 1;				\
+   GLuint specoffset = zoffset - 1;				\
+   GLboolean havespec = vertex_size >= 4 ? 1 : 0;		\
+   (void) color; (void) spec; (void) vertex_size; 		\
+   (void) coloroffset; (void) specoffset; (void) havespec;
 
 #else
 
@@ -1382,7 +1417,7 @@ mach64_fallback_point( mach64ContextPtr mmesa,
 /*               Render unclipped begin/end objects                   */
 /**********************************************************************/
 
-#define VERT(x) (mach64Vertex *)(mach64verts + (x << shift))
+#define VERT(x) (mach64Vertex *)(mach64verts + ((x) << shift))
 #define RENDER_POINTS( start, count )		\
    for ( ; start < count ; start++)		\
       mach64_draw_point( mmesa, VERT(start) )
