@@ -107,6 +107,8 @@
 #define MAX(a,b) ((a)>(b)?(a):(b))
 #endif
 
+#define USE_CRT_ONLY	0
+
 				/* Forward definitions for driver functions */
 static Bool R128CloseScreen(int scrnIndex, ScreenPtr pScreen);
 static Bool R128SaveScreen(ScreenPtr pScreen, int mode);
@@ -134,7 +136,7 @@ typedef enum {
   OPTION_BUFFER_SIZE,
   OPTION_USE_CCE_2D,
 #endif
-#if 0
+#if USE_CRT_ONLY
   /* FIXME: Disable CRTOnly until it is tested */
   OPTION_CRT,
 #endif
@@ -162,7 +164,7 @@ OptionInfoRec R128Options[] = {
   { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
   { OPTION_USE_CCE_2D,   "UseCCEfor2D",      OPTV_BOOLEAN, {0}, FALSE },
 #endif
-#if 0
+#if USE_CRT_ONLY
   /* FIXME: Disable CRTOnly until it is tested */
   { OPTION_CRT,          "CRTOnly",          OPTV_BOOLEAN, {0}, FALSE },
 #endif
@@ -947,7 +949,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 
 				/* Flat panel (part 2) */
     if (info->HasPanelRegs) {
-#if 1
+#if !USE_CRT_ONLY
 	info->CRTOnly = FALSE;
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "Using flat panel for display\n");

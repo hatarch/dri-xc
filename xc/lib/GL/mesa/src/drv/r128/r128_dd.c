@@ -45,7 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R128_DATE	"20010101"
+#define R128_DATE	"20010125"
 
 
 /* Return the width and height of the current color buffer.
@@ -103,6 +103,11 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 #ifdef USE_X86_ASM
       if ( gl_x86_cpu_features ) {
 	 strncat( buffer, " x86", 4 );
+      }
+#endif
+#ifdef USE_MMX_ASM
+      if ( cpu_has_mmx ) {
+	 strncat( buffer, "/MMX", 4 );
       }
 #endif
 #ifdef USE_3DNOW_ASM
@@ -182,6 +187,7 @@ void r128DDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
 
    gl_extensions_disable( ctx, "GL_EXT_blend_color" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_func_separate" );
    gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
    gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
    gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
