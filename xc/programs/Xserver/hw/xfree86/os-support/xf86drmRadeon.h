@@ -31,8 +31,8 @@
  *
  */
 
-#ifndef _XF86DRI_RADEON_H_
-#define _XF86DRI_RADEON_H_
+#ifndef __XF86DRI_RADEON_H__
+#define __XF86DRI_RADEON_H__
 
 /* WARNING: If you change any of these defines, make sure to change
  * the kernel include file as well (radeon_drm.h)
@@ -74,7 +74,7 @@ extern int drmRadeonWaitForIdleCP( int fd );
 
 extern int drmRadeonEngineReset( int fd );
 
-extern int drmRadeonPageFlip( int fd, int enable );
+extern int drmRadeonFullScreen( int fd, int enable );
 
 extern int drmRadeonSwapBuffers( int fd );
 extern int drmRadeonClear( int fd, unsigned int flags,
@@ -93,7 +93,7 @@ extern int drmRadeonTextureBlit( int fd, int index,
 
 extern int drmRadeonPolygonStipple( int fd, unsigned int *mask );
 
-extern int drmRadeonSubmitPacket( int fd, void *buffer,
-				  int *count, int flags );
+extern int drmRadeonFlushIndirectBuffer( int fd, int index,
+					 int start, int end, int discard );
 
 #endif

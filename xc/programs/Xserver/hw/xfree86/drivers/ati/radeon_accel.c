@@ -132,7 +132,7 @@ void RADEONWaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
 	RADEONEngineRestore(pScrn);
 #ifdef XF86DRI
 	RADEONCP_RESET(pScrn, info);
-	if (info->CP2D) {
+	if (info->directRenderingEnabled) {
 	    RADEONCP_START(pScrn, info);
 	}
 #endif
@@ -170,7 +170,7 @@ void RADEONWaitForIdle(ScrnInfoPtr pScrn)
 	RADEONEngineRestore(pScrn);
 #ifdef XF86DRI
 	RADEONCP_RESET(pScrn, info);
-	if (info->CP2D) {
+	if (info->directRenderingEnabled) {
 	    RADEONCP_START(pScrn, info);
 	}
 #endif
@@ -186,6 +186,8 @@ static void RADEONCPWaitForIdle(ScrnInfoPtr pScrn)
     RADEONInfoPtr info = RADEONPTR(pScrn);
     int         ret;
     int         i    = 0;
+
+    FLUSH_RING();
 
     for (;;) {
 	do {
@@ -352,6 +354,19 @@ static void RADEONEngineInit(ScrnInfoPtr pScrn)
 	((info->datatype << RADEON_GMC_DST_DATATYPE_SHIFT)
 	 | RADEON_GMC_CLR_CMP_CNTL_DIS);
 
+#ifdef XF86DRI
+    info->sc_left         = 0x00000000;
+    info->sc_right        = RADEON_DEFAULT_SC_RIGHT_MAX;
+    info->sc_top          = 0x00000000;
+    info->sc_bottom       = RADEON_DEFAULT_SC_BOTTOM_MAX;
+
+    info->re_top_left     = 0x00000000;
+    info->re_width_height = ((0x7ff << RADEON_RE_WIDTH_SHIFT) |
+			     (0x7ff << RADEON_RE_HEIGHT_SHIFT));
+
+    info->aux_sc_cntl     = 0x00000000;
+#endif
+
     RADEONEngineRestore(pScrn);
 }
 
@@ -361,10 +376,6 @@ static void RADEONSetupForSolidFill(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
-
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
 
     RADEONWaitForFifo(pScrn, 4);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
@@ -387,10 +398,6 @@ static void  RADEONSubsequentSolidFillRect(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
-
     RADEONWaitForFifo(pScrn, 2);
     OUTREG(RADEON_DST_Y_X,          (y << 16) | x);
     OUTREG(RADEON_DST_WIDTH_HEIGHT, (w << 16) | h);
@@ -402,10 +409,6 @@ static void RADEONSetupForSolidLine(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
-
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
 
     RADEONWaitForFifo(pScrn, 3);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
@@ -432,10 +435,6 @@ static void RADEONSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
     unsigned char *RADEONMMIO = info->MMIO;
     int           direction   = 0;
 
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
-
     if (xa < xb) direction |= RADEON_DST_X_DIR_LEFT_TO_RIGHT;
     if (ya < yb) direction |= RADEON_DST_Y_DIR_TOP_TO_BOTTOM;
 
@@ -453,10 +452,6 @@ static void RADEONSubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
-
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
 
     RADEONWaitForFifo(pScrn, 1);
     OUTREG(RADEON_DP_CNTL, (RADEON_DST_X_LEFT_TO_RIGHT
@@ -484,10 +479,6 @@ static void RADEONSetupForDashedLine(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
     CARD32        pat         = *(CARD32 *)pattern;
-
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
 
     switch (length) {
     case  2: pat |= pat <<  2;  /* fall through */
@@ -520,10 +511,6 @@ static void RADEONSubsequentDashedTwoPointLine(ScrnInfoPtr pScrn,
     unsigned char *RADEONMMIO = info->MMIO;
     int           direction   = 0;
 
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
-
     if (x1 < x2) direction |= RADEON_DST_X_DIR_LEFT_TO_RIGHT;
     if (y1 < y2) direction |= RADEON_DST_Y_DIR_TOP_TO_BOTTOM;
 
@@ -547,10 +534,6 @@ static void RADEONSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
-
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
 
     info->xdir = xdir;
     info->ydir = ydir;
@@ -590,10 +573,6 @@ static void RADEONSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
-
     if (info->xdir < 0) xa += w - 1, xb += w - 1;
     if (info->ydir < 0) ya += h - 1, yb += h - 1;
 
@@ -618,10 +597,6 @@ static void RADEONSetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
-
     RADEONWaitForFifo(pScrn, 6);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				       | (bg == -1
@@ -645,10 +620,6 @@ static void RADEONSubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
-
     RADEONWaitForFifo(pScrn, 3);
     OUTREG(RADEON_BRUSH_Y_X,        (patterny << 8) | patternx);
     OUTREG(RADEON_DST_Y_X,          (y << 16) | x);
@@ -667,10 +638,6 @@ static void RADEONSetupForColor8x8PatternFill(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
-
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
 
     ErrorF("Color8x8 %d %d %d\n", trans_color, patx, paty);
 
@@ -704,10 +671,6 @@ static void RADEONSubsequentColor8x8PatternFillRect(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
-
     ErrorF("Color8x8 %d,%d %d,%d %d %d\n", patx, paty, x, y, w, h);
 
     RADEONWaitForFifo(pScrn, 4);
@@ -732,10 +695,6 @@ static void RADEONSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
-
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
 
     RADEONWaitForFifo(pScrn, 4);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
@@ -762,10 +721,6 @@ static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
-
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
 
     info->scanline_h      = h;
     info->scanline_words  = (w + 31) >> 5;
@@ -802,10 +757,6 @@ static void RADEONSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     int             i;
     int             left        = info->scanline_words;
     volatile CARD32 *d;
-
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
 
     if (info->scanline_direct) return;
     --info->scanline_h;
@@ -846,10 +797,6 @@ static void RADEONSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
-
     info->scanline_bpp = bpp;
 
     RADEONWaitForFifo(pScrn, 2);
@@ -885,10 +832,6 @@ static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
     int           shift       = 0; /* 32bpp */
-
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
 
     if (pScrn->bitsPerPixel == 8) shift = 3;
     else if (pScrn->bitsPerPixel == 16) shift = 1;
@@ -929,10 +872,6 @@ static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
     int             left        = info->scanline_words;
     volatile CARD32 *d;
 
-#ifdef XF86DRI
-    RADEONCP_TO_MMIO(pScrn, info);
-#endif
-
     if (info->scanline_direct) return;
     --info->scanline_h;
     while (left) {
@@ -961,39 +900,35 @@ static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 }
 #endif
 
+
+/* ================================================================
+ * CP-based 2D acceleration
+ */
 #ifdef XF86DRI
+
 /* Setup for XAA SolidFill. */
 static void RADEONCPSetupForSolidFill(ScrnInfoPtr pScrn,
 				      int color, int rop,
 				      unsigned int planemask)
 {
-    RADEONInfoPtr info  = RADEONPTR(pScrn);
-    int           count;
-    int           ret;
-    CARD32        packet[10];
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    RING_LOCALS;
 
-    /* FIXME: This could be cleaned up with appropriate macros */
-    packet[0] = RADEON_CP_PACKET0 | (RADEON_DP_GUI_MASTER_CNTL >> 2);
-    packet[1] = (info->dp_gui_master_cntl
-		 | RADEON_GMC_DST_PITCH_OFFSET_CNTL
-		 | RADEON_GMC_BRUSH_SOLID_COLOR
-		 | RADEON_GMC_SRC_DATATYPE_COLOR
-		 | RADEON_ROP[rop].pattern);
-    packet[2] = RADEON_CP_PACKET0 | (RADEON_DST_PITCH_OFFSET >> 2);
-    packet[3] = info->dst_pitch_offset;
-    packet[4] = RADEON_CP_PACKET0 | (RADEON_DP_BRUSH_FRGD_CLR >> 2);
-    packet[5] = color;
-    packet[6] = RADEON_CP_PACKET0 | (RADEON_DP_WRITE_MASK >> 2);
-    packet[7] = planemask;
-    packet[8] = RADEON_CP_PACKET0 | (RADEON_DP_CNTL >> 2);
-    packet[9] = RADEON_DST_X_LEFT_TO_RIGHT | RADEON_DST_Y_TOP_TO_BOTTOM;
+    RADEONCP_REFRESH( pScrn, info );
 
-    count = 10;
+    BEGIN_RING( 8 );
 
-    if ((ret = drmRadeonSubmitPacket(info->drmFD, packet, &count, 0))) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Submit packet failed (ret = %d)\n", ret);
-    }
+    OUT_RING_REG( RADEON_DP_GUI_MASTER_CNTL,
+		  (info->dp_gui_master_cntl
+		   | RADEON_GMC_BRUSH_SOLID_COLOR
+		   | RADEON_GMC_SRC_DATATYPE_COLOR
+		   | RADEON_ROP[rop].pattern) );
+
+    OUT_RING_REG( RADEON_DP_BRUSH_FRGD_CLR,  color );
+    OUT_RING_REG( RADEON_DP_WRITE_MASK,	     planemask );
+    OUT_RING_REG( RADEON_DP_CNTL,	     (RADEON_DST_X_LEFT_TO_RIGHT |
+					      RADEON_DST_Y_TOP_TO_BOTTOM) );
+    ADVANCE_RING();
 }
 
 /* Subsequent XAA SolidFillRect.
@@ -1004,22 +939,16 @@ static void RADEONCPSubsequentSolidFillRect(ScrnInfoPtr pScrn,
 					    int x, int y, int w, int h)
 {
     RADEONInfoPtr info  = RADEONPTR(pScrn);
-    int           count;
-    int           ret;
-    CARD32        packet[4];
+    RING_LOCALS;
 
-    /* FIXME: This could be cleaned up with appropriate macros */
-    packet[0] = RADEON_CP_PACKET0 | (RADEON_DST_Y_X >> 2);
-    packet[1] = (y << 16) | x;
-    packet[2] = RADEON_CP_PACKET0 | (RADEON_DST_WIDTH_HEIGHT >> 2);
-    packet[3] = (w << 16) | h;
+    RADEONCP_REFRESH( pScrn, info );
 
-    count = 4;
+    BEGIN_RING( 4 );
 
-    if ((ret = drmRadeonSubmitPacket(info->drmFD, packet, &count, 0))) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Submit packet failed (ret = %d)\n", ret);
-    }
+    OUT_RING_REG( RADEON_DST_Y_X,          (y << 16) | x );
+    OUT_RING_REG( RADEON_DST_WIDTH_HEIGHT, (w << 16) | h );
+
+    ADVANCE_RING();
 }
 
 /* Setup for XAA screen-to-screen copy.
@@ -1031,49 +960,42 @@ static void RADEONCPSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
 					       unsigned int planemask,
 					       int trans_color)
 {
-    RADEONInfoPtr info  = RADEONPTR(pScrn);
-    int           count;
-    int           ret;
-    CARD32        packet[14];
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    RING_LOCALS;
 
-    /* FIXME: This could be cleaned up with appropriate macros */
+    RADEONCP_REFRESH( pScrn, info );
+
     info->xdir = xdir;
     info->ydir = ydir;
-    packet[0] = RADEON_CP_PACKET0 | (RADEON_DP_GUI_MASTER_CNTL >> 2);
-    packet[1] = (info->dp_gui_master_cntl
-		 | RADEON_GMC_DST_PITCH_OFFSET_CNTL
-		 | RADEON_GMC_BRUSH_NONE
-		 | RADEON_GMC_SRC_DATATYPE_COLOR
-		 | RADEON_ROP[rop].rop
-		 | RADEON_DP_SRC_SOURCE_MEMORY);
-    packet[2] = RADEON_CP_PACKET0 | (RADEON_DST_PITCH_OFFSET >> 2);
-    packet[3] = info->dst_pitch_offset;
-    packet[4] = RADEON_CP_PACKET0 | (RADEON_DP_WRITE_MASK >> 2);
-    packet[5] = planemask;
-    packet[6] = RADEON_CP_PACKET0 | (RADEON_DP_CNTL >> 2);
-    packet[7] = ((xdir >= 0 ? RADEON_DST_X_LEFT_TO_RIGHT : 0) |
-		 (ydir >= 0 ? RADEON_DST_Y_TOP_TO_BOTTOM : 0));
 
-    count = 8;
+    BEGIN_RING( 6 );
 
-    if (trans_color != -1) {
-				/* Set up for transparency */
-	packet[8] = RADEON_CP_PACKET0 | (RADEON_CLR_CMP_CLR_SRC >> 2);
-	packet[9] = trans_color;
-	packet[10] = RADEON_CP_PACKET0 | (RADEON_CLR_CMP_MASK >> 2);
-	packet[11] = RADEON_CLR_CMP_MSK;
+    OUT_RING_REG( RADEON_DP_GUI_MASTER_CNTL,
+		  (info->dp_gui_master_cntl
+		   | RADEON_GMC_BRUSH_NONE
+		   | RADEON_GMC_SRC_DATATYPE_COLOR
+		   | RADEON_ROP[rop].rop
+		   | RADEON_DP_SRC_SOURCE_MEMORY) );
+
+    OUT_RING_REG( RADEON_DP_WRITE_MASK, planemask );
+    OUT_RING_REG( RADEON_DP_CNTL,
+		  ((xdir >= 0 ? RADEON_DST_X_LEFT_TO_RIGHT : 0) |
+		   (ydir >= 0 ? RADEON_DST_Y_TOP_TO_BOTTOM : 0)) );
+
+    ADVANCE_RING();
+
+    if ( trans_color != -1 ) {
+	BEGIN_RING( 6 );
+
+	OUT_RING_REG( RADEON_CLR_CMP_CLR_SRC, trans_color );
+	OUT_RING_REG( RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK );
 	/* Mmmm, Seems as though the transparency compare is opposite to r128
 	 * It should only draw when source != trans_color,
 	 * this is the opposite of that. */
-	packet[12] = RADEON_CP_PACKET0 | (RADEON_CLR_CMP_CNTL >> 2);
-	packet[13] = RADEON_SRC_CMP_EQ_COLOR | RADEON_CLR_CMP_SRC_SOURCE;
+	OUT_RING_REG( RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR |
+					       RADEON_CLR_CMP_SRC_SOURCE) );
 
-	count += 6;
-    }
-
-    if ((ret = drmRadeonSubmitPacket(info->drmFD, packet, &count, 0))) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Submit packet failed (ret = %d)\n", ret);
+	ADVANCE_RING();
     }
 }
 
@@ -1083,33 +1005,31 @@ static void RADEONCPSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
 						 int x2, int y2,
 						 int w, int h)
 {
-    RADEONInfoPtr info  = RADEONPTR(pScrn);
-    int           count;
-    int           ret;
-    CARD32        packet[6];
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    RING_LOCALS;
+
+    RADEONCP_REFRESH( pScrn, info );
 
     if (info->xdir < 0) x1 += w - 1, x2 += w - 1;
     if (info->ydir < 0) y1 += h - 1, y2 += h - 1;
 
-    /* FIXME: This could be cleaned up with appropriate macros */
-    packet[0] = RADEON_CP_PACKET0 | (RADEON_SRC_Y_X >> 2);
-    packet[1] = (y1 << 16) | x1;
-    packet[2] = RADEON_CP_PACKET0 | (RADEON_DST_Y_X >> 2);
-    packet[3] = (y2 << 16) | x2;
-    packet[4] = RADEON_CP_PACKET0 | (RADEON_DST_HEIGHT_WIDTH >> 2);
-    packet[5] = (h << 16) | w;
+    BEGIN_RING( 6 );
 
-    count = 6;
+    OUT_RING_REG( RADEON_SRC_Y_X,          (y1 << 16) | x1 );
+    OUT_RING_REG( RADEON_DST_Y_X,          (y2 << 16) | x2 );
+    OUT_RING_REG( RADEON_DST_HEIGHT_WIDTH, (h << 16) | w );
 
-    if ((ret = drmRadeonSubmitPacket(info->drmFD, packet, &count, 0))) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Submit packet failed (ret = %d)\n", ret);
-    }
+    ADVANCE_RING();
 }
 
+/* Point the DST_PITCH_OFFSET register at the current buffer.  This
+ * allows us to interact with the back and depth buffers.  All CP 2D
+ * acceleration commands use the DST_PITCH_OFFSET register.
+ */
 void RADEONSelectBuffer(ScrnInfoPtr pScrn, int buffer)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
+    RING_LOCALS;
 
     switch (buffer) {
     case RADEON_BACK:
@@ -1123,7 +1043,113 @@ void RADEONSelectBuffer(ScrnInfoPtr pScrn, int buffer)
 	info->dst_pitch_offset = info->frontPitchOffset;
 	break;
     }
+
+    BEGIN_RING( 2 );
+
+    OUT_RING_REG( RADEON_DEFAULT_OFFSET, info->dst_pitch_offset );
+
+    ADVANCE_RING();
 }
+
+/* Get an indirect buffer for the CP 2D acceleration commands.
+ */
+drmBufPtr RADEONCPGetBuffer( ScrnInfoPtr pScrn )
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    drmDMAReq dma;
+    drmBufPtr buf = NULL;
+    int index = 0;
+    int size = 0;
+    int ret, i = 0;
+
+    /* We obviously don't need this... */
+    dma.context = 0xcafebabe /* driContextPriv->hHWContext */;
+    dma.send_count = 0;
+    dma.send_list = NULL;
+    dma.send_sizes = NULL;
+    dma.flags = 0;
+    dma.request_count = 1;
+    dma.request_size = RADEON_BUFFER_SIZE;
+    dma.request_list = &index;
+    dma.request_sizes = &size;
+    dma.granted_count = 0;
+
+    while ( 1 ) {
+	do {
+	    ret = drmDMA( info->drmFD, &dma );
+	    if ( ret && ret != -EBUSY ) {
+		xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
+			    "%s: CP GetBuffer %d\n", __FUNCTION__, ret );
+	    }
+	} while ( ( ret == -EBUSY ) && ( i++ < RADEON_TIMEOUT ) );
+
+	if ( ret == 0 ) {
+	    buf = &info->buffers->list[index];
+	    buf->used = 0;
+	    if ( RADEON_VERBOSE ) {
+		xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+			    "   GetBuffer returning %d\n", buf->idx );
+	    }
+	    return buf;
+	}
+
+	xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
+		    "GetBuffer timed out, resetting engine...\n");
+	RADEONEngineReset( pScrn );
+	RADEONEngineRestore( pScrn );
+
+	/* Always restart the engine when doing CP 2D acceleration */
+	RADEONCP_RESET( pScrn, info );
+	RADEONCP_START( pScrn, info );
+    }
+}
+
+/* Flush the indirect buffer to the kernel for submission to the card.
+ */
+void RADEONCPFlushIndirect( ScrnInfoPtr pScrn )
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    drmBufPtr buffer = info->indirectBuffer;
+    int start = info->indirectStart;
+    int discard;
+
+    if ( !buffer )
+	return;
+
+    if ( start == buffer->used )
+	return;
+
+    discard = ( buffer->used + RING_THRESHOLD > buffer->total );
+
+    drmRadeonFlushIndirectBuffer( info->drmFD, buffer->idx,
+				  start, buffer->used, discard );
+
+    if ( discard ) {
+	info->indirectBuffer = RADEONCPGetBuffer( pScrn );
+	info->indirectStart = 0;
+    } else {
+	info->indirectStart = buffer->used;
+    }
+}
+
+/* Flush and release the indirect buffer.
+ */
+void RADEONCPReleaseIndirect( ScrnInfoPtr pScrn )
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    drmBufPtr buffer = info->indirectBuffer;
+    int start = info->indirectStart;
+
+    info->indirectBuffer = NULL;
+    info->indirectStart = 0;
+
+    if ( !buffer )
+	return;
+
+    drmRadeonFlushIndirectBuffer( info->drmFD, buffer->idx,
+				  start, buffer->used, 1 );
+}
+
 
 /* FIXME: When direct rendering is enabled, we should use the CP to
    draw 2D commands */
@@ -1131,7 +1157,13 @@ static void RADEONCPAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
-    a->Flags                            = 0;
+#if 1
+    a->Flags                            = (PIXMAP_CACHE
+					   | OFFSCREEN_PIXMAPS
+					   | LINEAR_FRAMEBUFFER);
+#else
+    a->Flags                            = 0; /* GH: Do we really need this? */
+#endif
 
 				/* Sync */
     a->Sync                             = RADEONCPWaitForIdle;
@@ -1265,9 +1297,8 @@ Bool RADEONAccelInit(ScreenPtr pScreen)
     if (!(a = info->accel = XAACreateInfoRec())) return FALSE;
 
 #ifdef XF86DRI
-    /* FIXME: When direct rendering is enabled, we should use the CP to
-       draw 2D commands */
-    if (info->CP2D) RADEONCPAccelInit(pScrn, a);
+    if (info->directRenderingEnabled)
+	RADEONCPAccelInit(pScrn, a);
     else
 #endif
 	RADEONMMIOAccelInit(pScrn, a);

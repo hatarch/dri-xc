@@ -113,10 +113,6 @@
 
 #endif /* __RADEON_SAREA_DEFINES__ */
 
-#if 0
-#define RADEON_FLOAT_TO_DWORD(f) *((unsigned int *)(&(f)))
-#endif
-
 typedef struct {
    unsigned int red;
    unsigned int green;
@@ -149,9 +145,6 @@ typedef struct {
    unsigned int re_line_state;
 
    unsigned int se_line_width;
-
-   /* Texture state */
-   unsigned int pp_tfactor;
 
    /* Bumpmap state */
    unsigned int pp_lum_matrix;
@@ -204,6 +197,7 @@ typedef struct {
    unsigned int pp_txoffset;
    unsigned int pp_txcblend;
    unsigned int pp_txablend;
+   unsigned int pp_tfactor;
 
    unsigned int pp_border_color;
 

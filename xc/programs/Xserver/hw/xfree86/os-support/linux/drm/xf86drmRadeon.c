@@ -208,17 +208,17 @@ int drmRadeonEngineReset( int fd )
    }
 }
 
-int drmRadeonPageFlip( int fd, int enable )
+int drmRadeonFullScreen( int fd, int enable )
 {
-   drm_radeon_pageflip_t p;
+   drm_radeon_fullscreen_t fs;
 
    if ( enable ) {
-      p.func = RADEON_INIT_PAGEFLIP;
+      fs.func = RADEON_INIT_FULLSCREEN;
    } else {
-      p.func = RADEON_CLEANUP_PAGEFLIP;
+      fs.func = RADEON_CLEANUP_FULLSCREEN;
    }
 
-   if ( ioctl( fd, DRM_IOCTL_RADEON_PAGEFLIP, &p ) ) {
+   if ( ioctl( fd, DRM_IOCTL_RADEON_FULLSCREEN, &fs ) ) {
       return -errno;
    } else {
       return 0;
@@ -326,25 +326,19 @@ int drmRadeonPolygonStipple( int fd, unsigned int *mask )
    }
 }
 
-int drmRadeonSubmitPacket( int fd, void *buffer, int *count, int flags )
+int drmRadeonFlushIndirectBuffer( int fd, int index,
+				  int start, int end, int discard )
 {
-   drm_radeon_packet_t packet;
-   int ret;
+   drm_radeon_indirect_t ind;
 
-   memset( &packet, 0, sizeof(drm_radeon_packet_t) );
+   ind.idx = index;
+   ind.start = start;
+   ind.end = end;
+   ind.discard = discard;
 
-   packet.count = *count;
-   packet.flags = flags;
-
-   while (packet.count > 0) {
-      packet.buffer = (unsigned int *)buffer + (*count - packet.count);
-      ret = ioctl(fd, DRM_IOCTL_RADEON_PACKET, &packet);
-      if (ret < 0 && ret != -EAGAIN) {
-	 *count = packet.count;
-	 return -errno;
-      }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_INDIRECT, &ind ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
    }
-
-   *count = 0;
-   return 0;
 }

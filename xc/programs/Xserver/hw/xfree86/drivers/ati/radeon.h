@@ -291,12 +291,10 @@ typedef struct {
     unsigned char     *AGP;             /* Map */
     int               agpMode;
 
-    Bool              CPInUse;          /* CP is currently active */
+    Bool              CPInUse;          /* CP has been used by X server */
     int               CPMode;           /* CP mode that server/clients use */
     int               CPFifoSize;       /* Size of the CP command FIFO */
-    Bool              CPSecure;         /* CP security enabled */
     int               CPusecTimeout;    /* CP timeout in usecs */
-    Bool              CP2D;             /* CP is used for X server 2D prims */
 
 				/* CP ring buffer data */
     unsigned long     ringStart;        /* Offset into AGP space */
@@ -328,6 +326,10 @@ typedef struct {
     unsigned char     *agpTex;          /* Map */
     int               log2AGPTexGran;
 
+				/* CP accleration */
+    drmBufPtr         indirectBuffer;
+    int               indirectStart;
+
 				/* DRI screen private data */
     int               fbX;
     int               fbY;
@@ -357,6 +359,10 @@ typedef struct {
     CARD32            sc_right;
     CARD32            sc_top;
     CARD32            sc_bottom;
+
+    CARD32            re_top_left;
+    CARD32            re_width_height;
+
     CARD32            aux_sc_cntl;
 #endif
 
@@ -398,6 +404,11 @@ extern Bool        RADEONDRIScreenInit(ScreenPtr pScreen);
 extern void        RADEONDRICloseScreen(ScreenPtr pScreen);
 extern Bool        RADEONDRIFinishScreenInit(ScreenPtr pScreen);
 
+extern drmBufPtr   RADEONCPGetBuffer(ScrnInfoPtr pScrn);
+extern void        RADEONCPFlushIndirect(ScrnInfoPtr pScrn);
+extern void        RADEONCPReleaseIndirect(ScrnInfoPtr pScrn);
+
+
 #define RADEONCP_START(pScrn, info)					\
 do {									\
     int ret = drmRadeonStartCP(info->drmFD);				\
@@ -405,7 +416,6 @@ do {									\
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,				\
 		   "%s: CP start %d\n", __FUNCTION__, ret);		\
     }									\
-    info->CPInUse = TRUE;						\
 } while (0)
 
 #define RADEONCP_STOP(pScrn, info)					\
@@ -416,7 +426,6 @@ do {									\
 		   "%s: CP stop %d\n", __FUNCTION__, ret);		\
     }									\
     RADEONEngineRestore(pScrn);						\
-    info->CPInUse = FALSE;						\
 } while (0)
 
 #define RADEONCP_RESET(pScrn, info)					\
@@ -428,29 +437,132 @@ do {									\
 		       "%s: CP reset %d\n", __FUNCTION__, ret);		\
 	}								\
     }									\
-    info->CPInUse = FALSE;						\
 } while (0)
 
-#define RADEONCP_TO_MMIO(pScrn, info)					\
+#define RADEONCP_REFRESH(pScrn, info)					\
 do {									\
-    if (info->CPInUse) {						\
-	RADEONCP_STOP(pScrn, info);					\
-									\
-	RADEONWaitForFifo(pScrn, 5);					\
-	OUTREG(RADEON_SC_LEFT,     info->sc_left);			\
-	OUTREG(RADEON_SC_RIGHT,    info->sc_right);			\
-	OUTREG(RADEON_SC_TOP,      info->sc_top);			\
-	OUTREG(RADEON_SC_BOTTOM,   info->sc_bottom);			\
-	OUTREG(RADEON_AUX_SC_CNTL, info->aux_sc_cntl);			\
-    }									\
+   if ( !info->CPInUse ) {						\
+      RADEON_WAIT_UNTIL_IDLE();						\
+      BEGIN_RING( 6 );							\
+      OUT_RING_REG( RADEON_RE_TOP_LEFT,     info->re_top_left );	\
+      OUT_RING_REG( RADEON_RE_WIDTH_HEIGHT, info->re_width_height );	\
+      OUT_RING_REG( RADEON_AUX_SC_CNTL,     info->aux_sc_cntl );	\
+      ADVANCE_RING();							\
+      info->CPInUse = TRUE;						\
+   }									\
 } while (0)
 
-#define RADEONMMIO_TO_CP(pScrn, info)					\
+
+#define CP_PACKET0( reg, n )						\
+	(RADEON_CP_PACKET0 | ((n) << 16) | ((reg) >> 2))
+#define CP_PACKET1( reg0, reg1 )					\
+	(RADEON_CP_PACKET1 | (((reg1) >> 2) << 11) | ((reg0) >> 2))
+#define CP_PACKET2()							\
+	(RADEON_CP_PACKET2)
+#define CP_PACKET3( pkt, n )						\
+	(RADEON_CP_PACKET3 | (pkt) | ((n) << 16))
+
+
+#define RADEON_VERBOSE	0
+
+#define RING_LOCALS	CARD32 *__head; int __count;
+#define RING_THRESHOLD	256
+
+#define BEGIN_RING( n ) do {						\
+   if ( RADEON_VERBOSE ) {						\
+      xf86DrvMsg( pScrn->scrnIndex, X_INFO,				\
+		  "BEGIN_RING( %d ) in %s\n", n, __FUNCTION__ );	\
+   }									\
+   if ( !info->indirectBuffer ) {					\
+      info->indirectBuffer = RADEONCPGetBuffer( pScrn );		\
+      info->indirectStart = 0;						\
+   } else if ( info->indirectBuffer->used - info->indirectStart +	\
+	       (n) * (int)sizeof(CARD32) > RING_THRESHOLD ) {		\
+      RADEONCPFlushIndirect( pScrn );					\
+   }									\
+   __head = (CARD32 *)((char *)info->indirectBuffer->address +		\
+		       info->indirectBuffer->used);			\
+   __count = 0;								\
+} while (0)
+
+#define ADVANCE_RING() do {						\
+   if ( RADEON_VERBOSE ) {						\
+      xf86DrvMsg( pScrn->scrnIndex, X_INFO,				\
+		  "ADVANCE_RING() used: %d+%d=%d/%d\n",			\
+		  info->indirectBuffer->used - info->indirectStart,	\
+		  __count * sizeof(CARD32),				\
+		  info->indirectBuffer->used - info->indirectStart +	\
+		  __count * sizeof(CARD32),				\
+		  RING_THRESHOLD );					\
+   }									\
+   info->indirectBuffer->used += __count * (int)sizeof(CARD32);		\
+} while (0)
+
+#define OUT_RING( x ) do {						\
+   if ( RADEON_VERBOSE ) {						\
+      xf86DrvMsg( pScrn->scrnIndex, X_INFO,				\
+		  "   OUT_RING( 0x%08x )\n", (unsigned int)(x) );	\
+   }									\
+   __head[__count++] = (x);						\
+} while (0)
+
+#define OUT_RING_REG( reg, val )					\
 do {									\
-    if (!info->CPInUse) {						\
-	RADEONCP_START(pScrn, info);					\
-    }									\
+   OUT_RING( CP_PACKET0( reg, 0 ) );					\
+   OUT_RING( val );							\
 } while (0)
-#endif
 
-#endif
+#define FLUSH_RING()							\
+do {									\
+   if ( RADEON_VERBOSE )						\
+      xf86DrvMsg( pScrn->scrnIndex, X_INFO,				\
+		  "FLUSH_RING in %s\n", __FUNCTION__ );			\
+   if ( info->indirectBuffer ) {					\
+      RADEONCPFlushIndirect( pScrn );					\
+   }									\
+} while (0)
+
+
+#define RADEON_WAIT_UNTIL_2D_IDLE()					\
+do {									\
+   BEGIN_RING( 2 );							\
+   OUT_RING( CP_PACKET0( RADEON_WAIT_UNTIL, 0 ) );			\
+   OUT_RING( (RADEON_WAIT_2D_IDLECLEAN |				\
+	      RADEON_WAIT_HOST_IDLECLEAN) );				\
+   ADVANCE_RING();							\
+} while (0)
+
+#define RADEON_WAIT_UNTIL_3D_IDLE()					\
+do {									\
+   BEGIN_RING( 2 );							\
+   OUT_RING( CP_PACKET0( RADEON_WAIT_UNTIL, 0 ) );			\
+   OUT_RING( (RADEON_WAIT_3D_IDLECLEAN |				\
+	      RADEON_WAIT_HOST_IDLECLEAN) );				\
+   ADVANCE_RING();							\
+} while (0)
+
+#define RADEON_WAIT_UNTIL_IDLE()					\
+do {									\
+   if ( RADEON_VERBOSE ) {						\
+      xf86DrvMsg( pScrn->scrnIndex, X_INFO,				\
+		  "WAIT_UNTIL_IDLE() in %s\n", __FUNCTION__ );		\
+   }									\
+   BEGIN_RING( 2 );							\
+   OUT_RING( CP_PACKET0( RADEON_WAIT_UNTIL, 0 ) );			\
+   OUT_RING( (RADEON_WAIT_2D_IDLECLEAN |				\
+	      RADEON_WAIT_3D_IDLECLEAN |				\
+	      RADEON_WAIT_HOST_IDLECLEAN) );				\
+   ADVANCE_RING();							\
+} while (0)
+
+#define RADEON_FLUSH_CACHE()						\
+do {									\
+   BEGIN_RING( 2 );							\
+   OUT_RING( CP_PACKET0( RADEON_RB2D_DSTCACHE_CTLSTAT, 0 ) );		\
+   OUT_RING( RADEON_RB2D_DC_FLUSH );					\
+   ADVANCE_RING();							\
+} while (0)
+
+#endif /* XF86DRI */
+
+#endif /* _RADEON_H_ */

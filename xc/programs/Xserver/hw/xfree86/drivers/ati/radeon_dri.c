@@ -31,6 +31,7 @@
  * Authors:
  *   Kevin E. Martin <martin@valinux.com>
  *   Rickard E. Faith <faith@valinux.com>
+ *   Gareth Hughes <gareth@valinux.com>
  *
  */
 
@@ -276,21 +277,18 @@ static void RADEONEnterServer(ScreenPtr pScreen)
    can start/stop the engine. */
 static void RADEONLeaveServer(ScreenPtr pScreen)
 {
-    ScrnInfoPtr   pScrn       = xf86Screens[pScreen->myNum];
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
+    ScrnInfoPtr   pScrn = xf86Screens[pScreen->myNum];
+    RADEONInfoPtr info  = RADEONPTR(pScrn);
+    RING_LOCALS;
 
-    if (!info->CP2D) {
-	if (!info->CPInUse) {
-	    /* Save all hardware scissors */
-	    info->sc_left     = INREG(RADEON_SC_LEFT);
-	    info->sc_right    = INREG(RADEON_SC_RIGHT);
-	    info->sc_top      = INREG(RADEON_SC_TOP);
-	    info->sc_bottom   = INREG(RADEON_SC_BOTTOM);
-	    info->aux_sc_cntl = INREG(RADEON_SC_BOTTOM);
-	}
+    /* The CP is always running, but if we've generated any CP commands
+     * we must flush them to the kernel module now.
+     */
+    if (info->CPInUse) {
+	RADEON_WAIT_UNTIL_IDLE();
+	RADEONCPReleaseIndirect(pScrn);
 
-	RADEONMMIO_TO_CP(pScrn, info);
+	info->CPInUse = FALSE;
     }
 }
 
@@ -341,8 +339,8 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     pboxSave = pbox = REGION_RECTS(prgn);
     nboxSave = nbox = REGION_NUM_RECTS(prgn);
 
-    RADEONSelectBuffer(pScrn, RADEON_BACK);
     (*info->accel->SetupForSolidFill)(pScrn, 0, GXcopy, -1);
+    RADEONSelectBuffer(pScrn, RADEON_BACK);
     for (; nbox; nbox--, pbox++) {
 	(*info->accel->SubsequentSolidFillRect)(pScrn,
 						pbox->x1,
@@ -354,8 +352,8 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     pbox = pboxSave;
     nbox = nboxSave;
 
-    RADEONSelectBuffer(pScrn, RADEON_DEPTH);
     (*info->accel->SetupForSolidFill)(pScrn, depth, GXcopy, -1);
+    RADEONSelectBuffer(pScrn, RADEON_DEPTH);
     for (; nbox; nbox--, pbox++)
 	(*info->accel->SubsequentSolidFillRect)(pScrn,
 						pbox->x1,
@@ -493,19 +491,19 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 	if (w <= 0) continue;
 	if (h <= 0) continue;
 
+	RADEONSelectBuffer(pScrn, RADEON_BACK);
 	(*info->accel->SubsequentScreenToScreenCopy)(pScrn,
-						     x1 + info->backX,
-						     y1 + info->backY,
-						     destx + info->backX,
-						     desty + info->backY,
+						     x1, y1,
+						     destx, desty,
 						     w, h);
+	RADEONSelectBuffer(pScrn, RADEON_DEPTH);
 	(*info->accel->SubsequentScreenToScreenCopy)(pScrn,
-						     x1 + info->depthX,
-						     y1 + info->depthY,
-						     destx + info->depthX,
-						     desty + info->depthY,
+						     x1, y1,
+						     destx, desty,
 						     w, h);
     }
+
+    RADEONSelectBuffer(pScrn, RADEON_FRONT);
 
     if (pboxNew2) {
 	DEALLOCATE_LOCAL(pptNew2);
@@ -529,7 +527,6 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     unsigned int  vendor, device;
     int           ret;
     int           s, l;
-    int           flags;
 
     if (drmAgpAcquire(info->drmFD) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] AGP not available\n");
@@ -604,11 +601,8 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     info->agpTexMapSize   = (s >> l) << l;
     info->log2AGPTexGran  = l;
 
-    if (info->CPSecure) flags = DRM_READ_ONLY;
-    else                flags = 0;
-
     if (drmAddMap(info->drmFD, info->ringStart, info->ringMapSize,
-		  DRM_AGP, flags, &info->ringHandle) < 0) {
+		  DRM_AGP, DRM_READ_ONLY, &info->ringHandle) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[agp] Could not add ring mapping\n");
 	return FALSE;
@@ -626,7 +620,7 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	       (unsigned long)info->ring);
 
     if (drmAddMap(info->drmFD, info->ringReadOffset, info->ringReadMapSize,
-		  DRM_AGP, flags, &info->ringReadPtrHandle) < 0) {
+		  DRM_AGP, DRM_READ_ONLY, &info->ringReadPtrHandle) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[agp] Could not add ring read ptr mapping\n");
 	return FALSE;
@@ -725,15 +719,10 @@ static Bool RADEONDRIPciInit(RADEONInfoPtr info, ScreenPtr pScreen)
    DRI-based clients. */
 static Bool RADEONDRIMapInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
-    int flags;
-
-    if (info->CPSecure) flags = DRM_READ_ONLY;
-    else                flags = 0;
-
 				/* Map registers */
     info->registerSize = RADEON_MMIOSIZE;
     if (drmAddMap(info->drmFD, info->MMIOAddr, info->registerSize,
-		  DRM_REGISTERS, flags, &info->registerHandle) < 0) {
+		  DRM_REGISTERS, DRM_READ_ONLY, &info->registerHandle) < 0) {
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
@@ -822,13 +811,9 @@ static void RADEONDRICPInit(ScrnInfoPtr pScrn)
 				/* Turn on bus mastering */
     info->BusCntl &= ~RADEON_BUS_MASTER_DIS;
 
-    if (info->CP2D) {
 				/* Make sure the CP is on for the X server */
-	RADEONCP_START(pScrn, info);
-    } else {
-				/* Make sure the CP is off for the X server */
-	RADEONCP_STOP(pScrn, info);
-    }
+    RADEONCP_START(pScrn, info);
+    RADEONSelectBuffer(pScrn, RADEON_FRONT);
 }
 
 /* Initialize the screen-specific data structures for the DRI and the
@@ -1087,8 +1072,8 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
     ScrnInfoPtr   pScrn = xf86Screens[pScreen->myNum];
     RADEONInfoPtr info  = RADEONPTR(pScrn);
 
-				/* Stop the CP if it is still in use */
-    if (info->CPInUse) {
+				/* Stop the CP */
+    if (info->directRenderingEnabled) {
 	RADEONCP_STOP(pScrn, info);
     }
 

@@ -354,6 +354,7 @@
 #       define RADEON_CRTC_H_DISP_SHIFT     16
 #define RADEON_CRTC_OFFSET                  0x0224
 #define RADEON_CRTC_OFFSET_CNTL             0x0228
+#	define RADEON_CRTC_TILE_EN          (1 << 15)
 #define RADEON_CRTC_PITCH                   0x022c
 #define RADEON_CRTC_STATUS                  0x005c
 #       define RADEON_CRTC_VBLANK_SAVE      (1 <<  1)
@@ -532,6 +533,10 @@
 #define RADEON_DST_PITCH_OFFSET             0x142c
 #define RADEON_DST_PITCH_OFFSET_C           0x1c80
 #       define RADEON_PITCH_SHIFT               21
+#       define RADEON_DST_TILE_LINEAR       (0 << 30)
+#       define RADEON_DST_TILE_MACRO        (1 << 30)
+#       define RADEON_DST_TILE_MICRO        (2 << 30)
+#       define RADEON_DST_TILE_BOTH         (3 << 30)
 #define RADEON_DST_WIDTH                    0x140c
 #define RADEON_DST_WIDTH_HEIGHT             0x1598
 #define RADEON_DST_WIDTH_X                  0x1588
@@ -861,6 +866,8 @@
 #       define RADEON_RBBM_FIFOCNT_MASK     0x007f
 #       define RADEON_RBBM_ACTIVE           (1 << 31)
 #define RADEON_RB2D_DSTCACHE_CTLSTAT        0x342c
+#       define RADEON_RB2D_DC_FLUSH         (3 << 0)
+#       define RADEON_RB2D_DC_FREE          (3 << 2)
 #       define RADEON_RB2D_DC_FLUSH_ALL     0xf
 #       define RADEON_RB2D_DC_BUSY          (1 << 31)
 #define RADEON_RB2D_DSTCACHE_MODE           0x3428
@@ -941,6 +948,10 @@
 #define RADEON_VIPH_CONTROL                 0x0c40 /* ? */
 
 #define RADEON_WAIT_UNTIL                   0x1720
+#	define RADEON_WAIT_CRTC_PFLIP       (1 << 0)
+#	define RADEON_WAIT_2D_IDLECLEAN     (1 << 16)
+#	define RADEON_WAIT_3D_IDLECLEAN     (1 << 17)
+#	define RADEON_WAIT_HOST_IDLECLEAN   (1 << 18)
 
 #define RADEON_X_MPLL_REF_FB_DIV            0x000a /* PLL */
 #define RADEON_XCLK_CNTL                    0x000d /* PLL */
@@ -1065,6 +1076,7 @@
 #       define RADEON_TXF_16BPP_ARGB4444     (5  <<  0)
 #       define RADEON_TXF_32BPP_ARGB8888     (6  <<  0)
 #       define RADEON_TXF_32BPP_RGBA8888     (7  <<  0)
+#       define RADEON_TXF_8BPP_Y             (8  <<  0)
 #       define RADEON_TXF_FORMAT_MASK        (31 <<  0)
 #       define RADEON_TXF_FORMAT_SHIFT       0
 #       define RADEON_TXF_APPLE_YUV_MODE     (1  <<  5)
@@ -1103,6 +1115,7 @@
 #define RADEON_PP_TXCBLEND_0                0x1c60
 #define RADEON_PP_TXCBLEND_1                0x1c78
 #define RADEON_PP_TXCBLEND_2                0x1c90
+#	define RADEON_COLOR_ARG_A_SHIFT			0
 #	define RADEON_COLOR_ARG_A_MASK			(0x1f << 0)
 #	define RADEON_COLOR_ARG_A_ZERO			(0 << 0)
 #	define RADEON_COLOR_ARG_A_CURRENT_COLOR		(2 << 0)
@@ -1121,6 +1134,7 @@
 #	define RADEON_COLOR_ARG_A_T2_ALPHA		(15 << 0)
 #	define RADEON_COLOR_ARG_A_T3_COLOR		(16 << 0)
 #	define RADEON_COLOR_ARG_A_T3_ALPHA		(17 << 0)
+#	define RADEON_COLOR_ARG_B_SHIFT			5
 #	define RADEON_COLOR_ARG_B_MASK			(0x1f << 5)
 #	define RADEON_COLOR_ARG_B_ZERO			(0 << 5)
 #	define RADEON_COLOR_ARG_B_CURRENT_COLOR		(2 << 5)
@@ -1139,6 +1153,7 @@
 #	define RADEON_COLOR_ARG_B_T2_ALPHA		(15 << 5)
 #	define RADEON_COLOR_ARG_B_T3_COLOR		(16 << 5)
 #	define RADEON_COLOR_ARG_B_T3_ALPHA		(17 << 5)
+#	define RADEON_COLOR_ARG_C_SHIFT			10
 #	define RADEON_COLOR_ARG_C_MASK			(0x1f << 10)
 #	define RADEON_COLOR_ARG_C_ZERO			(0 << 10)
 #	define RADEON_COLOR_ARG_C_CURRENT_COLOR		(2 << 10)
@@ -1158,15 +1173,19 @@
 #	define RADEON_COLOR_ARG_C_T3_COLOR		(16 << 10)
 #	define RADEON_COLOR_ARG_C_T3_ALPHA		(17 << 10)
 #	define RADEON_COMP_ARG_A			(1 << 15)
+#	define RADEON_COMP_ARG_A_SHIFT			15
 #	define RADEON_COMP_ARG_B			(1 << 16)
+#	define RADEON_COMP_ARG_B_SHIFT			16
 #	define RADEON_COMP_ARG_C			(1 << 17)
+#	define RADEON_COMP_ARG_C_SHIFT			17
 #	define RADEON_BLEND_CTL_MASK			(7 << 18)
 #	define RADEON_BLEND_CTL_ADD			(0 << 18)
 #	define RADEON_BLEND_CTL_SUBTRACT		(1 << 18)
 #	define RADEON_BLEND_CTL_ADDSIGNED		(2 << 18)
 #	define RADEON_BLEND_CTL_BLEND			(3 << 18)
 #	define RADEON_BLEND_CTL_DOT3			(4 << 18)
-#	define RADEON_SCALE_TX_MASK			(3 << 21)
+#	define RADEON_SCALE_SHIFT			21
+#	define RADEON_SCALE_MASK			(3 << 21)
 #	define RADEON_SCALE_1X				(0 << 21)
 #	define RADEON_SCALE_2X				(1 << 21)
 #	define RADEON_SCALE_4X				(2 << 21)
@@ -1175,9 +1194,12 @@
 #	define RADEON_T1_EQ_TCUR			(1 << 25)
 #	define RADEON_T2_EQ_TCUR			(1 << 26)
 #	define RADEON_T3_EQ_TCUR			(1 << 27)
+#	define RADEON_COLOR_ARG_MASK			0x1f
+#	define RADEON_COMP_ARG_SHIFT			15
 #define RADEON_PP_TXABLEND_0                0x1c64
 #define RADEON_PP_TXABLEND_1                0x1c7c
 #define RADEON_PP_TXABLEND_2                0x1c94
+#	define RADEON_ALPHA_ARG_A_SHIFT			0
 #	define RADEON_ALPHA_ARG_A_MASK			(0xf << 0)
 #	define RADEON_ALPHA_ARG_A_ZERO			(0 << 0)
 #	define RADEON_ALPHA_ARG_A_CURRENT_ALPHA		(1 << 0)
@@ -1188,6 +1210,7 @@
 #	define RADEON_ALPHA_ARG_A_T1_ALPHA		(6 << 0)
 #	define RADEON_ALPHA_ARG_A_T2_ALPHA		(7 << 0)
 #	define RADEON_ALPHA_ARG_A_T3_ALPHA		(8 << 0)
+#	define RADEON_ALPHA_ARG_B_SHIFT			4
 #	define RADEON_ALPHA_ARG_B_MASK			(0xf << 4)
 #	define RADEON_ALPHA_ARG_B_ZERO			(0 << 4)
 #	define RADEON_ALPHA_ARG_B_CURRENT_ALPHA		(1 << 4)
@@ -1198,6 +1221,7 @@
 #	define RADEON_ALPHA_ARG_B_T1_ALPHA		(6 << 4)
 #	define RADEON_ALPHA_ARG_B_T2_ALPHA		(7 << 4)
 #	define RADEON_ALPHA_ARG_B_T3_ALPHA		(8 << 4)
+#	define RADEON_ALPHA_ARG_C_SHIFT			8
 #	define RADEON_ALPHA_ARG_C_MASK			(0xf << 8)
 #	define RADEON_ALPHA_ARG_C_ZERO			(0 << 8)
 #	define RADEON_ALPHA_ARG_C_CURRENT_ALPHA		(1 << 8)
@@ -1209,6 +1233,7 @@
 #	define RADEON_ALPHA_ARG_C_T2_ALPHA		(7 << 8)
 #	define RADEON_ALPHA_ARG_C_T3_ALPHA		(8 << 8)
 #	define RADEON_DOT_ALPHA_DONT_REPLICATE		(1 << 9)
+#	define RADEON_ALPHA_ARG_MASK			0xf
 
 #define RADEON_PP_TFACTOR_0                 0x1c68
 #define RADEON_PP_TFACTOR_1                 0x1c80
@@ -1366,7 +1391,6 @@
 #       define RADEON_FFACE_CULL_DIR_MASK    (1 <<  0)
 #       define RADEON_BFACE_CULL             (0 <<  1)
 #       define RADEON_BFACE_SOLID            (3 <<  1)
-#       define RADEON_BFACE_CULL_MASK        (3 <<  1)
 #       define RADEON_FFACE_CULL             (0 <<  3)
 #       define RADEON_FFACE_SOLID            (3 <<  3)
 #       define RADEON_FFACE_CULL_MASK        (3 <<  3)
