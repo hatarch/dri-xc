@@ -25,6 +25,7 @@
  *
  */
 #include "trident_context.h"
+#include "trident_lock.h"
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
@@ -43,8 +44,10 @@ static void tridentDDGetBufferSize( GLframebuffer *framebuffer,
    GET_CURRENT_CONTEXT(ctx);
    tridentContextPtr tmesa = TRIDENT_CONTEXT(ctx);
 
+   LOCK_HARDWARE(tmesa);
    *width  = tmesa->driDrawable->w;
    *height = tmesa->driDrawable->h;
+   UNLOCK_HARDWARE(tmesa);
 }
 
 

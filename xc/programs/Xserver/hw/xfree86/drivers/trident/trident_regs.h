@@ -143,6 +143,7 @@
 #define		GE_NOP		0x00	/* No Operation */
 #define		GE_BLT		0x01	/* BitBLT ROP3 only */
 #define		GE_BLT_ROP4	0x02	/* BitBLT ROP4 (96xx only) */
+#define		XP_BLOCKWRITE	0x02	/* BlockWrite (XP only) */
 #define		GE_SCANLINE	0x03	/* Scan Line */
 #define		GE_BRESLINE	0x04	/* Bresenham Line */
 #define		GE_SHVECTOR	0x05	/* Short Vector */
@@ -216,6 +217,15 @@
 		if (pTrident->Chipset < PROVIDIA9682) { \
 			TGUI_SRCCLIP_XY(0,0);		\
 			TGUI_DSTCLIP_XY(4095,2047);	\
+		}					\
+	}
+
+#define XP_CHECKCLIPPING				\
+	if (pTrident->Clipping)	{			\
+		pTrident->Clipping = FALSE;		\
+		if (pTrident->Chipset < PROVIDIA9682) { \
+			XP_SRCCLIP_XY(0,0);		\
+			XP_DSTCLIP_XY(4095,4095);	\
 		}					\
 	}
 
@@ -349,6 +359,10 @@
 	MMIO_OUT32(pTrident->IOBase, GER_SRCCLIP_XY, XY_MERGE(x,y))
 #define TGUI_DSTCLIP_XY(x,y) \
 	MMIO_OUT32(pTrident->IOBase, GER_DSTCLIP_XY, XY_MERGE(x,y))
+#define XP_SRCCLIP_XY(x,y) \
+	MMIO_OUT32(pTrident->IOBase, GER_SRCCLIP_XY, XP_XY_MERGE(x,y))
+#define XP_DSTCLIP_XY(x,y) \
+	MMIO_OUT32(pTrident->IOBase, GER_DSTCLIP_XY, XP_XY_MERGE(x,y))
 #define TGUI_PATLOC(addr) \
 	MMIO_OUT16(pTrident->IOBase, GER_PATLOC, (addr))
 #define TGUI_CKEY(c) \

@@ -22,8 +22,8 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmI830.c \
 	xf86drmMga.c \
 	xf86drmR128.c \
-	xf86drmRadeon.c \
 	xf86drmSiS.c \
+	xf86drmCompat.c \
 	$(MSRC)
 
  OBJS = xf86drm.o \
@@ -34,8 +34,8 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmI830.o \
 	xf86drmMga.o \
 	xf86drmR128.o \
-	xf86drmRadeon.o \
 	xf86drmSiS.o \
+	xf86drmCompat.o \
 	$(MOBJ)
 
 INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I. -I$(SERVERSRC)/include \
@@ -67,8 +67,8 @@ LinkSourceFile(xf86drmI830.c,$(XF86OSSRC)/linux/drm)
 LinkSourceFile(xf86drmMga.c,$(XF86OSSRC)/linux/drm)
 LinkSourceFile(xf86drmR128.c,$(XF86OSSRC)/linux/drm)
 LinkSourceFile(xf86drmRandom.c,$(XF86OSSRC)/linux/drm)
-LinkSourceFile(xf86drmRadeon.c,$(XF86OSSRC)/linux/drm)
 LinkSourceFile(xf86drmSL.c,$(XF86OSSRC)/linux/drm)
 LinkSourceFile(xf86drmSiS.c,$(XF86OSSRC)/linux/drm)
+LinkSourceFile(xf86drmCompat.c,$(XF86OSSRC)/linux/drm)
 
 InstallDriverSDKLibraryModule(drm,$(DRIVERSDKMODULEDIR),freebsd)

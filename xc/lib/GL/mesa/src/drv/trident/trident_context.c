@@ -24,7 +24,9 @@
  * Trident CyberBladeXP driver.
  *
  */
+#include "trident_dri.h"
 #include "trident_context.h"
+#include "trident_lock.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -91,9 +93,7 @@ GLboolean tridentCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    tmesa->driDrawable = NULL; /* Set by XMesaMakeCurrent */
 
    tmesa->hHWContext = driContextPriv->hHWContext;
-#if 0
    tmesa->driHwLock = &sPriv->pSAREA->lock;
-#endif
    tmesa->driFd = sPriv->fd;
 #if 0
    tmesa->sarea = saPriv;
@@ -161,6 +161,8 @@ GLboolean tridentCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
     driContextPriv->driverPrivate = (void *)tmesa;
 
+   UNLOCK_HARDWARE(tmesa);
+
     return GL_TRUE;
 }
 
@@ -221,13 +223,18 @@ tridentSwapBuffers(Display *dpy, void *drawablePrivate)
    (void) dpy;
 
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
-    tridentContextPtr tmesa;
-    __DRIscreenPrivate *driScrnPriv;
-    GLcontext *ctx;
-
-    tmesa = (tridentContextPtr) dPriv->driContextPriv->driverPrivate;
-    ctx = tmesa->glCtx;
-    driScrnPriv = tmesa->driScreen;
+      tridentContextPtr tmesa;
+      GLcontext *ctx;
+      tmesa = (tridentContextPtr) dPriv->driContextPriv->driverPrivate;
+      ctx = tmesa->glCtx;
+      if (ctx->Visual.doubleBufferMode) {
+         _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+         tridentCopyBuffer( dPriv );
+      }
+   }
+   else {
+      /* XXX this shouldn't be an error but we can't handle it for now */
+      _mesa_problem(NULL, "tridentSwapBuffers: drawable has no context!\n");
    }
 }
 
@@ -238,27 +245,30 @@ tridentMakeCurrent(__DRIcontextPrivate *driContextPriv,
 {
     if (driContextPriv) {
 	GET_CURRENT_CONTEXT(ctx);
-	tridentContextPtr oldGammaCtx = ctx ? TRIDENT_CONTEXT(ctx) : NULL;
-	tridentContextPtr newGammaCtx = (tridentContextPtr) driContextPriv->driverPrivate;
+	tridentContextPtr oldCtx = ctx ? TRIDENT_CONTEXT(ctx) : NULL;
+	tridentContextPtr newCtx = (tridentContextPtr) driContextPriv->driverPrivate;
 
-	if ( newGammaCtx != oldGammaCtx ) {
-	    newGammaCtx->dirty = ~0;
+	if ( newCtx != oldCtx ) {
+	    newCtx->dirty = ~0;
 	}
 
-	if (newGammaCtx->driDrawable != driDrawPriv) {
-	    newGammaCtx->driDrawable = driDrawPriv;
+	if (newCtx->driDrawable != driDrawPriv) {
+	    newCtx->driDrawable = driDrawPriv;
 #if 0
-	    tridentUpdateWindow ( newGammaCtx->glCtx );
-	    tridentUpdateViewportOffset( newGammaCtx->glCtx );
+	    tridentUpdateWindow ( newCtx->glCtx );
+	    tridentUpdateViewportOffset( newCtx->glCtx );
 #endif
 	}
 
-	_mesa_make_current2( newGammaCtx->glCtx, 
+   newCtx->drawOffset = newCtx->tridentScreen->backOffset;
+   newCtx->drawPitch = newCtx->tridentScreen->backPitch;
+
+	_mesa_make_current2( newCtx->glCtx, 
 			  (GLframebuffer *) driDrawPriv->driverPrivate,
 			  (GLframebuffer *) driReadPriv->driverPrivate );
 
-	if (!newGammaCtx->glCtx->Viewport.Width) {
-	    _mesa_set_viewport(newGammaCtx->glCtx, 0, 0, 
+	if (!newCtx->glCtx->Viewport.Width) {
+	    _mesa_set_viewport(newCtx->glCtx, 0, 0, 
 					driDrawPriv->w, driDrawPriv->h);
 	}
     } else {
@@ -289,6 +299,7 @@ tridentCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 
 tridentScreenPtr tridentCreateScreen( __DRIscreenPrivate *sPriv )
 {
+   TRIDENTDRIPtr tDRIPriv = (TRIDENTDRIPtr)sPriv->pDevPriv;
    tridentScreenPtr tridentScreen;
    int i;
 
@@ -326,6 +337,30 @@ tridentScreenPtr tridentCreateScreen( __DRIscreenPrivate *sPriv )
     if ( !tridentScreen ) return NULL;
 
    tridentScreen->driScreen = sPriv;
+
+   tridentScreen->frontOffset = tDRIPriv->frontOffset;
+   tridentScreen->backOffset = tDRIPriv->backOffset;
+   tridentScreen->depthOffset = tDRIPriv->depthOffset;
+   tridentScreen->frontPitch = tDRIPriv->frontPitch;
+   tridentScreen->backPitch = tDRIPriv->backPitch;
+   tridentScreen->depthPitch = tDRIPriv->depthPitch;
+   tridentScreen->width = tDRIPriv->width;
+   tridentScreen->height = tDRIPriv->height;
+
+printf("%d %d\n",tridentScreen->width,tridentScreen->height);
+printf("%d %d\n",tridentScreen->frontPitch,tridentScreen->backPitch);
+printf("offset 0x%x 0x%x\n",tridentScreen->backOffset,tridentScreen->depthOffset);
+
+   tridentScreen->mmio.handle = tDRIPriv->regs;
+   tridentScreen->mmio.size = 0x20000;
+    
+   if (drmMap(sPriv->fd,
+	 	tridentScreen->mmio.handle, tridentScreen->mmio.size,
+		(drmAddressPtr)&tridentScreen->mmio.map)) {
+	    FREE(tridentScreen);
+	    return GL_FALSE;
+    }
+printf("MAPPED at 0x%x\n",tridentScreen->mmio.map);
 
    return tridentScreen;
 }

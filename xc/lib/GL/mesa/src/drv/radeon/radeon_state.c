@@ -456,6 +456,7 @@ static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint i;
+   drmRadeonStipple stipple;
 
    /* Must flip pattern upside down.
     */
@@ -468,7 +469,9 @@ static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 
    /* FIXME: Use window x,y offsets into stipple RAM.
     */
-   drmRadeonPolygonStipple( rmesa->dri.fd, rmesa->state.stipple.mask );
+   stipple.mask = rmesa->state.stipple.mask;
+   drmCommandWrite( rmesa->dri.fd, DRM_RADEON_STIPPLE, 
+                    &stipple, sizeof(drmRadeonStipple) );
    UNLOCK_HARDWARE( rmesa );
 }
 
@@ -1252,8 +1255,12 @@ void radeonInitState( radeonContextPtr rmesa )
 #endif
       RADEON_TEX1_W_ROUTING_USE_Q1);
 
-   rmesa->state.hw.setup2.se_cntl_status = (RADEON_VC_NO_SWAP |
-					    RADEON_TCL_BYPASS);
+   rmesa->state.hw.setup2.se_cntl_status = (RADEON_TCL_BYPASS |
+#if BYTE_ORDER == BIG_ENDIAN
+					    RADEON_VC_32BIT_SWAP);
+#else
+					    RADEON_VC_NO_SWAP);
+#endif
 
    rmesa->state.hw.line.re_line_pattern = ((0x0000 & RADEON_LINE_PATTERN_MASK) |
 					(0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |

@@ -308,7 +308,7 @@ static void emit_q3( GLcontext *ctx,
 	 v[1] = x[1];
 	 v[2] = x[2];
 	 v[3] = x[3];
-	 v[4] = *col++;
+	 v[4] = LE32_TO_CPU(*col++);
   	 x = tc0; tc0 += 2; 
 	 v[6] = x[0];
 	 v[7] = x[1]; 

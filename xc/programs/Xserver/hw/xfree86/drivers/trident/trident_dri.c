@@ -35,7 +35,7 @@
 #include "trident_dri.h"
 #include "trident_dripriv.h"
 
-static char TRIDENTKernelDriverName[] = "trident";
+static char TRIDENTKernelDriverName[] = "trident_dri";
 static char TRIDENTClientDriverName[] = "trident";
 
 static Bool TRIDENTCreateContext(ScreenPtr pScreen, VisualPtr visual,
@@ -369,8 +369,8 @@ Bool TRIDENTDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->ddxDriverMajorVersion = TRIDENT_MAJOR_VERSION;
   pDRIInfo->ddxDriverMinorVersion = TRIDENT_MINOR_VERSION;
   pDRIInfo->ddxDriverPatchVersion = TRIDENT_PATCHLEVEL;
-  pDRIInfo->frameBufferPhysicalAddress = pTrident->FbBase;
-  pDRIInfo->frameBufferSize = pTrident->FbMapSize;
+  pDRIInfo->frameBufferPhysicalAddress = pTrident->FbAddress;
+  pDRIInfo->frameBufferSize = pScrn->displayWidth * pScrn->bitsPerPixel / 8 * pScrn->virtualY;
   pDRIInfo->frameBufferStride = pScrn->displayWidth;
   pDRIInfo->ddxDrawableTableEntry = TRIDENT_MAX_DRAWABLES;
 
@@ -462,7 +462,7 @@ Bool TRIDENTDRIScreenInit(ScreenPtr pScreen)
      }
   }
 
-  if (drmAddMap(pTrident->drmSubFD, (drmHandle)pTrident->IOBase,
+  if (drmAddMap(pTrident->drmSubFD, (drmHandle)pTrident->IOAddress,
 		0x20000, DRM_REGISTERS, 0, &pTridentDRI->regs)<0) {
     TRIDENTDRICloseScreen(pScreen);
     xf86DrvMsg(pScreen->myNum, X_ERROR, "drmAddMap failed, disabling DRI.\n");
@@ -477,6 +477,14 @@ Bool TRIDENTDRIScreenInit(ScreenPtr pScreen)
     return FALSE;
   }
   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
+
+  pTridentDRI->backOffset = pScrn->videoRam * 1024 - 
+      ((pScrn->displayWidth * pScrn->bitsPerPixel / 8 * pScrn->virtualY) * 2) - 4096;
+  pTridentDRI->backPitch = pScrn->displayWidth;
+
+  pTridentDRI->depthOffset = pScrn->videoRam * 1024 -
+      (pScrn->displayWidth * pScrn->bitsPerPixel / 8 * pScrn->virtualY) - 4096;
+  pTridentDRI->depthPitch = pScrn->displayWidth;
 
   return TRUE;
 }
@@ -521,26 +529,23 @@ TRIDENTDRIFinishScreenInit(ScreenPtr pScreen)
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
   TRIDENTDRIPtr pTridentDRI;
+  FBAreaPtr fbarea;
+  int width_bytes = pScrn->displayWidth * pScrn->bitsPerPixel / 8;
 
   pTrident->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
 
   pTridentDRI=(TRIDENTDRIPtr)pTrident->pDRIInfo->devPrivate;
+
   pTridentDRI->deviceID=pTrident->PciInfo->chipType;
+  pTridentDRI->frontOffset = 0;
+  pTridentDRI->frontPitch = pScrn->displayWidth;
   pTridentDRI->width=pScrn->virtualX;
   pTridentDRI->height=pScrn->virtualY;
   pTridentDRI->mem=pScrn->videoRam*1024;
-#if 0
-  pTridentDRI->cpp=pTDFX->cpp;
-  pTDFXDRI->stride=pTDFX->stride;
-  pTDFXDRI->fifoOffset=pTDFX->fifoOffset;
-  pTDFXDRI->fifoSize=pTDFX->fifoSize;
-  pTDFXDRI->textureOffset=pTDFX->texOffset;
-  pTDFXDRI->textureSize=pTDFX->texSize;
-  pTDFXDRI->fbOffset=pTDFX->fbOffset;
-  pTDFXDRI->backOffset=pTDFX->backOffset;
-  pTDFXDRI->depthOffset=pTDFX->depthOffset;
-#endif
+  pTridentDRI->cpp = pScrn->bitsPerPixel / 8;
+
   pTridentDRI->sarea_priv_offset = sizeof(XF86DRISAREARec);
+
   return DRIFinishScreenInit(pScreen);
 }
 

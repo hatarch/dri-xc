@@ -987,7 +987,8 @@ TridentHWCursorInit(ScreenPtr pScreen)
     infoPtr->Flags = HARDWARE_CURSOR_BIT_ORDER_MSBFIRST |
 		HARDWARE_CURSOR_SWAP_SOURCE_AND_MASK |
 		HARDWARE_CURSOR_SOURCE_MASK_INTERLEAVE_32 |
-                ((pTrident->Chipset == CYBERBLADEE4) ? 
+                ((pTrident->Chipset == CYBERBLADEE4 ||
+                  pTrident->Chipset == CYBERBLADEXPAI1) ? 
                 HARDWARE_CURSOR_TRUECOLOR_AT_8BPP : 0);
     infoPtr->SetCursorColors = TridentSetCursorColors;
     infoPtr->SetCursorPosition = TridentSetCursorPosition;
