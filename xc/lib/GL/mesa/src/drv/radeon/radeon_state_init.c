@@ -104,6 +104,7 @@ static GLboolean check_##NM( GLcontext *ctx )	\
    return (FLAG) ? GL_TRUE : GL_FALSE;		\
 }
 
+
 CHECK( always, GL_TRUE )
 CHECK( tex0, ctx->Texture.Unit[0]._ReallyEnabled )
 CHECK( tex1, ctx->Texture.Unit[1]._ReallyEnabled )
@@ -124,7 +125,7 @@ CHECK( ucp2, ctx->Transform.ClipEnabled[2] )
 CHECK( ucp3, ctx->Transform.ClipEnabled[3] )
 CHECK( ucp4, ctx->Transform.ClipEnabled[4] )
 CHECK( ucp5, ctx->Transform.ClipEnabled[5] )
-CHECK( eyespace_or_fog, ctx->_NeedEyeCoords || ctx->Fog.Enabled )
+CHECK( eyespace_or_fog, ctx->_NeedEyeCoords || ctx->Fog.Enabled ) 
 
 
 
@@ -221,7 +222,7 @@ void radeonInitState( radeonContextPtr rmesa )
    ALLOC_STATE( tex[1], tex1, TEX_STATE_SIZE, "TEX/tex-1", 0 );
    ALLOC_STATE( mat[0], always, MAT_STATE_SIZE, "MAT/modelproject", 1 );
    ALLOC_STATE( mat[1], eyespace_or_fog, MAT_STATE_SIZE, "MAT/modelview", 1 );
-   ALLOC_STATE( mat[2], light_or_clip, MAT_STATE_SIZE, "MAT/it-modelview", 1 );
+   ALLOC_STATE( mat[2], always, MAT_STATE_SIZE, "MAT/it-modelview", 1 );
    ALLOC_STATE( mat[3], tex0, MAT_STATE_SIZE, "MAT/texmat0", 1 );
    ALLOC_STATE( mat[4], tex1, MAT_STATE_SIZE, "MAT/texmat1", 1 );
    ALLOC_STATE( ucp[0], ucp0, UCP_STATE_SIZE, "UCP/userclip-0", 1 );
