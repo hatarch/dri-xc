@@ -461,6 +461,7 @@ struct tdfx_texcombine_ext {
 struct tdfx_texstate {
    GLenum EnvMode;
    GLenum TexFormat;
+   GLuint Enabled;
 };
 
 struct tdfx_color {

@@ -1152,6 +1152,7 @@ void tdfxInitState( tdfxContextPtr fxMesa )
 
       fxMesa->TexState[i].EnvMode	= ~0;
       fxMesa->TexState[i].TexFormat	= ~0;
+      fxMesa->TexState[i].Enabled	= 0;
    }
 
    if ( ctx->Color.DriverDrawBuffer == GL_BACK_LEFT ) {

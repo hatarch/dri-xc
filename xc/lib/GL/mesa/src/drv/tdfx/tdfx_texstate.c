@@ -958,7 +958,8 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
    baseFormat = tObj->Image[tObj->BaseLevel]->Format;
 
    if (fxMesa->TexState[unit].EnvMode != envMode ||
-       fxMesa->TexState[unit].TexFormat != baseFormat) {
+       fxMesa->TexState[unit].TexFormat != baseFormat ||
+       fxMesa->TexState[unit].Enabled != ctx->Texture.Unit[unit].ReallyEnabled) {
 
       if (TDFX_IS_VOODOO5(fxMesa)) {
          SetupTexEnvNapalm(ctx, unit, GL_TRUE, envMode, baseFormat,
@@ -996,6 +997,7 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
 
       fxMesa->TexState[unit].EnvMode = envMode;
       fxMesa->TexState[unit].TexFormat = baseFormat;
+      fxMesa->TexState[unit].Enabled != ctx->Texture.Unit[unit].ReallyEnabled;
    }
 }
 
@@ -1141,15 +1143,22 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     fxMesa->TexSource[tmu0].Info = &(ti0->info);
     fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_SOURCE;
 
-    /* XXX add conditional */
-    fxMesa->TexParams[tmu0].sClamp = ti0->sClamp;
-    fxMesa->TexParams[tmu0].tClamp = ti0->tClamp;
-    fxMesa->TexParams[tmu0].minFilt = ti0->minFilt;
-    fxMesa->TexParams[tmu0].magFilt = ti0->magFilt;
-    fxMesa->TexParams[tmu0].mmMode = ti0->mmMode;
-    fxMesa->TexParams[tmu0].LODblend = FXFALSE;
-    fxMesa->TexParams[tmu0].LodBias = ctx->Texture.Unit[tmu0].LodBias;
-    fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
+    if (fxMesa->TexParams[tmu0].sClamp != ti0->sClamp ||
+        fxMesa->TexParams[tmu0].tClamp != ti0->tClamp ||
+        fxMesa->TexParams[tmu0].minFilt != ti0->minFilt ||
+        fxMesa->TexParams[tmu0].magFilt != ti0->magFilt ||
+        fxMesa->TexParams[tmu0].mmMode != ti0->mmMode ||
+        fxMesa->TexParams[tmu0].LODblend != FXFALSE ||
+        fxMesa->TexParams[tmu0].LodBias != ctx->Texture.Unit[tmu0].LodBias) {
+       fxMesa->TexParams[tmu0].sClamp = ti0->sClamp;
+       fxMesa->TexParams[tmu0].tClamp = ti0->tClamp;
+       fxMesa->TexParams[tmu0].minFilt = ti0->minFilt;
+       fxMesa->TexParams[tmu0].magFilt = ti0->magFilt;
+       fxMesa->TexParams[tmu0].mmMode = ti0->mmMode;
+       fxMesa->TexParams[tmu0].LODblend = FXFALSE;
+       fxMesa->TexParams[tmu0].LodBias = ctx->Texture.Unit[tmu0].LodBias;
+       fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
+    }
 
     if (shared->umaTexMemory) {
         fxMesa->TexSource[tmu1].StartAddress = ti1->tm[0]->startAddr;
@@ -1163,14 +1172,22 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     }
 
     /* XXX add conditional */
-    fxMesa->TexParams[tmu1].sClamp = ti1->sClamp;
-    fxMesa->TexParams[tmu1].tClamp = ti1->tClamp;
-    fxMesa->TexParams[tmu1].minFilt = ti1->minFilt;
-    fxMesa->TexParams[tmu1].magFilt = ti1->magFilt;
-    fxMesa->TexParams[tmu1].mmMode = ti1->mmMode;
-    fxMesa->TexParams[tmu1].LODblend = FXFALSE;
-    fxMesa->TexParams[tmu1].LodBias = ctx->Texture.Unit[tmu1].LodBias;
-    fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
+    if (fxMesa->TexParams[tmu1].sClamp != ti1->sClamp ||
+        fxMesa->TexParams[tmu1].tClamp != ti1->tClamp ||
+        fxMesa->TexParams[tmu1].minFilt != ti1->minFilt ||
+        fxMesa->TexParams[tmu1].magFilt != ti1->magFilt ||
+        fxMesa->TexParams[tmu1].mmMode != ti1->mmMode ||
+        fxMesa->TexParams[tmu1].LODblend != FXFALSE ||
+        fxMesa->TexParams[tmu1].LodBias != ctx->Texture.Unit[tmu1].LodBias) {
+       fxMesa->TexParams[tmu1].sClamp = ti1->sClamp;
+       fxMesa->TexParams[tmu1].tClamp = ti1->tClamp;
+       fxMesa->TexParams[tmu1].minFilt = ti1->minFilt;
+       fxMesa->TexParams[tmu1].magFilt = ti1->magFilt;
+       fxMesa->TexParams[tmu1].mmMode = ti1->mmMode;
+       fxMesa->TexParams[tmu1].LODblend = FXFALSE;
+       fxMesa->TexParams[tmu1].LodBias = ctx->Texture.Unit[tmu1].LodBias;
+       fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
+    }
 
     fxMesa->sScale0 = ti0->sScale;
     fxMesa->tScale0 = ti0->tScale;
@@ -1237,7 +1254,6 @@ tdfxUpdateTextureState( GLcontext *ctx )
 
    if (fxMesa->haveTwoTMUs)
       tex2Denabled |= (ctx->Texture.ReallyEnabled & TEXTURE1_2D);
-
 
    switch (tex2Denabled) {
    case TEXTURE0_2D:
