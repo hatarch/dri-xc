@@ -71,6 +71,29 @@ typedef int DRIWindowRequests;
 #define DRI_3D_WINDOWS_ONLY  1
 #define DRI_ALL_WINDOWS      2
 
+
+typedef void (*ClipNotifyPtr)( WindowPtr, int, int );
+
+
+/*
+ * These functions can be wrapped by the DRI.  Each of these have
+ * generic default funcs (initialized in DRICreateInfoRec) and can be
+ * overridden by the driver in its [driver]DRIScreenInit function.
+ */
+typedef struct {
+    ScreenWakeupHandlerProcPtr   WakeupHandler;
+    ScreenBlockHandlerProcPtr    BlockHandler;
+    PaintWindowBackgroundProcPtr PaintWindowBackground;
+    PaintWindowBorderProcPtr     PaintWindowBorder;
+    CopyWindowProcPtr            CopyWindow;
+    ValidateTreeProcPtr          ValidateTree;
+    PostValidateTreeProcPtr      PostValidateTree;
+    ClipNotifyPtr                ClipNotify;
+} DRIWrappedFuncsRec, *DRIWrappedFuncsPtr;
+
+
+
+
 typedef struct {
     /* driver call back functions */
     Bool	(*CreateContext)(ScreenPtr pScreen,
@@ -94,6 +117,11 @@ typedef struct {
 			       DDXPointRec ptOldOrg,
 			       RegionPtr prgnSrc,
 			       CARD32 index);
+    void        (*TransitionTo3d)(ScreenPtr pScreen);
+    void        (*TransitionTo2d)(ScreenPtr pScreen);
+
+    /* wrapped functions */
+    DRIWrappedFuncsRec  wrap;
 
     /* device info */
     char*		drmDriverName;
@@ -198,7 +226,7 @@ void DRIWakeupHandler(
 void DRIBlockHandler(
     int screenNum,
     pointer blockData,
-    struct timeval **pTimeout,
+    pointer pTimeout,
     pointer pReadmask);
 void DRISwapContext(
     int drmFD,
@@ -231,7 +259,12 @@ void DRILock(ScreenPtr pScreen);
 void DRIUnlock(ScreenPtr pScreen);
 void DRIUnlockLockQueiscent(ScreenPtr pScreen);
 
+DRIWrappedFuncsRec *DRIGetWrappedFuncs( ScreenPtr pScreen );
+
 void *DRIGetSAREAPrivate(ScreenPtr pScreen);
+
+unsigned int DRIGetDrawableStamp(ScreenPtr pScreen, CARD32 drawable_index);
+
 DRIContextPrivPtr
 DRICreateContextPriv(ScreenPtr pScreen,
 		     drmContextPtr pHWContext,
@@ -241,6 +274,7 @@ DRICreateContextPrivFromHandle(ScreenPtr pScreen,
 			       drmContext hHWContext,
 			       DRIContextFlags flags);
 Bool DRIDestroyContextPriv(DRIContextPrivPtr pDRIContextPriv);
+drmContext DRIGetContext(ScreenPtr pScreen);
 
 #define _DRI_H_
 
