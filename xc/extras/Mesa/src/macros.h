@@ -362,6 +362,7 @@ do {						\
 } while (0)
 #else
 /* The GLuint cast might fail if DST or SRC are not dword-aligned (RISC) */
+#define COPY_4UBV(DST, SRC)			\
 do {						\
    (DST)[0] = (SRC)[0];				\
    (DST)[1] = (SRC)[1];				\
