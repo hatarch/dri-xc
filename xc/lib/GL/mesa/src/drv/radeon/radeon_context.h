@@ -783,7 +783,7 @@ static __inline GLuint radeonPackColor( GLuint cpp,
    }
 }
 
-#define RADEON_OLD_PACKETS 0
+#define RADEON_OLD_PACKETS 1
 
 /* ================================================================
  * Debugging:
