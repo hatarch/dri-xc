@@ -758,6 +758,17 @@ static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    UNLOCK_HARDWARE( rmesa );
 }
 
+static void radeonPolygonOffset( GLcontext *ctx,
+				 GLfloat factor, GLfloat units )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLfloat constant = units * rmesa->state.depth.scale;
+
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_VIEWPORT );
+   rmesa->state.viewport.se_zbias_factor   = *(GLuint *)&factor;
+   rmesa->state.viewport.se_zbias_constant = *(GLuint *)&constant;
+}
+
 
 /* =============================================================
  * State enable/disable
@@ -768,13 +779,12 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    switch ( cap ) {
-
-      /* Fix me:
+      /* Fast track this one...
        */
-   case GL_STENCIL_TEST:
-      FALLBACK( rmesa, RADEON_FALLBACK_STENCIL, state );
+   case GL_TEXTURE_1D:
+   case GL_TEXTURE_2D:
+   case GL_TEXTURE_3D:
       break;
-
 
    case GL_ALPHA_TEST:
       RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
@@ -831,9 +841,11 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_LINE_SMOOTH:
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-      rmesa->state.context.pp_cntl &= ~RADEON_ANTI_ALIAS_MASK;
-      if ( state )
-	 rmesa->state.context.pp_cntl |= RADEON_ANTI_ALIAS_LINE;
+      if ( state ) {
+	 rmesa->state.context.pp_cntl |=  RADEON_ANTI_ALIAS_LINE;
+      } else {
+	 rmesa->state.context.pp_cntl &= ~RADEON_ANTI_ALIAS_LINE;
+      }
       break;
 
    case GL_LINE_STIPPLE:
@@ -858,15 +870,40 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       }
       break;
 
-   case GL_SCISSOR_TEST:
-      RADEON_FIREVERTICES( rmesa );
-      rmesa->state.scissor.enabled = state;
-      rmesa->upload_cliprects = 1;
+   case GL_POLYGON_OFFSET_POINT:
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
+      if ( state ) {
+	 rmesa->state.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_POINT;
+      } else {
+	 rmesa->state.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_POINT;
+      }
       break;
 
-   case GL_TEXTURE_1D:
-   case GL_TEXTURE_2D:
-   case GL_TEXTURE_3D:
+   case GL_POLYGON_OFFSET_LINE:
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
+      if ( state ) {
+	 rmesa->state.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_LINE;
+      } else {
+	 rmesa->state.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_LINE;
+      }
+      break;
+
+   case GL_POLYGON_OFFSET_FILL:
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
+      if ( state ) {
+	 rmesa->state.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_TRI;
+      } else {
+	 rmesa->state.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_TRI;
+      }
+      break;
+
+   case GL_POLYGON_SMOOTH:
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+      if ( state ) {
+	 rmesa->state.context.pp_cntl |=  RADEON_ANTI_ALIAS_POLY;
+      } else {
+	 rmesa->state.context.pp_cntl &= ~RADEON_ANTI_ALIAS_POLY;
+      }
       break;
 
    case GL_POLYGON_STIPPLE:
@@ -876,6 +913,18 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       } else {
 	 rmesa->state.context.pp_cntl &= ~RADEON_STIPPLE_ENABLE;
       }
+      break;
+
+   case GL_SCISSOR_TEST:
+      RADEON_FIREVERTICES( rmesa );
+      rmesa->state.scissor.enabled = state;
+      rmesa->upload_cliprects = 1;
+      break;
+
+      /* Fix me:
+       */
+   case GL_STENCIL_TEST:
+      FALLBACK( rmesa, RADEON_FALLBACK_STENCIL, state );
       break;
 
    default:
@@ -1156,6 +1205,7 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.LineWidth                = radeonLineWidth;
    ctx->Driver.LogicOpcode		= radeonLogicOpCode;
    ctx->Driver.PolygonMode		= NULL;
+   ctx->Driver.PolygonOffset		= radeonPolygonOffset;
    ctx->Driver.PolygonStipple		= radeonPolygonStipple;
    ctx->Driver.RenderMode		= radeonRenderMode;
    ctx->Driver.Scissor			= radeonScissor;

@@ -206,11 +206,10 @@ do {						\
  *              Build render functions from dd templates               *
  ***********************************************************************/
 
-#define RADEON_OFFSET_BIT	0x01
-#define RADEON_TWOSIDE_BIT	0x02
-#define RADEON_UNFILLED_BIT	0x04
-#define RADEON_FALLBACK_BIT	0x08
-#define RADEON_MAX_TRIFUNC	0x10
+#define RADEON_TWOSIDE_BIT	0x01
+#define RADEON_UNFILLED_BIT	0x02
+#define RADEON_FALLBACK_BIT	0x04
+#define RADEON_MAX_TRIFUNC	0x08
 
 
 static struct {
@@ -222,7 +221,7 @@ static struct {
 
 
 #define DO_FALLBACK (IND & RADEON_FALLBACK_BIT)
-#define DO_OFFSET   (IND & RADEON_OFFSET_BIT)
+#define DO_OFFSET    0
 #define DO_UNFILLED (IND & RADEON_UNFILLED_BIT)
 #define DO_TWOSIDE  (IND & RADEON_TWOSIDE_BIT)
 #define DO_FLAT      0
@@ -287,86 +286,46 @@ static struct {
 #define TAG(x) x
 #include "tnl_dd/t_dd_tritmp.h"
 
-#define IND (RADEON_OFFSET_BIT)
-#define TAG(x) x##_offset
-#include "tnl_dd/t_dd_tritmp.h"
-
 #define IND (RADEON_TWOSIDE_BIT)
 #define TAG(x) x##_twoside
-#include "tnl_dd/t_dd_tritmp.h"
-
-#define IND (RADEON_TWOSIDE_BIT|RADEON_OFFSET_BIT)
-#define TAG(x) x##_twoside_offset
 #include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_UNFILLED_BIT)
 #define TAG(x) x##_unfilled
 #include "tnl_dd/t_dd_tritmp.h"
 
-#define IND (RADEON_OFFSET_BIT|RADEON_UNFILLED_BIT)
-#define TAG(x) x##_offset_unfilled
-#include "tnl_dd/t_dd_tritmp.h"
-
 #define IND (RADEON_TWOSIDE_BIT|RADEON_UNFILLED_BIT)
 #define TAG(x) x##_twoside_unfilled
-#include "tnl_dd/t_dd_tritmp.h"
-
-#define IND (RADEON_TWOSIDE_BIT|RADEON_OFFSET_BIT|RADEON_UNFILLED_BIT)
-#define TAG(x) x##_twoside_offset_unfilled
 #include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_FALLBACK_BIT)
 #define TAG(x) x##_fallback
 #include "tnl_dd/t_dd_tritmp.h"
 
-#define IND (RADEON_OFFSET_BIT|RADEON_FALLBACK_BIT)
-#define TAG(x) x##_offset_fallback
-#include "tnl_dd/t_dd_tritmp.h"
-
 #define IND (RADEON_TWOSIDE_BIT|RADEON_FALLBACK_BIT)
 #define TAG(x) x##_twoside_fallback
-#include "tnl_dd/t_dd_tritmp.h"
-
-#define IND (RADEON_TWOSIDE_BIT|RADEON_OFFSET_BIT|RADEON_FALLBACK_BIT)
-#define TAG(x) x##_twoside_offset_fallback
 #include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_UNFILLED_BIT|RADEON_FALLBACK_BIT)
 #define TAG(x) x##_unfilled_fallback
 #include "tnl_dd/t_dd_tritmp.h"
 
-#define IND (RADEON_OFFSET_BIT|RADEON_UNFILLED_BIT|RADEON_FALLBACK_BIT)
-#define TAG(x) x##_offset_unfilled_fallback
-#include "tnl_dd/t_dd_tritmp.h"
-
 #define IND (RADEON_TWOSIDE_BIT|RADEON_UNFILLED_BIT|RADEON_FALLBACK_BIT)
 #define TAG(x) x##_twoside_unfilled_fallback
 #include "tnl_dd/t_dd_tritmp.h"
 
-#define IND (RADEON_TWOSIDE_BIT|RADEON_OFFSET_BIT|RADEON_UNFILLED_BIT| \
-	     RADEON_FALLBACK_BIT)
-#define TAG(x) x##_twoside_offset_unfilled_fallback
-#include "tnl_dd/t_dd_tritmp.h"
 
 
 static void init_rast_tab( void )
 {
    init();
-   init_offset();
    init_twoside();
-   init_twoside_offset();
    init_unfilled();
-   init_offset_unfilled();
    init_twoside_unfilled();
-   init_twoside_offset_unfilled();
    init_fallback();
-   init_offset_fallback();
    init_twoside_fallback();
-   init_twoside_offset_fallback();
    init_unfilled_fallback();
-   init_offset_unfilled_fallback();
    init_twoside_unfilled_fallback();
-   init_twoside_offset_unfilled_fallback();
 }
 
 
@@ -518,17 +477,15 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 /**********************************************************************/
 
 #define _RADEON_NEW_RENDER_STATE (_DD_NEW_LINE_STIPPLE |	\
-			          _DD_NEW_TRI_SMOOTH |		\
 			          _DD_NEW_TRI_UNFILLED |	\
-			          _DD_NEW_TRI_LIGHT_TWOSIDE |	\
-			          _DD_NEW_TRI_OFFSET)		\
+			          _DD_NEW_TRI_LIGHT_TWOSIDE)	\
 
 
 #define POINT_FALLBACK (0)
 #define LINE_FALLBACK (DD_LINE_STIPPLE)
-#define TRI_FALLBACK (DD_TRI_SMOOTH)
+#define TRI_FALLBACK (0)
 #define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)
-#define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_TRI_UNFILLED)
+#define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)
 
 
 static void radeonChooseRenderState(GLcontext *ctx)
@@ -545,7 +502,6 @@ static void radeonChooseRenderState(GLcontext *ctx)
 
       if (flags & ANY_RASTER_FLAGS) {
 	 if (flags & DD_TRI_LIGHT_TWOSIDE) index |= RADEON_TWOSIDE_BIT;
-	 if (flags & DD_TRI_OFFSET)        index |= RADEON_OFFSET_BIT;
 	 if (flags & DD_TRI_UNFILLED)      index |= RADEON_UNFILLED_BIT;
       }
 
@@ -589,14 +545,14 @@ static void radeonPipelineStart( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   if (rmesa->NewGLState) { 
+   if (rmesa->NewGLState) {
       if (rmesa->NewGLState & _NEW_TEXTURE)
-	 radeonUpdateTextureState( ctx ); 
+	 radeonUpdateTextureState( ctx );
 
       if (!rmesa->Fallback) {
 	 if (rmesa->NewGLState & _RADEON_NEW_VERTEX_STATE)
 	    radeonChooseVertexState( ctx );
-	 
+
 	 if (rmesa->NewGLState & _RADEON_NEW_RENDER_STATE)
 	    radeonChooseRenderState( ctx );
       }
