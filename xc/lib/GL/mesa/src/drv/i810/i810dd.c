@@ -58,7 +58,7 @@ static const GLubyte *i810DDGetString( GLcontext *ctx, GLenum name )
    case GL_VENDOR:
       return "Keith Whitwell, Precision Insight Inc.";
    case GL_RENDERER:
-      return "DRI-I810";
+      return "Mesa DRI I810 20000404";
    default:
       return 0;
    }
