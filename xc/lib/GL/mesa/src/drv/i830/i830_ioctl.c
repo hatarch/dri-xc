@@ -542,6 +542,9 @@ static int i830EmitIrqLocked( i830ContextPtr imesa )
    drmI830IrqEmit ie;
    int ret, seq;
       
+   assert(((*(int *)imesa->driHwLock) & ~DRM_LOCK_CONT) == 
+	  (DRM_LOCK_HELD|imesa->hHWContext));
+
    ie.irq_seq = &seq;
 	 
    ret = drmCommandWriteRead( imesa->driFd, DRM_I830_IRQ_EMIT, 
@@ -581,42 +584,17 @@ void i830WaitAgeLocked( i830ContextPtr imesa, int age, GLboolean unlock )
 
    while (GET_DISPATCH_AGE(imesa) < age) {
       if (imesa->do_irqs) {
-	 int seq;
-
-	 if (0) fprintf(stderr, "last %d %d // %d\n", imesa->irqsEmitted, 
-		    imesa->lastIrqAge, age);
-
-	 if (imesa->irqsEmitted && imesa->lastIrqAge >= age) {
-	    seq = imesa->lastIrqSeq;
-	    imesa->irqsEmitted = 10;
-	 }
-	 else {
-	    seq = i830EmitIrqLocked( imesa );
-	    imesa->irqsEmitted = 10;
-	 }
-	 
-	 if (unlock) UNLOCK_HARDWARE( imesa ); 
-	 i830WaitIrq(imesa, seq );
-	 if (unlock) LOCK_HARDWARE( imesa ); 
-
+	 imesa->lastIrqSeq = i830EmitIrqLocked( imesa );
+	 if (unlock) UNLOCK_HARDWARE( imesa );  
+	 i830WaitIrq(imesa, imesa->lastIrqSeq );
+	 if (unlock) LOCK_HARDWARE( imesa );  
       }
       else if (++i > 1000) {
 	 if (unlock) UNLOCK_HARDWARE( imesa ); 
 	 DO_USLEEP(1);
 	 if (unlock) LOCK_HARDWARE( imesa ); 
       }
-
       drmCommandNone(imesa->driFd, DRM_I830_GETAGE);
-   }
-
-   /* This looks odd, but if you think about it you'll see why it's
-    * different to just '--imesa->irqsEmitted' or doing the decrement
-    * in the body:
-    */
-   if (imesa->do_irqs && imesa->irqsEmitted && --imesa->irqsEmitted) {
-      imesa->lastIrqSeq = i830EmitIrqLocked( imesa );
-      imesa->lastIrqAge = GET_ENQUEUE_AGE(imesa);
-      if (0) fprintf(stderr, "--- %d\n", imesa->lastIrqAge);
    }
 }
 
@@ -643,7 +621,7 @@ void i830WaitForIdleLocked( i830ContextPtr imesa )
 static void i830WaitForFrameCompletionLocked( i830ContextPtr imesa )
 {
    GLint tmp = imesa->lastSwap;
-   imesa->lastSwap = GET_ENQUEUE_AGE(imesa);
+   imesa->lastSwap = GET_ENQUEUE_AGE(imesa)-1;
    i830WaitAgeLocked( imesa, tmp, GL_TRUE );
    if (0) fprintf(stderr, ">>> %d\n", imesa->lastSwap);
 }
