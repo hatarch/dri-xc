@@ -19,7 +19,9 @@
 #define LOCAL_VARS							\
    __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;			\
    tdfxScreenPrivate *fxPriv = fxMesa->fxScreen;			\
-   GLuint pitch = info.strideInBytes;					\
+   GLuint pitch = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)         \
+               ? (fxMesa->screen_width * BYTESPERPIXEL) :               \
+               (info.strideInBytes);                                    \
    GLuint height = fxMesa->height;					\
    char *buf = (char *)((char *)info.lfbPtr +				\
 			 dPriv->x * fxPriv->cpp +			\
@@ -114,7 +116,9 @@
     } while (0)
 
 #define TAG(x) tdfx##x##_RGB565
+#define BYTESPERPIXEL 2
 #include "spantmp.h"
+#undef BYTESPERPIXEL
 
 
 /* 16 bit, BGR565 color spanline and pixel functions */			\
@@ -137,7 +141,9 @@
     } while (0)
 
 #define TAG(x) tdfx##x##_BGR565
+#define BYTESPERPIXEL 2
 #include "spantmp.h"
+#undef BYTESPERPIXEL
 
 
 #undef LFB_MODE
@@ -163,7 +169,9 @@ do {									\
 } while (0)
 
 #define TAG(x) tdfx##x##_RGB888
+#define BYTESPERPIXEL 4
 #include "spantmp.h"
+#undef BYTESPERPIXEL
 
 
 #undef LFB_MODE
@@ -190,7 +198,9 @@ do {									\
 } while (0)
 
 #define TAG(x) tdfx##x##_ARGB8888
+#define BYTESPERPIXEL 4
 #include "spantmp.h"
+#undef BYTESPERPIXEL
 
 
 
