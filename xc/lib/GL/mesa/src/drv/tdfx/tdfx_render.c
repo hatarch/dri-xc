@@ -332,21 +332,6 @@ void tdfxSwapBuffers( tdfxContextPtr fxMesa )
 }
 
 
-void tdfxFlushVertices( tdfxContextPtr fxMesa, int prim )
-{
-   GLuint count = fxMesa->buffer_used / (fxMesa->vertsize * sizeof(FxU32));
-
-   LOCK_HARDWARE( fxMesa );
-
-   /*BEGIN_CLIP_LOOP( fxMesa );*/
-   {
-      grDrawVertexArrayContiguous( prim, count, fxMesa->buffer,
-				   fxMesa->vertsize * sizeof(FxU32) );
-   }
-   /*END_CLIP_LOOP( fxMesa );*/
-
-   UNLOCK_HARDWARE( fxMesa );
-}
 
 
 static void uploadTextureEnv( tdfxContextPtr fxMesa )

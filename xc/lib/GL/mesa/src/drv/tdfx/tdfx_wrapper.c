@@ -53,9 +53,9 @@ FxI32
 FX_grGetInteger(tdfxContextPtr fxMesa, FxU32 pname)
 {
    int result;
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    result = FX_grGetInteger_NoLock(pname);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
    return result;
 }
 
@@ -64,9 +64,9 @@ const char *
 FX_grGetString(tdfxContextPtr fxMesa, FxU32 pname)
 {
    const char *s;
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    s = grGetString(pname);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
    return s;
 }
 
@@ -79,7 +79,7 @@ FX_grColorMask(GLcontext *ctx, GLboolean r, GLboolean g,
                GLboolean b, GLboolean a)
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    if (ctx->Visual->RedBits == 8) {
       /* 32bpp mode */
       ASSERT( grColorMaskExtProc );
@@ -90,7 +90,7 @@ FX_grColorMask(GLcontext *ctx, GLboolean r, GLboolean g,
       /* we never have an alpha buffer */
       grColorMask(r || g || b, GL_FALSE);
    }
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
 }
 
 
@@ -117,7 +117,7 @@ void
 FX_grColorMaskv(GLcontext *ctx, const GLboolean rgba[4])
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    if (ctx->Visual->RedBits == 8) {
       /* 32bpp mode */
       ASSERT( grColorMaskExtProc );
@@ -129,7 +129,7 @@ FX_grColorMaskv(GLcontext *ctx, const GLboolean rgba[4])
       /* we never have an alpha buffer */
       grColorMask(rgba[RCOMP] || rgba[GCOMP] || rgba[BCOMP], GL_FALSE);
    }
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
 }
 
 void
@@ -157,9 +157,9 @@ FX_grLfbLock(tdfxContextPtr fxMesa, GrLock_t type, GrBuffer_t buffer,
 {
    FxBool result;
 
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    result = grLfbLock(type, buffer, writeMode, origin, pixelPipeline, info);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
    return result;
 }
 
@@ -168,9 +168,9 @@ FX_grTexTextureMemRequired(tdfxContextPtr fxMesa, FxU32 evenOdd, GrTexInfo * inf
 {
    FxU32 result;
 
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    result = grTexTextureMemRequired(evenOdd, info);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
    return result;
 }
 
@@ -179,9 +179,9 @@ FX_grTexMinAddress(tdfxContextPtr fxMesa, GrChipID_t tmu)
 {
    FxU32 result;
 
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    result = grTexMinAddress(tmu);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
    return result;
 }
 
@@ -190,9 +190,9 @@ FX_grTexMaxAddress(tdfxContextPtr fxMesa, GrChipID_t tmu)
 {
    FxU32 result;
 
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    result = grTexMaxAddress(tmu);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
    return result;
 }
 
@@ -201,9 +201,9 @@ int
 FX_getFogTableSize(tdfxContextPtr fxMesa)
 {
    int result;
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    grGet(GR_FOG_TABLE_ENTRIES, sizeof(int), (void *) &result);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
    return result;
 }
 
@@ -211,9 +211,9 @@ int
 FX_getGrStateSize(tdfxContextPtr fxMesa)
 {
    int result;
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    grGet(GR_GLIDE_STATE_SIZE, sizeof(int), (void *) &result);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
    return result;
 }
 
@@ -246,7 +246,7 @@ FX_grDrawPolygonVertexList(tdfxContextPtr fxMesa, int n, GrVertex * verts)
 void
 FX_setupGrVertexLayout(tdfxContextPtr fxMesa)
 {
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    grReset(GR_VERTEX_PARAMETER);
 
    grCoordinateSpace(GR_WINDOW_COORDS);
@@ -258,13 +258,13 @@ FX_setupGrVertexLayout(tdfxContextPtr fxMesa)
    grVertexLayout(GR_PARAM_Q0, GR_VERTEX_OOW_TMU0_OFFSET << 2, GR_PARAM_DISABLE);
    grVertexLayout(GR_PARAM_ST1, GR_VERTEX_SOW_TMU1_OFFSET << 2, GR_PARAM_DISABLE);
    grVertexLayout(GR_PARAM_Q1, GR_VERTEX_OOW_TMU1_OFFSET << 2, GR_PARAM_DISABLE);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
 }
 #else /* TDFX_USE_PARGB */
 void
 FX_setupGrVertexLayout(tdfxContextPtr fxMesa)
 {
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    grReset(GR_VERTEX_PARAMETER);
 
    grCoordinateSpace(GR_WINDOW_COORDS);
@@ -277,7 +277,7 @@ FX_setupGrVertexLayout(tdfxContextPtr fxMesa)
    grVertexLayout(GR_PARAM_Q0, GR_VERTEX_OOW_TMU0_OFFSET << 2, GR_PARAM_DISABLE);
    grVertexLayout(GR_PARAM_ST1, GR_VERTEX_SOW_TMU1_OFFSET << 2, GR_PARAM_DISABLE);
    grVertexLayout(GR_PARAM_Q1, GR_VERTEX_OOW_TMU1_OFFSET << 2, GR_PARAM_DISABLE);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
 }
 #endif /* TDFX_USE_PARGB */
 
@@ -315,9 +315,9 @@ FX_grHints_NoLock(GrHint_t hintType, FxU32 hintMask)
 void
 FX_grHints(tdfxContextPtr fxMesa, GrHint_t hintType, FxU32 hintMask)
 {
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    FX_grHints_NoLock(hintType, hintMask);
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
 }
 
 /* It appears to me that this function is needed either way. */
@@ -331,7 +331,7 @@ FX_grSstWinOpen(tdfxContextPtr fxMesa,
                 int nColBuffers, int nAuxBuffers)
 {
    FX_GrContext_t i;
-   BEGIN_BOARD_LOCK(fxMesa);
+   LOCK_HARDWARE(fxMesa);
    i = grSstWinOpen(hWnd,
 		    screen_resolution,
 		    refresh_rate,
@@ -351,6 +351,6 @@ FX_grSstWinOpen(tdfxContextPtr fxMesa,
      nAuxBuffers,
      i);
    */
-   END_BOARD_LOCK(fxMesa);
+   UNLOCK_HARDWARE(fxMesa);
    return i;
 }

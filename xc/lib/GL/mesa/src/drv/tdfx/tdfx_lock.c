@@ -13,6 +13,7 @@
 #include "tdfx_context.h"
 #include "tdfx_lock.h"
 #include "tdfx_texman.h"
+#include "tdfx_tris.h"
 
 
 void tdfxGetLock( tdfxContextPtr fxMesa )
@@ -23,6 +24,7 @@ void tdfxGetLock( tdfxContextPtr fxMesa )
     TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) (((char *) sPriv->pSAREA) +
                                                sizeof(XF86DRISAREARec));
     int stamp = dPriv->lastStamp;
+    int one_rect = (fxMesa->numClipRects <= 1);
 
     drmGetLock( fxMesa->driFd, fxMesa->hHWContext, 0 );
 
@@ -55,6 +57,12 @@ void tdfxGetLock( tdfxContextPtr fxMesa )
     if ( *dPriv->pStamp != stamp || saPriv->ctxOwner != fxMesa->hHWContext ) {
        tdfxUpdateWindowLocked( fxMesa );
     }
+
+    /* Detect if we have swapped between 1 and >1 cliprects, and change
+     * triangle funcs if necessary.
+     */ 
+    if (one_rect != (fxMesa->numClipRects <= 1)) 
+       tdfxDDToggleTriCliprects( fxMesa->glCtx );
 
     DEBUG_LOCK();
 }

@@ -31,13 +31,7 @@ struct tdfx_fast_tab {
 
 #define POINT(x)   tdfx_draw_point( fxMesa, &vert[x], psize )
 #define LINE(x,y)  tdfx_draw_line( fxMesa, &vert[x], &vert[y], lwidth )
-
-#define TRI(x,y,z)							\
-do {									\
-   BEGIN_CLIP_LOOP(fxMesa);						\
-   grDrawTriangle( &vert[x], &vert[y], &vert[z] );			\
-   END_CLIP_LOOP(fxMesa);						\
-} while (0)
+#define TRI(x,y,z) grDrawTriangle( &vert[x], &vert[y], &vert[z] ); 
 
 
 #define INDIRECT_TRI(x,y,z)						\
@@ -460,12 +454,12 @@ static void tdfx_render_elements_direct( struct vertex_buffer *VB )
    if ( fxMesa->new_state )
       tdfxDDUpdateHwState( ctx );
 
-   LOCK_HARDWARE( fxMesa );
+   BEGIN_CLIP_LOOP( fxMesa );
    do {
       func( VB, 0, nr, 0 );
    } while ( ctx->Driver.MultipassFunc &&
 	     ctx->Driver.MultipassFunc( VB, ++p ) );
-   UNLOCK_HARDWARE( fxMesa );
+   END_CLIP_LOOP( fxMesa );
 }
 
 /* Render elements indirectly from original list of vertices.
@@ -489,9 +483,9 @@ static void tdfx_render_elements_indirect( struct vertex_buffer *VB )
    } while ( ctx->Driver.MultipassFunc &&
 	     ctx->Driver.MultipassFunc( VB, ++p ) );
 
-   LOCK_HARDWARE( fxMesa );
+   BEGIN_CLIP_LOOP( fxMesa );
    grDrawVertexArray( GR_TRIANGLES, fxVB->last_elt, fxVB->elts );
-   UNLOCK_HARDWARE( fxMesa );
+   END_CLIP_LOOP( fxMesa );
 
    fxVB->last_elt = 0;
 }

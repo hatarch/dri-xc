@@ -3,7 +3,6 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 				    GLuint e0, GLuint e1, GLuint e2,
 				    GLuint pv )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    struct vertex_buffer *VB = ctx->VB;
    tdfxVertexPtr fxverts = TDFX_DRIVER_DATA(VB)->verts;
    tdfxVertex *v[3];
@@ -15,6 +14,10 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 
 #if (IND & (TDFX_TWOSIDE_BIT | TDFX_FLAT_BIT))
    GLuint c[3];
+#endif
+
+#if (IND & TDFX_CLIPRECT_BIT)
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 #endif
 
    v[0] = &fxverts[e0];
@@ -85,7 +88,13 @@ static __inline void TAG(triangle)( GLcontext *ctx,
    }
 #endif
 
-   tdfx_draw_triangle( fxMesa, v[0], v[1], v[2] );
+#if (IND & TDFX_CLIPRECT_BIT)
+   BEGIN_CLIP_LOOP_LOCKED( fxMesa );
+   grDrawTriangle( v[0], v[1], v[2] );
+   END_CLIP_LOOP_LOCKED( fxMesa ); 
+#else
+   grDrawTriangle( v[0], v[1], v[2] );
+#endif
 
 #if (IND & TDFX_OFFSET_BIT)
    v[0]->v.z = z[0];
@@ -106,11 +115,6 @@ static void TAG(quad)( GLcontext *ctx, GLuint e0,
 		       GLuint e1, GLuint e2, GLuint e3,
 		       GLuint pv )
 {
-#if 0
-   TAG(triangle)( ctx, e0, e1, e3, pv );
-   TAG(triangle)( ctx, e1, e2, e3, pv );
-#else
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    struct vertex_buffer *VB = ctx->VB;
    tdfxVertexPtr fxverts = TDFX_DRIVER_DATA(VB)->verts;
    tdfxVertex *v[4];
@@ -123,6 +127,12 @@ static void TAG(quad)( GLcontext *ctx, GLuint e0,
 #if (IND & (TDFX_TWOSIDE_BIT | TDFX_FLAT_BIT))
    GLuint c[4];
 #endif
+
+#if (IND & TDFX_CLIPRECT_BIT)
+    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx); 
+#endif
+
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    v[0] = &fxverts[e0];
    v[1] = &fxverts[e1];
@@ -198,9 +208,13 @@ static void TAG(quad)( GLcontext *ctx, GLuint e0,
    }
 #endif
 
-   BEGIN_CLIP_LOOP( fxMesa );
+#if (IND & TDFX_CLIPRECT_BIT)
+   BEGIN_CLIP_LOOP_LOCKED( fxMesa );
    grDrawVertexArray( GR_TRIANGLE_FAN, 4, v );
-   END_CLIP_LOOP( fxMesa );
+   END_CLIP_LOOP_LOCKED( fxMesa ); 
+#else
+   grDrawVertexArray( GR_TRIANGLE_FAN, 4, v );
+#endif
 
 #if (IND & TDFX_OFFSET_BIT)
    v[0]->v.z = z[0];
@@ -214,7 +228,6 @@ static void TAG(quad)( GLcontext *ctx, GLuint e0,
    v[1]->ui[4] = c[1];
    v[2]->ui[4] = c[2];
    v[3]->ui[4] = c[3];
-#endif
 #endif
 }
 

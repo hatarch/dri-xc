@@ -11,6 +11,7 @@
 #include "tdfx_context.h"
 #include "tdfx_pipeline.h"
 #include "tdfx_vb.h"
+#include "tdfx_tris.h"
 
 #include "fog.h"
 
@@ -43,7 +44,7 @@ GLboolean tdfxDDBuildPrecalcPipeline( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    struct gl_pipeline *pipe = &ctx->CVA.pre;
 
-   if ( fxMesa->RenderIndex == 0 &&
+   if ( (fxMesa->RenderIndex & ~TDFX_CLIPRECT_BIT) == 0 &&
 	(ctx->Enabled & ILLEGAL_ENABLES) == 0 &&
 	(ctx->Array.Flags & (VERT_OBJ_234 |
 			     VERT_TEX0_4  |

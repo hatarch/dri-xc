@@ -18,7 +18,7 @@ static struct {
    line_func    	line;
    triangle_func	triangle;
    quad_func		quad;
-} rast_tab[0x20];
+} rast_tab[TDFX_MAX_TRIFUNC];
 
 #define TDFX_COLOR( to, from )						\
    do {									\
@@ -31,11 +31,12 @@ static struct {
 
 static void tdfxPrintRenderState( const char *msg, GLuint state )
 {
-   fprintf( stderr, "%s: (0x%x) %s%s%s\n",
+   fprintf( stderr, "%s: (0x%x) %s%s%s%s\n",
 	    msg, state,
 	    (state & TDFX_FLAT_BIT)       ? "flat, "       : "",
 	    (state & TDFX_OFFSET_BIT)     ? "offset, "     : "",
-	    (state & TDFX_TWOSIDE_BIT)    ? "twoside, "    : "");
+	    (state & TDFX_TWOSIDE_BIT)    ? "twoside, "    : "",
+	    (state & TDFX_CLIPRECT_BIT)   ? "cliprects, "  : "");
 }
 
 
@@ -71,6 +72,38 @@ static void tdfxPrintRenderState( const char *msg, GLuint state )
 #define TAG(x) x##_twoside_offset_flat
 #include "tdfx_tritmp.h"
 
+#define IND (TDFX_CLIPRECT_BIT)
+#define TAG(x) x##_cliprect
+#include "tdfx_tritmp.h"
+
+#define IND (TDFX_FLAT_BIT | TDFX_CLIPRECT_BIT)
+#define TAG(x) x##_flat_cliprect
+#include "tdfx_tritmp.h"
+
+#define IND (TDFX_OFFSET_BIT | TDFX_CLIPRECT_BIT)
+#define TAG(x) x##_offset_cliprect
+#include "tdfx_tritmp.h"
+
+#define IND (TDFX_OFFSET_BIT | TDFX_FLAT_BIT | TDFX_CLIPRECT_BIT)
+#define TAG(x) x##_offset_flat_cliprect
+#include "tdfx_tritmp.h"
+
+#define IND (TDFX_TWOSIDE_BIT | TDFX_CLIPRECT_BIT)
+#define TAG(x) x##_twoside_cliprect
+#include "tdfx_tritmp.h"
+
+#define IND (TDFX_TWOSIDE_BIT | TDFX_FLAT_BIT | TDFX_CLIPRECT_BIT)
+#define TAG(x) x##_twoside_flat_cliprect
+#include "tdfx_tritmp.h"
+
+#define IND (TDFX_TWOSIDE_BIT | TDFX_OFFSET_BIT | TDFX_CLIPRECT_BIT)
+#define TAG(x) x##_twoside_offset_cliprect
+#include "tdfx_tritmp.h"
+
+#define IND (TDFX_TWOSIDE_BIT | TDFX_OFFSET_BIT | TDFX_FLAT_BIT | TDFX_CLIPRECT_BIT)
+#define TAG(x) x##_twoside_offset_flat_cliprect
+#include "tdfx_tritmp.h"
+
 
 void tdfxDDTriangleFuncsInit( void )
 {
@@ -82,6 +115,15 @@ void tdfxDDTriangleFuncsInit( void )
    init_twoside_flat();
    init_twoside_offset();
    init_twoside_offset_flat();
+
+   init_cliprect();
+   init_flat_cliprect();
+   init_offset_cliprect();
+   init_offset_flat_cliprect();
+   init_twoside_cliprect();
+   init_twoside_flat_cliprect();
+   init_twoside_offset_cliprect();
+   init_twoside_offset_flat_cliprect();
 }
 
 
@@ -114,6 +156,9 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
       if ( flags & DD_TRI_LIGHT_TWOSIDE )	index |= TDFX_TWOSIDE_BIT;
       if ( flags & DD_TRI_OFFSET )		index |= TDFX_OFFSET_BIT;
    }
+
+   if ( fxMesa->numClipRects > 1 )
+      index |= TDFX_CLIPRECT_BIT;
 
    fxMesa->PointsFunc	= rast_tab[index].points;
    fxMesa->LineFunc	= rast_tab[index].line;
@@ -148,4 +193,38 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
       gl_print_tri_caps( "tricaps", ctx->TriangleCaps );
       tdfxPrintRenderState( "tdfx render state", fxMesa->RenderIndex );
    }
+}
+
+
+void tdfxDDToggleTriCliprects( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   int oldidx = fxMesa->RenderIndex;
+   int newidx;
+       
+   if (fxMesa->numClipRects > 1) 
+      newidx = (fxMesa->RenderIndex |= TDFX_CLIPRECT_BIT);
+   else
+      newidx = (fxMesa->RenderIndex &= ~TDFX_CLIPRECT_BIT);
+
+   if (ctx->Driver.TriangleFunc == rast_tab[oldidx].triangle)
+      ctx->Driver.TriangleFunc = rast_tab[newidx].triangle;
+
+   if (ctx->Driver.QuadFunc == rast_tab[oldidx].quad)
+      ctx->Driver.QuadFunc = rast_tab[newidx].quad;
+
+   if (ctx->Driver.LineFunc == rast_tab[oldidx].line)
+      ctx->Driver.LineFunc = rast_tab[newidx].line;
+
+   if (ctx->Driver.PointsFunc == rast_tab[oldidx].points)
+      ctx->Driver.PointsFunc = rast_tab[newidx].points;
+
+   if (ctx->TriangleFunc == rast_tab[oldidx].triangle)
+      ctx->TriangleFunc = rast_tab[newidx].triangle;
+
+   if (ctx->QuadFunc == rast_tab[oldidx].quad)
+      ctx->QuadFunc = rast_tab[newidx].quad;
+
+   if (0)
+      tdfxPrintRenderState( "toggle tdfx render state", fxMesa->RenderIndex );
 }

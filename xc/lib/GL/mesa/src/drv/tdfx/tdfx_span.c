@@ -52,6 +52,7 @@
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);				\
    GrLfbInfo_t info;							\
    FLUSH_BATCH( fxMesa );						\
+   UNLOCK_HARDWARE( fxMesa );						\
    LOCK_HARDWARE( fxMesa );						\
    info.size = sizeof(GrLfbInfo_t);					\
    if ( grLfbLock( GR_LFB_WRITE_ONLY, fxMesa->DrawBuffer, LFB_MODE,	\
@@ -62,6 +63,7 @@
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);				\
    GrLfbInfo_t info;							\
    FLUSH_BATCH( fxMesa );						\
+   UNLOCK_HARDWARE( fxMesa );						\
    LOCK_HARDWARE( fxMesa );						\
    info.size = sizeof(GrLfbInfo_t);					\
    if ( grLfbLock( GR_LFB_READ_ONLY, fxMesa->ReadBuffer, LFB_MODE,	\
@@ -83,13 +85,11 @@
 
 #define HW_WRITE_UNLOCK()						\
       grLfbUnlock( GR_LFB_WRITE_ONLY, fxMesa->DrawBuffer );		\
-   }									\
-   UNLOCK_HARDWARE( fxMesa );
+   }	
 
 #define HW_READ_UNLOCK()						\
       grLfbUnlock( GR_LFB_READ_ONLY, fxMesa->ReadBuffer );		\
-   }									\
-   UNLOCK_HARDWARE( fxMesa );
+   }	
 
 
 
@@ -295,12 +295,13 @@ visible_pixel(const tdfxContextPtr fxMesa, int scrX, int scrY)
  * o The HW has different state for reads and writes, so
  *   locking it twice may give screwy results.
  * o The DRM won't let you lock twice.  It hangs.  This is probably
- *   because of the BEGIN_BOARD_LOCK IN THE *_FB_SPAN_LOCK macros,
+ *   because of the LOCK_HARDWARE IN THE *_FB_SPAN_LOCK macros,
  *   and could be eliminated with nonlocking lock routines.  But
  *   what's the point after all.
  */
 #define READ_FB_SPAN_LOCK(fxMesa, info, target_buffer)              \
-  BEGIN_BOARD_LOCK(fxMesa);                                         \
+  UNLOCK_HARDWARE(fxMesa);                                         \
+  LOCK_HARDWARE(fxMesa);                                         \
   (info).size=sizeof(info);                                         \
   if (grLfbLock(GR_LFB_READ_ONLY,                                   \
                 target_buffer,                                      \
@@ -319,12 +320,11 @@ visible_pixel(const tdfxContextPtr fxMesa, int scrX, int scrY)
                 ? "depth buffer"                                    \
                : "unknown buffer"),                                 \
             target_buffer);                                         \
-  }                                                                 \
-  END_BOARD_LOCK(fxMesa);
-
+  } 
 
 #define WRITE_FB_SPAN_LOCK(fxMesa, info, target_buffer, write_mode) \
-  BEGIN_BOARD_LOCK(fxMesa);                                         \
+  UNLOCK_HARDWARE(fxMesa);                                         \
+  LOCK_HARDWARE(fxMesa);                                         \
   info.size=sizeof(info);                                           \
   if (grLfbLock(GR_LFB_WRITE_ONLY,                                  \
                 target_buffer,                                      \
@@ -343,8 +343,7 @@ visible_pixel(const tdfxContextPtr fxMesa, int scrX, int scrY)
                 ? "depth buffer"                                    \
                : "unknown buffer"),                                 \
             target_buffer);                                         \
-  }                                                                 \
-  END_BOARD_LOCK(fxMesa);
+  } 
 
 /*
  * Because the Linear Frame Buffer is not necessarily aligned

@@ -20,11 +20,12 @@ extern void tdfxDDChooseRenderState( GLcontext *ctx );
 extern void tdfxDDTriangleFuncsInit( void );
 
 
-#define TDFX_ANTIALIAS_BIT	0x00	/* Ignored for now */
 #define TDFX_FLAT_BIT		0x01
 #define TDFX_OFFSET_BIT		0x02
 #define TDFX_TWOSIDE_BIT	0x04
-#define TDFX_FALLBACK_BIT	0x10
+#define TDFX_CLIPRECT_BIT	0x10
+#define TDFX_FALLBACK_BIT	0x20
+#define TDFX_MAX_TRIFUNC        0x40
 
 
 static __inline void tdfx_draw_triangle( tdfxContextPtr fxMesa,
@@ -32,46 +33,7 @@ static __inline void tdfx_draw_triangle( tdfxContextPtr fxMesa,
 					 tdfxVertex *v1,
 					 tdfxVertex *v2 )
 {
-#if 1
-   BEGIN_CLIP_LOOP( fxMesa );
    grDrawTriangle( v0, v1, v2 );
-   END_CLIP_LOOP( fxMesa );
-#else
-   int vertsize = fxMesa->vertsize;
-   CARD32 *vb = tdfxAllocVertexDwords( fxMesa, 3 * vertsize, GR_TRIANGLES );
-   int j;
-
-#if defined (USE_X86_ASM)
-   /* GTH: We can safely assume the vertex stride is some number of
-    * dwords, and thus a "rep movsd" is okay.  The vb pointer is
-    * automagically updated with this instruction, so we don't have
-    * to manually take care of incrementing it.
-    */
-   __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v0)
-			 : "memory" );
-   __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v1)
-			 : "memory" );
-   __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v2)
-			 : "memory" );
-#else
-   for (j = 0 ; j < vertsize ; j++)
-      vb[j] = v0->ui[j];
-
-   vb += vertsize;
-   for (j = 0 ; j < vertsize ; j++)
-      vb[j] = v1->ui[j];
-
-   vb += vertsize;
-   for (j = 0 ; j < vertsize ; j++)
-      vb[j] = v2->ui[j];
-#endif
-#endif
 }
 
 
@@ -79,11 +41,7 @@ static __inline void tdfx_draw_point( tdfxContextPtr fxMesa,
 				      tdfxVertex *tmp, float sz )
 {
    if ( sz <= 1.0 )
-   {
-      BEGIN_CLIP_LOOP( fxMesa );
       grDrawPoint( tmp );
-      END_CLIP_LOOP( fxMesa );
-   }
    else
    {
       tdfxVertex verts[4];
@@ -105,9 +63,8 @@ static __inline void tdfx_draw_point( tdfxContextPtr fxMesa,
       verts[3].v.x = tmp->v.x - sz;
       verts[3].v.y = tmp->v.y + sz;
 
-      BEGIN_CLIP_LOOP( fxMesa );
-      grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4, verts, sizeof(tdfxVertex) );
-      END_CLIP_LOOP( fxMesa );
+      grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4, verts,
+				   sizeof(tdfxVertex) );
    }
 }
 
@@ -119,9 +76,7 @@ static __inline void tdfx_draw_line( tdfxContextPtr fxMesa,
 {
    if ( width <= 1.0 )
    {
-      BEGIN_CLIP_LOOP( fxMesa );
       grDrawLine( tmp0, tmp1 );
-      END_CLIP_LOOP( fxMesa );
    }
    else
    {
@@ -156,11 +111,12 @@ static __inline void tdfx_draw_line( tdfxContextPtr fxMesa,
       verts[3].v.x = tmp1->v.x - ix;
       verts[3].v.y = tmp1->v.y - iy;
 
-      BEGIN_CLIP_LOOP( fxMesa );
-      grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4, verts, sizeof(tdfxVertex) );
-      END_CLIP_LOOP( fxMesa );
+      grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4, verts, 
+				   sizeof(tdfxVertex) );
    }
 }
+
+void tdfxDDToggleTriCliprects( GLcontext *ctx );
 
 
 #endif /* GLX_DIRECT_RENDERING */

@@ -858,20 +858,19 @@ static void tdfxDDSetReadBuffer( GLcontext *ctx,
    }
 }
 
-
+/* Always called between RenderStart and RenderFinish --> We already
+ * hold the lock.
+ */
 static void tdfxDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
 
    FLUSH_BATCH( fxMesa );
-
    tdfxUpdateCull(ctx);
 
    if ( fxMesa->dirty & TDFX_UPLOAD_CULL ) {
-      LOCK_HARDWARE( fxMesa );
       grCullMode( fxMesa->CullMode );
       fxMesa->dirty &= ~TDFX_UPLOAD_CULL;
-      UNLOCK_HARDWARE( fxMesa );
    }
 }
 
@@ -995,6 +994,17 @@ void tdfxUpdateWindowLocked( tdfxContextPtr fxMesa )
 		  fxMesa->numClipRects, fxMesa->pClipRects );
 }
 
+
+static void tdfxDDRenderStart( GLcontext *ctx )
+{
+   tdfxDDUpdateHwState( ctx );
+   LOCK_HARDWARE( TDFX_CONTEXT(ctx) ); 
+}
+
+static void tdfxDDRenderFinish( GLcontext *ctx )
+{
+   UNLOCK_HARDWARE( TDFX_CONTEXT(ctx) ); 
+}
 
 #define INTERESTED (~(NEW_MODELVIEW |		\
 		      NEW_PROJECTION |		\
@@ -1205,8 +1215,8 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
 
    ctx->Driver.NearFar			= tdfxDDNearFar;
 
-   ctx->Driver.RenderStart		= tdfxDDUpdateHwState;
-   ctx->Driver.RenderFinish		= NULL;
+   ctx->Driver.RenderStart		= tdfxDDRenderStart;
+   ctx->Driver.RenderFinish		= tdfxDDRenderFinish;
    ctx->Driver.RasterSetup		= NULL;
 
    ctx->Driver.RenderVBClippedTab	= NULL;
