@@ -127,8 +127,8 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 	 mmesa->sarea->nbox = nbox;
 
       vertex.prim = prim;
-      vertex.idx = buffer;
-      vertex.count = count;
+      vertex.buf = buffer;
+      vertex.used = count;
       vertex.discard = 1;
       ret = drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
       if ( ret ) {
@@ -158,8 +158,8 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 	 mmesa->sarea->dirty |= MACH64_UPLOAD_CLIPRECTS;
 	 
 	 vertex.prim = prim;
-	 vertex.idx = buffer;
-	 vertex.count = count;
+	 vertex.buf = buffer;
+	 vertex.used = count;
 	 vertex.discard = discard;
 	 ret = drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
 	 if ( ret ) {
