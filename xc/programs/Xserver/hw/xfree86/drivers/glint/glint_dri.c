@@ -498,12 +498,19 @@ static Bool GLINTDRIKernelInit( ScreenPtr pScreen )
 {
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    GLINTPtr pGlint = GLINTPTR(pScrn);
+   DRIInfoPtr pDRIInfo = pGlint->pDRIInfo;
+   GLINTDRIPtr pGlintDRI = pDRIInfo->devPrivate;
    drmGAMMAInit init;
    int ret;
 
    memset( &init, 0, sizeof(drmGAMMAInit) );
 
    init.sarea_priv_offset = sizeof(XF86DRISAREARec);
+
+   init.mmio0 = pGlintDRI->registers0.handle;
+   init.mmio1 = pGlintDRI->registers1.handle;
+   init.mmio2 = pGlintDRI->registers2.handle;
+   init.mmio3 = pGlintDRI->registers3.handle;
 
    if (!pGlint->PCIMode) {
        init.pcimode = 0;
@@ -663,72 +670,64 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     /* setup device specific direct rendering memory maps */
 
     /* pci region 0: control regs, first 4k page, priveledged writes */
-    pGlintDRI->flagsControlRegs0 = DRM_READ_ONLY;
-    pGlintDRI->sizeControlRegs0 = 0x1000;
+    pGlintDRI->registers0.size = 0x1000;
     if (drmAddMap( pGlint->drmSubFD,
 		   (drmHandle)pGlint->IOAddress,
-		   pGlintDRI->sizeControlRegs0,
-		   DRM_REGISTERS,
-		   pGlintDRI->flagsControlRegs0,
-		   &pGlintDRI->hControlRegs0) < 0)
+		   pGlintDRI->registers0.size,
+		   DRM_REGISTERS, DRM_READ_ONLY,
+		   &pGlintDRI->registers0.handle) < 0)
     {
 	DRICloseScreen(pScreen);
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO, 
 	       "[drm] Register handle 0 = 0x%08lx\n",
-	       pGlintDRI->hControlRegs0);
+	       pGlintDRI->registers0.handle);
 
     /* pci region 0: control regs, following region, client access */
-    pGlintDRI->flagsControlRegs1 = 0;
-    pGlintDRI->sizeControlRegs1 = 0xf000;
+    pGlintDRI->registers1.size = 0xf000;
     if (drmAddMap( pGlint->drmSubFD,
 		   (drmHandle)(pGlint->IOAddress + 0x1000),
-		   pGlintDRI->sizeControlRegs1,
-		   DRM_REGISTERS,
-		   pGlintDRI->flagsControlRegs1,
-		   &pGlintDRI->hControlRegs1) < 0)
+		   pGlintDRI->registers1.size,
+		   DRM_REGISTERS, 0,
+		   &pGlintDRI->registers1.handle) < 0)
     {
 	DRICloseScreen(pScreen);
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO, 
 	       "[drm] Register handle 1 = 0x%08lx\n",
-	       pGlintDRI->hControlRegs1);
+	       pGlintDRI->registers1.handle);
 
     /* pci region 0: control regs, second MX, first 4k page */
-    pGlintDRI->flagsControlRegs2 = DRM_READ_ONLY;
-    pGlintDRI->sizeControlRegs2 = 0x1000;
+    pGlintDRI->registers2.size = 0x1000;
     if (drmAddMap( pGlint->drmSubFD,
 		   (drmHandle)(pGlint->IOAddress + 0x10000),
-		   pGlintDRI->sizeControlRegs2,
-		   DRM_REGISTERS,
-		   pGlintDRI->flagsControlRegs2,
-		   &pGlintDRI->hControlRegs2) < 0)
+		   pGlintDRI->registers2.size,
+		   DRM_REGISTERS, DRM_READ_ONLY,
+		   &pGlintDRI->registers2.handle) < 0)
     {
 	DRICloseScreen(pScreen);
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO, 
 	       "[drm] Register handle 2 = 0x%08lx\n",
-	       pGlintDRI->hControlRegs2);
+	       pGlintDRI->registers2.handle);
 
     /* pci region 0: control regs, second MX, following region */
-    pGlintDRI->flagsControlRegs3 = 0;
-    pGlintDRI->sizeControlRegs3 = 0xf000;
+    pGlintDRI->registers3.size = 0xf000;
     if (drmAddMap( pGlint->drmSubFD,
 		   (drmHandle)(pGlint->IOAddress + 0x11000),
-		   pGlintDRI->sizeControlRegs3,
-		   DRM_REGISTERS,
-		   pGlintDRI->flagsControlRegs3,
-		   &pGlintDRI->hControlRegs3) < 0)
+		   pGlintDRI->registers3.size,
+		   DRM_REGISTERS, 0,
+		   &pGlintDRI->registers3.handle) < 0)
     {
 	DRICloseScreen(pScreen);
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO, 
 	       "[drm] Register handle 3 = 0x%08lx\n",
-	       pGlintDRI->hControlRegs3);
+	       pGlintDRI->registers3.handle);
 
     /* setup DMA buffers */
 
@@ -824,6 +823,7 @@ xf86DrvMsg(pScrn->scrnIndex, X_INFO, "MAPPING 21st buffer at 0x%x\n",pGlint->drm
 						->thisCard)->funcnum);
     }
     
+#if 0
    if ( (pGlint->irq <= 0) || 
 	      GLINTDRIControlInit(pGlint->drmSubFD, pGlint->irq) ) {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
@@ -836,6 +836,7 @@ xf86DrvMsg(pScrn->scrnIndex, X_INFO, "MAPPING 21st buffer at 0x%x\n",pGlint->drm
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	       "[drm] dma control initialized, using IRQ %d\n",
 	       pGlint->irq);
+#endif
 
     /* setup visual configurations */
     if (!(GLINTInitVisualConfigs(pScreen))) {
@@ -844,7 +845,9 @@ xf86DrvMsg(pScrn->scrnIndex, X_INFO, "MAPPING 21st buffer at 0x%x\n",pGlint->drm
     }
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
 
+#if 0
     xf86EnableBusMaster(pGlint->PciTag);
+#endif
 
     return TRUE;
 }
@@ -1011,6 +1014,19 @@ GLINTDRIFinishScreenInit(ScreenPtr pScreen)
 	DRICloseScreen(pScreen);
 	return FALSE;
     }
+
+   if ( (pGlint->irq <= 0) || 
+	      GLINTDRIControlInit(pGlint->drmSubFD, pGlint->irq) ) {
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	   "[drm] cannot initialize dma with IRQ %d\n",
+	   pGlint->irq);
+	DRICloseScreen(pScreen);
+	return FALSE;
+    }
+
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	       "[drm] dma control initialized, using IRQ %d\n",
+	       pGlint->irq);
 
     if (!pGlint->PCIMode) {
     if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {

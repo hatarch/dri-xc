@@ -89,18 +89,10 @@ typedef struct {
  * via DRIGetDeviceInfo request
  */
 typedef struct {
-    drmHandle		hControlRegs0;
-    drmHandle		hControlRegs1;
-    drmHandle		hControlRegs2;
-    drmHandle		hControlRegs3;
-    drmSize		sizeControlRegs0;
-    drmSize		sizeControlRegs1;
-    drmSize		sizeControlRegs2;
-    drmSize		sizeControlRegs3;
-    drmMapFlags 	flagsControlRegs0;
-    drmMapFlags 	flagsControlRegs1;
-    drmMapFlags 	flagsControlRegs2;
-    drmMapFlags		flagsControlRegs3;
+    drmRegion	registers0;
+    drmRegion	registers1;
+    drmRegion	registers2;
+    drmRegion	registers3;
     int			numMultiDevices;
     int			pprod;
     int			cpp;
