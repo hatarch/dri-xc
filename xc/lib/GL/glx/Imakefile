@@ -37,6 +37,8 @@ LinkSourceFile(glapi.c, $(MESASRCDIR)/src)
 LinkSourceFile(glthread.c, $(MESASRCDIR)/src)
 LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
 
+
+
 # Maybe some of these could come from
 # xc/extras/ogl-sample/main/glx/lib at some point.
 
@@ -95,9 +97,13 @@ LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
 #endif
 #endif
 
+#if GlxBuiltInXMesa
+  XMESA_DEFINES = -DGLX_BUILT_IN_XMESA
+#endif
+
          SRCS = $(GLX_SRCS) $(ASM_SRCS)
          OBJS = $(GLX_OBJS) $(ASM_OBJS)
-      DEFINES = $(GLX_DEFS) $(ASM_DEFS)
+      DEFINES = $(GLX_DEFS) $(ASM_DEFS) $(XMESA_DEFINES)
 
      INCLUDES = -I$(INCLUDESRC) \
 		-I$(XINCLUDESRC) \
@@ -106,6 +112,7 @@ LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
 		-I$(XTOP)/include/GL \
 		-I$(GLXLIBSRC)/glx \
 		-I$(MESASRCDIR)/src \
+		-I$(MESASRCDIR)/src/X \
 		-I$(MESASRCDIR)/src/X86 \
 		-I$(MESASRCDIR)/include \
 		$(DRI_INCS)

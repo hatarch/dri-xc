@@ -17,6 +17,7 @@ BASEREQUIREDLIBS = SharedGLReqs
 
 #define MesaBuildDir $(GLXLIBSRC)/mesa/src/
 #include "../mesa/src/Imakefile.inc"
+#include "../mesa/src/X/Imakefile.inc"
 #define MesaX86BuildDir $(GLXLIBSRC)/mesa/src/X86/
 #ifdef i386Architecture
 #include "../mesa/src/X86/Imakefile.inc"
@@ -170,17 +171,6 @@ OTHERREQUIREDLIBS = -lglide3 -ldl
     DRVDOBJS = $(SISDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
     DRVPOBJS = $(SISPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
 
-#elif GlxBuiltInMesa
-
-#ifndef GlxDriverUsesMesa
-
-     DRVOBJS = $(MESAOBJS)
-    DRVUOBJS = $(MESAUOBJS)
-    DRVDOBJS = $(MESADOBJS)
-    DRVPOBJS = $(MESAPOBJS)
-
-#endif
-
 #else
 
 XCOMM No built-in drivers. This is the usual case.
@@ -188,6 +178,16 @@ XCOMM No built-in drivers. This is the usual case.
 #endif
 
 #endif /* BuildXF86DRI */
+
+
+XCOMM This is indepenent of BuildXF86DRI.
+#if GlxBuiltInXMesa
+     DRVOBJS = $(MESAOBJS) $(XMESA_OBJS)
+    DRVUOBJS = $(MESAUOBJS) $(XMESA_UOBJS)
+    DRVDOBJS = $(MESADOBJS) $(XMESA_DOBJS)
+    DRVPOBJS = $(MESAPOBJS) $(XMESA_POBJS)
+#endif
+
 
 /*
  * Note: DRIDIRS is empty for !BuildXF86DRI, and DRVSUBDIRS is empty

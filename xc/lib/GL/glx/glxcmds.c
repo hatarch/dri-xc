@@ -2169,7 +2169,7 @@ get_glx_proc_address(const char *funcName)
 }
 
 
-#ifndef GLX_BUILD_IN_XLIB_MESA
+#ifndef GLX_BUILT_IN_XMESA
 void (*glXGetProcAddressARB(const GLubyte *procName))()
 {
    typedef void (*gl_function)();

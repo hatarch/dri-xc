@@ -5,8 +5,8 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X86/Imakefile,v 1.17 2001/04/03 02:29:34 dawe
  * in to libGL
  */
 #if BuildXF86DRI && !GlxUseSGISI && \
-	(GlxUseBuiltInDRIDriver || \
-	 !GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
+	(GlxUseBuiltInDRIDriver || !defined(GlxDriverUsesMesa))
+
 #define DoNormalLib (NormalLibGlx || SharedLibGlxWithoutPIC)
 #define DoSharedLib (SharedLibGlx && !SharedLibGlxWithoutPIC)
 #define DoExtraLib SharedLibGlx

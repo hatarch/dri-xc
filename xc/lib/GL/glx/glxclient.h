@@ -64,7 +64,7 @@
 #ifdef XTHREADS
 #include "Xthreads.h"
 #endif
-#ifdef GLX_BUILD_IN_XLIB_MESA
+#ifdef GLX_BUILT_IN_XMESA
 #include "realglx.h"  /* just silences prototype warnings */
 #endif
 
@@ -691,10 +691,10 @@ extern void _XSend(Display*, const void*, long);
 
 
 /*
-** GLX_BUILD_IN_XLIB_MESA controls whether libGL has a built-in verions of
+** GLX_BUILT_IN_XMESA controls whether libGL has a built-in verions of
 ** Mesa that can render to non-GLX displays.
 */
-#ifdef GLX_BUILD_IN_XLIB_MESA
+#ifdef GLX_BUILT_IN_XMESA
 #define GLX_PREFIX(function)  _real_##function
 #else
 #define GLX_PREFIX(function)  function

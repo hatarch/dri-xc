@@ -303,7 +303,7 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 #undef DoProfileLib ProfileLibGlx
 #endif
 
-#if GlxBuiltInMesa || GlxDriverUsesMesa || !GlxUseBuiltInDRIDriver
+#if GlxDriverUsesMesa || !GlxUseBuiltInDRIDriver
 
 #include <Library.tmpl>
 
@@ -317,7 +317,7 @@ NormalLintTarget($(SRCS))
 #define IHaveSubdirs
 #define PassCDebugFlags
 
-SUBDIRS = X86 math array_cache swrast swrast_setup tnl tnl_dd
+SUBDIRS = X86 math array_cache swrast swrast_setup tnl tnl_dd X
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
