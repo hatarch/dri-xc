@@ -53,27 +53,28 @@
 
     DMXQueryVersion
         ==>
-        DMX_major_version: CARD32
-        DMX_minor_version: CARD32
-        DMX_patch_version: CARD32
+        majorVersion: CARD32
+        minorVersion: CARD32
+        patchVersion: CARD32
 
-    DMX_major_version and DMX_minor_version indicate the protocol this
-    extension actually supports.  DMX_patch_version indicates the
-    patchlevel and is for informational purposes only.
+    The protocol this extension actually supports is indicated by
+    majorVersion and minorVersion (patchVersion indicates the
+    patchlevel and is for informational purposes only).
 
-    DMX_major_version should increment for incompatible changes.
+    Any incompatible changes to the protocol should be indicated by
+    incrementing majorVersion.
 
-    DMX_minor_version should increment for small, upward-compatible
-    changes.
+    Small, upward-compatible changes should be indicated by incrementing
+    minorVersion.
 
     Servers that support the protocol defined in this document will
-    return a DMX_major_version of 1 and a DMX_minor_version of 0.
+    return a majorVersion of 1 and a minorVersion of 0.
 
 
 
     DMXGetScreenCount
         ==>
-        screen_count: CARD16
+        screenCount: CARD32
 
     This request returns the number of backend screens that the DMX
     server controls.  A backend screen may be managed as a regular X
@@ -84,47 +85,47 @@
 
 
     DMXGetScreenInformation
-        physical_screen: CARD16
+        physicalScreen: CARD32
         ==>
-        display_name: STRING8
+        displayName: STRING8
         width: CARD16
         height: CARD16
         xoffset: INT16
         yoffset: INT16
-        logical_screen: CARD16
+        logicalScreen: CARD32
         xorigin: INT16
         yorigin: INT16
 
         Errors: Value
 
     This request returns information about individual backend screens.
-    The physical_screen value is between 0 and DMX_screen_count-1,
-    inclusive (values outside this range will result in a Value error).
-    The display_name is the name used to open the display, either from
-    the Xdmx command-line or from the configuration file.  The width,
+    The physicalScreen value is between 0 and screenCount-1, inclusive
+    (values outside this range will result in a Value error).  The
+    displayname is the name used to open the display, either from the
+    Xdmx command-line or from the configuration file.  The width,
     height, xoffset, and yoffset values comprise a geometry
     specification (see X(7x)) for the location of the DMX window on the
     backend screen.  This request will always return non-negative (i.e.,
-    normalized) values for xoffset and yoffset.  The logical_screen
-    value is the value of the screen that that Xdmx server exports to
-    clients.  When Xinerama is in use, this value is typically 0 for all
-    values of physical_screen.  If Xinerama is in use, the xorigin and
-    yorigin values specify where the physical screen is positioned in
-    the global Xinerama coordinate system.  Otherwise, these values are
-    set to 0.  (The information returned by this request does not change
-    while Xdmx is running and may be cached on the client side.)
+    normalized) values for xoffset and yoffset.  The logicalScreen value
+    is the value of the screen that that Xdmx server exports to clients.
+    When Xinerama is in use, this value is typically 0 for all values of
+    physicalScreen.  If Xinerama is in use, the xorigin and yorigin
+    values specify where the physical screen is positioned in the global
+    Xinerama coordinate system.  Otherwise, these values are set to 0.
+    (The information returned by this request does not change while Xdmx
+    is running and may be cached on the client side.)
 
 
 
     DMXGetWindowInformation
-        window: WINDOW
+        window: CARD32
         ==>
-        screen_count: CARD16
-        screens: LISTofCARD16
-        windows: LISTofWINDOW
+        screenCount: CARD32
+        screens: LISTofCARD32
+        windows: LISTofCARD32
         rects: LISTofRECTANGLE
 
-        Errors: Window
+        Errors: Window, Alloc
 
     Given a window ID on the Xdmx server, this request returns data
     about how the window is represented on the back-end servers.  For
@@ -141,29 +142,6 @@
     view of the DMX logical window.  Further, a logical window does not
     have to be completely covered by back-end windows -- there may be
     gaps.
-
-
-
-    DMXGetPerformanceMetrics
-        ==>
-        valid: BOOL
-        screen_count: CARD16
-        screens: LISTofCARD16
-        delay: LISTofCARD32
-        syncs: LISTofCARD32
-
-    This request optionally returns performance data.  If the DMX server
-    does not support this request, then valid is set to FALSE and
-    screen_count is set to 0.  If the DMX server does support this
-    request, then valid is set to TRUE and screen_count is set to the
-    number of screens for which data being returned.  For each screen,
-    the round-trip delay to the screen in microseconds and a raw count
-    of XSync calls to that screen is returned.  Both values are optional
-    and may be set to 0 if the server chooses not to compute these data.
-    If the server does return valid non-zero data, the data should
-    represent a snapshot of the current environment (i.e., not static
-    data that was computed at server startup time).
-
 
 
 
@@ -186,9 +164,9 @@
         1                           unused
         2           CARD16          sequence number
         4           0               reply length
-        4           CARD32          DMX_major_version
-        4           CARD32          DMX_minor_version
-        4           CARD32          DMX_patch_version
+        4           CARD32          majorVersion
+        4           CARD32          minorVersion
+        4           CARD32          patchVersion
         12                          unused
 
     DMXGetScreenCount
@@ -200,44 +178,41 @@
         1                           unused
         2           CARD16          sequence number
         4           0               reply length
-        2           CARD16          screen_count
+        2           CARD16          screenCount
         22                          unused
 
     DMXGetScreenInformation
         1           CARD8           opcode (X assigned)
         1           2               DMX opcode
         2           2               request length         FIXME???
-        2           CARD16          physical_screen
+        2           CARD16          physicalScreen
     ==>
         1           1               Reply
         1                           unused
         2           CARD16          sequence number
         4           n/4             reply length
-        2           n               display_name_length
+        2           n               displayNameLength
         2           CARD16          width
         2           CARD16          height
         2           INT16           xoffset
         2           INT16           yoffset
-        2           CARD16          logical_screen
+        2           CARD16          logicalScreen
         2           INT16           xorigin
         2           INT16           yorigin
         8                           unused
-        n                           display_name
+        n                           displayName
 
-    DMXGetPerformanceMetrics
+    DMXGetWindowInformation
         1           CARD8           opcode (X assigned)
-        1           3               DMX opcode
-        2           1               request length
+        1           2               DMX opcode
+        2           2               request length          FIXME?
+        2           WINDOW          window
     ==>
         1           1               Reply
-        1           BOOL            valid
+        1                           unused
         2           CARD16          sequence number
-        4           5*n/4           reply length
-        24                          unused
-        2n          LISTofCARD16    screens
-        0 or 2      CARD8           pad                 FIXME
-        4n          LISTofCARD32    delay
-        4n          LISTofCARD32    syncs
+        4                           reply length
+
 
 
 8. Changes to existing requests/replies/events

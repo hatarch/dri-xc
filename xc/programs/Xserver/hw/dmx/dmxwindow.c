@@ -598,3 +598,19 @@ void dmxChangeBorderWidth(WindowPtr pWindow, unsigned int width)
 
     DMX_WRAP(ChangeBorderWidth, dmxChangeBorderWidth, dmxScreen, pScreen);
 }
+
+Bool dmxGetWindowInformation(WindowPtr pWindow, CARD32 *screen, CARD32 *window,
+                             xRectangle *rectangle)
+{
+    dmxWinPrivPtr pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
+
+                                /* FIXME: compute visible area */
+    *screen           = pWindow->drawable.pScreen->myNum;
+    *window           = pWinPriv->window;
+    rectangle->x      = pWindow->drawable.x;
+    rectangle->y      = pWindow->drawable.y;
+    rectangle->width  = pWindow->drawable.width;
+    rectangle->height = pWindow->drawable.height;
+    if (pWinPriv->offscreen == TRUE) return False;
+    return True;
+}

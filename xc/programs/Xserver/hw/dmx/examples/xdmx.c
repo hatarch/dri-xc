@@ -39,10 +39,14 @@
 
 int main(int argc, char **argv)
 {
-    Display *display = XOpenDisplay(NULL);
-    int     event_base;
-    int     error_base;
-    int     major_version, minor_version, patch_version;
+    Display              *display = XOpenDisplay(NULL);
+    int                  event_base;
+    int                  error_base;
+    int                  major_version, minor_version, patch_version;
+    int                  count;
+    int                  i;
+    DMXScreenInformation sinf;
+    DMXWindowInformation winf[128];
 
     if (!display) {
         printf("Cannot open display\n");
@@ -63,6 +67,44 @@ int main(int argc, char **argv)
     }
     printf("Extension version: %d.%d patch %d\n",
            major_version, minor_version, patch_version);
+
+    if (!DMXGetScreenCount(display, &count)) {
+        printf("Could not get screen count\n");
+        return -1;
+    }
+    printf("Screen count = %d\n", count);
+
+    for (i = 0; i < count; i++) {
+        if (!DMXGetScreenInformation(display, i, &sinf)) {
+            printf("Count not get screen information for %d\n", i);
+            return -1;
+        }
+        printf("%d: %s %ux%u+%d+%d %d @%dx%d\n",
+               i, sinf.displayName,
+               sinf.width, sinf.height,
+               sinf.xoffset, sinf.yoffset,
+               sinf.logicalScreen,
+               sinf.xorigin, sinf.yorigin);
+    }
+
+    if (!DMXGetWindowInformation(display,
+#if 0
+                                 0x200001,
+#else
+                                 DefaultRootWindow(display),
+#endif
+                                 &count, 128, winf)) {
+        printf("Could not get window information\n");
+        return -1;
+    }
+    for (i = 0; i < count; i++) {
+        printf("%d: %d %lu origin=%dx%d dims=%dx%d\n",
+               i, winf[i].screen, winf[i].window,
+               winf[i].rectangle.x,
+               winf[i].rectangle.y,
+               winf[i].rectangle.width,
+               winf[i].rectangle.height);
+    }
     
     XCloseDisplay(display);
     return 0;

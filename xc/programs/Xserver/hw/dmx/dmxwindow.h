@@ -67,7 +67,9 @@ extern void dmxReparentWindow(WindowPtr pWindow, WindowPtr pPriorParent);
 
 extern void dmxChangeBorderWidth(WindowPtr pWindow, unsigned int width);
 
-
+/* Function to support DMX protocol extension */
+extern Bool dmxGetWindowInformation(WindowPtr pWindow, CARD32 *screen,
+                                    CARD32 *window, xRectangle *rectangle);
 
 extern int dmxWinPrivateIndex;
 
