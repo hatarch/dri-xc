@@ -1,5 +1,4 @@
 
-#define ProjectRoot /mnt/src/XF40
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
 #define BuildServersOnly YES
