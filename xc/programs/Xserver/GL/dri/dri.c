@@ -81,6 +81,8 @@ static RESTYPE DRIFullScreenResType;
 
 static RESTYPE DRIDrawablePrivResType;
 static RESTYPE DRIContextPrivResType;
+static void    DRIDestroyDummyContext(ScreenPtr pScreen, 
+				      Bool need_destroy_context);
 
 				/* Wrapper just like xf86DrvMsg, but
 				   without the verbosity level checking.
@@ -144,6 +146,9 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
     pDRIPriv->pDriverInfo = pDRIInfo;
     pDRIPriv->nrWindows = 0;
     pDRIPriv->fullscreen = NULL;
+
+    pDRIPriv->needDummyCtx = pDRIInfo->needDummyCtx;
+    pDRIPriv->dummyCtxNeedsDrvCtx = pDRIInfo->dummyCtxNeedsDrvCtx;
 
     if (drmSetBusid(pDRIPriv->drmFD, pDRIPriv->pDriverInfo->busIdString) < 0) {
 	pDRIPriv->directRenderingSupport = FALSE;
@@ -405,6 +410,11 @@ DRICloseScreen(ScreenPtr pScreen)
 	    }
 	}
 
+        if(pDRIPriv->dummy_pDRIContextPriv &&
+	   pDRIPriv->needDummyCtx) {
+	    DRIDestroyDummyContext(pScreen, pDRIPriv->dummyCtxNeedsDrvCtx);
+	}
+
 	if (!DRIDestroyContextPriv(pDRIPriv->myContextPriv)) {
 	    DRIDrvMsg(pScreen->myNum, X_ERROR,
 		      "failed to destroy server context\n");
@@ -647,7 +657,7 @@ DRIDestroyContextPriv(DRIContextPrivPtr pDRIContextPriv)
     return TRUE;
 }
 
-Bool
+static Bool
 DRICreateDummyContext(ScreenPtr pScreen, Bool need_create_context
 )
 {
@@ -659,32 +669,26 @@ DRICreateDummyContext(ScreenPtr pScreen, Bool need_create_context
     void *contextStore;
     VisualPtr visual;
     int visNum;
-    int _debug = 0;
 
-#if 0
     visual = pScreen->visuals;
-    if(!visual) {
-       ErrorF("Visual is not set!\n");
-       return FALSE;
-    }
+
     for (visNum = 0;
 	 visNum < pScreen->numVisuals;
-	 visNum++, visual++)
+	 visNum++, visual++) {
        if (pGLXVis->vid == visual->vid)
 	   break;
+    }
 
     if(visNum == pScreen->numVisuals) return FALSE;
-#endif
+
     visual = NULL;
 
     if (!(pDRIContextPriv = DRICreateContextPriv(pScreen, 
 				 &pDRIPriv->pSAREA->dummy_context, 0))) {
 	return FALSE;
     }
-    ErrorF("%d\n", _debug++);
 
     contextStore=DRIGetContextStore(pDRIContextPriv);
-    ErrorF("%d\n", _debug++);
     if (pDRIPriv->pDriverInfo->CreateContext && need_create_context) {
 	if (!((*pDRIPriv->pDriverInfo->CreateContext)(pScreen, visual,
 		pDRIPriv->pSAREA->dummy_context, *pVisualConfigPriv,
@@ -693,15 +697,12 @@ DRICreateDummyContext(ScreenPtr pScreen, Bool need_create_context
 	    return FALSE;
 	}
     }
-    ErrorF("%d\n", _debug++);
 
     pDRIPriv->dummy_pDRIContextPriv = pDRIContextPriv;
-    ErrorF("%d\n", _debug++);
-
     return TRUE;
 }
 
-void
+static void
 DRIDestroyDummyContext(ScreenPtr pScreen, Bool need_destroy_context
 )
 {
@@ -733,6 +734,13 @@ DRICreateContext(ScreenPtr pScreen, VisualPtr visual,
     void *contextStore;
     int visNum;
 
+    if(pDRIPriv->needDummyCtx && !pDRIPriv->dummy_pDRIContextPriv) {
+        if(!DRICreateDummyContext(pScreen, pDRIPriv->dummyCtxNeedsDrvCtx)) {
+	    DRIDrvMsg(pScreen->myNum, X_INFO,
+		      "[drm] Could not create dummy context\n");
+	    return FALSE;
+	}
+    }
     /* Find the GLX visual associated with the one requested */
     for (visNum = 0;
 	 visNum < pGLXScreen->numVisuals;

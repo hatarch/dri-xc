@@ -94,6 +94,8 @@ typedef struct _DRIScreenPrivRec
     DRIWrappedFuncsRec	wrap;
     DrawablePtr		DRIDrawables[SAREA_MAX_DRAWABLES];
     DRIContextPrivPtr   dummy_pDRIContextPriv;/* Pointer to dummy ctx   */
+    Bool		needDummyCtx;
+    Bool		dummyCtxNeedsDrvCtx;
 } DRIScreenPrivRec, *DRIScreenPrivPtr;
 
 #endif /* DRI_STRUCT_H */

@@ -147,6 +147,8 @@ typedef struct {
     DRIWindowRequests	bufferRequests;
     int			devPrivateSize;
     void*		devPrivate;
+    Bool		needDummyCtx;
+    Bool		dummyCtxNeedsDrvCtx;
 } DRIInfoRec, *DRIInfoPtr;
 
 
@@ -306,10 +308,6 @@ extern void DRIAdjustFrame(int scrnIndex, int x, int y, int flags);
 
 extern int  DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable);
 extern int  DRICloseFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable);
-
-extern Bool DRICreateDummyContext(ScreenPtr pScreen, Bool need_create_context);
-extern void DRIDestroyDummyContext(ScreenPtr pScreen, 
-				   Bool need_destroy_context);
 
 #define _DRI_H_
 
