@@ -874,7 +874,6 @@ struct tdfx_context {
    /* Temporaries for translating away float colors:
     */
    struct gl_client_array UbyteColor;
-   struct gl_client_array UbyteSecondaryColor;
 
    /* Fallback rasterization functions 
     */
