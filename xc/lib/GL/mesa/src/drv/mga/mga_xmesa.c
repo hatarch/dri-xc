@@ -188,7 +188,6 @@ GLvisual *XMesaCreateVisual(Display *dpy,
     * setup special visuals.
     */
    return _mesa_create_visual( config->rgba,
-                               config->alphaSize > 0,  /* sw alpha flag */
                                config->doubleBuffer,
                                config->stereo,
                                _mesa_bitcount(visinfo->red_mask),
@@ -206,45 +205,26 @@ GLvisual *XMesaCreateVisual(Display *dpy,
 }
 
 
-XMesaContext XMesaCreateContext(Display *display,
-                                GLvisual *mesaVis,
-                                XMesaContext share_list,
-				__DRIcontextPrivate *driContextPriv)
+GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
+                              __DRIcontextPrivate *driContextPriv )
 {
    int i;
    GLcontext *ctx;
-   XMesaContext c;
    mgaContextPtr mmesa;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *)sPriv->private;
    drm_mga_sarea_t *saPriv=(drm_mga_sarea_t*)(((char*)sPriv->pSAREA)+
 					      sizeof(XF86DRISAREARec));
-   GLcontext *shareCtx = 0;
-
    /*fprintf(stderr, "XMesaCreateContext\n");*/
-
-   c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
-   if (!c) {
-      return 0;
-   }
 
    mmesa = (mgaContextPtr)Xcalloc(sizeof(mgaContext), 1);
    if (!mmesa) {
-      Xfree(c);
-      return 0;
+      return GL_FALSE;
    }
 
-   c->driContextPriv = driContextPriv;
-   c->display = display;
-   c->private = (void *)mmesa;
+   ctx = driContextPriv->mesaContext;
 
-   if (share_list)
-      shareCtx=((mgaContextPtr)(share_list->private))->glCtx;
-
-   ctx = mmesa->glCtx = gl_create_context(mesaVis, shareCtx, 
-					  (void*)mmesa, GL_TRUE);
-
-   mmesa->display = display;
+   mmesa->display = dpy;
    mmesa->hHWContext = driContextPriv->hHWContext;
    mmesa->driFd = sPriv->fd;
    mmesa->driHwLock = &sPriv->pSAREA->lock;
@@ -273,6 +253,8 @@ XMesaContext XMesaCreateContext(Display *display,
    mmesa->texAge[0] = 0;
    mmesa->texAge[1] = 0;
    
+   ctx->DriverCtx = (void *) mmesa;
+   mmesa->glCtx = ctx;
 
    mgaDDExtensionsInit( ctx );
 
@@ -306,17 +288,17 @@ XMesaContext XMesaCreateContext(Display *display,
 
    mgaInitState( mmesa );
 
-   return c;
+   driContextPriv->driverPrivate = (void *) mmesa;
+
+   return GL_TRUE;
 }
 
-void XMesaDestroyContext(XMesaContext c)
+void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
-   mgaContextPtr mmesa = (mgaContextPtr) c->private;
+   mgaContextPtr mmesa = (mgaContextPtr) driContextPriv->driverPrivate;
 
    if (mmesa) {
 /*        mgaTextureObjectPtr next_t, t; */
-
-      gl_destroy_context(mmesa->glCtx);
 
 /*        foreach_s (t, next_t, &(mmesa->TexObjList)) */
 /*  	 mgaDestroyTexObj(mmesa, t); */
@@ -326,7 +308,7 @@ void XMesaDestroyContext(XMesaContext c)
 
       Xfree(mmesa);
 
-      c->private = 0;
+      driContextPriv->driverPrivate = NULL;
    }
 }
 
@@ -375,10 +357,11 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
 }
 
 
-GLboolean XMesaUnbindContext(XMesaContext c)
+GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
 {
-   if (c->private)
-      ((mgaContextPtr)c->private)->dirty = ~0;
+   mgaContextPtr mmesa = (mgaContextPtr) driContextPriv->driverPrivate;
+   if (mmesa)
+      mmesa->dirty = ~0;
 
    return GL_TRUE;
 }
@@ -390,15 +373,15 @@ GLboolean XMesaUnbindContext(XMesaContext c)
  *
  * But why are we doing context initialization here???
  */
-GLboolean XMesaMakeCurrent(XMesaContext c,
+GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
                            __DRIdrawablePrivate *driDrawPriv,
                            __DRIdrawablePrivate *driReadPriv)
 {
-   if (c->private==(void *)mgaCtx)
-      return GL_TRUE;
+   if (driContextPriv) {
+      if (driContextPriv->driverPrivate == (void *)mgaCtx)
+         return GL_TRUE;
 
-   if (c) {
-      mgaCtx = (mgaContextPtr)c->private;
+      mgaCtx = (mgaContextPtr) driContextPriv->driverPrivate;
 
       gl_make_current2(mgaCtx->glCtx, driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);
 

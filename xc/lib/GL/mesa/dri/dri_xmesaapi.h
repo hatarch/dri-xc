@@ -41,38 +41,31 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "../src/types.h"
 
 
-typedef struct xmesa_context *XMesaContext;
-
-typedef GLXDrawable XMesaWindow;
-
-
-
-struct xmesa_context {
-   GLcontext *gl_ctx;		/* the core library context */
-   Display *display;
-
-   __DRIcontextPrivate *driContextPriv; /* back pointer to DRI context
-					 * used for locking
-					 */
-   void *private;			/* device-specific private context */
-};
-
-
 extern GLboolean XMesaInitDriver( __DRIscreenPrivate *driScrnPriv );
 
 extern void XMesaResetDriver( __DRIscreenPrivate *driScrnPriv );
 
+/* Driver creates a GLvisual and returns pointer to it.
+ */
 extern GLvisual *XMesaCreateVisual(Display *dpy,
                                    __DRIscreenPrivate *driScrnPriv,
                                    const XVisualInfo *visinfo,
                                    const __GLXvisualConfig *config);
 
-extern XMesaContext XMesaCreateContext( Display *display, GLvisual *v,
-					XMesaContext share_list,
-					__DRIcontextPrivate *driContextPriv);
+/* Driver creates its private context struct and hooks it into
+ * the driContextPriv->driverPrivate field.  Return true/false for
+ * success/error.
+ */
+extern GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
+                                     __DRIcontextPrivate *driContextPriv );
 
-extern void XMesaDestroyContext( XMesaContext c );
+/* Driver frees data attached to driContextPriv->driverPrivate pointer.
+ */
+extern void XMesaDestroyContext( __DRIcontextPrivate *driContextPriv );
 
+/* Driver creates a GLframebuffer struct indicating which ancillary
+ * buffers are in hardware or software.
+ */
 extern GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
                                            __DRIscreenPrivate *driScrnPriv,
                                            __DRIdrawablePrivate *driDrawPriv,
@@ -83,11 +76,11 @@ extern GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
                                            __DRIdrawablePrivate *driDrawPriv,
                                            GLvisual *mesaVis);
 
-extern GLboolean XMesaMakeCurrent( XMesaContext c,
-				  __DRIdrawablePrivate *driDrawPriv,
-				  __DRIdrawablePrivate *driReadPriv );
+extern GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
+                                   __DRIdrawablePrivate *driDrawPriv,
+                                   __DRIdrawablePrivate *driReadPriv );
 
-extern GLboolean XMesaUnbindContext( XMesaContext c );
+extern GLboolean XMesaUnbindContext( __DRIcontextPrivate *driContextPriv );
 
 extern void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv );
 
@@ -122,10 +115,9 @@ struct __MesaAPIRec {
                                  __DRIscreenPrivate *driScrnPriv,
                                  const XVisualInfo *visinfo,
                                  const __GLXvisualConfig *config);
-    XMesaContext (*CreateContext)(Display *display, GLvisual *v,
-                                  XMesaContext share_list,
-				  __DRIcontextPrivate *driContextPriv);
-    void         (*DestroyContext)(XMesaContext c);
+    GLboolean    (*CreateContext)(Display *dpy, GLvisual *mesaVis,
+                                  __DRIcontextPrivate *driContextPriv);
+    void         (*DestroyContext)(__DRIcontextPrivate *driContextPriv);
     GLframebuffer * (*CreateWindowBuffer)(Display *dpy,
                                           __DRIscreenPrivate *driScrnPriv,
                                           __DRIdrawablePrivate *driDrawPriv,
@@ -135,10 +127,10 @@ struct __MesaAPIRec {
                                           __DRIdrawablePrivate *driDrawPriv,
                                           GLvisual *mesaVis);
     void         (*SwapBuffers)(__DRIdrawablePrivate *driDrawPriv);
-    GLboolean    (*MakeCurrent)(XMesaContext c,
+    GLboolean    (*MakeCurrent)(__DRIcontextPrivate *driContextPriv,
                                 __DRIdrawablePrivate *driDrawPriv,
                                 __DRIdrawablePrivate *driReadPriv);
-    GLboolean    (*UnbindContext)(XMesaContext c);
+    GLboolean    (*UnbindContext)(__DRIcontextPrivate *driContextPriv);
 };
 
 

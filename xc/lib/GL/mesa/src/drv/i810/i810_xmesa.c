@@ -189,7 +189,6 @@ GLvisual *XMesaCreateVisual(Display *dpy,
     * setup special visuals.
     */
    return _mesa_create_visual( config->rgba,
-                               config->alphaSize > 0,  /* sw alpha flag */
                                config->doubleBuffer,
                                config->stereo,
                                _mesa_bitcount(visinfo->red_mask),
@@ -207,41 +206,20 @@ GLvisual *XMesaCreateVisual(Display *dpy,
 }
 
 
-XMesaContext XMesaCreateContext(Display *display,
-                                GLvisual *mesaVis,
-                                XMesaContext share_list,
-				__DRIcontextPrivate *driContextPriv)
+GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
+                              __DRIcontextPrivate *driContextPriv )
 {
-   GLcontext *ctx;
-   XMesaContext c;
+   GLcontext *ctx = driContextPriv->mesaContext;
    i810ContextPtr imesa;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
    drm_i810_sarea_t *saPriv=(drm_i810_sarea_t *)(((char*)sPriv->pSAREA)+
 						 sizeof(XF86DRISAREARec));
 
-   GLcontext *shareCtx = 0;
-
-   c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
-   if (!c) {
-      return 0;
-   }
-
    imesa = (i810ContextPtr)Xcalloc(sizeof(i810Context), 1);
    if (!imesa) {
-      Xfree(c);
-      return 0;
+      return GL_FALSE;
    }
-
-   c->driContextPriv = driContextPriv;
-   c->display = display;
-   c->private = (void *)imesa;
-
-   if (share_list)
-      shareCtx=((i810ContextPtr)(share_list->private))->glCtx;
-
-   ctx = imesa->glCtx = gl_create_context(mesaVis, shareCtx, 
-					  (void*)imesa, GL_TRUE);
 
 
    /* Set the maximum texture size small enough that we can guarentee
@@ -262,7 +240,7 @@ XMesaContext XMesaCreateContext(Display *display,
 
    /* Dri stuff
     */
-   imesa->display = display;
+   imesa->display = dpy;
    imesa->hHWContext = driContextPriv->hHWContext;
    imesa->driFd = sPriv->fd;
    imesa->driHwLock = &sPriv->pSAREA->lock;
@@ -287,6 +265,9 @@ XMesaContext XMesaCreateContext(Display *display,
    imesa->TextureMode = ctx->Texture.Unit[0].EnvMode;
    imesa->CurrentTexObj[0] = 0;
    imesa->CurrentTexObj[1] = 0;
+
+   ctx->DriverCtx = (void *) imesa;
+   imesa->glCtx = ctx;
    
    i810DDExtensionsInit( ctx );
 
@@ -319,12 +300,14 @@ XMesaContext XMesaCreateContext(Display *display,
 
    i810DDInitState( imesa );
 
-   return c;
+   driContextPriv->driverPrivate = (void *) imesa;
+
+   return GL_TRUE;
 }
 
-void XMesaDestroyContext(XMesaContext c)
+void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
-   i810ContextPtr imesa = (i810ContextPtr) c->private;
+   i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
 
    if (imesa) {
       i810TextureObjectPtr next_t, t;
@@ -338,8 +321,6 @@ void XMesaDestroyContext(XMesaContext c)
 	 i810DestroyTexObj(imesa, t);
 
       Xfree(imesa);
-
-      c->private = 0;
    }
 }
 
@@ -481,10 +462,11 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
 }
 
 
-GLboolean XMesaUnbindContext(XMesaContext c)
+GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
 {
-   if (c->private)
-      ((i810ContextPtr)c->private)->dirty = ~0;
+   i810ContextPtr i810 = (i810ContextPtr) driContextPriv->driverPrivate;
+   if (i810)
+      i810->dirty = ~0;
 
    return GL_TRUE;
 }
@@ -494,15 +476,15 @@ GLboolean XMesaUnbindContext(XMesaContext c)
  * Hmm - It seems that the drawable is already hooked in to
  * driDrawablePriv.  
  */
-GLboolean XMesaMakeCurrent(XMesaContext c,
+GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
                            __DRIdrawablePrivate *driDrawPriv,
                            __DRIdrawablePrivate *driReadPriv)
 {
-   if (c->private==(void *)i810Ctx)
+   if (driContextPriv->driverPrivate==(void *)i810Ctx)
       return GL_TRUE;
 
-   if (c) {
-      i810Ctx = (i810ContextPtr)c->private;
+   if (driContextPriv) {
+      i810Ctx = (i810ContextPtr) driContextPriv->driverPrivate;
 
       gl_make_current2(i810Ctx->glCtx, driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);
 

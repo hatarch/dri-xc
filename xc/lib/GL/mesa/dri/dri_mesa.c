@@ -29,7 +29,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
- *   Brian Paul <brian@precisioninsight.com>
+ *   Brian E. Paul <brian@precisioninsight.com>
  */
 
 #ifdef GLX_DIRECT_RENDERING
@@ -105,6 +105,8 @@ static __DRIdrawable *__driMesaFindDrawable(GLXDrawable draw)
     return pdraw;
 }
 
+#if 0
+/* not used yet */
 static void __driMesaRemoveDrawable(__DRIdrawable *pdraw)
 {
     int retcode;
@@ -118,6 +120,7 @@ static void __driMesaRemoveDrawable(__DRIdrawable *pdraw)
 	drmHashDelete(drawHash, pdp->draw);
     }
 }
+#endif
 
 /*****************************************************************/
 
@@ -170,7 +173,7 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
     }
 
     /* Unbind Mesa's drawable from Mesa's context */
-    (*psp->MesaAPI.UnbindContext)(pcp->xm_ctx);
+    (*psp->MesaAPI.UnbindContext)(pcp);
 
     if (pdp->refcount == 0) {
 	/* ERROR!!! */
@@ -273,7 +276,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
     }
 
     /* Bind Mesa's drawable to Mesa's context */
-    (*psp->MesaAPI.MakeCurrent)(pcp->xm_ctx, pdp, pdp);
+    (*psp->MesaAPI.MakeCurrent)(pcp, pdp, pdp);
 
     return GL_TRUE;
 }
@@ -434,8 +437,6 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 {
     __DRIcontextPrivate *pcp;
     __DRIcontextPrivate *pshare = (__DRIcontextPrivate *)shared;
-    XMesaContext shared_xm_ctx = (pshare ?
-				  pshare->xm_ctx : (XMesaContext)NULL);
     __DRIscreenPrivate *psp;
     __DRIscreen *pDRIScreen;
     int i;
@@ -450,7 +451,7 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 	    return NULL;
 	}
 	psp->dummyContextPriv.driScreenPriv = psp;
-	psp->dummyContextPriv.xm_ctx = NULL;
+	psp->dummyContextPriv.mesaContext = NULL;
 	psp->dummyContextPriv.driDrawablePriv = NULL;
 	/* No other fields should be used! */
     }
@@ -460,8 +461,9 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 	return NULL;
     }
 
+    pcp->display = dpy;
     pcp->driScreenPriv = psp;
-    pcp->xm_ctx = NULL;
+    pcp->mesaContext = NULL;
     pcp->driDrawablePriv = NULL;
 
     if (!XF86DRICreateContext(dpy, vis->screen, vis->visual,
@@ -470,12 +472,28 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 	return NULL;
     }
 
-    for (i = 0; i < psp->numVisuals; i++)
-	if (psp->visuals[i].vid == vis->visualid)
-	    pcp->xm_ctx = (*psp->MesaAPI.CreateContext)
-		(dpy, psp->visuals[i].mesaVisual, shared_xm_ctx, pcp);
+    for (i = 0; i < psp->numVisuals; i++) {
+        if (psp->visuals[i].vid == vis->visualid) {
+            GLvisual *mesaVis = psp->visuals[i].mesaVisual;
+            GLcontext *sharedMesaCtx = pshare ? pshare->mesaContext : NULL;
+            pcp->mesaContext = gl_create_context(mesaVis,
+                                                 sharedMesaCtx,
+                                                 NULL, /* set below */
+                                                 GL_TRUE);
+            if (pcp->mesaContext) {
+                /* Driver now creates its private context data */
+                if ((*psp->MesaAPI.CreateContext)(dpy, mesaVis, pcp)) {
+                    pcp->mesaContext->DriverCtx = pcp->driverPrivate;
+                }
+                else {
+                    gl_destroy_context(pcp->mesaContext);
+                    pcp->mesaContext = NULL;
+                }
+            }
+        }
+    }
 
-    if (!pcp->xm_ctx) {
+    if (!pcp->mesaContext) {
 	(void)XF86DRIDestroyContext(dpy, vis->screen, pcp->contextID);
 	Xfree(pcp);
 	return NULL;
@@ -494,7 +512,8 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
 
     if (pcp) {
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
-	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp->xm_ctx);
+	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp);
+        gl_destroy_context(pcp->mesaContext);
 	Xfree(pcp);
     }
 }

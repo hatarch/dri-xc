@@ -361,7 +361,7 @@ void _gamma_Clear(GLbitfield mask)
     unsigned int depth = 0;
     int do_clear = 0;
 #ifdef DO_VALIDATE
-    __DRIscreenPrivate *driScrnPriv = gCC->driContextPriv->driScreenPriv;
+    __DRIscreenPrivate *driScrnPriv = gCC->driScreenPriv;
 #endif
 
     DEBUG_GLCMDS(("Clear: %04x\n", (int)mask));
@@ -3280,10 +3280,10 @@ void _gamma_Viewport(GLint x, GLint y, GLsizei width, GLsizei height)
     DEBUG_GLCMDS(("Viewport: %d %d %d %d\n",
 		  (int)x, (int)y, (int)width, (int)height));
 
-    gCCPriv->x = gCC->driContextPriv->driDrawablePriv->x + x;
-    gCCPriv->y = gCC->driContextPriv->driScreenPriv->fbHeight -
-	(gCC->driContextPriv->driDrawablePriv->y +
-	 gCC->driContextPriv->driDrawablePriv->h) + y;
+    gCCPriv->x = gCC->driDrawablePriv->x + x;
+    gCCPriv->y = gCC->driScreenPriv->fbHeight -
+	(gCC->driDrawablePriv->y +
+	 gCC->driDrawablePriv->h) + y;
     gCCPriv->w = width;
     gCCPriv->h = height;
 

@@ -42,8 +42,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mmath.h"
 
 
-XMesaContext         nullCC  = NULL;
-XMesaContext         gCC     = NULL;
+__DRIcontextPrivate *nullCC  = NULL;
+__DRIcontextPrivate *gCC = NULL;
 gammaContextPrivate *gCCPriv = NULL;
 
 static struct _glapi_table *Dispatch = NULL;
@@ -85,7 +85,6 @@ GLvisual *XMesaCreateVisual(Display *dpy,
     * setup special visuals.
     */
    return _mesa_create_visual( config->rgba,
-                               config->alphaSize > 0,  /* sw alpha flag */
                                config->doubleBuffer,
                                config->stereo,
                                _mesa_bitcount(visinfo->red_mask),
@@ -103,13 +102,11 @@ GLvisual *XMesaCreateVisual(Display *dpy,
 }
 
 
-XMesaContext XMesaCreateContext(Display *display,
-                                GLvisual *mesaVis,
-                                XMesaContext share_list,
-                                __DRIcontextPrivate *driContextPriv)
+GLboolean XMesaCreateContext( Display *dpy,
+                              GLvisual *mesaVis,
+                              __DRIcontextPrivate *driContextPriv )
 {
     int i;
-    XMesaContext c;
     gammaContextPrivate *cPriv;
     __DRIscreenPrivate *driScrnPriv = driContextPriv->driScreenPriv;
     gammaScreenPrivate *gPriv = (gammaScreenPrivate *)driScrnPriv->private;
@@ -120,18 +117,9 @@ XMesaContext XMesaCreateContext(Display *display,
        _gamma_init_dispatch(Dispatch);
     }
 
-    c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
-    if (!c) {
-	return NULL;
-    }
-
-    c->driContextPriv = driContextPriv;
-    c->display = display;
-
     cPriv = (gammaContextPrivate *)Xmalloc(sizeof(gammaContextPrivate));
     if (!cPriv) {
-	Xfree(c);
-	return NULL;
+	return GL_FALSE;
     }
 
     cPriv->hHWContext = driContextPriv->hHWContext;
@@ -330,16 +318,21 @@ XMesaContext XMesaCreateContext(Display *display,
 
     cPriv->gammaScrnPriv = gPriv;
 
-    c->private = (void *)cPriv;
+    driContextPriv->driverPrivate = cPriv;
 
     /* Initialize the HW to a known state */
     gammaInitHW(cPriv);
 
-    return c;
+    return GL_TRUE;
 }
 
-void XMesaDestroyContext(XMesaContext c)
+void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
+    gammaContextPrivate *cPriv;
+    cPriv = (gammaContextPrivate *) driContextPriv->driverPrivate;
+    if (cPriv) {
+       /* XXX free driver context data? */
+    }
 }
 
 
@@ -397,7 +390,7 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
 	int i;
 	int nRect = driDrawPriv->numClipRects;
 	XF86DRIClipRectPtr pRect = driDrawPriv->pClipRects;
-	__DRIscreenPrivate *driScrnPriv = gCC->driContextPriv->driScreenPriv;
+	__DRIscreenPrivate *driScrnPriv = gCC->driScreenPriv;
 
 #ifdef DO_VALIDATE
 	DRM_SPINLOCK(&driScrnPriv->pSAREA->drawable_lock,
@@ -460,13 +453,14 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
     }
 }
 
-GLboolean XMesaMakeCurrent(XMesaContext c,
+GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
                            __DRIdrawablePrivate *driDrawPriv,
                            __DRIdrawablePrivate *driReadPriv)
 {
-    if (c) {
-	gCC     = c;
-	gCCPriv = (gammaContextPrivate *)c->private;
+   
+    if (driContextPriv) {
+	gCC     = driContextPriv;
+	gCCPriv = (gammaContextPrivate *) driContextPriv->driverPrivate;
 
 	gCCPriv->Window &= ~W_GIDMask;
 	gCCPriv->Window |= (driDrawPriv->index << 5);
@@ -483,7 +477,7 @@ GLboolean XMesaMakeCurrent(XMesaContext c,
 }
 
 
-GLboolean XMesaUnbindContext( XMesaContext c )
+GLboolean XMesaUnbindContext( __DRIcontextPrivate *driContextPriv )
 {
    /* XXX not 100% sure what's supposed to be done here */
    return GL_TRUE;

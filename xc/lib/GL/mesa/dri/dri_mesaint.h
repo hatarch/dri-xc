@@ -29,6 +29,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Brian E. Paul <brian@precisioninsight.com>
  *
  */
 
@@ -138,7 +139,17 @@ struct __DRIcontextPrivateRec {
     /*
     ** Mesa's private context information.  This structure is opaque.
     */
-    XMesaContext xm_ctx;
+    GLcontext *mesaContext;
+
+    /*
+    ** Device driver's private context data.  This structure is opaque.
+    */
+    void *driverPrivate;
+
+    /*
+    ** This context's display pointer.
+    */
+    Display *display;
 
     /*
     ** Pointer to drawable currently bound to this context.

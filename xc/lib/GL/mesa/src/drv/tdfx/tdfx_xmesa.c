@@ -28,7 +28,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Daryll Strauss <daryll@precisioninsight.com>
- *
+ *   Brian E. Paul <brian@precisioninsight.com>
  */
 
 #ifdef GLX_DIRECT_RENDERING
@@ -42,9 +42,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "vbxform.h"
 
 
-XMesaContext        nullCC  = 0;
-XMesaContext        gCC     = 0;
-tdfxContextPrivate *gCCPriv = 0;
+__DRIcontextPrivate *gCC = 0;
 
 
 GLboolean XMesaInitDriver(__DRIscreenPrivate *driScrnPriv)
@@ -83,7 +81,6 @@ GLvisual *XMesaCreateVisual(Display *dpy,
     * setup special visuals.
     */
    return _mesa_create_visual( config->rgba,
-                               config->alphaSize > 0,  /* sw alpha flag */
                                config->doubleBuffer,
                                config->stereo,
                                _mesa_bitcount(visinfo->red_mask),
@@ -101,48 +98,27 @@ GLvisual *XMesaCreateVisual(Display *dpy,
 }
 
 
-XMesaContext XMesaCreateContext(Display *display,
-                                GLvisual *mesaVis,
-                                XMesaContext share_list,
-                                __DRIcontextPrivate *driContextPriv)
+GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
+                             __DRIcontextPrivate *driContextPriv)
 {
-  XMesaContext c;
   tdfxContextPrivate *cPriv;
   __DRIscreenPrivate *driScrnPriv = driContextPriv->driScreenPriv;
   tdfxScreenPrivate *sPriv = (tdfxScreenPrivate *)driScrnPriv->private;
   TDFXSAREAPriv *saPriv;
-  GLcontext *shareCtx;
   /*int **fifoPtr;*/
-
-  c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
-  if (!c) return 0;
-
-  c->driContextPriv = driContextPriv;
-  c->display = display;
 
   cPriv = (tdfxContextPrivate *)Xmalloc(sizeof(tdfxContextPrivate));
   if (!cPriv) {
-    Xfree(c);
-    return NULL;
+    return GL_FALSE;
   }
 
   cPriv->hHWContext = driContextPriv->hHWContext;
   cPriv->tdfxScrnPriv = sPriv;
-  c->private = (void *)cPriv;
-
-  cPriv->glVis = mesaVis;
-  cPriv->glBuffer = NULL;
-
   cPriv->screen_width=sPriv->width;
   cPriv->screen_height=sPriv->height;
-
   cPriv->new_state = ~0;
 
-  if (share_list)
-    shareCtx=((tdfxContextPrivate*)(share_list->private))->glCtx;
-  else
-    shareCtx=0;
-  cPriv->glCtx = gl_create_context(mesaVis, shareCtx, (void*)cPriv, GL_TRUE);
+  cPriv->glCtx = driContextPriv->mesaContext;
   cPriv->initDone=GL_FALSE;
 
   saPriv=(TDFXSAREAPriv*)((char*)driScrnPriv->pSAREA+sizeof(XF86DRISAREARec));
@@ -152,20 +128,23 @@ XMesaContext XMesaCreateContext(Display *display,
 	    sPriv->backOffset, sPriv->depthOffset, sPriv->textureOffset, 
 	    sPriv->textureSize, &saPriv->fifoPtr, &saPriv->fifoRead);
 
-  return c;
+  driContextPriv->driverPrivate = (void *) cPriv;
+
+  return GL_TRUE;
 }
 
-void XMesaDestroyContext(XMesaContext c)
+void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
   tdfxContextPrivate *cPriv;
 
-  cPriv=(tdfxContextPrivate*)c->private;
+  cPriv = (tdfxContextPrivate *) driContextPriv->driverPrivate;
   if (cPriv) {
-    gl_destroy_context(cPriv->glCtx);
+     /* XXX XFree the tdfxContextPrivate struct? */
+    driContextPriv->driverPrivate = NULL;
   }
-  if (c==gCC) {
-    gCC=0;
-    gCCPriv=0;
+
+  if (driContextPriv == gCC) {
+    gCC = 0;
   }
 }
 
@@ -213,16 +192,20 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
   extern int texSwaps;
   static int prevStalls=0;
 #endif
+  tdfxContextPrivate *gCCPriv;
 
   /*
   ** NOT_DONE: This assumes buffer is currently bound to a context.
   ** This needs to be able to swap buffers when not currently bound.
   */
-  if (gCC == NULL || gCCPriv == NULL) return;
+  if (gCC == NULL)
+     return;
+
+  gCCPriv = (tdfxContextPrivate *) gCC->driverPrivate;
 
   FLUSH_VB( gCCPriv->glCtx, "swap buffers" );
 
-  if (gCC->gl_ctx->Visual->DBflag) {
+  if (gCC->mesaContext->Visual->DBflag) {
 #ifdef STATS
     stalls=grFifoGetStalls();
     if (stalls!=prevStalls) {
@@ -242,27 +225,31 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
   }
 }
 
-GLboolean XMesaUnbindContext(XMesaContext c)
+GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
 {
-  if (c && c==gCC && gCCPriv)
-    FX_grGlideGetState((GrState*)gCCPriv->state);
-  return GL_TRUE;
+   if (driContextPriv && driContextPriv == gCC) {
+      tdfxContextPrivate *gCCPriv;
+      gCCPriv = (tdfxContextPrivate *) gCC->driverPrivate;
+      FX_grGlideGetState((GrState*)gCCPriv->state);
+   }
+   return GL_TRUE;
 }
 
-GLboolean XMesaMakeCurrent(XMesaContext c,
+GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
                            __DRIdrawablePrivate *driDrawPriv,
                            __DRIdrawablePrivate *driReadPriv)
 {
-  if (c) {
+  if (driContextPriv) {
+    tdfxContextPrivate *gCCPriv;
 
-    if (c==gCC)
+    if (driContextPriv == gCC)
       return GL_TRUE;
 
-    gCC     = c;
-    gCCPriv = (tdfxContextPrivate *)c->private;
+    gCC = driContextPriv;
+    gCCPriv = (tdfxContextPrivate *)driContextPriv->driverPrivate;
 
     if (!gCCPriv->initDone) {
-      if (!tdfxInitHW(c))
+      if (!tdfxInitHW(driDrawPriv, gCCPriv))
         return GL_FALSE;
       gCCPriv->width=0;
       XMesaWindowMoved();
@@ -282,19 +269,18 @@ GLboolean XMesaMakeCurrent(XMesaContext c,
   }
   else {
     gl_make_current(0,0);
-    gCC     = NULL;
-    gCCPriv = NULL;
+    gCC = NULL;
   }
   return GL_TRUE;
 }
 
 
-void XMesaWindowMoved()
+void XMesaWindowMoved(void)
 {
-  __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
-  GLcontext *ctx;
-  
-  ctx=gCCPriv->glCtx;
+  __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;
+  tdfxContextPrivate *gCCPriv = (tdfxContextPrivate *) gCC->driverPrivate;
+  GLcontext *ctx = gCCPriv->glCtx;
+
   grDRIPosition(dPriv->x, dPriv->y, dPriv->w, dPriv->h,
 		dPriv->numClipRects, dPriv->pClipRects);
   gCCPriv->numClipRects=dPriv->numClipRects;
@@ -330,9 +316,11 @@ void XMesaWindowMoved()
 }
 
 /* This is called from within the LOCK_HARDWARE routine */
-void XMesaUpdateState(int windowMoved) {
-  __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
+void XMesaUpdateState(int windowMoved)
+{
+  __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;
   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
+  tdfxContextPrivate *gCCPriv = (tdfxContextPrivate *) gCC->driverPrivate;
   TDFXSAREAPriv *saPriv=(TDFXSAREAPriv*)(((char*)sPriv->pSAREA)+sizeof(XF86DRISAREARec));
 
   /* fprintf(stderr, "In FifoPtr=%d FifoRead=%d\n", saPriv->fifoPtr, saPriv->fifoRead); */
@@ -357,8 +345,9 @@ void XMesaUpdateState(int windowMoved) {
     XMesaWindowMoved();
 }
 
-void XMesaSetSAREA() {
-  __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
+void XMesaSetSAREA(void)
+{
+  __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;
   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
   TDFXSAREAPriv *saPriv=(TDFXSAREAPriv*)(((char*)sPriv->pSAREA)+sizeof(XF86DRISAREARec));
 
