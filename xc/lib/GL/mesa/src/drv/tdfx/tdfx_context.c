@@ -107,7 +107,6 @@ static void tdfxGetBufferSize( GLcontext *ctx,
    UNLOCK_HARDWARE( tmesa );
 }
 
-
 /* KW: Put the word Mesa in the render string because quakeworld
  * checks for this rather than doing a glGet(GL_MAX_TEXTURE_SIZE).
  * Why?
@@ -321,10 +320,6 @@ static void tdfxInitExtensions( GLcontext *ctx )
    }
 
    if ( TDFX_IS_NAPALM( tmesa ) ) {
-#if 0
-      _mesa_enable_extension( ctx, "GL_ARB_texture_compression" );
-      _mesa_enable_extension( ctx, "GL_3DFX_texture_compression_FXT1" );
-#endif
       _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
    }
 
@@ -363,16 +358,12 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    tdfxScreenPrivate *fxScreen = (tdfxScreenPrivate *) sPriv->private;
    TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) ((char *) sPriv->pSAREA +
 					      fxScreen->sarea_priv_offset);
-
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, __FUNCTION__"(): offset=0x%x\n",
-	       fxScreen->sarea_priv_offset );
-   }
-
    /* Allocate tdfx context */
    tmesa = (tdfxContextPtr) CALLOC_STRUCT( tdfx_context );
    if ( !tmesa )
       return GL_FALSE;
+
+   TDFX_DRI( "tmesa=%p", tmesa );
 
    /* Allocate the Mesa context */
    if ( sharedContextPrivate ) {
@@ -429,6 +420,34 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 
    tmesa->glide.initialized = GL_FALSE;
    tmesa->glide.board = 0;
+
+
+
+#if 1
+   /* We have to use a light lock here, because we can't do any glide
+    * operations yet. No use of FX_* functions in this function.
+    */
+   DRM_LIGHT_LOCK( tmesa->dri.fd, tmesa->dri.hwLock, tmesa->dri.hwContext );
+
+   grGlideInit();
+   grSstSelect( tmesa->glide.board );
+
+   tmesa->glide.context = grSstWinOpen( (FxU32) -1,
+					GR_RESOLUTION_NONE,
+					GR_REFRESH_NONE,
+					tmesa->glide.colorFormat,
+					tmesa->glide.origin,
+					2, 1 );
+
+   grDRIResetSAREA();
+
+   DRM_UNLOCK( tmesa->dri.fd, tmesa->dri.hwLock, tmesa->dri.hwContext );
+
+   if ( !tmesa->glide.context )
+      return GL_FALSE;
+#endif
+
+
 
    tmesa->stats.swapBuffer = 0;
    tmesa->stats.reqTexUpload = 0;
@@ -576,10 +595,7 @@ tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr tmesa )
 {
    GLcontext *ctx = tmesa->glCtx;
    FxI32 size;
-
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, tmesa );
-   }
+   TDFX_DRI( "draw=%p, tmesa=%p", driDrawPriv, tmesa );
 
 #if DEBUG_LOCKING
    fprintf(stderr, "Debug locking enabled\n");
@@ -591,6 +607,8 @@ tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr tmesa )
    tmesa->width = driDrawPriv->w;
    tmesa->height = driDrawPriv->h;
 
+
+#if 0
    /* We have to use a light lock here, because we can't do any glide
     * operations yet. No use of FX_* functions in this function.
     */
@@ -612,6 +630,7 @@ tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr tmesa )
 
    if ( !tmesa->glide.context )
       return GL_FALSE;
+#endif
 
 
    /* Perform the Glide-dependant part of the context initialization.
@@ -682,10 +701,7 @@ void
 tdfxDestroyContext( __DRIcontextPrivate *driContextPriv )
 {
    tdfxContextPtr tmesa = (tdfxContextPtr) driContextPriv->driverPrivate;
-
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, tmesa );
-   }
+   TDFX_DRI( "tmesa=%p", tmesa );
 
    if ( tmesa ) {
       GLcontext *ctx = tmesa->glCtx;
@@ -727,10 +743,7 @@ tdfxUnbindContext( __DRIcontextPrivate *driContextPriv )
 {
    GET_CURRENT_CONTEXT(ctx);
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
-
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
-   }
+   TDFX_DRI( "tmesa=%p", tmesa );
 
    if ( driContextPriv && (tdfxContextPtr) driContextPriv == tmesa ) {
       printf("Unbind GetState\n");
@@ -748,9 +761,8 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
                  __DRIdrawablePrivate *driDrawPriv,
                  __DRIdrawablePrivate *driReadPriv )
 {
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
-   }
+   TDFX_DRI( "dri=%p, tmesa=%p",
+	     driContextPriv, driContextPriv->driverPrivate );
 
    if ( driContextPriv ) {
       tdfxContextPtr newFx = (tdfxContextPtr) driContextPriv->driverPrivate;

@@ -33,6 +33,7 @@
  */
 
 #include "colormac.h"
+#include "enums.h"
 #include "mtypes.h"
 #include "texformat.h"
 #include "texstore.h"
@@ -63,6 +64,7 @@
 static void tdfxAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%s = 0x%x", _mesa_lookup_enum_by_nr( func ), ref );
 
    tmesa->state.alpha.function = TDFX_CONVERT_CMP_FUNC( func );
    tmesa->state.alpha.value = CHAN_TO_UBYTE( ref );
@@ -79,6 +81,7 @@ static void tdfxAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 static void tdfxBlendEquationV3( GLcontext *ctx, GLenum mode )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%s", _mesa_lookup_enum_by_nr( mode ) );
 
    /* FIXME: Combine this into one call...
     */
@@ -95,6 +98,9 @@ static void tdfxBlendFuncV3( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
    GrAlphaBlendFnc_t sf, df;
    GLboolean fallback = GL_FALSE;
+   TDFX_API( "%s, %s",
+	     _mesa_lookup_enum_by_nr( sfactor ),
+	     _mesa_lookup_enum_by_nr( dfactor ) );
 
    switch ( sfactor ) {
    case GL_ZERO:
@@ -174,6 +180,7 @@ static void tdfxBlendEquationV5( GLcontext *ctx, GLenum mode )
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
    GrAlphaBlendOp_t op;
    GLboolean fallback = GL_FALSE;
+   TDFX_API( "%s", _mesa_lookup_enum_by_nr( mode ) );
 
    switch ( mode ) {
    case GL_FUNC_ADD_EXT:
@@ -216,6 +223,9 @@ static void tdfxBlendFuncV5( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
    GrAlphaBlendFnc_t sf, df;
    GLboolean fallback = GL_FALSE;
+   TDFX_API( "%s, %s",
+	     _mesa_lookup_enum_by_nr( sfactor ),
+	     _mesa_lookup_enum_by_nr( dfactor ) );
 
    switch ( sfactor ) {
    case GL_ZERO:
@@ -321,6 +331,11 @@ static void tdfxBlendFuncSeparateV5( GLcontext *ctx,
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
    GrAlphaBlendFnc_t rgb_sf, rgb_df, alpha_sf, alpha_df;
    GLboolean fallback = GL_FALSE;
+   TDFX_API( "%s, %s, %s, %s",
+	     _mesa_lookup_enum_by_nr( sfactorRGB ),
+	     _mesa_lookup_enum_by_nr( dfactorRGB ),
+	     _mesa_lookup_enum_by_nr( sfactorA ),
+	     _mesa_lookup_enum_by_nr( dfactorA ) );
 
    switch ( sfactorRGB ) {
    case GL_ZERO:
@@ -512,6 +527,7 @@ static void tdfxBlendFuncSeparateV5( GLcontext *ctx,
 static void tdfxDepthFunc( GLcontext *ctx, GLenum func )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%s", _mesa_lookup_enum_by_nr( func ) );
 
    tmesa->state.depth.function = TDFX_CONVERT_CMP_FUNC( func );
 
@@ -521,6 +537,7 @@ static void tdfxDepthFunc( GLcontext *ctx, GLenum func )
 static void tdfxDepthMask( GLcontext *ctx, GLboolean flag )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%s", flag ? "GL_TRUE" : "GL_FALSE" );
 
    tmesa->state.depth.mask = flag;
 
@@ -531,6 +548,7 @@ static void tdfxClearDepth( GLcontext *ctx, GLclampd d )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
    FxU32 maxDepth = ((1 << ctx->Visual.depthBits) - 1);
+   TDFX_API( "%.02f", d );
 
    tmesa->state.depth.clear = (FxU32)(d * maxDepth);
 }
@@ -683,11 +701,13 @@ void tdfxUpdateCull( GLcontext *ctx )
 
 static void tdfxCullFace( GLcontext *ctx, GLenum mode )
 {
+   TDFX_API( "%s", _mesa_lookup_enum_by_nr( mode ) );
    tdfxUpdateCull( ctx );
 }
 
 static void tdfxFrontFace( GLcontext *ctx, GLenum mode )
 {
+   TDFX_API( "%s", _mesa_lookup_enum_by_nr( mode ) );
    tdfxUpdateCull( ctx );
 }
 
@@ -723,6 +743,7 @@ void tdfxUpdateFogTable( GLcontext *ctx )
 static void tdfxFogfv( GLcontext *ctx, GLenum pname, const GLfloat *params )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%s, 0x%x", _mesa_lookup_enum_by_nr( pname ), (GLuint)*params );
 
    switch ( pname ) {
    case GL_FOG_DENSITY:
@@ -756,6 +777,7 @@ static void tdfxColorMask16( GLcontext *ctx,
 			     GLboolean b, GLboolean a )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%d %d %d %d", r, g, b, a );
 
    tmesa->state.color.mask[RCOMP] = r;
    tmesa->state.color.mask[GCOMP] = g;
@@ -775,6 +797,7 @@ static void tdfxColorMask32( GLcontext *ctx,
 			     GLboolean b, GLboolean a )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%d %d %d %d", r, g, b, a );
 
    tmesa->state.color.mask[RCOMP] = r;
    tmesa->state.color.mask[GCOMP] = g;
@@ -788,10 +811,10 @@ static void tdfxColorMask32( GLcontext *ctx,
 }
 
 
-static void tdfxClearColor( GLcontext *ctx,
-			      const GLchan color[4] )
+static void tdfxClearColor( GLcontext *ctx, const GLchan color[4] )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%d %d %d %d", color[0], color[1], color[2], color[3] );
 
    tmesa->state.color.clearColor =
       PACK_COLOR_888( color[2], color[1], color[0] );
@@ -822,6 +845,7 @@ static void tdfxLightModelfv( GLcontext *ctx, GLenum pname,
 static void tdfxShadeModel( GLcontext *ctx, GLenum mode )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%s", _mesa_lookup_enum_by_nr( mode ) );
 
    /* FIXME: Can we implement native flat shading? */
    fxMesa->new_state |= TDFX_NEW_TEXTURE;
@@ -836,6 +860,8 @@ static void
 tdfxScissor(GLcontext * ctx, GLint x, GLint y, GLsizei w, GLsizei h)
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%d,%d %d,%d", x, y, w, h );
+
    fxMesa->new_state |= TDFX_NEW_CLIP;
 }
 
@@ -967,6 +993,7 @@ static void tdfxUpdateRenderAttrib( GLcontext *ctx )
    fxMesa->dirty |= TDFX_UPLOAD_RENDER_BUFFER;
 }
 
+
 /* =============================================================
  * Viewport
  */
@@ -992,14 +1019,16 @@ static void tdfxViewport( GLcontext *ctx, GLint x, GLint y,
 			  GLsizei w, GLsizei h )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%d,%d %d,%d", x, y, w, h );
 
    fxMesa->new_state |= TDFX_NEW_VIEWPORT;
 }
 
 
-static void tdfxNearFar( GLcontext *ctx, GLclampd nearVal, GLclampd farVal )
+static void tdfxNearFar( GLcontext *ctx, GLclampd near, GLclampd far )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%.2f, %.2f", near, far );
 
    fxMesa->new_state |= TDFX_NEW_VIEWPORT;
 }
@@ -1012,6 +1041,9 @@ static void tdfxNearFar( GLcontext *ctx, GLclampd nearVal, GLclampd farVal )
 static void tdfxEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   TDFX_API( "%s = %s",
+	     _mesa_lookup_enum_by_nr( cap ),
+	     state ? "GL_TRUE" : "GL_FALSE" );
 
    switch ( cap ) {
    case GL_ALPHA_TEST:
@@ -1241,15 +1273,6 @@ void tdfxUpdateHwState( GLcontext *ctx )
       }
    }
 
-   if ( 0 ) {
-      FxI32 bias = (FxI32) (ctx->Polygon.OffsetUnits * TDFX_DEPTH_BIAS_SCALE);
-
-      if ( tmesa->Depth.Bias != bias ) {
-	 tmesa->Depth.Bias = bias;
-	 tmesa->dirty |= TDFX_UPLOAD_DEPTH_BIAS;
-      }
-   }
-
    if ( tmesa->dirty ) {
       LOCK_HARDWARE( tmesa );
       tdfxEmitHwStateLocked( tmesa );
@@ -1261,6 +1284,8 @@ void tdfxUpdateHwState( GLcontext *ctx )
 
 static void tdfxInvalidateState( GLcontext *ctx, GLuint new_state )
 {
+   TDFX_API( "tmesa=%p, state=0x%x", TDFX_CONTEXT(ctx), new_state );
+
    _swrast_InvalidateState( ctx, new_state );
    _swsetup_InvalidateState( ctx, new_state );
    _ac_InvalidateState( ctx, new_state );
@@ -1278,6 +1303,7 @@ void tdfxInitState( tdfxContextPtr tmesa )
 {
    GLcontext *ctx = tmesa->glCtx;
    GLint i;
+   TDFX_DRI( "tmesa=%p", tmesa );
 
    tmesa->state.alpha.function = GR_CMP_ALWAYS;
    tmesa->state.alpha.value = 0x00;
@@ -1492,6 +1518,7 @@ void tdfxInitState( tdfxContextPtr tmesa )
 void tdfxInitStateFuncs( GLcontext *ctx )
 {
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   TDFX_DRI( "tmesa=%p", tmesa );
 
    ctx->Driver.UpdateState		= tdfxInvalidateState;
 

@@ -105,10 +105,7 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
 {
    int major, minor, patch;
    char msg[1024];
-
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, sPriv );
-   }
+   TDFX_DRI( "screen=%p", sPriv );
 
    /* Check the DRI version */
    if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {

@@ -958,6 +958,22 @@ extern int TDFX_DEBUG;
 #define DEBUG_VERBOSE_2D	0x40
 #define DEBUG_VERBOSE_TEXTURE	0x80
 
+/* Some GCC-specific helper macros.  Remove these before merge to trunk!
+ */
+#define TDFX_API( format, args... )					\
+do {									\
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {				\
+      fprintf( stderr, __FUNCTION__"( " format " )\n" , ##args );	\
+   }									\
+} while (0)
+
+#define TDFX_DRI( format, args... )					\
+do {									\
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {				\
+      fprintf( stderr, __FUNCTION__"( " format " )\n" , ##args );	\
+   }									\
+} while (0)
+
 #endif /* GLX_DIRECT_RENDERING */
 
 #endif /* __TDFX_CONTEXT_H__ */
