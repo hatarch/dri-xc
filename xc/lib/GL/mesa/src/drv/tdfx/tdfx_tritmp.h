@@ -267,7 +267,13 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
       vert1->v.z += offset;
    }
 
+#if (IND & TDFX_CLIPRECT_BIT)
+   BEGIN_CLIP_LOOP_LOCKED( fxMesa );
    tdfx_draw_line( fxMesa, &fxVB[v0], &fxVB[v1], width );
+   END_CLIP_LOOP_LOCKED( fxMesa ); 
+#else
+   tdfx_draw_line( fxMesa, &fxVB[v0], &fxVB[v1], width );
+#endif
 
    if ( IND & TDFX_OFFSET_BIT ) {
       vert0->v.z = z0;
@@ -291,25 +297,39 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 
    for ( i = first ; i <= last ; i++ ) {
       if ( VB->ClipMask[i] == 0 ) {
-	 if ( IND & (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT) ) {
+	 if ( IND & (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT) ) 
+	 {
 	    tdfxVertex tmp0 = fxVB[i];
 
 	    if ( IND & TDFX_TWOSIDE_BIT ) {
 	       GLubyte (*vbcolor)[4] = VB->ColorPtr->data;
 	       TDFX_COLOR( (char *)&tmp0.v.color, vbcolor[i] );
 	    }
+
 	    if ( IND & TDFX_OFFSET_BIT ) {
 	       GLfloat offset = ctx->PointZoffset;
 	       tmp0.v.z += offset;
 	    }
 
-	    tdfx_draw_point( fxMesa, &tmp0, sz );
-	 } else {
+	    if (IND & TDFX_CLIPRECT_BIT) {
+	       BEGIN_CLIP_LOOP_LOCKED( fxMesa );
+	       tdfx_draw_point( fxMesa, &tmp0, sz );
+	       END_CLIP_LOOP_LOCKED( fxMesa ); 
+	    } else
+	       tdfx_draw_point( fxMesa, &tmp0, sz );
+	 } 
+	 else if (IND & TDFX_CLIPRECT_BIT) 
+	 {
+	    BEGIN_CLIP_LOOP_LOCKED( fxMesa );
 	    tdfx_draw_point( fxMesa, &fxVB[i], sz );
-	 }
+	    END_CLIP_LOOP_LOCKED( fxMesa ); 
+	 } 
+	 else
+	    tdfx_draw_point( fxMesa, &fxVB[i], sz );
       }
    }
 }
+
 
 
 
