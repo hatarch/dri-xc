@@ -5691,12 +5691,12 @@ void RADEONDoAdjustFrame(ScrnInfoPtr pScrn, int x, int y, int clone)
 
     	pSAREAPriv = DRIGetSAREAPrivate(pScrn->pScreen);
 
-	if (pSAREAPriv->pfCurrentPage == 1) {
-	    Base += info->backOffset;
-	}
-
 	if (clone || info->IsSecondary) {
 	    pSAREAPriv->crtc2_base = Base;
+	}
+
+	if (pSAREAPriv->pfCurrentPage == 1) {
+	    Base += info->backOffset;
 	}
     }
 #endif
