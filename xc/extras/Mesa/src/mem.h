@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.5
  *
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  *
@@ -29,7 +30,8 @@
 
 
 #include "glheader.h"
-
+/* Do not reference mtypes.h from this file.
+ */
 
 /*
  * Memory allocation
@@ -89,6 +91,11 @@ extern void _mesa_align_free(void *ptr);
 #define MEMSET( DST, VAL, N ) \
 	memset( (void *) (DST), (int) (VAL), (size_t) (N) )
 #endif
+
+extern void _mesa_memset16( GLushort *dst, GLushort val, size_t n );
+
+#define MEMSET16( DST, VAL, N ) \
+        _mesa_memset16( (GLushort *) (DST), (GLushort) (VAL), (size_t) (N) )
 
 
 /* On some systems we might want to use bzero() (but is bzero portable?) */

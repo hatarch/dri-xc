@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.4
+ * Version:  3.5
  *
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  *
@@ -75,6 +76,8 @@ warn(void)
       fprintf(stderr, " without a current context\n");	\
    }							\
    return 0
+
+#define DO_GEOMETRY
 
 #include "glapitemp.h"
 
@@ -700,6 +703,24 @@ void *__glapi_noop_table[] = {
    (void *) NoOpCompressedTexSubImage2DARB,
    (void *) NoOpCompressedTexSubImage1DARB,
    (void *) NoOpGetCompressedTexImageARB,
+   /* GL_EXT_secondary_color */
+   (void *) NoOpSecondaryColor3bEXT,
+   (void *) NoOpSecondaryColor3bvEXT,
+   (void *) NoOpSecondaryColor3dEXT,
+   (void *) NoOpSecondaryColor3dvEXT,
+   (void *) NoOpSecondaryColor3fEXT,
+   (void *) NoOpSecondaryColor3fvEXT,
+   (void *) NoOpSecondaryColor3iEXT,
+   (void *) NoOpSecondaryColor3ivEXT,
+   (void *) NoOpSecondaryColor3sEXT,
+   (void *) NoOpSecondaryColor3svEXT,
+   (void *) NoOpSecondaryColor3ubEXT,
+   (void *) NoOpSecondaryColor3ubvEXT,
+   (void *) NoOpSecondaryColor3uiEXT,
+   (void *) NoOpSecondaryColor3uivEXT,
+   (void *) NoOpSecondaryColor3usEXT,
+   (void *) NoOpSecondaryColor3usvEXT,
+   (void *) NoOpSecondaryColorPointerEXT,
    /* A whole bunch of no-op functions.  These might be called
     * when someone tries to call a dynamically-registered extension
     * function without a current rendering context.
@@ -865,4 +886,55 @@ void *__glapi_noop_table[] = {
    (void *) NoOpGeneric,
    (void *) NoOpGeneric,
    (void *) NoOpGeneric
+};
+
+
+/*
+ * This is just used to silence compiler warnings.
+ * We list the functions which aren't otherwise used.
+ */
+void *__glapi_dummy_table[] = {
+   (void *) NoOpBlendColorEXT,
+   (void *) NoOpCopyTexSubImage3DEXT,
+   (void *) NoOpTexImage3DEXT,
+   (void *) NoOpTexSubImage3DEXT,
+   (void *) NoOpCopyTexSubImage1DEXT,
+   (void *) NoOpTexSubImage1DEXT,
+   (void *) NoOpTexSubImage2DEXT,
+   (void *) NoOpCopyTexImage1DEXT,
+   (void *) NoOpCopyTexImage2DEXT,
+   (void *) NoOpCopyTexSubImage2DEXT,
+   (void *) NoOpHistogramEXT,
+   (void *) NoOpMinmaxEXT,
+   (void *) NoOpResetHistogramEXT,
+   (void *) NoOpResetMinmaxEXT,
+   (void *) NoOpConvolutionFilter1DEXT,
+   (void *) NoOpConvolutionFilter2DEXT,
+   (void *) NoOpConvolutionParameterfEXT,
+   (void *) NoOpConvolutionParameterfvEXT,
+   (void *) NoOpConvolutionParameteriEXT,
+   (void *) NoOpConvolutionParameterivEXT,
+   (void *) NoOpCopyConvolutionFilter1DEXT,
+   (void *) NoOpCopyConvolutionFilter2DEXT,
+   (void *) NoOpSeparableFilter2DEXT,
+   (void *) NoOpColorTableParameterfvSGI,
+   (void *) NoOpColorTableParameterivSGI,
+   (void *) NoOpColorTableSGI,
+   (void *) NoOpCopyColorTableSGI,
+   (void *) NoOpDeleteTexturesEXT,
+   (void *) NoOpBindTextureEXT,
+   (void *) NoOpPrioritizeTexturesEXT,
+   (void *) NoOpGetPointervEXT,
+   (void *) NoOpArrayElementEXT,
+   (void *) NoOpDrawArraysEXT,
+   (void *) NoOpBlendEquationEXT,
+   (void *) NoOpPointParameterfSGIS,
+   (void *) NoOpPointParameterfvSGIS,
+   (void *) NoOpColorSubTableEXT,
+   (void *) NoOpCopyColorSubTableEXT,
+   (void *) NoOpColorTableEXT,
+   (void *) NoOpDrawRangeElementsEXT,
+   (void *) NoOpBlendFuncSeparateINGR,
+   (void *) NoOpSampleMaskEXT,
+   (void *) NoOpSamplePatternEXT
 };
