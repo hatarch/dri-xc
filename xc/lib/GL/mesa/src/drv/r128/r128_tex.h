@@ -38,12 +38,25 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+extern r128TexObjPtr r128CreateTexObj( r128ContextPtr rmesa,
+                                       struct gl_texture_object *tObj );
+
+extern void r128SetTexWrap( r128TexObjPtr t, GLenum swrap, GLenum twrap );
+
+extern void r128SetTexFilter( r128TexObjPtr t, GLenum minf, GLenum magf );
+
+extern void r128SetTexBorderColor( r128TexObjPtr t, GLubyte c[4] );
+
 extern void r128UpdateTextureState( GLcontext *ctx );
 
-extern int r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t );
+extern void r128SwapOutTexObj( r128ContextPtr rmesa, r128TexObjPtr t );
+
+extern void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t );
 
 extern void r128AgeTextures( r128ContextPtr rmesa, int heap );
 extern void r128DestroyTexObj( r128ContextPtr rmesa, r128TexObjPtr t );
+
+extern void r128UpdateTexLRU( r128ContextPtr rmesa, r128TexObjPtr t );
 
 extern void r128PrintLocalLRU( r128ContextPtr rmesa, int heap );
 extern void r128PrintGlobalLRU( r128ContextPtr rmesa, int heap );

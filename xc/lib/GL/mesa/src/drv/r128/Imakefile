@@ -58,6 +58,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		r128_span.c \
 		r128_state.c \
 		r128_tex.c \
+		r128_texmem.c \
+		r128_texstate.c \
 		r128_tris.c \
 		r128_vb.c
 
@@ -69,6 +71,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		r128_span.o \
 		r128_state.o \
 		r128_tex.o \
+		r128_texmem.o \
+		r128_texstate.o \
 		r128_tris.o \
 		r128_vb.o
 
