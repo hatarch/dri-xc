@@ -1098,17 +1098,16 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
    rmesa->TexGenCompSel &= ~(R200_OUTPUT_TEX_0 << unit);
    rmesa->TexGenEnabled &= ~(R200_TEXGEN_TEXMAT_0_ENABLE<<unit);
    rmesa->TexGenEnabled &= ~(R200_TEXMAT_0_ENABLE<<unit);
-   rmesa->TexGenEnabled &= ~(R200_TEXGEN_INPUT_MASK<<inputshift);
+   rmesa->TexGenInputs &= ~(R200_TEXGEN_INPUT_MASK<<inputshift);
    rmesa->TexGenNeedNormals[unit] = 0;
 
-   if (0)
-   fprintf(stderr, "%s unit %d cleared texgenEnabled %x\n", __FUNCTION__,
-	   unit, rmesa->TexGenEnabled);
+   if (0) 
+      fprintf(stderr, "%s unit %d\n", __FUNCTION__, unit);
 
    if ((texUnit->TexGenEnabled & (S_BIT|T_BIT)) == 0) {
       /* Disabled, no fallback:
        */
-      rmesa->TexGenEnabled |= 
+      rmesa->TexGenInputs |= 
 	 (R200_TEXGEN_INPUT_TEXCOORD_0+unit) << inputshift;
       return GL_TRUE;
    }
@@ -1131,14 +1130,14 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
 
    switch (texUnit->GenModeS) {
    case GL_OBJECT_LINEAR:
-      rmesa->TexGenEnabled |= R200_TEXGEN_INPUT_OBJ << inputshift;
+      rmesa->TexGenInputs |= R200_TEXGEN_INPUT_OBJ << inputshift;
       set_texgen_matrix( rmesa, unit, 
 			 texUnit->ObjectPlaneS,
 			 texUnit->ObjectPlaneT);
       break;
 
    case GL_EYE_LINEAR:
-      rmesa->TexGenEnabled |= R200_TEXGEN_INPUT_EYE << inputshift;
+      rmesa->TexGenInputs |= R200_TEXGEN_INPUT_EYE << inputshift;
       set_texgen_matrix( rmesa, unit, 
 			 texUnit->EyePlaneS,
 			 texUnit->EyePlaneT);
@@ -1146,15 +1145,19 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
 
    case GL_REFLECTION_MAP_NV:
       rmesa->TexGenNeedNormals[unit] = GL_TRUE;
-      rmesa->TexGenEnabled |= R200_TEXGEN_INPUT_EYE_REFLECT<<inputshift;
+      rmesa->TexGenInputs |= R200_TEXGEN_INPUT_EYE_REFLECT<<inputshift;
       break;
 
    case GL_NORMAL_MAP_NV:
       rmesa->TexGenNeedNormals[unit] = GL_TRUE;
-      rmesa->TexGenEnabled |= R200_TEXGEN_INPUT_EYE_NORMAL<<inputshift;
+      rmesa->TexGenInputs |= R200_TEXGEN_INPUT_EYE_NORMAL<<inputshift;
       break;
 
    case GL_SPHERE_MAP:
+      rmesa->TexGenNeedNormals[unit] = GL_TRUE;
+      rmesa->TexGenInputs |= R200_TEXGEN_INPUT_SPHERE<<inputshift;
+      break;
+
    default:
       /* Unsupported mode, fallback:
        */
@@ -1167,6 +1170,10 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
    if (tmp != rmesa->TexGenEnabled) {
       rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;
    }
+
+   if (0) 
+   fprintf(stderr, "%s unit %d neednormals %d\n", __FUNCTION__, unit,
+	   rmesa->TexGenNeedNormals[unit]);
 
    return GL_TRUE;
 }
@@ -1252,14 +1259,13 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
       R200_STATECHANGE( rmesa, ctx );
       rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~((R200_TEX_0_ENABLE |
 					   R200_TEX_BLEND_0_ENABLE) << unit);
-       rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= R200_TEX_BLEND_0_ENABLE; 
+      rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= R200_TEX_BLEND_0_ENABLE; 
 
       R200_STATECHANGE( rmesa, tcl );
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] &= ~(7 << (unit * 3));
 
       if (rmesa->TclFallback & (R200_TCL_FALLBACK_TEXGEN_0<<unit)) {
 	 TCL_FALLBACK( ctx, (R200_TCL_FALLBACK_TEXGEN_0<<unit), GL_FALSE);
-	 rmesa->recheck_texgen[unit] = GL_TRUE;
       }
 
       /* Actually want to keep all units less than max active texture
@@ -1277,8 +1283,8 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 	 rmesa->TexGenEnabled &= ~(R200_TEXMAT_0_ENABLE<<unit);
 	 rmesa->TexGenEnabled &= ~(R200_TEXGEN_INPUT_MASK<<inputshift);
 	 rmesa->TexGenNeedNormals[unit] = 0;
-	 rmesa->TexGenEnabled |= 
-	    (R200_TEXGEN_INPUT_TEXCOORD_0+unit) << inputshift;
+	 rmesa->TexGenCompSel &= ~(R200_OUTPUT_TEX_0 << unit);
+	 rmesa->TexGenInputs &= ~(R200_TEXGEN_INPUT_MASK<<inputshift);
 
 	 if (tmp != rmesa->TexGenEnabled) {
 	    rmesa->recheck_texgen[unit] = GL_TRUE;

@@ -700,8 +700,8 @@ static void r200UpdateSpecular( GLcontext *ctx )
    CARD32 p = rmesa->hw.ctx.cmd[CTX_PP_CNTL];
 
 
-   fprintf(stderr, "%s before COMPSEL: %x\n", __FUNCTION__,
-	   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]);
+/*    fprintf(stderr, "%s before COMPSEL: %x\n", __FUNCTION__, */
+/* 	   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]); */
 
 
    R200_STATECHANGE( rmesa, tcl );
@@ -765,8 +765,8 @@ static void r200UpdateSpecular( GLcontext *ctx )
       r200ChooseVertexState( ctx );
    }
 
-   fprintf(stderr, "%s COMPSEL: %x\n", __FUNCTION__,
-	   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]);
+/*    fprintf(stderr, "%s COMPSEL: %x\n", __FUNCTION__, */
+/* 	   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]); */
 }
 
 
@@ -996,10 +996,6 @@ static void update_light( GLcontext *ctx )
       else
 	 tmp |= R200_LIGHT_IN_MODELSPACE;
       
-
-      /* Leave this test disabled: (unexplained q3 lockup) (even with
-         new packets)
-      */
       if (tmp != rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0]) 
       {
 	 R200_STATECHANGE( rmesa, tcl );
@@ -1870,25 +1866,30 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
 }
 
 
-static void r200LightingSpaceChange( GLcontext *ctx )
+void r200LightingSpaceChange( GLcontext *ctx )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLboolean tmp;
-   R200_STATECHANGE( rmesa, tcl );
 
-   if (R200_DEBUG & DEBUG_STATE)
-      fprintf(stderr, "%s %d\n", __FUNCTION__, ctx->_NeedEyeCoords);
+   if (R200_DEBUG & DEBUG_STATE) 
+      fprintf(stderr, "%s %d BEFORE %x\n", __FUNCTION__, ctx->_NeedEyeCoords,
+	      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0]);
 
    if (ctx->_NeedEyeCoords)
       tmp = ctx->Transform.RescaleNormals;
    else
       tmp = !ctx->Transform.RescaleNormals;
 
+   R200_STATECHANGE( rmesa, tcl );
    if ( tmp ) {
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |=  R200_RESCALE_NORMALS;
    } else {
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_RESCALE_NORMALS;
    }
+
+   if (R200_DEBUG & DEBUG_STATE) 
+      fprintf(stderr, "%s %d AFTER %x\n", __FUNCTION__, ctx->_NeedEyeCoords,
+	      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0]);
 }
 
 /* =============================================================
@@ -1929,6 +1930,10 @@ static void update_texturematrix( GLcontext *ctx )
    GLuint compsel = rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL];
    int unit;
 
+   if (R200_DEBUG & DEBUG_STATE) 
+      fprintf(stderr, "%s before COMPSEL: %x\n", __FUNCTION__,
+	      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]);
+
    rmesa->TexMatEnabled = 0;
    rmesa->TexMatCompSel = 0;
 
@@ -1936,8 +1941,6 @@ static void update_texturematrix( GLcontext *ctx )
       if (!ctx->Texture.Unit[unit]._ReallyEnabled) {
       }
       else if (ctx->TextureMatrix[unit].type != MATRIX_IDENTITY) {
-	 GLuint inputshift = R200_TEXGEN_0_INPUT_SHIFT + unit*4;
-	 
 	 rmesa->TexMatEnabled |= (R200_TEXGEN_TEXMAT_0_ENABLE|
 				  R200_TEXMAT_0_ENABLE) << unit;
 
@@ -1950,35 +1953,43 @@ static void update_texturematrix( GLcontext *ctx )
 	    _math_matrix_mul_matrix( &rmesa->tmpmat, 
 				     &rmesa->TexGenMatrix[unit],
 				     &ctx->TextureMatrix[unit] );
-	    upload_matrix( rmesa, rmesa->tmpmat.m, R200_TEX0_MTX_INDX+unit );
+	    upload_matrix( rmesa, rmesa->tmpmat.m, R200_MTX_TEX0+unit );
 	 } 
 	 else {
-	    rmesa->TexMatEnabled |= 
-	       (R200_TEXGEN_INPUT_TEXCOORD_0+unit) << inputshift;
 	    upload_matrix( rmesa, ctx->TextureMatrix[unit].m, 
-			   R200_TEX0_MTX_INDX+unit );
+			   R200_MTX_TEX0+unit );
 	 }
       }
       else if (rmesa->TexGenEnabled & (R200_TEXMAT_0_ENABLE << unit)) {
 	 upload_matrix( rmesa, rmesa->TexGenMatrix[unit].m, 
-			R200_TEX0_MTX_INDX+unit );
+			R200_MTX_TEX0+unit );
       }
    }
 
 
    tpc = (rmesa->TexMatEnabled | rmesa->TexGenEnabled);
-   if (tpc != rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_0]) {
+   if (tpc != rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_0] ||
+       rmesa->TexGenInputs != rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_1]) {
       R200_STATECHANGE(rmesa, tcg);
       rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_0] = tpc;
+      rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_1] = rmesa->TexGenInputs;
    }
+
+   if (R200_DEBUG & DEBUG_STATE) 
+      fprintf(stderr, "%s tgen: %x tmat %x\n", __FUNCTION__,
+	      rmesa->TexGenCompSel, rmesa->TexMatCompSel);
+
 
    compsel &= ~R200_OUTPUT_TEX_MASK;
    compsel |= rmesa->TexMatCompSel | rmesa->TexGenCompSel;
    if (compsel != rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]) {
       R200_STATECHANGE(rmesa, vtx);
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] = compsel;
-/*       fprintf(stderr, "compsel: %x\n", compsel); */
    }
+
+   if (R200_DEBUG & DEBUG_STATE) 
+      fprintf(stderr, "%s COMPSEL: %x\n", __FUNCTION__,
+	      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]);
 }
 
 
@@ -1996,13 +2007,13 @@ void r200ValidateState( GLcontext *ctx )
    /* Need an event driven matrix update?
     */
    if (new_state & (_NEW_MODELVIEW|_NEW_PROJECTION)) 
-      upload_matrix( rmesa, ctx->_ModelProjectMatrix.m, R200_MVP_MTX_INDX );
+      upload_matrix( rmesa, ctx->_ModelProjectMatrix.m, R200_MTX_MVP );
 
    /* Need these for lighting (shouldn't upload otherwise)
     */
    if (new_state & (_NEW_MODELVIEW)) {
-      upload_matrix( rmesa, ctx->ModelView.m, R200_MV_MTX_INDX );
-      upload_matrix_t( rmesa, ctx->ModelView.inv, R200_INV_MTX_INDX );
+      upload_matrix( rmesa, ctx->ModelView.m, R200_MTX_MV );
+      upload_matrix_t( rmesa, ctx->ModelView.inv, R200_MTX_IMV );
    }
 
    /* Does this need to be triggered on eg. modelview for
@@ -2065,8 +2076,6 @@ static void r200WrapRunPipeline( GLcontext *ctx )
       r200UpdateMaterial( ctx ); /* not needed any more? */
    }
 }
-
-
 
 
 /* Initialize the driver's state functions.

@@ -62,6 +62,7 @@ extern void r200Fallback( GLcontext *ctx, GLuint bit, GLboolean mode );
    r200Fallback( rmesa->glCtx, bit, mode );				\
 } while (0)
 
+extern void r200LightingSpaceChange( GLcontext *ctx );
 
 #endif
 #endif

@@ -486,7 +486,15 @@ static struct reg_names vector_names[] = {
    { R200_VS_EYE_VECTOR_ADDR, "R200_VS_EYE_VECTOR_ADDR" },
    { R200_VS_UCP_ADDR, "R200_VS_UCP_ADDR" },
    { R200_VS_PNT_SPRITE_VPORT_SCALE, "R200_VS_PNT_SPRITE_VPORT_SCALE" },
-   { R200_VS_MATRIX_0_ADDR, "R200_VS_MATRIX_0_ADDR" },
+   { R200_VS_MATRIX_0_MV, "R200_VS_MATRIX_0_MV" },
+   { R200_VS_MATRIX_1_INV_MV, "R200_VS_MATRIX_1_INV_MV" },
+   { R200_VS_MATRIX_2_MVP, "R200_VS_MATRIX_2_MVP" },
+   { R200_VS_MATRIX_3_TEX0, "R200_VS_MATRIX_3_TEX0" },
+   { R200_VS_MATRIX_4_TEX1, "R200_VS_MATRIX_4_TEX1" },
+   { R200_VS_MATRIX_5_TEX2, "R200_VS_MATRIX_5_TEX2" },
+   { R200_VS_MATRIX_6_TEX3, "R200_VS_MATRIX_6_TEX3" },
+   { R200_VS_MATRIX_7_TEX4, "R200_VS_MATRIX_7_TEX4" },
+   { R200_VS_MATRIX_8_TEX5, "R200_VS_MATRIX_8_TEX5" },
    { R200_VS_MAT_0_EMISS, "R200_VS_MAT_0_EMISS" },
    { R200_VS_MAT_0_AMB, "R200_VS_MAT_0_AMB" },
    { R200_VS_MAT_0_DIF, "R200_VS_MAT_0_DIF" },
@@ -1168,7 +1176,7 @@ static int radeon_emit_packet3_cliprect( drmRadeonCmdBuffer *cmdbuf )
    XF86DRIClipRectRec *boxes = (XF86DRIClipRectRec *)cmdbuf->boxes;
    int i = 0;
 
-   if (0) dump_state();
+   if (1) dump_state();
 
    if (NORMAL) {
       do {

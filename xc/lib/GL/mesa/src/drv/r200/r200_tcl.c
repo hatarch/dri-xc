@@ -322,6 +322,18 @@ static void r200_check_tcl_render( GLcontext *ctx,
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint inputs = VERT_OBJ;
 
+   /* Validate state:
+    */
+   if (rmesa->NewGLState)
+      r200ValidateState( ctx );
+
+   if (0)
+      fprintf(stderr, "%s: RE %d TGE %d NN %d\n",
+	   __FUNCTION__,
+	   ctx->Texture.Unit[0]._ReallyEnabled,
+	   ctx->Texture.Unit[0].TexGenEnabled,
+	   rmesa->TexGenNeedNormals[0]);
+
    if (ctx->RenderMode == GL_RENDER) {
       /* Make all this event-driven:
        */

@@ -437,7 +437,7 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 	 r200VtxfmtInit( ctx );
       }
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
-      _mesa_allow_light_in_model( ctx, GL_FALSE );
+/*        _mesa_allow_light_in_model( ctx, GL_FALSE );  */
    }
    return GL_TRUE;
 }

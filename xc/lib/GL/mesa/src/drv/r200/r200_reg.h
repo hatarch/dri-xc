@@ -603,12 +603,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_TEXGEN_TEXMAT_3_ENABLE         (1<<3)
 #define     R200_TEXGEN_TEXMAT_4_ENABLE         (1<<4)
 #define     R200_TEXGEN_TEXMAT_5_ENABLE         (1<<5)
-#define     R200_TEXMAT_0_ENABLE                (1<<6)
-#define     R200_TEXMAT_1_ENABLE                (1<<7)
-#define     R200_TEXMAT_2_ENABLE                (1<<8)
-#define     R200_TEXMAT_3_ENABLE                (1<<9)
-#define     R200_TEXMAT_4_ENABLE                (1<<10)
-#define     R200_TEXMAT_5_ENABLE                (1<<11)
+#define     R200_TEXMAT_0_ENABLE                (1<<8)
+#define     R200_TEXMAT_1_ENABLE                (1<<9)
+#define     R200_TEXMAT_2_ENABLE                (1<<10)
+#define     R200_TEXMAT_3_ENABLE                (1<<11)
+#define     R200_TEXMAT_4_ENABLE                (1<<12)
+#define     R200_TEXMAT_5_ENABLE                (1<<13)
 #define     R200_TEXGEN_FORCE_W_TO_ONE          (1<<16)
 #define R200_SE_TCL_TEX_PROC_CTL_1        0x22b4 
 #define       R200_TEXGEN_INPUT_MASK           (0xf)
@@ -1309,7 +1309,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_VS_EYE_VECTOR_ADDR             0x0000005E
 #define R200_VS_UCP_ADDR                    0x00000060
 #define R200_VS_PNT_SPRITE_VPORT_SCALE      0x00000068
-#define R200_VS_MATRIX_0_ADDR               0x00000080
+#define R200_VS_MATRIX_0_MV                 0x00000080
+#define R200_VS_MATRIX_1_INV_MV        	    0x00000084
+#define R200_VS_MATRIX_2_MVP        	    0x00000088
+#define R200_VS_MATRIX_3_TEX0        	    0x0000008C
+#define R200_VS_MATRIX_4_TEX1        	    0x00000090
+#define R200_VS_MATRIX_5_TEX2        	    0x00000094
+#define R200_VS_MATRIX_6_TEX3        	    0x00000098
+#define R200_VS_MATRIX_7_TEX4        	    0x0000009C
+#define R200_VS_MATRIX_8_TEX5        	    0x000000A0
 #define R200_VS_MAT_0_EMISS                 0x000000B0
 #define R200_VS_MAT_0_AMB                   0x000000B1
 #define R200_VS_MAT_0_DIF                   0x000000B2
@@ -1346,15 +1354,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Matrix indices
  */
-#define R200_MV_MTX_INDX                        0
-#define R200_INV_MTX_INDX                       1
-#define R200_MVP_MTX_INDX                       2
-#define R200_TEX0_MTX_INDX                      3
-#define R200_TEX1_MTX_INDX                      4
-#define R200_TEX2_MTX_INDX                      5
-#define R200_TEX3_MTX_INDX                      6
-#define R200_TEX4_MTX_INDX                      7
-#define R200_TEX5_MTX_INDX                      8
+#define R200_MTX_MV                        0
+#define R200_MTX_IMV                       1
+#define R200_MTX_MVP                       2
+#define R200_MTX_TEX0                      3
+#define R200_MTX_TEX1                      4
+#define R200_MTX_TEX2                      5
+#define R200_MTX_TEX3                      6
+#define R200_MTX_TEX4                      7
+#define R200_MTX_TEX5                      8
 
 /*
  * CP type-3 packets
