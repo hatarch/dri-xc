@@ -38,39 +38,19 @@ in this Software without prior written authorization from The Open Group.
 
 #include <X11/Intrinsic.h>
 
-/****************************************************************
- *
- * Canvas widget
- *
- ****************************************************************/
+#define XtNcanvasExposeCallback "canvasExposeCallback"
+#define XtCcanvasExposeCallback "CanvasExposeCallback"
+#define XtNcanvasResizeCallback "canvasResizeCallback"
+#define XtCcanvasResizeCallback "CanvasResizeCallback"
 
-/* Resources:
-
- Name		     Class		RepType		Default Value
- ----		     -----		-------		-------------
- background	     Background		Pixel		XtDefaultBackground
- border		     BorderColor	Pixel		XtDefaultForeground
- borderWidth	     BorderWidth	Dimension	1
- destroyCallback     Callback		Pointer		NULL
- height		     Height		Dimension	0
- mappedWhenManaged   MappedWhenManaged	Boolean		True
- sensitive	     Sensitive		Boolean		True
- width		     Width		Dimension	0
- x		     Position		Position	0
- y		     Position		Position	0
-
-*/
-
-/* define any special resource names here that are not in <X11/StringDefs.h> */
-#define XtNcanvasResource "canvasResource"
-
-#define XtCCanvasResource "CanvasResource"
-
-/* declare specific CanvasWidget class and instance datatypes */
 typedef struct _CanvasClassRec *CanvasWidgetClass;
 typedef struct _CanvasRec *CanvasWidget;
-
-/* declare the class constant */
 extern WidgetClass canvasWidgetClass;
+
+typedef struct _CanvasExposeDataRec {
+    Widget       w;
+    XEvent       *event;
+    Region       region;
+} CanvasExposeDataRec, *CanvasExposeDataPtr;
 
 #endif /* _Canvas_h */

@@ -36,13 +36,10 @@ in this Software without prior written authorization from The Open Group.
 #ifndef _CanvasP_h
 #define _CanvasP_h
 
-#include <X11/Xaw/Canvas.h>
+#include "Canvas.h"
 
 /* include superclass private header file */
 #include <X11/CoreP.h>
-
-/* define unique representation types not found in <X11/StringDefs.h> */
-#define XtRCanvasResource "CanvasResource"
 
 typedef struct {
     XtPointer extension;
@@ -56,19 +53,14 @@ typedef struct _CanvasClassRec {
 extern CanvasClassRec canvasClassRec;
 
 typedef struct {
-    /* resources */
-    char* resource;
-    /* private */
-    char *private;
+    XtCallbackList input_callback;
+    XtCallbackList expose_callback;
+    XtCallbackList resize_callback;
 } CanvasPart;
 
 typedef struct _CanvasRec {
-    CorePart		core;
-#if defined(__cplusplus) || defined(c_plusplus)
-    CanvasPart	c_canvas;
-#else
+    CorePart	core;
     CanvasPart	canvas;
-#endif
 } CanvasRec;
 
 #endif /* _CanvasP_h */
