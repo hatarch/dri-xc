@@ -47,7 +47,6 @@ extern int xf86RemoveSIGIOHandler(int fd);
 #include "drm.h"
 #undef CONFIG_DRM_SIS
 
-#if 0
 Bool drmSiSAgpInit(int driSubFD, int offset, int size)
 {
    drm_sis_agp_t agp;
@@ -58,4 +57,3 @@ Bool drmSiSAgpInit(int driSubFD, int offset, int size)
 
    return TRUE;
 }
-#endif
