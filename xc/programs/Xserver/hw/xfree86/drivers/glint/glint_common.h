@@ -24,6 +24,7 @@
  *
  * Converted to common header format:
  *   Jens Owen <jens@tungstengraphics.com>
+ *   Sven Luther <luther@dpt-info.u-strasbg.fr>
  *
  * $XFree86$
  *
@@ -55,6 +56,13 @@ typedef struct {
    unsigned int mmio2;
    unsigned int mmio3;
    unsigned int buffers_offset;
+   enum {
+     GAMMA_CHIP_IS_DELTA = 0x01,
+     GAMMA_CHIP_IS_GAMMA = 0x02,
+     GAMMA_CHIP_IS_PERMEDIA2 = 0x03,
+     GAMMA_CHIP_IS_PERMEDIA3 = 0x04
+   } chip_type;
+   int num_rast;
 } drmGAMMAInit;
 
 extern int drmGAMMAInitDMA( int fd, drmGAMMAInit *info );

@@ -40,6 +40,32 @@
 static GLboolean 
 gammaInitDriver(__DRIscreenPrivate *sPriv)
 {
+    GLINTDRIPtr gDRIPriv = (GLINTDRIPtr)sPriv->pDevPriv;
+    /* Return GL_FALSE if we detect an unsupported chip */
+    switch (gDRIPriv->chip_type) {
+	case DRI_GAMMA_CHIP_IS_DELTA :
+	    return GL_FALSE;
+	    break;
+	case DRI_GAMMA_CHIP_IS_GAMMA :
+	    switch (gDRIPriv->rast_type) {
+		case DRI_GAMMA_RAST_IS_MX :
+		    break;
+		case DRI_GAMMA_RAST_IS_PERMEDIA3 :
+		    return GL_FALSE;
+		    break;
+	    }
+	    break;
+	case DRI_GAMMA_CHIP_IS_PERMEDIA3 :
+	    return GL_FALSE;
+	    break;
+	case DRI_GAMMA_CHIP_IS_PERMEDIA2 :
+	    return GL_FALSE;
+	    break;
+	default :
+	    return GL_FALSE;
+	    break;
+    }
+
     sPriv->private = (void *) gammaCreateScreen( sPriv );
 
     if (!sPriv->private) {

@@ -30,8 +30,12 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Author:
  *   Jens Owen <jens@precisioninsight.com>
+ *   Sven Luther <luther@dpt-info.u-strasbg.fr>
  *
  */
+
+#ifndef _GLINT_DRIPRIV_H_
+#define _GLINT_DRI_PRIV_H_
 
 extern void GlxSetVisualConfigs(
     int nconfigs,
@@ -45,7 +49,21 @@ extern Bool GLINTCreateContext(ScreenPtr pScreen,
                                void* pVisualConfigPriv,
 			       DRIContextType contextStore);
 
-extern void GLINTDRISwapContext( ScreenPtr pScreen,
+extern void GLINTDRISwapContext_Gamma_MX( ScreenPtr pScreen,
+				 DRISyncType syncType,
+				 DRIContextType readContextType,
+				 void* readContextStore,
+				 DRIContextType writeContextType,
+				 void* writeContextStore);
+
+extern void GLINTDRISwapContext_PM3( ScreenPtr pScreen,
+				 DRISyncType syncType,
+				 DRIContextType readContextType,
+				 void* readContextStore,
+				 DRIContextType writeContextType,
+				 void* writeContextStore);
+
+extern void GLINTDRISwapContext_PM2( ScreenPtr pScreen,
 				 DRISyncType syncType,
 				 DRIContextType readContextType,
 				 void* readContextStore,
@@ -91,8 +109,28 @@ extern void GLINTDRISwapContext( ScreenPtr pScreen,
 #define GLINTSyncTag 0x188
 
 #define GLINT_MAX_DRAWABLES 		15
+/* Gamma only, Full context */
 #define GLINT_GAMMA_CONTEXT_SIZE	964
 #define GLINT_GAMMA_CONTEXT_MASK	0x7ff
+
+/* Gamma + Permedia3 rasterizer, TwoD & RasterizerState context only */
+#define GLINT_GAMMA_PM3_2D_CONTEXT_SIZE	232
+#define GLINT_GAMMA_PM3_2D_CONTEXT_MASK	0x900
+/* Gamma + Permedia3 rasterizer, Full context */
+#define GLINT_GAMMA_PM3_3D_CONTEXT_SIZE	1717
+#define GLINT_GAMMA_PM3_3D_CONTEXT_MASK	0x1fb03
+
+/* Permedia3, TwoD & RasterizerState context only */
+#define GLINT_PM3_2D_CONTEXT_SIZE	230
+#define GLINT_PM3_2D_CONTEXT_MASK	0x900
+/* Permedia3, Full context */
+#define GLINT_PM3_3D_CONTEXT_SIZE	753
+#define GLINT_PM3_3D_CONTEXT_MASK	0x1fb03
+
+/* Permedia 2 context size and register list */
+#define GLINT_PM2_2D_CONTEXT_SIZE	58
+#define GLINT_PM2_3D_CONTEXT_SIZE	71 /* 77 - 6 */
+
 
 typedef struct {
     int		index;
@@ -289,8 +327,14 @@ typedef struct {
 
 } GLINTMXRec;
 
+/* Max context size for space reservation */
+#define GLINT_MAX_CONTEXT_SIZE	1717
+
 typedef struct {
     GLINTMXRec	MX1;
     GLINTMXRec	MX2;
-    CARD32      Gamma[GLINT_GAMMA_CONTEXT_SIZE];
+    /* TODO Need to find a more elegant solution, maybe an union ? */
+    CARD32      Gamma[GLINT_MAX_CONTEXT_SIZE];
 } GLINTDRIContextRec, *GLINTDRIContextPtr;
+
+#endif /* _GLINT_DRI_PRIV_H_ */

@@ -107,6 +107,17 @@ typedef struct {
     int			depthPitch;
     int			textureSize;
     int 		logTextureGranularity;
+    enum {
+	DRI_GAMMA_CHIP_IS_DELTA = 0x01,
+	DRI_GAMMA_CHIP_IS_GAMMA = 0x02,
+	DRI_GAMMA_CHIP_IS_PERMEDIA2 = 0x03,
+	DRI_GAMMA_CHIP_IS_PERMEDIA3 = 0x04
+    } chip_type;
+    enum {
+	DRI_GAMMA_RAST_IS_MX = 0x01,
+	DRI_GAMMA_RAST_IS_PERMEDIA2 = 0x02,
+	DRI_GAMMA_RAST_IS_PERMEDIA3 = 0x03
+    } rast_type;
 } GLINTDRIRec, *GLINTDRIPtr;
 
 #define GLINT_DRI_BUF_COUNT 256

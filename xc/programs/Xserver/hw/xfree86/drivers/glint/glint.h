@@ -257,6 +257,7 @@ void Permedia3EnableOffscreen(ScreenPtr pScreen);
 void Permedia3Sync(ScrnInfoPtr pScrn);
 void DualPermedia3Sync(ScrnInfoPtr pScrn);
 void Permedia3InitVideo(ScreenPtr pScreen);
+void Permedia3ResetVideo(ScrnInfoPtr pScrn);
 
 void TXRestore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 void TXSave(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);

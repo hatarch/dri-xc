@@ -31,6 +31,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Jens Owen <jens@precisioninsight.com>
  *   Alan Hourihane <alanh@fairlite.demon.co.uk>
+ *   Sven Luther <luther@dpt-info.u-strasbg.fr>
  *
  */
 
@@ -48,6 +49,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "GL/glxtokens.h"
 
 #include "glint_regs.h"
+#include "pm3_regs.h"
 #include "glint.h"
 #include "glint_dri.h"
 
@@ -310,7 +312,19 @@ static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
    /* Read AGP Capabilities */
    mode = drmAgpGetMode(pGlint->drmSubFD) & ~0x03; /* Mask Host capabilities */
 
-   mode |= 0x01; /* Gamma only supports AGP 1x */
+   switch (pGlint->Chipset) {
+      case PCI_VENDOR_3DLABS_CHIP_GAMMA :
+	mode |= 0x01; /* Gamma only supports AGP 1x */
+	break;
+      case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2 :
+      case PCI_VENDOR_TI_CHIP_PERMEDIA2 :
+   	mode |= 0x01; /* Permedia2 only supports AGP 1x */
+	break;
+      case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3 :
+	/* TODO : need to check this, in the meantime i will stay with agp 1x */
+   	mode |= 0x01; /* Permedia3 supports AGP 1x, 2x and 4x */
+	break;
+   }
 
    /* Now enable AGP only on the specified BusID */
    if ( drmAgpEnable( pGlint->drmSubFD, mode ) < 0 ) {
@@ -414,6 +428,23 @@ static Bool GLINTDRIKernelInit( ScreenPtr pScreen )
    init.mmio2 = pGlintDRI->registers2.handle;
    init.mmio3 = pGlintDRI->registers3.handle;
 
+
+   switch (pGlint->Chipset) {
+      case PCI_VENDOR_3DLABS_CHIP_GAMMA :
+	init.chip_type = GAMMA_CHIP_IS_GAMMA;
+	init.num_rast = pGlint->numMultiDevices;
+	break;
+      case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3 :
+	init.chip_type = GAMMA_CHIP_IS_PERMEDIA3;
+	init.num_rast = 1;
+	break;
+      case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2 :
+      case PCI_VENDOR_TI_CHIP_PERMEDIA2 :
+	init.chip_type = GAMMA_CHIP_IS_PERMEDIA2;
+	init.num_rast = 1;
+	break;
+   }
+
    if (!pGlint->PCIMode) {
        init.pcimode = 0;
        init.buffers_offset = pGlint->buffers.handle;
@@ -467,12 +498,38 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
        }
     }
 
-    if (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA) return FALSE;
 
-    if (pGlint->numMultiDevices > 2) return FALSE;
-
-    if (pGlint->MultiChip != PCI_CHIP_MX) return FALSE;
-
+    switch (pGlint->Chipset) {
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA :
+	    switch (pGlint->MultiChip) {
+		case PCI_CHIP_MX : 
+		    if (pGlint->numMultiDevices > 2) return FALSE;
+		    break;
+		case PCI_CHIP_PERMEDIA3 :
+		    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+			"Sorry, gamma + pm3 DRI not yet supported\n");
+		    return FALSE;
+		    /* We support only one Permedia3 rasterizer for now */
+		    if (pGlint->numMultiDevices > 1) return FALSE;
+		    break;
+		default :
+		    return FALSE;
+	    }
+	    break;
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3 :
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+			    "Sorry, pm3 DRI not yet supported\n");
+	    return FALSE;
+	    break;
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2 :
+	case PCI_VENDOR_TI_CHIP_PERMEDIA2 :
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+			    "Sorry, pm2 DRI not yet supported\n");
+	    return FALSE;
+	    break;
+	default :
+	    return FALSE;
+    }
     pDRIInfo = DRICreateInfoRec();
     if(pDRIInfo == NULL)
 	return FALSE;
@@ -537,7 +594,25 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     /* setup call backs */
     pDRIInfo->CreateContext  = GLINTCreateContext;
     pDRIInfo->DestroyContext = GLINTDestroyContext;
-    pDRIInfo->SwapContext    = GLINTDRISwapContext;
+    switch (pGlint->Chipset) {
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA :
+	    switch (pGlint->MultiChip) {
+		case PCI_CHIP_MX : 
+    		    pDRIInfo->SwapContext    = GLINTDRISwapContext_Gamma_MX;
+		    break;
+		case PCI_CHIP_PERMEDIA3 : 
+    		    pDRIInfo->SwapContext    = GLINTDRISwapContext_PM3;
+		    break;
+	    }
+	    break;
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3 :
+	    pDRIInfo->SwapContext    = GLINTDRISwapContext_PM3;
+	    break;
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2 :
+	case PCI_VENDOR_TI_CHIP_PERMEDIA2 :
+	    pDRIInfo->SwapContext    = GLINTDRISwapContext_PM2;
+	    break;
+    }
     pDRIInfo->InitBuffers    = GLINTDRIInitBuffers;
     pDRIInfo->MoveBuffers    = GLINTDRIMoveBuffers;
     pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
@@ -599,7 +674,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
         version = drmGetVersion(pGlint->drmSubFD);
         if (version) {
             if (version->version_major != 2 ||
-                version->version_minor < 0) {
+                version->version_minor < 1) {
                 /* incompatible drm version */
                 xf86DrvMsg(pScreen->myNum, X_ERROR,
                     "[dri] GLINTDRIScreenInit failed because of a version mismatch.\n"
@@ -616,18 +691,80 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
         }
     }
 
-    /* Tell the client driver how many MX's we have */
-    pGlintDRI->numMultiDevices = pGlint->numMultiDevices;
-    /* Tell the client about our screen size setup */
-    pGlintDRI->pprod = pGlint->pprod;
 
-    pGlintDRI->cpp = pScrn->bitsPerPixel / 8;
-    pGlintDRI->frontPitch = pScrn->displayWidth;
-    pGlintDRI->frontOffset = 0;
+    switch (pGlint->Chipset) {
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA :
+	    pGlintDRI->chip_type = DRI_GAMMA_CHIP_IS_GAMMA;
+	    switch (pGlint->MultiChip) {
+		case PCI_CHIP_MX : 
+    		    /* Tell the client driver how many MX's we have */
+		    pGlintDRI->numMultiDevices = pGlint->numMultiDevices;
+		    pGlintDRI->rast_type = DRI_GAMMA_RAST_IS_MX;
+		    /* Tell the client about our screen size setup */
+		    pGlintDRI->pprod = pGlint->pprod;
 
-    pGlintDRI->textureSize = 32 * 1024 * 1024;
-    pGlintDRI->logTextureGranularity = 
+		    pGlintDRI->cpp = pScrn->bitsPerPixel / 8;
+		    pGlintDRI->frontPitch = pScrn->displayWidth;
+		    pGlintDRI->frontOffset = 0;
+
+		    pGlintDRI->textureSize = 32 * 1024 * 1024;
+		    pGlintDRI->logTextureGranularity = 
+			mylog2( pGlintDRI->textureSize / GAMMA_NR_TEX_REGIONS );
+		    break;
+		case PCI_CHIP_PERMEDIA3 : 
+		    /* TODO need to check those */
+    		    /* Tell the client driver how many MX's we have */
+		    pGlintDRI->numMultiDevices = pGlint->numMultiDevices;
+		    pGlintDRI->rast_type = DRI_GAMMA_RAST_IS_PERMEDIA3;
+		    /* Tell the client about our screen size setup */
+		    pGlintDRI->pprod = pGlint->pprod;
+
+		    pGlintDRI->cpp = pScrn->bitsPerPixel / 8;
+		    pGlintDRI->frontPitch = pScrn->displayWidth;
+		    pGlintDRI->frontOffset = 0;
+
+		    pGlintDRI->textureSize = 32 * 1024 * 1024;
+		    pGlintDRI->logTextureGranularity = 
+			mylog2( pGlintDRI->textureSize / GAMMA_NR_TEX_REGIONS );
+		    break;
+	    }
+	    break;
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3 :
+    	    /* Tell the client driver that we have a PERMEDIA3 chip. */
+	    pGlintDRI->chip_type = DRI_GAMMA_CHIP_IS_PERMEDIA3;
+	    pGlintDRI->rast_type = DRI_GAMMA_RAST_IS_PERMEDIA3;
+	    pGlintDRI->numMultiDevices = 0;
+	    /* TODO need to check those */
+	    /* Tell the client about our screen size setup */
+	    pGlintDRI->pprod = pGlint->pprod;
+
+	    pGlintDRI->cpp = pScrn->bitsPerPixel / 8;
+	    pGlintDRI->frontPitch = pScrn->displayWidth;
+	    pGlintDRI->frontOffset = 0;
+
+	    pGlintDRI->textureSize = 32 * 1024 * 1024;
+	    pGlintDRI->logTextureGranularity = 
 		mylog2( pGlintDRI->textureSize / GAMMA_NR_TEX_REGIONS );
+	    break;
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2 :
+	case PCI_VENDOR_TI_CHIP_PERMEDIA2 :
+    	    /* Tell the client driver that we have a PERMEDIA2 chip. */
+	    pGlintDRI->chip_type = DRI_GAMMA_CHIP_IS_PERMEDIA2;
+	    pGlintDRI->rast_type = DRI_GAMMA_RAST_IS_PERMEDIA2;
+	    pGlintDRI->numMultiDevices = 0;
+	    /* TODO need to check those */
+	    /* Tell the client about our screen size setup */
+	    pGlintDRI->pprod = pGlint->pprod;
+
+	    pGlintDRI->cpp = pScrn->bitsPerPixel / 8;
+	    pGlintDRI->frontPitch = pScrn->displayWidth;
+	    pGlintDRI->frontOffset = 0;
+
+	    pGlintDRI->textureSize = 32 * 1024 * 1024;
+	    pGlintDRI->logTextureGranularity = 
+		mylog2( pGlintDRI->textureSize / GAMMA_NR_TEX_REGIONS );
+	    break;
+    }
    
     /* setup device specific direct rendering memory maps */
 
@@ -946,7 +1083,7 @@ GLINTDRIFinishScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
-   if ( (pGlint->irq <= 0) || 
+    if ( (pGlint->irq <= 0) || 
 	      GLINTDRIControlInit(pGlint->drmSubFD, pGlint->irq) ) {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	   "[drm] cannot initialize dma with IRQ %d\n",
@@ -986,7 +1123,7 @@ GLINTDRIFinishScreenInit(ScreenPtr pScreen)
 #define ContextData_tag 	0x1ba
 
 void
-GLINTDRISwapContext(
+GLINTDRISwapContext_Gamma_MX(
     ScreenPtr pScreen,
     DRISyncType syncType,
     DRIContextType readContextType,
@@ -1853,6 +1990,345 @@ dumpIndex,pWC->Gamma[dumpIndex]);
 }
 
 void
+GLINTDRISwapContext_PM3(
+    ScreenPtr pScreen,
+    DRISyncType syncType,
+    DRIContextType readContextType,
+    void *readContextStore,
+    DRIContextType writeContextType,
+    void *writeContextStore)
+{
+    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+    GLINTPtr pGlint = GLINTPTR(pScrn);
+    GLINTDRIContextPtr pRC = (GLINTDRIContextPtr)readContextStore; 
+    GLINTDRIContextPtr pWC = (GLINTDRIContextPtr)writeContextStore; 
+    int	dumpIndex;
+    int context_size = 0;
+    CARD32 readValue;
+
+    /* Sync here covers both read and write context of contexts */
+    if (pGlint->AccelInfoRec->Sync) {
+	(*pGlint->AccelInfoRec->Sync)(pGlint->AccelInfoRec->pScrn);
+    }
+    pGlint->AccelInfoRec->NeedToSync = FALSE;
+
+    if (readContextType != DRI_NO_CONTEXT) {
+	/* send gamma the context dump command */
+	GLINT_WAIT(2);
+	GLINT_WRITE_REG(3<<18, FilterMode);  /* context bits on gamma */
+	switch (pGlint->Chipset) {
+	   case PCI_VENDOR_3DLABS_CHIP_GAMMA :
+		if (readContextType == DRI_2D_CONTEXT) {
+		    GLINT_WRITE_REG(GLINT_GAMMA_PM3_2D_CONTEXT_MASK, ContextDump);
+		    context_size = GLINT_GAMMA_PM3_2D_CONTEXT_SIZE;
+		}
+		else {
+		    GLINT_WRITE_REG(GLINT_GAMMA_PM3_3D_CONTEXT_MASK, (ContextDump));
+		    context_size = GLINT_GAMMA_PM3_3D_CONTEXT_SIZE;
+		}
+		break;
+	    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3 :
+		if (readContextType == DRI_2D_CONTEXT) {
+		    GLINT_WRITE_REG(GLINT_PM3_2D_CONTEXT_MASK, (ContextDump));
+		    context_size = GLINT_PM3_2D_CONTEXT_SIZE;
+		}
+		else {
+		    GLINT_WRITE_REG(GLINT_PM3_3D_CONTEXT_MASK, (ContextDump));
+		    context_size = GLINT_PM3_3D_CONTEXT_SIZE;
+		}
+		break;
+	}
+
+	/* save context data from  output fifo */
+	dumpIndex = 0;
+	do {
+	    while(GLINT_READ_REG(OutFIFOWords) == 0);
+	    readValue = GLINT_READ_REG(OutputFIFO);
+#ifdef DEBUG
+xf86DrvMsg(pScreen->myNum, X_INFO, "pRC tag [%d]: %x\n",
+dumpIndex,readValue);
+#endif
+	    while(GLINT_READ_REG(OutFIFOWords) == 0);
+	    readValue = GLINT_READ_REG(OutputFIFO);
+#ifdef DEBUG
+xf86DrvMsg(pScreen->myNum, X_INFO, "pRC data [%d]: %x\n",
+dumpIndex,readValue);
+#endif
+	    pRC->Gamma[dumpIndex++] = readValue;
+	} while (dumpIndex < context_size);
+
+#if 0 /* Don't seem to be working on pm3 */
+	/* clear contextDump tag and data out of fifo */
+	while(GLINT_READ_REG(OutFIFOWords) == 0);
+	readValue = GLINT_READ_REG(OutputFIFO);
+	if (readValue != ContextDump_tag) {
+	    xf86DrvMsg(pScreen->myNum, X_ERROR, "Context dump error\n");
+	}
+	while(GLINT_READ_REG(OutFIFOWords) == 0);
+	readValue = GLINT_READ_REG(OutputFIFO);
+#endif
+
+	GLINT_SLOW_WRITE_REG(1<<10, FilterMode);
+    }
+
+    if (writeContextType != DRI_NO_CONTEXT) {
+
+	/* restore the 3D portion of the new context */
+
+	/* send context restore command */
+
+	GLINT_WAIT(3);
+	GLINT_WRITE_REG(ContextRestore_tag, OutputFIFO);
+	switch (pGlint->Chipset) {
+	   case PCI_VENDOR_3DLABS_CHIP_GAMMA :
+		if (writeContextType == DRI_2D_CONTEXT) {
+		    GLINT_WRITE_REG(GLINT_GAMMA_PM3_2D_CONTEXT_MASK, OutputFIFO);
+		    context_size = GLINT_GAMMA_PM3_2D_CONTEXT_SIZE;
+		}
+		else {
+		    GLINT_WRITE_REG(GLINT_GAMMA_PM3_3D_CONTEXT_MASK, OutputFIFO);
+		    context_size = GLINT_GAMMA_PM3_3D_CONTEXT_SIZE;
+		}
+		break;
+	    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3 :
+		if (writeContextType == DRI_2D_CONTEXT) {
+		    GLINT_WRITE_REG(GLINT_PM3_2D_CONTEXT_MASK, OutputFIFO);
+		    context_size = GLINT_PM3_2D_CONTEXT_SIZE;
+		}
+		else {
+		    GLINT_WRITE_REG(GLINT_PM3_3D_CONTEXT_MASK, OutputFIFO);
+		    context_size = GLINT_PM3_3D_CONTEXT_SIZE;
+		}
+		break;
+	}
+	GLINT_WRITE_REG((((context_size-1) << 16) | ContextData_tag), OutputFIFO);
+
+	/* restore context data to context data register */
+	dumpIndex = 0;
+	do {
+	    GLINT_WAIT(1);
+#ifdef DEBUG
+xf86DrvMsg(pScreen->myNum, X_INFO, "pWC data [%d]: %x\n",
+dumpIndex,pWC->Gamma[dumpIndex]);
+#endif
+	    GLINT_WRITE_REG(pWC->Gamma[dumpIndex++], OutputFIFO);
+	} while (dumpIndex < (context_size));
+
+	/* Sync after writing gamma context and before writing MX context */
+	if (pGlint->AccelInfoRec->Sync) {
+	    (*pGlint->AccelInfoRec->Sync)(pGlint->AccelInfoRec->pScrn);
+	}
+	/* Update XAA's NeedToSync flag */
+	pGlint->AccelInfoRec->NeedToSync = TRUE;
+	    
+
+    }
+}
+
+int PM2_2D_Context_List[GLINT_PM2_2D_CONTEXT_SIZE] = {
+	StartXDom,
+	dXDom,
+	StartXSub,
+	dXSub,
+	StartY,
+	dY,
+	GLINTCount,
+	RasterizerMode,
+	YLimits,
+	XLimits, /* 10 */
+	PackedDataLimits,
+	ScissorMode,
+	ScissorMinXY,
+	ScissorMaxXY,
+	ScreenSize,
+	AreaStippleMode,
+	AreaStipplePattern0,
+	AreaStipplePattern1,
+	AreaStipplePattern2,
+	AreaStipplePattern3, /* 20 */
+	AreaStipplePattern4,
+	AreaStipplePattern5,
+	AreaStipplePattern6,
+	AreaStipplePattern7,
+	LBReadMode,
+	LBReadFormat,
+	LBSourceOffset,
+	LBWindowBase,
+	LBWriteMode,
+	LBWriteFormat, /* 30 */
+	GLINTWindow,
+	StencilMode,
+	DepthMode,
+	TextureAddressMode,
+	TextureReadMode,
+	FBReadMode,
+	FBSourceOffset,
+	FBPixelOffset,
+	FBWindowBase,
+	FBWriteMode, /* 40 */
+	FBHardwareWriteMask,
+	FBBlockColor,
+	FBReadPixel,
+	TextureDownloadOffset,
+	FBBlockColorU,
+	FBBlockColorL,
+	FBSourceBase,
+	FBSourceDelta,
+	ColorDDAMode,
+	TextureColorMode, /* 50 */
+	FogMode,
+	AlphaBlendMode,
+	DitherMode,
+	FBSoftwareWriteMask,
+	LogicalOpMode,
+	FilterMode,
+	StatisticMode,
+	Config /* 58 */
+};
+int PM2_3D_Context_List[GLINT_PM2_3D_CONTEXT_SIZE] = {
+#if 0 /* I don't think we need to save those */
+	V0FixedTag, /* V0Fixed */
+	V1FixedTag, /* V1Fixed */
+	V2FixedTag, /* V2Fixed */
+	V0FloatTag, /* V0Float */
+	V1FloatTag, /* V1Float */
+	V2FloatTag, /* V2Float */
+#endif
+	DeltaModeTag, /* DeltaMode */
+	StencilData,
+	GLINTStencil, /* Stencil */
+	GLINTDepth, /* Depth */ /* 10 */
+	ZStartU,
+	ZStartL,
+	dZdxU,
+	dZdxL,
+	dZdyDomU,
+	dZdyDomL,
+	SStart,
+	dSdx,
+	dSdyDom,
+	TStart, /* 20 */
+	dTdx,
+	dTdyDom,
+	QStart,
+	dQdx,
+	dQdyDom,
+	PMTextureMapFormat, /* TextureMapFormat */
+	PMTextureDataFormat, /* TextureDataFormat */
+	Texel0,
+	TexelLUTMode,
+	TexelLUT0, /* 30 */
+	TexelLUT1,
+	TexelLUT2,
+	TexelLUT3,
+	TexelLUT4,
+	TexelLUT5,
+	TexelLUT6,
+	TexelLUT7,
+	TexelLUT8,
+	TexelLUT9,
+	TexelLUT10, /* 40 */
+	TexelLUT11,
+	TexelLUT12,
+	TexelLUT13,
+	TexelLUT14,
+	TexelLUT15,
+	AlphaMapUpperBound,
+	AlphaMapLowerBound,
+	TexelLUTIndex,
+	TexelLUTData,
+	TexelLUTAddress, /* 50 */
+	TexelLUTTransfer,
+	YUVMode,
+	ChromaUpper, /* ChromaUpperBound */
+	ChromaLower, /* ChromaLowerBound */
+	RStart,
+	dRdx,
+	dRdyDom,
+	GStart,
+	dGdx,
+	dGdyDom, /* 60 */
+	BStart,
+	dBdx,
+	dBdyDom,
+	AStart,
+	ConstantColor,
+	FogColor,
+	FStart,
+	dFdx, 
+	dFdyDom,
+	KsStart, /* 70 */
+	dKsdx,
+	dKsdyDom,
+	KdStart,
+	dKdStart, /* dKddx */
+	dKddyDom,
+	MinRegion,
+	MaxRegion /* 77 */
+};
+
+
+/* Max context size for space reservation */
+#define GLINT_MAX_CONTEXT_SIZE	1717
+
+void
+GLINTDRISwapContext_PM2(
+    ScreenPtr pScreen,
+    DRISyncType syncType,
+    DRIContextType readContextType,
+    void *readContextStore,
+    DRIContextType writeContextType,
+    void *writeContextStore)
+{
+    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+    GLINTPtr pGlint = GLINTPTR(pScrn);
+    GLINTDRIContextPtr pRC = (GLINTDRIContextPtr)readContextStore; 
+    GLINTDRIContextPtr pWC = (GLINTDRIContextPtr)writeContextStore; 
+    int	dumpIndex, i;
+
+    /* Sync here covers both read and write context of contexts */
+    if (pGlint->AccelInfoRec->Sync) {
+	(*pGlint->AccelInfoRec->Sync)(pGlint->AccelInfoRec->pScrn);
+    }
+    pGlint->AccelInfoRec->NeedToSync = FALSE;
+
+    if (readContextType != DRI_NO_CONTEXT) {
+	dumpIndex = 0;
+	i = 0;
+	do {
+	    pRC->Gamma[dumpIndex++] = GLINT_READ_REG(PM2_2D_Context_List[i++]);
+	} while (i < (GLINT_PM2_2D_CONTEXT_SIZE));
+	if (readContextType == DRI_3D_CONTEXT) {
+	    i = 0;
+	    do {
+		pRC->Gamma[dumpIndex++] = GLINT_READ_REG(PM2_3D_Context_List[i++]);
+	    } while (i < (GLINT_PM2_3D_CONTEXT_SIZE));
+	}
+    }
+
+    if (writeContextType != DRI_NO_CONTEXT) {
+	dumpIndex = 0;
+	i = 0;
+	do {
+	    GLINT_SLOW_WRITE_REG(pWC->Gamma[dumpIndex++], PM2_2D_Context_List[i++]);
+	} while (i < (GLINT_PM2_2D_CONTEXT_SIZE));
+	if (writeContextType == DRI_3D_CONTEXT) {
+	    i = 0;
+	    do {
+		GLINT_SLOW_WRITE_REG(pWC->Gamma[dumpIndex++], PM2_3D_Context_List[i++]);
+	    } while (i < (GLINT_PM2_3D_CONTEXT_SIZE));
+	}
+	/* Sync after writing gamma context and before writing MX context */
+	if (pGlint->AccelInfoRec->Sync) {
+	    (*pGlint->AccelInfoRec->Sync)(pGlint->AccelInfoRec->pScrn);
+	}
+	/* Update XAA's NeedToSync flag */
+	pGlint->AccelInfoRec->NeedToSync = TRUE;
+	    
+    }
+}
+
+void
 GLINTDRIInitBuffers(
     WindowPtr pWin,
     RegionPtr prgn,
@@ -1863,6 +2339,7 @@ GLINTDRIInitBuffers(
     GLINTPtr pGlint = GLINTPTR(pScrn);
     BoxPtr pbox;
     int nbox;
+    int window_index = 0;
 
     pbox = REGION_RECTS(prgn);
     nbox = REGION_NUM_RECTS(prgn);
@@ -1872,17 +2349,41 @@ GLINTDRIInitBuffers(
     GLINT_WRITE_REG(0, FBWriteMode);
     GLINT_WRITE_REG(0, LBWindowBase);
     GLINT_WRITE_REG(1, LBWriteMode);
-    if (pGlint->numMultiDevices == 2) {
-    GLINT_WRITE_REG( pGlint->pprod     | 
-		     LBRM_ScanlineInt2   , LBReadMode);
-    } else {
-    GLINT_WRITE_REG( pGlint->pprod       , LBReadMode);
+    switch (pGlint->Chipset) {
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA :
+	    switch (pGlint->MultiChip) {
+		case PCI_CHIP_MX : 
+		    window_index = ((index & 0xf) << 5);
+	    	    if (pGlint->numMultiDevices == 2) {
+			GLINT_WRITE_REG( pGlint->pprod     |
+				LBRM_ScanlineInt2   , LBReadMode);
+	    	    } else {
+			GLINT_WRITE_REG( pGlint->pprod       , LBReadMode);
+	    	    }
+		    break;
+		case PCI_CHIP_PERMEDIA3 : 
+		    GLINT_WRITE_REG(PM3LBSourceReadMode_Width(pScrn->displayWidth),
+				    PM3LBSourceReadMode);
+		    GLINT_WRITE_REG(PM3LBDestReadMode_Width(pScrn->displayWidth),
+				    PM3LBDestReadMode);
+		    break;
+	    }
+	    break;
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3 :
+	    GLINT_WRITE_REG(PM3LBSourceReadMode_Width(pScrn->displayWidth),
+			    PM3LBSourceReadMode);
+	    GLINT_WRITE_REG(PM3LBDestReadMode_Width(pScrn->displayWidth),
+			    PM3LBDestReadMode);
+	    break;
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2 :
+	    GLINT_WRITE_REG( pGlint->pprod       , LBReadMode);
+	    break;
     }
     GLINT_WRITE_REG(0, LBDepth);
     GLINT_WRITE_REG(0, LBStencil);
     GLINT_WRITE_REG( GWIN_UnitEnable        |
 		     GWIN_ForceLBUpdate     |
-		     ((index & 0xf) << 5)   |
+		     window_index           |
 		     GWIN_LBUpdateSourceREG |
 		     GWIN_OverrideWriteFilter, GLINTWindow);
 

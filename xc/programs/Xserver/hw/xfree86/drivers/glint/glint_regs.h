@@ -1100,6 +1100,8 @@
 #define ChromaUpper                                             GLINT_TAG_ADDR(0x1E,0x01)
 #define ChromaLower                                             GLINT_TAG_ADDR(0x1E,0x02)
 #define ChromaTestMode                                          GLINT_TAG_ADDR(0x1E,0x03)
+#define AlphaMapUpperBound                                      GLINT_TAG_ADDR(0x1E,0x03) /* PM2 */
+#define AlphaMapLowerBound                                      GLINT_TAG_ADDR(0x1E,0x04) /* PM2 */
 
 
 /******************************
