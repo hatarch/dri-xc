@@ -317,7 +317,7 @@ void tdfxTMClose( tdfxContextPtr fxMesa )
 {
    GLcontext *ctx = fxMesa->glCtx;
 
-   if ( ctx->Shared->RefCount == 1 ) {
+   if ( ctx->Shared->RefCount == 1 && fxMesa->driDrawable ) {
       /* RefCount will soon go to zero, free our 3dfx stuff */
       tdfxSharedStatePtr tss = (tdfxSharedStatePtr)ctx->Shared->DriverData;
       int unit;

@@ -457,7 +457,7 @@ void tdfxDestroyContext( tdfxContextPtr fxMesa )
       GLcontext *ctx = fxMesa->glCtx;
       struct gl_texture_object *tObj;
 
-      if ( ctx->Shared->RefCount == 1 ) {
+      if ( ctx->Shared->RefCount == 1 && fxMesa->driDrawable ) {
          /* This share group is about to go away, free our private
           * texture object data.
           */
