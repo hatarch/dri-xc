@@ -1836,6 +1836,8 @@ typedef struct {
 #define X_GLvop_DeleteTexturesEXT           12
 #define X_GLvop_GenTexturesEXT              13
 #define X_GLvop_IsTextureEXT                14
+#define X_GLvop_SampleMaskSGIS                 2048
+#define X_GLvop_SamplePatternSGIS              2049
 
 
 /* Opcodes for GLX vendor private commands */
@@ -1863,20 +1865,11 @@ typedef struct {
 
 /* New extension opcodes */
 
+#define X_GLrop_SampleCoverageARB            229
 #define X_GLrop_WindowPos3fARB               230
 #define X_GLrop_PointParameterfARB          2065
 #define X_GLrop_PointParameterfvARB         2066
 #define X_GLrop_ActiveStencilFaceEXT        4220
-
-
-
-/* New extension opcodes */
-
-#define X_GLrop_WindowPos3fARB               230
-#define X_GLrop_PointParameterfARB          2065
-#define X_GLrop_PointParameterfvARB         2066
-#define X_GLrop_ActiveStencilFaceEXT        4220
-
 
 
 #endif /* _GLX_glxproto_h_ */
