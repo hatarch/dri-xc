@@ -37,13 +37,16 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_ioctl.h"
 #include "radeon_sanity.h"
 
-#define VERBOSE ((RADEON_DEBUG & (DEBUG_SANITY|DEBUG_VERBOSE)) == (DEBUG_SANITY|DEBUG_VERBOSE))
+/* Set this '1' to get more verbiage.
+ */
+#define MORE_VERBOSE 0
 
-#define ERRORS_ONLY 1
-#if ERRORS_ONLY
-#define NORMAL  VERBOSE
-#else
+#if MORE_VERBOSE
+#define VERBOSE (RADEON_DEBUG & DEBUG_VERBOSE)
 #define NORMAL  (1)
+#else
+#define VERBOSE 0
+#define NORMAL  (RADEON_DEBUG & DEBUG_VERBOSE)
 #endif
 
 
@@ -691,12 +694,20 @@ static int radeon_emit_packet3( drm_radeon_cmd_buffer_t *cmdbuf )
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_3D_DRAW_IMMD, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_3D_DRAW_INDX:
+   case RADEON_CP_PACKET3_3D_DRAW_INDX: {
+      int neltdwords;
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_3D_DRAW_INDX, %d dwords\n", cmdsz);
       print_vertex_format(cmd[1]);
       print_prim_and_flags(cmd[2]);
+      neltdwords = cmd[2]>>16;
+      neltdwords += neltdwords & 1;
+      neltdwords /= 2;
+      if (neltdwords + 3 != cmdsz)
+	 fprintf(stderr, "Mismatch in DRAW_INDX, %d vs cmdsz %d\n",
+		 neltdwords, cmdsz);
       break;
+   }
    case RADEON_CP_PACKET3_LOAD_PALETTE:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_LOAD_PALETTE, %d dwords\n", cmdsz);
@@ -883,7 +894,7 @@ int radeonSanityCmdBuffer( radeonContextPtr rmesa,
       }
    }
 
-   if (1)
+   if (NORMAL)
    {
       static int n = 0;
       n++;
