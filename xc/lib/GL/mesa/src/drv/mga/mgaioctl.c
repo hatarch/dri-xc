@@ -269,7 +269,7 @@ mgaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       }
 
       UNLOCK_HARDWARE( mmesa );
-      mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
+      mmesa->dirty |= MGA_UPLOAD_CLIPRECTS|MGA_UPLOAD_CONTEXT;
    }
 
    if (mask) 
