@@ -622,7 +622,10 @@ struct tdfx_glide {
                                int                  nColBuffers,
                                int                  nAuxBuffers);
    void (*grSstWinClose)( GrContext_t context );
+/* Not used */
+#if 0
    void (*grSetNumPendingBuffers)(FxI32 NumPendingBuffers);
+#endif
    void (*grSelectContext)( GrContext_t context );
    void (*grSstOrigin)(GrOriginLocation_t  origin);
    void (*grSstSelect)( int which_sst );
