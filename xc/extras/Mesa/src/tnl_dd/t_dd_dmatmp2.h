@@ -694,7 +694,7 @@ static void TAG(render_line_loop_elts)( GLcontext *ctx,
       dest = ALLOC_ELTS( nr+1 );	/* Reserve possible space for last elt */
       dest = TAG(emit_elts)( ctx, dest, elts+j, nr );
       j += nr - 1;
-      if (j + 1 >= count && flags & PRIM_END) {
+      if (j + 1 >= count && (flags & PRIM_END)) {
 	 dest = TAG(emit_elts)( ctx, dest, elts+start, 1 );
       }
       CLOSE_ELTS();
