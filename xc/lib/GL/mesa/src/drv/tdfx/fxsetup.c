@@ -1515,22 +1515,19 @@ void
 fxSetScissorValues(GLcontext * ctx)
 {
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
-    int xmin, xmax;
-    int ymin, ymax, check;
+    int xmin, xmax, ymin, ymax;
 
     if (ctx->Scissor.Enabled) {
         xmin = ctx->Scissor.X;
         xmax = ctx->Scissor.X + ctx->Scissor.Width;
         ymin = ctx->Scissor.Y;
         ymax = ctx->Scissor.Y + ctx->Scissor.Height;
-        check = 1;
     }
     else {
         xmin = 0;
         ymin = 0;
         xmax = fxMesa->width;
         ymax = fxMesa->height;
-        check = 0;
     }
     xmin += fxMesa->x_offset;
     xmax += fxMesa->x_offset;
