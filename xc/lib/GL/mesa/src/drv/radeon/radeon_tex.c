@@ -1908,15 +1908,10 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
       return;
    }
 
-   /* Only update the hardware texture state if the texture is current,
-    * complete and enabled.
+   /* Can only get to this point if the texture is current, complete
+    * and enabled.  
     */
    tObj = ctx->Texture.Unit[source]._Current;
-   if ( !tObj || !tObj->Complete ) {
-      fprintf(stderr, "bad complete tObj %x\n", tObj);
-      return;
-   }
-
    if ( !tObj->DriverData ) {
       /* If this is the first time the texture has been used, then create
        * a new texture object for it.

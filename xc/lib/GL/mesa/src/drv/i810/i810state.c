@@ -856,7 +856,7 @@ void i810InitState( GLcontext *ctx )
 
    memset(imesa->Setup, 0, sizeof(imesa->Setup));
 
-   imesa->Setup[I810_CTXREG_VF] = I810_VFMT_T0;
+   imesa->Setup[I810_CTXREG_VF] = 0;
 
    imesa->Setup[I810_CTXREG_MT] = (GFX_OP_MAP_TEXELS |
 				   MT_UPDATE_TEXEL1_STATE |
@@ -1108,6 +1108,11 @@ static void i810RenderStart( GLcontext *ctx )
       imesa->new_state = 0;
    }
 
+   /* If using old interp, may need to import data, etc.
+    */
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderStart( ctx );
+
    ASSERT(!imesa->Fallback);
 }
 
@@ -1145,6 +1150,10 @@ void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
 	 ctx->Driver.RenderStart = _swsetup_RenderStart;
 	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
 	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 ctx->Driver.RenderProjectInterpVerts = 
+	    _swsetup_RenderProjectInterpVerts;
 	 imesa->renderindex = I810_FALLBACK_BIT;
       }
    }
@@ -1169,6 +1178,10 @@ void i810InitStateFuncs(GLcontext *ctx)
    ctx->Driver.RenderFinish = i810RenderFinish; 
    ctx->Driver.RenderPrimitive = i810RenderPrimitive;
    ctx->Driver.ResetLineStipple = _swrast_ResetLineStipple;
+   ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+   ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+   ctx->Driver.RenderProjectInterpVerts = _swsetup_RenderProjectInterpVerts;
+   ctx->Driver.BuildProjectedVertices = i810ValidateBuildProjVerts;
 
    /* API callbacks
     */

@@ -28,7 +28,6 @@ drmBufPtr i810_get_buffer_ioctl( i810ContextPtr imesa )
 	 break;
       
       if (++i > 1000) {
-	 fprintf(stderr, "*");      
 	 ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
 	 i = 0;
       }
@@ -217,7 +216,7 @@ void i810WaitAgeLocked( i810ContextPtr imesa, int age  )
    }
 
    if (GET_DISPATCH_AGE(imesa) < age) {
-/*        if (0) */
+      if (0)
 	 fprintf(stderr, "wait locked %d %d\n", age, GET_DISPATCH_AGE(imesa));
       ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
    }
@@ -230,7 +229,7 @@ void i810WaitAge( i810ContextPtr imesa, int age  )
 
    while (++i < 500000 && GET_DISPATCH_AGE(imesa) < age) {
       ioctl(imesa->driFd, DRM_IOCTL_I810_GETAGE);
-      if (i>1) fprintf(stderr, ".");
+/*        if (i>1) fprintf(stderr, "."); */
    }
 
    if (GET_DISPATCH_AGE(imesa) >= age)
@@ -239,7 +238,6 @@ void i810WaitAge( i810ContextPtr imesa, int age  )
    i = 0;
    while (++i < 1000 && GET_DISPATCH_AGE(imesa) < age) {
       ioctl(imesa->driFd, DRM_IOCTL_I810_GETAGE);
-      fprintf(stderr, ".");
       usleep(1000);
    }
    
@@ -302,7 +300,6 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
    drmBufPtr buffer = imesa->vertex_dma_buffer;
    drm_i810_vertex_t vertex;
    int i;
-   GLfloat nr = ((buffer->used-4)/(GLfloat)(imesa->vertsize*4));
 
    if (!buffer)
       return;
@@ -331,19 +328,22 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
       ioctl(imesa->driFd, DRM_IOCTL_I810_COPY, &copy);
    }
 
-/*     fprintf(stderr, "used %d vsize %d\n", vertex.used, imesa->vertsize); */
-/*     switch( imesa->hw_primitive ) { */
-/*     case PR_LINES: */
-/*        fprintf( stderr, "render %f lines\n", nr/2); */
-/*        break; */
-/*     case PR_TRIANGLES: */
-/*        fprintf( stderr, "render %f triangles (%f verts)\n", nr/3, nr); */
-/*        break; */
-/*     default: */
-/*        fprintf( stderr, "render %f unknown verts\n", nr); */
-/*        break; */
+/*     { */
+/*        GLfloat nr = ((buffer->used-4)/(GLfloat)(imesa->vertsize*4)); */
+/*        fprintf(stderr, "used %d vsize %d\n", vertex.used, imesa->vertsize); */
+/*        switch( imesa->hw_primitive ) { */
+/*        case PR_LINES: */
+/*  	 fprintf( stderr, "render %f lines\n", nr/2); */
+/*  	 break; */
+/*        case PR_TRIANGLES: */
+/*  	 fprintf( stderr, "render %f triangles (%f verts)\n", nr/3, nr); */
+/*  	 break; */
+/*        default: */
+/*  	 fprintf( stderr, "render %f unknown verts\n", nr); */
+/*  	 break; */
+/*        } */
 /*     } */
-   
+
    imesa->sarea->vertex_prim = imesa->hw_primitive;
 
    if (!nbox || !(imesa->dirty & I810_UPLOAD_CLIPRECTS)) 

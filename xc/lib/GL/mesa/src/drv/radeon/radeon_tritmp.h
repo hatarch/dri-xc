@@ -20,7 +20,7 @@ static void TAG(triangle)( GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2 )
    GLfloat offset;
    GLfloat z[3];
    GLenum mode = GL_FILL;
-   GLuint facing;
+   GLuint facing, coloroffset;
 
 /*     fprintf(stderr, "%s %d %d %d\n", __FUNCTION__, e0, e1, e2 ); */
 
@@ -39,6 +39,7 @@ static void TAG(triangle)( GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2 )
       if (IND & (RADEON_TWOSIDE_BIT | RADEON_UNFILLED_BIT))
       {
 	 facing = ( cc < 0.0 ) ^ ctx->Polygon._FrontBit;
+	 coloroffset = (rmesa->vertsize == 4) ? 3 : 4;
 
 	 if (IND & RADEON_UNFILLED_BIT) {
 	    if (facing) {
@@ -61,17 +62,17 @@ static void TAG(triangle)( GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2 )
 	    GLubyte (*vbcolor)[4] = VB->ColorPtr[1]->data;
 	    ASSERT(VB->ColorPtr[1]->stride == 4*sizeof(GLubyte));
 
-	    RADEON_COLOR( v[0], vbcolor[e0] );
-	    RADEON_COLOR( v[1], vbcolor[e1] );
-	    RADEON_COLOR( v[2], vbcolor[e2] );
+	    RADEON_COLOR( v[0]->ui[coloroffset], vbcolor[e0] );
+	    RADEON_COLOR( v[1]->ui[coloroffset], vbcolor[e1] );
+	    RADEON_COLOR( v[2]->ui[coloroffset], vbcolor[e2] );
 
 	    if (VB->SecondaryColorPtr[1]) {
 	       GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[1]->data;
 	       ASSERT(VB->SecondaryColorPtr[1]->stride == 4*sizeof(GLubyte));
 
-	       RADEON_SPEC( v[0], vbspec[e0] );
-	       RADEON_SPEC( v[1], vbspec[e1] );
-	       RADEON_SPEC( v[2], vbspec[e2] );
+	       RADEON_SPEC( v[0]->ui[5], vbspec[e0] );
+	       RADEON_SPEC( v[1]->ui[5], vbspec[e1] );
+	       RADEON_SPEC( v[2]->ui[5], vbspec[e2] );
 	    }
 	 }
       }
@@ -136,17 +137,17 @@ static void TAG(triangle)( GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2 )
       GLubyte (*vbcolor)[4] = VB->ColorPtr[0]->data;
       ASSERT(VB->ColorPtr[0]->stride == 4*sizeof(GLubyte));
 
-      RADEON_COLOR( v[0], vbcolor[e0] );
-      RADEON_COLOR( v[1], vbcolor[e1] );
-      RADEON_COLOR( v[2], vbcolor[e2] );
+      RADEON_COLOR( v[0]->ui[coloroffset], vbcolor[e0] );
+      RADEON_COLOR( v[1]->ui[coloroffset], vbcolor[e1] );
+      RADEON_COLOR( v[2]->ui[coloroffset], vbcolor[e2] );
 	    
       if (VB->SecondaryColorPtr[0]) {
 	 GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[0]->data;
 	 ASSERT(VB->SecondaryColorPtr[0]->stride == 4*sizeof(GLubyte));
 
-	 RADEON_SPEC( v[0], vbspec[e0] );
-	 RADEON_SPEC( v[1], vbspec[e1] );
-	 RADEON_SPEC( v[2], vbspec[e2] );
+	 RADEON_SPEC( v[0]->ui[5], vbspec[e0] );
+	 RADEON_SPEC( v[1]->ui[5], vbspec[e1] );
+	 RADEON_SPEC( v[2]->ui[5], vbspec[e2] );
       }
    }
 }
@@ -161,7 +162,7 @@ static void TAG(quad)( GLcontext *ctx,
    GLfloat offset;
    GLfloat z[4];
    GLenum mode = GL_FILL;
-   GLuint facing;
+   GLuint facing, coloroffset;
 
    v[0] = (radeonVertex *)(radeonverts + (e0 << rmesa->vertex_stride_shift));
    v[1] = (radeonVertex *)(radeonverts + (e1 << rmesa->vertex_stride_shift));
@@ -179,6 +180,7 @@ static void TAG(quad)( GLcontext *ctx,
       if (IND & (RADEON_TWOSIDE_BIT | RADEON_UNFILLED_BIT))
       {
 	 facing = ( cc < 0.0 ) ^ ctx->Polygon._FrontBit;
+	 coloroffset = (rmesa->vertsize == 4) ? 3 : 4;
 
 	 if (IND & RADEON_UNFILLED_BIT) {
 	    if (facing) {
@@ -200,19 +202,19 @@ static void TAG(quad)( GLcontext *ctx,
 	 {
 	    GLubyte (*vbcolor)[4] = VB->ColorPtr[1]->data;
 
-	    RADEON_COLOR( v[0], vbcolor[e0] );
-	    RADEON_COLOR( v[1], vbcolor[e1] );
-	    RADEON_COLOR( v[2], vbcolor[e2] );
-	    RADEON_COLOR( v[3], vbcolor[e3] );
+	    RADEON_COLOR( v[0]->ui[coloroffset], vbcolor[e0] );
+	    RADEON_COLOR( v[1]->ui[coloroffset], vbcolor[e1] );
+	    RADEON_COLOR( v[2]->ui[coloroffset], vbcolor[e2] );
+	    RADEON_COLOR( v[3]->ui[coloroffset], vbcolor[e3] );
 
 	    if (VB->SecondaryColorPtr[facing]) {
 	       GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[1]->data;
 	       ASSERT(VB->SecondaryColorPtr[1]->stride == 4*sizeof(GLubyte));
 
-	       RADEON_SPEC( v[0], vbspec[e0] );
-	       RADEON_SPEC( v[1], vbspec[e1] );
-	       RADEON_SPEC( v[2], vbspec[e2] );
-	       RADEON_SPEC( v[3], vbspec[e3] );
+	       RADEON_SPEC( v[0]->ui[5], vbspec[e0] );
+	       RADEON_SPEC( v[1]->ui[5], vbspec[e1] );
+	       RADEON_SPEC( v[2]->ui[5], vbspec[e2] );
+	       RADEON_SPEC( v[3]->ui[5], vbspec[e3] );
 	    }
 	 }
       }
@@ -281,19 +283,19 @@ static void TAG(quad)( GLcontext *ctx,
    {
       GLubyte (*vbcolor)[4] = VB->ColorPtr[0]->data;
 
-      RADEON_COLOR( v[0], vbcolor[e0] );
-      RADEON_COLOR( v[1], vbcolor[e1] );
-      RADEON_COLOR( v[2], vbcolor[e2] );
-      RADEON_COLOR( v[3], vbcolor[e3] );
+      RADEON_COLOR( v[0]->ui[coloroffset], vbcolor[e0] );
+      RADEON_COLOR( v[1]->ui[coloroffset], vbcolor[e1] );
+      RADEON_COLOR( v[2]->ui[coloroffset], vbcolor[e2] );
+      RADEON_COLOR( v[3]->ui[coloroffset], vbcolor[e3] );
 
       if (VB->SecondaryColorPtr[facing]) {
 	 GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[0]->data;
 	 ASSERT(VB->SecondaryColorPtr[0]->stride == 4*sizeof(GLubyte));
 
-	 RADEON_SPEC( v[0], vbspec[e0] );
-	 RADEON_SPEC( v[1], vbspec[e1] );
-	 RADEON_SPEC( v[2], vbspec[e2] );
-	 RADEON_SPEC( v[3], vbspec[e3] );
+	 RADEON_SPEC( v[0]->ui[5], vbspec[e0] );
+	 RADEON_SPEC( v[1]->ui[5], vbspec[e1] );
+	 RADEON_SPEC( v[2]->ui[5], vbspec[e2] );
+	 RADEON_SPEC( v[3]->ui[5], vbspec[e3] );
       }
    }
 }

@@ -21,7 +21,7 @@ static __inline void TAG(triangle)( GLcontext *ctx,
    GLfloat offset;
    GLfloat z[3];
    GLenum mode = GL_FILL;
-   GLuint facing;
+   GLuint facing, coloroffset;
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
@@ -42,6 +42,7 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 	 /* Use opposite sign to software rasterizer as y is flipped:
 	  */
 	 facing = ( cc > 0.0 ) ^ ctx->Polygon._FrontBit;
+	 coloroffset = (imesa->vertsize == 4) ? 3 : 4;
 
 	 if (IND & I810_UNFILLED_BIT) {
 	    if (facing) {
@@ -64,9 +65,9 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 	    GLubyte (*vbcolor)[4] = VB->ColorPtr[1]->data;
 	    ASSERT(VB->ColorPtr[1]->stride == 4*sizeof(GLubyte));
 
-	    I810_COLOR( v[0], vbcolor[e0] );
-	    I810_COLOR( v[1], vbcolor[e1] );
-	    I810_COLOR( v[2], vbcolor[e2] );
+	    I810_COLOR( v[0]->ui[coloroffset], vbcolor[e0] );
+	    I810_COLOR( v[1]->ui[coloroffset], vbcolor[e1] );
+	    I810_COLOR( v[2]->ui[coloroffset], vbcolor[e2] );
 
 	    if (VB->SecondaryColorPtr[1]) {
 	       GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[1]->data;
@@ -139,9 +140,9 @@ static __inline void TAG(triangle)( GLcontext *ctx,
       GLubyte (*vbcolor)[4] = VB->ColorPtr[0]->data;
       ASSERT(VB->ColorPtr[0]->stride == 4*sizeof(GLubyte));
 
-      I810_COLOR( v[0], vbcolor[e0] );
-      I810_COLOR( v[1], vbcolor[e1] );
-      I810_COLOR( v[2], vbcolor[e2] );
+      I810_COLOR( v[0]->ui[coloroffset], vbcolor[e0] );
+      I810_COLOR( v[1]->ui[coloroffset], vbcolor[e1] );
+      I810_COLOR( v[2]->ui[coloroffset], vbcolor[e2] );
 	    
       if (VB->SecondaryColorPtr[0]) {
 	 GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[0]->data;
@@ -154,7 +155,7 @@ static __inline void TAG(triangle)( GLcontext *ctx,
    }
 }
 
-#if 0
+#if 1
 static __inline void TAG(quad)( GLcontext *ctx,
 				GLuint e0, GLuint e1, GLuint e2, GLuint e3 )
 {
@@ -165,7 +166,7 @@ static __inline void TAG(quad)( GLcontext *ctx,
    GLfloat offset;
    GLfloat z[4];
    GLenum mode = GL_FILL;
-   GLuint facing;
+   GLuint facing, coloroffset;
 
    v[0] = (i810Vertex *)(i810verts + (e0 << imesa->vertex_stride_shift));
    v[1] = (i810Vertex *)(i810verts + (e1 << imesa->vertex_stride_shift));
@@ -183,6 +184,7 @@ static __inline void TAG(quad)( GLcontext *ctx,
       if (IND & (I810_TWOSIDE_BIT | I810_UNFILLED_BIT))
       {
 	 facing = ( cc > 0.0 ) ^ ctx->Polygon._FrontBit;
+	 coloroffset = (imesa->vertsize == 4) ? 3 : 4;
 
 	 if (IND & I810_UNFILLED_BIT) {
 	    if (facing) {
@@ -204,10 +206,10 @@ static __inline void TAG(quad)( GLcontext *ctx,
 	 {
 	    GLubyte (*vbcolor)[4] = VB->ColorPtr[1]->data;
 
-	    I810_COLOR( v[0], vbcolor[e0] );
-	    I810_COLOR( v[1], vbcolor[e1] );
-	    I810_COLOR( v[2], vbcolor[e2] );
-	    I810_COLOR( v[3], vbcolor[e3] );
+	    I810_COLOR( v[0]->ui[coloroffset], vbcolor[e0] );
+	    I810_COLOR( v[1]->ui[coloroffset], vbcolor[e1] );
+	    I810_COLOR( v[2]->ui[coloroffset], vbcolor[e2] );
+	    I810_COLOR( v[3]->ui[coloroffset], vbcolor[e3] );
 
 	    if (VB->SecondaryColorPtr[facing]) {
 	       GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[1]->data;
@@ -285,10 +287,10 @@ static __inline void TAG(quad)( GLcontext *ctx,
    {
       GLubyte (*vbcolor)[4] = VB->ColorPtr[0]->data;
 
-      I810_COLOR( v[0], vbcolor[e0] );
-      I810_COLOR( v[1], vbcolor[e1] );
-      I810_COLOR( v[2], vbcolor[e2] );
-      I810_COLOR( v[3], vbcolor[e3] );
+      I810_COLOR( v[0]->ui[coloroffset], vbcolor[e0] );
+      I810_COLOR( v[1]->ui[coloroffset], vbcolor[e1] );
+      I810_COLOR( v[2]->ui[coloroffset], vbcolor[e2] );
+      I810_COLOR( v[3]->ui[coloroffset], vbcolor[e3] );
 
       if (VB->SecondaryColorPtr[facing]) {
 	 GLubyte (*vbspec)[4] = VB->SecondaryColorPtr[0]->data;

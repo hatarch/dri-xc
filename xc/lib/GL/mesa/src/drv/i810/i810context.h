@@ -93,7 +93,7 @@ typedef struct {
 } i810_tiny_vertex;
 
 
-/* Unfortunately only have assembly for 16-stride vertices.
+/* The size of this union is no longer relevant:
  */
 typedef union 
 {
@@ -101,6 +101,7 @@ typedef union
    i810_tiny_vertex tv;
    float f[16];
    GLuint ui[16];
+   GLubyte ub4[16][4];
 } i810Vertex, *i810VertexPtr;
 
 
@@ -249,6 +250,7 @@ extern void i810EmitScissorValues( i810ContextPtr imesa, int box_nr, int emit );
 extern void i810EmitDrawingRectangle( i810ContextPtr imesa );
 extern void i810XMesaSetBackClipRects( i810ContextPtr imesa );
 extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
+extern void i810_print_vertex( GLcontext *ctx, const i810Vertex *v );
 
 
 #endif

@@ -52,26 +52,20 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* Used in radeontritmp.h
  */
 
-#define RADEON_COLOR( to, from )			\
-do {							\
-   *(GLuint *)(&to->v.color) = *(GLuint *)(from);	\
-} while (0)
-
-
 #define RADEON_SPEC(to, from) {			\
-   GLubyte *tmp = (GLubyte *)&(to->v.specular);	\
+   GLubyte *tmp = (GLubyte *)&(to);		\
    tmp[0] = from[0];				\
    tmp[1] = from[1];				\
    tmp[2] = from[2];				\
 }
 
-#define RADEON_COPY_COLOR( to, from )		\
+#define RADEON_COLOR( to, from )		\
 do {						\
    *(GLuint *)&(to) = *(GLuint *)&(from);	\
 } while (0)
 
 
-static void 
+void 
 radeon_print_vertex( GLcontext *ctx, const radeonVertex *v )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
@@ -195,20 +189,24 @@ static void radeon_unfilled_tri( GLcontext *ctx,
    radeonVertex *v2 = (radeonVertex *)(radeonverts + (e2 << shift));
    GLuint c[2];
    GLuint s[2];
+   GLuint coloroffset = 0;
 
 /*     fprintf(stderr, "%s %s %d %d %d (vertsize %d)\n", __FUNCTION__,  */
 /*  	   gl_lookup_enum_by_nr(mode), e0, e1, e2, rmesa->vertsize); */
 
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      RADEON_COPY_COLOR(c[0], v0->v.color);
-      RADEON_COPY_COLOR(c[1], v1->v.color);
-      RADEON_COPY_COLOR(s[0], v0->v.specular);
-      RADEON_COPY_COLOR(s[1], v1->v.specular);
-
-      RADEON_COPY_COLOR(v0->v.color, v2->v.color);
-      RADEON_COPY_COLOR(v1->v.color, v2->v.color);
-      RADEON_COPY_COLOR(v0->v.specular, v2->v.specular);
-      RADEON_COPY_COLOR(v1->v.specular, v2->v.specular);
+      coloroffset = (rmesa->vertsize == 4) ? 3 : 4;
+      RADEON_COLOR(c[0], v0->ui[coloroffset]);
+      RADEON_COLOR(c[1], v1->ui[coloroffset]);
+      RADEON_COLOR(v0->ui[coloroffset], v2->ui[coloroffset]);
+      RADEON_COLOR(v1->ui[coloroffset], v2->ui[coloroffset]);
+      
+      if (coloroffset == 4) {
+	 RADEON_COLOR(s[0], v0->v.specular);
+	 RADEON_COLOR(s[1], v1->v.specular);
+	 RADEON_COLOR(v0->v.specular, v2->v.specular);
+	 RADEON_COLOR(v1->v.specular, v2->v.specular);
+      }
    }
 
    if (mode == GL_POINT) {
@@ -237,10 +235,12 @@ static void radeon_unfilled_tri( GLcontext *ctx,
    }
 
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      RADEON_COPY_COLOR(v0->v.color, c[0]);
-      RADEON_COPY_COLOR(v1->v.color, c[1]);
-      RADEON_COPY_COLOR(v0->v.specular, s[0]);
-      RADEON_COPY_COLOR(v1->v.specular, s[1]);
+      RADEON_COLOR(v0->ui[coloroffset], c[0]);
+      RADEON_COLOR(v1->ui[coloroffset], c[1]);
+      if (coloroffset == 4) {
+	 RADEON_COLOR(v0->v.specular, s[0]);
+	 RADEON_COLOR(v1->v.specular, s[1]);
+      }
    }
 }
 
@@ -261,21 +261,26 @@ static void radeon_unfilled_quad( GLcontext *ctx,
    radeonVertex *v3 = (radeonVertex *)(radeonverts + (e3 << shift));
    GLuint c[3];
    GLuint s[3];
+   GLuint coloroffset = 0;
 
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      RADEON_COPY_COLOR(c[0], v0->v.color);
-      RADEON_COPY_COLOR(c[1], v1->v.color);
-      RADEON_COPY_COLOR(c[2], v2->v.color);
-      RADEON_COPY_COLOR(s[0], v0->v.specular);
-      RADEON_COPY_COLOR(s[1], v1->v.specular);
-      RADEON_COPY_COLOR(s[2], v2->v.specular);
+      coloroffset = (rmesa->vertsize == 4) ? 3 : 4;
 
-      RADEON_COPY_COLOR(v0->v.color, v3->v.color);
-      RADEON_COPY_COLOR(v1->v.color, v3->v.color);
-      RADEON_COPY_COLOR(v2->v.color, v3->v.color);
-      RADEON_COPY_COLOR(v0->v.specular, v3->v.specular);
-      RADEON_COPY_COLOR(v1->v.specular, v3->v.specular);
-      RADEON_COPY_COLOR(v2->v.specular, v3->v.specular);
+      RADEON_COLOR(c[0], v0->ui[coloroffset]);
+      RADEON_COLOR(c[1], v1->ui[coloroffset]);
+      RADEON_COLOR(c[2], v2->ui[coloroffset]);
+      RADEON_COLOR(v0->ui[coloroffset], v3->ui[coloroffset]);
+      RADEON_COLOR(v1->ui[coloroffset], v3->ui[coloroffset]);
+      RADEON_COLOR(v2->ui[coloroffset], v3->ui[coloroffset]);
+
+      if (coloroffset == 4) {
+	 RADEON_COLOR(s[0], v0->v.specular);
+	 RADEON_COLOR(s[1], v1->v.specular);
+	 RADEON_COLOR(s[2], v2->v.specular);
+	 RADEON_COLOR(v0->v.specular, v3->v.specular);
+	 RADEON_COLOR(v1->v.specular, v3->v.specular);
+	 RADEON_COLOR(v2->v.specular, v3->v.specular);
+      }
    }
 
    if (mode == GL_POINT) {
@@ -298,12 +303,14 @@ static void radeon_unfilled_quad( GLcontext *ctx,
    }
 
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      RADEON_COPY_COLOR(v0->v.color, c[0]);
-      RADEON_COPY_COLOR(v1->v.color, c[1]);
-      RADEON_COPY_COLOR(v2->v.color, c[2]);
-      RADEON_COPY_COLOR(v0->v.specular, s[0]);
-      RADEON_COPY_COLOR(v1->v.specular, s[1]);
-      RADEON_COPY_COLOR(v2->v.specular, s[2]);
+      RADEON_COLOR(v0->ui[coloroffset], c[0]);
+      RADEON_COLOR(v1->ui[coloroffset], c[1]);
+      RADEON_COLOR(v2->ui[coloroffset], c[2]);
+      if (coloroffset == 4) {
+	 RADEON_COLOR(v0->v.specular, s[0]);
+	 RADEON_COLOR(v1->v.specular, s[1]);
+	 RADEON_COLOR(v2->v.specular, s[2]);
+      }
    }
 }
 
@@ -498,7 +505,7 @@ radeon_fallback_point( radeonContextPtr rmesa,
 
 
 /* Accelerate vertex buffer rendering when renderindex == 0 and there
- * is no clipping.  The radeon render stage takes this a lot further.
+ * is no clipping.  The radeon render stage (will) take this a lot further.
  */
 
 
@@ -516,16 +523,15 @@ radeon_fallback_point( radeonContextPtr rmesa,
 #define RENDER_TRI( v0, v1, v2 )  \
    radeon_draw_triangle( rmesa, VERT(v0), VERT(v1), VERT(v2) )
 
-#define RENDER_QUAD( v0, v1, v2, v3 )			\
-   radeon_draw_triangle( rmesa, VERT(v0), VERT(v1), VERT(v3) );	\
-   radeon_draw_triangle( rmesa, VERT(v1), VERT(v2), VERT(v3) )
+#define RENDER_QUAD( v0, v1, v2, v3 ) \
+   radeon_draw_quad( rmesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
 
 #define INIT(x) radeonRenderPrimitive( ctx, x )
 
 #define LOCAL_VARS						\
-    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
+    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);		\
     GLubyte *vertptr = (GLubyte *)rmesa->verts;			\
-    const GLuint vertshift = rmesa->vertex_stride_shift;       	\
+    const GLuint vertshift = rmesa->vertex_stride_shift;	\
     const GLuint * const elt = TNL_CONTEXT(ctx)->vb.Elts;	\
     (void) elt;
 
@@ -567,21 +573,19 @@ void radeonChooseRenderState(GLcontext *ctx)
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
     
+   rmesa->draw_point = radeon_draw_point;
+   rmesa->draw_line = radeon_draw_line;
+   rmesa->draw_tri = radeon_draw_triangle;
+
    if (flags & ANY_RASTER_FLAGS) {
       if (flags & DD_TRI_LIGHT_TWOSIDE)       index |= RADEON_TWOSIDE_BIT;
       if (flags & DD_TRI_OFFSET)	      index |= RADEON_OFFSET_BIT;
       if (flags & DD_TRI_UNFILLED)	      index |= RADEON_UNFILLED_BIT;
    }
 
-   rmesa->draw_point = radeon_draw_point;
-   rmesa->draw_line = radeon_draw_line;
-   rmesa->draw_tri = radeon_draw_triangle;
-
    /* Hook in fallbacks for specific primitives.
     */
-   if (flags & (POINT_FALLBACK|
-		LINE_FALLBACK|
-		TRI_FALLBACK))
+   if (flags & (POINT_FALLBACK| LINE_FALLBACK| TRI_FALLBACK))
    {
       if (flags & POINT_FALLBACK) 
 	 rmesa->draw_point = radeon_fallback_point;
@@ -599,15 +603,14 @@ void radeonChooseRenderState(GLcontext *ctx)
    ctx->Driver.LineFunc = rast_tab[index].line;
    ctx->Driver.TriangleFunc = rast_tab[index].triangle;
    ctx->Driver.QuadFunc = rast_tab[index].quad;
-   
    rmesa->RenderIndex = index;
- 
-   if (rmesa->RenderIndex == 0) {
-      ctx->Driver.RenderTabVerts = radeon_render_tab_verts;
-      ctx->Driver.RenderTabElts = radeon_render_tab_elts;
-   } else {
+
+   if (index != 0) {
       ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
       ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+   } else {
+      ctx->Driver.RenderTabVerts = radeon_render_tab_verts;
+      ctx->Driver.RenderTabElts = radeon_render_tab_elts;
    }
 }
 

@@ -43,7 +43,7 @@
 /* Used in i810tritmp.h
  */
 #define I810_COLOR(to, from) {			\
-   GLubyte *tmp = (GLubyte *)&(to->v.color);	\
+   GLubyte *tmp = (GLubyte *)&(to);		\
    tmp[0] = from[2];				\
    tmp[1] = from[1];				\
    tmp[2] = from[0];				\
@@ -61,8 +61,7 @@
 
 
 
-static void 
-i810_print_vertex( GLcontext *ctx, const i810Vertex *v )
+void i810_print_vertex( GLcontext *ctx, const i810Vertex *v )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
 
@@ -195,21 +194,24 @@ static void i810_unfilled_tri( GLcontext *ctx,
    i810Vertex *v2 = (i810Vertex *)(i810verts + (e2 << shift));
    GLuint c[2];
    GLuint s[2];
+   GLuint coloroffset = 0;
 
 /*     fprintf(stderr, "%s %s %d %d %d (vertsize %d)\n", __FUNCTION__,  */
 /*  	   gl_lookup_enum_by_nr(mode), e0, e1, e2, imesa->vertsize); */
 
-
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      I810_COPY_COLOR(c[0], v0->v.color);
-      I810_COPY_COLOR(c[1], v1->v.color);
-      I810_COPY_COLOR(s[0], v0->v.specular);
-      I810_COPY_COLOR(s[1], v1->v.specular);
+      coloroffset = (imesa->vertsize == 4) ? 3 : 4;
+      I810_COPY_COLOR(c[0], v0->ui[coloroffset]);
+      I810_COPY_COLOR(c[1], v1->ui[coloroffset]);
+      I810_COPY_COLOR(v0->ui[coloroffset], v2->ui[coloroffset]);
+      I810_COPY_COLOR(v1->ui[coloroffset], v2->ui[coloroffset]);
 
-      I810_COPY_COLOR(v0->v.color, v2->v.color);
-      I810_COPY_COLOR(v1->v.color, v2->v.color);
-      I810_COPY_COLOR(v0->v.specular, v2->v.specular);
-      I810_COPY_COLOR(v1->v.specular, v2->v.specular);
+      if (coloroffset == 4) {
+	 I810_COPY_COLOR(s[0], v0->v.specular);
+	 I810_COPY_COLOR(s[1], v1->v.specular);
+	 I810_COPY_COLOR(v0->v.specular, v2->v.specular);
+	 I810_COPY_COLOR(v1->v.specular, v2->v.specular);
+      }
    }
 
    if (mode == GL_POINT) {
@@ -234,10 +236,12 @@ static void i810_unfilled_tri( GLcontext *ctx,
    }
 
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      I810_COPY_COLOR(v0->v.color, c[0]);
-      I810_COPY_COLOR(v1->v.color, c[1]);
-      I810_COPY_COLOR(v0->v.specular, s[0]);
-      I810_COPY_COLOR(v1->v.specular, s[1]);
+      I810_COPY_COLOR(v0->ui[coloroffset], c[0]);
+      I810_COPY_COLOR(v1->ui[coloroffset], c[1]);
+      if (coloroffset == 4) {
+	 I810_COPY_COLOR(v0->v.specular, s[0]);
+	 I810_COPY_COLOR(v1->v.specular, s[1]);
+      }
    }
 }
 
@@ -258,21 +262,26 @@ static void i810_unfilled_quad( GLcontext *ctx,
    i810Vertex *v3 = (i810Vertex *)(i810verts + (e3 << shift));
    GLuint c[3];
    GLuint s[3];
+   GLuint coloroffset = 0;
 
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      I810_COPY_COLOR(c[0], v0->v.color);
-      I810_COPY_COLOR(c[1], v1->v.color);
-      I810_COPY_COLOR(c[2], v2->v.color);
-      I810_COPY_COLOR(s[0], v0->v.specular);
-      I810_COPY_COLOR(s[1], v1->v.specular);
-      I810_COPY_COLOR(s[2], v2->v.specular);
+      coloroffset = (imesa->vertsize == 4) ? 3 : 4;
 
-      I810_COPY_COLOR(v0->v.color, v3->v.color);
-      I810_COPY_COLOR(v1->v.color, v3->v.color);
-      I810_COPY_COLOR(v2->v.color, v3->v.color);
-      I810_COPY_COLOR(v0->v.specular, v3->v.specular);
-      I810_COPY_COLOR(v1->v.specular, v3->v.specular);
-      I810_COPY_COLOR(v2->v.specular, v3->v.specular);
+      I810_COPY_COLOR(c[0], v0->ui[coloroffset]);
+      I810_COPY_COLOR(c[1], v1->ui[coloroffset]);
+      I810_COPY_COLOR(c[2], v2->ui[coloroffset]);
+      I810_COPY_COLOR(v0->ui[coloroffset], v3->ui[coloroffset]);
+      I810_COPY_COLOR(v1->ui[coloroffset], v3->ui[coloroffset]);
+      I810_COPY_COLOR(v2->ui[coloroffset], v3->ui[coloroffset]);
+      
+      if (coloroffset == 4) {
+	 I810_COPY_COLOR(s[0], v0->v.specular);
+	 I810_COPY_COLOR(s[1], v1->v.specular);
+	 I810_COPY_COLOR(s[2], v2->v.specular);
+	 I810_COPY_COLOR(v0->v.specular, v3->v.specular);
+	 I810_COPY_COLOR(v1->v.specular, v3->v.specular);
+	 I810_COPY_COLOR(v2->v.specular, v3->v.specular);
+      }
    }
 
    if (mode == GL_POINT) {
@@ -295,12 +304,14 @@ static void i810_unfilled_quad( GLcontext *ctx,
    }
 
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      I810_COPY_COLOR(v0->v.color, c[0]);
-      I810_COPY_COLOR(v1->v.color, c[1]);
-      I810_COPY_COLOR(v2->v.color, c[2]);
-      I810_COPY_COLOR(v0->v.specular, s[0]);
-      I810_COPY_COLOR(v1->v.specular, s[1]);
-      I810_COPY_COLOR(v2->v.specular, s[2]);
+      I810_COPY_COLOR(v0->ui[coloroffset], c[0]);
+      I810_COPY_COLOR(v1->ui[coloroffset], c[1]);
+      I810_COPY_COLOR(v2->ui[coloroffset], c[2]);
+      if (coloroffset == 4) {
+	 I810_COPY_COLOR(v0->v.specular, s[0]);
+	 I810_COPY_COLOR(v1->v.specular, s[1]);
+	 I810_COPY_COLOR(v2->v.specular, s[2]);
+      }
    }
 }
 

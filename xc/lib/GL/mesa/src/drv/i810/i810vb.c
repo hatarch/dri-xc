@@ -28,6 +28,8 @@
 #include "mtypes.h"
 #include "mem.h"
 #include "macros.h"
+#include "colormac.h"
+#include "mmath.h"
 
 #include "swrast_setup/swrast_setup.h"
 
@@ -35,24 +37,63 @@
 #include "i810vb.h"
 #include "i810ioctl.h"
 
+/* Can do better with integer math:
+ */
+#define INTERP_UB( t, dstub, outub, inub )	\
+do {						\
+      GLfloat inf = CHAN_TO_FLOAT( inub );	\
+      GLfloat outf = CHAN_TO_FLOAT( outub );	\
+      GLfloat dstf = LINTERP( t, inf, outf );	\
+      UNCLAMPED_FLOAT_TO_CHAN( dstub, dstf );	\
+} while (0)
+
+#define INTERP_F( t, dstf, outf, inf ) dstf = LINTERP( t, inf, outf )
 
 
 
-#define IND (I810_WIN_BIT|I810_TEX0_BIT)
-#define TAG(x) x##_wt0
-#include "i810vbtmp.h"
+typedef void (*emit_func)( GLcontext *, GLuint, GLuint, void *, GLuint );
 
-#define IND (I810_WIN_BIT|I810_TEX0_BIT|I810_TEX1_BIT)
-#define TAG(x) x##_wt0t1
-#include "i810vbtmp.h"
+static struct {
+   emit_func	        emit;
+   interp_func		interp;
+   copy_pv_func	        copy_pv;
+   GLuint               vertsize;
+   GLuint               vertex_stride_shift;
+   GLuint               vc_format;
+} setup_tab[I810_MAX_SETUP];
 
-#define IND (I810_WIN_BIT|I810_FOG_BIT|I810_TEX0_BIT)
-#define TAG(x) x##_wft0
-#include "i810vbtmp.h"
 
-#define IND (I810_WIN_BIT|I810_FOG_BIT|I810_TEX0_BIT|I810_TEX1_BIT)
-#define TAG(x) x##_wft0t1
-#include "i810vbtmp.h"
+static void copy_pv_rgba4_spec5( GLcontext *ctx, GLuint edst, GLuint esrc )
+{
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   GLubyte *i810verts = (GLubyte *)imesa->verts;
+   GLuint shift = imesa->vertex_stride_shift;
+   i810Vertex *dst = (i810Vertex *)(i810verts + (edst << shift));
+   i810Vertex *src = (i810Vertex *)(i810verts + (esrc << shift));
+   dst->ui[4] = src->ui[4];
+   dst->ui[5] = src->ui[5];
+}
+
+static void copy_pv_rgba4( GLcontext *ctx, GLuint edst, GLuint esrc )
+{
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   GLubyte *i810verts = (GLubyte *)imesa->verts;
+   GLuint shift = imesa->vertex_stride_shift;
+   i810Vertex *dst = (i810Vertex *)(i810verts + (edst << shift));
+   i810Vertex *src = (i810Vertex *)(i810verts + (esrc << shift));
+   dst->ui[4] = src->ui[4];
+}
+
+static void copy_pv_rgba3( GLcontext *ctx, GLuint edst, GLuint esrc )
+{
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   GLubyte *i810verts = (GLubyte *)imesa->verts;
+   GLuint shift = imesa->vertex_stride_shift;
+   i810Vertex *dst = (i810Vertex *)(i810verts + (edst << shift));
+   i810Vertex *src = (i810Vertex *)(i810verts + (esrc << shift));
+   dst->ui[3] = src->ui[3];
+}
+
 
 #define IND (I810_WIN_BIT|I810_RGBA_BIT)
 #define TAG(x) x##_wg
@@ -171,62 +212,39 @@
 #include "i810vbtmp.h"
 
 
-static void build_pverts_invalid( GLcontext *ctx, GLuint start, GLuint end,
-				  void *dest, GLuint stride )
-{
-  fprintf(stderr, "i810RasterSetup(): invalid setup function\n");
-  (void) (ctx && start && end && dest && stride);
-}
-
-static void (*setup_tab[I810_MAX_SETUP])( GLcontext *, 
-					  GLuint, GLuint,
-					  void *, GLuint );
-
 static void init_setup_tab( void )
 {
-   int i;
-
-   for (i = 0 ; i < Elements(setup_tab) ; i++)
-      setup_tab[i] = build_pverts_invalid;
-   
-   /* Functions to build vert's from scratch */
-   setup_tab[I810_WIN_BIT|I810_TEX0_BIT] = build_pverts_wt0;
-   setup_tab[I810_WIN_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_wt0t1;
-   setup_tab[I810_WIN_BIT|I810_FOG_BIT|I810_TEX0_BIT] = build_pverts_wft0;
-   setup_tab[I810_WIN_BIT|I810_FOG_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_wft0t1;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT] = build_pverts_wg;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_SPEC_BIT] = build_pverts_wgs;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_TEX0_BIT] = build_pverts_wgt0;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_wgt0t1;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT] = build_pverts_wgst0;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_wgst0t1;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT] = build_pverts_wgf;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT] = build_pverts_wgfs;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT] = build_pverts_wgft0;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_wgft0t1;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT] = build_pverts_wgfst0;
-   setup_tab[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_wgfst0t1;
-
-   /* Repair functions */
-   setup_tab[I810_TEX0_BIT] = build_pverts_t0;
-   setup_tab[I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_t0t1;
-   setup_tab[I810_FOG_BIT] = build_pverts_f;
-   setup_tab[I810_FOG_BIT|I810_TEX0_BIT] = build_pverts_ft0;
-   setup_tab[I810_FOG_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_ft0t1;
-   setup_tab[I810_RGBA_BIT] = build_pverts_g;
-   setup_tab[I810_RGBA_BIT|I810_SPEC_BIT] = build_pverts_gs;
-   setup_tab[I810_RGBA_BIT|I810_TEX0_BIT] = build_pverts_gt0;
-   setup_tab[I810_RGBA_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_gt0t1;
-   setup_tab[I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT] = build_pverts_gst0;
-   setup_tab[I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_gst0t1;
-   setup_tab[I810_RGBA_BIT|I810_FOG_BIT] = build_pverts_gf;
-   setup_tab[I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT] = build_pverts_gfs;
-   setup_tab[I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT] = build_pverts_gft0;
-   setup_tab[I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_gft0t1;
-   setup_tab[I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT] = build_pverts_gfst0;
-   setup_tab[I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = build_pverts_gfst0t1;
-
+   init_wg();
+   init_wgs();
+   init_wgt0();
+   init_wgt0t1();
+   init_wgst0();
+   init_wgst0t1();
+   init_wgf();
+   init_wgfs();
+   init_wgft0();
+   init_wgft0t1();
+   init_wgfst0();
+   init_wgfst0t1();
+   init_t0();
+   init_t0t1();
+   init_f();
+   init_ft0();
+   init_ft0t1();
+   init_g();
+   init_gs();
+   init_gt0();
+   init_gt0t1();
+   init_gst0();
+   init_gst0t1();
+   init_gf();
+   init_gfs();
+   init_gft0();
+   init_gft0t1();
+   init_gfst0();
+   init_gfst0t1();
 }
+
 
 
 void i810PrintSetupFlags(char *msg, GLuint flags )
@@ -252,7 +270,7 @@ static void i810BuildProjVerts( GLcontext *ctx, GLuint start, GLuint count,
    GLuint stride = 1<<imesa->vertex_stride_shift;
 
    if (newinputs & VERT_CLIP) {
-      setup_tab[imesa->setupindex]( ctx, start, count, v, stride );   
+      setup_tab[imesa->setupindex].emit( ctx, start, count, v, stride );   
    } else {
       GLuint ind = ~imesa->setupdone;
 
@@ -272,138 +290,57 @@ static void i810BuildProjVerts( GLcontext *ctx, GLuint start, GLuint count,
 	 ind |= I810_FOG_BIT;
 
       ind &= imesa->setupindex;
+
       if (ind) {
-	 setup_tab[ind]( ctx, start, count, v, stride );   
+	 setup_tab[ind].emit( ctx, start, count, v, stride );   
       }
    }
 
    imesa->setupdone = imesa->setupindex;
 }
 
-
-static void build_tiny_pverts( GLcontext *ctx, GLuint start, GLuint end,
-			       void *dest )
+static void i810PVNoop( GLcontext *ctx )
 {
-   i810ContextPtr imesa = I810_CONTEXT( ctx );
-   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   GLubyte (*col)[4] = VB->ColorPtr[0]->data;
-   GLuint col_stride = VB->ColorPtr[0]->stride;
-   GLfloat (*proj)[4] = VB->ProjectedClipPtr->data; 
-   GLuint proj_stride = VB->ProjectedClipPtr->stride;
-   GLfloat *s = imesa->ViewportMatrix.m;
-   GLfloat *v = (GLfloat *)dest;
-   int i;
-
-   if (VB->ClipOrMask == 0) {
-      if (start) {
-	 proj = (GLfloat (*)[4])((GLubyte *)proj +  proj_stride * start);
-	 STRIDE_4UB(col, col_stride * start);
-      }
-      
-      for (i=start; i < end; i++, v+=4) {
-	 v[0]   = s[0]  * proj[0][0] + s[12];	
-	 v[1]   = s[5]  * proj[0][1] + s[13];	
-	 v[2]   = s[10] * proj[0][2] + s[14];	
-	 proj =  (GLfloat (*)[4])((GLubyte *)proj +  proj_stride);
-	 {
-	    GLubyte *b = (GLubyte *)&v[3];
-	    b[0] = col[0][2];
-	    b[1] = col[0][1];
-	    b[2] = col[0][0];
-	    b[3] = col[0][3];
-	 }
-	 STRIDE_4UB(col, col_stride);
-      }
-   }
-   else {
-      for (i=start; i < end; i++, v+=4) {
-	 if (VB->ClipMask[i] == 0) {
-	    v[0]   = s[0]  * proj[i][0] + s[12];	
-	    v[1]   = s[5]  * proj[i][1] + s[13];	
-	    v[2]   = s[10] * proj[i][2] + s[14];	
-	    {
-	       GLubyte *b = (GLubyte *)&v[3];
-	       b[0] = col[i][2];
-	       b[1] = col[i][1];
-	       b[2] = col[i][0];
-	       b[3] = col[i][3];
-	    }
-	 }
-      }
-   }
+   (void) ctx;
 }
-
-
-static void i810BuildTinyProjVerts(GLcontext *ctx, GLuint start, GLuint count,
-				     GLuint newinputs )
-{
-   if (newinputs) {
-      i810ContextPtr imesa = I810_CONTEXT(ctx);
-      GLubyte *dest = ((GLubyte *)imesa->verts + (start<<4));
-      build_tiny_pverts( ctx, start, count, dest );
-   }
-}
-
 
 void i810ValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 				GLuint newinputs )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint ind = (I810_WIN_BIT | I810_RGBA_BIT);
-   GLuint vf = I810_VFMT_TINY;
-   GLuint vsize = 4;
-   GLuint vshift = 4;
 
-   /* Triangle func only works with fullsized vertices:
-    */
-   if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|
-			     DD_TRI_UNFILLED)) 
-   {
-      vf = I810_VFMT_NOTEX;
-      vsize = 6;
-      vshift = 5;
-   }
-
-   if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) {
+   if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) 
       ind |= I810_SPEC_BIT;
-      vf = I810_VFMT_NOTEX;
-      vsize = 6;
-      vshift = 5;
-   }
 
-   if (ctx->Fog.Enabled) {
+   if (ctx->Fog.Enabled) 
       ind |= I810_FOG_BIT;
-      vf = I810_VFMT_NOTEX;
-      vsize = 6;
-      vshift = 5;
+
+   if (ctx->Texture._ReallyEnabled & 0xf0) 
+      ind |= I810_TEX1_BIT|I810_TEX0_BIT;
+   else if (ctx->Texture._ReallyEnabled & 0xf) 
+      ind |= I810_TEX0_BIT;
+  
+   imesa->setupindex = ind;
+   ctx->Driver.BuildProjectedVertices = i810BuildProjVerts;
+
+   if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
+      ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+      ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      ctx->Driver.RenderProjectInterpVerts = _swsetup_RenderProjectInterpVerts;
+   } else {
+      ctx->Driver.RenderInterp = setup_tab[ind].interp;
+      ctx->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
+      ctx->Driver.RenderProjectInterpVerts = i810PVNoop;
    }
 
-   if (ctx->Texture._ReallyEnabled & 0xf0) {
-      ind |= I810_TEX1_BIT|I810_TEX0_BIT;
-      vf = I810_VFMT_T0T1;
-      vsize = 10;
-      vshift = 6;
-   }
-   else if (ctx->Texture._ReallyEnabled & 0xf) {
-      ind |= I810_TEX0_BIT;
-      vf = I810_VFMT_T0;
-      vsize = 8;
-      vshift = 5;
-   }
-  
-   if (vf != imesa->Setup[I810_CTXREG_VF]) {
+   if (setup_tab[ind].vc_format != imesa->Setup[I810_CTXREG_VF]) {
       FLUSH_BATCH(imesa);
       imesa->dirty |= I810_UPLOAD_CTX;
-      imesa->Setup[I810_CTXREG_VF] = vf;
-      imesa->vertsize = vsize;
-      imesa->vertex_stride_shift = vshift;
+      imesa->Setup[I810_CTXREG_VF] = setup_tab[ind].vc_format;
+      imesa->vertsize = setup_tab[ind].vertsize;
+      imesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
    }
-
-   imesa->setupindex = ind;
-   if (imesa->vertsize == 4)
-      ctx->Driver.BuildProjectedVertices = i810BuildTinyProjVerts;
-   else
-      ctx->Driver.BuildProjectedVertices = i810BuildProjVerts;
 
    if (count)
       ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
@@ -416,16 +353,9 @@ void i810_emit_contiguous_verts( GLcontext *ctx,
 				 GLuint count )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-
-   if (imesa->vertsize == 4) {
-      GLuint *dest = i810AllocDwordsInline( imesa, (count-start) * 4);
-      build_tiny_pverts( ctx, start, count, dest );
-   }
-   else {
-      GLuint vertsize = imesa->vertsize;
-      GLuint *dest = i810AllocDwordsInline( imesa, (count-start) * vertsize);
-      setup_tab[imesa->setupindex]( ctx, start, count, dest, vertsize * 4);
-   }
+   GLuint vertsize = imesa->vertsize;
+   GLuint *dest = i810AllocDwordsInline( imesa, (count-start) * vertsize);
+   setup_tab[imesa->setupindex].emit( ctx, start, count, dest, vertsize * 4);
 }
 				   
 

@@ -1,10 +1,10 @@
 
+#if (IND & (I810_TEX0_BIT|I810_SPEC_BIT|I810_FOG_BIT|I810_TEX1_BIT))
 
-
-static void TAG(build_pverts)( GLcontext *ctx,
-			       GLuint start, GLuint end,
-			       void *dest,
-			       GLuint stride )
+static void TAG(emit)( GLcontext *ctx,
+		       GLuint start, GLuint end,
+		       void *dest,
+		       GLuint stride )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
@@ -47,7 +47,7 @@ static void TAG(build_pverts)( GLcontext *ctx,
       fog_stride = VB->FogCoordPtr->stride;
    }
 
-   if (VB->ClipOrMask == 0) {
+   if (VB->importable_data) {
       if (start) {
 	 proj =  (GLfloat (*)[4])((GLubyte *)proj + start * proj_stride);
 	 if (IND & I810_TEX0_BIT)
@@ -64,10 +64,12 @@ static void TAG(build_pverts)( GLcontext *ctx,
 
       for (i=start; i < end; i++, v = (i810Vertex *)((GLubyte *)v + stride)) {
 	 if (IND & I810_WIN_BIT) {
-	    v->v.x   = s[0]  * proj[0][0] + s[12];	
-	    v->v.y   = s[5]  * proj[0][1] + s[13];	
-	    v->v.z   = s[10] * proj[0][2] + s[14];	
-	    v->v.oow = proj[0][3];	
+	    if (VB->ClipMask[i] == 0) {
+	       v->v.x   = s[0]  * proj[0][0] + s[12];	
+	       v->v.y   = s[5]  * proj[0][1] + s[13];	
+	       v->v.z   = s[10] * proj[0][2] + s[14];	
+	       v->v.oow = proj[0][3];	
+	    }
 	    proj =  (GLfloat (*)[4])((GLubyte *)proj +  proj_stride);
 	 }
 	 if (IND & I810_RGBA_BIT) {
@@ -101,42 +103,36 @@ static void TAG(build_pverts)( GLcontext *ctx,
    }
    else {
       for (i=start; i < end; i++, v = (i810Vertex *)((GLubyte *)v + stride)) {
-
-	 if (IND & I810_RGBA_BIT) ASSERT(col_stride == 4);
-	 if (IND & I810_SPEC_BIT) ASSERT(spec_stride == 4);
-	 if (IND & I810_FOG_BIT) ASSERT(spec_stride == 4);
-	 if (IND & I810_TEX0_BIT) ASSERT(tc0_stride == 16);
-	 if (IND & I810_TEX1_BIT) ASSERT(tc1_stride == 16);
-
-	 if (VB->ClipMask[i] == 0) {
-	    if (IND & I810_WIN_BIT) {
+	 if (IND & I810_WIN_BIT) {
+	    if (VB->ClipMask[i] == 0) {
 	       v->v.x   = s[0]  * proj[i][0] + s[12];	
 	       v->v.y   = s[5]  * proj[i][1] + s[13];	
 	       v->v.z   = s[10] * proj[i][2] + s[14];	
 	       v->v.oow = proj[i][3];	
 	    }
-	    if (IND & I810_RGBA_BIT) {
-	       v->v.color.blue  = col[i][2];
-	       v->v.color.green = col[i][1];
-	       v->v.color.red   = col[i][0];
-	       v->v.color.alpha = col[i][3];
-	    }
-	    if (IND & I810_SPEC_BIT) {
-	       v->v.specular.red   = spec[i][0];
-	       v->v.specular.green = spec[i][1];
-	       v->v.specular.blue  = spec[i][2];
-	    }
-	    if (IND & I810_FOG_BIT) {
-	       v->v.specular.alpha = fog[i] * 255.0;
-	    }
-	    if (IND & I810_TEX0_BIT) {
-	       v->v.tu0 = tc0[i][0];
-	       v->v.tv0 = tc0[i][1];
-	    }
-	    if (IND & I810_TEX1_BIT) {
-	       v->v.tu1 = tc1[i][0];
-	       v->v.tv1 = tc1[i][1];
-	    }
+	 }
+
+	 if (IND & I810_RGBA_BIT) {
+	    v->v.color.blue  = col[i][2];
+	    v->v.color.green = col[i][1];
+	    v->v.color.red   = col[i][0];
+	    v->v.color.alpha = col[i][3];
+	 }
+	 if (IND & I810_SPEC_BIT) {
+	    v->v.specular.red   = spec[i][0];
+	    v->v.specular.green = spec[i][1];
+	    v->v.specular.blue  = spec[i][2];
+	 }
+	 if (IND & I810_FOG_BIT) {
+	    v->v.specular.alpha = fog[i] * 255.0;
+	 }
+	 if (IND & I810_TEX0_BIT) {
+	    v->v.tu0 = tc0[i][0];
+	    v->v.tv0 = tc0[i][1];
+	 }
+	 if (IND & I810_TEX1_BIT) {
+	    v->v.tu1 = tc1[i][0];
+	    v->v.tv1 = tc1[i][1];
 	 }
       }
    }
@@ -159,6 +155,191 @@ static void TAG(build_pverts)( GLcontext *ctx,
    }
 }
 
+#else 
+#if (IND & I810_WIN_BIT)
+static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
+		       void *dest, GLuint stride )
+{
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLubyte (*col)[4] = VB->ColorPtr[0]->data;
+   GLuint col_stride = VB->ColorPtr[0]->stride;
+   GLfloat (*proj)[4] = VB->ProjectedClipPtr->data; 
+   GLuint proj_stride = VB->ProjectedClipPtr->stride;
+   GLfloat *s = imesa->ViewportMatrix.m;
+   GLfloat *v = (GLfloat *)dest;
+   int i;
+
+   if (VB->importable_data) {
+      if (start) {
+	 proj = (GLfloat (*)[4])((GLubyte *)proj +  proj_stride * start);
+	 STRIDE_4UB(col, col_stride * start);
+      }
+      
+      for (i=start; i < end; i++, v+=4) {
+	 if (VB->ClipMask[i] == 0) {
+	    v[0]   = s[0]  * proj[0][0] + s[12];	
+	    v[1]   = s[5]  * proj[0][1] + s[13];	
+	    v[2]   = s[10] * proj[0][2] + s[14];	
+	 }
+	 proj =  (GLfloat (*)[4])((GLubyte *)proj +  proj_stride);
+	 {
+	    GLubyte *b = (GLubyte *)&v[3];
+	    b[0] = col[0][2];
+	    b[1] = col[0][1];
+	    b[2] = col[0][0];
+	    b[3] = col[0][3];
+	    STRIDE_4UB(col, col_stride);
+	 }
+      }
+   }
+   else {
+      for (i=start; i < end; i++, v+=4) {
+	 if (VB->ClipMask[i] == 0) {
+	    v[0]   = s[0]  * proj[i][0] + s[12];	
+	    v[1]   = s[5]  * proj[i][1] + s[13];	
+	    v[2]   = s[10] * proj[i][2] + s[14];	
+	 }
+	 {
+	    GLubyte *b = (GLubyte *)&v[3];
+	    b[0] = col[i][2];
+	    b[1] = col[i][1];
+	    b[2] = col[i][0];
+	    b[3] = col[i][3];
+	 }
+      }
+   }
+}
+#else
+static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
+		       void *dest, GLuint stride )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLubyte (*col)[4] = VB->ColorPtr[0]->data;
+   GLuint col_stride = VB->ColorPtr[0]->stride;
+   GLfloat *v = (GLfloat *)dest;
+   int i;
+
+   ASSERT(IND == I810_RGBA_BIT);
+
+   if (start)
+      STRIDE_4UB(col, col_stride * start);
+
+   /* Need to figure out where color is:
+    */
+   if (imesa->setupindex == 0)
+      v += 3;			/* color in v[3] */
+   else
+      v += 4;			/* color in v[4] */
+
+   for (i=start; i < end; i++, v+=4) {
+      *(GLuint *)v = *(GLuint *)col;
+      STRIDE_4UB( col, col_stride );
+   }
+}
+
+#endif
+#endif
+
+#if (IND & I810_WIN_BIT) && (IND & I810_RGBA_BIT)
+static void TAG(interp)( GLcontext *ctx,
+			 GLfloat t, 
+			 GLuint edst, GLuint eout, GLuint ein,
+			 GLboolean force_boundary )
+{
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLubyte *i810verts = (GLubyte *)imesa->verts;
+   GLuint shift = imesa->vertex_stride_shift;
+   const GLfloat *dstclip = VB->ClipPtr->data[edst];
+   GLfloat *s = imesa->ViewportMatrix.m;
+   GLfloat oow = 1.0 / dstclip[3];
+
+   i810Vertex *dst = (i810Vertex *)(i810verts + (edst << shift));
+   i810Vertex *in  = (i810Vertex *)(i810verts + (eout << shift));
+   i810Vertex *out = (i810Vertex *)(i810verts + (ein << shift));
+
+   dst->f[0]   = s[0]  * oow * dstclip[0] + s[12];	
+   dst->f[1]   = s[5]  * oow * dstclip[1] + s[13];	
+   dst->f[2]   = s[10] * oow * dstclip[2] + s[14];	
+
+   if (IND & (I810_TEX1_BIT|I810_TEX0_BIT|I810_SPEC_BIT|I810_FOG_BIT)) {
+      dst->f[3] = oow;	
+   
+      INTERP_UB( t, dst->ub4[4][0], out->ub4[4][0], in->ub4[4][0] );
+      INTERP_UB( t, dst->ub4[4][1], out->ub4[4][1], in->ub4[4][1] );
+      INTERP_UB( t, dst->ub4[4][2], out->ub4[4][2], in->ub4[4][2] );
+      INTERP_UB( t, dst->ub4[4][3], out->ub4[4][3], in->ub4[4][3] );
+
+      if (IND & I810_SPEC_BIT) {
+	 INTERP_UB( t, dst->ub4[5][0], out->ub4[5][0], in->ub4[5][0] );
+	 INTERP_UB( t, dst->ub4[5][1], out->ub4[5][1], in->ub4[5][1] );
+	 INTERP_UB( t, dst->ub4[5][2], out->ub4[5][2], in->ub4[5][2] );
+      }
+      if (IND & I810_FOG_BIT) {
+	 INTERP_UB( t, dst->ub4[5][3], out->ub4[5][3], in->ub4[5][3] );
+      }
+      if (IND & I810_TEX0_BIT) {
+	 INTERP_F( t, dst->v.tu0, out->v.tu0, in->v.tu0 );
+	 INTERP_F( t, dst->v.tv0, out->v.tv0, in->v.tv0 );
+      }
+      if (IND & I810_TEX1_BIT) {
+	 INTERP_F( t, dst->v.tu1, out->v.tu1, in->v.tu1 );
+	 INTERP_F( t, dst->v.tv1, out->v.tv1, in->v.tv1 );
+      }
+   } else {
+      /* 4-dword vertex.  Color is in v[3] and there is no oow coordinate.
+       */
+      INTERP_UB( t, dst->ub4[3][0], out->ub4[3][0], in->ub4[3][0] );
+      INTERP_UB( t, dst->ub4[3][1], out->ub4[3][1], in->ub4[3][1] );
+      INTERP_UB( t, dst->ub4[3][2], out->ub4[3][2], in->ub4[3][2] );
+      INTERP_UB( t, dst->ub4[3][3], out->ub4[3][3], in->ub4[3][3] );
+   }
+}
+#endif
+
+
+static void TAG(init)( void )
+{
+   setup_tab[IND].emit = TAG(emit);
+   
+#if ((IND & I810_WIN_BIT) && (IND & I810_RGBA_BIT))
+   setup_tab[IND].interp = TAG(interp);
+   
+   if (IND & I810_SPEC_BIT)
+      setup_tab[IND].copy_pv = copy_pv_rgba4_spec5;
+   else if (IND & (I810_TEX1_BIT|I810_TEX0_BIT|I810_FOG_BIT))
+      setup_tab[IND].copy_pv = copy_pv_rgba4;
+   else
+      setup_tab[IND].copy_pv = copy_pv_rgba3;
+
+   setup_tab[IND].vc_format = I810_VFMT_TINY;
+   setup_tab[IND].vertsize = 4;
+   setup_tab[IND].vertex_stride_shift = 4; 
+   
+   if (IND & I810_SPEC_BIT) {
+      setup_tab[IND].vc_format = I810_VFMT_NOTEX;
+      setup_tab[IND].vertsize = 6;
+      setup_tab[IND].vertex_stride_shift = 5; 
+   }
+   if (IND & I810_FOG_BIT) {
+      setup_tab[IND].vc_format = I810_VFMT_NOTEX;
+      setup_tab[IND].vertsize = 6;
+      setup_tab[IND].vertex_stride_shift = 5;
+   }
+   if (IND & I810_TEX1_BIT) {
+      setup_tab[IND].vc_format = I810_VFMT_T0T1;
+      setup_tab[IND].vertsize = 10;
+      setup_tab[IND].vertex_stride_shift = 6; 
+   } 
+   else if (IND & I810_TEX0_BIT) {
+      setup_tab[IND].vc_format = I810_VFMT_T0;
+      setup_tab[IND].vertsize = 8;
+      setup_tab[IND].vertex_stride_shift = 5; 
+   }
+#endif
+}
 
 #undef IND
 #undef TAG

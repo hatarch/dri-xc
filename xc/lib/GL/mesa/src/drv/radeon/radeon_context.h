@@ -116,7 +116,9 @@ union radeon_vertex_t {
    radeon_tiny_vertex tv;
    GLfloat f[16];
    GLuint ui[16];
+   GLubyte ub4[16][4];
 };
+
 
 typedef union radeon_vertex_t radeonVertex;
 typedef union radeon_vertex_t *radeonVertexPtr;
@@ -236,13 +238,14 @@ struct radeon_context {
 
 #define RADEON_CONTEXT(ctx)		((radeonContextPtr)(ctx->DriverCtx))
 
-
 extern GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
 				      __DRIcontextPrivate *driContextPriv );
 extern void radeonDestroyContext( radeonContextPtr rmesa );
 extern radeonContextPtr radeonMakeCurrent( radeonContextPtr oldCtx,
 					   radeonContextPtr newCtx,
 					   __DRIdrawablePrivate *dPriv );
+
+extern void radeon_print_vertex( GLcontext *ctx, const radeonVertex *v );
 
 
 /* ================================================================

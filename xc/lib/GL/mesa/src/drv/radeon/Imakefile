@@ -182,6 +182,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../swrast_setup/ss_context.c \
 		../../swrast_setup/ss_triangle.c \
 		../../swrast_setup/ss_vb.c \
+		../../swrast_setup/ss_interp.c \
 		../../teximage.c \
 		../../texobj.c \
 		../../texstate.c \
@@ -305,6 +306,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../swrast_setup/ss_context.o \
 		../../swrast_setup/ss_triangle.o \
 		../../swrast_setup/ss_vb.o \
+		../../swrast_setup/ss_interp.o \
 		../../teximage.o \
 		../../texobj.o \
 		../../texstate.o \

@@ -1144,6 +1144,11 @@ static void radeonRenderStart( GLcontext *ctx )
 
       rmesa->NewGLState = 0;
    }
+
+   /* If using old interp, may need to import data, etc.
+    */
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderStart( ctx );
 }
 
 static void radeonRenderFinish( GLcontext *ctx )
@@ -1158,8 +1163,8 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint oldfallback = rmesa->Fallback;
 
-   fprintf(stderr, "radeonFallback %x %s oldmask %x\n",
-	   bit, mode ? "on" : "off", oldfallback);
+/*     fprintf(stderr, "radeonFallback %x %s oldmask %x\n", */
+/*  	   bit, mode ? "on" : "off", oldfallback); */
 
    if (mode) {
       rmesa->Fallback |= bit;
@@ -1174,6 +1179,10 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 ctx->Driver.RenderStart = _swsetup_RenderStart;
 	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
 	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 ctx->Driver.RenderProjectInterpVerts = 
+	    _swsetup_RenderProjectInterpVerts;
 	 _tnl_need_projected_coords( ctx, GL_TRUE );
 	 rmesa->RenderIndex = RADEON_FALLBACK_BIT;
       }
@@ -1420,6 +1429,9 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.RenderFinish		= radeonRenderFinish;
    ctx->Driver.BuildProjectedVertices	= radeonValidateBuildProjVerts;
    ctx->Driver.MultipassFunc		= NULL;
+   ctx->Driver.RenderInterp             = _swsetup_RenderInterp;
+   ctx->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
+   ctx->Driver.RenderProjectInterpVerts = _swsetup_RenderProjectInterpVerts;
 
    ctx->Driver.AlphaFunc		= radeonAlphaFunc;
    ctx->Driver.BlendEquation		= radeonBlendEquation;

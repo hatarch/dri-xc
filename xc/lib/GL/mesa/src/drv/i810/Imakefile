@@ -293,6 +293,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../swrast_setup/ss_context.o \
 		../../swrast_setup/ss_triangle.o \
 		../../swrast_setup/ss_vb.o \
+		../../swrast_setup/ss_interp.o \
 		../../teximage.o \
 		../../texobj.o \
 		../../texstate.o \

@@ -1,0 +1,147 @@
+XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes Exp $
+
+#include <Threads.tmpl>
+
+#define DoNormalLib NormalLibGlx
+#define DoSharedLib SharedLibGlx
+#define DoExtraLib SharedLibGlx
+#define DoDebugLib DebugLibGlx
+#define DoProfileLib ProfileLibGlx
+
+LinkSourceFile(t_array_api.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_array_api.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_array_import.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_array_import.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_context.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_context.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_eval_api.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_eval_api.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_alloc.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_alloc.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_api.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_api.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_debug.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_debug.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_dlist.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_dlist.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_elt.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_elt.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_eval.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_eval.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_exec.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_exec.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_fixup.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_imm_fixup.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_pipeline.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_pipeline.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_cliptmp.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_fog.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_light.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_lighttmp.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_material.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_normals.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_points.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_render.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_rendertmp.h, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_texgen.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_texmat.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_vb_vertex.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(tnl.h, $(MESASRCDIR)/src/tnl)
+
+
+#if Malloc0ReturnsNull
+ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
+#endif
+
+#if BuildXF86DRI
+  DRI_DEFINES = GlxDefines
+ DRI_INCLUDES = -I../../../dri -I../../../glx -I../../dri -I../../../include \
+		-I$(TOP)/include -I$(TOP)/include/GL \
+		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri
+#endif
+
+MESA_INCLUDES = -I. -I.. -I../../include
+
+     INCLUDES = $(MESA_INCLUDES) $(DRI_INCLUDES)
+         SRCS = t_array_api.c \
+		t_array_import.c \
+		t_context.c \
+		t_eval_api.c \
+		t_imm_alloc.c \
+		t_imm_api.c \
+		t_imm_debug.c \
+		t_imm_dlist.c \
+		t_imm_elt.c \
+		t_imm_eval.c \
+		t_imm_exec.c \
+		t_imm_fixup.c \
+		t_pipeline.c \
+		t_vb_fog.c \
+		t_vb_light.c \
+		t_vb_material.c \
+		t_vb_normals.c \
+		t_vb_points.c \
+		t_vb_render.c \
+		t_vb_texgen.c \
+		t_vb_texmat.c \
+		t_vb_vertex.c 
+
+	 OBJS = t_array_api.o \
+		t_array_import.o \
+		t_context.o \
+		t_eval_api.o \
+		t_imm_alloc.o \
+		t_imm_api.o \
+		t_imm_debug.o \
+		t_imm_dlist.o \
+		t_imm_elt.o \
+		t_imm_eval.o \
+		t_imm_exec.o \
+		t_imm_fixup.o \
+		t_pipeline.o \
+		t_vb_fog.o \
+		t_vb_light.o \
+		t_vb_material.o \
+		t_vb_normals.o \
+		t_vb_points.o \
+		t_vb_render.o \
+		t_vb_texgen.o \
+		t_vb_texmat.o \
+		t_vb_vertex.o 
+
+#ifdef i386Architecture
+     ASM_SRCS = 
+     ASM_OBJS = 
+#if MesaUseMMX
+     MMX_DEFS = -DUSE_MMX_ASM
+#endif
+#if MesaUse3DNow
+   3DNOW_DEFS = -DUSE_3DNOW_ASM
+#endif
+#if MesaUseKatmai
+  KATMAI_DEFS = -DUSE_KATMAI_ASM
+#endif
+     ASM_DEFS = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(KATMAI_DEFS)
+#endif
+
+#ifdef UseCompaqMathLibrary
+      MATHDEF = -DCCPML
+#endif
+
+      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFS) $(MATHDEF)
+
+#if !GlxUseBuiltInDRIDriver
+#undef DoNormalLib NormalLibGlx
+#undef DoExtraLib SharedLibGlx
+#undef DoDebugLib DebugLibGlx
+#undef DoProfileLib ProfileLibGlx
+#endif
+
+#include <Library.tmpl>
+
+LibraryObjectRule()
+
+SubdirLibraryRule($(OBJS))
+NormalLintTarget($(SRCS))
+
+DependTarget()
