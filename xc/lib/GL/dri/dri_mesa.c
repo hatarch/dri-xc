@@ -48,7 +48,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri_xmesaapi.h"
 
 #if XMESA_MAJOR_VERSION != 3 || XMESA_MINOR_VERSION != 3
-#error using wrong version of Mesa
+#error using wrong version of Mesa (need 3.3)
 #endif
 
 
@@ -249,9 +249,6 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
     pcp = (__DRIcontextPrivate *)gc->driContext.private;
     pcp->driDrawablePriv = pdp;
     pdp->driContextPriv = pcp;
-#if 000
-    gc->glAPI = psp->glAPI;
-#endif
     pdp->refcount++;
 
     /*
@@ -551,7 +548,7 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 	return NULL;
     }
 
-    psp->hLibrary = driMesaInitAPI(driverName, &psp->XMesaAPI, &psp->glAPI);
+    psp->hLibrary = driMesaInitAPI(driverName, &psp->XMesaAPI);
     if (!psp->hLibrary) {
 	(void)drmClose(psp->fd);
 	Xfree(driverName);
