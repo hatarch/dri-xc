@@ -535,7 +535,7 @@ static void uploadTextureImages( tdfxContextPtr fxMesa )
       if (ctx->Texture.Unit[unit]._ReallyEnabled == TEXTURE0_2D) {
          struct gl_texture_object *tObj = ctx->Texture.Unit[unit].Current2D;
          tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
-         if (ti && ti->reloadImages) {
+         if (ti && ti->reloadImages && ti->whichTMU != TDFX_TMU_NONE) {
             /*
             printf("download texture image on unit %d\n", unit);
             */
