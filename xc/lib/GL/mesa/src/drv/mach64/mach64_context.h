@@ -55,7 +55,6 @@ typedef struct mach64_context *mach64ContextPtr;
 #include "mach64_screen.h"
 
 /* Experimental driver options */
-#define MACH64_USE_TEXTURE_BLITS        1
 #define MACH64_CLIENT_STATE_EMITS       0
 
 /* Performace monitoring */
@@ -316,37 +315,6 @@ do {								\
    if (outcount < requested) {					\
       mmesa->vert_buf->used -= (requested - outcount) * 4;	\
    }								\
-} while(0)
-
-/* ================================================================
- * DMA HOSTDATA blit buffers
- */
-
-#define DMAHOSTDATALOCALS       CARD32 *dst=NULL; int outcount=0; int datacount=0
-
-#define DMAHOSTDATABEGIN( _buf )						\
-do {										\
-   dst = (CARD32 *)((char *)(_buf)->address + MACH64_HOSTDATA_BLIT_OFFSET);	\
-} while(0)
-
-#define DMAOUTHOSTDATA( _buf, val )						\
-do {										\
-   if ( datacount == 0 || datacount == 16 ) {					\
-      LE32_OUT( dst[outcount++], ( ADRINDEX(MACH64_HOST_DATA0) | (15<<16) ) );	\
-      (_buf)->used += 4;							\
-      datacount = 0;								\
-   }										\
-   LE32_OUT( dst[outcount++], ( val ) );					\
-   (_buf)->used += 4;								\
-   datacount++;									\
-} while(0)
-
-#define DMAHOSTDATAEND()						\
-do {									\
-   if (datacount != 16) {						\
-      LE32_OUT( dst[outcount-datacount-1], 				\
-		(ADRINDEX(MACH64_HOST_DATA0) | ((datacount-1)<<16))); 	\
-   }									\
 } while(0)
 
 /* ================================================================

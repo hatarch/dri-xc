@@ -447,7 +447,6 @@ static void mach64UploadLocalSubImage( mach64ContextPtr mmesa,
 				  mach64TexObjPtr t, int level,
 				  int x, int y, int width, int height )
 {
-   __DRIscreenPrivate *driScreen = mmesa->driScreen;
    struct gl_texture_image *image;
    int texelsPerDword = 0;
    int imageWidth, imageHeight;
@@ -459,7 +458,7 @@ static void mach64UploadLocalSubImage( mach64ContextPtr mmesa,
 
    /* Ensure we have a valid texture to upload */
    if ( ( level < 0 ) || ( level > mmesa->glCtx->Const.MaxTextureLevels ) )
-     return;
+      return;
 
    image = t->tObj->Image[level];
    if ( !image )
@@ -559,69 +558,39 @@ static void mach64UploadLocalSubImage( mach64ContextPtr mmesa,
       mmDumpMemInfo( mmesa->texHeap[t->heap] );
    }
 
-   /* calculate the actual number of dwords needed including the HOST_DATA commands */
-   /* one command dword for every 16 dwords of data */
-   dwords += ( ( dwords + 15 ) / 16 );
-
-#if MACH64_USE_TEXTURE_BLITS
    /* Subdivide the texture if required (account for the registers added by the drm) */
    if ( dwords <= maxdwords ) {
-#endif
-     rows = height;
-#if MACH64_USE_TEXTURE_BLITS
+      rows = height;
    } else {
-     rows = (maxdwords * texelsPerDword) / (2 * width);
+      rows = (maxdwords * texelsPerDword) / (2 * width);
    }
-#endif
 
    for ( i = 0, remaining = height ;
 	 remaining > 0 ;
 	 remaining -= rows, y += rows, i++ )
    {
-#if MACH64_USE_TEXTURE_BLITS
        drmBufPtr buffer;
-       DMAHOSTDATALOCALS;
+       CARD32 *dst;
 
        height = MIN2(remaining, rows);
 
        /* Grab the dma buffer for the texture blit */
        buffer = mach64GetBufferLocked( mmesa );
 
-       DMAHOSTDATABEGIN( buffer );
+       dst = (CARD32 *)((char *)buffer->address + MACH64_HOSTDATA_BLIT_OFFSET);
 
        assert(image->Data);
 
        {
-	  CARD32 *src;
-	  GLuint dataDwords;
-	  int count;
-
-	  src = (CARD32 *) ((char *)image->Data +
-	     (y * image->Width + x) * image->TexFormat->TexelBytes);
-	  dataDwords = (width * height * image->TexFormat->TexelBytes)/4;
-	  for (count = 0; count < dataDwords; count++) {
-	     DMAOUTHOSTDATA( buffer, src[count] );
-	  }
-	  DMAHOSTDATAEND();
+          const GLubyte *src = (const GLubyte *) image->Data +
+             (y * image->Width + x) * image->TexFormat->TexelBytes;
+          const GLuint bytes = width * height * image->TexFormat->TexelBytes;
+          memcpy(dst, src, bytes);
        }
-       
+
        mach64FireBlitLocked( mmesa, buffer, offset, pitch, format,
 			     x, y, width, height );
 
-#else
-       CARD32 *dst;
-       dst = (CARD32 *)((char *)driScreen->pFB + t->offset);
-
-       assert(image->Data);
-
-       /* Copy the next chunck of the texture image into the blit buffer */
-       {
-	  const GLubyte *src = (const GLubyte *) image->Data +
-	     (y * image->Width + x) * image->TexFormat->TexelBytes;
-	  const GLuint bytes = width * height * image->TexFormat->TexelBytes;
-	  memcpy(dst, src, bytes);
-       }
-#endif
    }
 
    mmesa->new_state |= MACH64_NEW_CONTEXT;
