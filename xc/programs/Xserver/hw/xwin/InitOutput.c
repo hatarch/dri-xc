@@ -22,7 +22,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
-/* $XFree86: xc/programs/Xserver/hw/xwin/InitOutput.c,v 1.5 2001/04/18 17:14:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/InitOutput.c,v 1.8 2001/05/08 08:14:09 alanh Exp $ */
 
 #include "win.h"
 
@@ -30,7 +30,7 @@ int		g_nNumScreens;
 winScreenInfo	g_winScreens[MAXSCREENS];
 int		g_nLastScreen = -1;
 ColormapPtr	g_cmInstalledMaps[MAXSCREENS];
-int		g_fdMessageQueue = -1;
+int		g_fdMessageQueue = WIN_FD_INVALID;
 int		g_winScreenPrivateIndex = -1;
 unsigned long	g_winGeneration = 0;
 
@@ -40,7 +40,7 @@ static PixmapFormatRec g_PixmapFormats[] = {
         { 8,    8,      BITMAP_SCANLINE_PAD },
         { 15,   16,     BITMAP_SCANLINE_PAD },
         { 16,   16,     BITMAP_SCANLINE_PAD },
-        { 24,   32,     BITMAP_SCANLINE_PAD },
+        { 24,   24,     BITMAP_SCANLINE_PAD },
 	{ 32,	32,	BITMAP_SCANLINE_PAD }
 };
 const int NUMFORMATS = sizeof (g_PixmapFormats) / sizeof (g_PixmapFormats[0]);
@@ -60,6 +60,8 @@ winInitializeDefaultScreens (void)
       g_winScreens[i].pixelWhite = WIN_DEFAULT_WHITEPIXEL;
       g_winScreens[i].dwLineBias = WIN_DEFAULT_LINEBIAS;
       g_winScreens[i].pfb = NULL;
+      g_winScreens[i].fFullScreen = FALSE;
+      g_winScreens[i].iE3BTimeout = WIN_E3B_OFF;
     }
   g_nNumScreens = 1;
 }
@@ -132,6 +134,8 @@ ddxUseMsg (void)
 	  "\t\tDirectDraw4 blitter\t4\n");
   ErrorF ("-fullscreen\n"
 	  "\tRun the specified server engine in fullscreen mode\n");
+  ErrorF ("-emulate3buttons [n]\n"
+	  "\tEmulate 3 button mouse with timeout of n milliseconds\n");
 }
 
 /* See Porting Layer Definition - p. 57 */
@@ -148,8 +152,8 @@ ddxProcessArgument (int argc, char *argv[], int i)
     }
   
   /*
-    Look for the '-screen n WxHxD' arugment
-  */
+   * Look for the '-screen n WxHxD' arugment
+   */
   if (strcmp (argv[i], "-screen") == 0)
     {
       int		nScreenNum;
@@ -163,17 +167,21 @@ ddxProcessArgument (int argc, char *argv[], int i)
 
       nScreenNum = atoi (argv[i+1]);
 
+      /* Validate the specified screen number */
       if (nScreenNum < 0 || nScreenNum >= MAXSCREENS)
         {
           ErrorF ("Invalid screen number %d\n", nScreenNum);
           UseMsg ();
 	  return 0;
         }
+      
+      /* Grab the height, width, and depth parameters */
       if (3 != sscanf (argv[i+2], "%dx%dx%d",
 		       (int*)&g_winScreens[nScreenNum].dwWidth,
 		       (int*)&g_winScreens[nScreenNum].dwHeight,
 		       (int*)&g_winScreens[nScreenNum].dwDepth))
         {
+	  /* I see no height, width, and depth here */
           ErrorF ("Invalid screen configuration %s\n", argv[i+2]);
           UseMsg ();
 	  return 0;
@@ -186,8 +194,8 @@ ddxProcessArgument (int argc, char *argv[], int i)
     }
 
   /*
-    Look for the '-blackpixel n' argument
-  */
+   * Look for the '-blackpixel n' argument
+   */
   if (strcmp (argv[i], "-blackpixel") == 0)     /* -blackpixel n */
     {
       Pixel		pix;
@@ -200,24 +208,29 @@ ddxProcessArgument (int argc, char *argv[], int i)
 	}
 
       pix = atoi (argv[i]);
+
+      /* Is this parameter attached to a screen or global? */
       if (-1 == g_nLastScreen)
         {
-          int i;
-          for (i = 0; i < MAXSCREENS; i++)
+          int			j;
+
+	  /* Parameter is for all screens */
+          for (j = 0; j < MAXSCREENS; j++)
             {
-              g_winScreens[i].pixelBlack = pix;
+              g_winScreens[j].pixelBlack = pix;
             }
         }
       else
         {
+	  /* Parameter is for a single screen */
           g_winScreens[g_nLastScreen].pixelBlack = pix;
         }
       return 2;
     }
 
   /*
-    Look for the '-whitepixel n' argument
-  */
+   * Look for the '-whitepixel n' argument
+   */
   if (strcmp (argv[i], "-whitepixel") == 0)     /* -whitepixel n */
     {
       Pixel		pix;
@@ -230,24 +243,29 @@ ddxProcessArgument (int argc, char *argv[], int i)
 	}
 
       pix = atoi (argv[i]);
+
+      /* Is this parameter attached to a screen or global? */
       if (-1 == g_nLastScreen)
         {
-          int i;
-          for (i = 0; i < MAXSCREENS; i++)
+          int			j;
+
+	  /* Parameter is for all screens */
+          for (j = 0; j < MAXSCREENS; j++)
             {
-              g_winScreens[i].pixelWhite = pix;
+              g_winScreens[j].pixelWhite = pix;
             }
         }
       else
         {
+	  /* Parameter is for a single screen */
           g_winScreens[g_nLastScreen].pixelWhite = pix;
         }
       return 2;
     }
 
   /*
-    Look for the '-linebias n' argument
-  */
+   * Look for the '-linebias n' argument
+   */
   if (strcmp (argv[i], "-linebias") == 0)
     {
       unsigned int	uiLinebias;
@@ -261,25 +279,28 @@ ddxProcessArgument (int argc, char *argv[], int i)
 
       uiLinebias = atoi (argv[i]);
 
+      /* Is this parameter attached to a screen or global? */
       if (-1 == g_nLastScreen)
         {
-          int		i;
+          int		j;
 
-          for (i = 0; i < MAXSCREENS; i++)
+	  /* Parameter is for all screens */
+          for (j = 0; j < MAXSCREENS; j++)
             {
-              g_winScreens[i].dwLineBias = uiLinebias;
+              g_winScreens[j].dwLineBias = uiLinebias;
             }
         }
       else
         {
+	  /* Parameter is for a single screen */
           g_winScreens[g_nLastScreen].dwLineBias = uiLinebias;
         }
       return 2;
     }
 
   /*
-    Look for the '-engine n' argument
-  */
+   * Look for the '-engine n' argument
+   */
   if (strcmp (argv[i], "-engine") == 0)
     {
       DWORD		dwEngine = 0;
@@ -308,12 +329,12 @@ ddxProcessArgument (int argc, char *argv[], int i)
       /* Is this parameter attached to a screen or global? */
       if (-1 == g_nLastScreen)
 	{
-	  int		i;
+	  int		j;
 
 	  /* Parameter is for all screens */
-	  for (i = 0; i < MAXSCREENS; i++)
+	  for (j = 0; j < MAXSCREENS; j++)
 	    {
-	      g_winScreens[i].dwEnginePreferred = dwEngine;
+	      g_winScreens[j].dwEnginePreferred = dwEngine;
 	    }
 	}
       else
@@ -326,18 +347,20 @@ ddxProcessArgument (int argc, char *argv[], int i)
       return 2;
     }
 
-  /* Look for the '-fullscreen' argument */
+  /*
+   * Look for the '-fullscreen' argument
+   */
   if (strcmp(argv[i], "-fullscreen") == 0)
     {
       /* Is this parameter attached to a screen or is it global? */
       if (-1 == g_nLastScreen)
 	{
-	  int			i;
+	  int			j;
 
 	  /* Parameter is for all screens */
-	  for (i = 0; i < MAXSCREENS; i++)
+	  for (j = 0; j < MAXSCREENS; j++)
 	    {
-	      g_winScreens[i].fFullScreen = TRUE;
+	      g_winScreens[j].fFullScreen = TRUE;
 	    }
 	}
       else
@@ -348,6 +371,54 @@ ddxProcessArgument (int argc, char *argv[], int i)
 
       /* Indicate that we have processed this argument */
       return 1;
+    }
+
+  /*
+   * Look for the '-emulate3buttons' argument
+   */
+  if (strcmp(argv[i], "-emulate3buttons") == 0)
+    {
+      int	iArgsProcessed = 1;
+      int	iE3BTimeout = WIN_DEFAULT_E3B_TIME;
+
+      /* Grab the optional timeout value */
+      if (i + 1 < argc
+	  && 1 == sscanf (argv[i + 1], "%d",
+			  &iE3BTimeout))
+        {
+	  /* Indicate that we have processed the next argument */
+	  iArgsProcessed++;
+        }
+      else
+	{
+	  /*
+	   * sscanf () won't modify iE3BTimeout if it doesn't find
+	   * the specified format; however, I want to be explicit
+	   * about setting the default timeout in such cases to
+	   * prevent some programs (me) from getting confused.
+	   */
+	  iE3BTimeout = WIN_DEFAULT_E3B_TIME;
+	}
+
+      /* Is this parameter attached to a screen or is it global? */
+      if (-1 == g_nLastScreen)
+	{
+	  int			j;
+
+	  /* Parameter is for all screens */
+	  for (j = 0; j < MAXSCREENS; j++)
+	    {
+	      g_winScreens[j].iE3BTimeout = iE3BTimeout;
+	    }
+	}
+      else
+	{
+	  /* Parameter is for a single screen */
+	  g_winScreens[g_nLastScreen].iE3BTimeout = TRUE;
+	}
+
+      /* Indicate that we have processed this argument */
+      return iArgsProcessed;
     }
 
   return 0;

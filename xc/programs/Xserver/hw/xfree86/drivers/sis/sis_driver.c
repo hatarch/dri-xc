@@ -25,7 +25,7 @@
  *           Mitani Hiroshi <hmitani@drl.mei.co.jp> 
  *           David Thomas <davtom@dream.org.uk>. 
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_driver.c,v 1.61 2001/04/19 14:05:55 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_driver.c,v 1.64.2.1 2001/05/22 21:25:44 dawes Exp $ */
 
 #include "fb.h"
 #include "xf1bpp.h"
@@ -43,9 +43,9 @@
 #include "vgaHW.h"
 #include "xf86RAC.h"
 #include "shadowfb.h"
+#include "vbe.h"
 
 #include "sis_shadow.h"
-
 
 #include "mipointer.h"
 #include "mibstore.h"
@@ -101,7 +101,7 @@ static void SISModifyModeInfo(DisplayModePtr mode);
 static void SiSPreSetMode(ScrnInfoPtr pScrn);
 
 void SiSOptions(ScrnInfoPtr pScrn);
-OptionInfoPtr SISAvailableOptions(int chipid, int busid);
+const OptionInfoRec * SISAvailableOptions(int chipid, int busid);
 void SiSSetup(ScrnInfoPtr pScrn);
 void SISVGAPreInit(ScrnInfoPtr pScrn);
 Bool SiSAccelInit(ScreenPtr pScreen);
@@ -559,8 +559,18 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     const char *Sym = NULL;
     int pix24flags;
 
-    if (flags & PROBE_DETECT)
-        return FALSE;
+    vbeInfoPtr pVbe;
+
+    if (flags & PROBE_DETECT) {
+        if (xf86LoadSubModule(pScrn, "vbe")) {
+        	int index = xf86GetEntityInfo(pScrn->entityList[0])->index;
+        	if ((pVbe = VBEInit(NULL,index))) {
+            	ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
+        		vbeFree(pVbe);
+        	}
+    	}
+    	return TRUE;
+    }
 
     /*
      * Note: This function is only called once at server startup, and
@@ -1039,10 +1049,21 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     }
     xf86LoaderReqSymLists(ddcSymbols, NULL);
 
+    {
+    Bool ret;
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+        if ((pVbe = VBEInit(NULL,pSiS->pEnt->index))) {
+            ret = xf86SetDDCproperties(pScrn,
+                      xf86PrintEDID(vbeDoEDID(pVbe,NULL)));
+        vbeFree(pVbe);
+        }
+    }
+	}
+
 #if 0
-    /* Initialize DDC1 if possible */
-    if (pSiS->ddc1Read) 
-    xf86PrintEDID(xf86DoEDID_DDC1(pScrn->scrnIndex,vgaHWddc1SetSpeed,pSiS->ddc1Read));
+    if (!ret && pSiS->ddc1Read)
+        xf86SetDDCProperties(xf86PrintEDID(xf86DoEDID_DDC1(
+             pScrn->scrnIndex,vgaHWddc1SetSpeed,pSiS->ddc1Read )));
 #endif
 
     return TRUE;
@@ -1352,10 +1373,6 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #ifdef XF86DRI
     pSiS->directRenderingEnabled = SISDRIScreenInit(pScreen);
     /* Force the initialization of the context */
-#if 0
-    SISLostContext(pScreen);
-#endif
-
 #endif
 
     /*
@@ -1475,14 +1492,22 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     xf86DPMSInit(pScreen, (DPMSSetProcPtr)SISDisplayPowerManagementSet, 0);
 
 #ifdef XvExtension
-    {
-        XF86VideoAdaptorPtr *ptr;
-        int n;
+	if (!pSiS->NoXvideo) {
+        /* HW Xv for SiS630 */
+        if (pSiS->Chipset == PCI_CHIP_SIS630) {
+            xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Using SiS630 HW Xv\n" );
+            SISInitVideo(pScreen);
+        } 
+        else { /* generic Xv */
 
-        n = xf86XVListGenericAdaptors(pScrn, &ptr);
-        if (n) {
-            xf86XVScreenInit(pScreen, ptr, n);
-            xf86DrvMsg(pScrn->scrnIndex, X_INFO, "use generic Xv\n" );
+            XF86VideoAdaptorPtr *ptr;
+            int n;
+
+            n = xf86XVListGenericAdaptors(pScrn, &ptr);
+            if (n) {
+                xf86XVScreenInit(pScreen, ptr, n);
+                xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Using generic Xv\n" );
+            }
         }
     }
 #endif
@@ -1502,10 +1527,6 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
         xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering disabled\n");
     }
 #endif
-
-    if (pSiS->Chipset == PCI_CHIP_SIS630) {
-        SISInitVideo(pScreen);
-    }
 
     pSiS->CloseScreen = pScreen->CloseScreen;
     pScreen->CloseScreen = SISCloseScreen;

@@ -30,7 +30,7 @@
  * Probably buggy as hell, no idea what the initialisation strings are,
  * no idea how to ack it. If the tablet stops responding power cycle it.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/digitaledge/DigitalEdge.c,v 1.3 2001/04/01 14:00:12 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/digitaledge/DigitalEdge.c,v 1.4 2001/05/15 18:22:22 paulo Exp $ */
 
 #include "xf86Version.h"
 
@@ -1440,7 +1440,6 @@ InputDriverRec DIGITALEDGE = {
 static void
 xf86SumUnplug(pointer	p)
 {
-    DBG(1, ErrorF("xf86SumUnplug\n"));
 }
 
 /*
@@ -1454,8 +1453,6 @@ xf86SumPlug(pointer	module,
 	    int		*errmaj,
 	    int		*errmin)
 {
-    DBG(1, ErrorF("xf86SumPlug\n"));
-	
     xf86AddInputDriver(&DIGITALEDGE, module, 0);
 
     return module;

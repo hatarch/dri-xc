@@ -773,7 +773,7 @@ _mesa_TexParameterfv( GLenum target, GLenum pname, const GLfloat *params )
 
 
 void
-_mesa_TexParameteri( GLenum target, GLenum pname, const GLint param )
+_mesa_TexParameteri( GLenum target, GLenum pname, GLint param )
 {
    GLfloat fparam[4];
    fparam[0] = (GLfloat) param;
@@ -1640,7 +1640,7 @@ _mesa_ActiveTextureARB( GLenum target )
       }
    }
    else {
-      gl_error(ctx, GL_INVALID_OPERATION, "glActiveTextureARB(target)");
+      gl_error(ctx, GL_INVALID_ENUM, "glActiveTextureARB(target)");
    }
 }
 
@@ -1659,7 +1659,7 @@ _mesa_ClientActiveTextureARB( GLenum target )
       ctx->Array.ActiveTexture = texUnit;
    }
    else {
-      gl_error(ctx, GL_INVALID_OPERATION, "glActiveTextureARB(target)");
+      gl_error(ctx, GL_INVALID_ENUM, "glClientActiveTextureARB(target)");
    }
 }
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_video.c,v 3.50 2001/04/10 16:08:03 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_video.c,v 3.51.2.3 2001/05/29 16:38:00 tsi Exp $ */
 /*
  * Copyright 1992 by Orest Zborowski <obz@Kodak.com>
  * Copyright 1993 by David Wexelblat <dwex@goblin.org>
@@ -248,11 +248,10 @@ mtrr_add_wc_region(int screenNum, unsigned long base, unsigned long size,
 	 * Splits up the write-combining region if it is not aligned on a
  	 * size boundary.
 	 */
-
 	if (base % size) {
 		struct mtrr_wc_region *wcrc = wcr;
 		int rgs = 1;
-		int srem, sdiv, bcurr;
+		unsigned long srem, sdiv, bcurr;
 	    
 		xf86DrvMsgVerb(screenNum, X_INFO, 2,
 		    "WC region has to be split (0x%lx,0x%lx)\n", base, size);
@@ -261,9 +260,9 @@ mtrr_add_wc_region(int screenNum, unsigned long base, unsigned long size,
 		srem = size;
 
 		do {
-			for (sdiv = size; sdiv /= 2; sdiv) {
+			for (sdiv = (0x1 << 31); sdiv; sdiv = sdiv >> 1) {
 				while(sdiv > srem) {
-					sdiv /= 2;
+					sdiv >>= 1;
 				}
 				if (!(bcurr % sdiv)) {
 					mtrr_add_wc_region(screenNum, bcurr,
@@ -398,7 +397,15 @@ xf86OSInitVidMem(VidMemInfoPtr pVidMem)
 	pVidMem->initialised = TRUE;
 }
 
-
+#ifdef __sparc__
+/* Basically, you simply cannot do this on Sparc.  You have to do something portable
+ * like use /dev/fb* or mmap() on /proc/bus/pci/X/Y nodes. -DaveM
+ */
+static pointer mapVidMem(int ScreenNum, unsigned long Base, unsigned long Size, int flags)
+{
+	return NULL;
+}
+#else
 static pointer
 mapVidMem(int ScreenNum, unsigned long Base, unsigned long Size, int flags)
 {
@@ -453,6 +460,7 @@ mapVidMem(int ScreenNum, unsigned long Base, unsigned long Size, int flags)
 #endif
     return (char *)base + alignOff;
 }
+#endif /* !(__sparc__) */
     
 static void
 unmapVidMem(int ScreenNum, pointer Base, unsigned long Size)
@@ -512,6 +520,10 @@ xf86EnableIO(void)
 #elif !defined(__mc68000__) && !defined(__sparc__) && !defined(__mips__)
 	if (ioperm(0, 1024, 1) || iopl(3))
 		FatalError("xf86EnableIOPorts: Failed to set IOPL for I/O\n");
+# if !defined(__alpha__)
+	ioperm(0x40,4,0); /* trap access to the timer chip */
+	ioperm(0x60,4,0); /* trap access to the keyboard controller */
+# endif
 #endif
 	ExtendedEnabled = TRUE;
 

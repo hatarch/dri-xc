@@ -25,9 +25,9 @@
  * dealings in this Software without prior written authorization from
  * Conectiva Linux.
  *
- * Authors: Paulo CÅÈsar Pereira de Andrade <pcpa@conectiva.com.br>
+ * Authors: Paulo CÈsar Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vesa/vesa.c,v 1.15 2001/04/01 14:00:12 tsi Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vesa/vesa.c,v 1.16.2.2 2001/05/28 21:36:43 paulo Exp $
  */
 
 #include "vesa.h"
@@ -43,7 +43,7 @@
 #include "xf86cmap.h"
 
 /* Mandatory functions */
-static OptionInfoPtr VESAAvailableOptions(int chipid, int busid);
+static const OptionInfoRec * VESAAvailableOptions(int chipid, int busid);
 static void VESAIdentify(int flags);
 static Bool VESAProbe(DriverPtr drv, int flags);
 static Bool VESAPreInit(ScrnInfoPtr pScrn, int flags);
@@ -59,6 +59,10 @@ static Bool VESASetMode(ScrnInfoPtr pScrn, DisplayModePtr pMode);
 static void VESAAdjustFrame(int scrnIndex, int x, int y, int flags);
 static void VESAFreeScreen(int scrnIndex, int flags);
 static void VESAFreeRec(ScrnInfoPtr pScrn);
+
+static void
+VESADisplayPowerManagementSet(ScrnInfoPtr pScrn, int mode,
+                int flags);
 
 /* locally used functions */
 static int VESAFindIsaDevice(GDevPtr dev);
@@ -124,7 +128,7 @@ typedef enum {
     OPTION_SHADOW_FB
 } VESAOpts;
 
-static OptionInfoRec VESAOptions[] = {
+static const OptionInfoRec VESAOptions[] = {
     { OPTION_SHADOW_FB,	"ShadowFB",	OPTV_BOOLEAN,	{0},	FALSE },
     { -1,		NULL,		OPTV_NONE,	{0},	FALSE }
 };
@@ -218,8 +222,7 @@ vesaSetup(pointer Module, pointer Options, int *ErrorMajor, int *ErrorMinor)
 
 #endif
 
-static
-OptionInfoPtr
+static const OptionInfoRec *
 VESAAvailableOptions(int chipid, int busid)
 {
     return (VESAOptions);
@@ -363,7 +366,7 @@ VESAFreeRec(ScrnInfoPtr pScrn)
 {
     VESAPtr pVesa = VESAGetRec(pScrn);
     DisplayModePtr mode = pScrn->modes;
-
+#if 0
     /* I am not sure if the modes will ever get freed.
      * Anyway, the data unknown to other modules is being freed here.
      */
@@ -382,6 +385,7 @@ VESAFreeRec(ScrnInfoPtr pScrn)
 	    mode = mode->next;
 	} while (mode && mode != pScrn->modes);
     }
+#endif
     xfree(pVesa->monitor);
     xfree(pVesa->vbeInfo);
     xfree(pVesa->pal);
@@ -417,6 +421,11 @@ VESAPreInit(ScrnInfoPtr pScrn, int flags)
     pVesa->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
     pVesa->device = xf86GetDevFromEntity(pScrn->entityList[0],
 					 pScrn->entityInstanceList[0]);
+
+    /* Load vgahw module */
+    if (!xf86LoadSubModule(pScrn, "vgahw"))
+    	return (FALSE);
+    
     /* Load vbe module */
     if ((pVbeModule = xf86LoadSubModule(pScrn, "vbe")) == NULL)
         return (FALSE);
@@ -753,10 +762,13 @@ VESAPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* options */
     xf86CollectOptions(pScrn, NULL);
-    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, VESAOptions);
+    if (!(pVesa->Options = xalloc(sizeof(VESAOptions))))
+	return FALSE;
+    memcpy(pVesa->Options, VESAOptions, sizeof(VESAOptions));
+    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, pVesa->Options);
 
     /* Use shadow by default */
-    if (xf86ReturnOptValBool(VESAOptions, OPTION_SHADOW_FB, TRUE))
+    if (xf86ReturnOptValBool(pVesa->Options, OPTION_SHADOW_FB, TRUE))
 	pVesa->shadowFB = TRUE;
 
     mode = ((ModeInfoData*)pScrn->modes->Private)->data;
@@ -1071,6 +1083,12 @@ VESAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     pScreen->CloseScreen = VESACloseScreen;
     pScreen->SaveScreen = VESASaveScreen;
 
+    xf86DPMSInit(pScreen, VESADisplayPowerManagementSet, 0);
+
+    /* Report any unused options (only for the first generation) */
+    if (serverGeneration == 1)
+        xf86ShowUnusedOptions(pScrn->scrnIndex, pScrn->options);
+
     return (TRUE);
 }
 
@@ -1093,17 +1111,20 @@ VESACloseScreen(int scrnIndex, ScreenPtr pScreen)
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     VESAPtr pVesa = VESAGetRec(pScrn);
 
-    VESASaveRestore(xf86Screens[scrnIndex], MODE_RESTORE);
-    VBESetGetPaletteData(pVesa->pVbe, TRUE, 0, 256,
-			  pVesa->savedPal, FALSE, TRUE);
-
-    VESAUnmapVidMem(pScrn);
+    if (pScrn->vtSema) {
+	VESASaveRestore(xf86Screens[scrnIndex], MODE_RESTORE);
+	VBESetGetPaletteData(pVesa->pVbe, TRUE, 0, 256,
+			     pVesa->savedPal, FALSE, TRUE);
+	VESAUnmapVidMem(pScrn);
+    }
     if (pVesa->shadowPtr) {
 	xfree(pVesa->shadowPtr);
 	pVesa->shadowPtr = NULL;
     }
-    if (pVesa->pDGAMode)
+    if (pVesa->pDGAMode) {
 	xfree(pVesa->pDGAMode);
+	pVesa->pDGAMode = NULL;
+    }
     pScrn->vtSema = FALSE;
 
     pScreen->CloseScreen = pVesa->CloseScreen;
@@ -1626,6 +1647,15 @@ VESASaveRestore(ScrnInfoPtr pScrn, vbeSaveRestoreFunction function)
 
     return (TRUE);
 }
+
+static void
+VESADisplayPowerManagementSet(ScrnInfoPtr pScrn, int mode,
+                int flags)
+{
+   vgaHWDPMSSet(pScrn, mode, flags);
+}
+
+
 
 
 /***********************************************************************

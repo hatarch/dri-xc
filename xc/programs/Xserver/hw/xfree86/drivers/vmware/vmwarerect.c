@@ -7,10 +7,10 @@ char rcsId_vmwarerect[] =
 
     "Id: vmwarerect.c,v 1.2 2001/01/26 23:32:16 yoel Exp $";
 #endif
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vmware/vmwarerect.c,v 1.1 2001/04/05 19:29:44 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vmware/vmwarerect.c,v 1.2 2001/05/16 06:48:12 keithp Exp $ */
 
 #include "X.h"
-#include "cfb.h"
+#include "fb.h"
 #include "vmware.h"
 
 static void
@@ -93,13 +93,11 @@ accelPolyFillRect(VMWAREPtr pVMWARE, DrawablePtr pDrawable,
     BoxPtr pboxClippedBase;
     BoxPtr pextent;
     BoxRec stackRects[NUM_STACK_RECTS];
-    cfbPrivGC *priv;
     int numRects;
     int n;
     int xorg, yorg;
 
-    priv = cfbGetGCPrivate(pGC);
-    prgnClip = cfbGetCompositeClip(pGC);
+    prgnClip = fbGetCompositeClip(pGC);
 
     prect = prectInit;
     xorg = pDrawable->x;

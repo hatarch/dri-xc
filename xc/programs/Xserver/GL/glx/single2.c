@@ -243,6 +243,12 @@ char *__glXcombine_strings(const char *cext_string, const char *sext_string)
    char *combo_string, *token, *s1;
    const char *s2, *end;
 
+   /* safeguard to prevent potentially fatal errors in the string functions */
+   if (!cext_string)
+      cext_string = "";
+   if (!sext_string)
+      sext_string = "";
+
    /*
    ** String can't be longer than min(cstring, sstring)
    ** pull tokens out of shortest string

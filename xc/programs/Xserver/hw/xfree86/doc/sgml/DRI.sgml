@@ -10,10 +10,10 @@
     <author>
         <htmlurl url="http://www.valinux.com/"
           name="VA Linux Systems, Inc."> Professional Services - Graphics.
-    <date>3 May 2001
+    <date>15 June 2001
 
     <ident>
-    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.21 2001/04/10 16:07:58 dawes Exp $
+    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.24 2001/05/19 00:42:22 dawes Exp $
     </ident>
 
     <toc>
@@ -129,7 +129,7 @@
               <item>i810-dc100
               <item>i810e
             </itemize>
-	  <item>ATI Rage 128, supported on Intel x86 and AMD:
+	  <item>ATI Rage 128, supported on Intel x86, AMD and Alpha:
             <itemize>
               <item>Rage Fury
               <item>Rage Magnum
@@ -137,13 +137,15 @@
               <item>XPERT 128
 	      <item>XPERT 99
 	      <item>All-in-Wonder 128
+              <item>Rage 128 PCI (Alpha-based systems)
             </itemize>
 	    Note that both PCI and AGP versions of Rage 128 based cards
 	    are supported at this time.
-	  <item>ATI Radeon, supported on Intel x86 and AMD:
+	  <item>ATI Radeon, supported on Intel x86, AMD and Alpha:
             <itemize>
               <item>Radeon SDR AGP
               <item>Radeon DDR AGP
+              <item>Radeon 32MB SDR PCI (Alpha-based systems)
             </itemize>
           <item>3Dlabs, supported on Intel x86 and AMD:
             <itemize>
@@ -1061,7 +1063,7 @@
           on your motherboard.
 
 <p>
-          Compaq has funded the implementation of AGP acclerated
+          Compaq has funded the implementation of AGP accelerated
           ReadPixels and DrawPixels in this driver.  With this
           implementation, on a G400 drawing directly from AGP memory
           (exported to the client), throughput of up to 1 GB/sec has
@@ -1325,7 +1327,7 @@
           overlays, stereo, hardware-accelerated indirect rendering.
         <p>
           OpenGL-like functionality is provided with the Mesa library.
-          XFree86 4.0.3 uses Mesa 3.4.1.
+          XFree86 4.1.0 uses Mesa 3.4.2.
           Subsequent releases of XFree86 will use newer versions of Mesa.
           When newer versions of Mesa are available, the 3D drivers can
           be updated without reinstalling XFree86 or libGL.so.

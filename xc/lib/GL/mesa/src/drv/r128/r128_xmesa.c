@@ -57,6 +57,7 @@ GLboolean XMesaInitDriver( __DRIscreenPrivate *sPriv )
 {
    sPriv->private = (void *) r128CreateScreen( sPriv );
 
+printf("0x%x\n",sPriv->private);
    /* Check the DRI version */
    {
       int major, minor, patch;

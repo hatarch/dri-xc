@@ -21,7 +21,7 @@
  *
  * Author:  Alan Hourihane, alanh@fairlite.demon.co.uk
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_dac.c,v 1.42 2001/03/08 17:12:13 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_dac.c,v 1.45.2.1 2001/05/23 20:33:41 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -153,6 +153,7 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     int clock = pTrident->currentClock;
     CARD8 protect;
     Bool fullSize = FALSE;
+    Bool isShadow = FALSE;
 
     vgaHWPtr hwp = VGAHWPTR(pScrn);
     vgaRegPtr regp = &hwp->ModeReg;
@@ -285,6 +286,7 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 				|| (pReg->tridentRegs3CE[VertStretch] & 1));
 	    pReg->tridentRegs3CE[CyberControl] |= 0x81;
 	    xf86DrvMsgVerb(pScrn->scrnIndex,X_INFO,1,"Shadow on\n");
+	    isShadow = TRUE;
 	} else {
 	    pReg->tridentRegs3CE[CyberControl] &= 0x7E;
 	    xf86DrvMsgVerb(pScrn->scrnIndex,X_INFO,1,"Shadow off\n");
@@ -293,6 +295,7 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
 	if (pTrident->CyberShadow) {
 	    pReg->tridentRegs3CE[CyberControl] &= 0x7E;
+	    isShadow = FALSE;
 	    xf86DrvMsgVerb(pScrn->scrnIndex,X_INFO,1,"Forcing Shadow off\n");
 	}
 
@@ -362,8 +365,48 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	}
     }
 
+    /* Calculate skew offsets for video overlay */
+    {
+        int HTotal, HSyncStart;
+	int VTotal, VSyncStart;
+	int h_off = 0;
+	int v_off = 0;
+
+        if (isShadow) {
+	    HTotal = pReg->tridentRegs3x4[0] << 3;
+	    VTotal = pReg->tridentRegs3x4[6] 
+	            | ((pReg->tridentRegs3x4[7] & (1<<0)) << 8)
+	            | ((pReg->tridentRegs3x4[7] & (1<<5)) << 4);
+	    HSyncStart = pReg->tridentRegs3x4[4] << 3;
+	    VSyncStart = pReg->tridentRegs3x4[0x10] 
+	            | ((pReg->tridentRegs3x4[7] & (1<<2)) << 6)
+	            | ((pReg->tridentRegs3x4[7] & (1<<7)) << 2);
+	    if (pTrident->lcdMode != 0xff) {
+	        h_off = (LCD[pTrident->lcdMode].display_x 
+		  - pScrn->currentMode->HDisplay) >> 1;
+	        v_off = (LCD[pTrident->lcdMode].display_y 
+		  - pScrn->currentMode->VDisplay) >> 1;
+	    }
+	} else {
+	  HTotal = regp->CRTC[0] << 3;
+	  VTotal = regp->CRTC[6] 
+	            | ((regp->CRTC[7] & (1<<0)) << 8)
+	            | ((regp->CRTC[7] & (1<<5)) << 4);	  
+	  HSyncStart = regp->CRTC[4] << 3;;
+	  VSyncStart = regp->CRTC[0x10] 
+	            | ((regp->CRTC[7] & (1<<2)) << 6)
+	            | ((regp->CRTC[7] & (1<<7)) << 2);
+	}
+	pTrident->hsync = (HTotal - HSyncStart) + 23 + h_off;
+	pTrident->vsync = (VTotal - VSyncStart) - 2 + v_off;
+	/* a little more skew for the Blade series */
+	if (pTrident->Chipset >= BLADE3D) pTrident->hsync -= 6;
+    }
+    
     /* Enable Chipset specific options */
     switch (pTrident->Chipset) {
+	case CYBERBLADEXP:
+	case CYBERBLADEXPm:
 	case CYBERBLADEI7:
 	case CYBERBLADEI7D:
 	case CYBERBLADEI1:
@@ -381,6 +424,7 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	case CYBER9397:
 	case IMAGE975:
 	case IMAGE985:
+	case CYBER9388:
 	    if (pScrn->bitsPerPixel >= 8)
     	    	pReg->tridentRegs3CE[MiscExtFunc] |= 0x10;
 	    if (!pReg->tridentRegs3x4[PreEndControl])
@@ -389,7 +433,6 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    	pReg->tridentRegs3x4[PreEndFetch] = 0xFF;
 	    /* Fall Through */
 	case PROVIDIA9685:
-	case CYBER9388:
 	case CYBER9385:
 	    pReg->tridentRegs3x4[Enhancement0] = 0x40;
 	    /* Fall Through */
@@ -543,6 +586,12 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    pReg->tridentRegs3x4[PCIReg] &= 0xF9;
 	}
     }
+
+    /* Video */
+    pReg->tridentRegs3C4[SSetup] = 0x00;
+    pReg->tridentRegs3C4[SKey] = 0x00;
+    pReg->tridentRegs3C4[SPKey] = 0x00;
+
      /* restore */
     OUTB(0x3C4, 0x11);
     OUTB(0x3C5, protect);
@@ -563,10 +612,9 @@ TridentRestore(ScrnInfoPtr pScrn, TRIDENTRegPtr tridentReg)
     	OUTB(0x3C4, Protection);
     	OUTB(0x3C5, 0x92);
     }
-#ifdef NOTYET
-    if (pTrident->doInit) {
+#if 0
+    if (pTrident->doInit && pTrident->Int10) {
         OUTW_3CE(BiosReg);	
-	
     }
 #endif
     /* Goto New Mode */
@@ -600,6 +648,9 @@ TridentRestore(ScrnInfoPtr pScrn, TRIDENTRegPtr tridentReg)
     OUTW_3CE(MiscIntContReg);
     OUTW_3CE(MiscExtFunc);
     OUTW_3x4(Offset);
+    OUTW_3C4(SSetup);
+    OUTW_3C4(SKey);
+    OUTW_3C4(SPKey);
     OUTW_3x4(PreEndControl);
     OUTW_3x4(PreEndFetch);
     if (pTrident->Chipset >= PROVIDIA9685) OUTW_3x4(Enhancement0);
@@ -700,6 +751,9 @@ TridentSave(ScrnInfoPtr pScrn, TRIDENTRegPtr tridentReg)
     INB_3x4(GraphEngReg);
     INB_3x4(PCIReg);
     INB_3x4(PCIRetry);
+    INB_3C4(SSetup);
+    INB_3C4(SKey);
+    INB_3C4(SPKey);
     INB_3x4(PreEndControl);
     INB_3x4(PreEndFetch);
     if (pTrident->Chipset >= PROVIDIA9685) INB_3x4(Enhancement0);

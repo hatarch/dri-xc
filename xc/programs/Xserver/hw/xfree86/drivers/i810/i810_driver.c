@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.46 2001/04/18 14:52:41 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.49.2.1 2001/05/23 20:21:52 dawes Exp $ */
 
 /*
  * Authors:
@@ -71,7 +71,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* Required Functions: */
 
 static void I810Identify(int flags);
-static OptionInfoPtr	I810AvailableOptions(int chipid, int busid);
+static const OptionInfoRec *	I810AvailableOptions(int chipid, int busid);
 static Bool I810Probe(DriverPtr drv, int flags);
 static Bool I810PreInit(ScrnInfoPtr pScrn, int flags);
 static Bool I810ScreenInit(int Index, ScreenPtr pScreen, int argc, char **argv);
@@ -124,7 +124,7 @@ typedef enum {
    OPTION_NO_DDC
 } I810Opts;
 
-static OptionInfoRec I810Options[] = {
+static const OptionInfoRec I810Options[] = {
    { OPTION_NOACCEL, "NoAccel", OPTV_BOOLEAN, {0}, FALSE },
    { OPTION_SW_CURSOR, "SWcursor", OPTV_BOOLEAN, {0}, FALSE },
    { OPTION_COLOR_KEY, "ColorKey", OPTV_INTEGER, {0}, FALSE },
@@ -355,8 +355,7 @@ I810Identify(int flags) {
    xf86PrintChipsets(I810_NAME, "Driver for Intel i810 chipset", I810Chipsets);
 }
 
-static
-OptionInfoPtr
+static const OptionInfoRec *
 I810AvailableOptions(int chipid, int busid)
 {
     return I810Options;
@@ -440,9 +439,10 @@ I810DoDDC(ScrnInfoPtr pScrn, int index)
 {
     vbeInfoPtr pVbe;
     xf86MonPtr MonInfo = NULL;
+    I810Ptr pI810 = I810PTR(pScrn);
 
     /* Honour Option "noDDC" */
-    if (xf86ReturnOptValBool(I810Options, OPTION_NO_DDC, FALSE) ) {
+    if (xf86ReturnOptValBool(pI810->Options, OPTION_NO_DDC, FALSE) ) {
       return MonInfo;
     }
 
@@ -478,14 +478,6 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 
    if (pScrn->numEntities != 1) return FALSE;
 
-   /* The vgahw module should be loaded here when needed */
-   if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
-
-   xf86LoaderReqSymLists(vgahwSymbols, NULL);
-
-   /* Allocate a vgaHWRec */
-   if (!vgaHWGetHWRec(pScrn)) return FALSE;
-
    /* Allocate driverPrivate */
    if (!I810GetRec(pScrn)) return FALSE;
 
@@ -498,6 +490,14 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 	I810ProbeDDC(pScrn, pI810->pEnt->index);
 	return TRUE;
    }
+
+   /* The vgahw module should be loaded here when needed */
+   if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
+
+   xf86LoaderReqSymLists(vgahwSymbols, NULL);
+
+   /* Allocate a vgaHWRec */
+   if (!vgaHWGetHWRec(pScrn)) return FALSE;
 
    pI810->PciInfo = xf86GetPciInfoForEntity(pI810->pEnt->index);
    pI810->PciTag = pciTag(pI810->PciInfo->bus, pI810->PciInfo->device,
@@ -541,10 +541,6 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
         return FALSE;
    }
 
-   pScrn->rgbBits=8;
-   if (xf86ReturnOptValBool(I810Options, OPTION_DAC_6BIT, FALSE))
-      pScrn->rgbBits=6;
-
    if (!xf86SetWeight(pScrn, defaultWeight, defaultWeight))
       return FALSE;
 
@@ -559,13 +555,20 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 
    /* Process the options */
    xf86CollectOptions(pScrn, NULL);
-   xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, I810Options);
+   if (!(pI810->Options = xalloc(sizeof(I810Options))))
+      return FALSE;
+   memcpy(pI810->Options, I810Options, sizeof(I810Options));
+   xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, pI810->Options);
+
+   pScrn->rgbBits=8;
+   if (xf86ReturnOptValBool(pI810->Options, OPTION_DAC_6BIT, FALSE))
+      pScrn->rgbBits=6;
 
    /* 6-BIT dac isn't reasonable for modes with > 8bpp */
-   if (xf86ReturnOptValBool(I810Options, OPTION_DAC_6BIT, FALSE) &&
+   if (xf86ReturnOptValBool(pI810->Options, OPTION_DAC_6BIT, FALSE) &&
        pScrn->bitsPerPixel>8) {
       OptionInfoPtr ptr;
-      ptr=xf86TokenToOptinfo(I810Options, OPTION_DAC_6BIT);
+      ptr=xf86TokenToOptinfo(pI810->Options, OPTION_DAC_6BIT);
       ptr->found=FALSE;
    }
 
@@ -800,14 +803,14 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    }
    xf86LoaderReqSymbols("fbScreenInit", NULL);
 
-   if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {
+   if (!xf86ReturnOptValBool(pI810->Options, OPTION_NOACCEL, FALSE)) {
       if (!xf86LoadSubModule(pScrn, "xaa")) {
 	 I810FreeRec(pScrn);
 	 return FALSE;
       }
    }
 
-   if (!xf86ReturnOptValBool(I810Options, OPTION_SW_CURSOR, FALSE)) {
+   if (!xf86ReturnOptValBool(pI810->Options, OPTION_SW_CURSOR, FALSE)) {
       if (!xf86LoadSubModule(pScrn, "ramdac")) {
 	 I810FreeRec(pScrn);
 	 return FALSE;
@@ -815,7 +818,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       xf86LoaderReqSymLists(ramdacSymbols, NULL);
    }
 
-   if (xf86GetOptValInteger(I810Options, OPTION_COLOR_KEY, &(pI810->colorKey)))
+   if (xf86GetOptValInteger(pI810->Options, OPTION_COLOR_KEY, &(pI810->colorKey)))
    {
       xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video overlay key set to 0x%x\n",
                                                 pI810->colorKey);
@@ -1408,7 +1411,7 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    }
 
    /* Turn on 8 bit dac if requested */
-   if (xf86ReturnOptValBool(I810Options, OPTION_DAC_6BIT, FALSE))
+   if (xf86ReturnOptValBool(pI810->Options, OPTION_DAC_6BIT, FALSE))
       i810Reg->PixelPipeCfg0 = DAC_6_BIT;
    else
       i810Reg->PixelPipeCfg0 = DAC_8_BIT;
@@ -1540,6 +1543,32 @@ I810ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
    return TRUE;
 }
 
+
+static void
+I810LoadPalette15(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
+		  VisualPtr pVisual) {
+   I810Ptr pI810;
+   vgaHWPtr hwp;
+   int i, j, index;
+   unsigned char r, g, b;
+
+   pI810 = I810PTR(pScrn);
+   hwp = VGAHWPTR(pScrn);
+
+   for (i=0; i<numColors; i++) {
+      index=indices[i];
+      r=colors[index].red;
+      g=colors[index].green;
+      b=colors[index].blue;
+      for (j=0; j<8; j++) {
+	 hwp->writeDacWriteAddr(hwp, (index<<3)+j);
+	 hwp->writeDacData(hwp, r);
+	 hwp->writeDacData(hwp, g);
+	 hwp->writeDacData(hwp, b);
+      }
+   }
+}
+
 static void
 I810LoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 		  VisualPtr pVisual) {
@@ -1643,7 +1672,7 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
    pI810->FbMemBox.y1=0;
    pI810->FbMemBox.y2=pScrn->virtualY;
 
-   xf86GetOptValInteger(I810Options, OPTION_CACHE_LINES, &cache_lines);
+   xf86GetOptValInteger(pI810->Options, OPTION_CACHE_LINES, &cache_lines);
 
    if (cache_lines < 0) {
       /* make sure there is enough for two DVD sized YUV buffers */
@@ -1655,7 +1684,7 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
     *
     * Had a bug here where maxCacheLines was computed to be less than 0.
     * Not sure why 256 was initially subtracted from videoRam in the
-    * maxCacheLines calculation, but that was causesing a problem
+    * maxCacheLines calculation, but that was causing a problem
     * for configurations that have exactly enough Ram for the framebuffer.
     * Common code should catch the case where there isn't enough space for 
     * framebuffer, we'll just check for no space for cache_lines.  -jens
@@ -1760,8 +1789,8 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     * InitGLXVisuals call back.
     */
    
-   if (xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE) ||
-       !xf86ReturnOptValBool(I810Options, OPTION_DRI, TRUE)) {
+   if (xf86ReturnOptValBool(pI810->Options, OPTION_NOACCEL, FALSE) ||
+       !xf86ReturnOptValBool(pI810->Options, OPTION_DRI, TRUE)) {
       pI810->directRenderingEnabled = FALSE;
       driFrom = X_CONFIG;
    } else {
@@ -1841,7 +1870,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       return FALSE;
    }
 
-   if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {
+   if (!xf86ReturnOptValBool(pI810->Options, OPTION_NOACCEL, FALSE)) {
       if (pI810->LpRing.mem.Size != 0) {
          I810SetRingRegs( pScrn );
 
@@ -1858,7 +1887,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
    miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
-   if (!xf86ReturnOptValBool(I810Options, OPTION_SW_CURSOR, FALSE)) {
+   if (!xf86ReturnOptValBool(pI810->Options, OPTION_SW_CURSOR, FALSE)) {
       if (!I810CursorInit(pScreen)) {
          xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
                     "Hardware cursor initialization failed\n");
@@ -1869,10 +1898,17 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
    /* Use driver specific palette load routines for Direct Color support. -jens */
    if (pScrn->bitsPerPixel==16) {
-      if (!xf86HandleColormaps(pScreen, 256, 8, I810LoadPalette16, 0,
-			       CMAP_PALETTED_TRUECOLOR|
-			       CMAP_RELOAD_ON_MODE_SWITCH))
+      if (pScrn->depth == 15) {
+	 if (!xf86HandleColormaps(pScreen, 256, 8, I810LoadPalette15, 0,
+				CMAP_PALETTED_TRUECOLOR|
+				CMAP_RELOAD_ON_MODE_SWITCH))
 	 return FALSE;
+      } else {
+	 if (!xf86HandleColormaps(pScreen, 256, 8, I810LoadPalette16, 0,
+				CMAP_PALETTED_TRUECOLOR|
+				CMAP_RELOAD_ON_MODE_SWITCH))
+	 return FALSE;
+      }
    } else {
       if (!xf86HandleColormaps(pScreen, 256, 8, I810LoadPalette24, 0,
 			       CMAP_PALETTED_TRUECOLOR|

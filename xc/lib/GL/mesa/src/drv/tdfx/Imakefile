@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.24 2001/04/03 02:29:36 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.25.2.1 2001/06/01 07:42:23 alanh Exp $
 
 #include <Threads.tmpl>
 
@@ -22,6 +22,8 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.24 2001/04/03 02:29:36
 #ifdef i386Architecture
 #include "../../X86/Imakefile.inc"
 #endif
+
+       DEPEND_DEFINES = -D__linux__
 
 #ifdef FreeBSDArchitecture
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(MESA_ASM_DEFINES) -DDRI_BUILD

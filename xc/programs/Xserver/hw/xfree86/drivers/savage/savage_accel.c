@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/savage/savage_accel.c,v 1.8 2001/04/19 14:09:36 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/savage/savage_accel.c,v 1.10 2001/05/18 23:35:32 dawes Exp $ */
 
 /*
  *
@@ -198,8 +198,12 @@ void SavageWriteBitmapCPUToScreenColorExpand (
     unsigned int planemask
 );
 
+unsigned long writedw( unsigned long addr, unsigned long value );
+unsigned long readdw( unsigned long addr );
+unsigned long readfb( unsigned long addr );
+unsigned long writefb( unsigned long addr, unsigned long value );
+void writescan( unsigned long scan, unsigned long color );
 
-void SavageSetGBD( ScrnInfoPtr );
 
 /*
  * This is used to cache the last known value for routines we want to
@@ -230,20 +234,7 @@ SavageInitialize2DEngine(ScrnInfoPtr pScrn)
     OUTREG(0x812C, ~0); /* enable all read planes */
     OUTREG16(0x8134, 0x27);
     OUTREG16(0x8136, 0x07);
-
-    if( psav->ShadowStatus && !psav->ShadowPhysical )
-    {
-	psav->ShadowPhysical = 
-	    psav->FrameBufferBase + psav->CursorKByte*1024 + 4096 - 32;
-
-	psav->ShadowVirtual = (unsigned long*)
-	    (psav->FBBase + psav->CursorKByte*1024 + 4096 - 32);
-
-	xf86DrvMsg( pScrn->scrnIndex, X_PROBED,
-	    "Shadow area physical %08x, linear %08x\n",
-	    psav->ShadowPhysical, psav->ShadowVirtual );
-    }
-
+    
     switch( psav->Chipset ) {
 
     case S3_SAVAGE3D:
