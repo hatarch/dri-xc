@@ -311,25 +311,32 @@ int drmRadeonFlushIndices( int fd, int prim, int index,
    }
 }
 
-int drmRadeonTextureBlit( int fd, int index,
-			  int offset, int pitch, int format,
-			  int x, int y, int width, int height )
+int drmRadeonLoadTexture( int fd, int offset, int pitch, int format,
+			  int width, int height, drmRadeonTexImage *image )
 {
-   drm_radeon_blit_t blit;
+   drm_radeon_texture_t tex;
+   drm_radeon_tex_image_t tmp;
+   int ret;
 
-   blit.idx = index;
-   blit.offset = offset;
-   blit.pitch = pitch;
-   blit.format = format;
-   blit.x = x;
-   blit.y = y;
-   blit.width = width;
-   blit.height = height;
+   tex.offset = offset;
+   tex.pitch = pitch;
+   tex.format = format;
+   tex.width = width;
+   tex.height = height;
+   tex.image = &tmp;
 
-   if ( ioctl( fd, DRM_IOCTL_RADEON_BLIT, &blit ) < 0 ) {
-      return -errno;
-   } else {
+   /* This gets updated by the kernel when a multipass blit is needed.
+    */
+   memcpy( &tmp, image, sizeof(drm_radeon_tex_image_t) );
+
+   do {
+      ret = ioctl( fd, DRM_IOCTL_RADEON_TEXTURE, &tex );
+   } while ( ret && errno == EAGAIN );
+
+   if ( ret == 0 ) {
       return 0;
+   } else {
+      return -errno;
    }
 }
 

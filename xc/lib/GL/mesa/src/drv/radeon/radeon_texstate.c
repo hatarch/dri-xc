@@ -58,27 +58,6 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    GLint i;
    GLuint txalpha;
 
-#if 0
-   switch ( texImage->Format ) {
-   case GL_RGBA:
-   case GL_ALPHA:
-   case GL_LUMINANCE_ALPHA:
-      txalpha = RADEON_TXFORMAT_ALPHA_IN_MAP;
-      break;
-
-   case GL_RGB:
-   case GL_LUMINANCE:
-   case GL_INTENSITY:
-      txalpha = 0;
-      break;
-
-   case GL_COLOR_INDEX:
-   default:
-      radeonSwapOutTexObj( rmesa, t );
-      return;
-   }
-#endif
-
    /* Calculate dimensions in log domain.
     */
    for ( i = 1, log2Height = 0 ; i < texImage->Height ; i *= 2 ) {
@@ -158,7 +137,9 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       t->image[i].width  = width;
       t->image[i].height = height;
 
+#if 0
       t->image[i].dwords = size / sizeof(CARD32);
+#endif
 
       /* While blits must have a pitch of at least 64 bytes, mipmaps
        * must be aligned on a 32-byte boundary (just like each texture
@@ -175,11 +156,10 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       }
 
       if ( 0 )
-	 fprintf( stderr, "level=%d p=%d   %dx%d -> %dx%d at (%d,%d)  %d dwords\n",
+	 fprintf( stderr, "level=%d p=%d   %dx%d -> %dx%d at (%d,%d)\n",
 		  i, blitWidth, texImage->Width, texImage->Height,
 		  t->image[i].width, t->image[i].height,
-		  t->image[i].x, t->image[i].y,
-		  t->image[i].dwords );
+		  t->image[i].x, t->image[i].y );
    }
 
    log2MinSize = log2Size - i + 1;
@@ -195,13 +175,10 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 
    t->pp_txformat &= ~(RADEON_TXFORMAT_WIDTH_MASK |
 		       RADEON_TXFORMAT_HEIGHT_MASK);
-   t->pp_txformat = ((log2Width << RADEON_TXFORMAT_WIDTH_SHIFT) |
-		     (log2Height << RADEON_TXFORMAT_HEIGHT_SHIFT));
-
-#if 0
-   radeonUploadTexImages( rmesa, t );
-#endif
+   t->pp_txformat |= ((log2Width << RADEON_TXFORMAT_WIDTH_SHIFT) |
+		      (log2Height << RADEON_TXFORMAT_HEIGHT_SHIFT));
 }
+
 
 /* ================================================================
  * Texture combine functions
@@ -1163,6 +1140,4 @@ void radeonUpdateTextureState( GLcontext *ctx )
    }
 
    rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
-
-   fprintf( stderr, "   fallback = 0x%x\n", rmesa->Fallback );
 }

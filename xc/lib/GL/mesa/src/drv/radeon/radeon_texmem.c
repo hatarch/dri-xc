@@ -490,27 +490,27 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 				  radeonTexObjPtr t, GLint level,
 				  GLint x, GLint y, GLint width, GLint height )
 {
-#if 0
-   struct gl_texture_image *image;
+   struct gl_texture_image *texImage;
+   const struct gl_texture_format *texFormat;
    GLint texelsPerDword = 0;
    GLint imageX, imageY, imageWidth, imageHeight;
    GLint blitX, blitY, blitWidth, blitHeight;
    GLint imageRows, blitRows;
-   GLint remaining ;
+   GLint remaining;
    GLint format, dwords;
    CARD32 pitch, offset;
    drmBufPtr buffer;
    CARD32 *dst;
+   GLint ret;
 
    /* Ensure we have a valid texture to upload */
-   if ( ( level < 0 ) || ( level >= RADEON_MAX_TEXTURE_LEVELS ) )
+   texImage = t->tObj->Image[level];
+   if ( !texImage )
       return;
 
-   image = t->tObj->Image[level];
-   if ( !image )
-      return;
+   texFormat = texImage->TexFormat;
 
-   switch ( t->texelBytes ) {
+   switch ( texFormat->TexelBytes ) {
    case 1:
       texelsPerDword = 4;
       break;
@@ -522,21 +522,21 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
       break;
    }
 
-   format = t->setup.pp_txformat & RADEON_TXF_FORMAT_MASK;
+   format = t->pp_txformat & RADEON_TXFORMAT_FORMAT_MASK;
 
    imageX = 0;
    imageY = 0;
-   imageWidth = image->Width;
-   imageHeight = image->Height;
+   imageWidth = texImage->Width;
+   imageHeight = texImage->Height;
 
    blitX = t->image[level].x;
    blitY = t->image[level].y;
    blitWidth = t->image[level].width;
    blitHeight = t->image[level].height;
 
-   dwords = t->image[level].dwords;
+   /* dwords = t->image[level].dwords; */
    offset = t->bufAddr;
-   pitch = (t->image[0].width * t->texelBytes) / 64;
+   pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
 
 #if ENABLE_PERF_BOXES
    /* Bump the performace counter */
@@ -548,11 +548,26 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 	       imageWidth, imageHeight, imageX, imageY );
       fprintf( stderr, "   upload  blit: %d,%d at %d,%d\n",
 	       blitWidth, blitHeight, blitX, blitY );
-      fprintf( stderr, "       blit ofs: 0x%07x pitch: 0x%x dwords: %d "
+      fprintf( stderr, "       blit ofs: 0x%07x pitch: 0x%x "
 	       "level: %d format: %x\n",
-	       (GLuint)offset, (GLuint)pitch, dwords, level, format );
+	       (GLuint)offset, (GLuint)pitch, level, format );
    }
 
+
+
+   ret = drmRadeonLoadTexture( rmesa->driFd, offset, pitch, format,
+			       imageWidth, imageHeight, &t->image[level] );
+
+   if ( ret ) {
+      UNLOCK_HARDWARE( rmesa );
+      fprintf( stderr, "drmRadeonTextureBlit: return = %d\n", ret );
+      exit( 1 );
+   }
+
+
+
+
+#if 0
    /* Subdivide the texture if required */
    if ( dwords <= RADEON_BUFFER_MAX_DWORDS / 2 ) {
       imageRows = imageHeight;
@@ -610,10 +625,10 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 			    offset, pitch, format,
 			    blitX, blitY, blitWidth, blitHeight );
    }
+#endif
 
    rmesa->new_state |= RADEON_NEW_CONTEXT;
    rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MASKS;
-#endif
 }
 
 /* Upload the texture images associated with texture `t'.  This might
@@ -626,7 +641,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
    int i;
    int heap;
 
-   if ( 1/*RADEON_DEBUG & DEBUG_VERBOSE_API*/ ) {
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %p )\n",
 	       __FUNCTION__, rmesa->glCtx, t );
    }

@@ -599,33 +599,33 @@ tdfxTexGetFormat( tdfxContextPtr fxMesa, struct gl_texture_image *texImage,
    case 4:
       if ( format == GL_BGRA ) {
 	 if ( type == GL_UNSIGNED_INT_8_8_8_8_REV && allow32bpp ) {
-	    SET_FORMAT( GR_TEXFMT_ARGB_8888, gl_texformat_argb8888 );
+	    SET_FORMAT( GR_TEXFMT_ARGB_8888, _mesa_texformat_argb8888 );
 	    break;
 	 } else if ( type == GL_UNSIGNED_SHORT_4_4_4_4_REV ) {
-	    SET_FORMAT( GR_TEXFMT_ARGB_4444, gl_texformat_argb4444 );
+	    SET_FORMAT( GR_TEXFMT_ARGB_4444, _mesa_texformat_argb4444 );
 	    break;
 	 } else if ( type == GL_UNSIGNED_SHORT_1_5_5_5_REV ) {
-	    SET_FORMAT( GR_TEXFMT_ARGB_1555, gl_texformat_argb1555 );
+	    SET_FORMAT( GR_TEXFMT_ARGB_1555, _mesa_texformat_argb1555 );
 	    break;
 	 }
       }
       if ( allow32bpp && is32bpp ) {
-	 SET_FORMAT( GR_TEXFMT_ARGB_8888, gl_texformat_rgba8888 );
+	 SET_FORMAT( GR_TEXFMT_ARGB_8888, _mesa_texformat_rgba8888 );
       } else {
-	 SET_FORMAT( GR_TEXFMT_ARGB_4444, gl_texformat_argb4444 );
+	 SET_FORMAT( GR_TEXFMT_ARGB_4444, _mesa_texformat_argb4444 );
       }
       break;
 
    case GL_RGB:
    case 3:
       if ( format == GL_RGB && type == GL_UNSIGNED_SHORT_5_6_5 ) {
-	 SET_FORMAT( GR_TEXFMT_RGB_565, gl_texformat_rgb565 );
+	 SET_FORMAT( GR_TEXFMT_RGB_565, _mesa_texformat_rgb565 );
 	 break;
       }
       if ( allow32bpp && is32bpp ) {
-	 SET_FORMAT( GR_TEXFMT_ARGB_8888, gl_texformat_rgba8888 );
+	 SET_FORMAT( GR_TEXFMT_ARGB_8888, _mesa_texformat_rgba8888 );
       } else {
-	 SET_FORMAT( GR_TEXFMT_RGB_565, gl_texformat_rgb565 );
+	 SET_FORMAT( GR_TEXFMT_RGB_565, _mesa_texformat_rgb565 );
       }
       break;
 
@@ -636,31 +636,31 @@ tdfxTexGetFormat( tdfxContextPtr fxMesa, struct gl_texture_image *texImage,
    case GL_RGB10_A2:
    case GL_RGBA12:
    case GL_RGBA16:
-      SET_FORMAT_32BPP( GR_TEXFMT_ARGB_8888, gl_texformat_argb8888,
-			GR_TEXFMT_ARGB_4444, gl_texformat_argb4444 );
+      SET_FORMAT_32BPP( GR_TEXFMT_ARGB_8888, _mesa_texformat_argb8888,
+			GR_TEXFMT_ARGB_4444, _mesa_texformat_argb4444 );
       break;
 
    case GL_RGBA4:
    case GL_RGBA2:
-      SET_FORMAT( GR_TEXFMT_ARGB_4444, gl_texformat_argb4444 );
+      SET_FORMAT( GR_TEXFMT_ARGB_4444, _mesa_texformat_argb4444 );
       break;
 
    case GL_RGB5_A1:
-      SET_FORMAT( GR_TEXFMT_ARGB_1555, gl_texformat_argb1555 );
+      SET_FORMAT( GR_TEXFMT_ARGB_1555, _mesa_texformat_argb1555 );
       break;
 
    case GL_RGB8:
    case GL_RGB10:
    case GL_RGB12:
    case GL_RGB16:
-      SET_FORMAT_32BPP( GR_TEXFMT_ARGB_8888, gl_texformat_argb8888,
-			GR_TEXFMT_RGB_565,   gl_texformat_rgb565 );
+      SET_FORMAT_32BPP( GR_TEXFMT_ARGB_8888, _mesa_texformat_argb8888,
+			GR_TEXFMT_RGB_565,   _mesa_texformat_rgb565 );
       break;
 
    case GL_RGB5:
    case GL_RGB4:
    case GL_R3_G3_B2:
-      SET_FORMAT( GR_TEXFMT_RGB_565, gl_texformat_rgb565 );
+      SET_FORMAT( GR_TEXFMT_RGB_565, _mesa_texformat_rgb565 );
       break;
 
    case GL_ALPHA:
@@ -668,7 +668,7 @@ tdfxTexGetFormat( tdfxContextPtr fxMesa, struct gl_texture_image *texImage,
    case GL_ALPHA8:
    case GL_ALPHA12:
    case GL_ALPHA16:
-      SET_FORMAT( GR_TEXFMT_ALPHA_8, gl_texformat_a8 );
+      SET_FORMAT( GR_TEXFMT_ALPHA_8, _mesa_texformat_a8 );
       break;
 
    case 1:
@@ -677,7 +677,8 @@ tdfxTexGetFormat( tdfxContextPtr fxMesa, struct gl_texture_image *texImage,
    case GL_LUMINANCE8:
    case GL_LUMINANCE12:
    case GL_LUMINANCE16:
-      SET_FORMAT( GR_TEXFMT_INTENSITY_8, gl_texformat_l8 );
+      SET_FORMAT( GR_TEXFMT_INTENSITY_8, _mesa_texformat_l8 );
+      break;
 
    case 2:
    case GL_LUMINANCE_ALPHA:
@@ -687,7 +688,7 @@ tdfxTexGetFormat( tdfxContextPtr fxMesa, struct gl_texture_image *texImage,
    case GL_LUMINANCE12_ALPHA4:
    case GL_LUMINANCE12_ALPHA12:
    case GL_LUMINANCE16_ALPHA16:
-      SET_FORMAT( GR_TEXFMT_ALPHA_INTENSITY_88, gl_texformat_al88 );
+      SET_FORMAT( GR_TEXFMT_ALPHA_INTENSITY_88, _mesa_texformat_al88 );
       break;
 
    case GL_INTENSITY:
@@ -695,7 +696,7 @@ tdfxTexGetFormat( tdfxContextPtr fxMesa, struct gl_texture_image *texImage,
    case GL_INTENSITY8:
    case GL_INTENSITY12:
    case GL_INTENSITY16:
-      SET_FORMAT( GR_TEXFMT_ALPHA_8, gl_texformat_i8 );
+      SET_FORMAT( GR_TEXFMT_ALPHA_8, _mesa_texformat_i8 );
       break;
 
    case GL_COLOR_INDEX:
@@ -705,12 +706,12 @@ tdfxTexGetFormat( tdfxContextPtr fxMesa, struct gl_texture_image *texImage,
    case GL_COLOR_INDEX8_EXT:
    case GL_COLOR_INDEX12_EXT:
    case GL_COLOR_INDEX16_EXT:
-      SET_FORMAT( GR_TEXFMT_P_8, gl_texformat_ci8 );
+      SET_FORMAT( GR_TEXFMT_P_8, _mesa_texformat_ci8 );
       break;
 
    case GL_COMPRESSED_RGB_FXT1_3DFX:
    case GL_COMPRESSED_RGBA_FXT1_3DFX:
-      SET_FORMAT( GR_TEXFMT_ARGB_CMP_FXT1, gl_texformat_argb8888 );
+      SET_FORMAT( GR_TEXFMT_ARGB_CMP_FXT1, _mesa_texformat_argb8888 );
       break;
 
    default:
@@ -720,10 +721,6 @@ tdfxTexGetFormat( tdfxContextPtr fxMesa, struct gl_texture_image *texImage,
    }
 
    texImage->TexFormat = texFormat;
-
-   /* Housekeeping...
-    */
-   _mesa_update_teximage_component_sizes( texImage );
 
    return ret;
 }
@@ -855,6 +852,8 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
       mml->glideFormat = glideFormat;
       mml->width = dstWidth;
       mml->height = dstHeight;
+      mml->wScale = wScale;
+      mml->hScale = hScale;
       mml->dataSize = texSize;
       ti->info.format = glideFormat;
       tdfxTMMoveOutTM(fxMesa, texObj);
@@ -878,13 +877,35 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
    }
 
    /* store the texture image into uncompressedImage */
-   if ( !_mesa_convert_texsubimage( texFormat->IntFormat,
-				    0, 0, texImage->Width,
-				    texImage->Height, texImage->Width,
-				    format, type, packing, pixels,
-				    uncompressedImage ) ) {
+   if ( !_mesa_convert_texsubimage2d( texFormat->IntFormat,
+				      0, 0, texImage->Width,
+				      texImage->Height, texImage->Width,
+				      format, type, packing, pixels,
+				      uncompressedImage ) ) {
       /*printf("convert failed\n");*/
       return GL_FALSE;  /* not necessarily an error */
+   }
+
+   /* GH: Sigh...
+    */
+   if ( wScale > 1 || hScale > 1 ) {
+      void *rescaledImage;
+
+      rescaledImage
+	 = (void *) MALLOC( dstWidth * dstHeight * texFormat->TexelBytes );
+      if ( !rescaledImage )
+	 return GL_FALSE;
+
+      _mesa_rescale_teximage2d( texFormat,
+				texImage->Width, texImage->Height,
+				dstWidth, dstHeight,
+				uncompressedImage, rescaledImage );
+
+      FREE( uncompressedImage );
+      uncompressedImage = rescaledImage;
+      if ( !isCompressedFormat ) {
+	 mml->data = rescaledImage;
+      }
    }
 
    /*
@@ -892,14 +913,14 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
     */
    if (isCompressedFormat) {
       TxErrorCallbackFnc_t oldErrorCallback;
-      (*txErrorSetCallbackProc)(fxTexusError, &oldErrorCallback);
-      (*txImgQuantizeProc)((char *)mml->data,
-			   (char *)uncompressedImage,
-			   texImage->Width,
-			   texImage->Height,
-			   glideFormat,
-			   TX_DITHER_NONE);
-      (*txErrorSetCallbackProc)(oldErrorCallback, NULL);
+      txErrorSetCallbackProc(fxTexusError, &oldErrorCallback);
+      txImgQuantizeProc((char *)mml->data,
+			(char *)uncompressedImage,
+			texImage->Width,
+			texImage->Height,
+			glideFormat,
+			TX_DITHER_NONE);
+      txErrorSetCallbackProc(oldErrorCallback, NULL);
       if (uncompressedImage != mml->data) {
 	 /*
 	  * We do not need this any more, errors or no.
@@ -1001,10 +1022,10 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
       /*
        * Convert the data.
        */
-      result = _mesa_convert_texsubimage( MESA_FORMAT_ARGB8888,
-					  xoffset, yoffset, width, height,
-					  texImage->Width, format, type,
-					  packing, pixels, mml->data );
+      result = _mesa_convert_texsubimage2d( MESA_FORMAT_ARGB8888,
+					    xoffset, yoffset, width, height,
+					    texImage->Width, format, type,
+					    packing, pixels, mml->data );
       if (!result) {
 	 FREE(uncompressedImage);
 	 printf("TexSubImage convert failed\n");
@@ -1028,10 +1049,10 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
        */
       FREE(uncompressedImage);
    } else {
-      result = _mesa_convert_texsubimage( texImage->TexFormat->IntFormat,
-					  xoffset, yoffset, width, height,
-					  texImage->Width, format, type,
-					  packing, pixels, mml->data );
+      result = _mesa_convert_texsubimage2d( texImage->TexFormat->IntFormat,
+					    xoffset, yoffset, width, height,
+					    texImage->Width, format, type,
+					    packing, pixels, mml->data );
    }
 
    if (!result) {

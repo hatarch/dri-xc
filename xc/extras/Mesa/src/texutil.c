@@ -71,7 +71,7 @@ typedef GLboolean (*convert_func)( struct gl_texture_convert *convert );
 #define DST_TEXELS_PER_DWORD	1
 
 #define CONVERT_TEXEL( src )						\
-		PACK_COLOR_8888( src[0], src[1], src[2], src[4] )
+		PACK_COLOR_8888( src[3], src[2], src[1], src[0] )
 
 #define CONVERT_DIRECT
 
@@ -83,13 +83,25 @@ typedef GLboolean (*convert_func)( struct gl_texture_convert *convert );
 
 
 #define CONVERT_TEXEL( src )						\
+		PACK_COLOR_8888( src[0], src[1], src[2], src[3] )
+
+#define CONVERT_TEXEL_DWORD( src )	CONVERT_TEXEL( src )
+
+#define SRC_TEXEL_BYTES		4
+
+#define TAG(x) x##_abgr8888_to_rgba8888
+#define PRESERVE_DST_TYPE
+#include "texutil_tmp.h"
+
+
+#define CONVERT_TEXEL( src )						\
 		PACK_COLOR_8888( src[0], src[1], src[2], 0xff )
 
 #define CONVERT_TEXEL_DWORD( src )	CONVERT_TEXEL( src )
 
 #define SRC_TEXEL_BYTES		3
 
-#define TAG(x) x##_rgb888_to_rgba8888
+#define TAG(x) x##_bgr888_to_rgba8888
 #include "texutil_tmp.h"
 
 
@@ -99,16 +111,21 @@ static GLboolean name##_rgba8888( struct gl_texture_convert *convert )	\
    convert_func *tab;							\
    GLint index = convert->index;					\
 									\
-   if ( convert->format == GL_RGBA &&					\
-	( convert->type == GL_UNSIGNED_BYTE ||				\
-	  convert->type == GL_UNSIGNED_INT_8_8_8_8 ) )			\
+   if ( convert->format == GL_ABGR_EXT &&				\
+	convert->type == GL_UNSIGNED_INT_8_8_8_8_REV )			\
    {									\
       tab = name##_tab_rgba8888_direct;					\
+   }									\
+   else if ( convert->format == GL_RGBA &&				\
+	     ( convert->type == GL_UNSIGNED_BYTE ||			\
+	       convert->type == GL_UNSIGNED_INT_8_8_8_8 ) )		\
+   {									\
+      tab = name##_tab_abgr8888_to_rgba8888;				\
    }									\
    else if ( convert->format == GL_RGB &&				\
 	     convert->type == GL_UNSIGNED_BYTE )			\
    {									\
-      tab = name##_tab_rgb888_to_rgba8888;				\
+      tab = name##_tab_bgr888_to_rgba8888;				\
    }									\
    else									\
    {									\

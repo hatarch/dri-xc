@@ -246,7 +246,7 @@ extern radeonContextPtr radeonMakeCurrent( radeonContextPtr oldCtx,
 /* ================================================================
  * Debugging:
  */
-#define DO_DEBUG		1
+#define DO_DEBUG		0
 #define ENABLE_PERF_BOXES	0
 
 #if DO_DEBUG

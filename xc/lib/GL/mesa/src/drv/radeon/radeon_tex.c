@@ -130,7 +130,7 @@ static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *tObj )
 
    t = CALLOC_STRUCT( radeon_tex_obj );
 
-   if ( 1/*RADEON_DEBUG & DEBUG_VERBOSE_API*/ ) {
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, t );
    }
 
@@ -253,7 +253,7 @@ static GLint radeonGetTexFormat( radeonContextPtr rmesa,
    const struct gl_texture_format *texFormat;
    GLint ret;
 
-   if ( 1 )
+   if ( 0 )
       fprintf( stderr, "internal=%s format=%s type=%s\n",
 	       texImage->IntFormat == 3 ? "GL_RGB (3)" :
 	       texImage->IntFormat == 4 ? "GL_RGBA (4)" :
@@ -287,28 +287,28 @@ static GLint radeonGetTexFormat( radeonContextPtr rmesa,
    case 4:
       if ( format == GL_BGRA ) {
 	 if ( type == GL_UNSIGNED_INT_8_8_8_8_REV ) {
-	    SET_FORMAT( RADEON_TXFORMAT_RGBA8888, gl_texformat_rgba8888 );
+	    SET_FORMAT( RADEON_TXFORMAT_RGBA8888, _mesa_texformat_rgba8888 );
 	    break;
 	 } else if ( type == GL_UNSIGNED_SHORT_4_4_4_4_REV ) {
-	    SET_FORMAT( RADEON_TXFORMAT_ARGB4444, gl_texformat_argb4444 );
+	    SET_FORMAT( RADEON_TXFORMAT_ARGB4444, _mesa_texformat_argb4444 );
 	    break;
 	 } else if ( type == GL_UNSIGNED_SHORT_1_5_5_5_REV ) {
-	    SET_FORMAT( RADEON_TXFORMAT_ARGB1555, gl_texformat_argb1555 );
+	    SET_FORMAT( RADEON_TXFORMAT_ARGB1555, _mesa_texformat_argb1555 );
 	    break;
 	 }
       }
-      SET_FORMAT_32BPP( RADEON_TXFORMAT_RGBA8888, gl_texformat_rgba8888,
-			RADEON_TXFORMAT_ARGB4444, gl_texformat_argb4444 );
+      SET_FORMAT_32BPP( RADEON_TXFORMAT_RGBA8888, _mesa_texformat_rgba8888,
+			RADEON_TXFORMAT_ARGB4444, _mesa_texformat_argb4444 );
       break;
 
    case GL_RGB:
    case 3:
       if ( format == GL_RGB && type == GL_UNSIGNED_SHORT_5_6_5 ) {
-	 SET_FORMAT( RADEON_TXFORMAT_RGB565, gl_texformat_rgb565 );
+	 SET_FORMAT( RADEON_TXFORMAT_RGB565, _mesa_texformat_rgb565 );
 	 break;
       }
-      SET_FORMAT_32BPP( RADEON_TXFORMAT_RGBA8888, gl_texformat_rgba8888,
-			RADEON_TXFORMAT_RGB565,   gl_texformat_rgb565 );
+      SET_FORMAT_32BPP( RADEON_TXFORMAT_RGBA8888, _mesa_texformat_rgba8888,
+			RADEON_TXFORMAT_RGB565,   _mesa_texformat_rgb565 );
       break;
 
       /* GH: Okay, keep checking as normal.  Still test for GL_RGB,
@@ -318,31 +318,31 @@ static GLint radeonGetTexFormat( radeonContextPtr rmesa,
    case GL_RGB10_A2:
    case GL_RGBA12:
    case GL_RGBA16:
-      SET_FORMAT_32BPP( RADEON_TXFORMAT_RGBA8888, gl_texformat_rgba8888,
-			RADEON_TXFORMAT_ARGB4444, gl_texformat_argb4444 );
+      SET_FORMAT_32BPP( RADEON_TXFORMAT_RGBA8888, _mesa_texformat_rgba8888,
+			RADEON_TXFORMAT_ARGB4444, _mesa_texformat_argb4444 );
       break;
 
    case GL_RGBA4:
    case GL_RGBA2:
-      SET_FORMAT( RADEON_TXFORMAT_ARGB4444, gl_texformat_argb4444 );
+      SET_FORMAT( RADEON_TXFORMAT_ARGB4444, _mesa_texformat_argb4444 );
       break;
 
    case GL_RGB5_A1:
-      SET_FORMAT( RADEON_TXFORMAT_ARGB1555, gl_texformat_argb1555 );
+      SET_FORMAT( RADEON_TXFORMAT_ARGB1555, _mesa_texformat_argb1555 );
       break;
 
    case GL_RGB8:
    case GL_RGB10:
    case GL_RGB12:
    case GL_RGB16:
-      SET_FORMAT_32BPP( RADEON_TXFORMAT_RGBA8888, gl_texformat_rgba8888,
-			RADEON_TXFORMAT_RGB565,   gl_texformat_rgb565 );
+      SET_FORMAT_32BPP( RADEON_TXFORMAT_RGBA8888, _mesa_texformat_rgba8888,
+			RADEON_TXFORMAT_RGB565,   _mesa_texformat_rgb565 );
       break;
 
    case GL_RGB5:
    case GL_RGB4:
    case GL_R3_G3_B2:
-      SET_FORMAT( RADEON_TXFORMAT_RGB565, gl_texformat_rgb565 );
+      SET_FORMAT( RADEON_TXFORMAT_RGB565, _mesa_texformat_rgb565 );
       break;
 
    case GL_ALPHA:
@@ -350,7 +350,7 @@ static GLint radeonGetTexFormat( radeonContextPtr rmesa,
    case GL_ALPHA8:
    case GL_ALPHA12:
    case GL_ALPHA16:
-      SET_FORMAT( RADEON_TXFORMAT_AI88, gl_texformat_al88 );
+      SET_FORMAT( RADEON_TXFORMAT_AI88, _mesa_texformat_al88 );
       break;
 
    case 1:
@@ -359,7 +359,7 @@ static GLint radeonGetTexFormat( radeonContextPtr rmesa,
    case GL_LUMINANCE8:
    case GL_LUMINANCE12:
    case GL_LUMINANCE16:
-      SET_FORMAT( RADEON_TXFORMAT_AI88, gl_texformat_al88 );
+      SET_FORMAT( RADEON_TXFORMAT_AI88, _mesa_texformat_al88 );
       break;
 
    case 2:
@@ -370,7 +370,7 @@ static GLint radeonGetTexFormat( radeonContextPtr rmesa,
    case GL_LUMINANCE12_ALPHA4:
    case GL_LUMINANCE12_ALPHA12:
    case GL_LUMINANCE16_ALPHA16:
-      SET_FORMAT( RADEON_TXFORMAT_AI88, gl_texformat_al88 );
+      SET_FORMAT( RADEON_TXFORMAT_AI88, _mesa_texformat_al88 );
       break;
 
    case GL_INTENSITY:
@@ -378,7 +378,7 @@ static GLint radeonGetTexFormat( radeonContextPtr rmesa,
    case GL_INTENSITY8:
    case GL_INTENSITY12:
    case GL_INTENSITY16:
-      SET_FORMAT( RADEON_TXFORMAT_I8, gl_texformat_i8 );
+      SET_FORMAT( RADEON_TXFORMAT_I8, _mesa_texformat_i8 );
       break;
 
    case GL_COLOR_INDEX:
@@ -395,10 +395,6 @@ static GLint radeonGetTexFormat( radeonContextPtr rmesa,
    }
 
    texImage->TexFormat = texFormat;
-
-   /* Housekeeping...
-    */
-   _mesa_update_teximage_component_sizes( texImage );
 
    return ret;
 }
@@ -420,6 +416,10 @@ radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 
    if ( target != GL_TEXTURE_1D )
       return GL_FALSE;
+
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, t );
+   }
 
    if ( t ) {
       if ( t->bound ) FLUSH_BATCH( rmesa );
@@ -448,17 +448,31 @@ radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
    if ( !data )
       return GL_FALSE;
 
-   if ( !_mesa_convert_texsubimage( texFormat->IntFormat,
-				    0, 0, texImage->Width,
-				    texImage->Height, texImage->Width,
-				    format, type, packing,
-				    pixels, data ) ) {
+   if ( !_mesa_convert_texsubimage1d( texFormat->IntFormat,
+				      0, texImage->Width,
+				      format, type, packing,
+				      pixels, data ) ) {
+      fprintf( stderr, "   *** convert failed!\n" );
       FREE( data );
       return GL_FALSE;
    }
 
    t->image[level].data = data;
-   t->dirty_images = (1 << level);
+   t->dirty_images |= (1 << level);
+
+   /* Format-specific hardware state:
+    */
+   t->pp_txformat &= ~(RADEON_TXFORMAT_FORMAT_MASK |
+		       RADEON_TXFORMAT_ALPHA_IN_MAP);
+   t->pp_txformat |= txformat;
+
+   if ( txformat == RADEON_TXFORMAT_RGBA8888 ||
+	txformat == RADEON_TXFORMAT_ARGB4444 ||
+	txformat == RADEON_TXFORMAT_ARGB1555 ||
+	txformat == RADEON_TXFORMAT_AI88 ) {
+      t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
+   }
+
    rmesa->new_state |= RADEON_NEW_TEXTURE;
 
    *retainInternalCopy = GL_FALSE;
@@ -514,17 +528,17 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
    if ( !data )
       return GL_FALSE;
 
-   if ( !_mesa_convert_texsubimage( texFormat->IntFormat,
-				    0, 0, texImage->Width, texImage->Height,
-				    texImage->Width, format, type, packing,
-				    pixels, data ) ) {
+   if ( !_mesa_convert_texsubimage2d( texFormat->IntFormat,
+				      0, 0, texImage->Width, texImage->Height,
+				      texImage->Width, format, type, packing,
+				      pixels, data ) ) {
       fprintf( stderr, "   *** convert failed!\n" );
       FREE( data );
       return GL_FALSE;
    }
 
    t->image[level].data = data;
-   t->dirty_images = (1 << level);
+   t->dirty_images |= (1 << level);
 
    /* Format-specific hardware state:
     */
@@ -591,17 +605,18 @@ radeonDDTexImage3D( GLcontext *ctx, GLenum target, GLint level,
    if ( !data )
       return GL_FALSE;
 
-   if ( !_mesa_convert_texsubimage( texFormat->IntFormat,
-				    0, 0, texImage->Width,
-				    texImage->Height, texImage->Width,
-				    format, type, packing,
-				    pixels, data ) ) {
+   if ( !_mesa_convert_texsubimage3d( texFormat->IntFormat,
+				      0, 0, 0, texImage->Width,
+				      texImage->Height, texImage->Depth,
+				      texImage->Width, texImage->Height,
+				      format, type, packing,
+				      pixels, data ) ) {
       FREE( data );
       return GL_FALSE;
    }
 
    t->image[level].data = data;
-   t->dirty_images = (1 << level);
+   t->dirty_images |= (1 << level);
    rmesa->new_state |= RADEON_NEW_TEXTURE;
 
    *retainInternalCopy = GL_FALSE;
