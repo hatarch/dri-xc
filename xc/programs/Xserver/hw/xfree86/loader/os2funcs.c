@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/os2funcs.c,v 1.6 2002/05/31 18:46:00 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/os2funcs.c,v 1.7 2003/03/25 04:18:22 dawes Exp $ */
 /*
  * (c) Copyright 1997 by Sebastien Marineau
  *                      <marineau@genie.uottawa.ca>
@@ -40,6 +40,7 @@
 #include <sys/types.h>
 #include <umalloc.h>
 #include "os.h"
+#undef ADDRESS
 #include "xf86str.h"
 
 #define RESERVED_BLOCKS 4096  /* reserve 16MB memory for modules */

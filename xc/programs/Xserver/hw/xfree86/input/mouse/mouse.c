@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/mouse/mouse.c,v 1.69 2003/02/11 03:33:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/mouse/mouse.c,v 1.75 2003/08/04 10:32:29 eich Exp $ */
 /*
  *
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
@@ -241,6 +241,8 @@ static const OptionInfoRec mouseOptions[] = {
     { -1,			NULL,		  OPTV_NONE,	{0}, FALSE }
 };
 
+#define RETRY_COUNT 4
+
 /*
  * Microsoft (all serial models), Logitech MouseMan, First Mouse, etc,
  * ALPS GlidePoint, Thinking Mouse.
@@ -326,6 +328,7 @@ static MouseProtocolRec mouseProtocols[] = {
     { "IntelliMouse",		MSE_SERIAL,	msDefaults,	PROT_IMSERIAL },
     { "ThinkingMouse",		MSE_SERIAL,	msDefaults,	PROT_THINKING },
     { "AceCad",			MSE_SERIAL,	acecadDefaults,	PROT_ACECAD },
+    { "ValuMouseScroll",	MSE_SERIAL,	msDefaults,	PROT_VALUMOUSESCROLL },
 
     /* Standard PS/2 */
     { "PS/2",			MSE_PS2,	NULL,		PROT_PS2 },
@@ -471,7 +474,7 @@ MouseCommonOptions(InputInfoPtr pInfo)
 		lock--;
 
 		/* initialize table that maps drag lock mask to target mask */
-		pLock->nib_table[lock / NIB_SIZE][1 << (lock % NIB_BITS)] = 
+		pLock->nib_table[lock / NIB_BITS][1 << (lock % NIB_BITS)] = 
 			targetM;
 
 		/* add new drag lock to mask of drag locks */
@@ -905,6 +908,11 @@ MousePreInit(InputDriverPtr drv, IDevPtr dev, int flags)
     pInfo->always_core_feedback = 0;
     pInfo->conf_idev = dev;
 
+    /* Check if SendDragEvents has been disabled. */
+    if (!xf86SetBoolOption(dev->commonOptions, "SendDragEvents", TRUE)) {
+	pInfo->flags &= ~XI86_SEND_DRAG_EVENTS;
+    }
+
     /* Allocate the MouseDevRec and initialise it. */
     /*
      * XXX This should be done by a function in the core server since the
@@ -1049,6 +1057,11 @@ MouseReadInput(InputInfoPtr pInfo)
 
     while ((c = XisbRead(pMse->buffer)) >= 0) {
 	u = (unsigned char)c;
+
+#if defined (EXTMOUSEDEBUG) || defined (MOUSEDATADEBUG)
+	ErrorF("mouse byte: %2.2x\n",u);
+#endif
+
 #if 1
 	/* if we do autoprobing collect the data */
 	if (pMse->collectData && pMse->autoProbe)
@@ -1460,6 +1473,16 @@ MouseReadInput(InputInfoPtr pInfo)
 		      (signed char)(pBuf[6] << 1)) >> 1;
 		buttons |= (int)(~pBuf[7] & 0x7f) << 3;
 	    }
+	    break;
+
+	case PROT_VALUMOUSESCROLL:	/* Kensington ValuMouseScroll */
+            buttons = ((int)(pBuf[0] & 0x20) >> 3)
+                      | ((int)(pBuf[0] & 0x10) >> 4)
+                      | ((int)(pBuf[3] & 0x10) >> 3);
+            dx = (char)(((pBuf[0] & 0x03) << 6) | (pBuf[1] & 0x3F));
+            dy = (char)(((pBuf[0] & 0x0C) << 4) | (pBuf[2] & 0x3F));
+	    dz = (pBuf[3] & 0x08) ? ((int)(pBuf[3] & 0x0F) - 0x10) : 
+                                    ((int)(pBuf[3] & 0x0F));
 	    break;
 
 	default: /* There's a table error */
@@ -2210,6 +2233,7 @@ static unsigned char proto[PROT_NUMPROTOS][8] = {
   {  0x40, 0x40, 0x40, 0x00,  3,  ~0x3f, 0x00, MPF_NONE },  /* IntelliMouse */
   {  0x40, 0x40, 0x40, 0x00,  3,  ~0x33, 0x00, MPF_NONE },  /* ThinkingMouse */
   {  0x80, 0x80, 0x80, 0x00,  3,   0x00, 0xff, MPF_NONE },  /* ACECAD */
+  {  0x40, 0x40, 0x40, 0x00,  4,   0x00, 0xff, MPF_NONE },  /* ValuMouseScroll */
 							    /* PS/2 variants */
   {  0xc0, 0x00, 0x00, 0x00,  3,   0x00, 0xff, MPF_NONE },  /* PS/2 mouse */
   {  0xc8, 0x08, 0x00, 0x00,  3,   0x00, 0x00, MPF_NONE },  /* genericPS/2 mouse*/
@@ -2370,7 +2394,7 @@ SetupMouse(InputInfoPtr pInfo)
  * Do a reset wrap mode before reset.
  */
 #define do_ps2Reset(x)  { \
-    int i = 10;\
+    int i = RETRY_COUNT;\
      while (i-- > 0) { \
        xf86FlushInput(x->fd); \
        if (ps2Reset(x)) break; \
@@ -2388,7 +2412,7 @@ initMouseHW(InputInfoPtr pInfo)
     pointer options;
     unsigned char *param = NULL;
     int paramlen = 0;
-    int count = 10;
+    int count = RETRY_COUNT;
     Bool ps2Init = TRUE;
     
     switch (pMse->protocolID) {
@@ -2553,7 +2577,7 @@ initMouseHW(InputInfoPtr pInfo)
 	
 	case PROT_IMPS2:		/* IntelliMouse */
 	{
-	    static unsigned char seq[] = { 243, 200, 243, 100, 243, 80, 242 };
+	    static unsigned char seq[] = { 243, 200, 243, 100, 243, 80 };
 	    param = seq;
 	    paramlen = sizeof(seq);
 	}
@@ -2562,7 +2586,7 @@ initMouseHW(InputInfoPtr pInfo)
 	case PROT_EXPPS2:		/* IntelliMouse Explorer */
 	{
 	    static unsigned char seq[] = { 243, 200, 243, 100, 243, 80,
-					   243, 200, 243, 200, 243, 80, 242 };
+					   243, 200, 243, 200, 243, 80 };
 	
 	    param = seq;
 	    paramlen = sizeof(seq);
@@ -2572,7 +2596,7 @@ initMouseHW(InputInfoPtr pInfo)
 	case PROT_NETPS2:		/* NetMouse, NetMouse Pro, Mie Mouse */
 	case PROT_NETSCPS2:		/* NetScroll */
 	{
-	    static unsigned char seq[] = { 232, 3, 230, 230, 230, };
+	    static unsigned char seq[] = { 232, 3, 230, 230, 230 };
 	
 	    param = seq;
 	    paramlen = sizeof(seq);
@@ -2582,7 +2606,7 @@ initMouseHW(InputInfoPtr pInfo)
 	case PROT_MMPS2:		/* MouseMan+, FirstMouse+ */
 	{
 	    static unsigned char seq[] = { 230, 232, 0, 232, 3, 232, 2, 232, 1,
-					   230, 232, 3, 232, 1, 232, 2, 232, 3, };
+					   230, 232, 3, 232, 1, 232, 2, 232, 3 };
 	    param = seq;
 	    paramlen = sizeof(seq);
 	}
@@ -2592,7 +2616,7 @@ initMouseHW(InputInfoPtr pInfo)
 	{
 	    static unsigned char seq[] = { 243, 10, 232,  0, 243, 20, 243, 60,
 					   243, 40, 243, 20, 243, 20, 243, 60,
-					   243, 40, 243, 20, 243, 20, };
+					   243, 40, 243, 20, 243, 20 };
 	    param = seq;
 	    paramlen = sizeof(seq);
 	}
@@ -2625,7 +2649,8 @@ initMouseHW(InputInfoPtr pInfo)
 		    if (!count--)
 			return TRUE;
 		    goto REDO;
-		} 
+		}
+		ps2GetDeviceID(pInfo);
 		usleep(30000);
 		xf86FlushInput(pInfo->fd);
 	    }
@@ -2675,7 +2700,7 @@ initMouseHW(InputInfoPtr pInfo)
 		    else
 			c2[1] = 0;
 		} else {
-		    c2[1] = 2;
+		    c2[1] = 3; /* used to be 2, W. uses 3 */
 		}
 		if (!ps2SendPacket(pInfo,c2,2)) {
 		    if (!count--)
