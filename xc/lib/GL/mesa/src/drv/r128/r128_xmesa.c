@@ -134,23 +134,27 @@ r128DestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 static void
 r128SwapBuffers(Display *dpy, void *drawablePrivate)
 {
-   /* FIXME: This assumes buffer is currently bound to a context.  This
-    * needs to be able to swap buffers when not currently bound.  Also,
-    * this needs to swap according to buffer, and NOT according to
-    * context!
-    */
-   if ( r128Ctx == NULL )
-      return;
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+   (void) dpy;
 
-    /* Only swap buffers when a back buffer exists.
-     */
-   if ( r128Ctx->glCtx->Visual.doubleBufferMode ) {
-      _mesa_swapbuffers( r128Ctx->glCtx );
-      if ( !r128Ctx->doPageFlip ) {
-	 r128SwapBuffer( r128Ctx );
-      } else {
-	 r128PageFlip( r128Ctx );
+   if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
+      r128ContextPtr rmesa;
+      GLcontext *ctx;
+      rmesa = (r128ContextPtr) dPriv->driContextPriv->driverPrivate;
+      ctx = rmesa->glCtx;
+      if (ctx->Visual.doubleBufferMode) {
+         _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+         if ( rmesa->doPageFlip ) {
+            r128PageFlip( dPriv );
+         }
+         else {
+            r128CopyBuffer( dPriv );
+         }
       }
+   }
+   else {
+      /* XXX this shouldn't be an error but we can't handle it for now */
+      _mesa_problem(NULL, "r128SwapBuffers: drawable has no context!\n");
    }
 }
 
