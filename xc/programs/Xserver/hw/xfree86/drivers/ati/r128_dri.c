@@ -575,6 +575,7 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
     }
     OUTREG(R128_AGP_BASE, info->ringHandle); /* Ring buf is at AGP offset 0 */
     OUTREG(R128_AGP_CNTL, cntl);
+    OUTREG(R128_PCI_GART_PAGE, 1); /* Ensure AGP GART is used */
 
     return TRUE;
 }
@@ -742,7 +743,7 @@ static Bool R128DRIPciInit(R128InfoPtr info, ScreenPtr pScreen)
 	      R128_BM_GLOBAL_FORCE_TO_PCI);
     OUTREG(R128_BM_CHUNK_0_VAL, chunk);
 
-    OUTREG(R128_PCI_GART_PAGE, 0); /* Ensure PCI Gart is used */
+    OUTREG(R128_PCI_GART_PAGE, 0); /* Ensure PCI GART is used */
 #endif
 
 #endif
