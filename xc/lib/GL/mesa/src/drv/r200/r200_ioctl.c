@@ -551,7 +551,9 @@ static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 	 break;
       }
       wait++;
+      UNLOCK_HARDWARE( rmesa );
       usleep(1);
+      LOCK_HARDWARE( rmesa );
    }
 
    if ( R200_DEBUG & DEBUG_IOCTL )
@@ -743,7 +745,9 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 break;
       }
       
+      UNLOCK_HARDWARE( rmesa );
       usleep(1);
+      LOCK_HARDWARE( rmesa );
    }
 
    for ( i = 0 ; i < dPriv->numClipRects ; ) {
@@ -826,14 +830,11 @@ void r200WaitForIdleLocked( r200ContextPtr rmesa )
         do {
             ret = drmCommandNone( fd, DRM_RADEON_CP_IDLE);
         } while ( ret && errno == EBUSY && i++ < R200_IDLE_RETRY );
-        if (ret && ret != -EBUSY) {
-            /*
-             * JO - I'm reluctant to print this message while holding the lock
-             *
-            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                   "%s: CP idle %d\n", __FUNCTION__, ret);
-             */
-        }
+	if (ret == -EBUSY) {
+	   UNLOCK_HARDWARE( rmesa );
+	   usleep(1);
+	   LOCK_HARDWARE( rmesa );
+	}
     } while ( ( ret == -EBUSY ) && ( to++ < R200_TIMEOUT ) );
 
     if ( ret < 0 ) {
