@@ -3,7 +3,7 @@ XCOMM $XConsortium: Imakefile /main/12 1996/12/16 12:31:46 rws $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/Imakefile,v 3.64 2000/03/08 05:38:30 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/Imakefile,v 3.68 2000/06/13 02:28:30 dawes Exp $
 
 #include <Server.tmpl>
 #define IHaveSubdirs
@@ -25,6 +25,10 @@ XF1BPPDIR = xf1bpp
 # if XF4Bpp
 XF4BPPDIR = xf4bpp
 # endif
+#endif
+
+#if XF8_32Wid
+XF8_32WIDDIR = xf8_32wid
 #endif
 
 #if XF8_32Bpp
@@ -65,7 +69,7 @@ INT10DIR = int10
 
 #if !defined(OsfArchitecture) && !defined(AmoebaArchitecture) && \
     !defined(ArcArchitecture) && !defined(Arm32Architecture) && \
-    !defined(PpcArchitecture)
+    !defined(PpcArchitecture) && !defined(MipsArchitecture)
 SUPERPROBE = SuperProbe
 #endif
 
@@ -85,12 +89,16 @@ INPUTDIR = input
 DRIVERSDK = sdk
 #endif
 
+#if !BuildServersOnly
+XF86CFGDIR = xf86cfg
+#endif
+
 SUBDIRS = os-support common $(XAADIR) $(XF1BPPDIR) $(XF4BPPDIR) \
           $(XF8_32BPPDIR) $(XF8_16BPPDIR) $(XF24_32BPPDIR) $(SHADOWFBDIR) \
 	  drivers $(LOADERDIR) $(VGAHWDIR) $(FBDEVHWDIR) $(RAMDACDIR) \
 	  $(RACDIR) $(I2CDIR) $(DDCDIR) $(INPUTDIR) $(INT10DIR) parser \
-          scanpci doc xf86config $(XF86SETUPDIR) dummylib etc \
-          $(SUPERPROBE) $(DRIVERSDK)
+          scanpci doc xf86config $(XF86CFGDIR) $(XF86SETUPDIR) dummylib etc \
+          $(SUPERPROBE) $(DRIVERSDK) $(XF8_32WIDDIR)
 
 #ifndef OS2Architecture
 XF86CONFIG = XF86Config

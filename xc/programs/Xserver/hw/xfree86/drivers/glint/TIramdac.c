@@ -27,7 +27,7 @@
  * glintOutTIIndReg() and glintInTIIndReg() are used to access 
  * the indirect TI RAMDAC registers only.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/TIramdac.c,v 1.2 2000/02/23 04:47:06 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/TIramdac.c,v 1.3 2000/03/21 21:46:27 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -66,17 +66,17 @@ glintOutTIIndReg(ScrnInfoPtr pScrn,
     if ((reg & 0xf0) == 0xa0) { /* this is really a direct register write */
 	offset = TI_WRITE_ADDR + ((reg & 0xf) << 3);
 	if (mask != 0x00)
-	    tmp = GLINT_SECONDARY_READ_REG(offset) & mask;
+	    tmp = GLINT_READ_REG(offset) & mask;
 
-	GLINT_SECONDARY_SLOW_WRITE_REG(tmp | data, offset);
+	GLINT_SLOW_WRITE_REG(tmp | data, offset);
     }
     else { /* normal indirect access */
-	GLINT_SECONDARY_SLOW_WRITE_REG(reg & 0xFF, TI_WRITE_ADDR);
+	GLINT_SLOW_WRITE_REG(reg & 0xFF, TI_WRITE_ADDR);
 
 	if (mask != 0x00)
-	    tmp = GLINT_SECONDARY_READ_REG(TI_INDEX_DATA) & mask;
+	    tmp = GLINT_READ_REG(TI_INDEX_DATA) & mask;
 
-	GLINT_SECONDARY_SLOW_WRITE_REG(tmp | data, TI_INDEX_DATA);
+	GLINT_SLOW_WRITE_REG(tmp | data, TI_INDEX_DATA);
     }
 }
 
@@ -89,11 +89,11 @@ glintInTIIndReg (ScrnInfoPtr pScrn, CARD32 reg)
 
     if ((reg & 0xf0) == 0xa0) { /* this is really a direct register write */
 	offset = TI_WRITE_ADDR + ((reg & 0xf) << 3);
-	ret = GLINT_SECONDARY_READ_REG(offset);
+	ret = GLINT_READ_REG(offset);
     }
     else { /* normal indirect access */
-	GLINT_SECONDARY_SLOW_WRITE_REG(reg & 0xFF, TI_WRITE_ADDR);
-	ret = GLINT_SECONDARY_READ_REG(TI_INDEX_DATA);
+	GLINT_SLOW_WRITE_REG(reg & 0xFF, TI_WRITE_ADDR);
+	ret = GLINT_READ_REG(TI_INDEX_DATA);
     }
 
     return (ret);
@@ -104,7 +104,7 @@ glintTIWriteAddress (ScrnInfoPtr pScrn, CARD32 index)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
     
-    GLINT_SECONDARY_SLOW_WRITE_REG(index, TI_WRITE_ADDR);
+    GLINT_SLOW_WRITE_REG(index, TI_WRITE_ADDR);
 }
 
 void
@@ -112,7 +112,7 @@ glintTIWriteData (ScrnInfoPtr pScrn, unsigned char data)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
     
-    GLINT_SECONDARY_SLOW_WRITE_REG(data, TI_RAMDAC_DATA);
+    GLINT_SLOW_WRITE_REG(data, TI_RAMDAC_DATA);
 }
 
 void
@@ -120,8 +120,8 @@ glintTIReadAddress (ScrnInfoPtr pScrn, CARD32 index)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
     
-    GLINT_SECONDARY_SLOW_WRITE_REG(0xFF, TI_PIXEL_MASK);
-    GLINT_SECONDARY_SLOW_WRITE_REG(index, TI_READ_ADDR);
+    GLINT_SLOW_WRITE_REG(0xFF, TI_PIXEL_MASK);
+    GLINT_SLOW_WRITE_REG(index, TI_READ_ADDR);
 }
 
 unsigned char
@@ -129,7 +129,7 @@ glintTIReadData (ScrnInfoPtr pScrn)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
     
-    return(GLINT_SECONDARY_READ_REG(TI_RAMDAC_DATA));
+    return(GLINT_READ_REG(TI_RAMDAC_DATA));
 }
 
 Bool 

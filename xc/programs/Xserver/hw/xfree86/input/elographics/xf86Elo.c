@@ -22,7 +22,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/elographics/xf86Elo.c,v 1.7 1999/12/13 23:38:13 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/elographics/xf86Elo.c,v 1.10 2000/06/07 22:03:09 tsi Exp $ */
 
 /*
  *******************************************************************************
@@ -292,12 +292,10 @@ static int      debug_level = 0;
 #undef read
 #undef write
 #undef close
-#undef strdup
 #define SYSCALL(call) call
 #define read(fd, ptr, num) xf86ReadSerial(fd, ptr, num)
 #define write(fd, ptr, num) xf86WriteSerial(fd, ptr, num)
 #define close(fd) xf86CloseSerial(fd)
-#define strdup(str) xf86strdup(str)
 #endif
 
 
@@ -1745,7 +1743,7 @@ xf86EloInit(InputDriverPtr	drv,
 #ifdef XFree86LOADER
 static
 #endif
-InputDriverRec ELO = {
+InputDriverRec ELOGRAPHICS = {
     1,				/* driver version */
     "elographics",		/* driver name */
     NULL,			/* identify */
@@ -1755,13 +1753,14 @@ InputDriverRec ELO = {
     0				/* ref count */
 };
 
+#ifdef XFree86LOADER
 static pointer
 Plug(pointer	module,
      pointer	options,
      int	*errmaj,
      int	*errmin)
 {
-  xf86AddInputDriver(&ELO, module, 0);
+  xf86AddInputDriver(&ELOGRAPHICS, module, 0);
 
   return module;
 }
@@ -1792,4 +1791,5 @@ static XF86ModuleVersionInfo version_rec = {
  */
 XF86ModuleData elographicsModuleData = { &version_rec, Plug, Unplug };
 
+#endif
 #endif /* XFREE86_V4 */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Privstr.h,v 1.18 2000/02/08 13:13:06 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Privstr.h,v 1.19 2000/05/31 07:15:00 eich Exp $ */
 
 /*
  * Copyright (c) 1997,1998 by The XFree86 Project, Inc.
@@ -23,7 +23,8 @@ typedef enum {
     PCIProbe1		= 0,
     PCIProbe2,
     PCIForceConfig1,
-    PCIForceConfig2
+    PCIForceConfig2,
+    PCIOsConfig
 } PciProbeType;
 
 /*

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/apm/apm_cursor.c,v 1.12 2000/02/14 19:20:45 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/apm/apm_cursor.c,v 1.14 2000/06/30 18:27:02 dawes Exp $ */
 
 
 #include "X.h"
@@ -11,11 +11,7 @@
 #include "servermd.h"
 #include "windowstr.h"
 #include "mfb.h"
-#include "compiler.h"
-#include "xf86.h"
 #include "mipointer.h"
-#include "xf86Priv.h"
-#include "xf86_ansic.h"
 
 #include "apm.h"
 
@@ -55,6 +51,14 @@ WaitForFifo(ApmPtr pApm, int slots)
   }
 }
 
+void ApmHWCursorReserveSpace(ApmPtr pApm)
+{
+  pApm->OffscreenReserved	+= 2 * CURSORALIGN;
+  pApm->DisplayedCursorAddress	= pApm->BaseCursorAddress =
+  pApm->CursorAddress	= 1024 * xf86Screens[pApm->pScreen->myNum]->videoRam -
+					pApm->OffscreenReserved;
+}
+
 
 int ApmHWCursorInit(ScreenPtr pScreen)
 {
@@ -68,9 +72,6 @@ int ApmHWCursorInit(ScreenPtr pScreen)
       return FALSE;
 
   pApm->CursorInfoRec		= infoPtr;
-  pApm->OffscreenReserved	+= 2 * CURSORALIGN;
-  pApm->DisplayedCursorAddress	= pApm->BaseCursorAddress =
-  pApm->CursorAddress	= 1024 * pScrn->videoRam - pApm->OffscreenReserved;
 
   infoPtr->MaxWidth	= CURSORWIDTH;
   infoPtr->MaxHeight	= CURSORHEIGHT;

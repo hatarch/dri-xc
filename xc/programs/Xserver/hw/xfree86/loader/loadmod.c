@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loadmod.c,v 1.50 2000/01/25 18:37:47 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loadmod.c,v 1.53 2000/06/07 02:13:03 dawes Exp $ */
 
 /*
  *
@@ -182,12 +182,12 @@ LoaderSetPath(const char *path)
 /* Standard set of module subdirectories to search, in order of preference */
 static const char *stdSubdirs[] =
 {
-	"",
 	"drivers/",
 	"input/",
 	"extensions/",
 	"fonts/",
 	"internal/",
+	"",
 	NULL
 };
 
@@ -386,12 +386,14 @@ FindModule (const char *module, const char *dir, const char **subdirlist,
 #endif
 	if (strlen(dirpath) > PATH_MAX)
 		return NULL;
+	/*xf86Msg(X_INFO,"OS2DIAG: FindModule: dirpath=%s\n",dirpath);*/
 
 	for (s = subdirs; *s; s++) {
-		if ((dirlen = strlen(dir) + strlen(*s)) > PATH_MAX)
+		if ((dirlen = strlen(dirpath) + strlen(*s)) > PATH_MAX)
 			continue;
 		strcpy(buf, dirpath);
 		strcat(buf, *s);
+		/*xf86Msg(X_INFO,"OS2DIAG: FindModule: buf=%s\n",buf);*/
 		fp = buf + dirlen;
 		if (stat(buf, &stat_buf) == 0 && S_ISDIR(stat_buf.st_mode) &&
 			(d = opendir(buf))) {
@@ -411,6 +413,7 @@ FindModule (const char *module, const char *dir, const char **subdirlist,
 						len = match[1].rm_eo - match[1].rm_so;
 						if (len == strlen(module) &&
 							strncmp(module, dp->d_name + match[1].rm_so, len) == 0) {
+							/*xf86Msg(X_INFO,"OS2DIAG: matching %s\n",buf);*/
 							name = buf;
 							break;
 						}
@@ -721,35 +724,6 @@ LoadSubModule(ModuleDescPtr parent, const char *module,
 	return submod;
 }
 
-#if 0
-void
-LoadExtension (ExtensionModule *e)
-{
-	int i;
-
-	if (e == NULL)
-		return;
-	xf86MsgVerb(X_INFO, 2, "Loading extension %s\n", e->name);
-
-	for (i = 0; extension[i].name != NULL; i++)
-	{
-		if (strcmp (extension[i].name, e->name) == 0)
-		{
-			extension[i].initFunc = e->initFunc;
-			extension[i].disablePtr = e->disablePtr;
-			if (e->setupFunc != NULL)
-				e->setupFunc();
-			break;
-		}
-	}
-	if (extension[i].name == NULL)
-	{
-		xf86MsgVerb(X_WARNING, 0,
-			"Extension \"%s\" is not recognised\n", e->name);
-	}
-}
-#endif
-
 ModuleDescPtr
 DuplicateModule(ModuleDescPtr mod, ModuleDescPtr parent)
 {
@@ -837,6 +811,7 @@ LoadModule (const char *module, const char *path, const char **subdirlist,
 	int noncanonical = 0;
 	char *m = NULL;
 
+	/*xf86Msg(X_INFO,"OS2DIAG: LoadModule: %s\n",module);*/
 	xf86MsgVerb(X_INFO, 3, "LoadModule: \"%s\"", module);
 
 	patterns = InitPatterns(patternlist);

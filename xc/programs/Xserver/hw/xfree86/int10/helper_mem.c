@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_mem.c,v 1.2 2000/02/08 13:13:26 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_mem.c,v 1.6 2000/06/13 02:28:35 dawes Exp $ */
 /*
  *                   XFree86 int10 module
  *   execute BIOS int 10h calls in x86 real mode environment
@@ -6,12 +6,13 @@
  */
 #include "xf86.h"
 #include "xf86str.h"
+#include "xf86_OSproc.h"
+#include "xf86_ansic.h"
 #include "compiler.h"
 #include "xf86Pci.h"
 #define _INT10_PRIVATE
 #include "int10Defines.h"
 #include "xf86int10.h"
-#include "xf86_ansic.h"
 
 #define REG pInt
 
@@ -24,7 +25,7 @@ static OptionInfoRec INT10Options[] = {
     { -1,		NULL,		OPTV_NONE,	{0},	FALSE },
 };
 
-	
+#define nINT10Options (sizeof(INT10Options) / sizeof(INT10Options[0]))
 
 #ifdef DEBUG
 void 
@@ -151,11 +152,48 @@ int10skip(ScrnInfoPtr pScrn, int entityIndex)
     EntityInfoPtr pEnt = xf86GetEntityInfo(entityIndex);
     
     if (pEnt->device && pEnt->device->options) {
-	xf86ProcessOptions(pScrn->scrnIndex, pEnt->device->options,
-			   INT10Options);
-	xf86GetOptValBool(INT10Options, OPT_NOINT10, &noint10);
+	OptionInfoRec options[nINT10Options];
+
+	(void)memcpy(options, INT10Options, sizeof(INT10Options));
+	xf86ProcessOptions(pScrn->scrnIndex, pEnt->device->options, options);
+	xf86GetOptValBool(options, OPT_NOINT10, &noint10);
     }
     xfree(pEnt);
 
     return noint10;
 }
+
+
+Bool
+int10_read_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
+{
+    int size;
+
+    if (xf86IsPc98())
+        return FALSE;
+
+    if (xf86ReadBIOS(codeSeg << 4,0,(unsigned char *)vbiosMem, 0x10) < 0) {
+	xf86DrvMsg(scrnIndex,X_WARNING,"Cannot read V_BIOS (1)\n");
+	return FALSE;
+    }
+    
+    if (!((*(CARD8*)vbiosMem == 0x55) && (*((CARD8*)vbiosMem+1) == 0xAA)))
+	return FALSE;
+
+    size = *((CARD8*)vbiosMem + 2) * 512;
+
+    if ((size + (codeSeg << 4)) > SYS_BIOS)
+	return FALSE;
+    
+    if (xf86ReadBIOS(codeSeg << 4,0,vbiosMem, size) < 0) {
+	xf86DrvMsg(scrnIndex,X_ERROR,"Cannot read V_BIOS (2)\n");
+	return FALSE;
+    }
+    if (bios_checksum(vbiosMem,size)) {
+	xf86DrvMsg(scrnIndex,X_ERROR,"Bad checksum of V_BIOS \n");
+	return FALSE;
+    }
+    return TRUE;
+}
+	
+

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xf24_32bpp/cfb24_32.h,v 1.4 2000/01/26 22:05:58 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xf24_32bpp/cfb24_32.h,v 1.5 2000/04/01 00:17:19 mvojkovi Exp $ */
 
 #ifndef _CFB24_32_H
 #define _CFB24_32_H
@@ -20,6 +20,7 @@ extern int cfb24_32PixmapIndex;
 typedef struct {
    PixmapPtr		pix;
    Bool			freePrivate;
+   Bool			isRefPix;
 } cfb24_32PixmapRec, *cfb24_32PixmapPtr;
 
 RegionPtr

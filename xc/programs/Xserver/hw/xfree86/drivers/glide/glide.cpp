@@ -1,17 +1,17 @@
-.\" $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide.cpp,v 1.7 2000/03/03 01:05:37 dawes Exp $
-.TH GLIDE __drivermansuffix__ "Version 4.0"  "XFree86"
+.\" $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide.cpp,v 1.10 2000/06/14 02:13:09 dawes Exp $
+.\" shorthand for double quote that works everywhere.
+.ds q \N'34'
+.TH GLIDE __drivermansuffix__ "Version 4.0.1"  "XFree86"
 .SH NAME
 glide \- Glide video driver
 .SH SYNOPSIS
-.B "Section ""Device"""
-.br
-.BI "  Identifier """  devname """"
-.br
-.B  "  Driver ""glide"""
-.br
+.nf
+.B "Section \*qDevice\*q"
+.BI "  Identifier \*q"  devname \*q
+.B  "  Driver \*qglide\*q"
 \ \ ...
-.br
 .B EndSection
+.fi
 .SH READ THIS IF NOTHING ELSE
 This driver has a special requirement that needs to be fulfilled
 before it will work: You need Glide installed and you need to make a link for the libglide2x.so
@@ -101,7 +101,7 @@ Section "Device"
 .br
    Option      "dpms" "on"
 .br
-   Option      "GlideDevice" "0" 
+   Option      "GlideDevice" "0"
 .br
 EndSection
 .PP
@@ -129,13 +129,13 @@ The following driver
 .B Options
 are supported:
 .TP
-.BI "Option ""OnAtExit"" """ boolean """
+.BI "Option \*qOnAtExit\*q \*q" boolean \*q
 If true, will leave the Voodoo board on when the server exits. Useful in a multihead setup when
 only the Voodoo board is connected to a second monitor and you don't want that monitor to lose
 signal when you quit the server. Put this option in the Device section.
 Default: off.
 .TP
-.BI "Option ""GlideDevice"" """ integer """
+.BI "Option \*qGlideDevice\*q \*q" integer \*q
 Selects which Voodoo board to use. (Or boards, in an SLI configuration).
 The value should be 0 for the first board, 1 for the second and so on.
 If it is not present, the first Voodoo board found will be selected.
@@ -293,6 +293,6 @@ Xinerama extension can be done for example like this:
 .PP
 $ xinit -- +xinerama
 .SH "SEE ALSO"
-XFree86(1), XF86Config(__filemansuffix__), xf86config(1), Xserver(1), X(1)
+XFree86(1), XF86Config(__filemansuffix__), xf86config(1), Xserver(1), X(__miscmansuffix__)
 .SH AUTHORS
 Author: Henrik Harmsen.

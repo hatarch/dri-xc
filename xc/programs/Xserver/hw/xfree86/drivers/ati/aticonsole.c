@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/aticonsole.c,v 1.10 2000/02/18 12:19:19 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/aticonsole.c,v 1.12 2000/06/19 15:00:56 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -72,6 +72,44 @@ ATISaveScreen
     }
 
     return TRUE;
+}
+
+/*
+ * ATISetDPMSMode --
+ *
+ * This function sets the adapter's VESA Display Power Management Signaling
+ * mode.
+ */
+void
+ATISetDPMSMode
+(
+    ScrnInfoPtr pScreenInfo,
+    int         DPMSMode,
+    int         flags
+)
+{
+    ATIPtr pATI;
+
+    if (!pScreenInfo || !pScreenInfo->vtSema)
+        return;
+
+    pATI = ATIPTR(pScreenInfo);
+
+    switch (pATI->Adapter)
+    {
+        case ATI_ADAPTER_MACH64:
+            ATIMach64SetDPMSMode(pATI, DPMSMode);
+            break;
+
+        case ATI_ADAPTER_NONE:
+        case ATI_ADAPTER_8514A:
+        case ATI_ADAPTER_MACH8:
+            break;
+
+        default:        /* Assume EGA/VGA */
+            ATIVGASetDPMSMode(pATI, DPMSMode);
+            break;
+    }
 }
 
 /*
@@ -149,7 +187,8 @@ ATILeaveGraphics
     ATILock(pATI);
 
     /* Unmap apertures */
-    ATIUnmapApertures(pScreenInfo, pATI);
+    if (!pATI->Closeable || !pATI->nDGAMode)
+        ATIUnmapApertures(pScreenInfo, pATI);
 
     SetTimeSinceLastInputEvent();
 }
@@ -176,7 +215,10 @@ ATISwitchMode
 
     /* Set new hardware state */
     if (pScreenInfo->vtSema)
+    {
+        pScreenInfo->currentMode = pMode;
         ATIAdapterSet(pScreenInfo, pATI, &pATI->NewHW);
+    }
 
     SetTimeSinceLastInputEvent();
 
@@ -274,6 +316,8 @@ ATIFreeScreen
     xfree(pATI->NewHW.frame_buffer);
 
     xfree(pATI->pShadow);
+
+    xfree(pATI->pDGAMode);
 
     xfree(pATI);
     pScreenInfo->driverPrivate = NULL;

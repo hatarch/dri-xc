@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaFillRect.c,v 1.12 1999/09/25 14:38:13 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaFillRect.c,v 1.13 2000/03/28 01:21:04 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "xf86.h"
@@ -343,6 +343,7 @@ XAARenderPixmapCopyRects(
 		pPriv->offscreenArea->box.x2 - pCache->x;
    pCache->h = pCache->orig_h = 
 		pPriv->offscreenArea->box.y2 - pCache->y;
+   pCache->trans_color = -1;
 
    (*infoRec->FillCacheBltRects) (infoRec->pScrn, pGC->alu, 
                 pGC->planemask, nboxes, pClipBoxes, 

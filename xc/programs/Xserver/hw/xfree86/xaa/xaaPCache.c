@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaPCache.c,v 1.28 2000/02/27 21:50:20 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaPCache.c,v 1.29 2000/06/13 02:51:24 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "xf86.h"
@@ -1176,8 +1176,8 @@ XAACheckStippleReducibility(PixmapPtr pPixmap)
     }
 
     if(infoRec->Mono8x8PatternFillFlags & BIT_ORDER_IN_BYTE_MSBFIRST) {
-	pPriv->pattern0 = XAAReverseBitOrder(pPriv->pattern0);
-	pPriv->pattern1 = XAAReverseBitOrder(pPriv->pattern1);
+	pPriv->pattern0 = SWAP_BITS_IN_BYTES(pPriv->pattern0);
+	pPriv->pattern1 = SWAP_BITS_IN_BYTES(pPriv->pattern1);
     }
 
 
@@ -1381,8 +1381,8 @@ XAACheckTileReducibility(PixmapPtr pPixmap, Bool checkMono)
 	pPriv->flags |= REDUCIBLE_TO_2_COLOR;
 
 	if(infoRec->Mono8x8PatternFillFlags & BIT_ORDER_IN_BYTE_MSBFIRST) {
-	    pPriv->pattern0 = XAAReverseBitOrder(pPriv->pattern0);
-	    pPriv->pattern1 = XAAReverseBitOrder(pPriv->pattern1);
+	    pPriv->pattern0 = SWAP_BITS_IN_BYTES(pPriv->pattern0);
+	    pPriv->pattern1 = SWAP_BITS_IN_BYTES(pPriv->pattern1);
 	}
 
     }

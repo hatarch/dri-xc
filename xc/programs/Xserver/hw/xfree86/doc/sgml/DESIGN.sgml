@@ -27,7 +27,7 @@
 
 <title>XFree86 X server ``New Design'' (DRAFT)
 <author>The XFree86 Project, Inc
-<date>Last modified 15 February 2000
+<date>Last modified 1 May 2000
 
 
 
@@ -36,7 +36,7 @@
 
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.23 2000/02/15 18:00:57 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.30 2000/06/19 15:00:52 tsi Exp $
 </ident>
 
 
@@ -181,8 +181,8 @@ changes:
     <code>
       Section "ServerLayout"
         Identifier "Main Layout"
-        Screen     "Screen 1" 0 ""  ""  ""  "Screen 2"
-        Screen     "Screen 2" 1
+        Screen     0 "Screen 1" ""  ""  ""  "Screen 2"
+        Screen     1 "Screen 2"
         Screen     "Screen 3"
       EndSection
     </code>
@@ -199,8 +199,8 @@ changes:
     <code>
       Section "ServerLayout"
         Identifier "Main Layout"
-        Screen     "Screen 1" 0 Absolute 0 0
-        Screen     "Screen 2" 1 Absolute 1024 0
+        Screen     0 "Screen 1" Absolute 0 0
+        Screen     1 "Screen 2" Absolute 1024 0
         Screen     "Screen 3" Absolute 2048 0
       EndSection
     </code>
@@ -224,8 +224,8 @@ changes:
     <code>
       Section "ServerLayout"
         Identifier "Main Layout"
-        Screen     "Screen 1" 0
-        Screen     "Screen 2" 1 RightOf "Screen 1"
+        Screen     0 "Screen 1"
+        Screen     1 "Screen 2" RightOf "Screen 1"
         Screen     "Screen 3" Relative "Screen 1" 2048 0
       EndSection
     </code>
@@ -620,8 +620,8 @@ is what &s.code;InitOutput()&e.code; does:
       The probe must register all non-relocatable resources at this
       stage.  If a resource conflict is found between exclusive resources
       the driver will fail immediately.  This is usually best done with
-      the &s.code;xf86ConfigActivePciEntity()&e.code; helper function
-      for PCI and &s.code;xf86ConfigActiveIsaEntity()&e.code; for ISA
+      the &s.code;xf86ConfigPciEntity()&e.code; helper function
+      for PCI and &s.code;xf86ConfigIsaEntity()&e.code; for ISA
       (see the <ref id="rac" name="RAC"> section).  It is possible to
       register some entity specific functions with those helpers.  When
       not using the helpers, the &s.code;xf86AddEntityToScreen()&e.code;
@@ -638,12 +638,16 @@ is what &s.code;InitOutput()&e.code; does:
       If there are no active device sections that the driver considers
       relevant, it must return &s.code;FALSE&e.code;.
 
-      Allocate a &s.code;ScrnInfoRec&e.code; for each instance of the
+      Allocate a &s.code;ScrnInfoRec&e.code; for each active instance of the
       hardware found, and fill in the basic information, including the
-      other driver entry points.  The &s.code;xf86AllocateScreen()&e.code;
-      function must be used to allocate the &s.code;ScrnInfoRec&e.code;,
-      and it takes care of initialising fields to defined ``unused''
-      values.
+      other driver entry points.   This is best done with the 
+      &s.code;xf86ConfigIsaEntity()&e.code; helper function for ISA 
+      instances or &s.code;xf86ConfigPciEntity()&e.code; for PCI instances. 
+      These functions allocate a &s.code;ScrnInfoRec&e.code; for active
+      entities. Optionally &s.code;xf86AllocateScreen()&e.code;
+      function may also be used to allocate the &s.code;ScrnInfoRec&e.code;.
+      Any of these functions take care of initialising fields to defined 
+      ``unused'' values.
 
       Claim the entities for each instance of the hardware found.  This
       prevents other drivers from claiming the same hardware.
@@ -842,11 +846,13 @@ is what &s.code;InitOutput()&e.code; does:
 
       Modules may be loaded at any point in this function, and all
       modules that the driver will need must be loaded before the end
-      of this function.  The &s.code;xf86LoadSubModule()&e.code; function
-      should be used to load modules.  A driver may unload a module
-      within this function if it was only needed temporarily, and the
-      &s.code;UnloadSubModule()&e.code; function should be used to do
-      that.  Otherwise there is no need to explicitly unload modules
+      of this function.  Either the  &s.code;xf86LoadSubModule()&e.code; 
+      or the &s.code;xf86LoadDrvSubModule()&e.code; function should be 
+      used to load modules depending on whether a 
+      &s.code;ScrnInfoRec&e.code; has been set up. A driver may unload 
+      a module within this function if it was only needed temporarily, 
+      and the &s.code;xf86UnloadSubModule()&e.code; function should be used 
+      to do that.  Otherwise there is no need to explicitly unload modules
       because the loader takes care of module dependencies and will
       unload submodules automatically if/when the driver module is
       unloaded.
@@ -922,6 +928,8 @@ is what &s.code;InitOutput()&e.code; does:
 
     <quote><p>
     &s.code;pointer xf86LoadSubModule(ScrnInfoPtr pScrn, const char *name)&e.code:
+      and
+    &s.code;pointer xf86LoadDrvSubModule(DriverPtr drv, const char *name)&e.code:
     <quote><p>
       Load a module that a driver depends on.  This function loads the
       module &s.code;name&e.code; as a sub module of the driver.  The
@@ -929,15 +937,16 @@ is what &s.code;InitOutput()&e.code; does:
       fails, the return value will be &s.code;NULL&e.code;.  If a driver
       needs to explicitly unload a module it has loaded in this way,
       the return value must be saved and passed to
-      &s.code;UnloadSubModule()&e.code; when unloading.
+      &s.code;xf86UnloadSubModule()&e.code; when unloading.
 
     </quote>
 
-    &s.code;void UnloadSubModule(pointer module)&e.code;
+    &s.code;void xf86UnloadSubModule(pointer module)&e.code;
     <quote><p>
       Unloads the module referenced by &s.code;module&e.code;.
       &s.code;module&e.code; should be a pointer returned previously
-      by &s.code;xf86LoadSubModule()&e.code;.
+      by &s.code;xf86LoadSubModule()&e.code; or 
+      &s.code;xf86LoadDrvSubModule()&e.code; .
 
     </quote>
     </quote>
@@ -2021,21 +2030,28 @@ available at the driver level:
 
 Two helper functions are provided to aid configuring entities:
     <quote><p>
-    &s.code;Bool xf86ConfigActivePciEntity(ScrnInfoPtr pScrn, int entityIndex,
-			&f.indent;PciChipsets *p_chip, resList res,
-			&f.indent;EntityProc init, EntityProc enter,
-			&f.indent;EntityProc leave, pointer private)&e.code;
+    &s.code;ScrnInfoPtr xf86ConfigPciEntity(ScrnInfoPtr pScrn, 
+                                 &f.indent;int scrnFlag, int entityIndex, 
+                                 &f.indent;PciChipsets *p_chip, 
+                                 &f.indent;resList res, EntityProc init, 
+                                 &f.indent;EntityProc enter, EntityProc leave, 
+                                 &f.indent;pointer private)&e.code;
     <p>
-    &s.code;Bool xf86ConfigActiveIsaEntity(ScrnInfoPtr pScrn, int entityIndex,
-			&f.indent;IsaChipsets *i_chip, resList res,
-			&f.indent;EntityProc init, EntityProc enter,
-			&f.indent;EntityProc leave, pointer private)&e.code;
+    &s.code;ScrnInfoPtr xf86ConfigIsaEntity(ScrnInfoPtr pScrn, 
+                                 &f.indent;int scrnFlag, int entityIndex, 
+                                 &f.indent;IsaChipsets *i_chip,
+                                 &f.indent;resList res, EntityProc init, 
+                                 &f.indent;EntityProc enter, EntityProc leave, 
+                                 &f.indent;pointer private)&e.code;
     <quote><p>
       These functions are used to register the non-relocatable resources
       for an entity, and the optional entity-specific &s.code;Init&e.code;, &s.code;Enter&e.code; and
       &s.code;Leave&e.code; functions.  Usually the list of fixed resources is obtained
       from the Isa/PciChipsets lists.  However an additional list of
-      resources may be passed.  Generally this is not required.  The
+      resources may be passed.  Generally this is not required.  
+      For active entities a &s.code;ScrnInfoRec&e.code; is allocated 
+      if the &s.code;pScrn&e.code; argument is &s.code;NULL&e.code;.
+The
       return value is &s.code;TRUE&e.code; when successful.  The init, enter, leave
       functions are defined as follows:
 
@@ -2047,8 +2063,8 @@ Two helper functions are provided to aid configuring entities:
       They are passed the entity index and a pointer to a private scratch
       area.  This are can be set up during &s.code;Probe()&e.code; and
       its address can be passed to
-      &s.code;xf86ConfigActiveIsaEntity()&e.code;
-      &s.code;xf86ConfigActivePciEntity()&e.code; as the last argument.
+      &s.code;xf86ConfigIsaEntity()&e.code;
+      &s.code;xf86ConfigPciEntity()&e.code; as the last argument.
 
     </quote>
     </quote>
@@ -2241,9 +2257,19 @@ The function &s.code;xf86FixPciResource()&e.code; can be used to do this:
 The driver may replace the generic access control functions for an entity
 by it's own ones.  This is done with the &s.code;xf86SetAccessFuncs()&e.code;:
     <quote><p>
-    &s.code;void xf86SetAccessFuncs(EntityInfoPtr pEnt, xf86AccessPtr p_io,
-			&f.indent;xf86AccessPtr p_mem, xf86AccessPtr p_io_mem,
-			&f.indent;xf86AccessPtr *ppAccessOld)&e.code;
+    &s.code;void xf86SetAccessFuncs(EntityInfoPtr pEnt, 
+                        &f.indent;xf86SetAccessFuncPtr funcs,
+			&f.indent;xf86SetAccessFuncPtr oldFuncs)&e.code;
+     with:
+
+    <verb>
+      typedef struct {
+          xf86AccessPtr mem;
+          xf86AccessPtr io;
+          xf86AccessPtr io_mem;
+      } xf86SetAccessFuncRec, *xf86SetAccessFuncPtr;
+    </verb>
+
     <quote><p>
       The driver can pass three functions: one for I/O access, one for
       memory access and one for combined memory and I/O access.  If the
@@ -2453,6 +2479,12 @@ Next, the higher level functions that most drivers would use.
       &s.code;scrnIndex&e.code; value of &s.code;-1&e.code; should be
       used.
 
+      NOTE 2: Given that this function stores into the
+      &s.code;OptionInfoRecs&e.code; pointed to by &s.code;optinfo&e.code,
+      the caller should ensure the &s.code;OptionInfoRecs&e.code; are
+      (re-)initialised before the call, especially if the caller expects
+      to use the predefined option values as defaults.
+
       The &s.code;OptionInfoRec&e.code; is defined as follows:
 
         <verb>
@@ -2503,9 +2535,8 @@ Next, the higher level functions that most drivers would use.
       &s.code;freq.units&e.code; is set to &s.code;0&e.code;, and
       &s.code;freq.freq&e.code; is unscaled.
 
-      Typical usage is to setup a static array of
-      &s.code;OptionInfoRecs&e.code; with the &s.code;token&e.code;,
-      &s.code;name&e.code;, and &s.code;type&e.code; fields initialised.
+      Typical usage is to setup an array of
+      &s.code;OptionInfoRecs&e.code; with all fields initialised.
       The &s.code;value&e.code; and &s.code;found&e.code; fields get
       set by &s.code;xf86ProcessOptions()&e.code;.  For cases where the
       value parsing is more complex, the driver should specify
@@ -2664,6 +2695,7 @@ The following include files are typically required by video drivers:
   <quote>
     &s.code;"compiler.h"&e.code;
   </quote>
+  Note: in drivers, this must be included after &s.code;"xf86_ansic.h"&e.code;.
    
   Drivers that need to access PCI vendor/device definitions need this:
   <quote>
@@ -3263,6 +3295,13 @@ typedef struct {
 
 	</quote>
 
+      &s.code;address&e.code;
+        <quote><p>
+                The virtual address of the framebuffer as mapped by the driver.
+                This is needed when DGA_PIXMAP_AVAILABLE is set.
+
+        </quote>
+
       <verb>
 /** The DGAFunctionRec **/
 
@@ -3279,7 +3318,7 @@ typedef struct {
   Bool (*SetMode)(ScrnInfoPtr pScrn, DGAModePtr pMode);
   void (*SetViewport)(ScrnInfoPtr pScrn, int x, int y, int flags);
   int  (*GetViewport)(ScrnInfoPtr pScrn);
-  void (*Flush)(ScrnInfoPtr);
+  void (*Sync)(ScrnInfoPtr);
   void (*FillRect)(
        ScrnInfoPtr pScrn, 
        int x, int y, int w, int h, 
@@ -3395,7 +3434,7 @@ typedef struct {
 
     </quote>
 
-    &s.code;void Flush (pScrn)&e.code;
+    &s.code;void Sync (pScrn)&e.code;
     <quote><p>
       This function should ensure that any graphics accelerator operations
       have finished.  This function should not return until the graphics
@@ -3746,7 +3785,7 @@ typedef struct {
 	&s.code;typedef void (* StopVideoFuncPtr)(ScrnInfoPtr pScrn, 
 			&f.indent;pointer data, Bool cleanup)&e.code;
     <quote><p>
-	  This indicates the the driver should stop displaying the video.
+	  This indicates the driver should stop displaying the video.
 	  This is used to stop both input and output video.  The
 	  &s.code;cleanup&e.code; field indicates that the video is
 	  being stopped because the client requested it to stop or
@@ -4172,7 +4211,7 @@ XFree86 common layer.
 		  parameter passing in other situations.
 
 		  When loading ``external'' modules (modules that don't
-		  have the the standard entry point, for example a
+		  have the standard entry point, for example a
 		  special shared library) the options parameter can be
 		  set to &s.code;EXTERN_MODULE&e.code; to tell the
 		  loader not to reject the module when it doesn't find
@@ -4494,15 +4533,16 @@ as
     and maybe used by the &s.code;SetupProc&e.code; if it calls other
     loader functions that require a reference to it.   The remaining
     arguments are those that were passed to the
-    &s.code;LoadModule()&e.code; (or &s.code;LoadSubModule()&e.code;),
-    and are described above.  When the &s.code;SetupProc&e.code; is
-    successful it must return a non-&s.code;NULL&e.code; value.  The
-    loader checks this, and if it is &s.code;NULL&e.code; it unloads
-    the module and reports the failure to the caller of
-    &s.code;LoadModule()&e.code;.  If the &s.code;SetupProc&e.code; does
-    things that need to be undone when the module is unloaded, it should
-    define a &s.code;TearDownProc&e.code;, and return a pointer that
-    the &s.code;TearDownProc&e.code; can use to undo what has been done.
+    &s.code;LoadModule()&e.code; (or &s.code;LoadSubModule()&e.code;), 
+    and are described above. When the &s.code;SetupProc&e.code; is 
+    successful it must return a non-&s.code;NULL&e.code; value.  The 
+    loader checks this, and if it is &s.code;NULL&e.code; it unloads 
+    the module and reports the failure to the caller of 
+    &s.code;LoadModule()&e.code;.  If the &s.code;SetupProc&e.code; 
+    does things that need to be undone when the module is unloaded, 
+    it should define a &s.code;TearDownProc&e.code;, and return a 
+    pointer that the &s.code;TearDownProc&e.code; can use to undo what 
+    has been done.
 
     When a module is loaded multiple times, the &s.code;SetupProc&e.code;
     is called once for each time it is loaded.
@@ -6183,6 +6223,7 @@ visible symbols.
   <quote>
     &s.code;"compiler.h"&e.code;
   </quote>
+  Note: in drivers, this must be included after &s.code;"xf86_ansic.h"&e.code;.
    
   Drivers that need to access PCI vendor/device definitions need this:
   <quote>
@@ -6386,6 +6427,8 @@ static OptionInfoRec ZZZOptions[] = {
   { OPTION_NOACCEL,   "NoAccel",   OPTV_BOOLEAN, {0}, FALSE },
   { -1,               NULL,        OPTV_NONE,    {0}, FALSE }
 };
+
+#define nZZZOptions (sizeof(ZZZOptions) / sizeof(ZZZOptions[0]))
     </code>
 <p>
 </itemize>
@@ -6558,27 +6601,26 @@ ZZZProbe(DriverPtr drv, int flags)
                             numDevSections, drv, &amp;usedChips);
 
         for (i = 0; i < numUsed; i++) {
-            ScrnInfoPtr pScrn;
-
-            /* Allocate a ScrnInfoRec */
-            pScrn = xf86AllocateScreen(drv, 0);
-            pScrn->driverVersion = VERSION;
-            pScrn->driverName    = ZZZ_DRIVER_NAME;
-            pScrn->name          = ZZZ_NAME;
-            pScrn->Probe         = ZZZProbe;
-            pScrn->PreInit       = ZZZPreInit;
-            pScrn->ScreenInit    = ZZZScreenInit;
-            pScrn->SwitchMode    = ZZZSwitchMode;
-            pScrn->AdjustFrame   = ZZZAdjustFrame;
-            pScrn->EnterVT       = ZZZEnterVT;
-            pScrn->LeaveVT       = ZZZLeaveVT;
-            pScrn->FreeScreen    = ZZZFreeScreen;
-            pScrn->ValidMode     = ZZZValidMode;
-            foundScreen = TRUE;
-            /* add screen to entity */
-            xf86ConfigActivePciEntity(pScrn, usedChips[i],
-                        ZZZPciChipsets, NULL, NULL, NULL, NULL, NULL);
-
+            ScrnInfoPtr pScrn = NULL;
+            if ((pScrn = xf86ConfigPciEntity(pScrn, flags, usedChips[i],
+                                             ZZZPciChipsets, NULL, NULL, 
+                                             NULL, NULL, NULL))) {
+               /* Allocate a ScrnInfoRec */
+               pScrn->driverVersion = VERSION;
+               pScrn->driverName    = ZZZ_DRIVER_NAME;
+               pScrn->name          = ZZZ_NAME;
+               pScrn->Probe         = ZZZProbe;
+               pScrn->PreInit       = ZZZPreInit;
+               pScrn->ScreenInit    = ZZZScreenInit;
+               pScrn->SwitchMode    = ZZZSwitchMode;
+               pScrn->AdjustFrame   = ZZZAdjustFrame;
+               pScrn->EnterVT       = ZZZEnterVT;
+               pScrn->LeaveVT       = ZZZLeaveVT;
+               pScrn->FreeScreen    = ZZZFreeScreen;
+               pScrn->ValidMode     = ZZZValidMode;
+               foundScreen = TRUE;
+               /* add screen to entity */
+           }
         }
         if (numUsed > 0)
             xfree(usedChips);
@@ -6593,23 +6635,24 @@ ZZZProbe(DriverPtr drv, int flags)
                              ZZZIsaChipsets, drv, ZZZFindIsaDevice,
                              devSections, numDevSections, &amp;usedChips);
     for (i = 0; i < numUsed; i++) {
-        ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
-
-        pScrn->driverVersion = VERSION;
-        pScrn->driverName    = ZZZ_DRIVER_NAME;
-        pScrn->name          = ZZZ_NAME;
-        pScrn->Probe         = ZZZProbe;
-        pScrn->PreInit       = ZZZPreInit;
-        pScrn->ScreenInit    = ZZZScreenInit;
-        pScrn->SwitchMode    = ZZZSwitchMode;
-        pScrn->AdjustFrame   = ZZZAdjustFrame;
-        pScrn->EnterVT       = ZZZEnterVT;
-        pScrn->LeaveVT       = ZZZLeaveVT;
-        pScrn->FreeScreen    = ZZZFreeScreen;
-        pScrn->ValidMode     = ZZZValidMode;
-        foundScreen = TRUE;
-        xf86ConfigActiveIsaEntity(pScrn, usedChips[i], ZZZIsaChipsets,
-                                  NULL, NULL, NULL, NULL, NULL);
+        ScrnInfoPtr pScrn = NULL;
+	if ((pScrn = xf86ConfigIsaEntity(pScrn, flags, usedChips[i], 
+					 ZZZIsaChipsets, NULL, NULL, NULL, 
+					 NULL, NULL))) {
+            pScrn->driverVersion = VERSION;		
+            pScrn->driverName    = ZZZ_DRIVER_NAME;
+            pScrn->name          = ZZZ_NAME;
+            pScrn->Probe         = ZZZProbe;
+            pScrn->PreInit       = ZZZPreInit;
+            pScrn->ScreenInit    = ZZZScreenInit;
+            pScrn->SwitchMode    = ZZZSwitchMode;
+            pScrn->AdjustFrame   = ZZZAdjustFrame;
+            pScrn->EnterVT       = ZZZEnterVT;
+            pScrn->LeaveVT       = ZZZLeaveVT;
+            pScrn->FreeScreen    = ZZZFreeScreen;
+            pScrn->ValidMode     = ZZZValidMode;
+            foundScreen = TRUE;
+        }
     }
     if (numUsed > 0)
         xfree(usedChips);
@@ -6668,6 +6711,8 @@ ZZZProbe(DriverPtr drv, int flags)
 static Bool
 ZZZPreInit(ScrnInfoPtr pScrn, int flags)
 {
+    OptionInfoRec options[nZZZOptions];
+
     /* Fill in the monitor field */
     pScrn->monitor = pScrn->confScreen->monitor;
 
@@ -6746,9 +6791,10 @@ ZZZPreInit(ScrnInfoPtr pScrn, int flags)
 
     /*
      * Process the options based on the information in ZZZOptions.
-     * The results are written to ZZZOptions.
+     * The results are written to options.
      */
-    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, ZZZOptions);
+    (void)memcpy(options, ZZZOptions, sizeof(ZZZOptions));
+    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, options);
 
     /*
      * Set various fields of ScrnInfoRec and/or ZZZRec based on
@@ -6756,25 +6802,25 @@ ZZZPreInit(ScrnInfoPtr pScrn, int flags)
      */
     from = X_DEFAULT;
     pZzz->hwCursor = FALSE;
-    if (xf86IsOptionSet(ZZZOptions, OPTION_HW_CURSOR)) {
+    if (xf86IsOptionSet(options, OPTION_HW_CURSOR)) {
         from = X_CONFIG;
         pZzz->hwCursor = TRUE;
     }
     xf86DrvMsg(pScrn->scrnIndex, from, "Using %s cursor\n",
                pZzz->hwCursor ? "HW" : "SW");
-    if (xf86IsOptionSet(ZZZOptions, OPTION_NOACCEL)) {
+    if (xf86IsOptionSet(options, OPTION_NOACCEL)) {
         pZzz->noAccel = TRUE;
         xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
                    "Acceleration disabled\n");
     } else {
         pZzz->noAccel = FALSE;
     }
-    if (xf86IsOptionSet(ZZZOptions, OPTION_PCI_RETRY)) {
+    if (xf86IsOptionSet(options, OPTION_PCI_RETRY)) {
         pZzz->UsePCIRetry = TRUE;
         xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "PCI retry enabled\n");
     }
     pZzz->fooHack = 0;
-    if (xf86GetOptValInteger(ZZZOptions, OPTION_FOO_HACK,
+    if (xf86GetOptValInteger(options, OPTION_FOO_HACK,
                              &amp;pZzz->fooHack)) {
         xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Foo Hack set to %d\n",
                    pZzz->fooHack);

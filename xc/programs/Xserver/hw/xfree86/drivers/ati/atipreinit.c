@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atipreinit.c,v 1.16 2000/03/07 16:31:53 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atipreinit.c,v 1.26 2000/06/19 15:00:57 tsi Exp $ */
 /*
  * Copyright 1999 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -24,20 +24,20 @@
 #include "ati.h"
 #include "atiadapter.h"
 #include "atiadjust.h"
-#include "atibios.h"
 #include "atibus.h"
 #include "atichip.h"
 #include "atidac.h"
 #include "atidsp.h"
 #include "atiident.h"
 #include "atilock.h"
+#include "atimach64.h"
 #include "atimodule.h"
 #include "atioption.h"
 #include "atipreinit.h"
 #include "atiprint.h"
 #include "atividmem.h"
+#include "vbe.h"
 #include "xf86RAC.h"
-#include "xf86Resources.h"
 
 typedef CARD16 Colour;          /* The correct spelling should be OK :-) */
 
@@ -295,7 +295,7 @@ ATIReportMemory
     Message = Buffer +
         snprintf(Buffer, SizeOf(Buffer), "%d kB of %s detected",
             pATI->VideoRAM, MemoryTypeName);
-    if (pScreenInfo->depth == 1)
+    if (pATI->depth == 1)
     {
         /* 1bpp only uses one plane of four */
         pScreenInfo->videoRam /= 4;
@@ -326,31 +326,34 @@ ATIPreInit
     int flags
 )
 {
-#   define          BIOS_SIZE        0x00010000U     /* 64kB */
-    CARD8           BIOS[BIOS_SIZE];
-#   define          BIOSByte(_n)     (*((CARD8  *)(BIOS + (_n))))
-#   define          BIOSWord(_n)     (*((CARD16 *)(BIOS + (_n))))
-#   define          BIOSLong(_n)     (*((CARD32 *)(BIOS + (_n))))
-    unsigned int    BIOSSize = BIOS_SIZE;
-    unsigned int    ROMTable = 0, ClockTable = 0, FrequencyTable = 0;
-    unsigned int    LCDTable = 0, LCDPanelInfo = 0;
+#   define           BIOS_SIZE       0x00010000U     /* 64kB */
+    CARD8            BIOS[BIOS_SIZE], *pBIOS;
+#   define           BIOSByte(_n)    (*((CARD8  *)(BIOS + (_n))))
+#   define           BIOSWord(_n)    (*((CARD16 *)(BIOS + (_n))))
+#   define           BIOSLong(_n)    (*((CARD32 *)(BIOS + (_n))))
+    unsigned int     BIOSSize;
+    unsigned int     ROMTable = 0, ClockTable = 0, FrequencyTable = 0;
+    unsigned int     LCDTable = 0, LCDPanelInfo = 0;
 
-    char            Buffer[128], *Message;
-    ATIPtr          pATI;
-    GDevPtr         pGDev;
-    EntityInfoPtr   pEntity;
-    resPtr          pResources;
-    Bool            AllowCRT = TRUE;
-    CARD32          IOValue1, IOValue2;
-    int             i, j, AcceleratorVideoRAM = 0, VGAVideoRAM = 0;
-    int             Numerator, Denominator;
-    resRange        Resources[2] = {{0, 0, 0}, _END};
-    ClockRange      ATIClockRange = {NULL, 0, 80000, 0, TRUE, TRUE, 1, 1, 0};
-    int             minPitch, maxPitch = 0xFFU, pitchInc;
-    LookupModeFlags Strategy = LOOKUP_CLOSEST_CLOCK;
-
-    if (flags & PROBE_DETECT)
-        return FALSE;
+    char             Buffer[128], *Message;
+    ATIPtr           pATI;
+    GDevPtr          pGDev;
+    EntityInfoPtr    pEntity;
+    resPtr           pResources;
+    DisplayModePtr   pMode;
+    xf86Int10InfoPtr pInt10Info;
+    vbeInfoPtr       pVBE;
+    xf86MonPtr       pMonitor = NULL;
+    pointer          pInt10Module, pDDCModule, pVBEModule = NULL;
+    Bool             AllowCRT = TRUE;
+    CARD32           IOValue1, IOValue2 = 0;
+    int              i, j, AcceleratorVideoRAM = 0, VGAVideoRAM = 0;
+    int              Numerator, Denominator;
+    int              MinX, MinY;
+    resRange         Resources[2] = {{0, 0, 0}, _END};
+    ClockRange       ATIClockRange = {NULL, 0, 80000, 0, TRUE, TRUE, 1, 1, 0};
+    int              minPitch, maxPitch = 0xFFU, maxHeight = 0;
+    LookupModeFlags  Strategy = LOOKUP_CLOSEST_CLOCK;
 
     if (pScreenInfo->numEntities != 1)
     {
@@ -368,6 +371,69 @@ ATIPreInit
         return FALSE;
     }
 
+    /*
+     * Get adapter BIOS, after ensuring its initialisation entry point has been
+     * executed.
+     */
+    if (!(pInt10Module = xf86LoadSubModule(pScreenInfo, "int10")))
+    {
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+            "Unable to load int10 module.\n");
+        return FALSE;
+    }
+
+    if (!(pInt10Info = xf86InitInt10(pATI->iEntity)))
+    {
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+             "Unable to initialise int10 interface.\n");
+        xf86UnloadSubModule(pInt10Module);
+        return FALSE;
+    }
+
+    if (!(pDDCModule = xf86LoadSubModule(pScreenInfo, "ddc")))
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+            "Unable to load ddc module.\n");
+    else if (!(pVBEModule = xf86LoadSubModule(pScreenInfo, "vbe")))
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+            "Unable to load vbe module.\n");
+    else
+    {
+        if ((pVBE = VBEInit(pInt10Info, pATI->iEntity)))
+            pMonitor = vbeDoEDID(pVBE, pDDCModule);
+        vbeFree(pVBE);
+        xf86UnloadSubModule(pVBEModule);
+    }
+
+    /*
+     * Validate, then make a private copy of, the initialised BIOS.  This
+     * allows de-activating int10 early.
+     */
+    pBIOS = xf86int10Addr(pInt10Info, pInt10Info->BIOSseg << 4);
+    if ((pBIOS[0] != 0x55U) || (pBIOS[1] != 0xAAU) || !pBIOS[2])
+    {
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+            "Unable to correctly retrieve adapter BIOS.\n");
+        xf86FreeInt10(pInt10Info);
+        xf86UnloadSubModule(pInt10Module);
+        return FALSE;
+    }
+
+    BIOSSize = pBIOS[2] << 9;
+    (void)memcpy(BIOS, pBIOS, BIOSSize);
+    if (BIOSSize < SizeOf(BIOS))
+        (void)memset(BIOS + BIOSSize, 0, SizeOf(BIOS) - BIOSSize);
+
+    /* De-activate int10 */
+    xf86FreeInt10(pInt10Info);
+    xf86UnloadSubModule(pInt10Module);
+
+    if (flags & PROBE_DETECT)
+    {
+        ConfiguredMonitor = pMonitor;
+        xf86UnloadSubModule(pDDCModule);
+        return TRUE;
+    }
+
     /* Register resources */
     pEntity = xf86GetEntityInfo(pScreenInfo->entityList[0]);
     pGDev = pEntity->device;
@@ -381,6 +447,7 @@ ATIPreInit
         xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
             "Unable to register the following bus resources:\n");
         xf86PrintResList(0, pResources);
+        xf86FreeResList(pResources);
         return FALSE;
     }
 
@@ -389,6 +456,15 @@ ATIPreInit
 
     /* Set monitor */
     pScreenInfo->monitor = pScreenInfo->confScreen->monitor;
+
+    if (pMonitor)
+    {
+        xf86PrintEDID(pMonitor);
+        xf86SetDDCproperties(pScreenInfo, pMonitor);
+    }
+
+    /* DDC module is no longer needed at this point */
+    xf86UnloadSubModule(pDDCModule);
 
     /* Deal with ChipID & ChipRev overrides */
     if (pGDev->chipID >= 0)
@@ -533,11 +609,9 @@ ATIPreInit
                     pATI->VideoRAM = (IOValue1 - 7) * 2048;
             }
 
-            IOValue1 = inl(pATI->CPIO_DAC_CNTL);
-            pATI->DAC = GetBits(IOValue1, DAC_TYPE);
+            pATI->DAC = GetBits(inl(pATI->CPIO_DAC_CNTL), DAC_TYPE);
 
             IOValue1 = inl(ATIIOPort(CONFIG_STATUS64_0));
-            IOValue2 = inl(ATIIOPort(SCRATCH_REG1));
             if (pATI->Chip >= ATI_CHIP_264CT)
             {
                 pATI->MemoryType = GetBits(IOValue1, CFG_MEM_TYPE_T);
@@ -550,6 +624,7 @@ ATIPreInit
                     pATI->CPIO_HORZ_STRETCHING = ATIIOPort(HORZ_STRETCHING);
                     pATI->CPIO_VERT_STRETCHING = ATIIOPort(VERT_STRETCHING);
                     pATI->CPIO_LCD_GEN_CTRL = ATIIOPort(LCD_GEN_CTRL);
+                    pATI->CPIO_POWER_MANAGEMENT = ATIIOPort(POWER_MANAGEMENT);
 
                     IOValue2 = inl(pATI->CPIO_LCD_GEN_CTRL);
                 }
@@ -600,7 +675,8 @@ ATIPreInit
 
                 /* Factor in what the BIOS says the DAC is */
                 pATI->DAC = ATI_DAC(pATI->DAC,
-                    GetBits(IOValue2, BIOS_INIT_DAC_SUBTYPE));
+                    GetBits(inl(ATIIOPort(SCRATCH_REG1)),
+                        BIOS_INIT_DAC_SUBTYPE));
             }
 
             /*
@@ -614,25 +690,6 @@ ATIPreInit
 
         default:
             break;
-    }
-
-    /* Get PCI or legacy video BIOS, >all< of it */
-    i = ATIReadBIOS(pATI, BIOS, 0, SizeOf(BIOS));
-
-    /* Clear off what could not be read */
-    if (i < 0)
-        i = 0;
-    if (i < SizeOf(BIOS))
-        memset(BIOS + i, 0, SizeOf(BIOS) - i);
-    if ((BIOSByte(0) == 0x55U) && (BIOSByte(1) == 0xAAU) && BIOSByte(2))
-        BIOSSize = BIOSByte(2) << 9;
-    else
-        i = 0;
-    if ((unsigned int)i < BIOSSize)
-    {
-        xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-            "Unable to correctly read adapter BIOS.\n");
-        return FALSE;
     }
 
     /*
@@ -810,6 +867,7 @@ ATIPreInit
                             i += j;
                             goto NextBIOSByte;
                         }
+
                     /* ... verify panel width ... */
                     if ((pATI->LCDHorizontal > 8) &&
                         (pATI->LCDHorizontal <=
@@ -845,7 +903,7 @@ ATIPreInit
 
             if (LCDPanelInfo > 0)
             {
-                CARD8 ClockMask, PostMask, xpDiv, maxpDiv, pDiv;
+                CARD8 ClockMask, PostMask;
 
                 pATI->LCDPanelID = BIOSByte(LCDPanelInfo);
                 pATI->LCDHorizontal = BIOSWord(LCDPanelInfo + 0x19U);
@@ -864,10 +922,9 @@ ATIPreInit
                  */
                 ClockMask = PLL_VCLK0_XDIV << i;
                 PostMask = PLL_VCLK0_POST_DIV << (i * 2);
-                xpDiv = GetBits(ATIGetMach64PLLReg(PLL_XCLK_CNTL), ClockMask);
-                maxpDiv = MaxBits(PLL_VCLK0_POST_DIV) + 1;
-                pDiv = GetBits(ATIGetMach64PLLReg(PLL_VCLK_POST_DIV), PostMask);
-                j = (xpDiv * maxpDiv) | pDiv;
+                j = GetBits(ATIGetMach64PLLReg(PLL_XCLK_CNTL), ClockMask);
+                j *= MaxBits(PLL_VCLK0_POST_DIV) + 1;
+                j |= GetBits(ATIGetMach64PLLReg(PLL_VCLK_POST_DIV), PostMask);
 
                 /* Calculate clock of mode on entry */
                 Numerator = ATIGetMach64PLLReg(PLL_VCLK0_FB_DIV + i) *
@@ -999,14 +1056,6 @@ ATIPreInit
             "Panel clock is %.3f MHz.\n", (double)(pATI->LCDClock) / 1000.0);
     }
 
-    /* Report BIOS address */
-    if (pATI->BIOSBase)
-        xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-            "BIOS bus address:  0x%08X.\n", pATI->BIOSBase);
-    else
-        xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-            "BIOS not mapped by BIOS initialisation.\n");
-
     /* Promote chipset specification */
     switch (pATI->Chipset)
     {
@@ -1084,6 +1133,7 @@ ATIPreInit
         pScreenInfo->rgbBits = 6;
     else
         pScreenInfo->rgbBits = 8;
+    pATI->rgbBits = pScreenInfo->rgbBits;
     if (!xf86SetWeight(pScreenInfo, defaultWeight, defaultWeight))
     {
         ATILock(pATI);
@@ -1138,16 +1188,60 @@ ATIPreInit
         return FALSE;
     }
 
+    pATI->depth = pScreenInfo->depth;
+    pATI->bitsPerPixel = pScreenInfo->bitsPerPixel;
+    pATI->weight = pScreenInfo->weight;
+    pATI->XModifier = pATI->bitsPerPixel / UnitOf(pATI->bitsPerPixel);
+
     /*
      * Determine which CRT controller to use for video modes.
      */
 
     if ((pATI->Chip >= ATI_CHIP_88800GXC) &&
-        (pScreenInfo->depth >= 8) &&
+        (pATI->depth >= 8) &&
         (pATI->Chipset == ATI_CHIPSET_ATI))
+    {
         pATI->NewHW.crtc = ATI_CRTC_MACH64;
+
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+            "Using Mach64 accelerator CRTC.\n");
+
+        if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
+        {
+            /*
+             * No need for VGA I/O resources during operating state (but they
+             * are still decoded).
+             */
+            pResources =
+                xf86SetOperatingState(resVgaIo, pATI->iEntity, ResUnusedOpr);
+            if (pResources)
+            {
+                xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                    "Logic error setting operating state for VGA I/O.\n");
+                xf86FreeResList(pResources);
+            }
+
+            if (pATI->CPIO_VGAWonder)
+            {
+                pResources = xf86SetOperatingState(pATI->VGAWonderResources,
+                    pATI->iEntity, ResUnusedOpr);
+                if (pResources)
+                {
+                    xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                        "Logic error setting operating state for"
+                        " VGAWonder I/O.\n");
+                    xf86FreeResList(pResources);
+                }
+            }
+        }
+    }
     else
+    {
         pATI->NewHW.crtc = ATI_CRTC_VGA;
+
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+            "Using VGA CRTC.\n");
+    }
 
     /* Complain if VGA is needed but not there */
     if ((pATI->NewHW.crtc == ATI_CRTC_VGA) || !pATI->OptionLinear)
@@ -1183,7 +1277,7 @@ ATIPreInit
         {
             pATI->OptionCRT = FALSE;
             xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-                "Using digital flat panel and disabling CRT interface.\n");
+                "Using digital flat panel interface.\n");
         }
     }
 
@@ -1194,7 +1288,7 @@ ATIPreInit
     AcceleratorVideoRAM = pScreenInfo->videoRam = pATI->VideoRAM;
     if (pATI->Chip == ATI_CHIP_VGA)
     {
-        if (pScreenInfo->depth <= 4)
+        if (pATI->depth <= 4)
             VGAVideoRAM = 256;
         else
             VGAVideoRAM = 64;
@@ -1239,7 +1333,7 @@ ATIPreInit
          * VGA Wonder V3's, V4's and V5's don't appear to support banking in
          * planar modes.
          */
-        if ((pScreenInfo->depth <= 4) &&
+        if ((pATI->depth <= 4) &&
             (pATI->Chip <= ATI_CHIP_18800_1) &&
             (VGAVideoRAM > 256))
         {
@@ -1248,7 +1342,7 @@ ATIPreInit
                 xf86DrvMsg(pScreenInfo->scrnIndex, X_NOTICE,
                     "Virtual resolutions requiring more than %s kB\n of video"
                     " memory might not function properly." ATI_README,
-                    (pScreenInfo->depth == 1) ? "64" : "256");
+                    (pATI->depth == 1) ? "64" : "256");
             }
             else
             {
@@ -1262,7 +1356,7 @@ ATIPreInit
     else if ((pATI->NewHW.crtc == ATI_CRTC_MACH64) ||
              (pATI->Chip >= ATI_CHIP_264CT))
     {
-        if (pScreenInfo->depth >= 8)
+        if (pATI->depth >= 8)
         {
             /* Set MMIO address from PCI configuration space, if available */
             if (pATI->PCIInfo &&
@@ -1276,8 +1370,22 @@ ATIPreInit
                 IOValue1 = inl(pATI->CPIO_CONFIG_CNTL);
                 pATI->LinearBase = GetBits(IOValue1, CFG_MEM_AP_LOC) << 22;
                 if ((IOValue1 & CFG_MEM_AP_SIZE) != CFG_MEM_AP_SIZE)
+                {
                     pATI->LinearSize =
                         GetBits(IOValue1, CFG_MEM_AP_SIZE) << 22;
+
+                    /*
+                     * Linear aperture could have been disabled (but still
+                     * assigned) by BIOS initialisation.
+                     */
+                    if (pATI->LinearBase && !pATI->LinearSize)
+                    {
+                        if (pATI->VideoRAM < 4096)
+                            pATI->LinearSize = 4 * 1024 * 1024;
+                        else
+                            pATI->LinearSize = 8 * 1024 * 1024;
+                    }
+                }
 
                 /* Except for PCI & AGP, allow for user override */
                 if ((pATI->BusType != ATI_BUS_PCI) &&
@@ -1403,7 +1511,7 @@ ATIPreInit
             pATI->CPIO_MEM_VGA_WP_SEL = ATIIOPort(MEM_VGA_WP_SEL);
 
             /* Set banking functions */
-            if (pScreenInfo->depth <= 4)
+            if (pATI->depth <= 4)
             {
                 pATI->NewHW.SetBank = ATIMach64SetBankPlanar;
                 pATI->BankInfo.SetSourceBank = ATIMach64SetReadPlanar;
@@ -1465,7 +1573,7 @@ ATIPreInit
     {
         if (pATI->OptionDevel)
         {
-            if (pScreenInfo->depth == 1)
+            if (pATI->depth == 1)
                 AcceleratorVideoRAM /= 4;
 
             xf86DrvMsg(pScreenInfo->scrnIndex, X_NOTICE,
@@ -1483,18 +1591,47 @@ ATIPreInit
         }
     }
 
-    if (pATI->OptionLinear && !pATI->LinearBase)
+    if (pATI->OptionLinear)
     {
-        xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-            "Linear aperture not supported in this configuration.\n");
-        pATI->OptionLinear = FALSE;
+        if (!pATI->LinearBase)
+        {
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                "Linear aperture not supported in this configuration.\n");
+            pATI->OptionLinear = FALSE;
+        }
+        else
+        {
+            if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
+            {
+                /*
+                 * Free VGA memory aperture during operating state (but it is
+                 * still decoded).
+                 */
+                pResources = xf86SetOperatingState(resVgaMem,
+                    pATI->iEntity, ResUnusedOpr);
+                if (pResources)
+                {
+                    xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                        "Logic error setting operating state for VGA memory"
+                        " aperture.\n");
+                    xf86FreeResList(pResources);
+                }
+            }
+        }
     }
 
-    if (pATI->OptionAccel && !pATI->Block0Base)
+    if (pATI->OptionAccel)
     {
-        xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-            "Acceleration not supported in this configuration.\n");
-        pATI->OptionAccel = FALSE;
+        if (!pATI->Block0Base || (pATI->NewHW.crtc == ATI_CRTC_VGA))
+        {
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                "Acceleration not supported in this configuration.\n");
+            pATI->OptionAccel = FALSE;
+        }
+        else
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+                "MMIO write caching %sabled.\n",
+                pATI->OptionMMIOCache ? "en" : "dis");
     }
 
     if (pATI->Adapter >= ATI_ADAPTER_MACH32)
@@ -1538,14 +1675,14 @@ ATIPreInit
             (inl(pATI->CPIO_CRTC_GEN_CNTL) & CRTC_EXT_DISP_EN))
             pATI->OldHW.crtc = ATI_CRTC_MACH64;
 
-        if (pScreenInfo->depth <= 4)
+        if (pATI->depth <= 4)
         {
             pATI->BankInfo.nBankDepth = 1;
             pATI->NewHW.nPlane = 4;
         }
         else
         {
-            pATI->BankInfo.nBankDepth = pScreenInfo->depth;
+            pATI->BankInfo.nBankDepth = pATI->depth;
             pATI->NewHW.nPlane = 1;
         }
 
@@ -1568,7 +1705,8 @@ ATIPreInit
         }
         else if (!pATI->UseSmallApertures)
             pATI->OldHW.SetBank = pATI->NewHW.SetBank;
-        else if (!(inl(pATI->CPIO_CONFIG_CNTL) & CFG_MEM_VGA_AP_EN))
+        else if ((pATI->OldHW.crtc == ATI_CRTC_VGA) &&
+                 !(inl(pATI->CPIO_CONFIG_CNTL) & CFG_MEM_VGA_AP_EN))
         {
             pATI->OldHW.SetBank = (ATIBankProcPtr)NoopDDA;
             pATI->OldHW.nBank = 1;
@@ -1578,7 +1716,7 @@ ATIPreInit
         else
             pATI->OldHW.SetBank = ATIMach64SetBankPlanar;
 
-        if (((pATI->ApertureSize * pScreenInfo->depth) /
+        if (((pATI->ApertureSize * pATI->depth) /
              pATI->BankInfo.nBankDepth) >=
             (unsigned)(pScreenInfo->videoRam * 1024))
             pATI->BankInfo.BankSize = 0;        /* No banking */
@@ -1593,7 +1731,7 @@ ATIPreInit
                 "Cannot shadow a banked frame buffer.\n");
             pATI->OptionShadowFB = FALSE;
         }
-        else if (pScreenInfo->depth < 8)
+        else if (pATI->depth < 8)
         {
             xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
                 "Cannot shadow a planar frame buffer.\n");
@@ -1619,8 +1757,8 @@ ATIPreInit
     }
 
     /*
-     * Determine maxClock.  For adapters with supported programmable clock
-     * generators, start with an absolute maximum.
+     * Determine minClock and maxClock.  For adapters with supported
+     * programmable clock generators, start with an absolute maximum.
      */
     if (pATI->ClockDescriptor.MaxN > 0)
     {
@@ -1634,10 +1772,39 @@ ATIPreInit
          */
         if (pATI->ProgrammableClock == ATI_CLOCK_INTERNAL)
             Numerator <<= 1;
-        else if (pScreenInfo->depth > 8)
-            Denominator *= (pScreenInfo->bitsPerPixel / 8);
+        else if (pATI->depth > 8)
+            Denominator *= (pATI->bitsPerPixel / 8);
 
         ATIClockRange.maxClock = (Numerator / (Denominator * 1000)) * 1000;
+
+        Numerator = pATI->ClockDescriptor.MinN * pATI->ReferenceNumerator;
+        Denominator = pATI->ClockDescriptor.MaxM * pATI->ReferenceDenominator *
+            pATI->ClockDescriptor.PostDividers[pATI->ClockDescriptor.NumD - 1];
+
+        if (pATI->ProgrammableClock == ATI_CLOCK_INTERNAL)
+            Numerator <<= 1;
+
+        ATIClockRange.minClock = (Numerator / (Denominator * 1000)) * 1000;
+
+        if (pATI->XCLKFeedbackDivider)
+        {
+            /* Possibly reduce maxClock due to memory bandwidth */
+            Numerator = pATI->XCLKFeedbackDivider * 2 *
+                pATI->ReferenceNumerator;
+            Denominator = pATI->ClockDescriptor.MinM *
+                pATI->XCLKReferenceDivider * pATI->ReferenceDenominator;
+
+            if (pATI->depth >= 8)
+                Denominator *= pATI->bitsPerPixel / 4;
+
+            i = (5 - 2) - pATI->XCLKPostDivider;
+            if (pATI->NewHW.crtc != ATI_CRTC_VGA)
+               i++;
+
+            i = (ATIDivide(Numerator, Denominator, i, -1) / 1000) * 1000;
+            if (i < ATIClockRange.maxClock)
+                ATIClockRange.maxClock = i;
+        }
     }
 
     /*
@@ -1648,7 +1815,7 @@ ATIPreInit
     if ((pATI->DAC & ~0x0FU) == ATI_DAC_INTERNAL)
     {
         int DacSpeed;
-        switch (pScreenInfo->bitsPerPixel)
+        switch (pATI->bitsPerPixel)
         {
             case 15:
             case 16:
@@ -1673,13 +1840,14 @@ ATIPreInit
         {
             int DefaultmaxClock = 135000;
 
-            if (pScreenInfo->depth > 8)
+            if (pATI->depth > 8)
                 DefaultmaxClock = 80000;
 
             if ((pATI->Chip >= ATI_CHIP_264VTB) &&
                 (pATI->Chip != ATI_CHIP_Mach64))
             {
-                if (pATI->Chip >= ATI_CHIP_264VT4)
+                if ((pATI->Chip >= ATI_CHIP_264VT4) &&
+                    (pATI->Chip != ATI_CHIP_264LTPRO))
                     DefaultmaxClock = 230000;
                 else if (pATI->Chip >= ATI_CHIP_264VT3)
                     DefaultmaxClock = 200000;
@@ -1711,16 +1879,21 @@ ATIPreInit
                 ATIClockRange.maxClock = 40000;
             else if (pATI->CPIO_VGAWonder &&
                     (pATI->VideoRAM < 1024) &&
-                    (pScreenInfo->depth >= 8))
+                    (pATI->depth >= 8))
                 ATIClockRange.maxClock =
                     (GetBits(BIOSByte(0x44U), 0x04U) * 5000) + 40000;
             else
                 ATIClockRange.maxClock = 80000;
             break;
     }
-    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-        "Maximum pixel clock:  %.3f MHz.\n",
-        (double)ATIClockRange.maxClock / 1000.0);
+    if (pATI->ClockDescriptor.MaxN <= 0)
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+            "Maximum pixel clock:  %.3f MHz.\n",
+            (double)ATIClockRange.maxClock / 1000.0);
+
+    /* Map MMIO areas */
+    if (!ATIMapApertures(pScreenInfo, pATI))
+        return FALSE;
 
     /*
      * Determine available pixel clock frequencies.
@@ -1734,12 +1907,12 @@ ATIPreInit
      * Mode validation.
      */
 
-    if ((pScreenInfo->depth >= 8) && (pATI->Chip >= ATI_CHIP_264CT))
+    if ((pATI->depth >= 8) && (pATI->Chip >= ATI_CHIP_264CT))
         minPitch = 8;
     else if (pATI->CPIO_VGAWonder &&
              (pATI->Chip <= ATI_CHIP_18800_1) &&
              (pATI->VideoRAM == 256) &&
-             (pScreenInfo->depth >= 8))
+             (pATI->depth >= 8))
     {
         minPitch = 32;          /* Very strange, but true */
         maxPitch = 0x3FU;
@@ -1747,23 +1920,9 @@ ATIPreInit
     else
         minPitch = 16;
 
-    pitchInc = minPitch;
-    if (pScreenInfo->depth >= 8)
-        pitchInc *= pScreenInfo->bitsPerPixel;
-
-    /*
-     * For SGRAM & WRAM adapters, the display engine limits the pitch to
-     * multiples of 64 bytes.
-     */
-    if (pATI->OptionAccel && (pATI->Chip >= ATI_CHIP_264CT) &&
-        ((pATI->Chip >= ATI_CHIP_264VTB) ||
-         (pATI->MemoryType >= MEM_264_SGRAM)))
-    {
-        if (pScreenInfo->bitsPerPixel == 24)
-            pitchInc = 64 * 24;
-        else
-            pitchInc = 64 * 8;
-    }
+    pATI->pitchInc = minPitch;
+    if (pATI->depth >= 8)
+        pATI->pitchInc *= pATI->bitsPerPixel;
 
     switch (pATI->NewHW.crtc)
     {
@@ -1837,6 +1996,26 @@ ATIPreInit
 
     maxPitch *= minPitch;
 
+    if (pATI->OptionAccel)
+    {
+        /*
+         * Set engine restrictions on coordinate space.  Use maxPitch for the
+         * horizontal and maxHeight for the vertical.
+         */
+        if (maxPitch > (ATIMach64MaxX / pATI->XModifier))
+            maxPitch = ATIMach64MaxX / pATI->XModifier;
+        maxHeight = ATIMach64MaxY;
+
+        /*
+         * For SGRAM & WRAM adapters, the display engine limits the pitch to
+         * multiples of 64 bytes.
+         */
+        if ((pATI->Chip >= ATI_CHIP_264CT) &&
+            ((pATI->Chip >= ATI_CHIP_264VTB) ||
+             (pATI->MemoryType >= MEM_264_SGRAM)))
+            pATI->pitchInc = pATI->XModifier * (64 * 8);
+    }
+
     if (!pATI->OptionCRT && pATI->LCDPanelID >= 0)
     {
         /*
@@ -1845,22 +2024,66 @@ ATIPreInit
          * and/or vertical refresh tolerances.
          */
         Strategy |= LOOKUP_OPTIONAL_TOLERANCES;
+
+        /*
+         * Add a mode to the end of the monitor's list for the panel's native
+         * resolution.
+         */
+        pMode = (DisplayModePtr)xnfcalloc(1, SizeOf(DisplayModeRec));
+        pMode->name = "Native panel mode";
+        pMode->type = M_T_BUILTIN;
+        pMode->Clock = pATI->LCDClock;
+        pMode->HDisplay = pATI->LCDHorizontal;
+        pMode->VDisplay = pATI->LCDVertical;
+
+        /*
+         * These timings are bogus, but enough to survive sync tolerance
+         * checks.
+         */
+        pMode->HSyncStart = pMode->HDisplay;
+        pMode->HSyncEnd = pMode->HSyncStart + minPitch;
+        pMode->HTotal = pMode->HSyncEnd + minPitch;
+        pMode->VSyncStart = pMode->VDisplay;
+        pMode->VSyncEnd = pMode->VSyncStart + 1;
+        pMode->VTotal = pMode->VSyncEnd + 1;
+
+        pMode->CrtcHDisplay = pMode->HDisplay;
+        pMode->CrtcHBlankStart = pMode->HDisplay;
+        pMode->CrtcHSyncStart = pMode->HSyncStart;
+        pMode->CrtcHSyncEnd = pMode->HSyncEnd;
+        pMode->CrtcHBlankEnd = pMode->HTotal;
+        pMode->CrtcHTotal = pMode->HTotal;
+
+        pMode->CrtcVDisplay = pMode->VDisplay;
+        pMode->CrtcVBlankStart = pMode->VDisplay;
+        pMode->CrtcVSyncStart = pMode->VSyncStart;
+        pMode->CrtcVSyncEnd = pMode->VSyncEnd;
+        pMode->CrtcVBlankEnd = pMode->VTotal;
+        pMode->CrtcVTotal = pMode->VTotal;
+
+        if (!pScreenInfo->monitor->Modes)
+            pScreenInfo->monitor->Modes = pMode;
+        else
+        {
+            pScreenInfo->monitor->Last->next = pMode;
+            pMode->prev = pScreenInfo->monitor->Last;
+        }
+
+        pScreenInfo->monitor->Last = pMode;
     }
 
     i = xf86ValidateModes(pScreenInfo,
             pScreenInfo->monitor->Modes, pScreenInfo->display->modes,
-            &ATIClockRange, NULL, minPitch, maxPitch, pitchInc, 0, 0,
+            &ATIClockRange, NULL, minPitch, maxPitch,
+            pATI->pitchInc, 0, maxHeight,
             pScreenInfo->display->virtualX, pScreenInfo->display->virtualY,
             pATI->ApertureSize, Strategy);
     if (i <= 0)
     {
+        ATIUnmapApertures(pScreenInfo, pATI);
         ATILock(pATI);
         return FALSE;
     }
-
-    /* Map MMIO areas */
-    if (!ATIMapApertures(pScreenInfo, pATI))
-        return FALSE;
 
     /* Remove invalid modes */
     xf86PruneDriverModes(pScreenInfo);
@@ -1884,8 +2107,32 @@ ATIPreInit
     }
 #endif
 
+    pATI->displayWidth = pScreenInfo->displayWidth;
+
     /* Initialise for panning */
-    ATIAdjustPreInit(pScreenInfo, pATI);
+    ATIAdjustPreInit(pATI);
+
+    /*
+     * Warn about modes that are too small, or not aligned, to scroll to the
+     * bottom right corner of the virtual screen.
+     */
+    MinX = pScreenInfo->virtualX - pATI->AdjustMaxX;
+    MinY = pScreenInfo->virtualY - pATI->AdjustMaxY;
+
+    pMode = pScreenInfo->modes;
+    do
+    {
+        if ((pMode->VDisplay <= MinY) &&
+            ((pMode->VDisplay < MinY) || (pMode->HDisplay < MinX)))
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                "Mode \"%s\" too small to scroll to bottom right corner of"
+                " virtual resolution.\n", pMode->name);
+        else if ((pMode->HDisplay & ~pATI->AdjustMask) / pScreenInfo->xInc)
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                "Mode \"%s\" cannot scroll to bottom right corner of virtual"
+                " resolution.\n Horizontal dimension not a multiple of %d.\n",
+                pMode->name, ~pATI->AdjustMask + 1);
+    } while ((pMode = pMode->next) != pScreenInfo->modes);
 
     /* Initialise CRTC code */
     ATIAdapterPreInit(pScreenInfo, pATI, &pATI->NewHW);
@@ -1900,7 +2147,7 @@ ATIPreInit
     /* Generate noise if requested */
     if (xf86GetVerbosity() > 3)
     {
-        ATIPrintBIOS(pATI, BIOS, 0, BIOSSize);
+        ATIPrintBIOS(BIOS, 0, BIOSSize);
         xf86ErrorFVerb(4, "\n On server entry:\n");
         ATIPrintRegisters(pATI);
     }

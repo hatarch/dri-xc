@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/xf86Parser.h,v 1.19 2000/01/26 02:00:51 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/xf86Parser.h,v 1.21 2000/06/20 05:08:49 dawes Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -203,6 +203,7 @@ typedef struct
 	int dev_chipid;
 	int dev_chiprev;
 	int dev_irq;
+	int dev_screen;
 	XF86OptionPtr dev_option_lst;
 	char *dev_comment;
 }
@@ -356,8 +357,9 @@ XF86ConfBuffersRec, *XF86ConfBuffersPtr;
 
 typedef struct
 {
+	char *dri_group_name;
 	int dri_group;
-        int dri_mode;
+	int dri_mode;
 	XF86ConfBuffersPtr dri_buffers_lst;
 }
 XF86ConfDRIRec, *XF86ConfDRIPtr;

@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/34 1996/10/27 11:05:08 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.114 2000/02/24 05:36:48 tsi Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.117 2000/06/30 17:15:10 dawes Exp $
 
 
 
@@ -30,6 +30,11 @@ XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.114 2000/02/
 #  endif
 #  endif
 # endif
+#endif
+
+#ifdef SparcArchitecture
+	SBUSSRC = xf86sbusBus.c
+	SBUSOBJ = xf86sbusBus.o
 #endif
 
 #if BuildXKB
@@ -101,6 +106,7 @@ SRCS =	\
 	xf86cmap.c\
 	xf86PM.c \
 	$(KBD).c \
+	$(SBUSSRC) \
 	$(XF86_XINPUT_SRC) \
 	$(XINPUT_DEV_SRCS) \
 	$(XKBDDXSRC) \
@@ -131,6 +137,7 @@ OBJS = \
 	xf86xv.o \
 	xf86cmap.o\
 	xf86PM.o \
+	$(SBUSOBJ) \
 	$(XF86_XINPUT_OBJ) \
 	$(XKBDDXOBJ) \
 	$(BETAOBJ) \
@@ -158,7 +165,7 @@ CONSDEFINES = XFree86ConsoleDefines
 EXP_DEFINES = -DEXPIRY_TIME=XF86ServerExpiry $(EXP_FORCE_DEFINES)
 PROJECTROOT = ProjectRoot
     DRIVERS = XF86CardDrivers
-   IDRIVERS = mouse XInputDrivers
+   IDRIVERS = XInputDrivers
 XCONFIGDEFINES = -DPROJECTROOT='"$(PROJECTROOT)"' \
 		 -DDRIVERS='"$(DRIVERS)"' \
 		 -DIDRIVERS='"$(IDRIVERS)"'
@@ -189,12 +196,16 @@ NormalLibraryTarget(xf86,$(OBJS))
 LinkFile(xf86IniExt.c,$(SERVERSRC)/mi/miinitext.c)
 LinkSourceFile(xf86Version.h,..)
 LinkSourceFile(xf86Pci.h,$(XF86OSSRC)/bus)
+#ifdef SparcArchitecture
+LinkSourceFile(xf86Sbus.h,$(XF86OSSRC)/bus)
+#endif
 
 #ifndef OS2Architecture
 DependTarget()
 #endif
 
 InstallDriverSDKNonExecFile(compiler.h,$(DRIVERSDKINCLUDEDIR))
+InstallDriverSDKNonExecFile(fourcc.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(xf86.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(xf86Module.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(xf86Opt.h,$(DRIVERSDKINCLUDEDIR))

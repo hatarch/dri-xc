@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atistruct.h,v 1.12 2000/03/03 04:47:13 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atistruct.h,v 1.18 2000/06/19 15:00:59 tsi Exp $ */
 /*
  * Copyright 1999 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -26,7 +26,11 @@
 
 #include "atibank.h"
 #include "aticlock.h"
+#include "atiregs.h"
+#include "xf86Resources.h"
 #include "xaa.h"
+
+#define CacheSlotOf(____Register) ((____Register) / UnitOf(DWORD_SELECT))
 
 /*
  * This is probably as good a place as any to put this note, as it applies to
@@ -58,7 +62,10 @@ typedef struct _ATIHWRec
           b0, b1, b2, b3,     b5, b6,     b8, b9, ba,         bd, be, bf;
 
     /* Mach64 PLL registers */
-    CARD8 pll_vclk_cntl, pll_ext_vpll_cntl;
+    CARD8 pll_vclk_cntl, pll_vclk_post_div,
+          pll_vclk0_fb_div, pll_vclk1_fb_div,
+          pll_vclk2_fb_div, pll_vclk3_fb_div,
+          pll_xclk_cntl, pll_ext_vpll_cntl;
 
     /* Mach64 CPIO registers */
     CARD32 crtc_h_total_disp, crtc_h_sync_strt_wid,
@@ -129,8 +136,8 @@ typedef struct _ATIRec
      * Chip-related definitions.
      */
     CARD8 Chip, Coprocessor;
-    CARD16 ChipType, ChipClass, ChipRevision, ChipRev;
-    CARD16 ChipVersion, ChipFoundry;
+    CARD16 ChipType;
+    CARD8 ChipClass, ChipRevision, ChipRev, ChipVersion, ChipFoundry;
     CARD8 ChipHasSUBSYS_CNTL;
 
     /*
@@ -164,18 +171,21 @@ typedef struct _ATIRec
            CPIO_MEM_VGA_WP_SEL, CPIO_MEM_VGA_RP_SEL,
            CPIO_DAC_REGS, CPIO_DAC_CNTL,
            CPIO_HORZ_STRETCHING, CPIO_VERT_STRETCHING,
-           CPIO_GEN_TEST_CNTL, CPIO_LCD_GEN_CTRL, CPIO_CONFIG_CNTL;
+           CPIO_GEN_TEST_CNTL, CPIO_LCD_GEN_CTRL,
+           CPIO_POWER_MANAGEMENT, CPIO_CONFIG_CNTL;
 
     /*
      * DAC-related definitions.
      */
     CARD16 DAC;
     CARD16 CPIO_DAC_MASK, CPIO_DAC_DATA, CPIO_DAC_READ, CPIO_DAC_WRITE;
+    CARD8 rgbBits;
 
     /*
      * Definitions related to system bus interface.
      */
     pciVideoPtr PCIInfo;
+    resRange VGAWonderResources[2];
     CARD8 BusType;
     CARD8 SharedVGA, SharedAccelerator;
 
@@ -215,8 +225,17 @@ typedef struct _ATIRec
      */
     XAAInfoRecPtr pXAAInfo;
     int nAvailableFIFOEntries, nFIFOEntries;
-    CARD8 EngineIsBusy, EngineIsLocked, PitchModifier;
+    CARD8 EngineIsBusy, EngineIsLocked, XModifier;
     CARD32 dst_cntl;    /* For SetupFor/Subsequent communication */
+    CARD32 ExpansionBitmapScanline[256];
+    CARD32 *ExpansionBitmapScanlinePtr;
+    int ExpansionBitmapWidth;
+
+    /*
+     * MMIO cache.
+     */
+    CARD32 MMIOCache[CacheSlotOf(DWORD_SELECT) + 1];
+    CARD8  MMIOCached[(CacheSlotOf(DWORD_SELECT) + 8) >> 3];
 
     /*
      * Clock-related definitions.
@@ -245,7 +264,22 @@ typedef struct _ATIRec
      * Data used by ATIAdjustFrame().
      */
     int AdjustDepth, AdjustMaxX, AdjustMaxY;
-    unsigned long AdjustMask;
+    unsigned long AdjustMask, AdjustMaxBase;
+
+    /*
+     * DGA and non-DGA common data.
+     */
+    DisplayModePtr currentMode;
+    CARD8 depth, bitsPerPixel;
+    short int displayWidth;
+    int pitchInc;
+    rgb weight;
+
+    /*
+     * Video mode data for DGA.
+     */
+    DGAModePtr pDGAMode;
+    int nDGAMode;
 
     /*
      * Data saved by ATIUnlock() and restored by ATILock().
@@ -287,6 +321,7 @@ typedef struct _ATIRec
     CARD8 OptionCSync;          /* Use composite sync */
     CARD8 OptionDevel;          /* Intentionally undocumented */
     CARD8 OptionLinear;         /* Use linear fb aperture when available */
+    CARD8 OptionMMIOCache;      /* Cache MMIO writes */
     CARD8 OptionProbeClocks;    /* Force probe for fixed clocks */
     CARD8 OptionShadowFB;       /* Use shadow frame buffer */
     CARD8 OptionSync;           /* Temporary */

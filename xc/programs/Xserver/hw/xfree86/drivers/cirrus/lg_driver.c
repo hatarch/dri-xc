@@ -13,11 +13,9 @@
  *	David Dawes, Andrew E. Mileski, Leonard N. Zubkoff,
  *	Guy DESBIEF, Itai Nahshon.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/lg_driver.c,v 1.24 2000/02/27 02:45:26 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/lg_driver.c,v 1.30 2000/06/21 17:28:05 dawes Exp $ */
 
 #define EXPERIMENTAL
-
-#include "compiler.h"
 
 /* All drivers should typically include these */
 #include "xf86.h"
@@ -25,6 +23,8 @@
 
 /* All drivers need this */
 #include "xf86_ansic.h"
+
+#include "compiler.h"
 
 /* Drivers for PCI hardware need this */
 #include "xf86PciInfo.h"
@@ -80,7 +80,7 @@
  * Forward definitions for the functions that make up the driver.
  */
 
-Bool LgProbe(int entity, ScrnInfoPtr pScrn);
+ScrnInfoPtr LgProbe(int entity);
 
 /* Mandatory functions */
 Bool LgPreInit(ScrnInfoPtr pScrn, int flags);
@@ -285,8 +285,6 @@ lgSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 {
     static Bool setupDone = FALSE;
     
-    ErrorF("lgSetup\n");
-    
     if (!setupDone) {
 	setupDone = TRUE;
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols,
@@ -304,22 +302,22 @@ LgAvailableOptions(int chipid)
     return LgOptions;
 }
 
-Bool
-LgProbe(int entity, ScrnInfoPtr pScrn)
+ScrnInfoPtr
+LgProbe(int entity)
 {
-    pScrn->PreInit		= LgPreInit;
-    pScrn->ScreenInit	= LgScreenInit;
-    pScrn->SwitchMode	= LgSwitchMode;
-    pScrn->AdjustFrame	= LgAdjustFrame;
-    pScrn->EnterVT		= LgEnterVT;
-    pScrn->LeaveVT		= LgLeaveVT;
-    pScrn->FreeScreen	= LgFreeScreen;
-    pScrn->ValidMode	= LgValidMode;
-    
-    xf86ConfigActivePciEntity(pScrn, entity, CIRPciChipsets, NULL,
-			      NULL, NULL, NULL, NULL);
-    
-    return TRUE;
+    ScrnInfoPtr pScrn = NULL;
+    if ((pScrn = xf86ConfigPciEntity(pScrn, 0, entity, CIRPciChipsets,
+					   NULL, NULL, NULL, NULL, NULL))) {
+	pScrn->PreInit		= LgPreInit;
+	pScrn->ScreenInit	= LgScreenInit;
+	pScrn->SwitchMode	= LgSwitchMode;
+	pScrn->AdjustFrame	= LgAdjustFrame;
+	pScrn->EnterVT		= LgEnterVT;
+	pScrn->LeaveVT		= LgLeaveVT;
+	pScrn->FreeScreen	= LgFreeScreen;
+	pScrn->ValidMode	= LgValidMode;
+    }
+    return pScrn;
 }
 
 
@@ -640,6 +638,34 @@ LgPreInit(ScrnInfoPtr pScrn, int flags)
 	xf86DrvMsg(pScrn->scrnIndex, from, "MMIO registers at 0x%lX\n",
 		(unsigned long)pCir->IOAddress);
 
+	/*
+	 * If the user has specified the amount of memory in the XF86Config
+	 * file, we respect that setting.
+	 */
+	if (pCir->pEnt->device->videoRam != 0) {
+		pScrn->videoRam = pCir->pEnt->device->videoRam;
+		from = X_CONFIG;
+	} else {
+		pScrn->videoRam = LgCountRam(pScrn);
+		from = X_PROBED;
+	}
+	if (2048 == pScrn->videoRam) {
+		/* Two-way interleaving */
+		pCir->chip.lg->memInterleave = 0x40;
+	} else if (4096 == pScrn->videoRam || 8192 == pScrn->videoRam) {
+		/* Four-way interleaving */
+		pCir->chip.lg->memInterleave = 0x80;
+	} else {
+		/* One-way interleaving */
+		pCir->chip.lg->memInterleave = 0x00;
+	}
+
+	xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
+				pScrn->videoRam);
+
+	pCir->FbMapSize = pScrn->videoRam * 1024;
+	pCir->IoMapSize = 0x4000;	/* 16K for moment,  will increase */
+
 	pScrn->racIoFlags =   RAC_COLORMAP 
 #ifndef EXPERIMENTAL
 	  | RAC_VIEWPORT
@@ -715,34 +741,6 @@ LgPreInit(ScrnInfoPtr pScrn, int flags)
 	    pCir->HWCursor = FALSE;
 	}
 	
-	/*
-	 * If the user has specified the amount of memory in the XF86Config
-	 * file, we respect that setting.
-	 */
-	if (pCir->pEnt->device->videoRam != 0) {
-		pScrn->videoRam = pCir->pEnt->device->videoRam;
-		from = X_CONFIG;
-	} else {
-		pScrn->videoRam = LgCountRam(pScrn);
-		from = X_PROBED;
-	}
-	if (2048 == pScrn->videoRam) {
-		/* Two-way interleaving */
-		pCir->chip.lg->memInterleave = 0x40;
-	} else if (4096 == pScrn->videoRam || 8192 == pScrn->videoRam) {
-		/* Four-way interleaving */
-		pCir->chip.lg->memInterleave = 0x80;
-	} else {
-		/* One-way interleaving */
-		pCir->chip.lg->memInterleave = 0x00;
-	}
-
-	xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
-				pScrn->videoRam);
-
-	pCir->FbMapSize = pScrn->videoRam * 1024;
-	pCir->IoMapSize = 0x4000;	/* 16K for moment,  will increase */
-
 	/* We use a programamble clock */
 	pScrn->progClock = TRUE;
 
@@ -806,7 +804,7 @@ LgPreInit(ScrnInfoPtr pScrn, int flags)
 	 * Setup the ClockRanges, which describe what clock ranges are available,
 	 * and what sort of modes they can be used for.
 	 */
-	clockRanges = xnfalloc(sizeof(ClockRange));
+	clockRanges = xnfcalloc(sizeof(ClockRange), 1);
 	clockRanges->next = NULL;
 	clockRanges->minClock = pCir->MinClock;
 	clockRanges->maxClock = pCir->MaxClock;
@@ -1369,10 +1367,6 @@ LgScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #endif
 	vgaHWGetIOBase(hwp);
 
-	/* Map the CIR memory and MMIO areas */
-	if (!CirMapMem(pCir, pScrn->scrnIndex))
-		return FALSE;
-
 	/* Save the current state */
 	LgSave(pScrn);
 
@@ -1903,13 +1897,13 @@ LgDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
 static void
 mmioWriteCrtc(vgaHWPtr hwp, CARD8 index, CARD8 value)
 {
-  moutb(index << 4, value);
+  moutb(index << 2, value);
 }
 
 static CARD8
 mmioReadCrtc(vgaHWPtr hwp, CARD8 index)
 {
-  return minb(index << 4);
+  return minb(index << 2);
 }
 
 static void

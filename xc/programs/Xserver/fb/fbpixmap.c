@@ -21,21 +21,22 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbpixmap.c,v 1.3 2000/02/23 20:29:45 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbpixmap.c,v 1.7 2000/05/06 21:09:34 keithp Exp $ */
 
 #include "fb.h"
+#ifdef IN_MODULE
+#include "xf86_ansic.h"
+#endif
 
 PixmapPtr
-fbCreatePixmap (ScreenPtr pScreen, int width, int height, int depth)
+fbCreatePixmapBpp (ScreenPtr pScreen, int width, int height, int depth, int bpp)
 {
     PixmapPtr	pPixmap;
     int		datasize;
     int		paddedWidth;
-    int		bpp;
     int		adjust;
     int		base;
 
-    bpp = BitsPerPixel(depth);
     paddedWidth = ((width * bpp + FB_MASK) >> FB_SHIFT) * sizeof (FbBits);
     datasize = height * paddedWidth;
 #ifdef PIXPRIV
@@ -72,6 +73,19 @@ fbCreatePixmap (ScreenPtr pScreen, int width, int height, int depth)
     fbInitializeDrawable (&pPixmap->drawable);
 #endif
     return pPixmap;
+}
+
+PixmapPtr
+fbCreatePixmap (ScreenPtr pScreen, int width, int height, int depth)
+{
+    int	bpp;
+
+    bpp = BitsPerPixel (depth);
+#ifdef FB_SCREEN_PRIVATE
+    if (bpp == 32)
+	bpp = fbGetScreenPrivate(pScreen)->pix32bpp;
+#endif
+    return fbCreatePixmapBpp (pScreen, width, height, depth, bpp);
 }
 
 Bool
@@ -130,7 +144,7 @@ fbPixmapToRegion(PixmapPtr pPix)
     register FbBits	mask0 = FB_ALLONES & ~FbScrRight(FB_ALLONES, 1);
     FbBits		*pwLine;
     int			nWidth;
-
+    
     pReg = REGION_CREATE(pPix->drawable.pScreen, NULL, 1);
     if(!pReg)
 	return NullRegion;

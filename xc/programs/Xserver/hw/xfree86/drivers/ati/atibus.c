@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atibus.c,v 1.6 2000/02/18 12:19:14 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atibus.c,v 1.8 2000/05/03 00:44:03 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -21,13 +21,12 @@
  * PERFORMANCE OF THIS SOFTWARE.
  */
 
+#include "ati.h"
 #include "atiadapter.h"
 #include "atibus.h"
 #include "atichip.h"
 #include "atiio.h"
 #include "ativersion.h"
-#include "xf86Resources.h"
-#include "xf86.h"
 
 /*
  * Definitions related to an adapter's system bus interface.
@@ -93,6 +92,9 @@ ATIClaimResources
                 Resources[0].rMask = 0xF3FEU;
 
             xf86ClaimFixedResources(Resources, pATI->iEntity);
+
+            (void)memcpy(pATI->VGAWonderResources,
+                Resources, SizeOf(Resources));
         }
     }
 
@@ -131,6 +133,7 @@ ATIClaimResources
                     ATI_NAME ":  Unable to register the following resources"
                     " for inactive adapter:\n");
                 xf86PrintResList(1, pResources);
+                xf86FreeResList(pResources);
             }
         }
     }

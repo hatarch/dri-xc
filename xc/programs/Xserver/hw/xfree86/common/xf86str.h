@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86str.h,v 1.67 2000/03/01 16:00:54 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86str.h,v 1.71 2000/06/20 05:08:45 dawes Exp $ */
 
 /*
  * Copyright (c) 1997-2000 by The XFree86 Project, Inc.
@@ -86,6 +86,9 @@ typedef enum {
     MODE_VBLANK_WIDE,	/* vertical blanking too wide */
     MODE_PANEL,         /* exceeds panel dimensions */
     MODE_INTERLACE_WIDTH, /* width too large for interlaced mode */
+    MODE_ONE_WIDTH,    /* only one width is supported */
+    MODE_ONE_HEIGHT,   /* only one height is supported */
+    MODE_ONE_SIZE,     /* only one resolution is supported */
     MODE_BAD = -2,	/* unspecified reason */
     MODE_ERROR	= -1	/* error condition */
 } ModeStatus;
@@ -228,7 +231,8 @@ typedef struct _DriverRec {
 typedef enum {
     BUS_NONE,
     BUS_ISA,
-    BUS_PCI
+    BUS_PCI,
+    BUS_SBUS
 } BusType;
 
 typedef struct {
@@ -241,11 +245,16 @@ typedef struct {
     unsigned int dummy;
 } IsaBusId;
 
+typedef struct {
+    int		fbNum;
+} SbusBusId;
+
 typedef struct _bus {
     BusType type;
     union {
 	IsaBusId isa;
 	PciBusId pci;
+	SbusBusId sbus;
     } id;
 } BusRec, *BusPtr;
 
@@ -283,6 +292,7 @@ typedef struct {
    int				chipRev;
    pointer			options;
    int                          irq;
+   int                          screen;         /* For multi-CRTC cards */
 } GDevRec, *GDevPtr;
 
 typedef int (*FindIsaDevProc)(GDevPtr dev);
@@ -412,7 +422,7 @@ typedef struct _confdrirec {
     
 /* These values should be adjusted when new fields are added to ScrnInfoRec */
 #define NUM_RESERVED_INTS		16
-#define NUM_RESERVED_POINTERS		16
+#define NUM_RESERVED_POINTERS		15
 #define NUM_RESERVED_FUNCS		16
 
 typedef pointer (*funcPointer)(void);
@@ -473,6 +483,12 @@ typedef struct _AccessRec {
     void (*AccessEnable)(void *arg);
     void *arg;
 } xf86AccessRec, *xf86AccessPtr;
+
+typedef struct {
+    xf86AccessPtr mem;
+    xf86AccessPtr io;
+    xf86AccessPtr io_mem;
+} xf86SetAccessFuncRec, *xf86SetAccessFuncPtr;
 
 /*  bus-access-related types */
 typedef enum {
@@ -608,6 +624,7 @@ typedef struct _entityInfo {
     Bool active;
     resPtr resources;
     GDevPtr device;
+    DriverPtr driver;
 } EntityInfoRec, *EntityInfoPtr;
 
 /* server states */
@@ -798,6 +815,8 @@ typedef struct _ScrnInfoRec {
      * structure size and alignment unchanged.
      */
     int			reservedInt[NUM_RESERVED_INTS];
+
+    int *              entityInstanceList;
     pointer		reservedPtr[NUM_RESERVED_POINTERS];
 
     /*
@@ -820,7 +839,7 @@ typedef struct _ScrnInfoRec {
     void		(*EnableDisableFBAccess)(int scrnIndex, Bool enable);
     int			(*SetDGAMode)(int scrnIndex, int num, 
 					DGADevicePtr devRet);
-    int			(*ChangeGamma)(int scrnIndex, Gamma gamma);
+    int			(*ChangeGamma)(int scrnIndex, Gamma newGamma);
     void		(*PointerMoved)(int scrnIndex, int x, int y);
     Bool                (*PMEvent)(int scrnIndex, pmEvent event);
     

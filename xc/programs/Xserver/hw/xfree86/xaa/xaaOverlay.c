@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaOverlay.c,v 1.10 2000/02/11 06:35:17 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaOverlay.c,v 1.11 2000/03/28 01:21:04 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "xf86.h"
@@ -187,6 +187,7 @@ XAAPaintWindow8_32(
 		pPriv->offscreenArea->box.x2 - pCache->x;
 	    pCache->h = pCache->orig_h = 
 		pPriv->offscreenArea->box.y2 - pCache->y;
+	    pCache->trans_color = -1;
 	     
 	    (*infoRec->FillCacheBltRects)(infoRec->pScrn, GXcopy, pm,
 				nBox, pBox, xorg, yorg, pCache);
