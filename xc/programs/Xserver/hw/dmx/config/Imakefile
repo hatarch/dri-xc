@@ -52,6 +52,10 @@ AllTarget(ProgramTargetName(dmxtodmx))
 
 LinkSourceFile(dmxlog.c,..)
 
+InstallManPage(dmxtodmx,$(MANDIR))
+InstallManPage(vdltodmx,$(MANDIR))
+InstallManPage(xdmxconfig,$(MANDIR))
+
 DependTarget()
 
 tests: $(EXES)
