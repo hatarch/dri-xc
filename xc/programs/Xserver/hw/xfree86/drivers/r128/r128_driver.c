@@ -2802,8 +2802,8 @@ static Bool R128CloseScreen(int scrnIndex, ScreenPtr pScreen)
     if (info->accel)             XAADestroyInfoRec(info->accel);
     info->accel                  = NULL;
 
-    if (info->scratch_buffer[0]) xfree(info->scratch_buffer[0]);
-    info->scratch_buffer[0]      = NULL;
+    if (info->scratch_save )     xfree(info->scratch_save);
+    info->scratch_save           = NULL;
 
     if (info->cursor)            xf86DestroyCursorInfoRec(info->cursor);
     info->cursor                 = NULL;
