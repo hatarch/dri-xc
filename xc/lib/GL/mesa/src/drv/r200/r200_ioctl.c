@@ -551,7 +551,7 @@ static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 	 break;
       }
       wait++;
-/*       usleep(1); */
+      usleep(1);
    }
 
    if ( R200_DEBUG & DEBUG_IOCTL )
@@ -743,8 +743,7 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 break;
       }
       
-/*       usleep(1); */
-      fprintf(stderr, ".");
+      usleep(1);
    }
 
    for ( i = 0 ; i < dPriv->numClipRects ; ) {
