@@ -176,6 +176,7 @@ void gl_write_index_span( GLcontext *ctx,
                           GLuint n, GLint x, GLint y, const GLdepth z[],
 			  GLuint indexIn[], GLenum primitive )
 {
+   const GLuint modBits = FOG_BIT | BLEND_BIT | MASKING_BIT | LOGIC_OP_BIT;
    GLubyte mask[MAX_WIDTH];
    GLuint indexBackup[MAX_WIDTH];
    GLuint *index;  /* points to indexIn or indexBackup */
@@ -189,7 +190,7 @@ void gl_write_index_span( GLcontext *ctx,
       }
    }
 
-   if ((primitive==GL_BITMAP && ctx->MutablePixels)
+   if ((primitive==GL_BITMAP && (ctx->RasterMask & modBits))
        || (ctx->RasterMask & MULTI_DRAW_BIT)) {
       /* Make copy of color indexes */
       MEMCPY( indexBackup, indexIn, n * sizeof(GLuint) );
@@ -421,6 +422,8 @@ void gl_write_rgba_span( GLcontext *ctx,
                          GLubyte rgbaIn[][4],
                          GLenum primitive )
 {
+   const GLuint modBits = FOG_BIT | BLEND_BIT | MASKING_BIT |
+                          LOGIC_OP_BIT | TEXTURE_BIT;
    GLubyte mask[MAX_WIDTH];
    GLboolean write_all = GL_TRUE;
    GLubyte rgbaBackup[MAX_WIDTH][4];
@@ -437,7 +440,7 @@ void gl_write_rgba_span( GLcontext *ctx,
       write_all = GL_FALSE;
    }
 
-   if ((primitive==GL_BITMAP && ctx->MutablePixels)
+   if ((primitive==GL_BITMAP && (ctx->RasterMask & modBits))
        || (ctx->RasterMask & MULTI_DRAW_BIT)) {
       /* must make a copy of the colors since they may be modified */
       MEMCPY( rgbaBackup, rgbaIn, 4 * n * sizeof(GLubyte) );

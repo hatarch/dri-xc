@@ -121,6 +121,10 @@
 #define MAX_CONVOLUTION_WIDTH 5
 #define MAX_CONVOLUTION_HEIGHT 5
 
+/* GL_ARB_texture_compression */
+#define MAX_COMPRESSED_TEXTURE_FORMATS 25
+
+
 
 /*
  * Mesa-specific parameters

@@ -351,7 +351,8 @@ static void clear_color( GLcontext *ctx,
    xmesa->clearcolor[1] = g;
    xmesa->clearcolor[2] = b;
    xmesa->clearcolor[3] = a;
-   xmesa->clearpixel = xmesa_color_to_pixel( xmesa, r, g, b, a );
+   xmesa->clearpixel = xmesa_color_to_pixel( xmesa, r, g, b, a,
+                                             xmesa->xm_visual->undithered_pf );
    XMesaSetForeground( xmesa->display, xmesa->xm_buffer->cleargc,
                        xmesa->clearpixel );
 }
@@ -434,7 +435,7 @@ static void set_color( GLcontext *ctx,
    xmesa->green = g;
    xmesa->blue  = b;
    xmesa->alpha = a;
-   xmesa->pixel = xmesa_color_to_pixel( xmesa, r, g, b, a );;
+   xmesa->pixel = xmesa_color_to_pixel( xmesa, r, g, b, a, xmesa->pixelformat );;
    XMesaSetForeground( xmesa->display, xmesa->xm_buffer->gc1, xmesa->pixel );
 }
 
