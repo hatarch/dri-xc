@@ -342,7 +342,7 @@ TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
   BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
   DDXPointPtr pptTmp, pptNew1, pptNew2;
   int xdir, ydir;
-  int dx, dy, w, h;
+  int x, y, dx, dy, w, h;
   DDXPointPtr pptSrc;
 
   pbox = REGION_RECTS(prgnSrc);
@@ -434,12 +434,31 @@ TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
   while (nbox--) {
     w=pbox->x2-pbox->x1+1;
     h=pbox->y2-pbox->y1+1;
+
+    if (pbox->x1+dx<0) {
+      x=-dx;
+      w-=x-pbox->x1;
+    } else {
+      if (pbox->x1+dx+w>pScrn->virtualX) {
+	x=pScrn->virtualX-dx-w-1;
+	w-=pbox->x1-x;
+      } else x=pbox->x1;
+    }
+    if (pbox->y1+dy<0) {
+      y=-dy;
+      h-=y-pbox->y1;
+    } else {
+      if (pbox->y1+dy+h>pScrn->virtualY) {
+	y=pScrn->virtualY-dy-h-1;
+	h-=pbox->y1-y;
+      } else y=pbox->y1;
+    }
+    if (w<0 || h<0 || x>pScrn->virtualX || y>pScrn->virtualY) continue;
+
     TDFXSelectBuffer(pTDFX, TDFX_BACK);
-    TDFXSubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
-				     pbox->x1+dx, pbox->y1+dy, w, h);
+    TDFXSubsequentScreenToScreenCopy(pScrn, x, y, x+dx, y+dy, w, h);
     TDFXSelectBuffer(pTDFX, TDFX_DEPTH);
-    TDFXSubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
-				     pbox->x1+dx, pbox->y1+dy, w, h);
+    TDFXSubsequentScreenToScreenCopy(pScrn, x, y, x+dx, y+dy, w, h);
     pbox++;
   }
   TDFXSelectBuffer(pTDFX, TDFX_FRONT);
