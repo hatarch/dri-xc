@@ -85,7 +85,7 @@ extern __GLinterface *__MESA_createContext(__GLimports *imports,
 					   __GLinterface *shareGC);
 extern GLboolean __MESA_destroyContext(__GLcontext *gc);
 extern GLboolean __MESA_loseCurrent(__GLcontext *gc);
-extern GLboolean __MESA_makeCurrent(__GLcontext *gc, __GLdrawablePrivate *glPriv);
+extern GLboolean __MESA_makeCurrent(__GLcontext *gc);
 extern GLboolean __MESA_shareContext(__GLcontext *gc, __GLcontext *gcShare);
 extern GLboolean __MESA_copyContext(__GLcontext *dst, const __GLcontext *src,
 				GLuint mask);

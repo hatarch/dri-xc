@@ -730,9 +730,9 @@ GLboolean __MESA_loseCurrent(__GLcontext *gc)
     return XMesaLoseCurrent(xmesa);
 }
 
-GLboolean __MESA_makeCurrent(__GLcontext *gc, __GLdrawablePrivate *glPriv)
+GLboolean __MESA_makeCurrent(__GLcontext *gc)
 {
-/*      __GLdrawablePrivate *glPriv = gc->imports->getDrawablePrivate( gc ); */
+    __GLdrawablePrivate *glPriv = gc->imports.getDrawablePrivate( gc );
     __MESA_buffer buf = (__MESA_buffer)glPriv->private;
     XMesaContext xmesa = (XMesaContext) gc->DriverCtx;
 
@@ -743,6 +743,7 @@ GLboolean __MESA_makeCurrent(__GLcontext *gc, __GLdrawablePrivate *glPriv)
 GLboolean __MESA_shareContext(__GLcontext *gc, __GLcontext *gcShare)
 {
     /* NOT_DONE */
+    /* XXX I don't see where/how this could ever be called */
     ErrorF("__MESA_shareContext\n");
     return GL_FALSE;
 }
@@ -750,9 +751,10 @@ GLboolean __MESA_shareContext(__GLcontext *gc, __GLcontext *gcShare)
 GLboolean __MESA_copyContext(__GLcontext *dst, const __GLcontext *src,
 			     GLuint mask)
 {
-    /* NOT_DONE */
-    ErrorF("__MESA_copyContext\n");
-    return GL_FALSE;
+    XMesaContext xm_dst = (XMesaContext) dst->DriverCtx;
+    const XMesaContext xm_src = (const XMesaContext) src->DriverCtx;
+    _mesa_copy_context(xm_src->gl_ctx, xm_dst->gl_ctx, mask);
+    return GL_TRUE;
 }
 
 GLboolean __MESA_forceCurrent(__GLcontext *gc)

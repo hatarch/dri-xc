@@ -39,9 +39,10 @@
 ** $Header$
 */
 
+/* XXX: should be defined somewhere globally */
+#define CAPI
+
 #include "GL/internal/glcore.h"
-
-
 
 /*
 ** Screen dependent data.  These methods are the interface between the DIX
