@@ -74,6 +74,21 @@ r128CreateScreen( __DRIscreenPrivate *sPriv )
     */
    r128Screen->IsPCI = r128DRIPriv->IsPCI;
    r128Screen->sarea_priv_offset = r128DRIPriv->sarea_priv_offset;
+   
+   if (sPriv->drmMinor >= 3) {
+      drmR128GetParam gp;
+      int ret;
+
+      gp.param = R128_PARAM_IRQ_NR;
+      gp.value = &r128Screen->irq;
+
+      ret = drmCommandWriteRead( sPriv->fd, DRM_R128_GETPARAM,
+				    &gp, sizeof(gp));
+      if (ret) {
+         fprintf(stderr, "drmR128GetParam (R128_PARAM_IRQ_NR): %d\n", ret);
+         return NULL;
+      }
+   }
 
    r128Screen->mmio.handle = r128DRIPriv->registerHandle;
    r128Screen->mmio.size   = r128DRIPriv->registerSize;
@@ -154,21 +169,6 @@ r128CreateScreen( __DRIscreenPrivate *sPriv )
 	 r128DRIPriv->log2AGPTexGran;
    }
 
-   if (sPriv->drmMinor >= 3) {
-      drmR128GetParam gp;
-      int ret;
-
-      gp.param = R128_PARAM_IRQ_NR;
-      gp.value = &r128Screen->irq;
-
-      ret = drmCommandWriteRead( sPriv->fd, DRM_R128_GETPARAM,
-				    &gp, sizeof(gp));
-      if (ret) {
-         fprintf(stderr, "drmR128GetParam (R128_PARAM_IRQ_NR): %d\n", ret);
-         return NULL;
-      }
-   }
-
    r128Screen->driScreen = sPriv;
 
    return r128Screen;
@@ -180,6 +180,9 @@ static void
 r128DestroyScreen( __DRIscreenPrivate *sPriv )
 {
    r128ScreenPtr r128Screen = (r128ScreenPtr)sPriv->private;
+
+   if ( !r128Screen )
+      return;
 
    if ( !r128Screen->IsPCI ) {
       drmUnmap( (drmAddress)r128Screen->agpTextures.map,
