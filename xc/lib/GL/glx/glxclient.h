@@ -404,7 +404,6 @@ struct __GLXcontextRec {
     ** context is not current to any drawable.
     */
     GLXDrawable currentDrawable;
-    GLXDrawable currentReadable;
 
     /*
     ** Constant strings that describe the server implementation
@@ -437,6 +436,12 @@ struct __GLXcontextRec {
     */
     __DRIcontext driContext;
 #endif
+
+    /*
+    ** New fields are added to the end of this structure to maintain
+    ** compatability between libGL.so and drivers.
+    */
+    GLXDrawable currentReadable;
 };
 
 #define __glXSetError(gc,code) \
