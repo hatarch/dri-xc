@@ -437,7 +437,7 @@ _tnl_EndCallList( GLcontext *ctx )
    if (ctx->Driver.CurrentExecPrimitive != PRIM_OUTSIDE_BEGIN_END)
       beginstate = VERT_BEGIN_0|VERT_BEGIN_1;
 
-   _tnl_reset_exec_input( ctx, IMM_MAX_COPIED_VERTS, beginstate, 0 );
+   _tnl_reset_exec_input( ctx, TNL_CURRENT_IM(ctx)->Start, beginstate, 0 );
 }
 
 
