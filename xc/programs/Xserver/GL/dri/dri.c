@@ -246,6 +246,11 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 	pDRIPriv->pSAREA->drawableTable[i].flags = 0;
     }
 
+#if 0
+    /* Grab the hardware lock */
+    DRILock(pScreen, 0);
+#endif
+
     return TRUE;
 }
 
