@@ -271,7 +271,11 @@ r200ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case GL_INTENSITY8:
    case GL_INTENSITY12:
    case GL_INTENSITY16:
-      return &_mesa_texformat_i8;
+      /* At the moment, glean & conform both fail using the i8 internal
+       * format.
+       */
+      return &_mesa_texformat_al88;
+/*       return &_mesa_texformat_i8; */
 
    default:
       _mesa_problem(ctx, "unexpected texture format in r200ChoosTexFormat");
