@@ -345,10 +345,11 @@ extern int           drmFinish(int fd, int context, drmLockFlags flags);
 extern int           drmAgpAcquire(int fd);
 extern int           drmAgpRelease(int fd);
 extern int           drmAgpEnable(int fd, unsigned long mode);
-extern unsigned long drmAgpAlloc(int fd, unsigned long size, 
-				 unsigned long type, unsigned long *address);
+extern int           drmAgpAlloc(int fd, unsigned long size, 
+				 unsigned long type, unsigned long *address,
+				 unsigned long *handle);
 extern int           drmAgpFree(int fd, unsigned long handle);
-extern unsigned long drmAgpBind(int fd, unsigned long handle,
+extern int 	     drmAgpBind(int fd, unsigned long handle,
 				unsigned long offset);
 extern int           drmAgpUnbind(int fd, unsigned long handle);
 

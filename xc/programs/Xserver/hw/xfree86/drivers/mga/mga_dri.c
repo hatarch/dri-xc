@@ -400,12 +400,15 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    
   /* Now allocate and bind a default of 8 megs */
 
-  pMGADRIServer->agpHandle = drmAgpAlloc(pMGA->drmSubFD, 0x00800000, 0, 0);
+  drmAgpAlloc(pMGA->drmSubFD, 0x00800000, 0, 0,
+	      &pMGADRIServer->agpHandle);
+   
   if(pMGADRIServer->agpHandle == 0) {
     ErrorF("drmAgpAlloc failed\n");
     DRICloseScreen(pScreen);
     return FALSE;
   }
+   
   if(drmAgpBind(pMGA->drmSubFD, pMGADRIServer->agpHandle, 0) < 0) {
     DRICloseScreen(pScreen);
     ErrorF("drmAgpBind failed\n");
@@ -497,7 +500,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 
 
   /* Here is where we need to do initialization of the dma engine */
-     if((bufs = drmAddBufs(pMGA->drmSubFD,
+  if((bufs = drmAddBufs(pMGA->drmSubFD,
 			MGA_DMA_BUF_NR,
 			MGA_DMA_BUF_SZ,
 			DRM_AGP_BUFFER,
