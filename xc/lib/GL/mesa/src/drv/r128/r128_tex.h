@@ -74,7 +74,8 @@ extern void r128DDInitTextureFuncs( GLcontext *ctx );
 #define R128PACKCOLOR4444( r, g, b, a )					\
    ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
 
-#if __BYTE_ORDER == __LITTLE_ENDIAN
+#include "X11/Xarch.h"
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
 #define R128PACKCOLORS565( r0, g0, b0, r1, g1, b1 )			\
 		((R128PACKCOLOR565( r0, g0, b0 )) |			\
 		 (R128PACKCOLOR565( r1, g1, b1 ) << 16))

@@ -39,7 +39,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#if __BYTE_ORDER == __LITTLE_ENDIAN
+#include "X11/Xarch.h"
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
 typedef struct {
    GLubyte	blue;
    GLubyte	green;

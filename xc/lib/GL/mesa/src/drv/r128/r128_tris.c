@@ -50,7 +50,7 @@ static struct {
    quad_func		quad;
 } rast_tab[R128_MAX_TRIFUNC];
 
-#if __BYTE_ORDER ==  __LITTLE_ENDIAN
+#if X_BYTE_ORDER ==  X_LITTLE_ENDIAN
 #define R128_COLOR( to, from )						\
 do {									\
    (to)[0] = (from)[2];							\

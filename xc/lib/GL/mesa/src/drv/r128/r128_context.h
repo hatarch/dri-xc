@@ -258,9 +258,9 @@ extern r128ContextPtr r128MakeCurrent( r128ContextPtr oldCtx,
 /* ================================================================
  * Byte ordering
  */
-#include <endian.h>
+#include "X11/Xarch.h"
 
-#if __BYTE_ORDER == __LITTLE_ENDIAN
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
 #define LE32_OUT( x, y )	do { x = y; } while (0)
 #define LE32_OUT_FLOAT( x, y )	do { *(GLfloat *)&(x) = y; } while (0)
 #else
