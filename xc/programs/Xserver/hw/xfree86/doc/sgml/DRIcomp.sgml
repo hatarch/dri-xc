@@ -3,19 +3,19 @@
 ]>
 
 <!-- Created: Sun Mar 12 13:00:00 2000 by brianp@valinux.com -->
-<!-- Revised: Fri May 19 09:36:02 2000 by martin@valinux.com -->
-<!-- Revised: Sat Aug 19 14:00:00 2000 by brianp@valinux.com -->
+<!-- Revised: Sat Jan  6 10:15:22 2001 by martin@valinux.com -->
 
   <article>
+    <title>DRI Compilation Guide
+    <author>
+        <htmlurl url="http://www.valinux.com/"
+          name="VA Linux Systems, Inc."> Professional Services - Graphics.
+    <date>11 January 2001
 
-      <title>DRI Compilation Guide
-      <author>
-          <htmlurl url="http://www.valinux.com/"
-            name="VA Linux Systems, Inc."> Professional Services - Graphics.
-      <date>8 August 2000
-        
+<p>
+
     <ident>
-    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.3 2000/04/05 05:38:41 brianp Exp $
+    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRIcomp.sgml,v 1.9 2000/12/12 17:48:10 alanh Exp $
     </ident>
 
     <toc>
@@ -24,7 +24,7 @@
 
       <sect1>Copyright <p>
 
-          <bf>Copyright &copy; 2000 by VA Linux Systems, Inc.
+          <bf>Copyright &copy; 2000-2001 by VA Linux Systems, Inc.
           All Rights Reserved.</bf>
         <p>
           <bf>Permission is granted to make and distribute verbatim copies 
@@ -45,7 +45,8 @@
           3dfx, Voodoo3, Voodoo4, and Voodoo5 are registered trademarks of
           3dfx Interactive, Incorporated.
 	  Matrox is a registered trademark of Matrox Electronic Systems Ltd.
-	  ATI Rage is a registered trademark of ATI Technologies, Inc.
+	  ATI Rage and Radeon is a registered trademark of ATI Technologies,
+	  Inc.
           All other trademarks mentioned are the property of their
           respective owners.
 
@@ -54,6 +55,8 @@
 
         This document describes how to download, compile and install the
         DRI project.
+        The DRI provides 3D graphics hardware acceleration for the XFree86
+        project.
         This information is intended for experienced Linux developers.
         Beginners are probably better off installing precompiled packages.
       <p>
@@ -65,53 +68,68 @@
 
         You'll need the following:
         <itemize>
-          <item>At least 400MB of free disk space.  More is needed if you want
-            to build with debugging information or keep several build trees.
-          <item>A fast system.  Using a PIII-550 it takes about 1/2 hour to
-            build everything.
+          <item>At least 200MB of free disk space.
+            If you compile for debugging (the -g option) then you'll need
+            about 600MB.
           <item>GCC compiler and related tools.
           <item>ssh (secure shell) for registered developer downloading of the
             DRI source tree
+          <item>A recent Linux Kernel.  See below for details.
+          <item>FreeBSD support is not currently being maintained and may not
+            work.
         </itemize>
+
+      <p>
+        The DRI 3D drivers generally work on systems with Intel or AMD CPUs.
+        However, there is limited support for Alpha and PowerPC support is
+        underway.
 
       <p>
         For 3dfx Voodoo3 hardware, you'll also need:
         <itemize>
-          <item>Glide3x headers and runtime library if you want to use the
+          <item>Glide3 headers and runtime library if you want to use the
             3dfx driver.
             These can be obtained from
             <htmlurl url="http://linux.3dfx.com/open_source/glide_kit.htm"
             name="linux.3dfx.com">.
-          <item>Linux kernel 2.2.x.
-            The DRI developers have been using stock RedHat 6.1 systems
-            (kernel 2.2.12-20).
-            Later kernel versions will be supported in the future.
+          <item>A recent Linux 2.4.x kernel.  AGP support is not required.
         </itemize>
 
       <p>
         For Matrox G200/G400 hardware, you'll also need:
         <itemize>
-          <item>Linux kernel 2.3.51.  Older kernel versions will not work.
+          <item>A recent Linux 2.4.x kernel with AGP support.
         </itemize>
 
       <p>
         For Intel i810 hardware, you'll also need:
         <itemize>
-          <item>Linux kernel 2.3.99-pre6.  Older kernel versions will not work.
+          <item>A recent Linux 2.4.x kernel with AGP support.
         </itemize>
 
       <p>
-        For ATI Rage hardware, you'll also need:
+        For ATI Rage 128 and Radeon hardware, you'll also need:
         <itemize>
-          <item>Linux kernel 2.3.51.  Other kernel versions may work but
-            this one is known to work.
+          <item>A recent Linux 2.4.x kernel with AGP support.
         </itemize>
 
 
-    <sect>Kernel preparation <p>
+    <sect>Linux Kernel Preparation <p>
 
-        You may have to upgrade your Linux kernel in order to use the DRI.
-        This is because you need a kernel version which supports AGP.
+        The DRI project closely tracks Linux kernel development.  Since
+        the internal Linux data structures might change in the 2.4 Linux
+        kernel, it's important to have use the most recent Linux kernel.
+        As of this writing (Jan 2001), 2.4.0 is the most recent version
+        of Linux which the DRI is synchronized to.
+      <p>
+        Most of the DRI drivers require AGP support and using Intel
+        Pentium III SSE optimizations also requires an up-to-date Linux
+	kernel.  Configuring your kernel correctly is very important, as
+        features such as SSE optimizations will be disabled if your
+        kernel does not support them.  Thus, if you have a Pentium III
+        processor, you must configure your kernel for the Pentium III
+        processor family.
+      <p>
         Building a new Linux kernel can be difficult for beginners but
         there are resources on the Internet to help.
         This document assumes experience with configuring, building and
@@ -121,70 +139,128 @@
         <htmlurl url="http://www.kernel.org/pub/linux/kernel/"
         name="www.kernel.org">
       <p>
-        Download the needed kernel and put it in /usr/src.
-        Create a directory for the source and unpack it.
-        For example:
-            <verb>
-            cd /usr/src
-	    rm -f linux
-            mkdir linux-2.3.51
-            ln -s linux-2.3.51 linux
-            bzcat linux-2.3.51.tar.bz2 | tar xf -
-            </verb>
-      <p>
-        Now configure your kernel.
-        You might, for example, use <tt>make menuconfig</tt> and do the
-        following:
-
+        Here are the basic steps for kernel setup.
         <itemize>
-        <item>Go to <em>Code maturity level options</em>
-	<item>Enable <em>Prompt for development and/or incomplete
-          code/drivers</em>
-	<item>hit ESC
-	<item>Go to <em>Character devices</em>
-	<item>Disable <em>Direct Rendering Manager (XFree86 DRI support)</em>
-          since we'll use the DRI module from the XFree86/DRI tree.
-        <item>Go to <em>/dev/agpgart (AGP Support) (EXPERIMENTAL) (NEW)</em>
-        <item>Hit SPACE twice
-	<item>Enable all chipsets' support for AGP
-	</itemize>
+        <item>Download the needed kernel and put it in /usr/src.
+          Create a directory for the source and unpack it.
+          For example:
+          <verb>
+          cd /usr/src
+          rm -f linux
+          mkdir linux-2.4.x
+          ln -s linux-2.4.x linux
+          bzcat linux-2.4.x.tar.bz2 | tar xf -
+          </verb>
+	  It is critical that /usr/src/linux point to your new kernel
+          sources, otherwise the kernel headers <bf>will not</bf> be
+          used when building the DRI.  This will almost certainly cause
+          compilation problems.
+	<item>Read /usr/src/linux/Documentation/Changes.
+	  This file lists the minimum requirements for all software
+	  packages required to build the kernel.  You must upgrage at
+	  least gcc, make, binutils and modutils to at least the
+	  versions specified in this file.  The other packages may not
+	  be needed.  If you are upgrading from Linux 2.2.x you must
+	  upgrade your modutils package for Linux 2.4.x.
+	<item>Configure your kernel.
+          You might, for example, use <tt>make menuconfig</tt> and do the
+          following:
 
-      <p>It's recommended that you turn on MTRRs under <em>Processor type
-        and Features</em>, but not required.
-
-      <p>
-        Configure the rest of the kernel as required for your system
-        (i.e. Ethernet, SCSI, etc)
-      <p>
-        Exit, saving your kernel configuration.
-      <p>
-        Edit your /etc/lilo.conf file.
-	Make sure you have an image entry as follows (or similar):
+          <itemize>
+	  <item>Go to <em>Code maturity level options</em>
+	  <item>Enable <em>Prompt for development and/or incomplete
+	    code/drivers</em>
+	  <item>hit ESC to return to the top-level menu
+	  <item>Go to <em>Processor type and features</em>
+	  <item>Select your processor type from <em>Processor Family</em>
+	  <item>hit ESC to return to the top-level menu
+          <item>Go to <em>Character devices</em>
+          <item>Disable <em>Direct Rendering Manager (XFree86 DRI support)</em>
+            since we'll use the DRI module from the XFree86/DRI tree.
+          <item>Go to <em>/dev/agpgart (AGP Support) (EXPERIMENTAL) (NEW)</em>
+	  <item>Hit SPACE twice to build AGP support into the kernel
+          <item>Enable all chipsets' support for AGP
+          <item>It's recommended that you turn on MTRRs under
+            <em>Processor type and Features</em>, but not required.
+          </itemize>
+        <item>Configure the rest of the kernel as required for your system
+          (i.e. Ethernet, SCSI, etc)
+        <item>Exit, saving your kernel configuration.
+        <item>Edit your /etc/lilo.conf file.
+          Make sure you have an image entry as follows (or similar):
             <verb>
             image=/boot/vmlinuz
-                  label=linux.2.3.51
+                  label=linux.2.4.x
                   read-only
                   root=/dev/hda1
             </verb>
-      <p>
-	The important part is that you have /boot/vmlinuz without a
-	trailing version number.
-	If this is the first entry in your /etc/lilo.conf AND you
-	haven't set a default, then this will be your default kernel.
+	  The important part is that you have /boot/vmlinuz without a
+	  trailing version number.
+	  If this is the first entry in your /etc/lilo.conf AND you
+	  haven't set a default, then this will be your default kernel.
+        <item>Compile the new kernel.
+          <verb>
+          cd /usr/src/linux-2.4.x
+          make dep
+          make bzImage
+          make modules
+          make modules_install
+          make install
+          </verb>
+          Note that last make command will automatically run lilo for you.
+        <item>Now reboot to use the new kernel.
+        </itemize>
 
-      <p>
-        Now compile the new kernel:
 
-            <verb>
-            cd /usr/src/linux-2.3.51
-            make dep ; make bzImage
-            make modules ; make modules_install
-            make install
-            </verb>
-	Note that the final part, make install, will automatically run
-	lilo for you.
-      <p>
-        Now reboot to use this new kernel.
+    <sect>CPU Architectures <p>
+
+        In general, nothing special has to be done to use the DRI on
+        different CPU architectures.  There are, however, a few
+        optimizations that are CPU-dependent.  Mesa will determine at
+        runtime which CPU-dependent optimizations should be used and
+	enable them where appropriate.
+
+        <sect1>Intel Pentium III Features
+        <p>
+            The Pentium III SSE (Katmai) instructions are used in
+            optimized vertex transformation functions in the Mesa-based
+            DRI drivers.
+            On Linux, SSE requires a recent kernel (such as 2.4.0-test11
+            or later) both at compile time and runtime.
+
+        <sect1>AMD 3DNow! Features
+        <p>
+            AMD's 3DNow! instructions are used in optimized vertex
+            transformation functions in the Mesa-based DRI drivers.
+            3DNow! is supported in most versions of Linux.
+
+        <sect1>Alpha Features
+	<p>
+            On newer Alpha processors a significant performance increase
+            can be seen with the addition of the -mcpu= option to GCC.
+            This option is dependent on the architecture of the processor.
+            For example, -mcpu=ev6 will build specifically for the EV6 based
+            AXP's, giving both byte and word alignment access to the
+            DRI/Mesa drivers.
+
+            To enable this optimization edit your xc/config/host.def file
+            and add the line:
+
+            #define DefaultGcc2AxpOpt -O2 -mcpu=ev6 
+
+            Additional speed improvements to 3D rendering can be achieved
+            by installing Compaq's Math Libraries (CPML) which can be 
+            obtained from 
+            <htmlurl url="http://www.support.compaq.com/alpha-tools/software/index.html"
+            name="http://www.support.compaq.com/alpha-tools/software/index.html">
+
+            Once installed, you can add this line to your host.def to build
+            with the CPML libraries:
+
+            #define UseCompaqMathLibrary YES
+
+            The host.def file is explained below.
+
 
 
     <sect>Downloading the XFree86/DRI CVS Sources <p>
@@ -269,12 +345,12 @@
 	      cvs -z3 update -dA xc
 	  </verb>
 	  The -d flag causes any new subdirectories to be created and -A causes
-	  most recent trunc sources to be fetched, not branch sources.
+	  most recent trunk sources to be fetched, not branch sources.
 
 
     <sect>Mesa <p>
 
-        Most of the DRI 3D drivers are based on Mesa (the free implmentation
+        Most of the DRI 3D drivers are based on Mesa (the free implementation
         of the OpenGL API).
         The relevant files from Mesa are already included in the XFree86/DRI
         source tree.
@@ -288,6 +364,7 @@
         not generally recommended.
         The DRI developers will upgrade Mesa when appropriate.
       <p>
+
 
     <sect>Compiling the XFree86/DRI tree <p>
       <sect1>Make a build tree <p>
@@ -319,10 +396,11 @@
           The default <tt>host.def</tt> file will look something like this:
           <verb>
             #define DefaultCCOptions -Wall
-            #define DefaultGcc2i386Opt -O2
+(i386)      #define DefaultGcc2i386Opt -O2
+(Alpha)     #define DefaultGcc2AxpOpt -O2 -mcpu=ev6 (or similar)
             #define LibraryCDebugFlags -O2
             #define BuildServersOnly YES
-            #define XF86CardDrivers vga tdfx mga r128 i810
+            #define XF86CardDrivers vga tdfx mga ati i810
             #define LinuxDistribution LinuxRedHat
             #define DefaultCCOptions -ansi GccWarningOptions -pipe
             #define BuildXF86DRI YES
@@ -331,6 +409,7 @@
             /* #define GlxBuiltInTdfx YES */
             /* #define GlxBuiltInMga YES */
             /* #define GlxBuiltInR128 YES */
+            /* #define GlxBuiltInRadeon YES */
             /* #define DoLoadableServer NO */
             #define SharedLibFont NO
           </verb>
@@ -348,11 +427,30 @@
         <p>
           If you have 3dfx hardware be sure that the Glide 3x headers are
           installed in <tt>/usr/include/glide3/</tt> and that the Glide 3x
-          library is installed at <tt>/usr/lib/libglide3x.so</tt>.
+          library is installed at <tt>/usr/lib/libglide3.so</tt>.
         <p>
           If you do not have 3dfx hardware comment out the <tt>HasGlide3</tt>
           line in <tt>host.def</tt>.
         <p>
+	  If you want to enable 3DNow! optimizations in Mesa and the DRI
+	  drivers, you should add the following: 
+          <verb>
+            #define MesaUse3DNow YES
+          </verb>
+        <p>
+	  If you want to enable SSE optimizations in Mesa and the DRI
+	  drivers, you <bf>must</bf> upgrade to a Linux 2.4.x kernel.
+	  Mesa will verify that SSE is supported by both your processor
+	  <em>and</em> your operating system, but to build Mesa inside
+	  the DRI you need to have the Linux 2.4.x kernel headers in
+	  /usr/src/linux.  If you enable SSE optimizations with an
+	  earlier version of the Linux kernel in /usr/src/linux, Mesa
+	  <bf>will not compile</bf>.  You have been warned.  If you do
+	  have a 2.4.x kernel, you should add the following: 
+          <verb>
+            #define MesaUseKatmai YES
+          </verb>
+	<p>
 
       <sect1>Compilation <p>
 
@@ -391,6 +489,7 @@
           For the 3dfx Voodoo, you should see <em>tdfx.o</em>.
           For the Matrox G200/G400, you should see <em>mga.o</em>.
           For the ATI Rage 128, you should see <em>r128.o</em>.
+          For the ATI Radeon, you should see <em>radeon.o</em>.
           For the Intel i810, you should see <em>i810.o</em>.
         <p>
           If the DRI kernel module(s) failed to build you should verify
@@ -398,14 +497,14 @@
           The most recent kernels are not always supported.
         <p>
           If your build machine is running a different version of the kernel
-          than your target machine (i.e. 2.2.12-20 vs. 2.3.99-pre6), make will
+          than your target machine (i.e. 2.2.x vs. 2.4.x), make will
           select the wrong kernel headers. This can be fixed by explicitly
           setting the value of <tt>TREE</tt>.
           If the path to your kernel source is 
-          <tt>/bigdisk/linux-2.3.99-pre6</tt>,
+          <tt>/usr/src/linux-2.4.x</tt>,
           <verb>
           cd ~/DRI-CVS/build/xc/programs/Xserver/hw/xfree86/os-support/linux/drm/kernel
-          make TREE=/bigdisk/linux-2.3.99-pre6
+          make TREE=/usr/src/linux-2.4
           </verb>
           or alternatively, edit Makefile to include this change.
         <p>
@@ -413,6 +512,19 @@
           Later, you might just compile parts of the source tree but it's
           important that the whole tree will build first.
 
+      <sect1>DRI kernel module installation <p>
+
+        The DRI kernel modules are in
+        <tt>~/DRI-CVS/build/xc/programs/Xserver/hw/xfree86/os-support/linux/drm/kernel/</tt>.
+        <p>
+        To load the appropriate DRI module in your running kernel you can
+        either use ismod and restart your X server or copy the kernel module
+        to <tt>/lib/modules/2.4.x/kernel/drivers/char/drm/</tt> then run
+        depmod and restart your X server.
+        <p>
+        Make sure you first unload any older DRI kernel modules that might
+        be already loaded.
+        <p>
 
     <sect>Normal Installation and Configuration <p>
 
@@ -489,7 +601,7 @@
              cd /usr/X11R6/bin
              mv Xwrapper Xwrapper.old
              rm X
-             ln -s /usr/X11R6-4.0.1/lib/X11/XFree86  X
+             ln -s /usr/X11R6-DRI/bin/XFree86  X
           </verb>
           This will cause the new X server to be used instead of the
           original one.
@@ -516,7 +628,7 @@
           Also, the <tt>ModulePath</tt> option in the <tt>Files</tt>
           section should be set to <tt>/usr/X11R6-DRI/lib/modules</tt>.
         <p>
-          On the DRI website, in the resources section, you'll find example
+          On the DRI web site, in the resources section, you'll find example
           XF86Config files for a number of graphics cards.
           These configuration files also setup DRI options so it's highly
           recommended that you look at these examples.
@@ -549,7 +661,7 @@
       <p>
 
       <sect1>Configuration <p>
-        As described in the preceeding section, you'll need to create a
+        As described in the preceding section, you'll need to create a
         configuration file for the new server.
         Put the <tt>XF86Config</tt> file in your
         <tt>~/DRI-CVS/build/xc/programs/Xserver</tt> directory.

@@ -1,8 +1,8 @@
-                     README for XFree86 4.0.1 on NetBSD
+                     README for XFree86 4.0.2 on NetBSD
 
 Rich  Murphey, David Dawes, Marc  Wandschneider, Mark  Weaver, Matthieu Herrb
 
-                        Last modified on: 1 July 2000
+                      Last modified on: 7 December 2000
 
 1.  What and Where is XFree86?
 
@@ -15,16 +15,15 @@ See the Copyright Notice.
 
 The sources for XFree86 are available by anonymous ftp from:
 
-ftp://ftp.XFree86.org/pub/XFree86/4.0.1
+ftp://ftp.XFree86.org/pub/XFree86/4.0.2
 
 Binaries for NetBSD 1.3 and later are available from:
-ftp://ftp.XFree86.org/pub/XFree86/4.0.1/binaries/NetBSD
+ftp://ftp.XFree86.org/pub/XFree86/4.0.2/binaries/NetBSD
 
-A list of mirror sites is provided by ftp://ftp.XFree86.org/pub/XFree86/MIR-
-RORS
+A list of mirror sites is provided by http://www.xfree86.org/MIRRORS.shtml
 
 XFree86 also builds on other NetBSD architectures. See section Building on
-other architectures (section 8.3, page 1) for details.
+other architectures (section 8.4, page 1) for details.
 
 XFree86 also supports NetBSD on PC98 machines.
 
@@ -35,24 +34,37 @@ if you have comments or suggestions about this file and we'll revise it.
 
 3.  New OS dependent features
 
-See the Release Notes for non-OS dependent new features in XFree86 4.0.1.
+See the Release Notes for non-OS dependent new features in XFree86 4.0.2.
 
-3.1  New OS dependent features in 4.0.1
+3.1  New OS dependent features in 4.0.2
+
+   o A fix for libXmu OS detection which was broken since unix isn't defined
+     anymore by the C preprocessor.
+
+   o (limited) native wscons support. This is not activated by default.
+
+   o Updates to the aperture driver
+
+   o Support for multithread libraries with GNU pth
+
+   o Add /usr/pkg/bin to the default user path.
+
+3.2  New OS dependent features in 4.0.1
 
    o Support for NetBSD 1.5_ALPHA
 
    o The Xsun server can be built on NetBSD/sparc
 
-3.2  New OS dependent features in 4.0
+3.3  New OS dependent features in 4.0
 
    o Preliminary APM support.
 
-3.3  New OS dependent features in 3.9.18
+3.4  New OS dependent features in 3.9.18
 
    o Soft-booting secondary cards through the int10 BIOS interface is now
      possible using the x86emu real mode emulator.
 
-3.4  New OS dependent features in 3.9.17
+3.5  New OS dependent features in 3.9.17
 
    o Support for silken mouse with the wsmouse protocol has been added.
 
@@ -93,7 +105,7 @@ Only standard PS/2 mice are supported by this driver. Newest PS/2 mice that
 send more than three bytes at a time (especially Intellimouse, or MouseMan+
 with a ``3D'' roller) are not supported yet.
 
-XFree86 4.0.1 also has support for the mouse driver included in the new
+XFree86 4.0.2 also has support for the mouse driver included in the new
 wscons console driver introduced by NetBSD 1.4. Specify ``wsmouse'' as the
 protocol and ``/dev/wsmouse0'' as the device in /etc/XF86Config if you're
 using NetBSD 1.4 with wscons.
@@ -200,14 +212,14 @@ By default NetBSD include the BSD 4.4 kernel security feature that disable
 access to the /dev/mem device when in multi-users mode. But XFree86 servers
 can take advantage (or require) linear access to the display memory.
 
-Most XFree86 4.0.1 card drivers require linear memory access.  There are two
+Most XFree86 4.0.2 card drivers require linear memory access.  There are two
 ways to allow XFree86 to access linear memory:
 
 The first way is to disable the kernel security feature by adding ``option
 INSECURE'' in the kernel configuration file and build a new kernel.
 
 The second way is to install the aperture driver, included in source form in
-xc/programs/Xserver/hw/xfree86/etc/apNetBSD.shar in the XFree86 4.0.1 source
+xc/programs/Xserver/hw/xfree86/etc/apNetBSD.shar in the XFree86 4.0.2 source
 distribution. Unpack it in a new directory of your choice by running:
 
        sh apNetBSD.shar
@@ -258,7 +270,20 @@ You should configure the distribution by editing xc/config/cf/host.def
 before compiling.  To compile the sources, invoke ``make World'' in the xc
 directory.
 
-8.1  Aperture driver
+8.1  Perl support
+
+Starting with XFree86 4.0.2, perl is needed to build the fonts in XFree86.
+Since perl is not included with standard NetBSD installation, fonts that need
+perl are not built by default.
+
+If you have installed perl (from the NetBSD packages, for instance), add the
+line
+
+     #define HasPerl YES
+
+in xc/config/cf/host.def before rebuilding XFree86.
+
+8.2  Aperture driver
 
 To build the XFree86 server with the Aperture driver enabled, you should
 unpack apNetBSD.shar and install it first.
@@ -267,14 +292,12 @@ Then edit xc/config/cf/host.def and add the line
 
      #define HasNetBSDApertureDriver    YES
 
-to it.
+to it before rebuilding XFree86.
 
-And finally run make World in the xc directory.
-
-8.2  Console drivers
+8.3  Console drivers
 
 XFree86 has a configuration option to select the console drivers to use in
-xf86site.def:
+host.def:
 
    o  if you're using pccons put:
 
@@ -284,15 +307,26 @@ xf86site.def:
 
            #define XFree86ConsoleDefines -DPCVT_SUPPORT
 
-If you don't define XFree86ConsoleDefines in xf86site.def the pccons and pcvt
+If you don't define XFree86ConsoleDefines in host.def the pccons and pcvt
 drivers will be supported by default.
 
-8.3  Building on other architectures
+Experimental native support for the wscons console driver can be built by
+adding:
+
+      #define XFree86ConsoleDefines -DWSCONS_SUPPORT
+
+to xc/config/host.def before rebuilding the server.  This has not been thor-
+oughly tested, except on the macppc.
+
+8.4  Building on other architectures
 
 Note that the NetBSD project has now its own source tree, based on the
 XFree86 source tree, with some local modifications. You may want to start
 with this tree to rebuild from sources.  The NetBSD xsrc source tree is
 available at: ftp://ftp.netbsd.org/pub/NetBSD/NetBSD-current/xsrc/
+
+There's an experimental patch by Tsubai Masanari to make XFree86 4.0.1 work
+on NetBSD/macppc at: ftp://nandra.iri.co.jp/pub/NetBSD/macppc/XFree86/README.
 
 9.  Building New X Clients
 
@@ -324,7 +358,7 @@ Many thanks to all people who contributed to make XFree86 work on *BSD, in
 particular, David Dawes, Pace Willison, Amancio Hasty, Christoph Robitschko,
 Nate Williams, Rod Grimes, Jack Velte and Michael Smith.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/NetBSD.sgml,v 3.56 2000/07/02 02:35:27 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/NetBSD.sgml,v 3.59 2000/12/12 18:54:29 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.NetBSD,v 3.70 2000/07/02 02:46:27 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.NetBSD,v 3.75 2000/12/12 19:04:02 dawes Exp $

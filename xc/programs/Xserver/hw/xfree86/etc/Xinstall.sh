@@ -1,13 +1,13 @@
 #!/bin/sh
 
 #
-# $XFree86: xc/programs/Xserver/hw/xfree86/etc/Xinstall.sh,v 1.14 2000/07/06 23:39:04 dawes Exp $
+# $XFree86: xc/programs/Xserver/hw/xfree86/etc/Xinstall.sh,v 1.18 2000/12/15 03:01:45 dawes Exp $
 #
 # Copyright © 2000 by Precision Insight, Inc.
 # Copyright © 2000 by VA Linux Systems, Inc.
 # Portions Copyright © 1996-2000 by The XFree86 Project, Inc.
 #
-# This script should be used to install XFree86 4.0.1.
+# This script should be used to install XFree86 4.0.2.
 #
 # Parts of this script are based on the old preinst.sh and postinst.sh
 # scripts.
@@ -17,7 +17,7 @@
 # Authors:	David Dawes <dawes@xfree86.org>
 #
 
-VERSION=4.0.1
+VERSION=4.0.2
 
 RUNDIR=/usr/X11R6
 ETCDIR=/etc/X11
@@ -267,6 +267,7 @@ GetOsInfo()
 		tmp="`strings $LibcPath | grep -i 'c library'`"
 		OsLibcMajor=`expr "$tmp" : '.* \([0-9][0-9]*\)'`
 		OsLibcMinor=`expr "$tmp" : '.* [0-9][0-9]*\.\([0-9][0-9]*\)'`
+		OsLibcTeeny=`expr "$tmp" : '.* [0-9][0-9]*\.[0-9][0-9]*\.\([0-9][0-9]*\)'`
 		case "$OsLibcMajor" in
 		2)
 			# 2 is the glibc version
@@ -279,15 +280,23 @@ GetOsInfo()
 	if [ X"$OsLibcMajor" != X ]; then
 		Echo "libc version is '$OsLibcMajor"
 		if [ X"$OsLibcMinor" != X ]; then
-			Echo ".$OsLibcMinor'."
+			Echo ".$OsLibcMinor"
+			if [ X"$OsLibcTeeny" != X ]; then
+				Echo ".$OsLibcTeeny"
+				if [ $OsLibcTeeny -gt 80 ]; then
+					OsLibcMinor=`expr $OsLibcMinor + 1`
+				fi
+			fi
+			Echo "'"
+			Echo " ($OsLibcMajor.$OsLibcMinor)"
 		else
-			Echo "'."
+			Echo "'"
 		fi
-		needNL=YES
+		echo "."
 	fi
-	if [ X"$needNL" = XYES ]; then
-		echo ""
-	fi
+#	if [ X"$needNL" = XYES ]; then
+#		echo ""
+#	fi
 	echo ""
 }
 
@@ -336,6 +345,23 @@ DoOsChecks()
 FindDistName()
 {
 	case "$OsName" in
+	Darwin)
+		case "$OsArch" in
+		Power*)
+			case "$OsVersion" in
+			1.[2-9])
+				DistName="Darwin"
+				;;
+			*)
+				Message="No Darwin binaries available for this OS version"
+				;;
+			esac
+			;;
+		*)
+			Message="Darwin binaries are only available for Power Mac platforms"
+			;;
+		esac
+		;;
 	DGUX)	# Check this string
 		case "$OsArch" in
 		i*86)
@@ -404,8 +430,11 @@ FindDistName()
 				1)
 					DistName="Linux-ix86-glibc21"
 					;;
+				2)
+					DistName="Linux-ix86-glibc22"
+					;;
 				*)
-					Message="No dist available for glibc 2.$OsLibcMinor.  Try Linux-ix86-glibc21"
+					Message="No dist available for glibc 2.$OsLibcMinor.  Try Linux-ix86-glibc22"
 					;;
 				esac
 				;;
@@ -456,13 +485,13 @@ FindDistName()
 		case "$OsArch" in
 		i386)
 			case "$OsVersion" in
-			1.[3-9]*)	# Check this
+			1.[4-9]*)	# Check this
 				case "$OsObjFormat" in
 				a.out)
 					DistName="NetBSD-1.4.1"
 					;;
 				*)
-					DistName="NetBSD-current-ELF"
+					DistName="NetBSD-1.5"
 					;;
 				esac
 				;;
@@ -480,8 +509,8 @@ FindDistName()
 		case "$OsArch" in
 		i386)
 			case "$OsVersion" in
-			2.[6-9]*)	# Check this
-				DistName="OpenBSD-2.6"
+			2.[89]*)	# Check this
+				DistName="OpenBSD-2.8"
 				;;
 			*)
 				Message="No OpenBSD/i386 binaries available for this version"
@@ -587,6 +616,9 @@ GetOsInfo
 # Make OS-specific adjustments
 
 case "$OsName" in
+Darwin)
+	SERVDIST="Xxserv.tgz"
+	;;
 FreeBSD|NetBSD|OpenBSD)
 	VARDIST="Xvar.tgz"
 	XKBDIR="/var/db/xkb"
@@ -1159,3 +1191,6 @@ echo ""
 echo "Installation complete."
 
 exit 0
+### Local Variables: 	***
+### tab-width: 4 		***
+### End:				***

@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/34 1996/10/27 11:05:08 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.120 2000/08/11 19:51:01 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.125 2000/12/06 15:35:06 eich Exp $
 
 
 
@@ -42,13 +42,18 @@ XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.120 2000/08/
      XKBDDXOBJ = xf86XKB.o
 #endif
 
+#if BuildDebug
+     DEBUGSRC = xf86Debug.c
+     DEBUGOBJ = xf86Debug.o
+#endif
+
 #if BuildXInputExt
  XF86_XINPUT_SRC = xf86Xinput.c xf86Switch.c xisb.c
  XF86_XINPUT_OBJ = xf86Xinput.o xf86Switch.o xisb.o
 #endif
 
 MODPATHDEFINES = -DDEFAULT_MODULE_PATH=\"$(MODULEDIR)\"
-LOGDEFINES = -DDEFAULT_LOGPREFIX=\"$(LOGDIRECTORY)/XFree86.\"
+LOGDEFINES = -DDEFAULT_LOGPREFIX=\"$(LOGDIRECTORY)/XLogFile.\"
 
 #if DoLoadableServer
 EXT_MODULES_DEFINES = $(GLX_DEFINES)
@@ -84,6 +89,7 @@ SRCS =	\
 	xf86Bus.c \
 	xf86isaBus.c \
 	xf86pciBus.c \
+	xf86fbBus.c \
 	xf86IniExt.c \
 	xf86Config.c \
 	xf86Cursor.c \
@@ -105,6 +111,7 @@ SRCS =	\
 	xf86xv.c \
 	xf86cmap.c\
 	xf86PM.c \
+	$(DEBUGSRC) \
 	$(KBD).c \
 	$(SBUSSRC) \
 	$(XF86_XINPUT_SRC) \
@@ -118,6 +125,7 @@ OBJS = \
 	xf86Bus.o \
 	xf86isaBus.o \
 	xf86pciBus.o \
+	xf86fbBus.o \
 	xf86Config.o \
 	xf86Cursor.o \
 	xf86DGA.o \
@@ -137,6 +145,7 @@ OBJS = \
 	xf86xv.o \
 	xf86cmap.o\
 	xf86PM.o \
+	$(DEBUGOBJ) \
 	$(SBUSOBJ) \
 	$(XF86_XINPUT_OBJ) \
 	$(XKBDDXOBJ) \
@@ -161,11 +170,13 @@ OFILES = \
      OSNAME = OSName
    OSVENDOR = OSVendor
   OSNAMEDEF = -DOSNAME='" $(OSNAME)"' -DOSVENDOR='" $(OSVENDOR)"'
+#if defined(XFree86CustomVersion)
+CUSTOMVERSION = XFree86CustomVersion
+ CUSTOMVERDEF = -DXF86_CUSTOM_VERSION='$(CUSTOMVERSION)'
+#endif
 #if defined(BuilderString)
   BUILDERSTRING = BuilderString
   BUILDERMSG = -DBUILDERSTRING='$(BUILDERSTRING)'
-#else
-  BUILDERMSG =
 #endif
 CONSDEFINES = XFree86ConsoleDefines
 EXP_DEFINES = -DEXPIRY_TIME=XF86ServerExpiry $(EXP_FORCE_DEFINES)
@@ -175,16 +186,19 @@ PROJECTROOT = ProjectRoot
 XCONFIGDEFINES = -DPROJECTROOT='"$(PROJECTROOT)"' \
 		 -DDRIVERS='"$(DRIVERS)"' \
 		 -DIDRIVERS='"$(IDRIVERS)"'
+XF86CONFIGFILE = XConfigFile
+XCONFIGUREDEFINES = -DXF86CONFIGFILE='"$(XF86CONFIGFILE)"'
 
     DEFINES = $(CONSDEFINES) $(KBDDEFINES) $(EXT_DEFINES) $(OSDEFINES)
 
 AllTarget($(OFILES))
 
 SpecialCObjectRule(xf86Bus,NullParameter,$(BUGMSG) $(VGAINCLUDES))
-SpecialCObjectRule(xf86Init,$(ICONFIGFILES),$(OSNAMEDEF) $(BUILDERMSG) $(BUGMSG) $(EXT_DEFINES) $(BETADEFS))
+SpecialCObjectRule(xf86Init,$(ICONFIGFILES),$(OSNAMEDEF) $(BUILDERMSG) $(BUGMSG) $(CUSTOMVERDEF) $(EXT_DEFINES) $(BETADEFS))
 SpecialCObjectRule(xf86Events,$(ICONFIGFILES),$(EXT_DEFINES))
 SpecialCObjectRule(xf86Globals,$(ICONFIGFILES),$(EXT_DEFINES) $(MODPATHDEFINES) $(LOGDEFINES))
 SpecialCObjectRule(xf86Config,$(ICONFIGFILES),$(XCONFIGDEFINES))
+SpecialCObjectRule(xf86Configure,$(ICONFIGFILES),$(XCONFIGUREDEFINES))
 
 #if NeedXF86Beta
 SpecialCObjectRule($(BETAOBJ),NullParameter,$(EXP_DEFINES))

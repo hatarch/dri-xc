@@ -23,6 +23,7 @@
  *
  *    Wittawat Yamwong <Wittawat.Yamwong@stud.uni-hannover.de>
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgavb.c,v 1.7 2000/11/08 05:02:46 dawes Exp $ */
  
 #include "mgacontext.h"
 #include "mgavb.h"
@@ -267,7 +268,7 @@ void mgaChooseRasterSetupFunc(GLcontext *ctx)
    mmesa->multitex = 0;
    mmesa->blend_flags &= ~MGA_BLEND_MULTITEX;
 
-   if (ctx->Texture.Enabled & 0xf) {
+   if (ctx->Texture.ReallyEnabled & 0xf) {
       /* This doesn't work for non-RGBA textures
       if (ctx->Texture.Unit[0].EnvMode == GL_REPLACE)
 	 funcindex &= ~MGA_RGBA_BIT;
@@ -284,8 +285,8 @@ void mgaChooseRasterSetupFunc(GLcontext *ctx)
       funcindex |= MGA_TEX0_BIT;
    }
 
-   if (ctx->Texture.Enabled & 0xf0) {     
-      if (ctx->Texture.Enabled & 0xf) {
+   if (ctx->Texture.ReallyEnabled & 0xf0) {     
+      if (ctx->Texture.ReallyEnabled & 0xf) {
 	 mmesa->multitex = 1;
 	 mmesa->vertsize = 10;
 	 mmesa->blend_flags |= MGA_BLEND_MULTITEX;
@@ -295,11 +296,6 @@ void mgaChooseRasterSetupFunc(GLcontext *ctx)
 	  */
 	 mmesa->tmu_source[0] = 1;
 	 mmesa->tex_dest[1] = MGA_TEX0_BIT;
-
-         /* This doesn't work for non-RGBA textures
-	 if (ctx->Texture.Unit[1].EnvMode == GL_REPLACE)
-	    funcindex &= ~MGA_RGBA_BIT;
-         */
 
 	 if (ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
 	     mmesa->envcolor) 
@@ -314,15 +310,6 @@ void mgaChooseRasterSetupFunc(GLcontext *ctx)
       }
    }
 
-/*       if (mmesa->multitex == 0) {  */
-/*          mmesa->tmu_source[1] = mmesa->tmu_source[0];  */
-/*          mmesa->tex_dest[1] = mmesa->tex_dest[0];  */
-/*          mmesa->vertsize = 10;  */
-/*          mmesa->multitex = 1;  */
-/*          funcindex |= MGA_TEX0_BIT|MGA_TEX1_BIT;  */
-/*       }  */
-
-/*     mmesa->vertsize = 10; */
    if (multi != mmesa->multitex)
         mmesa->new_state |= MGA_NEW_WARP; 
 
@@ -423,7 +410,7 @@ void mgaDDDoRasterSetup( struct vertex_buffer *VB )
 
    /* Can't lock, won't lock
     */
-   REFRESH_DRAWABLE_INFO( mmesa );
+/*     REFRESH_DRAWABLE_INFO( mmesa ); */
 
    if (VB->Type == VB_CVA_PRECALC) 
       mgaDDPartialRasterSetup( VB );
@@ -457,8 +444,8 @@ void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size )
    if (!mvb->clipped_elements.start) 
       FatalError("mga-glx: out of memory !\n");
 
-   FREE( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)MALLOC(sizeof(GLubyte) * mvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *)ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 32);
    if (!VB->ClipMask) 
       FatalError("mga-glx: out of memory !\n");
 
@@ -477,7 +464,7 @@ void mgaDDRegisterVB( struct vertex_buffer *VB )
 {
    mgaVertexBufferPtr mvb;
 
-   mvb = (mgaVertexBufferPtr)CALLOC( sizeof(*mvb) );
+   mvb = (mgaVertexBufferPtr)MALLOC( sizeof(*mvb) );
 
    /* This looks like it allocates a lot of memory, but it basically
     * just sets an upper limit on how much can be used - nothing like
@@ -494,8 +481,8 @@ void mgaDDRegisterVB( struct vertex_buffer *VB )
    if (!mvb->clipped_elements.start) 
       FatalError("mga-glx: out of memory !\n");
 
-   FREE( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)MALLOC(sizeof(GLubyte) * mvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *)ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 32);
    if (!VB->ClipMask) 
       FatalError("mga-glx: out of memory !\n");
 

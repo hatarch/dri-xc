@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_driver.c,v 1.92 2000/08/04 16:13:28 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_driver.c,v 1.103 2000/12/06 15:35:12 eich Exp $ */
 
 /*
  * Copyright 1993 by Jon Block <block@frc.com>
@@ -105,15 +105,9 @@
 /* All drivers using the mi colormap manipulation need this */
 #include "micmap.h"
 
-/* If using cfb, cfb.h is required. */
-#define PSZ 8
-#include "cfb.h"  
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
-#include "cfb24_32.h"
+#include "fb.h"
 #include "cfb8_16.h"
+
 
 /* Needed for the 1 and 4 bpp framebuffers */
 #include "xf1bpp.h"
@@ -131,6 +125,10 @@
 
 /* Needed for replacement LoadPalette function for Gamma Correction */
 #include "xf86cmap.h"
+
+#ifdef RENDER
+#include "picturestr.h"
+#endif
 
 /* Driver specific headers */
 #include "ct_driver.h"
@@ -180,8 +178,8 @@ static void     chipsRestoreStretching(ScrnInfoPtr pScrn,
 static Bool     chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static Bool     chipsModeInitWingine(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static Bool     chipsModeInit655xx(ScrnInfoPtr pScrn, DisplayModePtr mode);
-static int      chipsVideoMode(int vgaBitsPerPixel, int weightGreen,
-				int displayHSize, int displayVSize);
+static int      chipsVideoMode(int vgaBitsPerPixel,int displayHSize,
+			       int displayVSize);
 static void     chipsDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 				int PowerManagementMode, int flags);
 static void     chipsHWCursorOn(CHIPSPtr cPtr);
@@ -544,6 +542,7 @@ typedef enum {
     OPTION_LCD_STRETCH,
     OPTION_LCD_CENTER,
     OPTION_MMIO,
+    OPTION_FULL_MMIO,
     OPTION_SUSPEND_HACK,
     OPTION_RGB_BITS,
     OPTION_SYNC_ON_GREEN,
@@ -559,7 +558,8 @@ typedef enum {
     OPTION_FP_CLOCK_24,
     OPTION_FP_CLOCK_32,
     OPTION_SET_MCLK,
-    OPTION_ROTATE
+    OPTION_ROTATE,
+    OPTION_NO_TMED
 } CHIPSOpts;
 
 static OptionInfoRec Chips655xxOptions[] = {
@@ -614,6 +614,7 @@ static OptionInfoRec ChipsHiQVOptions[] = {
     { OPTION_LCD_STRETCH,	"NoStretch",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_LCD_CENTER,	"LcdCenter",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_MMIO,		"MMIO",		OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_FULL_MMIO,		"FullMMIO",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_SUSPEND_HACK,	"SuspendHack",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_PANEL_SIZE,	"FixPanelSize",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_RGB_BITS,		"RGBbits",	OPTV_INTEGER,	{0}, FALSE },
@@ -629,6 +630,7 @@ static OptionInfoRec ChipsHiQVOptions[] = {
     { OPTION_FP_CLOCK_24,	"FPClock24",	OPTV_FREQ,      {0}, FALSE },
     { OPTION_FP_CLOCK_32,	"FPClock32",	OPTV_FREQ,      {0}, FALSE },
     { OPTION_SET_MCLK,		"SetMclk",	OPTV_FREQ,      {0}, FALSE },
+    { OPTION_NO_TMED,		"NoTMED",	OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -654,15 +656,11 @@ static const char *vgahwSymbols[] = {
     NULL
 };
 
-static const char *cfbSymbols[] = {
+static const char *fbSymbols[] = {
     "xf1bppScreenInit",
     "xf4bppScreenInit",
-    "cfbScreenInit",
-    "cfb16ScreenInit",
     "cfb8_16ScreenInit",
-    "cfb24ScreenInit",
-    "cfb24_32ScreenInit",
-    "cfb32ScreenInit",
+    "fb_ScreenInit",
     NULL
 };
 
@@ -748,7 +746,7 @@ chipsSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 * Tell the loader about symbols from other modules that this module
 	 * might refer to.
 	 */
-	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols,
+	LoaderRefSymLists(vgahwSymbols, fbSymbols, xaaSymbols,
 			  ramdacSymbols, ddcSymbols, i2cSymbols,
 			  shadowSymbols, vbeSymbols, NULL);
 
@@ -805,7 +803,6 @@ static
 OptionInfoPtr
 CHIPSAvailableOptions(int chipid, int busid)
 {
-    int vendor = ((chipid & 0xffff0000) >> 16);
     int chip = chipid & 0x0000ffff;
 
     if (busid == BUS_ISA) {
@@ -825,7 +822,7 @@ CHIPSProbe(DriverPtr drv, int flags)
 {
     Bool foundScreen = FALSE;
     int numDevSections, numUsed;
-    GDevPtr *devSections = NULL;
+    GDevPtr *devSections;
     int *usedChips;
     int i;
     
@@ -1061,6 +1058,7 @@ CHIPSPreInit(ScrnInfoPtr pScrn, int flags)
     /* Now that we've identified the chipset, setup the capabilities flags */
     switch (cPtr->Chipset) {
     case CHIPS_CT69030:
+	cPtr->Flags |= ChipsDualChannelSupport;
     case CHIPS_CT69000:
 	cPtr->Flags |= ChipsFullMMIOSupport;
 	/* Fall through */
@@ -1135,21 +1133,8 @@ CHIPSPreInit(ScrnInfoPtr pScrn, int flags)
      */
     pScrn->videoRam -= (cPtr->FrameBufferSize + 1023) / 1024;
     
-    if (cPtr->Flags & ChipsAccelSupport) {
-	/*
-	 * If we are using acceleration then we want a display pitch that is
-	 * a multiple of 64 pixels. This allows for alignment issues for the
-	 * 8x8 pattern fills. Try to widen the display pitch to 64 if necessary
-	 */
-      cPtr->Rounding = 64 * (pScrn->bitsPerPixel <= 8 ? 8 
-			     : pScrn->bitsPerPixel);
-	/* 16 Kb cache for each bpp */
-	pScrn->videoRam -= 16 * (pScrn->bitsPerPixel >> 3);
-    } else {
-	cPtr->Rounding = 8;
-	if (pScrn->bitsPerPixel >= 8)
-	    cPtr->Rounding *= (pScrn->bitsPerPixel >> 3);
-    }
+    cPtr->Rounding = 8 * (pScrn->bitsPerPixel <= 8 ? 8 
+			  : pScrn->bitsPerPixel);
 
     i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
 			  pScrn->display->modes, clockRanges,
@@ -1157,40 +1142,7 @@ CHIPSPreInit(ScrnInfoPtr pScrn, int flags)
 			  128, 2048, pScrn->display->virtualX,
 			  pScrn->display->virtualY, cPtr->FbMapSize,
 			  LOOKUP_BEST_REFRESH);
-    /*
-     * If we are using accel and don't find any valid modes
-     * we might not have enough memory for a 64 bit rounding
-     * and 16 Kb per bpp cache. Let's try without it.
-     */
-    if (i < 1 && (cPtr->Flags & ChipsAccelSupport)) {
-	cPtr->Rounding = 8;
-	if (pScrn->bitsPerPixel >= 8)
-	    cPtr->Rounding *= pScrn->bitsPerPixel;
-	pScrn->videoRam += 16 * (pScrn->bitsPerPixel >> 3);
-	
-	/*
-	 * If the modepool isn't empty, we'll need to delete it
-	 * before revalidating the mode list
-	 */
-	while (pScrn->modes)
-	    xf86DeleteMode(&pScrn->modes, pScrn->modes);
-	while (pScrn->modePool)
-	    xf86DeleteMode(&pScrn->modePool, pScrn->modePool);
-	
-	i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
-			      pScrn->display->modes, clockRanges,
-			      NULL, 256, 2048, cPtr->Rounding,
-			      128, 2048, pScrn->display->virtualX,
-			      pScrn->display->virtualY, cPtr->FbMapSize,
-			      LOOKUP_BEST_REFRESH);
 
-	if (i >= 1) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "not enough free memory to adjust display pitch.\n");
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "some acceleration may be disabled.\n");
-	}
-    }
     if (i == -1) {
 	CHIPSFreeRec(pScrn);
 	return FALSE;
@@ -1232,47 +1184,40 @@ CHIPSPreInit(ScrnInfoPtr pScrn, int flags)
     /* Load bpp-specific modules */
     switch (pScrn->bitsPerPixel) {
     case 1:
-	mod = "xf1bpp";
-	reqSym = "xf1bppScreenInit";
+	if (xf86LoadSubModule(pScrn, "xf1bpp") == NULL) {
+	    CHIPSFreeRec(pScrn);
+	    return FALSE;
+	}	
+	xf86LoaderReqSymbols("xf1bppScreenInit", NULL);
 	break;
     case 4:
-	mod = "xf4bpp";
-	reqSym = "xf4bppScreenInit";
-	break;
-    case 8:
-	mod = "cfb";
-	reqSym = "cfbScreenInit";
+	if (xf86LoadSubModule(pScrn, "xf4bpp") == NULL) {
+	    CHIPSFreeRec(pScrn);
+	    return FALSE;
+	}	
+	xf86LoaderReqSymbols("xf4bppScreenInit", NULL);
 	break;
     case 16:
 	if (cPtr->Flags & ChipsOverlay8plus16) {
-	    mod = "xf8_16bpp";
-	    reqSym = "cfb8_16ScreenInit";
-	} else {
-	    mod = "cfb16";
-	    reqSym = "cfb16ScreenInit";
+	    if (xf86LoadSubModule(pScrn, "xf8_16bpp") == NULL) {
+	        CHIPSFreeRec(pScrn);
+		return FALSE;
+	    }	
+	    xf86LoaderReqSymbols("cfb8_16bppScreenInit", NULL);
+	    break;
 	}
-	break;
-    case 24:
-	if (pix24bpp == 24) {
-	    mod = "cfb24";
-	    reqSym = "cfb24ScreenInit";
-	} else {
-	    mod = "xf24_32bpp";
-	    reqSym = "cfb24_32ScreenInit";
-	}
-	break;
-    case 32:
-	mod = "cfb32";
-	reqSym = "cfb32ScreenInit";
+    default:
+	if (xf86LoadSubModule(pScrn, "fb") == NULL) {
+	    CHIPSFreeRec(pScrn);
+	    return FALSE;
+	}	
+	xf86LoaderReqSymbols("fbScreenInit", NULL);
+#ifdef RENDER
+	xf86LoaderReqSymbols("fbPictureInit", NULL);
+#endif
 	break;
     }
-    if (mod && xf86LoadSubModule(pScrn, mod) == NULL) {
-	CHIPSFreeRec(pScrn);
-	return FALSE;
-    }
-
-    xf86LoaderReqSymbols(reqSym, NULL);
-
+    
     if (cPtr->Flags & ChipsAccelSupport) {
 	if (!xf86LoadSubModule(pScrn, "xaa")) {
 	    CHIPSFreeRec(pScrn);
@@ -1383,17 +1328,8 @@ chipsPreInitHiQV(ScrnInfoPtr pScrn, int flags)
         }
     }
 
-    if (!xf86SetDefaultVisual(pScrn, -1)) {
+    if (!xf86SetDefaultVisual(pScrn, -1)) 
 	return FALSE;
-    } else {
-	/* We don't currently support DirectColor at > 8bpp */
-	if (pScrn->depth > 8 && pScrn->defaultVisual != TrueColor) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Given default visual"
-		       " (%s) is not supported at depth %d\n",
-		       xf86GetVisualName(pScrn->defaultVisual), pScrn->depth);
-	    return FALSE;
-	}
-    }
 
     /* The gamma fields must be initialised when using the new cmap code */
     if (pScrn->depth > 1) {
@@ -1492,7 +1428,6 @@ chipsPreInitHiQV(ScrnInfoPtr pScrn, int flags)
 		   "Enabling linear addressing\n");
 	xf86DrvMsg(pScrn->scrnIndex, from,
 		   "base address is set at 0x%X.\n", cPtr->FbAddress);
-	cPtr->UseMMIO = TRUE;
 	cPtr->IOAddress = cPtr->FbAddress + 0x400000L;
     } else
 	xf86DrvMsg(pScrn->scrnIndex, from,
@@ -1549,6 +1484,9 @@ chipsPreInitHiQV(ScrnInfoPtr pScrn, int flags)
 		if (!xf86IsOptionSet(cPtr->Options, OPTION_LCD_STRETCH))
 		    xf86DrvMsg(pScrn->scrnIndex, X_WARNING, 
 			   "                             - Forcing option \"NoStretch\".\n");
+		if (!xf86IsOptionSet(cPtr->Options, OPTION_LCD_CENTER))
+		    xf86DrvMsg(pScrn->scrnIndex, X_WARNING, 
+			   "                             - Forcing option \"LcdCenter\".\n");
 		if (cPtr->Flags & ChipsShadowFB) {
 		    xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
 		           "                             - Disabling \"Shadow Framebuffer\".\n");
@@ -1599,7 +1537,44 @@ chipsPreInitHiQV(ScrnInfoPtr pScrn, int flags)
 	cPtr->Flags |= ChipsHWCursor;
     else
 	cPtr->Flags &= ~ChipsHWCursor;
+
+    if (xf86ReturnOptValBool(cPtr->Options, OPTION_MMIO, TRUE)) {
+        cPtr->UseMMIO = TRUE;
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using MMIO\n");
     
+	/* Are we using MMIO mapping of VGA registers */
+	if (xf86ReturnOptValBool(cPtr->Options, OPTION_FULL_MMIO, FALSE)) {
+	    if ((cPtr->Flags & ChipsLinearSupport) 
+		&& (cPtr->Flags & ChipsFullMMIOSupport) 
+		&& (cPtr->pEnt->location.type == BUS_PCI)) {
+	        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Enabling Full MMIO\n");
+		cPtr->UseFullMMIO = TRUE;
+		xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+			   "Using Full MMIO\n");
+	      
+		/* Map the linear framebuffer */
+		if (!chipsMapMem(pScrn))
+		    return FALSE;
+	      
+		/* Setup the MMIO register functions */
+		if (cPtr->MMIOBaseVGA) {
+		    CHIPSSetMmioExtFuncs(cPtr);
+		    CHIPSHWSetMmioFuncs(pScrn, cPtr->MMIOBaseVGA, 0x0);
+		}
+	    } else {
+	       xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, 
+			  "FULL_MMIO option ignored\n");
+	    }
+	}
+    } else {
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,"Disabling MMIO: "
+		   "no acceleration, no hw_cursor\n");
+	cPtr->UseMMIO = FALSE;
+	cPtr->Accel.UseHWCursor = FALSE;
+	cPtr->Flags &= ~ChipsAccelSupport;
+    }
+
 	    /* memory size */
     if (cPtr->pEnt->device->videoRam != 0) {
 	pScrn->videoRam = cPtr->pEnt->device->videoRam;
@@ -1667,29 +1642,6 @@ chipsPreInitHiQV(ScrnInfoPtr pScrn, int flags)
 		   pScrn->videoRam);
     }
     cPtr->FbMapSize = pScrn->videoRam * 1024;
-
-    /* Are we using MMIO mapping of VGA registers */
-    if (xf86ReturnOptValBool(cPtr->Options, OPTION_MMIO, FALSE)) {
-	if ((cPtr->Flags & ChipsLinearSupport) && cPtr->UseMMIO && 
-		(cPtr->Flags & ChipsFullMMIOSupport) &&
-		cPtr->pEnt->location.type == BUS_PCI) {
-
-	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Enabling MMIO\n");
-	    cPtr->UseFullMMIO = TRUE;
-
-	    /* Map the linear framebuffer */
-	    if (!chipsMapMem(pScrn))
-		return FALSE;
-
-	    /* Setup the MMIO register funstions */
-	    if (cPtr->MMIOBaseVGA) {
-		CHIPSSetMmioExtFuncs(cPtr);
-		CHIPSHWSetMmioFuncs(pScrn, cPtr->MMIOBaseVGA, 0x0);
-	    }
-	} else {
-	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "MMIO option ignored\n");
-	}
-    }
 
     /* Store register values that might be messed up by a suspend resume */
     /* Do this early as some of the other code in PreInit relies on it   */
@@ -1889,8 +1841,10 @@ chipsPreInitHiQV(ScrnInfoPtr pScrn, int flags)
       N = (cPtr->readXR(cPtr, 0xC1 + offset) 
 	| (( tmp >> 4) & 0x03)) + 2;
       tmp = cPtr->readXR(cPtr, 0xC3 + offset);
-      PSN = ((tmp & 0x1) ? 1 : 4) * ((tmp & 0x02) ? 5 : 1);
-      VCO_D = ((tmp & 0x04) ? 16 : 4);
+      PSN = (cPtr->Chipset == CHIPS_CT69000 || cPtr->Chipset == CHIPS_CT69030)
+		? 1 : (((tmp & 0x1) ? 1 : 4) * ((tmp & 0x02) ? 5 : 1));
+      VCO_D = ((tmp & 0x04) ? ((cPtr->Chipset == CHIPS_CT69000 || 
+				cPtr->Chipset == CHIPS_CT69030) ? 1 : 16) : 4);
       P = ((tmp & 0x70) >> 4);
       Probed[i] = VCO_D * Fref / N;
       Probed[i] = Probed[i] * M / (PSN * (1 << P));
@@ -1898,7 +1852,17 @@ chipsPreInitHiQV(ScrnInfoPtr pScrn, int flags)
     }
     CRTclkI = (hwp->readMiscOut(hwp) >> 2) & 0x03; 
     if (CRTclkI == 3) CRTclkI = 2;
-    FPclkI = (cPtr->readFR(cPtr, 0x03) >> 2) & 0x3; 
+    if (cPtr->Flags & ChipsDualChannelSupport) {
+	unsigned char IOSS, MSS;
+	IOSS = cPtr->readIOSS(cPtr);
+        MSS = cPtr->readMSS(cPtr);
+	cPtr->writeIOSS(cPtr,((IOSS&0xE0) | 0x11));	/* Select Pipeline A */
+	cPtr->writeMSS(cPtr,((MSS&0xF0) | 0x8));
+	FPclkI = (cPtr->readFR(cPtr, 0x01) >> 2) & 0x3; 
+	cPtr->writeIOSS(cPtr,IOSS);
+	cPtr->writeMSS(cPtr,MSS);
+    } else
+	FPclkI = (cPtr->readFR(cPtr, 0x03) >> 2) & 0x3; 
     if (FPclkI == 3) FPclkI = 2;
     for (i = 0; i < 3; i++) {
       xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
@@ -2004,8 +1968,8 @@ chipsPreInitHiQV(ScrnInfoPtr pScrn, int flags)
     /* Check if maxClock is limited by the MemClk. Only 70% to allow for */
     /* RAS/CAS. Extra byte per memory clock needed if framebuffer used   */
     /* Extra byte if the overlay plane is avtivated                      */
-    if (cPtr->FrameBufferSize)
-	if (cPtr->Flags & ChipsOverlay8plus16)
+    if (cPtr->FrameBufferSize && (cPtr->PanelType & ChipsLCD))
+	if (cPtr->Flags & ChipsOverlay8plus16 )
 	    cPtr->MaxClock = min(cPtr->MaxClock, MemClk->Clk * 4 * 0.7 / 4);
 	else
 	    cPtr->MaxClock = min(cPtr->MaxClock,
@@ -2050,7 +2014,7 @@ chipsPreInitHiQV(ScrnInfoPtr pScrn, int flags)
     }
     /* 
      * Prepare the FPclock: 
-     *    if FPclock >= MaxClock : don't modify the FP clock.
+     *    if FPclock <= MaxClock : don't modify the FP clock.
      *    else set FPclock to 90% of MaxClock.
      */
     real = 0.;
@@ -2206,17 +2170,8 @@ chipsPreInitWingine(ScrnInfoPtr pScrn, int flags)
         }
     }
 
-    if (!xf86SetDefaultVisual(pScrn, -1)) {
+    if (!xf86SetDefaultVisual(pScrn, -1)) 
 	return FALSE;
-    } else {
-	/* We don't currently support DirectColor at > 8bpp */
-	if (pScrn->depth > 8 && pScrn->defaultVisual != TrueColor) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Given default visual"
-		       " (%s) is not supported at depth %d\n",
-		       xf86GetVisualName(pScrn->defaultVisual), pScrn->depth);
-	    return FALSE;
-	}
-    }
 
     /* The gamma fields must be initialised when using the new cmap code */
     if (pScrn->depth > 1) {
@@ -2680,17 +2635,8 @@ chipsPreInit655xx(ScrnInfoPtr pScrn, int flags)
         }
     }
 
-    if (!xf86SetDefaultVisual(pScrn, -1)) {
+    if (!xf86SetDefaultVisual(pScrn, -1))
 	return FALSE;
-    } else {
-	/* We don't currently support DirectColor at > 8bpp */
-	if (pScrn->depth > 8 && pScrn->defaultVisual != TrueColor) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Given default visual"
-		       " (%s) is not supported at depth %d\n",
-		       xf86GetVisualName(pScrn->defaultVisual), pScrn->depth);
-	    return FALSE;
-	}
-    }
 
     /* The gamma fields must be initialised when using the new cmap code */
     if (pScrn->depth > 1) {
@@ -3389,10 +3335,12 @@ CHIPSEnterVT(int scrnIndex, int flags)
     if ((!(cPtr->Flags & ChipsOverlay8plus16)) &&
 		(cPtr->Flags & ChipsVideoSupport)) 
       CHIPSResetVideo(pScrn); 
+    xf86UDelay(50000);
     chipsHWCursorOn(cPtr);
     /* cursor settle delay */
-    usleep(50000);
+    xf86UDelay(50000);
     CHIPSAdjustFrame(pScrn->scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);    
+    xf86UDelay(50000);
     return TRUE;
 }
 
@@ -3478,8 +3426,9 @@ CHIPSScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     unsigned int racflag = 0;
     unsigned char *FBStart;
     int height, width, displayWidth;
+#ifdef DEBUG
     ErrorF("CHIPSScreenInit\n");
-    
+#endif    
     /*
      * we need to get the ScrnInfoRec for this screen, so let's allocate
      * one first thing
@@ -3567,24 +3516,13 @@ CHIPSScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	if (!miSetVisualTypes(8, PseudoColorMask | GrayScaleMask,
 			      pScrn->rgbBits, PseudoColor))
 		return FALSE;
-	if (!miSetVisualTypes(pScrn->depth, TrueColorMask, pScrn->rgbBits,
-			      TrueColor))
-		return FALSE;
-    } else if ((pScrn->depth > 8) && (!(cPtr->Flags & ChipsGammaSupport))) {
-	/*
-	 * For bpp > 8, the default visuals are not acceptable because we only
-	 * support TrueColor and not DirectColor.  To deal with this, call
-	 * miSetVisualTypes for each visual supported.
-	 */
-	if (!miSetVisualTypes(pScrn->depth, TrueColorMask, pScrn->rgbBits,
-			      pScrn->defaultVisual))
-	    return FALSE;
     } else {
-	if (!miSetVisualTypes(pScrn->depth,
-			      miGetDefaultVisualMask(pScrn->depth),
-			      pScrn->rgbBits, pScrn->defaultVisual))
-	    return FALSE;
+      if (!miSetVisualTypes(pScrn->depth,
+			    miGetDefaultVisualMask(pScrn->depth),
+			    pScrn->rgbBits, pScrn->defaultVisual))
+	return FALSE;
     }
+    miSetPixmapDepths ();
 
     /*
      * Call the framebuffer layer's ScreenInit function, and fill in other
@@ -3622,49 +3560,26 @@ CHIPSScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			pScrn->xDpi, pScrn->yDpi,
 			displayWidth);
 	break;
-    case 8:
-	ret = cfbScreenInit(pScreen, FBStart,
- 		        width,height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
     case 16:
-	if (cPtr->Flags & ChipsOverlay8plus16)
-	    ret = cfb8_16ScreenInit(pScreen, (unsigned char *)FBStart + 
-		        cPtr->FbOffset16, FBStart, width, 
-			height, pScrn->xDpi, pScrn->yDpi,
-			displayWidth, displayWidth);
-	else
-	    ret = cfb16ScreenInit(pScreen, FBStart,
-		        width, height,			  
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
-    case 24:
-	if (pix24bpp == 24)
-	    ret = cfb24ScreenInit(pScreen, FBStart,
- 		        width,height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	else
-	    ret = cfb24_32ScreenInit(pScreen, FBStart,
- 		        width,height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
-    case 32:
-	ret = cfb32ScreenInit(pScreen, FBStart,
- 		        width,height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
+      if (cPtr->Flags & ChipsOverlay8plus16) {
+	  ret = cfb8_16ScreenInit(pScreen, (unsigned char *)FBStart + 
+				  cPtr->FbOffset16, FBStart, width, 
+				  height, pScrn->xDpi, pScrn->yDpi,
+				  displayWidth, displayWidth);
+	  break;
+      }
     default:
-	xf86DrvMsg(scrnIndex, X_ERROR,
-		   "Internal error: invalid bpp (%d) in CHIPSScreenInit\n",
-		   pScrn->bitsPerPixel);
-	ret = FALSE;
+	ret = fbScreenInit(pScreen, FBStart,
+ 		        width,height,
+			pScrn->xDpi, pScrn->yDpi,
+			displayWidth,pScrn->bitsPerPixel);
+#ifdef RENDER
+	if (ret) 
+	    fbPictureInit (pScreen, 0, 0);
+#endif
 	break;
     }
+
     if (!ret)
 	return FALSE;
 
@@ -3685,7 +3600,7 @@ CHIPSScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     xf86SetBlackWhitePixels(pScreen);
 
-    if ((cPtr->Flags & ChipsAccelSupport) && (pScrn->depth >= 8))
+    if ( (pScrn->depth >= 8))
 	CHIPSDGAInit(pScreen);
 
     cPtr->HWCursorShown = FALSE;
@@ -3774,6 +3689,7 @@ CHIPSScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	/* Setup pointers to free space in video ram */
 #define CHIPSALIGN(size, align) (currentaddr - ((currentaddr - size) & ~align))
 	allocatebase = (pScrn->videoRam<<10) - cPtr->FrameBufferSize;
+	
 	if (pScrn->bitsPerPixel < 8)
 	    freespace = allocatebase - pScrn->displayWidth * 
 		    pScrn->virtualY / 2;
@@ -4135,6 +4051,9 @@ chipsDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
     CHIPSPtr cPtr = CHIPSPTR(pScrn);
     unsigned char dpmsreg, seqreg, lcdoff, tmp;
     
+    if (!pScrn->vtSema)
+	return;
+
     xf86EnableAccess(pScrn);
     switch (PowerManagementMode) {
     case DPMSModeOn:
@@ -4178,11 +4097,22 @@ chipsDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
     /* Turn off the flat panel */
     if (cPtr->PanelType & ChipsLCD) {
 	if (IS_HiQV(cPtr)) {
-	    tmp = cPtr->readFR(cPtr, 0x05);
-	    if (lcdoff)
-		cPtr->writeFR(cPtr, 0x05, tmp | 0x08);
-	    else
-		cPtr->writeFR(cPtr, 0x05, tmp & 0xF7);
+	    if (cPtr->Chipset == CHIPS_CT69030) {
+#if 0
+	        /* Where is this for the 69030?? */
+		tmp = cPtr->readFR(cPtr, 0x05);
+		if (lcdoff)
+		    cPtr->writeFR(cPtr, 0x05, tmp | 0x08);
+		else
+		    cPtr->writeFR(cPtr, 0x05, tmp & 0xF7);
+#endif
+	    } else {
+		tmp = cPtr->readFR(cPtr, 0x05);
+		if (lcdoff)
+		    cPtr->writeFR(cPtr, 0x05, tmp | 0x08);
+		else
+		    cPtr->writeFR(cPtr, 0x05, tmp & 0xF7);
+	    }
 	} else {
 	    tmp = cPtr->readXR(cPtr, 0x52);
 	    if (lcdoff)
@@ -4266,7 +4196,19 @@ chipsClockSave(ScrnInfoPtr pScrn, CHIPSClockPtr Clock)
     Clock->msr = hwp->readMiscOut(hwp)&0xFE; /* save standard VGA clock reg */
     switch (Type & GET_STYLE) {
     case HiQV_STYLE:
-	Clock->fr03 = cPtr->readFR(cPtr, 0x03); /* save alternate clock select reg.*/
+	/* save alternate clock select reg.*/
+	/* The 69030 FP clock select is at FR01 instead */
+	if (cPtr->Flags & ChipsDualChannelSupport) {
+	    unsigned char IOSS, MSS;
+	    IOSS = cPtr->readIOSS(cPtr);
+	    MSS = cPtr->readMSS(cPtr);
+	    cPtr->writeIOSS(cPtr,((IOSS&0xE0) | 0x11));	/* Select Pipeline A */
+	    cPtr->writeMSS(cPtr,((MSS&0xF0) | 0x8));
+	    Clock->fr03 = cPtr->readFR(cPtr, 0x01);
+	    cPtr->writeIOSS(cPtr,IOSS);
+	    cPtr->writeMSS(cPtr,MSS);
+	} else
+	    Clock->fr03 = cPtr->readFR(cPtr, 0x03);
 	if (!Clock->Clock) {   /* save HiQV console clock           */
 	    tmp = cPtr->CRTclkInx << 2;
 	    cPtr->CRTClk[0] = cPtr->readXR(cPtr, 0xC0 + tmp);
@@ -4328,10 +4270,10 @@ chipsClockFind(ScrnInfoPtr pScrn, int no, CHIPSClockPtr Clock)
 	    Clock->xr33 = 0;
 	    Clock->xr54 = Clock->msr;
 	    /* update panel type in case somebody switched.
-	     * This should be handeled more generally:
+	     * This should be handled more generally:
 	     * On mode switch DDC should be reread, all
 	     * display dependent data should be reevaluated.
-	     * This will be build in when we start Display
+	     * This will be built in when we start Display
 	     * HotPlug support.
 	     * Until then we have to do it here as somebody
 	     * might have switched displays on us and we only
@@ -4436,16 +4378,36 @@ chipsClockLoad(ScrnInfoPtr pScrn, CHIPSClockPtr Clock)
     volatile unsigned char tmp, tmpmsr, tmpfcr, tmp02;
     volatile unsigned char tmp33, tmp54, tmpf03;
     unsigned char vclk[3];       
+    volatile unsigned char IOSS, MSS;
 
     tmpmsr = hwp->readMiscOut(hwp);  /* read msr, needed for all styles */
 
     switch (Type & GET_STYLE) {
     case HiQV_STYLE:
-	tmpf03 = cPtr->readFR(cPtr, 0x03); /* save alternate clock select reg.  */
+	/* save alternate clock select reg.  */
+	/* The 69030 FP clock select is at FR01 instead */
+	if (cPtr->Flags & ChipsDualChannelSupport) {
+	    IOSS = cPtr->readIOSS(cPtr);
+	    MSS = cPtr->readMSS(cPtr);
+	    cPtr->writeIOSS(cPtr,((IOSS&0xE0) | 0x11));	/* Select Pipeline A */
+	    cPtr->writeMSS(cPtr,((MSS&0xF0) | 0x8));
+	    tmpf03 = cPtr->readFR(cPtr, 0x01);
+	    cPtr->writeIOSS(cPtr,IOSS);
+	    cPtr->writeMSS(cPtr,MSS);
+	} else
+	    tmpf03 = cPtr->readFR(cPtr, 0x03);
 	/* select fixed clock 0  before tampering with VCLK select */
 	hwp->writeMiscOut(hwp, (tmpmsr & ~0x0D) |
 			   cPtr->SuspendHack.vgaIOBaseFlag);
-	cPtr->writeFR(cPtr, 0x03, (tmpf03 & ~0x0C) | 0x04);
+	/* The 69030 FP clock select is at FR01 instead */
+	if (cPtr->Flags & ChipsDualChannelSupport) {
+	    cPtr->writeIOSS(cPtr,((IOSS&0xE0) | 0x11));	/* Select Pipeline A */
+	    cPtr->writeMSS(cPtr,((MSS&0xF0) | 0x8));
+	    cPtr->writeFR(cPtr, 0x01, (tmpf03 & ~0x0C) | 0x04);
+	    cPtr->writeIOSS(cPtr,IOSS);
+	    cPtr->writeMSS(cPtr,MSS);
+	} else
+	    cPtr->writeFR(cPtr, 0x03, (tmpf03 & ~0x0C) | 0x04);
 	if (!Clock->Clock) {      /* Hack to load saved console clock  */
 	    tmp = cPtr->CRTclkInx << 2;
 	    cPtr->writeXR(cPtr, 0xC0 + tmp, (cPtr->CRTClk[0] & 0xFF));
@@ -4484,7 +4446,17 @@ chipsClockLoad(ScrnInfoPtr pScrn, CHIPSClockPtr Clock)
 	    }
 	}
 	usleep(10000);		         /* Let VCO stabilise    */
-	cPtr->writeFR(cPtr, 0x03, ((tmpf03 & ~0x0C) | (Clock->fr03 & 0x0C)));
+	/* The 69030 FP clock select is at FR01 instead */
+	if (cPtr->Flags & ChipsDualChannelSupport) {
+	    cPtr->writeIOSS(cPtr,((IOSS&0xE0) | 0x11));	/* Select Pipeline A */
+	    cPtr->writeMSS(cPtr,((MSS&0xF0) | 0x8));
+	    cPtr->writeFR(cPtr, 0x01, ((tmpf03 & ~0x0C) |
+			(Clock->fr03 & 0x0C)));
+	    cPtr->writeIOSS(cPtr,IOSS);
+	    cPtr->writeMSS(cPtr,MSS);
+	} else
+	    cPtr->writeFR(cPtr, 0x03, ((tmpf03 & ~0x0C) |
+			(Clock->fr03 & 0x0C)));
 	break;
     case WINGINE_1_STYLE:
 	break;
@@ -4571,8 +4543,9 @@ chipsCalcClock(ScrnInfoPtr pScrn, int Clock, unsigned char *vclk)
     int M_min = 3;
 
     /* Hack to deal with problem of Toshiba 720CDT clock */
-    int M_max = (IS_HiQV(cPtr) && cPtr->Chipset != CHIPS_CT69000) ? 63 : 127;
-    /* @@@ < CHIPS_CT69000 ?? */
+    int M_max = (IS_HiQV(cPtr) && cPtr->Chipset != CHIPS_CT69000 &&
+				   cPtr->Chipset != CHIPS_CT69030) ? 63 : 127;
+    /* @@@ < CHIPS_CT690x0 ?? */
 
     /* Other parameters available on the 65548 but not the 65545, and
      * not documented in the Clock Synthesizer doc in rev 1.0 of the
@@ -4600,9 +4573,9 @@ chipsCalcClock(ScrnInfoPtr pScrn, int Clock, unsigned char *vclk)
      * they should be set to 0 on the 65548, and left untouched on
      * earlier chips.
      *
-     * Other parameters available on the 69000
+     * Other parameters available on the 690x0
      *
-     * + The 69000 has no reference clock divider, so PSN must
+     * + The 690x0 has no reference clock divider, so PSN must
      *   always be 1.
      *   XRCB[0:1] are reserved according to the data book
      */
@@ -4610,8 +4583,9 @@ chipsCalcClock(ScrnInfoPtr pScrn, int Clock, unsigned char *vclk)
 
     target = Clock * 1000;
 
-    /* @@@ >= CHIPS_CT69000 ?? */
-    for (PSNx = (cPtr->Chipset == CHIPS_CT69000) ? 1 : 0; PSNx <= 1; PSNx++) {
+    /* @@@ >= CHIPS_CT690x0 ?? */
+    for (PSNx = (cPtr->Chipset == CHIPS_CT69000 || 
+		 cPtr->Chipset == CHIPS_CT69030) ? 1 : 0; PSNx <= 1; PSNx++) {
 	int low_N, high_N;
 	double Fref4PSN;
 
@@ -4629,8 +4603,9 @@ chipsCalcClock(ScrnInfoPtr pScrn, int Clock, unsigned char *vclk)
 	for (N = low_N; N <= high_N; N++) {
 	    double tmp = Fref4PSN / N;
 
-	    /* @@@ < CHIPS_CT69000 ?? */
-	    for (P = (IS_HiQV(cPtr) && cPtr->Chipset != CHIPS_CT69000) ? 1 : 0;
+	    /* @@@ < CHIPS_CT690x0 ?? */
+	    for (P = (IS_HiQV(cPtr) && cPtr->Chipset != CHIPS_CT69000 &&
+				cPtr->Chipset != CHIPS_CT69030) ? 1 : 0;
 		 P <= 5; P++) {	
 	        /* to force post divisor on Toshiba 720CDT */
 		double Fvco_desired = target * (1 << P);
@@ -4651,9 +4626,9 @@ chipsCalcClock(ScrnInfoPtr pScrn, int Clock, unsigned char *vclk)
 
 		for (M = M_low; M <= M_hi; M++) {
 		    Fvco = tmp * M;
-		    /* @@@ >= CHIPS_CT69000 ?? */
-		    if (Fvco <= ((cPtr->Chipset == CHIPS_CT69000) ? 100.0e6
-				 : 48.0e6))
+		    /* @@@ >= CHIPS_CT690x0 ?? */
+		    if (Fvco <= ((cPtr->Chipset == CHIPS_CT69000 ||
+			cPtr->Chipset == CHIPS_CT69030) ? 100.0e6 : 48.0e6))
 			continue;
 		    if (Fvco > 220.0e6)
 			break;
@@ -4676,9 +4651,10 @@ chipsCalcClock(ScrnInfoPtr pScrn, int Clock, unsigned char *vclk)
 	    }
 	}
     }
-    /* @@@ >= CHIPS_CT69000 ?? */
+    /* @@@ >= CHIPS_CT690x0 ?? */
     vclk[0] = (bestP << (IS_HiQV(cPtr) ? 4 : 1)) +
-    		((cPtr->Chipset == CHIPS_CT69000) ? 0 : (bestPSN == 1));
+	((cPtr->Chipset == CHIPS_CT69000 || cPtr->Chipset == CHIPS_CT69030) 
+	? 0 : (bestPSN == 1));
     vclk[1] = bestM - 2;
     vclk[2] = bestN - 2;
 #ifdef DEBUG
@@ -4697,7 +4673,9 @@ chipsSave(ScrnInfoPtr pScrn)
     CHIPSRegPtr ChipsSave;
     int i;
     unsigned char tmp;
+#ifdef DEBUG
     ErrorF("chipsSave\n");
+#endif
     
     ChipsSave = &cPtr->SavedReg;
 
@@ -4719,6 +4697,12 @@ chipsSave(ScrnInfoPtr pScrn)
 
     /* save clock */
     chipsClockSave(pScrn, &ChipsSave->Clock);
+
+    /* Save the IOSS/MSS dual display channel registers */
+    if (cPtr->Flags & ChipsDualChannelSupport) {
+      ChipsSave->MSS = cPtr->readMSS(cPtr);
+      ChipsSave->IOSS = cPtr->readIOSS(cPtr);
+    }
 
     /* save extended registers */
     if (IS_HiQV(cPtr)) {
@@ -4767,7 +4751,9 @@ Bool
 chipsModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 {
     CHIPSPtr cPtr = CHIPSPTR(pScrn);
+#ifdef DEBUG
     ErrorF("chipsModeInit\n");
+#endif
 #if 0
     *(int*)0xFFFFFF0 = 0;
     ErrorF("done\n");
@@ -4798,7 +4784,7 @@ chipsModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
  * Normally the alternalte registers are set by the BIOS to optimized 
  * values. 
  * While the horizontal an vertical refresh rates are fixed independent
- * of the visible display size to enshure optimal performace of both 
+ * of the visible display size to ensure optimal performace of both 
  * displays they can be adapted to the screen resolution and CRT
  * requirements in CRT mode by programming the standard timing registers
  * in the VGA fashion.
@@ -4808,6 +4794,8 @@ chipsModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
  * by the _alternate_ horizontal and vertical display size registers.
  * The size of the visible should always be equal or less than the
  * physical size.
+ * For the 69030 chipsets, the CRT and LCD display channels are seperate
+ * and so can be driven independently.
  */
 static Bool
 chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode)
@@ -4866,6 +4854,14 @@ chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode)
     }
     for (i = 0x30; i < 0x80; i++) {    /* These are the CT extended CRT regs */
 	ChipsNew->CR[i] = hwp->readCrtc(hwp, i);
+    }
+
+    /* Read the display panel registers and force them to desired mode */
+    if (cPtr->Flags & ChipsDualChannelSupport) {
+      ChipsNew->MSS = cPtr->readMSS(cPtr);
+      ChipsNew->IOSS = cPtr->readIOSS(cPtr);
+      ChipsNew->MSS &= 0xF0 | 0x0B ;
+      ChipsNew->IOSS &= 0xE0 |0x13 ;
     }
 
     /*
@@ -5008,8 +5004,9 @@ chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    if (xf86ReturnOptValBool(cPtr->Options, OPTION_HW_CURSOR, FALSE))
 		cPtr->Accel.UseHWCursor = TRUE;      /* H/W  cursor forced */
 	    else {
-		if ((cPtr->PanelSize.HDisplay != mode->CrtcHDisplay) && 
-			(cPtr->PanelSize.VDisplay != mode->CrtcVDisplay)) {
+		if ((cPtr->PanelSize.HDisplay && cPtr->PanelSize.VDisplay)
+		    && (cPtr->PanelSize.HDisplay != mode->CrtcHDisplay)
+		    && (cPtr->PanelSize.VDisplay != mode->CrtcVDisplay)) {
 		    if(cPtr->Accel.UseHWCursor)
 			xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
 			    "Disabling HW Cursor on stretched LCD\n");
@@ -5019,12 +5016,13 @@ chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	}
     }
 
-    if (!xf86ReturnOptValBool(cPtr->Options, OPTION_LCD_CENTER, FALSE)) {
-	ChipsNew->FR[0x40] &= 0xFD;    /* Disable Horizontal centering */
-	ChipsNew->FR[0x48] &= 0xFD;    /* Disable Vertical centering */
-    } else {
+    if ((xf86ReturnOptValBool(cPtr->Options, OPTION_LCD_CENTER, FALSE))
+		|| (cPtr->Flags & ChipsOverlay8plus16)) {
 	ChipsNew->FR[0x40] |= 0x3;    /* Enable Horizontal centering */
 	ChipsNew->FR[0x48] |= 0x3;    /* Enable Vertical centering */
+    } else {
+	ChipsNew->FR[0x40] &= 0xFD;    /* Disable Horizontal centering */
+	ChipsNew->FR[0x48] &= 0xFD;    /* Disable Vertical centering */
     }
 
     /* sync on green */
@@ -5033,8 +5031,7 @@ chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
     /* software mode flag */
     ChipsNew->XR[0xE2] = chipsVideoMode(((cPtr->Flags & ChipsOverlay8plus16) ?
-	8 : pScrn->bitsPerPixel),
-	pScrn->weight.green, (cPtr->PanelType & ChipsLCD) ?
+	8 : pScrn->depth), (cPtr->PanelType & ChipsLCD) ?
 	min(mode->CrtcHDisplay, cPtr->PanelSize.HDisplay) :
 	mode->CrtcHDisplay, mode->CrtcVDisplay);
 #ifdef DEBUG
@@ -5135,7 +5132,8 @@ chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	ChipsNew->FR[0x11] &= ~0x8C;	/* Dither clear                 */
 	ChipsNew->FR[0x11] |= 0x01;	/* 16 frame FRC                 */
 	ChipsNew->FR[0x11] |= 0x84;	/* Dither                       */
-	if (cPtr->Flags & ChipsTMEDSupport) {
+	if ((cPtr->Flags & ChipsTMEDSupport) &&
+		!xf86ReturnOptValBool(cPtr->Options, OPTION_NO_TMED, FALSE)) {
 	    ChipsNew->FR[0x73] &= 0x4F; /* Clear TMED                   */
 	    ChipsNew->FR[0x73] |= 0x80; /* Enable TMED                  */
 	    ChipsNew->FR[0x73] |= 0x30; /* TMED 256 Shades of RGB       */
@@ -5183,6 +5181,9 @@ chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	}
     }
     
+    /* Turn off multimedia by default as it degrades performance */
+    ChipsNew->XR[0xD0] &= 0x0f;	 
+    
     /* Setup the video/overlay */
     if (cPtr->Flags & ChipsOverlay8plus16) {
 	ChipsNew->XR[0xD0] |= 0x10;	/* Force the Multimedia engine on */
@@ -5208,20 +5209,22 @@ chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
 	/* Left Edge of Overlay */
 	ChipsNew->MR[0x2A] = cPtr->OverlaySkewX;
-	ChipsNew->MR[0x2B] &= 0xF8;
+	ChipsNew->MR[0x2B] &= 0xF8;	/* Mask reserved bits */
+	ChipsNew->MR[0x2B] |= ((cPtr->OverlaySkewX >> 8) & 0x7);
 	/* Right Edge of Overlay */
 	ChipsNew->MR[0x2C] = (cPtr->OverlaySkewX + pScrn->displayWidth - 
 							1) & 0xFF;
 	ChipsNew->MR[0x2D] &= 0xF8;	/* Mask reserved bits */
-	ChipsNew->MR[0x2D] = ((cPtr->OverlaySkewX + pScrn->displayWidth -
+	ChipsNew->MR[0x2D] |= ((cPtr->OverlaySkewX + pScrn->displayWidth -
 							1) >> 8) & 0x07;
 	/* Top Edge of Overlay */
 	ChipsNew->MR[0x2E] = cPtr->OverlaySkewY;
 	ChipsNew->MR[0x2F] &= 0xF8;
+	ChipsNew->MR[0x2F] |= ((cPtr->OverlaySkewY >> 8) & 0x7);
 	/* Bottom Edge of Overlay*/
 	ChipsNew->MR[0x30] = (cPtr->OverlaySkewY + pScrn->virtualY - 1 )& 0xFF;
 	ChipsNew->MR[0x31] &= 0xF8;	/* Mask reserved bits */
-	ChipsNew->MR[0x31] = ((cPtr->OverlaySkewY + pScrn->virtualY - 
+	ChipsNew->MR[0x31] |= ((cPtr->OverlaySkewY + pScrn->virtualY - 
 							1 ) >> 8) & 0x07;
 
 	ChipsNew->MR[0x3C] &= 0x18;	/* Mask reserved bits */
@@ -5233,7 +5236,9 @@ chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	ChipsNew->MR[0x41] = 0xFF;
 	ChipsNew->MR[0x42] = 0x00;
     } else if (cPtr->Flags & ChipsVideoSupport) {
+#if 0
 	ChipsNew->XR[0xD0] |= 0x10;	/* Force the Multimedia engine on */
+#endif
 	ChipsNew->XR[0x4F] = 0x2A;	/* SAR04 >352 pixel overlay width */
 	ChipsNew->MR[0x3C] &= 0x18;	/* Ensure that the overlay is off */
 	cPtr->VideoZoomMax = 0x100;
@@ -5389,8 +5394,7 @@ chipsModeInitWingine(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	| (((mode->CrtcVBlankStart) & 0x400) >> 6 );
 
     /* set video mode */
-    ChipsNew->XR[0x2B] = chipsVideoMode(pScrn->bitsPerPixel,
-	pScrn->weight.green, mode->CrtcHDisplay, mode->CrtcVDisplay);
+    ChipsNew->XR[0x2B] = chipsVideoMode(pScrn->depth, mode->CrtcHDisplay, mode->CrtcVDisplay);
 #ifdef DEBUG
     ErrorF("VESA Mode: %Xh\n", ChipsNew->XR[0x2B]);
 #endif
@@ -5786,7 +5790,9 @@ chipsModeInit655xx(ScrnInfoPtr pScrn, DisplayModePtr mode)
 					     FALSE))
 			cPtr->Accel.UseHWCursor = TRUE; /* H/W cursor forced */
 		    else {
-			if ((cPtr->PanelSize.HDisplay != mode->CrtcHDisplay)
+			if (cPtr->PanelSize.HDisplay
+			    && cPtr->PanelSize.VDisplay
+			    && (cPtr->PanelSize.HDisplay != mode->CrtcHDisplay)
 			 && (cPtr->PanelSize.VDisplay != mode->CrtcVDisplay)) {
 			    /* Possible H/W bug? */
 			    if(cPtr->Accel.UseHWCursor)
@@ -5811,10 +5817,8 @@ chipsModeInit655xx(ScrnInfoPtr pScrn, DisplayModePtr mode)
     }
 
     /* set video mode */
-    ChipsNew->XR[0x2B] = chipsVideoMode(pScrn->bitsPerPixel,
-	pScrn->weight.green, (cPtr->PanelType & ChipsLCD) ?
-	min(HDisplay, cPtr->PanelSize.HDisplay) : HDisplay,
-	cPtr->PanelSize.VDisplay);
+    ChipsNew->XR[0x2B] = chipsVideoMode(pScrn->depth, (cPtr->PanelType & ChipsLCD) ?
+	min(HDisplay, cPtr->PanelSize.HDisplay) : HDisplay,cPtr->PanelSize.VDisplay);
 #ifdef DEBUG
     ErrorF("VESA Mode: %Xh\n", ChipsNew->XR[0x2B]);
 #endif
@@ -5974,6 +5978,12 @@ chipsRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, CHIPSRegPtr ChipsReg,
     CHIPSPtr cPtr = CHIPSPTR(pScrn);
     unsigned char tmp = 0;
 
+    /* Before we do anything, if using dual channel set the IOSS/MSS regs */
+    if (cPtr->Flags & ChipsDualChannelSupport) {
+      cPtr->writeIOSS(cPtr,ChipsReg->IOSS);
+      cPtr->writeMSS(cPtr,ChipsReg->MSS);
+    }
+
     /*vgaHWProtect(pScrn, TRUE);*/
 
     /* set registers so that we can program the controller */
@@ -6005,6 +6015,26 @@ chipsRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, CHIPSRegPtr ChipsReg,
 	
     /* set extended regs */
     chipsRestoreExtendedRegs(pScrn, ChipsReg);
+
+#if 0
+    /* 
+     * If we are using the multimedia engine with the 69030, make sure only
+     * pipeline A's multimedia engine is on
+     */
+    if (cPtr->Flags & ChipsDualChannelSupport) {
+	unsigned char IOSS, MSS, tmpXRD0;
+	IOSS = cPtr->readIOSS(cPtr);
+	MSS = cPtr->readMSS(cPtr);
+	cPtr->writeIOSS(cPtr,((IOSS&0xE0) | 0x11));	/* Select Pipeline B */
+	cPtr->writeMSS(cPtr,((MSS&0xF0) | 0x8));
+	
+	tmpXRD0 = cPtr->readXR(cPtr, 0xD0);
+	cPtr->writeXR(cPtr, 0xD0, (tmpXRD0 & 0xEF));
+	cPtr->writeIOSS(cPtr,IOSS);
+	cPtr->writeMSS(cPtr,MSS);
+    }
+#endif
+
 #if 0
     /* if people complain about lock ups or blank screens -- reenable */
     /* set CRTC registers - do it before sequencer restarts */
@@ -6100,15 +6130,18 @@ chipsRestoreExtendedRegs(ScrnInfoPtr pScrn, CHIPSRegPtr Regs)
 	    if ((cPtr->readXR(cPtr, i)) != Regs->XR[i])
 		cPtr->writeXR(cPtr, i, Regs->XR[i]);
 	}
-	for (i = 0; i < 0x2; i++) {
-	    if ((cPtr->readFR(cPtr, i)) != Regs->FR[i])
-		cPtr->writeFR(cPtr, i, Regs->FR[i]);
-	}
-	tmp = cPtr->readFR(cPtr, 0x03); /* restore the non clock bits */
-	cPtr->writeFR(cPtr, 0x03, ((Regs->FR[0x03] & 0xC3) | (tmp & ~0xC3)));
-	i++;
-	/* Don't touch alternate clock select reg. */
-	for (; i < 0x80; i++) {
+
+	for (i = 0; i < 0x80; i++) {
+	    /* Don't touch alternate clock select reg. */
+	    if ((i == 0x01) && (cPtr->Chipset == CHIPS_CT69030))
+		continue;
+	    if ((i == 0x03) && (cPtr->Chipset != CHIPS_CT69030)) {
+	    	/* restore the non clock bits */
+		tmp = cPtr->readFR(cPtr, 0x03);
+		cPtr->writeFR(cPtr, 0x03, ((Regs->FR[0x03] & 0xC3) |
+				(tmp & ~0xC3)));
+		continue;
+	    }
 	    if ( (i == 0x40) || (i==0x48)) {
 	      /* !! set stretching but disable compensation   */
 	      cPtr->writeFR(cPtr, i, Regs->FR[i] & 0xFE);
@@ -6157,16 +6190,16 @@ chipsRestoreExtendedRegs(ScrnInfoPtr pScrn, CHIPSRegPtr Regs)
     /* debug - dump out all the extended registers... */
     if (IS_HiQV(cPtr)) {
 	for (i = 0; i < 0xFF; i++) {
-	    ErrorF("XR%X - %X : %X\n", i, ChipsReg->XR[i],
+	    ErrorF("XR%X - %X : %X\n", i, Regs->XR[i],
 		   cPtr->readXR(cPtr, i));
 	}
 	for (i = 0; i < 0x80; i++) {
-	    ErrorF("FR%X - %X : %X\n", i, ChipsReg->FR[i],
+	    ErrorF("FR%X - %X : %X\n", i, Regs->FR[i],
 		   cPtr->readFR(cPtr, i));
 	}
     } else {
 	for (i = 0; i < 0x80; i++) {
-	    ErrorF("XR%X - %X : %X\n", i, ChipsReg->XR[i],
+	    ErrorF("XR%X - %X : %X\n", i, Regs->XR[i],
 		   cPtr->readXR(cPtr, i));
 	}
     }
@@ -6197,7 +6230,7 @@ chipsRestoreStretching(ScrnInfoPtr pScrn, unsigned char ctHorizontalStretch,
 }
 
 static int
-chipsVideoMode(int vgaBitsPerPixel, int weightGreen, int displayHSize,
+chipsVideoMode(int depth, int displayHSize,
 	       int displayVSize)
 {
     /*     4 bpp  8 bpp  16 bpp  18 bpp  24 bpp  32 bpp */
@@ -6212,7 +6245,7 @@ chipsVideoMode(int vgaBitsPerPixel, int weightGreen, int displayHSize,
 
     int videoMode = 0;
 
-    switch (vgaBitsPerPixel) {
+    switch (depth) {
     case 1:
     case 4:
 	videoMode = 0x20;
@@ -6220,10 +6253,11 @@ chipsVideoMode(int vgaBitsPerPixel, int weightGreen, int displayHSize,
     case 8:
 	videoMode = 0x30;
 	break;
-    case 16:
+    case 15:
 	videoMode = 0x40;
-	if (weightGreen != 5)
-	    videoMode |= 0x01;
+	break;
+    case 16:
+	videoMode = 0x41;
 	break;
     default:
 	videoMode = 0x50;
@@ -6244,13 +6278,9 @@ chipsVideoMode(int vgaBitsPerPixel, int weightGreen, int displayHSize,
 	break;
     case 1280:
 	videoMode |= 0x08;
-	if (vgaBitsPerPixel == 16)
-	    videoMode |= 0x01;
 	break;
     case 1600:
-	videoMode |= 0x0C;
-	if (vgaBitsPerPixel == 16)
-	    videoMode |= 0x01;
+	videoMode |= 0x0C; /*0x0A??*/
 	break;
     }
 
@@ -6291,18 +6321,19 @@ chipsMapMem(ScrnInfoPtr pScrn)
 	    if (cPtr->MMIOBase == NULL)
 		return FALSE;
 	}
-    
-	if (cPtr->Bus == ChipsPCI)
-	    cPtr->FbBase = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_FRAMEBUFFER,
-		  cPtr->PciTag, (unsigned long)cPtr->FbAddress,
-		  cPtr->FbMapSize);
-	else
-	    cPtr->FbBase = xf86MapVidMem(pScrn->scrnIndex, VIDMEM_FRAMEBUFFER,
-		  (unsigned long)cPtr->FbAddress, cPtr->FbMapSize);
+	if (cPtr->FbMapSize) {
+	  if (cPtr->Bus == ChipsPCI)
+	      cPtr->FbBase = xf86MapPciMem(pScrn->scrnIndex,VIDMEM_FRAMEBUFFER,
+ 			          cPtr->PciTag, (unsigned long)cPtr->FbAddress,
+				  cPtr->FbMapSize);
+	  else
+	      cPtr->FbBase = xf86MapVidMem(pScrn->scrnIndex,VIDMEM_FRAMEBUFFER,
+				   (unsigned long)cPtr->FbAddress, 
+				   cPtr->FbMapSize);
 
-	if (cPtr->FbBase == NULL)
-	  return FALSE;
-	
+	  if (cPtr->FbBase == NULL)
+	      return FALSE;
+	}
 	if (cPtr->Flags & ChipsFullMMIOSupport)
 	    cPtr->MMIOBaseVGA = xf86MapPciMem(pScrn->scrnIndex,
 					      VIDMEM_MMIO,cPtr->PciTag,

@@ -269,8 +269,13 @@ void gl_reset_input( GLcontext *ctx )
 	   VERT_BEGIN_0,
 	   IM->Start, gl_lookup_enum_by_nr(ctx->Current.Primitive));
 
+#ifdef VAO
+   IM->ArrayAndFlags = ~ctx->Array.Current->Flags;
+   IM->ArrayIncr = ctx->Array.Current->Vertex.Enabled;
+#else
    IM->ArrayAndFlags = ~ctx->Array.Flags;
    IM->ArrayIncr = ctx->Array.Vertex.Enabled;
+#endif
    IM->ArrayEltFlush = !(ctx->CompileCVAFlag);
 }
 
@@ -680,7 +685,7 @@ void gl_fixup_cassette( GLcontext *ctx, struct immediate *IM )
 	 IM->NormalLengths = (GLfloat *)MALLOC(sizeof(GLfloat) * VB_SIZE);
 
       calc_normal_lengths( IM->NormalLengths + start, 
-			   (const GLfloat (*)[3])(IM->Normal + start), 
+			   (CONST GLfloat (*)[3])(IM->Normal + start), 
 			   IM->Flag + start, 
 			   IM->Count - start);
       
@@ -757,7 +762,7 @@ static void fixup_primitives( struct vertex_buffer *VB, struct immediate *IM )
    if (err) {
       /* Occurred somewhere inside the vb.  Don't know/care where/why.
        */
-      gl_error( ctx, GL_INVALID_OPERATION, "begin/end");
+      gl_error( ctx, GL_INVALID_OPERATION, "glBegin/glEnd");
    }
 
    interesting = transition | VERT_END_VB;

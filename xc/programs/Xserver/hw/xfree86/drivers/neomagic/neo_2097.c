@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_2097.c,v 1.2 1999/06/27 14:08:08 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_2097.c,v 1.7 2000/10/06 12:31:02 eich Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -66,16 +66,17 @@ static void Neo2097SetupForSolidFillRect(ScrnInfoPtr pScrn, int color, int rop,
 				  unsigned int planemask);
 static void Neo2097SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y,
 					   int w, int h);
-#ifdef colorexpandfill
-static void Neo2097SetupForCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+static void Neo2097SetupScanlineForCPUToScreenColorExpandFill(
+                                                      ScrnInfoPtr pScrn,
 						      int fg, int bg,
 						      int rop,
 						unsigned int planemask);
-static void Neo2097SubsequentCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+static void Neo2097SubsequentScanlineCPUToScreenColorExpandFill(
+                                                        ScrnInfoPtr pScrn,
 							int x, int y,
 							int w, int h,
 							int skipleft);
-#endif
+static void Neo2097SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno);
 static void Neo2097SetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
 					      int patternx,
 					      int patterny,
@@ -86,6 +87,12 @@ static void Neo2097SubsequentMono8x8PatternFill(ScrnInfoPtr pScrn,
 						int patterny, 
 						int x, int y,
 						int w, int h);
+static void Neo2097SetupForScanlineImageWrite(ScrnInfoPtr pScrn, int rop,
+                                unsigned int planemask,
+                                int transparency_color, int bpp, int depth);
+static void Neo2097SubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
+                                int x, int y, int w, int h, int skipleft);
+static void Neo2097SubsequentImageWriteScanline(ScrnInfoPtr pScrn, int num);
 
 
 
@@ -116,6 +123,7 @@ Neo2097AccelInit(ScreenPtr pScreen)
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     NEOPtr nPtr = NEOPTR(pScrn);
     NEOACLPtr nAcl = NEOACLPTR(pScrn);
+    int lines;
     BoxRec AvailFBArea;
 
     nPtr->AccelInfoRec = infoPtr = XAACreateInfoRec();
@@ -124,11 +132,11 @@ Neo2097AccelInit(ScreenPtr pScreen)
     /*
      * Set up the main acceleration flags.
      */
-    infoPtr->Flags |= LINEAR_FRAMEBUFFER | OFFSCREEN_PIXMAPS;
-    if(nAcl->cacheEnd > nAcl->cacheStart) infoPtr->Flags = PIXMAP_CACHE;
-#if 0
-    infoPtr->PixmapCacheFlags |= DO_NOT_BLIT_STIPPLES;
-#endif
+    infoPtr->Flags = LINEAR_FRAMEBUFFER | OFFSCREEN_PIXMAPS;
+    if(nAcl->cacheEnd > nAcl->cacheStart) infoPtr->Flags |= PIXMAP_CACHE;
+
+    infoPtr->PixmapCacheFlags = DO_NOT_BLIT_STIPPLES;
+
     /* sync */
     infoPtr->Sync = Neo2097Sync;
 
@@ -146,36 +154,57 @@ Neo2097AccelInit(ScreenPtr pScreen)
     infoPtr->SubsequentSolidFillRect = 
 	Neo2097SubsequentSolidFillRect;
 
-#ifdef colorexpandfill 
-      /* We need byte scanline padding before we can use this
-       * or does anyone know how to switch the chip to dword
-       * padding? if we could do right edge clipping this would
-       * help also. Left edge clipping cannot be used since it
-       * allows only clipping of up to 8 pixels :-((
-       */ /*§§§*/
-
     /* cpu to screen color expansion */
-    infoPtr->CPUToScreenColorExpandFillFlags = ( NO_PLANEMASK |
-						 CPU_TRANSFER_PAD_DWORD |
-						 BIT_ORDER_IN_BYTE_MSBFIRST );
-    infoPtr->ColorExpandBase = 
-	(unsigned char *)(nPtr->NeoMMIOBase + 0x100000);
-    infoPtr->ColorExpandRange = 0x100000;
-
-    infoPtr->SetupForCPUToScreenColorExpandFill = 
-	Neo2097SetupForCPUToScreenColorExpandFill;
-    infoPtr->SubsequentCPUToScreenColorExpandFill = 
-	Neo2097SubsequentCPUToScreenColorExpandFill;
+    /*
+     * We do CPUToScreenColorExpand (ab)using the Scanline functions:
+     * the neo chipsets need byte padding however we can only do dword
+     * padding. Fortunately the graphics engine doesn't choke if we
+     * transfer up to 3 bytes more than it wants.
+     */
+    infoPtr->ScanlineColorExpandBuffers =
+	(unsigned char **)xnfalloc(sizeof(char*));
+    infoPtr->ScanlineColorExpandBuffers[0] = (unsigned char *)(nPtr->NeoMMIOBase + 0x100000);
+    infoPtr->NumScanlineColorExpandBuffers = 1;
+    infoPtr->ScanlineCPUToScreenColorExpandFillFlags = ( NO_PLANEMASK |
+#ifdef NEO_DO_CLIPPING
+							 LEFT_EDGE_CLIPPING |
 #endif
+							 CPU_TRANSFER_PAD_DWORD |
+						 BIT_ORDER_IN_BYTE_MSBFIRST );
+    infoPtr->SetupForScanlineCPUToScreenColorExpandFill = 
+	Neo2097SetupScanlineForCPUToScreenColorExpandFill;
+    infoPtr->SubsequentScanlineCPUToScreenColorExpandFill = 
+	Neo2097SubsequentScanlineCPUToScreenColorExpandFill;
+    infoPtr->SubsequentColorExpandScanline =
+	Neo2097SubsequentColorExpandScanline;
+
+#if 0
     /* 8x8 pattern fills */
     infoPtr->Mono8x8PatternFillFlags = NO_PLANEMASK
 	| HARDWARE_PATTERN_PROGRAMMED_ORIGIN
-	|BIT_ORDER_IN_BYTE_MSBFIRST;
+	| BIT_ORDER_IN_BYTE_MSBFIRST;
     
     infoPtr->SetupForMono8x8PatternFill = 
 	Neo2097SetupForMono8x8PatternFill;
     infoPtr->SubsequentMono8x8PatternFillRect = 
 	Neo2097SubsequentMono8x8PatternFill;
+#endif
+
+    /* image writes */
+    infoPtr->ScanlineImageWriteFlags =  CPU_TRANSFER_PAD_DWORD |
+                                        SCANLINE_PAD_DWORD |
+					NO_TRANSPARENCY |
+					NO_PLANEMASK;
+
+    infoPtr->SetupForScanlineImageWrite = 
+                Neo2097SetupForScanlineImageWrite;
+    infoPtr->SubsequentScanlineImageWriteRect = 
+                Neo2097SubsequentScanlineImageWriteRect;
+    infoPtr->SubsequentImageWriteScanline = 
+                Neo2097SubsequentImageWriteScanline;
+    infoPtr->NumScanlineImageWriteBuffers = 1;  
+    infoPtr->ScanlineImageWriteBuffers = infoPtr->ScanlineColorExpandBuffers;
+
 
     /*
      * Setup some global variables
@@ -213,15 +242,21 @@ Neo2097AccelInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
+    lines =  nAcl->cacheEnd /
+      (pScrn->displayWidth * (pScrn->bitsPerPixel >> 3));
+    if(lines > 1024) lines = 1024;
+
     AvailFBArea.x1 = 0;
     AvailFBArea.y1 = 0;
     AvailFBArea.x2 = pScrn->displayWidth;
-    AvailFBArea.y2 = nAcl->cacheEnd /
-      (pScrn->displayWidth * (pScrn->bitsPerPixel >> 3));
+    AvailFBArea.y2 = lines;
     xf86InitFBManager(pScreen, &AvailFBArea); 
 
-    return(XAAInit(pScreen, infoPtr));
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+               "Using %i scanlines of offscreen memory for pixmap caching\n",
+	        lines - pScrn->virtualY);
 
+    return(XAAInit(pScreen, infoPtr));
 }
 
 static void
@@ -238,17 +273,12 @@ Neo2097SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir,
 				  unsigned int planemask,
 				  int trans_color)
 {
-    NEOPtr nPtr = NEOPTR(pScrn);
     NEOACLPtr nAcl = NEOACLPTR(pScrn);
 
     nAcl->tmpBltCntlFlags = (nAcl->BltCntlFlags  |
 			     NEO_BC3_SKIP_MAPPING |
 			     NEO_BC3_DST_XY_ADDR  |
 			     NEO_BC3_SRC_XY_ADDR  | neo2097Rop[rop]);
-
-    /* set blt control */
-    WAIT_ENGINE_IDLE();
-    OUTREG(NEOREG_BLTCNTL, nAcl->BltCntlFlags);
 }
 
 static void
@@ -312,12 +342,11 @@ Neo2097SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, int w, int h)
     OUTREG(NEOREG_XYEXT, (h<<16) | (w & 0xffff));
 }
 
-
-#ifdef colorexpandfill
 static void
-Neo2097SetupForCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int fg, int bg,
-				      int rop,
-				      unsigned int planemask)
+Neo2097SetupScanlineForCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+						  int fg, int bg,
+						  int rop,
+						  unsigned int planemask)
 {
     NEOPtr nPtr = NEOPTR(pScrn);
     NEOACLPtr nAcl = NEOACLPTR(pScrn);
@@ -325,44 +354,101 @@ Neo2097SetupForCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int fg, int bg,
     if (bg == -1) {
 	/* transparent setup */
 	WAIT_ENGINE_IDLE();
+#ifdef NEO_DO_CLIPPING
 	OUTREG(NEOREG_BLTCNTL, nAcl->BltCntlFlags  |
 			       NEO_BC0_SYS_TO_VID   |
 			       NEO_BC0_SRC_MONO     |
 			       NEO_BC0_SRC_TRANS    |
 			       NEO_BC3_SKIP_MAPPING |
-			       NEO_BC3_DST_XY_ADDR  | neo2097Rop[rop]);
+	                       NEO_BC3_CLIP_ON      |
+	                       NEO_BC3_DST_XY_ADDR  | neo2097Rop[rop]);
+#else
+	OUTREG(NEOREG_BLTCNTL, nAcl->BltCntlFlags  |
+			       NEO_BC0_SYS_TO_VID   |
+			       NEO_BC0_SRC_MONO     |
+			       NEO_BC0_SRC_TRANS    |
+			       NEO_BC3_SKIP_MAPPING |
+	                       NEO_BC3_DST_XY_ADDR  | neo2097Rop[rop]);
+#endif
 
 	OUTREG(NEOREG_FGCOLOR, fg |= (fg << nAcl->ColorShiftAmt));
     }
     else {
 	/* opaque setup */
 	WAIT_ENGINE_IDLE();
+#ifdef NEO_DO_CLIPPING
+	OUTREG(NEOREG_BLTCNTL, nAcl->BltCntlFlags  |
+			       NEO_BC0_SYS_TO_VID   |
+			       NEO_BC0_SRC_MONO     |
+			       NEO_BC3_SKIP_MAPPING |
+	                       NEO_BC3_CLIP_ON      |
+			       NEO_BC3_DST_XY_ADDR  | neo2097Rop[rop]);
+#else
 	OUTREG(NEOREG_BLTCNTL, nAcl->BltCntlFlags  |
 			       NEO_BC0_SYS_TO_VID   |
 			       NEO_BC0_SRC_MONO     |
 			       NEO_BC3_SKIP_MAPPING |
 			       NEO_BC3_DST_XY_ADDR  | neo2097Rop[rop]);
+#endif
 
 	OUTREG(NEOREG_FGCOLOR, fg |= (fg << nAcl->ColorShiftAmt));
 	OUTREG(NEOREG_BGCOLOR, bg |= (bg << nAcl->ColorShiftAmt));
     }
 }
-#endif
-#ifdef colorexpandfill
+
 static void
-Neo2097SubsequentCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+Neo2097SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 					int x, int y,
 					int w, int h,
 					int skipleft)
 {
     NEOPtr nPtr = NEOPTR(pScrn);
+    NEOACLPtr nAcl = NEOACLPTR(pScrn);
 
+#ifdef NEO_DO_CLIPPING
+    w = (w + 31) & ~31;
+#else
+    nAcl->CPUToScreenColorExpandFill_x = x;
+    nAcl->CPUToScreenColorExpandFill_y = y;
+    nAcl->CPUToScreenColorExpandFill_w = w;
+    nAcl->CPUToScreenColorExpandFill_h = h;
+#endif
     WAIT_ENGINE_IDLE();
+#ifdef NEO_DO_CLIPPING
+    OUTREG(NEOREG_CLIPLT, (y << 16) | (x + skipleft));
+    OUTREG(NEOREG_CLIPRB, ((y + h) << 16) | (x + w));
+    WAIT_ENGINE_IDLE();
+#endif
     OUTREG(NEOREG_SRCSTARTOFF, 0);
     OUTREG(NEOREG_DSTSTARTOFF, (y<<16) | (x & 0xffff));
+#ifdef NEO_DO_CLIPPING
     OUTREG(NEOREG_XYEXT, (h<<16) | (w & 0xffff));
-}
+#else
+    OUTREG(NEOREG_XYEXT, (1<<16) | (w & 0xffff));
 #endif
+}
+
+static void
+Neo2097SubsequentColorExpandScanline(ScrnInfoPtr pScrn,	int bufno)
+{
+#ifdef NEO_DO_CLIPPING
+    /* Should I be waiting for fifo slots to prevent retries ?
+       How do I do that on this engine ? */
+#else
+    NEOPtr nPtr = NEOPTR(pScrn);
+    NEOACLPtr nAcl = NEOACLPTR(pScrn);
+
+    if (!(--nAcl->CPUToScreenColorExpandFill_h))
+	return;
+
+    WAIT_ENGINE_IDLE(); 
+    OUTREG(NEOREG_SRCSTARTOFF, 0);
+    OUTREG(NEOREG_DSTSTARTOFF, ((++nAcl->CPUToScreenColorExpandFill_y)<<16)
+	   | (nAcl->CPUToScreenColorExpandFill_x & 0xffff));
+    OUTREG(NEOREG_XYEXT, (1<<16)
+	   | (nAcl->CPUToScreenColorExpandFill_w & 0xffff));
+#endif
+}
 
 static void
 Neo2097SetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
@@ -376,33 +462,31 @@ Neo2097SetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
 
     if (bg == -1) {
 	/* transparent setup */
-	nAcl->tmpBltCntlFlags = ( nAcl->BltCntlFlags  |
+	nAcl->tmpBltCntlFlags = ( nAcl->BltCntlFlags    |
 		                   NEO_BC0_SRC_MONO     |
 		                   NEO_BC0_FILL_PAT     |
 		                   NEO_BC0_SRC_TRANS    |
 		                   NEO_BC3_SKIP_MAPPING |
+		                   NEO_BC3_SRC_XY_ADDR  |
 		                   NEO_BC3_DST_XY_ADDR  | neo2097Rop[rop]);
 
 	WAIT_ENGINE_IDLE();
 	OUTREG(NEOREG_FGCOLOR, fg |= (fg << nAcl->ColorShiftAmt));
-	OUTREG(NEOREG_SRCSTARTOFF, 
-	    (patterny*pScrn->displayWidth*pScrn->bitsPerPixel + patternx)
-              >> 3);
+	OUTREG(NEOREG_SRCSTARTOFF, (patterny << 16) | patternx);
     }
     else {
 	/* opaque setup */
-	nAcl->tmpBltCntlFlags = ( nAcl->BltCntlFlags  |
+	nAcl->tmpBltCntlFlags = ( nAcl->BltCntlFlags    |
 		                   NEO_BC0_SRC_MONO     |
 		                   NEO_BC0_FILL_PAT     |
 		                   NEO_BC3_SKIP_MAPPING |
+		                   NEO_BC3_SRC_XY_ADDR  |
 		                   NEO_BC3_DST_XY_ADDR  | neo2097Rop[rop]);
 
 	WAIT_ENGINE_IDLE();
 	OUTREG(NEOREG_FGCOLOR, fg |= (fg << nAcl->ColorShiftAmt));
 	OUTREG(NEOREG_BGCOLOR, bg |= (bg << nAcl->ColorShiftAmt));
-	OUTREG(NEOREG_SRCSTARTOFF, 
-	    (patterny*pScrn->displayWidth*pScrn->bitsPerPixel + patternx)
-              >> 3);
+	OUTREG(NEOREG_SRCSTARTOFF, (patterny << 16) | patternx);
     }
 }
 
@@ -421,10 +505,51 @@ Neo2097SubsequentMono8x8PatternFill(ScrnInfoPtr pScrn,
 
     WAIT_ENGINE_IDLE();
     OUTREG(NEOREG_BLTCNTL, nAcl->tmpBltCntlFlags | (patterny << 20));
-    OUTREG(NEOREG_SRCBITOFF, patternx);
+/*   OUTREG(NEOREG_SRCBITOFF, patternx);  Bad Register */
     OUTREG(NEOREG_DSTSTARTOFF, (y<<16) | (x & 0xffff));
     OUTREG(NEOREG_XYEXT, (h<<16) | (w & 0xffff));
 }
 
+
+static void 
+Neo2097SetupForScanlineImageWrite(        
+   ScrnInfoPtr pScrn,
+   int rop,
+   unsigned int planemask,
+   int transparency_color,
+   int bpp, int depth
+){
+    NEOACLPtr nAcl = NEOACLPTR(pScrn);
+
+    nAcl->tmpBltCntlFlags = (nAcl->BltCntlFlags   |
+			     NEO_BC0_SYS_TO_VID   |
+                             NEO_BC3_SKIP_MAPPING |
+                             NEO_BC3_DST_XY_ADDR  | neo2097Rop[rop]);
+}
+
+
+static void 
+Neo2097SubsequentScanlineImageWriteRect(
+   ScrnInfoPtr pScrn,
+   int x, int y, int w, int h,
+   int skipleft
+){
+    NEOPtr nPtr = NEOPTR(pScrn);
+    NEOACLPtr nAcl = NEOACLPTR(pScrn);
+
+    WAIT_ENGINE_IDLE();
+    OUTREG(NEOREG_BLTCNTL, nAcl->tmpBltCntlFlags);
+    OUTREG(NEOREG_SRCSTARTOFF, 0);
+    OUTREG(NEOREG_DSTSTARTOFF, (y << 16) | (x & 0xffff));
+    OUTREG(NEOREG_XYEXT, (h << 16) | w);
+}
+
+static void
+Neo2097SubsequentImageWriteScanline(
+    ScrnInfoPtr pScrn,
+    int bufno
+){
+    /* should I be checking for fifo slots here ? */
+}
 
 

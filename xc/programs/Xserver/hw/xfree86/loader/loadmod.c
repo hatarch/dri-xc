@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loadmod.c,v 1.53 2000/06/07 02:13:03 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loadmod.c,v 1.58 2000/12/13 16:52:01 tsi Exp $ */
 
 /*
  *
@@ -28,7 +28,7 @@
 #include "os.h"
 /* For stat() and related stuff */
 #define NO_OSLIB_PROTOTYPES
-#define NO_COMPILER_H
+#define NO_COMPILER_H_EXTRAS
 #include "xf86_OSlib.h"
 #if defined(SVR4)
 #include <sys/stat.h>
@@ -545,6 +545,7 @@ CheckVersion (const char *module, XF86ModuleVersionInfo *data,
 	int vercode[3];
 	char verstr[4];
 	long ver = data->xf86version;
+	int errtype = 0;
 
 	xf86Msg (X_INFO, "Module %s: vendor=\"%s\"\n",
 			data->modname ? data->modname : "UNKNOWN!",
@@ -593,17 +594,27 @@ CheckVersion (const char *module, XF86ModuleVersionInfo *data,
 			vermaj = GET_ABI_MAJOR(ver);
 			vermin = GET_ABI_MINOR(ver);
 			if (abimaj != vermaj) {
-				/* XXX This should be an error condition */
-				xf86MsgVerb(X_WARNING, 0,
+				if (LoaderOptions & LDR_OPT_ABI_MISMATCH_NONFATAL)
+					errtype = X_WARNING;
+				else
+					errtype = X_ERROR;
+				xf86MsgVerb(errtype, 0,
 					"module ABI major version (%d) doesn't"
 					" match the server's version (%d)\n",
 					abimaj, vermaj);
+				if (!(LoaderOptions & LDR_OPT_ABI_MISMATCH_NONFATAL))
+					return FALSE;
 			} else if (abimin > vermin) {
-				/* XXX This should be an error condition */
-				xf86MsgVerb(X_WARNING, 0,
+				if (LoaderOptions & LDR_OPT_ABI_MISMATCH_NONFATAL)
+					errtype = X_WARNING;
+				else
+					errtype = X_ERROR;
+				xf86MsgVerb(errtype, 0,
 					"module ABI minor version (%d) is "
 					"newer than the server's version "
 					"(%d)\n", abimin, vermin);
+				if (!(LoaderOptions & LDR_OPT_ABI_MISMATCH_NONFATAL))
+					return FALSE;
 			}
 		}
 	}
@@ -994,6 +1005,16 @@ LoadModule (const char *module, const char *path, const char **subdirlist,
 	TestFree (found);
 	TestFree (name);
 	TestFree (p);
+
+	/*
+	 * If you need to do something to keep the
+	 * instruction cache in sync with the main
+	 * memory before jumping to that code, you may
+	 * do it here.
+	 */
+#ifdef __alpha__
+	istream_mem_barrier();
+#endif
 	return ret;
 }
 
@@ -1035,6 +1056,9 @@ UnloadModuleOrDriver (ModuleDescPtr mod)
     TestFree (mod->name);
     TestFree (mod->filename);
     xfree (mod);
+#ifdef __alpha__
+	istream_mem_barrier();
+#endif
 }
 
 void

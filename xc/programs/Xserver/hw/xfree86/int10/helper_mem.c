@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_mem.c,v 1.9 2000/07/26 01:52:23 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_mem.c,v 1.14 2000/12/02 15:31:01 tsi Exp $ */
 /*
  *                   XFree86 int10 module
  *   execute BIOS int 10h calls in x86 real mode environment
@@ -59,7 +59,7 @@ dprint(unsigned long start, unsigned long size)
 void
 setup_int_vect(xf86Int10InfoPtr pInt)
 {
-    const CARD16 cs = 0xF000;
+    const CARD16 cs = (SYS_BIOS >> 4);
     const CARD16 ip = 0x0;
     int i;
     
@@ -127,11 +127,11 @@ void
 reset_int_vect(xf86Int10InfoPtr pInt)
 {
     MEM_WW(pInt,(0x10<<2),0xf065);    
-    MEM_WW(pInt,((0x10<<2)+2),0xf000);
+    MEM_WW(pInt,((0x10<<2)+2),(SYS_BIOS >> 4));
     MEM_WW(pInt,(0x42<<2),0xf065);
-    MEM_WW(pInt,((0x42<<2)+2),0xf000);
+    MEM_WW(pInt,((0x42<<2)+2),(SYS_BIOS >> 4));
     MEM_WW(pInt,(0x6D<<2),0xf065);
-    MEM_WW(pInt,((0x6D<<2)+2),0xf000);
+    MEM_WW(pInt,((0x6D<<2)+2),(SYS_BIOS >> 4));
  }
 
 void
@@ -165,26 +165,19 @@ int10skip(ScrnInfoPtr pScrn, int entityIndex)
 
 
 Bool
-int10_read_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
+int10_check_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
 {
     int size;
 
-    if (((codeSeg << 4) < V_BIOS) || ((codeSeg << 4) >= SYS_SIZE))
+    if ((codeSeg & 0x1f) ||	/* Not 512-byte aligned otherwise */
+        ((codeSeg << 4) < V_BIOS) ||
+	((codeSeg << 4) >= SYS_SIZE))
         return FALSE;
-
-    if ((codeSeg << 4) >= SYS_BIOS)
-	return TRUE;
 
     if (xf86IsPc98())
         return FALSE;
 
-    if (xf86ReadBIOS(codeSeg << 4, 0, vbiosMem, 0x10) < 0) {
-	xf86DrvMsg(scrnIndex,X_WARNING,"Cannot read V_BIOS (1)\n");
-	return FALSE;
-    }
-    
-    if ((*vbiosMem != 0x55) || (*(vbiosMem+1) != 0xAA) || !*(vbiosMem+2) ||
-	  (*(vbiosMem+2) > 0x80U))
+    if ((*vbiosMem != 0x55) || (*(vbiosMem+1) != 0xAA) || !*(vbiosMem+2))
 	return FALSE;
 
     size = *(vbiosMem + 2) * 512;
@@ -192,14 +185,8 @@ int10_read_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
     if ((size + (codeSeg << 4)) > SYS_SIZE)
 	return FALSE;
 
-    /* We might already have the tail end */
-    if ((size + (codeSeg << 4)) > SYS_BIOS)
-	size = SYS_BIOS - (codeSeg << 4);
-
-    if (xf86ReadBIOS(codeSeg << 4,0,vbiosMem, size) < 0) {
-	xf86DrvMsg(scrnIndex,X_ERROR,"Cannot read V_BIOS (2)\n");
-	return FALSE;
-    }
+    if (bios_checksum(vbiosMem, size))
+	xf86DrvMsg(scrnIndex, X_WARNING, "Bad V_BIOS checksum\n");
 
     return TRUE;
 }

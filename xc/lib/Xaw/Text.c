@@ -70,7 +70,7 @@ SOFTWARE.
  * XFree86 Project.
  */
 
-/* $XFree86: xc/lib/Xaw/Text.c,v 3.35 2000/06/13 23:15:48 dawes Exp $ */
+/* $XFree86: xc/lib/Xaw/Text.c,v 3.40 2000/12/07 20:26:12 dawes Exp $ */
 
 #include <stdio.h>
 #include <X11/IntrinsicP.h>
@@ -1729,10 +1729,10 @@ static void
 HScroll(Widget w, XtPointer closure, XtPointer callData)
 {
     TextWidget ctx = (TextWidget)closure;
-    int pixels = (int)callData;
+    long pixels = (long)callData;
 
     if (pixels > 0) {
-	int max;
+	long max;
 
 	max = (int)GetWidestLine(ctx) + ctx->text.left_margin -
 	      ctx->text.r_margin.left;
@@ -1753,7 +1753,7 @@ HJump(Widget w, XtPointer closure, XtPointer callData)
 {
     TextWidget ctx = (TextWidget)closure;
     float percent = *(float *)callData;
-    int pixels;
+    long pixels;
 
     pixels = ctx->text.left_margin -
 	     (ctx->text.r_margin.left - (int)(percent * GetWidestLine(ctx)));
@@ -1821,12 +1821,12 @@ static void
 VScroll(Widget w, XtPointer closure, XtPointer callData)
 {
     TextWidget ctx = (TextWidget)closure;
-    int height, lines = (int)callData;
+    long height, lines = (long)callData;
 
-    height = (int)XtHeight(ctx) - (int)VMargins(ctx);
+    height = XtHeight(ctx) - VMargins(ctx);
     if (height < 1)
 	height = 1;
-    lines = (int)(lines * (int)ctx->text.lt.lines) / height;
+    lines = (lines * ctx->text.lt.lines) / height;
     _XawTextPrepareToUpdate(ctx);
     XawTextScroll(ctx, lines, 0);
     _XawTextExecuteUpdate(ctx);
@@ -1958,26 +1958,25 @@ TextConvertSelection(Widget w, Atom *selection, Atom *target, Atom *type,
 	if (SrcCvtSel(src, selection, target, type, value, length, format))
 	    return (True);
 
+	XtSetArg(args[0], XtNeditType, &edit_mode);
+	XtGetValues(src, args, ONE);
+
 	XmuConvertStandardSelection(w, ctx->text.time, selection,
 				    target, type, (XPointer*)&std_targets,
 				    &std_length, format);
 
-	*value = XtMalloc((unsigned)sizeof(Atom)*(std_length + 7));
+	*length = 7 + (edit_mode == XawtextEdit) + std_length;
+	*value = XtMalloc((unsigned)sizeof(Atom)*(*length));
 	targetP = *(Atom**)value;
-	*length = std_length + 6;
 	*targetP++ = XA_STRING;
 	*targetP++ = XA_TEXT(d);
+	*targetP++ = XA_UTF8_STRING(d);
 	*targetP++ = XA_COMPOUND_TEXT(d);
 	*targetP++ = XA_LENGTH(d);
 	*targetP++ = XA_LIST_LENGTH(d);
 	*targetP++ = XA_CHARACTER_POSITION(d);
-
-	XtSetArg(args[0], XtNeditType, &edit_mode);
-	XtGetValues(src, args, ONE);
-
 	if (edit_mode == XawtextEdit) {
 	    *targetP++ = XA_DELETE(d);
-	    (*length)++;
 	}
 	(void)memmove((char*)targetP, (char*)std_targets,
 		      sizeof(Atom) * std_length);
@@ -2000,7 +1999,9 @@ TextConvertSelection(Widget w, Atom *selection, Atom *target, Atom *type,
 	    return (False);
 	s = &salt->s;
     }
-    if (*target == XA_STRING || *target == XA_TEXT(d)
+    if (*target == XA_STRING
+	|| *target == XA_TEXT(d)
+	|| *target == XA_UTF8_STRING(d)
 	|| *target == XA_COMPOUND_TEXT(d)) {
 	if (*target == XA_TEXT(d)) {
 	    if (XawTextFormat(ctx, XawFmtWide))
@@ -2039,6 +2040,7 @@ TextConvertSelection(Widget w, Atom *selection, Atom *target, Atom *type,
 	    strcpy ((char *)*value, salt->contents);
 	    *length = salt->length;
 	}
+	/* Got *value,*length, now in COMPOUND_TEXT format. */
 	if (XawTextFormat(ctx, XawFmtWide) && *type == XA_STRING) {
 	    XTextProperty textprop;
 	    wchar_t **wlist;
@@ -2048,20 +2050,40 @@ TextConvertSelection(Widget w, Atom *selection, Atom *target, Atom *type,
 	    textprop.value = (unsigned char *)*value;
 	    textprop.nitems = strlen(*value);
 	    textprop.format = 8;
-	    if (XwcTextPropertyToTextList(d, &textprop, (wchar_t ***)&wlist,
-					  &count) < Success) {
+	    if (XwcTextPropertyToTextList(d, &textprop, &wlist, &count)
+		 < Success
+		|| count < 1) {
 		XtFree((char *)*value);
 		return (False);
 	    }
 	    XtFree((char *)*value);
-	    if (XwcTextListToTextProperty(d, (wchar_t **)wlist, 1,
-					  XStringStyle, &textprop) < Success) {
+	    if (XwcTextListToTextProperty(d, wlist, 1, XStringStyle, &textprop)
+		 < Success) {
 		XwcFreeStringList((wchar_t**) wlist);
 		return (False);
 	    }
 	    *value = (XtPointer)textprop.value;
 	    *length = textprop.nitems;
-	    XwcFreeStringList((wchar_t**)wlist);
+	    XwcFreeStringList(wlist);
+	} else if (*type == XA_UTF8_STRING(d)) {
+	    XTextProperty textprop;
+	    char **list;
+	    int count;
+
+	    textprop.encoding = XA_COMPOUND_TEXT(d);
+	    textprop.value = (unsigned char *)*value;
+	    textprop.nitems = strlen(*value);
+	    textprop.format = 8;
+	    if (Xutf8TextPropertyToTextList(d, &textprop, &list, &count)
+		 < Success
+		|| count < 1) {
+		XtFree((char *)*value);
+		return (False);
+	    }
+	    XtFree((char *)*value);
+	    *value = *list;
+	    *length = strlen(*list);
+	    XFree(list);
 	}
 	*format = 8;
 	return (True);
@@ -2723,8 +2745,6 @@ DisplayText(Widget w, XawTextPosition left, XawTextPosition right)
     TextWidget ctx = (TextWidget)w;
     int y, line;
     XawTextPosition from, to, lastPos;
-    XmuScanline *scan;
-    XmuSegment *seg;
     Bool cleol = ctx->text.clear_to_eol;
     Bool has_selection = ctx->text.s.right > ctx->text.s.left;
     XawTextPaintList *paint_list;
@@ -3026,7 +3046,8 @@ _XawTextClearAndCenterDisplay(TextWidget ctx)
 
     _XawTextShowPosition(ctx);
 
-    if (visible && left_margin == ctx->text.left_margin) {
+    if (XtIsRealized((Widget)ctx) && visible &&
+	left_margin == ctx->text.left_margin) {
 	int insert_line = LineForPosition(ctx, ctx->text.insertPos);
 	int scroll_by = insert_line - (ctx->text.lt.lines >> 1);
 	Boolean clear_to_eol = ctx->text.clear_to_eol;

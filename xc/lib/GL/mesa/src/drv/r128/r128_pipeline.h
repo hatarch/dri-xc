@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_pipeline.h,v 1.1 2000/06/17 00:03:06 martin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_pipeline.h,v 1.3 2000/12/04 19:21:46 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -28,12 +28,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _R128_PIPELINE_H_
-#define _R128_PIPELINE_H_
+#ifndef __R128_PIPELINE_H__
+#define __R128_PIPELINE_H__
+
+#ifdef GLX_DIRECT_RENDERING
 
 extern GLboolean r128DDBuildPrecalcPipeline( GLcontext *ctx );
 extern GLuint r128DDRegisterPipelineStages( struct gl_pipeline_stage *out,
@@ -43,4 +46,8 @@ extern GLuint r128DDRegisterPipelineStages( struct gl_pipeline_stage *out,
 extern void r128DDFastPathInit( void );
 extern void r128DDFastPath( struct vertex_buffer *VB );
 
-#endif /* _R128_PIPELINE_H_ */
+extern void r128DDEltPathInit( void );
+extern void r128DDEltPath( struct vertex_buffer *VB );
+
+#endif
+#endif

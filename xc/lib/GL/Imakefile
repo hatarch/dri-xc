@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.29 2000/07/02 19:23:34 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.34 2000/12/12 23:24:26 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -31,37 +31,47 @@ NormalLintTarget($(PROFSRC))
 #endif
 
 #if BuildXF86DRI && defined(i386Architecture)
-   GLAPI_OBJ = glx/glapi_x86.o
+    GLAPI_OBJ = glx/glapi_x86.o
 #endif
 
-     GLXOBJS = glx/?*.o
-    GLXUOBJS = glx/unshared/?*.o $(GLAPI_OBJ)
-    GLXDOBJS = glx/debugger/?*.o $(GLAPI_OBJ)
-    GLXPOBJS = glx/profiled/?*.o $(GLAPI_OBJ)
-    GLXDONES = glx/DONE
+      GLXOBJS = glx/?*.o
+     GLXUOBJS = glx/unshared/?*.o $(GLAPI_OBJ)
+     GLXDOBJS = glx/debugger/?*.o $(GLAPI_OBJ)
+     GLXPOBJS = glx/profiled/?*.o $(GLAPI_OBJ)
+     GLXDONES = glx/DONE
 
 #if BuildXF86DRI
-     DRIOBJS = dri/XF86dri.o dri/dri_glx.o
-    DRIUOBJS = dri/unshared/XF86dri.o dri/unshared/dri_glx.o
-    DRIDOBJS = dri/debugger/XF86dri.o dri/debugger/dri_glx.o
-    DRIPOBJS = dri/profiled/XF86dri.o dri/profiled/dri_glx.o
-    DRIDONES = dri/DONE
+      DRIOBJS = dri/XF86dri.o dri/dri_glx.o
+     DRIUOBJS = dri/unshared/XF86dri.o dri/unshared/dri_glx.o
+     DRIDOBJS = dri/debugger/XF86dri.o dri/debugger/dri_glx.o
+     DRIPOBJS = dri/profiled/XF86dri.o dri/profiled/dri_glx.o
+     DRIDONES = dri/DONE
 
-     DRMOBJS = dri/drm/?*.o
-    DRMUOBJS = dri/drm/unshared/?*.o
-    DRMDOBJS = dri/drm/debugger/?*.o
-    DRMPOBJS = dri/drm/profiled/?*.o
-    DRMDONES = dri/drm/DONE
+      DRMOBJS = dri/drm/?*.o
+     DRMUOBJS = dri/drm/unshared/?*.o
+     DRMDOBJS = dri/drm/debugger/?*.o
+     DRMPOBJS = dri/drm/profiled/?*.o
+     DRMDONES = dri/drm/DONE
 
-    MESAOBJS = mesa/src/?*.o
+     MESAOBJS = mesa/src/?*.o
 #ifdef i386Architecture
-    ASM_OBJS =  mesa/src/X86/common_x86asm.o \
-		mesa/src/X86/mmx_blend.o \
-		mesa/src/X86/vertex.o \
-		mesa/src/X86/x86a.o
-#ifdef MesaUse3DNow
-    ASM_OBJS += mesa/src/X86/3dnow_norm.o \
-		mesa/src/X86/3dnow_norm_raw.o \
+ASM_BASE_OBJS = mesa/src/X86/common_x86_asm.o \
+		mesa/src/X86/x86_cliptest.o \
+		mesa/src/X86/x86_vertex.o \
+		mesa/src/X86/x86_xform_masked2.o \
+		mesa/src/X86/x86_xform_masked3.o \
+		mesa/src/X86/x86_xform_masked4.o \
+		mesa/src/X86/x86_xform_raw2.o \
+		mesa/src/X86/x86_xform_raw3.o \
+		mesa/src/X86/x86_xform_raw4.o
+
+#if MesaUseMMX
+    MMX_OBJS =	mesa/src/X86/mmx_blend.o
+#endif
+
+#if MesaUse3DNow
+   3DNOW_OBJS = mesa/src/X86/3dnow_norm_raw.o \
+		mesa/src/X86/3dnow_vertex.o \
 		mesa/src/X86/3dnow_xform_masked1.o \
 		mesa/src/X86/3dnow_xform_masked2.o \
 		mesa/src/X86/3dnow_xform_masked3.o \
@@ -69,12 +79,11 @@ NormalLintTarget($(PROFSRC))
 		mesa/src/X86/3dnow_xform_raw1.o \
 		mesa/src/X86/3dnow_xform_raw2.o \
 		mesa/src/X86/3dnow_xform_raw3.o \
-		mesa/src/X86/3dnow_xform_raw4.o \
-		mesa/src/X86/vertex_3dnow.o
+		mesa/src/X86/3dnow_xform_raw4.o
 #endif
-#ifdef MesaUseKatmai
-    ASM_OBJS += mesa/src/X86/katmai_norm.o \
-		mesa/src/X86/katmai_norm_raw.o \
+#if MesaUseKatmai
+  KATMAI_OBJS = mesa/src/X86/katmai_norm_raw.o \
+		mesa/src/X86/katmai_vertex.o \
 		mesa/src/X86/katmai_xform_masked1.o \
 		mesa/src/X86/katmai_xform_masked2.o \
 		mesa/src/X86/katmai_xform_masked3.o \
@@ -82,9 +91,10 @@ NormalLintTarget($(PROFSRC))
 		mesa/src/X86/katmai_xform_raw1.o \
 		mesa/src/X86/katmai_xform_raw2.o \
 		mesa/src/X86/katmai_xform_raw3.o \
-		mesa/src/X86/katmai_xform_raw4.o \
-		mesa/src/X86/vertex_katmai.o
+		mesa/src/X86/katmai_xform_raw4.o
 #endif
+
+    ASM_OBJS = $(ASM_BASE_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(KATMAI_OBJS)
 
     MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
 #endif
@@ -119,13 +129,14 @@ XCOMM nothing
   GAMMAPOBJS = mesa/src/drv/gamma/profiled/?*.o
   GAMMADONES = mesa/src/drv/gamma/DONE
 
-     DRVOBJS = $(GAMMAOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+     DRVOBJS = $(GAMMAOBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
     DRVUOBJS = $(GAMMAUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
     DRVDOBJS = $(GAMMADOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
     DRVPOBJS = $(GAMMAPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(GAMMADONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/gamma
+  DRVSUBDIRS = mesa/src/drv/gamma
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src $(DRVSUBDIRS)
 
 #elif GlxBuiltInTdfx
 
@@ -135,7 +146,7 @@ XCOMM nothing
    TDFXPOBJS = mesa/src/drv/tdfx/profiled/?*.o
    TDFXDONES = mesa/src/drv/tdfx/DONE
 
-     DRVOBJS = $(TDFXOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+     DRVOBJS = $(TDFXOBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
     DRVUOBJS = $(TDFXUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
     DRVDOBJS = $(TDFXDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
     DRVPOBJS = $(TDFXPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
@@ -143,7 +154,8 @@ XCOMM nothing
 
 REQUIREDLIBS += -lglide3 -ldl
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/tdfx
+  DRVSUBDIRS = mesa/src/drv/tdfx
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src $(DRVSUBDIRS)
 
 #elif GlxBuiltInI810
 
@@ -153,13 +165,14 @@ REQUIREDLIBS += -lglide3 -ldl
    I810POBJS = mesa/src/drv/i810/profiled/?*.o
    I810DONES = mesa/src/drv/i810/DONE
 
-     DRVOBJS = $(I810OBJS) $(COMMONOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+     DRVOBJS = $(I810OBJS)  $(COMMONOBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
     DRVUOBJS = $(I810UOBJS) $(COMMONUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
     DRVDOBJS = $(I810DOBJS) $(COMMONDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
     DRVPOBJS = $(I810POBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(I810DONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/i810
+  DRVSUBDIRS = mesa/src/drv/i810
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src $(DRVSUBDIRS)
 
 #elif GlxBuiltInMga
 
@@ -169,13 +182,14 @@ REQUIREDLIBS += -lglide3 -ldl
     MGAPOBJS = mesa/src/drv/mga/profiled/?*.o
     MGADONES = mesa/src/drv/mga/DONE
 
-     DRVOBJS = $(MGAOBJS) $(COMMONOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
-    DRVUOBJS = $(MGAUOBJS) $(COMMONUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
-    DRVDOBJS = $(MGADOBJS) $(COMMONDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
-    DRVPOBJS = $(MGAPOBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
-    DRVDONES = $(MGADONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+     DRVOBJS = $(MGAOBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
+    DRVUOBJS = $(MGAUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(MGADOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(MGAPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(MGADONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/mga
+  DRVSUBDIRS = mesa/src/drv/mga
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src $(DRVSUBDIRS)
 
 #elif GlxBuiltInR128
 
@@ -185,13 +199,31 @@ REQUIREDLIBS += -lglide3 -ldl
    R128POBJS = mesa/src/drv/r128/profiled/?*.o
    R128DONES = mesa/src/drv/r128/DONE
 
-     DRVOBJS = $(R128OBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
-    DRVUOBJS = $(R128UOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
-    DRVDOBJS = $(R128DOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
-    DRVPOBJS = $(R128POBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
-    DRVDONES = $(R128DONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+     DRVOBJS = $(R128OBJS)  $(COMMONOBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
+    DRVUOBJS = $(R128UOBJS) $(COMMONUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(R128DOBJS) $(COMMONDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(R128POBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(R128DONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/r128
+  DRVSUBDIRS = mesa/src/drv/common mesa/src/drv/r128
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src $(DRVSUBDIRS)
+
+#elif GlxBuiltInRadeon
+
+    RADEONOBJS = mesa/src/drv/radeon/?*.o
+   RADEONUOBJS = mesa/src/drv/radeon/unshared/?*.o
+   RADEONDOBJS = mesa/src/drv/radeon/debugger/?*.o
+   RADEONPOBJS = mesa/src/drv/radeon/profiled/?*.o
+   RADEONDONES = mesa/src/drv/radeon/DONE
+
+     DRVOBJS = $(RADEONOBJS)  $(COMMONOBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
+    DRVUOBJS = $(RADEONUOBJS) $(COMMONUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(RADEONDOBJS) $(COMMONDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(RADEONPOBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(RADEONDONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+  DRVSUBDIRS = mesa/src/drv/common mesa/src/drv/radeon
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src $(DRVSUBDIRS)
 
 #elif GlxBuiltInFfb
 
@@ -207,7 +239,8 @@ REQUIREDLIBS += -lglide3 -ldl
     DRVPOBJS = $(FFBPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(FFBDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/ffb
+  DRVSUBDIRS = mesa/src/drv/ffb
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src $(DRVSUBDIRS)
 
 #elif GlxBuiltInSIS
 
@@ -217,13 +250,14 @@ REQUIREDLIBS += -lglide3 -ldl
     SISPOBJS = mesa/src/drv/sis/profiled/?*.o
     SISDONES = mesa/src/drv/sis/DONE
 
-     DRVOBJS = $(SISOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+     DRVOBJS = $(SISOBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
     DRVUOBJS = $(SISUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
     DRVDOBJS = $(SISDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
     DRVPOBJS = $(SISPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(SISDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/sis
+  DRVSUBDIRS = mesa/src/drv/sis
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src $(DRVSUBDIRS)
 
 #elif GlxBuiltInMesa
 
@@ -333,6 +367,7 @@ XCOMM libGL has now been made, continue with building the drivers.
     !GlxBuiltInI810 && \
     !GlxBuiltInMga && \
     !GlxBuiltInR128 && \
+    !GlxBuiltInRadeon && \
     !GlxBuiltInFfb && \
     !GlxBuiltInSIS && \
     !GlxBuiltInMesa

@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/kdrive.c,v 1.5 2000/05/24 23:57:56 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/kdrive.c,v 1.11 2000/12/08 22:59:37 keithp Exp $ */
 
 #include "kdrive.h"
 #ifdef PSEUDO8
@@ -224,14 +224,15 @@ KdDisableScreens (void)
     }
 }
 
-void
+Bool
 KdEnableScreen (ScreenPtr pScreen)
 {
     KdScreenPriv (pScreen);
 
     if (pScreenPriv->enabled)
-	return;
-    (*pScreenPriv->card->cfuncs->enable) (pScreen);
+	return TRUE;
+    if (!(*pScreenPriv->card->cfuncs->enable) (pScreen))
+	return FALSE;
     pScreenPriv->enabled = TRUE;
     pScreenPriv->card->selected = pScreenPriv->screen->mynum;
     if (!pScreenPriv->screen->softCursor)
@@ -300,68 +301,109 @@ ddxGiveUp ()
     AbortDDX ();
 }
 
+Bool	kdDumbDriver;
+Bool	kdSoftCursor;
+
+char *
+KdParseFindNext (char *cur, char *delim, char *save, char *last)
+{
+    while (*cur && !strchr (delim, *cur))
+    {
+	*save++ = *cur++;
+    }
+    *save = 0;
+    *last = *cur;
+    if (*cur)
+	cur++;
+    return cur;
+}
+
 void
 KdParseScreen (KdScreenInfo *screen,
 	       char	    *arg)
 {
     char    *bpp;
+    char    delim;
+    char    save[1024];
     int	    fb;
+    int	    i;
+    int	    pixels, mm;
     
+    screen->dumb = kdDumbDriver;
+    screen->softCursor = kdSoftCursor;
+    kdDumbDriver = FALSE;
+    kdSoftCursor = FALSE;
     screen->width = 0;
     screen->height = 0;
+    screen->width_mm = 0;
+    screen->height_mm = 0;
     screen->rate = 0;
     for (fb = 0; fb < KD_MAX_FB; fb++)
 	screen->fb[fb].depth = 0;
     if (!arg)
 	return;
+    if (strlen (arg) > sizeof (save))
+	return;
     
-    screen->width = atoi(arg);
-    arg = strchr (arg, 'x');
-    if (!arg)
-	return;
-    arg++;
-
-    screen->height = atoi(arg);
-    arg = strchr (arg, 'x');
-    if (!arg)
-	return;
-    arg++;
-
+    for (i = 0; i < 2; i++)
+    {
+	arg = KdParseFindNext (arg, "x/", save, &delim);
+	if (!save[0])
+	    return;
+	
+	pixels = atoi(save);
+	mm = 0;
+	
+	if (delim == '/')
+	{
+	    arg = KdParseFindNext (arg, "x", save, &delim);
+	    if (!save[0])
+		return;
+	    mm = atoi(save);
+	}
+	
+	if (i == 0)
+	{
+	    screen->width = pixels;
+	    screen->width_mm = mm;
+	}
+	else
+	{
+	    screen->height = pixels;
+	    screen->height_mm = mm;
+	}
+	if (delim != 'x')
+	    return;
+    }
+    
     fb = 0;
     while (fb < KD_MAX_FB)
     {
-	screen->fb[fb].depth = atoi(arg);
-    
-	bpp = strchr (arg, '/');
-	if (bpp)
+	arg = KdParseFindNext (arg, "x/,", save, &delim);
+	if (!save[0])
+	    break;
+	screen->fb[fb].depth = atoi(save);
+	if (delim == '/')
 	{
-	    bpp++;
-	    screen->fb[fb].bitsPerPixel = atoi(bpp);
-	    arg = bpp;
+	    arg = KdParseFindNext (arg, "x,", save, &delim);
+	    if (!save[0])
+		break;
+	    screen->fb[fb].bitsPerPixel = atoi (save);
 	}
 	else
 	    screen->fb[fb].bitsPerPixel = 0;
-	bpp = strchr (arg, ',');
-	if (!bpp)
+	if (delim != ',')
 	    break;
-	arg = bpp+1;
 	fb++;
     }
 
-    arg = strchr (arg, 'x');
-    if (!arg)
-	return;
-    arg++;
-
-    screen->rate = atoi(arg);
-    arg = strchr (arg, 'x');
-    if (!arg)
-	return;
-    arg++;
+    if (delim == 'x')
+    {
+	arg = KdParseFindNext (arg, "x", save, &delim);
+	if (save[0])
+	    screen->rate = atoi(save);
+    }
 }
-
-Bool	kdDumbDriver;
-Bool	kdSoftCursor;
 
 int
 KdProcessArgument (int argc, char **argv, int i)
@@ -389,10 +431,6 @@ KdProcessArgument (int argc, char **argv, int i)
 	    }
 	    screen = KdScreenInfoAdd (card);
 	    KdParseScreen (screen, argv[i+1]);
-	    screen->dumb = kdDumbDriver;
-	    screen->softCursor = kdSoftCursor;
-	    kdDumbDriver = FALSE;
-	    kdSoftCursor = FALSE;
 	}
 	else
 	    UseMsg ();
@@ -464,9 +502,9 @@ KdAllocatePrivates (ScreenPtr pScreen)
 	kdGeneration         = serverGeneration;
     }
     pScreenPriv = (KdPrivScreenPtr) xalloc(sizeof (*pScreenPriv));
-    memset (pScreenPriv, '\0', sizeof (KdPrivScreenRec));
     if (!pScreenPriv)
 	return FALSE;
+    memset (pScreenPriv, '\0', sizeof (KdPrivScreenRec));
     KdSetScreenPriv (pScreen, pScreenPriv);
     return TRUE;
 }
@@ -493,11 +531,14 @@ KdCloseScreen (int index, ScreenPtr pScreen)
      * Restore video hardware when last screen is closed
      */
     if (screen == card->screenList)
-	(*card->cfuncs->restore) (card);
-    
+    {
+	if (kdEnabled)
+	    (*card->cfuncs->restore) (card);
+    }
+	
     if (!pScreenPriv->screen->dumb)
 	(*card->cfuncs->finiAccel) (pScreen);
-    
+
     if (!pScreenPriv->screen->softCursor)
 	(*card->cfuncs->finiCursor) (pScreen);
 
@@ -611,7 +652,7 @@ KdScreenInit(int index, ScreenPtr pScreen, int argc, char **argv)
     if (!fbSetupScreen (pScreen, 
 			screen->fb[0].frameBuffer, 
 			screen->width, screen->height, 
-			screen->dpix, screen->dpiy, 
+			75, 75, 
 			screen->fb[0].pixelStride,
 			screen->fb[0].bitsPerPixel))
     {
@@ -637,13 +678,14 @@ KdScreenInit(int index, ScreenPtr pScreen, int argc, char **argv)
     pScreenPriv->BackingStoreFuncs.GetSpansPixmap = 0;
 #endif
 
+#if KD_MAX_FB > 1
     if (screen->fb[1].depth)
     {
 	if (!fbOverlayFinishScreenInit (pScreen, 
 					screen->fb[0].frameBuffer, 
 					screen->fb[1].frameBuffer, 
 					screen->width, screen->height, 
-					screen->dpix, screen->dpiy, 
+					75, 75,
 					screen->fb[0].pixelStride,
 					screen->fb[1].pixelStride,
 					screen->fb[0].bitsPerPixel,
@@ -655,11 +697,12 @@ KdScreenInit(int index, ScreenPtr pScreen, int argc, char **argv)
 	}
     }
     else
+#endif
     {
 	if (!fbFinishScreenInit (pScreen, 
 				 screen->fb[0].frameBuffer, 
-				 screen->width, screen->height, 
-				 screen->dpix, screen->dpiy, 
+				 screen->width, screen->height,
+				 75, 75,
 				 screen->fb[0].pixelStride,
 				 screen->fb[0].bitsPerPixel))
 	{
@@ -668,11 +711,25 @@ KdScreenInit(int index, ScreenPtr pScreen, int argc, char **argv)
     }
     
     /*
+     * Fix screen sizes; for some reason mi takes dpi instead of mm.
+     * Rounding errors are annoying
+     */
+    if (screen->width_mm)
+	pScreen->mmWidth = screen->width_mm;
+    if (screen->height_mm)
+	pScreen->mmHeight = screen->height_mm;
+    
+    /*
      * Plug in our own block/wakeup handlers.
      * miScreenInit installs NoopDDA in both places
      */
     pScreen->BlockHandler	= KdBlockHandler;
     pScreen->WakeupHandler	= KdWakeupHandler;
+    
+#ifdef RENDER
+    if (!fbPictureInit (pScreen, 0, 0))
+	return FALSE;
+#endif
     
     if (card->cfuncs->initScreen)
 	if (!(*card->cfuncs->initScreen) (pScreen))
@@ -686,11 +743,17 @@ KdScreenInit(int index, ScreenPtr pScreen, int argc, char **argv)
     (void) p8Init (pScreen, PSEUDO8_USE_DEFAULT);
 #endif
     
+#if 0
+    fbInitValidateTree (pScreen);
+#endif
+    
+#if 0
     pScreen->backingStoreSupport = Always;
 #ifdef FB_OLD_SCREEN
     miInitializeBackingStore (pScreen, &pScreenPriv->BackingStoreFuncs);
 #else
     miInitializeBackingStore (pScreen);
+#endif
 #endif
     /* 
      * Wrap CloseScreen, the order now is:
@@ -710,6 +773,7 @@ KdScreenInit(int index, ScreenPtr pScreen, int argc, char **argv)
 	miDCInitialize(pScreen, &kdPointerScreenFuncs);
     }
 
+    
     if (!fbCreateDefColormap (pScreen))
     {
 	return FALSE;
@@ -727,7 +791,8 @@ KdScreenInit(int index, ScreenPtr pScreen, int argc, char **argv)
     if (screen->mynum == card->selected)
     {
 	(*card->cfuncs->preserve) (card);
-	(*card->cfuncs->enable) (pScreen);
+	if (!(*card->cfuncs->enable) (pScreen))
+	    return FALSE;
 	pScreenPriv->enabled = TRUE;
 	if (!screen->softCursor)
 	    (*card->cfuncs->enableCursor) (pScreen);
@@ -750,11 +815,6 @@ KdInitScreen (ScreenInfo    *pScreenInfo,
     
     (*card->cfuncs->scrinit) (screen);
     
-    if (!screen->dpix)
-	screen->dpix = 75;
-    
-    if (!screen->dpiy)
-	screen->dpiy = 75;
     if (!card->cfuncs->initAccel)
 	screen->dumb = TRUE;
     if (!card->cfuncs->initCursor)

@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatritmp.h,v 1.5 2000/12/05 21:18:34 dawes Exp $ */
 
 static __inline void TAG(triangle)(GLcontext *ctx,
 				   GLuint e0, GLuint e1, GLuint e2,
@@ -170,7 +171,7 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    GLfloat sz = ctx->Point.Size * .5;
    int i;
    
-   for(i=first;i<=last;i++) 
+   for(i=first;i<last;i++) 
       if(VB->ClipMask[i]==0) {
 	 if (IND & (MGA_TWOSIDE_BIT|MGA_OFFSET_BIT)) {	
 	    mgaVertex tmp0 = mgaVB[i];

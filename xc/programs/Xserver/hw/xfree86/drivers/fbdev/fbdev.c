@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/fbdev/fbdev.c,v 1.23 2000/08/11 17:27:13 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/fbdev/fbdev.c,v 1.27 2000/12/06 15:35:18 eich Exp $ */
 
 /*
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
@@ -139,6 +139,7 @@ static const char *fbdevHWSymbols[] = {
 
 	"fbdevHWGetName",
 	"fbdevHWGetDepth",
+	"fbdevHWGetLineLength",
 	"fbdevHWGetVidmem",
 
 	/* colormap */
@@ -245,7 +246,7 @@ FBDevProbe(DriverPtr drv, int flags)
 {
 	int i;
 	ScrnInfoPtr pScrn;
-       	GDevPtr *devSections = NULL;
+       	GDevPtr *devSections;
 	int numDevSections;
 	int bus,device,func;
 	char *dev;
@@ -266,15 +267,23 @@ FBDevProbe(DriverPtr drv, int flags)
 	xf86LoaderReqSymLists(fbdevHWSymbols, NULL);
 	
 	for (i = 0; i < numDevSections; i++) {
+	    Bool isIsa = FALSE;
+	    Bool isPci = FALSE;
+
 	    dev = xf86FindOptionValue(devSections[i]->options,"fbdev");
 	    if (devSections[i]->busID) {
-		xf86ParsePciBusString(devSections[i]->busID,&bus,&device,&func);
-		if (!xf86CheckPciSlot(bus,device,func))
-		    continue;
+	        if (xf86ParsePciBusString(devSections[i]->busID,&bus,&device,
+					  &func)) {
+		    if (!xf86CheckPciSlot(bus,device,func))
+		        continue;
+		    isPci = TRUE;
+		} else if (xf86ParseIsaBusString(devSections[i]->busID))
+		    isIsa = TRUE;
+		  
 	    }
 	    if (fbdevHWProbe(NULL,dev,NULL)) {
 		pScrn = NULL;
-		if (devSections[i]->busID) {
+		if (isPci) {
 		    /* XXX what about when there's no busID set? */
 		    int entity;
 		    
@@ -284,11 +293,13 @@ FBDevProbe(DriverPtr drv, int flags)
 		    pScrn = xf86ConfigPciEntity(pScrn,0,entity,
 						      NULL,RES_SHARED_VGA,
 						      NULL,NULL,NULL,NULL);
+		    /* xf86DrvMsg() can't be called without setting these */
+		    pScrn->driverName    = FBDEV_DRIVER_NAME;
+		    pScrn->name          = FBDEV_NAME;
 		    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 			       "claimed PCI slot %d:%d:%d\n",bus,device,func);
 
-		} else {
-		    /* XXX This is a quick hack */
+		} else if (isIsa) {
 		    int entity;
 		    
 		    entity = xf86ClaimIsaSlot(drv, 0,
@@ -296,6 +307,14 @@ FBDevProbe(DriverPtr drv, int flags)
 		    pScrn = xf86ConfigIsaEntity(pScrn,0,entity,
 						      NULL,RES_SHARED_VGA,
 						      NULL,NULL,NULL,NULL);
+		} else {
+		   int entity;
+
+		    entity = xf86ClaimFbSlot(drv, 0,
+					      devSections[i], TRUE);
+		    pScrn = xf86ConfigFbEntity(pScrn,0,entity,
+					       NULL,NULL,NULL,NULL);
+		   
 		}
 		if (pScrn) {
 		    foundScreen = TRUE;
@@ -427,7 +446,14 @@ FBDevPreInit(ScrnInfoPtr pScrn, int flags)
 	if (NULL == pScrn->modes)
 		fbdevHWUseBuildinMode(pScrn);
 	pScrn->currentMode = pScrn->modes;
-	pScrn->displayWidth = pScrn->virtualX; /* FIXME: might be wrong */
+
+	if (fPtr->shadowFB)
+		pScrn->displayWidth = pScrn->virtualX;	/* ShadowFB handles this correctly */
+	else
+		/* FIXME: this doesn't work for all cases, e.g. when each scanline
+			has a padding which is independent from the depth (controlfb) */
+		pScrn->displayWidth = fbdevHWGetLineLength(pScrn)/(fbdevHWGetDepth(pScrn) >> 3);
+
 	xf86PrintModes(pScrn);
 
 	/* Set display resolution */
@@ -513,7 +539,7 @@ FBDevRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox)
 	unsigned char *src, *dst;
 
 	Bpp = pScrn->bitsPerPixel >> 3;
-	FBPitch = pScrn->displayWidth * Bpp;
+	FBPitch = fbdevHWGetLineLength(pScrn);
 
 	while(num--) {
 		width = (pbox->x2 - pbox->x1) * Bpp;

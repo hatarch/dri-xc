@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.c,v 1.40 2000/08/11 17:27:17 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.c,v 1.42 2000/11/14 18:20:38 dawes Exp $ */
 
 /*
  *
@@ -30,7 +30,7 @@
 #define SAVE_FONT1
 #endif
 
-#if defined(Lynx) || defined(CSRG_BASED) || defined(MACH386) || defined(linux) || defined(AMOEBA) || defined(MINIX) || defined(__QNX__) || defined(sun)
+#if defined(Lynx) || defined(CSRG_BASED) || defined(MACH386) || defined(linux) || defined(AMOEBA) || defined(MINIX) || defined(__QNX__) || defined(sun) || defined(__GNU__)
 #ifndef NEED_SAVED_CMAP
 #define NEED_SAVED_CMAP
 #endif
@@ -1697,6 +1697,9 @@ vgaHWMapMem(ScrnInfoPtr scrp)
      * XXX This is not correct but we do it
      * for now.
      */
+#ifdef DEBUG
+    ErrorF("Mapping VGAMem\n");
+#endif
     hwp->Base = xf86MapVidMem(scr_index, VIDMEM_MMIO_32BIT,
 			      hwp->MapPhys, hwp->MapSize);
     return hwp->Base != NULL;
@@ -1711,7 +1714,10 @@ vgaHWUnmapMem(ScrnInfoPtr scrp)
 
     if (hwp->Base == NULL)
 	return;
-
+    
+#ifdef DEBUG
+    ErrorF("Unmapping VGAMem\n");
+#endif
     xf86UnMapVidMem(scr_index, hwp->Base, hwp->MapSize);
     hwp->Base = NULL;
 }

@@ -1,5 +1,5 @@
 /*
- * Id: keyboard.c,v 1.2 1999/11/08 06:22:01 keithp Exp $
+ * $XFree86: xc/programs/Xserver/hw/kdrive/linux/keyboard.c,v 1.5 2000/12/08 23:04:57 keithp Exp $
  *
  * Copyright © 1999 Keith Packard
  *
@@ -26,6 +26,7 @@
 #include "kkeymap.h"
 #include <linux/keyboard.h>
 #include <linux/kd.h>
+#define XK_PUBLISHING
 #include <X11/keysym.h>
 #include <termios.h>
 
@@ -63,7 +64,7 @@ static const KeySym linux_to_x[256] = {
 	XK_p,		XK_q,		XK_r,		XK_s,
 	XK_t,		XK_u,		XK_v,		XK_w,
 	XK_x,		XK_y,		XK_z,		XK_braceleft,
-	XK_bar,		XK_braceright,	XK_asciitilde,	XK_Delete,
+	XK_bar,		XK_braceright,	XK_asciitilde,	XK_BackSpace,
 	NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
 	NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
 	NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
@@ -330,6 +331,20 @@ readKernelMapping()
 		    k[j] = XK_Shift_Lock;
 		break;
 
+#ifdef KT_X
+	    case KT_X:
+		/* depends on new keyboard symbols in file linux/keyboard.h */
+		if(kbe.kb_value == K_XMENU) k[j] = XK_Menu;
+		if(kbe.kb_value == K_XTELEPHONE) k[j] = XK_telephone;
+		break;
+#endif
+#ifdef KT_XF
+	    case KT_XF:
+		/* special linux keysyms which map directly to XF86 keysyms */
+		k[j] = (kbe.kb_value & 0xFF) + 0x1008FF00;
+		break;
+#endif
+		
 	    default:
 		break;
 	    }

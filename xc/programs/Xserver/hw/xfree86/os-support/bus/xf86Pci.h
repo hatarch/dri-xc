@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/xf86Pci.h,v 1.25 2000/08/04 16:13:40 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/xf86Pci.h,v 1.26 2000/09/19 12:46:21 eich Exp $ */
 /*
  * Copyright 1998 by Concurrent Computer Corporation
  *
@@ -180,6 +180,7 @@
 #define PCI_SUBCLASS_BRIDGE_CARDBUS	0x07
 #define PCI_SUBCLASS_BRIDGE_RACEWAY	0x08
 #define PCI_SUBCLASS_BRIDGE_MISC	0x80
+#define PCI_IF_BRIDGE_PCI_SUBTRACTIVE   0x01
 
 /* 0x07 communications controller subclasses */
 #define PCI_SUBCLASS_COMMUNICATIONS_SERIAL	0x00
@@ -643,10 +644,11 @@ PCITAG        pciTag(int busnum, int devnum, int funcnum);
 int           pciGetBaseSize(PCITAG tag, int indx, Bool destructive, Bool *min);
 CARD32        pciCheckForBrokenBase(PCITAG tag,int basereg);
 pointer       xf86MapPciMem(int ScreenNum, int Flags, PCITAG Tag,
-				unsigned long Base, unsigned long Size);
+				ADDRESS Base, unsigned long Size);
 int           xf86ReadPciBIOS(unsigned long Offset, PCITAG Tag, int basereg,
 				unsigned char *Buf, int Len);
 pciConfigPtr *xf86scanpci(int flags);
+void xf86EnableBusMaster(PCITAG pcitag);
 
 /* Old sytle PCI access functions (for compatibility) */
 #if 0

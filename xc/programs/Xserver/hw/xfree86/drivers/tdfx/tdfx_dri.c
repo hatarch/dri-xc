@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.c,v 1.10 2000/06/23 23:43:45 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.c,v 1.14 2000/12/07 20:26:23 dawes Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -26,9 +26,13 @@ static void TDFXDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 			       void *readContextStore,
 			       DRIContextType writeContextType, 
 			       void *writeContextStore);
+static Bool TDFXDRIOpenFullScreen(ScreenPtr pScreen);
+static Bool TDFXDRICloseFullScreen(ScreenPtr pScreen);
 static void TDFXDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index);
 static void TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 			       RegionPtr prgnSrc, CARD32 index);
+static void TDFXDRITransitionTo2d(ScreenPtr pScreen);
+static void TDFXDRITransitionTo3d(ScreenPtr pScreen);
 
 static Bool
 TDFXInitVisualConfigs(ScreenPtr pScreen)
@@ -307,7 +311,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo = DRICreateInfoRec();
   if (!pDRIInfo) {
     xf86DrvMsg(pScreen->myNum, X_ERROR,
-               "DRICreatInfoRect() failed, disabling DRI.\n");
+               "DRICreateInfoRect() failed, disabling DRI.\n");
     return FALSE;
   }
 
@@ -371,6 +375,10 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->SwapContext = TDFXDRISwapContext;
   pDRIInfo->InitBuffers = TDFXDRIInitBuffers;
   pDRIInfo->MoveBuffers = TDFXDRIMoveBuffers;
+  pDRIInfo->OpenFullScreen = TDFXDRIOpenFullScreen;
+  pDRIInfo->CloseFullScreen = TDFXDRICloseFullScreen;
+  pDRIInfo->TransitionTo2d = TDFXDRITransitionTo2d;
+  pDRIInfo->TransitionTo3d = TDFXDRITransitionTo3d;
   pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
 
   if (!DRIScreenInit(pScreen, pDRIInfo, &pTDFX->drmSubFD)) {
@@ -449,10 +457,6 @@ TDFXCreateContext(ScreenPtr pScreen, VisualPtr visual,
 		  drmContext hwContext, void *pVisualConfigPriv,
 		  DRIContextType contextStore)
 {
-  TDFXConfigPrivPtr pTDFXConfig = (TDFXConfigPrivPtr)pVisualConfigPriv;
-  TDFXDRIContextPtr ctx;
-
-  ctx=(TDFXDRIContextPtr)contextStore;
   return TRUE;
 }
 
@@ -460,8 +464,6 @@ static void
 TDFXDestroyContext(ScreenPtr pScreen, drmContext hwContext, 
 		   DRIContextType contextStore)
 {
-  TDFXDRIContextPtr ctx;
-  ctx=(TDFXDRIContextPtr)contextStore;
 }
 
 Bool
@@ -495,21 +497,6 @@ TDFXDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 		   DRIContextType oldContextType, void *oldContext,
 		   DRIContextType newContextType, void *newContext)
 {
-#if 0
-  ScrnInfoPtr pScrn;
-
-  pScrn = xf86Screens[pScreen->myNum];
-  if ((syncType==DRI_2D_SYNC) && (oldContextType==DRI_NO_CONTEXT) &&
-      (newContextType==DRI_2D_CONTEXT)) { /* Exiting from Block Handler */
-    TDFXCheckSync(pScrn);
-    TDFXLostContext(pScreen);
-  }
-  if ((syncType==DRI_3D_SYNC) && (oldContextType==DRI_2D_CONTEXT) &&
-      (newContextType==DRI_2D_CONTEXT)) { /* Entering from Wakeup */
-    TDFXSwapContextPrivate(pScreen);
-    TDFXNeedSync(pScrn);
-  }
-#endif
 }
 
 static void
@@ -689,4 +676,74 @@ TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
   }
 
   pTDFX->AccelInfoRec->NeedToSync = TRUE;
+}
+
+static Bool
+TDFXDRIOpenFullScreen(ScreenPtr pScreen)
+{
+  ScrnInfoPtr pScrn;
+  TDFXPtr pTDFX;
+
+  xf86DrvMsg(pScreen->myNum, X_INFO, "OpenFullScreen\n");
+#if 0
+  pScrn = xf86Screens[pScreen->myNum];
+  pTDFX=TDFXPTR(pScrn);
+  if (pTDFX->numChips>1) {
+    TDFXSetupSLI(pScrn);
+  }
+#endif
+  return TRUE;
+}
+
+static Bool
+TDFXDRICloseFullScreen(ScreenPtr pScreen)
+{
+  ScrnInfoPtr pScrn;
+
+  xf86DrvMsg(pScreen->myNum, X_INFO, "CloseFullScreen\n");
+#if 0
+  pScrn = xf86Screens[pScreen->myNum];
+  TDFXDisableSLI(pScrn);
+#endif
+  return TRUE;
+}
+
+
+static void
+TDFXDRITransitionTo2d(ScreenPtr pScreen)
+{
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  TDFXPtr pTDFX = TDFXPTR(pScrn);
+
+  xf86FreeOffscreenArea(pTDFX->reservedArea); 
+}
+
+
+static void
+TDFXDRITransitionTo3d(ScreenPtr pScreen)
+{
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  TDFXPtr pTDFX = TDFXPTR(pScrn);
+  FBAreaPtr pArea;
+
+  if(pTDFX->overlayBuffer) {
+	xf86FreeOffscreenLinear(pTDFX->overlayBuffer);
+	pTDFX->overlayBuffer = NULL;
+  }
+
+  if(pTDFX->textureBuffer) {
+	xf86FreeOffscreenArea(pTDFX->textureBuffer);
+	pTDFX->textureBuffer = NULL;
+  }
+
+  xf86PurgeUnlockedOffscreenAreas(pScreen);
+  
+  /* this is an ugly hack! isnt there a resize? */
+  pArea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
+				    pTDFX->pixmapCacheLinesMin,
+				    pScrn->displayWidth, NULL, NULL, NULL);
+  pTDFX->reservedArea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
+			pTDFX->pixmapCacheLinesMax - pTDFX->pixmapCacheLinesMin,
+			pScrn->displayWidth, NULL, NULL, NULL);
+  xf86FreeOffscreenArea(pArea);
 }

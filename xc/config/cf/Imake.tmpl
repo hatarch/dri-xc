@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.81 2000/06/25 20:17:28 dawes Exp $
+XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.87 2000/12/02 19:06:57 herrb Exp $
 XCOMM ----------------------------------------------------------------------
 
 /*
@@ -186,6 +186,18 @@ XCOMM the platform-specific parameters - edit site.def to change
 #define HasSymLinks YES
 #endif
 
+#ifndef HasPerl
+#define HasPerl			YES
+#endif
+
+#ifndef PerlCmd
+#define PerlCmd			perl
+#endif
+
+#ifndef PerlOptions
+#define PerlOptions		/**/
+#endif
+
 #ifndef BuildRman
 #define BuildRman YES
 #endif
@@ -217,6 +229,10 @@ XCOMM the platform-specific parameters - edit site.def to change
 #ifdef BootStrap
 #undef BuildHtmlManPages
 #define BuildHtmlManPages NO
+#endif
+
+#ifndef HasCookieMaker
+#define HasCookieMaker	NO
 #endif
 
 #include <Imake.rules>
@@ -335,6 +351,12 @@ XCOMM the platform-specific parameters - edit site.def to change
 #endif
 #ifndef HasFchown
 #define HasFchown		YES
+#endif
+#ifndef HasPam
+#define HasPam			NO
+#endif
+#ifndef HasPamMisc
+#define HasPamMisc		NO
 #endif
 /* byte-order defaults */
 #ifndef ByteOrder
@@ -493,6 +515,14 @@ GLIDE2INCDIR = Glide2IncDir
 #endif
 #endif
 GLIDE3INCDIR = Glide3IncDir
+#ifndef Glide3LibName
+#if HasGlide3
+#define Glide3LibName glide3
+#else
+#define Glide3LibName
+#endif
+#endif
+GLIDE3LIBNAME = Glide3LibName
 #ifndef HasTk
 #define HasTk NO
 #endif
@@ -609,12 +639,15 @@ TCLIBDIR = TclLibDir
 #define AlternateUsrLibDir YES
 #endif
 #endif
-#ifndef VarLibDir
+#ifndef VarDirectory
 #ifdef ProjectVar
-#define VarLibDir Concat(ProjectVar,/lib)
+#define VarDirectory ProjectVar
 #else
-#define VarLibDir /var/lib
+#define VarDirectory /var
 #endif
+#endif
+#ifndef VarLibDir
+#define VarLibDir $(VARDIR)/lib
 #endif
 
 /*
@@ -708,7 +741,7 @@ TCLIBDIR = TclLibDir
 
 #ifndef LogDirectory
 #if HasVarDirectory
-#define LogDirectory /var/log
+#define LogDirectory $(VARDIR)/log
 #else
 #define LogDirectory /usr/adm
 #endif
@@ -720,7 +753,7 @@ TCLIBDIR = TclLibDir
 
 #ifndef VarRunDirectory
 #if HasVarRun
-#define VarRunDirectory /var/run
+#define VarRunDirectory $(VARDIR)/run
 #endif
 #endif
 
@@ -730,7 +763,7 @@ TCLIBDIR = TclLibDir
 
 #ifndef VarDbDirectory
 #if HasVarDb
-#define VarDbDirectory /var/db
+#define VarDbDirectory $(VARDIR)/db
 #endif
 #endif
 
@@ -912,6 +945,9 @@ TCLIBDIR = TclLibDir
 #ifndef AsCmd
 #define AsCmd as
 #endif
+#ifndef AsmDefines
+#define AsmDefines /**/
+#endif
 #ifndef CompressCmd
 #define CompressCmd compress
 #endif
@@ -958,6 +994,9 @@ TCLIBDIR = TclLibDir
 #endif
 #ifndef LexLib
 #define LexLib -ll
+#endif
+#ifndef HasFlex
+#define HasFlex NO
 #endif
 #ifndef YaccCmd
 #define YaccCmd yacc
@@ -1341,6 +1380,7 @@ TCLIBDIR = TclLibDir
 
           INCROOT = IncRoot		/* base of where to put header files */
         USRLIBDIR = UsrLibDir		/* nonshared libraries */
+           VARDIR = VarDirectory	/* usually /var */
         VARLIBDIR = VarLibDir		/* xdm runtime files */
   SYSTEMUSRLIBDIR = SystemUsrLibDir	/* system's "/usr/lib" */
   SYSTEMUSRINCDIR = SystemUsrIncDir	/* system's "/usr/include" */
@@ -1413,6 +1453,8 @@ CXXEXTRA_INCLUDES = CplusplusExtraIncludes
   RANLIBINSTFLAGS = RanlibInstFlags
 #endif
                RM = RmCmd
+             PERL = PerlCmd
+         PERLOPTS = PerlOptions
         MANSUFFIX = ManSuffix		/* suffix for command man pages */
      LIBMANSUFFIX = LibManSuffix	/* suffix for library man pages */
     FILEMANSUFFIX = FileManSuffix	/* suffix for file format man pages */

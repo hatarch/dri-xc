@@ -23,6 +23,7 @@
  *
  *    Wittawat Yamwong <Wittawat.Yamwong@stud.uni-hannover.de>
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatris.c,v 1.5 2000/09/24 13:51:08 alanh Exp $ */
 
 #include <stdio.h>
 #include <math.h>
@@ -69,7 +70,6 @@ static triangle_func tri_tab[0x10];
 static quad_func     quad_tab[0x10];  
 static line_func     line_tab[0x10];  
 static points_func   points_tab[0x10];
-
 
 #define IND (0)
 #define TAG(x) x
@@ -129,7 +129,7 @@ void mgaDDTrifuncInit()
 
 
 
-#define ALL_FALLBACK (DD_MULTIDRAW | DD_SELECT | DD_FEEDBACK)
+#define ALL_FALLBACK (DD_SELECT | DD_FEEDBACK)
 #define POINT_FALLBACK (ALL_FALLBACK | DD_POINT_SMOOTH)
 #define LINE_FALLBACK (ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
 #define TRI_FALLBACK (ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_UNFILLED)
@@ -197,8 +197,3 @@ void mgaDDChooseRenderState(GLcontext *ctx)
 	}
     }
 }
-
-
-
-
-

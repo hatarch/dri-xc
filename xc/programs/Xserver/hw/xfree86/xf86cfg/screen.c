@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/screen.c,v 1.3 2000/06/13 23:15:52 dawes Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/screen.c,v 1.5 2000/12/01 18:31:07 paulo Exp $
  */
 
 #include <X11/IntrinsicP.h>
@@ -56,17 +56,11 @@ static int *mon_widths, *mon_heights;
  * Implementation
  */
 void
-CreateScreenWidget(xf86cfgScreen *screen)
+SetScreenRotate(xf86cfgScreen *screen)
 {
     static char *Rotate = "Rotate", *_CW = "CW", *_CCW = "CCW";
     int rotate = 0;
     XF86OptionPtr option, options;
-    Widget w = XtCreateWidget("screen", simpleWidgetClass,
-			      XtParent(computer.cpu), NULL, 0);
-
-    /* When this function is called, the monitor and card fields should have
-     * been already set.
-     */
 
     /* This is the only place where xf86cfg is intrusive, and deletes options
      * added by the user directly in the config file. The "Rotate" option
@@ -74,31 +68,31 @@ CreateScreenWidget(xf86cfgScreen *screen)
      */
     if (screen->monitor != NULL) {
 	options = ((XF86ConfMonitorPtr)(screen->monitor->config))->mon_option_lst;
-	if ((option = xf86FindOption(options, Rotate)) != NULL) {
+	if ((option = xf86findOption(options, Rotate)) != NULL) {
 	    if (option->opt_val != NULL)
 		rotate = strcasecmp(option->opt_val, _CW) == 0 ? CW :
 			 strcasecmp(option->opt_val, _CCW) == 0 ? CCW : 0;
-	    xf86RemoveOption(&((XF86ConfMonitorPtr)(screen->monitor->config))
+	    xf86removeOption(&((XF86ConfMonitorPtr)(screen->monitor->config))
 			     ->mon_option_lst, Rotate);
 	}
     }
     if (screen->card != NULL) {
 	options = ((XF86ConfDevicePtr)(screen->card->config))->dev_option_lst;
-	if ((option = xf86FindOption(options, Rotate)) != NULL) {
+	if ((option = xf86findOption(options, Rotate)) != NULL) {
 	    if (option->opt_val != NULL)
 		rotate += strcasecmp(option->opt_val, _CW) == 0 ? CW :
 			  strcasecmp(option->opt_val, _CCW) == 0 ? CCW : 0;
-	    xf86RemoveOption(&((XF86ConfDevicePtr)(screen->card->config))
+	    xf86removeOption(&((XF86ConfDevicePtr)(screen->card->config))
 			     ->dev_option_lst, Rotate);
 	}
     }
 
     options = screen->screen->scrn_option_lst;
-    if ((option = xf86FindOption(options, Rotate)) != NULL) {
+    if ((option = xf86findOption(options, Rotate)) != NULL) {
 	if (option->opt_val != NULL)
 	    rotate += strcasecmp(option->opt_val, _CW) == 0 ? CW :
 		      strcasecmp(option->opt_val, _CCW) == 0 ? CCW : 0;
-	xf86RemoveOption(&screen->screen->scrn_option_lst, Rotate);
+	xf86removeOption(&screen->screen->scrn_option_lst, Rotate);
     }
 
     rotate = rotate > 0 ? CW : rotate < 0 ? CCW : 0;
@@ -108,7 +102,15 @@ CreateScreenWidget(xf86cfgScreen *screen)
 			     XtNewString(Rotate),
 			     XtNewString(rotate > 0 ? _CW : _CCW));
     screen->rotate = rotate;
+}
 
+void
+CreateScreenWidget(xf86cfgScreen *screen)
+{
+    Widget w = XtCreateWidget("screen", simpleWidgetClass,
+			      XtParent(computer.cpu), NULL, 0);
+
+    SetScreenRotate(screen);
     XtRealizeWidget(w);
     screen->widget = w;
     screen->column = screen->row = -1;
@@ -195,7 +197,7 @@ AddScreen(xf86cfgDevice *mon, xf86cfgDevice *dev)
 	++nscreens;
 	XmuSnprintf(screen_name, sizeof(screen_name), "Screen%d",
 		    nscreens);
-    } while (xf86FindScreen(screen_name,
+    } while (xf86findScreen(screen_name,
 	     XF86Config->conf_screen_lst) != NULL);
 
     screen = (XF86ConfScreenPtr)XtCalloc(1, sizeof(XF86ConfScreenRec));
@@ -205,7 +207,7 @@ AddScreen(xf86cfgDevice *mon, xf86cfgDevice *dev)
     screen->scrn_monitor_str = XtNewString(((XF86ConfMonitorPtr)(mon->config))->mon_identifier);
     screen->scrn_monitor = (XF86ConfMonitorPtr)(mon->config);
     XF86Config->conf_screen_lst =
-	xf86AddScreen(XF86Config->conf_screen_lst, screen);
+	xf86addScreen(XF86Config->conf_screen_lst, screen);
 
     adj = (XF86ConfAdjacencyPtr)XtCalloc(1, sizeof(XF86ConfAdjacencyRec));
     adj->adj_screen = screen;
@@ -214,7 +216,7 @@ AddScreen(xf86cfgDevice *mon, xf86cfgDevice *dev)
 	computer.layout = XF86Config->conf_layout_lst = (XF86ConfLayoutPtr)
 	    XtCalloc(1, sizeof(XF86ConfLayoutRec));
     computer.layout->lay_adjacency_lst = (XF86ConfAdjacencyPtr)
-	addListItem((GenericListPtr)computer.layout->lay_adjacency_lst,
+	xf86addListItem((GenericListPtr)computer.layout->lay_adjacency_lst,
 		    (GenericListPtr)adj);
 
     computer.screens = (xf86cfgScreen**)
@@ -263,7 +265,7 @@ RemoveScreen(xf86cfgDevice *mon, xf86cfgDevice *dev)
 	}
     }
 
-    xf86RemoveScreen(XF86Config, screen);
+    xf86removeScreen(XF86Config, screen);
 }
 
 void
@@ -695,7 +697,7 @@ AdjustScreenUI(void)
 	    XF86ConfScreenPtr s;
 
 	    if (adj->adj_where >= CONF_ADJ_RIGHTOF < adj->adj_where <= CONF_ADJ_BELOW) {
-		s = xf86FindScreen(adj->adj_refscreen, XF86Config->conf_screen_lst);
+		s = xf86findScreen(adj->adj_refscreen, XF86Config->conf_screen_lst);
 		for (i = 0; i < computer.num_screens; i++)
 		    if (computer.screens[i]->screen == s)
 			break;
@@ -793,6 +795,9 @@ AdjustScreenUI(void)
     for (i = 0; i < computer.num_screens; i++)
 	if (computer.screens[i]->state == USED1)
 	    computer.screens[i]->state = USED;
+	else
+	    XLowerWindow(XtDisplay(computer.screens[i]->widget),
+			 XtWindow(computer.screens[i]->widget));
 
     w = work->core.width / (columns + 1) - 5;
     h = work->core.height / (rows + 1) - 5;

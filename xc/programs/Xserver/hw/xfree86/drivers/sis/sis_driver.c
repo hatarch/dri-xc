@@ -25,16 +25,10 @@
  *           Mitani Hiroshi <hmitani@drl.mei.co.jp> 
  *           David Thomas <davtom@dream.org.uk>. 
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_driver.c,v 1.49 2000/08/04 16:13:33 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_driver.c,v 1.55 2000/12/02 15:30:51 tsi Exp $ */
 
 
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
-#include "cfb24_32.h"
+#include "fb.h"
 #include "xf1bpp.h"
 #include "xf4bpp.h"
 #include "mibank.h"
@@ -67,6 +61,11 @@
 #include "globals.h"
 #define DPMS_SERVER
 #include "extensions/dpms.h"
+#endif
+
+#ifdef XvExtension
+#include "xf86xv.h"
+#include "Xv.h"
 #endif
 
 #ifdef XF86DRI
@@ -177,6 +176,8 @@ static const char *xaaSymbols[] = {
     "XAAOverlayFBfuncs",
     "XAACachePlanarMonoStipple",
     "XAAScreenIndex",
+    "XAACopyROP",
+    "XAAHelpPatternROP",
     NULL
 };
 
@@ -198,11 +199,7 @@ static const char *vgahwSymbols[] = {
 static const char *fbSymbols[] = {
     "xf1bppScreenInit",
     "xf4bppScreenInit",
-    "cfbScreenInit",
-    "cfb16ScreenInit",
-    "cfb24ScreenInit",
-    "cfb24_32ScreenInit",
-    "cfb32ScreenInit",
+    "fbScreenInit",
     NULL
 };
 
@@ -287,7 +284,7 @@ sisSetup(pointer module, pointer opts, int *errmaj, int *errmin)
     if (!setupDone) {
         setupDone = TRUE;
         xf86AddDriver(&SIS, module, 0);
-        LoaderRefSymLists(vgahwSymbols, fbSymbols, i2cSymbols,
+        LoaderRefSymLists(vgahwSymbols, fbSymbols, i2cSymbols, xaaSymbols,
 #ifdef XF86DRI
                           drmSymbols, driSymbols,
 #endif
@@ -395,8 +392,20 @@ SIS1bppColorMap(ScrnInfoPtr pScrn) {
    black. I'm sure there's a better way to do that, just lazy to
    search the docs.  */
 
-   outb(0x3C8, 0x00); outb(0x3C9, 0x00); outb(0x3C9, 0x00); outb(0x3C9, 0x00);
-   outb(0x3C8, 0x3F); outb(0x3C9, 0x3F); outb(0x3C9, 0x3F); outb(0x3C9, 0x3F);
+   SISPtr pSiS = SISPTR(pScrn);
+
+   /*outb(0x3C8, 0x00); outb(0x3C9, 0x00); outb(0x3C9, 0x00); outb(0x3C9, 0x00);
+   outb(0x3C8, 0x3F); outb(0x3C9, 0x3F); outb(0x3C9, 0x3F); outb(0x3C9, 0x3F);*/
+
+   outb(pSiS->RelIO+0x48, 0x00); 
+   outb(pSiS->RelIO+0x49, 0x00); 
+   outb(pSiS->RelIO+0x49, 0x00); 
+   outb(pSiS->RelIO+0x49, 0x00);
+   
+   outb(pSiS->RelIO+0x48, 0x3F); 
+   outb(pSiS->RelIO+0x49, 0x3F); 
+   outb(pSiS->RelIO+0x49, 0x3F); 
+   outb(pSiS->RelIO+0x49, 0x3F);
 }
 
 /* Mandatory */
@@ -469,9 +478,7 @@ SISProbe(DriverPtr drv, int flags)
                    numDevSections, drv, &usedChips);
 
     /* Free it since we don't need that list after this */
-    if (devSections)
-        xfree(devSections);
-    devSections = NULL;
+    xfree(devSections);
     if (numUsed <= 0)
         return FALSE;
 
@@ -811,11 +818,43 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
                pScrn->videoRam);
 
     pSiS->FbMapSize = pScrn->videoRam * 1024;
-
+ 
     SISVGAPreInit(pScrn);
     SISLCDPreInit(pScrn);  
     SISTVPreInit(pScrn); 
     SISCRT2PreInit(pScrn); 
+    if (pSiS->ForceCRT2Type == CRT2_DEFAULT)
+    {	if (pSiS->VBFlags & CRT2_VGA) 
+		pSiS->ForceCRT2Type = CRT2_VGA;
+	else if (pSiS->VBFlags & CRT2_LCD)
+		pSiS->ForceCRT2Type = CRT2_LCD;
+	else if (pSiS->VBFlags & CRT2_TV)
+		pSiS->ForceCRT2Type = CRT2_TV;			
+    }	
+    switch (pSiS->ForceCRT2Type)
+    {	 case CRT2_TV:
+		pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_LCD | CRT2_VGA);	
+		if (pSiS->VBFlags & (VB_301|VB_302|VB_303|VB_LVDS|VB_CHRONTEL))
+			pSiS->VBFlags = pSiS->VBFlags | CRT2_TV;	
+		else
+			pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_TV);	
+		break;
+	 case CRT2_LCD:
+		pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_TV | CRT2_VGA);	
+		if (pSiS->VBFlags & (VB_301|VB_302|VB_303|VB_LVDS|VB_CHRONTEL))
+			pSiS->VBFlags = pSiS->VBFlags | CRT2_LCD;	
+		else
+			pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_LCD);	
+		break;
+	 case CRT2_VGA:
+		pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_TV | CRT2_LCD);	
+		if (pSiS->VBFlags & (VB_301|VB_302|VB_303|VB_LVDS|VB_CHRONTEL))
+			pSiS->VBFlags = pSiS->VBFlags | CRT2_VGA;	
+		else
+			pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_VGA);	
+		break;
+     } 	
+
     SISDACPreInit(pScrn);
 
     outw(VGA_SEQ_INDEX, (unlock << 8) | 0x05);
@@ -925,25 +964,11 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
         Sym = "xf4bppScreenInit";
         break;
     case 8:
-        mod = "cfb";
-        Sym = "cfbScreenInit";
-        break;
     case 16:
-        mod = "cfb16";
-        Sym = "cfb16ScreenInit";
-        break;
     case 24:
-        if (pix24bpp == 24) {
-            mod = "cfb24";
-            Sym = "cfb24ScreenInit";
-        } else {
-            mod = "xf24_32bpp";
-            Sym = "cfb24_32ScreenInit";
-        }
-        break;
     case 32:
-        mod = "cfb32";
-        Sym = "cfb32ScreenInit";
+        mod = "fb";
+        Sym = "fbScreenInit";
         break;
     }
 
@@ -1112,7 +1137,7 @@ SISModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     pScrn->vtSema = TRUE; 
 
     if (!(*pSiS->ModeInit)(pScrn, mode))
-	return FALSE;
+        return FALSE;   
 
     PDEBUG(xf86DrvMsg(pScrn->scrnIndex, X_INFO,
                 "HDisplay: %d, VDisplay: %d  \n",
@@ -1170,8 +1195,8 @@ SISRestore(ScrnInfoPtr pScrn)
 
     vgaHWProtect(pScrn, TRUE);
 
-    (*pSiS->SiSRestore)(pScrn, sisReg);
-
+    (*pSiS->SiSRestore)(pScrn, sisReg); 
+ 
     vgaHWRestore(pScrn, vgaReg, VGA_SR_ALL);
 
     vgaHWProtect(pScrn, FALSE);
@@ -1302,29 +1327,12 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
                         pScrn->displayWidth);
         break;
     case 8:
-        ret = cfbScreenInit(pScreen, pSiS->FbBase, pScrn->virtualX,
-                        pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-                        pScrn->displayWidth);
-        break;
     case 16:
-        ret = cfb16ScreenInit(pScreen, pSiS->FbBase, pScrn->virtualX,
-                        pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-                        pScrn->displayWidth);
-        break;
     case 24:
-        if (pix24bpp == 24)
-            ret = cfb24ScreenInit(pScreen, pSiS->FbBase, pScrn->virtualX,
-                        pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-                        pScrn->displayWidth);
-        else
-            ret = cfb24_32ScreenInit(pScreen, pSiS->FbBase, pScrn->virtualX,
-                        pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-                        pScrn->displayWidth);
-        break;
     case 32:
-        ret = cfb32ScreenInit(pScreen, pSiS->FbBase, pScrn->virtualX,
+        ret = fbScreenInit(pScreen, pSiS->FbBase, pScrn->virtualX,
                         pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-                        pScrn->displayWidth);
+                        pScrn->displayWidth, pScrn->bitsPerPixel);
         break;
     default:
         xf86DrvMsg(scrnIndex, X_ERROR,
@@ -1372,6 +1380,7 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
     miInitializeBackingStore(pScreen);
     xf86SetBackingStore(pScreen);
+    xf86SetSilkenMouse(pScreen);
 
     /* Initialise cursor functions */
     miDCInitialize (pScreen, xf86GetPointerScreenFuncs());
@@ -1396,6 +1405,19 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     xf86DPMSInit(pScreen, (DPMSSetProcPtr)SISDisplayPowerManagementSet, 0);
 #endif
 
+#ifdef XvExtension
+   {
+      XF86VideoAdaptorPtr *ptr;
+      int n;
+    
+      n = xf86XVListGenericAdaptors(pScrn, &ptr);
+      if (n) {
+	 xf86XVScreenInit(pScreen, ptr, n);
+         xf86DrvMsg(pScrn->scrnIndex, X_INFO, "use generic Xv\n" );
+      }
+   }
+#endif
+
 #ifdef XF86DRI
     if (pSiS->directRenderingEnabled) {
         /* Now that mi, cfb, drm and others have done their thing, 
@@ -1411,6 +1433,8 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
         xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering disabled\n");
     }
 #endif
+
+    SISInitVideo(pScreen);
 
     pSiS->CloseScreen = pScreen->CloseScreen;
     pScreen->CloseScreen = SISCloseScreen;
@@ -1583,7 +1607,7 @@ SISLeaveVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     vgaHWPtr hwp = VGAHWPTR(pScrn);
-
+    
 #ifdef XF86DRI
   ScreenPtr pScreen;
   SISPtr pSiS;
@@ -1625,11 +1649,11 @@ SISCloseScreen(int scrnIndex, ScreenPtr pScreen)
 #endif
 
     if (pScrn->vtSema) {
-	if (pCursorInfo)
-	    pCursorInfo->HideCursor(pScrn);
-    	SISRestore(pScrn);
-    	vgaHWLock(hwp);
-    	SISUnmapMem(pScrn);
+       if (pCursorInfo)
+           pCursorInfo->HideCursor(pScrn);
+        SISRestore(pScrn); 
+        vgaHWLock(hwp);
+        SISUnmapMem(pScrn);
     }
     if(pSiS->AccelInfoPtr)
         XAADestroyInfoRec(pSiS->AccelInfoPtr);
@@ -1742,47 +1766,38 @@ SISModifyModeInfo(DisplayModePtr mode)
 void SiSPreSetMode(ScrnInfoPtr pScrn)
 {
      SISPtr pSiS = SISPTR(pScrn);
-     unsigned char  ulDispType;
-     unsigned char  ulTemp;
-     unsigned char  usTVType;
-     unsigned char  usScratchCR30, usScratchCR31, usScratchCR32;
+     unsigned char  usScratchCR30, usScratchCR31;
      unsigned short SR26, SR27;
      unsigned long  temp;
+     int vbflag;	
+		
+	usScratchCR30 = usScratchCR31 = 0;
+	outb(SISCR, 0x31);
+	usScratchCR31 = inb(SISCR+1) & 0x06;
+        vbflag=pSiS->VBFlags;	
+	switch (vbflag & (CRT2_TV|CRT2_LCD|CRT2_VGA))
+	{ case CRT2_TV:
+		if (vbflag & TV_HIVISION) usScratchCR30 |= 0x80;	
+		else if (vbflag & TV_PAL) usScratchCR31 |= 0x01;
 
-     ulDispType = 0;                   /* Default connect CRT */
-     ulTemp = GetReg1(SISCR, 0x32);
-     if( ulTemp & 0x10 )
-         ulDispType = MASK_DISPTYPE_CRT2;
-     if( ulTemp & 0x08 )
-         ulDispType = MASK_DISPTYPE_LCD;
-     if( ulTemp & 0x07 )
-         ulDispType = MASK_DISPTYPE_TV;
-
-     switch(ulDispType & MASK_DISPTYPE_DISP2)
-     {
-        case MASK_DISPTYPE_CRT2:
-                usScratchCR30 = 0x41;
-                usScratchCR31 = 0x40; 
-                break;
-        case MASK_DISPTYPE_LCD:
-                usScratchCR30 = 0x21;
-                usScratchCR31 = 0x40;
-                break;
-        case MASK_DISPTYPE_TV:
-                usScratchCR32 = GetReg1(SISCR, 0x32) & 0x07;
-                usScratchCR32 <<= 2;
-                usScratchCR30 = 0x01 | usScratchCR32;
-                usTVType = GetReg1(SISSR, 0x38) & 0x01;
-                if(usTVType) /* PAL */
-                     usScratchCR31 = 0x41;
-                else         /* NTSC */
-                     usScratchCR31 = 0x40;
-                break;
-        default:
-        /* disable CRT2 */
-        usScratchCR30 = 0x00;
-        usScratchCR31 = 0x60;
-     }
+		if (vbflag & TV_AVIDEO) usScratchCR30 |= 0x04;
+		else if (vbflag & TV_SVIDEO) usScratchCR30 |= 0x08;
+		else if (vbflag & TV_SCART) usScratchCR30 |= 0x10;
+		usScratchCR30 |= 0x01;
+		usScratchCR31 |= 0x40;
+		break;
+	  case CRT2_LCD:
+                usScratchCR30 |= 0x21;
+                usScratchCR31 |= 0x40;
+	        break;
+	  case CRT2_VGA:
+                usScratchCR30 |= 0x41;
+                usScratchCR31 |= 0x40; 
+		break;	
+	  default:
+        	usScratchCR30 |= 0x00;
+	        usScratchCR31 |= 0x60;
+	}
      SetReg1(SISCR, 0x30, usScratchCR30);
      SetReg1(SISCR, 0x31, usScratchCR31);
       

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/OS_Linux.c,v 3.14 2000/08/01 23:38:47 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/OS_Linux.c,v 3.16 2000/10/12 12:00:28 tsi Exp $ */
 /*
  * (c) Copyright 1993,1994 by Orest Zborowski <orestz@eskimo.com>
  *
@@ -201,7 +201,11 @@ Byte *MapMem(address, size)
 	}
 #endif
 	
-	if ((fd = open("/dev/mem", O_RDWR)) < 0)
+#if defined(__ia64__)
+	if ((fd = open("/dev/mem", O_RDWR | O_SYNC)) < 0) 
+#else
+	    if ((fd = open("/dev/mem", O_RDWR)) < 0) 
+#endif
 	{
 		fprintf(stderr, "%s: Failed to open /dev/mem\n", MyName);
 		return((Byte *)0);
@@ -341,8 +345,8 @@ int Len;
 		if (tmp != (Word)0xAA55)
 		{
 			fprintf(stderr,
-				"%s: BIOS sanity check failed, addr=%x\n",
-				MyName, (int)Base);
+				"%s: BIOS sanity check failed, addr=%lx\n",
+				MyName, (long)Base);
 			return(-1);
 		}
 	}

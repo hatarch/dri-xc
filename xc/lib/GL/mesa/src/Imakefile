@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/Imakefile,v 1.16 2000/08/01 20:28:38 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/Imakefile,v 1.21 2000/12/12 23:24:27 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -348,16 +348,23 @@ LinkSourceFile(zoom.h, $(MESASRCDIR)/src)
 #ifdef i386Architecture
      ASM_SRCS = 
      ASM_OBJS = 
-#ifdef MesaUse3DNow
-     3DNOW_DEFS = -DUSE_3DNOW_ASM
+#if MesaUseMMX
+     MMX_DEFS = -DUSE_MMX_ASM
 #endif
-#ifdef MesaUseKatmai
-     KATMAI_DEFS = -DUSE_KATMAI_ASM
+#if MesaUse3DNow
+   3DNOW_DEFS = -DUSE_3DNOW_ASM
 #endif
-     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM $(3DNOW_DEFS) $(KATMAI_DEFS)
+#if MesaUseKatmai
+  KATMAI_DEFS = -DUSE_KATMAI_ASM
+#endif
+     ASM_DEFS = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(KATMAI_DEFS)
 #endif
 
-      DEFINES = $(ALLOC_DEFINES) GlxDefines $(TDFX_DEFS) $(ASM_DEFS) $(IEEE_DEFS)
+#ifdef UseCompaqMathLibrary
+      MATHDEF = -DCCPML
+#endif
+
+      DEFINES = $(ALLOC_DEFINES) GlxDefines $(TDFX_DEFS) $(ASM_DEFS) $(MATHDEF)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) -I../include -I../../dri -I. -I../../../../include
          SRCS = $(CORE_SRCS) $(ASM_SRCS)
          OBJS = $(CORE_OBJS) $(ASM_OBJS)
@@ -370,10 +377,6 @@ LinkSourceFile(zoom.h, $(MESASRCDIR)/src)
 #endif
 
 #if GlxBuiltInMesa || GlxDriverUsesMesa || !GlxUseBuiltInDRIDriver
-  MESASUBDIRS =
-#ifdef i386Architecture
-  ASMSUBDIRS = X86
-#endif
 
 #include <Library.tmpl>
 
@@ -382,17 +385,22 @@ LibraryObjectRule()
 SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
 
+#ifdef i386Architecture
+
+#define IHaveSubdirs
+#define PassCDebugFlags
+
+SUBDIRS = X86
+
+MakeSubdirs($(SUBDIRS))
+DependSubdirs($(SUBDIRS))
+
+#endif
+
 #else
 
 AllTarget($(OBJS))
 
 #endif
 
-#define IHaveSubdirs
-#define PassCDebugFlags
-
-SUBDIRS = $(MESASUBDIRS) $(ASMSUBDIRS)
-
-MakeSubdirs($(SUBDIRS))
-DependSubdirs($(SUBDIRS))
 DependTarget()

@@ -20,6 +20,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
+/* $XFree86: xc/lib/X11/AllPlanes.c,v 1.2 2000/09/26 15:56:51 tsi Exp $ */
 
 #define NEED_REPLIES
 #include "Xlibint.h"
@@ -57,7 +58,7 @@ unsigned long *rmask, *gmask, *bmask; /* CARD32 */ /* RETURN */
 	*bmask = rep.blueMask;
 
 	/* sizeof(CARD32) = 4 */
-	_XRead32 (dpy, (char *) pixels, (long)(ncolors * 4));
+	_XRead32 (dpy, (long *) pixels, (long)(ncolors * 4));
     }
 
     UnlockDisplay(dpy);

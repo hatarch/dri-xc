@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiregs.h,v 1.11 2000/08/04 21:07:15 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiregs.h,v 1.12 2000/08/22 21:54:31 tsi Exp $ */
 /*
  * Copyright 1994 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -1475,8 +1475,8 @@
 #define CLR_CMP_FN_TRUE				0x00000001ul
 /*	?					0x00000002ul */
 /*	?					0x00000003ul */
-#define CLR_CMP_FN_EQUAL			0x00000004ul
-#define CLR_CMP_FN_NOT_EQUAL			0x00000005ul
+#define CLR_CMP_FN_NOT_EQUAL			0x00000004ul
+#define CLR_CMP_FN_EQUAL			0x00000005ul
 /*	?					0x00000006ul */
 /*	?					0x00000007ul */
 /*	?				0x00fffff8ul */

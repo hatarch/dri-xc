@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.164 2000/08/04 16:13:24 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.173 2000/12/01 00:24:33 dawes Exp $ */
 
 /*
  * Copyright 1991-1999 by The XFree86 Project, Inc.
@@ -90,9 +90,16 @@ static PixmapFormatRec formats[MAXFORMATS] = {
 	{ 8,	8,	BITMAP_SCANLINE_PAD },
 	{ 15,	16,	BITMAP_SCANLINE_PAD },
 	{ 16,	16,	BITMAP_SCANLINE_PAD },
-	{ 24,	32,	BITMAP_SCANLINE_PAD }
+	{ 24,	32,	BITMAP_SCANLINE_PAD },
+#ifdef RENDER
+	{ 32,	32,	BITMAP_SCANLINE_PAD },
+#endif
 };
+#ifdef RENDER
+static int numFormats = 7;
+#else
 static int numFormats = 6;
+#endif
 static Bool formatsDone = FALSE;
 
 InputDriverRec xf86KEYBOARD = {
@@ -726,9 +733,16 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
      */
     xf86OpenConsole();
 
+    /*
+      should we reopen it here? We need to deal with an already opened
+      device. We could leave this to the OS layer. For now we simply
+      close it here
+    */
+    if (xf86OSPMClose)
+        xf86OSPMClose();
     if ((xf86OSPMClose = xf86OSPMOpen()) != NULL)
 	xf86MsgVerb(3,X_INFO,"APM registered successfully\n");
-    
+
     /* Make sure full I/O access is enabled */
     xf86EnableIO();
   }
@@ -803,6 +817,11 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 
   for (i = 0; i < xf86NumScreens; i++) {    
    	xf86EnableAccess(xf86Screens[i]);
+	/*
+	 * Almost everything uses this default, and many of those that
+	 * don't, will wrap it.
+	 */
+	xf86Screens[i]->EnableDisableFBAccess = xf86EnableDisableFBAccess;
 	scr_index = AddScreen(xf86Screens[i]->ScreenInit, argc, argv);
       if (scr_index == i) {
 	/*
@@ -1037,7 +1056,8 @@ ddxGiveUp()
     xf86CloseConsole();
     if (xf86OSPMClose)
 	xf86OSPMClose();
-    
+    xf86OSPMClose = NULL;
+
     xf86CloseLog();
 
     /* If an unexpected signal was caught, dump a core for debugging */
@@ -1103,7 +1123,7 @@ OsVendorFatalError()
 	 "the full server output, not just the last messages.\n");
   if (xf86LogFile)
     ErrorF("This can be found in the log file \"%s\".\n", xf86LogFile);
-  ErrorF("Please reports problems to %s.\n",BUILDERADDR);
+  ErrorF("Please report problems to %s.\n",BUILDERADDR);
   ErrorF("\n");
 }
 
@@ -1227,6 +1247,13 @@ ddxProcessArgument(int argc, char **argv, int i)
   if (!strcmp(argv[i],"-bestRefresh"))
   {
     xf86BestRefresh = TRUE;
+    return 1;
+  }
+  if (!strcmp(argv[i],"-ignoreABI"))
+  {
+#ifdef XFree86LOADER
+    LoaderSetOptions(LDR_OPT_ABI_MISMATCH_NONFATAL);
+#endif
     return 1;
   }
 #ifdef DO_CHECK_BETA
@@ -1511,7 +1538,8 @@ ddxUseMsg()
   ErrorF("                       from non-local clients\n");
   ErrorF("-allowMouseOpenFail    start server even if the mouse can't be initialized\n");
 #endif
-  ErrorF("-bestRefresh           chose modes with the best refresh rate\n");
+  ErrorF("-bestRefresh           choose modes with the best refresh rate\n");
+  ErrorF("-ignoreABI             make module ABI mismatches non-fatal\n");
   ErrorF("-version               show the server version\n");
   /* OS-specific usage */
   xf86UseMsg();
@@ -1525,19 +1553,32 @@ ddxUseMsg()
 #ifndef OSVENDOR
 #define OSVENDOR ""
 #endif
+#ifndef PRE_RELEASE
+#define PRE_RELEASE (XF86_VERSION_BETA || XF86_VERSION_ALPHA)
+#endif
 
 static void
 xf86PrintBanner()
 {
-  ErrorF("\nXFree86 Version%s/ X Window System\n", XF86_VERSION);
+#if PRE_RELEASE
+  ErrorF("\n"
+    "This is a pre-release version of XFree86, and is not supported in any\n"
+    "way.  Bugs may be reported to XFree86@XFree86.Org and patches submitted\n"
+    "to fixes@XFree86.Org.  Before reporting bugs in pre-release versions,\n"
+    "please check the latest version in the XFree86 CVS repository\n"
+    "(http://www.XFree86.Org/cvs)\n");
+#endif
+  ErrorF("\nXFree86 Version%s", XF86_VERSION);
+#ifdef XF86_CUSTOM_VERSION
+  ErrorF("(%s) ", XF86_CUSTOM_VERSION);
+#endif
+  ErrorF("/ X Window System\n");
   ErrorF("(protocol Version %d, revision %d, vendor release %d)\n",
          X_PROTOCOL, X_PROTOCOL_REVISION, VENDOR_RELEASE );
   ErrorF("Release Date: %s\n", XF86_DATE);
-  ErrorF("\tIf the server is older than 6-12 months, or if your card is "
-	 "newer\n"
-	 "\tthan the above date, look for a newer version before "
-	 "reporting\n"
-	 "\tproblems.  (see http://www.XFree86.Org/FAQ)\n");
+  ErrorF("\tIf the server is older than 6-12 months, or if your card is\n"
+	 "\tnewer than the above date, look for a newer version before\n"
+	 "\treporting problems.  (See http://www.XFree86.Org/FAQ)\n");
   ErrorF("Operating System:%s%s\n", OSNAME, OSVENDOR);
 #if defined(BUILDERSTRING)
   ErrorF("%s \n",BUILDERSTRING);
@@ -1624,39 +1665,6 @@ xf86LoadModules(char **list, pointer *optlist)
 	xfree(name);
     }
     return !failed;
-}
-
-/*
- * xf86LoadOneModule loads a single module.
- */             
-pointer
-xf86LoadOneModule(char *name, pointer opt)
-{
-    int errmaj, errmin;
-    char *Name;
-    pointer mod;
-    
-    if (!name)
-	return NULL;
-    
-#ifndef NORMALISE_MODULE_NAME
-    Name = xstrdup(name);
-#else
-    /* Normalise the module name */
-    Name = xf86NormalizeName(name);
-#endif
-
-    /* Skip empty names */
-    if (Name == NULL || *Name == '\0')
-	return NULL;
-
-    if (!(mod = LoadModule(Name, NULL, NULL, NULL, opt, NULL, &errmaj, &errmin))){
-	LoaderErrorMsg(NULL, Name, errmaj, errmin);
-	xfree(Name);
-	return FALSE;
-    }
-    xfree(Name);
-    return mod;
 }
 
 #endif

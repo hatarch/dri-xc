@@ -45,7 +45,7 @@
    * Support static loading.  
 */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide_driver.c,v 1.15 2000/06/21 17:28:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide_driver.c,v 1.19 2000/12/02 15:30:38 tsi Exp $ */
 
 #include "xaa.h"
 #include "xf86Cursor.h"
@@ -374,7 +374,7 @@ GLIDEProbe(DriverPtr drv, int flags)
 {
   GrHwConfiguration hw;
   int i, sst, r;
-  GDevPtr *devList = NULL;
+  GDevPtr *devList;
   GDevPtr dev = NULL;
   int numdevList;
   Bool foundScreen = FALSE;
@@ -442,7 +442,7 @@ GLIDEProbe(DriverPtr drv, int flags)
   }
 
  cleanup:
-  if (devList) xfree(devList);
+  xfree(devList);
   return foundScreen;
 }
 	
@@ -835,7 +835,8 @@ GLIDECloseScreen(int scrnIndex, ScreenPtr pScreen)
   ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
   GLIDEPtr pGlide = GLIDEPTR(pScrn);
 
-  GLIDERestore(pScrn, TRUE);
+  if (pScrn->vtSema)
+      GLIDERestore(pScrn, TRUE);
   xfree(pGlide->ShadowPtr);
 
   pScrn->vtSema = FALSE;
@@ -1014,7 +1015,7 @@ GLIDERestore(ScrnInfoPtr pScrn, Bool Closing)
 
 
 #define GLIDE_FIND_FUNC(x) \
-  p##x = (p##x##_t)xf86LoaderCheckSymbol(#x); \
+  p##x = (p##x##_t)LoaderSymbol(#x); \
   if (!p##x) \
   { \
     xf86Msg(X_ERROR, "Could not find " #x "() in libglide2x.so.\n"); \

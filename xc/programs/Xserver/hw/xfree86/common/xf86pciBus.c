@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86pciBus.c,v 3.20 2000/08/04 16:13:26 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86pciBus.c,v 3.28 2000/12/08 20:13:35 eich Exp $ */
 
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
@@ -33,6 +33,7 @@
 #include "xf86RAC.h"
 
 /* Bus-specific globals */
+Bool pciSlotClaimed = FALSE;
 pciConfigPtr *xf86PciInfo = NULL;		/* Full PCI probe info */
 pciVideoPtr *xf86PciVideoInfo = NULL;		/* PCI probe for video hw */
 pciAccPtr * xf86PciAccInfo = NULL;              /* PCI access related */
@@ -116,6 +117,8 @@ pciVendorDeviceInfo * xf86PCIVendorInfo;
 
 static void
 getPciClassFlags(pciConfigPtr *pcrpp);
+static void
+pciConvertListToHost(int bus, int dev, int func, resPtr list);
 
 static void
 FindPCIVideoInfo(void)
@@ -227,8 +230,9 @@ FindPCIVideoInfo(void)
 			mem64 = TRUE;
 #if defined LONG64 || defined WORD64
 			  info->memBase[0] |= 
-			    (memType)PCIGETMEMORY64HIGH(pcrp->pci_base0) << 32;
+			    (memType)PCIGETMEMORY64HIGH(pcrp->pci_base1) << 32;
 #else
+			if (pcrp->pci_base1)
 			  info->memBase[0] = 0;
 #endif
 		    } 
@@ -246,13 +250,14 @@ FindPCIVideoInfo(void)
 			mem64 = TRUE;
 #if defined LONG64 || defined WORD64
 			  info->memBase[1] |= 
-			    (memType)PCIGETMEMORY64HIGH(pcrp->pci_base1) << 32;
+			    (memType)PCIGETMEMORY64HIGH(pcrp->pci_base2) << 32;
 #else
+			if (pcrp->pci_base2)
 			  info->memBase[1] = 0;
 #endif
 		    }
 		}
-	    } else if (mem64)
+	    } else
 		mem64 = FALSE;
 
 	    if (pcrp->pci_base2 && !mem64) {
@@ -265,14 +270,15 @@ FindPCIVideoInfo(void)
 		    if (PCI_MAP_IS64BITMEM(pcrp->pci_base2)) {
 			mem64 = TRUE;
 #if defined LONG64 || defined WORD64
-			info->memBase[1] |= 
-			    (memType)PCIGETMEMORY64HIGH(pcrp->pci_base1) << 32;
+			info->memBase[2] |= 
+			    (memType)PCIGETMEMORY64HIGH(pcrp->pci_base3) << 32;
 #else
-			  info->memBase[1] = 0;
+			if (pcrp->pci_base3)
+			  info->memBase[2] = 0;
 #endif
 		    }
 		}
-	    } else if (mem64)
+	    } else
 		mem64 = FALSE;
 
 	    if (pcrp->pci_base3 && !mem64) {
@@ -286,13 +292,14 @@ FindPCIVideoInfo(void)
 			mem64 = TRUE;
 #if defined LONG64 || defined WORD64
 			  info->memBase[3] |= 
-			    (memType)PCIGETMEMORY64HIGH(pcrp->pci_base3) << 32;
+			    (memType)PCIGETMEMORY64HIGH(pcrp->pci_base4) << 32;
 #else
+			if (pcrp->pci_base4)
 			  info->memBase[3] = 0;
 #endif
 		    }
 		}
-	    } else if (mem64)
+	    } else
 		mem64 = FALSE;
 
 	    if (pcrp->pci_base4 && !mem64) {
@@ -306,13 +313,14 @@ FindPCIVideoInfo(void)
 			mem64 = TRUE;
 #if defined LONG64 || defined WORD64
 			  info->memBase[4] |= 
-			    (memType)PCIGETMEMORY64HIGH(pcrp->pci_base4) << 32;
+			    (memType)PCIGETMEMORY64HIGH(pcrp->pci_base5) << 32;
 #else
+			if (pcrp->pci_base5)
 			  info->memBase[4] = 0;
 #endif
 		    }
 		}
-	    } else if (mem64)
+	    } else
 		mem64 = FALSE;
 
 	    if (pcrp->pci_base5 && !mem64) {
@@ -323,7 +331,8 @@ FindPCIVideoInfo(void)
 		    info->type[5] = pcrp->pci_base5 & PCI_MAP_MEMORY_ATTR_MASK;
 		    info->memBase[5] = (memType)PCIGETMEMORY(pcrp->pci_base5);
 		}
-	    }
+	    } else
+		mem64 = FALSE;
 	    info->listed_class = pcrp->listed_class;
 	}
 	i++;
@@ -734,11 +743,11 @@ removeOverlapsWithBridges(int busIndex, resPtr target)
     
     for (pbp=xf86PciBus; pbp; pbp = pbp->next) {
 	if (pbp->primary == busIndex) {
-	    tmp = xf86DupResList(pbp->io);
+	    tmp = xf86DupResList(pbp->preferred_io);
 	    bridgeRes = xf86JoinResLists(tmp,bridgeRes);
-	    tmp = xf86DupResList(pbp->mem);
+	    tmp = xf86DupResList(pbp->preferred_mem);
 	    bridgeRes = xf86JoinResLists(tmp,bridgeRes);
-	    tmp = xf86DupResList(pbp->pmem);
+	    tmp = xf86DupResList(pbp->preferred_pmem);
 	    bridgeRes = xf86JoinResLists(tmp,bridgeRes);
 	}
     }
@@ -992,11 +1001,14 @@ fixPciResource(int prt, memType alignment, pciVideoPtr pvp, long type)
     resRange range;
     resPtr resSize = NULL;
     resPtr w_tmp, w = NULL, w_2nd = NULL;
-    PCITAG tag = pciTag(pvp->bus,pvp->device,pvp->func);
+    PCITAG tag;
     PciBusPtr pbp = xf86PciBus, pbp1 = xf86PciBus;
+    pciConfigPtr pcp;
     resPtr tmp;
     
     if (!pvp) return FALSE;
+    tag = pciTag(pvp->bus,pvp->device,pvp->func);
+    pcp = pvp->thisCard;
 
     type &= ResAccMask;
     if (!type) type = ResShared;
@@ -1043,28 +1055,42 @@ fixPciResource(int prt, memType alignment, pciVideoPtr pvp, long type)
 #if 0 /*EE*/
 		     || (res_n == 0xff)/* bios should also be prefetchable */
 #endif
-		     ) 
-		    && pbp->pmem) {
-		    w = xf86FindIntersectOfLists(pbp->pmem,ResRange);
-		    if (pbp->mem) {
-			w_2nd = xf86FindIntersectOfLists(pbp->mem,ResRange);
-		    }
-		} else if (pbp->mem) {
-		    w = xf86FindIntersectOfLists(pbp->mem,ResRange);
-		} 
-	    } else if (pbp->io) {
+		     )) {
+		    if (pbp->preferred_pmem)
+			w = xf86FindIntersectOfLists(pbp->preferred_pmem,
+						     ResRange);
+		    else if (pbp->pmem)
+			w = xf86FindIntersectOfLists(pbp->pmem,ResRange);
+		    
+		    if (pbp->preferred_mem) 
+			w_2nd = xf86FindIntersectOfLists(pbp->preferred_mem,
+							 ResRange);
+		    else if (pbp->mem) 
+			w_2nd = xf86FindIntersectOfLists(pbp->mem,
+							 ResRange);
+		} else {
+		    if (pbp->preferred_mem)
+			w = xf86FindIntersectOfLists(pbp->preferred_mem,
+						     ResRange);
+		    else if (pbp->mem)
+			w = xf86FindIntersectOfLists(pbp->mem,ResRange);
+		}
+	    } else {
+		if (pbp->preferred_io) 
+		    w = xf86FindIntersectOfLists(pbp->preferred_io,ResRange);
+		if (pbp->io) 
 		    w = xf86FindIntersectOfLists(pbp->io,ResRange);
 	    }
 	    
 	    while (pbp1) {
 		if (pbp1->primary == pvp->bus) {
 		    if (type & ResMem) {
-			tmp = xf86DupResList(pbp1->pmem);
+			tmp = xf86DupResList(pbp1->preferred_pmem);
 			avoid = xf86JoinResLists(avoid,tmp);
-			tmp = xf86DupResList(pbp1->mem);
+			tmp = xf86DupResList(pbp1->preferred_mem);
 			avoid = xf86JoinResLists(avoid,tmp);
 		    } else {
-			tmp = xf86DupResList(pbp1->io);
+			tmp = xf86DupResList(pbp1->preferred_io);
 			avoid = xf86JoinResLists(avoid,tmp);
 		    }
 		}	
@@ -1076,8 +1102,7 @@ fixPciResource(int prt, memType alignment, pciVideoPtr pvp, long type)
     }
     
     /* convert bus based entries in avoid list to host base */
-    xf86ConvertListToHost(
-	xf86GetPciEntity(pvp->bus,pvp->device,pvp->func), avoid);
+    pciConvertListToHost(pvp->bus,pvp->device,pvp->func, avoid);
     
     if (!w)
 	w = xf86DupResList(ResRange);
@@ -1224,21 +1249,36 @@ fixPciResource(int prt, memType alignment, pciVideoPtr pvp, long type)
     while (alignment >> (*p_size))
 	(*p_size)++;
     (*p_base) = H2B(tag,range.rBegin,type);
-    
+#ifdef DEBUG
     ErrorF("New PCI res %i base: 0x%lx, size: 0x%lx, type %s\n",
-	   res_n,(*p_base),(1 << (*p_size)),type | ResMem ? "Mem" : "Io");
-
-    if (res_n != 0xff) {
-	pciWriteLong(tag,PCI_CMD_BASE_REG + res_n * sizeof(CARD32),
-		     (CARD32)(*p_base) | (CARD32)(p_type));
-#if defined LONG64 || defined WORD64
-	if (PCI_MAP_IS64BITMEM(p_type))
-	    pciWriteLong(tag,PCI_CMD_BASE_REG + (res_n + 1) * sizeof(CARD32),
-			 (CARD32)(*p_base >> 32));
+	   res_n,(*p_base),(1 << (*p_size)), (type & ResMem) ? "Mem" : "Io");
 #endif
+    if (res_n != 0xff) {
+	if (type & ResMem)
+	    pvp->memBase[prt] = range.rBegin;
+	else
+	    pvp->ioBase[prt] = range.rBegin;
+	((CARD32 *)(&(pcp->pci_base0)))[res_n] =
+	    (CARD32)(*p_base) | (CARD32)(p_type);
+	pciWriteLong(tag, PCI_CMD_BASE_REG + res_n * sizeof(CARD32),
+		     ((CARD32 *)(&(pcp->pci_base0)))[res_n]);
+	if (PCI_MAP_IS64BITMEM(p_type)) {
+#if defined LONG64 || defined WORD64
+	    ((CARD32 *)(&(pcp->pci_base0)))[res_n + 1] =
+		(CARD32)(*p_base >> 32);
+	    pciWriteLong(tag, PCI_CMD_BASE_REG + (res_n + 1) * sizeof(CARD32),
+	    		 ((CARD32 *)(&(pcp->pci_base0)))[res_n + 1]);
+#else
+	    ((CARD32 *)(&(pcp->pci_base0)))[res_n + 1] = 0;
+	    pciWriteLong(tag, PCI_CMD_BASE_REG + (res_n + 1) * sizeof(CARD32),
+			 0);
+#endif
+	}
     } else {
-	CARD32 val = pciReadLong(tag,PCI_CMD_BIOS_REG) & 0x01;
-	pciWriteLong(tag,PCI_CMD_BIOS_REG,(CARD32)(*p_base) | val);
+	pvp->biosBase = range.rBegin;
+	pcp->pci_baserom = (pciReadLong(tag,PCI_CMD_BIOS_REG) & 0x01) |
+	    (CARD32)(*p_base);
+	pciWriteLong(tag, PCI_CMD_BIOS_REG, pcp->pci_baserom);
     }
     /* @@@ fake BIOS allocated resource */
     range.type |= ResBios;
@@ -1311,7 +1351,7 @@ xf86ReallocatePciResources(int entityIndex, resPtr pRes)
  */
 
 memType
-getValidBIOSBase(PCITAG tag, int num)
+getValidBIOSBase(PCITAG tag, int *num)
 {
     pciVideoPtr pvp = NULL;
     PciBusPtr pbp, pbp1;
@@ -1319,7 +1359,6 @@ getValidBIOSBase(PCITAG tag, int num)
     resPtr tmp, avoid;
     resRange range;
     int n = 0;
-    int maxnum = 5;
     CARD32 biosSize, alignment;
 
     if (!xf86PciVideoInfo) return 0;
@@ -1339,9 +1378,15 @@ getValidBIOSBase(PCITAG tag, int num)
     pbp = pbp1 = xf86PciBus;
     while (pbp) {
 	if (pbp->secondary == pvp->bus) {
-	    tmp = xf86DupResList(pbp->pmem);
+	    if (pbp->preferred_pmem)
+	        tmp = xf86DupResList(pbp->preferred_pmem);
+	    else
+	        tmp = xf86DupResList(pbp->pmem);
 	    m = xf86JoinResLists(m,tmp);
-	    tmp = xf86DupResList(pbp->mem);
+	    if (pbp->preferred_mem)
+	        tmp = xf86DupResList(pbp->preferred_mem);
+	    else
+	        tmp = xf86DupResList(pbp->mem);
 	    m = xf86JoinResLists(m,tmp);
 	    tmp = m;
 	    while (tmp) {
@@ -1351,7 +1396,11 @@ getValidBIOSBase(PCITAG tag, int num)
 	}
 	while (pbp1) {
 	    if (pbp1->primary == pvp->bus) {
+		tmp = xf86DupResList(pbp1->preferred_pmem);
+		avoid = xf86JoinResLists(avoid,tmp);
 		tmp = xf86DupResList(pbp1->pmem);
+		avoid = xf86JoinResLists(avoid,tmp);
+		tmp = xf86DupResList(pbp1->preferred_mem);
 		avoid = xf86JoinResLists(avoid,tmp);
 		tmp = xf86DupResList(pbp1->mem);
 		avoid = xf86JoinResLists(avoid,tmp);
@@ -1360,8 +1409,7 @@ getValidBIOSBase(PCITAG tag, int num)
 	}	
 	pbp = pbp->next;
     }	
-    xf86ConvertListToHost(
-	xf86GetPciEntity(pvp->bus,pvp->device,pvp->func), avoid);
+    pciConvertListToHost(pvp->bus,pvp->device,pvp->func, avoid);
 
     if (pvp->biosBase) { /* try biosBase first */
 	P_M_RANGE(range, TAG(pvp),pvp->biosBase,biosSize,ResExcMemBlock);
@@ -1371,20 +1419,27 @@ getValidBIOSBase(PCITAG tag, int num)
 	    return pvp->biosBase;
 	}
     }
-    if (num >= 0 && num <= 5 && pvp->memBase[num]) 
-      maxnum = num;
-    else {
-      num = 0;
+
+    /* Validate alternate base, and, on failure, look for another one */
+    if ((*num < 0) || (*num > 5) ||
+	!pvp->memBase[*num] || (pvp->size[*num] < biosSize)) {
+	*num = -1;
+	for (n = 0;  n <= 5;  n++) {
+	    if (pvp->memBase[n] && (pvp->size[n] >= biosSize)) {
+		*num = n;
+		break;
+	    }
+	}
     }
-    for (; num <= maxnum; num++) {
+
+    if (*num >= 0) {
 	/* then try suggested memBase */
 	/* keep bios size ! */
-	P_M_RANGE(range,TAG(pvp),pvp->memBase[num],biosSize,ResExcMemBlock);
-	if ( pvp->size[num] >= biosSize && xf86IsSubsetOf(range,m)
-	    && ! ChkConflict(&range,avoid,SETUP)) {
+	P_M_RANGE(range,TAG(pvp),pvp->memBase[*num],biosSize,ResExcMemBlock);
+	if (xf86IsSubsetOf(range,m) && !ChkConflict(&range,avoid,SETUP)) {
 	    xf86FreeResList(avoid);
 	    xf86FreeResList(m);
-	    return pvp->memBase[num];
+	    return pvp->memBase[*num];
 	}
     }
     while (m) {
@@ -1399,6 +1454,9 @@ getValidBIOSBase(PCITAG tag, int num)
     
     xf86FreeResList(avoid);
     xf86FreeResList(m);
+    xf86MsgVerb(X_INFO,5,"GetVaildBIOSBase for %x:%x:%x: BIOSbase 0x%lx\n",
+		pvp->bus,pvp->device,pvp->func, 
+		(memType)M2B(TAG(pvp),range.rBase));
     return M2B(TAG(pvp),range.rBase);
 }
 
@@ -1428,6 +1486,69 @@ xf86PciProbe(void)
 }
 
 static void alignBridgeRanges(PciBusPtr PciBusBase, PciBusPtr primary);
+
+static void
+printBridgeInfo(PciBusPtr PciBus) 
+{
+  xf86MsgVerb(X_INFO, 3, "Bus %d: bridge is at (%d:%d:%d), "
+	      "(%d,%d,%d), BCTRL: 0x%02x (VGA_EN is %s)\n",
+	      PciBus->secondary,PciBus->brbus, PciBus->brdev,
+	      PciBus->brfunc, PciBus->primary,
+	      PciBus->secondary, PciBus->subordinate,
+	      PciBus->brcontrol,
+	      (PciBus->brcontrol & PCI_PCI_BRIDGE_VGA_EN)
+	      ? "set" : "cleared");
+  xf86MsgVerb(X_INFO, 3, "Bus %d I/O range:\n",
+	      PciBus->secondary);
+  xf86PrintResList(3, PciBus->preferred_io);
+  xf86MsgVerb(X_INFO, 3,
+	      "Bus %d non-prefetchable memory range:\n",
+	      PciBus->secondary);
+  xf86PrintResList(3, PciBus->preferred_mem);
+  xf86MsgVerb(X_INFO, 3, "Bus %d prefetchable memory range:"
+	      "\n",PciBus->secondary);
+  xf86PrintResList(3, PciBus->preferred_pmem);
+}
+
+/*
+ * This Sun PCI-->PCI bridge must be handled specially since it does
+ * not report the decoded I/O and MEM ranges in the usual way.
+ */
+#define APB_IO_ADDRESS_MAP	0xde
+#define APB_MEM_ADDRESS_MAP	0xdf
+
+static void
+get_sun_apb_ranges(PciBusPtr PciBus, pciConfigPtr pcrp)
+{
+    unsigned char iomap, memmap;
+    resRange range;
+    int i;
+
+    iomap = pciReadByte(pcrp->tag, APB_IO_ADDRESS_MAP);
+    memmap = pciReadByte(pcrp->tag, APB_MEM_ADDRESS_MAP);
+
+    /* if (pcrp->pci_command & PCI_CMD_IO_ENABLE) */ {	/* ??? */
+	for (i = 0; i < 8; i++) {
+	    if ((iomap & (1 << i)) != 0) {
+		PCI_I_RANGE(range, pcrp->tag,
+		    (i << 21), (i << 21) + ((1 << 21) - 1),
+		    ResIo | ResBlock | ResExclusive);
+		PciBus->io = xf86AddResToList(PciBus->io, &range, -1);
+	    }
+	}
+    }
+
+    /* if (pcrp->pci_command & PCI_CMD_MEM_ENABLE) */ {	/* ??? */
+	for (i = 0; i < 8; i++) {
+	    if ((memmap & (1 << i)) != 0) {
+		PCI_M_RANGE(range, pcrp->tag,
+		    (i << 29), (i << 29) + ((1 << 29) - 1),
+		    ResMem | ResBlock | ResExclusive);
+		PciBus->mem = xf86AddResToList(PciBus->mem, &range, -1);
+	    }
+	}
+    }
+}
 
 PciBusPtr
 xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
@@ -1470,8 +1591,16 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 		PciBus->brdev = pcrp->devnum;
 		PciBus->brfunc = pcrp->funcnum;
 		PciBus->subclass = sub_class;
+		PciBus->interface = pcrp->pci_prog_if;
 		PciBus->brcontrol = pcrp->pci_bridge_control;
-		if (pcrp->pci_command & PCI_CMD_IO_ENABLE) {
+		if (pcrp->pci_vendor == PCI_VENDOR_SUN &&
+		    pcrp->pci_device == 0x5000) {
+			get_sun_apb_ranges(PciBus, pcrp);
+			break;
+		}
+		if ((pcrp->pci_command & PCI_CMD_IO_ENABLE) &&
+		    (pcrp->pci_upper_io_base || pcrp->pci_io_base ||
+		     pcrp->pci_upper_io_limit || pcrp->pci_io_limit)) {
 		    base = (pcrp->pci_upper_io_base << 16) |
 			((pcrp->pci_io_base & 0xf0u) << 8);
 		    limit = (pcrp->pci_upper_io_limit << 16) |
@@ -1485,26 +1614,41 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 			    PCI_I_RANGE(range, pcrp->tag,
 				base, base + (CARD8)(-1),
 				ResIo | ResBlock | ResExclusive);
-			    PciBus->io = xf86AddResToList(PciBus->io,
-				&range, -1);
+			    PciBus->preferred_io = xf86AddResToList(
+				PciBus->preferred_io,&range, -1);
 			    base += 0x0400;
 			}
 		    }
 		    if (base <= limit) {
 			PCI_I_RANGE(range, pcrp->tag, base, limit,
 			    ResIo | ResBlock | ResExclusive);
-			PciBus->io = xf86AddResToList(PciBus->io, &range, -1);
+			PciBus->preferred_io = xf86AddResToList(
+			    PciBus->preferred_io, &range, -1);
 		    }
 		}
-		if  (pcrp->pci_command & PCI_CMD_MEM_ENABLE) {
+		if (pcrp->pci_command & PCI_CMD_MEM_ENABLE) {
+		  /*
+		   * The P2P spec requires these next two, but some bridges
+		   * don't comply.  Err on the side of caution, making the not
+		   * so bold assumption that no bridge would ever re-route the
+		   * bottom megabyte.
+		   */
+		  if (pcrp->pci_mem_base || pcrp->pci_mem_limit) {
                     base = pcrp->pci_mem_base & 0xfff0u;
                     limit = pcrp->pci_mem_limit & 0xfff0u;
 		    if (base <= limit) {
 			PCI_M_RANGE(range, pcrp->tag,
 				    base << 16, (limit << 16) | 0x0fffff,
 				    ResMem | ResBlock | ResExclusive);
-			PciBus->mem = xf86AddResToList(NULL, &range, -1);
+			PciBus->preferred_mem 
+			    = xf86AddResToList(NULL, &range, -1);
 		    }
+		  }
+
+		  if (pcrp->pci_prefetch_mem_base ||
+		      pcrp->pci_prefetch_mem_limit ||
+		      pcrp->pci_prefetch_upper_mem_base ||
+		      pcrp->pci_prefetch_upper_mem_limit) {
                     base = pcrp->pci_prefetch_mem_base & 0xfff0u;
                     limit = pcrp->pci_prefetch_mem_limit & 0xfff0u;
 #if defined(LONG64) || defined(WORD64)
@@ -1515,8 +1659,10 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 			PCI_M_RANGE(range, pcrp->tag,
 				    base << 16, (limit << 16) | 0xfffff,
 				    ResMem | ResBlock | ResExclusive);
-			PciBus->pmem = xf86AddResToList(NULL, &range, -1);
+			PciBus->preferred_pmem 
+			    = xf86AddResToList(NULL, &range, -1);
 		    }
+		  }
 		}
 		break;
 	    case PCI_SUBCLASS_BRIDGE_ISA:
@@ -1528,6 +1674,7 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 		PciBus->brdev = pcrp->devnum;
 		PciBus->brfunc = pcrp->funcnum;
 		PciBus->subclass = sub_class;
+		xf86MsgVerb(X_INFO,3,"PCI-to-ISA bridge:\n");
 		break;
 	    case PCI_SUBCLASS_BRIDGE_HOST:
 		*pnPciBus = PciBus = xnfcalloc(1, sizeof(PciBusRec));
@@ -1535,12 +1682,13 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 		PciBus->primary = -1;
 		PciBus->secondary = -1; /* to be set below */
 		PciBus->subclass = sub_class;
-		PciBus->io = xf86ExtractTypeFromList(
+		PciBus->preferred_io = xf86ExtractTypeFromList(
 		    xf86PciBusAccWindowsFromOS(),ResIo);
-		PciBus->mem = xf86ExtractTypeFromList(
+		PciBus->preferred_mem = xf86ExtractTypeFromList(
 		    xf86PciBusAccWindowsFromOS(),ResMem);
-		PciBus->pmem = xf86ExtractTypeFromList(
+		PciBus->preferred_pmem = xf86ExtractTypeFromList(
 		    xf86PciBusAccWindowsFromOS(),ResMem);
+		xf86MsgVerb(X_INFO,3,"Host-to-PCI bridge:\n");
 		break;
 	    default:
 		break;
@@ -1570,12 +1718,13 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 		PciBus->primary = -1;
 		PciBus->secondary = i;
 		PciBus->subclass = PCI_SUBCLASS_BRIDGE_HOST;
-		PciBus->io = xf86ExtractTypeFromList(
+		PciBus->preferred_io = xf86ExtractTypeFromList(
 		    xf86PciBusAccWindowsFromOS(),ResIo);
-		PciBus->mem = xf86ExtractTypeFromList(
+		PciBus->preferred_mem = xf86ExtractTypeFromList(
 		    xf86PciBusAccWindowsFromOS(),ResMem);
-		PciBus->pmem = xf86ExtractTypeFromList(
+		PciBus->preferred_pmem = xf86ExtractTypeFromList(
 		    xf86PciBusAccWindowsFromOS(),ResMem);
+		xf86MsgVerb(X_INFO,3,"Host-to-PCI bridge:\n");
 	    }
 	}
     }
@@ -1584,6 +1733,25 @@ xf86GetPciBridgeInfo(const pciConfigPtr *pciInfo)
 	if (PciBus->subclass == PCI_SUBCLASS_BRIDGE_HOST) {
 	    alignBridgeRanges(PciBusBase, PciBus);
 	}
+    }
+    for (PciBus = PciBusBase; PciBus; PciBus = PciBus->next) {
+	if (PciBus->subclass == PCI_SUBCLASS_BRIDGE_PCI &&
+	    PciBus->interface == PCI_IF_BRIDGE_PCI_SUBTRACTIVE) {
+	    PciBusPtr PciBus1;
+	    for (PciBus1 = PciBusBase; PciBus1; PciBus1 = PciBus->next) {
+		if (PciBus1->secondary == PciBus->primary) {
+		    PciBus->io = PciBus1->io ? PciBus1->io
+			: PciBus1->preferred_io;
+		    PciBus->mem = PciBus1->mem ? PciBus1->mem
+			: PciBus1->preferred_mem;
+		    PciBus->pmem = PciBus1->pmem ? PciBus1->pmem
+			: PciBus1->preferred_pmem;
+		    xf86MsgVerb(X_INFO,3,"Subtractive PCI-to-PCI bridge:\n");
+		    break;
+		}
+	    }
+	}
+	printBridgeInfo(PciBus);
     }
     
     return PciBusBase;
@@ -1599,33 +1767,19 @@ alignBridgeRanges(PciBusPtr PciBusBase, PciBusPtr primary)
 	if ((PciBus->primary == primary->secondary)
 	    && (PciBus->subclass == PCI_SUBCLASS_BRIDGE_PCI)) {
 	    resPtr tmp;
-	    tmp = xf86FindIntersectOfLists(primary->io,PciBus->io);
-		    xf86FreeResList(PciBus->io);
-		    PciBus->io = tmp;
-		    tmp = xf86FindIntersectOfLists(primary->pmem,PciBus->pmem);
-		    xf86FreeResList(PciBus->pmem);
-		    PciBus->pmem = tmp;
-		    tmp = xf86FindIntersectOfLists(primary->mem,PciBus->mem);
-		    xf86FreeResList(PciBus->mem);
-		    PciBus->mem = tmp;
-		    xf86MsgVerb(X_INFO, 3, "Bus %d: bridge is at (%d:%d:%d), "
-				"(%d,%d,%d), BCTRL: 0x%02x (VGA_EN is %s)\n",
-				PciBus->secondary,PciBus->brbus, PciBus->brdev,
-				PciBus->brfunc, PciBus->primary,
-				PciBus->secondary, PciBus->subordinate,
-				PciBus->brcontrol,
-				(PciBus->brcontrol & PCI_PCI_BRIDGE_VGA_EN)
-				? "set" : "cleared");
-		    xf86MsgVerb(X_INFO, 3, "Bus %d I/O range:\n",
-				PciBus->secondary);
-		    xf86PrintResList(3, PciBus->io);
-		    xf86MsgVerb(X_INFO, 3,
-				"Bus %d non-prefetchable memory range:\n",
-				PciBus->secondary);
-		    xf86PrintResList(3, PciBus->mem);
-		    xf86MsgVerb(X_INFO, 3, "Bus %d prefetchable memory range:"
-				"\n",PciBus->secondary);
-		    xf86PrintResList(3, PciBus->pmem);
+	    tmp = xf86FindIntersectOfLists(primary->preferred_io,
+					   PciBus->preferred_io);
+		    xf86FreeResList(PciBus->preferred_io);
+		    PciBus->preferred_io = tmp;
+		    tmp = xf86FindIntersectOfLists(primary->preferred_pmem,
+						   PciBus->preferred_pmem);
+		    xf86FreeResList(PciBus->preferred_pmem);
+		    PciBus->preferred_pmem = tmp;
+		    tmp = xf86FindIntersectOfLists(primary->preferred_mem,
+						   PciBus->preferred_mem);
+		    xf86FreeResList(PciBus->preferred_mem);
+		    PciBus->preferred_mem = tmp;
+		    xf86MsgVerb(X_INFO,3,"PCI-to-PCI bridge:\n");
 		    alignBridgeRanges(PciBusBase, PciBus);
 	}
     }
@@ -1761,25 +1915,37 @@ ValidatePci(void)
 	pbp = pbp1 = xf86PciBus;
 	while (pbp) {
 	    if (pbp->secondary == pvp->bus) {
-		if (pbp->pmem) {
+		if (pbp->preferred_pmem) {
 		    /* keep prefetchable separate */
-		    res_mp = xf86FindIntersectOfLists(pbp->pmem,ResRange);
+		    res_mp = xf86FindIntersectOfLists(pbp->preferred_pmem,
+						      ResRange);
+		}
+		if (pbp->pmem) {
+		    res_mp = xf86FindIntersectOfLists(pbp->pmem, ResRange);
+		}
+		if (pbp->preferred_mem) {
+		    res_m_io = xf86FindIntersectOfLists(pbp->preferred_mem,
+							ResRange);
 		}
 		if (pbp->mem) {
-		    res_m_io = xf86FindIntersectOfLists(pbp->mem,ResRange);
+		    res_m_io = xf86FindIntersectOfLists(pbp->mem, ResRange);
+		}
+		if (pbp->preferred_io) {
+		    res_m_io = xf86JoinResLists(res_m_io,
+			xf86FindIntersectOfLists(pbp->preferred_io,ResRange));
 		}
 		if (pbp->io) {
 		    res_m_io = xf86JoinResLists(res_m_io,
-			xf86FindIntersectOfLists(pbp->io,ResRange));
+			xf86FindIntersectOfLists(pbp->preferred_io,ResRange));
 		}
 	    }
 	    while (pbp1) {
 		if (pbp1->primary == pvp->bus) {
-		    tmp = xf86DupResList(pbp1->pmem);
+		    tmp = xf86DupResList(pbp1->preferred_pmem);
 		    avoid = xf86JoinResLists(avoid,tmp);
-		    tmp = xf86DupResList(pbp1->mem);
+		    tmp = xf86DupResList(pbp1->preferred_mem);
 		    avoid = xf86JoinResLists(avoid,tmp);
-		    tmp = xf86DupResList(pbp1->io);
+		    tmp = xf86DupResList(pbp1->preferred_io);
 		    avoid = xf86JoinResLists(avoid,tmp);
 		}
 		pbp1 = pbp1->next;
@@ -1789,8 +1955,7 @@ ValidatePci(void)
 	if (res_m_io == NULL)
 	   res_m_io = xf86DupResList(ResRange);
 
-	xf86ConvertListToHost(
-	    xf86GetPciEntity(pvp->bus,pvp->device,pvp->func), avoid);
+	pciConvertListToHost(pvp->bus,pvp->device,pvp->func, avoid);
 
 #ifdef DEBUG
 	xf86MsgVerb(X_INFO, 3,"avoid:\n");
@@ -1849,16 +2014,16 @@ ValidatePci(void)
 			"****INVALID MEM ALLOCATION**** b: 0x%lx e: 0x%lx "
 			"correcting\a\n", range.rBegin,range.rEnd);
 		if (ChkConflict(&range,own,SETUP)) {
-		    ErrorF("own\n");
-		    xf86PrintResList(0,own);
+		    xf86MsgVerb(X_INFO,3,"own\n");
+		    xf86PrintResList(3,own);
 		}
 		if (ChkConflict(&range,avoid,SETUP)) {
-		    ErrorF("avoid\n");
-		    xf86PrintResList(0,avoid);
+		    xf86MsgVerb(X_INFO,3,"avoid\n");
+		    xf86PrintResList(3,avoid);
 		}
 		if (ChkConflict(&range,NonSys,SETUP)) {
-		    ErrorF("NonSys\n");
-		    xf86PrintResList(0,NonSys);
+		    xf86MsgVerb(X_INFO,3,"NonSys\n");
+		    xf86PrintResList(3,NonSys);
 		}
 
 #ifdef DEBUG
@@ -2207,6 +2372,7 @@ xf86ClaimPciSlot(int bus, int device, int func, DriverPtr drvp,
 
 	/* in case bios is enabled disable it */
 	disablePciBios(pciTag(bus,device,func));
+	pciSlotClaimed = TRUE;
 	
  	return num;
     } else
@@ -2715,11 +2881,9 @@ pciTestMultiDeviceCard(int bus, int dev, int func, PCITAG** pTag)
   return j;
 }
 
-void
-pciConvertRange2Host(int entityIndex, resRange *pRange)
+static void
+pciTagConvertRange2Host(PCITAG tag, resRange *pRange)
 {
-    PCITAG tag = TAG(xf86GetPciInfoForEntity(entityIndex));
-    
     switch(pRange->type & ResPhysMask) {
     case ResMem:
 	switch(pRange->type & ResExtMask) {
@@ -2752,4 +2916,35 @@ pciConvertRange2Host(int entityIndex, resRange *pRange)
     }
 }
 
+static void
+pciConvertListToHost(int bus, int dev, int func, resPtr list)
+{
+    PCITAG tag = pciTag(bus,dev,func);
+    while (list) {
+	pciTagConvertRange2Host(tag, &list->val);
+	list = list->next;
+    }
+}
 
+
+void
+pciConvertRange2Host(int entityIndex, resRange *pRange)
+{
+    PCITAG tag;
+    pciVideoPtr pvp;
+
+    pvp = xf86GetPciInfoForEntity(entityIndex);
+    if (!pvp) return;
+    tag = TAG(pvp);
+    pciTagConvertRange2Host(tag, pRange);
+}
+
+void 
+xf86EnableBusMaster(PCITAG pcitag)
+{
+       CARD32 temp;
+   
+       temp = pciReadLong(pcitag, PCI_CMD_STAT_REG);
+       pciWriteLong(pcitag, PCI_CMD_STAT_REG,
+		                     temp | PCI_CMD_MASTER_ENABLE);
+}  

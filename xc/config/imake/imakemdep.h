@@ -20,7 +20,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
-/* $XFree86: xc/config/imake/imakemdep.h,v 3.41 2000/08/11 17:27:10 dawes Exp $ */
+/* $XFree86: xc/config/imake/imakemdep.h,v 3.45 2000/11/14 18:20:32 dawes Exp $ */
 
 
 /* 
@@ -171,12 +171,8 @@ in this Software without prior written authorization from The Open Group.
 #define imake_ccflags "-DSVR4"
 #endif
 
-#ifdef  MACH
-#ifdef __GNU__
-#define imake_ccflags ""
-#else
+#if defined(MACH) && !defined(__GNU__)
 #define imake_ccflags "-DNOSTDHDRS"
-#endif
 #endif
 
 /* this is for OS/2 under EMX. This won't work with DOS */
@@ -226,6 +222,11 @@ in this Software without prior written authorization from The Open Group.
 #ifdef __minix_vmd
 #define FIXUP_CPP_WHITESPACE
 #endif
+
+#if defined(__APPLE__)
+#define DEFAULT_CPP "/usr/bin/cpp"
+#endif
+
 
 #if defined(Lynx)
 /* On LynxOS 2.4.0 imake gets built with the old "legacy"
@@ -286,7 +287,7 @@ in this Software without prior written authorization from The Open Group.
 #if defined(__sgi) && defined(__ANSI_CPP__)
 #define USE_CC_E
 #endif
-#ifdef  MACH
+#if defined(MACH) && !defined(__GNU__)
 #define USE_CC_E
 #endif
 #ifdef __minix_vmd
@@ -299,9 +300,6 @@ in this Software without prior written authorization from The Open Group.
 #ifdef __CYGWIN__
 #define USE_CC_E
 #define DEFAULT_CC "gcc"
-#endif
-#if defined(__GNU__)
-#define USE_CC_E
 #endif
 #if defined (__QNX__)
 #define DEFAULT_CPP "/usr/X11R6/bin/cpp"
@@ -336,12 +334,30 @@ char *cpp_argv[ARGUMENTS] = {
 # ifdef __i386__
 	"-D__i386__",
 # endif
+# ifdef __i486__
+	"-D__i486__",
+# endif
+# ifdef __i586__
+	"-D__i586__",
+# endif
+# ifdef __i686__
+	"-D__i686__",
+# endif
+# ifdef __k6__
+	"-D__k6__",
+# endif
+# ifdef __ia64__
+	"-D__ia64__",
+# endif
+# ifdef __s390__
+	"-D__s390__",
+# endif
 # ifdef __alpha__
 	"-D__alpha__",
 # endif
-#ifdef __arm__
+# ifdef __arm__
 	"-D__arm__",
-#endif
+# endif
 # ifdef __sparc__
 	"-D__sparc__",
 # endif
@@ -638,6 +654,11 @@ char *cpp_argv[ARGUMENTS] = {
 #if defined(MIPS)
         "-DMIPS",
 #endif
+
+#if defined(__APPLE__)
+        "-D__DARWIN__",
+#endif
+
 #endif
 
 };
@@ -682,6 +703,12 @@ char *cpp_argv[ARGUMENTS] = {
 # define DEFAULT_OS_MINOR_REV	"v %*d.%1s"
 # define DEFAULT_OS_TEENY_REV	"v %*d.%*c%[.0-9]"
 # define DEFAULT_OS_NAME	"srvm %[^\n]"
+#elif defined(__APPLE__)
+/* uname -v returns "x.yz" or "x.y.z", e.g. "2.02" or "2.1.2". */
+# define DEFAULT_OS_MAJOR_REV	"r %[0-9]"
+# define DEFAULT_OS_MINOR_REV	"r %*d.%[0-9]"
+# define DEFAULT_OS_TEENY_REV	"r %*d.%*d.%[0-9]" /* this will just get 0 */
+# define DEFAULT_OS_NAME	"s %[^\n]"
 #elif defined(__osf__)
 /* uname -r returns "Wx.y", e.g. "V3.2" or "T4.0" */
 # define DEFAULT_OS_MAJOR_REV	"r %*[^0-9]%[0-9]"
@@ -697,6 +724,10 @@ char *cpp_argv[ARGUMENTS] = {
 # define DEFAULT_OS_MAJOR_REV	"r %[0-9]"
 # define DEFAULT_OS_MINOR_REV	"r %*d.%[0-9]"
 # define DEFAULT_OS_TEENY_REV	"r %*d.%*d.%[0-9]"
+# define DEFAULT_OS_NAME	"srm %[^\n]"
+#elif defined(__GNU__)
+# define DEFAULT_OS_MAJOR_REV	"r %[0-9]"
+# define DEFAULT_OS_MINOR_REV	"r %*d.%[0-9]"
 # define DEFAULT_OS_NAME	"srm %[^\n]"
 #elif defined(ISC)
 /* ISC all Versions ? */
@@ -1018,6 +1049,9 @@ struct symtab	predefs[] = {
 #ifdef __NetBSD__
 	{"__NetBSD__", "1"},
 #endif
+#ifdef __GNU__
+	{"__GNU__", "1"},
+#endif
 #ifdef __ELF__
 	{"__ELF__", "1"},
 #endif
@@ -1036,6 +1070,56 @@ struct symtab	predefs[] = {
 # ifdef PowerMAX_OS
 	{"PowerMAX_OS", "1"},
 # endif
+# ifdef ia64
+	{"ia64", "1"},
+# endif
+# ifdef __ia64__
+	{"__ia64__", "1"},
+# endif
+# ifdef __i386__
+	{"__i386__", "1"},
+# endif
+# ifdef __i486__
+	{"__i486__", "1"},
+# endif
+# ifdef __i586__
+	{"__i586__", "1"},
+# endif
+# ifdef __i686__
+	{"__i686__", "1"},
+# endif
+# ifdef __k6__
+	{"__k6__", "1"},
+# endif
+# ifdef i386
+	{"i386", "1"},
+# endif
+# ifdef i486
+	{"i486", "1"},
+# endif
+# ifdef i586
+	{"i586", "1"},
+# endif
+# ifdef i686
+	{ "i686", "1"},
+# endif
+# ifdef k6
+	{"k6", "1"},
+# endif
+# ifdef __s390__
+	{"__s390__", "1"},
+# endif
+#if defined(__ppc__)
+        {"__ppc__", "1"},
+#endif
+#if defined(__BIG_ENDIAN__)
+      {"__BIG_ENDIAN__", "1"},
+#endif
+#if defined(__LITTLE_ENDIAN__)
+      {"__LITTLE_ENDIAN__", "1"},
+#endif
+
+
 	/* add any additional symbols before this line */
 	{NULL, NULL}
 };

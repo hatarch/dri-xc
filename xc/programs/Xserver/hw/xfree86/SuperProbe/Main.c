@@ -28,7 +28,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/Main.c,v 3.28 1999/03/14 03:21:41 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/Main.c,v 3.30 2000/11/28 20:59:16 dawes Exp $ */
 
 #include "Probe.h"
 #include "PatchLevel.h"
@@ -82,6 +82,7 @@ static Chip_Descriptor *SVGA_Descriptors[] = {
     &Alliance_Descriptor,
     &SigmaDesigns_Descriptor,
     &Intergraphics_Descriptor,
+    &SiliconMotion_Descriptor,
     &CT_Descriptor, /* I think this is screwing people up, so put it last */
     NULL
 };
@@ -350,7 +351,7 @@ static Byte *FindBios()
     {
 	if (score[i] != 0)
 	{
-	    base = (Byte *)(0xC0000+(i<<15));
+	    base = (Byte *)(unsigned long)(0x0C0000+(i<<15));
 	}
     }
     return(base);
@@ -601,7 +602,7 @@ char *argv[];
 	}
 	else
 	{
-	    printf("BIOS Base address = 0x%X\n\n", (int)Bios_Base);
+	    printf("BIOS Base address = 0x%lX\n\n", (long)Bios_Base);
 	}
 	fflush(stdout);
     }

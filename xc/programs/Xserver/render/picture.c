@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/picture.c,v 1.8 2000/10/21 00:26:13 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/picture.c,v 1.12 2000/12/07 23:54:04 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -38,7 +38,7 @@
 #include "servermd.h"
 #include "picturestr.h"
 
-int		PictureScreenPrivateIndex;
+int		PictureScreenPrivateIndex = -1;
 int		PictureWindowPrivateIndex;
 int		PictureGeneration;
 RESTYPE		PictureType;
@@ -53,7 +53,7 @@ PictureDestroyWindow (WindowPtr pWindow)
     PictureScreenPtr    ps = GetPictureScreen(pScreen);
     Bool		ret;
 
-    while (pPicture = GetPictureWindow(pWindow))
+    while ((pPicture = GetPictureWindow(pWindow)))
     {
 	SetPictureWindow(pWindow, pPicture->pNext);
 	FreeResource (pPicture->id, PictureType);
@@ -87,7 +87,7 @@ PictureCreateDefaultFormats (ScreenPtr pScreen, int *nformatp)
     PictFormatPtr   pFormats;
     int		    i;
 
-    nformats = 6;
+    nformats = 7;
     pFormats = (PictFormatPtr) xalloc (nformats * sizeof (PictFormatRec));
     if (!pFormats)
 	return 0;
@@ -170,6 +170,19 @@ PictureCreateDefaultFormats (ScreenPtr pScreen, int *nformatp)
     pFormats[i].direct.alphaMask = 0x1;
     pFormats[i].pColormap = 0;
     i++;
+    pFormats[i].id = FakeClientID (0);
+    pFormats[i].type = PictTypeDirect;
+    pFormats[i].depth = 1;
+    pFormats[i].direct.red = 0;
+    pFormats[i].direct.redMask = 0;
+    pFormats[i].direct.green = 0;
+    pFormats[i].direct.greenMask = 0;
+    pFormats[i].direct.blue = 0;
+    pFormats[i].direct.blueMask = 0;
+    pFormats[i].direct.alpha = 0;
+    pFormats[i].direct.alphaMask = 0x1;
+    pFormats[i].pColormap = 0;
+    i++;
     *nformatp = i;
     return pFormats;
 }
@@ -177,7 +190,7 @@ PictureCreateDefaultFormats (ScreenPtr pScreen, int *nformatp)
 PictFormatPtr
 PictureMatchVisual (ScreenPtr pScreen, int depth, VisualPtr pVisual)
 {
-    PictureScreenPtr    ps = GetPictureScreen(pScreen);
+    PictureScreenPtr    ps = GetPictureScreenIfSet(pScreen);
     PictFormatPtr	format;
     int			nformat;
     int			type;
@@ -197,6 +210,7 @@ PictureMatchVisual (ScreenPtr pScreen, int depth, VisualPtr pVisual)
 	type = PictTypeDirect;
 	break;
     case DirectColor:
+    default:
 	return 0;
     }
     while (nformat--)
@@ -229,10 +243,9 @@ PictureMatchVisual (ScreenPtr pScreen, int depth, VisualPtr pVisual)
 PictFormatPtr
 PictureMatchFormat (ScreenPtr pScreen, int depth, CARD32 f)
 {
-    PictureScreenPtr    ps = GetPictureScreen(pScreen);
+    PictureScreenPtr    ps = GetPictureScreenIfSet(pScreen);
     PictFormatPtr	format;
     int			nformat;
-    int			type;
 
     if (!ps)
 	return 0;
@@ -240,7 +253,7 @@ PictureMatchFormat (ScreenPtr pScreen, int depth, CARD32 f)
     nformat = ps->nformats;
     while (nformat--)
     {
-	if (format->depth == depth && format->format == f & 0xffffff)
+	if (format->depth == depth && format->format == (f & 0xffffff))
 	    return format;
 	format++;
     }
@@ -271,6 +284,9 @@ PictureInit (ScreenPtr pScreen, PictFormatPtr formats, int nformats)
 	PictureWindowPrivateIndex = AllocateWindowPrivateIndex();
 	PictureGeneration = serverGeneration;
     }
+    if (!AllocateWindowPrivate (pScreen, PictureWindowPrivateIndex, 0))
+	return FALSE;
+    
     if (!formats)
     {
 	formats = PictureCreateDefaultFormats (pScreen, &nformats);
@@ -458,7 +474,6 @@ ChangePicture (PicturePtr	pPicture,
     PictureScreenPtr	ps = GetPictureScreen(pScreen);
     BITS32		index2;
     int			error = 0;
-    PixmapPtr		pPixmap;
     BITS32		maskQ;
     
     pPicture->serialNumber |= GC_CHANGE_SERIAL_BIT;
@@ -545,10 +560,6 @@ ChangePicture (PicturePtr	pPicture,
 
 		if (vlist)
 		{
-		    pPixmap = NEXT_PTR(PixmapPtr);
-		}
-		else
-		{
 		    pid = NEXT_VAL(Pixmap);
 		    if (pid == None)
 		    {
@@ -557,6 +568,7 @@ ChangePicture (PicturePtr	pPicture,
 		    }
 		    else
 		    {
+			clipType = CT_PIXMAP;
 			pPixmap = (PixmapPtr)SecurityLookupIDByType(client,
 								    pid, 
 								    RT_PIXMAP,
@@ -568,6 +580,14 @@ ChangePicture (PicturePtr	pPicture,
 			    break;
 			}
 		    }
+		}
+		else
+		{
+		    pPixmap = NEXT_PTR(PixmapPtr);
+		    if (pPixmap)
+			clipType = CT_PIXMAP;
+		    else
+			clipType = CT_NONE;
 		}
 
 		if (pPixmap)
@@ -643,6 +663,20 @@ ChangePicture (PicturePtr	pPicture,
 	case CPDither:
 	    pPicture->dither = NEXT_VAL(Atom);
 	    break;
+	case CPComponentAlpha:
+	    {
+		unsigned int	newca;
+
+		newca = NEXT_VAL (unsigned int);
+		if (newca <= xTrue)
+		    pPicture->componentAlpha = newca;
+		else
+		{
+		    client->errorValue = newca;
+		    error = BadValue;
+		}
+	    }
+	    break;
 	default:
 	    client->errorValue = maskQ;
 	    error = BadValue;
@@ -651,6 +685,34 @@ ChangePicture (PicturePtr	pPicture,
     }
     (*ps->ChangePicture) (pPicture, maskQ);
     return error;
+}
+
+int
+SetPictureClipRects (PicturePtr	pPicture,
+		     int	xOrigin,
+		     int	yOrigin,
+		     int	nRect,
+		     xRectangle	*rects)
+{
+    ScreenPtr		pScreen = pPicture->pDrawable->pScreen;
+    PictureScreenPtr	ps = GetPictureScreen(pScreen);
+    RegionPtr		clientClip;
+    int			result;
+
+    clientClip = RECTS_TO_REGION(pScreen,
+				 nRect, rects, CT_UNSORTED);
+    if (!clientClip)
+	return BadAlloc;
+    result =(*ps->ChangePictureClip) (pPicture, CT_REGION, 
+				      (pointer) clientClip, 0);
+    if (result == Success)
+    {
+	pPicture->clipOrigin.x = xOrigin;
+	pPicture->clipOrigin.y = yOrigin;
+	pPicture->stateChanges |= CPClipXOrigin|CPClipYOrigin|CPClipMask;
+	pPicture->serialNumber |= GC_CHANGE_SERIAL_BIT;
+    }
+    return result;
 }
 
 void
@@ -762,4 +824,17 @@ CompositeGlyphs (CARD8		op,
     ValidatePicture (pSrc);
     ValidatePicture (pDst);
     (*ps->Glyphs) (op, pSrc, pDst, maskFormat, xSrc, ySrc, nlist, lists, glyphs);
+}
+
+void
+CompositeRects (CARD8		op,
+		PicturePtr	pDst,
+		xRenderColor	*color,
+		int		nRect,
+		xRectangle      *rects)
+{
+    PictureScreenPtr	ps = GetPictureScreen(pDst->pDrawable->pScreen);
+    
+    ValidatePicture (pDst);
+    (*ps->CompositeRects) (op, pDst, color, nRect, rects);
 }

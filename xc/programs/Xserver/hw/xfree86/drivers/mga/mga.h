@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.60 2000/07/08 22:09:10 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.70 2000/12/06 15:35:19 eich Exp $ */
 /*
  * MGA Millennium (MGA2064W) functions
  *
@@ -22,15 +22,30 @@
 #include "xf86DDC.h"
 #include "xf86xv.h"
 
+
+
 #ifdef XF86DRI
 #include "xf86drm.h"
-#include "sarea.h"
+
+
 #define _XF86DRI_SERVER_
+#include "mga_dripriv.h"
+#include "dri.h"
+#include "GL/glxint.h"
+
+
+
+
 #include "xf86dri.h"
 #include "dri.h"
+
+
+
 #include "GL/glxint.h"
 #include "mga_dri.h"
 #endif
+
+
 
 #ifdef USEMGAHAL
 #include "client.h"
@@ -80,9 +95,9 @@ typedef struct {
 } MGARegRec, *MGARegPtr;
 
 typedef struct {
-   unsigned char brightness;
-   unsigned char contrast;
-   FBAreaPtr	area;
+   int          brightness;
+   int          contrast;
+   FBLinearPtr	linear;
    RegionRec	clip;
    CARD32	colorKey;
    CARD32	videoStatus;
@@ -126,6 +141,13 @@ typedef struct {
 } MGAFBLayout;
 
 /* Card-specific driver information */
+
+typedef struct {
+    Bool update;
+    unsigned char red;
+    unsigned char green;
+    unsigned char blue;
+} MGAPaletteInfo;
 
 #define MGAPTR(p) ((MGAPtr)((p)->driverPrivate))
 
@@ -180,11 +202,11 @@ typedef struct {
     int			YDstOrg;
     int			DstOrg;
     int			SrcOrg;
-    CARD32		IOAddress;
-    CARD32		FbAddress;
-    CARD32		ILOADAddress;
+    unsigned long	IOAddress;
+    unsigned long	FbAddress;
+    unsigned long	ILOADAddress;
     int			FbBaseReg;
-    CARD32		BiosAddress;
+    unsigned long	BiosAddress;
     MessageType		BiosFrom;
     unsigned char *     IOBase;
     unsigned char *     IOBaseDense;
@@ -254,7 +276,6 @@ typedef struct {
     int			MaxBlitDWORDS;
     Bool		TexturedVideo;
     MGAPortPrivPtr	portPrivate;
-    int 		numXAALines;
     unsigned char	*ScratchBuffer;
     unsigned char	*ColorExpandBase;
     int			expandRows;
@@ -263,16 +284,21 @@ typedef struct {
     int			expandHeight;
     int			expandY;
 #ifdef XF86DRI
-    Bool		have_quiescense;
     Bool 		directRenderingEnabled;
     DRIInfoPtr 		pDRIInfo;
-    int 		drmSubFD;
+    int 		drmFD;
     int 		numVisualConfigs;
     __GLXvisualConfig*	pVisualConfigs;
     MGAConfigPrivPtr 	pVisualConfigsPriv;
+    MGADRIServerPrivatePtr DRIServerInfo;
+
     MGARegRec		DRContextRegs;
-    MGADRIServerPrivatePtr  DRIServerInfo;
+
+    Bool		haveQuiescense;
     void		(*GetQuiescence)(ScrnInfoPtr pScrn);
+
+    int 		agpMode;
+
 #endif
     XF86VideoAdaptorPtr adaptor;
     Bool		SecondCrtc;
@@ -286,13 +312,17 @@ typedef struct {
 					     int x, int y, int w, int h);
     void		(*RestoreAccelState)(ScrnInfoPtr pScrn);
     int			allowedWidth;
-} MGARec, *MGAPtr;
-
-#ifdef XF86DRI
-extern void GlxSetVisualConfigs(int nconfigs, __GLXvisualConfig *configs,
-				void **configprivs);
+    void		(*VideoTimerCallback)(ScrnInfoPtr, Time);
+    void		(*PaletteLoadCallback)(ScrnInfoPtr);
+    void		(*RenderCallback)(ScrnInfoPtr);
+    Time		RenderTime;
+    MGAPaletteInfo	palinfo[256];  /* G400 hardware bug workaround */
+    FBLinearPtr		LinearScratch;
+    Bool                softbooted;
+#ifdef USEMGAHAL
+    Bool                HALLoaded;
 #endif
-
+} MGARec, *MGAPtr;
 
 extern CARD32 MGAAtype[16];
 extern CARD32 MGAAtypeNoBLK[16];
@@ -307,15 +337,12 @@ extern CARD32 MGAAtypeNoBLK[16];
 #define	MGA_NO_PLANEMASK	0x00000080
 #define USE_LINEAR_EXPANSION	0x00000100
 #define LARGE_ADDRESSES		0x00000200
+
 #define MGAIOMAPSIZE		0x00004000
 #define MGAILOADMAPSIZE		0x00400000
 
 #define TRANSPARENCY_KEY	255
 #define KEY_COLOR		0
-
-#define MGA_FRONT	0x1
-#define MGA_BACK	0x2
-#define MGA_DEPTH	0x4
 
 
 /* Prototypes */
@@ -345,21 +372,6 @@ void MGAPolyArcThinSolid(DrawablePtr, GCPtr, int, xArc*);
 
 Bool MGADGAInit(ScreenPtr pScreen);
 
-Bool MGADRIScreenInit(ScreenPtr pScreen);
-void MGADRICloseScreen(ScreenPtr pScreen);
-Bool MGADRIFinishScreenInit(ScreenPtr pScreen);
-void MGASwapContext(ScreenPtr pScreen);
-Bool mgaConfigureWarp(ScrnInfoPtr pScrn);
-unsigned int mgaInstallMicrocode(ScreenPtr pScreen, int agp_offset);
-unsigned int mgaGetMicrocodeSize(ScreenPtr pScreen);
-void MGASelectBuffer(ScrnInfoPtr pScrn, int which);
-Bool MgaCleanupDma(ScrnInfoPtr pScrn);
-Bool MgaInitDma(ScrnInfoPtr pScrn, int prim_size);
-#ifdef XF86DRI
-Bool MgaLockUpdate(ScrnInfoPtr pScrn, drmLockFlags flags);
-void mgaGetQuiescence(ScrnInfoPtr pScrn);
-void mgaGetQuiescence_shared(ScrnInfoPtr pScrn);
-#endif
 void MGARefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void MGARefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void MGARefreshArea16(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
@@ -391,6 +403,33 @@ void Mga32SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 void MGAPointerMoved(int index, int x, int y);
 
 void MGAInitVideo(ScreenPtr pScreen);
-void MGAResetVideo(ScrnInfoPtr pScrn); 
+void MGAResetVideo(ScrnInfoPtr pScrn);
+
+
+#ifdef XF86DRI
+
+#define MGA_FRONT	0x1
+#define MGA_BACK	0x2
+#define MGA_DEPTH	0x4
+
+Bool MGADRIScreenInit( ScreenPtr pScreen );
+void MGADRICloseScreen( ScreenPtr pScreen );
+Bool MGADRIFinishScreenInit( ScreenPtr pScreen );
+
+Bool MGALockUpdate( ScrnInfoPtr pScrn, drmLockFlags flags );
+
+void MGAGetQuiescence( ScrnInfoPtr pScrn );
+void MGAGetQuiescenceShared( ScrnInfoPtr pScrn );
+
+void MGASelectBuffer(ScrnInfoPtr pScrn, int which);
+Bool MgaCleanupDma(ScrnInfoPtr pScrn);
+Bool MgaInitDma(ScrnInfoPtr pScrn, int prim_size);
+
+#define MGA_AGP_1X_MODE		0x01
+#define MGA_AGP_2X_MODE		0x02
+#define MGA_AGP_4X_MODE		0x04
+#define MGA_AGP_MODE_MASK	0x07
+
+#endif
 
 #endif

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.308 2000/08/11 19:10:36 dawes Exp $
+XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.338 2000/12/14 16:59:06 dawes Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -13,7 +13,11 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
  */
 
 #ifndef XFree86Devel
-# define XFree86Devel		YES
+# define XFree86Devel		NO
+#endif
+
+#ifndef BuildDebug
+# define BuildDebug 		YES
 #endif
 
 /*
@@ -26,6 +30,9 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #ifndef XConfigDir
 #define XConfigDir		$(LIBDIR)
 #endif
+#ifndef XLogFile
+#define XLogFile		XFree86
+#endif
 
 /*
  * Default settings for which X Servers to build.
@@ -36,12 +43,17 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #if 1
 #define XInputDrivers		mouse digitaledge dynapro elographics \
 				microtouch mutouch spaceorb summa \
-				wacom void
+				wacom void citron
 #else
 #define XInputDrivers		mouse digitaledge dynapro elo2300 \
-				elographics magellan \
+				elographics magellan citron \
 				microtouch mutouch spaceorb summa wacom void
 #endif
+#endif
+
+/* <linux/input.h> support mainly for USB support */
+#ifndef HasLinuxInput
+# define HasLinuxInput NO
 #endif
 
 /* OS.cf files may set this for OS-specific drivers */
@@ -66,13 +78,43 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #define GlideDriver /**/
 #endif
 
-/* Use the binary-only library from Matrox? */
-#ifndef UseMatroxHal 
-#define UseMatroxHal NO
+/*
+ * There are three parameters that determine where and how the Matrox HAL
+ * library is used:
+ *
+ *   HaveMatroxHal  -- You have the HALlib.a binary library installed
+ *                     in xfree86/drivers/mga/HALlib, and you want it to
+ *                     be used.
+ *                     Default: NO
+ *
+ *   BuildMatroxHal -- You have the source for the HALlib library (installed
+ *                     in xfree86/drivers/mga/hallib), and want to build and
+ *                     use it.
+ *                     Default: NO
+ *
+ *   UseMatroxHal   -- You want to build support for loading/using the HAL
+ *                     library into the mga driver.  For module server builds
+ *                     you don't need to have the HALlib library to do this.
+ *                     but you want to build support for loading it and using
+ *                     it into the mga driver module.
+ *                     Default: YES for loadable server build
+ *                              (HaveMatroxHal || BuildMatroxHal) for static
+ */
+
+#ifndef HaveMatroxHal
+#define HaveMatroxHal NO
 #endif
 
 #ifndef BuildMatroxHal
 #define BuildMatroxHal NO
+#endif
+
+#ifndef UseMatroxHal 
+#if DoLoadableServer
+#define UseMatroxHal YES
+#else
+#define UseMatroxHal (HaveMatroxHal || BuildMatroxHal)
+#endif
 #endif
 
 /*
@@ -149,11 +191,7 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #  define XF86AFB		YES
 # endif
 
-/*
- * XXX Should change this to allow such drivers to be built without agpgart
- * support (when it is useful to do so).
- */
-# if HasAgpGart
+# if HasAgpGart || XFree86Devel
 #  define AgpGartDrivers	i810
 # else
 #  define AgpGartDrivers	/**/
@@ -171,11 +209,12 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
 #  define XF86CardDrivers	mga glint nv tga s3virge sis rendition \
-				neomagic i740 tdfx \
+				neomagic i740 tdfx savage \
 				cirrus tseng trident chips apm \
-				GlideDriver fbdev \
-				r128 ati AgpGartDrivers DevelDrivers cyrix \
-				vga XF86OSCardDrivers XF86ExtraCardDrivers
+				GlideDriver fbdev i128 \
+				ati AgpGartDrivers DevelDrivers ark cyrix \
+				siliconmotion \
+				vesa vga XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
@@ -255,31 +294,68 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 
 #ifdef MipsArchitecture
 # ifndef XF86Server
-#  define XF86Server            YES
+#  define XF86Server		YES
+# endif
+/* 1bpp module */
+# ifndef XF1Bpp
+#  define XF1Bpp		YES
+# endif
+/* 4bpp module */
+# ifndef XF4Bpp
+#  define XF4Bpp		YES
+# endif
+/* 8/32bpp overlay module */
+# ifndef XF8_32Bpp
+#  define XF8_32Bpp		YES
+# endif
+/* 8/16bpp dual fb module */
+# ifndef XF8_16Bpp
+#  define XF8_16Bpp		YES
+# endif
+/* 24/32bpp conversion module */
+# ifndef XF24_32Bpp
+#  define XF24_32Bpp		YES
 # endif
 /* shadow fb module */
 # ifndef XFShadowFB
-#  define XFShadowFB            YES
+#  define XFShadowFB		YES
+# endif
+/* vgahw module */
+# ifndef XF86VgaHw
+#  define XF86VgaHw		YES
+# endif
+/* fbdevhw module */
+# ifndef XF86FBDevHw
+#  define XF86FBDevHw		YES
 # endif
 /* XAA module */
 # ifndef XF86XAA
-#  define XF86XAA               YES
+#  define XF86XAA		YES
 # endif
 /* ramdac module */
 # ifndef XF86Ramdac
-#  define XF86Ramdac            YES
+#  define XF86Ramdac		YES
+# endif
+/* I2C module */
+# ifndef XF86I2C
+#  define XF86I2C		YES
+# endif
+/* DDC module */
+# ifndef XF86DDC
+#  define XF86DDC		YES
 # endif
 /* RAC (Resource Access Control) module */
 # ifndef XF86RAC
 #  define XF86RAC		YES
 # endif
+
 /* int10 module */
 # ifndef XF86Int10
 #  define XF86Int10		YES
 # endif
 
 # ifndef XF86CardDrivers
-#  define XF86CardDrivers      	XF86OSCardDrivers XF86ExtraCardDrivers
+#  define XF86CardDrivers      	newport XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
@@ -360,13 +436,13 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
 #  define XF86CardDrivers	mga tdfx glint s3virge rendition tga \
-				r128 DevelDrivers vga \
+				savage nv DevelDrivers siliconmotion vga \
 				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
 /*
- * For Motorola 68k and PPC (currently Linux & LynxOS)
+ * For Motorola 68k and PPC (currently Linux, LynxOS and Net/OpenBSD)
  */
 #if defined(PpcArchitecture) || defined(Mc68020Architecture)
 # ifndef XF86Server
@@ -444,7 +520,7 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
-#  define XF86CardDrivers	r128 mga glint s3virge sis cirrus tseng \
+#  define XF86CardDrivers	mga glint s3virge sis savage\
 				trident chips fbdev \
 				DevelDrivers vga \
 				XF86OSCardDrivers XF86ExtraCardDrivers
@@ -462,6 +538,11 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 # endif
 #endif
 
+#if BuildDebug
+# define DebugDefines -DBUILDDEBUG
+#else
+# define DebugDefines /**/
+#endif
 
 /*
  * Fbdev module defines.  They are set to indicate the fb types supported
@@ -532,7 +613,11 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #  define BuildGlxExt    YES
 #endif
 
-#ifdef BuildXF86DRI
+#ifndef BuildXF86DRI
+#define BuildXF86DRI	NO
+#endif
+
+#if BuildXF86DRI
 
 /*
  * One and ONLY one of the GlxBuiltIn* drivers can be defined to be YES.
@@ -576,9 +661,6 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define DRIDynLoadDefines -DGLX_USE_DLOPEN
 #  endif
 
-#else
-/* BuildXF86DRI can defined to be YES only in an OS specific .cf file */
-#  define BuildXF86DRI   NO
 #endif
 
 /*
@@ -611,7 +693,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define GlxCoreLibDefines /**/
 #  endif
 
-#  if defined(SparcArchitecture)
+#  if defined(SparcArchitecture)  || defined(ia64Architecture)
 #    define GlxArchDefines -D__GLX_ALIGN64
 #  else
 #    if defined(AlphaArchitecture)
@@ -701,6 +783,11 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 /* Build Xinerama (aka panoramiX) extension */
 #ifndef BuildXinerama
 # define BuildXinerama		YES
+#endif
+
+/* Build Render extension */
+#ifndef BuildRender
+# define BuildRender		YES
 #endif
 
 #if 0
@@ -987,6 +1074,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 				VidModeExtensionDefines \
 				ServerSnprintfDefines \
 				SmartScheduleDefines \
+				DebugDefines \
 				-DX_BYTE_ORDER=ByteOrder
 #endif
 
@@ -1074,10 +1162,6 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
  * Other stuff used in the X Server source.
  */
 
-#ifndef AsmDefines
-# define AsmDefines /**/
-#endif
-
 #ifndef OtherIConfigFiles
 # define OtherIConfigFiles $(IRULESRC)/xfree86.cf $(IRULESRC)/xf86.rules
 #endif
@@ -1094,7 +1178,7 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
  *
  */
 #ifndef XFree86Version
-# define XFree86Version	4001
+# define XFree86Version	4002
 #endif
 
 #ifndef XVendorString
@@ -1180,6 +1264,28 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 #  define Egcs112Bug YES
 # else
 #  define Egcs112Bug NO
+# endif
+#endif
+
+#ifdef i386Architecture
+# ifndef HasMMXSupport
+#  define HasMMXSupport YES
+# endif
+# ifndef HasKatmaiSupport
+#  define HasKatmaiSupport NO
+# endif
+# ifndef Has3DNowSupport
+#  define Has3DNowSupport NO
+# endif
+#else
+# ifndef HasMMXSupport
+#  define HasMMXSupport NO
+# endif
+# ifndef HasKatmaiSupport
+#  define HasKatmaiSupport NO
+# endif
+# ifndef Has3DNowSupport
+#  define Has3DNowSupport NO
 # endif
 #endif
 

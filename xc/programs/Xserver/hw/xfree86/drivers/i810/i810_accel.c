@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_accel.c,v 1.5 2000/06/17 18:23:23 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_accel.c,v 1.11 2000/09/15 23:25:48 mvojkovi Exp $ */
 
 /*
  * Authors:
@@ -99,8 +99,6 @@ static void I810SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 static void I810SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno);
 
 
-
-
 /* The following function sets up the supported acceleration. Call it
  * from the FbInit() function in the SVGA driver, or before ScreenInit
  * in a monolithic server.
@@ -115,20 +113,15 @@ I810AccelInit( ScreenPtr pScreen )
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
       ErrorF( "I810AccelInit\n");
 
-   if (pScrn->depth == 32)  
-      return FALSE;
-
    pI810->AccelInfoRec = infoPtr = XAACreateInfoRec();
    if (!infoPtr) return FALSE;
 
    pI810->bufferOffset = 0;
-   infoPtr->Flags = LINEAR_FRAMEBUFFER;
-		    
-   /* In 24bpp mode, XAA seems to want to manage offscreen pixmaps as
-    * 32bpp even though we've said we can't support that format.  
-    */
-   if (pScrn->depth != 24)
-      infoPtr->Flags |= (PIXMAP_CACHE | OFFSCREEN_PIXMAPS);
+   infoPtr->Flags = LINEAR_FRAMEBUFFER | OFFSCREEN_PIXMAPS;
+   /* There is a bit blt bug in 24 bpp.  This is a problem, but
+      at least without the pixmap cache we can pass the test suite */
+   if(pScrn->depth != 24)
+      infoPtr->Flags |= PIXMAP_CACHE;
 
    /* Sync
     */
@@ -193,7 +186,6 @@ I810AccelInit( ScreenPtr pScreen )
 	 NO_PLANEMASK | 
 	 ROP_NEEDS_SOURCE |
 	 BIT_ORDER_IN_BYTE_MSBFIRST | 
-	 HARDWARE_PATTERN_SCREEN_ORIGIN | 
 	 0);
 
       infoPtr->ScanlineColorExpandBuffers = (unsigned char **) 
@@ -523,7 +515,6 @@ I810SetupForScanlineCPUToScreenColorExpandFill( ScrnInfoPtr pScrn,
 }
 
 
-
 static void 
 I810SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 						 int x, int y, 
@@ -537,7 +528,8 @@ I810SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 	      "I810SubsequentScanlineCPUToScreenColorExpandFill "
 	      "%d,%d %dx%x %d\n", 
 	      x,y,w,h,skipleft);
-
+   
+   pI810->BR[0] = BR00_BITBLT_CLIENT | BR00_OP_MONO_SRC_COPY_BLT | 0x06; 
    pI810->BR[9] = (pI810->bufferOffset + 
 		   (y * pScrn->displayWidth + x) * pI810->cpp);
    pI810->BR[14] = ( (1 << 16) | (w * pI810->cpp));
@@ -561,10 +553,7 @@ I810SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 
    {
       BEGIN_LP_RING( 8 );
-      OUT_RING( BR00_BITBLT_CLIENT | 
-		BR00_OP_MONO_SRC_COPY_BLT |
-		0x6 );
-
+      OUT_RING( pI810->BR[0]);
       OUT_RING( pI810->BR[13]);
       OUT_RING( pI810->BR[14] );
       OUT_RING( pI810->BR[9] );

@@ -3,7 +3,7 @@ XCOMM $XConsortium: Imakefile /main/16 1996/10/27 18:07:43 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Imakefile,v 1.13 2000/06/13 02:28:36 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Imakefile,v 1.15 2000/12/01 00:24:35 dawes Exp $
 
 #include <Server.tmpl>
 
@@ -23,12 +23,19 @@ PCIDRVROBJ = sparcPci.o
 SBUSDRVSRC = linuxSbus.c
 SBUSDRVOBJ = linuxSbus.o
 
-#elif defined(LinuxArchitecture) && (defined(PpcArchitecture) || defined(MipsArchitecture))
+#elif defined(LinuxArchitecture) && (defined(PpcArchitecture) || defined(MipsArchitecture) || defined(ia64Architecture))
 
 XCOMM generic linux PCI driver (using /proc/bus/pci, requires kernel 2.2)
 
 PCIDRVRSRC = linuxPci.c
 PCIDRVROBJ = linuxPci.o
+
+#elif defined(OpenBSDArchitecture) && defined(PpcArchitecture)
+
+XCOMM OpenBSD/powerpc
+
+PCIDRVRSRC = freebsdPci.c
+PCIDRVROBJ = freebsdPci.o
 
 #elif defined(PpcArchitecture)
 
@@ -37,7 +44,7 @@ XCOMM PowerPC PCI drivers
 PCIDRVRSRC = ppcPci.c
 PCIDRVROBJ = ppcPci.o
 
-#elif defined(LinuxArchitecture) && ( defined(i386Architecture) || defined(ia64Architecture))
+#elif defined(LinuxArchitecture) && (defined(i386Architecture))
 
 XCOMM ix86 PCI driver with OS fallback for Linux
 

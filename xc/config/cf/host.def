@@ -1,8 +1,13 @@
 
+#define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2i386Opt -O2
+#ifdef AlphaArchitecture
+#define LibraryCDebugFlags -O2 -mcpu=ev6
+#else
 #define LibraryCDebugFlags -O2
+#endif
 #define BuildServersOnly YES
-#define XF86CardDrivers vga tdfx i810 mga r128 glint
+#define XF86CardDrivers vga tdfx i810 mga ati glint
 #define LinuxDistribution LinuxRedHat
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
@@ -14,26 +19,37 @@
 #define HasGlide3 YES
 
 #ifdef i386Architecture
-#define MesaUse3DNow
+#define MesaUse3DNow YES
+#if HasKatmaiSupport
+#  define MesaUseKatmai YES
+#endif
 #endif
 
-/* To do profiling turn on this plus one of the builtin drivers*/
-/* #define ProfileLibGlx YES */
+/* To do profiling of the dynamically loaded 'xyz_dri.so' object, turn
+ * this on.
+ * Use 'xc/lib/GL/makeprofile.sh' to make it work.
+ */
+/* #define GlxSoProf YES */
+
+#ifdef GlxSoProf
+#  undef DefaultCCOptions
+#  define DefaultCCOptions -ansi GccWarningOptions -pipe -g -p
+#endif
 
 /* Optionally turn these on for debugging */
 /* #define GlxBuiltInTdfx YES */
 /* #define GlxBuiltInI810 YES */
 /* #define GlxBuiltInMga YES */
 /* #define GlxBuiltInR128 YES */
+/* #define GlxBuiltInRadeon YES */
 /* #define DoLoadableServer NO */
 
 /* Optionally turn this on to change the place where you install the build */
-/* #define ProjectRoot /usr/XF86-main */
+/* #define ProjectRoot /usr/X11R6-DRI */
 
 /* Optionally turn this on to force the kernel modules to build */
 /* #define BuildXF86DRM YES */
 
-#define SharedLibFont NO
 #define XnestServer NO
 #define XVirtualFramebufferServer NO
 #define XprtServer NO

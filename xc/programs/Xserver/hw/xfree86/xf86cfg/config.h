@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/config.h,v 1.5 2000/08/04 16:13:44 eich Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/config.h,v 1.9 2000/12/08 21:51:05 paulo Exp $
  */
 
 #include <X11/IntrinsicP.h>
@@ -94,6 +94,23 @@
 #define	UNUSED			0
 #define	USED			1
 
+#define CONFPATH	"%A," "%R," \
+			"/etc/X11/%R," "%P/etc/X11/%R," \
+			"%E," "%F," \
+			"/etc/X11/%F," "%P/etc/X11/%F," \
+			"%D/%X," \
+			"/etc/X11/%X-%M," "/etc/X11/%X," "/etc/%X," \
+			"%P/etc/X11/%X.%H," "%P/etc/X11/%X-%M," \
+			"%P/etc/X11/%X," \
+			"%P/lib/X11/%X.%H," "%P/lib/X11/%X-%M," \
+			"%P/lib/X11/%X"
+#define USER_CONFPATH	"/etc/X11/%S," "%P/etc/X11/%S," \
+                        "/etc/X11/%G," "%P/etc/X11/%G," \
+			"%P/etc/X11/%X.%H," "%P/etc/X11/%X-%M," \
+			"%P/etc/X11/%X," \
+			"%P/lib/X11/%X.%H," "%P/lib/X11/%X-%M," \
+			"%P/lib/X11/%X"
+
 /*
  * Types
  */
@@ -112,7 +129,7 @@ struct _XF86SetupInfo {
     XF86SetupFunctionList *lists;
 };
 
-typedef Bool (*ConfigCheckFunction)();
+typedef Bool (*ConfigCheckFunction)(void);
 
 typedef struct _xf86cfgDevice xf86cfgDevice;
 
@@ -176,6 +193,10 @@ Bool startx(void);
 void endx(void);
 void startaccessx(void);
 void ConfigCancelAction(Widget, XEvent*, String*, Cardinal*);
+void ExpertConfigureStart(void);
+void ExpertConfigureEnd(void);
+void ExpertCloseAction(Widget, XEvent*, String*, Cardinal*);
+void ExpertCallback(Widget, XtPointer, XtPointer);
 
 /*
  * Initialization
@@ -188,6 +209,7 @@ extern char *ident_string;
 extern XF86ConfigPtr XF86Config;
 extern char *XF86Config_path;
 extern char *XF86Module_path;
+extern char *XFree86_path;
 extern char *XF86Font_path;
 extern char *XF86RGB_path;
 extern char *XFree86Dir;

@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -126,7 +126,10 @@ static void copy_rgba_pixels( GLcontext *ctx,
    /* If read and draw buffer are different we must do buffer switching */
    saveReadAlpha = ctx->ReadBuffer->Alpha;
    changeBuffer = ctx->Pixel.ReadBuffer != ctx->Color.DrawBuffer
-               || ctx->DrawBuffer != ctx->ReadBuffer;
+                  || ctx->DrawBuffer != ctx->ReadBuffer;
+
+   (*ctx->Driver.SetReadBuffer)( ctx, ctx->ReadBuffer,
+                                 ctx->Pixel.DriverReadBuffer );
 
    if (overlapping) {
       GLint ssy = sy;
@@ -205,7 +208,7 @@ static void copy_rgba_pixels( GLcontext *ctx,
       if (applyTransferOps) {
          const GLfloat scale = (1.0F / 255.0F);
          GLfloat rgbaFloat[MAX_WIDTH][4];
-         GLuint k;
+         GLint k;
          /* convert ubyte to float */
          for (k = 0; k < width; k++) {
             rgbaFloat[k][RCOMP] = (GLfloat) rgba[k][RCOMP] * scale;
@@ -269,7 +272,7 @@ static void copy_rgba_pixels( GLcontext *ctx,
          MEMCPY(primary_rgba, rgba, 4 * width * sizeof(GLubyte));
 
          for (unit = 0; unit < MAX_TEXTURE_UNITS; unit++) {
-            _mesa_pixeltexgen(ctx, width, (const GLubyte (*)[4]) rgba,
+            _mesa_pixeltexgen(ctx, width, (CONST GLubyte (*)[4]) rgba,
                               s, t, r, q);
             gl_texture_pixels(ctx, unit, width, s, t, r, NULL,
                               primary_rgba, rgba);
@@ -278,16 +281,20 @@ static void copy_rgba_pixels( GLcontext *ctx,
 
       if (quick_draw && dy >= 0 && dy < ctx->DrawBuffer->Height) {
          (*ctx->Driver.WriteRGBASpan)( ctx, width, destx, dy, 
-				       (const GLubyte (*)[4])rgba, NULL );
+				       (CONST GLubyte (*)[4])rgba, NULL );
       }
       else if (zoom) {
          gl_write_zoomed_rgba_span( ctx, width, destx, dy, zspan, 
-				    (const GLubyte (*)[4])rgba, desty);
+				    (CONST GLubyte (*)[4])rgba, desty);
       }
       else {
          gl_write_rgba_span( ctx, width, destx, dy, zspan, rgba, GL_BITMAP );
       }
    }
+
+   /* Restore pixel source to be the draw buffer (for blending, etc) */
+   (*ctx->Driver.SetReadBuffer)( ctx, ctx->DrawBuffer,
+                                 ctx->Color.DriverDrawBuffer );
 
    if (overlapping)
       FREE(prgba);
@@ -335,6 +342,9 @@ static void copy_ci_pixels( GLcontext *ctx,
    /* If read and draw buffer are different we must do buffer switching */
    changeBuffer = ctx->Pixel.ReadBuffer != ctx->Color.DrawBuffer
                || ctx->DrawBuffer != ctx->ReadBuffer;
+
+   (*ctx->Driver.SetReadBuffer)( ctx, ctx->ReadBuffer,
+                                 ctx->Pixel.DriverReadBuffer );
 
    if (overlapping) {
       GLint ssy = sy;
@@ -394,6 +404,10 @@ static void copy_ci_pixels( GLcontext *ctx,
       }
    }
 
+   /* Restore pixel source to be the draw buffer (for blending, etc) */
+   (*ctx->Driver.SetReadBuffer)( ctx, ctx->DrawBuffer,
+                                 ctx->Color.DriverDrawBuffer );
+
    if (overlapping)
       FREE(pci);
 }
@@ -417,7 +431,7 @@ static void copy_depth_pixels( GLcontext *ctx, GLint srcx, GLint srcy,
    const GLboolean zoom = ctx->Pixel.ZoomX != 1.0F || ctx->Pixel.ZoomY != 1.0F;
    GLint overlapping;
 
-   if (!ctx->ReadBuffer->DepthBuffer || !ctx->DrawBuffer->DepthBuffer) {
+   if (!ctx->Visual->DepthBits) {
       gl_error( ctx, GL_INVALID_OPERATION, "glCopyPixels" );
       return;
    }
@@ -489,7 +503,7 @@ static void copy_depth_pixels( GLcontext *ctx, GLint srcx, GLint srcy,
       if (ctx->Visual->RGBAflag) {
          if (zoom) {
             gl_write_zoomed_rgba_span( ctx, width, destx, dy, zspan, 
-				       (const GLubyte (*)[4])rgba, desty );
+				       (CONST GLubyte (*)[4])rgba, desty );
          }
          else {
             gl_write_rgba_span( ctx, width, destx, dy, zspan, rgba, GL_BITMAP);
@@ -524,7 +538,7 @@ static void copy_stencil_pixels( GLcontext *ctx, GLint srcx, GLint srcy,
    const GLboolean shift_or_offset = ctx->Pixel.IndexShift || ctx->Pixel.IndexOffset;
    GLint overlapping;
 
-   if (!ctx->DrawBuffer->Stencil || !ctx->ReadBuffer->Stencil) {
+   if (!ctx->Visual->StencilBits) {
       gl_error( ctx, GL_INVALID_OPERATION, "glCopyPixels" );
       return;
    }
@@ -626,9 +640,12 @@ _mesa_CopyPixels( GLint srcx, GLint srcy, GLsizei width, GLsizei height,
 
       ctx->OcclusionResult = GL_TRUE;
 
+      RENDER_START(ctx);
+
       if (ctx->Driver.CopyPixels &&
           (*ctx->Driver.CopyPixels)( ctx, srcx, srcy, width, height,
                                      destx, desty, type )) {
+         RENDER_FINISH(ctx);
          return;
       }
 
@@ -647,6 +664,8 @@ _mesa_CopyPixels( GLint srcx, GLint srcy, GLsizei width, GLsizei height,
       else {
 	 gl_error( ctx, GL_INVALID_ENUM, "glCopyPixels" );
       }
+
+      RENDER_FINISH(ctx);
    }
    else if (ctx->RenderMode == GL_FEEDBACK) {
       GLfloat color[4];

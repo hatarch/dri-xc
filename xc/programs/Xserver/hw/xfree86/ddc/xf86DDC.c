@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/xf86DDC.c,v 1.17 2000/06/07 22:03:09 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/xf86DDC.c,v 1.19 2000/11/16 19:44:55 eich Exp $ */
 
 /* xf86DDC.c 
  * 
@@ -130,6 +130,7 @@ xf86DoEDID_DDC1(
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     unsigned char *EDID_block = NULL;
     xf86MonPtr tmp = NULL;
+    int sigio;
     /* Default DDC and DDC1 to enabled. */
     Bool noddc = FALSE, noddc1 = FALSE;
     OptionInfoRec options[nDDCOptions];
@@ -142,8 +143,10 @@ xf86DoEDID_DDC1(
     
     if (noddc || noddc1)
 	return NULL;
-
+    
+    sigio = xf86BlockSIGIO();
     EDID_block = EDIDRead_DDC1(pScrn,DDC1SetSpeed,DDC1Read);
+    xf86UnblockSIGIO(sigio);
 
     if (EDID_block){
 	tmp = xf86InterpretEDID(scrnIndex,EDID_block);
@@ -315,6 +318,10 @@ DDCRead_DDC2(int scrnIndex, I2CBusPtr pBus, int start, int len)
     dev->SlaveAddr = 0xA0;
     dev->ByteTimeout = 2200; /* VESA DDC spec 3 p. 43 (+10 %) */
     dev->StartTimeout = 550;
+    dev->BitTimeout = 40;
+    dev->ByteTimeout = 40;
+    dev->AcknTimeout = 40;
+
     dev->pI2CBus = pBus;
     if (! xf86I2CDevInit(dev)) {
 	xf86DrvMsg(X_PROBED,scrnIndex,"No DDC2 device\n");

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PciInfo.h,v 1.67 2000/08/11 21:12:48 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PciInfo.h,v 1.83 2000/12/07 21:34:20 mvojkovi Exp $ */
 /*
  * PCI Probe
  *
@@ -86,7 +86,6 @@
 #define PCI_VENDOR_PICOP	0x1066
 #define PCI_VENDOR_MYLEX	0x1069
 #define PCI_VENDOR_APPLE	0x106B
-/* Yahama is a guess based on chipset */
 #define PCI_VENDOR_YAMAHA	0x1073
 #define PCI_VENDOR_NEXGEN	0x1074
 #define PCI_VENDOR_QLOGIC	0x1077
@@ -98,6 +97,7 @@
 #define PCI_VENDOR_SUN		0x108E
 #define PCI_VENDOR_DIAMOND	0x1092
 #define PCI_VENDOR_CMD		0x1095
+#define PCI_VENDOR_APPIAN	0x1097
 #define PCI_VENDOR_VISION	0x1098
 #define PCI_VENDOR_BROOKTREE	0x109E
 #define PCI_VENDOR_SIERRA	0x10A8
@@ -229,10 +229,17 @@
 #define PCI_CHIP_MACH64LP	0x4C50
 #define PCI_CHIP_MACH64LR	0x4C52
 #define PCI_CHIP_MACH64LS	0x4C53
+#define PCI_CHIP_RAGE128MF	0x4D46
+#define PCI_CHIP_RAGE128ML	0x4D4C
 #define PCI_CHIP_RAGE128PF	0x5046
 #define PCI_CHIP_RAGE128PR	0x5052
+#define PCI_CHIP_RADEON_QD	0x5144
+#define PCI_CHIP_RADEON_QE	0x5145
+#define PCI_CHIP_RADEON_QF	0x5146
+#define PCI_CHIP_RADEON_QG	0x5147
 #define PCI_CHIP_RAGE128RE	0x5245
 #define PCI_CHIP_RAGE128RF	0x5246
+#define PCI_CHIP_RAGE128RG	0x5247
 #define PCI_CHIP_RAGE128RK	0x524B
 #define PCI_CHIP_RAGE128RL	0x524C
 #define PCI_CHIP_MACH64VT	0x5654
@@ -249,6 +256,7 @@
 #define PCI_CHIP_VAS96011  	0x0702
 
 /* Avance Logic */
+#define PCI_CHIP_ALG2064	0x2064
 #define PCI_CHIP_ALG2301	0x2301
 
 /* NS */
@@ -316,6 +324,8 @@
 #define PCI_CHIP_8420		0x8420
 #define PCI_CHIP_8500		0x8500
 #define PCI_CHIP_8520		0x8520
+#define PCI_CHIP_8600		0x8600
+#define PCI_CHIP_8620		0x8620
 #define PCI_CHIP_9320		0x9320
 #define PCI_CHIP_9388		0x9388
 #define PCI_CHIP_9397		0x9397
@@ -469,10 +479,11 @@
 #define PCI_CHIP_QUADRO         0x0103
 #define PCI_CHIP_GEFORCE2MX     0x0110
 #define PCI_CHIP_GEFORCE2MXDDR  0x0111
+#define PCI_CHIP_GEFORCE2GO	0x0112
 #define PCI_CHIP_QUADRO2MXR     0x0113
 #define PCI_CHIP_GEFORCE2GTS    0x0150
 #define PCI_CHIP_GEFORCE2GTS_1  0x0151
-#define PCI_CHIP_GEFORCE2GTS_2  0x0152
+#define PCI_CHIP_GEFORCE2ULTRA  0x0152
 #define PCI_CHIP_QUADRO2PRO     0x0153
 
 /* NVIDIA & SGS */
@@ -526,13 +537,19 @@
 #define PCI_CHIP_Trio3D_2X	0x8A13
 #define PCI_CHIP_VIRGE_DXGX	0x8A01
 #define PCI_CHIP_VIRGE_GX2	0x8A10
-#define PCI_CHIP_Savage3D	0x8A20
-#define PCI_CHIP_Savage3D_MV	0x8A21
-#define PCI_CHIP_Savage4	0x8A22
-#define PCI_CHIP_Savage2000	0x9102
+#define PCI_CHIP_SAVAGE3D	0x8A20
+#define PCI_CHIP_SAVAGE3D_MV	0x8A21
+#define PCI_CHIP_SAVAGE4	0x8A22
+#define PCI_CHIP_SAVAGE2000	0x9102
 #define PCI_CHIP_VIRGE_MX	0x8C01
 #define PCI_CHIP_VIRGE_MXPLUS	0x8C01
 #define PCI_CHIP_VIRGE_MXP	0x8C03
+#define PCI_CHIP_PROSAVAGE_PM	0x8A25
+#define PCI_CHIP_PROSAVAGE_KM	0x8A26
+#define PCI_CHIP_SAVAGE_MX_MV	0x8c10
+#define PCI_CHIP_SAVAGE_MX	0x8c11
+#define PCI_CHIP_SAVAGE_IX_MV	0x8c12
+#define PCI_CHIP_SAVAGE_IX	0x8c13
 
 /* ARK Logic */
 #define PCI_CHIP_1000PV		0xA091
@@ -550,6 +567,7 @@
 #define PCI_CHIP_NM2097	        0x0083
 #define PCI_CHIP_NM2160		0x0004
 #define PCI_CHIP_NM2200		0x0005
+#define PCI_CHIP_NM2230		0x0025
 #define PCI_CHIP_NM2360		0x0006
 #define PCI_CHIP_NM2380		0x0016
 
@@ -630,6 +648,7 @@ static SymTabRec xf86PCIVendorNameInfoData[] = {
     {PCI_VENDOR_SUN, "Sun"},
     {PCI_VENDOR_DIAMOND, "Diamond"},
     {PCI_VENDOR_CMD, "CMD"},
+    {PCI_VENDOR_APPIAN, "Appian Graphics"},
     {PCI_VENDOR_VISION, "Vision"},
     {PCI_VENDOR_BROOKTREE,	"BrookTree"},
     {PCI_VENDOR_SIERRA, "Sierra"},
@@ -766,8 +785,8 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_MACH64GZ,	"Mach64 GZ",0},
 				{PCI_CHIP_MACH64LB,	"Mach64 LB",0},
 				{PCI_CHIP_MACH64LD,	"Mach64 LD",0},
-				{PCI_CHIP_RAGE128LE,    "Rage 128 Mobility LE",0},
-				{PCI_CHIP_RAGE128LF,    "Rage 128 Mobility LF",0},
+				{PCI_CHIP_RAGE128LE,	"Rage 128 Mobility LE",0},
+				{PCI_CHIP_RAGE128LF,	"Rage 128 Mobility LF",0},
 				{PCI_CHIP_MACH64LG,	"Mach64 LG",0},
 				{PCI_CHIP_MACH64LI,	"Mach64 LI",0},
 				{PCI_CHIP_MACH64LM,	"Mach64 LM",0},
@@ -775,8 +794,14 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_MACH64LP,	"Mach64 LP",0},
 				{PCI_CHIP_MACH64LR,	"Mach64 LR",0},
 				{PCI_CHIP_MACH64LS,	"Mach64 LS",0},
-				{PCI_CHIP_RAGE128PF,    "Rage 128 Pro PF",0},
-				{PCI_CHIP_RAGE128PR,    "Rage 128 Pro PR",0},
+				{PCI_CHIP_RAGE128MF,	"Rage 128 Mobility MF",0},
+				{PCI_CHIP_RAGE128ML,	"Rage 128 Mobility ML",0},
+				{PCI_CHIP_RAGE128PF,	"Rage 128 Pro PF",0},
+				{PCI_CHIP_RAGE128PR,	"Rage 128 Pro PR",0},
+				{PCI_CHIP_RADEON_QD,	"Radeon QD",0},
+				{PCI_CHIP_RADEON_QE,	"Radeon QE",0},
+				{PCI_CHIP_RADEON_QF,	"Radeon QF",0},
+				{PCI_CHIP_RADEON_QG,	"Radeon QG",0},
 				{PCI_CHIP_RAGE128RE,	"Rage 128 RE",0},
 				{PCI_CHIP_RAGE128RF,	"Rage 128 RF",0},
 				{PCI_CHIP_RAGE128RK,	"Rage 128 RK",0},
@@ -889,6 +914,8 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_8420,		"CyberBlade/DSTN/i7",0},
 				{PCI_CHIP_8500,		"CyberBlade/i1",0},
 				{PCI_CHIP_8520,		"CyberBlade/DSTN/i1",0},
+				{PCI_CHIP_8600,		"CyberBlade/Ai1",0},
+				{PCI_CHIP_8620,		"CyberBlade/DSTN/Ai1",0},
 				{0x0000,		NULL,0}}},
 #ifdef VENDOR_INCLUDE_NONVIDEO
      {PCI_VENDOR_ALI, {
@@ -970,6 +997,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_TI_PERMEDIA2,	"Permedia 2",0},
 				{PCI_CHIP_PCI_1130,	"PCI 1130",0},
 				{PCI_CHIP_PCI_1131,	"PCI 1131",0},
+				{0x8019,		"TSB12LV23 IEEE1394/FireWire",0},
 				{0x0000,		NULL,0}}},
 #ifdef VENDOR_INCLUDE_NONVIDEO
 	{PCI_VENDOR_SONY, {
@@ -996,8 +1024,8 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
     {PCI_VENDOR_NUMNINE, {
 				{PCI_CHIP_I128,		"Imagine 128",0},
 				{PCI_CHIP_I128_2,	"Imagine 128 II",0},
-				{PCI_CHIP_I128_T2R,	"Imagine 128 T2R",0},
-				{PCI_CHIP_I128_T2R4,	"Imagine 128 T2R4",0},
+				{PCI_CHIP_I128_T2R,	"Imagine 128 Rev 3D T2R",0},
+				{PCI_CHIP_I128_T2R4,	"Imagine 128 Rev IV T2R4",0},
 				{0x0000,		NULL,0}}},
 #ifdef VENDOR_INCLUDE_NONVIDEO
     {PCI_VENDOR_UMC,	{
@@ -1024,6 +1052,9 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
                                 {0x0001,		"Bandit",0 },
 				{0x0002,		"Grand Central",0 },
 				{0x000E,		"Hydra",0 },
+				{0x0019,		"Keylargo USB",0 },
+				{0x0020,		"Uni-North AGP",0 },
+				{0x0022,		"Keylargo I/O",0 },
 				{0x0000,		NULL,0}}},
 #ifdef INCLUDE_EMPTY_LISTS
     {PCI_VENDOR_NEXGEN, {
@@ -1068,6 +1099,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
     {PCI_VENDOR_SUN, {
                                 {0x1000,		"EBUS",0 },
 				{0x1001,		"Happy Meal",0 },
+				{0x5000,		"Advanced PCI bridge",0 },
 				{0x8000,		"PCI Bus Module",0 },
 				{0x0000,		NULL,0}}},
     {PCI_VENDOR_CMD, {
@@ -1076,6 +1108,11 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{0x0646,		"646",0 },
 				{0x0670,		"670",0 },
 				{0x0000,		NULL,0}}},
+#endif
+    {PCI_VENDOR_APPIAN, {
+                                {0x3D32,		"Jeronimo 2000 AGP",0 },
+				{0x0000,		NULL,0}}},
+#ifdef VENDOR_INCLUDE_NONVIDEO
     {PCI_VENDOR_VISION, {
                                 {0x0001,		"QD 8500",0 },
 				{0x0002,		"QD 8580",0 },
@@ -1144,6 +1181,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_NM2093,	"NM2093",0},
 				{PCI_CHIP_NM2160,	"NM2160",0},
 				{PCI_CHIP_NM2200,	"NM2200",0},
+				{PCI_CHIP_NM2230,	"NM2230 MagicMedia 256AV+",0},
 				{PCI_CHIP_NM2360,	"NM2360",0},
 				{PCI_CHIP_NM2380,	"NM2380",0},
 #ifdef VENDOR_INCLUDE_NONVIDEO
@@ -1177,7 +1215,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_QUADRO2MXR,	"GeForce2 MXR",0},
 				{PCI_CHIP_GEFORCE2GTS,	"GeForce2 GTS",0},
 				{PCI_CHIP_GEFORCE2GTS_1,"GeForce2 GTS (rev 1)",0},
-				{PCI_CHIP_GEFORCE2GTS_2,"GeForce2 GTS (rev 2)",0},
+				{PCI_CHIP_GEFORCE2ULTRA,"GeForce2 Ultra",0},
 				{PCI_CHIP_QUADRO2PRO,	"Quadro 2 Pro",0},
 				{0x0000,		NULL,0}}},
 #ifdef VENDOR_INCLUDE_NONVIDEO
@@ -1341,6 +1379,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_PERMEDIA3,	"GLINT Permedia 3",0},
 				{0x0000,		NULL,0}}},
     {PCI_VENDOR_AVANCE_2, {
+				{PCI_CHIP_ALG2064,	"ALG2064",0},
 				{0x0000,		NULL,0}}},
     {PCI_VENDOR_S3,	{
 				{PCI_CHIP_PLATO,	"PLATO/PX",0},
@@ -1355,10 +1394,16 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_VIRGE_VX,	"ViRGE/VX",0},
 				{PCI_CHIP_VIRGE_DXGX,	"ViRGE/DX or /GX",0},
 				{PCI_CHIP_VIRGE_GX2,	"ViRGE/GX2",0},
-				{PCI_CHIP_Savage3D,	"Savage3D (86E391)",0},
-				{PCI_CHIP_Savage3D_MV,	"Savage3D+MacroVision (86E390)",0},
-				{PCI_CHIP_Savage4,	"Savage4",0},
-				{PCI_CHIP_Savage2000,	"Savage2000",0},
+				{PCI_CHIP_SAVAGE3D,	"Savage3D (86E391)",0},
+				{PCI_CHIP_SAVAGE3D_MV,	"Savage3D+MacroVision (86E390)",0},
+				{PCI_CHIP_SAVAGE4,	"Savage4",0},
+				{PCI_CHIP_SAVAGE2000,	"Savage2000",0},
+				{PCI_CHIP_SAVAGE_MX,	"Savage/MX",0},
+				{PCI_CHIP_SAVAGE_MX_MV,	"Savage/MX-MV",0},
+				{PCI_CHIP_SAVAGE_IX,	"Savage/IX",0},
+				{PCI_CHIP_SAVAGE_IX_MV,	"Savage/IX-MV",0},
+				{PCI_CHIP_PROSAVAGE_PM,	"ProSavage PM133",0},
+				{PCI_CHIP_PROSAVAGE_KM,	"ProSavage KM133",0},
 				{PCI_CHIP_VIRGE_MX,	"ViRGE/MX",0},
 				{PCI_CHIP_VIRGE_MXPLUS,	"ViRGE/MX+",0},
 				{PCI_CHIP_VIRGE_MXP,	"ViRGE/MX+MV",0},

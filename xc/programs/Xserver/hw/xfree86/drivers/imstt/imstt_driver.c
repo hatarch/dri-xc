@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/imstt/imstt_driver.c,v 1.8 2000/08/01 20:05:43 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/imstt/imstt_driver.c,v 1.10 2000/12/02 15:30:43 tsi Exp $ */
 
 /*
  *	Copyright 2000	Ani Joshi <ajoshi@unixbox.com>
@@ -225,7 +225,7 @@ pointer IMSTTSetup(pointer module, pointer opts, int *errmaj,
 	if (!setupDone) {
 		setupDone = TRUE;
 		xf86AddDriver(&IMSTT, module, 0);
-		LoaderRefSymLists(0, cfbSymbols, xaaSymbols, 0, 9, fbdevHWSymbols, 0, 0, 0, NULL);
+		LoaderRefSymLists(cfbSymbols, xaaSymbols, fbdevHWSymbols, NULL);
 		return (pointer) 1;
 	} else {
 		if (errmaj)
@@ -276,7 +276,7 @@ static void IMSTTIdentify(int flags)
 static Bool IMSTTProbe(DriverPtr drv, int flags)
 {
 	int i;
-	GDevPtr *devSections = NULL;
+	GDevPtr *devSections;
 	int *usedChips;
 	int numDevSections;
 	int numUsed;
@@ -294,9 +294,7 @@ static Bool IMSTTProbe(DriverPtr drv, int flags)
 					devSections, numDevSections, drv,
 					&usedChips);
 
-	if (devSections)
-		xfree(devSections);
-	devSections = NULL;
+	xfree(devSections);
 
 	if (numUsed <= 0)
 		return FALSE;

@@ -1,5 +1,5 @@
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng.h,v 1.30 2000/08/08 08:58:06 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng.h,v 1.33 2000/12/06 15:35:24 eich Exp $ */
 
 
 
@@ -40,18 +40,7 @@
 /* Needed for the 1 and 4 bpp framebuffers */
 #include "xf1bpp.h"
 #include "xf4bpp.h"
-
-/* Drivers using cfb need this */
-
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-
-/* Drivers supporting bpp 16, 24 or 32 with cfb need these */
-
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
+#include "fb.h"
 
 /* Drivers using the XAA interface ... */
 #include "xaa.h"
@@ -211,9 +200,9 @@ typedef struct {
     t_tseng_bus Bustype;	       /* W32 bus type (currently used for lin mem on W32i) */
     t_tseng_type ChipType;	       /* "Chipset" causes confusion with pScrn->chipset */
     int ChipRev;
-    CARD32 LinFbAddress;
+    memType LinFbAddress;
     unsigned char *FbBase;
-    CARD32 LinFbAddressMask;
+    memType LinFbAddressMask;
     long FbMapSize;
     miBankInfoRec BankInfo;
     CARD32 IOAddress;		       /* PCI config space base address for ET6000 */
@@ -240,9 +229,9 @@ typedef struct {
     unsigned char * XAAScanlineColorExpandBuffers[1];
     CARD32* ColExpLUT;
     EntityInfoPtr       pEnt;
-    memType   MMioBase;
-    memType scratchMemBase;
-    memType tsengCPU2ACLBase;
+    char * MMioBase;
+    pointer scratchMemBase;
+    pointer tsengCPU2ACLBase;
     /* These will hold the ping-pong registers. */
     int tsengFg;
     int tsengBg;
@@ -250,6 +239,10 @@ typedef struct {
     int tseng_old_dir;
     int old_x;
     int old_y;
+    int DGAnumModes;
+    Bool DGAactive;
+    DGAModePtr DGAModes;
+    int	DGAViewportStatus;
 } TsengRec, *TsengPtr;
 
 #define TsengPTR(p) ((TsengPtr)((p)->driverPrivate))
@@ -302,6 +295,18 @@ typedef struct {
 
 #define ET6000_programmable_clock \
         ( pScrn->progClock && (pTseng->ClockChip == CLOCKCHIP_ET6000) )
+
+
+/*
+ * tseng_driver.c for DGA
+ */
+Bool TsengModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
+void TsengAdjustFrame(int scrnIndex, int x, int y, int flags);
+
+/*
+ * tseng_dga.c
+ */
+Bool TsengDGAInit(ScreenPtr pScreen);
 
 /*
  * From tseng_bank.c

@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -219,11 +219,19 @@ static void build_full_precalc_pipeline( GLcontext *ctx )
    GLuint changed_ops = 0;
    GLuint oldoutputs = pre->outputs;
    GLuint oldinputs = pre->inputs;
+#ifdef VAO
+   GLuint fallback = (VERT_CURRENT_DATA & ctx->Current.Flag & 
+		      ~ctx->Array.Current->Summary);
+   GLuint changed_outputs = (ctx->Array.NewArrayState | 
+			     (fallback & cva->orflag));
+   GLuint available = fallback | ctx->Array.Current->Flags;
+#else
    GLuint fallback = (VERT_CURRENT_DATA & ctx->Current.Flag & 
 		      ~ctx->Array.Summary);
    GLuint changed_outputs = (ctx->Array.NewArrayState | 
 			     (fallback & cva->orflag));
    GLuint available = fallback | ctx->Array.Flags;
+#endif
 
    pre->cva_state_change = 0;
    pre->ops = 0;
@@ -232,10 +240,18 @@ static void build_full_precalc_pipeline( GLcontext *ctx )
    pre->forbidden_inputs = 0;
    pre->fallback = 0;
    
+#ifdef VAO
+   if (ctx->Array.Current->Summary & VERT_ELT) 
+#else
    if (ctx->Array.Summary & VERT_ELT) 
+#endif
       cva->orflag &= VERT_MATERIAL;
   
+#ifdef VAO
+   cva->orflag &= ~(ctx->Array.Current->Summary & ~VERT_OBJ_ANY);
+#else
    cva->orflag &= ~(ctx->Array.Summary & ~VERT_OBJ_ANY);
+#endif
    available &= ~cva->orflag;
    
    pre->outputs = available;
@@ -414,7 +430,7 @@ void gl_build_immediate_pipeline( GLcontext *ctx )
       gl_print_pipeline( ctx, elt ); 
 }
    
-#define INTERESTED ~(NEW_DRIVER_STATE|NEW_CLIENT_STATE|NEW_TEXTURE_ENABLE)
+#define INTERESTED ~(NEW_DRIVER_STATE|NEW_CLIENT_STATE)
 
 void gl_update_pipelines( GLcontext *ctx )
 {
@@ -429,7 +445,11 @@ void gl_update_pipelines( GLcontext *ctx )
    if (newstate ||
        cva->lock_changed ||
        cva->orflag != cva->last_orflag ||
+#ifdef VAO
+       ctx->Array.Current->Flags != cva->last_array_flags)
+#else
        ctx->Array.Flags != cva->last_array_flags)
+#endif
    {   
       GLuint flags = VERT_WIN;
 
@@ -438,7 +458,7 @@ void gl_update_pipelines( GLcontext *ctx )
       else 
 	 flags |= VERT_INDEX;
 
-      if (ctx->Texture.Enabled & 0xf) {
+      if (ctx->Texture.ReallyEnabled & 0xf) {
 /* XXX this should also check that the texture is RGBA.  What about Unit[1]?
 	 if (ctx->Texture.Unit[0].EnvMode == GL_REPLACE)
 	    flags &= ~VERT_RGBA;
@@ -446,7 +466,7 @@ void gl_update_pipelines( GLcontext *ctx )
 	 flags |= VERT_TEX0_ANY;
       }
 
-      if (ctx->Texture.Enabled & 0xf0)
+      if (ctx->Texture.ReallyEnabled & 0xf0)
 	 flags |= VERT_TEX1_ANY;
    
       if (ctx->Polygon.Unfilled) 
@@ -470,13 +490,25 @@ void gl_update_pipelines( GLcontext *ctx )
       cva->lock_changed = 0;
    }
 
+#ifdef VAO
    if (ctx->Array.NewArrayState != cva->last_array_new_state)
+#else
+   if (ctx->Array.NewArrayState != cva->last_array_new_state)
+#endif
       cva->pre.pipeline_valid = 0;
 
    cva->pre.data_valid = 0;
+#ifdef VAO
    cva->last_array_new_state = ctx->Array.NewArrayState;
+#else
+   cva->last_array_new_state = ctx->Array.NewArrayState;
+#endif
    cva->last_orflag = cva->orflag;
+#ifdef VAO
+   cva->last_array_flags = ctx->Array.Current->Flags;
+#else
    cva->last_array_flags = ctx->Array.Flags;
+#endif
 }
 
 void gl_run_pipeline( struct vertex_buffer *VB )
@@ -489,7 +521,7 @@ void gl_run_pipeline( struct vertex_buffer *VB )
 
    START_FAST_MATH(x);
    
-   for ( VB->Culled = 0; *stages && !VB->Culled ; stages++ ) 
+   for ( VB->Culled = 0; *stages && !VB->Culled ; stages++ )
       (*stages)->run( VB );
       
    END_FAST_MATH(x);
@@ -524,7 +556,7 @@ void gl_print_vert_flags( const char *name, GLuint flags )
 void gl_print_tri_caps( const char *name, GLuint flags ) 
 {
    fprintf(stderr, 
-	   "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s\n",
+	   "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s\n",
 	   name,
 	   flags,
 	   (flags & DD_FEEDBACK)            ? "feedback, " : "",
@@ -548,7 +580,9 @@ void gl_print_tri_caps( const char *name, GLuint flags )
 	   (flags & DD_LINE_SW_RASTERIZE)   ? "sw-lines, " : "", 
 	   (flags & DD_TRI_SW_RASTERIZE)    ? "sw-tris, " : "", 
 	   (flags & DD_QUAD_SW_RASTERIZE)   ? "sw-quads, " : "",
-	   (flags & DD_TRI_CULL_FRONT_BACK) ? "cull-all, " : ""
+	   (flags & DD_TRI_CULL_FRONT_BACK) ? "cull-all, " : "",
+	   (flags & DD_STENCIL)             ? "stencil, " : "",
+	   (flags & DD_CLIP_FOG_COORD)      ? "clip-fog-coord, " : ""
       );
 }
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaGC.c,v 1.15 1999/06/20 08:41:38 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaGC.c,v 1.18 2000/09/28 20:48:00 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "xf86.h"
@@ -68,10 +68,19 @@ XAAValidateGC(
 
     (*pGC->funcs->ValidateGC)(pGC, changes, pDraw);
 
-    if(pGC->bgPixel == -1) /* -1 is reserved for transparency */
-	pGC->bgPixel = 0x7fffffff; 
-    if(pGC->fgPixel == -1) /* -1 is reserved for transparency */
-	pGC->fgPixel = 0x7fffffff; 
+    if((changes & GCPlaneMask) &&
+       ((pGC->planemask & infoRec->FullPlanemasks[pGC->depth - 1]) == 
+	 infoRec->FullPlanemasks[pGC->depth - 1]))
+    {	
+	pGC->planemask = ~0;
+    }
+
+    if(pGC->depth != 32) {
+	if(pGC->bgPixel == -1) /* -1 is reserved for transparency */
+	    pGC->bgPixel = 0x7fffffff; 
+	if(pGC->fgPixel == -1) /* -1 is reserved for transparency */
+	    pGC->fgPixel = 0x7fffffff; 
+    }
 
     if((pDraw->type == DRAWABLE_PIXMAP) && !IS_OFFSCREEN_PIXMAP(pDraw)){
 	pGCPriv->flags = OPS_ARE_PIXMAP;

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.10 2000/08/04 03:51:44 tsi Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.19 2000/12/12 23:24:28 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -12,6 +12,19 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.10 2000/08/04 03:51:44
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
+#ifdef i386Architecture
+#if MesaUseMMX
+     MMX_DEFS = -DUSE_MMX_ASM
+#endif
+#if MesaUse3DNow
+   3DNOW_DEFS = -DUSE_3DNOW_ASM
+#endif
+#if MesaUseKatmai
+  KATMAI_DEFS = -DUSE_KATMAI_ASM
+#endif
+  ASM_DEFINES = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(KATMAI_DEFS)
+#endif
+
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DFX_GLIDE3 -DDRIVERTS
  DRI_INCLUDES = -I../../../../dri -I../../../../glx \
@@ -19,12 +32,12 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
 		-I$(XF86DRIVERSRC)/tdfx \
-		-I../../../include -I../.. -I../../X
+		-I../../../include -I../.. -I../../X -I../common
 #endif
 
 MESA_INCLUDES = -I. -I.. -I../../include
 
-      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
+      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES) \
 		-I$(GLIDE3INCDIR)
 
@@ -44,23 +57,43 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../../../dri/drm/xf86drmRandom.o \
 		../../../../dri/drm/xf86drmSL.o
 
-#ifdef GlxSoProf
-       HIOBJS = ../../../../highpc.o
-       LOOBJS = ../../../../lowpc.o
-#else
-       HIOBJS = 
-       LOOBJS =
-#endif
+     TDFXSRCS = tdfx_context.c \
+		tdfx_dd.c \
+		tdfx_pixels.c \
+		tdfx_fastpath.c \
+		tdfx_g3ext.c \
+		tdfx_lock.c \
+		tdfx_pipeline.c \
+		tdfx_render.c \
+		tdfx_screen.c \
+		tdfx_span.c \
+		tdfx_state.c \
+		tdfx_tex.c \
+		tdfx_texman.c \
+		tdfx_texstate.c \
+		tdfx_tris.c \
+		tdfx_vb.c \
+		tdfx_wrapper.c \
+		tdfx_xmesa.c
 
-     TDFXSRCS = tdfx_xmesa.c tdfx_init.c tdfx_inithw.c \
-		fxclip.c fxcva.c fxdd.c fxddspan.c fxddtex.c fxfastpath.c \
-		fxglidew.c fxpipeline.c fxrender.c fxsanity.c fxsetup.c \
-		fxtexman.c fxtrifuncs.c fxvsetup.c
-
-     TDFXOBJS = tdfx_xmesa.o tdfx_init.o tdfx_inithw.o \
-		fxclip.o fxcva.o fxdd.o fxddspan.o fxddtex.o fxfastpath.o \
-		fxglidew.o fxpipeline.o fxrender.o fxsanity.o fxsetup.o \
-		fxtexman.o fxtrifuncs.o fxvsetup.o
+     TDFXOBJS = tdfx_context.o \
+		tdfx_dd.o \
+		tdfx_pixels.o \
+		tdfx_fastpath.o \
+		tdfx_g3ext.o \
+		tdfx_lock.o \
+		tdfx_pipeline.o \
+		tdfx_render.o \
+		tdfx_screen.o \
+		tdfx_span.o \
+		tdfx_state.o \
+		tdfx_tex.o \
+		tdfx_texman.o \
+		tdfx_texstate.o \
+		tdfx_tris.o \
+		tdfx_vb.o \
+		tdfx_wrapper.o \
+		tdfx_xmesa.o
 
      MESASRCS = ../../aatriangle.c \
 		../../accum.c \
@@ -211,25 +244,40 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../zoom.o
 
 #ifdef i386Architecture
-     X86_SRCS = ../../X86/x86.c \
-		../../X86/x86a.S \
-		../../X86/common_x86.c \
-		../../X86/common_x86asm.S \
-		../../X86/vertex.S
+     X86_SRCS = ../../X86/common_x86.c \
+		../../X86/common_x86_asm.S \
+		../../X86/x86.c \
+		../../X86/x86_cliptest.S \
+		../../X86/x86_vertex.S \
+		../../X86/x86_xform_masked2.S \
+		../../X86/x86_xform_masked3.S \
+		../../X86/x86_xform_masked4.S \
+		../../X86/x86_xform_raw2.S \
+		../../X86/x86_xform_raw3.S \
+		../../X86/x86_xform_raw4.S
 
-     X86_OBJS = ../../X86/x86.o \
-		../../X86/x86a.o \
-		../../X86/common_x86.o \
-		../../X86/common_x86asm.o \
-		../../X86/vertex.o
+     X86_OBJS = ../../X86/common_x86.o \
+		../../X86/common_x86_asm.o \
+		../../X86/x86.o \
+		../../X86/x86_cliptest.o \
+		../../X86/x86_vertex.o \
+		../../X86/x86_xform_masked2.o \
+		../../X86/x86_xform_masked3.o \
+		../../X86/x86_xform_masked4.o \
+		../../X86/x86_xform_raw2.o \
+		../../X86/x86_xform_raw3.o \
+		../../X86/x86_xform_raw4.o
 
+#if MesaUseMMX
      MMX_SRCS = ../../X86/mmx_blend.S
 
      MMX_OBJS = ../../X86/mmx_blend.o
+#endif
 
-#ifdef MesaUse3DNow
+#if MesaUse3DNow
    3DNOW_SRCS = ../../X86/3dnow.c \
 		../../X86/3dnow_norm_raw.S \
+		../../X86/3dnow_vertex.S \
 		../../X86/3dnow_xform_masked1.S \
 		../../X86/3dnow_xform_masked2.S \
 		../../X86/3dnow_xform_masked3.S \
@@ -237,11 +285,11 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../X86/3dnow_xform_raw1.S \
 		../../X86/3dnow_xform_raw2.S \
 		../../X86/3dnow_xform_raw3.S \
-		../../X86/3dnow_xform_raw4.S \
-		../../X86/vertex_3dnow.S
+		../../X86/3dnow_xform_raw4.S
 
    3DNOW_OBJS = ../../X86/3dnow.o \
 		../../X86/3dnow_norm_raw.o \
+		../../X86/3dnow_vertex.o \
 		../../X86/3dnow_xform_masked1.o \
 		../../X86/3dnow_xform_masked2.o \
 		../../X86/3dnow_xform_masked3.o \
@@ -249,13 +297,13 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../X86/3dnow_xform_raw1.o \
 		../../X86/3dnow_xform_raw2.o \
 		../../X86/3dnow_xform_raw3.o \
-		../../X86/3dnow_xform_raw4.o \
-		../../X86/vertex_3dnow.o
+		../../X86/3dnow_xform_raw4.o
 #endif
 
-#ifdef MesaUseKatmai
-   KATMAI_SRCS = ../../X86/katmai.c \
+#if MesaUseKatmai
+  KATMAI_SRCS = ../../X86/katmai.c \
 		../../X86/katmai_norm_raw.S \
+		../../X86/katmai_vertex.S \
 		../../X86/katmai_xform_masked1.S \
 		../../X86/katmai_xform_masked2.S \
 		../../X86/katmai_xform_masked3.S \
@@ -263,11 +311,11 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../X86/katmai_xform_raw1.S \
 		../../X86/katmai_xform_raw2.S \
 		../../X86/katmai_xform_raw3.S \
-		../../X86/katmai_xform_raw4.S \
-		../../X86/vertex_katmai.S
+		../../X86/katmai_xform_raw4.S
 
-   KATMAI_OBJS = ../../X86/katmai.o \
+  KATMAI_OBJS = ../../X86/katmai.o \
 		../../X86/katmai_norm_raw.o \
+		../../X86/katmai_vertex.o \
 		../../X86/katmai_xform_masked1.o \
 		../../X86/katmai_xform_masked2.o \
 		../../X86/katmai_xform_masked3.o \
@@ -275,23 +323,30 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../X86/katmai_xform_raw1.o \
 		../../X86/katmai_xform_raw2.o \
 		../../X86/katmai_xform_raw3.o \
-		../../X86/katmai_xform_raw4.o \
-		../../X86/vertex_katmai.o
+		../../X86/katmai_xform_raw4.o
+#endif
 #endif
 
+#ifdef GlxSoProf
+       LOSRCS = ../../../../lowpc.c
+       HISRCS = ../../../../highpc.c
+
+       LOOBJS = ../../../../lowpc.o
+       HIOBJS = ../../../../highpc.o
 #endif
 
       ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS) $(KATMAI_SRCS)
       ASMOBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(KATMAI_OBJS)
 
-         SRCS = $(LOSRCS) $(DRISRCS) $(DRMSRCS) $(TDFXSRCS) $(MESASRCS) $(ASMSRCS) $(HISRCS)
-         OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(TDFXOBJS) $(MESAOBJS) $(ASMOBJS) $(HIOBJS)
+         SRCS = $(LOSRCS) $(DRISRCS) $(DRMSRCS) $(MESASRCS) \
+		$(ASMSRCS) $(TDFXSRCS) $(HISRCS)
+         OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
+		$(ASMOBJS) $(TDFXOBJS) $(HIOBJS)
 
-REQUIREDLIBS = -lglide3x -lm
+REQUIREDLIBS = -l$(GLIDE3LIBNAME) MathLibrary
 #if !GlxBuiltInTdfx
 REQUIREDLIBS += -L../../../.. -lGL
 #endif
-
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/Imakefile,v 1.14 2000/08/01 20:52:18 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/Imakefile,v 1.16 2000/12/04 18:54:13 dawes Exp $
 
 #define DoNormalLib NormalLibGlx
 #define DoSharedLib SharedLibGlx
@@ -23,7 +23,10 @@ DRIVER += common mga
 DRIVER += common i810
 #endif
 #if GlxBuiltInR128
-DRIVER += r128
+DRIVER += common r128
+#endif
+#if GlxBuiltInRadeon
+DRIVER += common radeon
 #endif
 #if GlxBuiltInFfb
 DRIVER += ffb
@@ -33,29 +36,44 @@ DRIVER += sis
 #endif
 
 SUBDIRS = $(DRIVER)
-#else
-#if defined(i386Architecture) 
-SUBDIRS += gamma
-#if HasGlide3
-SUBDIRS += tdfx
-#endif
+
+#else /* GlxUseBuiltInDRIDriver */
+
+#if defined(i386Architecture) || defined(ia64Architecture)
+
 SUBDIRS += common
+SUBDIRS += gamma
 SUBDIRS += mga
 SUBDIRS += i810
 SUBDIRS += r128
+SUBDIRS += radeon
 SUBDIRS += sis
-#elif defined(AlphaArchitecture) 
-SUBDIRS += gamma
 #if HasGlide3
 SUBDIRS += tdfx
 #endif
+
+#elif defined(AlphaArchitecture)
+
 SUBDIRS += common
+SUBDIRS += gamma
 SUBDIRS += mga
 SUBDIRS += r128
+SUBDIRS += radeon
+#if HasGlide3
+SUBDIRS += tdfx
+#endif
+
 #elif defined(SparcArchitecture)
+
 SUBDIRS += ffb
-#endif
-#endif
+
+#else
+
+SUBDIRS =
+
+#endif /* architecture */
+
+#endif /* GlxUseBuiltInDRIDriver */
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))

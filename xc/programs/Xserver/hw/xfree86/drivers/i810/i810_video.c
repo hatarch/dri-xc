@@ -23,7 +23,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
 THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_video.c,v 1.3 2000/08/03 12:24:02 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_video.c,v 1.14 2000/12/06 01:40:49 mvojkovi Exp $ */
 
 /*
  * i810_video.c: i810 Xv driver. Based on the mga Xv driver by Mark Vojkovich.
@@ -53,9 +53,10 @@ THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xaa.h"
 #include "xaalocal.h"
 #include "dixstruct.h"
+#include "fourcc.h"
 
-#define OFF_DELAY 	200  /* milliseconds */
-#define FREE_DELAY 	60000
+#define OFF_DELAY 	250  /* milliseconds */
+#define FREE_DELAY 	15000
 
 #define OFF_TIMER 	0x01
 #define FREE_TIMER	0x02
@@ -115,18 +116,22 @@ static Atom xvBrightness, xvContrast, xvColorKey;
 #define HL_PIXEL_DROPPING	0x00280000
 #define HL_DOWN_INTERPOLATION	0x00300000
 
-#define Y_ADJUST			0x00010000	
-#define SOURCE_FORMAT			0x00003C00
+#define Y_ADJUST		0x00010000	
+#define OV_BYTE_ORDER		0x0000C000
+#define UV_SWAP			0x00004000
+#define Y_SWAP			0x00008000
+#define Y_AND_UV_SWAP		0x0000C000
+#define SOURCE_FORMAT		0x00003C00
 #define	RGB_555			0x00000800
 #define	RGB_565			0x00000C00
 #define	YUV_422			0x00002000
 #define	YUV_411			0x00002400
 #define	YUV_420			0x00003000
 #define	YUV_410			0x00003800
-#define BUFFER_AND_FIELD		0x00000006
-#define	BUFFER0_FIELD0			0x00000000
-#define	BUFFER1_FIELD0			0x00000004
-#define OVERLAY_ENABLE			0x00000001
+#define BUFFER_AND_FIELD	0x00000006
+#define	BUFFER0_FIELD0		0x00000000
+#define	BUFFER1_FIELD0		0x00000004
+#define OVERLAY_ENABLE		0x00000001
 
 /*
  * DOV0STA - Display/Overlay 0 Status Register
@@ -134,6 +139,12 @@ static Atom xvBrightness, xvContrast, xvColorKey;
 #define	DOV0STA 	0x30008
 
 #define MINUV_SCALE	0x1
+
+#define RGB16ToColorKey(c) \
+	(((c & 0xF800) << 8) | ((c & 0x07E0) << 5) | ((c & 0x001F) << 3))
+
+#define RGB15ToColorKey(c) \
+        (((c & 0x7c00) << 9) | ((c & 0x03E0) << 6) | ((c & 0x001F) << 3))
 
 void I810InitVideo(ScreenPtr pScreen)
 {
@@ -184,11 +195,11 @@ static XF86VideoEncodingRec DummyEncoding[1] =
  }
 };
 
-#define NUM_FORMATS 2
+#define NUM_FORMATS 3
 
 static XF86VideoFormatRec Formats[NUM_FORMATS] = 
 {
-   {16, TrueColor}, {24, TrueColor}
+  {15, TrueColor}, {16, TrueColor}, {24, TrueColor}
 };
 
 #define NUM_ATTRIBUTES 3
@@ -200,44 +211,14 @@ static XF86AttributeRec Attributes[NUM_ATTRIBUTES] =
    {XvSettable | XvGettable, 0, 255, "XV_CONTRAST"}
 };
 
-#define NUM_IMAGES 2
+#define NUM_IMAGES 4
 
 static XF86ImageRec Images[NUM_IMAGES] =
 {
-   {
-	0x32595559,
-        XvYUV,
-	LSBFirst,
-	{'Y','U','Y','2',
-	  0x00,0x00,0x00,0x10,0x80,0x00,0x00,0xAA,0x00,0x38,0x9B,0x71},
-	16,
-	XvPacked,
-	1,
-	0, 0, 0, 0 ,
-	8, 8, 8, 
-	1, 2, 2,
-	1, 1, 1,
-	{'Y','U','Y','V',
-	  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-	XvTopToBottom
-   },
-   {
-	0x32315659,
-        XvYUV,
-	LSBFirst,
-	{'Y','V','1','2',
-	  0x00,0x00,0x00,0x10,0x80,0x00,0x00,0xAA,0x00,0x38,0x9B,0x71},
-	12,
-	XvPlanar,
-	3,
-	0, 0, 0, 0 ,
-	8, 8, 8, 
-	1, 2, 2,
-	1, 2, 2,
-	{'Y','V','U',
-	  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-	XvTopToBottom
-   }
+	XVIMAGE_YUY2,
+	XVIMAGE_YV12,
+	XVIMAGE_I420,
+	XVIMAGE_UYVY
 };
 
 typedef struct {
@@ -271,18 +252,18 @@ typedef struct {
 } I810OverlayRegRec, *I810OverlayRegPtr;
 
 typedef struct {
-	CARD32       YBuf0VirtAddr;
-	CARD32       UBuf0VirtAddr;
-	CARD32       VBuf0VirtAddr;
+	CARD32       YBuf0offset;
+	CARD32       UBuf0offset;
+	CARD32       VBuf0offset;
 
-	CARD32       YBuf1VirtAddr;
-	CARD32       UBuf1VirtAddr;
-	CARD32       VBuf1VirtAddr;
+	CARD32       YBuf1offset;
+	CARD32       UBuf1offset;
+	CARD32       VBuf1offset;
 
 	unsigned char currentBuf;
 
-	unsigned char brightness;
-	unsigned char contrast;
+	int          brightness;
+	int          contrast;
 
 	RegionRec    clip;
 	CARD32       colorKey;
@@ -290,27 +271,22 @@ typedef struct {
 	CARD32       videoStatus;
 	Time         offTime;
 	Time         freeTime;
+	FBLinearPtr  linear;
 } I810PortPrivRec, *I810PortPrivPtr;        
 
 #define GET_PORT_PRIVATE(pScrn) \
    (I810PortPrivPtr)((I810PTR(pScrn))->adaptor->pPortPrivates[0].ptr)
 
-void I810ResetVideo(ScrnInfoPtr pScrn) 
+static void I810ResetVideo(ScrnInfoPtr pScrn) 
 {
     I810Ptr pI810 = I810PTR(pScrn);
+    I810PortPrivPtr pPriv = pI810->adaptor->pPortPrivates[0].ptr;
     I810OverlayRegPtr overlay = (I810OverlayRegPtr) (pI810->FbBase + pI810->OverlayStart); 
 
     /*
      * Default to maximum image size in YV12
      */
 
-    overlay->OBUF_0Y = pI810->OverlayBuf0.Start;
-    overlay->OBUF_1Y = pI810->OverlayBuf1.Start;
-    overlay->OBUF_0U = overlay->OBUF_0Y + Y_BUF_SIZE;
-    overlay->OBUF_0V = overlay->OBUF_0U + (Y_BUF_SIZE >> 2);
-    overlay->OBUF_1U = overlay->OBUF_1Y + Y_BUF_SIZE;
-    overlay->OBUF_1V = overlay->OBUF_1U + (Y_BUF_SIZE >> 2);
-    overlay->OV0STRIDE = IMAGE_MAX_WIDTH | (IMAGE_MAX_WIDTH << 15); /* YV12 */
     overlay->YRGB_VPH = 0;
     overlay->UV_VPH = 0;
     overlay->HORZ_PH = 0;
@@ -324,8 +300,22 @@ void I810ResetVideo(ScrnInfoPtr pScrn)
     overlay->UVSCALE = 0x80004000; /* scale factor 1 */
     overlay->OV0CLRC0 = 0x4000; /* brightness: 0 contrast: 1.0 */
     overlay->OV0CLRC1 = 0x80; /* saturation: bypass */
-    overlay->DCLRKV = 0; /* destination color key: 0 */
-    overlay->DCLRKM = 0x80FFFFFF; /* destination color key enable */
+
+    /*
+     * Enable destination color keying
+     */
+    switch(pScrn->depth) {
+    case 16: overlay->DCLRKV = RGB16ToColorKey(pPriv->colorKey);
+             overlay->DCLRKM = 0x80070307;
+             break;
+    case 15: overlay->DCLRKV = RGB15ToColorKey(pPriv->colorKey);
+             overlay->DCLRKM = 0x80070707;
+             break;
+    default: overlay->DCLRKV = pPriv->colorKey;
+             overlay->DCLRKM = 0x80000000;
+             break;
+    }
+
     overlay->SCLRKVH = 0;
     overlay->SCLRKVL = 0;
     overlay->SCLRKM = 0; /* source color key disable */
@@ -365,8 +355,8 @@ I810SetupImageVideo(ScreenPtr pScreen)
 
     adapt->pPortPrivates[0].ptr = (pointer)(pPriv);
     adapt->pAttributes = Attributes;
-    adapt->nImages = 2;
-    adapt->nAttributes = 3;
+    adapt->nImages = NUM_IMAGES;
+    adapt->nAttributes = NUM_ATTRIBUTES;
     adapt->pImages = Images;
     adapt->PutVideo = NULL;
     adapt->PutStill = NULL;
@@ -379,29 +369,11 @@ I810SetupImageVideo(ScreenPtr pScreen)
     adapt->PutImage = I810PutImage;
     adapt->QueryImageAttributes = I810QueryImageAttributes;
 
-    pPriv->colorKey = 0;
+    pPriv->colorKey = pI810->colorKey & ((1 << pScrn->depth) - 1);
     pPriv->videoStatus = 0;
     pPriv->brightness = 0;
-    pPriv->contrast = 128;
-
-#ifndef XF86DRI
-    if (!I810AllocHigh(&(pI810->OverlayBuf0), &(pI810->SysMem), Y_BUF_SIZE*2))
-	return NULL;
-    if (!I810AllocHigh(&(pI810->OverlayBuf1), &(pI810->SysMem), Y_BUF_SIZE*2))
-	return NULL;
-#endif
-
-    if((!pI810->OverlayBuf0.Start) || (!pI810->OverlayBuf1.Start))
-	return NULL;
-
-    pPriv->YBuf0VirtAddr = (CARD32) (pI810->FbBase + pI810->OverlayBuf0.Start);
-    pPriv->UBuf0VirtAddr = pPriv->YBuf0VirtAddr + Y_BUF_SIZE;
-    pPriv->VBuf0VirtAddr = pPriv->UBuf0VirtAddr + (Y_BUF_SIZE >> 2);
-    
-    pPriv->YBuf1VirtAddr = (CARD32) (pI810->FbBase + pI810->OverlayBuf1.Start);
-    pPriv->UBuf1VirtAddr = pPriv->YBuf1VirtAddr + Y_BUF_SIZE;
-    pPriv->VBuf1VirtAddr = pPriv->UBuf1VirtAddr + (Y_BUF_SIZE >> 2);
-
+    pPriv->contrast = 64;
+    pPriv->linear = NULL;
     pPriv->currentBuf = 0;
 
     /* gotta uninit this someplace */
@@ -541,6 +513,10 @@ I810StopVideo(ScrnInfoPtr pScrn, pointer data, Bool exit)
 	overlay->OV0CMD &= 0xFFFFFFFE;
 	OVERLAY_UPDATE(pI810->OverlayPhysical);
      }
+     if(pPriv->linear) {
+	xf86FreeOffscreenLinear(pPriv->linear);
+	pPriv->linear = NULL;
+     }
      pPriv->videoStatus = 0;
   } else {
      if(pPriv->videoStatus & CLIENT_VIDEO_ON) {
@@ -566,21 +542,26 @@ I810SetPortAttribute(
 	if((value < -128) || (value > 127))
 	   return BadValue;
 	pPriv->brightness = value;
-	overlay->OV0CLRC0 &= 0xFFFFFF00;
-	overlay->OV0CLRC0 |= value;
+	overlay->OV0CLRC0 = (pPriv->contrast << 8) | (pPriv->brightness & 0xff);
 	OVERLAY_UPDATE(pI810->OverlayPhysical);
   } else
   if(attribute == xvContrast) {
 	if((value < 0) || (value > 255))
 	   return BadValue;
 	pPriv->contrast = value;
-	overlay->OV0CLRC0 &= 0xFFFE00FF;
-	overlay->OV0CLRC0 |= value << 9;
+	overlay->OV0CLRC0 = (pPriv->contrast << 8) | (pPriv->brightness & 0xff);
 	OVERLAY_UPDATE(pI810->OverlayPhysical);
   } else
   if(attribute == xvColorKey) {
 	pPriv->colorKey = value;
-	overlay->DCLRKV = value;
+	switch(pScrn->depth) {
+	case 16: overlay->DCLRKV = RGB16ToColorKey(pPriv->colorKey);
+	         break;
+	case 15: overlay->DCLRKV = RGB15ToColorKey(pPriv->colorKey);
+                 break;
+	default: overlay->DCLRKV = pPriv->colorKey;
+                 break;
+	}
 	OVERLAY_UPDATE(pI810->OverlayPhysical);
 	REGION_EMPTY(pScrn->pScreen, &pPriv->clip);   
   } else return BadMatch;
@@ -621,8 +602,6 @@ I810QueryBestSize(
 ){
   *p_w = drw_w;
   *p_h = drw_h; 
-
-  if(*p_w > 16384) *p_w = 16384;
 }
 
 
@@ -631,6 +610,7 @@ I810CopyPackedData(
    ScrnInfoPtr pScrn, 
    unsigned char *buf,
    int srcPitch,
+   int dstPitch,
    int top,
    int left,
    int h,
@@ -644,15 +624,15 @@ I810CopyPackedData(
     src = buf + (top*srcPitch) + (left<<1);
 
     if (pPriv->currentBuf == 0)
-	dst = (unsigned char*) pPriv->YBuf0VirtAddr;
+	dst = pI810->FbBase + pPriv->YBuf0offset;
     else
-	dst = (unsigned char*) pPriv->YBuf1VirtAddr;
+	dst = pI810->FbBase + pPriv->YBuf1offset;
 
     w <<= 1;
     while(h--) {
 	memcpy(dst, src, w);
 	src += srcPitch;
-	dst += 720*2;
+	dst += dstPitch;
     }
 }
 
@@ -661,10 +641,13 @@ I810CopyPlanarData(
    ScrnInfoPtr pScrn, 
    unsigned char *buf,
    int srcPitch,
+   int dstPitch,  /* of chroma */
+   int srcH,
    int top,
    int left,
    int h,
-   int w
+   int w,
+   int id
    )
 {
     I810Ptr pI810 = I810PTR(pScrn);
@@ -675,40 +658,54 @@ I810CopyPlanarData(
     /* Copy Y data */
     src1 = buf + (top*srcPitch) + left;
     if (pPriv->currentBuf == 0)
-	dst1 = (unsigned char *) pPriv->YBuf0VirtAddr;
+	dst1 = pI810->FbBase + pPriv->YBuf0offset;
     else
-	dst1 = (unsigned char *) pPriv->YBuf1VirtAddr;
+	dst1 = pI810->FbBase + pPriv->YBuf1offset;
 
     for (i = 0; i < h; i++) {
 	memcpy(dst1, src1, w);
 	src1 += srcPitch;
-	dst1 += 720;
+	dst1 += dstPitch << 1;
     }
 
-    /* Copy V data */
-    src2 = buf + (h*srcPitch) + (top*(srcPitch>>1)) + (left>>1);
-    if (pPriv->currentBuf == 0)
-	dst2 = (unsigned char *) pPriv->VBuf0VirtAddr;
-    else
-	dst2 = (unsigned char *) pPriv->VBuf1VirtAddr;
+    /* Copy V data for YV12, or U data for I420 */
+    src2 = buf + (srcH*srcPitch) + ((top*srcPitch)>>2) + (left>>1);
+    if (pPriv->currentBuf == 0) {
+	if (id == FOURCC_I420)
+	    dst2 = pI810->FbBase + pPriv->UBuf0offset;
+	else
+	    dst2 = pI810->FbBase + pPriv->VBuf0offset;
+    } else {
+	if (id == FOURCC_I420)
+	    dst2 = pI810->FbBase + pPriv->UBuf1offset;
+	else
+	    dst2 = pI810->FbBase + pPriv->VBuf1offset;
+    }
 
     for (i = 0; i < h/2; i++) {
 	memcpy(dst2, src2, w/2);
 	src2 += srcPitch>>1;
-	dst2 += 360;
+	dst2 += dstPitch;
     }
 
-    /* Copy U data */
-    src3 = buf + (h*srcPitch) + (h*srcPitch/4) + (top*(srcPitch>>1)) + (left>>1);
-    if (pPriv->currentBuf == 0)
-	dst3 = (unsigned char *) pPriv->UBuf0VirtAddr;
-    else
-	dst3 = (unsigned char *) pPriv->UBuf1VirtAddr;
+    /* Copy U data for YV12, or V data for I420 */
+    src3 = buf + (srcH*srcPitch) + ((srcH*srcPitch)>>2) + ((top*srcPitch)>>2) + (left>>1);
+    if (pPriv->currentBuf == 0) {
+	if (id == FOURCC_I420) 
+	    dst3 = pI810->FbBase + pPriv->VBuf0offset;
+	else
+	    dst3 = pI810->FbBase + pPriv->UBuf0offset;
+    } else {
+	if (id == FOURCC_I420) 
+	    dst3 = pI810->FbBase + pPriv->VBuf1offset;
+	else
+	    dst3 = pI810->FbBase + pPriv->UBuf1offset;
+    }
     
     for (i = 0; i < h/2; i++) {
 	memcpy(dst3, src3, w/2);
 	src3 += srcPitch>>1;
-	dst3 += 360;
+	dst3 += dstPitch;
     }
 }
 
@@ -717,6 +714,7 @@ I810DisplayVideo(
     ScrnInfoPtr pScrn,
     int id,
     short width, short height,
+    int dstPitch,  /* of chroma for 4:2:0 */
     int x1, int y1, int x2, int y2,
     BoxPtr dstBox,
     short src_w, short src_h,
@@ -730,12 +728,14 @@ I810DisplayVideo(
     unsigned int swidth;
 
     switch(id) {
-    case 0x32315659: /* YV12 */
+    case FOURCC_YV12:
+    case FOURCC_I420:
 	swidth = (width + 7) & ~7;
 	overlay->SWID = (swidth << 15) | swidth;
 	overlay->SWIDQW = (swidth << 12) | (swidth >> 3);
 	break;
-    case 0x32595559: /* YUY2 */
+    case FOURCC_UYVY:
+    case FOURCC_YUY2:
     default:
 	swidth = ((width + 3) & ~3) << 1;
 	overlay->SWID = swidth;
@@ -747,6 +747,14 @@ I810DisplayVideo(
     overlay->DWINPOS = (dstBox->y1 << 16) | dstBox->x1;
     overlay->DWINSZ = ((dstBox->y2 - dstBox->y1) << 16) | 
 	              (dstBox->x2 - dstBox->x1);
+
+    /* buffer locations */
+    overlay->OBUF_0Y = pPriv->YBuf0offset;
+    overlay->OBUF_1Y = pPriv->YBuf1offset;
+    overlay->OBUF_0U = pPriv->UBuf0offset; 
+    overlay->OBUF_0V = pPriv->VBuf0offset;
+    overlay->OBUF_1U = pPriv->UBuf1offset;
+    overlay->OBUF_1V = pPriv->VBuf1offset;
 
     /* 
      * Calculate horizontal and vertical scaling factors, default to 1:1
@@ -846,16 +854,21 @@ I810DisplayVideo(
     }
 
     switch(id) {
-    case 0x32315659: /* YV12 */
-	overlay->OV0STRIDE = IMAGE_MAX_WIDTH | (IMAGE_MAX_WIDTH << 15);
+    case FOURCC_YV12:
+    case FOURCC_I420:
+	overlay->OV0STRIDE = (dstPitch << 1) | (dstPitch << 16);
 	overlay->OV0CMD &= ~SOURCE_FORMAT;
 	overlay->OV0CMD |= YUV_420;
 	break;
-    case 0x32595559: /* YUY2 */
-	overlay->OV0STRIDE = IMAGE_MAX_WIDTH << 1;
+    case FOURCC_UYVY:
+    case FOURCC_YUY2:
+    default:
+	overlay->OV0STRIDE = dstPitch;
 	overlay->OV0CMD &= ~SOURCE_FORMAT;
 	overlay->OV0CMD |= YUV_422;
-    default: /* we may have to do something different here ? */
+	overlay->OV0CMD &= ~OV_BYTE_ORDER;
+	if (id == FOURCC_UYVY)
+	    overlay->OV0CMD |= Y_SWAP;
 	break;
     }
 
@@ -867,14 +880,46 @@ I810DisplayVideo(
 
     OVERLAY_UPDATE(pI810->OverlayPhysical);
 
-    /* wait for the current buffer flipped in */
-    while (((INREG(DOV0STA)&0x00100000)>>20) != pPriv->currentBuf);
+}
 
-    /* buffer swap */
-    if (pPriv->currentBuf == 0)
-	pPriv->currentBuf = 1;
-    else
-	pPriv->currentBuf = 0;
+static FBLinearPtr
+I810AllocateMemory(
+  ScrnInfoPtr pScrn,
+  FBLinearPtr linear,
+  int size
+){
+   ScreenPtr pScreen;
+   FBLinearPtr new_linear;
+
+   if(linear) {
+	if(linear->size >= size)
+	   return linear;
+
+	if(xf86ResizeOffscreenLinear(linear, size))
+	   return linear;
+
+	xf86FreeOffscreenLinear(linear);
+   }
+
+   pScreen = screenInfo.screens[pScrn->scrnIndex];
+
+   new_linear = xf86AllocateOffscreenLinear(pScreen, size, 4,
+                                            NULL, NULL, NULL);
+
+   if(!new_linear) {
+        int max_size;
+
+        xf86QueryLargestOffscreenLinear(pScreen, &max_size, 4, 
+				       PRIORITY_EXTREME);
+
+        if(max_size < size) return NULL;
+
+        xf86PurgeUnlockedOffscreenAreas(pScreen);
+        new_linear = xf86AllocateOffscreenLinear(pScreen, size, 4, 
+                                                 NULL, NULL, NULL);
+   } 
+
+   return new_linear;
 }
 
 static int 
@@ -889,45 +934,73 @@ I810PutImage(
   Bool sync,
   RegionPtr clipBoxes, pointer data
 ){
-   I810PortPrivPtr pPriv = (I810PortPrivPtr)data;
-   INT32 x1, x2, y1, y2;
-   int srcPitch;
-   int top, left, npixels, nlines;
-   BoxRec dstBox;
+    I810Ptr pI810 = I810PTR(pScrn);
+    I810PortPrivPtr pPriv = (I810PortPrivPtr)data;
+    INT32 x1, x2, y1, y2;
+    int srcPitch, dstPitch;
+    int top, left, npixels, nlines, size;
+    BoxRec dstBox;
 
-   if(drw_w > 16384) drw_w = 16384;
+    /* Clip */
+    x1 = src_x;
+    x2 = src_x + src_w;
+    y1 = src_y;
+    y2 = src_y + src_h;
 
-   /* Clip */
-   x1 = src_x;
-   x2 = src_x + src_w;
-   y1 = src_y;
-   y2 = src_y + src_h;
+    dstBox.x1 = drw_x;
+    dstBox.x2 = drw_x + drw_w;
+    dstBox.y1 = drw_y;
+    dstBox.y2 = drw_y + drw_h;
 
-   dstBox.x1 = drw_x;
-   dstBox.x2 = drw_x + drw_w;
-   dstBox.y1 = drw_y;
-   dstBox.y2 = drw_y + drw_h;
+    I810ClipVideo(&dstBox, &x1, &x2, &y1, &y2, 
+		  REGION_EXTENTS(pScreen, clipBoxes), width, height);
 
-   I810ClipVideo(&dstBox, &x1, &x2, &y1, &y2, 
-		REGION_EXTENTS(pScreen, clipBoxes), width, height);
+    if((x1 >= x2) || (y1 >= y2))
+       return Success;
 
-   if((x1 >= x2) || (y1 >= y2))
-     return Success;
+    dstBox.x1 -= pScrn->frameX0;
+    dstBox.x2 -= pScrn->frameX0;
+    dstBox.y1 -= pScrn->frameY0;
+    dstBox.y2 -= pScrn->frameY0;
 
-   dstBox.x1 -= pScrn->frameX0;
-   dstBox.x2 -= pScrn->frameX0;
-   dstBox.y1 -= pScrn->frameY0;
-   dstBox.y2 -= pScrn->frameY0;
+    switch(id) {
+    case FOURCC_YV12:
+    case FOURCC_I420:
+	 srcPitch = (width + 3) & ~3;
+	 dstPitch = ((width >> 1) + 7) & ~7;  /* of chroma */
+	 size =  dstPitch * height * 3;	
+	 break;
+    case FOURCC_UYVY:
+    case FOURCC_YUY2:
+    default:
+	 srcPitch = (width << 1);
+	 dstPitch = (srcPitch + 7) & ~7;
+	 size = dstPitch * height;
+	 break;
+    }  
 
-   switch(id) {
-   case 0x32315659: /* YV12 */
-	srcPitch = (width + 3) & ~3;
-	break;
-   case 0x32595559: /* YUY2 */
-   default:
-	srcPitch = (width << 1);
-	break;
-   }  
+    if(!(pPriv->linear = I810AllocateMemory(pScrn, pPriv->linear, 
+		(pScrn->bitsPerPixel == 16) ? size : (size >> 1))))
+	return BadAlloc;
+
+    /* fixup pointers */
+    pPriv->YBuf0offset = pPriv->linear->offset * pI810->cpp;
+    pPriv->UBuf0offset = pPriv->YBuf0offset + (dstPitch * 2 * height);
+    pPriv->VBuf0offset = pPriv->UBuf0offset + (dstPitch * height >> 1);
+    
+    pPriv->YBuf1offset = (pPriv->linear->offset * pI810->cpp) + size;
+    pPriv->UBuf1offset = pPriv->YBuf1offset + (dstPitch * 2 * height);
+    pPriv->VBuf1offset = pPriv->UBuf1offset + (dstPitch * height >> 1);
+
+
+    /* wait for the last rendered buffer to be flipped in */
+    while (((INREG(DOV0STA)&0x00100000)>>20) != pPriv->currentBuf);
+
+    /* buffer swap */
+    if (pPriv->currentBuf == 0)
+        pPriv->currentBuf = 1;
+    else
+        pPriv->currentBuf = 0;
 
     /* copy data */
     top = y1 >> 16;
@@ -935,14 +1008,19 @@ I810PutImage(
     npixels = ((((x2 + 0xffff) >> 16) + 1) & ~1) - left;
 
     switch(id) {
-    case 0x32315659: /* YV12 */
+    case FOURCC_YV12:
+    case FOURCC_I420:
+	top &= ~1;
 	nlines = ((((y2 + 0xffff) >> 16) + 1) & ~1) - top;
-	I810CopyPlanarData(pScrn, buf, srcPitch, top, left, nlines, npixels);
+	I810CopyPlanarData(pScrn, buf, srcPitch, dstPitch,  height, top, left, 
+                           nlines, npixels, id);
 	break;
-    case 0x32595559: /* YUY2 */
+    case FOURCC_UYVY:
+    case FOURCC_YUY2:
     default:
 	nlines = ((y2 + 0xffff) >> 16) - top;
-	I810CopyPackedData(pScrn, buf, srcPitch, top, left, nlines, npixels);
+	I810CopyPackedData(pScrn, buf, srcPitch, dstPitch, top, left, nlines, 
+                                                              npixels);
         break;
     }
 
@@ -956,7 +1034,7 @@ I810PutImage(
     }
 
 
-    I810DisplayVideo(pScrn, id, width, height,
+    I810DisplayVideo(pScrn, id, width, height, dstPitch, 
 	     x1, y1, x2, y2, &dstBox, src_w, src_h, drw_w, drw_h);
 
     pPriv->videoStatus = CLIENT_VIDEO_ON;
@@ -981,7 +1059,8 @@ I810QueryImageAttributes(
     if(offsets) offsets[0] = 0;
 
     switch(id) {
-    case 0x32315659: /* YV12 */
+    case FOURCC_YV12:
+    case FOURCC_I420:
 	*h = (*h + 1) & ~1;
 	size = (*w + 3) & ~3;
 	if(pitches) pitches[0] = size;
@@ -994,7 +1073,8 @@ I810QueryImageAttributes(
 	if(offsets) offsets[2] = size;
 	size += tmp;
 	break;
-    case 0x32595559: /* YUY2 */
+    case FOURCC_UYVY:
+    case FOURCC_YUY2:
     default:
 	size = *w << 1;
 	if(pitches) pitches[0] = size;
@@ -1037,10 +1117,10 @@ I810BlockHandler (
 	    }
 	} else {  /* FREE_TIMER */
 	    if(pPriv->freeTime < currentTime.milliseconds) {
-		/*
-		 * If we want to allocate the buffers on-demand, then should 
-		 * free the YUV buffers here 
-		 */
+		if(pPriv->linear) {
+		   xf86FreeOffscreenLinear(pPriv->linear);
+		   pPriv->linear = NULL;
+		}
 		pPriv->videoStatus = 0;
 	    }
         }

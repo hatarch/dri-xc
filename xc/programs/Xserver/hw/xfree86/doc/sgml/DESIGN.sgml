@@ -27,7 +27,7 @@
 
 <title>XFree86 X server ``New Design'' (DRAFT)
 <author>The XFree86 Project, Inc
-<date>Last modified 1 May 2000
+<date>Last modified 2 December 2000
 
 
 
@@ -36,7 +36,7 @@
 
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.31 2000/08/04 16:13:27 eich Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.39 2000/12/04 18:49:54 dawes Exp $
 </ident>
 
 
@@ -518,8 +518,9 @@ is what &s.code;InitOutput()&e.code; does:
     it to the global &s.code;xf86DriverList[]&e.code; array.
 
     The &s.code;DriverRec&e.code; contains the driver's version, a short
-    descriptive message, the &s.code;Identify()&e.code; and
-    &s.code;Probe()&e.code; function entry points as well as a pointer
+    descriptive message, the &s.code;Identify()&e.code;,
+    &s.code;Probe()&e.code; and &s.code;AvailableOptions()&e.code;
+    function entry points as well as a pointer
     to the driver's module (as returned from the loader when the driver
     was loaded) and a reference count which keeps track of how many
     screens are using the driver.  The entry driver entry points are
@@ -589,13 +590,17 @@ is what &s.code;InitOutput()&e.code; does:
     &s.code;Bool ChipProbe(DriverPtr drv, int flags)&e.code;
     <quote><p>
       The purpose of this is to identify all instances of hardware
-      supported by the driver.  The flags value is currently not used,
-      and should be ignored by the driver.
+      supported by the driver.  The flags value is currently either 0,
+      &s.code;PROBE_DEFAULT&e.code; or &s.code;PROBE_DETECT&e.code;.
+      &s.code;PROBE_DETECT&e.code; is used if "-configure" or "-probe"
+      command line arguments are given and indicates to the
+      &s.code;Probe()&e.code; function that it should not configure the
+      bus entities and that no XF86Config information is available.
 
       The probe must find the active device sections that match the
       driver by calling &s.code;xf86MatchDevice()&e.code;.  The number
       of matches found limits the maximum number of instances for this
-      driver.  If no matches are found, the problem should return
+      driver.  If no matches are found, the function should return
       &s.code;FALSE&e.code; immediately.
 
       Devices that cannot be identified by using device-independent
@@ -3845,8 +3850,7 @@ typedef struct {
 	   &s.code;drw_w&e.code; by &s.code;drw_h&e.code; on the screen.
 	   Since it is not expected that all hardware will be able to
 	   get the target dimensions exactly, it is important that the
-	   driver provide this function.  The returned dimensions must
-	   be less than or equal to the requested dimension.
+	   driver provide this function.
 
     </quote>
 
@@ -6497,7 +6501,7 @@ zzzSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 <p>
     NOTE:
     When allocating structures from inside the driver which are defined 
-    on the common level it is importand to initialize the structure to 
+    on the common level it is important to initialize the structure to 
     zero. 
     Only this guarantees that the server remains source compatible to 
     future changes in common level structures.
@@ -6630,8 +6634,7 @@ ZZZProbe(DriverPtr drv, int flags)
                /* add screen to entity */
            }
         }
-        if (numUsed > 0)
-            xfree(usedChips);
+        xfree(usedChips);
     }
 
 #ifdef HAS_ISA_DEVS
@@ -6662,8 +6665,7 @@ ZZZProbe(DriverPtr drv, int flags)
             foundScreen = TRUE;
         }
     }
-    if (numUsed > 0)
-        xfree(usedChips);
+    xfree(usedChips);
 #endif /* HAS_ISA_DEVS */
 
     xfree(devSections);

@@ -1,7 +1,7 @@
 XCOMM $XConsortium: Imakefile,v 1.2 95/01/13 20:28:14 kaleb Exp $
-XCOMM $XFree86: xc/programs/Xserver/include/Imakefile,v 3.18 2000/08/10 17:40:39 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/include/Imakefile,v 3.20 2000/10/24 18:07:52 dawes Exp $
 
-#ifdef XFree86Version
+#if defined(XFree86Version) || defined(BSDOSArchitecture)
 #if DoLoadableServer
 LinkSourceFile(xf86Module.h,$(XF86COMSRC))
 LinkSourceFile(xf86Opt.h,$(XF86COMSRC))
@@ -14,7 +14,7 @@ LinkSourceFile(compiler.h,$(XF86COMSRC))
 
 LinkSourceFile(osdep.h,../os)
 #ifdef cygwinArchitecture
-LinkFile(window.h,xxwindow.h)
+LinkFile(xxwindow.h,window.h)
 #endif
 
 all::

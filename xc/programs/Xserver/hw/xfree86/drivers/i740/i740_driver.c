@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i740/i740_driver.c,v 1.21 2000/06/21 17:28:07 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i740/i740_driver.c,v 1.26 2000/12/02 15:30:41 tsi Exp $ */
 
 /*
  * Authors:
@@ -291,8 +291,8 @@ i740Setup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 */
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols, 
 			  xf8_32bppSymbols, ramdacSymbols, vbeSymbols,
-			  0 /* ddcsymbols */, 0 /* i2csymbols */, 0 /* shadowSymbols */,
-			  0 /* fbdevsymbols */, NULL);
+			  NULL /* ddcsymbols */, NULL /* i2csymbols */, NULL /* shadowSymbols */,
+			  NULL /* fbdevsymbols */, NULL);
 
 	/*
 	 * The return value must be non-NULL on success even though there
@@ -359,7 +359,7 @@ I740Identify(int flags) {
 static Bool
 I740Probe(DriverPtr drv, int flags) {
   int i, numUsed, numDevSections, *usedChips;
-  GDevPtr *devSections = NULL;
+  GDevPtr *devSections;
   Bool foundScreen = FALSE;
 
   /*
@@ -439,8 +439,8 @@ I740Probe(DriverPtr drv, int flags) {
       }
   }
   
-  if (devSections)
-      xfree(devSections);
+  xfree(devSections);
+  xfree(usedChips);
   
   return foundScreen;
 }
@@ -1447,7 +1447,7 @@ I740ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   hwp = VGAHWPTR(pScrn);
 
   if (!I740MapMem(pScrn)) return FALSE;
-  pScrn->memPhysBase = (int)pI740->FbBase;
+  pScrn->memPhysBase = (unsigned long)pI740->FbBase;
   pScrn->fbOffset = 0;
 
   if (!pI740->usePIO)
@@ -1521,6 +1521,7 @@ I740ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   miInitializeBackingStore(pScreen);
   xf86SetBackingStore(pScreen);
+  xf86SetSilkenMouse(pScreen);
 
   miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
@@ -1664,8 +1665,11 @@ I740CloseScreen(int scrnIndex, ScreenPtr pScreen)
   hwp = VGAHWPTR(pScrn);
   pI740 = I740PTR(pScrn);
 
-  I740Restore(pScrn);
-  vgaHWLock(hwp);
+  if (pScrn->vtSema) {
+      I740Restore(pScrn);
+      vgaHWLock(hwp);
+  }
+  
   I740UnmapMem(pScrn);
   vgaHWUnmapMem(pScrn);
   if (pI740->AccelInfoRec)

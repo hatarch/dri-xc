@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/loader/Imakefile,v 1.23 2000/08/11 19:51:03 dawes Exp $ */
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/loader/Imakefile,v 1.26 2000/11/02 19:10:53 dawes Exp $ */
 
 
 
@@ -31,11 +31,17 @@ MODULEDEFINES = -DDEFAULT_MODULE_PATH=\"$(MODULEDIR)\"
 		-I$(SERVERSRC)/mfb -I$(SERVERSRC)/mi -I$(SERVERSRC)/include \
 		-I$(SERVERSRC)/os -I$(XINCLUDESRC) -I$(FONTINCSRC) \
 		-I$(FONTLIBSRC)/include -I$(FONTLIBSRC)/fontcache \
-		-I$(EXTINCSRC) -I$(XF86SRC)/ddc -I$(XF86SRC)/i2c
+		-I$(EXTINCSRC) -I$(XF86SRC)/ddc -I$(XF86SRC)/i2c \
+		-I$(SERVERSRC)/render
 
 #ifdef OS2Architecture
 SRCS1 = os2funcs.c
 OBJS1 = os2funcs.o
+#endif
+
+#ifdef SparcArchitecture
+SRCS1 = SparcMulDiv.S
+OBJS1 = SparcMulDiv.o
 #endif
 
 SRCS = aoutloader.c coffloader.c $(DLSRC) elfloader.c hash.c loader.c \
@@ -44,14 +50,21 @@ SRCS = aoutloader.c coffloader.c $(DLSRC) elfloader.c hash.c loader.c \
 OBJS = aoutloader.o coffloader.o $(DLOBJ) elfloader.o hash.o loader.o \
 	loadmod.o loadfont.o loadext.o os.o dixsym.o misym.o xf86sym.o \
 	fontsym.o extsym.o $(OBJS1)
+XOBJS =  aoutloader.o coffloader.o $(DLOBJ) elfloader.o hash.o loader.o \
+	loadmod.o loadfont.o loadext.o os.o $(OBJS1)
 
 NormalAsmObjectRule()
 
 NormalLibraryObjectRule()
-NormalLibraryTarget(loader,$(OBJS))
+NormalLibraryTarget(loader,$(OBJS) )
+NormalLibraryTarget(xloader,$(XOBJS) )
 
 SpecialCObjectRule(loadmod,NullParameter,$(MODULEDEFINES) $(EXT_DEFINES))
 SpecialCObjectRule(xf86sym,NullParameter,$(EXT_DEFINES))
 SpecialCObjectRule(dixsym,NullParameter,$(EXT_DEFINES))
+
+#ifdef SparcArchitecture
+ObjectFromAsmSource(SparcMulDiv,NullParameter)
+#endif
 
 DependTarget()

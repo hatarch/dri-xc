@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/33 1996/10/28 05:12:24 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/doc/Imakefile,v 3.68 2000/06/17 17:44:20 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/doc/Imakefile,v 3.72 2000/12/11 16:06:49 dawes Exp $
 
 #include <Server.tmpl>
 #include <lnxdoc.rules>
@@ -28,6 +28,7 @@ REPORTFORM = BugReport
 #if !BuildLinuxDocText
 OSREADMES = \
 	/*ReadmeFile(Bsdi)*/	\
+	ReadmeFile(Darwin)	\
 	/*ReadmeFile(DGUX)*/	\
 	/*ReadmeFile(FreeBSD)*/	\
 	ReadmeFile(isc)		\
@@ -54,12 +55,13 @@ HWREADME = \
 	ReadmeFile(DECtga)	\
 	/*ReadmeFile(epson)*/	\
 	/*ReadmeFile(fbdev)*/	\
-	/*ReadmeFile(I128)*/	\
+	ReadmeFile(I128)	\
 	ReadmeFile(i740)	\
 	ReadmeFile(i810)	\
 	/*ReadmeFile(Mach32)*/	\
 	/*ReadmeFile(Mach64)*/	\
 	/*ReadmeFile(MGA)*/	\
+	ReadmeFile(newport)	\
 	/*ReadmeFile(NVIDIA)*/	\
 	/*ReadmeFile(Oak)*/	\
 	/*ReadmeFile(P9000)*/	\

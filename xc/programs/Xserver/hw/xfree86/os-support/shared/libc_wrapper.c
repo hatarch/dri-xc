@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/libc_wrapper.c,v 1.67 2000/08/10 17:40:36 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/libc_wrapper.c,v 1.71 2000/12/06 20:39:54 dawes Exp $ */
 /*
  * Copyright 1997 by The XFree86 Project, Inc.
  *
@@ -82,6 +82,7 @@ extern int mmapFd;
 #endif
 
 #define NEED_XF86_TYPES
+#define NEED_XF86_PROTOTYPES
 #define DONT_DEFINE_WRAPPERS
 #include "xf86_ansic.h"
 
@@ -145,7 +146,6 @@ typedef struct dirent DIRENTRY;
 
 /* For xf86getpagesize() */
 #if defined(linux)
-#include <asm/page.h>
 #define HAS_SC_PAGESIZE
 #define HAS_GETPAGESIZE
 #elif defined(CSRG_BASED)
@@ -162,6 +162,7 @@ typedef struct dirent DIRENTRY;
 #include <sys/ipc.h>
 #include <sys/shm.h>
 #endif
+#include <setjmp.h>
 
 #if 0
 #define SETBUF_RETURNS_INT
@@ -1884,3 +1885,16 @@ xf86shmdt(char *addr)
     return -1;
 }
 #endif /* HAVE_SYSV_IPC */
+
+int
+xf86setjmp(xf86jmp_buf xf86env)
+{
+    return setjmp((void *)xf86env);
+}
+
+void
+xf86longjmp(xf86jmp_buf xf86env, int val)
+{
+    longjmp((void *)xf86env, val);
+}
+

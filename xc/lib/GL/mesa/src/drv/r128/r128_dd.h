@@ -1,8 +1,8 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_dd.h,v 1.1 2000/06/17 00:03:05 martin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_dd.h,v 1.2 2000/12/04 19:21:45 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -28,17 +28,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _R128_DD_H_
-#define _R128_DD_H_
+#ifndef __R128_DD_H__
+#define __R128_DD_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void r128DDInitExtensions(GLcontext *ctx);
-extern void r128DDInitDriverFuncs(GLcontext *ctx);
+extern void r128DDInitExtensions( GLcontext *ctx );
+extern void r128DDInitDriverFuncs( GLcontext *ctx );
 
 #endif
-#endif /* _R128_DD_H_ */
+#endif

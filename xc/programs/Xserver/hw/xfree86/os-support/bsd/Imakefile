@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/12 1996/10/27 11:06:35 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/Imakefile,v 3.43 2000/06/23 19:51:01 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/Imakefile,v 3.46 2000/11/06 19:24:08 dawes Exp $
 
 #include <Server.tmpl>
 
@@ -29,6 +29,9 @@ SHARED_CFLAGS = PositionIndependentCFlags
  IOPERMDEFINES = -DUSE_ARC_MMAP
 # elif defined(Arm32Architecture)
  IOPERMDEFINES = -DUSE_ARM32_MMAP
+# elif defined(PpcArchitecture)
+  IOPERM_SRC = ioperm_noop.c
+  IOPERM_OBJ = ioperm_noop.o
 # else
  IOPERMDEFINES = -DUSE_I386_IOPL
 # endif
@@ -65,7 +68,8 @@ SUBDIRS = libusb
 #endif
 
 
-#if defined(NetBSDArchitecture) || defined(OpenBSDArchitecture)
+#if (defined(NetBSDArchitecture) || defined(OpenBSDArchitecture)) \
+	&& defined(i386Architecture)
 APMSRC = bsd_apm.c
 APMOBJ = bsd_apm.o
 #else
@@ -94,18 +98,26 @@ AXP_SRC=bsd_ev56.c
 AXP_OBJ=bsd_ev56.o
 #endif
 
+#if defined(FreeBSDArchitecture) && HasAgpGart
+AGP_SRC=lnx_agp.c
+AGP_OBJ=lnx_agp.o
+#else
+AGP_SRC=agp_noop.c
+AGP_OBJ=agp_noop.o
+#endif
+
 SRCS = bsd_init.c bsd_video.c bsd_io.c bsd_VTsw.c \
        libc_wrapper.c $(IOPERM_SRC) std_kbdEv.c posix_tty.c $(MOUSESRC) \
        $(RES_SRC) stdPci.c vidmem.c $(JOYSTICK_SRC) sigio.c $(APMSRC) \
-       $(AXP_SRC) $(KMODSRC)
+       $(AXP_SRC) $(KMODSRC) $(AGP_SRC)
 
 OBJS = bsd_init.o bsd_video.o bsd_io.o bsd_VTsw.o \
        libc_wrapper.o $(IOPERM_OBJ) std_kbdEv.o posix_tty.o $(MOUSEOBJ) \
        $(RES_OBJ) stdPci.o vidmem.o $(JOYSTICK_OBJ) sigio.o $(APMOBJ) \
-       $(AXP_OBJ) $(KMODOBJ)
+       $(AXP_OBJ) $(KMODOBJ) $(AGP_OBJ)
 
 INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I. -I$(SERVERSRC)/include \
-           -I$(XINCLUDESRC) -I$(EXTINCSRC) -I$(SERVERSRC)/mi -I$(APINCLUDES) \
+           -I$(XINCLUDESRC) -I$(EXTINCSRC) -I$(SERVERSRC)/mi $(APINCLUDES) \
 	    $(LIBUSBINCLUDES)
 
 CONSDEFINES = XFree86ConsoleDefines
@@ -114,7 +126,7 @@ RESDEFINES = -DUSESTDRES
 #if HasNetBSDApertureDriver
 APDIR = NetBSDApertureDir
 APDEFINES = -DHAS_APERTURE_DRV
-APINCLUDES = $(APDIR)/include
+APINCLUDES = -I$(APDIR)/include
 #endif
 
 DEFINES = $(CONSDEFINES) $(APDEFINES) $(IOPERMDEFINES) $(RESDEFINES) \
@@ -146,7 +158,8 @@ InstallDynamicModule(bsd_jstk.o,$(MODULEDIR),input)
 # endif
 #endif
 
-#if !defined(NetBSDArchitecture) && !defined(OpenBSDArchitecture)
+#if !defined(NetBSDArchitecture) && !defined(OpenBSDArchitecture) || \
+	!defined(i386Architecture)
 LinkSourceFile(pm_noop.c,../shared)
 #endif
 LinkSourceFile(ioperm_noop.c,../shared)
@@ -158,6 +171,11 @@ LinkSourceFile(stdPci.c,../shared)
 LinkSourceFile(vidmem.c,../shared)
 LinkSourceFile(sigio.c,../shared)
 LinkSourceFile(kmod_noop.c,../shared)
+#if defined(FreeBSDArchitecture) && HasAgpGart
+LinkSourceFile(lnx_agp.c,../linux)
+#else
+LinkSourceFile(agp_noop.c,../shared)
+#endif
 
 DependTarget()
 

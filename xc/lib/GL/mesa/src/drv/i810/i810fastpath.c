@@ -21,6 +21,7 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810fastpath.c,v 1.5 2000/11/13 23:31:27 dawes Exp $ */
 
 #include <stdio.h>
 
@@ -63,7 +64,7 @@ struct i810_fast_tab {
 #define RENDER_POINTS( start, count )		\
 do {						\
    GLuint e;					\
-   for(e=start;e<=count;e++)			\
+   for(e=start;e<count;e++)			\
      POINT(elt[e]);				\
 } while (0)
 

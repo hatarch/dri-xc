@@ -5,13 +5,14 @@
 
    Copyright: 1998,1999
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.10 2000/06/17 00:03:24 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.17 2000/12/15 15:19:35 dawes Exp $ */
 
 #ifndef _TDFX_H_
 #define _TDFX_H_
 
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
+#include "xf86xv.h"
 #include "tdfxdefs.h"
 
 #ifdef XF86DRI
@@ -35,22 +36,11 @@
 struct _TDFXRec;
 typedef struct _TDFXRec *TDFXPtr;
 
-#ifdef XF86DRI
-#define PIXMAP_CACHE_LINES 128
-#else
-#define PIXMAP_CACHE_LINES 512
-#endif
-
-#ifdef PROP_3DFX
 #include "tdfx_priv.h"
-#else
-#define PROPDATA
-#define PROPSAREADATA
-#endif
-extern Bool TDFXInitPrivate(ScreenPtr pScreen);
-extern void TDFXShutdownPrivate(ScreenPtr pScreen);
-extern void TDFXSwapContextPrivate(ScreenPtr pScreen);
+extern void TDFXSwapContextFifo(ScreenPtr pScreen);
 extern void TDFXLostContext(ScreenPtr pScreen);
+extern Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples);
+extern Bool TDFXDisableSLI(TDFXPtr pTDFX);
 
 #ifdef XF86DRI
 extern void FillPrivateDRI(TDFXPtr pTDFX, TDFXDRIPtr pTDFXDRI);
@@ -126,6 +116,7 @@ typedef struct {
   unsigned int srcbaseaddr;
   unsigned int dstbaseaddr;
   unsigned char ExtVga[2];
+  unsigned int dactable[512];
 } TDFXRegRec, *TDFXRegPtr;
 
 typedef struct TextureData_t {
@@ -149,8 +140,8 @@ typedef struct _TDFXRec {
   int MaxClock;
   int ChipType;
   pciVideoPtr PciInfo;
-  int LinearAddr[MAXCHIPS];
-  int MMIOAddr[MAXCHIPS];
+  unsigned long LinearAddr[MAXCHIPS];
+  unsigned long MMIOAddr[MAXCHIPS];
   EntityInfoPtr pEnt;
   int numChips;
   PCITAG PciTag[MAXCHIPS];
@@ -198,6 +189,31 @@ typedef struct _TDFXRec {
   TDFXConfigPrivPtr pVisualConfigsPriv;
   TDFXRegRec DRContextRegs;
 #endif
+  /* State for video */
+  FBAreaPtr offscreenYUVBuf;
+  int offscreenYUVBufWidth;
+  int offscreenYUVBufHeight;
+  
+  /* This is a small register shadow.  I'm only shadowing 
+   *   sst2dDstFmt
+   *   sst2dSrcFmt
+   * If a real register shadow is ever needed we should probably
+   * shadow everything and make it happen automatically for every write. */
+  INT32 sst2DSrcFmtShadow;
+  INT32 sst2DDstFmtShadow;
+  int pixmapCacheLinesMin;
+  int pixmapCacheLinesMax;
+  FBAreaPtr reservedArea;
+  Bool ShowCache;
+  Bool OverlayXvideo;
+  Bool TextureXvideo;
+  int videoKey;
+  void (*VideoTimerCallback)(ScrnInfoPtr, Time);
+  FBLinearPtr overlayBuffer;
+  FBAreaPtr textureBuffer;
+  XF86VideoAdaptorPtr overlayAdaptor;
+  XF86VideoAdaptorPtr textureAdaptor;
+  ScreenBlockHandlerProcPtr BlockHandler;
 } TDFXRec;
 
 typedef struct {
@@ -206,6 +222,15 @@ typedef struct {
   int CtxOwner;
   int TexOwner;
 } TDFXSAREAPriv;
+
+typedef struct {
+   RegionRec     clip;
+   CARD32        colorKey;
+   int           filterQuality;
+   CARD32        videoStatus;
+   Time          offTime;
+   Time          freeTime;
+} TDFXPortPrivRec, *TDFXPortPrivPtr;
 
 #define TDFXPTR(p) ((TDFXPtr)((p)->driverPrivate))
 
@@ -232,7 +257,7 @@ extern Bool TDFXDRIFinishScreenInit(ScreenPtr pScreen);
 extern Bool TDFXDGAInit(ScreenPtr pScreen);
 extern void TDFXCursorGrabMemory(ScreenPtr pScreen);
 extern void TDFXSetLFBConfig(TDFXPtr pTDFX);
-extern void TDFXSendNOPPrivate(ScrnInfoPtr pScrn);
+extern void TDFXSendNOPFifo(ScrnInfoPtr pScrn);
 
 extern Bool TDFXSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 extern void TDFXAdjustFrame(int scrnIndex, int x, int y, int flags);
@@ -260,33 +285,4 @@ extern void TDFXSubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y,
 extern void TDFXSelectBuffer(TDFXPtr pTDFX, int which);
 
 
-#ifndef PROP_3DFX
-#define DECLARE(a)
-#define DECLARE_LAUNCH(size, x)
-#ifdef TDFX_DEBUG_CMDS
-#define TDFXMakeRoom(p, n) \
-  do { \
-    if (cmdCnt) \
-      ErrorF("Previous TDFXMakeRoom passed incorrect size\n"); \
-    cmdCnt=n; \
-    lastAddr=0;
-    TDFXMakeRoomNoProp(p, n); \
-  } while(0)
-#define TDFXWriteLong(p, a, v) \
-  do { \
-    if (lastAddr && a<lastAddr) \
-      ErrorF("TDFXWriteLong not ordered\n"); \
-    lastAddr=a; \
-    cmdCnt--; \
-    TDFXWriteLongMMIO(p, a, v); \
-  while (0)
-#else
-#define TDFXMakeRoom(p, n) TDFXMakeRoomNoProp(p, n)
-#define TDFXWriteLong(p, a, v) TDFXWriteLongMMIO(p, a, v)
 #endif
-#define TDFXSendNOP TDFXSendNOPNoProp
-#endif
-
-#endif
-
-

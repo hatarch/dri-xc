@@ -2,6 +2,8 @@
  * Driver for CL-GD5480.
  * Itai Nahshon.
  *
+ * Support for the CL-GD7548: David Monniaux
+ *
  * This is mainly a cut & paste from the MGA driver.
  * Original autors and contributors list include:
  *	Radoslaw Kapitan, Andrew Vanderstock, Dirk Hohndel,
@@ -9,7 +11,7 @@
  *	Guy DESBIEF
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/cir_driver.c,v 1.58 2000/04/27 16:26:47 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/cir_driver.c,v 1.62 2000/12/06 15:35:15 eich Exp $ */
 
 /* All drivers should typically include these */
 #include "xf86.h"
@@ -27,6 +29,10 @@
 #include "xf86Pci.h"
 
 #include "cir.h"
+#include "alp.h"
+#include "lg.h"
+
+#include "vbe.h"
 
 /*
  * Forward definitions for the functions that make up the driver.
@@ -37,11 +43,6 @@
 static OptionInfoPtr	CIRAvailableOptions(int chipid, int busid);
 static void	CIRIdentify(int flags);
 static Bool	CIRProbe(DriverPtr drv, int flags);
-
-extern OptionInfoPtr	AlpAvailableOptions(int chipid);
-extern OptionInfoPtr	LgAvailableOptions(int chipid);
-extern ScrnInfoPtr AlpProbe(int entity);
-extern ScrnInfoPtr LgProbe(int entity);
 
 static Bool lg_loaded = FALSE;
 static Bool alp_loaded = FALSE;
@@ -87,6 +88,7 @@ SymTabRec CIRChipsets[] = {
 	{ PCI_CHIP_GD5464,		"CL-GD5464" },
 	{ PCI_CHIP_GD5464BD,	"CL-GD5464BD" },
 	{ PCI_CHIP_GD5465,		"CL-GD5465" },
+	{ PCI_CHIP_GD7548,              "CL-GD7548" },
 	{-1,					NULL }
 };
 
@@ -103,6 +105,7 @@ PciChipsets CIRPciChipsets[] = {
 	{ PCI_CHIP_GD5464,	PCI_CHIP_GD5464,	RES_SHARED_VGA },
 	{ PCI_CHIP_GD5464BD,PCI_CHIP_GD5464BD,	RES_SHARED_VGA },
 	{ PCI_CHIP_GD5465,	PCI_CHIP_GD5465,	RES_SHARED_VGA },
+        { PCI_CHIP_GD7548,      PCI_CHIP_GD7548,        RES_SHARED_VGA },
 	{ -1,				-1,					RES_UNDEFINED}
 };
 
@@ -117,10 +120,12 @@ PciChipsets CIRPciChipsets[] = {
 
 static const char *alpSymbols[] = {
 	"AlpProbe",
+	"AlpAvailableOptions",
 	NULL
 };
 static const char *lgSymbols[] = {
 	"LgProbe",
+	"LgAvailableOptions",
 	NULL
 };
 
@@ -182,15 +187,18 @@ CIRAvailableOptions(int chipid, int busid)
 {
 	int chip = chipid & 0xffff;
 
-	if (chip == PCI_CHIP_GD5462 ||
-	    chip == PCI_CHIP_GD5464 ||
-	    chip == PCI_CHIP_GD5464BD ||
-	    chip == PCI_CHIP_GD5465) {
+        switch (chip)
+	{
+	case PCI_CHIP_GD5462:
+	case PCI_CHIP_GD5464:
+	case PCI_CHIP_GD5464BD:
+	case PCI_CHIP_GD5465:
 		if (lg_loaded)
 			return LgAvailableOptions(chipid);
 		else
 			return NULL;
-	} else {
+
+	default:
 		if (alp_loaded)
 			return AlpAvailableOptions(chipid);
 		else
@@ -202,7 +210,7 @@ static Bool
 CIRProbe(DriverPtr drv, int flags)
 {
     int i;
-    GDevPtr *devSections = NULL;
+    GDevPtr *devSections;
     pciVideoPtr pPci;
     int *usedChips;
     int numDevSections;
@@ -253,9 +261,7 @@ CIRProbe(DriverPtr drv, int flags)
 				    CIRChipsets, CIRPciChipsets, devSections,
  				    numDevSections, drv, &usedChips);
     /* Free it since we don't need that list after this */
-    if (devSections)
- 	xfree(devSections);
-    devSections = NULL;
+    xfree(devSections);
     if (numUsed <= 0)
  	return FALSE;
     if (flags & PROBE_DETECT)
@@ -345,14 +351,18 @@ CirMapMem(CirPtr pCir, int scrnIndex)
 		 * byte/short access.  Common-level will automatically use
 		 * sparse mapping for MMIO.
 		 */
-		pCir->IOBase = xf86MapPciMem(scrnIndex, mmioFlags, pCir->PciTag,
-										pCir->IOAddress, pCir->IoMapSize);
+		pCir->IOBase =
+		  xf86MapPciMem(scrnIndex, mmioFlags, pCir->PciTag,
+		       	        pCir->IOAddress, pCir->IoMapSize);
 		if (pCir->IOBase == NULL)
 			return FALSE;
 	}
 
 #ifdef CIR_DEBUG
-	ErrorF("CirMapMem pCir->IOBase=0x%08x\n", pCir->IOBase);
+	ErrorF("CirMapMem pCir->IOBase=0x%08x [length=%08x] from PCI=%08x\n",
+	       pCir->IOBase, pCir->IoMapSize, pCir->IOAddress);
+	ErrorF("MMIO[GR31] = %2X\n", (int)
+	       ((volatile unsigned char*) pCir->IOBase)[0x40]);
 #endif
 
 	return TRUE;
@@ -381,4 +391,15 @@ CirUnmapMem(CirPtr pCir, int scrnIndex)
 	xf86UnMapVidMem(scrnIndex, (pointer)pCir->FbBase, pCir->FbMapSize);
 	pCir->FbBase = NULL;
 	return TRUE;
+}
+
+void
+cirProbeDDC(ScrnInfoPtr pScrn, int index)
+{
+    vbeInfoPtr pVbe;
+
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+        pVbe = VBEInit(NULL,index);
+        ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
+    }
 }

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atichip.h,v 1.11 2000/08/04 21:07:13 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atichip.h,v 1.13 2000/10/10 15:16:34 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -79,9 +79,14 @@ typedef enum
     ATI_CHIP_MOBILITY,          /* Mach64 */
     ATI_CHIP_Mach64,            /* Mach64 */
     ATI_CHIP_RAGE128GL,         /* Rage128 */
-    ATI_CHIP_RAGE128PRO,        /* Rage128 */
-    ATI_CHIP_RAGE128MOBILITY,   /* Rage128 */
-    ATI_CHIP_Rage128            /* Rage128 */
+    ATI_CHIP_RAGE128VR,         /* Rage128 */
+    ATI_CHIP_RAGE128PROGL,      /* Rage128 */
+    ATI_CHIP_RAGE128PROVR,      /* Rage128 */
+    ATI_CHIP_RAGE128MOBILITY3,  /* Rage128 */
+    ATI_CHIP_RAGE128MOBILITY4,  /* Rage128 */
+    ATI_CHIP_Rage128,           /* Rage128 */
+    ATI_CHIP_RADEON,            /* Radeon */
+    ATI_CHIP_HDTV               /* HDTV */
 } ATIChipType;
 
 extern const char *ATIChipNames[];

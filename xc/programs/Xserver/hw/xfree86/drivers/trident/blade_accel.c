@@ -23,7 +23,7 @@
  * 
  * Trident Blade3D accelerated options.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/blade_accel.c,v 1.7 2000/07/05 13:41:37 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/blade_accel.c,v 1.14 2000/12/06 14:33:59 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -94,15 +94,15 @@ static void BladeSubsequentColor8x8PatternFillRect(ScrnInfoPtr pScrn,
 static void BladeSetupForImageWrite(ScrnInfoPtr pScrn, int rop,
    				unsigned int planemask, int transparency_color,
    				int bpp, int depth);
-static void BladeSubsequentImageWriteRect(ScrnInfoPtr pScrn, int x, int y,
-   				int w, int h, int skipleft);
+static void BladeSubsequentImageWriteRect(ScrnInfoPtr pScrn, int x,
+   				int y, int w, int h, int skipleft);
 
 static void
 BladeInitializeAccelerator(ScrnInfoPtr pScrn)
 {
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
     CARD32 stride;
-
+ 
     stride = (pScrn->displayWidth >> 3) << 20;
 
     BLADE_OUT(0x21C8, stride);
@@ -128,10 +128,14 @@ BladeInitializeAccelerator(ScrnInfoPtr pScrn)
     BLADE_OUT(0x21BC, stride);
     BLADE_OUT(0x21C0, stride);
     BLADE_OUT(0x21C4, stride);
+#if 0
+    /* It appears that the driver sometimes misdetects the RAM type, so we
+     * don't force this for now */
     if (pTrident->HasSGRAM)
     	BLADE_OUT(0x2168, 1<<26); /* Enables Block Write if available (SGRAM) */
     else
 	BLADE_OUT(0x2168, 0);
+#endif
     BLADE_OUT(0x216C, 0);
 }
 
@@ -146,6 +150,7 @@ BladeAccelInit(ScreenPtr pScreen)
     pTrident->AccelInfoRec = infoPtr = XAACreateInfoRec();
     if (!infoPtr) return FALSE;
 
+    pTrident->InitializeAccelerator = BladeInitializeAccelerator;
     BladeInitializeAccelerator(pScrn);
 
     infoPtr->Flags = PIXMAP_CACHE |
@@ -156,9 +161,6 @@ BladeAccelInit(ScreenPtr pScreen)
 
     infoPtr->SetClippingRectangle = BladeSetClippingRectangle;
     infoPtr->DisableClipping = BladeDisableClipping;
-    infoPtr->ClippingFlags = HARDWARE_CLIP_SOLID_FILL |
-			     HARDWARE_CLIP_SCREEN_TO_SCREEN_COPY |
-			     HARDWARE_CLIP_MONO_8x8_FILL;
 
 #if 0
     infoPtr->SolidLineFlags = 0;
@@ -214,8 +216,8 @@ BladeAccelInit(ScreenPtr pScreen)
 
     infoPtr->CPUToScreenColorExpandFillFlags = CPU_TRANSFER_PAD_DWORD |
 				LEFT_EDGE_CLIPPING |
-				LEFT_EDGE_CLIPPING_NEGATIVE_X |
 				SYNC_AFTER_COLOR_EXPAND |
+				NO_PLANEMASK |
 				BIT_ORDER_IN_BYTE_MSBFIRST |
 			        SCANLINE_PAD_DWORD;
     infoPtr->ColorExpandRange = 0x10000;
@@ -226,10 +228,9 @@ BladeAccelInit(ScreenPtr pScreen)
 				BladeSubsequentCPUToScreenColorExpand;
 
     infoPtr->SetupForImageWrite = BladeSetupForImageWrite;
-    infoPtr->SubsequentImageWriteRect = BladeSubsequentImageWriteRect;
+    infoPtr->SubsequentImageWriteRect = 
+					BladeSubsequentImageWriteRect;
     infoPtr->ImageWriteFlags =  NO_PLANEMASK |
-				NO_TRANSPARENCY |
-				LEFT_EDGE_CLIPPING_NEGATIVE_X |
 				LEFT_EDGE_CLIPPING |
 				CPU_TRANSFER_PAD_DWORD |
 				SYNC_AFTER_IMAGE_WRITE;
@@ -246,25 +247,6 @@ BladeAccelInit(ScreenPtr pScreen)
     xf86InitFBManager(pScreen, &AvailFBArea);
 
     return(XAAInit(pScreen, infoPtr));
-}
-
-static void
-BladeSyncClip(ScrnInfoPtr pScrn)
-{
-    TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
-    int busy;
-    int cnt = 10000000;
-
-    BLADEBUSY(busy);
-    while (busy != 0) {
-	if (--cnt < 0) {
-	    ErrorF("GE timeout\n");
-	    BLADE_OUT(0x2124, 1<<7);
-	    BLADE_OUT(0x2124, 0);
-	    break;
-	}
-    	BLADEBUSY(busy);
-    }
 }
 
 static void
@@ -336,8 +318,6 @@ BladeSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
 	BLADE_OUT(0x2108, y2<<16 | x2);
 	BLADE_OUT(0x210C, ((y2+h-1)&0xfff)<<16 | ((x2+w-1)&0xfff));
     }
-    if (!pTrident->UsePCIRetry)
-    	BladeSyncClip(pScrn);
 }
 
 static void
@@ -411,9 +391,6 @@ BladeSubsequentSolidBresenhamLine( ScrnInfoPtr pScrn,
     BLADE_OUT(0x2140, E<<30 | (y&0xfff)<<20 | ((x&0xfff)<<4));
     BLADE_OUT(0x2144, D<<30 | (((dmaj-dmin)&0xfff) << 16) | (-dmin&0xfff));
     BLADE_OUT(0x2148, ((-(dmin+e)&0xfff) << 16));
-
-    if (!pTrident->UsePCIRetry)
-    	BladeSyncClip(pScrn);
 }
 
 
@@ -437,9 +414,6 @@ BladeSubsequentSolidTwoPointLine( ScrnInfoPtr pScrn,
     if (flags & OMIT_LAST)
 	BladeDisableClipping(pScrn);
 #endif
-
-    if (!pTrident->UsePCIRetry)
-    	BladeSyncClip(pScrn);
 }
 
 static void
@@ -487,9 +461,6 @@ BladeSubsequentDashedTwoPointLine( ScrnInfoPtr pScrn,
 
     if (flags & OMIT_LAST)
 	BladeDisableClipping(pScrn);
-
-    if (!pTrident->UsePCIRetry)
-    	BladeSyncClip(pScrn);
 }
 
 static void
@@ -517,8 +488,6 @@ BladeSubsequentFillRectSolid(ScrnInfoPtr pScrn, int x, int y, int w, int h)
     BLADE_OUT(0x2144, 0x20000000 | pTrident->BltScanDirection | 1<<19 | 1<<4 | 2<<2 | (pTrident->Clipping ? 1:0));
     BLADE_OUT(0x2108, y<<16 | x);
     BLADE_OUT(0x210C, ((y+h-1)&0xfff)<<16 | ((x+w-1)&0xfff));
-    if (!pTrident->UsePCIRetry)
-    	BladeSyncClip(pScrn);
 }
 
 static void 
@@ -597,34 +566,6 @@ BladeSubsequentCPUToScreenColorExpand(ScrnInfoPtr pScrn,
     BLADE_OUT(0x210C, ((y+h-1)&0xfff)<<16 | ((x+w-1)&0xfff));
 }
 
-static void MoveDWORDS(
-   register CARD32* dest,
-   register CARD32* src,
-   register int dwords )
-{
-     while(dwords & ~0x03) {
-	*dest = *src;
-	*(dest + 1) = *(src + 1);
-	*(dest + 2) = *(src + 2);
-	*(dest + 3) = *(src + 3);
-	src += 4;
-	dest += 4;
-	dwords -= 4;
-     }	
-     if (!dwords) return;
-     *dest = *src;
-     dest += 1;
-     src += 1;
-     if (dwords == 1) return;
-     *dest = *src;
-     dest += 1;
-     src += 1;
-     if (dwords == 2) return;
-     *dest = *src;
-     dest += 1;
-     src += 1;
-}
-
 static void 
 BladeSetupForMono8x8PatternFill(ScrnInfoPtr pScrn, 
 					   int patternx, int patterny, 
@@ -676,8 +617,6 @@ BladeSubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn,
     BLADE_OUT(0x2144, 0x20000000 | pTrident->BltScanDirection | 7<<12 | 1<<4 | 1<<19 | 2<<2 | clip);
     BLADE_OUT(0x2108, y<<16 | x);
     BLADE_OUT(0x210C, ((y+h-1)&0xfff)<<16 | ((x+w-1)&0xfff));
-    if (!pTrident->UsePCIRetry)
-    	BladeSyncClip(pScrn);
 }
 
 static void 
@@ -745,6 +684,6 @@ static void BladeSubsequentImageWriteRect(
 
     if (skipleft) BladeSetClippingRectangle(pScrn,x+skipleft,y,(x+w-1),(y+h-1));
     BLADE_OUT(0x2144, 0xE0000000 | 1<<19 | 1<<4 | pTrident->BltScanDirection | (skipleft ? 1 : 0));
-    BLADE_OUT(0x2108, y<<16 | x);
+    BLADE_OUT(0x2108, y<<16 | (x&0xfff));
     BLADE_OUT(0x210C, ((y+h-1)&0xfff)<<16 | ((x+w-1)&0xfff));
 }

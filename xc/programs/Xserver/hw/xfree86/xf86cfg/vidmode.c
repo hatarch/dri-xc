@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/vidmode.c,v 1.1 2000/05/18 16:30:00 dawes Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/vidmode.c,v 1.4 2000/11/14 21:59:24 dawes Exp $
  */
 
 /*
@@ -34,7 +34,6 @@
  */
 
 #include "vidmode.h"
-#include <X11/extensions/Xinerama.h>
 #include <X11/Xaw/Command.h>
 #include <X11/Xaw/Form.h>
 #include <X11/Xaw/Label.h>
@@ -474,7 +473,6 @@ VideoModeInitialize(void)
     rep = XtCreateManagedWidget("prev", commandWidgetClass, vtune, NULL, 0);
     XtAddCallback(rep, XtNcallback, SwitchCallback, (XtPointer)-1);
     mode = XtCreateManagedWidget("mode", menuButtonWidgetClass, vtune, NULL, 0);
-    menu = XtCreatePopupShell("menu", simpleMenuWidgetClass, vtune, NULL, 0);
     rep = XtCreateManagedWidget("next", commandWidgetClass, vtune, NULL, 0);
     XtAddCallback(rep, XtNcallback, SwitchCallback, (XtPointer)1);
 
@@ -494,7 +492,8 @@ VideoModeInitialize(void)
 	XmuSnprintf(name, sizeof(name), "%s.%d", dispstr, i);
 	rep = XtCreateManagedWidget(name, smeBSBObjectClass, screenp,
 				    NULL, 0);
-	XtAddCallback(rep, XtNcallback, ChangeScreenCallback, (XtPointer)i);
+	XtAddCallback(rep, XtNcallback, ChangeScreenCallback,
+	    (XtPointer)(long)i);
 	if (i == 0) {
 	    screenb = XtVaCreateManagedWidget("screenB", menuButtonWidgetClass,
 					      vtune,
@@ -504,8 +503,6 @@ VideoModeInitialize(void)
 	}
     }
     XtRealizeWidget(screenp);
-    monitor = XtCreatePopupShell("monitorP", simpleMenuWidgetClass,
-				 vtune, NULL, 0);
 
     rep = XtCreateManagedWidget("up", repeaterWidgetClass,
 				vtune, NULL, 0);
@@ -579,8 +576,8 @@ VideoModeInitialize(void)
     add = XtCreateManagedWidget("add", commandWidgetClass, vtune, NULL, 0);
     XtAddCallback(add, XtNcallback, AddModeCallback, NULL);
     XtCreateManagedWidget("addto", labelWidgetClass, vtune, NULL, 0);
-    monitorb = XtVaCreateManagedWidget("ident", menuButtonWidgetClass, vtune,
-				       XtNmenuName, "monitorP", NULL, 0);
+    monitorb = XtCreateManagedWidget("ident", menuButtonWidgetClass, vtune,
+				     NULL, 0);
     XtCreateManagedWidget("as", labelWidgetClass, vtune, NULL, 0);
     text = XtVaCreateManagedWidget("text", asciiTextWidgetClass, vtune,
 				   XtNeditType, XawtextEdit, NULL, 0);
@@ -601,10 +598,11 @@ VideoModeConfigureStart(void)
     else
 	XtMapWidget(vtune);
     if (vidtune != NULL) {
-	int i;
 	Arg args[1];
 	Boolean state;
 	XF86ConfMonitorPtr mon;
+	static char menuName[16];
+	static int menuN;
 
 	XtErrorFunc = XSetErrorHandler(VidmodeError);
 	XF86VidModeLockModeSwitch(XtDisplay(toplevel), vidtune->screen, True);
@@ -617,8 +615,14 @@ VideoModeConfigureStart(void)
 	XtSetSensitive(apply, !state);
 	autoflag = state;
 
-	for (i = 0; i < ((CompositeWidget)monitor)->composite.num_children; i++)
-	    XtDestroyWidget(((CompositeWidget)monitor)->composite.children[i]);
+	if (monitor)
+	    XtDestroyWidget(monitor);
+	XmuSnprintf(menuName, sizeof(menuName), "menuP%d", menuN);
+	menuN = !menuN;
+	monitor = XtCreatePopupShell(menuName, simpleMenuWidgetClass,
+				     vtune, NULL, 0);
+	XtVaSetValues(monitorb, XtNmenuName, menuName, NULL, 0);
+
 	mon = XF86Config->conf_monitor_lst;
 	while (mon != NULL) {
 	    Widget sme = XtCreateManagedWidget(mon->mon_identifier,
@@ -782,7 +786,7 @@ AdjustMonitorCallback(Widget w, XtPointer client_data, XtPointer call_data)
 {
     if (repeater != w)
 	return;
-    switch ((int)client_data) {
+    switch ((long)client_data) {
 	case LEFT:
 	    if (modeline.hsyncend + 4 < modeline.htotal) {
 		modeline.hsyncstart += 4;
@@ -936,7 +940,7 @@ ApplyCallback(Widget w, XtPointer call_data, XtPointer client_data)
 static void
 AutoCallback(Widget w, XtPointer call_data, XtPointer client_data)
 {
-    autoflag = (Bool)client_data;
+    autoflag = (Bool)(long)client_data;
     XtSetSensitive(apply, !autoflag);
 }
 
@@ -970,7 +974,7 @@ SelectCallback(Widget w, XtPointer call_data, XtPointer client_data)
 static void
 SwitchCallback(Widget w, XtPointer call_data, XtPointer client_data)
 {
-    int direction = (int)call_data;
+    int direction = (long)call_data;
     Arg args[1];
     Bool result;
     char label[32];
@@ -1021,7 +1025,7 @@ ChangeScreenCallback(Widget w, XtPointer call_data, XtPointer client_data)
 {
     Arg args[1];
 
-    screenno = (int)call_data;
+    screenno = (long)call_data;
     if (screenno > computer.num_vidmodes || screenno < 0 ||
 	vidtune == computer.vidmodes[screenno])
 	return;
@@ -1069,13 +1073,19 @@ GetModes(void)
     int i;
     char label[32];
     Arg args[1];
+    static char menuName[16];
+    static int menuN;
 
     XFree(vidtune->infos);
     XF86VidModeGetAllModeLines(XtDisplay(toplevel), vidtune->screen,
 			       &vidtune->num_infos, &vidtune->infos);
 
-    for (i = 0; i < ((CompositeWidget)menu)->composite.num_children; i++)
-	XtDestroyWidget(((CompositeWidget)menu)->composite.children[i]);
+    XmuSnprintf(menuName, sizeof(menuName), "menu%d", menuN);
+    menuN = !menuN;
+    if (menu)
+	XtDestroyWidget(menu);
+    menu = XtCreatePopupShell(menuName, simpleMenuWidgetClass, vtune, NULL, 0);
+    XtVaSetValues(mode, XtNmenuName, menuName, NULL, 0);
     for (i = 0; i < vidtune->num_infos; i++) {
 	Widget sme;
 
@@ -1105,7 +1115,7 @@ PopdownForce(Widget w, XtPointer user_data, XtPointer call_data)
 {
     asking_force = 0;
     XtPopdown(forceshell);
-    do_force = (int)user_data;
+    do_force = (long)user_data;
 }
 
 void
@@ -1155,7 +1165,7 @@ AddModeCallback(Widget w, XtPointer call_data, XtPointer client_data)
 	    XBell(XtDisplay(w), 80);
 	    return;
 	}	    
-	if (xf86FindModeLine(label, vidtune->monitor->mon_modeline_lst)
+	if (xf86findModeLine(label, vidtune->monitor->mon_modeline_lst)
 	    != NULL && !ForceAddMode())
 	    return;
 
@@ -1174,7 +1184,7 @@ AddModeCallback(Widget w, XtPointer call_data, XtPointer client_data)
 	mode->ml_flags = modeline.flags;
 	mode->ml_hskew = modeline.hskew;
 	vidtune->monitor->mon_modeline_lst =
-	    xf86AddModeLine(vidtune->monitor->mon_modeline_lst, mode);
+	    xf86addModeLine(vidtune->monitor->mon_modeline_lst, mode);
     }
     else
 	XBell(XtDisplay(w), 80);

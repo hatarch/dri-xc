@@ -1,36 +1,32 @@
 /*
- * Copyright 1997,1998 by Alan Hourihane, Wigan, England.
+ * Copyright 2000 by Sven Luther <luther@dpt-info.u-strasbg.fr>.
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
  * the above copyright notice appear in all copies and that both that
  * copyright notice and this permission notice appear in supporting
- * documentation, and that the name of Alan Hourihane not be used in
+ * documentation, and that the name of Sven Luther not be used in
  * advertising or publicity pertaining to distribution of the software without
- * specific, written prior permission.  Alan Hourihane makes no representations
- * about the suitability of this software for any purpose.  It is provided
+ * specific, written prior permission. Sven Luther makes no representations
+ * about the suitability of this software for any purpose. It is provided
  * "as is" without express or implied warranty.
  *
- * ALAN HOURIHANE DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
+ * SVEN LUTHER DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
  * INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO
- * EVENT SHALL ALAN HOURIHANE BE LIABLE FOR ANY SPECIAL, INDIRECT OR
+ * EVENT SHALL SVEN LUTHER BE LIABLE FOR ANY SPECIAL, INDIRECT OR
  * CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE,
  * DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  *
- * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
- *           Dirk Hohndel, <hohndel@suse.de>
- *           Stefan Dirsch, <sndirsch@suse.de>
- *           Mark Vojkovich, <mvojkovi@ucsd.edu>
- *           Michel Dänzer, <michdaen@iiic.ethz.ch>
- *           Sven Luther, <luther@dpt-info.u-strasbg.fr>
+ * Authors:  Sven Luther, <luther@dpt-info.u-strasbg.fr>
+ *           Alan Hourihane, <alanh@fairlite.demon.co.uk>
  *
  * this work is sponsored by Appian Graphics.
  * 
  * Permedia 3 accelerated options.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm3_accel.c,v 1.2 2000/06/14 18:20:34 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm3_accel.c,v 1.7 2000/11/28 16:10:39 dawes Exp $ */
 
 #include "Xarch.h"
 #include "xf86.h"
@@ -45,30 +41,31 @@
 #include "fb.h"
 
 #include "glint_regs.h"
+#include "pm3_regs.h"
 #include "glint.h"
 
 #include "xaalocal.h"		/* For replacements */
 
 #define DEBUG 0
+#define USE_DIRECT_FIFO_WRITES 1
 
 #if DEBUG
-# define TRACE_ENTER(str)       ErrorF("pm2_accel: " str " %d\n",pScrn->scrnIndex)
-# define TRACE_EXIT(str)        ErrorF("pm2_accel: " str " done\n")
-# define TRACE(str)             ErrorF("pm2_accel trace: " str "\n")
+# define TRACE_ENTER(str)       ErrorF("pm3_accel: " str " %d\n",pScrn->scrnIndex)
+# define TRACE_EXIT(str)        ErrorF("pm3_accel: " str " done\n")
+# define TRACE(str)             ErrorF("pm3_accel trace: " str "\n")
 #else
 # define TRACE_ENTER(str)
 # define TRACE_EXIT(str)
 # define TRACE(str)
 #endif
 
-static void Permedia3SetupForFillRectSolid(ScrnInfoPtr pScrn, int color,
-				int rop, unsigned int planemask);
-static void Permedia3SubsequentFillRectSolid(ScrnInfoPtr pScrn, int x,
-				int y, int w, int h);
-static void Permedia3SetupForFillRectSolid24bpp(ScrnInfoPtr pScrn,int color,
-				int rop, unsigned int planemask);
-static void Permedia3SubsequentFillRectSolid24bpp(ScrnInfoPtr pScrn, int x,
-				int y, int w, int h);
+/* Sync */
+void Permedia3Sync(ScrnInfoPtr pScrn);
+/* Clipping */
+static void Permedia3SetClippingRectangle(ScrnInfoPtr pScrn, int x, int y,
+				int w, int h);
+static void Permedia3DisableClipping(ScrnInfoPtr pScrn);
+/* ScreenToScreenCopy */
 static void Permedia3SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
 				int x1, int y1, int x2,
 				int y2, int w, int h);
@@ -76,158 +73,261 @@ static void Permedia3SetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
 				int xdir, int ydir, int rop, 
                                 unsigned int planemask,
 				int transparency_color);
-static void Permedia3SubsequentScreenToScreenCopy2432bpp(ScrnInfoPtr pScrn,
-				int x1, int y1, int x2, int y2, int w, int h);
-static void Permedia3SetupForScreenToScreenCopy2432bpp(ScrnInfoPtr pScrn,
-				int xdir, int ydir, int rop,
-				unsigned int planemask,
-				int transparency_color);
-static void Permedia3SetClippingRectangle(ScrnInfoPtr pScrn, int x, int y,
-				int w, int h);
-static void Permedia3DisableClipping(ScrnInfoPtr pScrn);
-static void Permedia3SetupForSolidLine(ScrnInfoPtr pScrn, int color,
+/* SolidFill */
+static void Permedia3SetupForFillRectSolid(ScrnInfoPtr pScrn, int color,
 				int rop, unsigned int planemask);
-static void Permedia3SubsequentHorVertLine(ScrnInfoPtr pScrn, int x, int y, 
-				int len, int dir);
-static void Permedia3SubsequentSolidBresenhamLine(ScrnInfoPtr pScrn,
-        			int x, int y, int dmaj, int dmin, int e, 
-				int len, int octant);
-static void Permedia3WriteBitmap(ScrnInfoPtr pScrn, int x, int y, int w, int h, 
-				unsigned char *src, int srcwidth, int skipleft, 
-				int fg, int bg, int rop,unsigned int planemask);
+static void Permedia3SubsequentFillRectSolid(ScrnInfoPtr pScrn, int x,
+				int y, int w, int h);
+/* 8x8 Mono Pattern Fills */
 static void Permedia3SetupForMono8x8PatternFill(ScrnInfoPtr pScrn, 
-				int patternx, int patterny, int fg, int bg, 
+				int patternx, int patterny, int fg, int bg,
 				int rop, unsigned int planemask);
 static void Permedia3SubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn, 
-				int patternx, int patterny, int x, int y, 
+				int x_offset, int y_offset, int x, int y, 
 				int w, int h);
-static void Permedia3SetupForMono8x8PatternFill24bpp(ScrnInfoPtr pScrn, 
-				int patternx, int patterny, int fg, int bg, 
-				int rop, unsigned int planemask);
-static void Permedia3SubsequentMono8x8PatternFillRect24bpp(ScrnInfoPtr pScrn, 
-				int patternx, int patterny, int x, int y, 
-				int w, int h);
-static void Permedia3WritePixmap8bpp(ScrnInfoPtr pScrn, int x, int y, int w, 
-				int h, unsigned char *src, int srcwidth, 
-				int rop, unsigned int planemask, 
-				int transparency_color, int bpp, int depth);
-static void Permedia3WritePixmap16bpp(ScrnInfoPtr pScrn, int x, int y, int w, 
-				int h, unsigned char *src, int srcwidth, 
-				int rop, unsigned int planemask, 
-				int transparency_color, int bpp, int depth);
-#if 0
-static void Permedia3WritePixmap24bpp(ScrnInfoPtr pScrn, int x, int y, int w, 
-				int h, unsigned char *src, int srcwidth, 
-				int rop, unsigned int planemask, 
-				int transparency_color, int bpp, int depth);
-#endif
-static void Permedia3WritePixmap32bpp(ScrnInfoPtr pScrn, int x, int y, int w, 
-				int h, unsigned char *src, int srcwidth, 
-				int rop, unsigned int planemask, 
-				int transparency_color, int bpp, int depth);
+/* Color Expansion Fills */
 static void Permedia3SetupForCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 				int fg, int bg, int rop,unsigned int planemask);
 static void Permedia3SubsequentCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, 
 				int x, int y, int w, int h, int skipleft);
-static void Permedia3SetupForScanlineCPUToScreenColorExpandFill(
-				ScrnInfoPtr pScrn,
-				int fg, int bg, int rop, 
-				unsigned int planemask);
-static void Permedia3SubsequentScanlineCPUToScreenColorExpandFill(
-				ScrnInfoPtr pScrn, int x,
-				int y, int w, int h, int skipleft);
-static void Permedia3SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno);
-static void Permedia3LoadCoord(ScrnInfoPtr pScrn, int x, int y, int w, int h);
-static void Permedia3PolylinesThinSolidWrapper(DrawablePtr pDraw, GCPtr pGC,
-   				int mode, int npt, DDXPointPtr pPts);
-static void Permedia3PolySegmentThinSolidWrapper(DrawablePtr pDraw, GCPtr pGC,
- 				int nseg, xSegment *pSeg);
-
-#define MAX_FIFO_ENTRIES 256
-
-#if X_BYTE_ORDER == X_BIG_ENDIAN
-# define STIPPLE_SWAP	1<<18		/* Mirror stipple pattern horizontally */
-#else
-# define STIPPLE_SWAP	0
-#endif
+/* Direct Fifo Bitmap Writes */
+static void Permedia3WriteBitmap(ScrnInfoPtr pScrn, int x, int y, int w, int h, 
+				unsigned char *src, int srcwidth, int skipleft, 
+				int fg, int bg, int rop,unsigned int planemask);
+/* Images Writes */
+static void Permedia3SetupForImageWrite(ScrnInfoPtr pScrn, int rop,
+				unsigned int planemask, int trans_color,
+				int bpp, int depth);
+static void Permedia3SubsequentImageWriteRect(ScrnInfoPtr pScrn, 
+				int x, int y, int w, int h, int skipleft);
+/* Direct Fifo Pixmap Writes */
+static void Permedia3WritePixmap(ScrnInfoPtr pScrn, int x, int y, int w, int h,
+				unsigned char *src, int srcwidth, int rop,
+				unsigned int planemask, int transparency_color,
+				int bpp, int depth);
 
 void
 Permedia3InitializeEngine(ScrnInfoPtr pScrn)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
+    int colorformat = 0;
 
     /* Initialize the Accelerator Engine to defaults */
-
     TRACE_ENTER("Permedia3InitializeEngine");
 
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	ScissorMode);
-    GLINT_SLOW_WRITE_REG(UNIT_ENABLE,	FBWriteMode);
-    GLINT_SLOW_WRITE_REG(0, 		dXSub);
-    GLINT_SLOW_WRITE_REG(GWIN_DisableLBUpdate,   GLINTWindow);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	DitherMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	AlphaBlendMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	ColorDDAMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	TextureColorMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	TextureAddressMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	PMTextureReadMode);
-    GLINT_SLOW_WRITE_REG(pGlint->pprod,	LBReadMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	AlphaBlendMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	TexelLUTMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	YUVMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	DepthMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	RouterMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	FogMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	AntialiasMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	AlphaTestMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	StencilMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	AreaStippleMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	LogicalOpMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	DepthMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	StatisticMode);
+    /* Host out PreInit */
+    /* Set filter mode to enable sync tag & data output */
     GLINT_SLOW_WRITE_REG(0xc00,		FilterMode);
-    GLINT_SLOW_WRITE_REG(0xffffffff,	FBHardwareWriteMask);
-    GLINT_SLOW_WRITE_REG(0xffffffff,	FBSoftwareWriteMask);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	RasterizerMode);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	GLINTDepth);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	FBSourceOffset);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	FBPixelOffset);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	LBSourceOffset);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	WindowOrigin);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	FBWindowBase);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	FBSourceBase);
-    GLINT_SLOW_WRITE_REG(UNIT_DISABLE,	LBWindowBase);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, StatisticMode);
+    Permedia3Sync(pScrn);
 
-#if X_BYTE_ORDER == X_BIG_ENDIAN
-    pGlint->RasterizerSwap = 1;
-#else
-    pGlint->RasterizerSwap = 0;
-#endif
+    TRACE("Permedia3InitializeEngine : first sync");
+    /* Disable most units by default */
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3DeltaMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, RasterizerMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, ScissorMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, LineStippleMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, AreaStippleMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3GIDMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, DepthMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, StencilMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3TextureCoordMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3TextureIndexMode0);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3TextureIndexMode1);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, TextureReadMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3LUTMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, TextureFilterMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3TextureCompositeMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3TextureApplicationMode);
+    GLINT_SLOW_WRITE_REG(0, PM3TextureCompositeColorMode1);
+    GLINT_SLOW_WRITE_REG(0, PM3TextureCompositeAlphaMode1);
+    GLINT_SLOW_WRITE_REG(0, PM3TextureCompositeColorMode0);
+    GLINT_SLOW_WRITE_REG(0, PM3TextureCompositeAlphaMode0);
 
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, FogMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, ChromaTestMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, AlphaTestMode);
+    /* Not done in P3Lib ??? */
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, AntialiasMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3AlphaTestMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, YUVMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3AlphaBlendColorMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3AlphaBlendAlphaMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, DitherMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, LogicalOpMode);
+    
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, StatisticMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, RouterMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, PM3Window);
+
+    GLINT_SLOW_WRITE_REG(0, PM3Config2D);
+    
+    GLINT_SLOW_WRITE_REG(0xffffffff, PM3SpanColorMask);
+
+    GLINT_SLOW_WRITE_REG(0, PM3XBias);
+    GLINT_SLOW_WRITE_REG(0, PM3YBias);
+
+    GLINT_SLOW_WRITE_REG(0, PM3DeltaControl);
+
+    GLINT_SLOW_WRITE_REG(0xffffffff, BitMaskPattern);
+    Permedia3Sync(pScrn);
+
+    /* ScissorStippleUnit Initialization (is it needed ?) */
+    pGlint->ClippingOn = FALSE;
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, ScissorMode);
+    /* We never use Screen Scissor ...
+    GLINT_SLOW_WRITE_REG(
+	(pScrn->virtualX&0xffff)|((pScrn->virtualY&0xffff)<<16),
+	ScreenSize);
+    GLINT_SLOW_WRITE_REG(
+	(0&0xffff)|((0&0xffff)<<16),
+	WindowOrigin);
+    */
+    Permedia3Sync(pScrn);
+
+    /* StencilDepthUnit Initialization */
+    GLINT_SLOW_WRITE_REG(0, PM3Window);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, DepthMode);
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE, StencilMode);
+    GLINT_SLOW_WRITE_REG(0, StencilData);
+    Permedia3Sync(pScrn);
+
+    /* FBReadUnit Initialization */
+    TRACE("Permedia3InitializeEngine : only syncs upto now");
+    GLINT_SLOW_WRITE_REG(
+	PM3FBDestReadEnables_E(0xff) |
+	PM3FBDestReadEnables_R(0xff) |
+	PM3FBDestReadEnables_ReferenceAlpha(0xff),
+	PM3FBDestReadEnables);
+    GLINT_SLOW_WRITE_REG(0, PM3FBDestReadBufferAddr0);
+    GLINT_SLOW_WRITE_REG(0, PM3FBDestReadBufferOffset0);
+    GLINT_SLOW_WRITE_REG(
+	PM3FBDestReadBufferWidth_Width(pScrn->displayWidth),
+	PM3FBDestReadBufferWidth0);
+    /*
+    GLINT_SLOW_WRITE_REG(0, PM3FBDestReadBufferAddr1);
+    GLINT_SLOW_WRITE_REG(0, PM3FBDestReadBufferOffset1);
+    GLINT_SLOW_WRITE_REG(
+	PM3FBDestReadBufferWidth_Width(pScrn->displayWidth),
+	PM3FBDestReadBufferWidth1);
+    GLINT_SLOW_WRITE_REG(0, PM3FBDestReadBufferAddr2);
+    GLINT_SLOW_WRITE_REG(0, PM3FBDestReadBufferOffset2);
+    GLINT_SLOW_WRITE_REG(
+	PM3FBDestReadBufferWidth_Width(pScrn->displayWidth),
+	PM3FBDestReadBufferWidth2);
+    GLINT_SLOW_WRITE_REG(0, PM3FBDestReadBufferAddr3);
+    GLINT_SLOW_WRITE_REG(0, PM3FBDestReadBufferOffset3);
+    GLINT_SLOW_WRITE_REG(
+	PM3FBDestReadBufferWidth_Width(pScrn->displayWidth),
+	PM3FBDestReadBufferWidth3);
+    */
+    GLINT_SLOW_WRITE_REG(
+	PM3FBDestReadMode_ReadEnable |
+	/* Not needed, since FBDestRead is the same as FBWrite.
+	PM3FBDestReadMode_Blocking |
+	*/ 
+	PM3FBDestReadMode_Enable0,
+	PM3FBDestReadMode);
+    TRACE("Permedia3InitializeEngine : DestRead");
+    GLINT_SLOW_WRITE_REG(0, PM3FBSourceReadBufferAddr);
+    GLINT_SLOW_WRITE_REG(0, PM3FBSourceReadBufferOffset);
+    GLINT_SLOW_WRITE_REG(
+	PM3FBSourceReadBufferWidth_Width(pScrn->displayWidth),
+	PM3FBSourceReadBufferWidth);
+    GLINT_SLOW_WRITE_REG(
+	PM3FBSourceReadMode_Blocking |
+	PM3FBSourceReadMode_ReadEnable,
+	PM3FBSourceReadMode);
+    TRACE("Permedia3InitializeEngine : SourceRead");
     switch (pScrn->bitsPerPixel) {
 	case 8:
-	    pGlint->PixelWidth = 0x0; /* 8 Bits */
-	    pGlint->TexMapFormat = pGlint->pprod;
+	    GLINT_SLOW_WRITE_REG(0x2, PixelSize);
 #if X_BYTE_ORDER == X_BIG_ENDIAN
-	    pGlint->RasterizerSwap |= 3<<15;	/* Swap host data */
+	    pGlint->RasterizerSwap = 3<<15;	/* Swap host data */
 #endif
 	    break;
 	case 16:
-	    pGlint->PixelWidth = 0x1; /* 16 Bits */
-	    pGlint->TexMapFormat = pGlint->pprod | 1<<19;
+	    GLINT_SLOW_WRITE_REG(0x1, PixelSize);
 #if X_BYTE_ORDER == X_BIG_ENDIAN
-	    pGlint->RasterizerSwap |= 2<<15;	/* Swap host data */
+	    pGlint->RasterizerSwap = 2<<15;	/* Swap host data */
 #endif
 	    break;
-	case 24:
- 	    pGlint->PixelWidth = 0x4; /* 24 Bits */
-	    pGlint->TexMapFormat = pGlint->pprod | 2<<19;
-	    break;
 	case 32:
-	    pGlint->PixelWidth = 0x2; /* 32 Bits */
-	    pGlint->TexMapFormat = pGlint->pprod | 2<<19;
-  	    break;
+	    GLINT_SLOW_WRITE_REG(0x0, PixelSize);
+	    break;
     }
-    pGlint->ClippingOn = FALSE;
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    GLINT_SLOW_WRITE_REG(1 | pGlint->RasterizerSwap, RasterizerMode);
+#endif
+    TRACE("Permedia3InitializeEngine : PixelSize");
+    Permedia3Sync(pScrn);
+
+    /* LogicalOpUnit Initialization */
+    GLINT_SLOW_WRITE_REG(0xffffffff,	FBSoftwareWriteMask);
+    Permedia3Sync(pScrn);
+
+    /* FBWriteUnit Initialization */
+    GLINT_SLOW_WRITE_REG(
+	PM3FBWriteMode_WriteEnable|
+	PM3FBWriteMode_OpaqueSpan|
+	PM3FBWriteMode_Enable0,
+	PM3FBWriteMode);
+    GLINT_SLOW_WRITE_REG(0, PM3FBWriteBufferAddr0);
+    GLINT_SLOW_WRITE_REG(0, PM3FBWriteBufferOffset0);
+    GLINT_SLOW_WRITE_REG(
+	PM3FBWriteBufferWidth_Width(pScrn->displayWidth),
+	PM3FBWriteBufferWidth0);
+    Permedia3Sync(pScrn);
+    /*
+    GLINT_SLOW_WRITE_REG(0, PM3FBWriteBufferAddr1);
+    GLINT_SLOW_WRITE_REG(0, PM3FBWriteBufferOffset1);
+    GLINT_SLOW_WRITE_REG(
+	PM3FBWriteBufferWidth_Width(pScrn->displayWidth),
+	PM3FBWriteBufferWidth1);
+    GLINT_SLOW_WRITE_REG(0, PM3FBWriteBufferAddr2);
+    GLINT_SLOW_WRITE_REG(0, PM3FBWriteBufferOffset2);
+    GLINT_SLOW_WRITE_REG(
+	PM3FBWriteBufferWidth_Width(pScrn->displayWidth),
+	PM3FBWriteBufferWidth2);
+    GLINT_SLOW_WRITE_REG(0, PM3FBWriteBufferAddr3);
+    GLINT_SLOW_WRITE_REG(0, PM3FBWriteBufferOffset3);
+    GLINT_SLOW_WRITE_REG(
+	PM3FBWriteBufferWidth_Width(pScrn->displayWidth),
+	PM3FBWriteBufferWidth3);
+    */
+    TRACE("Permedia3InitializeEngine : FBWrite");
+    /* SizeOfframebuffer */
+    GLINT_SLOW_WRITE_REG(
+	pScrn->displayWidth *
+	(8 * pGlint->FbMapSize / (pScrn->bitsPerPixel * pScrn->displayWidth)
+	    >4095?4095: 8 * pGlint->FbMapSize /
+	    (pScrn->bitsPerPixel * pScrn->displayWidth)),
+	PM3SizeOfFramebuffer);
+    GLINT_SLOW_WRITE_REG(0xffffffff,	FBHardwareWriteMask);
+    Permedia3Sync(pScrn);
+    TRACE("Permedia3InitializeEngine : FBHardwareWriteMask & SizeOfFramebuffer");
+    /* Color Format */
+    switch (pScrn->depth) {
+	case 8:
+	    colorformat = 4;
+	    break;
+	case 15:
+	    colorformat = 2;
+	    break;
+	case 16:
+	    colorformat = 3;
+	    break;
+	case 24:
+	case 32:
+	    colorformat = 0;
+	    break;
+    }
+    GLINT_SLOW_WRITE_REG(UNIT_DISABLE|
+	((colorformat&0xf)<<2)|(1<<10),
+	DitherMode);
+
+    /* Other stuff */
     pGlint->startxdom = 0;
     pGlint->startxsub = 0;
     pGlint->starty = 0;
@@ -239,17 +339,13 @@ Permedia3InitializeEngine(ScrnInfoPtr pScrn)
     pGlint->h = 0;
     pGlint->w = 0;
     pGlint->ROP = 0xFF;
-    GLINT_SLOW_WRITE_REG(pGlint->PixelWidth, FBReadPixel);
-    GLINT_SLOW_WRITE_REG(pGlint->TexMapFormat, PMTextureMapFormat);
-    GLINT_SLOW_WRITE_REG(0, RectangleSize);
-    GLINT_SLOW_WRITE_REG(0, RectangleOrigin);
     GLINT_SLOW_WRITE_REG(0, dXDom);
+    GLINT_SLOW_WRITE_REG(0, dXSub);
     GLINT_SLOW_WRITE_REG(1<<16, dY);
     GLINT_SLOW_WRITE_REG(0, StartXDom);
     GLINT_SLOW_WRITE_REG(0, StartXSub);
     GLINT_SLOW_WRITE_REG(0, StartY);
     GLINT_SLOW_WRITE_REG(0, GLINTCount);
-
     TRACE_EXIT("Permedia3InitializeEngine");
 }
 
@@ -266,180 +362,126 @@ Permedia3AccelInit(ScreenPtr pScreen)
 
     Permedia3InitializeEngine(pScrn);
 
-    infoPtr->Flags = PIXMAP_CACHE |
-		     OFFSCREEN_PIXMAPS |
-		     LINEAR_FRAMEBUFFER;
+    /* Generic accel engine flags */
+    infoPtr->Flags =
+	PIXMAP_CACHE |
+	OFFSCREEN_PIXMAPS |
+	LINEAR_FRAMEBUFFER;
 
+    /* Synchronization of the accel engine */
     infoPtr->Sync = Permedia3Sync;
 
+    /* Clipping Setup */
+    infoPtr->ClippingFlags = 0;
+    /* This does not work correctly, i don't know why, but i guess it is
+     * because the clipping stuff is not ok ...
+     * Let's disable it for now (also in the respective functions, we 
+     * clear the UserScissorEnable bit in Render2D.
+	HARDWARE_CLIP_MONO_8x8_FILL |
+	HARDWARE_CLIP_SOLID_FILL;
+	*/
     infoPtr->SetClippingRectangle = Permedia3SetClippingRectangle;
     infoPtr->DisableClipping = Permedia3DisableClipping;
-    infoPtr->ClippingFlags = HARDWARE_CLIP_MONO_8x8_FILL;
 
+    /* ScreenToScreenCopy */
+    infoPtr->ScreenToScreenCopyFlags =
+	NO_TRANSPARENCY; 
+    infoPtr->SetupForScreenToScreenCopy =
+	Permedia3SetupForScreenToScreenCopy;
+    infoPtr->SubsequentScreenToScreenCopy =
+	Permedia3SubsequentScreenToScreenCopy;
+
+    /* SolidFill */
     infoPtr->SolidFillFlags = 0;
-    infoPtr->ScreenToScreenCopyFlags = NO_TRANSPARENCY; 
-    infoPtr->WriteBitmapFlags = 0;
-    if (pScrn->bitsPerPixel == 24) {
-	/* SVEN : This should be bad also,
-	 * didn't tested it since 24bpp is broken....
-    	infoPtr->SetupForSolidFill = 
-				Permedia3SetupForFillRectSolid24bpp;
-    	infoPtr->SubsequentSolidFillRect = 	
-				Permedia3SubsequentFillRectSolid24bpp;
-	 */
-    } else {
-        infoPtr->SolidLineFlags = 0;
-        infoPtr->PolySegmentThinSolidFlags = 0;
-        infoPtr->PolylinesThinSolidFlags = 0;
-        infoPtr->SetupForSolidLine = Permedia3SetupForSolidLine;
-        infoPtr->SubsequentSolidHorVertLine = Permedia3SubsequentHorVertLine;
-        if (!(pScrn->overlayFlags & OVERLAY_8_32_PLANAR))
-        {
-        	infoPtr->SubsequentSolidBresenhamLine = 
-				Permedia3SubsequentSolidBresenhamLine;
-        }
-	infoPtr->PolySegmentThinSolid = Permedia3PolySegmentThinSolidWrapper;
-	infoPtr->PolylinesThinSolid = Permedia3PolylinesThinSolidWrapper;
-	/* SVEN : This evidently seems to be bad ...
-    	infoPtr->SetupForSolidFill = Permedia3SetupForFillRectSolid;
-    	infoPtr->SubsequentSolidFillRect = Permedia3SubsequentFillRectSolid;
-	 */
-    }
-    
-    if (pScrn->bitsPerPixel >= 24) {
-	/* SVEN : This should be bad also,
-	 * didn't tested it since 24bpp is broken....
-	infoPtr->SetupForScreenToScreenCopy = 	
-				Permedia3SetupForScreenToScreenCopy2432bpp;
-    	infoPtr->SubsequentScreenToScreenCopy = 		
-				Permedia3SubsequentScreenToScreenCopy2432bpp;
-	 */
-    } else {
-	/* SVEN : This evidently seems to be bad ...
-    	infoPtr->SetupForScreenToScreenCopy = 	
-				Permedia3SetupForScreenToScreenCopy;
-    	infoPtr->SubsequentScreenToScreenCopy = 		
-				Permedia3SubsequentScreenToScreenCopy;
-	 */
-    }
+    infoPtr->SetupForSolidFill = Permedia3SetupForFillRectSolid;
+    infoPtr->SubsequentSolidFillRect = Permedia3SubsequentFillRectSolid;
 
+    /* 8x8 Mono Pattern Fills */
     infoPtr->Mono8x8PatternFillFlags = 
-    				HARDWARE_PATTERN_PROGRAMMED_ORIGIN |
-    				HARDWARE_PATTERN_PROGRAMMED_BITS |
-    				HARDWARE_PATTERN_SCREEN_ORIGIN;
+    	HARDWARE_PATTERN_PROGRAMMED_ORIGIN |
+    	HARDWARE_PATTERN_PROGRAMMED_BITS |
+    	HARDWARE_PATTERN_SCREEN_ORIGIN |
+	BIT_ORDER_IN_BYTE_LSBFIRST;
+    infoPtr->SetupForMono8x8PatternFill =
+	Permedia3SetupForMono8x8PatternFill;
+    infoPtr->SubsequentMono8x8PatternFillRect = 
+	Permedia3SubsequentMono8x8PatternFillRect;
 
-    if (pScrn->bitsPerPixel == 24) {
-	/* SVEN : This should be bad also,
-	 * didn't tested it since 24bpp is broken....
-	infoPtr->SetupForMono8x8PatternFill =
-				Permedia3SetupForMono8x8PatternFill24bpp;
-	infoPtr->SubsequentMono8x8PatternFillRect = 
-				Permedia3SubsequentMono8x8PatternFillRect24bpp;
-	 */
-    } else {
-	/* SVEN : This evidently seems to be bad ...
-	infoPtr->SetupForMono8x8PatternFill =
-				Permedia3SetupForMono8x8PatternFill;
-	infoPtr->SubsequentMono8x8PatternFillRect = 
-				Permedia3SubsequentMono8x8PatternFillRect;
-	 */
-    }
-
-/* Didn't try, but anyway, pm3 uses PCIRetry, but i don't know if 
- * it gets declared corectly by glint_driver.c. Need to check this.
-    if (pGlint->UsePCIRetry) {
-    	infoPtr->CPUToScreenColorExpandFillFlags = SYNC_AFTER_COLOR_EXPAND |
-      					       BIT_ORDER_IN_BYTE_LSBFIRST |
-      					       CPU_TRANSFER_PAD_DWORD;
-
-    	infoPtr->ColorExpandBase = pGlint->IOBase + OutputFIFO + 4;
-    	infoPtr->SetupForCPUToScreenColorExpandFill =
-				Permedia3SetupForCPUToScreenColorExpandFill;
-    	infoPtr->SubsequentCPUToScreenColorExpandFill = 
-				Permedia3SubsequentCPUToScreenColorExpandFill;
-    } else {
-        infoPtr->ScanlineCPUToScreenColorExpandFillFlags = 
-					       BIT_ORDER_IN_BYTE_LSBFIRST;
-
-        infoPtr->NumScanlineColorExpandBuffers = 1;
-        infoPtr->ScanlineColorExpandBuffers = 
-					pGlint->XAAScanlineColorExpandBuffers;
-        pGlint->XAAScanlineColorExpandBuffers[0] = 
-					pGlint->IOBase + OutputFIFO + 4;
-
-    	infoPtr->SetupForScanlineCPUToScreenColorExpandFill =
-			Permedia3SetupForScanlineCPUToScreenColorExpandFill;
-    	infoPtr->SubsequentScanlineCPUToScreenColorExpandFill = 
-			Permedia3SubsequentScanlineCPUToScreenColorExpandFill;
-    	infoPtr->SubsequentColorExpandScanline = 
-			Permedia3SubsequentColorExpandScanline;
-    }
-*/
-
-    infoPtr->ColorExpandRange = MAX_FIFO_ENTRIES;
-
-    /* Seems broken also, ...
+#if USE_DIRECT_FIFO_WRITES
+    /* Direct Fifo Bitmap Writes */
+    infoPtr->WriteBitmapFlags = 0;
     infoPtr->WriteBitmap = Permedia3WriteBitmap;
-
-    if (pScrn->bitsPerPixel == 8)
-  	infoPtr->WritePixmap = Permedia3WritePixmap8bpp;
-    else
-    if (pScrn->bitsPerPixel == 16)
-  	infoPtr->WritePixmap = Permedia3WritePixmap16bpp;
-    else
-#if 0
-    if (pScrn->bitsPerPixel == 24) {
-  	infoPtr->WritePixmap = Permedia3WritePixmap24bpp;
-	infoPtr->WritePixmapFlags |= NO_PLANEMASK;
-    }
-    else
 #endif
-    if (pScrn->bitsPerPixel == 32)
-  	infoPtr->WritePixmap = Permedia3WritePixmap32bpp;
-    */
 
-    /* Now fixup if we are 24bpp */
-    if (pScrn->bitsPerPixel == 24) {
-	infoPtr->SolidFillFlags |= NO_PLANEMASK;
-	infoPtr->ScreenToScreenCopyFlags |= NO_PLANEMASK;
-        infoPtr->WriteBitmapFlags |= NO_PLANEMASK;
-        infoPtr->CPUToScreenColorExpandFillFlags |= NO_PLANEMASK;
-        infoPtr->ScanlineCPUToScreenColorExpandFillFlags |= NO_PLANEMASK;
-        infoPtr->Mono8x8PatternFillFlags |= NO_PLANEMASK;
-    }
+    /* Color Expand Fills */
+    infoPtr->CPUToScreenColorExpandFillFlags =
+	/*
+	SYNC_AFTER_COLOR_EXPAND |
+	*/
+	LEFT_EDGE_CLIPPING |
+	BIT_ORDER_IN_BYTE_LSBFIRST |
+	CPU_TRANSFER_BASE_FIXED |
+	CPU_TRANSFER_PAD_DWORD;
+    infoPtr->ColorExpandBase = pGlint->IOBase + BitMaskPattern;
+    infoPtr->ColorExpandRange = 4;
+    infoPtr->SetupForCPUToScreenColorExpandFill =
+	    Permedia3SetupForCPUToScreenColorExpandFill;
+    infoPtr->SubsequentCPUToScreenColorExpandFill = 
+	    Permedia3SubsequentCPUToScreenColorExpandFill;
 
+#if USE_DIRECT_FIFO_WRITES
+    /* Direct Fifo Images Writes */
+    infoPtr->WritePixmapFlags = 0;
+    infoPtr->WritePixmap = Permedia3WritePixmap;
+#else
+    /* Images Writes */
+    infoPtr->ImageWriteFlags = 
+	NO_GXCOPY |
+	/*
+	SYNC_AFTER_IMAGE_WRITE |
+	*/
+	LEFT_EDGE_CLIPPING |
+	LEFT_EDGE_CLIPPING_NEGATIVE_X |
+	BIT_ORDER_IN_BYTE_LSBFIRST |
+	CPU_TRANSFER_BASE_FIXED |
+	CPU_TRANSFER_PAD_DWORD;
+    infoPtr->ImageWriteBase = pGlint->IOBase + PM3FBSourceData;
+    infoPtr->ImageWriteRange = 4;
+    infoPtr->SetupForImageWrite =
+	    Permedia3SetupForImageWrite;
+    infoPtr->SubsequentImageWriteRect =
+	    Permedia3SubsequentImageWriteRect;
+#endif
+
+    /* Available Framebuffer Area for XAA. */
     AvailFBArea.x1 = 0;
     AvailFBArea.y1 = 0;
     AvailFBArea.x2 = pScrn->displayWidth;
     AvailFBArea.y2 = pGlint->FbMapSize / (pScrn->displayWidth * 
 					  pScrn->bitsPerPixel / 8);
+    /* Alan does this ???
+    AvailFBArea.y2 = ((pGlint->FbMapSize > 16384*1024) ? 16384*1024 :
+	pGlint->FbMapSize)  / (pScrn->displayWidth 
+	pScrn->bitsPerPixel / 8);
+    */
 
-    if (AvailFBArea.y2 > 2047) AvailFBArea.y2 = 2047;
+    /* Permedia3 has a maximum 4096x4096 framebuffer */
+    if (AvailFBArea.y2 > 4095) AvailFBArea.y2 = 4095;
 
     xf86InitFBManager(pScreen, &AvailFBArea);
 
+    Permedia3Sync(pScrn);
     return(XAAInit(pScreen, infoPtr));
 }
 
-static void Permedia3LoadCoord(
-	ScrnInfoPtr pScrn,
-	int x, int y,
-	int w, int h
-){
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    
-    if ((h != pGlint->h) || (w != pGlint->w)) {
-	pGlint->w = w;
-	pGlint->h = h;
-	GLINT_WRITE_REG(((h&0x0FFF)<<16)|(w&0x0FFF), RectangleSize);
-    }
-    if ((y != pGlint->y) || (x != pGlint->x)) {
-	pGlint->x = x;
-	pGlint->y = y;
-	GLINT_WRITE_REG(((y&0x0FFF)<<16)|(x&0x0FFF), RectangleOrigin);
-    }
+#define CHECKCLIPPING				\
+{						\
+    if (pGlint->ClippingOn) {			\
+	pGlint->ClippingOn = FALSE;		\
+	GLINT_WAIT(1);				\
+	GLINT_WRITE_REG(0, ScissorMode);	\
+    }						\
 }
-
 
 void
 Permedia3Sync(ScrnInfoPtr pScrn)
@@ -453,8 +495,7 @@ Permedia3Sync(ScrnInfoPtr pScrn)
     GLINT_WRITE_REG(0, GlintSync);
     do {
    	while(GLINT_READ_REG(OutFIFOWords) == 0);
-#define Sync_tag 0x188
-    } while (GLINT_READ_REG(OutputFIFO) != Sync_tag);
+    } while (GLINT_READ_REG(OutputFIFO) != PM3SyncTag);
 }
 
 static void
@@ -467,7 +508,6 @@ Permedia3SetClippingRectangle(ScrnInfoPtr pScrn, int x1, int y1, int x2, int y2)
     GLINT_WRITE_REG(1, ScissorMode);
     pGlint->ClippingOn = TRUE;
 }
-
 static void
 Permedia3DisableClipping(ScrnInfoPtr pScrn)
 {
@@ -475,50 +515,7 @@ Permedia3DisableClipping(ScrnInfoPtr pScrn)
     CHECKCLIPPING;
 }
 
-static void
-Permedia3SetupForScreenToScreenCopy2432bpp(ScrnInfoPtr pScrn, 
-				 int xdir, int ydir, int rop,
-				 unsigned int planemask, int transparency_color)
-{
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-
-    pGlint->BltScanDirection = 0;
-    if (xdir == 1) pGlint->BltScanDirection |= XPositive;
-    if (ydir == 1) pGlint->BltScanDirection |= YPositive;
-  
-    if (pScrn->bitsPerPixel == 24) {
-	GLINT_WAIT(4);
-    } else {
-        GLINT_WAIT(5);
-        DO_PLANEMASK(planemask);
-    }
-
-    GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-    if ((rop == GXset) || (rop == GXclear)) {
-	GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-    } else {
-    	if ((rop == GXcopy) || (rop == GXcopyInverted)) {
-	    GLINT_WRITE_REG(pGlint->pprod|FBRM_SrcEnable, FBReadMode);
-        } else {
-	    GLINT_WRITE_REG(pGlint->pprod|FBRM_SrcEnable|FBRM_DstEnable, 
-								FBReadMode);
-        }
-    }
-    LOADROP(rop);
-}
-
-static void
-Permedia3SubsequentScreenToScreenCopy2432bpp(ScrnInfoPtr pScrn, int x1,
-					int y1, int x2, int y2, int w, int h)
-{
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-
-    GLINT_WAIT(4);
-    Permedia3LoadCoord(pScrn, x2, y2, w, h);
-    GLINT_WRITE_REG(((y1-y2)&0x0FFF)<<16 | ((x1-x2)&0x0FFF), FBSourceDelta);
-    GLINT_WRITE_REG(PrimitiveRectangle | pGlint->BltScanDirection, Render);
-}
-
+/* ScreenToScreenCopy definition */
 static void
 Permedia3SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, 
 				int xdir, int ydir, int rop,
@@ -526,350 +523,147 @@ Permedia3SetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
     TRACE_ENTER("Permedia3SetupForScreenToScreenCopy");
-
-    pGlint->BltScanDirection = 0;
-    if (xdir == 1) pGlint->BltScanDirection |= XPositive;
-    if (ydir == 1) pGlint->BltScanDirection |= YPositive;
-  
-    GLINT_WAIT(4);
-    DO_PLANEMASK(planemask);
-
-    GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-    if ((rop == GXset) || (rop == GXclear)) {
-	pGlint->FrameBufferReadMode = pGlint->pprod;
-    } else
-    if ((rop == GXcopy) || (rop == GXcopyInverted)) {
-	pGlint->FrameBufferReadMode = pGlint->pprod |FBRM_SrcEnable;
-    } else {
-	pGlint->FrameBufferReadMode = pGlint->pprod | FBRM_SrcEnable |
-							FBRM_DstEnable;
+    pGlint->PM3_Render2D =
+	PM3Render2D_SpanOperation |
+	PM3Render2D_Operation_Normal;
+    pGlint->ClippingOn = TRUE;
+    pGlint->PM3_Config2D =
+	PM3Config2D_UserScissorEnable |
+	PM3Config2D_ForegroundROPEnable |
+	PM3Config2D_ForegroundROP(rop) |
+	PM3Config2D_FBWriteEnable;
+    if (xdir == 1) pGlint->PM3_Render2D |= PM3Render2D_XPositive;
+    if (ydir == 1) pGlint->PM3_Render2D |= PM3Render2D_YPositive;
+    if ((rop!=GXclear)&&(rop!=GXset)&&(rop!=GXnoop)&&(rop!=GXinvert)) {
+	pGlint->PM3_Render2D |= PM3Render2D_FBSourceReadEnable;
+	pGlint->PM3_Config2D |= PM3Config2D_Blocking;
     }
-    LOADROP(rop);
+    if ((rop!=GXclear)&&(rop!=GXset)&&(rop!=GXcopy)&&(rop!=GXcopyInverted))
+	pGlint->PM3_Config2D |= PM3Config2D_FBDestReadEnable;
+    GLINT_WAIT(2);
+    DO_PLANEMASK(planemask);
+    GLINT_WRITE_REG(pGlint->PM3_Config2D, PM3Config2D);
     TRACE_EXIT("Permedia3SetupForScreenToScreenCopy");
 }
-
 static void
 Permedia3SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
 					int x2, int y2, int w, int h)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
-    char align;
-
+    /* Spans needs to be 32 bit aligned. */
+    int x_align = x1 & 0x1f;
     TRACE_ENTER("Permedia3SubsequentScreenToScreenCopy");
-    /* We can only use GXcopy for Packed modes */
-    if (pGlint->ROP != GXcopy) {
-	GLINT_WAIT(5);
-	GLINT_WRITE_REG(pGlint->FrameBufferReadMode, FBReadMode);
-        Permedia3LoadCoord(pScrn, x2, y2, w, h);
-        GLINT_WRITE_REG(((y1-y2)&0x0FFF)<<16 | ((x1-x2)&0x0FFF), FBSourceDelta);
-    } else {
-  	align = (x2 & pGlint->bppalign) - (x1 & pGlint->bppalign);
-	GLINT_WAIT(6);
-	GLINT_WRITE_REG(pGlint->FrameBufferReadMode|FBRM_Packed, FBReadMode);
-        Permedia3LoadCoord(pScrn, x2>>pGlint->BppShift, y2, 
-						(w+7)>>pGlint->BppShift, h);
-  	GLINT_WRITE_REG(align<<29|x2<<16|(x2+w), PackedDataLimits);
-        GLINT_WRITE_REG(((y1-y2)&0x0FFF)<<16 | (((x1 & ~pGlint->bppalign)-(x2 & ~pGlint->bppalign))&0x0FFF), FBSourceDelta);
-    }
-
-    GLINT_WRITE_REG(PrimitiveRectangle | pGlint->BltScanDirection, Render);
+    GLINT_WAIT(5);
+    GLINT_WRITE_REG(((y2&0x0fff)<<16)|(x2&0x0fff), ScissorMinXY);
+    GLINT_WRITE_REG((((y2+h)&0x0fff)<<16)|((x2+w)&0x0fff), ScissorMaxXY);
+    GLINT_WRITE_REG(
+	PM3RectanglePosition_XOffset(x2-x_align) |
+	PM3RectanglePosition_YOffset(y2),
+	PM3RectanglePosition);
+    GLINT_WRITE_REG(
+	PM3FBSourceReadBufferOffset_XOffset(x1-x2)|
+	PM3FBSourceReadBufferOffset_YOffset(y1-y2),
+	PM3FBSourceReadBufferOffset);
+    GLINT_WRITE_REG(pGlint->PM3_Render2D |
+	PM3Render2D_Width(w+x_align)|
+	PM3Render2D_Height(h),
+	PM3Render2D);
     TRACE_EXIT("Permedia3SubsequentScreenToScreenCopy");
 }
 
-
-
-static void 
-Permedia3PolylinesThinSolidWrapper(
-   DrawablePtr     pDraw,
-   GCPtr           pGC,
-   int             mode,
-   int             npt,
-   DDXPointPtr     pPts
-){
-    XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_GC(pGC);
-    GLINTPtr pGlint = GLINTPTR(infoRec->pScrn);
-    pGlint->CurrentGC = pGC;
-    pGlint->CurrentDrawable = pDraw;
-    if(infoRec->NeedToSync) (*infoRec->Sync)(infoRec->pScrn);
-    XAAPolyLines(pDraw, pGC, mode, npt, pPts);
-}
-
-static void 
-Permedia3PolySegmentThinSolidWrapper(
-   DrawablePtr     pDraw,
-   GCPtr           pGC,
-   int             nseg,
-   xSegment        *pSeg
-){
-    XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_GC(pGC);
-    GLINTPtr pGlint = GLINTPTR(infoRec->pScrn);
-    pGlint->CurrentGC = pGC;
-    pGlint->CurrentDrawable = pDraw;
-    if(infoRec->NeedToSync) (*infoRec->Sync)(infoRec->pScrn);
-    XAAPolySegment(pDraw, pGC, nseg, pSeg);
-}
-
-static void
-Permedia3SetupForSolidLine(ScrnInfoPtr pScrn, int color,
-					 int rop, unsigned int planemask)
-{
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-
-    GLINT_WAIT(6);
-    DO_PLANEMASK(planemask);
-    GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-    GLINT_WRITE_REG(color, GLINTColor);
-    if (rop == GXcopy) {
-  	GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-    } else {
-  	GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
-    }
-    LOADROP(rop);
-}
-
-static void
-Permedia3SubsequentHorVertLine(ScrnInfoPtr pScrn,int x,int y,int len,int dir)
-{
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-  
-    GLINT_WAIT(6);
-    GLINT_WRITE_REG(x<<16, StartXDom);
-    GLINT_WRITE_REG(y<<16, StartY);
-    if (dir == DEGREES_0) {
-	GLINT_WRITE_REG(1<<16, dXDom);
-	GLINT_WRITE_REG(0<<16, dY);
-    } else {
-	GLINT_WRITE_REG(0<<16, dXDom);
-	GLINT_WRITE_REG(1<<16, dY);
-    }
-
-    GLINT_WRITE_REG(len, GLINTCount);
-    GLINT_WRITE_REG(PrimitiveLine, Render);
-}
-
-static void 
-Permedia3SubsequentSolidBresenhamLine( ScrnInfoPtr pScrn,
-        int x, int y, int dmaj, int dmin, int e, int len, int octant)
-{
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-
-    if(dmaj == dmin) {
-	GLINT_WAIT(6);
-	if(octant & YDECREASING) {
-	    GLINT_WRITE_REG(-1<<16, dY);
-	} else {
-	    GLINT_WRITE_REG(1<<16, dY);
-	}
-
-	if(octant & XDECREASING) {
-	    GLINT_WRITE_REG(-1<<16, dXDom);
-	} else {
-	    GLINT_WRITE_REG(1<<16, dXDom);
-	}
-
-	GLINT_WRITE_REG(x<<16, StartXDom);
-	GLINT_WRITE_REG(y<<16, StartY);
-	GLINT_WRITE_REG(len,GLINTCount);
-	GLINT_WRITE_REG(PrimitiveLine, Render);
-	return;
-    }
-
-    fbBres(pGlint->CurrentDrawable, pGlint->CurrentGC, 0,
-                (octant & XDECREASING) ? -1 : 1, 
-                (octant & YDECREASING) ? -1 : 1, 
-                (octant & YMAJOR) ? Y_AXIS : X_AXIS,
-                x, y, dmin + e, dmin, -dmaj, len);
-}
-
-static void
-Permedia3SetupForFillRectSolid24bpp(ScrnInfoPtr pScrn, int color,
-					 int rop, unsigned int planemask)
-{
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    pGlint->ForeGroundColor = color;
-
-    GLINT_WAIT(5);
-    GLINT_WRITE_REG(UNIT_ENABLE, ColorDDAMode);
-    GLINT_WRITE_REG(color, ConstantColor);
-    if (rop == GXcopy) {
-  	GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-    } else {
-  	GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
-    }
-    LOADROP(rop);
-}
-
+/* Solid Fills */
 static void
 Permedia3SetupForFillRectSolid(ScrnInfoPtr pScrn, int color, 
 				    int rop, unsigned int planemask)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
     TRACE_ENTER("Permedia3SetupForFillRectSolid");
-
     REPLICATE(color);
-
-    GLINT_WAIT(6);
+    /* Prepapre Common Render2D & Config2D data */
+    pGlint->PM3_Render2D =
+	PM3Render2D_SpanOperation |
+	PM3Render2D_XPositive |
+	PM3Render2D_YPositive |
+	PM3Render2D_Operation_Normal;
+    pGlint->PM3_Config2D =
+	PM3Config2D_UseConstantSource |
+	PM3Config2D_ForegroundROPEnable |
+	PM3Config2D_ForegroundROP(rop) |
+	PM3Config2D_FBWriteEnable;
+    if ((rop!=GXclear)&&(rop!=GXset)&&(rop!=GXcopy)&&(rop!=GXcopyInverted))
+	pGlint->PM3_Config2D |= PM3Config2D_FBDestReadEnable;
+    /* Clipping is not working ok yet, let's disable it.
+    if (pGlint->ClippingOn)
+	pGlint->PM3_Config2D |= PM3Config2D_UserScissorEnable;
+    */
+    GLINT_WAIT(3);
+    /* Using FBClockColor (have to disable SpanOperation) will fill only the
+     * first 32 pixels of the 64 pixels of a span. Lets use ForegroundColor 
+     * instead (from the LogicOps unit)
+    GLINT_WRITE_REG(color, PM3FBBlockColor);
+     */
+    GLINT_WRITE_REG(color, PM3ForegroundColor);
     DO_PLANEMASK(planemask);
-    if (rop == GXcopy) {
-	GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-	GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-	GLINT_WRITE_REG(color, FBBlockColor);
-    } else {
-	GLINT_WRITE_REG(UNIT_ENABLE, ColorDDAMode);
-      	GLINT_WRITE_REG(color, ConstantColor);
-	/* We can use Packed mode for filling solid non-GXcopy rasters */
-	GLINT_WRITE_REG(pGlint->pprod|FBRM_DstEnable|FBRM_Packed, FBReadMode);
-    }
-    LOADROP(rop);
+    GLINT_WRITE_REG(pGlint->PM3_Config2D, PM3Config2D);
     TRACE_EXIT("Permedia3SetupForFillRectSolid");
 }
-
-static void
-Permedia3SubsequentFillRectSolid24bpp(ScrnInfoPtr pScrn, int x, int y, int w, int h)
-{
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    GLINT_WAIT(3);
-    Permedia3LoadCoord(pScrn, x, y, w, h);
-    GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive, Render);
-}
-
 static void
 Permedia3SubsequentFillRectSolid(ScrnInfoPtr pScrn, int x, int y, int w, int h)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
-    int speed = 0;
     TRACE_ENTER("Permedia3SubsequentFillRectSolid");
-
-    if (pGlint->ROP == GXcopy) {
-	GLINT_WAIT(3);
-        Permedia3LoadCoord(pScrn, x, y, w, h);
-  	speed = FastFillEnable;
-    } else {
-	GLINT_WAIT(4);
-        Permedia3LoadCoord(pScrn, x>>pGlint->BppShift, y, 
-						(w+7)>>pGlint->BppShift, h);
-  	GLINT_WRITE_REG(x<<16|(x+w), PackedDataLimits);
-  	speed = 0;
-    }
-    GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive | speed, Render);
+    GLINT_WAIT(2);
+    GLINT_WRITE_REG(
+	PM3RectanglePosition_XOffset(x) |
+	PM3RectanglePosition_YOffset(y),
+	PM3RectanglePosition);
+    GLINT_WRITE_REG(pGlint->PM3_Render2D |
+	PM3Render2D_Width(w) | PM3Render2D_Height(h),
+	PM3Render2D);
     TRACE_EXIT("Permedia3SubsequentFillRectSolid");
 }
-
-static void MoveBYTE(
-   register CARD32* dest,
-   register unsigned char* src,
-   register int dwords
-)
-{
-     while(dwords) {
-	*dest = *src;
-	src += 1;
-	dest += 1;
-	dwords -= 1;
-     }	
-}
-
-static void MoveWORDS(
-   register CARD32* dest,
-   register unsigned short* src,
-   register int dwords
-)
-{
-     while(dwords & ~0x01) {
-	*dest = *src;
-	*(dest + 1) = *(src + 1);
-	src += 2;
-	dest += 2;
-	dwords -= 2;
-     }	
-     switch(dwords) {
-	case 0:	return;
-	case 1: *dest = *src;
-		return;
-    }
-}
-
-static void MoveDWORDS(
-   register CARD32* dest,
-   register CARD32* src,
-   register int dwords )
-{
-     while(dwords & ~0x03) {
-	*dest = *src;
-	*(dest + 1) = *(src + 1);
-	*(dest + 2) = *(src + 2);
-	*(dest + 3) = *(src + 3);
-	src += 4;
-	dest += 4;
-	dwords -= 4;
-     }	
-     if (!dwords) return;
-     *dest = *src;
-     if (dwords == 1) return;
-     *(dest + 1) = *(src + 1);
-     if (dwords == 2) return;
-     *(dest + 2) = *(src + 2);
-}
-
-
-static void 
-Permedia3SetupForMono8x8PatternFill24bpp(ScrnInfoPtr pScrn, 
-					   int patternx, int patterny, 
-					   int fg, int bg, int rop,
-					   unsigned int planemask)
-{
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-
-    if (bg == -1) pGlint->FrameBufferReadMode = -1;
-	else    pGlint->FrameBufferReadMode = 0;
-
-    pGlint->ForeGroundColor = fg;
-    pGlint->BackGroundColor = bg;
-    REPLICATE(pGlint->ForeGroundColor);
-    REPLICATE(pGlint->BackGroundColor);
-  
-    GLINT_WAIT(12);
-    GLINT_WRITE_REG((patternx & 0xFF), AreaStipplePattern0);
-    GLINT_WRITE_REG((patternx & 0xFF00) >> 8, AreaStipplePattern1);
-    GLINT_WRITE_REG((patternx & 0xFF0000) >> 16, AreaStipplePattern2);
-    GLINT_WRITE_REG((patternx & 0xFF000000) >> 24, AreaStipplePattern3);
-    GLINT_WRITE_REG((patterny & 0xFF), AreaStipplePattern4);
-    GLINT_WRITE_REG((patterny & 0xFF00) >> 8, AreaStipplePattern5);
-    GLINT_WRITE_REG((patterny & 0xFF0000) >> 16, AreaStipplePattern6);
-    GLINT_WRITE_REG((patterny & 0xFF000000) >> 24, AreaStipplePattern7);
-  
-    GLINT_WRITE_REG(UNIT_ENABLE, ColorDDAMode);
-    if (rop == GXcopy) {
-	GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-    } else {
-	GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
-    }
-    LOADROP(rop);
-}
-
+/* 8x8 Mono Pattern Fills */
 static void 
 Permedia3SetupForMono8x8PatternFill(ScrnInfoPtr pScrn, 
-					   int patternx, int patterny, 
-					   int fg, int bg, int rop,
-					   unsigned int planemask)
+			   int patternx, int patterny, 
+			   int fg, int bg, int rop,
+			   unsigned int planemask)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
     TRACE_ENTER("Permedia3SetupForMono8x8PatternFill");
-
-    if (bg == -1) pGlint->FrameBufferReadMode = -1;
-	else    pGlint->FrameBufferReadMode = 0;
-
-    pGlint->ForeGroundColor = fg;
-    pGlint->BackGroundColor = bg;
-    REPLICATE(pGlint->ForeGroundColor);
-    REPLICATE(pGlint->BackGroundColor);
-  
-#if DEBUG
-    ErrorF("patternx: %x patterny: %x\n", patternx, patterny);
+    REPLICATE(fg);
+    pGlint->PM3_Render2D =
+	PM3Render2D_AreaStippleEnable |
+	PM3Render2D_SpanOperation |
+	PM3Render2D_XPositive |
+	PM3Render2D_YPositive |
+	PM3Render2D_Operation_Normal;
+    pGlint->PM3_Config2D =
+	PM3Config2D_UseConstantSource |
+	PM3Config2D_ForegroundROPEnable |
+	PM3Config2D_ForegroundROP(rop) |
+	PM3Config2D_FBWriteEnable;
+    if ((rop!=GXclear)&&(rop!=GXset)&&(rop!=GXcopy)&&(rop!=GXcopyInverted))
+	pGlint->PM3_Config2D |= PM3Config2D_FBDestReadEnable;
+    /* Clipping is not working correctly yet ...
+    if (pGlint->ClippingOn)
+	pGlint->PM3_Config2D |= PM3Config2D_UserScissorEnable;
+    */
+    pGlint->PM3_AreaStippleMode = 1;
+/* Mirror stipple pattern horizontally */
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    pGlint->PM3_AreaStippleMode |= (1<<18);
 #endif
-
-    GLINT_WAIT(13);
-    DO_PLANEMASK(planemask);
+    pGlint->PM3_AreaStippleMode |= (2<<1);
+    pGlint->PM3_AreaStippleMode |= (2<<4);
+    if (bg != -1) {
+	REPLICATE(bg);
+	pGlint->PM3_Config2D |= PM3Config2D_OpaqueSpan;
+	pGlint->PM3_AreaStippleMode |= 1<<20;
+	GLINT_WAIT(12);
+    	GLINT_WRITE_REG(bg, BackgroundColor);
+    }
+    else GLINT_WAIT(11);
     GLINT_WRITE_REG((patternx & 0xFF), AreaStipplePattern0);
     GLINT_WRITE_REG((patternx & 0xFF00) >> 8, AreaStipplePattern1);
     GLINT_WRITE_REG((patternx & 0xFF0000) >> 16, AreaStipplePattern2);
@@ -878,901 +672,272 @@ Permedia3SetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
     GLINT_WRITE_REG((patterny & 0xFF00) >> 8, AreaStipplePattern5);
     GLINT_WRITE_REG((patterny & 0xFF0000) >> 16, AreaStipplePattern6);
     GLINT_WRITE_REG((patterny & 0xFF000000) >> 24, AreaStipplePattern7);
-
-    if (rop == GXcopy) {
-        GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-	GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-    } else {
-        GLINT_WRITE_REG(UNIT_ENABLE, ColorDDAMode);
-	GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
-    }
-    LOADROP(rop);
+    GLINT_WRITE_REG(fg, PM3ForegroundColor);
+    DO_PLANEMASK(planemask);
+    GLINT_WRITE_REG(pGlint->PM3_Config2D, PM3Config2D);
     TRACE_EXIT("Permedia3SetupForMono8x8PatternFill");
 }
-
-static void 
-Permedia3SubsequentMono8x8PatternFillRect24bpp(ScrnInfoPtr pScrn, 	
-				   int patternx, int patterny,
-				   int x, int y,
-				   int w, int h)
-{
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-  
-    GLINT_WAIT(8);
-    Permedia3LoadCoord(pScrn, x, y, w, h);
-
-    if (pGlint->FrameBufferReadMode != -1) {
-	GLINT_WRITE_REG(pGlint->BackGroundColor, ConstantColor);
-	GLINT_WRITE_REG(patternx<<7|patterny<<12| ASM_InvertPattern |
-				STIPPLE_SWAP | UNIT_ENABLE, AreaStippleMode);
-	GLINT_WRITE_REG(AreaStippleEnable | XPositive | 
-					YPositive | PrimitiveRectangle, Render);
-    }
-
-    GLINT_WRITE_REG(pGlint->ForeGroundColor, ConstantColor);
-    GLINT_WRITE_REG(patternx<<7|patterny<<12|UNIT_ENABLE, AreaStippleMode);
-    GLINT_WRITE_REG(AreaStippleEnable | XPositive | YPositive |
-						PrimitiveRectangle, Render);
-}
-
 static void 
 Permedia3SubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn, 
-				   int patternx, int patterny,
-				   int x, int y,
-				   int w, int h)
+			   int x_offset, int y_offset,
+			   int x, int y, int w, int h)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
-  
-    TRACE_ENTER("Permedia3SubsequentMono8x8PatternFillRect()");
-	
-    GLINT_WAIT(9);
-    Permedia3LoadCoord(pScrn, x, y, w, h);
-
-    if (pGlint->FrameBufferReadMode != -1) {
-	if (pGlint->ROP == GXcopy) {
-      	    GLINT_WRITE_REG(pGlint->BackGroundColor, FBBlockColor);
-    	    GLINT_WRITE_REG(ASM_InvertPattern|patternx<<7|patterny<<12|
-			STIPPLE_SWAP | UNIT_ENABLE, AreaStippleMode);
-    	    GLINT_WRITE_REG(AreaStippleEnable | FastFillEnable | 
-			XPositive | YPositive | PrimitiveRectangle, Render);
-	} else { 
-  	    GLINT_WRITE_REG(pGlint->ForeGroundColor, ConstantColor);
-      	    GLINT_WRITE_REG(pGlint->BackGroundColor, Texel0);
-	    GLINT_WRITE_REG(patternx<<7|patterny<<12| 
-			STIPPLE_SWAP | UNIT_ENABLE, AreaStippleMode);
-  	    GLINT_WRITE_REG(AreaStippleEnable | XPositive | TextureEnable |
-				YPositive | PrimitiveRectangle, Render);
-	    return;
-	}
-    }
-
-    if (pGlint->ROP == GXcopy) {
-	GLINT_WRITE_REG(pGlint->ForeGroundColor, FBBlockColor);
-	pGlint->FrameBufferReadMode = FastFillEnable;
-    } else {
-  	GLINT_WRITE_REG(pGlint->ForeGroundColor, ConstantColor);
-	pGlint->FrameBufferReadMode = 0;
-    }
-    GLINT_WRITE_REG(patternx<<7|patterny<<12|STIPPLE_SWAP|UNIT_ENABLE, AreaStippleMode);
-    GLINT_WRITE_REG(AreaStippleEnable | pGlint->FrameBufferReadMode | 
-			XPositive | YPositive | PrimitiveRectangle, Render);
-
-    TRACE_EXIT("Permedia3SubsequentMono8x8PatternFillRect()");
+    TRACE_ENTER("Permedia3SubsequentMono8x8PatternFillRect");
+    GLINT_WAIT(3);
+    GLINT_WRITE_REG(
+	PM3RectanglePosition_XOffset(x) |
+	PM3RectanglePosition_YOffset(y),
+	PM3RectanglePosition);
+    GLINT_WRITE_REG(
+	(x_offset&0x7)<<7 | (y_offset&0x7)<<12 |
+	pGlint->PM3_AreaStippleMode,
+	AreaStippleMode);
+    GLINT_WRITE_REG(pGlint->PM3_Render2D |
+	PM3Render2D_Width(w) | PM3Render2D_Height(h),
+	PM3Render2D);
+    TRACE_EXIT("Permedia3SubsequentMono8x8PatternFillRect");
 }
 
-static void
-Permedia3SetupForCPUToScreenColorExpandFill(
-	ScrnInfoPtr pScrn,
-	int fg, int bg, 
-	int rop, 
-	unsigned int planemask
-){
+/* Color Expansion Fills */
+static void Permedia3SetupForCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+	int fg, int bg, int rop,unsigned int planemask)
+{
     GLINTPtr pGlint = GLINTPTR(pScrn);
-    int dobackground = 0;
-
     TRACE_ENTER("Permedia3SetupForCPUToScreenColorExpandFill");
-    if (bg != -1) dobackground |= ForceBackgroundColor;
-
-    GLINT_WAIT(7);
-    DO_PLANEMASK(planemask);
-    if (rop == GXcopy) {
-        GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-    } else {
-        GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
-    }
-
-    pGlint->ForeGroundColor = fg;
-    pGlint->BackGroundColor = bg;
     REPLICATE(fg);
-    REPLICATE(bg);
-
-    if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
-	GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-	if (dobackground) {
-            GLINT_WRITE_REG(bg, FBBlockColor);
-	} else {
-            GLINT_WRITE_REG(fg, FBBlockColor);
-	}
-	GLINT_WRITE_REG(pGlint->RasterizerSwap,RasterizerMode);
-        pGlint->FrameBufferReadMode = FastFillEnable;
-    } else {
-	GLINT_WRITE_REG(UNIT_ENABLE, ColorDDAMode);
-	GLINT_WRITE_REG(BitMaskPackingEachScanline|dobackground|
-				pGlint->RasterizerSwap,RasterizerMode);
-        GLINT_WRITE_REG(fg, ConstantColor);
-	if (dobackground) {
-            pGlint->FrameBufferReadMode = TextureEnable;
-	    GLINT_WRITE_REG(bg, Texel0);
-	} else
-            pGlint->FrameBufferReadMode = 0;
+    pGlint->PM3_Render2D =
+	PM3Render2D_SpanOperation |
+	PM3Render2D_XPositive |
+	PM3Render2D_YPositive |
+	PM3Render2D_Operation_SyncOnBitMask;
+    pGlint->PM3_Config2D =
+	PM3Config2D_UserScissorEnable |
+	PM3Config2D_UseConstantSource |
+	PM3Config2D_ForegroundROPEnable |
+	PM3Config2D_ForegroundROP(rop) |
+	PM3Config2D_FBWriteEnable;
+    if ((rop!=GXclear)&&(rop!=GXset)&&(rop!=GXcopy)&&(rop!=GXcopyInverted))
+	pGlint->PM3_Config2D |= PM3Config2D_FBDestReadEnable;
+    if (bg != -1) {
+	REPLICATE(bg);
+	pGlint->PM3_Config2D |= PM3Config2D_OpaqueSpan;
+	GLINT_WAIT(4);
+    	GLINT_WRITE_REG(bg, BackgroundColor);
     }
-    LOADROP(rop);
+    else GLINT_WAIT(3);
+    GLINT_WRITE_REG(fg, PM3ForegroundColor);
+    DO_PLANEMASK(planemask);
+    GLINT_WRITE_REG(pGlint->PM3_Config2D, PM3Config2D);
     TRACE_EXIT("Permedia3SetupForCPUToScreenColorExpandFill");
 }
-
-static void
-Permedia3SubsequentCPUToScreenColorExpandFill(
-	ScrnInfoPtr pScrn,
-	int x, int y, int w, int h,
-	int skipleft
-){
+static void Permedia3SubsequentCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, 
+	int x, int y, int w, int h, int skipleft)
+{
     GLINTPtr pGlint = GLINTPTR(pScrn);
-    int dwords = ((w + 31) >> 5) * h;
-
     TRACE_ENTER("Permedia3SubsequentCPUToScreenColorExpandFill");
-    GLINT_WAIT(8);
-    Permedia3LoadCoord(pScrn, x, y, w, h);
-
-    if ((pGlint->ROP == GXcopy) && (pGlint->BackGroundColor != -1)) {
-        GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive | FastFillEnable, Render);
-	REPLICATE(pGlint->ForeGroundColor)
-	GLINT_WRITE_REG(pGlint->ForeGroundColor, FBBlockColor);
-    }
-	
-    GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive | SyncOnBitMask |
-					pGlint->FrameBufferReadMode, Render);
-    GLINT_WRITE_REG((dwords - 1)<<16 | 0x0D, OutputFIFO);
-    GLINT_WAIT(dwords);
+    GLINT_WAIT(4);
+    GLINT_WRITE_REG(((y&0x0fff)<<16)|((x+skipleft)&0x0fff), ScissorMinXY);
+    GLINT_WRITE_REG((((y+h)&0x0fff)<<16)|((x+w)&0x0fff), ScissorMaxXY);
+    GLINT_WRITE_REG(
+	PM3RectanglePosition_XOffset(x) |
+	PM3RectanglePosition_YOffset(y),
+	PM3RectanglePosition);
+    GLINT_WRITE_REG(pGlint->PM3_Render2D |
+	PM3Render2D_Width(w) | PM3Render2D_Height(h),
+	PM3Render2D);
     TRACE_EXIT("Permedia3SubsequentCPUToScreenColorExpandFill");
 }
 
-static void
-Permedia3SetupForScanlineCPUToScreenColorExpandFill(
-	ScrnInfoPtr pScrn,
-	int fg, int bg, 
-	int rop, 
-	unsigned int planemask
-){
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    int dobackground = 0;
 
-    TRACE_ENTER("Permedia3SetupForScanlineCPUToScreenColorExpandFill");
-    if (bg != -1) dobackground |= ForceBackgroundColor;
-    pGlint->BackGroundColor = bg;
-    pGlint->ForeGroundColor = fg;
-    REPLICATE(fg);
-    REPLICATE(bg);
-    GLINT_WAIT(7);
-    DO_PLANEMASK(planemask);
-    if (rop == GXcopy) {
-  	GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-    } else {
-  	GLINT_WRITE_REG(pGlint->pprod|FBRM_DstEnable, FBReadMode);
-    }
-    if ((rop == GXcopy) && (pGlint->BackGroundColor == -1)) {
-	pGlint->FrameBufferReadMode = FastFillEnable;
-  	GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-        GLINT_WRITE_REG(fg, FBBlockColor);
-	GLINT_WRITE_REG(pGlint->RasterizerSwap,RasterizerMode);
-    } else {
-        GLINT_WRITE_REG(UNIT_ENABLE, ColorDDAMode);
-        GLINT_WRITE_REG(fg, ConstantColor);
-	GLINT_WRITE_REG(BitMaskPackingEachScanline|dobackground|
-				pGlint->RasterizerSwap,RasterizerMode);
-	if (dobackground) {
-	    GLINT_WRITE_REG(bg, Texel0);
-	    pGlint->FrameBufferReadMode = TextureEnable;
-	} else {
-            pGlint->FrameBufferReadMode = 0;
-	}
-    }
-    LOADROP(rop);
-    TRACE_EXIT("Permedia3SetupForScanlineCPUToScreenColorExpandFill");
-}
-
-static void
-Permedia3SubsequentScanlineCPUToScreenColorExpandFill(
-	ScrnInfoPtr pScrn,
-	int x, int y, int w, int h,
-	int skipleft
-){
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-
-    TRACE_ENTER("Permedia3SubsequentScanlineCPUToScreenColorExpandFill");
-	
-    pGlint->dwords = ((w + 31) >> 5); /* dwords per scanline */
- 
-    pGlint->cpucount = h;
-
-    GLINT_WAIT(6);
-    Permedia3LoadCoord(pScrn, x, y, w, h);
-    GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive | pGlint->FrameBufferReadMode | SyncOnBitMask, Render);
-    GLINT_WRITE_REG(((pGlint->dwords*h)-1)<<16 | 0x0D, OutputFIFO);
-    GLINT_WAIT(pGlint->dwords);
-    pGlint->cpucount--;
-    TRACE_EXIT("Permedia3SubsequentScanlineCPUToScreenColorExpandFill");
-}
-
-static void
-Permedia3SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
+/* Images Writes */
+static void Permedia3SetupForImageWrite(ScrnInfoPtr pScrn, int rop,
+	unsigned int planemask, int trans_color, int bpp, int depth)
 {
     GLINTPtr pGlint = GLINTPTR(pScrn);
-
-    if (pGlint->cpucount--)
-    	GLINT_WAIT(pGlint->dwords);
+    TRACE_ENTER("Permedia3SetupForImageWrite");
+    pGlint->PM3_Render2D =
+	PM3Render2D_SpanOperation |
+	PM3Render2D_XPositive |
+	PM3Render2D_YPositive |
+	PM3Render2D_Operation_SyncOnHostData;
+    pGlint->PM3_Config2D =
+	PM3Config2D_UserScissorEnable |
+	PM3Config2D_ForegroundROPEnable |
+	PM3Config2D_ForegroundROP(rop) |
+	PM3Config2D_FBWriteEnable;
+    if ((rop!=GXclear)&&(rop!=GXset)&&(rop!=GXcopy)&&(rop!=GXcopyInverted))
+	pGlint->PM3_Config2D |= PM3Config2D_FBDestReadEnable;
+    GLINT_WAIT(2);
+    DO_PLANEMASK(planemask);
+    GLINT_WRITE_REG(pGlint->PM3_Config2D, PM3Config2D);
+    TRACE_EXIT("Permedia3SetupForImageWrite");
+}
+static void Permedia3SubsequentImageWriteRect(ScrnInfoPtr pScrn, 
+	int x, int y, int w, int h, int skipleft)
+{
+    GLINTPtr pGlint = GLINTPTR(pScrn);
+    TRACE_ENTER("Permedia3SubsequentImageWrite");
+    GLINT_WAIT(4);
+    GLINT_WRITE_REG(((y&0x0fff)<<16)|((x+skipleft)&0x0fff), ScissorMinXY);
+    GLINT_WRITE_REG((((y+h)&0x0fff)<<16)|((x+w)&0x0fff), ScissorMaxXY);
+    GLINT_WRITE_REG(
+	PM3RectanglePosition_XOffset(x) |
+	PM3RectanglePosition_YOffset(y),
+	PM3RectanglePosition);
+    GLINT_WRITE_REG(pGlint->PM3_Render2D |
+	PM3Render2D_Width(w) | PM3Render2D_Height(h),
+	PM3Render2D);
+    TRACE_EXIT("Permedia3SubsequentImageWrite");
 }
 
+
+/* Defines for Direct Fifo access */
+
+#define WriteRange 120
+#define PciRetryWriteRange 1023
+#define WriteBase_Fixed ((CARD32 *)(pGlint->IOBase + PM3FBSourceData))
+#define WriteBase ((CARD32 *)(pGlint->IOBase + OutputFIFO + 4))
+
+/* Direct Fifo Bitmap Writes */
 
 static void
 Permedia3WriteBitmap(ScrnInfoPtr pScrn,
     int x, int y, int w, int h,
     unsigned char *src,
-    int srcwidth,
-    int skipleft,
-    int fg, int bg,
-    int rop,
+    int srcwidth, int skipleft,
+    int fg, int bg, int rop,
     unsigned int planemask
 )
 {
-    XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_SCRNINFOPTR(pScrn);
+    int dwords;
+    int ApertureRange;
     GLINTPtr pGlint = GLINTPTR(pScrn);
-    unsigned char *srcpntr;
-    int dwords, height, mode;
-    Bool SecondPass = FALSE;
-
     TRACE_ENTER("Permedia3WriteBitmap");
 
     w += skipleft;
     x -= skipleft;
-    dwords = (w + 31) >> 5;
+    dwords = (w + 31) >>5;
+    if (pGlint->UsePCIRetry) ApertureRange = PciRetryWriteRange;
+    else ApertureRange = WriteRange;
 
-    Permedia3SetClippingRectangle(pScrn,x+skipleft,y,x+w,y+h);
- 
-    if (pScrn->bitsPerPixel == 24) {
-	GLINT_WAIT(10);
-    } else {
-        GLINT_WAIT(11);
-        DO_PLANEMASK(planemask);
-    }
-    LOADROP(rop);
-    Permedia3LoadCoord(pScrn, x&0xFFFF, y, w, h);
-    if (rop == GXcopy) {
-    	GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-    } else {
-	GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
-    }
-    if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
-	mode = FastFillEnable;
-	GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-    	GLINT_WRITE_REG(pGlint->RasterizerSwap,RasterizerMode);
-    } else {
-	mode = 0;
-	GLINT_WRITE_REG(UNIT_ENABLE, ColorDDAMode);
-	GLINT_WRITE_REG(BitMaskPackingEachScanline|
-		pGlint->RasterizerSwap,RasterizerMode);
-    }
+    /* width of the stuff to copy in 32 bit words */
+    Permedia3SetupForCPUToScreenColorExpandFill(pScrn, fg, bg, rop, planemask);
+    Permedia3SubsequentCPUToScreenColorExpandFill(pScrn, x, y, w, h, skipleft);
 
-    if(bg == -1) {
-	/* >>>>> set fg <<<<<<<< */
-	REPLICATE(fg);
-    if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
-	    GLINT_WRITE_REG(fg, FBBlockColor);
-	} else {
-	    GLINT_WRITE_REG(fg, ConstantColor);
-	}
-    } else if(rop == GXcopy) {
-	/* >>>>> set bg <<<<<<< */
- 	/* >>>>> draw rect (x,y,w,h) */
-	REPLICATE(bg);
-    if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
-	    GLINT_WRITE_REG(bg, FBBlockColor);
-	} else {
-	    GLINT_WRITE_REG(bg, ConstantColor);
-	}
-	GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive |mode,Render);
-	/* >>>>>> set fg <<<<<< */
-	REPLICATE(fg);
-    if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
-	    GLINT_WRITE_REG(fg, FBBlockColor);
-	} else {
-	    GLINT_WRITE_REG(fg, ConstantColor);
+    if (dwords > ApertureRange) {
+	while(h--) {
+	    XAAMoveDWORDS_FixedBase(WriteBase_Fixed, (CARD32*)src, dwords);
+	    src += srcwidth;
 	}
     } else {
-	SecondPass = TRUE;
-	/* >>>>> set fg <<<<<<< */
-	REPLICATE(fg);
-    if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
-	    GLINT_WRITE_REG(fg, FBBlockColor);
+	/* the src is exatcly as wide as the target rectangle. We copy all
+	 * of it, so no need to separate stuff by scanline */
+	if(srcwidth == (dwords << 5)) {
+	    /* decrement contains the number of lines that can be
+	     * put in the fifo */
+ 	    int decrement = ApertureRange/dwords;
+
+	    while(h > decrement) {
+		GLINT_WAIT(dwords * decrement);
+       		GLINT_WRITE_REG((((dwords * decrement)-1) << 16) | 0xd,
+		    OutputFIFO);
+		XAAMoveDWORDS(WriteBase, (CARD32*)src, dwords * decrement);
+		src += (srcwidth * decrement);
+		h -= decrement;
+	    }
+	    if(h) {
+		GLINT_WAIT(dwords * h);
+       		GLINT_WRITE_REG((((dwords * h)-1) << 16) | 0xd, OutputFIFO);
+		XAAMoveDWORDS(WriteBase, (CARD32*)src, dwords * h);
+	    }
 	} else {
-	    GLINT_WRITE_REG(fg, ConstantColor);
+	    while(h--) {
+		GLINT_WAIT(dwords);
+       		GLINT_WRITE_REG(((dwords-1) << 16) | 0xd, OutputFIFO);
+		XAAMoveDWORDS(WriteBase, (CARD32*)src, dwords);
+		src += srcwidth;
+	    }
 	}
     }
-
-   /* >>>>>>>>> initiate transfer (x,y,w,h).  Skipleft pixels on the
-	left edge will be clipped <<<<<< */
-
-SECOND_PASS:
-    GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive | mode | SyncOnBitMask, Render);
-    
-    height = h;
-    srcpntr = src;
-    while(height--) {
-    	GLINT_WAIT(dwords);
-    	/* 0x0D is the TAG value for BitMaskPattern */
-    	GLINT_WRITE_REG(((dwords - 1) << 16) | 0x0D, OutputFIFO);
-   	MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-		(CARD32 *)srcpntr, dwords);
-	srcpntr += srcwidth;
-    }   
-
-    if(SecondPass) {
-	SecondPass = FALSE;
-	/* >>>>>> invert bitmask and set bg <<<<<<<< */
-	REPLICATE(bg);
-	GLINT_WAIT(3);
-    if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
-   	    GLINT_WRITE_REG(InvertBitMask|pGlint->RasterizerSwap,RasterizerMode);
-	    GLINT_WRITE_REG(bg, FBBlockColor);
-	} else {
-    	    GLINT_WRITE_REG(InvertBitMask|BitMaskPackingEachScanline|
-    	    			pGlint->RasterizerSwap, RasterizerMode);
-	    GLINT_WRITE_REG(bg, ConstantColor);
-	}
-	goto SECOND_PASS;
-    }
-
-    GLINT_WAIT(1);
-    GLINT_WRITE_REG(pGlint->RasterizerSwap, RasterizerMode);
-    Permedia3DisableClipping(pScrn);
-    SET_SYNC_FLAG(infoRec);
     TRACE_EXIT("Permedia3WriteBitmap");
 }
-
+/* Direct Fifo Images Writes */
 
 static void
-Permedia3WritePixmap8bpp(
+Permedia3WritePixmap(
     ScrnInfoPtr pScrn,
     int x, int y, int w, int h,
     unsigned char *src,
     int srcwidth,
     int rop,
     unsigned int planemask,
-    int transparency_color,
+    int trans,
     int bpp, int depth
 )
 {
-    XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_SCRNINFOPTR(pScrn);
+    int dwords;
+    int skipleft = (long)src & 0x03L;
+    int Bpp = bpp >> 3;
+    int ApertureRange;
     GLINTPtr pGlint = GLINTPTR(pScrn);
-    int skipleft, dwords, count;
-    CARD32* srcp;
-    unsigned char *srcpbyte;
-    Bool FastTexLoad = FALSE;
+    TRACE_ENTER("Permedia3WritePixmap");
 
-    GLINT_WAIT(3);
-    DO_PLANEMASK(planemask);
-    GLINT_WRITE_REG(pGlint->RasterizerSwap,RasterizerMode);
-    if (rop == GXcopy) {      
-	GLINT_WRITE_REG(pGlint->pprod | FBRM_Packed, FBReadMode);
-    } else {
-	GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
-    }
+    if (skipleft) {
+	/* Skipleft is either
+	 *   - 0, 1, 2 or 3 in 8 bpp
+	 *   - 0 or 1 in 16 bpp
+	 *   - 0 in 32 bpp
+	 */
+	skipleft /= Bpp;
 
-    dwords = (w + 3) >> 2;
-#if X_BYTE_ORDER == X_LITTLE_ENDIAN
-    if((!(x&3)) && (!(w&3))) FastTexLoad = TRUE;
-#endif	
-    if((rop != GXcopy) || (planemask != ~0))
-	FastTexLoad = FALSE;
-
-    if (rop == GXcopy) {
-	skipleft = 0;
-    } else {
-	if((skipleft = (long)src & 0x03)) {
-	    	skipleft /= (bpp>>3);
-
-	    x -= skipleft;	     
-	    w += skipleft;
+	x -= skipleft;	     
+	w += skipleft;
 	
-	       src = (unsigned char*)((long)src & ~0x03); 
+	src = (unsigned char*)((long)src & ~0x03L);     
+    }
+    Permedia3SetupForImageWrite(pScrn, rop, planemask, trans, bpp, depth);
+    Permedia3SubsequentImageWriteRect(pScrn, x, y, w, h, skipleft);
+
+    /* width of the stuff to copy in 32 bit words */
+    dwords = ((w * Bpp) + 3) >> 2;
+    if (pGlint->UsePCIRetry) ApertureRange = PciRetryWriteRange;
+    else ApertureRange = WriteRange;
+
+    if (dwords > ApertureRange) {
+	while(h--) {
+	    XAAMoveDWORDS_FixedBase(WriteBase_Fixed, (CARD32*)src, dwords);
+	    src += srcwidth;
 	}
-    }
-	
+    } else {
+	/* the src is exatcly as wide as the target rectangle. We copy all
+	 * of it, so no need to separate stuff by scanline */
+	if(srcwidth == (dwords << 2)) {
+	    /* decrement contains the number of lines that can be
+	     * put in the fifo */
+ 	    int decrement = ApertureRange/dwords;
 
-        if(FastTexLoad) {
-	  int address;
-
-	  GLINT_WAIT(1);
-	  GLINT_WRITE_REG(UNIT_DISABLE, FBWriteMode);
-	  Permedia3Sync(pScrn);	/* we are not using the rasterizer */
-	  while(h--) {
-	      count = dwords;
-	      address = ((y * pScrn->displayWidth) + x) >> 2;
-	      srcp = (CARD32*)src;
-	      GLINT_WRITE_REG(address, TextureDownloadOffset);
-	      while(count >= MAX_FIFO_ENTRIES) {
-    	    	GLINT_WAIT(MAX_FIFO_ENTRIES);
-		/* (0x11 << 4) | 0x0D is the TAG for TextureData */
-        	GLINT_WRITE_REG(((MAX_FIFO_ENTRIES - 2) << 16) | (0x11 << 4) |
-						0x0D, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, MAX_FIFO_ENTRIES - 1);
-		count -= MAX_FIFO_ENTRIES - 1;
-		address += MAX_FIFO_ENTRIES - 1;
-		srcp += MAX_FIFO_ENTRIES - 1;
-	      }
-	      if(count) {
-    	    	GLINT_WAIT(count + 1);
-		/* (0x11 << 4) | 0x0D is the TAG for TextureData */
-        	GLINT_WRITE_REG(((count - 1) << 16) | (0x11 << 4) | 0x0D,
-					 OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, count);
-	      }
-	      src += srcwidth;
-	      y++;
-	  }
-	  GLINT_WAIT(1);
-	  GLINT_WRITE_REG(UNIT_ENABLE, FBWriteMode);
+	    while(h > decrement) {
+		GLINT_WAIT(dwords * decrement);
+       		GLINT_WRITE_REG((((dwords * decrement)-1) << 16) | 0x155,
+		    OutputFIFO);
+		XAAMoveDWORDS(WriteBase, (CARD32*)src, dwords * decrement);
+		src += (srcwidth * decrement);
+		h -= decrement;
+	    }
+	    if(h) {
+		GLINT_WAIT(dwords * h);
+       		GLINT_WRITE_REG((((dwords * h)-1) << 16) | 0x155, OutputFIFO);
+		XAAMoveDWORDS(WriteBase, (CARD32*)src, dwords * h);
+	    }
 	} else {
-  	   char align = (x & pGlint->bppalign);
-		
-
-	   GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-	   if (rop == GXcopy) {
-	     GLINT_WAIT(6);
-             Permedia3LoadCoord(pScrn, x>>pGlint->BppShift, y, 
-				(w+pGlint->bppalign)>>pGlint->BppShift, h);
-  	     GLINT_WRITE_REG(align<<29|x<<16|(x+w), PackedDataLimits);
-	   } else {
-	     Permedia3SetClippingRectangle(pScrn,x+skipleft,y,x+w,y+h);
-	     GLINT_WAIT(5);
-             Permedia3LoadCoord(pScrn, x, y, w, h);
-	   }
-	   LOADROP(rop);
-  	   GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive |
-				SyncOnHostData, Render);
-
-	   if (rop == GXcopy) {
 	    while(h--) {
-	      count = dwords;
-	      srcp = (CARD32*)src;
-	      while(count >= MAX_FIFO_ENTRIES) {
-    	    	GLINT_WAIT(MAX_FIFO_ENTRIES);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((MAX_FIFO_ENTRIES - 2) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, MAX_FIFO_ENTRIES - 1);
-		count -= MAX_FIFO_ENTRIES - 1;
-		srcp += MAX_FIFO_ENTRIES - 1;
-	      }
-	      if(count) {
-    	    	GLINT_WAIT(count + 1);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((count - 1) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, count);
-	      }
-	      src += srcwidth;
-	    }  
-	   } else {
-	    while(h--) {
-	      count = w;
-	      srcpbyte = (unsigned char *)src;
-	      while(count >= MAX_FIFO_ENTRIES) {
-    	    	GLINT_WAIT(MAX_FIFO_ENTRIES);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((MAX_FIFO_ENTRIES - 2) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveBYTE((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(unsigned char *)srcpbyte, MAX_FIFO_ENTRIES - 1);
-		count -= MAX_FIFO_ENTRIES - 1;
-		srcpbyte += MAX_FIFO_ENTRIES - 1;
-	      }
-	      if(count) {
-    	    	GLINT_WAIT(count + 1);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((count - 1) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveBYTE((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(unsigned char *)srcpbyte, count);
-	      }
-	      src += srcwidth;
-	    }  
-	   }
+		GLINT_WAIT(dwords);
+       		GLINT_WRITE_REG(((dwords-1) << 16) | 0x155, OutputFIFO);
+		XAAMoveDWORDS(WriteBase, (CARD32*)src, dwords);
+		src += srcwidth;
+	    }
 	}
-
-    Permedia3DisableClipping(pScrn);
-    SET_SYNC_FLAG(infoRec);
-}
-
-static void
-Permedia3WritePixmap16bpp(
-    ScrnInfoPtr pScrn,
-    int x, int y, int w, int h,
-    unsigned char *src,
-    int srcwidth,
-    int rop,
-    unsigned int planemask,
-    int transparency_color,
-    int bpp, int depth
-)
-{
-    XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_SCRNINFOPTR(pScrn);
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    int skipleft, dwords, count;
-    CARD32* srcp;
-    unsigned short* srcpword;
-    Bool FastTexLoad;
-
-    TRACE_ENTER("Permedia3WritePixmap16bpp");
-    GLINT_WAIT(3);
-    DO_PLANEMASK(planemask);
-    GLINT_WRITE_REG(pGlint->RasterizerSwap,RasterizerMode);
-    if (rop == GXcopy) {      
-	GLINT_WRITE_REG(pGlint->pprod | FBRM_Packed, FBReadMode);
-    } else {
-	GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
     }
-
-	FastTexLoad = FALSE;
-	dwords = (w + 1) >> 1;
-#if X_BYTE_ORDER == X_LITTLE_ENDIAN
-	if((!(x&1)) && (!(w&1))) FastTexLoad = TRUE;
-#endif
-	if((rop != GXcopy) || (planemask != ~0))
-		FastTexLoad = FALSE;
-
-	if (rop == GXcopy) {
-	  skipleft = 0;
-	} else {
-	  if((skipleft = (long)src & 0x03L)) {
-	    		skipleft /= (bpp>>3);
-
-	    	x -= skipleft;	     
-	    	w += skipleft;
-	
-	    	   src = (unsigned char*)((long)src & ~0x03L); 
-	  }
-	}
-	
-        if(FastTexLoad) {
-	  int address;
-
-	  GLINT_WAIT(1);
-	  GLINT_WRITE_REG(UNIT_DISABLE, FBWriteMode);
-	  Permedia3Sync(pScrn);	/* we are not using the rasterizer */
-	  while(h--) {
-	      count = dwords;
-	      address = ((y * pScrn->displayWidth) + x) >> 1;
-	      srcp = (CARD32*)src;
-	      GLINT_WRITE_REG(address, TextureDownloadOffset);
-	      while(count >= MAX_FIFO_ENTRIES) {
-    	    	GLINT_WAIT(MAX_FIFO_ENTRIES);
-		/* (0x11 << 4) | 0x0D is the TAG for TextureData */
-        	GLINT_WRITE_REG(((MAX_FIFO_ENTRIES - 2) << 16) | (0x11 << 4) |
-						0x0D, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, MAX_FIFO_ENTRIES - 1);
-		count -= MAX_FIFO_ENTRIES - 1;
-		address += MAX_FIFO_ENTRIES - 1;
-		srcp += MAX_FIFO_ENTRIES - 1;
-	      }
-	      if(count) {
-    	    	GLINT_WAIT(count + 1);
-		/* (0x11 << 4) | 0x0D is the TAG for TextureData */
-        	GLINT_WRITE_REG(((count - 1) << 16) | (0x11 << 4) | 0x0D,
-					 OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, count);
-	      }
-	      src += srcwidth;
-	      y++;
-	  }
-	  GLINT_WAIT(1);
-	  GLINT_WRITE_REG(UNIT_ENABLE, FBWriteMode);
-	} else {
-  	   char align = (x & pGlint->bppalign);
-		
-
-	   GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-	   if (rop == GXcopy) {
-	     GLINT_WAIT(6);
-             Permedia3LoadCoord(pScrn, x>>pGlint->BppShift, y, 
-				(w+pGlint->bppalign)>>pGlint->BppShift, h);
-  	     GLINT_WRITE_REG(align<<29|x<<16|(x+w), PackedDataLimits);
-	   } else {
-	     Permedia3SetClippingRectangle(pScrn,x+skipleft,y,x+w,y+h);
-	     GLINT_WAIT(5);
-             Permedia3LoadCoord(pScrn, x, y, w, h);
-	   }
-	   LOADROP(rop);
-  	   GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive |
-				SyncOnHostData, Render);
-
-	   if (rop == GXcopy) {
-	    while(h--) {
-	      count = dwords;
-	      srcp = (CARD32*)src;
-	      while(count >= MAX_FIFO_ENTRIES) {
-    	    	GLINT_WAIT(MAX_FIFO_ENTRIES);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((MAX_FIFO_ENTRIES - 2) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, MAX_FIFO_ENTRIES - 1);
-		count -= MAX_FIFO_ENTRIES - 1;
-		srcp += MAX_FIFO_ENTRIES - 1;
-	      }
-	      if(count) {
-    	    	GLINT_WAIT(count + 1);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((count - 1) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, count);
-	      }
-	      src += srcwidth;
-	    }  
-	   } else {
-	    while(h--) {
-	      count = w;
-	      srcpword = (unsigned short *)src;
-	      while(count >= MAX_FIFO_ENTRIES) {
-    	    	GLINT_WAIT(MAX_FIFO_ENTRIES);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((MAX_FIFO_ENTRIES - 2) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(unsigned short *)srcpword, MAX_FIFO_ENTRIES - 1);
-		count -= MAX_FIFO_ENTRIES - 1;
-		srcpword += MAX_FIFO_ENTRIES - 1;
-	      }
-	      if(count) {
-    	    	GLINT_WAIT(count + 1);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((count - 1) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(unsigned short *)srcpword, count);
-	      }
-	      src += srcwidth;
-	    }  
-	   }
-	}
-
-    Permedia3DisableClipping(pScrn);
-    SET_SYNC_FLAG(infoRec);
-    TRACE_EXIT("Permedia3WritePixmap16bpp");
-}
-
-#if 0
-static void
-Permedia3WritePixmap24bpp(
-    ScrnInfoPtr pScrn,
-    int x, int y, int w, int h,
-    unsigned char *src,
-    int srcwidth,
-    int rop,
-    unsigned int planemask,
-    int transparency_color,
-    int bpp, int depth
-)
-{
-    XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_SCRNINFOPTR(pScrn);
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    int skipleft = 0, dwords, count;
-    unsigned char* srcpbyte;
-    CARD32* srcp;
-
-    GLINT_WAIT(3);
-    GLINT_WRITE_REG(pGlint->RasterizerSwap,RasterizerMode);
-    GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-    if (rop == GXcopy) {      
-	GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-    } else {
-	GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
-    }
-
-	dwords = ((w+1)*3)>>2;
-	  if((skipleft = (long)src & 0x03L)) {
-			skipleft = 4 - skipleft;
-
-	    	x -= skipleft;	     
-	    	w += skipleft;
-	
-	    	   src = (unsigned char*)(src - (3*skipleft));  
-	}
-	
-	{
-	   Permedia3SetClippingRectangle(pScrn,x+skipleft,y,x+w,y+h);
-
-	   GLINT_WAIT(4);
-           Permedia3LoadCoord(pScrn, x&0xFFFF, y, w, h);
-	   LOADROP(rop);
-  	   GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive |
-				SyncOnHostData, Render);
-
-#if 1
-	    while(h--) {
-	      count = w;
-	      srcpbyte = (unsigned char *)src;
-	      while(count >= MAX_FIFO_ENTRIES) {
-    	    	GLINT_WAIT(MAX_FIFO_ENTRIES);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((MAX_FIFO_ENTRIES - 2) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveBYTE((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(unsigned char *)srcpbyte, MAX_FIFO_ENTRIES - 1);
-		count -= MAX_FIFO_ENTRIES - 1;
-		srcpbyte += MAX_FIFO_ENTRIES - 1;
-	      }
-	      if(count) {
-    	    	GLINT_WAIT(count + 1);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((count - 1) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveBYTE((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(unsigned char *)srcpbyte, count);
-	      }
-	      src += srcwidth;
-#else
-	   while(h--) {
-	      count = dwords;
-	      srcp = (CARD32*)src;
-	      while(count >= MAX_FIFO_ENTRIES) {
-    	    	GLINT_WAIT(MAX_FIFO_ENTRIES);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((MAX_FIFO_ENTRIES - 2) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, MAX_FIFO_ENTRIES - 1);
-		count -= MAX_FIFO_ENTRIES - 1;
-		srcp += MAX_FIFO_ENTRIES - 1;
-	      }
-	      if(count) {
-    	    	GLINT_WAIT(count + 1);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((count - 1) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, count);
-	      }
-	      src += srcwidth;
-#endif
-	   }  
-	}
-
-    Permedia3DisableClipping(pScrn);
-    SET_SYNC_FLAG(infoRec);
-}
-#endif
-
-
-static void
-Permedia3WritePixmap32bpp(
-    ScrnInfoPtr pScrn,
-    int x, int y, int w, int h,
-    unsigned char *src,
-    int srcwidth,
-    int rop,
-    unsigned int planemask,
-    int transparency_color,
-    int bpp, int depth
-)
-{
-    XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_SCRNINFOPTR(pScrn);
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    int skipleft, dwords, count;
-    CARD32* srcp;
-    Bool FastTexLoad;
-
-    GLINT_WAIT(3);
-    DO_PLANEMASK(planemask);
-    GLINT_WRITE_REG(pGlint->RasterizerSwap,RasterizerMode);
-    if (rop == GXcopy) {      
-	GLINT_WRITE_REG(pGlint->pprod, FBReadMode);
-    } else {
-	GLINT_WRITE_REG(pGlint->pprod | FBRM_DstEnable, FBReadMode);
-    }
-
-	FastTexLoad = TRUE;
-	dwords = w;
-	if((rop != GXcopy) || (planemask != ~0))
-		FastTexLoad = FALSE;
-	
-	if (!FastTexLoad) {
-	  if((skipleft = (long)src & 0x03L)) {
-	    		skipleft /= (bpp>>3);
-
-	    	x -= skipleft;	     
-	    	w += skipleft;
-	
-	    	   src = (unsigned char*)((long)src & ~0x03L); 
-	  }
-	}
-	
-        if(FastTexLoad) {
-	  int address;
-
-	  GLINT_WAIT(1);
-	  GLINT_WRITE_REG(UNIT_DISABLE, FBWriteMode);
-	  Permedia3Sync(pScrn);	/* we are not using the rasterizer */
-	  while(h--) {
-	      count = dwords;
-	      address = (y * pScrn->displayWidth) + x;
-	      srcp = (CARD32*)src;
-	      GLINT_WRITE_REG(address, TextureDownloadOffset);
-	      while(count >= MAX_FIFO_ENTRIES) {
-    	    	GLINT_WAIT(MAX_FIFO_ENTRIES);
-		/* (0x11 << 4) | 0x0D is the TAG for TextureData */
-        	GLINT_WRITE_REG(((MAX_FIFO_ENTRIES - 2) << 16) | (0x11 << 4) |
-						0x0D, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, MAX_FIFO_ENTRIES - 1);
-		count -= MAX_FIFO_ENTRIES - 1;
-		address += MAX_FIFO_ENTRIES - 1;
-		srcp += MAX_FIFO_ENTRIES - 1;
-	      }
-	      if(count) {
-    	    	GLINT_WAIT(count + 1);
-		/* (0x11 << 4) | 0x0D is the TAG for TextureData */
-        	GLINT_WRITE_REG(((count - 1) << 16) | (0x11 << 4) | 0x0D,
-					 OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, count);
-	      }
-	      src += srcwidth;
-	      y++;
-	  }
-	  GLINT_WAIT(1);
-	  GLINT_WRITE_REG(UNIT_ENABLE, FBWriteMode);
-	} else {
-	   Permedia3SetClippingRectangle(pScrn,x+skipleft,y,x+w,y+h);
-
-	   GLINT_WAIT(6);
-           Permedia3LoadCoord(pScrn, x, y, w, h);
-	   GLINT_WRITE_REG(UNIT_DISABLE, ColorDDAMode);
-	   LOADROP(rop);
-  	   GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive |
-				SyncOnHostData, Render);
-
-	   while(h--) {
-	      count = dwords;
-	      srcp = (CARD32*)src;
-	      while(count >= MAX_FIFO_ENTRIES) {
-    	    	GLINT_WAIT(MAX_FIFO_ENTRIES);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((MAX_FIFO_ENTRIES - 2) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, MAX_FIFO_ENTRIES - 1);
-		count -= MAX_FIFO_ENTRIES - 1;
-		srcp += MAX_FIFO_ENTRIES - 1;
-	      }
-	      if(count) {
-    	    	GLINT_WAIT(count + 1);
-		/* (0x15 << 4) | 0x05 is the TAG for FBSourceData */
-        	GLINT_WRITE_REG(((count - 1) << 16) | (0x15 << 4) | 
-					0x05, OutputFIFO);
-		MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),
-	 		(CARD32*)srcp, count);
-	      }
-	      src += srcwidth;
-	   }  
-	}
-
-    Permedia3DisableClipping(pScrn);
-    SET_SYNC_FLAG(infoRec);
+    TRACE_EXIT("Permedia3WritePixmap");
 }

@@ -22,6 +22,7 @@
  *
  *
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810tris.c,v 1.5 2000/09/24 13:51:04 alanh Exp $ */
 
 #include <stdio.h>
 #include <math.h>

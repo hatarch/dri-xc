@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.32 2000/06/20 05:08:44 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.36 2000/12/06 15:35:11 eich Exp $ */
 
 /*
  * Copyright (c) 1997,1998 by The XFree86 Project, Inc.
@@ -269,7 +269,7 @@ xf86HandleBuiltinMode(ScrnInfoPtr scrp,
 	modep->PrivFlags = cp->PrivFlags;
     } else {
 	if(!scrp->progClock) {
-	    modep->Clock = p->Clock;
+            modep->Clock = p->Clock;
 	    modep->ClockIndex = p->ClockIndex;
 	    modep->SynthClock = p->SynthClock;
 	} else {
@@ -382,7 +382,6 @@ xf86LookupMode(ScrnInfoPtr scrp, DisplayModePtr modep,
     /* Scan the mode pool for matching names */
     for (p = scrp->modePool; p != NULL; p = p->next) {
 	if (strcmp(p->name, modep->name) == 0) {
-
 	    /*
 	     * Requested mode is a built-in mode. Don't let the user
 	     * override it.
@@ -1137,12 +1136,12 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	  for (i = 0; i < scrp->monitor->nHsync; i++)
 	    if (scrp->monitor->hsync[i].lo == scrp->monitor->hsync[i].hi)
 	      xf86DrvMsg(scrp->scrnIndex, X_INFO,
-			 "%s: Using hsync value of %6.2f kHz\n",
+			 "%s: Using hsync value of %.2f kHz\n",
 			 scrp->monitor->id,
 			 scrp->monitor->hsync[i].lo);
 	    else
 	      xf86DrvMsg(scrp->scrnIndex, X_INFO,
-			 "%s: Using hsync range of %6.2f-%6.2f kHz\n",
+			 "%s: Using hsync range of %.2f-%.2f kHz\n",
 			 scrp->monitor->id,
 			 scrp->monitor->hsync[i].lo,
 			 scrp->monitor->hsync[i].hi);
@@ -1158,12 +1157,12 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	  for (i = 0; i < scrp->monitor->nVrefresh; i++)
 	    if (scrp->monitor->vrefresh[i].lo == scrp->monitor->vrefresh[i].hi)
 	      xf86DrvMsg(scrp->scrnIndex, X_INFO,
-			 "%s: Using vrefresh value of %6.2f Hz\n",
+			 "%s: Using vrefresh value of %.2f Hz\n",
 			 scrp->monitor->id,
 			 scrp->monitor->vrefresh[i].lo);
 	    else
 	      xf86DrvMsg(scrp->scrnIndex, X_INFO,
-			 "%s: Using vrefresh range of %6.2f-%6.2f Hz\n",
+			 "%s: Using vrefresh range of %.2f-%.2f Hz\n",
 			 scrp->monitor->id,
 			 scrp->monitor->vrefresh[i].lo,
 			 scrp->monitor->vrefresh[i].hi);
@@ -1309,6 +1308,10 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
 			       "Built-in mode \"%s\" deleted (%s)\n", p->name,
 			       xf86ModeStatusToString(status));
+		else if (p->type & M_T_DEFAULT)
+		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			       "Default mode \"%s\" deleted (%s)\n", p->name,
+			       xf86ModeStatusToString(status));
 		else
 		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
 			       "Mode \"%s\" deleted (%s)\n", p->name,
@@ -1396,7 +1399,20 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 
     lookupNext:
 	status = xf86LookupMode(scrp, p, clockRanges, strategy);
-
+	if (status != MODE_OK) {
+		if (p->type & M_T_BUILTIN)
+		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			       "Built-in mode \"%s\" deleted (%s)\n", p->name,
+			       xf86ModeStatusToString(status));
+		else if (p->type & M_T_DEFAULT)
+		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			       "Default mode \"%s\" deleted (%s)\n", p->name,
+			       xf86ModeStatusToString(status));
+		else
+		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			       "Mode \"%s\" deleted (%s)\n", p->name,
+			       xf86ModeStatusToString(status));
+	}
 	if (status == MODE_ERROR) {
 	    ErrorF("xf86ValidateModes: "
 		   "unexpected result from xf86LookupMode()\n");
@@ -1480,10 +1496,15 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
 			       "Built-in mode \"%s\" deleted (%s)\n", p->name,
 			       xf86ModeStatusToString(p->status));
-	        else
+		else if (p->type & M_T_DEFAULT)
+		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			       "Default mode \"%s\" deleted (%s)\n", p->name,
+			       xf86ModeStatusToString(p->status));
+		else
 		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
 			       "Mode \"%s\" deleted (%s)\n", p->name,
 			       xf86ModeStatusToString(p->status));
+
 	        goto lookupNext;
 	    }
 	}
@@ -1584,14 +1605,20 @@ xf86PruneDriverModes(ScrnInfoPtr scrp)
 	    return;
 	n = p->next;
 	if (p->status != MODE_OK) {
+#if 0
 	    if (p->type & M_T_BUILTIN)
 		xf86DrvMsg(scrp->scrnIndex, X_WARNING,
 			   "Built-in mode \"%s\" deleted (%s)\n", p->name,
 			   xf86ModeStatusToString(p->status));
-	    else if ((p->type & M_T_DEFAULT) == 0)
-		xf86DrvMsg(scrp->scrnIndex, X_WARNING,
-			   "Mode \"%s\" deleted (%s)\n", p->name,
-			   xf86ModeStatusToString(p->status));
+	    else if (p->type & M_T_DEFAULT)
+		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			       "Default mode \"%s\" deleted (%s)\n", p->name,
+			       xf86ModeStatusToString(p->status));
+	    else
+	      xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			 "Mode \"%s\" deleted (%s)\n", p->name,
+			 xf86ModeStatusToString(p->status));
+#endif
 	    xf86DeleteMode(&(scrp->modes), p);
 	}
 	p = n;

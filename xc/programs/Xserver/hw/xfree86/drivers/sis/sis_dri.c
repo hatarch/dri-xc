@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_dri.c,v 1.2 2000/08/04 03:51:46 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_dri.c,v 1.8 2000/12/02 01:16:17 dawes Exp $ */
 
 /* modified from tdfx_dri.c, mga_dri.c */
 
@@ -9,11 +9,7 @@
 
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb32.h"
+#include "fb.h"
 
 #include "miline.h"
 
@@ -23,9 +19,6 @@
 #include "sis_dri.h"
 
 #include "sis300_accel.h"
-
-#include "sis_drm_public.h"
-#include "drm.h"
 
 extern void GlxSetVisualConfigs(
     int nconfigs,
@@ -186,27 +179,6 @@ Bool SISDRIScreenInit(ScreenPtr pScreen)
   DRIInfoPtr pDRIInfo;
   SISDRIPtr pSISDRI;
 
-{
-  unsigned int port_3c5_value;
-
-  /* Set magic number */
-  outb (0x3c4, 0x05);
-  if (inb (0x3c5) == 0x21){
-    outb (0x3c4, 0x05);
-    outb (0x3c5, 0x86);
-  }
-
-  /* Enable 2D/3D */
-  outb (0x3c4, 0x1E);
-  port_3c5_value = inb (0x3c5);
-  port_3c5_value |= 0x5A;
-  outb (0x3c5, port_3c5_value);
-  
-  /* Enable HW to retry MMIO command */
-  outb (0x3c4, 0x22);
-  outb (0x3c5, 0xb2);
-}
-
    /* Check that the GLX, DRI, and DRM modules have been loaded by testing
     * for canonical symbols in each module. */
    if (!xf86LoaderCheckSymbol("GlxSetVisualConfigs")) return FALSE;
@@ -318,7 +290,6 @@ Bool SISDRIScreenInit(ScreenPtr pScreen)
     pSIS->agpCmdBufSize = 0;
     pSISDRI->AGPCmdBufSize = 0;
     
-    /* TODO: if enable fails, not call drmAgpRelease */
     if (drmAgpAcquire(pSIS->drmSubFD) < 0) {
       xf86DrvMsg(pScreen->myNum, X_ERROR, "[drm] drmAgpAcquire failed\n");
       break;
@@ -331,17 +302,19 @@ Bool SISDRIScreenInit(ScreenPtr pScreen)
     }
     ErrorF("[drm] drmAgpEnabled succeeded\n");
 
-    drmAgpAlloc(pSIS->drmSubFD, AGP_SIZE, 0, 0, &pSIS->agpHandle);
-    
-    if (pSIS->agpHandle == 0) {
+    if (drmAgpAlloc(pSIS->drmSubFD, AGP_SIZE, 0, NULL, &pSIS->agpHandle) < 0) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
                  "[drm] drmAgpAlloc failed\n");
+      drmAgpRelease(pSIS->drmSubFD);
       break;
     }
    
     if (drmAgpBind(pSIS->drmSubFD, pSIS->agpHandle, 0) < 0) {
-      DRICloseScreen(pScreen); xf86DrvMsg(pScreen->myNum, X_ERROR,
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
                  "[drm] drmAgpBind failed\n");
+      drmAgpFree(pSIS->drmSubFD, pSIS->agpHandle);
+      drmAgpRelease(pSIS->drmSubFD);
+
       break;
     }
 
@@ -368,13 +341,7 @@ Bool SISDRIScreenInit(ScreenPtr pScreen)
     pSISDRI->AGPCmdBufOffset = pSIS->agpCmdBufAddr - pSIS->agpAddr;
     pSISDRI->AGPCmdBufSize = pSIS->agpCmdBufSize;
 
-    {
-      drm_sis_agp_t agp;
-      
-      agp.offset = AGP_CMDBUF_SIZE;
-      agp.size = AGP_SIZE - AGP_CMDBUF_SIZE;
-      xf86ioctl(pSIS->drmSubFD, SIS_IOCTL_AGP_INIT, &agp);
-    }  
+    drmSiSAgpInit(pSIS->drmSubFD, AGP_CMDBUF_SIZE,(AGP_SIZE - AGP_CMDBUF_SIZE));
   }
   while(0);
     

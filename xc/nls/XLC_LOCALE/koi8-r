@@ -2,7 +2,7 @@ XCOMM  $TOG: koi8-r /main/2 1997/09/29 13:14:37 kaleb $
 XCOMM  XLocale Database Sample for koi8-r.
 XCOMM 
 XCOMM 
-XCOMM  $XFree86: xc/nls/XLC_LOCALE/koi8-r,v 3.2 1997/11/16 06:17:47 dawes Exp $
+XCOMM  $XFree86: xc/nls/XLC_LOCALE/koi8-r,v 3.3 2000/12/01 17:43:03 dawes Exp $
 
 XCOMM 
 XCOMM 	XLC_FONTSET category
@@ -10,8 +10,13 @@ XCOMM
 XLC_FONTSET
 XCOMM 	fs0 class (7 bit ASCII)
 fs0	{
-	charset		ISO8859-1:GL
-	font            KOI8-R:GL; ISO8859-1:GL
+	charset	{
+		name		ISO8859-1:GL
+	}
+	font	{
+		primary		KOI8-R:GL
+		substitute	ISO8859-1:GL
+	}
 }
 XCOMM 	fs1 class 
 fs1	{
@@ -19,6 +24,19 @@ fs1	{
 	font            KOI8-R:GR
 }
 END XLC_FONTSET
+
+XCOMM
+XCOMM	XLC_CHARSET_DEFINE category
+XCOMM
+XLC_CHARSET_DEFINE
+csd0	{
+	charset_name	KOI8-R
+	side		GR
+	length		1
+	string_encoding	False
+	sequence	\x1b%/1
+}
+END XLC_CHARSET_DEFINE
 
 XCOMM 
 XCOMM 	XLC_XLOCALE category
@@ -34,6 +52,10 @@ wc_shift_bits		7
 #else
 wc_encoding_mask	\x00008080
 wc_shift_bits		8
+#endif
+
+#ifndef X_LOCALE
+use_stdc_env		True
 #endif
 
 XCOMM 	cs0 class
@@ -54,7 +76,7 @@ cs1	{
 #else
 	wc_encoding	\x00008080
 #endif
-	ct_encoding     KOI8-R:GR; ISO8859-1:GR
+	ct_encoding     KOI8-R:GR
 }
 
 END XLC_XLOCALE

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xf4bpp/wm3.h,v 1.2 1998/07/25 16:59:46 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xf4bpp/wm3.h,v 1.3 2000/09/26 15:57:21 tsi Exp $ */
 
 
 
@@ -63,7 +63,7 @@
 #else
 #define UPDRW(destp,src) \
 	{ volatile char *_dtmp = (volatile char *)(destp); \
-	  int _stmp = (src); \
+	  unsigned int _stmp = (src); \
 	  volatile int dummy; /* Bit bucket. */ \
 	  _stmp = ldl_u(&_stmp); \
 	  dummy = *_dtmp; *_dtmp = _stmp; _dtmp++; _stmp >>= 8; \

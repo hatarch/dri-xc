@@ -60,6 +60,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
+/* $XFree86: xc/lib/X11/ICWrap.c,v 1.3 2000/11/29 17:40:23 dawes Exp $ */
 
 #define NEED_EVENTS
 #include "Xlibint.h"
@@ -424,7 +425,8 @@ XIMOfIC(ic)
     return ic->core.im;
 }
 
-char *XmbResetIC(ic)
+char *
+XmbResetIC(ic)
     XIC ic;
 {
     if (ic->core.im)
@@ -432,12 +434,22 @@ char *XmbResetIC(ic)
     return (char *)NULL;
 }
 
-wchar_t *XwcResetIC(ic)
+wchar_t *
+XwcResetIC(ic)
     XIC ic;
 {
     if (ic->core.im)
 	return (*ic->methods->wc_reset)(ic);
     return (wchar_t *)NULL;
+}
+
+char *
+Xutf8ResetIC(ic)
+    XIC ic;
+{
+    if (ic->core.im)
+	return (*ic->methods->utf8_reset)(ic);
+    return (char *)NULL;
 }
 
 int
@@ -467,5 +479,20 @@ XwcLookupString(ic, ev, buffer, nchars, keysym, status)
     if (ic->core.im)
 	return (*ic->methods->wc_lookup_string) (ic, ev, buffer, nchars,
 						 keysym, status);
+    return XLookupNone;
+}
+
+int
+Xutf8LookupString(ic, ev, buffer, nbytes, keysym, status)
+    XIC ic;
+    register XKeyEvent *ev;
+    char *buffer;
+    int nbytes;
+    KeySym *keysym;
+    Status *status;
+{
+    if (ic->core.im)
+	return (*ic->methods->utf8_lookup_string) (ic, ev, buffer, nbytes,
+						   keysym, status);
     return XLookupNone;
 }

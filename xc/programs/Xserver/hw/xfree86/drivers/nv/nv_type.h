@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_type.h,v 1.13 2000/08/11 05:04:08 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_type.h,v 1.18 2000/12/07 21:42:17 mvojkovi Exp $ */
 
 #ifndef __NV_STRUCT_H__
 #define __NV_STRUCT_H__
@@ -8,6 +8,7 @@
 #include "vgaHW.h"
 #include "xaa.h"
 #include "xf86Cursor.h"
+#include "xf86int10.h"
 
 #define SetBitField(value,from,to) SetBF(to, GetBF(value,from))
 #define SetBit(n) (1<<(n))
@@ -57,7 +58,7 @@ typedef struct {
     int                 ChipRev;
     Bool                Primary;
     CARD32              IOAddress;
-    CARD32              FbAddress;
+    unsigned long       FbAddress;
     int                 FbBaseReg;
     unsigned char *     IOBase;
     unsigned char *     FbBase;
@@ -111,6 +112,7 @@ typedef struct {
     void                (*DDC1SetSpeed)(ScrnInfoPtr, xf86ddcSpeed);
     Bool                (*i2cInit)(ScrnInfoPtr);
     I2CBusPtr           I2C;
+  xf86Int10InfoPtr pInt;
 } NVRec, *NVPtr;
 
 #define NVPTR(p) ((NVPtr)((p)->driverPrivate))
@@ -134,9 +136,10 @@ void NVPointerMoved(int index, int x, int y);
 #define NV_CHIP_GEFORCE2MX      ((PCI_VENDOR_NVIDIA  << 16) | PCI_CHIP_GEFORCE2MX)
 #define NV_CHIP_GEFORCE2MXDDR    ((PCI_VENDOR_NVIDIA  << 16) | PCI_CHIP_GEFORCE2MXDDR)
 #define NV_CHIP_QUADRO2MXR      ((PCI_VENDOR_NVIDIA  << 16) | PCI_CHIP_QUADRO2MXR)
+#define NV_CHIP_GEFORCE2GO      ((PCI_VENDOR_NVIDIA  << 16) | PCI_CHIP_GEFORCE2GO)
 #define NV_CHIP_GEFORCE2GTS     ((PCI_VENDOR_NVIDIA  << 16) | PCI_CHIP_GEFORCE2GTS)
 #define NV_CHIP_GEFORCE2GTS_1   ((PCI_VENDOR_NVIDIA  << 16) | PCI_CHIP_GEFORCE2GTS_1)
-#define NV_CHIP_GEFORCE2GTS_2   ((PCI_VENDOR_NVIDIA  << 16) | PCI_CHIP_GEFORCE2GTS_2)
+#define NV_CHIP_GEFORCE2ULTRA   ((PCI_VENDOR_NVIDIA  << 16) | PCI_CHIP_GEFORCE2ULTRA)
 #define NV_CHIP_QUADRO2PRO      ((PCI_VENDOR_NVIDIA  << 16) | PCI_CHIP_QUADRO2PRO)
 
 #endif /* __NV_STRUCT_H__ */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_accel.c,v 1.18 2000/03/06 22:59:27 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_accel.c,v 1.21 2000/11/28 20:59:17 dawes Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -63,11 +63,15 @@ static void S3VSubsequentImageWriteRect(ScrnInfoPtr, int, int, int, int, int);
 static void S3VSubsequentSolidHorVertLine(ScrnInfoPtr, int, int, int, int);
 static void S3VSubsequentSolidHorVertLinePlaneMask(ScrnInfoPtr, int, int, 
 				int, int);
+#if 0
 static void S3VSubsequentSolidBresenhamLine(ScrnInfoPtr, int, int, int, 
 				int, int, int, int);
 static void S3VPolylinesThinSolidWrapper(DrawablePtr, GCPtr, int, int, 
 				DDXPointPtr);
 static void S3VPolySegmentThinSolidWrapper(DrawablePtr, GCPtr, int, xSegment*);
+#endif
+static void S3VNopAllCmdSets(ScrnInfoPtr pScrn);
+
 
 Bool 
 S3VAccelInit(ScreenPtr pScreen)
@@ -80,15 +84,16 @@ S3VAccelInit(ScreenPtr pScreen)
     ps3v->AccelInfoRec = infoPtr = XAACreateInfoRec();
     if(!infoPtr) return FALSE;
 
-
-    switch(ps3v->Chipset) {
-    case S3_ViRGE:
-    case S3_ViRGE_VX:
+    switch(ps3v->Chipset) 
+      {
+      case S3_ViRGE:
+      case S3_ViRGE_VX:
 	ps3v->AccelFlags = BLT_BUG;
-    default:
+	break;
+      default:
 	ps3v->AccelFlags = 0;
 	break;
-    }
+      }
 
     ps3v->AccelFlags |= MONO_TRANS_BUG; /* which aren't broken ? */
 
@@ -124,24 +129,34 @@ S3VAccelInit(ScreenPtr pScreen)
 
 
 #ifndef __alpha__
-    /* CPU to screen color expansion */
-    infoPtr->CPUToScreenColorExpandFillFlags =  ROP_NEEDS_SOURCE |
+
+    /* disable color expand on GX2 until we trace down */
+    /* lockups.  locate 'html'  in an xterm is a good  */
+    /* test case for an AGP GX2. */
+    if (!S3_ViRGE_GX2_SERIES(ps3v->Chipset)) 
+      {
+
+	
+	/* CPU to screen color expansion */
+	infoPtr->CPUToScreenColorExpandFillFlags =  ROP_NEEDS_SOURCE |
 					CPU_TRANSFER_PAD_DWORD |
                                         SCANLINE_PAD_DWORD |
                                         BIT_ORDER_IN_BYTE_MSBFIRST |
                                   	LEFT_EDGE_CLIPPING;
 
-    if(ps3v->AccelFlags & MONO_TRANS_BUG)
-	infoPtr->CPUToScreenColorExpandFillFlags |=  NO_TRANSPARENCY;
+	if(ps3v->AccelFlags & MONO_TRANS_BUG)
+	  infoPtr->CPUToScreenColorExpandFillFlags |=  NO_TRANSPARENCY;
 
-    infoPtr->ColorExpandRange = 0x8000;
-    infoPtr->ColorExpandBase = ps3v->MapBaseDense;
-    infoPtr->SetupForCPUToScreenColorExpandFill =
+	infoPtr->ColorExpandRange = 0x8000;
+	infoPtr->ColorExpandBase = ps3v->MapBaseDense;
+	infoPtr->SetupForCPUToScreenColorExpandFill =
                 S3VSetupForCPUToScreenColorExpand;
-    infoPtr->SubsequentCPUToScreenColorExpandFill =
+	infoPtr->SubsequentCPUToScreenColorExpandFill =
                 S3VSubsequentCPUToScreenColorExpand;
 
-    
+      } /* if(!GX2...) */
+
+
     /* Image Writes */
     infoPtr->ImageWriteFlags =  	ROP_NEEDS_SOURCE |
 					NO_TRANSPARENCY |
@@ -160,11 +175,20 @@ S3VAccelInit(ScreenPtr pScreen)
        disable it on alphas */
     
     /* Lines */
+#if 0
+    /* Bresenham lines are broken when passed through fb to xaa
+       so I pulled all the line functions.  This shouldn't hurt us
+       a whole lot, since the Subsequent..Bresen stuff doesn't have
+       any hardware accel yet anyway...  And xaa will do horiz/vert
+       lines with the rect fill (like we are doing here) anyway.
+       KJB 9/11/00
+    */
     infoPtr->SetupForSolidLine = S3VSetupForSolidFill;
     infoPtr->SubsequentSolidHorVertLine = S3VSubsequentSolidHorVertLine;
     infoPtr->SubsequentSolidBresenhamLine = S3VSubsequentSolidBresenhamLine;
     infoPtr->PolySegmentThinSolid = S3VPolySegmentThinSolidWrapper;
     infoPtr->PolylinesThinSolid = S3VPolylinesThinSolidWrapper;
+#endif
 
 #endif /* !__alpha__ */
     
@@ -563,6 +587,7 @@ S3VSubsequentSolidFillRect(
 
     WAITFIFO(2);
     OUTREG(RWIDTH_HEIGHT, ((w - 1) << 16) | h);
+    WAITCMD();
     OUTREG(RDEST_XY, (x << 16) | y);
 }
 
@@ -582,6 +607,7 @@ S3VSubsequentSolidFillRectPlaneMask(
 
     WAITFIFO(2);
     OUTREG(RWIDTH_HEIGHT, ((w - 1) << 16) | h);
+    WAITCMD();
     OUTREG(RDEST_XY, (x << 16) | y);
     S3VWriteMask((CARD32*)ps3v->MapBaseDense, dwords);
 }
@@ -644,6 +670,7 @@ S3VSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
     WAITFIFO(3);
     OUTREG(RWIDTH_HEIGHT, (w << 16) | h);
     OUTREG(RSRC_XY, (x1 << 16) | y1);
+    WAITCMD();
     OUTREG(RDEST_XY, (x2 << 16) | y2);
 }
 
@@ -704,6 +731,7 @@ S3VSubsequentMono8x8PatternFillRect(
 
     WAITFIFO(2);
     OUTREG(RWIDTH_HEIGHT, ((w - 1) << 16) | h);
+    WAITCMD();
     OUTREG(RDEST_XY, (x << 16) | y);
 }
 
@@ -723,6 +751,7 @@ S3VSubsequentMono8x8PatternFillRectPlaneMask(
 
     WAITFIFO(2);
     OUTREG(RWIDTH_HEIGHT, ((w - 1) << 16) | h);
+    WAITCMD();
     OUTREG(RDEST_XY, (x << 16) | y);
 
     S3VWriteMask((CARD32*)ps3v->MapBaseDense, dwords);
@@ -779,10 +808,10 @@ S3VSubsequentCPUToScreenColorExpand(
     S3VPtr ps3v = S3VPTR(pScrn);
 
     CHECK_DEST_BASE(y,h);
-
     WAITFIFO(3);
     OUTREG(CLIP_L_R, ((x + skipleft) << 16) | 0xffff);
     OUTREG(RWIDTH_HEIGHT, ((w - 1) << 16) | h);
+    WAITCMD();
     OUTREG(RDEST_XY, (x << 16) | y);
 }
 
@@ -833,6 +862,7 @@ S3VSubsequentImageWriteRect(
     WAITFIFO(3);
     OUTREG(CLIP_L_R, ((x + skipleft) << 16) | 0xffff);
     OUTREG(RWIDTH_HEIGHT, ((w - 1) << 16) | h);
+    WAITCMD();
     OUTREG(RDEST_XY, (x << 16) | y);
 }
 
@@ -840,6 +870,9 @@ S3VSubsequentImageWriteRect(
 	/***********\
 	|   Lines   |
 	\***********/
+
+
+#if 0   /* Some line funcs are disabled at the moment */
 
 static void 
 S3VPolylinesThinSolidWrapper(
@@ -852,6 +885,8 @@ S3VPolylinesThinSolidWrapper(
     XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_GC(pGC);
     S3VPtr ps3v = S3VPTR(infoRec->pScrn);
     ps3v->CurrentGC = pGC;
+    /* fb support */
+    ps3v->CurrentDrawable = pDraw;
     if(infoRec->NeedToSync) 
 	S3VAccelSync(infoRec->pScrn);
     XAAPolyLines(pDraw, pGC, mode, npt, pPts);
@@ -867,10 +902,14 @@ S3VPolySegmentThinSolidWrapper(
     XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_GC(pGC);
     S3VPtr ps3v = S3VPTR(infoRec->pScrn);
     ps3v->CurrentGC = pGC;
+    /* fb support */
+    ps3v->CurrentDrawable = pDraw;
     if(infoRec->NeedToSync) 
 	S3VAccelSync(infoRec->pScrn);
     XAAPolySegment(pDraw, pGC, nseg, pSeg);
 }
+
+#endif
 
 static void
 S3VSubsequentSolidHorVertLine(
@@ -891,6 +930,7 @@ S3VSubsequentSolidHorVertLine(
 
     WAITFIFO(2);
     OUTREG(RWIDTH_HEIGHT, ((w - 1) << 16) | h);
+    WAITCMD();
     OUTREG(RDEST_XY, (x << 16) | y);
 }
 
@@ -913,18 +953,20 @@ S3VSubsequentSolidHorVertLinePlaneMask(
 
     WAITFIFO(2);
     OUTREG(RWIDTH_HEIGHT, ((w - 1) << 16) | h);
+    WAITCMD();
     OUTREG(RDEST_XY, (x << 16) | y);
 
     S3VWriteMask((CARD32*)ps3v->MapBaseDense, dwords);
 }
 
 
+#if 0   /* Line funcs are disabled at the moment */
+
 static void (*LineFuncs[3])() = {
   cfbBresS,
   cfb16BresS,
   cfb24BresS
 };
-
 
 static void 
 S3VSubsequentSolidBresenhamLine( 
@@ -937,11 +979,58 @@ S3VSubsequentSolidBresenhamLine(
     cfbPrivGCPtr devPriv;
     int Bpp = pScrn->bitsPerPixel >> 3;
 
-    devPriv = cfbGetGCPrivate(ps3v->CurrentGC);
+    if( ps3v->UseFB )
+      {
+#if 1
+	/*
+void
+fbBres (DrawablePtr     pDrawable,
+        GCPtr           pGC,
+        int             dashOffset,
+        int             signdx,
+        int             signdy,
+        int             axis,
+        int             x1,
+        int             y1,
+        int             e,
+        int             e1,
+        int             e3,
+        int             len)
 
-    /* you could trap for lines you could do here and accelerate them */
+	from cfb, e3 = e2-e1.
+	for the cfb call e2 = dmin - dmaj
+	e1 = dmin
+	e3 = e2-e1 = dmin-dmaj-dmin
+	*/
 
-    (*LineFuncs[Bpp - 1])
+
+	fbBres(ps3v->CurrentDrawable, ps3v->CurrentGC, 0,
+           (octant & XDECREASING) ? -1 : 1,
+           (octant & YDECREASING) ? -1 : 1,
+           (octant & YMAJOR) ? Y_AXIS : X_AXIS,
+	       /*   x, y, dmin + e, dmin, dmin-dmaj, len); */
+	 x, y, dmin + e, dmin, -dmaj, len); 
+#endif
+#if 0
+	xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, VERBLEV, 
+		       "Bresenham dmaj=%i, -dmaj=%i, -1*dmaj=%i.\n", 
+		       dmaj, -dmaj, -1*dmaj );
+#endif
+
+      }
+    else
+      {
+	devPriv = cfbGetGCPrivate(ps3v->CurrentGC);
+
+	/* you could trap for lines you could do here and accelerate them */
+
+	/*
+	 * void
+	 * cfbBresS(rop, and, xor, addrl, nlwidth, signdx, signdy, axis, 
+	 * x1, y1, e, e1, e2, len)
+	 */
+
+	(*LineFuncs[Bpp - 1])
 		(devPriv->rop, devPriv->and, devPriv->xor, 
                 (unsigned long*)ps3v->FBBase,
 		 (pScrn->displayWidth * Bpp) >> LOG2_BYTES_PER_SCANLINE_PAD, 
@@ -949,8 +1038,41 @@ S3VSubsequentSolidBresenhamLine(
                 (octant & YDECREASING) ? -1 : 1, 
                 (octant & YMAJOR) ? Y_AXIS : X_AXIS,
                 x, y, dmin + e, dmin, dmin - dmaj, len);
+      } /*if(fb)*/
+}
+
+#endif
+
+
+void
+S3VWaitFifoGX2(S3VPtr ps3v, int slots )
+{
+  if(ps3v->NoPCIRetry)
+    while(((INREG(SUBSYS_STAT_REG) >> 9) & 0x60) < slots){}
 }
 
 
 
+void
+S3VWaitFifoMain(S3VPtr ps3v, int slots )
+{
+  if(ps3v->NoPCIRetry) 
+    while(((INREG(SUBSYS_STAT_REG) >> 8) & 0x1f) < slots){}
+}
+
+
+void
+S3VWaitCmdGX2(S3VPtr ps3v)
+{
+  while(((INREG(ADV_FUNC_CNTR) >> 6) & 0x1f) != 16){}
+}
+
+
+void
+S3VWaitDummy(S3VPtr ps3v)
+{
+  /* do nothing */
+}
+
+/*EOF*/
 

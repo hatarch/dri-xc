@@ -1,6 +1,6 @@
 /* $XConsortium: xf86Wacom.c /main/20 1996/10/27 11:05:20 kaleb $ */
 /*
- * Copyright 1995-1999 by Frederic Lepied, France. <Lepied@XFree86.org>
+ * Copyright 1995-2000 by Frederic Lepied, France. <Lepied@XFree86.org>
  *                                                                            
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is  hereby granted without fee, provided that
@@ -22,7 +22,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/wacom/xf86Wacom.c,v 1.19 2000/08/11 19:10:49 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/wacom/xf86Wacom.c,v 1.24 2000/12/07 20:26:24 dawes Exp $ */
 
 /*
  * This driver is only able to handle the Wacom IV and Wacom V protocols.
@@ -32,6 +32,13 @@
  *
  * Many thanks to Dave Fleck from Wacom for the help provided to
  * build this driver.
+ *
+ * Modified for Linux USB by MATSUMURA Namihiko.
+ * Daniel Egger, Germany. <egger@suse.de>,
+ * Frederic Lepied <lepied@xfree86.org>.
+ * Brion Vibber <brion@pobox.com>,
+ * Aaron Optimizer Digulla <digulla@hepe.com> 
+ *
  */
 
 /*
@@ -49,12 +56,25 @@
  *
  */
 
-static const char identification[] = "$Identification: 18 $";
+static const char identification[] = "$Identification: 20 $";
 
 #include <xf86Version.h>
 
 #if XF86_VERSION_CURRENT >= XF86_VERSION_NUMERIC(3,9,0,0,0)
 #define XFREE86_V4 1
+#endif
+
+#ifdef LINUX_INPUT
+#include <asm/types.h>
+#include <linux/input.h>
+
+/* keithp - a hack to avoid redefinitions of these in xf86str.h */
+#ifdef BUS_PCI
+#undef BUS_PCI
+#endif
+#ifdef BUS_ISA
+#undef BUS_ISA
+#endif
 #endif
 
 #ifdef XFREE86_V4
@@ -82,8 +102,6 @@ static const char identification[] = "$Identification: 18 $";
 #include <xf86Module.h>
 #endif
 
-#undef memset
-#define memset xf86memset
 #undef sleep
 #define sleep(t) xf86WaitForInput(-1, 1000 * (t))
 #define wait_for_fd(fd) xf86WaitForInput((fd), 1000)
@@ -290,6 +308,9 @@ typedef struct _WacomCommonRec
     int			wcmThreshold;	/* Threshold for counting pressure as a button */
     WacomDeviceState	wcmDevStat[2];	/* device state for each tool */
     int			wcmInitNumber;  /* magic number for the init phasis */
+    unsigned int	wcmLinkSpeed;   /* serial link speed */
+    Bool		(*wcmOpen)(LocalDevicePtr /*local*/); /* function used to open the line (serial or USB) */
+    unsigned int	wcmLastSerial;	/* last device (used by the USB part) */
 } WacomCommonRec, *WacomCommonPtr;
 
 /******************************************************************************
@@ -323,6 +344,7 @@ typedef struct _WacomCommonRec
 #define RESOLUTION_X	20
 #define RESOLUTION_Y	21
 #define RESOLUTION_Z	22
+#define USB		23
 
 #if !defined(sun) || defined(i386)
 static SymTabRec WcmTab[] = {
@@ -349,6 +371,7 @@ static SymTabRec WcmTab[] = {
   { RESOLUTION_X,	"resolutionx" },
   { RESOLUTION_Y,	"resolutiony" },
   { RESOLUTION_Z,	"resolutionz" },
+  { USB,		"usb" },
   { -1,			"" }
 };
 
@@ -368,6 +391,7 @@ static SymTabRec ModeTabRec[] = {
 /******************************************************************************
  * constant and macros declarations
  *****************************************************************************/
+#define DEFAULT_MAXZ 240	/* default value of MaxZ when nothing is configured */
 #define BUFFER_SIZE 256		/* size of reception buffer */
 #define XI_STYLUS "STYLUS"	/* X device name for the stylus */
 #define XI_CURSOR "CURSOR"	/* X device name for the cursor */
@@ -410,6 +434,7 @@ static const char * penpartner_setup_string = WC_PRESSURE_MODE WC_START;
 #define WC_V_MULTI	"MT1\r"
 #define WC_V_ID		"ID1\r"
 #define WC_V_19200	"BA19\r"
+#define WC_V_38400	"BA38\r"
 /*  #define WC_V_9600	"BA96\r" */
 #define WC_V_9600	"$\r"
 
@@ -530,7 +555,6 @@ static LocalDevicePtr xf86WcmAllocateEraser(void);
 #endif
 
 #ifndef XFREE86_V4
-#if !defined(sun) || defined(i386)
 /*
  ***************************************************************************
  *
@@ -717,11 +741,14 @@ xf86WcmConfig(LocalDevicePtr    *array,
 	    if (xf86GetToken(NULL) != NUMBER)
 		xf86ConfigError("Option number expected");
 	    switch(val->num) {
+		case 38400:
+		    common->wcmLinkSpeed = 38400;
+		    break;
 		case 19200:
-		    common->wcmFlags = common->wcmFlags | BAUD_19200_FLAG;
+		    common->wcmLinkSpeed = 19200;
 		    break;
 		case 9600:
-		    common->wcmFlags = common->wcmFlags & ~BAUD_19200_FLAG; 
+		    common->wcmLinkSpeed = 9600;
 		    break;
 		default:
 		    xf86ConfigError("Illegal speed value");
@@ -791,6 +818,16 @@ xf86WcmConfig(LocalDevicePtr    *array,
 		ErrorF("%s Wacom resolution y = %d\n", XCONFIG_GIVEN, common->wcmResolZ);
 	    break;
 
+	case USB:
+#ifdef LINUX_INPUT
+	    local->read_input=xf86WcmReadUSBInput;
+	    common->wcmOpen=xf86WcmUSBOpen;
+	    ErrorF("%s Wacom reading USB link\n", XCONFIG_GIVEN);
+#else
+	    ErrorF("The USB version of the driver isn't available for your platform\n");
+#endif
+	    break;
+	    
 	case EOF:
 	    FatalError("Unexpected EOF (missing EndSubSection)");
 	    break;
@@ -805,7 +842,6 @@ xf86WcmConfig(LocalDevicePtr    *array,
     
     return Success;
 }
-#endif
 #endif /* Pre 3.9 stuff */
 
 #if 0
@@ -1721,17 +1757,17 @@ xf86WcmReadInput(LocalDevicePtr         local)
 		((common->wcmData[3] & ZAXIS_BIT) >> 2);
 
 	    if (common->wcmMaxZ == 512) {
-		z = z*2 + ((common->wcmData[0] & ZAXIS_BIT) >> 2);
+		z = z*4 + ((common->wcmData[0] & ZAXIS_BIT) >> 1);
 
-		if (common->wcmData[6] & ZAXIS_SIGN_BIT) {
-		    z -= 256;
+		if (!(common->wcmData[6] & ZAXIS_SIGN_BIT)) {
+		    z += 256;
 		}
 		DBG(10, ErrorF("graphire pressure(%c)=%d\n",
 			       (common->wcmData[6] & ZAXIS_SIGN_BIT) ? '-' : '+', z));
 	    }
 	    else {
-		if (common->wcmData[6] & ZAXIS_SIGN_BIT) {
-		    z -= 128;
+		if (!(common->wcmData[6] & ZAXIS_SIGN_BIT)) {
+		    z += (common->wcmMaxZ / 2);
 		}
 	    }
 	    
@@ -1939,7 +1975,7 @@ xf86WcmReadInput(LocalDevicePtr         local)
 			 ((common->wcmData[5] & 0x78) >> 3));
 		if ((common->wcmData[0] & 0xb8) == 0xa0) {
 		    ds->pressure = (((common->wcmData[5] & 0x07) << 7) |
-				    (common->wcmData[6] & 0x7f)) - 512;
+				    (common->wcmData[6] & 0x7f));
 		    ds->buttons = (((common->wcmData[0]) & 0x06) |
 				   (ds->pressure >= common->wcmThreshold));
 		}
@@ -2044,6 +2080,246 @@ xf86WcmReadInput(LocalDevicePtr         local)
 		  local, priv, common->wcmIndex));
 }
 
+#ifdef LINUX_INPUT
+/*
+ ***************************************************************************
+ *
+ * xf86WcmReadUSBInput --
+ *	Read the new events from the device, and enqueue them.
+ *
+ ***************************************************************************
+ */
+static void
+xf86WcmReadUSBInput(LocalDevicePtr         local)
+{
+    WacomDevicePtr	priv = (WacomDevicePtr) local->private;
+    WacomCommonPtr	common = priv->common;
+    int serial = common->wcmLastSerial;
+    int is_proximity = priv->oldProximity;
+    int x = priv->oldX;
+    int y = priv->oldY;
+    int pressure = priv->oldZ;
+    int buttons = priv->oldButtons;
+    int tilt_x = priv->oldTiltX;
+    int tilt_y = priv->oldTiltY;
+    int wheel = priv->oldWheel;
+
+    ssize_t              len;
+    int                  idx;
+    struct input_event * event;
+    char                 eventbuf[BUFFER_SIZE];
+#define MOD_BUTTONS(bit, value) \
+    { int _b=bit, _v=value; buttons = (((_v) != 0) ? (buttons | _b) : (buttons & ~ _b)); }
+
+    SYSCALL(len = read(local->fd, eventbuf, BUFFER_SIZE));
+
+    if (len <= 0) {
+	ErrorF("Error reading wacom device : %s\n", strerror(errno));
+	return;
+    }
+    
+    for (event=(struct input_event *)eventbuf;
+	 event<(struct input_event *)(eventbuf+len); event++) {
+	DBG(10, ErrorF("event->type=%d\n", event->type));
+	
+	switch (event->type) {
+	case EV_ABS:
+	    DBG(10, ErrorF("event->code=%d\n", event->code));
+	    switch (event->code) {
+	    case ABS_X:
+		x = event->value;
+		break;
+
+	    case ABS_Y:
+		y = event->value;
+		break;
+
+	    case ABS_TILT_X:
+		tilt_x = event->value;
+		break;
+
+	    case ABS_TILT_Y:
+		tilt_y = event->value;
+		break;
+
+	    case ABS_PRESSURE:
+		pressure = event->value;
+		break;
+
+	    case ABS_DISTANCE:
+		/* This is not sent by the driver */
+		break;
+	    }
+	    break; /* EV_ABS */
+
+	case EV_REL:
+	    switch (event->code) {
+	    case REL_WHEEL:
+		/* FIXME */
+		break;
+	    default:
+		ErrorF("wacom: relative event received (%d)!!!\n", event->code);
+		break;
+	    }
+	    break; /* EV_REL */
+
+	case EV_KEY:
+	    switch (event->code) {
+	    case BTN_TOOL_PEN:
+		common->wcmIndex = STYLUS_ID;
+		is_proximity = (event->value != 0);
+		break;
+
+	    case BTN_TOOL_RUBBER:
+		common->wcmIndex = ERASER_ID;
+		is_proximity = (event->value != 0);
+		break;
+
+	    case BTN_TOOL_MOUSE:
+		common->wcmIndex = CURSOR_ID;
+		is_proximity = (event->value != 0);
+		break;
+
+	    case BTN_TOUCH:
+		MOD_BUTTONS (1, event->value);
+		break;
+
+	    case BTN_STYLUS:
+		MOD_BUTTONS (2, event->value);
+		break;
+
+	    case BTN_STYLUS2:
+		MOD_BUTTONS (4, event->value);
+		break;
+
+	    case BTN_LEFT:
+		MOD_BUTTONS (1, event->value);
+		break;
+
+	    case BTN_RIGHT:
+		MOD_BUTTONS (2, event->value);
+		break;
+
+	    case BTN_MIDDLE:
+		MOD_BUTTONS (4, event->value);
+		break;
+	    }
+	    break; /* EV_KEY */
+	} 
+
+	if ((is_proximity == priv->oldProximity) &&
+	    (buttons == priv->oldButtons) &&
+	    (ABS(x - priv->oldX) <= common->wcmSuppress) &&
+	    (ABS(y - priv->oldY) <= common->wcmSuppress) &&
+	    (ABS(pressure - priv->oldZ) < 3) &&
+	    (ABS(tilt_x - priv->oldTiltX) < 3) &&
+	    (ABS(tilt_y - priv->oldTiltY) < 3)) {
+	    DBG(10, ErrorF("filtered\n"));
+	    continue;
+	}
+    
+    for (idx=0; idx<common->wcmNumDevices; idx++) {
+	WacomDevicePtr	dev = common->wcmDevices[idx]->private;
+	int		id;
+
+	id  = DEVICE_ID (dev->flags);
+
+	/* Find the device the current events are meant for */
+	if (id == common->wcmIndex) {
+	    xf86WcmSendEvents(common->wcmDevices[idx],
+			common->wcmIndex,
+			serial,
+			(common->wcmIndex == STYLUS_ID || common->wcmIndex == ERASER_ID),
+			!!(buttons),
+			is_proximity,
+			x, y, pressure, buttons,
+			tilt_x, tilt_y, wheel
+			);
+	}
+    }
+    priv->oldX = x;
+    priv->oldY = y;
+    priv->oldZ = pressure;
+    priv->oldTiltX = tilt_x;
+    priv->oldTiltY = tilt_y;
+    priv->oldProximity = is_proximity;
+    priv->oldButtons = buttons;
+    priv->oldWheel = wheel;
+    common->wcmLastSerial = serial;
+    }
+}
+
+/*
+ ***************************************************************************
+ *
+ * xf86WcmUSBOpen --
+ *
+ ***************************************************************************
+ */
+static Bool
+xf86WcmUSBOpen(LocalDevicePtr	local)
+{
+    int			err = 0;
+    WacomDevicePtr	priv = (WacomDevicePtr)local->private;
+    WacomCommonPtr	common = priv->common;
+    
+#ifdef XFREE86_V4
+    local->fd = xf86OpenSerial(local->options);
+#else
+    SYSCALL(local->fd = open(common->wcmDevice, O_RDONLY|O_NDELAY, 0));
+#endif
+    if (local->fd == -1) {
+	ErrorF("Error opening %s : %s\n", common->wcmDevice, strerror(errno));
+	return !Success;
+    }
+
+    DBG(2, ErrorF("setup is max X=%d max Y=%d resol X=%d resol Y=%d\n",
+		  common->wcmMaxX, common->wcmMaxY, common->wcmResolX,
+		  common->wcmResolY));
+  
+    /* send the tilt mode command after setup because it must be enabled */
+    /* after multi-mode to take precedence */
+    if (HANDLE_TILT(common)) {
+      /* Unfortunately, the USB driver doesn't allow to send this
+       * command to the tablet. Any other solutions ? */
+	DBG(2, ErrorF("Sending tilt mode order\n"));
+    }
+  
+    {
+	if (common->wcmSuppress < 0) {
+	    common->wcmSuppress = 0;
+	} else {
+	    if (common->wcmSuppress > 100) {
+		common->wcmSuppress = 99;
+	    }
+	}
+	/* Cannot send WC_SUPPRESS to the table. Will have to do
+	 * this manually. */
+    }
+    
+    priv->topX = 0;
+    priv->bottomX = common->wcmMaxX;
+    priv->topY = 0;
+    priv->bottomY = common->wcmMaxY;
+
+    if (xf86Verbose)
+	ErrorF("%s Wacom tablet maximum X=%d maximum Y=%d "
+	       "X resolution=%d Y resolution=%d suppress=%d%s\n",
+	       XCONFIG_PROBED, common->wcmMaxX, common->wcmMaxY,
+	       common->wcmResolX, common->wcmResolY, common->wcmSuppress,
+	       HANDLE_TILT(common) ? " Tilt" : "");
+  
+    if (err < 0) {
+        ErrorF("ERROR: %d\n", err);
+	SYSCALL(close(local->fd));
+	return !Success;
+    }
+
+    return Success;
+}
+
+#endif /* LINUX_INPUT */
+
 /*
  ***************************************************************************
  *
@@ -2112,6 +2388,36 @@ xf86WcmOpen(LocalDevicePtr	local)
     }
 
     DBG(1, ErrorF("initializing tablet\n"));    
+
+    /* Set the speed of the serial link to 38400 */
+#ifdef XFREE86_V4
+   if (xf86SetSerialSpeed(local->fd, 38400) < 0) {
+       return !Success;
+   }
+#else
+    if (set_serial_speed(local->fd, B38400) == !Success)
+        return !Success;
+#endif
+    
+    /* Send reset to the tablet */
+    SYSCALL(err = write(local->fd, WC_RESET_BAUD, strlen(WC_RESET_BAUD)));
+    if (err == -1) {
+	ErrorF("Wacom write error : %s\n", strerror(errno));
+	return !Success;
+    }
+    
+    /* Wait 250 mSecs */
+    WAIT(250);
+
+    /* Send reset to the tablet */
+    SYSCALL(err = write(local->fd, WC_RESET, strlen(WC_RESET)));
+    if (err == -1) {
+	ErrorF("Wacom write error : %s\n", strerror(errno));
+	return !Success;
+    }
+    
+    /* Wait 75 mSecs */
+    WAIT(75);
 
     /* Set the speed of the serial link to 19200 */
 #ifdef XFREE86_V4
@@ -2201,7 +2507,7 @@ xf86WcmOpen(LocalDevicePtr	local)
     if (buffer[2] == 'G' && buffer[3] == 'D') {
 	DBG(2, ErrorF("detected an Intuos model\n"));
 	common->wcmProtocolLevel = 5;
-	common->wcmMaxZ = 1024;		/* max Z value */
+	common->wcmMaxZ = 1023;		/* max Z value */
 	common->wcmResolX = 2540;	/* X resolution in points/inch */
 	common->wcmResolY = 2540;	/* Y resolution in points/inch */
 	common->wcmResolZ = 2540;	/* Z resolution in points/inch */
@@ -2264,7 +2570,6 @@ xf86WcmOpen(LocalDevicePtr	local)
 	    ErrorF("WACOM: unable to read resolution. Using default.\n");
 	    common->wcmResolX = common->wcmResolY = 1270;
 	}
-	
     }
 
     if (!(common->wcmFlags & GRAPHIRE_FLAG) && !(common->wcmMaxX && common->wcmMaxY)) {
@@ -2396,12 +2701,37 @@ xf86WcmOpen(LocalDevicePtr	local)
     }
 
     /* change the serial speed if requested */
-    if (common->wcmFlags & BAUD_19200_FLAG) {
+    if (common->wcmLinkSpeed > 9600) {
 	if (common->wcmProtocolLevel == 5) {
-	    DBG(1, ErrorF("Switching serial link to 19200\n"));
-	    
-	    /* Switch the tablet to 19200 */
-	    SYSCALL(err = write(local->fd, WC_V_19200, strlen(WC_V_19200)));
+	    char	*speed_init_string = WC_V_19200;
+#ifndef XFREE86_V4
+	    int		speed = B19200;
+#endif
+	    DBG(1, ErrorF("Switching serial link to %d\n", common->wcmLinkSpeed));
+
+	    if (common->wcmLinkSpeed == 38400 && version < 2.0) {
+		ErrorF("Wacom: 38400 speed not supported with this Intuos firmware (%f)\n", version);
+		ErrorF("Switching to 19200\n");
+		common->wcmLinkSpeed = 19200;
+	    }
+
+	    switch (common->wcmLinkSpeed) {
+	    case 38400:
+		speed_init_string = WC_V_38400;
+#ifndef XFREE86_V4
+		speed = B38400;
+#endif
+		break;
+
+	    case 19200:
+		speed_init_string = WC_V_19200;
+#ifndef XFREE86_V4
+		speed = B19200;
+#endif
+		break;
+	    }
+	    /* Switch the tablet to the requested speed */
+	    SYSCALL(err = write(local->fd, speed_init_string, strlen(speed_init_string)));
 	    if (err == -1) {
 		ErrorF("Wacom write error : %s\n", strerror(errno));
 		return !Success;
@@ -2410,13 +2740,13 @@ xf86WcmOpen(LocalDevicePtr	local)
 	    /* Wait 75 mSecs */
 	    WAIT(75);
     
-	    /* Set the speed of the serial link to 19200 */
+	    /* Set the speed of the serial link to requested speed */
 #ifdef XFREE86_V4
-	    if (xf86SetSerialSpeed(local->fd, 19200) < 0) {
+	    if (xf86SetSerialSpeed(local->fd, common->wcmLinkSpeed) < 0) {
 		return !Success;
 	    }
 #else
-	    if (set_serial_speed(local->fd, B19200) == !Success)
+	    if (set_serial_speed(local->fd, speed) == !Success)
 		return !Success;
 #endif
 	}
@@ -2457,7 +2787,7 @@ xf86WcmOpenDevice(DeviceIntPtr       pWcm)
     if (local->fd < 0) {
         if (common->wcmInitNumber > 2 ||
 	    priv->initNumber == common->wcmInitNumber) {
-	    if (xf86WcmOpen(local) != Success) {
+	    if (common->wcmOpen(local) != Success) {
 	        if (local->fd >= 0) {
 		    SYSCALL(close(local->fd));
 	        }
@@ -2552,39 +2882,39 @@ xf86WcmOpenDevice(DeviceIntPtr       pWcm)
     /* Check threshold correctness */
     DBG(2, ErrorF("Threshold=%d\n", common->wcmThreshold));
     
-    if (common->wcmThreshold > ((common->wcmMaxZ / 2) - 1) ||
-	common->wcmThreshold < - (common->wcmMaxZ / 2)) {
+    if (common->wcmThreshold > common->wcmMaxZ ||
+	common->wcmThreshold < 0) {
 	if (((common->wcmProtocolLevel == 5) ||
 	     (common->wcmFlags & GRAPHIRE_FLAG)) &&
 	    xf86Verbose &&
 	    common->wcmThreshold != INVALID_THRESHOLD)
 	    ErrorF("%s Wacom invalid threshold %d. Reset to %d\n",
-		   XCONFIG_PROBED, common->wcmThreshold, - (common->wcmMaxZ / 3));
-	common->wcmThreshold = - (common->wcmMaxZ / 3);
+		   XCONFIG_PROBED, common->wcmThreshold, common->wcmMaxZ / 3);
+	common->wcmThreshold = common->wcmMaxZ / 3;
     }
     DBG(2, ErrorF("New threshold=%d\n", common->wcmThreshold));    
 
     /* Set the real values */
     InitValuatorAxisStruct(pWcm,
 			   0,
-			   0, /* min val */
+			   0,		/* min val */
 			   priv->bottomX - priv->topX, /* max val */
 			   mils(common->wcmResolX), /* resolution */
-			   0, /* min_res */
+			   0,		/* min_res */
 			   mils(common->wcmResolX)); /* max_res */
     InitValuatorAxisStruct(pWcm,
 			   1,
-			   0, /* min val */
+			   0,		/* min val */
 			   priv->bottomY - priv->topY, /* max val */
 			   mils(common->wcmResolY), /* resolution */
-			   0, /* min_res */
+			   0,		/* min_res */
 			   mils(common->wcmResolY)); /* max_res */
     InitValuatorAxisStruct(pWcm,
 			   2,
-			   - common->wcmMaxZ / 2, /* min val */
-			   (common->wcmMaxZ / 2) - 1, /* max val */
+			   0,		/* min val */
+			   common->wcmMaxZ, /* max val */
 			   mils(common->wcmResolZ), /* resolution */
-			   0, /* min_res */
+			   0,		/* min_res */
 			   mils(common->wcmResolZ)); /* max_res */
     InitValuatorAxisStruct(pWcm,
 			   3,
@@ -2857,16 +3187,9 @@ static LocalDevicePtr
 xf86WcmAllocate(char *  name,
                 int     flag)
 {
-#ifdef XFREE86_V4
-    LocalDevicePtr        local = xf86AllocateInput(wcmDrv, 0);
-#else
-    LocalDevicePtr        local = (LocalDevicePtr) xalloc(sizeof(LocalDeviceRec));
-#endif
-    WacomDevicePtr        priv = (WacomDevicePtr) xalloc(sizeof(WacomDeviceRec));
-    WacomCommonPtr        common = (WacomCommonPtr) xalloc(sizeof(WacomCommonRec));
-#if defined(sun) && !defined(i386)
-    char			*dev_name = (char *) getenv("WACOM_DEV");  
-#endif
+    LocalDevicePtr        local;
+    WacomDevicePtr        priv;
+    WacomCommonPtr        common;
 
     priv = (WacomDevicePtr) xalloc(sizeof(WacomDeviceRec));
     if (!priv)
@@ -2891,11 +3214,6 @@ xf86WcmAllocate(char *  name,
 
     local->name = name;
     local->flags = 0;
-#ifndef XFREE86_V4
-#if !defined(sun) || defined(i386)
-    local->device_config = xf86WcmConfig;
-#endif
-#endif
     local->device_control = xf86WcmProc;
     local->read_input = xf86WcmReadInput;
     local->control_proc = xf86WcmChangeControl;
@@ -2932,13 +3250,6 @@ xf86WcmAllocate(char *  name,
     priv->initNumber = 0;	        /* magic number for the init phasis */
     
     common->wcmDevice = "";		/* device file name */
-#if defined(sun) && !defined(i386)
-    if (dev_name) {
-	common->wcmDevice = (char*) xalloc(strlen(dev_name)+1);
-	strcpy(common->wcmDevice, dev_name);
-	ErrorF("xf86WcmOpen port changed to '%s'\n", common->wcmDevice);
-    }
-#endif
     common->wcmSuppress = -1;		/* transmit position if increment is superior */
     common->wcmFlags = 0;		/* various flags */
     common->wcmDevices = (LocalDevicePtr*) xalloc(sizeof(LocalDevicePtr));
@@ -2948,7 +3259,7 @@ xf86WcmAllocate(char *  name,
     common->wcmPktLength = 7;		/* length of a packet */
     common->wcmMaxX = 0;		/* max X value */
     common->wcmMaxY = 0;		/* max Y value */
-    common->wcmMaxZ = 240;		/* max Z value */
+    common->wcmMaxZ = DEFAULT_MAXZ;	/* max Z value */
     common->wcmResolX = 0;		/* X resolution in points/inch */
     common->wcmResolY = 0;		/* Y resolution in points/inch */
     common->wcmResolZ = 1270;		/* Z resolution in points/inch */
@@ -2958,6 +3269,9 @@ xf86WcmAllocate(char *  name,
     common->wcmProtocolLevel = 4;	/* protocol level */
     common->wcmThreshold = INVALID_THRESHOLD; /* button 1 threshold for some tablet models */
     common->wcmInitNumber = 0;	        /* magic number for the init phasis */
+    common->wcmLinkSpeed = 9600;        /* serial link speed */
+    common->wcmOpen = xf86WcmOpen;	/* function used to open the line (serial or USB) */
+    common->wcmLastSerial = 0;		/* last device (used by the USB part) */
     return local;
 }
 
@@ -3236,6 +3550,16 @@ xf86WcmInit(InputDriverPtr	drv,
 	common->wcmFlags |= TILT_FLAG;
     }
 
+    if (xf86SetBoolOption(local->options, "USB", 0)) {
+#ifdef LINUX_INPUT
+	local->read_input=xf86WcmReadUSBInput;
+	common->wcmOpen=xf86WcmUSBOpen;
+	xf86Msg(X_CONFIG, "%s: reading USB link\n", dev->identifier);
+#else
+	ErrorF("The USB version of the driver isn't available for your platform\n");
+#endif
+    }
+
     if (xf86SetBoolOption(local->options, "KeepShape", 0)) {
 	priv->flags |= KEEP_SHAPE_FLAG;
 	xf86Msg(X_CONFIG, "%s: keeps shape\n", dev->identifier);
@@ -3279,8 +3603,8 @@ xf86WcmInit(InputDriverPtr	drv,
 	xf86Msg(X_CONFIG, "%s: max x = %d\n", dev->identifier,
 		common->wcmMaxY);
     }
-    common->wcmMaxZ = xf86SetIntOption(local->options, "MaxZ", 0);
-    if (common->wcmMaxZ != 0) {
+    common->wcmMaxZ = xf86SetIntOption(local->options, "MaxZ", DEFAULT_MAXZ);
+    if (common->wcmMaxZ != DEFAULT_MAXZ) {
 	xf86Msg(X_CONFIG, "%s: max x = %d\n", dev->identifier,
 		common->wcmMaxZ);
     }
@@ -3305,14 +3629,17 @@ xf86WcmInit(InputDriverPtr	drv,
 	val = xf86SetIntOption(local->options, "BaudRate", 0);
 
 	switch(val) {
+	case 38400:
+	    common->wcmLinkSpeed = 38400;
+	    break;
 	case 19200:
-	    common->wcmFlags = common->wcmFlags | BAUD_19200_FLAG;
+	    common->wcmLinkSpeed = 19200;
 	    break;
 	case 9600:
-	    common->wcmFlags = common->wcmFlags & ~BAUD_19200_FLAG; 
+	    common->wcmLinkSpeed = 9600;
 	    break;
 	default:
-	    xf86Msg(X_ERROR, "%s: Illegal speed value (must be 9600 or 19200).", dev->identifier);
+	    xf86Msg(X_ERROR, "%s: Illegal speed value (must be 9600 or 19200 or 38400).", dev->identifier);
 	    break;
 	}
 	if (xf86Verbose)
@@ -3330,7 +3657,9 @@ xf86WcmInit(InputDriverPtr	drv,
 	xfree(common);
     if (priv)
 	xfree(priv);
-    return local;
+    if (local)
+	xfree(local);
+    return NULL;
 }
 
 #ifdef XFree86LOADER

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/mouse/mouse.c,v 1.35 2000/08/08 08:58:08 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/mouse/mouse.c,v 1.38 2000/12/18 15:52:22 dawes Exp $ */
 /*
  *
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
@@ -448,6 +448,10 @@ MousePreInit(InputDriverPtr drv, IDevPtr dev, int flags)
     pInfo->conf_idev = dev;
 
     /* Allocate the MouseDevRec and initialise it. */
+    /*
+     * XXX This should be done by a function in the core server since the
+     * MouseDevRec is defined in the os-support layer.
+     */
     if (!(pMse = xcalloc(sizeof(MouseDevRec), 1)))
 	return pInfo;
     pInfo->private = pMse;
@@ -497,6 +501,8 @@ MousePreInit(InputDriverPtr drv, IDevPtr dev, int flags)
     pMse->protocol = protocol;
     pMse->protocolID = protocolID;
     pMse->oldProtocolID = protocolID;  /* hack */
+    pMse->origProtocolID = protocolID;
+    pMse->origProtocol = protocol;
     pMse->class = ProtocolIDToClass(protocolID);
 
     /* Collect the options, and process the common options. */
@@ -589,8 +595,8 @@ static unsigned char proto[PROT_NUMPROTOS][8] = {
   {  0xc0, 0x00, 0x00, 0x00,  6,   0x00, 0xff, MPF_NONE },  /* NetScroll */
 							    /* Bus Mouse */
   {  0xf8, 0x80, 0x00, 0x00,  5,   0x00, 0xff, MPF_NONE },  /* BusMouse */
-							    /* Auto */
-  {  0xf8, 0x80, 0x00, 0x00,  5,   0x00, 0xff, MPF_NONE },  /* dummy entry */
+  {  0xf8, 0x80, 0x00, 0x00,  5,   0x00, 0xff, MPF_NONE },  /* Auto (dummy) */
+  {  0xf8, 0x80, 0x00, 0x00,  8,   0x00, 0xff, MPF_NONE },  /* SysMouse */
 };
 
 /*
@@ -655,7 +661,7 @@ SetupMouse(InputInfoPtr pInfo)
 
     pMse = pInfo->private;
     /* Handle the "Auto" protocol. */
-    if (pMse->protocolID == PROT_AUTO) {
+    if (pMse->origProtocolID == PROT_AUTO) {
 	MouseProtocolID protocolID = PROT_UNKNOWN;
 	
 	automatic = TRUE;

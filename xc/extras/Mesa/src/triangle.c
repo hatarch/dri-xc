@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -42,6 +42,7 @@
 #include "mem.h"
 #include "mmath.h"
 #include "span.h"
+#include "teximage.h"
 #include "texstate.h"
 #include "triangle.h"
 #include "types.h"
@@ -221,6 +222,7 @@ static void smooth_rgba_triangle( GLcontext *ctx,
 }
 
 
+
 /*
  * Render an RGB, GL_DECAL, textured triangle.
  * Interpolate S,T only w/out mipmapping or perspective correction.
@@ -239,8 +241,14 @@ static void simple_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
    GLint twidth_log2 = obj->Image[b]->WidthLog2;			\
    GLubyte *texture = obj->Image[b]->Data;				\
    GLint smask = obj->Image[b]->Width - 1;				\
-   GLint tmask = obj->Image[b]->Height - 1;
-   (void) pv;
+   GLint tmask = obj->Image[b]->Height - 1;				\
+   (void) pv;								\
+   if (!texture) {							\
+      if (!_mesa_get_teximages_from_driver(ctx, obj))			\
+         return;							\
+      texture = obj->Image[b]->Data;					\
+      ASSERT(texture);							\
+   }
 
 #define INNER_LOOP( LEFT, RIGHT, Y )				\
 	{							\
@@ -261,7 +269,7 @@ static void simple_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
 		 fft += fdtdx;					\
 	      }							\
               (*ctx->Driver.WriteRGBSpan)( ctx, n, LEFT, Y,	\
-                           (const GLubyte (*)[3]) rgb, NULL );	\
+                           (CONST GLubyte (*)[3]) rgb, NULL );	\
 	   }							\
 	}
 
@@ -290,8 +298,14 @@ static void simple_z_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
    GLint twidth_log2 = obj->Image[b]->WidthLog2;			\
    GLubyte *texture = obj->Image[b]->Data;				\
    GLint smask = obj->Image[b]->Width - 1;				\
-   GLint tmask = obj->Image[b]->Height - 1;
-   (void) pv;
+   GLint tmask = obj->Image[b]->Height - 1;				\
+   (void) pv;								\
+   if (!texture) {							\
+      if (!_mesa_get_teximages_from_driver(ctx, obj))			\
+         return;							\
+      texture = obj->Image[b]->Data;					\
+      ASSERT(texture);							\
+   }
 
 #define INNER_LOOP( LEFT, RIGHT, Y )				\
 	{							\
@@ -322,7 +336,7 @@ static void simple_z_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
 		 fft += fdtdx;					\
 	      }							\
               (*ctx->Driver.WriteRGBSpan)( ctx, n, LEFT, Y,	\
-                           (const GLubyte (*)[3]) rgb, mask );	\
+                           (CONST GLubyte (*)[3]) rgb, mask );	\
 	   }							\
 	}
 
@@ -360,6 +374,12 @@ static void affine_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
    GLint comp, tbytesline, tsize;                                       \
    GLfixed er, eg, eb, ea;                                              \
    GLint tr, tg, tb, ta;                                                \
+   if (!texture) {							\
+      if (!_mesa_get_teximages_from_driver(ctx, obj))			\
+         return;							\
+      texture = obj->Image[b]->Data;					\
+      ASSERT(texture);							\
+   }									\
    if (envmode == GL_BLEND) {                                           \
       /* potential off-by-one error here? (1.0f -> 2048 -> 0) */        \
       er = FloatToFixed(unit->EnvColor[0]);                             \
@@ -648,6 +668,12 @@ static void persp_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
    GLint comp, tbytesline, tsize;                                       \
    GLfixed er, eg, eb, ea;                                              \
    GLint tr, tg, tb, ta;                                                \
+   if (!texture) {							\
+      if (!_mesa_get_teximages_from_driver(ctx, obj))			\
+         return;							\
+      texture = obj->Image[b]->Data;					\
+      ASSERT(texture);							\
+   }									\
    if (envmode == GL_BLEND) {                                           \
       er = FloatToFixed(unit->EnvColor[0]);                             \
       eg = FloatToFixed(unit->EnvColor[1]);                             \
@@ -1017,7 +1043,7 @@ static void general_textured_spec_triangle1( GLcontext *ctx, GLuint v0,
               }							\
 	      gl_write_texture_span( ctx, n, LEFT, Y, zspan,	\
                                    s, t, u, NULL, rgba,		\
-                                   (const GLubyte (*)[4]) spec,	\
+                                   (CONST GLubyte (*)[4]) spec,	\
 	                           GL_POLYGON );		\
 	   }							\
 	}
@@ -1243,7 +1269,7 @@ static void lambda_textured_spec_triangle1( GLcontext *ctx, GLuint v0,
               }								\
 	      gl_write_texture_span( ctx, n, LEFT, Y, zspan,		\
                                      s, t, u, lambda,	 		\
-	                             rgba, (const GLubyte (*)[4]) spec, \
+	                             rgba, (CONST GLubyte (*)[4]) spec, \
                                      GL_POLYGON );			\
 	   }								\
 	}
@@ -1371,9 +1397,9 @@ static void lambda_multitextured_triangle1( GLcontext *ctx, GLuint v0,
 		 }							\
               }								\
 	      gl_write_multitexture_span( ctx, 2, n, LEFT, Y, zspan,	\
-                                      (const GLfloat (*)[MAX_WIDTH]) s,	\
-                                      (const GLfloat (*)[MAX_WIDTH]) t,	\
-                                      (const GLfloat (*)[MAX_WIDTH]) u,	\
+                                      (CONST GLfloat (*)[MAX_WIDTH]) s,	\
+                                      (CONST GLfloat (*)[MAX_WIDTH]) t,	\
+                                      (CONST GLfloat (*)[MAX_WIDTH]) u,	\
                                       (GLfloat (*)[MAX_WIDTH]) lambda,	\
 	                              rgba, NULL, GL_POLYGON );		\
 	   }								\
@@ -1505,6 +1531,8 @@ void gl_set_triangle_function( GLcontext *ctx )
       }
 
       if (ctx->Depth.OcclusionTest &&
+          ctx->DrawBuffer->DepthBuffer &&
+          ctx->Depth.Test &&
           ctx->Depth.Mask == GL_FALSE &&
           ctx->Depth.Func == GL_LESS &&
           !ctx->Stencil.Enabled) {

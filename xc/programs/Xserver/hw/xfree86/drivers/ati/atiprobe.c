@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.25 2000/08/11 16:50:33 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.36 2000/12/13 02:44:59 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -30,12 +30,19 @@
 #include "aticonsole.h"
 #include "atiident.h"
 #include "atimach64io.h"
+#include "atimodule.h"
 #include "atipreinit.h"
 #include "atiprobe.h"
 #include "atiscreen.h"
 #include "ativalid.h"
 #include "ativersion.h"
 #include "atividmem.h"
+#include "atiwonderio.h"
+
+#include "radeon_probe.h"
+#include "radeon_version.h"
+#include "r128_probe.h"
+#include "r128_version.h"
 
 /*
  * NOTES:
@@ -50,6 +57,9 @@
  *   Device sections.  Also, PCI configuration space for Mach32's is to be
  *   largely ignored.
  */
+
+/* Used as a temporary buffer */
+#define Identifier ((char *)(pATI->MMIOCache))
 
 /*
  * An internal structure definition to facilitate the matching of detected
@@ -67,7 +77,7 @@ typedef struct _ATIGDev
 /*
  * Definitions for I/O conflict avoidance.
  */
-#define LongPort(_Port) GetBits((_Port), PCIGETIO(SPARSE_IO_BASE))
+#define LongPort(_Port) GetBits(_Port, PCIGETIO(SPARSE_IO_BASE))
 #define DetectedVGA    (1 << 0)
 #define Detected8514A  (1 << 1)
 #define DetectedMach64 (1 << 2)
@@ -171,8 +181,7 @@ ATICheckSparseIOBases
 
             /* User might wish to override this decision */
             xf86Msg(X_WARNING,
-                    ATI_NAME ":  Sparse I/O base 0x%04X not probed.\n",
-                    IOBase);
+                ATI_NAME ":  Sparse I/O base 0x%04X not probed.\n", IOBase);
             return Allowed;
         }
     }
@@ -275,7 +284,7 @@ ATIVGAWonderProbe
             xf86Msg(X_WARNING,
                 ATI_NAME ":  Expected VGA Wonder capability could not be"
                 " detected at I/O port 0x%04X because it would conflict with"
-                " a non-video PCI device.\n", pATI->CPIO_VGAWonder);
+                " a non-video PCI/AGP device.\n", pATI->CPIO_VGAWonder);
             pATI->CPIO_VGAWonder = 0;
             break;
 
@@ -298,6 +307,14 @@ ATIVGAWonderProbe
 
         case DetectedVGA:
         default:                /* Must be DoProbe */
+            if (pVideo && !xf86IsPrimaryPci(pVideo) &&
+                (pATI->Chip <= ATI_CHIP_88800GXD))
+            {
+                /* Set up extended VGA register addressing */
+                PutReg(GRAX, 0x50U, GetByte(pATI->CPIO_VGAWonder, 0));
+                PutReg(GRAX, 0x51U,
+                    GetByte(pATI->CPIO_VGAWonder, 1) | pATI->VGAOffset);
+            }
             /*
              * Register 0xBB is used by the BIOS to keep track of various
              * things (monitor type, etc.).  Except for 18800-x's, register
@@ -317,15 +334,22 @@ ATIVGAWonderProbe
             else
                 IOValue6 = ATIGetExtReg(0xBCU);
             ATIPutExtReg(IOValue1, IOValue2);
+
             if ((IOValue4 == (IOValue3 ^ 0xAAU)) &&
                 (IOValue5 == (IOValue3 ^ 0x55U)) &&
                 (IOValue6 == 0))
-                break;
-
-            xf86Msg(X_WARNING,
-                ATI_NAME ":  Expected VGA Wonder capability at I/O port 0x%04X"
-                " was not detected.\n");
-            pATI->CPIO_VGAWonder = 0;
+            {
+                xf86MsgVerb(X_INFO, 3,
+                    ATI_NAME ":  VGA Wonder at I/O port 0x%04X detected.\n",
+                    pATI->CPIO_VGAWonder);
+            }
+            else
+            {
+                xf86Msg(X_WARNING,
+                    ATI_NAME ":  Expected VGA Wonder capability at I/O port"
+                    " 0x%04X was not detected.\n", pATI->CPIO_VGAWonder);
+                pATI->CPIO_VGAWonder = 0;
+            }
             break;
     }
 }
@@ -384,7 +408,7 @@ ATI8514Probe
         return NULL;
     }
 
-    /* Ensure and Mach8 or Mach32 is not in 8514/A emulation mode */
+    /* Ensure any Mach8 or Mach32 is not in 8514/A emulation mode */
     IOValue1 = inw(CLOCK_SEL);
     outw(CLOCK_SEL, IOValue1);
     ProbeWaitIdleEmpty();
@@ -622,9 +646,9 @@ ATIMach64Probe
     /*
      * A last, perhaps desparate, probe attempt.  Note that if this succeeds,
      * there's a VGA in the system and it's likely the PIO version of the
-     * driver should be used instead.
+     * driver should be used instead (barring OS issues).
      */
-    pATI->Block0Base = 0x000BFC00;
+    pATI->Block0Base = 0x000BFC00U;
 
 LastProbe:
     if (ATIDetectMach64(pATI, ChipType, Chip))
@@ -678,11 +702,11 @@ ATIMach64Probe
      * Determine VGA capability.  VGA can always be enabled on integrated
      * controllers.  For the GX/CX, it's a board strap.
      */
-    IOValue = inr(CONFIG_STATUS64_0);
     if (pATI->Chip >= ATI_CHIP_264CT)
         pATI->VGAAdapter = ATI_ADAPTER_MACH64;
     else
     {
+        IOValue = inr(CONFIG_STATUS64_0);
         pATI->BusType = GetBits(IOValue, CFG_BUS_TYPE);
         IOValue &= (CFG_VGA_EN | CFG_CHIP_EN);
         if (pATI->Chip == ATI_CHIP_88800CX)
@@ -862,6 +886,8 @@ ATIAssignVGA
     /* Assign the VGA to this adapter */
     xfree(pVGA);
     *ppVGA = pATI;
+
+    xf86MsgVerb(X_INFO, 3, ATI_NAME ":  VGA assigned to this adapter.\n");
 }
 
 /*
@@ -882,13 +908,14 @@ ATIClaimVGA
 )
 {
     ATIAssignVGA(pVideo, ppVGA, pATI, p8514, ProbeFlags);
-    if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
-    {
-        ATIClaimSparseIOBases(ProbeFlags, MonochromeIOBase, 48, Detected);
-        if (pATI->CPIO_VGAWonder)
-            ATIClaimSparseIOBases(ProbeFlags, pATI->CPIO_VGAWonder, 2,
-                Detected);
-    }
+    if (pATI->VGAAdapter == ATI_ADAPTER_NONE)
+        return;
+
+    ATIClaimSparseIOBases(ProbeFlags, MonochromeIOBase, 48, Detected);
+    if (!pATI->CPIO_VGAWonder)
+        return;
+
+    ATIClaimSparseIOBases(ProbeFlags, pATI->CPIO_VGAWonder, 2, Detected);
 }
 
 /*
@@ -913,9 +940,19 @@ ATIFindVGA
         ATIAssignVGA(pVideo, ppVGA, pATI, p8514, ProbeFlags);
     else
     {
+        /*
+         * An ATI PCI adapter has been detected at this point, and its VGA, if
+         * any, is shareable.  Ensure the VGA isn't in sleep mode.
+         */
+        outb(GENENA, 0x16U);
+        outb(GENVS, 0x01U);
+        outb(GENENA, 0x0EU);
+
         pATI = ATIVGAProbe(pATI);
-        if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
-            ATIAssignVGA(pVideo, ppATI, pATI, p8514, ProbeFlags);
+        if (pATI->VGAAdapter == ATI_ADAPTER_NONE)
+            return;
+
+        ATIAssignVGA(pVideo, ppATI, pATI, p8514, ProbeFlags);
     }
 }
 
@@ -941,9 +978,10 @@ ATIProbe
     ATIGDev             *ATIGDevs = NULL, *pATIGDev;
     ScrnInfoPtr         pScreenInfo;
     CARD32              PciReg;
+    Bool                ProbeSuccess = FALSE;
+    Bool                DoRage128 = FALSE, DoRadeon = FALSE;
     int                 i, j, k;
-    int                 nGDev, nATIGDev = 0, nATIPtr = 0;
-    int                 nAdapter = 0;
+    int                 nGDev, nATIGDev = -1, nATIPtr = 0;
     int                 Chipset;
     ATIChipType         Chip;
 
@@ -964,7 +1002,7 @@ ATIProbe
 #   define              PrefixSize    0x50U
 #   define              BIOSSignature 0x30U
     CARD8               BIOS[PrefixSize];
-#   define              BIOSWord(_n)  (*((CARD16 *)(BIOS + (_n))))
+#   define              BIOSWord(_n)  (BIOS[_n] | (BIOS[(_n) + 1] << 8))
 
 #endif /* AVOID_CPIO */
 
@@ -977,6 +1015,12 @@ ATIProbe
         (_p)->iEntity = -2;                                                \
     } while (0)
 
+#ifndef AVOID_CPIO
+
+    (void)memset(fChipsets, FALSE, SizeOf(fChipsets));
+
+#endif /* AVOID_CPIO */
+
     if (!(flags & PROBE_DETECT))
     {
         /*
@@ -986,60 +1030,63 @@ ATIProbe
          * "ChipID" not recognised by the driver.  Those device sections that
          * specify a "ChipRev" without a "ChipID" are also weeded out.
          */
-        if ((nGDev = xf86MatchDevice(ATI_NAME, &GDevs)) <= 0)
-            return FALSE;
+        nATIGDev = 0;
+        if ((nGDev = xf86MatchDevice(ATI_NAME, &GDevs)) > 0)
+        {
+            ATIGDevs = (ATIGDevPtr)xnfcalloc(nGDev, SizeOf(ATIGDev));
 
-        ATIGDevs = (ATIGDevPtr)xnfcalloc(nGDev, SizeOf(ATIGDev));
+            for (i = 0, pATIGDev = ATIGDevs;  i < nGDev;  i++)
+            {
+                pGDev = GDevs[i];
+                Chipset = ATIIdentProbe(pGDev->chipset);
+                if (Chipset == -1)
+                    continue;
+
+                if ((pGDev->chipID > (int)((CARD16)(-1))) ||
+                    (pGDev->chipRev > (int)((CARD8)(-1))))
+                    continue;
+
+                if (pGDev->chipID >= 0)
+                {
+                    if (ATIChipID(pGDev->chipID, 0) == ATI_CHIP_Mach64)
+                        continue;
+                }
+                else
+                {
+                    if (pGDev->chipRev >= 0)
+                        continue;
+                }
+
+                pATIGDev->pGDev = pGDev;
+                pATIGDev->Chipset = Chipset;
+                nATIGDev++;
+                pATIGDev++;
+
+                xf86MsgVerb(X_INFO, 3,
+                    ATI_NAME ":  Candidate \"Device\" section \"%s\".\n",
+                    pGDev->identifier);
 
 #ifndef AVOID_CPIO
 
-        (void)memset(fChipsets, FALSE, SizeOf(fChipsets));
+                fChipsets[Chipset] = TRUE;
 
 #endif /* AVOID_CPIO */
 
-        for (i = 0, pATIGDev = ATIGDevs;  i < nGDev;  i++)
-        {
-            pGDev = GDevs[i];
-            Chipset = ATIIdentProbe(pGDev->chipset);
-            if (Chipset == -1)
-                continue;
-
-            if ((pGDev->chipID > (int)((CARD16)(-1))) ||
-                (pGDev->chipRev > (int)((CARD8)(-1))))
-                continue;
-
-            if (pGDev->chipID >= 0)
-            {
-                if (ATIChipID(pGDev->chipID, 0) == ATI_CHIP_Mach64)
-                    continue;
-            }
-            else
-            {
-                if (pGDev->chipRev >= 0)
-                    continue;
             }
 
-            pATIGDev->pGDev = pGDev;
-            pATIGDev->Chipset = Chipset;
-            nATIGDev++;
-            pATIGDev++;
+            xfree(GDevs);
 
-#ifndef AVOID_CPIO
-
-            fChipsets[Chipset] = TRUE;
-
-#endif /* AVOID_CPIO */
-
+            if (!nATIGDev)
+            {
+                xfree(ATIGDevs);
+                ATIGDevs = NULL;
+            }
         }
 
-        xfree(GDevs);
-
-        /* If no device sections remain, return now */
-        if (!nATIGDev)
-        {
-            xfree(ATIGDevs);
-            return FALSE;
-        }
+        if (xf86MatchDevice(R128_NAME, NULL) > 0)
+            DoRage128 = TRUE;
+        if (xf86MatchDevice(RADEON_NAME, NULL) > 0)
+            DoRadeon = TRUE;
     }
 
 #ifndef AVOID_CPIO
@@ -1069,217 +1116,517 @@ ATIProbe
      * same I/O ports as 8514/A's or ATI sparse I/O devices without registering
      * them in PCI configuration space.
      */
-    if (xf86PciVideoInfo)
-        for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
-        {
-            pPCI = pVideo->thisCard;
-
-            if (pVideo->vendor == PCI_VENDOR_ATI)
-                ATIRefreshPCIBases(pVideo, pPCI);
-            else
-                ATIScanPCIBases(&PCIPorts, &nPCIPort,
-                    &pPCI->pci_base0, pVideo->size,
-                    (pciReadLong(pPCI->tag, PCI_CMD_STAT_REG) &
-                     PCI_CMD_IO_ENABLE) ? 0 : Allowed);
-        }
-
-    /* Check non-video PCI devices for I/O bases */
-    if (xf86PciInfo)
-        for (i = 0;  (pPCI = xf86PciInfo[i++]);  )
-            if ((pPCI->pci_vendor != PCI_VENDOR_ATI) &&
-                (pPCI->pci_base_class != PCI_CLASS_BRIDGE) &&
-                !(pPCI->pci_header_type &
-                  ~GetByte(PCI_HEADER_MULTIFUNCTION, 2)))
-                ATIScanPCIBases(&PCIPorts, &nPCIPort,
-                    &pPCI->pci_base0, pPCI->basesize,
-                    (pciReadLong(pPCI->tag, PCI_CMD_STAT_REG) &
-                     PCI_CMD_IO_ENABLE) ? 0 : Allowed);
-
-    /* Generate ProbeFlags array from list of registered PCI I/O bases */
-    (void)memset(ProbeFlags, Allowed | DoProbe, SizeOf(ProbeFlags));
-    for (i = 0;  i < nPCIPort;  i++)
+    if (nATIGDev)
     {
-        CARD32 Base = PCIPorts[i].Base;
-        CARD16 Count = (1 << PCIPorts[i].Size) - 1;
-        CARD8  ProbeFlag = PCIPorts[i].Flag;
-
-        /*
-         * The following reduction of Count is based on the assumption that
-         * PCI-registered I/O port ranges do not overlap.
-         */
-        for (j = 0;  j < nPCIPort;  j++)
-        {
-            CARD32 Base2 = PCIPorts[j].Base;
-
-            if (Base < Base2)
-                while ((Base + Count) >= Base2)
-                    Count >>= 1;
-        }
-
-        Base = LongPort(Base);
-        Count = LongPort((Count | IO_BYTE_SELECT) + 1);
-        while (Count--)
-            ProbeFlags[Base++] &= ProbeFlag;
-    }
-
-    xfree(PCIPorts);
-
-    /*
-     * A note on probe strategy.  I/O and memory response by certain PCI
-     * devices has been disabled by the common layer at this point, including
-     * any devices this driver might be interested in.  The following does
-     * sparse I/O probes, followed by block I/O probes.  Block I/O probes are
-     * dictated by what is found to be of interest in PCI configuration space.
-     * All this will detect ATI adapters that do not implement this
-     * disablement, pre-PCI or not.
-     *
-     * PCI configuration space is then scanned again for ATI devices that
-     * failed to be detected the first time around.  Each such device is probed
-     * for again, this time with I/O temporarily enabled through PCI.
-     */
-    if (ATICheckSparseIOBases(NULL, ProbeFlags, ATTRX, 16, TRUE) == DoProbe)
-    {
-        pVGA = ATIVGAProbe(NULL);
-        if (pVGA->Adapter == ATI_ADAPTER_NONE)
-        {
-            xfree(pVGA);
-            pVGA = NULL;
-        }
-        else
-        {
-            /*
-             * Claim all MDA/HGA/CGA/EGA/VGA I/O ports.  This might need to be
-             * more selective.
-             */
-            ATIClaimSparseIOBases(ProbeFlags, MonochromeIOBase, 48,
-                DetectedVGA);
-        }
-    }
-
-    if ((ATICheckSparseIOBases(NULL, ProbeFlags, 0x02E8U, 8,
-            fChipsets[ATI_CHIPSET_IBM8514] ||
-            fChipsets[ATI_CHIPSET_MACH8] ||
-            fChipsets[ATI_CHIPSET_MACH32]) == DoProbe) &&
-        (pATI = ATI8514Probe(NULL)))
-    {
-        AddAdapter(p8514 = pATI);
-
-        if ((pATI->VGAAdapter != ATI_ADAPTER_NONE) ||
-            (pATI->Coprocessor != ATI_CHIP_NONE))
-            ATIClaimVGA(NULL, &pVGA, pATI, p8514, ProbeFlags, Detected8514A);
-
-        ATIClaimSparseIOBases(ProbeFlags, 0x02E8U, 8, Detected8514A);
-    }
-
-    for (i = 0;  i < NumberOf(Mach64SparseIOBases);  i++)
-    {
-        if (ATICheckSparseIOBases(NULL, ProbeFlags, Mach64SparseIOBases[i], 4,
-                fChipsets[ATI_CHIPSET_MACH64]) != DoProbe)
-            continue;
-
-        pATI = ATIMach64Probe(NULL, Mach64SparseIOBases[i], SPARSE_IO, 0);
-        if (!pATI)
-            continue;
-
-        AddAdapter(pMach64[i] = pATI);
-
-        if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
-            ATIClaimVGA(NULL, &pVGA, pATI, p8514, ProbeFlags, DetectedMach64);
-
-        ATIClaimSparseIOBases(ProbeFlags, Mach64SparseIOBases[i], 4,
-            DetectedMach64);
-    }
-
-#endif /* AVOID_CPIO */
-
-    if (xf86PciVideoInfo)
-    {
-
-#ifdef AVOID_CPIO
-
-        /* PCI Sparse I/O adapters can still be used through MMIO */
-        for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
-        {
-            if ((pVideo->vendor != PCI_VENDOR_ATI) ||
-                (pVideo->chipType == PCI_CHIP_MACH32) ||
-                IsATIBlockIOBase(pVideo->ioBase[1]))
-                continue;
-
-            pPCI = pVideo->thisCard;
-            PciReg = pciReadLong(pPCI->tag, PCI_REG_USERCONFIG);
-
-            /* Possibly fix block I/O indicator */
-            if (PciReg & 0x00000004U)
-                pciWriteLong(pPCI->tag, PCI_REG_USERCONFIG,
-                    PciReg & ~0x00000004U);
-
-            Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
-
-            /* The CPIO base used by the adapter is of little concern here */
-            pATI = ATIMach64Probe(pVideo, 0, SPARSE_IO, Chip);
-            if (!pATI)
-                continue;
-
-            AddAdapter(pATI);
-            pATI->PCIInfo = pVideo;
-        }
-
-#endif /* AVOID_CPIO */
-
-        for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
-        {
-            if ((pVideo->vendor != PCI_VENDOR_ATI) ||
-                (pVideo->chipType == PCI_CHIP_MACH32) ||
-                !IsATIBlockIOBase(pVideo->ioBase[1]))
-                continue;
-
-            /* For now, ignore Rage128's */
-            Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
-            if (Chip > ATI_CHIP_Mach64)
-                continue;
-
-            pPCI = pVideo->thisCard;
-
-            /* Possibly fix block I/O indicator in PCI configuration space */
-            PciReg = pciReadLong(pPCI->tag, PCI_REG_USERCONFIG);
-            if (!(PciReg & 0x00000004U))
-                pciWriteLong(pPCI->tag, PCI_REG_USERCONFIG,
-                    PciReg | 0x00000004U);
-
-            pATI = ATIMach64Probe(pVideo, pVideo->ioBase[1], BLOCK_IO, Chip);
-            if (!pATI)
-                continue;
-
-            AddAdapter(pATI);
-
-#ifndef AVOID_CPIO
-
-            /* This is probably not necessary */
-            if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
-                ATIClaimVGA(pVideo, &pVGA, pATI, p8514,
-                    ProbeFlags, DetectedMach64);
-
-#endif /* AVOID_CPIO */
-
-        }
-
-#ifndef AVOID_CPIO
-
-        /*
-         * This is the second pass through PCI configuration space.  Much of
-         * this is verbiage to deal with potential situations that are very
-         * unlikely to occur in practice.
-         *
-         * First, look for non-ATI shareable VGA's.  For now, these must the
-         * primary device.
-         */
-        if (ATICheckSparseIOBases(NULL, ProbeFlags, ATTRX, 16, TRUE) == DoProbe)
+        if (xf86PciVideoInfo)
         {
             for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
             {
-                if ((pVideo->vendor == PCI_VENDOR_ATI) ||
-                    !xf86IsPrimaryPci(pVideo))
+                if (pVideo->vendor != PCI_VENDOR_ATI)
+                {
+                    pPCI = pVideo->thisCard;
+
+                    ATIScanPCIBases(&PCIPorts, &nPCIPort,
+                        &pPCI->pci_base0, pVideo->size,
+                        (pciReadLong(pPCI->tag, PCI_CMD_STAT_REG) &
+                         PCI_CMD_IO_ENABLE) ? 0 : Allowed);
+                }
+            }
+        }
+
+        /* Check non-video PCI devices for I/O bases */
+        if (xf86PciInfo)
+        {
+            for (i = 0;  (pPCI = xf86PciInfo[i++]);  )
+            {
+                if ((pPCI->pci_vendor != PCI_VENDOR_ATI) &&
+                    (pPCI->pci_base_class != PCI_CLASS_BRIDGE) &&
+                    !(pPCI->pci_header_type &
+                      ~GetByte(PCI_HEADER_MULTIFUNCTION, 2)))
+                {
+                    ATIScanPCIBases(&PCIPorts, &nPCIPort,
+                        &pPCI->pci_base0, pPCI->basesize,
+                        (pciReadLong(pPCI->tag, PCI_CMD_STAT_REG) &
+                         PCI_CMD_IO_ENABLE) ? 0 : Allowed);
+                }
+            }
+        }
+
+        /* Generate ProbeFlags array from list of registered PCI I/O bases */
+        (void)memset(ProbeFlags, Allowed | DoProbe, SizeOf(ProbeFlags));
+        for (i = 0;  i < nPCIPort;  i++)
+        {
+            CARD32 Base = PCIPorts[i].Base;
+            CARD16 Count = (1 << PCIPorts[i].Size) - 1;
+            CARD8  ProbeFlag = PCIPorts[i].Flag;
+
+            /*
+             * The following reduction of Count is based on the assumption that
+             * PCI-registered I/O port ranges do not overlap.
+             */
+            for (j = 0;  j < nPCIPort;  j++)
+            {
+                CARD32 Base2 = PCIPorts[j].Base;
+
+                if (Base < Base2)
+                    while ((Base + Count) >= Base2)
+                        Count >>= 1;
+            }
+
+            Base = LongPort(Base);
+            Count = LongPort((Count | IO_BYTE_SELECT) + 1);
+            while (Count--)
+                ProbeFlags[Base++] &= ProbeFlag;
+        }
+
+        xfree(PCIPorts);
+
+        /*
+         * A note on probe strategy.  I/O and memory response by certain PCI
+         * devices has been disabled by the common layer at this point,
+         * including any devices this driver might be interested in.  The
+         * following does sparse I/O probes, followed by block I/O probes.
+         * Block I/O probes are dictated by what is found to be of interest in
+         * PCI configuration space.  All this will detect ATI adapters that do
+         * not implement this disablement, pre-PCI or not.
+         *
+         * PCI configuration space is then scanned again for ATI devices that
+         * failed to be detected the first time around.  Each such device is
+         * probed for again, this time with I/O temporarily enabled through
+         * PCI.
+         */
+        if (ATICheckSparseIOBases(NULL, ProbeFlags, ATTRX, 16, TRUE) ==
+            DoProbe)
+        {
+            pATI = ATIVGAProbe(NULL);
+            if (pATI->Adapter == ATI_ADAPTER_NONE)
+            {
+                xfree(pATI);
+
+                xf86MsgVerb(X_INFO, 4,
+                    ATI_NAME ":  Unshared VGA not detected.\n");
+            }
+            else
+            {
+                /*
+                 * Claim all MDA/HGA/CGA/EGA/VGA I/O ports.  This might need to
+                 * be more selective.
+                 */
+                ATIClaimSparseIOBases(ProbeFlags, MonochromeIOBase, 48,
+                    DetectedVGA);
+
+                pVGA = pATI;
+                strcpy(Identifier, "Unshared VGA");
+                xf86MsgVerb(X_INFO, 3,
+                    ATI_NAME ":  %s detected.\n", Identifier);
+            }
+        }
+        else
+        {
+            xf86MsgVerb(X_INFO, 2, ATI_NAME ":  Unshared VGA not probed.\n");
+        }
+
+        if (ATICheckSparseIOBases(NULL, ProbeFlags, 0x02E8U, 8,
+                fChipsets[ATI_CHIPSET_IBM8514] ||
+                fChipsets[ATI_CHIPSET_MACH8] ||
+                fChipsets[ATI_CHIPSET_MACH32]) == DoProbe)
+        {
+            if ((pATI = ATI8514Probe(NULL)))
+            {
+                strcpy(Identifier, "Unshared 8514/A");
+                xf86MsgVerb(X_INFO, 3,
+                    ATI_NAME ":  %s detected.\n", Identifier);
+
+                AddAdapter(p8514 = pATI);
+
+                if ((pATI->VGAAdapter != ATI_ADAPTER_NONE) ||
+                    (pATI->Coprocessor != ATI_CHIP_NONE))
+                    ATIClaimVGA(NULL, &pVGA, pATI, p8514, ProbeFlags,
+                        Detected8514A);
+
+                ATIClaimSparseIOBases(ProbeFlags, 0x02E8U, 8, Detected8514A);
+            }
+            else
+            {
+                xf86MsgVerb(X_INFO, 4,
+                    ATI_NAME ":  Unshared 8514/A not detected.\n");
+            }
+        }
+        else
+        {
+            xf86MsgVerb(X_INFO, 2,
+                ATI_NAME ":  Unshared 8514/A not probed.\n");
+        }
+
+        for (i = 0;  i < NumberOf(Mach64SparseIOBases);  i++)
+        {
+            if (ATICheckSparseIOBases(NULL, ProbeFlags, Mach64SparseIOBases[i],
+                    4, fChipsets[ATI_CHIPSET_MACH64]) != DoProbe)
+            {
+                xf86MsgVerb(X_INFO, 2,
+                    ATI_NAME ":  Unshared Mach64 at PIO base 0x%04X not"
+                    " probed.\n",
+                    Mach64SparseIOBases[i]);
+                continue;
+            }
+
+            pATI = ATIMach64Probe(NULL, Mach64SparseIOBases[i], SPARSE_IO, 0);
+            if (!pATI)
+            {
+                xf86MsgVerb(X_INFO, 4,
+                    ATI_NAME ":  Unshared Mach64 at PIO base 0x%04X not"
+                    " detected.\n", Mach64SparseIOBases[i]);
+                continue;
+            }
+
+            sprintf(Identifier, "Unshared Mach64 at sparse PIO base 0x%04X",
+                Mach64SparseIOBases[i]);
+            xf86MsgVerb(X_INFO, 3, ATI_NAME ":  %s detected.\n", Identifier);
+
+            AddAdapter(pMach64[i] = pATI);
+
+            if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
+                ATIClaimVGA(NULL, &pVGA, pATI, p8514, ProbeFlags,
+                    DetectedMach64);
+
+            ATIClaimSparseIOBases(ProbeFlags, Mach64SparseIOBases[i], 4,
+                DetectedMach64);
+        }
+    }
+
+#endif /* AVOID_CPIO */
+
+    if (xf86PciVideoInfo)
+    {
+        if (nATIGDev)
+        {
+
+#ifdef AVOID_CPIO
+
+            /* PCI sparse I/O adapters can still be used through MMIO */
+            for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
+            {
+                if ((pVideo->vendor != PCI_VENDOR_ATI) ||
+                    (pVideo->chipType == PCI_CHIP_MACH32) ||
+                    IsATIBlockIOBase(pVideo->ioBase[1]))
                     continue;
+
+                pPCI = pVideo->thisCard;
+                PciReg = pciReadLong(pPCI->tag, PCI_REG_USERCONFIG);
+
+                /* Possibly fix block I/O indicator */
+                if (PciReg & 0x00000004U)
+                    pciWriteLong(pPCI->tag, PCI_REG_USERCONFIG,
+                        PciReg & ~0x00000004U);
+
+                Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
+
+                /*
+                 * The CPIO base used by the adapter is of little concern here.
+                 */
+                pATI = ATIMach64Probe(pVideo, 0, SPARSE_IO, Chip);
+                if (!pATI)
+                    continue;
+
+                sprintf(Identifier,
+                    "Unshared PCI sparse I/O Mach64 in slot %d:%d:%d",
+                    pVideo->bus, pVideo->device, pVideo->func);
+                xf86MsgVerb(X_INFO, 3,
+                    ATI_NAME ":  %s detected through Block 0 at 0x%08X.\n",
+                    Identifier, pATI->Block0Base);
+                AddAdapter(pATI);
+                pATI->PCIInfo = pVideo;
+            }
+
+#endif /* AVOID_CPIO */
+
+            for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
+            {
+                if ((pVideo->vendor != PCI_VENDOR_ATI) ||
+                    (pVideo->chipType == PCI_CHIP_MACH32) ||
+                    !IsATIBlockIOBase(pVideo->ioBase[1]))
+                    continue;
+
+                /* For now, ignore Rage128's */
+                Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
+                if (Chip > ATI_CHIP_Mach64)
+                    continue;
+
+                pPCI = pVideo->thisCard;
+
+                /*
+                 * Possibly fix block I/O indicator in PCI configuration space.
+                 */
+                PciReg = pciReadLong(pPCI->tag, PCI_REG_USERCONFIG);
+                if (!(PciReg & 0x00000004U))
+                    pciWriteLong(pPCI->tag, PCI_REG_USERCONFIG,
+                        PciReg | 0x00000004U);
+
+                pATI =
+                    ATIMach64Probe(pVideo, pVideo->ioBase[1], BLOCK_IO, Chip);
+                if (!pATI)
+                    continue;
+
+                sprintf(Identifier, "Unshared PCI/AGP Mach64 in slot %d:%d:%d",
+                    pVideo->bus, pVideo->device, pVideo->func);
+                xf86MsgVerb(X_INFO, 3,
+                    ATI_NAME ":  %s detected.\n", Identifier);
+                AddAdapter(pATI);
+
+#ifndef AVOID_CPIO
+
+                /* This is probably not necessary */
+                if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
+                    ATIClaimVGA(pVideo, &pVGA, pATI, p8514,
+                        ProbeFlags, DetectedMach64);
+
+#endif /* AVOID_CPIO */
+
+            }
+
+#ifndef AVOID_CPIO
+
+            /*
+             * This is the second pass through PCI configuration space.  Much
+             * of this is verbiage to deal with potential situations that are
+             * very unlikely to occur in practice.
+             *
+             * First, look for non-ATI shareable VGA's.  For now, these must
+             * the primary device.
+             */
+            if (ATICheckSparseIOBases(NULL, ProbeFlags, ATTRX, 16, TRUE) ==
+                DoProbe)
+            {
+                for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
+                {
+                    if ((pVideo->vendor == PCI_VENDOR_ATI) ||
+                        !xf86IsPrimaryPci(pVideo))
+                        continue;
+
+                    if (!xf86CheckPciSlot(pVideo->bus,
+                                          pVideo->device,
+                                          pVideo->func))
+                        continue;
+
+                    xf86SetPciVideo(pVideo, MEM_IO);
+
+                    pATI = ATIVGAProbe(NULL);
+                    if (pATI->Adapter == ATI_ADAPTER_NONE)
+                    {
+                        xfree(pATI);
+                        xf86Msg(X_WARNING,
+                            ATI_NAME ":  PCI/AGP VGA compatible in slot"
+                            " %d:%d:%d could not be detected!\n",
+                            pVideo->bus, pVideo->device, pVideo->func);
+                    }
+                    else
+                    {
+                        sprintf(Identifier,
+                            "Shared non-ATI VGA in PCI/AGP slot %d:%d:%d",
+                            pVideo->bus, pVideo->device, pVideo->func);
+                        xf86MsgVerb(X_INFO, 3, ATI_NAME ":  %s detected.\n",
+                            Identifier);
+                        AddAdapter(pATI);
+                        pATI->SharedVGA = TRUE;
+                        pATI->BusType = ATI_BUS_PCI;
+                        pATI->PCIInfo = pVideo;
+                    }
+
+                    xf86SetPciVideo(NULL, NONE);
+                }
+            }
+
+            /* Next, look for PCI Mach32's */
+            for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
+            {
+                if ((pVideo->vendor != PCI_VENDOR_ATI) ||
+                    (pVideo->chipType != PCI_CHIP_MACH32))
+                    continue;
+
+                switch (ATICheckSparseIOBases(pVideo, ProbeFlags,
+                    0x02E8U, 8, TRUE))
+                {
+                    case 0:
+                        xf86Msg(X_WARNING,
+                            ATI_NAME ":  PCI Mach32 in slot %d:%d:%d will not"
+                            " be enabled\n because it conflicts with a"
+                            " non-video PCI/AGP device.\n",
+                            pVideo->bus, pVideo->device, pVideo->func);
+                        break;
+
+                    case Detected8514A:
+                        if ((p8514->BusType >= ATI_BUS_PCI) && !p8514->PCIInfo)
+                            p8514->PCIInfo = pVideo;
+                        else
+                            xf86Msg(X_WARNING,
+                                ATI_NAME ":  PCI Mach32 in slot %d:%d:%d will"
+                                " not be enabled\n because it conflicts with"
+                                " another %s %s.\n",
+                                pVideo->bus, pVideo->device, pVideo->func,
+                                ATIBusNames[p8514->BusType],
+                                ATIAdapterNames[p8514->Adapter]);
+                        break;
+
+                    case DetectedMach64:
+                        xf86Msg(X_WARNING,
+                            ATI_NAME ":  PCI Mach32 in slot %d:%d:%d will not"
+                            " be enabled\n because it conflicts with a Mach64"
+                            " at I/O base 0x02EC.\n",
+                            pVideo->bus, pVideo->device, pVideo->func);
+                        break;
+
+                    default:    /* Must be DoProbe */
+                        if (!xf86CheckPciSlot(pVideo->bus,
+                                              pVideo->device,
+                                              pVideo->func))
+                            continue;
+
+                        xf86SetPciVideo(pVideo, MEM_IO);
+
+                        if (!(pATI = ATI8514Probe(pVideo)))
+                            xf86Msg(X_WARNING,
+                                ATI_NAME ":  PCI Mach32 in slot %d:%d:%d could"
+                                " not be detected!\n",
+                                pVideo->bus, pVideo->device, pVideo->func);
+                        else
+                        {
+                            sprintf(Identifier,
+                                "Shared 8514/A in PCI slot %d:%d:%d",
+                                pVideo->bus, pVideo->device, pVideo->func);
+                            xf86MsgVerb(X_INFO, 3,
+                                ATI_NAME ":  %s detected.\n", Identifier);
+                            if (pATI->Adapter != ATI_ADAPTER_MACH32)
+                                xf86Msg(X_WARNING,
+                                    ATI_NAME ":  PCI Mach32 in slot %d:%d:%d"
+                                    " could only be detected as an %s!\n",
+                                    pVideo->bus, pVideo->device, pVideo->func,
+                                    ATIAdapterNames[pATI->Adapter]);
+
+                            AddAdapter(pATI);
+                            pATI->SharedAccelerator = TRUE;
+
+                            if ((pATI->VGAAdapter != ATI_ADAPTER_NONE) ||
+                                (pATI->Coprocessor != ATI_CHIP_NONE))
+                                ATIFindVGA(pVideo, &pVGA, &pATI, p8514,
+                                    ProbeFlags);
+                        }
+
+                        xf86SetPciVideo(NULL, NONE);
+                        break;
+                }
+            }
+
+            /* Next, look for sparse I/O Mach64's */
+            for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
+            {
+                if ((pVideo->vendor != PCI_VENDOR_ATI) ||
+                    (pVideo->chipType == PCI_CHIP_MACH32) ||
+                    IsATIBlockIOBase(pVideo->ioBase[1]))
+                    continue;
+
+                pPCI = pVideo->thisCard;
+                PciReg = pciReadLong(pPCI->tag, PCI_REG_USERCONFIG);
+                j = PciReg & 0x03U;
+                if (j == 0x03U)
+                    xf86Msg(X_WARNING,
+                        ATI_NAME ":  PCI Mach64 in slot %d:%d:%d cannot be"
+                        " enabled\n because it has neither a block, nor a"
+                        " sparse, I/O base.\n",
+                        pVideo->bus, pVideo->device, pVideo->func);
+                else switch(ATICheckSparseIOBases(pVideo, ProbeFlags,
+                    Mach64SparseIOBases[j], 4, TRUE))
+                {
+                    case 0:
+                        xf86Msg(X_WARNING,
+                            ATI_NAME ":  PCI Mach64 in slot %d:%d:%d will not"
+                            " be enabled\n because it conflicts with another"
+                            " non-video PCI device.\n",
+                            pVideo->bus, pVideo->device, pVideo->func);
+                        break;
+
+                    case Detected8514A:
+                        xf86Msg(X_WARNING,
+                            ATI_NAME ":  PCI Mach64 in slot %d:%d:%d will not"
+                            " be enabled\n because it conflicts with an %s.\n",
+                            pVideo->bus, pVideo->device, pVideo->func,
+                            ATIAdapterNames[p8514->Adapter]);
+                        break;
+
+                    case DetectedMach64:
+                        pATI = pMach64[j];
+                        if ((pATI->BusType >= ATI_BUS_PCI) && !pATI->PCIInfo)
+                            pATI->PCIInfo = pVideo;
+                        else
+                            xf86Msg(X_WARNING,
+                                ATI_NAME ":  PCI Mach64 in slot %d:%d:%d will"
+                                " not be enabled\n because it conflicts with"
+                                " another %s Mach64 at sparse I/O base"
+                                " 0x%04X.\n",
+                                pVideo->bus, pVideo->device, pVideo->func,
+                                ATIBusNames[pATI->BusType],
+                                Mach64SparseIOBases[j]);
+                        break;
+
+                    default:        /* Must be DoProbe */
+                        if (!xf86CheckPciSlot(pVideo->bus,
+                                              pVideo->device,
+                                              pVideo->func))
+                            continue;
+
+                        /* Possibly fix block I/O indicator */
+                        if (PciReg & 0x00000004U)
+                            pciWriteLong(pPCI->tag, PCI_REG_USERCONFIG,
+                                PciReg & ~0x00000004U);
+
+                        xf86SetPciVideo(pVideo, MEM_IO);
+
+                        Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
+                        pATI = ATIMach64Probe(pVideo, Mach64SparseIOBases[j],
+                            SPARSE_IO, Chip);
+                        if (!pATI)
+                            xf86Msg(X_WARNING,
+                                ATI_NAME ":  PCI Mach64 in slot %d:%d:%d could"
+                                " not be detected!\n",
+                                pVideo->bus, pVideo->device, pVideo->func);
+                        else
+                        {
+                            sprintf(Identifier,
+                                "Shared PCI Mach64 in slot %d:%d:%d",
+                                pVideo->bus, pVideo->device, pVideo->func);
+                            xf86MsgVerb(X_INFO, 3,
+                                ATI_NAME ":  %s with sparse PIO base 0x%04X"
+                                " detected.\n", Identifier,
+                                Mach64SparseIOBases[j]);
+                            AddAdapter(pATI);
+                            pATI->SharedAccelerator = TRUE;
+                            pATI->PCIInfo = pVideo;
+
+                            if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
+                                ATIFindVGA(pVideo, &pVGA, &pATI, p8514,
+                                    ProbeFlags);
+                        }
+
+                        xf86SetPciVideo(NULL, NONE);
+                        break;
+                }
+            }
+
+#else /* AVOID_CPIO */
+
+            for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
+            {
+                if ((pVideo->vendor != PCI_VENDOR_ATI) ||
+                    (pVideo->chipType == PCI_CHIP_MACH32) ||
+                    IsATIBlockIOBase(pVideo->ioBase[1]))
+                    continue;
+
+                /* Check if this one has already been detected */
+                for (j = 0;  j < nATIPtr;  j++)
+                {
+                    pATI = ATIPtrs[j];
+                    if (pATI->PCIInfo == pVideo)
+                        goto SkipThisSlot;
+                }
 
                 if (!xf86CheckPciSlot(pVideo->bus,
                                       pVideo->device,
@@ -1288,235 +1635,37 @@ ATIProbe
 
                 xf86SetPciVideo(pVideo, MEM_IO);
 
-                pATI = ATIVGAProbe(NULL);
-                if (pATI->Adapter == ATI_ADAPTER_NONE)
+                Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
+
+                /* The adapter's CPIO base is of little concern here */
+                pATI = ATIMach64Probe(pVideo, 0, SPARSE_IO, Chip);
+                if (pATI)
                 {
-                    xfree(pATI);
-                    xf86Msg(X_WARNING,
-                            ATI_NAME ":  PCI/AGP VGA-compatible in slot"
-                            " %d:%d:%d could not be detected!\n",
-                            pVideo->bus, pVideo->device, pVideo->func);
+                    sprintf(Identifier, "Shared PCI Mach64 in slot %d:%d:%d",
+                        pVideo->bus, pVideo->device, pVideo->func);
+                    xf86MsgVerb(X_INFO, 3,
+                        ATI_NAME ":  %s with Block 0 base 0x%08X detected.\n",
+                        Identifier, pATI->Block0Base);
+                    AddAdapter(pATI);
+                    pATI->SharedAccelerator = TRUE;
+                    pATI->PCIInfo = pVideo;
                 }
                 else
                 {
-                    AddAdapter(pATI);
-                    pATI->SharedVGA = TRUE;
-                    pATI->BusType = ATI_BUS_PCI;
-                    pATI->PCIInfo = pVideo;
-                }
-
-                xf86SetPciVideo(NULL, NONE);
-            }
-        }
-
-        /* Next, look for PCI Mach32's */
-        for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
-        {
-            if ((pVideo->vendor != PCI_VENDOR_ATI) ||
-                (pVideo->chipType != PCI_CHIP_MACH32))
-                continue;
-
-            switch (ATICheckSparseIOBases(pVideo, ProbeFlags,
-                0x02E8U, 8, TRUE))
-            {
-                case 0:
                     xf86Msg(X_WARNING,
-                            ATI_NAME ":  PCI Mach32 in slot %d:%d:%d will not"
-                            " be enabled\n because it conflicts with a"
-                            " non-video PCI device.\n",
-                            pVideo->bus, pVideo->device, pVideo->func);
-                    break;
-
-                case Detected8514A:
-                    if ((p8514->BusType >= ATI_BUS_PCI) && !p8514->PCIInfo)
-                        p8514->PCIInfo = pVideo;
-                    else
-                        xf86Msg(X_WARNING,
-                                ATI_NAME ":  PCI Mach32 in slot %d:%d:%d will"
-                                " not be enabled\n because it conflicts with"
-                                " another %s %s.\n",
-                                pVideo->bus, pVideo->device, pVideo->func,
-                                ATIBusNames[p8514->BusType],
-                                ATIAdapterNames[p8514->Adapter]);
-                    break;
-
-                case DetectedMach64:
-                    xf86Msg(X_WARNING,
-                            ATI_NAME ":  PCI Mach32 in slot %d:%d:%d will not"
-                            " be enabled\n because it conflicts with a"
-                            " Mach64 at I/O base 0x02EC.\n",
-                            pVideo->bus, pVideo->device, pVideo->func);
-                    break;
-
-                default:        /* Must be DoProbe */
-                    if (!xf86CheckPciSlot(pVideo->bus,
-                                          pVideo->device,
-                                          pVideo->func))
-                        continue;
-
-                    xf86SetPciVideo(pVideo, MEM_IO);
-
-                    if (!(pATI = ATI8514Probe(pVideo)))
-                        xf86Msg(X_WARNING,
-                                ATI_NAME ":  PCI Mach32 in slot %d:%d:%d could"
-                                " not be detected!\n",
-                                pVideo->bus, pVideo->device, pVideo->func);
-                    else
-                    {
-                        if (pATI->Adapter != ATI_ADAPTER_MACH32)
-                            xf86Msg(X_WARNING,
-                                    ATI_NAME ":  PCI Mach32 in slot %d:%d:%d"
-                                    " could only be detected as an %s!\n",
-                                    pVideo->bus, pVideo->device, pVideo->func,
-                                    ATIAdapterNames[pATI->Adapter]);
-
-                        AddAdapter(pATI);
-                        pATI->SharedAccelerator = TRUE;
-
-                        if ((pATI->VGAAdapter != ATI_ADAPTER_NONE) ||
-                            (pATI->Coprocessor != ATI_CHIP_NONE))
-                            ATIFindVGA(pVideo, &pVGA, &pATI, p8514,
-                                ProbeFlags);
-                    }
-
-                    xf86SetPciVideo(NULL, NONE);
-                    break;
-            }
-        }
-
-        /* Next, look for sparse I/O Mach64's */
-        for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
-        {
-            if ((pVideo->vendor != PCI_VENDOR_ATI) ||
-                (pVideo->chipType == PCI_CHIP_MACH32) ||
-                IsATIBlockIOBase(pVideo->ioBase[1]))
-                continue;
-
-            pPCI = pVideo->thisCard;
-            PciReg = pciReadLong(pPCI->tag, PCI_REG_USERCONFIG);
-            j = PciReg & 0x03U;
-            if (j == 0x03U)
-                xf86Msg(X_WARNING,
-                        ATI_NAME ":  PCI Mach64 in slot %d:%d:%d cannot be"
-                        " enabled\n because it has neither a block, nor a"
-                        " sparse, I/O base.\n",
-                        pVideo->bus, pVideo->device, pVideo->func);
-            else switch(ATICheckSparseIOBases(pVideo, ProbeFlags,
-                Mach64SparseIOBases[j], 4, TRUE))
-            {
-                case 0:
-                    xf86Msg(X_WARNING,
-                            ATI_NAME ":  PCI Mach64 in slot %d:%d:%d will not"
-                            " be enabled\n because it conflicts with another"
-                            " non-video PCI device.\n",
-                            pVideo->bus, pVideo->device, pVideo->func);
-                    break;
-
-                case Detected8514A:
-                    xf86Msg(X_WARNING,
-                            ATI_NAME ":  PCI Mach64 in slot %d:%d:%d will not"
-                            " be enabled\n because it conflicts with an %s.\n",
-                            pVideo->bus, pVideo->device, pVideo->func,
-                            ATIAdapterNames[p8514->Adapter]);
-                    break;
-
-                case DetectedMach64:
-                    pATI = pMach64[j];
-                    if ((pATI->BusType >= ATI_BUS_PCI) && !pATI->PCIInfo)
-                        pATI->PCIInfo = pVideo;
-                    else
-                        xf86Msg(X_WARNING,
-                                ATI_NAME ":  PCI Mach64 in slot %d:%d:%d will"
-                                " not be enabled\n because it conflicts with"
-                                " another %s Mach64 at sparse I/O base"
-                                " 0x%04X.\n",
-                                pVideo->bus, pVideo->device, pVideo->func,
-                                ATIBusNames[pATI->BusType],
-                                Mach64SparseIOBases[j]);
-                    break;
-
-                default:    /* Must be DoProbe */
-                    if (!xf86CheckPciSlot(pVideo->bus,
-                                          pVideo->device,
-                                          pVideo->func))
-                        continue;
-
-                    /* Possibly fix block I/O indicator */
-                    if (PciReg & 0x00000004U)
-                        pciWriteLong(pPCI->tag, PCI_REG_USERCONFIG,
-                            PciReg & ~0x00000004U);
-
-                    xf86SetPciVideo(pVideo, MEM_IO);
-
-                    Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
-                    pATI = ATIMach64Probe(pVideo, Mach64SparseIOBases[j],
-                        SPARSE_IO, Chip);
-                    if (!pATI)
-                        xf86Msg(X_WARNING,
-                                ATI_NAME ":  PCI Mach64 in slot %d:%d:%d could"
-                                " not be detected!\n",
-                                pVideo->bus, pVideo->device, pVideo->func);
-                    else
-                    {
-                        AddAdapter(pATI);
-                        pATI->SharedAccelerator = TRUE;
-                        pATI->PCIInfo = pVideo;
-
-                        if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
-                            ATIFindVGA(pVideo, &pVGA, &pATI, p8514,
-                                ProbeFlags);
-                    }
-
-                    xf86SetPciVideo(NULL, NONE);
-                    break;
-            }
-        }
-
-#else /* AVOID_CPIO */
-
-        for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
-        {
-            if ((pVideo->vendor != PCI_VENDOR_ATI) ||
-                (pVideo->chipType == PCI_CHIP_MACH32) ||
-                IsATIBlockIOBase(pVideo->ioBase[1]))
-                continue;
-
-            /* Check if this one has already been detected */
-            for (j = 0;  j < nATIPtr;  j++)
-            {
-                pATI = ATIPtrs[j];
-                if (pATI->PCIInfo == pVideo)
-                    goto SkipThisSlot;
-            }
-
-            if (!xf86CheckPciSlot(pVideo->bus, pVideo->device, pVideo->func))
-                continue;
-
-            xf86SetPciVideo(pVideo, MEM_IO);
-
-            Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
-
-            /* The adapter's CPIO base is of little concern here */
-            pATI = ATIMach64Probe(pVideo, 0, SPARSE_IO, Chip);
-            if (pATI)
-            {
-                AddAdapter(pATI);
-                pATI->SharedAccelerator = TRUE;
-                pATI->PCIInfo = pVideo;
-            }
-
-            xf86SetPciVideo(NULL, NONE);
-
-            if (!pATI)
-                xf86Msg(X_WARNING,
                         ATI_NAME ":  PCI Mach64 in slot %d:%d:%d could not be"
                         " detected!\n",
                         pVideo->bus, pVideo->device, pVideo->func);
+                }
 
-    SkipThisSlot:;
-        }
+                xf86SetPciVideo(NULL, NONE);
+
+        SkipThisSlot:;
+            }
 
 #endif /* AVOID_CPIO */
+
+        }
 
         /* Lastly, look for block I/O devices */
         for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
@@ -1526,9 +1675,32 @@ ATIProbe
                 !IsATIBlockIOBase(pVideo->ioBase[1]))
                 continue;
 
-            /* For now, ignore Rage128's */
+            /* Check for Rage128's, Radeon's and later adapters */
             Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
             if (Chip > ATI_CHIP_Mach64)
+            {
+                switch (Chip)
+                {
+                    case ATI_CHIP_RAGE128GL:
+                    case ATI_CHIP_RAGE128VR:
+                    case ATI_CHIP_RAGE128PROGL:
+                    case ATI_CHIP_RAGE128PROVR:
+                    case ATI_CHIP_RAGE128MOBILITY3:
+                    case ATI_CHIP_RAGE128MOBILITY4:
+                        DoRage128 = TRUE;
+                        continue;
+
+                    case ATI_CHIP_RADEON:
+                        DoRadeon = TRUE;
+                        continue;
+
+                    case ATI_CHIP_HDTV:
+                    default:
+                        continue;
+                }
+            }
+
+            if (!nATIGDev)
                 continue;
 
             /* Check if this one has already been detected */
@@ -1548,6 +1720,10 @@ ATIProbe
             pATI = ATIMach64Probe(pVideo, pVideo->ioBase[1], BLOCK_IO, Chip);
             if (pATI)
             {
+                sprintf(Identifier, "Shared PCI/AGP Mach64 in slot %d:%d:%d",
+                    pVideo->bus, pVideo->device, pVideo->func);
+                xf86MsgVerb(X_INFO, 3, ATI_NAME ":  %s detected.\n",
+                    Identifier);
                 AddAdapter(pATI);
                 pATI->SharedAccelerator = TRUE;
 
@@ -1565,9 +1741,8 @@ ATIProbe
             if (!pATI)
             {
                 xf86Msg(X_WARNING,
-                        ATI_NAME ":  PCI Mach64 in slot %d:%d:%d could not be"
-                        " detected!\n",
-                        pVideo->bus, pVideo->device, pVideo->func);
+                    ATI_NAME ":  PCI/AGP Mach64 in slot %d:%d:%d could not be"
+                    " detected!\n", pVideo->bus, pVideo->device, pVideo->func);
                 continue;
             }
 
@@ -1584,7 +1759,7 @@ ATIProbe
      */
     do
     {
-        if (!pVGA || (pVGA->VGAAdapter > ATI_ADAPTER_VGA))
+        if (!nATIGDev || !pVGA || (pVGA->VGAAdapter > ATI_ADAPTER_VGA))
             break;
 
         /* If it has not been assigned to a coprocessor, keep track of it */
@@ -1592,15 +1767,17 @@ ATIProbe
             AddAdapter(pVGA);
 
         /*
-         * Non-ix86's should never get here.  Any VGA should have installed its
-         * int 10 vector.  Use that to find the VGA BIOS.  If this fails, scan
-         * all legacy BIOS segments, in 512-byte increments.
+         * A VGA should have installed its int 10 vector.  Use that to find the
+         * VGA BIOS.  If this fails, scan all legacy BIOS segments, in 512-byte
+         * increments.
          */
         if (xf86ReadBIOS(0U, 0x42U, BIOS, 2) != 2)
             goto NoVGAWonder;
 
         pATI = NULL;
-        BIOSBase = ((BIOS[1] << 8) | BIOS[0]) << 4;
+        BIOSBase = 0;
+        if (!(BIOS[0] & 0x1FU)) /* Otherwise there's no 512-byte alignment */
+            BIOSBase = ((BIOS[1] << 8) | BIOS[0]) << 4;
 
         /* Look for its BIOS */
         for(;  ;  BIOSBase += 0x00000200U)
@@ -1744,51 +1921,6 @@ NoVGAWonder:;
 
 #endif /* AVOID_CPIO */
 
-    /* If no appropriate adapters have been detected, return now */
-    if (!nATIPtr)
-    {
-        xfree(ATIGDevs);
-        return FALSE;
-    }
-
-    if (flags & PROBE_DETECT)
-    {
-        /*
-         * No XF86Config information available, so use the default Chipset of
-         * "ati", and as many device sections as there are adapters.
-         */
-        for (i = 0;  i < nATIPtr;  i++)
-        {
-            pATI = ATIPtrs[i];
-
-#ifndef AVOID_CPIO
-
-            if ((pATI->Adapter != ATI_ADAPTER_VGA) &&
-                ((pATI->Adapter != ATI_ADAPTER_8514A) ||
-                 ((pATI->VGAAdapter != ATI_ADAPTER_VGA) &&
-                  (pATI->VGAAdapter != ATI_ADAPTER_NONE))))
-
-#endif /* AVOID_CPIO */
-
-            {
-                nAdapter++;
-                pGDev = xf86AddDeviceToConfigure(ATI_DRIVER_NAME,
-                    pATI->PCIInfo, ATI_CHIPSET_ATI);
-                if (pGDev)
-                {
-                    /* Fill in additional information */
-                    pGDev->vendor = ATI_NAME;
-                    pGDev->chipset = (char *)ATIChipsetNames[ATI_CHIPSET_ATI];
-                }
-            }
-
-            xfree(pATI);
-        }
-
-        xfree(ATIPtrs);
-        return (nAdapter != 0);
-    }
-
     /*
      * Re-order list of detected devices so that the primary device is before
      * any other PCI device.
@@ -1813,283 +1945,380 @@ NoVGAWonder:;
         break;
     }
 
-    /*
-     * Assign detected devices to XF86Config Device sections.  This is done by
-     * comparing certain Device section specifications against the
-     * corresponding adapter information.  Begin with those specifications that
-     * are independent of the adapter's bus location.
-     */
-    for (i = 0, pATIGDev = ATIGDevs;  i < nATIGDev;  i++, pATIGDev++)
+    if (flags & PROBE_DETECT)
     {
-        pGDev = pATIGDev->pGDev;
-
-        for (j = 0;  j < nATIPtr;  j++)
+        /*
+         * No XF86Config information available, so use the default Chipset of
+         * "ati", and as many device sections as there are adapters.
+         */
+        for (i = 0;  i < nATIPtr;  i++)
         {
-            pATI = ATIPtrs[j];
-
-            /*
-             * First check the Chipset specification.  The placement of "break"
-             * and "continue" statements here is carefully chosen to produce
-             * the intended behaviour for each Chipset value.
-             */
-            switch (pATIGDev->Chipset)
-            {
-                case ATI_CHIPSET_ATI:
+            pATI = ATIPtrs[i];
 
 #ifndef AVOID_CPIO
 
-                    if (pATI->Adapter == ATI_ADAPTER_VGA)
-                        continue;
-                    if (pATI->Adapter != ATI_ADAPTER_8514A)
-                        break;
-                    /* Fall through */
-
-                case ATI_CHIPSET_ATIVGA:
-                    if (pATI->VGAAdapter == ATI_ADAPTER_VGA)
-                        continue;
-                    /* Fall through */
-
-                case ATI_CHIPSET_IBMVGA:
-                    if (pATI->VGAAdapter == ATI_ADAPTER_NONE)
-                        continue;
-                    break;
-
-                case ATI_CHIPSET_VGAWONDER:
-                    if (!pATI->CPIO_VGAWonder)
-                        continue;
-                    break;
-
-                case ATI_CHIPSET_IBM8514:
-                    if (pATI->Adapter == ATI_ADAPTER_8514A)
-                        break;
-                    /* Fall through */
-
-                case ATI_CHIPSET_MACH8:
-                    if (pATI->Adapter == ATI_ADAPTER_MACH8)
-                        break;
-                    /* Fall through */
-
-                case ATI_CHIPSET_MACH32:
-                    if (pATI->Adapter == ATI_ADAPTER_MACH32)
-                        break;
-                    continue;
+            if ((pATI->Adapter != ATI_ADAPTER_VGA) &&
+                ((pATI->Adapter != ATI_ADAPTER_8514A) ||
+                 ((pATI->VGAAdapter != ATI_ADAPTER_VGA) &&
+                  (pATI->VGAAdapter != ATI_ADAPTER_NONE))))
 
 #endif /* AVOID_CPIO */
 
-                case ATI_CHIPSET_MACH64:
-                    if (pATI->Adapter == ATI_ADAPTER_MACH64)
-                        break;
-                    continue;
-
-                default:
-                    continue;
+            {
+                ProbeSuccess = TRUE;
+                pGDev = xf86AddDeviceToConfigure(ATI_DRIVER_NAME,
+                    pATI->PCIInfo, ATI_CHIPSET_ATI);
+                if (pGDev)
+                {
+                    /* Fill in additional information */
+                    pGDev->vendor = ATI_NAME;
+                    pGDev->chipset = (char *)ATIChipsetNames[ATI_CHIPSET_ATI];
+                    if (!pATI->PCIInfo)
+                        pGDev->busID = NULL;
+                }
             }
 
-            /*
-             * The ChipID and ChipRev specifications are compared next.  First,
-             * require these to be unspecified for anything other than Mach32
-             * or Mach64 adapters.  ChipRev is also required to be unspecified
-             * for Mach32's.  ChipID is optional for Mach32's, and both
-             * specifications are optional for Mach64's.  Lastly, allow both
-             * specifications to override their detected value in the case of
-             * Mach64 adapters whose ChipID is unrecognised.
-             */
-            if (pGDev->chipID >= 0)
+            xfree(pATI);
+        }
+    }
+    else
+    {
+        /*
+         * Assign detected devices to XF86Config Device sections.  This is done
+         * by comparing certain Device section specifications against the
+         * corresponding adapter information.  Begin with those specifications
+         * that are independent of the adapter's bus location.
+         */
+        for (i = 0, pATIGDev = ATIGDevs;  i < nATIGDev;  i++, pATIGDev++)
+        {
+            pGDev = pATIGDev->pGDev;
+
+            for (j = 0;  j < nATIPtr;  j++)
             {
-                if (pATI->ChipType != pGDev->chipID)
+                pATI = ATIPtrs[j];
+
+                /*
+                 * First check the Chipset specification.  The placement of
+                 * "break" and "continue" statements here is carefully chosen
+                 * to produce the intended behaviour for each Chipset value.
+                 */
+                switch (pATIGDev->Chipset)
                 {
-                    if ((pATI->Adapter != ATI_ADAPTER_MACH64) ||
-                        (pATI->Chip != ATI_CHIP_Mach64))
+                    case ATI_CHIPSET_ATI:
+
+#ifndef AVOID_CPIO
+
+                        if (pATI->Adapter == ATI_ADAPTER_VGA)
+                            continue;
+                        if (pATI->Adapter != ATI_ADAPTER_8514A)
+                            break;
+                        /* Fall through */
+
+                    case ATI_CHIPSET_ATIVGA:
+                        if (pATI->VGAAdapter == ATI_ADAPTER_VGA)
+                            continue;
+                        /* Fall through */
+
+                    case ATI_CHIPSET_IBMVGA:
+                        if (pATI->VGAAdapter == ATI_ADAPTER_NONE)
+                            continue;
+                        break;
+
+                    case ATI_CHIPSET_VGAWONDER:
+                        if (!pATI->CPIO_VGAWonder)
+                            continue;
+                        break;
+
+                    case ATI_CHIPSET_IBM8514:
+                        if (pATI->Adapter == ATI_ADAPTER_8514A)
+                            break;
+                        /* Fall through */
+
+                    case ATI_CHIPSET_MACH8:
+                        if (pATI->Adapter == ATI_ADAPTER_MACH8)
+                            break;
+                        /* Fall through */
+
+                    case ATI_CHIPSET_MACH32:
+                        if (pATI->Adapter == ATI_ADAPTER_MACH32)
+                            break;
                         continue;
 
-                    Chip = ATIChipID(pGDev->chipID, 0);
-                    if ((Chip <= ATI_CHIP_264GTB) || (Chip == ATI_CHIP_Mach64))
+#endif /* AVOID_CPIO */
+
+                    case ATI_CHIPSET_MACH64:
+                        if (pATI->Adapter == ATI_ADAPTER_MACH64)
+                            break;
+                        continue;
+
+                    default:
                         continue;
                 }
-                if ((pGDev->chipRev >= 0) && (pATI->ChipRev != pGDev->chipRev))
+
+                /*
+                 * The ChipID and ChipRev specifications are compared next.
+                 * First, require these to be unspecified for anything other
+                 * than Mach32 or Mach64 adapters.  ChipRev is also required to
+                 * be unspecified for Mach32's.  ChipID is optional for
+                 * Mach32's, and both specifications are optional for Mach64's.
+                 * Lastly, allow both specifications to override their detected
+                 * value in the case of Mach64 adapters whose ChipID is
+                 * unrecognised.
+                 */
+                if (pGDev->chipID >= 0)
                 {
-                    if (pATI->Adapter != ATI_ADAPTER_MACH64)
-                        continue;
-
-                    if (pATI->Chip != ATI_CHIP_Mach64)
+                    if (pATI->ChipType != pGDev->chipID)
                     {
-                        if (pATI->ChipRev == pATI->ChipRevision)
+                        if ((pATI->Adapter != ATI_ADAPTER_MACH64) ||
+                            (pATI->Chip != ATI_CHIP_Mach64))
                             continue;
 
-                        /*
-                         * There are two foundry codes for UMC.  Some adapters
-                         * will advertise one in CONFIG_CHIP_ID and the other
-                         * in PCI configuration space.  For matching purposes,
-                         * make both codes compare equal.
-                         */
-#                       define UMC_IGNORE (ATI_FOUNDRY_UMC ^ ATI_FOUNDRY_UMCA)
-#                       define UMC_NOCARE \
-                            GetBits(SetBits(UMC_IGNORE, CFG_CHIP_FOUNDRY), \
-                                CFG_CHIP_REV)
-
-                        if ((pATI->ChipRev ^ pGDev->chipRev) & ~UMC_NOCARE)
-                            continue;
-
-                        if ((pATI->ChipFoundry != ATI_FOUNDRY_UMC) &&
-                            (pATI->ChipFoundry != ATI_FOUNDRY_UMCA))
-                            continue;
-
-                        k = GetBits(pGDev->chipRev,
-                            GetBits(CFG_CHIP_FOUNDRY, CFG_CHIP_REV));
-                        if ((k != ATI_FOUNDRY_UMC) && (k != ATI_FOUNDRY_UMCA))
+                        Chip = ATIChipID(pGDev->chipID, 0);
+                        if ((Chip <= ATI_CHIP_264GTB) ||
+                            (Chip == ATI_CHIP_Mach64))
                             continue;
                     }
+                    if ((pGDev->chipRev >= 0) &&
+                        (pATI->ChipRev != pGDev->chipRev))
+                    {
+                        if (pATI->Adapter != ATI_ADAPTER_MACH64)
+                            continue;
+
+                        if (pATI->Chip != ATI_CHIP_Mach64)
+                        {
+                            if (pATI->ChipRev == pATI->ChipRevision)
+                                continue;
+
+                            /*
+                             * There are two foundry codes for UMC.  Some
+                             * adapters will advertise one in CONFIG_CHIP_ID
+                             * and the other in PCI configuration space.  For
+                             * matching purposes, make both codes compare
+                             * equal.
+                             */
+#                           define UMC_IGNORE \
+                                (ATI_FOUNDRY_UMC ^ ATI_FOUNDRY_UMCA)
+#                           define UMC_NOCARE \
+                                GetBits(SetBits(UMC_IGNORE, CFG_CHIP_FOUNDRY), \
+                                    CFG_CHIP_REV)
+
+                            if ((pATI->ChipRev ^ pGDev->chipRev) & ~UMC_NOCARE)
+                                continue;
+
+                            if ((pATI->ChipFoundry != ATI_FOUNDRY_UMC) &&
+                                (pATI->ChipFoundry != ATI_FOUNDRY_UMCA))
+                                continue;
+
+                            k = GetBits(pGDev->chipRev,
+                                GetBits(CFG_CHIP_FOUNDRY, CFG_CHIP_REV));
+                            if ((k != ATI_FOUNDRY_UMC) &&
+                                (k != ATI_FOUNDRY_UMCA))
+                                continue;
+                        }
+                    }
                 }
-            }
 
-            /*
-             * IOBase is next.  This is the first specification that is
-             * potentially dependent on bus location.  It is only allowed for
-             * Mach64 adapters, and is optional.
-             */
-            if (pGDev->IOBase && (pATI->CPIOBase != pGDev->IOBase))
-                continue;
+                /*
+                 * IOBase is next.  This is the first specification that is
+                 * potentially dependent on bus location.  It is only allowed
+                 * for Mach64 adapters, and is optional.
+                 */
+                if (pGDev->IOBase && (pATI->CPIOBase != pGDev->IOBase))
+                    continue;
 
-            /*
-             * Compare BusID's.  This specification is only allowed for PCI
-             * Mach32's or Mach64's and is optional.
-             */
-            if (pGDev->busID && pGDev->busID[0])
-            {
-                pVideo = pATI->PCIInfo;
+                /*
+                 * Compare BusID's.  This specification is only allowed for PCI
+                 * Mach32's or Mach64's and is optional.
+                 */
+                if (pGDev->busID && pGDev->busID[0])
+                {
+                    pVideo = pATI->PCIInfo;
 
 #ifndef AVOID_CPIO
 
-                if (!pVideo)
-                    continue;
+                    if (!pVideo)
+                        continue;
 
 #endif /* AVOID_CPIO */
 
-                if (!xf86ComparePciBusString(pGDev->busID,
-                        pVideo->bus, pVideo->device, pVideo->func))
-                    continue;
-            }
+                    if (!xf86ComparePciBusString(pGDev->busID,
+                            pVideo->bus, pVideo->device, pVideo->func))
+                        continue;
+                }
 
-            /*
-             * Ensure no two adapters are assigned to the same XF86Config
-             * Device section.
-             */
-            if (pATIGDev->iATIPtr)
-            {
-                if (pATIGDev->iATIPtr < 0)
-                    break;
+                /*
+                 * Ensure no two adapters are assigned to the same XF86Config
+                 * Device section.
+                 */
+                if (pATIGDev->iATIPtr)
+                {
+                    if (pATIGDev->iATIPtr < 0)
+                        break;
 
-                xf86Msg(X_ERROR,
+                    xf86Msg(X_ERROR,
                         ATI_NAME ":  XF86Config Device section \"%s\" may not"
                         " be assigned to more than one adapter.\n",
                         pGDev->identifier);
-                pATIGDev->iATIPtr = -1;
-                break;
+                    pATIGDev->iATIPtr = -1;
+                    break;
+                }
+
+                /* Assign adapter */
+                pATIGDev->iATIPtr = j + 1;
+
+                /*
+                 * For compatibility with previous releases, assign the first
+                 * applicable adapter if there is only one Device section.
+                 */
+                if (nATIGDev == 1)
+                    break;
             }
-
-            /* Assign adapter */
-            pATIGDev->iATIPtr = j + 1;
-
-            /*
-             * For compatibility with previous releases, assign the first
-             * applicable adapter if there is only one Device section.
-             */
-            if (nATIGDev == 1)
-                break;
         }
-    }
 
-    /*
-     * Ensure no two XF86Config Device sections are assigned to the same
-     * adapter.  Then, generate screens for any that are left.
-     */
-    for (i = 0, pATIGDev = ATIGDevs;  i < nATIGDev;  i++, pATIGDev++)
-    {
-        pGDev = pATIGDev->pGDev;
-
-        j = pATIGDev->iATIPtr;
-        if (j <= 0)
-            continue;
-
-        for (k = i;  ++k < nATIGDev;  )
+        /*
+         * Ensure no two XF86Config Device sections are assigned to the same
+         * adapter.  Then, generate screens for any that are left.
+         */
+        for (i = 0, pATIGDev = ATIGDevs;  i < nATIGDev;  i++, pATIGDev++)
         {
-            if (j == ATIGDevs[k].iATIPtr)
+            pGDev = pATIGDev->pGDev;
+
+            j = pATIGDev->iATIPtr;
+            if (j <= 0)
+                continue;
+
+            for (k = i;  ++k < nATIGDev;  )
             {
-                xf86Msg(X_ERROR,
+                if (j == ATIGDevs[k].iATIPtr)
+                {
+                    xf86Msg(X_ERROR,
                         ATI_NAME ":  XF86Config Device sections \"%s\" and"
                         " \"%s\" may not be assigned to the same adapter.\n",
                         pGDev->identifier, ATIGDevs[k].pGDev->identifier);
-                pATIGDev->iATIPtr = ATIGDevs[k].iATIPtr = -1;
+                    pATIGDev->iATIPtr = ATIGDevs[k].iATIPtr = -1;
+                }
             }
+
+            j = ATIGDevs[i].iATIPtr;
+            if (j <= 0)
+                continue;
+
+            pATI = ATIPtrs[j - 1];
+
+            xf86MsgVerb(X_INFO, 3,
+                ATI_NAME ":  %s assigned to %sactive \"Device\" section"
+                " \"%s\".\n",
+                Identifier, pGDev->active ? "" : "in", pGDev->identifier);
+
+            /*
+             * Attach adapter to XF86Config Device section and register its
+             * resources.
+             */
+            if (ATIClaimBusSlot(pDriver, pATIGDev->Chipset,
+                                pGDev, pGDev->active, pATI) < 0)
+            {
+                xf86Msg(X_ERROR,
+                    ATI_NAME ":  Could not claim bus slot for %s.\n",
+                    Identifier);
+                continue;
+            }
+
+            if (!pGDev->active)
+                continue;
+
+            /* Allocate screen */
+            pScreenInfo = xf86AllocateScreen(pDriver, 0);
+
+#ifdef XFree86LOADER
+
+            if (!xf86LoadSubModule(pScreenInfo, "atimisc"))
+            {
+                xf86Msg(X_ERROR,
+                    ATI_NAME ":  Failed to load \"atimisc\" module.\n");
+                xf86DeleteScreen(pScreenInfo->scrnIndex, 0);
+                continue;
+            }
+
+            xf86LoaderReqSymLists(ATISymbols, NULL);
+
+            /* Workaround for possible loader bug */
+#           define ATIPreInit     \
+                (xf86PreInitProc*)    LoaderSymbol("ATIPreInit")
+#           define ATIScreenInit  \
+                (xf86ScreenInitProc*) LoaderSymbol("ATIScreenInit")
+#           define ATISwitchMode  \
+                (xf86SwitchModeProc*) LoaderSymbol("ATISwitchMode")
+#           define ATIAdjustFrame \
+                (xf86AdjustFrameProc*)LoaderSymbol("ATIAdjustFrame")
+#           define ATIEnterVT     \
+                (xf86EnterVTProc*)    LoaderSymbol("ATIEnterVT")
+#           define ATILeaveVT     \
+                (xf86LeaveVTProc*)    LoaderSymbol("ATILeaveVT")
+#           define ATIFreeScreen  \
+                (xf86FreeScreenProc*) LoaderSymbol("ATIFreeScreen")
+#           define ATIValidMode   \
+                (xf86ValidModeProc*)  LoaderSymbol("ATIValidMode")
+
+#endif
+
+            /* Attach device to screen */
+            xf86AddEntityToScreen(pScreenInfo, pATI->iEntity);
+
+            ATIPtrs[j - 1] = NULL;
+
+            /* Fill in probe data */
+            pScreenInfo->driverVersion = ATI_VERSION_CURRENT;
+            pScreenInfo->driverName    = ATI_DRIVER_NAME;
+            pScreenInfo->name          = ATI_NAME;
+            pScreenInfo->Probe         = ATIProbe;
+            pScreenInfo->PreInit       = ATIPreInit;
+            pScreenInfo->ScreenInit    = ATIScreenInit;
+            pScreenInfo->SwitchMode    = ATISwitchMode;
+            pScreenInfo->AdjustFrame   = ATIAdjustFrame;
+            pScreenInfo->EnterVT       = ATIEnterVT;
+            pScreenInfo->LeaveVT       = ATILeaveVT;
+            pScreenInfo->FreeScreen    = ATIFreeScreen;
+            pScreenInfo->ValidMode     = ATIValidMode;
+
+            pScreenInfo->driverPrivate = pATI;
+
+            pATI->Chipset = pATIGDev->Chipset;
+
+            ProbeSuccess = TRUE;
         }
 
-        j = ATIGDevs[i].iATIPtr;
-        if (j <= 0)
-            continue;
-
-        pATI = ATIPtrs[j - 1];
-
-        /*
-         * Attach adapter to XF86Config Device section and register its
-         * resources.
-         */
-        if (ATIClaimBusSlot(pDriver, pATIGDev->Chipset,
-                            pGDev, pGDev->active, pATI) < 0)
-            continue;
-
-        if (!pGDev->active)
-            continue;
-
-        /* Allocate screen */
-        pScreenInfo = xf86AllocateScreen(pDriver, 0);
-
-        /* Attach device to screen */
-        xf86AddEntityToScreen(pScreenInfo, pATI->iEntity);
-
-        ATIPtrs[j - 1] = NULL;
-
-        /* Fill in probe data */
-        pScreenInfo->driverVersion = ATI_VERSION_CURRENT;
-        pScreenInfo->driverName    = ATI_DRIVER_NAME;
-        pScreenInfo->name          = ATI_NAME;
-        pScreenInfo->Probe         = ATIProbe;
-        pScreenInfo->PreInit       = ATIPreInit;
-        pScreenInfo->ScreenInit    = ATIScreenInit;
-        pScreenInfo->SwitchMode    = ATISwitchMode;
-        pScreenInfo->AdjustFrame   = ATIAdjustFrame;
-        pScreenInfo->EnterVT       = ATIEnterVT;
-        pScreenInfo->LeaveVT       = ATILeaveVT;
-        pScreenInfo->FreeScreen    = ATIFreeScreen;
-        pScreenInfo->ValidMode     = ATIValidMode;
-
-        pScreenInfo->driverPrivate = pATI;
-
-        pATI->Chipset = pATIGDev->Chipset;
-
-        nAdapter++;
-    }
-
-    /* Deal with unassigned adapters */
-    for (i = 0;  i < nATIPtr;  i++)
-    {
-        if (!(pATI = ATIPtrs[i]))
-            continue;
+        /* Deal with unassigned adapters */
+        for (i = 0;  i < nATIPtr;  i++)
+        {
+            if (!(pATI = ATIPtrs[i]))
+                continue;
 
 #ifndef AVOID_CPIO
 
-        if (pATI->Adapter > ATI_ADAPTER_VGA)
+            if (pATI->Adapter > ATI_ADAPTER_VGA)
 
 #endif /* AVOID_CPIO */
 
-        {
-            if (pATI->iEntity < 0)
-                (void)ATIClaimBusSlot(pDriver, 0, NULL, FALSE, pATI);
+            {
+                if (pATI->iEntity < 0)
+                    (void)ATIClaimBusSlot(pDriver, 0, NULL, FALSE, pATI);
+            }
+
+            xfree(pATI);
         }
 
-        xfree(pATI);
+        xfree(ATIGDevs);
     }
-    xfree(ATIPtrs);
-    xfree(ATIGDevs);
 
-    return (nAdapter != 0);
+    xfree(ATIPtrs);
+
+    /* Call Rage 128 driver probe */
+    if (DoRage128 && R128Probe(pDriver, flags))
+        ProbeSuccess = TRUE;
+
+    /* Call Radeon driver probe */
+    if (DoRadeon && RADEONProbe(pDriver, flags))
+        ProbeSuccess = TRUE;
+
+    return ProbeSuccess;
 }

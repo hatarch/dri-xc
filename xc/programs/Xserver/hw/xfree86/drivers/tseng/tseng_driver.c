@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.71 2000/08/09 02:19:45 tsi Exp $ 
+ * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.79 2000/12/14 16:33:10 eich Exp $ 
  *
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -43,17 +43,11 @@
 /* All drivers implementing backing store need this */
 #include "mibstore.h"
 
-/*
- * If using cfb, cfb.h is required.  Select the others for the bpp values
- * the driver supports.
- */
-#define PSZ 8			       /* needed for cfb.h */
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
-#include "cfb24_32.h"
+#include "fb.h"
+#ifdef RENDER
+#include "picturestr.h"
+#endif
+
 #include "xf86RAC.h"
 #include "xf86Resources.h"
 #include "xf86int10.h"
@@ -81,9 +75,6 @@ static Bool TsengSaveScreen(ScreenPtr pScreen, int mode);
 /* Required if the driver supports mode switching */
 static Bool TsengSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 
-/* Required if the driver supports moving the viewport */
-static void TsengAdjustFrame(int scrnIndex, int x, int y, int flags);
-
 /* Optional functions */
 static void TsengFreeScreen(int scrnIndex, int flags);
 static ModeStatus TsengValidMode(int scrnIndex, DisplayModePtr mode,
@@ -97,7 +88,6 @@ static Bool TsengMapMem(ScrnInfoPtr pScrn);
 static Bool TsengUnmapMem(ScrnInfoPtr pScrn);
 static void TsengSave(ScrnInfoPtr pScrn);
 static void TsengRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TsengRegPtr tsengReg, int flags);
-static Bool TsengModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static void TsengUnlock(void);
 static void TsengLock(void);
 
@@ -226,6 +216,53 @@ static OptionInfoRec TsengOptions[] =
 	{0}, FALSE}
 };
 
+static const char *int10Symbols[] = {
+    "xf86InitInt10",
+    "xf86FreeInt10",
+    NULL
+};
+
+static const char *vgaHWSymbols[] = {
+  "vgaHWMapMem",
+  "vgaHWUnmapMem",
+  "vgaHWGetHWRec",
+  "vgaHWGetIOBase",
+  "vgaHWHandleColormaps",
+  "vgaHWUnlock",
+  "vgaHWLock",
+  "vgaHWSaveScreen",
+  "vgaHWInit",
+  "vgaHWSave", 
+  "vgaHWRestore",
+  "vgaHWBlankScreen",
+  "vgaHWSeqReset",
+  "vgaHWProtect",
+  NULL
+};
+
+static const char* fbSymbols[] = {
+  "xf1bppScreenInit",
+  "xf4bppScreenInit",
+  "fbScreenInit",
+  "fbScreenInit", 
+  "fbPictureInit",
+  NULL
+};
+
+static const char *ramdacSymbols[] = {
+    "xf86InitCursor",
+    "xf86CreateCursorInfoRec",
+    "xf86DestroyCursorInfoRec",
+    NULL
+};
+
+static const char *xaaSymbols[] = {
+    "XAADestroyInfoRec",
+    "XAACreateInfoRec",
+    "XAAInit",
+    NULL
+};
+
 #ifdef XFree86LOADER
 
 static MODULESETUPPROTO(tsengSetup);
@@ -264,6 +301,12 @@ tsengSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 * Modules that this driver always requires can be loaded here
 	 * by calling LoadSubModule().
 	 */
+	/*
+	 * Tell the loader about symbols from other modules that this module
+	 * might refer to.
+	 */
+	LoaderRefSymLists(vgaHWSymbols, fbSymbols, xaaSymbols,
+			  ramdacSymbols,  NULL);
 
 	/*
 	 * The return value must be non-NULL on success even though there
@@ -464,7 +507,7 @@ static Bool
 TsengProbe(DriverPtr drv, int flags)
 {
     int i;
-    GDevPtr *devSections = NULL;
+    GDevPtr *devSections;
     int numDevSections;
     int numUsed;
     int *usedChips = NULL;
@@ -525,8 +568,8 @@ TsengProbe(DriverPtr drv, int flags)
 		    TsengAssignFPtr(pScrn);
 		    foundScreen = TRUE;
 		}
-		xfree(usedChips);
 	    }
+	    xfree(usedChips);
 	}
     }
     
@@ -548,8 +591,7 @@ TsengProbe(DriverPtr drv, int flags)
 	}
 	xfree(usedChips);
     }
-    if (devSections)
-	xfree(devSections);
+    xfree(devSections);
     return foundScreen;
 }
 
@@ -1220,11 +1262,13 @@ TsengProcessOptions(ScrnInfoPtr pScrn)
 		"Hardware Cursor not supported on this chipset\n");
 	pTseng->HWCursor = FALSE;
     }
+
     xf86DrvMsg(pScrn->scrnIndex, from, "Using %s cursor\n",
 	pTseng->HWCursor ? "HW" : "SW");
 
     if (pScrn->bitsPerPixel >= 8) {
-	pTseng->UseAccel = TRUE;
+        if (pTseng->ChipType != TYPE_ET4000)
+	    pTseng->UseAccel = TRUE;
 	if (xf86ReturnOptValBool(TsengOptions, OPTION_NOACCEL, FALSE)) {
 	    pTseng->UseAccel = FALSE;
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Acceleration disabled\n");
@@ -1459,7 +1503,6 @@ TsengPreInit(ScrnInfoPtr pScrn, int flags)
     TsengPtr pTseng;
     MessageType from;
     int i;
-    char *mod = NULL;
 
     if (flags & PROBE_DETECT) return FALSE;
 
@@ -1496,6 +1539,7 @@ TsengPreInit(ScrnInfoPtr pScrn, int flags)
 #if 1
     if (xf86LoadSubModule(pScrn, "int10")) {
  	xf86Int10InfoPtr pInt;
+	xf86LoaderReqSymLists(int10Symbols, NULL);
 #if 1
 	xf86DrvMsg(pScrn->scrnIndex,X_INFO,"initializing int10\n");
 	pInt = xf86InitInt10(pTseng->pEnt->index);
@@ -1506,7 +1550,7 @@ TsengPreInit(ScrnInfoPtr pScrn, int flags)
     
     if (!xf86LoadSubModule(pScrn, "vgahw"))
 	return FALSE;
-
+    xf86LoaderReqSymLists(vgaHWSymbols, NULL);
     /*
      * Allocate a vgaHWRec
      */
@@ -1657,17 +1701,8 @@ TsengPreInit(ScrnInfoPtr pScrn, int flags)
 	}
     }
     /* Set the default visual. */
-    if (!xf86SetDefaultVisual(pScrn, -1)) {
+    if (!xf86SetDefaultVisual(pScrn, -1)) 
 	return FALSE;
-    } else {
-	/* Tseng doesn't support DirectColor at > 8bpp */
-	if (pScrn->depth > 8 && pScrn->defaultVisual != TrueColor) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Given default visual"
-		" (%s) is not supported at depth %d\n",
-		xf86GetVisualName(pScrn->defaultVisual), pScrn->depth);
-	    return FALSE;
-	}
-    }
 
     /* The gamma fields must be initialised when using the new cmap code */
     if (pScrn->depth > 1) {
@@ -1781,43 +1816,47 @@ TsengPreInit(ScrnInfoPtr pScrn, int flags)
     /* Load bpp-specific modules */
     switch (pScrn->bitsPerPixel) {
     case 1:
-	mod = "xf1bpp";
+	if (xf86LoadSubModule(pScrn, "xf1bpp") == NULL) {
+	  TsengFreeRec(pScrn);
+	  return FALSE;
+	}
+	xf86LoaderReqSymbols("xf1bppScreenInit", NULL);
 	break;
     case 4:
-	mod = "xf4bpp";
+	if (xf86LoadSubModule(pScrn, "xf4bpp") == NULL) {
+	  TsengFreeRec(pScrn);
+	  return FALSE;
+	}
+	xf86LoaderReqSymbols("xf4bppScreenInit", NULL);
 	break;
-    case 8:
-	mod = "cfb";
-	break;
-    case 16:
-	mod = "cfb16";
-	break;
-    case 24:
-	if (pix24bpp == 24)
-	    mod = "cfb24";
-	else
-	    mod = "xf24_32bpp";
-	break;
-    case 32:
-	mod = "cfb32";
-	break;
+    default:
+	if (xf86LoadSubModule(pScrn, "fb") == NULL) {
+	  TsengFreeRec(pScrn);
+	  return FALSE;
+	}
+	xf86LoaderReqSymbols("fbScreenInit", NULL);
+#ifdef RENDER
+	xf86LoaderReqSymbols("fbPictureInit", NULL);
+#endif
+       break;
     }
-    if (mod && xf86LoadSubModule(pScrn, mod) == NULL) {
-	TsengFreeRec(pScrn);
-	return FALSE;
-    }
+
     /* Load XAA if needed */
-    if (pTseng->UseAccel)
+    if (pTseng->UseAccel) {
 	if (!xf86LoadSubModule(pScrn, "xaa")) {
 	    TsengFreeRec(pScrn);
 	    return FALSE;
 	}
+	xf86LoaderReqSymLists(xaaSymbols, NULL);
+    }
     /* Load ramdac if needed */
-    if (pTseng->HWCursor)
+    if (pTseng->HWCursor) {
 	if (!xf86LoadSubModule(pScrn, "ramdac")) {
 	    TsengFreeRec(pScrn);
 	    return FALSE;
 	}
+	xf86LoaderReqSymLists(ramdacSymbols, NULL);
+    }
 /*    TsengLock(); */
 
     return TRUE;
@@ -1962,7 +2001,6 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     pScrn = xf86Screens[pScreen->myNum];
 
     pTseng = TsengPTR(pScrn);
-
     /* Map the Tseng memory areas */
     if (!TsengMapMem(pScrn))
 	return FALSE;
@@ -1980,18 +2018,6 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     /* XXX Fill the screen with black */
 
     /*
-     * The next step is to setup the screen's visuals, and initialise the
-     * framebuffer code.  In cases where the framebuffer's default
-     * choices for things like visual layouts and bits per RGB are OK,
-     * this may be as simple as calling the framebuffer's ScreenInit()
-     * function.  If not, the visuals will need to be setup before calling
-     * a fb ScreenInit() function and fixed up after.
-     *
-     * For most PC hardware at depths >= 8, the defaults that cfb uses
-     * are not appropriate.  In this driver, we fixup the visuals after.
-     */
-
-    /*
      * Reset visual list.
      */
     miClearVisualTypes();
@@ -2003,17 +2029,11 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
      * support TrueColor and not DirectColor.  To deal with this, call
      * miSetVisualTypes for each visual supported.
      */
+    if (!miSetVisualTypes(pScrn->depth, TrueColorMask, pScrn->rgbBits,
+			  pScrn->defaultVisual))
+      return FALSE;
 
-    if (pScrn->depth > 8) {
-	if (!miSetVisualTypes(pScrn->depth, TrueColorMask, pScrn->rgbBits,
-			      pScrn->defaultVisual))
-	    return FALSE;
-    } else {
-	if (!miSetVisualTypes(pScrn->depth,
-			      miGetDefaultVisualMask(pScrn->depth),
-			      pScrn->rgbBits, pScrn->defaultVisual))
-	    return FALSE;
-    }
+    miSetPixmapDepths ();
 
     /*
      * Call the framebuffer layer's ScreenInit function, and fill in other
@@ -2033,42 +2053,25 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			pScrn->xDpi, pScrn->yDpi,
 			pScrn->displayWidth);
 	break;
-    case 8:
-	ret = cfbScreenInit(pScreen, pTseng->FbBase, pScrn->virtualX,
-	    pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
-	    pScrn->displayWidth);
-	break;
-    case 16:
-	ret = cfb16ScreenInit(pScreen, pTseng->FbBase, pScrn->virtualX,
-	    pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
-	    pScrn->displayWidth);
-	break;
-    case 24:
-	if (pix24bpp == 24)
-	    ret = cfb24ScreenInit(pScreen, pTseng->FbBase, pScrn->virtualX,
-				  pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
-				  pScrn->displayWidth);
-	else
-	    ret = cfb24_32ScreenInit(pScreen, pTseng->FbBase, pScrn->virtualX,
-				     pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
-				     pScrn->displayWidth);
-	break;
-    case 32:
-	ret = cfb32ScreenInit(pScreen, pTseng->FbBase, pScrn->virtualX,
-	    pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
-	    pScrn->displayWidth);
-	break;
     default:
-	xf86DrvMsg(scrnIndex, X_ERROR,
-	    "Internal error: invalid bpp (%d) in TsengScrnInit\n",
-	    pScrn->bitsPerPixel);
-	ret = FALSE;
+        ret  = fbScreenInit(pScreen, pTseng->FbBase,
+			pScrn->virtualX, pScrn->virtualY,
+			pScrn->xDpi, pScrn->yDpi,
+			pScrn->displayWidth, pScrn->bitsPerPixel);
+#ifdef RENDER
+	if (ret)
+	  fbPictureInit(pScreen, 0, 0);
+#endif
 	break;
     }
+
     if (!ret)
 	return FALSE;
 
     xf86SetBlackWhitePixels(pScreen);
+
+    if (pScrn->depth >= 8)
+        TsengDGAInit(pScreen);
 
     if (pScrn->bitsPerPixel > 8) {
 	/* Fixup RGB ordering */
@@ -2116,13 +2119,14 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
      */
     TsengSetupAccelMemory(scrnIndex, pScreen);
     if (pTseng->UseAccel) {
-	tseng_init_acl(pScreen);	/* set up accelerator */
+	tseng_init_acl(pScrn);	/* set up accelerator */
 	if (!TsengXAAInit(pScreen)) {	/* set up XAA interface */
 	    return FALSE;
 	}
     }
 
     miInitializeBackingStore(pScreen);
+    xf86SetSilkenMouse(pScreen);
     /* Initialise cursor functions */
     miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
@@ -2137,7 +2141,7 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (!miCreateDefColormap(pScreen))
 	return FALSE;
 
-    if (pScrn->depth == 4 || pScrn->depth == 8) { /* cfb and xf4bpp */
+    if (pScrn->depth == 4 || pScrn->depth == 8) { /* fb and xf4bpp */
 	vgaHWHandleColormaps(pScreen);
     }
     pScrn->racIoFlags = RAC_FB | RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
@@ -2172,13 +2176,19 @@ static Bool
 TsengEnterVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+    TsengPtr pTseng = TsengPTR(pScrn);
 
     PDEBUG("	TsengEnterVT\n");
 
     vgaHWUnlock(VGAHWPTR(pScrn));
     TsengUnlock();
 
-    return TsengModeInit(pScrn, pScrn->currentMode);
+    if (!TsengModeInit(pScrn, pScrn->currentMode))
+        return FALSE;
+    if (pTseng->UseAccel) {
+	tseng_init_acl(pScrn);	/* set up accelerator */
+    }
+    return TRUE;
 }
 
 static void
@@ -2300,7 +2310,7 @@ TsengMapMem(ScrnInfoPtr pScrn)
 	    return FALSE;
 	}
 	if (pTseng->UseAccel) {
-	  pTseng->MMioBase = (memType)xf86MapPciMem(pScrn->scrnIndex, 
+	  pTseng->MMioBase = xf86MapPciMem(pScrn->scrnIndex, 
 					   VIDMEM_MMIO,
 					   pTseng->PciTag,
 					   (unsigned long)pTseng->LinFbAddress,
@@ -2314,9 +2324,9 @@ TsengMapMem(ScrnInfoPtr pScrn)
 	}
     } else {
         vgaHWPtr hwp = VGAHWPTR(pScrn);
+	pTseng->FbBase = hwp->Base;
 	if (pTseng->UseAccel) {
-	    pTseng->FbBase = hwp->Base;
-	    pTseng->MMioBase = (memType)xf86MapPciMem(pScrn->scrnIndex, 
+	    pTseng->MMioBase = xf86MapPciMem(pScrn->scrnIndex, 
 					     VIDMEM_MMIO,
 					     pTseng->PciTag,
 					     (unsigned long)hwp->MapPhys,
@@ -2362,7 +2372,7 @@ TsengFreeScreen(int scrnIndex, int flags)
     TsengFreeRec(xf86Screens[scrnIndex]);
 }
 
-static Bool
+Bool
 TsengModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 {
     vgaHWPtr hwp;
@@ -2706,7 +2716,7 @@ TsengSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 /*
  * adjust the current video frame (viewport) to display the mousecursor.
  */
-static void
+void
 TsengAdjustFrame(int scrnIndex, int x, int y, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];

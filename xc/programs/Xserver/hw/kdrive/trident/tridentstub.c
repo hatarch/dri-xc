@@ -22,9 +22,11 @@
  *
  * Author:  Keith Packard, SuSE, Inc.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/trident/tridentstub.c,v 1.3 2000/02/23 20:30:11 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/trident/tridentstub.c,v 1.5 2000/11/29 08:42:25 keithp Exp $ */
 
 #include "trident.h"
+
+extern int  trident_clk, trident_mclk;
 
 void
 InitCard (char *name)
@@ -50,5 +52,28 @@ InitInput (int argc, char **argv)
 int
 ddxProcessArgument (int argc, char **argv, int i)
 {
-    return KdProcessArgument (argc, argv, i);
+    int	ret;
+    
+    if (!strcmp (argv[i], "-clk")) 
+    {
+	if (i+1 < argc)
+	    trident_clk = atoi (argv[i+1]);
+	else
+	    UseMsg ();
+	return 2;
+    }
+    if (!strcmp (argv[i], "-mclk")) 
+    {
+	if (i+1 < argc)
+	    trident_mclk = atoi (argv[i+1]);
+	else
+	    UseMsg ();
+	return 2;
+    }
+	
+#ifdef VESA
+    if (!(ret = vesaProcessArgument (argc, argv, i)))
+#endif
+	ret = KdProcessArgument(argc, argv, i);
+    return ret;
 }

@@ -22,7 +22,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86_ansic.h,v 3.40 2000/06/17 00:03:26 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86_ansic.h,v 3.44 2000/12/06 20:39:53 dawes Exp $ */
 
 #ifndef _XF86_ANSIC_H
 #define _XF86_ANSIC_H
@@ -62,7 +62,11 @@
 #endif 
 
 #ifndef NULL
+#if (defined(SVR4) || defined(SYSV)) && !defined(__GNUC__)
 #define NULL 0
+#else
+#define NULL ((void *)0)
+#endif
 #endif
 #ifndef EOF
 #define EOF (-1)
@@ -129,6 +133,9 @@
 #define MAXLONG LONG_MAX
 #endif
 
+#endif /* XFree86LOADER || NEED_XF86_TYPES */
+
+#if defined(XFree86LOADER) || defined(NEED_XF86_PROTOTYPES)
 /*
  * ANSI C compilers only.
  */
@@ -297,8 +304,10 @@ extern int xf86shmget(xf86key_t key, int size, int xf86shmflg);
 extern char * xf86shmat(int id, char *addr, int xf86shmflg);
 extern int xf86shmdt(char *addr);
 extern int xf86shmctl(int id, int xf86cmd, pointer *buf);
+extern int xf86setjmp(xf86jmp_buf env);
+extern void xf86longjmp(xf86jmp_buf env, int val);
 
-#else /* XFree86LOADER || NEED_XF86_TYPES */
+#else /* XFree86LOADER || NEED_XF86_PROTOTYPES */
 #include <unistd.h>
 #include <stdio.h>
 #include <sys/ioctl.h>
@@ -309,7 +318,7 @@ extern int xf86shmctl(int id, int xf86cmd, pointer *buf);
 #include <sys/ipc.h>
 #include <sys/shm.h>
 #endif
-#endif /* XFree86LOADER NEED_XF86_TYPES */
+#endif /* XFree86LOADER || NEED_XF86_PROTOTYPES */
 
 /*
  * These things are always required by drivers (but not by libc_wrapper.c),

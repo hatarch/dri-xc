@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/kdrive.cf,v 1.4 2000/07/07 20:06:56 tsi Exp $
+XCOMM $XFree86: xc/config/cf/kdrive.cf,v 1.8 2000/12/08 22:09:39 keithp Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -28,9 +28,23 @@ XCOMM $XConsortium: $
 #ifndef XItsyServer
 #define XItsyServer	NO
 #endif
+#ifndef TinyXServer
+#define TinyXServer	NO
+#endif
+#ifndef XvesaServer
+#define XvesaServer	NO
+#endif
 
 #if XItsyServer
 #include <itsy.cf>
+#endif
+
+#if TinyXServer
+#include <TinyX.cf>
+#endif
+
+#if CrossCompiling
+#include <cross.def>
 #endif
 
 #define XprtServer	NO
@@ -42,6 +56,12 @@ XCOMM $XConsortium: $
 #endif
 #ifndef BuildPseudo8
 #define BuildPseudo8	NO
+#endif
+#ifndef BuildRender
+#define BuildRender	YES
+#endif
+#ifndef TouchScreen
+#define TouchScreen 	NO
 #endif
 
 /*
@@ -152,6 +172,12 @@ XCOMM $XConsortium: $
 FONTSERVERACCESS=-DNOFONTSERVERACCESS
 #endif
 
+#if TouchScreen
+#define TouchScreenDefines -DTOUCHSCREEN
+#else
+#define TouchScreenDefines /**/
+#endif
+
 #if BuildPseudo8
 #define Pseudo8Defines -DPSEUDO8
 #else
@@ -165,7 +191,7 @@ FONTSERVERACCESS=-DNOFONTSERVERACCESS
 XF86COMSRC=.
 
 #undef ServerExtraDefines
-#define ServerExtraDefines -DKDRIVESERVER -DGCCUSESGAS -DDDXOSINIT -DSMART_SCHEDULE $(FONTSERVERACCESS) Pseudo8Defines KdriveServerExtraDefines
+#define ServerExtraDefines -DKDRIVESERVER -DGCCUSESGAS -DDDXOSINIT -DSMART_SCHEDULE $(FONTSERVERACCESS) Pseudo8Defines TouchScreenDefines KdriveServerExtraDefines
 #undef ServerOSDefines
 #define ServerOSDefines -DDDXOSINIT
 

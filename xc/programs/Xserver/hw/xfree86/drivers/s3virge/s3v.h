@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v.h,v 1.22 2000/04/04 19:25:15 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v.h,v 1.26 2000/11/28 20:59:17 dawes Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -69,12 +69,21 @@ in this Software without prior written authorization from the XFree86 Project.
 #include "cfb32.h"
 #include "cfb24_32.h"
 
+/* fb support */
+
+#include "fb.h"
+
 /* Drivers using the XAA interface ... */
 #include "xaa.h"
+#include "xaalocal.h"
 #include "xf86cmap.h"
 #include "xf86i2c.h"
 
 #include "vbe.h"
+
+#include "xf86xv.h"
+#include "Xv.h"
+#include "fourcc.h"
 
 #ifndef _S3V_VGAHWMMIO_H
 #define _S3V_VGAHWMMIO_H
@@ -131,18 +140,37 @@ typedef struct {
    unsigned char CR40, CR41, CR42, CR43, CR45;
    unsigned char CR51, CR53, CR54, CR55, CR58, CR5D, CR5E;
    unsigned char CR63, CR65, CR66, CR67, CR68, CR69, CR6D; /* Video attrib. */
-   unsigned char CR85, CR86;
-   unsigned char CR90, CR91;
+   unsigned char CR7B, CR7D;
+   unsigned char CR85, CR86, CR87;
+   unsigned char CR90, CR91, CR92, CR93;
    unsigned char ColorStack[8]; /* S3 hw cursor color stack CR4A/CR4B */
    unsigned int  STREAMS[22];   /* Streams regs */
    unsigned int  MMPR0, MMPR1, MMPR2, MMPR3;   /* MIU regs */
 } S3VRegRec, *S3VRegPtr;
 
 
-    					/*************************/
-					/* S3VRec  		 */
-    					/*************************/
+/*********************************/
+/*   S3VPortPrivRec              */
+/*********************************/
+
 typedef struct {
+   unsigned char brightness;
+   unsigned char contrast;
+   FBAreaPtr	area;
+   RegionRec	clip;
+   CARD32	colorKey;
+   CARD32	videoStatus;
+   Time		offTime;
+   Time		freeTime;
+   int		lastPort;
+} S3VPortPrivRec, *S3VPortPrivPtr;
+
+
+/*************************/
+/* S3VRec  		 */
+/*************************/
+
+typedef struct tagS3VRec {
 	/* accel additions */
 	CARD32		AccelFlags;
 	CARD32		AccelCmd;
@@ -151,8 +179,14 @@ typedef struct {
 	CARD32		CommonCmd;
 	CARD32		FullPlaneMask;
 	GCPtr		CurrentGC;
+        /* fb support */
+        DrawablePtr CurrentDrawable;
 	/* end accel stuff */
-    /* ViRGE specifics -start- */   
+  /* ViRGE specifics -start- */   
+  /* Xv support */
+  XF86VideoAdaptorPtr adaptor;
+  S3VPortPrivPtr portPrivate;
+
   /* S3V console saved mode registers */
   S3VRegRec 		SavedReg;
   /* XServer video state mode registers */
@@ -215,9 +249,14 @@ typedef struct {
   /* Limit the number of errors	*/
   /* printed using a counter 	*/
   int			GEResetCnt;
+  /* Accel WaitFifo function */
+  void (*pWaitFifo)(struct tagS3VRec *, int);
+  /* Accel WaitCmd function */
+  void (*pWaitCmd)(struct tagS3VRec *);
+
   /*************************/
   /* ViRGE options -start- */
-  
+  /*************************/  
   /* Enable PCI burst mode for reads? */
   Bool 		pci_burst;
   /* Diasable PCI retries */
@@ -242,6 +281,7 @@ typedef struct {
   Bool		lcd_center;
   /* hardware cursor enabled */
   Bool		hwcursor;
+  Bool          UseFB;
   /* ViRGE options -end- */
   /***********************/
   /* ViRGE specifics -end- */
@@ -295,6 +335,9 @@ typedef struct {
 
 /******************* regs3v *******************************/
 
+/* cep kjb */
+#define VertDebug 1
+
 /* #ifndef MetroLink */ 
 #if !defined (MetroLink) && !defined (VertDebug)
 #define VerticalRetraceWait() do { \
@@ -316,17 +359,17 @@ typedef struct {
 	 ((inb(vgaIOBase + 0x0A) & 0x08) == 0x00) && _spin_me <= SPIN_LIMIT; \
 	 _spin_me++) ; \
 	if (_spin_me > SPIN_LIMIT) \
-	    ErrorF("s3v: warning: VerticalRetraceWait timed out.\n"); \
+	    ErrorF("s3v: warning: VerticalRetraceWait timed out(1:3).\n"); \
 	for (_spin_me = 0; \
 	 ((inb(vgaIOBase + 0x0A) & 0x08) == 0x08) && _spin_me <= SPIN_LIMIT; \
 	 _spin_me++) ; \
 	if (_spin_me > SPIN_LIMIT) \
-	    ErrorF("s3v: warning: VerticalRetraceWait timed out.\n"); \
+	    ErrorF("s3v: warning: VerticalRetraceWait timed out(2:3).\n"); \
 	for (_spin_me = 0; \
 	 ((inb(vgaIOBase + 0x0A) & 0x08) == 0x00) && _spin_me <= SPIN_LIMIT; \
 	 _spin_me++) ; \
 	if (_spin_me > SPIN_LIMIT) \
-	    ErrorF("s3v: warning: VerticalRetraceWait timed out.\n"); \
+	    ErrorF("s3v: warning: VerticalRetraceWait timed out(3:3).\n"); \
    } \
 } while (0)
 #endif
@@ -353,6 +396,10 @@ extern void S3VCommonCalcClock(long freq, int min_m, int min_n1, int max_n1,
 extern Bool S3VAccelInit(ScreenPtr pScreen);
 extern Bool S3VAccelInit32(ScreenPtr pScreen);
 void S3VAccelSync(ScrnInfoPtr);
+void S3VWaitFifoGX2(S3VPtr ps3v, int slots );
+void S3VWaitFifoMain(S3VPtr ps3v, int slots );
+void S3VWaitCmdGX2(S3VPtr ps3v);
+void S3VWaitDummy(S3VPtr ps3v);
 
 /* s3v_hwcurs.c */
 extern Bool S3VHWCursorInit(ScreenPtr pScreen);
@@ -371,6 +418,9 @@ void s3vRefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void s3vRefreshArea16(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void s3vRefreshArea24(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void s3vRefreshArea32(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+
+/* s3v_xv.c  X Video Extension support */
+void S3VInitVideo(ScreenPtr pScreen);
 
 
 #endif  /*_S3V_H*/

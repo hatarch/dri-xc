@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/int10/linux.c,v 1.14 2000/07/21 21:04:05 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/int10/linux.c,v 1.19 2000/12/06 15:35:31 eich Exp $ */
 /*
  * linux specific part of the int10 module
  * Copyright 1999 Egbert Eich
@@ -12,7 +12,11 @@
 #define _INT10_PRIVATE
 #include "xf86int10.h"
 #include "int10Defines.h"
+#ifdef __sparc__
+#define DEV_MEM "/dev/fb"
+#else
 #define DEV_MEM "/dev/mem"
+#endif
 #ifndef XFree86LOADER
 #include <sys/mman.h>
 #ifndef MAP_FAILED
@@ -53,6 +57,7 @@ xf86Int10InfoPtr
 xf86InitInt10(int entityIndex)
 {
     xf86Int10InfoPtr pInt = NULL;
+    CARD8 *bios_base;
     int screen;
     int fd;
     static void* vidMem = NULL;
@@ -61,9 +66,9 @@ xf86InitInt10(int entityIndex)
     int high_mem;
     char *base;
     char *base_high;
-    int pagesize;
+    int pagesize, cs;
     legacyVGARec vga;
-    
+
     screen = (xf86FindScreenForEntity(entityIndex))->scrnIndex;
     if (int10skip(xf86Screens[screen],entityIndex))
 	return NULL;
@@ -150,24 +155,28 @@ xf86InitInt10(int entityIndex)
 	goto error3;
     }
 
-#ifdef DEBUG
-    dprint(0,0x20);
-    dprint(0xa0000,0x20);
-    dprint(0xf0000,0x20);
-#endif
+    /*
+     * Read in everything between V_BIOS and SYS_BIOS as some system BIOSes
+     * have executable code there.  Note that xf86ReadBIOS() can only bring in
+     * 64K bytes at a time.
+     */
+    (void)memset((pointer)V_BIOS, 0, SYS_BIOS - V_BIOS);
+    for (cs = V_BIOS;  cs < SYS_BIOS;  cs += V_BIOS_SIZE)
+	if (xf86ReadBIOS(cs, 0, (pointer)cs, V_BIOS_SIZE) < V_BIOS_SIZE)
+	    xf86DrvMsg(screen, X_WARNING,
+		"Unable to retrieve all of segment 0x%06X.\n", cs);
     
     if (xf86IsEntityPrimary(entityIndex)) {
-	int size;
-	int cs = ((CARD16*)0)[(0x10<<1)+1];
-	CARD8 *bios_base = (unsigned char *)(cs << 4);
+	cs = ((CARD16*)0)[(0x10<<1)+1];
+	bios_base = (unsigned char *)(cs << 4);
 	
-	if (!int10_read_bios(screen,cs,bios_base)) {
+	if (!int10_check_bios(screen, cs, bios_base)) {
 	    cs = ((CARD16*)0)[(0x42<<1)+1];
 	    bios_base = (unsigned char *)(cs << 4);
-	    if (!int10_read_bios(screen,cs,bios_base)) {
+	    if (!int10_check_bios(screen, cs, bios_base)) {
 		cs = V_BIOS >> 4;
 		bios_base = (unsigned char *)(cs << 4);
-		if (!int10_read_bios(screen,cs,bios_base)) {
+		if (!int10_check_bios(screen, cs, bios_base)) {
 		    xf86DrvMsg(screen,X_ERROR,"No V_BIOS found\n");
 		    goto error3;
 		}
@@ -358,9 +367,19 @@ xf86Int10ExecSetup(xf86Int10InfoPtr pInt)
 static int
 do_vm86(xf86Int10InfoPtr pInt)
 {
-    int retval;
+    int retval, signo;
     
+    xf86InterceptSignals(&signo);
     retval = vm86_rep(VM86S);
+    xf86InterceptSignals(NULL);
+
+    if (signo >= 0) {
+	xf86DrvMsg(pInt->scrnIndex, X_ERROR, "vm86() syscall generated signal %d.\n", signo);
+	dump_registers(pInt);
+	dump_code(pInt);
+	stack_trace(pInt);
+	return 0;
+    }
     
     switch (VM86_TYPE(retval)) {
     case VM86_UNKNOWN:
@@ -368,8 +387,9 @@ do_vm86(xf86Int10InfoPtr pInt)
 	break;
     case VM86_STI:
 	xf86DrvMsg(pInt->scrnIndex,X_ERROR,"vm86_sti :-((\n");
-	stack_trace(pInt);
+	dump_registers(pInt);
 	dump_code(pInt);
+	stack_trace(pInt);
 	return 0;
     case VM86_INTx:
 	pInt->num = VM86_ARG(retval);
@@ -377,6 +397,8 @@ do_vm86(xf86Int10InfoPtr pInt)
 	    xf86DrvMsg(pInt->scrnIndex,
 		    X_ERROR,"Unknown vm86_int: 0x%X\n\n",VM86_ARG(retval));
 	    dump_registers(pInt);
+	    dump_code(pInt);
+	    stack_trace(pInt);
 	    return 0;
 	}
 	/* I'm not sure yet what to do if we can handle ints */
@@ -404,12 +426,12 @@ do_vm86(xf86Int10InfoPtr pInt)
 void
 xf86ExecX86int10(xf86Int10InfoPtr pInt)
 {
-    setup_int(pInt);
+    int sig = setup_int(pInt);
 
     if (int_handler(pInt))
 	while(do_vm86(pInt)) {};
 
-    finish_int(pInt);
+    finish_int(pInt,sig);
 }
 
 static int

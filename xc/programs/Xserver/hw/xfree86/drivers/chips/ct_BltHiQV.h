@@ -4,7 +4,7 @@
 
 
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_BltHiQV.h,v 1.8 1998/12/20 11:57:40 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_BltHiQV.h,v 1.10 2000/12/06 15:35:12 eich Exp $ */
 
 /* Definitions for the Chips and Technology BitBLT engine communication. */
 /* These are done using Memory Mapped IO, of the registers */
@@ -68,16 +68,23 @@
  * the BRxx registers.
  */
 #define ctBLTWAIT \
-                    {int timeout; \
+                     {int timeout; \
                      timeout = 0; \
 		     for (;;) { \
-                         if (!((cPtr->readXR(cPtr, 0x20)) & 0x1)) break; \
+                         if (cPtr->Chipset >= CHIPS_CT69000) { \
+                            if (!(MMIO_IN32(cPtr->MMIOBase,BR(0x4))&(1<<31)))\
+                                    break; \
+                         } else { \
+                            if (!(cPtr->readXR(cPtr,0x20) & 0x1)) break; \
+                         } \
                          timeout++; \
                          if (timeout == 100000) { \
 			    unsigned char tmp; \
+                            ErrorF("timeout\n"); \
 			    tmp = cPtr->readXR(cPtr, 0x20); \
 			    cPtr->writeXR(cPtr, 0x20, ((tmp & 0xFD) | 0x2)); \
-			    cPtr->writeXR(cPtr, 0x20, (tmp & 0xFD)); \
+                            xf86UDelay(10000); \
+                            cPtr->writeXR(cPtr, 0x20, (tmp & 0xFD)); \
 			    break; \
                          } \
 		      } \

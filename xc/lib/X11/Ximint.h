@@ -30,7 +30,7 @@ PERFORMANCE OF THIS SOFTWARE.
 			       makoto@sm.sony.co.jp
 
 ******************************************************************/
-/* $XFree86: xc/lib/X11/Ximint.h,v 3.5 2000/06/13 02:28:28 dawes Exp $ */
+/* $XFree86: xc/lib/X11/Ximint.h,v 3.8 2000/12/04 18:49:19 dawes Exp $ */
 
 #ifndef _XIMINT_H
 #define _XIMINT_H
@@ -61,12 +61,15 @@ typedef struct _Xic	*Xic;
  */
 
 typedef struct _XimCommonPrivateRec {
+    /* This struct is also inlined in XimLocalPrivateRec, XimProtoPrivateRec. */
     XlcConv		ctom_conv;
     XlcConv		ctow_conv;
+    XlcConv		ctoutf8_conv;
     XlcConv		cstomb_conv;
     XlcConv		cstowc_conv;
-    XlcCharSet		keyboard_charset;
-    unsigned long	locale_code;
+    XlcConv		cstoutf8_conv;
+    XlcConv		ucstoc_conv;
+    XlcConv		ucstoutf8_conv;
 } XimCommonPrivateRec;
 
 typedef union _XIMPrivateRec {
@@ -187,10 +190,24 @@ typedef struct _XimDefICValues {
  * Global symbols
  */
 
-unsigned long Const * _XimGetLocaleCode (
+XPointer _XimGetLocaleCode (
 #if NeedFunctionPrototypes
-    _Xconst char*	encoding_name,
-    XlcCharSet*		cset_ret
+    Const char	*encoding_name
+#endif
+);
+
+int _XimGetCharCode (
+#if NeedFunctionPrototypes
+    XPointer		conv,
+    KeySym		keysym,
+    unsigned char	*buf,
+    int			nbytes
+#endif
+);
+
+unsigned int KeySymToUcs4 (
+#if NeedFunctionPrototypes
+    KeySym		keysym
 #endif
 );
 
@@ -751,9 +768,9 @@ extern int	_Ximctstombs(
 #if NeedFunctionPrototypes
     XIM		 im,
     char	*from,
-    int		from_len,
+    int		 from_len,
     char	*to,
-    int		to_len,
+    int		 to_len,
     Status	*state
 #endif
 );
@@ -769,13 +786,24 @@ extern int	_Ximctstowcs(
 #endif
 );
 
+extern int	_Ximctstoutf8(
+#if NeedFunctionPrototypes
+    XIM		 im,
+    char	*from,
+    int		 from_len,
+    char	*to,
+    int		 to_len,
+    Status	*state
+#endif
+);
+
 extern int	_XimLcctstombs(
 #if NeedFunctionPrototypes
     XIM		 im,
     char	*from,
-    int		from_len,
+    int		 from_len,
     char	*to,
-    int		to_len,
+    int		 to_len,
     Status	*state
 #endif
 );
@@ -786,6 +814,17 @@ extern int	_XimLcctstowcs(
     char	*from,
     int		 from_len,
     wchar_t	*to,
+    int		 to_len,
+    Status	*state
+#endif
+);
+
+extern int	_XimLcctstoutf8(
+#if NeedFunctionPrototypes
+    XIM		 im,
+    char	*from,
+    int		 from_len,
+    char	*to,
     int		 to_len,
     Status	*state
 #endif
@@ -823,6 +862,17 @@ extern int	_XimProtoWcLookupString(
     XIC		 xic,
     XKeyEvent	*ev,
     wchar_t	*buffer,
+    int		 bytes,
+    KeySym	*keysym,
+    Status	*state
+#endif
+);
+
+extern int	_XimProtoUtf8LookupString(
+#if NeedFunctionPrototypes
+    XIC		 xic,
+    XKeyEvent	*ev,
+    char	*buffer,
     int		 bytes,
     KeySym	*keysym,
     Status	*state
@@ -889,6 +939,17 @@ extern int	_XimLookupWCText(
     Xic			 ic,
     XKeyEvent		*event,
     wchar_t		*buffer,
+    int			 nbytes,
+    KeySym		*keysym,
+    XComposeStatus	*status
+#endif
+);
+
+extern int	_XimLookupUTF8Text(
+#if NeedFunctionPrototypes
+    Xic			 ic,
+    XKeyEvent		*event,
+    char		*buffer,
     int			 nbytes,
     KeySym		*keysym,
     XComposeStatus	*status
@@ -1081,6 +1142,17 @@ extern int _XimLocalWcLookupString(
     XIC			 ic,
     XKeyEvent		*ev,
     wchar_t		*buffer,
+    int			 bytes,
+    KeySym		*keysym,
+    Status		*status
+#endif
+);
+
+extern int _XimLocalUtf8LookupString(
+#if NeedFunctionPrototypes
+    XIC			 ic,
+    XKeyEvent		*ev,
+    char		*buffer,
     int			 bytes,
     KeySym		*keysym,
     Status		*status

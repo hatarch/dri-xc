@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.41 2000/04/17 16:30:12 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.49 2000/12/13 16:52:01 tsi Exp $ */
 
 /*
  *
@@ -26,14 +26,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/types.h>
-#ifdef UseMMAP
+#if defined(UseMMAP) || (defined(linux) && defined(__ia64__))
 #include <sys/mman.h>
 #endif
 #include <unistd.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <string.h>
-#if defined(linux) && (defined(__alpha__) || defined(__powerpc__))
+#if defined(linux) && \
+    (defined(__alpha__) || defined(__powerpc__) || defined(__ia64__))
 #include <malloc.h>
 #endif
 #include <stdarg.h>
@@ -47,6 +48,9 @@
 #include "loaderProcs.h"
 #include "xf86.h"
 #include "xf86Priv.h"
+
+#define NO_COMPILER_H_EXTRAS
+#include "compiler.h"
 
 extern LOOKUP miLookupTab[];
 extern LOOKUP xfree86LookupTab[];
@@ -84,11 +88,75 @@ static char freeHandles[MAX_HANDLE] ;
 static int refCount[MAX_HANDLE] ;
 #endif
 
-#ifdef __sparc__
-extern LOOKUP SparcLookupTab[];
+#if defined(__sparc__) && defined(__GNUC__)
+# define SYMFUNCDOT(func) { "." #func, (funcptr)&__sparc_dot_ ## func },
+# define SYMFUNCDOT89(func) { "." #func, (funcptr)&func ## _sparcv89 },
+# define DEFFUNCDOT(func) 					\
+extern void __sparc_dot_ ## func (void) __asm__ ("." #func);	\
+extern void func ## _sparcv89 (void);
+DEFFUNCDOT(rem)
+DEFFUNCDOT(urem)
+DEFFUNCDOT(mul)
+DEFFUNCDOT(umul)
+DEFFUNCDOT(div)
+DEFFUNCDOT(udiv)
+static LOOKUP SparcV89LookupTab[] = {
+   SYMFUNCDOT89(rem)
+   SYMFUNCDOT89(urem)
+   SYMFUNCDOT89(mul)
+   SYMFUNCDOT89(umul)
+   SYMFUNCDOT89(div)
+   SYMFUNCDOT89(udiv)
+   { 0, 0 }
+};
+static LOOKUP SparcLookupTab[] = {
+   SYMFUNCDOT(rem)
+   SYMFUNCDOT(urem)
+   SYMFUNCDOT(mul)
+   SYMFUNCDOT(umul)
+   SYMFUNCDOT(div)
+   SYMFUNCDOT(udiv)
+   { 0, 0 }
+};
 #ifdef linux
-extern int sparcUseHWMulDiv(void);
-extern LOOKUP SparcV89LookupTab[];
+#if defined(__GNUC__) && defined(__GLIBC__)
+#define HWCAP_SPARC_MULDIV	8
+extern unsigned long int _dl_hwcap;
+#endif
+
+static int
+sparcUseHWMulDiv(void)
+{
+    FILE *f;
+    char buffer[1024];
+    char *p;
+#if defined(__GNUC__) && defined(__GLIBC__)
+    unsigned long *hwcap;
+    __asm(".weak _dl_hwcap");
+    
+    hwcap = &_dl_hwcap;
+    __asm("" : "=r" (hwcap) : "0" (hwcap));
+    if (hwcap) {
+        if (*hwcap & HWCAP_SPARC_MULDIV)
+    	    return 1;
+    	else
+    	    return 0;
+    }
+#endif
+    f = fopen("/proc/cpuinfo","r");
+    if (!f) return 0;
+    while (fgets(buffer, 1024, f) != NULL) {
+        if (!strncmp (buffer, "type", 4)) {
+            p = strstr (buffer, "sun4");
+            if (p && (p[4] == 'u' || p[4] == 'd' || p[4] == 'm')) {
+                fclose(f);
+                return 1;
+            }
+        }
+    }
+    fclose(f);
+    return 0;
+}
 #endif
 #endif
 
@@ -252,7 +320,8 @@ LoaderInit(void)
     if (osname)
 	xf86MsgVerb(X_INFO, 2, "Loader running on %s\n", osname);
 
-#if defined(linux) && (defined(__alpha__) || defined(__powerpc__))
+#if defined(linux) && \
+    (defined(__alpha__) || defined(__powerpc__) || defined(__ia64__))
     /*
      * The glibc malloc uses mmap for large allocations anyway. This breaks
      * some relocation types because the offset overflow. See loader.h for more
@@ -384,6 +453,16 @@ _LoaderFileToMem(int fd, unsigned long offset,int size, char *label)
     if( (ptr=os2ldcalloc(size,1)) == NULL )
 	FatalError("_LoaderFileToMem() malloc failed\n" );
 #endif
+#if defined(linux) && defined(__ia64__)
+    {
+	unsigned long page_size = getpagesize();
+	unsigned long round;
+
+	round = (unsigned long)ptr & (page_size-1);
+	mprotect(ptr - round, (size+round+page_size-1) & ~(page_size-1),
+		 PROT_READ|PROT_WRITE|PROT_EXEC);
+    }
+#endif
 
     if(lseek(fd,offset+offsetbias,SEEK_SET)<0)
 	FatalError("\n_LoaderFileToMem() lseek() failed: %s\n",strerror(errno));
@@ -392,6 +471,10 @@ _LoaderFileToMem(int fd, unsigned long offset,int size, char *label)
 	FatalError("\n_LoaderFileToMem() read() failed: %s\n",strerror(errno));
 
 #if defined(linux) && defined(__powerpc__) 
+    /*
+     * Keep the instruction cache in sync with changes in the
+     * main memory.
+     */
     { 
 	int i; 
 	for (i = 0; i < size; i += 16) 
@@ -1229,3 +1312,24 @@ LoaderDuplicateSymbol(const char *symbol, const int handle)
 void _loader_debug_state()
 {
 }
+
+unsigned long LoaderOptions = 0;
+
+void
+LoaderResetOptions(void)
+{
+	LoaderOptions = 0;
+}
+
+void
+LoaderSetOptions(unsigned long opts)
+{
+	LoaderOptions |= opts;
+}
+
+void
+LoaderClearOptions(unsigned long opts)
+{
+	LoaderOptions &= ~opts;
+}
+

@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810.h,v 1.13 2000/08/03 02:30:24 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810.h,v 1.19 2000/12/01 14:28:56 dawes Exp $ */
 
 /*
  * Authors:
@@ -148,19 +148,17 @@ typedef struct _I810Rec {
    I810MemRange TexMem;
    I810MemRange Scratch;
    I810MemRange BufferMem;
-   I810MemRange OverlayBuf0;
-   I810MemRange OverlayBuf1;
  
 
    int auxPitch;
    int auxPitchBits;
 
    int CursorOffset;
-   int CursorPhysical;
-   int CursorStart;
-   int OverlayPhysical;
-   int OverlayStart;
-
+   unsigned long CursorPhysical;
+   unsigned long CursorStart;
+   unsigned long OverlayPhysical;
+   unsigned long OverlayStart;
+   int colorKey;
 
    DGAModePtr DGAModes;
    int numDGAModes;
@@ -168,8 +166,8 @@ typedef struct _I810Rec {
    int DGAViewportStatus;
 
    int Chipset;
-   int LinearAddr;
-   int MMIOAddr;
+   unsigned long LinearAddr;
+   unsigned long MMIOAddr;
    EntityInfoPtr pEnt;
    pciVideoPtr PciInfo;
    PCITAG PciTag;
@@ -177,15 +175,14 @@ typedef struct _I810Rec {
    I810RingBuffer LpRing;
    unsigned int BR[20]; 
 
-   int  gartfd;
    int  LmFreqSel;
 
    int VramKey;
-   long VramOffset;
+   unsigned long VramOffset;
    int DcacheKey;
-   long DcacheOffset;
+   unsigned long DcacheOffset;
    int HwcursKey; 
-   long HwcursOffset;
+   unsigned long HwcursOffset;
 
    int GttBound;
    
@@ -273,6 +270,8 @@ extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
 extern Bool I810BindGARTMemory( ScrnInfoPtr pScrn );
 extern Bool I810UnbindGARTMemory( ScrnInfoPtr pScrn );
 
+extern int I810CheckAvailableMemory(ScrnInfoPtr pScrn);
+
 extern Bool I810SwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 extern void I810AdjustFrame(int scrnIndex, int x, int y, int flags);
 
@@ -296,6 +295,8 @@ extern void I810EmitInvarientState(ScrnInfoPtr pScrn);
 
 extern Bool I810DGAInit(ScreenPtr pScreen);
 
+extern void I810InitVideo(ScreenPtr pScreen);
+
 #define minb(p) *(volatile CARD8 *)(pI810->MMIOBase + (p))
 #define moutb(p,v) *(volatile CARD8 *)(pI810->MMIOBase + (p)) = (v)
 
@@ -312,6 +313,14 @@ extern Bool I810DGAInit(ScreenPtr pScreen);
     OUTREG(LP_RING + RING_TAIL, outring);	\
 }
 
+#ifdef __GNUC__
+#define LP_RING_MESSAGE(n) \
+   ErrorF("BEGIN_LP_RING %d in %s\n", n, __FUNCTION__)
+#else
+#define LP_RING_MESSAGE(n) \
+   ErrorF("BEGIN_LP_RING %d in %s:%d\n", n, __FILE__, __LINE__)
+#endif
+
 #define BEGIN_LP_RING(n)						\
    unsigned int outring, ringmask;					\
    volatile unsigned char *virt;							\
@@ -319,7 +328,7 @@ extern Bool I810DGAInit(ScreenPtr pScreen);
    if (pI810->LpRing.space < n*4) I810WaitLpRing( pScrn, n*4, 0);	\
    pI810->LpRing.space -= n*4;						\
    if (I810_DEBUG & DEBUG_VERBOSE_RING) 				\
-      ErrorF( "BEGIN_LP_RING %d in %s\n", n, __FUNCTION__);		\
+      LP_RING_MESSAGE(n);						\
    outring = pI810->LpRing.tail;					\
    ringmask = pI810->LpRing.tail_mask;					\
    virt = pI810->LpRing.virtual_start;			

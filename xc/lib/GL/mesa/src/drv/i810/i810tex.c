@@ -194,10 +194,10 @@ static i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
    switch( image->Format ) {
    case GL_RGB:
    case GL_LUMINANCE:
-   case GL_ALPHA:
       t->texelBytes = 2;
       textureFormat = MI1_FMT_16BPP | MI1_PF_16BPP_RGB565;
       break;
+   case GL_ALPHA:
    case GL_LUMINANCE_ALPHA:
    case GL_INTENSITY:
    case GL_RGBA:
@@ -734,7 +734,7 @@ static void i810UpdateTex0State( GLcontext *ctx )
 				     MA_OP_ARG1 );
     
 
-   if (!(ctx->Texture.Enabled & 0xf) || !tObj || !tObj->Complete) {
+   if (!(ctx->Texture.ReallyEnabled & 0xf) || !tObj || !tObj->Complete) {
       return;
    }
 
@@ -977,7 +977,7 @@ static void i810UpdateTex1State( GLcontext *ctx )
 				     MA_UPDATE_OP |
 				     MA_OP_ARG1 );
 
-   if (!(ctx->Texture.Enabled & 0xf0) || !tObj || !tObj->Complete) {
+   if (!(ctx->Texture.ReallyEnabled & 0xf0) || !tObj || !tObj->Complete) {
       return;
    }
 

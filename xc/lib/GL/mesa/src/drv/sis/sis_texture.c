@@ -1,4 +1,36 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/sis/sis_texture.c,v 1.3 2000/08/04 03:51:42 tsi Exp $ */
+/**************************************************************************
+
+Copyright 2000 Silicon Integrated Systems Corp, Inc., HsinChu, Taiwan.
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sub license, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+IN NO EVENT SHALL PRECISION INSIGHT AND/OR ITS SUPPLIERS BE LIABLE FOR
+ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**************************************************************************/
+/* $XFree86: xc/lib/GL/mesa/src/drv/sis/sis_texture.c,v 1.5 2000/09/26 15:56:49 tsi Exp $ */
+
+/*
+ * Authors:
+ *    Sung-Ching Lin <sclin@sis.com.tw>
+ *
+ */
 
 #include "sis_ctx.h"
 #include "sis_mesa.h"
@@ -113,10 +145,8 @@ sis_TexImage (GLcontext * ctx, GLenum target,
   SIStextureArea *area;
 
   if (target == GL_TEXTURE_3D || image->Border)
-    {
-      return;
-    }
-
+    return;
+  
   if (!tObj->DriverData)
     {
       sisTexobjInfo *info;
@@ -139,8 +169,7 @@ sis_TexImage (GLcontext * ctx, GLenum target,
     }
   else
     {
-      /* Optimize */
-      
+      /* Optimize */    
       ((sisTexobjInfo *) tObj->DriverData)->dirtyFlag |= (SIS_TEX_PARAMETER
 							  | SIS_TEX_ENV);
     }
@@ -224,7 +253,8 @@ sis_TexSubImage (GLcontext * ctx, GLenum target,
       GLuint texelSize = area->texelSize;
       GLuint copySize = texelSize * width;
 
-      src = (GLbyte *)image->Data + (xoffset + yoffset * image->Width) * texelSize;
+      src = (GLbyte *)image->Data +
+	(xoffset + yoffset * image->Width) * texelSize;
       dst = area->Data + (xoffset + yoffset * image->Width) * texelSize;
       soffset = image->Width * texelSize;
 
@@ -745,11 +775,11 @@ sis_set_texobj_parm (GLcontext * ctx, GLtextureObject * object, int hw_unit)
 
 	switch(area->memType){
 	case VIDEO_TYPE:
-	  texOffset = ((GLuint) area->Data - (GLuint) GET_FbBase (hwcx));
+	  texOffset = ((char *) area->Data - (char *) GET_FbBase (hwcx));
 	  break;
 	case AGP_TYPE:
-	  texOffset = ((GLuint) area->Data - (GLuint) GET_AGPBase (hwcx) +
-	               (GLuint) hwcx->AGPAddr);
+	  texOffset = ((char *) area->Data - (char *) GET_AGPBase (hwcx)) +
+	               (unsigned long) hwcx->AGPAddr;
           current->texture[hw_unit].hwTextureMip |= (0x40000 << i);
           break;
         default:

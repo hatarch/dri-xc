@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/xf86Parser.h,v 1.21 2000/06/20 05:08:49 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/xf86Parser.h,v 1.27 2000/12/06 15:35:33 eich Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -81,7 +81,9 @@ XF86ConfModuleRec, *XF86ConfModulePtr;
 #define XF86CONF_PCSYNC    0x0080
 #define XF86CONF_NCSYNC    0x0100
 #define XF86CONF_HSKEW     0x0200	/* hskew provided */
-#define XF86CONF_CUSTOM    0x0400	/* timing numbers customized by editor */
+#define XF86CONF_BCAST     0x0400
+#define XF86CONF_CUSTOM    0x0800	/* timing numbers customized by editor */
+#define XF86CONF_VSCAN     0x1000
 
 typedef struct
 {
@@ -337,11 +339,21 @@ typedef struct
 }
 XF86ConfLayoutRec, *XF86ConfLayoutPtr;
 
+typedef struct 
+{ 
+	GenericListRec list; 
+	char *vs_name;
+	char *vs_identifier;
+	XF86OptionPtr vs_option_lst;
+}
+XF86ConfVendSubRec, *XF86ConfVendSubPtr;
+
 typedef struct
 {
 	GenericListRec list;
 	char *vnd_identifier;
 	XF86OptionPtr vnd_option_lst;
+	XF86ConfVendSubPtr vnd_sub_lst;
 	char *vnd_comment;
 }
 XF86ConfVendorRec, *XF86ConfVendorPtr;
@@ -391,28 +403,29 @@ xf86ConfigSymTabRec, *xf86ConfigSymTabPtr;
 /*
  * prototypes for public functions
  */
-extern const char *xf86OpenConfigFile (const char *, const char *,
+extern const char *xf86openConfigFile (const char *, const char *,
 					const char *);
-extern XF86ConfigPtr xf86ReadConfigFile (void);
-extern void xf86CloseConfigFile (void);
-extern void XF86FreeConfig (XF86ConfigPtr p);
-extern int xf86WriteConfigFile (const char *, XF86ConfigPtr);
-XF86ConfDevicePtr xf86FindDevice(const char *ident, XF86ConfDevicePtr p);
-XF86ConfLayoutPtr xf86FindLayout(const char *name, XF86ConfLayoutPtr list);
-XF86ConfMonitorPtr xf86FindMonitor(const char *ident, XF86ConfMonitorPtr p);
-XF86ConfModesPtr xf86FindModes(const char *ident, XF86ConfModesPtr p);
-XF86ConfModeLinePtr xf86FindModeLine(const char *ident, XF86ConfModeLinePtr p);
-XF86ConfScreenPtr xf86FindScreen(const char *ident, XF86ConfScreenPtr p);
-XF86ConfDisplayPtr xf86FindDisplay(int depth, XF86ConfDisplayPtr p);
-XF86ConfInputPtr xf86FindInput(const char *ident, XF86ConfInputPtr p);
-XF86ConfInputPtr xf86FindInputByDriver(const char *driver, XF86ConfInputPtr p);
-XF86ConfVendorPtr xf86FindVendor(const char *name, XF86ConfVendorPtr list);
-XF86ConfVideoAdaptorPtr xf86FindVideoAdaptor(const char *ident,
+extern XF86ConfigPtr xf86readConfigFile (void);
+extern void xf86closeConfigFile (void);
+extern void xf86freeConfig (XF86ConfigPtr p);
+extern int xf86writeConfigFile (const char *, XF86ConfigPtr);
+XF86ConfDevicePtr xf86findDevice(const char *ident, XF86ConfDevicePtr p);
+XF86ConfLayoutPtr xf86findLayout(const char *name, XF86ConfLayoutPtr list);
+XF86ConfMonitorPtr xf86findMonitor(const char *ident, XF86ConfMonitorPtr p);
+XF86ConfModesPtr xf86findModes(const char *ident, XF86ConfModesPtr p);
+XF86ConfModeLinePtr xf86findModeLine(const char *ident, XF86ConfModeLinePtr p);
+XF86ConfScreenPtr xf86findScreen(const char *ident, XF86ConfScreenPtr p);
+XF86ConfDisplayPtr xf86findDisplay(int depth, XF86ConfDisplayPtr p);
+XF86ConfInputPtr xf86findInput(const char *ident, XF86ConfInputPtr p);
+XF86ConfInputPtr xf86findInputByDriver(const char *driver, XF86ConfInputPtr p);
+XF86ConfVendorPtr xf86findVendor(const char *name, XF86ConfVendorPtr list);
+XF86ConfVideoAdaptorPtr xf86findVideoAdaptor(const char *ident,
 						XF86ConfVideoAdaptorPtr p);
 
-GenericListPtr addListItem(GenericListPtr head, GenericListPtr new);
+GenericListPtr xf86addListItem(GenericListPtr head, GenericListPtr c_new);
+int xf86itemNotSublist(GenericListPtr list_1, GenericListPtr list_2);
 
-int PathIsAbsolute(const char *path);
-int PathIsSafe(const char *path);
+int xf86pathIsAbsolute(const char *path);
+int xf86pathIsSafe(const char *path);
 
 #endif /* _xf86Parser_h_ */

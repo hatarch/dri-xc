@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/monitor-cfg.c,v 1.2 2000/05/18 16:29:59 dawes Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/monitor-cfg.c,v 1.4 2000/11/30 20:55:18 paulo Exp $
  */
 
 #include "xf86config.h"
@@ -52,10 +52,6 @@ static Bool MonitorConfigCheck(void);
 static void MonitorHsyncCallback(Widget, XtPointer, XtPointer);
 static void MonitorVsyncCallback(Widget, XtPointer, XtPointer);
 static void MonitorSelectCardCallback(Widget, XtPointer, XtPointer);
-static int string_to_parser_range(char*, parser_range*, int);
-#define PARSER_RANGE_SIZE	256
-/* string must have at least 256 bytes */
-static int parser_range_to_string(char*, parser_range*, int);
 
 extern void DrawCables(void);
 
@@ -173,7 +169,7 @@ MonitorConfig(XtPointer conf)
 	    ++nmonitors;
 	    XmuSnprintf(monitor_name, sizeof(monitor_name),
 			"Monitor%d", nmonitors);
-	} while (xf86FindMonitor(monitor_name,
+	} while (xf86findMonitor(monitor_name,
 		 XF86Config->conf_monitor_lst));
 
 	XtSetArg(args[0], XtNstring, monitor_name);
@@ -200,7 +196,7 @@ MonitorConfig(XtPointer conf)
 	       (monitor->mon_n_vrefresh = mon_n_vrefresh));
 
 	if (strcasecmp(monitor->mon_identifier, ident_string))
-	    xf86RenameMonitor(XF86Config, monitor, ident_string);
+	    xf86renameMonitor(XF86Config, monitor, ident_string);
 
 	if (oldcard != card) {
 	    int i;
@@ -210,7 +206,7 @@ MonitorConfig(XtPointer conf)
 		    break;
 	    if (computer.devices[i]->config == NULL)
 		XF86Config->conf_monitor_lst =
-				xf86AddMonitor(XF86Config->conf_monitor_lst,
+				xf86addMonitor(XF86Config->conf_monitor_lst,
 					       monitor);
 	    computer.devices[i]->config = (XtPointer)monitor;
 	    ChangeScreen(monitor, monitor, card, oldcard);
@@ -258,7 +254,7 @@ MonitorConfigCheck(void)
     return (True);
 }
 
-static int
+int
 string_to_parser_range(char *str, parser_range *range, int nrange)
 {
     double val;
@@ -295,7 +291,7 @@ string_to_parser_range(char *str, parser_range *range, int nrange)
     return (i);
 }
 
-static int
+int
 parser_range_to_string(char *str, parser_range *range, int nrange)
 {
     int i, len;

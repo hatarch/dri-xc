@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo.h,v 1.12 2000/08/04 16:13:31 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo.h,v 1.17 2000/11/03 18:46:11 eich Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -48,6 +48,8 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #include "xaalocal.h"		/* XAA internals as we replace some of XAA */
 #include "xf86Cursor.h"
 
+#include "shadowfb.h"
+
 #include "vbe.h"
 
 /* Drivers that need to access the PCI config space directly need this */
@@ -69,6 +71,7 @@ typedef enum {
     NM2097,
     NM2160,
     NM2200,
+    NM2230,
     NM2360,
     NM2380
 } NEOType;
@@ -104,12 +107,16 @@ int NEOSetRead(ScreenPtr pScreen, int bank);
 extern Bool neo_I2CInit(ScrnInfoPtr pScrn);
 
 /* in neo_shadow.c */
+void neoShadowUpdate (ScreenPtr pScreen, PixmapPtr pShadow, RegionPtr damage);
 void neoPointerMoved(int index, int x, int y);
 void neoRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void neoRefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void neoRefreshArea16(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void neoRefreshArea24(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void neoRefreshArea32(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+
+/* in neo_dga.c */
+Bool NEODGAInit(ScreenPtr pScreen);
 
 /* shadow regs */
 
@@ -130,6 +137,7 @@ typedef struct {
     unsigned char ExtColorModeSelect;
     unsigned char SingleAddrPage;
     unsigned char DualAddrPage;
+    unsigned char biosMode;
     unsigned char PanelDispCntlReg1;
     unsigned char PanelDispCntlReg2;
     unsigned char PanelDispCntlReg3;
@@ -155,6 +163,7 @@ typedef struct {
     /* Hardware cursor address */
     unsigned int CursorAddress;
     Bool UseHWCursor;
+    Bool NoCursorMode;
     unsigned char CursTemp[1024];
     /* Boundaries of the pixmap cache */
     unsigned int cacheStart;
@@ -167,6 +176,11 @@ typedef struct {
     unsigned int Pitch;
     unsigned int PixelWidth;
     unsigned int PlaneMask;
+    int CPUToScreenColorExpandFill_x;
+    int CPUToScreenColorExpandFill_y;
+    int CPUToScreenColorExpandFill_w;
+    int CPUToScreenColorExpandFill_h;
+    int CPUToScreenColorExpandFill_skipleft;
 } NEOACLRec, *NEOACLPtr;
 #define NEOACLPTR(p)	&((NEOPtr)((p)->driverPrivate))->Accel
 
@@ -179,12 +193,12 @@ typedef struct neoRec
     EntityInfoPtr pEnt;
     XAAInfoRecPtr	AccelInfoRec;
     NEOACLRec Accel;
-    unsigned int NeoMMIOAddr;
-    unsigned int NeoLinearAddr;
+    unsigned long NeoMMIOAddr;
+    unsigned long NeoLinearAddr;
     unsigned char* NeoMMIOBase;
     unsigned char* NeoFbBase;
     long NeoFbMapSize;
-    unsigned int vgaIOBase;
+    unsigned long vgaIOBase;
     DGAModePtr		DGAModes;
     int			numDGAModes;
     Bool		DGAactive;
@@ -228,9 +242,16 @@ typedef struct neoRec
     vbeInfoPtr          pVbe;
     unsigned char * ShadowPtr;
     int ShadowPitch;
+    RefreshAreaFuncPtr refreshArea;
     void	(*PointerMoved)(int index, int x, int y);
     int rotate;
 } NEORec, *NEOPtr;
+
+typedef struct {
+    int x_res;
+    int y_res;
+    int mode;
+} biosMode;
 
 /* The privates of the NEO driver */
 #define NEOPTR(p)	((NEOPtr)((p)->driverPrivate))
@@ -245,12 +266,12 @@ typedef struct neoRec
 #define VGAwGR(index,val) hwp->writeGr(hwp,index,val)
 
 /* memory mapped register access macros */
-#define INREG8(addr) *(volatile CARD8 *)(nPtr->NeoMMIOBase + (addr))
-#define INREG16(addr) *(volatile CARD16 *)(nPtr->NeoMMIOBase + (addr))
-#define INREG(addr) *(volatile CARD32 *)(nPtr->NeoMMIOBase + (addr))
-#define OUTREG8(addr, val) *(volatile CARD8 *)(nPtr->NeoMMIOBase + (addr)) = (val)
-#define OUTREG16(addr, val) *(volatile CARD16 *)(nPtr->NeoMMIOBase + (addr)) = (val)
-#define OUTREG(addr, val) *(volatile CARD32 *)(nPtr->NeoMMIOBase + (addr)) = (val)
+#define INREG8(addr) MMIO_IN8(nPtr->NeoMMIOBase, (addr))
+#define INREG16(addr) MMIO_IN16(nPtr->NeoMMIOBase, (addr))
+#define INREG(addr) MMIO_IN32(nPtr->NeoMMIOBase, (addr))
+#define OUTREG8(addr, val) MMIO_OUT8(nPtr->NeoMMIOBase, (addr), (val))
+#define OUTREG16(addr, val) MMIO_OUT16(nPtr->NeoMMIOBase, (addr), (val))
+#define OUTREG(addr, val) MMIO_OUT32(nPtr->NeoMMIOBase, (addr), (val))
 
 /* This swizzle macro is to support the manipulation of cursor masks when
  * the sprite moves off the left edge of the display.  This code is

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.65 2000/08/11 17:27:13 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.76 2000/12/07 15:43:40 tsi Exp $ */
 /*
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -355,6 +355,10 @@ static __inline__ void stw_u(unsigned long r5, unsigned short * r11)
 #endif
 }
 
+/* to flush the I-cache before jumping to code which just got loaded */
+#define PAL_imb 134
+#define istream_mem_barrier() \
+	__asm__ __volatile__("call_pal %0 #imb" : : "i" (PAL_imb) : "memory")
 #define mem_barrier()        __asm__ __volatile__("mb"  : : : "memory")
 #ifdef __ELF__
 #define write_mem_barrier()  __asm__ __volatile__("wmb" : : : "memory")
@@ -364,20 +368,63 @@ static __inline__ void stw_u(unsigned long r5, unsigned short * r11)
 
 
 #elif defined(linux) && defined(__ia64__) 
-#define inline __inline__
  
-#include <stdlib.h>
-#include <asm/types.h>
-#include <asm/system.h>
+#include <inttypes.h>
+
 #include <sys/io.h>
-#include <asm/unaligned.h>
-  
-#define ldq_u(p)        __uldq(p)
-#define ldl_u(p)        __uldl(p)
-#define ldw_u(p)        __uldw(p) 
-#define stq_u(v,p)      __ustq(v,p)
-#define stl_u(v,p)      __ustl(v,p)
-#define stw_u(v,p)      __ustw(v,p)
+
+struct __una_u64 { uint64_t x __attribute__((packed)); };
+struct __una_u32 { uint32_t x __attribute__((packed)); };
+struct __una_u16 { uint16_t x __attribute__((packed)); };
+
+extern __inline__ unsigned long
+__uldq (const unsigned long * r11)
+{
+	const struct __una_u64 *ptr = (const struct __una_u64 *) r11;
+	return ptr->x;
+}
+
+extern __inline__ unsigned long
+__uldl (const unsigned int * r11)
+{
+	const struct __una_u32 *ptr = (const struct __una_u32 *) r11;
+	return ptr->x;
+}
+
+extern __inline__ unsigned long
+__uldw (const unsigned short * r11)
+{
+	const struct __una_u16 *ptr = (const struct __una_u16 *) r11;
+	return ptr->x;
+}
+
+extern __inline__ void
+__ustq (unsigned long r5, unsigned long * r11)
+{
+	struct __una_u64 *ptr = (struct __una_u64 *) r11;
+	ptr->x = r5;
+}
+
+extern __inline__ void
+__ustl (unsigned long r5, unsigned int * r11)
+{
+	struct __una_u32 *ptr = (struct __una_u32 *) r11;
+	ptr->x = r5;
+}
+
+extern __inline__ void
+__ustw (unsigned long r5, unsigned short * r11)
+{
+	struct __una_u16 *ptr = (struct __una_u16 *) r11;
+	ptr->x = r5;
+}
+
+#define ldq_u(p)	__uldq(p)
+#define ldl_u(p)	__uldl(p)
+#define ldw_u(p)	__uldw(p) 
+#define stq_u(v,p)	__ustq(v,p)
+#define stl_u(v,p)	__ustl(v,p)
+#define stw_u(v,p)	__ustw(v,p)
   
 #define mem_barrier()        __asm__ __volatile__ ("mf" ::: "memory")
 #define write_mem_barrier()  __asm__ __volatile__ ("mf" ::: "memory")
@@ -397,19 +444,24 @@ static __inline__ void stw_u(unsigned long r5, unsigned short * r11)
 #define ASI_PL 0x88
 #endif
 
+#define barrier() __asm__ __volatile__(".word 0x8143e00a": : :"memory")
+
 static __inline__ void outb(unsigned long port, unsigned char val)
 {
 	__asm__ __volatile__("stba %0, [%1] %2" : : "r" (val), "r" (port), "i" (ASI_PL));
+	barrier();
 }
 
 static __inline__ void outw(unsigned long port, unsigned short val)
 {
 	__asm__ __volatile__("stha %0, [%1] %2" : : "r" (val), "r" (port), "i" (ASI_PL));
+	barrier();
 }
 
 static __inline__ void outl(unsigned long port, unsigned int val)
 {
 	__asm__ __volatile__("sta %0, [%1] %2" : : "r" (val), "r" (port), "i" (ASI_PL));
+	barrier();
 }
 
 static __inline__ unsigned int inb(unsigned long port)
@@ -431,6 +483,156 @@ static __inline__ unsigned int inl(unsigned long port)
 	unsigned int ret;
 	__asm__ __volatile__("lda [%1] %2, %0" : "=r" (ret) : "r" (port), "i" (ASI_PL));
 	return ret;
+}
+
+static __inline__ unsigned char xf86ReadMmio8(void *base, const unsigned long offset)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+	unsigned char ret;
+
+	__asm__ __volatile__("lduba [%1] %2, %0" : "=r" (ret) : "r" (addr), "i" (ASI_PL));
+	return ret;
+}
+
+static __inline__ unsigned short xf86ReadMmio16Be(void *base, const unsigned long offset)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+	unsigned short ret;
+
+	__asm__ __volatile__("lduh [%1], %0" : "=r" (ret) : "r" (addr));
+	return ret;
+}
+
+static __inline__ unsigned short xf86ReadMmio16Le(void *base, const unsigned long offset)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+	unsigned short ret;
+
+	__asm__ __volatile__("lduha [%1] %2, %0" : "=r" (ret) : "r" (addr), "i" (ASI_PL));
+	return ret;
+}
+
+static __inline__ unsigned int xf86ReadMmio32Be(void *base, const unsigned long offset)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+	unsigned int ret;
+
+	__asm__ __volatile__("ld [%1], %0" : "=r" (ret) : "r" (addr));
+	return ret;
+}
+
+static __inline__ unsigned int xf86ReadMmio32Le(void *base, const unsigned long offset)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+	unsigned int ret;
+
+	__asm__ __volatile__("lda [%1] %2, %0" : "=r" (ret) : "r" (addr), "i" (ASI_PL));
+	return ret;
+}
+
+static __inline__ void xf86WriteMmio8(void *base, const unsigned long offset,
+				      const unsigned int val)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+
+	__asm__ __volatile__("stba %0, [%1] %2"
+			     : /* No outputs */
+			     : "r" (val), "r" (addr), "i" (ASI_PL));
+	barrier();
+}
+
+static __inline__ void xf86WriteMmio16Be(void *base, const unsigned long offset,
+					 const unsigned int val)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+
+	__asm__ __volatile__("sth %0, [%1]"
+			     : /* No outputs */
+			     : "r" (val), "r" (addr));
+	barrier();
+}
+
+static __inline__ void xf86WriteMmio16Le(void *base, const unsigned long offset,
+					 const unsigned int val)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+
+	__asm__ __volatile__("stha %0, [%1] %2"
+			     : /* No outputs */
+			     : "r" (val), "r" (addr), "i" (ASI_PL));
+	barrier();
+}
+
+static __inline__ void xf86WriteMmio32Be(void *base, const unsigned long offset,
+					 const unsigned int val)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+
+	__asm__ __volatile__("st %0, [%1]"
+			     : /* No outputs */
+			     : "r" (val), "r" (addr));
+	barrier();
+}
+
+static __inline__ void xf86WriteMmio32Le(void *base, const unsigned long offset,
+					 const unsigned int val)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+
+	__asm__ __volatile__("sta %0, [%1] %2"
+			     : /* No outputs */
+			     : "r" (val), "r" (addr), "i" (ASI_PL));
+	barrier();
+}
+
+static __inline__ void xf86WriteMmio8NB(void *base, const unsigned long offset,
+				      const unsigned int val)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+
+	__asm__ __volatile__("stba %0, [%1] %2"
+			     : /* No outputs */
+			     : "r" (val), "r" (addr), "i" (ASI_PL));
+}
+
+static __inline__ void xf86WriteMmio16BeNB(void *base, const unsigned long offset,
+					 const unsigned int val)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+
+	__asm__ __volatile__("sth %0, [%1]"
+			     : /* No outputs */
+			     : "r" (val), "r" (addr));
+}
+
+static __inline__ void xf86WriteMmio16LeNB(void *base, const unsigned long offset,
+					 const unsigned int val)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+
+	__asm__ __volatile__("stha %0, [%1] %2"
+			     : /* No outputs */
+			     : "r" (val), "r" (addr), "i" (ASI_PL));
+}
+
+static __inline__ void xf86WriteMmio32BeNB(void *base, const unsigned long offset,
+					 const unsigned int val)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+
+	__asm__ __volatile__("st %0, [%1]"
+			     : /* No outputs */
+			     : "r" (val), "r" (addr));
+}
+
+static __inline__ void xf86WriteMmio32LeNB(void *base, const unsigned long offset,
+					 const unsigned int val)
+{
+	unsigned long addr = ((unsigned long)base) + offset;
+
+	__asm__ __volatile__("sta %0, [%1] %2"
+			     : /* No outputs */
+			     : "r" (val), "r" (addr), "i" (ASI_PL));
 }
 
 #endif	/* !Lynx */
@@ -627,7 +829,7 @@ static __inline__ unsigned long ldw_u(unsigned short * r11)
 #define write_mem_barrier()	/* NOP */
 #endif /* __arm32__ */
 
-#elif (defined(Lynx) || defined(linux)) && defined(__powerpc__)
+#elif (defined(Lynx) || defined(linux) || defined(__OpenBSD__)) && defined(__powerpc__)
 
 #ifndef MAP_FAILED
 #define MAP_FAILED ((void *)-1)
@@ -646,7 +848,7 @@ xf86ReadMmio8(void *base, const unsigned long offset)
                         "eieio"
                         : "=r" (val)
                         : "b" (base), "r" (offset),
-                        "m" (*(volatile unsigned char *)(base+offset)));
+                        "m" (*((volatile unsigned char *)base+offset)));
         return(val);
 }
 
@@ -659,7 +861,7 @@ xf86ReadMmio16Be(void *base, const unsigned long offset)
                         "eieio"
                         : "=r" (val)
                         : "b" (base), "r" (offset),
-                        "m" (*(volatile unsigned char *)(base+offset)));
+                        "m" (*((volatile unsigned char *)base+offset)));
         return(val);
 }
 
@@ -672,7 +874,7 @@ xf86ReadMmio16Le(void *base, const unsigned long offset)
                         "eieio"
                         : "=r" (val)
                         : "b" (base), "r" (offset),
-                        "m" (*(volatile unsigned char *)(base+offset)));
+                        "m" (*((volatile unsigned char *)base+offset)));
         return(val);
 }
 
@@ -685,7 +887,7 @@ xf86ReadMmio32Be(void *base, const unsigned long offset)
                         "eieio"
                         : "=r" (val)
                         : "b" (base), "r" (offset),
-                        "m" (*(volatile unsigned char *)(base+offset)));
+                        "m" (*((volatile unsigned char *)base+offset)));
         return(val);
 }
 
@@ -698,7 +900,7 @@ xf86ReadMmio32Le(void *base, const unsigned long offset)
                         "eieio"
                         : "=r" (val)
                         : "b" (base), "r" (offset),
-                        "m" (*(volatile unsigned char *)(base+offset)));
+                        "m" (*((volatile unsigned char *)base+offset)));
         return(val);
 }
 
@@ -708,7 +910,7 @@ xf86WriteMmioNB8(void *base, const unsigned long offset,
 {
         __asm__ __volatile__(
                         "stbx %1,%2,%3\n\t"
-                        : "=m" (*(volatile unsigned char *)(base+offset))
+                        : "=m" (*((volatile unsigned char *)base+offset))
                         : "r" (val), "b" (base), "r" (offset));
 }
 
@@ -718,7 +920,7 @@ xf86WriteMmioNB16Le(void *base, const unsigned long offset,
 {
         __asm__ __volatile__(
                         "sthbrx %1,%2,%3\n\t"
-                        : "=m" (*(volatile unsigned char *)(base+offset))
+                        : "=m" (*((volatile unsigned char *)base+offset))
                         : "r" (val), "b" (base), "r" (offset));
 }
 
@@ -728,7 +930,7 @@ xf86WriteMmioNB16Be(void *base, const unsigned long offset,
 {
         __asm__ __volatile__(
                         "sthx %1,%2,%3\n\t"
-                        : "=m" (*(volatile unsigned char *)(base+offset))
+                        : "=m" (*((volatile unsigned char *)base+offset))
                         : "r" (val), "b" (base), "r" (offset));
 }
 
@@ -738,7 +940,7 @@ xf86WriteMmioNB32Le(void *base, const unsigned long offset,
 {
         __asm__ __volatile__(
                         "stwbrx %1,%2,%3\n\t"
-                        : "=m" (*(volatile unsigned char *)(base+offset))
+                        : "=m" (*((volatile unsigned char *)base+offset))
                         : "r" (val), "b" (base), "r" (offset));
 }
 
@@ -748,7 +950,7 @@ xf86WriteMmioNB32Be(void *base, const unsigned long offset,
 {
         __asm__ __volatile__(
                         "stwx %1,%2,%3\n\t"
-                        : "=m" (*(volatile unsigned char *)(base+offset))
+                        : "=m" (*((volatile unsigned char *)base+offset))
                         : "r" (val), "b" (base), "r" (offset));
 }
 
@@ -1293,59 +1495,144 @@ testinx(unsigned short port, unsigned char ind)
 
 #endif /* NO_INLINE */
 
-/* Some macros to hide the system dependencies for MMIO accesses */
 #ifdef __alpha__
+/* entry points for Mmio memory access routines */
+extern int (*xf86ReadMmio8)(void *, unsigned long);
+extern int (*xf86ReadMmio16)(void *, unsigned long);
+extern int (*xf86ReadMmio32)(void *, unsigned long);
+extern void (*xf86WriteMmio8)(int, void *, unsigned long);
+extern void (*xf86WriteMmio16)(int, void *, unsigned long);
+extern void (*xf86WriteMmio32)(int, void *, unsigned long);
+extern void (*xf86WriteMmioNB8)(int, void *, unsigned long);
+extern void (*xf86WriteMmioNB16)(int, void *, unsigned long);
+extern void (*xf86WriteMmioNB32)(int, void *, unsigned long);
+extern void xf86JensenMemToBus(char *, long, long, int);
+extern void xf86JensenBusToMem(char *, char *, unsigned long, int);
+extern void xf86SlowBCopyFromBus(unsigned char *, unsigned char *, int);
+extern void xf86SlowBCopyToBus(unsigned char *, unsigned char *, int);
+/* Some macros to hide the system dependencies for MMIO accesses */
+/* Changed to kill noise generated by gcc's -Wcast-align */
 #define MMIO_IN8(base, offset) (*xf86ReadMmio8)(base, offset)
 #define MMIO_IN16(base, offset) (*xf86ReadMmio16)(base, offset)
 # if defined (JENSEN_SUPPORT)
 #define MMIO_IN32(base, offset) (*xf86ReadMmio32)(base, offset)
-#define MMIO_OUT32(base, offset, val) (*xf86WriteMmio32)(val, base, offset)
-#define MMIO_ONB32(base, offset, val) (*xf86WriteMmioNB32)(val, base, offset)
+#define MMIO_OUT32(base, offset, val) \
+    (*xf86WriteMmio32)((CARD32)(val), base, offset)
+#define MMIO_ONB32(base, offset, val) \
+    (*xf86WriteMmioNB32)((CARD32)(val), base, offset)
 # else
 #define MMIO_IN32(base, offset) \
-                   *(volatile CARD32 *)(((CARD8*)(base)) + (offset))
-#define MMIO_OUT32(base, offset, val) do { \
-                   *(volatile CARD32 *)(((CARD8*)(base)) + (offset)) = (val);\
-                   write_mem_barrier();\
-                  } while (0)
+	*(volatile CARD32 *)(void *)(((CARD8*)(base)) + (offset))
+#define MMIO_OUT32(base, offset, val) \
+    do { \
+	*(volatile CARD32 *)(void *)(((CARD8*)(base)) + (offset)) = (val); \
+	write_mem_barrier(); \
+    } while (0)
 #define MMIO_ONB32(base, offset, val) \
-                   *(volatile CARD32 *)(((CARD8*)(base)) + (offset)) = (val)
+	*(volatile CARD32 *)(void *)(((CARD8*)(base)) + (offset)) = (val)
 # endif
-#define MMIO_OUT8(base, offset, val) (*xf86WriteMmio8)(val, base, offset)
-#define MMIO_OUT16(base, offset, val) (*xf86WriteMmio16)(val, base, offset)
-#define MMIO_ONB8(base, offset, val) (*xf86WriteMmioNB8)(val, base, offset)
-#define MMIO_ONB16(base, offset, val) (*xf86WriteMmioNB16)(val, base, offset)
+#define MMIO_OUT8(base, offset, val) \
+    (*xf86WriteMmio8)((CARD8)(val), base, offset)
+#define MMIO_OUT16(base, offset, val) \
+    (*xf86WriteMmio16)((CARD16)(val), base, offset)
+#define MMIO_ONB8(base, offset, val) \
+    (*xf86WriteMmioNB8)((CARD8)(val), base, offset)
+#define MMIO_ONB16(base, offset, val) \
+    (*xf86WriteMmioNB16)((CARD16)(val), base, offset)
 #elif defined(__powerpc__)  
  /* 
   * we provide byteswapping and no byteswapping functions here
   * with byteswapping as default, 
   * drivers that don't need byteswapping should define PPC_MMIO_IS_BE 
   */
- #define MMIO_IN8(base, offset) xf86ReadMmio8(base, offset)
- #define MMIO_OUT8(base, offset, val) xf86WriteMmio8(base, offset, val)
- #define MMIO_ONB8(base, offset, val) xf86WriteMmioNB8(base, offset, val)
- #if defined(PPC_MMIO_IS_BE) /* No byteswapping */
-  #define MMIO_IN16(base, offset) xf86ReadMmio16Be(base, offset)
-  #define MMIO_IN32(base, offset) xf86ReadMmio32Be(base, offset)
-  #define MMIO_OUT16(base, offset, val) xf86WriteMmio16Be(base, offset, val)
-  #define MMIO_OUT32(base, offset, val) xf86WriteMmio32Be(base, offset, val)
-  #define MMIO_ONB16(base, offset, val) xf86WriteMmioNB16Be(base, offset, val)
-  #define MMIO_ONB32(base, offset, val) xf86WriteMmioNB32Be(base, offset, val)
- #else /* byteswapping is the default */
-  #define MMIO_IN16(base, offset) xf86ReadMmio16Le(base, offset)
-  #define MMIO_IN32(base, offset) xf86ReadMmio32Le(base, offset)
-  #define MMIO_OUT16(base, offset, val) xf86WriteMmio16Le(base, offset, val)
-  #define MMIO_OUT32(base, offset, val) xf86WriteMmio32Le(base, offset, val)
-  #define MMIO_ONB16(base, offset, val) xf86WriteMmioNB16Le(base, offset, val)
-  #define MMIO_ONB32(base, offset, val) xf86WriteMmioNB32Le(base, offset, val)
- #endif
-#else /* !__alpha__ && !__powerpc__ */
-#define MMIO_IN8(base, offset) *(volatile CARD8 *)(((CARD8*)(base)) + (offset))
-#define MMIO_IN16(base, offset) *(volatile CARD16 *)(((CARD8*)(base)) + (offset))
-#define MMIO_IN32(base, offset) *(volatile CARD32 *)(((CARD8*)(base)) + (offset))
-#define MMIO_OUT8(base, offset, val) *(volatile CARD8 *)(((CARD8*)(base)) + (offset)) = (val)
-#define MMIO_OUT16(base, offset, val) *(volatile CARD16 *)(((CARD8*)(base)) + (offset)) = (val)
-#define MMIO_OUT32(base, offset, val) *(volatile CARD32 *)(((CARD8*)(base)) + (offset)) = (val)
+# define MMIO_IN8(base, offset) xf86ReadMmio8(base, offset)
+# define MMIO_OUT8(base, offset, val) \
+    xf86WriteMmio8(base, offset, (CARD8)(val))
+# define MMIO_ONB8(base, offset, val) \
+    xf86WriteMmioNB8(base, offset, (CARD8)(val))
+# if defined(PPC_MMIO_IS_BE) /* No byteswapping */
+#  define MMIO_IN16(base, offset) xf86ReadMmio16Be(base, offset)
+#  define MMIO_IN32(base, offset) xf86ReadMmio32Be(base, offset)
+#  define MMIO_OUT16(base, offset, val) \
+    xf86WriteMmio16Be(base, offset, (CARD16)(val))
+#  define MMIO_OUT32(base, offset, val) \
+    xf86WriteMmio32Be(base, offset, (CARD32)(val))
+#  define MMIO_ONB16(base, offset, val) \
+    xf86WriteMmioNB16Be(base, offset, (CARD16)(val))
+#  define MMIO_ONB32(base, offset, val) \
+    xf86WriteMmioNB32Be(base, offset, (CARD32)(val))
+# else /* byteswapping is the default */
+#  define MMIO_IN16(base, offset) xf86ReadMmio16Le(base, offset)
+#  define MMIO_IN32(base, offset) xf86ReadMmio32Le(base, offset)
+#  define MMIO_OUT16(base, offset, val) \
+    xf86WriteMmio16Le(base, offset, (CARD16)(val))
+#  define MMIO_OUT32(base, offset, val) \
+    xf86WriteMmio32Le(base, offset, (CARD32)(val))
+#  define MMIO_ONB16(base, offset, val) \
+    xf86WriteMmioNB16Le(base, offset, (CARD16)(val))
+#  define MMIO_ONB32(base, offset, val) \
+    xf86WriteMmioNB32Le(base, offset, (CARD32)(val))
+# endif
+static __inline__ void ppc_flush_icache(char *addr)
+{
+	__asm__ volatile (
+		"dcbf 0,%0;" 
+		"sync;" 
+		"icbi 0,%0;" 
+		"sync;" 
+		"isync;" 
+		: : "r"(addr) : "memory");
+}
+
+#elif defined(__sparc__)
+ /*
+  * Like powerpc, we provide byteswapping and no byteswapping functions
+  * here with byteswapping as default, drivers that don't need byteswapping
+  * should define SPARC_MMIO_IS_BE (perhaps create a generic macro so that we
+  * do not need to use PPC_MMIO_IS_BE and the sparc one in all the same places
+  * of drivers?).
+  */
+# define MMIO_IN8(base, offset) xf86ReadMmio8(base, offset)
+# define MMIO_OUT8(base, offset, val) \
+    xf86WriteMmio8(base, offset, (CARD8)(val))
+# define MMIO_ONB8(base, offset, val) \
+    xf86WriteMmio8NB(base, offset, (CARD8)(val))
+# if defined(SPARC_MMIO_IS_BE) /* No byteswapping */
+#  define MMIO_IN16(base, offset) xf86ReadMmio16Be(base, offset)
+#  define MMIO_IN32(base, offset) xf86ReadMmio32Be(base, offset)
+#  define MMIO_OUT16(base, offset, val) \
+    xf86WriteMmio16Be(base, offset, (CARD16)(val))
+#  define MMIO_OUT32(base, offset, val) \
+    xf86WriteMmio32Be(base, offset, (CARD32)(val))
+#  define MMIO_ONB16(base, offset, val) \
+    xf86WriteMmio16BeNB(base, offset, (CARD16)(val))
+#  define MMIO_ONB32(base, offset, val) \
+    xf86WriteMmio32BeNB(base, offset, (CARD32)(val))
+# else /* byteswapping is the default */
+#  define MMIO_IN16(base, offset) xf86ReadMmio16Le(base, offset)
+#  define MMIO_IN32(base, offset) xf86ReadMmio32Le(base, offset)
+#  define MMIO_OUT16(base, offset, val) \
+    xf86WriteMmio16Le(base, offset, (CARD16)(val))
+#  define MMIO_OUT32(base, offset, val) \
+    xf86WriteMmio32Le(base, offset, (CARD32)(val))
+#  define MMIO_ONB16(base, offset, val) \
+    xf86WriteMmio16LeNB(base, offset, (CARD16)(val))
+#  define MMIO_ONB32(base, offset, val) \
+    xf86WriteMmio32LeNB(base, offset, (CARD32)(val))
+# endif
+#else /* !__alpha__ && !__powerpc__ && !__sparc__ */
+#define MMIO_IN8(base, offset) \
+	*(volatile CARD8 *)(((CARD8*)(base)) + (offset))
+#define MMIO_IN16(base, offset) \
+	*(volatile CARD16 *)(void *)(((CARD8*)(base)) + (offset))
+#define MMIO_IN32(base, offset) \
+	*(volatile CARD32 *)(void *)(((CARD8*)(base)) + (offset))
+#define MMIO_OUT8(base, offset, val) \
+	*(volatile CARD8 *)(((CARD8*)(base)) + (offset)) = (val)
+#define MMIO_OUT16(base, offset, val) \
+	*(volatile CARD16 *)(void *)(((CARD8*)(base)) + (offset)) = (val)
+#define MMIO_OUT32(base, offset, val) \
+	*(volatile CARD32 *)(void *)(((CARD8*)(base)) + (offset)) = (val)
 #define MMIO_ONB8(base, offset, val) MMIO_OUT8(base, offset, val) 
 #define MMIO_ONB16(base, offset, val) MMIO_OUT16(base, offset, val) 
 #define MMIO_ONB32(base, offset, val) MMIO_OUT32(base, offset, val) 

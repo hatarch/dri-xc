@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.33 2000/08/04 16:13:40 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.42 2000/12/07 15:43:45 tsi Exp $ */
 /*
  * Pci.c - New server PCI access functions
  *
@@ -568,7 +568,7 @@ pciGetBaseSize(PCITAG tag, int index, Bool destructive, Bool *min)
     mask1 >>= 1;
   }
   /* I/O maps can be no larger than 8 bits */
-  if (PCI_MAP_IS_IO(addr1) && bits > 8)
+  if ((index < 6) && PCI_MAP_IS_IO(addr1) && bits > 8)
     bits = 8;
   /* ROM maps can be no larger than 24 bits */
   if (index == 6 && bits > 24)
@@ -1006,13 +1006,20 @@ ErrorF("xf86scanpci: tag = pciFindNext = 0x%lx\n", tag);
     return pci_devp;
 }
 
+CARD32
+pciCheckForBrokenBase(PCITAG Tag,int basereg)
+{
+    pciWriteLong(Tag, PCI_MAP_REG_START + (basereg << 2), 0xffffffff);
+    return pciReadLong(Tag, PCI_MAP_REG_START + (basereg << 2));
+}
+
 #if defined(INCLUDE_XF86_MAP_PCI_MEM)
 
 pointer
-xf86MapPciMem(int ScreenNum, int Flags, PCITAG Tag, unsigned long Base,
+xf86MapPciMem(int ScreenNum, int Flags, PCITAG Tag, ADDRESS Base,
 		unsigned long Size)
 {
-	unsigned long hostbase = pciBusAddrToHostAddr(Tag, PCI_MEM,Base);
+	ADDRESS hostbase = pciBusAddrToHostAddr(Tag, PCI_MEM,Base);
 	pointer base;
 	CARD32 save = 0;
 
@@ -1042,13 +1049,6 @@ xf86MapPciMem(int ScreenNum, int Flags, PCITAG Tag, unsigned long Base,
 	return((pointer)base);
 }
 
-CARD32
-pciCheckForBrokenBase(PCITAG Tag,int basereg)
-{
-    pciWriteLong(Tag, PCI_MAP_REG_START + (basereg << 2), 0xffffffff);
-    return pciReadLong(Tag, PCI_MAP_REG_START + (basereg << 2));
-}
-
 static int
 readPciBIOS(unsigned long Offset, PCITAG Tag, int basereg,
 		unsigned char *Buf, int Len)
@@ -1066,24 +1066,37 @@ readPciBIOS(unsigned long Offset, PCITAG Tag, int basereg,
      */
     romsave = pciReadLong(Tag, PCI_MAP_ROM_REG);
     romaddr = PCIGETROM(romsave);
-    if ((newbase = getValidBIOSBase(Tag,basereg)) != romaddr) {
+    if ((newbase = getValidBIOSBase(Tag, &basereg)) != romaddr) {
 	romaddr = PCIGETROM(newbase);
 	if (romaddr != 0 && romaddr == newbase) {
 #if 1
-	    savebase = pciReadLong(Tag, PCI_MAP_REG_START + (basereg << 2));
-	    if (PCIGETROM(savebase) == romaddr)
+	  /* move mem base out of the way if in conflict with ROM */
+	  if ((basereg >= 0) && (basereg <= 5)) {
+	      savebase = pciReadLong(Tag, PCI_MAP_REG_START + (basereg << 2));
+	      if (PCIGETROM(savebase) == romaddr) {
+	          xf86MsgVerb(X_INFO,5,"xf86ReadPciBios: modifying membase[%i]"
+			    " for device %i:%i:%i\n", basereg,
+			    PCI_BUS_FROM_TAG(Tag), PCI_DEV_FROM_TAG(Tag),
+			    PCI_FUNC_FROM_TAG(Tag));
 		pciWriteLong(Tag, PCI_MAP_REG_START + (basereg << 2), 0);
-	    else
-		savebase = 0;
+	    }
+	  }
 #endif
 	    pciWriteLong(Tag, PCI_MAP_ROM_REG, romaddr);
 	} else
 	    romaddr = 0;
     }
+
+
     if (romaddr == 0) {
 	xf86Msg(X_WARNING, "xf86ReadPciBIOS: cannot locate a BIOS address\n");
 	return -1;
-    }
+    } 
+    else
+      xf86MsgVerb(X_INFO,5,"xf86ReadPciBIOS: found ValidBIOSBase for %i:%i:%i:"
+		  " %x\n", PCI_BUS_FROM_TAG(Tag), PCI_DEV_FROM_TAG(Tag),
+		  PCI_FUNC_FROM_TAG(Tag),newbase);
+
     hostbase = pciBusAddrToHostAddr(Tag, PCI_MEM, PCIGETROM(romaddr));
 #ifdef DEBUG
     ErrorF("ReadPciBIOS: base = 0x%x\n",romaddr);
@@ -1116,7 +1129,7 @@ xf86ReadPciBIOS(unsigned long Offset, PCITAG Tag, int basereg,
 
   size = readPciBIOS(Offset,Tag,basereg,Buf,Len);
   
-  if (Buf[0] == 0x55 && Buf[1] == 0xaa)
+  if (size != -1 && Buf[0] == 0x55 && Buf[1] == 0xaa)
     return size;
 
   num = pciTestMultiDeviceCard(PCI_BUS_FROM_TAG(Tag),
@@ -1136,30 +1149,12 @@ xf86ReadPciBIOS(unsigned long Offset, PCITAG Tag, int basereg,
 					     PCI_CMD_STAT_REG,(Acc2 | PCI_ENA));
     size = readPciBIOS(Offset,pTag[i],0,Buf,Len);
     ((WriteProcPtr)(pciLongFunc(pTag[i],WRITE)))(pTag[i],PCI_CMD_STAT_REG,Acc2);
-    if (((CARD8*)Buf)[0] == 0x55 && ((CARD8*)Buf)[1] == 0xaa)
+    if (size != -1 && ((CARD8*)Buf)[0] == 0x55 && ((CARD8*)Buf)[1] == 0xaa)
       break;
   }
   ((WriteProcPtr)(pciLongFunc(Tag,WRITE)))(Tag,PCI_CMD_STAT_REG,Acc1);
   return size;
 }  
-
-#elif defined(__sparc__)
-
-pointer
-xf86MapPciMem(int ScreenNum, int Flags, PCITAG Tag, unsigned long Base,
-		unsigned long Size)
-{
-    FatalError("xf86MapPciMem: Unsupported on SPARC\n");
-    return((pointer)-1);
-}
-
-int
-xf86ReadPciBIOS(unsigned long Offset, PCITAG Tag, int basereg,
-		unsigned char *Buf, int Len)
-{
-    FatalError("xf86ReadPciBIOS: Unsupported on SPARC\n");
-    return -1;
-}
 
 #endif /* INCLUDE_XF86_MAP_PCI_MEM */
 

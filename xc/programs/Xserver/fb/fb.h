@@ -1,5 +1,5 @@
 /*
- * Id: fb.h,v 1.1 1999/11/02 03:54:45 keithp Exp $
+ * $XFree86: xc/programs/Xserver/fb/fb.h,v 1.22 2000/11/02 16:33:26 tsi Exp $
  *
  * Copyright © 1998 Keith Packard
  *
@@ -21,7 +21,6 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fb.h,v 1.16 2000/05/06 21:09:30 keithp Exp $ */
 
 #ifndef _FB_H_
 #define _FB_H_
@@ -39,6 +38,9 @@
 #include "mi.h"
 #include "migc.h"
 #include "mibstore.h"
+#ifdef RENDER
+#include "picturestr.h"
+#endif
 
 /*
  * This single define controls the basic size of data manipulated
@@ -70,14 +72,6 @@
 #endif
 
 /*
- * 24bpp code doesn't work on BE machines yet; I need something to
- * test on.
- */
-#if BITMAP_BIT_ORDER == MSBFirst
-#undef FB_24BIT
-#endif
-
-/*
  * Unless otherwise instructed, fb includes code to advertise 24bpp
  * windows with 32bpp image format for application compatibility
  */
@@ -105,7 +99,8 @@
 # ifdef WIN32
 typedef unsigned __int64    FbBits;
 # else
-#  ifdef __alpha__
+#  if defined(__alpha__) || defined(__alpha) || \
+      defined(ia64) || defined(__ia64__)
 typedef unsigned long	    FbBits;
 #  else
 typedef unsigned long long  FbBits;
@@ -157,19 +152,7 @@ extern void fbSetBits (FbStip *bits, int stride, FbStip data);
 #define FbPatternOffsetBits	(sizeof (FbBits) - 1)
 #endif
 
-#define GetHighWord(x) (((int) (x)) >> 16)
-
-#if IMAGE_BYTE_ORDER == MSBFirst
-#define intToCoord(i,x,y)   (((x) = GetHighWord(i)), ((y) = (int) ((short) (i))))
-#define coordToInt(x,y)	(((x) << 16) | (y))
-#define intToX(i)	(GetHighWord(i))
-#define intToY(i)	((int) ((short) i))
-#else
-#define intToCoord(i,x,y)   (((x) = (int) ((short) (i))), ((y) = GetHighWord(i)))
-#define coordToInt(x,y)	(((y) << 16) | (x))
-#define intToX(i)	((int) ((short) (i)))
-#define intToY(i)	(GetHighWord(i))
-#endif
+#include "micoord.h"
 
 #define FbStipLeft(x,n)	FbScrLeft(x,n)
 #define FbStipRight(x,n) FbScrRight(x,n)
@@ -500,10 +483,24 @@ extern void fbSetBits (FbStip *bits, int stride, FbStip data);
 #if FB_UNIT == 64
 #define FbNext24Rot(r)        ((r) == 16 ? 0 : (r) + 8)
 #define FbPrev24Rot(r)        ((r) == 0 ? 16 : (r) - 8)
+
+#if IMAGE_BYTE_ORDER == MSBFirst
+#define FbFirst24Rot(x)		(((x) + 8) % 24)
+#else
+#define FbFirst24Rot(x)		((x) % 24)
 #endif
+
+#endif
+
 #if FB_UNIT == 32
 #define FbNext24Rot(r)        ((r) == 0 ? 16 : (r) - 8)
 #define FbPrev24Rot(r)        ((r) == 16 ? 0 : (r) + 8)
+
+#if IMAGE_BYTE_ORDER == MSBFirst
+#define FbFirst24Rot(x)		(((x) + 16) % 24)
+#else
+#define FbFirst24Rot(x)		((x) % 24)
+#endif
 #endif
 
 #define FbNext24RotStip(r)        ((r) == 0 ? 16 : (r) - 8)
@@ -737,8 +734,8 @@ fbBresSolid8(DrawablePtr    pDrawable,
 	     int	    signdx,
 	     int	    signdy,
 	     int	    axis,
-	     int	    x1,
-	     int	    y1,
+	     int	    x,
+	     int	    y,
 	     int	    e,
 	     int	    e1,
 	     int	    e3,
@@ -751,8 +748,8 @@ fbBresDash8 (DrawablePtr    pDrawable,
 	     int	    signdx,
 	     int	    signdy,
 	     int	    axis,
-	     int	    x1,
-	     int	    y1,
+	     int	    x,
+	     int	    y,
 	     int	    e,
 	     int	    e1,
 	     int	    e3,
@@ -809,8 +806,8 @@ fbBresSolid16(DrawablePtr   pDrawable,
 	      int	    signdx,
 	      int	    signdy,
 	      int	    axis,
-	      int	    x1,
-	      int	    y1,
+	      int	    x,
+	      int	    y,
 	      int	    e,
 	      int	    e1,
 	      int	    e3,
@@ -823,8 +820,8 @@ fbBresDash16(DrawablePtr    pDrawable,
 	     int	    signdx,
 	     int	    signdy,
 	     int	    axis,
-	     int	    x1,
-	     int	    y1,
+	     int	    x,
+	     int	    y,
 	     int	    e,
 	     int	    e1,
 	     int	    e3,
@@ -882,8 +879,8 @@ fbBresSolid24(DrawablePtr   pDrawable,
 	      int	    signdx,
 	      int	    signdy,
 	      int	    axis,
-	      int	    x1,
-	      int	    y1,
+	      int	    x,
+	      int	    y,
 	      int	    e,
 	      int	    e1,
 	      int	    e3,
@@ -896,8 +893,8 @@ fbBresDash24(DrawablePtr    pDrawable,
 	     int	    signdx,
 	     int	    signdy,
 	     int	    axis,
-	     int	    x1,
-	     int	    y1,
+	     int	    x,
+	     int	    y,
 	     int	    e,
 	     int	    e1,
 	     int	    e3,
@@ -955,8 +952,8 @@ fbBresSolid32(DrawablePtr   pDrawable,
 	      int	    signdx,
 	      int	    signdy,
 	      int	    axis,
-	      int	    x1,
-	      int	    y1,
+	      int	    x,
+	      int	    y,
 	      int	    e,
 	      int	    e1,
 	      int	    e3,
@@ -969,8 +966,8 @@ fbBresDash32(DrawablePtr    pDrawable,
 	     int	    signdx,
 	     int	    signdy,
 	     int	    axis,
-	     int	    x1,
-	     int	    y1,
+	     int	    x,
+	     int	    y,
 	     int	    e,
 	     int	    e1,
 	     int	    e3,
@@ -1313,10 +1310,10 @@ fbFill (DrawablePtr pDrawable,
 void
 fbSolidBoxClipped (DrawablePtr	pDrawable,
 		   RegionPtr	pClip,
-		   int		x1,
-		   int		y1,
-		   int		x2,
-		   int		y2,
+		   int		xa,
+		   int		ya,
+		   int		xb,
+		   int		yb,
 		   FbBits	and,
 		   FbBits	xor);
 
@@ -1490,6 +1487,29 @@ fbPolySegment (DrawablePtr  pDrawable,
 #define fbPolyRectangle	miPolyRectangle
 
 /*
+ * fbpict.c
+ */
+
+#ifdef RENDER
+void
+fbComposite (CARD8      op,
+	     PicturePtr pSrc,
+	     PicturePtr pMask,
+	     PicturePtr pDst,
+	     INT16      xSrc,
+	     INT16      ySrc,
+	     INT16      xMask,
+	     INT16      yMask,
+	     INT16      xDst,
+	     INT16      yDst,
+	     CARD16     width,
+	     CARD16     height);
+
+Bool
+fbPictureInit (ScreenPtr pScreen, PictFormatPtr formats, int nformats);
+#endif
+
+/*
  * fbpixmap.c
  */
 
@@ -1599,7 +1619,7 @@ fbPushPixels (GCPtr	    pGC,
  */
 
 Bool
-fbCloseScreen (int index, ScreenPtr pScreen);
+fbCloseScreen (int indx, ScreenPtr pScreen);
 
 Bool
 fbRealizeFont(ScreenPtr pScreen, FontPtr pFont);
@@ -1654,8 +1674,8 @@ typedef void	FbBres (DrawablePtr	pDrawable,
 			int		signdx,
 			int		signdy,
 			int		axis,
-			int		x1,
-			int		y1,
+			int		x,
+			int		y,
 			int		e,
 			int		e1,
 			int		e3,
@@ -1686,8 +1706,8 @@ fbBres (DrawablePtr	pDrawable,
 	int		signdx,
 	int		signdy,
 	int		axis,
-	int		x1,
-	int		y1,
+	int		x,
+	int		y,
 	int		e,
 	int		e1,
 	int		e3,
@@ -1696,10 +1716,10 @@ fbBres (DrawablePtr	pDrawable,
 void
 fbSegment (DrawablePtr	pDrawable,
 	   GCPtr	pGC,
-	   int		x1,
-	   int		y1,
-	   int		x2,
-	   int		y2,
+	   int		xa,
+	   int		ya,
+	   int		xb,
+	   int		yb,
 	   Bool		drawLast,
 	   int		*dashOffset);
 

@@ -1,5 +1,5 @@
 XCOMM $TOG: Imakefile /main/14 1998/06/16 15:23:15 msr $
-XCOMM $XFree86: xc/lib/font/Imakefile,v 3.29 2000/02/13 06:15:23 dawes Exp $
+XCOMM $XFree86: xc/lib/font/Imakefile,v 3.30 2000/09/19 12:46:06 eich Exp $
 #include <Server.tmpl>
 
 #define	IHaveSubdirs
@@ -95,7 +95,7 @@ FREETYPEPROFILEOBJS = FreeType/profiled/?*.o
 		 $(FREETYPEDONES) $(XTTDONES) \
 		 $(BUILTINDONES) util/DONE
 
-#if DoLoadableServer
+#if BuildServer && DoLoadableServer
       BASEDIRS = fontfile fc util fontcache
    BASELIBOBJS = fontfile/$(STATIC_OBJSDIR)?*.o fc/$(STATIC_OBJSDIR)?*.o \
 		 util/$(STATIC_OBJSDIR)?*.o fontcache/$(STATIC_OBJSDIR)?*.o 
@@ -138,7 +138,7 @@ ProfiledDepLibraryTarget(Xfont,$(SUBDIRS) $(DONES),$(PROFILE_OBJS))
 InstallLibrary($(LIBNAME)_p,$(USRLIBDIR))
 #endif /* ProfileLibFont */
 
-#if DoLoadableServer
+#if BuildServer && DoLoadableServer
 NormalDepLibraryTarget(fontbase,$(BASEDIRS) $(BASEDONES),$(BASELIBOBJS))
 NormalDepRelocatableTarget(fontbase,$(BASEDIRS) $(BASEDONES),$(BASEOBJS))
 #endif

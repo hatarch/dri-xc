@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.30 2000/08/04 16:13:32 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.46 2000/12/06 18:08:54 eich Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -70,20 +70,15 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 /* All drivers using the mi colormap manipulation need this */
 #include "micmap.h"
 
-/* If using cfb, cfb.h is required. */
-#define PSZ 8
-#include "cfb.h"  
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
-#include "cfb24_32.h"
+#include "xf86cmap.h"
+
+#include "fb.h"
 
 /* Needed by Resources Access Control (RAC) */
 #include "xf86RAC.h"
 
 /* Needed by the Shadow Framebuffer */
-#include "shadowfb.h"
+#include "shadow.h"
 
 /* int10 */
 #include "xf86int10.h"
@@ -91,6 +86,10 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 /* Needed for Device Data Channel (DDC) support */
 #include "xf86DDC.h"
+
+#ifdef RENDER
+#include "picturestr.h"
+#endif
 
 /*
  * Driver data structures.
@@ -100,7 +99,6 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #include "neo_macros.h"
 
 /* These need to be checked */
-#if 0
 #ifdef XFreeXDGA 
 #include "X.h"
 #include "Xproto.h"
@@ -108,7 +106,6 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #include "servermd.h"
 #define _XF86DGA_SERVER_
 #include "extensions/xf86dgastr.h"
-#endif
 #endif
 
 /* Mandatory functions */
@@ -138,9 +135,14 @@ static Bool	neoUnmapMem(ScrnInfoPtr pScrn);
 static void     neoProgramShadowRegs(ScrnInfoPtr pScrn, vgaRegPtr VgaReg,
 				     NeoRegPtr restore);
 static void     neoCalcVCLK(ScrnInfoPtr pScrn, long freq);
-static void     neo_ddc1(int scrnIndex);
+static xf86MonPtr  neo_ddc1(int scrnIndex);
+static Bool     neoDoDDC1(ScrnInfoPtr pScrn);
+static Bool     neoDoDDC2(ScrnInfoPtr pScrn);
+static Bool     neoDoDDCVBE(ScrnInfoPtr pScrn);
+static void     neoProbeDDC(ScrnInfoPtr pScrn, int index);
 static void     NeoDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 				int PowerManagementMode, int flags);
+static int      neoFindMode(int xres, int yres, int depth);
 
 #define VERSION 4000
 #define NEO_NAME "NEOMAGIC"
@@ -155,6 +157,39 @@ static void     NeoDisplayPowerManagementSet(ScrnInfoPtr pScrn,
  * choice made in the first PreInit.
  */
 static int pix24bpp = 0;
+
+
+static biosMode bios8[] = {	
+    { 320, 240, 0x40 },
+    { 300, 400, 0x42 },    
+    { 640, 400, 0x20 },
+    { 640, 480, 0x21 },
+    { 800, 600, 0x23 },
+    { 1024, 768, 0x25 },
+};
+
+static biosMode bios15[] = {
+    { 320, 200, 0x2D },
+    { 640, 480, 0x30 },
+    { 800, 600, 0x33 },
+    { 1024, 768, 0x36 },
+};
+
+static biosMode bios16[] = {
+    { 320, 200, 0x2e },
+    { 320, 240, 0x41 },
+    { 300, 400, 0x43 },
+    { 640, 480, 0x31 },
+    { 800, 600, 0x34 },
+    { 1024, 768, 0x37 },
+};
+
+static biosMode bios24[] = {
+    { 640, 480, 0x32 },
+    { 800, 600, 0x35 },
+    { 1024, 768, 0x38 }
+};
+
 
 /*
  * This contains the functions needed by the server after loading the driver
@@ -184,6 +219,7 @@ static SymTabRec NEOChipsets[] = {
     { NM2097,   "neo2097" },
     { NM2160,   "neo2160" },
     { NM2200,   "neo2200" },
+    { NM2230,   "neo2230" },
     { NM2360,   "neo2360" },
     { NM2380,   "neo2380" },
     { -1,		 NULL }
@@ -197,6 +233,7 @@ static PciChipsets NEOPCIchipsets[] = {
     { NM2097,  PCI_CHIP_NM2097,  RES_SHARED_VGA },
     { NM2160,  PCI_CHIP_NM2160,  RES_SHARED_VGA },
     { NM2200,  PCI_CHIP_NM2200,  RES_SHARED_VGA },
+    { NM2230,  PCI_CHIP_NM2230,  RES_SHARED_VGA },
     { NM2360,  PCI_CHIP_NM2360,  RES_SHARED_VGA },
     { NM2380,  PCI_CHIP_NM2380,  RES_SHARED_VGA },
     { -1,	     -1,	     RES_UNDEFINED}
@@ -293,11 +330,8 @@ static const char *vgahwSymbols[] = {
     NULL
 };
 
-static const char *cfbSymbols[] = {
-    "cfbScreenInit",
-    "cfb16ScreenInit",
-    "cfb24ScreenInit",
-    "cfb24_32ScreenInit",
+static const char *fbSymbols[] = {
+    "fbScreenInit",
     NULL
 };
 
@@ -316,7 +350,10 @@ static const char *ramdacSymbols[] = {
 };
 
 static const char *shadowSymbols[] = {
+    "shadowInit",
+#if 0
     "ShadowFBInit",
+#endif
     NULL
 };
 
@@ -380,7 +417,7 @@ neoSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 * Tell the loader about symbols from other modules that this module
 	 * might refer to.
 	 */
-	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols,
+	LoaderRefSymLists(vgahwSymbols, fbSymbols, xaaSymbols,
 			  ramdacSymbols, shadowSymbols,
 			  ddcSymbols, vbeSymbols, i2cSymbols, NULL);
 	/*
@@ -427,8 +464,7 @@ static
 OptionInfoPtr
 NEOAvailableOptions(int chipid, int busid)
 {
-    int vendor = ((chipid & 0xffff0000) >> 16);
-    int chip = (chip & 0x0000ffff);
+    int chip = (chipid & 0x0000ffff);
 
     if (chip == PCI_CHIP_NM2070)
 	return NEO_2070_Options;
@@ -450,7 +486,7 @@ NEOProbe(DriverPtr drv, int flags)
 {
     Bool foundScreen = FALSE;
     int numDevSections, numUsed;
-    GDevPtr *devSections = NULL;
+    GDevPtr *devSections;
     int *usedChips;
     int i;
 
@@ -566,11 +602,9 @@ Bool
 NEOPreInit(ScrnInfoPtr pScrn, int flags)
 {
     ClockRangePtr clockRanges;
-    char *mod = NULL;
     int i;
     NEOPtr nPtr;
     vgaHWPtr hwp;
-    const char *reqSym = NULL;
     int bppSupport = NoDepth24Support;
     int videoRam = 896;
     int maxClock = 65000;
@@ -578,13 +612,16 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     int CursorOff = 0x100;
     int linearSize = 1024;
     int maxWidth = 1024;
+    int maxHeight = 1024;
     unsigned char type, display;
     int w;
     int apertureSize;
     char *s;
-    Bool ddc_done = FALSE;
     
-    if (flags & PROBE_DETECT) return FALSE;
+    if (flags & PROBE_DETECT)  {
+	neoProbeDDC( pScrn, xf86GetEntityInfo(pScrn->entityList[0])->index );
+	return TRUE;
+    }
     
     /* The vgahw module should be loaded here when needed */
     if (!xf86LoadSubModule(pScrn, "vgahw"))
@@ -598,7 +635,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     if (!vgaHWGetHWRec(pScrn))
 	return FALSE;
     hwp = VGAHWPTR(pScrn);
-    
+
     /* Allocate the NeoRec driverPrivate */
     if (!NEOGetRec(pScrn)) {
 	return FALSE;
@@ -652,6 +689,9 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     case NM2200 :
         xf86ErrorF("MagicMedia 256AV (NM2200)");
 	break;
+    case NM2230 :
+        xf86ErrorF("MagicMedia 256AV+ (NM2230)");
+	break;
     case NM2360 :
         xf86ErrorF("MagicMedia 256ZX (NM2360)");
 	break;
@@ -661,14 +701,10 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     }
     xf86ErrorF("\n");
 
-    if (xf86LoadSubModule(pScrn, "vbe")) {
-	nPtr->pVbe =  VBEInit(NULL,nPtr->pEnt->index);
-    }
-    
     vgaHWGetIOBase(hwp);
     nPtr->vgaIOBase = hwp->IOBase;
     vgaHWSetStdFuncs(hwp);
-    
+
     /* Determine the panel type */
     VGAwGR(0x09,0x26);
     type = VGArGR(0x21);
@@ -723,6 +759,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	CursorOff  = 0x100;
 	linearSize = 1024;
 	maxWidth   = 1024;
+	maxHeight  = 1024;
 	break;
     case NM2090:
     case NM2093:
@@ -734,16 +771,18 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	CursorOff  = 0x100;
 	linearSize = 2048;
 	maxWidth   = 1024;
+	maxHeight  = 1024;
 	break;
     case NM2097:
 	bppSupport = Support24bppFb | Support32bppFb |
-	    SupportConvert32to24 | PreferConvert32to24;
+	  SupportConvert32to24 | PreferConvert32to24;
 	videoRam   = 1152;
 	maxClock   = 80000;
 	CursorMem  = 1024;
 	CursorOff  = 0x100;
 	linearSize = 2048;
 	maxWidth   = 1024;
+	maxHeight  = 1024;
 	break;
     case NM2160:
 	bppSupport = Support24bppFb | Support32bppFb |
@@ -754,6 +793,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	CursorOff  = 0x100;
 	linearSize = 2048;
 	maxWidth   = 1024;
+	maxHeight  = 1024;
 	break;
     case NM2200:
 	bppSupport = Support24bppFb | Support32bppFb |
@@ -764,6 +804,18 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	CursorOff  = 0x1000;
 	linearSize = 4096;
 	maxWidth   = 1280;
+	maxHeight  = 1024;  /* ???? */
+	break;
+    case NM2230:
+	bppSupport = Support24bppFb | Support32bppFb |
+	    SupportConvert32to24 | PreferConvert32to24;
+	videoRam   = 3008;
+	maxClock   = 110000;
+	CursorMem  = 1024;
+	CursorOff  = 0x1000;
+	linearSize = 4096;
+	maxWidth   = 1280;
+	maxHeight  = 1024;  /* ???? */
 	break;
     case NM2360:
 	bppSupport = Support24bppFb | Support32bppFb |
@@ -774,6 +826,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	CursorOff  = 0x1000;
 	linearSize = 4096;
 	maxWidth   = 1280;
+	maxHeight  = 1024;  /* ???? */
 	break;
     case NM2380:
 	bppSupport = Support24bppFb | Support32bppFb |
@@ -784,39 +837,20 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	CursorOff  = 0x1000;
 	linearSize = 4096;
 	maxWidth   = 1280;
+	maxHeight  = 1024;  /* ???? */
 	break;
     }
 
     pScrn->monitor = pScrn->confScreen->monitor;
 
-    if (!xf86LoadSubModule(pScrn, "ddc"))
-	return FALSE;
-    xf86LoaderReqSymLists(ddcSymbols, NULL);
-#if 0
-    VGAwGR(0x09,0x26);
-    neo_ddc1(pScrn->scrnIndex);
-    VGAwGR(0x09,0x00);
+    if (xf86LoadSubModule(pScrn, "ddc")) {
+        xf86LoaderReqSymLists(ddcSymbols, NULL);
+#if 1 /* for DDC1 testing */
+	if (!neoDoDDCVBE(pScrn))
+	  if (!neoDoDDC2(pScrn))
 #endif
-    if (!xf86LoadSubModule(pScrn, "i2c"))
-	return FALSE;
-    xf86LoaderReqSymLists(i2cSymbols, NULL);
-    if (!neo_I2CInit(pScrn))
-	return FALSE;
-
-    VGAwGR(0x09,0x26);
-
-    if (nPtr->pVbe) {
-	xf86MonPtr pMon;
-	if ((pMon = xf86PrintEDID(vbeDoEDID(nPtr->pVbe,NULL))) != NULL)
-	    ddc_done = TRUE;
-	xf86SetDDCproperties(pScrn,pMon);
+	      neoDoDDC1(pScrn);
     }
-
-    if (ddc_done)
-	xf86SetDDCproperties(
-	    pScrn,xf86PrintEDID(xf86DoEDID_DDC2(pScrn->scrnIndex,nPtr->I2C)));
-    
-    VGAwGR(0x09,0x00);
 
     if (!xf86SetDepthBpp(pScrn, 8, 8, 8, bppSupport ))
 	return FALSE;
@@ -824,6 +858,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	/* Check that the returned depth is one we support */
 	switch (pScrn->depth) {
 	case 8:
+	case 15:
 	case 16:
 	    break;
 	case 24:
@@ -860,17 +895,8 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	}
     }
 
-    if (!xf86SetDefaultVisual(pScrn, -1)) {
+    if (!xf86SetDefaultVisual(pScrn, -1)) 
 	return FALSE;
-    } else {
-	/* We don't currently support DirectColor at > 8bpp */
-	if (pScrn->depth > 8 && pScrn->defaultVisual != TrueColor) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Given default visual"
-		       " (%s) is not supported at depth %d\n",
-		       xf86GetVisualName(pScrn->defaultVisual), pScrn->depth);
-	    return FALSE;
-	}
-    }
 
     if (pScrn->depth > 1) {
 	Gamma zeros = {0.0, 0.0, 0.0};
@@ -898,6 +924,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     xf86GetOptValBool(nPtr->Options, OPTION_LCD_CENTER,&nPtr->lcdCenter);
     xf86GetOptValBool(nPtr->Options, OPTION_LCD_STRETCH,&nPtr->noLcdStretch);
     xf86GetOptValBool(nPtr->Options, OPTION_SHADOW_FB,&nPtr->shadowFB);
+    nPtr->onPciBurst = TRUE;
     xf86GetOptValBool(nPtr->Options, OPTION_PCI_BURST,&nPtr->onPciBurst);
     xf86GetOptValBool(nPtr->Options,
 		      OPTION_PROG_LCD_MODE_REGS,&nPtr->progLcdRegs);
@@ -1001,7 +1028,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	nPtr->NeoLinearAddr = 0;
     }
 
-    if (nPtr->pEnt->device->IOBase) {
+    if (nPtr->pEnt->device->IOBase && !nPtr->noMMIO) {
 	/* XXX Check this matches a PCI base address */
 	nPtr->NeoMMIOAddr = nPtr->pEnt->device->IOBase;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
@@ -1030,6 +1057,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	    case NM2160:
 	    case NM2097:
 	    case NM2200:
+	    case NM2230:
 	    case NM2360:
 	    case NM2380:
 		nPtr->NeoMMIOAddr = nPtr->PciInfo->memBase[1];
@@ -1115,15 +1143,17 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     /*
      * For external displays, limit the width to 1024 pixels or less.
      */
-    i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
+    {
+       i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
 			  pScrn->display->modes, clockRanges,
 			  NULL, 256, maxWidth,(8 * pScrn->bitsPerPixel),/*§§§*/
-			  128, 2048, pScrn->display->virtualX,
+			  128, maxHeight, pScrn->display->virtualX,
 			  pScrn->display->virtualY, apertureSize,
 			  LOOKUP_BEST_REFRESH);
 
-    if (i == -1)
-	RETURN;
+       if (i == -1)
+           RETURN;
+    }
 
     /* Prune the modes marked as invalid */
     xf86PruneDriverModes(pScrn);
@@ -1152,31 +1182,14 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     /* If monitor resolution is set on the command line, use it */
     xf86SetDpi(pScrn, 0, 0);
 
-    /* Load bpp-specific modules */
-    switch (pScrn->bitsPerPixel) {
-    case 8:
-	mod = "cfb";
-	reqSym = "cfbScreenInit";
-	break;
-    case 16:
-	mod = "cfb16";
-	reqSym = "cfb16ScreenInit";
-	break;
-    case 24:
-	if (pix24bpp == 24) {
-	    mod = "cfb24";
-	    reqSym = "cfb24ScreenInit";
-	} else {
-	    mod = "xf24_32bpp";
-	    reqSym = "cfb24_32ScreenInit";
-	}
-	break;
-    }
-    if (mod && xf86LoadSubModule(pScrn, mod) == NULL) {
+    if (xf86LoadSubModule(pScrn, "fb") == NULL) {
 	RETURN;
     }
 
-    xf86LoaderReqSymbols(reqSym, NULL);
+    xf86LoaderReqSymbols("fbScreenInit", NULL);
+#ifdef RENDER
+    xf86LoaderReqSymbols("fbPictureInit", NULL);
+#endif
 
     if (!nPtr->noLinear) {
 	if (!xf86LoadSubModule(pScrn, "xaa")) 
@@ -1185,7 +1198,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     if (nPtr->shadowFB) {
-	if (!xf86LoadSubModule(pScrn, "shadowfb")) {
+	if (!xf86LoadSubModule(pScrn, "shadow")) {
 	    RETURN;
 	}
 	xf86LoaderReqSymLists(shadowSymbols, NULL);
@@ -1224,26 +1237,49 @@ NEOLeaveVT(int scrnIndex, int flags)
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     NEOPtr nPtr = NEOPTR(pScrn);
     
-#if 0
-#ifdef XFreeXDGA
-    if (vga256InfoRec.directMode&XF86DGADirectGraphics && !enter) {
-	/* 
-	 * Disable HW cursor. I hope DGA can't call this function twice
-	 * in a row, without calling EnterVT in between. Otherwise the
-	 * effect will be to hide the cursor, perhaps permanently!!
-	 */
-    if (nPtr->NeoHWCursorShown) 
-	NeoHideCursor(pScrn);
-	return;
-    }
-#endif
-#endif
-
     /* Invalidate the cached acceleration registers */
     if (nPtr->NeoHWCursorShown) 
 	NeoHideCursor(pScrn);
     neoRestore(pScrn, &(VGAHWPTR(pScrn))->SavedReg, &nPtr->NeoSavedReg, TRUE);
     neoLock(pScrn);
+    
+}
+
+static void
+NEOLoadPalette(
+   ScrnInfoPtr pScrn,
+   int numColors,
+   int *indices,
+   LOCO *colors,
+   VisualPtr pVisual
+){
+   int i, index, shift, Gshift;
+   vgaHWPtr hwp = VGAHWPTR(pScrn);
+
+   switch(pScrn->depth) {
+   case 15:	
+	shift = Gshift = 1;
+	break;
+   case 16:
+	shift = 0; 
+        Gshift = 0;
+	break;
+   default:
+	shift = Gshift = 0;
+	break;
+   }
+
+   for(i = 0; i < numColors; i++) {
+        index = indices[i];
+        hwp->writeDacWriteAddr(hwp, index);
+	DACDelay(hwp);
+        hwp->writeDacData(hwp, colors[index].red << shift);
+	DACDelay(hwp);
+        hwp->writeDacData(hwp, colors[index].green << Gshift);
+	DACDelay(hwp);
+        hwp->writeDacData(hwp, colors[index].blue << shift);
+	DACDelay(hwp);
+   } 
 }
 
 /* Mandatory */
@@ -1288,18 +1324,6 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	return FALSE;
     vgaHWSaveScreen(pScreen,SCREEN_SAVER_ON);
     NEOAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
-    
-    /*
-     * The next step is to setup the screen's visuals, and initialise the
-     * framebuffer code.  In cases where the framebuffer's default
-     * choices for things like visual layouts and bits per RGB are OK,
-     * this may be as simple as calling the framebuffer's ScreenInit()
-     * function.  If not, the visuals will need to be setup before calling
-     * a fb ScreenInit() function and fixed up after.
-     *
-     * For most PC hardware at depths >= 8, the defaults that cfb uses
-     * are not appropriate.  In this driver, we fixup the visuals after.
-     */
 
     /*
      * Reset visual list.
@@ -1308,31 +1332,12 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     
     /* Setup the visuals we support. */
     
-    /*
-     * For bpp > 8, the default visuals are not acceptable because we only
-     * support TrueColor and not DirectColor.  To deal with this, call
-     * miSetVisualTypes for each visual supported.
-     */
+    if (!miSetVisualTypes(pScrn->depth,
+      		      miGetDefaultVisualMask(pScrn->depth),
+		      pScrn->rgbBits, pScrn->defaultVisual))
+         return FALSE;
 
-    if (pScrn->depth > 8) {
-	if (!miSetVisualTypes(pScrn->depth, TrueColorMask, pScrn->rgbBits,
-			      pScrn->defaultVisual))
-	    return FALSE;
-    } else {
-	if (!miSetVisualTypes(pScrn->depth,
-			      miGetDefaultVisualMask(pScrn->depth),
-			      pScrn->rgbBits, pScrn->defaultVisual))
-	    return FALSE;
-    }
-
-    /*
-     * Temporarily set the global defaultColorVisualClass to make
-     * cfbInitVisuals do what we want.
-     */
-#if 0
-    savedDefaultVisualClass = xf86GetDefaultColorVisualClass();
-    xf86SetDefaultColorVisualClass(pScrn->defaultVisual);
-#endif
+    miSetPixmapDepths ();
 
     /*
      * Call the framebuffer layer's ScreenInit function, and fill in other
@@ -1357,41 +1362,13 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	FBStart = nPtr->NeoFbBase;
     }
 
-    switch (pScrn->bitsPerPixel) {
-    case 8:
-	ret = cfbScreenInit(pScreen, FBStart,
-			    width,height,
+    ret = fbScreenInit(pScreen, FBStart,
+			    width, height,
 			    pScrn->xDpi, pScrn->yDpi,
-			    displayWidth);
-	break;
-    case 16:
-	ret = cfb16ScreenInit(pScreen, FBStart,
-			      width,height,
-			      pScrn->xDpi, pScrn->yDpi,
-			      displayWidth);
-	break;
-    case 24:
-	if (pix24bpp == 24)
-	    ret = cfb24ScreenInit(pScreen, FBStart,
-				  width,height,
-				  pScrn->xDpi, pScrn->yDpi,
-				  displayWidth);
-	else
-	    ret = cfb24_32ScreenInit(pScreen, FBStart,
-				     width,height,
-				     pScrn->xDpi, pScrn->yDpi,
-				     displayWidth);
-	break;
-    default:
-	xf86DrvMsg(scrnIndex, X_ERROR,
-		   "Internal error: invalid bpp (%d) in NEOScreenInit\n",
-		   pScrn->bitsPerPixel);
-	ret = FALSE;
-	break;
-    }
-
-#if 0
-    xf86SetDefaultColorVisualClass(savedDefaultVisualClass);
+			    displayWidth, pScrn->bitsPerPixel);
+#ifdef RENDER
+	if (ret) 
+	    fbPictureInit (pScreen, 0, 0);
 #endif
     if (!ret)
 	return FALSE;
@@ -1419,6 +1396,7 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     nPtr->NeoHWCursorShown = FALSE;
     nPtr->NeoHWCursorInitialized = FALSE;
     nAcl->UseHWCursor = FALSE;
+    nAcl->CursorAddress = -1;
     
     if (nPtr->noLinear) {
 	miBankInfoPtr pBankInfo;
@@ -1429,7 +1407,7 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    return FALSE;
 	
 	pBankInfo->pBankA = hwp->Base;
-	pBankInfo->pBankB = (unsigned char *)hwp->Base + 0x10000;
+	pBankInfo->pBankB = (unsigned char *)hwp->Base;
 	pBankInfo->BankSize = 0x10000;
 	pBankInfo->nBankDepth = pScrn->depth;
 	
@@ -1445,16 +1423,16 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    return FALSE;
 	}
 	xf86DrvMsg(pScrn->scrnIndex,X_INFO, "Using nonlinear mode\n");
-	xf86DrvMsg(pScrn->scrnIndex,X_INFO, "Using software cursor\n");
-
+	xf86DrvMsg(pScrn->scrnIndex,X_INFO, "Using software cursor in "
+		   "nonlinear mode\n");
 	miInitializeBackingStore(pScreen);
 	xf86SetBackingStore(pScreen);
+        xf86SetSilkenMouse(pScreen);
 
 	/* Initialise cursor functions */
 	miDCInitialize (pScreen, xf86GetPointerScreenFuncs());
 
     } else {
-	nAcl->CursorAddress = -1;
 	nAcl->cacheStart = -1;
 	nAcl->cacheEnd = -1;
 	xf86DrvMsg(pScrn->scrnIndex,X_INFO,
@@ -1483,8 +1461,12 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	} else xf86DrvMsg(scrnIndex, X_ERROR,
 			  "Too little space for H/W cursor.\n");
 	
+	if (!nPtr->noAccel && nPtr->noMMIO)
+	  xf86DrvMsg(pScrn->scrnIndex,X_INFO,
+		     "Acceleration disabled when not using MMIO\n");
+
 	/* Setup the acceleration primitives */
-	if (!nPtr->noAccel) {
+	if (!nPtr->noAccel && !nPtr->noMMIO) {
 	    nAcl->cacheStart = currentaddr - freespace;
 	    nAcl->cacheEnd = currentaddr;
 	    freespace = 0;
@@ -1505,6 +1487,7 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		Neo2097AccelInit(pScreen);
 		break;
 	    case NM2200 :
+	    case NM2230 :
 	    case NM2360 :
 	    case NM2380 :
 	        Neo2200AccelInit(pScreen);
@@ -1512,27 +1495,30 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    }
 	    xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Acceleration Initialized\n");
 	} 
-    
+
 	miInitializeBackingStore(pScreen);
 	xf86SetBackingStore(pScreen);
+        xf86SetSilkenMouse(pScreen);
 	
 	/* Initialise cursor functions */
 	miDCInitialize (pScreen, xf86GetPointerScreenFuncs());
 
-	if (nAcl->CursorAddress != -1) {
-	    /* HW cursor functions */
-	    if (!NeoCursorInit(pScreen)) {
-		xf86DrvMsg(scrnIndex, X_ERROR,
-			   "Hardware cursor initialization failed\n");
-		return FALSE;
-	    }
-	    nPtr->NeoHWCursorInitialized = TRUE;
-	} else
-	    nAcl->UseHWCursor = FALSE;
     }
 
+    if (nAcl->CursorAddress != -1) {
+      /* HW cursor functions */
+      if (!NeoCursorInit(pScreen)) {
+	xf86DrvMsg(scrnIndex, X_ERROR,
+		   "Hardware cursor initialization failed\n");
+	return FALSE;
+      }
+      nAcl->UseHWCursor = TRUE;
+      nPtr->NeoHWCursorInitialized = TRUE;
+    } else
+      nAcl->UseHWCursor = FALSE;
+    
     if (nPtr->shadowFB) {
-	RefreshAreaFuncPtr refreshArea = neoRefreshArea;
+        nPtr->refreshArea = neoRefreshArea;
 
 	if(nPtr->rotate) {
 	    if (!nPtr->PointerMoved) {
@@ -1541,25 +1527,29 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    }
 	    
 	   switch(pScrn->bitsPerPixel) {
-	   case 8:	refreshArea = neoRefreshArea8;	break;
-	   case 16:	refreshArea = neoRefreshArea16;	break;
-	   case 24:	refreshArea = neoRefreshArea24;	break;
-	   case 32:	refreshArea = neoRefreshArea32;	break;
+	   case 8:	nPtr->refreshArea = neoRefreshArea8;	break;
+	   case 16:	nPtr->refreshArea = neoRefreshArea16;	break;
+	   case 24:	nPtr->refreshArea = neoRefreshArea24;	break;
+	   case 32:	nPtr->refreshArea = neoRefreshArea32;	break;
 	   }
 	}
-
-	ShadowFBInit(pScreen, refreshArea);
+#if 0
+	ShadowFBInit(pScreen, nPtr->refreshArea);
+#else
+	shadowInit (pScreen, neoShadowUpdate, 0);
+#endif
     }
     
     /* Initialise default colourmap */
     if(!miCreateDefColormap(pScreen))
 	return FALSE;
 
-    if (!vgaHWHandleColormaps(pScreen))
+    if (!xf86HandleColormaps(pScreen, 256, pScrn->rgbBits,
+                         NEOLoadPalette, NULL, 
+                         CMAP_PALETTED_TRUECOLOR | CMAP_RELOAD_ON_MODE_SWITCH))
 	return FALSE;
 
-    if (pScrn->bitsPerPixel == 8)
-        racflag |= RAC_COLORMAP;
+    racflag |= RAC_COLORMAP;
     if (nPtr->NeoHWCursorInitialized)
         racflag |= RAC_CURSOR;
 
@@ -1609,7 +1599,7 @@ NEOAdjustFrame(int scrnIndex, int x, int y, int flags)
     nPtr = NEOPTR(pScrn);
     /* Scale Base by the number of bytes per pixel. */
 
-    switch (pScrn->bitsPerPixel) {
+    switch (pScrn->depth) {
     case  8 :
 	break;
     case 15 :
@@ -1780,9 +1770,9 @@ neoMapMem(ScrnInfoPtr pScrn)
 		    xf86MapVidMem(pScrn->scrnIndex,
 				  VIDMEM_MMIO, nPtr->NeoMMIOAddr,
 				  0x200000L);
+	    if (nPtr->NeoMMIOBase == NULL)
+	        return FALSE;
 	}
-	if (nPtr->NeoMMIOBase == NULL)
-	    return FALSE;
 
 	if (nPtr->pEnt->location.type == BUS_PCI)
 	    nPtr->NeoFbBase =
@@ -1874,25 +1864,27 @@ neoSave(ScrnInfoPtr pScrn)
     if (nPtr->NeoChipset == NM2160) {
         save->PanelHorizCenterReg4 = VGArGR(0x36);
     }
-    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
-	|| nPtr->NeoChipset == NM2380) {
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2230
+	|| nPtr->NeoChipset == NM2360 || nPtr->NeoChipset == NM2380) {
 	save->PanelHorizCenterReg4 = VGArGR(0x36);
 	save->PanelVertCenterReg5  = VGArGR(0x37);
 	save->PanelHorizCenterReg5 = VGArGR(0x38);
     }
     save->ExtColorModeSelect = VGArGR(0x90);
     save->VCLK3NumeratorLow = VGArGR(0x9B);
-    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
-	|| nPtr->NeoChipset == NM2380)
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2230
+	|| nPtr->NeoChipset == NM2360 || nPtr->NeoChipset == NM2380)
 	save->VCLK3NumeratorHigh = VGArGR(0x8F);
     save->VCLK3Denominator = VGArGR(0x9F);
-
+    save->ProgramVCLK = TRUE;
+    
     if (save->reg == NULL)
         save->reg = (regSavePtr)xnfcalloc(sizeof(regSaveRec), 1);
     else
         xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
 		   "Non-NULL reg in NeoSave: reg=0x%08X\n", save->reg);
 
+    save->reg->CR[0x23] = VGArCR(0x23);
     save->reg->CR[0x25] = VGArCR(0x25);
     save->reg->CR[0x2F] = VGArCR(0x2F);
     for (i = 0x40; i <= 0x59; i++) {
@@ -1949,6 +1941,7 @@ neoProgramShadowRegs(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore)
     case NM2097:
     case NM2160:
     case NM2200:
+    case NM2230:
     case NM2360:
     case NM2380:
     default:
@@ -1966,6 +1959,7 @@ neoProgramShadowRegs(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore)
     }
 
     if (noProgramShadowRegs) {
+	xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Not programming shadow registers\n");
 	if (nPtr->NeoSavedReg.reg){
 	    for (i = 0x40; i <= 0x59; i++) {
 		VGAwCR(i, nPtr->NeoSavedReg.reg->CR[i]);
@@ -2086,7 +2080,8 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
     vgaHWPtr hwp = VGAHWPTR(pScrn);
     unsigned char temp;
     int i;
-
+    Bool clock_hi = FALSE;
+    
     vgaHWProtect(pScrn,TRUE);		/* Blank the screen */
     
     VGAwGR(0x09,0x26);
@@ -2116,6 +2111,7 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
     case NM2097 :
     case NM2160 :
     case NM2200 :
+    case NM2230 :
     case NM2360 :
     case NM2380 :
 	temp &= 0x70; /* Save bits 6:4 */
@@ -2141,7 +2137,7 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
     /*
      * This function handles restoring the generic VGA registers.  */
     vgaHWRestore(pScrn, VgaReg,
-		 VGA_SR_MODE | VGA_SR_CMAP | (restoreFonts ? VGA_SR_FONTS : 0));
+		 VGA_SR_MODE | (restoreFonts ? VGA_SR_FONTS : 0));
 
     VGAwGR(0x0E, restore->ExtCRTDispAddr);
     VGAwGR(0x0F, restore->ExtCRTOffset);
@@ -2167,6 +2163,7 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
 	temp |= (restore->PanelDispCntlReg1 & ~0xDC);
 	break;
     case NM2200 :
+    case NM2230 :
     case NM2360 :
     case NM2380 :
 	temp &= 0x98; /* Save bits 7,4:3 */
@@ -2201,18 +2198,24 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
 	VGAwGR(0x36, restore->PanelHorizCenterReg4);
     }
 
-    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
-	|| nPtr->NeoChipset == NM2380) {
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2230
+	|| nPtr->NeoChipset == NM2360 || nPtr->NeoChipset == NM2380) {
         VGAwGR(0x36, restore->PanelHorizCenterReg4);
         VGAwGR(0x37, restore->PanelVertCenterReg5);
         VGAwGR(0x38, restore->PanelHorizCenterReg5);
     }
-
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2230
+	|| nPtr->NeoChipset == NM2360 || nPtr->NeoChipset == NM2380)
+	clock_hi = TRUE;
+    
     /* Program VCLK3 if needed. */
-    if (restore->ProgramVCLK) {
+    if (restore->ProgramVCLK
+	 && ((VGArGR(0x9B) != restore->VCLK3NumeratorLow)
+	    || (VGArGR(0x9F) !=  restore->VCLK3Denominator)
+	    || (clock_hi && ((VGArGR(0x8F) & ~0x0f)
+			     != (restore->VCLK3NumeratorHigh & ~0x0F))))) {
 	VGAwGR(0x9B, restore->VCLK3NumeratorLow);
-	if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
-	    || nPtr->NeoChipset == NM2380) {
+	if (clock_hi) {
 	    temp = VGArGR(0x8F);
 	    temp &= 0x0F; /* Save bits 3:0 */
 	    temp |= (restore->VCLK3NumeratorHigh & ~0x0F);
@@ -2220,8 +2223,11 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
 	}
 	VGAwGR(0x9F, restore->VCLK3Denominator);
     }
-
+    if (restore->biosMode)
+	VGAwCR(0x23,restore->biosMode);
+    
     if (restore->reg) {
+	VGAwCR(0x23,restore->reg->CR[0x23]);
 	VGAwCR(0x25,restore->reg->CR[0x25]);
 	VGAwCR(0x2F,restore->reg->CR[0x2F]);
 	for (i = 0x40; i <= 0x59; i++) {
@@ -2240,12 +2246,10 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
 	for (i = 0x90; i <= NEO_EXT_GR_MAX; i++) {
 	    VGAwGR(i, restore->reg->GR[i]);
 	}
-	xfree(restore->reg);
-	restore->reg = NULL;
     }
     /* Program vertical extension register */
-    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
-	|| nPtr->NeoChipset == NM2380) {
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2230
+	|| nPtr->NeoChipset == NM2360 || nPtr->NeoChipset == NM2380) {
 	VGAwCR(0x70, restore->VerticalExt);
     }
 
@@ -2259,11 +2263,11 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 {
     NEOPtr nPtr = NEOPTR(pScrn);
     NEOACLPtr nAcl = NEOACLPTR(pScrn);
-    int i;
     int hoffset, voffset;
     vgaHWPtr hwp = VGAHWPTR(pScrn);
     NeoRegPtr NeoNew = &nPtr->NeoModeReg;
     vgaRegPtr NeoStd = &hwp->ModeReg;
+    Bool noLcdStretch = nPtr->noLcdStretch;
 
     neoUnlock(pScrn);
 
@@ -2287,43 +2291,23 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
      */
     NeoStd->Attribute[16] = 0x01;
 
-    switch (pScrn->bitsPerPixel) {
+    switch (pScrn->depth) {
     case  8 :
 	NeoStd->CRTC[0x13] = pScrn->displayWidth >> 3;
 	NeoNew->ExtCRTOffset   = pScrn->displayWidth >> 11;
 	NeoNew->ExtColorModeSelect = 0x11;
 	break;
     case 15 :
+        NeoNew->ExtColorModeSelect = 0x12;
+	NeoStd->CRTC[0x13] = pScrn->displayWidth >> 2;
+	NeoNew->ExtCRTOffset   = pScrn->displayWidth >> 10;
+        break;
     case 16 :
-	if ((pScrn->weight.red == 5) &&
-	    (pScrn->weight.green == 5) &&
-	    (pScrn->weight.blue == 5)) {
-	    /* 15bpp */
-	    for (i = 0; i < 64; i++) {
-		NeoStd->DAC[i*3+0] = i << 1;
-		NeoStd->DAC[i*3+1] = i << 1;
-		NeoStd->DAC[i*3+2] = i << 1;
-	    }
-	    NeoNew->ExtColorModeSelect = 0x12;
-	} else {
-	    /* 16bpp */
-	    for (i = 0; i < 64; i++) {
-		NeoStd->DAC[i*3+0] = i << 1;
-		NeoStd->DAC[i*3+1] = i;
-		NeoStd->DAC[i*3+2] = i << 1;
-	    }
-	    NeoNew->ExtColorModeSelect = 0x13;
-	}
-	/* 15bpp & 16bpp */
+        NeoNew->ExtColorModeSelect = 0x13;
 	NeoStd->CRTC[0x13] = pScrn->displayWidth >> 2;
 	NeoNew->ExtCRTOffset   = pScrn->displayWidth >> 10;
 	break;
     case 24 :
-	for (i = 0; i < 256; i++) {
-	    NeoStd->DAC[i*3+0] = i;
-	    NeoStd->DAC[i*3+1] = i;
-	    NeoStd->DAC[i*3+2] = i;
-	}
 	NeoStd->CRTC[0x13] = (pScrn->displayWidth * 3) >> 3;
 	NeoNew->ExtCRTOffset   = (pScrn->displayWidth * 3) >> 11;
 	NeoNew->ExtColorModeSelect = 0x14;
@@ -2340,7 +2324,7 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
         | (((mode->CrtcVSyncStart) & 0x400) >> 8 )
           | (((mode->CrtcVSyncStart) & 0x400) >> 7 );
 
-    /* Disable read/write bursts if requested. */
+    /* Fast write bursts on unless disabled. */
     if (nPtr->onPciBurst) {
 	NeoNew->SysIfaceCntl1 = 0x30; 
     } else {
@@ -2414,17 +2398,21 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
      */
     NeoNew->PanelDispCntlReg2 = 0x00;
     NeoNew->PanelDispCntlReg3 = 0x00;
-    nAcl->UseHWCursor = TRUE;
+    nAcl->NoCursorMode = FALSE;
 
-    if ((!nPtr->noLcdStretch) &&
+    if ((!noLcdStretch) &&
 	(NeoNew->PanelDispCntlReg1 & 0x02)) {
 	if (mode->HDisplay == nPtr->NeoPanelWidth) {
+	    /*
+	     * Don't disable the flag.  It will be needed if another mode
+	     * is selected.
+	     */
 	    /*
 	     * No stretching required when the requested display width
 	     * equals the panel width.
 	     */
 	    xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Stretching disabled\n");
-	    nPtr->noLcdStretch = TRUE;
+	        noLcdStretch = TRUE;
 	} else {
 
 	    switch (mode->HDisplay) {
@@ -2434,18 +2422,18 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    case  800 :
 	    case 1024 :
 		NeoNew->PanelDispCntlReg2 |= 0xC6;
-		nAcl->UseHWCursor = FALSE;
+		nAcl->NoCursorMode = TRUE;
 		break;
 	    default   :
 		/* No stretching in these modes. */
 		xf86DrvMsg(pScrn->scrnIndex,X_INFO,
 			   "Stretching disabled not supported in this mode\n");
-		nPtr->noLcdStretch = TRUE;
+		noLcdStretch = TRUE;
 		break;
 	    }
 	}
     } else if (mode->Flags & V_DBLSCAN) {
-	nAcl->UseHWCursor = FALSE;
+	nAcl->NoCursorMode = TRUE;
     }
 
     /*
@@ -2475,7 +2463,7 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    NeoNew->PanelDispCntlReg3 |= 0x10;
 
 	    /* Calculate the horizontal and vertical offsets. */
-	    if (nPtr->noLcdStretch) {
+	    if (noLcdStretch) {
 		hoffset = ((nPtr->NeoPanelWidth - mode->HDisplay) >> 4) - 1;
 		voffset = ((nPtr->NeoPanelHeight - mode->VDisplay) >> 1) - 2;
 	    } else {
@@ -2512,7 +2500,8 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    }
 	}
     }
-
+    NeoNew->biosMode = neoFindMode(mode->HDisplay,mode->VDisplay,pScrn->depth);
+    
     /*
      * New->reg should be empty.  Just in
      * case it isn't, warn us and clear it anyway.
@@ -2573,8 +2562,8 @@ neoCalcVCLK(ScrnInfoPtr pScrn, long freq)
 		}
 	    }
 
-    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2360
-	|| nPtr->NeoChipset == NM2380) {
+    if (nPtr->NeoChipset == NM2200 || nPtr->NeoChipset == NM2230
+	|| nPtr->NeoChipset == NM2360 || nPtr->NeoChipset == NM2380) {
         /* NOT_DONE:  We are trying the full range of the 2200 clock.
            We should be able to try n up to 2047 */
 	nPtr->NeoModeReg.VCLK3NumeratorLow  = n_best;
@@ -2584,6 +2573,14 @@ neoCalcVCLK(ScrnInfoPtr pScrn, long freq)
 	nPtr->NeoModeReg.VCLK3NumeratorLow  = n_best | (f_best << 7);
     }
     nPtr->NeoModeReg.VCLK3Denominator = d_best;
+#ifdef DEBUG
+    ErrorF("neoVCLK: f:%f NumLow=%i NumHi=%i Den=%i Df=%f\n",
+	   f_target,
+	   nPtr->NeoModeReg.VCLK3NumeratorLow,
+	   nPtr->NeoModeReg.VCLK3NumeratorHigh,
+	   nPtr->NeoModeReg.VCLK3Denominator,
+	   f_best_diff);
+#endif
 }
 
 /*
@@ -2602,7 +2599,7 @@ NeoDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
     unsigned char LogicPowerMgmt = 0;
     unsigned char LCD_on = 0;
 
-    if (pScrn->vtSema)
+    if (!pScrn->vtSema)
 	return;
 
     switch (PowerManagementMode) {
@@ -2655,29 +2652,23 @@ static unsigned int
 neo_ddc1Read(ScrnInfoPtr pScrn)
 {
     register vgaHWPtr hwp = VGAHWPTR(pScrn);
-#if 0
-    register unsigned int ST01reg = ((NEOPtr)pScrn->driverPrivate)->vgaIOBase 
-                                     + 0x0A;
-#endif
     register unsigned int tmp;
 
-#if 0
-    while(inb(ST01reg)&0x8){};
-    while(!(inb(ST01reg)&0x8)) {};
-#endif
+    /* This needs to be investigated: we may have to swap this around */
+    while (!(hwp->readST01(hwp)&0x8)) {};
     while (hwp->readST01(hwp)&0x8) {};
-    while (!hwp->readST01(hwp)&0x8) {};
     
     tmp = (VGArGR(0xA1) & 0x08);
     
     return (tmp);
 }
 
-static void
+static xf86MonPtr
 neo_ddc1(int scrnIndex)
 {
     vgaHWPtr hwp = VGAHWPTR(xf86Screens[scrnIndex]);
     unsigned int reg1, reg2, reg3;
+    xf86MonPtr ret;
 
     /* initialize chipset */
     reg1 = VGArCR(0x21);
@@ -2686,10 +2677,117 @@ neo_ddc1(int scrnIndex)
     VGAwCR(0x21,0x00);
     VGAwCR(0x1D,0x01);  /* some Voodoo */ 
     VGAwGR(0xA1,0x2F);
-    xf86SetDDCproperties(xf86Screens[scrnIndex],xf86PrintEDID(
-	xf86DoEDID_DDC1(scrnIndex,vgaHWddc1SetSpeed,neo_ddc1Read)));
+    ret =  xf86DoEDID_DDC1(scrnIndex,vgaHWddc1SetSpeed,neo_ddc1Read);
     /* undo initialization */
     VGAwCR(0x21,reg1);
     VGAwCR(0x1D,reg2);
+    return ret;
 }
 
+static Bool
+neoDoDDC1(ScrnInfoPtr pScrn)
+{
+    Bool ret = FALSE;
+    vgaHWPtr hwp = VGAHWPTR(pScrn);
+
+    VGAwGR(0x09,0x26);
+    ret = xf86SetDDCproperties(pScrn,
+				xf86PrintEDID(neo_ddc1(pScrn->scrnIndex)));
+    VGAwGR(0x09,0x00);
+
+    return ret;
+}
+
+static Bool
+neoDoDDC2(ScrnInfoPtr pScrn)
+{
+    NEOPtr nPtr = NEOPTR(pScrn);    
+    vgaHWPtr hwp = VGAHWPTR(pScrn);
+    Bool ret = FALSE;
+
+    VGAwGR(0x09,0x26);
+    if (xf86LoadSubModule(pScrn, "i2c")) {
+        xf86LoaderReqSymLists(i2cSymbols, NULL);
+	if (neo_I2CInit(pScrn)) {
+	    ret = xf86SetDDCproperties(pScrn,xf86PrintEDID(xf86DoEDID_DDC2(
+					      pScrn->scrnIndex,nPtr->I2C)));
+	}
+    }
+    VGAwGR(0x09,0x00);
+
+    return ret;
+}
+
+static Bool
+neoDoDDCVBE(ScrnInfoPtr pScrn)
+{
+    NEOPtr nPtr = NEOPTR(pScrn);    
+    vgaHWPtr hwp = VGAHWPTR(pScrn);
+    vbeInfoPtr pVbe;
+    Bool ret = FALSE;
+
+    VGAwGR(0x09,0x26);
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+        if ((pVbe = VBEInit(NULL,nPtr->pEnt->index))) {
+	  ret = xf86SetDDCproperties(
+				     pScrn,xf86PrintEDID(vbeDoEDID(pVbe,NULL)));
+	  vbeFree(pVbe);
+	}
+    }
+    VGAwGR(0x09,0x00);
+    return ret;
+}
+
+static int
+neoFindMode(int xres, int yres, int depth)
+{
+    int xres_s;
+    int i, size;
+    biosMode *mode;
+
+    switch (depth) {
+    case 8:
+	size = sizeof(bios8) / sizeof(biosMode);
+	mode = bios8;
+	break;
+    case 15:
+	size = sizeof(bios15) / sizeof(biosMode);
+	mode = bios15;
+	break;
+    case 16:
+	size = sizeof(bios16) / sizeof(biosMode);
+	mode = bios16;
+	break;
+    case 24:
+	size = sizeof(bios24) / sizeof(biosMode);
+	mode = bios24;
+	break;
+    default:
+	return 0;
+    }
+
+    for (i = 0; i < size; i++) {
+	if (xres <= mode[i].x_res) {
+	    xres_s = mode[i].x_res;
+	    for (; i < size; i++) {
+		if (mode[i].x_res != xres_s)
+		    return mode[i-1].mode;
+		if (yres <= mode[i].y_res)
+		    return mode[i].mode;
+	    }
+	}
+    }
+    return mode[size - 1].mode;
+    
+}
+
+static void
+neoProbeDDC(ScrnInfoPtr pScrn, int index)
+{
+    vbeInfoPtr pVbe;
+
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+        pVbe = VBEInit(NULL,index);
+        ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
+    }
+}

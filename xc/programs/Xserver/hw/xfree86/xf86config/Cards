@@ -18,7 +18,7 @@
 # The majority of entries are just a binding of a model name to a
 # chipset/server and untested.
 #
-# $XFree86: xc/programs/Xserver/hw/xfree86/xf86config/Cards,v 3.69 2000/03/31 20:13:40 dawes Exp $
+# $XFree86: xc/programs/Xserver/hw/xfree86/xf86config/Cards,v 3.75 2000/12/12 17:01:40 dawes Exp $
 
 # VGA
 
@@ -1437,7 +1437,10 @@ SEE Unsupported VGA compatible
 NAME S3 Savage3D
 SEE Unsupported VGA compatible
 
-
+NAME S3 Savage4
+SERVER SVGA
+DRIVER vga
+UNSUPPORTED
 
 # ET4000/ET6000
 
@@ -1462,7 +1465,7 @@ DRIVER tseng
 NAME ET4000 W32i, W32p (generic)
 CHIPSET ET4000/W32(i/p)
 SERVER SVGA
-DRIVER tsemg
+DRIVER tseng
 LINE     #Option "linear"       # for linear mode at 8bpp
 LINE     #Option "noaccel"      # when problems with accelerator
 LINE     #Option "power_saver"  # enable VESA DPMS
@@ -1639,39 +1642,44 @@ SEE ET6000 (generic)
 
 # ATI
 
+NAME ATI Rage 128
+CHIPSET ati
+SERVER SVGA
+DRIVER r128
+
 NAME ATI 8514 Ultra (no VGA)
-CHIPSET ATI-Mach8
+CHIPSET ati
 SERVER Mach8
 DRIVER vga
 UNSUPPORTED
 
 NAME ATI Graphics Ultra
-CHIPSET ATI-Mach8
+CHIPSET ati
 SERVER Mach8
 DRIVER ati
 
 NAME ATI Graphics Ultra Pro
-CHIPSET ATI-Mach32
+CHIPSET ati
 SERVER Mach32
 DRIVER ati
 
 NAME ATI Wonder SVGA
-CHIPSET ATI vgawonder
+CHIPSET ati
 SERVER SVGA
 DRIVER ati
 
 NAME ATI Ultra Plus
-CHIPSET ATI-Mach32
+CHIPSET ati
 SERVER Mach32
 DRIVER ati
 
 NAME ATI Mach32
-CHIPSET ATI-Mach32
+CHIPSET ati
 SERVER Mach32
 DRIVER ati
 
 NAME ATI Mach64
-CHIPSET ATI-Mach64
+CHIPSET ati
 SERVER Mach64
 DRIVER ati
 NOCLOCKPROBE
@@ -2278,14 +2286,28 @@ SEE Generic VGA compatible
 NAME Trident TVGA 8800CS
 SEE Generic VGA compatible
 
+NAME Trident CyberBlade (generic)
+CHIPSET CyberBlade
+SERVER SVGA
+DRIVER trident
+NOCLOCKPROBE
+
+NAME Trident Blade3D (generic)
+CHIPSET Blade3D
+SERVER SVGA
+DRIVER trident
+NOCLOCKPROBE
+
 # SiS
 
 NAME SiS 530
 CHIPSET SIS520
+SERVER SVGA
 DRIVER sis
 
 NAME SiS 620
 CHIPSET SIS620
+SERVER SVGA
 DRIVER sis
 
 NAME SiS SG86C201
@@ -2404,35 +2426,29 @@ UNSUPPORTED
 
 # Number 9 I128
 
-NAME Number Nine Imagine I-128 (2-8MB)
+NAME Number Nine Imagine I-128
 CHIPSET I128
 SERVER I128
-DRIVER vga
-UNSUPPORTED
+DRIVER i128
+NOCLOCKPROBE
 
-NAME Number Nine Imagine I-128 Series 2 (2-4MB)
+NAME Number Nine Imagine I-128 Series 2
 CHIPSET I128
 SERVER I128
-DRIVER vga
-UNSUPPORTED
+DRIVER i128
+NOCLOCKPROBE
 
-NAME Revolution 3D (T2R)
+NAME Number Nine Revolution 3D (T2R)
 CHIPSET I128
 SERVER I128
-DRIVER vga
-UNSUPPORTED
+DRIVER i128
+NOCLOCKPROBE
 
-NAME Number Nine Revolution 3D AGP (4-8MB SGRAM)
+NAME Number Nine Imagine-128 Revolution IV (T2R4)
 CHIPSET I128
 SERVER I128
-DRIVER vga
-UNSUPPORTED
-
-NAME Number Nine Imagine-128-T2R
-CHIPSET I128
-SERVER I128
-DRIVER vga
-UNSUPPORTED
+DRIVER i128
+NOCLOCKPROBE
 
 # Matrox
 
@@ -2543,6 +2559,12 @@ DRIVER mga
 LINE VideoRam 8192
 NOCLOCKPROBE
 
+NAME Matrox Millennium G400
+CHIPSET mgag400
+SERVER SVGA
+DRIVER mga
+NOCLOCKPROBE
+
 NAME Matrox Mystique G200 16MB
 CHIPSET mgag200
 SERVER SVGA
@@ -2639,6 +2661,29 @@ SEE RIVA TNT
 NAME Creative Graphics Blaster TNT2
 SEE RIVA TNT2
 
+# 3Dfx
+NAME Voodoo Banshee (generic)
+SERVER SVGA
+CHIPSET Voodo Banshee
+DRIVER tdfx
+
+NAME Voodoo3 (generic)
+SERVER SVGA
+CHIPSET Voodoo3
+DRIVER tdfx
+
+NAME Elsa Victory II
+SEE Voodoo Banshee (generic)
+
+NAME Diamond Monster Fusion
+SEE Voodoo Banshee (generic)
+
+NAME AOpen PA2010
+SEE Voodoo Banshee (generic)
+
+NAME Chaintech Desperado 3F10
+SEE Voodoo Banshee (generic)
+
 # 3DLabs
 
 NAME ELSA GLoria-L/MX
@@ -2731,6 +2776,12 @@ DRIVER glint
 LINE #Option "no_accel"
 NOCLOCKPROBE
 
+NAME Appian Jeronimo 2000
+CHIPSET PERMEDIA 3
+SERVER XFree86
+DRIVER glint
+NOCLOCKPROBE
+
 # Alliance Semiconductor
 
 NAME Diamond Stealth Video 2500
@@ -2757,8 +2808,7 @@ SEE AT3D
 NAME NeoMagic (laptop/notebook)
 CHIPSET MagicGraph 128 series
 SERVER SVGA
-DRIVER vga
-UNSUPPORTED
+DRIVER neomagic
 LINE #    Chipset    "NM2160"
 LINE #    IOBase     0xfea00000
 LINE #    MemBase    0xfd000000
@@ -2791,6 +2841,14 @@ LINE #    Option     "sw_cursor"
 LINE #    Option     "noaccel"
 LINE #    Option     "fifo_moderate"
 LINE #    Option     "fifo_conservative"
+
+# Silicon Motion, Inc.
+
+NAME Silicon Motion Lynx family
+CHIPSET Lynx
+SERVER SVGA
+DRIVER siliconmotion
+NOCLOCKPROBE
 
 # Rendition
 
@@ -2853,6 +2911,18 @@ CHIPSET TGA
 SERVER TGA
 DRIVER tga
 RAMDAC Bt463
+
+# i810
+
+NAME Intel 810
+SERVER SVGA
+DRIVER i810
+
+# i740
+
+NAME Intel 740 (generic)
+SERVER SVGA
+DRIVER i740
 
 # Misc
 
