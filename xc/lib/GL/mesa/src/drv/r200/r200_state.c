@@ -699,22 +699,11 @@ static void r200UpdateSpecular( GLcontext *ctx )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    CARD32 p = rmesa->hw.ctx.cmd[CTX_PP_CNTL];
 
-   if ( ctx->_TriangleCaps & DD_SEPARATE_SPECULAR ) {
-      p |=  R200_SPECULAR_ENABLE;
-   } else {
-      p &= ~R200_SPECULAR_ENABLE;
-   }
 
    fprintf(stderr, "%s before COMPSEL: %x\n", __FUNCTION__,
 	   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]);
 
-   if ( rmesa->hw.ctx.cmd[CTX_PP_CNTL] != p ) {
-      R200_STATECHANGE( rmesa, ctx );
-      rmesa->hw.ctx.cmd[CTX_PP_CNTL] = p;
-   }
 
-   /* Bizzare: have to leave lighting enabled to get fog.
-    */
    R200_STATECHANGE( rmesa, tcl );
    R200_STATECHANGE( rmesa, vtx );
 
@@ -722,6 +711,11 @@ static void r200UpdateSpecular( GLcontext *ctx )
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] &= ~(3<<R200_VTX_COLOR_1_SHIFT);
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] &= ~R200_OUTPUT_COLOR_0;
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] &= ~R200_OUTPUT_COLOR_1;
+   rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_LIGHTING_ENABLE;
+   p &= ~R200_SPECULAR_ENABLE;
+
+   rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_DIFFUSE_SPECULAR_COMBINE;
+
 
    if ((ctx->Light.Enabled &&
 	ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)) {
@@ -731,21 +725,9 @@ static void r200UpdateSpecular( GLcontext *ctx )
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_0;
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
-   }
-   else if (ctx->Fog.Enabled) {
-      if (ctx->Light.Enabled) {
-	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
-	    ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT) |
-	     (R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
-	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_0;
-	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
-      } else {
-	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
-	    ((R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
-	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
-/* 	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE; */
-      }
+      p |=  R200_SPECULAR_ENABLE;
+      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= 
+	 ~R200_DIFFUSE_SPECULAR_COMBINE;
    }
    else if (ctx->Light.Enabled) {
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
@@ -753,9 +735,27 @@ static void r200UpdateSpecular( GLcontext *ctx )
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_0;
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
    } else if (ctx->Fog.ColorSumEnabled ) {
-      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_LIGHTING_ENABLE;
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
+	 ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT) |
+	  (R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
+      p |=  R200_SPECULAR_ENABLE;
+/*       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &=  */
+/* 	 ~R200_DIFFUSE_SPECULAR_COMBINE; */
    } else {
-      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_LIGHTING_ENABLE;
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
+	 ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT));	
+   }
+
+   if (ctx->Fog.Enabled) {
+       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
+	  ((R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
+       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
+   } else {
+   }
+
+   if ( rmesa->hw.ctx.cmd[CTX_PP_CNTL] != p ) {
+      R200_STATECHANGE( rmesa, ctx );
+      rmesa->hw.ctx.cmd[CTX_PP_CNTL] = p;
    }
 
    /* Update vertex/render formats
@@ -1154,14 +1154,6 @@ static void r200LightModelfv( GLcontext *ctx, GLenum pname,
 
       case GL_LIGHT_MODEL_COLOR_CONTROL:
 	 r200UpdateSpecular(ctx);
-
-	 R200_STATECHANGE( rmesa, tcl );
-	 if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR) 
-	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= 
-	       ~R200_DIFFUSE_SPECULAR_COMBINE;
-	 else
-	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= 
-	       R200_DIFFUSE_SPECULAR_COMBINE;
          break;
 
       default:
@@ -1942,10 +1934,11 @@ static void update_texturematrix( GLcontext *ctx )
 {
    r200ContextPtr rmesa = R200_CONTEXT( ctx );
    GLuint tpc = rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_0];
-   GLuint out_vfmt1 = rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1];
+   GLuint compsel = rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL];
    int unit;
 
    rmesa->TexMatEnabled = 0;
+   rmesa->TexMatCompSel = 0;
 
    for (unit = 0 ; unit < 2; unit++) {
       if (!ctx->Texture.Unit[unit]._ReallyEnabled) {
@@ -1955,6 +1948,8 @@ static void update_texturematrix( GLcontext *ctx )
 	 
 	 rmesa->TexMatEnabled |= (R200_TEXGEN_TEXMAT_0_ENABLE|
 				  R200_TEXMAT_0_ENABLE) << unit;
+
+	 rmesa->TexMatCompSel |= R200_OUTPUT_TEX_0 << unit;
 
 	 if (rmesa->TexGenEnabled & (R200_TEXMAT_0_ENABLE << unit)) {
 	    /* Need to preconcatenate any active texgen 
@@ -1985,18 +1980,12 @@ static void update_texturematrix( GLcontext *ctx )
       rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_0] = tpc;
    }
 
-
-   out_vfmt1 = 0;
-
-   if (tpc & R200_TEXGEN_TEXMAT_0_ENABLE)
-      out_vfmt1 |= 0x2 << R200_VTX_TEX0_COMP_CNT_SHIFT;
-
-   if (tpc & R200_TEXGEN_TEXMAT_1_ENABLE)
-      out_vfmt1 |= 0x2 << R200_VTX_TEX1_COMP_CNT_SHIFT;
-
-   if (out_vfmt1 != rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1]) {
+   compsel &= ~R200_OUTPUT_TEX_MASK;
+   compsel |= rmesa->TexMatCompSel | rmesa->TexGenCompSel;
+   if (compsel != rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]) {
       R200_STATECHANGE(rmesa, vtx);
-      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] = out_vfmt1;
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] = compsel;
+/*       fprintf(stderr, "compsel: %x\n", compsel); */
    }
 }
 

@@ -79,7 +79,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HW_POLYGON          R200_VF_PRIM_POLYGON
 
 
-static GLboolean discreet_prim[0x10] = {
+static GLboolean discrete_prim[0x10] = {
    0,				/* 0 none */
    1,				/* 1 points */
    1,				/* 2 lines */
@@ -173,7 +173,7 @@ do {									\
 
 
 /* TODO: Try to extend existing primitive if both are identical,
- * discreet and there are no intervening state changes.  (Somewhat
+ * discrete and there are no intervening state changes.  (Somewhat
  * duplicates changes to DrawArrays code)
  */
 static void EMIT_PRIM( GLcontext *ctx, 
@@ -202,9 +202,9 @@ static void EMIT_PRIM( GLcontext *ctx,
 /* Try & join small primitives
  */
 #if 0
-#define PREFER_DISCREET_ELT_PRIM( NR, PRIM ) 0
+#define PREFER_DISCRETE_ELT_PRIM( NR, PRIM ) 0
 #else
-#define PREFER_DISCREET_ELT_PRIM( NR, PRIM )			\
+#define PREFER_DISCRETE_ELT_PRIM( NR, PRIM )			\
   ((NR) < 20 ||							\
    ((NR) < 40 &&						\
     rmesa->tcl.hw_primitive == (PRIM|				\
@@ -253,7 +253,7 @@ void r200TclPrimitive( GLcontext *ctx,
    GLuint newprim = hw_prim | R200_VF_TCL_OUTPUT_VTX_ENABLE;
 
    if (newprim != rmesa->tcl.hw_primitive ||
-       !discreet_prim[hw_prim&0xf]) {
+       !discrete_prim[hw_prim&0xf]) {
       R200_NEWPRIM( rmesa );
       rmesa->tcl.hw_primitive = newprim;
    }

@@ -1092,6 +1092,7 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
    GLuint inputshift = R200_TEXGEN_0_INPUT_SHIFT + unit*4;
    GLuint tmp = rmesa->TexGenEnabled;
 
+   rmesa->TexGenCompSel &= ~(R200_OUTPUT_TEX_0 << unit);
    rmesa->TexGenEnabled &= ~(R200_TEXGEN_TEXMAT_0_ENABLE<<unit);
    rmesa->TexGenEnabled &= ~(R200_TEXMAT_0_ENABLE<<unit);
    rmesa->TexGenEnabled &= ~(R200_TEXGEN_INPUT_MASK<<inputshift);
@@ -1157,6 +1158,8 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
       /*  fprintf(stderr, "fallback unsupported texgen\n"); */
       return GL_FALSE;
    }
+
+   rmesa->TexGenCompSel |= R200_OUTPUT_TEX_0 << unit;
 
    if (tmp != rmesa->TexGenEnabled) {
       rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;

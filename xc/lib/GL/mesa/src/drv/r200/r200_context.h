@@ -349,7 +349,9 @@ struct r200_state_atom {
 #define VTX_TCL_OUTPUT_VTXFMT_1 4
 #define VTX_CMD_1               5
 #define VTX_TCL_OUTPUT_COMPSEL  6
-#define VTX_STATE_SIZE          7
+#define VTX_CMD_2               7
+#define VTX_STATE_CNTL          8
+#define VTX_STATE_SIZE          9
 
 
 #define VTX_COLOR(v,n)   (((v)>>(R200_VTX_COLOR_0_SHIFT+(n)*2))&\
@@ -453,15 +455,13 @@ struct r200_state_atom {
 #define CST_CMD_4                             9
 #define CST_SE_VAP_CNTL_STATUS                10
 #define CST_CMD_5                             11
-#define CST_SE_VTX_STATE_CNTL                 12
+#define CST_RE_POINTSIZE                      12
 #define CST_CMD_6                             13
-#define CST_RE_POINTSIZE                      14
-#define CST_CMD_7                             15
-#define CST_SE_TCL_INPUT_VTX_0                16
-#define CST_SE_TCL_INPUT_VTX_1                17
-#define CST_SE_TCL_INPUT_VTX_2                18
-#define CST_SE_TCL_INPUT_VTX_3                19
-#define CST_STATE_SIZE                        20
+#define CST_SE_TCL_INPUT_VTX_0                14
+#define CST_SE_TCL_INPUT_VTX_1                15
+#define CST_SE_TCL_INPUT_VTX_2                16
+#define CST_SE_TCL_INPUT_VTX_3                17
+#define CST_STATE_SIZE                        18
 
 
 
@@ -816,7 +816,9 @@ struct r200_context {
    GLboolean recheck_texgen[R200_MAX_TEXTURE_UNITS];
    GLboolean TexGenNeedNormals[R200_MAX_TEXTURE_UNITS];
    GLuint TexMatEnabled;
+   GLuint TexMatCompSel;
    GLuint TexGenEnabled;
+   GLuint TexGenCompSel;
    GLmatrix tmpmat;
 
    /* r200_tcl.c

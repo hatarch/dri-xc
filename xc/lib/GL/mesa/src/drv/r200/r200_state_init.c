@@ -294,9 +294,8 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.cst.cmd[CST_CMD_2] = cmdpkt(R200_EMIT_RE_AUX_SCISSOR_CNTL);
    rmesa->hw.cst.cmd[CST_CMD_3] = cmdpkt(R200_EMIT_RE_SCISSOR_TL_0);
    rmesa->hw.cst.cmd[CST_CMD_4] = cmdpkt(R200_EMIT_SE_VAP_CNTL_STATUS);
-   rmesa->hw.cst.cmd[CST_CMD_5] = cmdpkt(R200_EMIT_SE_VTX_STATE_CNTL);
-   rmesa->hw.cst.cmd[CST_CMD_6] = cmdpkt(R200_EMIT_RE_POINTSIZE);
-   rmesa->hw.cst.cmd[CST_CMD_7] = cmdpkt(R200_EMIT_TCL_INPUT_VTX_VECTOR_ADDR_0);
+   rmesa->hw.cst.cmd[CST_CMD_5] = cmdpkt(R200_EMIT_RE_POINTSIZE);
+   rmesa->hw.cst.cmd[CST_CMD_6] = cmdpkt(R200_EMIT_TCL_INPUT_VTX_VECTOR_ADDR_0);
    rmesa->hw.tam.cmd[TAM_CMD_0] = cmdpkt(R200_EMIT_PP_TAM_DEBUG3);
    rmesa->hw.tf.cmd[TF_CMD_0]   = cmdpkt(R200_EMIT_TFACTOR_0);
    rmesa->hw.tex[0].cmd[TEX_CMD_0] = cmdpkt(R200_EMIT_PP_TXFILTER_0);
@@ -313,6 +312,7 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.vap.cmd[VAP_CMD_0] = cmdpkt(R200_EMIT_VAP_CTL);
    rmesa->hw.vtx.cmd[VTX_CMD_0] = cmdpkt(R200_EMIT_VTX_FMT_0);
    rmesa->hw.vtx.cmd[VTX_CMD_1] = cmdpkt(R200_EMIT_OUTPUT_VTX_COMP_SEL);
+   rmesa->hw.vtx.cmd[VTX_CMD_2] = cmdpkt(R200_EMIT_SE_VTX_STATE_CNTL);
    rmesa->hw.vte.cmd[VTE_CMD_0] = cmdpkt(R200_EMIT_VTE_CNTL);
    rmesa->hw.mtl[0].cmd[MTL_CMD_0] = 
       cmdvec( R200_VS_MAT_0_EMISS, 1, 16 );
@@ -368,7 +368,6 @@ void r200InitState( r200ContextPtr rmesa )
 
    rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] = (depth_fmt |
   					       R200_Z_TEST_LESS |  
-/*  					       R200_Z_TEST_ALWAYS |  */
 					       R200_STENCIL_TEST_ALWAYS |
 					       R200_STENCIL_FAIL_KEEP |
 					       R200_STENCIL_ZPASS_KEEP |
@@ -438,7 +437,6 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.cst.cmd[CST_RE_SCISSOR_TL_0] = 0;
    rmesa->hw.cst.cmd[CST_RE_SCISSOR_BR_0] = 0;
    rmesa->hw.cst.cmd[CST_SE_VAP_CNTL_STATUS] = 0;
-   rmesa->hw.cst.cmd[CST_SE_VTX_STATE_CNTL] = 0x10001;
    rmesa->hw.cst.cmd[CST_RE_POINTSIZE] = 0x100010;
    rmesa->hw.cst.cmd[CST_SE_TCL_INPUT_VTX_0] =
       (0x0 << R200_VERTEX_POSITION_ADDR__SHIFT);
@@ -467,7 +465,6 @@ void r200InitState( r200ContextPtr rmesa )
       (R200_TXFORMAT_ST_ROUTE_STQ0 |
        (2 << R200_TXFORMAT_WIDTH_SHIFT) |
        (2 << R200_TXFORMAT_HEIGHT_SHIFT));
-/*    rmesa->hw.tex[0].cmd[TEX_PP_TXFORMAT_X] = R200_TEXCOORD_PROJ; */
    rmesa->hw.tex[0].cmd[TEX_PP_TXOFFSET] = 0;
    rmesa->hw.tex[0].cmd[TEX_PP_BORDER_COLOR] = 0;
 
@@ -502,7 +499,6 @@ void r200InitState( r200ContextPtr rmesa )
        (2 << R200_TXFORMAT_WIDTH_SHIFT) |
        (2 << R200_TXFORMAT_HEIGHT_SHIFT));
 
-/*    rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT_X] = R200_TEXCOORD_PROJ; */
    rmesa->hw.tex[1].cmd[TEX_PP_TXOFFSET] = 0;
 
    rmesa->hw.tex[1].cmd[TEX_PP_BORDER_COLOR] = 0;
@@ -555,18 +551,14 @@ void r200InitState( r200ContextPtr rmesa )
        R200_VTX_W0_FMT); 
 
 
-   rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = 
-      (R200_VTX_Z0 |
-       R200_VTX_W0 |
-       (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT));	
+   rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = 0;
    rmesa->hw.vtx.cmd[VTX_VTXFMT_1] = 0;
-   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] =
-      (R200_VTX_Z0 |
-       R200_VTX_W0 |
-       (R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT));	
+   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] = 
+      ((R200_VTX_Z0 | R200_VTX_W0 |
+       (R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT)));	
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] = 0;
-   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] = 
-      (R200_OUTPUT_XYZW);
+   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] = (R200_OUTPUT_XYZW);
+   rmesa->hw.vtx.cmd[VTX_STATE_CNTL] = R200_VSC_UPDATE_USER_COLOR_0_ENABLE;
 						   
 
    /* Matrix selection */
@@ -591,7 +583,6 @@ void r200InitState( r200ContextPtr rmesa )
 
 
    /* General TCL state */
-
    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] = 
       (R200_SPECULAR_LIGHTS |
        R200_DIFFUSE_SPECULAR_COMBINE |

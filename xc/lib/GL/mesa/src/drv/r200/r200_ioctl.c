@@ -245,7 +245,7 @@ void r200EmitAOS( r200ContextPtr rmesa,
    int *tmp;
 
    if (R200_DEBUG & DEBUG_IOCTL)
-      fprintf(stderr, "%s nr: %d sz %d\n", __FUNCTION__, nr, sz);
+      fprintf(stderr, "%s nr arrays: %d\n", __FUNCTION__, nr);
 
    cmd = (drmRadeonCmdHeader *)r200AllocCmdBuf( rmesa, sz * sizeof(int),
 						  __FUNCTION__ );
