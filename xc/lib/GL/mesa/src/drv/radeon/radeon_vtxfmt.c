@@ -705,10 +705,6 @@ void radeonVtxfmtInvalidate( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
 
-void radeonVtxfmtInvalidate( GLcontext *ctx )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
-
    rmesa->vb.recheck = GL_TRUE;
    rmesa->vb.fell_back = GL_FALSE;
 }
