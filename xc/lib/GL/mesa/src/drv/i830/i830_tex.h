@@ -76,7 +76,7 @@ void i830UpdateTexUnitProj( GLcontext *ctx, GLuint unit, GLboolean state );
 
 void i830DestroyTexObj( i830ContextPtr imesa, i830TextureObjectPtr t );
 void i830SwapOutTexObj( i830ContextPtr imesa, i830TextureObjectPtr t );
-int i830UploadTexImages( i830ContextPtr imesa, i830TextureObjectPtr t );
+int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t );
 
 void i830ResetGlobalLRU( i830ContextPtr imesa );
 void i830TexturesGone( i830ContextPtr imesa,

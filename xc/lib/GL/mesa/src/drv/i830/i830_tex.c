@@ -167,11 +167,6 @@ static void i830SetTexFilter( i830TextureObjectPtr t, GLenum minf, GLenum magf,
       case GL_NEAREST_MIPMAP_NEAREST:
 	 minFilt = FILTER_NEAREST;
 	 mipFilt = MIPFILTER_NEAREST;
-
-/*       if(magf == GL_LINEAR && 0) { */
-/* 	 bias -= 0.5; */
-/*       } */
-
 	 break;
       case GL_LINEAR_MIPMAP_NEAREST:
 	 minFilt = FILTER_LINEAR;
@@ -180,11 +175,6 @@ static void i830SetTexFilter( i830TextureObjectPtr t, GLenum minf, GLenum magf,
       case GL_NEAREST_MIPMAP_LINEAR:
 	 minFilt = FILTER_NEAREST;
 	 mipFilt = MIPFILTER_LINEAR;
-
-/*       if(magf == GL_LINEAR && 0) { */
-/* 	 bias -= 0.5; */
-/*       } */
-
 	 break;
       case GL_LINEAR_MIPMAP_LINEAR:
 	 minFilt = FILTER_LINEAR;
@@ -384,50 +374,52 @@ static void i830TexSubImage2D( GLcontext *ctx,
 }
 
 
+static void i830AllocTexObj( GLcontext *ctx, struct gl_texture_object *tObj ) 
+{
+   GLfloat bias = ctx->Texture.Unit[ctx->Texture.CurrentUnit].LodBias;
+   struct i830_texture_object_t *t = CALLOC_STRUCT(i830_texture_object_t);
+
+   /* Initialize non-image-dependent parts of the state:
+    */
+   t->globj = tObj;
+   t->Setup[I830_TEXREG_TM0LI] = STATE3D_LOAD_STATE_IMMEDIATE_2;
+   t->Setup[I830_TEXREG_TM0S0] = TM0S0_USE_FENCE;
+   t->Setup[I830_TEXREG_TM0S1] = 0;
+   t->Setup[I830_TEXREG_TM0S2] = 0;
+   t->Setup[I830_TEXREG_TM0S3] = 0;
+
+   t->Setup[I830_TEXREG_NOP0] = 0;
+   t->Setup[I830_TEXREG_NOP1] = 0;
+   t->Setup[I830_TEXREG_NOP2] = 0;
+
+   t->Setup[I830_TEXREG_MCS] = (STATE3D_MAP_COORD_SET_CMD |
+				MAP_UNIT(0) |
+				ENABLE_TEXCOORD_PARAMS |
+				TEXCOORDS_ARE_NORMAL |
+				TEXCOORDTYPE_CARTESIAN |
+				ENABLE_ADDR_V_CNTL |
+				TEXCOORD_ADDR_V_MODE(TEXCOORDMODE_WRAP) |
+				ENABLE_ADDR_U_CNTL |
+				TEXCOORD_ADDR_U_MODE(TEXCOORDMODE_WRAP));
+
+
+   t->dirty_images = ~0;
+
+   tObj->DriverData = t;
+   make_empty_list( t );
+
+   i830SetTexWrapping( t, tObj->WrapS, tObj->WrapT );
+   i830SetTexMaxAnisotropy( t, tObj->MaxAnisotropy );
+   i830SetTexFilter( t, tObj->MinFilter, tObj->MagFilter, bias );
+   i830SetTexBorderColor( t, tObj->_BorderChan );
+}
+
+
 static void i830BindTexture( GLcontext *ctx, GLenum target,
 			     struct gl_texture_object *tObj )
 {
-   if (target == GL_TEXTURE_2D) {
-      i830TextureObjectPtr t = (i830TextureObjectPtr) tObj->DriverData;
-
-      if (!t) {
-         GLfloat bias = ctx->Texture.Unit[ctx->Texture.CurrentUnit].LodBias;
-	 t = CALLOC_STRUCT(i830_texture_object_t);
-
-	 /* Initialize non-image-dependent parts of the state:
-	  */
-	 t->globj = tObj;
-	 t->Setup[I830_TEXREG_TM0LI] = STATE3D_LOAD_STATE_IMMEDIATE_2;
-	 t->Setup[I830_TEXREG_TM0S0] = TM0S0_USE_FENCE;
-	 t->Setup[I830_TEXREG_TM0S1] = 0;
-	 t->Setup[I830_TEXREG_TM0S2] = 0;
-	 t->Setup[I830_TEXREG_TM0S3] = 0;
-
-	 t->Setup[I830_TEXREG_NOP0] = 0;
-	 t->Setup[I830_TEXREG_NOP1] = 0;
-	 t->Setup[I830_TEXREG_NOP2] = 0;
-
-	 t->Setup[I830_TEXREG_MCS] = (STATE3D_MAP_COORD_SET_CMD |
-				      MAP_UNIT(0) |
-				      ENABLE_TEXCOORD_PARAMS |
-				      TEXCOORDS_ARE_NORMAL |
-				      TEXCOORDTYPE_CARTESIAN |
-				      ENABLE_ADDR_V_CNTL |
-				      TEXCOORD_ADDR_V_MODE(TEXCOORDMODE_WRAP) |
-				      ENABLE_ADDR_U_CNTL |
-				      TEXCOORD_ADDR_U_MODE(TEXCOORDMODE_WRAP));
-
-
-	 t->dirty_images = ~0;
-
-	 tObj->DriverData = t;
-	 make_empty_list( t );
-
-	 i830SetTexWrapping( t, tObj->WrapS, tObj->WrapT );
-	 i830SetTexMaxAnisotropy( t, tObj->MaxAnisotropy );
-	 i830SetTexFilter( t, tObj->MinFilter, tObj->MagFilter, bias );
-	 i830SetTexBorderColor( t, tObj->_BorderChan );
-      }
+   if (!tObj->DriverData) {
+      i830AllocTexObj( ctx, tObj );
    }
 }
 
@@ -545,8 +537,15 @@ i830ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case GL_COMPRESSED_INTENSITY:
       return &_mesa_texformat_i8;
 
+   case GL_YCBCR_MESA:
+      if (type == GL_UNSIGNED_SHORT_8_8_MESA ||
+	  type == GL_UNSIGNED_BYTE)
+         return &_mesa_texformat_ycbcr;
+      else
+         return &_mesa_texformat_ycbcr_rev;
+
    default:
-      fprintf(stderr, "unexpected texture format in %s", __FUNCTION__);
+      fprintf(stderr, "unexpected texture format in %s\n", __FUNCTION__);
       return NULL;
    }
 
@@ -579,8 +578,10 @@ void i830DDInitTextureFuncs( GLcontext *ctx )
       GLuint tmp = ctx->Texture.CurrentUnit;
       ctx->Texture.CurrentUnit = 0;
       i830BindTexture( ctx, GL_TEXTURE_2D, ctx->Texture.Unit[0].Current2D);
+      i830BindTexture( ctx, GL_TEXTURE_RECTANGLE_NV, ctx->Texture.Unit[0].CurrentRect);
       ctx->Texture.CurrentUnit = 1;
       i830BindTexture( ctx, GL_TEXTURE_2D, ctx->Texture.Unit[1].Current2D);
+      i830BindTexture( ctx, GL_TEXTURE_RECTANGLE_NV, ctx->Texture.Unit[1].CurrentRect);
       ctx->Texture.CurrentUnit = tmp;
    }
 }

@@ -1384,9 +1384,9 @@ void i830EmitHwStateLocked( i830ContextPtr imesa )
       i830PrintDirty( __FUNCTION__, imesa->dirty );
 
    if ((imesa->dirty & I830_UPLOAD_TEX0_IMAGE) && imesa->CurrentTexObj[0])
-      i830UploadTexImages(imesa, imesa->CurrentTexObj[0]);
+      i830UploadTexImagesLocked(imesa, imesa->CurrentTexObj[0]);
    if ((imesa->dirty & I830_UPLOAD_TEX1_IMAGE) && imesa->CurrentTexObj[1])
-      i830UploadTexImages(imesa, imesa->CurrentTexObj[1]);
+      i830UploadTexImagesLocked(imesa, imesa->CurrentTexObj[1]);
    if (imesa->dirty & I830_UPLOAD_CTX) {
       memcpy( imesa->sarea->ContextState,
 	     imesa->Setup, sizeof(imesa->Setup) );

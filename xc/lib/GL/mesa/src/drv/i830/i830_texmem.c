@@ -117,11 +117,10 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
    if (!image || !image->Data)
       return;
 
-   if (0) fprintf(stderr, "Uploading level : %d\n", level);
+   if (1) fprintf(stderr, "Uploading level : %d\n", level);
 
-   switch (image->TexFormat->MesaFormat) {
-   case MESA_FORMAT_I8:
-   case MESA_FORMAT_L8:
+   switch (image->TexFormat->TexelBytes) {
+   case 1:
       {
 	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[hwlevel].offset);
 	 GLubyte *src = (GLubyte *)image->Data;
@@ -135,10 +134,7 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
       }
       break;
 
-   case MESA_FORMAT_AL88:
-   case MESA_FORMAT_RGB565:
-   case MESA_FORMAT_ARGB1555:
-   case MESA_FORMAT_ARGB4444:
+   case 2:
       {
 	 GLushort *dst = (GLushort *)(t->BufAddr + t->image[hwlevel].offset);
 	 GLushort *src = (GLushort *)image->Data;
@@ -152,7 +148,7 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
       }
       break;
 
-   case MESA_FORMAT_ARGB8888:
+   case 4:
       {
 	 GLuint *dst = (GLuint *)(t->BufAddr + t->image[hwlevel].offset);
 	 GLuint *src = (GLuint *)image->Data;
@@ -167,8 +163,8 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
       break;
 
    default:
-      fprintf(stderr, "Not supported texture format %s\n",
-              _mesa_lookup_enum_by_nr(image->Format));
+      fprintf(stderr, "%s: Not supported texel size %d\n",
+	      __FUNCTION__, image->TexFormat->TexelBytes);
    }
 }
 
@@ -318,7 +314,7 @@ void i830TexturesGone( i830ContextPtr imesa,
  * other client's texture objects to make room for the upload.
  */
 
-int i830UploadTexImages( i830ContextPtr imesa, i830TextureObjectPtr t )
+int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
 {
    int i;
    int ofs;

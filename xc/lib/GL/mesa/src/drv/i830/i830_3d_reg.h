@@ -505,15 +505,6 @@
 #define VRTX_HAS_XY			(3<<1)
 #define VRTX_HAS_XYW			(4<<1)
 
-/* grantham - POINT_WIDTH for later implementation of GL_EXT_point_parameters;
-   need to uncomment point_width in vb.h and add point copy to SETUPFUNC */
-#define VRTX_FORMAT_NTEX(n)		(STATE3D_VERTEX_FORMAT_CMD | \
-					 VRTX_TEX_COORD_COUNT(n) | \
-					 VRTX_HAS_SPEC | \
-					 /* VRTX_HAS_POINT_WIDTH | */ \
-					 VRTX_HAS_DIFFUSE | \
-					 VRTX_HAS_XYZW)
-
 /* STATE3D_VERTEX_FORMAT_2, p206 */
 #define STATE3D_VERTEX_FORMAT_2_CMD	(CMD_3D|(0x0a<<24))
 #define VRTX_TEX_SET_7_FMT(x)		((x)<<14)
