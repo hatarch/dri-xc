@@ -534,13 +534,14 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
    switch ( pname ) {
    case GL_TEXTURE_ENV_COLOR: {
       GLubyte c[4];
-      GLuint col;
-      UNCLAMPED_FLOAT_TO_RGB_CHAN( c, texUnit->EnvColor );
-      col = radeonPackColor( 4, c[0], c[1], c[2], c[3] );
-      if ( rmesa->state.texture.unit[unit].pp_tfactor != col ) {
-	 if ( rmesa->state.texture.unit[unit].texobj )
+      GLuint envColor;
+      UNCLAMPED_FLOAT_TO_RGBA_CHAN( c, texUnit->EnvColor );
+      envColor = radeonPackColor( 4, c[0], c[1], c[2], c[3] );
+      if ( rmesa->state.texture.unit[unit].pp_tfactor != envColor ) {
+	 if ( rmesa->state.texture.unit[unit].texobj ) {
 	    RADEON_STATECHANGE( rmesa, (RADEON_UPLOAD_TEX0 << unit) );
-	 rmesa->state.texture.unit[unit].pp_tfactor = col;
+         }
+	 rmesa->state.texture.unit[unit].pp_tfactor = envColor;
       }
       break;
    }
