@@ -7,9 +7,8 @@
 #define LinuxDistribution LinuxRedHat
 #define DefaultCCOptions -ansi GccWarningOptions -pipe
 #define BuildXF86DRI YES
-#define GlxBuiltInTdfx YES
+#define HasGlide YES
+/* Optionally turn these on for debugging */
+/* #define GlxBuiltInTdfx YES */
 /* #define DoLoadableServer NO */
 #define SharedLibFont NO
-#define BuildXinerama NO
-
-

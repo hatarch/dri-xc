@@ -139,6 +139,7 @@
 #define SST_2D_PIXFMT_1BPP		(0<<SST_2D_SRC_FORMAT_SHIFT)
 #define SST_2D_SRC_COLORKEY_EX		BIT(0)
 #define SST_2D_GO			BIT(8)
+#define SST_2D_USECLIP1			BIT(23)
 
 /* 2D Registers */
 #define SST_2D_OFFSET           0x100000

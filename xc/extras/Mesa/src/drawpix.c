@@ -702,7 +702,7 @@ _mesa_DrawPixels( GLsizei width, GLsizei height,
 	    break;
 	 case GL_COLOR_INDEX:
             if (ctx->Visual->RGBAflag)
-               draw_index_pixels(ctx, x, y, width, height, type, pixels);
+               draw_rgba_pixels(ctx, x,y, width, height, format, type, pixels);
             else
                draw_rgba_pixels(ctx, x,y, width, height, format, type, pixels);
 	    break;

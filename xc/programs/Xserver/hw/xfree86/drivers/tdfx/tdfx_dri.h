@@ -15,8 +15,8 @@ typedef struct {
   int mem;
   int cpp;
   int stride;
-  int priv1;
-  int priv2;
+  int fifoOffset;
+  int fifoSize;
   int fbOffset;
   int backOffset;
   int depthOffset;
