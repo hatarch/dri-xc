@@ -44,37 +44,43 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri_xmesaapi.h"
 
 
-typedef struct {
-  drmHandle handle;
-  drmSize size;
-  drmAddress map;
-} tdfxRegion, *tdfxRegionPtr;
+typedef struct
+{
+    drmHandle handle;
+    drmSize size;
+    drmAddress map;
+}
+tdfxRegion, *tdfxRegionPtr;
 
-typedef struct {
-  tdfxRegion regs;
-  int deviceID;
-  int width;
-  int height;
-  int mem;
-  int cpp;
-  int stride;
-  int fifoOffset;
-  int fifoSize;
-  int fbOffset;
-  int backOffset;
-  int depthOffset;
-  int textureOffset;
-  int textureSize;
-  __DRIscreenPrivate *driScrnPriv;
-} tdfxScreenPrivate;
+typedef struct
+{
+    tdfxRegion regs;
+    int deviceID;
+    int width;
+    int height;
+    int mem;
+    int cpp;
+    int stride;
+    int fifoOffset;
+    int fifoSize;
+    int fbOffset;
+    int backOffset;
+    int depthOffset;
+    int textureOffset;
+    int textureSize;
+    __DRIscreenPrivate *driScrnPriv;
+}
+tdfxScreenPrivate;
 
-typedef struct {
-  volatile int fifoPtr;
-  volatile int fifoRead;
-  volatile int fifoOwner;
-  volatile int ctxOwner;
-  volatile int texOwner;
-} TDFXSAREAPriv;
+typedef struct
+{
+    volatile int fifoPtr;
+    volatile int fifoRead;
+    volatile int fifoOwner;
+    volatile int ctxOwner;
+    volatile int texOwner;
+}
+TDFXSAREAPriv;
 
 /* KW: The extra stuff we need to add to an fxContext to make it
  * equivalent to a tdfxContextPrivate struct.  It may be nice to
@@ -95,25 +101,27 @@ typedef struct tfxMesaContext tdfxContextPrivate;
 
 #include "fxdrv.h"
 
-extern GLboolean tdfxMapAllRegions(__DRIscreenPrivate *driScrnPriv);
-extern void tdfxUnmapAllRegions(__DRIscreenPrivate *driScrnPriv);
-extern GLboolean tdfxInitHW(__DRIdrawablePrivate *driDrawPrivate,
-                            tdfxContextPrivate *cPriv);
+extern GLboolean tdfxMapAllRegions(__DRIscreenPrivate * driScrnPriv);
+extern void tdfxUnmapAllRegions(__DRIscreenPrivate * driScrnPriv);
+extern GLboolean tdfxInitHW(__DRIdrawablePrivate * driDrawPrivate,
+                            tdfxContextPrivate * cPriv);
+
+extern void fxCloseHardware(void);
 
 extern void XMesaWindowMoved(void);
-extern void XMesaUpdateState();
+extern void XMesaUpdateState(void);
 extern void XMesaSetSAREA(void);
 
 /* This is the private interface between Glide and DRI */
-extern void grDRIOpen(char *pFB, char *pRegs, int deviceID, 
-		      int width, int height, 
-		      int mem, int cpp, int stride, 
-		      int fifoOffset, int fifoSize, 
-		      int fbOffset, int backOffset, int depthOffset, 
-		      int textureOffset, int textureSize, 
-		      volatile int *fifoPtr, volatile int *fifoRead);
-extern void grDRIPosition(int x, int y, int w, int h, 
-			  int numClip, XF86DRIClipRectPtr pClip);
+extern void grDRIOpen(char *pFB, char *pRegs, int deviceID,
+                      int width, int height,
+                      int mem, int cpp, int stride,
+                      int fifoOffset, int fifoSize,
+                      int fbOffset, int backOffset, int depthOffset,
+                      int textureOffset, int textureSize,
+                      volatile int *fifoPtr, volatile int *fifoRead);
+extern void grDRIPosition(int x, int y, int w, int h,
+                          int numClip, XF86DRIClipRectPtr pClip);
 extern void grDRILostContext(void);
 extern void grDRIImportFifo(int fifoPtr, int fifoRead);
 extern void grDRIInvalidateAll(void);
@@ -150,7 +158,7 @@ extern int prevLockLine;
 #else
 #define DEBUG_LOCK()
 #define DEBUG_RESET()
-#define DEBUG_CHECK_LOCK()    
+#define DEBUG_CHECK_LOCK()
 #endif
 
 /* !!! We may want to separate locks from locks with validation.
