@@ -747,7 +747,6 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	       __FUNCTION__, ctx, unit );
    }
 
-
    /* Set the texture environment state.  Isn't this nice and clean?
     * The Radeon will automagically set the texture alpha to 0xff when
     * the texture format does not include an alpha component.  This
@@ -863,7 +862,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 
    case GL_COMBINE_EXT:
       rmesa->texunit[unit].last_image_fmt = 0; /* don't cache these results */
-
+      rmesa->texunit[unit].last_env_mode = 0;
       /* Step 0:
        * Calculate how many arguments we need to process.
        */
@@ -1120,8 +1119,10 @@ static void radeonUpdateTextureUnit( GLcontext *ctx, int unit )
       } 
 
       format = tObj->Image[tObj->BaseLevel]->Format;
-      if (rmesa->texunit[unit].last_image_fmt != format) {
+      if (rmesa->texunit[unit].last_image_fmt != format ||
+          rmesa->texunit[unit].last_env_mode != texUnit->EnvMode) {
 	 rmesa->texunit[unit].last_image_fmt = format;
+	 rmesa->texunit[unit].last_env_mode = texUnit->EnvMode;
 	 radeonUpdateTextureEnv( ctx, unit );
       }
    }

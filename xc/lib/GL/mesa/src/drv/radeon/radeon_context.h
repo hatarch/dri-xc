@@ -137,7 +137,8 @@ typedef void (*radeon_point_func)( radeonContextPtr,
 
 struct radeon_texunit {
    radeonTexObjPtr texobj;
-   GLenum last_image_fmt;   
+   GLenum last_image_fmt;
+   GLenum last_env_mode;
    GLuint pp_txcblend;
    GLuint pp_txablend;
    GLuint pp_tfactor;
