@@ -283,6 +283,15 @@ I810Sync( ScrnInfoPtr pScrn )
    if (I810_DEBUG & (DEBUG_VERBOSE_ACCEL|DEBUG_VERBOSE_SYNC))
       ErrorF( "I810Sync\n");
    
+#ifdef XF86DRI
+   /* VT switching tries to do this.  
+    */
+   if (!pI810->LockHeld) {
+      ErrorF( "I810Sync called with lock not held\n" );
+      return;
+   }
+#endif
+
    /* Send a flush instruction and then wait till the ring is empty.
     * This is stronger than waiting for the blitter to finish as it also
     * flushes the internal graphics caches.
@@ -594,4 +603,16 @@ I810SelectBuffer(ScrnInfoPtr pScrn, int buffer)
 }
 
 
+void 
+I810RefreshRing(ScrnInfoPtr pScrn)
+{
+   I810Ptr pI810 = I810PTR(pScrn);
+      
+   pI810->LpRing.head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
+   pI810->LpRing.tail = INREG(LP_RING + RING_TAIL);
+   pI810->LpRing.space = pI810->LpRing.head - (pI810->LpRing.tail+8);
+   if (pI810->LpRing.space < 0) 
+      pI810->LpRing.space += pI810->LpRing.mem.Size;
 
+   pI810->AccelInfoRec->NeedToSync = TRUE;
+}

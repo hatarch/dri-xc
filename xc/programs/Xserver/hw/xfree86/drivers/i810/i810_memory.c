@@ -93,20 +93,18 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    pI810->gartfd = xf86open("/dev/agpgart", O_RDWR, 0);
 
    if (pI810->gartfd == -1) {	
-      ErrorF("%s %s: unable to open /dev/agpgart\n", 
-	     XCONFIG_PROBED, NAME);
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "unable to open /dev/agpgart\n");
       return FALSE;
    }
 
    if (xf86ioctl(pI810->gartfd, AGPIOC_ACQUIRE, 0) != 0) {
-      ErrorF("%s %s: AGPIOC_ACQUIRE failed\n", 
-	     XCONFIG_PROBED, NAME);
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "AGPIOC_ACQUIRE failed\n"); 
       return FALSE;
    }
 
    if (xf86ioctl(pI810->gartfd, AGPIOC_INFO, &agpinf) != 0) {
-      ErrorF("%s %s: error doing xf86ioctl(GARTIOCINFO)\n", 
-	     XCONFIG_PROBED, NAME);
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		 "error doing xf86ioctl(AGPIOC_INFO)\n");
       return FALSE;
    }
 
@@ -120,10 +118,9 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    alloc.pg_count = pages;
    alloc.type = 0;
 
-   ErrorF("Calling AGPIOC_ALLOCATE, pages: %d\n", alloc.pg_count);
    if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) != 0) {
-      ErrorF("%s %s: GART: allocation of %d pages failed\n", 
-	     XCONFIG_PROBED, NAME, pages);
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		 "AGPGART: allocation of %d pages failed\n", pages);
       return FALSE;
    }	
 
@@ -131,8 +128,8 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    bind.key = alloc.key;
 
    if (xf86ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
-      ErrorF("%s %s: GART: allocation of %d pages failed\n", 
-	     XCONFIG_PROBED, NAME, pages);
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		 "GART: allocation of %d pages failed\n", pages);
       return FALSE;
    }	
 
@@ -159,16 +156,14 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    tom += 0x7ffff;
    tom &= ~0x7ffff;
 
-   ErrorF("DCACHE: Calling AGPIOC_ALLOCATE, pages: %d\n", alloc.pg_count);
-   if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) != 0) {
-      ErrorF("%s %s: GART: No DCACHE memory available\n", XCONFIG_PROBED, NAME);
-   } else {
+   if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) == 0) {
       bind.pg_start = tom / 4096;
       bind.key = alloc.key;
 
       if (xf86ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
-	 ErrorF("%s %s: GART: allocation of %d DCACHE pages failed\n", 
-		XCONFIG_PROBED, NAME, alloc.pg_count);
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		    "GART: allocation of %d DCACHE pages failed\n", 
+		    alloc.pg_count);
       }	else {
 	 pI810->DcacheMem.Start = tom;
 	 pI810->DcacheMem.Size = 1024 * 4096;
@@ -178,10 +173,6 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    }
 
 
-
-
-
-
    /* Mouse cursor -- The i810 (crazy) needs a physical address in
     * system memory from which to upload the cursor.  We get this from 
     * the agpgart module using a special memory type.
@@ -189,16 +180,19 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    alloc.pg_count = 1;
    alloc.type = 2;
 
-   ErrorF("MOUSE: Calling AGPIOC_ALLOCATE, pages: %d\n", alloc.pg_count);
+
    if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) != 0) {
-      ErrorF("%s %s: GART: No MOUSE memory available\n", XCONFIG_PROBED, NAME);
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		    "GART: No physical memory available for mouse\n", 
+		    alloc.pg_count);
    } else {
       bind.pg_start = tom / 4096;
       bind.key = alloc.key;
 
       if (xf86ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
-	 ErrorF("%s %s: GART: allocation of %d MOUSE pages failed\n", 
-		XCONFIG_PROBED, NAME, alloc.pg_count);
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		    "GART: allocation of %d physical pages failed\n", 
+		    alloc.pg_count);
       }	else {
 	 pI810->CursorPhysical = alloc.physical;
 	 pI810->CursorStart = tom;

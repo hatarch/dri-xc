@@ -237,6 +237,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    }
 
    pI810->pDRIInfo = pDRIInfo;
+   pI810->LockHeld = 0;
 
    pDRIInfo->drmDriverName = I810KernelDriverName;
    pDRIInfo->clientDriverName = I810ClientDriverName;
@@ -538,23 +539,37 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
 }
 
 
-static void
+void
 I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType, 
 		   DRIContextType oldContextType, void *oldContext,
 		   DRIContextType newContextType, void *newContext)
 {
-   if (syncType == DRI_3D_SYNC)
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   I810Ptr pI810 = I810PTR(pScrn);
+
+   if (syncType == DRI_3D_SYNC && 
+       oldContextType == DRI_2D_CONTEXT &&
+       newContextType == DRI_2D_CONTEXT) 
    { 
       ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-      I810Ptr pI810 = I810PTR(pScrn);
-      
-      pI810->LpRing.head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
-      pI810->LpRing.tail = INREG(LP_RING + RING_TAIL);
-      pI810->LpRing.space = pI810->LpRing.head - (pI810->LpRing.tail+8);
-      if (pI810->LpRing.space < 0) 
-	 pI810->LpRing.space += pI810->LpRing.mem.Size;
 
-      pI810->AccelInfoRec->NeedToSync = TRUE;
+      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+	 ErrorF("I810DRISwapContext (in)\n");
+   
+      pI810->LockHeld = 1;
+      I810RefreshRing( pScrn );
+   }
+   else if (syncType == DRI_2D_SYNC && 
+	    oldContextType == DRI_NO_CONTEXT &&
+	    newContextType==DRI_2D_CONTEXT) 
+   { 
+      pI810->LockHeld = 0;
+      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+	 ErrorF("I810DRISwapContext (out)\n");
+   }
+   else {
+      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+	 ErrorF("I810DRISwapContext (other)\n");
    }
 }
 
@@ -711,30 +726,31 @@ I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
     */
    I810EmitFlush(pScrn);
    I810SetupForScreenToScreenCopy(pScrn, xdir, ydir, GXcopy, -1, -1);
-   while (nbox--) {
+   for ( ; nbox-- ; pbox++ ) {
       
       int x1 = pbox->x1;
       int y1 = pbox->y1;
-
       int destx = x1 + dx;
       int desty = y1 + dy;
-
-      int w=pbox->x2-x1+1;
-      int h=pbox->y2-y1+1;
+      int w = pbox->x2 - x1 + 1;
+      int h = pbox->y2 - y1 + 1;
       
       if ( destx < 0 ) w += destx, destx = 0; 
       if ( desty < 0 ) h += desty, desty = 0;
       if ( destx + w > screenwidth ) w = screenwidth - destx;
       if ( desty + h > screenheight ) h = screenheight - desty;
+      if ( w <= 0 ) continue;
+      if ( h <= 0 ) continue;
+      
 
-      ErrorF( "MoveBuffers %d,%d %dx%d dx: %d dy: %d\n",
-	      x1, y1, w, h, dx, dy);
+      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+	 ErrorF( "MoveBuffers %d,%d %dx%d dx: %d dy: %d\n",
+		 x1, y1, w, h, dx, dy);
 
       I810SelectBuffer(pScrn, I810_BACK);
       I810SubsequentScreenToScreenCopy(pScrn, x1, y1, destx, desty, w, h);
       I810SelectBuffer(pScrn, I810_DEPTH);
       I810SubsequentScreenToScreenCopy(pScrn, x1, y1, destx, desty, w, h);
-      pbox++;
    }
    I810SelectBuffer(pScrn, I810_FRONT);
    I810EmitFlush(pScrn);

@@ -1497,15 +1497,19 @@ I810ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
    if (!I810SetMode(pScrn, mode)) return FALSE;
 
 #ifdef XF86DRI
-  if (pI810->directRenderingEnabled) 
-    DRILock(screenInfo.screens[pScrn->scrnIndex]);
+   if (pI810->directRenderingEnabled) {
+      DRILock(screenInfo.screens[pScrn->scrnIndex]);
+      pI810->LockHeld = 1;
+   }
 #endif
 
    DoRestore(pScrn, &hwp->ModeReg, &pI810->ModeReg, FALSE);
 
 #ifdef XF86DRI
-  if (pI810->directRenderingEnabled)
-    DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+   if (pI810->directRenderingEnabled) {
+      DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+      pI810->LockHeld = 0;
+   }
 #endif
 
    return TRUE;
@@ -1574,7 +1578,6 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    I810Ptr pI810;
    VisualPtr visual;
    BoxRec MemBox;
-   int got_fallback_memory = 0;
 
    pScrn = xf86Screens[pScreen->myNum];
    pI810 = I810PTR(pScrn);
@@ -1594,31 +1597,13 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     * memory.  Wonder if this is going to be a problem...
     */
 
-#ifndef XF86DRI
-   /* This is daft: use drm to talk to the agp module, or else talk to
-    * it on its own.
-    */
-   if (!I810AllocateGARTMemory( pScrn )) {
-      I810FreeRec(pScrn);
-      return FALSE;
-   }
-#else
+#ifdef XF86DRI
    /*
     * Setup DRI after visuals have been established, but before cfbScreenInit
     * is called.   cfbScreenInit will eventually call into the drivers
     * InitGLXVisuals call back.
     */
    pI810->directRenderingEnabled = I810DRIScreenInit(pScreen); 
-
-   if (!pI810->directRenderingEnabled) {
-      if (I810AllocateGARTMemory( pScrn )) 
-	 got_fallback_memory = 1;
-      else
-      {
-	 I810FreeRec(pScrn);
-	 return FALSE;
-      }
-   }
 #endif
 
 
@@ -1805,8 +1790,10 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
 #ifdef XF86DRI
 #define Elements(x) sizeof(x)/sizeof(*x)
-   if (pI810->LpRing.mem.Start == 0)
+   if (pI810->LpRing.mem.Start == 0) {
       pI810->directRenderingEnabled = 0;
+      I810DRICloseScreen(pScreen);
+   }
 
    if (pI810->directRenderingEnabled) {
       int width = MemBox.x2 * pI810->cpp;
@@ -1820,6 +1807,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		    "Couldn't find depth/back buffer pitch");
 	 pI810->directRenderingEnabled = 0;
+	 I810DRICloseScreen(pScreen);
       }
       else {
 	 int sz = i810_pitches[i] * pScrn->virtualY;
@@ -1857,8 +1845,9 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 	 else 
 	 {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
-		       "Insufficient memory for back and/or depth buffers");
+		       "Insufficient memory for back and/or depth buffers\n");
 	    pI810->directRenderingEnabled = 0;
+	    I810DRICloseScreen(pScreen);
 	 }
       }
    } 
@@ -1872,9 +1861,14 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
    if (pI810->directRenderingEnabled) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Enabled\n");
+   } else {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Disabled\n");
+      if (!I810AllocateGARTMemory( pScrn )) 
+	 return FALSE;	 
+   }
 
-   } else if (!got_fallback_memory) {
-      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Failed\n");
+#else
+   if (!I810AllocateGARTMemory( pScrn )) {
       return FALSE;
    }
 #endif
@@ -1936,14 +1930,25 @@ I810AdjustFrame(int scrnIndex, int x, int y, int flags) {
 		  ((Base&0x00eF0000)>>16|EXT_START_ADDR_ENABLE));
 }
 
+
+
+/* These functions are usually called with the lock **not held**.
+ */
 static Bool
 I810EnterVT(int scrnIndex, int flags) {
    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
-#ifdef XF86DRI
    I810Ptr pI810 = I810PTR(pScrn);
 
+
+   if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+      ErrorF("\n\n\ENTER VT\n");
+
+#ifdef XF86DRI
    if (pI810->directRenderingEnabled) {
+      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+	 ErrorF("calling dri unlock\n");
       DRIUnlock( screenInfo.screens[scrnIndex] );
+      pI810->LockHeld = 0;
    }
 #endif
 
@@ -1960,12 +1965,21 @@ I810LeaveVT(int scrnIndex, int flags) {
    I810Ptr pI810 = I810PTR(pScrn);
 #endif
 
+   if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+      ErrorF("\n\n\nLeave VT\n");
+
+#ifdef XF86DRI
+   if (pI810->directRenderingEnabled) {      
+      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+	 ErrorF("calling dri lock\n");
+      DRILock( screenInfo.screens[scrnIndex] );
+      pI810->LockHeld = 1;
+   }
+#endif
+   I810RefreshRing( pScrn );
+   I810Sync( pScrn );
    I810Restore(pScrn);
    vgaHWLock(hwp);
-#ifdef XF86DRI
-   if (pI810->directRenderingEnabled) 
-      DRILock( screenInfo.screens[scrnIndex] );
-#endif
 }
 
 static Bool

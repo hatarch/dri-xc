@@ -192,6 +192,7 @@ typedef struct _I810Rec {
    Bool directRenderingEnabled;	/* false if XF86DRI not defined. */
 
 #ifdef XF86DRI
+   int LockHeld;
    DRIInfoPtr pDRIInfo;
    int drmSubFD;
    int numVisualConfigs;
@@ -257,6 +258,7 @@ extern void I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y,
 
 extern void I810SelectBuffer(ScrnInfoPtr pScrn, int buffer);
 
+extern void I810RefreshRing(ScrnInfoPtr pScrn);
 extern void I810EmitFlush(ScrnInfoPtr pScrn);
 
 
@@ -333,6 +335,7 @@ extern int I810_DEBUG;
 #define DEBUG_VERBOSE_MEMORY 0x20
 #define DEBUG_VERBOSE_CURSOR 0x40
 #define DEBUG_ALWAYS_SYNC    0x80
+#define DEBUG_VERBOSE_DRI    0x100
 
 
 /* Size of the mmio region.

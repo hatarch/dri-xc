@@ -46,10 +46,7 @@ typedef struct {
 typedef struct {
    volatile int ctxOwner;
    volatile int texOwner;	/* trigger texture uploads if necessary */
-   volatile int ringOwner;	/* either X server or no-one (kernel does an 
-				 * inreg always?)  Is this secure if 
-				 * clients can write to the sarea?
-				 */
+   volatile int ringOwner;	
 } I810SAREAPriv;
 
 
