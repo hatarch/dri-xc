@@ -68,8 +68,8 @@ typedef struct {
    GLint texSize[R128_NR_TEX_HEAPS];
    GLint logTexGranularity[R128_NR_TEX_HEAPS];
 
-   r128RegionRec mmio;
-   r128RegionRec agpTextures;
+   drmRegion mmio;
+   drmRegion agpTextures;
 
    drmBufMapPtr buffers;
 

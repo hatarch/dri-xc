@@ -64,39 +64,6 @@ r128ScreenPtr r128CreateScreen( __DRIscreenPrivate *sPriv )
    r128ScreenPtr r128Screen;
    R128DRIPtr r128DRIPriv = (R128DRIPtr)sPriv->pDevPriv;
 
-   /* Check the DRI version */
-   {
-      int major, minor, patch;
-      if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
-         if ( major != 3 || minor != 0 || patch < 0 ) {
-            char msg[128];
-            sprintf( msg, "r128 DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch );
-            __driMesaMessage( msg );
-            return GL_FALSE;
-         }
-      }
-   }
-
-   /* Check that the DDX driver version is compatible */
-   if ( sPriv->ddxMajor != 4 ||
-	sPriv->ddxMinor != 0 ||
-	sPriv->ddxPatch < 0 ) {
-      char msg[128];
-      sprintf( msg, "r128 DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
-      __driMesaMessage( msg );
-      return GL_FALSE;
-   }
-
-   /* Check that the DRM driver version is compatible */
-   if ( sPriv->drmMajor != 2 ||
-	sPriv->drmMinor != 1 ||
-	sPriv->drmPatch < 0 ) {
-      char msg[128];
-      sprintf( msg, "r128 DRI driver expected DRM driver version 2.1.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
-      __driMesaMessage( msg );
-      return GL_FALSE;
-   }
-
    /* Allocate the private area */
    r128Screen = (r128ScreenPtr) CALLOC( sizeof(*r128Screen) );
    if ( !r128Screen ) return NULL;
@@ -106,12 +73,10 @@ r128ScreenPtr r128CreateScreen( __DRIscreenPrivate *sPriv )
     */
    r128Screen->IsPCI = r128DRIPriv->IsPCI;
 
-   r128Screen->mmio.handle = r128DRIPriv->registerHandle;
-   r128Screen->mmio.size   = r128DRIPriv->registerSize;
-   if ( drmMap( sPriv->fd,
-		r128Screen->mmio.handle,
-		r128Screen->mmio.size,
-		(drmAddressPtr)&r128Screen->mmio.map ) ) {
+   r128Screen->mmio.handle = r128DRIPriv->registers.handle;
+   r128Screen->mmio.size   = r128DRIPriv->registers.size;
+   if ( drmMap( sPriv->fd, r128Screen->mmio.handle,
+		r128Screen->mmio.size, &r128Screen->mmio.map ) ) {
       FREE( r128Screen );
       return NULL;
    }
@@ -124,12 +89,12 @@ r128ScreenPtr r128CreateScreen( __DRIscreenPrivate *sPriv )
    }
 
    if ( !r128Screen->IsPCI ) {
-      r128Screen->agpTextures.handle = r128DRIPriv->agpTexHandle;
-      r128Screen->agpTextures.size   = r128DRIPriv->agpTexMapSize;
+      r128Screen->agpTextures.handle = r128DRIPriv->agpTextures.handle;
+      r128Screen->agpTextures.size   = r128DRIPriv->agpTextures.size;
       if ( drmMap( sPriv->fd,
 		   r128Screen->agpTextures.handle,
 		   r128Screen->agpTextures.size,
-		   (drmAddressPtr)&r128Screen->agpTextures.map ) ) {
+		   &r128Screen->agpTextures.map ) ) {
 	 drmUnmapBufs( r128Screen->buffers );
 	 drmUnmap( (drmAddress)r128Screen->mmio.map, r128Screen->mmio.size );
 	 FREE( r128Screen );
@@ -179,8 +144,8 @@ r128ScreenPtr r128CreateScreen( __DRIscreenPrivate *sPriv )
    } else {
       r128Screen->numTexHeaps = R128_NR_TEX_HEAPS;
       r128Screen->texOffset[R128_AGP_HEAP] =
-	 r128DRIPriv->agpTexOffset + R128_AGP_TEX_OFFSET;
-      r128Screen->texSize[R128_AGP_HEAP] = r128DRIPriv->agpTexMapSize;
+	 r128DRIPriv->agpTextures.offset + R128_AGP_TEX_OFFSET;
+      r128Screen->texSize[R128_AGP_HEAP] = r128DRIPriv->agpTextures.size;
       r128Screen->logTexGranularity[R128_AGP_HEAP] =
 	 r128DRIPriv->log2AGPTexGran;
    }

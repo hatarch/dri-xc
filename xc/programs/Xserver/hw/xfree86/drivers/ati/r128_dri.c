@@ -401,7 +401,6 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
     int           ret;
     unsigned long cntl;
     int           s, l;
-    int           flags;
 
     if (drmAgpAcquire(info->drmFD) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] AGP not available\n");
@@ -436,130 +435,106 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
 	return FALSE;
     }
 
-    info->agpOffset = 0;
+    info->agp.size *= 1024 * 1024;
+    info->agp.offset = 0;
 
-    if ((ret = drmAgpAlloc(info->drmFD, info->agpSize*1024*1024, 0, NULL,
-			   &info->agpMemHandle)) < 0) {
+    if ((ret = drmAgpAlloc(info->drmFD, info->agp.size, 0, NULL,
+			   (unsigned long *)&info->agp.handle)) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Out of memory (%d)\n", ret);
 	drmAgpRelease(info->drmFD);
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[agp] %d kB allocated with handle 0x%08x\n",
-	       info->agpSize*1024, info->agpMemHandle);
+	       info->agp.size / 1024, info->agp.handle);
 
-    if (drmAgpBind(info->drmFD, info->agpMemHandle, info->agpOffset) < 0) {
+    if (drmAgpBind(info->drmFD, info->agp.handle, info->agp.offset) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Could not bind\n");
-	drmAgpFree(info->drmFD, info->agpMemHandle);
+	drmAgpFree(info->drmFD, info->agp.handle);
 	drmAgpRelease(info->drmFD);
 	return FALSE;
     }
 
 				/* Initialize the CCE ring buffer data */
-    info->ringStart       = info->agpOffset;
-    info->ringMapSize     = info->ringSize*1024*1024 + 4096;
-    info->ringSizeLog2QW  = R128MinBits(info->ringSize*1024*1024/8) - 1;
-
-    info->ringReadOffset  = info->ringStart + info->ringMapSize;
-    info->ringReadMapSize = 4096;
+    info->ring.offset = info->agp.offset;
+    info->ring.size *= 1024 * 1024;
+    info->ringSizeLog2QW = R128MinBits( info->ring.size / 8 ) - 1;
 
 				/* Reserve space for vertex/indirect buffers */
-    info->bufStart        = info->ringReadOffset + info->ringReadMapSize;
-    info->bufMapSize      = info->bufSize*1024*1024;
+    info->buffers.offset = info->ring.offset + info->ring.size;
+    info->buffers.size *= 1024 * 1024;
 
 				/* Reserve the rest for AGP textures */
-    info->agpTexStart     = info->bufStart + info->bufMapSize;
-    s = (info->agpSize*1024*1024 - info->agpTexStart);
+    info->agpTextures.offset = info->buffers.offset + info->buffers.size;
+    s = (info->agp.size - info->agpTextures.offset);
     l = R128MinBits((s-1) / R128_NR_TEX_REGIONS);
     if (l < R128_LOG_TEX_GRANULARITY) l = R128_LOG_TEX_GRANULARITY;
-    info->agpTexMapSize   = (s >> l) << l;
-    info->log2AGPTexGran  = l;
+    info->agpTextures.size = (s >> l) << l;
+    info->log2AGPTexGran = l;
 
-    if (info->CCESecure) flags = DRM_READ_ONLY;
-    else                  flags = 0;
-
-    if (drmAddMap(info->drmFD, info->ringStart, info->ringMapSize,
-		  DRM_AGP, flags, &info->ringHandle) < 0) {
+    if (drmAddMap(info->drmFD, info->ring.offset, info->ring.size,
+		  DRM_AGP, DRM_READ_ONLY, &info->ring.handle) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[agp] Could not add ring mapping\n");
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] ring handle = 0x%08lx\n", info->ringHandle);
+	       "[agp] Ring handle = 0x%08lx\n", info->ring.handle);
 
-    if (drmMap(info->drmFD, info->ringHandle, info->ringMapSize,
-	       (drmAddressPtr)&info->ring) < 0) {
+    if (drmMap(info->drmFD, info->ring.handle,
+	       info->ring.size, &info->ring.map) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Could not map ring\n");
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[agp] Ring mapped at 0x%08lx\n",
-	       (unsigned long)info->ring);
+	       (unsigned long)info->ring.map);
 
-    if (drmAddMap(info->drmFD, info->ringReadOffset, info->ringReadMapSize,
-		  DRM_AGP, flags, &info->ringReadPtrHandle) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Could not add ring read ptr mapping\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] ring read ptr handle = 0x%08lx\n",
-	       info->ringReadPtrHandle);
-
-    if (drmMap(info->drmFD, info->ringReadPtrHandle, info->ringReadMapSize,
-	       (drmAddressPtr)&info->ringReadPtr) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Could not map ring read ptr\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] Ring read ptr mapped at 0x%08lx\n",
-	       (unsigned long)info->ringReadPtr);
-
-    if (drmAddMap(info->drmFD, info->bufStart, info->bufMapSize,
-		  DRM_AGP, 0, &info->bufHandle) < 0) {
+    if (drmAddMap(info->drmFD, info->buffers.offset, info->buffers.size,
+		  DRM_AGP, 0, &info->buffers.handle) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[agp] Could not add vertex/indirect buffers mapping\n");
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] vertex/indirect buffers handle = 0x%08lx\n",
-	       info->bufHandle);
+	       "[agp] Vertex/indirect buffers handle = 0x%08lx\n",
+	       info->buffers.handle);
 
-    if (drmMap(info->drmFD, info->bufHandle, info->bufMapSize,
-	       (drmAddressPtr)&info->buf) < 0) {
+    if (drmMap(info->drmFD, info->buffers.handle,
+	       info->buffers.size, &info->buffers.map) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[agp] Could not map vertex/indirect buffers\n");
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[agp] Vertex/indirect buffers mapped at 0x%08lx\n",
-	       (unsigned long)info->buf);
+	       (unsigned long)info->buffers.map);
 
-    if (drmAddMap(info->drmFD, info->agpTexStart, info->agpTexMapSize,
-		  DRM_AGP, 0, &info->agpTexHandle) < 0) {
+    if (drmAddMap(info->drmFD,
+		  info->agpTextures.offset, info->agpTextures.size,
+		  DRM_AGP, 0, &info->agpTextures.handle) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[agp] Could not add AGP texture map mapping\n");
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[agp] AGP texture map handle = 0x%08lx\n",
-	       info->agpTexHandle);
+	       info->agpTextures.handle);
 
-    if (drmMap(info->drmFD, info->agpTexHandle, info->agpTexMapSize,
-	       (drmAddressPtr)&info->agpTex) < 0) {
+    if (drmMap(info->drmFD, info->agpTextures.handle,
+	       info->agpTextures.size, &info->agpTextures.map) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[agp] Could not map AGP texture map\n");
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[agp] AGP Texture map mapped at 0x%08lx\n",
-	       (unsigned long)info->agpTex);
+	       (unsigned long)info->agpTextures.map);
 
 				/* Initialize Rage 128's AGP registers */
     cntl  = INREG(R128_AGP_CNTL);
     cntl &= ~R128_AGP_APER_SIZE_MASK;
-    switch (info->agpSize) {
+    switch (info->agp.size / 0x100000) {
     case 256: cntl |= R128_AGP_APER_SIZE_256MB; break;
     case 128: cntl |= R128_AGP_APER_SIZE_128MB; break;
     case  64: cntl |= R128_AGP_APER_SIZE_64MB;  break;
@@ -570,10 +545,10 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
     default:
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[agp] Illegal aperture size %d kB\n",
-		   info->agpSize*1024);
+		   info->agp.size / 1024);
 	return FALSE;
     }
-    OUTREG(R128_AGP_BASE, info->ringHandle); /* Ring buf is at AGP offset 0 */
+    OUTREG(R128_AGP_BASE, info->ring.handle); /* Ring buf is at AGP offset 0 */
     OUTREG(R128_AGP_CNTL, cntl);
 
     xf86EnableBusMaster(info->PciTag);
@@ -596,19 +571,39 @@ static Bool R128DRIPciInit(R128InfoPtr info)
    DRI-based clients. */
 static Bool R128DRIMapInit(R128InfoPtr info, ScreenPtr pScreen)
 {
-    int flags;
-
-    if (info->CCESecure) flags = DRM_READ_ONLY;
-    else                 flags = 0;
-
 				/* Map registers */
-    info->registerSize = R128_MMIOSIZE;
-    if (drmAddMap(info->drmFD, info->MMIOAddr, info->registerSize,
-		  DRM_REGISTERS, flags, &info->registerHandle) < 0) {
+    info->registers.size = R128_MMIOSIZE;
+    if ( drmAddMap( info->drmFD, info->MMIOAddr,
+		    info->registers.size,
+		    DRM_REGISTERS, DRM_READ_ONLY,
+		    &info->registers.handle ) < 0 ) {
 	return FALSE;
     }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm] register handle = 0x%08lx\n", info->registerHandle);
+    xf86DrvMsg( pScreen->myNum, X_INFO,
+		"[drm] Registers handle = 0x%08lx\n", info->registers.handle );
+
+    info->status.size = SAREA_MAX;
+
+    if ( drmAddMap( info->drmFD, 0, info->status.size,
+		    DRM_SHM, DRM_READ_ONLY | DRM_LOCKED | DRM_KERNEL,
+		    &info->status.handle ) < 0 ) {
+	xf86DrvMsg( pScreen->myNum, X_ERROR,
+		    "[drm] Could not add status page mapping\n" );
+	return FALSE;
+    }
+    xf86DrvMsg( pScreen->myNum, X_INFO,
+		"[drm] Status handle = 0x%08lx\n",
+		info->status.handle );
+
+    if ( drmMap( info->drmFD, info->status.handle,
+		 info->status.size, &info->status.map ) < 0 ) {
+	xf86DrvMsg( pScreen->myNum, X_ERROR,
+		    "[agp] Could not map status page\n" );
+	return FALSE;
+    }
+    xf86DrvMsg( pScreen->myNum, X_INFO,
+		"[agp] Status page mapped at 0x%08lx\n",
+		(unsigned long)info->status.map );
 
     return TRUE;
 }
@@ -621,8 +616,7 @@ static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
     drmInfo.is_pci              = info->IsPCI;
     drmInfo.cce_mode            = info->CCEMode;
-    drmInfo.cce_secure          = info->CCESecure;
-    drmInfo.ring_size           = info->ringSize*1024*1024;
+    drmInfo.ring_size           = info->ring.size;
     drmInfo.usec_timeout        = info->CCEusecTimeout;
 
     drmInfo.fb_bpp              = info->CurrentLayout.pixel_code;
@@ -639,11 +633,11 @@ static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
     drmInfo.span_offset         = info->spanOffset;
 
     drmInfo.fb_offset           = info->LinearAddr;
-    drmInfo.mmio_offset         = info->registerHandle;
-    drmInfo.ring_offset         = info->ringHandle;
-    drmInfo.ring_rptr_offset    = info->ringReadPtrHandle;
-    drmInfo.buffers_offset      = info->bufHandle;
-    drmInfo.agp_textures_offset = info->agpTexHandle;
+    drmInfo.mmio_offset         = info->registers.handle;
+    drmInfo.status_offset       = info->status.handle;
+    drmInfo.ring_offset         = info->ring.handle;
+    drmInfo.buffers_offset      = info->buffers.handle;
+    drmInfo.agp_textures_offset = info->agpTextures.handle;
 
     if (drmR128InitCCE(info->drmFD, &drmInfo) < 0) return FALSE;
 
@@ -654,28 +648,30 @@ static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
    DRI-based clients. */
 static Bool R128DRIBufInit(R128InfoPtr info, ScreenPtr pScreen)
 {
+    int num;
 				/* Initialize vertex buffers */
-    if ((info->bufNumBufs = drmAddBufs(info->drmFD,
-				       info->bufMapSize / R128_BUFFER_SIZE,
-				       R128_BUFFER_SIZE,
-				       DRM_AGP_BUFFER,
-				       info->bufStart)) <= 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[drm] Could not create vertex/indirect buffers list\n");
+    num = drmAddBufs( info->drmFD,
+		      info->buffers.size / R128_BUFFER_SIZE,
+		      R128_BUFFER_SIZE, DRM_AGP_BUFFER,
+		      info->buffers.offset );
+    if ( num <= 0 ) {
+	xf86DrvMsg( pScreen->myNum, X_ERROR,
+		    "[drm] Could not create vertex/indirect buffers list\n" );
 	return FALSE;
     }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm] Added %d %d byte vertex/indirect buffers\n",
-	       info->bufNumBufs, R128_BUFFER_SIZE);
+    xf86DrvMsg( pScreen->myNum, X_INFO,
+		"[drm] Added %d %d byte vertex/indirect buffers\n",
+		num, R128_BUFFER_SIZE );
 
-    if (!(info->buffers = drmMapBufs(info->drmFD))) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[drm] Failed to map vertex/indirect buffers list\n");
+    info->drmBuffers = drmMapBufs( info->drmFD );
+    if ( !info->drmBuffers ) {
+	xf86DrvMsg( pScreen->myNum, X_ERROR,
+		    "[drm] Failed to map vertex/indirect buffers list\n" );
 	return FALSE;
     }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm] Mapped %d vertex/indirect buffers\n",
-	       info->buffers->count);
+    xf86DrvMsg( pScreen->myNum, X_INFO,
+		"[drm] Mapped %d vertex/indirect buffers\n",
+		info->drmBuffers->count );
 
     return TRUE;
 }
@@ -949,13 +945,13 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->textureSize    = info->textureSize;
     pR128DRI->log2TexGran    = info->log2TexGran;
 
-    pR128DRI->registerHandle = info->registerHandle;
-    pR128DRI->registerSize   = info->registerSize;
+    pR128DRI->registers.handle = info->registers.handle;
+    pR128DRI->registers.size   = info->registers.size;
 
-    pR128DRI->agpTexHandle   = info->agpTexHandle;
-    pR128DRI->agpTexMapSize  = info->agpTexMapSize;
-    pR128DRI->log2AGPTexGran = info->log2AGPTexGran;
-    pR128DRI->agpTexOffset   = info->agpTexStart;
+    pR128DRI->agpTextures.handle = info->agpTextures.handle;
+    pR128DRI->agpTextures.size   = info->agpTextures.size;
+    pR128DRI->log2AGPTexGran     = info->log2AGPTexGran;
+    pR128DRI->agpTextures.offset = info->agpTextures.offset;
 
     return TRUE;
 }
@@ -973,35 +969,35 @@ void R128DRICloseScreen(ScreenPtr pScreen)
     }
 
 				/* De-allocate vertex buffers */
-    if (info->buffers) {
-	drmUnmapBufs(info->buffers);
-	info->buffers = NULL;
+    if (info->drmBuffers) {
+	drmUnmapBufs(info->drmBuffers);
+	info->drmBuffers = NULL;
     }
 
 				/* De-allocate all kernel resources */
     drmR128CleanupCCE(info->drmFD);
 
 				/* De-allocate all AGP resources */
-    if (info->agpTex) {
-	drmUnmap(info->agpTex, info->agpTexMapSize);
-	info->agpTex = NULL;
+    if (info->status.map) {
+	drmUnmap(info->status.map, info->status.size);
+	info->status.map = NULL;
     }
-    if (info->buf) {
-	drmUnmap(info->buf, info->bufMapSize);
-	info->buf = NULL;
+    if (info->agpTextures.map) {
+	drmUnmap(info->agpTextures.map, info->agpTextures.size);
+	info->agpTextures.map = NULL;
     }
-    if (info->ringReadPtr) {
-	drmUnmap(info->ringReadPtr, info->ringReadMapSize);
-	info->ringReadPtr = NULL;
+    if (info->buffers.map) {
+	drmUnmap(info->buffers.map, info->buffers.size);
+	info->buffers.map = NULL;
     }
-    if (info->ring) {
-	drmUnmap(info->ring, info->ringMapSize);
-	info->ring = NULL;
+    if (info->ring.map) {
+	drmUnmap(info->ring.map, info->ring.size);
+	info->ring.map = NULL;
     }
-    if (info->agpMemHandle) {
-	drmAgpUnbind(info->drmFD, info->agpMemHandle);
-	drmAgpFree(info->drmFD, info->agpMemHandle);
-	info->agpMemHandle = 0;
+    if (info->agp.handle) {
+	drmAgpUnbind(info->drmFD, info->agp.handle);
+	drmAgpFree(info->drmFD, info->agp.handle);
+	info->agp.handle = 0;
 	drmAgpRelease(info->drmFD);
     }
 

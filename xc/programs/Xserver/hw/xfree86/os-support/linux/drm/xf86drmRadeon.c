@@ -108,8 +108,8 @@ int drmRadeonInitCP( int fd, drmRadeonInit *info )
 
    init.fb_offset		= info->fb_offset;
    init.mmio_offset		= info->mmio_offset;
+   init.status_offset		= info->status_offset;
    init.ring_offset		= info->ring_offset;
-   init.ring_rptr_offset	= info->ring_rptr_offset;
    init.buffers_offset		= info->buffers_offset;
    init.agp_textures_offset	= info->agp_textures_offset;
 

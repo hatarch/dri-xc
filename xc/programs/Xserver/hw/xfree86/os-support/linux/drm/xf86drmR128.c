@@ -91,7 +91,6 @@ int drmR128InitCCE( int fd, drmR128Init *info )
    init.sarea_priv_offset	= info->sarea_priv_offset;
    init.is_pci			= info->is_pci;
    init.cce_mode		= info->cce_mode;
-   init.cce_secure		= info->cce_secure;
    init.ring_size		= info->ring_size;
    init.usec_timeout		= info->usec_timeout;
 
@@ -108,8 +107,8 @@ int drmR128InitCCE( int fd, drmR128Init *info )
 
    init.fb_offset		= info->fb_offset;
    init.mmio_offset		= info->mmio_offset;
+   init.status_offset		= info->status_offset;
    init.ring_offset		= info->ring_offset;
-   init.ring_rptr_offset	= info->ring_rptr_offset;
    init.buffers_offset		= info->buffers_offset;
    init.agp_textures_offset	= info->agp_textures_offset;
 

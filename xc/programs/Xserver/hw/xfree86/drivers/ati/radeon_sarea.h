@@ -258,4 +258,9 @@ typedef struct {
     int ctxOwner;		/* last context to upload state */
 } RADEONSAREAPriv, *RADEONSAREAPrivPtr;
 
+typedef struct {
+
+
+} RADEONStatusRec, *RADEONStatusPtr;
+
 #endif

@@ -88,14 +88,11 @@ typedef struct {
     int           log2TexGran;
 
     /* MMIO register data */
-    drmHandle     registerHandle;
-    drmSize       registerSize;
+    drmRegion     registers;
 
-    /* CCE AGP Texture data */
-    drmHandle     agpTexHandle;
-    drmSize       agpTexMapSize;
+    /* AGP Texture data */
+    drmRegion     agpTextures;
     int           log2AGPTexGran;
-    int           agpTexOffset;
 } R128DRIRec, *R128DRIPtr;
 
 #endif

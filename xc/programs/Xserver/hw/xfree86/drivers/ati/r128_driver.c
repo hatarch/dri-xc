@@ -128,7 +128,6 @@ typedef enum {
 #ifdef XF86DRI
   OPTION_IS_PCI,
   OPTION_CCE_PIO,
-  OPTION_NO_SECURITY,
   OPTION_USEC_TIMEOUT,
   OPTION_AGP_MODE,
   OPTION_AGP_SIZE,
@@ -156,7 +155,6 @@ OptionInfoRec R128Options[] = {
 #ifdef XF86DRI
   { OPTION_IS_PCI,       "ForcePCIMode",     OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_CCE_PIO,      "CCEPIOMode",       OPTV_BOOLEAN, {0}, FALSE },
-  { OPTION_NO_SECURITY,  "CCENoSecurity",    OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_USEC_TIMEOUT, "CCEusecTimeout",   OPTV_INTEGER, {0}, FALSE },
   { OPTION_AGP_MODE,     "AGPMode",          OPTV_INTEGER, {0}, FALSE },
   { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
@@ -1188,19 +1186,11 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	info->CCE2D = FALSE;
     }
 
-    if (xf86ReturnOptValBool(R128Options, OPTION_NO_SECURITY, FALSE)) {
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-		   "WARNING!!!  CCE Security checks disabled!!! **********\n");
-	info->CCESecure = FALSE;
-    } else {
-	info->CCESecure = TRUE;
-    }
-
-    info->agpMode        = R128_DEFAULT_AGP_MODE;
-    info->agpSize        = R128_DEFAULT_AGP_SIZE;
-    info->ringSize       = R128_DEFAULT_RING_SIZE;
-    info->bufSize        = R128_DEFAULT_BUFFER_SIZE;
-    info->agpTexSize     = R128_DEFAULT_AGP_TEX_SIZE;
+    info->agpMode = R128_DEFAULT_AGP_MODE;
+    info->agp.size = R128_DEFAULT_AGP_SIZE;
+    info->ring.size = R128_DEFAULT_RING_SIZE;
+    info->buffers.size = R128_DEFAULT_BUFFER_SIZE;
+    info->agpTextures.size = R128_DEFAULT_AGP_TEX_SIZE;
 
     info->CCEusecTimeout = R128_DEFAULT_CCE_TIMEOUT;
 
@@ -1217,8 +1207,8 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	}
 
 	if (xf86GetOptValInteger(R128Options,
-				 OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
-	    switch (info->agpSize) {
+				 OPTION_AGP_SIZE, (int *)&(info->agp.size))) {
+	    switch (info->agp.size) {
 	    case 4:
 	    case 8:
 	    case 16:
@@ -1229,47 +1219,50 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 		break;
 	    default:
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			   "Illegal AGP size: %d MB\n", info->agpSize);
+			   "Illegal AGP size: %d MB\n", info->agp.size);
 		return FALSE;
 	    }
 	}
 
 	if (xf86GetOptValInteger(R128Options,
-				 OPTION_RING_SIZE, &(info->ringSize))) {
-	    if (info->ringSize < 1 || info->ringSize >= (int)info->agpSize) {
+				 OPTION_RING_SIZE, &(info->ring.size))) {
+	    if (info->ring.size < 1 ||
+		info->ring.size >= (int)info->agp.size) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "Illegal ring buffer size: %d MB\n",
-			   info->ringSize);
+			   info->ring.size);
 		return FALSE;
 	    }
 	}
 
 	if (xf86GetOptValInteger(R128Options,
-				 OPTION_BUFFER_SIZE, &(info->bufSize))) {
-	    if (info->bufSize < 1 || info->bufSize >= (int)info->agpSize) {
+				 OPTION_BUFFER_SIZE, &(info->buffers.size))) {
+	    if (info->buffers.size < 1 ||
+		info->buffers.size >= (int)info->agp.size) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "Illegal vertex/indirect buffers size: %d MB\n",
-			   info->bufSize);
+			   info->buffers.size);
 		return FALSE;
 	    }
-	    if (info->bufSize > 2) {
+	    if (info->buffers.size > 2) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "Illegal vertex/indirect buffers size: %d MB\n",
-			   info->bufSize);
+			   info->buffers.size);
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "Clamping vertex/indirect buffers size to 2 MB\n");
-		info->bufSize = 2;
+		info->buffers.size = 2;
 	    }
 	}
 
-	if (info->ringSize + info->bufSize + info->agpTexSize >
-	    (int)info->agpSize) {
+	if (info->ring.size + info->buffers.size + info->agpTextures.size >
+	    (int)info->agp.size) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		       "Buffers are too big for requested AGP space\n");
 	    return FALSE;
 	}
 
-	info->agpTexSize = info->agpSize - (info->ringSize + info->bufSize);
+	info->agpTextures.size = info->agp.size - (info->ring.size +
+						   info->buffers.size);
     }
 
     if (xf86GetOptValInteger(R128Options, OPTION_USEC_TIMEOUT,
@@ -1679,13 +1672,14 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	}
 
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB AGP aperture\n", info->agpSize);
+		   "Using %d MB AGP aperture\n", info->agp.size);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for the ring buffer\n", info->ringSize);
+		   "Using %d MB for the ring buffer\n", info->ring.size);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for vertex/indirect buffers\n", info->bufSize);
+		   "Using %d MB for vertex/indirect buffers\n",
+		   info->buffers.size);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for AGP textures\n", info->agpTexSize);
+		   "Using %d MB for AGP textures\n", info->agpTextures.size);
 
 	/* Try for front, back, depth, and two framebuffers worth of
 	 * pixmap cache.  Should be enough for a fullscreen background

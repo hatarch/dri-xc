@@ -370,6 +370,11 @@ static void RADEONEngineInit(ScrnInfoPtr pScrn)
     RADEONEngineRestore(pScrn);
 }
 
+
+/* ================================================================
+ * MMIO-based 2D acceleration
+ */
+
 /* Setup for XAA SolidFill. */
 static void RADEONSetupForSolidFill(ScrnInfoPtr pScrn,
 				    int color, int rop, unsigned int planemask)
@@ -1091,7 +1096,7 @@ drmBufPtr RADEONCPGetBuffer( ScrnInfoPtr pScrn )
 	} while ( ( ret == -EBUSY ) && ( i++ < RADEON_TIMEOUT ) );
 
 	if ( ret == 0 ) {
-	    buf = &info->buffers->list[index];
+	    buf = &info->drmBuffers->list[index];
 	    buf->used = 0;
 	    if ( RADEON_VERBOSE ) {
 		xf86DrvMsg( pScrn->scrnIndex, X_INFO,

@@ -49,7 +49,6 @@ typedef struct {
    int sarea_priv_offset;
    int is_pci;
    int cce_mode;
-   int cce_secure;		/* FIXME: Deprecated, we should remove this */
    int ring_size;
    int usec_timeout;
 
@@ -62,8 +61,8 @@ typedef struct {
 
    unsigned int fb_offset;
    unsigned int mmio_offset;
+   unsigned int status_offset;
    unsigned int ring_offset;
-   unsigned int ring_rptr_offset;
    unsigned int buffers_offset;
    unsigned int agp_textures_offset;
 } drmR128Init;

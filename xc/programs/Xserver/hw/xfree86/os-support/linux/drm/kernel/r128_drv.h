@@ -94,8 +94,8 @@ typedef struct drm_r128_private {
 	drm_map_t *sarea;
 	drm_map_t *fb;
 	drm_map_t *mmio;
+	drm_map_t *status;
 	drm_map_t *cce_ring;
-	drm_map_t *ring_rptr;
 	drm_map_t *buffers;
 	drm_map_t *agp_textures;
 } drm_r128_private_t;

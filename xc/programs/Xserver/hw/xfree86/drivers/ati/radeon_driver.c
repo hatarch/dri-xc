@@ -1112,11 +1112,11 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	info->CPMode = RADEON_DEFAULT_CP_BM_MODE;
     }
 
-    info->agpMode       = RADEON_DEFAULT_AGP_MODE;
-    info->agpSize       = RADEON_DEFAULT_AGP_SIZE;
-    info->ringSize      = RADEON_DEFAULT_RING_SIZE;
-    info->bufSize       = RADEON_DEFAULT_BUFFER_SIZE;
-    info->agpTexSize    = RADEON_DEFAULT_AGP_TEX_SIZE;
+    info->agpMode = RADEON_DEFAULT_AGP_MODE;
+    info->agp.size = RADEON_DEFAULT_AGP_SIZE;
+    info->ring.size = RADEON_DEFAULT_RING_SIZE;
+    info->buffers.size = RADEON_DEFAULT_BUFFER_SIZE;
+    info->agpTextures.size = RADEON_DEFAULT_AGP_TEX_SIZE;
 
     info->CPusecTimeout = RADEON_DEFAULT_CP_TIMEOUT;
 
@@ -1133,8 +1133,8 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	}
 
 	if (xf86GetOptValInteger(RADEONOptions,
-				 OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
-	    switch (info->agpSize) {
+				 OPTION_AGP_SIZE, (int *)&(info->agp.size))) {
+	    switch (info->agp.size) {
 	    case 4:
 	    case 8:
 	    case 16:
@@ -1145,47 +1145,49 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 		break;
 	    default:
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			   "Illegal AGP size: %d MB\n", info->agpSize);
+			   "Illegal AGP size: %d MB\n", info->agp.size);
 		return FALSE;
 	    }
 	}
 
 	if (xf86GetOptValInteger(RADEONOptions,
-				 OPTION_RING_SIZE, &(info->ringSize))) {
-	    if (info->ringSize < 1 || info->ringSize >= info->agpSize) {
+				 OPTION_RING_SIZE, &(info->ring.size))) {
+	    if (info->ring.size < 1 || info->ring.size >= info->agp.size) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "Illegal ring buffer size: %d MB\n",
-			   info->ringSize);
+			   info->ring.size);
 		return FALSE;
 	    }
 	}
 
 	if (xf86GetOptValInteger(RADEONOptions,
-				 OPTION_BUFFER_SIZE, &(info->bufSize))) {
-	    if (info->bufSize < 1 || info->bufSize >= (int)info->agpSize) {
+				 OPTION_BUFFER_SIZE, &(info->buffers.size))) {
+	    if (info->buffers.size < 1 ||
+		info->buffers.size >= (int)info->agp.size) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "Illegal vertex/indirect buffers size: %d MB\n",
-			   info->bufSize);
+			   info->buffers.size);
 		return FALSE;
 	    }
-	    if (info->bufSize > 2) {
+	    if (info->buffers.size > 2) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "Illegal vertex/indirect buffers size: %d MB\n",
-			   info->bufSize);
+			   info->buffers.size);
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "Clamping vertex/indirect buffers size to 2 MB\n");
-		info->bufSize = 2;
+		info->buffers.size = 2;
 	    }
 	}
 
-	if (info->ringSize + info->bufSize + info->agpTexSize >
-	    info->agpSize) {
+	if (info->ring.size + info->buffers.size + info->agpTextures.size >
+	    info->agp.size) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		       "Buffers are too big for requested AGP space\n");
 	    return FALSE;
 	}
 
-	info->agpTexSize = info->agpSize - (info->ringSize + info->bufSize);
+	info->agpTextures.size = info->agp.size - (info->ring.size +
+						   info->buffers.size);
     }
 
     if (xf86GetOptValInteger(RADEONOptions, OPTION_USEC_TIMEOUT,
@@ -1596,14 +1598,21 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    break;
 	}
 
+	/* The sizes will have been converted from megabytes to bytes,
+	 * so we need to adjust them back for the output message.
+	 */
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB AGP aperture\n", info->agpSize);
+		   "Using %d MB AGP aperture\n",
+		   info->agp.size / 0x100000);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for the ring buffer\n", info->ringSize);
+		   "Using %d MB for the ring buffer\n",
+		   info->ring.size / 0x100000);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for vertex/indirect buffers\n", info->bufSize);
+		   "Using %d MB for vertex/indirect buffers\n",
+		   info->buffers.size / 0x100000);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for AGP textures\n", info->agpTexSize);
+		   "Using %d MB for AGP textures\n",
+		   info->agpTextures.size / 0x100000);
 
 	/* Try for front, back, depth, and three framebuffers worth of
 	 * pixmap cache.  Should be enough for a fullscreen background

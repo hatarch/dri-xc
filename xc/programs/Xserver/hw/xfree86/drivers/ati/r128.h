@@ -269,52 +269,30 @@ typedef struct {
 
     drmHandle         fbHandle;
 
-    drmSize           registerSize;
-    drmHandle         registerHandle;
+    drmRegion         registers;
+    drmRegion         status;
 
     Bool              IsPCI;            /* Current card is a PCI card */
 
-    drmSize           agpSize;
-    drmHandle         agpMemHandle;     /* Handle from drmAgpAlloc */
-    unsigned long     agpOffset;
-    unsigned char     *AGP;             /* Map */
+    drmRegion         agp;
     int               agpMode;
 
     Bool              CCEInUse;         /* CCE is currently active */
     int               CCEMode;          /* CCE mode that server/clients use */
     int               CCEFifoSize;      /* Size of the CCE command FIFO */
-    Bool              CCESecure;        /* CCE security enabled */
     int               CCEusecTimeout;   /* CCE timeout in usecs */
     Bool              CCE2D;            /* CCE is used for X server 2D prims */
 
 				/* CCE ring buffer data */
-    unsigned long     ringStart;        /* Offset into AGP space */
-    drmHandle         ringHandle;       /* Handle from drmAddMap */
-    drmSize           ringMapSize;      /* Size of map */
-    int               ringSize;         /* Size of ring (in MB) */
-    unsigned char     *ring;            /* Map */
+    drmRegion         ring;
     int               ringSizeLog2QW;
 
-    unsigned long     ringReadOffset;   /* Offset into AGP space */
-    drmHandle         ringReadPtrHandle; /* Handle from drmAddMap */
-    drmSize           ringReadMapSize;  /* Size of map */
-    unsigned char     *ringReadPtr;     /* Map */
-
 				/* CCE vertex/indirect buffer data */
-    unsigned long     bufStart;        /* Offset into AGP space */
-    drmHandle         bufHandle;       /* Handle from drmAddMap */
-    drmSize           bufMapSize;      /* Size of map */
-    int               bufSize;         /* Size of buffers (in MB) */
-    unsigned char     *buf;            /* Map */
-    int               bufNumBufs;      /* Number of buffers */
-    drmBufMapPtr      buffers;         /* Buffer map */
+    drmRegion         buffers;
+    drmBufMapPtr      drmBuffers;
 
-				/* CCE AGP Texture data */
-    unsigned long     agpTexStart;      /* Offset into AGP space */
-    drmHandle         agpTexHandle;     /* Handle from drmAddMap */
-    drmSize           agpTexMapSize;    /* Size of map */
-    int               agpTexSize;       /* Size of AGP tex space (in MB) */
-    unsigned char     *agpTex;          /* Map */
+				/* AGP Texture data */
+    drmRegion         agpTextures;
     int               log2AGPTexGran;
 
 				/* DRI screen private data */
