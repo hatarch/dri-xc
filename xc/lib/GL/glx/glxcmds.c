@@ -2203,6 +2203,7 @@ static struct name_address_pair GLX_functions[] = {
    { "__glXGetInternalVersion", (GLvoid *) __glXGetInternalVersion, NULL },
    { "__glXRegisterGLXExtensionString", (GLvoid *) __glXRegisterGLXExtensionString, NULL },
    { "__glXRegisterGLXFunction", (GLvoid *) __glXRegisterGLXFunction, NULL },
+   { "__glXWindowExists", (GLvoid *) __glXWindowExists, NULL },
 
    { NULL, NULL, NULL }   /* end of list */
 };
