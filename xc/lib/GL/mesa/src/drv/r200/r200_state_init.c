@@ -400,6 +400,7 @@ void r200InitState( r200ContextPtr rmesa )
 				     R200_ROUND_PREC_8TH_PIX);
 
    rmesa->hw.set.cmd[SET_RE_CNTL] = (R200_PERSPECTIVE_ENABLE |
+				     R200_SCISSOR_ENABLE |
 				     R200_VTX_STQ0_D3D |
 				     R200_VTX_STQ1_D3D);
 
