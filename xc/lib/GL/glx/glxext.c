@@ -455,15 +455,6 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
     XEDataObject dataObj;
     int major, minor;
 
-#ifdef GLX_DIRECT_RENDERING
-    /*
-    **Initialize the indirect GLX dispatch table.  It'll never change and
-    ** can be used by all indirect contexts.
-    */
-    if (!IndirectAPI)
-       IndirectAPI = __glXNewIndirectAPI();
-#endif
-
     /* The one and only long long lock */
     __glXLock();
 
@@ -549,6 +540,7 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
         __glXClientInfo(dpy, dpyPriv->majorOpcode);
     }
     __glXUnlock();
+
     return dpyPriv;
 }
 
@@ -941,9 +933,15 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
 	    __glXSetCurrentContext(gc);
 #ifdef GLX_DIRECT_RENDERING
             if (!gc->isDirect) {
-               assert(IndirectAPI);
+               if (!IndirectAPI)
+                  IndirectAPI = __glXNewIndirectAPI();
                _glapi_set_dispatch(IndirectAPI);
             }
+#else
+            /* if not direct rendering, always need indirect dispatch */
+            if (!IndirectAPI)
+               IndirectAPI = __glXNewIndirectAPI();
+            _glapi_set_dispatch(IndirectAPI);
 #endif
 	    gc->currentDpy = dpy;
 	    gc->currentDrawable = draw;
