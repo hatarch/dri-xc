@@ -275,6 +275,9 @@ static void add_debug_flags( const char *debug )
 
    if (strstr(debug, "sync")) 
       R200_DEBUG |= DEBUG_SYNC;
+
+   if (strstr(debug, "pix")) 
+      R200_DEBUG |= DEBUG_PIXEL;
 }
 
 /* Create the device specific context.
