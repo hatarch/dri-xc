@@ -238,9 +238,9 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 	   ((pciConfigPtr)pI810->PciInfo->thisCard)->busnum,
 	   ((pciConfigPtr)pI810->PciInfo->thisCard)->devnum,
 	   ((pciConfigPtr)pI810->PciInfo->thisCard)->funcnum);
-   pDRIInfo->ddxDriverMajorVersion = 0;
-   pDRIInfo->ddxDriverMinorVersion = 1;
-   pDRIInfo->ddxDriverPatchVersion = 0;
+   pDRIInfo->ddxDriverMajorVersion = I810_MAJOR_VERSION;
+   pDRIInfo->ddxDriverMinorVersion = I810_MINOR_VERSION;
+   pDRIInfo->ddxDriverPatchVersion = I810_PATCHLEVEL;
    pDRIInfo->frameBufferPhysicalAddress = pI810->LinearAddr;
    pDRIInfo->frameBufferSize = (((pScrn->displayWidth * 
 				  pScrn->virtualY * pI810->cpp) + 
