@@ -723,6 +723,7 @@ DRIClipNotifyAllDrawables( ScreenPtr pScreen )
 static void 
 DRITransitionToSharedBuffers( ScreenPtr pScreen )
 {
+   ErrorF("DRITransitionToSharedBuffers\n");
    DRIClipNotifyAllDrawables( pScreen );
 }
 
@@ -730,6 +731,7 @@ DRITransitionToSharedBuffers( ScreenPtr pScreen )
 static void 
 DRITransitionToPrivateBuffers( ScreenPtr pScreen )
 {
+   ErrorF("DRITransitionToPrivateBuffers\n");
    DRIClipNotifyAllDrawables( pScreen );
 }
 
@@ -740,6 +742,8 @@ DRITransitionTo3d( ScreenPtr pScreen )
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     DRIInfoPtr pDRIInfo = pDRIPriv->pDriverInfo;
 
+   ErrorF("DRITransitionTo3d\n");
+
     if (pDRIInfo->TransitionTo3d)
        pDRIInfo->TransitionTo3d( pScreen );
 }
@@ -749,6 +753,8 @@ DRITransitionTo2d( ScreenPtr pScreen )
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     DRIInfoPtr pDRIInfo = pDRIPriv->pDriverInfo;
+
+   ErrorF("DRITransitionTo2d\n");
 
     if (pDRIInfo->TransitionTo2d)
        pDRIInfo->TransitionTo2d( pScreen );
@@ -1623,13 +1629,24 @@ void DRIPrintDrawableLock(ScreenPtr pScreen, char *msg)
 }
 
 
-void
+/* Expanded this out return a value so that the server can tell if
+ * it's context has been changed from under it.
+ */
+int
 DRILock(ScreenPtr pScreen) {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+    char __ret = 0; 
 
-    if (!lockRefCount)
-      DRM_LIGHT_LOCK(pDRIPriv->drmFD, pDRIPriv->pSAREA, pDRIPriv->myContext);
+    if (!lockRefCount) {
+       DRM_CAS(pDRIPriv->pSAREA,
+	       pDRIPriv->myContext,
+	       DRM_LOCK_HELD|pDRIPriv->myContext,
+	       __ret);     
+       if (__ret) drmGetLock(pDRIPriv->drmFD,pDRIPriv->myContext,0);
+    }
+
     lockRefCount++;
+    return __ret;
 }
 
 void
@@ -1647,15 +1664,6 @@ DRIUnlock(ScreenPtr pScreen) {
     }
     if (!lockRefCount)
       DRM_UNLOCK(pDRIPriv->drmFD, pDRIPriv->pSAREA, pDRIPriv->myContext);
-}
-
-void
-DRIUnlockLockQuiescent(ScreenPtr pScreen) {
-    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
-   
-    DRM_UNLOCK(pDRIPriv->drmFD, pDRIPriv->pSAREA, pDRIPriv->myContext); 
-    DRM_LOCK(pDRIPriv->drmFD, pDRIPriv->pSAREA, pDRIPriv->myContext,
-	     DRM_LOCK_QUIESCENT|DRM_LOCK_FLUSH_ALL);
 }
 
 void *DRIGetSAREAPrivate(ScreenPtr pScreen)

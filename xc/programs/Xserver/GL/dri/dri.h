@@ -250,9 +250,8 @@ void DRIClipNotify(
     int dy);
 CARD32 DRIGetDrawableIndex(
     WindowPtr pWin);
-void DRILock(ScreenPtr pScreen);
+int DRILock(ScreenPtr pScreen);
 void DRIUnlock(ScreenPtr pScreen);
-void DRIUnlockLockQuiescent(ScreenPtr pScreen);
 
 DRIWrappedFuncsRec *DRIGetWrappedFuncs( ScreenPtr pScreen );
 
@@ -270,8 +269,6 @@ DRICreateContextPrivFromHandle(ScreenPtr pScreen,
 			       DRIContextFlags flags);
 Bool DRIDestroyContextPriv(DRIContextPrivPtr pDRIContextPriv);
 drmContext DRIGetContext(ScreenPtr pScreen);
-
-void DRIPrintDrawableLock(ScreenPtr pScreen, char *msg);
 
 #define _DRI_H_
 
