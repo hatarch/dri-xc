@@ -1101,7 +1101,7 @@ I830BIOSPreInit(ScrnInfoPtr pScrn, int flags)
    }
 
    pI830->directRenderingDisabled =
-	xf86ReturnOptValBool(pI830->Options, OPTION_DRI, FALSE);
+	!xf86ReturnOptValBool(pI830->Options, OPTION_DRI, TRUE);
 
 #ifdef XF86DRI
    if (!pI830->directRenderingDisabled) {
