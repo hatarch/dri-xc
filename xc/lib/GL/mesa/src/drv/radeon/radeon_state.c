@@ -1552,6 +1552,8 @@ static void radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
       	rmesa->state.color.drawOffset = rmesa->radeonScreen->frontOffset;
       	rmesa->state.color.drawPitch  = rmesa->radeonScreen->frontPitch;
       }
+      rmesa->state.pixel.readOffset = rmesa->state.color.drawOffset;
+      rmesa->state.pixel.readPitch = rmesa->state.color.drawPitch;
       radeonSetCliprects( rmesa, GL_FRONT_LEFT );
       break;
    case GL_BACK_LEFT:
@@ -1563,6 +1565,8 @@ static void radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
         rmesa->state.color.drawOffset = rmesa->radeonScreen->backOffset;
         rmesa->state.color.drawPitch  = rmesa->radeonScreen->backPitch;
       }
+      rmesa->state.pixel.readOffset = rmesa->state.color.drawOffset;
+      rmesa->state.pixel.readPitch = rmesa->state.color.drawPitch;
       radeonSetCliprects( rmesa, GL_BACK_LEFT );
       break;
    default:

@@ -689,13 +689,13 @@ static void r128DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 
       switch ( mode ) {
       case GL_FRONT_LEFT:
-	 rmesa->drawOffset = rmesa->r128Screen->frontOffset;
-	 rmesa->drawPitch  = rmesa->r128Screen->frontPitch;
+	 rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->frontOffset;
+	 rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->frontPitch;
 	 FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_FALSE );
 	 break;
       case GL_BACK_LEFT:
-	 rmesa->drawOffset = rmesa->r128Screen->backOffset;
-	 rmesa->drawPitch  = rmesa->r128Screen->backPitch;
+	 rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->backOffset;
+	 rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->backPitch;
 	 FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_FALSE );
 	 break;
       default:
