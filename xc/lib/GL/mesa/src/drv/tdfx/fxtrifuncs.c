@@ -285,8 +285,15 @@ fxDDChooseRenderState(GLcontext * ctx)
             ind |= FX_FLAT;
         if (flags & DD_TRI_LIGHT_TWOSIDE)
             ind |= FX_TWOSIDE;
+#if 000
+        /* XXX this is rather broken, don't use it. */
         if (flags & DD_MULTIDRAW)
             ind |= FX_FRONT_BACK;
+#else
+        if (flags & DD_MULTIDRAW)
+            ctx->IndirectTriangles |= DD_SW_RASTERIZE;
+#endif
+
         if (flags & (DD_POINT_ATTEN | DD_POINT_SMOOTH)) {
             ind |= FX_FALLBACK;
 #if 0
