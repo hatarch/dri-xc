@@ -83,5 +83,9 @@
 #define XprtServer NO
 #define SharedLibFont NO
 #undef XInputDrivers
+#if DoLoadableServer
 #define XF1Bpp NO
 #define XF4Bpp NO
+#else
+#define XInputDrivers mouse
+#endif
