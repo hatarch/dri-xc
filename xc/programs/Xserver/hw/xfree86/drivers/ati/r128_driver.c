@@ -1489,13 +1489,13 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 	if (xf86ReturnOptValBool(R128Options, OPTION_NOACCEL, FALSE)) {
 	    xf86DrvMsg(scrnIndex, X_WARNING,
-		       "Acceleration disabled, not initializing the DRI");
+		       "Acceleration disabled, not initializing the DRI\n");
 	    info->directRenderingEnabled = FALSE;
 #if 1
 	} else if (info->HasPanelRegs) {
 	    /* FIXME: Disable 3D support for FPs until it is tested  */
 	    xf86DrvMsg(scrnIndex, X_WARNING,
-		       "DRI disabled on Mobility 128 by default");
+		       "DRI disabled on Mobility 128 by default\n");
 	    info->directRenderingEnabled = FALSE;
 #endif
 	} else if (maxy <= pScrn->virtualY * 3) {
