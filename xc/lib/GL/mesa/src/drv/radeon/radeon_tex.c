@@ -314,6 +314,7 @@ radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    const struct gl_texture_format *texFormat;
+   GLuint unit = ctx->Texture.CurrentUnit;
    GLuint texSize;
    GLint txformat;
    GLubyte *data;
@@ -322,7 +323,7 @@ radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
       return GL_FALSE;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, t );
+      fprintf( stderr, "%s( %p, %d )\n", __FUNCTION__, texObj, level );
    }
 
    if ( t ) {
@@ -377,6 +378,13 @@ radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
       t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
    }
 
+   /* If we don't have a texture bound, bind this one.
+    */
+   if ( !rmesa->CurrentTexObj[unit] ) {
+      rmesa->CurrentTexObj[unit] = t;
+      t->bound |= unit + 1;
+   }
+
    rmesa->new_state |= RADEON_NEW_TEXTURE;
 
    *retainInternalCopy = GL_FALSE;
@@ -394,6 +402,7 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    const struct gl_texture_format *texFormat;
+   GLuint unit = ctx->Texture.CurrentUnit;
    GLuint texSize;
    GLint txformat;
    GLubyte *data;
@@ -402,7 +411,7 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
       return GL_FALSE;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, t );
+      fprintf( stderr, "%s( %p, %d )\n", __FUNCTION__, texObj, level );
    }
 
    if ( t ) {
@@ -461,6 +470,13 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
       t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
    }
 
+   /* If we don't have a texture bound, bind this one.
+    */
+   if ( !rmesa->CurrentTexObj[unit] ) {
+      rmesa->CurrentTexObj[unit] = t;
+      t->bound |= unit + 1;
+   }
+
    rmesa->new_state |= RADEON_NEW_TEXTURE;
 
    *retainInternalCopy = GL_FALSE;
@@ -480,6 +496,7 @@ radeonDDTexImage3D( GLcontext *ctx, GLenum target, GLint level,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    const struct gl_texture_format *texFormat;
+   GLuint unit = ctx->Texture.CurrentUnit;
    GLuint texSize;
    GLint txformat;
    GLubyte *data;
@@ -527,6 +544,14 @@ radeonDDTexImage3D( GLcontext *ctx, GLenum target, GLint level,
 
    t->image[level].data = data;
    t->dirty_images |= (1 << level);
+
+   /* If we don't have a texture bound, bind this one.
+    */
+   if ( !rmesa->CurrentTexObj[unit] ) {
+      rmesa->CurrentTexObj[unit] = t;
+      t->bound |= unit + 1;
+   }
+
    rmesa->new_state |= RADEON_NEW_TEXTURE;
 
    *retainInternalCopy = GL_FALSE;
@@ -867,6 +892,10 @@ static void radeonDDDeleteTexture( GLcontext *ctx,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)tObj->DriverData;
+
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, __FUNCTION__ "( %p )\n", tObj );
+   }
 
    if ( t ) {
       if ( t->bound ) {

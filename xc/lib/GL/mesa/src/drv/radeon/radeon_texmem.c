@@ -385,7 +385,6 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
  * require removing our own and/or other client's texture objects to
  * make room for these images.
  */
-/* NOTE: This function is only called while holding the hardware lock */
 int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 {
    int i;
