@@ -73,6 +73,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 				/* DRI support */
 #include "GL/glxint.h"
 #include "xf86drm.h"
+#include "xf86drmR128.h"
 #include "sarea.h"
 #define _XF86DRI_SERVER_
 #include "xf86dri.h"
@@ -127,7 +128,7 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
 
     if (R128CCE_USE_RING_BUFFER(info->CCEMode)) {
 	volatile CARD32 *r128RingReadPtr =
-	    (volatile CARD32 *)(info->AGP + info->ringReadOffset);
+	    (volatile CARD32 *)(info->ringReadPtr);
 	R128SAREAPrivPtr pSAREAPriv;
 
 	OUTREGP(R128_PM4_BUFFER_DL_WPTR,
@@ -162,6 +163,25 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
     }
 }
 
+/* Reset the ring buffer status, if the engine was reset */
+void R128CCEResetRing(ScrnInfoPtr pScrn)
+{
+    R128InfoPtr       info            = R128PTR(pScrn);
+    unsigned char    *R128MMIO        = info->MMIO;
+    R128SAREAPrivPtr  pSAREAPriv;
+    volatile CARD32  *r128RingReadPtr;
+
+    if (!info->CCEInUse || info->CCEMode == R128_PM4_NONPM4) return;
+
+    r128RingReadPtr = (volatile CARD32 *)(info->ringReadPtr);
+    pSAREAPriv      = (R128SAREAPrivPtr)DRIGetSAREAPrivate(pScrn->pScreen);
+
+    OUTREG(R128_PM4_BUFFER_DL_WPTR, 0);
+    OUTREG(R128_PM4_BUFFER_DL_RPTR, 0);
+    pSAREAPriv->ringWrite = 0;
+    *r128RingReadPtr = 0;
+}
+
 /* Start the CCE, but only if it is not already in use and the requested
    mode is a CCE mode.  The mode is stored in info->CCEMode. */
 void R128CCEStart(ScrnInfoPtr pScrn)
@@ -191,6 +211,7 @@ void R128CCEStop(ScrnInfoPtr pScrn)
     R128CCEWaitForIdle(pScrn);
     OUTREG(R128_PM4_MICRO_CNTL, 0);
     OUTREG(R128_PM4_BUFFER_CNTL, R128_PM4_NONPM4);
+    R128EngineReset(pScrn);
     info->CCEInUse = FALSE;
 }
 
@@ -440,6 +461,8 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
     unsigned int  vendor, device;
     int           ret;
     unsigned long cntl;
+    int           s, l;
+    int           flags;
     
     if (drmAgpAcquire(pR128->drmFD) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] AGP not available\n");
@@ -455,11 +478,11 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
     vendor = drmAgpVendorId(pR128->drmFD);
     device = drmAgpDeviceId(pR128->drmFD);
 
-#if 0
-    /* FIXME: This turns off AGP 2X mode */
-    /* FIXME: Make this configurable */
-    mode &= ~0x00000002;
-#endif
+    mode &= ~R128_AGP_MODE_MASK;
+    switch (pR128->agpMode) {
+    case 2:          mode |= R128_AGP_2X_MODE;
+    case 1: default: mode |= R128_AGP_1X_MODE;
+    }
 
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[agp] Mode 0x%08lx [AGP 0x%04x/0x%04x; Card 0x%04x/0x%04x]\n",
@@ -473,9 +496,9 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
 	return FALSE;
     }
 
-    /* FIXME: This size was chosen arbitrarily -- make it configurable */
-    pR128->agpSize = 8 * 1024 * 1024;
-    if ((ret = drmAgpAlloc(pR128->drmFD, pR128->agpSize, 0, NULL,
+    pR128->agpOffset = 0;
+
+    if ((ret = drmAgpAlloc(pR128->drmFD, pR128->agpSize*1024*1024, 0, NULL,
 			   &pR128->agpMemHandle)) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Out of memory (%d)\n", ret);
 	drmAgpRelease(pR128->drmFD);
@@ -483,53 +506,226 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[agp] %d kB allocated with handle 0x%08x\n",
-	       pR128->agpSize / 1024, pR128->agpMemHandle);
+	       pR128->agpSize*1024, pR128->agpMemHandle);
 
-    pR128->agpOffset = 0;
     if (drmAgpBind(pR128->drmFD, pR128->agpMemHandle, pR128->agpOffset) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Could not bind\n");
 	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
 	drmAgpRelease(pR128->drmFD);
 	return FALSE;
     }
-    if (drmAddMap(pR128->drmFD, pR128->agpOffset, pR128->agpSize,
-		  DRM_AGP, 0, &pR128->agpHandle) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Could not add mapping\n");
-	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
-	drmAgpRelease(pR128->drmFD);
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] handle = 0x%08lx\n", pR128->agpHandle);
 
-    if (drmMap(pR128->drmFD, pR128->agpHandle, pR128->agpSize,
-	       (drmAddressPtr)&pR128->AGP) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Could not map\n");
+				/* Initialize the CCE ring buffer data */
+    pR128->ringStart       = pR128->agpOffset;
+    pR128->ringMapSize     = pR128->ringSize*1024*1024 + 4096;
+    pR128->ringSizeLog2QW  = R128MinBits(pR128->ringSize*1024*1024/8) - 1;
+
+    pR128->ringReadOffset  = pR128->ringStart + pR128->ringMapSize;
+    pR128->ringReadMapSize = 4096;
+
+				/* Reserve space for the vertex buffer */
+    pR128->vbStart         = pR128->ringReadOffset + pR128->ringReadMapSize;
+    pR128->vbMapSize       = pR128->vbSize*1024*1024;
+
+				/* Reserve space for the indirect buffer */
+    pR128->indStart        = pR128->vbStart + pR128->vbMapSize;
+    pR128->indMapSize      = pR128->indSize*1024*1024;
+
+				/* Reserve the rest for AGP textures */
+    pR128->agpTexStart     = pR128->indStart + pR128->indMapSize;
+    s = (pR128->agpSize*1024*1024 - pR128->agpTexStart);
+    l = R128MinBits((s-1) / R128_NR_TEX_REGIONS);
+    if (l < R128_LOG_TEX_GRANULARITY) l = R128_LOG_TEX_GRANULARITY;
+    pR128->agpTexMapSize   = (s >> l) << l;
+    pR128->log2AGPTexGran  = l;
+
+    if (pR128->CCESecure) flags = DRM_READ_ONLY;
+    else                  flags = 0;
+
+    if (drmAddMap(pR128->drmFD, pR128->ringStart, pR128->ringMapSize,
+		  DRM_AGP, flags, &pR128->ringHandle) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Could not add ring mapping\n");
 	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
 	drmAgpRelease(pR128->drmFD);
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] Aperture mapped at 0x%08lx\n",
-	       (unsigned long)pR128->AGP);
+	       "[agp] ring handle = 0x%08lx\n", pR128->ringHandle);
+
+    if (drmMap(pR128->drmFD, pR128->ringHandle, pR128->ringMapSize,
+	       (drmAddressPtr)&pR128->ring) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Could not map ring\n");
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] Ring mapped at 0x%08lx\n",
+	       (unsigned long)pR128->ring);
+#if 1
+    pR128->agpHandle = pR128->ringHandle;
+#endif
+
+    if (drmAddMap(pR128->drmFD, pR128->ringReadOffset, pR128->ringReadMapSize,
+		  DRM_AGP, flags, &pR128->ringReadPtrHandle) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Could not add ring read ptr mapping\n");
+	drmUnmap(pR128->ring, pR128->ringMapSize);
+	pR128->ring = NULL;
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] ring read ptr handle = 0x%08lx\n",
+	       pR128->ringReadPtrHandle);
+
+    if (drmMap(pR128->drmFD, pR128->ringReadPtrHandle, pR128->ringReadMapSize,
+	       (drmAddressPtr)&pR128->ringReadPtr) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Could not map ring read ptr\n");
+	drmUnmap(pR128->ring, pR128->ringMapSize);
+	pR128->ring = NULL;
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] Ring read ptr mapped at 0x%08lx\n",
+	       (unsigned long)pR128->ringReadPtr);
     
+    if (drmAddMap(pR128->drmFD, pR128->vbStart, pR128->vbMapSize,
+		  DRM_AGP, 0, &pR128->vbHandle) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Could not add vertex buffers mapping\n");
+	drmUnmap(pR128->ringReadPtr, pR128->ringReadMapSize);
+	pR128->ringReadPtr = NULL;
+	drmUnmap(pR128->ring, pR128->ringMapSize);
+	pR128->ring = NULL;
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] vertex buffers handle = 0x%08lx\n", pR128->vbHandle);
+
+    if (drmMap(pR128->drmFD, pR128->vbHandle, pR128->vbMapSize,
+	       (drmAddressPtr)&pR128->vb) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Could not map vertex buffers\n");
+	drmUnmap(pR128->ringReadPtr, pR128->ringReadMapSize);
+	pR128->ringReadPtr = NULL;
+	drmUnmap(pR128->ring, pR128->ringMapSize);
+	pR128->ring = NULL;
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] Vertex buffers mapped at 0x%08lx\n",
+	       (unsigned long)pR128->vb);
+    
+    if (drmAddMap(pR128->drmFD, pR128->indStart, pR128->indMapSize,
+		  DRM_AGP, flags, &pR128->indHandle) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Could not add indirect buffers mapping\n");
+	drmUnmap(pR128->vb, pR128->vbMapSize);
+	pR128->vb = NULL;
+	drmUnmap(pR128->ringReadPtr, pR128->ringReadMapSize);
+	pR128->ringReadPtr = NULL;
+	drmUnmap(pR128->ring, pR128->ringMapSize);
+	pR128->ring = NULL;
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] indirect buffers handle = 0x%08lx\n", pR128->indHandle);
+
+    if (drmMap(pR128->drmFD, pR128->indHandle, pR128->indMapSize,
+	       (drmAddressPtr)&pR128->ind) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Could not map indirect buffers\n");
+	drmUnmap(pR128->vb, pR128->vbMapSize);
+	pR128->vb = NULL;
+	drmUnmap(pR128->ringReadPtr, pR128->ringReadMapSize);
+	pR128->ringReadPtr = NULL;
+	drmUnmap(pR128->ring, pR128->ringMapSize);
+	pR128->ring = NULL;
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] Indirect buffers mapped at 0x%08lx\n",
+	       (unsigned long)pR128->ind);
+    
+    if (drmAddMap(pR128->drmFD, pR128->agpTexStart, pR128->agpTexMapSize,
+		  DRM_AGP, 0, &pR128->agpTexHandle) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Could not add AGP texture map mapping\n");
+	drmUnmap(pR128->ind, pR128->indMapSize);
+	pR128->ind = NULL;
+	drmUnmap(pR128->vb, pR128->vbMapSize);
+	pR128->vb = NULL;
+	drmUnmap(pR128->ringReadPtr, pR128->ringReadMapSize);
+	pR128->ringReadPtr = NULL;
+	drmUnmap(pR128->ring, pR128->ringMapSize);
+	pR128->ring = NULL;
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] AGP texture map handle = 0x%08lx\n",
+	       pR128->agpTexHandle);
+
+    if (drmMap(pR128->drmFD, pR128->agpTexHandle, pR128->agpTexMapSize,
+	       (drmAddressPtr)&pR128->agpTex) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Could not map AGP texture map\n");
+	drmUnmap(pR128->ind, pR128->indMapSize);
+	pR128->ind = NULL;
+	drmUnmap(pR128->vb, pR128->vbMapSize);
+	pR128->vb = NULL;
+	drmUnmap(pR128->ringReadPtr, pR128->ringReadMapSize);
+	pR128->ringReadPtr = NULL;
+	drmUnmap(pR128->ring, pR128->ringMapSize);
+	pR128->ring = NULL;
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpRelease(pR128->drmFD);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] AGP Texture map mapped at 0x%08lx\n",
+	       (unsigned long)pR128->agpTex);
+
 				/* Initialize Rage 128's AGP registers */
     cntl  = INREG(R128_AGP_CNTL);
     cntl &= ~R128_AGP_APER_SIZE_MASK;
     switch (pR128->agpSize) {
-    case 256*1024*1024: cntl |= R128_AGP_APER_SIZE_256MB; break;
-    case 128*1024*1024: cntl |= R128_AGP_APER_SIZE_128MB; break;
-    case  64*1024*1024: cntl |= R128_AGP_APER_SIZE_64MB;  break;
-    case  32*1024*1024: cntl |= R128_AGP_APER_SIZE_32MB;  break;
-    case  16*1024*1024: cntl |= R128_AGP_APER_SIZE_16MB;  break;
-    case   8*1024*1024: cntl |= R128_AGP_APER_SIZE_8MB;   break;
-    case   4*1024*1024: cntl |= R128_AGP_APER_SIZE_4MB;   break;
+    case 256: cntl |= R128_AGP_APER_SIZE_256MB; break;
+    case 128: cntl |= R128_AGP_APER_SIZE_128MB; break;
+    case  64: cntl |= R128_AGP_APER_SIZE_64MB;  break;
+    case  32: cntl |= R128_AGP_APER_SIZE_32MB;  break;
+    case  16: cntl |= R128_AGP_APER_SIZE_16MB;  break;
+    case   8: cntl |= R128_AGP_APER_SIZE_8MB;   break;
+    case   4: cntl |= R128_AGP_APER_SIZE_4MB;   break;
     default:
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[agp] Illegal aperture size %d kB\n",
-		   pR128->agpSize / 1024);
-	drmUnmap(pR128->AGP, pR128->agpSize);
-	pR128->AGP = NULL;
+		   pR128->agpSize*1024);
+	drmUnmap(pR128->agpTex, pR128->agpTexMapSize);
+	pR128->agpTex = NULL;
+	drmUnmap(pR128->ind, pR128->indMapSize);
+	pR128->ind = NULL;
+	drmUnmap(pR128->vb, pR128->vbMapSize);
+	pR128->vb = NULL;
+	drmUnmap(pR128->ringReadPtr, pR128->ringReadMapSize);
+	pR128->ringReadPtr = NULL;
+	drmUnmap(pR128->ring, pR128->ringMapSize);
+	pR128->ring = NULL;
 	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
 	drmAgpRelease(pR128->drmFD);
 	return FALSE;
@@ -544,10 +740,15 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
    DRI-based clients. */
 static Bool R128DRIMapInit(R128InfoPtr pR128, ScreenPtr pScreen)
 {
+    int flags;
+
+    if (pR128->CCESecure) flags = DRM_READ_ONLY;
+    else                  flags = 0;
+
 				/* Map registers */
     pR128->registerSize = R128_MMIOSIZE;
     if (drmAddMap(pR128->drmFD, pR128->MMIOAddr, pR128->registerSize,
-		  DRM_REGISTERS, 0, &pR128->registerHandle) < 0) {
+		  DRM_REGISTERS, flags, &pR128->registerHandle) < 0) {
 	return FALSE;	
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
@@ -615,44 +816,8 @@ static void R128DRILoadMicrocode(ScrnInfoPtr pScrn)
 static void R128DRICCEInit(ScrnInfoPtr pScrn)
 {
     R128InfoPtr info = R128PTR(pScrn);
-    int         s, l;
 
-/* FIXME: These sizes ware chosen arbitrarily -- make them configurable */
-/* NOTE: These must be page aligned */
-#define RING_SIZE    1*1024*1024
-#define VERTBUF_SIZE 1*1024*1024
-#define INDBUF_SIZE  1*1024*1024
-
-    /* FIXME: Currently, the ring, vertex and indirect buffers all take
-       space, even when the CCEMode does not use them.  Make the use of
-       AGP space configurable by only reserving space for the buffers
-       that are required for the current CCEMode. */
-
-				/* Initialize the CCE ring buffer data */
-    info->ringStart      = 0;
-    info->ringSize       = RING_SIZE;
-    info->ringSizeLog2QW = R128MinBits(info->ringSize/8) - 1;
-    info->ringReadOffset = info->ringStart + info->ringSize + 4096;
-
-				/* Reserve space for the vertex buffer */
-    info->vbStart        = info->ringReadOffset + 4096;
-    info->vbSize         = VERTBUF_SIZE;
-
-				/* Reserve space for the indirect buffer */
-    info->indStart       = info->vbStart + info->vbSize;
-    info->indSize        = INDBUF_SIZE;
-
-				/* Reserve the rest for AGP textures */
-    info->agpTexStart    = info->indStart + info->indSize;
-    s = (info->agpSize - info->agpTexStart);
-    l = R128MinBits((s-1) / R128_NR_TEX_REGIONS);
-    if (l < R128_LOG_TEX_GRANULARITY) l = R128_LOG_TEX_GRANULARITY;
-    info->agpTexSize     = (s >> l) << l;
-    info->log2AGPTexGran = l;
-
-				/* Initialize the CCE ring buffer FIFO size */
-    info->CCEInUse       = FALSE;
-    info->CCEMode        = R128_CCE_MODE;
+				/* CCEMode is initialized in r128_driver.c */
     switch (info->CCEMode) {
     case R128_PM4_NONPM4:                 info->CCEFifoSize = 0;   break;
     case R128_PM4_192PIO:                 info->CCEFifoSize = 192; break;
@@ -689,15 +854,11 @@ void R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn)
     OUTREG(R128_PM4_BUFFER_DL_WPTR, 0);
     OUTREG(R128_PM4_BUFFER_DL_RPTR, 0);
 
-#if 0
-    OUTREG(R128_PM4_BUFFER_DL_RPTR_ADDR, 0x00000000);
-#else
 				/* DL_RPTR_ADDR is a physical address.
                                    This should be in the SAREA. */
-    *(volatile long unsigned *)(info->AGP + info->ringReadOffset) = 0;
+    *(volatile long unsigned *)(info->ringReadPtr) = 0;
     OUTREG(R128_PM4_BUFFER_DL_RPTR_ADDR, (info->agpHandle
 					  + info->ringReadOffset));
-#endif
 
 				/* Set watermark control */
     OUTREG(R128_PM4_BUFFER_WM_CNTL,
@@ -857,6 +1018,7 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     R128InfoPtr      pR128      = R128PTR(pScrn);
     R128SAREAPrivPtr pSAREAPriv;
     R128DRIPtr       pR128DRI;
+    drmR128Init      drmInfo;
     
     pSAREAPriv = (R128SAREAPrivPtr)DRIGetSAREAPrivate(pScreen);
     memset(pSAREAPriv, 0, sizeof(*pSAREAPriv));
@@ -864,15 +1026,39 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     R128DRICCEInitRingBuffer(pScrn);
     /* FIXME: R128CCEStart(pScrn); */
 
+    drmInfo.sarea_priv_offset = sizeof(XF86DRISAREARec);
+    drmInfo.cce_mode          = pR128->CCEMode;
+    drmInfo.cce_fifo_size     = pR128->CCEFifoSize;
+    drmInfo.cce_secure        = pR128->CCESecure;
+    drmInfo.ring_size         = pR128->ringSize*1024*1024;
+    drmR128InitCCE(pR128->drmFD, &drmInfo);
+
     pR128->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
     /* pR128->pDRIInfo->driverSwapMethod = DRI_SERVER_SWAP; */
     
     pR128DRI                 = (R128DRIPtr)pR128->pDRIInfo->devPrivate;
     pR128DRI->registerHandle = pR128->registerHandle;
     pR128DRI->registerSize   = pR128->registerSize;
-    pR128DRI->agpHandle      = pR128->agpHandle;
-    pR128DRI->agpSize        = pR128->agpSize;
-    
+
+    pR128DRI->ringHandle     = pR128->ringHandle;
+    pR128DRI->ringMapSize    = pR128->ringMapSize;
+    pR128DRI->ringSize       = pR128->ringSize*1024*1024;
+
+    pR128DRI->ringReadPtrHandle = pR128->ringReadPtrHandle;
+    pR128DRI->ringReadMapSize   = pR128->ringReadMapSize;
+
+    pR128DRI->vbHandle       = pR128->vbHandle;
+    pR128DRI->vbMapSize      = pR128->vbMapSize;
+    pR128DRI->vbOffset       = pR128->vbStart;
+
+    pR128DRI->indHandle      = pR128->indHandle;
+    pR128DRI->indMapSize     = pR128->indMapSize;
+
+    pR128DRI->agpTexHandle   = pR128->agpTexHandle;
+    pR128DRI->agpTexMapSize  = pR128->agpTexMapSize;
+    pR128DRI->log2AGPTexGran = pR128->log2AGPTexGran;
+    pR128DRI->agpTexOffset   = pR128->agpTexStart;
+
     pR128DRI->deviceID       = pR128->Chipset;
     pR128DRI->width          = pScrn->virtualX;
     pR128DRI->height         = pScrn->virtualY;
@@ -893,20 +1079,6 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->CCEMode        = pR128->CCEMode;
     pR128DRI->CCEFifoSize    = pR128->CCEFifoSize;
 
-    pR128DRI->ringStart      = pR128->ringStart;
-    pR128DRI->ringSize       = pR128->ringSize;
-    pR128DRI->ringReadOffset = pR128->ringReadOffset;
-
-    pR128DRI->vbStart        = pR128->vbStart;
-    pR128DRI->vbSize         = pR128->vbSize;
-
-    pR128DRI->indStart       = pR128->indStart;
-    pR128DRI->indSize        = pR128->indSize;
-
-    pR128DRI->agpTexStart    = pR128->agpTexStart;
-    pR128DRI->agpTexSize     = pR128->agpTexSize;
-    pR128DRI->log2AGPTexGran = pR128->log2AGPTexGran;
-
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "0x%08lx %d\n",
 	       pR128DRI->registerHandle, pR128DRI->registerSize);
     return DRIFinishScreenInit(pScreen);
@@ -919,10 +1091,29 @@ void R128DRICloseScreen(ScreenPtr pScreen)
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     R128InfoPtr pR128 = R128PTR(pScrn);
     
+				/* De-allocate all kernel resources */
+    drmR128CleanupCCE(pR128->drmFD);
+
 				/* De-allocate all AGP resources */
-    if (pR128->AGP) {
-	drmUnmap(pR128->AGP, pR128->agpSize);
-	pR128->AGP = NULL;
+    if (pR128->agpTex) {
+	drmUnmap(pR128->agpTex, pR128->agpTexMapSize);
+	pR128->agpTex = NULL;
+    }
+    if (pR128->ind) {
+	drmUnmap(pR128->ind, pR128->indMapSize);
+	pR128->ind = NULL;
+    }
+    if (pR128->vb) {
+	drmUnmap(pR128->vb, pR128->vbMapSize);
+	pR128->vb = NULL;
+    }
+    if (pR128->ringReadPtr) {
+	drmUnmap(pR128->ringReadPtr, pR128->ringReadMapSize);
+	pR128->ringReadPtr = NULL;
+    }
+    if (pR128->ring) {
+	drmUnmap(pR128->ring, pR128->ringMapSize);
+	pR128->ring = NULL;
     }
     if (pR128->agpMemHandle) {
 	drmAgpUnbind(pR128->drmFD, pR128->agpMemHandle);

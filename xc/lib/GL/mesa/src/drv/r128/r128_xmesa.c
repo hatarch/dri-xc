@@ -230,10 +230,11 @@ void XMesaSwapBuffers(XMesaBuffer b)
     */
     if (r128Context == NULL) return;
 
-    /* FIXME: Only swap buffers when a back buffer exists */
-
-    FLUSH_VB(R128_MESACTX(r128Context), "swap buffers");
-    r128SwapBuffers(r128Context);
+    /* Only swap buffers when a back buffer exists */
+    if (R128_MESACTX(r128Context)->Visual->DBflag) {
+	FLUSH_VB(R128_MESACTX(r128Context), "swap buffers");
+	r128SwapBuffers(r128Context);
+    }
 }
 
 /* Force the context `c' to be the current context and associate with it

@@ -469,12 +469,13 @@ static r128CCEVertBufPtr r128CCEGetNewVB(r128ContextPtr r128ctx)
     /* FIXME: This only works for a single client right now!!! */
     if (r128ctx->vb) {
 	r128ctx->vb->start += R128_VB_SIZE;
-	if (r128ctx->vb->start > 
-	    r128ctx->r128Screen->vbStart + r128ctx->r128Screen->vbSize)
-	    r128ctx->vb->start = r128ctx->r128Screen->vbStart;
+	if (r128ctx->vb->start >= r128ctx->r128Screen->vbRgn.size) {
+	    r128ctx->vb->start = 0;
+	    R128CCE_WAIT_FOR_IDLE_LOCK(r128ctx);
+	}
     } else {
 	r128ctx->vb = (r128CCEVertBufPtr)malloc(sizeof(*r128ctx->vb));
-	r128ctx->vb->start = r128ctx->r128Screen->vbStart;
+	r128ctx->vb->start = 0;
 	r128ctx->vb->size  = R128_VB_SIZE/sizeof(r128_vertex);
     }
 
@@ -506,7 +507,7 @@ r128_vertex *r128CCEAllocVBSpace(r128ContextPtr r128ctx, int verts)
 	vb = r128CCEGetNewVB(r128ctx);
     }
 
-    vbptr = (r128_vertex *)(r128ctx->r128Screen->agp + vb->start) + vb->count;
+    vbptr = (r128_vertex *)(r128ctx->r128Screen->vb + vb->start) + vb->count;
     vb->count += verts;
     return vbptr;
 }
@@ -514,8 +515,6 @@ r128_vertex *r128CCEAllocVBSpace(r128ContextPtr r128ctx, int verts)
 /* Send a VB to the Rage 128 to be processed */
 void r128CCEFlushVB(r128ContextPtr r128ctx)
 {
-    unsigned char *R128MMIO = r128ctx->r128Screen->mmio;
-
     if (!r128ctx->vb ||
 	!r128ctx->vb->count ||
 	r128ctx->vb->done) return;
@@ -523,7 +522,7 @@ void r128CCEFlushVB(r128ContextPtr r128ctx)
 #if 1
     /* Make sure vertices are in memory, and not stuck in the WC cache */
     if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
-	R128FlushWCMemory();
+	r128FlushWCMemory();
 #endif
 
     /* FIXME: The textures referenced in this VB cannot be removed until
@@ -542,20 +541,19 @@ void r128CCEFlushVB(r128ContextPtr r128ctx)
 #if 1
     /* FIXME: Is this _really_ needed? */
     if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
-	R128CCEWaitForIdle(r128ctx->r128Screen);
+	R128CCE_WAIT_FOR_IDLE_LOCK(r128ctx);
 #endif
 
     BEGIN_CLIP_LOOP(r128ctx);
 
-    R128CCE_WAIT_LOCKED(5);
     R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_INDX_PRIM, 3);
-    R128CCE(r128ctx->vb->start);
+    R128CCE(r128ctx->vb->start + r128ctx->r128Screen->vbOffset);
     R128CCE(r128ctx->vb->count);
     R128CCE(R128_FULL_VERTEX_FORMAT);
     R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST |
 	    R128_CCE_VC_CNTL_PRIM_WALK_LIST     |
 	    (r128ctx->vb->count << R128_CCE_VC_CNTL_NUM_SHIFT));
-    R128CCE_END_LOCKED();
+    R128CCE_SUBMIT_PACKETS();
 
     END_CLIP_LOOP(r128ctx);
 

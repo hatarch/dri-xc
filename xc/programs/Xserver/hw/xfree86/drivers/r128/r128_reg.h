@@ -170,6 +170,9 @@ static inline unsigned short regr16(volatile unsigned long base_addr, unsigned l
 #define R128_AGP_COMMAND                  0x0f58 /* PCI */
 #define R128_AGP_PLL_CNTL                 0x0010 /* PLL */
 #define R128_AGP_STATUS                   0x0f54 /* PCI */
+#       define R128_AGP_1X_MODE           0x01
+#       define R128_AGP_2X_MODE           0x02
+#       define R128_AGP_MODE_MASK         0x03
 #define R128_AMCGPIO_A_REG                0x01a0
 #define R128_AMCGPIO_EN_REG               0x01a8
 #define R128_AMCGPIO_MASK                 0x0194
@@ -1176,6 +1179,9 @@ static inline unsigned short regr16(volatile unsigned long base_addr, unsigned l
 #define R128_PLANE_3D_MASK_C              0x1d44
 
 
+				/* Constants */
+#define R128_AGP_TEX_OFFSET                      0x02000000
+
 				/* CCE packet types */
 #define R128_CCE_PACKET0                         0x00000000
 #define R128_CCE_PACKET1                         0x40000000
@@ -1214,6 +1220,11 @@ static inline unsigned short regr16(volatile unsigned long base_addr, unsigned l
 #define R128_CCE_PACKET3_LOAD_PALETTE            0xC0002C00
 #define R128_CCE_PACKET3_PURGE                   0xC0002D00
 #define R128_CCE_PACKET3_NEXT_VERTEX_BUNDLE      0xC0002E00
+#       define R128_CCE_PACKET_MASK              0xC0000000
+#       define R128_CCE_PACKET_COUNT_MASK        0x3fff0000
+#       define R128_CCE_PACKET0_REG_MASK         0x000007ff
+#       define R128_CCE_PACKET1_REG0_MASK        0x000007ff
+#       define R128_CCE_PACKET1_REG1_MASK        0x003ff800
 
 #define R128_CCE_VC_FRMT_RHW                     0x00000001
 #define R128_CCE_VC_FRMT_DIFFUSE_BGR             0x00000002

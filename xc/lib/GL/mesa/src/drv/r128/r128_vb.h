@@ -128,14 +128,10 @@ typedef struct {
 
 #define R128_DRIVER_DATA(vb) ((r128VertexBufferPtr)((vb)->driver_data))
 
-#if USE_VERTEX_BUFFERS
 #define R128_FLUSH_VB(CC)                                                  \
 do {                                                                       \
     if ((CC)->vb) r128CCEFlushVB(CC);                                      \
 } while (0)
-#else
-#define R128_FLUSH_VB(CC) (void)(CC)
-#endif
 
 #define R128_SPEC_BIT       0x01
 #define R128_FOG_BIT        0x02

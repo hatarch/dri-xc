@@ -912,9 +912,8 @@ void r128DDInitState(r128ContextPtr r128ctx)
 /* NOTE: This function is only called while holding the hardware lock */
 static void r128LoadContext(r128ContextPtr r128ctx)
 {
-    unsigned char *R128MMIO = r128ctx->r128Screen->mmio;
-    int            i;
-    int            tex_size_pitch_done = GL_FALSE;
+    int i;
+    int tex_size_pitch_done = GL_FALSE;
 
 #if 0
     r128ctx->dirty_context = R128_ALL_DIRTY;
@@ -931,39 +930,33 @@ static void r128LoadContext(r128ContextPtr r128ctx)
     /* FIXME: Is this _really_ needed? */
     if (r128ctx->dirty_context) 
 	if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
-	    R128CCEWaitForIdle(r128ctx->r128Screen);
+	    R128CCE_WAIT_FOR_IDLE(r128ctx);
 #endif
 
     if (r128ctx->dirty_context & R128_CTX_MISC) {
-	R128CCE_WAIT_LOCKED(3);
 	R128CCE1(R128_CCE_PACKET1, R128_SCALE_3D_CNTL, R128_DP_WRITE_MASK);
 	R128CCE(r128ctx->regs.scale_3d_cntl);
 	R128CCE(r128ctx->regs.dp_write_mask);
 
-	R128CCE_WAIT_LOCKED(3);
 	R128CCE0(R128_CCE_PACKET0, R128_DST_PITCH_OFFSET_C, 1);
 	R128CCE(r128ctx->regs.dst_pitch_offset_c);
 	R128CCE(r128ctx->regs.dp_gui_master_cntl);
 
-	R128CCE_WAIT_LOCKED(3);
 	R128CCE0(R128_CCE_PACKET0, R128_TEXTURE_CLR_CMP_CLR_C, 1);
 	R128CCE(r128ctx->regs.texture_clr_cmp_clr_c);
 	R128CCE(r128ctx->regs.texture_clr_cmp_msk_c);
 
-	R128CCE_WAIT_LOCKED(3);
 	R128CCE0(R128_CCE_PACKET0, R128_STEN_REF_MASK_C, 1);
 	R128CCE(r128ctx->regs.sten_ref_mask_c);
 	R128CCE(r128ctx->regs.plane_3d_mask_c);
     }
 
     if (r128ctx->dirty_context & R128_CTX_ENGINESTATE) {
-	R128CCE_WAIT_LOCKED(2);
 	R128CCE0(R128_CCE_PACKET0, R128_TEX_CNTL_C, 0);
 	R128CCE(r128ctx->regs.tex_cntl_c);
     }
 
     if (r128ctx->dirty_context & R128_CTX_TEX0STATE) {
-	R128CCE_WAIT_LOCKED(4+R128_TEX_MAXLEVELS);
 	R128CCE0(R128_CCE_PACKET0, R128_PRIM_TEX_CNTL_C, 2+R128_TEX_MAXLEVELS);
 	R128CCE(r128ctx->regs.prim_tex_cntl_c);
 	R128CCE(r128ctx->regs.prim_texture_combine_cntl_c);
@@ -971,7 +964,6 @@ static void r128LoadContext(r128ContextPtr r128ctx)
 	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 	    R128CCE(r128ctx->regs.prim_tex_offset[i]);
 
-	R128CCE_WAIT_LOCKED(2);
 	R128CCE0(R128_CCE_PACKET0, R128_PRIM_TEXTURE_BORDER_COLOR_C, 0);
 	R128CCE(r128ctx->regs.prim_texture_border_color_c);
 
@@ -980,37 +972,31 @@ static void r128LoadContext(r128ContextPtr r128ctx)
 
     if (r128ctx->dirty_context & R128_CTX_TEX1STATE) {
 	if (!tex_size_pitch_done) {
-	    R128CCE_WAIT_LOCKED(2);
 	    R128CCE0(R128_CCE_PACKET0, R128_TEX_SIZE_PITCH_C, 0);
 	    R128CCE(r128ctx->regs.tex_size_pitch_c);
 	}
 
-	R128CCE_WAIT_LOCKED(3+R128_TEX_MAXLEVELS);
 	R128CCE0(R128_CCE_PACKET0, R128_SEC_TEX_CNTL_C, 1+R128_TEX_MAXLEVELS);
 	R128CCE(r128ctx->regs.sec_tex_cntl_c);
 	R128CCE(r128ctx->regs.sec_tex_combine_cntl_c);
 	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 	    R128CCE(r128ctx->regs.sec_tex_offset[i]);
 
-	R128CCE_WAIT_LOCKED(2);
 	R128CCE0(R128_CCE_PACKET0, R128_SEC_TEXTURE_BORDER_COLOR_C, 0);
 	R128CCE(r128ctx->regs.sec_texture_border_color_c);
 
     }
 
     if (r128ctx->dirty_context & R128_CTX_TEXENVSTATE) {
-	R128CCE_WAIT_LOCKED(2);
 	R128CCE0(R128_CCE_PACKET0, R128_CONSTANT_COLOR_C, 0);
 	R128CCE(r128ctx->regs.constant_color_c);
     }
 
     if (r128ctx->dirty_context & R128_CTX_FOGSTATE) {
-	R128CCE_WAIT_LOCKED(3);
 	R128CCE0(R128_CCE_PACKET0, R128_FOG_3D_TABLE_START, 1);
 	R128CCE(r128ctx->regs.fog_3d_table_start);
 	R128CCE(r128ctx->regs.fog_3d_table_end);
 
-	R128CCE_WAIT_LOCKED(3);
 	R128CCE1(R128_CCE_PACKET1,
 		 R128_FOG_COLOR_C, R128_FOG_3D_TABLE_DENSITY);
 	R128CCE(r128ctx->regs.fog_color_c);
@@ -1018,13 +1004,11 @@ static void r128LoadContext(r128ContextPtr r128ctx)
     }
 
     if (r128ctx->dirty_context & R128_CTX_ZSTENSTATE) {
-	R128CCE_WAIT_LOCKED(2);
 	R128CCE0(R128_CCE_PACKET0, R128_Z_STEN_CNTL_C, 0);
 	R128CCE(r128ctx->regs.z_sten_cntl_c);
     }
 
     if (r128ctx->dirty_context & R128_CTX_SCISSORS) {
-	R128CCE_WAIT_LOCKED(3);
 	R128CCE0(R128_CCE_PACKET0, R128_SC_TOP_LEFT_C, 1);
 	R128CCE(r128ctx->regs.sc_top_left_c);
 	R128CCE(r128ctx->regs.sc_bottom_right_c);
@@ -1032,36 +1016,31 @@ static void r128LoadContext(r128ContextPtr r128ctx)
 
     if (r128ctx->dirty_context & (R128_CTX_ALPHASTATE |
 				  R128_CTX_FOGSTATE)) {
-	R128CCE_WAIT_LOCKED(2);
 	R128CCE0(R128_CCE_PACKET0, R128_MISC_3D_STATE_CNTL_REG, 0);
 	R128CCE(r128ctx->regs.misc_3d_state_cntl_reg);
     }
 
     if (r128ctx->dirty_context & R128_CTX_SETUPSTATE) {
-	R128CCE_WAIT_LOCKED(3);
 	R128CCE1(R128_CCE_PACKET1, R128_SETUP_CNTL, R128_PM4_VC_FPU_SETUP);
 	R128CCE(r128ctx->regs.setup_cntl);
 	R128CCE(r128ctx->regs.pm4_vc_fpu_setup);
     }
 
     if (r128ctx->dirty_context & R128_CTX_WIN_Z_POS) {
-	R128CCE_WAIT_LOCKED(2);
 	R128CCE0(R128_CCE_PACKET0, R128_WINDOW_XY_OFFSET, 0);
 	R128CCE(r128ctx->regs.window_xy_offset);
 
-	R128CCE_WAIT_LOCKED(3);
 	R128CCE0(R128_CCE_PACKET0, R128_Z_OFFSET_C, 1);
 	R128CCE(r128ctx->regs.z_offset_c);
 	R128CCE(r128ctx->regs.z_pitch_c);
     }
 
     if (r128ctx->dirty_context & R128_CTX_FLUSH_PIX_CACHE) {
-	R128CCE_WAIT_LOCKED(2);
 	R128CCE0(R128_CCE_PACKET0, R128_PC_GUI_CTLSTAT, 0);
 	R128CCE(r128ctx->regs.pc_gui_ctlstat);
     }
 
-    R128CCE_END_LOCKED();
+    R128CCE_SUBMIT_PACKETS();
 
     /* Turn off the texture cache flushing */
     r128ctx->regs.tex_cntl_c     &= ~R128_TEX_CACHE_FLUSH;
@@ -1076,14 +1055,11 @@ static void r128LoadContext(r128ContextPtr r128ctx)
 /* NOTE: This function is only called while holding the hardware lock */
 void r128SetClipRect(r128ContextPtr r128ctx, XF86DRIClipRectPtr pc)
 {
-    unsigned char *R128MMIO = r128ctx->r128Screen->mmio;
-
     /* FIXME: Use the Rage 128's multiple clip rects */
-    R128CCE_WAIT_LOCKED(3);
     R128CCE0(R128_CCE_PACKET0, R128_SC_TOP_LEFT_C, 1);
     R128CCE(((pc->y1   + r128ctx->drawY) << 16)|(pc->x1   + r128ctx->drawX));
     R128CCE(((pc->y2-1 + r128ctx->drawY) << 16)|(pc->x2-1 + r128ctx->drawX));
-    R128CCE_END_LOCKED();
+    R128CCE_SUBMIT_PACKETS();
 }
 
 /* Update the driver's notion of the window position */
@@ -1120,10 +1096,8 @@ static void r128UpdateWindowPosition(r128ContextPtr r128ctx)
 /* NOTE: This function is only called while holding the hardware lock */
 static void r128UpdateHWStateLocked(r128ContextPtr r128ctx)
 {
-    r128ScreenPtr r128Screen = r128ctx->r128Screen;
-
     if (r128ctx->dirty & R128_REQUIRE_QUIESCENCE)
-	R128CCEWaitForIdle(r128Screen);
+	R128CCE_WAIT_FOR_IDLE(r128ctx);
 
     /* Update any state that might have changed recently */
 

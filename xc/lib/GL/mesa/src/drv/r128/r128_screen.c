@@ -38,6 +38,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_init.h"
 #include "r128_context.h"
 #include "r128_xmesa.h"
+#include "r128_cce.h"
 #include "r128_tris.h"
 #include "r128_vb.h"
 #include "r128_fastpath.h"
@@ -62,16 +63,76 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 	return NULL;
     }
 
-    r128Screen->agpRgn.handle  = r128DRIPriv->agpHandle;
-    r128Screen->agpRgn.size    = r128DRIPriv->agpSize;
+    r128Screen->ringRgn.handle = r128DRIPriv->ringHandle;
+    r128Screen->ringRgn.size   = r128DRIPriv->ringMapSize;
     if (drmMap(sPriv->fd,
-	       r128Screen->agpRgn.handle,
-	       r128Screen->agpRgn.size,
-	       (drmAddressPtr)&r128Screen->agp)) {
+	       r128Screen->ringRgn.handle,
+	       r128Screen->ringRgn.size,
+	       (drmAddressPtr)&r128Screen->ring)) {
 	drmUnmap((drmAddress)r128Screen->mmio, r128Screen->mmioRgn.size);
 	Xfree(r128Screen);
 	return NULL;
     }
+
+    r128Screen->ringReadRgn.handle = r128DRIPriv->ringReadPtrHandle;
+    r128Screen->ringReadRgn.size   = r128DRIPriv->ringReadMapSize;
+    if (drmMap(sPriv->fd,
+	       r128Screen->ringReadRgn.handle,
+	       r128Screen->ringReadRgn.size,
+	       (drmAddressPtr)&r128Screen->ringReadPtr)) {
+	drmUnmap((drmAddress)r128Screen->ring, r128Screen->ringRgn.size);
+	drmUnmap((drmAddress)r128Screen->mmio, r128Screen->mmioRgn.size);
+	Xfree(r128Screen);
+	return NULL;
+    }
+
+    r128Screen->vbRgn.handle = r128DRIPriv->vbHandle;
+    r128Screen->vbRgn.size   = r128DRIPriv->vbMapSize;
+    r128Screen->vbOffset     = r128DRIPriv->vbOffset;
+    if (drmMap(sPriv->fd,
+	       r128Screen->vbRgn.handle,
+	       r128Screen->vbRgn.size,
+	       (drmAddressPtr)&r128Screen->vb)) {
+	drmUnmap((drmAddress)r128Screen->ringReadPtr,
+		 r128Screen->ringReadRgn.size);
+	drmUnmap((drmAddress)r128Screen->ring, r128Screen->ringRgn.size);
+	drmUnmap((drmAddress)r128Screen->mmio, r128Screen->mmioRgn.size);
+	Xfree(r128Screen);
+	return NULL;
+    }
+    r128Screen->vbOffset     = r128DRIPriv->vbOffset;
+
+    r128Screen->indRgn.handle = r128DRIPriv->indHandle;
+    r128Screen->indRgn.size   = r128DRIPriv->indMapSize;
+    if (drmMap(sPriv->fd,
+	       r128Screen->indRgn.handle,
+	       r128Screen->indRgn.size,
+	       (drmAddressPtr)&r128Screen->ind)) {
+	drmUnmap((drmAddress)r128Screen->vb, r128Screen->vbRgn.size);
+	drmUnmap((drmAddress)r128Screen->ringReadPtr,
+		 r128Screen->ringReadRgn.size);
+	drmUnmap((drmAddress)r128Screen->ring, r128Screen->ringRgn.size);
+	drmUnmap((drmAddress)r128Screen->mmio, r128Screen->mmioRgn.size);
+	Xfree(r128Screen);
+	return NULL;
+    }
+
+    r128Screen->agpTexRgn.handle = r128DRIPriv->agpTexHandle;
+    r128Screen->agpTexRgn.size   = r128DRIPriv->agpTexMapSize;
+    if (drmMap(sPriv->fd,
+	       r128Screen->agpTexRgn.handle,
+	       r128Screen->agpTexRgn.size,
+	       (drmAddressPtr)&r128Screen->agpTex)) {
+	drmUnmap((drmAddress)r128Screen->ind,  r128Screen->indRgn.size);
+	drmUnmap((drmAddress)r128Screen->vb,   r128Screen->vbRgn.size);
+	drmUnmap((drmAddress)r128Screen->ringReadPtr,
+		 r128Screen->ringReadRgn.size);
+	drmUnmap((drmAddress)r128Screen->ring, r128Screen->ringRgn.size);
+	drmUnmap((drmAddress)r128Screen->mmio, r128Screen->mmioRgn.size);
+	Xfree(r128Screen);
+	return NULL;
+    }
+    r128Screen->agpTexOffset   = r128DRIPriv->agpTexOffset;
 
     r128Screen->deviceID       = r128DRIPriv->deviceID;
 
@@ -99,8 +160,8 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
     r128Screen->texSize[R128_LOCAL_TEX_HEAP]     = r128DRIPriv->textureSize;
     r128Screen->log2TexGran[R128_LOCAL_TEX_HEAP] = r128DRIPriv->log2TexGran;
 
-    r128Screen->texOffset[R128_AGP_TEX_HEAP]     = r128DRIPriv->agpTexStart;
-    r128Screen->texSize[R128_AGP_TEX_HEAP]       = r128DRIPriv->agpTexSize;
+    r128Screen->texOffset[R128_AGP_TEX_HEAP]     = 0;
+    r128Screen->texSize[R128_AGP_TEX_HEAP]       = r128DRIPriv->agpTexMapSize;
     r128Screen->log2TexGran[R128_AGP_TEX_HEAP]   = r128DRIPriv->log2AGPTexGran;
 
 #if 1
@@ -116,24 +177,10 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
     r128Screen->CCEMode        = r128DRIPriv->CCEMode;
     r128Screen->CCEFifoSize    = r128DRIPriv->CCEFifoSize;
 
-    r128Screen->ringStart      = r128DRIPriv->ringStart;
-    r128Screen->ringSize       = r128DRIPriv->ringSize;
     r128Screen->ringEntries    = r128DRIPriv->ringSize/sizeof(CARD32);
-    r128Screen->ringReadPtr    = (int *)(r128Screen->agp
-					 + r128DRIPriv->ringReadOffset);
-    r128Screen->ringStartPtr   = (int *)(r128Screen->agp
-					 + r128DRIPriv->ringStart);
-    r128Screen->ringEndPtr     = (int *)(r128Screen->agp
-					 + r128DRIPriv->ringStart
+    r128Screen->ringStartPtr   = (int *)r128Screen->ring;
+    r128Screen->ringEndPtr     = (int *)(r128Screen->ring
 					 + r128DRIPriv->ringSize);
-    r128Screen->ringWritePtr   = (int *)-1;
-    r128Screen->ringWrapped    = GL_FALSE;
-
-    r128Screen->vbStart        = r128DRIPriv->vbStart;
-    r128Screen->vbSize         = r128DRIPriv->vbSize;
-
-    r128Screen->indStart        = r128DRIPriv->indStart;
-    r128Screen->indSize         = r128DRIPriv->indSize;
 
     r128Screen->MMIOFifoSlots  = 0;
     r128Screen->CCEFifoSlots   = 0;
@@ -157,8 +204,13 @@ void r128DestroyScreen(__DRIscreenPrivate *sPriv)
 {
     r128ScreenPtr r128Screen = (r128ScreenPtr)sPriv->private;
 
-    drmUnmap((drmAddress)r128Screen->mmio, r128Screen->mmioRgn.size);
-    drmUnmap((drmAddress)r128Screen->agp,  r128Screen->agpRgn.size);
+    drmUnmap((drmAddress)r128Screen->agpTex, r128Screen->agpTexRgn.size);
+    drmUnmap((drmAddress)r128Screen->ind,    r128Screen->indRgn.size);
+    drmUnmap((drmAddress)r128Screen->vb,     r128Screen->vbRgn.size);
+    drmUnmap((drmAddress)r128Screen->ringReadPtr,
+	     r128Screen->ringReadRgn.size);
+    drmUnmap((drmAddress)r128Screen->ring,   r128Screen->ringRgn.size);
+    drmUnmap((drmAddress)r128Screen->mmio,   r128Screen->mmioRgn.size);
 
     Xfree(r128Screen);
     sPriv->private = NULL;

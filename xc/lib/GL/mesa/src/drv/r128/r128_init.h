@@ -55,9 +55,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define DEBUG                       1
 #define USE_FAST_PATH               1
-#define USE_VERTEX_BUFFERS          0
+#define USE_VERTEX_BUFFERS          1
 #define USE_RGB8_TEXTURES           0
-#define TURN_RING_DRAWING_OFF       0
+#define USE_USER_SPACE_RING         0
 
 
 #if DEBUG

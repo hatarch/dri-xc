@@ -172,6 +172,9 @@ typedef struct {
     int                   readX;	/* x-offset to current read buffer */
     int                   readY;	/* y-offset to current read buffer */
 
+    CARD32               *CCEbuf;	/* buffer to submit to CCE */
+    int                   CCEcount;	/* number of dwords in CCEbuf */
+
     Display              *display;	/* X server display */
 
     __DRIcontextPrivate  *driContext;	/* DRI context */

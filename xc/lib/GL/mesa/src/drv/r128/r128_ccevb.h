@@ -38,7 +38,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 typedef struct {
-    int start; /* in bytes from the beginning of AGP memory */
+    int start; /* in bytes from the beginning of the vertex buffers map */
     int count; /* in vertices */
     int size;  /* in vertices */
     int done;  /* VB has been sent to ring */

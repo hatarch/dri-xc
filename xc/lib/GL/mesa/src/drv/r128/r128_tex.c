@@ -361,7 +361,7 @@ static void r128UploadTexLevel(r128ContextPtr r128ctx,
     if (level < 0 || level > R128_TEX_MAXLEVELS) return;
     if (!(image = t->tObj->Image[level]))        return;
 
-    if (t->heap == R128_AGP_TEX_HEAP) start = (int)r128ctx->r128Screen->agp;
+    if (t->heap == R128_AGP_TEX_HEAP) start = (int)r128ctx->r128Screen->agpTex;
     else                              start = (int)r128ctx->r128Screen->fb;
 
     width = t->image[level].width;
@@ -541,7 +541,9 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 	    }
 	    if (heap == R128_AGP_TEX_HEAP)
 		for (i = 0; i < R128_TEX_MAXLEVELS; i++)
-		    r128ctx->regs.prim_tex_offset[i] |= 0x02000000;
+		    r128ctx->regs.prim_tex_offset[i] +=
+			R128_AGP_TEX_OFFSET +
+			r128ctx->r128Screen->agpTexOffset;
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_TEX0STATE;
 	    break;
@@ -556,7 +558,9 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 	    }
 	    if (heap == R128_AGP_TEX_HEAP)
 		for (i = 0; i < R128_TEX_MAXLEVELS; i++)
-		    r128ctx->regs.sec_tex_offset[i] |= 0x02000000;
+		    r128ctx->regs.sec_tex_offset[i] +=
+			R128_AGP_TEX_OFFSET +
+			r128ctx->r128Screen->agpTexOffset;
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_TEX1STATE;
 	    break;
@@ -570,7 +574,7 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 
     /* Wait for texturing to complete */
     if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
-	R128CCEWaitForIdle(r128ctx->r128Screen);
+	R128CCE_WAIT_FOR_IDLE(r128ctx);
 
     /* Upload any images that are new */
     if (t->dirty_images) {
@@ -789,7 +793,8 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
     }
     if (t->heap == R128_AGP_TEX_HEAP)
 	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
-	    r128ctx->regs.prim_tex_offset[i] |= 0x02000000;
+	    r128ctx->regs.prim_tex_offset[i] +=
+		R128_AGP_TEX_OFFSET + r128ctx->r128Screen->agpTexOffset;
 
     /* Force loading the new state into the hardware */
     r128ctx->dirty         |= R128_UPDATE_CONTEXT;
@@ -978,7 +983,8 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
     }
     if (t->heap == R128_AGP_TEX_HEAP)
 	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
-	    r128ctx->regs.sec_tex_offset[i] |= 0x02000000;
+	    r128ctx->regs.sec_tex_offset[i] +=
+		R128_AGP_TEX_OFFSET + r128ctx->r128Screen->agpTexOffset;
 
     /* Force loading the new state into the hardware */
     r128ctx->dirty         |= R128_UPDATE_CONTEXT;

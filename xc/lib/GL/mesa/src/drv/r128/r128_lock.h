@@ -132,12 +132,10 @@ extern int   prevLockLine;
 #define END_CLIP_LOOP(CC)                                               \
 	    if (CC->needClip) {                                         \
 		/* FIXME: Move this to r128_state.c ?? */               \
-		unsigned char *R128MMIO = CC->r128Screen->mmio;         \
-		R128CCE_WAIT_LOCKED(3);                                 \
 		R128CCE0(R128_CCE_PACKET0, R128_SC_TOP_LEFT_C, 1);      \
 		R128CCE(0x00000000);                                    \
 		R128CCE(0x1fff1fff);                                    \
-		R128CCE_END_LOCKED();                                   \
+		R128CCE_SUBMIT_PACKETS();                               \
 	    }                                                           \
 	}                                                               \
 	UNLOCK_HARDWARE(CC);                                            \

@@ -76,7 +76,7 @@ static void r128DDWriteDepthSpan(GLcontext *ctx,
     zptr = DEPTH_ADDR(zbase, x, y);
 
     LOCK_HARDWARE(r128ctx);
-    R128CCEWaitForIdle(r128scrn);
+    R128CCE_WAIT_FOR_IDLE(r128ctx);
 
     for (i = 0; i < n; i++, zptr++)
 	if (mask[i]) {
@@ -98,7 +98,7 @@ static void r128DDWriteDepthPixels(GLcontext *ctx,
     DEPTH_DECLS;
 
     LOCK_HARDWARE(r128ctx);
-    R128CCEWaitForIdle(r128scrn);
+    R128CCE_WAIT_FOR_IDLE(r128ctx);
 
     for (i = 0; i < n; i++)
 	if (mask[i]) {
@@ -120,7 +120,7 @@ static void r128DDReadDepthSpan(GLcontext *ctx,
     zptr = DEPTH_ADDR(zbase, x, y);
 
     LOCK_HARDWARE(r128ctx);
-    R128CCEWaitForIdle(r128scrn);
+    R128CCE_WAIT_FOR_IDLE(r128ctx);
 
     memcpy(depth, (void *)zptr, n*sizeof(*depth));
 
@@ -137,7 +137,7 @@ static void r128DDReadDepthPixels(GLcontext *ctx,
     DEPTH_DECLS;
 
     LOCK_HARDWARE(r128ctx);
-    R128CCEWaitForIdle(r128scrn);
+    R128CCE_WAIT_FOR_IDLE(r128ctx);
 
     for (i = 0; i < n; i++) {
 	zptr = DEPTH_ADDR(zbase, x[i], y[i]);

@@ -34,6 +34,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "r128_init.h"
 #include "r128_mesa.h"
+#include "r128_xmesa.h"
+#include "r128_context.h"
+#include "r128_lock.h"
 #include "r128_cce.h"
 #include "r128_clear.h"
 #include "r128_vb.h"
@@ -118,7 +121,7 @@ static void r128DDFinish(GLcontext *ctx)
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
     r128DDFlush(ctx);
-    R128CCEWaitForIdle(r128ctx->r128Screen);
+    R128CCE_WAIT_FOR_IDLE_LOCK(r128ctx);
 }
 
 /* Return various parameters requested by Mesa */

@@ -38,8 +38,17 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <xf86drm.h>
 
-/* The CCE will default to the following mode: */
-#define R128_CCE_MODE R128_PM4_64PIO_64VCBM_64INDBM
+/* DRI Driver defaults */
+#define R128_DEFAULT_CCE_PIO_MODE R128_PM4_64PIO_64VCBM_64INDBM
+#define R128_DEFAULT_CCE_BM_MODE  R128_PM4_64BM_64VCBM_64INDBM
+#define R128_DEFAULT_AGP_MODE     2
+#define R128_DEFAULT_AGP_SIZE     8 /* MB (must be a power of 2 and > 4MB) */
+#define R128_DEFAULT_RING_SIZE    1 /* MB (must be page aligned) */
+#define R128_DEFAULT_VB_SIZE      1 /* MB (must be page aligned) */
+#define R128_DEFAULT_IND_SIZE     1 /* MB (must be page aligned) */
+#define R128_DEFAULT_AGP_TEX_SIZE 1 /* MB (must be page aligned) */
+
+#define R128_AGP_MAX_MODE         2
 
 #define R128CCE_USE_RING_BUFFER(m)                                        \
 (((m) == R128_PM4_192BM) ||                                               \
@@ -48,18 +57,33 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  ((m) == R128_PM4_64BM_64VCBM_64INDBM))
 
 typedef struct {
-    /* FIXME: There needs to be two register regions.  One to allow
-       read-only access to the block of non-FIFO'd GUI registers
-       (0x0000-0x0FFC), and one to allow read/write acces to the block
-       of FIFO'd GUI registers (0x1000-0x1FFC) */
-
     /* MMIO register data */
     drmHandle     registerHandle;
     drmSize       registerSize;
 
-    /* AGP data */
-    drmHandle     agpHandle;
-    drmSize       agpSize;
+    /* CCE ring buffer data */
+    drmHandle     ringHandle;
+    drmSize       ringMapSize;
+    int           ringSize;
+
+    /* CCE ring read pointer data */
+    drmHandle     ringReadPtrHandle;
+    drmSize       ringReadMapSize;
+
+    /* CCE vertex buffer data */
+    drmHandle     vbHandle;
+    drmSize       vbMapSize;
+    int           vbOffset;
+
+    /* CCE indirect buffer data */
+    drmHandle     indHandle;
+    drmSize       indMapSize;
+
+    /* CCE AGP Texture data */
+    drmHandle     agpTexHandle;
+    drmSize       agpTexMapSize;
+    int           log2AGPTexGran;
+    int           agpTexOffset;
 
     /* DRI screen private data */
     int           deviceID;	/* PCI device ID */
@@ -81,24 +105,6 @@ typedef struct {
 
     int           CCEMode;	/* CCE mode that server/clients use */
     int           CCEFifoSize;	/* Size of the CCE command FIFO */
-
-    /* CCE ring buffer data */
-    unsigned long ringStart;
-    int           ringSize;
-    unsigned long ringReadOffset;
-
-    /* CCE vertex buffer data */
-    unsigned long vbStart;
-    int           vbSize;
-
-    /* CCE indirect buffer data */
-    unsigned long indStart;
-    int           indSize;
-
-    /* CCE AGP Texture data */
-    unsigned long agpTexStart;
-    int           agpTexSize;
-    int           log2AGPTexGran;
 } R128DRIRec, *R128DRIPtr;
 
 #endif

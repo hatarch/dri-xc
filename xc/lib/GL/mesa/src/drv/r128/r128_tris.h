@@ -49,6 +49,16 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_SELECT_BIT      0x40
 #define R128_POINT_PARAM_BIT 0x80   /* not needed? */
 
+extern void r128DrawTriangleVB(r128ContextPtr r128ctx,
+			       r128_vertex *v0,
+			       r128_vertex *v1,
+			       r128_vertex *v2);
+extern void r128DrawLineVB(r128ContextPtr r128ctx,
+			   r128_vertex *tmp0, r128_vertex *tmp1,
+			   float width);
+extern void r128DrawPointVB(r128ContextPtr r128ctx,
+			    r128_vertex *tmp, float size);
+
 extern void r128DrawTriangle(r128ContextPtr r128ctx,
 			     r128_vertex *v0,
 			     r128_vertex *v1,

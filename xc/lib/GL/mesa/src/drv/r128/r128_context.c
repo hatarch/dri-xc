@@ -101,6 +101,10 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
 
     r128ctx->vb               = NULL;
 
+    r128ctx->CCEbuf           = (CARD32 *)malloc(sizeof(*r128ctx->CCEbuf) *
+						 r128scrn->ringEntries);
+    r128ctx->CCEcount         = 0;
+
     /* Initialize GLcontext */
     glCtx = r128ctx->glCtx;
 
@@ -146,6 +150,8 @@ void r128DestroyContext(r128ContextPtr r128ctx)
     if (r128ctx) {
 	r128TexObjPtr t, next_t;
 	int           i;
+
+	free(r128ctx->CCEbuf);
 
 	for (i = 0; i < R128_NR_TEX_HEAPS; i++) {
 	    foreach_s (t, next_t, &r128ctx->TexObjList[i])

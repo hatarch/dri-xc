@@ -43,7 +43,6 @@ static void TAG(triangle)(GLcontext *ctx,
 			  GLuint pv)
 {
     r128ContextPtr        r128ctx   = R128_CONTEXT(ctx);
-    unsigned char        *R128MMIO  = r128ctx->r128Screen->mmio;
     struct vertex_buffer *VB        = ctx->VB;
     r128VertexPtr         r128verts = R128_DRIVER_DATA(VB)->verts;
     const r128_vertex    *v0        = &r128verts[e0].v;  
@@ -108,10 +107,8 @@ static void TAG(triangle)(GLcontext *ctx,
 	BEGIN_CLIP_LOOP(r128ctx);
 
 #if USE_RHW2
-	R128CCE_WAIT_LOCKED(36);
 	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 34);
 #else
-	R128CCE_WAIT_LOCKED(33);
 	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 31);
 #endif
 	R128CCE(R128_FULL_VERTEX_FORMAT);
@@ -191,13 +188,12 @@ static void TAG(triangle)(GLcontext *ctx,
 	R128CCEF(v2->rhw2);
 #endif
 
-	R128CCE_END_LOCKED();
+	R128CCE_SUBMIT_PACKETS();
 
 	END_CLIP_LOOP(r128ctx);
     } else {
 	BEGIN_CLIP_LOOP(r128ctx);
 
-	R128CCE_WAIT_LOCKED(15);
 	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 13);
 	R128CCE(R128_CCE_VC_FRMT_DIFFUSE_ARGB);
 	R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST |
@@ -246,7 +242,7 @@ static void TAG(triangle)(GLcontext *ctx,
 	R128CCE(*(int *)&v2->dif_argb);
 #endif
 
-	R128CCE_END_LOCKED();
+	R128CCE_SUBMIT_PACKETS();
 
 	END_CLIP_LOOP(r128ctx);
     }
@@ -280,11 +276,7 @@ static void TAG(line)(GLcontext *ctx,
 	    *(int *)&r128verts[pv].v.dif_argb;
     }
 
-    BEGIN_CLIP_LOOP(r128ctx);
-
     r128DrawLine(r128ctx, &tmp0, &tmp1, width);
-
-    END_CLIP_LOOP(r128ctx);
 }
 
 /* Draw a set of points.  Note that the device-dependent vertex data
@@ -298,16 +290,12 @@ static void TAG(points)(GLcontext *ctx,
     GLfloat               size      = ctx->Point.Size * 0.5;
     int                   i;
 
-    BEGIN_CLIP_LOOP(r128ctx);
-
     for(i = first; i <= last; i++) {
 	if(VB->ClipMask[i] == 0) {
             r128_vertex *tmp = &r128verts[i].v;
             r128DrawPoint(r128ctx, tmp, size);
 	}
     }
-
-    END_CLIP_LOOP(r128ctx);
 }
 
 #endif

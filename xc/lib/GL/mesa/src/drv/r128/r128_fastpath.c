@@ -52,9 +52,15 @@ typedef struct r128_fast_table {
     r128InterpFunc        interp;
 } r128FastPathTable;
 
+#if USE_VERTEX_BUFFERS
+#define POINT(x)   r128DrawPointVB(r128ctx, &vert[x].v, psize)
+#define LINE(x,y)  r128DrawLineVB(r128ctx, &vert[x].v, &vert[y].v, lwidth)
+#define TRI(x,y,z) r128DrawTriangleVB(r128ctx, &vert[x].v, &vert[y].v, &vert[z].v)
+#else
 #define POINT(x)   r128DrawPoint(r128ctx, &vert[x].v, psize)
 #define LINE(x,y)  r128DrawLine(r128ctx, &vert[x].v, &vert[y].v, lwidth)
 #define TRI(x,y,z) r128DrawTriangle(r128ctx, &vert[x].v, &vert[y].v, &vert[z].v)
+#endif
 
 /* Direct, and no clipping required.  The clip funcs have not been
   written yet, so this is only useful for the fast path. */

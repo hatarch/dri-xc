@@ -189,17 +189,33 @@ typedef enum {
   OPTION_HW_CURSOR,
   OPTION_DAC_6BIT,
   OPTION_DAC_8BIT,
+#ifdef XF86DRI
+  OPTION_CCE_PIO,
+  OPTION_NO_SECURITY,
+  OPTION_AGP_MODE,
+  OPTION_AGP_SIZE,
+  OPTION_RING_SIZE,
+  OPTION_VERT_SIZE,
+#endif
   OPTION_FBDEV
 } R128Opts;
 
 static OptionInfoRec R128Options[] = {
-  { OPTION_NOACCEL,   "NoAccel",  OPTV_BOOLEAN, {0}, FALSE },
-  { OPTION_SW_CURSOR, "SWcursor", OPTV_BOOLEAN, {0}, FALSE },
-  { OPTION_HW_CURSOR, "HWcursor", OPTV_BOOLEAN, {0}, TRUE  },
-  { OPTION_DAC_6BIT,  "Dac6Bit",  OPTV_BOOLEAN, {0}, FALSE },
-  { OPTION_DAC_8BIT,  "Dac8Bit",  OPTV_BOOLEAN, {0}, TRUE  },
-  { OPTION_FBDEV,     "UseFBDev", OPTV_BOOLEAN, {0}, FALSE },
-  { -1,               NULL,       OPTV_NONE,    {0}, FALSE }
+  { OPTION_NOACCEL,     "NoAccel",          OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_SW_CURSOR,   "SWcursor",         OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_HW_CURSOR,   "HWcursor",         OPTV_BOOLEAN, {0}, TRUE  },
+  { OPTION_DAC_6BIT,    "Dac6Bit",          OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_DAC_8BIT,    "Dac8Bit",          OPTV_BOOLEAN, {0}, TRUE  },
+#ifdef XF86DRI
+  { OPTION_CCE_PIO,     "CCEPIOMode",       OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_NO_SECURITY, "CCENoSecurity",    OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_AGP_MODE,    "AGPMode",          OPTV_INTEGER, {0}, FALSE },
+  { OPTION_AGP_SIZE,    "AGPSize",          OPTV_INTEGER, {0}, FALSE },
+  { OPTION_RING_SIZE,   "RingSize",         OPTV_INTEGER, {0}, FALSE },
+  { OPTION_VERT_SIZE,   "VertexBufferSize", OPTV_INTEGER, {0}, FALSE },
+#endif
+  { OPTION_FBDEV,       "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
+  { -1,                 NULL,               OPTV_NONE,    {0}, FALSE }
 };
 
 R128RAMRec R128RAM[] = {	/* Memory Specifications
@@ -1103,6 +1119,108 @@ static Bool R128PreInitInt10(ScrnInfoPtr pScrn)
     return TRUE;
 }
 
+#ifdef XF86DRI
+static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
+{
+    R128InfoPtr   info = R128PTR(pScrn);    
+
+    if (xf86ReturnOptValBool(R128Options, OPTION_CCE_PIO, FALSE)) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "CCE in PIO mode\n");
+	info->CCEMode = R128_DEFAULT_CCE_PIO_MODE;
+    } else {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "CCE in BM mode\n");
+	info->CCEMode = R128_DEFAULT_CCE_BM_MODE;
+    }
+
+    
+    if (xf86ReturnOptValBool(R128Options, OPTION_NO_SECURITY, FALSE)) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "WARNING!!!  CCE Security checks disabled!!! **********\n");
+	info->CCESecure = FALSE;
+    } else {
+	info->CCESecure = TRUE;
+    }
+
+    info->agpMode    = R128_DEFAULT_AGP_MODE;
+    info->agpSize    = R128_DEFAULT_AGP_SIZE;
+    info->ringSize   = R128_DEFAULT_RING_SIZE;
+    info->vbSize     = R128_DEFAULT_VB_SIZE;
+    info->indSize    = R128_DEFAULT_IND_SIZE;
+    info->agpTexSize = R128_DEFAULT_AGP_TEX_SIZE;
+
+    if (xf86GetOptValInteger(R128Options,
+			     OPTION_AGP_MODE, &(info->agpMode))) {
+	if (info->agpMode < 1 || info->agpMode > R128_AGP_MAX_MODE) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "Illegal AGP Mode: %d\n", info->agpMode);
+	    return FALSE;
+	}
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using AGP %dx mode\n", info->agpMode);
+    }
+
+    if (xf86GetOptValInteger(R128Options,
+			     OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
+	switch (info->agpSize) {
+	case 4:
+	case 8:
+	case 16:
+	case 32:
+	case 64:
+	case 128:
+	case 256:
+	    break;
+	default:
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "Illegal AGP size: %d MB\n", info->agpSize);
+	    return FALSE;
+	}
+    }
+
+    if (xf86GetOptValInteger(R128Options,
+			     OPTION_RING_SIZE, &(info->ringSize))) {
+	if (info->ringSize < 1 || info->ringSize >= info->agpSize) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "Illegal ring buffer size: %d MB\n", info->ringSize);
+	    return FALSE;
+	}
+    }
+
+    if (xf86GetOptValInteger(R128Options,
+			     OPTION_VERT_SIZE, &(info->vbSize))) {
+	if (info->vbSize < 1 || info->vbSize >= info->agpSize) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "Illegal vertex buffers size: %d MB\n", info->vbSize);
+	    return FALSE;
+	}
+    }
+
+    if (info->ringSize + info->vbSize + info->indSize + info->agpTexSize >
+	info->agpSize) {
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		   "Illegal vertex buffers size: %d MB\n", info->vbSize);
+	return FALSE;
+    }
+
+    info->agpTexSize = info->agpSize - (info->ringSize +
+					info->vbSize +
+					info->indSize);
+
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+	       "Using %d MB AGP aperture\n", info->agpSize);
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+	       "Using %d MB for the ring buffer\n", info->ringSize);
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+	       "Using %d MB for vertex buffers\n", info->vbSize);
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+	       "Using %d MB for indirect buffers\n", info->indSize);
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+	       "Using %d MB for AGP textures\n", info->agpTexSize);
+
+    return TRUE;
+}
+#endif
+
 extern xf86MonPtr ConfiguredMonitor;
 
 static void
@@ -1202,6 +1320,10 @@ static Bool R128PreInit(ScrnInfoPtr pScrn, int flags)
     
     if (!R128PreInitAccel(pScrn))     goto fail;
 
+#ifdef XF86DRI
+    if (!R128PreInitDRI(pScrn))       goto fail;
+#endif
+
     return TRUE;
 
   fail:
@@ -1284,7 +1406,6 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
 #ifdef XF86DRI
 				/* Turn off the CCE for now. */
     info->CCEInUse     = FALSE;
-    info->CCEMode      = R128_PM4_NONPM4;
 #endif
 
     if (!R128MapMem(pScrn)) return FALSE;

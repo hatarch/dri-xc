@@ -48,12 +48,14 @@ MESA_INCLUDES = -I. -I.. -I../../include
       DRMSRCS = ../../../../dri/drm/xf86drm.c \
 		../../../../dri/drm/xf86drmHash.c \
 		../../../../dri/drm/xf86drmRandom.c \
-		../../../../dri/drm/xf86drmSL.c
+		../../../../dri/drm/xf86drmSL.c \
+		../../../../dri/drm/xf86drmR128.c
 
       DRMOBJS = ../../../../dri/drm/xf86drm.o \
 		../../../../dri/drm/xf86drmHash.o \
 		../../../../dri/drm/xf86drmRandom.o \
-		../../../../dri/drm/xf86drmSL.o
+		../../../../dri/drm/xf86drmSL.o \
+		../../../../dri/drm/xf86drmR128.o
 
      R128SRCS = r128_cce.c \
 		r128_clear.c \

@@ -45,18 +45,30 @@ typedef struct {
 } r128RegionRec, *r128RegionPtr;
 
 typedef struct {
-    /* FIXME: There needs to be two register regions.  One to allow
-       read-only access to the block of non-FIFO'd GUI registers
-       (0x0000-0x0FFC), and one to allow read/write acces to the block
-       of FIFO'd GUI registers (0x1000-0x1FFC) */
-
     /* MMIO register data */
     r128RegionRec       mmioRgn;
     unsigned char      *mmio;
 
-    /* AGP data */
-    r128RegionRec       agpRgn;
-    unsigned char      *agp;
+    /* CCE ring buffer data */
+    r128RegionRec       ringRgn;
+    unsigned char      *ring;
+
+    /* CCE ring read pointer data */
+    r128RegionRec       ringReadRgn;
+
+    /* CCE vertex buffer data */
+    r128RegionRec       vbRgn;
+    unsigned char      *vb;
+    int                 vbOffset;
+
+    /* CCE indirect buffer data */
+    r128RegionRec       indRgn;
+    unsigned char      *ind;
+
+    /* CCE AGP Texture data */
+    r128RegionRec       agpTexRgn;
+    unsigned char      *agpTex;
+    int                 agpTexOffset;
 
     /* Frame buffer data */
     unsigned char      *fb;
@@ -68,26 +80,11 @@ typedef struct {
     int                 CCEFifoSize;	/* Size of the CCE command FIFO */
 
     /* CCE ring buffer data */
-    unsigned long       ringStart;
-    int                 ringSize;
     int                 ringEntries;
 
     volatile int       *ringReadPtr;	/* Pointer to current read addr */
     int                *ringStartPtr;   /* Pointer to end of ring buffer */
     int                *ringEndPtr;     /* Pointer to end of ring buffer */
-    int                *ringWritePtr;	/* Pointer to current write addr */
-    int                 ringWrapped;    /* Flag for the ring wrapping */
-
-    /* CCE vertex buffer data */
-    unsigned long       vbStart;
-    int                 vbSize;
-
-    /* CCE indirect buffer data */
-    unsigned long       indStart;
-    int                 indSize;
-
-    /* CCE AGP Texture data */
-    unsigned long       agpTexStart;
 
     /* DRI screen private data */
     int                 deviceID;	/* PCI device ID */

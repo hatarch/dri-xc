@@ -46,7 +46,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
 			  GLint cx, GLint cy, GLint cw, GLint ch)
 {
-    unsigned char        *R128MMIO = r128ctx->r128Screen->mmio;
     __DRIdrawablePrivate *dPriv    = r128ctx->driDrawable;
     int                   nc;
     XF86DRIClipRectPtr    c;
@@ -85,12 +84,10 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
     nc = dPriv->numClipRects;
 
     /* Set the write mask so that we _only_ clear the Z buffer */
-    R128CCE_WAIT_LOCKED(2);
     R128CCE0(R128_CCE_PACKET0, R128_DP_WRITE_MASK, 0);
     R128CCE(write_mask);
 
     /* Temporarily disable Z and stencil buffer and texture mapping modes */
-    R128CCE_WAIT_LOCKED(2);
     R128CCE0(R128_CCE_PACKET0, R128_TEX_CNTL_C, 0);
     R128CCE(r128ctx->regs.tex_cntl_c & ~(R128_Z_ENABLE |
 					 R128_STENCIL_ENABLE |
@@ -116,7 +113,6 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
 	x += r128ctx->r128Screen->depthX;
 	y += r128ctx->r128Screen->depthY;
 
-	R128CCE_WAIT_LOCKED(5);
 	R128CCE3(R128_CCE_PACKET3_CNTL_PAINT_MULTI, 3);
 	R128CCE(R128_GMC_BRUSH_SOLID_COLOR
 		| dst_bpp
@@ -133,12 +129,10 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
 
 #if 0
     /* Set the write mask so that we _only_ clear the Z buffer */
-    R128CCE_WAIT_LOCKED(2);
     R128CCE0(R128_CCE_PACKET0, R128_DP_WRITE_MASK, 0);
     R128CCE(0xffffffff);
 
     /* Restore Z and stencil buffer and texture mapping modes */
-    R128CCE_WAIT_LOCKED(2);
     R128CCE0(R128_CCE_PACKET0, R128_TEX_CNTL_C, 0);
     R128CCE(r128ctx->regs.tex_cntl_c);
 #else
@@ -149,7 +143,7 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
     r128ctx->dirty = R128_UPDATE_CONTEXT;
 #endif
 
-    R128CCE_END_LOCKED();
+    R128CCE_SUBMIT_PACKETS();
 
     UNLOCK_HARDWARE(r128ctx);
 }
@@ -159,7 +153,6 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
 			  GLint cx, GLint cy, GLint cw, GLint ch,
 			  GLint drawX, GLint drawY)
 {
-    unsigned char        *R128MMIO = r128ctx->r128Screen->mmio;
     __DRIdrawablePrivate *dPriv    = r128ctx->driDrawable;
     int                   nc;
     XF86DRIClipRectPtr    c;
@@ -196,7 +189,6 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
     nc = dPriv->numClipRects;
 
     /* Temporarily disable Z and stencil buffer and texture mapping modes */
-    R128CCE_WAIT_LOCKED(2);
     R128CCE0(R128_CCE_PACKET0, R128_TEX_CNTL_C, 0);
     R128CCE(r128ctx->regs.tex_cntl_c & ~(R128_Z_ENABLE |
 					 R128_STENCIL_ENABLE |
@@ -222,7 +214,6 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
 	x += drawX;
 	y += drawY;
 
-	R128CCE_WAIT_LOCKED(5);
 	R128CCE3(R128_CCE_PACKET3_CNTL_PAINT_MULTI, 3);
 	R128CCE(R128_GMC_BRUSH_SOLID_COLOR
 		| dst_bpp
@@ -238,7 +229,6 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
 
 #if 0
     /* Restore Z and stencil buffer and texture mapping modes */
-    R128CCE_WAIT_LOCKED(2);
     R128CCE0(R128_CCE_PACKET0, R128_TEX_CNTL_C, 0);
     R128CCE(r128ctx->regs.tex_cntl_c);
 #else
@@ -250,7 +240,7 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
     r128ctx->dirty_context |= R128_CTX_ALL_DIRTY;
 #endif
 
-    R128CCE_END_LOCKED();
+    R128CCE_SUBMIT_PACKETS();
 
     UNLOCK_HARDWARE(r128ctx);
 }

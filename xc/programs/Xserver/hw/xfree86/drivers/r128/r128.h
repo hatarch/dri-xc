@@ -221,28 +221,46 @@ typedef struct {
     unsigned long     agpOffset;
     drmHandle         agpHandle;        /* Handle from drmAddMap   */
     unsigned char     *AGP;	        /* Map */
+    int               agpMode;
 
     Bool              CCEInUse;		/* CCE is currently active */
     int               CCEMode;		/* CCE mode that server/clients use */
     int               CCEFifoSize;	/* Size of the CCE command FIFO */
+    Bool              CCESecure;	/* CCE security enabled */
 
 				/* CCE ring buffer data */
-    unsigned long     ringStart;
-    int               ringSize;
+    unsigned long     ringStart;	/* Offset into AGP space */
+    drmHandle         ringHandle;	/* Handle from drmAddMap */
+    drmSize           ringMapSize;	/* Size of map */
+    int               ringSize;		/* Size of ring (in MB) */
+    unsigned char     *ring;		/* Map */
     int               ringSizeLog2QW;
-    unsigned long     ringReadOffset;
+
+    unsigned long     ringReadOffset;	/* Offset into AGP space */
+    drmHandle         ringReadPtrHandle; /* Handle from drmAddMap */
+    drmSize           ringReadMapSize;	/* Size of map */
+    unsigned char     *ringReadPtr;	/* Map */
 
 				/* CCE vertex buffer data */
-    unsigned long     vbStart;
-    int               vbSize;
+    unsigned long     vbStart;		/* Offset into AGP space */
+    drmHandle         vbHandle;		/* Handle from drmAddMap */
+    drmSize           vbMapSize;	/* Size of map */
+    int               vbSize;		/* Size of vert bufs (in MB) */
+    unsigned char     *vb;		/* Map */
 
 				/* CCE indirect buffer data */
-    unsigned long     indStart;
-    int               indSize;
+    unsigned long     indStart;		/* Offset into AGP space */
+    drmHandle         indHandle;	/* Handle from drmAddMap */
+    drmSize           indMapSize;	/* Size of map */
+    int               indSize;		/* Size of indirect bufs (in MB) */
+    unsigned char     *ind;		/* Map */
 
 				/* CCE AGP Texture data */
-    unsigned long     agpTexStart;
-    int               agpTexSize;
+    unsigned long     agpTexStart;	/* Offset into AGP space */
+    drmHandle         agpTexHandle;	/* Handle from drmAddMap */
+    drmSize           agpTexMapSize;	/* Size of map */
+    int               agpTexSize;	/* Size of AGP tex space (in MB) */
+    unsigned char     *agpTex;		/* Map */
     int               log2AGPTexGran;
 
 				/* DRI screen private data */
@@ -286,6 +304,7 @@ extern Bool        R128DRIFinishScreenInit(ScreenPtr pScreen);
 extern void        R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn);
 extern void        R128CCEStart(ScrnInfoPtr pScrn);
 extern void        R128CCEStop(ScrnInfoPtr pScrn);
+extern void        R128CCEResetRing(ScrnInfoPtr pScrn);
 #endif
 
 #endif
