@@ -35,21 +35,21 @@
          }
 
 #define HW_CLIPLOOP()						\
-  do {									\
-    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
-    int _nc = dPriv->numClipRects;					\
-    LOCK_HARDWARE(0);							\
-    if (!i810glx.LpRing.synced) _I810Sync();				\
-    while (_nc--) {							\
-       int minx = dPriv->pClipRects[_nc].x1 - dPriv->x;			\
-       int miny = dPriv->pClipRects[_nc].y1 - dPriv->y;			\
-       int maxx = dPriv->pClipRects[_nc].x2 - dPriv->x;			\
+  do {								\
+    __DRIdrawablePrivate *dPriv = imesa->driDrawable;		\
+    int _nc = dPriv->numClipRects;				\
+    LOCK_HARDWARE(imesa);						\
+    if (!i810glx.LpRing.synced) _I810Sync();			\
+    while (_nc--) {						\
+       int minx = dPriv->pClipRects[_nc].x1 - dPriv->x;		\
+       int miny = dPriv->pClipRects[_nc].y1 - dPriv->y; 	\
+       int maxx = dPriv->pClipRects[_nc].x2 - dPriv->x;		\
        int maxy = dPriv->pClipRects[_nc].y2 - dPriv->y;
 
 
 #define HW_ENDCLIPLOOP()			\
     }						\
-    UNLOCK_HARDWARE();				\
+    UNLOCK_HARDWARE(imesa);			\
   } while (0)
 
 

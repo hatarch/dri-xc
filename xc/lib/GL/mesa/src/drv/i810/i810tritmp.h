@@ -2,6 +2,7 @@
 static __inline__ void TAG(triangle)( GLcontext *ctx, GLuint e0,
 				      GLuint e1, GLuint e2, GLuint pv )
 {
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
    struct vertex_buffer *VB = ctx->VB;
    i810VertexPtr i810VB = I810_DRIVER_DATA(VB)->verts;
    const i810_vertex *v0 = &i810VB[e0].v.v;  
@@ -65,7 +66,7 @@ static __inline__ void TAG(triangle)( GLcontext *ctx, GLuint e0,
    i810glx.c_triangles++;
 
    
-   BEGIN_CLIP_LOOP(1)
+   BEGIN_CLIP_LOOP(imesa)
       {
 	 i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( 3 * 10 );
 	 wv[0] = *v0;
@@ -95,7 +96,7 @@ static __inline__ void TAG(triangle)( GLcontext *ctx, GLuint e0,
 
 	 FINISH_PRIM();
       }
-   END_CLIP_LOOP();
+   END_CLIP_LOOP(imesa);
 }
 
 
@@ -113,6 +114,7 @@ static void TAG(quad)( GLcontext *ctx, GLuint v0,
 
 static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
 {
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
    i810VertexPtr i810VB = I810_DRIVER_DATA(ctx->VB)->verts;
    i810_vertex tmp0 = i810VB[v0].v.v;
    i810_vertex tmp1 = i810VB[v1].v.v;
@@ -123,31 +125,32 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
 	 *(int *)&i810VB[pv].v.v.color;
    }
 
-   BEGIN_CLIP_LOOP(1)
+   BEGIN_CLIP_LOOP(imesa)
       i810_draw_line( &tmp0, &tmp1, width );
-   END_CLIP_LOOP();
+   END_CLIP_LOOP(imesa);
 }
 
 
 static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 {
-   int i;
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
    struct vertex_buffer *VB = ctx->VB;
    i810VertexPtr i810VB = I810_DRIVER_DATA(VB)->verts;
    GLfloat sz = ctx->Point.Size * .5;
+   int i;
 
    /* Culling is disabled automatically via. the
     * ctx->Driver.ReducedPrimitiveChange() callback.  
     */
-
-   for(i=first;i<=last;i++) {
-      if(VB->ClipMask[i]==0) {
-	 i810_vertex *tmp = &i810VB[i].v.v;
-	 BEGIN_CLIP_LOOP(1)
+   
+   BEGIN_CLIP_LOOP(imesa)
+      for(i=first;i<=last;i++) {
+	 if(VB->ClipMask[i]==0) {
+	    i810_vertex *tmp = &i810VB[i].v.v;
 	    i810_draw_point( tmp, sz );
-	 END_CLIP_LOOP();
+	 }
       }
-   }
+   END_CLIP_LOOP(imesa);
 }
 
 #endif

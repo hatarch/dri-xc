@@ -101,14 +101,14 @@
 #define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,spec,fog)		\
 static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 {									\
-   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;  \
-   i810ContextPtr imesa = I810_CONTEXT( VB->ctx );                      \
+   i810ContextPtr imesa = I810_CONTEXT( VB->ctx );			\
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;			\
    i810VertexPtr v;							\
    GLfloat (*tc0)[4];							\
    GLfloat (*tc1)[4];							\
    GLfloat i810height = dPriv->h;					\
    int i;								\
-   (void) i810height; (void) imesa;           				\
+   (void) i810height; (void) imesa;					\
 									\
 									\
    gl_import_client_data( VB, VB->ctx->RenderFlags,			\
@@ -140,7 +140,7 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 	    tex1;							\
 	 }								\
 	    col;							\
-      }						  		        \
+      }									\
    tex0_4;								\
 }
 
@@ -271,7 +271,7 @@ void i810ChooseRasterSetupFunc(GLcontext *ctx)
   if (ctx->FogMode == FOG_FRAGMENT)
      funcindex |= I810_FOG_BIT;
     
-  if (MESA_VERBOSE || I810_DEBUG)
+  if (MESA_VERBOSE)
      i810PrintSetupFlags("xsmesa: full setup function", funcindex); 
 
   imesa->setupindex = funcindex;

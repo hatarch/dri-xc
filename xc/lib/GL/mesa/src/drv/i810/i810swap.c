@@ -219,11 +219,10 @@ void i810SwapBuffers( i810ContextPtr imesa )
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       fprintf(stderr, "i810SwapBuffers()\n");
 
-   LOCK_HARDWARE(0);
+   LOCK_HARDWARE(imesa);
    i810SendDmaFlush();
    if ( i810glx.boxes )  
       i810PerformanceBoxes( imesa );
    i810BackToFront( imesa );
-/*     _I810Sync();		 */
-   UNLOCK_HARDWARE();
+   UNLOCK_HARDWARE(imesa);
 }

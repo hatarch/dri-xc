@@ -152,11 +152,18 @@ extern int _I810Sync( void );
 #define BEGIN_LP_RING(n)						\
    unsigned int outring, ringmask;					\
    volatile char *virt;							\
-   if (n>2 && (I810_DEBUG&DEBUG_ALWAYS_SYNC)) _I810Sync();		\
+   if ((I810_DEBUG&DEBUG_ALWAYS_SYNC) && n>2) _I810Sync();		\
    if (i810glx.LpRing.space < n*4) _I810WaitLpRing( n*4, 0);		\
    i810glx.LpRing.space -= n*4;						\
-   if (I810_DEBUG & DEBUG_VERBOSE_RING) {				\
+   if (I810_DEBUG & DEBUG_VERBOSE_RING) 				\
       fprintf(stderr, "BEGIN_LP_RING %d in %s\n", n, __FUNCTION__);	\
+   if (I810_DEBUG & DEBUG_VALIDATE_RING) { 				\
+      CARD32 tail = INREG(LP_RING+RING_TAIL);				\
+      if (tail != i810glx.LpRing.tail) {				\
+	 fprintf(stderr, "tail %x pI810->LpRing.tail %x\n",		\
+		    (int) tail, (int) i810glx.LpRing.tail);				\
+         exit(1);							\
+      }									\
    }									\
    i810glx.LpRing.synced = 0;						\
    outring = i810glx.LpRing.tail;					\
@@ -165,12 +172,6 @@ extern int _I810Sync( void );
 
 
 #define EXTRAAA \
-      CARD32 tail = INREG(LP_RING+RING_TAIL);				\
-      if (tail != i810glx.LpRing.tail) {				\
-	 fprintf(stderr, "tail %x pI810->LpRing.tail %x\n",		\
-		    (int) tail, (int) i810glx.LpRing.tail);				\
-         exit(1);							\
-      }									\
 
 #define INREG(addr)         *(volatile CARD32 *)(i810glx.MMIOBase + (addr))
 #define INREG16(addr)       *(volatile CARD16 *)(i810glx.MMIOBase + (addr))

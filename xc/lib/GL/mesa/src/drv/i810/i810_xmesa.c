@@ -54,7 +54,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "i810_dri.h"
 
-XMesaContext        gCC     = 0;
 i810ContextPtr      i810Ctx = 0;
 
 i810Glx_t	i810glx;
@@ -218,11 +217,14 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 
    /* Dri stuff
     */
+   imesa->display = v->display;
    imesa->hHWContext = driContextPriv->hHWContext;
+   imesa->driFd = driScrnPriv->fd;
+   imesa->driHwLock = &driScrnPriv->pSAREA->lock;
+
    imesa->i810Screen = i810Screen;
    imesa->driScreen = driScrnPriv;
    imesa->glBuffer = gl_create_framebuffer(v->gl_visual);
-
 
    imesa->needClip=1;
 
@@ -230,7 +232,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
     */
    imesa->renderindex = -1;		/* impossible value */
    imesa->new_state = ~0;
-   imesa->reg_dirty = ~0;
    imesa->dirty = ~0;
 
    make_empty_list(&imesa->SwappedOut);
@@ -328,9 +329,8 @@ void XMesaSwapBuffers(XMesaBuffer bogus)
 }
 
 
-static void i810XMesaWindowMoved( XMesaContext xmc ) 
+static void i810XMesaWindowMoved( i810ContextPtr imesa ) 
 {
-   i810ContextPtr imesa = (i810ContextPtr) xmc->private;
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    i810ScreenPrivate *i810Screen = imesa->i810Screen;
    int x0, x1, y0, y1;
@@ -398,12 +398,11 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
 GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 {
 
-   if (c==gCC) return GL_TRUE;
+   if (c->private==(void *)i810Ctx) return GL_TRUE;
 
    if (c) {
       __DRIdrawablePrivate *dPriv = c->driContextPriv->driDrawablePriv;
 
-      gCC     = c;
       i810Ctx = (i810ContextPtr)c->private;
 
       gl_make_current(i810Ctx->glCtx, i810Ctx->glBuffer);
@@ -411,43 +410,44 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
       i810Ctx->driDrawable = dPriv;
       i810Ctx->dirty = ~0;
    
-      i810XMesaWindowMoved( gCC );
+      i810XMesaWindowMoved( i810Ctx );
 
       if (!i810Ctx->glCtx->Viewport.Width)
 	 gl_Viewport(i810Ctx->glCtx, 0, 0, dPriv->w, dPriv->h);
 
    } else {
       gl_make_current(0,0);
-      gCC     = NULL;
       i810Ctx = NULL;
    }
    return GL_TRUE;
 }
 
 
-void i810XMesaUpdateState(XMesaContext xmc, int windowMoved) 
+void i810XMesaUpdateState( i810ContextPtr imesa ) 
 {
-   i810ContextPtr imesa = (i810ContextPtr)xmc->private;
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
    I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+
 					  sizeof(XF86DRISAREARec));
    int me = dPriv->driContextPriv->hHWContext;
+   int stamp=dPriv->lastStamp; 
 
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       fprintf(stderr, ".");
 
-
+   XMESA_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);		
+   
    i810glx.LpRing.synced = 0;
 
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       if (saPriv->ringOwner != me ||
 	  saPriv->ctxOwner != me || 
 	  saPriv->texOwner != me || 
-	  windowMoved)       
+	  dPriv->lastStamp != stamp)       
 	 fprintf(stderr, 
 		 "i810XMesaUpdateState: wmoved %d me: %d ring: %d ctx: %d tex: %d\n",
-		 windowMoved, me, saPriv->ringOwner, saPriv->ctxOwner, 
+		 dPriv->lastStamp != stamp, 
+		 me, saPriv->ringOwner, saPriv->ctxOwner, 
 		 saPriv->texOwner);
 
    /* If another client has touched the ringbuffer, need to update 
@@ -465,7 +465,6 @@ void i810XMesaUpdateState(XMesaContext xmc, int windowMoved)
     */
    if (saPriv->ctxOwner != me) {
       i810glx.c_ctxlost++;
-      imesa->reg_dirty = ~0;
       imesa->dirty |= I810_UPLOAD_CTX;
       imesa->dirty |= I810_EMIT_CLIPRECT;
       imesa->dirty |= I810_UPLOAD_BUFFERS;
@@ -485,13 +484,19 @@ void i810XMesaUpdateState(XMesaContext xmc, int windowMoved)
 
    /* If the window moved, may need to set a new cliprect now.
     */
-   if (windowMoved) {
-      i810XMesaWindowMoved( xmc );
-   }
+   if (dPriv->lastStamp != stamp)
+      i810XMesaWindowMoved( imesa );
 
    saPriv->ctxOwner=me;
    saPriv->texOwner=me;
    saPriv->ringOwner=me;
+
+
+   _I810RefreshLpRing(imesa->dirty);  
+
+   if (imesa->dirty) 
+       i810EmitHwStateLocked( imesa );  
+
 }
 
 

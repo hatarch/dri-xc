@@ -65,6 +65,7 @@ int I810_DEBUG = (0
 /*  		  | DEBUG_NO_OUTREG */
 /*  		  | DEBUG_VERBOSE_API */
 /*  		  | DEBUG_VERBOSE_2D */
+		  | DEBUG_VALIDATE_RING
 		  );
 #endif
 
@@ -242,16 +243,7 @@ _I810RefreshLpRing( int needed )
 	ring->space = ring->head - (ring->tail+8);
 	if (ring->space < 0) 
 		ring->space += ring->mem.Size;
-	
-	if (!needed && old.tail != ring->tail) {
-		fprintf(stderr, 
-			"_I810RefreshLpRing, "
-			"needed %d old (%x,%x) new (%x,%x)\n", 
-			needed, 
-			old.head, old.tail,
-			ring->head, ring->tail);
-	}
-}
+}	
 
 int
 _I810WaitLpRing( int n, int timeout_usec )
@@ -285,7 +277,7 @@ _I810WaitLpRing( int n, int timeout_usec )
 			I810PrintErrorState();
 			fprintf(stderr, "space: %d wanted %d\n", 
 				ring->space, n );
-			UNLOCK_HARDWARE();
+			UNLOCK_HARDWARE(i810Ctx);
 			exit(1);
 		}
 

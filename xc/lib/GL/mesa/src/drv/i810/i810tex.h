@@ -68,7 +68,6 @@ struct i810_texture_object_t {
    GLuint current_unit;		
    
    GLuint Setup[I810_TEX_SETUP_SIZE];
-   GLuint reg_dirty;
 };		
 
 #define I810_NO_PALETTE        0x0

@@ -100,7 +100,6 @@ struct i810_context_t {
 
    /* Manage our own state */
    GLuint new_state; 
-   GLuint reg_dirty;		/* not really used */
 
    /* Manage hardware state */
    GLuint dirty;
@@ -120,12 +119,13 @@ struct i810_context_t {
    GLframebuffer *glBuffer;
    
    int drawOffset;
-
    GLuint Fallback;
-
    GLuint needClip;
 
    drmContext hHWContext;
+   drmLock *driHwLock;
+   int driFd;
+   Display *display;
 
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;
@@ -150,6 +150,7 @@ extern int I810_DEBUG;
 #define DEBUG_NO_OUTRING     0x100
 #define DEBUG_NO_OUTREG      0x200
 #define DEBUG_VERBOSE_API    0x400
+#define DEBUG_VALIDATE_RING  0x800
 
 
 

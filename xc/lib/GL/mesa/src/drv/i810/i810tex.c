@@ -48,7 +48,6 @@ static void i810SetTexWrapping(i810TextureObjectPtr tex, GLenum s, GLenum t)
       val ^= (MCS_V_WRAP^MCS_V_CLAMP);
 
    tex->Setup[I810_TEXREG_MCS] = val;
-   tex->reg_dirty |= (1 << I810_TEXREG_MCS);
 }
 
 static void i810SetTexFilter(i810TextureObjectPtr t, GLenum minf, GLenum magf)
@@ -135,10 +134,6 @@ static void i810SetTexFilter(i810TextureObjectPtr t, GLenum minf, GLenum magf)
 		     MLC_LOD_BIAS_MASK,
 		     0x0);
    }
-
-   t->reg_dirty |= ((1<<I810_TEXREG_MLC) |
-		    (1<<I810_TEXREG_MLL) |
-		    (1<<I810_TEXREG_MF));
 }
 
 
@@ -224,7 +219,6 @@ i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
    t->min_level = 0;
    t->globj = tObj;
    t->age = 0;
-   t->reg_dirty = ~0;
 
    t->Setup[I810_TEXREG_MI0] = GFX_OP_MAP_INFO;
 
@@ -278,15 +272,13 @@ i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
    ReplicateMesaTexState(t,tObj);
    tObj->DriverData = t;
    insert_at_head(&imesa->SwappedOut, t);
-/*     imesa->new_state |= I810_NEW_TEXTURE; */
+   imesa->dirty |= I810_UPLOAD_CTX;
    return t;
 }
 
 int i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 {
    if (t) {
-/*        if (t->age > i810glx.dma_buffer_age) */
-/*  	 i810WaitDrawingEngine(); */
 
       /* This is sad - need to sync *in case* we upload a texture
        * to this newly free memory...
@@ -314,9 +306,6 @@ static void i810SwapOutOldestTexObj( i810ContextPtr imesa )
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       fprintf(stderr, "swap out oldest, age %d, dma age %d\n",
 	   (int) t->age, (int) i810glx.dma_buffer_age);
-
-/*     if (t->age > i810glx.dma_buffer_age) */
-/*        i810WaitDrawingEngine();	 */
 
    /* Will need to sync when we actually upload this.
     */
@@ -354,13 +343,11 @@ static int i810SwapInTexObj( i810ContextPtr imesa, i810TextureObjectPtr t)
       i810SwapOutOldestTexObj( imesa );
    }
  
-   t->Setup[I810_TEXREG_MI3] = (imesa->i810Screen->textureOffset + t->MemBlock->ofs);
+   t->Setup[I810_TEXREG_MI3] = (imesa->i810Screen->textureOffset +
+				t->MemBlock->ofs);
    t->BufAddr = i810glx.texVirtual + t->MemBlock->ofs;
-   t->reg_dirty |= ((1<<I810_TEXREG_MI0) |
-		    (1<<I810_TEXREG_MI1) |
-		    (1<<I810_TEXREG_MI2) |
-		    (1<<I810_TEXREG_MI3));
 
+   imesa->dirty |= I810_UPLOAD_CTX;
 
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       fprintf(stderr, 
@@ -526,7 +513,6 @@ static void i810TexSetUnit( i810TextureObjectPtr t, GLuint unit )
    t->Setup[I810_TEXREG_MCS] ^= (MCS_COORD_0 ^ MCS_COORD_1);
    t->Setup[I810_TEXREG_MF]  ^= (MF_MAP_0 ^ MF_MAP_1);
 
-   t->reg_dirty = ~0;
    t->current_unit = unit;
 }
 
@@ -547,28 +533,26 @@ static void i810UpdateTex0State( GLcontext *ctx )
       tObj = 0;
 
 
-      imesa->Setup[I810_CTXREG_MC0] = ( GFX_OP_MAP_COLOR_STAGES |
-					MC_STAGE_0 |
-					MC_UPDATE_DEST |
-					MC_DEST_CURRENT |
-					MC_UPDATE_ARG1 |
-					MC_ARG1_ITERATED_COLOR | 
-					MC_UPDATE_ARG2 |
-					MC_ARG2_ONE |
-					MC_UPDATE_OP |
-					MC_OP_ARG1 );
+   imesa->Setup[I810_CTXREG_MC0] = ( GFX_OP_MAP_COLOR_STAGES |
+				     MC_STAGE_0 |
+				     MC_UPDATE_DEST |
+				     MC_DEST_CURRENT |
+				     MC_UPDATE_ARG1 |
+				     MC_ARG1_ITERATED_COLOR | 
+				     MC_UPDATE_ARG2 |
+				     MC_ARG2_ONE |
+				     MC_UPDATE_OP |
+				     MC_OP_ARG1 );
 
-      imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
-					MA_STAGE_0 |
-					MA_UPDATE_ARG1 |
-					MA_ARG1_ITERATED_ALPHA |
-					MA_UPDATE_ARG2 |
-					MA_ARG2_TEX0_ALPHA |
-					MA_UPDATE_OP |
-					MA_OP_ARG1 );
+   imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
+				     MA_STAGE_0 |
+				     MA_UPDATE_ARG1 |
+				     MA_ARG1_ITERATED_ALPHA |
+				     MA_UPDATE_ARG2 |
+				     MA_ARG2_TEX0_ALPHA |
+				     MA_UPDATE_OP |
+				     MA_OP_ARG1 );
     
-      imesa->reg_dirty |= ((1<<I810_CTXREG_MA0) |
-			   (1<<I810_CTXREG_MC0));
 
    if (!(ctx->Texture.Enabled & 0xf) || !tObj || !tObj->Complete) {
       return;
@@ -749,12 +733,6 @@ static void i810UpdateTex0State( GLcontext *ctx )
       exit(1);
       break;			
    }
-
-
-
-   imesa->reg_dirty |= ((1<<I810_CTXREG_MA0) |
-			(1<<I810_CTXREG_MC0));
-
 }
 
 
@@ -773,35 +751,31 @@ static void i810UpdateTex1State( GLcontext *ctx )
       tObj = 0;
 
 
-      imesa->Setup[I810_CTXREG_MC1] = ( GFX_OP_MAP_COLOR_STAGES |
-					MC_STAGE_1 |
-					MC_UPDATE_DEST |
-					MC_DEST_CURRENT |
-					MC_UPDATE_ARG1 |
-					MC_ARG1_ONE | 
-					MC_ARG1_DONT_REPLICATE_ALPHA |
-					MC_ARG1_DONT_INVERT |
-					MC_UPDATE_ARG2 |
-					MC_ARG2_ONE |
-					MC_ARG2_DONT_REPLICATE_ALPHA |
-					MC_ARG2_DONT_INVERT |
-					MC_UPDATE_OP |
-					MC_OP_DISABLE );
+   imesa->Setup[I810_CTXREG_MC1] = ( GFX_OP_MAP_COLOR_STAGES |
+				     MC_STAGE_1 |
+				     MC_UPDATE_DEST |
+				     MC_DEST_CURRENT |
+				     MC_UPDATE_ARG1 |
+				     MC_ARG1_ONE | 
+				     MC_ARG1_DONT_REPLICATE_ALPHA |
+				     MC_ARG1_DONT_INVERT |
+				     MC_UPDATE_ARG2 |
+				     MC_ARG2_ONE |
+				     MC_ARG2_DONT_REPLICATE_ALPHA |
+				     MC_ARG2_DONT_INVERT |
+				     MC_UPDATE_OP |
+				     MC_OP_DISABLE );
 
-      imesa->Setup[I810_CTXREG_MA1] = ( GFX_OP_MAP_ALPHA_STAGES |
-					MA_STAGE_1 |
-					MA_UPDATE_ARG1 |
-					MA_ARG1_CURRENT_ALPHA |
-					MA_ARG1_DONT_INVERT |
-					MA_UPDATE_ARG2 |
-					MA_ARG2_CURRENT_ALPHA |
-					MA_ARG2_DONT_INVERT |
-					MA_UPDATE_OP |
-					MA_OP_ARG1 );
-
-      imesa->reg_dirty |= ((1<<I810_CTXREG_MA1) |
-			   (1<<I810_CTXREG_MC1));
-
+   imesa->Setup[I810_CTXREG_MA1] = ( GFX_OP_MAP_ALPHA_STAGES |
+				     MA_STAGE_1 |
+				     MA_UPDATE_ARG1 |
+				     MA_ARG1_CURRENT_ALPHA |
+				     MA_ARG1_DONT_INVERT |
+				     MA_UPDATE_ARG2 |
+				     MA_ARG2_CURRENT_ALPHA |
+				     MA_ARG2_DONT_INVERT |
+				     MA_UPDATE_OP |
+				     MA_OP_ARG1 );
 
    if (!(ctx->Texture.Enabled & 0xf0) || !tObj || !tObj->Complete) {
       return;
@@ -990,16 +964,17 @@ static void i810UpdateTex1State( GLcontext *ctx )
       exit(1);
       break;			
    }
-
-   imesa->reg_dirty |= ((1<<I810_CTXREG_MA1) |
-			(1<<I810_CTXREG_MC1));
 }
 
 
 void i810UpdateTextureState( GLcontext *ctx )
 {
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   imesa->CurrentTexObj[0] = 0;
+   imesa->CurrentTexObj[1] = 0;
    i810UpdateTex0State( ctx );
    i810UpdateTex1State( ctx );
+   I810_CONTEXT( ctx )->dirty |= I810_UPLOAD_CTX;
 }
 
 
@@ -1010,14 +985,14 @@ void i810UpdateTextureState( GLcontext *ctx )
  * This is called with the lock held, and only occurs in drawing
  * routines - ie. after we have done our client-level state updates.
  */
-void i810TexturesGone( i810ContextPtr imesa ) {
-
-	i810TextureObjectPtr t;
-
-	foreach ( t, &imesa->TexObjList ) 
-	   t->dirty_images = ~0;
-
-	imesa->dirty |= (I810_UPLOAD_TEX1IMAGE|I810_UPLOAD_TEX0IMAGE);
+void i810TexturesGone( i810ContextPtr imesa ) 
+{
+   i810TextureObjectPtr t;
+   
+   foreach ( t, &imesa->TexObjList ) 
+      t->dirty_images = ~0;
+   
+   imesa->dirty |= (I810_UPLOAD_TEX1IMAGE|I810_UPLOAD_TEX0IMAGE);
 }
 
 
@@ -1046,7 +1021,7 @@ static void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param )
     
       if (imesa->Setup[I810_CTXREG_CF1] != col) {
 	 imesa->Setup[I810_CTXREG_CF1] = col;      
-	 imesa->reg_dirty |= (1<<I810_CTXREG_CF1);
+	 imesa->dirty |= I810_UPLOAD_CTX;
       }
    } 
 }
@@ -1133,6 +1108,7 @@ static void i810TexParameter( GLcontext *ctx, GLenum target,
    default:
       return;
    }
+
    imesa->new_state |= I810_NEW_TEXTURE;
 }
 
@@ -1140,10 +1116,6 @@ static void i810BindTexture( GLcontext *ctx, GLenum target,
 			     struct gl_texture_object *tObj )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-
-   if (target != GL_TEXTURE_2D)
-      return;
-
    imesa->new_state |= I810_NEW_TEXTURE;
 }
 

@@ -38,7 +38,7 @@ static void i810DDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
 
    a |= ctx->Color.AlphaRef << ZA_ALPHAREF_SHIFT;
 
-   imesa->reg_dirty |= (1<<I810_CTXREG_ZA);
+   imesa->dirty |= I810_UPLOAD_CTX;
    imesa->Setup[I810_CTXREG_ZA] &= ~(ZA_ALPHA_MASK|ZA_ALPHAREF_MASK);
    imesa->Setup[I810_CTXREG_ZA] |= a;
 }
@@ -96,7 +96,7 @@ static void i810DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
       return;      
    }  
 
-   imesa->reg_dirty |= (1<<I810_CTXREG_SDM);
+   imesa->dirty |= I810_UPLOAD_CTX;
    imesa->Setup[I810_CTXREG_SDM] &= ~(SDM_SRC_MASK|SDM_DST_MASK);
    imesa->Setup[I810_CTXREG_SDM] |= a;
 }
@@ -134,37 +134,21 @@ static void i810DDDepthFunc(GLcontext *ctx, GLenum func)
    default: return;
    }
 
-   /* Could just fire it off now...
-    */
    imesa->Setup[I810_CTXREG_LCS] &= ~LCS_Z_MASK;
    imesa->Setup[I810_CTXREG_LCS] |= LCS_UPDATE_ZMODE | zmode;
-   imesa->reg_dirty |= (1<<I810_CTXREG_LCS);
+   imesa->dirty |= I810_UPLOAD_CTX;
 }
 
 static void i810DDDepthMask(GLcontext *ctx, GLboolean flag)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
-   imesa->reg_dirty |= (1<<I810_CTXREG_B2);
+   imesa->dirty |= I810_UPLOAD_CTX;
    imesa->Setup[I810_CTXREG_B2] &= ~B2_ZB_WRITE_ENABLE;
    imesa->Setup[I810_CTXREG_B2] |= B2_UPDATE_ZB_WRITE_ENABLE;
 
    if (flag)
      imesa->Setup[I810_CTXREG_B2] |= B2_ZB_WRITE_ENABLE;
-
-/*
-   Possible technique to reduce the amount of checking for small state
-   changes.  Large ones detect wrap on update_count & just send the
-   whole state...
-
-   {
-      imesa->Update[imesa->update_count & MAX_UPDATE] = 
-	 ( imesa->Setup[I810_CTXREG_B2] & 
-	   (B1_ZB_WRITE_ENABLE | B1_UPDATE_ZB_WRITE_ENABLE | GFX_OP_BOOL_1)
-	 ); 
-      imesa->update_count++;
-   } 
-*/
 }
 
 
@@ -213,9 +197,7 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
 
    /* Need to intersect with cliprects???
     */
-   imesa->reg_dirty |= ((1<<I810_CTXREG_SCI0) |
-			  (1<<I810_CTXREG_SCI1) |
-			  (1<<I810_CTXREG_SCI2));
+   imesa->dirty |= I810_UPLOAD_CTX;
 #endif
 
 }
@@ -307,7 +289,7 @@ static void i810DDCullFaceFrontFace(GLcontext *ctx, GLenum unused)
 
    if (ctx->Polygon.CullFlag && ctx->PB->primitive == GL_POLYGON)
    {
-      imesa->reg_dirty |= (1<<I810_CTXREG_LCS);
+      imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
       imesa->Setup[I810_CTXREG_LCS] |= (LCS_UPDATE_CULL_MODE | mode);
    }
@@ -323,7 +305,7 @@ static void i810DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
       if (ctx->PB->primitive != GL_POLYGON)
 	 mode = LCS_CULL_DISABLE;
    
-      imesa->reg_dirty |= (1<<I810_CTXREG_LCS);
+      imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
       imesa->Setup[I810_CTXREG_LCS] |= (LCS_UPDATE_CULL_MODE | mode);
    }
@@ -373,7 +355,7 @@ static void i810DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 		      ((GLubyte)(ctx->Fog.Color[1]*255.0F) << 8) |
 		      ((GLubyte)(ctx->Fog.Color[2]*255.0F) << 0));
 
-      imesa->reg_dirty |= (1<<I810_CTXREG_FOG);
+      imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_FOG] = ((GFX_OP_FOG_COLOR | color) &
 				      ~FOG_RESERVED_MASK);
    }
@@ -389,21 +371,21 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
    switch(cap) {
    case GL_ALPHA_TEST:
-      imesa->reg_dirty |= (1<<I810_CTXREG_B1);
+      imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_B1] &= ~B1_ALPHA_TEST_ENABLE;
       imesa->Setup[I810_CTXREG_B1] |= B1_UPDATE_ALPHA_TEST_ENABLE;
       if (state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_ALPHA_TEST_ENABLE;
       break;
    case GL_BLEND:
-      imesa->reg_dirty |= (1<<I810_CTXREG_B1);
+      imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_B1] &= ~B1_BLEND_ENABLE;
       imesa->Setup[I810_CTXREG_B1] |= B1_UPDATE_BLEND_ENABLE;
       if (state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_BLEND_ENABLE;
       break;
    case GL_DEPTH_TEST:
-      imesa->reg_dirty |= (1<<I810_CTXREG_B1);
+      imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_B1] &= ~B1_Z_TEST_ENABLE;
       imesa->Setup[I810_CTXREG_B1] |= B1_UPDATE_Z_TEST_ENABLE;
       if (state)
@@ -411,7 +393,7 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       break;
    case GL_SCISSOR_TEST:
 #if 0
-      imesa->reg_dirty |= (1<<I810_CTXREG_SC);
+      imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_SC] &= ~SC_ENABLE_MASK;
       imesa->Setup[I810_CTXREG_SC] |= SC_UPDATE_SCISSOR;
       if (state)
@@ -419,7 +401,7 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 #endif
       break;
    case GL_FOG:
-      imesa->reg_dirty |= (1<<I810_CTXREG_B1);
+      imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_B1] &= ~B1_FOG_ENABLE;
       imesa->Setup[I810_CTXREG_B1] |= B1_UPDATE_FOG_ENABLE;
       if (state)
@@ -427,7 +409,7 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       break;
    case GL_CULL_FACE:
       if (ctx->PB->primitive == GL_POLYGON) {
-	 imesa->reg_dirty |= (1<<I810_CTXREG_LCS);
+	 imesa->dirty |= I810_UPLOAD_CTX;
 	 imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
 	 imesa->Setup[I810_CTXREG_LCS] |= LCS_UPDATE_CULL_MODE;
 	 if (state)
@@ -437,7 +419,8 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       }
       break;
    case GL_TEXTURE_2D:      
-      imesa->reg_dirty |= (1<<I810_CTXREG_MT);
+      imesa->new_state |= I810_NEW_TEXTURE;
+      imesa->dirty |= I810_UPLOAD_CTX;
       if (ctx->Texture.CurrentUnit == 0) {
 	 imesa->Setup[I810_CTXREG_MT] &= ~MT_TEXEL0_ENABLE;
 	 imesa->Setup[I810_CTXREG_MT] |= MT_UPDATE_TEXEL0_STATE;
@@ -449,8 +432,6 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	 if (state)
 	    imesa->Setup[I810_CTXREG_MT] |= MT_TEXEL1_ENABLE;
       }
-
-      I810_CONTEXT(ctx)->new_state |= I810_NEW_TEXTURE;
       break;
    default:
       ; 
@@ -476,15 +457,16 @@ void i810DDUpdateHwState( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
-   if (imesa->new_state & I810_NEW_TEXTURE)
+/*     if (imesa->new_state & I810_NEW_TEXTURE) */
       i810UpdateTextureState( ctx );
 
    imesa->new_state = 0;
 
-   /* Slightly confused.
-    */
-   if (imesa->reg_dirty)
-      imesa->dirty |= I810_UPLOAD_CTX;
+   if (1 || imesa->dirty) {
+      LOCK_HARDWARE(imesa);
+      i810EmitHwStateLocked( imesa );	
+      UNLOCK_HARDWARE(imesa);
+   }
 }
 
 
@@ -566,18 +548,10 @@ void i810EmitHwStateLocked( i810ContextPtr imesa )
    if ((I810_DEBUG&DEBUG_VERBOSE_API) && imesa->dirty)
       i810DDPrintDirty( "i810EmitHwStateLocked", imesa->dirty );
 
-/*     if (imesa->dirty & I810_REFRESH_RING)  */
-      _I810RefreshLpRing(imesa->dirty);  
 
-   if (imesa->dirty & I810_REQUIRE_QUIESCENT) {
-      /* Sync the ringbuffer before touching texture memory after
-       * a 3d context swap or when ejecting a texture which
-       * might still be in use.  This is pretty crude.
-       */
-      fprintf(stderr, "I810_REQUIRE_QUIESCENT\n");
-      if (_I810Sync())
-	 i810glx.c_drawWaits++;
-   }
+   if (imesa->dirty & I810_REQUIRE_QUIESCENT) 
+      i810glx.c_drawWaits += _I810Sync();
+
 
    /* TODO: Refine mechanism to be equivalent to UploadSubImage
     */
@@ -587,18 +561,22 @@ void i810EmitHwStateLocked( i810ContextPtr imesa )
    if ((imesa->dirty & I810_UPLOAD_TEX1IMAGE) && imesa->CurrentTexObj[1])
       i810UploadTexImages(imesa, imesa->CurrentTexObj[1]);
   
-   if (imesa->dirty & I810_UPLOAD_CTX) {
+   if (1 || (imesa->dirty & I810_UPLOAD_CTX)) {
       i810DmaExecute(imesa->Setup, I810_CTX_SETUP_SIZE, "context" );
+
+
+/*        I810_DEBUG |= DEBUG_VERBOSE_RING; */
 
       if (imesa->CurrentTexObj[0])
 	 i810DmaExecute(imesa->CurrentTexObj[0]->Setup,
 			I810_TEX_SETUP_SIZE, "tex-0");
 
-      if (imesa->CurrentTexObj[1])
+      if (imesa->CurrentTexObj[1]) 
 	 i810DmaExecute(imesa->CurrentTexObj[1]->Setup,
 			I810_TEX_SETUP_SIZE, "tex-1");
+      
+/*        I810_DEBUG &= ~DEBUG_VERBOSE_RING; */
 
-      imesa->reg_dirty = 0;
    }
 
    if (imesa->dirty & I810_UPLOAD_BUFFERS) 

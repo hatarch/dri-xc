@@ -80,100 +80,42 @@ typedef struct {
 } i810ScreenPrivate;
 
 
-
-
-
 #include "i810context.h"
 
 extern GLboolean i810MapAllRegions(__DRIscreenPrivate *driScrnPriv);
 extern void i810UnmapAllRegions(__DRIscreenPrivate *driScrnPriv);
-extern GLboolean i810InitHW(XMesaContext c);
 
-extern void i810XMesaUpdateState(XMesaContext c, int windowMoved);
-
-extern XMesaContext gCC;	
-extern i810ContextPtr i810Ctx;
-
-/* 
-You can turn this on to find locking conflicts.
-*/
-
-#define DEBUG_LOCKING 
-#ifdef DEBUG_LOCKING
-extern char *prevLockFile;
-extern int prevLockLine;
-#define DEBUG_LOCK()					\
-  do {							\
-    prevLockFile=(__FUNCTION__);			\
-    prevLockLine=(__LINE__);				\
-  } while (0)
-#define DEBUG_RESET()					\
-  do {							\
-    prevLockFile=0;					\
-    prevLockLine=0;					\
-  } while (0)
-#define DEBUG_CHECK_LOCK()						\
-  do {									\
-    if (prevLockFile) {							\
-      fprintf(stderr, "LOCK SET!\n\tPrev %s:%d\n\tCurrent: %s:%d\n",	\
-	prevLockFile, prevLockLine, __FUNCTION__, __LINE__);		\
-      exit(1);								\
-    }									\
-  } while (0)
-#else
-#define DEBUG_LOCK()
-#define DEBUG_RESET()
-#define DEBUG_CHECK_LOCK()    
-#endif
-
-
-#define DRM_LIGHT_LOCK_RETURN(fd,lock,context,__ret)                   \
-	do {                                                           \
-		DRM_CAS(lock,context,DRM_LOCK_HELD|context,__ret);     \
-                if (__ret) drmGetLock(fd,context,0);                   \
-        } while(0)
-
-
+extern void i810XMesaUpdateState( i810ContextPtr imesa );
 extern void i810EmitHwStateLocked( i810ContextPtr imesa );
-
-/* Lock the hardware using the global current context */
-#define LOCK_HARDWARE( upd )						\
-  do {									\
-    int stamp;								\
-    char __ret=0;							\
-    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
-    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
-    DEBUG_CHECK_LOCK();							\
-    DRM_LIGHT_LOCK_RETURN(sPriv->fd, &sPriv->pSAREA->lock,		\
-		   dPriv->driContextPriv->hHWContext, __ret);		\
-    if (0) fprintf(stderr, "LOCK in %s\n", __FUNCTION__);	\
-    if (__ret) __ret=1;							\
-    stamp=dPriv->lastStamp;						\
-    XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv);		\
-    if (*(dPriv->pStamp)!=stamp) __ret=2;				\
-    if (__ret) i810XMesaUpdateState(gCC, __ret==2);			\
-    /*  if (i810Ctx->dirty && upd) */ i810EmitHwStateLocked( i810Ctx );	\
-    DEBUG_LOCK();							\
-  } while (0)
-
-/* Unlock the hardware using the global current context */
-#define UNLOCK_HARDWARE()						\
-  do {									\
-    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
-    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
-/*      i810XMesaSetSAREA(gCC);	 */					\
-    if (0) fprintf(stderr, "UNLOCK in %s\n", __FUNCTION__);	\
-    DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,				\
-	       dPriv->driContextPriv->hHWContext);			\
-    DEBUG_RESET();							\
-  } while (0)
-
-#define BEGIN_BOARD_LOCK(x) LOCK_HARDWARE(x)
-#define END_BOARD_LOCK() UNLOCK_HARDWARE()
-
 extern void i810EmitScissorValues( i810ContextPtr imesa, 
 				   XF86DRIClipRectPtr box,
-				   int emit );
+ 				   int emit );
+
+
+/* The global driver context.  Infrequently accessed directly.
+ */
+extern i810ContextPtr i810Ctx;
+
+
+
+/* Lock the hardware and validate our state.  
+ */
+#define LOCK_HARDWARE( imesa )				\
+  do {							\
+    char __ret=0;					\
+    DRM_CAS(imesa->driHwLock, imesa->hHWContext,	\
+	    (DRM_LOCK_HELD|imesa->hHWContext), __ret);	\
+    if (__ret) {					\
+        drmGetLock(imesa->driFd, imesa->hHWContext, 0);	\
+        i810XMesaUpdateState( imesa );			\
+    }							\
+  } while (0)
+
+
+/* Unlock the hardware using the global current context 
+ */
+#define UNLOCK_HARDWARE(imesa)					\
+    DRM_UNLOCK(imesa->driFd, imesa->driHwLock, imesa->hHWContext);	
 
 
 /*
@@ -181,19 +123,19 @@ extern void i810EmitScissorValues( i810ContextPtr imesa,
   so it is not self contained and doesn't have the nice single 
   statement semantics of most macros
 */
-#define BEGIN_CLIP_LOOP(x)						\
+#define BEGIN_CLIP_LOOP(imesa)						\
   do {									\
-    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
+    __DRIdrawablePrivate *dPriv = imesa->driDrawable;			\
     int _nc = dPriv->numClipRects;					\
-    LOCK_HARDWARE(x);							\
+    LOCK_HARDWARE( imesa );						\
     while (_nc--) {							\
-      if (x && i810Ctx->needClip) 					\
-        i810EmitScissorValues(i810Ctx, &(dPriv->pClipRects[_nc]), 1);	\
+      if (imesa->needClip)						\
+        i810EmitScissorValues(imesa, &(dPriv->pClipRects[_nc]), 1);
 
 
-#define END_CLIP_LOOP() \
-    } \
-    UNLOCK_HARDWARE(); \
+#define END_CLIP_LOOP(imesa)			\
+    }						\
+    UNLOCK_HARDWARE(imesa);			\
   } while (0)
 
 #endif

@@ -90,7 +90,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
    GLuint i;
    GLuint passed = 0;
 
-   BEGIN_BOARD_LOCK(0);
+   LOCK_HARDWARE(imesa);
 
    /* switch cases ordered from most frequent to less frequent */
    switch (ctx->Depth.Func) {
@@ -299,7 +299,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
       default:
    }   
 
-   END_BOARD_LOCK();
+   UNLOCK_HARDWARE(imesa);
 
    return passed;
 }
@@ -326,7 +326,7 @@ static void i810_depth_test_pixels_generic( GLcontext* ctx,
    register GLdepth *zptr;
    register GLuint i;
 
-   BEGIN_BOARD_LOCK(0);
+   LOCK_HARDWARE(imesa);
 
    /* switch cases ordered from most frequent to less frequent */
    switch (ctx->Depth.Func) {
@@ -551,7 +551,7 @@ static void i810_depth_test_pixels_generic( GLcontext* ctx,
       default:
    } 
    
-   END_BOARD_LOCK();
+   UNLOCK_HARDWARE(imesa);
 }
 
 
@@ -580,7 +580,7 @@ static void i810_read_depth_span_float( GLcontext* ctx,
    GLfloat scale;
    GLuint i;
 
-   BEGIN_BOARD_LOCK(0);
+   LOCK_HARDWARE(imesa);
 
    scale = 1.0F / DEPTH_SCALE;
 
@@ -596,7 +596,7 @@ static void i810_read_depth_span_float( GLcontext* ctx,
       }
    }
 
-   END_BOARD_LOCK();
+   UNLOCK_HARDWARE(imesa);
 }
 
 
@@ -613,8 +613,8 @@ static void i810_read_depth_span_int( GLcontext* ctx,
 				      GLdepth depth[] )
 {
    Z_SETUP;
-   BEGIN_BOARD_LOCK(0);
-   
+
+   LOCK_HARDWARE(imesa);
       
    if (ctx->Buffer->Depth) {
       GLdepth *zptr = Z_ADDRESS( x, y );
@@ -627,7 +627,7 @@ static void i810_read_depth_span_int( GLcontext* ctx,
       }
    }
 
-   END_BOARD_LOCK();
+   UNLOCK_HARDWARE(imesa);
 }
 
 static void i810_alloc_depth_buffer( GLcontext *ctx )
