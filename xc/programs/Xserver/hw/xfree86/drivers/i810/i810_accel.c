@@ -104,18 +104,6 @@ static void I810SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 static void I810SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno);
 
 
-static void I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, 
-					   int ydir, int rop,
-					   unsigned int planemask, 
-					   int trans_color);
-static void I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int srcX, 
-					     int srcY, int dstX, int dstY, 
-					     int w, int h);
-static void I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop, 
-				  unsigned int planemask);
-static void I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, 
-					int w, int h);
-
 
 
 /* The following function sets up the supported acceleration. Call it
@@ -139,6 +127,7 @@ I810AccelInit( ScreenPtr pScreen )
    pI810->AccelInfoRec = infoPtr = XAACreateInfoRec();
    if (!infoPtr) return FALSE;
 
+   pI810->bufferOffset = 0;
    infoPtr->Flags = LINEAR_FRAMEBUFFER;
 		    
    /* In 24bpp mode, XAA seems to want to manage offscreen pixmaps as
@@ -261,7 +250,7 @@ I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis )
    {
       int i;
 
-      ring->head = INREG(ring->base_reg + RING_HEAD) & HEAD_ADDR;
+      ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
       ring->space = ring->head - (ring->tail+8);
 
       if (ring->space < 0) 
@@ -310,7 +299,7 @@ I810Sync( ScrnInfoPtr pScrn )
 }
 
 
-static void 
+void 
 I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 		      unsigned int planemask)
 {
@@ -328,7 +317,7 @@ I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 }
 
 
-static void 
+void 
 I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, int w, int h)
 {
    I810Ptr pI810 = I810PTR(pScrn);
@@ -343,7 +332,8 @@ I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, int w, int h)
       OUT_RING( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
       OUT_RING( pI810->BR[13] );
       OUT_RING( (h << 16) | (w * pI810->cpp));
-      OUT_RING( (y * pScrn->displayWidth + x) * pI810->cpp);
+      OUT_RING( pI810->bufferOffset + 
+		(y * pScrn->displayWidth + x) * pI810->cpp);
 
       OUT_RING( pI810->BR[16]);
       OUT_RING( 0 );		/* pad to quadword */
@@ -352,7 +342,7 @@ I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, int w, int h)
    }
 }
 
-static void
+void
 I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir, int rop,
 			       unsigned int planemask, int transparency_color)
 {
@@ -374,7 +364,7 @@ I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir, int rop,
    pI810->BR[18] = 0;
 }
 
-static void
+void
 I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1, 
 				 int x2, int y2, int w, int h) 
 {
@@ -409,10 +399,10 @@ I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
       OUT_RING( pI810->BR[13] );
 
       OUT_RING( (h << 16) | (w * pI810->cpp));
-      OUT_RING( dst );
+      OUT_RING( pI810->bufferOffset + dst );
 
       OUT_RING( pI810->BR[13] & 0xFFFF );
-      OUT_RING( src );
+      OUT_RING( pI810->bufferOffset + src );
       ADVANCE_LP_RING();
    }
 }
@@ -568,3 +558,26 @@ I810SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 }
 
 
+
+void 
+I810SelectBuffer(ScrnInfoPtr pScrn, int buffer)
+{
+   I810Ptr pI810 = I810PTR(pScrn);
+
+   switch (buffer) {
+   case I810_BACK:
+      pI810->bufferOffset = pI810->BackBuffer.Start;
+      break;
+   case I810_DEPTH:
+      pI810->bufferOffset = pI810->DepthBuffer.Start;
+      break;
+   default:
+   case I810_FRONT:
+      pI810->bufferOffset = pI810->FrontBuffer.Start;
+      break;
+   }
+
+   if (I810_DEBUG&DEBUG_VERBOSE_ACCEL)
+      ErrorF("I810SelectBuffer %d --> offset %x\n", 
+	     buffer, pI810->bufferOffset);
+}

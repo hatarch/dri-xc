@@ -83,7 +83,6 @@ typedef struct {
 } I810MemRange;
 
 typedef struct {
-   int base_reg;
    int tail_mask;
    I810MemRange mem;
    char *virtual_start;
@@ -134,6 +133,8 @@ typedef struct _I810Rec {
    long FbMapSize;
    int cpp;
    int MaxClock;
+
+   unsigned int bufferOffset;	/* for I810SelectBuffer */
 
    I810MemRange FrontBuffer;
    I810MemRange BackBuffer;   
@@ -235,6 +236,19 @@ extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
 
 
 
+extern void I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, 
+					   int ydir, int rop,
+					   unsigned int planemask, 
+					   int trans_color);
+extern void I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int srcX, 
+					     int srcY, int dstX, int dstY, 
+					     int w, int h);
+extern void I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop, 
+				  unsigned int planemask);
+extern void I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, 
+					int w, int h);
+
+extern void I810SelectBuffer(ScrnInfoPtr pScrn, int buffer);
 
 
 #define minb(p) *(volatile CARD8 *)(pI810->MMIOBase + (p))
@@ -242,7 +256,7 @@ extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
 
 #define OUT_RING(n) {					\
    if (I810_DEBUG & DEBUG_VERBOSE_RING)			\
-      fprintf(stderr, "OUT_RING %x: %x\n", outring, n);	\
+      ErrorF( "OUT_RING %x: %x\n", outring, n);	\
    *(volatile unsigned int *)(virt + outring) = n;	\
    outring += 4;					\
    outring &= ringmask;					\
@@ -250,7 +264,7 @@ extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
 
 #define ADVANCE_LP_RING() {					\
     pI810->LpRing.tail = outring;					\
-    OUTREG(pI810->LpRing.base_reg + RING_TAIL, outring);	\
+    OUTREG(LP_RING + RING_TAIL, outring);	\
 }
 
 #define BEGIN_LP_RING(n)						\
@@ -259,10 +273,15 @@ extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
    if (n>2 && (I810_DEBUG&DEBUG_ALWAYS_SYNC)) I810Sync( pScrn );	\
    if (pI810->LpRing.space < n*4) I810WaitLpRing( pScrn, n*4, 0);	\
    pI810->LpRing.space -= n*4;						\
-   if (I810_DEBUG & DEBUG_VERBOSE_RING)					\
-      fprintf(stderr, "BEGIN_LP_RING %d\n",  n);			\
+   if (I810_DEBUG & DEBUG_VERBOSE_RING) {				\
+      CARD32 tail = INREG(LP_RING+RING_TAIL);				\
+      ErrorF( "BEGIN_LP_RING %d in %s\n", n, __FUNCTION__);		\
+      if (tail != pI810->LpRing.tail) 					\
+	 FatalError("tail %x pI810->LpRing.tail %x\n", 			\
+		    tail, pI810->LpRing.tail);				\
+   }									\
    outring = pI810->LpRing.tail;					\
-   ringmask = pI810->LpRing.tail_mask;				\
+   ringmask = pI810->LpRing.tail_mask;					\
    virt = pI810->LpRing.virtual_start;			
 
 /* Memory mapped register access macros */
@@ -273,25 +292,25 @@ extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
 #define OUTREG8(addr, val) do {				\
    *(volatile CARD8 *)(pI810->MMIOBase  + (addr)) = (val);	\
    if (I810_DEBUG&DEBUG_VERBOSE_OUTREG)			\
-     fprintf(stderr, "OUTREG8(%x, %x)\n", addr, val);	\
+     ErrorF( "OUTREG8(%x, %x)\n", addr, val);	\
 } while (0)
 
 #define OUTREG16(addr, val) do {			\
    *(volatile CARD16 *)(pI810->MMIOBase + (addr)) = (val);	\
    if (I810_DEBUG&DEBUG_VERBOSE_OUTREG)			\
-     fprintf(stderr, "OUTREG16(%x, %x)\n", addr, val);	\
+     ErrorF( "OUTREG16(%x, %x)\n", addr, val);	\
 } while (0)
 
 #define OUTREG(addr, val) do {				\
    *(volatile CARD32 *)(pI810->MMIOBase + (addr)) = (val);	\
    if (I810_DEBUG&DEBUG_VERBOSE_OUTREG)			\
-     fprintf(stderr, "OUTREG(%x, %x)\n", addr, val);	\
+     ErrorF( "OUTREG(%x, %x)\n", addr, val);	\
 } while (0)
 
 /* To remove all debugging, make sure I810_DEBUG is defined as a
  * preprocessor symbol, and equal to zero.  
  */
-#define I810_DEBUG 0
+/*  #define I810_DEBUG 0 */
 #ifndef I810_DEBUG
 #warning "Debugging enabled - expect reduced performance"
 extern int I810_DEBUG;

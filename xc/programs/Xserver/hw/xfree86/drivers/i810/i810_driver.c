@@ -1652,7 +1652,6 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 	    ErrorF( "ring buffer at local %lx\n", 
 		    pI810->LpRing.mem.Start);
 
-	 pI810->LpRing.base_reg = LP_RING;
 	 pI810->LpRing.tail_mask = pI810->LpRing.mem.Size - 1;
 	 pI810->LpRing.virtual_start = pI810->FbBase + pI810->LpRing.mem.Start;
 	 pI810->LpRing.head = 0;
@@ -1677,6 +1676,10 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
 #ifdef XF86DRI
 #define Elements(x) sizeof(x)/sizeof(*x)
+
+   if (!pI810->LpRing.mem.Start) 
+      pI810->directRenderingEnabled = 0;
+
 
    /* Preallocate a shared backbuffer and depth buffer.  Use a fixed
     * size pool of texture memory for now.  

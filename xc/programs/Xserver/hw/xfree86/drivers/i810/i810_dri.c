@@ -526,10 +526,31 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
 
   pI810DRI->backOffset=pI810->BackBuffer.Start;
   pI810DRI->depthOffset=pI810->DepthBuffer.Start;
+
+  pI810DRI->ringOffset=pI810->LpRing.mem.Start;
+  pI810DRI->ringSize=pI810->LpRing.mem.Size;
+
   pI810DRI->auxPitch = pI810->auxPitch;
   pI810DRI->auxPitchBits = pI810->auxPitchBits;
 
   return DRIFinishScreenInit(pScreen);
+}
+
+static void I810LostContext( ScreenPtr pScreen )
+{
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  I810Ptr pI810 = I810PTR(pScrn);
+  I810RingBuffer *ring = &(pI810->LpRing);
+
+
+  ErrorF("I810LostContext, old ring (%x,%x) ", ring->head, ring->tail);
+  ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
+  ring->tail = INREG(LP_RING + RING_TAIL);
+  ring->space = ring->head - (ring->tail+8);
+  if (ring->space < 0) 
+     ring->space += ring->mem.Size;
+  ErrorF("new ring (%x,%x)\n", ring->head, ring->tail);
+ 
 }
 
 static void
@@ -537,16 +558,18 @@ I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 		   DRIContextType oldContextType, void *oldContext,
 		   DRIContextType newContextType, void *newContext)
 {
-#if 0
-  if ((syncType==DRI_3D_SYNC) && (oldContextType==DRI_2D_CONTEXT) &&
-      (newContextType==DRI_2D_CONTEXT)) { /* Entering from Wakeup */
-    I810SwapContextPrivate(pScreen);
-  }
-  if ((syncType==DRI_2D_SYNC) && (oldContextType==DRI_NO_CONTEXT) &&
-      (newContextType==DRI_2D_CONTEXT)) { /* Exiting from Block Handler */
-    I810LostContext(pScreen);
-  }
-#endif
+   if ((syncType==DRI_3D_SYNC) && (oldContextType==DRI_2D_CONTEXT) &&
+       (newContextType==DRI_2D_CONTEXT)) { /* Entering from Wakeup */
+/*      I810SwapContextPrivate(pScreen); */
+
+      ErrorF("Case 1 ");
+      I810LostContext(pScreen);
+   }
+   if ((syncType==DRI_2D_SYNC) && (oldContextType==DRI_NO_CONTEXT) &&
+       (newContextType==DRI_2D_CONTEXT)) { /* Exiting from Block Handler */
+      ErrorF("Case 2 ");
+      I810LostContext(pScreen);
+   }
 }
 
 static void
@@ -669,19 +692,19 @@ I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
     xdir = 1;
   }
 
-/*    I810SetupForScreenToScreenCopy(pScrn, xdir, ydir, GXcopy, -1, -1); */
+  I810SetupForScreenToScreenCopy(pScrn, xdir, ydir, GXcopy, -1, -1);
   while (nbox--) {
     w=pbox->x2-pbox->x1+1;
     h=pbox->y2-pbox->y1+1;
-/*      I810SelectBuffer(pI810, I810_BACK); */
-/*      I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1,  */
-/*  				     pbox->x1+dx, pbox->y1+dy, w, h); */
-/*      I810SelectBuffer(pI810, I810_DEPTH); */
-/*      I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1,  */
-/*  				     pbox->x1+dx, pbox->y1+dy, w, h); */
+    I810SelectBuffer(pScrn, I810_BACK);
+    I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
+				     pbox->x1+dx, pbox->y1+dy, w, h);
+    I810SelectBuffer(pScrn, I810_DEPTH);
+    I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
+				     pbox->x1+dx, pbox->y1+dy, w, h);
     pbox++;
   }
-/*    I810SelectBuffer(pI810, I810_FRONT); */
+  I810SelectBuffer(pScrn, I810_FRONT);
 
   if (pboxNew2) {
     DEALLOCATE_LOCAL(pptNew2);
