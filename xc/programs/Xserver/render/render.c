@@ -1,5 +1,5 @@
 /*
- * $XFree86$
+ * $XFree86: xc/programs/Xserver/render/render.c,v 1.4 2000/09/22 06:02:21 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *

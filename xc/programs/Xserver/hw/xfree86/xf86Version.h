@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xf86Version.h,v 3.445 2000/08/25 19:55:05 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xf86Version.h,v 3.446 2000/08/28 15:29:22 dawes Exp $ */
 
 #define XF86_VERSION " 4.0.1c "
 

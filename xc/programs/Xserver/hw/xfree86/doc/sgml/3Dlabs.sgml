@@ -82,7 +82,7 @@ documentation for the Permedia3 chip.
 </itemize>
 
 <verb>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/3Dlabs.sgml,v 1.2 1999/08/24 02:01:07 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/3Dlabs.sgml,v 1.3 2000/09/19 14:12:34 alanh Exp $
 </verb>
 
 </article>

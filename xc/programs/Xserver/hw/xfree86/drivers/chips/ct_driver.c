@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_driver.c,v 1.93 2000/09/19 12:46:15 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_driver.c,v 1.94 2000/09/22 11:35:48 alanh Exp $ */
 
 /*
  * Copyright 1993 by Jon Block <block@frc.com>

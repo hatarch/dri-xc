@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaGC.c,v 1.14 1999/05/16 10:13:03 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaGC.c,v 1.16 2000/09/01 05:10:24 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "xf86.h"

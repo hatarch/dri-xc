@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/tridenthelper.c,v 1.8 1999/06/13 15:49:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/tridenthelper.c,v 1.13 2000/09/19 12:46:19 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
