@@ -1410,7 +1410,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
 	    g   = colors[idx].green;
 	    b   = colors[idx].blue;
 	    OUTPAL(idx * 8, r, g, b);
-	    RADEONWaitForFifo(pScrn, 1); /* delay */
+	    RADEONWaitForFifo(pScrn, 2); /* delay */
 	}
     }
     else if (info->CurrentLayout.depth == 16) {
@@ -1426,7 +1426,18 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
 	    g   = colors[idx].green;
 	    b   = colors[idx / 2].blue;
 	    OUTPAL(idx * 4, r, g, b);
-	    RADEONWaitForFifo(pScrn, 1); /* delay */
+	    RADEONWaitForFifo(pScrn, 2); /* delay */
+
+	    /* AH - Added to write extra green data - How come this isn't
+	     * needed on R128 ? We didn't load the extra green data in the
+	     * other routine */
+            if (idx <= 31) {
+		r   = colors[idx].red;
+		g   = colors[(idx * 2) + 1].green;
+		b   = colors[idx].blue;
+		OUTPAL(idx * 8, r, g, b);
+		RADEONWaitForFifo(pScrn, 2); /* delay */
+	    }
 	}
     }
     else {
@@ -1437,7 +1448,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
 	    b   = colors[idx].blue;
 	    g   = colors[idx].green;
 	    OUTPAL(idx, r, g, b);
-	    RADEONWaitForFifo(pScrn, 1); /* delay */
+	    RADEONWaitForFifo(pScrn, 2); /* delay */
 	}
     }
 }
@@ -2034,7 +2045,10 @@ static void RADEONRestorePalette(ScrnInfoPtr pScrn, RADEONSavePtr restore)
 #endif
 
     OUTPAL_START(0);
-    for (i = 0; i < 256; i++) OUTPAL_NEXT_CARD32(restore->palette[i]);
+    for (i = 0; i < 256; i++) {
+	OUTPAL_NEXT_CARD32(restore->palette[i]);
+	RADEONWaitForFifo(pScrn, 2); /* delay */
+    }
 }
 
 /* Write out state to define a new video mode.  */
@@ -2360,7 +2374,11 @@ static Bool RADEONInitCrtcRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
 				    : 0));
     save->crtc_offset      = 0;
     save->crtc_offset_cntl = 0;
-    save->crtc_pitch       = info->CurrentLayout.displayWidth / 8;
+
+    save->crtc_pitch  = ((pScrn->displayWidth * pScrn->bitsPerPixel) + 
+			 ((pScrn->bitsPerPixel * 8) -1)) /
+			 (pScrn->bitsPerPixel * 8);
+    save->crtc_pitch |= save->crtc_pitch << 16;
 
     RADEONTRACE(("Pitch = %d bytes (virtualX = %d, displayWidth = %d)\n",
 		 save->crtc_pitch, pScrn->virtualX,
