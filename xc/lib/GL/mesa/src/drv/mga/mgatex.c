@@ -433,6 +433,8 @@ static void mgaUpdateTextureEnvG200( GLcontext *ctx )
 
    t = (mgaTextureObjectPtr)tObj->DriverData;
 
+   t->setup.texctl2 &= ~TMC_decalblend_enable;
+
    switch (ctx->Texture.Unit[0].EnvMode) {
    case GL_REPLACE:
       t->setup.texctl &= ~TMC_tmodulate_enable;
@@ -442,6 +444,7 @@ static void mgaUpdateTextureEnvG200( GLcontext *ctx )
       break;
    case GL_DECAL:
       t->setup.texctl &= ~TMC_tmodulate_enable;
+      t->setup.texctl2 |= TMC_decalblend_enable;
       break;
    case GL_BLEND:
       FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
