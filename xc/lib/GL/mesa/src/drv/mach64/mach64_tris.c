@@ -130,14 +130,14 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
-      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
-	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
-      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
-	      v1->v.x, v1->v.y, v1->v.z, v0->v.w);
-      fprintf(stderr,"Vertex 3: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
-	      v2->v.x, v2->v.y, v2->v.z, v0->v.w);
-      fprintf(stderr,"Vertex 4: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
-	      v3->v.x, v3->v.y, v3->v.z, v3->v.w);
+      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
+	      v0->v.x, v0->v.y, v0->v.z, v0->v.w, v0->v.u0, v0->v.v0);
+      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
+	      v1->v.x, v1->v.y, v1->v.z, v1->v.w, v1->v.u0, v1->v.v0);
+      fprintf(stderr,"Vertex 3: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
+	      v2->v.x, v2->v.y, v2->v.z, v2->v.w, v2->v.u0, v2->v.v0);
+      fprintf(stderr,"Vertex 4: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
+	      v3->v.x, v3->v.y, v3->v.z, v3->v.w, v3->v.u0, v3->v.v0);
    }
 
    xx[0] = (GLint)(v0->v.x * 4);
@@ -271,12 +271,12 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
-      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
-	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
-      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
-	      v1->v.x, v1->v.y, v1->v.z, v0->v.w);
-      fprintf(stderr,"Vertex 3: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
-	      v2->v.x, v2->v.y, v2->v.z, v0->v.w);
+      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
+	      v0->v.x, v0->v.y, v0->v.z, v0->v.w, v0->v.u0, v0->v.v0);
+      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
+	      v1->v.x, v1->v.y, v1->v.z, v1->v.w, v1->v.u0, v1->v.v0);
+      fprintf(stderr,"Vertex 3: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
+	      v2->v.x, v2->v.y, v2->v.z, v2->v.w, v2->v.u0, v2->v.v0);
    }
 
    xx[0] = (GLint)(v0->v.x * 4);
@@ -393,7 +393,7 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
       fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
 	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
       fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
-	      v1->v.x, v1->v.y, v1->v.z, v0->v.w);
+	      v1->v.x, v1->v.y, v1->v.z, v1->v.w);
    }
 
    hw = 0.5F * width;
