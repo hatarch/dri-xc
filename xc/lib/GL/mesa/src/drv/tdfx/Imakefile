@@ -283,12 +283,12 @@ LibraryObjectRule()
 SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
 
-XCOMM #if !GlxUseBuiltInDRIDriver
+#if !GlxUseBuiltInDRIDriver
 LIBNAME = tdfx_dri.so
 ALL_OBJS = $(OBJS)
 ALL_DEPS = DONE
 SharedDepModuleTarget($(LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
 InstallDynamicModule($(LIBNAME),$(MODULEDIR),.)
-XCOMM #endif
+#endif
 
 DependTarget()
