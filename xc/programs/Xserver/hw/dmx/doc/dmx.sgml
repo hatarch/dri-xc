@@ -1445,7 +1445,7 @@ may point to changes in the XFree86 tree or to tests that have more
 
 <p>During the development of the Phase II DMX server, several global
 changes were made.  These changes were also compared with the Phase I
-server.  The following tests were ntoed to be more than 10% faster:
+server.  The following tests were noted to be more than 10% faster:
             <verb>
 1.13   Fill 300x300 opaque stippled trapezoid (161x145 stipple) 
 1.15   Fill 1x1 tiled trapezoid (161x145 tile) 
@@ -1457,7 +1457,7 @@ server.  The following tests were ntoed to be more than 10% faster:
 1.15   Circulate Unmapped window (4 kids) 
             </verb>
 
-<p>The following tests were ntoed to be more than 10% slower:
+<p>The following tests were noted to be more than 10% slower:
             <verb>
 0.69   Scroll 10x10 pixels 
 0.68   Scroll 100x100 pixels 
