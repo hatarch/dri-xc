@@ -288,7 +288,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
          SRCS = $(LOSRCS) $(DRISRCS) $(DRMSRCS) $(TDFXSRCS) $(MESASRCS) $(ASMSRCS) $(HISRCS)
          OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(TDFXOBJS) $(MESAOBJS) $(ASMOBJS) $(HIOBJS)
 
-REQUIREDLIBS = -lglide3x MathLibrary
+REQUIREDLIBS = -lglide3 MathLibrary
 #if !GlxBuiltInTdfx
 REQUIREDLIBS += -L../../../.. -lGL
 #endif

@@ -200,7 +200,11 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
          * in the OGL state.
          */
         if (mask & DD_STENCIL_BIT) {
-            FX_grStencilMask_NoLock(0xff /*ctx->Stencil.WriteMask*/);
+           /*
+            * 3Dfx WORKHERE
+            * Checking to see why the WriteMask fails.
+            */
+            FX_grStencilMask_NoLock(/* 0xFF */ ctx->Stencil.WriteMask);
             /* set stencil ref value = desired clear value */
             FX_grStencilFunc_NoLock(GR_CMP_ALWAYS, ctx->Stencil.Clear, 0xff);
             FX_grStencilOp_NoLock(GR_STENCILOP_REPLACE,
@@ -341,8 +345,20 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
            FX_grDepthMask_NoLock(FXFALSE);
         break;
     default:
-        /* error */
-        ;
+         /* clear no color buffers or depth buffer but might clear stencil */
+	 if ((stencil_size > 0) && (mask & DD_STENCIL_BIT)) {
+            FX_grDepthMask_NoLock(FXFALSE);
+            FX_grColorMaskv_NoLock(ctx, false4);
+            FX_grBufferClearExt_NoLock(fxMesa->clearC,
+                                       fxMesa->clearA,
+				       clearD,
+                                       (FxU32) clearS);
+            if (ctx->Depth.Mask && ctx->Depth.Test) {
+               FX_grDepthMask_NoLock(FXTRUE);
+            }
+            FX_grColorMaskv_NoLock(ctx, true4);
+         }
+         break;
     }
 
     END_CLIP_LOOP(fxMesa);
