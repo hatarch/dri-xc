@@ -38,6 +38,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_context.h"
 #include "radeon_state.h"
 #include "radeon_ioctl.h"
+#include "radeon_tcl.h"
 
 #include "mem.h"
 #include "macros.h"
@@ -77,38 +78,51 @@ static void emit_state( radeonContextPtr rmesa )
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lin) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.msk) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.vpt) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.tcl) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.msc) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.tex[0]) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.tex[1]) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.zbs) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mtl) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[0]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[1]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[2]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[3]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[4]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.eye) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.e2c) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.fog) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.glt) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.grd) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[0]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[1]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[2]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[3]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[4]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[5]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[6]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[7]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[0]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[1]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[2]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[3]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[4]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[5]) );
+      if (!(rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)) {
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mtl) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.tcl) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[0]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[1]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[2]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[3]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[4]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.eye) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.e2c) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.fog) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.glt) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.grd) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[0]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[1]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[2]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[3]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[4]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[5]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[6]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[7]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[0]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[1]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[2]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[3]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[4]) );
+	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[5]) );
+      }
       rmesa->lost_context = 0;
    }
+
+   /* Todo: don't maintain this state when tcl is disabled:
+    */
+   if (rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE) {
+      foreach_s( state, tmp, &(rmesa->hw.dirty) ) 
+	 if (state->is_tcl) {
+/*  	    fprintf(stderr, "skip tcl state: %s\n", state->name); */
+	    move_to_head( &(rmesa->hw.clean), state );
+	 }
+   }
+
 
    {    
       GLuint sz = 0;

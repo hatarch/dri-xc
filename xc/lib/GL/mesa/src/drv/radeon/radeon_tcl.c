@@ -370,8 +370,8 @@ do {									\
 #define PREFER_DISCREET_ELT_PRIM( NR, PRIM ) 0
 #else
 #define PREFER_DISCREET_ELT_PRIM( NR, PRIM )			\
-  ((NR) < 5 || 							\
-   ((NR) < 15 &&						\
+  ((NR) < 20 || 							\
+   ((NR) < 40 &&						\
     rmesa->hw_primitive == (PRIM|				\
 			    RADEON_CP_VC_CNTL_PRIM_WALK_IND|	\
 			    RADEON_CP_VC_CNTL_TCL_ENABLE)))

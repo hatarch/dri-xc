@@ -2093,53 +2093,54 @@ void radeonInitState( radeonContextPtr rmesa )
    make_empty_list(&(rmesa->hw.clean));
 
 
-#define ALLOC_STATE( ATOM, SZ, NM )				\
+#define ALLOC_STATE( ATOM, SZ, NM, FLAG )				\
    do {								\
       rmesa->hw.ATOM.cmd_size = SZ;				\
       rmesa->hw.ATOM.cmd = (int *)CALLOC(SZ * sizeof(int));	\
       rmesa->hw.ATOM.lastcmd = (int *)CALLOC(SZ * sizeof(int));	\
       rmesa->hw.ATOM.name = NM;					\
+      rmesa->hw.ATOM.is_tcl = FLAG;					\
       insert_at_head(&(rmesa->hw.dirty), &(rmesa->hw.ATOM));	\
    } while (0)
       
       
    /* Allocate state buffers:
     */
-   ALLOC_STATE( ctx, CTX_STATE_SIZE, "CTX/context" );
-   ALLOC_STATE( lin, LIN_STATE_SIZE, "LIN/line" );
-   ALLOC_STATE( msk, MSK_STATE_SIZE, "MSK/mask" );
-   ALLOC_STATE( vpt, VPT_STATE_SIZE, "VPT/viewport" );
-   ALLOC_STATE( set, SET_STATE_SIZE, "SET/setup" );
-   ALLOC_STATE( msc, MSC_STATE_SIZE, "MSC/misc" );
-   ALLOC_STATE( zbs, ZBS_STATE_SIZE, "ZBS/zbias" );
-   ALLOC_STATE( tcl, TCL_STATE_SIZE, "TCL/tcl" );
-   ALLOC_STATE( mtl, MTL_STATE_SIZE, "MTL/material" );
-   ALLOC_STATE( grd, GRD_STATE_SIZE, "GRD/guard-band" );
-   ALLOC_STATE( fog, FOG_STATE_SIZE, "FOG/fog" );
-   ALLOC_STATE( glt, GLT_STATE_SIZE, "GLT/light-global" );
-   ALLOC_STATE( eye, EYE_STATE_SIZE, "EYE/eye-vector" );
-   ALLOC_STATE( e2c, MAT_STATE_SIZE, "E2C/proj-matrix" );
-   ALLOC_STATE( tex[0], TEX_STATE_SIZE, "TEX/tex-0" );
-   ALLOC_STATE( tex[1], TEX_STATE_SIZE, "TEX/tex-1" );
-   ALLOC_STATE( mat[0], MAT_STATE_SIZE, "MAT/modelproject" );
-   ALLOC_STATE( mat[1], MAT_STATE_SIZE, "MAT/modelview" );
-   ALLOC_STATE( mat[2], MAT_STATE_SIZE, "MAT/it-modelview" );
-   ALLOC_STATE( mat[3], MAT_STATE_SIZE, "MAT/texmat0" );
-   ALLOC_STATE( mat[4], MAT_STATE_SIZE, "MAT/texmat1" );
-   ALLOC_STATE( ucp[0], UCP_STATE_SIZE, "UCP/userclip-0" );
-   ALLOC_STATE( ucp[1], UCP_STATE_SIZE, "UCP/userclip-1" );
-   ALLOC_STATE( ucp[2], UCP_STATE_SIZE, "UCP/userclip-2" );
-   ALLOC_STATE( ucp[3], UCP_STATE_SIZE, "UCP/userclip-3" );
-   ALLOC_STATE( ucp[4], UCP_STATE_SIZE, "UCP/userclip-4" );
-   ALLOC_STATE( ucp[5], UCP_STATE_SIZE, "UCP/userclip-5" );
-   ALLOC_STATE( lit[0], LIT_STATE_SIZE, "LIT/light-0" );
-   ALLOC_STATE( lit[1], LIT_STATE_SIZE, "LIT/light-1" );
-   ALLOC_STATE( lit[2], LIT_STATE_SIZE, "LIT/light-2" );
-   ALLOC_STATE( lit[3], LIT_STATE_SIZE, "LIT/light-3" );
-   ALLOC_STATE( lit[4], LIT_STATE_SIZE, "LIT/light-4" );
-   ALLOC_STATE( lit[5], LIT_STATE_SIZE, "LIT/light-5" );
-   ALLOC_STATE( lit[6], LIT_STATE_SIZE, "LIT/light-6" );
-   ALLOC_STATE( lit[7], LIT_STATE_SIZE, "LIT/light-7" );
+   ALLOC_STATE( ctx, CTX_STATE_SIZE, "CTX/context", 0 );
+   ALLOC_STATE( lin, LIN_STATE_SIZE, "LIN/line", 0 );
+   ALLOC_STATE( msk, MSK_STATE_SIZE, "MSK/mask", 0 );
+   ALLOC_STATE( vpt, VPT_STATE_SIZE, "VPT/viewport", 0 );
+   ALLOC_STATE( set, SET_STATE_SIZE, "SET/setup", 0 );
+   ALLOC_STATE( msc, MSC_STATE_SIZE, "MSC/misc", 0 );
+   ALLOC_STATE( zbs, ZBS_STATE_SIZE, "ZBS/zbias", 0 );
+   ALLOC_STATE( tex[0], TEX_STATE_SIZE, "TEX/tex-0", 0 );
+   ALLOC_STATE( tex[1], TEX_STATE_SIZE, "TEX/tex-1", 0 );
+   ALLOC_STATE( tcl, TCL_STATE_SIZE, "TCL/tcl", 1 );
+   ALLOC_STATE( mtl, MTL_STATE_SIZE, "MTL/material", 1 );
+   ALLOC_STATE( grd, GRD_STATE_SIZE, "GRD/guard-band", 1 );
+   ALLOC_STATE( fog, FOG_STATE_SIZE, "FOG/fog", 1 );
+   ALLOC_STATE( glt, GLT_STATE_SIZE, "GLT/light-global", 1 );
+   ALLOC_STATE( eye, EYE_STATE_SIZE, "EYE/eye-vector", 1 );
+   ALLOC_STATE( e2c, MAT_STATE_SIZE, "E2C/proj-matrix", 1 );
+   ALLOC_STATE( mat[0], MAT_STATE_SIZE, "MAT/modelproject", 1 );
+   ALLOC_STATE( mat[1], MAT_STATE_SIZE, "MAT/modelview", 1 );
+   ALLOC_STATE( mat[2], MAT_STATE_SIZE, "MAT/it-modelview", 1 );
+   ALLOC_STATE( mat[3], MAT_STATE_SIZE, "MAT/texmat0", 1 );
+   ALLOC_STATE( mat[4], MAT_STATE_SIZE, "MAT/texmat1", 1 );
+   ALLOC_STATE( ucp[0], UCP_STATE_SIZE, "UCP/userclip-0", 1 );
+   ALLOC_STATE( ucp[1], UCP_STATE_SIZE, "UCP/userclip-1", 1 );
+   ALLOC_STATE( ucp[2], UCP_STATE_SIZE, "UCP/userclip-2", 1 );
+   ALLOC_STATE( ucp[3], UCP_STATE_SIZE, "UCP/userclip-3", 1 );
+   ALLOC_STATE( ucp[4], UCP_STATE_SIZE, "UCP/userclip-4", 1 );
+   ALLOC_STATE( ucp[5], UCP_STATE_SIZE, "UCP/userclip-5", 1 );
+   ALLOC_STATE( lit[0], LIT_STATE_SIZE, "LIT/light-0", 1 );
+   ALLOC_STATE( lit[1], LIT_STATE_SIZE, "LIT/light-1", 1 );
+   ALLOC_STATE( lit[2], LIT_STATE_SIZE, "LIT/light-2", 1 );
+   ALLOC_STATE( lit[3], LIT_STATE_SIZE, "LIT/light-3", 1 );
+   ALLOC_STATE( lit[4], LIT_STATE_SIZE, "LIT/light-4", 1 );
+   ALLOC_STATE( lit[5], LIT_STATE_SIZE, "LIT/light-5", 1 );
+   ALLOC_STATE( lit[6], LIT_STATE_SIZE, "LIT/light-6", 1 );
+   ALLOC_STATE( lit[7], LIT_STATE_SIZE, "LIT/light-7", 1 );
 
 
    /* Fill in the packet headers:

@@ -182,6 +182,7 @@ struct radeon_state_atom {
    struct radeon_state_atom *next, *prev;
    const char *name;		/* for debug */
    int cmd_size;		/* size in bytes */
+   int is_tcl;			/*  */
    int *cmd;			/* one or more cmd's */
    int *lastcmd;			/* one or more cmd's */
 };
