@@ -1,7 +1,5 @@
 #include "types.h"
 #include "i810dd.h"
-#include "i810lib.h"
-#include "i810dma.h"
 #include "i810log.h"
 #include "i810span.h"
 #include "i810ioctl.h"
@@ -127,7 +125,7 @@ do {								\
 /* 16 bit depthbuffer functions.
  */
 #define WRITE_DEPTH( _x, _y, d ) \
-   *(GLushort *)(buf + _x*2 + _y*pitch) = d;
+   *(GLushort *)(buf + _x*2 + _y*pitch)  = d;
 
 #define READ_DEPTH( d, _x, _y )	\
    d = *(GLushort *)(buf + _x*2 + _y*pitch);	 

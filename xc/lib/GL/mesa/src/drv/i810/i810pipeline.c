@@ -7,7 +7,6 @@
 
 #include "i810vb.h"
 #include "i810dd.h"
-#include "i810lib.h"
 #include "i810tris.h"
 #include "i810pipeline.h"
 

@@ -22,6 +22,9 @@ DRIVER += common mga
 #if GlxBuiltInI810
 DRIVER += common i810
 #endif
+#if GlxBuiltInR128
+DRIVER += r128
+#endif
 
 SUBDIRS = $(DRIVER)
 #else
@@ -32,6 +35,7 @@ SUBDIRS += tdfx
 SUBDIRS += common
 SUBDIRS += mga
 SUBDIRS += i810
+SUBDIRS += r128
 #endif
 
 MakeSubdirs($(SUBDIRS))

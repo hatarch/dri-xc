@@ -30,13 +30,16 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *   Brian Paul <brian@precisioninsight.com>
+ *   Alan Hourihane <Alan.Hourihane@btinternet.com>
  */
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include <Xarch.h>
 #include <math.h>
 #include "gamma_gl.h"
 #include "gamma_init.h"
+#include "glint_dri.h"
 #ifdef RANDOMIZE_COLORS
 #include <stdlib.h>
 #endif
@@ -114,7 +117,7 @@ void _gamma_Begin(GLenum mode)
     DEBUG_GLCMDS(("Begin: %04x\n", (int)mode));
 
     if ((gCCPriv->Begin & B_PrimType_Mask) != B_PrimType_Null) {
-	/* ERROR!!! */
+        DEBUG_ERROR(("Begin: Error\n"));
 	return;
     }
 
@@ -177,8 +180,9 @@ void _gamma_BindTexture(GLenum target, GLuint texture)
     gCCPriv->curTexObj = gammaTOFind(texture);
 
     /* Make the new texture images resident */
-    if (!driTMMMakeImagesResident(gCCPriv->tmm, MIPMAP_LEVELS,
-				  gCCPriv->curTexObj->image, addrs)) {
+    if (driTMMMakeImagesResident(gCCPriv->tmm, MIPMAP_LEVELS,
+				  gCCPriv->curTexObj->image, addrs) < 0) {
+    	DEBUG_ERROR(("BindTexture: unable\n"));
 	/* NOT_DONE: Handle error */
     }
 
@@ -358,8 +362,10 @@ void _gamma_CallLists(GLsizei n, GLenum type, const GLvoid *lists)
 
 void _gamma_Clear(GLbitfield mask)
 {
+    int temp;
     unsigned int depth = 0;
     int do_clear = 0;
+    GLINTDRIPtr gDRIPriv = (GLINTDRIPtr)gCC->driScreenPriv->pDevPriv;
 #ifdef DO_VALIDATE
     __DRIscreenPrivate *driScrnPriv = gCC->driScreenPriv;
 #endif
@@ -437,11 +443,12 @@ void _gamma_Clear(GLbitfield mask)
 	gCCPriv->FrameCount &= 0xff;
 #endif
 
+	temp = (gCCPriv->LBReadMode & LBPartialProdMask) | LBWindowOriginBot;
+	/* UGH - move this later ! */
+	if (gDRIPriv->numMXDevices == 2) temp |= LBScanLineInt2;
+
 	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
-	WRITE(gCCPriv->buf, LBReadMode, 
-	      ((gCCPriv->LBReadMode & LBPartialProdMask) |
-	       LBScanLineInt2 |
-	       LBWindowOriginBot));
+	WRITE(gCCPriv->buf, LBReadMode, temp);
 
 	/* Force FCP to be written */
 	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
@@ -627,33 +634,47 @@ void _gamma_ClipPlane(GLenum plane, const GLdouble *equation)
 
 void _gamma_Color3b(GLbyte red, GLbyte green, GLbyte blue)
 {
+    GLfloat r,g,b;
+
     DEBUG_GLCMDS(("Color3b: %d %d %d\n", red, green, blue));
+  
+    r = BYTE_TO_FLOAT(red);
+    g = BYTE_TO_FLOAT(green);
+    b = BYTE_TO_FLOAT(blue);
+
+    _gamma_Color3f(r,g,b);
 }
 
 void _gamma_Color3bv(const GLbyte *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Color3bv: %d %d %d\n", v[0], v[1], v[2]));
+
+    p[0] = BYTE_TO_FLOAT(v[0]);
+    p[1] = BYTE_TO_FLOAT(v[1]);
+    p[2] = BYTE_TO_FLOAT(v[2]);
+
+    _gamma_Color3fv(p);
 }
 
 void _gamma_Color3d(GLdouble red, GLdouble green, GLdouble blue)
 {
     DEBUG_GLCMDS(("Color3d: %f %f %f\n", red, green, blue));
+
+    _gamma_Color3f((GLfloat)red,(GLfloat)green,(GLfloat)blue);
 }
 
 void _gamma_Color3dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Color3dv: %f %f %f\n", v[0], v[1], v[2]));
+
+    _gamma_Color3fv((GLfloat*)v);
 }
 
 void _gamma_Color3f(GLfloat red, GLfloat green, GLfloat blue)
 {
     DEBUG_GLCMDS(("Color3f: %f %f %f\n", red, green, blue));
-
-#ifdef RANDOMIZE_COLORS
-    red = (random() / (double)RAND_MAX);
-    green = (random() / (double)RAND_MAX);
-    blue = (random() / (double)RAND_MAX);
-#endif
 
     CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
     WRITEF(gCCPriv->buf, Cb,  blue);
@@ -665,106 +686,187 @@ void _gamma_Color3fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Color3fv: %f %f %f\n", v[0], v[1], v[2]));
 
-#ifdef RANDOMIZE_COLORS
-    {
-	float r, g, b;
-	r = (random() / (double)RAND_MAX);
-	g = (random() / (double)RAND_MAX);
-	b = (random() / (double)RAND_MAX);
-	CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-	WRITEF(gCCPriv->buf, Cb,  b);
-	WRITEF(gCCPriv->buf, Cg,  g);
-	WRITEF(gCCPriv->buf, Cr3, r);
-    }
-#else
     CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
     WRITEF(gCCPriv->buf, Cb,  v[2]);
     WRITEF(gCCPriv->buf, Cg,  v[1]);
     WRITEF(gCCPriv->buf, Cr3, v[0]);
-#endif
 }
 
 void _gamma_Color3i(GLint red, GLint green, GLint blue)
 {
+    GLfloat r,g,b;
+
     DEBUG_GLCMDS(("Color3i: %d %d %d\n", (int)red, (int)green, (int)blue));
+
+    r = INT_TO_FLOAT(red);
+    g = INT_TO_FLOAT(green);
+    b = INT_TO_FLOAT(blue);
+
+    _gamma_Color3f(r,g,b);
 }
 
 void _gamma_Color3iv(const GLint *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Color3iv: %d %d %d\n", (int)v[0], (int)v[1], (int)v[2]));
+
+    p[0] = INT_TO_FLOAT(v[0]);
+    p[1] = INT_TO_FLOAT(v[1]);
+    p[2] = INT_TO_FLOAT(v[2]);
+
+    _gamma_Color3fv(p);
 }
 
 void _gamma_Color3s(GLshort red, GLshort green, GLshort blue)
 {
+    GLfloat r,g,b;
+
     DEBUG_GLCMDS(("Color3s: %d %d %d\n", red, green, blue));
+
+    r = SHORT_TO_FLOAT(red);
+    g = SHORT_TO_FLOAT(green);
+    b = SHORT_TO_FLOAT(blue);
+
+    _gamma_Color3f(r,g,b);
 }
 
 void _gamma_Color3sv(const GLshort *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Color3sv: %d %d %d\n", v[0], v[1], v[2]));
+
+    p[0] = SHORT_TO_FLOAT(v[0]);
+    p[1] = SHORT_TO_FLOAT(v[1]);
+    p[2] = SHORT_TO_FLOAT(v[2]);
+
+    _gamma_Color3fv(p);
 }
 
 void _gamma_Color3ub(GLubyte red, GLubyte green, GLubyte blue)
 {
+    GLuint c;
+
     DEBUG_GLCMDS(("Color3ub: %d %d %d\n", red, green, blue));
+
+    c = (blue << 16) | (green << 8) | red;
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, PackedColor3,  c);
 }
 
 void _gamma_Color3ubv(const GLubyte *v)
 {
+    GLuint c;
+
     DEBUG_GLCMDS(("Color3ubv: %d %d %d\n", v[0], v[1], v[2]));
+
+    c = (v[2] << 16) | (v[1] << 8) | v[0];
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, PackedColor3,  c);
 }
 
 void _gamma_Color3ui(GLuint red, GLuint green, GLuint blue)
 {
+    GLfloat r,g,b;
+
     DEBUG_GLCMDS(("Color3ui: %d %d %d\n",
 		  (unsigned int)red, (unsigned int)green, (unsigned int)blue));
+
+    r = UINT_TO_FLOAT(red);
+    g = UINT_TO_FLOAT(green);
+    b = UINT_TO_FLOAT(blue);
+
+    _gamma_Color3f(r,g,b);
 }
 
 void _gamma_Color3uiv(const GLuint *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Color3uiv: %d %d %d\n",
 		  (unsigned int)v[0], (unsigned int)v[1], (unsigned int)v[2]));
+
+    p[0] = UINT_TO_FLOAT(v[0]);
+    p[1] = UINT_TO_FLOAT(v[1]);
+    p[2] = UINT_TO_FLOAT(v[2]);
+
+    _gamma_Color3fv(p);
 }
 
 void _gamma_Color3us(GLushort red, GLushort green, GLushort blue)
 {
+    GLuint c;
+
     DEBUG_GLCMDS(("Color3us: %d %d %d\n", red, green, blue));
+
+    c = (USHORT_TO_UBYTE(blue) << 16) | (USHORT_TO_UBYTE(green) << 8) | 
+	USHORT_TO_UBYTE(red);
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, PackedColor3,  c);
 }
 
 void _gamma_Color3usv(const GLushort *v)
 {
+    GLuint c;
+
     DEBUG_GLCMDS(("Color3usv: %d %d %d\n", v[0], v[1], v[2]));
+
+    c = (USHORT_TO_UBYTE(v[2]) << 16) | (USHORT_TO_UBYTE(v[1]) << 8) | 
+	USHORT_TO_UBYTE(v[0]);
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, PackedColor3,  c);
 }
 
 void _gamma_Color4b(GLbyte red, GLbyte green, GLbyte blue, GLbyte alpha)
 {
+    GLfloat r,g,b,a;
+
     DEBUG_GLCMDS(("Color4b: %d %d %d %d\n", red, green, blue, alpha));
+
+    r = BYTE_TO_FLOAT(red);
+    g = BYTE_TO_FLOAT(green);
+    b = BYTE_TO_FLOAT(blue);
+    a = BYTE_TO_FLOAT(alpha);
+
+    _gamma_Color4f(r,g,b,a);
 }
 
 void _gamma_Color4bv(const GLbyte *v)
 {
+    GLfloat p[4];
+
     DEBUG_GLCMDS(("Color4bv: %d %d %d %d\n", v[0], v[1], v[2], v[3]));
+
+    p[0] = BYTE_TO_FLOAT(v[0]);
+    p[1] = BYTE_TO_FLOAT(v[1]);
+    p[2] = BYTE_TO_FLOAT(v[2]);
+    p[3] = BYTE_TO_FLOAT(v[3]);
+
+    _gamma_Color4fv(p);
 }
 
 void _gamma_Color4d(GLdouble red, GLdouble green, GLdouble blue, GLdouble alpha)
 {
     DEBUG_GLCMDS(("Color4d: %f %f %f %f\n", red, green, blue, alpha));
+
+    _gamma_Color4f((GLfloat)red,(GLfloat)green,(GLfloat)blue,(GLfloat)alpha);
 }
 
 void _gamma_Color4dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Color4dv: %f %f %f %f\n", v[0], v[1], v[2], v[3]));
+
+    _gamma_Color4fv((GLfloat*)v);
 }
 
 void _gamma_Color4f(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha)
 {
     DEBUG_GLCMDS(("Color4f: %f %f %f %f\n", red, green, blue, alpha));
-
-#ifdef RANDOMIZE_COLORS
-    red = (random() / (double)RAND_MAX);
-    green = (random() / (double)RAND_MAX);
-    blue = (random() / (double)RAND_MAX);
-#endif
 
     CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
     WRITEF(gCCPriv->buf, Ca,  alpha);
@@ -777,37 +879,41 @@ void _gamma_Color4fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Color4fv: %f %f %f %f\n", v[0], v[1], v[2], v[3]));
 
-#ifdef RANDOMIZE_COLORS
-    {
-	float r, g, b;
-	r = (random() / (double)RAND_MAX);
-	g = (random() / (double)RAND_MAX);
-	b = (random() / (double)RAND_MAX);
-	CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
-	WRITEF(gCCPriv->buf, Ca,  v[3]);
-	WRITEF(gCCPriv->buf, Cb,  b);
-	WRITEF(gCCPriv->buf, Cg,  g);
-	WRITEF(gCCPriv->buf, Cr3, r);
-    }
-#else
     CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
     WRITEF(gCCPriv->buf, Ca,  v[3]);
     WRITEF(gCCPriv->buf, Cb,  v[2]);
     WRITEF(gCCPriv->buf, Cg,  v[1]);
     WRITEF(gCCPriv->buf, Cr4, v[0]);
-#endif
 }
 
 void _gamma_Color4i(GLint red, GLint green, GLint blue, GLint alpha)
 {
+    GLfloat r,g,b,a;
+
     DEBUG_GLCMDS(("Color4i: %d %d %d %d\n", (int)red, (int)green, (int)blue,
 		  (int)alpha));
+
+    r = INT_TO_FLOAT(red);
+    g = INT_TO_FLOAT(green);
+    b = INT_TO_FLOAT(blue);
+    a = INT_TO_FLOAT(alpha);
+
+    _gamma_Color4f(r,g,b,a);
 }
 
 void _gamma_Color4iv(const GLint *v)
 {
+    GLfloat p[4];
+
     DEBUG_GLCMDS(("Color4iv: %d %d %d %d\n", (int)v[0], (int)v[1], (int)v[2],
 		  (int)v[3]));
+
+    p[0] = INT_TO_FLOAT(v[0]);
+    p[1] = INT_TO_FLOAT(v[1]);
+    p[2] = INT_TO_FLOAT(v[2]);
+    p[3] = INT_TO_FLOAT(v[3]);
+
+    _gamma_Color4fv(p);
 }
 
 void _gamma_Color4s(GLshort red, GLshort green, GLshort blue, GLshort alpha)
@@ -826,11 +932,7 @@ void _gamma_Color4ub(GLubyte red, GLubyte green, GLubyte blue, GLubyte alpha)
 
     DEBUG_GLCMDS(("Color4ub: %d %d %d %d\n", red, green, blue, alpha));
 
-#ifdef RANDOMIZE_COLORS
-    c = (random() / (double)RAND_MAX) * 16777216;
-#else
     c = (alpha << 24) | (blue << 16) | (green << 8) | red;
-#endif
 
     CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
     WRITE(gCCPriv->buf, PackedColor4,  c);
@@ -842,17 +944,7 @@ void _gamma_Color4ubv(const GLubyte *v)
 
     DEBUG_GLCMDS(("Color4ubv: %d %d %d %d\n", v[0], v[1], v[2], v[3]));
 
-#ifdef RANDOMIZE_COLORS
-    c = (random() / (double)RAND_MAX) * 16777216;
-#else
-/* NOT_DONE: Is there a standard define for endianness? */
-#define IS_LITTLE_ENDIAN 1
-#if IS_LITTLE_ENDIAN
-    c = *((GLuint *)v);
-#else
     c = (v[3] << 24) | (v[2] << 16) | (v[1] << 8) | v[0];
-#endif
-#endif
 
     CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
     WRITE(gCCPriv->buf, PackedColor4,  c);
@@ -890,6 +982,43 @@ void _gamma_ColorMask(GLboolean red, GLboolean green, GLboolean blue, GLboolean 
 void _gamma_ColorMaterial(GLenum face, GLenum mode)
 {
     DEBUG_GLCMDS(("ColorMaterial: %04x %04x\n", (int)face, (int)mode));
+
+    gCCPriv->MaterialMode &= ~MaterialModeEnable;
+    gCCPriv->ColorMaterialMode = ColorMaterialModeDisable;
+
+    switch (face) {
+    case GL_FRONT:
+	gCCPriv->ColorMaterialMode |= ColorMaterialModeFront;
+	break;
+    case GL_BACK:
+	gCCPriv->ColorMaterialMode |= ColorMaterialModeBack;
+	break;
+    case GL_FRONT_AND_BACK:
+	gCCPriv->ColorMaterialMode |= ColorMaterialModeFrontAndBack;
+	break;
+    }
+
+    switch (mode) {
+    case GL_AMBIENT:
+	gCCPriv->ColorMaterialMode |= ColorMaterialModeAmbient;
+	break;
+    case GL_EMISSION:
+	gCCPriv->ColorMaterialMode |= ColorMaterialModeEmission;
+	break;
+    case GL_DIFFUSE:
+	gCCPriv->ColorMaterialMode |= ColorMaterialModeDiffuse;
+	break;
+    case GL_SPECULAR:
+	gCCPriv->ColorMaterialMode |= ColorMaterialModeSpecular;
+	break;
+    case GL_AMBIENT_AND_DIFFUSE:
+	gCCPriv->ColorMaterialMode |= ColorMaterialModeAmbAndDiff;
+	break;
+    }
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+    WRITE(gCCPriv->buf, ColorMaterialMode, gCCPriv->ColorMaterialMode);
+    WRITE(gCCPriv->buf, MaterialMode, gCCPriv->MaterialMode);
 }
 
 void _gamma_ColorPointer(GLint size, GLenum type, GLsizei stride, const GLvoid *pointer)
@@ -938,9 +1067,6 @@ void _gamma_CullFace(GLenum mode)
 
     gCCPriv->GeometryMode &= ~GM_PolyCullMask;
 
-#ifdef CULL_ALL_PRIMS
-    gCCPriv->GeometryMode |= GM_PolyCullBoth;
-#else
     switch (mode) {
     case GL_FRONT:
 	gCCPriv->GeometryMode |= GM_PolyCullFront;
@@ -955,7 +1081,7 @@ void _gamma_CullFace(GLenum mode)
 	/* ERROR!! */
 	break;
     }
-#endif
+
     CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
     WRITE(gCCPriv->buf, GeometryMode, gCCPriv->GeometryMode);
 }
@@ -980,7 +1106,8 @@ void _gamma_DeleteTextures(GLsizei n, const GLuint *textures)
 
     for (i = 0; i < n; i++) {
 	gammaTexObj *t = gammaTOFind(textures[i]);
-	if (!driTMMDeleteImages(gCCPriv->tmm, MIPMAP_LEVELS, t->image)) {
+	if (driTMMDeleteImages(gCCPriv->tmm, MIPMAP_LEVELS, t->image) < 0) {
+    	    DEBUG_ERROR(("DeleteTextures: unable\n"));
 	    /* NOT_DONE: Handle error */
 	}
 	gammaTODelete(textures[i]);
@@ -1068,11 +1195,9 @@ void _gamma_Disable(GLenum cap)
 
     switch (cap) {
     case GL_CULL_FACE:
-#ifdef CULL_ALL_PRIMS
 	gCCPriv->GeometryMode &= ~GM_PolyCullEnable;
 	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
 	WRITE(gCCPriv->buf, GeometryMode, gCCPriv->GeometryMode);
-#endif
 	break;
     case GL_DEPTH_TEST:
 	if (gCCPriv->Flags & GAMMA_DEPTH_BUFFER) {
@@ -1105,6 +1230,35 @@ void _gamma_Disable(GLenum cap)
 	WRITE(gCCPriv->buf, AlphaBlendMode, gCCPriv->AlphaBlendMode);
 	WRITE(gCCPriv->buf, FBReadMode, (gCCPriv->FBReadMode |
 					 gCCPriv->AB_FBReadMode));
+	break;
+    case GL_COLOR_MATERIAL:
+	gCCPriv->ColorMaterialMode &= ~ColorMaterialModeEnable;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITE(gCCPriv->buf, ColorMaterialMode, gCCPriv->ColorMaterialMode);
+	break;
+    case GL_FOG:
+	gCCPriv->Begin &= ~B_FogEnable;
+	gCCPriv->GeometryMode &= ~GM_FogEnable;
+	gCCPriv->DeltaMode &= ~DM_FogEnable;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+	WRITE(gCCPriv->buf, GeometryMode, gCCPriv->GeometryMode);
+	WRITE(gCCPriv->buf, DeltaMode, gCCPriv->DeltaMode);
+	WRITE(gCCPriv->buf, FogMode, FogModeDisable);
+	break;
+    case GL_LIGHTING:
+	gCCPriv->LightingMode &= ~LightingModeEnable;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITE(gCCPriv->buf, LightingMode, gCCPriv->LightingMode);
+	break;
+    case GL_LIGHT0:
+	gCCPriv->Light0Mode &= ~LNM_On;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITE(gCCPriv->buf, Light0Mode, gCCPriv->Light0Mode);
+	break;
+    case GL_LIGHT1:
+	gCCPriv->Light1Mode &= ~LNM_On;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITE(gCCPriv->buf, Light1Mode, gCCPriv->Light1Mode);
 	break;
     case GL_TEXTURE_2D:
 	gCCPriv->Texture2DEnabled = GL_FALSE;
@@ -1227,6 +1381,35 @@ void _gamma_Enable(GLenum cap)
 	WRITE(gCCPriv->buf, FBReadMode, (gCCPriv->FBReadMode |
 					 gCCPriv->AB_FBReadMode));
 	break;
+    case GL_COLOR_MATERIAL:
+	gCCPriv->ColorMaterialMode |= ColorMaterialModeEnable;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITE(gCCPriv->buf, ColorMaterialMode, gCCPriv->ColorMaterialMode);
+	break;
+    case GL_FOG:
+	gCCPriv->Begin |= B_FogEnable;
+	gCCPriv->GeometryMode |= GM_FogEnable;
+	gCCPriv->DeltaMode |= DM_FogEnable;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+	WRITE(gCCPriv->buf, GeometryMode, gCCPriv->GeometryMode);
+	WRITE(gCCPriv->buf, DeltaMode, gCCPriv->DeltaMode);
+	WRITE(gCCPriv->buf, FogMode, FogModeEnable);
+	break;
+    case GL_LIGHTING:
+	gCCPriv->LightingMode |= LightingModeEnable | 16<<6;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITE(gCCPriv->buf, LightingMode, gCCPriv->LightingMode);
+	break;
+    case GL_LIGHT0:
+	gCCPriv->Light0Mode |= LNM_On;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITE(gCCPriv->buf, Light0Mode, gCCPriv->Light0Mode);
+	break;
+    case GL_LIGHT1:
+	gCCPriv->Light1Mode |= LNM_On;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITE(gCCPriv->buf, Light1Mode, gCCPriv->Light1Mode);
+	break;
     case GL_TEXTURE_2D:
 	gCCPriv->Texture2DEnabled = GL_TRUE;
 #ifndef TURN_OFF_TEXTURES
@@ -1294,34 +1477,42 @@ void _gamma_EvalCoord1d(GLdouble u)
 
 void _gamma_EvalCoord1dv(const GLdouble *u)
 {
+    DEBUG_GLCMDS(("EvalCoord1dv: %f\n", *u));
 }
 
 void _gamma_EvalCoord1f(GLfloat u)
 {
+    DEBUG_GLCMDS(("EvalCoord1f: %f\n", u));
 }
 
 void _gamma_EvalCoord1fv(const GLfloat *u)
 {
+    DEBUG_GLCMDS(("EvalCoord1fv: %f\n", *u));
 }
 
 void _gamma_EvalCoord2d(GLdouble u, GLdouble v)
 {
+    DEBUG_GLCMDS(("EvalCoord2d: %f %f\n", u, v));
 }
 
 void _gamma_EvalCoord2dv(const GLdouble *u)
 {
+    DEBUG_GLCMDS(("EvalCoord2dv: %f %f\n", u[0], u[1]));
 }
 
 void _gamma_EvalCoord2f(GLfloat u, GLfloat v)
 {
+    DEBUG_GLCMDS(("EvalCoord2f: %f %f\n", u, v));
 }
 
 void _gamma_EvalCoord2fv(const GLfloat *u)
 {
+    DEBUG_GLCMDS(("EvalCoord1fv: %f %f\n", u[0], u[1]));
 }
 
 void _gamma_EvalMesh1(GLenum mode, GLint i1, GLint i2)
 {
+    DEBUG_GLCMDS(("EvalMesh1: %d %d %d\n", mode, i1, i2));
 }
 
 void _gamma_EvalMesh2(GLenum mode, GLint i1, GLint i2, GLint j1, GLint j2)
@@ -1358,16 +1549,55 @@ void _gamma_Flush(void)
 void _gamma_Fogf(GLenum pname, GLfloat param)
 {
     DEBUG_GLCMDS(("Fogf: %04x %f\n", (int)pname, param));
+
+    switch (pname) {
+    case GL_FOG_DENSITY:
+    	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITEF(gCCPriv->buf, FogDensity, param);
+	break;
+    }
 }
 
 void _gamma_Fogfv(GLenum pname, const GLfloat *params)
 {
+    int color;
+
     DEBUG_GLCMDS(("Fogfv: %04x %f\n", (int)pname, *params));
+
+    switch (pname) {
+    case GL_FOG_COLOR:
+	color = ((int)params[3]<<24) | ((int)params[2]<<16) |
+	 	((int)params[1]<<8)  | ((int)params[0]);
+    	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITE(gCCPriv->buf, FogColor, color);
+	break;
+    }
 }
 
 void _gamma_Fogi(GLenum pname, GLint param)
 {
     DEBUG_GLCMDS(("Fogi: %04x %d\n", (int)pname, (int)param));
+
+    gCCPriv->GeometryMode &= ~GM_FogMask;
+
+    switch (pname) {
+    case GL_FOG_MODE:
+	switch (param) {
+	case GL_EXP:
+	    gCCPriv->GeometryMode |= GM_FogExp;
+	    break;
+	case GL_EXP2:
+	    gCCPriv->GeometryMode |= GM_FogExpSquared;
+	    break;
+	case GL_LINEAR:
+	    gCCPriv->GeometryMode |= GM_FogLinear;
+	    break;
+	}
+ 	break;
+    }
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, GeometryMode, gCCPriv->GeometryMode);
 }
 
 void _gamma_Fogiv(GLenum pname, const GLint *params)
@@ -1378,6 +1608,16 @@ void _gamma_Fogiv(GLenum pname, const GLint *params)
 void _gamma_FrontFace(GLenum mode)
 {
     DEBUG_GLCMDS(("FrontFace: %04x\n", (int)mode));
+
+    gCCPriv->GeometryMode &= ~GM_FFMask;
+
+    if (mode == GL_CCW)
+	gCCPriv->GeometryMode |= GM_FrontFaceCCW;
+    else
+	gCCPriv->GeometryMode |= GM_FrontFaceCW;
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, GeometryMode, gCCPriv->GeometryMode);
 }
 
 void _gamma_Frustum(GLdouble left, GLdouble right, GLdouble bottom, GLdouble top, GLdouble zNear, GLdouble zFar)
@@ -1463,14 +1703,24 @@ void _gamma_GetFloatv(GLenum val, GLfloat *f)
 void _gamma_GetIntegerv(GLenum val, GLint *i)
 {
     DEBUG_GLCMDS(("GetIntegerv: %04x\n", (int)val));
+
+    switch (val) {
+    case GL_MAX_TEXTURE_SIZE:
+	*i = 2048;
+	break;
+    }
 }
 
 void _gamma_GetLightfv(GLenum light, GLenum pname, GLfloat *params)
 {
+    DEBUG_GLCMDS(("GetLightfv: %04x %04x %f\n",
+		  (int)light, (int)pname, *params));
 }
 
 void _gamma_GetLightiv(GLenum light, GLenum pname, GLint *params)
 {
+    DEBUG_GLCMDS(("GetLightiv: %04x %04x %d\n",
+		  (int)light, (int)pname, *params));
 }
 
 void _gamma_GetMapdv(GLenum target, GLenum query, GLdouble *v)
@@ -1654,6 +1904,12 @@ GLboolean _gamma_IsEnabled(GLenum cap)
 {
     DEBUG_GLCMDS(("IsEnabled: %04x\n", (int)cap));
 
+    switch (cap) {
+    case GL_LIGHTING:
+	return ((gCCPriv->LightingMode & LightingModeEnable)?GL_TRUE:GL_FALSE);
+        break;
+    }
+
     return GL_TRUE;
 }
 
@@ -1673,10 +1929,44 @@ GLboolean _gamma_IsTexture(GLuint texture)
 
 void _gamma_LightModelf(GLenum pname, GLfloat param)
 {
+    DEBUG_GLCMDS(("LightModelf: %04x %f\n",
+		  (int)pname, param));
 }
 
 void _gamma_LightModelfv(GLenum pname, const GLfloat *params)
 {
+    DEBUG_GLCMDS(("LightModelfv: %04x %f\n",
+		  (int)pname, *params));
+
+    switch (pname) {
+    case GL_LIGHT_MODEL_AMBIENT:
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	/* We don't do alpha */
+	WRITEF(gCCPriv->buf, SceneAmbientColorBlue, params[2]);
+	WRITEF(gCCPriv->buf, SceneAmbientColorGreen, params[1]);
+	WRITEF(gCCPriv->buf, SceneAmbientColorRed, params[0]);
+	break;
+    case GL_LIGHT_MODEL_LOCAL_VIEWER:
+	if ((int)params[0] != 0)
+	    gCCPriv->LightingMode |= LightingModeLocalViewer;
+	else
+	    gCCPriv->LightingMode &= ~LightingModeLocalViewer;
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITE(gCCPriv->buf, LightingMode, gCCPriv->LightingMode);
+	break;
+    case GL_LIGHT_MODEL_TWO_SIDE:
+	if ((int)params[0] != 0) {
+	    gCCPriv->LightingMode |= LightingModeTwoSides;
+	    gCCPriv->MaterialMode |= MaterialModeTwoSides;
+	} else {
+	    gCCPriv->LightingMode &= ~LightingModeTwoSides;
+	    gCCPriv->MaterialMode &= ~MaterialModeTwoSides;
+	}
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+	WRITE(gCCPriv->buf, LightingMode, gCCPriv->LightingMode);
+	WRITE(gCCPriv->buf, MaterialMode, gCCPriv->MaterialMode);
+	break;
+    }
 }
 
 void _gamma_LightModeli(GLenum pname, GLint param)
@@ -1689,10 +1979,173 @@ void _gamma_LightModeliv(GLenum pname, const GLint *params)
 
 void _gamma_Lightf(GLenum light, GLenum pname, GLfloat param)
 {
+    DEBUG_GLCMDS(("Lightf: %04x %04x %f\n",
+		  (int)light, (int)pname, param));
 }
 
 void _gamma_Lightfv(GLenum light, GLenum pname, const GLfloat *params)
 {
+    GLfloat l,x,y,z;
+    DEBUG_GLCMDS(("Lightfv: %04x %04x %f\n",
+		  (int)light, (int)pname, *params));
+
+    switch(light) {
+    case GL_LIGHT0:
+	switch (pname) {
+	case GL_AMBIENT:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    /* We don't do alpha */
+	    WRITEF(gCCPriv->buf, Light0AmbientIntensityBlue, params[2]);
+	    WRITEF(gCCPriv->buf, Light0AmbientIntensityGreen, params[1]);
+	    WRITEF(gCCPriv->buf, Light0AmbientIntensityRed, params[0]);
+	    break;
+	case GL_DIFFUSE:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    /* We don't do alpha */
+	    WRITEF(gCCPriv->buf, Light0DiffuseIntensityBlue, params[2]);
+	    WRITEF(gCCPriv->buf, Light0DiffuseIntensityGreen, params[1]);
+	    WRITEF(gCCPriv->buf, Light0DiffuseIntensityRed, params[0]);
+	    break;
+	case GL_SPECULAR:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    /* We don't do alpha */
+	    WRITEF(gCCPriv->buf, Light0SpecularIntensityBlue, params[2]);
+	    WRITEF(gCCPriv->buf, Light0SpecularIntensityGreen, params[1]);
+	    WRITEF(gCCPriv->buf, Light0SpecularIntensityRed, params[0]);
+	    break;
+	case GL_POSITION:
+    	    /* Normalize <x,y,z> */
+	    x = params[0]; y = params[1]; z = params[2];
+	    l = sqrt(x*x + y*y + z*z);
+	    x /= l;
+	    y /= l;
+	    z /= l;
+	    if ((int)params[3] != 0) {
+		gCCPriv->Light0Mode |= Light0ModeAttenuation;
+		gCCPriv->Light0Mode |= Light0ModeLocal;
+	    } else {
+		gCCPriv->Light0Mode &= ~Light0ModeAttenuation;
+		gCCPriv->Light0Mode &= ~Light0ModeLocal;
+	    }
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 5);
+	    WRITE(gCCPriv->buf, Light0Mode, gCCPriv->Light0Mode);
+	    WRITEF(gCCPriv->buf, Light0PositionW, params[3]);
+	    WRITEF(gCCPriv->buf, Light0PositionZ, z);
+	    WRITEF(gCCPriv->buf, Light0PositionY, y);
+	    WRITEF(gCCPriv->buf, Light0PositionX, x);
+	    break;
+	case GL_SPOT_DIRECTION:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    WRITEF(gCCPriv->buf, Light0SpotlightDirectionZ, params[3]);
+	    WRITEF(gCCPriv->buf, Light0SpotlightDirectionY, params[2]);
+	    WRITEF(gCCPriv->buf, Light0SpotlightDirectionX, params[1]);
+	    /* WRITEF(gCCPriv->buf, Light0SpotlightDirectionW, params[0]); */
+	    break;
+	case GL_SPOT_EXPONENT:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	    WRITEF(gCCPriv->buf, Light0SpotlightExponent, params[0]);
+	    break;
+	case GL_SPOT_CUTOFF:
+	    if ((int)params[0] != -1) 
+		gCCPriv->Light0Mode |= Light0ModeSpotLight;
+	    else
+		gCCPriv->Light0Mode &= ~Light0ModeSpotLight;
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+	    WRITE(gCCPriv->buf, Light0Mode, gCCPriv->Light0Mode);
+	    WRITEF(gCCPriv->buf, Light0CosSpotlightCutoffAngle, params[0]);
+	    break;
+	case GL_CONSTANT_ATTENUATION:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	    WRITEF(gCCPriv->buf, Light0ConstantAttenuation, params[0]);
+	    break;
+	case GL_LINEAR_ATTENUATION:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	    WRITEF(gCCPriv->buf, Light0LinearAttenuation, params[0]);
+	    break;
+	case GL_QUADRATIC_ATTENUATION:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	    WRITEF(gCCPriv->buf, Light0QuadraticAttenuation, params[0]);
+	    break;
+	}
+	break;
+    case GL_LIGHT1:
+	switch (pname) {
+	case GL_AMBIENT:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    /* We don't do alpha */
+	    WRITEF(gCCPriv->buf, Light1AmbientIntensityBlue, params[2]);
+	    WRITEF(gCCPriv->buf, Light1AmbientIntensityGreen, params[1]);
+	    WRITEF(gCCPriv->buf, Light1AmbientIntensityRed, params[0]);
+	    break;
+	case GL_DIFFUSE:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    /* We don't do alpha */
+	    WRITEF(gCCPriv->buf, Light1DiffuseIntensityBlue, params[2]);
+	    WRITEF(gCCPriv->buf, Light1DiffuseIntensityGreen, params[1]);
+	    WRITEF(gCCPriv->buf, Light1DiffuseIntensityRed, params[0]);
+	    break;
+	case GL_SPECULAR:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    /* We don't do alpha */
+	    WRITEF(gCCPriv->buf, Light1SpecularIntensityBlue, params[2]);
+	    WRITEF(gCCPriv->buf, Light1SpecularIntensityGreen, params[1]);
+	    WRITEF(gCCPriv->buf, Light1SpecularIntensityRed, params[0]);
+	    break;
+	case GL_POSITION:
+    	    /* Normalize <x,y,z> */
+	    x = params[0]; y = params[1]; z = params[2];
+	    l = sqrt(x*x + y*y + z*z);
+	    x /= l;
+	    y /= l;
+	    z /= l;
+	    if ((int)params[3] != 0) {
+		gCCPriv->Light1Mode |= Light1ModeAttenuation;
+		gCCPriv->Light1Mode |= Light1ModeLocal;
+	    } else {
+		gCCPriv->Light0Mode &= ~Light0ModeAttenuation;
+		gCCPriv->Light0Mode &= ~Light0ModeLocal;
+	    }
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 5);
+	    WRITE(gCCPriv->buf, Light1Mode, gCCPriv->Light1Mode);
+	    WRITEF(gCCPriv->buf, Light1PositionW, params[3]);
+	    WRITEF(gCCPriv->buf, Light1PositionZ, z);
+	    WRITEF(gCCPriv->buf, Light1PositionY, y);
+	    WRITEF(gCCPriv->buf, Light1PositionX, x);
+	    break;
+	case GL_SPOT_DIRECTION:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    WRITEF(gCCPriv->buf, Light1SpotlightDirectionZ, params[3]);
+	    WRITEF(gCCPriv->buf, Light1SpotlightDirectionY, params[2]);
+	    WRITEF(gCCPriv->buf, Light1SpotlightDirectionX, params[1]);
+	    /* WRITEF(gCCPriv->buf, Light1SpotlightDirectionW, params[0]); */
+	    break;
+	case GL_SPOT_EXPONENT:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	    WRITEF(gCCPriv->buf, Light1SpotlightExponent, params[0]);
+	    break;
+	case GL_SPOT_CUTOFF:
+	    if ((int)params[0] != -1) 
+		gCCPriv->Light1Mode |= Light1ModeSpotLight;
+	    else
+		gCCPriv->Light1Mode &= ~Light1ModeSpotLight;
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+	    WRITE(gCCPriv->buf, Light1Mode, gCCPriv->Light1Mode);
+	    WRITEF(gCCPriv->buf, Light1CosSpotlightCutoffAngle, params[0]);
+	    break;
+	case GL_CONSTANT_ATTENUATION:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	    WRITEF(gCCPriv->buf, Light1ConstantAttenuation, params[0]);
+	    break;
+	case GL_LINEAR_ATTENUATION:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	    WRITEF(gCCPriv->buf, Light1LinearAttenuation, params[0]);
+	    break;
+	case GL_QUADRATIC_ATTENUATION:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	    WRITEF(gCCPriv->buf, Light1QuadraticAttenuation, params[0]);
+	    break;
+	}
+    }
 }
 
 void _gamma_Lighti(GLenum light, GLenum pname, GLint param)
@@ -1817,6 +2270,104 @@ void _gamma_Materialfv(GLenum face, GLenum pname, const GLfloat *params)
 {
     DEBUG_GLCMDS(("Materialfv: %04x %04x %f\n",
 		  (int)face, (int)pname, *params));
+
+    gCCPriv->MaterialMode |= MaterialModeEnable;
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, MaterialMode, gCCPriv->MaterialMode);
+
+    if ((face == GL_FRONT) || (face == GL_FRONT_AND_BACK)) {
+	switch (pname) {
+	case GL_AMBIENT:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    WRITEF(gCCPriv->buf, FrontAmbientColorBlue, params[2]);
+	    WRITEF(gCCPriv->buf, FrontAmbientColorGreen, params[1]);
+	    WRITEF(gCCPriv->buf, FrontAmbientColorRed, params[0]);
+	    break;
+	case GL_DIFFUSE:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
+	    WRITEF(gCCPriv->buf, FrontAlpha, params[3]);
+	    WRITEF(gCCPriv->buf, FrontDiffuseColorBlue, params[2]);
+	    WRITEF(gCCPriv->buf, FrontDiffuseColorGreen, params[1]);
+	    WRITEF(gCCPriv->buf, FrontDiffuseColorRed, params[0]);
+	    break;
+	case GL_SPECULAR:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    WRITEF(gCCPriv->buf, FrontSpecularColorBlue, params[2]);
+	    WRITEF(gCCPriv->buf, FrontSpecularColorGreen, params[1]);
+	    WRITEF(gCCPriv->buf, FrontSpecularColorRed, params[0]);
+	    break;
+	case GL_EMISSION:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	    WRITEF(gCCPriv->buf, FrontEmissiveColorBlue, params[2]);
+	    WRITEF(gCCPriv->buf, FrontEmissiveColorGreen, params[1]);
+	    WRITEF(gCCPriv->buf, FrontEmissiveColorRed, params[0]);
+	    break;
+	case GL_SHININESS:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	    WRITEF(gCCPriv->buf, FrontSpecularExponent, params[0]);
+	    break;
+	case GL_AMBIENT_AND_DIFFUSE:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 7);
+	    WRITEF(gCCPriv->buf, FrontAmbientColorBlue, params[2]);
+	    WRITEF(gCCPriv->buf, FrontAmbientColorGreen, params[1]);
+	    WRITEF(gCCPriv->buf, FrontAmbientColorRed, params[0]);
+	    WRITEF(gCCPriv->buf, FrontAlpha, params[3]);
+	    WRITEF(gCCPriv->buf, FrontDiffuseColorBlue, params[2]);
+	    WRITEF(gCCPriv->buf, FrontDiffuseColorGreen, params[1]);
+	    WRITEF(gCCPriv->buf, FrontDiffuseColorRed, params[0]);
+	    break;
+	case GL_COLOR_INDEXES:
+	    /* NOT_DONE */
+	    break;
+	}
+    }
+
+    if ((face == GL_BACK) || (face == GL_FRONT_AND_BACK)) {
+	switch (pname) {
+	case GL_AMBIENT:
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	WRITEF(gCCPriv->buf, BackAmbientColorBlue, params[2]);
+	WRITEF(gCCPriv->buf, BackAmbientColorGreen, params[1]);
+	WRITEF(gCCPriv->buf, BackAmbientColorRed, params[0]);
+	break;
+    case GL_DIFFUSE:
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
+	WRITEF(gCCPriv->buf, BackAlpha, params[3]);
+	WRITEF(gCCPriv->buf, BackDiffuseColorBlue, params[2]);
+	WRITEF(gCCPriv->buf, BackDiffuseColorGreen, params[1]);
+	WRITEF(gCCPriv->buf, BackDiffuseColorRed, params[0]);
+	break;
+    case GL_SPECULAR:
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	WRITEF(gCCPriv->buf, BackSpecularColorBlue, params[2]);
+	WRITEF(gCCPriv->buf, BackSpecularColorGreen, params[1]);
+	WRITEF(gCCPriv->buf, BackSpecularColorRed, params[0]);
+	break;
+    case GL_EMISSION:
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+	WRITEF(gCCPriv->buf, BackEmissiveColorBlue, params[2]);
+	WRITEF(gCCPriv->buf, BackEmissiveColorGreen, params[1]);
+	WRITEF(gCCPriv->buf, BackEmissiveColorRed, params[0]);
+	break;
+    case GL_SHININESS:
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	WRITEF(gCCPriv->buf, BackSpecularExponent, params[0]);
+	break;
+    case GL_AMBIENT_AND_DIFFUSE:
+	CHECK_DMA_BUFFER(gCC, gCCPriv, 7);
+	WRITEF(gCCPriv->buf, BackAmbientColorBlue, params[2]);
+	WRITEF(gCCPriv->buf, BackAmbientColorGreen, params[1]);
+	WRITEF(gCCPriv->buf, BackAmbientColorRed, params[0]);
+	WRITEF(gCCPriv->buf, BackAlpha, params[3]);
+	WRITEF(gCCPriv->buf, BackDiffuseColorBlue, params[2]);
+	WRITEF(gCCPriv->buf, BackDiffuseColorGreen, params[1]);
+	WRITEF(gCCPriv->buf, BackDiffuseColorRed, params[0]);
+	break;
+    case GL_COLOR_INDEXES:
+	/* NOT_DONE */
+	break;
+    }
+    }
 }
 
 void _gamma_Materiali(GLenum face, GLenum pname, GLint param)
@@ -1837,9 +2388,9 @@ void _gamma_MatrixMode(GLenum mode)
 
     switch (mode) {
     case GL_TEXTURE:
-	/* Eanble the Texture transform */
+	/* Enable the Texture transform */
 	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
-	WRITE(gCCPriv->buf, TransformModeOr, 0x00000010);
+	WRITE(gCCPriv->buf, TransformModeOr, XM_XformTexture);
     case GL_MODELVIEW:
     case GL_PROJECTION:
         gCCPriv->MatrixMode = mode;
@@ -1878,52 +2429,114 @@ void _gamma_NewList(GLuint list, GLenum mode)
 
 void _gamma_Normal3b(GLbyte nx, GLbyte ny, GLbyte nz)
 {
+    GLfloat x,y,z;
+
     DEBUG_GLCMDS(("Normal3b: %d %d %d\n", nx, ny, nz));
+
+    x = BYTE_TO_FLOAT(nx);
+    y = BYTE_TO_FLOAT(ny);
+    z = BYTE_TO_FLOAT(nz);
+   
+    _gamma_Normal3f(x,y,z);
 }
 
 void _gamma_Normal3bv(const GLbyte *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Normal3bv: %d %d %d\n", v[0], v[1], v[2]));
+
+    p[0] = BYTE_TO_FLOAT(v[0]);
+    p[1] = BYTE_TO_FLOAT(v[1]);
+    p[2] = BYTE_TO_FLOAT(v[2]);
+   
+    _gamma_Normal3fv(p);
 }
 
 void _gamma_Normal3d(GLdouble nx, GLdouble ny, GLdouble nz)
 {
     DEBUG_GLCMDS(("Normal3d: %f %f %f\n", nx, ny, nz));
+
+    _gamma_Normal3f((GLfloat)nx,(GLfloat)ny,(GLfloat)nz);
 }
 
 void _gamma_Normal3dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Normal3dv: %f %f %f\n", v[0], v[1], v[2]));
+
+    _gamma_Normal3fv((GLfloat*)v);
 }
 
 void _gamma_Normal3f(GLfloat nx, GLfloat ny, GLfloat nz)
 {
     DEBUG_GLCMDS(("Normal3f: %f %f %f\n", nx, ny, nz));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+    WRITEF(gCCPriv->buf, Nz, nz);
+    WRITEF(gCCPriv->buf, Ny, ny);
+    WRITEF(gCCPriv->buf, Nx, nx);
 }
 
 void _gamma_Normal3fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Normal3fv: %f %f %f\n", v[0], v[1], v[2]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+    WRITEF(gCCPriv->buf, Nz, v[2]);
+    WRITEF(gCCPriv->buf, Ny, v[1]);
+    WRITEF(gCCPriv->buf, Nx, v[0]);
 }
 
 void _gamma_Normal3i(GLint nx, GLint ny, GLint nz)
 {
+    GLfloat x,y,z;
+
     DEBUG_GLCMDS(("Normal3i: %d %d %d\n", (int)nx, (int)ny, (int)nz));
+
+    x = INT_TO_FLOAT(nx);
+    y = INT_TO_FLOAT(ny);
+    z = INT_TO_FLOAT(nz);
+
+    _gamma_Normal3f(x,y,z);
 }
 
 void _gamma_Normal3iv(const GLint *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Normal3iv: %d %d %d\n", (int)v[0], (int)v[1], (int)v[2]));
+
+    p[0] = INT_TO_FLOAT(v[0]);
+    p[1] = INT_TO_FLOAT(v[1]);
+    p[2] = INT_TO_FLOAT(v[2]);
+
+    _gamma_Normal3fv(p);
 }
 
 void _gamma_Normal3s(GLshort nx, GLshort ny, GLshort nz)
 {
+    GLfloat x,y,z;
+
     DEBUG_GLCMDS(("Normal3s: %d %d %d\n", nx, ny, nz));
+
+    x = SHORT_TO_FLOAT(nx);
+    y = SHORT_TO_FLOAT(ny);
+    z = SHORT_TO_FLOAT(nz);
+
+    _gamma_Normal3f(x,y,z);
 }
 
 void _gamma_Normal3sv(const GLshort *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Normal3sv: %d %d %d\n", v[0], v[1], v[2]));
+
+    p[0] = SHORT_TO_FLOAT(v[0]);
+    p[1] = SHORT_TO_FLOAT(v[1]);
+    p[2] = SHORT_TO_FLOAT(v[2]);
+
+    _gamma_Normal3fv(p);
 }
 
 void _gamma_NormalPointer(GLenum type, GLsizei stride, const GLvoid *pointer)
@@ -2020,6 +2633,56 @@ void _gamma_PointSize(GLfloat size)
 void _gamma_PolygonMode(GLenum face, GLenum mode)
 {
     DEBUG_GLCMDS(("PolygonMode: %04x %04x\n", (int)face, (int)mode));
+
+    gCCPriv->GeometryMode &= ~GM_FB_PolyMask;
+
+    switch (mode) {
+    case GL_FILL:
+	switch (face) {
+	case GL_FRONT:
+	    gCCPriv->GeometryMode |= GM_FrontPolyFill;
+	    break;
+	case GL_BACK:
+	    gCCPriv->GeometryMode |= GM_BackPolyFill;
+	    break;
+	case GL_FRONT_AND_BACK:
+	    gCCPriv->GeometryMode |= GM_FrontPolyFill;
+	    gCCPriv->GeometryMode |= GM_BackPolyFill;
+	    break;
+	}
+	break;
+    case GL_LINE:
+	switch (face) {
+	case GL_FRONT:
+	    gCCPriv->GeometryMode |= GM_FrontPolyLine;
+	    break;
+	case GL_BACK:
+	    gCCPriv->GeometryMode |= GM_BackPolyLine;
+	    break;
+	case GL_FRONT_AND_BACK:
+	    gCCPriv->GeometryMode |= GM_FrontPolyLine;
+	    gCCPriv->GeometryMode |= GM_BackPolyLine;
+	    break;
+	}
+	break;
+    case GL_POINT:
+	switch (face) {
+	case GL_FRONT:
+	    gCCPriv->GeometryMode |= GM_FrontPolyPoint;
+	    break;
+	case GL_BACK:
+	    gCCPriv->GeometryMode |= GM_BackPolyPoint;
+	    break;
+	case GL_FRONT_AND_BACK:
+	    gCCPriv->GeometryMode |= GM_FrontPolyPoint;
+	    gCCPriv->GeometryMode |= GM_BackPolyPoint;
+	    break;
+	}
+	break;
+    }
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, GeometryMode, gCCPriv->GeometryMode);
 }
 
 void _gamma_PolygonOffset(GLfloat factor, GLfloat units)
@@ -2272,6 +2935,13 @@ void _gamma_Rectdv(const GLdouble *v1, const GLdouble *v2)
 void _gamma_Rectf(GLfloat x1, GLfloat y1, GLfloat x2, GLfloat y2)
 {
     DEBUG_GLCMDS(("Rectf: %f %f %f %f\n", x1, y1, x2, y2));
+ 
+    _gamma_Begin(GL_POLYGON);
+    _gamma_Vertex2f(x1,y1);
+    _gamma_Vertex2f(x2,y1);
+    _gamma_Vertex2f(x2,y2);
+    _gamma_Vertex2f(x1,y2);
+    _gamma_End();
 }
 
 void _gamma_Rectfv(const GLfloat *v1, const GLfloat *v2)
@@ -2678,6 +3348,33 @@ void _gamma_TexEnvfv(GLenum target, GLenum pname, const GLfloat *params)
 {
     DEBUG_GLCMDS(("TexEnvfv: %04x %04x %f\n",
 		  (int)target, (int)pname, *params));
+
+    if (target != GL_TEXTURE_ENV) {
+	/* ERROR !! */
+    }
+
+    switch (pname) {
+    case GL_TEXTURE_ENV_MODE:
+	gCCPriv->curTexObj->TextureColorMode &= ~TCM_ApplicationMask;
+	switch ((int)params[0]) {
+	case GL_MODULATE:
+	    gCCPriv->curTexObj->TextureColorMode |= TCM_Modulate;
+	    break;
+	case GL_DECAL:
+	    gCCPriv->curTexObj->TextureColorMode |= TCM_Decal;
+	    break;
+	case GL_BLEND:
+	    gCCPriv->curTexObj->TextureColorMode |= TCM_Blend;
+	    break;
+	case GL_REPLACE:
+	    gCCPriv->curTexObj->TextureColorMode |= TCM_Replace;
+	    break;
+	}
+    }
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, TextureColorMode,
+	  gCCPriv->curTexObj->TextureColorMode);
 }
 
 void _gamma_TexEnvi(GLenum target, GLenum pname, GLint param)
@@ -2745,10 +3442,12 @@ void _gamma_TexImage2D(GLenum target, GLint level, GLint components, GLsizei wid
 
     if (target == GL_TEXTURE_1D) {
 	/* NOT_DONE */
+	DEBUG_ERROR(("TexImage2D: 1D requested - ERROR\n"));
     } else if (target == GL_TEXTURE_2D) {
 	/* NOT_DONE: The follow are not currently supported... */
-	if (border != 0 || format != GL_RGBA || type != GL_UNSIGNED_BYTE ||
+	if (border != 0 /* || format != GL_RGBA */ || type != GL_UNSIGNED_BYTE ||
 	    (components != 3 && components != 4)) {
+	    DEBUG_ERROR(("TexImage2D: 2D op not supported - ERROR\n"));
 	    return;
 	}
 
@@ -2790,7 +3489,11 @@ void _gamma_TexImage2D(GLenum target, GLint level, GLint components, GLsizei wid
 		break;
 	    }
 
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
 	    t->TextureFormat = (TF_LittleEndian |
+#else
+	    t->TextureFormat = (TF_BigEndian |
+#endif
 				TF_ColorOrder_BGR |
 				TF_Compnents_4 |
 				TF_OutputFmt_Texel);
@@ -2804,14 +3507,17 @@ void _gamma_TexImage2D(GLenum target, GLint level, GLint components, GLsizei wid
 	t->image[level] = driTMMInsertImage(gCCPriv->tmm,
 					    width, height, 1<<l2d,
 					    image, NULL);
+
 	if (!t->image[level]) {
 	    /* NOT_DONE: Handle error */
+	    DEBUG_ERROR(("TexImage2D: unable1\n"));
 	}
 
 	/* Make the new image resident (and all of the other mipmaps) */
-	if (!driTMMMakeImagesResident(gCCPriv->tmm, MIPMAP_LEVELS,
-				      t->image, addrs)) {
+	if (driTMMMakeImagesResident(gCCPriv->tmm, MIPMAP_LEVELS,
+				      t->image, addrs) < 0) {
 	    /* NOT_DONE: Handle error */
+	    DEBUG_ERROR(("TexImage2D: unable2\n"));
 	}
 
 	for (i = 0; i < MIPMAP_LEVELS; i++)
@@ -3010,6 +3716,123 @@ void _gamma_TexParameterfv(GLenum target, GLenum pname, const GLfloat *params)
 {
     DEBUG_GLCMDS(("TexParameterfv: %04x %04x %f\n",
 		  (int)target, (int)pname, *params));
+
+    if (target == GL_TEXTURE_1D) {
+	/* NOT_DONE */
+    } else if (target == GL_TEXTURE_2D) {
+	switch (pname) {
+	case GL_TEXTURE_MAG_FILTER:
+	    gCCPriv->curTexObj2D->TextureReadMode &= ~TRM_Mag_Mask;
+	    switch ((int)params[0]) {
+	    case GL_NEAREST:
+		gCCPriv->curTexObj2D->TextureReadMode |=
+		    TRM_Mag_Nearest;
+		break;
+	    case GL_LINEAR:
+		gCCPriv->curTexObj2D->TextureReadMode |=
+		    TRM_Mag_Linear;
+		break;
+	    default:
+		break;
+	    }
+
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+	    WRITE(gCCPriv->buf, TextureReadMode,
+		  gCCPriv->curTexObj2D->TextureReadMode);
+	    break;
+	case GL_TEXTURE_MIN_FILTER:
+	    gCCPriv->curTexObj2D->TextureReadMode    &= ~TRM_Min_Mask;
+	    gCCPriv->curTexObj2D->TextureReadMode    |= TRM_MipMapEnable;
+	    gCCPriv->curTexObj2D->TextureAddressMode |= TAM_LODEnable;
+	    switch ((int)params[0]) {
+	    case GL_NEAREST:
+		gCCPriv->curTexObj2D->TextureReadMode |=
+		    TRM_Min_Nearest;
+		gCCPriv->curTexObj2D->TextureReadMode    &= ~TRM_MipMapEnable;
+		gCCPriv->curTexObj2D->TextureAddressMode &= ~TAM_LODEnable;
+		break;
+	    case GL_LINEAR:
+		gCCPriv->curTexObj2D->TextureReadMode |=
+		    TRM_Min_Linear;
+		gCCPriv->curTexObj2D->TextureReadMode    &= ~TRM_MipMapEnable;
+		gCCPriv->curTexObj2D->TextureAddressMode &= ~TAM_LODEnable;
+		break;
+	    case GL_NEAREST_MIPMAP_NEAREST:
+		gCCPriv->curTexObj2D->TextureReadMode |=
+		    TRM_Min_NearestMMNearest;
+		break;
+	    case GL_LINEAR_MIPMAP_NEAREST:
+		gCCPriv->curTexObj2D->TextureReadMode |=
+		    TRM_Min_NearestMMLinear;
+		break;
+	    case GL_NEAREST_MIPMAP_LINEAR:
+		gCCPriv->curTexObj2D->TextureReadMode |=
+		    TRM_Min_LinearMMNearest;
+		break;
+	    case GL_LINEAR_MIPMAP_LINEAR:
+		gCCPriv->curTexObj2D->TextureReadMode |=
+		    TRM_Min_LinearMMLinear;
+		break;
+	    default:
+		break;
+	    }
+
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+	    WRITE(gCCPriv->buf, TextureReadMode,
+		  gCCPriv->curTexObj2D->TextureReadMode);
+	    WRITE(gCCPriv->buf, TextureAddressMode,
+		  gCCPriv->curTexObj2D->TextureAddressMode);
+	    break;
+	case GL_TEXTURE_WRAP_S:
+	    gCCPriv->curTexObj2D->TextureAddressMode &= ~TAM_SWrap_Mask;
+	    gCCPriv->curTexObj2D->TextureReadMode    &= ~TRM_UWrap_Mask;
+	    switch ((int)params[0]) {
+	    case GL_CLAMP:
+		gCCPriv->curTexObj2D->TextureAddressMode |= TAM_SWrap_Clamp;
+		gCCPriv->curTexObj2D->TextureReadMode    |= TRM_UWrap_Clamp;
+		break;
+	    case GL_REPEAT:
+		gCCPriv->curTexObj2D->TextureAddressMode |= TAM_SWrap_Repeat;
+		gCCPriv->curTexObj2D->TextureReadMode    |= TRM_UWrap_Repeat;
+		break;
+	    default:
+		break;
+	    }
+
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+	    WRITE(gCCPriv->buf, TextureReadMode,
+		  gCCPriv->curTexObj2D->TextureReadMode);
+	    WRITE(gCCPriv->buf, TextureAddressMode,
+		  gCCPriv->curTexObj2D->TextureAddressMode);
+	    break;
+	case GL_TEXTURE_WRAP_T:
+	    gCCPriv->curTexObj2D->TextureAddressMode &= ~TAM_TWrap_Mask;
+	    gCCPriv->curTexObj2D->TextureReadMode    &= ~TRM_VWrap_Mask;
+	    switch ((int)params[0]) {
+	    case GL_CLAMP:
+		gCCPriv->curTexObj2D->TextureAddressMode |= TAM_TWrap_Clamp;
+		gCCPriv->curTexObj2D->TextureReadMode    |= TRM_VWrap_Clamp;
+		break;
+	    case GL_REPEAT:
+		gCCPriv->curTexObj2D->TextureAddressMode |= TAM_TWrap_Repeat;
+		gCCPriv->curTexObj2D->TextureReadMode    |= TRM_VWrap_Repeat;
+		break;
+	    default:
+		break;
+	    }
+
+	    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+	    WRITE(gCCPriv->buf, TextureReadMode,
+		  gCCPriv->curTexObj2D->TextureReadMode);
+	    WRITE(gCCPriv->buf, TextureAddressMode,
+		  gCCPriv->curTexObj2D->TextureAddressMode);
+	    break;
+	default:
+	    break;
+	}
+    } else {
+	/* ERROR !! */
+    }
 }
 
 void _gamma_TexParameteri(GLenum target, GLenum pname, GLint param)
@@ -3054,8 +3877,8 @@ void _gamma_TexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffs
 	** format for the image that it is replacing.
 	*/
 
-	if (!driTMMSubImage(gCCPriv->tmm, gCCPriv->curTexObj2D->image[level],
-			    xoffset, yoffset, width, height, image)) {
+	if (driTMMSubImage(gCCPriv->tmm, gCCPriv->curTexObj2D->image[level],
+			    xoffset, yoffset, width, height, image) < 0) {
 	    /* NOT_DONE: Handle error */
 	}
     } else {
@@ -3089,7 +3912,7 @@ void _gamma_Translatef(GLfloat x, GLfloat y, GLfloat z)
     GLfloat m[16];
     int i;
 
-    DEBUG_GLCMDS(("Tranlatef: %f %f %f\n", x, y, z));
+    DEBUG_GLCMDS(("Translatef: %f %f %f\n", x, y, z));
 
     for (i = 0; i < 16; i++)
 	if (i % 5 == 0)
@@ -3108,25 +3931,24 @@ void _gamma_Translatef(GLfloat x, GLfloat y, GLfloat z)
 void _gamma_Vertex2d(GLdouble x, GLdouble y)
 {
     DEBUG_GLCMDS(("Vertex2d: %f %f\n", x, y));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)y);
+    WRITEF(gCCPriv->buf, Vx2, (GLfloat)x);
 }
 
 void _gamma_Vertex2dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Vertex2dv: %f %f\n", v[0], v[1]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)v[1]);
+    WRITEF(gCCPriv->buf, Vx2, (GLfloat)v[0]);
 }
 
 void _gamma_Vertex2f(GLfloat x, GLfloat y)
 {
     DEBUG_GLCMDS(("Vertex2f: %f %f\n", x, y));
-
-#ifdef RANDOMIZE_COLORS
-    {
-	GLuint c;
-	c = (random() / (double)RAND_MAX) * 16777216;
-	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
-	WRITE(gCCPriv->buf, PackedColor4,  c);
-    }
-#endif
 
     CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
     WRITEF(gCCPriv->buf, Vy,  y);
@@ -3136,50 +3958,71 @@ void _gamma_Vertex2f(GLfloat x, GLfloat y)
 void _gamma_Vertex2fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Vertex2fv: %f %f\n", v[0], v[1]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+    WRITEF(gCCPriv->buf, Vy,  v[1]);
+    WRITEF(gCCPriv->buf, Vx2, v[0]);
 }
 
 void _gamma_Vertex2i(GLint x, GLint y)
 {
     DEBUG_GLCMDS(("Vertex2i: %d %d\n", (int)x, (int)y));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)y);
+    WRITEF(gCCPriv->buf, Vx2, (GLfloat)x);
 }
 
 void _gamma_Vertex2iv(const GLint *v)
 {
     DEBUG_GLCMDS(("Vertex2iv: %d %d\n", (int)v[0], (int)v[1]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)v[1]);
+    WRITEF(gCCPriv->buf, Vx2, (GLfloat)v[0]);
 }
 
 void _gamma_Vertex2s(GLshort x, GLshort y)
 {
     DEBUG_GLCMDS(("Vertex2s: %d %d\n", x, y));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)y);
+    WRITEF(gCCPriv->buf, Vx2, (GLfloat)x);
 }
 
 void _gamma_Vertex2sv(const GLshort *v)
 {
     DEBUG_GLCMDS(("Vertex2sv: %d %d\n", v[0], v[1]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)v[1]);
+    WRITEF(gCCPriv->buf, Vx2, (GLfloat)v[0]);
 }
 
 void _gamma_Vertex3d(GLdouble x, GLdouble y, GLdouble z)
 {
     DEBUG_GLCMDS(("Vertex3d: %f %f %f\n", x, y, z));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+    WRITEF(gCCPriv->buf, Vz,  (GLfloat)z);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)y);
+    WRITEF(gCCPriv->buf, Vx3, (GLfloat)x);
 }
 
 void _gamma_Vertex3dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Vertex2fv: %f %f %f\n", v[0], v[1], v[2]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+    WRITEF(gCCPriv->buf, Vz,  (GLfloat)v[2]);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)v[1]);
+    WRITEF(gCCPriv->buf, Vx3, (GLfloat)v[0]);
 }
 
 void _gamma_Vertex3f(GLfloat x, GLfloat y, GLfloat z)
 {
     DEBUG_GLCMDS(("Vertex3f: %f %f %f\n", x, y, z));
-
-#ifdef RANDOMIZE_COLORS
-    {
-	GLuint c;
-	c = (random() / (double)RAND_MAX) * 16777216;
-	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
-	WRITE(gCCPriv->buf, PackedColor4,  c);
-    }
-#endif
 
     CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
     WRITEF(gCCPriv->buf, Vz,  z);
@@ -3191,15 +4034,6 @@ void _gamma_Vertex3fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Vertex3fv: %f %f %f\n", v[0], v[1], v[2]));
 
-#ifdef RANDOMIZE_COLORS
-    {
-	GLuint c;
-	c = (random() / (double)RAND_MAX) * 16777216;
-	CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
-	WRITE(gCCPriv->buf, PackedColor4,  c);
-    }
-#endif
-
     CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
     WRITEF(gCCPriv->buf, Vz,  v[2]);
     WRITEF(gCCPriv->buf, Vy,  v[1]);
@@ -3209,62 +4043,130 @@ void _gamma_Vertex3fv(const GLfloat *v)
 void _gamma_Vertex3i(GLint x, GLint y, GLint z)
 {
     DEBUG_GLCMDS(("Vertex3i: %d %d %d\n", (int)x, (int)y, (int)z));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+    WRITEF(gCCPriv->buf, Vz,  (GLfloat)z);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)y);
+    WRITEF(gCCPriv->buf, Vx3, (GLfloat)x);
 }
 
 void _gamma_Vertex3iv(const GLint *v)
 {
     DEBUG_GLCMDS(("Vertex3iv: %d %d %d\n", (int)v[0], (int)v[1], (int)v[2]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+    WRITEF(gCCPriv->buf, Vz,  (GLfloat)v[2]);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)v[1]);
+    WRITEF(gCCPriv->buf, Vx3, (GLfloat)v[0]);
 }
 
 void _gamma_Vertex3s(GLshort x, GLshort y, GLshort z)
 {
     DEBUG_GLCMDS(("Vertex3s: %d %d %d\n", x, y, z));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+    WRITEF(gCCPriv->buf, Vz,  (GLfloat)z);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)y);
+    WRITEF(gCCPriv->buf, Vx3, (GLfloat)x);
 }
 
 void _gamma_Vertex3sv(const GLshort *v)
 {
     DEBUG_GLCMDS(("Vertex3sv: %d %d %d\n", v[0], v[1], v[2]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+    WRITEF(gCCPriv->buf, Vz,  (GLfloat)v[2]);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)v[1]);
+    WRITEF(gCCPriv->buf, Vx3, (GLfloat)v[0]);
 }
 
 void _gamma_Vertex4d(GLdouble x, GLdouble y, GLdouble z, GLdouble w)
 {
     DEBUG_GLCMDS(("Vertex4d: %f %f %f %f\n", x, y, z, w));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
+    WRITEF(gCCPriv->buf, Vw, (GLfloat)w);
+    WRITEF(gCCPriv->buf, Vz, (GLfloat)z);
+    WRITEF(gCCPriv->buf, Vy, (GLfloat)y);
+    WRITEF(gCCPriv->buf, Vx4,(GLfloat)x);
 }
 
 void _gamma_Vertex4dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Vertex4dv: %f %f %f %f\n", v[0], v[1], v[2], v[3]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
+    WRITEF(gCCPriv->buf, Vw,  (GLfloat)v[3]);
+    WRITEF(gCCPriv->buf, Vz,  (GLfloat)v[2]);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)v[1]);
+    WRITEF(gCCPriv->buf, Vx4, (GLfloat)v[0]);
 }
 
 void _gamma_Vertex4f(GLfloat x, GLfloat y, GLfloat z, GLfloat w)
 {
     DEBUG_GLCMDS(("Vertex4f: %f %f %f %f\n", x, y, z, w));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
+    WRITEF(gCCPriv->buf, Vw,  w);
+    WRITEF(gCCPriv->buf, Vz,  z);
+    WRITEF(gCCPriv->buf, Vy,  y);
+    WRITEF(gCCPriv->buf, Vx4, x);
 }
 
 void _gamma_Vertex4fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Vertex4fv: %f %f %f %f\n", v[0], v[1], v[2], v[3]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
+    WRITEF(gCCPriv->buf, Vw,  v[3]);
+    WRITEF(gCCPriv->buf, Vz,  v[2]);
+    WRITEF(gCCPriv->buf, Vy,  v[1]);
+    WRITEF(gCCPriv->buf, Vx4, v[0]);
 }
 
 void _gamma_Vertex4i(GLint x, GLint y, GLint z, GLint w)
 {
     DEBUG_GLCMDS(("Vertex4i: %d %d %d %d\n", (int)x, (int)y, (int)z, (int)w));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
+    WRITEF(gCCPriv->buf, Vw,  (GLfloat)w);
+    WRITEF(gCCPriv->buf, Vz,  (GLfloat)z);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)y);
+    WRITEF(gCCPriv->buf, Vx4, (GLfloat)x);
 }
 
 void _gamma_Vertex4iv(const GLint *v)
 {
     DEBUG_GLCMDS(("Vertex4iv: %d %d %d %d\n",
 		  (int)v[0], (int)v[1], (int)v[2], (int)v[3]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
+    WRITEF(gCCPriv->buf, Vw,  (GLfloat)v[3]);
+    WRITEF(gCCPriv->buf, Vz,  (GLfloat)v[2]);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)v[1]);
+    WRITEF(gCCPriv->buf, Vx4, (GLfloat)v[0]);
 }
 
 void _gamma_Vertex4s(GLshort x, GLshort y, GLshort z, GLshort w)
 {
     DEBUG_GLCMDS(("Vertex4s: %d %d %d %d\n", x, y, z, w));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
+    WRITEF(gCCPriv->buf, Vw, (GLfloat)w);
+    WRITEF(gCCPriv->buf, Vz, (GLfloat)z);
+    WRITEF(gCCPriv->buf, Vy, (GLfloat)y);
+    WRITEF(gCCPriv->buf, Vx4,(GLfloat)x);
 }
 
 void _gamma_Vertex4sv(const GLshort *v)
 {
     DEBUG_GLCMDS(("Vertex4sv: %d %d %d %d\n", v[0], v[1], v[2], v[3]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
+    WRITEF(gCCPriv->buf, Vw,  (GLfloat)v[3]);
+    WRITEF(gCCPriv->buf, Vz,  (GLfloat)v[2]);
+    WRITEF(gCCPriv->buf, Vy,  (GLfloat)v[1]);
+    WRITEF(gCCPriv->buf, Vx4, (GLfloat)v[0]);
 }
 
 void _gamma_VertexPointer(GLint size, GLenum type, GLsizei stride, const GLvoid *pointer)
@@ -3296,10 +4198,13 @@ void _gamma_Viewport(GLint x, GLint y, GLsizei width, GLsizei height)
     oy = y + sy;
 
     CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
-    WRITEF(gCCPriv->buf, ViewPortOffsetX, ox);
-    WRITEF(gCCPriv->buf, ViewPortOffsetY, oy);
     WRITEF(gCCPriv->buf, ViewPortScaleX,  sx);
     WRITEF(gCCPriv->buf, ViewPortScaleY,  sy);
+    WRITEF(gCCPriv->buf, ViewPortOffsetX, ox);
+    WRITEF(gCCPriv->buf, ViewPortOffsetY, oy);
+#if 1 /* Err - this shouldn't be needed, but something isn't flushing */
+    FLUSH_DMA_BUFFER(gCC,gCCPriv);
+#endif
 }
 
 

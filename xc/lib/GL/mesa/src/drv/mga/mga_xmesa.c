@@ -78,6 +78,21 @@ static mgaContextPtr      mgaCtx = 0;
 
 mgaGlx_t	mgaglx;
 
+/* These functions are accessed externally to the driver:
+ *
+ * XMesaInitDriver
+ * XMesaResetDriver
+ * XMesaCreateVisual
+ * XMesaDestroyVisual
+ * XMesaCreateContext 
+ * XMesaDestroyContext
+ * XMesaCreateWindowBuffer
+ * XMesaCreatePixmapBuffer
+ * XMesaDestroyBuffer
+ * XMesaSwapBuffers
+ * XMesaMakeCurrent
+ *
+ */
 
 GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
@@ -150,23 +165,21 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->depthPitch  =  serverInfo->depthPitch;
 
 
-   mgaScreen->agp_tex.handle = serverInfo->agp;
-   mgaScreen->agp_tex.size = serverInfo->agpSize;
+   mgaScreen->agp.handle = serverInfo->agp;
+   mgaScreen->agp.size = serverInfo->agpSize;
 
    if (drmMap(sPriv->fd, 
-	      mgaScreen->agp_tex.handle, 
-	      mgaScreen->agp_tex.size, 
-	      (drmAddress *)&mgaScreen->agp_tex.map) != 0) 
+	      mgaScreen->agp.handle, 
+	      mgaScreen->agp.size, 
+	      (drmAddress *)&mgaScreen->agp.map) != 0) 
    {
       Xfree(mgaScreen);
       sPriv->private = NULL;
       return GL_FALSE;
    }
 
-
-
    mgaScreen->textureOffset[MGA_CARD_HEAP] = serverInfo->textureOffset;
-   mgaScreen->textureOffset[MGA_AGP_HEAP] = (mgaScreen->agp_tex.handle |
+   mgaScreen->textureOffset[MGA_AGP_HEAP] = (serverInfo->agpTextureOffset |
 					     PDEA_pagpxfer_enable | 1);
 
    /*
@@ -184,12 +197,17 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
       serverInfo->logAgpTextureGranularity;
 
    mgaScreen->texVirtual[MGA_CARD_HEAP] = (mgaScreen->sPriv->pFB + 
-					   mgaScreen->textureOffset[0]);
-   mgaScreen->texVirtual[MGA_AGP_HEAP] = mgaScreen->agp_tex.map;
+					   serverInfo->textureOffset);
+   mgaScreen->texVirtual[MGA_AGP_HEAP] = (mgaScreen->agp.map + 
+					  serverInfo->agpTextureOffset);
 
    mgaScreen->mAccess = serverInfo->mAccess;
 
 
+   /* For calculating setupdma addresses.
+    */
+   mgaScreen->dmaOffset = serverInfo->agpBufferOffset;   
+   
    /*
    fprintf(stderr, "\n\n\nbackOffset: %x pitch %x\n", 
 	   mgaScreen->backOffset,
@@ -199,7 +217,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->Attrib = MGA_PF_565;
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
    if (!mgaScreen->bufs) {
-      drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);
+      /*drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);*/
       XFree(mgaScreen);
       sPriv->private = NULL;
       return GL_FALSE;
@@ -210,6 +228,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    memset(&mgaglx, 0, sizeof(mgaglx));
 
    mgaDDFastPathInit();
+   mgaDDEltPathInit();
    mgaDDTrifuncInit();
    mgaDDSetupInit();
 
@@ -222,7 +241,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 {
    mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *) sPriv->private;
-   drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);
+   /*drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);*/
    Xfree(mgaScreen);
    sPriv->private = NULL;
 }
@@ -479,6 +498,7 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
 
    sarea->last_quiescent = -1;	/* just kill it for now */
 }
+
 
 
 #endif

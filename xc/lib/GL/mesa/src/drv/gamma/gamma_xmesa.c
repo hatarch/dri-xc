@@ -30,6 +30,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *   Brian Paul <brian@precisioninsight.com>
+ *   Alan Hourihane <Alan.Hourihane@btinternet.com>
  */
 
 #ifdef GLX_DIRECT_RENDERING
@@ -38,6 +39,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "gamma_init.h"
 #include "gamma_gl.h"
 #include "glapi.h"
+#include "glint_dri.h"
 #include "context.h"
 #include "mmath.h"
 
@@ -144,6 +146,7 @@ GLboolean XMesaCreateContext( Display *dpy,
     gammaContextPrivate *cPriv;
     __DRIscreenPrivate *driScrnPriv = driContextPriv->driScreenPriv;
     gammaScreenPrivate *gPriv = (gammaScreenPrivate *)driScrnPriv->private;
+    GLINTDRIPtr         gDRIPriv = (GLINTDRIPtr)driScrnPriv->pDevPriv;
 
     if (!Dispatch) {
        GLuint size = _glapi_get_dispatch_table_size() * sizeof(GLvoid *);
@@ -194,27 +197,26 @@ GLboolean XMesaCreateContext( Display *dpy,
 		cPriv->ModelViewProj[i] =
 		cPriv->Texture[i] = 0.0;
 
-    /*
-    ** NOT_DONE: The 0xe4 in LBReadMode and FBReadMode refers to the
-    ** partial products for the 640x480 mode.  We will need to look up
-    ** the partial products in a table (c.f., glint_driver.c) to support
-    ** other FB sizes.
-    */
     cPriv->LBReadMode = (LBReadSrcDisable |
 			 LBReadDstDisable |
 			 LBDataTypeDefault |
 			 LBWindowOriginBot |
-			 LBScanLineInt2 |
-			 0xe4); /* NOT_DONE: 640x480 partial products */
+			 gDRIPriv->pprod);
     cPriv->FBReadMode = (FBReadSrcDisable |
 			 FBReadDstDisable |
 			 FBDataTypeDefault |
 			 FBWindowOriginBot |
-			 FBScanLineInt2 |
-			 0xe4); /* NOT_DONE: 640x480 partial products */
-
-    cPriv->FBWindowBase = driScrnPriv->fbWidth * (driScrnPriv->fbHeight/2 - 1);
-    cPriv->LBWindowBase = driScrnPriv->fbWidth * (driScrnPriv->fbHeight/2 - 1);
+			 gDRIPriv->pprod);
+ 
+    if (gDRIPriv->numMXDevices == 2) {
+	cPriv->LBReadMode |= LBScanLineInt2;
+	cPriv->FBReadMode |= FBScanLineInt2;
+    	cPriv->FBWindowBase =driScrnPriv->fbWidth*(driScrnPriv->fbHeight/2 - 1);
+    	cPriv->LBWindowBase =driScrnPriv->fbWidth*(driScrnPriv->fbHeight/2 - 1);
+    } else {
+    	cPriv->FBWindowBase = driScrnPriv->fbWidth * driScrnPriv->fbHeight;
+    	cPriv->LBWindowBase = driScrnPriv->fbWidth * driScrnPriv->fbHeight;
+    }
 
     cPriv->Begin = (B_AreaStippleDisable |
 		    B_LineStippleDisable |
@@ -306,7 +308,7 @@ GLboolean XMesaCreateContext( Display *dpy,
 			      4, 1,
 			      gammaTOLoad,
 			      gammaTOLoadSub);
-	
+
     cPriv->curTexObj = gammaTOFind(0);
     cPriv->curTexObj1D = cPriv->curTexObj;
     cPriv->curTexObj2D = cPriv->curTexObj;
@@ -334,7 +336,7 @@ GLboolean XMesaCreateContext( Display *dpy,
 
     cPriv->DeltaMode = (DM_SubPixlCorrectionEnable |
 			DM_SmoothShadingEnable |
-			DM_Target300TXMX);
+			DM_Target500TXMX);
 
     switch (cPriv->DepthSize) {
     case 16:
@@ -351,6 +353,14 @@ GLboolean XMesaCreateContext( Display *dpy,
     }
 
     cPriv->gammaScrnPriv = gPriv;
+
+    cPriv->LightingMode = LightingModeDisable;
+    cPriv->Light0Mode = LNM_Off;
+    cPriv->Light1Mode = LNM_Off;
+
+    cPriv->MaterialMode = MaterialModeDisable;
+
+    cPriv->ScissorMode = UserScissorDisable | ScreenScissorDisable;
 
     driContextPriv->driverPrivate = cPriv;
 
@@ -491,7 +501,6 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
                            __DRIdrawablePrivate *driDrawPriv,
                            __DRIdrawablePrivate *driReadPriv)
 {
-   
     if (driContextPriv) {
 	gCC     = driContextPriv;
 	gCCPriv = (gammaContextPrivate *) driContextPriv->driverPrivate;
@@ -503,6 +512,8 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 	WRITE(gCCPriv->buf, GLINTWindow, gCCPriv->Window);
 
         _glapi_set_dispatch(Dispatch);
+
+	_gamma_Viewport(0, 0, driDrawPriv->w, driDrawPriv->h);
     } else {
 	gCC     = NULL;
 	gCCPriv = NULL;

@@ -451,8 +451,6 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
  * 
  * The mga supports a subset of possible 4x4 stipples natively, GL
  * wants 32x32.  Fortunately stipple is usually a repeating pattern.
- * Could also consider using a multitexturing mechanism for this, but
- * that has real issues, too.  
  */
 static int mgaStipples[16] = {
    0xffff,
@@ -575,12 +573,18 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 		mmesa->CurrentTexObj[1]->Setup,
 		sizeof(mmesa->sarea->TexState[1]));
 
-   mmesa->sarea->WarpPipe = mmesa->setupindex & MGA_WARP_T2GZSAF;      
+   mmesa->sarea->WarpPipe = ((mmesa->setupindex & MGA_WARP_T2GZSAF) | 
+			     MGA_ALPHA_BIT | MGA_SPEC_BIT | MGA_FOG_BIT);
+
+
    mmesa->sarea->dirty |= mmesa->dirty;
+
 #if 0
+   mgaPrintSetupFlags("warp pipe", mmesa->sarea->WarpPipe);
    fprintf(stderr, "in mgaEmitHwStateLocked: dirty now %x\n",
 	   mmesa->sarea->dirty);
 #endif
+
    mmesa->dirty &= (MGA_UPLOAD_CLIPRECTS|MGA_WAIT_AGE);
 }
 

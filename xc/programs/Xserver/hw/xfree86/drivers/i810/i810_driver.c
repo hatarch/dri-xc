@@ -1028,7 +1028,6 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
    pI810 = I810PTR(pScrn);
    hwp = VGAHWPTR(pScrn);
 
-
    if (I810_DEBUG&DEBUG_VERBOSE_VGA) {
       ErrorF("Setting mode in I810Restore:\n");
       i810PrintMode( vgaReg, i810Reg );
@@ -1094,7 +1093,7 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
    temp &= ~INTERLACE_ENABLE;
    temp |= i810Reg->InterlaceControl;
    hwp->writeCrtc(hwp, INTERLACE_CNTL, temp);
-
+   
    temp=pI810->readControl(pI810, GRX, ADDRESS_MAPPING);
    temp &= 0xE0; /* Save reserved bits 7:5 */
    temp |= i810Reg->AddressMapping;
@@ -1532,14 +1531,6 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
 		   pI810->FbMemBox.y2 * 
 		   pI810->cpp) + 4095) & ~4095);
    
-   fprintf(stderr, "Framebuffer %x, size %x\n", 
-	   pI810->FrontBuffer.Start,
-	   pI810->FrontBuffer.Size);
-   
-   fprintf(stderr, "DisplayWidth %x, virtualX %x\n", 
-	   pScrn->displayWidth,
-	   pScrn->virtualX);
-   
    xf86memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
    if(I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 16*4096 )) {
 	 if (I810_DEBUG & DEBUG_VERBOSE_MEMORY)
@@ -1728,13 +1719,6 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    }
 #endif
    
-   ErrorF("InitFB box: %d,%d-%d,%d virt: %d,%d\n",
-	  pI810->FbMemBox.x1,
-	  pI810->FbMemBox.y1,
-	  pI810->FbMemBox.x2,
-	  pI810->FbMemBox.y2,
-	  pScrn->virtualX,
-	  pScrn->virtualY);
 
    if (!xf86InitFBManager(pScreen, &(pI810->FbMemBox))) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
@@ -1890,9 +1874,10 @@ I810LeaveVT(int scrnIndex, int flags) {
       pI810->LockHeld = 1;
    }
 #endif
-
-   I810RefreshRing( pScrn );
-   I810Sync( pScrn );
+   if(pI810->AccelInfoRec != NULL) {
+      I810RefreshRing( pScrn );
+      I810Sync( pScrn );
+   }
    I810Restore(pScrn);
    vgaHWLock(hwp);
 }

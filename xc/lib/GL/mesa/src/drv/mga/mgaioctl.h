@@ -27,6 +27,19 @@ int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags );
 void mgaFlushVertices( mgaContextPtr mmesa ); 
 void mgaFlushVerticesLocked( mgaContextPtr mmesa );
 
+
+void mgaFireEltsLocked( mgaContextPtr mmesa, 
+			GLuint start, 
+			GLuint end,
+			GLuint discard );
+
+void mgaGetEltBufLocked( mgaContextPtr mmesa );
+void mgaReleaseBufLocked( mgaContextPtr mmesa, drmBufPtr buffer );
+
+void mgaFlushEltsLocked( mgaContextPtr mmesa );
+void mgaFlushElts( mgaContextPtr mmesa ) ;
+
+
 /* upload texture
  */
 
@@ -38,6 +51,7 @@ void mgaDDInitIoctlFuncs( GLcontext *ctx );
         if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)  				\
               fprintf(stderr, "FLUSH_BATCH in %s\n", __FUNCTION__);	\
 	if (mmesa->vertex_dma_buffer) mgaFlushVertices(mmesa);		\
+	else if (mmesa->next_elt != mmesa->first_elt) mgaFlushElts(mmesa);	        	\
 } while (0)
 
 

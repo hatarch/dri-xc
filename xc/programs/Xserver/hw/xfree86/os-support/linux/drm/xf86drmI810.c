@@ -59,23 +59,29 @@ Bool drmI810CleanupDma(int driSubFD)
    return TRUE;
 }
 
-Bool drmI810InitDma(int driSubFD, unsigned long start, unsigned long end, 
-		    unsigned long size, int ring_map_idx, int buffer_map_idx, 
-		    int sarea_off)
+Bool drmI810InitDma(int driSubFD, drmI810Init *info)
 {
    drm_i810_init_t init;
    
    memset(&init, 0, sizeof(drm_i810_init_t));
+
    init.func = I810_INIT_DMA;
-   init.ring_map_idx = ring_map_idx;
-   init.buffer_map_idx = buffer_map_idx;
-   init.ring_start = start;
-   init.ring_end = end;
-   init.ring_size = size;
-   init.sarea_priv_offset = sarea_off;
+   init.ring_map_idx = info->ring_map_idx;
+   init.buffer_map_idx = info->buffer_map_idx;
+   init.ring_start = info->start;
+   init.ring_end = info->end;
+   init.ring_size = info->size;
+   init.sarea_priv_offset = info->sarea_off;
+   init.front_offset = info->front_offset;
+   init.back_offset = info->back_offset;
+   init.depth_offset = info->depth_offset;
+   init.w = info->w;
+   init.h = info->h;
+   init.pitch = info->pitch;
+   init.pitch_bits = info->pitch_bits;
 
    if(ioctl(driSubFD, DRM_IOCTL_I810_INIT, &init)) {
-         return FALSE;
-      }
+      return FALSE;
+   }
    return TRUE;
 }

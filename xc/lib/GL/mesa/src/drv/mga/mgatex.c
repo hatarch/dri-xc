@@ -997,6 +997,8 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit ) {
 
 	if ( !tObj || tObj != ctx->Texture.Unit[source].CurrentD[2] ) 
 		return;
+
+/*  	fprintf(stderr, "unit %d: %d\n", unit, tObj->Name); */
 	
 	/* if the texture object doesn't exist at all (never used or
 	   swapped out), create it now, uploading all texture images */

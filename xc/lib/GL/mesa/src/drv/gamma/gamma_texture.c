@@ -34,6 +34,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include <Xarch.h>
 #include <X11/Xlibint.h>
 #include "gamma_init.h"
 #include <string.h>
@@ -74,7 +75,11 @@ void gammaTOInit(gammaTexObj *t)
 
     t->TextureFilterMode = (TextureFilterModeDisable);
 
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
     t->TextureFormat = (TF_LittleEndian |
+#else
+    t->TextureFormat = (TF_BigEndian |
+#endif
 			TF_16Bit_565 |
 			TF_ColorOrder_RGB |
 			TF_Compnents_4 |
