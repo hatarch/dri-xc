@@ -1199,12 +1199,16 @@ static void r128UpdateTextureObject( GLcontext *ctx, int unit )
     * complete and enabled.
     */
    tObj = ctx->Texture.Unit[source].Current;
-   if ( !tObj || !tObj->Complete )
+   if ( !tObj || !tObj->Complete ) {
+      r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
       return;
+   }
 
    if ( ( tObj != ctx->Texture.Unit[source].CurrentD[2] ) &&
-	( tObj != ctx->Texture.Unit[source].CurrentD[1] ) )
+	( tObj != ctx->Texture.Unit[source].CurrentD[1] ) ) {
+      r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
       return;
+   }
 
    if ( !tObj->DriverData ) {
       /* If this is the first time the texture has been used, then create
@@ -1228,7 +1232,7 @@ static void r128UpdateTextureObject( GLcontext *ctx, int unit )
    r128ctx->dirty |= R128_UPLOAD_CONTEXT | (R128_UPLOAD_TEX0 << unit);
 
    /* Force any texture images to be loaded into the hardware */
-   if ( t->dirty_images )
+   if ( t->dirty_images || 1 )
       r128ctx->dirty |= (R128_UPLOAD_TEX0IMAGES << unit);
 
    /* Bind to the given texture unit */
@@ -1273,8 +1277,10 @@ void r128UpdateTextureState( GLcontext *ctx )
    r128ctx->CurrentTexObj[0] = NULL;
    r128ctx->CurrentTexObj[1] = NULL;
 
+#if 0
    if ( ctx->Enabled & (TEXTURE0_3D|TEXTURE1_3D) )
       r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
+#endif
 
    r128ctx->setup.tex_size_pitch_c = 0x00000000;
 
@@ -1506,7 +1512,7 @@ static void r128DDTexParameter( GLcontext *ctx, GLenum target,
 	       __FUNCTION__, gl_lookup_enum_by_nr( pname ) );
    }
 
-   if ( !t ) return;
+   if ( !t || !t->bound ) return;
    if ( ( target != GL_TEXTURE_2D ) && ( target != GL_TEXTURE_1D ) ) return;
 
    switch ( pname ) {
@@ -1539,18 +1545,19 @@ static void r128DDBindTexture( GLcontext *ctx, GLenum target,
 			       struct gl_texture_object *tObj )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+   GLint unit = ctx->Texture.CurrentUnit;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p ) unit=%d\n",
-	       __FUNCTION__, tObj, ctx->Texture.CurrentUnit );
+	       __FUNCTION__, tObj, unit );
    }
 
    FLUSH_BATCH( r128ctx );
 
    /* Unbind the old texture */
-   if ( r128ctx->CurrentTexObj[ctx->Texture.CurrentUnit] ) {
-      r128ctx->CurrentTexObj[ctx->Texture.CurrentUnit]->bound = 0;
-      r128ctx->CurrentTexObj[ctx->Texture.CurrentUnit] = NULL;
+   if ( r128ctx->CurrentTexObj[unit] ) {
+      r128ctx->CurrentTexObj[unit]->bound &= ~(unit+1);
+      r128ctx->CurrentTexObj[unit] = NULL;
    }
 
    /* The actualy binding occurs in the Tex[01]UpdateState function */
@@ -1569,7 +1576,7 @@ static void r128DDDeleteTexture( GLcontext *ctx,
 	 FLUSH_BATCH( r128ctx );
 
 	 r128ctx->CurrentTexObj[t->bound-1] = 0;
-	 r128ctx->new_state|= R128_NEW_TEXTURE;
+	 r128ctx->new_state |= R128_NEW_TEXTURE;
       }
 
       r128DestroyTexObj( r128ctx, t );

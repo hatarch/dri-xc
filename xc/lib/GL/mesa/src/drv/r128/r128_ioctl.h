@@ -87,6 +87,18 @@ extern void r128FireEltsLocked( r128ContextPtr r128ctx,
 extern void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer );
 
 
+/* 64-bit align the next element address, and then make room for the
+ * next indexed prim packet header.
+ */
+#define ALIGN_NEXT_ELT( r128ctx )					\
+do {									\
+   r128ctx->next_elt = (GLushort *)					\
+      (((GLuint)r128ctx->next_elt + 7) & ~0x7);				\
+   r128ctx->next_elt = (GLushort *)					\
+      ((GLubyte *)r128ctx->next_elt + R128_INDEX_PRIM_OFFSET);		\
+} while (0)
+
+
 /* Make this available as both a regular and an inline function.
  */
 extern CARD32 *r128AllocVertices( r128ContextPtr r128ctx, int count );
@@ -94,7 +106,7 @@ extern CARD32 *r128AllocVertices( r128ContextPtr r128ctx, int count );
 static __inline CARD32 *r128AllocVerticesInline( r128ContextPtr r128ctx,
 						 int count )
 {
-    int bytes = count * r128ctx->vertsize * 4;
+    int bytes = count * r128ctx->vertsize * sizeof(CARD32);
     CARD32 *head;
 
     if ( !r128ctx->vert_buf ) {

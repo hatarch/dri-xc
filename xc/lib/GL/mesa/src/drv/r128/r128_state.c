@@ -344,6 +344,7 @@ static void r128DDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 
 static void r128UpdateClipping( GLcontext *ctx )
 {
+#if 0
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
    /* FIXME: This is broken...
@@ -367,6 +368,7 @@ static void r128UpdateClipping( GLcontext *ctx )
 
       r128ctx->dirty |= R128_UPLOAD_CONTEXT;
    }
+#endif
 }
 
 static void r128DDScissor( GLcontext *ctx,
@@ -587,12 +589,6 @@ static void r128DDColor( GLcontext *ctx,
 				   r, g, b, a );
 }
 
-#if 0
-static void r128DDDither( GLcontext *ctx, GLboolean enable )
-{
-}
-#endif
-
 static void r128DDLogicOpCode( GLcontext *ctx, GLenum opcode )
 {
    if ( ctx->Color.ColorLogicOpEnabled ) {
@@ -722,6 +718,12 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
+   if ( 0 ) {
+      fprintf( stderr, "%s( %s = %s )\n",
+	       __FUNCTION__, gl_lookup_enum_by_nr( cap ),
+	       state ? "GL_TRUE" : "GL_FALSE" );
+   }
+
    switch ( cap ) {
    case GL_ALPHA_TEST:
    case GL_BLEND:
@@ -837,15 +839,17 @@ void r128EmitHwStateLocked( r128ContextPtr r128ctx )
    r128TexObjPtr t0 = r128ctx->CurrentTexObj[0];
    r128TexObjPtr t1 = r128ctx->CurrentTexObj[1];
 
-   if ( 0 ) {
+   if ( R128_DEBUG & DEBUG_VERBOSE_MSG ) {
       r128DDPrintDirty( "r128EmitHwStateLocked", r128ctx->dirty );
    }
 
-   if ( (r128ctx->dirty & R128_UPLOAD_TEX0IMAGES) && t0 ) {
-      r128UploadTexImages( r128ctx, t0 );
+   if ( r128ctx->dirty & R128_UPLOAD_TEX0IMAGES ) {
+      if ( t0 ) r128UploadTexImages( r128ctx, t0 );
+      r128ctx->dirty &= ~R128_UPLOAD_TEX0IMAGES;
    }
-   if ( (r128ctx->dirty & R128_UPLOAD_TEX1IMAGES) && t1 ) {
-      r128UploadTexImages( r128ctx, t1 );
+   if ( r128ctx->dirty & R128_UPLOAD_TEX1IMAGES ) {
+      if ( t1 ) r128UploadTexImages( r128ctx, t1 );
+      r128ctx->dirty &= ~R128_UPLOAD_TEX1IMAGES;
    }
 
    if ( r128ctx->dirty & (R128_UPLOAD_CONTEXT |
@@ -904,7 +908,7 @@ void r128DDUpdateHWState( GLcontext *ctx )
 
       r128ctx->new_state = 0;
 
-      if ( 0 )
+      if ( R128_DEBUG & DEBUG_VERBOSE_MSG )
 	 r128DDPrintState( "r128UpdateHwState", new_state );
 
       /* Update the various parts of the context's state.
@@ -985,7 +989,7 @@ static void r128DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 		      NEW_TEXTURE_MATRIX |	\
 		      NEW_USER_CLIP |		\
 		      NEW_CLIENT_STATE |	\
-		      NEW_TEXTURE_ENABLE))
+		      /*NEW_TEXTURE_ENABLE*/ 0))
 
 void r128DDUpdateState( GLcontext *ctx )
 {
@@ -998,7 +1002,7 @@ void r128DDUpdateState( GLcontext *ctx )
       r128DDUpdateHWState( ctx );
    }
 
-   if ( 1 /*ctx->NewState & INTERESTED*/ ) {
+   if ( ctx->NewState & INTERESTED ) {
       r128DDChooseRenderState( ctx );
       r128DDChooseRasterSetupFunc( ctx );
    }
@@ -1139,7 +1143,7 @@ void r128DDInitState( r128ContextPtr r128ctx )
 				      R128_BACKFACE_SOLID |
 				      R128_FRONTFACE_SOLID |
 				      R128_FPU_COLOR_GOURAUD |
-				      R128_FPU_SUB_PIX_4BITS |
+				      R128_FPU_SUB_PIX_2BITS |
 				      R128_FPU_MODE_3D |
 				      R128_TRAP_BITS_DISABLE |
 				      R128_XFACTOR_2 |
@@ -1154,7 +1158,7 @@ void r128DDInitState( r128ContextPtr r128ctx )
 				R128_STARTING_VERTEX_1 |
 				R128_ENDING_VERTEX_3 |
 				R128_SU_POLY_LINE_NOT_LAST |
-				R128_SUB_PIX_4BITS);
+				R128_SUB_PIX_2BITS);
 
    r128ctx->setup.tex_size_pitch_c = 0x00000000;
    r128ctx->setup.constant_color_c = 0x00ffffff;
@@ -1177,7 +1181,7 @@ void r128DDInitState( r128ContextPtr r128ctx )
 				   R128_ALPHA_TEST_ALWAYS |
 				   R128_COMPOSITE_SHADOW_CMP_EQUAL |
 				   R128_TEX_MAP_ALPHA_IN_TEXTURE |
-				   R128_TEX_CACHE_LINE_SIZE_8QW);
+				   R128_TEX_CACHE_LINE_SIZE_4QW);
 
    r128ctx->new_state = R128_NEW_ALL;
 }
@@ -1197,11 +1201,7 @@ void r128DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= r128DDColorMask;
    ctx->Driver.LogicOp			= NULL;
-#if 0
-   ctx->Driver.Dither			= r128DDDither;
-#else
    ctx->Driver.Dither			= NULL;
-#endif
 
    ctx->Driver.NearFar			= NULL;
 

@@ -102,6 +102,10 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
    int fd = r128ctx->driScreen->fd;
    int i;
 
+   if ( 0 )
+	fprintf( stderr, "%s: buf=%d count=%d\n",
+		 __FUNCTION__, buffer ? buffer->idx : -1, count );
+
    r128ctx->num_verts = 0;
    r128ctx->vert_buf = NULL;
 
@@ -178,8 +182,9 @@ void r128FireEltsLocked( r128ContextPtr r128ctx,
    int fd = r128ctx->driScreen->fd;
    int i;
 
-   fprintf( stderr, "%s: start=%d end=%d discard=%d\n",
-	    __FUNCTION__, start, end, discard );
+   if ( 0 )
+	fprintf( stderr, "%s: start=%d end=%d discard=%d\n",
+		 __FUNCTION__, start, end, discard );
 
    if ( !buffer ) {
       return;
@@ -229,6 +234,10 @@ void r128FireEltsLocked( r128ContextPtr r128ctx,
       }
    }
 
+   if ( R128_DEBUG & DEBUG_ALWAYS_SYNC ) {
+      drmR128WaitForIdleCCE( r128ctx->driFd );
+   }
+
    r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
 }
 
@@ -241,6 +250,8 @@ void r128FlushEltsLocked( r128ContextPtr r128ctx )
 			  ((GLuint)r128ctx->next_elt -
 			   (GLuint)r128ctx->elt_buf->address),
 			  0 );
+
+      ALIGN_NEXT_ELT( r128ctx );
       r128ctx->first_elt = r128ctx->next_elt;
    }
 }
@@ -249,9 +260,13 @@ void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer )
 {
    int fd = r128ctx->driScreen->fd;
 
-   if ( !buffer )
-      return;
+   if ( 0 )
+	fprintf( stderr, "%s: buffer=%p\n",
+		 __FUNCTION__, buffer );
 
+   if ( !buffer ) {
+      return;
+   }
    drmR128FlushVertexBuffer( fd, R128_TRIANGLES, buffer->idx, 0, 1 );
 }
 
@@ -379,11 +394,22 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
    GLint ret;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "\n%s( %p )\n\n", __FUNCTION__, r128ctx->glCtx );
+      fprintf( stderr, "\n****************************************************************\n" );
+      fprintf( stderr, "\n%s( %p )\n\n",
+	       __FUNCTION__, r128ctx->glCtx );
+      fflush( stderr );
    }
 
    /* Flush any outstanding vertex buffers */
    FLUSH_BATCH( r128ctx );
+
+   if ( 0 ) {
+      LOCK_HARDWARE( r128ctx );
+      drmR128WaitForIdleCCE( r128ctx->driFd );
+      UNLOCK_HARDWARE( r128ctx );
+
+      __asm__ __volatile__ ( "int $3" );
+   }
 
    LOCK_HARDWARE( r128ctx );
 
@@ -416,6 +442,10 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
       }
    }
 
+   if ( R128_DEBUG & DEBUG_ALWAYS_SYNC ) {
+      drmR128WaitForIdleCCE( r128ctx->driFd );
+   }
+
    UNLOCK_HARDWARE( r128ctx );
 
    r128ctx->new_state |= R128_NEW_CONTEXT;
@@ -427,6 +457,14 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
    /* Log the performance counters if necessary */
    r128PerformanceCounters( r128ctx );
 #endif
+
+   if ( 0 ) {
+      LOCK_HARDWARE( r128ctx );
+      drmR128WaitForIdleCCE( r128ctx->driFd );
+      UNLOCK_HARDWARE( r128ctx );
+
+      __asm__ __volatile__ ( "int $3" );
+   }
 }
 
 

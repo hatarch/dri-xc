@@ -99,6 +99,10 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128ctx->num_verts = 0;
     r128ctx->vert_buf = NULL;
 
+    r128ctx->elt_buf = NULL;
+    r128ctx->retained_buf = NULL;
+    r128ctx->vert_heap = r128ctx->r128Screen->buffers->list->address;
+
     r128ctx->BlitRects = (drmR128BlitRectPtr)
        MALLOC( R128_MAX_BLIT_BUFFERS * sizeof(drmR128BlitRectRec) );
     r128ctx->BlitBuffers = (drmBufPtr *)

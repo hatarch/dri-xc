@@ -111,18 +111,6 @@ do {									\
 #include "render_tmp.h"
 
 
-#define R128_CCE_VC_CNTL_PRIM_TYPE_NONE          0x00000000
-#define R128_CCE_VC_CNTL_PRIM_TYPE_POINT         0x00000001
-#define R128_CCE_VC_CNTL_PRIM_TYPE_LINE          0x00000002
-#define R128_CCE_VC_CNTL_PRIM_TYPE_POLY_LINE     0x00000003
-
-#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST      0x00000004
-#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_FAN       0x00000005
-#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_STRIP     0x00000006
-#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_TYPE2     0x00000007
-
-
-
 
 #define NEGATIVE(f)          (f < 0)
 #define DIFFERENT_SIGNS(a,b) ((a*b) < 0)
@@ -375,6 +363,7 @@ do {									 \
 #include "render_tmp.h"
 
 
+
 /* Pack rgba and/or texture into the remaining half of a 32 byte vertex.
  */
 #define CLIP_UBYTE_COLOR	4
@@ -508,7 +497,6 @@ void r128DDFastPath( struct vertex_buffer *VB )
 
    gl_prepare_arrays_cva( VB );   /* still need this */
 
-#if 0
    if ( ( gl_reduce_prim[prim] == GL_TRIANGLES ) &&
 	( VB->Count < (R128_BUFFER_SIZE / (10 * sizeof(GLuint))) ) &&
 	( ctx->ModelProjectMatrix.flags & (MAT_FLAG_GENERAL|
@@ -517,7 +505,6 @@ void r128DDFastPath( struct vertex_buffer *VB )
       r128DDEltPath( VB );
       return;
    }
-#endif
 
    /* Reserve enough space for the pathological case */
    if ( VB->EltPtr->count * 12 > R128_DRIVER_DATA(VB)->size ) {

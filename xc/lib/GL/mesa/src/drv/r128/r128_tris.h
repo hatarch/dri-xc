@@ -59,7 +59,6 @@ static __inline void r128_draw_triangle( r128ContextPtr r128ctx,
 {
    int vertsize = r128ctx->vertsize;
    CARD32 *vb = r128AllocVerticesInline( r128ctx, 3 );
-   int j;
 
 #if defined (USE_X86_ASM)
    /* GTH: We can safely assume the vertex stride is some number of
@@ -68,18 +67,20 @@ static __inline void r128_draw_triangle( r128ContextPtr r128ctx,
     * to manually take care of incrementing it.
     */
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v0)
-			 : "memory" );
+			 :
+			 : "c" (vertsize), "D" ((long)vb), "S" ((long)v0)
+			 : "memory", "ecx" );
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v1)
-			 : "memory" );
+			 :
+			 : "c" (vertsize), "S" ((long)v1)
+			 : "memory", "ecx" );
    __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)v2)
-			 : "memory" );
+			 :
+			 : "c" (vertsize), "S" ((long)v2)
+			 : "memory", "ecx" );
 #else
+   int j;
+
    for ( j = 0 ; j < vertsize ; j++ )
       vb[j] = v0->ui[j];
 
