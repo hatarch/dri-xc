@@ -80,6 +80,7 @@ typedef struct mga_screen_private_s {
    drmRegion status;
    drmRegion primary;
    drmRegion buffers;
+   unsigned int sarea_priv_offset;
 } mgaScreenPrivate;
 
 

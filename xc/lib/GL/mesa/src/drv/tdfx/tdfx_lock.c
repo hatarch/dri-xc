@@ -49,7 +49,7 @@ void tdfxGetLock( tdfxContextPtr fxMesa )
     __DRIdrawablePrivate *dPriv = cPriv->driDrawablePriv;
     __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
     TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) (((char *) sPriv->pSAREA) +
-                                               sizeof(XF86DRISAREARec));
+					fxMesa->fxScreen->sarea_priv_offset);
     int stamp = dPriv->lastStamp;
     int one_rect = (fxMesa->numClipRects <= 1);
 

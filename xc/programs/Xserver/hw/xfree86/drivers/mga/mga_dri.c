@@ -927,10 +927,10 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
    {
       int major, minor, patch;
       DRIQueryVersion( &major, &minor, &patch );
-      if ( major != 3 || minor != 0 || patch < 0 ) {
+      if ( major != 4 || minor < 0) {
          xf86DrvMsg( pScreen->myNum, X_ERROR,
 		     "[drm] MGADRIScreenInit failed "
-		     "(DRI version = %d.%d.%d, expected 3.0.x).  "
+		     "(DRI version = %d.%d.%d, expected 4.0.x).  "
 		     "Disabling DRI.\n",
 		     major, minor, patch );
          return FALSE;
@@ -972,6 +972,9 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
    pDRIInfo->wrap.WakeupHandler = MGAWakeupHandler;
    pDRIInfo->wrap.ValidateTree = NULL;
    pDRIInfo->wrap.PostValidateTree = NULL;
+
+   pDRIInfo->createDummyCtx = TRUE;
+   pDRIInfo->createDummyCtxPriv = FALSE;
 
    if ( SAREA_MAX_DRAWABLES < MGA_MAX_DRAWABLES ) {
       pDRIInfo->maxDrawableTableEntry = SAREA_MAX_DRAWABLES;
@@ -1062,8 +1065,7 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
       drmVersionPtr version = drmGetVersion(pMga->drmFD);
       if ( version ) {
          if ( version->version_major != 3 ||
-	      version->version_minor != 0 ||
-	      version->version_patchlevel < 0 ) {
+	      version->version_minor < 0) {
             /* incompatible drm version */
             xf86DrvMsg( pScreen->myNum, X_ERROR,
 			"[drm] MGADRIScreenInit failed "
@@ -1193,7 +1195,7 @@ Bool MGADRIFinishScreenInit( ScreenPtr pScreen )
    pMGADRI->primary.size	= pMGADRIServer->primary.size;
    pMGADRI->buffers.handle	= pMGADRIServer->buffers.handle;
    pMGADRI->buffers.size	= pMGADRIServer->buffers.size;
-
+   pMGADRI->sarea_priv_offset = sizeof(XF86DRISAREARec);
    return TRUE;
 }
 
