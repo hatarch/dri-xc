@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sunffb/ffb_dri.c,v 1.6 2001/03/21 17:02:25 dawes Exp $
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sunffb/ffb_dri.c,v 1.8 2001/04/18 14:52:42 dawes Exp $
  * Acceleration for the Creator and Creator3D framebuffer - DRI/DRM support.
  *
  * Copyright (C) 2000 David S. Miller (davem@redhat.com)
@@ -214,20 +214,20 @@ FFBDRIScreenInit(ScreenPtr pScreen)
                  	"FFBDRIScreenInit failed (libdri.a too old)\n");
 		return FALSE;
         }
-     
+
         /* Check the DRI version */
         {
-      	    int major, minor, patch;
-            DRIQueryVersion(&major, &minor, &patch);
-	    if (major != 3 || minor != 1 || patch < 0) {
-                xf86DrvMsg(pScreen->myNum, X_ERROR,
-                           "[dri] FFBDRIScreenInit failed because of a version mismatch.\n"
-                           "[dri] libDRI version is %d.%d.%d but version 3.1.x is needed.\n"
-                           "[dri] Disabling DRI.\n",
-                           major, minor, patch);
-                return FALSE;
-            }
-        }
+      		int major, minor, patch;
+		DRIQueryVersion(&major, &minor, &patch);
+		if (major != 4 || minor < 0) {
+		xf86DrvMsg(pScreen->myNum, X_ERROR,
+                    "[dri] FFBDRIScreenInit failed because of a version mismatch.\n"
+		    "[dri] libDRI version is %d.%d.%d but version, 4.0.x is needed.\n"
+		    "[dri]  Disabling DRI.\n",
+                    major, minor, patch);
+		return FALSE;
+		}
+	}
 
 	pDRIInfo = DRICreateInfoRec();
 	if (pDRIInfo == NULL)
