@@ -561,7 +561,6 @@ static void tdfx_render_vb_points( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -590,7 +589,6 @@ static void tdfx_render_vb_line_strip( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -620,7 +618,6 @@ static void tdfx_render_vb_line_loop( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -660,7 +657,6 @@ static void tdfx_render_vb_lines( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -690,7 +686,6 @@ static void tdfx_render_vb_triangles( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -706,7 +701,6 @@ static void tdfx_render_vb_tri_strip( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -731,7 +725,6 @@ static void tdfx_render_vb_tri_fan( GLcontext *ctx,
 				    GLuint count,
 				    GLuint flags )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -746,7 +739,6 @@ static void tdfx_render_vb_quads( GLcontext *ctx,
 				       GLuint count,
 				       GLuint flags )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts;
@@ -766,7 +758,6 @@ static void tdfx_render_vb_quad_strip( GLcontext *ctx,
 				       GLuint count,
 				       GLuint flags )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -783,7 +774,6 @@ static void tdfx_render_vb_poly( GLcontext *ctx,
 				 GLuint count,
 				 GLuint flags )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -1142,7 +1132,7 @@ static void tdfxRasterPrimitive( GLcontext *ctx, GLenum prim )
  * Used only for the default render stage which always decomposes
  * primitives to trianges/lines/points.  For the accelerated stage,
  * which renders strips as strips, the equivalent calculations are
- * performed in tdfxrender.c.
+ * performed in tdfx_render.c.
  */
 static void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim )
 {
@@ -1171,6 +1161,25 @@ static void tdfxRenderFinish( GLcontext *ctx )
 
 
 
+/*
+ * These functions are used when we're software rendering.  Basically
+ * just lock/unlock the hardware (for span reading/writing) and call
+ * the swsetup Start/Finish functions.
+ */
+static void tdfxFallbackRenderStart( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   LOCK_HARDWARE(fxMesa);
+   _swsetup_RenderStart(ctx);
+}
+
+static void tdfxFallbackRenderFinish( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   UNLOCK_HARDWARE(fxMesa);
+   _swsetup_RenderFinish(ctx);
+}
+
 
 /**********************************************************************/
 /*               Manage total rasterization fallbacks                 */
@@ -1193,8 +1202,12 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
 	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+         /*
 	 tnl->Driver.RenderStart = _swsetup_RenderStart;
 	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
+         */
+	 tnl->Driver.RenderStart = tdfxFallbackRenderStart;
+	 tnl->Driver.RenderFinish = tdfxFallbackRenderFinish;
 	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
 	 tnl->Driver.RenderInterp = _swsetup_RenderInterp;
 	 tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
