@@ -2940,8 +2940,6 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	if (info->DRIReinit)
 	    xf86DrvMsg(scrnIndex, X_CONFIG, "Will re-initialize the DRI on VT "
 					    "switches\n");
-
-	info->numClientContexts = 0;
     }
 #endif
 
@@ -4457,11 +4455,6 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr   pScrn = xf86Screens[scrnIndex];
     RADEONInfoPtr info  = RADEONPTR(pScrn);
-#ifdef XF86DRI
-#ifdef RADEON_DRI_REINIT
-    Bool directRenderingWasEnabled = info->directRenderingEnabled;
-#endif
-#endif
 
     RADEONTRACE(("RADEONEnterVT\n"));
 
@@ -4485,6 +4478,7 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 	    && RADEONDRIFinishScreenInit(pScrn->pScreen))
 	{
 	    info->directRenderingEnabled = TRUE;
+	    DRILock(pScrn->pScreen, 0);
 	} else {
 	    xf86DrvMsg(pScrn->scrnIndex, X_WARNING, 
 		       "Direct rendering disabled after VT switch.\n");
@@ -4501,11 +4495,7 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 	xf86EnablePciBusMaster(info->PciInfo, TRUE);
 
 	RADEONCP_START(pScrn, info);
-
-#ifdef RADEON_DRI_REINIT
-	if (directRenderingWasEnabled)
-#endif
-	    DRIUnlock(pScrn->pScreen);
+	DRIUnlock(pScrn->pScreen);
     }
 #endif
 
@@ -4522,19 +4512,25 @@ void RADEONLeaveVT(int scrnIndex, int flags)
     RADEONSavePtr save  = &info->ModeReg;
 
     RADEONTRACE(("RADEONLeaveVT\n"));
+
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
 	DRILock(pScrn->pScreen, 0);
+
 #ifdef RADEON_DRI_REINIT
-	if (!info->DRIReinit || info->numClientContexts) {
+	if (info->DRIReinit) {
+	    int auth, pid, uid;
+	    unsigned long magic, ioctls;
+
+	    if (drmGetClient(info->drmFD, 1, &auth, &pid, &uid, &magic, &ioctls)) {
+		RADEONDRICloseScreen(pScrn->pScreen);
+		info->directRenderingEnabled = FALSE;
+	    }
+	}
+
+	if (info->directRenderingEnabled)
 #endif
 	    RADEONCP_STOP(pScrn, info);
-#ifdef RADEON_DRI_REINIT
-	} else {
-	    RADEONDRICloseScreen(pScrn->pScreen);
-	    info->directRenderingEnabled = FALSE;
-	}
-#endif
     }
 #endif
 

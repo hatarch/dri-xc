@@ -274,10 +274,6 @@ static Bool RADEONCreateContext(ScreenPtr pScreen, VisualPtr visual,
 				drmContext hwContext, void *pVisualConfigPriv,
 				DRIContextType contextStore)
 {
-#ifdef RADEON_DRI_REINIT
-    RADEONPTR(xf86Screens[pScreen->myNum])->numClientContexts++;
-#endif
-
     return TRUE;
 }
 
@@ -285,9 +281,6 @@ static Bool RADEONCreateContext(ScreenPtr pScreen, VisualPtr visual,
 static void RADEONDestroyContext(ScreenPtr pScreen, drmContext hwContext,
 				 DRIContextType contextStore)
 {
-#ifdef RADEON_DRI_REINIT
-    RADEONPTR(xf86Screens[pScreen->myNum])->numClientContexts--;
-#endif
 }
 
 /* Called when the X server is woken up to allow the last client's
