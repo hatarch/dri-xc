@@ -82,6 +82,12 @@ static void mach64SetTexImages( mach64ContextPtr mmesa,
    case MESA_FORMAT_CI8:
       t->textureFormat = MACH64_DATATYPE_CI8;
       break;
+   case MESA_FORMAT_YCBCR:
+      t->textureFormat = MACH64_DATATYPE_YVYU422;
+      break;
+   case MESA_FORMAT_YCBCR_REV:
+      t->textureFormat = MACH64_DATATYPE_VYUY422;
+      break;
    default:
       _mesa_problem(mmesa->glCtx, "Bad texture format in %s", __FUNCTION__);
    };
