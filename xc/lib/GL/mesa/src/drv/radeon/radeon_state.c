@@ -54,10 +54,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 static void radeonUpdateAlphaMode( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 a = rmesa->setup.pp_misc;
-   CARD32 p = rmesa->setup.pp_cntl;
-   CARD32 b = rmesa->setup.rb3d_blendcntl;
-   CARD32 c = rmesa->setup.rb3d_cntl;
+   GLuint a = rmesa->setup.pp_misc;
+   GLuint p = rmesa->setup.pp_cntl;
+   GLuint b = rmesa->setup.rb3d_blendcntl;
+   GLuint c = rmesa->setup.rb3d_cntl;
 
    if ( ctx->Color.AlphaEnabled ) {
       GLubyte ref = ctx->Color.AlphaRef;
@@ -227,8 +227,8 @@ static void radeonDDBlendFuncSeparate( GLcontext *ctx,
 static void radeonUpdateZMode( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 z = rmesa->setup.rb3d_zstencilcntl;
-   CARD32 c = rmesa->setup.rb3d_cntl;
+   GLuint z = rmesa->setup.rb3d_zstencilcntl;
+   GLuint c = rmesa->setup.rb3d_cntl;
 
    if ( ctx->Depth.Test ) {
       z &= ~RADEON_Z_TEST_MASK;
@@ -319,9 +319,9 @@ static void radeonDDClearDepth( GLcontext *ctx, GLclampd d )
 static void radeonUpdateFogAttrib( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 p = rmesa->setup.pp_cntl;
+   GLuint p = rmesa->setup.pp_cntl;
    GLubyte c[4];
-   CARD32 col;
+   GLuint col;
 
    if ( ctx->FogMode == FOG_FRAGMENT ) {
       p |=  RADEON_FOG_ENABLE;
@@ -407,7 +407,7 @@ static void radeonDDScissor( GLcontext *ctx,
 static void radeonUpdateCull( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 s = rmesa->setup.se_cntl;
+   GLuint s = rmesa->setup.se_cntl;
 
    s &= ~RADEON_FFACE_CULL_DIR_MASK;
 
@@ -507,7 +507,7 @@ static void radeonDDLightModelfv( GLcontext *ctx, GLenum pname,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    if ( pname == GL_LIGHT_MODEL_COLOR_CONTROL ) {
-      CARD32 p = rmesa->setup.pp_cntl;
+      GLuint p = rmesa->setup.pp_cntl;
 
       FLUSH_BATCH( rmesa );
 
@@ -527,7 +527,7 @@ static void radeonDDLightModelfv( GLcontext *ctx, GLenum pname,
 static void radeonDDShadeModel( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 s = rmesa->setup.se_cntl;
+   GLuint s = rmesa->setup.se_cntl;
 
    s &= ~(RADEON_DIFFUSE_SHADE_MASK |
 	  RADEON_ALPHA_SHADE_MASK |
@@ -572,8 +572,8 @@ void radeonUpdateWindow( GLcontext *ctx )
    GLfloat xoffset = (GLfloat)dPriv->x;
    GLfloat yoffset = (GLfloat)dPriv->y + dPriv->h;
    const GLfloat one = 1.0;
-   CARD32 m = rmesa->setup.re_misc;
-   CARD32 sx, sy;
+   GLuint m = rmesa->setup.re_misc;
+   GLuint sx, sy;
 
    rmesa->setup.se_vport_xscale  = *(GLuint *)&one;
    rmesa->setup.se_vport_xoffset = *(GLuint *)&xoffset;
@@ -775,7 +775,7 @@ static void radeonDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_DITHER:
       do {
-	 CARD32 r = rmesa->setup.rb3d_cntl;
+	 GLuint r = rmesa->setup.rb3d_cntl;
 	 FLUSH_BATCH( rmesa );
 
 	 if ( ctx->Color.DitherFlag ) {
@@ -1025,7 +1025,7 @@ void radeonDDUpdateHWState( GLcontext *ctx )
 static void radeonDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 s = rmesa->setup.se_cntl;
+   GLuint s = rmesa->setup.se_cntl;
 
    s |= RADEON_FFACE_SOLID | RADEON_BFACE_SOLID;
 
@@ -1117,11 +1117,13 @@ void radeonDDInitState( radeonContextPtr rmesa )
    switch ( rmesa->glCtx->Visual->DepthBits ) {
    case 16:
       rmesa->ClearDepth = 0x0000ffff;
+      rmesa->DepthMask= 0xffffffff;
       depth_fmt = RADEON_DEPTH_FORMAT_16BIT_INT_Z;
       rmesa->depth_scale = 1.0 / (GLfloat)0xffff;
       break;
    case 24:
       rmesa->ClearDepth = 0x00ffffff;
+      rmesa->DepthMask= 0x00ffffff;
       depth_fmt = RADEON_DEPTH_FORMAT_24BIT_INT_Z;
       rmesa->depth_scale = 1.0 / (GLfloat)0xffffff;
       break;

@@ -154,8 +154,11 @@ int drmRadeonStopCP( int fd )
 
    ret = ioctl( fd, DRM_IOCTL_RADEON_CP_STOP, &stop );
 
-   if ( ret && errno != EBUSY )
+   if ( ret == 0 ) {
+      return 0;
+   } else if ( errno != EBUSY ) {
       return -errno;
+   }
 
    stop.flush = 0;
 
@@ -163,8 +166,11 @@ int drmRadeonStopCP( int fd )
       ret = ioctl( fd, DRM_IOCTL_RADEON_CP_STOP, &stop );
    } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
 
-   if ( ret && errno != EBUSY )
+   if ( ret == 0 ) {
+      return 0;
+   } else if ( errno != EBUSY ) {
       return -errno;
+   }
 
    stop.idle = 0;
 
@@ -236,18 +242,16 @@ int drmRadeonSwapBuffers( int fd )
 
 int drmRadeonClear( int fd, unsigned int flags,
 		    int x, int y, int w, int h,
-		    unsigned int clear_color,
-		    unsigned int clear_depth )
+		    unsigned int clear_color, unsigned int clear_depth,
+		    unsigned int color_mask, unsigned int depth_mask )
 {
    drm_radeon_clear_t clear;
 
    clear.flags = flags;
-   clear.x = x;
-   clear.y = y;
-   clear.w = w;
-   clear.h = h;
    clear.clear_color = clear_color;
    clear.clear_depth = clear_depth;
+   clear.color_mask = color_mask;
+   clear.depth_mask = depth_mask;
 
    /* We can remove this when we do real depth clears, instead of
     * rendering a rectangle into the depth buffer.  This prevents
