@@ -30,6 +30,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *
+ *   Michel Daenzer <daenzerm@student.ethz.ch>
+ *	Abstraction for big endian machines
+ *
  */
 
 #ifndef _R128_VB_H_
@@ -37,9 +40,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <Xarch.h>
+#include "r128_arch.h"
 
-#if X_BYTE_ORDER == X_BIG_ENDIAN
+#if R128_BYTE_ORDER == R128_BIG_ENDIAN
 typedef struct {
     GLubyte a;
     GLubyte r;
@@ -53,7 +56,7 @@ typedef struct {
     GLubyte r;
     GLubyte a;
 } r128Color;
-#endif	/* X_BYTE_ORDER */
+#endif	/* R128_BYTE_ORDER */
 
 /* Single texture vertex, single x86 cache line.
  *
