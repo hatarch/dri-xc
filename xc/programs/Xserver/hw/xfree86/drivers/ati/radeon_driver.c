@@ -2415,7 +2415,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
     unsigned char r, g, b;
 
 #ifdef XF86DRI
-    if (info->directRenderingEnabled) DRILock(pScrn->pScreen, 0);
+    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
 #endif
 
     if (info->accelOn) info->accel->Sync(pScrn);
@@ -2482,7 +2482,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
     }
 
 #ifdef XF86DRI
-    if (info->directRenderingEnabled) DRIUnlock(pScrn->pScreen);
+    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
 #endif
 }
 
@@ -4513,7 +4513,7 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
     RADEONInfoPtr info        = RADEONPTR(pScrn);
 
 #ifdef XF86DRI
-    if (info->directRenderingEnabled) DRILock(pScrn->pScreen, 0);
+    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
 #endif
 
     if (info->accelOn) info->accel->Sync(pScrn);
@@ -4543,7 +4543,7 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
     }
 
 #ifdef XF86DRI
-    if (info->directRenderingEnabled) DRIUnlock(pScrn->pScreen);
+    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
 #endif
 }
 
