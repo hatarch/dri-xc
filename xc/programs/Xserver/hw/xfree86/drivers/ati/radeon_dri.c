@@ -1414,7 +1414,7 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
     /* Set Per Context Private Sarea Size */
     pRADEONDRI->private_sarea_size = info->private_sarea_size;
 
-    pRADEONDRI->sarea_ofs          = sizeof(XF86DRISAREARec);
+    pRADEONDRI->sarea_priv_ofs          = sizeof(XF86DRISAREARec);
 
     return TRUE;
 }

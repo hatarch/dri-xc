@@ -120,7 +120,7 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    tdfxScreenPrivate *fxScreen = (tdfxScreenPrivate *) sPriv->private;
    TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) ((char *) sPriv->pSAREA +
-					      fxScreen->sarea_ofs);
+					      fxScreen->sarea_priv_ofs);
 
 
    fxMesa = (tdfxContextPtr) Xmalloc( sizeof(tdfxContextRec) );

@@ -67,7 +67,7 @@ typedef struct {
    int textureSize;
 
    __DRIscreenPrivate *driScrnPriv;
-   unsigned int sarea_ofs;
+   unsigned int sarea_priv_ofs;
 } tdfxScreenPrivate;
 
 

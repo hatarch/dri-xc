@@ -105,7 +105,7 @@ r128ScreenPtr r128CreateScreen( __DRIscreenPrivate *sPriv )
     * not we are using a PCI card.
     */
    r128Screen->IsPCI = r128DRIPriv->IsPCI;
-   r128Screen->sarea_ofs = r128DRIPriv->sarea_ofs;
+   r128Screen->sarea_priv_ofs = r128DRIPriv->sarea_priv_ofs;
 
    r128Screen->mmio.handle = r128DRIPriv->registerHandle;
    r128Screen->mmio.size   = r128DRIPriv->registerSize;

@@ -492,7 +492,7 @@ TDFXDRIFinishScreenInit(ScreenPtr pScreen)
   pTDFXDRI->fbOffset=pTDFX->fbOffset;
   pTDFXDRI->backOffset=pTDFX->backOffset;
   pTDFXDRI->depthOffset=pTDFX->depthOffset;
-  pTDFXDRI->sarea_ofs = sizeof(XF86DRISAREARec);
+  pTDFXDRI->sarea_priv_ofs = sizeof(XF86DRISAREARec);
   return DRIFinishScreenInit(pScreen);
 }
 
