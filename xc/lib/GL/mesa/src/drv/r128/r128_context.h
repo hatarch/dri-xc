@@ -245,6 +245,18 @@ extern r128ContextPtr r128MakeCurrent( r128ContextPtr oldCtx,
 				       r128ContextPtr newCtx,
 				       __DRIdrawablePrivate *dPriv );
 
+/* ================================================================
+ * Byte ordering
+ */
+#include <endian.h>
+
+#if __BYTE_ORDER == __LITTLE_ENDIAN
+#define R128_LE32( x )		(x)
+#else
+#include <byteswap.h>
+#define R128_LE32( x )		bswap_32( x )
+#endif
+
 
 /* ================================================================
  * Debugging:

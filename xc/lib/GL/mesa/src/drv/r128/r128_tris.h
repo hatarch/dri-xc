@@ -80,15 +80,15 @@ static __inline void r128_draw_triangle( r128ContextPtr rmesa,
 			 : "memory" );
 #else
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = v0->ui[j];
+      vb[j] = R128_LE32( v0->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = v1->ui[j];
+      vb[j] = R128_LE32( v1->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = v2->ui[j];
+      vb[j] = R128_LE32( v2->ui[j] );
 #endif
 }
 

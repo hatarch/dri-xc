@@ -52,7 +52,7 @@ SUBDIRS += sis
 SUBDIRS += tdfx
 #endif
 
-#elif defined(AlphaArchitecture)
+#elif defined(AlphaArchitecture) || defined(PpcArchitecture)
 
 SUBDIRS += common
 SUBDIRS += gamma
