@@ -43,6 +43,7 @@
 #include "tdfx_render.h"
 #include "tdfx_pipeline.h"
 #include "tdfx_span.h"
+#include "tdfx_tex.h"
 #include "tdfx_texman.h"
 #include "extensions.h"
 
@@ -81,9 +82,11 @@ static void tdfxDDInitExtensions( GLcontext *ctx )
    }
 
    if ( TDFX_IS_NAPALM( fxMesa ) ) {
-      gl_extensions_enable( ctx, "GL_ARB_texture_compression" );
       gl_extensions_enable( ctx, "GL_EXT_texture_env_combine" );
+#if 0
+      gl_extensions_enable( ctx, "GL_ARB_texture_compression" );
       gl_extensions_enable( ctx, "GL_3DFX_texture_compression_FXT1" );
+#endif
    }
 
    if (fxMesa->haveHwStencil) {
@@ -218,6 +221,7 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    tdfxDDInitStateFuncs( ctx );
    tdfxDDInitRenderFuncs( ctx );
    tdfxDDInitSpanFuncs( ctx );
+   tdfxDDInitTextureFuncs( ctx );
 
    ctx->Driver.TriangleCaps = (DD_TRI_CULL |
 			       DD_TRI_LIGHT_TWOSIDE |

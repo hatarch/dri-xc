@@ -79,7 +79,7 @@ _mesa_unconvert_teximage3d( GLint mesaFormat,
 			    const GLvoid *srcImage, GLvoid *dstImage );
 
 /* Nearest filtering only (for broken hardware that can't support
- * all aspect ratios).
+ * all aspect ratios).  FIXME: Make this a subimage update as well...
  */
 extern void
 _mesa_rescale_teximage2d( const struct gl_texture_format *texFormat,

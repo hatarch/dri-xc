@@ -300,26 +300,30 @@ typedef struct {
 typedef struct mem_range {
    struct mem_range *next;
    FxU32 startAddr, endAddr;
-}
-tdfxMemRange;
-
+} tdfxMemRange;
 
 typedef struct {
-   GLsizei		width, height;	/* image size */
-   GLint		wScale, hScale; /* Broken hardware... */
-   GLint		texelSize;	/* How many bytes to a texel */
-   GrTextureFormat_t	glideFormat;	/* Glide image format */
-   void			*data;		/* Glide-formated texture image */
-   FxU32		dataSize;	/* image size in bytes */
-}
-tdfxMipMapLevel;
+   GLsizei width, height;
+   GLvoid *data;
+} tdfxTexRawData;
+
+typedef struct {
+   tdfxTexRawData original;		/* Mesa-formatted texture image */
+   tdfxTexRawData rescaled;		/* Only needed if aspect ratio > 8:1 */
+   tdfxTexRawData compressed;		/* Compressed version if required */
+
+   GLvoid *data;			/* Final version of texture image */
+   FxU32 dataSize;			/* image size in bytes */
+
+   GrTextureFormat_t glideFormat;	/* Glide image format */
+   GLint wScale, hScale;		/* Broken hardware... */
+} tdfxTexImage, *tdfxTexImagePtr;
 
 
 #define TDFX_NUM_TMU		2
 
 
-typedef struct tdfxTexInfo_t
-{
+typedef struct {
    GLboolean isInTM;
    GLboolean reloadImages;  /* if true, resend images to Glide */
    GLuint lastTimeUsed;
@@ -327,7 +331,7 @@ typedef struct tdfxTexInfo_t
 
    GrTexInfo info;
    GrAspectRatio_t aspectRatio;
-   tdfxMipMapLevel mipmapLevel[MAX_TEXTURE_LEVELS];
+   tdfxTexImage image[MAX_TEXTURE_LEVELS];
    tdfxMemRange *tm[TDFX_NUM_TMU];
 
    GLint minLevel, maxLevel;
@@ -341,11 +345,9 @@ typedef struct tdfxTexInfo_t
    GLfloat sScale, tScale;  /* texcoord scale factor */
 
    GuTexPalette palette;
-}
-tdfxTexInfo;
+} tdfxTexObj, *tdfxTexObjPtr;
 
-
-#define TDFX_TEXTURE_DATA(mesaObj) ((tdfxTexInfo *)((mesaObj)->DriverData))
+#define TDFX_TEXTURE_DATA(tObj)		((tdfxTexObjPtr)((tObj)->DriverData))
 
 
 
