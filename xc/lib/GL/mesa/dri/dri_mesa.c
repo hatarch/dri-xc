@@ -103,6 +103,83 @@ __driMesaMessage(const char *msg)
 
 /*****************************************************************/
 
+/*
+ * Return pointer to the __GLXvisualConfig specified by dpy, scrn and vid.
+ * Return NULL if not found.
+ */
+static __GLXvisualConfig *
+__driFindGlxConfig(Display *dpy, int scrn, VisualID vid)
+{
+    __GLXdisplayPrivate *priv;
+    __GLXscreenConfigs *glxScrnConfigs;
+    __GLXvisualConfig *glxConfigs;
+    int numConfigs, i;
+
+    priv = __glXInitialize(dpy);
+    assert(priv);
+
+    glxScrnConfigs = priv->screenConfigs;
+    assert(glxScrnConfigs);
+
+    numConfigs = glxScrnConfigs[scrn].numConfigs;
+    glxConfigs = glxScrnConfigs[scrn].configs;
+
+    for (i = 0; i < numConfigs; i++) {
+        if (glxConfigs[i].vid == vid) {
+            return glxConfigs +i;
+        }
+    }
+    return NULL;
+}
+
+
+/* This function comes from programs/Xserver/GL/glx/glxcmds.c
+ */
+static void
+__glXFormatGLModes(__GLcontextModes *modes, const __GLXvisualConfig *config)
+{
+    /*__glXMemset(modes, 0, sizeof(__GLcontextModes));*/
+    memset(modes, 0, sizeof(__GLcontextModes));
+
+    modes->rgbMode = (config->rgba != 0);
+    modes->colorIndexMode = !(modes->rgbMode);
+    modes->doubleBufferMode = (config->doubleBuffer != 0);
+    modes->stereoMode = (config->stereo != 0);
+
+    modes->haveAccumBuffer = ((config->accumRedSize +
+			       config->accumGreenSize +
+			       config->accumBlueSize +
+			       config->accumAlphaSize) > 0);
+    modes->haveDepthBuffer = (config->depthSize > 0);
+    modes->haveStencilBuffer = (config->stencilSize > 0);
+
+    modes->redBits = config->redSize;
+    modes->greenBits = config->greenSize;
+    modes->blueBits = config->blueSize;
+    modes->alphaBits = config->alphaSize;
+    modes->redMask = config->redMask;
+    modes->greenMask = config->greenMask;
+    modes->blueMask = config->blueMask;
+    modes->alphaMask = config->alphaMask;
+    assert( !modes->rgbMode || ((config->bufferSize & 0x7) == 0) );
+    modes->rgbBits = config->bufferSize;
+    modes->indexBits = config->bufferSize;
+
+    modes->accumRedBits = config->accumRedSize;
+    modes->accumGreenBits = config->accumGreenSize;
+    modes->accumBlueBits = config->accumBlueSize;
+    modes->accumAlphaBits = config->accumAlphaSize;
+    modes->depthBits = config->depthSize;
+    modes->stencilBits = config->stencilSize;
+
+    modes->numAuxBuffers = 0;	/* XXX: should be picked up from the visual */
+
+    modes->level = config->level;
+}
+
+
+/*****************************************************************/
+
 /* Maintain a list of drawables */
 
 static Bool __driMesaAddDrawable(void *drawHash, __DRIdrawable *pdraw)
@@ -511,8 +588,8 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     __DRIscreen *pDRIScreen;
     __DRIscreenPrivate *psp;
     __DRIdrawablePrivate *pdp;
-    int i;
-    GLvisual *mesaVis = NULL;
+    __GLXvisualConfig *config;
+    __GLcontextModes modes;
 
     pdp = (__DRIdrawablePrivate *)Xmalloc(sizeof(__DRIdrawablePrivate));
     if (!pdp) {
@@ -550,20 +627,22 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     pdp->driScreenPriv = psp;
     pdp->driContextPriv = &psp->dummyContextPriv;
 
-    for (i = 0; i < psp->numVisuals; i++) {
-	if (vid == psp->visuals[i].vid) {
-	    mesaVis = psp->visuals[i].mesaVisual;
-	    break;
-	}
-    }
+    config = __driFindGlxConfig(dpy, scrn, vid);
+    if (!config)
+        return NULL;
 
+    __glXFormatGLModes(&modes, config);
+    /* NOTE: type alias: __GLcontextModes == GLvisual */
     /* XXX pixmap rendering not implemented yet */
     if (1) {
-       pdp->mesaBuffer = (*psp->MesaAPI.CreateWindowBuffer)(dpy, psp, pdp, mesaVis);
+        pdp->mesaBuffer = (*psp->MesaAPI.CreateWindowBuffer)(dpy, psp,
+                                                             pdp, &modes);
     }
     else {
-       pdp->mesaBuffer = (*psp->MesaAPI.CreatePixmapBuffer)(dpy, psp, pdp, mesaVis);
+        pdp->mesaBuffer = (*psp->MesaAPI.CreatePixmapBuffer)(dpy, psp, pdp,
+                                                             &modes);
     }
+
     if (!pdp->mesaBuffer) {
 	(void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
 	Xfree(pdp);
@@ -621,7 +700,10 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
     __DRIcontextPrivate *pcp;
     __DRIcontextPrivate *pshare = (__DRIcontextPrivate *)shared;
     __DRIscreenPrivate *psp;
-    int i;
+    /* NOTE: type alias: __GLcontextModes == GLvisual */
+    __GLXvisualConfig *config;
+    GLcontext *sharedMesaCtx;
+    __GLcontextModes modes;
 
     if (!(pDRIScreen = __glXFindDRIScreen(dpy, vis->screen))) {
 	/* ERROR!!! */
@@ -663,25 +745,28 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 	return NULL;
     }
 
-    for (i = 0; i < psp->numVisuals; i++) {
-        if (psp->visuals[i].vid == vis->visualid) {
-            GLvisual *mesaVis = psp->visuals[i].mesaVisual;
-            GLcontext *sharedMesaCtx = pshare ? pshare->mesaContext : NULL;
-            pcp->mesaContext = _mesa_create_context(mesaVis,
-                                                 sharedMesaCtx,
-                                                 NULL, /* set below */
-                                                 GL_TRUE);
-            if (pcp->mesaContext) {
-                /* Driver now creates its private context data */
-                if ((*psp->MesaAPI.CreateContext)(dpy, mesaVis, pcp)) {
-                    pcp->mesaContext->DriverCtx = pcp->driverPrivate;
-                }
-                else {
-                    _mesa_destroy_context(pcp->mesaContext);
-                    pcp->mesaContext = NULL;
-                    pcp->driverPrivate = NULL;
-                }
-            }
+    /* Setup a __GLcontextModes struct corresponding to vis->visualid
+     * and create the rendering context.
+     */
+    config = __driFindGlxConfig(dpy, vis->screen, vis->visualid);
+    if (!config)
+        return NULL;
+
+    __glXFormatGLModes(&modes, config);
+    sharedMesaCtx = pshare ? pshare->mesaContext : NULL;
+    pcp->mesaContext = _mesa_create_context(&modes,
+                                            sharedMesaCtx,
+                                            NULL, /* driver_ctx set below */
+                                            GL_TRUE);
+    if (pcp->mesaContext) {
+        /* Driver now creates its private context data */
+        if ((*psp->MesaAPI.CreateContext)(dpy, &modes, pcp)) {
+            pcp->mesaContext->DriverCtx = pcp->driverPrivate;
+        }
+        else {
+            _mesa_destroy_context(pcp->mesaContext);
+            pcp->mesaContext = NULL;
+            pcp->driverPrivate = NULL;
         }
     }
 
@@ -728,9 +813,8 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
 static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 				 int numConfigs, __GLXvisualConfig *config)
 {
-    int directCapable, i, n;
+    int directCapable;
     __DRIscreenPrivate *psp;
-    XVisualInfo visTmpl, *visinfo;
     drmHandle hFB, hSAREA;
     char *BusID, *driverName;
     drmMagic magic;
@@ -849,61 +933,9 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 	return NULL;
     }
 
-    psp->numVisuals = numConfigs;
-    psp->visuals = (__DRIvisualPrivate *)Xmalloc(numConfigs *
-						 sizeof(__DRIvisualPrivate));
-    if (!psp->visuals) {
-	(void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
-	(void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
-	Xfree(psp->pDevPriv);
-	(void)drmClose(psp->fd);
-	Xfree(psp);
-	(void)XF86DRICloseConnection(dpy, scrn);
-	return NULL;
-    }
-
-    visTmpl.screen = scrn;
-    visinfo = XGetVisualInfo(dpy, VisualScreenMask, &visTmpl, &n);
-    if (n != numConfigs) {
-	(void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
-	(void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
-	Xfree(psp->pDevPriv);
-	(void)drmClose(psp->fd);
-	Xfree(psp);
-	(void)XF86DRICloseConnection(dpy, scrn);
-	return NULL;
-    }
-
-    for (i = 0; i < numConfigs; i++, config++) {
-	psp->visuals[i].vid = visinfo[i].visualid;
-        psp->visuals[i].mesaVisual =
-                 (*psp->MesaAPI.CreateVisual) (dpy, psp, &visinfo[i], config);
-
-	if (!psp->visuals[i].mesaVisual) {
-	    /* Free the visuals so far created */
-	    while (--i >= 0) {
-               _mesa_destroy_visual(psp->visuals[i].mesaVisual);
-	    }
-	    Xfree(psp->visuals);
-	    XFree(visinfo);
-	    (void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
-	    (void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
-	    Xfree(psp->pDevPriv);
-	    (void)drmClose(psp->fd);
-	    Xfree(psp);
-	    (void)XF86DRICloseConnection(dpy, scrn);
-	    return NULL;
-	}
-    }
-    XFree(visinfo);
-
     /* Initialize the screen specific GLX driver */
     if (psp->MesaAPI.InitDriver) {
 	if (!(*psp->MesaAPI.InitDriver)(psp)) {
-	    while (--psp->numVisuals >= 0) {
-               _mesa_destroy_visual(psp->visuals[psp->numVisuals].mesaVisual);
-	    }
-	    Xfree(psp->visuals);
 	    (void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
 	    (void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
 	    Xfree(psp->pDevPriv);
@@ -949,10 +981,7 @@ static void driMesaDestroyScreen(Display *dpy, int scrn, void *private)
 #endif
 	if (psp->MesaAPI.ResetDriver)
 	    (*psp->MesaAPI.ResetDriver)(psp);
-	while (--psp->numVisuals >= 0) {
-           _mesa_destroy_visual(psp->visuals[psp->numVisuals].mesaVisual);
-	}
-	Xfree(psp->visuals);
+
 	(void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
 	(void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
 	Xfree(psp->pDevPriv);

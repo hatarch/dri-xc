@@ -162,18 +162,6 @@ struct __DRIcontextPrivateRec {
     __DRIscreenPrivate *driScreenPriv;
 };
 
-struct __DRIvisualPrivateRec {
-    /*
-    ** Mesa's private visual information.  This structure is opaque.
-    */
-    GLvisual *mesaVisual;
-
-    /*
-    ** X's visual ID associated with this private visual.
-    */
-    VisualID vid;
-};
-
 struct __DRIscreenPrivateRec {
     /*
     ** Display for this screen
@@ -184,13 +172,6 @@ struct __DRIscreenPrivateRec {
     ** Current screen's number
     */
     int myNum;
-
-    /*
-    ** Core rendering library's visuals associated with the current
-    ** screen.
-    */
-    __DRIvisualPrivate *visuals;
-    int numVisuals;
 
     /*
     ** Function pointers associated with Mesa's GLX functions.
