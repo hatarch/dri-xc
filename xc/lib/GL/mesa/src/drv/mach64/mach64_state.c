@@ -549,8 +549,20 @@ static void mach64DDLightModelfv( GLcontext *ctx, GLenum pname,
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    if ( pname == GL_LIGHT_MODEL_COLOR_CONTROL ) {
+      GLuint a = mmesa->setup.alpha_tst_cntl;
+
       FLUSH_BATCH( mmesa );
-      mmesa->new_state |= MACH64_NEW_RENDER;
+
+      if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
+	 a |=  MACH64_SPECULAR_LIGHT_EN;
+      } else {
+	 a &= ~MACH64_SPECULAR_LIGHT_EN;
+      }
+
+      if ( mmesa->setup.alpha_tst_cntl != a ) {
+	 mmesa->setup.alpha_tst_cntl = a;
+	 mmesa->dirty |= MACH64_UPLOAD_Z_ALPHA_CNTL;
+      }
    }
 }
 
@@ -1078,7 +1090,8 @@ void mach64DDInitState( mach64ContextPtr mmesa )
 			    MACH64_COMP_COMBINE_MODULATE |
 			    MACH64_COMP_BLEND_NEAREST |
 			    MACH64_COMP_FILTER_NEAREST |
-			    /*MACH64_TEX_ST_DIRECT |*/
+			    /* MACH64_TEXTURE_TILING | */
+			    /* MACH64_TEX_ST_DIRECT | */
 			    MACH64_TEX_SRC_LOCAL |
 			    MACH64_TEX_UNCOMPRESSED |
 			    MACH64_TEX_CACHE_FLUSH |

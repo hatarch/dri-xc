@@ -191,7 +191,13 @@ mach64CreateTexObj( mach64ContextPtr mmesa, struct gl_texture_object *tObj )
       t->maxLog2 = t->heightLog2;
    }
 
-   t->hasAlpha = 0;
+   if ( ( image->Format == GL_RGBA ) ||
+	( image->Format == GL_ALPHA ) ||
+	( image->Format == GL_LUMINANCE_ALPHA ) ) {
+      t->hasAlpha = 1;
+   } else {
+      t->hasAlpha = 0;
+   }
 
 #if 0
    t->size = totalSize;
@@ -702,14 +708,6 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
    if ( !image )
       return;
 
-   if ( ( image->Format == GL_RGBA ) ||
-	( image->Format == GL_ALPHA ) ||
-	( image->Format == GL_LUMINANCE_ALPHA ) ) {
-      t->hasAlpha = 1;
-   } else {
-      t->hasAlpha = 0;
-   }
-
    switch ( t->texelBytes ) {
    case 1: dwordShift = 2; break;
    case 2: dwordShift = 1; break;
@@ -722,8 +720,8 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "mach64UploadSubImage: %d,%d of %d,%d at %d,%d\n",
 	       width, height, image->Width, image->Height, x, y );
-      fprintf( stderr, "            blit ofs: 0x%07x pitch: 0x%x dwords: %d format: %x\n",
-	       (GLuint)offset, (GLint)width, dwords, format );
+      fprintf( stderr, "            blit ofs: 0x%07x pitch: 0x%x dwords: %d\n",
+	       (GLuint)offset, (GLint)width, dwords );
       mmDumpMemInfo( mmesa->texHeap[0] );
    }
 
@@ -736,8 +734,14 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
 				x, y, width, height, width );
 	 break;
    case 2:
+#if 0
       mach64ConvertTexture16bpp( dst, image,
-				 x, y, width, height, width );
+				 x, y, width, height, image->Width );
+#else
+      mach64ConvertTexture16bpp( dst, image,
+				 0, 0, image->Width, image->Height,
+				 image->Width );
+#endif
       break;
    case 4:
       mach64ConvertTexture32bpp( dst, image,

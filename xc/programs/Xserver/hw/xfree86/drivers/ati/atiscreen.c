@@ -319,13 +319,8 @@ ATIScreenInit
 	 * rounding to a whole number of scanlines.
 	 * FIXME: Is this actually needed?
 	 */
-#if 0
-	/* GH: why did I change this? */
 	pATIDRIServer->textureOffset = scanlines * widthBytes;
 	pATIDRIServer->textureSize = fbSize - pATIDRIServer->textureOffset;
-#else
-	pATIDRIServer->textureOffset = total;
-#endif
 
 	ScreenArea.x1 = 0;
 	ScreenArea.y1 = 0;

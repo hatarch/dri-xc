@@ -150,7 +150,7 @@ void mach64SwapBuffers( mach64ContextPtr mmesa )
    }
 
    if ( MACH64_DEBUG & DEBUG_ALWAYS_SYNC ) {
-      drmMach6464WaitForIdle( mmesa->driFd );
+      drmMach64WaitForIdle( mmesa->driFd );
    }
 
    UNLOCK_HARDWARE( mmesa );
