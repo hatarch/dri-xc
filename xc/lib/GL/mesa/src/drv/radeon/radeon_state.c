@@ -445,8 +445,7 @@ void radeonRecalcScissorRects( radeonContextPtr rmesa )
 	 MALLOC( rmesa->state.scissor.numAllocedClipRects * 
 		 sizeof(XF86DRIClipRectRec) );
 
-      if (!rmesa->state.scissor.numAllocedClipRects) {
-/*  	 FALLBACK( rmesa, RADEON_FALLBACK_MEMORY, GL_TRUE ); */
+      if ( rmesa->state.scissor.pClipRects == NULL ) {
 	 rmesa->state.scissor.numAllocedClipRects = 0;
 	 return;
       }
