@@ -1046,8 +1046,6 @@ GLINTDRIFinishScreenInit(ScreenPtr pScreen)
     pGlint->DRIctx = DRIGetContext(pScreen);
     pGlint->buf2D  = pGlint->drmBufs->list[GLINT_DRI_BUF_COUNT + 1].address;
 #endif
-ErrorF("0x%x\n",pciReadLong(pGlint->PciTag, 0xA8));
-ErrorF("0x%x\n",pciReadLong(pGlint->PciTag, 0xA4));
 
     return TRUE;
 }
