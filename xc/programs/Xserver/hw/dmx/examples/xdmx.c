@@ -88,7 +88,7 @@ int main(int argc, char **argv)
     }
 
     if (!DMXGetWindowInformation(display,
-#if 1
+#if 0
                                  0x200001,
 #else
                                  DefaultRootWindow(display),
