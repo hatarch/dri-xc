@@ -360,7 +360,9 @@ typedef struct {
     RADEONFBLayout      CurrentLayout;
 #ifdef XF86DRI
     Bool              directRenderingEnabled;
+#ifdef RADEON_DRI_REINIT
     Bool              directRenderingInitialized;
+#endif
     DRIInfoPtr        pDRIInfo;
     int               drmFD;
     int               numVisualConfigs;
