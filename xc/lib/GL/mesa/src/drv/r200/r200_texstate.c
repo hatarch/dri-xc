@@ -647,6 +647,8 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
    GLuint color_combine, alpha_combine;
+   GLuint color_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND2];
+   GLuint alpha_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND2];
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
       fprintf( stderr, __FUNCTION__"( %p, %d )\n", ctx, unit );
@@ -995,15 +997,17 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	  * extension will likely drop this and we can just apply the
 	  * scale factors regardless.
 	  */
+	 color_scale &= ~R200_TXC_SCALE_MASK;
+	 alpha_scale &= ~R200_TXA_SCALE_MASK;
 	 if ( texUnit->CombineModeRGB != GL_DOT3_RGB &&
 	      texUnit->CombineModeRGB != GL_DOT3_RGBA ) {
-	    color_combine |= (texUnit->CombineScaleShiftRGB << 21);
-	    alpha_combine |= (texUnit->CombineScaleShiftA << 21);
+	    color_scale |= texUnit->CombineScaleShiftRGB<< R200_TXC_SCALE_SHIFT;
+	    alpha_scale |= texUnit->CombineScaleShiftA << R200_TXA_SCALE_SHIFT;
 	 }
 	 else
 	 {
-	    color_combine |= R200_TXC_SCALE_4X;
-	    alpha_combine |= R200_TXA_SCALE_4X;
+	    color_scale |= R200_TXC_SCALE_4X;
+	    alpha_scale |= R200_TXA_SCALE_4X;
 	 }
 
 	 /* All done!
@@ -1016,10 +1020,14 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
    }
 
    if ( rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND] != color_combine ||
-	rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND] != alpha_combine ) {
+	rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND] != alpha_combine ||
+	rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND2] != color_scale ||
+	rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND2] != alpha_scale) {
       R200_STATECHANGE( rmesa, pix[unit] );
       rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND] = color_combine;
       rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND] = alpha_combine;
+      rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND2] = color_scale;
+      rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND2] = alpha_scale;
    }
 }
 
