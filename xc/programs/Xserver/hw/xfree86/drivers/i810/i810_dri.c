@@ -341,7 +341,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                        "[dri] I810DRIScreenInit failed because of a version mismatch.\n"
-                       "[dri] i810.o kernel module version is %d.%d.%d but version 2.0 or greater is needed.\n"
+                       "[dri] i810.o kernel module version is %d.%d.%d but version 1.1 or greater is needed.\n"
                        "[dri] Disabling DRI.\n",
                        version->version_major,
                        version->version_minor,
