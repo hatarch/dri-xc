@@ -169,6 +169,7 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
     case PCI_CHIP_MGAG200_PCI:
         pMga->AccelFlags = TRANSC_SOLID_FILL |
 			   TWO_PASS_COLOR_EXPAND;
+        if(pMga->SecondCrtc == TRUE) pMga->AccelFlags |= FASTBLT_BUG;
 
 	if(pMga->FbMapSize > 8*1024*1024)
 	   pMga->AccelFlags |= LARGE_ADDRESSES;
@@ -217,7 +218,6 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
 	infoPtr->FillCacheBltRects = MGAFillCacheBltRects;
 	infoPtr->FillCacheBltRectsFlags = NO_TRANSPARENCY;
     }
-
     /* solid fills */
     infoPtr->SetupForSolidFill = MGANAME(SetupForSolidFill);
     infoPtr->SubsequentSolidFillRect = MGANAME(SubsequentSolidFillRect);
@@ -354,7 +354,6 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
 	infoPtr->ValidatePolyPoint = MGAValidatePolyPoint;
 	infoPtr->PolyPointMask = GCFunction | GCPlaneMask;
     }
-
     if(pMga->AccelFlags & MGA_NO_PLANEMASK) {
 	infoPtr->ImageWriteFlags |= NO_PLANEMASK;
 	infoPtr->ScreenToScreenCopyFlags |= NO_PLANEMASK;

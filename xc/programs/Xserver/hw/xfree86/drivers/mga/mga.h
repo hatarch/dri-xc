@@ -118,6 +118,12 @@ typedef struct mgaSave {
 #endif
 
 typedef struct {
+#ifdef USEMGAHAL
+    LPCLIENTDATA	pClientStruct;
+    LPBOARDHANDLE	pBoard;
+    LPMGAMODEINFO	pMgaModeInfo;
+    LPMGAHWINFO		pMgaHwInfo;
+#endif
     EntityInfoPtr	pEnt;
     MGABiosInfo		Bios;
     MGABios2Info	Bios2;
@@ -219,13 +225,6 @@ typedef struct {
     MGARegRec DRContextRegs;
     MGADRIServerPrivatePtr  DRIServerInfo;
     Bool have_quiescense;
-#endif
-
-#ifdef USEMGAHAL
-    LPCLIENTDATA	pClientStruct;
-    LPBOARDHANDLE	pBoard;
-    LPMGAMODEINFO	pMgaModeInfo;
-    LPMGAHWINFO		pMgaHwInfo;
 #endif
 
     Bool		SecondCrtc;

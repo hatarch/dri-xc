@@ -2435,9 +2435,9 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
       return FALSE;
     }
 #endif /* USEMGAHAL */
-     
+#if 0 
     (*pMga->Restore)(pScrn, vgaReg, mgaReg, FALSE);
-    
+#endif
     MGAStormSync(pScrn);
     MGAStormEngineInit(pScrn);
     vgaHWProtect(pScrn, FALSE);
@@ -2481,7 +2481,9 @@ MGARestore(ScrnInfoPtr pScrn)
            MGARestoreVgaState(pMga->pBoard);
         }    
 #endif
-       (*pMga->Restore)(pScrn, vgaReg, mgaReg, TRUE);
+#if 0
+      (*pMga->Restore)(pScrn, vgaReg, mgaReg, TRUE);
+#endif
     } else {
        vgaHWRestore(pScrn, vgaReg, VGA_SR_MODE);
     }
@@ -2547,14 +2549,14 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	  pMgaEnt->pClientStruct = pMga->pClientStruct;
 	  pMgaEnt->pBoard = pMga->pBoard;
 	  pMgaEnt->pMgaHwInfo = pMga->pMgaHwInfo;
-	  ErrorF("Crtc1 FbAddress : 0x%x, FbMapSize : 0x%x\n",
-		 pMga->FbAddress, pMga->FbMapSize);
+	  ErrorF("Crtc1 FbAddress : 0x%x, FbMapSize : 0x%x, FbUsableSize : 0x%x\n",
+		 pMga->FbAddress, pMga->FbMapSize, pMga->FbUsableSize);
        } else { /* Ref count is 2 */
 	  pMga->pClientStruct = pMgaEnt->pClientStruct;
 	  pMga->pBoard = pMgaEnt->pBoard;
 	  pMga->pMgaHwInfo = pMgaEnt->pMgaHwInfo;
-	  ErrorF("Crtc2 FbAddress : 0x%x, FbMapSize : 0x%x\n",
-		 pMga->FbAddress, pMga->FbMapSize);
+	  ErrorF("Crtc2 FbAddress : 0x%x, FbMapSize : 0x%x, FbUsableSize : 0x%x\n",
+		 pMga->FbAddress, pMga->FbMapSize, pMga->FbUsableSize);
        }
 #endif /* USEMGAHAL */
     } else {
