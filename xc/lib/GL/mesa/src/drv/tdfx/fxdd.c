@@ -200,11 +200,7 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
          * in the OGL state.
          */
         if (mask & DD_STENCIL_BIT) {
-           /*
-            * 3Dfx WORKHERE
-            * Checking to see why the WriteMask fails.
-            */
-            FX_grStencilMask_NoLock(/* 0xFF */ ctx->Stencil.WriteMask);
+            FX_grStencilMask_NoLock(0xFF /* ctx->Stencil.WriteMask*/ );
             /* set stencil ref value = desired clear value */
             FX_grStencilFunc_NoLock(GR_CMP_ALWAYS, ctx->Stencil.Clear, 0xff);
             FX_grStencilOp_NoLock(GR_STENCILOP_REPLACE,
