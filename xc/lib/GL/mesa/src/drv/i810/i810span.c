@@ -116,15 +116,22 @@ do {									\
 #include "depthtmp.h"
 
 
+/*
+ * This function is called to specify which buffer to read and write
+ * for software rasterization (swrast) fallbacks.  This doesn't necessarily
+ * correspond to glDrawBuffer() or glReadBuffer() calls.
+ */
 static void i810SetBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
                           GLenum mode )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
    if (mode == GL_FRONT_LEFT) {
+      imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->readMap = (char *)imesa->driScreen->pFB;
    }
    else if (mode == GL_BACK_LEFT) {
+      imesa->drawMap = imesa->i810Screen->back.map;
       imesa->readMap = imesa->i810Screen->back.map;
    }
    else {

@@ -283,31 +283,36 @@ static void i810DrawBuffer(GLcontext *ctx, GLenum mode )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
-   if (mode == GL_FRONT_LEFT)
-   {
+   /*
+    * _DrawDestMask is easier to cope with than <mode>.
+    */
+   switch ( ctx->Color._DrawDestMask ) {
+   case FRONT_LEFT_BIT:
       I810_FIREVERTICES(imesa);
       I810_STATECHANGE(imesa, I810_UPLOAD_BUFFERS);
       imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->fbOffset |
 					      imesa->i810Screen->backPitchBits);
-      imesa->drawMap = (char *)imesa->driScreen->pFB;
-      imesa->readMap = (char *)imesa->driScreen->pFB;
       i810XMesaSetFrontClipRects( imesa );
       FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_FALSE );
-   }
-   else if (mode == GL_BACK_LEFT)
-   {
+      break;
+   case BACK_LEFT_BIT:
       I810_FIREVERTICES(imesa);
       I810_STATECHANGE(imesa, I810_UPLOAD_BUFFERS);
       imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->backOffset |
 					      imesa->i810Screen->backPitchBits);
-      imesa->drawMap = imesa->i810Screen->back.map;
-      imesa->readMap = imesa->i810Screen->back.map;
       i810XMesaSetBackClipRects( imesa );
       FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_FALSE );
-   }
-   else {
+      break;
+   default:
+      /* GL_NONE or GL_FRONT_AND_BACK or stereo left&right, etc */
       FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_TRUE );
+      return;
    }
+
+   /* We want to update the s/w rast state too so that r200SetBuffer()
+    * gets called.
+    */
+   _swrast_DrawBuffer(ctx, mode);
 }
 
 

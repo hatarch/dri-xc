@@ -262,13 +262,20 @@ do {								\
 #define TAG(x) i830##x##_24_8
 #include "stenciltmp.h"
 
+/*
+ * This function is called to specify which buffer to read and write
+ * for software rasterization (swrast) fallbacks.  This doesn't necessarily
+ * correspond to glDrawBuffer() or glReadBuffer() calls.
+ */
 static void i830SetBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
                           GLenum mode)
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
    if (mode == GL_FRONT_LEFT) {
-      imesa->readMap = (char*)imesa->driScreen->pFB;
+      imesa->drawMap = (char *)imesa->driScreen->pFB;
+      imesa->readMap = (char *)imesa->driScreen->pFB;
    } else if (mode == GL_BACK_LEFT) {
+      imesa->drawMap = imesa->i830Screen->back.map;
       imesa->readMap = imesa->i830Screen->back.map;
    } else {
       ASSERT(0);

@@ -74,7 +74,7 @@ int I830_DEBUG = (0);
 
 #define PCI_CHIP_845_G			0x2562
 #define PCI_CHIP_I830_M			0x3577
-#define DRIVER_DATE                     "20020803"
+#define DRIVER_DATE                     "20021010"
 
 static const GLubyte *i830DDGetString( GLcontext *ctx, GLenum name )
 {
