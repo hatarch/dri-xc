@@ -201,12 +201,12 @@ static
 GLXContext AllocateGLXContext( Display *dpy )
 {
      GLXContext gc;
-     int bufSize = XMaxRequestSize(dpy) * 4;
+     int bufSize;
      CARD8 opcode;
 
     if (!dpy)
         return NULL;
- 
+
     opcode = __glXSetupForCommand(dpy);
     if (!opcode) {
 	return NULL;
@@ -220,7 +220,14 @@ GLXContext AllocateGLXContext( Display *dpy )
     }
     memset(gc, 0, sizeof(struct __GLXcontextRec));
 
-    /* Allocate transport buffer */
+    /*
+    ** Create a temporary buffer to hold GLX rendering commands.  The size
+    ** of the buffer is selected so that the maximum number of GLX rendering
+    ** commands can fit in a single X packet and still have room in the X
+    ** packet for the GLXRenderReq header.
+    */
+
+    bufSize = (XMaxRequestSize(dpy) * 4) - sz_xGLXRenderReq;
     gc->buf = (GLubyte *) Xmalloc(bufSize);
     if (!gc->buf) {
 	Xfree(gc);

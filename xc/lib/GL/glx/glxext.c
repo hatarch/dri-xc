@@ -54,6 +54,8 @@
 #include "Xthreads.h"
 #endif
 
+#include <assert.h>
+
 #ifdef DEBUG
 void __glXDumpDrawBuffer(__GLXcontext *ctx);
 #endif
@@ -976,11 +978,21 @@ GLubyte *__glXFlushRenderBuffer(__GLXcontext *ctx, GLubyte *pc)
     return ctx->pc;
 }
 
-/*
-** Send a large command, one that is too large for some reason to
-** send using the GLXRender protocol request.  One reason to send
-** a large command is to avoid copying the data.
-*/
+/**
+ * Send a command that is too large for the GLXRender protocol request.
+ * 
+ * Send a large command, one that is too large for some reason to
+ * send using the GLXRender protocol request.  One reason to send
+ * a large command is to avoid copying the data.
+ * 
+ * \param ctx        GLX context
+ * \param header     Header data.
+ * \param headerLen  Size, in bytes, of the header data.  It is assumed that
+ *                   the header data will always be small enough to fit in
+ *                   a single X protocol packet.
+ * \param data       Command data.
+ * \param dataLen    Size, in bytes, of the command data.
+ */
 void __glXSendLargeCommand(__GLXcontext *ctx,
 			   const GLvoid *header, GLint headerLen,
 			   const GLvoid *data, GLint dataLen)
@@ -990,13 +1002,19 @@ void __glXSendLargeCommand(__GLXcontext *ctx,
     GLint maxSize, amount;
     GLint totalRequests, requestNumber;
 
-    maxSize = ctx->bufSize - sizeof(xGLXRenderLargeReq);
+    /*
+    ** Calculate the maximum amount of data can be stuffed into a single
+    ** packet.  sz_xGLXRenderReq is added because bufSize is the maximum
+    ** packet size minus sz_xGLXRenderReq.
+    */
+    maxSize = (ctx->bufSize + sz_xGLXRenderReq) - sz_xGLXRenderLargeReq;
     totalRequests = 1 + (dataLen / maxSize);
     if (dataLen % maxSize) totalRequests++;
 
     /*
     ** Send all of the command, except the large array, as one request.
     */
+    assert( headerLen <= maxSize );
     LockDisplay(dpy);
     GetReq(GLXRenderLarge,req); 
     req->reqType = ctx->majorOpcode;
