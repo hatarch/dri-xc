@@ -1228,8 +1228,6 @@ static void fxSetupBlend(GLcontext *ctx)
   fxMesaContext fxMesa = FX_CONTEXT(ctx);
   tfxUnitsState *us = &fxMesa->unitsState;
 
-  assert(us->blendEnabled == ctx->Color.BlendEnabled);
-
   if (us->blendEnabled)
      FX_grAlphaBlendFunction(us->blendSrcFuncRGB, us->blendDstFuncRGB,
                              us->blendSrcFuncAlpha, us->blendDstFuncAlpha);
