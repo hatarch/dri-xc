@@ -30,6 +30,8 @@ LinkSourceFile(bitmap.c, ../../../../extras/Mesa/src)
 LinkSourceFile(bitmap.h, ../../../../extras/Mesa/src)
 LinkSourceFile(blend.c, ../../../../extras/Mesa/src)
 LinkSourceFile(blend.h, ../../../../extras/Mesa/src)
+LinkSourceFile(buffers.c, ../../../../extras/Mesa/src)
+LinkSourceFile(buffers.h, ../../../../extras/Mesa/src)
 LinkSourceFile(clip.c, ../../../../extras/Mesa/src)
 LinkSourceFile(clip.h, ../../../../extras/Mesa/src)
 LinkSourceFile(clip_funcs.h, ../../../../extras/Mesa/src)
@@ -51,8 +53,6 @@ LinkSourceFile(debug_xform.c, ../../../../extras/Mesa/src)
 LinkSourceFile(debug_xform.h, ../../../../extras/Mesa/src)
 LinkSourceFile(depth.c, ../../../../extras/Mesa/src)
 LinkSourceFile(depth.h, ../../../../extras/Mesa/src)
-LinkSourceFile(dispatch.c, ../../../../extras/Mesa/src)
-LinkSourceFile(dispatch.h, ../../../../extras/Mesa/src)
 LinkSourceFile(dlist.c, ../../../../extras/Mesa/src)
 LinkSourceFile(dlist.h, ../../../../extras/Mesa/src)
 LinkSourceFile(dotprod_tmp.h, ../../../../extras/Mesa/src)
@@ -83,12 +83,12 @@ LinkSourceFile(glapioffsets.h, ../../../../extras/Mesa/src)
 LinkSourceFile(glapitable.h, ../../../../extras/Mesa/src)
 LinkSourceFile(glapitemp.h, ../../../../extras/Mesa/src)
 LinkSourceFile(glheader.h, ../../../../extras/Mesa/src)
-LinkSourceFile(glmisc.c, ../../../../extras/Mesa/src)
-LinkSourceFile(glmisc.h, ../../../../extras/Mesa/src)
 LinkSourceFile(glthread.c, ../../../../extras/Mesa/src)
 LinkSourceFile(glthread.h, ../../../../extras/Mesa/src)
 LinkSourceFile(hash.c, ../../../../extras/Mesa/src)
 LinkSourceFile(hash.h, ../../../../extras/Mesa/src)
+LinkSourceFile(hint.c, ../../../../extras/Mesa/src)
+LinkSourceFile(hint.h, ../../../../extras/Mesa/src)
 LinkSourceFile(image.c, ../../../../extras/Mesa/src)
 LinkSourceFile(image.h, ../../../../extras/Mesa/src)
 LinkSourceFile(imaging.c, ../../../../extras/Mesa/src)
@@ -142,6 +142,8 @@ LinkSourceFile(span.c, ../../../../extras/Mesa/src)
 LinkSourceFile(span.h, ../../../../extras/Mesa/src)
 LinkSourceFile(stages.c, ../../../../extras/Mesa/src)
 LinkSourceFile(stages.h, ../../../../extras/Mesa/src)
+LinkSourceFile(state.c, ../../../../extras/Mesa/src)
+LinkSourceFile(state.h, ../../../../extras/Mesa/src)
 LinkSourceFile(stencil.c, ../../../../extras/Mesa/src)
 LinkSourceFile(stencil.h, ../../../../extras/Mesa/src)
 LinkSourceFile(texgen_tmp.h, ../../../../extras/Mesa/src)
@@ -193,6 +195,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		bbox.c \
 		bitmap.c \
 		blend.c \
+		buffers.c \
 		clip.c \
 		colortab.c \
 		config.c \
@@ -201,7 +204,6 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		cva.c \
 		debug_xform.c \
 		depth.c \
-		dispatch.c \
 		dlist.c \
 		drawpix.c \
 		enable.c \
@@ -213,9 +215,9 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		get.c \
 		glapi.c \
 		glapinoop.c \
-		glmisc.c \
 		glthread.c \
 		hash.c \
+		hint.c \
 		image.c \
 		imaging.o \
 		light.c \
@@ -238,6 +240,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		shade.c \
 		span.c \
 		stages.c \
+		state.c \
 		stencil.c \
 		teximage.c \
 		texobj.c \
@@ -265,6 +268,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		bbox.o \
 		bitmap.o \
 		blend.o \
+		buffers.o \
 		clip.o \
 		colortab.o \
 		config.o \
@@ -273,7 +277,6 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		cva.o \
 		debug_xform.o \
 		depth.o \
-		dispatch.o \
 		dlist.o \
 		drawpix.o \
 		enable.o \
@@ -283,8 +286,8 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		feedback.o \
 		fog.o \
 		get.o \
-		glmisc.o \
 		hash.o \
+		hint.o \
 		image.o \
 		imaging.o \
 		light.o \
@@ -307,6 +310,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		shade.o \
 		span.o \
 		stages.o \
+		state.o \
 		stencil.o \
 		teximage.o \
 		texobj.o \
