@@ -49,8 +49,10 @@ static int  R128_GetViewport(ScrnInfoPtr);
 static void R128_SetViewport(ScrnInfoPtr, int, int, int);
 static void R128_FillRect(ScrnInfoPtr, int, int, int, int, unsigned long);
 static void R128_BlitRect(ScrnInfoPtr, int, int, int, int, int, int);
+#if 0
 static void R128_BlitTransRect(ScrnInfoPtr, int, int, int, int, int, int, 
 					unsigned long);
+#endif
 
 static
 DGAFunctionRec R128_DGAFuncs = {
@@ -344,6 +346,7 @@ R128_BlitRect(
 }
 
 
+#if 0
 static void 
 R128_BlitTransRect(
    ScrnInfoPtr pScrn, 
@@ -355,6 +358,7 @@ R128_BlitTransRect(
   /* this one should be separate since the XAA function would
      prohibit usage of ~0 as the key */
 }
+#endif
 
 
 static Bool 

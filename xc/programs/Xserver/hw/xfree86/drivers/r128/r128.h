@@ -40,16 +40,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_TIMEOUT  2000000	/* Fall out of wait loops after this count */
 #define R128_MMIOSIZE 0x80000
 
+#define R128_VBIOS_SIZE 0x00010000
+
 				/* R128_NAME is used for the server-side
                                    ddx driver, the client-side DRI driver,
                                    and the kernel-level DRM driver. */
 #define R128_NAME "r128"
-#define R128_VERSION_MAJOR 3
-#define R128_VERSION_MINOR 1
-#define R128_VERSION_PATCH 1
-#define R128_VERSION ((R128_VERSION_MAJOR << 16)  \
-		      | (R128_VERSION_MINOR << 8) \
-		      | R128_VERSION_PATCH)
 
 #if R128_DEBUG
 #define R128TRACE(x)                                          \
@@ -179,28 +175,25 @@ typedef struct {
     unsigned long     LinearAddr; /* Frame buffer physical address           */
     unsigned long     MMIOAddr;	  /* MMIO region physical address            */
     unsigned long     BIOSAddr;	  /* BIOS physical address                   */
+    Bool              BIOSFromPCI; /* BIOS is read from PCI space            */
 
     unsigned char     *MMIO;	  /* Map of MMIO region                      */
     unsigned char     *FB;	  /* Map of frame buffer                     */
+    CARD8             *VBIOS;     /* Video BIOS pointer                      */
 
     CARD32            MemCntl;
     CARD32            BusCntl;
     unsigned long     FbMapSize;  /* Size of frame buffer, in bytes          */
     int               Flags;	  /* Saved copy of mode flags                */
     
-    Bool              EnableFP;     /* Enable use of FP registers            */
-    Bool              CRTOnly;      /* Only use External CRT instead of FP   */
     Bool              HasPanelRegs; /* Current chip can connect to a FP      */
+    Bool              CRTOnly;      /* Only use External CRT instead of FP   */
+    int               FPBIOSstart;  /* Start of the flat panel info          */
 
 				/* Computed values for FPs */
     int               PanelXRes;
     int               PanelYRes;
-    int               PanelHNonVis;
-    int               PanelHOverPlus;
-    int               PanelHSyncWidth;
-    int               PanelVNonVis;
-    int               PanelVOverPlus;
-    int               PanelVSyncWidth;
+    int               PanelPwrDly;
 
     R128PLLRec        pll;
     R128RAMPtr        ram;
@@ -339,7 +332,7 @@ extern void        R128WaitForIdle(ScrnInfoPtr pScrn);
 extern void        R128EngineReset(ScrnInfoPtr pScrn);
 extern void        R128EngineFlush(ScrnInfoPtr pScrn);
 
-extern int         INPLL(ScrnInfoPtr pScrn, int addr);
+extern int         R128INPLL(ScrnInfoPtr pScrn, int addr);
 extern void        R128WaitForVerticalSync(ScrnInfoPtr pScrn);
 extern void        R128AdjustFrame(int scrnIndex, int x, int y, int flags);
 extern Bool        R128SwitchMode(int ScrnIndex, DisplayModePtr mode, int flags);

@@ -1,21 +1,38 @@
 XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/Imakefile,v 1.8 2000/06/17 00:03:21 martin Exp $
 XCOMM
-XCOMM This is the Imakefile for the ATI Rage 128 (r128) driver.  
-XCOMM 
+XCOMM This is the Imakefile for the ATI Rage 128 (r128) and
+XCOMM the ATI Radeon (radeon) driver.
+XCOMM
 
 #define IHaveModules
 #include <Server.tmpl>
 
 #if BuildXF86DRI
-DRISRCS     = r128_dri.c
-DRIOBJS     = r128_dri.o
-DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri -I$(TOP)/include
-DRIDEFINES  = $(GLX_DEFINES)
+R128DRISRCS   = r128_dri.c
+R128DRIOBJS   = r128_dri.o
+
+#if 0
+RADEONDRISRCS = radeon_dri.c
+RADEONDRIOBJS = radeon_dri.o
 #endif
 
-SRCS = r128_driver.c r128_cursor.c r128_accel.c r128_dga.c $(DRISRCS) # r128_i2c.c
+DRISRCS       = $(R128DRISRCS) $(RADEONDRISRCS)
+DRIOBJS       = $(R128DRIOBJS) $(RADEONDRIOBJS)
+DRIINCLUDES   = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri -I$(TOP)/include
+DRIDEFINES    = $(GLX_DEFINES)
+#endif
 
-OBJS = r128_driver.o r128_cursor.o r128_accel.o r128_dga.o $(DRIOBJS) # r128_i2c.o
+PROBESRCS  = ati2_probe.c
+PROBEOBJS  = ati2_probe.o
+
+R128SRCS   = r128_driver.c r128_cursor.c r128_accel.c r128_dga.c
+R128OBJS   = r128_driver.o r128_cursor.o r128_accel.o r128_dga.o
+
+RADEONSRCS = radeon_driver.c radeon_cursor.c radeon_accel.c radeon_dga.c
+RADEONOBJS = radeon_driver.o radeon_cursor.o radeon_accel.o radeon_dga.o
+
+SRCS = $(PROBESRCS) $(R128SRCS) $(RADEONSRCS) $(DRISRCS)
+OBJS = $(PROBEOBJS) $(R128OBJS) $(RADEONOBJS) $(DRIOBJS)
 
 #if defined(XF86DriverSDK)
 INCLUDES = -I. -I../../include
@@ -39,11 +56,36 @@ DEFINES = $(DRIDEFINES)
 SubdirLibraryRule($(OBJS))
 #endif
 
+#ifndef InstallLinkedDynamicModule
+#define InstallLinkedDynamicModule(module,linkname,dest,subdir)		@@\
+linkname: module							@@\
+									@@\
+AllTarget(linkname)							@@\
+	LinkBuildNamedModule(module,linkname,subdir)			@@\
+									@@\
+install:: linkname							@@\
+	MakeDir($(DESTDIR)dest/subdir)					@@\
+	RemoveFile($(DESTDIR)dest/subdir/linkname)			@@\
+	$(LN) module $(DESTDIR)dest/subdir/linkname
+#endif
+
+#ifndef InstallLinkedObjectModule
+#if !DoLoadableServer
+#define InstallLinkedObjectModule(module,linkname,dest,subdir) /**/
+#else
+#define InstallLinkedObjectModule(module,linkname,dest,subdir)		@@\
+InstallLinkedDynamicModule(Concat(module,_drv.o),Concat(linkname,_drv.o),dest,subdir)
+#endif
+#endif
+
 ModuleObjectRule()
 
 ObjectModuleTarget(r128,$(OBJS))
 
 InstallObjectModule(r128,$(MODULEDIR),drivers)
+
+InstallLinkedObjectModule(r128,ati2,$(MODULEDIR),drivers)
+InstallLinkedObjectModule(r128,radeon,$(MODULEDIR),drivers)
 
 #if !defined(XF86DriverSDK)
 CppManTarget(r128,)
@@ -53,6 +95,9 @@ InstallModuleManPage(r128)
 DependTarget()
 
 InstallDriverSDKNonExecFile(Imakefile,$(DRIVERSDKDIR)/drivers/r128)
+
+InstallDriverSDKNonExecFile(ati_probe.c,$(DRIVERSDKDIR)/drivers/r128)
+
 InstallDriverSDKNonExecFile(r128.h,$(DRIVERSDKDIR)/drivers/r128)
 InstallDriverSDKNonExecFile(r128_accel.c,$(DRIVERSDKDIR)/drivers/r128)
 InstallDriverSDKNonExecFile(r128_cursor.c,$(DRIVERSDKDIR)/drivers/r128)
@@ -65,5 +110,16 @@ InstallDriverSDKNonExecFile(r128_dri.h,$(DRIVERSDKDIR)/drivers/r128)
 InstallDriverSDKNonExecFile(r128_dripriv.h,$(DRIVERSDKDIR)/drivers/r128)
 InstallDriverSDKNonExecFile(r128_sarea.h,$(DRIVERSDKDIR)/drivers/r128)
 
-InstallDriverSDKObjectModule(r128,$(DRIVERSDKMODULEDIR),drivers)
+InstallDriverSDKNonExecFile(radeon.h,$(DRIVERSDKDIR)/drivers/r128)
+InstallDriverSDKNonExecFile(radeon_accel.c,$(DRIVERSDKDIR)/drivers/r128)
+InstallDriverSDKNonExecFile(radeon_cursor.c,$(DRIVERSDKDIR)/drivers/r128)
+InstallDriverSDKNonExecFile(radeon_driver.c,$(DRIVERSDKDIR)/drivers/r128)
+InstallDriverSDKNonExecFile(radeon_dga.c,$(DRIVERSDKDIR)/drivers/r128)
+InstallDriverSDKNonExecFile(radeon_reg.h,$(DRIVERSDKDIR)/drivers/r128)
 
+InstallDriverSDKNonExecFile(radeon_dri.c,$(DRIVERSDKDIR)/drivers/r128)
+InstallDriverSDKNonExecFile(radeon_dri.h,$(DRIVERSDKDIR)/drivers/r128)
+InstallDriverSDKNonExecFile(radeon_dripriv.h,$(DRIVERSDKDIR)/drivers/r128)
+InstallDriverSDKNonExecFile(radeon_sarea.h,$(DRIVERSDKDIR)/drivers/r128)
+
+InstallDriverSDKObjectModule(r128,$(DRIVERSDKMODULEDIR),drivers)

@@ -229,8 +229,14 @@
 #define PCI_CHIP_MACH64LP	0x4C50
 #define PCI_CHIP_MACH64LR	0x4C52
 #define PCI_CHIP_MACH64LS	0x4C53
+#define PCI_CHIP_RAGE128MF	0x4D46
+#define PCI_CHIP_RAGE128ML	0x4D4C
 #define PCI_CHIP_RAGE128PF	0x5046
 #define PCI_CHIP_RAGE128PR	0x5052
+#define PCI_CHIP_RADEON_QD	0x5144
+#define PCI_CHIP_RADEON_QE	0x5145
+#define PCI_CHIP_RADEON_QF	0x5146
+#define PCI_CHIP_RADEON_QG	0x5147
 #define PCI_CHIP_RAGE128RE	0x5245
 #define PCI_CHIP_RAGE128RF	0x5246
 #define PCI_CHIP_RAGE128RK	0x524B
@@ -766,8 +772,8 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_MACH64GZ,	"Mach64 GZ",0},
 				{PCI_CHIP_MACH64LB,	"Mach64 LB",0},
 				{PCI_CHIP_MACH64LD,	"Mach64 LD",0},
-				{PCI_CHIP_RAGE128LE,    "Rage 128 Mobility LE",0},
-				{PCI_CHIP_RAGE128LF,    "Rage 128 Mobility LF",0},
+				{PCI_CHIP_RAGE128LE,	"Rage 128 Mobility LE",0},
+				{PCI_CHIP_RAGE128LF,	"Rage 128 Mobility LF",0},
 				{PCI_CHIP_MACH64LG,	"Mach64 LG",0},
 				{PCI_CHIP_MACH64LI,	"Mach64 LI",0},
 				{PCI_CHIP_MACH64LM,	"Mach64 LM",0},
@@ -775,8 +781,14 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_MACH64LP,	"Mach64 LP",0},
 				{PCI_CHIP_MACH64LR,	"Mach64 LR",0},
 				{PCI_CHIP_MACH64LS,	"Mach64 LS",0},
-				{PCI_CHIP_RAGE128PF,    "Rage 128 Pro PF",0},
-				{PCI_CHIP_RAGE128PR,    "Rage 128 Pro PR",0},
+				{PCI_CHIP_RAGE128MF,	"Rage 128 Mobility MF",0},
+				{PCI_CHIP_RAGE128ML,	"Rage 128 Mobility ML",0},
+				{PCI_CHIP_RAGE128PF,	"Rage 128 Pro PF",0},
+				{PCI_CHIP_RAGE128PR,	"Rage 128 Pro PR",0},
+				{PCI_CHIP_RADEON_QD,	"Radeon QD",0},
+				{PCI_CHIP_RADEON_QE,	"Radeon QE",0},
+				{PCI_CHIP_RADEON_QF,	"Radeon QF",0},
+				{PCI_CHIP_RADEON_QG,	"Radeon QG",0},
 				{PCI_CHIP_RAGE128RE,	"Rage 128 RE",0},
 				{PCI_CHIP_RAGE128RF,	"Rage 128 RF",0},
 				{PCI_CHIP_RAGE128RK,	"Rage 128 RK",0},
