@@ -65,8 +65,9 @@
 
         You'll need the following:
         <itemize>
-          <item>At least 400MB of free disk space.  More is needed if you want
-            to build with debugging information or keep several build trees.
+          <item>At least 200MB of free disk space.
+            If you compile for debugging (the -g option) then you'll need
+            about 600MB.
           <item>A fast system.  Using a PIII-550 it takes about 1/2 hour to
             build everything.
           <item>GCC compiler and related tools.
@@ -80,7 +81,7 @@
       <p>
         For 3dfx Voodoo3 hardware, you'll also need:
         <itemize>
-          <item>Glide3x headers and runtime library if you want to use the
+          <item>Glide3 headers and runtime library if you want to use the
             3dfx driver.
             These can be obtained from
             <htmlurl url="http://linux.3dfx.com/open_source/glide_kit.htm"
@@ -350,7 +351,7 @@
         <p>
           If you have 3dfx hardware be sure that the Glide 3x headers are
           installed in <tt>/usr/include/glide3/</tt> and that the Glide 3x
-          library is installed at <tt>/usr/lib/libglide3x.so</tt>.
+          library is installed at <tt>/usr/lib/libglide3.so</tt>.
         <p>
           If you do not have 3dfx hardware comment out the <tt>HasGlide3</tt>
           line in <tt>host.def</tt>.
