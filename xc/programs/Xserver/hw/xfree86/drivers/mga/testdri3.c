@@ -41,6 +41,8 @@
 #include <GL/glx.h>
 #include <xf86dri.h>
 #include <sarea.h>
+#include "drm.h"
+#include "xf86drm.h"
 #include "mga_dri.h"
 #include "mga_reg.h"
 #include "mgareg_flags.h"
@@ -181,7 +183,6 @@ static void MGAGetDmaBuffer(MGAClientPtr cr, mgaBufferInfo *buf_info)
    temp = dma.request_list[0];
    printf("Using buffer at %p\n", buf);
    buf_info->buf = buf;
-   buf_info->real_buf = cr->AGP + 65536 + (temp * 524288);
    buf_info->phys = 0;
    printf("real_buf == %p\n", buf_info->real_buf);
    buf_info->idx = idx;
@@ -190,20 +191,22 @@ static void MGAGetDmaBuffer(MGAClientPtr cr, mgaBufferInfo *buf_info)
 
 static void MGASendBuffer(MGAClientPtr cr, mgaBufferInfo *buf_info)
 {
-   drmDMAReq dma;
    int retcode;
+   drm_mga_iload_t iload;
    
-   dma.context = cr->hHWContext;
-   dma.send_count = 1;
-   dma.send_list = &buf_info->idx;
-   dma.send_sizes = &buf_info->size;
-   dma.flags = 0;
-   dma.request_count = 0;
-   dma.request_list = NULL;
-   dma.request_sizes = NULL;
+   iload.idx = buf_info->idx;
+#if 0
+   /* Fill these in keith */
+   iload.destOrg = ;
+   iload.mAccess = ;
+   iload.texture.x1 = ;
+   iload.texture.y1 = ;
+   iload.texture.y2 = ;
+   iload.texture.x2 = ;
+#endif
    
-   if ((retcode = drmDMA(cr->fd, &dma))) {
-      printf("send drmDMA retcode = %d\n", retcode);
+   if((retcode = ioctl(cr->fd, DRM_IOCTL_MGA_ILOAD, &iload))) {
+      printf("send iload retcode = %d\n", retcode);
       exit(1);
    }
 }
