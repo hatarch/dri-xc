@@ -795,7 +795,21 @@ void r200FreeMemoryNV(GLvoid *pointer)
 /* Called via glXGetAGPOffsetMESA() */
 GLuint r200GetAGPOffset(const GLvoid *pointer)
 {
-   return ~0;
+   GET_CURRENT_CONTEXT(ctx);
+   r200ContextPtr rmesa;
+   GLuint card_offset;
+
+   if (!ctx || !(rmesa = R200_CONTEXT(ctx)) ) {
+      fprintf(stderr, "%s: no context\n", __FUNCTION__);
+      return ~0;
+   }
+
+   if (!r200IsAgpMemory( rmesa, pointer, 0 ))
+      return ~0;
+
+   card_offset = r200AgpOffsetFromVirtual( rmesa, pointer );
+
+   return card_offset - rmesa->r200Screen->agp_base;
 }
 
 
@@ -807,8 +821,8 @@ GLboolean r200IsAgpMemory( r200ContextPtr rmesa, const GLvoid *pointer,
 		offset >= 0 &&
 		offset + size < rmesa->r200Screen->agpTextures.size);
 
-   fprintf(stderr, "r200IsAgpMemory( %p ) : %d\n",
-	   pointer, valid );
+   if (R200_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "r200IsAgpMemory( %p ) : %d\n", pointer, valid );
    
    return valid;
 }

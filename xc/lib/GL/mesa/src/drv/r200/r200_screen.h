@@ -88,6 +88,7 @@ typedef struct {
    unsigned int sarea_priv_offset;
    unsigned int agp_buffer_offset;	/* offset in card memory space */
    unsigned int agp_texture_offset;	/* offset in card memory space */
+   unsigned int agp_base;
 } r200ScreenRec, *r200ScreenPtr;
 
 #endif
