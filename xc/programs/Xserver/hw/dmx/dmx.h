@@ -150,6 +150,8 @@ typedef struct _DMXInputInfo DMXInputInfo;
 extern int              dmxNumScreens;
 extern DMXScreenInfo   *dmxScreens;
 extern int              dmxShadowFB;
+extern XErrorEvent      dmxLastErrorEvent;
+extern Bool             dmxErrorOccurred;
 
 #define DMX_WRAP(_entry, _newfunc, _saved, _actual)			\
 do {									\

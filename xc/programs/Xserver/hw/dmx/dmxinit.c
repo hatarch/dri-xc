@@ -58,6 +58,25 @@ DMXInputInfo   *dmxInputs;
 
 int             dmxShadowFB = TRUE;
 
+XErrorEvent     dmxLastErrorEvent;
+Bool            dmxErrorOccurred = FALSE;
+
+/* dmxErrorHandler catches errors that occur when calling one of the
+ * back-end servers. */
+static int dmxErrorHandler(Display *dpy, XErrorEvent *ev)
+{
+#define DMX_ERROR_BUF_SIZE 256
+    char  buf[DMX_ERROR_BUF_SIZE];
+
+    dmxErrorOccurred  = TRUE;
+    dmxLastErrorEvent = *ev;
+
+    XGetErrorText(dpy, ev->error_code, buf, DMX_ERROR_BUF_SIZE);
+    dmxLog(dmxWarning, "dmxErrorHandler: %s\n", buf);
+
+    return 0;
+}
+
 /* dmxAddInputName adds a display name to the dmxScreens
  * structure. Note: can't use xalloc/xfree here because OsInit() hasn't
  * been called yet.  Use malloc/free instead.  See also
@@ -110,6 +129,11 @@ static void dmxOpenDisplay(DMXScreenInfo *dmxScreen)
 	dmxLog(dmxFatal,
                "dmxOpenDisplay: Unable to open display %s\n",
                dmxScreen->name);
+}
+
+static void dmxSetErrorHandler(DMXScreenInfo *dmxScreen)
+{
+    XSetErrorHandler(dmxErrorHandler);
 }
 
 static void dmxPrintScreenInfo(DMXScreenInfo *dmxScreen)
@@ -333,6 +357,7 @@ static void dmxDisplayInit(ScreenInfo *pScreenInfo, DMXScreenInfo *dmxScreen,
 		    int argc, char *charv[])
 {
     dmxOpenDisplay(dmxScreen);
+    dmxSetErrorHandler(dmxScreen);
     dmxCheckForWM(dmxScreen);
     dmxGetScreenAttribs(dmxScreen);
     dmxGetVisualInfo(dmxScreen);
