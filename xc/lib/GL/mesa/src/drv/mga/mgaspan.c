@@ -128,7 +128,7 @@ do {								\
 	rgba[0] = (p >> 16) & 0xff;				\
 	rgba[1] = (p >> 8)  & 0xff;				\
 	rgba[2] = (p >> 0)  & 0xff;				\
-	rgba[3] = (p >> 24) & 0xff;				\
+	rgba[3] = 0xff;						\
     } while (0)
 
 #define TAG(x) mga##x##_8888
