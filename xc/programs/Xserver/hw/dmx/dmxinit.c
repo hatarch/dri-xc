@@ -256,7 +256,6 @@ static void dmxGetVisualInfo(DMXScreenInfo *dmxScreen)
     XVisualInfo visinfo;
 
     visinfo.screen = DefaultScreen(dmxScreen->display);
-                                /* FIXME: this structure isn't freed */
     dmxScreen->visuals = XGetVisualInfo(dmxScreen->display,
 					VisualScreenMask,
 					&visinfo,
