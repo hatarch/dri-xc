@@ -283,7 +283,6 @@ static void sisDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
    sisContextPtr smesa = SIS_CONTEXT(ctx);
    sisTexObjPtr t;
 
-   printf("here\n");
    if ( texObj->DriverData == NULL )
       sisAllocTexObj( texObj );
    t = texObj->DriverData;
@@ -326,7 +325,6 @@ static void sisDDTexSubImage1D( GLcontext *ctx,
    GLint texelBytes;
    char *src, *dst;
 
-   printf("heresub\n");
    if ( texObj->DriverData == NULL )
       sisAllocTexObj( texObj );
    t = texObj->DriverData;

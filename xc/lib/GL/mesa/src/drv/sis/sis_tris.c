@@ -839,7 +839,6 @@ void sisFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       if (oldfallback == 0) {
 	 _swsetup_Wakeup( ctx );
 	 smesa->RenderIndex = ~0;
-         printf("software!\n");
       }
    }
    else {
@@ -852,7 +851,6 @@ void sisFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.Render.BuildVertices = sisBuildVertices;
 	 smesa->NewGLState |= (_SIS_NEW_RENDER_STATE|
 			       _SIS_NEW_VERTEX_STATE);
-         printf("hardware!\n");
       }
    }
 }
