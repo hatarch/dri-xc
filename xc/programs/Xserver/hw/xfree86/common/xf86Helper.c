@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Helper.c,v 1.111.2.1 2001/05/24 19:43:39 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Helper.c,v 1.115 2001/08/13 17:46:05 dawes Exp $ */
 
 /*
  * Copyright (c) 1997-1998 by The XFree86 Project, Inc.
@@ -31,7 +31,7 @@
 #include "xf86Bus.h"
 
 /* For xf86GetClocks */
-#if defined(CSRG_BASED) || defined(MACH386) || defined(__GNU__)
+#if defined(CSRG_BASED) || defined(__GNU__)
 #define HAS_SETPRIORITY
 #include <sys/resource.h>
 #endif
@@ -1367,6 +1367,7 @@ xf86LogInit()
     }
     if ((logfile = fopen(xf86LogFile, "w")) == NULL)
 	FatalError("Cannot open log file \"%s\"\n", xf86LogFile);
+    xf86LogFileWasOpened = TRUE;
     setvbuf(logfile, NULL, _IONBF, 0);
 #ifdef DDXOSVERRORF
     if (!OsVendorVErrorFProc)
@@ -2413,6 +2414,30 @@ xf86LoaderReqSymbols(const char *sym0, ...)
 
     va_start(ap, sym0);
     LoaderVReqSymbols(sym0, ap);
+    va_end(ap);
+#endif
+}
+
+void
+xf86LoaderRefSymLists(const char **list0, ...)
+{
+#ifdef XFree86LOADER
+    va_list ap;
+
+    va_start(ap, list0);
+    LoaderVRefSymLists(list0, ap);
+    va_end(ap);
+#endif
+}
+
+void
+xf86LoaderRefSymbols(const char *sym0, ...)
+{
+#ifdef XFree86LOADER
+    va_list ap;
+
+    va_start(ap, sym0);
+    LoaderVRefSymbols(sym0, ap);
     va_end(ap);
 #endif
 }

@@ -1,115 +1,458 @@
-XFree86 4.1.0 (2 June 2001)
- 619. Disable PCI resource conflict checking for Linux/Alpha (Jay Estabrook).
-
-XFree86 4.0.99.902 (1 June 2001)
- 618. Fix Linux xf86GetPciSizeFromOS() parsing when the kernel is 64 bit
+XFree86 4.1.99.1 (20 August 2001)
+ 253. Fix bad xalloc() in the new fontenc code (#4899, ISHIKAWA Mutsumi).
+ 252. Fix some Xrandr build issues on Cygwin/XFree86 (#4898, Suhaib Siddiqi).
+ 251. Fix some Cygwin/XFree86 dependencies in cygwin.rules (#4894, Harold Hunt).
+ 250. Add ATI Xpert2000 (Rage 128 SM) (#4896, Mike Harris).
+ 249. Fix '-configure' crash introduced recently (#4895, Andrew C Aitchison).
+ 248. Re-write Xvideo support for Permedia3 (Alan Hourihane).
+ 247. Add Texas Instruments Permedia to Delta attached chips (Alan Hourihane).
+ 246. Add Permedia4 support (different clock synth) (Jay Estabrook).
+ 245. Resync with DRI CVS trunk (VA Linux Systems).
+ 244. Add XKB descriptions for the extra keys on a Dell Internet keyboard
+      (#A.533, Ben Liblit).
+ 243. Add a Maltese XKB map and locale support (#A.527, Ramon Casha).
+ 242. Add a new "bksl" variant of the Czech XKB map (#A.515, Stanislav Brabec).
+ 241. Fix the initialization sequence for ExplorerPS/2 (#A.510,
+      Arndt Schoenewald).
+ 240. When xdm is built with PAM support, don't call getpwnam() before
+      calling the various PAM functions associated with authenticating a user
+      (A.504, Ben Harris).
+ 239. Fix ccmakedep to handle source file extensions of more than one
+      character (#A.507, Andy Wiggin).
+ 238. Fix a VT switching crash in the cirrus driver when acceleration is
+      disabled (#A.489, Kirill V. Semenkov, #A.518, B. D. Elliott).
+ 237. Add support for the "PR" variant of the Rage 128 Pro (#A.487,
+      Alfred Perlstein).
+ 236. Make the config file created with 'XFree86 -configure' load the
+      speedo and/or type1 modules if relevant font directory is in
+      the font path (#A.484, Dmitry Yu. Bolkhovityanov).
+ 235. Fix a bug in the nv driver's detection of the crystal frequency (A.481,
+      Leo L. Schwab).
+ 234. Make xfontsel use the same order in its menus as the sort order used
+      by the X server and xfs (#A.480, Dmitry Yu. Bolkhovityanov).
+ 233. Add an input driver for DMC FIT10 touch-panel (#A.477, Mayk Langer).
+ 232. Fix xf86PostMotionEvent() to handle first_valuator values other than
+      zero (#A.468, Joe Krahn).
+ 231. Change the Swedish xkb map to map AltGr+Space to space (#A.467,
+      David Härdeman).
+ 230. Fix the return value information in the Xv library man pages (#A.458,
+      Tommi Vainikainen).
+ 229. Fix the DGA client library so that it can map the video memory on
+      Solaris 8 x86 (#A.454, Juergen Keil).
+ 228. Change {Max,Min}{X,Y}Position options in the elographics and mutouch
+      drivers to {Max,Min}{X,Y} so that it's consistent with the other
+      drivers.
+ 227. Some Bulgarian and Serbian locale updates (#A.444, Anton Zinoviev).
+ 226. Add a usage message to glxinfo (#A.430, Mike Coleman).
+ 225. Set the Alt/Windows key mappings for 104-key keyboards to be
+      compatible with 101-key keyboards by default, and add some new
+      XKB options to set them differently.
+ 224. Add some new XKB options to select third level shift and group
+      switchers/togglers (#A.425, Anton Zinoviev).
+ 223. Fix a bug in the Serbian XKB map (#A.424, Anton Zinoviev).
+ 222. Export from the loader the DIX symbols necessary for a modular version
+      of the DEC-XTRAP extension (#4797, Paul Stewart).
+ 221. Add a workaround for FreeBSD to make programs (like mkfontdir) that
+      are run as part of the build use the shared libraries from the build
+      rather than those that may be installed on the system (David Dawes).
+ 220. Use MAXSOCKS for connection limit in Cygwin/XFree86 (Alan Hourihane).
+ 219. Add Render's layer support to Cygwin/XFree86 (#4872, Harold Hunt).
+ 218. Support for OpenBSD/powerpc (Matthieu Herrb).
+ 217. Experimental change to default behaviour of ATI panel support to override
+      the horizontal and vertical porches of all modes to that found in the
+      mode on entry (Marc La France).
+ 216. Fix detection of a panel's mode on entry in the ATI driver
+      (Marc La France).
+ 215. Fix for Option "CRTScreen" in ATI driver (Marc La France).
+ 214. Patch for the Thai glyphs in Mark Leisher's ClearlyU font (#4846,
+      Theppitak Karoonboonyanan).
+ 213. Add a font encoding file for tis620-2 (#4845, Theppitak Karoonboonyanan).
+ 212. Add a font encoding file for ISO8859-16 (#4844, Markus Kuhn).
+ 211. Make the input method framework in Xlib work better in an UTF-8
+      locale (#4843, Yao Zhang and Bruno Haible).
+ 210. Default *sampleText*international to false in xfontsel's app-defaults
+      file, since it breaks if the user has '*international: true' (#4842,
+      Juliusz Chroboczek).
+ 209. A new version of the fontenc layer.  A major difference is that it
+      reads from a "system" encodings directory
+      <ProjectRoot>/lib/fonts/encodings/encodings.dir, which is searched
+      after any encodings.dir file in the font's directory.  The font
+      ABI version is bumped to 0.3 and the Xfont shared library's version
+      is bumped to 1.4 (#4839, Juliusz Chroboczek).
+ 208. Add support to xload for displaying the load of remote hosts by using
+      information in rwhod(1)'s database (#4833, Anders Eriksson).
+ 207. Rename the XVisibilityNotifyEvent man page to XVisibilityEvent,
+      which matches the naming convention for the other X Event man pages
+      (#4830, Ernie Coskrey, from X11R6.6).
+ 206. Update the registry to match X.Org's X11R6.6 version (#4829,
+      Ernie Coskrey, from X11R6.6).
+ 205. Fix for the SlowKeys feature of the AccessX portion of XKB not working
+      when the delay is longer than the amount of time between the delivery
+      of key press events to the extension (#4828, Ernie Coskrey,
+      from X11R6.6).
+ 204. Add a locale alias for "th_TH.TIS-620" (#4827,
+      Theppitak Karoonboonyanan).
+ 203. Some linux.cf updates (#4825, Branden Robinson).
+ 202. Make the vbe module build like the other modules.
+ 201. -
+ 200. Add a command line options (-show) to xvidtune to print out the current
+      video mode (#4809, Markus Kuhn).
+ 199. A new driver for the "Acecad Flair" tablet (not enabled by default yet)
+      (#4800, Edouard TISSERANT).
+ 198. Fix some typos in the iso8859-2 Compose file (#4799, Kamil Toman).
+ 197. Add some XKB options to allow the CapsLock behaviour to be easily
+      selected (#4794, Ivan Pascal).
+ 196. Don't reference the log file in the FatalError message if it hasn't
+      been opened yet (#4793, Branden Robinson).
+ 195. Add Calcomp input driver (#A.554 Martin Kroeker).
+ 194. Add preliminary 8 bit PseudoColor support to XDarwin full screen Quartz
+      mode and fix IOKit mode PseudoColor that was broken by the multi-monitor
+      patch (Torrey T. Lyons).
+ 193. Load XDarwin keymapping from file by default and give more useful error
+      message if getting keymapping from kernel fails. Change keymapping
+      translation so delete key is XK_BackSpace by default (Torrey T. Lyons).
+ 192. Create the two sets of locale.alias and locale.dir entries (those with
+      and those without the ':' separator) from a single set of entries in
+      the source files (David Dawes).
+ 191. Add an MS mouse driver for KDrive (#4754, Juliusz Chroboczek).
+ 190. Improve "true Big5" and "Emacs Big5" support (#4792, Yong Li, #4798,
+      Tomohiro KUBOTA).
+ 189. Fix a non-standard character set bug in Xlib (#4792, Ivan Pascal).
+ 188. Fix for the savage driver on 64-bit platforms (#4788, Jay Estabrook).
+ 187. Xv fix for the r128 driver on big-endian architectures (#4781,
+      Michel Dänzer).
+ 186. Fix an Xlib bug that affects conversion from CTEXT to multibyte /
+      wide character (#4780, Tomohiro KUBOTA, #4783, Bruno Haible).
+ 185. Release notes (4.1.0) and Status doc fixes (#4778, 4779,
+      Branden Robinson).
+ 184. 64-bit fix for lib/X11/ImUtil.c (#4773, Mike Harris).
+ 183. Fix dashed lines for the r128 driver on big-endian architectures
+      (#4769, Michel Dänzer).
+ 182. Fix Xlib's parsing of CTEXT with multi-byte characters in GR (#4761,
+      Juliusz Chroboczek).
+ 181. Fixes for the Romanian (ro) XKB map (#4746, Marius Andreiana).
+ 180. XDarwin bug fixes:
+       - Stop FatalError re-entry in "no Quartz support" messages.
+       - Synchronize XDarwin serverVisible state with application on rootless
+         startup.
+      (Torrey T. Lyons)
+ 179. Fix an XDarwin bug that broke XWarpPointer in Quartz modes (Gregory
+      Parker).
+ 178. Fix some more mi build warnings (David Dawes).
+ 177. Fix some mi build warnings (#4716-4719,4721-4724, Adam Sulmicki).
+ 176. Port for Linux/SuperH (Jornada680/690 and SEGA Dreamcast) (#4680, 4681,
+      ISHIKAWA Mutsumi).
+ 175. Support for mouse wheel emulation (#A.506, Henry T. So).
+ 174. Add support to Cygwin/XFree86 to use CTRL+ALT+BKSPACE as the shutdown
+      signal and fix up command line options to accomodate.
+      (#4838, Alexander Gottwald).
+ 173. In XDarwin, add ability to change modifiers to use when faking multiple
+      mouse buttons (Gregory Parker).
+ 172. Do not build Cygwin/XFree86 with -ansi as Cygwin's library (newlib) lacks
+      some prototype definitions that cause runtime failures (hypot being one
+      of them) (Alan Hourihane).
+ 171. Add extra library flags (commented out for now) for building
+      Cygwin/XFree86's server (#4834, Harold Hunt).
+ 170. Fix a bug in the v4l module which caused multiple TV cards not to work
+      (#4835, Gerd Knorr).
+ 169. Add multi-monitor support to XDarwin for all display modes using
+      Xinerama (Gregory Parker and Torrey T. Lyons).
+ 168. Fix 16bpp colour maps on Mach64's (Marc La France).
+ 167. Fix Mach64 DPMS bug (Marc La France).
+ 166. Fix bug that prevented hardware cursors on Mach64 CT's (Marc La France).
+ 165. Document what a ChipAdjustFrame() function should to to prevent moving
+      of hardware cursors during mode switches (Marc La France).
+ 164. -Wimplicit warning cleanup [`make World` >required<] (Marc La France).
+ 163. Ensure installed headers can find the headers they, in turn, #include
+      (Marc La France).
+ 162. Make imake pass its -W* flags to cpp (Marc La France).
+ 161. More accomodations for newer GCC's (Mike A. Harris).
+ 160. Remove a CYGWIN define from Xserver/include/windowstr.h 
+      (#4832, Harold Hunt).
+ 159. Fix a casting problem which causes bdftopcf to write corrupted
+      fonts on buffer boundaries (#A.522, Jakub Bogusz).
+ 158. Cygwin/XFree86 updates (#4824, #4826 Harold Hunt).
+ 157. Fix horizontal stripes problem in Permedia3 driver (Alan Hourihane).
+ 156. Remove most X_NOT_STDC_ENV code, and assume that __STDC__ is defined
+      (David Dawes).
+ 155. Remove (stale) support for Amoeba and Minix (David Dawes).
+ 154. Update Cygwin/XFree86 cross-compilation and update to latest
+      source base (#4801, #4802, Harold Hunt).
+ 153. Fix 'make install' for Freetype. (#4812, Carlos A M dos Santos).
+ 152. Turn on dll style modules for Linux/MIPS. (#4807, Guido Guenther).
+ 151. Add support for ATI's Radeon VE, Mobility M6, All-In-Wonder Radeon
+      and Rage128 Pro Ultra, Digital Flat Panel support. Use DDC2 interface.
+      (#4817, Mike Smith, ATI Technologies).
+ 150. Add IBM S/390 support for building the tree (#4815, Mike A. Harris)
+ 149. Fixes incorrect spelling of "XChangeWindowAttributes" found in
+      XCreateColormap(3X11) and XInstallColormap(3X11)
+      (#4813 Carlos A M dos Santos).
+ 148. Fix a serious memory leak in XAA (Mark Vojkovich).
+ 147. Add a DriverPrivate field to I2C devices (Marc La France).
+ 146. In the ATI driver, initialise the fb manager whether or not XAA is also
+      used (Marc La France).
+ 145. Fix typos in radeon and wacom drivers.
+ 144. Don't disable the secondary CRTC on ATI Rage XL adapters (it doesn't
+      exist) (Marc La France).
+ 143. Speed up ix86 block moves in ATI driver (Marc La France).
+ 142. Temporarily disable hardware cursor support for ATI GX & CX adapters
+      (Marc La France).
+ 141. Make composite sync the default in the ATI driver (David S. Miller).
+ 140. Rework stretching of small DFP modes in ATI driver (Marc La France).
+ 139. Add an interesting PCI ID (Marc La France).
+ 138. Allow ChipValidMode() functions to pre-calculate a mode's horizontal
+      sync and vertical refresh rates (Marc La France).
+ 137. Another fix for mode switch and cursor interactions (Marc La France).
+ 136. Temporary fix for endianness problems in ATI driver (Marc La France).
+ 135. Add XGetIMValues() prototype to Xlib.h (Marc La France).
+ 134. Use a more reasonable numbering for recent binutils versions on Linux
+      (Marc La France).
+ 133. Fix dependencies for building drivers in a static server
+      (Marc La France).
+ 132. Update XDarwin Japanese localization to include rootless UI changes
+      (Toshimitsu Tanaka).
+ 131. Fix potential XDarwin bug in translating Darwin keymappings to X11
+      keymaps with unrecognized modifier keys (Gregory Parker).
+ 130. Make XDarwin ignore Caps Lock when checking for VT switch, except when
+      the user's switch key preference includes Caps Lock (Gregory Parker).
+ 129. Update XDarwin Cocoa UI and preferences for rootless mode. Add more
+      explicit error message for users trying to run in Quartz modes without
+      Quartz support. Remove unneeded info.nib files (Torrey T. Lyons).
+ 128. Added XDarwin menu bar hiding/showing in rootless mode (Gregory Parker).
+ 127. Fix DDC from reporting misleading information.
+      (#4806 Andrew C Aitchison)
+ 126. Patch to make VBE DDC honour the NoDDC option.
+      Before this, NoDDC disabled only 2 of the 3 ways the server might
+      ask the monitor for DDC infomation.
+      (#4805 Andrew C Aitchison)
+ 125. Stops xf86cfg complaining about non-video chips from Intel.
+      Adds a few PCI card ids for Intel and one for Matrox.
+      (#4804 Andrew C Aitchison)
+ 124. Add support for NVIDIA nForce integrated graphics (Mark Vojkovich).
+ 123. Fix a possible fatal crash in Xv when Xinerama is used (Mark Vojkovich).
+ 122. Corrects typos in output of xf86cfg when checking modules and
+      documents ddc module options (Andrew C Aitchison).
+ 121. On Mac OS X, allow users to disable mouse acceleration changes by
+      XDarwin (Torrey T. Lyons).
+ 120. By default, don't build the MagicTouch input driver until a common layer
+      interface is coded for it (Marc La France).
+ 119. Fix Offscreen Image support for Xv/v4l in tdfx driver (Alan Hourihane).
+ 118. Add MagicTouch driver (A.482, Mauro Ziliani)
+ 117. Fix side effect in XFree86 of the recent changes to libxf86config
+      (A.486, Knuts Andy).
+ 116. Define Xutf8LookupString in X11-def.cpp for Cygwin/XFree86 
+      (#4790, Suhaib Siddiqi).
+ 115. Turn on RandR build for Cygwin/XFree86 (#4789, Harold Hunt).
+ 114. Import of Gregory Parker's rootless code for Mac OS X. The code has
+      been cleaned up, reorganized, and modified to use Cocoa and fb
+      (Gregory Parker and Torrey T. Lyons).
+ 113. Freshen SCO port (#4709, J. Kean Johnston).
+ 112. Fix int10 build for GCC 3.0 (Marc La France).
+ 111. An attempt at fixing the i740 driver to not reference options before they
+      are collected (Marc La France).
+ 110. Fix for RandR build (Bill Crawford).
+ 109. Fix 3Dfx Voodoo Banshee boards with timing issues (Alan Hourihane).
+ 108. Allow Cygwin/XFree86 to be cross compiled (#4784-#4786 Harold Hunt).
+ 107. Fix fatal bug in XAA's N-to-N CopyPlane acceleration (Elliot Lee).
+ 106. Add RandR support to the Kdrive PCMCIA driver (Alan Hourihane).
+ 105. Fix SharedLibGL to SharedLibGlx in cygwin.rules and some Cygwin/XFree86
+      fixes including enabling backing store. (#4770, #4771 Harold Hunt).
+ 104. xf86UnMapVidMem shows the wrong number of arguments in
+      os-support/README.OS-lib (#4357, Guido Guenther).
+ 103. Some driver loader symbol req/ref registration cleanups (David Dawes).
+ 102. Cygwin/XFree86 fixes.
+      Release pressed modifier keys when server looses focus.
+      Remove declaration in lib/X11/lcGetConv.c (no longer needed).
+      Remove unnecessary #if(n)def __CYGWIN__ in lib/X11/lcGetConv.c, one in
+      lib/dps/csconndi.c and one in lib/font/Type1/regions.h.
+      Add a new SharedDepLibraryTarget rule (#4763-#4768, Harold Hunt).
+ 101. Fix bogus handling of BUS_CNTL Mach64 register (Marc La France).
+ 100. Fix a typo in xc/programs/bitmap/Bitmap.h (#4757, Suhaib Siddiqi).
+  99. Add Cygwin/XFree86 manpage and minor tweaks (#4756, Harold Hunt).
+  98. Ensure PCI master aborts are allowed to complete normally on non-root
+      buses (Marc La France).
+  97. Allow ChipScreenInit()'s to load modules during the first server
+      generation (Marc La France).
+  96. Update XvMC header files to match the spec (Matthew Sottek).
+  95. Darwin build configuration changes:
+       - Turn on building Xv and GLX extensions.
+       - Make GLX and GLU build successfully.
+       - Use Darwin's libz instead of building one for XFree86.
+       - Use XFree86's standard compiler optimization flags per CPU type.
+      (Torrey T. Lyons).
+  94. Fix Xserver/Imakefile typo which broke XDarwin build (Torrey T. Lyons).
+  93. Fix Darwin bindist files so that dynamic shared libraries are put in
+      Xbin.tgz instead of Xprog.tgz (Torrey T. Lyons).
+  92. Fix problem in Ib/Xaw/AsciiSrc.c:nitStringOrFile() when descriptor 0
+      is closed, as a zero return value from open(2) is taken as an error
+      (splite at purdue.edu).
+  91. Fix glide driver that causes -configure to fail for all drivers
+      (Alan Hourihane).
+  90. Don't define SVR4 on Cygwin/XFree86 (#4751, Suhaib Siddiqi,  
+      Alan Hourihane).
+  89. Don't override system commands specified in host.def on Cygwin/XFree86
+      (#4753, Alexander Gottwald).
+  88. Fix cursor problem in server respawn's on Cygwin/XFree86 
+      (#4750, Harold Hunt).
+  87. Fix typo definition of CplusplusCmd in cygwin.cf 
+      (#4752, Alexander Gottwald).
+  86. Fix makedepend for use on Cygwin/XFree86.
+      Use makedepend on Cygwin/XFree86. 
+      Fix SharedDepLibraryTarget so that build dependencies are correct,
+      this fixes libGLU's build problem (Alan Hourihane).
+  85. Don't define MKSTEMP on Cygwin/XFree86 (#4725, Harold Hunt).
+  84. Fix memory count function for I128 (Mark Thompson).
+  83. Use TermcapLibrary as -lncurses instead of -ltermcap, fixes problem
+      building xterm/resize on Cygwin/XFree86 (#4749, Harold Hunt).
+  82. Fix X server segfault in the GLX code (Brian Paul).
+  81. PseudoColor fixes for Cygwin/XFree86 (#4745, Harold Hunt).
+  80. Fix broken TGA driver (Alan Hourihane).
+  79. Fix FIFO reset trouble in tdfx driver by lowering the FIFO size due to
+      suspect code in Glide3. (Alan Hourihane).
+  78. Fix Xvideo in tdfx driver when using YUY2 or UYVY data (Alan Hourihane).
+  77. Add two missing symbols to loader reference for the glint driver
+      (#4740, Mike Harris).
+  76. Make Cygwin/XFree86 work at 8bpp, and re-arrange some command line
+      flags. (#4743, Harold Hunt).
+  75. Fix some build issues on Cygwin/XFree86 (#4736, #4737, Suhaib Siddiqi).
+  74. Some Cygwin/XFree86 cleanups (#4735, Harold Hunt).
+  73. Fix XAA's incorrect acceleration of X-Render's repeated sources and 
+      masks (Mark Vojkovich).
+  72. Disable PCI resource conflict checking for Linux/Alpha (Jay Estabrook).
+  71. Fix Linux xf86GetPciSizeFromOS() parsing when the kernel is 64 bit
       and any base or size is larger than 32 bits in magnitude (#4732,
       David S. Miller).
- 617. Make XDarwin ddx pass up proper right and middle mouse button numbers
+  70. Xinstall.sh updates and bug fixes (David Dawes).
+  69. Make XDarwin ddx pass up proper right and middle mouse button numbers
       and fix mouse button 5 (Christoph Pfisterer and Torrey T. Lyons).
- 616. Restore backwards compatibility from 4.0.[2,3] to 4.1.0 for
+  68. Restore backwards compatibility from 4.0.[2,3] to 4.1.0 for
       the i810, r128 and radeon DRI drivers (Gareth Hughes).
- 615. Fix a problem when using patterns of horizontal lines with the mga
+  67. Fix a problem when using patterns of horizontal lines with the mga
       video overlay (#A.442, Ewald Snel).
- 614. Xinstall.sh updates and bug fixes (David Dawes).
- 613. Remove duplicate XineramaLibrary section in X11.tmpl (#4731,
+  66. Remove duplicate XineramaLibrary section in X11.tmpl (#4731,
       Mike Harris).
- 612. Enable building DRI for Linux/ppc, and fix a drm-related bug
+  65. Enable building DRI for Linux/ppc, and fix a drm-related bug
       for Linux/ppc (#4728, 4730, Michel Dänzer).
- 611. Document Options for the r128 and fbdev drivers (#4727, 4729,
+  64. Document Options for the r128 and fbdev drivers (#4727, 4729,
       Michel Dänzer).
- 610. Add a BuildBindist switch which causes a file containing the XFree86
+  63. Add a BuildBindist switch which causes a file containing the XFree86
       version number to be installed in ProjectRoot, include this in
       the Xbin bindist tarballs, and turn on this switch in the bindist
       host.def files.  The purpose is to allow the installer script to
       easily identify which version the bindist tarballs are (David Dawes).
- 609. Resync bindist and Xinstall.sh with changes made for 4.0.3 (David Dawes).
- 608. Fix the Shape extension's XShapeCombineMask to handle cases where
+  62. Resync bindist and Xinstall.sh with changes made for 4.0.3 (David Dawes).
+  61. Fix the Shape extension's XShapeCombineMask to handle cases where
       src_mask is None according to the spec.  This reportedly fixes an
       X server crash (#4715, Huver).
- 607. Make sure -UXF86DRI is after -DXF86DRI when compiling vfb/miinitext.c
-      (#4714, Frederic Lepied).
- 606. Fix ATI Radeon driver on Alpha. Seems as though the BIOS doesn't
+  60. Exclude the DRI extension when NO_HW_ONLY_EXTS is defined (based on
+      #4714, Frederic Lepied).
+  59. Fixup Cygwin/XFree86 after recent Xrandr changes (#4726, Harold Hunt).
+  58. Fix ATI Radeon driver on Alpha. Seems as though the BIOS doesn't
       like Re-POSTing and memory setup gets confused. (Jay Estabrook, Jeff
       Weidemeier)
- 605. Fix build for Cygwin/XFree86 (#4711,#4713 Harold Hunt).
- 604. Fix problem with Xinstall.sh on Darwin 1.3.x (#A.431, Stefan Pantos).
- 603. Update Xinstall.sh and Darwin bindist directories to optionally
+  57. Build fixes for Cygwin/XFree86 (#4710,#4711,#4713 Harold Hunt).
+  56. Fix problem with Xinstall.sh on Darwin 1.3.x (#A.431, Stefan Pantos).
+  55. Update Xinstall.sh and Darwin bindist directories to optionally
       install Quartz support and to add an x86 distribution (Torrey T. Lyons).
-
-XFree86 4.0.99.901 (29 May 2001)
- 602. Add missing return value for miSetPixmapDepths() (#4708,
+  54. Install xterm.termcap and xterm.terminfo when installing xterm
+      (Torrey T. Lyons).
+  53. Add missing return value for miSetPixmapDepths() (#4708,
       ISHIKAWA Mutsumi).
- 601. Fill in the v4l man page template with some useful information (#4707,
+  52. Fill in the v4l man page template with some useful information (#4707,
       Gerd Knorr).
- 600. Fix FFB OpenGL SwapBuffers (#4705, David S. Miller).
- 599. Work around a problem building the rstart specs doc with a symlinked
+  51. Fix FFB OpenGL SwapBuffers (#4705, David S. Miller).
+  50. Fix some mi build warnings (#4695-4701,4704, Adam Sulmicki).
+  49. Work around a problem building the rstart specs doc with a symlinked
       build tree (David Dawes).
- 598. Remove SPARC-specific byte-swapping code that would not work on older
-      SPARC CPUs (part of #4653, David S. Miller).
- 597. NULLify mapVidMem() and remove DEV_MEM #define for Linux/SPARC
-      (#4651, David S. Miller).
- 596. Fix Glint 300SX+Delta support. Add faster 500TX text acceleration
+  48. Fix Glint 300SX+Delta support. Add faster 500TX text acceleration
       based on other code (Alan Hourihane).
- 595. Fixing MTRR split code (hopefully) (Egbert Eich).
- 594. Fixing coredump when doing vbeFree() twice: S3 Virge and C&T
+  47. Remove SPARC-specific byte-swapping code that would not work on older
+      SPARC CPUs (part of #4653, David S. Miller).
+  46. NULLify mapVidMem() and remove DEV_MEM define for Linux/SPARC
+      (#4651, David S. Miller).
+  45. Fixing MTRR split code (hopefully) (Egbert Eich).
+  44. Fixing coredump when doing vbeFree() twice: S3 Virge and C&T
       (Egbert Eich).
- 593. Fixing HWCursor for mga driver in fbdev mode (Egbert Eich).
- 592. Fix xmh's use of XtNewString() with getenv (#4694, Tim Waugh).
- 591. Xdm/PAM fixes: leave it to PAM to observe whether or not an account
+  43. Fixing HWCursor for mga driver in fbdev mode (Egbert Eich).
+  42. Make the entire source tree (except GLX) compile under SunOS/SPARC 5.7.
+      Functions that have yet to be ported are FatalError()'s.  This is
+      temporarily controlled through a BuildXFree86onSparcSunOS #define in
+      host.def (Marc La France).
+  41. Merge support for all Solaris/ix86 versions together (Marc La France).
+  40. Replace Xserver/Imakefile's DDXDIRn scheme with a more general scheme
+      (Marc La France).
+  39. For GCC on SVR4 variants, use -fPIC rather than -fpic to generate shared
+      objects (Marc La France).
+  38. Fix xmh's use of XtNewString() with getenv (#4694, Tim Waugh).
+  37. Xdm/PAM fixes: leave it to PAM to observe whether or not an account
       is locked, and reinitialize credentials after calling initgroups(),
       because sometimes the credentials pam_setcred() gives are in the
       form of group membership (#4693, Mike Harris).
- 590. Add an encodings file for standard box drawing characters for
+  36. Add an encodings file for standard box drawing characters for
       VT100-compatible terminals (#4691, Juliusz Chroboczek).
- 589. Fix warnings when building mieq.c (#4689, Adam Sulmicki).
- 588. Fix some bugs in the cz and sk entried in XKB's keymap/xfree86 file
+  35. Fix warnings when building mieq.c (#4689, Adam Sulmicki).
+  34. Fix some bugs in the cz and sk entried in XKB's keymap/xfree86 file
       (#4692, Ivan Pascal).
- 587. Add 'hr' entries to XKB's keymap/xfree86 and rules/xfree86.lst files
+  33. Add 'hr' entries to XKB's keymap/xfree86 and rules/xfree86.lst files
       (#4687, Nerijus Baliunas).
- 586. Include <X11/Xutil.h> in shape.h to get Region typedef (#4686,
+  32. Include <X11/Xutil.h> in shape.h to get Region typedef (#4686,
       Adam Sulmicki).
- 585. Acceleration fixes for GLINT Permedia1 (Alan Hourihane).
- 584. Ensure glint driver chips don't exceed the specified virtual sizes.
+  31. Acceleration bug fixes for GLINT Permedia1 (Alan Hourihane).
+  30. Ensure glint driver chips don't exceed the specified virtual sizes.
       (Alan Hourihane).
- 583. Remove all VGA'isms from the glint driver, it doesn't need them
+  29. ATI DGA changes (Patrick Chase and Marc La France):
+      - Add accelerated DGA primitives for Mach64 variants;
+      - Add accelerated DGA transparent blits for Rage128 and Radeon;
+      - Fix setting of DGA_CONCURRENT_ACCESS;
+      - Take XaaNo* options into consideration.
+  28. Simplify DGAShutdown() (Marc La France).
+  27. Fix colourmap bug when switching out of a DGA mode (Marc La France).
+  26. Make it possible, but not required, for a driver to initialise DGA after
+      XAA so that it may factor in any XaaNo* options in determining what DGA
+      drawing primitives to support (Marc La France).
+  25. Prevent mode switches while DGA modes are set (Marc La France).
+  24. Remove all VGA'isms from the glint driver, it doesn't need them
       (Alan Hourihane).
- 582. Support the Delta in the glint driver, needed for boards that have
+  23. Support the Delta in the glint driver, needed for boards that have
       the Delta connected to the rasterizer, as it acts as an arbiter for
       the bus. Resolves acceleration troubles. (Alan Hourihane).
- 581. Add an lv entry to XKB's keymap/xfree86 file (#4685, Nerijus Baliunas).
- 580. Fix some typos in XKB's xfree86.lst file (#4684, Nerijus Baliunas).
- 579. Add DDXOSVERRORF ifdefs to the XFree86 ddx code that make use of the
+  22. Add an lv entry to XKB's keymap/xfree86 file (#4685, Nerijus Baliunas).
+  21. Fix some typos in XKB's xfree86.lst file (#4684, Nerijus Baliunas).
+  20. Add DDXOSVERRORF ifdefs to the XFree86 ddx code that make use of the
       OsVendorVErrorFProc feature (#4678, Michel Dänzer).
- 578. Convert the r128 driver's "UseBIOSDisplay" option into a more general
+  19. Convert the r128 driver's "UseBIOSDisplay" option into a more general
       "Display" option (#4678, Michel Dänzer).
- 577. Treat GL_POINT like GL_POINTS and GL_LINE like GL_LINES in the sunffb
-      DRI driver (#4677, David S. Miller)
- 576. Fix bsdLib.rules and bsdLib.tmpl problems that show up when
+  18. Treat GL_POINT like GL_POINTS and GL_LINE like GL_LINES in the sunffb
+      DRI driver (#4677, David S. Miller).
+  17. Some doc updates related to cross compiling (#A.413, Scott A McConnell).
+  16. Fix bsdLib.rules and bsdLib.tmpl problems that show up when
       X11ProjectRoot is defined (#4676, Johnny C. Lam).
- 575. Fix Trident XVideo colorkey at depth 15, 24 (Alan Hourihane).
- 574. Fix a typo in the lv XKB description, and fix things so that it gets
-      installed (#4675, 4679, Andris Pavenis).
- 573. Fix some apm driver bugs, including one that prevented acceleration
+  15. Fix Trident XVideo colorkey at depth 15, 24 (Alan Hourihane).
+  14. Fix some apm driver bugs, including one that prevented acceleration
       from working (#4674, Loïc Grenié).
- 572. Fix 555 (depth 15) palette handling in the i810 driver (#4673,
+  13. Fix 555 (depth 15) palette handling in the i810 driver (#4673,
       Andrew C. Aitchison).
- 571. [SECURITY] Fix authentication issues with mmap() on drm devices
+  12. [SECURITY] Fix authentication issues with mmap() on drm devices
       (Jeff Hartmann).
- 570. Add euro locales and some other missing locales to locale.alias and
+  11. Add euro locales and some other missing locales to locale.alias and
       locale.dir (#4662, 4665, 4667, Mike Harris).
- 569. Fix Romanian XKB map (#4664, Mike Harris).
- 568. Spell Portuguese correctly in XKB lst files (#4663, Mike Harris).
- 567. Fix new ioperm calls in lnx_video.c for Alpha that are not needed
+  10. Fix Romanian XKB map (#4664, Mike Harris).
+   9. Spell Portuguese correctly in XKB lst files (#4663, Mike Harris).
+   8. Fix new ioperm calls in lnx_video.c for Alpha that are not needed
       (Jay Estabrook).
- 566. Fix problems with assembler file dependencies when using gccmakedep
+   7. Add drivers for PCMCIA cards, HP VGA Out F1252A, and the ColorGraphic
+      Voyager VGA card to the KDrive server. Tested on the Compaq IPAQ.
+      Use -listmodes, to check resolutions supported.
+      (Alan Hourihane).
+   6. Add RandR extension (Jim Gettys)
+   5. Fix int10 option handling and DDC max clock reporting (Marc La France).
+   4. Fix problems with assembler file dependencies when using gccmakedep
       with the build (Frederic Lepied).
- 565. Finish DRI resync, including tdfx driver updates for textured video
-      support (VA Linux Systems).
- 564. Fix formatting of max clock reported by DDC (Marc La France).
- 563. Update Japanese localization of XDarwin help file (Toshimitsu Tanaka).
- 562. Update XDarwin man pages, help files, and version info. Add option to
+   3. Update Japanese localization of XDarwin help file (Toshimitsu Tanaka).
+   2. Update XDarwin man pages, help files, and version info. Add option to
       build XDarwin.app bundle for deployment (Torrey Lyons).
+   1. Finish DRI resync, including tdfx driver updates for textured video
+      support (VA Linux Systems).
 
 XFree86 4.0.99.900 (18 May 2001)
  561. Add an XKB description for Latvian (lv) keyboards (#A.411, Ilya Ketris).
@@ -13417,4 +13760,4 @@ XFree86 3.0a (28 April 1994)
 XFree86 3.0 (26 April 1994)
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/CHANGELOG,v 3.1785.2.32 2001/06/02 15:27:50 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/CHANGELOG,v 3.1923 2001/08/20 21:02:05 dawes Exp $

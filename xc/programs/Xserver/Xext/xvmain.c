@@ -21,7 +21,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
-/* $XFree86: xc/programs/Xserver/Xext/xvmain.c,v 1.11 2000/09/08 02:29:41 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/xvmain.c,v 1.12 2001/08/06 20:51:03 dawes Exp $ */
 
 /*
 ** File: 
@@ -195,9 +195,9 @@ XvExtensionInit()
       XvErrorBase = extEntry->errorBase;
 
       EventSwapVector[XvEventBase+XvVideoNotify] = 
-	WriteSwappedVideoNotifyEvent;
+	(EventSwapPtr)WriteSwappedVideoNotifyEvent;
       EventSwapVector[XvEventBase+XvPortNotify] = 
-	WriteSwappedPortNotifyEvent;
+	(EventSwapPtr)WriteSwappedPortNotifyEvent;
 
       (void)MakeAtom(XvName, strlen(XvName), xTrue);
 

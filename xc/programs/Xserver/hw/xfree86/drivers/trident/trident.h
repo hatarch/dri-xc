@@ -21,7 +21,7 @@
  *
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident.h,v 1.40 2001/05/15 10:19:41 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident.h,v 1.42 2001/08/01 00:44:55 tsi Exp $ */
 
 #ifndef _TRIDENT_H_
 #define _TRIDENT_H_
@@ -34,6 +34,7 @@
 #include "xf86i2c.h"
 #include "xf86int10.h"
 #include "shadowfb.h"
+#include "shadow.h"
 #include "xf86xv.h"
 
 typedef struct {
@@ -172,6 +173,7 @@ Bool TRIDENTClockSelect(ScrnInfoPtr pScrn, int no);
 Bool TRIDENTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 void TRIDENTAdjustFrame(int scrnIndex, int x, int y, int flags);
 Bool TRIDENTDGAInit(ScreenPtr pScreen);
+void TRIDENTInitVideo(ScreenPtr pScreen);
 
 unsigned int Tridentddc1Read(ScrnInfoPtr pScrn);
 void TVGARestore(ScrnInfoPtr pScrn, TRIDENTRegPtr tridentReg);
@@ -206,8 +208,7 @@ int TVGA8900SetReadWrite(ScreenPtr pScreen, int bank);
 void TridentFindClock(ScrnInfoPtr pScrn, int clock);
 float CalculateMCLK(ScrnInfoPtr pScrn);
 void TRIDENTRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
-void TRIDENTShadowUpdate (ScreenPtr pScreen, PixmapPtr pShadow, 
-			  RegionPtr damage);
+void TRIDENTShadowUpdate (ScreenPtr pScreen, shadowBufPtr pBuf);
 void TRIDENTPointerMoved(int index, int x, int y);
 void TRIDENTRefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void TRIDENTRefreshArea16(ScrnInfoPtr pScrn, int num, BoxPtr pbox);

@@ -1,7 +1,8 @@
-XCOMM $XFree86: xc/lib/freetype2/Imakefile,v 1.4 2001/05/16 03:57:27 keithp Exp $
+XCOMM $XFree86: xc/lib/freetype2/Imakefile,v 1.5 2001/08/13 21:46:48 dawes Exp $
 
 #define IHaveSubdirs
 #define PassCDebugFlags
+#define NoLibSubdirs
 
 #define DoNormalLib NormalLibFreetype2
 #define DoSharedLib SharedLibFreetype2

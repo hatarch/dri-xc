@@ -22,7 +22,7 @@
  * used in advertising or otherwise to promote the sale, use or other dealings
  * in this Software without prior written authorization from GROUPE BULL.
  */
-/* $XFree86: xc/extras/Xpm/lib/XpmI.h,v 1.4 2000/09/26 15:56:42 tsi Exp $ */
+/* $XFree86: xc/extras/Xpm/lib/XpmI.h,v 1.5 2001/07/24 08:32:53 alanh Exp $ */
 
 /*****************************************************************************\
 * XpmI.h:                                                                     *
@@ -84,7 +84,7 @@ extern FILE *popen();
 
 /* the following is defined in X11R6 but not in previous versions */
 #if defined(__alpha) || defined(__alpha__) || \
-    defined(ia64) || defined(__ia64__)
+    defined(ia64) || defined(__ia64__) || defined(__s390x__)
 #ifndef LONG64
 #define LONG64
 #endif

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/apm/apm_funcs.c,v 1.13 2000/06/30 18:27:02 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/apm/apm_funcs.c,v 1.14 2001/06/15 21:22:45 dawes Exp $ */
 
 #define FASTER
 #ifndef PSZ
@@ -1338,8 +1338,6 @@ BAD_ALIGNMENT:
        int shift = ((long)src & 0x03L) << 3;
 
        if (--dwords) {
-	    int	count;
-
 	    for (count = dwords >> 2; count-- > 0; ) {
 		A(SyncBlt)(pApm);
 		*(CARD32*)pApm->BltMap = *(CARD32*)src;

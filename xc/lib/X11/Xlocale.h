@@ -22,18 +22,13 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
+/* $XFree86: xc/lib/X11/Xlocale.h,v 1.3 2001/07/29 05:01:11 tsi Exp $ */
 
 #ifndef _XLOCALE_H_
 #define _XLOCALE_H_
 
 #include <X11/Xfuncproto.h>
 #include <X11/Xosdefs.h>
-
-#ifndef X_LOCALE
-#ifdef X_NOT_STDC_ENV
-#define X_LOCALE
-#endif
-#endif
 
 #ifndef X_LOCALE
 #include <locale.h>
@@ -57,9 +52,7 @@ _XFUNCPROTOEND
 
 #define setlocale _Xsetlocale
 
-#ifndef NULL
-#define NULL 0
-#endif
+#include <stddef.h>
 
 #endif /* X_LOCALE */
 

@@ -23,7 +23,7 @@ in this Software without prior written authorization from The Open Group.
  * Author:  Keith Packard, MIT X Consortium
  */
 
-/* $XFree86: xc/lib/Xdmcp/Flush.c,v 3.6 2001/01/17 19:42:43 dawes Exp $ */
+/* $XFree86: xc/lib/Xdmcp/Flush.c,v 3.7 2001/07/23 13:15:42 dawes Exp $ */
 
 #ifdef WIN32
 #define _WILLWINSOCK_
@@ -39,13 +39,11 @@ in this Software without prior written authorization from The Open Group.
 #ifdef WIN32
 #include <X11/Xwinsock.h>
 #else
-#ifndef MINIX
 #ifndef Lynx
 #include <sys/socket.h>
 #else
 #include <socket.h>
 #endif /* !Lynx */
-#endif /* !MINIX */
 #endif
 #endif
 
@@ -57,13 +55,6 @@ XdmcpFlush (fd, buffer, to, tolen)
     int		    tolen;
 {
     int result;
-#ifdef MINIX
-    struct sockaddr_in *to_addr;
-    char *b;
-    udp_io_hdr_t *udp_io_hdr;
-    int flags, s_errno;
-#endif /* MINIX */
-
 #ifdef STREAMSCONN
     struct t_unitdata dataunit;
 
@@ -76,33 +67,10 @@ XdmcpFlush (fd, buffer, to, tolen)
     if (result < 0)
 	return FALSE;
 #else
-#ifndef MINIX
     result = sendto (fd, (char *)buffer->data, buffer->pointer, 0,
 		     (struct sockaddr *)to, tolen);
     if (result != buffer->pointer)
 	return FALSE;
-#else /* MINIX */
-    to_addr= (struct sockaddr_in *)to;
-    b= (char *)Xalloc(buffer->pointer + sizeof(udp_io_hdr_t));
-    if (b == NULL)
-    	return FALSE;
-    udp_io_hdr= (udp_io_hdr_t *)b;
-    bcopy((char *)buffer->data, b+sizeof(udp_io_hdr_t), buffer->pointer);
-    udp_io_hdr->uih_dst_addr= to_addr->sin_addr.s_addr;
-    udp_io_hdr->uih_dst_port= to_addr->sin_port;
-    udp_io_hdr->uih_ip_opt_len= 0;
-    udp_io_hdr->uih_data_len= buffer->pointer;
-
-    /* Make the write synchronous by turning of asynch I/O */
-    flags= fcntl(fd, F_GETFD);
-    fcntl(fd, F_SETFD, flags & ~FD_ASYNCHIO);
-    result= write(fd, b, buffer->pointer + sizeof(udp_io_hdr_t));
-    s_errno= errno;
-    Xfree(b);
-    fcntl(fd, F_SETFD, flags);
-    if (result != buffer->pointer + sizeof(udp_io_hdr_t))
-    	return FALSE;
-#endif /* MINIX */
 #endif
     return TRUE;
 }

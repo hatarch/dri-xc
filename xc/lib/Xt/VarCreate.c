@@ -48,6 +48,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
+/* $XFree86: xc/lib/Xt/VarCreate.c,v 3.5 2001/07/29 05:01:12 tsi Exp $ */
 
 #include "IntrinsicI.h"
 #include "StringDefs.h"
@@ -87,21 +88,12 @@ _XtVaCreateWidget(name, widget_class, parent, var, count)
 }
 
 
-#if NeedVarargsPrototypes
 Widget
 XtVaCreateWidget(
     _Xconst char* name,
     WidgetClass widget_class,
     Widget parent,
     ...)
-#else
-/*VARARGS3*/
-Widget XtVaCreateWidget(name, widget_class, parent, va_alist)
-    String name;
-    WidgetClass widget_class;
-    Widget parent;
-    va_dcl
-#endif
 {
     va_list                 var;
     register Widget         widget;
@@ -109,11 +101,11 @@ Widget XtVaCreateWidget(name, widget_class, parent, va_alist)
     WIDGET_TO_APPCON(parent);
 
     LOCK_APP(app);
-    Va_start(var,parent);
+    va_start(var,parent);
     _XtCountVaList(var, &total_count, &typed_count);
     va_end(var);
 
-    Va_start(var,parent);
+    va_start(var,parent);
     widget = _XtVaCreateWidget(name, widget_class, parent, var, total_count);
     va_end(var);
     UNLOCK_APP(app);
@@ -121,21 +113,12 @@ Widget XtVaCreateWidget(name, widget_class, parent, va_alist)
 }
 
 
-#if NeedVarargsPrototypes
 Widget
 XtVaCreateManagedWidget(
     _Xconst char* name,
     WidgetClass widget_class,
     Widget parent,
     ...)
-#else
-/*VARARGS3*/
-Widget XtVaCreateManagedWidget(name, widget_class, parent, va_alist)
-    String name;
-    WidgetClass widget_class;
-    Widget parent;
-    va_dcl
-#endif
 {
     va_list		var;
     register Widget	widget;
@@ -143,11 +126,11 @@ Widget XtVaCreateManagedWidget(name, widget_class, parent, va_alist)
     WIDGET_TO_APPCON(parent);
 
     LOCK_APP(app);
-    Va_start(var,parent);
+    va_start(var,parent);
     _XtCountVaList(var, &total_count, &typed_count);
     va_end(var);
 
-    Va_start(var,parent);
+    va_start(var,parent);
     widget = _XtVaCreateWidget(name, widget_class, parent, var, total_count);
     XtManageChild(widget);
     va_end(var);
@@ -156,7 +139,6 @@ Widget XtVaCreateManagedWidget(name, widget_class, parent, va_alist)
 }
 
 
-#if NeedVarargsPrototypes
 Widget
 XtVaAppCreateShell(
     _Xconst char* name,
@@ -164,15 +146,6 @@ XtVaAppCreateShell(
     WidgetClass widget_class,
     Display* display,
     ...)
-#else
-/*VARARGS4*/
-Widget XtVaAppCreateShell(name, class, widget_class, display, va_alist)
-    String name;
-    String class;
-    WidgetClass widget_class;
-    Display* display;
-    va_dcl
-#endif
 {
     va_list                 var;
     register Widget         widget;
@@ -182,11 +155,11 @@ Widget XtVaAppCreateShell(name, class, widget_class, display, va_alist)
     DPY_TO_APPCON(display);
 
     LOCK_APP(app);
-    Va_start(var,display);
+    va_start(var,display);
     _XtCountVaList(var, &total_count, &typed_count);
     va_end(var);
 
-    Va_start(var,display);
+    va_start(var,display);
 
     _XtVaToTypedArgList(var, total_count, &typed_args, &num_args);
     widget = _XtAppCreateShell(name, class, widget_class, display,
@@ -201,21 +174,12 @@ Widget XtVaAppCreateShell(name, class, widget_class, display, va_alist)
 }
 
 
-#if NeedVarargsPrototypes
 Widget
 XtVaCreatePopupShell(
     _Xconst char* name,
     WidgetClass widget_class,
     Widget parent,
     ...)
-#else
-/*VARARGS3*/
-Widget XtVaCreatePopupShell(name, widget_class, parent, va_alist)
-    String name;
-    WidgetClass widget_class;
-    Widget parent;
-    va_dcl
-#endif
 {
     va_list                 var;
     register Widget         widget;
@@ -225,11 +189,11 @@ Widget XtVaCreatePopupShell(name, widget_class, parent, va_alist)
     WIDGET_TO_APPCON(parent);
 
     LOCK_APP(app);
-    Va_start(var,parent);
+    va_start(var,parent);
     _XtCountVaList(var, &total_count, &typed_count);
     va_end(var);
 
-    Va_start(var,parent);
+    va_start(var,parent);
 
     _XtVaToTypedArgList(var, total_count, &typed_args, &num_args);
     widget = _XtCreatePopupShell(name, widget_class, parent,
@@ -243,15 +207,8 @@ Widget XtVaCreatePopupShell(name, widget_class, parent, va_alist)
     return widget;
 }
 
-#if NeedVarargsPrototypes
 void
 XtVaSetValues(Widget widget, ...)
-#else
-/*VARARGS1*/
-void XtVaSetValues(widget, va_alist)
-    Widget widget;
-    va_dcl
-#endif
 {
     va_list                 var;
     ArgList                 args = NULL;
@@ -260,11 +217,11 @@ void XtVaSetValues(widget, va_alist)
     WIDGET_TO_APPCON(widget);
 
     LOCK_APP(app);
-    Va_start(var,widget);
+    va_start(var,widget);
     _XtCountVaList(var, &total_count, &typed_count);
     va_end(var);
 
-    Va_start(var,widget);
+    va_start(var,widget);
 
     _XtVaToArgList(widget, var, total_count, &args, &num_args);
     XtSetValues(widget, args, num_args);
@@ -275,24 +232,15 @@ void XtVaSetValues(widget, va_alist)
 }
 
 
-#if NeedVarargsPrototypes
 void
 XtVaSetSubvalues(XtPointer base, XtResourceList resources, Cardinal num_resources, ...)
-#else
-/*VARARGS3*/
-void XtVaSetSubvalues(base, resources, num_resources, va_alist)
-    XtPointer base;
-    XtResourceList resources;
-    Cardinal num_resources;
-    va_dcl
-#endif
 {
     va_list	var;
     ArgList    	args;
     Cardinal   	num_args;
     int		total_count, typed_count;		
 
-    Va_start(var, num_resources);
+    va_start(var, num_resources);
     _XtCountVaList(var, &total_count, &typed_count);
     va_end(var);
 
@@ -300,7 +248,7 @@ void XtVaSetSubvalues(base, resources, num_resources, va_alist)
 	XtWarning("XtVaTypedArg is not valid in XtVaSetSubvalues()\n");
     }
 
-    Va_start(var, num_resources);
+    va_start(var, num_resources);
     _XtVaToArgList((Widget)NULL, var, total_count, &args, &num_args);
 
     XtSetSubvalues(base, resources, num_resources, args, num_args);
@@ -312,7 +260,6 @@ void XtVaSetSubvalues(base, resources, num_resources, va_alist)
     va_end(var);
 }
 
-#if NeedVarargsPrototypes
 Widget
 _XtVaOpenApplication(
     XtAppContext *app_context_return,
@@ -324,21 +271,6 @@ _XtVaOpenApplication(
     String *fallback_resources,
     WidgetClass widget_class,
     va_list var_args)
-#else
-/*VARARGS8*/
-Widget _XtVaOpenApplication(app_context_return, application_class, options,
-			    num_options, argc_in_out, argv_in_out,
-			    fallback_resources, widget_class, var_args)
-    XtAppContext *app_context_return;
-    char *application_class;
-    XrmOptionDescList options;
-    Cardinal num_options;
-    int *argc_in_out;
-    String *argv_in_out;
-    String *fallback_resources;
-    WidgetClass widget_class;
-    va_list var_args;
-#endif
 {
     XtAppContext app_con;
     Display * dpy;
@@ -393,7 +325,6 @@ Widget _XtVaOpenApplication(app_context_return, application_class, options,
     return(root);
 }
 
-#if NeedVarargsPrototypes
 Widget
 _XtVaAppInitialize(
     XtAppContext *app_context_return,
@@ -404,20 +335,6 @@ _XtVaAppInitialize(
     String *argv_in_out,
     String *fallback_resources,
     va_list var_args)
-#else
-/*VARARGS7*/
-Widget _XtVaAppInitialize(app_context_return, application_class, options,
-			  num_options, argc_in_out, argv_in_out,
-			  fallback_resources, var_args)
-    XtAppContext *app_context_return;
-    char *application_class;
-    XrmOptionDescList options;
-    Cardinal num_options;
-    int *argc_in_out;
-    String *argv_in_out;
-    String *fallback_resources;
-    va_list var_args;
-#endif
 {
     return _XtVaOpenApplication(app_context_return, application_class,
 				options, num_options,
@@ -432,7 +349,6 @@ Widget _XtVaAppInitialize(app_context_return, application_class, options,
  * _XtVaOpenApplication and to _XtVaAppInitialize.
  */
 
-#if NeedVarargsPrototypes
 Widget
 XtVaOpenApplication(
     XtAppContext *app_context_return,
@@ -444,30 +360,15 @@ XtVaOpenApplication(
     String *fallback_resources,
     WidgetClass widget_class,
     ...)
-#else
-Widget XtVaOpenApplication(app_context_return, application_class, options,
-			 num_options, argc_in_out, argv_in_out,
-			 fallback_resources, widget_class, va_alist)
-    XtAppContext *app_context_return;
-    String application_class;
-    XrmOptionDescList options;
-    Cardinal num_options;
-    int *argc_in_out;
-    String *argv_in_out;
-    String *fallback_resources;
-    WidgetClass widget_class;
-    va_dcl
-#endif
 {
     va_list	var;
 
-    Va_start(var, widget_class);    
+    va_start(var, widget_class);    
     return _XtVaOpenApplication(app_context_return, (String)application_class,
 				options, num_options, argc_in_out, argv_in_out,
 				fallback_resources, widget_class, var);
 }
 
-#if NeedVarargsPrototypes
 Widget
 XtVaAppInitialize(
     XtAppContext *app_context_return,
@@ -478,23 +379,10 @@ XtVaAppInitialize(
     String *argv_in_out,
     String *fallback_resources,
     ...)
-#else
-Widget XtVaAppInitialize(app_context_return, application_class, options,
-			 num_options, argc_in_out, argv_in_out,
-			 fallback_resources, va_alist)
-    XtAppContext *app_context_return;
-    String application_class;
-    XrmOptionDescList options;
-    Cardinal num_options;
-    int *argc_in_out;
-    String *argv_in_out;
-    String *fallback_resources;
-    va_dcl
-#endif
 {
     va_list	var;
 
-    Va_start(var, fallback_resources);    
+    va_start(var, fallback_resources);    
     return _XtVaOpenApplication(app_context_return, (String)application_class,
 				options, num_options, argc_in_out, argv_in_out,
 				fallback_resources,

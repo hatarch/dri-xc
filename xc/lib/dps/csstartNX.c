@@ -35,6 +35,7 @@
  * 
  * Author:  Adobe Systems Incorporated
  */
+/* $XFree86: xc/lib/dps/csstartNX.c,v 1.5 2001/07/29 05:01:13 tsi Exp $ */
 
 #include <sys/param.h>
 #include <X11/X.h>
@@ -53,9 +54,7 @@
 
 /* ---Defines--- */
 
-#ifndef NULL
-#define NULL (void *) 0
-#endif
+#include <stddef.h>
   
 #define DOZETIME 1              /* time to wait for agent to start up (sec) */
 

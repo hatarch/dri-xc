@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/kinput.c,v 1.13.2.1 2001/05/25 18:50:08 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/kinput.c,v 1.20 2001/08/09 09:06:08 keithp Exp $ */
 
 #include "kdrive.h"
 #include "inputstr.h"
@@ -37,8 +37,6 @@ static DeviceIntPtr	pKdKeyboard, pKdPointer;
 
 static KdMouseFuncs	*kdMouseFuncs;
 static KdKeyboardFuncs	*kdKeyboardFuncs;
-static int		kdMouseFd = -1;
-static int		kdKeyboardFd = -1;
 static unsigned long	kdEmulationTimeout;
 static Bool		kdTimeoutPending;
 static int		kdBellPitch;
@@ -53,8 +51,7 @@ static KdMouseMatrix	kdMouseMatrix = {
 };
 
 #ifdef TOUCHSCREEN
-static KdTsFuncs	*kdTsFuncs;
-static int		kdTsFd = -1;
+static KdMouseFuncs	*kdTsFuncs;
 #endif
 
 int		kdMinScanCode;
@@ -78,17 +75,26 @@ CARD8		kdKeyState[KD_KEY_COUNT/8];
 
 #define IsKeyDown(key) ((kdKeyState[(key) >> 3] >> ((key) & 7)) & 1)
 
+#define KD_MAX_INPUT_FDS    8
+
+typedef struct _kdInputFd {
+    int	    type;
+    int	    fd;
+    void    (*read) (int fd, void *closure);
+    void    *closure;
+} KdInputFd;
+
+KdInputFd    	kdInputFds[KD_MAX_INPUT_FDS];
+int		kdNumInputFds;
+int		kdInputTypeSequence;
+
 void
 KdSigio (int sig)
 {
-#ifdef TOUCHSCREEN    
-    if (kdTsFd >= 0)
- 	(*kdTsFuncs->Read) (kdTsFd);
-#endif
-    if (kdMouseFd >= 0)
-	(*kdMouseFuncs->Read) (kdMouseFd);
-    if (kdKeyboardFd >= 0)
-	(*kdKeyboardFuncs->Read) (kdKeyboardFd);
+    int	i;
+
+    for (i = 0; i < kdNumInputFds; i++)
+	(*kdInputFds[i].read) (kdInputFds[i].fd, kdInputFds[i].closure);
 }
 
 void
@@ -111,7 +117,7 @@ KdUnblockSigio (void)
     sigprocmask (SIG_UNBLOCK, &set, 0);
 }
 
-#define VERIFY_SIGIO
+#undef VERIFY_SIGIO
 #ifdef VERIFY_SIGIO
 
 void
@@ -127,7 +133,7 @@ KdAssertSigioBlocked (char *where)
 
 #else
 
-#define KdVerifySigioBlocked(s)
+#define KdAssertSigioBlocked(s)
 
 #endif
 
@@ -183,17 +189,56 @@ KdRemoveFd (int fd)
     }
 }
 
+int
+KdAllocInputType (void)
+{
+    return ++kdInputTypeSequence;
+}
+
+Bool
+KdRegisterFd (int type, int fd, void (*read) (int fd, void *closure), void *closure)
+{
+    if (kdNumInputFds == KD_MAX_INPUT_FDS)
+	return FALSE;
+    kdInputFds[kdNumInputFds].type = type;
+    kdInputFds[kdNumInputFds].fd = fd;
+    kdInputFds[kdNumInputFds].read = read;
+    kdInputFds[kdNumInputFds].closure = closure;
+    ++kdNumInputFds;
+    if (kdInputEnabled)
+	KdAddFd (fd);
+    return TRUE;
+}
+
+void
+KdUnregisterFds (int type, Bool do_close)
+{
+    int	i;
+
+    for (i = 0; i < kdNumInputFds;)
+    {
+	if (kdInputFds[i].type == type)
+	{
+	    if (kdInputEnabled)
+		KdRemoveFd (kdInputFds[i].fd);
+	    if (do_close)
+		close (kdInputFds[i].fd);
+	    --kdNumInputFds;
+	    for (; i < kdNumInputFds; i++)
+		kdInputFds[i] = kdInputFds[i+1];
+	}
+	else
+	    i++;
+    }
+}
+
 void
 KdDisableInput (void)
 {
-#ifdef TOUCHSCREEN
-    if (kdTsFd >= 0)
-    	KdRemoveFd (kdTsFd);
-#endif
-    if (kdMouseFd >= 0)
-	KdRemoveFd (kdMouseFd);
-    if (kdKeyboardFd >= 0)
-	KdRemoveFd (kdKeyboardFd);
+    int	i;
+
+    for (i = 0; i < kdNumInputFds; i++)
+	KdRemoveFd (kdInputFds[i].fd);
     kdInputEnabled = FALSE;
 }
 
@@ -201,16 +246,12 @@ void
 KdEnableInput (void)
 {
     xEvent	xE;
+    int	i;
     
     kdInputEnabled = TRUE;
-#ifdef TOUCHSCREEN
-    if (kdTsFd >= 0)
-    	KdAddFd (kdTsFd);
-#endif
-    if (kdMouseFd >= 0)
-	KdAddFd (kdMouseFd);
-    if (kdKeyboardFd >= 0)
-	KdAddFd (kdKeyboardFd);
+    for (i = 0; i < kdNumInputFds; i++)
+	KdAddFd (kdInputFds[i].fd);
+    
     /* reset screen saver */
     xE.u.keyButtonPointer.time = GetTimeInMillis ();
     NoticeEventTime (&xE);
@@ -241,18 +282,10 @@ KdMouseProc(DeviceIntPtr pDevice, int onoff)
 	pDev->on = TRUE;
 	pKdPointer = pDevice;
 	if (kdMouseFuncs)
-	{
-	    kdMouseFd = (*kdMouseFuncs->Init) ();
-	    if (kdMouseFd >= 0 && kdInputEnabled)
-		KdAddFd (kdMouseFd);
-	}
+	    (*kdMouseFuncs->Init) ();
 #ifdef TOUCHSCREEN
 	if (kdTsFuncs)
-	{
-	    kdTsFd = (*kdTsFuncs->Init) ();
-	    if (kdTsFd >= 0 && kdInputEnabled)
-		KdAddFd (kdTsFd);
-	}
+	    (*kdTsFuncs->Init) ();
 #endif
 	break;
     case DEVICE_OFF:
@@ -261,21 +294,11 @@ KdMouseProc(DeviceIntPtr pDevice, int onoff)
 	{
 	    pDev->on = FALSE;
 	    pKdPointer = 0;
-	    if (kdMouseFd >= 0)
-	    {
-		if (kdInputEnabled)
-		    KdRemoveFd (kdMouseFd);
-		(*kdMouseFuncs->Fini) (kdMouseFd);
-		kdMouseFd = -1;
-	    }
+	    if (kdMouseFuncs)
+		(*kdMouseFuncs->Fini) ();
 #ifdef TOUCHSCREEN
-	    if (kdTsFd >= 0)
-	    {
-		if (kdInputEnabled)
-		    KdRemoveFd (kdTsFd);
-		(*kdTsFuncs->Fini) (kdTsFd);
-		kdTsFd = -1;
-	    }
+	    if (kdTsFuncs >= 0)
+		(*kdTsFuncs->Fini) ();
 #endif
 	}
 	break;
@@ -354,11 +377,7 @@ KdKeybdProc(DeviceIntPtr pDevice, int onoff)
 	pDev->on = TRUE;
 	pKdKeyboard = pDevice;
 	if (kdKeyboardFuncs)
-	{
-	    kdKeyboardFd = (*kdKeyboardFuncs->Init) ();
-	    if (kdKeyboardFd >= 0 && kdInputEnabled)
-		KdAddFd (kdKeyboardFd);
-	}
+	    (*kdKeyboardFuncs->Init) ();
 	break;
     case DEVICE_OFF:
     case DEVICE_CLOSE:
@@ -366,13 +385,8 @@ KdKeybdProc(DeviceIntPtr pDevice, int onoff)
 	if (pDev->on)
 	{
 	    pDev->on = FALSE;
-	    if (kdKeyboardFd >= 0)
-	    {
-		if (kdInputEnabled)
-		    KdRemoveFd (kdKeyboardFd);
-		(*kdKeyboardFuncs->Fini) (kdKeyboardFd);
-		kdKeyboardFd = -1;
-	    }
+	    if (kdKeyboardFuncs)
+		(*kdKeyboardFuncs->Fini) ();
 	}
 	break;
     }
@@ -497,7 +511,7 @@ KdInitInput(KdMouseFuncs    *pMouseFuncs,
 
 #ifdef TOUCHSCREEN
 void
-KdInitTouchScreen(KdTsFuncs *pTsFuncs)
+KdInitTouchScreen(KdMouseFuncs *pTsFuncs)
 {
     kdTsFuncs = pTsFuncs;
 }
@@ -992,7 +1006,7 @@ extern int nClients;
 void
 KdCheckSpecialKeys(xEvent *xE)
 {
-    KeySym	sym;
+    KeySym	sym = KEYCOL1(xE->u.u.detail);
     
     if (!pKdKeyboard) return;
 
@@ -1001,7 +1015,25 @@ KdCheckSpecialKeys(xEvent *xE)
      */
     
     if (xE->u.u.type == KeyRelease) return;
-    
+
+#ifdef XIPAQ
+    /* 
+     * Check for buttons 1, 2 and 3 on the iPAQ
+     */
+    if (sym == XK_Pointer_Button1) {
+	KdEnqueueMouseEvent(KD_MOUSE_DELTA | KD_BUTTON_1, 0, 0);
+	return;
+    }
+    if (sym == XK_Pointer_Button2) {
+	KdEnqueueMouseEvent(KD_MOUSE_DELTA | KD_BUTTON_2, 0, 0);
+	return;
+    }
+    if (sym == XK_Pointer_Button3) {
+	KdEnqueueMouseEvent(KD_MOUSE_DELTA | KD_BUTTON_3, 0, 0);
+	return;
+    }
+#endif
+
     /*
      * Check for control/alt pressed
      */
@@ -1009,7 +1041,6 @@ KdCheckSpecialKeys(xEvent *xE)
 	(ControlMask|Mod1Mask))
 	return;
     
-    sym = KEYCOL1(xE->u.u.detail);
     
     /*
      * Let OS function see keysym first
@@ -1337,29 +1368,17 @@ KdWakeupHandler (int		screen,
 {
     int	    result = (int) lresult;
     fd_set  *pReadmask = (fd_set *) readmask;
+    int	    i;
     
     if (kdInputEnabled && result > 0)
     {
-	if (kdMouseFd >= 0 && FD_ISSET (kdMouseFd, pReadmask))
-	{
-	    KdBlockSigio ();
-	    (*kdMouseFuncs->Read) (kdMouseFd);
-	    KdUnblockSigio ();
-	}
-#ifdef TOUCHSCREEN
-	if (kdTsFd >= 0 && FD_ISSET (kdTsFd, pReadmask))
-	{
-	    KdBlockSigio ();
-	    (*kdTsFuncs->Read) (kdTsFd);
-	    KdUnblockSigio ();
-	}
-#endif
-	if (kdKeyboardFd >= 0 && FD_ISSET (kdKeyboardFd, pReadmask))
-	{
-	    KdBlockSigio ();
-	    (*kdKeyboardFuncs->Read) (kdKeyboardFd);
-	    KdUnblockSigio ();
-	}
+	for (i = 0; i < kdNumInputFds; i++)
+	    if (FD_ISSET (kdInputFds[i].fd, pReadmask))
+	    {
+		KdBlockSigio ();
+		(*kdInputFds[i].read) (kdInputFds[i].fd, kdInputFds[i].closure);
+		KdUnblockSigio ();
+	    }
     }
     if (kdTimeoutPending)
     {
@@ -1375,69 +1394,117 @@ KdWakeupHandler (int		screen,
 	KdProcessSwitch ();
 }
 
+#define KdScreenOrigin(pScreen) (&(KdGetScreenPriv(pScreen)->screen->origin))
+
 static Bool
 KdCursorOffScreen(ScreenPtr *ppScreen, int *x, int *y)
 {
     ScreenPtr	pScreen  = *ppScreen;
+    ScreenPtr	pNewScreen;
     int		n;
+    int		dx, dy;
+    int		best_x, best_y;
+    int		n_best_x, n_best_y;
     CARD32	ms;
     
     if (kdDisableZaphod || screenInfo.numScreens <= 1)
 	return FALSE;
-    if (*x < 0 || *y < 0)
-    {
-        ms = GetTimeInMillis ();
-	if (kdOffScreen && (int) (ms - kdOffScreenTime) < 1000)
-	    return FALSE;
-	kdOffScreen = TRUE;
-	kdOffScreenTime = ms;
+
+    if (0 <= *x && *x < pScreen->width && 0 <= *y && *y < pScreen->height)
+	return FALSE;
 	
-	n = pScreen->myNum - 1;
-	if (n < 0)
-	    n = screenInfo.numScreens - 1;
-	pScreen = screenInfo.screens[n];
+    ms = GetTimeInMillis ();
+    if (kdOffScreen && (int) (ms - kdOffScreenTime) < 1000)
+	return FALSE;
+    kdOffScreen = TRUE;
+    kdOffScreenTime = ms;
+    n_best_x = -1;
+    best_x = 32767;
+    n_best_y = -1;
+    best_y = 32767;
+    for (n = 0; n < screenInfo.numScreens; n++)
+    {
+	pNewScreen = screenInfo.screens[n];
+	if (pNewScreen == pScreen) 
+	    continue;
+	dx = KdScreenOrigin(pNewScreen)->x - KdScreenOrigin(pScreen)->x;
+	dy = KdScreenOrigin(pNewScreen)->y - KdScreenOrigin(pScreen)->y;
 	if (*x < 0)
-	    *x += pScreen->width;
+	{
+	    if (dx <= 0 && -dx < best_x)
+	    {
+		best_x = -dx;
+		n_best_x = n;
+	    }
+	}
+	else if (*x >= pScreen->width)
+	{
+	    if (dx >= 0 && dx < best_x)
+	    {
+		best_x = dx;
+		n_best_x = n;
+	    }
+	}
 	if (*y < 0)
-	    *y += pScreen->height;
-	*ppScreen = pScreen;
-	return TRUE;
+	{
+	    if (dy <= 0 && -dy < best_y)
+	    {
+		best_y = -dy;
+		n_best_y = n;
+	    }
+	}
+	else if (*y >= pScreen->height)
+	{
+	    if (dy >= 0 && dy < best_y)
+	    {
+		best_y = dy;
+		n_best_y = n;
+	    }
+	}
     }
-    else if (*x >= pScreen->width || *y >= pScreen->height)
-    {
-        ms = GetTimeInMillis ();
-	if (kdOffScreen && (int) (ms - kdOffScreenTime) < 1000)
-	    return FALSE;
-	kdOffScreen = TRUE;
-	kdOffScreenTime = ms;
-	
-	n = pScreen->myNum + 1;
-	if (n >= screenInfo.numScreens)
-	    n = 0;
-	if (*x >= pScreen->width)
-	    *x -= pScreen->width;
-	if (*y >= pScreen->height)
-	    *y -= pScreen->height;
-	pScreen = screenInfo.screens[n];
-	*ppScreen = pScreen;
-	return TRUE;
-    }
-    return FALSE;
+    if (best_y < best_x)
+	n_best_x = n_best_y;
+    if (n_best_x == -1)
+	return FALSE;
+    pNewScreen = screenInfo.screens[n_best_x];
+    
+    if (*x < 0)
+	*x += pNewScreen->width;
+    if (*y < 0)
+	*y += pNewScreen->height;
+    
+    if (*x >= pScreen->width)
+	*x -= pScreen->width;
+    if (*y >= pScreen->height)
+	*y -= pScreen->height;
+    
+    *ppScreen = pNewScreen;
+    return TRUE;
 }
 
 static void
 KdCrossScreen(ScreenPtr pScreen, Bool entering)
 {
+#ifndef XIPAQ
     if (entering)
 	KdEnableScreen (pScreen);
     else
 	KdDisableScreen (pScreen);
+#endif
 }
+
+#ifdef TOUCHSCREEN
+/* HACK! */
+extern int TsScreen;
+#endif
 
 static void
 KdWarpCursor (ScreenPtr pScreen, int x, int y)
 {
     KdBlockSigio ();
+#ifdef TOUCHSCREEN
+    TsScreen = pScreen->myNum;
+#endif
     miPointerWarpCursor (pScreen, x, y);
     KdUnblockSigio ();
 }

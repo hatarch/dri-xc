@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/Xext/XAppgroup.c,v 1.7 2001/01/17 19:42:46 dawes Exp $ */
+/* $XFree86: xc/lib/Xext/XAppgroup.c,v 1.8 2001/07/25 15:04:50 dawes Exp $ */
 /*
 
 Copyright 1996, 1998  The Open Group
@@ -39,11 +39,7 @@ in this Software without prior written authorization from The Open Group.
 #include "Xext.h"
 #include "extutil.h"
 
-#if NeedVarargsPrototypes
-#define Va_start(a,b) va_start(a,b)
-#else
-#define Va_start(a,b) va_start(a)
-#endif
+#include <stdarg.h>
 
 struct xagstuff {
     int attrib_mask;
@@ -269,17 +265,10 @@ Bool XagDestroyApplicationGroup(dpy,app_group)
 }
 
 Bool
-#if NeedVarargsPrototypes
 XagGetApplicationGroupAttributes(
     Display* dpy,
     XAppGroup app_group,
     ...)
-#else
-XagGetApplicationGroupAttributes(dpy, app_group, va_alist)
-    Display* dpy;
-    XAppGroup app_group;
-    va_dcl
-#endif
 {
     va_list var;
     XExtDisplayInfo *info = find_display (dpy);
@@ -299,7 +288,7 @@ XagGetApplicationGroupAttributes(dpy, app_group, va_alist)
 	SyncHandle();
 	return False;
     }
-    Va_start (var, app_group);
+    va_start (var, app_group);
     for (attr = va_arg(var, int); attr != 0; attr = va_arg(var, int)) {
 	void* ptr;
 

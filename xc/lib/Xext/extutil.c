@@ -41,6 +41,7 @@ in this Software without prior written authorization from The Open Group.
  *         XSetExtensionErrorHandler	establish an extension error handler
  *         XMissingExtension		raise an error about missing ext
  */
+/* $XFree86: xc/lib/Xext/extutil.c,v 1.3 2001/08/18 11:55:49 tsi Exp $ */
 
 #include <stdio.h>
 #include "Xlibint.h"
@@ -232,10 +233,10 @@ XExtDisplayInfo *XextFindDisplay (extinfo, dpy)
 
 
 
-static int _default_exterror (dpy, ext_name, reason)
-    Display *dpy;
-    char *ext_name;
-    char *reason;
+static int _default_exterror (
+    Display *dpy,
+    char *ext_name,
+    char *reason)
 {
     fprintf (stderr, "Xlib:  extension \"%s\" %s on display \"%s\".\n",
 	     ext_name, reason, DisplayString(dpy));

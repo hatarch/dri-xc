@@ -41,7 +41,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
-/* $XFree86: xc/programs/Xserver/os/connection.c,v 3.46 2001/04/27 12:51:07 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/os/connection.c,v 3.50 2001/08/16 08:23:34 alanh Exp $ */
 /*****************************************************************
  *  Stuff to create connections --- OS dependent
  *
@@ -66,15 +66,11 @@ SOFTWARE.
 #include "Xproto.h"
 #include <X11/Xtrans.h>
 #include <errno.h>
-#ifdef X_NOT_STDC_ENV
-extern int errno;
-#endif
-
 #include <signal.h>
 #include <stdio.h>
 
 #ifndef WIN32
-#if defined(MINIX) || defined(Lynx)
+#if defined(Lynx)
 #include <socket.h>
 #else
 #include <sys/socket.h>
@@ -99,12 +95,6 @@ extern int errno;
 
 #ifdef AIXV3
 #include <sys/ioctl.h>
-#endif
-
-#ifdef MINIX
-#include <sys/nbio.h>
-
-#define select(n,r,w,x,t) nbio_select(n,r,w,x,t)
 #endif
 
 #ifdef __EMX__
@@ -137,7 +127,7 @@ extern __const__ int _nfiles;
 #include <server/ip/gen/inet.h>
 #endif
 
-#if !defined(AMOEBA) && !defined(_MINIX) && !defined(__EMX__)
+#if !defined(__EMX__)
 #ifndef Lynx
 #include <sys/uio.h>
 #else
@@ -269,6 +259,8 @@ InitConnectionLimits()
 {
     lastfdesc = -1;
 
+#ifndef __CYGWIN__
+
 #ifndef __EMX__
 
 #if !defined(XNO_SYSCONF) && defined(_SC_OPEN_MAX)
@@ -288,6 +280,8 @@ InitConnectionLimits()
 #else /* __EMX__ */
     lastfdesc = _nfiles - 1;
 #endif
+
+#endif /* __CYGWIN__ */
 
     /* This is the fallback */
     if (lastfdesc < 0)
@@ -871,7 +865,6 @@ EstablishNewConnections(clientUnused, closure)
     register OsCommPtr oc;
     fd_set tmask;
 
-#ifndef AMOEBA
     XFD_ANDSET (&tmask, (fd_set*)closure, &WellKnownConnections);
     XFD_COPYSET(&tmask, &readyconnections);
     if (!XFD_ANYSET(&readyconnections))
@@ -889,12 +882,6 @@ EstablishNewConnections(clientUnused, closure)
 		CloseDownClient(client);     
 	}
     }
-#else /* AMOEBA */
-    /* EstablishNewConnections is only called when there is one new
-     * connection waiting on the first transport.
-     */
-    readyconnections = 1;
-#endif /* AMOEBA */
 #ifndef WIN32
     for (i = 0; i < howmany(XFD_SETSIZE, NFDBITS); i++)
     {
@@ -966,7 +953,6 @@ XtransConnInfo trans_conn;
     struct iovec iov[3];
     char byteOrder = 0;
     int whichbyte = 1;
-#ifndef AMOEBA
     struct timeval waittime;
     fd_set mask;
 
@@ -977,7 +963,6 @@ XtransConnInfo trans_conn;
     FD_ZERO(&mask);
     FD_SET(fd, &mask);
     (void)Select(fd + 1, &mask, NULL, NULL, &waittime);
-#endif
     /* try to read the byte-order of the connection */
     (void)_XSERVTransRead(trans_conn, &byteOrder, 1);
     if ((byteOrder == 'l') || (byteOrder == 'B'))
@@ -1076,7 +1061,6 @@ CheckConnections()
     fd_set savedAllClients;
 #endif
 
-#ifndef AMOEBA
     notime.tv_sec = 0;
     notime.tv_usec = 0;
 
@@ -1107,7 +1091,6 @@ CheckConnections()
 	if (r < 0)
 	    CloseDownClient(clients[ConnectionTranslation[curclient]]);
     }	
-#endif
 #endif
 }
 
@@ -1140,7 +1123,7 @@ CloseDownConnection(client)
 	AuditF("client %d disconnected\n", client->index);
 }
 
-
+void
 AddEnabledDevice(fd)
     int fd;
 {
@@ -1150,7 +1133,7 @@ AddEnabledDevice(fd)
 	FD_SET(fd, &SavedAllSockets);
 }
 
-
+void
 RemoveEnabledDevice(fd)
     int fd;
 {
@@ -1170,6 +1153,7 @@ RemoveEnabledDevice(fd)
  *    This routine is "undone" by ListenToAllClients()
  *****************/
 
+void
 OnlyListenToOneClient(client)
     ClientPtr client;
 {
@@ -1202,6 +1186,7 @@ OnlyListenToOneClient(client)
  *    Undoes OnlyListentToOneClient()
  ****************/
 
+void
 ListenToAllClients()
 {
     if (GrabInProgress)
@@ -1219,6 +1204,7 @@ ListenToAllClients()
  *    Must have cooresponding call to AttendClient.
  ****************/
 
+void
 IgnoreClient (client)
     ClientPtr	client;
 {
@@ -1263,6 +1249,7 @@ IgnoreClient (client)
  *    Adds one client back into the input masks.
  ****************/
 
+void
 AttendClient (client)
     ClientPtr	client;
 {
@@ -1296,6 +1283,7 @@ AttendClient (client)
 
 /* make client impervious to grabs; assume only executing client calls this */
 
+void
 MakeClientGrabImpervious(client)
     ClientPtr client;
 {
@@ -1315,6 +1303,7 @@ MakeClientGrabImpervious(client)
 
 /* make client pervious to grabs; assume only executing client calls this */
 
+void
 MakeClientGrabPervious(client)
     ClientPtr client;
 {

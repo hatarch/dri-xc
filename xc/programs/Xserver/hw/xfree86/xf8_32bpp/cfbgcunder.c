@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/cfbgcunder.c,v 1.2 2000/02/12 05:43:24 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/cfbgcunder.c,v 1.3 2001/08/01 00:44:57 tsi Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
@@ -58,6 +58,7 @@ SOFTWARE.
 #include "mistruct.h"
 #include "mibstore.h"
 #include "migc.h"
+#include "mioverlay.h"
 
 #include "cfbmskbits.h"
 #include "cfb8bit.h"

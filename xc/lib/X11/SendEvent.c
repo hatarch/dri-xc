@@ -20,11 +20,11 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
+/* $XFree86: xc/lib/X11/SendEvent.c,v 1.3 2001/08/18 11:55:48 tsi Exp $ */
 
 #define NEED_EVENTS
 #include "Xlibint.h"
 
-extern Status _XEventToWire();
 /*
  * In order to avoid all images requiring _XEventToWire, we install the
  * event converter here if it has never been installed.

@@ -22,7 +22,7 @@ in this Software without prior written authorization from The Open Group.
 
 */
 
-/* $XFree86: xc/lib/Xaw/AsciiSrc.c,v 1.27 2001/01/26 22:35:23 herrb Exp $ */
+/* $XFree86: xc/lib/Xaw/AsciiSrc.c,v 1.29 2001/07/25 15:04:48 dawes Exp $ */
 
 /*
  * AsciiSrc.c - AsciiSrc object. (For use with the text widget).
@@ -30,9 +30,7 @@ in this Software without prior written authorization from The Open Group.
  */
 
 #include <stdio.h>
-#ifndef X_NOT_STDC_ENV
 #include <stdlib.h>
-#endif
 #include <ctype.h>
 #include <errno.h>
 #include <X11/IntrinsicP.h>
@@ -201,9 +199,6 @@ static XtResource resources[] = {
 };
 #undef offset
 
-#ifdef X_NOT_STDC_ENV
-extern int errno;
-#endif
 
 #define Superclass	(&textSrcClassRec)
 AsciiSrcClassRec asciiSrcClassRec = {
@@ -1484,7 +1479,7 @@ InitStringOrFile(AsciiSrcObject src, Bool newString)
     }
 
     if (!src->ascii_src.is_tempfile) {
-	if ((fd = open(src->ascii_src.string, open_mode, 0666))) {
+	if ((fd = open(src->ascii_src.string, open_mode, 0666)) != -1) {
 	    if ((file = fdopen(fd, fdopen_mode))) {
 		(void)fseek(file, 0, SEEK_END);
 		src->ascii_src.length = (XawTextPosition)ftell(file);

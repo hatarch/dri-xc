@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.173 2001/04/05 19:29:36 dawes Exp $
+XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.177 2001/08/17 13:27:49 dawes Exp $
 /******************************************************************************/
 /*
  * This file is to provide a quick method for most people to change the
@@ -396,6 +396,13 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.173 2001/04/05 19:29:36 dawes Exp 
  */
 
 /*
+ * To enable binary compatibility with previous versions of the font
+ * encoding support, uncomment this.
+ *
+#define FontencCompatibility    YES
+ */
+
+/*
  * Do you want to Build Fonts (Usually you only want to build and install
  * fonts once, if this is a first time install you will want to build the
  * fonts)
@@ -467,8 +474,10 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.173 2001/04/05 19:29:36 dawes Exp 
 /*
  * Select the XInput devices you want by uncommenting this.
  *
-#define XInputDrivers mouse dynapro elo2300 elographics magellan microtouch \
-	mutouch spaceorb wacom void
+#define XInputDrivers		mouse acecad calcomp citron \
+				digitaledge dmc dynapro elographics \
+				microtouch mutouch penmount spaceorb summa \
+				wacom void magictouch
  */
 
 /*

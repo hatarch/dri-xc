@@ -27,7 +27,7 @@
  *
  * Authors:	Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/wingc.c,v 1.2 2001/04/19 12:56:03 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/wingc.c,v 1.5 2001/07/31 09:46:57 alanh Exp $ */
 
 #include "win.h"
 
@@ -75,8 +75,11 @@ const GCOps winGCOps = {
 Bool
 winCreateGCNativeGDI (GCPtr pGC)
 {
-  fprintf (stderr, "\nwinCreateGC () depth: %d\n\n",
-	   pGC->depth);
+  winPrivGCPtr		pGCPriv = NULL;
+  winPrivScreenPtr	pScreenPriv = NULL;
+
+  ErrorF ("winCreateGCNativeGDI () depth: %d\n",
+	  pGC->depth);
 
   pGC->clientClip = NULL;
   pGC->clientClipType = CT_NONE;
@@ -86,13 +89,29 @@ winCreateGCNativeGDI (GCPtr pGC)
 
   pGC->miTranslate = 0;
 
-  /*
+  /* Allocate privates for this GC */
+  pGCPriv = winGetGCPriv (pGC);
+  if (pGCPriv == NULL)
+    {
+      ErrorF ("winCreateGCNativeGDI () - Privates pointer was NULL\n");
+      return FALSE;
+    }
+
+  /* Copy the screen DC to the local privates */
+  pScreenPriv = winGetScreenPriv (pGC->pScreen);
+  pGCPriv->hdc = pScreenPriv->hdcScreen;
+
+  /* Allocate a memory DC for the GC */
+  pGCPriv->hdcMem = CreateCompatibleDC (pGCPriv->hdc);
+
+#if 0
     winGetRotatedPixmapNativeGDI(pGC) = 0;
     winGetExposeNativeGDI(pGC) = 1;
     winGetFreeCompClipNativeGDI(pGC) = 0;
     winGetCompositeClipNativeGDI(pGC) = 0;
     winGetGCPrivateNativeGDI(pGC)->bpp = BitsPerPixel (pGC->depth);
-  */
+#endif
+
   return TRUE;
 }
 
@@ -100,100 +119,198 @@ winCreateGCNativeGDI (GCPtr pGC)
 void
 winChangeGCNativeGDI (GCPtr pGC, unsigned long ulChanges)
 {
-
+#if CYGDEBUG
+  ErrorF ("winChangeGCNativeGDI () - Doing nothing\n");
+#endif
 }
 
-/* See Porting Layer Definition - pp. 45-46 */
-/* See mfb/mfbgc.c - mfbValidateGC() */
-/* See Strategies for Porting - pp. 15, 16 */
+
 void
 winValidateGCNativeGDI (GCPtr pGC,
 			unsigned long dwChanges,
 			DrawablePtr pDrawable)
 {
-#if 0
-  PixmapPtr		pPixmap;
-  int			nIndex, iResult;
-  unsigned long		dwMask = dwChanges;
-  HPEN			hPen;
-  HBRUSH		hBrush;
-  HBITMAP		hBitmap;
+  winGCPriv(pGC);
+  int			nIndex;
+  DWORD			dwMask = dwChanges;
+  winPrivPixmapPtr	pPixmapPriv = NULL;
+  PixmapPtr		pPixmap = NULL;
   DEBUG_FN_NAME("winValidateGC");
   DEBUGVARS;
-  //DEBUGPROC_MSG;
+  DEBUGPROC_MSG;
 
-  fprintf (stderr, "winValidateGC - pDrawable: %08x, pGC: %08x\n",
-	   pDrawable, pGC);
-
+  assert (pGCPriv->hdcMem != NULL);
+  
+  /* Branch on drawable type */
   switch (pDrawable->type)
     {
     case DRAWABLE_PIXMAP:
       /* I can handle drawable pixmaps, no problem */
       pPixmap = (PixmapPtr) pDrawable;
+      pPixmapPriv = winGetPixmapPriv (pPixmap);
+      assert (pPixmapPriv->hBitmap != NULL);
+      
+      /* Is this bitmap selected into a DC? */
+      if (pPixmapPriv->hdcSelected != NULL
+	  && pPixmapPriv->hdcSelected != pGCPriv->hdcMem)
+	{
+	  ErrorF ("winValidateGC - Pixmap was in another DC\n");
 
-      fprintf (stderr, "winValidateGC - pPixmap->devPrivate.ptr: %08x\n",
-	       pPixmap->devPrivate.ptr);
+	  /* Pop the bitmap out of the last DC it was selected into */
+	  if (SelectObject (pPixmapPriv->hdcSelected, g_hbmpGarbage) == NULL)
+	    FatalError ("winValidateGC - SelectObject failed - L167\n");
 
-      /* Select the bitmap into the memory device context.
-	 NOTE: A bitmap can only be selected into a single
-	 memory device context at a time.
-      */
-      SelectObject (g_hdcMem, pPixmap->devPrivate.ptr);
+	  /* Select the bitmap into the GC memory device context */
+	  if (SelectObject (pGCPriv->hdcMem, pPixmapPriv->hBitmap) == NULL)
+	    FatalError ("winValidateGC - SelectObject failed - L174\n");
+	}
+      else if (pPixmapPriv->hdcSelected == NULL)
+	{
+	  ErrorF ("winValidateGC - Pixmap was not in a DC\n");
 
+	  /* Select the bitmap into the memory device context */
+	  if (SelectObject (pGCPriv->hdcMem, pPixmapPriv->hBitmap) == NULL)
+	    FatalError ("winValidateGC - SelectObject failed - L182\n");
+	}
+      else if (pPixmapPriv->hdcSelected == pGCPriv->hdcMem)
+	{
+	  ErrorF ("winValidateGC - Pixmap already selected into current DC\n");
+	}
+      else
+	{
+	  FatalError ("winValidateGC - Unhandled case - L186\n");
+	}
+	
+      /* Save a pointer to the last DC the bitmap was selected into */
+      pPixmapPriv->hdcSelected = pGCPriv->hdcMem;
+      
       /* Sync the DC settings with the GC settings */
       switch (pGC->fillStyle)
 	{
 	case FillSolid:
+	  ErrorF ("winValidateGC - DRAWABLE_PIXMAP - FillSolid\n");
+
 	  /* Select a stock pen */
 	  if (pDrawable->depth == 1 && pGC->fgPixel)
 	    {
-	      SelectObject (g_hdcMem, GetStockObject (WHITE_PEN));
+	      ErrorF ("winValidateGC - Selecting WHITE_PEN\n");
+	      SelectObject (pGCPriv->hdcMem, GetStockObject (WHITE_PEN));
 	    }
 	  else if (pDrawable->depth == 1 && !pGC->fgPixel)
 	    {
-	      SelectObject (g_hdcMem, GetStockObject (BLACK_PEN));
+	      ErrorF ("winValidateGC - Selecting BLACK_PEN\n");
+	      SelectObject (pGCPriv->hdcMem, GetStockObject (BLACK_PEN));
 	    }
 	  else if (pGC->fgPixel)
 	    {
-	      SelectObject (g_hdcMem, CreatePen (PS_SOLID, 0, pGC->fgPixel));
+	      ErrorF ("winValidateGC - Selecting custom pen\n");
+	      SelectObject (pGCPriv->hdcMem, 
+			    CreatePen (PS_SOLID, 0, pGC->fgPixel));
 	    }
 	  else
 	    {
-	      SelectObject (g_hdcMem, GetStockObject (BLACK_PEN));
+	      SelectObject (pGCPriv->hdcMem, GetStockObject (BLACK_PEN));
+	      ErrorF ("winValidateGC - Selecting BLACK_PEN\n");
 	    }
 	  break;
+
 	case FillStippled:
+	  ErrorF ("winValidateGC - DRAWABLE_PIXMAP - FillStippled\n");
+	  
+	  /* Set the foreground color for the stipple fill */
+	  if (pGC->fgPixel == 0x1)
+	    {
+	      SetTextColor (pGCPriv->hdcMem, RGB(0x00, 0x00, 0x00));
+	    }
+	  else if (pGC->fgPixel == 0xFFFF)
+	    {
+	      SetTextColor (pGCPriv->hdcMem, RGB(0xFF, 0xFF, 0xFF));
+	    }
+	  else
+	    {
+	      SetTextColor (pGCPriv->hdcMem, RGB(0x00, 0x00, 0x00));
+	    }
+	  SetBkColor (pGCPriv->hdcMem, RGB(0x00, 0x00, 0x00));
 	  break;
+
 	default:
 	  break;
 	}
-      
       break;
+
     case DRAWABLE_WINDOW:
       switch (pGC->fillStyle)
 	{
 	case FillTiled:
-	  /* Need to select the tile into the memory DC */
-	  SelectObject (g_hdcMem, pGC->tile.pixmap->devPrivate.ptr);
+	  ErrorF ("winValidateGC - DRAWABLE_WINDOW - FillTiled\n");
 
-	  /* Blit the tile to a remote area of the screen */
-	  BitBlt (g_hdc, 64, 64,
+	  /* I can handle drawable pixmaps, no problem */
+	  pPixmap = pGC->tile.pixmap;
+	  pPixmapPriv = winGetPixmapPriv (pPixmap);
+      
+	  /* Is this bitmap selected into a DC? */
+	  if (pPixmapPriv->hdcSelected != NULL
+	      && pPixmapPriv->hdcSelected != pGCPriv->hdcMem)
+	    {
+	      /* Pop the bitmap out of the last DC it was selected into */
+	      if (SelectObject (pPixmapPriv->hdcSelected, g_hbmpGarbage) 
+		  == NULL)
+		FatalError ("winValidateGC - SelectObject failed - L167\n");
+
+	      /* Select the bitmap into the GC memory device context */
+	      if (SelectObject (pGCPriv->hdcMem, pPixmapPriv->hBitmap) == NULL)
+		FatalError ("winValidateGC - SelectObject failed - L174\n");
+	    }
+	  else if (pPixmapPriv->hdcSelected == NULL)
+	    {
+	      /* Select the bitmap into the memory device context */
+	      if (SelectObject (pGCPriv->hdcMem, pPixmapPriv->hBitmap) == NULL)
+		FatalError ("winValidateGC - SelectObject failed - L182\n");
+	    }
+	  else if (pPixmapPriv->hdcSelected == pGCPriv->hdcMem)
+	    {
+	      ErrorF ("winValidateGC - Pixmap already selected into "
+		      "current DC\n");
+	    }
+	  else
+	    {
+	      FatalError ("winValidateGC - Unhandled case - L186\n");
+	    }
+	  
+	  /* Save a pointer to the last DC the bitmap was selected into */
+	  pPixmapPriv->hdcSelected = pGCPriv->hdcMem;
+
+	  	  /* Blit the tile to a remote area of the screen */
+	  BitBlt (pGCPriv->hdc, 
+		  64, 64,
 		  pGC->tile.pixmap->drawable.width,
 		  pGC->tile.pixmap->drawable.height,
-		  g_hdcMem,
-		  0, 0, SRCCOPY);
+		  pGCPriv->hdcMem,
+		  0, 0, 
+		  SRCCOPY);
 	  DEBUG_MSG("Blitted the tile to a remote area of the screen");
+
 	  break;
+
 	case FillStippled:
+	  FatalError ("winValidateGC - DRAWABLE_WINDOW - FillStippled\n");
+	  break;
+
 	case FillSolid:
+	  FatalError ("winValidateGC - DRAWABLE_WINDOW - FillSolid\n");
+	  break;
+
 	default:
 	  break;
 	}
-      break;
+
     case UNDRAWABLE_WINDOW:
       break;
+
     case DRAWABLE_BUFFER:
+      FatalError ("winValidateGC - DRAWABLE_BUFFER\n");
       break;
+
     default:
       break;
     }
@@ -210,78 +327,354 @@ winValidateGCNativeGDI (GCPtr pGC,
 	{
 	case GCFunction:
 	  /* mfb falls through to GCForeground */
-	  fprintf (stderr, "winValidateGC - GCFunction\n");
+	  ErrorF ("winValidateGC - GCFunction\n");
 	  break;
 	case GCForeground:
-	  fprintf (stderr, "winValidateGC - GCForeground\n");
+	  ErrorF ("winValidateGC - GCForeground\n");
 	  break;
 	case GCPlaneMask:
-	  fprintf (stderr, "winValidateGC - GCPlaneMask\n");
+	  ErrorF ("winValidateGC - GCPlaneMask\n");
 	  break;
 	case GCBackground:
-	  fprintf (stderr, "winValidateGC - GCBackground\n");
+	  ErrorF ("winValidateGC - GCBackground\n");
 	  break;
 	case GCLineStyle:
 	case GCLineWidth:
 	case GCJoinStyle:
-	  fprintf (stderr, "winValidateGC - GCLineStyle, etc.\n");
+	  ErrorF ("winValidateGC - GCLineStyle, etc.\n");
 	  break;
 	case GCCapStyle:
-	  fprintf (stderr, "winValidateGC - GCCapStyle\n");
+	  ErrorF ("winValidateGC - GCCapStyle\n");
 	  break;
 	case GCFillStyle:
-	  fprintf (stderr, "winValidateGC - GCFillStyle\n");
+	  ErrorF ("winValidateGC - GCFillStyle\n");
 	  break;
 	case GCFillRule:
-	  fprintf (stderr, "winValidateGC - GCFillRule\n");
+	  ErrorF ("winValidateGC - GCFillRule\n");
 	  break;
 	case GCTile:
-	  fprintf (stderr, "winValidateGC - GCTile\n");
+	  ErrorF ("winValidateGC - GCTile\n");
 	  break;
 	case GCStipple:
-	  fprintf (stderr, "winValidateGC - GCStipple\n");
+	  ErrorF ("winValidateGC - GCStipple\n");
 	  break;
 	case GCTileStipXOrigin:
-	  fprintf (stderr, "winValidateGC - GCTileStipXOrigin\n");
+	  ErrorF ("winValidateGC - GCTileStipXOrigin\n");
 	  break;
 	case GCTileStipYOrigin:
-	  fprintf (stderr, "winValidateGC - GCTileStipYOrigin\n");
+	  ErrorF ("winValidateGC - GCTileStipYOrigin\n");
 	  break;
 	case GCFont:
-	  fprintf (stderr, "winValidateGC - GCFont\n");
+	  ErrorF ("winValidateGC - GCFont\n");
 	  break;
 	case GCSubwindowMode:
-	  fprintf (stderr, "winValidateGC - GCSubwindowMode\n");
+	  ErrorF ("winValidateGC - GCSubwindowMode\n");
 	  break;
 	case GCGraphicsExposures:
-	  fprintf (stderr, "winValidateGC - GCGraphicsExposures\n");
+	  ErrorF ("winValidateGC - GCGraphicsExposures\n");
 	  break;
 	case GCClipXOrigin:
-	  fprintf (stderr, "winValidateGC - GCClipXOrigin\n");
+	  ErrorF ("winValidateGC - GCClipXOrigin\n");
 	  break;
 	case GCClipYOrigin:
-	  fprintf (stderr, "winValidateGC - GCClipYOrigin\n");
+	  ErrorF ("winValidateGC - GCClipYOrigin\n");
 	  break;
 	case GCClipMask:
-	  fprintf (stderr, "winValidateGC - GCClipMask\n");
+	  ErrorF ("winValidateGC - GCClipMask\n");
 	  break;
 	case GCDashOffset:
-	  fprintf (stderr, "winValidateGC - GCDashOffset\n");
+	  ErrorF ("winValidateGC - GCDashOffset\n");
 	  break;
 	case GCDashList:
-	  fprintf (stderr, "winValidateGC - GCDashList\n");
+	  ErrorF ("winValidateGC - GCDashList\n");
 	  break;
 	case GCArcMode:
-	  fprintf (stderr, "winValidateGC - GCArcMode\n");
+	  ErrorF ("winValidateGC - GCArcMode\n");
 	  break;
 	default:
-	  fprintf (stderr, "winValidateGC - default\n");
+	  ErrorF ("winValidateGC - default\n");
+	  break;
+	}
+    }
+#endif
+}
+
+#if 0
+/* See Porting Layer Definition - pp. 45-46 */
+/* See mfb/mfbgc.c - mfbValidateGC() */
+/* See Strategies for Porting - pp. 15, 16 */
+void
+winValidateGCNativeGDI (GCPtr pGC,
+			unsigned long dwChanges,
+			DrawablePtr pDrawable)
+{
+#if WIN_NATIVE_GDI_SUPPORT
+  winGCPriv(pGC);
+  winPrivPixmapPtr	pPixmapPriv = NULL;
+  PixmapPtr		pPixmap = NULL;
+  int			nIndex, iResult;
+  unsigned long		dwMask = dwChanges;
+  HPEN			hPen;
+  HBRUSH		hBrush;
+  HBITMAP		hBitmap;
+  HDC			hdc = pGCPriv->hdc;
+  HDC			hdcMem = pGCPriv->hdcMem;
+  HDC			hdcStipple = NULL;
+  DEBUG_FN_NAME("winValidateGC");
+  DEBUGVARS;
+
+  ErrorF ("winValidateGC - pDrawable: %08x, pGC: %08x\n",
+	  pDrawable, pGC);
+
+  /* Branch on drawable type */
+  switch (pDrawable->type)
+    {
+    case DRAWABLE_PIXMAP:
+      /* I can handle drawable pixmaps, no problem */
+      pPixmap = (PixmapPtr) pDrawable;
+      pPixmapPriv = winGetPixmapPriv (pPixmap);
+
+      ErrorF ("winValidateGC - pPixmapPriv->hBitmap: %08x\n",
+	      pPixmapPriv->hBitmap);
+      
+      /* Is this bitmap selected into a DC? */
+      if (pPixmapPriv->hdcSelected != NULL
+	  && pPixmapPriv->hdcSelected != hdcMem)
+	{
+	  /* Pop the bitmap out of the last DC it was selected into */
+	  if (SelectObject (pPixmapPriv->hdcSelected, g_hbmpGarbage) == NULL)
+	    FatalError ("winValidateGC - SelectObject failed - L167\n");
+	    	  
+	  /* Set the last selected DC for the pixmap */
+	  pPixmapPriv->hdcSelected = hdcMem;
+
+	  /* Select the bitmap into the memory device context */
+	  if (SelectObject (hdcMem, pPixmapPriv->hBitmap) == NULL)
+	    FatalError ("winValidateGC - SelectObject failed - L174\n");
+	}
+      else if (pPixmapPriv->hdcSelected == NULL)
+	{
+	  /* Set the last selected DC for the pixmap */
+	  pPixmapPriv->hdcSelected = hdcMem;
+
+	  /* Select the bitmap into the memory device context */
+	  if (SelectObject (hdcMem, pPixmapPriv->hBitmap) == NULL)
+	    FatalError ("winValidateGC - SelectObject failed - L182\n");
+	}
+      else if (pPixmapPriv->hdcSelected == hdcMem)
+	{
+	  ErrorF ("winValidateGC - Pixmap already selected into current DC\n");
+	}
+      else
+	{
+	  FatalError ("winValidateGC - Unhandled case - L186\n");
+	}
+	
+      /* Save a pointer to the last HDC this pixmap was selected into */
+      pPixmapPriv->hdcSelected = hdcMem;
+
+      /* Sync the DC settings with the GC settings */
+      switch (pGC->fillStyle)
+	{
+	case FillSolid:
+	  /* Select a stock pen */
+	  if (pDrawable->depth == 1 && pGC->fgPixel)
+	    {
+	      SelectObject (hdcMem, GetStockObject (WHITE_PEN));
+	    }
+	  else if (pDrawable->depth == 1 && !pGC->fgPixel)
+	    {
+	      SelectObject (hdcMem, GetStockObject (BLACK_PEN));
+	    }
+	  else if (pGC->fgPixel)
+	    {
+	      SelectObject (hdcMem, GetStockObject (WHITE_PEN));
+	    }
+	  else
+	    {
+	      SelectObject (hdcMem, GetStockObject (BLACK_PEN));
+	    }
+	  break;
+
+	case FillStippled:
+
+	  /* Set the foreground color for the stipple fill */
+	  if (pGC->fgPixel == 0x1)
+	    {
+	      SetTextColor (hdcMem, RGB(0xFF, 0xFF, 0xFF));
+	      DEBUG_MSG("Grey fill");
+	    }
+	  else if (pGC->fgPixel == 0xFFFF)
+	    {
+	      SetTextColor (hdcMem, RGB(0xFF, 0xFF, 0xFF));
+	      DEBUG_MSG("White fill");
+	    }
+	  else
+	    {
+	      SetTextColor (hdcMem, RGB(0x00, 0x00, 0x00));
+	      DEBUG_MSG("Black fill");
+	    }
+	  SetBkColor (hdcMem, RGB(0x00, 0x00, 0x00));
+
+
+	  ErrorF ("winValidateGC - Pixmap with pGC->fillStyle "
+		  "FillStippled\n");
+	  break;
+
+	default:
+	  break;
+	}
+      break;
+
+    case DRAWABLE_WINDOW:
+      switch (pGC->fillStyle)
+	{
+	case FillTiled:
+	  pPixmapPriv = winGetPixmapPriv (pGC->tile.pixmap);
+	  
+	  /* Is this bitmap selected into a DC? */
+	  if (pPixmapPriv->hdcSelected != NULL
+	      && pPixmapPriv->hdcSelected != hdcMem)
+	    {
+	      /* Pop the bitmap out of the last DC it was selected into */
+	      if (SelectObject (pPixmapPriv->hdcSelected, g_hbmpGarbage)
+		  == NULL)
+		FatalError ("winValidateGC - SelectObject failed - L233\n");
+	      
+	      /* Set the last selected DC for the pixmap */
+	      pPixmapPriv->hdcSelected = hdcMem;
+	      
+	      /* Select the bitmap into the memory device context */
+	      if (SelectObject (hdcMem, pPixmapPriv->hBitmap) == NULL)
+		FatalError ("winValidateGC - SelectObject failed - L240\n");
+	    }
+	  else if (pPixmapPriv->hdcSelected == NULL)
+	    {
+	      /* Set the last selected DC for the pixmap */
+	      pPixmapPriv->hdcSelected = hdcMem;
+	      
+	      /* Select the bitmap into the memory device context */
+	      if (SelectObject (hdcMem, pPixmapPriv->hBitmap) == NULL)
+		FatalError ("winValidateGC - SelectObject failed - L249\n");
+	    }
+
+	  /* Blit the tile to a remote area of the screen */
+	  BitBlt (hdc,
+		  64, 64,
+		  pGC->tile.pixmap->drawable.width,
+		  pGC->tile.pixmap->drawable.height,
+		  hdcMem,
+		  0, 0,
+		  SRCCOPY);
+	  DEBUG_MSG("Blitted the tile to a remote area of the screen");
+	  break;
+	case FillStippled:
+	  break;
+
+	case FillSolid:
+	  break;
+
+	default:
+	  break;
+	}
+      break;
+    case UNDRAWABLE_WINDOW:
+      break;
+
+    case DRAWABLE_BUFFER:
+      break;
+
+    default:
+      ErrorF ("winValidateGC - Unknown pDrawable->type: %d\n",
+	      pDrawable->type);
+      break;
+    }
+
+#if 0
+  /* Inspect changes to the GC */
+  while (dwMask)
+    {
+      /* This peels off one change at a time */
+      nIndex = lowbit (dwMask);
+      dwMask &= ~nIndex;
+      
+      switch (nIndex)
+	{
+	case GCFunction:
+	  /* mfb falls through to GCForeground */
+	  ErrorF ("winValidateGC - GCFunction\n");
+	  break;
+	case GCForeground:
+	  ErrorF ("winValidateGC - GCForeground\n");
+	  break;
+	case GCPlaneMask:
+	  ErrorF ("winValidateGC - GCPlaneMask\n");
+	  break;
+	case GCBackground:
+	  ErrorF ("winValidateGC - GCBackground\n");
+	  break;
+	case GCLineStyle:
+	case GCLineWidth:
+	case GCJoinStyle:
+	  ErrorF ("winValidateGC - GCLineStyle, etc.\n");
+	  break;
+	case GCCapStyle:
+	  ErrorF ("winValidateGC - GCCapStyle\n");
+	  break;
+	case GCFillStyle:
+	  ErrorF ("winValidateGC - GCFillStyle\n");
+	  break;
+	case GCFillRule:
+	  ErrorF ("winValidateGC - GCFillRule\n");
+	  break;
+	case GCTile:
+	  ErrorF ("winValidateGC - GCTile\n");
+	  break;
+	case GCStipple:
+	  ErrorF ("winValidateGC - GCStipple\n");
+	  break;
+	case GCTileStipXOrigin:
+	  ErrorF ("winValidateGC - GCTileStipXOrigin\n");
+	  break;
+	case GCTileStipYOrigin:
+	  ErrorF ("winValidateGC - GCTileStipYOrigin\n");
+	  break;
+	case GCFont:
+	  ErrorF ("winValidateGC - GCFont\n");
+	  break;
+	case GCSubwindowMode:
+	  ErrorF ("winValidateGC - GCSubwindowMode\n");
+	  break;
+	case GCGraphicsExposures:
+	  ErrorF ("winValidateGC - GCGraphicsExposures\n");
+	  break;
+	case GCClipXOrigin:
+	  ErrorF ("winValidateGC - GCClipXOrigin\n");
+	  break;
+	case GCClipYOrigin:
+	  ErrorF ("winValidateGC - GCClipYOrigin\n");
+	  break;
+	case GCClipMask:
+	  ErrorF ("winValidateGC - GCClipMask\n");
+	  break;
+	case GCDashOffset:
+	  ErrorF ("winValidateGC - GCDashOffset\n");
+	  break;
+	case GCDashList:
+	  ErrorF ("winValidateGC - GCDashList\n");
+	  break;
+	case GCArcMode:
+	  ErrorF ("winValidateGC - GCArcMode\n");
+	  break;
+	default:
+	  ErrorF ("winValidateGC - default\n");
 	  break;
 	}
     }
 #endif
 #endif
 }
+#endif
 
 /* See Porting Layer Definition - p. 46 */
 void
@@ -294,7 +687,20 @@ winCopyGCNativeGDI (GCPtr pGCsrc, unsigned long ulMask, GCPtr pGCdst)
 void
 winDestroyGCNativeGDI (GCPtr pGC)
 {
+  winGCPriv(pGC);
 
+  /* Free the memory DC */
+  if (pGCPriv->hdcMem != NULL)
+    {
+      DeleteDC (pGCPriv->hdcMem);
+      pGCPriv->hdcMem = NULL;
+    }
+
+  /* Invalidate the screen DC pointer */
+  pGCPriv->hdc = NULL;
+
+  /* Invalidate the GC privates pointer */
+  winSetGCPriv (pGC, NULL);
 }
 
 /* See Porting Layer Definition - p. 46 */

@@ -1,4 +1,4 @@
-.\" $XFree86: xc/programs/Xserver/hw/darwin/XDarwin.man,v 1.1.2.1 2001/05/21 04:56:06 torrey Exp $
+.\" $XFree86: xc/programs/Xserver/hw/darwin/XDarwin.man,v 1.2 2001/05/21 01:42:16 torrey Exp $
 .\"
 .TH XDARWIN 1 __vendorversion__
 .SH NAME

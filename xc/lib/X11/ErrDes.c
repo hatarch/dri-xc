@@ -44,7 +44,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
-/* $XFree86: xc/lib/X11/ErrDes.c,v 3.8 2001/01/17 19:41:34 dawes Exp $ */
+/* $XFree86: xc/lib/X11/ErrDes.c,v 3.9 2001/07/25 15:04:43 dawes Exp $ */
 
 #include "Xlibint.h"
 #include <X11/Xos.h>
@@ -55,17 +55,11 @@ SOFTWARE.
 #define ERRORDB "/usr/lib/X11/XErrorDB"
 #endif
 
-#ifdef __STDC__
-#define Const const
-#else
-#define Const /**/
-#endif
-
 /*
  * descriptions of errors in Section 4 of Protocol doc (pp. 350-351); more
  * verbose descriptions are given in the error database
  */
-static Const char * Const _XErrorList[] = {
+static const char * const _XErrorList[] = {
     /* No error	*/		"no error",
     /* BadRequest */		"BadRequest",
     /* BadValue	*/		"BadValue",

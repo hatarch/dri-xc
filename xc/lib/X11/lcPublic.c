@@ -23,7 +23,7 @@
  * Author: Katsuhisa Yano	TOSHIBA Corp.
  *			   	mopi@osa.ilab.toshiba.co.jp
  */
-/* $XFree86: xc/lib/X11/lcPublic.c,v 1.9 2001/01/17 19:41:55 dawes Exp $ */
+/* $XFree86: xc/lib/X11/lcPublic.c,v 1.10 2001/07/25 15:04:45 dawes Exp $ */
 
 #include <stdio.h>
 #include "Xlibint.h"
@@ -194,7 +194,7 @@ initialize(
     XLCdPublicMethodsPart *pub_methods = &publicMethods.pub;
     XLCdPublicPart *pub = XLC_PUBLIC_PART(lcd);
     char *name;
-#if !defined(X_NOT_STDC_ENV) && !defined(X_LOCALE)
+#if !defined(X_LOCALE)
     int len;
     char sinamebuf[256];
     char* siname;
@@ -207,7 +207,7 @@ initialize(
 	return False;
 
     name = lcd->core->name;
-#if !defined(X_NOT_STDC_ENV) && !defined(X_LOCALE)
+#if !defined(X_LOCALE)
     /* 
      * _XlMapOSLocaleName will return the same string or a substring 
      * of name, so strlen(name) is okay 
@@ -222,12 +222,12 @@ initialize(
 #endif
     /* _XlcResolveLocaleName will lookup the SI's name for the locale */
     if (_XlcResolveLocaleName(name, pub) == 0) {
-#if !defined(X_NOT_STDC_ENV) && !defined(X_LOCALE)
+#if !defined(X_LOCALE)
 	if (siname != sinamebuf) Xfree (siname);
 #endif
 	return False;
     }
-#if !defined(X_NOT_STDC_ENV) && !defined(X_LOCALE)
+#if !defined(X_LOCALE)
     if (siname != sinamebuf)
         Xfree (siname);
 #endif

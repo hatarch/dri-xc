@@ -30,10 +30,18 @@
  *		Peter Busch
  *		Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/win.h,v 1.6 2001/05/08 08:14:09 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/win.h,v 1.16 2001/08/16 08:23:36 alanh Exp $ */
 
 #ifndef _WIN_H_
 #define _WIN_H_
+
+#if 0
+/* Standard build */
+gcc -o XWin.exe -O2 -fno-strength-reduce -ansi -pedantic -Wall -Wpointer-arith -L../../exports/lib hw/xwin/stubs.o dix/libdix.a os/libos.a ../../lib/Xau/libXau.a ../../lib/Xdmcp/libXdmcp.a  hw/xwin/libXwin.a fb/libfb.a dix/libxpstubs.a mi/libmi.a Xext/libext.a xkb/libxkb.a Xi/libxinput.a lbx/liblbx.a ../../lib/lbxutil/liblbxutil.a dbe/libdbe.a record/librecord.a GL/glx/libglx.a GL/mesa/src/X/libGLcoreX.a GL/mesa/src/libGLcore.a render/librender.a randr/librandr.a miext/layer/liblayer.a miext/shadow/libshadow.a -L/usr/X11R6/lib ../../lib/font/libXfont.a dix/libxpstubs.a -L../../exports/lib -lXext -lX11 -lz.dll -lgdi32 -lddraw
+
+/* Debug build */
+gcc -o XWin.exe -g -ansi -pedantic -Wall -Wpointer-arith -L../../exports/lib hw/xwin/stubs.o dix/libdix.a os/libos.a ../../lib/Xau/libXau.a ../../lib/Xdmcp/libXdmcp.a hw/xwin/libXwin.a fb/libfb.a dix/libxpstubs.a mi/libmi.a Xext/libext.a xkb/libxkb.a Xi/libxinput.a lbx/liblbx.a ../../lib/lbxutil/liblbxutil.a dbe/libdbe.a record/librecord.a GL/glx/libglx.a GL/mesa/src/X/libGLcoreX.a GL/mesa/src/libGLcore.a render/librender.a randr/librandr.a miext/layer/liblayer.a miext/shadow/libshadow.a -L/usr/X11R6/lib ../../lib/font/libXfont.a dix/libxpstubs.a -L../../exports/lib -lXext -lX11 -lz.dll -lgdi32 -lddraw
+#endif
 
 #ifndef NO
 #define NO			0
@@ -42,29 +50,35 @@
 #define YES			1
 #endif
 
+/*
+ * Build toggles for experimental features
+ */
+#define WIN_NATIVE_GDI_SUPPORT	YES
+#define WIN_LAYER_SUPPORT	YES
+
 /* Turn debug messages on or off */
 #define CYGDEBUG		NO
 
 /* Debugging macros */
-#if CYGDEBUG
+#if CYGDEBUG || YES
 #define DEBUG_MSG(str) if (fDebugProcMsg == TRUE) MessageBox(NULL, str, szFunctionName, MB_OK )
 #else
 #define DEBUG_MSG(str)
 #endif
 
-#if CYGDEBUG
+#if CYGDEBUG || YES
 #define DEBUG_FN_NAME(str) PTSTR szFunctionName = str
 #else
 #define DEBUG_FN_NAME(str)
 #endif
 
-#if CYGDEBUG
+#if CYGDEBUG || YES
 #define DEBUGVARS BOOL fDebugProcCon = FALSE, fDebugProcMsg = FALSE
 #else
 #define DEBUGVARS
 #endif
 
-#if CYGDEBUG
+#if CYGDEBUG || YES
 #define DEBUGPROC_CON fDebugProcCon = TRUE
 #define DEBUGPROC_MSG fDebugProcMsg = TRUE
 #else
@@ -82,11 +96,31 @@
 
 #define WIN_DEFAULT_WIDTH	640
 #define WIN_DEFAULT_HEIGHT	480
-#define WIN_DEFAULT_DEPTH	16
+#define WIN_DEFAULT_DEPTH	0
 #define WIN_DEFAULT_WHITEPIXEL	255
 #define WIN_DEFAULT_BLACKPIXEL	0
 #define WIN_DEFAULT_LINEBIAS	0
 #define WIN_DEFAULT_E3B_TIME	50 /* milliseconds */
+#define WIN_DEFAULT_DPI		75
+#define WIN_DEFAULT_REFRESH	0
+#define WIN_DEFAULT_WIN_KILL    1
+#define WIN_DEFAULT_UNIX_KILL   0
+
+#define WIN_DIB_MAXIMUM_SIZE	0x08000000 /* 16 MB on Windows 95, 98, Me */
+#define WIN_DIB_MAXIMUM_SIZE_MB (WIN_DIB_MAXIMUM_SIZE / 8 / 1024 / 1024)
+
+/*
+ * Windows only supports 256 color palettes, I think
+ */
+#define WIN_NUM_PALETTE_ENTRIES	256
+
+/*
+ * Build a supported display depths mask by shifting one to the left
+ * by the number of bits in the supported depth.
+ */
+#define WIN_SUPPORTED_DEPTHS	( (1 << (32-1)) | (1 << (24-1)) \
+				| (1 << (16-1)) | (1 << (15-1)) | (1 << (8-1)))
+#define WIN_CHECK_DEPTH		YES
 
 #define WIN_E3B_OFF		-1
 #define WIN_E3B_TIMER_ID	1
@@ -97,6 +131,7 @@
 #define WIN_SERVER_SHADOW_DD	0x2L	/* 2 */
 #define WIN_SERVER_SHADOW_DDNL	0x4L	/* 4 */
 #define WIN_SERVER_PRIMARY_DD	0x8L	/* 8 */
+#define WIN_SERVER_NATIVE_GDI	0x10L	/* 16 */
 
 #define AltMapIndex		Mod1MapIndex
 #define NumLockMapIndex		Mod2MapIndex
@@ -107,11 +142,6 @@
 #define WIN_24BPP_MASK_RED	0x00FF0000
 #define WIN_24BPP_MASK_GREEN	0x0000FF00
 #define WIN_24BPP_MASK_BLUE	0x000000FF
-
-/*
- * We need symbols for the scan codes of keys.
- */
-#include "../xfree86/common/atKeynames.h"
 
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -157,10 +187,15 @@
 #include "miline.h"
 #include "shadow.h"
 #include "fb.h"
+#include "layer.h"
 
 #ifdef RENDER
 #include "mipict.h"
 #include "picturestr.h"
+#endif
+
+#ifdef RANDR
+#include "randrstr.h"
 #endif
 
 /*
@@ -182,11 +217,7 @@
 
 typedef Bool (*winAllocateFBProcPtr)(ScreenPtr);
 
-typedef void (*winShadowUpdateProcPtr)(ScreenPtr, PixmapPtr, RegionPtr);
-
-typedef void *(*winShadowWindowProcPtr)(ScreenPtr,
-					CARD32, CARD32,
-					int, CARD32*);
+typedef void (*winShadowUpdateProcPtr)(ScreenPtr, shadowBufPtr);
 
 typedef Bool (*winCloseScreenProcPtr)(int, ScreenPtr);
 
@@ -194,7 +225,7 @@ typedef Bool (*winInitVisualsProcPtr)(ScreenPtr);
 
 typedef Bool (*winAdjustVideoModeProcPtr)(ScreenPtr);
 
-typedef void (*winCreateBoundingWindowProcPtr)(ScreenPtr);
+typedef Bool (*winCreateBoundingWindowProcPtr)(ScreenPtr);
 
 typedef Bool (*winFinishScreenInitProcPtr)(int, ScreenPtr, int, char **);
 
@@ -202,17 +233,50 @@ typedef Bool (*winBltExposedRegionsProcPtr)(ScreenPtr);
 
 typedef Bool (*winActivateAppProcPtr)(ScreenPtr);
 
+typedef Bool (*winRedrawScreenProcPtr)(ScreenPtr pScreen);
+
+typedef Bool (*winRealizeInstalledPaletteProcPtr)(ScreenPtr pScreen);
+
+typedef Bool (*winInstallColormapProcPtr)(ColormapPtr pColormap);
+
+typedef Bool (*winStoreColorsProcPtr)(ColormapPtr pmap, 
+				      int ndef, xColorItem *pdefs);
+
+typedef Bool (*winCreateColormapProcPtr)(ColormapPtr pColormap);
+
+typedef Bool (*winDestroyColormapProcPtr)(ColormapPtr pColormap);
+
 /*
  * Privates structures
  */
 
-typedef struct {
+typedef struct
+{
   DWORD			dwDummy;
-} winPrivWin;
+} winPrivWinRec, *winPrivWinPtr;
 
-typedef struct {
-  DWORD			dwDummy;
-} winPrivGC;
+typedef struct
+{
+  HDC			hdc;
+  HDC			hdcMem;
+} winPrivGCRec, *winPrivGCPtr;
+
+typedef struct
+{
+  HDC			hdcSelected;
+  HBITMAP		hBitmap;
+  void			*pvBits;
+  DWORD			dwScanlineBytes;
+  BITMAPINFOHEADER	*pbmih;
+} winPrivPixmapRec, *winPrivPixmapPtr;
+
+typedef struct
+{
+  HPALETTE		hPalette;
+  LPDIRECTDRAWPALETTE	lpDDPalette;
+  RGBQUAD		rgbColors[WIN_NUM_PALETTE_ENTRIES];
+  PALETTEENTRY		peColors[WIN_NUM_PALETTE_ENTRIES];
+} winPrivCmapRec, *winPrivCmapPtr;
 
 typedef struct
 {
@@ -221,23 +285,24 @@ typedef struct
   DWORD			dwWidth;
   DWORD			dwPaddedWidth;
   DWORD			dwHeight;
+  DWORD			dwWidth_mm;
+  DWORD			dwHeight_mm;
   DWORD			dwDepth;
-  DWORD			dwDPIx;
-  DWORD			dwDPIy;
+  DWORD			dwRefreshRate;
   DWORD			dwStrideBytes;
   DWORD			dwStride;
   DWORD			dwBPP;
   char			*pfb;
   XWDColor		*pXWDCmap;
   XWDFileHeader		*pXWDHeader;
-  Pixel			pixelBlack;
-  Pixel			pixelWhite;
-  DWORD			dwLineBias;
   DWORD			dwEngine;
   DWORD			dwEnginePreferred;
   DWORD			dwEnginesSupported;
   Bool			fFullScreen;
   int			iE3BTimeout;
+  /* Windows (Alt+F4) and Unix (Ctrl+Alt+Backspace) Killkey */
+  Bool                  fUseWinKillKey;
+  Bool                  fUseUnixKillKey;
 } winScreenInfo, *winScreenInfoPtr;
 
 typedef struct
@@ -260,6 +325,17 @@ typedef struct
 
   DWORD			dwModeKeyStates;
 
+  /* Layer support */
+  DWORD			dwLayerKind;
+  DWORD			dwOrigDepth;
+  LayerPtr		pLayer;
+
+  /* Palette management */
+  ColormapPtr		pcmapInstalled;
+
+  /* Pointer to the root visual so we only have to look it up once */
+  VisualPtr		pRootVisual;
+
   /* 3 button emulation variables */
   int			iE3BCachedPress;
   Bool			fE3BFakeButton2Sent;
@@ -272,14 +348,15 @@ typedef struct
   
   /* Privates used by shadow fb and primary fb DirectDraw servers */
   LPDIRECTDRAW		pdd;
-  LPDIRECTDRAWSURFACE	pddsPrimary;
+  LPDIRECTDRAWSURFACE2	pddsPrimary;
+  LPDIRECTDRAW2		pdd2;
 
   /* Privates used by shadow fb DirectDraw server */
-  LPDIRECTDRAWSURFACE	pddsShadow;
+  LPDIRECTDRAWSURFACE2	pddsShadow;
   LPDDSURFACEDESC	pddsdShadow;
 
   /* Privates used by primary fb DirectDraw server */
-  LPDIRECTDRAWSURFACE	pddsOffscreen;
+  LPDIRECTDRAWSURFACE2	pddsOffscreen;
   LPDDSURFACEDESC	pddsdOffscreen;
   LPDDSURFACEDESC	pddsdPrimary;
 
@@ -294,7 +371,6 @@ typedef struct
   /* Engine specific functions */
   winAllocateFBProcPtr			pwinAllocateFB;
   winShadowUpdateProcPtr		pwinShadowUpdate;
-  winShadowWindowProcPtr		pwinShadowWindow;
   winCloseScreenProcPtr			pwinCloseScreen;
   winInitVisualsProcPtr			pwinInitVisuals;
   winAdjustVideoModeProcPtr		pwinAdjustVideoMode;
@@ -302,28 +378,73 @@ typedef struct
   winFinishScreenInitProcPtr		pwinFinishScreenInit;
   winBltExposedRegionsProcPtr		pwinBltExposedRegions;
   winActivateAppProcPtr			pwinActivateApp;
+  winRedrawScreenProcPtr		pwinRedrawScreen;
+  winRealizeInstalledPaletteProcPtr	pwinRealizeInstalledPalette;
+  winInstallColormapProcPtr		pwinInstallColormap;
+  winStoreColorsProcPtr			pwinStoreColors;
+  winCreateColormapProcPtr		pwinCreateColormap;
+  winDestroyColormapProcPtr		pwinDestroyColormap;
 } winPrivScreenRec, *winPrivScreenPtr;
 
-extern ColormapPtr		g_cmInstalledMaps[];
-extern winScreenInfo		g_winScreens[];
-extern char			*g_pcDisplay;
+extern winScreenInfo		g_ScreenInfo[];
 extern miPointerScreenFuncRec	g_winPointerCursorFuncs;
 extern DWORD			g_dwEvents;
 extern int			g_fdMessageQueue;
-extern int			g_winScreenPrivateIndex;
-extern unsigned long		g_winGeneration;
+extern int			g_iScreenPrivateIndex;
+extern int			g_iCmapPrivateIndex;
+extern int			g_iGCPrivateIndex;
+extern int			g_iPixmapPrivateIndex;
+extern unsigned long		g_ulServerGeneration;
 extern CARD32			g_c32LastInputEventTime;
+extern HBITMAP			g_hbmpGarbage;
 
 /*
  * Screen privates macros
  */
-#define winGetScreenPriv(pScreen) ((winPrivScreenPtr) \
-				   (pScreen)->devPrivates[g_winScreenPrivateIndex].ptr)
+#define winGetScreenPriv(pScreen) \
+	((winPrivScreenPtr) (pScreen)->devPrivates[g_iScreenPrivateIndex].ptr)
 
-#define winSetScreenPriv(pScreen,v) ((pScreen)->devPrivates[g_winScreenPrivateIndex].ptr = \
-				     (pointer) v)
+#define winSetScreenPriv(pScreen,v) \
+	((pScreen)->devPrivates[g_iScreenPrivateIndex].ptr = (pointer) v)
 
-#define winScreenPriv(pScreen) winPrivScreenPtr pScreenPriv = winGetScreenPriv(pScreen)
+#define winScreenPriv(pScreen) \
+	winPrivScreenPtr pScreenPriv = winGetScreenPriv(pScreen)
+
+/*
+ * Colormap privates macros
+ */
+#define winGetCmapPriv(pCmap) \
+	((winPrivCmapPtr) (pCmap)->devPrivates[g_iCmapPrivateIndex].ptr)
+
+#define winSetCmapPriv(pCmap,v) \
+	((pCmap)->devPrivates[g_iCmapPrivateIndex].ptr = (pointer) v)
+
+#define winCmapPriv(pCmap) \
+	winPrivCmapPtr pCmapPriv = winGetCmapPriv(pCmap)
+
+/*
+ * GC privates macros
+ */
+#define winGetGCPriv(pGC) \
+	((winPrivGCPtr) (pGC)->devPrivates[g_iGCPrivateIndex].ptr)
+
+#define winSetGCPriv(pGC,v) \
+	((pGC)->devPrivates[g_iGCPrivateIndex].ptr = (pointer) v)
+
+#define winGCPriv(pGC) \
+	winPrivGCPtr pGCPriv = winGetGCPriv(pGC)
+
+/*
+ * Pixmap privates macros
+ */
+#define winGetPixmapPriv(pPixmap) \
+	((winPrivPixmapPtr) (pPixmap)->devPrivates[g_iPixmapPrivateIndex].ptr)
+
+#define winSetPixmapPriv(pPixmap,v) \
+	((pPixmap)->devPrivates[g_iPixmapPrivateIndex].ptr = (pointer) v)
+
+#define winPixmapPriv(pPixmap) \
+	winPrivPixmapPtr pPixmapPriv = winGetPixmapPriv(pPixmap)
 
 /*
  * Window privates macros
@@ -351,6 +472,7 @@ extern CARD32			g_c32LastInputEventTime;
 DWORD
 winBitsPerPixel (DWORD dwDepth);
 
+
 /*
  * winallpriv.c
  */
@@ -358,14 +480,23 @@ winBitsPerPixel (DWORD dwDepth);
 Bool
 winAllocatePrivates (ScreenPtr pScreen);
 
+Bool
+winInitCmapPrivates (ColormapPtr pCmap);
+
+Bool
+winAllocateCmapPrivates (ColormapPtr pCmap);
+
+
 /*
  * winblock.c
  */
 
 void
-winBlockHandler (pointer pBlockData,
-		 OSTimePtr pptv,
+winBlockHandler (int nScreen,
+		 pointer pBlockData,
+		 pointer pTimeout,
 		 pointer pReadMask);
+
 
 /*
  * winclip.c
@@ -374,46 +505,48 @@ winBlockHandler (pointer pBlockData,
 RegionPtr
 winPixmapToRegionNativeGDI (PixmapPtr pPix);
 
+
 /*
  * wincmap.c
  */
 
 int
-winListInstalledColormapsNativeGDI (ScreenPtr pScreen, Colormap *pmaps);
+winListInstalledColormaps (ScreenPtr pScreen, Colormap *pmaps);
+
+void
+winStoreColors (ColormapPtr pmap, int ndef, xColorItem *pdefs);
+
+void
+winInstallColormap (ColormapPtr pmap);
+
+void
+winUninstallColormap (ColormapPtr pmap);
+
+void
+winResolveColor (unsigned short *pred,
+		 unsigned short *pgreen,
+		 unsigned short *pblue,
+		 VisualPtr	pVisual);
 
 Bool
-winInitVisualsNativeGDI (ScreenPtr pScreen);
+winCreateColormap (ColormapPtr pmap);
 
 void
-winStoreColorsNativeGDI (ColormapPtr pmap, int ndef, xColorItem *pdefs);
-
-void
-winInstallColormapNativeGDI (ColormapPtr pmap);
-
-void
-winUninstallColormapNativeGDI (ColormapPtr pmap);
-
-void
-winResolveColorNativeGDI (unsigned short *pred,
-			  unsigned short *pgreen,
-			  unsigned short *pblue,
-			  VisualPtr	pVisual);
-
-Bool
-winInitializeColormapNativeGDI (ColormapPtr pmap);
+winDestroyColormap (ColormapPtr pmap);
 
 int
-winExpandDirectColorsNativeGDI (ColormapPtr pmap, int ndef,
-				xColorItem *indefs, xColorItem *outdefs);
+winExpandDirectColors (ColormapPtr pmap, int ndef,
+		       xColorItem *indefs, xColorItem *outdefs);
 
 Bool
-winCreateDefColormapNativeGDI (ScreenPtr pScreen);
+winCreateDefColormap (ScreenPtr pScreen);
 
 Bool
 winSetVisualTypesNativeGDI (int nDepth, int nVisuals, int nBitsPerRGB);
 
 void
 winClearVisualTypes (void);
+
 
 /*
  * wincursor.c
@@ -424,6 +557,7 @@ winCursorOffScreen (ScreenPtr *ppScreen, int *x, int *y);
 
 void
 winCrossScreen (ScreenPtr pScreen, Bool fEntering);
+
 
 /*
  * winfillsp.c
@@ -437,6 +571,7 @@ winFillSpansNativeGDI (DrawablePtr	pDrawable,
 		       int		*pWidths,
 		       int		fSorted);
 
+
 /*
  * winfont.c
  */
@@ -446,6 +581,7 @@ winRealizeFontNativeGDI (ScreenPtr pScreen, FontPtr pFont);
 
 Bool
 winUnrealizeFontNativeGDI (ScreenPtr pScreen, FontPtr pFont);
+
 
 /*
  * wingc.c
@@ -480,6 +616,7 @@ winDestroyClipNativeGDI (GCPtr pGC);
 void
 winCopyClipNativeGDI (GCPtr pGCdst, GCPtr pGCsrc);
 
+
 /*
  * wingetsp.c
  */
@@ -491,6 +628,7 @@ winGetSpansNativeGDI (DrawablePtr	pDrawable,
 		      int		*pWidths, 
 		      int		nSpans, 
 		      char		*pDst);
+
 
 /*
  * winkeybd.c
@@ -524,6 +662,36 @@ winRestoreModeKeyStates (ScreenPtr pScreen);
 Bool
 winIsFakeCtrl_L (UINT message, WPARAM wParam, LPARAM lParam);
 
+void
+winKeybdReleaseModifierKeys ();
+
+
+/*
+ * winlayer.c
+ */
+
+LayerPtr
+winLayerCreate (ScreenPtr pScreen);
+
+int
+winLayerAdd (WindowPtr pWindow, pointer value);
+
+int
+winLayerRemove (WindowPtr pWindow, pointer value);
+
+Bool
+winRandRGetInfo (ScreenPtr pScreen, Rotation *pRotations);
+
+Bool
+winRandRSetConfig (ScreenPtr		pScreen,
+		   Rotation		rotateKind,
+		   RRScreenSizePtr	pSize,
+		   RRVisualGroupPtr	pVisualGroup);
+
+Bool
+winRandRInit (ScreenPtr pScreen);
+
+
 /*
  * winmisc.c
  */
@@ -537,6 +705,7 @@ winCountBits (DWORD dw);
 
 Bool
 winUpdateFBPointer (ScreenPtr pScreen, void *pbits);
+
 
 /*
  * winmouse.c
@@ -558,6 +727,31 @@ int
 winMouseButtonsHandle (ScreenPtr pScreen,
 		       int iEventType, int iButton,
 		       WPARAM wParam);
+
+
+/*
+ * winnativegdi.c
+ */
+
+Bool
+winCloseScreenNativeGDI (int nIndex, ScreenPtr pScreen);
+
+Bool
+winInitVisualsNativeGDI (ScreenPtr pScreen);
+
+Bool
+winAdjustVideoModeNativeGDI (ScreenPtr pScreen);
+
+Bool
+winActivateAppNativeGDI (ScreenPtr pScreen);
+
+HBITMAP
+winCreateDIBNativeGDI (int iWidth, int iHeight, int iDepth,
+		       void **ppvBits);
+
+Bool
+winSetEngineFunctionsNativeGDI (ScreenPtr pScreen);
+
 
 /*
  * winpfbddd.c
@@ -581,6 +775,7 @@ winActivateAppPrimaryDD (ScreenPtr pScreen);
 Bool
 winSetEngineFunctionsPrimaryDD (ScreenPtr pScreen);
 
+
 /*
  * winpixmap.c
  */
@@ -601,12 +796,22 @@ void
 winCopyRotatePixmapNativeGDI (PixmapPtr psrcPix, PixmapPtr *ppdstPix,
 			      int xrot, int yrot);
 
+Bool
+winModifyPixmapHeaderNativeGDI (PixmapPtr pPixmap,
+				int iWidth, int iHeight,
+				int iDepth,
+				int iBitsPerPixel,
+				int devKind,
+				pointer pPixData);
+
+
 /*
  * winpntwin.c
  */
 
 void
 winPaintWindowNativeGDI (WindowPtr pWin, RegionPtr pRegion, int what);
+
 
 /*
  * winpolyline.c
@@ -618,6 +823,7 @@ winPolyLineNativeGDI (DrawablePtr	pDrawable,
 		      int		mode,
 		      int		npt,
 		      DDXPointPtr	ppt);
+
 
 /*
  * winscrinit.c
@@ -653,11 +859,12 @@ winDetectSupportedEngines (ScreenPtr pScreen);
 Bool
 winSetEngine (ScreenPtr pScreen);
 
-void
+Bool
 winCreateBoundingWindowFullScreen (ScreenPtr pScreen);
 
-void
+Bool
 winCreateBoundingWindowWindowed (ScreenPtr pScreen);
+
 
 /*
  * winsetsp.c
@@ -681,22 +888,7 @@ winAllocateFBShadowDD (ScreenPtr pScreen);
 
 void
 winShadowUpdateDD (ScreenPtr pScreen, 
-		   PixmapPtr pShadow,
-		   RegionPtr damage);
-
-void *
-winShadowSetWindowLinearDD (ScreenPtr	pScreen,
-			    CARD32	dwRow,
-			    CARD32	dwOffset,
-			    int		mode,
-			    CARD32	*pdwSize);
-
-void *
-winShadowWindowDD (ScreenPtr	pScreen,
-		   CARD32	row,
-		   CARD32	offset,
-		   int		mode,
-		   CARD32	*size);
+		   shadowBufPtr pBuf);
 
 Bool
 winCloseScreenShadowDD (int nIndex, ScreenPtr pScreen);
@@ -716,6 +908,27 @@ winActivateAppShadowDD (ScreenPtr pScreen);
 Bool
 winSetEngineFunctionsShadowDD (ScreenPtr pScreen);
 
+Bool
+winRedrawScreenShadowDD (ScreenPtr pScreen);
+
+Bool
+winRealizeInstalledPaletteShadowDD (ScreenPtr pScreen);
+
+Bool
+winInstallColormapShadowDD (ColormapPtr pColormap);
+
+Bool
+winStoreColorsShadowDD (ColormapPtr pmap, 
+			int ndef,
+			xColorItem *pdefs);
+
+Bool
+winCreateColormapShadowDD (ColormapPtr pColormap);
+
+Bool
+winDestoryColormapShadowDD (ColormapPtr pColormap);
+
+
 /*
  * winshadddnl.c
  */
@@ -725,22 +938,7 @@ winAllocateFBShadowDDNL (ScreenPtr pScreen);
 
 void
 winShadowUpdateDDNL (ScreenPtr pScreen, 
-		     PixmapPtr pShadow,
-		     RegionPtr damage);
-
-void *
-winShadowSetWindowLinearDDNL (ScreenPtr	pScreen,
-			      CARD32	dwRow,
-			      CARD32	dwOffset,
-			      int	mode,
-			      CARD32	*pdwSize);
-
-void *
-winShadowWindowDDNL (ScreenPtr	pScreen,
-		     CARD32	row,
-		     CARD32	offset,
-		     int	mode,
-		     CARD32	*size);
+		     shadowBufPtr pBuf);
 
 Bool
 winCloseScreenShadowDDNL (int nIndex, ScreenPtr pScreen);
@@ -760,6 +958,27 @@ winActivateAppShadowDDNL (ScreenPtr pScreen);
 Bool
 winSetEngineFunctionsShadowDDNL (ScreenPtr pScreen);
 
+Bool
+winRedrawScreenShadowDDNL (ScreenPtr pScreen);
+
+Bool
+winRealizeInstalledPaletteShadowDDNL (ScreenPtr pScreen);
+
+Bool
+winInstallColormapShadowDDNL (ColormapPtr pColormap);
+
+Bool
+winStoreColorsShadowDDNL (ColormapPtr pmap, 
+			  int ndef,
+			  xColorItem *pdefs);
+
+Bool
+winCreateColormapShadowDDNL (ColormapPtr pColormap);
+
+Bool
+winDestroyColormapShadowDDNL (ColormapPtr pColormap);
+
+
 /*
  * winshadgdi.c
  */
@@ -769,22 +988,7 @@ winAllocateFBShadowGDI (ScreenPtr pScreen);
 
 void
 winShadowUpdateGDI (ScreenPtr pScreen, 
-		    PixmapPtr pShadow,
-		    RegionPtr damage);
-
-void *
-winShadowSetWindowLinearGDI (ScreenPtr	pScreen,
-			     CARD32	dwRow,
-			     CARD32	dwOffset,
-			     int	mode,
-			     CARD32	*pdwSize);
-
-void *
-winShadowWindowGDI (ScreenPtr	pScreen,
-		    CARD32	row,
-		    CARD32	offset,
-		    int		mode,
-		    CARD32	*size);
+		    shadowBufPtr pBuf);
 
 Bool
 winCloseScreenShadowGDI (int nIndex, ScreenPtr pScreen);
@@ -799,16 +1003,39 @@ Bool
 winActivateAppShadowGDI (ScreenPtr pScreen);
 
 Bool
+winRedrawScreenShadowGDI (ScreenPtr pScreen);
+
+Bool
 winSetEngineFunctionsShadowGDI (ScreenPtr pScreen);
+
+Bool
+winRealizeInstalledPaletteShadowGDI (ScreenPtr pScreen);
+
+Bool
+winInstallColormapShadowGDI (ColormapPtr pColormap);
+
+Bool
+winStoreColorsShadowGDI (ColormapPtr pmap, 
+			 int ndef,
+			 xColorItem *pdefs);
+
+Bool
+winCreateColormapShadowGDI (ColormapPtr pColormap);
+
+Bool
+winDestroyColormapShadowGDI (ColormapPtr pColormap);
+
 
 /*
  * winwakeup.c
  */
 
 void
-winWakeupHandler (pointer pWakeupData,
-		  int err,
+winWakeupHandler (int nScreen,
+		  pointer pWakeupData,
+		  unsigned long ulResult,
 		  pointer pReadmask);
+
 
 /*
  * winwindow.c
@@ -836,6 +1063,7 @@ winUnmapWindowNativeGDI (WindowPtr pWindow);
 
 Bool
 winMapWindowNativeGDI (WindowPtr pWindow);
+
 
 /*
  * winwndproc.c

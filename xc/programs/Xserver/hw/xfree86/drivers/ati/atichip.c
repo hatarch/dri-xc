@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atichip.c,v 1.19 2001/04/25 18:21:10 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atichip.c,v 1.21 2001/08/01 00:44:53 tsi Exp $ */
 /*
  * Copyright 1997 through 2001 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
@@ -80,13 +80,15 @@ const char *ATIChipNames[] =
     "ATI Rage 128 VR",
     "ATI Rage 128 Pro GL",
     "ATI Rage 128 Pro VR",
+    "ATI Rage 128 Pro ULTRA",
     "ATI Rage 128 Mobility M3",
     "ATI Rage 128 Mobility M4",
-    "ATI Rage 128 Ultra",
     "ATI unknown Rage 128"
     "ATI Radeon",
     "ATI Radeon VE",
-    "ATI Radeon Mobility",
+    "ATI Radeon Mobility M6",
+    "ATI Radeon Mobility M7",
+    "ATI R200",
     "ATI Rage HDTV"
 };
 
@@ -572,6 +574,14 @@ ATIChipID
         case OldChipID('P', 'X'):  case NewChipID('P', 'X'):
             return ATI_CHIP_RAGE128PROVR;
 
+        case OldChipID('T', 'F'):  case NewChipID('T', 'F'):
+        case OldChipID('T', 'L'):  case NewChipID('T', 'L'):
+        case OldChipID('T', 'R'):  case NewChipID('T', 'R'):
+        case OldChipID('T', 'S'):  case NewChipID('T', 'S'):
+        case OldChipID('T', 'T'):  case NewChipID('T', 'T'):
+        case OldChipID('T', 'U'):  case NewChipID('T', 'U'):
+            return ATI_CHIP_RAGE128PROULTRA;
+
         case OldChipID('L', 'E'):  case NewChipID('L', 'E'):
         case OldChipID('L', 'F'):  case NewChipID('L', 'F'):
         case OldChipID('L', 'K'):  case NewChipID('L', 'K'):
@@ -581,14 +591,6 @@ ATIChipID
         case OldChipID('M', 'F'):  case NewChipID('M', 'F'):
         case OldChipID('M', 'L'):  case NewChipID('M', 'L'):
             return ATI_CHIP_RAGE128MOBILITY4;
-
-        case OldChipID('T', 'F'):  case NewChipID('T', 'F'):
-        case OldChipID('T', 'L'):  case NewChipID('T', 'L'):
-        case OldChipID('T', 'R'):  case NewChipID('T', 'R'):
-        case OldChipID('T', 'S'):  case NewChipID('T', 'S'):
-        case OldChipID('T', 'T'):  case NewChipID('T', 'T'):
-        case OldChipID('T', 'U'):  case NewChipID('T', 'U'):
-            return ATI_CHIP_RAGE128ULTRA;
 
         case OldChipID('Q', 'D'):  case NewChipID('Q', 'D'):
         case OldChipID('Q', 'E'):  case NewChipID('Q', 'E'):
@@ -602,7 +604,10 @@ ATIChipID
 
         case OldChipID('L', 'Y'):  case NewChipID('L', 'Y'):
         case OldChipID('L', 'Z'):  case NewChipID('L', 'Z'):
-            return ATI_CHIP_RADEONMOBILITY;
+            return ATI_CHIP_RADEONMOBILITY6;	
+
+        case OldChipID('L', 'W'):  case NewChipID('L', 'W'):
+            return ATI_CHIP_RADEONMOBILITY7;	
 
         case OldChipID('H', 'D'):  case NewChipID('H', 'D'):
             return ATI_CHIP_HDTV;

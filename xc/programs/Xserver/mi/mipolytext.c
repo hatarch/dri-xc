@@ -1,3 +1,4 @@
+/* $XFree86: xc/programs/Xserver/mi/mipolytext.c,v 1.2 2001/08/06 20:51:19 dawes Exp $ */
 /*******************************************************************
 
 Copyright 1987, 1998  The Open Group
@@ -57,6 +58,7 @@ SOFTWARE.
 #include	"gcstruct.h"
 #include	"fontstruct.h"
 #include	"dixfontstr.h"
+#include	"mi.h"
 
 int
 miPolyText(pDraw, pGC, x, y, count, chars, fontEncoding)

@@ -3,39 +3,45 @@
 //
 //  This class keeps track of the user preferences.
 //
-/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/Preferences.m,v 1.6 2001/05/09 07:16:19 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/Preferences.m,v 1.9 2001/08/11 23:14:44 torrey Exp $ */
 
 #import "Preferences.h"
 #import "quartzShared.h"
 
 @implementation Preferences
 
-+ (void)initialize {
++ (void)initialize
+{
     // Provide user defaults if needed
     NSDictionary *appDefaults = [NSDictionary dictionaryWithObjectsAndKeys:
                     [NSNumber numberWithInt:0], @"Display",
                     @"YES", @"FakeButtons",
                     @"/System/Library/Keyboards/USA.keymapping", @"KeymappingFile",
-                    @"NO", @"UseKeymappingFile",
+                    @"YES", @"UseKeymappingFile",
                     @"Cmd-Opt-a", @"SwitchString",
+                    @"NO", @"UseRootlessMode",
+                    @"YES", @"ShowModePickWindow",
                     @"YES", @"ShowStartupHelp",
                     [NSNumber numberWithInt:0], @"SwitchKeyCode",
                     [NSNumber numberWithInt:(NSCommandKeyMask | NSAlternateKeyMask)],
                     @"SwitchModifiers", @"NO", @"UseSystemBeep", 
-                    @"NO", @"DockSwitch", nil];
+                    @"NO", @"DockSwitch", 
+                    @"NO", @"AllowMouseAccelChange", nil];
 
     [super initialize];
     [[NSUserDefaults standardUserDefaults] registerDefaults:appDefaults];
 }
 
 // Initialize internal state info of switch key button
-- (void)initSwitchKey {
+- (void)initSwitchKey
+{
     keyCode = [Preferences keyCode];
     modifiers = [Preferences modifiers];
     [switchString setString:[Preferences switchString]];
 }
 
-- (id)init {
+- (id)init
+{
     self = [super init];
 
     isGettingKeyCode=NO;
@@ -46,7 +52,8 @@
 }
 
 // Set the window controls to the state in user defaults
-- (void)resetWindow {
+- (void)resetWindow
+{
     [loadKeymapFileButton setIntValue:[Preferences useKeymapFile]];
 
     if ([Preferences keymapFile] == nil)
@@ -62,13 +69,23 @@
     [displayNumber setIntValue:[Preferences display]];
     [dockSwitchButton setIntValue:[Preferences dockSwitch]];
     [fakeButton setIntValue:[Preferences fakeButtons]];
+    [modeMatrix setState:[Preferences rootless] atRow:0 column:1];
     [startupHelpButton setIntValue:[Preferences startupHelp]];
+    [modeWindowButton setIntValue:[Preferences modeWindow]];
     [systemBeepButton setIntValue:[Preferences systemBeep]];
+    [mouseAccelChangeButton setIntValue:[Preferences mouseAccelChange]];
 }
 
-- (void)awakeFromNib {
+- (void)awakeFromNib
+{
     [self resetWindow];
-    [splashStartupHelpButton setIntValue:[Preferences startupHelp]];
+}
+
+// Preference window delegate
+- (void)windowWillClose:(NSNotification *)aNotification
+{
+    [self resetWindow];
+    [self initSwitchKey];
 }
 
 // User cancelled the changes
@@ -87,7 +104,8 @@
     NSOpenPanel *oPanel = [NSOpenPanel openPanel];
 
     [oPanel setAllowsMultipleSelection:NO];
-    result = [oPanel runModalForDirectory:@"/System/Library/Keyboards" file:nil types:fileTypes];
+    result = [oPanel runModalForDirectory:@"/System/Library/Keyboards"
+                     file:nil types:fileTypes];
     if (result == NSOKButton) {
         [keymapFileField setStringValue:[oPanel filename]];
     }
@@ -104,8 +122,11 @@
     [Preferences setDisplay:[displayNumber intValue]];
     [Preferences setDockSwitch:[dockSwitchButton intValue]];
     [Preferences setFakeButtons:[fakeButton intValue]];
+    [Preferences setRootless:[[modeMatrix cellAtRow:0 column:1] state]];
+    [Preferences setModeWindow:[modeWindowButton intValue]];
     [Preferences setStartupHelp:[startupHelpButton intValue]];
     [Preferences setSystemBeep:[systemBeepButton intValue]];
+    [Preferences setMouseAccelChange:[mouseAccelChangeButton intValue]];
     [Preferences saveToDisk];
 
     [window orderOut:nil];
@@ -118,7 +139,8 @@
     [switchString setString:@""];
 }
 
-- (BOOL)sendEvent:(NSEvent*)anEvent {
+- (BOOL)sendEvent:(NSEvent*)anEvent
+{
     if(isGettingKeyCode) {
         if([anEvent type]==NSKeyDown) //wait for keyup
             return YES;
@@ -150,91 +172,167 @@
     return NO;
 }
 
-+ (void)setKeymapFile:(NSString*)newFile {
-    [[NSUserDefaults standardUserDefaults] setObject:newFile forKey:@"KeymappingFile"];
++ (void)setKeymapFile:(NSString*)newFile
+{
+    [[NSUserDefaults standardUserDefaults] setObject:newFile
+            forKey:@"KeymappingFile"];
 }
 
-+ (void)setUseKeymapFile:(BOOL)newUseKeymapFile {
-    [[NSUserDefaults standardUserDefaults] setBool:newUseKeymapFile forKey:@"UseKeymappingFile"];
++ (void)setUseKeymapFile:(BOOL)newUseKeymapFile
+{
+    [[NSUserDefaults standardUserDefaults] setBool:newUseKeymapFile
+            forKey:@"UseKeymappingFile"];
 }
 
-+ (void)setSwitchString:(NSString*)newString {
-    [[NSUserDefaults standardUserDefaults] setObject:newString forKey:@"SwitchString"];
++ (void)setSwitchString:(NSString*)newString
+{
+    [[NSUserDefaults standardUserDefaults] setObject:newString
+            forKey:@"SwitchString"];
 }
 
-+ (void)setKeyCode:(int)newKeyCode {
-    [[NSUserDefaults standardUserDefaults] setInteger:newKeyCode forKey:@"SwitchKeyCode"];
++ (void)setKeyCode:(int)newKeyCode
+{
+    [[NSUserDefaults standardUserDefaults] setInteger:newKeyCode
+            forKey:@"SwitchKeyCode"];
 }
 
-+ (void)setModifiers:(int)newModifiers {
-    [[NSUserDefaults standardUserDefaults] setInteger:newModifiers forKey:@"SwitchModifiers"];
++ (void)setModifiers:(int)newModifiers
+{
+    [[NSUserDefaults standardUserDefaults] setInteger:newModifiers
+            forKey:@"SwitchModifiers"];
 }
 
-+ (void)setDisplay:(int)newDisplay {
-    [[NSUserDefaults standardUserDefaults] setInteger:newDisplay forKey:@"Display"];
++ (void)setDisplay:(int)newDisplay
+{
+    [[NSUserDefaults standardUserDefaults] setInteger:newDisplay
+            forKey:@"Display"];
 }
 
-+ (void)setDockSwitch:(BOOL)newDockSwitch {
-    [[NSUserDefaults standardUserDefaults] setBool:newDockSwitch forKey:@"DockSwitch"];
++ (void)setDockSwitch:(BOOL)newDockSwitch
+{
+    [[NSUserDefaults standardUserDefaults] setBool:newDockSwitch
+            forKey:@"DockSwitch"];
 }
 
-+ (void)setFakeButtons:(BOOL)newFakeButtons {
-    [[NSUserDefaults standardUserDefaults] setBool:newFakeButtons forKey:@"FakeButtons"];
++ (void)setFakeButtons:(BOOL)newFakeButtons
+{
+    [[NSUserDefaults standardUserDefaults] setBool:newFakeButtons
+            forKey:@"FakeButtons"];
     // Update the setting used by the X server thread
     darwinFakeButtons = newFakeButtons;
 }
 
-+ (void)setStartupHelp:(BOOL)newStartupHelp {
-    [[NSUserDefaults standardUserDefaults] setBool:newStartupHelp forKey:@"ShowStartupHelp"];
++ (void)setMouseAccelChange:(BOOL)newMouseAccelChange
+{
+    [[NSUserDefaults standardUserDefaults] setBool:newMouseAccelChange
+            forKey:@"AllowMouseAccelChange"];
+    // Update the setting used by the X server thread
+    quartzMouseAccelChange = newMouseAccelChange;
 }
 
-+ (void)setSystemBeep:(BOOL)newSystemBeep {
-    [[NSUserDefaults standardUserDefaults] setBool:newSystemBeep forKey:@"UseSystemBeep"];
++ (void)setModeWindow:(BOOL)newModeWindow
+{
+    [[NSUserDefaults standardUserDefaults] setBool:newModeWindow
+            forKey:@"ShowModePickWindow"];
+}
+
++ (void)setRootless:(BOOL)newRootless
+{
+    [[NSUserDefaults standardUserDefaults] setBool:newRootless
+            forKey:@"UseRootlessMode"];
+}
+
++ (void)setStartupHelp:(BOOL)newStartupHelp
+{
+    [[NSUserDefaults standardUserDefaults] setBool:newStartupHelp
+            forKey:@"ShowStartupHelp"];
+}
+
++ (void)setSystemBeep:(BOOL)newSystemBeep
+{
+    [[NSUserDefaults standardUserDefaults] setBool:newSystemBeep
+            forKey:@"UseSystemBeep"];
     // Update the setting used by the X server thread
     quartzUseSysBeep = newSystemBeep;
 }
 
-+ (void)saveToDisk {
++ (void)saveToDisk
+{
     [[NSUserDefaults standardUserDefaults] synchronize];
 }
 
-+ (BOOL)useKeymapFile {
-    return [[NSUserDefaults standardUserDefaults] boolForKey:@"UseKeymappingFile"];
++ (BOOL)useKeymapFile
+{
+    return [[NSUserDefaults standardUserDefaults]
+                boolForKey:@"UseKeymappingFile"];
 }
 
-+ (NSString*)keymapFile {
-    return [[NSUserDefaults standardUserDefaults] stringForKey:@"KeymappingFile"];
++ (NSString*)keymapFile
+{
+    return [[NSUserDefaults standardUserDefaults]
+                stringForKey:@"KeymappingFile"];
 }
 
-+ (NSString*)switchString {
-    return [[NSUserDefaults standardUserDefaults] stringForKey:@"SwitchString"];
++ (NSString*)switchString
+{
+    return [[NSUserDefaults standardUserDefaults]
+                stringForKey:@"SwitchString"];
 }
 
-+ (unsigned int)keyCode {
-    return [[NSUserDefaults standardUserDefaults] integerForKey:@"SwitchKeyCode"];
++ (unsigned int)keyCode
+{
+    return [[NSUserDefaults standardUserDefaults]
+                integerForKey:@"SwitchKeyCode"];
 }
 
-+ (unsigned int)modifiers {
-    return [[NSUserDefaults standardUserDefaults] integerForKey:@"SwitchModifiers"];
++ (unsigned int)modifiers
+{
+    return [[NSUserDefaults standardUserDefaults]
+                integerForKey:@"SwitchModifiers"];
 }
 
-+ (int)display {
-    return [[NSUserDefaults standardUserDefaults] integerForKey:@"Display"];
++ (int)display
+{
+    return [[NSUserDefaults standardUserDefaults]
+                integerForKey:@"Display"];
 }
 
-+ (BOOL)dockSwitch {
++ (BOOL)dockSwitch
+{
     return [[NSUserDefaults standardUserDefaults] boolForKey:@"DockSwitch"];
 }
 
-+ (BOOL)fakeButtons {
++ (BOOL)fakeButtons
+{
     return [[NSUserDefaults standardUserDefaults] boolForKey:@"FakeButtons"];
 }
 
-+ (BOOL)startupHelp {
-    return [[NSUserDefaults standardUserDefaults] boolForKey:@"ShowStartupHelp"];
++ (BOOL)mouseAccelChange
+{
+    return [[NSUserDefaults standardUserDefaults]
+                boolForKey:@"AllowMouseAccelChange"];
 }
 
-+ (BOOL)systemBeep {
++ (BOOL)rootless
+{
+    return [[NSUserDefaults standardUserDefaults]
+                boolForKey:@"UseRootlessMode"];
+}
+
++ (BOOL)modeWindow
+{
+    return [[NSUserDefaults standardUserDefaults]
+                boolForKey:@"ShowModePickWindow"];
+}
+
++ (BOOL)startupHelp
+{
+    return [[NSUserDefaults standardUserDefaults]
+                boolForKey:@"ShowStartupHelp"];
+}
+
++ (BOOL)systemBeep
+{
     return [[NSUserDefaults standardUserDefaults] boolForKey:@"UseSystemBeep"];
 }
 

@@ -42,6 +42,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
+/* $XFree86: xc/lib/Xt/ResourceI.h,v 1.3 2001/08/18 11:55:49 tsi Exp $ */
 
 /****************************************************************
  *
@@ -82,3 +83,6 @@ extern void _XtCopyFromParent(
     XrmValue*		/* value */
 #endif
 );
+
+extern void _XtCopyToArg(char *src, XtArgVal *dst, unsigned int size);
+

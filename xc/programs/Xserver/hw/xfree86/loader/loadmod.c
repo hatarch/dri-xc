@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loadmod.c,v 1.64 2001/03/27 23:42:17 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loadmod.c,v 1.65 2001/06/15 21:23:08 dawes Exp $ */
 
 /*
  *
@@ -1198,7 +1198,7 @@ LoaderErrorMsg(const char *name, const char *modname, int errmaj, int errmin)
 		msg = "module does not exist";
 		break;
 	case LDR_NOSUBENT:
-		msg = "submodule could not be loaded";
+		msg = "a required submodule could not be loaded";
 		break;
 	case LDR_NOSPACE:
 		msg = "too many modules";

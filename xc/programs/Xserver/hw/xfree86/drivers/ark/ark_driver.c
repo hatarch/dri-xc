@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ark/ark_driver.c,v 1.14 2001/05/10 16:48:12 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ark/ark_driver.c,v 1.17 2001/08/07 07:04:42 keithp Exp $ */
 /*
  *	Copyright 2000	Ani Joshi <ajoshi@unixbox.com>
  *
@@ -113,29 +113,30 @@ static const OptionInfoRec ARKOptions[] = {
 };
 
 static const char *fbSymbols[] = {
+	"fbPictureInit",
 	"fbScreenInit",
 	NULL
 };
 
 static const char *vgaHWSymbols[] = {
-	"vgaHWGetHWRec",
 	"vgaHWFreeHWRec",
+	"vgaHWGetHWRec",
 	"vgaHWGetIOBase",
-	"vgaHWSave",
+	"vgaHWGetIndex",
+	"vgaHWInit",
+	"vgaHWLock",
 	"vgaHWProtect",
 	"vgaHWRestore",
-	"vgaHWMapMem",
-	"vgaHWUnmapMem",
+	"vgaHWSave",
 	"vgaHWSaveScreen",
-	"vgaHWLock",
+	"vgaHWUnlock",
+	"vgaHWUnmapMem",
 	NULL
 };
 
 static const char *xaaSymbols[] = {
 	"XAACreateInfoRec",
-	"XAADestroyInfoRec",
 	"XAAInit",
-	"XAAScreenIndex",
 	NULL
 };
 
@@ -483,11 +484,18 @@ static Bool ARKPreInit(ScrnInfoPtr pScrn, int flags)
 	xf86PrintModes(pScrn);
 	xf86SetDpi(pScrn, 0, 0);
 
-	xf86LoadSubModule(pScrn, "fb");
-	xf86LoaderReqSymbols("fbScreenInit", NULL);
+	if (!xf86LoadSubModule(pScrn, "fb")) {
+	    ARKFreeRec(pScrn);
+	    return FALSE;
+	}
+
+	xf86LoaderReqSymLists(fbSymbols, NULL);
 
 	if (!pARK->NoAccel) {
-		xf86LoadSubModule(pScrn, "xaa");
+		if (!xf86LoadSubModule(pScrn, "xaa")) {
+			ARKFreeRec(pScrn);
+			return FALSE;
+		}
 		xf86LoaderReqSymLists(xaaSymbols, NULL);
 	}
 
@@ -536,8 +544,6 @@ static Bool ARKScreenInit(int scrnIndex, ScreenPtr pScreen, int argc,
 			  pScrn->displayWidth, pScrn->bitsPerPixel))
 		return FALSE;
 
-	fbPictureInit (pScreen, 0, 0);
-
 	xf86SetBlackWhitePixels(pScreen);
 
 	if (pScrn->bitsPerPixel > 8) {
@@ -556,6 +562,9 @@ static Bool ARKScreenInit(int scrnIndex, ScreenPtr pScreen, int argc,
 		}
 	}
 
+	/* must be after RGB order fixed */
+
+	fbPictureInit (pScreen, 0, 0);
 
 	miInitializeBackingStore(pScreen);
 	xf86SetBackingStore(pScreen);
@@ -819,7 +828,6 @@ static Bool ARKModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	/* set display FIFO threshold */
 	{
 		int threshold;
-		unsigned char tmp;
 		int bandwidthused, percentused;
 
 		/* mostly guesses here as I would need to know more about
@@ -1067,6 +1075,7 @@ static void ARKUnmapMem(ScrnInfoPtr pScrn)
 {
 	ARKPtr pARK = ARKPTR(pScrn);
 
+	/* XXX vgaHWMapMem() isn't called explicitly, so is this correct? */
 	vgaHWUnmapMem(pScrn);
 
 	xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pARK->FBBase,
@@ -1091,6 +1100,8 @@ Bool ARKCloseScreen(int scrnIndex, ScreenPtr pScreen)
 
 	pScrn->vtSema = FALSE;
 	pScreen->CloseScreen = pARK->CloseScreen;
+
+	/* XXX Shouldn't XAADestroyInfoRec() be called? */
 
 	return (*pScreen->CloseScreen)(scrnIndex, pScreen);
 }
