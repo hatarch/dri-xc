@@ -468,12 +468,41 @@ TRANS(GetHostname) (
 );
 
 #ifdef XF86SMT
+#ifdef TRANS_CLIENT
+int
+TRANS(SmtCheckEvent)(
+    XtransConnInfo      /* ciptr */,
+    int                 /* eventType */
+);
+
+int
+TRANS(SmtUsing)(
+    XtransConnInfo      /* ciptr */
+);
+
+int
+TRANS(SmtRequestEvent)(
+    XtransConnInfo      /* ciptr */
+);
+
 int
 TRANS(SmtStart)(
     XtransConnInfo	/* ciptr */,
     char *		/* buf */,
-    int			/* size */
+    int			/* size */,
+    int                 /* eventBase */,
+    int                 /* errorBase */
 );
+#endif
+#ifdef TRANS_SERVER
+int
+TRANS(SmtStart)(
+    XtransConnInfo	/* ciptr */,
+    char *		/* buf */,
+    int			/* size */,
+    void *              /* client */
+);
+#endif
 
 int
 TRANS(SmtClose)(

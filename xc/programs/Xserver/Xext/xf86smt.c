@@ -22,7 +22,7 @@
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
  *
- * Author: Rickard E. (Rik) Faith <faith@precisioninsight.com>
+ * Author: Rickard E. (Rik) Faith <faith@cs.unc.edu>
  */
 
 /* THIS IS NOT AN X CONSORTIUM STANDARD */
@@ -58,6 +58,7 @@
 #endif
 
 static int XF86SmtErrorBase;
+static int XF86SmtEventBase;
 RESTYPE    XF86SmtSegType;
 #if 0
 static int XF86SmtGeneration = 0;
@@ -95,8 +96,18 @@ void XFree86SMTExtensionInit(void)
 				    XF86SMTResetProc,
 				    StandardMinorOpcode))) {
 	XF86SmtErrorBase = extEntry->errorBase;
+	XF86SmtEventBase = extEntry->eventBase;
 	ErrorF("****************** SMT Extension Initialized **********\n");
     }
+}
+
+void XFree86SMTWriteBufferEmptyEvent(ClientPtr client, int sequenceNumber)
+{
+    xXF86SmtBufferEmptyEvent ev;
+    
+    ev.type           = XF86SmtEventBase + XF86SmtBufferEmptyEvent;
+    ev.sequenceNumber = sequenceNumber;
+    WriteEventsToClient(client, 1, (xEvent *)&ev);
 }
 
 static int ProcXF86SMTQueryVersion(ClientPtr client)
@@ -141,7 +152,7 @@ static int ProcXF86SMTOpen(ClientPtr client)
     shmbuf = shmat(rep.shmid, 0, 0);
     if (shmbuf == (void *)(-1)
 	|| _XSERVTransSmtStart(((OsCommPtr)client->osPrivate)->trans_conn,
-			    shmbuf, buf.shm_segsz)) {
+			    shmbuf, buf.shm_segsz, client)) {
 	ErrorF("SmtStart FAILED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
 	shmctl(rep.shmid, IPC_RMID, NULL);
 	shmdt(shmbuf);

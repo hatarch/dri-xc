@@ -133,11 +133,13 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
     int  minorV;
     int  grant_size;
     char *buf;
+    int  eventBase;
+    int  errorBase;
 				/* Determine if SMT is requested */
     if (!(size = getenv("XF86SMT")))                           return False;
 
 				/* Determine if SMT if available */
-    if (!XF86SmtQueryExtension(dpy, NULL, NULL))               return False;
+    if (!XF86SmtQueryExtension(dpy, &eventBase, &errorBase))   return False;
     if (!XF86SmtQueryVersion(dpy, &majorV, &minorV))           return False;
 
 				/* Determine is versions match   */
@@ -148,8 +150,10 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
 				/* Switch from local transport to SMT */
     fprintf(stderr, "Calling XF86SmtOpen =================================\n");
     if (!XF86SmtOpen(dpy, atoi(size), &grant_size, &buf))      return False;
-    fprintf(stderr, "Calling SmtStart   ==================================\n");
-    if (_X11TransSmtStart(dpy->trans_conn, buf, grant_size))   return False;
+    fprintf(stderr, "Calling SmtStart %d %d ==============================\n",
+	    eventBase, errorBase);
+    if (_X11TransSmtStart(dpy->trans_conn, buf, grant_size,
+			  eventBase, errorBase))               return False;
     fprintf(stderr, "Finished calling SmtStart   =========================\n");
 
     if (majorVersion) *majorVersion = majorV;

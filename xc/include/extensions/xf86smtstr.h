@@ -81,5 +81,22 @@ typedef struct {
 } xXF86SmtOpenReply;
 #define sz_xXF86SmtOpenReply            32
 
+				/* If you change this, visit Xtranssock.c,
+                                   where a stub structure is used to avoid
+                                   violating X's data hiding. */
+typedef struct _XF86SmtBufferEmpty {
+    BYTE        type; /* always eventBase + XF86SmtBufferEmptyEvent */
+    BYTE        pad1;
+    CARD16      sequenceNumber B16;
+    CARD32      pad2 B32;
+    CARD32      pad3 B32;
+    CARD32      pad4 B32;
+    CARD32      pad5 B32;
+    CARD32      pad6 B32;
+    CARD32      pad7 B32;
+    CARD32      pad8 B32;
+} xXF86SmtBufferEmptyEvent;
+#define sz_xXF86SmtBufferEmptyEvent     32
+
 #endif
 

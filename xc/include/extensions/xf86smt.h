@@ -33,7 +33,8 @@
 #define X_XF86SmtQueryVersion		0
 #define X_XF86SmtOpen                   1
 
-#define XF86SmtNumberEvents		0
+#define XF86SmtBufferEmptyEvent         0
+#define XF86SmtNumberEvents		1
 
 #define XF86SmtClientNotLocal		0
 #define XF86SmtNumberErrors		1

@@ -210,6 +210,10 @@ _XWaitForWritable(dpy
     fd_set w_mask;
 #endif
     int nfound;
+#ifdef XF86SMT
+    int  uses_smt  = _X11TransSmtUsing(dpy->trans_conn);
+    Bool smt_ready = False;
+#endif
 
 #ifdef USE_POLL
     filedes.fd = dpy->fd;
@@ -217,6 +221,19 @@ _XWaitForWritable(dpy
 #else
     FD_ZERO(&r_mask);
     FD_ZERO(&w_mask);
+#endif
+
+#ifdef XF86SMT
+    if (uses_smt) {
+#if 0
+	fprintf(stderr,"Xlib: requesting event...\n");
+#endif
+	if (_X11TransSmtRequestEvent(dpy->trans_conn) < 0) {
+	    fprintf(stderr,
+		    "Xlib: write error on non-SMT pipe (errno = %d)\n",
+		    errno);
+	}
+    }
 #endif
 
     for (;;) {
@@ -247,9 +264,15 @@ _XWaitForWritable(dpy
 #endif
 #ifdef USE_POLL
 	    filedes.events = POLLIN;
+#ifdef XF86SMT
+	if (!uses_smt)
+#endif
 	filedes.events |= POLLOUT;
 #else
 	FD_SET(dpy->fd, &r_mask);
+#ifdef XF86SMT
+	if (!uses_smt)
+#endif
         FD_SET(dpy->fd, &w_mask);
 #endif
 
@@ -310,8 +333,22 @@ _XWaitForWritable(dpy
 		} else {
 		    if (rep->generic.type == X_Error)
 			_XError (dpy, (xError *)rep);
-		    else	/* must be an event packet */
+		    else {	/* must be an event packet */
+#ifdef XF86SMT
+			if (uses_smt
+			    && _X11TransSmtCheckEvent(dpy->trans_conn,
+						      rep->generic.type)) {
+#if 0
+			    fprintf(stderr,
+				    "*** GOT type=%d seq=%d ***\n",
+				    rep->generic.type,
+				    rep->generic.sequenceNumber);
+#endif
+			    smt_ready = True;
+			} else
+#endif
 			_XEnq (dpy, (xEvent *)rep);
+		    }
 		    INCITERPTR(rep,xReply);
 		    len -= SIZEOF(xReply);
 		}
@@ -322,15 +359,23 @@ _XWaitForWritable(dpy
 #endif
 	}
 #ifdef USE_POLL
-	if (filedes.revents & (POLLOUT|POLLHUP|POLLERR))
+	if (filedes.revents & (POLLOUT|POLLHUP|POLLERR)
 #else
-	if (FD_ISSET(dpy->fd, &w_mask))
+	if (FD_ISSET(dpy->fd, &w_mask)
 #endif
+#ifdef XF86SMT
+	    || smt_ready
+#endif
+	    )
 	{
 #ifdef XTHREADS
 	    if (dpy->lock) {
 		ConditionBroadcast(dpy, dpy->lock->writers);
 	    }
+#endif
+#if 0
+	    fprintf(stderr,"filedes.revents = %x, smt_ready = %d\n",
+		    filedes.revents, smt_ready);
 #endif
 	    return;
 	}

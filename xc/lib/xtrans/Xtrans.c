@@ -1346,13 +1346,60 @@ int TRANS(GetHostname) (char *buf, int maxlen)
 }
 
 #ifdef XF86SMT
+#ifdef TRANS_CLIENT
 int
-TRANS(SmtStart)(XtransConnInfo ciptr, char *buf, int size)
+TRANS(SmtCheckEvent)(XtransConnInfo ciptr, int eventType)
+{
+				/* FIXME: X tries to do information hiding
+                                   that makes getting at this value a bit
+                                   ugly.  So, hardcode it for now until we
+                                   know if SMT needs more events -- if not,
+                                   we can assume there is only one event,
+                                   with the value of eventBase. */
+#define XF86SmtBufferEmptyEvent 0
+    PRMSG (2,"SmtCheckEvent(%d) %d %d\n",
+	   ciptr->fd,
+	   eventType,
+	   ciptr->smt_eventBase + XF86SmtBufferEmptyEvent);
+    return eventType == ciptr->smt_eventBase + XF86SmtBufferEmptyEvent;
+}
+
+int
+TRANS(SmtUsing)(XtransConnInfo ciptr)
+{
+    PRMSG (2,"SmtUsing(%d)\n", ciptr->fd, 0, 0);
+    return ciptr->smt_size > 0;
+}
+
+int
+TRANS(SmtRequestEvent)(XtransConnInfo ciptr)
+{
+    unsigned long zero = 0;	/* FIXME, should be CARD32 */
+    
+    PRMSG (2,"SmtRequestEvent(%d)\n", ciptr->fd, 0, 0);
+    if (!ciptr->smt_orig->Write) return -1;
+    return ciptr->smt_orig->Write (ciptr, (char *)&zero, sizeof(zero));
+}
+
+int
+TRANS(SmtStart)(XtransConnInfo ciptr, char *buf, int size,
+		int eventBase, int errorBase)
 {
     PRMSG (2,"SmtStart(%d,%p,%d)\n", ciptr->fd, buf, size);
     if (!ciptr->transptr->SmtStart) return -1;
-    return ciptr->transptr->SmtStart (ciptr, buf, size);
+    return ciptr->transptr->SmtStart (ciptr, buf, size, eventBase, errorBase);
 }
+#endif
+
+#ifdef TRANS_SERVER
+int
+TRANS(SmtStart)(XtransConnInfo ciptr, char *buf, int size, void *client)
+{
+    PRMSG (2,"SmtStart(%d,%p,%d)\n", ciptr->fd, buf, size);
+    if (!ciptr->transptr->SmtStart) return -1;
+    return ciptr->transptr->SmtStart (ciptr, buf, size, client);
+}
+#endif
 
 int
 TRANS(SmtClose)(XtransConnInfo ciptr)
@@ -1361,4 +1408,5 @@ TRANS(SmtClose)(XtransConnInfo ciptr)
     if (!ciptr->transptr->SmtClose) return -1;
     return ciptr->transptr->SmtClose (ciptr);
 }
+
 #endif /* XF86SMT */

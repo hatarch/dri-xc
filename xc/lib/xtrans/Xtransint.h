@@ -216,7 +216,16 @@ struct _XtransConnInfo {
     struct _XtransSmtBuf *smt_buf;
     int                  smt_size;
     int                  smt_last;
+#ifdef TRANS_CLIENT		/* Until SMT is symmetric */
+    int                  smt_eventBase;
+    int                  smt_errorBase;
+#endif
+#ifdef TRANS_SERVER
+    void                 *smt_client;
     int                  smt_pending;
+    int                  smt_sendEvent;
+    int                  smt_counter;
+#endif    
 #endif
 };
 
@@ -371,7 +380,14 @@ typedef struct _Xtransport {
     int (*SmtStart)(
 	XtransConnInfo		/* connection */,
 	char *                  /* buf */,
-	int                     /* size */
+	int                     /* size */,
+#ifdef TRANS_CLIENT
+	int                     /* eventBase */,
+	int                     /* errorBase */
+#endif
+#ifdef TRANS_SERVER
+	void *                  /* client */
+#endif
     );
     int (*SmtClose)(
 	XtransConnInfo		/* connection */
