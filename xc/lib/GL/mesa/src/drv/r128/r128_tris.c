@@ -38,6 +38,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "glheader.h"
 #include "mtypes.h"
+#include "colormac.h"
 #include "macros.h"
 
 #include "swrast/swrast.h"
@@ -233,18 +234,20 @@ static struct {
 #define AREA_IS_CCW( a ) (a > 0)
 #define GET_VERTEX(e) (rmesa->verts + (e<<rmesa->vertex_stride_shift))
 
-#define R128_COLOR(to, from) {			\
-   to[0] = from[2];				\
-   to[1] = from[1];				\
-   to[2] = from[0];				\
-   to[3] = from[3];				\
-}
+#define R128_COLOR( dst, f )    		\
+do {						\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[0], f[2]);	\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[1], f[1]);	\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[2], f[0]);	\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[3], f[3]);	\
+} while (0)
 
-#define R128_SPEC(to, from) {			\
-   to[0] = from[2];				\
-   to[1] = from[1];				\
-   to[2] = from[0];				\
-}
+#define R128_SPEC( dst, f )    			\
+do {						\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[0], f[2]);	\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[1], f[1]);	\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[2], f[0]);	\
+} while (0)
 
 #define VERT_SET_RGBA( v, c )    R128_COLOR( v->ub4[coloroffset], c )
 #define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
