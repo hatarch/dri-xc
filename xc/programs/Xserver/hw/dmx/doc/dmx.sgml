@@ -955,34 +955,87 @@ requests are handled in the DMX system:
 
 <sect1>Optimizing DMX
 
-<p>The simple Xnest-style solution described above sends the repackaged
-protocol requests to all back-end servers.  Simple clipping tests in the
-front-end X server will be used to limit sending the repackaged protocol
-requests to only those back-end servers that will actually display the
-data.
+<p>Initially, the Xnest-style solution's performance will be measured
+and analyzed to determine where the performance bottlenecks exist.
+There are four main areas that will be addressed.
 
-<p>In addition, each protocol request will be analyzed to determine if
-it is possible to break the request into smaller pieces at display
-boundaries.  The initial ones to be analyzed are put and get image
-requests since they will require the greatest bandwidth to transmit data
-between the front and back-end servers.  Other protocol requests will be
-analyzed and those that will benefit from breaking them into smaller
-requests will be implemented.
+<p>First, to obtain reasonable interactivity in the first development
+phase, XSync() was called after each protocol request.  The XSync()
+function flushes any pending protocol requests.  It then waits for the
+back-end to process the request and send a reply that the request has
+completed.  This happens with each back-end server and performance
+greatly suffers.  As a result of the way XSync() is called in the first
+development phase, the batching that the X11 library performs is
+effectively defeated.  The XSync() call usage will be analyzed and
+optimized by batching calls and performing them at regular intervals,
+except where interactivity will suffer (e.g., on cursor movements).
 
-<p>In the simple solution, BLT operations (e.g., XCopyArea() and window
-moves) that cross display boundaries require moving pixel data from
-possibly multiple back-end servers to the front-end server and then
-potentially to several back-end servers.  This data movement is very
-inefficient and direct communication between back-end X servers could
-eliminate several extraneous data copies.  An X server extension will be
-implemented and used by the front and back-end servers to allow back-end
-servers to directly send pixel data to each other under the direct
-control of the front-end server.  This X extension is entirely optional
-and the DMX system will function without it; however, the performance of
-the system might degrade if the front and back-end servers do not
-implemented it.
+<p>Second, the initial Xnest-style solution described above sends the
+repackaged protocol requests to all back-end servers regardless of
+whether or not they would be completely clipped out.  The requests that
+are trivially rejected on the back-end server wastes the limited
+bandwidth available.  By tracking clipping changes in the DMX X server's
+windowing code (e.g., by opening, closing, moving or resizing windows),
+we can determine whether or not back-end windows are visible so that
+trivial tests in the front-end server's GC ops drawing functions can
+eliminate these unnecessary protocol requests.
 
-<p>Status: Not yet started.
+<p>Third, each protocol request will be analyzed to determine if it is
+possible to break the request into smaller pieces at display boundaries.
+The initial ones to be analyzed are put and get image requests since
+they will require the greatest bandwidth to transmit data between the
+front and back-end servers.  Other protocol requests will be analyzed
+and those that will benefit from breaking them into smaller requests
+will be implemented.
+
+<p>Fourth, an extension is be considered that will allow font glyphs to
+be transferred from the front-end DMX X server to each back-end server.
+This extension will permit the front-end to handle all font requests and
+eliminate the requirement that all back-end X servers share the exact
+same fonts as the front-end server.  We are investigating the
+feasibility of this extension during this development phase.
+
+<p>Other potential optimizations will be determined from the performance
+analysis.
+
+<p>Please note that in our initial design, we proposed optimizing BLT
+operations (e.g., XCopyArea() and window moves) by developing an
+extension that would allow individual back-end servers to directly copy
+pixel data to other back-end servers.  This potential optimization was
+in response to the simple image movement implementation that required
+potentially many calls to GetImage() and PutImage().  However, the
+current Xinerama implementation handles these BLT operations
+differently.  Instead of copying data to and from screens, they generate
+expose events -- just as happens in the case when a window is moved from
+off a screen to on screen.  This approach saves the limited bandwidth
+available between front and back-end servers and is being standardized
+with Xinerama.  It also eliminates the potential setup problems and
+security issues resulting from having each back-end server open
+connections to all other back-end servers.  Therefore, we suggest
+accepting Xinerama's expose event solution.
+
+<p>Also note that the approach proposed in the second and third
+optimizations might cause backing store algorithms in the back-end to be
+defeated, so a DMX X server configuration flag will be added to disable
+this optimization.
+
+<p>Status: Begun and partially implemented.
+
+
+<sect1>DMX X extension support
+
+<p>The DMX X server keeps track of all the windowing information on the
+back-end X servers, but does not currently export this information to
+any client applications.  An extension will be developed to pass the
+screen information and back-end window IDs to DMX-aware clients.  These
+clients can then use this information to directly connect to and render
+to the back-end windows.  Bypassing the DMX X server allows DMX-aware
+clients to break up complex rendering requests on their own and send
+them directly to the windows on the back-end server's screens.  An
+example of a client that can make effective use of this extension is
+Chromium.
+
+<p>Status: The initial protocol specification has been written.
 
 
 <sect1>Common X extension support
