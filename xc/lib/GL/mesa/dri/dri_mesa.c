@@ -370,7 +370,9 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     pdp->w = 0;
     pdp->h = 0;
     pdp->numClipRects = 0;
+    pdp->numBackClipRects = 0;
     pdp->pClipRects = NULL;
+    pdp->pBackClipRects = NULL;
 
     pDRIScreen = __glXFindDRIScreen(dpy, scrn);
     pdp->driScreenPriv = psp = (__DRIscreenPrivate *)pDRIScreen->private;
