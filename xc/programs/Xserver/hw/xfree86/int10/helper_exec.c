@@ -60,14 +60,14 @@ void
 finish_int(xf86Int10InfoPtr pInt, int sig)
 {
     xf86UnblockSIGIO(sig);
-    pInt->ax = (CARD16) X86_EAX;
-    pInt->bx = (CARD16) X86_EBX;
-    pInt->cx = (CARD16) X86_ECX;
-    pInt->dx = (CARD16) X86_EDX;
-    pInt->si = (CARD16) X86_ESI;
-    pInt->di = (CARD16) X86_EDI;
-    pInt->es = (CARD16) X86_ES;
-    pInt->bp = (CARD16) X86_EBP;
+    pInt->ax = (CARD32) X86_EAX;
+    pInt->bx = (CARD32) X86_EBX;
+    pInt->cx = (CARD32) X86_ECX;
+    pInt->dx = (CARD32) X86_EDX;
+    pInt->si = (CARD32) X86_ESI;
+    pInt->di = (CARD32) X86_EDI;
+    pInt->es = (CARD32) X86_ES;
+    pInt->bp = (CARD32) X86_EBP;
     pInt->flags = (CARD16) X86_FLAGS;
 }
 

@@ -188,6 +188,7 @@ void I810InitVideo(ScreenPtr pScreen)
 	xfree(newAdaptors);
 }
 
+/* *INDENT-OFF* */
 /* client libraries expect an encoding */
 static XF86VideoEncodingRec DummyEncoding[1] =
 {
@@ -219,11 +220,12 @@ static XF86AttributeRec Attributes[NUM_ATTRIBUTES] =
 
 static XF86ImageRec Images[NUM_IMAGES] =
 {
-	XVIMAGE_YUY2,
-	XVIMAGE_YV12,
-	XVIMAGE_I420,
-	XVIMAGE_UYVY
+   XVIMAGE_YUY2,
+   XVIMAGE_YV12,
+   XVIMAGE_I420,
+   XVIMAGE_UYVY
 };
+/* *INDENT-ON* */
 
 typedef struct {
     CARD32 OBUF_0Y;

@@ -50,7 +50,7 @@
 
     <sect>Introduction
 <p>
-        With XFree86 4.0 and the Direct Rendering Interface
+        With XFree86 4.x and the Direct Rendering Interface
         (DRI), hardware accelerated 3D graphics can be considered a standard
         feature on Linux workstations.
         Support for other operating systems, such as FreeBSD, is underway.
@@ -62,9 +62,9 @@
 	software downloads.
       <p>
         This document does not cover compilation or installation of
-        XFree86 4.0.
+        XFree86 4.x.
         It is assumed that you've already installed a Linux distribution which
-        includes XFree86 4.0 or that you're an experienced Linux developer
+        includes XFree86 4.x or that you're an experienced Linux developer
         who has compiled the DRI for himself.
         DRI download, compilation and installation instructions can be found
         at <htmlurl url="http://dri.sourceforge.net/doc/DRIcompile.html"
@@ -100,7 +100,7 @@
 
       <sect1> Graphics Hardware
 <p>
-          XFree86 4.0 (or later versions) includes 3D acceleration for the
+          XFree86 4.2 (or later versions) includes 3D acceleration for the
           following graphics hardware:
 
         <itemize>
@@ -123,11 +123,13 @@
 	      <item>Matrox G200
 	      <item>Matrox G400
             </itemize>
-          <item>Intel i810 (motherboard chipset)
+          <item>Intel i810/i815/i830 (motherboard chipsets)
             <itemize>
               <item>i810
               <item>i810-dc100
               <item>i810e
+              <item>i815
+              <item>i830
             </itemize>
 	  <item>ATI Rage 128, supported on Intel x86, AMD and Alpha:
             <itemize>
@@ -308,7 +310,7 @@
       <sect1>libGL.so
 <p>
           Your OpenGL program must link with the libGL.so.1.2 library provided
-          by XFree86 4.0.
+          by XFree86.
           The libGL.so.1.2 library contains a GLX protocol encoder for
           indirect/remote rendering and DRI code for accessing hardware
           drivers.
