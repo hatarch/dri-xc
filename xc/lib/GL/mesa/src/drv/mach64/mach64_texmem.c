@@ -180,7 +180,7 @@ void mach64UpdateTexLRU( mach64ContextPtr mmesa,
    int end = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;
    int i;
 
-   mmesa->texAge[heap] = ++mmesa->sarea->texAge[heap];
+   mmesa->lastTexAge[heap] = ++mmesa->sarea->texAge[heap];
 
    if ( !t->memBlock ) {
       fprintf( stderr, "no memblock\n\n" );
@@ -193,7 +193,7 @@ void mach64UpdateTexLRU( mach64ContextPtr mmesa,
    /* Update the global LRU */
    for ( i = start ; i <= end ; i++ ) {
       list[i].in_use = 1;
-      list[i].age = mmesa->texAge[heap];
+      list[i].age = mmesa->lastTexAge[heap];
 
       /* remove_from_list(i) */
       list[(GLuint)list[i].next].prev = list[i].prev;
@@ -263,7 +263,7 @@ void mach64AgeTextures( mach64ContextPtr mmesa, int heap )
 {
    ATISAREAPrivPtr sarea = mmesa->sarea;
 
-   if ( sarea->texAge[heap] != mmesa->texAge[heap] ) {
+   if ( sarea->texAge[heap] != mmesa->lastTexAge[heap] ) {
       int sz = 1 << mmesa->mach64Screen->logTexGranularity[heap];
       int nr = 0;
       int idx;
@@ -284,7 +284,7 @@ void mach64AgeTextures( mach64ContextPtr mmesa, int heap )
 	    break;
 	 }
 
-	 if ( sarea->texList[heap][idx].age > mmesa->texAge[heap] ) {
+	 if ( sarea->texList[heap][idx].age > mmesa->lastTexAge[heap] ) {
 	    mach64TexturesGone( mmesa, heap, idx * sz, sz,
 				sarea->texList[heap][idx].in_use );
 	 }
@@ -308,7 +308,7 @@ void mach64AgeTextures( mach64ContextPtr mmesa, int heap )
       mmesa->dirty |= (MACH64_UPLOAD_CONTEXT |
 		       MACH64_UPLOAD_TEX0IMAGE |
 		       MACH64_UPLOAD_TEX1IMAGE);
-      mmesa->texAge[heap] = sarea->texAge[heap];
+      mmesa->lastTexAge[heap] = sarea->texAge[heap];
    }
 }
 

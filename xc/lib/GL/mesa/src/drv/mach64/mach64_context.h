@@ -232,12 +232,6 @@ struct mach64_context {
    mach64ScreenPtr mach64Screen;	/* Screen private DRI data */
    ATISAREAPrivPtr sarea;		/* Private SAREA data */
 
-   /* Texture aging and DMA based aging.
-    */
-   unsigned int texAge[MACH64_NR_TEX_HEAPS];
-   unsigned int dirtyAge;		/* buffer age for synchronization */
-   unsigned int lastSwap;		/* throttling runaway apps */
-
    /* Performance counters
     */
    GLuint boxes;			/* Draw performance boxes */

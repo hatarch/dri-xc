@@ -146,12 +146,13 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    mmesa->CurrentTexObj[0] = NULL;
    mmesa->CurrentTexObj[1] = NULL;
-   
+
    make_empty_list( &mmesa->SwappedOut );
+
    for ( i = 0 ; i < mach64Screen->numTexHeaps ; i++ ) {
       make_empty_list( &mmesa->TexObjList[i] );
       mmesa->texHeap[i] = mmInit( 0, mach64Screen->texSize[i] );
-      mmesa->texAge[i] = -1;
+      mmesa->lastTexAge[i] = -1;
    }
    mmesa->lastTexHeap = mach64Screen->numTexHeaps;
 
