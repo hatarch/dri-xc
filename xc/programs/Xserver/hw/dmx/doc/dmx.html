@@ -1084,8 +1084,8 @@ Xnest.</LI>
 proxy server and rendering requests are repackaged and sent to
 each of the back-end servers for display.</LI>
 <LI>The multiple screen layout (including support for
-operlapping screens) will be user configurable in the XF86Config
-file or through the configuration tool.</LI>
+overlapping screens) will be user configurable via a
+configuration file or through the configuration tool.</LI>
 </UL>
 </LI>
 <LI>Develop graphical configuration tool
@@ -1123,7 +1123,7 @@ on Xnest and uses the existing Xinerama extension.
 <P>
 <P>Input events can be taken from (1) devices attached to the back-end
 server, (2) core devices attached directly to the Xdmx server, or (3)
-from a "console" window on anther X server.  Events for these devices
+from a ``console'' window on another X server.  Events for these devices
 are gathered, processed and delivered to clients attached to the Xdmx
 server.
 <P>
@@ -1139,9 +1139,9 @@ provided by the vdltodmx utility.
 <P>Originally, the configuration file was going to be a subsection of
 XFree86's XF86Config file, but that was not possible since Xdmx is a
 completely separate X server.  Thus, a separate config file format was
-developed as mentioned above.  In addition, a graphical configuration
+developed.  In addition, a graphical configuration
 tool, xdmxconfig, was developed to allow the user to create and arrange
-the screens in the configuration file.  The -configfile and -config
+the screens in the configuration file.  The <B>-configfile</B> and <B>-config</B>
 command-line options can be used to start Xdmx using a configuration
 file.
 <P>
@@ -1288,9 +1288,9 @@ expected behavior of DMX.
 <P>
 <H3>Fonts</H3>
 
-<P>In phase I, fonts are handled directly by both the front-end and the
+<P>In Phase I, fonts are handled directly by both the front-end and the
 back-end servers, which is required since we must treat each back-end
-server during this phase a a "black box".  What this requires is that
+server during this phase as a ``black box''.  What this requires is that
 <B>the front- and back-end servers must share the exact same font
 path</B>.  There are two ways to help make sure that all servers share the
 same font path:
@@ -1312,7 +1312,7 @@ back-end machine.
 <P>
 <P>The -fontpath command line option was added to allow users to
 initialize the font path of the front end server.  This font path is
-propogated to each back-end server when the default font is loaded.  If
+propagated to each back-end server when the default font is loaded.  If
 there are any problems, an error message is printed, which will describe
 the problem and list the current font path.  For more information about
 setting the font path, see the -fontpath option description in the man
@@ -1322,14 +1322,14 @@ page.
 
 <P>Phase I of development was not intended to optimize performance.  Its
 focus was on completely and correctly handling the base X11 protocol in
-the Xdmx server.  However, several insights were gained during phase I,
+the Xdmx server.  However, several insights were gained during Phase I,
 which are listed here for reference during the next phase of
 development.
 <P>
 <OL>
 <LI>Calls to XSync() can slow down rendering since it requires a
 complete round trip to and from a back-end server.  This is
-especially propblematic when communicating over long haul networks.</LI>
+especially problematic when communicating over long haul networks.</LI>
 <LI>Sending drawing requests to only the screens that they overlap
 should improve performance.</LI>
 </OL>

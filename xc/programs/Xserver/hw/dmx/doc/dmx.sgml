@@ -1134,7 +1134,7 @@ XFree86's XF86Config file, but that was not possible since Xdmx is a
 completely separate X server.  Thus, a separate config file format was
 developed.  In addition, a graphical configuration
 tool, xdmxconfig, was developed to allow the user to create and arrange
-the screens in the configuration file.  The -configfile and -config
+the screens in the configuration file.  The <bf/-configfile/ and <bf/-config/
 command-line options can be used to start Xdmx using a configuration
 file.
 
