@@ -31,6 +31,8 @@
  * linked into each application specially).
  */
 
+#include <X11/Xpoll.h>
+
 #ifdef TRANS_CLIENT
 static int
 TRANS(SmtWritev) (XtransConnInfo ciptr, struct iovec *buf, int size)
@@ -72,10 +74,12 @@ TRANS(SmtWrite) (XtransConnInfo ciptr, char *buf, int size)
 {
     int rp    = ciptr->smt_buf->rp;
     int wp    = ciptr->smt_buf->wp;
+    int orig  = wp;
     int avail = (rp + ciptr->smt_last - wp) % ciptr->smt_size;
     int total;
     int pend;
     int count;
+    int ret;
 
     pend = total = (size > avail) ? avail : size;
 
@@ -114,7 +118,16 @@ TRANS(SmtWrite) (XtransConnInfo ciptr, char *buf, int size)
 	PRMSG (2, "   rp=%d, wp=%d, last=%d *******************************\n",
 	       ciptr->smt_buf->rp, ciptr->smt_buf->wp, ciptr->smt_last);
 
-    ciptr->smt_orig->Write(ciptr, (char *)&total, sizeof(total));
+    ret = ciptr->smt_orig->Write(ciptr, (char *)&total, sizeof(total));
+    if (ret < 0) {
+				/* Back out write */
+	ciptr->smt_buf->wp = orig;
+	return ret;
+    }
+    if (ret != sizeof(total)) {
+	PRMSG (1, "SmtWrite failed, ret = %d! *****************************\n",
+	       ret, 0, 0);
+    }
     
     return total;
 }
@@ -122,7 +135,8 @@ TRANS(SmtWrite) (XtransConnInfo ciptr, char *buf, int size)
 static int
 TRANS(SmtClose) (XtransConnInfo ciptr)
 {
-    PRMSG (2,"SmtClose(%d)\n", ciptr->fd, 0, 0);
+    PRMSG (1, "SmtClose(%d) ***********************************************\n",
+           ciptr->fd, 0, 0);
     if (ciptr->smt_orig) {
 	memcpy(ciptr->transptr, ciptr->smt_orig, sizeof(*ciptr->smt_orig));
 	xfree(ciptr->smt_orig);
@@ -155,10 +169,16 @@ int
 TRANS(SmtRequestEvent)(XtransConnInfo ciptr)
 {
     unsigned long zero = 0;	/* FIXME, should be CARD32 */
+    int           ret;
     
     PRMSG (2,"SmtRequestEvent(%d)\n", ciptr->fd, 0, 0);
     if (!ciptr->smt_orig->Write) return -1;
-    return ciptr->smt_orig->Write (ciptr, (char *)&zero, sizeof(zero));
+    ret = ciptr->smt_orig->Write (ciptr, (char *)&zero, sizeof(zero));
+    if (ret >= 0 && ret != sizeof(zero)) {
+	PRMSG (1,"SmtRequestEvent(%d) returns %d **************************\n",
+	       ciptr->fd, ret, 0);
+    }
+    return ret;
 }
 
 int
@@ -224,12 +244,44 @@ TRANS(SmtReadv) (XtransConnInfo ciptr, struct iovec *buf, int size)
 
 extern XFree86SMTWriteBufferEmptyEvent(void *, int);
 static fd_set SmtClientsPending;
-static int    SmtClientsPendingInit = 0;
+static int    SmtClientsPendingCount = 0;
+static int    SmtClientsPendingInit  = 0;
+static XtransConnInfo tmp;
+
+int
+TRANS(SmtSelect) (int n, fd_set *read_fds, fd_set *write_fds,
+		  fd_set *except_fds, struct timeval *timeout)
+{
+    struct timeval zero;
+    int            retval;
+
+    PRMSG (2,"SmtSelect(%d) %d\n", n, SmtClientsPendingCount, 0);
+    
+    if (SmtClientsPendingCount) {
+	zero.tv_sec = zero.tv_usec = 0;
+	XFD_UNSET(read_fds, &SmtClientsPending);
+	PRMSG (2, "  before special, avail = %d, pending = %d\n",
+	       (tmp->smt_buf->rp + tmp->smt_last - tmp->smt_buf->wp)
+	       % tmp->smt_size,
+	       tmp->smt_pending, 0);
+	retval = Select(n, read_fds, write_fds, except_fds, &zero);
+	PRMSG (2, "  retval = %d\n", retval, 0, 0);
+	if (retval < 0) retval = 0;
+	XFD_ORSET(read_fds, read_fds, &SmtClientsPending);
+	PRMSG (2,"  returns %d (retval = %d, avail = %d)\n",
+	       retval + SmtClientsPendingCount, retval,
+	       (tmp->smt_buf->rp + tmp->smt_last - tmp->smt_buf->wp)
+	       % tmp->smt_size);
+	return retval + SmtClientsPendingCount;
+    } else {
+	return Select(n, read_fds, write_fds, except_fds, timeout);
+    }
+}
 
 static void
 TRANS(SmtSendBufferEmptyEvent) (XtransConnInfo ciptr)
 {
-    PRMSG (2,"SmtSendBufferEmptyEvent(%d) %d\n",
+    PRMSG (2, "SmtSendBufferEmptyEvent(%d) %d\n",
 	   ciptr->fd, ciptr->smt_counter, 0);
     XFree86SMTWriteBufferEmptyEvent(ciptr->smt_client, ciptr->smt_counter++);
     ciptr->smt_sendEvent = 0;
@@ -306,17 +358,25 @@ TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
 	PRMSG (2, "   rp=%d, wp=%d, last=%d *******************************\n",
 	       ciptr->smt_buf->rp, ciptr->smt_buf->wp, ciptr->smt_last);
 
+    if (ciptr->smt_pending) {
+	if (!FD_ISSET(ciptr->fd, &SmtClientsPending)) {
+	    FD_SET(ciptr->fd, &SmtClientsPending);
+	    ++SmtClientsPendingCount;
+	}
+    } else if (FD_ISSET(ciptr->fd, &SmtClientsPending)) {
+	FD_CLR(ciptr->fd, &SmtClientsPending);
+	--SmtClientsPendingCount;
+    }
     if (ciptr->smt_sendEvent) TRANS(SmtSendBufferEmptyEvent)(ciptr);
-    if (ciptr->smt_pending) FD_SET(ciptr->fd, &SmtClientsPending);
-    else                    FD_CLR(ciptr->fd, &SmtClientsPending);
     return total;
 }
 
 static int
 TRANS(SmtClose) (XtransConnInfo ciptr)
 {
-    PRMSG (2,"SmtClose(%d)\n", ciptr->fd, 0, 0);
+    PRMSG (1,"SmtClose(%d)\n", ciptr->fd, 0, 0);
     if (ciptr->smt_orig) {
+	FD_CLR(ciptr->fd, &SmtClientsPending);
 	memcpy(ciptr->transptr, ciptr->smt_orig, sizeof(*ciptr->smt_orig));
 	xfree(ciptr->smt_orig);
 	ciptr->smt_orig = NULL;
@@ -327,7 +387,7 @@ TRANS(SmtClose) (XtransConnInfo ciptr)
 int
 TRANS(SmtStart) (XtransConnInfo ciptr, char *buf, int size, void *client)
 {
-    PRMSG (2,"SmtStart(%d,%p,%d,...\n", ciptr->fd, buf, size);
+    PRMSG (1,"SmtStart(%d,%p,%d,...\n", ciptr->fd, buf, size);
     if (!TRANS(IsLocal)) return -1;
     ciptr->smt_buf         = (struct _XtransSmtBuf *)buf;
     ciptr->smt_buf->rp     = 0;
@@ -346,6 +406,7 @@ TRANS(SmtStart) (XtransConnInfo ciptr, char *buf, int size, void *client)
 	FD_ZERO(&SmtClientsPending);
 	SmtClientsPendingInit = 1;
     }
+    tmp = ciptr;
     return 0;
 }
 #endif /* TRANS_SERVER */

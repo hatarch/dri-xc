@@ -507,6 +507,15 @@ TRANS(SmtStart)(
     int			/* size */,
     void *              /* client */
 );
+
+int
+TRANS(SmtSelect)(
+    int                 /* n */,
+    fd_set *            /* read_fds */,
+    fd_set *            /* write_fds */,
+    fd_set *            /* except_fds */,
+    struct timeval *    /* timeout */
+);
 #endif /* TRANS_SERVER */
 #endif /* XF86SMT */
 
