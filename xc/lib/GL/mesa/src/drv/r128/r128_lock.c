@@ -85,9 +85,7 @@ void r128GetLock( r128ContextPtr rmesa, GLuint flags )
       rmesa->dirty = R128_UPLOAD_ALL;
    }
 
-   for ( i = 0 ; i < rmesa->lastTexHeap ; i++ ) {
-      if ( rmesa->texHeap[i] && sarea->texAge[i] != rmesa->lastTexAge[i] ) {
-	 r128AgeTextures( rmesa, i );
-      }
+   for ( i = 0 ; i < rmesa->nr_heaps ; i++ ) {
+      DRI_AGE_TEXTURES( rmesa->texture_heaps[i] );
    }
 }

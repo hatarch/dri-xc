@@ -100,7 +100,7 @@ static void r128SetTexImages( r128ContextPtr rmesa,
    log2Size = MAX2(log2Pitch, log2Height);
    log2MinSize = log2Size;
 
-   t->dirty_images = 0;
+   t->base.dirty_images[0] = 0;
    totalSize = 0;
    for ( i = firstLevel; i <= lastLevel; i++ ) {
       const struct gl_texture_image *texImage;
@@ -117,7 +117,7 @@ static void r128SetTexImages( r128ContextPtr rmesa,
       t->image[i - firstLevel].width  = tObj->Image[i]->Width;
       t->image[i - firstLevel].height = tObj->Image[i]->Height;
 
-      t->dirty_images |= (1 << i);
+      t->base.dirty_images[0] |= (1 << i);
 
       totalSize += (tObj->Image[i]->Height *
 		    tObj->Image[i]->Width *
@@ -127,7 +127,7 @@ static void r128SetTexImages( r128ContextPtr rmesa,
       totalSize = (totalSize + 31) & ~31;
    }
 
-   t->totalSize = totalSize;
+   t->base.totalSize = totalSize;
    t->firstLevel = firstLevel;
    t->lastLevel = lastLevel;
 
@@ -500,16 +500,16 @@ static void r128UpdateTextureUnit( GLcontext *ctx, int unit )
       }
 
       /* Upload teximages */
-      if (t->dirty_images) {
+      if (t->base.dirty_images[0]) {
          r128SetTexImages( rmesa, tObj );
       }
 
       /* Bind to the given texture unit */
       rmesa->CurrentTexObj[unit] = t;
-      t->bound |= (1 << unit);
+      t->base.bound |= (1 << unit);
 
-      if ( t->memBlock )
-         r128UpdateTexLRU( rmesa, t );
+      if ( t->base.memBlock )
+         driUpdateTextureLRU( (driTextureObject *) t );
 
       /* register setup */
       if ( unit == 0 ) {
@@ -548,8 +548,8 @@ void r128UpdateTextureState( GLcontext *ctx )
    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_FALSE );
 
    /* Unbind any currently bound textures */
-   if ( rmesa->CurrentTexObj[0] )  rmesa->CurrentTexObj[0]->bound = 0;
-   if ( rmesa->CurrentTexObj[1] )  rmesa->CurrentTexObj[1]->bound = 0;
+   if ( rmesa->CurrentTexObj[0] )  rmesa->CurrentTexObj[0]->base.bound = 0;
+   if ( rmesa->CurrentTexObj[1] )  rmesa->CurrentTexObj[1]->base.bound = 0;
    rmesa->CurrentTexObj[0] = NULL;
    rmesa->CurrentTexObj[1] = NULL;
 

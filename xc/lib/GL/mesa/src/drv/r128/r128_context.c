@@ -57,17 +57,32 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mem.h"
 #include "matrix.h"
 
+#include "utils.h"
 #ifndef R128_DEBUG
-int R128_DEBUG = (0
-/*		  | DEBUG_ALWAYS_SYNC */
-/*		  | DEBUG_VERBOSE_API */
-/*		  | DEBUG_VERBOSE_MSG */
-/*		  | DEBUG_VERBOSE_LRU */
-/*		  | DEBUG_VERBOSE_DRI */
-/*		  | DEBUG_VERBOSE_IOCTL */
-/*		  | DEBUG_VERBOSE_2D */
-   );
+int R128_DEBUG = 0;
 #endif
+
+static const char * const card_extensions[] =
+{
+   "GL_ARB_multitexture",
+   "GL_ARB_texture_env_add",
+   "GL_ARB_texture_mirrored_repeat",
+   "GL_EXT_texture_env_add",
+   "GL_IBM_texture_mirrored_repeat",
+   "GL_SGIS_generate_mipmap",
+   "NULL"
+};
+
+static const struct dri_debug_control debug_control[] =
+{
+    { "ioctl", DEBUG_VERBOSE_IOCTL },
+    { "verb",  DEBUG_VERBOSE_MSG },
+    { "dri",   DEBUG_VERBOSE_DRI },
+    { "2d",    DEBUG_VERBOSE_2D },
+    { "sync",  DEBUG_ALWAYS_SYNC },
+    { "api",   DEBUG_VERBOSE_API },
+    { NULL,    0 }
+};
 
 /* Create the device specific context.
  */
@@ -115,33 +130,44 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    rmesa->CurrentTexObj[0] = NULL;
    rmesa->CurrentTexObj[1] = NULL;
 
-   make_empty_list( &rmesa->SwappedOut );
+   (void) memset( rmesa->texture_heaps, 0, sizeof( rmesa->texture_heaps ) );
+   make_empty_list( & rmesa->swapped );
 
-   for ( i = 0 ; i < r128scrn->numTexHeaps ; i++ ) {
-      make_empty_list( &rmesa->TexObjList[i] );
-      rmesa->texHeap[i] = mmInit( 0, r128scrn->texSize[i] );
-      rmesa->lastTexAge[i] = -1;
+   rmesa->nr_heaps = r128scrn->numTexHeaps;
+   for ( i = 0 ; i < rmesa->nr_heaps ; i++ ) {
+      rmesa->texture_heaps[i] = driCreateTextureHeap( i, rmesa,
+	    r128scrn->texSize[i],
+	    12,
+	    R128_NR_TEX_REGIONS,
+	    (driTexRegion *) & rmesa->sarea->texList,
+	    (unsigned *) & rmesa->sarea->texAge,
+	    & rmesa->swapped,
+	    sizeof( r128TexObj ),
+	    (destroy_texture_object_t *) r128DestroyTexObj );
+
+      driSetTextureSwapCounterLocation( rmesa->texture_heaps[i],
+					& rmesa->c_textureSwaps );
    }
-   rmesa->lastTexHeap = r128scrn->numTexHeaps;
+
 
    rmesa->RenderIndex = -1;		/* Impossible value */
    rmesa->vert_buf = NULL;
    rmesa->num_verts = 0;
 
-   /* KW: Set the maximum texture size small enough that we can
-    * guarentee that both texture units can bind a maximal texture
-    * and have them both in on-card memory at once.  (Kevin or
-    * Gareth: Please check these numbers are OK)
+   /* Set the maximum texture size small enough that we can guarentee that
+    * all texture units can bind a maximal texture and have them both in
+    * texturable memory at once.
     */
-   if ( r128scrn->texSize[0] < 2*1024*1024 ) {
-      ctx->Const.MaxTextureLevels = 9;
-   } else if ( r128scrn->texSize[0] < 8*1024*1024 ) {
-      ctx->Const.MaxTextureLevels = 10;
-   } else {
-      ctx->Const.MaxTextureLevels = 11;
-   }
 
    ctx->Const.MaxTextureUnits = 2;
+
+   ctx->Const.MaxTextureLevels = driCalculateMaxTextureLevels( rmesa->texture_heaps,
+				       rmesa->nr_heaps,
+				       ctx->Const.MaxTextureUnits,
+				       4,
+				       10, /* max texture size is 1024x1024 */
+				       11,
+				       GL_FALSE );
 
    /* No wide points.
     */
@@ -159,11 +185,7 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    ctx->Const.LineWidthGranularity = 1.0;
 
 #if ENABLE_PERF_BOXES
-   if ( getenv( "LIBGL_PERFORMANCE_BOXES" ) ) {
-      rmesa->boxes = 1;
-   } else {
-      rmesa->boxes = 0;
-   }
+   rmesa->boxes = (getenv( "LIBGL_PERFORMANCE_BOXES" ) != NULL);
 #endif
 
    /* Initialize the software rasterizer and helper modules.
@@ -183,9 +205,9 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    _swrast_allow_pixel_fog( ctx, GL_FALSE );
    _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
+   driInitExtensions( ctx, card_extensions, GL_TRUE );
    r128InitVB( ctx );
    r128InitTriFuncs( ctx );
-   r128DDInitExtensions( ctx );
    r128DDInitDriverFuncs( ctx );
    r128DDInitIoctlFuncs( ctx );
    r128DDInitStateFuncs( ctx );
@@ -194,6 +216,11 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r128DDInitState( rmesa );
 
    driContextPriv->driverPrivate = (void *)rmesa;
+
+#if DO_DEBUG
+   R128_DEBUG = driParseDebugString( getenv( "R128_DEBUG" ),
+				     debug_control );
+#endif
 
    return GL_TRUE;
 }
@@ -206,25 +233,10 @@ void r128DestroyContext( __DRIcontextPrivate *driContextPriv  )
 
    assert(rmesa);  /* should never be null */
    if ( rmesa ) {
-      if (rmesa->glCtx->Shared->RefCount == 1) {
-         /* This share group is about to go away, free our private
-          * texture object data.
-          */
-         r128TexObjPtr t, next_t;
-         int i;
+      GLboolean   release_texture_heaps;
 
-         for ( i = 0 ; i < rmesa->r128Screen->numTexHeaps ; i++ ) {
-            foreach_s ( t, next_t, &rmesa->TexObjList[i] ) {
-               r128DestroyTexObj( rmesa, t );
-            }
-            mmDestroy( rmesa->texHeap[i] );
-	    rmesa->texHeap[i] = NULL;
-         }
 
-         foreach_s ( t, next_t, &rmesa->SwappedOut ) {
-            r128DestroyTexObj( rmesa, t );
-         }
-      }
+      release_texture_heaps = (rmesa->glCtx->Shared->RefCount == 1);
 
       _swsetup_DestroyContext( rmesa->glCtx );
       _tnl_DestroyContext( rmesa->glCtx );
@@ -236,6 +248,22 @@ void r128DestroyContext( __DRIcontextPrivate *driContextPriv  )
       /* free the Mesa context */
       rmesa->glCtx->DriverCtx = NULL;
       _mesa_destroy_context(rmesa->glCtx);
+
+      if ( release_texture_heaps ) {
+         /* This share group is about to go away, free our private
+          * texture object data.
+          */
+         int i;
+
+
+	 assert( is_empty_list( & rmesa->swapped ) );
+
+         for ( i = 0 ; i < rmesa->nr_heaps ; i++ ) {
+	    assert( is_empty_list( & rmesa->texture_heaps[ i ]->texture_objects ) );
+	    driDestroyTextureHeap( rmesa->texture_heaps[ i ] );
+	    rmesa->texture_heaps[ i ] = NULL;
+         }
+      }
 
       FREE( rmesa );
    }

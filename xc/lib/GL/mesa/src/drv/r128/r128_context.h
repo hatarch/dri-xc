@@ -50,6 +50,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_sarea.h"
 #include "r128_reg.h"
 
+#include "texmem.h"
+
 struct r128_context;
 typedef struct r128_context r128ContextRec;
 typedef struct r128_context *r128ContextPtr;
@@ -157,12 +159,11 @@ struct r128_context {
 
    /* Texture object bookkeeping
     */
+   unsigned              nr_heaps;
+   driTexHeap          * texture_heaps[ R128_NR_TEX_HEAPS ];
+   driTextureObject      swapped;
+
    r128TexObjPtr CurrentTexObj[2];
-   r128TexObj TexObjList[R128_NR_TEX_HEAPS];
-   r128TexObj SwappedOut;
-   memHeap_t *texHeap[R128_NR_TEX_HEAPS];
-   GLint lastTexAge[R128_NR_TEX_HEAPS];
-   GLint lastTexHeap;
  
    /* Fallback rasterization functions 
     */
