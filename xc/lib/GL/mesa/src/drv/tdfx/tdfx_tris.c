@@ -323,13 +323,17 @@ static struct {
 #define VERTEX tdfxVertex
 #define TAB rast_tab
 
-#define TDFX_COLOR(to, from) {			\
-   GLubyte *tmp = (GLubyte *)&(to);		\
-   tmp[0] = from[2];				\
-   tmp[1] = from[1];				\
-   tmp[2] = from[0];				\
-   tmp[3] = from[3];				\
-}
+/* Only used to pull back colors into vertices (ie, we know color is
+ * floating point).
+ */
+#define TDFX_COLOR( dst, f )			\
+do {						\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[0], f[2]);	\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[1], f[1]);	\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[2], f[0]);	\
+   UNCLAMPED_FLOAT_TO_CHAN(dst[3], f[3]);	\
+} while (0)
+
 
 #define DEPTH_SCALE 1.0
 #define UNFILLED_TRI unfilled_tri

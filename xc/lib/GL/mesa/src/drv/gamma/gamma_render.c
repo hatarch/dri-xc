@@ -50,9 +50,9 @@ static void gamma_emit( GLcontext *ctx, GLuint start, GLuint end)
    GLubyte (*col)[4];
    GLuint col_stride;
    int i;
-   GLuint tc0_stride;
-   GLfloat (*tc0)[4];
-   GLuint tc0_size;
+   GLuint tc0_stride = 0;
+   GLfloat (*tc0)[4] = 0;
+   GLuint tc0_size = 0;
 
    if (VB->ColorPtr[0]->Type != GL_UNSIGNED_BYTE) 
       gamma_import_float_colors( ctx );
