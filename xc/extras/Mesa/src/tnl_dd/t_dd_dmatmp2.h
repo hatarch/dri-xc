@@ -459,8 +459,8 @@ static void TAG(render_tri_fan_verts)( GLcontext *ctx,
 	    
 	 for ( i = j ; i+2 < j+nr ; i++ ) {
 	    EMIT_ELT( 0, (start) );
-	    EMIT_ELT( 1, (i) );
-	    EMIT_ELT( 2, (i+1) );
+	    EMIT_ELT( 1, (i+1) );
+	    EMIT_ELT( 2, (i+2) );
 	    INCR_ELTS( 3 );
 	 }
 
