@@ -115,10 +115,10 @@ static void multi_write_index_pixels( GLcontext *ctx, GLuint n,
          /* make copy of incoming indexes */
          MEMCPY( indexTmp, indexes, n * sizeof(GLuint) );
          if (ctx->Color.SWLogicOpEnabled) {
-            gl_logicop_ci_pixels( ctx, n, x, y, indexTmp, mask );
+            _mesa_logicop_ci_pixels( ctx, n, x, y, indexTmp, mask );
          }
          if (ctx->Color.SWmasking) {
-            gl_mask_index_pixels( ctx, n, x, y, indexTmp, mask );
+            _mesa_mask_index_pixels( ctx, n, x, y, indexTmp, mask );
          }
          (*ctx->Driver.WriteCI32Pixels)( ctx, n, x, y, indexTmp, mask );
       }
@@ -170,20 +170,20 @@ static void multi_write_rgba_pixels( GLcontext *ctx, GLuint n,
          MEMCPY( rgbaTmp, rgba, 4 * n * sizeof(GLubyte) );
 
          if (ctx->Color.SWLogicOpEnabled) {
-            gl_logicop_rgba_pixels( ctx, n, x, y, rgbaTmp, mask );
+            _mesa_logicop_rgba_pixels( ctx, n, x, y, rgbaTmp, mask );
          }
          else if (ctx->Color.BlendEnabled) {
             _mesa_blend_pixels( ctx, n, x, y, rgbaTmp, mask );
          }
          if (ctx->Color.SWmasking) {
-            gl_mask_rgba_pixels( ctx, n, x, y, rgbaTmp, mask );
+            _mesa_mask_rgba_pixels( ctx, n, x, y, rgbaTmp, mask );
          }
 
          (*ctx->Driver.WriteRGBAPixels)( ctx, n, x, y, 
 					 (const GLubyte (*)[4])rgbaTmp, mask );
          if (ctx->RasterMask & ALPHABUF_BIT) {
-            gl_write_alpha_pixels( ctx, n, x, y, 
-				   (const GLubyte (*)[4])rgbaTmp, mask );
+            _mesa_write_alpha_pixels( ctx, n, x, y, 
+                                      (const GLubyte (*)[4])rgbaTmp, mask );
          }
       }
    }
@@ -292,7 +292,7 @@ void gl_flush_pb( GLcontext *ctx )
 
 	 if (ctx->Stencil.Enabled) {
 	    /* first stencil test */
-	    if (gl_stencil_and_depth_test_pixels(ctx, PB->count,
+	    if (_mesa_stencil_and_ztest_pixels(ctx, PB->count,
                                        PB->x, PB->y, PB->z, mask) == 0) {
 	       goto CleanUp;
 	    }
@@ -311,21 +311,21 @@ void gl_flush_pb( GLcontext *ctx )
             /* normal case: write to exactly one buffer */
 
             if (ctx->Color.SWLogicOpEnabled) {
-               gl_logicop_rgba_pixels( ctx, PB->count, PB->x, PB->y,
-                                       PB->rgba, mask);
+               _mesa_logicop_rgba_pixels( ctx, PB->count, PB->x, PB->y,
+                                          PB->rgba, mask);
             }
             else if (ctx->Color.BlendEnabled) {
                _mesa_blend_pixels( ctx, PB->count, PB->x, PB->y, PB->rgba, mask);
             }
             if (ctx->Color.SWmasking) {
-               gl_mask_rgba_pixels(ctx, PB->count, PB->x, PB->y, PB->rgba, mask);
+               _mesa_mask_rgba_pixels(ctx, PB->count, PB->x, PB->y, PB->rgba, mask);
             }
 
             (*ctx->Driver.WriteRGBAPixels)( ctx, PB->count, PB->x, PB->y,
                                             (const GLubyte (*)[4]) PB->rgba,
 					    mask );
             if (ctx->RasterMask & ALPHABUF_BIT) {
-               gl_write_alpha_pixels( ctx, PB->count, PB->x, PB->y, 
+               _mesa_write_alpha_pixels( ctx, PB->count, PB->x, PB->y, 
 				      (const GLubyte (*)[4]) PB->rgba, mask );
             }
          }
@@ -344,7 +344,7 @@ void gl_flush_pb( GLcontext *ctx )
 
 	 if (ctx->Stencil.Enabled) {
 	    /* first stencil test */
-	    if (gl_stencil_and_depth_test_pixels(ctx, PB->count,
+	    if (_mesa_stencil_and_ztest_pixels(ctx, PB->count,
                                        PB->x, PB->y, PB->z, mask) == 0) {
 	       goto CleanUp;
 	    }
@@ -382,8 +382,8 @@ void gl_flush_pb( GLcontext *ctx )
 
             (*ctx->Driver.WriteMonoRGBAPixels)( ctx, PB->count, PB->x, PB->y, mask );
             if (ctx->RasterMask & ALPHABUF_BIT) {
-               gl_write_mono_alpha_pixels( ctx, PB->count, PB->x, PB->y,
-                                           PB->color[ACOMP], mask );
+               _mesa_write_mono_alpha_pixels( ctx, PB->count, PB->x, PB->y,
+                                              PB->color[ACOMP], mask );
             }
          }
          /*** ALL DONE ***/
@@ -416,7 +416,7 @@ void gl_flush_pb( GLcontext *ctx )
 
 	 if (ctx->Stencil.Enabled) {
 	    /* first stencil test */
-	    if (gl_stencil_and_depth_test_pixels(ctx, PB->count,
+	    if (_mesa_stencil_and_ztest_pixels(ctx, PB->count,
                                        PB->x, PB->y, PB->z, mask) == 0) {
 	       goto CleanUp;
 	    }
@@ -433,10 +433,10 @@ void gl_flush_pb( GLcontext *ctx )
             /* normal case: write to exactly one buffer */
 
             if (ctx->Color.SWLogicOpEnabled) {
-               gl_logicop_ci_pixels( ctx, PB->count, PB->x, PB->y, PB->i, mask );
+               _mesa_logicop_ci_pixels( ctx, PB->count, PB->x, PB->y, PB->i, mask );
             }
             if (ctx->Color.SWmasking) {
-               gl_mask_index_pixels( ctx, PB->count, PB->x, PB->y, PB->i, mask );
+               _mesa_mask_index_pixels( ctx, PB->count, PB->x, PB->y, PB->i, mask );
             }
 
             (*ctx->Driver.WriteCI32Pixels)( ctx, PB->count, PB->x, PB->y,
@@ -452,7 +452,7 @@ void gl_flush_pb( GLcontext *ctx )
 
 	 if (ctx->Stencil.Enabled) {
 	    /* first stencil test */
-	    if (gl_stencil_and_depth_test_pixels(ctx, PB->count,
+	    if (_mesa_stencil_and_ztest_pixels(ctx, PB->count,
                                        PB->x, PB->y, PB->z, mask) == 0) {
 	       goto CleanUp;
 	    }

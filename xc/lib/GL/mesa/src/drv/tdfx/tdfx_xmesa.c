@@ -90,53 +90,60 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 			      GLboolean ximage_flag,
 			      GLint depth_size,
 			      GLint stencil_size,
-			      GLint accum_size,
-			      GLint level)
+                              GLint accum_red_size,
+                              GLint accum_green_size,
+                              GLint accum_blue_size,
+                              GLint accum_alpha_size,
+                              GLint num_samples,
+                              GLint level,
+                              GLint visualCaveat )
 {
-  XMesaVisual v;
+   XMesaVisual v;
 
-  /* Only RGB visuals are supported on the TDFX boards */
-  if (!rgb_flag) return 0;
+   /* Only RGB visuals are supported on the TDFX boards */
+   if (!rgb_flag) return 0;
 
-  v = (XMesaVisual)Xmalloc(sizeof(struct xmesa_visual));
-  if (!v) return 0;
+   v = (XMesaVisual)Xmalloc(sizeof(struct xmesa_visual));
+   if (!v) return 0;
 
-  v->visinfo = (XVisualInfo *)Xmalloc(sizeof(*visinfo));
-  if(!v->visinfo) {
-    Xfree(v);
-    return 0;
-  }
-  memcpy(v->visinfo, visinfo, sizeof(*visinfo));
+   v->visinfo = (XVisualInfo *)Xmalloc(sizeof(*visinfo));
+   if(!v->visinfo) {
+      Xfree(v);
+      return 0;
+   }
+   memcpy(v->visinfo, visinfo, sizeof(*visinfo));
 
-  v->display = display;
-  v->level = level;
-  
-  v->gl_visual = (GLvisual *)Xmalloc(sizeof(GLvisual));
-  if (!v->gl_visual) {
-    Xfree(v->visinfo);
-    XFree(v);
-    return 0;
-  }
-
-  v->gl_visual->RGBAflag   = rgb_flag;
-  v->gl_visual->DBflag     = db_flag;
-  v->gl_visual->StereoFlag = stereo_flag;
-
-  v->gl_visual->RedBits   = count_bits(visinfo->red_mask);
-  v->gl_visual->GreenBits = count_bits(visinfo->green_mask);
-  v->gl_visual->BlueBits  = count_bits(visinfo->blue_mask);
-  v->gl_visual->AlphaBits = 0; /* Not currently supported */
-
-  v->gl_visual->AccumBits   = accum_size;
-  v->gl_visual->DepthBits   = depth_size;
-  v->gl_visual->StencilBits = stencil_size;
-
-  return v;
+   v->display = display;
+   v->level = level;
+   v->VisualCaveat = visualCaveat;
+   v->gl_visual = _mesa_create_visual(rgb_flag,
+                                      GL_FALSE,  /* alpha flag */
+                                      db_flag,
+                                      stereo_flag,
+                                      count_bits(visinfo->red_mask),
+                                      count_bits(visinfo->green_mask),
+                                      count_bits(visinfo->blue_mask),
+                                      0, /* alpha bits */
+                                      0, /* index bits */
+                                      depth_size,
+                                      stencil_size,
+                                      accum_red_size,
+                                      accum_green_size,
+                                      accum_blue_size,
+                                      accum_alpha_size,
+                                      0 /* num samples */ );
+   if (!v->gl_visual) {
+      Xfree(v->visinfo);
+      Xfree(v);
+      return NULL;
+   }
+   else
+      return v;
 }
 
 void XMesaDestroyVisual(XMesaVisual v)
 {
-  Xfree(v->gl_visual);
+  _mesa_destroy_visual(v->gl_visual);
   Xfree(v->visinfo);
   Xfree(v);
 }
@@ -150,7 +157,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
   tdfxScreenPrivate *sPriv = (tdfxScreenPrivate *)driScrnPriv->private;
   TDFXSAREAPriv *saPriv;
   GLcontext *shareCtx;
-  int **fifoPtr;
+  /*int **fifoPtr;*/
 
   c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
   if (!c) return 0;
@@ -174,7 +181,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
   cPriv->glBuffer=gl_create_framebuffer(v->gl_visual,
                                         GL_FALSE,  /* software depth buffer? */
                                         v->gl_visual->StencilBits > 0,
-                                        v->gl_visual->AccumBits > 0,
+                                        v->gl_visual->AccumRedBits > 0,
                                         v->gl_visual->AlphaBits > 0
                                         );
 
@@ -190,7 +197,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
   cPriv->glCtx=gl_create_context(v->gl_visual, shareCtx, (void*)cPriv, GL_TRUE);
   cPriv->initDone=GL_FALSE;
 
-  saPriv=(TDFXSAREAPriv*)((void*)driScrnPriv->pSAREA+sizeof(XF86DRISAREARec));
+  saPriv=(TDFXSAREAPriv*)((char*)driScrnPriv->pSAREA+sizeof(XF86DRISAREARec));
   grDRIOpen(driScrnPriv->pFB, sPriv->regs.map, sPriv->deviceID, 
 	    sPriv->width, sPriv->height, sPriv->mem, sPriv->cpp, sPriv->stride,
 	    sPriv->fifoOffset, sPriv->fifoSize, sPriv->fbOffset,
@@ -247,7 +254,7 @@ void XMesaSwapBuffers(XMesaBuffer b)
 
   FLUSH_VB( gCCPriv->glCtx, "swap buffers" );
 
-  if (gCCPriv->haveDoubleBuffer) {
+  if (gCC->xm_visual->gl_visual->DBflag) {
 #ifdef STATS
     stalls=grFifoGetStalls();
     if (stalls!=prevStalls) {
@@ -264,8 +271,6 @@ void XMesaSwapBuffers(XMesaBuffer b)
       result=FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
     } while (result>gCCPriv->maxPendingSwapBuffers);
     gCCPriv->stats.swapBuffer++;
-  } else {
-    fprintf(stderr, "No double buffer\n");
   }
 }
 
@@ -326,6 +331,7 @@ XMesaWindowMoved() {
     gCCPriv->height=dPriv->h;
     gCCPriv->y_delta=gCCPriv->screen_height-gCCPriv->y_offset-gCCPriv->height;
   }
+  gCCPriv->needClip=1;
   switch (dPriv->numClipRects) {
   case 0:
     gCCPriv->clipMinX=dPriv->x;
@@ -344,7 +350,6 @@ XMesaWindowMoved() {
     gCCPriv->needClip=0;
     break;
   default:
-    gCCPriv->needClip=1;
   }
 }
 
