@@ -1223,7 +1223,6 @@ void mach64Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
    GLuint oldfallback = mmesa->Fallback;
 
    if (mode) {
-      fprintf(stderr,"Fallback: %d\n",bit);
       mmesa->Fallback |= bit;
       if (oldfallback == 0) {
 	 FLUSH_BATCH( mmesa );
