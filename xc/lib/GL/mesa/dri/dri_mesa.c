@@ -132,6 +132,19 @@ static void __driMesaRemoveDrawable(__DRIdrawable *pdraw)
     }
 }
 
+static __DRIdrawable *__driMesaFindUnboundDrawable(void)
+{
+    GLXDrawable draw;
+    __DRIdrawable *pdraw;
+
+    while (drmHashFirst(drawHash, &draw, (void **)&pdraw)) {
+	__DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *)pdraw->private;
+	if (!pdp->refcount)
+	    return pdraw;
+    }
+    return NULL;
+}
+
 /*****************************************************************/
 
 static void driMesaInitAPI(__MesaAPI *MesaAPI)
@@ -544,6 +557,9 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
 		Xfree(pdraw);
 	    }
 	}
+	while ((pdraw = __driMesaFindUnboundDrawable()) != NULL)
+	    __driMesaRemoveDrawable(pdraw);
+
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
 	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp);
         gl_destroy_context(pcp->mesaContext);
