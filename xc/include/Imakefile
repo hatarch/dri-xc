@@ -72,7 +72,7 @@ InstallDriverSDKNonExecFile(Xprotostr.h,$(DRIVERSDKINCLUDEDIR))
 
 
 XCOMM For the Linux/OpenGL base standard
-#if defined(LinuxArchitecture)
+#if LinkGLToUsrInclude
 install::
 	$(RM) /usr/include/GL
 	$(LN) $(INCDIR)/GL /usr/include/GL
