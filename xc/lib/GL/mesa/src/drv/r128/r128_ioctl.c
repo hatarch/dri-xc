@@ -454,6 +454,10 @@ static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 #endif
 
+   if ( !flags ) {
+      return mask;
+   }
+
    /* Flip top to bottom */
    cx += dPriv->x;
    cy  = dPriv->y + dPriv->h - cy - ch;
@@ -511,8 +515,7 @@ static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       ret = drmR128Clear( r128ctx->driFd, flags,
 			  cx, cy, cw, ch,
-			  r128ctx->ClearColor, r128ctx->ClearDepth,
-			  0xffffffff, 0xffffffff );
+			  r128ctx->ClearColor, r128ctx->ClearDepth );
 
       if ( ret ) {
 	 fprintf( stderr, "drmR128Clear: return = %d\n", ret );

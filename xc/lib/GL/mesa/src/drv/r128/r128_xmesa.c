@@ -170,18 +170,6 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
     if (driContextPriv) {
 	r128ContextPtr r128ctx = (r128ContextPtr)driContextPriv->driverPrivate;
 
-#if 0
-	/* GH: This causes the driver to fail the glean makeCurrent
-	 * tests.  Leave it disabled for now...
-	 */
-	if (r128Context &&
-	    r128ctx == (void *)r128Context &&
-	    driDrawPriv == R128_DRIDRAWABLE(r128Context))
-	    return GL_TRUE;
-#endif
-
-	/* GH: Do we still need this then?
-	 */
 	r128Context = r128MakeCurrent(r128Context, r128ctx, driDrawPriv);
 
 	gl_make_current2(R128_MESACTX(r128Context),
@@ -191,6 +179,11 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 	   r128Context->driDrawable = driDrawPriv;
 	   r128Context->dirty = R128_UPLOAD_ALL;
 	}
+
+	/* GH: We need this to correctly calculate the window offset
+	 * and aux scissor rects.
+	 */
+	r128Context->new_state = R128_NEW_WINDOW | R128_NEW_CLIP;
 
 	if (!R128_MESACTX(r128Context)->Viewport.Width) {
 	    gl_Viewport(R128_MESACTX(r128Context), 0, 0,

@@ -101,7 +101,6 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     }
     r128ctx->lastTexHeap = r128scrn->NRTexHeaps;
 
-    r128ctx->BufferSize  = glVisual->DepthBits;
     r128ctx->DepthSize   = glVisual->DepthBits;
     r128ctx->StencilSize = glVisual->StencilBits;
 

@@ -79,8 +79,8 @@ extern int drmR128EngineReset( int fd );
 extern int drmR128SwapBuffers( int fd );
 extern int drmR128Clear( int fd, unsigned int flags,
 			 int x, int y, int w, int h,
-			 unsigned int clear_color, unsigned int clear_depth,
-			 unsigned int color_mask, unsigned int depth_mask );
+			 unsigned int clear_color,
+			 unsigned int clear_depth );
 
 extern int drmR128FlushVertexBuffer( int fd, int prim, int index,
 				     int count, int discard );

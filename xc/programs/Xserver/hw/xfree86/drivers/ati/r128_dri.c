@@ -153,6 +153,7 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 	    }
 	}
 	break;
+
     case 32:
 	numConfigs = 1;
 	if (R128_USE_ACCUM)   numConfigs *= 2;
@@ -211,7 +212,7 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 		    pConfigs[i].depthSize      = 24;
 		    pConfigs[i].stencilSize    = 8;
 		} else {
-		    pConfigs[i].depthSize      = 32;
+		    pConfigs[i].depthSize      = 24;
 		    pConfigs[i].stencilSize    = 0;
 		}
 		pConfigs[i].auxBuffers         = 0;
@@ -361,6 +362,7 @@ static void R128DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
     pbox = pboxSave;
     nbox = nboxSave;
 
+    /* FIXME: this needs to consider depth tiling. */
     (*info->accel->SetupForSolidFill)(pScrn, depth, GXcopy, (CARD32)(-1));
     for (; nbox; nbox--, pbox++)
 	(*info->accel->SubsequentSolidFillRect)(pScrn,
