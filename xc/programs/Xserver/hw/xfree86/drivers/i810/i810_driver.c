@@ -674,7 +674,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags)
    pScrn->monitor = pScrn->confScreen->monitor;
 
    flags24 = Support24bppFb | PreferConvert32to24 | SupportConvert32to24;
-   if (!xf86SetDepthBpp(pScrn, 8, 8, 8, flags24)) {
+   if (!xf86SetDepthBpp(pScrn, 0, 0, 0, flags24)) {
       return FALSE;
    } else {
       switch (pScrn->depth) {
@@ -1681,9 +1681,10 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    i810Reg->OverlayActiveEnd = mode->CrtcHDisplay - 32;
 
    /* Turn on interlaced mode if necessary */
-   if (mode->Flags & V_INTERLACE)
+   if (mode->Flags & V_INTERLACE) {
       i810Reg->InterlaceControl = INTERLACE_ENABLE;
-   else
+      i810Reg->ExtVertDispEnd *= 2;
+   } else
       i810Reg->InterlaceControl = INTERLACE_DISABLE;
 
    /*
