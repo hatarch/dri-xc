@@ -1637,9 +1637,20 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
     ScrnInfoPtr   pScrn = xf86Screens[pScreen->myNum];
     RADEONInfoPtr info  = RADEONPTR(pScrn);
     drmRadeonInit drmInfo;
+    RING_LOCALS;
 
 				/* Stop the CP */
     if (info->directRenderingEnabled) {
+ 	/* If we've generated any CP commands
+ 	 * we must flush them to the kernel module now.
+ 	 */
+ 	if (info->CPInUse) {
+ 	    RADEON_FLUSH_CACHE();
+ 	    RADEON_WAIT_UNTIL_IDLE();
+ 	    RADEONCPReleaseIndirect(pScrn);
+ 
+ 	    info->CPInUse = FALSE;
+ 	}
 	RADEONCP_STOP(pScrn, info);
     }
 
