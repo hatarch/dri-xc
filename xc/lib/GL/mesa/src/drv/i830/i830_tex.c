@@ -242,7 +242,7 @@ static i830TextureObjectPtr i830AllocTexObj( struct gl_texture_object *texObj )
       t->Setup[I830_TEXREG_TM0S2] = 0;
       t->Setup[I830_TEXREG_TM0S3] = 0;
 
-      t->Setup[I830_TEXREG_NOP0] = 0;
+      t->Setup[I830_TEXREG_CUBE] = 0;
       t->Setup[I830_TEXREG_NOP1] = 0;
       t->Setup[I830_TEXREG_NOP2] = 0;
 

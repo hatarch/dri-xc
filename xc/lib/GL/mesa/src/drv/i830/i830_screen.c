@@ -51,22 +51,6 @@
 #include "i830_dri.h"
 
 
-static int i830_malloc_proxy_buf(drmBufMapPtr buffers)
-{
-   char *buffer;
-   drmBufPtr buf;
-   int i;
-
-   buffer = Xmalloc(I830_DMA_BUF_SZ);
-   if(buffer == NULL) return -1;
-   for(i = 0; i < I830_DMA_BUF_NR; i++) {
-      buf = &(buffers->list[i]);
-      buf->address = (drmAddress)buffer;
-   }
-
-   return 0;
-}
-
 static drmBufMapPtr i830_create_empty_buffers(void)
 {
    drmBufMapPtr retval;
@@ -177,21 +161,15 @@ static GLboolean i830InitDriver(__DRIscreenPrivate *sPriv)
    i830Screen->textureSize = gDRIPriv->textureSize;
    i830Screen->logTextureGranularity = gDRIPriv->logTextureGranularity;
 			 			    			 
+   if (sPriv->drmMinor < 4)
+      i830Screen->bufs = i830_create_empty_buffers();
+   else
+      i830Screen->bufs = drmMapBufs( sPriv->fd );
 
-   i830Screen->bufs = i830_create_empty_buffers();
    if(i830Screen->bufs == NULL) {
-      fprintf(stderr,"\nERROR: Failed to create empty buffers in %s \n",
-	      __FUNCTION__);
+      fprintf(stderr,"\nERROR: Failed to init buffers in %s\n", __FUNCTION__);
       Xfree(i830Screen);
       return GL_FALSE;
-   }
-
-   /* Check if you need to create a fake buffer */
-   if(i830_check_copy(sPriv->fd) == 1) {
-      i830_malloc_proxy_buf(i830Screen->bufs);
-      i830Screen->use_copy_buf = 1;
-   } else {
-      i830Screen->use_copy_buf = 0;
    }
 
    i830Screen->back.handle = gDRIPriv->backbuffer;

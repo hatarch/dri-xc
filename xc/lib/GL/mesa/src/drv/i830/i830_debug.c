@@ -158,7 +158,7 @@ void i830DumpTextureState( i830ContextPtr imesa, int unit )
       fprintf(stderr, "TM0S2 : 0x%08x\n", t->Setup[I830_TEXREG_TM0S2]);
       fprintf(stderr, "TM0S3 : 0x%08x\n", t->Setup[I830_TEXREG_TM0S3]);
       fprintf(stderr, "TM0S4 : 0x%08x\n", t->Setup[I830_TEXREG_TM0S4]);
-      fprintf(stderr, "NOP0 : 0x%08x\n", t->Setup[I830_TEXREG_NOP0]);
+      fprintf(stderr, "CUBE : 0x%08x\n", t->Setup[I830_TEXREG_CUBE]);
       fprintf(stderr, "NOP1 : 0x%08x\n", t->Setup[I830_TEXREG_NOP1]);
       fprintf(stderr, "NOP2 : 0x%08x\n", t->Setup[I830_TEXREG_NOP2]);
       fprintf(stderr, "MCS : 0x%08x\n", t->Setup[I830_TEXREG_MCS]);

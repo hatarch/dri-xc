@@ -65,9 +65,16 @@ static drmBufPtr i830_get_buffer_ioctl( i830ContextPtr imesa )
    drmI830DMA dma;
    drmBufPtr buf;
    int retcode,i = 0;
+   int command;
+
+   if (imesa->i830Screen->drmMinor < 4)
+      command = DRM_I830_GETBUF;
+   else
+      command = DRM_I830_GETBUF2;
+
    while (1) {
       retcode = drmCommandWriteRead(imesa->driFd, 
-				    DRM_I830_GETBUF, 
+				    command, 
 				    &dma, 
 				    sizeof(drmI830DMA));
       if (dma.granted == 1 && retcode == 0)
@@ -84,7 +91,9 @@ static drmBufPtr i830_get_buffer_ioctl( i830ContextPtr imesa )
    buf->idx = dma.request_idx;
    buf->used = 0;
    buf->total = dma.request_size;
-   buf->address = (drmAddress)dma.virtual;
+
+   if (command == DRM_I830_GETBUF)
+      buf->address = (drmAddress)dma.virtual;
 
    return buf;
 }
@@ -740,7 +749,7 @@ void i830FlushPrimsLocked( i830ContextPtr imesa )
    if (!nbox) {
       vertex.used = 0;
       vertex.discard = 1;
-      if (drmCommandWrite (imesa->driFd, DRM_I830_VERTEX, 
+      if (drmCommandWrite (imesa->driFd, DRM_I830_VERTEX2, 
 			   &vertex, sizeof(drmI830Vertex))) {
 	 fprintf(stderr, "DRM_I830_VERTEX: %d\n",  -errno);
 	 UNLOCK_HARDWARE(imesa);
@@ -775,8 +784,12 @@ void i830FlushPrimsLocked( i830ContextPtr imesa )
 	 }
       }
 
-      drmCommandWrite (imesa->driFd, DRM_I830_VERTEX, 
-		       &vertex, sizeof(drmI830Vertex));
+      if (drmCommandWrite (imesa->driFd, DRM_I830_VERTEX2, 
+			   &vertex, sizeof(drmI830Vertex))) {
+	 fprintf(stderr, "DRM_I830_VERTEX: %d\n",  -errno);
+	 UNLOCK_HARDWARE(imesa);
+	 exit(1);
+      }
       age_imesa(imesa, imesa->sarea->last_enqueue);
    }
 
