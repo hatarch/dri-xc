@@ -1,4 +1,4 @@
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/dri/dri_util.c,v 1.6 2003/02/15 22:12:29 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -939,7 +939,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     if (!psp) {
 	return NULL;
     }
-
+    psp->fullscreen = NULL;
     psp->display = dpy;
     psp->myNum = scrn;
 
