@@ -33,7 +33,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(MESASRCDIR)/src/X86 \
 		-I../../../include
 
-         SRCS = $(MESA_ASM_SRCS)
+         SRCS = $(MESA_ASM_SRCS) gen_matypes.c
          OBJS = $(MESA_ASM_OBJS)
 
 #include <Library.tmpl>
@@ -74,5 +74,20 @@ ObjectFromAsmSource(sse_xform2, NullParameter)
 ObjectFromAsmSource(sse_xform3, NullParameter)
 ObjectFromAsmSource(sse_xform4, NullParameter)
 #endif
+
+LinkSourceFile(gen_matypes.c, $(MESASRCDIR)/src/X86)
+
+MATYPES = ./gen_matypes
+
+matypes.h: gen_matypes.c
+	RemoveFiles($@ ProgramTargetName(gen_matypes))
+	-HostLinkRule(ProgramTargetName(gen_matypes),$(CFLAGS) $(LOCAL_LDFLAGS),gen_matypes.c,$(LDLIBS))
+	RunProgram(MATYPES,> matypes_h)
+	$(MV) matypes_h $@
+	RemoveFiles(ProgramTargetName(gen_matypes))
+
+includes:: matypes.h
+
+depend:: matypes.h
 
 DependTarget()

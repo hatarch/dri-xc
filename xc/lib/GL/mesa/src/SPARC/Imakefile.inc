@@ -11,12 +11,11 @@ MESA_SPARC_SRCS = $(MESASPARCBUILDDIR)sparc.c \
 		  $(MESASPARCBUILDDIR)clip.S
 
 #ifdef NeedToLinkMesaSrc
-LinkSourceFile(sparc.h, $(MESASRCDIR)/src/SPARC)
+/* If $(MESASRCDIR)/src/SPARC isn't in the INCLUDES, it should be. */
 LinkSourceFile(sparc.c, $(MESASRCDIR)/src/SPARC)
 LinkSourceFile(xform.S, $(MESASRCDIR)/src/SPARC)
 LinkSourceFile(clip.S, $(MESASRCDIR)/src/SPARC)
 LinkSourceFile(norm.S, $(MESASRCDIR)/src/SPARC)
-LinkSourceFile(sparc_matrix.h, $(MESASRCDIR)/src/SPARC)
 #endif
 
 MESA_SPARC_OBJS = $(MESASPARCBUILDDIR)sparc.o \

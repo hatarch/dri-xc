@@ -8,31 +8,16 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes E
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
 
-LinkSourceFile(m_clip_tmp.h, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_copy_tmp.h, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_debug.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_debug_clip.c, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_debug_norm.c, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_debug_util.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_debug_vertex.c, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_debug_xform.c, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_dotprod_tmp.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_eval.c, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_eval.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_matrix.c, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_matrix.h, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_norm_tmp.h, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_trans_tmp.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_translate.c, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_translate.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_vector.c, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_vector.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_vertices.c, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_vertices.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_xform.c, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_xform.h, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_xform_tmp.h, $(MESASRCDIR)/src/math)
-LinkSourceFile(mathmod.h, $(MESASRCDIR)/src/math)
 
 
 #if Malloc0ReturnsNull

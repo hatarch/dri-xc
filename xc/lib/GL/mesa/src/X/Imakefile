@@ -13,18 +13,13 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes E
 LinkSourceFile(fakeglx.c, $(MESASRCDIR)/src/X)
 LinkSourceFile(glxapi.c, $(MESASRCDIR)/src/X)
 LinkSourceFile(glxapi.h, $(MESASRCDIR)/src/X)
-LinkSourceFile(glxheader.h, $(MESASRCDIR)/src/X)
-LinkSourceFile(realglx.h, $(MESASRCDIR)/src/X)
 LinkSourceFile(realglx.c, $(MESASRCDIR)/src/X)
 LinkSourceFile(xfonts.c, $(MESASRCDIR)/src/X)
-LinkSourceFile(xfonts.h, $(MESASRCDIR)/src/X)
 LinkSourceFile(xm_api.c, $(MESASRCDIR)/src/X)
 LinkSourceFile(xm_dd.c, $(MESASRCDIR)/src/X)
 LinkSourceFile(xm_line.c, $(MESASRCDIR)/src/X)
 LinkSourceFile(xm_span.c, $(MESASRCDIR)/src/X)
 LinkSourceFile(xm_tri.c, $(MESASRCDIR)/src/X)
-LinkSourceFile(xmesaP.h, $(MESASRCDIR)/src/X)
-LinkSourceFile(xmesa.h, $(MESASRCDIR)/include/GL)
 
 #if Malloc0ReturnsNull
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL

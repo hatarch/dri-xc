@@ -9,9 +9,7 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes E
 #define DoProfileLib ProfileLibGlx
 
 LinkSourceFile(ac_context.c, $(MESASRCDIR)/src/array_cache)
-LinkSourceFile(ac_context.h, $(MESASRCDIR)/src/array_cache)
 LinkSourceFile(ac_import.c, $(MESASRCDIR)/src/array_cache)
-LinkSourceFile(acache.h, $(MESASRCDIR)/src/array_cache)
 
 
 #if Malloc0ReturnsNull

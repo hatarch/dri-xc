@@ -13,7 +13,14 @@ GLAPINOOPSRCS = $(MESABUILDDIR)glapinoop.c
  GLTHREADSRCS = $(MESABUILDDIR)glthread.c
 #endif
 
-COREMESASRCS =	$(MESABUILDDIR)accum.c \
+MESA_CORE_INCLUDES = -I$(MESASRCDIR)/src/array_cache \
+                -I$(MESASRCDIR)/src/math \
+                -I$(MESASRCDIR)/src/swrast -I$(MESASRCDIR)/src/swrast_setup \
+                -I$(MESASRCDIR)/src/tnl -I$(MESASRCDIR)/src/tnl_dd
+
+
+COREMESABASESRCS = \
+		$(MESABUILDDIR)accum.c \
 		$(MESABUILDDIR)api_arrayelt.c \
 		$(MESABUILDDIR)api_eval.c \
 		$(MESABUILDDIR)api_loopback.c \
@@ -64,7 +71,9 @@ COREMESASRCS =	$(MESABUILDDIR)accum.c \
 		$(MESABUILDDIR)texstore.c \
 		$(MESABUILDDIR)texutil.c \
 		$(MESABUILDDIR)varray.c \
-		$(MESABUILDDIR)vtxfmt.c \
+		$(MESABUILDDIR)vtxfmt.c
+
+COREMESASRCS = $(COREMESABASESRCS) \
 		$(MESABUILDDIR)array_cache/ac_context.c \
 		$(MESABUILDDIR)array_cache/ac_import.c \
 		$(MESABUILDDIR)math/m_debug_clip.c \
@@ -198,7 +207,8 @@ GLAPINOOPOBJS = $(MESABUILDDIR)glapinoop.o
  GLTHREADOBJS = $(MESABUILDDIR)glthread.o
 #endif
 
-COREMESAOBJS =	$(MESABUILDDIR)accum.o \
+COREMESABASEOBJS = \
+		$(MESABUILDDIR)accum.o \
 		$(MESABUILDDIR)api_arrayelt.o \
 		$(MESABUILDDIR)api_eval.o \
 		$(MESABUILDDIR)api_loopback.o \
@@ -249,7 +259,9 @@ COREMESAOBJS =	$(MESABUILDDIR)accum.o \
 		$(MESABUILDDIR)texstore.o \
 		$(MESABUILDDIR)texutil.o \
 		$(MESABUILDDIR)varray.o \
-		$(MESABUILDDIR)vtxfmt.o \
+		$(MESABUILDDIR)vtxfmt.o
+
+COREMESAOBJS = $(COREMESABASEOBJS) \
 		$(MESABUILDDIR)array_cache/ac_context.o \
 		$(MESABUILDDIR)array_cache/ac_import.o \
 		$(MESABUILDDIR)math/m_debug_clip.o \

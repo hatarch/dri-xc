@@ -49,8 +49,8 @@ ASM_SUBDIRS = SPARC
      INCLUDES = -I$(INCLUDESRC) -I$(XINCLUDESRC) -I$(EXTINCSRC) \
 		-I$(MESASRCDIR)/src -I$(GLXLIBSRC)/dri \
 		-I$(MESASRCDIR)/include
-         SRCS = $(COREMESASRCS)
-         OBJS = $(COREMESAOBJS)
+         SRCS = $(COREMESABASESRCS)
+         OBJS = $(COREMESABASEOBJS)
 
 #include <Library.tmpl>
 

@@ -9,14 +9,8 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes E
 #define DoProfileLib ProfileLibGlx
 
 LinkSourceFile(ss_context.c, $(MESASRCDIR)/src/swrast_setup)
-LinkSourceFile(ss_context.h, $(MESASRCDIR)/src/swrast_setup)
 LinkSourceFile(ss_triangle.c, $(MESASRCDIR)/src/swrast_setup)
-LinkSourceFile(ss_triangle.h, $(MESASRCDIR)/src/swrast_setup)
-LinkSourceFile(ss_tritmp.h, $(MESASRCDIR)/src/swrast_setup)
 LinkSourceFile(ss_vb.c, $(MESASRCDIR)/src/swrast_setup)
-LinkSourceFile(ss_vb.h, $(MESASRCDIR)/src/swrast_setup)
-LinkSourceFile(ss_vbtmp.h, $(MESASRCDIR)/src/swrast_setup)
-LinkSourceFile(swrast_setup.h, $(MESASRCDIR)/src/swrast_setup)
 
 
 #if Malloc0ReturnsNull
