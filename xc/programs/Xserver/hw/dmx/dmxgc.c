@@ -104,6 +104,12 @@ Bool dmxCreateGC(GCPtr pGC)
 		pGCPriv->gc = XCreateGC(dmxScreen->display,
 					dmxScreen->defDrawables[i],
 					0L, NULL);
+
+		/* Check for "magic special case"
+		 * 1. see CreateGC in dix/gc.c for more info
+		 * 2. see dmxChangeGC for more info
+		 */
+		pGCPriv->msc = (!pGC->tileIsPixel && !pGC->tile.pixmap);
 		break;
 	    }
 	}
@@ -146,6 +152,35 @@ void dmxChangeGC(GCPtr pGC, unsigned long mask)
 #if 0
     pGC->funcs->ChangeGC(pGC, mask);
 #endif
+
+    /* Handle "magic special case" from CreateGC */
+    if (pGCPriv->msc) {
+	/* The "magic special case" is used to handle the case where a
+	 * foreground pixel is set when the GC is created so that a
+	 * "pseudo default-tile" can be created and used in case the
+	 * fillstyle was set to FillTiled.  This specific case is tested
+	 * in xtest (XCreateGC test #3).  What has happened in dix by
+	 * the time it reaches here is (1) the pGC->tile.pixel has been
+	 * set to pGC->fgPixel and pGC->tileIsPixel is set, (2) if a
+	 * tile has also been set, then pGC->tileIsPixel is unset and
+	 * pGC->tile.pixmap is initialized; else, the default tile is
+	 * created and pGC->tileIsPixel is unset and pGC->tile.pixmap is
+	 * initialized to the "pseudo default-tile".  In either case,
+	 * pGC->tile.pixmap is set; however, in the "magic special case"
+	 * the mask is not updated to allow us to detect that we should
+	 * initialize the GCTile in the back-end server.  Thus, we catch
+	 * this case in dmxCreateGC and add GCTile to the mask here.
+	 * Are there any cases that I've missed?
+	 */
+
+	/* Make sure that the tile.pixmap is set, just in case the user
+         * set GCTile in the mask but forgot to set vals.pixmap
+	 */
+	if (pGC->tile.pixmap) mask |= GCTile;
+
+	/* This only happens once when the GC is created */
+	pGCPriv->msc = False;
+    }
 
     /* Update back-end server's gc */
     if (mask & GCFunction)          v.function = pGC->alu;
