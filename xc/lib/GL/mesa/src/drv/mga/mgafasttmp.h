@@ -1,0 +1,122 @@
+
+/* The first part of setup is applied to all vertices, clipped or
+ * unclipped.  This data will be used for clipping, and then all
+ * vertices with a zero clipmask will be projected to device space.
+ *
+ * This could be split into several loops, but - it seems that the
+ * large stride of the fxVertices makes cache issues the big
+ * performance factor, and that multiple loops mean multiple cache
+ * misses....
+ */
+void TAG(mga_setup_full)( struct vertex_buffer *VB, GLuint do_cliptest )
+{
+   GLcontext *ctx = VB->ctx;
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   const GLfloat * const m = ctx->ModelProjectMatrix.m;
+   GLuint start = VB->CopyStart;
+   GLuint count = VB->Count;
+   GLuint i;
+
+
+   gl_xform_points3_v16_general(MGA_DRIVER_DATA(VB)->verts[start].f,
+				m, 
+				VB->ObjPtr->start,
+				VB->ObjPtr->stride,
+				count - start);
+
+   if (do_cliptest)
+   {
+      VB->ClipAndMask = ~0; 
+      VB->ClipOrMask = 0;
+      gl_cliptest_points4_v16(MGA_DRIVER_DATA(VB)->verts[start].f,
+			      MGA_DRIVER_DATA(VB)->verts[count].f,
+			      &(VB->ClipOrMask),
+			      &(VB->ClipAndMask),
+			      VB->ClipMask + start);
+   }
+
+   /* These branches are all resolved at compile time.  Hopefully all
+    * the pointers are valid addresses even when not enabled.
+    */
+   if (TYPE) {
+      GLuint t0 = mmesa->tmu_source[0];
+      GLuint t1 = mmesa->tmu_source[1];
+
+      GLubyte *color = VB->ColorPtr->start;
+      GLfloat *tmu0_data = VB->TexCoordPtr[t0]->start;
+      GLfloat *tmu1_data = VB->TexCoordPtr[t1]->start;
+
+      GLuint color_stride = VB->ColorPtr->stride;
+      GLuint tmu0_stride = VB->TexCoordPtr[t0]->stride;
+      GLuint tmu1_stride = VB->TexCoordPtr[t1]->stride;
+
+      GLfloat *f = MGA_DRIVER_DATA(VB)->verts[start].f;
+
+      for (i = start ; i < count ; i++, f += 16) {
+	 if (TYPE & MGA_RGBA_BIT) {
+	    GLubyte *b = (GLubyte *)&f[CLIP_UBYTE_COLOR];
+	    GLubyte *col = color; color += color_stride;
+	    b[CLIP_UBYTE_R] = col[0];
+	    b[CLIP_UBYTE_G] = col[1];
+	    b[CLIP_UBYTE_B] = col[2];
+	    b[CLIP_UBYTE_A] = col[3];
+	 }
+	 if (TYPE & MGA_TEX0_BIT) {
+	    f[CLIP_S0] = tmu0_data[0];
+	    f[CLIP_T0] = tmu0_data[1];
+	    STRIDE_F(tmu0_data, tmu0_stride);
+	 }
+	 if (TYPE & MGA_TEX1_BIT) {
+	    f[CLIP_S1] = tmu1_data[0];
+	    f[CLIP_T1] = tmu1_data[1];
+	    STRIDE_F(tmu1_data, tmu1_stride);
+	 }
+      }
+   }
+
+   MGA_DRIVER_DATA(VB)->clipped_elements.count = start;
+   MGA_DRIVER_DATA(VB)->last_vert = count;
+}
+
+/* Changed to just put the interp func instead of the whole clip
+ * routine into the header.  Less code and better chance of doing some
+ * of this stuff in assembly.
+ */
+static void TAG(mga_interp_vert)( GLfloat t, 
+				  GLfloat *O,
+				  const GLfloat *I,
+				  const GLfloat *J )
+{
+   O[0] = LINTERP(t, I[0], J[0]);
+   O[1] = LINTERP(t, I[1], J[1]);
+   O[2] = LINTERP(t, I[2], J[2]);
+   O[3] = LINTERP(t, I[3], J[3]);
+
+   if (TYPE & MGA_RGBA_BIT) {
+      INTERP_RGBA(t,
+		  ((GLubyte *)&(O[4])),
+		  ((GLubyte *)&(I[4])),
+		  ((GLubyte *)&(J[4])));
+   }
+
+   if (TYPE & MGA_TEX0_BIT) {
+      O[6] = LINTERP(t, I[6], J[6]);
+      O[7] = LINTERP(t, I[7], J[7]);
+   }
+
+   if (TYPE & MGA_TEX1_BIT) {
+      O[8] = LINTERP(t, I[8], J[8]);
+      O[9] = LINTERP(t, I[9], J[9]);
+   }
+}
+
+
+static void TAG(mga_init_fastpath)( struct mga_fast_tab *tab )
+{
+   tab->interp = TAG(mga_interp_vert);
+   tab->build_vertices = TAG(mga_setup_full);
+}
+
+#undef TYPE
+#undef TAG
+#undef SIZE
