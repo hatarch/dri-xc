@@ -1,10 +1,5 @@
 /* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_video.c,v 1.10.2.1 2001/05/22 21:25:45 dawes Exp $ */
 
-#ifndef XvExtension
-void TDFXInitVideo(ScreenPtr pScreen) {}
-void TDFXCloseVideo(ScreenPtr pScreen) {}
-#else
-
 #include "xf86.h"
 #include "tdfx.h"
 #include "dixstruct.h"
@@ -176,7 +171,6 @@ TDFXAllocAdaptor(ScrnInfoPtr pScrn, int numberPorts)
     XF86VideoAdaptorPtr adapt;
     TDFXPtr pTDFX = TDFXPTR(pScrn);
     TDFXPortPrivPtr pPriv;
-    int i;
 
     if(!(adapt = xf86XVAllocateVideoAdaptorRec(pScrn)))
         return NULL;

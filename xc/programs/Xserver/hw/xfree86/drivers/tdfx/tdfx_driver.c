@@ -1909,9 +1909,6 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     return FALSE;
   }
 
-  pTDFX->pixmapCacheLinesMax = ((pScrn->videoRam<<10) - 
-				   (pScrn->virtualY  * pTDFX->stride)) / 1024;
-
   scanlines = (pTDFX->backOffset - pTDFX->fbOffset) / pTDFX->stride;
   if(pTDFX->ChipType < PCI_CHIP_VOODOO5) {
       if (scanlines > 2047) 
