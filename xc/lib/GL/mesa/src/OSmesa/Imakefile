@@ -50,6 +50,7 @@ MESA_INCLUDES = -I. -I.. -I../../include -I../../../../../include
 		../glapinoop.c \
 		../glthread.c \
 		../hash.c \
+		../hint.c \
 		../image.c \
 		../imaging.c \
 		../light.c \
@@ -236,7 +237,7 @@ SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
 
 LIBNAME = OSMesa
-SOREV = 3.3
+SOREV = 3.4
 
 
 /*NormalDepLibraryTarget($(LIBNAME), $(DONES), $(UOBJS))*/
