@@ -139,11 +139,11 @@ static struct {
 /* Flush all dirty data in the Pixel Cache to memory. */
 void RADEONEngineFlush(ScrnInfoPtr pScrn)
 {
+#if 0 /* Radeon doesn't have these registers - Are they elsewhere ? */
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
     int           i;
 
-#if 0 /* Radeon doesn't have these registers - Are they elsewhere ? */
     OUTREGP(RADEON_PC_NGUI_CTLSTAT, RADEON_PC_FLUSH_ALL, ~RADEON_PC_FLUSH_ALL);
     for (i = 0; i < RADEON_TIMEOUT; i++) {
 	if (!(INREG(RADEON_PC_NGUI_CTLSTAT) & RADEON_PC_BUSY)) break;
@@ -220,6 +220,8 @@ void RADEONWaitForIdle(ScrnInfoPtr pScrn)
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
     int           i;
+
+    info->dp_gui_master_cntl &= ~RADEON_GMC_DST_CLIPPING;
 
     RADEONWaitForFifoFunction(pScrn, 64);
 
@@ -510,6 +512,7 @@ static void RADEONSetClippingRectangle(ScrnInfoPtr pScrn,
 	RADEONTRACE(("Clip %d %d %d %d ************************************\n",
 		     left, top, right, bottom));
 
+    info->dp_gui_master_cntl |= RADEON_GMC_DST_CLIPPING;
     RADEONWaitForFifo(pScrn,       2);
     OUTREG(RADEON_SC_TOP_LEFT,     (top << 16)    | left);
     OUTREG(RADEON_SC_BOTTOM_RIGHT, (bottom << 16) | right);
@@ -518,12 +521,8 @@ static void RADEONSetClippingRectangle(ScrnInfoPtr pScrn,
 static void RADEONDisableClipping (ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
     
-    RADEONWaitForFifo(pScrn,       2);
-    OUTREG(RADEON_SC_TOP_LEFT,     0);
-    OUTREG(RADEON_SC_BOTTOM_RIGHT, (RADEON_DEFAULT_SC_RIGHT_MAX
-				    | RADEON_DEFAULT_SC_BOTTOM_MAX));
+    info->dp_gui_master_cntl &= ~RADEON_GMC_DST_CLIPPING;
 }
 #endif
 
@@ -718,7 +717,7 @@ static void RADEONSubsequentColor8x8PatternFillRect(ScrnInfoPtr pScrn,
                                    Indirect          Hybrid
    x11perf -oddsrect100          4240.0/sec      6670.0/sec
    x11perf -bigsrect100          4190.0/sec      6800.0/sec
-   x11perf -polytext           585000.0/sec    719000.0/sec
+   x11perf -polytext         12000000.0/sec  24000000.0/sec
    x11perf -seg1              2960000.0/sec   2990000.0/sec
    x11perf -copyplane100         4400.0/sec      6700.0/sec
    x11perf -putimagexy100         138.0/sec       191.0/sec
@@ -735,6 +734,7 @@ static void RADEONSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 
     RADEONWaitForFifo(pScrn, 4);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
+    				       | RADEON_GMC_DST_CLIPPING
 				       | RADEON_GMC_BRUSH_NONE
 				       | (bg == -1
 					  ? RADEON_GMC_SRC_DATATYPE_MONO_FG_LA
@@ -758,26 +758,27 @@ static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-    info->scanline_y      = y;
-    info->scanline_x      = x;
     info->scanline_h      = h;
-    info->scanline_h_w    = (1 << 16) | w;
-    info->scanline_words  = (w + 31) / 32;
+    info->scanline_words  = (w + 31) >> 5;
     info->scanline_direct = 0;
 
-    if (info->scanline_words <= 9 && info->scanline_h > 1) {
-				/* Turn on direct for next set of scan lines */
+    if ((info->scanline_words * h) <= 9) {
+    	/* Turn on direct for less than 9 dword colour expansion */
 	info->scratch_buffer[0]
 	    = (unsigned char *)(ADDRREG(RADEON_HOST_DATA_LAST)
 				- (info->scanline_words - 1));
-	info->scanline_direct = 1;
-
-				/* Make engine ready for next line */
-	RADEONWaitForFifo(pScrn, 2);
-	OUTREG(RADEON_DST_Y_X,            ((info->scanline_y++ << 16)
-					   | info->scanline_x));
-	OUTREG(RADEON_DST_HEIGHT_WIDTH,   info->scanline_h_w);
+    	info->scanline_direct = 1;
+    } else {
+    	/* Use indirect for anything else */
+    	info->scratch_buffer[0]            = info->scratch_save;
     }
+   
+    RADEONWaitForFifo(pScrn, 4);
+    OUTREG(RADEON_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0x1fff));
+    OUTREG(RADEON_SC_BOTTOM_RIGHT,  ((y+h) << 16)   | (x+w));
+    OUTREG(RADEON_DST_Y_X,          (y << 16)       | x);
+    /* Have to pad the width here and use clipping engine */
+    OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16)       | ((w + 31) & ~31));
 }
 
 /* Subsequent XAA indirect CPU-to-screen color expandion.  This is called
@@ -790,30 +791,25 @@ static void RADEONSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     int             i;
     int             left        = info->scanline_words;
     volatile CARD32 *d;
-
-    --info->scanline_h;
-    if (info->scanline_direct) {
-	if (info->scanline_h <= 1) {
-				/* Turn off direct for last scan line */
-	    info->scratch_buffer[0] = info->scratch_save;
-	    info->scanline_direct   = 0;
-	    return;
-	}
-    }
     
-    RADEONWaitForFifo(pScrn, 2);
-    OUTREG(RADEON_DST_Y_X,            ((info->scanline_y++ << 16)
-				       | info->scanline_x));
-    OUTREG(RADEON_DST_HEIGHT_WIDTH,   info->scanline_h_w);
-
     if (info->scanline_direct) return;
-    
+    --info->scanline_h;
     while (left) {
-	if (left <= 9) {
+	if (left <= 8) {
+	  /* Last scanline - finish write to DATA_LAST */
+	  if (info->scanline_h == 0) {
 	    RADEONWaitForFifo(pScrn, left);
 				/* Unrolling doesn't improve performance */
 	    for (d = ADDRREG(RADEON_HOST_DATA_LAST) - (left - 1); left; --left)
 		*d++ = *p++;
+	    /* Disable clipping now ! */
+    	    info->dp_gui_master_cntl &= ~RADEON_GMC_DST_CLIPPING;
+	  } else {
+	    RADEONWaitForFifo(pScrn, left);
+				/* Unrolling doesn't improve performance */
+	    for (d = ADDRREG(RADEON_HOST_DATA7) - (left - 1); left; --left)
+		*d++ = *p++;
+	  }
 	} else {
 	    RADEONWaitForFifo(pScrn, 8);
 				/* Unrolling doesn't improve performance */
@@ -918,11 +914,6 @@ static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 	}
     }
     
-    RADEONWaitForFifo(pScrn, 2);
-    OUTREG(RADEON_DST_Y_X,            ((info->scanline_y++ << 16)
-				       | info->scanline_x));
-    OUTREG(RADEON_DST_HEIGHT_WIDTH,   info->scanline_h_w);
-
     if (info->scanline_direct) return;
     
     while (left) {
@@ -990,7 +981,7 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 
     info->dp_gui_master_cntl =
 	((info->datatype << RADEON_GMC_DST_DATATYPE_SHIFT)
-	 | RADEON_GMC_DST_CLIPPING);
+	 | RADEON_GMC_CLR_CMP_CNTL_DIS);
     RADEONWaitForFifo(pScrn, 1);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				       | RADEON_GMC_BRUSH_SOLID_COLOR
@@ -1070,9 +1061,12 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 
 				/* Indirect CPU-To-Screen Color Expand */
 #if X_BYTE_ORDER == X_LITTLE_ENDIAN
-    a->ScanlineCPUToScreenColorExpandFillFlags = 0;
+    a->ScanlineCPUToScreenColorExpandFillFlags = LEFT_EDGE_CLIPPING
+					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
 #else
-    a->ScanlineCPUToScreenColorExpandFillFlags = BIT_ORDER_IN_BYTE_MSBFIRST;
+    a->ScanlineCPUToScreenColorExpandFillFlags = BIT_ORDER_IN_BYTE_MSBFIRST
+					       | LEFT_EDGE_CLIPPING
+					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
 #endif
     a->NumScanlineColorExpandBuffers   = 1;
     a->ScanlineColorExpandBuffers      = info->scratch_buffer;

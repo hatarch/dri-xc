@@ -231,11 +231,8 @@ static OptionInfoRec RADEONOptions[] = {
     { -1,                  NULL,               OPTV_NONE,    {0}, FALSE }
 };
 
-/* !!!! FIXME !!!! */
 RADEONRAMRec RADEONRAM[] = {	/* Memory Specifications
-				   From Rage 128 Software Development
-				   Manual (Technical Reference Manual P/N
-				   SDK-G04000 Rev 0.01), page 3-21.  */
+				   From Radeon Manual */
     { 4, 4, 3, 3, 1, 3, 1, 16, 12, "128-bit SDR SGRAM 1:1" },
     { 4, 8, 3, 3, 1, 3, 1, 17, 13, "64-bit SDR SGRAM 1:1" },
     { 4, 4, 1, 2, 1, 2, 1, 16, 12, "64-bit SDR SGRAM 2:1" },
@@ -677,9 +674,7 @@ static Bool RADEONPreInitVisual(ScrnInfoPtr pScrn)
 
     if (!xf86SetDepthBpp(pScrn, 8, 8, 8, (Support24bppFb
 					  | Support32bppFb
-#ifndef USE_FB
 					  | SupportConvert32to24
-#endif
 					  )))
 	return FALSE;
 
