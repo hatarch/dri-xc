@@ -44,7 +44,8 @@
 
 typedef enum {
     DMX_FUNCTION_GRAB,
-    DMX_FUNCTION_TERMINATE
+    DMX_FUNCTION_TERMINATE,
+    DMX_FUNCTION_FINE
 } DMXFunctionType;
 
                                 /* Generic -- high-level */

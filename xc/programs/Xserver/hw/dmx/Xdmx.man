@@ -67,17 +67,27 @@ the layout of the back-end display(s) and pointer movements and key
 presses within the console window will be used as core input devices.
 .PP
 Several special function keys are active, depending on the input
-source.
+source:
+.RS
 .B Ctrl-Alt-q
 will terminate the
 .I Xdmx
 server in all modes.
+.sp
 .B Ctrl-Alt-g
 will toggle a
 server grab in console mode (a special cursor, currently a spider, is
 used to indicate an active server grab).
+.sp
+.B Ctrl-Alt-f
+will toggle fine-grain motion in console mode (a special cursor,
+currently a cross hair, is used to indicate this mode).  If this mode is
+combined with a server grab, then the cursor will have 4 lines instead
+of only 2.
+.sp
 .BR Ctrl-Alt-F1 " through " Ctrl-Alt-F12
 will switch to another VC in local (raw) mode.
+.RE
 .RE
 .TP 8
 .BI "-noshadowfb"

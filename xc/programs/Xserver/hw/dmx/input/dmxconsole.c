@@ -55,6 +55,8 @@
 #define CONSOLE_NUM 3
 #define CONSOLE_DEN 4
 #define DMX_CONSOLE_NAME "DMX Console"
+#define DMX_RES_NAME     "Xdmx" /* FIXME -- use argv[0] */
+#define DMX_RES_CLASS    "XDmx"
 #define CONSOLE_BG_COLOR "gray75"
 #define CONSOLE_FG_COLOR "black"
 #define CONSOLE_SCREEN_BG_COLOR "white"
@@ -62,15 +64,41 @@
 
 typedef struct _myPrivate {
     DMX_COMMON_PRIVATE;
+    int                     lastX;
+    int                     lastY;
+    int                     globalX;
+    int                     globalY;
+    int                     curX;
+    int                     curY;
+    int                     screen;
     double                  xScale;
     double                  yScale;
-    XlibGC                  gc;
-    int                     grabbed;
-    Cursor                  cursor;
-    Cursor                  cursorGrabbed;
+    XlibGC                  gc, gcRev;
+    int                     grabbed, fine;
+    Cursor                  cursorNormal, cursorGrabbed, cursorEmpty;
     
     CloseScreenProcPtr      CloseScreen;
 } myPrivate;
+
+static int scalex(myPrivate *priv, int x)
+{
+    return (int)((x * priv->xScale) + .5);
+}
+
+static int scaley(myPrivate *priv, int y)
+{
+    return (int)((y * priv->yScale) + .5);
+}
+
+static int unscalex(myPrivate *priv, int x)
+{
+    return (int)((x / priv->xScale) + .5);
+}
+
+static int unscaley(myPrivate *priv, int y)
+{
+    return (int)((y / priv->yScale) + .5);
+}
 
 pointer dmxConsoleCreatePrivate(DMXInputInfo *dmxInput)
 {
@@ -85,45 +113,216 @@ void dmxConsoleDestroyPrivate(pointer private)
     if (private) xfree(private);
 }
 
-static void dmxDrawConsole(myPrivate *priv)
+static void dmxConsoleDrawFineCursor(myPrivate *priv)
+{
+    int size  = 6;
+    XDrawLine(priv->display, priv->window, priv->gc,
+              scalex(priv, priv->globalX) - size,
+              scaley(priv, priv->globalY),
+              scalex(priv, priv->globalX) + size,
+              scaley(priv, priv->globalY));
+    XDrawLine(priv->display, priv->window, priv->gc,
+              scalex(priv, priv->globalX),
+              scaley(priv, priv->globalY) - size,
+              scalex(priv, priv->globalX),
+              scaley(priv, priv->globalY) + size);
+    if (priv->grabbed) {
+        XDrawLine(priv->display, priv->window, priv->gc,
+                  scalex(priv, priv->globalX) - (int)(size / 1.4),
+                  scaley(priv, priv->globalY) - (int)(size / 1.4),
+                  scalex(priv, priv->globalX) + (int)(size / 1.4),
+                  scaley(priv, priv->globalY) + (int)(size / 1.4));
+        XDrawLine(priv->display, priv->window, priv->gc,
+                  scalex(priv, priv->globalX) - (int)(size / 1.4),
+                  scaley(priv, priv->globalY) + (int)(size / 1.4),
+                  scalex(priv, priv->globalX) + (int)(size / 1.4),
+                  scaley(priv, priv->globalY) - (int)(size / 1.4));
+    }
+}
+
+static void dmxConsoleDraw(myPrivate *priv, int updateCursor)
 {
     Display       *dsp   = priv->display;
     Window        win    = priv->window;
-    XlibGC        gc     = priv->gc;
-    double        xScale = priv->xScale;
-    double        yScale = priv->yScale;
     int           i;
-    unsigned long mask;
-    XGCValues     gcvals;
-    unsigned long savedPixel;
 
-    XClearWindow(dsp, win);
+    XFillRectangle(dsp, win, priv->gc, 0, 0,
+                   scalex(priv, priv->width), scaley(priv, priv->height));
 
-    /* Draw screen backgrounds. */
-    mask = GCForeground | GCBackground;
-    XGetGCValues(dsp, gc, mask, &gcvals);
-    savedPixel = gcvals.foreground;
-    gcvals.foreground = gcvals.background;
-    XChangeGC(dsp, gc, GCForeground, &gcvals);
     for (i = 0; i < dmxNumScreens; i++) {
-	XFillRectangle(dsp, win, gc,
-		       (int)(xScale * dixScreenOrigins[i].x),
-		       (int)(yScale * dixScreenOrigins[i].y),
-		       (int)(xScale * screenInfo.screens[i]->width),
-		       (int)(yScale * screenInfo.screens[i]->height));
+	XFillRectangle(dsp, win, priv->gcRev,
+                       scalex(priv, dixScreenOrigins[i].x),
+                       scaley(priv, dixScreenOrigins[i].y),
+                       scalex(priv, screenInfo.screens[i]->width),
+                       scaley(priv, screenInfo.screens[i]->height));
     }
-
-    /* Draw screen outlines. */
-    gcvals.foreground = savedPixel;
-    XChangeGC(dsp, gc, GCForeground, &gcvals);
     for (i = 0; i < dmxNumScreens; i++) {
-	XDrawRectangle(dsp, win, gc,
-		       (int)(xScale * dixScreenOrigins[i].x),
-		       (int)(yScale * dixScreenOrigins[i].y),
-		       (int)(xScale * screenInfo.screens[i]->width),
-		       (int)(yScale * screenInfo.screens[i]->height));
+	XDrawRectangle(dsp, win, priv->gc,
+                       scalex(priv, dixScreenOrigins[i].x),
+                       scaley(priv, dixScreenOrigins[i].y),
+                       scalex(priv, screenInfo.screens[i]->width),
+                       scaley(priv, screenInfo.screens[i]->height));
     }
+    if (priv->fine && updateCursor) dmxConsoleDrawFineCursor(priv);
     XSync(dsp, False);
+}
+
+static void dmxConsoleClearCursor(myPrivate *priv, int x, int y)
+{
+    int        cw = 14, ch = 14;    /* Clear width and height */
+    XRectangle rects[1];
+    
+    rects[0].x      = scalex(priv, x) - cw/2;
+    rects[0].y      = scaley(priv, y) - ch/2;
+    rects[0].width  = cw;
+    rects[0].height = ch;
+    XSetClipRectangles(priv->display, priv->gc, 0, 0, rects, 1, Unsorted);
+    XSetClipRectangles(priv->display, priv->gcRev, 0, 0, rects, 1, Unsorted);
+    dmxConsoleDraw(priv, 0);
+    XSetClipMask(priv->display, priv->gc, None);
+    XSetClipMask(priv->display, priv->gcRev, None);
+}
+
+
+static void dmxConsoleUpdateFineCursor(myPrivate *priv, int newX, int newY)
+{
+    int leave = 0;
+    
+    dmxConsoleClearCursor(priv, priv->globalX, priv->globalY);
+    
+    priv->lastX   = scalex(priv, priv->width / 2);
+    priv->lastY   = scaley(priv, priv->height / 2);
+    priv->globalX = newX + dixScreenOrigins[priv->screen].x;
+    priv->globalY = newY + dixScreenOrigins[priv->screen].y;
+
+                                /* Compute new warp position, which may be
+                                   outside the window */
+    if (priv->globalX < 1 || priv->globalX >= priv->width) {
+        if (newX < 1) priv->lastX = 0;
+        else          priv->lastX = scalex(priv, priv->width);
+        priv->lastY = scaley(priv, priv->globalY);
+        ++leave;
+    }
+    if (priv->globalY < 1 || priv->globalY >= priv->height) {
+        if (newY < 1) priv->lastY = 0;
+        else          priv->lastY = scaley(priv, priv->height);
+        priv->lastX = scalex(priv, priv->globalX);
+        ++leave;
+    }
+                                /* Fix up our notion of the in-window
+                                 * cursor position */
+    if (priv->globalX < 1)             priv->globalX = 1;
+    if (priv->globalX >= priv->width)  priv->globalX = priv->width - 1;
+    if (priv->globalY < 1)             priv->globalY = 1;
+    if (priv->globalY >= priv->height) priv->globalY = priv->height - 1;
+
+                                /* Draw pseudo cursor in window */
+    dmxConsoleDrawFineCursor(priv);
+    
+    XWarpPointer(priv->display, priv->window, priv->window,
+                 0, 0, 0, 0, priv->lastX, priv->lastY);
+    XSync(priv->display, False);
+
+    if (leave) {
+        XEvent X;
+        while (XCheckMaskEvent(priv->display, PointerMotionMask, &X)) {
+            if (X.type == MotionNotify) {
+                if (X.xmotion.x != priv->lastX
+                    || X.xmotion.y != priv->lastY) {
+                    dmxLog(dmxInfo,
+                           "Ignoring motion to %d %d after leave from %d %d\n",
+                           X.xmotion.x, X.xmotion.y, priv->lastX, priv->lastY);
+                }
+            } else {
+                dmxLog(dmxInfo, "Ignoring event (%d): %s ****************\n",
+                       X.type, dmxEventName(X.type));
+            }
+        }
+    }
+#if DMX_CONSOLE_DEBUG
+    dmxLog(dmxDebug, "Warp %d %d on %d %d [%d %d]\n",
+           priv->lastX, priv->lastY,
+           scalex(priv, priv->width),
+           scaley(priv, priv->height),
+           priv->globalX, priv->globalY);
+#endif
+}
+
+static void dmxConsoleMoveTo(myPrivate *priv, int newX, int newY)
+{
+    xEvent     x;
+
+    priv->curX                 = newX;
+    priv->curY                 = newY;
+    x.u.keyButtonPointer.time  = GetTimeInMillis();
+    x.u.keyButtonPointer.rootX = newX;
+    x.u.keyButtonPointer.rootY = newY;
+    x.u.keyButtonPointer.pad1  = 0; /* absolute motion */
+    x.u.u.type                 = MotionNotify;
+    x.u.u.detail               = 0;
+    dmxEnqueueRawEvent(&x);
+
+    if (priv->fine) dmxConsoleUpdateFineCursor(priv, newX, newY);
+}
+
+static void dmxConsoleMoveAbsolute(myPrivate *priv, int x, int y)
+{
+    int                  curX, curY;
+    int                  newX, newY;
+    int                  w, h;
+    
+    miPointerPosition(&curX, &curY);
+                                /* FIXME: make a dead area and check this */
+     /* This checks if the pointer is in a "dead" area. */
+    priv->screen = dmxFindPointerScreen(unscalex(priv, x), unscaley(priv, y));
+    if (priv->screen == -1) return;
+
+    if (priv->screen != miPointerCurrentScreen()->myNum)
+        miPointerSetNewScreen(priv->screen, 0, 0);
+
+                                /* Compute new cursor location */
+    newX = unscalex(priv, x) - dixScreenOrigins[priv->screen].x;
+    newY = unscaley(priv, y) - dixScreenOrigins[priv->screen].y;
+            
+                                /* Don't move off on enter */
+    w = screenInfo.screens[priv->screen]->width;
+    h = screenInfo.screens[priv->screen]->height;
+    if (newX < 1)  newX = 1;
+    if (newX >= w) newX = w - 1;
+    if (newY < 1)  newY = 1;
+    if (newY >= h) newY = h - 1;
+    
+#if DMX_CONSOLE_DEBUG
+    dmxLog(dmxDebug, "Absolute e=(%d %d) old=(%d %d %d) new=(%d %d)\n",
+           x, y, curX, curY, priv->screen, newX, newY);
+#endif
+    
+    dmxConsoleMoveTo(priv, newX, newY);
+}
+
+static void dmxConsoleMoveRelative(myPrivate *priv, int x, int y)
+{
+    int                  curX, curY;
+    int                  newX, newY;
+    
+                                /* Ignore the event generated from
+                                 * warping back to middle */
+    if (x == priv->lastX && y == priv->lastY) return;
+    miPointerPosition(&curX, &curY);
+    newX = curX + x - priv->lastX;
+    newY = curY + y - priv->lastY;
+
+                                /* FIXME: make a dead area and check this */
+    /* This checks if the pointer is in a "dead" area. */
+    priv->screen  = dmxFindPointerScreen(priv->globalX, priv->globalY);
+    if (priv->screen == -1) return;
+
+#if DMX_CONSOLE_DEBUG
+    dmxLog(dmxDebug, "Relative e=(%d %d) old=(%d %d %d) new=(%d %d)\n",
+           x, y, curX, curY, priv->screen, newX, newY);
+#endif
+    
+    dmxConsoleMoveTo(priv, newX, newY);
 }
 
 void dmxConsoleCollectEvents(pointer private)
@@ -133,61 +332,95 @@ void dmxConsoleCollectEvents(pointer private)
     Window               win         = priv->window;
     int                  width       = priv->width;
     int                  height      = priv->height;
-    XEvent               X;
-    xEvent               x;
-    int                  screen;
+    XEvent               X, N;
     XSetWindowAttributes attribs;
+    static int           rInitialized = 0;
+    static Region        r;
+    XRectangle           rect;
+    static int           raising = 0, raiseX, raiseY;
 
-    while (XCheckWindowEvent(dsp, win, priv->eventMask, &X)) {
-#if DMX_CONSOLE_DEBUG > 2
-	dmxLog(dmxDebug, "Console event type %d\n", X.type);
-#endif
+    while (XPending(priv->display)) {
+        XNextEvent(priv->display, &X);
 	switch(X.type) {
+        case VisibilityNotify:
+            break;
 	case Expose:
-	    if (X.xexpose.count == 0) dmxDrawConsole(priv);
+#if DMX_CONSOLE_DEBUG
+            dmxLog(dmxDebug, "Expose #%d %d %d %d %d\n",
+                   X.xexpose.count,
+                   X.xexpose.x, X.xexpose.y,
+                   X.xexpose.width, X.xexpose.height);
+#endif
+            if (!rInitialized++) r = XCreateRegion();
+            rect.x      = X.xexpose.x;
+            rect.y      = X.xexpose.y;
+            rect.width  = X.xexpose.width;
+            rect.height = X.xexpose.height;
+            XUnionRectWithRegion(&rect, r, r);
+	    if (X.xexpose.count == 0) {
+                XSetRegion(priv->display, priv->gc, r);
+                XSetRegion(priv->display, priv->gcRev, r);
+                dmxConsoleDraw(priv, 1);
+                XSetClipMask(priv->display, priv->gc, None);
+                XSetClipMask(priv->display, priv->gcRev, None);
+                XDestroyRegion(r);
+                rInitialized = 0;
+            }
 	    break;
 	case ResizeRequest:
+#if DMX_CONSOLE_DEBUG
+            dmxLog(dmxDebug, "Resize %d %d\n",
+                   X.xresizerequest.width, X.xresizerequest.height);
+#endif
 	    priv->xScale = (double)X.xresizerequest.width / width;
 	    priv->yScale = (double)X.xresizerequest.height / height;
 	    attribs.override_redirect = True;
 	    XChangeWindowAttributes(dsp, win, CWOverrideRedirect, &attribs);
 	    XResizeWindow(dsp, win,
                           X.xresizerequest.width, X.xresizerequest.height);
-	    dmxDrawConsole(priv);
+	    dmxConsoleDraw(priv, 1);
 	    attribs.override_redirect = False;
 	    XChangeWindowAttributes(dsp, win, CWOverrideRedirect, &attribs);
 	    break;
+        case EnterNotify:
+            if (raising) {
+                raising = 0;
+                dmxConsoleMoveAbsolute(priv, raiseX, raiseY);
+            } else {
+                if (priv->fine) {
+                    /* The raise will generate an event near the center,
+                     * which is not where the cursor should be.  So we
+                     * save the real position, so the raise, and move
+                     * the cursor here again after the raise generates
+                     * the event. */
+                    raising = 1;
+                    raiseX = X.xmotion.x;
+                    raiseY = X.xmotion.y;
+                    XRaiseWindow(priv->display, priv->window);
+                }
+                dmxConsoleMoveAbsolute(priv, X.xmotion.x, X.xmotion.y);
+            }
+            break;
 	case MotionNotify:
-	    /* This checks if the pointer is in a "dead" area. */
-	    screen = dmxFindPointerScreen(X.xmotion.x / priv->xScale,
-                                          X.xmotion.y / priv->yScale);
-	    if (screen == -1) break;
-            
-	    /*
-	     * Find the screen the pointer was on and deliver the pointer
-	     * position based on its origin.  If the new position
-	     * is beyond it's bounds, the mipointer code will handle changing
-	     * to the new screen.
-	     */
-	    screen                     = miPointerCurrentScreen()->myNum;
-	    x.u.keyButtonPointer.time  = GetTimeInMillis();
-	    x.u.keyButtonPointer.rootX = (X.xmotion.x / priv->xScale
-                                          - dixScreenOrigins[screen].x);
-	    x.u.keyButtonPointer.rootY = (X.xmotion.y / priv->yScale
-                                          - dixScreenOrigins[screen].y);
-            x.u.keyButtonPointer.pad1  = 0; /* absolute motion */
-	    x.u.u.type                 = MotionNotify;
-            x.u.u.detail               = 0;
-#if DMX_CONSOLE_DEBUG > 1
-	    dmxLog(dmxDebug, "CollectCursorEvents: cons X, Y is (%4d, %3d), "
-		   "FE X, Y is (%4d, %3d)\n",
-		   X.xmotion.x, X.xmotion.y,
-		   x.u.keyButtonPointer.rootX, x.u.keyButtonPointer.rootY);
-#endif
-            dmxEnqueueRawEvent(&x);
+            if (XPending(priv->display)) { /* do motion compression */
+                XPeekEvent(priv->display, &N);
+                if (N.type == MotionNotify) continue;
+            }
+            if (raising) {
+                raising = 0;
+                dmxConsoleMoveAbsolute(priv, raiseX, raiseY);
+            } else {
+                if (priv->fine)
+                    dmxConsoleMoveRelative(priv, X.xmotion.x, X.xmotion.y);
+                else
+                    dmxConsoleMoveAbsolute(priv, X.xmotion.x, X.xmotion.y);
+            }
 	    break;
-
 	default:
+#if DMX_CONSOLE_DEBUG
+            dmxLog(dmxDebug, "Unhandled event (%d): %s\n",
+                   X.type, dmxEventName(X.type));
+#endif
             dmxEnqueueXEvent(dmxInput, &X);
 	    break;
 	}
@@ -212,6 +445,28 @@ static Bool dmxCloseConsoleScreen(int index, ScreenPtr pScreen)
     return pScreen->CloseScreen(index, pScreen);
 }
 
+static Cursor dmxConsoleCreateEmptyCursor(myPrivate *priv)
+{
+    char                 noCursorData[] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+    Pixmap               pixmap;
+    Cursor               cursor;
+    XColor               color, tmpColor;
+
+                                 /* Create empty cursor for window */
+    pixmap = XCreateBitmapFromData(priv->display, priv->window,
+                                   noCursorData, 8, 8);
+    if (!XAllocNamedColor(priv->display,
+                          DefaultColormap(priv->display,
+                                          DefaultScreen(priv->display)),
+                          "black",
+                          &color,
+                          &tmpColor))
+        dmxLog(dmxFatal, "Cannot allocate color for cursor\n");
+    cursor = XCreatePixmapCursor(priv->display, pixmap, pixmap,
+                                 &color, &color, 0, 0);
+    XFreePixmap(priv->display, pixmap);
+    return cursor;
+}
 
 void dmxConsoleInitialize(pointer private)
 {
@@ -225,6 +480,8 @@ void dmxConsoleInitialize(pointer private)
     Window               win;
     XGCValues            gcvals;
     XColor               color;
+    XClassHint           class_hints;
+    unsigned long        tmp;
 
     if (!(dsp = priv->display = XOpenDisplay(dmxInput->name))) {
         dmxLog(dmxWarning, "dmxOpenConsole: cannot open console display %s\n",
@@ -235,10 +492,15 @@ void dmxConsoleInitialize(pointer private)
     /* Private initialization using computed values or constants. */
     priv->xScale             = 1.0;
     priv->yScale             = 1.0;
-    priv->initPointerX       = priv->xScale * priv->width / 2;
-    priv->initPointerY       = priv->yScale * priv->width / 2;
-    priv->eventMask          = (EnterWindowMask
+    priv->initPointerX       = scalex(priv, priv->width / 2);
+    priv->initPointerY       = scaley(priv, priv->height / 2);
+    priv->eventMask          = (ButtonPressMask
+                                | ButtonReleaseMask
+                                | PointerMotionMask
+                                | EnterWindowMask
                                 | LeaveWindowMask
+                                | KeyPressMask
+                                | KeyReleaseMask
                                 | ExposureMask
                                 | ResizeRedirectMask);
 
@@ -260,14 +522,10 @@ void dmxConsoleInitialize(pointer private)
     else
 	priv->xScale = priv->yScale = (double)consHeight / priv->height;
     
-    consWidth  = priv->xScale * priv->width;
-    consHeight = priv->yScale * priv->height;
+    consWidth  = scalex(priv, priv->width);
+    consHeight = scaley(priv, priv->height);
 
-    priv->cursor        = XCreateFontCursor(priv->display, XC_circle);
-    priv->cursorGrabbed = XCreateFontCursor(priv->display, XC_spider);
-    
-    mask = (CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect
-            | CWCursor);
+    mask = CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect;
     attribs.colormap = DefaultColormap(dsp, screen);
     if (XParseColor(dsp, attribs.colormap, CONSOLE_BG_COLOR, &color)
         && XAllocColor(dsp, attribs.colormap, &color)) {
@@ -275,33 +533,34 @@ void dmxConsoleInitialize(pointer private)
     } else 
         attribs.background_pixel = WhitePixel(dsp, screen);
 
-    attribs.event_mask = (ButtonPressMask
-                          | ButtonReleaseMask
-                          | PointerMotionMask
-                          | EnterWindowMask
-                          | LeaveWindowMask
-                          | KeyPressMask
-                          | KeyReleaseMask
-                          | FocusChangeMask
-                          | ExposureMask
-                          | ResizeRedirectMask);
+    attribs.event_mask        = priv->eventMask;
     attribs.override_redirect = FALSE;
-    attribs.cursor            = priv->cursor;
     
     win = priv->window = XCreateWindow(dsp,
-                                       DefaultRootWindow(dsp),
+                                       RootWindow(dsp, screen),
                                        0, 0, consWidth, consHeight,
                                        0,
                                        DefaultDepth(dsp, screen),
                                        InputOutput,
                                        DefaultVisual(dsp, screen),
                                        mask, &attribs);
-    
-    XStoreName(dsp, win, DMX_CONSOLE_NAME);
 
-                                /* Map the window. */
+                                /* Set up properties */
+    XStoreName(dsp, win, DMX_CONSOLE_NAME);
+    class_hints.res_name  = DMX_RES_NAME;
+    class_hints.res_class = DMX_RES_CLASS;
+    XSetClassHint(dsp, win, &class_hints);
+
+
+                                /* Map the window */
     XMapWindow(dsp, win);
-    
+
+                                /* Create cursors */
+    priv->cursorNormal  = XCreateFontCursor(priv->display, XC_circle);
+    priv->cursorGrabbed = XCreateFontCursor(priv->display, XC_spider);
+    priv->cursorEmpty   = dmxConsoleCreateEmptyCursor(priv);
+    XDefineCursor(priv->display, priv->window, priv->cursorNormal);
+
                                 /* Create GC */
     mask = (GCFunction | GCPlaneMask | GCClipMask | GCForeground |
 	    GCBackground | GCLineWidth | GCLineStyle | GCCapStyle |
@@ -325,8 +584,13 @@ void dmxConsoleInitialize(pointer private)
     gcvals.fill_style = FillSolid;
     
     priv->gc = XCreateGC(dsp, win, mask, &gcvals);
+
+    tmp               = gcvals.background;
+    gcvals.background = gcvals.foreground;
+    gcvals.foreground = tmp;
+    priv->gcRev = XCreateGC(dsp, win, mask, &gcvals);
     
-    dmxDrawConsole(priv);
+    dmxConsoleDraw(priv, 1);
 
     DMX_WRAP(CloseScreen, dmxCloseConsoleScreen, priv, screenInfo.screens[0]);
     screenInfo.screens[0]->devPrivates[dmxScreenPrivateIndex].ptr = priv;
@@ -337,14 +601,37 @@ int dmxConsoleFunctions(pointer private, DMXFunctionType function)
     GETONLYPRIVFROMPRIVATE;
 
     switch (function) {
+    case DMX_FUNCTION_FINE:
+        if (priv->fine) {
+            priv->fine = 0;
+            dmxConsoleClearCursor(priv, priv->globalX, priv->globalY);
+            XDefineCursor(priv->display, priv->window,
+                          priv->grabbed
+                          ? priv->cursorGrabbed
+                          : priv->cursorNormal);
+            XWarpPointer(priv->display, priv->window, priv->window,
+                         0, 0, 0, 0,
+                         scalex(priv, priv->globalX),
+                         scaley(priv, priv->globalY));
+        } else {
+            priv->fine = 1;
+            XRaiseWindow(priv->display, priv->window);
+            XDefineCursor(priv->display, priv->window, priv->cursorEmpty);
+            dmxConsoleMoveTo(priv, priv->curX, priv->curY);
+        }
+        return 1;
     case DMX_FUNCTION_GRAB:
         if (priv->grabbed) {
             XUngrabKeyboard(priv->display, CurrentTime);
             XUngrabPointer(priv->display, CurrentTime);
+            XDefineCursor(priv->display, priv->window,
+                          priv->fine
+                          ? priv->cursorEmpty
+                          : priv->cursorNormal);
         } else {
             if (XGrabPointer(priv->display, priv->window, True,
-                             0, GrabModeAsync, GrabModeAsync,
-                             priv->window, priv->cursorGrabbed, CurrentTime)) {
+                             0, GrabModeAsync, GrabModeAsync, priv->window,
+                             None, CurrentTime)) {
                 dmxLog(dmxError, "XGrabPointer failed\n");
                 return 0;
             }
@@ -354,8 +641,13 @@ int dmxConsoleFunctions(pointer private, DMXFunctionType function)
                 XUngrabPointer(priv->display, CurrentTime);
                 return 0;
             }
+            XDefineCursor(priv->display, priv->window,
+                          priv->fine
+                          ? priv->cursorEmpty
+                          : priv->cursorGrabbed);
         }
         priv->grabbed = !priv->grabbed;
+        if (priv->fine) dmxConsoleMoveTo(priv, priv->curX, priv->curY);
         return 1;
     case DMX_FUNCTION_TERMINATE:
         return 1;

@@ -61,6 +61,13 @@ static int dmxCheckFunctionKeys(DMXInputInfo *dmxInput, XEvent *X)
                                          DMX_FUNCTION_GRAB);
         }
         return 1;
+    case XK_f:
+        if (X->xkey.type == KeyPress) {
+            if (dmxInput->gen && dmxInput->gen->functions)
+                dmxInput->gen->functions(dmxInput->gen->private,
+                                         DMX_FUNCTION_FINE);
+        }
+        return 1;
     case XK_q:
         if (X->xkey.type == KeyPress) {
             if (dmxInput->gen && dmxInput->gen->functions) {
@@ -149,6 +156,11 @@ void dmxEnqueueRawEvent(xEvent *xE)
                                  xE->u.keyButtonPointer.rootY,
                                  xE->u.keyButtonPointer.time);
         } else {
+#if DMX_EVENTS_DEBUG
+            dmxLog(dmxDebug, "Enqueueing move to %d %d\n",
+                   xE->u.keyButtonPointer.rootX,
+                   xE->u.keyButtonPointer.rootY);
+#endif
             miPointerAbsoluteCursor(xE->u.keyButtonPointer.rootX,
                                     xE->u.keyButtonPointer.rootY,
                                     xE->u.keyButtonPointer.time);
@@ -219,7 +231,7 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
         break;
         
     default:
-#if DMX_EVENTS_DEBUG
+#if 1 || DMX_EVENTS_DEBUG
         dmxLogInput(dmxInput, "Unhandled event (%d): %s\n",
                     X->type, dmxEventName(X->type));
 #endif

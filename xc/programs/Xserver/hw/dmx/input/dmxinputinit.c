@@ -484,7 +484,7 @@ void dmxInitInput(DMXInputInfo *dmxInput)
     if (dmxInput->gen && dmxInput->gen->enabled_device)
         AddEnabledDevice(dmxInput->gen->enabled_device(dmxInput
                                                        ->gen->private));
-    
+
     dmxLogInput(dmxInput, "Keyboard: %s; Pointer: %s\n",
                 pKeyboard->name, pPointer->name);
 }

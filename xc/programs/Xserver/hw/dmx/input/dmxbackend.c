@@ -218,6 +218,8 @@ void dmxBackendInitialize(pointer private)
     priv->initPointerY       = priv->height / 2;
     priv->eventMask          = 0;
     priv->myScreen           = dmxScreen->index;
+    priv->lastX              = priv->width / 2; /* FIXME? put cursor here? */
+    priv->lastY              = priv->height / 2;
     priv->screen             = priv->myScreen;
 
     /* Print out information about the XInput Extension. */
