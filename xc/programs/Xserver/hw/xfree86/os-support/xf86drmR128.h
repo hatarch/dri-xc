@@ -80,8 +80,8 @@ extern int drmR128Clear( int fd, unsigned int flags,
 			 int x, int y, int w, int h,
 			 unsigned int clear_color, unsigned int clear_depth,
 			 unsigned int color_mask, unsigned int depth_mask );
-extern int drmR128VertexBuffer( int fd, int *index, int used,
-				int send, int discard, int request );
+extern int drmR128FlushVertexBuffer( int fd, int index,
+				     int used, int discard );
 
 extern int drmR128SubmitPacket( int fd, void *buffer,
 				int *count, int flags );

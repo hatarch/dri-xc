@@ -146,10 +146,11 @@ void r128DDTriangleFuncsInit( void )
  * we have hardware stencil support.
  */
 #define ALL_FALLBACK	(DD_MULTIDRAW | DD_SELECT | DD_FEEDBACK | DD_STENCIL)
-#define POINT_FALLBACK	(ALL_FALLBACK | DD_POINT_SMOOTH)
+#define POINT_FALLBACK	(ALL_FALLBACK | DD_POINT_SMOOTH | DD_POINT_ATTEN)
 #define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
 #define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
 #define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK)
+#define ANY_RASTER_FLAGS (DD_FLATSHADE | DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET | DD_Z_NEVER)
 
 /* Setup the Point, Line, Triangle and Quad functions based on the
  * current rendering state.  Wherever possible, use the hardware to
@@ -166,10 +167,11 @@ void r128DDChooseRenderState( GLcontext *ctx )
       return;
    }
 
-   if ( flags & (DD_FLATSHADE | DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET) ) {
-      if ( flags & DD_FLATSHADE )               index |= R128_FLAT_BIT;
-      if ( flags & DD_TRI_LIGHT_TWOSIDE )       index |= R128_TWOSIDE_BIT;
-      if ( flags & DD_TRI_OFFSET )              index |= R128_OFFSET_BIT;
+   if ( flags & ANY_RASTER_FLAGS ) {
+      if ( flags & DD_FLATSHADE )		index |= R128_FLAT_BIT;
+      if ( flags & DD_TRI_LIGHT_TWOSIDE )	index |= R128_TWOSIDE_BIT;
+      if ( flags & DD_TRI_OFFSET )		index |= R128_OFFSET_BIT;
+      if ( flags & DD_Z_NEVER )			index |= R128_NODRAW_BIT;
    }
 
    r128ctx->PointsFunc = rast_tab[index].points;

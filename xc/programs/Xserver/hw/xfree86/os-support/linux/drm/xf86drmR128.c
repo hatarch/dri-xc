@@ -227,23 +227,17 @@ int drmR128Clear( int fd, unsigned int flags,
    }
 }
 
-int drmR128VertexBuffer( int fd, int *index, int used,
-			 int send, int discard, int request )
+int drmR128FlushVertexBuffer( int fd, int index, int used, int discard )
 {
    drm_r128_vertex_t v;
 
-   v.index = *index;
+   v.index = index;
    v.used = used;
-
-   v.send = send;
    v.discard = discard;
-   v.request = request;
 
    if ( ioctl( fd, DRM_IOCTL_R128_VERTEX, &v ) < 0 ) {
-      *index = -1;
       return -errno;
    } else {
-      *index = v.index;
       return 0;
    }
 }

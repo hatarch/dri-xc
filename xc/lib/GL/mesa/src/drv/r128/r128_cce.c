@@ -235,13 +235,26 @@ static void r128UploadClipRectsLocked( r128ContextPtr r128ctx,
 drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx )
 {
    int fd = r128ctx->r128Screen->driScreen->fd;
-   int ret = 0;
    int index = 0;
-   int to = 0;
+   int size = 0;
+   drmDMAReq dma;
    drmBufPtr buf = NULL;
+   int to = 0;
+   int ret;
+
+   dma.context = r128ctx->hHWContext;
+   dma.send_count = 0;
+   dma.send_list = NULL;
+   dma.send_sizes = NULL;
+   dma.flags = 0;
+   dma.request_count = 1;
+   dma.request_size = R128_BUFFER_SIZE;
+   dma.request_list = &index;
+   dma.request_sizes = &size;
+   dma.granted_count = 0;
 
    while ( !buf && ( to++ < r128ctx->CCEtimeout ) ) {
-      ret = drmR128VertexBuffer( fd, &index, 0, 0, 0, 1 );
+      ret = drmDMA( fd, &dma );
 
       if ( ret == 0 ) {
 	 buf = &r128ctx->r128Screen->buffers->list[index];
@@ -263,31 +276,15 @@ drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx )
    return buf;
 }
 
-static __inline void r128FireVerticesLocked( r128ContextPtr r128ctx,
-					     int discard )
-{
-   r128ScreenPtr r128scrn = r128ctx->r128Screen;
-   int fd = r128scrn->driScreen->fd;
-   int index = r128ctx->vert_buf->idx;
-   int used = r128ctx->vert_buf->used;
-
-   if ( R128_DEBUG & DEBUG_VERBOSE_MSG ) {
-      fprintf( stderr, "%s: nbox=%d nc=%d\n",
-	       __FUNCTION__, r128ctx->sarea->nbox,
-	       r128ctx->numClipRects );
-   }
-
-   drmR128VertexBuffer( fd, &index, used, 1, discard, 0 );
-
-   r128ctx->vert_buf = NULL;
-}
-
 void r128FlushVerticesLocked( r128ContextPtr r128ctx )
 {
    XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
    int nbox = r128ctx->numClipRects;
    drmBufPtr buffer = r128ctx->vert_buf;
+   int fd = r128ctx->driScreen->fd;
    int i;
+
+   r128ctx->vert_buf = NULL;
 
    if ( !buffer ) {
       return;
@@ -312,7 +309,7 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
 	 r128ctx->sarea->nbox = nbox;
       }
 
-      r128FireVerticesLocked( r128ctx, 1 );
+      drmR128FlushVertexBuffer( fd, buffer->idx, buffer->used, 1 );
    }
    else
    {
@@ -332,7 +329,8 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
 	    discard = 1;
 	 }
 
-	 r128FireVerticesLocked( r128ctx, discard );
+	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
+	 drmR128FlushVertexBuffer( fd, buffer->idx, buffer->used, discard );
       }
    }
 
