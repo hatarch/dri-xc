@@ -324,9 +324,9 @@ radeonCreateContext( Display *dpy, GLvisual *glVisual,
 
    ctx->Const.MinLineWidth = 1.0;
    ctx->Const.MinLineWidthAA = 1.0;
-   ctx->Const.MaxLineWidth = 1.0;
-   ctx->Const.MaxLineWidthAA = 1.0;
-   ctx->Const.LineWidthGranularity = 1.0;
+   ctx->Const.MaxLineWidth = 10.0;
+   ctx->Const.MaxLineWidthAA = 10.0;
+   ctx->Const.LineWidthGranularity = 0.0625;
 
    if (getenv("LIBGL_PERFORMANCE_BOXES"))
       rmesa->boxes = 1;

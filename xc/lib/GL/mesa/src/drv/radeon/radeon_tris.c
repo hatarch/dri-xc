@@ -152,7 +152,7 @@ static __inline void radeon_draw_point( radeonContextPtr rmesa,
 					radeonVertexPtr v0 )
 {
    int vertsize = rmesa->vertex_size;
-   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, vertsize * 4, 
+   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, vertsize * 4,
 					     __FUNCTION__);
    int j;
 
@@ -251,12 +251,12 @@ static struct {
 #define VERT_SET_RGBA( v, c )    v->ui[coloroffset] = *(GLuint *)c
 #define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
 #define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[coloroffset]
-#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]   
+#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]
 
 #define VERT_SET_SPEC( v, c )    COPY_3V( v->ub4[5], c )
 #define VERT_COPY_SPEC( v0, v1 ) if (specoffset) v0->ui[specoffset] = v1->ui[specoffset];
 #define VERT_SAVE_SPEC( idx )    spec[idx] = v[idx]->ui[5]
-#define VERT_RESTORE_SPEC( idx ) v[idx]->ui[5] = spec[idx]   
+#define VERT_RESTORE_SPEC( idx ) v[idx]->ui[5] = spec[idx]
 
 #define LOCAL_VARS(n)						\
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);		\
@@ -378,12 +378,12 @@ static void init_rast_tab( void )
 
 /* This code is hit only when a mix of accelerated and unaccelerated
  * primitives are being drawn, and only for the unaccelerated
- * primitives.  
+ * primitives.
  */
-static void 
-radeon_fallback_tri( radeonContextPtr rmesa, 
-		     radeonVertex *v0, 
-		     radeonVertex *v1, 
+static void
+radeon_fallback_tri( radeonContextPtr rmesa,
+		     radeonVertex *v0,
+		     radeonVertex *v1,
 		     radeonVertex *v2 )
 {
    GLcontext *ctx = rmesa->glCtx;
@@ -395,7 +395,7 @@ radeon_fallback_tri( radeonContextPtr rmesa,
 }
 
 
-static void 
+static void
 radeon_fallback_line( radeonContextPtr rmesa,
 		    radeonVertex *v0,
 		    radeonVertex *v1 )
@@ -408,8 +408,8 @@ radeon_fallback_line( radeonContextPtr rmesa,
 }
 
 
-static void 
-radeon_fallback_point( radeonContextPtr rmesa, 
+static void
+radeon_fallback_point( radeonContextPtr rmesa,
 		     radeonVertex *v0 )
 {
    GLcontext *ctx = rmesa->glCtx;
@@ -446,8 +446,8 @@ radeon_fallback_point( radeonContextPtr rmesa,
     const char *radeonverts = (char *)rmesa->verts;		\
     const GLuint * const elt = TNL_CONTEXT(ctx)->vb.Elts;	\
     (void) elt;
-#define RESET_STIPPLE 
-#define RESET_OCCLUSION 
+#define RESET_STIPPLE
+#define RESET_OCCLUSION
 #define PRESERVE_VB_DEFS
 #define ELT(x) (x)
 #define TAG(x) radeon_##x##_verts
@@ -463,7 +463,7 @@ radeon_fallback_point( radeonContextPtr rmesa,
 /*                    Render clipped primitives                       */
 /**********************************************************************/
 
-static void radeonRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
+static void radeonRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 				     GLuint n )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
@@ -472,7 +472,7 @@ static void radeonRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
 
-   /* Render the new vertices as an unclipped polygon. 
+   /* Render the new vertices as an unclipped polygon.
     */
    {
       GLuint *tmp = VB->Elts;
@@ -490,14 +490,14 @@ static void radeonRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
    tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
-static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
+static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 					 GLuint n )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
    GLuint vertsize = rmesa->vertex_size;
    GLuint *vb = radeonAllocDmaLow( rmesa, (n-2) * 3 * 4 * vertsize, __FUNCTION__);
-   GLubyte *radeonverts = (GLubyte *)rmesa->verts;			
-   const GLuint shift = rmesa->vertex_stride_shift;       	
+   GLubyte *radeonverts = (GLubyte *)rmesa->verts;
+   const GLuint shift = rmesa->vertex_stride_shift;
    const GLuint *start = (const GLuint *)VERT(elts[0]);
    int i,j;
 
@@ -518,16 +518,14 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 /**********************************************************************/
 
 #define _RADEON_NEW_RENDER_STATE (_DD_NEW_LINE_STIPPLE |	\
-			          _DD_NEW_LINE_SMOOTH |		\
-			          _DD_NEW_POINT_SMOOTH |	\
 			          _DD_NEW_TRI_SMOOTH |		\
 			          _DD_NEW_TRI_UNFILLED |	\
 			          _DD_NEW_TRI_LIGHT_TWOSIDE |	\
 			          _DD_NEW_TRI_OFFSET)		\
 
 
-#define POINT_FALLBACK (DD_POINT_SMOOTH)
-#define LINE_FALLBACK (DD_LINE_STIPPLE|DD_LINE_SMOOTH)
+#define POINT_FALLBACK (0)
+#define LINE_FALLBACK (DD_LINE_STIPPLE)
 #define TRI_FALLBACK (DD_TRI_SMOOTH)
 #define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)
 #define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_TRI_UNFILLED)
@@ -539,7 +537,7 @@ static void radeonChooseRenderState(GLcontext *ctx)
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
-    
+
    if (flags & (ANY_RASTER_FLAGS|ANY_FALLBACK_FLAGS)) {
       rmesa->draw_point = radeon_draw_point;
       rmesa->draw_line = radeon_draw_line;
@@ -598,7 +596,7 @@ static void radeonPipelineStart( GLcontext *ctx )
       if (rmesa->NewGLState & _RADEON_NEW_RENDER_STATE)
 	 radeonChooseRenderState( ctx );
 
-      if (rmesa->NewGLState & _NEW_TEXTURE) 
+      if (rmesa->NewGLState & _NEW_TEXTURE)
 	 radeonUpdateTextureState( ctx ); /* do last -- fallbacks */
 
       rmesa->NewGLState = 0;
@@ -625,7 +623,7 @@ static void radeonRenderPrimitive( GLcontext *ctx, GLenum prim )
    GLuint hw = hw_prim[prim];
    rmesa->render_primitive = prim;
    if (prim >= GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
-      return;   
+      return;
    radeonRasterPrimitive( ctx, hw );
 }
 
@@ -635,7 +633,7 @@ static void radeonRenderStart( GLcontext *ctx )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
 
    /* Check for projective texturing.  Make sure all texcoord
-    * pointers point to something.  (fix in mesa?)  
+    * pointers point to something.  (fix in mesa?)
     */
    radeonCheckTexSizes( ctx );
 
@@ -697,7 +695,7 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderStart = radeonRenderStart;
 	 tnl->Driver.RenderPrimitive = radeonRenderPrimitive;
 	 tnl->Driver.RenderFinish = radeonRenderFinish;
-	 tnl->Driver.BuildProjectedVertices = radeonBuildVertices; 
+	 tnl->Driver.BuildProjectedVertices = radeonBuildVertices;
 	 radeonChooseVertexState( ctx );
 	 radeonChooseRenderState( ctx );
       }
@@ -722,7 +720,7 @@ void radeonInitTriFuncs( GLcontext *ctx )
 
    tnl->Driver.PipelineStart = radeonPipelineStart;
    tnl->Driver.RenderStart = radeonRenderStart;
-   tnl->Driver.RenderFinish = radeonRenderFinish; 
+   tnl->Driver.RenderFinish = radeonRenderFinish;
    tnl->Driver.RenderPrimitive = radeonRenderPrimitive;
    tnl->Driver.ResetLineStipple = radeonResetLineStipple;
    tnl->Driver.RenderInterp = _swsetup_RenderInterp;

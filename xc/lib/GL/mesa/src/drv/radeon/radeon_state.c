@@ -372,7 +372,7 @@ static void radeonFrontFace( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_SETUP);
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
    rmesa->state.setup.se_cntl &= ~RADEON_FFACE_CULL_DIR_MASK;
 
    switch ( mode ) {
@@ -383,7 +383,6 @@ static void radeonFrontFace( GLcontext *ctx, GLenum mode )
       rmesa->state.setup.se_cntl |= RADEON_FFACE_CULL_CCW;
       break;
    }
-
 }
 
 
@@ -393,6 +392,18 @@ static void radeonFrontFace( GLcontext *ctx, GLenum mode )
  */
 static void radeonLineWidth( GLcontext *ctx, GLfloat widthf )
 {
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE | RADEON_UPLOAD_SETUP );
+
+   /* Line width is stored in U6.4 format.
+    */
+   rmesa->state.line.se_line_width = (GLuint)(widthf * 16.0);
+   if ( widthf > 1.0 ) {
+      rmesa->state.setup.se_cntl |=  RADEON_WIDELINE_ENABLE;
+   } else {
+      rmesa->state.setup.se_cntl &= ~RADEON_WIDELINE_ENABLE;
+   }
 }
 
 static void radeonLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
@@ -809,6 +820,13 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_LIGHTING:
       radeonUpdateSpecular(ctx);
+      break;
+
+   case GL_LINE_SMOOTH:
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+      rmesa->state.context.pp_cntl &= ~RADEON_ANTI_ALIAS_MASK;
+      if ( state )
+	 rmesa->state.context.pp_cntl |= RADEON_ANTI_ALIAS_LINE;
       break;
 
    case GL_LINE_STIPPLE:
