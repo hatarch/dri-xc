@@ -50,46 +50,22 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 extern drmBufPtr r128GetBufferLocked( r128ContextPtr rmesa );
 extern void r128FlushVerticesLocked( r128ContextPtr rmesa );
 
-extern void r128GetEltBufLocked( r128ContextPtr rmesa );
-extern void r128FlushEltsLocked( r128ContextPtr rmesa );
-extern void r128FireEltsLocked( r128ContextPtr rmesa,
-				GLuint start, GLuint end,
-				GLuint discard );
-extern void r128ReleaseBufLocked( r128ContextPtr rmesa, drmBufPtr buffer );
-
-/* Make this available as both a regular and an inline function.
- */
-extern CARD32 *r128AllocVertices( r128ContextPtr rmesa, int count );
-
-static __inline CARD32 *r128AllocVerticesInline( r128ContextPtr rmesa,
-						 int count )
+static __inline void *r128AllocDmaLow( r128ContextPtr rmesa, int bytes )
 {
-   int bytes = count * rmesa->vertsize * sizeof(CARD32);
    CARD32 *head;
 
    if ( !rmesa->vert_buf ) {
       LOCK_HARDWARE( rmesa );
-
-      if ( rmesa->first_elt != rmesa->next_elt ) {
-	 r128FlushEltsLocked( rmesa );
-      }
-
       rmesa->vert_buf = r128GetBufferLocked( rmesa );
-
       UNLOCK_HARDWARE( rmesa );
    } else if ( rmesa->vert_buf->used + bytes > rmesa->vert_buf->total ) {
       LOCK_HARDWARE( rmesa );
-
       r128FlushVerticesLocked( rmesa );
       rmesa->vert_buf = r128GetBufferLocked( rmesa );
-
       UNLOCK_HARDWARE( rmesa );
    }
 
-   head = (CARD32 *)((char *)rmesa->vert_buf->address +
-		     rmesa->vert_buf->used);
-
-   rmesa->num_verts += count;
+   head = (CARD32 *)((char *)rmesa->vert_buf->address + rmesa->vert_buf->used);
    rmesa->vert_buf->used += bytes;
    return head;
 }
@@ -130,8 +106,6 @@ do {									\
       fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
    if ( rmesa->vert_buf ) {						\
       r128FlushVertices( rmesa );					\
-   } else if ( rmesa->next_elt != rmesa->first_elt ) {			\
-      r128FlushElts( rmesa );						\
    }									\
 } while (0)
 

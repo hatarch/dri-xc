@@ -42,8 +42,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_tex.h"
 
 #include "mmath.h"
-#include "pb.h"
 #include "enums.h"
+
+#include "swrast/swrast.h"
+#include "array_cache/acache.h"
+#include "tnl/tnl.h"
+#include "swrast_setup/swrast_setup.h"
+
+#include "tnl/t_pipeline.h"
 
 
 /* =============================================================
@@ -169,7 +175,7 @@ static void r128UpdateAlphaMode( GLcontext *ctx )
    }
 }
 
-static void r128DDAlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref )
+static void r128DDAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
@@ -186,7 +192,7 @@ static void r128DDBlendEquation( GLcontext *ctx, GLenum mode )
    /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
     * manner.  
     */
-   FALLBACK( I810_CONTEXT(ctx), I810_FALLBACK_LOGICOP,
+   FALLBACK( R128_CONTEXT(ctx), R128_FALLBACK_LOGICOP,
 	     (ctx->Color.ColorLogicOpEnabled && 
 	      ctx->Color.LogicOp != GL_COPY));
 
@@ -318,13 +324,16 @@ static void r128UpdateFogAttrib( GLcontext *ctx )
    GLubyte c[4];
    CARD32 col;
 
-   if ( ctx->FogMode == FOG_FRAGMENT ) {
+   if ( ctx->Fog.Enabled ) {
       t |=  R128_FOG_ENABLE;
    } else {
       t &= ~R128_FOG_ENABLE;
    }
 
-   FLOAT_RGB_TO_UBYTE_RGB( c, ctx->Fog.Color );
+   c[0] = FLOAT_TO_UBYTE( ctx->Fog.Color[0] );
+   c[1] = FLOAT_TO_UBYTE( ctx->Fog.Color[1] );
+   c[2] = FLOAT_TO_UBYTE( ctx->Fog.Color[2] );
+
    col = r128PackColor( 4, c[0], c[1], c[2], 0 );
 
    if ( rmesa->setup.fog_color_c != col ) {
@@ -420,7 +429,7 @@ static void r128UpdateCull( GLcontext *ctx )
 
    f |= R128_BACKFACE_SOLID | R128_FRONTFACE_SOLID;
 
-   if ( ctx->Polygon.CullFlag && ctx->PB->primitive == GL_POLYGON ) {
+   if ( ctx->Polygon.CullFlag ) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
 	 f &= ~R128_FRONTFACE_SOLID;
@@ -478,16 +487,14 @@ static void r128UpdateMasks( GLcontext *ctx )
    }
 }
 
-static GLboolean r128DDColorMask( GLcontext *ctx,
-				  GLboolean r, GLboolean g,
-				  GLboolean b, GLboolean a )
+static void r128DDColorMask( GLcontext *ctx,
+			     GLboolean r, GLboolean g,
+			     GLboolean b, GLboolean a )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
    FLUSH_BATCH( rmesa );
    rmesa->new_state |= R128_NEW_MASKS;
-
-   return GL_TRUE;
 }
 
 
@@ -575,7 +582,7 @@ static void r128CalcViewport( GLcontext *ctx )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    const GLfloat *v = ctx->Viewport._WindowMap.m;
-   GLfloat *m = rmesa->ViewportMatrix.m;
+   GLfloat *m = rmesa->hw_viewport;
 
    /* See also r128_translate_vertex.  
     */
@@ -606,21 +613,13 @@ static void r128DepthRange( GLcontext *ctx,
  */
 
 static void r128DDClearColor( GLcontext *ctx,
-			      GLubyte r, GLubyte g, GLubyte b, GLubyte a )
+			      const GLchan color[4] )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
    rmesa->ClearColor = r128PackColor( rmesa->r128Screen->cpp,
-				      r, g, b, a );
-}
-
-static void r128DDColor( GLcontext *ctx,
-			 GLubyte r, GLubyte g, GLubyte b, GLubyte a )
-{
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
-
-   rmesa->Color = r128PackColor( rmesa->r128Screen->cpp,
-				 r, g, b, a );
+				      color[0], color[1], 
+				      color[2], color[3] );
 }
 
 static void r128DDLogicOpCode( GLcontext *ctx, GLenum opcode )
@@ -630,7 +629,7 @@ static void r128DDLogicOpCode( GLcontext *ctx, GLenum opcode )
 
       FLUSH_BATCH( rmesa );
 
-      FALLBACK( rmesa, R128_FALLBACK_LOGICOP, opcode != GL_COPY )l
+      FALLBACK( rmesa, R128_FALLBACK_LOGICOP, opcode != GL_COPY );
    }
 }
 
@@ -703,14 +702,6 @@ static void r128DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    GLuint *stipple = (GLuint *)mask;
 
    FLUSH_BATCH( rmesa );
-
-   rmesa->setup.dp_gui_master_cntl_c &= ~R128_GMC_BRUSH_NONE;
-
-   if ( ctx->Polygon.StippleFlag && ctx->PB->primitive == GL_POLYGON ) {
-      rmesa->setup.dp_gui_master_cntl_c |= R128_GMC_BRUSH_32x32_MONO_FG_LA;
-   } else {
-      rmesa->setup.dp_gui_master_cntl_c |= R128_GMC_BRUSH_SOLID_COLOR;
-   }
 
    LOCK_HARDWARE( rmesa );
 
@@ -797,8 +788,7 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_POLYGON_STIPPLE:
-      if ( (ctx->Driver.TriangleCaps & DD_TRI_STIPPLE) &&
-	   ctx->PB->primitive == GL_POLYGON )
+      if ( rmesa->raster_primitive == GL_TRIANGLES )
       {
 	 FLUSH_BATCH( rmesa );
 	 rmesa->setup.dp_gui_master_cntl_c &= ~R128_GMC_BRUSH_NONE;
@@ -905,8 +895,8 @@ void r128EmitHwStateLocked( r128ContextPtr rmesa )
       tex->tex_border_color	= t1->setup.tex_border_color;
    }
 
-   sarea->vertsize = rmesa->vertsize;
-   sarea->vertex_format = rmesa->vertex_format;
+   sarea->vertsize = rmesa->vertex_size;
+   sarea->vc_format = rmesa->vertex_format;
 
    /* Turn off the texture cache flushing */
    rmesa->setup.tex_cntl_c &= ~R128_TEX_CACHE_FLUSH;
@@ -975,7 +965,7 @@ void r128DDUpdateHWState( GLcontext *ctx )
 }
 
 
-static void r128InvalidateState( GLcontext *ctx, GLuint new_state )
+static void r128DDInvalidateState( GLcontext *ctx, GLuint new_state )
 {
    _swrast_InvalidateState( ctx, new_state );
    _swsetup_InvalidateState( ctx, new_state );
@@ -1006,7 +996,7 @@ void r128DDInitState( r128ContextPtr rmesa )
 
    rmesa->ClearColor = 0x00000000;
 
-   switch ( rmesa->glCtx->Visual->DepthBits ) {
+   switch ( rmesa->glCtx->Visual.depthBits ) {
    case 16:
       rmesa->ClearDepth = 0x0000ffff;
       depth_bpp = R128_Z_PIX_WIDTH_16;
@@ -1019,14 +1009,13 @@ void r128DDInitState( r128ContextPtr rmesa )
       break;
    default:
       fprintf( stderr, "Error: Unsupported depth %d... exiting\n",
-	       rmesa->glCtx->Visual->DepthBits );
+	       rmesa->glCtx->Visual.depthBits );
       exit( -1 );
    }
 
-   rmesa->RenderIndex	= R128_FALLBACK_BIT;
    rmesa->Fallback = 0;
 
-   if ( rmesa->glCtx->Visual->DBflag ) {
+   if ( rmesa->glCtx->Visual.doubleBufferMode ) {
       rmesa->DrawBuffer = GL_BACK_LEFT;
       rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->backOffset;
       rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->backPitch;
@@ -1151,12 +1140,6 @@ void r128DDInitStateFuncs( GLcontext *ctx )
 
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= r128DDColorMask;
-   ctx->Driver.LogicOp			= NULL;
-   ctx->Driver.Dither			= NULL;
-
-   ctx->Driver.NearFar			= NULL;
-
-
    ctx->Driver.AlphaFunc		= r128DDAlphaFunc;
    ctx->Driver.BlendEquation		= r128DDBlendEquation;
    ctx->Driver.BlendFunc		= r128DDBlendFunc;

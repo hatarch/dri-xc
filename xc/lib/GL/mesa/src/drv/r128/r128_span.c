@@ -38,8 +38,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_ioctl.h"
 #include "r128_state.h"
 #include "r128_span.h"
+#include "r128_tex.h"
 
-#include "pb.h"
+#include "swrast/s_pb.h"	/* for PB_SIZE */
 
 #define DBG 0
 
@@ -124,6 +125,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 16 bit, RGB565 color spanline and pixel functions
  */
+#undef INIT_MONO_PIXEL
 #define INIT_MONO_PIXEL(p, color) \
   p = R128PACKCOLOR565( color[0], color[1], color[2] )
 
@@ -155,6 +157,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 32 bit, ARGB8888 color spanline and pixel functions
  */
+#undef INIT_MONO_PIXEL
 #define INIT_MONO_PIXEL(p, color) \
   p = R128PACKCOLOR8888( color[0], color[1], color[2], color[3] )
 
@@ -181,6 +184,7 @@ do {									\
 
 
 /* 24 bit, RGB888 color spanline and pixel functions */
+#undef INIT_MONO_PIXEL
 #define INIT_MONO_PIXEL(p, color) \
   p = R128PACKCOLOR888( color[0], color[1], color[2] )
 
@@ -401,7 +405,7 @@ void r128DDInitSpanFuncs( GLcontext *ctx )
       break;
    }
 
-   switch ( rmesa->glCtx->Visual->DepthBits ) {
+   switch ( rmesa->glCtx->Visual.depthBits ) {
    case 16:
       ctx->Driver.ReadDepthSpan		= r128ReadDepthSpan_16;
       ctx->Driver.WriteDepthSpan	= r128WriteDepthSpan_16;

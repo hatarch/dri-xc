@@ -37,11 +37,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_state.h"
 #include "r128_ioctl.h"
 #include "r128_vb.h"
+#include "r128_tris.h"
 #include "r128_tex.h"
 
 #include "mmath.h"
 #include "simple_list.h"
 #include "enums.h"
+#include "texstore.h"
 #include "mem.h"
 
 #define TEX_0	1
@@ -1028,20 +1030,14 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	       __FUNCTION__, ctx, unit );
    }
 
-   enabled = (ctx->Texture.ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
+   enabled = ctx->Texture.Unit[source]._ReallyEnabled;
    if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D )
       return;
 
    /* Only update the hardware texture state if the texture is current,
     * complete and enabled.
     */
-   tObj = ctx->Texture.Unit[source].Current;
-   if ( !tObj || !tObj->Complete )
-      return;
-
-   if ( ( tObj != ctx->Texture.Unit[source].CurrentD[2] ) &&
-	( tObj != ctx->Texture.Unit[source].CurrentD[1] ) )
-      return;
+   tObj = ctx->Texture.Unit[source]._Current;
 
    if ( unit == 0 ) {
       combine = INPUT_INTERP;
@@ -1152,7 +1148,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	    default:
 	       combine |= (COLOR_COMB_MODULATE |	/* C = fallback      */
 			   ALPHA_COMB_MODULATE);	/* A = fallback      */
-	       rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+	       FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
 	       break;
 	    }
 	    break;
@@ -1190,7 +1186,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_MODULATE);		/* A = fallback      */
-	    rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+	    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
 	    break;
 	 }
 	 break;
@@ -1213,7 +1209,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_COPY_INPUT);		/* A = fallback      */
-	    rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+	    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
 	    break;
 	 }
 	 break;
@@ -1241,7 +1237,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_MODULATE);		/* A = fallback      */
-	    rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+	    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
 	    break;
 	 }
 	 switch ( rmesa->env_color & 0xff000000 ) {
@@ -1258,7 +1254,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_MODULATE);		/* A = fallback      */
-	    rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+	    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
 	    break;
 	 }
 	 break;
@@ -1311,30 +1307,20 @@ static void r128UpdateTextureObject( GLcontext *ctx, int unit )
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %d ) really=0x%x\n",
-	       __FUNCTION__, ctx, unit, ctx->Texture.ReallyEnabled );
+	       __FUNCTION__, ctx, unit, ctx->Texture._ReallyEnabled );
    }
 
-   enabled = (ctx->Texture.ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
+   enabled = ctx->Texture.Unit[source]._ReallyEnabled;
    if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D ) {
       if ( enabled )
-	 rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+	 FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
       return;
    }
 
    /* Only update the hardware texture state if the texture is current,
     * complete and enabled.
     */
-   tObj = ctx->Texture.Unit[source].Current;
-   if ( !tObj || !tObj->Complete ) {
-      rmesa->Fallback |= R128_FALLBACK_TEXTURE;
-      return;
-   }
-
-   if ( ( tObj != ctx->Texture.Unit[source].CurrentD[2] ) &&
-	( tObj != ctx->Texture.Unit[source].CurrentD[1] ) ) {
-      rmesa->Fallback |= R128_FALLBACK_TEXTURE;
-      return;
-   }
+   tObj = ctx->Texture.Unit[source]._Current;
 
    if ( !tObj->DriverData ) {
       /* If this is the first time the texture has been used, then create
@@ -1346,7 +1332,7 @@ static void r128UpdateTextureObject( GLcontext *ctx, int unit )
 	 /* Can't create a texture object... */
 	 fprintf( stderr, "%s: texture object creation failed!\n",
 		  __FUNCTION__ );
-	 rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+	 FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
 	 return;
       }
    }
@@ -1389,12 +1375,11 @@ void r128UpdateTextureState( GLcontext *ctx )
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p ) en=0x%x\n",
-	       __FUNCTION__, ctx, ctx->Texture.ReallyEnabled );
+	       __FUNCTION__, ctx, ctx->Texture._ReallyEnabled );
    }
 
    /* Clear any texturing fallbacks */
-   FALLBACK( rmesa, R128_FALLBACK_TEXTURE,
-	     (ctx->Enabled & (TEXTURE0_3D|TEXTURE1_3D)) );
+   FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_FALSE );
 
    /* Unbind any currently bound textures */
    if ( rmesa->CurrentTexObj[0] ) rmesa->CurrentTexObj[0]->bound = 0;
@@ -1465,7 +1450,10 @@ static void r128DDTexEnv( GLcontext *ctx, GLenum target,
 
    case GL_TEXTURE_ENV_COLOR:
       texUnit = &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
-      FLOAT_RGBA_TO_UBYTE_RGBA( c, texUnit->EnvColor );
+      CLAMPED_FLOAT_TO_UBYTE( c[0], texUnit->EnvColor[0] );
+      CLAMPED_FLOAT_TO_UBYTE( c[1], texUnit->EnvColor[1] );
+      CLAMPED_FLOAT_TO_UBYTE( c[2], texUnit->EnvColor[2] );
+      CLAMPED_FLOAT_TO_UBYTE( c[3], texUnit->EnvColor[3] );
       rmesa->env_color = r128PackColor( 4, c[0], c[1], c[2], c[3] );
       if ( rmesa->setup.constant_color_c != rmesa->env_color ) {
 	 FLUSH_BATCH( rmesa );
@@ -1531,80 +1519,81 @@ static void r128DDTexEnv( GLcontext *ctx, GLenum target,
    }
 }
 
-static void r128DDTexImage( GLcontext *ctx, GLenum target,
-			    struct gl_texture_object *tObj, GLint level,
+
+static void r128TexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			    GLint internalFormat,
-			    const struct gl_texture_image *image )
+			    GLint width, GLint border,
+			    GLenum format, GLenum type, const GLvoid *pixels,
+			    const struct gl_pixelstore_attrib *packing,
+			    struct gl_texture_object *texObj,
+			    struct gl_texture_image *texImage )
 {
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   r128TexObjPtr t;
-
-   if ( R128_DEBUG & DEBUG_VERBOSE_API )
-      fprintf( stderr, "%s( %p, level %d )\n", __FUNCTION__, tObj, level );
-
-   if ( ( target != GL_TEXTURE_2D ) &&
-	( target != GL_TEXTURE_1D ) )
-      return;
-
-   if ( level >= R128_MAX_TEXTURE_LEVELS )
-      return;
-
-   t = (r128TexObjPtr)tObj->DriverData;
-   if ( t ) {
-      if ( t->bound ) FLUSH_BATCH( rmesa );
-
-      /* Destroy the old texture, and upload a new one.  The actual
-       * uploading of the texture image occurs in the UploadSubImage
-       * function.
-       */
-      r128DestroyTexObj( rmesa, t );
-      rmesa->new_state |= R128_NEW_TEXTURE;
+   r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
+   if (t) {
+      r128SwapOutTexObj( R128_CONTEXT(ctx), t );
    }
+   _mesa_store_teximage1d( ctx, target, level, internalFormat,
+			   width, border, format, type,
+			   pixels, packing, texObj, texImage );
 }
 
-static void r128DDTexSubImage( GLcontext *ctx, GLenum target,
-			       struct gl_texture_object *tObj, GLint level,
+static void r128TexSubImage1D( GLcontext *ctx, 
+			       GLenum target,
+			       GLint level,	
+			       GLint xoffset,
+			       GLsizei width,
+			       GLenum format, GLenum type,
+			       const GLvoid *pixels,
+			       const struct gl_pixelstore_attrib *packing,
+			       struct gl_texture_object *texObj,
+			       struct gl_texture_image *texImage )
+{
+   r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
+   if (t) {
+      r128SwapOutTexObj( R128_CONTEXT(ctx), t );
+   }
+   _mesa_store_texsubimage1d(ctx, target, level, xoffset, width, 
+			     format, type, pixels, packing, texObj,
+			     texImage);
+
+}
+
+static void r128TexImage2D( GLcontext *ctx, GLenum target, GLint level,
+			    GLint internalFormat,
+			    GLint width, GLint height, GLint border,
+			    GLenum format, GLenum type, const GLvoid *pixels,
+			    const struct gl_pixelstore_attrib *packing,
+			    struct gl_texture_object *texObj,
+			    struct gl_texture_image *texImage )
+{
+   r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
+   if (t) {
+      r128SwapOutTexObj( R128_CONTEXT(ctx), t );
+   }
+   _mesa_store_teximage2d( ctx, target, level, internalFormat,
+			   width, height, border, format, type,
+			   pixels, packing, texObj, texImage );
+}
+
+static void r128TexSubImage2D( GLcontext *ctx, 
+			       GLenum target,
+			       GLint level,	
 			       GLint xoffset, GLint yoffset,
 			       GLsizei width, GLsizei height,
-			       GLint internalFormat,
-			       const struct gl_texture_image *image )
+			       GLenum format, GLenum type,
+			       const GLvoid *pixels,
+			       const struct gl_pixelstore_attrib *packing,
+			       struct gl_texture_object *texObj,
+			       struct gl_texture_image *texImage )
 {
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   r128TexObjPtr t;
-
-   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p, level %d ) size: %d,%d of %d,%d\n",
-	       __FUNCTION__, tObj, level, width, height,
-	       image->Width, image->Height );
+   r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
+   if (t) {
+      r128SwapOutTexObj( R128_CONTEXT(ctx), t );
    }
+   _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width, 
+			     height, format, type, pixels, packing, texObj,
+			     texImage);
 
-   if ( ( target != GL_TEXTURE_2D ) &&
-	( target != GL_TEXTURE_1D ) )
-      return;
-
-   if ( level >= R128_MAX_TEXTURE_LEVELS )
-      return;
-
-   t = (r128TexObjPtr)tObj->DriverData;
-   if ( t ) {
-      if ( t->bound ) FLUSH_BATCH( rmesa );
-
-#if 0
-      /* FIXME: Only upload textures if we already have space in the heap.
-       */
-      LOCK_HARDWARE( rmesa );
-      r128UploadSubImage( rmesa, t, level,
-			  xoffset, yoffset, width, height );
-      UNLOCK_HARDWARE( rmesa );
-
-      /* Update the context state */
-      rmesa->setup.tex_cntl_c |= R128_TEX_CACHE_FLUSH;
-#else
-      r128DestroyTexObj( rmesa, t );
-#endif
-
-      rmesa->new_state |= R128_NEW_TEXTURE;
-   }
 }
 
 static void r128DDTexParameter( GLcontext *ctx, GLenum target,
@@ -1709,8 +1698,18 @@ static GLboolean r128DDIsTextureResident( GLcontext *ctx,
 void r128DDInitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv			= r128DDTexEnv;
-   ctx->Driver.TexImage			= r128DDTexImage;
-   ctx->Driver.TexSubImage		= r128DDTexSubImage;
+   ctx->Driver.TexImage1D		= r128TexImage1D;
+   ctx->Driver.TexSubImage1D		= r128TexSubImage1D;
+   ctx->Driver.TexImage2D		= r128TexImage2D;
+   ctx->Driver.TexSubImage2D		= r128TexSubImage2D;
+   ctx->Driver.TexImage3D               = _mesa_store_teximage3d;
+   ctx->Driver.TexSubImage3D            = _mesa_store_texsubimage3d;
+   ctx->Driver.CopyTexImage1D           = _mesa_copy_teximage1d;
+   ctx->Driver.CopyTexImage2D           = _mesa_copy_teximage2d;
+   ctx->Driver.CopyTexSubImage1D        = _mesa_copy_texsubimage1d;
+   ctx->Driver.CopyTexSubImage2D        = _mesa_copy_texsubimage2d;
+   ctx->Driver.CopyTexSubImage3D        = _mesa_copy_texsubimage3d;
+   ctx->Driver.TestProxyTexImage        = _mesa_test_proxy_teximage;
    ctx->Driver.TexParameter		= r128DDTexParameter;
    ctx->Driver.BindTexture		= r128DDBindTexture;
    ctx->Driver.DeleteTexture		= r128DDDeleteTexture;

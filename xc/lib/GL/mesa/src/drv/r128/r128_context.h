@@ -40,6 +40,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <X11/Xlibint.h>
 
+#include "dri_mesa.h"
 #include "dri_tmm.h"
 
 #include "xf86drm.h"
@@ -100,17 +101,17 @@ typedef struct r128_context *r128ContextPtr;
 #define SUBPIXEL_Y		( 0.375F)
 
 
-typedef void (*radeon_tri_func)( radeonContextPtr, 
-				 radeonVertex *,
-				 radeonVertex *,
-				 radeonVertex * );
+typedef void (*r128_tri_func)( r128ContextPtr, 
+				 r128Vertex *,
+				 r128Vertex *,
+				 r128Vertex * );
 
-typedef void (*radeon_line_func)( radeonContextPtr, 
-				  radeonVertex *,
-				  radeonVertex * );
+typedef void (*r128_line_func)( r128ContextPtr, 
+				  r128Vertex *,
+				  r128Vertex * );
 
-typedef void (*radeon_point_func)( radeonContextPtr,
-				   radeonVertex * );
+typedef void (*r128_point_func)( r128ContextPtr,
+				   r128Vertex * );
 
 
 struct r128_context {
@@ -122,6 +123,13 @@ struct r128_context {
    GLuint dirty;			/* Hardware state to be updated */
    r128_context_regs_t setup;
 
+   GLuint NewGLState;
+   GLuint Fallback;
+   GLuint SetupIndex;
+   GLuint SetupNewInputs;
+   GLuint RenderIndex;
+   GLfloat hw_viewport[16];
+   GLfloat depth_scale;
    GLuint vertex_size;
    GLuint vertex_stride_shift;
    GLuint vertex_format;
@@ -151,15 +159,16 @@ struct r128_context {
  
    /* Fallback rasterization functions 
     */
-   radeon_point_func draw_point;
-   radeon_line_func draw_line;
-   radeon_tri_func draw_tri;
+   r128_point_func draw_point;
+   r128_line_func draw_line;
+   r128_tri_func draw_tri;
 
    /* Vertex buffers
     */
    drmBufPtr vert_buf;
 
    GLuint hw_primitive;
+   GLenum raster_primitive;
    GLenum render_primitive;
 
    /* Page flipping
@@ -219,9 +228,6 @@ extern GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
 				    __DRIcontextPrivate *driContextPriv,
                                     void *sharedContextPrivate );
 extern void r128DestroyContext( r128ContextPtr rmesa );
-extern r128ContextPtr r128MakeCurrent( r128ContextPtr oldCtx,
-				       r128ContextPtr newCtx,
-				       __DRIdrawablePrivate *dPriv );
 
 
 /* ================================================================

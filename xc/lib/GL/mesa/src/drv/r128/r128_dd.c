@@ -37,7 +37,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_ioctl.h"
 #include "r128_state.h"
 #include "r128_vb.h"
-#include "r128_pipeline.h"
 #include "r128_dd.h"
 
 #include "extensions.h"
@@ -100,6 +99,7 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 
       /* Append any CPU-specific information.
        */
+#if 0
 #ifdef USE_X86_ASM
       if ( gl_x86_cpu_features ) {
 	 strncat( buffer, " x86", 4 );
@@ -114,6 +114,7 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
       if ( cpu_has_xmm ) {
 	 strncat( buffer, "/SSE", 4 );
       }
+#endif
 #endif
       return buffer;
 
@@ -179,14 +180,5 @@ void r128DDInitDriverFuncs( GLcontext *ctx )
    ctx->Driver.GetString		= r128DDGetString;
    ctx->Driver.Finish			= r128DDFinish;
    ctx->Driver.Flush			= r128DDFlush;
-
    ctx->Driver.Error			= NULL;
-   ctx->Driver.GetParameteri		= r128DDGetParameteri;
-
-   ctx->Driver.DrawPixels		= NULL;
-   ctx->Driver.Bitmap			= NULL;
-
-   ctx->Driver.RegisterVB		= r128DDRegisterVB;
-   ctx->Driver.UnregisterVB		= r128DDUnregisterVB;
-   ctx->Driver.BuildPrecalcPipeline	= r128DDBuildPrecalcPipeline;
 }

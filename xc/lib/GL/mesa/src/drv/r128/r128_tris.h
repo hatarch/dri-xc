@@ -41,4 +41,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 extern void r128InitTriFuncs( GLcontext *ctx );
 
 
+extern void r128Fallback( GLcontext *ctx, GLuint bit, GLboolean mode );
+#define FALLBACK( rmesa, bit, mode ) r128Fallback( rmesa->glCtx, bit, mode )
+
+
 #endif /* __R128_TRIS_H__ */

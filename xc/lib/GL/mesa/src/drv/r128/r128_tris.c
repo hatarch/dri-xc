@@ -98,8 +98,7 @@ static __inline void r128_draw_quad( r128ContextPtr rmesa,
 				     r128VertexPtr v3 )
 {
    GLuint vertsize = rmesa->vertex_size;
-   GLuint *vb = (GLuint *)r128AllocDmaLow( rmesa, 6 * vertsize * 4,
-					     __FUNCTION__);
+   GLuint *vb = (GLuint *)r128AllocDmaLow( rmesa, 6 * vertsize * 4 );
    GLuint j;
 
    rmesa->num_verts += 6;
@@ -118,8 +117,7 @@ static __inline void r128_draw_triangle( r128ContextPtr rmesa,
 					 r128VertexPtr v2 )
 {
    GLuint vertsize = rmesa->vertex_size;
-   GLuint *vb = (GLuint *)r128AllocDmaLow( rmesa, 3 * vertsize * 4,
-					     __FUNCTION__);
+   GLuint *vb = (GLuint *)r128AllocDmaLow( rmesa, 3 * vertsize * 4 );
    GLuint j;
 
    rmesa->num_verts += 3;
@@ -133,8 +131,7 @@ static __inline void r128_draw_line( r128ContextPtr rmesa,
 				     r128VertexPtr v1 )
 {
    GLuint vertsize = rmesa->vertex_size;
-   GLuint *vb = (GLuint *)r128AllocDmaLow( rmesa, 2 * vertsize * 4,
-					     __FUNCTION__);
+   GLuint *vb = (GLuint *)r128AllocDmaLow( rmesa, 2 * vertsize * 4 );
    GLuint j;
 
    rmesa->num_verts += 2;
@@ -146,8 +143,7 @@ static __inline void r128_draw_point( r128ContextPtr rmesa,
 				      r128VertexPtr v0 )
 {
    int vertsize = rmesa->vertex_size;
-   GLuint *vb = (GLuint *)r128AllocDmaLow( rmesa, vertsize * 4, 
-					     __FUNCTION__);
+   GLuint *vb = (GLuint *)r128AllocDmaLow( rmesa, vertsize * 4 );
    int j;
 
    rmesa->num_verts += 1;
@@ -482,7 +478,7 @@ static void r128FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 {
    r128ContextPtr rmesa = R128_CONTEXT( ctx );
    GLuint vertsize = rmesa->vertex_size;
-   GLuint *vb = r128AllocDmaLow( rmesa, (n-2) * 3 * 4 * vertsize, __FUNCTION__);
+   GLuint *vb = r128AllocDmaLow( rmesa, (n-2) * 3 * 4 * vertsize );
    GLubyte *r128verts = (GLubyte *)rmesa->verts;			
    const GLuint shift = rmesa->vertex_stride_shift;       	
    const GLuint *start = (const GLuint *)VERT(elts[0]);
@@ -607,34 +603,17 @@ static void r128PipelineStart( GLcontext *ctx )
 static void r128RasterPrimitive( GLcontext *ctx, GLuint hwprim )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   CARD32 f = rmesa->setup.pm4_vc_fpu_setup;
 
-   f |= R128_BACKFACE_SOLID | R128_FRONTFACE_SOLID;
+   rmesa->setup.dp_gui_master_cntl_c &= ~R128_GMC_BRUSH_NONE;
 
-   if ( ctx->Polygon.CullFlag && hwprim == GL_POLYGON ) {
-      switch ( ctx->Polygon.CullFaceMode ) {
-      case GL_FRONT:
-	 f &= ~R128_FRONTFACE_SOLID;
-	 break;
-      case GL_BACK:
-	 f &= ~R128_BACKFACE_SOLID;
-	 break;
-      case GL_FRONT_AND_BACK:
-	 f &= ~(R128_BACKFACE_SOLID |
-		R128_FRONTFACE_SOLID);
-	 break;
-      }
+   if ( ctx->Polygon.StippleFlag && rmesa->raster_primitive == GL_TRIANGLES ) {
+      rmesa->setup.dp_gui_master_cntl_c |= R128_GMC_BRUSH_32x32_MONO_FG_LA;
+   } else {
+      rmesa->setup.dp_gui_master_cntl_c |= R128_GMC_BRUSH_SOLID_COLOR;
    }
 
-   if ( rmesa->setup.pm4_vc_fpu_setup != f ) {
-      FLUSH_BATCH( rmesa );
-      rmesa->setup.pm4_vc_fpu_setup = f;
-
-      /* NOTE: Only upload the setup state, everything else has been
-       * uploaded by the usual means already.
-       */
-      rmesa->dirty |= R128_UPLOAD_SETUP;
-   }
+   rmesa->new_state |= R128_NEW_CONTEXT;
+   rmesa->dirty |= R128_UPLOAD_CONTEXT;
 
    if (rmesa->hw_primitive != hwprim) {
       FLUSH_BATCH( rmesa );
@@ -684,7 +663,7 @@ void r128Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
    if (mode) {
       rmesa->Fallback |= bit;
       if (oldfallback == 0) {
-	 R128_FIREVERTICES( rmesa );
+	 FLUSH_BATCH( rmesa );
 	 ctx->Driver.PointsFunc = _swsetup_Points;
 	 ctx->Driver.LineFunc = _swsetup_Line;
 	 ctx->Driver.TriangleFunc = _swsetup_Triangle;

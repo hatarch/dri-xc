@@ -45,6 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "context.h"
 #include "simple_list.h"
 #include "mmath.h"
+#include "matrix.h"
 
 extern void __driRegisterExtensions( void );
 
@@ -75,11 +76,11 @@ r128CreateWindowBuffer( Display *dpy,
                         __DRIdrawablePrivate *driDrawPriv,
                         GLvisual *mesaVis )
 {
-   return gl_create_framebuffer( mesaVis,
-				 GL_FALSE,  /* software depth buffer? */
-				 mesaVis->StencilBits > 0,
-				 mesaVis->AccumRedBits > 0,
-				 mesaVis->AlphaBits > 0 );
+   return _mesa_create_framebuffer( mesaVis,
+				    GL_FALSE,  /* software depth buffer? */
+				    mesaVis->stencilBits > 0,
+				    mesaVis->accumRedBits > 0,
+				    mesaVis->alphaBits > 0 );
 }
 
 /* Create and initialize the Mesa and driver specific pixmap buffer
@@ -119,8 +120,8 @@ r128SwapBuffers(Display *dpy, void *drawablePrivate)
 
     /* Only swap buffers when a back buffer exists.
      */
-   if ( r128Ctx->glCtx->Visual->DBflag ) {
-      FLUSH_VB( r128Ctx->glCtx, "swap buffers" );
+   if ( r128Ctx->glCtx->Visual.doubleBufferMode ) {
+      _mesa_swapbuffers( r128Ctx->glCtx );
       if ( !r128Ctx->doPageFlip ) {
 	 r128SwapBuffer( r128Ctx );
       } else {
@@ -140,20 +141,19 @@ r128MakeCurrent( __DRIcontextPrivate *driContextPriv,
    if ( driContextPriv ) {
       r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
 
-      r128Ctx = r128MakeCurrent( r128Ctx, rmesa, driDrawPriv );
+      if ( r128Ctx != rmesa ) {
+	 rmesa->new_state |= R128_NEW_CONTEXT;
+	 rmesa->dirty = R128_UPLOAD_ALL;
+      }
 
-      gl_make_current2( r128Ctx->glCtx,
+      rmesa->driDrawable = driDrawPriv;
+      r128Ctx = rmesa;
+
+      _mesa_make_current2( r128Ctx->glCtx,
 			driDrawPriv->mesaBuffer,
 			driReadPriv->mesaBuffer );
 
-      if ( r128Ctx->driDrawable != driDrawPriv ) {
-	 r128Ctx->driDrawable = driDrawPriv;
-	 r128Ctx->dirty = R128_UPLOAD_ALL;
-      }
 
-      /* GH: We need this to correctly calculate the window offset
-       * and aux scissor rects.
-       */
       r128Ctx->new_state = R128_NEW_WINDOW | R128_NEW_CLIP;
 
       if ( !r128Ctx->glCtx->Viewport.Width ) {
@@ -161,7 +161,7 @@ r128MakeCurrent( __DRIcontextPrivate *driContextPriv,
                             driDrawPriv->w, driDrawPriv->h);
       }
    } else {
-      gl_make_current( 0, 0 );
+      _mesa_make_current( 0, 0 );
       r128Ctx = NULL;
    }
 
@@ -187,7 +187,7 @@ r128OpenFullScreen( __DRIcontextPrivate *driContextPriv )
 
    /* FIXME: Do we need to check this?
     */
-   if ( !r128Ctx->glCtx->Visual->DBflag )
+   if ( !r128Ctx->glCtx->Visual.doubleBufferMode )
       return GL_TRUE;
 
    LOCK_HARDWARE( rmesa );

@@ -41,12 +41,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mmath.h"
 
 #include "swrast_setup/swrast_setup.h"
+#include "tnl/t_context.h"
 
-#include "r128context.h"
-#include "r128vb.h"
-#include "r128ioctl.h"
-#include "r128tris.h"
-#include "r128state.h"
+#include "r128_context.h"
+#include "r128_vb.h"
+#include "r128_ioctl.h"
+#include "r128_tris.h"
+#include "r128_state.h"
 
 
 #define R128_TEX1_BIT       0x1
@@ -103,7 +104,7 @@ static struct {
 			       
 #define VERTEX r128Vertex
 #define LOCALVARS r128ContextPtr rmesa = R128_CONTEXT(ctx);
-#define GET_VIEWPORT_MAT() rmesa->ViewportMatrix.m
+#define GET_VIEWPORT_MAT() rmesa->hw_viewport
 #define GET_TEXSOURCE(n)  rmesa->tmu_source[n]
 #define GET_VERTEX_FORMAT() rmesa->vertex_format
 #define GET_VERTEX_STORE() rmesa->verts
@@ -339,16 +340,16 @@ void r128CheckTexSizes( GLcontext *ctx )
 {
    r128ContextPtr rmesa = R128_CONTEXT( ctx );
 
-   if (!setup_tab[rmesa->setupindex].check_tex_sizes(ctx)) {
+   if (!setup_tab[rmesa->SetupIndex].check_tex_sizes(ctx)) {
       /* Invalidate stored verts
        */
       rmesa->SetupNewInputs = ~0;
-      rmesa->setupindex |= R128_PTEX_BIT;
+      rmesa->SetupIndex |= R128_PTEX_BIT;
 
       if (!rmesa->Fallback && 
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 ctx->Driver.RenderInterp = setup_tab[rmesa->setupindex].interp;
-	 ctx->Driver.RenderCopyPV = setup_tab[rmesa->setupindex].copy_pv;
+	 ctx->Driver.RenderInterp = setup_tab[rmesa->SetupIndex].interp;
+	 ctx->Driver.RenderCopyPV = setup_tab[rmesa->SetupIndex].copy_pv;
       }
    }
 }
@@ -369,7 +370,7 @@ void r128BuildVertices( GLcontext *ctx,
       return;
 
    if (newinputs & VERT_CLIP) {
-      setup_tab[rmesa->setupindex].emit( ctx, start, count, v, stride );   
+      setup_tab[rmesa->SetupIndex].emit( ctx, start, count, v, stride );   
    } else {
       GLuint ind = 0;
 
@@ -388,10 +389,10 @@ void r128BuildVertices( GLcontext *ctx,
       if (newinputs & VERT_FOG_COORD)
 	 ind |= R128_FOG_BIT;
 
-      if (rmesa->setupindex & R128_PTEX_BIT)
+      if (rmesa->SetupIndex & R128_PTEX_BIT)
 	 ind = ~0;
 
-      ind &= rmesa->setupindex;
+      ind &= rmesa->SetupIndex;
 
       if (ind) {
 	 setup_tab[ind].emit( ctx, start, count, v, stride );   
@@ -417,7 +418,7 @@ void r128ChooseVertexState( GLcontext *ctx )
 	 ind |= R128_TEX1_BIT;
    }
    
-   rmesa->setupindex = ind;
+   rmesa->SetupIndex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
       ctx->Driver.RenderInterp = _swsetup_RenderInterp;
@@ -444,7 +445,7 @@ void r128_emit_contiguous_verts( GLcontext *ctx,
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    GLuint vertex_size = rmesa->vertex_size * 4;
    GLuint *dest = r128AllocDmaLow( rmesa, (count-start) * vertex_size);
-   setup_tab[rmesa->setupindex].emit( ctx, start, count, dest, vertex_size );
+   setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
 }
 				   
 

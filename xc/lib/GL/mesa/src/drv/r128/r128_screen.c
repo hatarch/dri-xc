@@ -39,7 +39,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_ioctl.h"
 #include "r128_tris.h"
 #include "r128_vb.h"
-#include "r128_pipeline.h"
 
 #include "mem.h"
 
@@ -186,11 +185,6 @@ r128ScreenPtr r128CreateScreen( __DRIscreenPrivate *sPriv )
    }
 
    r128Screen->driScreen = sPriv;
-
-   r128DDSetupInit();
-   r128DDTriangleFuncsInit();
-   r128DDFastPathInit();
-   r128DDEltPathInit();
 
    return r128Screen;
 }

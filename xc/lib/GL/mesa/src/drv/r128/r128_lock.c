@@ -72,7 +72,7 @@ void r128GetLock( r128ContextPtr rmesa, GLuint flags )
 
    if ( stamp != dPriv->lastStamp ) {
       rmesa->new_state |= R128_NEW_WINDOW | R128_NEW_CLIP;
-      rmesa->SetupDone = 0;
+      rmesa->SetupNewInputs = ~0;
    }
 
    rmesa->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_CLIPRECTS;

@@ -42,7 +42,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_span.h"
 #include "r128_tex.h"
 #include "r128_vb.h"
-#include "r128_pipeline.h"
 
 
 #include "swrast/swrast.h"
@@ -111,12 +110,6 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
    rmesa->sarea = (R128SAREAPrivPtr)((char *)sPriv->pSAREA +
 				     sizeof(XF86DRISAREARec));
 
-   rmesa->tmp_matrix = (GLfloat *) ALIGN_MALLOC( 16 * sizeof(GLfloat), 16 );
-   if ( !rmesa->tmp_matrix ) {
-      FREE( rmesa );
-      return GL_FALSE;
-   }
-
    rmesa->CurrentTexObj[0] = NULL;
    rmesa->CurrentTexObj[1] = NULL;
 
@@ -130,14 +123,8 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
    rmesa->lastTexHeap = r128scrn->numTexHeaps;
 
    rmesa->RenderIndex = -1;		/* Impossible value */
-   rmesa->OnFastPath = 0;
-
    rmesa->vert_buf = NULL;
    rmesa->num_verts = 0;
-
-   rmesa->elt_buf = NULL;
-   rmesa->retained_buf = NULL;
-   rmesa->vert_heap = r128scrn->buffers->list->address;
 
    /* KW: Set the maximum texture size small enough that we can
     * guarentee that both texture units can bind a maximal texture
@@ -156,6 +143,22 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
    }
 
    ctx->Const.MaxTextureUnits = 2;
+
+   /* No wide points.
+    */
+   ctx->Const.MinPointSize = 1.0;
+   ctx->Const.MinPointSizeAA = 1.0;
+   ctx->Const.MaxPointSize = 1.0;
+   ctx->Const.MaxPointSizeAA = 1.0;
+
+   /* No wide lines.
+    */
+   ctx->Const.MinLineWidth = 1.0;
+   ctx->Const.MinLineWidthAA = 1.0;
+   ctx->Const.MaxLineWidth = 1.0;
+   ctx->Const.MaxLineWidthAA = 1.0;
+   ctx->Const.LineWidthGranularity = 1.0;
+
 
 #if ENABLE_PERF_BOXES
    if ( getenv( "LIBGL_PERFORMANCE_BOXES" ) ) {
@@ -222,7 +225,6 @@ void r128DestroyContext( r128ContextPtr rmesa )
       }
 
       r128FreeVB( rmesa );
-      ALIGN_FREE( rmesa->tmp_matrix );
 
       /* free the Mesa context */
       rmesa->glCtx->DriverCtx = NULL;
@@ -237,27 +239,3 @@ void r128DestroyContext( r128ContextPtr rmesa )
 #endif
 }
 
-/* Load the device specific context into the hardware.  The actual
- * setting of the hardware state is done in the r128UpdateHWState().
- */
-r128ContextPtr r128MakeCurrent( r128ContextPtr oldCtx,
-				r128ContextPtr newCtx,
-				__DRIdrawablePrivate *dPriv )
-{
-   if ( oldCtx ) {
-      if ( oldCtx != newCtx ) {
-	 newCtx->new_state |= R128_NEW_CONTEXT;
-	 newCtx->dirty = R128_UPLOAD_ALL;
-      }
-      if ( oldCtx->driDrawable != dPriv ) {
-	 newCtx->new_state |= R128_NEW_WINDOW | R128_NEW_CLIP;
-      }
-   } else {
-      newCtx->new_state |= R128_NEW_CONTEXT;
-      newCtx->dirty = R128_UPLOAD_ALL;
-   }
-
-   newCtx->driDrawable = dPriv;
-
-   return newCtx;
-}
