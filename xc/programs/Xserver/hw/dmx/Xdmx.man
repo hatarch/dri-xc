@@ -37,6 +37,7 @@ one back-end display.  The first is used as screen 0, the second as screen 1,
 etc.  If this option is omitted, the
 .B $DISPLAY
 environment variable is used as the single back-end X server display.
+.sp
 .TP 8
 .BI "\-inputfrom " input-source
 This specifies the source to use for the core input devices.  The choices are:
@@ -89,10 +90,141 @@ of only 2.
 will switch to another VC in local (raw) mode.
 .RE
 .RE
+.sp
 .TP 8
 .BI "-noshadowfb"
 This option turns off (legacy) support for the shadow frame buffer.
-.SH EXAMPLES
+.sp
+.TP 8
+.BI "-configfile " filename
+Specify the configuration file that should be read.  Note that if the
+.B \-display
+command-line option is used, then the configuration file will be
+ignored.
+.sp
+.TP 8
+.BI "-config " name
+Specify a configuration to use.  The
+.I name
+will be the name following the
+.B virtual
+keyword in the configuration file.
+.SH "CONFIGURATION FILE GRAMMAR"
+The following words and tokens are reserved:
+.RS
+.B virtual
+.B display
+.B wall
+.B {
+.B }
+.B ;
+.B #
+.RE
+.PP
+Comments start with a
+.B #
+mark and extend to the end of the line.  They may appear anywhere.  If a
+configuration file is read into
+.BR xdmxconfig ,
+the comments in that file will be preserved, but will not be editable.
+.PP
+The grammar is as follows:
+.RS
+virtual-list ::= [ virtual-list ] | virtual
+
+virtual ::=
+.B virtual
+[ name ] [ dim ]
+.B {
+dw-list
+.B }
+
+dw-list ::= [ dw-list ] | dw
+
+dw ::= display | wall
+
+display ::=
+.B display
+name [ dim ] [ offset ]
+.B ;
+
+wall ::=
+.B wall
+[ dim ] [ dim ] name-list
+.B ;
+
+name-list ::= [ name-list ] | name
+
+name ::= string | double-quoted-string
+
+dim ::= integer
+.B x
+integer
+
+offset ::=
+.B @
+integer
+.B x
+integer
+.RE
+.PP
+The name following
+.B virtual
+is used as an identifier for the configuration, and may be passed to
+.B Xdmx
+using the
+.B \-config
+command line option.  The name of a display should be standard X display
+name, although no checking is performed (e.g., "machine:0").
+.PP
+For names, double quotes are optional unless the name is reserved or
+contains spaces.
+.PP
+The first dimension following
+.B wall
+is the dimension for tiling (e.g., 2x4 or 4x4).  The second dimension
+following
+.B wall
+is the dimension of each display in the wall (e.g., 1280x1024).
+.SH "CONFIGURATION FILE EXAMPLES"
+Two displays being used for a desktop may be specified in any of the
+following formats:
+.RS
+.nf
+virtual example0 {
+    display d0:0 1280x1024 @0x0;
+    display d1:0 1280x1024 @1280x0;
+}
+.sp
+virtual example1 {
+    display d0:0 1280x1024;
+    display d1:0 @1280x0;
+}
+.sp
+virtual example2 {
+    display "d0:0";
+    display "d1:0" @1280x0;
+}
+.sp
+virtual example3 { wall 2x1 d0:0 d1:0; }
+.fi
+.RE
+A 4x4 wall of 16 total displays could be specified as follows (if no
+tiling dimension is specified, an approximate square is used):
+.RS
+.nf
+virtual example4 {
+    wall d0:0 d1:0 d2:0 d3:0
+         d4:0 d5:0 d6:0 d7:0
+         d8:0 d9:0 da:0 db:0
+         dc:0 dd:0 de:0 df:0;
+}
+.fi
+.RE
+.PP
+In the future, the configuration file grammar will be extended to
+provide support for all of the command-line options.
+.SH "COMMAND-LINE EXAMPLES"
 The backend machines are d0 and d1, core input is from the pointer and
 keyboard attached to d0, clients will refer to :1 when opening windows:
 .RS 8
@@ -126,6 +258,11 @@ In all cases, include
 .B -noshadowfb
 to use the new output system that does not make use of the shadow
 buffer.
+.PP
+This example uses the configuration file shown in the previous section:
+.RS
+Xdmx :1 -inputfrom :0 +xinerama -configfile filename -config example2
+.RE
 .ig
 .SH ENVIRONMENT
 ..
@@ -133,14 +270,14 @@ buffer.
 .SH FILES
 ..
 .SH "SEE ALSO"
-X(__miscmansuffix__), Xserver(1)
+X(__miscmansuffix__), Xserver(1), xdmxconfig(1), vdltodmx(1)
 .SH AUTHORS
 Kevin E. Martin
 .I <kem@redhat.com>,
 David H. Dawes
 .I <dawes@xfree86.org>,
 and
-Rik Faith
+Rickard E. (Rik) Faith
 .I <faith@redhat.com>
 for Lawrence Livermore National Labs.
 .PP

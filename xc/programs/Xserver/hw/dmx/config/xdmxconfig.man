@@ -34,21 +34,15 @@ xdmxconfig - a graphical configuration tool for Xdmx configuration files
 [filename]
 .SH DESCRIPTION
 .I xdmxconfig
-reads, edits, and writes configuration files for the Xdmx server.
+reads, edits, and writes configuration files for the Xdmx server.  The
+grammar for the configuration file is specified in the Xdmx(1) manual
+page.
 .SH BUGS
-Currently, entries with the "wall" keyword are not editable.  The tool
-will quit when requested by the user, even if a configuration file has
-not been written out.  The menu interaction should be improved.
-.SH GRAMMAR
-The configuration file has a simple grammar, which should be documented
-here.  Here's an example:
-.nf
-.RS
-virtual name {
-    display name @0x0;
-    display name @1280x0;
-}
-.RE
-.fi
+Currently, entries with the
+.B wall
+keyword are not editable, but will be preserved in the new output file.
+The tool will quit when requested by the user, even if a configuration
+file has not been written out (i.e., without warning).  The menu
+interaction should be improved.
 .SH "SEE ALSO"
-Xdmx(1), dmxtodmx(1), vdltodmx(1)
+Xdmx(1), vdltodmx(1)
