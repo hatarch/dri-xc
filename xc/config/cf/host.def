@@ -19,6 +19,8 @@
 
 #define XF86CardDrivers tdfx i810 mga ati glint vga
 
+#define DriDrivers ffb tdfx mga i810 r128 radeon gamma /* i830 sis */
+
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
                           -Wnested-externs
@@ -38,8 +40,6 @@
 /* #define MesaSrcDir /X11R6/SourceForge/Mesa4.0/Mesa */
 
 
-
-#define HasGlide3 YES
 
 /* To do profiling of the dynamically loaded 'xyz_dri.so' object, turn
  * this on.
