@@ -78,7 +78,7 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    mach64ContextPtr mmesa;
    mach64ScreenPtr mach64Screen;
    const char *debug;
-   int i;
+   int i, heap;
 
    MACH64_DEBUG = 0;
 
@@ -166,17 +166,20 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    mmesa->new_state = MACH64_NEW_ALL;
    mmesa->dirty = MACH64_UPLOAD_ALL;
 
-   /* KW: Set the maximum texture size small enough that we can
+   /* Set the maximum texture size small enough that we can
     * guarentee that both texture units can bind a maximal texture
-    * and have them both in on-card memory at once.  (Kevin or
-    * Gareth: Please check these numbers are OK)
+    * and have them both in memory (on-card or AGP) at once.
+    * Test for 2 textures * bytes/texel * size * size.  There's no
+    * need to account for mipmaps since we only upload one level.
     */
-   if ( mach64Screen->texSize[0] < 2*1024*1024 ) {
-      ctx->Const.MaxTextureLevels = 9;
-   } else if ( mach64Screen->texSize[0] < 8*1024*1024 ) {
-      ctx->Const.MaxTextureLevels = 10;
+   heap = mach64Screen->IsPCI ? MACH64_CARD_HEAP : MACH64_AGP_HEAP;
+
+   if ( mach64Screen->texSize[heap] >= 2 * mach64Screen->cpp * 1024*1024 ) {
+      ctx->Const.MaxTextureLevels = 11; /* 1024x1024 */
+   } else if ( mach64Screen->texSize[heap] >= 2 * mach64Screen->cpp * 512*512 ) {
+      ctx->Const.MaxTextureLevels = 10; /* 512x512 */
    } else {
-      ctx->Const.MaxTextureLevels = 11;
+      ctx->Const.MaxTextureLevels = 9;  /* 256x256 */
    }
 
    ctx->Const.MaxTextureUnits = 2;
