@@ -431,6 +431,9 @@ void i810ChooseVertexState( GLcontext *ctx )
 
    imesa->SetupIndex = ind;
 
+   if (I810_DEBUG & (DEBUG_VERTS|DEBUG_STATE))
+      i810PrintSetupFlags( __FUNCTION__, ind );
+
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
       tnl->Driver.Render.Interp = i810_interp_extras;
       tnl->Driver.Render.CopyPV = i810_copy_pv_extras;

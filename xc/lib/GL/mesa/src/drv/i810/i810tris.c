@@ -551,6 +551,9 @@ static void i810ChooseRenderState(GLcontext *ctx)
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
 
+   if (I810_DEBUG & DEBUG_STATE)
+     fprintf(stderr,"\n%s\n",__FUNCTION__);
+
    if (flags & (ANY_FALLBACK_FLAGS|ANY_RASTER_FLAGS)) {
       if (flags & ANY_RASTER_FLAGS) {
 	 if (flags & DD_TRI_LIGHT_TWOSIDE)    index |= I810_TWOSIDE_BIT;
@@ -783,7 +786,27 @@ void i810RasterPrimitive( GLcontext *ctx,
 /**********************************************************************/
 /*           Transition to/from hardware rasterization.               */
 /**********************************************************************/
+static char *fallbackStrings[] = {
+   "Texture",
+   "Draw buffer",
+   "Read buffer",
+   "Color mask",
+   "Render mode",
+   "Stencil",
+   "Stipple",
+   "User disable"
+};
 
+
+static char *getFallbackString(GLuint bit)
+{
+   int i = 0;
+   while (bit > 1) {
+      i++;
+      bit >>= 1;
+   }
+   return fallbackStrings[i];
+}
 
 void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
 {
@@ -797,8 +820,9 @@ void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
    if (mode) {
       imesa->Fallback |= bit;
       if (oldfallback == 0) {
-	 if (0) fprintf(stderr, "ENTER FALLBACK\n");
 	 I810_FIREVERTICES(imesa);
+	 if (I810_DEBUG & DEBUG_FALLBACKS) 
+	    fprintf(stderr, "ENTER FALLBACK %s\n", getFallbackString( bit ));
 	 _swsetup_Wakeup( ctx );
 	 imesa->RenderIndex = ~0;
       }
@@ -806,8 +830,9 @@ void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
    else {
       imesa->Fallback &= ~bit;
       if (oldfallback == bit) {
-	 if (0) fprintf(stderr, "LEAVE FALLBACK\n");
 	 _swrast_flush( ctx );
+	 if (I810_DEBUG & DEBUG_FALLBACKS) 
+	    fprintf(stderr, "LEAVE FALLBACK %s\n", getFallbackString( bit ));
 	 tnl->Driver.Render.Start = i810RenderStart;
 	 tnl->Driver.Render.PrimitiveNotify = i810RenderPrimitive;
 	 tnl->Driver.Render.Finish = i810RenderFinish;
