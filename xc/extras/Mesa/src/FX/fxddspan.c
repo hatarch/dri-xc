@@ -1421,12 +1421,13 @@ void fxDDReadDepthPixels(GLcontext *ctx, GLuint n,
     GLuint depth_size = fxMesa->glVis->DepthBits;
     GLuint stencil_size = fxMesa->glVis->StencilBits;
     
-    assert((depth_size == 16) || (depth_size == 32));
+    assert((depth_size == 16) || (depth_size == 24) || (depth_size == 32));
     switch (depth_size) {
     case 16:
       FX_grLfbReadRegion(GR_BUFFER_AUXBUFFER, xpos, ypos, 1, 1, 0, &d16);
       depth[i] = d16;
       break;
+    case 24:
     case 32:
       rw_fb_span(fxMesa,
 		 GR_BUFFER_AUXBUFFER,

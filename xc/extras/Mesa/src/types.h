@@ -1371,6 +1371,7 @@ struct gl_extensions {
    GLboolean HaveTextureCompression;
    GLboolean HaveTextureCompressionS3TC;
    GLboolean HaveTextureCompressionFXT1;
+   GLboolean HaveBlendSquare;
 };
 
 

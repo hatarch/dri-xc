@@ -1598,9 +1598,7 @@ void XMesaDestroyVisual( XMesaVisual v )
  *                      lists or NULL if no sharing is wanted.
  * Return:  an XMesaContext or NULL if error.
  */
-XMesaContext XMesaCreateContext( XMesaVisual v, XMesaContext share_list
-				 DRI_CTX_ARG
-			       )
+XMesaContext XMesaCreateContext( XMesaVisual v, XMesaContext share_list )
 {
    XMesaContext c;
    GLboolean direct = GL_TRUE; /* XXXX */
@@ -1701,11 +1699,8 @@ void XMesaDestroyContext( XMesaContext c )
  *         c - the context
  * Return:  new XMesaBuffer or NULL if error
  */
-XMesaBuffer XMesaCreateWindowBuffer2( XMesaVisual v,
-                                      XMesaWindow w,
-                                      XMesaContext c
-				      DRI_DRAWABLE_ARG
-				    )
+XMesaBuffer XMesaCreateWindowBuffer2( XMesaVisual v, XMesaWindow w,
+                                      XMesaContext c )
 {
 #ifndef XFree86Server
    XWindowAttributes attr;
@@ -1867,12 +1862,9 @@ XMesaBuffer XMesaCreateWindowBuffer2( XMesaVisual v,
 }
 
 
-XMesaBuffer XMesaCreateWindowBuffer( XMesaVisual v,
-                                     XMesaWindow w
-				     DRI_DRAWABLE_ARG
-				   )
+XMesaBuffer XMesaCreateWindowBuffer( XMesaVisual v, XMesaWindow w )
 {
-   return XMesaCreateWindowBuffer2( v, w, NULL DRI_DRAWABLE_PARM );
+   return XMesaCreateWindowBuffer2( v, w, NULL );
 }
 
 
@@ -1885,9 +1877,7 @@ XMesaBuffer XMesaCreateWindowBuffer( XMesaVisual v,
  * Return:  new XMesaBuffer or NULL if error
  */
 XMesaBuffer XMesaCreatePixmapBuffer( XMesaVisual v,
-				     XMesaPixmap p, XMesaColormap cmap
-				     DRI_DRAWABLE_ARG
-				   )
+				     XMesaPixmap p, XMesaColormap cmap )
 {
    int client = 0;
    XMesaBuffer b = alloc_xmesa_buffer();
@@ -2167,7 +2157,7 @@ GLboolean XMesaSetFXmode( GLint mode )
    const char *fx = getenv("MESA_GLX_FX");
    if (fx && fx[0] != 'd') {
       GrHwConfiguration hw;
-      if (!grSstQueryHardware(&hw)) {
+      if (!FX_grSstQueryHardware(&hw)) {
          /*fprintf(stderr, "!grSstQueryHardware\n");*/
          return GL_FALSE;
       }

@@ -1956,15 +1956,18 @@ static void apply_texture( const GLcontext *ctx,
                            GLuint n,
                            GLubyte rgba[][4], CONST GLubyte texel[][4] )
 {
+   GLint baseLevel;
    GLuint i;
    GLint Rc, Gc, Bc, Ac;
    GLenum format;
 
    ASSERT(texUnit);
    ASSERT(texUnit->Current);
-   ASSERT(texUnit->Current->Image[0]);
 
-   format = texUnit->Current->Image[0]->Format;
+   baseLevel = texUnit->Current->BaseLevel;
+   ASSERT(texUnit->Current->Image[baseLevel]);
+
+   format = texUnit->Current->Image[baseLevel]->Format;
 
 /*
  * Use (A*(B+1)) >> 8 as a fast approximation of (A*B)/255 for A
@@ -2344,7 +2347,7 @@ void gl_texture_pixels( GLcontext *ctx, GLuint texUnit, GLuint n,
                 */
                for (level = 0; level <= texObj->P; level++) {
                   struct gl_texture_image *texImg = texObj->Image[level];
-                  if (!texImg->Data) {
+                  if (texImg && !texImg->Data) {
                      _mesa_get_teximage_from_driver(ctx, target, level, texObj);
                      if (!texImg->Data)
                         return;  /* out of memory */
@@ -2354,7 +2357,7 @@ void gl_texture_pixels( GLcontext *ctx, GLuint texUnit, GLuint n,
             else {
                GLint level = texObj->BaseLevel;
                struct gl_texture_image *texImg = texObj->Image[level];
-               if (!texImg->Data) {
+               if (texImg && !texImg->Data) {
                   _mesa_get_teximage_from_driver(ctx, target, level, texObj);
                   if (!texImg->Data)
                      return;  /* out of memory */
