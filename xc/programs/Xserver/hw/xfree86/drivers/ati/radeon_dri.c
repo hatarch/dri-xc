@@ -40,7 +40,6 @@
 #include "radeon.h"
 #include "radeon_dri.h"
 #include "radeon_reg.h"
-#include "radeon_sarea.h"
 #include "radeon_version.h"
 
 				/* X and server generic header files */
