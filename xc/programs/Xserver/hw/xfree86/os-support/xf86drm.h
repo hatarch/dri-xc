@@ -201,6 +201,22 @@ typedef struct { unsigned int a[100]; } __drm_dummy_lock_t;
 			: "2" (old),                                   \
 			  "r" (new));                                  \
 	} while (0)
+#elif defined(__powerpc__)
+#define DRM_CAS(lock,old,new,__ret)                                     \
+        do {                                                            \
+                __asm__ __volatile__(                                   \
+                        "sync;"                                         \
+                        "0:    lwarx %0,0,%1;"                          \
+                        "      xor. %0,%3,%0;"                          \
+                        "      bne 1f;"                                 \
+                        "      stwcx. %2,0,%1;"                         \
+                        "      bne- 0b;"                                \
+                        "1:    "                                        \
+                        "sync;"                                         \
+                : "=&r"(__ret)                                          \
+                : "r"(lock), "r"(new), "r"(old)                         \
+                : "cr0", "memory");                                     \
+        } while (0)
 #endif
 
 #ifdef __sparc__

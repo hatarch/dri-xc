@@ -368,7 +368,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 #endif
 
 #if GlxBuiltInMesa || GlxDriverUsesMesa || !GlxUseBuiltInDRIDriver
-  MESASUBDIRS =
+  MESASUBDIRS = drv
 #ifdef i386Architecture
   ASMSUBDIRS = X86
 #endif
