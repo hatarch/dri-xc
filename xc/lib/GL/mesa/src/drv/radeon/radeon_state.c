@@ -194,6 +194,11 @@ static void radeonDDBlendEquation( GLcontext *ctx, GLenum mode )
 
    FLUSH_BATCH( rmesa );
    rmesa->new_state |= RADEON_NEW_ALPHA;
+
+   if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+      rmesa->Fallback |= RADEON_FALLBACK_LOGICOP;
+   else
+      rmesa->Fallback &= ~RADEON_FALLBACK_LOGICOP;
 }
 
 static void radeonDDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
@@ -623,9 +628,9 @@ static void radeonDDColor( GLcontext *ctx,
 
 static void radeonDDLogicOpCode( GLcontext *ctx, GLenum opcode )
 {
-   if ( ctx->Color.ColorLogicOpEnabled ) {
-      radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
+   if ( ctx->Color.ColorLogicOpEnabled ) {
       FLUSH_BATCH( rmesa );
 
       /* FIXME: We can do color logic ops.
@@ -636,6 +641,8 @@ static void radeonDDLogicOpCode( GLcontext *ctx, GLenum opcode )
 	 rmesa->Fallback |= RADEON_FALLBACK_LOGICOP;
       }
    }
+   else
+      rmesa->Fallback &= ~RADEON_FALLBACK_LOGICOP;
 }
 
 static GLboolean radeonDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
@@ -738,9 +745,18 @@ static void radeonDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    switch ( cap ) {
    case GL_ALPHA_TEST:
+      FLUSH_BATCH( rmesa );
+      rmesa->new_state |= RADEON_NEW_ALPHA;
+      break;
+
    case GL_BLEND:
       FLUSH_BATCH( rmesa );
       rmesa->new_state |= RADEON_NEW_ALPHA;
+
+      if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+	 rmesa->Fallback |= RADEON_FALLBACK_LOGICOP;
+      else
+	 rmesa->Fallback &= ~RADEON_FALLBACK_LOGICOP;
       break;
 
    case GL_CULL_FACE:
@@ -776,7 +792,6 @@ static void radeonDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       rmesa->new_state |= RADEON_NEW_FOG;
       break;
 
-   case GL_INDEX_LOGIC_OP:
    case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( rmesa );
       if ( state && ctx->Color.LogicOp != GL_COPY ) {

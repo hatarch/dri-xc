@@ -43,8 +43,14 @@ static void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa )
 {
    __DRIdrawablePrivate *driDrawable = mmesa->driDrawable;
 
-   mmesa->numClipRects = driDrawable->numClipRects;
-   mmesa->pClipRects = driDrawable->pClipRects;
+   if (driDrawable->numClipRects == 0) {
+       static XF86DRIClipRectRec zeroareacliprect = {0,0,0,0};
+       mmesa->numClipRects = 1;
+       mmesa->pClipRects = &zeroareacliprect;
+   } else {
+       mmesa->numClipRects = driDrawable->numClipRects;
+       mmesa->pClipRects = driDrawable->pClipRects;
+   }
    mmesa->drawX = driDrawable->x;
    mmesa->drawY = driDrawable->y;
 
@@ -60,8 +66,14 @@ static void mgaXMesaSetBackClipRects( mgaContextPtr mmesa )
 
    if (driDrawable->numBackClipRects == 0) 
    {
-      mmesa->numClipRects = driDrawable->numClipRects;
-      mmesa->pClipRects = driDrawable->pClipRects;
+      if (driDrawable->numClipRects == 0) {
+	  static XF86DRIClipRectRec zeroareacliprect = {0,0,0,0};
+	  mmesa->numClipRects = 1;
+	  mmesa->pClipRects = &zeroareacliprect;
+      } else {
+	  mmesa->numClipRects = driDrawable->numClipRects;
+	  mmesa->pClipRects = driDrawable->pClipRects;
+      }
       mmesa->drawX = driDrawable->x;
       mmesa->drawY = driDrawable->y;
    } else {

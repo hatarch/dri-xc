@@ -265,6 +265,11 @@ static void tdfxDDBlendEquation( GLcontext *ctx, GLenum mode )
 
    FLUSH_BATCH( fxMesa );
    fxMesa->new_state |= TDFX_NEW_ALPHA;
+
+   if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+      fxMesa->Fallback |= TDFX_FALLBACK_LOGICOP;
+   else
+      fxMesa->Fallback &= ~TDFX_FALLBACK_LOGICOP;
 }
 
 static void tdfxDDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
@@ -757,9 +762,28 @@ static void tdfxDDLineWidth( GLcontext *ctx, GLfloat width )
 }
 
 
+
 /* =============================================================
  * Color Attributes
  */
+
+static void tdfxDDLogicOp( GLcontext *ctx, GLenum opcode )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+
+   if (ctx->Color.ColorLogicOpEnabled) 
+   {
+      FLUSH_BATCH( fxMesa );
+   
+      if (opcode == GL_COPY)
+	 fxMesa->Fallback &= ~TDFX_FALLBACK_LOGICOP;
+      else
+	 fxMesa->Fallback |= TDFX_FALLBACK_LOGICOP;
+   }
+   else 
+      fxMesa->Fallback &= ~TDFX_FALLBACK_LOGICOP;
+}
+
 
 static GLboolean tdfxDDColorMask( GLcontext *ctx,
 				  GLboolean r, GLboolean g,
@@ -918,9 +942,18 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    switch ( cap ) {
    case GL_ALPHA_TEST:
+      FLUSH_BATCH( fxMesa );
+      fxMesa->new_state |= TDFX_NEW_ALPHA;
+      break;
+
    case GL_BLEND:
       FLUSH_BATCH( fxMesa );
       fxMesa->new_state |= TDFX_NEW_ALPHA;
+
+      if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+	 fxMesa->Fallback |= TDFX_FALLBACK_LOGICOP;
+      else
+	 fxMesa->Fallback &= ~TDFX_FALLBACK_LOGICOP;
       break;
 
    case GL_CULL_FACE:
@@ -949,7 +982,6 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_INDEX_LOGIC_OP:
-   case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( fxMesa );
       if ( state && ctx->Color.LogicOp != GL_COPY ) {
          fxMesa->Fallback |= TDFX_FALLBACK_LOGICOP;
@@ -1495,8 +1527,8 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.LightModelfv		= tdfxDDLightModelfv;
    ctx->Driver.LineStipple		= NULL;
    ctx->Driver.LineWidth		= tdfxDDLineWidth;
+   ctx->Driver.LogicOpcode		= tdfxDDLogicOp;
 #if 0
-   ctx->Driver.LogicOpcode		= tdfxDDLogicOpCode;
    ctx->Driver.PolygonMode		= NULL;
 #endif
    ctx->Driver.PolygonStipple		= tdfxDDPolygonStipple;

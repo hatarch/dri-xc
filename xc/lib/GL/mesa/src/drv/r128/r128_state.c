@@ -183,6 +183,11 @@ static void r128DDBlendEquation( GLcontext *ctx, GLenum mode )
 
    FLUSH_BATCH( rmesa );
    rmesa->new_state |= R128_NEW_ALPHA;
+
+   if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+      rmesa->Fallback |= R128_FALLBACK_LOGICOP;
+   else
+      rmesa->Fallback &= ~R128_FALLBACK_LOGICOP;
 }
 
 static void r128DDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
@@ -583,9 +588,9 @@ static void r128DDColor( GLcontext *ctx,
 
 static void r128DDLogicOpCode( GLcontext *ctx, GLenum opcode )
 {
-   if ( ctx->Color.ColorLogicOpEnabled ) {
-      r128ContextPtr rmesa = R128_CONTEXT(ctx);
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
+   if ( ctx->Color.ColorLogicOpEnabled ) {
       FLUSH_BATCH( rmesa );
 
       if ( opcode == GL_COPY ) {
@@ -594,6 +599,8 @@ static void r128DDLogicOpCode( GLcontext *ctx, GLenum opcode )
          rmesa->Fallback |= R128_FALLBACK_LOGICOP;
       }
    }
+   else
+      rmesa->Fallback &= ~R128_FALLBACK_LOGICOP;
 }
 
 static GLboolean r128DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
@@ -700,9 +707,17 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    switch ( cap ) {
    case GL_ALPHA_TEST:
+      FLUSH_BATCH( rmesa );
+      rmesa->new_state |= R128_NEW_ALPHA;
+      break;
+
    case GL_BLEND:
       FLUSH_BATCH( rmesa );
       rmesa->new_state |= R128_NEW_ALPHA;
+      if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+	 rmesa->Fallback |= R128_FALLBACK_LOGICOP;
+      else
+	 rmesa->Fallback &= ~R128_FALLBACK_LOGICOP;
       break;
 
    case GL_CULL_FACE:
@@ -738,7 +753,6 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       rmesa->new_state |= R128_NEW_FOG;
       break;
 
-   case GL_INDEX_LOGIC_OP:
    case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( rmesa );
       if ( state && ctx->Color.LogicOp != GL_COPY ) {
