@@ -235,6 +235,10 @@ static GLboolean gamma_run_render( GLcontext *ctx,
    if (VB->ClipOrMask || gmesa->RenderIndex != 0 || ctx->Line.StippleFlag)
       return GL_TRUE;		/* don't handle clipping or stipple here */
 
+   /* We don't do elts */
+   if (VB->Elts)
+      return GL_TRUE;
+
    if (stage->inputs & VERT_TEX0) 
       gmesa->DoTex = 1;
    else 
