@@ -33,6 +33,8 @@
 #include "image.h"
 #include "macros.h"
 
+#undef FFB_BITMAP_TRACE
+
 static void
 ffb_bitmap(GLcontext *ctx, GLint px, GLint py,
 	   GLsizei width, GLsizei height,
@@ -51,6 +53,16 @@ ffb_bitmap(GLcontext *ctx, GLint px, GLint py,
 		_swrast_Bitmap(ctx, px, py, width,
 			       height, unpack, bitmap);
 
+	pixel = (((((GLuint)(ctx->Current.RasterColor[0] * 255.0f)) & 0xff) <<  0) |
+		 ((((GLuint)(ctx->Current.RasterColor[1] * 255.0f)) & 0xff) <<  8) |
+		 ((((GLuint)(ctx->Current.RasterColor[2] * 255.0f)) & 0xff) << 16) |
+		 ((((GLuint)(ctx->Current.RasterColor[3] * 255.0f)) & 0xff) << 24));
+
+#ifdef FFB_BITMAP_TRACE
+	fprintf(stderr, "ffb_bitmap: ppc(%08x) fbc(%08x) cmp(%08x) pixel(%08x)\n",
+		fmesa->ppc, fmesa->fbc, fmesa->cmp, pixel);
+#endif
+
 	LOCK_HARDWARE(fmesa);
 	fmesa->hw_locked = 1;
 
@@ -61,12 +73,9 @@ ffb_bitmap(GLcontext *ctx, GLint px, GLint py,
 
 	FFBWait(fmesa, ffb);
 	ffb->ppc = ((ppc &
-		     ~(FFB_PPC_ZS_MASK | FFB_PPC_CS_MASK))
-		    | (FFB_PPC_ZS_CONST | FFB_PPC_CS_VAR));
-	pixel = (((((GLuint)(ctx->Current.RasterColor[0] * 255.0f)) & 0xff) <<  0) |
-		 ((((GLuint)(ctx->Current.RasterColor[1] * 255.0f)) & 0xff) <<  8) |
-		 ((((GLuint)(ctx->Current.RasterColor[2] * 255.0f)) & 0xff) << 16) |
-		 ((((GLuint)(ctx->Current.RasterColor[3] * 255.0f)) & 0xff) << 24));
+		     ~(FFB_PPC_ZS_MASK | FFB_PPC_CS_MASK | FFB_PPC_XS_MASK))
+		    | (FFB_PPC_ZS_CONST | FFB_PPC_CS_VAR |
+		       (ctx->Color.BlendEnabled ? FFB_PPC_XS_VAR : FFB_PPC_XS_WID)));
 	ffb->constz = ((GLuint) (ctx->Current.RasterPos[2] * 0x0fffffff));
 	fmesa->ffbScreen->rp_active = 1;
 	FFBWait(fmesa, ffb);
