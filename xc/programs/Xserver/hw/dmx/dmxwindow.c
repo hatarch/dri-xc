@@ -620,7 +620,7 @@ Bool dmxGetWindowInformation(WindowPtr pWindow, CARD32 *screen, CARD32 *window,
         return False;
     }
 
-                                /* FIXME: check for OBO errors */
+                                /* Compute display-relative coordinates */
     vis->x          = pWindow->drawable.x;
     vis->y          = pWindow->drawable.y;
     vis->width      = pWindow->drawable.width;
@@ -640,5 +640,10 @@ Bool dmxGetWindowInformation(WindowPtr pWindow, CARD32 *screen, CARD32 *window,
     if (pos->y + pos->height > pWindow->drawable.pScreen->height) {
         vis->height = pWindow->drawable.pScreen->height - pos->y;
     }
+
+                                /* Convert to window-relative coordinates */
+    vis->x -= pos->x;
+    vis->y -= pos->y;
+    
     return True;
 }

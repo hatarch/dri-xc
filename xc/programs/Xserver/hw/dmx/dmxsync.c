@@ -38,7 +38,7 @@
 #include "dmxstat.h"
 #include "dmxlog.h"
 
-static int        dmxSyncInterval;
+static int        dmxSyncInterval = 100; /* Default interval in milliseconds */
 static OsTimerPtr dmxSyncTimer;
 static int        dmxSyncBlocked;
 static int        dmxSyncPending;
@@ -98,6 +98,8 @@ void dmxSyncInit(void)
         RegisterBlockAndWakeupHandlers(dmxSyncBlockHandler,
                                        dmxSyncWakeupHandler,
                                        NULL);
+        dmxLog(dmxInfo, "XSync batching with %d ms interval\n",
+               dmxSyncInterval);
     }
 }
 

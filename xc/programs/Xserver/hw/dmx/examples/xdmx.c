@@ -37,19 +37,125 @@
 #include <X11/Xlib.h>
 #include "dmxext.h"
 
+static void indent(int level)
+{
+    int i;
+    for (i = 0; i < level; i++) printf("    ");
+}
+
+static void print_window_id(const char *displayName, Display *display,
+                            Window window, int level, int child)
+{
+    char                 *name;
+    
+    if (!XFetchName(display, window, &name)) name = NULL;
+    indent(level);
+    if (child) printf("(%d) ", child);
+    printf("%s window 0x%08lx: %s%s\n",
+           displayName,
+           window,
+           name ? name : "",
+           (window == DefaultRootWindow(display))
+           ? " (DMX root window)" : "");
+    if (name) XFree(name);
+}
+
+static void print_info(Display *display, Window window, int level, int child)
+{
+    DMXWindowInformation winf[128];
+    int                  count;
+    int                  i;
+    
+    if (!DMXGetWindowInformation(display, window, &count, 128, winf)) {
+        printf("Could not get window information for 0x%08lx\n",
+               window);
+        exit(-2);
+    }
+    printf("\n");
+    print_window_id("DMX", display, window, level, child);
+    for (i = 0; i < count; i++) {
+        DMXScreenInformation sinf;
+        Display              *backend;
+
+        /* This could also be cached -- the information doesn't change. */
+        if (!DMXGetScreenInformation(display, i, &sinf)) {
+            printf("Could not get screen information for screen %d\n", i);
+            exit(-2);
+        }
+        if (!(backend = XOpenDisplay(sinf.displayName))) {
+            printf("Cannot open backend display %s\n", sinf.displayName);
+            exit(-2);
+        }
+        XCloseDisplay(backend);
+        
+        indent(level+1);
+        printf("%s window 0x%08lx: %dx%d%+d%+d",
+               sinf.displayName,
+               winf[i].window,
+               winf[i].pos.width, winf[i].pos.height,
+               winf[i].pos.x, winf[i].pos.y);
+        if (!winf[i].vis.width
+            && !winf[i].vis.height
+            && !winf[i].vis.x
+            && !winf[i].vis.y) printf(" not visible\n");
+        else if (winf[i].vis.width == winf[i].pos.width
+                 && winf[i].vis.height == winf[i].pos.height) {
+            printf( " %+d%+d\n", winf[i].vis.x, winf[i].vis.y);
+        } else {
+            printf( " %dx%d%+d%+d\n",
+                    winf[i].vis.width, winf[i].vis.height,
+                    winf[i].vis.x, winf[i].vis.y);
+        }
+    }
+}
+
+static void print_tree(Display *display, Window window, int level, int child)
+{
+    Window       root, parent;
+    Window       *list;
+    unsigned int count;
+    unsigned int i;
+
+    print_info(display, window, level, child);
+    
+    if (!XQueryTree(display, window, &root, &parent, &list, &count)) {
+        printf("Cannot query window tree for 0x%08lx\n", window);
+        exit(-3);
+    }
+
+    if (count) {
+        indent(level+1);
+        printf("%d child%s:\n", count, count > 1 ? "ren" : "");
+        for (i = 0; i < count; i++) {
+            print_tree(display, list[i], level+1, i+1);
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
-    Display              *display = XOpenDisplay(NULL);
+    Display              *display = NULL;
+    Window               window   = 0;
     int                  event_base;
     int                  error_base;
     int                  major_version, minor_version, patch_version;
+    DMXScreenInformation sinf;
     int                  count;
     int                  i;
-    DMXScreenInformation sinf;
-    DMXWindowInformation winf[128];
 
-    if (!display) {
-        printf("Cannot open display\n");
+    if (argc == 2 || argc == 3) {
+        if (!(display = XOpenDisplay(argv[1]))) {
+            printf("Cannot open display %s\n", argv[1]);
+            return -1;
+        }
+        if (argc == 3) window = strtol(argv[2], NULL, 0);
+    } else {
+        printf("Usage: %s display [windowid]\n", argv[0]);
+        return -1;
+    }
+
+    if (!display && !(display = XOpenDisplay(NULL))) {
+        printf("Cannot open default display\n");
         return -1;
     }
 
@@ -87,24 +193,8 @@ int main(int argc, char **argv)
                sinf.xorigin, sinf.yorigin);
     }
 
-    if (!DMXGetWindowInformation(display,
-#if 0
-                                 0x200001,
-#else
-                                 DefaultRootWindow(display),
-#endif
-                                 &count, 128, winf)) {
-        printf("Could not get window information\n");
-        return -1;
-    }
-    for (i = 0; i < count; i++) {
-        printf("%d: %d %lu pos=%dx%d+%d+%d vis=%dx%d+%d+%d\n",
-               i, winf[i].screen, winf[i].window,
-               winf[i].pos.width, winf[i].pos.height,
-               winf[i].pos.x, winf[i].pos.y,
-               winf[i].vis.width, winf[i].vis.height,
-               winf[i].vis.x, winf[i].vis.y);
-    }
+    if (window) print_info(display, window, 0, 0);
+    else        print_tree(display, DefaultRootWindow(display), 0, 0);
     
     XCloseDisplay(display);
     return 0;

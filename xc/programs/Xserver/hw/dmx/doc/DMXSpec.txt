@@ -30,6 +30,8 @@
     CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
+
+
 1. Overview
 
     The client-to-server DMX extension to the X protocol (DMX) provides
@@ -39,15 +41,21 @@
 
     The name for this extension is "DMX".
 
+
+
 2. Syntactic conventions
 
     This document uses the same syntactic conventions requests and data
     types as [X11R6.4].
 
+
+
 3. Data types
 
     No new data types are defined by this extension.  All data types
     referenced in this document are defined in [X11R6.4].
+
+
 
 4. Requests
 
@@ -137,13 +145,34 @@
            to obtain more information about the screen),
         2) the window ID on the back-end server of the window containing
            that portion,
-        3) the position and dimensions of the window on the backend, and
-        4) the visible area of the window on the backend (all zeros for
-           windows that are not visible)
+        3) the position and dimensions of the window on the backend, in
+           screen coordinates, and
+        4) the visible area of the window on the backend, in
+           window-relative coordinates (all zeros for windows that are
+           not visible)
     Note that DMX allows multiple back-end windows to overlap in their
     view of the DMX logical window.  Further, a logical window does not
     have to be completely covered by back-end windows -- there may be
     gaps.
+
+    As an example, consider a 500x500 window that spans the top two
+    1024x768 backend displays (A and B) of a 2048x1536 DMX display
+    composed of 4 1024x768 backend displays arranged in a cube:
+        A B
+        C D
+
+    In this case, the DMXGetWindowInformation call would return the
+    following information for the 500x500 window:
+
+    display A: 500x500 window at 1024-250,0 (relative to back end)
+               with 250x500 visible at 0,0 (relative to window origin)
+
+    display B: 500x500 window at -250,0 (relative to back end)
+               with 250x500 visible at 250,0 (relative to window origin)
+
+    display C: 500x500 window at 1024-250,-768 with 0x0 visible at 0,0
+
+    display D: 500x500 window at -250,-768 with 0x0 visible at 0,0
 
 
 
@@ -151,9 +180,13 @@
 
     No new events are defined by this extension.
 
+
+
 6. Errors
 
     No new events are defined by this extension.
+
+
 
 7. Encoding
 
@@ -228,7 +261,11 @@
     No changes to existing requests, replies, or events are necessitated
     by this extension.
 
+
+
 9. Acknowledgments
+
+
 
 10. References
 
