@@ -150,7 +150,7 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
    case 24:
       break;
    case 16:
-      numConfigs = 4;
+      numConfigs = 8;
 
       if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
 						     numConfigs))) {
@@ -173,7 +173,7 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
       i = 0;
       depth = 1;
       for (accum = 0; accum <= 1; accum++) {
-         for (stencil = 0; stencil <= 0; stencil++) { /* no stencil for now */
+         for (stencil = 0; stencil <= 1; stencil++) { /* no stencil for now */
             for (db=1; db>=0; db--) {
                pConfigs[i].vid = -1;
                pConfigs[i].class = -1;
@@ -234,7 +234,7 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
       break;
 
    case 32:
-      numConfigs = 4;
+      numConfigs = 8;
 
       if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
 						     numConfigs))) {
@@ -257,7 +257,7 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
       i = 0;
       depth = 1;
       for (accum = 0; accum <= 1; accum++) {
-         for (stencil = 0; stencil <= 0; stencil++) { /* no stencil for now */
+         for (stencil = 0; stencil <= 1; stencil++) { 
             for (db=1; db>=0; db--) {
                pConfigs[i].vid = -1;
                pConfigs[i].class = -1;
@@ -287,7 +287,10 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
                pConfigs[i].stereo = FALSE;
                pConfigs[i].bufferSize = 32;
                if (depth)
-                  pConfigs[i].depthSize = 32;
+		  if (stencil) 
+		     pConfigs[i].depthSize = 24;
+		  else
+		     pConfigs[i].depthSize = 32;
                else 
                   pConfigs[i].depthSize = 0;
                if (stencil)
@@ -296,7 +299,7 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].stencilSize = 0;
                pConfigs[i].auxBuffers = 0;
                pConfigs[i].level = 0;
-               if (stencil || accum)
+               if (accum)
                   pConfigs[i].visualRating = GLX_SLOW_VISUAL_EXT;
                else
                   pConfigs[i].visualRating = GLX_NONE_EXT;
