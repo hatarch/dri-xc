@@ -57,12 +57,15 @@
 #include "xf86_ansic.h"
 #endif
 
-static int XF86SmtErrorBase;
-static int XF86SmtEventBase;
-RESTYPE    XF86SmtSegType;
+static int          XF86SmtErrorBase;
+static int          XF86SmtEventBase;
+static int          XF86SmtServerAreaId = -1;
+XtransSmtSrv        *XF86SmtServerArea  = NULL;
+RESTYPE             XF86SmtSegType;
+
 #if 0
-static int XF86SmtGeneration = 0;
-static int XF86SmtClientPrivateIndex;
+static int          XF86SmtGeneration = 0;
+static int          XF86SmtClientPrivateIndex;
 #endif
 
 extern void XFree86SMTExtensionInit(void);
@@ -76,6 +79,15 @@ static DISPATCH_PROC(SProcXF86SMTDispatch);
 
 static void XF86SMTResetProc (ExtensionEntry *extEntry)
 {
+    if (XF86SmtServerArea) {
+	if (shmctl(XF86SmtServerAreaId, IPC_RMID, NULL))
+	    ErrorF("RMID failed, errno = %d\n", errno);
+	if (shmdt(XF86SmtServerArea))
+	    ErrorF("shmdt failed, errno = %d\n", errno);
+	XF86SmtServerAreaId = -1;
+	XF86SmtServerArea   = NULL;
+    }
+
     ErrorF("******************* SMT RESET ********************\n");
 }
 
@@ -88,7 +100,28 @@ static int XF86SMTDetachSegment(pointer value, XID shmseg)
 void XFree86SMTExtensionInit(void)
 {
     ExtensionEntry* extEntry;
+    struct shmid_ds buf;
 
+    XF86SmtServerAreaId = shmget(IPC_PRIVATE, sizeof(*XF86SmtServerArea),
+				 IPC_CREAT);
+    if (XF86SmtServerAreaId == -1) {
+	ErrorF("****************** SMT Extension Initialized **********\n");
+	return;
+    }
+    
+    shmctl(XF86SmtServerAreaId, IPC_STAT, &buf);
+    buf.shm_perm.mode = 0755;
+    shmctl(XF86SmtServerAreaId, IPC_SET, &buf);
+
+    XF86SmtServerArea = shmat(XF86SmtServerAreaId, 0, SHM_RND);
+    if (XF86SmtServerArea == (void *)(-1)) {
+	ErrorF("****************** SMT Extension Initialized **********\n");
+	shmctl(XF86SmtServerAreaId, IPC_RMID, NULL);
+	XF86SmtServerAreaId = -1;
+	XF86SmtServerArea   = NULL;
+	return;
+    }
+    
     XF86SmtSegType = CreateNewResourceType(XF86SMTDetachSegment);
     if (XF86SmtSegType
 	&& (extEntry = AddExtension(XF86SMTNAME,
@@ -143,6 +176,7 @@ static int ProcXF86SMTOpen(ClientPtr client)
     rep.sequenceNumber = client->sequence;
     rep.size           = stuff->size;
     rep.shmid          = shmget(IPC_PRIVATE, rep.size, IPC_CREAT);
+    rep.serverid       = XF86SmtServerAreaId;
 
     ErrorF("********** Got %d, errno = %d, size = %d\n",
 	   rep.shmid, errno, rep.size);
@@ -154,13 +188,13 @@ static int ProcXF86SMTOpen(ClientPtr client)
     buf.shm_perm.mode  = 0770;
     shmctl(rep.shmid, IPC_SET, &buf);
 
-    shmbuf = shmat(rep.shmid, 0, 0);
+    shmbuf = shmat(rep.shmid, 0, SHM_RND);
     if (shmbuf == (void *)(-1)
 	|| _XSERVTransSmtStart(((OsCommPtr)client->osPrivate)->trans_conn,
-			    shmbuf, buf.shm_segsz, client)) {
+			       shmbuf, buf.shm_segsz, client)) {
 	ErrorF("SmtStart FAILED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
 	shmctl(rep.shmid, IPC_RMID, NULL);
-	shmdt(shmbuf);
+	if (shmbuf != (void *)(-1)) shmdt(shmbuf);
 	return BadAlloc;
     }
     WriteToClient(client, sizeof(xXF86SmtOpenReply), (char *)&rep);
