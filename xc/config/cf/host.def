@@ -22,4 +22,3 @@
 
 /* Include Shared Memory Transport */
 #define BuildXF86SmtExt YES
-#define BuildXF86SmtLibrary YES

@@ -286,9 +286,6 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.54 1999/11/19 13:53:21 hohndel Exp $
 #ifndef BuildXF86SmtExt
 #define BuildXF86SmtExt         NO
 #endif
-#ifndef BuildXF86SmtLibrary
-#define BuildXF86SmtLibrary     BuildXF86SmtExt
-#endif
 
 #ifndef BuildMiscDocs
 #define BuildMiscDocs		NO
@@ -721,7 +718,7 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 	ShapeDefines XInputDefines XkbDefines LbxDefines AppgroupDefines \
 	XCSecurityDefines CupDefines PervasiveDBEDefines \
 	XF86BigfontExtensionDefines DPMSDefines \
-	LowMemDefines XprintDefines XineramaDefines \
+	LowMemDefines XprintDefines XineramaDefines XF86SmtExtensionDefines \
 	SitePervasiveExtensionDefines
 #endif
 #ifndef SiteExtensionDefines
@@ -1277,21 +1274,6 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #endif
 #ifndef ProfileLibXxf86rush
 #define ProfileLibXxf86rush	NO
-#endif
-#endif
-
-#if BuildXF86SmtLibrary
-#ifndef SharedLibXxf86smt
-#define SharedLibXxf86smt	NO
-#endif
-#ifndef NormalLibXxf86smt
-#define NormalLibXxf86smt	YES
-#endif
-#ifndef DebugLibXxf86smt
-#define DebugLibXxf86smt	NO
-#endif
-#ifndef ProfileLibXxf86smt
-#define ProfileLibXxf86smt	NO
 #endif
 #endif
 
