@@ -62,7 +62,7 @@ void *dmxConfigAlloc(unsigned long bytes)
 void *dmxConfigRealloc(void *orig, unsigned long orig_bytes,
                        unsigned long bytes)
 {
-    void *area = realloc(orig, bytes);
+    unsigned char *area = realloc(orig, bytes);
     if (!area) {
         dmxConfigLog("dmxConfigRealloc: out of memory\n");
         return NULL;
