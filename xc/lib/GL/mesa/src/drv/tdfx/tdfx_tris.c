@@ -1,10 +1,38 @@
-/* $XFree86$ */ /* -*- c-basic-offset: 3 -*- */
+/* -*- mode: c; c-basic-offset: 3 -*-
+ *
+ * Copyright 2000 VA Linux Systems Inc., Fremont, California.
+ *
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the next
+ * paragraph) shall be included in all copies or substantial portions of the
+ * Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * VA LINUX SYSTEMS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
+ * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+/* $XFree86$ */
 
 /*
- * Authors:
+ * Original rewrite:
+ *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
- * Hacked by:
- *   Gareth Hughes <gareth@valinux.com>
+ * Authors:
+ *	Gareth Hughes <gareth@valinux.com>
+ *	Brian Paul <brianp@valinux.com>
+ *	Keith Whitwell <keithw@valinux.com>
  *
  */
 
@@ -193,7 +221,7 @@ static void tdfx_render_vb_tri_strip( struct vertex_buffer *VB,
 {
    tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
    grDrawVertexArrayContiguous( GR_TRIANGLE_STRIP, count-start, fxVB+start,
-				sizeof(*fxVB)); 
+				sizeof(*fxVB));
    (void) parity;
 }
 
@@ -270,7 +298,7 @@ do {								\
 #include "render_tmp.h"
 
 
-static void tdfxDDRenderEltsRaw( struct vertex_buffer *VB ) 
+static void tdfxDDRenderEltsRaw( struct vertex_buffer *VB )
 {
    GLcontext *ctx = VB->ctx;
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
@@ -413,8 +441,8 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
 				       DD_QUAD_SW_RASTERIZE);
 	 fxMesa->RenderIndex |= TDFX_FALLBACK_BIT;
       }
-      
-      if (flags & (DD_LINE_WIDTH | DD_POINT_SIZE)) 
+
+      if (flags & (DD_LINE_WIDTH | DD_POINT_SIZE))
 	 fxMesa->RenderVBRawTab = 0;
 
       fxMesa->RenderElementsRaw = gl_render_elts;
@@ -436,8 +464,8 @@ void tdfxDDToggleTriCliprects( GLcontext *ctx )
 
    if (fxMesa->Fallback)
       return;
-       
-   if (fxMesa->numClipRects > 1) 
+
+   if (fxMesa->numClipRects > 1)
       newidx = (fxMesa->RenderIndex |= TDFX_CLIPRECT_BIT);
    else
       newidx = (fxMesa->RenderIndex &= ~TDFX_CLIPRECT_BIT);
@@ -469,8 +497,8 @@ void tdfxDDToggleTriCliprects( GLcontext *ctx )
    fxMesa->QuadFunc	= rast_tab[newidx].quad;
    fxMesa->RenderVBRawTab = rast_tab[newidx].render_tab;
 
-   if (newidx == 0 && 
-       (ctx->IndirectTriangles & (DD_LINE_WIDTH|DD_POINT_SIZE)) == 0)       
+   if (newidx == 0 &&
+       (ctx->IndirectTriangles & (DD_LINE_WIDTH|DD_POINT_SIZE)) == 0)
       fxMesa->RenderElementsRaw = tdfxDDRenderEltsRaw;
    else
       fxMesa->RenderElementsRaw = gl_render_elts;

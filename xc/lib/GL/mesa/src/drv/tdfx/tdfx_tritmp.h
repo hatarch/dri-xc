@@ -1,3 +1,39 @@
+/* -*- mode: c; c-basic-offset: 3 -*-
+ *
+ * Copyright 2000 VA Linux Systems Inc., Fremont, California.
+ *
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the next
+ * paragraph) shall be included in all copies or substantial portions of the
+ * Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * VA LINUX SYSTEMS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
+ * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+/* $XFree86$ */
+
+/*
+ * Original rewrite:
+ *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *
+ * Authors:
+ *	Gareth Hughes <gareth@valinux.com>
+ *	Keith Whitwell <keithw@valinux.com>
+ *
+ */
 
 static __inline void TAG(triangle)( GLcontext *ctx,
 				    GLuint e0, GLuint e1, GLuint e2,
@@ -91,7 +127,7 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 #if (IND & TDFX_CLIPRECT_BIT)
    BEGIN_CLIP_LOOP_LOCKED( fxMesa );
    grDrawTriangle( v[0], v[1], v[2] );
-   END_CLIP_LOOP_LOCKED( fxMesa ); 
+   END_CLIP_LOOP_LOCKED( fxMesa );
 #else
    grDrawTriangle( v[0], v[1], v[2] );
 #endif
@@ -130,7 +166,7 @@ static __inline void TAG(quad)( GLcontext *ctx, GLuint e0,
 #endif
 
 #if (IND & TDFX_CLIPRECT_BIT)
-    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx); 
+    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 #endif
 
 
@@ -219,7 +255,7 @@ static __inline void TAG(quad)( GLcontext *ctx, GLuint e0,
 /*     grDrawVertexArray( GR_TRIANGLE_FAN, 4, v );  */
    grDrawTriangle( v[0], v[1], v[3] );
    grDrawTriangle( v[1], v[2], v[3] );
-   END_CLIP_LOOP_LOCKED( fxMesa ); 
+   END_CLIP_LOOP_LOCKED( fxMesa );
 #else
 /*     grDrawVertexArray( GR_TRIANGLE_FAN, 4, v );  */
    grDrawTriangle( v[0], v[1], v[3] );
@@ -245,7 +281,7 @@ static __inline void TAG(quad)( GLcontext *ctx, GLuint e0,
 
 
 
-static __inline void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, 
+static __inline void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1,
 				GLuint pv )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
@@ -284,7 +320,7 @@ static __inline void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1,
    if (IND & TDFX_CLIPRECT_BIT) {
       BEGIN_CLIP_LOOP_LOCKED( fxMesa );
       tdfx_draw_line( fxMesa, &fxVB[v0], &fxVB[v1], width );
-      END_CLIP_LOOP_LOCKED( fxMesa ); 
+      END_CLIP_LOOP_LOCKED( fxMesa );
    } else
       tdfx_draw_line( fxMesa, &fxVB[v0], &fxVB[v1], width );
 
@@ -310,7 +346,7 @@ static __inline void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 
    for ( i = first ; i < last ; i++ ) {
       if ( VB->ClipMask[i] == 0 ) {
-	 if ( IND & (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT) ) 
+	 if ( IND & (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT) )
 	 {
 	    tdfxVertex tmp0 = fxVB[i];
 
@@ -327,16 +363,16 @@ static __inline void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 	    if (IND & TDFX_CLIPRECT_BIT) {
 	       BEGIN_CLIP_LOOP_LOCKED( fxMesa );
 	       tdfx_draw_point( fxMesa, &tmp0, sz );
-	       END_CLIP_LOOP_LOCKED( fxMesa ); 
+	       END_CLIP_LOOP_LOCKED( fxMesa );
 	    } else
 	       tdfx_draw_point( fxMesa, &tmp0, sz );
-	 } 
-	 else if (IND & TDFX_CLIPRECT_BIT) 
+	 }
+	 else if (IND & TDFX_CLIPRECT_BIT)
 	 {
 	    BEGIN_CLIP_LOOP_LOCKED( fxMesa );
 	    tdfx_draw_point( fxMesa, &fxVB[i], sz );
-	    END_CLIP_LOOP_LOCKED( fxMesa ); 
-	 } 
+	    END_CLIP_LOOP_LOCKED( fxMesa );
+	 }
 	 else
 	    tdfx_draw_point( fxMesa, &fxVB[i], sz );
       }
@@ -347,7 +383,7 @@ static __inline void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 
 
 /* Accelerate unclipped VB rendering when fxMesa->renderIndex != 0
- * 
+ *
  * The versions for renderIndex == 0 are further optimized and appear
  * in tdfx_tris.c
  */

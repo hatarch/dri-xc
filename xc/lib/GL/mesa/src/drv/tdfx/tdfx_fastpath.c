@@ -1,10 +1,37 @@
-/* $XFree86$ */ /* -*- c-basic-offset: 3 -*- */
+/* -*- mode: c; c-basic-offset: 3 -*-
+ *
+ * Copyright 2000 VA Linux Systems Inc., Fremont, California.
+ *
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the next
+ * paragraph) shall be included in all copies or substantial portions of the
+ * Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * VA LINUX SYSTEMS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
+ * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+/* $XFree86$ */
 
 /*
- * Authors:
+ * Original rewrite:
+ *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
- * Hacked by:
- *   Gareth Hughes <gareth@valinux.com>
+ * Authors:
+ *	Gareth Hughes <gareth@valinux.com>
+ *	Keith Whitwell <keithw@valinux.com>
  *
  */
 
@@ -31,7 +58,7 @@ struct tdfx_fast_tab {
 
 #define POINT(x)   tdfx_draw_point( fxMesa, &vert[x], psize )
 #define LINE(x,y)  tdfx_draw_line( fxMesa, &vert[x], &vert[y], lwidth )
-#define TRI(x,y,z) grDrawTriangle( &vert[x], &vert[y], &vert[z] ); 
+#define TRI(x,y,z) grDrawTriangle( &vert[x], &vert[y], &vert[z] );
 
 
 #define INDIRECT_TRI(x,y,z)						\
@@ -451,7 +478,7 @@ static void tdfx_render_elements_direct( struct vertex_buffer *VB )
 
    if ( fxMesa->new_state )
       tdfxDDUpdateHwState( ctx );
-      
+
    BEGIN_CLIP_LOOP( fxMesa );
    do {
       func( VB, 0, nr, 0 );
@@ -537,7 +564,7 @@ void tdfxDDFastPath( struct vertex_buffer *VB )
    gl_prepare_arrays_cva( VB );   /* still need this */
 
    /* Reserve enough space for the pathological case */
-   if ( VB->EltPtr->count * 12 > fxVB->size ) 
+   if ( VB->EltPtr->count * 12 > fxVB->size )
       tdfxDDResizeVB( VB, VB->EltPtr->count * 12 );
 
    tab->build_vertices( VB, 1 );	/* object->clip space */

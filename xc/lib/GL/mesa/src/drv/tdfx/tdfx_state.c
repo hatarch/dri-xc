@@ -1,11 +1,37 @@
-/* $XFree86$ */ /* -*- c-basic-offset: 3 -*- */
+/* -*- mode: c; c-basic-offset: 3 -*-
+ *
+ * Copyright 2000 VA Linux Systems Inc., Fremont, California.
+ *
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the next
+ * paragraph) shall be included in all copies or substantial portions of the
+ * Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * VA LINUX SYSTEMS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
+ * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+/* $XFree86$ */
 
 /*
- * Authors:
+ * Original rewrite:
+ *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
- * Hacked by:
- *   Gareth Hughes <gareth@valinux.com>
- *   Brian Paul <brianp@valinux.com>
+ * Authors:
+ *	Gareth Hughes <gareth@valinux.com>
+ *	Brian Paul <brianp@valinux.com>
  *
  */
 
@@ -949,7 +975,7 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_STENCIL_TEST:
       FLUSH_BATCH( fxMesa );
-      if (fxMesa->haveHwStencil) 
+      if (fxMesa->haveHwStencil)
 	 fxMesa->new_state |= TDFX_NEW_STENCIL;
       else if (state)
 	 fxMesa->Fallback |= TDFX_FALLBACK_STENCIL;
@@ -1042,8 +1068,8 @@ static void tdfxDDSetReadBuffer( GLcontext *ctx,
 }
 
 /* =============================================================
- * Polygon stipple 
- */ 
+ * Polygon stipple
+ */
 
 static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
@@ -1065,7 +1091,7 @@ static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    q[3] = mask[12];
 
    for (k = 0 ; k < 8 ; k++)
-      for (j = 0 ; j < 4; j++) 
+      for (j = 0 ; j < 4; j++)
 	 for (i = 0 ; i < 4 ; i++,m++) {
 	    if (*m != q[j]) {
 	       ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
@@ -1078,7 +1104,7 @@ static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    fxMesa->Stipple.Pattern = ( (q[0] << 0) |
                                (q[1] << 8) |
                                (q[2] << 16) |
-                               (q[3] << 24) );   
+                               (q[3] << 24) );
    fxMesa->dirty |= TDFX_UPLOAD_STIPPLE;
 }
 
@@ -1209,12 +1235,12 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
 static void tdfxDDRenderStart( GLcontext *ctx )
 {
    tdfxDDUpdateHwState( ctx );
-   LOCK_HARDWARE( TDFX_CONTEXT(ctx) ); 
+   LOCK_HARDWARE( TDFX_CONTEXT(ctx) );
 }
 
 static void tdfxDDRenderFinish( GLcontext *ctx )
 {
-   UNLOCK_HARDWARE( TDFX_CONTEXT(ctx) ); 
+   UNLOCK_HARDWARE( TDFX_CONTEXT(ctx) );
 }
 
 #define INTERESTED (~(NEW_MODELVIEW |		\
