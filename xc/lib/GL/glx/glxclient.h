@@ -41,9 +41,6 @@
 #include <X11/Xlibint.h>
 #include <string.h>
 #include <stdlib.h>
-#ifdef GLX_DIRECT_RENDERING
-#include "dri_glapi.h"
-#endif
 
 #define GLX_MAJOR_VERSION	1	/* current version numbers */
 #define GLX_MINOR_VERSION	2
@@ -64,6 +61,7 @@ typedef struct __GLXdisplayPrivateRec __GLXdisplayPrivate;
 ** #define NEED_WRAP_GL_FUNCS in the appropriate source files.
 */
 #include "indirect.h"
+#include "dri_glapi.h"
 
 /*
 ** The following structures define the interface between the GLX client
@@ -199,6 +197,9 @@ struct __DRIdrawableRec {
 ** dependent methods.
 */
 extern void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp);
+
+
+extern void DRI_glXUseXFont( Font font, int first, int count, int listbase );
 
 #endif
 
@@ -429,12 +430,6 @@ struct __GLXcontextRec {
 
 #ifdef GLX_DIRECT_RENDERING
     /*
-    ** API function pointers for this context.  The function pointers
-    ** can be changed by the DRI library.
-    */
-    __GLapi glAPI;
-
-    /*
     ** Per context direct rendering interface functions and data.
     */
     __DRIcontext driContext;
@@ -555,6 +550,7 @@ extern int __glXDebug;
 extern __GLXcontext *__glXcurrentContext;
 #define __glXGetCurrentContext()	__glXcurrentContext
 #define __glXSetCurrentContext(gc)	__glXcurrentContext = gc
+
 
 /*
 ** Global lock for all threads in this address space using the GLX

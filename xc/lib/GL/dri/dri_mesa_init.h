@@ -38,7 +38,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include "dri_glapi.h"
+/*#include "dri_glapi.h"*/
 #include "dri_xmesaapi.h"
 
 extern void *driMesaInitAPI(char *name, __XMESAapi *xmesa, __GLapi *gl);

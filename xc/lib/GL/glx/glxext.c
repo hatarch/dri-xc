@@ -33,6 +33,10 @@
 #include <stdio.h>
 #include <Xext.h>
 #include <extutil.h>
+#ifdef GLX_DIRECT_RENDERING
+#include "indirect_init.h"
+#include "glapi.h"
+#endif
 
 #ifdef DEBUG
 void __glXDumpDrawBuffer(__GLXcontext *ctx);
@@ -59,7 +63,16 @@ static __GLXcontext dummyContext = {
     sizeof(dummyBuffer),
 };
 
+
+#ifdef GLX_DIRECT_RENDERING
+/*
+** All indirect rendering contexts will share the same indirect dispatch table.
+*/
+static __GLapi IndirectAPI;
+#endif
+
 __GLXcontext *__glXcurrentContext = &dummyContext;
+
 
 /*
 ** You can set this cell to 1 to force the gl drawing stuff to be
@@ -98,6 +111,9 @@ int __glXCloseDisplay(Display *dpy, XExtCodes *codes)
   gc = __glXGetCurrentContext();
   if (dpy == gc->currentDpy) {
     __glXSetCurrentContext(&dummyContext);
+#ifdef GLX_DIRECT_RENDERING
+    _glapi_set_dispatch(NULL);  /* no-op functions */
+#endif
     __glXFreeContext(gc);
   }
 
@@ -389,6 +405,14 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
     __GLXdisplayPrivate *dpyPriv;
     XEDataObject dataObj;
     int major, minor;
+
+#ifdef GLX_DIRECT_RENDERING
+    /*
+    **Initialize the indirect GLX dispatch table.  It'll never change and
+    ** can be used by all indirect contexts.
+    */
+    glInitIndirectAPI(&IndirectAPI);
+#endif
 
     /* The one and only long long lock */
     __glXLock();
@@ -865,6 +889,11 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
 	}
 	if (gc) {
 	    __glXSetCurrentContext(gc);
+#ifdef GLX_DIRECT_RENDERING
+            if (!gc->isDirect) {
+               _glapi_set_dispatch(&IndirectAPI);
+            }
+#endif
 	    gc->currentDpy = dpy;
 	    gc->currentDrawable = draw;
 #ifdef GLX_DIRECT_RENDERING
@@ -873,6 +902,9 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
 	    gc->currentContextTag = reply.contextTag;
 	} else {
 	    __glXSetCurrentContext(&dummyContext);
+#ifdef GLX_DIRECT_RENDERING
+            _glapi_set_dispatch(NULL);  /* no-op functions */
+#endif
 	}
     }
     __glXUnlock();

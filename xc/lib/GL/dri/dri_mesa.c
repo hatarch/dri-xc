@@ -47,6 +47,11 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri_mesa_init.h"
 #include "dri_xmesaapi.h"
 
+#if XMESA_MAJOR_VERSION != 3 || XMESA_MINOR_VERSION != 3
+#error using wrong version of Mesa
+#endif
+
+
 /* Context binding */
 static Bool driMesaBindContext(Display *dpy, int scrn,
 			       GLXDrawable draw, GLXContext gc);
@@ -244,7 +249,9 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
     pcp = (__DRIcontextPrivate *)gc->driContext.private;
     pcp->driDrawablePriv = pdp;
     pdp->driContextPriv = pcp;
+#if 000
     gc->glAPI = psp->glAPI;
+#endif
     pdp->refcount++;
 
     /*

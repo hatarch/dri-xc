@@ -30,7 +30,6 @@ XCOMM 	glu \
 XCOMM 	glw
 
 SRCS = \
-	dri_glapi.c \
         clientattrib.c \
 	compsize.c \
 	eval.c \
@@ -50,7 +49,6 @@ SRCS = \
         xfont.c
 
 OBJS = \
-	dri_glapi.o \
         clientattrib.o \
 	compsize.o \
 	eval.o \
@@ -78,6 +76,7 @@ INCLUDES = -I$(TOP)/include \
 	   -I$(TOP)/include/extensions \
 	   -I$(TOP)/include/GL \
 	   -I$(INCLUDESRC) \
+	   -I../mesa/src \
 	   $(DRI_INCS)
 
 #include <Library.tmpl>

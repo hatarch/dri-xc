@@ -101,6 +101,10 @@ void *driMesaInitAPI(char *name, __XMESAapi *XMesaAPI, __GLapi *glAPI)
     XMesaAPI->SwapBuffers = resolveSymbol(handle, "XMesaSwapBuffers");
     XMesaAPI->MakeCurrent = resolveSymbol(handle, "XMesaMakeCurrent");
 
+#if 111
+#error    unexpected path
+#endif
+
     glAPI->Accum = resolveSymbol(handle, "glAccum");
     glAPI->AlphaFunc = resolveSymbol(handle, "glAlphaFunc");
     glAPI->AreTexturesResident =
@@ -454,6 +458,9 @@ void *driMesaInitAPI(char *name, __XMESAapi *XMesaAPI, __GLapi *glAPI)
     XMesaAPI->SwapBuffers = XMesaSwapBuffers;
     XMesaAPI->MakeCurrent = XMesaMakeCurrent;
 
+#if 111
+    memset(glAPI, 0, sizeof(*glAPI));
+#else
     glAPI->Accum = __glAccum;
     glAPI->AlphaFunc = __glAlphaFunc;
     glAPI->AreTexturesResident = __glAreTexturesResident;
@@ -790,6 +797,7 @@ void *driMesaInitAPI(char *name, __XMESAapi *XMesaAPI, __GLapi *glAPI)
     glAPI->Vertex4sv = __glVertex4sv;
     glAPI->VertexPointer = __glVertexPointer;
     glAPI->Viewport = __glViewport;
+#endif
 
     handle = (void *)1;
 #endif
