@@ -326,10 +326,12 @@ void radeonDDInitSpanFuncs( GLcontext *ctx )
 	ctx->Driver.ReadDepthPixels	= radeonReadDepthPixels_24_8;
 	ctx->Driver.WriteDepthPixels	= radeonWriteDepthPixels_24_8;
 
+#if 0 /* only need these for hardware stencil buffers */
 	ctx->Driver.ReadStencilSpan	= radeonReadStencilSpan_24_8;
 	ctx->Driver.WriteStencilSpan	= radeonWriteStencilSpan_24_8;
 	ctx->Driver.ReadStencilPixels	= radeonReadStencilPixels_24_8;
 	ctx->Driver.WriteStencilPixels	= radeonWriteStencilPixels_24_8;
+#endif
 	break;
 
     default:
