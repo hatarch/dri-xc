@@ -124,6 +124,7 @@ static GLint ElementsPerGroup(GLenum format, GLenum type)
       case GL_BLUE:
       case GL_ALPHA:
       case GL_LUMINANCE:
+      case GL_INTENSITY:
 	return 1;
       default:
 	return 0;
