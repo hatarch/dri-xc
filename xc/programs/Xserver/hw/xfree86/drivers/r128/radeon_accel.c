@@ -160,16 +160,14 @@ void RADEONEngineReset(ScrnInfoPtr pScrn)
     clock_cntl_index = INREG(RADEON_CLOCK_CNTL_INDEX);
     mclk_cntl        = INPLL(pScrn, RADEON_MCLK_CNTL);
 
-    OUTPLL(RADEON_MCLK_CNTL, (mclk_cntl |
-			      RADEON_FORCE_GCP |
-			      RADEON_FORCE_PIPE3D_CP));
+    OUTPLL(RADEON_MCLK_CNTL, (mclk_cntl | 0x000f0000));
 
-    gen_reset_cntl   = INREG(RADEON_GEN_RESET_CNTL);
+    gen_reset_cntl   = INREG(RADEON_RBBM_SOFT_RESET);
 
-    OUTREG(RADEON_GEN_RESET_CNTL, gen_reset_cntl | RADEON_SOFT_RESET_GUI);
-    INREG(RADEON_GEN_RESET_CNTL);
-    OUTREG(RADEON_GEN_RESET_CNTL, gen_reset_cntl & ~RADEON_SOFT_RESET_GUI);
-    INREG(RADEON_GEN_RESET_CNTL);
+    OUTREG(RADEON_DISP_MISC_CNTL, gen_reset_cntl | RADEON_SOFT_RESET_GRPH_PP);
+    INREG(RADEON_DISP_MISC_CNTL);
+    OUTREG(RADEON_DISP_MISC_CNTL, gen_reset_cntl & ~RADEON_SOFT_RESET_GRPH_PP);
+    INREG(RADEON_DISP_MISC_CNTL);
 
     OUTPLL(RADEON_MCLK_CNTL,        mclk_cntl);
     OUTREG(RADEON_CLOCK_CNTL_INDEX, clock_cntl_index);
@@ -524,7 +522,7 @@ static void RADEONSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
     info->ydir = ydir;
     RADEONWaitForFifo(pScrn, 3);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				       | RADEON_GMC_BRUSH_SOLID_COLOR
+				       | RADEON_GMC_BRUSH_NONE
 				       | RADEON_GMC_SRC_DATATYPE_COLOR
 				       | RADEON_ROP[rop].rop
 				       | RADEON_DP_SRC_SOURCE_MEMORY));
@@ -907,12 +905,11 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 
     RADEONTRACE(("Pitch for acceleration = %d\n", info->pitch));
 
-    pitch64 = (pScrn->displayWidth * (pScrn->bitsPerPixel / 8) + 0x3f) >> 6;
+    pitch64 = ((pScrn->displayWidth * (pScrn->bitsPerPixel / 8) + 0x3f)) >> 6;
 
     RADEONWaitForFifo(pScrn, 2);
     OUTREG(RADEON_DEFAULT_OFFSET, (INREG(RADEON_DEFAULT_OFFSET) & 0xC0000000) |
                                   (pitch64 << 22));
-    OUTREG(RADEON_DEFAULT_PITCH,  info->pitch);
 
     RADEONWaitForFifo(pScrn, 1);
 #if X_BYTE_ORDER == X_BIG_ENDIAN
@@ -922,12 +919,8 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
     OUTREGP(RADEON_DP_DATATYPE, 0, ~RADEON_HOST_BIG_ENDIAN_EN);
 #endif
 
-    RADEONWaitForFifo(pScrn, 4);
-    OUTREG(RADEON_AUX_SC_CNTL,             0);
+    RADEONWaitForFifo(pScrn, 1);
     OUTREG(RADEON_DEFAULT_SC_BOTTOM_RIGHT, (RADEON_DEFAULT_SC_RIGHT_MAX
-					    | RADEON_DEFAULT_SC_BOTTOM_MAX));
-    OUTREG(RADEON_SC_TOP_LEFT,             0);
-    OUTREG(RADEON_SC_BOTTOM_RIGHT,         (RADEON_DEFAULT_SC_RIGHT_MAX
 					    | RADEON_DEFAULT_SC_BOTTOM_MAX));
     info->dp_gui_master_cntl =
 	((info->datatype << RADEON_GMC_DST_DATATYPE_SHIFT)
@@ -937,10 +930,9 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 				       | RADEON_GMC_BRUSH_SOLID_COLOR
 				       | RADEON_GMC_SRC_DATATYPE_COLOR));
 
-    RADEONWaitForFifo(pScrn, 8);
-    OUTREG(RADEON_DST_BRES_ERR,      0);
-    OUTREG(RADEON_DST_BRES_INC,      0);
-    OUTREG(RADEON_DST_BRES_DEC,      0);
+    RADEONWaitForFifo(pScrn, 7);
+    OUTREG(RADEON_DST_LINE_START,    0);
+    OUTREG(RADEON_DST_LINE_END,      0);
     OUTREG(RADEON_DP_BRUSH_FRGD_CLR, 0xffffffff);
     OUTREG(RADEON_DP_BRUSH_BKGD_CLR, 0x00000000);
     OUTREG(RADEON_DP_SRC_FRGD_CLR,   0xffffffff);

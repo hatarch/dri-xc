@@ -398,6 +398,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_DESTINATION_3D_CLR_CMP_VAL   0x1820
 #define RADEON_DESTINATION_3D_CLR_CMP_MSK   0x1824
 #define RADEON_DEVICE_ID                    0x0f02 /* PCI */
+#define RADEON_DISP_MISC_CNTL               0x0d00
+#       define RADEON_SOFT_RESET_GRPH_PP    (1 << 0)
 #define RADEON_DP_BRUSH_BKGD_CLR            0x1478
 #define RADEON_DP_BRUSH_FRGD_CLR            0x147c
 #define RADEON_DP_CNTL                      0x16c0
@@ -661,7 +663,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define RADEON_HSYNC_DELAY_MASK      (0xf << 28)
 
 #define RADEON_MAX_LATENCY                  0x0f3f /* PCI */
-#define RADEON_MCLK_CNTL                    0x000f /* PLL */
+#define RADEON_MCLK_CNTL                    0x0012 /* PLL */
 #       define RADEON_FORCE_GCP             (1 << 16)
 #       define RADEON_FORCE_PIPE3D_CP       (1 << 17)
 #       define RADEON_FORCE_RCP             (1 << 18)
@@ -720,6 +722,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define RADEON_PPLL_ATOMIC_UPDATE_R  (1 << 15) /* same as _W */
 #       define RADEON_PPLL_ATOMIC_UPDATE_W  (1 << 15) /* same as _R */
 #define RADEON_PWR_MNGMT_CNTL_STATUS        0x0f60 /* PCI */
+#define RADEON_RBBM_SOFT_RESET              0x00f0
 #define RADEON_RBBM_STATUS                  0x1740
 #       define RADEON_RBBM_FIFOCNT_MASK     0x007f
 #       define RADEON_RBBM_ACTIVE           (1 << 31)
