@@ -113,27 +113,21 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
    if ( mmesa->dirty & ~MACH64_UPLOAD_CLIPRECTS )
       mach64EmitHwStateLocked( mmesa );
 
-#if 0
    if ( !nbox )
       count = 0;
    else
-#endif
       count = buffer->used;
 
    if ( nbox >= MACH64_NR_SAREA_CLIPRECTS )
       mmesa->dirty |= MACH64_UPLOAD_CLIPRECTS;
 
-#if 0
    if ( !count || !(mmesa->dirty & MACH64_UPLOAD_CLIPRECTS) ) {
-
+#if 1
       if ( nbox == 1 )
 	 mmesa->sarea->nbox = 0;
       else
-	 mmesa->sarea->nbox = nbox;
-#else
-   if (1) {
-      mmesa->sarea->nbox = nbox;
 #endif
+	 mmesa->sarea->nbox = nbox;
 
       vertex.prim = prim;
       vertex.idx = buffer->idx;

@@ -450,7 +450,12 @@ static void mach64UpdateClipping( GLcontext *ctx )
       mmesa->setup.sc_left_right = ((x1 << 0) |
 				    (x2 << 16));
 
-      mmesa->dirty |= MACH64_UPLOAD_MISC;
+       /* UPLOAD_MISC reduces the dirty state, we just need to
+       * emit the scissor to the SAREA.  We need to dirty cliprects
+       * since the scissor and cliprects are intersected to update the
+       * single hardware scissor
+       */
+      mmesa->dirty |= MACH64_UPLOAD_MISC | MACH64_UPLOAD_CLIPRECTS;
    }
 }
 

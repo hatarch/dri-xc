@@ -126,7 +126,7 @@ do {									\
 do {									\
    CARD32 _tmp;								\
    if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL )				\
-      fprintf( stderr, "DMA_QUIESCENT_LOCKED in %s\n", __FUNCTION__ );	\
+      fprintf( stderr, "FINISH_DMA_LOCKED in %s\n", __FUNCTION__ );	\
    if ( mmesa->vert_buf ) {						\
       mach64FlushVerticesLocked( mmesa );				\
    }									\
@@ -138,7 +138,7 @@ do {									\
 #define FLUSH_DMA_LOCKED( mmesa )					\
 do {									\
    if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL )				\
-      fprintf( stderr, "DMA_QUIESCENT_LOCKED in %s\n", __FUNCTION__ );	\
+      fprintf( stderr, "FLUSH_DMA_LOCKED in %s\n", __FUNCTION__ );	\
    if ( mmesa->vert_buf ) {						\
       mach64FlushVerticesLocked( mmesa );				\
    }									\
