@@ -41,9 +41,6 @@ typedef struct {
    drmSize regsSize;
 
    Bool IsPCI;
-   drmHandle pciHandle;
-   drmSize pciSize;
-   int pciMode;
 
    drmHandle agpHandle;
    drmSize agpSize;

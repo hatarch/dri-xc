@@ -41,6 +41,7 @@
 
 typedef struct {
    unsigned int sarea_priv_offset;
+   int is_pci;
 
    unsigned int fb_bpp;
    unsigned int front_offset, front_pitch;

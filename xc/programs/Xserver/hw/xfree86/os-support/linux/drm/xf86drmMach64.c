@@ -85,21 +85,22 @@ int drmMach64InitDMA( int fd, drmMach64Init *info )
 
    init.func = MACH64_INIT_DMA;
 
-   init.sarea_priv_offset = info->sarea_priv_offset;
+   init.sarea_priv_offset	= info->sarea_priv_offset;
+   init.is_pci			= info->is_pci;
 
-   init.fb_bpp		= info->fb_bpp;
-   init.front_offset	= info->front_offset;
-   init.front_pitch	= info->front_pitch;
-   init.back_offset	= info->back_offset;
-   init.back_pitch	= info->back_pitch;
+   init.fb_bpp			= info->fb_bpp;
+   init.front_offset		= info->front_offset;
+   init.front_pitch		= info->front_pitch;
+   init.back_offset		= info->back_offset;
+   init.back_pitch		= info->back_pitch;
 
-   init.depth_bpp	= info->depth_bpp;
-   init.depth_offset	= info->depth_offset;
-   init.depth_pitch	= info->depth_pitch;
+   init.depth_bpp		= info->depth_bpp;
+   init.depth_offset		= info->depth_offset;
+   init.depth_pitch		= info->depth_pitch;
 
-   init.fb_offset	= info->fb_offset;
-   init.mmio_offset	= info->mmio_offset;
-   init.buffers_offset	= info->buffers_offset;
+   init.fb_offset		= info->fb_offset;
+   init.mmio_offset		= info->mmio_offset;
+   init.buffers_offset		= info->buffers_offset;
 
    if ( ioctl( fd, DRM_IOCTL_MACH64_INIT, &init ) ) {
       return -errno;

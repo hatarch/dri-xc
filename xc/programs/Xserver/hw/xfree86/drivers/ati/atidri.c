@@ -650,54 +650,6 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
    return TRUE;
 }
 
-static Bool ATIDRIPciInit( ScreenPtr pScreen )
-{
-   ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
-   ATIPtr pATI = ATIPTR(pScreenInfo);
-   ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
-
-   int ret;
-   
-   ret = drmScatterGatherAlloc( pATI->drmFD, pATIDRIServer->agpSize*1024*1024, 
-	                        &pATIDRIServer->pciHandle );
-   if ( ret < 0 ) {
-      xf86DrvMsg( pScreen->myNum, X_ERROR, "[pci] Out of memory (%d)\n", ret );
-      return FALSE;
-   }
-   xf86DrvMsg( pScreen->myNum, X_INFO, 
-	       "[pci] %d kB allocated with handle 0x%08x\n",
-	       pATIDRIServer->agpSize*1024, pATIDRIServer->pciHandle );
-  
-
-
-   
-   if ( drmAddMap( pATI->drmFD, 0, pATIDRIServer->bufferSize,
-		   DRM_SCATTER_GATHER, 0, &pATIDRIServer->bufferHandle ) < 0 ) {
-      xf86DrvMsg( pScreen->myNum, X_ERROR,
-		  "[pci] Could not add vertex buffers mapping\n" );
-      return FALSE;
-   }
-   xf86DrvMsg( pScreen->myNum, X_INFO,
-	       "[pci] vertex buffers handle = 0x%08lx\n",
-	       pATIDRIServer->bufferHandle );
-
-   if ( drmMap( pATI->drmFD, pATIDRIServer->bufferHandle,
-		pATIDRIServer->bufferSize, &pATIDRIServer->bufferMap ) < 0 ) {
-      xf86DrvMsg( pScreen->myNum, X_ERROR,
-		  "[pci] Could not map vertex buffers\n" );
-      return FALSE;
-   }
-   xf86DrvMsg( pScreen->myNum, X_INFO,
-	       "[pci] Vertex buffers mapped at 0x%08lx\n",
-	       (unsigned long)pATIDRIServer->bufferMap );
-
-  
-
-
-   
-   return TRUE;
-}
-
 /* Add a map for the MMIO registers that will be accessed by any
  * DRI-based clients.
  */
@@ -732,6 +684,7 @@ static Bool ATIDRIKernelInit( ScreenPtr pScreen )
    drmMach64Init info;
 
    info.sarea_priv_offset	= sizeof(XF86DRISAREARec);
+   info.is_pci			= pATIDRIServer->IsPCI;
 
    info.fb_bpp			= pATI->bitsPerPixel;
    info.front_offset		= pATIDRIServer->frontOffset;
@@ -768,7 +721,7 @@ static Bool ATIDRIBufferInit( ScreenPtr pScreen )
       pATIDRIServer->numBuffers = drmAddBufs( pATI->drmFD,
 					      MACH64_BUFFER_COUNT,
 					      MACH64_BUFFER_SIZE,
-					      DRM_SG_BUFFER,
+					      0,
 					      0 );
    } else {
       pATIDRIServer->numBuffers = drmAddBufs( pATI->drmFD,
@@ -975,12 +928,6 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
       xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] Make sure you have the agpgart kernel module loaded.\n" );
    }
 
-   /* Initialize PCIGART */
-   if ( pATIDRIServer->IsPCI && !ATIDRIPciInit( pScreen ) ) {
-      ATIDRICloseScreen( pScreen );
-      return FALSE;
-   }
-   
    if ( !ATIDRIMapInit( pScreen ) ) {
       ATIDRICloseScreen( pScreen );
       return FALSE;
@@ -1095,10 +1042,6 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
       drmAgpFree( pATI->drmFD, pATIDRIServer->agpHandle );
       pATIDRIServer->agpHandle = 0;
       drmAgpRelease( pATI->drmFD );
-   }
-   if ( pATIDRIServer->pciHandle ) {
-      drmScatterGatherFree( pATI->drmFD, pATIDRIServer->pciHandle );
-      pATIDRIServer->pciHandle = 0;
    }
 
    /* De-allocate all DRI resources */
