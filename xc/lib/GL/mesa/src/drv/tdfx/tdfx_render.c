@@ -635,6 +635,14 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       fxMesa->dirty &= ~TDFX_UPLOAD_RENDER_BUFFER;
    }
 
+#ifdef GR_STIPPLE_PATTERN
+   if ( fxMesa->dirty & TDFX_UPLOAD_STIPPLE) {
+      grStipplePattern( fxMesa->Stipple.Pattern );
+      grStippleMode( fxMesa->Stipple.Mode );
+      fxMesa->dirty &= ~TDFX_UPLOAD_STIPPLE;
+   }
+#endif
+
    if ( fxMesa->dirty & TDFX_UPLOAD_ALPHA_TEST ) {
       grAlphaTestFunction( fxMesa->Color.AlphaFunc );
       fxMesa->dirty &= ~TDFX_UPLOAD_ALPHA_TEST;

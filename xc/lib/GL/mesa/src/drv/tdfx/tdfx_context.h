@@ -80,6 +80,7 @@
 #define TDFX_NEW_CONTEXT	0x0400
 #define TDFX_NEW_LINE		0x0800
 #define TDFX_NEW_RENDER         0x1000
+#define TDFX_NEW_STIPPLE	0x2000
 
 
 /* Flags for fxMesa->dirty
@@ -113,6 +114,7 @@
 
 #define TDFX_UPLOAD_LINE		0x01000000
 
+#define TDFX_UPLOAD_STIPPLE		0x02000000
 
 /* Flags for software fallback cases
  */
@@ -480,6 +482,11 @@ struct tdfx_depth {
    FxBool Mask;				/* Write enable flag */
 };
 
+struct tdfx_stipple {
+   GrStippleMode_t Mode;		/* Stipple enable/disable */
+   FxU32 Pattern;			/* 8x4 Stipple Pattern */
+};
+
 struct tdfx_fog {
    GrFogMode_t Mode;			/* Glide fog mode */
    GrColor_t Color;			/* Fog color value */
@@ -575,6 +582,7 @@ struct tdfx_context {
    struct tdfx_stencil	Stencil;
    struct tdfx_scissor	Scissor;
    struct tdfx_viewport	Viewport;
+   struct tdfx_stipple	Stipple;
 
    GrCullMode_t		CullMode;
 

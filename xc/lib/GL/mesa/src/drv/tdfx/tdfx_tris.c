@@ -279,8 +279,16 @@ void tdfxDDTriangleFuncsInit( void )
 #define ALL_FALLBACK	(DD_SELECT | DD_FEEDBACK)
 #define POINT_FALLBACK	(ALL_FALLBACK | DD_POINT_SMOOTH | DD_POINT_ATTEN)
 #define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_STIPPLE)
-#define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
+
+/* Check that Glide3 can handle the stipple pattern */
+#ifdef GR_STIPPLE_PATTERN
+#define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_UNFILLED)
+#define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK | DD_TRI_STIPPLE | DD_LINE_SMOOTH | DD_LINE_WIDTH | DD_POINT_SIZE )
+#else
+#define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_STIPPLE | DD_TRI_SMOOTH | DD_TRI_UNFILLED)
 #define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK | DD_LINE_SMOOTH | DD_LINE_WIDTH | DD_POINT_SIZE )
+#endif
+
 #define ANY_RENDER_FLAGS (DD_FLATSHADE | DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET)
 
 
@@ -355,6 +363,19 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
             fxMesa->RenderIndex |= TDFX_FALLBACK_BIT;
          }
       }
+
+#ifdef GR_STIPPLE_PATTERN
+      /* Special case:  we can do polygon stipples, but otherwise */
+      if ((flags & DD_TRI_STIPPLE) &&
+	 (ctx->IndirectTriangles & DD_TRI_STIPPLE)) {
+	 fxMesa->TriangleFunc = 0;
+	 fxMesa->QuadFunc = 0;
+	 fxMesa->RenderVBRawTab = 0;
+	 fxMesa->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
+				       DD_QUAD_SW_RASTERIZE);
+	 fxMesa->RenderIndex |= TDFX_FALLBACK_BIT;
+      }
+#endif
       
       if (flags & (DD_LINE_WIDTH | DD_POINT_SIZE)) 
 	 fxMesa->RenderVBRawTab = 0;
