@@ -620,10 +620,13 @@ void MGASwapContext(ScreenPtr pScreen)
    /* The reason this works is b/c the client handles
     * context switching not the server.
     */
-   
+
   DRIUnlockLockQueiscent(pScreen);
+
   pMga->AccelInfoRec->NeedToSync = TRUE;
-   
+#if 0
+   MGAStormSync(pScreen);
+#endif
   WAITFIFO(12);
   OUTREG(MGAREG_MACCESS, pMga->MAccess);
   OUTREG(MGAREG_PITCH, pLayout->displayWidth);
@@ -649,6 +652,9 @@ void MGALostContext(ScreenPtr pScreen)
 /* This will eventually have to figure out if the
  * dma engine needs to sync to get things going again
  */
+#if 0
+   MGAStormSync(pScreen);
+#endif
 }
 
 static void

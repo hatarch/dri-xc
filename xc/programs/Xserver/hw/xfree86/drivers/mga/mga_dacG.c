@@ -345,9 +345,9 @@ MGAGInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 		} 
 		pReg->Option2 = 0x01003000;
 		if(pMga->HasSDRAM)
-		    pReg->Option = 0x50040120;
+		    pReg->Option = 0x50440120;
 		else
-		    pReg->Option = 0x50044120;
+		    pReg->Option = 0x50444120;
 		break;
 	case PCI_CHIP_MGAG200:
 	case PCI_CHIP_MGAG200_PCI:
