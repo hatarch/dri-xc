@@ -185,7 +185,7 @@ static int ProcXF86SMTOpen(ClientPtr client)
     shmctl(rep.shmid, IPC_STAT, &buf);
     rep.size           = buf.shm_segsz;
     buf.shm_perm.uid   = stuff->uid;
-    buf.shm_perm.mode  = 0770;
+    buf.shm_perm.mode  = 0700;
     shmctl(rep.shmid, IPC_SET, &buf);
 
     shmbuf = shmat(rep.shmid, 0, SHM_RND);
