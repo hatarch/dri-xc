@@ -76,7 +76,7 @@ server in all modes.
 will toggle a
 server grab in console mode (a special cursor, currently a spider, is
 used to indicate an active server grab).
-.BR Ctrl-Alt-F1 through Ctrl-Alt-F12
+.BR Ctrl-Alt-F1 " through " Ctrl-Alt-F12
 will switch to another VC in local (raw) mode.
 .RE
 .TP 8
