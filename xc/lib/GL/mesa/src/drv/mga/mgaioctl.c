@@ -169,7 +169,6 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    clear.clear_depth = 0;
    clear.clear_depth_mask = 0;
 
-
    FLUSH_BATCH( mmesa );
 	
    if (mask & DD_FRONT_LEFT_BIT) {

@@ -182,7 +182,7 @@ sis_TexImage (GLcontext * ctx, GLenum target,
   if (area->Format == GL_RGB8)
     {
       int i;
-      GLbyte *src = image->Data;
+      GLbyte *src = (GLbyte *)image->Data;
       GLbyte *dst = area->Data;
 
       for (i = 0; i < area->Size / 4; i++)
@@ -232,7 +232,7 @@ sis_TexSubImage (GLcontext * ctx, GLenum target,
 
   if (area->Format == GL_RGB8)
     {
-      src = image->Data + (xoffset + yoffset * image->Width) * 3;
+      src = (GLbyte *)image->Data + (xoffset + yoffset * image->Width) * 3;
       dst = area->Data + (xoffset + yoffset * image->Width) * 4;
       soffset = (image->Width - width) * 3;
       doffset = (image->Width - width) * 4;

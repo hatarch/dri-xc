@@ -9,7 +9,7 @@ XCOMM Id: Imakefile,v 1.1 1999/11/02 03:54:44 keithp Exp $
 #ifdef FbNoPixelAddrCode
 DEFINES=-DFBNOPIXADDR -DFBNO24BIT
 #endif
-
+  
 #ifdef XFree86Version
 #if DoLoadableServer
 XFMODSRC = fbmodule.c
@@ -85,7 +85,7 @@ OBJS =	$(XFMODOBJ) \
 	fbwindow.o \
 	fb24_32.o \
 	$(PICTOBJS)
-
+	
    INCLUDES = -I. -I../mi -I../include -I$(XINCLUDESRC) \
 	      -I$(FONTINCSRC) -I$(XF86SRC)/common $(EXTRAINCLUDES) \
 	      -I../render -I$(EXTINCSRC)

@@ -89,6 +89,7 @@ NormalLintTarget($(PROFSRC))
 		mesa/src/X86/katmai_xform_raw3.o \
 		mesa/src/X86/katmai_xform_raw4.o
 #endif
+
     MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
 #endif
 

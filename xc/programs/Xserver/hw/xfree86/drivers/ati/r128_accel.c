@@ -370,8 +370,6 @@ static void R128SubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
     R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
 
-    /* FIXME: GTH - what the fuck is this doing here???
-     */
 #ifdef XF86DRI
     R128CCE_TO_MMIO(pScrn, info);
 #endif

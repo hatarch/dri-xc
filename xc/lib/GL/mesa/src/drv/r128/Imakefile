@@ -25,11 +25,11 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DDRIVERTS
  DRI_INCLUDES = -I../../../../dri \
-		-I../../../../dri/drm \
 		-I../../../../glx \
 		-I../../../dri \
 		-I$(TOP)/include \
 		-I$(TOP)/include/GL \
+		-I$(XF86OSSRC) \
 		-I$(XF86COMSRC) \
 		-I$(SERVERSRC)/GL/dri \
 		-I$(XF86DRIVERSRC)/ati \

@@ -23,7 +23,6 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/sis/sis_xmesaP.h,v 1.5 2000/09/26 15:56:49 tsi Exp $ */
 
-
 #ifndef XMESAP_H
 #define XMESAP_H
 
