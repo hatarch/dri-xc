@@ -431,7 +431,7 @@ void radeonSwapBuffers( radeonContextPtr rmesa )
       GLint n = 0;
 
       for ( ; i < nr ; i++ ) {
-	 *b++ = *(XF86DRIClipRectRec *)&box[i];
+	 *b++ = *(XF86DRIClipRectPtr)&box[i];
 	 n++;
       }
       rmesa->sarea->nbox = n;
@@ -651,7 +651,7 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
 	 }
       } else {
 	 for ( ; i < nr ; i++ ) {
-	    *b++ = *(XF86DRIClipRectRec *)&box[i];
+	    *b++ = *(XF86DRIClipRectPtr)&box[i];
 	    n++;
 	 }
       }
@@ -668,9 +668,9 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
       }
 
       ret = drmRadeonClear( rmesa->driFd, flags,
-			    cx, cy, cw, ch,
 			    rmesa->ClearColor, rmesa->ClearDepth,
-			    color_mask, depth_mask );
+			    color_mask, depth_mask,
+			    rmesa->sarea->boxes, rmesa->sarea->nbox );
 
       if ( ret ) {
 	 UNLOCK_HARDWARE( rmesa );

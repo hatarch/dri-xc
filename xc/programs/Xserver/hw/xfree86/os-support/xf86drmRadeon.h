@@ -78,9 +78,9 @@ extern int drmRadeonFullScreen( int fd, int enable );
 
 extern int drmRadeonSwapBuffers( int fd );
 extern int drmRadeonClear( int fd, unsigned int flags,
-			   int x, int y, int w, int h,
 			   unsigned int clear_color, unsigned int clear_depth,
-			   unsigned int color_mask, unsigned int depth_mask );
+			   unsigned int color_mask, unsigned int depth_mask,
+			   void *boxes, int nbox );
 
 extern int drmRadeonFlushVertexBuffer( int fd, int prim, int index,
 				       int count, int discard );
