@@ -502,7 +502,7 @@ int ddxProcessArgument(int argc, char *argv[], int i)
         return 3;
     } else if (!strcmp(argv[i], "-syncbatch")) {
         if (++i < argc) dmxSyncActivate(argv[i]);
-        return 3;
+        return 2;
     } else if (!strcmp(argv[i], "-nooffscreenopt")) {
 	dmxOffScreenOpt = FALSE;
         return 1;
