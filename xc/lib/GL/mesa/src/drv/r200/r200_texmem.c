@@ -299,7 +299,7 @@ static void uploadSubImage( r200ContextPtr rmesa, r200TexObjPtr t,
 
    /* Ensure we have a valid texture to upload */
    if ( ( hwlevel < 0 ) || ( hwlevel >= RADEON_MAX_TEXTURE_LEVELS ) ) {
-      _mesa_problem(NULL, "bad texture level in r200UploadSubimage");
+      _mesa_problem(NULL, "bad texture level in %s", __FUNCTION__);
       return;
    }
 

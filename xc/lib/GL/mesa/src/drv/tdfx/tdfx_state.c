@@ -453,7 +453,7 @@ static GrStencil_t convertGLStencilOp( GLenum op )
    case GL_DECR_WRAP_EXT:
       return GR_STENCILOP_DECR_WRAP;
    default:
-      _mesa_problem( NULL, "bad stencil op in convertGLStencilOp" );
+      _mesa_problem( NULL, "bad stencil op in %s", __FUNCTION__ );
    }
    return GR_STENCILOP_KEEP;   /* never get, silence compiler warning */
 }

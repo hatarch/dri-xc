@@ -192,7 +192,7 @@ void i810CopyBuffer( const __DRIdrawablePrivate *dPriv )
 void i810PageFlip( const __DRIdrawablePrivate *dPriv ) 
 {
    (void) dPriv;
-/*     _mesa_problem(NULL, "i810PageFlip should not be called!\n"); */
+/*     _mesa_problem(NULL, "%s should not be called!", __FUNCTION__); */
    return;
 }
 

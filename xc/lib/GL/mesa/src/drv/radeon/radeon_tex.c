@@ -325,7 +325,7 @@ radeonChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
       return &_mesa_texformat_i8;
 
    default:
-      _mesa_problem(ctx, "unexpected texture format in radeonChoosTexFormat");
+      _mesa_problem(ctx, "unexpected texture format in %s", __FUNCTION__);
       return NULL;
    }
 

@@ -232,7 +232,7 @@ mgaChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
       return &_mesa_texformat_ci8;
 
    default:
-      _mesa_problem( ctx, "unexpected texture format in " __FUNCTION__ );
+      _mesa_problem( ctx, "unexpected texture format in %s", __FUNCTION__ );
       return NULL;
    }
 

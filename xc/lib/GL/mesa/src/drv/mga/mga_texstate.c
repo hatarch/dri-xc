@@ -82,14 +82,14 @@ mgaSetTexImages( mgaContextPtr mmesa,
 	case MESA_FORMAT_CI8:      txformat = TMC_tformat_tw8;  break;
 
 	default:
-	_mesa_problem(NULL, "unexpected texture format in mgaTexImage2D");
+	_mesa_problem(NULL, "unexpected texture format in %s", __FUNCTION__);
 	return;
     }
 #else
     if ( (baseImage->TexFormat->MesaFormat >= TMC_nr_tformat)
 	 || (TMC_tformat[ baseImage->TexFormat->MesaFormat ] == 0) )
     {
-	_mesa_problem(NULL, "unexpected texture format in " __FUNCTION__ );
+	_mesa_problem(NULL, "unexpected texture format in %s", __FUNCTION__);
 	return;
     }
 

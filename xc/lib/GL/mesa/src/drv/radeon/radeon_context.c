@@ -326,6 +326,15 @@ radeonCreateContext( const __GLcontextModes *glVisual,
    ctx->Const.MaxLineWidthAA = 10.0;
    ctx->Const.LineWidthGranularity = 0.0625;
 
+   /* Set maxlocksize (and hence vb size) small enough to avoid
+    * fallbacks in radeon_tcl.c.  ie. guarentee that all vertices can
+    * fit in a single dma buffer for indexed rendering of quad strips,
+    * etc.
+    */
+   ctx->Const.MaxArrayLockSize = 
+       MIN2( ctx->Const.MaxArrayLockSize,
+	     RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE );
+
    rmesa->boxes = (getenv("LIBGL_PERFORMANCE_BOXES") != NULL);
 
    /* Initialize the software rasterizer and helper modules.
@@ -496,7 +505,7 @@ radeonSwapBuffers( __DRIdrawablePrivate *dPriv )
    }
    else {
       /* XXX this shouldn't be an error but we can't handle it for now */
-      _mesa_problem(NULL, "radeonSwapBuffers: drawable has no context!\n");
+      _mesa_problem(NULL, "%s: drawable has no context!", __FUNCTION__);
    }
 }
 

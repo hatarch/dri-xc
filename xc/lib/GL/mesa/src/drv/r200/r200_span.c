@@ -328,7 +328,7 @@ static void r200SetBuffer( GLcontext *ctx,
       }
       break;
    default:
-      _mesa_problem(ctx, "Bad bufferBit in r200SetBuffer()");
+      _mesa_problem(ctx, "Bad bufferBit in %s", __FUNCTION__);
       break;
    }
 }

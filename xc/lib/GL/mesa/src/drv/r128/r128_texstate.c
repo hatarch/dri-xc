@@ -80,7 +80,7 @@ static void r128SetTexImages( r128ContextPtr rmesa,
       t->textureFormat = R128_DATATYPE_CI8;
       break;
    default:
-      _mesa_problem(rmesa->glCtx, "Bad texture format in r128SetTexImages");
+      _mesa_problem(rmesa->glCtx, "Bad texture format in %s", __FUNCTION__);
    };
 
    /* Compute which mipmap levels we really want to send to the hardware.

@@ -205,7 +205,7 @@ fxAllocTexObjData(tdfxContextPtr fxMesa)
     tdfxTexInfo *ti;
 
     if (!(ti = CALLOC(sizeof(tdfxTexInfo)))) {
-        _mesa_problem(NULL, "tdfx driver: out of memory");
+        _mesa_problem(NULL, "%s: out of memory", __FUNCTION__ );
         return NULL;
     }
 
@@ -655,7 +655,7 @@ tdfxDDChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case GL_COLOR_INDEX16_EXT:
       return &_mesa_texformat_ci8;
    default:
-      _mesa_problem(ctx, "unexpected format in tdfxDDChooseTextureFormat");
+      _mesa_problem(ctx, "unexpected format in %s", __FUNCTION__ );
       return NULL;
    }
 }
@@ -687,7 +687,7 @@ fxGlideFormat(GLint mesaFormat)
    case MESA_FORMAT_ARGB8888:
       return GR_TEXFMT_ARGB_8888;
    default:
-      _mesa_problem(NULL, "Unexpected format in fxGlideFormat");
+      _mesa_problem(NULL, "Unexpected format in %s", __FUNCTION__ );
       return 0;
    }
 }
@@ -887,7 +887,7 @@ fxFetchFunction(GLint mesaFormat)
    case MESA_FORMAT_ARGB8888:
       return fetch_a8r8g8b8;
    default:
-      _mesa_problem(NULL, "Unexpected format in fxFetchFunction");
+      _mesa_problem(NULL, "Unexpected format in %s", __FUNCTION__ );
       printf("%d\n", mesaFormat);
       return NULL;
    }
@@ -1028,7 +1028,7 @@ tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
     GLint texelBytes;
 
     if (!texObj->DriverData) {
-        _mesa_problem(ctx, "problem in fxDDTexSubImage2D");
+        _mesa_problem(ctx, "problem in %s", __FUNCTION__ );
         return;
     }
 

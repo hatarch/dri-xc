@@ -190,7 +190,7 @@ gammaSwapBuffers( __DRIdrawablePrivate *dPriv )
     if (gmesa->EnabledFlags & GAMMA_BACK_BUFFER)
         PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
   } else {
-    _mesa_problem(NULL, "gammaSwapBuffers: drawable has no context!\n");
+    _mesa_problem(NULL, "%s: drawable has no context!", __FUNCTION__);
   }
 }
 

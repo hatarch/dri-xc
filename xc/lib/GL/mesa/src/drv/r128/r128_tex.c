@@ -257,7 +257,7 @@ r128ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
       return &_mesa_texformat_ci8;
 
    default:
-      _mesa_problem( ctx, "unexpected format in r128ChooseTextureFormat" );
+      _mesa_problem( ctx, "unexpected format in %s", __FUNCTION__ );
       return NULL;
    }
 }

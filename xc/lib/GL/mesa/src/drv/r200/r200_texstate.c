@@ -122,7 +122,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       t->pp_txfilter |= tx_table[ baseImage->TexFormat->MesaFormat ].filter;
    }
    else {
-      _mesa_problem(NULL, "unexpected texture format in r200TexImage2D");
+      _mesa_problem(NULL, "unexpected texture format in %s", __FUNCTION__);
       return;
    }
 

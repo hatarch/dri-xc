@@ -104,7 +104,7 @@ static void uploadSubImage( radeonContextPtr rmesa, radeonTexObjPtr t,
 
    /* Ensure we have a valid texture to upload */
    if ( ( hwlevel < 0 ) || ( hwlevel >= RADEON_MAX_TEXTURE_LEVELS ) ) {
-      _mesa_problem(NULL, "bad texture level in radeonUploadSubimage");
+      _mesa_problem(NULL, "bad texture level in %s", __FUNCTION__);
       return;
    }
 

@@ -93,7 +93,7 @@ static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap, GLenum 
       t->pp_txfilter |= R200_CLAMP_S_MIRROR_CLAMP_LAST;
       break;
    default:
-      _mesa_problem(NULL, "bad S wrap mode in r200SetTexWrap");
+      _mesa_problem(NULL, "bad S wrap mode in %s", __FUNCTION__);
    }
 
    switch ( twrap ) {
@@ -119,7 +119,7 @@ static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap, GLenum 
       t->pp_txfilter |= R200_CLAMP_T_MIRROR_CLAMP_LAST;
       break;
    default:
-      _mesa_problem(NULL, "bad S wrap mode in r200SetTexWrap");
+      _mesa_problem(NULL, "bad S wrap mode in %s", __FUNCTION__);
    }
 
    t->pp_txformat_x &= ~R200_CLAMP_Q_MASK;
@@ -147,7 +147,7 @@ static void r200SetTexWrap( r200TexObjPtr t, GLenum swrap, GLenum twrap, GLenum 
       t->pp_txformat_x |= R200_CLAMP_Q_MIRROR_CLAMP_LAST;
       break;
    default:
-      _mesa_problem(NULL, "bad R wrap mode in r200SetTexWrap");
+      _mesa_problem(NULL, "bad R wrap mode in %s", __FUNCTION__);
    }
 }
 
@@ -381,7 +381,7 @@ r200ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
          return &_mesa_texformat_ycbcr_rev;
 
    default:
-      _mesa_problem(ctx, "unexpected texture format in r200ChoosTexFormat");
+      _mesa_problem(ctx, "unexpected texture format in %s", __FUNCTION__);
       return NULL;
    }
 

@@ -119,7 +119,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       t->pp_txfilter |= tx_table[ baseImage->TexFormat->MesaFormat ].filter;
    }
    else {
-      _mesa_problem(NULL, "unexpected texture format in radeonTexImage2D");
+      _mesa_problem(NULL, "unexpected texture format in %s", __FUNCTION__);
       return;
    }
 
