@@ -38,6 +38,9 @@
 #include "dmxpixmap.h"
 #include "dmxcmap.h"
 #include "dmxvisual.h"
+#ifdef RENDER
+#include "dmxpict.h"
+#endif
 
 #include "windowstr.h"
 
@@ -145,7 +148,7 @@ static Window dmxCreateNonRootWindow(WindowPtr pWindow)
        from ReparentWindow and the grandparent window has not yet been
        created */
     if (!parent) {
-	DMX_CREATE_AND_REALIZE_WINDOW(pWindow->parent, FALSE);
+	dmxCreateAndRealizeWindow(pWindow->parent, FALSE);
 	parent = pParentPriv->window;
     }
 
@@ -185,6 +188,25 @@ static Window dmxCreateNonRootWindow(WindowPtr pWindow)
 			 &attribs);
 }
 
+void dmxCreateAndRealizeWindow(WindowPtr pWindow, Bool doSync)
+{
+    ScreenPtr      pScreen = pWindow->drawable.pScreen;
+    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
+    dmxWinPrivPtr  pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
+
+    pWinPriv->window = dmxCreateNonRootWindow(pWindow);
+    if (pWinPriv->restacked) dmxDoRestackWindow(pWindow);
+#ifdef SHAPE
+    if (pWinPriv->isShaped) dmxDoSetShape(pWindow);
+#endif
+#ifdef RENDER
+    if (pWinPriv->hasPict) dmxCreatePictureList(pWindow);
+#endif
+    if (pWinPriv->mapped) XMapWindow(dmxScreen->display,
+				      pWinPriv->window);
+    if (doSync) dmxSync(dmxScreen, False);
+}
+
 Bool dmxCreateWindow(WindowPtr pWindow)
 {
     ScreenPtr             pScreen = pWindow->drawable.pScreen;
@@ -205,6 +227,9 @@ Bool dmxCreateWindow(WindowPtr pWindow)
     pWinPriv->attribMask = 0;
 #ifdef SHAPE
     pWinPriv->isShaped   = FALSE;
+#endif
+#ifdef RENDER
+    pWinPriv->hasPict    = FALSE;
 #endif
 
     /* Only create the root window at this stage -- non-root windows are
@@ -246,6 +271,9 @@ Bool dmxDestroyWindow(WindowPtr pWindow)
 
     /* Destroy window on back-end server */
     if (pWinPriv->window) {
+#if RENDER
+	dmxDestroyPictureList(pWindow);
+#endif
 	XDestroyWindow(dmxScreen->display, pWinPriv->window);
 	dmxSync(dmxScreen, False);
 	pWinPriv->window = (Window)0;
@@ -282,7 +310,7 @@ Bool dmxPositionWindow(WindowPtr pWindow, int x, int y)
     /* If the window is now on-screen and it is mapped and it has not
        been created yet, create it and map it */
     if (!pWinPriv->window && pWinPriv->mapped && !pWinPriv->offscreen) {
-	DMX_CREATE_AND_REALIZE_WINDOW(pWindow, TRUE);
+	dmxCreateAndRealizeWindow(pWindow, TRUE);
     } else if (pWinPriv->window) {
 	/* Position window on back-end server */
 	m = CWX | CWY | CWWidth | CWHeight;
@@ -446,7 +474,7 @@ Bool dmxRealizeWindow(WindowPtr pWindow)
     /* If the window hasn't been created and it's not offscreen, then
        create it */
     if (!pWinPriv->window && !pWinPriv->offscreen) {
-	DMX_CREATE_AND_REALIZE_WINDOW(pWindow, FALSE);
+	dmxCreateAndRealizeWindow(pWindow, FALSE);
     }
 
     if (pWinPriv->window) {
@@ -672,7 +700,7 @@ void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc)
     /* If the window is now on-screen and it is mapped and it has not
        been created yet, create it and map it */
     if (!pWinPriv->window && pWinPriv->mapped && !pWinPriv->offscreen) {
-	DMX_CREATE_AND_REALIZE_WINDOW(pWindow, TRUE);
+	dmxCreateAndRealizeWindow(pWindow, TRUE);
     } else if (pWinPriv->window) {
 	/* Move window on back-end server */
 	m = CWX | CWY | CWWidth | CWHeight;
@@ -714,7 +742,7 @@ void dmxResizeWindow(WindowPtr pWindow, int x, int y,
     /* If the window is now on-screen and it is mapped and it has not
        been created yet, create it and map it */
     if (!pWinPriv->window && pWinPriv->mapped && !pWinPriv->offscreen) {
-	DMX_CREATE_AND_REALIZE_WINDOW(pWindow, TRUE);
+	dmxCreateAndRealizeWindow(pWindow, TRUE);
     } else if (pWinPriv->window) {
 	/* Handle resizing on back-end server */
 	m = CWX | CWY | CWWidth | CWHeight;
@@ -745,7 +773,7 @@ void dmxReparentWindow(WindowPtr pWindow, WindowPtr pPriorParent)
 
     if (pWinPriv->window) {
 	if (!pParentPriv->window) {
-	    DMX_CREATE_AND_REALIZE_WINDOW(pWindow->parent, FALSE);
+	    dmxCreateAndRealizeWindow(pWindow->parent, FALSE);
 	}
 
 	/* Handle reparenting on back-end server */

@@ -92,6 +92,26 @@ static Picture dmxDoCreatePicture(PicturePtr pPicture)
     Drawable                  draw;
     int                       i         = 0;
 
+    if (pPicture->pDrawable->type == DRAWABLE_WINDOW) {
+	dmxWinPrivPtr  pWinPriv = DMX_GET_WINDOW_PRIV((WindowPtr)(pDraw));
+
+	if (!(draw = pWinPriv->window)) {
+	    /* Window has not been created yet due to the window
+	     * optimization.  Delay picture creation until window is
+	     * mapped.
+	     */
+	    pWinPriv->hasPict = TRUE;
+	    return 0;
+	}
+    } else {
+	dmxPixPrivPtr  pPixPriv = DMX_GET_PIXMAP_PRIV((PixmapPtr)(pDraw));
+
+	if (!(draw = pPixPriv->pixmap)) {
+	    /* FIXME: Zero width/height pixmap?? */
+	    return 0;
+	}
+    }
+
     while (++i) {
 	pFormat = XRenderFindFormat(dmxScreen->display, 0, 0, i);
 	if (!pFormat) break;
@@ -111,25 +131,22 @@ static Picture dmxDoCreatePicture(PicturePtr pPicture)
 	break;
     }
 
-    if (pPicture->pDrawable->type == DRAWABLE_WINDOW) {
-	dmxWinPrivPtr  pWinPriv = DMX_GET_WINDOW_PRIV((WindowPtr)(pDraw));
-
-	if (!(draw = pWinPriv->window)) {
-	    /* FIXME: Window has not been created/mapped yet?? */
-	    /* Force it with DMX_CREATE_AND_REALIZE_WINDOW()????? */
-	    /* Or, delay and handle it at lazy creation time????? */
-	    return 0;
-	}
-    } else {
-	dmxPixPrivPtr  pPixPriv = DMX_GET_PIXMAP_PRIV((PixmapPtr)(pDraw));
-
-	if (!(draw = pPixPriv->pixmap)) {
-	    /* FIXME: Zero width/height pixmap?? */
-	    return 0;
-	}
-    }
-
     return XRenderCreatePicture(dmxScreen->display, draw, pFormat, 0, 0);
+}
+
+void dmxCreatePictureList(WindowPtr pWindow)
+{
+    PicturePtr  pPicture = GetPictureWindow(pWindow);
+
+    while (pPicture) {
+	dmxPictPrivPtr  pPictPriv = DMX_GET_PICT_PRIV(pPicture);
+
+	/* Create the picture for this window */
+	pPictPriv->pict = dmxDoCreatePicture(pPicture);
+	/* FIXME: Does ValidatePicture take care of the state changes?? */
+
+	pPicture = pPicture->pNext;
+    }
 }
 
 int dmxCreatePicture(PicturePtr pPicture)
@@ -153,6 +170,23 @@ int dmxCreatePicture(PicturePtr pPicture)
     DMX_WRAP(CreatePicture, dmxCreatePicture, dmxScreen, ps);
 
     return ret;
+}
+
+void dmxDestroyPictureList(WindowPtr pWindow)
+{
+    ScreenPtr      pScreen   = pWindow->drawable.pScreen;
+    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
+    PicturePtr     pPicture = GetPictureWindow(pWindow);
+
+    while (pPicture) {
+	dmxPictPrivPtr  pPictPriv = DMX_GET_PICT_PRIV(pPicture);
+	if (pPictPriv->pict) {
+	    XRenderFreePicture(dmxScreen->display, pPictPriv->pict);
+	    pPictPriv->pict = (Picture)0;
+	}
+
+	pPicture = pPicture->pNext;
+    }
 }
 
 void dmxDestroyPicture(PicturePtr pPicture)

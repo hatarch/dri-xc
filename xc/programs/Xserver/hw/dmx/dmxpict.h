@@ -44,6 +44,8 @@ typedef struct _dmxPictPriv {
 extern Bool dmxPictureInit(ScreenPtr pScreen,
 			   PictFormatPtr formats, int nformats);
 
+extern void dmxCreatePictureList(WindowPtr pWindow);
+extern void dmxDestroyPictureList(WindowPtr pWindow);
 
 extern int dmxCreatePicture(PicturePtr pPicture);
 extern void dmxDestroyPicture(PicturePtr pPicture);
