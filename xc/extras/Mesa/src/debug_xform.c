@@ -4,7 +4,7 @@
  * Mesa 3-D graphics library
  * Version:  3.3
  * 
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -34,6 +34,9 @@
 #include "xform.h"
 #include "debug_xform.h"
 #endif
+
+
+#ifdef DEBUG  /* This code only used for debugging */
 
 
 /*  comment this out to deactivate the cycle counter.
@@ -793,3 +796,4 @@ void gl_test_all_normal_transform_functions( char *description )
 
 
 
+#endif /*DEBUG*/
