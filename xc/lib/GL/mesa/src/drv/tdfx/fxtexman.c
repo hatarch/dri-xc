@@ -309,14 +309,18 @@ fxTMRemoveRange(fxMesaContext fxMesa, GLint tmu, MemRange *range)
     struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
     MemRange *block, *prev;
 
+    if (shared->umaTexMemory) {
+       assert(tmu == FX_TMU0);
+    }
+
     if (!range)
         return;
 
-    _glthread_LOCK_MUTEX(mesaShared->Mutex);
+    /*    _glthread_LOCK_MUTEX(mesaShared->Mutex);*/
 
     if (range->startAddr == range->endAddr) {
         fxTMDeleteRangeNode_NoLock(fxMesa, range);
-        _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
+        /*        _glthread_UNLOCK_MUTEX(mesaShared->Mutex);*/
         return;
     }
     shared->freeTexMem[tmu] += range->endAddr - range->startAddr;
@@ -359,7 +363,7 @@ fxTMRemoveRange(fxMesaContext fxMesa, GLint tmu, MemRange *range)
         shared->tmFree[tmu] = range;
     }
 
-    _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
+    /*    _glthread_UNLOCK_MUTEX(mesaShared->Mutex);*/
 }
 
 
@@ -383,16 +387,106 @@ fxTMAllocTexMem(fxMesaContext fxMesa, GLint tmu, FxU32 texmemsize)
 }
 
 
+/*
+ * Download (copy) the given texture data into the Voodoo's texture memory.
+ * The texture memory must have already been allocated.
+ * Called by fxTMMoveInTM_NoLock() and fxTMRestoreTextures().
+ */
+static void
+DownloadTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
+{
+    tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+    int i, l;
+    FxU32 targetTMU;
+
+    assert(tObj);
+    assert(ti);
+
+    targetTMU = ti->whichTMU;
+
+    switch (targetTMU) {
+    case FX_TMU0:
+    case FX_TMU1:
+        if (ti->tm[targetTMU]) {
+            for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
+                 i <= FX_smallLodValue(ti->info); i++, l++)
+                FX_grTexDownloadMipMapLevel_NoLock(targetTMU,
+                                                   ti->tm[targetTMU]->startAddr,
+                                                   FX_valueToLod(i),
+                                                   FX_largeLodLog2(ti->info),
+                                                   FX_aspectRatioLog2(ti->info),
+                                                   ti->info.format,
+                                                   GR_MIPMAPLEVELMASK_BOTH,
+                                                   ti->mipmapLevel[l].data);
+        }
+        break;
+    case FX_TMU_SPLIT:
+        if (ti->tm[FX_TMU0] && ti->tm[FX_TMU1]) {
+            for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
+                 i <= FX_smallLodValue(ti->info); i++, l++) {
+                FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
+                                                  ti->tm[FX_TMU0]->startAddr,
+                                                  FX_valueToLod(i),
+                                                  FX_largeLodLog2(ti->info),
+                                                  FX_aspectRatioLog2(ti->info),
+                                                  ti->info.format,
+                                                  GR_MIPMAPLEVELMASK_ODD,
+                                                  ti->mipmapLevel[l].data);
+
+                FX_grTexDownloadMipMapLevel_NoLock(GR_TMU1,
+                                                  ti->tm[FX_TMU1]->startAddr,
+                                                  FX_valueToLod(i),
+                                                  FX_largeLodLog2(ti->info),
+                                                  FX_aspectRatioLog2(ti->info),
+                                                  ti->info.format,
+                                                  GR_MIPMAPLEVELMASK_EVEN,
+                                                  ti->mipmapLevel[l].data);
+            }
+        }
+        break;
+    case FX_TMU_BOTH:
+        if (ti->tm[FX_TMU0] && ti->tm[FX_TMU1]) {
+            for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
+                 i <= FX_smallLodValue(ti->info); i++, l++) {
+                FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
+                                                  ti->tm[FX_TMU0]->startAddr,
+                                                  FX_valueToLod(i),
+                                                  FX_largeLodLog2(ti->info),
+                                                  FX_aspectRatioLog2(ti->info),
+                                                  ti->info.format,
+                                                  GR_MIPMAPLEVELMASK_BOTH,
+                                                  ti->mipmapLevel[l].data);
+
+                FX_grTexDownloadMipMapLevel_NoLock(GR_TMU1,
+                                                  ti->tm[FX_TMU1]->startAddr,
+                                                  FX_valueToLod(i),
+                                                  FX_largeLodLog2(ti->info),
+                                                  FX_aspectRatioLog2(ti->info),
+                                                  ti->info.format,
+                                                  GR_MIPMAPLEVELMASK_BOTH,
+                                                  ti->mipmapLevel[l].data);
+            }
+        }
+        break;
+    default:
+        fprintf(stderr,
+            "fx Driver: internal error in DownloadTexture -> bad tmu (%d)\n",
+            (int) targetTMU);
+        return;  /* used to abort here */
+    }
+}
+
+
 
 /*
- * Move the given texture back into hardare texture memory.
+ * Allocate space for the given texture in texture memory then
+ * download (copy) it into that space.
  */
 void
 fxTMMoveInTM_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj,
                     FxU32 targetTMU)
 {
     tfxTexInfo *ti = fxTMGetTexInfo(tObj);
-    int i, l;
     FxU32 texmemsize;
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
@@ -434,20 +528,7 @@ fxTMMoveInTM_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj,
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
         ti->tm[targetTMU] = fxTMAllocTexMem(fxMesa, targetTMU, texmemsize);
-        if (ti->tm[targetTMU]) {
-            fxMesa->stats.memTexUpload += texmemsize;
-
-            for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
-                 i <= FX_smallLodValue(ti->info); i++, l++)
-                FX_grTexDownloadMipMapLevel_NoLock(targetTMU,
-                                                   ti->tm[targetTMU]->startAddr,
-                                                   FX_valueToLod(i),
-                                                   FX_largeLodLog2(ti->info),
-                                                   FX_aspectRatioLog2(ti->info),
-                                                   ti->info.format,
-                                                   GR_MIPMAPLEVELMASK_BOTH,
-                                                   ti->mipmapLevel[l].data);
-        }
+        DownloadTexture(fxMesa, tObj);
         break;
     case FX_TMU_SPLIT:
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_ODD,
@@ -459,30 +540,7 @@ fxTMMoveInTM_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj,
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_EVEN,
                                                        &(ti->info));
         ti->tm[FX_TMU1] = fxTMAllocTexMem(fxMesa, FX_TMU1, texmemsize);
-        if (ti->tm[FX_TMU0] && ti->tm[FX_TMU1]) {
-            fxMesa->stats.memTexUpload += texmemsize;
-
-            for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
-                 i <= FX_smallLodValue(ti->info); i++, l++) {
-                FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
-                                                  ti->tm[FX_TMU0]->startAddr,
-                                                  FX_valueToLod(i),
-                                                  FX_largeLodLog2(ti->info),
-                                                  FX_aspectRatioLog2(ti->info),
-                                                  ti->info.format,
-                                                  GR_MIPMAPLEVELMASK_ODD,
-                                                  ti->mipmapLevel[l].data);
-
-                FX_grTexDownloadMipMapLevel_NoLock(GR_TMU1,
-                                                  ti->tm[FX_TMU1]->startAddr,
-                                                  FX_valueToLod(i),
-                                                  FX_largeLodLog2(ti->info),
-                                                  FX_aspectRatioLog2(ti->info),
-                                                  ti->info.format,
-                                                  GR_MIPMAPLEVELMASK_EVEN,
-                                                  ti->mipmapLevel[l].data);
-            }
-        }
+        DownloadTexture(fxMesa, tObj);
         break;
     case FX_TMU_BOTH:
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
@@ -494,34 +552,11 @@ fxTMMoveInTM_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj,
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
         ti->tm[FX_TMU1] = fxTMAllocTexMem(fxMesa, FX_TMU1, texmemsize);
-        if (ti->tm[FX_TMU0] && ti->tm[FX_TMU1]) {
-            fxMesa->stats.memTexUpload += texmemsize;
-
-            for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
-                 i <= FX_smallLodValue(ti->info); i++, l++) {
-                FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
-                                                  ti->tm[FX_TMU0]->startAddr,
-                                                  FX_valueToLod(i),
-                                                  FX_largeLodLog2(ti->info),
-                                                  FX_aspectRatioLog2(ti->info),
-                                                  ti->info.format,
-                                                  GR_MIPMAPLEVELMASK_BOTH,
-                                                  ti->mipmapLevel[l].data);
-
-                FX_grTexDownloadMipMapLevel_NoLock(GR_TMU1,
-                                                  ti->tm[FX_TMU1]->startAddr,
-                                                  FX_valueToLod(i),
-                                                  FX_largeLodLog2(ti->info),
-                                                  FX_aspectRatioLog2(ti->info),
-                                                  ti->info.format,
-                                                  GR_MIPMAPLEVELMASK_BOTH,
-                                                  ti->mipmapLevel[l].data);
-            }
-        }
+        DownloadTexture(fxMesa, tObj);
         break;
     default:
         fprintf(stderr,
-            "fx Driver: internal error in fxTMMoveInTM() -> wrong tmu (%d)\n",
+            "fx Driver: internal error in fxTMMoveInTM() -> bad tmu (%d)\n",
             (int) targetTMU);
         return;  /* used to abort here */
     }
@@ -720,12 +755,16 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
 }
 #endif
 
+
 /*
  * Move the given texture out of hardware texture memory.
+ * This deallocates the texture's memory space.
  */
 void
 fxTMMoveOutTM(fxMesaContext fxMesa, struct gl_texture_object *tObj)
 {
+    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+    struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
     tfxTexInfo *ti = fxTMGetTexInfo(tObj);
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
@@ -743,6 +782,7 @@ fxTMMoveOutTM(fxMesaContext fxMesa, struct gl_texture_object *tObj)
         break;
     case FX_TMU_SPLIT:
     case FX_TMU_BOTH:
+        assert(!shared->umaTexMemory);
         fxTMRemoveRange(fxMesa, FX_TMU0, ti->tm[FX_TMU0]);
         fxTMRemoveRange(fxMesa, FX_TMU1, ti->tm[FX_TMU1]);
         break;
@@ -887,15 +927,11 @@ fxTMRestoreTextures_NoLock(fxMesaContext ctx)
             int i;
             for (i = 0; i < MAX_TEXTURE_UNITS; i++) {
                 if (ctx->glCtx->Texture.Unit[i].Current == tObj) {
-                    /* Force the texture onto the board- it could be in use */
-                    int where = ti->whichTMU;
-                    fxTMMoveOutTM_NoLock(ctx, tObj);
-                    fxTMMoveInTM_NoLock(ctx, tObj, where);
+                    DownloadTexture(ctx, tObj);
                     break;
                 }
             }
             if (i == MAX_TEXTURE_UNITS) {
-                /* Mark the texture as off the board */
                 fxTMMoveOutTM_NoLock(ctx, tObj);
             }
         }
