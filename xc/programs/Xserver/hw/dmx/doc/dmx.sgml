@@ -2,7 +2,7 @@
   <article>
 
     <!-- Title information -->
-      <title>Distributed multihead X design
+      <title>Distributed Multihead X design
       <author>Kevin E. Martin, David H. Dawes, and Rickard E. Faith
       <date>16 September 2002 (created 25 July 2001)
       <abstract>
@@ -1502,9 +1502,20 @@ XSync() batching on:
 0.88   500x500 tiled rectangle (161x145 tile) 
 0.89   Copy 500x500 from window to window 
             </verb>
+
 <sect2>Offscreen Optimization
 
-<p>DESCRIPTION OF OFFSCREEN OPTIMIZATION
+<p>Windows span one or more of the back-end servers' screens; however,
+during Phase I development, windows were created on every back-end
+server and every rendering request was sent to every window regardless
+of whether or not that window was visible.  With the offscreen
+optimization, the DMX server tracks when a window is completely off of a
+back-end server's screen and, in that case, it does not send rendering
+requests to those back-end windows.  This optimization saves bandwidth
+between the front and back-end servers, and it reduces the number of
+XSync() calls.  The performance tests were run on a DMX system with only
+two back-end servers.  Greater performance gains will be had as the
+number of back-end servers increases.
 
 <p>Out of more than 300 x11perf tests, 3 tests were at least twice as
 fast, and 146 tests were at least 10% faster.  Two tests were more than
@@ -1514,10 +1525,48 @@ fast, and 146 tests were at least 10% faster.  Two tests were more than
 0.89   Resize unmapped window (75 kids) 
             </verb>
 
-<sect2>Window Optimization
+<sect2>Lazy Window Creation Optimization
 
-<p>DESCRIPTION OF WINDOW OPTIMIZATION
-            
+<p>As mentioned above, during Phase I, windows were created on every
+back-end server even if they were not visible on that back-end.  With
+the lazy window creation optimization, the DMX server does not create
+windows on a back-end server until they are either visible or they
+become the parents of a visible window.  This optimization builds on the
+offscreen optimization (described above) and requires it to be enabled.
+
+<p>The lazy window creation optimization works by creating the window
+data structures in the front-end server when a client creates a window,
+but delays creation of the window on the back-end server(s).  A private
+window structure in the DMX server saves the relevant window data and
+tracks changes to the window's attributes and stacking order for later
+use.  The only times a window is created on a back-end server are (1)
+when it is mapped and is at least partially overlapping the back-end
+server's screen (tracked by the offscreen optimization), or (2) when the
+window becomes the parent of a previously visible window.  The first
+case occurs when a window is mapped or when a visible window is copied,
+moved or resized and now overlaps the back-end server's screen.  The
+second case occurs when starting a window manager after having created
+windows to which the window manager needs to add decorations.
+
+<p>When either case occurs, a window on the back-end server is created
+using the data saved in the DMX server's window private data structure.
+The stacking order is then adjusted to correctly place the window on the
+back-end and lastly the window is mapped.  From this time forward, the
+window is handled exactly as if the window had been created at the time
+of the client's request.
+
+<p>Note that when a window is no longer visible on a back-end server's
+screen (e.g., it is moved offscreen), the window is not destroyed;
+rather, it is kept and reused later if the window once again becomes
+visible on the back-end server's screen.  Originally with this
+optimization, destroying windows was implemented but was later rejected
+because it increased bandwidth when windows were opaquely moved or
+resized, which is common in many window managers.
+
+<p>The performance tests were run on a DMX system with only two back-end
+servers.  Greater performance gains will be had as the number of
+back-end servers increases.
+
 <p>This optimization improved the following x11perf tests by more than
 10%:
             <verb>
@@ -1527,9 +1576,32 @@ fast, and 146 tests were at least 10% faster.  Two tests were more than
 1.19   Circulate Unmapped window (75 kids) 
             </verb>
             
-<sect2>Subdivprims
+<sect2>Subdividing Rendering Primitives
 
-<p>DESCRIPTION OF SUBDIVPRIMS
+<p>X11 imaging requests transfer significant data between the client and
+the X server.  During Phase I, the DMX server would then transfer the
+image data to each back-end server.  Even with the offscreen
+optimization (above), these requests still required transferring
+significant data to each back-end server that contained a visible
+portion of the window.  For example, if the client uses XPutImage() to
+copy an image to a window that overlaps the entire DMX screen, then the
+entire image is copied by the DMX server to every back-end server.
+
+<p>To reduce the amount of data transferred between the DMX server and
+the back-end servers when XPutImage() is called, the image data is
+subdivided and only the data that will be visible on a back-end server's
+screen is sent to that back-end server.  Xinerama already implements a
+subdivision algorithm for XGetImage() and no further optimization was
+needed.
+
+<p>Other rendering primitives were analyzed, but the time required to
+subdivide these primitives was a significant proportion of the time
+required to send the entire rendering request to the back-end server, so
+this optimization was rejected for the other rendering primitives.
+
+<p>Again, the performance tests were run on a DMX system with only two
+back-end servers.  Greater performance gains will be had as the number
+of back-end servers increases.
 
 <p>This optimization improved the following x11perf tests by more than
 10%:
