@@ -378,7 +378,12 @@ do {									\
 
 
 
-static void r128DDReadBuffer( GLcontext *ctx,
+/*
+ * This function is called to specify which buffer to read and write
+ * for software rasterization (swrast) fallbacks.  This doesn't necessarily
+ * correspond to glDrawBuffer() or glReadBuffer() calls.
+ */
+static void r128DDSetBuffer( GLcontext *ctx,
                               GLframebuffer *colorBuffer,
                               GLenum mode )
 {
@@ -386,12 +391,12 @@ static void r128DDReadBuffer( GLcontext *ctx,
 
    switch ( mode ) {
    case GL_FRONT_LEFT:
-      rmesa->readOffset = rmesa->r128Screen->frontOffset;
-      rmesa->readPitch  = rmesa->r128Screen->frontPitch;
+      rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->frontOffset;
+      rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->frontPitch;
       break;
    case GL_BACK_LEFT:
-      rmesa->readOffset = rmesa->r128Screen->backOffset;
-      rmesa->readPitch  = rmesa->r128Screen->backPitch;
+      rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->backOffset;
+      rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->backPitch;
       break;
    default:
       break;
@@ -404,7 +409,7 @@ void r128DDInitSpanFuncs( GLcontext *ctx )
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetBuffer = r128DDReadBuffer;
+   swdd->SetBuffer = r128DDSetBuffer;
 
    switch ( rmesa->r128Screen->cpp ) {
    case 2:

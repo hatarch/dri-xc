@@ -340,12 +340,9 @@ r128InitDriver( __DRIscreenPrivate *sPriv )
 
 
 
-/* This function is called by libGL.so as soon as libGL.so is loaded.
- * This is where we'd register new extension functions with the
- * dispatcher.
- */
 void __driRegisterExtensions( void )
 {
+   /* See r200 driver for info */
 }
 
 

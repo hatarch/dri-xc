@@ -184,7 +184,6 @@ struct r128_context {
 
    /* Drawable, cliprect and scissor information
     */
-   GLenum DrawBuffer;			/* Optimize draw buffer update */
    GLint drawOffset, drawPitch;
    GLint readOffset, readPitch;
 

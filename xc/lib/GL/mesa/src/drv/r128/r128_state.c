@@ -689,34 +689,35 @@ static void r128DDDrawBuffer( GLcontext *ctx, GLenum mode )
 
    FLUSH_BATCH( rmesa );
 
-   if ( rmesa->DrawBuffer != mode ) {
-      rmesa->DrawBuffer = mode;
-
-      switch ( mode ) {
-      case GL_FRONT_LEFT:
-	 rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->frontOffset;
-	 rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->frontPitch;
-	 FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_FALSE );
-	 break;
-      case GL_BACK_LEFT:
-	 rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->backOffset;
-	 rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->backPitch;
-	 FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_FALSE );
-	 break;
-      default:
-	 FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_TRUE );
-	 break;
-      }
-
-      rmesa->setup.dst_pitch_offset_c = (((rmesa->drawPitch/8) << 21) |
-					 (rmesa->drawOffset >> 5));
-      rmesa->new_state |= R128_NEW_WINDOW;
+   /*
+    * _DrawDestMask is easier to cope with than <mode>.
+    */
+   switch ( ctx->Color._DrawDestMask ) {
+   case FRONT_LEFT_BIT:
+      FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      break;
+   case BACK_LEFT_BIT:
+      FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      break;
+   default:
+      /* GL_NONE or GL_FRONT_AND_BACK or stereo left&right, etc */
+      FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_TRUE );
+      break;
    }
+
+   /* We want to update the s/w rast state too so that r200SetBuffer()
+    * gets called.
+    */
+   _swrast_DrawBuffer(ctx, mode);
+
+   rmesa->setup.dst_pitch_offset_c = (((rmesa->drawPitch/8) << 21) |
+                                      (rmesa->drawOffset >> 5));
+   rmesa->new_state |= R128_NEW_WINDOW;
 }
 
 static void r128DDReadBuffer( GLcontext *ctx, GLenum mode )
 {
-   /* XXX anything? */
+   /* nothing, until we implement h/w glRead/CopyPixels or CopyTexImage */
 }
 
 
@@ -1083,11 +1084,9 @@ void r128DDInitState( r128ContextPtr rmesa )
    rmesa->Fallback = 0;
 
    if ( rmesa->glCtx->Visual.doubleBufferMode ) {
-      rmesa->DrawBuffer = GL_BACK_LEFT;
       rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->backOffset;
       rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->backPitch;
    } else {
-      rmesa->DrawBuffer = GL_FRONT_LEFT;
       rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->frontOffset;
       rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->frontPitch;
    }
