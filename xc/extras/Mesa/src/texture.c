@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -2704,7 +2705,7 @@ void gl_texture_pixels( GLcontext *ctx, GLuint texUnit, GLuint n,
                         GLubyte primary_rgba[][4], GLubyte rgba[][4] )
 {
    GLuint mask = (TEXTURE0_1D | TEXTURE0_2D | TEXTURE0_3D | TEXTURE0_CUBE) << (texUnit * 4);
-   if (ctx->Texture.Enabled & mask) {
+   if (ctx->Texture.ReallyEnabled & mask) {
       const struct gl_texture_unit *textureUnit = &ctx->Texture.Unit[texUnit];
       if (textureUnit->Current && textureUnit->Current->SampleFunc) {
          GLubyte texel[PB_SIZE][4];

@@ -438,7 +438,7 @@ void gl_update_pipelines( GLcontext *ctx )
       else 
 	 flags |= VERT_INDEX;
 
-      if (ctx->Texture.Enabled & 0xf) {
+      if (ctx->Texture.ReallyEnabled & 0xf) {
 /* XXX this should also check that the texture is RGBA.  What about Unit[1]?
 	 if (ctx->Texture.Unit[0].EnvMode == GL_REPLACE)
 	    flags &= ~VERT_RGBA;
@@ -446,7 +446,7 @@ void gl_update_pipelines( GLcontext *ctx )
 	 flags |= VERT_TEX0_ANY;
       }
 
-      if (ctx->Texture.Enabled & 0xf0)
+      if (ctx->Texture.ReallyEnabled & 0xf0)
 	 flags |= VERT_TEX1_ANY;
    
       if (ctx->Polygon.Unfilled) 

@@ -449,7 +449,7 @@ struct gl_enable_attrib {
    GLboolean RescaleNormals;
    GLboolean Scissor;
    GLboolean Stencil;
-   GLuint Texture;
+   GLuint Texture[MAX_TEXTURE_UNITS];
    GLuint TexGen[MAX_TEXTURE_UNITS];
 };
 
@@ -886,9 +886,7 @@ struct gl_texture_attrib {
    GLuint CurrentUnit;			/* Current texture unit */
    GLuint CurrentTransformUnit;		/* Current texture xform unit */
 
-   /* Bitwise-OR of TEXTURE_XD values */
-   GLuint Enabled;		/* Enabled by the user */
-   GLuint ReallyEnabled;	/* Really enabled (w.r.t. completeness, etc) */
+   GLuint ReallyEnabled;     /* Really enabled (w.r.t. completeness, etc) */
 	
    GLuint LastEnabled;	/* Decide whether enabled has really changed */
 
