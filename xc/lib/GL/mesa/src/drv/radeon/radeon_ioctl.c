@@ -45,6 +45,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "simple_list.h"
 
 
+static void radeonWaitForIdle( radeonContextPtr rmesa );
+
 /* =============================================================
  * Kernel command buffer handling
  */
@@ -62,10 +64,14 @@ static void emit_state( radeonContextPtr rmesa )
 {
    struct radeon_state_atom *state, *tmp;
 
+   if (RADEON_DEBUG & (DEBUG_STATE|DEBUG_PRIMS))
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
    /* Somewhat overkill:
     */
    if (rmesa->lost_context) {
-/*        fprintf(stderr, "%s - lost context\n", __FUNCTION__);  */
+      if (RADEON_DEBUG & (DEBUG_STATE|DEBUG_PRIMS|DEBUG_IOCTL))
+	 fprintf(stderr, "%s - lost context\n", __FUNCTION__); 
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ctx) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.set) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lin) );
@@ -104,23 +110,42 @@ static void emit_state( radeonContextPtr rmesa )
       rmesa->lost_context = 0;
    }
 
-   foreach_s( state, tmp, &(rmesa->hw.dirty) ) {
-      char *dest = radeonAllocCmdBuf( rmesa, state->cmd_size * 4, __FUNCTION__);
-      memcpy( dest, state->cmd, state->cmd_size * 4);
-      move_to_head( &(rmesa->hw.clean), state );
+   {    
+      GLuint sz = 0;
+      char *dest;
+
+      foreach( state, &(rmesa->hw.dirty) ) 
+	 sz += state->cmd_size;
+
+      assert (sz*4 < RADEON_CMD_BUF_SZ);
+	 
+      dest = radeonAllocCmdBuf( rmesa, sz * 4, __FUNCTION__);
+
+      foreach_s( state, tmp, &(rmesa->hw.dirty) ) {
+
+	 memcpy( dest, state->cmd, state->cmd_size * 4);
+	 dest += state->cmd_size * 4;
+	 move_to_head( &(rmesa->hw.clean), state );
+
+
+	 if (RADEON_DEBUG & DEBUG_STATE)
+	    fprintf(stderr, "emit %s/%d\n", state->name, state->cmd_size); 
+      }      
    }
+
+   assert(is_empty_list(&rmesa->hw.dirty));
 }
 
 
-void radeonEmitCurrentPrim( radeonContextPtr rmesa )
+void radeonEmitCurrentPrim( radeonContextPtr rmesa, const char *caller )
 {
    char *dest;
    drmRadeonCmdHeader *cmd;
    drmRadeonPrim *prim;
    GLuint low, last_prim, num_verts;
    
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
+   if (RADEON_DEBUG & DEBUG_STATE)
+      fprintf(stderr, "%s from %s\n", __FUNCTION__, caller); 
 
    /* Need to do this to prevent recursion:
     */
@@ -157,15 +182,18 @@ void radeonEmitCurrentPrim( radeonContextPtr rmesa )
       prim->numverts = num_verts;
    }
 
-/*        fprintf(stderr, "%s: hwprim 0x%x vfmt 0x%x %d..%d %d verts stateidx %x\n", */
-/*  	      __FUNCTION__, */
-/*  	      prim->prim, */
-/*  	      prim->vc_format, */
-/*  	      prim->start, */
-/*  	      prim->finish, */
-/*  	      prim->numverts, */
-/*  	      prim->stateidx); */
+   if (RADEON_DEBUG & DEBUG_PRIMS)
+      fprintf(stderr, "%s: hwprim 0x%x vfmt 0x%x %d..%d %d verts \n",
+	      __FUNCTION__,
+	      prim->prim,
+	      prim->vc_format,
+	      prim->start,
+	      prim->finish,
+	      (prim->prim & RADEON_CP_VC_CNTL_PRIM_WALK_IND) 
+	      ? ((prim->finish-prim->start-20)/2)
+	      : prim->numverts);
 
+/*     radeonFlushCmdBuf( rmesa, __FUNCTION__ ); */
 }
 
 
@@ -207,32 +235,36 @@ void radeonEmitArrayPrim( radeonContextPtr rmesa,
 
    assert(!(rmesa->hw_primitive & RADEON_CP_VC_CNTL_PRIM_WALK_IND));
 
-/*     fprintf(stderr, "%s: hwprim 0x%x vfmt 0x%x %d..%d %d verts stateidx %x\n", */
-/*  	   __FUNCTION__, */
-/*  	   prim->prim, */
-/*  	   prim->vc_format, */
-/*  	   prim->start, */
-/*  	   prim->finish, */
-/*  	   prim->numverts, */
-/*  	   prim->stateidx); */
+   if (RADEON_DEBUG & DEBUG_PRIMS)
+      fprintf(stderr, "%s: hwprim 0x%x vfmt 0x%x %d..%d %d verts \n",
+	      __FUNCTION__,
+	      prim->prim,
+	      prim->vc_format,
+	      prim->start,
+	      prim->finish,
+	      (prim->prim & RADEON_CP_VC_CNTL_PRIM_WALK_IND) 
+	      ? ((prim->finish-prim->start-20)/2)
+	      : prim->numverts);
+
 }
 
 /* Note: does not emit any commands to avoid recursion on
  * radeonAllocCmdBuf.
  */
-void radeonFlushCmdBuf( radeonContextPtr rmesa )
+void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
 {
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+   if (RADEON_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "%s from %s\n", __FUNCTION__, caller); 
 
    LOCK_HARDWARE( rmesa );
 
-/*     if (rmesa->state.scissor.enabled)  */
-/*        drmRadeonCmdBuffer( rmesa->dri.fd,  */
-/*  			  rmesa->store.cmd_used, */
-/*  			  rmesa->store.cmd_buf, */
-/*  			  rmesa->state.scissor.numClipRects, */
-/*  			  (drmClipRectPtr) rmesa->state.scissor.pClipRects); */
-/*     else */
+   if (rmesa->state.scissor.enabled) 
+      drmRadeonCmdBuffer( rmesa->dri.fd, 
+			  rmesa->store.cmd_used,
+			  rmesa->store.cmd_buf,
+			  rmesa->state.scissor.numClipRects,
+			  (drmClipRectPtr) rmesa->state.scissor.pClipRects);
+   else
       drmRadeonCmdBuffer( rmesa->dri.fd, 
 			  rmesa->store.cmd_used,
 			  rmesa->store.cmd_buf,
@@ -247,6 +279,8 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa )
    rmesa->lost_context = 1;	
 
    UNLOCK_HARDWARE( rmesa );
+
+/*     radeonWaitForIdle( rmesa ); */
 }
 
 
@@ -264,16 +298,17 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
    drmDMAReq dma;
    int ret;
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__);  */
+   if (RADEON_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "%s\n", __FUNCTION__);  
 
    if (rmesa->dma.low != rmesa->dma.last_prim)
-      radeonEmitCurrentPrim( rmesa );
+      radeonEmitCurrentPrim( rmesa, __FUNCTION__ );
 
    if (rmesa->dma.current.buf)
       radeonReleaseDmaRegion( rmesa, &rmesa->dma.current );
 
    if (rmesa->dma.nr_released_bufs > 4)
-      radeonFlushCmdBuf( rmesa );
+      radeonFlushCmdBuf( rmesa, __FUNCTION__ );
 
    dma.context = rmesa->dri.hwContext;
    dma.send_count = 0;
@@ -315,9 +350,18 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
 void radeonReleaseDmaRegion( radeonContextPtr rmesa,
 			     struct radeon_dma_region *region )
 {
+   if (RADEON_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "%s\n", __FUNCTION__); 
+
+   if (rmesa->dma.low != rmesa->dma.last_prim)
+      radeonEmitCurrentPrim( rmesa, __FUNCTION__ );
+
    if (--region->buf->refcount == 0) {
       drmRadeonCmdHeader *cmd;
-/*      fprintf(stderr, "%s -- DISCARD BUF\n", __FUNCTION__);  */
+
+      if (RADEON_DEBUG & DEBUG_IOCTL)
+	 fprintf(stderr, "%s -- DISCARD BUF\n", __FUNCTION__);  
+
       cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, sizeof(*cmd), 
 						     __FUNCTION__ );
       cmd->dma.cmd_type = RADEON_CMD_DMA_DISCARD;
@@ -339,7 +383,7 @@ void radeonAllocDmaRegion( radeonContextPtr rmesa,
 			   int alignment )
 {
    if (rmesa->dma.low != rmesa->dma.last_prim)
-      radeonEmitCurrentPrim( rmesa );
+      radeonEmitCurrentPrim( rmesa, __FUNCTION__ );
 
    if (region->buf)
       radeonReleaseDmaRegion( rmesa, region );
@@ -405,7 +449,7 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
 
    rmesa = (radeonContextPtr) dPriv->driContextPriv->driverPrivate;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+   if ( RADEON_DEBUG & DEBUG_IOCTL ) {
       fprintf( stderr, "\n%s( %p )\n\n", __FUNCTION__, rmesa->glCtx );
    }
 
@@ -460,7 +504,7 @@ void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
 
    rmesa = (radeonContextPtr) dPriv->driContextPriv->driverPrivate;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+   if ( RADEON_DEBUG & DEBUG_IOCTL ) {
       fprintf( stderr, "\n%s( %p ): page=%d\n\n",
 	       __FUNCTION__, rmesa->glCtx, rmesa->currentPage );
    }
@@ -523,7 +567,7 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    GLuint color_mask = 0;
    GLint ret, i;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+   if ( RADEON_DEBUG & DEBUG_IOCTL ) {
       fprintf( stderr, "%s:  all=%d cx=%d cy=%d cw=%d ch=%d\n",
 	       __FUNCTION__, all, cx, cy, cw, ch );
    }
@@ -666,13 +710,16 @@ void radeonFlush( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
 
+   if (RADEON_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
    if (rmesa->dma.low != rmesa->dma.last_prim)
-      radeonEmitCurrentPrim( rmesa );
+      radeonEmitCurrentPrim( rmesa, __FUNCTION__ );
    else if (!is_empty_list(&rmesa->hw.dirty)) 
       emit_state( rmesa );
    
    if (rmesa->store.cmd_used)
-      radeonFlushCmdBuf( rmesa );
+      radeonFlushCmdBuf( rmesa, __FUNCTION__ );
 }
 
 /* Make sure all commands have been sent to the hardware and have

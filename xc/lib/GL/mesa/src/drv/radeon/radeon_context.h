@@ -183,6 +183,7 @@ struct radeon_state_atom {
    const char *name;		/* for debug */
    int cmd_size;		/* size in bytes */
    int *cmd;			/* one or more cmd's */
+   int *lastcmd;			/* one or more cmd's */
 };
    
 
@@ -497,7 +498,7 @@ struct radeon_dri_mirror {
 };
 
 
-#define RADEON_CMD_BUF_SZ (16*1024)
+#define RADEON_CMD_BUF_SZ  (32*1024) /* 2k wasted emitting full state every time */
 
 struct radeon_store {
    GLuint statenr;
@@ -588,8 +589,6 @@ struct radeon_context {
    radeonScreenPtr radeonScreen;	/* Screen private DRI data */
    RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
 
-   GLboolean debugFallbacks;
-
    /* Performance counters
     */
    GLuint boxes;			/* Draw performance boxes */
@@ -622,7 +621,7 @@ static __inline GLuint radeonPackColor( GLuint cpp,
 /* ================================================================
  * Debugging:
  */
-#define DO_DEBUG		0
+#define DO_DEBUG		1
 
 #if DO_DEBUG
 extern int RADEON_DEBUG;
@@ -630,14 +629,12 @@ extern int RADEON_DEBUG;
 #define RADEON_DEBUG		0
 #endif
 
-#define DEBUG_ALWAYS_SYNC	0x01
-#define DEBUG_VERBOSE_API	0x02
-#define DEBUG_VERBOSE_MSG	0x04
-#define DEBUG_VERBOSE_LRU	0x08
-#define DEBUG_VERBOSE_DRI	0x10
-#define DEBUG_VERBOSE_IOCTL	0x20
-#define DEBUG_VERBOSE_2D	0x40
-#define DEBUG_VERBOSE_TEXTURE	0x80
+#define DEBUG_TEXTURE	0x01
+#define DEBUG_STATE	0x02
+#define DEBUG_IOCTL	0x04
+#define DEBUG_PRIMS	0x08
+#define DEBUG_VERTS	0x10
+#define DEBUG_FALLBACKS	0x20
 
 #endif
 #endif /* __RADEON_CONTEXT_H__ */

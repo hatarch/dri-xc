@@ -520,7 +520,7 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 _swsetup_Wakeup( ctx );
 	 _tnl_need_projected_coords( ctx, GL_TRUE );
 	 rmesa->RenderIndex = ~0;
-         if (rmesa->debugFallbacks) {
+         if (RADEON_DEBUG & DEBUG_FALLBACKS) {
             fprintf(stderr, "Radeon begin rasterization fallback: 0x%x %s\n",
                     bit, getFallbackString(bit));
          }
@@ -544,7 +544,7 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	    radeonChooseVertexState( ctx );
 	    radeonChooseRenderState( ctx );
 	 }
-         if (rmesa->debugFallbacks) {
+         if (RADEON_DEBUG & DEBUG_FALLBACKS) {
             fprintf(stderr, "Radeon end rasterization fallback: 0x%x %s\n",
                     bit, getFallbackString(bit));
          }

@@ -736,7 +736,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
    GLuint color_arg[3], alpha_arg[3];
    GLuint i, numColorArgs = 0, numAlphaArgs = 0;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+   if ( RADEON_DEBUG & DEBUG_TEXTURE ) {
       fprintf( stderr, __FUNCTION__"( %p, %d ) format=%s\n",
 	       ctx, unit, _mesa_lookup_enum_by_nr( format ) );
    }
@@ -1099,9 +1099,7 @@ static void import_tex_obj_state( radeonContextPtr rmesa,
 				  int unit,
 				  radeonTexObjPtr texobj )
 {
-   GLuint *cmd = rmesa->hw.tex[unit].cmd;
-
-   RADEON_STATECHANGE( rmesa, tex[unit] );
+   GLuint *cmd = RADEON_DB_STATE( tex[unit] );
 
    cmd[TEX_PP_TXFILTER] &= ~TEXOBJ_TXFILTER_MASK;
    cmd[TEX_PP_TXFORMAT] &= ~TEXOBJ_TXFORMAT_MASK;
@@ -1110,6 +1108,8 @@ static void import_tex_obj_state( radeonContextPtr rmesa,
    cmd[TEX_PP_TXOFFSET] = texobj->pp_txoffset;
    cmd[TEX_PP_BORDER_COLOR] = texobj->pp_border_color;
    texobj->dirty_state &= ~(1<<unit);
+
+   RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.tex[unit] );
 }
 
 
@@ -1290,7 +1290,7 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
    else if ( texUnit->_ReallyEnabled ) {
       return GL_FALSE;
    }
-   else {
+   else if (rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (RADEON_TEX_0_ENABLE<<unit)) {
       /* Texture unit disabled */
       rmesa->state.texture.unit[unit].texobj = 0;
       RADEON_STATECHANGE( rmesa, ctx );

@@ -201,14 +201,21 @@ static void emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-/*     fprintf(stderr, "%s vert_size %d verts %d..%d\n",  */
-/*  	   __FUNCTION__, rmesa->vertex_size, */
-/*  	   start, count); */
 
    radeonAllocDmaRegion( rmesa, 
 			 &rmesa->dma.indexed_verts, 
 			 (count-start) * rmesa->vertex_size * 4, 
 			 64);
+
+
+/*     fprintf(stderr, "%s vert_size %d verts %d..%d prim.nrverts will be %d\n",  */
+/*  	   __FUNCTION__, rmesa->vertex_size, */
+/*  	   start, count, */
+/*  	   (rmesa->dma.indexed_verts.start -  */
+/*  			rmesa->dma.area_start) / 64); */
+
+/*     fprintf(stderr, "rmesa->dma.indexed_verts.start %x\n", */
+/*  	   rmesa->dma.indexed_verts.start); */
 
    rmesa->tcl_vertex_emit( ctx, start, count, 
 			   rmesa->dma.indexed_verts.start );
@@ -249,16 +256,41 @@ static void emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 #define HW_POLYGON          RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_FAN
 
 
+static GLboolean discreet_prim[0x10] = {
+   0,				/* none */
+   1,				/* points */
+   1,				/* lines */
+   0,				/* line_strip */
+   1,				/* tri_list */
+   0,				/* tri_fan */
+   0,				/* tri_type_2 */
+   1,				/* rect list (unused) */
+   1,				/* 3 vert point */
+   1,				/* 3 vert line */
+   0,
+   0,
+   0,
+   0,
+   0,
+};
+   
+
 static void radeonTclPrimitive( GLcontext *ctx, 
 				GLenum prim,
 				int hw_prim )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint se_cntl;
-	 
+   GLuint newprim = hw_prim | RADEON_CP_VC_CNTL_TCL_ENABLE;
+
+   if (newprim == rmesa->hw_primitive && discreet_prim[hw_prim&0xf]) {
+/*        fprintf(stderr, "continue last prim?\n"); */
+      return;
+   }
+
    RADEON_NEWPRIM( rmesa );
-   rmesa->hw_primitive = hw_prim | RADEON_CP_VC_CNTL_TCL_ENABLE;
-   
+   rmesa->hw_primitive = newprim;
+
    se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
    se_cntl &= ~RADEON_FLAT_SHADE_VTX_LAST;
 
@@ -300,7 +332,7 @@ static void radeonTclPrimitive( GLcontext *ctx,
 } while (0)
 
 #define ALLOC_ELTS_NEW_PRIMITIVE(nr) do {			\
-   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + nr * 2,	\
+   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + (nr) * 2,	\
 					 __FUNCTION__);		\
    dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);		\
 } while (0)
@@ -309,11 +341,16 @@ static void radeonTclPrimitive( GLcontext *ctx,
    if (rmesa->dma.low == rmesa->dma.last_prim) {		\
       ALLOC_ELTS_NEW_PRIMITIVE( nr );				\
    } else {							\
-      dest = (GLushort *)radeonAllocDmaLow( rmesa, nr * 2,	\
+      dest = (GLushort *)radeonAllocDmaLow( rmesa, (nr) * 2,	\
 					    __FUNCTION__);	\
    }								\
 } while (0)
 
+
+/* TODO: Try to extend existing primitive if both are identical,
+ * discreet and there are no intervening state changes.  (Somewhat
+ * duplicates changes to DrawArrays code)
+ */
 #define EMIT_PRIM(ctx, prim, hwprim, start, count)			\
 do {									\
    int bufstart = rmesa->dma.indexed_verts.start_offset;		\
@@ -326,6 +363,19 @@ do {									\
 			bufstart + (count) * rmesa->vertex_size * 4, \
 			(count)-(start) );					\
 } while (0)
+
+/* Try & join small primitives
+ */
+#if 0
+#define PREFER_DISCREET_ELT_PRIM( NR, PRIM ) 0
+#else
+#define PREFER_DISCREET_ELT_PRIM( NR, PRIM )			\
+  ((NR) < 5 || 							\
+   ((NR) < 15 &&						\
+    rmesa->hw_primitive == (PRIM|				\
+			    RADEON_CP_VC_CNTL_PRIM_WALK_IND|	\
+			    RADEON_CP_VC_CNTL_TCL_ENABLE)))
+#endif
 
 #define EMIT_ELT(offset, x) (dest)[offset] = (GLushort) (x)
 #if defined(__i386__)
@@ -432,6 +482,12 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
    {
       flags = VB->Primitive[i];
       length = VB->PrimitiveLength[i];
+
+      if (RADEON_DEBUG & DEBUG_PRIMS)
+	 fprintf(stderr, "prim %s %d..%d\n", 
+		 _mesa_lookup_enum_by_nr(flags & PRIM_MODE_MASK), 
+		 i, i+length);
+
       if (length)
 	 tab[flags & PRIM_MODE_MASK]( ctx, i, i + length, flags );
    }
@@ -560,8 +616,6 @@ static void transition_to_swtnl( GLcontext *ctx )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint se_cntl;
 
-   if (rmesa->debugFallbacks) 
-      fprintf(stderr, "Radeon begin tcl fallback\n");
 
    radeonChooseVertexState( ctx );
    radeonChooseRenderState( ctx );
@@ -602,9 +656,32 @@ static void transition_to_hwtnl( GLcontext *ctx )
    if (rmesa->dma.indexed_verts.buf) 
       RELEASE_ELT_VERTS();
 
-   if (rmesa->debugFallbacks) 
+   if (RADEON_DEBUG & DEBUG_FALLBACKS) 
       fprintf(stderr, "Radeon end tcl fallback\n");
 }
+
+static char *fallbackStrings[] = {
+   "Rasterization fallback",
+   "Unfilled triangles",
+   "Twosided lighting, differing materials",
+   "Materials in VB (maybe between begin/end)",
+   "Texgen unit 0",
+   "Texgen unit 1",
+   "Texgen unit 2",
+   "User disable"
+};
+
+
+static char *getFallbackString(GLuint bit)
+{
+   int i = 0;
+   while (bit > 1) {
+      i++;
+      bit >>= 1;
+   }
+   return fallbackStrings[i];
+}
+
 
 
 void radeonTclFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
@@ -614,12 +691,20 @@ void radeonTclFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 
    if (mode) {
       rmesa->TclFallback |= bit;
-      if (oldfallback == 0) 
+      if (oldfallback == 0) {
+	 if (RADEON_DEBUG & DEBUG_FALLBACKS) 
+	    fprintf(stderr, "Radeon begin tcl fallback %s\n",
+		    getFallbackString( bit ));
 	 transition_to_swtnl( ctx );
+      }
    }
    else {
       rmesa->TclFallback &= ~bit;
-      if (oldfallback == bit) 
+      if (oldfallback == bit) {
+	 if (RADEON_DEBUG & DEBUG_FALLBACKS) 
+	    fprintf(stderr, "Radeon end tcl fallback %s\n",
+		    getFallbackString( bit ));
 	 transition_to_hwtnl( ctx );
+      }
    }
 }

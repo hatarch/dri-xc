@@ -436,6 +436,7 @@ void radeonRecalcScissorRects( radeonContextPtr rmesa )
    }
    
    out = rmesa->state.scissor.pClipRects;
+   rmesa->state.scissor.numClipRects = 0;
 
    for ( i = 0 ; i < rmesa->numClipRects ;  i++ ) {
       if ( intersect_rect( out, 
@@ -735,9 +736,7 @@ static void radeonUpdateSpecular( GLcontext *ctx )
 static void update_global_ambient( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   float *fcmd = (float *)rmesa->hw.glt.cmd;
-
-   RADEON_STATECHANGE(rmesa, glt);
+   float *fcmd = (float *)RADEON_DB_STATE( glt );
 
    /* Need to do more if both emmissive & ambient are PREMULT:
     */
@@ -755,6 +754,8 @@ static void update_global_ambient( GLcontext *ctx )
    {
       COPY_3V( &fcmd[GLT_RED], ctx->Light.Model.Ambient );
    }
+   
+   RADEON_DB_STATECHANGE(rmesa, &rmesa->hw.glt);
 }
 
 /* Update on change to 
@@ -772,11 +773,10 @@ static void update_light_colors( GLcontext *ctx, GLuint p )
 
    if (l->Enabled) {
       radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-      float *fcmd = (float *)rmesa->hw.lit[p].cmd;
+      float *fcmd = (float *)RADEON_DB_STATE( lit[p] );
       GLuint bitmask = ctx->Light.ColorMaterialBitmask;
       struct gl_material *mat = &ctx->Light.Material[0];
 
-      RADEON_STATECHANGE( rmesa, lit[p] );
       COPY_4V( &fcmd[LIT_AMBIENT_RED], l->Ambient );	 
       COPY_4V( &fcmd[LIT_DIFFUSE_RED], l->Diffuse );
       COPY_4V( &fcmd[LIT_SPECULAR_RED], l->Specular );
@@ -792,6 +792,8 @@ static void update_light_colors( GLcontext *ctx, GLuint p )
       
       if ((bitmask & FRONT_SPECULAR_BIT) == 0) 
 	 SELF_SCALE_3V( &fcmd[LIT_SPECULAR_RED], mat->Specular );
+
+      RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.lit[p] );
    }
 }
 
@@ -866,10 +868,9 @@ static void radeonColorMaterial( GLcontext *ctx, GLenum face, GLenum mode )
 void radeonUpdateMaterial( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLfloat *fcmd = (GLfloat *)rmesa->hw.mtl.cmd;
+   GLfloat *fcmd = (GLfloat *)RADEON_DB_STATE( mtl );
    GLuint p;
 
-   RADEON_STATECHANGE( rmesa, mtl );
    fcmd[MTL_EMMISSIVE_RED]   = ctx->Light.Material[0].Emission[0];
    fcmd[MTL_EMMISSIVE_GREEN] = ctx->Light.Material[0].Emission[1];
    fcmd[MTL_EMMISSIVE_BLUE]  = ctx->Light.Material[0].Emission[2];
@@ -888,11 +889,13 @@ void radeonUpdateMaterial( GLcontext *ctx )
    fcmd[MTL_SPECULAR_ALPHA]  = ctx->Light.Material[0].Specular[3];
    fcmd[MTL_SHININESS]       = ctx->Light.Material[0].Shininess;
 
-   for (p = 0 ; p < MAX_LIGHTS; p++) 
-      update_light_colors( ctx, p );
+   if (RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.mtl )) {
+      for (p = 0 ; p < MAX_LIGHTS; p++) 
+	 update_light_colors( ctx, p );
 
-   check_twoside_fallback( ctx );
-   update_global_ambient( ctx );
+      check_twoside_fallback( ctx );
+      update_global_ambient( ctx );
+   }
 }
 
 /* _NEW_LIGHT
@@ -921,34 +924,41 @@ static void update_light( GLcontext *ctx )
     * front end).
     */
    {
-      RADEON_STATECHANGE( rmesa, tcl );
+      GLuint tmp = rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL];
+
       if (ctx->_NeedEyeCoords)
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= 
-	    ~RADEON_LIGHT_IN_MODELSPACE;
+	 tmp &= ~RADEON_LIGHT_IN_MODELSPACE;
       else
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= 
-	    RADEON_LIGHT_IN_MODELSPACE;
+	 tmp |= RADEON_LIGHT_IN_MODELSPACE;
+      
+      /* Leave this test disabled: (unexplained q3 lockup)
+      if (tmp != rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL]) 
+       */
+      {
+	 RADEON_STATECHANGE( rmesa, tcl );
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] = tmp;
+      }
    }
 
 
    {
-      GLfloat *fcmd = (GLfloat *)rmesa->hw.eye.cmd;
-
-      RADEON_STATECHANGE( rmesa, eye);
+      GLfloat *fcmd = (GLfloat *)RADEON_DB_STATE( eye );
       fcmd[EYE_X] = ctx->_EyeZDir[0];
       fcmd[EYE_Y] = ctx->_EyeZDir[1];
       fcmd[EYE_Z] = ctx->_EyeZDir[2];
       fcmd[EYE_RESCALE_FACTOR] = ctx->_ModelViewInvScale;
+      RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.eye );
    }
 
+
+/*     RADEON_STATECHANGE( rmesa, glt ); */
 
    if (ctx->Light.Enabled) {
       GLint p;
       for (p = 0 ; p < MAX_LIGHTS; p++) {
 	 if (ctx->Light.Light[p].Enabled) {
-	    GLfloat *fcmd = (GLfloat *)rmesa->hw.lit[p].cmd;
 	    struct gl_light *l = &ctx->Light.Light[p];
-	    RADEON_STATECHANGE( rmesa, lit[p] );
+	    GLfloat *fcmd = (GLfloat *)RADEON_DB_STATE( lit[p] );
 	    
 	    if (l->EyePosition[3] == 0.0) {
 	       COPY_3FV( &fcmd[LIT_POSITION_X], l->_VP_inf_norm ); 
@@ -962,6 +972,8 @@ static void update_light( GLcontext *ctx )
 	       fcmd[LIT_DIRECTION_Z] = -l->_NormDirection[2];
 	       fcmd[LIT_DIRECTION_W] = 0;
 	    }
+
+	    RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.lit[p] );
 	 }
       }
    }
@@ -1527,7 +1539,7 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint p, flag;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API )
+   if ( RADEON_DEBUG & DEBUG_STATE )
       fprintf( stderr, __FUNCTION__"( %s = %s )\n",
 	       _mesa_lookup_enum_by_nr( cap ),
 	       state ? "GL_TRUE" : "GL_FALSE" );
@@ -1818,62 +1830,56 @@ static void radeonLightingSpaceChange( GLcontext *ctx )
 
 static void upload_matrix( radeonContextPtr rmesa, GLfloat *src, int idx )
 {
-   float *dest = (float *)&(rmesa->hw.mat[idx].cmd[MAT_ELT_0]);
+   float *dest = ((float *)RADEON_DB_STATE( mat[idx] ))+MAT_ELT_0;
    int i;
 
-/*     fprintf(stderr, "%s %d\n", __FUNCTION__, idx); */
-
-   RADEON_STATECHANGE( rmesa, mat[idx] );
 
    for (i = 0 ; i < 4 ; i++) {
-/*        fprintf(stderr, "%f %f %f %f\n", */
-/*  	      src[i], src[i+4], src[i+8], src[i+12]); */
       *dest++ = src[i];
       *dest++ = src[i+4];
       *dest++ = src[i+8];
       *dest++ = src[i+12];
    }
+
+   RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.mat[idx] );
 }
 
 static void upload_matrix_t( radeonContextPtr rmesa, GLfloat *src, int idx )
 {
-   float *dest = (float *)&(rmesa->hw.mat[idx].cmd[MAT_ELT_0]);
-
-/*     fprintf(stderr, "%s %d\n", __FUNCTION__, idx); */
-
-   RADEON_STATECHANGE( rmesa, mat[idx] );
+   float *dest = ((float *)RADEON_DB_STATE( mat[idx] ))+MAT_ELT_0;
    memcpy(dest, src, 16*sizeof(float));
+   RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.mat[idx] );
 }
 
 static void update_texgen_texmat_enabled( radeonContextPtr rmesa )
 {
-   RADEON_STATECHANGE(rmesa, tcl);
+   GLuint tpc = rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL];
+   GLuint vs = rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL];
 
-   rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] = (rmesa->TexMatEnabled | 
-					      rmesa->TexGenEnabled);
+   tpc = (rmesa->TexMatEnabled | rmesa->TexGenEnabled);
 
-   rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= 
-      ~((0xf << RADEON_TCL_TEX_0_OUTPUT_SHIFT) |
-	(0xf << RADEON_TCL_TEX_1_OUTPUT_SHIFT));
+   vs &= ~((0xf << RADEON_TCL_TEX_0_OUTPUT_SHIFT) |
+	   (0xf << RADEON_TCL_TEX_1_OUTPUT_SHIFT));
 
-   if (rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] & 
-       RADEON_TEXGEN_TEXMAT_0_ENABLE)
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |=
-	 RADEON_TCL_TEX_COMPUTED_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT;
+   if (tpc & RADEON_TEXGEN_TEXMAT_0_ENABLE)
+      vs |= RADEON_TCL_TEX_COMPUTED_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT;
    else
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |=
-	 RADEON_TCL_TEX_INPUT_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT;
+      vs |= RADEON_TCL_TEX_INPUT_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT;
 
-   if (rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] & 
-       RADEON_TEXGEN_TEXMAT_1_ENABLE)
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |=
-	 RADEON_TCL_TEX_COMPUTED_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT;
+   if (tpc & RADEON_TEXGEN_TEXMAT_1_ENABLE)
+      vs |= RADEON_TCL_TEX_COMPUTED_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT;
    else
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |=
-	 RADEON_TCL_TEX_INPUT_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT;
+      vs |= RADEON_TCL_TEX_INPUT_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT;
 
+
+   if (tpc != rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] ||
+       vs != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL]) {
+      
+      RADEON_STATECHANGE(rmesa, tcl);
+      rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] = tpc;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] = vs;
+   }
 }
-
 
 
 static void update_texturematrix( GLcontext *ctx )
@@ -2091,6 +2097,7 @@ void radeonInitState( radeonContextPtr rmesa )
    do {								\
       rmesa->hw.ATOM.cmd_size = SZ;				\
       rmesa->hw.ATOM.cmd = (int *)CALLOC(SZ * sizeof(int));	\
+      rmesa->hw.ATOM.lastcmd = (int *)CALLOC(SZ * sizeof(int));	\
       rmesa->hw.ATOM.name = NM;					\
       insert_at_head(&(rmesa->hw.dirty), &(rmesa->hw.ATOM));	\
    } while (0)

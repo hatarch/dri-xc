@@ -54,8 +54,8 @@ extern void radeonEmitArrayPrim( radeonContextPtr rmesa,
 				 GLuint finish, 
 				 GLuint numverts );
 
-extern void radeonEmitCurrentPrim( radeonContextPtr rmesa );
-extern void radeonFlushCmdBuf( radeonContextPtr rmesa );
+extern void radeonEmitCurrentPrim( radeonContextPtr rmesa, const char * );
+extern void radeonFlushCmdBuf( radeonContextPtr rmesa, const char * );
 extern void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa );
 
 extern void radeonAllocDmaRegion( radeonContextPtr rmesa,
@@ -82,7 +82,7 @@ extern void radeonInitIoctlFuncs( GLcontext *ctx );
 #define RADEON_NEWPRIM( rmesa )			\
 do {						\
    if ( rmesa->dma.low != rmesa->dma.last_prim )	\
-      radeonEmitCurrentPrim( rmesa );			\
+      radeonEmitCurrentPrim( rmesa, __FUNCTION__ );	\
 } while (0)
 
 /* Can accomodate several state changes and primitive changes without
@@ -90,9 +90,38 @@ do {						\
  */
 #define RADEON_STATECHANGE( rmesa, ATOM )			\
 do {								\
+   if (RADEON_DEBUG & DEBUG_STATE)				\
+      fprintf(stderr, "STATECHANGE in %s\n", __FUNCTION__); 	\
    RADEON_NEWPRIM( rmesa );					\
    move_to_head( &(rmesa->hw.dirty), &(rmesa->hw.ATOM));	\
 } while (0)
+
+#define RADEON_DB_STATE( ATOM )			        \
+   memcpy( rmesa->hw.ATOM.lastcmd, rmesa->hw.ATOM.cmd,	\
+	   rmesa->hw.ATOM.cmd_size * 4)
+
+static __inline int RADEON_DB_STATECHANGE( radeonContextPtr rmesa,
+					   struct radeon_state_atom *atom )
+{
+   
+   if (memcmp(atom->cmd, atom->lastcmd, atom->cmd_size*4)) {
+      int *tmp;
+
+      /* They differ.  Fire state & dependent state
+       */
+      RADEON_NEWPRIM( rmesa );
+      move_to_head( &(rmesa->hw.dirty), atom );
+      tmp = atom->cmd; 
+      atom->cmd = atom->lastcmd;
+      atom->lastcmd = tmp;
+      return 1;
+   }
+   else
+      return 0;
+}
+      
+	 
+
 
 /* Fire the buffered vertices no matter what.
  */
@@ -109,7 +138,7 @@ static __inline char *radeonAllocCmdBuf( radeonContextPtr rmesa,
 					 int bytes, const char *where )
 {
    if (rmesa->store.cmd_used + bytes > RADEON_CMD_BUF_SZ)
-      radeonFlushCmdBuf( rmesa );
+      radeonFlushCmdBuf( rmesa, __FUNCTION__ );
    
    {
       char *head = rmesa->store.cmd_buf + rmesa->store.cmd_used;
