@@ -1106,7 +1106,7 @@ read_R8G8B8A8_pixels(const GLcontext * ctx,
  */
 #define READ_FB_SPAN_LOCK(info, target_buffer)                      \
   BEGIN_BOARD_LOCK();                                               \
-  (info).size=sizeof(info);                                           \
+  (info).size=sizeof(info);                                         \
   if (grLfbLock(GR_LFB_READ_ONLY,                                   \
                 target_buffer,                                      \
                 GR_LFBWRITEMODE_ANY,                                \
@@ -1115,6 +1115,14 @@ read_R8G8B8A8_pixels(const GLcontext * ctx,
                 &(info))) {
 #define READ_FB_SPAN_UNLOCK(target_buffer)                          \
     grLfbUnlock(GR_LFB_READ_ONLY, target_buffer);                   \
+  } else {                                                          \
+    fprintf(stderr, "fxDriver: Can't get %s (%d) read lock\n",      \
+            (target_buffer == GR_BUFFER_BACKBUFFER)                 \
+                ? "back buffer"                                     \
+            : ((target_buffer == GR_BUFFER_AUXBUFFER)               \
+                ? "depth buffer"                                    \
+               : "unknown buffer"),                                 \
+            target_buffer);                                         \
   }                                                                 \
   END_BOARD_LOCK();
 
@@ -1130,6 +1138,14 @@ read_R8G8B8A8_pixels(const GLcontext * ctx,
                 &info)) {
 #define WRITE_FB_SPAN_UNLOCK(target_buffer)                         \
     grLfbUnlock(GR_LFB_WRITE_ONLY, target_buffer);                  \
+  } else {                                                          \
+    fprintf(stderr, "fxDriver: Can't get %s (%d) write lock\n",     \
+            (target_buffer == GR_BUFFER_BACKBUFFER)                 \
+                ? "back buffer"                                     \
+            : ((target_buffer == GR_BUFFER_AUXBUFFER)               \
+                ? "depth buffer"                                    \
+               : "unknown buffer"),                                 \
+            target_buffer);                                         \
   }                                                                 \
   END_BOARD_LOCK();
 
@@ -1340,7 +1356,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
     GLint bottom = fxMesa->y_offset + fxMesa->height - 1;
     GLuint depth_size = fxMesa->glVis->DepthBits;
     GLuint stencil_size = fxMesa->glVis->StencilBits;
-    GrLfbInfo_t read_info, write_info;
+    GrLfbInfo_t info;
     GLubyte visMask[MAX_WIDTH];
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxDDWriteDepthSpan(...)\n");
@@ -1371,14 +1387,17 @@ fxDDWriteDepthSpan(GLcontext * ctx,
         case 24:
         case 32:
             GetBackBufferInfo(&backBufferInfo);
-            READ_FB_SPAN_LOCK(read_info, GR_BUFFER_AUXBUFFER);
-            WRITE_FB_SPAN_LOCK(write_info, GR_BUFFER_AUXBUFFER,
+           /*
+            * Note that the _LOCK macro adds a curly brace,
+            * and the UNLOCK macro removes it.
+            */
+            WRITE_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER,
                                GR_LFBWRITEMODE_ANY);
             generate_vismask(fxMesa, x, y, n, visMask);
             {
                 LFBParameters ReadParams;
                 int wrappedPartStart;
-                GetFbParams(fxMesa, &read_info, &backBufferInfo,
+                GetFbParams(fxMesa, &info, &backBufferInfo,
                             &ReadParams, sizeof(GLuint));
                 if (ReadParams.firstWrappedX <= x) {
                     wrappedPartStart = 0;
@@ -1423,7 +1442,6 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                 }
             }
             WRITE_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
-            READ_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
             break;
         }
     }
@@ -1445,13 +1463,16 @@ fxDDWriteDepthSpan(GLcontext * ctx,
         case 24:
         case 32:
             GetBackBufferInfo(&backBufferInfo);
-            READ_FB_SPAN_LOCK(read_info, GR_BUFFER_AUXBUFFER);
-            WRITE_FB_SPAN_LOCK(write_info,
+           /*
+            * Note that the _LOCK macro adds a curly brace,
+            * and the UNLOCK macro removes it.
+            */
+            WRITE_FB_SPAN_LOCK(info,
                                GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_ANY);
             generate_vismask(fxMesa, x, y, n, visMask);
             {
                 LFBParameters ReadParams;
-                GetFbParams(fxMesa, &read_info, &backBufferInfo,
+                GetFbParams(fxMesa, &info, &backBufferInfo,
                             &ReadParams, sizeof(GLuint));
                 for (i = 0; i < n; i++) {
                     if (visMask[i]) {
@@ -1468,7 +1489,6 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                 }
             }
             WRITE_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
-            READ_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
         }
     }
 }
@@ -1509,6 +1529,10 @@ fxDDReadDepthSpan(GLcontext * ctx,
             int wrappedPartStart;
 
             GetBackBufferInfo(&backBufferInfo);
+           /*
+            * Note that the _LOCK macro adds a curly brace,
+            * and the UNLOCK macro removes it.
+            */
             READ_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER);
             GetFbParams(fxMesa, &info, &backBufferInfo,
                         &ReadParams, sizeof(GLuint));
@@ -1556,8 +1580,7 @@ fxDDWriteDepthPixels(GLcontext * ctx,
     GLuint d32;
     GLuint depth_size = fxMesa->glVis->DepthBits;
     GLuint stencil_size = fxMesa->glVis->StencilBits;
-    GrLfbInfo_t read_info;
-    GrLfbInfo_t write_info;
+    GrLfbInfo_t info;
     int xpos;
     int ypos;
     GrLfbInfo_t backBufferInfo;
@@ -1579,12 +1602,15 @@ fxDDWriteDepthPixels(GLcontext * ctx,
     case 24:
     case 32:
         GetBackBufferInfo(&backBufferInfo);
-        READ_FB_SPAN_LOCK(read_info, GR_BUFFER_AUXBUFFER);
-        WRITE_FB_SPAN_LOCK(write_info,
+       /*
+        * Note that the _LOCK macro adds a curly brace,
+        * and the UNLOCK macro removes it.
+        */
+        WRITE_FB_SPAN_LOCK(info,
                            GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_ANY);
         {
             LFBParameters ReadParams;
-            GetFbParams(fxMesa, &read_info, &backBufferInfo,
+            GetFbParams(fxMesa, &info, &backBufferInfo,
                         &ReadParams, sizeof(GLuint));
             for (i = 0; i < n; i++) {
                 if (mask[i]) {
@@ -1605,7 +1631,6 @@ fxDDWriteDepthPixels(GLcontext * ctx,
             }
         }
         WRITE_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
-        READ_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
         break;
     }
 }
@@ -1644,6 +1669,10 @@ fxDDReadDepthPixels(GLcontext * ctx, GLuint n,
     case 24:
     case 32:
         GetBackBufferInfo(&backBufferInfo);
+       /*
+        * Note that the _LOCK macro adds a curly brace,
+        * and the UNLOCK macro removes it.
+        */
         READ_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER);
         stencil_size = fxMesa->glVis->StencilBits;
         {
@@ -1688,6 +1717,10 @@ write_stencil_span(GLcontext * ctx, GLuint n, GLint x, GLint y,
     GrLfbInfo_t backBufferInfo;
 
     GetBackBufferInfo(&backBufferInfo);
+   /*
+    * Note that the _LOCK macro adds a curly brace,
+    * and the UNLOCK macro removes it.
+    */
     WRITE_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_ANY);
     {
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
@@ -1741,6 +1774,10 @@ read_stencil_span(GLcontext * ctx, GLuint n, GLint x, GLint y,
     GrLfbInfo_t backBufferInfo;
 
     GetBackBufferInfo(&backBufferInfo);
+   /*
+    * Note that the _LOCK macro adds a curly brace,
+    * and the UNLOCK macro removes it.
+    */
     READ_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER);
     {
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
@@ -1788,6 +1825,10 @@ write_stencil_pixels(GLcontext * ctx, GLuint n,
     GrLfbInfo_t backBufferInfo;
 
     GetBackBufferInfo(&backBufferInfo);
+   /*
+    * Note that the _LOCK macro adds a curly brace,
+    * and the UNLOCK macro removes it.
+    */
     WRITE_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_ANY);
     {
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
@@ -1821,6 +1862,10 @@ read_stencil_pixels(GLcontext * ctx, GLuint n, const GLint x[],
     GrLfbInfo_t backBufferInfo;
 
     GetBackBufferInfo(&backBufferInfo);
+   /*
+    * Note that the _LOCK macro adds a curly brace,
+    * and the UNLOCK macro removes it.
+    */
     READ_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER);
     {
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
