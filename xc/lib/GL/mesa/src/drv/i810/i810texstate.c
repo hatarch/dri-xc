@@ -135,9 +135,7 @@ static void i810SetTexImages( i810ContextPtr imesa,
 				MLL_UPDATE_MIN_MIP |
 				((numLevels - 1) << MLL_MIN_MIP_SHIFT));
 
-   LOCK_HARDWARE( imesa );
    i810UploadTexImages( imesa, t );
-   UNLOCK_HARDWARE( imesa );
 }
 
 /* ================================================================
