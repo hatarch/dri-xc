@@ -277,12 +277,13 @@ struct mga_context_t {
 extern int MGA_DEBUG;
 #endif
 
-#define DEBUG_ALWAYS_SYNC    0x1
-#define DEBUG_VERBOSE_MSG    0x2
-#define DEBUG_VERBOSE_LRU    0x4
-#define DEBUG_VERBOSE_DRI    0x8
-#define DEBUG_VERBOSE_IOCTL  0x10
-#define DEBUG_VERBOSE_2D     0x20
+#define DEBUG_ALWAYS_SYNC	0x1
+#define DEBUG_VERBOSE_MSG	0x2
+#define DEBUG_VERBOSE_LRU	0x4
+#define DEBUG_VERBOSE_DRI	0x8
+#define DEBUG_VERBOSE_IOCTL	0x10
+#define DEBUG_VERBOSE_2D	0x20
+#define DEBUG_VERBOSE_FALLBACK	0x40
 
 static __inline__ GLuint mgaPackColor(GLuint cpp,
 				      GLubyte r, GLubyte g,

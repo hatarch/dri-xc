@@ -538,6 +538,9 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
 #else
          /* s/w fallback, pretty sure we can't do in h/w */
 	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+	 if ( MGA_DEBUG & DEBUG_VERBOSE_FALLBACK )
+	    fprintf( stderr, "FALLBACK: GL_DECAL RGBA texture, unit=%d\n",
+		     unit );
 #endif
       }
       else {
@@ -612,6 +615,9 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
       }
       else {
 	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+	 if ( MGA_DEBUG & DEBUG_VERBOSE_FALLBACK )
+	    fprintf( stderr, "FALLBACK: GL_BLEND envcolor=0x%08x\n",
+		     mmesa->envcolor );
 
          /* Do singletexture GL_BLEND with 'all ones' env-color
           * by using both texture units.  Multitexture gl_blend
@@ -658,18 +664,25 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
    tObj = ctx->Texture.Unit[source].Current;
 
    if (enabled != TEXTURE0_2D) {
-      if (enabled)
+      if (enabled) {
 	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+	 if ( MGA_DEBUG & DEBUG_VERBOSE_FALLBACK )
+	    fprintf( stderr, "FALLBACK: tex enable != 2D\n" );
+      }
       return;
    }
 
    if ( !tObj || tObj != ctx->Texture.Unit[source].CurrentD[2] ) {
       mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+      if ( MGA_DEBUG & DEBUG_VERBOSE_FALLBACK )
+	 fprintf( stderr, "FALLBACK: tObj != 2D texture\n" );
       return;
    }
 
    if (tObj->Image[tObj->BaseLevel]->Border > 0) {
       mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+      if ( MGA_DEBUG & DEBUG_VERBOSE_FALLBACK )
+	 fprintf( stderr, "FALLBACK: texture border\n" );
       return;
    }
 
@@ -680,6 +693,8 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
       mgaCreateTexObj( mmesa, tObj );
       if ( !tObj->DriverData ) {
 	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+	 if ( MGA_DEBUG & DEBUG_VERBOSE_FALLBACK )
+	    fprintf( stderr, "FALLBACK: could not create texture object\n" );
 	 return;
       }
    }
