@@ -96,9 +96,9 @@ drmBufPtr radeonGetBufferLocked( radeonContextPtr rmesa )
 }
 
 
-static GLboolean intersect_rect( radeon_clip_rect_t * out,
-				 radeon_clip_rect_t * a,
-				 radeon_clip_rect_t * b )
+static GLboolean intersect_rect( XF86DRIClipRectPtr out,
+				 XF86DRIClipRectPtr a,
+				 XF86DRIClipRectPtr b )
 {
    *out = *a;
    if ( b->x1 > out->x1 ) out->x1 = b->x1;
@@ -225,7 +225,7 @@ static void emit_prim( radeonContextPtr rmesa )
 
 void radeonFlushPrimsLocked( radeonContextPtr rmesa )
 {
-   radeon_clip_rect_t *pbox = (radeon_clip_rect_t *)rmesa->pClipRects;
+   XF86DRIClipRectPtr pbox = (XF86DRIClipRectPtr)rmesa->pClipRects;
    int nbox = rmesa->numClipRects;
    drmBufPtr buffer = rmesa->dma.buffer;
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
@@ -247,6 +247,14 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
 	 rmesa->store.state[0].dirty &= ~RADEON_UPLOAD_TEX1;
    }
 
+
+/*     for (i = 0 ; i < rmesa->store.statenr ; i++) */
+/*        if (rmesa->store.state[i].dirty & RADEON_UPLOAD_LINE) */
+/*  	 fprintf(stderr, "UPLOAD LINE(%d) %x %x %x\n", */
+/*  		 i, */
+/*  		 rmesa->store.state[i].line.re_line_pattern, */
+/*  		 rmesa->store.state[i].line.re_line_state, */
+/*  		 rmesa->store.state[i].line.se_line_width); */
 
    if ( !rmesa->upload_cliprects || !rmesa->store.primnr )
    {
@@ -271,7 +279,7 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
    {
       for ( i = 0 ; i < nbox ; ) {
 	 int nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, nbox );
-	 radeon_clip_rect_t *b = sarea->boxes;
+	 XF86DRIClipRectPtr b = sarea->boxes;
 	 int discard_now = 0;
 
 	 /* TODO: Precalculate this intersection:
@@ -512,9 +520,8 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
 
    for ( i = 0 ; i < nbox ; ) {
       GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS , nbox );
-      radeon_clip_rect_t *box = (radeon_clip_rect_t *)
-	 rmesa->dri.drawable->pClipRects;
-      radeon_clip_rect_t *b = rmesa->sarea->boxes;
+      XF86DRIClipRectPtr box = rmesa->dri.drawable->pClipRects;
+      XF86DRIClipRectPtr b = rmesa->sarea->boxes;
       GLint n = 0;
 
       for ( ; i < nr ; i++ ) {
@@ -699,8 +706,8 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       for ( i = 0 ; i < dPriv->numClipRects ; ) {
 	 GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, dPriv->numClipRects );
-	 radeon_clip_rect_t *box = (radeon_clip_rect_t *)dPriv->pClipRects;
-	 radeon_clip_rect_t *b = rmesa->sarea->boxes;
+	 XF86DRIClipRectPtr box = dPriv->pClipRects;
+	 XF86DRIClipRectPtr b = rmesa->sarea->boxes;
 	 GLint n = 0;
 
 	 if ( !all ) {
@@ -726,7 +733,7 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    }
 	 } else {
 	    for ( ; i < nr ; i++ ) {
-	       *b++ = *(radeon_clip_rect_t *)&box[i];
+	       *b++ = box[i];
 	       n++;
 	    }
 	 }

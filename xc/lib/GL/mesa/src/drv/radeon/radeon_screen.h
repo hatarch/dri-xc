@@ -43,6 +43,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri_util.h"
 #include "xf86drm.h"
 #include "xf86drmRadeon.h"
+#include "radeon_sarea.h"
 
 typedef struct {
    drmHandle handle;			/* Handle to the DRM region */

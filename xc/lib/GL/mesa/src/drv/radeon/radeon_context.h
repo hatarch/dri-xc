@@ -113,7 +113,7 @@ struct radeon_pixel_state {
 };
 
 struct radeon_scissor_state {
-   radeon_clip_rect_t rect;
+   XF86DRIClipRectRec rect;
    GLboolean enabled;
 };
 
@@ -274,9 +274,6 @@ struct radeon_context {
     */
    struct radeon_dma dma;
 
-   /* This will become a per-client shared mapping.  For now it just
-    * lives here.
-    */
    struct radeon_store store;
    GLboolean upload_cliprects;
 
@@ -291,7 +288,7 @@ struct radeon_context {
    /* Drawable, cliprect and scissor information
     */
    GLuint numClipRects;			/* Cliprects for the draw buffer */
-   radeon_clip_rect_t * pClipRects;
+   XF86DRIClipRectPtr pClipRects;
    GLuint lastStamp;
 
    /* Mirrors of some DRI state

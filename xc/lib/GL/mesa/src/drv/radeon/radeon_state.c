@@ -393,6 +393,7 @@ static void radeonLineWidth( GLcontext *ctx, GLfloat widthf )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
+   fprintf(stderr, "%s: %f\n", __FUNCTION__, widthf);
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE | RADEON_UPLOAD_CONTEXT );
 
    /* Line width is stored in U6.4 format.
@@ -409,6 +410,7 @@ static void radeonLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
+   fprintf(stderr, "%s\n", __FUNCTION__);
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE );
 
    rmesa->state.hw.line.re_line_pattern = ((((GLuint)factor & 0xff) << 16) |
@@ -857,16 +859,16 @@ void radeonSetCliprects( radeonContextPtr rmesa, GLenum mode )
    switch ( mode ) {
    case GL_FRONT_LEFT:
       rmesa->numClipRects = dPriv->numClipRects;
-      rmesa->pClipRects = (radeon_clip_rect_t *)dPriv->pClipRects;
+      rmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pClipRects;
       break;
    case GL_BACK_LEFT:
       if ( dPriv->numBackClipRects == 0 ) {
 	 rmesa->numClipRects = dPriv->numClipRects;
-	 rmesa->pClipRects = (radeon_clip_rect_t *)dPriv->pClipRects;
+	 rmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pClipRects;
       }
       else {
 	 rmesa->numClipRects = dPriv->numBackClipRects;
-	 rmesa->pClipRects = (radeon_clip_rect_t *)dPriv->pBackClipRects;
+	 rmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pBackClipRects;
       }
       break;
    default:
