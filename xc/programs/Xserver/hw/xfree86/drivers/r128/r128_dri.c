@@ -143,8 +143,10 @@ void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
 		if (*r128RingReadPtr == pSAREAPriv->ringWrite) {
 		    int pm4stat = INREG(R128_PM4_STAT);
 		    if ((pm4stat & R128_PM4_FIFOCNT_MASK) >= info->CCEFifoSize
-			&& !(pm4stat & (R128_PM4_BUSY | R128_PM4_GUI_ACTIVE)))
+			&& !(pm4stat & (R128_PM4_BUSY|R128_PM4_GUI_ACTIVE))) {
+			R128EngineFlush(pScrn);
 			return;
+		    }
 		}
 	    }
 	    R128EngineReset(pScrn);

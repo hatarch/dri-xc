@@ -13,7 +13,11 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
 #ifdef i386Architecture
-  ASM_DEFINES = -DUSE_MMX_ASM -DUSE_X86_ASM
+#ifdef MesaUse3DNow
+     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM -DUSE_3DNOW_ASM
+#else
+     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM
+#endif
 #endif
 
 #if BuildXF86DRI
@@ -40,7 +44,7 @@ LinkSourceFile(hwlog.h, ../common)
 
 MESA_INCLUDES = -I. -I.. -I../../include
 
-      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFINES)
+      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFS)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
 
      R128SRCS = r128_cce.c \
