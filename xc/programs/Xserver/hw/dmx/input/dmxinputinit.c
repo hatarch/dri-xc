@@ -556,8 +556,9 @@ DMXLocalInputInfoPtr dmxInputCopyLocal(DMXInputInfo *dmxInput,
         dmxLog(dmxFatal, "DMXLocalInputInfoPtr: out of memory\n");
 
     memcpy(dmxLocal, s, sizeof(*dmxLocal));
-    dmxLocal->dmxInput  = dmxInput;
-    dmxLocal->sendsCore = dmxInput->core;
+    dmxLocal->dmxInput       = dmxInput;
+    dmxLocal->sendsCore      = dmxInput->core;
+    dmxLocal->savedSendsCore = dmxInput->core;
 
     ++dmxInput->numDevs;
     dmxInput->devs = xrealloc(dmxInput->devs,

@@ -45,19 +45,23 @@ int main(int argc, char **argv)
 {
     Display              *display = NULL;
     int                  device   = -1;
+    int                  newmouse = -1;
+    int                  newkbd   = -1;
     int                  count;
     int                  i, j;
     XDeviceInfo          *devInfo;
     XExtensionVersion    *ext;
 
-    if (argc == 2 || argc == 3) {
+    if (argc == 2 || argc == 3 || argc == 4 || argc == 5) {
         if (!(display = XOpenDisplay(argv[1]))) {
             printf("Cannot open display %s\n", argv[1]);
             return -1;
         }
-        if (argc == 3) device = strtol(argv[2], NULL, 0);
+        if (argc >= 3) device   = strtol(argv[2], NULL, 0);
+        if (argc >= 4) newmouse = strtol(argv[3], NULL, 0);
+        if (argc >= 5) newkbd   = strtol(argv[4], NULL, 0);
     } else {
-        printf("Usage: %s display [device]\n", argv[0]);
+        printf("Usage: %s display [device] [newmouse] [newkbd]\n", argv[0]);
         return -1;
     }
 
@@ -125,48 +129,28 @@ int main(int argc, char **argv)
                 PRINTNAME(symbols);
                 PRINTNAME(types);
                 PRINTNAME(compat);
-
-                XkbGetIndicatorMap(display, ~0, xkb);
-                printf("    %d indicators:\n",
-                       xkb->indicators->phys_indicators);
-                XkbGetNames(display, XkbIndicatorNamesMask, xkb);
-                for (j = 0; j < xkb->indicators->phys_indicators; j++) {
-                    printf("      %d: 0x%02x %s\n", j,
-                           xkb->indicators->maps[j].flags,
-                           xkb->names->indicators[j]
-                           ? XGetAtomName(display, xkb->names->indicators[j])
-                           : "");
-                    xkb->indicators->maps[j].flags = 0;
-                }
-#if 0
-                XkbSetIndicatorMap(display, 0xf, xkb);
-#endif
-                
-                XkbFreeKeyboard(xkb, 0, True);
             }
         }
+    }
 
-#if 0
-        if (devInfo[i].use == IsXKeyboard) {
-            int                   max;
-            XkbComponentNamesRec  patterns = { "*", "*", "*", "*", "*", "*" };
-            XkbComponentListPtr   list = XkbListComponents(display,
-                                                           devInfo[i].id,
-                                                           &patterns,
-                                                           &max);
-#define PRINT(x, y)                                                         \
-            printf("%s = %d:\n", #x, list->x);                              \
-            for (j =0 ; j < list->x; j++) printf("  %s\n", list->y[j].name)
+    if (newmouse >= 0) {
+        XDevice     *dev;
 
-            PRINT(num_keymaps, keymaps);
-            PRINT(num_keycodes, keycodes);
-            PRINT(num_types, types);
-            PRINT(num_compat, compat);
-            PRINT(num_symbols, symbols);
-            PRINT(num_geometry, geometry);
-            XkbFreeComponentList(list);
-        }
-#endif
+        printf("Trying to make devid %d core mouse\n", newmouse);
+        dev = XOpenDevice(display, devInfo[newmouse].id);
+        printf("Status = %d\n",
+               XChangePointerDevice(display, dev, 0, 1));
+        return 0;
+    }
+
+    if (newkbd >= 0) {
+        XDevice     *dev;
+
+        printf("Trying to make devid %d core keyboard\n", newkbd);
+        dev = XOpenDevice(display, devInfo[newkbd].id);
+        printf("Status = %d\n",
+               XChangeKeyboardDevice(display, dev));
+        return 0;
     }
             
 

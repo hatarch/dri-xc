@@ -40,17 +40,47 @@
 #include "XIproto.h"
 #include "XIstubs.h"
 
+#include "mipointer.h"
+#include "dmxinputinit.h"
+
 int ChangeKeyboardDevice(DeviceIntPtr old_dev, DeviceIntPtr new_dev)
 {
     return BadMatch;
 }
 
-int ChangePointerDevice (DeviceIntPtr old_dev,
-                         DeviceIntPtr new_dev,
-                         unsigned char x,
-                         unsigned char y)
+int ChangePointerDevice(DeviceIntPtr old_dev,
+                        DeviceIntPtr new_dev,
+                        unsigned char x,
+                        unsigned char y)
 {
-    return BadMatch;
+    DMXLocalInputInfoPtr dmxLocalOld = old_dev->public.devicePrivate;
+    DMXLocalInputInfoPtr dmxLocalNew = new_dev->public.devicePrivate;
+    
+    if (x != 0 || y != 1) return BadMatch;
+
+                                /* Make sure the new device can focus */
+    InitFocusClassDeviceStruct(old_dev);
+
+                                /* Switch the event queues */
+    if (dmxLocalOld->savedMotionProc) {
+        old_dev->valuator->GetMotionProc   = dmxLocalOld->savedMotionProc;
+        old_dev->valuator->numMotionEvents = dmxLocalOld->savedMotionEvents;
+    }
+    dmxLocalNew->savedMotionProc       = new_dev->valuator->GetMotionProc;
+    dmxLocalNew->savedMotionEvents     = new_dev->valuator->numMotionEvents;
+    new_dev->valuator->GetMotionProc   = miPointerGetMotionEvents;
+    new_dev->valuator->numMotionEvents = miPointerGetMotionBufferSize();
+
+                                /* Switch our notion of core pointer */
+    dmxLocalOld->isCore         = 0;
+    dmxLocalOld->sendsCore      = dmxLocalOld->savedSendsCore;
+
+    dmxLocalNew->isCore         = 1;
+    dmxLocalNew->savedSendsCore = dmxLocalNew->sendsCore;
+    dmxLocalNew->sendsCore      = 1;
+    dmxLocalCorePointer         = dmxLocalNew;
+    
+    return Success;
 }
 
 void CloseInputDevice (DeviceIntPtr d, ClientPtr client)

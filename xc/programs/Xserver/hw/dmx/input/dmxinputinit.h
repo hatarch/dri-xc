@@ -175,6 +175,16 @@ typedef struct _DMXLocalInputInfo {
                                 /* for XInput pointer motion history */
     int                      head, tail;
     unsigned long            *history;
+    
+                                /* for XInput ChangePointerDevice */
+    int                      (*savedMotionProc)(DeviceIntPtr,
+                                                xTimecoord *,
+                                                unsigned long,
+                                                unsigned long,
+                                                ScreenPtr);
+    int                      savedMotionEvents;
+    int                      savedSendsCore;
+    
 } DMXLocalInputInfoRec;
 
 DMXLocalInputInfoPtr dmxLocalCorePointer, dmxLocalCoreKeyboard;
