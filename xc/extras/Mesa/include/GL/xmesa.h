@@ -27,6 +27,13 @@
 
 /*
  * $Log$
+ * Revision 1.1  1999/12/14 02:39:38  daryll
+ *
+ * Upgrade to the latest Mesa 3.2 code.
+ * Fixed several driver texture management bugs in the tdfx driver.
+ * Fix a problem with unbinding a context (performer).
+ * Included the Mesa header files in the X tree instead of making copies.
+ *
  * Revision 1.1.1.1.2.1  1999/11/24 18:41:37  brianp
  * bumped version to 3.1
  *
@@ -254,6 +261,12 @@ extern XMesaBuffer XMesaFindBuffer( XMesaDisplay *dpy,
  */
 extern GLboolean XMesaMakeCurrent( XMesaContext c,
 				   XMesaBuffer b );
+
+
+/*
+ * Unbind the current context from its buffer.
+ */
+extern GLboolean XMesaUnbindContext( XMesaContext c );
 
 
 /*

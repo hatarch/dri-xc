@@ -2004,6 +2004,15 @@ GLboolean XMesaMakeCurrent( XMesaContext c, XMesaBuffer b )
 }
 
 
+/*
+ * Unbind the context c from its buffer.
+ */
+GLboolean XMesaUnbindContext( XMesaContext c )
+{
+    return GL_TRUE;
+}
+
+
 XMesaContext XMesaGetCurrentContext( void )
 {
    return XMesa;

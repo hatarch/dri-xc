@@ -265,13 +265,18 @@ void XMesaSwapBuffers(XMesaBuffer b)
   }
 }
 
+GLboolean XMesaUnbindContext(XMesaContext c)
+{
+  if (c && c==gCC && gCCPriv) FX_grGlideGetState((GrState*)gCCPriv->state);
+  return GL_TRUE;
+}
+
 GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 {
   __DRIdrawablePrivate *driDrawPriv;
 
   if (c) {
     if (c==gCC) return GL_TRUE;
-    if (gCCPriv) FX_grGlideGetState((GrState*)gCCPriv->state);
     gCC     = c;
     gCCPriv = (tdfxContextPrivate *)c->private;
 

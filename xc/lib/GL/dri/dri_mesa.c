@@ -148,7 +148,17 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
 	return GL_FALSE;
     }
 
+    pcp = (__DRIcontextPrivate *)gc->driContext.private;
     pdp = (__DRIdrawablePrivate *)pdraw->private;
+    psp = pdp->driScreenPriv;
+    if (!psp) {
+	/* ERROR!!! */
+	return GL_FALSE;
+    }
+
+    /* Unbind Mesa's drawable from Mesa's context */
+    (*psp->XMesaAPI.UnbindContext)(pcp->xm_ctx);
+
     if (pdp->refcount == 0) {
 	/* ERROR!!! */
 	return GL_FALSE;
@@ -174,14 +184,7 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
 #endif
     }
 
-    psp = pdp->driScreenPriv;
-    if (!psp) {
-	/* ERROR!!! */
-	return GL_FALSE;
-    }
-
     /* Unbind the drawable */
-    pcp = (__DRIcontextPrivate *)gc->driContext.private;
     pcp->driDrawablePriv = NULL;
     pdp->driContextPriv = &psp->dummyContextPriv;
 

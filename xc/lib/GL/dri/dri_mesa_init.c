@@ -100,6 +100,7 @@ void *driMesaInitAPI(char *name, __XMESAapi *XMesaAPI, __GLapi *glAPI)
     XMesaAPI->DestroyBuffer = resolveSymbol(handle, "XMesaDestroyBuffer");
     XMesaAPI->SwapBuffers = resolveSymbol(handle, "XMesaSwapBuffers");
     XMesaAPI->MakeCurrent = resolveSymbol(handle, "XMesaMakeCurrent");
+    XMesaAPI->UnbindContext = resolveSymbol(handle, "XMesaUnbindContext");
 
     glAPI->Accum = resolveSymbol(handle, "glAccum");
     glAPI->AlphaFunc = resolveSymbol(handle, "glAlphaFunc");
@@ -453,6 +454,7 @@ void *driMesaInitAPI(char *name, __XMESAapi *XMesaAPI, __GLapi *glAPI)
     XMesaAPI->DestroyBuffer = XMesaDestroyBuffer;
     XMesaAPI->SwapBuffers = XMesaSwapBuffers;
     XMesaAPI->MakeCurrent = XMesaMakeCurrent;
+    XMesaAPI->UnbindContext = XMesaUnbindContext;
 
     glAPI->Accum = __glAccum;
     glAPI->AlphaFunc = __glAlphaFunc;
