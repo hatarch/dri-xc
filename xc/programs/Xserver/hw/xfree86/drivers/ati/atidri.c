@@ -889,7 +889,7 @@ static Bool ATIDRIKernelInit( ScreenPtr pScreen )
    info.func 			= DRM_MACH64_INIT_DMA;
    info.sarea_priv_offset	= sizeof(XF86DRISAREARec);
    info.is_pci			= pATIDRIServer->IsPCI;
-   info.pseudo_dma              = pATI->OptionPseudoDMA;
+   info.dma_mode                = pATI->OptionDMAMode;
 
    info.fb_bpp			= pATI->bitsPerPixel;
    info.front_offset		= pATIDRIServer->frontOffset;
@@ -1174,6 +1174,20 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
       drmFreeVersion( version );
    }
 
+   switch ( pATI->OptionDMAMode ) {
+   case MACH64_MODE_DMA_ASYNC:
+      xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Will request asynchronous DMA mode\n");
+      break;
+   case MACH64_MODE_DMA_SYNC:
+      xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Will request synchronous DMA mode\n");
+      break;
+   case MACH64_MODE_MMIO:
+      xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Will request pseudo-DMA (MMIO) mode\n");
+      break;
+   default:
+      xf86DrvMsg(pScreen->myNum, X_WARNING, "[drm] Unknown DMA mode\n");
+   }
+
    pATIDRIServer->IsPCI = (pATI->BusType == ATI_BUS_PCI || pATI->OptionIsPCI) ? TRUE : FALSE;
 
    if ( pATI->BusType != ATI_BUS_PCI && pATI->OptionIsPCI ) {
@@ -1301,7 +1315,7 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
    }
 
 #if 0
-   if ( !pATI->OptionPseudoDMA ) {
+   if ( pATI->OptionDMAMode != MACH64_MODE_MMIO ) {
       int ret;
       if ( pATI->irq <= 0 ) {
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,

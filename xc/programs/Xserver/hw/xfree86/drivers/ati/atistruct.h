@@ -448,7 +448,7 @@ typedef struct _ATIRec
    FBAreaPtr         depthTexArea;
 
    CARD8 OptionIsPCI;           /* Force PCI mode */
-   CARD8 OptionPseudoDMA;       /* Force MMIO pseudo-DMA mode */
+   CARD8 OptionDMAMode;         /* async, sync, mmio */
    CARD8 OptionAGPMode;         /* AGP mode */
    CARD8 OptionAGPSize;         /* AGP size in MB */
    CARD8 OptionLocalTextures;   /* Use local textures + AGP textures (only valid for AGP) */

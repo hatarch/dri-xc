@@ -61,9 +61,9 @@ int MACH64_DEBUG = (0
 /*  		    | DEBUG_VERBOSE_LRU */
 /*  		    | DEBUG_VERBOSE_DRI */
 /*		    | DEBUG_VERBOSE_IOCTL */
-/*  		    | DEBUG_VERBOSE_2D  */
 /*  		    | DEBUG_VERBOSE_PRIMS */
 /*  		    | DEBUG_VERBOSE_COUNT */
+/*  		    | DEBUG_NOWAIT */
    );
 #endif
 
@@ -91,9 +91,9 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 			 | DEBUG_VERBOSE_LRU
 			 | DEBUG_VERBOSE_DRI
 			 | DEBUG_VERBOSE_IOCTL
-			 | DEBUG_VERBOSE_2D 
 			 | DEBUG_VERBOSE_PRIMS
 			 | DEBUG_VERBOSE_COUNT
+			 | DEBUG_NOWAIT
 			 );
       } else {
 	 if (strstr(debug, "sync"))
@@ -108,12 +108,12 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 	    MACH64_DEBUG |= DEBUG_VERBOSE_DRI;
 	 if (strstr(debug, "ioctl"))
 	    MACH64_DEBUG |= DEBUG_VERBOSE_IOCTL;
-	 if (strstr(debug, "2d"))
-	    MACH64_DEBUG |= DEBUG_VERBOSE_2D;
 	 if (strstr(debug, "prims"))
 	    MACH64_DEBUG |= DEBUG_VERBOSE_PRIMS;
 	 if (strstr(debug, "count"))
 	    MACH64_DEBUG |= DEBUG_VERBOSE_COUNT;
+	 if (strstr(debug, "nowait"))
+	    MACH64_DEBUG |= DEBUG_NOWAIT;
       }
    }
 

@@ -1047,8 +1047,6 @@ ATIMach64Sync
 	    UncacheRegister(DP_FRGD_CLR);
 	    UncacheRegister(DP_WRITE_MASK);
 	    UncacheRegister(DP_MIX);
-	    UncacheRegister(CLR_CMP_CLR);
-	    UncacheRegister(CLR_CMP_MSK);
 	    UncacheRegister(CLR_CMP_CNTL);
 	}
 
@@ -1057,11 +1055,12 @@ ATIMach64Sync
 	outr( BUS_CNTL, pATIHW->bus_cntl );
 
 	/* DRI uses GUI_TRAJ_CNTL, which is a composite of 
-	 * src_cntl, dst_cntl, and pat_cntl
+	 * src_cntl, dst_cntl, pat_cntl, and host_cntl
 	 */
 	outf( SRC_CNTL, pATIHW->src_cntl );
 	outf( DST_CNTL, pATIHW->dst_cntl );
 	outf( PAT_CNTL, pATIHW->pat_cntl );
+	outf( HOST_CNTL, pATIHW->host_cntl );
 
 	outf( DST_OFF_PITCH, pATIHW->dst_off_pitch );
 	outf( SRC_OFF_PITCH, pATIHW->src_off_pitch );
@@ -1069,11 +1068,14 @@ ATIMach64Sync
 	outf( DP_MIX, pATIHW->dp_mix );
 	outf( DP_FRGD_CLR,  pATIHW->dp_frgd_clr );
 	outf( DP_WRITE_MASK, pATIHW->dp_write_mask );
+	
 	outf( DP_PIX_WIDTH, pATIHW->dp_pix_width );
 	outf( CLR_CMP_CNTL, pATIHW->clr_cmp_cntl );
 	outf( ALPHA_TST_CNTL, 0 );
 	outf( Z_CNTL, 0 );
 	outf( SCALE_3D_CNTL, 0 );
+
+	ATIMach64WaitForFIFO(pATI, 2);
 	outf( SC_LEFT_RIGHT,
 	      SetWord(pATIHW->sc_right, 1) | SetWord(pATIHW->sc_left, 0) );
 	outf( SC_TOP_BOTTOM,
@@ -1090,136 +1092,178 @@ ATIMach64Sync
 	    CacheRegister(DP_FRGD_CLR);
 	    CacheRegister(DP_WRITE_MASK);
 	    CacheRegister(DP_MIX);
-	    CacheRegister(CLR_CMP_CLR);
-	    CacheRegister(CLR_CMP_MSK);
 	    CacheRegister(CLR_CMP_CNTL);
 	}
+
+	ATIMach64WaitForIdle(pATI);
+
+	if (pATI->OptionMMIOCache) {
+
+	    /* Only check registers we didn't restore */
+	    if (RegisterIsCached(PAT_REG0) &&
+		(CacheSlot(PAT_REG0) != inm(PAT_REG0)))
+	    {
+		UncacheRegister(PAT_REG0);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "PAT_REG0 write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(PAT_REG1) &&
+		(CacheSlot(PAT_REG1) != inm(PAT_REG1)))
+	    {
+		UncacheRegister(PAT_REG1);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "PAT_REG1 write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(CLR_CMP_CLR) &&
+		(CacheSlot(CLR_CMP_CLR) != inm(CLR_CMP_CLR)))
+	    {
+		UncacheRegister(CLR_CMP_CLR);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "CLR_CMP_CLR write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(CLR_CMP_MSK) &&
+		(CacheSlot(CLR_CMP_MSK) != inm(CLR_CMP_MSK)))
+	    {
+		UncacheRegister(CLR_CMP_MSK);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "CLR_CMP_MSK write cache disabled!\n");
+	    }
+
+	}
+
 	pATI->NeedDRISync = FALSE;
-    }
+
+    } else {
 #endif
 
-    ATIMach64WaitForIdle(pATI);
+	ATIMach64WaitForIdle(pATI);
 
-    if (pATI->OptionMMIOCache)
-    {
-        /*
-         * For debugging purposes, attempt to verify that each cached register
-         * should actually be cached.
-         */
-        if (RegisterIsCached(SRC_CNTL) &&
-            (CacheSlot(SRC_CNTL) != inm(SRC_CNTL)))
-        {
-            UncacheRegister(SRC_CNTL);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "SRC_CNTL write cache disabled!\n");
-        }
+	if (pATI->OptionMMIOCache)
+	{
+	    /*
+	     * For debugging purposes, attempt to verify that each cached register
+	     * should actually be cached.
+	     */
+	    if (RegisterIsCached(SRC_CNTL) &&
+		(CacheSlot(SRC_CNTL) != inm(SRC_CNTL)))
+	    {
+		UncacheRegister(SRC_CNTL);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "SRC_CNTL write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(HOST_CNTL) &&
-            (CacheSlot(HOST_CNTL) != inm(HOST_CNTL)))
-        {
-            UncacheRegister(HOST_CNTL);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "HOST_CNTL write cache disabled!\n");
-        }
+	    if (RegisterIsCached(HOST_CNTL) &&
+		(CacheSlot(HOST_CNTL) != inm(HOST_CNTL)))
+	    {
+		UncacheRegister(HOST_CNTL);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "HOST_CNTL write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(PAT_REG0) &&
-            (CacheSlot(PAT_REG0) != inm(PAT_REG0)))
-        {
-            UncacheRegister(PAT_REG0);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "PAT_REG0 write cache disabled!\n");
-        }
+	    if (RegisterIsCached(PAT_REG0) &&
+		(CacheSlot(PAT_REG0) != inm(PAT_REG0)))
+	    {
+		UncacheRegister(PAT_REG0);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "PAT_REG0 write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(PAT_REG1) &&
-            (CacheSlot(PAT_REG1) != inm(PAT_REG1)))
-        {
-            UncacheRegister(PAT_REG1);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "PAT_REG1 write cache disabled!\n");
-        }
+	    if (RegisterIsCached(PAT_REG1) &&
+		(CacheSlot(PAT_REG1) != inm(PAT_REG1)))
+	    {
+		UncacheRegister(PAT_REG1);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "PAT_REG1 write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(PAT_CNTL) &&
-            (CacheSlot(PAT_CNTL) != inm(PAT_CNTL)))
-        {
-            UncacheRegister(PAT_CNTL);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "PAT_CNTL write cache disabled!\n");
-        }
+	    if (RegisterIsCached(PAT_CNTL) &&
+		(CacheSlot(PAT_CNTL) != inm(PAT_CNTL)))
+	    {
+		UncacheRegister(PAT_CNTL);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "PAT_CNTL write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(SC_LEFT_RIGHT) &&
-            (CacheSlot(SC_LEFT_RIGHT) !=
-             (SetWord(inm(SC_RIGHT), 1) | SetWord(inm(SC_LEFT), 0))))
-        {
-            UncacheRegister(SC_LEFT_RIGHT);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "SC_LEFT_RIGHT write cache disabled!\n");
-        }
+	    if (RegisterIsCached(SC_LEFT_RIGHT) &&
+		(CacheSlot(SC_LEFT_RIGHT) !=
+		 (SetWord(inm(SC_RIGHT), 1) | SetWord(inm(SC_LEFT), 0))))
+	    {
+		UncacheRegister(SC_LEFT_RIGHT);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "SC_LEFT_RIGHT write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(SC_TOP_BOTTOM) &&
-            (CacheSlot(SC_TOP_BOTTOM) !=
-             (SetWord(inm(SC_BOTTOM), 1) | SetWord(inm(SC_TOP), 0))))
-        {
-            UncacheRegister(SC_TOP_BOTTOM);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "SC_TOP_BOTTOM write cache disabled!\n");
-        }
+	    if (RegisterIsCached(SC_TOP_BOTTOM) &&
+		(CacheSlot(SC_TOP_BOTTOM) !=
+		 (SetWord(inm(SC_BOTTOM), 1) | SetWord(inm(SC_TOP), 0))))
+	    {
+		UncacheRegister(SC_TOP_BOTTOM);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "SC_TOP_BOTTOM write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(DP_BKGD_CLR) &&
-            (CacheSlot(DP_BKGD_CLR) != inm(DP_BKGD_CLR)))
-        {
-            UncacheRegister(DP_BKGD_CLR);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "DP_BKGD_CLR write cache disabled!\n");
-        }
+	    if (RegisterIsCached(DP_BKGD_CLR) &&
+		(CacheSlot(DP_BKGD_CLR) != inm(DP_BKGD_CLR)))
+	    {
+		UncacheRegister(DP_BKGD_CLR);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "DP_BKGD_CLR write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(DP_FRGD_CLR) &&
-            (CacheSlot(DP_FRGD_CLR) != inm(DP_FRGD_CLR)))
-        {
-            UncacheRegister(DP_FRGD_CLR);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "DP_FRGD_CLR write cache disabled!\n");
-        }
+	    if (RegisterIsCached(DP_FRGD_CLR) &&
+		(CacheSlot(DP_FRGD_CLR) != inm(DP_FRGD_CLR)))
+	    {
+		UncacheRegister(DP_FRGD_CLR);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "DP_FRGD_CLR write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(DP_WRITE_MASK) &&
-            (CacheSlot(DP_WRITE_MASK) != inm(DP_WRITE_MASK)))
-        {
-            UncacheRegister(DP_WRITE_MASK);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "DP_WRITE_MASK write cache disabled!\n");
-        }
+	    if (RegisterIsCached(DP_WRITE_MASK) &&
+		(CacheSlot(DP_WRITE_MASK) != inm(DP_WRITE_MASK)))
+	    {
+		UncacheRegister(DP_WRITE_MASK);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "DP_WRITE_MASK write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(DP_MIX) &&
-            (CacheSlot(DP_MIX) != inm(DP_MIX)))
-        {
-            UncacheRegister(DP_MIX);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "DP_MIX write cache disabled!\n");
-        }
+	    if (RegisterIsCached(DP_MIX) &&
+		(CacheSlot(DP_MIX) != inm(DP_MIX)))
+	    {
+		UncacheRegister(DP_MIX);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "DP_MIX write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(CLR_CMP_CLR) &&
-            (CacheSlot(CLR_CMP_CLR) != inm(CLR_CMP_CLR)))
-        {
-            UncacheRegister(CLR_CMP_CLR);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "CLR_CMP_CLR write cache disabled!\n");
-        }
+	    if (RegisterIsCached(CLR_CMP_CLR) &&
+		(CacheSlot(CLR_CMP_CLR) != inm(CLR_CMP_CLR)))
+	    {
+		UncacheRegister(CLR_CMP_CLR);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "CLR_CMP_CLR write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(CLR_CMP_MSK) &&
-            (CacheSlot(CLR_CMP_MSK) != inm(CLR_CMP_MSK)))
-        {
-            UncacheRegister(CLR_CMP_MSK);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "CLR_CMP_MSK write cache disabled!\n");
-        }
+	    if (RegisterIsCached(CLR_CMP_MSK) &&
+		(CacheSlot(CLR_CMP_MSK) != inm(CLR_CMP_MSK)))
+	    {
+		UncacheRegister(CLR_CMP_MSK);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "CLR_CMP_MSK write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(CLR_CMP_CNTL) &&
-            (CacheSlot(CLR_CMP_CNTL) != inm(CLR_CMP_CNTL)))
-        {
-            UncacheRegister(CLR_CMP_CNTL);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "CLR_CMP_CNTL write cache disabled!\n");
-        }
+	    if (RegisterIsCached(CLR_CMP_CNTL) &&
+		(CacheSlot(CLR_CMP_CNTL) != inm(CLR_CMP_CNTL)))
+	    {
+		UncacheRegister(CLR_CMP_CNTL);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "CLR_CMP_CNTL write cache disabled!\n");
+	    }
+	}
+#ifdef XF86DRI
     }
+#endif
 
     /*
      * For VTB's and later, the first CPU read of the framebuffer will return

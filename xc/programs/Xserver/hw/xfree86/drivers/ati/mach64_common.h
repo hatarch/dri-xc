@@ -46,6 +46,7 @@
 #define DRM_MACH64_VERTEX         0x05
 #define DRM_MACH64_BLIT           0x06
 #define DRM_MACH64_FLUSH          0x07
+#define DRM_MACH64_GETPARAM       0x08
 
 /* Buffer flags for clears
  */
@@ -67,6 +68,12 @@
 #define MACH64_PRIM_POLYGON		0x00000009
 
 
+typedef enum _drmMach64DMAMode {
+   MACH64_MODE_DMA_ASYNC,
+   MACH64_MODE_DMA_SYNC,
+   MACH64_MODE_MMIO
+} drmMach64DMAMode;
+
 typedef struct {
    enum {
       DRM_MACH64_INIT_DMA    = 0x01,
@@ -74,7 +81,7 @@ typedef struct {
    } func;
    unsigned long sarea_priv_offset;
    int is_pci;
-   int pseudo_dma;
+   drmMach64DMAMode dma_mode;
 
    unsigned int fb_bpp;
    unsigned int front_offset, front_pitch;
@@ -111,5 +118,12 @@ typedef struct {
    unsigned short x, y;
    unsigned short width, height;
 } drmMach64Blit;
+
+typedef struct {
+   enum {
+      MACH64_PARAM_FRAMES_QUEUED = 0x01
+   } param;
+   int *value;
+} drmMach64GetParam;
 
 #endif

@@ -39,7 +39,7 @@
 
 #include "swrast/swrast.h"
 
-#define MACH64_TIMEOUT        2048
+#define MACH64_TIMEOUT        10 /* the DRM already has a timeout, so keep this small */
 
 
 /* =============================================================
@@ -208,41 +208,58 @@ void mach64FireBlitLocked( mach64ContextPtr mmesa, drmBufPtr buffer,
 /* ================================================================
  * SwapBuffers with client-side throttling
  */
-#if 0
 static void delay( void ) {
 /* Prevent an optimizing compiler from removing a spin loop */
 }
 
-#define MACH64_MAX_OUTSTANDING	2
-
-/* Throttle the frame rate -- only allow one pending swap buffers
- * request at a time.
+/* Throttle the frame rate -- only allow MACH64_MAX_QUEUED_FRAMES
+ * pending swap buffers requests at a time.
+ *
  * GH: We probably don't want a timeout here, as we can wait as
  * long as we want for a frame to complete.  If it never does, then
  * the card has locked.
  */
 static int mach64WaitForFrameCompletion( mach64ContextPtr mmesa )
 {
-   CARD32 frame;
+   int fd = mmesa->driFd;
    int i;
    int wait = 0;
+   int frames;
 
    while ( 1 ) {
-      frame = MACH64_READ( MACH64_LAST_FRAME_REG );
-      if ( mmesa->sarea->last_frame - frame <= MACH64_MAX_OUTSTANDING ) {
+      drmMach64GetParam gp;
+      int ret;
+
+      if ( mmesa->sarea->frames_queued < MACH64_MAX_QUEUED_FRAMES ) {
 	 break;
+      }
+
+      if (MACH64_DEBUG & DEBUG_NOWAIT) {
+	 return 1;
+      }
+
+      gp.param = MACH64_PARAM_FRAMES_QUEUED;
+      gp.value = &frames; /* also copied into sarea->frames_queued by DRM */
+
+      ret = drmCommandWriteRead( fd, DRM_MACH64_GETPARAM, &gp, sizeof(gp) );
+
+      if ( ret ) {
+	 UNLOCK_HARDWARE( mmesa );
+	 fprintf( stderr, "DRM_MACH64_GETPARAM: return = %d\n", ret );
+	 exit( -1 );
       }
 
       /* Spin in place a bit so we aren't hammering the register */
       wait++;
+
       for ( i = 0 ; i < 1024 ; i++ ) {
 	 delay();
       }
+
    }
 
    return wait;
 }
-#endif
 
 /* Copy the back color buffer to the front color buffer.
  */
@@ -270,13 +287,6 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
 
    LOCK_HARDWARE( mmesa );
 
-#if ENABLE_PERF_BOXES
-   if ( mmesa->boxes ) {
-      mach64PerformanceBoxesLocked( mmesa );
-   }
-#endif
-
-#if 0
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
     */
@@ -284,6 +294,12 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
       mmesa->hardwareWentIdle = 1;
    } else {
       mmesa->hardwareWentIdle = 0;
+   }
+
+
+#if ENABLE_PERF_BOXES
+   if ( mmesa->boxes ) {
+      mach64PerformanceBoxesLocked( mmesa );
    }
 #endif
 
@@ -312,7 +328,7 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
    }
 
    if ( MACH64_DEBUG & DEBUG_ALWAYS_SYNC ) {
-      drmCommandNone( mmesa->driFd, DRM_MACH64_IDLE );
+      mach64WaitForIdleLocked( mmesa );
    }
 
    UNLOCK_HARDWARE( mmesa );
@@ -415,7 +431,32 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
 
    }
 
-   x += 8;
+   x += w;
+   b[0].x1 = x;
+   b[0].x2 = x + w;
+
+   /* draw a green box if we had to wait for previous frame(s) to complete */
+   if ( !mmesa->hardwareWentIdle ) {
+      color = mach64PackColor( mmesa->mach64Screen->cpp, 0, 255, 0, 0 );
+      
+      clear.x = x;
+      clear.y = y;
+      clear.w = w;
+      clear.h = h;
+      clear.clear_color = color;
+
+      ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
+			     &clear, sizeof(drmMach64Clear) );
+
+      if (ret < 0) {
+	 UNLOCK_HARDWARE( mmesa );
+	 fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
+	 exit( -1 );
+      }
+
+   }
+
+   x += w;
    w = 20;
    b[0].x1 = x;
 
@@ -506,8 +547,8 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
       w = mmesa->c_textureBytes / 16384;
       if ( w <= 0 ) 
 	 w = 1; 
-      if (w > (mmesa->driDrawable->w - 36))
-	 w = mmesa->driDrawable->w - 36;
+      if (w > (mmesa->driDrawable->w - 44))
+	 w = mmesa->driDrawable->w - 44;
 
       b[0].x2 = x + w;
 
@@ -533,8 +574,8 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
       w = mmesa->c_agpTextureBytes / 16384;
       if ( w <= 0 ) 
 	 w = 1; 
-      if (w > (mmesa->driDrawable->w - 36))
-	 w = mmesa->driDrawable->w - 36;
+      if (w > (mmesa->driDrawable->w - 44))
+	 w = mmesa->driDrawable->w - 44;
 
       y += 4;
       b[0].x2 = x + w;
@@ -562,8 +603,8 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
       color = mach64PackColor( mmesa->mach64Screen->cpp, 196, 128, 128, 0 );
 
       w = mmesa->c_vertexBuffers;
-      if (w > (mmesa->driDrawable->w - 16))
-	 w = mmesa->driDrawable->w - 16;
+      if (w > (mmesa->driDrawable->w))
+	 w = mmesa->driDrawable->w;
 
       h = 8;
       x = mmesa->drawX;

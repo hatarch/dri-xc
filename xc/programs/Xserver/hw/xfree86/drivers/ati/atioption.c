@@ -86,9 +86,9 @@ const OptionInfoRec ATIPublicOptions[] =
         FALSE,
     },
     {
-        ATI_OPTION_PSEUDO_DMA,
-        "pseudo_dma_mode",
-        OPTV_BOOLEAN,
+        ATI_OPTION_DMA_MODE,
+        "dma_mode",
+        OPTV_STRING,
         {0, },
         FALSE,
     },

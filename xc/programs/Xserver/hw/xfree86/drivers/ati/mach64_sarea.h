@@ -62,6 +62,11 @@
  */
 #define MACH64_BUFFER_SIZE		16384
 
+/* Max number of swaps allowed on the ring
+ * before the client must wait
+ */
+#define MACH64_MAX_QUEUED_FRAMES        3
+
 /* Byte offsets for host blit buffer data
  */
 #define MACH64_HOSTDATA_BLIT_OFFSET	104
@@ -134,10 +139,9 @@ typedef struct {
    XF86DRIClipRectRec boxes[MACH64_NR_SAREA_CLIPRECTS];
    unsigned int nbox;
 
-   /* Counters for throttling of rendering clients.
+   /* Counter for throttling of rendering clients.
     */
-   unsigned int last_frame;
-   unsigned int last_dispatch;
+   unsigned int frames_queued;
 
    /* Maintain an LRU of contiguous regions of texture space.  If you
     * think you own a region of texture memory, and it has an age
