@@ -11,6 +11,7 @@ LinkSourceFile(common_x86.c, $(MESASRCDIR)/src/X86)
 LinkSourceFile(common_x86_asm.S, $(MESASRCDIR)/src/X86)
 LinkSourceFile(common_x86_asm.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(common_x86_features.h, $(MESASRCDIR)/src/X86)
+LinkSourceFile(common_x86_macros.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
 LinkSourceFile(matypes.h, $(MESASRCDIR)/src/X86)
 
