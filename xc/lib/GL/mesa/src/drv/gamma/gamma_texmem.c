@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 #include "glheader.h"
+#include "colormac.h"
 #include "macros.h"
 #include "mtypes.h"
 #include "simple_list.h"

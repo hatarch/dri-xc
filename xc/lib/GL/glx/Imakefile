@@ -58,6 +58,8 @@ LinkSourceFile(glapi_sparc.S, $(MESASRCDIR)/src/SPARC)
 		glthread.c \
 		glxcmds.c \
 		glxext.c \
+		glxextensions.c \
+		glcontextmodes.c \
 		indirect_init.c \
 		pixel.c \
 		pixelstore.c \
@@ -80,6 +82,8 @@ LinkSourceFile(glapi_sparc.S, $(MESASRCDIR)/src/SPARC)
 		glthread.o \
 		glxcmds.o \
 		glxext.o \
+		glxextensions.o \
+		glcontextmodes.o \
 		indirect_init.o \
 		pixel.o \
 		pixelstore.o \

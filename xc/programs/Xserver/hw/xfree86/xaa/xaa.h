@@ -1329,7 +1329,6 @@ typedef struct _XAAInfoRec {
 
 #endif
 
-   /* these were added for 4.3.0 */
    BoxRec SolidLineLimits;
    BoxRec DashedLineLimits;
 

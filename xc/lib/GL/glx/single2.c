@@ -983,7 +983,9 @@ const GLubyte *glGetString(GLenum name)
 	    gc->version = s;
 	    break;
 	  case GL_EXTENSIONS:
-	    gc->extensions = s;
+	    gc->extensions = __glXCombineExtensionStrings( s, __glXGLClientExtensions );
+	    XFree( s );
+	    s = gc->extensions;
 	    break;
 	}
     }

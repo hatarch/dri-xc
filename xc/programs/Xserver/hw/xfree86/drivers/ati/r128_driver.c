@@ -135,6 +135,7 @@ typedef enum {
   OPTION_AGP_SIZE,
   OPTION_RING_SIZE,
   OPTION_BUFFER_SIZE,
+  OPTION_PAGE_FLIP,
 #endif
 #if USE_CRT_ONLY
   /* FIXME: Disable CRTOnly until it is tested */
@@ -164,6 +165,7 @@ const OptionInfoRec R128Options[] = {
   { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
   { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
   { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
+  { OPTION_PAGE_FLIP,    "EnablePageFlip",   OPTV_BOOLEAN, {0}, FALSE },
 #endif
   { OPTION_DISPLAY,      "Display",          OPTV_STRING,  {0}, FALSE },
   { OPTION_PANEL_WIDTH,  "PanelWidth",       OPTV_INTEGER, {0}, FALSE },
@@ -288,8 +290,11 @@ static const char *drmSymbols[] = {
     "drmCommandRead",
     "drmCommandWrite",
     "drmCommandWriteRead",
+    "drmCtlInstHandler",
+    "drmCtlUninstHandler",
     "drmFreeBufs",
     "drmFreeVersion",
+    "drmGetInterruptFromBusID",
     "drmGetLibVersion",
     "drmGetVersion",
     "drmMap",
@@ -313,6 +318,11 @@ static const char *driSymbols[] = {
     "DRIScreenInit",
     "DRIUnlock",
     "GlxSetVisualConfigs",
+    NULL
+};
+
+static const char *driShadowFBSymbols[] = {
+    "ShadowFBInit",
     NULL
 };
 #endif
@@ -348,6 +358,7 @@ void R128LoaderRefSymLists(void)
 #ifdef XF86DRI
 		      drmSymbols,
 		      driSymbols,
+		      driShadowFBSymbols,
 #endif
 		      fbdevHWSymbols,
 		      int10Symbols,
@@ -1845,6 +1856,21 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	/* This option checked by the R128 DRM kernel module */
     }
 
+    if (!xf86LoadSubModule(pScrn, "shadowfb")) {
+	info->allowPageFlip = 0;
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		   "Couldn't load shadowfb module:\n");
+    } else {
+	xf86LoaderReqSymLists(driShadowFBSymbols, NULL);
+
+	info->allowPageFlip = xf86ReturnOptValBool(info->Options,
+						   OPTION_PAGE_FLIP,
+						   FALSE);
+    }
+
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Page flipping %sabled\n",
+	       info->allowPageFlip ? "en" : "dis");
+
     return TRUE;
 }
 #endif
@@ -2229,6 +2255,8 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	int bufferSize = pScrn->virtualY * width_bytes;
 	int l, total;
 	int scanlines;
+	int width, height;
+
 
 	switch (info->CCEMode) {
 	case R128_DEFAULT_CCE_PIO_MODE:
@@ -2308,8 +2336,6 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		       MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2);
 	    return FALSE;
 	} else {
-	    int width, height;
-
 	    xf86DrvMsg(scrnIndex, X_INFO,
 		       "Memory manager initialized to (%d,%d) (%d,%d)\n",
 		       MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2);
@@ -2322,12 +2348,6 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			   fbarea->box.x2, fbarea->box.y2);
 	    } else {
 		xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve area\n");
-	    }
-	    if (xf86QueryLargestOffscreenArea(pScreen, &width,
-					      &height, 0, 0, 0)) {
-		xf86DrvMsg(scrnIndex, X_INFO,
-			   "Largest offscreen area available: %d x %d\n",
-			   width, height);
 	    }
 	}
 
@@ -2381,6 +2401,13 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    info->depthOffset = -1;
 	    info->depthPitch = -1;
 	    info->spanOffset = -1;
+	}
+
+	if (xf86QueryLargestOffscreenArea(pScreen, &width, &height,
+					  0, 0, 0)) {
+	    xf86DrvMsg(scrnIndex, X_INFO,
+		       "Largest offscreen area available: %d x %d\n",
+		       width, height);
 	}
 
 	xf86DrvMsg(scrnIndex, X_INFO,
@@ -2915,7 +2942,11 @@ static void R128InitCommonRegisters(R128SavePtr save, R128InfoPtr info)
     save->subpic_cntl        = 0;
     save->viph_control       = 0;
     save->i2c_cntl_1         = 0;
+#ifdef XF86DRI
+    save->gen_int_cntl       = info->gen_int_cntl;
+#else
     save->gen_int_cntl       = 0;
+#endif
     save->cap0_trig_cntl     = 0;
     save->cap1_trig_cntl     = 0;
     save->bus_cntl           = info->BusCntl;

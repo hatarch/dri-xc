@@ -25,8 +25,6 @@ typedef struct {
 	int				rp_active;
 } ffbScreenPrivate;
 
-extern void __driRegisterExtensions(void);
-
 #endif /* GLX_DIRECT_RENDERING */
 
 #endif /* !(_FFB_XMESA_H) */

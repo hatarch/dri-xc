@@ -55,6 +55,7 @@ extern int   __glXImpFprintf(__GLcontext *gc, void *stream,
 			     const char *fmt, ...);
 
 extern __GLdrawablePrivate *__glXImpGetDrawablePrivate(__GLcontext *gc);
+extern __GLdrawablePrivate *__glXImpGetReadablePrivate(__GLcontext *gc);
 
 
 #endif /* _glximports_h_ */

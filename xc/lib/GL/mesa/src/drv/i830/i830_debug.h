@@ -38,10 +38,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 void i830DumpContextState( i830ContextPtr imesa );
+void i830DumpStippleState( i830ContextPtr imesa );
 void i830DumpBufferState( i830ContextPtr imesa );
 void i830DumpTextureState( i830ContextPtr imesa, int unit );
 void i830DumpTextureBlendState( i830ContextPtr imesa, int unit );
-void i830DumpStippleState( i830ContextPtr imesa );
 void i830VertexSanity( i830ContextPtr imesa, drmI830Vertex vertex );
 void i830EmitHwStateLockedDebug( i830ContextPtr imesa );
 

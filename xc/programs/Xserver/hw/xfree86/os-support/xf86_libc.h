@@ -350,6 +350,8 @@ typedef int xf86jmp_buf[1024];
 #define strerror(i)		xf86strerror(i)
 #undef strlen
 #define strlen(ccp)		xf86strlen(ccp)
+#undef strncat
+#define strncat(ccp1,ccp2,I)	xf86strncat(ccp1,ccp2,I)
 #undef strncmp
 #define strncmp(ccp1,ccp2,I)	xf86strncmp(ccp1,ccp2,I)
 #undef strncasecmp
@@ -366,7 +368,7 @@ typedef int xf86jmp_buf[1024];
 #define strspn(ccp1,ccp2)	xf86strspn(ccp1,ccp2)
 #undef strstr
 #define strstr(ccp1,ccp2)	xf86strstr(ccp1,ccp2)
-#undef srttod
+#undef strtod
 #define strtod(ccp,cpp)		xf86strtod(ccp,cpp)
 #undef strtok
 #define strtok(cp,ccp)		xf86strtok(cp,ccp)
