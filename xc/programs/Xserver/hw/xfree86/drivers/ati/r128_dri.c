@@ -637,30 +637,18 @@ static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
     drmInfo.front_pitch                = pitch;
     drmInfo.front_x             = info->fbX;
     drmInfo.front_y             = info->fbY;
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-               "[drm] front offset=%d pitch=%d x=%d y=%d\n",
-               drmInfo.front_offset, drmInfo.front_pitch,
-               drmInfo.front_x, drmInfo.front_y);
 
     drmInfo.back_offset         = (info->backY * pitch * cpp +
 				   info->backX * cpp);
     drmInfo.back_pitch          = pitch;
     drmInfo.back_x              = info->backX;
     drmInfo.back_y              = info->backY;
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm]  back offset=%d pitch=%d x=%d y=%d\n",
-	       drmInfo.back_offset, drmInfo.back_pitch,
-	       drmInfo.back_x, drmInfo.back_y);
 
     drmInfo.depth_offset        = (info->depthY * pitch * cpp +
 				   info->depthX * cpp);
     drmInfo.depth_pitch         = pitch;
     drmInfo.depth_x             = info->depthX;
     drmInfo.depth_y             = info->depthY;
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm] depth offset=%d pitch=%d x=%d y=%d\n",
-	       drmInfo.depth_offset, drmInfo.depth_pitch,
-	       drmInfo.depth_x, drmInfo.depth_y);
 
     drmInfo.fb_offset           = info->LinearAddr;
     drmInfo.mmio_offset         = info->registerHandle;
