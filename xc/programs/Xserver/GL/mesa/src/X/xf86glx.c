@@ -47,6 +47,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <glxext.h>
 #include <glxutil.h>
 #include "xf86glxint.h"
+#include "context.h"
 #include "xmesaP.h"
 #include <GL/xf86glx.h>
 
@@ -135,12 +136,14 @@ static XMesaVisual find_mesa_visual(int screen, VisualID vid)
 
 /*
  * In the case the driver has no GLX visuals we'll use these.
- * [0] = RGB, double buffered
- * [1] = RGB, double buffered, stencil, accum
- * [2] = CI, double buffered
+ * One thing is funny here: the bufferSize field doesn't always include
+ * the alpha bits.  That is, bufferSize may be 24 when we have 8 bits
+ * of red, green, blue and alpha.  If set set bufferSize to 32 we may
+ * foul-up the visual matching code below (search for bufferSize).
  */
-#define NUM_FALLBACK_CONFIGS 3
+#define NUM_FALLBACK_CONFIGS 4
 static __GLXvisualConfig FallbackConfigs[NUM_FALLBACK_CONFIGS] = {
+  /* [0] = RGB, double buffered, Z */
   {
     -1,                 /* vid */
     -1,                 /* class */
@@ -160,6 +163,7 @@ static __GLXvisualConfig FallbackConfigs[NUM_FALLBACK_CONFIGS] = {
     0, 0, 0, 0,         /* transparent rgba color (floats scaled to ints) */
     0                   /* transparentIndex */
   },
+  /* [1] = RGB, double buffered, Z, stencil, accum */
   {
     -1,                 /* vid */
     -1,                 /* class */
@@ -179,10 +183,31 @@ static __GLXvisualConfig FallbackConfigs[NUM_FALLBACK_CONFIGS] = {
     0, 0, 0, 0,         /* transparent rgba color (floats scaled to ints) */
     0                   /* transparentIndex */
   },
+  /* [2] = RGB+Alpha, double buffered, Z, stencil, accum */
   {
     -1,                 /* vid */
     -1,                 /* class */
-    False,              /* color index */
+    True,               /* rgba */
+    -1, -1, -1, 8,      /* rgba sizes */
+    -1, -1, -1, -1,     /* rgba masks */
+    16, 16, 16, 16,     /* rgba accum sizes */
+    True,               /* doubleBuffer */
+    False,              /* stereo */
+    -1,                 /* bufferSize */
+    16,                 /* depthSize */
+    8,                  /* stencilSize */
+    0,                  /* auxBuffers */
+    0,                  /* level */
+    GLX_NONE_EXT,       /* visualRating */
+    0,                  /* transparentPixel */
+    0, 0, 0, 0,         /* transparent rgba color (floats scaled to ints) */
+    0                   /* transparentIndex */
+  },
+  /* [3] = CI, double buffered, Z */
+  {
+    -1,                 /* vid */
+    -1,                 /* class */
+    False,              /* rgba? (false = color index) */
     -1, -1, -1, 0,      /* rgba sizes */
     -1, -1, -1, 0,      /* rgba masks */
      0,  0,  0, 0,      /* rgba accum sizes */
@@ -634,15 +659,8 @@ GLboolean __MESA_resizeBuffers(__GLdrawableBuffer *buffer,
 {
     __MESA_buffer buf = (__MESA_buffer)glPriv->private;
 
-    if (buf->xm_buf && buf->xm_buf->xm_context) {
-	GLcontext *ctx = buf->xm_buf->xm_context->gl_ctx;
-	XMesaForceCurrent(buf->xm_buf->xm_context);
-	(*ctx->CurrentDispatch->ResizeBuffersMESA)();
-        if (MESA_CC) {
-	   XMesaContext xmesa = (XMesaContext) MESA_CC->DriverCtx;
-           XMesaForceCurrent(xmesa);
-	}
-    }
+    if (buf->xm_buf)
+        XMesaResizeBuffers(buf->xm_buf);
 
     return (*buf->fbresize)(buffer, x, y, width, height, glPriv, bufferMask);
 }

@@ -17,10 +17,22 @@
 
 #define BuildXFree86ConfigTools NO
 
-/* #define XF86CardDrivers tdfx i810 mga ati glint vga */
-#define XF86CardDrivers ati 
+#if defined(PpcArchitecture)
 
-#define DriDrivers ffb tdfx mga i810 r128 radeon gamma mach64 /* i830 sis */
+#define XF86CardDrivers ati
+#define DriDrivers mach64 r128 radeon
+
+#else
+
+#if 0
+#define XF86CardDrivers tdfx i810 mga ati glint vga
+#define DriDrivers tdfx mga i810 mach64 r128 radeon gamma i830 /* sis ffb */
+#else
+#define XF86CardDrivers ati
+#define DriDrivers mach64
+#endif
+
+#endif
 
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \

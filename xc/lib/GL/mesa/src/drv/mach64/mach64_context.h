@@ -39,7 +39,7 @@
 #include "dri_util.h"
 
 #include "xf86drm.h"
-#include "xf86drmMach64.h"
+#include "mach64_common.h"
 
 #include "mtypes.h"
 #include "mm.h"

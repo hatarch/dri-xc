@@ -62,11 +62,6 @@
 #define MACH64_BACK			0x2
 #define MACH64_DEPTH			0x4
 
-
-/* WARNING: If you change any of these defines, make sure to change the
- * defines in the Xserver file (mach64_sarea.h)
- */
-
 /* DMA buffer size
  */
 #define MACH64_BUFFER_SIZE		16384

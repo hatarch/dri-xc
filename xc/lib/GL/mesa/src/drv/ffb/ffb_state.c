@@ -468,7 +468,7 @@ static void ffbDDScissor(GLcontext *ctx, GLint cx, GLint cy,
 	ffbCalcViewport(ctx);
 }
 
-static GLboolean ffbDDSetDrawBuffer(GLcontext *ctx, GLenum buffer)
+static void ffbDDSetDrawBuffer(GLcontext *ctx, GLenum buffer)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	unsigned int fbc = fmesa->fbc;
@@ -498,15 +498,13 @@ static GLboolean ffbDDSetDrawBuffer(GLcontext *ctx, GLenum buffer)
 		break;
 
 	default:
-		return GL_FALSE;
+		return;
 	};
 
 	if (fbc != fmesa->fbc) {
 		fmesa->fbc = fbc;
 		FFB_MAKE_DIRTY(fmesa, FFB_STATE_FBC, 1);
 	}
-
-	return GL_TRUE;
 }
 
 static void ffbDDSetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
@@ -1097,7 +1095,7 @@ void ffbDDInitStateFuncs(GLcontext *ctx)
 	ctx->Driver.CopyPixels = _swrast_CopyPixels;
 	ctx->Driver.DrawPixels = _swrast_DrawPixels;
 	ctx->Driver.ReadPixels = _swrast_ReadPixels;
-	ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
+	ctx->Driver.ResizeBuffers = _swrast_alloc_buffers;
 
 	/* Swrast hooks for imaging extensions:
 	 */

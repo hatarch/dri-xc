@@ -32,7 +32,7 @@
 #define __MACH64_DRI__
 
 #include "xf86drm.h"
-#include "xf86drmMach64.h"
+#include "mach64_common.h"
 
 typedef struct {
    drmHandle fbHandle;

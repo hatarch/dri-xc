@@ -725,10 +725,9 @@ void mach64SetCliprects( mach64ContextPtr mmesa, GLenum mode )
    mmesa->dirty |= MACH64_UPLOAD_CLIPRECTS;
 }
 
-static GLboolean mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
+static void mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   int found = GL_TRUE;
 
    FLUSH_BATCH( mmesa );
 
@@ -750,7 +749,6 @@ static GLboolean mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 	 break;
       default:
 	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_TRUE );
-	 found = GL_FALSE;
 	 break;
       }
 
@@ -761,7 +759,6 @@ static GLboolean mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 
    }
 
-   return found;
 }
 
 
@@ -1209,7 +1206,6 @@ void mach64DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.CopyPixels = _swrast_CopyPixels;
    ctx->Driver.DrawPixels = _swrast_DrawPixels;
    ctx->Driver.ReadPixels = _swrast_ReadPixels;
-   ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
 
    /* Swrast hooks for imaging extensions:
     */

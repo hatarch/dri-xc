@@ -39,7 +39,7 @@
 #include "mach64_lock.h"
 
 #include "xf86drm.h"
-#include "xf86drmMach64.h"
+#include "mach64_common.h"
 
 #define MACH64_BUFFER_MAX_DWORDS	(MACH64_BUFFER_SIZE / sizeof(CARD32))
 

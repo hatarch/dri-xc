@@ -35,6 +35,7 @@
 #include "mach64_vb.h"
 #include "mach64_dd.h"
 
+#include "context.h"
 #include "extensions.h"
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
@@ -44,9 +45,10 @@
 
 /* Return the current color buffer size.
  */
-static void mach64DDGetBufferSize( GLcontext *ctx,
+static void mach64DDGetBufferSize( GLframebuffer *buffer,
 				   GLuint *width, GLuint *height )
 {
+   GET_CURRENT_CONTEXT(ctx);
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    LOCK_HARDWARE( mmesa );
@@ -181,6 +183,7 @@ void mach64DDInitExtensions( GLcontext *ctx )
 void mach64DDInitDriverFuncs( GLcontext *ctx )
 {
    ctx->Driver.GetBufferSize	= mach64DDGetBufferSize;
+   ctx->Driver.ResizeBuffers    = _swrast_alloc_buffers;
    ctx->Driver.GetString	= mach64DDGetString;
    ctx->Driver.Finish		= mach64DDFinish;
    ctx->Driver.Flush		= mach64DDFlush;

@@ -209,9 +209,9 @@ do {								\
 								\
     if (pATIDRIServer && pATI->directRenderingEnabled) {	\
 	/* Wait for DMA to complete */				\
-	ret = drmMach64WaitForIdle(_pATI->drmFD);		\
+	ret = drmCommandNone(_pATI->drmFD, DRM_MACH64_IDLE);	\
 	if (ret) {						\
-            drmMach64EngineReset(_pATI->drmFD);			\
+            drmCommandNone(_pATI->drmFD, DRM_MACH64_RESET);	\
 	}							\
 								\
 	/* Force updating of FIFO entry counters */		\

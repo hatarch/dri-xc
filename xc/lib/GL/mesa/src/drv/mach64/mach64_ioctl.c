@@ -84,7 +84,7 @@ drmBufPtr mach64GetBufferLocked( mach64ContextPtr mmesa )
    }
 
    if ( !buf ) {
-      drmMach64EngineReset( fd );
+      drmCommandNone( fd, DRM_MACH64_RESET );
       UNLOCK_HARDWARE( mmesa );
       fprintf( stderr, "Error: Could not get new VB... exiting\n" );
       exit( -1 );
@@ -101,6 +101,7 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
    int count = mmesa->num_verts;
    int prim = mmesa->hw_primitive;
    int fd = mmesa->driScreen->fd;
+   drmMach64Vertex vertex;
    int i, ret;
 
    mmesa->num_verts = 0;
@@ -127,7 +128,11 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 	 mmesa->sarea->nbox = nbox;
       }
 
-      drmMach64FlushVertexBuffer( fd, prim, buffer->idx, count, 1 );
+      vertex.prim = prim;
+      vertex.idx = buffer->idx;
+      vertex.count = count;
+      vertex.discard = 1;
+      drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
    }
    else
    {
@@ -148,7 +153,12 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 	 }
 
 	 mmesa->sarea->dirty |= MACH64_UPLOAD_CLIPRECTS;
-	 drmMach64FlushVertexBuffer( fd, prim, buffer->idx, count, discard );
+	 
+	 vertex.prim = prim;
+	 vertex.idx = buffer->idx;
+	 vertex.count = count;
+	 vertex.discard = discard;
+	 drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
       }
    }
 #else
@@ -156,7 +166,12 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
       mach64EmitHwStateLocked( mmesa );
    }
 
-   ret = drmMach64FlushVertexBuffer( fd, prim, buffer->idx, buffer->used, 1 );
+   vertex.prim = prim;
+   vertex.idx = buffer->idx;
+   vertex.count = buffer->used;
+   vertex.discard = 1;
+
+   ret = drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
    if ( ret ) {
       UNLOCK_HARDWARE( mmesa );
       fprintf( stderr, "Error flushing vertex buffer: return = %d\n", ret );
@@ -175,15 +190,24 @@ void mach64FireBlitLocked( mach64ContextPtr mmesa, drmBufPtr buffer,
 			   GLint offset, GLint pitch, GLint format,
 			   GLint x, GLint y, GLint width, GLint height )
 {
+   drmMach64Blit blit;
    GLint ret;
 
-   ret = drmMach64TextureBlit( mmesa->driFd, buffer->idx,
-			       offset, pitch, format,
-			       x, y, width, height );
+   blit.idx = buffer->idx;
+   blit.offset = offset;
+   blit.pitch = pitch;
+   blit.format = format;
+   blit.x = x;
+   blit.y = y;
+   blit.width = width;
+   blit.height = height;
+
+   ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_BLIT, 
+                          &blit, sizeof(drmMach64Blit) );
 
    if ( ret ) {
       UNLOCK_HARDWARE( mmesa );
-      fprintf( stderr, "drmMach64TextureBlit: return = %d\n", ret );
+      fprintf( stderr, "DRM_MACH64_BLIT: return = %d\n", ret );
       exit( -1 );
    }
 }
@@ -285,17 +309,17 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
       }
       mmesa->sarea->nbox = n;
 
-      ret = drmMach64SwapBuffers( mmesa->driFd );
+      ret = drmCommandNone( mmesa->driFd, DRM_MACH64_SWAP );
 
       if ( ret ) {
 	 UNLOCK_HARDWARE( mmesa );
-	 fprintf( stderr, "drmMach64SwapBuffers: return = %d\n", ret );
+	 fprintf( stderr, "DRM_MACH64_SWAP: return = %d\n", ret );
 	 exit( -1 );
       }
    }
 
    if ( MACH64_DEBUG & DEBUG_ALWAYS_SYNC ) {
-      drmMach64WaitForIdle( mmesa->driFd );
+      drmCommandNone( mmesa->driFd, DRM_MACH64_IDLE );
    }
 
    UNLOCK_HARDWARE( mmesa );
@@ -349,6 +373,7 @@ void mach64PerformanceCounters( mach64ContextPtr mmesa )
 void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
 {
    GLint ret;
+   drmMach64Clear clear;
    GLint x, y, w, h;
    GLuint color;
    GLint nbox;
@@ -373,15 +398,25 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
    b[0].y1 = y;
    b[0].y2 = y + h;
 
+   clear.flags = MACH64_BACK;
+   clear.clear_depth = 0;
+
    /* Red box if DDFinish was called to wait for rendering to complete */
    if ( mmesa->c_drawWaits ) {
       color = mach64PackColor( mmesa->mach64Screen->cpp, 255, 0, 0, 0 );
-         
-      ret = drmMach64Clear( mmesa->driFd, DRM_MACH64_BACK,
-			    x, y, w, h, color, 0 );
+      
+      clear.x = x;
+      clear.y = y;
+      clear.w = w;
+      clear.h = h;
+      clear.clear_color = color;
+
+      ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
+			     &clear, sizeof(drmMach64Clear) );
+
       if (ret < 0) {
 	 UNLOCK_HARDWARE( mmesa );
-	 fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
+	 fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
 	 exit( -1 );
       }
 
@@ -399,11 +434,18 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
 
 	 b[0].x2 = x + w;
 
-	 ret = drmMach64Clear( mmesa->driFd, DRM_MACH64_BACK,
-			       x, y, w, h, color, 0 );
+	 clear.x = x;
+	 clear.y = y;
+	 clear.w = w;
+	 clear.h = h;
+	 clear.clear_color = color;
+
+	 ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
+				&clear, sizeof(drmMach64Clear) );
+
 	 if (ret < 0) {
 	    UNLOCK_HARDWARE( mmesa );
-	    fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
+	    fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
 	    exit( -1 );
 	 }
       }
@@ -417,11 +459,18 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
 
 	 color = mach64PackColor( mmesa->mach64Screen->cpp, 255, 0, 255, 0 );
 
-	 ret = drmMach64Clear( mmesa->driFd, DRM_MACH64_BACK,
-			       x, y, w, h, color, 0 );
+	 clear.x = x;
+	 clear.y = y;
+	 clear.w = w;
+	 clear.h = h;
+	 clear.clear_color = color;
+
+	 ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
+				&clear, sizeof(drmMach64Clear) );
+
 	 if (ret < 0) {
 	    UNLOCK_HARDWARE( mmesa );
-	    fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
+	    fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
 	    exit( -1 );
 	 }
       }
@@ -435,12 +484,19 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
    /* Yellow box if we swapped textures */
    if ( mmesa->c_textureSwaps ) {
       color = mach64PackColor( mmesa->mach64Screen->cpp, 255, 255, 0, 0 );
-         
-      ret = drmMach64Clear( mmesa->driFd, DRM_MACH64_BACK,
-			    x, y, w, h, color, 0 );
+
+      clear.x = x;
+      clear.y = y;
+      clear.w = w;
+      clear.h = h;
+      clear.clear_color = color;
+
+      ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
+				&clear, sizeof(drmMach64Clear) );
+
       if (ret < 0) {
 	 UNLOCK_HARDWARE( mmesa );
-	 fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
+	 fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
 	 exit( -1 );
       }
       
@@ -461,12 +517,19 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
 	 w = mmesa->driDrawable->w - 36;
 
       b[0].x2 = x + w;
- 
-      ret = drmMach64Clear( mmesa->driFd, DRM_MACH64_BACK,
-			    x, y, w, h, color, 0 );
+
+      clear.x = x;
+      clear.y = y;
+      clear.w = w;
+      clear.h = h;
+      clear.clear_color = color;
+
+      ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
+				&clear, sizeof(drmMach64Clear) );
+
       if (ret < 0) {
 	 UNLOCK_HARDWARE( mmesa );
-	 fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
+	 fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
 	 exit( -1 );
       }
    }
@@ -484,12 +547,19 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
       b[0].x2 = x + w;
       b[0].y1 = y;
       b[0].y2 = y + h;
-           
-      ret = drmMach64Clear( mmesa->driFd, DRM_MACH64_BACK,
-			    x, y, w, h, color, 0 );
+
+      clear.x = x;
+      clear.y = y;
+      clear.w = w;
+      clear.h = h;
+      clear.clear_color = color;
+
+      ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
+				&clear, sizeof(drmMach64Clear) );
+
       if (ret < 0) {
 	 UNLOCK_HARDWARE( mmesa );
-	 fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
+	 fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
 	 exit( -1 );
       }
    }
@@ -510,11 +580,18 @@ void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa )
       b[0].y1 = y;
       b[0].y2 = y + h;
 
-      ret = drmMach64Clear( mmesa->driFd, DRM_MACH64_BACK,
-			    x, y, w, h, color, 0 );
+      clear.x = x;
+      clear.y = y;
+      clear.w = w;
+      clear.h = h;
+      clear.clear_color = color;
+
+      ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
+				&clear, sizeof(drmMach64Clear) );
+
       if (ret < 0) {
 	 UNLOCK_HARDWARE( mmesa );
-	 fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
+	 fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
 	 exit( -1 );
       }
    }
@@ -539,6 +616,7 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT( ctx );
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
+   drmMach64Clear clear;
    GLuint flags = 0;
    GLint i;
    GLint ret;
@@ -625,21 +703,27 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
          if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL ) {
 	    fprintf( stderr,
-		     "drmMach64Clear: flag 0x%x color %x depth %x nbox %d\n",
+		     "DRM_MACH64_CLEAR: flag 0x%x color %x depth %x nbox %d\n",
 		     flags,
 		     (GLuint)mmesa->ClearColor,
 		     (GLuint)mmesa->ClearDepth,
 		     mmesa->sarea->nbox );
          }
 
-         ret = drmMach64Clear( mmesa->driFd, flags,
-			       cx, cy, cw, ch,
-			       mmesa->ClearColor, 
-			       mmesa->ClearDepth );
+         clear.flags = flags;
+	 clear.x = cx;
+	 clear.y = cy;
+	 clear.w = cw;
+	 clear.h = ch;
+         clear.clear_color = mmesa->ClearColor;
+         clear.clear_depth = mmesa->ClearDepth;
+
+         ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
+                                &clear, sizeof(drmMach64Clear) );
 
 	 if ( ret ) {
 	    UNLOCK_HARDWARE( mmesa );
-	    fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
+	    fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
 	    exit( -1 );
 	 }
       }
@@ -663,11 +747,11 @@ void mach64WaitForIdleLocked( mach64ContextPtr mmesa )
    int ret;
 
    do {
-      ret = drmMach64WaitForIdle( fd );
+      ret = drmCommandNone( fd, DRM_MACH64_IDLE );
    } while ( ( ret == -EBUSY ) && ( to++ < MACH64_TIMEOUT ) );
 
    if ( ret < 0 ) {
-      drmMach64EngineReset( fd );
+      drmCommandNone( fd, DRM_MACH64_RESET );
       UNLOCK_HARDWARE( mmesa );
       fprintf( stderr, "Error: Mach64 timed out... exiting\n" );
       exit( -1 );
@@ -680,10 +764,10 @@ void mach64FlushDMALocked( mach64ContextPtr mmesa )
    int fd = mmesa->driFd;
    int ret;
 
-   ret = drmMach64FlushDMA( fd );
+   ret = drmCommandNone( fd, DRM_MACH64_FLUSH );
 
    if ( ret < 0 ) {
-      drmMach64EngineReset( fd );
+      drmCommandNone( fd, DRM_MACH64_RESET );
       UNLOCK_HARDWARE( mmesa );
       fprintf( stderr, "Error flushing DMA... exiting\n" );
       exit( -1 );

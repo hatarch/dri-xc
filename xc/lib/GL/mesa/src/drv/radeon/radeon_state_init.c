@@ -522,7 +522,7 @@ void radeonInitState( radeonContextPtr rmesa )
 
    TNL_CONTEXT(ctx)->Driver.NotifyMaterialChange( ctx );
 
-   for (i = 0 ; i < 6; i++) {
+   for (i = 0 ; i < 8; i++) {
       ctx->Driver.ClipPlane( ctx, GL_CLIP_PLANE0 + i, NULL );
    }
 

@@ -290,9 +290,9 @@ static void ATIEnterServer( ScreenPtr pScreen )
 #if 0
    if (pATIDRIServer && pATI->directRenderingEnabled) {
       int ret;
-      ret = drmMach64WaitForIdle(pATI->drmFD);
+      ret = drmCommandNone(pATI->drmFD, DRM_MACH64_IDLE);
       if (ret) {
-	 drmMach64EngineReset(pATI->drmFD);
+	 drmCommandNone(pATI->drmFD, DRM_MACH64_RESET);
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
 		    "%s: drmMach64WaitForIdle %d, resetting engine.\n", __FUNCTION__, ret);
       }
@@ -318,9 +318,9 @@ static void ATILeaveServer( ScreenPtr pScreen )
 
    if (pATI->directRenderingEnabled && pATI->EngineIsBusy) {
       int ret;
-      ret = drmMach64WaitForIdle(pATI->drmFD);
+      ret = drmCommandNone(pATI->drmFD, DRM_MACH64_IDLE);
       if (ret) {
-	 drmMach64EngineReset(pATI->drmFD);
+	 drmCommandNone(pATI->drmFD, DRM_MACH64_RESET);
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
 		    "%s: drmMach64WaitForIdle %d, resetting engine.\n", __FUNCTION__, ret);
       }
@@ -842,6 +842,9 @@ static Bool ATIDRIKernelInit( ScreenPtr pScreen )
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
    drmMach64Init info;
 
+   memset( &info, 0, sizeof(drmMach64Init) );
+
+   info.func 			= DRM_MACH64_INIT_DMA;
    info.sarea_priv_offset	= sizeof(XF86DRISAREARec);
    info.is_pci			= pATIDRIServer->IsPCI;
    info.pseudo_dma              = pATI->OptionPseudoDMA;
@@ -861,7 +864,8 @@ static Bool ATIDRIKernelInit( ScreenPtr pScreen )
    info.buffers_offset		= pATIDRIServer->bufferHandle;
    info.agp_textures_offset	= pATIDRIServer->agpTexHandle;
 
-   if ( drmMach64InitDMA( pATI->drmFD, &info ) < 0 ) {
+   if ( drmCommandWrite( pATI->drmFD, DRM_MACH64_INIT, 
+			 &info, sizeof(drmMach64Init) ) < 0 ) {
       return FALSE;
    } else {
       return TRUE;
@@ -952,11 +956,11 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 
    /* Check the DRI version */
    DRIQueryVersion( &major, &minor, &patch );
-   if ( major != 4 || minor != 0 || patch < 0 ) {
+   if ( major != 4 || minor < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR,
-		  "[dri] ATIDRIScreenInit failed "
-		  "(DRI version = %d.%d.%d, expected 4.0.x).  "
-		  "Disabling DRI.\n",
+		  "[dri] ATIDRIScreenInit failed because of a version mismatch.\n"
+		  "[dri] libDRI version is %d.%d.%d but version 4.0.x is needed.\n"
+		  "[dri] Disabling the DRI.\n",
 		  major, minor, patch );
       return FALSE;
    }
@@ -1066,17 +1070,52 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
       return FALSE;
    }
 
+   /* Check the DRM lib version.
+      drmGetLibVersion was not supported in version 1.0, so check for
+      symbol first to avoid possible crash or hang.
+   */
+   if (xf86LoaderCheckSymbol("drmGetLibVersion")) {
+      version = drmGetLibVersion(pATI->drmFD);
+   }
+   else {
+      /* drmlib version 1.0.0 didn't have the drmGetLibVersion
+	 entry point.  Fake it by allocating a version record
+	 via drmGetVersion and changing it to version 1.0.0
+      */
+      version = drmGetVersion(pATI->drmFD);
+      version->version_major      = 1;
+      version->version_minor      = 0;
+      version->version_patchlevel = 0;
+   }
+
+   if (version) {
+      if (version->version_major != 1 ||
+	  version->version_minor < 1) {
+	 /* incompatible drm library version */
+	 xf86DrvMsg(pScreen->myNum, X_ERROR,
+		    "[dri] ATIDRIScreenInit failed because of a version mismatch.\n"
+		    "[dri] libdrm.a module version is %d.%d.%d but version 1.1.x is needed.\n"
+		    "[dri] Disabling DRI.\n",
+		    version->version_major,
+		    version->version_minor,
+		    version->version_patchlevel);
+	 drmFreeVersion(version);
+	 ATIDRICloseScreen(pScreen);
+	 return FALSE;
+      }
+      drmFreeVersion(version);
+   }
+
    /* Check the mach64 DRM version */
    version = drmGetVersion( pATI->drmFD );
    if ( version ) {
       if ( version->version_major != 1 ||
-	   version->version_minor != 0 ||
-	   version->version_patchlevel < 0 ) {
+	   version->version_minor < 0 ) {
 	 /* Incompatible DRM version */
 	 xf86DrvMsg( pScreen->myNum, X_ERROR,
-		     "[dri] ATIDRIScreenInit failed "
-		     "(DRM version = %d.%d.%d, expected 1.0.x).  "
-		     "Disabling DRI.\n",
+		     "[dri] ATIDRIScreenInit failed because of a version mismatch.\n"
+		     "[dri] mach64.o kernel module version is %d.%d.%d, but version 1.0 or greater is needed.\n"
+		     "[dri] Disabling DRI.\n",
 		     version->version_major,
 		     version->version_minor,
 		     version->version_patchlevel );
@@ -1291,6 +1330,7 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
+   drmMach64Init info;
 #if 0
    int ret;
 
@@ -1313,7 +1353,10 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
    }
 
    /* De-allocate all kernel resources */
-   drmMach64CleanupDMA( pATI->drmFD );
+   memset(&info, 0, sizeof(drmMach64Init));
+   info.func = DRM_MACH64_CLEANUP_DMA;
+   drmCommandWrite( pATI->drmFD, DRM_MACH64_INIT,
+		    &info, sizeof(drmMach64Init) );
 
    /* De-allocate all AGP resources */
    if ( pATIDRIServer->agpTexMap ) {

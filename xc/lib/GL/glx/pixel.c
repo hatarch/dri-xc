@@ -183,7 +183,11 @@ GLint __glImageSize(GLsizei width, GLsizei height, GLsizei depth,
     */
     components = ElementsPerGroup(format,type);
     if (type == GL_BITMAP) {
-	bytes_per_row = (width + 7) >> 3;
+	if (format == GL_COLOR_INDEX || format == GL_STENCIL_INDEX) {
+	    bytes_per_row = (width + 7) >> 3;
+	} else {
+	    return 0;
+	}
     } else {
 	bytes_per_row = BytesPerElement(type) * width;
     }

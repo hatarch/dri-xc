@@ -1,4 +1,5 @@
-/* xf86drmMach64.h -- OS-independent header for Rage Pro DRM module
+/* $XFree86$ */ /* -*- mode: c; c-basic-offset: 3 -*- */
+/* mach64_common.h -- common header definitions for Rage Pro 2D/3D/DRM suite
  * Created: Sun Dec 03 11:34:16 2000 by gareth@valinux.com
  *
  * Copyright 2000 Gareth Hughes
@@ -26,20 +27,35 @@
  *	Gareth Hughes <gareth@valinux.com>
  *      Leif Delgass <ldelgass@retinalburn.net>
  */
-/* $XFree86$ */
 
-#ifndef __XF86DRM_MACH64_H__
-#define __XF86DRM_MACH64_H__
+#ifndef __MACH64_COMMON_H__
+#define __MACH64_COMMON_H__
 
 /* WARNING: If you change any of these defines, make sure to change
  * the kernel include file as well (mach64_drm.h)
  */
 
-#define DRM_MACH64_FRONT	0x1
-#define DRM_MACH64_BACK		0x2
-#define DRM_MACH64_DEPTH	0x4
+/* Driver specific DRM command indices
+ * NOTE: these are not OS specific, but they are driver specific
+ */
+#define DRM_MACH64_INIT           0x00
+#define DRM_MACH64_IDLE           0x01
+#define DRM_MACH64_RESET          0x02
+#define DRM_MACH64_SWAP           0x03
+#define DRM_MACH64_CLEAR          0x04
+#define DRM_MACH64_VERTEX         0x05
+#define DRM_MACH64_BLIT           0x06
+#define DRM_MACH64_FLUSH          0x07
+
+#define DRM_MACH64_FRONT	  0x1
+#define DRM_MACH64_BACK	          0x2
+#define DRM_MACH64_DEPTH	  0x4
 
 typedef struct {
+   enum {
+      DRM_MACH64_INIT_DMA    = 0x01,
+      DRM_MACH64_CLEANUP_DMA = 0x02
+   } func;
    unsigned int sarea_priv_offset;
    int is_pci;
    int pseudo_dma;
@@ -57,28 +73,27 @@ typedef struct {
    unsigned int agp_textures_offset;
 } drmMach64Init;
 
-extern int drmMach64InitDMA( int fd, drmMach64Init *info );
+typedef struct {
+   unsigned int flags;
+   int x, y, w, h;
+   unsigned int clear_color;
+   unsigned int clear_depth;
+} drmMach64Clear;
 
-extern int drmMach64CleanupDMA( int fd );
+typedef struct {
+   int prim;
+   int idx;			/* Index of vertex buffer */
+   int count;			/* Number of vertices in buffer */
+   int discard;			/* Client finished with buffer? */
+} drmMach64Vertex;
 
-extern int drmMach64FlushDMA( int fd );
-
-extern int drmMach64WaitForIdle( int fd );
-
-extern int drmMach64EngineReset( int fd );
-
-extern int drmMach64Clear( int fd, unsigned int flags,
-			   int x, int y, int w, int h,
-			   unsigned int clear_color,
-			   unsigned int clear_depth );
-
-extern int drmMach64SwapBuffers( int fd );
-
-extern int drmMach64FlushVertexBuffer( int fd, int prim, int indx,
-				       int count, int discard );
-
-extern int drmMach64TextureBlit( int fd, int indx,
-				 int offset, int pitch, int format,
-				 int x, int y, int width, int height );
+typedef struct {
+   int idx;
+   int pitch;
+   int offset;
+   int format;
+   unsigned short x, y;
+   unsigned short width, height;
+} drmMach64Blit;
 
 #endif

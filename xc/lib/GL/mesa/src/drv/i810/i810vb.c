@@ -34,6 +34,9 @@
 #include "swrast_setup/swrast_setup.h"
 #include "tnl/t_context.h"
 
+#include "i810screen.h"
+#include "i810_dri.h"
+
 #include "i810context.h"
 #include "i810vb.h"
 #include "i810ioctl.h"
@@ -419,9 +422,9 @@ void i810ChooseVertexState( GLcontext *ctx )
    if (ctx->Fog.Enabled)
       ind |= I810_FOG_BIT;
 
-   if (ctx->Texture._ReallyEnabled & 0xf0)
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY)
       ind |= I810_TEX1_BIT|I810_TEX0_BIT;
-   else if (ctx->Texture._ReallyEnabled & 0xf)
+   else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY)
       ind |= I810_TEX0_BIT;
 
    imesa->SetupIndex = ind;
