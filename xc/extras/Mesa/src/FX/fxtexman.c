@@ -182,6 +182,7 @@ static int fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, int size)
   int result;
   struct gl_texture_object *obj;
   int blockCount, deleteCount;
+  int largestBlock = 0;
 
   while (1) {
     prev=0;
@@ -190,6 +191,9 @@ static int fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, int size)
     deleteCount = 0;
     while (tmp) {
       blockCount++;
+      if (tmp->endAddr - tmp->startAddr > largestBlock)
+        largestBlock = tmp->endAddr - tmp->startAddr;
+
       if (tmp->endAddr-tmp->startAddr>=size) { /* Fits here */
 	result=tmp->startAddr;
 	tmp->startAddr+=size;
@@ -212,6 +216,8 @@ static int fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, int size)
     obj=fxTMFindOldestObject(fxMesa, tmu);
     if (!obj) {
       fprintf(stderr, "fx Driver: No space for texture\n");
+      fprintf(stderr, "  requested size = %d\n", size);
+      fprintf(stderr, "  largest block = %d\n", largestBlock);
       fprintf(stderr, "  tmu = %d\n", tmu);
       fprintf(stderr, "  block count = %d\n", blockCount);
       fprintf(stderr, "  delete count = %d\n", deleteCount);
@@ -269,7 +275,7 @@ static struct gl_texture_object *fxTMFindOldestObject(fxMesaContext fxMesa,
   GLuint age, old, lasttime, bindnumber;
   tfxTexInfo *info;
   struct gl_texture_object *obj, *tmp;
-  int wrap = 0, anyFound = 0;
+  int wrap = 0, anyFound = 0, inTmuCount = 0;
 
   tmp=fxMesa->glCtx->Shared->TexObjectList;
   if (!tmp) return 0;
@@ -279,6 +285,9 @@ static struct gl_texture_object *fxTMFindOldestObject(fxMesaContext fxMesa,
   bindnumber=fxMesa->texBindNumber;
   while (tmp) {
     info=fxTMGetTexInfo(tmp);
+
+    if (info && info->isInTM)
+      inTmuCount++;
 
     if (info && info->isInTM &&
 	((info->whichTMU==tmu) || (info->whichTMU==FX_TMU_BOTH) || 
@@ -301,7 +310,8 @@ static struct gl_texture_object *fxTMFindOldestObject(fxMesaContext fxMesa,
     tmp=tmp->Next;
   }
   if (!obj) {
-    fprintf(stderr, "  wrap = %d  anyFound = %d\n", wrap, anyFound);
+    fprintf(stderr, "  wrap = %d  anyFound = %d  inTmuCount = %d\n",
+            wrap, anyFound, inTmuCount);
   }
   return obj;
 }
