@@ -43,6 +43,7 @@ extern "C" {
 #define GLX_VERSION_1_1 1
 #define GLX_VERSION_1_2 1
 #define GLX_VERSION_1_3 1
+#define GLX_VERSION_1_4 1
 
 /*
 ** Visual Config Attributes (glXGetConfig, glXGetFBConfigAttrib)
@@ -217,11 +218,11 @@ extern "C" {
 #define GLX_VISUAL_ID_EXT	0x800B	/* id of context's visual */
 #define GLX_SCREEN_EXT		0x800C	/* screen number */
 
-/* GLX Extension Strings */
-#define GLX_EXT_import_context	1
-#define GLX_EXT_visual_info	1
-#define GLX_EXT_visual_rating	1
-#define GLX_ARB_get_proc_address 1
+/*
+ * GLX 1.4 and later:
+ */
+#define GLX_SAMPLE_BUFFERS_SGIS            100000
+#define GLX_SAMPLES_SGIS                   100001
 
 #ifdef __cplusplus
 }
