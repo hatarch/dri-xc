@@ -12,9 +12,11 @@ demos/reflect - reflection/stencil seems to work but displaying the
 	depth buffer or stencil buffer is broken on Voodoo5
 
 
+NOTE: Depth buffer read/write is broken for Voodoo3, need an updated
+      Glide3 from October 30th.
+
 parsec - segfault inside glide
 	Works OK for me as of Oct 24.
-
 
 Q3 - still some texture errors on fastpath
 	Looks OK now with my latest texture fixes.
@@ -48,20 +50,21 @@ Q3 demo crashes after changing display settings
 
 PERFORMANCE COMPARISON  (Brian)
 
-  V3/16 is Voodoo3 in 16bpp on a P3/500
-  V5/16 is Voodoo5 in 16bpp on a P3/600
-  V5/32 is Voodoo5 in 32bpp on a P3/600
+  V3/16  is Voodoo3 in 16bpp on a P3/500
+  V5/16  is Voodoo5 in 16bpp on a P3/600
+  V5/32  is Voodoo5 in 32bpp on a P3/600
+  V5A/16 is Voodoo5 in 16bpp on an Alpha AXP/667
+  V5A/32 is Voodoo5 in 32bpp on an Alpha AXP/667
 
-                  tdfx-2-1-branch        tdfx-3-0-0-branch
-demo             V3/16 V5/16 V5/32       V3/16 V5/16 V5/32
-----------------------------------------------------------
-gloss             257   183   174         320    308  177
-fire               42                      39
-fire (no help)     98    80    50         106    113   73
-tunnel             61                      50         
-tunnel (no help)  167   142    57         138    152  113
-gears             663   554   540         881   1232  776
-teapot             20                      21
-teapot (no help)   22    14    14          24     30   30
-
+                  tdfx-2-1-branch               tdfx-3-0-0-branch
+demo             V3/16 V5/16 V5/32       V3/16 V5/16 V5/32 V5A/16 V5A/32
+------------------------------------------------------------------------
+gloss             257   183   174         320    308  177   313    167
+fire               42                      39                52     41
+fire (no help)     98    80    50         106    113   73   124     80
+tunnel             61                      50                70     58
+tunnel (no help)  167   142    57         138    152  113   171    122
+gears             663   554   540         881   1232  776  1484    830
+teapot             20                      21                37     36
+teapot (no help)   22    14    14          24     30   30    43     42
 
