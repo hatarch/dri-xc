@@ -770,8 +770,15 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_TEXTURE_1D:
-   case GL_TEXTURE_2D:
    case GL_TEXTURE_3D:
+      if (state)
+	 fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE;
+      else
+	 fxMesa->Fallback &= ~TDFX_FALLBACK_TEXTURE;
+      fxMesa->new_state |= TDFX_NEW_TEXTURE;
+      break;
+
+   case GL_TEXTURE_2D:
       FLUSH_BATCH( fxMesa );
       fxMesa->new_state |= TDFX_NEW_TEXTURE;
       break;
