@@ -1783,14 +1783,14 @@ fxDDReadDepthPixels(GLcontext * ctx, GLuint n,
         {
             LFBParameters ReadParams;
             GetFbParams(fxMesa, &info, &backBufferInfo,
-                        &ReadParams, sizeof(GLuint));
+                        &ReadParams, sizeof(GLushort));
             for (i = 0; i < n; i++) {
                 /*
                  * Convert to screen coordinates.
                  */
                 xpos = x[i] + fxMesa->x_offset;
                 ypos = bottom - y[i];
-                d16 = GET_FB_DATA(&ReadParams, GLuint, xpos, ypos);
+                d16 = GET_FB_DATA(&ReadParams, GLushort, xpos, ypos);
                 depth[i] = d16;
             }
         }
