@@ -80,23 +80,26 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
                    struct gl_texture_object *tObj,
                    GLenum pname, const GLfloat * params);
 
-extern GLboolean
+extern void
 tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
+                 GLint internalFormat, GLint width, GLint height,
+                 GLint border,
                  GLenum format, GLenum type, const GLvoid * pixels,
                  const struct gl_pixelstore_attrib * packing,
                  struct gl_texture_object * texObj,
-                 struct gl_texture_image * texImage,
-                 GLboolean * retainInternalCopy);
+                 struct gl_texture_image * texImage);
 
-extern GLboolean
-tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
+extern void
+tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
                     GLint xoffset, GLint yoffset,
                     GLsizei width, GLsizei height,
-                    GLenum format, GLenum type, const GLvoid * pixels,
-                    const struct gl_pixelstore_attrib * packing,
-                    struct gl_texture_object * texObj,
-                    struct gl_texture_image * texImage);
+                    GLenum format, GLenum type,
+                    const GLvoid *pixels,
+                    const struct gl_pixelstore_attrib *packing,
+                    struct gl_texture_object *texObj,
+                    struct gl_texture_image *texImage );
 
+#if 000
 extern GLboolean
 tdfxDDCompressedTexImage2D( GLcontext *ctx, GLenum target,
                             GLint level, GLsizei imageSize,
@@ -113,6 +116,7 @@ tdfxDDCompressedTexSubImage2D( GLcontext *ctx, GLenum target,
                                GLsizei imageSize, const GLvoid *data,
                                struct gl_texture_object *texObj,
                                struct gl_texture_image *texImage );
+#endif
 
 extern GLboolean
 tdfxDDTestProxyTexImage(GLcontext *ctx, GLenum target,

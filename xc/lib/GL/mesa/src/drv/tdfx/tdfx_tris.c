@@ -949,7 +949,8 @@ static void tdfxRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 				   GLuint n )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   struct vertex_buffer *VB = &tnl->vb;
    GLuint prim = fxMesa->render_primitive;
 
    if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
@@ -972,6 +973,7 @@ static void tdfxRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 
 static void tdfxRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
    tnl->Driver.LineFunc( ctx, ii, jj );

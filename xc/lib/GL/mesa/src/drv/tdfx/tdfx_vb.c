@@ -158,10 +158,12 @@ void tdfxCheckTexSizes( GLcontext *ctx )
 	 fxMesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
       }
 
+#if 000
       if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 tnl->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
-	 tnl->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
+	 tnl->Driver.RenderInterp = setup_tab[fxMesa->setupindex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[fxMesa->setupindex].copy_pv;
       }
+#endif
    }
 }
 
@@ -217,7 +219,9 @@ void tdfxChooseVertexState( GLcontext *ctx )
       ind |= TDFX_TEX0_BIT;
    
    fxMesa->SetupIndex = ind;
+#if 000
    tnl->Driver.BuildProjectedVertices = tdfxBuildProjVerts;
+#endif
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
       tnl->Driver.RenderInterp = _swsetup_RenderInterp;

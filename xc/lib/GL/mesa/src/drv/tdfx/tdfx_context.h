@@ -283,10 +283,11 @@ tdfxMemRange;
 
 typedef struct {
    GLsizei		width, height;	/* image size */
+#if 0
    GLint		texelSize;	/* How many bytes to a texel */
    GrTextureFormat_t	glideFormat;	/* Glide image format */
-   void			*data;		/* Glide-formated texture image */
    FxU32		dataSize;	/* image size in bytes */
+#endif
 }
 tdfxMipMapLevel;
 

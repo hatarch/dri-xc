@@ -162,7 +162,7 @@ tdfxSwapBuffers(Display *dpy, void *drawablePrivate)
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, driDrawPriv );
    }
 
-   mesaBuffer = (GLframeBuffer *) driDrawPriv->driverPrivate;
+   mesaBuffer = (GLframebuffer *) driDrawPriv->driverPrivate;
    if ( !mesaBuffer->Visual.doubleBufferMode )
       return; /* can't swap a single-buffered window */
 

@@ -54,6 +54,14 @@ extern void tdfxValidateBuildProjVerts(GLcontext *ctx,
 extern void tdfxPrintSetupFlags(char *msg, GLuint flags );
 
 extern void tdfxInitVB( GLcontext *ctx );
+
 extern void tdfxFreeVB( GLcontext *ctx );
+
+extern void tdfxCheckTexSizes( GLcontext *ctx );
+
+extern void tdfxChooseVertexState( GLcontext *ctx );
+
+extern void tdfxBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
+                               GLuint newinputs );
 
 #endif
