@@ -12,9 +12,6 @@ LinkSourceFile(dmx.c,$(LIBSRC)/dmx)
 NormalProgramTarget(xdmx,xdmx.o dmx.o,NullParameter,$(XLIB),NullParameter)
 AllTarget(ProgramTargetName(xdmx))
 
-NormalProgramTarget(xkbd,xkbd.o,NullParameter,$(XLIB),NullParameter)
-AllTarget(ProgramTargetName(xkbd))
-
 XILIBS=$(XILIB) $(XLIB)
 NormalProgramTarget(xinput,xinput.o,NullParameter,$(XILIBS),NullParameter)
 AllTarget(ProgramTargetName(xinput))
