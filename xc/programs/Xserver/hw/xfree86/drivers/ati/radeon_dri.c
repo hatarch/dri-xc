@@ -1039,7 +1039,7 @@ static void RADEONDRISAREAInit(ScreenPtr pScreen,
 
    state->setup.se_cntl_status = (RADEON_VC_NO_SWAP |
 				  RADEON_TCL_BYPASS);
-   
+
 
    state->line.re_line_pattern = ((0x0000 & RADEON_LINE_PATTERN_MASK) |
 				  (0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |
@@ -1238,7 +1238,7 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                        "RADEONDRIScreenInit failed "
-		       "(DRM version = %d.%d.%d, expected 1.0.x).  "
+		       "(DRM version = %d.%d.%d, expected 2.0.x).  "
 		       "Disabling DRI.\n",
                        version->version_major,
                        version->version_minor,
