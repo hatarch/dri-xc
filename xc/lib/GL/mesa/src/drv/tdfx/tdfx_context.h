@@ -310,7 +310,8 @@ typedef struct {
 } tdfxTexObj, *tdfxTexObjPtr;
 
 
-#define TDFX_TEXTURE_DATA(tObj)		((tdfxTexObjPtr)((tObj)->DriverData))
+#define TDFX_TEXTURE_DATA(texObj)	((tdfxTexObjPtr)((texObj)->DriverData))
+#define TDFX_TEXIMAGE_DATA(texImage)	((tdfxTexImagePtr)((texImage)->DriverData))
 
 /*
  * This is state which may be shared by several tdfx contexts.

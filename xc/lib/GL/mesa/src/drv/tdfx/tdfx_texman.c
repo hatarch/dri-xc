@@ -589,7 +589,8 @@ void tdfxTMDownloadTextureLocked( tdfxContextPtr tmesa,
    case TDFX_TMU0:
    case TDFX_TMU1:
       if ( t->range[targetTMU] ) {
-	 for ( l = t->minLevel ; l <= t->maxLevel && t->image[l].data ; l++ ) {
+	 for ( l = t->minLevel ;
+	       l <= t->maxLevel && texObj->Image[l]->Data ; l++ ) {
 	    GrLOD_t glideLod = t->info.largeLodLog2 - l + texObj->BaseLevel;
 
 	    grTexDownloadMipMapLevel( targetTMU,
@@ -599,14 +600,15 @@ void tdfxTMDownloadTextureLocked( tdfxContextPtr tmesa,
 				      t->info.aspectRatioLog2,
 				      t->info.format,
 				      GR_MIPMAPLEVELMASK_BOTH,
-				      t->image[l].data );
+				      texObj->Image[l]->Data );
 	 }
       }
       break;
 
    case TDFX_TMU_SPLIT:
       if ( t->range[TDFX_TMU0] && t->range[TDFX_TMU1] ) {
-	 for ( l = t->minLevel ; l <= t->maxLevel && t->image[l].data ; l++ ) {
+	 for ( l = t->minLevel ;
+	       l <= t->maxLevel && texObj->Image[l]->Data ; l++ ) {
 	    GrLOD_t glideLod = t->info.largeLodLog2 - l + texObj->BaseLevel;
 
 	    grTexDownloadMipMapLevel( GR_TMU0,
@@ -616,7 +618,7 @@ void tdfxTMDownloadTextureLocked( tdfxContextPtr tmesa,
 				      t->info.aspectRatioLog2,
 				      t->info.format,
 				      GR_MIPMAPLEVELMASK_ODD,
-				      t->image[l].data );
+				      texObj->Image[l]->Data );
 
 	    grTexDownloadMipMapLevel( GR_TMU1,
 				      t->range[TDFX_TMU1]->startAddr,
@@ -625,14 +627,15 @@ void tdfxTMDownloadTextureLocked( tdfxContextPtr tmesa,
 				      t->info.aspectRatioLog2,
 				      t->info.format,
 				      GR_MIPMAPLEVELMASK_EVEN,
-				      t->image[l].data );
+				      texObj->Image[l]->Data );
 	 }
       }
       break;
 
    case TDFX_TMU_BOTH:
       if ( t->range[TDFX_TMU0] && t->range[TDFX_TMU1] ) {
-	 for ( l = t->minLevel ; l <= t->maxLevel && t->image[l].data ; l++ ) {
+	 for ( l = t->minLevel ;
+	       l <= t->maxLevel && texObj->Image[l]->Data ; l++ ) {
 	    GrLOD_t glideLod = t->info.largeLodLog2 - l + texObj->BaseLevel;
 
 	    grTexDownloadMipMapLevel( GR_TMU0,
@@ -642,7 +645,7 @@ void tdfxTMDownloadTextureLocked( tdfxContextPtr tmesa,
 				      t->info.aspectRatioLog2,
 				      t->info.format,
 				      GR_MIPMAPLEVELMASK_BOTH,
-				      t->image[l].data );
+				      texObj->Image[l]->Data );
 
 	    grTexDownloadMipMapLevel( GR_TMU1,
 				      t->range[TDFX_TMU1]->startAddr,
@@ -651,7 +654,7 @@ void tdfxTMDownloadTextureLocked( tdfxContextPtr tmesa,
 				      t->info.aspectRatioLog2,
 				      t->info.format,
 				      GR_MIPMAPLEVELMASK_BOTH,
-				      t->image[l].data );
+				      texObj->Image[l]->Data );
 	 }
       }
       break;
@@ -686,7 +689,7 @@ void tdfxTMReloadMipMapLevelLocked( GLcontext *ctx,
 				t->info.aspectRatioLog2,
 				t->info.format,
 				GR_MIPMAPLEVELMASK_BOTH,
-				t->image[level].data );
+				texObj->Image[level]->Data );
       break;
 
    case TDFX_TMU_SPLIT:
@@ -697,7 +700,7 @@ void tdfxTMReloadMipMapLevelLocked( GLcontext *ctx,
 				t->info.aspectRatioLog2,
 				t->info.format,
 				GR_MIPMAPLEVELMASK_ODD,
-				t->image[level].data );
+				texObj->Image[level]->Data );
 
       grTexDownloadMipMapLevel( GR_TMU1,
 				t->range[GR_TMU1]->startAddr,
@@ -706,7 +709,7 @@ void tdfxTMReloadMipMapLevelLocked( GLcontext *ctx,
 				t->info.aspectRatioLog2,
 				t->info.format,
 				GR_MIPMAPLEVELMASK_EVEN,
-				t->image[level].data );
+				texObj->Image[level]->Data );
       break;
 
    case TDFX_TMU_BOTH:
@@ -717,7 +720,7 @@ void tdfxTMReloadMipMapLevelLocked( GLcontext *ctx,
 				t->info.aspectRatioLog2,
 				t->info.format,
 				GR_MIPMAPLEVELMASK_BOTH,
-				t->image[level].data );
+				texObj->Image[level]->Data );
 
       grTexDownloadMipMapLevel( GR_TMU1,
 				t->range[GR_TMU1]->startAddr,
@@ -726,7 +729,7 @@ void tdfxTMReloadMipMapLevelLocked( GLcontext *ctx,
 				t->info.aspectRatioLog2,
 				t->info.format,
 				GR_MIPMAPLEVELMASK_BOTH,
-				t->image[level].data );
+				texObj->Image[level]->Data );
       break;
 
    default:
@@ -856,12 +859,7 @@ void tdfxTMFreeTextureLocked( tdfxContextPtr tmesa,
    tdfxTexObjPtr t = TDFX_TEXTURE_DATA(texObj);
 
    if ( t ) {
-      int i;
       tdfxTMMoveOutTMLocked( tmesa, texObj );
-      for ( i = 0 ; i < MAX_TEXTURE_LEVELS ; i++ ) {
-	 if ( t->image[i].original.data ) FREE( t->image[i].original.data );
-	 if ( t->image[i].rescaled.data ) FREE( t->image[i].rescaled.data );
-      }
       FREE( t );
       texObj->DriverData = NULL;
    }

@@ -65,4 +65,9 @@ do {									\
    LOCK( tdfxTMMoveOutTMLocked( tmesa, texObj ); );			\
 } while (0)
 
+#define tdfxTMFreeTexture( tmesa, texObj )				\
+do {									\
+   LOCK( tdfxTMFreeTextureLocked( tmesa, texObj ); );			\
+} while (0)
+
 #endif

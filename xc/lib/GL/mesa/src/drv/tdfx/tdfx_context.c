@@ -70,6 +70,19 @@ int TDFX_DEBUG = (0
    );
 #endif
 
+static const struct gl_pipeline_stage *tdfx_pipeline[] = {
+   &_tnl_vertex_transform_stage,
+   &_tnl_normal_transform_stage,
+   &_tnl_lighting_stage,	/* REMOVE: fog coord stage */
+   &_tnl_texgen_stage,
+   &_tnl_texture_transform_stage,
+				/* REMOVE: point attenuation stage */
+   &_tnl_render_stage,
+   0,
+};
+
+
+
 
 #if 0
 /* Example extension function.
@@ -340,22 +353,6 @@ static void tdfxInitExtensions( GLcontext *ctx )
 }
 
 
-/* =============================================================
- * External DRI DD interface
- */
-
-static const struct gl_pipeline_stage *tdfx_pipeline[] = {
-   &_tnl_vertex_transform_stage,
-   &_tnl_normal_transform_stage,
-   &_tnl_lighting_stage,	/* REMOVE: fog coord stage */
-   &_tnl_texgen_stage,
-   &_tnl_texture_transform_stage,
-				/* REMOVE: point attenuation stage */
-   &_tnl_render_stage,
-   0,
-};
-
-
 GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 			     __DRIcontextPrivate *driContextPriv,
                              void *sharedContextPrivate )
@@ -411,9 +408,6 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    tmesa->new_gl_state = ~0;
    tmesa->new_state = ~0;
    tmesa->dirty = ~0;
-
-   fprintf( stderr, "*** sarea=0x%08x ptr=0x%08x read=0x%08x\n",
-	    saPriv, &saPriv->fifoPtr, &saPriv->fifoRead );
 
    grDRIOpen( sPriv->pFB, fxScreen->regs.map, fxScreen->deviceID,
 	      fxScreen->width, fxScreen->height, fxScreen->mem, fxScreen->cpp,
