@@ -36,6 +36,7 @@ SOFTWARE.
  *
  */
 
+#include "radeon_reg.h" /* gets definition for usleep */
 #include "r200_context.h"
 #include "r200_state.h"
 #include "r200_ioctl.h"
@@ -50,7 +51,7 @@ SOFTWARE.
 #include "enums.h"
 #include "mem.h"
 
-
+#undef usleep
 
 /* Destroy hardware state associated with texture `t'.
  */
