@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.32 2003/02/10 13:20:10 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.34 2003/07/09 01:45:22 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -148,7 +148,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].doubleBuffer	= FALSE;
 	       }
                pConfigs[i].stereo		= FALSE;
-               pConfigs[i].bufferSize		= 16;
+               pConfigs[i].bufferSize		= 20;
                if ( depth ) {
                   pConfigs[i].depthSize		= 16;
                } else {
@@ -162,11 +162,11 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                pConfigs[i].auxBuffers		= 0;
                pConfigs[i].level		= 0;
                if ( accum || stencil ) {
-                  pConfigs[i].visualRating	= GLX_SLOW_CONFIG;
+                  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
                } else {
-                  pConfigs[i].visualRating	= GLX_NONE;
+                  pConfigs[i].visualRating	= GLX_NONE_EXT;
 	       }
-               pConfigs[i].transparentPixel	= GLX_NONE;
+               pConfigs[i].transparentPixel	= 0;
                pConfigs[i].transparentRed	= 0;
                pConfigs[i].transparentGreen	= 0;
                pConfigs[i].transparentBlue	= 0;
@@ -221,16 +221,16 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                pConfigs[i].redSize		= 8;
                pConfigs[i].greenSize		= 8;
                pConfigs[i].blueSize		= 8;
-               pConfigs[i].alphaSize		= 8;
+               pConfigs[i].alphaSize		= 0;
                pConfigs[i].redMask		= 0x00FF0000;
                pConfigs[i].greenMask		= 0x0000FF00;
                pConfigs[i].blueMask		= 0x000000FF;
-               pConfigs[i].alphaMask		= 0xFF000000;
+               pConfigs[i].alphaMask		= 0;
                if ( accum ) {
                   pConfigs[i].accumRedSize	= 16;
                   pConfigs[i].accumGreenSize	= 16;
                   pConfigs[i].accumBlueSize	= 16;
-                  pConfigs[i].accumAlphaSize	= 16;
+                  pConfigs[i].accumAlphaSize	= 0;
                } else {
                   pConfigs[i].accumRedSize	= 0;
                   pConfigs[i].accumGreenSize	= 0;
@@ -243,7 +243,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].doubleBuffer	= FALSE;
 	       }
                pConfigs[i].stereo		= FALSE;
-               pConfigs[i].bufferSize		= 32;
+               pConfigs[i].bufferSize		= 24;
                if ( depth ) {
 		     pConfigs[i].depthSize	= 16;
                      pConfigs[i].stencilSize	= 8;
@@ -255,11 +255,11 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                pConfigs[i].auxBuffers		= 0;
                pConfigs[i].level		= 0;
                if ( accum ) {
-                  pConfigs[i].visualRating	= GLX_SLOW_CONFIG;
+                  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
                } else {
-                  pConfigs[i].visualRating	= GLX_NONE;
+                  pConfigs[i].visualRating	= GLX_NONE_EXT;
 	       }
-               pConfigs[i].transparentPixel	= GLX_NONE;
+               pConfigs[i].transparentPixel	= 0;
                pConfigs[i].transparentRed	= 0;
                pConfigs[i].transparentGreen	= 0;
                pConfigs[i].transparentBlue	= 0;
@@ -548,7 +548,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 
     /* So DRICloseScreen does the right thing if we abort */
     pGlint->buffers.map = 0;
-    pGlint->agp.handle = 0;
+    pGlint->agp.handle = DRM_AGP_NO_HANDLE;
 
     if (!DRIScreenInit(pScreen, pDRIInfo, &(pGlint->drmSubFD))) {
 	DRIDestroyInfoRec(pGlint->pDRIInfo);
@@ -790,7 +790,7 @@ GLINTDRICloseScreen(ScreenPtr pScreen)
 	pGlint->buffers.map = NULL;
     }
 
-    if (pGlint->agp.handle) {
+    if (pGlint->agp.handle != DRM_AGP_NO_HANDLE) {
 	drmAgpUnbind( pGlint->drmSubFD, pGlint->agp.handle );
 	drmAgpFree( pGlint->drmSubFD, pGlint->agp.handle );
 	pGlint->agp.handle = 0;
