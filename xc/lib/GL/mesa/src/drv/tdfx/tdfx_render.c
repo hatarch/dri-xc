@@ -361,7 +361,6 @@ static void uploadTextureEnv( tdfxContextPtr fxMesa )
    }
    else {
       int unit;
-
       for (unit = 0; unit < 1; unit++) { /* XXX FIX */
          struct gl_texture_object *tObj = ctx->Texture.Unit[unit].CurrentD[2];
          tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
@@ -377,10 +376,6 @@ static void uploadTextureEnv( tdfxContextPtr fxMesa )
                                 GR_COMBINE_FACTOR_NONE,
                                 GR_COMBINE_FUNCTION_LOCAL,
                                 GR_COMBINE_FACTOR_NONE, FXFALSE, FXFALSE);
-
-         FX_grTexClampMode_NoLock(tmu, ti->sClamp, ti->tClamp);
-         FX_grTexFilterMode_NoLock(tmu, ti->minFilt, ti->maxFilt);
-         FX_grTexMipMapMode_NoLock(tmu, ti->mmMode, FXFALSE);
 
          if (grConstantColorValueExtProc)
             (*grConstantColorValueExtProc)(unit, fxMesa->TexEnv[unit].EnvColor);
@@ -501,6 +496,19 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
    if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_ENV ) {
       uploadTextureEnv(fxMesa);
       fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_ENV;
+   }
+
+   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_PARAMS ) {
+      GLcontext *ctx = fxMesa->glCtx;
+      int unit;
+      for (unit = 0; unit < ctx->Const.MaxTextureUnits; unit++) {
+         const struct tdfx_texenv *env = &fxMesa->TexEnv[unit];
+         FX_grTexClampMode_NoLock(GR_TMU0 + unit, env->sClamp, env->tClamp);
+         FX_grTexFilterMode_NoLock(GR_TMU0 + unit, env->minFilt, env->magFilt);
+         FX_grTexMipMapMode_NoLock(GR_TMU0 + unit, env->mmMode, FXFALSE);
+         FX_grTexLodBiasValue_NoLock(GR_TMU0 + unit, env->LodBias);
+      }
+      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PARAMS;
    }
 }
 

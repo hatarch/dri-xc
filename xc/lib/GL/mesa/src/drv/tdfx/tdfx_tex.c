@@ -79,8 +79,8 @@ fxPrintTextureData(tfxTexInfo * ti)
         fprintf(stderr, "\tMem1: %x-%x\n", (unsigned) ti->tm[1]->startAddr,
                 (unsigned) ti->tm[1]->endAddr);
     fprintf(stderr, "\tMipmaps: %d-%d\n", ti->minLevel, ti->maxLevel);
-    fprintf(stderr, "\tFilters: min %d min %d\n",
-            (int) ti->minFilt, (int) ti->maxFilt);
+    fprintf(stderr, "\tFilters: min %d mag %d\n",
+            (int) ti->minFilt, (int) ti->magFilt);
     fprintf(stderr, "\tClamps: s %d t %d\n", (int) ti->sClamp,
             (int) ti->tClamp);
     fprintf(stderr, "\tScales: s %f t %f\n", ti->sScale, ti->tScale);
@@ -153,29 +153,6 @@ tdfxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
                      &(ti->baseLevelInternalFormat), NULL, NULL,
                      fxMesa->haveHwStencil);
 
-    switch (tObj->WrapS) {
-    case GL_CLAMP_TO_EDGE:
-    case GL_CLAMP:
-        ti->sClamp = 1;
-        break;
-    case GL_REPEAT:
-        ti->sClamp = 0;
-        break;
-    default:
-        ;                       /* silence compiler warning */
-    }
-    switch (tObj->WrapT) {
-    case GL_CLAMP_TO_EDGE:
-    case GL_CLAMP:
-        ti->tClamp = 1;
-        break;
-    case GL_REPEAT:
-        ti->tClamp = 0;
-        break;
-    default:
-        ;                       /* silence compiler warning */
-    }
-
     ti->validated = GL_TRUE;
 
     ti->info.data = NULL;
@@ -206,7 +183,7 @@ fxAllocTexObjData(tdfxContextPtr fxMesa)
     ti->tm[TDFX_TMU1] = NULL;
 
     ti->minFilt = GR_TEXTUREFILTER_POINT_SAMPLED;
-    ti->maxFilt = GR_TEXTUREFILTER_BILINEAR;
+    ti->magFilt = GR_TEXTUREFILTER_BILINEAR;
 
     ti->sClamp = GR_TEXTURECLAMP_WRAP;
     ti->tClamp = GR_TEXTURECLAMP_WRAP;
@@ -266,34 +243,17 @@ tdfxDDTexEnv(GLcontext * ctx, GLenum target, GLenum pname,
             fprintf(stderr, "fxmesa: texenv(%x)\n", pname);
     }
 
-    fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
-    fxMesa->new_state |= TDFX_NEW_ALPHA;
+    /* Target is always GL_TEXTURE_ENV */
 
-#if 000 /* old driver code */
-    /* apply any lod biasing right now */
-    if (pname == GL_TEXTURE_LOD_BIAS_EXT) {
-        FX_grTexLodBiasValue(GR_TMU0, *param);
-        if (fxMesa->haveTwoTMUs) {
-            FX_grTexLodBiasValue(GR_TMU1, *param);
-        }
+    switch (pname) {
+    case GL_TEXTURE_LOD_BIAS_EXT:
+       fxMesa->new_state |= TDFX_NEW_TEXTURE;
+       break;
+    default:
+       fxMesa->new_state |= TDFX_NEW_TEXTURE;
     }
-
-    /* invalidate currently bound texture(s) */
-    {
-       int i;
-       for (i = 0; i < ctx->Const.MaxTextureUnits; i++) {
-          struct gl_texture_object *tObj = ctx->Texture.Unit[i].CurrentD[2];
-          if (!tObj->DriverData) {
-             tObj->DriverData = fxAllocTexObjData(fxMesa);
-          }
-          fxTexInvalidate(ctx, tObj);
-       }
-    }
-
-    fxMesa->new_state |= FX_NEW_TEXTURE;
-    ctx->Driver.RenderStart = fxSetupFXUnits;
-#endif
 }
+
 
 void
 tdfxDDTexParameter(GLcontext * ctx, GLenum target,
@@ -318,7 +278,6 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
     ti = TDFX_TEXTURE_DATA(tObj);
 
     switch (pname) {
-
     case GL_TEXTURE_MIN_FILTER:
         switch (param) {
         case GL_NEAREST:
@@ -367,20 +326,22 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
             break;
         }
         tdfxTexInvalidate(ctx, tObj);
+        fxMesa->new_state |= TDFX_NEW_TEXTURE;
         break;
 
     case GL_TEXTURE_MAG_FILTER:
         switch (param) {
         case GL_NEAREST:
-            ti->maxFilt = GR_TEXTUREFILTER_POINT_SAMPLED;
+            ti->magFilt = GR_TEXTUREFILTER_POINT_SAMPLED;
             break;
         case GL_LINEAR:
-            ti->maxFilt = GR_TEXTUREFILTER_BILINEAR;
+            ti->magFilt = GR_TEXTUREFILTER_BILINEAR;
             break;
         default:
             break;
         }
         tdfxTexInvalidate(ctx, tObj);
+        fxMesa->new_state |= TDFX_NEW_TEXTURE;
         break;
 
     case GL_TEXTURE_WRAP_S:
@@ -394,6 +355,7 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
         default:
             break;
         }
+        fxMesa->new_state |= TDFX_NEW_TEXTURE;
         break;
 
     case GL_TEXTURE_WRAP_T:
@@ -407,6 +369,7 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
         default:
             break;
         }
+        fxMesa->new_state |= TDFX_NEW_TEXTURE;
         break;
 
     case GL_TEXTURE_BORDER_COLOR:
@@ -428,8 +391,6 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
     default:
         break;
     }
-
-    fxMesa->new_state |= TDFX_NEW_TEXTURE;
 }
 
 
@@ -1110,6 +1071,8 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
         tdfxTexInvalidate(ctx, texObj);
     }
 
+    fxMesa->new_state |= TDFX_NEW_TEXTURE;
+
     *retainInternalCopy = GL_FALSE;
     return GL_TRUE;
 }
@@ -1124,6 +1087,7 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
                     struct gl_texture_object * texObj,
                     struct gl_texture_image * texImage)
 {
+    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
     tdfxTexInfo *ti;
     GLint wscale, hscale, dstStride = 0;
     tdfxMipMapLevel *mml;
@@ -1303,6 +1267,8 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
 #endif
     else
         tdfxTexInvalidate(ctx, texObj);
+
+    fxMesa->new_state |= TDFX_NEW_TEXTURE;
 
     return GL_TRUE;
 }

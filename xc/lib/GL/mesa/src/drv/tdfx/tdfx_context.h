@@ -114,6 +114,7 @@
 #define TDFX_UPLOAD_DITHER		0x00040000
 
 #define TDFX_UPLOAD_TEXTURE_ENV		0x00080000
+#define TDFX_UPLOAD_TEXTURE_PARAMS	0x00100000
 
 
 /* Flags for software fallback cases
@@ -306,7 +307,7 @@ typedef struct tdfxTexInfo_t
    GrTexInfo info;
 
    GrTextureFilterMode_t minFilt;
-   GrTextureFilterMode_t maxFilt;
+   GrTextureFilterMode_t magFilt;
    FxBool LODblend;
 
    GrTextureClampMode_t sClamp;
@@ -394,9 +395,18 @@ struct tdfx_alpha_texenv {
 };
 
 struct tdfx_texenv {
+   GLenum BaseFormat;
+   GLenum EnvMode;
    struct tdfx_alpha_texenv Alpha;
    struct tdfx_color_texenv Color;
    GrColor_t EnvColor[4];
+   GrTextureFilterMode_t minFilt;
+   GrTextureFilterMode_t magFilt;
+   FxBool LODblend;
+   GrTextureClampMode_t sClamp;
+   GrTextureClampMode_t tClamp;
+   GrMipMapMode_t mmMode;
+   GLfloat LodBias;
 };
 
 struct tdfx_color {
@@ -498,7 +508,7 @@ struct tdfx_context {
     */
    struct tdfx_combine	ColorCombine;
    struct tdfx_combine	AlphaCombine;
-   struct tdfx_texenv	TexEnv[TDFX_NUM_TMU]; /* Napalm only */
+   struct tdfx_texenv	TexEnv[TDFX_NUM_TMU];
 
    GrBuffer_t		DrawBuffer;	/* Current draw buffer */
    GrBuffer_t		ReadBuffer;	/* Current read buffer */
