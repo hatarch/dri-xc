@@ -490,11 +490,12 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
 
   if (ti->whichTMU==FX_TMU_BOTH) tmu=FX_TMU0;
   else tmu=ti->whichTMU;
+
   if (fxMesa->tmuSrc!=tmu ||
-      (unitsmode&(FX_UM_E0_BLEND|FX_UM_E1_BLEND) !=
-      fxMesa->lastUnitsMode&(FX_UM_E0_BLEND|FX_UM_E1_BLEND))) {
-    if (unitsmode&FX_UM_E0_BLEND || unitsmode&FX_UM_E1_BLEND)
-      fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend, GL_TRUE);
+      (unitsmode&FX_UM_E0_BLEND !=
+       fxMesa->lastUnitsMode&FX_UM_E0_BLEND)) {
+    if (unitsmode&FX_UM_E0_BLEND)
+      fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend, GL_FALSE);
     else
       fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend, GL_FALSE);
   }
@@ -563,7 +564,6 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
 			       FXFALSE);
     break;
   case GL_BLEND:
-#if 0
     FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
 			     GR_COMBINE_FACTOR_LOCAL,
 			     locala,
@@ -581,12 +581,10 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
 			       localc,
 			       GR_COMBINE_OTHER_TEXTURE,
 			       FXTRUE);
+#if 0
+    /* We're not enabling blending that requires multipass */
     ctx->Driver.MultipassFunc = fxMultipassBlend;
-#else
-#ifndef FX_SILENT
-    /*fprintf(stderr,"fx Driver: GL_BLEND not yet supported\n");*/
 #endif
-#endif    
     break;
   case GL_REPLACE:
     if((ifmt==GL_RGB) || (ifmt==GL_LUMINANCE))
@@ -1544,6 +1542,8 @@ void fxSetScissorValues(GLcontext *ctx)
 static void fxSetupScissor(GLcontext *ctx)
 {
   fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  /* If we're not going to be setting the clip values in the CLIP_LOOP
+     then make a call to it here to set it once */
   if (!fxMesa->needClip) {
     BEGIN_BOARD_LOCK();
     fxSetScissorValues(ctx);

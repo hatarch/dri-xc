@@ -314,6 +314,7 @@ XMesaWindowMoved() {
     gCCPriv->height=dPriv->h;
     gCCPriv->y_delta=gCCPriv->screen_height-gCCPriv->y_offset-gCCPriv->height;
   }
+  gCCPriv->needClip=1;
   switch (dPriv->numClipRects) {
   case 0:
     gCCPriv->clipMinX=dPriv->x;
@@ -332,7 +333,6 @@ XMesaWindowMoved() {
     gCCPriv->needClip=0;
     break;
   default:
-    gCCPriv->needClip=1;
   }
 }
 
