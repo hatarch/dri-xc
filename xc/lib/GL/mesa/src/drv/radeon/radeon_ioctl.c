@@ -291,6 +291,7 @@ void radeonEmitVertexAOS( radeonContextPtr rmesa,
    cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 5 * sizeof(int),
 						  __FUNCTION__ );
 
+   cmd[0].i = 0;
    cmd[0].header.cmd_type = RADEON_CMD_PACKET3;
    cmd[1].i = RADEON_CP_PACKET3_3D_LOAD_VBPNTR | (2 << 16);
    cmd[2].i = 1;
@@ -613,7 +614,24 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
    int i;
 
    while ( 1 ) {
-      frame = INREG( RADEON_LAST_FRAME_REG );
+      drmRadeonGetParam gp;
+      int ret;
+
+      gp.param = RADEON_PARAM_LAST_FRAME;
+      gp.value = (int *)&frame;
+      ret = drmCommandWriteRead( rmesa->dri.fd,
+		      DRM_RADEON_GETPARAM, &gp, sizeof(gp) );
+      if ( ret == -EINVAL ) {
+	 frame = INREG( RADEON_LAST_FRAME_REG );
+      } else if ( ret ) {
+	 fprintf( stderr, "%s: drmRadeonGetParam: %d\n", __FUNCTION__, ret );
+	 exit(1);
+      }
+      if ( RADEON_DEBUG & DEBUG_IOCTL ) {
+	 fprintf( stderr, "%s( %d )\n", __FUNCTION__, (int)frame );
+	 if ( ret ) fprintf( stderr, " ( RADEON_LAST_FRAME register read directly )\n" );
+      }
+
       if ( sarea->last_frame - frame <= RADEON_MAX_OUTSTANDING ) {
 	 break;
       }
@@ -624,7 +642,9 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
       }
    }
 
-/*     fprintf(stderr, "%d\n", wait); */
+   if ( RADEON_DEBUG & DEBUG_IOCTL )
+      fprintf(stderr, "%s( done, wait=%d )\n", __FUNCTION__, wait);
+
    return wait;
 }
 
@@ -759,6 +779,8 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	       __FUNCTION__, all, cx, cy, cw, ch );
    }
 
+   radeonEmitState( rmesa );
+
    /* Need to cope with lostcontext here as kernel relies on
     * some residual state:
     */
@@ -802,12 +824,30 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    /* Throttle the number of clear ioctls we do.
     */
    while ( 1 ) {
-      clear = INREG( RADEON_LAST_CLEAR_REG );
+      drmRadeonGetParam gp;
+      int ret;
+
+      gp.param = RADEON_PARAM_LAST_CLEAR;
+      gp.value = (int *)&clear;
+      ret = drmCommandWriteRead( rmesa->dri.fd,
+		      DRM_RADEON_GETPARAM, &gp, sizeof(gp) );
+      if ( ret == -EINVAL ) {
+	 clear = INREG( RADEON_LAST_CLEAR_REG );
+      } else if ( ret ) {
+	 fprintf( stderr, "%s: drmRadeonGetParam: %d\n", __FUNCTION__, ret );
+	 exit(1);
+      }
+      if ( RADEON_DEBUG & DEBUG_IOCTL ) {
+	 fprintf( stderr, "%s( %d )\n", __FUNCTION__, (int)clear );
+	 if ( ret ) fprintf( stderr, " ( RADEON_LAST_CLEAR register read directly )\n" );
+      }
+
       if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
 	 break;
       }
       /* Spin in place a bit so we aren't hammering the bus */
       for ( i = 0 ; i < 1024 ; i++ ) {
+         delay();
       }
    }
 
@@ -856,14 +896,14 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       clear.depth_mask  = rmesa->state.stencil.clear;
       clear.depth_boxes = depth_boxes;
 
-      nr = rmesa->sarea->nbox;
+      n--;
       b = rmesa->sarea->boxes;
-      for ( i = 0 ; i < nr ; i++ ) {
-	 depth_boxes[i].f[RADEON_CLEAR_X1] = (float)b[i].x1;
-	 depth_boxes[i].f[RADEON_CLEAR_Y1] = (float)b[i].y1;
-	 depth_boxes[i].f[RADEON_CLEAR_X2] = (float)b[i].x2;
-	 depth_boxes[i].f[RADEON_CLEAR_Y2] = (float)b[i].y2;
-	 depth_boxes[i].f[RADEON_CLEAR_DEPTH] = 
+      for ( ; n >= 0 ; n-- ) {
+	 depth_boxes[n].f[RADEON_CLEAR_X1] = (float)b[n].x1;
+	 depth_boxes[n].f[RADEON_CLEAR_Y1] = (float)b[n].y1;
+	 depth_boxes[n].f[RADEON_CLEAR_X2] = (float)b[n].x2;
+	 depth_boxes[n].f[RADEON_CLEAR_Y2] = (float)b[n].y2;
+	 depth_boxes[n].f[RADEON_CLEAR_DEPTH] = 
 	    (float)rmesa->state.depth.clear;
       }
 

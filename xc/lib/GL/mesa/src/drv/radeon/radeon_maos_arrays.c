@@ -67,18 +67,18 @@ static void emit_ubyte_rgba3( GLcontext *ctx,
 		       int count )
 {
    int i;
-   char *out = (char *)(rvb->start + rvb->address);
+   radeon_color_t *out = (radeon_color_t *)(rvb->start + rvb->address);
 
    if (RADEON_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s count %d stride %d out %p\n",
 	      __FUNCTION__, count, stride, out);
 
    for (i = 0; i < count; i++) {
-      out[0] = *data;
-      out[1] = *(data+1);
-      out[2] = *(data+2);
-      out[3] = 0xFF;
-      out += 4;
+      out->red   = *data;
+      out->green = *(data+1);
+      out->blue  = *(data+2);
+      out->alpha = 0xFF;
+      out++;
       data += stride;
    }
 }
@@ -99,7 +99,7 @@ do {									\
 do {						\
    int j;					\
    for ( j = 0 ; j < nr ; j++ )			\
-      dst[j] = ((int *)v)[j];			\
+      dst[j] = ((int *)src)[j];			\
    dst += nr;					\
 } while (0)
 #endif
@@ -123,7 +123,7 @@ static void emit_ubyte_rgba4( GLcontext *ctx,
        COPY_DWORDS( out, data, count );
    else
       for (i = 0; i < count; i++) {
-	 *out++ = *(int *)data;
+	 *out++ = LE32_TO_CPU(*(int *)data);
 	 data += stride;
       }
 }
@@ -210,7 +210,7 @@ static void emit_vec12( GLcontext *ctx,
    int *out = (int *)(rvb->address + rvb->start);
 
    if (RADEON_DEBUG & DEBUG_VERTS)
-      fprintf(stderr, "%s count %d stride %d out %x data %x\n",
+      fprintf(stderr, "%s count %d stride %d out %p data %p\n",
 	      __FUNCTION__, count, stride, out, data);
 
    if (stride == 12)

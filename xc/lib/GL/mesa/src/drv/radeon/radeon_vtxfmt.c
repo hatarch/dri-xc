@@ -113,10 +113,10 @@ void radeon_copy_to_current( GLcontext *ctx )
    }
 
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_PKCOLOR) {
-      ctx->Current.Color[0] = UBYTE_TO_FLOAT( vb.ubytecolorptr[0] );
-      ctx->Current.Color[1] = UBYTE_TO_FLOAT( vb.ubytecolorptr[1] );
-      ctx->Current.Color[2] = UBYTE_TO_FLOAT( vb.ubytecolorptr[2] );
-      ctx->Current.Color[3] = UBYTE_TO_FLOAT( vb.ubytecolorptr[3] );
+      ctx->Current.Color[0] = UBYTE_TO_FLOAT( vb.colorptr->red );
+      ctx->Current.Color[1] = UBYTE_TO_FLOAT( vb.colorptr->green );
+      ctx->Current.Color[2] = UBYTE_TO_FLOAT( vb.colorptr->blue );
+      ctx->Current.Color[3] = UBYTE_TO_FLOAT( vb.colorptr->alpha );
    } 
    
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_FPCOLOR) {
@@ -129,9 +129,9 @@ void radeon_copy_to_current( GLcontext *ctx )
       ctx->Current.Color[3] = vb.floatcolorptr[3];
       
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_PKSPEC) {
-      ctx->Current.SecondaryColor[0] = UBYTE_TO_FLOAT( vb.ubytespecptr[0] );
-      ctx->Current.SecondaryColor[1] = UBYTE_TO_FLOAT( vb.ubytespecptr[1] );
-      ctx->Current.SecondaryColor[2] = UBYTE_TO_FLOAT( vb.ubytespecptr[2] );
+      ctx->Current.SecondaryColor[0] = UBYTE_TO_FLOAT( vb.specptr->red );
+      ctx->Current.SecondaryColor[1] = UBYTE_TO_FLOAT( vb.specptr->green );
+      ctx->Current.SecondaryColor[2] = UBYTE_TO_FLOAT( vb.specptr->blue );
    } 
 
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_ST0) {
@@ -401,7 +401,8 @@ static void VFMT_FALLBACK( const char *caller )
       }
 
       if (ind & RADEON_CP_VC_FRMT_PKCOLOR) {
-	 glColor4ubv( (GLubyte *)&tmp[i][offset] ); 
+	 radeon_color_t *col = (radeon_color_t *)&tmp[i][offset];
+	 glColor4ub( col->red, col->green, col->blue, col->alpha );
 	 offset++;
       }
       else if (ind & RADEON_CP_VC_FRMT_FPALPHA) {
@@ -414,7 +415,8 @@ static void VFMT_FALLBACK( const char *caller )
       }
 
       if (ind & RADEON_CP_VC_FRMT_PKSPEC) {
-	 _glapi_Dispatch->SecondaryColor3ubvEXT( (GLubyte *)&tmp[i][offset] ); 
+	 radeon_color_t *spec = (radeon_color_t *)&tmp[i][offset];
+	 _glapi_Dispatch->SecondaryColor3ubEXT( spec->red, spec->green, spec->blue );
 	 offset++;
       }
 
@@ -435,8 +437,8 @@ static void VFMT_FALLBACK( const char *caller )
    if (ind & RADEON_CP_VC_FRMT_N0) 
       glNormal3fv( vb.normalptr );
 
-   if (ind & RADEON_CP_VC_FRMT_PKCOLOR) 
-      glColor4ubv( vb.ubytecolorptr );
+   if (ind & RADEON_CP_VC_FRMT_PKCOLOR)
+      glColor4ub( vb.colorptr->red, vb.colorptr->green, vb.colorptr->blue, vb.colorptr->alpha );
    else if (ind & RADEON_CP_VC_FRMT_FPALPHA)
       glColor4fv( vb.floatcolorptr );
    else if (ind & RADEON_CP_VC_FRMT_FPCOLOR) {
@@ -450,7 +452,7 @@ static void VFMT_FALLBACK( const char *caller )
    }
 
    if (ind & RADEON_CP_VC_FRMT_PKSPEC) 
-      _glapi_Dispatch->SecondaryColor3ubvEXT( vb.ubytespecptr ); 
+      _glapi_Dispatch->SecondaryColor3ubEXT( vb.specptr->red, vb.specptr->green, vb.specptr->blue ); 
 
    if (ind & RADEON_CP_VC_FRMT_ST0) 
       glTexCoord2fv( vb.texcoordptr[0] );
@@ -608,7 +610,7 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    rmesa->vb.prim = &ctx->Driver.CurrentExecPrimitive;
 
    vb.normalptr = ctx->Current.Normal;
-   vb.ubytecolorptr = 0;
+   vb.colorptr = NULL;
    vb.floatcolorptr = ctx->Current.Color;
    vb.texcoordptr[0] = ctx->Current.Texcoord[0];
    vb.texcoordptr[1] = ctx->Current.Texcoord[1];
@@ -625,9 +627,12 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    }
 
    if (ind & RADEON_CP_VC_FRMT_PKCOLOR) {
-      vb.ubytecolorptr = &vb.vertex[vb.vertex_size].ub4[0];
+      vb.colorptr = &vb.vertex[vb.vertex_size].color;
       vb.vertex_size += 1;
-      UNCLAMPED_FLOAT_TO_RGBA_CHAN( vb.ubytecolorptr, ctx->Current.Color );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->red,   ctx->Current.Color[0] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->green, ctx->Current.Color[1] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->blue,  ctx->Current.Color[2] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->alpha, ctx->Current.Color[3] );
    }
 
    if (ind & RADEON_CP_VC_FRMT_FPCOLOR) {
@@ -645,10 +650,11 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    }
    
    if (ind & RADEON_CP_VC_FRMT_PKSPEC) {
-      vb.ubytespecptr = &vb.vertex[vb.vertex_size].ub4[0];
+      vb.specptr = &vb.vertex[vb.vertex_size].color;
       vb.vertex_size += 1;
-      UNCLAMPED_FLOAT_TO_RGB_CHAN( vb.ubytespecptr, 
-				   ctx->Current.SecondaryColor );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->red,   ctx->Current.SecondaryColor[0] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->green, ctx->Current.SecondaryColor[1] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->blue,  ctx->Current.SecondaryColor[2] );
    }
 
 

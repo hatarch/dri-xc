@@ -50,16 +50,21 @@ int prevLockLine = 0;
 static void
 radeonUpdatePageFlipping( radeonContextPtr rmesa )
 {
+   int use_back;
 
-   rmesa->doPageFlip = (rmesa->sarea->pfAllowPageFlip && 
-			rmesa->dri.drmMinor >= 3);
+   if (rmesa->dri.drmMinor < 3)
+      return;
+
+   rmesa->doPageFlip = rmesa->sarea->pfAllowPageFlip;
+
+   use_back = (rmesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT);
+   use_back ^= (rmesa->sarea->pfCurrentPage == 1);
 
    fprintf(stderr, "%s allow %d current %d\n", __FUNCTION__, 
 	   rmesa->doPageFlip,
 	   rmesa->sarea->pfCurrentPage );
 
-   if ( rmesa->glCtx->Visual.doubleBufferMode && 
-	rmesa->sarea->pfCurrentPage == 0 ) {
+   if ( use_back ) {
 	 rmesa->state.color.drawOffset = rmesa->radeonScreen->backOffset;
 	 rmesa->state.color.drawPitch  = rmesa->radeonScreen->backPitch;
    } else {
@@ -70,7 +75,6 @@ radeonUpdatePageFlipping( radeonContextPtr rmesa )
    RADEON_STATECHANGE( rmesa, ctx );
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = rmesa->state.color.drawOffset;
    rmesa->hw.ctx.cmd[CTX_RB3D_COLORPITCH]  = rmesa->state.color.drawPitch;
-
 }
 
 

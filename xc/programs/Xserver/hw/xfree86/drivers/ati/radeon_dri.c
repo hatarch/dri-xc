@@ -1083,7 +1083,7 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 	if (version->version_minor < 3) {
             xf86DrvMsg(pScreen->myNum, X_WARNING,
                 "[dri] Some DRI features disabled because of version mismatch.\n"
- 	        "[dri] radeon.o kernel module version is %d.%d.%d but 1.1.3 is preferred.\n",
+ 	        "[dri] radeon.o kernel module version is %d.%d.%d but 1.3.1 or later is preferred.\n",
                 version->version_major,
                 version->version_minor,
                 version->version_patchlevel);

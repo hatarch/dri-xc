@@ -338,7 +338,15 @@ typedef struct {
     int               scanline_x;
     int               scanline_y;
     int               scanline_h;
-    int               scanline_h_w;
+    int               scanline_w;
+#ifdef XF86DRI
+    unsigned int      scanline_dp_gui_master_cntl;
+    int               scanline_hpass;
+    int               scanline_x1clip;
+    int               scanline_x2clip;
+    int               scanline_fg;
+    int               scanline_bg;
+#endif /* XF86DRI */
     int               scanline_words;
     int               scanline_direct;
     int               scanline_bpp; /* Only used for ImageWrite */
@@ -497,7 +505,7 @@ extern void        RADEONDRICloseScreen(ScreenPtr pScreen);
 extern Bool        RADEONDRIFinishScreenInit(ScreenPtr pScreen);
 
 extern drmBufPtr   RADEONCPGetBuffer(ScrnInfoPtr pScrn);
-extern void        RADEONCPFlushIndirect(ScrnInfoPtr pScrn);
+extern void        RADEONCPFlushIndirect(ScrnInfoPtr pScrn, int discard);
 extern void        RADEONCPReleaseIndirect(ScrnInfoPtr pScrn);
 extern int         RADEONCPStop(ScrnInfoPtr pScrn,  RADEONInfoPtr info);
 
@@ -559,7 +567,6 @@ do {									\
 #define RADEON_VERBOSE	0
 
 #define RING_LOCALS	CARD32 *__head; int __count;
-#define RING_THRESHOLD	256
 
 #define BEGIN_RING( n ) do {						\
    if ( RADEON_VERBOSE ) {						\
@@ -569,9 +576,9 @@ do {									\
    if ( !info->indirectBuffer ) {					\
       info->indirectBuffer = RADEONCPGetBuffer( pScrn );		\
       info->indirectStart = 0;						\
-   } else if ( info->indirectBuffer->used - info->indirectStart +	\
-	       (n) * (int)sizeof(CARD32) > RING_THRESHOLD ) {		\
-      RADEONCPFlushIndirect( pScrn );					\
+   } else if ( (info->indirectBuffer->used + 4*(n)) >			\
+                info->indirectBuffer->total ) {				\
+      RADEONCPFlushIndirect( pScrn, 1 );					\
    }									\
    __head = (pointer)((char *)info->indirectBuffer->address +		\
 		       info->indirectBuffer->used);			\
@@ -586,7 +593,7 @@ do {									\
 		  __count * sizeof(CARD32),				\
 		  info->indirectBuffer->used - info->indirectStart +	\
 		  __count * sizeof(CARD32),				\
-		  RING_THRESHOLD );					\
+		  info->indirectBuffer->total - info->indirectStart );	\
    }									\
    info->indirectBuffer->used += __count * (int)sizeof(CARD32);		\
 } while (0)
@@ -611,7 +618,7 @@ do {									\
       xf86DrvMsg( pScrn->scrnIndex, X_INFO,				\
 		  "FLUSH_RING in %s\n", __FUNCTION__ );			\
    if ( info->indirectBuffer ) {					\
-      RADEONCPFlushIndirect( pScrn );					\
+      RADEONCPFlushIndirect( pScrn, 0 );					\
    }									\
 } while (0)
 

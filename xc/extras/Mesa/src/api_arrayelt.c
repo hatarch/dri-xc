@@ -282,7 +282,7 @@ static void _ae_update_state( GLcontext *ctx )
 	 ta->array = &ctx->Array.TexCoord[i];
 	 ta->func = multitexfuncs[ta->array->Size-1][TYPE_IDX(ta->array->Type)];
 	 ta++;
-      } 
+      }
 
    ta->func = 0;
 
