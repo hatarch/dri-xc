@@ -1203,30 +1203,31 @@ void r128UpdateTextureState( GLcontext *ctx )
    rmesa->blend_flags &= ~R128_BLEND_MULTITEX;
 
    /* check for texture borders */
-   if (ctx->Texture._ReallyEnabled & TEXTURE0_2D) {
+   if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
       const struct gl_texture_object *tObj = ctx->Texture.Unit[0]._Current;
       if (tObj->Image[tObj->BaseLevel]->Border > 0) {
          FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
+         rmesa->dirty |= R128_UPLOAD_CONTEXT;
          return;
       }
    }
-   if (ctx->Texture._ReallyEnabled & TEXTURE1_2D) {
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
       const struct gl_texture_object *tObj = ctx->Texture.Unit[1]._Current;
       if (tObj->Image[tObj->BaseLevel]->Border > 0) {
          FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
+         rmesa->dirty |= R128_UPLOAD_CONTEXT;
          return;
       }
    }
 
-   if (ctx->Texture._ReallyEnabled & 0xf0) {
-      if (ctx->Texture._ReallyEnabled & 0xf) {
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
+      if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
 	 if ( R128_IS_PLAIN( rmesa ) )
 	    rmesa->blend_flags |= R128_BLEND_MULTITEX;
 	 r128UpdateTextureObject( ctx, 0 );
 	 r128UpdateTextureEnv( ctx, 0 );
 	 r128UpdateTextureObject( ctx, 1 );
 	 r128UpdateTextureEnv( ctx, 1 );
-
       }
       else {
 	 rmesa->tmu_source[0] = 1;
@@ -1235,7 +1236,7 @@ void r128UpdateTextureState( GLcontext *ctx )
 	 r128UpdateTextureEnv( ctx, 0 );
       }
    }
-   else if (ctx->Texture._ReallyEnabled & 0xf) {
+   else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
       r128UpdateTextureObject( ctx, 0 );
       r128UpdateTextureEnv( ctx, 0 );
    }
@@ -1430,15 +1431,18 @@ static void r128TexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			    struct gl_texture_object *texObj,
 			    struct gl_texture_image *texImage )
 {
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
    r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
    if (t) {
-      r128SwapOutTexObj( R128_CONTEXT(ctx), t );
+      /*r128SwapOutTexObj( R128_CONTEXT(ctx), t );*/
+      r128DestroyTexObj( rmesa, t);
    }
 
    /* Note, this will call r128ChooseTextureFormat */
    _mesa_store_teximage1d( ctx, target, level, internalFormat,
 			   width, border, format, type,
 			   pixels, packing, texObj, texImage );
+   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 static void r128TexSubImage1D( GLcontext *ctx,
@@ -1452,14 +1456,17 @@ static void r128TexSubImage1D( GLcontext *ctx,
 			       struct gl_texture_object *texObj,
 			       struct gl_texture_image *texImage )
 {
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
    r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
    if (t) {
-      r128SwapOutTexObj( R128_CONTEXT(ctx), t );
+      /*r128SwapOutTexObj( R128_CONTEXT(ctx), t );*/
+      r128DestroyTexObj( rmesa, t);
    }
 
    _mesa_store_texsubimage1d(ctx, target, level, xoffset, width,
 			     format, type, pixels, packing, texObj,
 			     texImage);
+   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 static void r128TexImage2D( GLcontext *ctx, GLenum target, GLint level,
@@ -1481,6 +1488,7 @@ static void r128TexImage2D( GLcontext *ctx, GLenum target, GLint level,
    _mesa_store_teximage2d(ctx, target, level, internalFormat,
                           width, height, border, format, type, pixels,
                           &ctx->Unpack, texObj, texImage);
+   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 static void r128TexSubImage2D( GLcontext *ctx,
@@ -1494,14 +1502,17 @@ static void r128TexSubImage2D( GLcontext *ctx,
 			       struct gl_texture_object *texObj,
 			       struct gl_texture_image *texImage )
 {
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
    r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
    if (t) {
-      r128SwapOutTexObj( R128_CONTEXT(ctx), t );
+      /*r128SwapOutTexObj( R128_CONTEXT(ctx), t );*/
+      r128DestroyTexObj( rmesa, t);
    }
 
    _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width,
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
+   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 static void r128DDTexParameter( GLcontext *ctx, GLenum target,
