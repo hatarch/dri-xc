@@ -60,6 +60,7 @@
 #include "ffb_tex.h"
 #include "ffb_lock.h"
 #include "ffb_vtxfmt.h"
+#include "ffb_bitmap.h"
 
 static GLboolean
 ffbInitDriver(__DRIscreenPrivate *sPriv)
@@ -264,6 +265,7 @@ ffbCreateContext(Display *dpy, const __GLcontextModes *mesaVis,
 	ffbDDInitStencilFuncs(ctx);
 	ffbDDInitRenderFuncs(ctx);
 	ffbDDInitTexFuncs(ctx);
+	ffbDDInitBitmapFuncs(ctx);
 	ffbInitVB(ctx);
 
 	ffbInitTnlModule(ctx);

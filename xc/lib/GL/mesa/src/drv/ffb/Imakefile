@@ -55,7 +55,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		ffb_vb.c \
 		ffb_xmesa.c \
 		ffb_tex.c \
-		ffb_vtxfmt.c
+		ffb_vtxfmt.c \
+		ffb_bitmap.c
 
       FFBOBJS = ffb_clear.o \
 		ffb_dd.o \
@@ -70,7 +71,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		ffb_vb.o \
 		ffb_xmesa.o \
 		ffb_tex.o \
-		ffb_vtxfmt.o
+		ffb_vtxfmt.o \
+		ffb_bitmap.o
 
      MESASRCS = ../../accum.c \
 		../../alpha.c \
