@@ -30,6 +30,12 @@
 /*
  * prototypes
  */
+static void SavageEnableMode(ScrnInfoPtr pScrn,BOOL bEnable);
+
+static void SavageEnableMode_M7(ScrnInfoPtr pScrn,BOOL bEnable);
+static void SavageEnableMode_Twister(ScrnInfoPtr pScrn,BOOL bEnable);
+static void SavageEnableMode_PM(ScrnInfoPtr pScrn,BOOL bEnable);
+
 static void SavageEnableMMIO(ScrnInfoPtr pScrn);
 static void SavageDisableMMIO(ScrnInfoPtr pScrn);
 
@@ -1634,6 +1640,7 @@ static void SavageLeaveVT(int scrnIndex, int flags)
         psav->LockHeld = 1;
     }
 #endif
+    SavageEnableMode(pScrn, FALSE);
     SavageWriteMode(pScrn, vgaSavePtr, SavageSavePtr, FALSE);
     SavageDisableMMIO(pScrn);
 }
@@ -2185,7 +2192,7 @@ static void SavageWriteMode(ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr,
     VGAOUT8(0x3c5, restore->SR08);
 
     /* now write out cr67 in full, possibly starting STREAMS */
-    VerticalRetraceWait(psav);
+    VerticalRetraceWait();
     VGAOUT8(vgaCRIndex, 0x67);
 #if 0
     VGAOUT8(vgaCRReg, 0x50);
@@ -2206,7 +2213,7 @@ static void SavageWriteMode(ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr,
 
     if( !S3_SAVAGE_MOBILE_SERIES(psav->Chipset) )
     {
-	VerticalRetraceWait(psav);
+	VerticalRetraceWait();
 	OUTREG(FIFO_CONTROL_REG, restore->MMPR0);
 	OUTREG(MIU_CONTROL_REG, restore->MMPR1);
 	OUTREG(STREAMS_TIMEOUT_REG, restore->MMPR2);
@@ -2990,6 +2997,7 @@ static Bool SavageModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     pScrn->vtSema = TRUE;
 
     /* do it! */
+    SavageEnableMode(pScrn, TRUE);
     SavageWriteMode(pScrn, vganew, new, TRUE);
     SavageAdjustFrame(pScrn->scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
@@ -3036,6 +3044,7 @@ static Bool SavageCloseScreen(int scrnIndex, ScreenPtr pScreen)
     }
 
     if (pScrn->vtSema) {
+    	SavageEnableMode(pScrn, FALSE);
 	SavageWriteMode(pScrn, vgaSavePtr, SavageSavePtr, FALSE);
 	vgaHWLock(hwp);
 	SavageUnmapMem(pScrn, 0);
@@ -3098,6 +3107,781 @@ Bool SavageSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 {
     TRACE(("SavageSwitchMode\n"));
     return SavageModeInit(xf86Screens[scrnIndex], mode);
+}
+
+void SavageEnableMode_Twister(ScrnInfoPtr pScrn,BOOL bEnable)
+{
+    SavagePtr psav = SAVPTR(pScrn);
+    unsigned long       ulTmp;
+    unsigned char byte;
+
+    if (!bEnable) {
+        /* reset primary stream stride register */
+        OUTREG(PRI_STREAM_STRIDE,0);
+        OUTREG(PRI_STREAM_FBUF_ADDR0,0);
+        OUTREG(PRI_STREAM_FBUF_ADDR1,0);
+        
+        OUTREG8(CRT_ADDRESS_REG,0X69);
+        byte = INREG8(CRT_DATA_REG) & (~0X80);
+        OUTREG8(CRT_DATA_REG,byte);
+
+        return;
+    }
+    
+    /* Disable BCI */
+    OUTREG(0x48C18, INREG(0x48C18) & 0x3FF0);
+    /* Setup BCI command overflow buffer */
+    OUTREG(0x48C14, (psav->cobOffset >> 11) | (psav->cobIndex << 29));
+    /* Program shadow status update */
+    OUTREG(0x48C10, 0x0e440f04L);
+    OUTREG(0x48C0C, 0);
+    OUTREG(0x48C18, INREG(0x48C18) | 0x0C);
+    
+    /* MM81C0 and 81C4 are used to control primary stream. */
+    OUTREG(PRI_STREAM_FBUF_ADDR0,0x00000000);
+    OUTREG(PRI_STREAM_FBUF_ADDR1,0x00000000);
+    
+    /*
+     *  Program Primary Stream Stride Register.
+     *
+     *  Tell engine if tiling on or off, set primary stream stride, and
+     *  if tiling, set tiling bits/pixel and primary stream tile offset.
+     *  Note that tile offset (bits 16 - 29) must be scanline width in
+     *  bytes/128bytespertile * 256 Qwords/tile.  This is equivalent to
+     *  lDelta * 2.  Remember that if tiling, lDelta is screenwidth in
+     *  bytes padded up to an even number of tilewidths.
+     */
+    if (!psav->bTiled) {
+        OUTREG(PRI_STREAM_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFFE000) |
+                 (psav->lDelta & 0x00001fff));
+    }
+    else if (pScrn->bitsPerPixel == 16) {
+        /* Scanline-length-in-bytes/128-bytes-per-tile * 256 Qwords/tile */
+        OUTREG(PRI_STREAM_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFFE000)
+                 | 0x80000000 | (psav->lDelta & 0x00001fff));
+    }
+    else if (pScrn->bitsPerPixel == 32) {
+        OUTREG(PRI_STREAM_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFFE000)
+                 | 0xC0000000 | (psav->lDelta & 0x00001fff));
+    }
+
+    /*
+     *  CR69, bit 7 = 1
+     *  to use MM streams processor registers to control primary stream.
+     */
+    OUTREG8(CRT_ADDRESS_REG,0X69);
+    byte = INREG8(CRT_DATA_REG) | 0X80;
+    OUTREG8(CRT_DATA_REG,byte);
+
+    OUTREG(0x8128, 0xFFFFFFFFL);
+    OUTREG(0x812C, 0xFFFFFFFFL);
+
+    OUTREG(0x816C,BCI_ENABLE | S3_LITTLE_ENDIAN | S3_BD64);
+
+    if (psav->bTiled) {
+        /* CR50, bit 7,6,0 = 111, Use GBD.*/
+        OUTREG8(CRT_ADDRESS_REG,0X50);
+        byte = INREG8(CRT_DATA_REG) | 0XC1;
+        OUTREG8(CRT_DATA_REG, byte);
+    }
+
+    /*
+     * if MS1NB style linear tiling mode.
+     * bit MM850C[15] = 0 select NB linear tile mode.
+     * bit MM850C[15] = 1 select MS-1 128-bit non-linear tile mode.
+     */
+    ulTmp = INREG(0X850C) | 0x8000; /* use MS-s style tile mode*/
+    OUTREG(0X850C,ulTmp);
+
+    /*
+     * Set up Tiled Surface Registers
+     *  Bit 25:20 - Surface width in tiles.
+     *  Bit 29 - Y Range Flag.
+     *  Bit 31:30 = 00, 4 bpp.
+     *            = 01, 8 bpp.
+     *            = 10, 16 bpp.
+     *            = 11, 32 bpp.
+     */
+    /*
+     * Global Bitmap Descriptor Register MM816C
+     *   bit 24~25: tile format
+     *          00: linear 
+     *          01: destination tiling format
+     *          10: texture tiling format
+     *          11: reserved
+     *   bit 29: block write disble/enable
+     *          0: disable
+     *          1: enable
+     */
+    if (!psav->bTiled) {
+        /*
+         *  Do not enable block_write even for non-tiling modes, because
+         *  the driver cannot determine if the memory type is the certain
+         *  type of SGRAM for which block_write can be used.
+         */
+        psav->GlobalBD.bd1.HighPart.ResBWTile = 0;/* linear */
+    }
+    else if (pScrn->bitsPerPixel == 16) {
+        psav->GlobalBD.bd1.HighPart.ResBWTile = 1;/* destination tiling format */
+        
+        ulTmp = (((pScrn->virtualX + 0x3F) & 0x0000FFC0) >> 6) << 20;
+        OUTREG(TILED_SURFACE_REGISTER_0,ulTmp | TILED_SURF_BPP16);
+    }
+    else if (pScrn->bitsPerPixel == 32) {
+        psav->GlobalBD.bd1.HighPart.ResBWTile = 1;/* destination tiling format */
+        
+        ulTmp = ( ((pScrn->virtualX + 0x1F) & 0x0000FFE0) >> 5) << 20;
+        OUTREG(TILED_SURFACE_REGISTER_0,ulTmp|TILED_SURF_BPP32);
+    }
+    
+    psav->GlobalBD.bd1.HighPart.ResBWTile |= 0;/* disable block write */
+    /* HW uses width */
+    psav->GlobalBD.bd1.HighPart.Stride = (unsigned short) psav->lDelta / (pScrn->bitsPerPixel >> 3);
+    psav->GlobalBD.bd1.HighPart.Bpp = (unsigned char) (pScrn->bitsPerPixel);
+    psav->GlobalBD.bd1.Offset = 0;
+    
+
+    /*
+     * CR88, bit 4 - Block write enabled/disabled.
+     *
+     *      Note: Block write must be disabled when writing to tiled
+     *            memory.  Even when writing to non-tiled memory, block
+     *            write should only be enabled for certain types of SGRAM.
+     */
+    OUTREG8(CRT_ADDRESS_REG,0X88);
+    byte = INREG8(CRT_DATA_REG) | DISABLE_BLOCK_WRITE_2D;
+    OUTREG8(CRT_DATA_REG,byte);
+
+    /*
+     * CR31, bit 0 = 0, Disable address offset bits(CR6A_6-0).
+     *       bit 0 = 1, Enable 8 Mbytes of display memory thru 64K window
+     *                  at A000:0.
+     */
+    OUTREG8(CRT_ADDRESS_REG,0X31);
+    byte = INREG8(CRT_DATA_REG) & (~(ENABLE_CPUA_BASE_A0000));
+    OUTREG8(CRT_DATA_REG,byte);
+
+    /* turn on screen */
+    OUTREG8(SEQ_ADDRESS_REG,0x01);
+    byte = INREG8(SEQ_DATA_REG) & ~0X20;
+    OUTREG8(SEQ_DATA_REG,byte);
+    
+    /* program the GBD */
+    OUTREG(S3_GLB_BD_LOW,psav->GlobalBD.bd2.LoPart);
+    OUTREG(S3_GLB_BD_HIGH,psav->GlobalBD.bd2.HiPart | BCI_ENABLE | S3_LITTLE_ENDIAN | S3_BD64);
+}
+
+
+void SavageEnableMode_M7(ScrnInfoPtr pScrn,BOOL bEnable)
+{
+    SavagePtr psav = SAVPTR(pScrn);
+    unsigned long ulTmp;
+    unsigned char byte;
+
+    if (!bEnable) {
+        /* non dual-head mode code path */
+        /* IGA 1 */
+        OUTREG(PRI_STREAM_STRIDE,0);
+        OUTREG(PRI_STREAM2_STRIDE, 0);
+        
+        OUTREG(PRI_STREAM_FBUF_ADDR0,0x00000000);
+        OUTREG(PRI_STREAM_FBUF_ADDR1,0x00000000);
+        OUTREG(PRI_STREAM2_FBUF_ADDR0,0x00000000);
+        OUTREG(PRI_STREAM2_FBUF_ADDR1,0x00000000);
+
+        /* MM81C0 and 81C4 are used to control primary stream. */
+        OUTREG8(CRT_ADDRESS_REG,0x67); 
+        byte =  INREG8(CRT_DATA_REG) & ~0x08;
+        OUTREG8(CRT_DATA_REG,byte);
+
+        /* IGA 2 */
+        OUTREG16(SEQ_ADDRESS_REG,SELECT_IGA2_READS_WRITES);
+        
+        OUTREG8(CRT_ADDRESS_REG,0x67); 
+        byte =  INREG8(CRT_DATA_REG) & ~0x08;
+        OUTREG8(CRT_DATA_REG,byte);
+        
+        OUTREG16(SEQ_ADDRESS_REG,SELECT_IGA1);
+
+        return;
+    }
+    
+
+    /* following is the enable case */
+    
+    /* disable BCI and program the COB,and then enable BCI */
+    ulTmp= INREG(S3_OVERFLOW_BUFFER_PTR); /* 0x48c18 */
+    OUTREG(S3_OVERFLOW_BUFFER_PTR, ulTmp & (~(ENABLE_BCI)));
+
+    /* 0x48c14
+     * Bits 0-11  = Bits 22-11 of the Command Buffer Offset.
+     * Bits 12-28 = Total number of entries in the command buffer(Read only).
+     * Bits 29-31 = COB size, 111 = 32K entries or 128K bytes
+     *              (each entry is 4 bytes).
+     */
+    OUTREG(S3_OVERFLOW_BUFFER,  
+             psav->cobOffset >> 11 | 0xE0000000);
+
+    ulTmp = INREG(S3_OVERFLOW_BUFFER_PTR) & (~(ENABLE_BCI | ENABLE_COMMAND_OVERFLOW_BUF));
+    
+    /* Enable BCI, Enable  Command buffer. */
+    OUTREG(S3_OVERFLOW_BUFFER_PTR,
+             (ulTmp | (ENABLE_BCI | ENABLE_COMMAND_OVERFLOW_BUF)));
+
+    /* SR01:turn off screen */
+    OUTREG8 (SEQ_ADDRESS_REG,0x01);
+    byte = INREG8(SEQ_DATA_REG) | 0x20;
+    OUTREG8(SEQ_DATA_REG,byte);
+
+    /*
+     * CR67_3:
+     *  = 1  stream processor MMIO address and stride register
+     *       are used to control the primary stream
+     *  = 0  standard VGA address and stride registers
+     *       are used t control the primary streams
+     */
+    OUTREG8(CRT_ADDRESS_REG,0x67); 
+    byte =  INREG8(CRT_DATA_REG) | 0x08;
+    OUTREG8(CRT_DATA_REG,byte);
+    
+    /* IGA 2 */
+    OUTREG16(SEQ_ADDRESS_REG,SELECT_IGA2_READS_WRITES);
+
+    OUTREG8(CRT_ADDRESS_REG,0x67); 
+    byte =  INREG8(CRT_DATA_REG) | 0x08;
+    OUTREG8(CRT_DATA_REG,byte);
+             
+    OUTREG16(SEQ_ADDRESS_REG,SELECT_IGA1);
+
+    /* Set primary stream to bank 0 */
+    OUTREG8(CRT_ADDRESS_REG, MEMORY_CTRL0_REG);/* CRCA */
+    byte =  INREG8(CRT_DATA_REG) & ~(MEM_PS1 + MEM_PS2) ;
+    OUTREG8(CRT_DATA_REG,byte);
+    /*
+     * if we have 8MB of frame buffer here then we must really be a 16MB
+     * card and that means that the second device is always in the upper
+     * bank of memory (MHS)
+     */
+    if (psav->videoRambytes >= 0x800000) {
+        /* 16MB Video Memory cursor is at the end in Bank 1 */
+        byte |= 0x3;
+        OUTREG16(CRT_ADDRESS_REG, (byte << 8) | MEMORY_CTRL0_REG);
+    }
+
+    /* MM81C0 and 81C4 are used to control primary stream. */
+    OUTREG(PRI_STREAM_FBUF_ADDR0,0x00000000);
+    OUTREG(PRI_STREAM_FBUF_ADDR1,0x00000000);
+    OUTREG(PRI_STREAM2_FBUF_ADDR0,0x00000000);
+    OUTREG(PRI_STREAM2_FBUF_ADDR1,0x00000000);
+
+    /*
+     *  Program Primary Stream Stride Register.
+     *
+     *  Tell engine if tiling on or off, set primary stream stride, and
+     *  if tiling, set tiling bits/pixel and primary stream tile offset.
+     *  Note that tile offset (bits 16 - 29) must be scanline width in
+     *  bytes/128bytespertile * 256 Qwords/tile.  This is equivalent to
+     *  lDelta * 2.  Remember that if tiling, lDelta is screenwidth in
+     *  bytes padded up to an even number of tilewidths.
+     */
+    if (!psav->bTiled) {
+        OUTREG(PRI_STREAM_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000) |
+                 (psav->lDelta & 0x00003fff));
+        OUTREG(PRI_STREAM2_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000) |
+                 (psav->lDelta & 0x00003fff));
+    } else if (pScrn->bitsPerPixel == 16) {
+        /* Scanline-length-in-bytes/128-bytes-per-tile * 256 Qwords/tile */
+        OUTREG(PRI_STREAM_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000)
+                 | 0x80000000 | (psav->lDelta & 0x00003fff));
+        OUTREG(PRI_STREAM2_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000)
+                 | 0x80000000 | (psav->lDelta & 0x00003fff));
+        
+    } else if (pScrn->bitsPerPixel == 32) {
+        OUTREG(PRI_STREAM_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000)
+                 | 0xC0000000 | (psav->lDelta & 0x00003fff));
+        OUTREG(PRI_STREAM2_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000)
+                 | 0xC0000000 | (psav->lDelta & 0x00003fff));
+    }
+
+    OUTREG(0x8128, 0xFFFFFFFFL);
+    OUTREG(0x812C, 0xFFFFFFFFL);
+
+    OUTREG(0x816C, BCI_ENABLE | S3_LITTLE_ENDIAN | S3_BD64);
+    
+    if (psav->bTiled) {
+        /* CR50, bit 7,6,0 = 111, Use GBD.*/
+        OUTREG8(CRT_ADDRESS_REG,0X50);
+        byte = INREG8(CRT_DATA_REG) | 0XC1;
+        OUTREG8(CRT_DATA_REG, byte);
+    }
+
+    /*
+     * CR78, bit 3  - Block write enabled(1)/disabled(0).
+     *       bit 2  - Block write cycle time(0:2 cycles,1: 1 cycle)
+     *      Note: Block write must be disabled when writing to tiled
+     *            memory.  Even when writing to non-tiled memory, block
+     *            write should only be enabled for certain types of SGRAM.
+     */
+    OUTREG8(CRT_ADDRESS_REG,0X78);
+    /*byte = INREG8(CRT_DATA_REG) & ~0x0C;*/
+    byte = INREG8(CRT_DATA_REG) | 0xfb;
+    OUTREG8(CRT_DATA_REG,byte);
+    
+    /*
+     * Tiled Surface 0 Registers MM48C40:
+     *  bit 0~23: tile surface 0 frame buffer offset
+     *  bit 24~29:tile surface 0 width
+     *  bit 30~31:tile surface 0 bits/pixel
+     *            00: reserved
+     *            01, 8 bits
+     *            10, 16 Bits.
+     *            11, 32 Bits.
+     */
+    /*
+     * Global Bitmap Descriptor Register MM816C
+     *   bit 24~25: tile format
+     *          00: linear
+     *          01: reserved
+     *          10: 16 bit
+     *          11: 32 bit
+     *   bit 29: block write disble/enable
+     *          0: enable
+     *          1: disable
+     */
+    if (!psav->bTiled) {
+        /*
+         *  Do not enable block_write even for non-tiling modes, because
+         *  the driver cannot determine if the memory type is the certain
+         *  type of SGRAM for which block_write can be used.
+         */
+        psav->GlobalBD.bd1.HighPart.ResBWTile = 0;/* linear */
+
+    }
+    else if (pScrn->bitsPerPixel == 16) {
+        psav->GlobalBD.bd1.HighPart.ResBWTile = 2;/* 16 bit */
+        
+        ulTmp =  ((psav->lDelta / 2) >> 6) << 24;
+        OUTREG(TILED_SURFACE_REGISTER_0,ulTmp | TILED_SURF_BPP16);
+    }
+    else if (pScrn->bitsPerPixel == 32) {
+        psav->GlobalBD.bd1.HighPart.ResBWTile = 3;/* 32 bit */
+        
+        ulTmp =  ((psav->lDelta / 4) >> 5) << 24;        
+        OUTREG(TILED_SURFACE_REGISTER_0,ulTmp | TILED_SURF_BPP32);
+    }
+    
+    psav->GlobalBD.bd1.HighPart.ResBWTile |= 0x10;/* disable block write */
+    /* HW uses width */
+    psav->GlobalBD.bd1.HighPart.Stride = (unsigned short)(psav->lDelta / (pScrn->bitsPerPixel >> 3));
+    psav->GlobalBD.bd1.HighPart.Bpp = (unsigned char) (pScrn->bitsPerPixel);
+    psav->GlobalBD.bd1.Offset = 0;    
+
+
+    /*
+     * CR31, bit 0 = 0, Disable address offset bits(CR6A_6-0).
+     *       bit 0 = 1, Enable 8 Mbytes of display memory thru 64K window
+     *                  at A000:0.
+     */
+    OUTREG8(CRT_ADDRESS_REG,MEMORY_CONFIG_REG);
+    byte = INREG8(CRT_DATA_REG) & (~(ENABLE_CPUA_BASE_A0000));
+    OUTREG8(CRT_DATA_REG,byte);
+
+    /* program the GBD */
+    OUTREG(S3_GLB_BD_LOW,psav->GlobalBD.bd2.LoPart );
+    /* 8: bci enable */
+    OUTREG(S3_GLB_BD_HIGH,(psav->GlobalBD.bd2.HiPart
+                             | 8 | S3_LITTLE_ENDIAN | S3_BD64));
+    
+    OUTREG(S3_PRI_BD_LOW,psav->GlobalBD.bd2.LoPart);
+    OUTREG(S3_PRI_BD_HIGH,psav->GlobalBD.bd2.HiPart);
+    OUTREG(S3_SEC_BD_LOW,psav->GlobalBD.bd2.LoPart);
+    OUTREG(S3_SEC_BD_HIGH,psav->GlobalBD.bd2.HiPart);
+    
+    /* turn on screen */
+    OUTREG8(SEQ_ADDRESS_REG,0x01);
+    byte = INREG8(SEQ_DATA_REG) & ~0X20;
+    OUTREG8(SEQ_DATA_REG,byte);
+}
+                        
+void SavageEnableMode_PM(ScrnInfoPtr pScrn,BOOL bEnable)
+{
+    SavagePtr psav = SAVPTR(pScrn);
+    unsigned long ulTmp;
+    unsigned char byte;
+
+    if (!bEnable) {
+        /* non dual-head mode code path */
+        /* IGA 1 */
+        OUTREG(PRI_STREAM_STRIDE,0);
+        OUTREG(PRI_STREAM2_STRIDE, 0);
+        
+        OUTREG(PRI_STREAM_FBUF_ADDR0,0x00000000);
+        OUTREG(PRI_STREAM_FBUF_ADDR1,0x00000000);
+        OUTREG(PRI_STREAM2_FBUF_ADDR0,0x00000000);
+        OUTREG(PRI_STREAM2_FBUF_ADDR1,0x00000000);
+
+        /* MM81C0 and 81C4 are used to control primary stream. */
+        OUTREG8(CRT_ADDRESS_REG,0x67); 
+        byte =  INREG8(CRT_DATA_REG) & ~0x08;
+        OUTREG8(CRT_DATA_REG,byte);
+
+        /* IGA 2 */
+        OUTREG16(SEQ_ADDRESS_REG,SELECT_IGA2_READS_WRITES);
+        
+        OUTREG8(CRT_ADDRESS_REG,0x67); 
+        byte =  INREG8(CRT_DATA_REG) & ~0x08;
+        OUTREG8(CRT_DATA_REG,byte);
+        
+        OUTREG16(SEQ_ADDRESS_REG,SELECT_IGA1);
+
+        return;
+    }
+    
+
+    /* following is the enable case */
+    
+    /* disable BCI and program the COB,and then enable BCI */
+    ulTmp= INREG(S3_OVERFLOW_BUFFER_PTR); /* 0x48c18 */
+    OUTREG(S3_OVERFLOW_BUFFER_PTR, ulTmp & (~(ENABLE_BCI)));    
+    
+    /*
+     * Bits 14-0  = Bits 25-11 of the Command Buffer Offset.
+     * Bits 28-15 = Total number of entries in the command buffer(Read only).
+     * Bits 31-29 = COB size, number of entries (each entry is 4 bytes).
+     *              000 = 8K   entries
+     *              001 = 16K  entries
+     *              010 = 32K  entries
+     *              011 = 64K  entries
+     *              100 = 128K entries
+     *              101 = 256K entries
+     *              110 = 512K entries
+     *              111 = 1M   entries
+     */
+    OUTREG(S3_OVERFLOW_BUFFER,  
+             (psav->cobOffset >> 11) | 0x40000000);/* 128K,32K entries */
+
+    ulTmp = INREG(S3_OVERFLOW_BUFFER_PTR) & (ENABLE_BCI | ENABLE_COMMAND_OVERFLOW_BUF);
+
+    /* Enable BCI, Enable  Command buffer. */
+    OUTREG(S3_OVERFLOW_BUFFER_PTR,
+             (ulTmp | (ENABLE_BCI | ENABLE_COMMAND_OVERFLOW_BUF)));
+             
+    /* SR01:turn off screen */
+    OUTREG8 (SEQ_ADDRESS_REG,0x01);
+    byte = INREG8(SEQ_DATA_REG) | 0x20;
+    OUTREG8(SEQ_DATA_REG,byte);
+
+    /*
+     * CR67_3:
+     *  = 1  stream processor MMIO address and stride register
+     *       are used to control the primary stream
+     *  = 0  standard VGA address and stride registers
+     *       are used t control the primary streams
+     */
+    OUTREG8(CRT_ADDRESS_REG,0x67); 
+    byte =  INREG8(CRT_DATA_REG) | 0x08;
+    OUTREG8(CRT_DATA_REG,byte);
+    
+    /* IGA 2 */
+    OUTREG16(SEQ_ADDRESS_REG,SELECT_IGA2_READS_WRITES);
+
+    OUTREG8(CRT_ADDRESS_REG,0x67); 
+    byte =  INREG8(CRT_DATA_REG) | 0x08;
+    OUTREG8(CRT_DATA_REG,byte);
+    
+    OUTREG16(SEQ_ADDRESS_REG,SELECT_IGA1);
+
+    /*
+     * load ps1 active registers as determined by MM81C0/81C4
+     * load ps2 active registers as determined by MM81B0/81B4
+     */
+    OUTREG8(CRT_ADDRESS_REG,0x65); 
+    byte =  INREG8(CRT_DATA_REG) | 0x03;
+    OUTREG8(CRT_DATA_REG,byte);
+    
+    /*
+     *  Program Primary Stream Stride Register.
+     *
+     *  Tell engine if tiling on or off, set primary stream stride, and
+     *  if tiling, set tiling bits/pixel and primary stream tile offset.
+     *  Note that tile offset (bits 16 - 29) must be scanline width in
+     *  bytes/128bytespertile * 256 Qwords/tile.  This is equivalent to
+     *  lDelta * 2.  Remember that if tiling, lDelta is screenwidth in
+     *  bytes padded up to an even number of tilewidths.
+     */
+    if (!psav->bTiled) {
+        OUTREG(PRI_STREAM_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000) |
+                 (psav->lDelta & 0x00001fff));
+        OUTREG(PRI_STREAM2_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000) |
+                 (psav->lDelta & 0x00001fff));
+    } else if (pScrn->bitsPerPixel == 16) {
+        /* Scanline-length-in-bytes/128-bytes-per-tile * 256 Qwords/tile */
+        OUTREG(PRI_STREAM_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000)
+                 | 0x80000000 | (psav->lDelta & 0x00001fff));
+        OUTREG(PRI_STREAM2_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000)
+                 | 0x80000000 | (psav->lDelta & 0x00001fff));
+        
+    } else if (pScrn->bitsPerPixel == 32) {
+        OUTREG(PRI_STREAM_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000)
+                 | 0xC0000000 | (psav->lDelta & 0x00001fff));
+        OUTREG(PRI_STREAM2_STRIDE,
+                 (((psav->lDelta * 2) << 16) & 0x3FFF0000)
+                 | 0xC0000000 | (psav->lDelta & 0x00001fff));
+    }
+    
+    /* MM81C0 and 81C4 are used to control primary stream. */
+    OUTREG(PRI_STREAM_FBUF_ADDR0,0x80000000);
+    OUTREG(PRI_STREAM_FBUF_ADDR1,0x00000000);
+    OUTREG(PRI_STREAM2_FBUF_ADDR0,0x80000000);
+    OUTREG(PRI_STREAM2_FBUF_ADDR1,0x00000000);
+    
+    OUTREG(0x8128, 0xFFFFFFFFL);
+    OUTREG(0x812C, 0xFFFFFFFFL);
+    
+    /* bit 28:block write disalbe */
+    OUTREG(S3_GLB_BD_HIGH,BCI_ENABLE | S3_BD64 | 0x10000000);
+    
+    if (psav->bTiled) {
+        /* CR50, bit 7,6,0 = 111, Use GBD.*/
+        OUTREG8(CRT_ADDRESS_REG,0X50);
+        byte = INREG8(CRT_DATA_REG) | 0XC1;
+        OUTREG8(CRT_DATA_REG, byte);
+    }
+
+    if (!psav->bTiled) {
+        /*
+         *  Do not enable block_write even for non-tiling modes, because
+         *  the driver cannot determine if the memory type is the certain
+         *  type of SGRAM for which block_write can be used.
+         */
+        psav->GlobalBD.bd1.HighPart.ResBWTile = 0;/* linear */
+        
+    }
+    else if (pScrn->bitsPerPixel == 16) {
+        psav->GlobalBD.bd1.HighPart.ResBWTile = 1;/* tile format destination */
+        
+        ulTmp =  (((pScrn->virtualX + 0x3f) & 0x0000ffc0) >> 6) << 20;
+        OUTREG(TILED_SURFACE_REGISTER_0,ulTmp | TILED_SURF_BPP16);
+    }
+    else if (pScrn->bitsPerPixel == 32) {
+        psav->GlobalBD.bd1.HighPart.ResBWTile = 1;/* tile format destination */
+        
+        ulTmp =  (((pScrn->virtualX + 0x1f) & 0x0000ffe0) >> 5) << 20;        
+        OUTREG(TILED_SURFACE_REGISTER_0,ulTmp | TILED_SURF_BPP32);
+    }
+    
+    psav->GlobalBD.bd1.HighPart.ResBWTile |= 0x10;/* disable block write */
+    /* HW uses width */
+    psav->GlobalBD.bd1.HighPart.Stride = (unsigned short)(psav->lDelta / (pScrn->bitsPerPixel >> 3));
+    psav->GlobalBD.bd1.HighPart.Bpp = (unsigned char) (pScrn->bitsPerPixel);
+    psav->GlobalBD.bd1.Offset = 0;    
+
+    /*
+     * CR31, bit 0 = 0, Disable address offset bits(CR6A_6-0).
+     *       bit 0 = 1, Enable 8 Mbytes of display memory thru 64K window
+     *                  at A000:0.
+     */
+    OUTREG8(CRT_ADDRESS_REG,MEMORY_CONFIG_REG);
+    byte = INREG8(CRT_DATA_REG) & (~(ENABLE_CPUA_BASE_A0000));
+    OUTREG8(CRT_DATA_REG,byte);
+    
+    /* program the GBD */
+    OUTREG(S3_GLB_BD_LOW,psav->GlobalBD.bd2.LoPart );
+    OUTREG(S3_GLB_BD_HIGH,(psav->GlobalBD.bd2.HiPart
+                             | S3_LITTLE_ENDIAN | 0x10000000 | S3_BD64));
+    
+    /* turn on screen */
+    OUTREG8(SEQ_ADDRESS_REG,0x01);
+    byte = INREG8(SEQ_DATA_REG) & ~0X20;
+    OUTREG8(SEQ_DATA_REG,byte);
+}
+
+/*
+ *  returns the aperture pitch for tiled mode.
+ *  if MM850C_15 = 0 (use NB linear tile mode) the pitch is screen stride aligned to 128bytes
+ *  if MM850C_15 = 1 (use MS-1 128bit non-linear tile mode),we should do it as follows
+ *  we now only support the later, and don't use Y range flag,see tile surface register
+*/
+static int GetTileAperturePitch(ulong dwWidth, ulong dwBpp)
+{
+    switch (dwBpp) {
+        case 4:
+        case 8:
+            return(0x2000);
+            break;
+        case 16:
+            return(0x1000);
+            break;
+        case 32:
+            return(0x2000);
+            break;
+        default:
+            return(0x2000);
+    }
+}
+
+void SavageEnableMode(ScrnInfoPtr pScrn,BOOL bEnable)
+{
+    SavagePtr psav = SAVPTR(pScrn);
+    
+    UnProtectCRTC();
+    UnLockExtRegs();
+    VerticalRetraceWait();
+
+    if (!bEnable) {
+        switch (psav->Chipset) {
+            case S3_SAVAGE3D:
+            case S3_SAVAGE_MX:
+                SavageEnableMode_M7(pScrn,FALSE);
+                break;
+            case S3_SAVAGE4:
+            case S3_PROSAVAGE:            
+                SavageEnableMode_Twister(pScrn,FALSE);
+                break;
+            case S3_SUPERSAVAGE:
+                SavageEnableMode_PM(pScrn,FALSE);
+                break;
+            case S3_SAVAGE2000:
+                break;
+            default:
+                break;
+        }
+
+        return;
+    }
+    
+    psav->lDelta = pScrn->virtualX * (pScrn->bitsPerPixel >> 3);
+
+    /*
+     * we can use Option "DisableTile" "TURE" to disable tile mode
+     * if don't disable tile,we only support tile mode under 16/32bpp
+     */
+    if ((!psav->bDisableTile) && (psav->UseBIOS)
+        && ((pScrn->bitsPerPixel == 16) || (pScrn->bitsPerPixel == 32))) {
+        /* tileing in 16/32 BPP */
+        psav->bTiled = TRUE;        
+        psav->lDelta = ((psav->lDelta + 127) >> 7) << 7;
+            
+        if (psav->Chipset == S3_SAVAGE_MX)
+            psav->ulAperturePitch = 0x2000;                            
+        else            
+            psav->ulAperturePitch = GetTileAperturePitch(pScrn->virtualX,pScrn->bitsPerPixel);
+            
+        /* Use the aperture for linear screen */
+        psav->FBStart = psav->ApertureMap;
+    } else {
+        psav->bTiled = FALSE;
+        /* 32: Alignment for nontiled mode */
+        psav->lDelta = ((psav->lDelta + 31) >> 5) << 5;
+        psav->ulAperturePitch = psav->lDelta;            
+    }
+        
+    psav->Bpp = pScrn->bitsPerPixel >> 3;
+    psav->cxMemory = psav->lDelta / (psav->Bpp);
+    psav->cyMemory = psav->endfb / psav->lDelta - 1;
+    /* ??????????? */
+    if (psav->cyMemory > 2048)
+        psav->cyMemory = 2048;
+        
+    /*
+     * If tiling, adjust down psav->cyMemory to the last multiple
+     * of a tileheight, so that we don't try to use partial tiles.
+     */
+    if (psav->bTiled)  {
+        psav->cyMemory -= (psav->cyMemory % 16);
+    }
+    
+    /*
+     *  Initialization per GX-3.
+     * 
+     *  1. MM48C18 - Disable BCI.
+     *  2. MM48C0C - Enable updating shadow status
+     *              and initialize shadow memory address.
+     *  2b. MM48C18 - bit 1 = 1, Enable Command Buffer status updates
+     *              (S3_OVERFLOW_BUFFER_PTR)
+     *  3. MM48C10 - Initialize command buffer threshold
+     *              (S3_BUFFER_THRESHOLD)
+     *  4. MM48C14 - Setup command buffer offset and size
+     *              (S3_OVERFLOW_BUFFER)
+     *  5. MM816C  - Enable BCI.
+     *  6. MM48C40 - Setup tiled surface 0 register.
+     *  7. CR31 - bit 0 = 0, Disable address offset bits(CR6A_6-0).
+     *  8. CR50 - bit 7,6,0 = 111, Use Global Bitmap Descriptor.
+     *  9. CR88 - bit 4 = 0, Block write on (linear mode) IFF we know we
+     *                       have the right kind of SGRAM memory,
+     *                       bit 4 = 1, Block write off (always off if tiling)
+     *  10.CR69 - Bit 7 = 1, MM81C0 and 81C4 are used to control
+     *                       primary stream.
+     *  11.MM8128, MM812c - Setup read/write mask registers
+     *  12.MM816C, MM8168 - Set up Global Bitmap Descriptor 1 and 2.
+     */
+    switch (psav->Chipset) {
+        case S3_SAVAGE3D:
+        case S3_SAVAGE_MX:
+            SavageEnableMode_M7(pScrn,TRUE);            
+            break;
+        case S3_SAVAGE4:
+        case S3_PROSAVAGE:            
+            SavageEnableMode_Twister(pScrn,TRUE);
+            break;
+        case S3_SUPERSAVAGE:
+            SavageEnableMode_PM(pScrn,TRUE);
+            break;
+        case S3_SAVAGE2000:
+            /* Disable BCI */
+            OUTREG(0x48C18, 0);
+            /* Setup BCI command overflow buffer */
+            OUTREG(0x48C18, (psav->cobOffset >> 7) | (psav->cobIndex));
+            if (psav->ShadowStatus) {
+                /* Set shadow update threshholds. */
+                OUTREG(0x48C10, 0x6090);
+                OUTREG(0x48C14, 0x70A8);
+                /* Enable shadow status update */
+                OUTREG(0x48A30, psav->ShadowPhysical);
+                /* Enable BCI, command overflow buffer and shadow status. */
+                OUTREG(0x48C18, INREG(0x48C18) | 0x00380000);
+            }
+            else {
+                /* Disable shadow status update */
+                OUTREG(0x48A30, 0);
+                /* Enable BCI and command overflow buffer */
+                OUTREG(0x48C18, INREG(0x48C18) | 0x00280000);
+            }
+            break;
+    }
+        
+#if 0
+    /*  Program the Tv scratch buffer area */
+    if (psav->DisplayOutSupport & UT_DEVICE_TV) {
+        UnLockExtRegs();
+        OUTREG16(SEQ_ADDRESS_REG,
+                 (psav->TvInfo.TvEndScratchBuf & 0xFF) << 8 | TV_BUF_ENDADDR_0_REG);
+        OUTREG16(SEQ_ADDRESS_REG,
+                 (psav->TvInfo.TvEndScratchBuf & 0xFF00) | TV_BUF_ENDADDR_1_REG);
+        OUTREG16(SEQ_ADDRESS_REG,
+                 (psav->TvInfo.TvEndScratchBuf & 0x7F0000) >> 8 | TV_BUF_ENDADDR_2_REG);
+        OUTREG16(SEQ_ADDRESS_REG,
+                 (psav->TvInfo.TvStartScratchBuf & 0xFF) << 8 | TV_BUF_BASEADDR_0_REG);
+        OUTREG16(SEQ_ADDRESS_REG,
+                 (psav->TvInfo.TvStartScratchBuf & 0xFF00) | TV_BUF_BASEADDR_1_REG);
+        OUTREG16(SEQ_ADDRESS_REG,
+                 (psav->TvInfo.TvStartScratchBuf & 0x7F0000) >> 8 | TV_BUF_BASEADDR_2_REG);
+    }
+#endif    
 }
 
 
@@ -3182,11 +3966,11 @@ void SavageLoadPaletteSavage4(ScrnInfoPtr pScrn, int numColors, int *indicies,
     vgaIOBase = hwp->IOBase;
     vgaCRIndex = vgaIOBase + 4;
     vgaCRReg = vgaIOBase + 5;
-    VerticalRetraceWait(psav);
+    VerticalRetraceWait();
 
     for (i=0; i<numColors; i++) {
           if (!(inStatus1()) & 0x08)
-  	    VerticalRetraceWait(psav); 
+  	    VerticalRetraceWait(); 
 	index = indicies[i];
 	VGAOUT8(0x3c8, index);
 	VGAOUT8(0x3c9, colors[index].red);
@@ -3425,7 +4209,7 @@ SavageDDC1Read(ScrnInfoPtr pScrn)
     register unsigned char tmp;
     SavagePtr psav = SAVPTR(pScrn);
 
-    VerticalRetraceWait(psav);
+    VerticalRetraceWait();
 
     InI2CREG(psav,tmp);
     while (hwp->readST01(hwp)&0x8) {};

@@ -51,6 +51,8 @@
 #define OUTREG(addr,val) MMIO_OUT32(psav->MapBase, addr, val)
 #define INREG16(addr) MMIO_IN16(psav->MapBase, addr)
 #define OUTREG16(addr,val) MMIO_OUT16(psav->MapBase, addr, val)
+#define INREG8(addr) MMIO_IN8(psav->MapBase, addr)
+#define OUTREG8(addr,val) MMIO_OUT8(psav->MapBase, addr, val)
 
 #define SAVAGE_CRT_ON	1
 #define SAVAGE_LCD_ON	2
@@ -161,6 +163,7 @@ typedef struct _Savage {
     int			videoRambytes;
     int			videoRamKbytes;
     int			MemOffScreen;
+    int			endfb;
     CARD32		CursorKByte;
 
     /* These are physical addresses. */
