@@ -47,7 +47,7 @@
 #include "X86/common_x86_asm.h"
 #endif
 
-#define TDFX_DATE	"20010301"
+#define TDFX_DATE	"20010305"
 
 
 /* These are used in calls to FX_grColorMaskv() */

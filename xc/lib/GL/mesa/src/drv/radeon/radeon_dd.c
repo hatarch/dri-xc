@@ -46,7 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20010105"
+#define RADEON_DATE	"20010305"
 
 
 /* Return the width and height of the current color buffer.
@@ -98,6 +98,11 @@ static const GLubyte *radeonDDGetString( GLcontext *ctx, GLenum name )
 #ifdef USE_X86_ASM
       if ( gl_x86_cpu_features ) {
 	 strncat( buffer, " x86", 4 );
+      }
+#endif
+#ifdef USE_MMX_ASM
+      if ( cpu_has_mmx ) {
+	 strncat( buffer, "/MMX", 4 );
       }
 #endif
 #ifdef USE_3DNOW_ASM
