@@ -1463,7 +1463,7 @@ _mesa_GetConvolutionParameteriv(GLenum target, GLenum pname, GLint *params)
          params[3] = FLOAT_TO_INT(ctx->Pixel.ConvolutionBorderColor[c][3]);
          break;
       case GL_CONVOLUTION_BORDER_MODE:
-         *params = (GLint) ctx->Pixel.ConvolutionBorderMode;
+         *params = (GLint) ctx->Pixel.ConvolutionBorderMode[c];
          break;
       case GL_CONVOLUTION_FILTER_SCALE:
          params[0] = (GLint) ctx->Pixel.ConvolutionFilterScale[c][0];
