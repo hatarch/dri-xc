@@ -875,7 +875,7 @@ static void driDestroyScreen(Display *dpy, int scrn, void *screenPrivate)
 	if (psp->DriverAPI.DestroyScreen)
 	    (*psp->DriverAPI.DestroyScreen)(psp);
 
-	(void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
+	(void)drmUnmap((drmAddress)psp->pSAREA, psp->SAREASize);
 	(void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
 	Xfree(psp->pDevPriv);
 	(void)drmClose(psp->fd);
@@ -904,6 +904,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     int directCapable;
     __DRIscreenPrivate *psp;
     drmHandle hFB, hSAREA;
+    drmSize sSAREA;
     char *BusID, *driverName;
     drmMagic magic;
 
@@ -923,7 +924,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     psp->display = dpy;
     psp->myNum = scrn;
 
-    if (!XF86DRIOpenConnection(dpy, scrn, &hSAREA, &BusID)) {
+    if (!XF86DRIOpenConnection(dpy, scrn, &hSAREA, &sSAREA, &BusID)) {
 	Xfree(psp);
 	return NULL;
     }
@@ -1031,7 +1032,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
      * Map the SAREA region.  Further mmap regions may be setup in
      * each DRI driver's "createScreen" function.
      */
-    if (drmMap(psp->fd, hSAREA, SAREA_MAX, (drmAddressPtr)&psp->pSAREA)) {
+    if (drmMap(psp->fd, hSAREA, sSAREA, (drmAddressPtr)&psp->pSAREA)) {
 	(void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
 	Xfree(psp->pDevPriv);
 	(void)drmClose(psp->fd);
@@ -1039,11 +1040,12 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 	(void)XF86DRICloseConnection(dpy, scrn);
 	return NULL;
     }
+    psp->SAREASize = sSAREA;
 
     /* Initialize the screen specific GLX driver */
     if (psp->DriverAPI.InitDriver) {
 	if (!(*psp->DriverAPI.InitDriver)(psp)) {
-	    (void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
+	    (void)drmUnmap((drmAddress)psp->pSAREA, sSAREA);
 	    (void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
 	    Xfree(psp->pDevPriv);
 	    (void)drmClose(psp->fd);

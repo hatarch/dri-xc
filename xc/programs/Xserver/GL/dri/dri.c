@@ -538,11 +538,13 @@ DRIQueryDirectRenderingCapable(ScreenPtr pScreen, Bool* isCapable)
 }
 
 Bool
-DRIOpenConnection(ScreenPtr pScreen, drmHandlePtr hSAREA, char **busIdString)
+DRIOpenConnection(ScreenPtr pScreen, drmHandlePtr hSAREA, drmSizePtr sSAREA,
+		  char **busIdString)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
 
     *hSAREA           = pDRIPriv->hSAREA;
+    *sSAREA	      = pDRIPriv->pDriverInfo->SAREASize;
     *busIdString      = pDRIPriv->pDriverInfo->busIdString;
 
     return TRUE;

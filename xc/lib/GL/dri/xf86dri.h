@@ -105,6 +105,7 @@ Bool XF86DRIOpenConnection(
     Display*		/* dpy */,
     int			/* screen */,
     drmHandlePtr	/* hSAREA */,
+    drmSizePtr		/* sSAREA */,
     char**		/* busIDString */
 #endif
 );

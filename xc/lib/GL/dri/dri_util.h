@@ -255,6 +255,7 @@ struct __DRIscreenPrivateRec {
     **   - the device-independent per-drawable and per-context(?) information
     */
     XF86DRISAREAPtr pSAREA;
+    int SAREASize;
 
     /*
     ** Direct frame buffer access information used for software

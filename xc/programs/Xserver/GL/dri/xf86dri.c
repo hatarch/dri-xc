@@ -180,6 +180,7 @@ ProcXF86DRIOpenConnection(
 {
     xXF86DRIOpenConnectionReply rep;
     drmHandle			hSAREA;
+    drmSize			sSAREA;
     char*			busIdString;
 
     REQUEST(xXF86DRIOpenConnectionReq);
@@ -187,6 +188,7 @@ ProcXF86DRIOpenConnection(
 
     if (!DRIOpenConnection( screenInfo.screens[stuff->screen],
 			    &hSAREA,
+			    &sSAREA,
 			    &busIdString)) {
 	return BadValue;
     }
@@ -205,6 +207,7 @@ ProcXF86DRIOpenConnection(
 #else
     rep.hSAREAHigh = 0;
 #endif
+    rep.sSAREA = sSAREA;
 
     WriteToClient(client, sizeof(xXF86DRIOpenConnectionReply), (char *)&rep);
     if (rep.busIdStringLength)

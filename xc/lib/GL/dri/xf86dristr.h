@@ -109,7 +109,7 @@ typedef struct {
     CARD32	hSAREALow B32;
     CARD32	hSAREAHigh B32;
     CARD32	busIdStringLength B32;
-    CARD32	pad6 B32;
+    CARD32	sSAREA B32;
     CARD32	pad7 B32;
     CARD32	pad8 B32;
 } xXF86DRIOpenConnectionReply;

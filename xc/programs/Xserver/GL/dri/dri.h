@@ -166,6 +166,7 @@ extern Bool DRIQueryDirectRenderingCapable(ScreenPtr pScreen,
 
 extern Bool DRIOpenConnection(ScreenPtr pScreen,
                               drmHandlePtr hSAREA,
+			      drmSizePtr sSAREA,
                               char **busIdString);
 
 extern Bool DRIAuthConnection(ScreenPtr pScreen, drmMagic magic);

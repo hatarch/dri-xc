@@ -172,10 +172,11 @@ Bool XF86DRIQueryDirectRenderingCapable(dpy, screen, isCapable)
     return True;
 }
 
-Bool XF86DRIOpenConnection(dpy, screen, hSAREA, busIdString)
+Bool XF86DRIOpenConnection(dpy, screen, hSAREA, sSAREA, busIdString)
     Display* dpy;
     int screen;
     drmHandlePtr hSAREA;
+    drmSizePtr sSAREA;
     char **busIdString;
 {
     XExtDisplayInfo *info = find_display (dpy);
@@ -201,6 +202,7 @@ Bool XF86DRIOpenConnection(dpy, screen, hSAREA, busIdString)
 #ifdef LONG64
     *hSAREA |= ((drmHandle)rep.hSAREAHigh) << 32;
 #endif
+    *sSAREA = rep.sSAREA;
 
     if (rep.length) {
         if (!(*busIdString = (char *)Xcalloc(rep.busIdStringLength + 1, 1))) {
