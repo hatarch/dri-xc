@@ -100,7 +100,7 @@ static const GLubyte *r128DDGetString(GLcontext *ctx, GLenum name)
     case GL_VENDOR:
 	return (GLubyte *)"Precision Insight, Inc.";
     case GL_RENDERER:
-	return (GLubyte *)"Mesa DRI Rage128 20000320";
+	return (GLubyte *)"Mesa DRI Rage128 20000607";
     default:
 	return NULL;
     }

@@ -77,10 +77,7 @@ static r128ContextPtr r128Context = NULL;
 GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
     sPriv->private = (void *)r128CreateScreen(sPriv);
-    if (!sPriv->private) {
-	r128DestroyScreen(sPriv);
-	return GL_FALSE;
-    }
+    if (!sPriv->private) return GL_FALSE;
 
     return GL_TRUE;
 }
