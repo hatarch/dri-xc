@@ -48,16 +48,6 @@ typedef struct {
    int chipset;
    int sgram;
 
-   int agpSize;
-   int warpStart;
-   int warpSize;
-   int primaryStart;
-   int primarySize;
-   int bufStart;
-   int bufSize;
-
-
-
    unsigned int frontOffset;
    unsigned int frontPitch;
 
@@ -70,15 +60,14 @@ typedef struct {
    unsigned int textureOffset;
    unsigned int textureSize;
 
-
-
-
-   unsigned long agpMode;
-   unsigned long agpHandle;
-
    drmRegion agp;
+   unsigned long agpMode;
 
+   /* PCI mappings */
    drmRegion registers;
+   drmRegion status;
+
+   /* AGP mappings */
    drmRegion warp;
    drmRegion primary;
    drmRegion buffers;
@@ -140,6 +129,7 @@ typedef struct {
 
    unsigned int mAccess;
 
+   drmRegion status;
    drmRegion buffers;
    drmRegion agpTextures;
 } MGADRIRec, *MGADRIPtr;

@@ -156,9 +156,12 @@ typedef struct {
    unsigned int texorg4;
 } mga_texture_regs_t;
 
-
-
-
+/* General ageing mechanism
+ */
+typedef struct {
+	unsigned int head;		/* Position of head pointer          */
+	unsigned int wrap;		/* Primary DMA wrap count            */
+} mga_age_t;
 
 
 /* WARNING: Do not change the SAREA structure without changing the kernel
@@ -202,6 +205,10 @@ typedef struct {
 
    /* Counters for aging textures and for client-side throttling.
     */
+   unsigned int status[4];
+   unsigned int last_wrap;
+
+   mga_age_t last_frame;
    unsigned int last_enqueue;       /* last time a buffer was enqueued */
    unsigned int last_dispatch;      /* age of the most recently dispatched buffer */
    unsigned int last_quiescent;     /*  */

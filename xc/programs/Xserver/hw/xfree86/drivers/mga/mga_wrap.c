@@ -61,15 +61,7 @@ static void MGAWakeupHandler( int screenNum, pointer wakeupData,
 {
     ScreenPtr pScreen = screenInfo.screens[screenNum];
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    /*DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);*/
 
-    if ( MGA_WRAP_DEBUG )
-       ErrorF( "MGAWakeupHandler (in)\n" );
-
-    /* Disabled: Check contention like the 3d clients do before trying
-     * to restore state.
-     */
-    DRILock( pScreen, 0 );
     if ( xf86IsEntityShared( pScrn->entityList[0] ) ) {
         MGASwapContextShared( pScreen );
     } else {
@@ -84,7 +76,19 @@ static void MGABlockHandler( int screenNum, pointer blockData,
    ScreenPtr pScreen = screenInfo.screens[screenNum];
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    MGAPtr pMga = MGAPTR(pScrn);
-   /*DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);*/
+
+   if ( pMga->haveQuiescense ) {
+      pMga->haveQuiescense = 0;
+
+      if ( pMga->directRenderingEnabled ) {
+	 DRIUnlock( pScreen );
+      }
+   }
+
+
+
+
+#if 0
    MGASAREAPrivPtr sa = (MGASAREAPrivPtr)DRIGetSAREAPrivate( pScreen );
 
    if ( MGA_WRAP_DEBUG )
@@ -184,6 +188,7 @@ static void MGABlockHandler( int screenNum, pointer blockData,
    }
 
    DRIUnlock( pScreen );
+#endif
 }
 
 
@@ -195,7 +200,7 @@ void MGADRIWrapFunctions( ScreenPtr pScreen, DRIInfoPtr pDRIInfo )
 {
    pDRIInfo->wrap.BlockHandler = MGABlockHandler;
    pDRIInfo->wrap.WakeupHandler = MGAWakeupHandler;
-#if 0
+#if 1
    pDRIInfo->wrap.ValidateTree = NULL;
    pDRIInfo->wrap.PostValidateTree = NULL;
 #endif
