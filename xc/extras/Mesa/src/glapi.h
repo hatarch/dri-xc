@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.5
  *
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  *
@@ -56,6 +57,12 @@ _glapi_set_dispatch(struct _glapi_table *dispatch);
 
 extern struct _glapi_table *
 _glapi_get_dispatch(void);
+
+
+#if defined(MESA_TRACE)
+extern struct _glapi_table *
+_glapi_get_true_dispatch(void);
+#endif
 
 
 extern GLuint
