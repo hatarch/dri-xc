@@ -34,6 +34,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include <Xarch.h>
 #include <math.h>
 #include "gamma_gl.h"
 #include "gamma_init.h"
@@ -656,12 +657,6 @@ void _gamma_Color3f(GLfloat red, GLfloat green, GLfloat blue)
 {
     DEBUG_GLCMDS(("Color3f: %f %f %f\n", red, green, blue));
 
-#ifdef RANDOMIZE_COLORS
-    red = (random() / (double)RAND_MAX);
-    green = (random() / (double)RAND_MAX);
-    blue = (random() / (double)RAND_MAX);
-#endif
-
     CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
     WRITEF(gCCPriv->buf, Cb,  blue);
     WRITEF(gCCPriv->buf, Cg,  green);
@@ -672,33 +667,30 @@ void _gamma_Color3fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Color3fv: %f %f %f\n", v[0], v[1], v[2]));
 
-#ifdef RANDOMIZE_COLORS
-    {
-	float r, g, b;
-	r = (random() / (double)RAND_MAX);
-	g = (random() / (double)RAND_MAX);
-	b = (random() / (double)RAND_MAX);
-	CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-	WRITEF(gCCPriv->buf, Cb,  b);
-	WRITEF(gCCPriv->buf, Cg,  g);
-	WRITEF(gCCPriv->buf, Cr3, r);
-    }
-#else
     CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
     WRITEF(gCCPriv->buf, Cb,  v[2]);
     WRITEF(gCCPriv->buf, Cg,  v[1]);
     WRITEF(gCCPriv->buf, Cr3, v[0]);
-#endif
 }
 
 void _gamma_Color3i(GLint red, GLint green, GLint blue)
 {
     DEBUG_GLCMDS(("Color3i: %d %d %d\n", (int)red, (int)green, (int)blue));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+    WRITEF(gCCPriv->buf, Cb, (GLfloat)blue);
+    WRITEF(gCCPriv->buf, Cg, (GLfloat)green);
+    WRITEF(gCCPriv->buf, Cr3, (GLfloat)red);
 }
 
 void _gamma_Color3iv(const GLint *v)
 {
     DEBUG_GLCMDS(("Color3iv: %d %d %d\n", (int)v[0], (int)v[1], (int)v[2]));
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
+    WRITEF(gCCPriv->buf, Cb,  (GLfloat)v[2]);
+    WRITEF(gCCPriv->buf, Cg,  (GLfloat)v[1]);
+    WRITEF(gCCPriv->buf, Cr3, (GLfloat)v[0]);
 }
 
 void _gamma_Color3s(GLshort red, GLshort green, GLshort blue)
@@ -713,12 +705,26 @@ void _gamma_Color3sv(const GLshort *v)
 
 void _gamma_Color3ub(GLubyte red, GLubyte green, GLubyte blue)
 {
+    GLuint c;
+
     DEBUG_GLCMDS(("Color3ub: %d %d %d\n", red, green, blue));
+
+    c = (blue << 16) | (green << 8) | red;
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, PackedColor3,  c);
 }
 
 void _gamma_Color3ubv(const GLubyte *v)
 {
+    GLuint c;
+
     DEBUG_GLCMDS(("Color3ubv: %d %d %d\n", v[0], v[1], v[2]));
+
+    c = (v[2] << 16) | (v[1] << 8) | v[0];
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, PackedColor3,  c);
 }
 
 void _gamma_Color3ui(GLuint red, GLuint green, GLuint blue)
@@ -767,12 +773,6 @@ void _gamma_Color4f(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha)
 {
     DEBUG_GLCMDS(("Color4f: %f %f %f %f\n", red, green, blue, alpha));
 
-#ifdef RANDOMIZE_COLORS
-    red = (random() / (double)RAND_MAX);
-    green = (random() / (double)RAND_MAX);
-    blue = (random() / (double)RAND_MAX);
-#endif
-
     CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
     WRITEF(gCCPriv->buf, Ca,  alpha);
     WRITEF(gCCPriv->buf, Cb,  blue);
@@ -784,25 +784,11 @@ void _gamma_Color4fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Color4fv: %f %f %f %f\n", v[0], v[1], v[2], v[3]));
 
-#ifdef RANDOMIZE_COLORS
-    {
-	float r, g, b;
-	r = (random() / (double)RAND_MAX);
-	g = (random() / (double)RAND_MAX);
-	b = (random() / (double)RAND_MAX);
-	CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
-	WRITEF(gCCPriv->buf, Ca,  v[3]);
-	WRITEF(gCCPriv->buf, Cb,  b);
-	WRITEF(gCCPriv->buf, Cg,  g);
-	WRITEF(gCCPriv->buf, Cr3, r);
-    }
-#else
     CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
     WRITEF(gCCPriv->buf, Ca,  v[3]);
     WRITEF(gCCPriv->buf, Cb,  v[2]);
     WRITEF(gCCPriv->buf, Cg,  v[1]);
     WRITEF(gCCPriv->buf, Cr4, v[0]);
-#endif
 }
 
 void _gamma_Color4i(GLint red, GLint green, GLint blue, GLint alpha)
@@ -845,11 +831,7 @@ void _gamma_Color4ub(GLubyte red, GLubyte green, GLubyte blue, GLubyte alpha)
 
     DEBUG_GLCMDS(("Color4ub: %d %d %d %d\n", red, green, blue, alpha));
 
-#ifdef RANDOMIZE_COLORS
-    c = (random() / (double)RAND_MAX) * 16777216;
-#else
     c = (alpha << 24) | (blue << 16) | (green << 8) | red;
-#endif
 
     CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
     WRITE(gCCPriv->buf, PackedColor4,  c);
@@ -861,17 +843,7 @@ void _gamma_Color4ubv(const GLubyte *v)
 
     DEBUG_GLCMDS(("Color4ubv: %d %d %d %d\n", v[0], v[1], v[2], v[3]));
 
-#ifdef RANDOMIZE_COLORS
-    c = (random() / (double)RAND_MAX) * 16777216;
-#else
-/* NOT_DONE: Is there a standard define for endianness? */
-#define IS_LITTLE_ENDIAN 1
-#if IS_LITTLE_ENDIAN
-    c = *((GLuint *)v);
-#else
     c = (v[3] << 24) | (v[2] << 16) | (v[1] << 8) | v[0];
-#endif
-#endif
 
     CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
     WRITE(gCCPriv->buf, PackedColor4,  c);
@@ -3397,7 +3369,11 @@ void _gamma_TexImage2D(GLenum target, GLint level, GLint components, GLsizei wid
 		break;
 	    }
 
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
 	    t->TextureFormat = (TF_LittleEndian |
+#else
+	    t->TextureFormat = (TF_BigEndian |
+#endif
 				TF_ColorOrder_BGR |
 				TF_Compnents_4 |
 				TF_OutputFmt_Texel);
