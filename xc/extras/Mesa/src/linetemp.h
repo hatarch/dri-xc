@@ -24,7 +24,6 @@
  */
 /* $XFree86: xc/extras/Mesa/src/linetemp.h,v 1.8 2000/06/17 00:02:13 martin Exp $ */
 
-
 /*
  * Line Rasterizer Template
  *
