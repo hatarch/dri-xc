@@ -32,7 +32,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keithw@valinux.com>
  *
  */
- 
+
 #include "glheader.h"
 #include "mtypes.h"
 #include "colormac.h"
@@ -122,7 +122,7 @@ static struct {
 #define DO_TEX2 0
 #define DO_TEX3 0
 #define DO_PTEX (IND & RADEON_PTEX_BIT)
-			       
+
 #define VERTEX radeonVertex
 #define GET_VIEWPORT_MAT() 0
 #define GET_TEXSOURCE(n)  n
@@ -279,7 +279,7 @@ void radeonPrintSetupFlags(char *msg, GLuint flags )
    fprintf(stderr, "%s(%x): %s%s%s%s%s%s%s\n",
 	   msg,
 	   (int)flags,
-	   (flags & RADEON_XYZW_BIT)      ? " xyzw," : "", 
+	   (flags & RADEON_XYZW_BIT)      ? " xyzw," : "",
 	   (flags & RADEON_RGBA_BIT)     ? " rgba," : "",
 	   (flags & RADEON_SPEC_BIT)     ? " spec," : "",
 	   (flags & RADEON_FOG_BIT)      ? " fog," : "",
@@ -323,13 +323,13 @@ void radeonBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
 
    newinputs |= rmesa->SetupNewInputs;
    rmesa->SetupNewInputs = 0;
-   
+
    if (!newinputs)
       return;
 
    /* No longer try to repair vertices.
     */
-   setup_tab[rmesa->SetupIndex].emit( ctx, start, count, v, stride );   
+   setup_tab[rmesa->SetupIndex].emit( ctx, start, count, v, stride );
 }
 
 void radeonChooseVertexState( GLcontext *ctx )
@@ -337,15 +337,15 @@ void radeonChooseVertexState( GLcontext *ctx )
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
    GLuint ind = (RADEON_XYZW_BIT | RADEON_RGBA_BIT);
 
-   if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) 
+   if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR)
       ind |= RADEON_SPEC_BIT;
 
-   if (ctx->Fog.Enabled) 
+   if (ctx->Fog.Enabled)
       ind |= RADEON_FOG_BIT;
-   
-   if (ctx->Texture._ReallyEnabled & 0x0f0) 
+
+   if (ctx->Texture._ReallyEnabled & 0x0f0)
       ind |= RADEON_TEX0_BIT|RADEON_TEX1_BIT;
-   else if (ctx->Texture._ReallyEnabled & 0x00f) 
+   else if (ctx->Texture._ReallyEnabled & 0x00f)
       ind |= RADEON_TEX0_BIT;
 
    rmesa->SetupIndex = ind;
@@ -382,10 +382,10 @@ void radeonChooseVertexState( GLcontext *ctx )
 
       RADEON_STATECHANGE(rmesa, 0);
 
-      if (se_coord_fmt != rmesa->s_setup.se_coord_fmt)
-	 rmesa->dirty |= RADEON_UPLOAD_SETUP;
+      if ( se_coord_fmt != rmesa->state.setup.se_coord_fmt )
+	 rmesa->state.dirty |= RADEON_UPLOAD_SETUP;
 
-      rmesa->s_setup.se_coord_fmt = se_coord_fmt;
+      rmesa->state.setup.se_coord_fmt = se_coord_fmt;
       rmesa->vertex_format = setup_tab[ind].vertex_format;
       rmesa->vertex_size = setup_tab[ind].vertex_size;
       rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
@@ -413,20 +413,20 @@ void radeon_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
    GLuint bufsz = (count-start) * vertex_size;
    CARD32 *dest;
 
-   rmesa->vertex_low = (rmesa->vertex_low + 63) & ~63; /* alignment */
-   rmesa->vertex_last_prim = rmesa->vertex_low;
+   rmesa->dma.low = (rmesa->dma.low + 63) & ~63; /* alignment */
+   rmesa->dma.last = rmesa->dma.low;
 
    dest = radeonAllocDmaLow( rmesa, bufsz, __FUNCTION__);
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
-   
-   rmesa->retained_buffer = rmesa->vertex_buffer;
-   rmesa->vb_offset = (rmesa->vertex_buffer->idx * RADEON_BUFFER_SIZE + 
-		       rmesa->vertex_low - bufsz);
 
-   rmesa->vertex_low = (rmesa->vertex_low + 0x7) & ~0x7;  /* alignment */
-   rmesa->vertex_last_prim = rmesa->vertex_low;
+   rmesa->dma.retained = rmesa->dma.buffer;
+   rmesa->dma.offset = (rmesa->dma.buffer->idx * RADEON_BUFFER_SIZE +
+			rmesa->dma.low - bufsz);
+
+   rmesa->dma.low = (rmesa->dma.low + 0x7) & ~0x7;  /* alignment */
+   rmesa->dma.last = rmesa->dma.low;
 }
-				   
+
 
 void radeonInitVB( GLcontext *ctx )
 {

@@ -76,10 +76,10 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
       GLuint col;
       UNCLAMPED_FLOAT_TO_RGB_CHAN( c, texUnit->EnvColor );
       col = radeonPackColor( 4, c[0], c[1], c[2], c[3] );
-      if ( rmesa->texunit[unit].pp_tfactor != col ) {
-	 if (rmesa->texunit[unit].texobj)
+      if ( rmesa->state.texture.unit[unit].pp_tfactor != col ) {
+	 if (rmesa->state.texture.unit[unit].texobj)
 	    RADEON_STATECHANGE( rmesa, (RADEON_UPLOAD_TEX0<<unit) );
-	 rmesa->texunit[unit].pp_tfactor = col;
+	 rmesa->state.texture.unit[unit].pp_tfactor = col;
       }
       break;
    }
@@ -101,10 +101,10 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
       } else {
 	 b = ((GLuint)SCALED_FLOAT_TO_BYTE( bias, 1.0 )) << 8;
       }
-      if ( rmesa->texunit[unit].pp_txfilter != b ) {
-	 if (rmesa->texunit[unit].texobj)
+      if ( rmesa->state.texture.unit[unit].pp_txfilter != b ) {
+	 if (rmesa->state.texture.unit[unit].texobj)
 	    RADEON_STATECHANGE( rmesa, (RADEON_UPLOAD_TEX0<<unit) );
-	 rmesa->texunit[unit].pp_txfilter = b;
+	 rmesa->state.texture.unit[unit].pp_txfilter = b;
       }
       break;
    }
@@ -146,7 +146,7 @@ static void radeonTexSubImage1D( GLcontext *ctx,
    if (t) {
       radeonSwapOutTexObj( RADEON_CONTEXT(ctx), t );
    }
-   _mesa_store_texsubimage1d(ctx, target, level, xoffset, width, 
+   _mesa_store_texsubimage1d(ctx, target, level, xoffset, width,
 			     format, type, pixels, packing, texObj, texImage);
 
 }
@@ -183,7 +183,7 @@ static void radeonTexSubImage2D( GLcontext *ctx,
    if (t) {
       radeonSwapOutTexObj( RADEON_CONTEXT(ctx), t );
    }
-   _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width, 
+   _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width,
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
 }
@@ -288,11 +288,10 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
       return;
    }
 
-   if (t == rmesa->texunit[0].texobj) {
+   if ( t == rmesa->state.texture.unit[0].texobj ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
    }
-
-   if (t == rmesa->texunit[1].texobj) {
+   if ( t == rmesa->state.texture.unit[1].texobj ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
    }
 }

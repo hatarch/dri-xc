@@ -58,9 +58,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HAVE_LINES       1
 #define HAVE_LINE_STRIPS 1
 #define HAVE_TRIANGLES   1
-#define HAVE_TRI_STRIPS  1	
-#define HAVE_TRI_STRIP_1 0	
-#define HAVE_TRI_FANS    1	
+#define HAVE_TRI_STRIPS  1
+#define HAVE_TRI_STRIP_1 0
+#define HAVE_TRI_FANS    1
 #define HAVE_QUADS       0
 #define HAVE_QUAD_STRIPS 0
 #define HAVE_POLYGONS    0
@@ -116,16 +116,16 @@ static void ELT_FALLBACK( GLcontext *ctx,
 }
 
 
-#define LOCAL_VARS radeonContextPtr rmesa = RADEON_CONTEXT(ctx) 
+#define LOCAL_VARS radeonContextPtr rmesa = RADEON_CONTEXT(ctx)
 #define ELTS_VARS  GLushort *dest
 #define INIT( prim ) radeonDmaPrimitive( rmesa, prim )
 #define ELT_INIT(prim) radeonEltPrimitive( rmesa, prim )
 #define NEW_PRIMITIVE()  RADEON_STATECHANGE( rmesa, 0 )
 #define FIRE_VERTICES()  RADEON_FIREVERTICES( rmesa )
 #define GET_CURRENT_VB_MAX_ELTS() \
-  (((int)rmesa->vertex_high - (int)rmesa->vertex_low - 20) / 2)
+  (((int)rmesa->dma.high - (int)rmesa->dma.low - 20) / 2)
 #define GET_CURRENT_VB_MAX_VERTS() \
-  (((int)rmesa->vertex_high - (int)rmesa->vertex_low) / (rmesa->vertex_size*4))
+  (((int)rmesa->dma.high - (int)rmesa->dma.low) / (rmesa->vertex_size*4))
 #define GET_SUBSEQUENT_VB_MAX_ELTS() \
   ((RADEON_BUFFER_SIZE - 20) / 2)
 #define GET_SUBSEQUENT_VB_MAX_VERTS() \
@@ -135,21 +135,21 @@ static void ELT_FALLBACK( GLcontext *ctx,
    dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + nr * 2,	\
 					 __FUNCTION__);		\
    dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);		\
-} while (0) 
+} while (0)
 
 #define ALLOC_ELTS(nr) do {					\
-   if (rmesa->vertex_low == rmesa->vertex_last_prim) {		\
+   if (rmesa->dma.low == rmesa->dma.last) {		\
       ALLOC_ELTS_NEW_PRIMITIVE( nr );				\
    } else {							\
       dest = (GLushort *)radeonAllocDmaLow( rmesa, nr * 2,	\
 					    __FUNCTION__);	\
    }								\
-} while (0) 
+} while (0)
 
 #define EMIT_ELT(offset, x) (dest)[offset] = (GLushort) (x)
-#if defined(__i386__) 
+#if defined(__i386__)
 #define EMIT_TWO_ELTS(offset, x, y)  *(GLuint *)(dest+offset) = ((y)<<16)|(x);
-#endif 
+#endif
 #define INCR_ELTS( nr ) dest += nr
 #define RELEASE_ELT_VERTS() radeonReleaseRetainedBuffer( rmesa )
 #define EMIT_VERTS( ctx, j, nr ) \
@@ -172,20 +172,20 @@ static GLboolean radeon_run_render( GLcontext *ctx,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   struct vertex_buffer *VB = &tnl->vb; 
+   struct vertex_buffer *VB = &tnl->vb;
    GLuint i, length, flags = 0;
    render_func *tab;
 
-   if (rmesa->retained_buffer && (!VB->Elts || stage->changed_inputs))
+   if (rmesa->dma.retained && (!VB->Elts || stage->changed_inputs))
       radeonReleaseRetainedBuffer( rmesa );
 
-   if (VB->ClipOrMask || rmesa->RenderIndex != 0) 
+   if (VB->ClipOrMask || rmesa->RenderIndex != 0)
       return GL_TRUE;		/* don't handle clipping here */
 
    if (VB->Elts) {
       tab = TAG(render_tab_elts);
-      if (!rmesa->retained_buffer)
-	 if (!TAG(emit_elt_verts)(ctx, 0, VB->Count)) 
+      if (!rmesa->dma.retained)
+	 if (!TAG(emit_elt_verts)(ctx, 0, VB->Count))
 	    return GL_TRUE;	/* too many vertices */
    } else {
       tab = TAG(render_tab_verts);
@@ -196,10 +196,10 @@ static GLboolean radeon_run_render( GLcontext *ctx,
    for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
    {
       flags = VB->Primitive[i];
-      length = VB->PrimitiveLength[i];	
+      length = VB->PrimitiveLength[i];
       if (length)
 	 tab[flags & PRIM_MODE_MASK]( ctx, i, i + length, flags );
-   } 
+   }
 
    ctx->Driver.RenderFinish( ctx );
 
@@ -207,7 +207,7 @@ static GLboolean radeon_run_render( GLcontext *ctx,
 }
 
 
-static void radeon_check_render( GLcontext *ctx, 
+static void radeon_check_render( GLcontext *ctx,
 				 struct gl_pipeline_stage *stage )
 {
    GLuint inputs = VERT_CLIP|VERT_RGBA;
@@ -222,7 +222,7 @@ static void radeon_check_render( GLcontext *ctx,
       if (ctx->Texture.Unit[1]._ReallyEnabled)
 	 inputs |= VERT_TEX(1);
 
-      if (ctx->Fog.Enabled) 
+      if (ctx->Fog.Enabled)
 	 inputs |= VERT_FOG_COORD;
    }
 
@@ -236,8 +236,8 @@ static void dtr( struct gl_pipeline_stage *stage )
 }
 
 
-const struct gl_pipeline_stage _radeon_render_stage = 
-{ 
+const struct gl_pipeline_stage _radeon_render_stage =
+{
    "radeon render",
    (_DD_NEW_SEPERATE_SPECULAR |
     _NEW_TEXTURE|

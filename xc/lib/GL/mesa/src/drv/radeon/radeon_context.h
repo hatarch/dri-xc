@@ -79,12 +79,12 @@ typedef struct radeon_context *radeonContextPtr;
 #include "tnl_dd/t_dd_vertex.h"
 #undef TAG
 
-typedef void (*radeon_tri_func)( radeonContextPtr, 
+typedef void (*radeon_tri_func)( radeonContextPtr,
 				 radeonVertex *,
 				 radeonVertex *,
 				 radeonVertex * );
 
-typedef void (*radeon_line_func)( radeonContextPtr, 
+typedef void (*radeon_line_func)( radeonContextPtr,
 				  radeonVertex *,
 				  radeonVertex * );
 
@@ -92,16 +92,112 @@ typedef void (*radeon_point_func)( radeonContextPtr,
 				   radeonVertex * );
 
 
-struct radeon_texunit {
+
+struct radeon_colorbuffer_state {
+   GLuint clear;
+
+   GLint drawOffset, drawPitch;
+};
+
+struct radeon_current_state {
+   radeon_color_t color;
+   radeon_color_t specular;	/* RGB = secondary color, A = fog coord */
+   radeon_coord_t normal;
+   radeon_coord_t texture[RADEON_MAX_TEXTURE_UNITS];
+};
+
+struct radeon_depthbuffer_state {
+   GLuint clear;
+   GLfloat scale;
+};
+
+struct radeon_pixel_state {
+   GLint readOffset, readPitch;
+};
+
+struct radeon_scissor_state {
+   XF86DRIClipRectRec rect;
+   GLboolean enabled;
+};
+
+struct radeon_stipple_state {
+   GLuint mask[32];
+};
+
+struct radeon_texture_env_state {
    radeonTexObjPtr texobj;
-   GLenum last_image_fmt;
-   GLenum last_env_mode;
+
+   GLenum format;
+   GLenum envMode;
+
+   /* Hardware state:
+    */
    GLuint pp_txcblend;
    GLuint pp_txablend;
    GLuint pp_tfactor;
    GLuint pp_txfilter;
 };
 
+struct radeon_texture_state {
+   struct radeon_texture_env_state unit[RADEON_MAX_TEXTURE_UNITS];
+};
+
+struct radeon_state {
+   struct radeon_bumpmap_state bumpmap;
+   struct radeon_colorbuffer_state color;
+   struct radeon_current_state current;
+   struct radeon_context_state context;
+   struct radeon_depthbuffer_state depth;
+   struct radeon_line_state line;
+   struct radeon_mask_state mask;
+   struct radeon_misc_state misc;
+   struct radeon_pixel_state pixel;
+   struct radeon_scissor_state scissor;
+   struct radeon_setup_state setup;
+   struct radeon_stipple_state stipple;
+   struct radeon_texture_state texture;
+   struct radeon_viewport_state viewport;
+   GLuint dirty;
+};
+
+struct radeon_texture {
+   radeonTexObj objects[RADEON_NR_TEX_HEAPS];
+   radeonTexObj swapped;
+
+   memHeap_t *heap[RADEON_NR_TEX_HEAPS];
+   GLint age[RADEON_NR_TEX_HEAPS];
+
+   GLint numHeaps;
+};
+
+
+struct radeon_dma {
+   drmBufPtr buffer;
+   drmBufPtr retained;
+   GLubyte *address;
+   GLuint low, high, last;
+   GLuint offset;
+};
+
+struct radeon_dri_mirror {
+   Display *display;			/* X server display */
+
+   __DRIcontextPrivate	*context;	/* DRI context */
+   __DRIscreenPrivate	*screen;	/* DRI screen */
+   __DRIdrawablePrivate	*drawable;	/* DRI drawable bound to this ctx */
+
+   drmContext hwContext;
+   drmLock *hwLock;
+   int fd;
+};
+
+struct radeon_store {
+   radeonTexObjPtr texture[2][RADEON_MAX_STATES];
+   radeon_state_t state[RADEON_MAX_STATES];
+   radeon_prim_t prim[RADEON_MAX_PRIMS];
+   GLuint statenr;
+   GLuint primnr;
+};
 
 
 struct radeon_context {
@@ -109,71 +205,40 @@ struct radeon_context {
 
    /* Driver and hardware state management
     */
-   GLuint dirty;			/* Hardware state to be updated */
-   radeon_context_state_t s_context;
-   radeon_line_state_t s_line;
-   radeon_bumpmap_state_t s_bumpmap;
-   radeon_mask_state_t s_mask;
-   radeon_viewport_state_t s_viewport;
-   radeon_setup_state_t s_setup;
-   radeon_misc_state_t s_misc;
-
-   /* Map GL texture units onto hardware
-    */
-   struct radeon_texunit texunit[RADEON_MAX_TEXTURE_UNITS];
-
-   CARD32 ClearColor;			/* Color used to clear color buffer */
-   CARD32 ClearDepth;			/* Value used to clear depth buffer */
-   CARD32 ClearStencil;			/* Value used to clear stencil */
-   GLfloat depth_scale;
-
+   struct radeon_state state;
 
    /* Texture object bookkeeping
     */
-   radeonTexObj TexObjList[RADEON_NR_TEX_HEAPS];
-   radeonTexObj SwappedOut;
-   memHeap_t *texHeap[RADEON_NR_TEX_HEAPS];
-   GLint lastTexAge[RADEON_NR_TEX_HEAPS];
-   GLint lastTexHeap;
+   struct radeon_texture texture;
 
-   /* Fallback rasterization functions 
+   /* Fallback rasterization functions
     */
    radeon_point_func draw_point;
    radeon_line_func draw_line;
    radeon_tri_func draw_tri;
 
    /* Rasterization and vertex state:
-    */ 
+    */
    GLuint NewGLState;
    GLuint Fallback;
    GLuint SetupIndex;
    GLuint SetupNewInputs;
    GLuint RenderIndex;
+
    GLuint vertex_size;
    GLuint vertex_stride_shift;
    GLuint vertex_format;
    GLuint num_verts;
-   char *verts;		
+   char *verts;
 
    /* Vertex buffers
     */
-   drmBufPtr  vertex_buffer;
-   drmBufPtr  retained_buffer;
-   char *vertex_addr;
-   GLuint vertex_low;
-   GLuint vertex_high;
-   GLuint vertex_last_prim;
-   GLuint vb_offset;
-   
+   struct radeon_dma dma;
 
    /* This will become a per-client shared mapping.  For now it just
     * lives here.
     */
-   radeonTexObjPtr state_tex[2][RADEON_MAX_STATES];
-   radeon_state_t state[RADEON_MAX_STATES];
-   radeon_prim_t prim[RADEON_MAX_PRIMS];
-   GLuint primnr;
-   GLuint statenr;
+   struct radeon_store store;
    GLboolean upload_cliprects;
 
    GLuint hw_primitive;
@@ -186,28 +251,13 @@ struct radeon_context {
 
    /* Drawable, cliprect and scissor information
     */
-   GLenum DrawBuffer;			/* Optimize draw buffer update */
-   GLint drawOffset, drawPitch;
-   GLint readOffset, readPitch;
-
    GLuint numClipRects;			/* Cliprects for the draw buffer */
    XF86DRIClipRectPtr pClipRects;
    GLuint lastStamp;
 
-   GLuint scissor;
-   XF86DRIClipRectRec scissor_rect;	/* Current software scissor */
-
    /* Mirrors of some DRI state
     */
-   Display *display;			/* X server display */
-
-   __DRIcontextPrivate	*driContext;	/* DRI context */
-   __DRIscreenPrivate	*driScreen;	/* DRI screen */
-   __DRIdrawablePrivate	*driDrawable;	/* DRI drawable bound to this ctx */
-
-   drmContext hHWContext;
-   drmLock *driHwLock;
-   int driFd;
+   struct radeon_dri_mirror dri;
 
    radeonScreenPtr radeonScreen;	/* Screen private DRI data */
    RADEONSAREAPrivPtr sarea;		/* Private SAREA data */

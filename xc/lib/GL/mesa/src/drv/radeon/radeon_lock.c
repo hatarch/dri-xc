@@ -55,12 +55,12 @@ int prevLockLine = 0;
  */
 void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
 {
-   __DRIdrawablePrivate *dPriv = rmesa->driDrawable;
-   __DRIscreenPrivate *sPriv = rmesa->driScreen;
+   __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;
+   __DRIscreenPrivate *sPriv = rmesa->dri.screen;
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
    int i;
 
-   drmGetLock( rmesa->driFd, rmesa->hHWContext, flags );
+   drmGetLock( rmesa->dri.fd, rmesa->dri.hwContext, flags );
 
    /* The window might have moved, so we might need to get new clip
     * rects.
@@ -70,34 +70,35 @@ void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
     * Since the hardware state depends on having the latest drawable
     * clip rects, all state checking must be done _after_ this call.
     */
-   XMESA_VALIDATE_DRAWABLE_INFO( rmesa->display, sPriv, dPriv );
+   XMESA_VALIDATE_DRAWABLE_INFO( rmesa->dri.display, sPriv, dPriv );
 
    if ( rmesa->lastStamp != dPriv->lastStamp ) {
-      radeonSetCliprects( rmesa, rmesa->glCtx->Color.DriverDrawBuffer);
+      radeonSetCliprects( rmesa, rmesa->glCtx->Color.DriverDrawBuffer );
       radeonUpdateViewportOffset( rmesa->glCtx );
       rmesa->lastStamp = dPriv->lastStamp;
    }
 
-   if ( sarea->ctxOwner != rmesa->hHWContext ) {
-      sarea->ctxOwner = rmesa->hHWContext;
+   if ( sarea->ctxOwner != rmesa->dri.hwContext ) {
+      sarea->ctxOwner = rmesa->dri.hwContext;
 
       rmesa->upload_cliprects = 1;
-      if (rmesa->statenr) {
-	 rmesa->state[0].dirty = RADEON_UPLOAD_CONTEXT_ALL;
-	 if (rmesa->state_tex[0][0]) 
-	    rmesa->state[0].dirty |= RADEON_UPLOAD_TEX0;
-	 if (rmesa->state_tex[1][0]) 
-	    rmesa->state[0].dirty |= RADEON_UPLOAD_TEX1;
+      if ( rmesa->store.statenr ) {
+	 rmesa->store.state[0].dirty = RADEON_UPLOAD_CONTEXT_ALL;
+	 if ( rmesa->store.texture[0][0] )
+	    rmesa->store.state[0].dirty |= RADEON_UPLOAD_TEX0;
+	 if ( rmesa->store.texture[1][0] )
+	    rmesa->store.state[0].dirty |= RADEON_UPLOAD_TEX1;
       }
       else {
-	 rmesa->dirty = RADEON_UPLOAD_CONTEXT_ALL;
-	 if (rmesa->texunit[0].texobj) rmesa->dirty |= RADEON_UPLOAD_TEX0;
-	 if (rmesa->texunit[1].texobj) rmesa->dirty |= RADEON_UPLOAD_TEX1;
+	 rmesa->state.dirty = RADEON_UPLOAD_CONTEXT_ALL;
+	 if ( rmesa->state.texture.unit[0].texobj )
+	    rmesa->state.dirty |= RADEON_UPLOAD_TEX0;
+	 if ( rmesa->state.texture.unit[1].texobj )
+	    rmesa->state.dirty |= RADEON_UPLOAD_TEX1;
       }
 
-
-      for ( i = 0 ; i < rmesa->lastTexHeap ; i++ ) {
-	 if ( sarea->texAge[i] != rmesa->lastTexAge[i] ) {
+      for ( i = 0 ; i < rmesa->texture.numHeaps ; i++ ) {
+	 if ( sarea->texAge[i] != rmesa->texture.age[i] ) {
 	    radeonAgeTextures( rmesa, i );
 	 }
       }

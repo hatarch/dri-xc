@@ -46,16 +46,16 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define LOCAL_VARS							\
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
    radeonScreenPtr radeonScreen = rmesa->radeonScreen;			\
-   __DRIscreenPrivate *sPriv = rmesa->driScreen;			\
-   __DRIdrawablePrivate *dPriv = rmesa->driDrawable;			\
+   __DRIscreenPrivate *sPriv = rmesa->dri.screen;			\
+   __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;			\
    GLuint pitch = radeonScreen->frontPitch * radeonScreen->cpp;		\
    GLuint height = dPriv->h;						\
    char *buf = (char *)(sPriv->pFB +					\
-			rmesa->drawOffset +				\
+			rmesa->state.color.drawOffset +			\
 			(dPriv->x * radeonScreen->cpp) +		\
 			(dPriv->y * pitch));				\
    char *read_buf = (char *)(sPriv->pFB +				\
-			     rmesa->readOffset +			\
+			     rmesa->state.pixel.readOffset +		\
 			     (dPriv->x * radeonScreen->cpp) +		\
 			     (dPriv->y * pitch));			\
    GLuint p;								\
@@ -64,8 +64,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define LOCAL_DEPTH_VARS						\
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
    radeonScreenPtr radeonScreen = rmesa->radeonScreen;			\
-   __DRIscreenPrivate *sPriv = rmesa->driScreen;			\
-   __DRIdrawablePrivate *dPriv = rmesa->driDrawable;			\
+   __DRIscreenPrivate *sPriv = rmesa->dri.screen;			\
+   __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;			\
    GLuint height = dPriv->h;						\
    GLuint xo = dPriv->x;						\
    GLuint yo = dPriv->y;						\
@@ -100,7 +100,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define HW_CLIPLOOP()							\
    do {									\
-      __DRIdrawablePrivate *dPriv = rmesa->driDrawable;			\
+      __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;		\
       int _nc = dPriv->numClipRects;					\
 									\
       while ( _nc-- ) {							\

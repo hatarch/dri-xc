@@ -84,8 +84,8 @@ static void radeonGetBufferSize( GLcontext *ctx,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    LOCK_HARDWARE( rmesa );
-   *width  = rmesa->driDrawable->w;
-   *height = rmesa->driDrawable->h;
+   *width  = rmesa->dri.drawable->w;
+   *height = rmesa->dri.drawable->h;
    UNLOCK_HARDWARE( rmesa );
 }
 
@@ -263,29 +263,29 @@ radeonCreateContext( Display *dpy, GLvisual *glVisual,
    driContextPriv->driverPrivate = rmesa;
 
    /* Init radeon context data */
-   rmesa->display = dpy;
-   rmesa->driContext = driContextPriv;
-   rmesa->driScreen = sPriv;
-   rmesa->driDrawable = NULL; /* Set by XMesaMakeCurrent */
-   rmesa->hHWContext = driContextPriv->hHWContext;
-   rmesa->driHwLock = &sPriv->pSAREA->lock;
-   rmesa->driFd = sPriv->fd;
+   rmesa->dri.display = dpy;
+   rmesa->dri.context = driContextPriv;
+   rmesa->dri.screen = sPriv;
+   rmesa->dri.drawable = NULL; /* Set by XMesaMakeCurrent */
+   rmesa->dri.hwContext = driContextPriv->hHWContext;
+   rmesa->dri.hwLock = &sPriv->pSAREA->lock;
+   rmesa->dri.fd = sPriv->fd;
+
    rmesa->radeonScreen = radeonScreen;
    rmesa->sarea = (RADEONSAREAPrivPtr)((char *)sPriv->pSAREA +
 				       sizeof(XF86DRISAREARec));
 
-
-   make_empty_list( &rmesa->SwappedOut );
+   make_empty_list( &rmesa->texture.swapped );
 
    for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
-      make_empty_list( &rmesa->TexObjList[i] );
-      rmesa->texHeap[i] = mmInit( 0, radeonScreen->texSize[i] );
-      rmesa->lastTexAge[i] = -1;
+      make_empty_list( &rmesa->texture.objects[i] );
+      rmesa->texture.heap[i] = mmInit( 0, radeonScreen->texSize[i] );
+      rmesa->texture.age[i] = -1;
    }
-   rmesa->lastTexHeap = radeonScreen->numTexHeaps;
+   rmesa->texture.numHeaps = radeonScreen->numTexHeaps;
 
    rmesa->RenderIndex = ~0;
-   rmesa->dirty = RADEON_UPLOAD_CONTEXT_ALL;
+   rmesa->state.dirty = RADEON_UPLOAD_CONTEXT_ALL;
    rmesa->upload_cliprects = 1;
 
    /* KW: Set the maximum texture size small enough that we can
@@ -383,14 +383,14 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
          radeonTexObjPtr t, next_t;
          int i;
 
-         for ( i = 0 ; i < rmesa->radeonScreen->numTexHeaps ; i++ ) {
-            foreach_s ( t, next_t, &rmesa->TexObjList[i] ) {
+         for ( i = 0 ; i < rmesa->texture.numHeaps ; i++ ) {
+            foreach_s ( t, next_t, &rmesa->texture.objects[i] ) {
                radeonDestroyTexObj( rmesa, t );
             }
-            mmDestroy( rmesa->texHeap[i] );
+            mmDestroy( rmesa->texture.heap[i] );
          }
 
-         foreach_s ( t, next_t, &rmesa->SwappedOut ) {
+         foreach_s ( t, next_t, &rmesa->texture.swapped ) {
             radeonDestroyTexObj( rmesa, t );
          }
       }
@@ -503,15 +503,15 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
       radeonContextPtr newRadeonCtx = (radeonContextPtr) driContextPriv->driverPrivate;
 
       if ( newRadeonCtx != oldRadeonCtx ) {
-	 newRadeonCtx->dirty = RADEON_UPLOAD_CONTEXT_ALL;
-	 if (newRadeonCtx->texunit[0].texobj)
-	    newRadeonCtx->dirty |= RADEON_UPLOAD_TEX0;
-	 if (newRadeonCtx->texunit[1].texobj)
-	    newRadeonCtx->dirty |= RADEON_UPLOAD_TEX1;
+	 newRadeonCtx->state.dirty = RADEON_UPLOAD_CONTEXT_ALL;
+	 if ( newRadeonCtx->state.texture.unit[0].texobj )
+	    newRadeonCtx->state.dirty |= RADEON_UPLOAD_TEX0;
+	 if ( newRadeonCtx->state.texture.unit[1].texobj )
+	    newRadeonCtx->state.dirty |= RADEON_UPLOAD_TEX1;
       }
 
-      if ( newRadeonCtx->driDrawable != driDrawPriv ) {
-	 newRadeonCtx->driDrawable = driDrawPriv;
+      if ( newRadeonCtx->dri.drawable != driDrawPriv ) {
+	 newRadeonCtx->dri.drawable = driDrawPriv;
 	 newRadeonCtx->upload_cliprects = 1;
 	 radeonUpdateWindow( newRadeonCtx->glCtx );
 	 radeonUpdateViewportOffset( newRadeonCtx->glCtx );

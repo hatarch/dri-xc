@@ -68,14 +68,14 @@ void radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
       /* Bump the performace counter */
       rmesa->c_textureSwaps++;
 
-      if (rmesa->texunit[0].texobj == t) {
-         rmesa->texunit[0].texobj = 0; 
-         rmesa->dirty &= ~RADEON_UPLOAD_TEX0;
+      if (rmesa->state.texture.unit[0].texobj == t) {
+         rmesa->state.texture.unit[0].texobj = NULL;
+         rmesa->state.dirty &= ~RADEON_UPLOAD_TEX0;
       }
 
-      if (rmesa->texunit[1].texobj == t) {
-         rmesa->texunit[1].texobj = 0; 
-         rmesa->dirty &= ~RADEON_UPLOAD_TEX1;
+      if (rmesa->state.texture.unit[1].texobj == t) {
+         rmesa->state.texture.unit[1].texobj = NULL;
+         rmesa->state.dirty &= ~RADEON_UPLOAD_TEX1;
       }
    }
 
@@ -95,7 +95,7 @@ void radeonSwapOutTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
    }
 
    t->dirty_images = ~0;
-   move_to_tail( &rmesa->SwappedOut, t );
+   move_to_tail( &rmesa->texture.swapped, t );
 }
 
 /* Print out debugging information about texture LRU.
@@ -107,7 +107,7 @@ void radeonPrintLocalLRU( radeonContextPtr rmesa, int heap )
 
    fprintf( stderr, "\nLocal LRU, heap %d:\n", heap );
 
-   foreach ( t, &rmesa->TexObjList[heap] ) {
+   foreach ( t, &rmesa->texture.objects[heap] ) {
       if (!t->tObj) {
 	 fprintf( stderr, "Placeholder %d at 0x%x sz 0x%x\n",
 		  t->memBlock->ofs / sz,
@@ -189,7 +189,7 @@ void radeonUpdateTexLRU(radeonContextPtr rmesa, radeonTexObjPtr t )
    int end = (t->memBlock->ofs + t->memBlock->size-1) >> sz;
    int i;
 
-   rmesa->lastTexAge[heap] = ++rmesa->sarea->texAge[heap];
+   rmesa->texture.age[heap] = ++rmesa->sarea->texAge[heap];
 
    if ( !t->memBlock ) {
       fprintf( stderr, "no memblock\n\n" );
@@ -197,12 +197,12 @@ void radeonUpdateTexLRU(radeonContextPtr rmesa, radeonTexObjPtr t )
    }
 
    /* Update our local LRU */
-   move_to_head( &rmesa->TexObjList[heap], t );
+   move_to_head( &rmesa->texture.objects[heap], t );
 
    /* Update the global LRU */
    for ( i = start ; i <= end ; i++ ) {
       list[i].in_use = 1;
-      list[i].age = rmesa->lastTexAge[heap];
+      list[i].age = rmesa->texture.age[heap];
 
       /* remove_from_list(i) */
       list[(CARD32)list[i].next].prev = list[i].prev;
@@ -232,7 +232,7 @@ static void radeonTexturesGone( radeonContextPtr rmesa, int heap,
 {
    radeonTexObjPtr t, tmp;
 
-   foreach_s ( t, tmp, &rmesa->TexObjList[heap] ) {
+   foreach_s ( t, tmp, &rmesa->texture.objects[heap] ) {
       if ( t->memBlock->ofs >= offset + size ||
 	   t->memBlock->ofs + t->memBlock->size <= offset )
 	 continue;
@@ -251,14 +251,14 @@ static void radeonTexturesGone( radeonContextPtr rmesa, int heap,
       t = (radeonTexObjPtr) CALLOC( sizeof(*t) );
       if ( !t ) return;
 
-      t->memBlock = mmAllocMem( rmesa->texHeap[heap], size, 0, offset );
+      t->memBlock = mmAllocMem( rmesa->texture.heap[heap], size, 0, offset );
       if ( !t->memBlock ) {
 	 fprintf( stderr, "Couldn't alloc placeholder sz %x ofs %x\n",
 		  (int)size, (int)offset );
-	 mmDumpMemInfo( rmesa->texHeap[heap] );
+	 mmDumpMemInfo( rmesa->texture.heap[heap] );
 	 return;
       }
-      insert_at_head( &rmesa->TexObjList[heap], t );
+      insert_at_head( &rmesa->texture.objects[heap], t );
    }
 }
 
@@ -271,7 +271,7 @@ void radeonAgeTextures( radeonContextPtr rmesa, int heap )
 {
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
 
-   if ( sarea->texAge[heap] != rmesa->lastTexAge[heap] ) {
+   if ( sarea->texAge[heap] != rmesa->texture.age[heap] ) {
       int sz = 1 << rmesa->radeonScreen->logTexGranularity[heap];
       int nr = 0;
       int idx;
@@ -289,7 +289,7 @@ void radeonAgeTextures( radeonContextPtr rmesa, int heap )
 	    break;
 	 }
 
-	 if ( sarea->texList[heap][idx].age > rmesa->lastTexAge[heap] ) {
+	 if ( sarea->texList[heap][idx].age > rmesa->texture.age[heap] ) {
 	    radeonTexturesGone( rmesa, heap, idx * sz, sz,
 				sarea->texList[heap][idx].in_use );
 	 }
@@ -301,7 +301,7 @@ void radeonAgeTextures( radeonContextPtr rmesa, int heap )
 	 radeonResetGlobalLRU( rmesa, heap );
       }
 
-      rmesa->lastTexAge[heap] = sarea->texAge[heap];
+      rmesa->texture.age[heap] = sarea->texAge[heap];
    }
 }
 
@@ -655,13 +655,13 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
    /* Do we need to eject LRU texture objects? */
    if ( !t->memBlock ) {
       /* Allocate a memory block on a 4k boundary (1<<12 == 4096) */
-      t->memBlock = mmAllocMem( rmesa->texHeap[heap],
+      t->memBlock = mmAllocMem( rmesa->texture.heap[heap],
 				t->totalSize, 12, 0 );
 
 #if 0
       /* Try AGP before kicking anything out of local mem */
       if ( !t->memBlock && heap == RADEON_CARD_HEAP ) {
-	 t->memBlock = mmAllocMem( rmesa->texHeap[RADEON_AGP_HEAP],
+	 t->memBlock = mmAllocMem( rmesa->texture.heap[RADEON_AGP_HEAP],
 				   t->totalSize, 12, 0 );
 
 	 if ( t->memBlock )
@@ -671,14 +671,14 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 
       /* Kick out textures until the requested texture fits */
       while ( !t->memBlock ) {
-	 if ( rmesa->TexObjList[heap].prev->bound ) {
+	 if ( rmesa->texture.objects[heap].prev->bound ) {
 	    fprintf( stderr,
 		     "radeonUploadTexImages: ran into bound texture\n" );
 	    UNLOCK_HARDWARE( rmesa );
 	    return -1;
 	 }
-	 if ( rmesa->TexObjList[heap].prev ==
-	      &rmesa->TexObjList[heap] ) {
+	 if ( rmesa->texture.objects[heap].prev ==
+	      &rmesa->texture.objects[heap] ) {
 	    if ( rmesa->radeonScreen->IsPCI ) {
 	       fprintf( stderr, "radeonUploadTexImages: upload texture "
 			"failure on local texture heaps, sz=%d\n",
@@ -700,9 +700,9 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 	    }
 	 }
 
-	 radeonDestroyTexObj( rmesa, rmesa->TexObjList[heap].prev );
+	 radeonDestroyTexObj( rmesa, rmesa->texture.objects[heap].prev );
 
-	 t->memBlock = mmAllocMem( rmesa->texHeap[heap],
+	 t->memBlock = mmAllocMem( rmesa->texture.heap[heap],
 				   t->totalSize, 12, 0 );
       }
 
@@ -718,11 +718,11 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
       }
 #endif
 
-      if (t == rmesa->texunit[0].texobj) 
-	 RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_TEX0);
+      if ( t == rmesa->state.texture.unit[0].texobj )
+	 RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
 
-      if (t == rmesa->texunit[1].texobj) 
-	 RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_TEX1);
+      if ( t == rmesa->state.texture.unit[1].texobj )
+	 RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
    }
 
    /* Let the world know we've used this memory recently */
@@ -742,4 +742,3 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
    UNLOCK_HARDWARE(rmesa);
    return 0;
 }
-

@@ -50,7 +50,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 extern drmBufPtr radeonGetBufferLocked( radeonContextPtr rmesa );
 extern void radeonEmitPrim( radeonContextPtr rmesa );
-extern void radeonFlushPrims( radeonContextPtr rmesa ); 
+extern void radeonFlushPrims( radeonContextPtr rmesa );
 extern void radeonFlushPrimsLocked( radeonContextPtr rmesa );
 extern void radeonFlushPrimsGetBuffer( radeonContextPtr rmesa );
 extern void radeonFireBlitLocked( radeonContextPtr rmesa,
@@ -73,57 +73,55 @@ extern void radeonReleaseRetainedBuffer( radeonContextPtr rmesa );
 
 /* Can accomodate several state changes and primitive changes without
  * actually firing the buffer.
- */ 
-#define RADEON_STATECHANGE(rmesa, flag)			\
-do {							\
-   if (0) radeonPrintDirty(__FUNCTION__, flag);		\
-   if (rmesa->vertex_low != rmesa->vertex_last_prim)	\
-      radeonEmitPrim(rmesa);				\
-   rmesa->dirty |= flag;				\
+ */
+#define RADEON_STATECHANGE( rmesa, flag )				\
+do {									\
+   if ( 0 ) radeonPrintDirty( __FUNCTION__, flag );			\
+   if ( rmesa->dma.low != rmesa->dma.last )				\
+      radeonEmitPrim( rmesa );						\
+   rmesa->state.dirty |= flag;						\
 } while (0)
 
 
 /* Fire the buffered vertices no matter what.
  */
-#define RADEON_FIREVERTICES(rmesa)				\
-do {								\
-   if (rmesa->primnr || rmesa->vertex_low != rmesa->vertex_last_prim) {	\
-      if (0) fprintf(stderr, "RADEON_FIREVERTICES in %s\n", __FUNCTION__); \
-      radeonFlushPrims(rmesa);					\
-   }								\
+#define RADEON_FIREVERTICES( rmesa )					\
+do {									\
+   if ( rmesa->store.primnr || rmesa->dma.low != rmesa->dma.last ) {	\
+      if ( 0 )								\
+	 fprintf( stderr, "RADEON_FIREVERTICES in "__FUNCTION__"\n" );	\
+      radeonFlushPrims( rmesa );					\
+   }									\
 } while (0)
 
 
-static __inline void *radeonAllocDmaLow( radeonContextPtr rmesa, int bytes,
-					 const char *where )
+static __inline void *radeonAllocDmaLow( radeonContextPtr rmesa,
+					 int bytes, const char *where )
 {
-   if ( rmesa->vertex_low + bytes > rmesa->vertex_high ) {
-      if (0) fprintf(stderr, "%s flush for %d (%d/%d/%d)\n", where, bytes,
-		     rmesa->vertex_last_prim,
-		     rmesa->vertex_low, rmesa->vertex_high);
+   if ( rmesa->dma.low + bytes > rmesa->dma.high ) {
+      if (0) fprintf( stderr, "%s flush for %d (%d/%d/%d)\n",
+		      where, bytes, rmesa->dma.last,
+		      rmesa->dma.low, rmesa->dma.high );
       radeonFlushPrimsGetBuffer( rmesa );
    }
 
    {
-      char *head = (char *)rmesa->vertex_addr + rmesa->vertex_low;
-      if (0) fprintf(stderr, "%s: alloc %d (%d/%d/%d)\n",
-		     where, bytes, 
-		     rmesa->vertex_last_prim,
-		     rmesa->vertex_low, rmesa->vertex_high);
-      rmesa->vertex_low += bytes;
+      GLubyte *head = rmesa->dma.address + rmesa->dma.low;
+      if (0) fprintf( stderr, "%s: alloc %d (%d/%d/%d)\n",
+		      where, bytes, rmesa->dma.last,
+		      rmesa->dma.low, rmesa->dma.high );
+      rmesa->dma.low += bytes;
       return head;
    }
 }
 
 static __inline void *radeonAllocDmaHigh( radeonContextPtr rmesa, int bytes )
 {
-   if ( rmesa->vertex_low + bytes > rmesa->vertex_high ) 
+   if ( rmesa->dma.low + bytes > rmesa->dma.high )
       radeonFlushPrimsGetBuffer( rmesa );
 
-   {
-      rmesa->vertex_high -= bytes;
-      return (char *)rmesa->vertex_addr + rmesa->vertex_high;
-   }
+   rmesa->dma.high -= bytes;
+   return (void *)(rmesa->dma.address + rmesa->dma.high);
 }
 
 

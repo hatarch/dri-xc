@@ -861,8 +861,11 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       break;
 
    case GL_COMBINE_EXT:
-      rmesa->texunit[unit].last_image_fmt = 0; /* don't cache these results */
-      rmesa->texunit[unit].last_env_mode = 0;
+       /* Don't cache these results.
+	*/
+      rmesa->state.texture.unit[unit].format = 0;
+      rmesa->state.texture.unit[unit].envMode = 0;
+
       /* Step 0:
        * Calculate how many arguments we need to process.
        */
@@ -1052,7 +1055,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	   texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT ) {
 	 color_combine |= (texUnit->CombineScaleShiftRGB << 21);
 	 alpha_combine |= (texUnit->CombineScaleShiftA << 21);
-      } 
+      }
       else
       {
 	 color_combine |= RADEON_SCALE_4X;
@@ -1067,12 +1070,11 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       return;
    }
 
-   if (rmesa->texunit[unit].pp_txcblend != color_combine ||
-       rmesa->texunit[unit].pp_txablend != alpha_combine) 
-   {
-      RADEON_STATECHANGE( rmesa, (RADEON_UPLOAD_TEX0<<unit) );
-      rmesa->texunit[unit].pp_txcblend = color_combine;
-      rmesa->texunit[unit].pp_txablend = alpha_combine;
+   if ( rmesa->state.texture.unit[unit].pp_txcblend != color_combine ||
+	rmesa->state.texture.unit[unit].pp_txablend != alpha_combine ) {
+      RADEON_STATECHANGE( rmesa, (RADEON_UPLOAD_TEX0 << unit) );
+      rmesa->state.texture.unit[unit].pp_txcblend = color_combine;
+      rmesa->state.texture.unit[unit].pp_txablend = alpha_combine;
    }
 }
 
@@ -1081,24 +1083,24 @@ static void radeonUpdateTextureUnit( GLcontext *ctx, int unit )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
-   if (texUnit->_ReallyEnabled & (TEXTURE0_1D|TEXTURE0_2D)) {
+   if ( texUnit->_ReallyEnabled & (TEXTURE0_1D|TEXTURE0_2D) ) {
       struct gl_texture_object *tObj = texUnit->_Current;
       radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
       GLuint flag = RADEON_UPLOAD_TEX0<<unit;
       GLenum format;
 
       /* fallback if there's a texture border */
-      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
+      if ( tObj->Image[tObj->BaseLevel]->Border > 0 ) {
          FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, GL_TRUE );
          return;
       }
 
       /* Upload teximages (not pipelined)
        */
-      if (t->dirty_images) {
+      if ( t->dirty_images ) {
 	 RADEON_FIREVERTICES( rmesa );
 	 radeonSetTexImages( rmesa, tObj );
-	 if (!t->memBlock) {
+	 if ( !t->memBlock ) {
 	    FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, GL_TRUE );
 	    return;
 	 }
@@ -1107,37 +1109,37 @@ static void radeonUpdateTextureUnit( GLcontext *ctx, int unit )
       /* Update state if this is a different texture object to last
        * time.
        */
-      if (rmesa->texunit[unit].texobj != t) {
-	 if (rmesa->texunit[unit].texobj == 0) {
-	    RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
-	    rmesa->s_context.pp_cntl |= (RADEON_TEX_0_ENABLE |
-					 RADEON_TEX_BLEND_0_ENABLE) << unit;
-	 } 
-	 RADEON_STATECHANGE(rmesa, flag);
-	 rmesa->texunit[unit].texobj = t;
+      if ( rmesa->state.texture.unit[unit].texobj != t ) {
+	 if ( rmesa->state.texture.unit[unit].texobj == NULL ) {
+	    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+	    rmesa->state.context.pp_cntl |= (RADEON_TEX_0_ENABLE |
+					     RADEON_TEX_BLEND_0_ENABLE)<<unit;
+	 }
+	 RADEON_STATECHANGE( rmesa, flag );
+	 rmesa->state.texture.unit[unit].texobj = t;
 	 radeonUpdateTexLRU( rmesa, t ); /* done too often */
-      } 
+      }
 
       format = tObj->Image[tObj->BaseLevel]->Format;
-      if (rmesa->texunit[unit].last_image_fmt != format ||
-          rmesa->texunit[unit].last_env_mode != texUnit->EnvMode) {
-	 rmesa->texunit[unit].last_image_fmt = format;
-	 rmesa->texunit[unit].last_env_mode = texUnit->EnvMode;
+      if ( rmesa->state.texture.unit[unit].format != format ||
+	   rmesa->state.texture.unit[unit].envMode != texUnit->EnvMode ) {
+	 rmesa->state.texture.unit[unit].format = format;
+	 rmesa->state.texture.unit[unit].envMode = texUnit->EnvMode;
 	 radeonUpdateTextureEnv( ctx, unit );
       }
    }
-   else if (texUnit->_ReallyEnabled) {
+   else if ( texUnit->_ReallyEnabled ) {
       FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, GL_TRUE );
       return;
    }
    else {
       /* texture unit disabled */
-      rmesa->texunit[unit].texobj = 0;
-      rmesa->dirty &= ~(RADEON_UPLOAD_TEX0<<unit); 
+      rmesa->state.texture.unit[unit].texobj = 0;
+      rmesa->state.dirty &= ~(RADEON_UPLOAD_TEX0 << unit);
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-      rmesa->s_context.pp_cntl &= ~((RADEON_TEX_0_ENABLE |
-				     RADEON_TEX_BLEND_0_ENABLE) << unit);      
-   }   
+      rmesa->state.context.pp_cntl &= ~((RADEON_TEX_0_ENABLE |
+					 RADEON_TEX_BLEND_0_ENABLE) << unit);
+   }
 }
 
 void radeonUpdateTextureState( GLcontext *ctx )
