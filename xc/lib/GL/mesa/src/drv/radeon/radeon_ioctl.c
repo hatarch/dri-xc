@@ -40,7 +40,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "mem.h"
 
-#define RADEON_TIMEOUT        2048
+#define RADEON_TIMEOUT             2048
+#define USE_IN_MEMORY_SCRATCH_REGS 0
 
 
 /* =============================================================
@@ -346,6 +347,7 @@ void radeonFireBlitLocked( radeonContextPtr rmesa, drmBufPtr buffer,
  * long as we want for a frame to complete.  If it never does, then
  * the card has locked.
  */
+#if USE_IN_MEMORY_SCRATCH_REGS
 static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
 {
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
@@ -368,6 +370,34 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
 
    return wait;
 }
+#else
+static void delay( void ) {
+/* Prevent an optimizing compiler from removing a spin loop */
+}
+
+static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
+{
+   unsigned char *RADEONMMIO = rmesa->radeonScreen->mmio.map;
+   RADEONSAREAPrivPtr sarea = rmesa->sarea;
+   CARD32 frame;
+   int wait = 0;
+   int i;
+
+   while ( 1 ) {
+      frame = INREG( RADEON_LAST_FRAME_REG );
+      if ( sarea->last_frame - frame <= RADEON_MAX_OUTSTANDING ) {
+	 break;
+      }
+      wait++;
+      /* Spin in place a bit so we aren't hammering the bus */
+      for ( i = 0 ; i < 1024 ; i++ ) {
+	 delay();
+      }
+   }
+
+   return wait;
+}
+#endif
 
 /* Copy the back color buffer to the front color buffer.
  */
@@ -502,7 +532,11 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = rmesa->driDrawable;
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
+#if USE_IN_MEMORY_SCRATCH_REGS
    __volatile__ CARD32 *scratch = rmesa->radeonScreen->scratch;
+#else
+   unsigned char *RADEONMMIO = rmesa->radeonScreen->mmio.map;
+#endif
    CARD32 clear;
    GLuint flags = 0;
    GLint ret, i;
@@ -553,12 +587,25 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
 
    /* Throttle the number of clear ioctls we do.
     */
+#if USE_IN_MEMORY_SCRATCH_REGS
    while ( 1 ) {
       clear = scratch[2];
       if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
 	 break;
       }
    }
+#else
+   while ( 1 ) {
+      clear = INREG( RADEON_LAST_CLEAR_REG );
+      if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
+	 break;
+      }
+      /* Spin in place a bit so we aren't hammering the bus */
+      for ( i = 0 ; i < 1024 ; i++ ) {
+	 delay();
+      }
+   }
+#endif
 
    if ( rmesa->dirty & ~RADEON_UPLOAD_CLIPRECTS ) {
       radeonEmitHwStateLocked( rmesa );
