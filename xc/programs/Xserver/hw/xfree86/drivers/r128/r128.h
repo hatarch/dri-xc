@@ -198,7 +198,6 @@ typedef struct {
     Bool              CRTOnly;      /* Only use External CRT instead of FP   */
     CARD8             *VBIOS;       /* Video BIOS for mode validation on FPs */
     int               FPBIOSstart;  /* Start of the flat panel info          */
-    Bool              PPCFPHack;    /* Don't use the FP registers on the PPC */
 
 				/* Computed values for FPs */
     int               PanelXRes;
