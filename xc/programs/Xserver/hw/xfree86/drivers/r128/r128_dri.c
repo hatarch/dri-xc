@@ -244,7 +244,7 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
 	return FALSE;
     }
 
-    pR128->agpSize = 64 * 1024;	/* FIXME -- arbitrary */
+    pR128->agpSize = 16 * 1024;	/* FIXME -- arbitrary */
     if ((ret = drmAgpAlloc(pR128->drmFD,
 			   pR128->agpSize, &pR128->agpMemHandle)) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Out of memory (%d)\n", ret);
