@@ -236,7 +236,6 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       assert(t->image[0][i].x == 0
              || (size < BLIT_WIDTH_BYTES && t->image[0][i].height == 1));
 #endif
-      curOffset += size;
 
       if (0)
          fprintf(stderr,
@@ -244,6 +243,9 @@ static void r200SetTexImages( r200ContextPtr rmesa,
                  i, texImage->Width, texImage->Height,
                  t->image[0][i].x, t->image[0][i].y,
                  t->image[0][i].width, t->image[0][i].height, size, curOffset);
+
+      curOffset += size;
+
    }
 
    /* Align the total size of texture memory block.
@@ -755,16 +757,18 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
-   const struct gl_texture_object *tObj = texUnit->_Current;
-   const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
    GLuint color_combine, alpha_combine;
    GLuint color_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND2];
    GLuint alpha_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND2];
 
+   /* texUnit->_Current can be NULL if and only if the texture unit is
+    * not actually enabled.
+    */
+   assert( (texUnit->_ReallyEnabled == 0)
+	   || (texUnit->_Current != NULL) );
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, "%s( %p, %d ) format=%s\n", __FUNCTION__,
-	       ctx, unit, _mesa_lookup_enum_by_nr( format ) );
+      fprintf( stderr, "%s( %p, %d )\n", __FUNCTION__, ctx, unit );
    }
 
    /* Set the texture environment state.  Isn't this nice and clean?
@@ -782,6 +786,8 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
       alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
    }
    else {
+      const struct gl_texture_object *tObj = texUnit->_Current;
+      const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
       GLuint color_arg[3], alpha_arg[3];
       GLuint i, numColorArgs = 0, numAlphaArgs = 0;
       GLuint RGBshift = texUnit->CombineScaleShiftRGB;
@@ -1071,6 +1077,10 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 
 	 case GL_DOT3_RGB_EXT:
 	 case GL_DOT3_RGBA_EXT:
+	    /* The EXT version of the DOT3 extension does not support the
+	     * scale factor, but the ARB version (and the version in OpenGL
+	     * 1.3) does.
+	     */
 	    RGBshift = 0;
 	    Ashift = 0;
 	    /* FALLTHROUGH */
@@ -1189,16 +1199,13 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    return GL_FALSE;
 	 }
 
-
 	 if ( (texUnit->CombineModeRGB == GL_DOT3_RGB_EXT)
 	      || (texUnit->CombineModeRGB == GL_DOT3_RGB) ) {
 	    alpha_scale |= R200_TXA_DOT_ALPHA;
 	 }
 
 	 /* Step 3:
-	  * Apply the scale factor.  The EXT version of the DOT3 extension does
-	  * not support the scale factor, but the ARB version (and the version in
-	  * OpenGL 1.3) does.
+	  * Apply the scale factor.
 	  */
 	 color_scale &= ~R200_TXC_SCALE_MASK;
 	 alpha_scale &= ~R200_TXA_SCALE_MASK;
@@ -1228,11 +1235,11 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
    return GL_TRUE;
 }
 
-#define TEXOBJ_TXFILTER_MASK (R200_MAX_MIP_LEVEL_MASK |	\
+#define TEXOBJ_TXFILTER_MASK (R200_MAX_MIP_LEVEL_MASK |		\
 			      R200_MIN_FILTER_MASK | 		\
 			      R200_MAG_FILTER_MASK |		\
 			      R200_MAX_ANISO_MASK |		\
-			      R200_YUV_TO_RGB |		\
+			      R200_YUV_TO_RGB |			\
 			      R200_YUV_TEMPERATURE_MASK |	\
 			      R200_CLAMP_S_MASK | 		\
 			      R200_CLAMP_T_MASK)
@@ -1240,14 +1247,14 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 #define TEXOBJ_TXFORMAT_MASK (R200_TXFORMAT_WIDTH_MASK |	\
 			      R200_TXFORMAT_HEIGHT_MASK |	\
 			      R200_TXFORMAT_FORMAT_MASK |	\
-                              R200_TXFORMAT_F5_WIDTH_MASK |     \
-                              R200_TXFORMAT_F5_HEIGHT_MASK |    \
-			      R200_TXFORMAT_ALPHA_IN_MAP |      \
-			      R200_TXFORMAT_CUBIC_MAP_ENABLE |  \
+                              R200_TXFORMAT_F5_WIDTH_MASK |	\
+                              R200_TXFORMAT_F5_HEIGHT_MASK |	\
+			      R200_TXFORMAT_ALPHA_IN_MAP |	\
+			      R200_TXFORMAT_CUBIC_MAP_ENABLE |	\
                               R200_TXFORMAT_NON_POWER2)
 
-#define TEXOBJ_TXFORMAT_X_MASK (R200_DEPTH_LOG2_MASK |    \
-                                R200_TEXCOORD_MASK |      \
+#define TEXOBJ_TXFORMAT_X_MASK (R200_DEPTH_LOG2_MASK |		\
+                                R200_TEXCOORD_MASK |		\
                                 R200_VOLUME_FILTER_MASK)
 
 
@@ -1533,7 +1540,7 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
       if ( !t->base.memBlock ) 
 	 return GL_FALSE;
    }
-      
+
    return GL_TRUE;
 }
 
