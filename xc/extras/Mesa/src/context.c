@@ -2,9 +2,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.5
+ * Version:  4.0.2
  *
- * Copyright (C) 1999-2001  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -71,11 +71,22 @@
 #endif
 
 #ifndef MESA_VERBOSE
-int MESA_VERBOSE = 0;
+int MESA_VERBOSE = 0
+/*                 | VERBOSE_PIPELINE */
+/*                 | VERBOSE_IMMEDIATE */
+/*                 | VERBOSE_VARRAY */
+/*                 | VERBOSE_TEXTURE */
+/*                 | VERBOSE_API */
+/*                 | VERBOSE_DRIVER */
+/*                 | VERBOSE_STATE */
+/*                 | VERBOSE_DISPLAY_LIST */
+;
 #endif
 
 #ifndef MESA_DEBUG_FLAGS
-int MESA_DEBUG_FLAGS = 0;
+int MESA_DEBUG_FLAGS = 0
+/*                 | DEBUG_ALWAYS_FLUSH */
+;
 #endif
 
 /**********************************************************************/
@@ -1377,50 +1388,6 @@ alloc_proxy_textures( GLcontext *ctx )
 }
 
 
-static void add_debug_flags( const char *debug )
-{
-#ifdef MESA_DEBUG
-   if (strstr(debug, "varray")) 
-      MESA_VERBOSE |= VERBOSE_VARRAY;
-
-   if (strstr(debug, "tex")) 
-      MESA_VERBOSE |= VERBOSE_TEXTURE;
-
-   if (strstr(debug, "imm")) 
-      MESA_VERBOSE |= VERBOSE_IMMEDIATE;
-
-   if (strstr(debug, "pipe")) 
-      MESA_VERBOSE |= VERBOSE_PIPELINE;
-
-   if (strstr(debug, "driver")) 
-      MESA_VERBOSE |= VERBOSE_DRIVER;
-
-   if (strstr(debug, "state")) 
-      MESA_VERBOSE |= VERBOSE_STATE;
-
-   if (strstr(debug, "api")) 
-      MESA_VERBOSE |= VERBOSE_API;
-
-   if (strstr(debug, "list")) 
-      MESA_VERBOSE |= VERBOSE_DISPLAY_LIST;
-
-   if (strstr(debug, "lighting")) 
-      MESA_VERBOSE |= VERBOSE_LIGHTING;
-
-   if (strstr(debug, "prim")) 
-      MESA_VERBOSE |= VERBOSE_PRIMS;
-
-   if (strstr(debug, "vert")) 
-      MESA_VERBOSE |= VERBOSE_VERTS;
-   
-   /* Debug flag:
-    */
-   if (strstr(debug, "flush")) 
-      MESA_DEBUG_FLAGS |= DEBUG_ALWAYS_FLUSH;
-#endif
-}
-
-
 /*
  * Initialize a GLcontext struct.  This includes allocating all the
  * other structs and arrays which hang off of the context by pointers.
@@ -1583,13 +1550,6 @@ _mesa_initialize_context( GLcontext *ctx,
 #endif
    trInitDispatch(ctx->TraceDispatch);
 #endif
-
-
-   if (getenv("MESA_DEBUG"))
-      add_debug_flags(getenv("MESA_DEBUG"));
-
-   if (getenv("MESA_VERBOSE"))
-      add_debug_flags(getenv("MESA_VERBOSE"));
 
    return GL_TRUE;
 }
@@ -2085,6 +2045,9 @@ _mesa_error( GLcontext *ctx, GLenum error, const char *where )
       }
       fprintf(stderr, "Mesa user error: %s in %s\n", errstr, where);
    }
+
+   if (!ctx)
+      return;
 
    if (ctx->ErrorValue == GL_NO_ERROR) {
       ctx->ErrorValue = error;
