@@ -32,17 +32,18 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
+#include "glheader.h"
 #include "enums.h"
 #include "mtypes.h"
 #include "macros.h"
 #include "texutil.h"
+#include "swrast/swrast.h"
+
 #include "r200_context.h"
 #include "r200_ioctl.h"
 #include "r200_pixel.h"
 
 #include "xf86drm.h"
-#include "swrast/swrast.h"
-
 
 
 

@@ -141,9 +141,10 @@ struct r200_tex_obj {
    GLuint bufAddr;			/* Offset to start of locally
 					   shared texture block */
 
-   GLuint dirty_images;			/* Flags for whether or not
+   GLuint dirty_images[6];		/* Flags for whether or not
 					   images need to be uploaded to
-					   local or AGP texture space */
+					   local or AGP texture space.
+					   Six cube faces. */
 
    GLuint dirty_state;		        /* Flags (1 per texunit) for
 					   whether or not this texobj
@@ -154,18 +155,22 @@ struct r200_tex_obj {
 
    GLint heap;				/* Texture heap currently stored in */
 
-   drmRadeonTexImage image[RADEON_MAX_TEXTURE_LEVELS];
+   drmRadeonTexImage image[6][RADEON_MAX_TEXTURE_LEVELS];
+					/* Six, for the cube faces */
 
    GLint totalSize;			/* Total size of the texture
-					   including all mipmap levels */
+					   including all mipmap levels,
+					   and all six cube faces */
 
    GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
    GLuint pp_txformat_x;
-   GLuint pp_txoffset;
+   GLuint pp_txoffset;		        /* Image location in texmem.
+					   All cube faces follow. */
    GLuint pp_txsize;		        /* npot only */
    GLuint pp_txpitch;		        /* npot only */
    GLuint pp_border_color;
+   GLuint pp_cubic_faces;	        /* cube face 1,2,3,4 log2 sizes */
 
    /* texObj->Image[firstLevel] through texObj->Image[lastLevel] are the
     * images to upload.
@@ -253,10 +258,10 @@ struct r200_state_atom {
 #define VPT_SE_VPORT_ZOFFSET         6
 #define VPT_STATE_SIZE      7
 
-#define ZBS_CMD_0              0
-#define ZBS_SE_ZBIAS_FACTOR             1
-#define ZBS_SE_ZBIAS_CONSTANT           2
-#define ZBS_STATE_SIZE         3
+#define ZBS_CMD_0               0
+#define ZBS_SE_ZBIAS_FACTOR     1
+#define ZBS_SE_ZBIAS_CONSTANT   2
+#define ZBS_STATE_SIZE          3
 
 #define MSC_CMD_0               0
 #define MSC_RE_MISC             1
@@ -267,15 +272,25 @@ struct r200_state_atom {
 #define TAM_STATE_SIZE          2
 
 #define TEX_CMD_0                   0
-#define TEX_PP_TXFILTER             1
-#define TEX_PP_TXFORMAT             2
-#define TEX_PP_TXFORMAT_X           3
-#define TEX_PP_TXSIZE               4
-#define TEX_PP_TXPITCH              5
-#define TEX_PP_BORDER_COLOR         6
+#define TEX_PP_TXFILTER             1  /*2c00*/
+#define TEX_PP_TXFORMAT             2  /*2c04*/
+#define TEX_PP_TXFORMAT_X           3  /*2c08*/
+#define TEX_PP_TXSIZE               4  /*2c0c*/
+#define TEX_PP_TXPITCH              5  /*2c10*/
+#define TEX_PP_BORDER_COLOR         6  /*2c14*/
 #define TEX_CMD_1                   7
-#define TEX_PP_TXOFFSET             8
+#define TEX_PP_TXOFFSET             8  /*2d00 */
 #define TEX_STATE_SIZE              9
+
+#define CUBE_CMD_0                  0  /* 1 register follows */
+#define CUBE_PP_CUBIC_FACES         1  /* 0x2c18 */
+#define CUBE_CMD_1                  2  /* 5 registers follow */
+#define CUBE_PP_CUBIC_OFFSET_F1     3  /* 0x2d04 */
+#define CUBE_PP_CUBIC_OFFSET_F2     4  /* 0x2d08 */
+#define CUBE_PP_CUBIC_OFFSET_F3     5  /* 0x2d0c */
+#define CUBE_PP_CUBIC_OFFSET_F4     6  /* 0x2d10 */
+#define CUBE_PP_CUBIC_OFFSET_F5     7  /* 0x2d14 */
+#define CUBE_STATE_SIZE             8
 
 #define PIX_CMD_0                   0
 #define PIX_PP_TXCBLEND             1
@@ -499,6 +514,7 @@ struct r200_hw_state {
    struct r200_state_atom tam;
    struct r200_state_atom tf;
    struct r200_state_atom tex[2];
+   struct r200_state_atom cube[2];
    struct r200_state_atom zbs;
    struct r200_state_atom mtl[2]; 
    struct r200_state_atom mat[5]; 

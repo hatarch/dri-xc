@@ -32,6 +32,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "api_arrayelt.h"
+#include "mmath.h"
+#include "enums.h"
+#include "colormac.h"
+
+#include "swrast/swrast.h"
+#include "array_cache/acache.h"
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
+#include "swrast_setup/swrast_setup.h"
+
+
 #include "r200_context.h"
 #include "r200_ioctl.h"
 #include "r200_state.h"
@@ -39,19 +53,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_tex.h"
 #include "r200_swtcl.h"
 #include "r200_vtxfmt.h"
-
-#include "mem.h"
-#include "mmath.h"
-#include "enums.h"
-#include "colormac.h"
-#include "light.h"
-#include "api_arrayelt.h"
-
-#include "swrast/swrast.h"
-#include "array_cache/acache.h"
-#include "tnl/tnl.h"
-#include "tnl/t_pipeline.h"
-#include "swrast_setup/swrast_setup.h"
 
 
 /* =============================================================
@@ -1972,7 +1973,7 @@ static void update_texturematrix( GLcontext *ctx )
 
 	 rmesa->TexMatCompSel |= R200_OUTPUT_TEX_0 << unit;
 
-	 if (rmesa->TexGenEnabled & (R200_TEXMAT_0_ENABLE << unit)) {
+	 if (rmesa->TexMatEnabled & (R200_TEXMAT_0_ENABLE << unit)) {
 	    /* Need to preconcatenate any active texgen 
 	     * obj/eyeplane matrices:
 	     */

@@ -90,6 +90,8 @@ typedef struct {
    unsigned int agp_buffer_offset;	/* offset in card memory space */
    unsigned int agp_texture_offset;	/* offset in card memory space */
    unsigned int agp_base;
+
+   GLboolean drmSupportsCubeMaps;       /* need radeon kernel module >=1.7 */
 } r200ScreenRec, *r200ScreenPtr;
 
 #endif

@@ -36,20 +36,19 @@ SOFTWARE.
  *
  */
 
-#include "r200_context.h"
-#include "r200_state.h"
-#include "r200_ioctl.h"
-#include "r200_swtcl.h"
-#include "r200_tex.h"
-
+#include "glheader.h"
+#include "imports.h"
 #include "context.h"
 #include "colormac.h"
 #include "mmath.h"
 #include "macros.h"
 #include "simple_list.h"
-#include "enums.h"
-#include "mem.h"
 
+#include "r200_context.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
+#include "r200_swtcl.h"
+#include "r200_tex.h"
 
 
 /* Destroy hardware state associated with texture `t'.
@@ -76,12 +75,16 @@ void r200DestroyTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
          rmesa->state.texture.unit[0].texobj = NULL;
 	 remove_from_list( &rmesa->hw.tex[0] );
 	 make_empty_list( &rmesa->hw.tex[0] );
+	 remove_from_list( &rmesa->hw.cube[0] );
+	 make_empty_list( &rmesa->hw.cube[0] );
       }
 
       if ( t == rmesa->state.texture.unit[1].texobj ) {
          rmesa->state.texture.unit[1].texobj = NULL;
 	 remove_from_list( &rmesa->hw.tex[1] );
 	 make_empty_list( &rmesa->hw.tex[1] );
+	 remove_from_list( &rmesa->hw.cube[1] );
+	 make_empty_list( &rmesa->hw.cube[1] );
       }
    }
 
@@ -94,6 +97,8 @@ void r200DestroyTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
  */
 void r200SwapOutTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
 {
+   GLuint face;
+
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
       fprintf( stderr, __FUNCTION__"( %p, %p )\n", t, t->tObj );
    }
@@ -103,7 +108,8 @@ void r200SwapOutTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
       t->memBlock = NULL;
    }
 
-   t->dirty_images = ~0;
+   for (face = 0; face < 6; face++)
+      t->dirty_images[face] = ~0;
    move_to_tail( &rmesa->texture.swapped, t );
 }
 
@@ -337,24 +343,24 @@ static void r200UploadAGPClientSubImage( r200ContextPtr rmesa,
    switch ( texFormat->TexelBytes ) {
    case 1:
       blit_format = R200_CP_COLOR_FORMAT_CI8;
-      srcPitch = t->image[0].width * texFormat->TexelBytes;
-      dstPitch = t->image[0].width * texFormat->TexelBytes;
+      srcPitch = t->image[0][0].width * texFormat->TexelBytes;
+      dstPitch = t->image[0][0].width * texFormat->TexelBytes;
       break;
    case 2:
       blit_format = R200_CP_COLOR_FORMAT_RGB565;
-      srcPitch = t->image[0].width * texFormat->TexelBytes;
-      dstPitch = t->image[0].width * texFormat->TexelBytes;
+      srcPitch = t->image[0][0].width * texFormat->TexelBytes;
+      dstPitch = t->image[0][0].width * texFormat->TexelBytes;
       break;
    case 4:
       blit_format = R200_CP_COLOR_FORMAT_ARGB8888;
-      srcPitch = t->image[0].width * texFormat->TexelBytes;
-      dstPitch = t->image[0].width * texFormat->TexelBytes;
+      srcPitch = t->image[0][0].width * texFormat->TexelBytes;
+      dstPitch = t->image[0][0].width * texFormat->TexelBytes;
       break;
    default:
       return;
    }
 
-   t->image[hwlevel].data = texImage->Data;
+   t->image[0][hwlevel].data = texImage->Data;
    srcOffset = r200AgpOffsetFromVirtual( rmesa, texImage->Data );
 
    assert( srcOffset != ~0 );
@@ -373,8 +379,8 @@ static void r200UploadAGPClientSubImage( r200ContextPtr rmesa,
 		 t->bufAddr,
 		 x, 
 		 y, 
-		 t->image[hwlevel].x + x,
-		 t->image[hwlevel].y + y, 
+		 t->image[0][hwlevel].x + x,
+		 t->image[0][hwlevel].y + y, 
 		 width,
 		 height );
 
@@ -404,7 +410,7 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
       return;
    }
 
-   t->image[0].data = texImage->Data;
+   t->image[0][0].data = texImage->Data;
 
    /* Currently don't need to cope with small pitches.
     */
@@ -507,7 +513,8 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
 static void r200UploadSubImage( r200ContextPtr rmesa,
 				r200TexObjPtr t, 
 				GLint hwlevel,
-				GLint x, GLint y, GLint width, GLint height )
+				GLint x, GLint y, GLint width, GLint height,
+                                GLuint face )
 {
    struct gl_texture_image *texImage;
    const struct gl_texture_format *texFormat;
@@ -524,13 +531,35 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
 	       level, width, height);
    }
 
+   ASSERT(face < 6);
+
    /* Ensure we have a valid texture to upload */
    if ( ( hwlevel < 0 ) || ( hwlevel >= RADEON_MAX_TEXTURE_LEVELS ) ) {
       _mesa_problem(NULL, "bad texture level in r200UploadSubimage");
       return;
    }
 
-   texImage = t->tObj->Image[level];
+   switch (face) {
+   case 0:
+      texImage = t->tObj->Image[level];
+      break;
+   case 1:
+      texImage = t->tObj->NegX[level];
+      break;
+   case 2:
+      texImage = t->tObj->PosY[level];
+      break;
+   case 3:
+      texImage = t->tObj->NegY[level];
+      break;
+   case 4:
+      texImage = t->tObj->PosZ[level];
+      break;
+   case 5:
+      texImage = t->tObj->NegZ[level];
+      break;
+   }
+
    if ( !texImage ) {
       if ( R200_DEBUG & DEBUG_TEXTURE )
 	 fprintf( stderr, "%s: texImage %d is NULL!\n", __FUNCTION__, level );
@@ -584,20 +613,21 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    imageHeight = texImage->Height;
 
    offset = t->bufAddr;
+
    if (texFormat->TexelBytes == 0)
-      pitch = (t->image[0].width * 1) / 64;
+      pitch = (t->image[face][0].width * 1) / 64;
    else
-      pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
+      pitch = (t->image[face][0].width * texFormat->TexelBytes) / 64;
 
 
    if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) )
    {
       GLint imageX = 0;
       GLint imageY = 0;
-      GLint blitX = t->image[hwlevel].x;
-      GLint blitY = t->image[hwlevel].y;
-      GLint blitWidth = t->image[hwlevel].width;
-      GLint blitHeight = t->image[hwlevel].height;
+      GLint blitX = t->image[face][hwlevel].x;
+      GLint blitY = t->image[face][hwlevel].y;
+      GLint blitWidth = t->image[face][hwlevel].width;
+      GLint blitHeight = t->image[face][hwlevel].height;
       fprintf( stderr, "   upload image: %d,%d at %d,%d\n",
 	       imageWidth, imageHeight, imageX, imageY );
       fprintf( stderr, "   upload  blit: %d,%d at %d,%d\n",
@@ -607,7 +637,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
 	       (GLuint)offset, (GLuint)pitch, hwlevel, level, format );
    }
 
-   t->image[hwlevel].data = texImage->Data;
+   t->image[face][hwlevel].data = texImage->Data;
 
    /* Init the DRM_RADEON_TEXTURE command / drmRadeonTexture struct.
     * NOTE: we're always use a 1KB-wide blit and I8 texture format.
@@ -629,9 +659,9 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
          tex.height = 4;
    }
    tex.image = &tmp;
-   
+
    /* copy (x,y,width,height,data) */
-   memcpy( &tmp, &t->image[hwlevel], sizeof(drmRadeonTexImage) );
+   memcpy( &tmp, &t->image[face][hwlevel], sizeof(drmRadeonTexImage) );
 
    LOCK_HARDWARE( rmesa );
    do {
@@ -653,8 +683,8 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
       fprintf( stderr, "   image width=%d height=%d\n",
 	       imageWidth, imageHeight );
       fprintf( stderr, "    blit width=%d height=%d data=%p\n",
-	       t->image[hwlevel].width, t->image[hwlevel].height,
-	       t->image[hwlevel].data );
+	       t->image[face][hwlevel].width, t->image[face][hwlevel].height,
+	       t->image[face][hwlevel].data );
       exit( 1 );
    }
 }
@@ -665,7 +695,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
  * require removing our own and/or other client's texture objects to
  * make room for these images.
  */
-int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
+int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t, GLuint face )
 {
    const int numLevels = t->lastLevel - t->firstLevel + 1;
    int heap;
@@ -746,19 +776,18 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
    UNLOCK_HARDWARE( rmesa );
 
    /* Upload any images that are new */
-   if (t->dirty_images) {
+   if (t->dirty_images[face]) {
       int hwlevel;
       for ( hwlevel = 0 ; hwlevel < numLevels ; hwlevel++ ) {
-         if ( t->dirty_images & (1 << (hwlevel+t->firstLevel)) ) {
+         if ( t->dirty_images[face] & (1 << (hwlevel+t->firstLevel)) ) {
             r200UploadSubImage( rmesa, t, hwlevel, 
-				0, 0,
-				t->image[hwlevel].width, 
-				t->image[hwlevel].height );
+                                0, 0,
+                                t->image[face][hwlevel].width, 
+                                t->image[face][hwlevel].height, face );
          }
       }
-      t->dirty_images = 0;
+      t->dirty_images[face] = 0;
    }
-
 
 
    if (R200_DEBUG & DEBUG_SYNC) {

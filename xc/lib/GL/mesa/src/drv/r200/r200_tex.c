@@ -32,22 +32,23 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include "r200_context.h"
-#include "r200_state.h"
-#include "r200_ioctl.h"
-#include "r200_swtcl.h"
-#include "r200_tex.h"
-
+#include "glheader.h"
+#include "imports.h"
 #include "colormac.h"
 #include "context.h"
 #include "enums.h"
 #include "image.h"
-#include "mem.h"
 #include "mmath.h"
 #include "simple_list.h"
 #include "texformat.h"
 #include "texstore.h"
 #include "texutil.h"
+
+#include "r200_context.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
+#include "r200_swtcl.h"
+#include "r200_tex.h"
 
 
 /* =============================================================
@@ -484,7 +485,7 @@ static void r200TexImage1D( GLcontext *ctx, GLenum target, GLint level,
                           width, border, format, type, pixels,
                           &ctx->Unpack, texObj, texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 
@@ -503,7 +504,7 @@ static void r200TexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
    assert( t ); /* this _should_ be true */
    if ( t ) {
       r200SwapOutTexObj( rmesa, t );
-      t->dirty_images |= (1 << level);
+      t->dirty_images[0] |= (1 << level);
    }
    else {
       t = r200AllocTexObj(texObj);
@@ -518,7 +519,7 @@ static void r200TexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
 			     format, type, pixels, packing, texObj,
 			     texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 
@@ -532,6 +533,22 @@ static void r200TexImage2D( GLcontext *ctx, GLenum target, GLint level,
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    r200TexObjPtr t = (r200TexObjPtr)texObj->DriverData;
+   GLuint face;
+
+   /* which cube face or ordinary 2D image */
+   switch (target) {
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_X:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_X:
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_Y:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_Y:
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_Z:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
+      face = (GLuint) target - (GLuint) GL_TEXTURE_CUBE_MAP_POSITIVE_X;
+      ASSERT(face < 6);
+      break;
+   default:
+      face = 0;
+   }
 
    if ( t ) {
       r200SwapOutTexObj( rmesa, t );
@@ -569,7 +586,7 @@ static void r200TexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			     width, height, border, format, type, pixels,
 			     &ctx->Unpack, texObj, texImage);
       
-      t->dirty_images |= (1 << level);
+      t->dirty_images[face] |= (1 << level);
    }
 }
 
@@ -585,8 +602,24 @@ static void r200TexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    r200TexObjPtr t = (r200TexObjPtr) texObj->DriverData;
+   GLuint face;
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
+
+   /* which cube face or ordinary 2D image */
+   switch (target) {
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_X:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_X:
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_Y:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_Y:
+   case GL_TEXTURE_CUBE_MAP_POSITIVE_Z:
+   case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
+      face = (GLuint) target - (GLuint) GL_TEXTURE_CUBE_MAP_POSITIVE_X;
+      ASSERT(face < 6);
+      break;
+   default:
+      face = 0;
+   }
 
    assert( t ); /* this _should_ be true */
    if ( t ) {
@@ -605,7 +638,7 @@ static void r200TexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[face] |= (1 << level);
 }
 
 
@@ -661,7 +694,7 @@ static void r200TexImage3D( GLcontext *ctx, GLenum target, GLint level,
                              format, type, pixels,
 			     &ctx->Unpack, texObj, texImage);
       
-      t->dirty_images |= (1 << level);
+      t->dirty_images[0] |= (1 << level);
    }
 }
 
@@ -698,7 +731,7 @@ r200TexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
                              width, height, depth,
                              format, type, pixels, packing, texObj, texImage);
 
-   t->dirty_images |= (1 << level);
+   t->dirty_images[0] |= (1 << level);
 }
 
 

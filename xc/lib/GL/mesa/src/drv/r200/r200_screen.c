@@ -33,14 +33,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include <dlfcn.h>
-#include <stdlib.h>
+
+#include "glheader.h"
+#include "imports.h"
+#include "context.h"
 
 #include "r200_screen.h"
 #include "r200_context.h"
 #include "r200_ioctl.h"
 
-#include "mem.h"
-#include "context.h"
 
 #if 1
 /* Including xf86PciInfo.h introduces a bunch of errors...
@@ -100,8 +101,6 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
 
-
-
    /* Allocate the private area */
    r200Screen = (r200ScreenPtr) CALLOC( sizeof(*r200Screen) );
    if ( !r200Screen ) {
@@ -110,6 +109,11 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
 
+   /* Check if kernel module is new enough to support cube maps */
+   if (sPriv->drmMajor * 100 + sPriv->drmMinor >= 107)
+      r200Screen->drmSupportsCubeMaps = GL_TRUE;
+   else
+      r200Screen->drmSupportsCubeMaps = GL_FALSE;
 
    switch ( r200DRIPriv->deviceID ) {
    case PCI_CHIP_R200_QD:

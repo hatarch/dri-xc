@@ -32,6 +32,13 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "context.h"
+#include "macros.h"
+#include "mmath.h"
+#include "texformat.h"
+
 #include "r200_context.h"
 #include "r200_state.h"
 #include "r200_ioctl.h"
@@ -39,19 +46,16 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_tex.h"
 #include "r200_tcl.h"
 
-#include "colormac.h"
-#include "context.h"
-#include "enums.h"
-#include "macros.h"
-#include "mem.h"
-#include "mmath.h"
-#include "simple_list.h"
-#include "texformat.h"
 
-
+/*
+ * This function computes the number of bytes of storage needed for
+ * the given texture object (all mipmap levels, all cube faces).
+ * The t->image[face][level].x/y/width/height parameters for upload/blitting
+ * are computed here.
+ * t->pp_txfilter, t->pp_txformat, etc. will be set here too.
+ */
 static void r200SetTexImages( r200ContextPtr rmesa,
-			      struct gl_texture_object *tObj,
-			      GLenum target )
+			      struct gl_texture_object *tObj )
 {
    r200TexObjPtr t = (r200TexObjPtr)tObj->DriverData;
    const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
@@ -125,9 +129,10 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 	      tObj->MaxLevel); 
 
 
-   switch (target) {
+   switch (tObj->Target) {
    case GL_TEXTURE_1D:
    case GL_TEXTURE_2D:
+   case GL_TEXTURE_CUBE_MAP:
       firstLevel = tObj->BaseLevel + (GLint)(tObj->MinLod + 0.5);
       firstLevel = MAX2(firstLevel, tObj->BaseLevel);
       lastLevel = tObj->BaseLevel + (GLint)(tObj->MaxLod + 0.5);
@@ -202,14 +207,14 @@ static void r200SetTexImages( r200ContextPtr rmesa,
          curOffset = (curOffset + 0x1f) & ~0x1f;
       }
 
-      t->image[i].x = curOffset % BLIT_WIDTH_BYTES;
-      t->image[i].y = curOffset / BLIT_WIDTH_BYTES;
-      t->image[i].width  = MIN2(size, BLIT_WIDTH_BYTES);
-      t->image[i].height = size / t->image[i].width;
+      t->image[0][i].x = curOffset % BLIT_WIDTH_BYTES;
+      t->image[0][i].y = curOffset / BLIT_WIDTH_BYTES;
+      t->image[0][i].width  = MIN2(size, BLIT_WIDTH_BYTES);
+      t->image[0][i].height = size / t->image[0][i].width;
 
-      assert(size % t->image[i].width == 0);
-      assert(t->image[i].x == 0
-             || (size < BLIT_WIDTH_BYTES && t->image[i].height == 1));
+      assert(size % t->image[0][i].width == 0);
+      assert(t->image[0][i].x == 0
+             || (size < BLIT_WIDTH_BYTES && t->image[0][i].height == 1));
 
       curOffset += size;
 
@@ -217,13 +222,33 @@ static void r200SetTexImages( r200ContextPtr rmesa,
          fprintf(stderr,
                  "level %d: %dx%d x=%d y=%d w=%d h=%d size=%d at %d\n",
                  i, texImage->Width, texImage->Height,
-                 t->image[i].x, t->image[i].y,
-                 t->image[i].width, t->image[i].height, size, curOffset);
+                 t->image[0][i].x, t->image[0][i].y,
+                 t->image[0][i].width, t->image[0][i].height, size, curOffset);
    }
 
    /* Align the total size of texture memory block.
     */
    t->totalSize = (curOffset + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
+
+   /* Setup remaining cube face blits, if needed */
+   if (tObj->Target == GL_TEXTURE_CUBE_MAP) {
+      /* Round totalSize up to multiple of BLIT_WIDTH_BYTES */
+      const GLuint faceSize = (t->totalSize + BLIT_WIDTH_BYTES - 1)
+                              & ~(BLIT_WIDTH_BYTES-1);
+      const GLuint lines = faceSize / BLIT_WIDTH_BYTES;
+      GLuint face;
+      /* reuse face 0 x/y/width/height - just adjust y */
+      for (face = 1; face < 6; face++) {
+         for (i = 0; i < numLevels; i++) {
+            t->image[face][i].x =  t->image[0][i].x;
+            t->image[face][i].y =  t->image[0][i].y + face * lines;
+            t->image[face][i].width  = t->image[0][i].width;
+            t->image[face][i].height = t->image[0][i].height;
+         }
+      }
+      t->totalSize = 6 * faceSize; /* total texmem needed */
+   }
+
 
    /* Hardware state:
     */
@@ -231,14 +256,32 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    t->pp_txfilter |= (numLevels - 1) << R200_MAX_MIP_LEVEL_SHIFT;
 
    t->pp_txformat &= ~(R200_TXFORMAT_WIDTH_MASK |
-		       R200_TXFORMAT_HEIGHT_MASK);
+		       R200_TXFORMAT_HEIGHT_MASK |
+                       R200_TXFORMAT_CUBIC_MAP_ENABLE |
+                       R200_TXFORMAT_F5_WIDTH_MASK |
+                       R200_TXFORMAT_F5_HEIGHT_MASK);
    t->pp_txformat |= ((log2Width << R200_TXFORMAT_WIDTH_SHIFT) |
 		      (log2Height << R200_TXFORMAT_HEIGHT_SHIFT));
 
    t->pp_txformat_x &= ~(R200_DEPTH_LOG2_MASK | R200_TEXCOORD_MASK);
-   if (target == GL_TEXTURE_3D) {
+   if (tObj->Target == GL_TEXTURE_3D) {
       t->pp_txformat_x |= (log2Depth << R200_DEPTH_LOG2_SHIFT);
       t->pp_txformat_x |= R200_TEXCOORD_VOLUME;
+   }
+   else if (tObj->Target == GL_TEXTURE_CUBE_MAP) {
+      ASSERT(log2Width == log2height);
+      t->pp_txformat |= ((log2Width << R200_TXFORMAT_F5_WIDTH_SHIFT) |
+                         (log2Height << R200_TXFORMAT_F5_HEIGHT_SHIFT) |
+                         (R200_TXFORMAT_CUBIC_MAP_ENABLE));
+      t->pp_txformat_x |= R200_TEXCOORD_CUBIC_ENV;
+      t->pp_cubic_faces = ((log2Width << R200_FACE_WIDTH_1_SHIFT) |
+                           (log2Height << R200_FACE_HEIGHT_1_SHIFT) |
+                           (log2Width << R200_FACE_WIDTH_2_SHIFT) |
+                           (log2Height << R200_FACE_HEIGHT_2_SHIFT) |
+                           (log2Width << R200_FACE_WIDTH_3_SHIFT) |
+                           (log2Height << R200_FACE_HEIGHT_3_SHIFT) |
+                           (log2Width << R200_FACE_WIDTH_4_SHIFT) |
+                           (log2Height << R200_FACE_HEIGHT_4_SHIFT));
    }
 
    t->pp_txsize = (((tObj->Image[firstLevel]->Width - 1) << 0) |
@@ -256,7 +299,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 
    t->dirty_state = TEX_ALL;
 
-   r200UploadTexImages( rmesa, t );
+   /* FYI: r200UploadTexImages( rmesa, t ) used to be called here */
 }
 
 
@@ -1074,10 +1117,12 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 #define TEXOBJ_TXFORMAT_MASK (R200_TXFORMAT_WIDTH_MASK |	\
 			      R200_TXFORMAT_HEIGHT_MASK |	\
 			      R200_TXFORMAT_FORMAT_MASK |	\
+                              R200_TXFORMAT_F5_WIDTH_MASK |     \
+                              R200_TXFORMAT_F5_HEIGHT_MASK |    \
 			      R200_TXFORMAT_ALPHA_IN_MAP |      \
+			      R200_TXFORMAT_CUBIC_MAP_ENABLE |  \
                               R200_TXFORMAT_NON_POWER2)
 
-/* XXX might be wrong */
 #define TEXOBJ_TXFORMAT_X_MASK (R200_DEPTH_LOG2_MASK |    \
                                 R200_TEXCOORD_MASK |      \
                                 R200_VOLUME_FILTER_MASK)
@@ -1099,9 +1144,22 @@ static void import_tex_obj_state( r200ContextPtr rmesa,
    cmd[TEX_PP_TXPITCH] = texobj->pp_txpitch; /* NPOT only! */
    cmd[TEX_PP_TXOFFSET] = texobj->pp_txoffset;
    cmd[TEX_PP_BORDER_COLOR] = texobj->pp_border_color;
-   texobj->dirty_state &= ~(1<<unit);
-
    R200_DB_STATECHANGE( rmesa, &rmesa->hw.tex[unit] );
+
+   if (texobj->tObj->Target == GL_TEXTURE_CUBE_MAP) {
+      GLuint *cube_cmd = R200_DB_STATE( cube[unit] );
+      GLuint bytesPerFace = texobj->totalSize / 6;
+      ASSERT(texobj->totalSize % 6 == 0);
+      cube_cmd[CUBE_PP_CUBIC_FACES] = texobj->pp_cubic_faces;
+      cube_cmd[CUBE_PP_CUBIC_OFFSET_F1] = texobj->pp_txoffset + 1 * bytesPerFace;
+      cube_cmd[CUBE_PP_CUBIC_OFFSET_F2] = texobj->pp_txoffset + 2 * bytesPerFace;
+      cube_cmd[CUBE_PP_CUBIC_OFFSET_F3] = texobj->pp_txoffset + 3 * bytesPerFace;
+      cube_cmd[CUBE_PP_CUBIC_OFFSET_F4] = texobj->pp_txoffset + 4 * bytesPerFace;
+      cube_cmd[CUBE_PP_CUBIC_OFFSET_F5] = texobj->pp_txoffset + 5 * bytesPerFace;
+      R200_DB_STATECHANGE( rmesa, &rmesa->hw.cube[unit] );
+   }
+
+   texobj->dirty_state &= ~(1<<unit);
 }
 
 
@@ -1138,6 +1196,35 @@ static void set_texgen_matrix( r200ContextPtr rmesa,
       rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;
    }
 }
+
+/* Need this special matrix to get correct reflection map coords */
+static void
+set_texgen_reflection_matrix( r200ContextPtr rmesa, GLuint unit )
+{
+   static const GLfloat m[16] = {
+      -1,  0,  0,  0,
+       0, -1,  0,  0,
+       0,  0,  0, -1,
+       0,  0, -1,  0 };
+   _math_matrix_loadf( &(rmesa->TexGenMatrix[unit]), m);
+   _math_matrix_analyse( &(rmesa->TexGenMatrix[unit]) );
+   rmesa->TexGenEnabled |= R200_TEXMAT_0_ENABLE<<unit;
+}
+
+/* Need this special matrix to get correct normal map coords */
+static void
+set_texgen_normal_map_matrix( r200ContextPtr rmesa, GLuint unit )
+{
+   static const GLfloat m[16] = {
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 0, 1,
+      0, 0, 1, 0 };
+   _math_matrix_loadf( &(rmesa->TexGenMatrix[unit]), m);
+   _math_matrix_analyse( &(rmesa->TexGenMatrix[unit]) );
+   rmesa->TexGenEnabled |= R200_TEXMAT_0_ENABLE<<unit;
+}
+
 
 /* Ignoring the Q texcoord for now.
  *
@@ -1215,11 +1302,13 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
    case GL_REFLECTION_MAP_NV:
       rmesa->TexGenNeedNormals[unit] = GL_TRUE;
       rmesa->TexGenInputs |= R200_TEXGEN_INPUT_EYE_REFLECT<<inputshift;
+      set_texgen_reflection_matrix(rmesa, unit);
       break;
 
    case GL_NORMAL_MAP_NV:
       rmesa->TexGenNeedNormals[unit] = GL_TRUE;
       rmesa->TexGenInputs |= R200_TEXGEN_INPUT_EYE_NORMAL<<inputshift;
+      set_texgen_normal_map_matrix(rmesa, unit);
       break;
 
    case GL_SPHERE_MAP:
@@ -1304,12 +1393,15 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
     */
    if (t->pp_txformat & R200_TXFORMAT_NON_POWER2) {
       t->pp_txformat &= ~R200_TXFORMAT_NON_POWER2;
-      t->dirty_images = ~0;
+      t->dirty_images[0] = ~0;
    }
 
-   if ( t->dirty_images ) {
+   ASSERT(tObj->Target == GL_TEXTURE_2D || tObj->Target == GL_TEXTURE_1D);
+
+   if ( t->dirty_images[0] ) {
       R200_FIREVERTICES( rmesa );
-      r200SetTexImages( rmesa, tObj, GL_TEXTURE_2D );
+      r200SetTexImages( rmesa, tObj );
+      r200UploadTexImages( rmesa, (r200TexObjPtr) tObj->DriverData, 0 );
       if ( !t->memBlock ) 
 	 return GL_FALSE;
    }
@@ -1324,20 +1416,65 @@ static GLboolean enable_tex_3d( GLcontext *ctx, int unit )
    struct gl_texture_object *tObj = texUnit->_Current;
    r200TexObjPtr t = (r200TexObjPtr) tObj->DriverData;
 
-   /* Need to load the 2d images associated with this unit.
+   /* Need to load the 3d images associated with this unit.
     */
    if (t->pp_txformat & R200_TXFORMAT_NON_POWER2) {
       t->pp_txformat &= ~R200_TXFORMAT_NON_POWER2;
-      t->dirty_images = ~0;
+      t->dirty_images[0] = ~0;
    }
 
-   if ( t->dirty_images ) {
+   ASSERT(tObj->Target == GL_TEXTURE_3D);
+
+   if ( t->dirty_images[0] ) {
       R200_FIREVERTICES( rmesa );
-      r200SetTexImages( rmesa, tObj, GL_TEXTURE_3D );
+      r200SetTexImages( rmesa, tObj );
+      r200UploadTexImages( rmesa, (r200TexObjPtr) tObj->DriverData, 0 );
       if ( !t->memBlock ) 
 	 return GL_FALSE;
    }
       
+   return GL_TRUE;
+}
+
+static GLboolean enable_tex_cube( GLcontext *ctx, int unit )
+{
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   struct gl_texture_object *tObj = texUnit->_Current;
+   r200TexObjPtr t = (r200TexObjPtr) tObj->DriverData;
+   GLuint face;
+
+   /* Need to load the 2d images associated with this unit.
+    */
+   if (t->pp_txformat & R200_TXFORMAT_NON_POWER2) {
+      t->pp_txformat &= ~R200_TXFORMAT_NON_POWER2;
+      for (face = 0; face < 6; face++)
+         t->dirty_images[face] = ~0;
+   }
+
+   ASSERT(tObj->Target == GL_TEXTURE_CUBE_MAP);
+
+   if ( t->dirty_images[0] || t->dirty_images[1] ||
+        t->dirty_images[2] || t->dirty_images[3] ||
+        t->dirty_images[4] || t->dirty_images[5] ) {
+      /* flush */
+      R200_FIREVERTICES( rmesa );
+      /* layout memory space, once for all faces */
+      r200SetTexImages( rmesa, tObj );
+   }
+
+   /* upload (per face) */
+   for (face = 0; face < 6; face++) {
+      if (t->dirty_images[face]) {
+         r200UploadTexImages( rmesa, (r200TexObjPtr) tObj->DriverData, face );
+      }
+   }
+      
+   if ( !t->memBlock ) {
+      /* texmem alloc failed, use s/w fallback */
+      return GL_FALSE;
+   }
+
    return GL_TRUE;
 }
 
@@ -1350,12 +1487,15 @@ static GLboolean enable_tex_rect( GLcontext *ctx, int unit )
 
    if (!(t->pp_txformat & R200_TXFORMAT_NON_POWER2)) {
       t->pp_txformat |= R200_TXFORMAT_NON_POWER2;
-      t->dirty_images = ~0;
+      t->dirty_images[0] = ~0;
    }
 
-   if ( t->dirty_images ) {
+   ASSERT(tObj->Target == GL_TEXTURE_RECTANGLE_NV);
+
+   if ( t->dirty_images[0] ) {
       R200_FIREVERTICES( rmesa );
-      r200SetTexImages( rmesa, tObj, GL_TEXTURE_RECTANGLE_NV );
+      r200SetTexImages( rmesa, tObj );
+      r200UploadTexImages( rmesa, (r200TexObjPtr) tObj->DriverData, 0 );
       if ( !t->memBlock && !rmesa->prefer_agp_client_texturing ) 
 	 return GL_FALSE;
    }
@@ -1441,6 +1581,10 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 	      update_tex_common( ctx, unit ));
    }
 #endif
+   else if ( texUnit->_ReallyEnabled & (TEXTURE_CUBE_BIT) ) {
+      return (enable_tex_cube( ctx, unit ) &&
+	      update_tex_common( ctx, unit ));
+   }
    else if ( texUnit->_ReallyEnabled ) {
       return GL_FALSE;
    }

@@ -32,6 +32,22 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
+#include "glheader.h"
+#include "api_arrayelt.h"
+#include "context.h"
+#include "simple_list.h"
+#include "imports.h"
+#include "matrix.h"
+#include "state.h"
+#include "extensions.h"
+#include "state.h"
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
 
 #include "r200_context.h"
 #include "r200_ioctl.h"
@@ -44,22 +60,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_vtxfmt.h"
 #include "r200_maos.h"
 
-#include "swrast/swrast.h"
-#include "swrast_setup/swrast_setup.h"
-#include "array_cache/acache.h"
-
-#include "tnl/tnl.h"
-#include "tnl/t_pipeline.h"
-
-#include "attrib.h"
-#include "api_arrayelt.h"
-#include "context.h"
-#include "simple_list.h"
-#include "mem.h"
-#include "matrix.h"
-#include "state.h"
-#include "extensions.h"
-#include "state.h"
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
@@ -158,11 +158,13 @@ static const GLubyte *r200GetString( GLcontext *ctx, GLenum name )
 
 /* Initialize the extensions supported by this driver.
  */
-static void r200InitExtensions( GLcontext *ctx )
+static void r200InitExtensions( GLcontext *ctx, r200ScreenPtr r200Screen )
 {
    _mesa_enable_imaging_extensions( ctx );
 
    _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
+   if (r200Screen->drmSupportsCubeMaps)
+      _mesa_enable_extension( ctx, "GL_ARB_texture_cube_map" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_combine" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_dot3" );
@@ -296,8 +298,7 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r200ScreenPtr r200Screen = (r200ScreenPtr)(sPriv->private);
    r200ContextPtr rmesa;
    GLcontext *ctx, *shareCtx;
-   int i;
-   __GLimports imports;
+   int i, memPerUnit;
 
    assert(dpy);
    assert(glVisual);
@@ -314,8 +315,7 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       shareCtx = ((r200ContextPtr) sharedContextPrivate)->glCtx;
    else
       shareCtx = NULL;
-   _mesa_init_default_imports( &imports, (void *) rmesa );
-   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, &imports);
+   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, (void *) rmesa, GL_TRUE);
    if (!rmesa->glCtx) {
       FREE(rmesa);
       return GL_FALSE;
@@ -356,13 +356,16 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
     * Test for 2 textures * 4 bytes/texel * size * size.
     */
    ctx = rmesa->glCtx;
-   if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 2048 * 2048) {
+   memPerUnit = r200Screen->texSize[RADEON_CARD_HEAP] / 2;
+
+   /* XXX the following code could go into a utility file */
+   if (memPerUnit >= 4 * 2048 * 2048) {
       ctx->Const.MaxTextureLevels = 12; /* 2048x2048 */
    }
-   else if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 1024 * 1024) {
+   else if (memPerUnit >= 4 * 1024 * 1024) {
       ctx->Const.MaxTextureLevels = 11; /* 1024x1024 */
    }
-   else if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 512 * 512) {
+   else if (memPerUnit >= 4 * 512 * 512) {
       ctx->Const.MaxTextureLevels = 10; /* 512x512 */
    }
    else {
@@ -370,19 +373,35 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    }
 
 #if ENABLE_HW_3D_TEXTURE
-   if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 256 * 256 * 256) {
+   if (memPerUnit >= 4 * 256 * 256 * 256) {
       ctx->Const.Max3DTextureLevels = 9; /* 256x256x256 */
    }
-   else if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 64 * 64 * 64) {
+   else if (memPerUnit >= 4 * 64 * 64 * 64) {
       ctx->Const.Max3DTextureLevels = 8; /* 128x128x128 */
    }
-   else if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 32 * 32 * 32) {
+   else if (memPerUnit >= 4 * 32 * 32 * 32) {
       ctx->Const.Max3DTextureLevels = 7; /* 64x64x64 */
    }
    else { /* 256KBytes */
       ctx->Const.Max3DTextureLevels = 6; /* 32x32x32 */
    }
 #endif
+
+   if (memPerUnit >= 4 * 6 * 2048 * 2048) {
+      ctx->Const.MaxCubeTextureLevels = 12; /* 2048x2048 */
+   }
+   if (memPerUnit >= 4 * 6 * 1024 * 1024) {
+      ctx->Const.MaxCubeTextureLevels = 11; /* 1024x1024 */
+   }
+   else if (memPerUnit >= 4 * 6 * 512 * 512) {
+      ctx->Const.MaxCubeTextureLevels = 10; /* 512x512 */
+   }
+   else if (memPerUnit >= 4 * 6 * 256 * 256) {
+      ctx->Const.MaxCubeTextureLevels = 9; /* 256x256 */
+   }
+   else { /* 393216 bytes */
+      ctx->Const.MaxCubeTextureLevels = 8; /* 128x128 */
+   }
 
    ctx->Const.MaxTextureUnits = 2;
    ctx->Const.MaxTextureMaxAnisotropy = 16.0;
@@ -431,7 +450,7 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    _math_matrix_set_identity( &rmesa->TexGenMatrix[1] );
    _math_matrix_set_identity( &rmesa->tmpmat );
 
-   r200InitExtensions( ctx );
+   r200InitExtensions( ctx, r200Screen );
    r200InitDriverFuncs( ctx );
    r200InitIoctlFuncs( ctx );
    r200InitStateFuncs( ctx );
