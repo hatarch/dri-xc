@@ -102,7 +102,7 @@ static void ClearBox( i810ContextPtr imesa,
       int x2 = x1 + cw;
       int y2 = y1 + ch;
 
-      if (imesa->needClip) {
+      {
 	 int rx1 = imesa->pClipRects[_nc].x1;
 	 int ry1 = imesa->pClipRects[_nc].y1;
 	 int rx2 = imesa->pClipRects[_nc].x2;

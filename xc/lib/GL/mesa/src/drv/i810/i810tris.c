@@ -103,7 +103,7 @@ void i810DDTrifuncInit()
 void i810DDChooseRenderState( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-   GLuint flags = ctx->IndirectTriangles;
+   GLuint flags = ctx->TriangleCaps;
 
    imesa->IndirectTriangles = 0;
 
@@ -131,7 +131,9 @@ void i810DDChooseRenderState( GLcontext *ctx )
       ind = shared;
       if (flags & DD_TRI_OFFSET)                    ind |= I810_OFFSET_BIT;
       if (flags & DD_TRI_LIGHT_TWOSIDE)             ind |= I810_TWOSIDE_BIT;
-      if (flags & (DD_TRI_UNFILLED|DD_TRI_STIPPLE)) ind |= I810_FALLBACK_BIT;	
+      if (flags & DD_TRI_UNFILLED)                  ind |= I810_FALLBACK_BIT;
+      if ((flags & DD_TRI_STIPPLE) &&
+	  (ctx->IndirectTriangles & DD_TRI_STIPPLE)) ind |= I810_FALLBACK_BIT;	
 
       imesa->renderindex |= ind;
       imesa->TriangleFunc = tri_tab[ind];

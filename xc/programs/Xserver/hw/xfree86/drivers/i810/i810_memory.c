@@ -253,17 +253,10 @@ void I810SetTiledMemory(ScrnInfoPtr pScrn,
    I810RegPtr i810Reg = &pI810->ModeReg;
    CARD32 val;
 
-   ErrorF("I810SetTiledMemory - %d\n", nr);
-
    if (nr < 0 || nr > 7) {
       ErrorF("I810SetTiledMemory - fence %d out of range\n", nr);
       return;
    }
-
-   ErrorF("b nr: %d reg %x mmiobase: %x\n", nr, FENCE+nr*4, pI810->MMIOBase);
-   /* Disable any old value.
-    */
-/*     OUTREG( (FENCE+nr*4), 0 );    */
 
    i810Reg->Fence[nr] = 0;
 
@@ -312,5 +305,4 @@ void I810SetTiledMemory(ScrnInfoPtr pScrn,
    }
 
    i810Reg->Fence[nr] = val;
-   ErrorF("i810Reg->Fence[%d] = %x\n", nr, i810Reg->Fence[nr]);
 }

@@ -390,7 +390,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       DRICloseScreen(pScreen);
       return FALSE;
    } else {
-      back_size = i810_pitches[pitch_idx] * pScrn->virtualY;
+      back_size = i810_pitches[pitch_idx] * (pScrn->virtualY + 4);
       ErrorF("back_size: %d\n", back_size);
       /* Round to 4k */
       back_size = ((back_size + 4096 - 1) / 4096) * 4096;

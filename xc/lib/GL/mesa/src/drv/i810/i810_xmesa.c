@@ -309,6 +309,23 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    ctx = imesa->glCtx = gl_create_context(v->gl_visual, shareCtx, 
 					  (void*)imesa, GL_TRUE);
 
+
+   /* Set the maximum texture size small enough that we can guarentee
+    * that both texture units can bind a maximal texture and have them
+    * in memory at once.
+    */
+   if (i810Screen->textureSize < 2*1024*1024) {
+      ctx->Const.MaxTextureLevels = 8;
+      ctx->Const.MaxTextureSize = 1<<8;
+   } else if (i810Screen->textureSize < 8*1024*1024) {
+      ctx->Const.MaxTextureLevels = 9;
+      ctx->Const.MaxTextureSize = 1<<9;     
+   } else {
+      ctx->Const.MaxTextureLevels = 10;
+      ctx->Const.MaxTextureSize = 1<<10;
+   }      
+
+
    /* Dri stuff
     */
    imesa->display = v->display;
@@ -326,8 +343,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 					   v->gl_visual->AccumBits > 0,
 					   v->gl_visual->AlphaBits > 0);
 
-
-   imesa->needClip=1;
 
    imesa->texHeap = mmInit( 0, i810Screen->textureSize );
 
@@ -434,16 +449,13 @@ static void i810InitClipRects( i810ContextPtr imesa )
 					    SC_UPDATE_SCISSOR );
       imesa->ClipSetup[I810_CLIPREG_SCI1] = 0;
       imesa->ClipSetup[I810_CLIPREG_SCI2] = 0;
-      imesa->needClip = 0;
       break;
    case 1:
-      imesa->needClip = 0;
       break;
    default:
-      imesa->needClip=1;
       break;
    }
-      imesa->dirty |= I810_EMIT_CLIPRECT;
+   imesa->dirty |= I810_EMIT_CLIPRECT;
 }
 
 

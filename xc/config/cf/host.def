@@ -1,8 +1,9 @@
 
+#define ProjectRoot /home/keithw/XF39
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
 #define BuildServersOnly YES
-#define XF86CardDrivers vga i810 mga tdfx
+#define XF86CardDrivers vga i810 mga 
 #define LinuxDistribution LinuxRedHat
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \

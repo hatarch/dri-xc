@@ -792,7 +792,7 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
    /* Onscreen drawing rectangle.
     */
    imesa->BufferSetup[I810_DESTREG_DR2] = ((y0<<16) | x0);
-   imesa->BufferSetup[I810_DESTREG_DR3] = ((y1<<16) | x1);
+   imesa->BufferSetup[I810_DESTREG_DR3] = (((y1+1)<<16) | (x1+1));
    imesa->dirty |= I810_UPLOAD_BUFFERS;
 }
 
