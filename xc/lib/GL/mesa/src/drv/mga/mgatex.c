@@ -657,17 +657,17 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
 
 
 
-static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
+static void mgaUpdateTextureObject( GLcontext *ctx, int hw_unit )
 {
    mgaTextureObjectPtr t;
    struct gl_texture_object	*tObj;
    GLuint enabled;
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLuint source = mmesa->tmu_source[unit];
+   GLuint gl_unit = mmesa->tmu_source[hw_unit];
 
 
-   enabled = ctx->Texture.Unit[source]._ReallyEnabled;
-   tObj = ctx->Texture.Unit[source]._Current;
+   enabled = ctx->Texture.Unit[gl_unit]._ReallyEnabled;
+   tObj = ctx->Texture.Unit[gl_unit]._Current;
 
    if (enabled != TEXTURE0_2D) {
       if (enabled)
@@ -693,10 +693,10 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
    t = (mgaTextureObjectPtr)tObj->DriverData;
 
    if (t->dirty_images)
-      mmesa->dirty |= (MGA_UPLOAD_TEX0IMAGE << unit);
+      mmesa->dirty |= (MGA_UPLOAD_TEX0IMAGE << hw_unit);
 
-   mmesa->CurrentTexObj[unit] = t;
-   t->bound |= unit+1;
+   mmesa->CurrentTexObj[hw_unit] = t;
+   t->bound |= hw_unit+1;
 
 /*     if (t->MemBlock) */
 /*        mgaUpdateTexLRU( mmesa, t ); */
@@ -732,15 +732,23 @@ void mgaUpdateTextureState( GLcontext *ctx )
       mmesa->CurrentTexObj[1] = 0;
    }
 
+   if (ctx->Texture._ReallyEnabled == TEXTURE1_2D) {
+      mmesa->tmu_source[0] = 1;
+   } else {
+      mmesa->tmu_source[0] = 0;
+   }
+
    if (MGA_IS_G400(mmesa)) {
       mgaUpdateTextureObject( ctx, 0 );
       mgaUpdateTextureEnvG400( ctx, 0 );
 
       mmesa->setup.tdualstage1 = mmesa->setup.tdualstage0;
-
-      mgaUpdateTextureObject( ctx, 1 );	
-      mgaUpdateTextureEnvG400( ctx, 1 );
-      mmesa->dirty |= MGA_UPLOAD_TEX1;
+      
+      if (ctx->Texture._ReallyEnabled == (TEXTURE0_2D|TEXTURE1_2D)) {
+	 mgaUpdateTextureObject( ctx, 1 );	
+	 mgaUpdateTextureEnvG400( ctx, 1 );
+	 mmesa->dirty |= MGA_UPLOAD_TEX1;
+      }
    } else {
       mgaUpdateTextureObject( ctx, 0 );
       mgaUpdateTextureEnvG200( ctx );

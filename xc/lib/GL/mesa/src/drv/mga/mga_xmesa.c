@@ -388,6 +388,8 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    mmesa->vertex_format = 0;   
    mmesa->CurrentTexObj[0] = 0;
    mmesa->CurrentTexObj[1] = 0;
+   mmesa->tmu_source[0] = 0;
+   mmesa->tmu_source[1] = 1;
 
    mmesa->texAge[0] = 0;
    mmesa->texAge[1] = 0;

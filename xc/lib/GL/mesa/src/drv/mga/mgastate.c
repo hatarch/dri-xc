@@ -790,6 +790,9 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 /*        mmesa->sarea->wacceptseq = mmesa->hw_primitive; */
       mmesa->sarea->WarpPipe = mmesa->vertex_format;
       mmesa->sarea->vertsize = mmesa->vertex_size;
+      fprintf(stderr, "setting sarea WarpPipe %x (vsize %d)\n",
+	      mmesa->sarea->WarpPipe,
+	      mmesa->sarea->vertsize);
    }
 
    mmesa->sarea->dirty |= mmesa->dirty;

@@ -400,9 +400,6 @@ void mgaChooseVertexState( GLcontext *ctx )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint ind = MGA_XYZW_BIT|MGA_RGBA_BIT;
 
-   mmesa->tmu_source[0] = 0;
-   mmesa->tmu_source[1] = 1;
-
    if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) 
       ind |= MGA_SPEC_BIT;
 
@@ -414,8 +411,6 @@ void mgaChooseVertexState( GLcontext *ctx )
 	 ind |= MGA_TEX1_BIT|MGA_TEX0_BIT;
       }
       else {
-	 mmesa->tmu_source[0] = 1;
-	 mmesa->tmu_source[1] = 0;
 	 ind |= MGA_TEX0_BIT;
       }
    }
@@ -440,6 +435,7 @@ void mgaChooseVertexState( GLcontext *ctx )
       mmesa->vertex_format = setup_tab[ind].vertex_format;
       mmesa->vertex_size = setup_tab[ind].vertex_size;
       mmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+      fprintf(stderr, "vertex format %x\n", mmesa->vertex_format);
    }
 }
 
