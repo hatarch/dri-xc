@@ -120,7 +120,7 @@ typedef struct mga_texture_object_s
 struct mga_context_t {
 
    GLcontext *glCtx;
-   GLuint lastStamp;		/* fullscreen breaks dpriv->laststamp,
+   unsigned int lastStamp;		/* fullscreen breaks dpriv->laststamp,
 				 * need to shadow it here. */
 
    /* Bookkeeping for texturing
