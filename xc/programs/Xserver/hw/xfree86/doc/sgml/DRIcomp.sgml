@@ -106,7 +106,7 @@
         </itemize>
 
       <p>
-        For ATI Rage hardware, you'll also need:
+        For ATI Rage 128 hardware, you'll also need:
         <itemize>
           <item>A recent Linux 2.4.x kernel with AGP support.
         </itemize>
@@ -122,7 +122,12 @@
         recent version of Linux which the DRI is synchronized to.
       <p>
         Most of the DRI drivers require AGP support and using Intel
-        Pentium III SSE optimizations also requires an up-to-date Linux kernel.
+        Pentium III SSE optimizations also requires an up-to-date Linux
+	kernel.  Configuring your kernel correctly is very important, as
+        features such as SSE optimizations will be disabled if your
+        kernel does not support them.  Thus, if you have a Pentium III
+        processor, you must configure your kernel for the Pentium III
+        processor family.
       <p>
         Building a new Linux kernel can be difficult for beginners but
         there are resources on the Internet to help.
@@ -145,7 +150,18 @@
           ln -s linux-2.4.x linux
           bzcat linux-2.4.x.tar.bz2 | tar xf -
           </verb>
-        <item>Configure your kernel.
+	  It is critical that /usr/src/linux point to your new kernel
+          sources, otherwise the kernel headers <bf>will not</bf> be
+          used when building the DRI.  This will almost certainly cause
+          compilation problems.
+	<item>Read /usr/src/linux/Documentation/Changes.
+	  This file lists the minimum requirements for all software
+	  packages required to build the kernel.  You must upgrage at
+	  least gcc, make, binutils and modutils to at least the
+	  versions specified in this file.  The other packages may not
+	  be needed.  If you are upgrading from Linux 2.2.x you must
+	  upgrade your modutils package for Linux 2.4.x.
+	<item>Configure your kernel.
           You might, for example, use <tt>make menuconfig</tt> and do the
           following:
 
@@ -153,6 +169,9 @@
 	  <item>Go to <em>Code maturity level options</em>
 	  <item>Enable <em>Prompt for development and/or incomplete
 	    code/drivers</em>
+	  <item>hit ESC to return to the top-level menu
+	  <item>Go to <em>Processor type and features</em>
+	  <item>Select your processor type from <em>Processor Family</em>
 	  <item>hit ESC to return to the top-level menu
           <item>Go to <em>Character devices</em>
           <item>Disable <em>Direct Rendering Manager (XFree86 DRI support)</em>
@@ -188,17 +207,17 @@
           make install
           </verb>
           Note that last make command will automatically run lilo for you.
-        <item>Upgrade your modutils package for Linux 2.4.x if you're
-          upgrading from Linux 2.2.x.
         <item>Now reboot to use the new kernel.
         </itemize>
 
 
     <sect>CPU Architectures <p>
 
-        In general, nothing special has to be done to use the DRI on different
-        CPU architectures.
-        There are, however, a few optimizations that are CPU-dependent.
+        In general, nothing special has to be done to use the DRI on
+        different CPU architectures.  There are, however, a few
+        optimizations that are CPU-dependent.  Mesa will determine at
+        runtime which CPU-dependent optimizations should be used and
+	enable them where appropriate.
 
         <sect1>Intel Pentium III Features
         <p>
@@ -379,7 +398,7 @@
             #define DefaultGcc2i386Opt -O2
             #define LibraryCDebugFlags -O2
             #define BuildServersOnly YES
-            #define XF86CardDrivers vga tdfx mga r128 i810
+            #define XF86CardDrivers vga tdfx mga ati i810
             #define LinuxDistribution LinuxRedHat
             #define DefaultCCOptions -ansi GccWarningOptions -pipe
             #define BuildXF86DRI YES
@@ -410,6 +429,25 @@
           If you do not have 3dfx hardware comment out the <tt>HasGlide3</tt>
           line in <tt>host.def</tt>.
         <p>
+	  If you want to enable 3DNow! optimizations in Mesa and the DRI
+	  drivers, you should add the following: 
+          <verb>
+            #define MesaUse3DNow YES
+          </verb>
+        <p>
+	  If you want to enable SSE optimizations in Mesa and the DRI
+	  drivers, you <bf>must</bf> upgrade to a Linux 2.4.x kernel.
+	  Mesa will verify that SSE is supported by both your processor
+	  <em>and</em> your operating system, but to build Mesa inside
+	  the DRI you need to have the Linux 2.4.x kernel headers in
+	  /usr/src/linux.  If you enable SSE optimizations with an
+	  earlier version of the Linux kernel in /usr/src/linux, Mesa
+	  <bf>will not compile</bf>.  You have been warned.  If you do
+	  have a 2.4.x kernel, you should add the following: 
+          <verb>
+            #define MesaUseKatmai YES
+          </verb>
+	<p>
 
       <sect1>Compilation <p>
 
