@@ -1189,7 +1189,14 @@ static void RADEONDRISAREAInit(ScreenPtr pScreen,
     ctx->se_vport_zscale  = 0x00000000;
     ctx->se_vport_zoffset = 0x00000000;
 
-    ctx->se_cntl_status = (RADEON_VC_NO_SWAP);
+    if (info->IsM6) {
+       ctx->se_cntl_status = (RADEON_VC_NO_SWAP |
+			      RADEON_TCL_BYPASS);
+    }
+    else {
+       ctx->se_cntl_status = (RADEON_VC_NO_SWAP);
+    }
+
 
     ctx->re_top_left = ((0 << RADEON_RE_LEFT_SHIFT) |
 			(0 << RADEON_RE_TOP_SHIFT) );
