@@ -84,6 +84,7 @@ static struct {
    { GLX(EXT_visual_info),             VER(0,0), Y, Y, N, N },
    { GLX(EXT_visual_rating),           VER(0,0), Y, Y, N, N },
    { GLX(MESA_agp_offset),             VER(0,0), N, N, N, Y }, /* Deprecated */
+   { GLX(MESA_allocate_memory),        VER(0,0), Y, N, N, Y },
    { GLX(MESA_copy_sub_buffer),        VER(0,0), N, N, N, N }, /* Deprecated? */
    { GLX(MESA_pixmap_colormap),        VER(0,0), N, N, N, N }, /* Deprecated */
    { GLX(MESA_release_buffers),        VER(0,0), N, N, N, N }, /* Deprecated */
@@ -362,7 +363,7 @@ GLboolean
 __glXExtensionBitIsEnabled( __GLXscreenConfigs *psc, unsigned bit )
 {
    GLboolean enabled = GL_FALSE;
-   
+
    if ( psc != NULL ) {
       __glXExtensionsCtr();
       __glXExtensionsCtrScreen( psc );

@@ -171,6 +171,17 @@ struct __DRIscreenRec {
     ** Added with internal API version "20030813".
     */
     void *screenConfigs;
+
+    /*
+    ** Added with internal API version "20030815".
+    */
+    void *(*allocateMemory)(Display *dpy, int scrn, GLsizei size,
+			    GLfloat readfreq, GLfloat writefreq,
+			    GLfloat priority);
+   
+    void (*freeMemory)(Display *dpy, int scrn, GLvoid *pointer);
+   
+    GLuint (*memoryOffset)(Display *dpy, int scrn, const GLvoid *pointer);
 };
 
 /*

@@ -311,7 +311,7 @@ GetGLXPrivScreenConfig( Display *dpy, int scrn, __GLXdisplayPrivate ** ppriv,
     return Success;
 }
 
-			
+
 static
 GLXContext AllocateGLXContext( Display *dpy )
 {
@@ -510,6 +510,7 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 
     return gc;
 }
+
 
 GLXContext GLX_PREFIX(glXCreateContext)(Display *dpy, XVisualInfo *vis,
 			    GLXContext shareList, Bool allowDirect)
@@ -1538,7 +1539,7 @@ const char *GLX_PREFIX(glXQueryServerString)( Display *dpy, int screen, int name
     if ( GetGLXPrivScreenConfig( dpy, screen, & priv, & psc ) != Success ) {
 	return NULL;
     }
- 
+
     switch(name) {
 	case GLX_VENDOR:
 	    if (!priv->serverGLXvendor) {
@@ -2753,6 +2754,78 @@ Bool GLX_PREFIX(glXWaitForSbcOML)(Display * dpy, GLXDrawable drawable,
 
 
 /*
+** GLX_MESA_allocate_memory
+*/
+
+void *GLX_PREFIX(glXAllocateMemoryMESA)(Display *dpy, int scrn,
+					size_t size,
+					float readFreq,
+					float writeFreq,
+					float priority)
+{
+#ifdef GLX_DIRECT_RENDERING
+   __GLXscreenConfigs * const psc = GetGLXScreenConfigs( dpy, scrn );
+
+   if ( __glXExtensionBitIsEnabled( psc, MESA_allocate_memory_bit ) ) {
+      if (psc && psc->driScreen.private && psc->driScreen.allocateMemory) {
+	 return (*psc->driScreen.allocateMemory)( dpy, scrn, size,
+						  readFreq, writeFreq,
+						  priority );
+      }
+   }
+#else
+   (void) dpy;
+   (void) scrn;
+   (void) size;
+   (void) readFreq;
+   (void) writeFreq;
+   (void) priority;
+#endif /* GLX_DIRECT_RENDERING */
+
+   return NULL;
+}
+
+
+void GLX_PREFIX(glXFreeMemoryMESA)(Display *dpy, int scrn, void *pointer)
+{
+#ifdef GLX_DIRECT_RENDERING
+   __GLXscreenConfigs * const psc = GetGLXScreenConfigs( dpy, scrn );
+
+   if ( __glXExtensionBitIsEnabled( psc, MESA_allocate_memory_bit ) ) {
+      if (psc && psc->driScreen.private && psc->driScreen.freeMemory) {
+	 (*psc->driScreen.freeMemory)( dpy, scrn, pointer );
+      }
+   }
+#else
+   (void) dpy;
+   (void) scrn;
+   (void) pointer;
+#endif /* GLX_DIRECT_RENDERING */
+}
+
+
+GLuint GLX_PREFIX(glXGetMemoryOffsetMESA)( Display *dpy, int scrn,
+					   const void *pointer )
+{
+#ifdef GLX_DIRECT_RENDERING
+   __GLXscreenConfigs * const psc = GetGLXScreenConfigs( dpy, scrn );
+
+   if ( __glXExtensionBitIsEnabled( psc, MESA_allocate_memory_bit ) ) {
+      if (psc && psc->driScreen.private && psc->driScreen.memoryOffset) {
+	 return (*psc->driScreen.memoryOffset)( dpy, scrn, pointer );
+      }
+   }
+#else
+   (void) dpy;
+   (void) scrn;
+   (void) pointer;
+#endif /* GLX_DIRECT_RENDERING */
+
+   return ~0L;
+}
+
+
+/*
 ** Mesa extension stubs.  These will help reduce portability problems.
 */
 
@@ -2933,6 +3006,11 @@ static const struct name_address_pair GLX_functions[] = {
    /*** GLX_SUN_get_transparent_index ***/
    GLX_FUNCTION( glXGetTransparentIndexSUN ),
 
+   /*** GLX_MESA_allocate_memory ***/
+   GLX_FUNCTION( glXAllocateMemoryMESA ),
+   GLX_FUNCTION( glXFreeMemoryMESA ),
+   GLX_FUNCTION( glXGetMemoryOffsetMESA ),
+
    /*** GLX_MESA_copy_sub_buffer ***/
    GLX_FUNCTION( glXCopySubBufferMESA ),
 
@@ -3046,8 +3124,11 @@ int __glXGetInternalVersion(void)
      *            GLX_SGIX_visual_select_group.
      * 20030606 - Added support for GLX_SGI_make_current_read.
      * 20030813 - Made support for dynamic extensions multi-head aware.
+     * 20030818 - Added support for GLX_MESA_allocate_memory in place of the
+     *            depricated GLX_NV_vertex_array_range & GLX_MESA_agp_offset
+     *            interfaces.
      */
-    return 20030813;
+    return 20030818;
 }
 
 
