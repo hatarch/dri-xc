@@ -1,3 +1,5 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatexmem.c,v 1.1 2000/09/24 13:51:08 alanh Exp $ */
+
 #include <stdlib.h>
 #include <stdio.h>
 #include <GL/gl.h>

@@ -1,12 +1,12 @@
 /******************************************************************************\
 
     clientlx.c
-    
+
     Copyright © 1997, Matrox Graphics Inc.
 
     All Rights Reserved.
 
-\******************************************************************************/   
+\******************************************************************************/
 #include "xf86_OSproc.h"
 #include "xf86Pci.h"
 #include "xf86_ansic.h"
@@ -17,53 +17,53 @@ CLIENTTABLE ClientFunctions = {
     (ULONG (DECL *)(LPVOID,ULONG,LPVOID))    ClientReadConfigSpaceByte,
     (ULONG (DECL *)(LPVOID,ULONG,LPVOID))    ClientReadConfigSpaceDword,
     (ULONG (DECL *)(LPVOID,ULONG,UCHAR))     ClientWriteConfigSpaceByte,
-    (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientWriteConfigSpaceDword, 
-    (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientOpenRegisterBase,         
-    (ULONG (DECL *)(LPVOID))                 ClientCloseRegisterBase, 
+    (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientWriteConfigSpaceDword,
+    (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientOpenRegisterBase,
+    (ULONG (DECL *)(LPVOID))                 ClientCloseRegisterBase,
     (ULONG (DECL *)(LPVOID,ULONG,LPVOID))    ClientReadRegisterByte,
     (ULONG (DECL *)(LPVOID,ULONG,LPVOID))    ClientReadRegisterDword,
     (ULONG (DECL *)(LPVOID,ULONG,UCHAR))     ClientWriteRegisterByte,
     (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientWriteRegisterDword,
-    (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientOpenMemoryBase,         
-    (ULONG (DECL *)(LPVOID))                 ClientCloseMemoryBase, 
+    (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientOpenMemoryBase,
+    (ULONG (DECL *)(LPVOID))                 ClientCloseMemoryBase,
     (ULONG (DECL *)(LPVOID,ULONG,LPVOID))    ClientReadMemoryByte,
     (ULONG (DECL *)(LPVOID,ULONG,LPVOID))    ClientReadMemoryDword,
     (ULONG (DECL *)(LPVOID,ULONG,UCHAR))     ClientWriteMemoryByte,
     (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientWriteMemoryDword,
-    (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientOpenSystemDevice,         
-    (ULONG (DECL *)(LPVOID))                 ClientCloseSystemDevice, 
+    (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientOpenSystemDevice,
+    (ULONG (DECL *)(LPVOID))                 ClientCloseSystemDevice,
     (ULONG (DECL *)(LPVOID,ULONG,LPVOID))    ClientReadSystemDeviceByte,
     (ULONG (DECL *)(LPVOID,ULONG,LPVOID))    ClientReadSystemDeviceDword,
     (ULONG (DECL *)(LPVOID,ULONG,UCHAR))     ClientWriteSystemDeviceByte,
-    (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientWriteSystemDeviceDword, 
+    (ULONG (DECL *)(LPVOID,ULONG,ULONG))     ClientWriteSystemDeviceDword,
     (ULONG (DECL *)(LPVOID,ULONG))           ClientWait,
-    (ULONG (DECL *)(LPVOID,LPVOID,LPVOID))   ClientGetBiosInfo,    
-    (ULONG (DECL *)(LPVOID,LPVOID,ULONG))    ClientReadDDCEdid     
-}; 
-    
+    (ULONG (DECL *)(LPVOID,LPVOID,LPVOID))   ClientGetBiosInfo,
+    (ULONG (DECL *)(LPVOID,LPVOID,ULONG))    ClientReadDDCEdid
+};
+
 /******************************************************************************\
 
     Function      : ClientReadConfigSpaceByte
 
     Description   : Read a Byte from the configuration space.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
                     containing all the information about a specifib board.
                     ULONG ulOffset | Offset of the Byte to be read.
-                    UCHAR *pucByte | pointer to a byte that will receive 
+                    UCHAR *pucByte | pointer to a byte that will receive
                     the data
-   
+
     Return Val : ULONG
-       
+
 \******************************************************************************/
-ULONG ClientReadConfigSpaceByte(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientReadConfigSpaceByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
                                 UCHAR *pucByte)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    MGAPtr pMga = (MGAPtr)pClientStruct->pMga;        
+    MGAPtr pMga = (MGAPtr)pClientStruct->pMga;
 
     ASSERT_HANDLER(pBoard);
-     
+
     *pucByte = pciReadByte(pMga->PciTag,ulOffset);
 
     return 0;
@@ -76,7 +76,7 @@ ULONG ClientReadConfigSpaceByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
     Description   : Read a Dword from the configuration space.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
                     containing all the information about a specific board.
                     ULONG ulOffset  | Offset of the Byte to be read.
                     ULONG *pulDword | Dword to receive the data
@@ -84,14 +84,14 @@ ULONG ClientReadConfigSpaceByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
     Return Val    : ULONG
 
 \******************************************************************************/
-ULONG ClientReadConfigSpaceDword(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientReadConfigSpaceDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
                                  ULONG *pulDword)
-{    
+{
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    MGAPtr pMga = (MGAPtr)pClientStruct->pMga;        
-    
+    MGAPtr pMga = (MGAPtr)pClientStruct->pMga;
+
     ASSERT_HANDLER(pBoard);
-    
+
     *pulDword = pciReadLong(pMga->PciTag,ulOffset);
 
     return 0;
@@ -104,23 +104,23 @@ ULONG ClientReadConfigSpaceDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
     Description   : Write a Byte from the configuration space.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
                     containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     UCHAR ucByte   | Byte to receive the data
-               
+
     Return Val    : ULONG
-         
+
 \******************************************************************************/
-ULONG ClientWriteConfigSpaceByte(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientWriteConfigSpaceByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
                                  UCHAR ucByte)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    MGAPtr pMga = (MGAPtr)pClientStruct->pMga;        
-    
+    MGAPtr pMga = (MGAPtr)pClientStruct->pMga;
+
     ASSERT_HANDLER(pBoard);
 
-    pciWriteByte(pMga->PciTag,ulOffset, ucByte); 
+    pciWriteByte(pMga->PciTag,ulOffset, ucByte);
 
     return 0;
 }
@@ -130,22 +130,22 @@ ULONG ClientWriteConfigSpaceByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
     Function      : ClientWriteConfigSpaceDword
 
-    Description   : Write a Dword from the configuration space. 
+    Description   : Write a Dword from the configuration space.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard     | Handle to the board structure 
+    I/O Desc.     : LPBOARDHANDLE pBoard     | Handle to the board structure
                     containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     ULONG ulDword  | Dword containing the data to  be written
-               
+
     Return Val    : ULONG
 
 \******************************************************************************/
-ULONG ClientWriteConfigSpaceDword(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientWriteConfigSpaceDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
                                   ULONG ulDword)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    MGAPtr pMga = (MGAPtr)pClientStruct->pMga;        
-    
+    MGAPtr pMga = (MGAPtr)pClientStruct->pMga;
+
     ASSERT_HANDLER(pBoard);
 
     pciWriteLong(pMga->PciTag,ulOffset, ulDword);
@@ -158,10 +158,10 @@ ULONG ClientWriteConfigSpaceDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
     Function      : ClientOpenRegisterBase
 
-    Description   : Map the register base for future call to ClientReadRegisterX                    
-                    and ClientWriteRegisterX. 
+    Description   : Map the register base for future call to ClientReadRegisterX
+                    and ClientWriteRegisterX.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
                     containing all the information about a specific board.
                     ULONG ulAddress | Physical address of the Register aperture
                     ULONG ulSize    | Size in Byte of the Register Aperture
@@ -170,14 +170,14 @@ ULONG ClientWriteConfigSpaceDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
 \******************************************************************************/
 ULONG ClientOpenRegisterBase(LPBOARDHANDLE pBoard, ULONG ulAddress, ULONG ulSize)
-{ 
+{
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    MGAPtr pMga = (MGAPtr)pClientStruct->pMga;        
-    
+    MGAPtr pMga = (MGAPtr)pClientStruct->pMga;
+
     ASSERT_HANDLER(pBoard);
-    
+
     pClientStruct->ulRegisterBase = (ULONG) pMga->IOBase;
-    
+
     return 0;
 }
 
@@ -186,12 +186,12 @@ ULONG ClientOpenRegisterBase(LPBOARDHANDLE pBoard, ULONG ulAddress, ULONG ulSize
 
     Function      : ClientCloseRegisterBase
 
-    Description   : Unmap the register base address and free resources needed 
+    Description   : Unmap the register base address and free resources needed
                     to address it.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
                     containing all the information about a specific board.
-               
+
     Return Val : ULONG
 
 \******************************************************************************/
@@ -203,25 +203,25 @@ ULONG ClientCloseRegisterBase(LPBOARDHANDLE pBoard)
 
 
 /******************************************************************************\
-    
+
     Function      : ClientReadRegisterByte
 
     Description   : Read a byte from the Register space.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure. 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure.
                     containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
-                    UCHAR *pucByte | pointer to the byte that will receive 
+                    UCHAR *pucByte | pointer to the byte that will receive
                     the data.
 
     Return Val    : ULONG
 
 \******************************************************************************/
-ULONG ClientReadRegisterByte(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientReadRegisterByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
                              UCHAR *pucByte)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    
+
     ASSERT_HANDLER(pBoard);
 
     *pucByte = *((UCHAR *)(pClientStruct->ulRegisterBase + ulOffset));
@@ -234,26 +234,26 @@ ULONG ClientReadRegisterByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
     Function      : ClientReadRegisterDword
 
-    Description   : Read a Dword from the Register space. 
+    Description   : Read a Dword from the Register space.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
                     ULONG ulOffset  | Offset of the Byte to be read.
-                    ULONG *pulDword | pointer to the dword that will receive 
+                    ULONG *pulDword | pointer to the dword that will receive
                     the data.
 
     Return Val : ULONG
 
 \******************************************************************************/
-ULONG ClientReadRegisterDword(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientReadRegisterDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
                               ULONG *pulDword)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    
+
     ASSERT_HANDLER(pBoard);
-    
+
     *pulDword = *((ULONG *)(pClientStruct->ulRegisterBase + ulOffset));
-    
+
     return 0;
 }
 
@@ -261,22 +261,22 @@ ULONG ClientReadRegisterDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
 /******************************************************************************\
 
     Function      : ClientWriteRegisterByte
-                
+
     Description   : Write a Byte from the Register space.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
                     containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     UCHAR ucByte   | CHAR to receive the data.
-               
+
     Return Val : ULONG
 
 \******************************************************************************/
-ULONG ClientWriteRegisterByte(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientWriteRegisterByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
                               UCHAR ucByte)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    
+
     ASSERT_HANDLER(pBoard);
 
     *((UCHAR *)(pClientStruct->ulRegisterBase + ulOffset)) = ucByte;
@@ -289,21 +289,21 @@ ULONG ClientWriteRegisterByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
     Function      : ClientWriteRegisterSpaceDword
 
-    Description   : Write a Dword from the Register space. 
+    Description   : Write a Dword from the Register space.
 
-    I/O Desc.     : LPBOARDHANDLE *| pBoard  | Handle to the board structure 
+    I/O Desc.     : LPBOARDHANDLE *| pBoard  | Handle to the board structure
                     containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     ULONG ulDword  | Dword to receive the data
-   
+
     Return Val : ULONG
 
 \******************************************************************************/
-ULONG ClientWriteRegisterDword(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientWriteRegisterDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
                                ULONG ulDword)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    
+
     ASSERT_HANDLER(pBoard);
 
     *((ULONG *)(pClientStruct->ulRegisterBase + ulOffset)) = ulDword;
@@ -316,11 +316,11 @@ ULONG ClientWriteRegisterDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
     Function      : ClientOpenMemoryBase
 
-    Description   : Map the Memory base for future call to ClientReadMemoryX 
+    Description   : Map the Memory base for future call to ClientReadMemoryX
                     and ClientWriteMemoryX.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
                     ULONG ulAddress | Physical address of the Register aperture
                     ULONG ulSize    | Size in Byte of the Register Aperture
     Return Val : ULONG
@@ -332,7 +332,7 @@ ULONG ClientOpenMemoryBase(LPBOARDHANDLE pBoard, ULONG ulAddress, ULONG ulSize)
     MGAPtr pMga = (MGAPtr) pClientStruct->pMga;
 
     ASSERT_HANDLER(pBoard);
-    
+
     pClientStruct->ulFrameBufferBase = (ULONG) pMga->FbBase;
 
     return 0;
@@ -343,12 +343,12 @@ ULONG ClientOpenMemoryBase(LPBOARDHANDLE pBoard, ULONG ulAddress, ULONG ulSize)
 
     Function      : ClientCloseMemoryBase
 
-    Description   : Unmap the Frame Buffer aperture and free resources 
+    Description   : Unmap the Frame Buffer aperture and free resources
                     needed to address it.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
-	 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
+
     Return Val    : ULONG
 
 \******************************************************************************/
@@ -363,10 +363,10 @@ ULONG ClientCloseMemoryBase(LPBOARDHANDLE pBoard)
 
     Function      : ClientReadMemoryByte
 
-    Description   : Read a Byte from the Frame Buffer space. 
+    Description   : Read a Byte from the Frame Buffer space.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     UCHAR *ucByte  | CHAR to receive the data
 
@@ -375,7 +375,7 @@ ULONG ClientCloseMemoryBase(LPBOARDHANDLE pBoard)
 ULONG ClientReadMemoryByte(LPBOARDHANDLE pBoard, ULONG ulOffset, UCHAR *pucByte)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    
+
     ASSERT_HANDLER(pBoard);
 
     *pucByte = *((UCHAR *)(pClientStruct->ulFrameBufferBase + ulOffset));
@@ -390,8 +390,8 @@ ULONG ClientReadMemoryByte(LPBOARDHANDLE pBoard, ULONG ulOffset, UCHAR *pucByte)
 
     Description   : Read a Dword from the Frame Buffer Space.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     ULONG *uDword  | Dword to receive the data
 
@@ -402,7 +402,7 @@ ULONG ClientReadMemoryDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
                             ULONG *pulDword)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    
+
     ASSERT_HANDLER(pBoard);
 
     *pulDword = *((ULONG *)(pClientStruct->ulFrameBufferBase + ulOffset));
@@ -415,20 +415,20 @@ ULONG ClientReadMemoryDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
    Function      : ClientWriteMemoryByte
 
-   Description   : Write a Byte from the Frame Buffer space. 
+   Description   : Write a Byte from the Frame Buffer space.
 
-   I/O Desc.     : LPBOARDHANDLE pBoard     | Handle to the board structure 
-                   containing all the information about a specific board. 
+   I/O Desc.     : LPBOARDHANDLE pBoard     | Handle to the board structure
+                   containing all the information about a specific board.
                    ULONG ulOffset | Offset of the Byte to be read.
                    UCHAR ucByte   | CHAR to receive the data
-               
+
    Return Val    : ULONG
 
 \******************************************************************************/
 ULONG ClientWriteMemoryByte(LPBOARDHANDLE pBoard, ULONG ulOffset, UCHAR ucByte)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    
+
     ASSERT_HANDLER(pBoard);
 
     *((UCHAR *)(pClientStruct->ulFrameBufferBase + ulOffset)) = ucByte;
@@ -440,22 +440,22 @@ ULONG ClientWriteMemoryByte(LPBOARDHANDLE pBoard, ULONG ulOffset, UCHAR ucByte)
 /******************************************************************************\
 
     Function      : ClientWriteMemoryDword
-                
+
     Description   : Write a Dword from the Frame Buffer space.
 
-    I/O desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
+    I/O desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     ULONG ulDword  | Dword to receive the data
 
     Return Val    : ULONG
 
 \******************************************************************************/
-ULONG ClientWriteMemoryDword(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientWriteMemoryDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
                             ULONG ulDword)
 {
     LPCLIENTDATA pClientStruct = MGAGetClientPointer(pBoard);
-    
+
     ASSERT_HANDLER(pBoard);
 
     *((ULONG *)(pClientStruct->ulFrameBufferBase + ulOffset)) = ulDword;
@@ -468,58 +468,58 @@ ULONG ClientWriteMemoryDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
     Function      : ClientOpenSystemDevice
 
-    Description   : Map a System device aperture for future call to 
+    Description   : Map a System device aperture for future call to
                     ClientReadSystemDeviceX and ClientWriteSystemDeviceX.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
                     ULONG ulAddress | Physical address of the Register aperture
                     ULONG ulSize    | Size in Byte of the Register Aperture
-         
+
     Return Val    : ULONG
 
 \******************************************************************************/
-ULONG ClientOpenSystemDevice(LPBOARDHANDLE pBoard, ULONG ulAddress, 
+ULONG ClientOpenSystemDevice(LPBOARDHANDLE pBoard, ULONG ulAddress,
                                     ULONG ulSize)
 {
     return 1;
-}   
+}
 
 
 /******************************************************************************\
-    
-    Function      : ClientCloseSystemDevice
-    
-    Description   : Unmap the System Device aperture address and free 
-                    resources needed to address it. 
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
-  
+    Function      : ClientCloseSystemDevice
+
+    Description   : Unmap the System Device aperture address and free
+                    resources needed to address it.
+
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
+
     Return Val    : ULONG
 
 \******************************************************************************/
 ULONG ClientCloseSystemDevice (LPBOARDHANDLE pBoard)
 {
     return 1;
-}   
+}
 
 
 /******************************************************************************\
 
     Function      : ClientReadSystemDeviceByte
-                
+
     Description   : Read a Byte from the device Space.
-        
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
+
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     ULONG pucByte  | Byte to read the data
 
     Return Val    : ULONG
 
 \******************************************************************************/
-ULONG ClientReadSystemDeviceByte(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientReadSystemDeviceByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
                                  UCHAR *pucByte)
 {
     return 1;
@@ -529,18 +529,18 @@ ULONG ClientReadSystemDeviceByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
 /******************************************************************************\
 
     Function      : ClientReadSystemDeviceDword
-                
+
     Description   : Read a Dword from the Frame Buffer Space
 
-    I/O Desc.     : LPBOARDHANDLE pBoard     | Handle to the board structure 
-                    containing all the information about a specific board. 
+    I/O Desc.     : LPBOARDHANDLE pBoard     | Handle to the board structure
+                    containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     ULONG ulDword  | Dword to Read the data
 
     Return Val    : ULONG
 
 \******************************************************************************/
-ULONG ClientReadSystemDeviceDword(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientReadSystemDeviceDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
                                   ULONG *pulDword)
 {
     return 1;
@@ -553,31 +553,31 @@ ULONG ClientReadSystemDeviceDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
     Description   : Write a Byte from the System Device Aperture
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
                     containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     UCHAR ucByte   | Byte to receive the data
     Return Val : ULONG
 
 \******************************************************************************/
-ULONG ClientWriteSystemDeviceByte(LPBOARDHANDLE pBoard, ULONG ulOffset, 
+ULONG ClientWriteSystemDeviceByte(LPBOARDHANDLE pBoard, ULONG ulOffset,
                                   UCHAR ucByte)
 {
     return 1;
-}   
+}
 
 
 /******************************************************************************\
 
     Function      : ClientWriteSystemDword
-  
+
     Description   : Write a Dword from the System Device Aperture.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard     | Handle to the board structure 
-                    containing all the information about a specific board. 
+    I/O Desc.     : LPBOARDHANDLE pBoard     | Handle to the board structure
+                    containing all the information about a specific board.
                     ULONG ulOffset | Offset of the Byte to be read.
                     ULONG uDword   | Dword to receive the data
-   
+
     Return Val    : ULONG
 
 \******************************************************************************/
@@ -585,7 +585,7 @@ ULONG ClientWriteSystemDeviceDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
                                    ULONG ulDword)
 {
     return 1;
-}   
+}
 
 
 /******************************************************************************\
@@ -594,10 +594,10 @@ ULONG ClientWriteSystemDeviceDword(LPBOARDHANDLE pBoard, ULONG ulOffset,
 
     Description   : Wait for ulDelayus micro-seconds.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
                     containing all the information about a specific board.
                     ULONG ulDelayus | Delay in uSec
-   
+
     Return Val    : ULONG
 
 \******************************************************************************/
@@ -607,7 +607,7 @@ ULONG ClientWait (LPBOARDHANDLE pBoard, ULONG ulDelayus)
     ULONG ulTmp;
 
     ASSERT_HANDLER(pBoard);
-     
+
     for(i = 0; i < ulDelayus * 3; i++)
     {
         ClientReadRegisterDword(pBoard,0x1e14,&ulTmp);
@@ -624,17 +624,17 @@ ULONG ClientWait (LPBOARDHANDLE pBoard, ULONG ulDelayus)
     Description   : This function will be call if no PINS can be found
                     in physical EEPROM.
 
-    I/O Desc.     :  LPBOARDHANDLE pBoard | Handle to the board structure 
+    I/O Desc.     :  LPBOARDHANDLE pBoard | Handle to the board structure
                      containing all the information about a specific board.
                      LPUCHAR    | Buffer where we copy bios pins.
                      ULONG      | Bios version
-                     
+
     Return Val    : ULONG
 
 \******************************************************************************/
 ULONG ClientGetBiosInfo(LPBOARDHANDLE pBoard, LPUCHAR pucPins,LPULONG pulBIOSVersion)
 {
-    Bool bNotFound = TRUE;   
+    Bool bNotFound = TRUE;
     UCHAR ucBIOS[32768];
     UCHAR ucTmpByte;
     UCHAR ucCheckSum;
@@ -654,7 +654,7 @@ ULONG ClientGetBiosInfo(LPBOARDHANDLE pBoard, LPUCHAR pucPins,LPULONG pulBIOSVer
         {
             while((ulPinsOffset < 0x10000) && bNotFound)
             {
-                ulTmpDword = *(ULONG *)(ucBIOS + ulPinsOffset); 
+                ulTmpDword = *(ULONG *)(ucBIOS + ulPinsOffset);
                 ucPinsSize = (UCHAR) (ulTmpDword >> 16);
                 if(((ulTmpDword & 0x0000ffff) == 0x0000412e)
                     && ucPinsSize <= 128)
@@ -675,7 +675,7 @@ ULONG ClientGetBiosInfo(LPBOARDHANDLE pBoard, LPUCHAR pucPins,LPULONG pulBIOSVer
             }
 
             if(bNotFound)
-            {                
+            {
                 return 1;
             }
 
@@ -687,7 +687,7 @@ ULONG ClientGetBiosInfo(LPBOARDHANDLE pBoard, LPUCHAR pucPins,LPULONG pulBIOSVer
             {
                 ulPCIINFOffset += 0x12;
                 ulTmpDword = *(ULONG *)(ucBIOS + ulPCIINFOffset);
-                *pulBIOSVersion = ((ULONG) ((ulTmpDword & 0xf0) >> 4) << 16) | 
+                *pulBIOSVersion = ((ULONG) ((ulTmpDword & 0xf0) >> 4) << 16) |
                                   ((ulTmpDword &0xf) << 12) | ((ulTmpDword >> 8)
                                   & 0xff);
             }
@@ -722,12 +722,12 @@ ULONG ClientGetBiosInfo(LPBOARDHANDLE pBoard, LPUCHAR pucPins,LPULONG pulBIOSVer
 
     Description   : Call the BIOS Int10h with specified parameters.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
-                    LPBIOSREGS pBiosRegs | Pointor to the Bios register 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
+                    LPBIOSREGS pBiosRegs | Pointor to the Bios register
                     structure.
-                    
-    Return Val    : ULONG 
+
+    Return Val    : ULONG
 
 \******************************************************************************/
 ULONG ClientCallBiosInt10(LPBOARDHANDLE pBoard, LPBIOSREGS pBiosRegs)
@@ -744,12 +744,12 @@ ULONG ClientCallBiosInt10(LPBOARDHANDLE pBoard, LPBIOSREGS pBiosRegs)
 
     Description   : Not implemented.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
-                    LPBIOSREGS pBiosRegs | Pointor to the Bios register 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
+                    LPBIOSREGS pBiosRegs | Pointor to the Bios register
                     structure.
-                    
-    Return Val    : ULONG 
+
+    Return Val    : ULONG
 
 \******************************************************************************/
 ULONG ClientReadDDCEdid(LPBOARDHANDLE pBoard, LPUCHAR pEdid,
@@ -767,12 +767,12 @@ ULONG ClientReadDDCEdid(LPBOARDHANDLE pBoard, LPUCHAR pEdid,
 
     Description   : Not implemented.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
-                    LPBIOSREGS pBiosRegs | Pointor to the Bios register 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
+                    LPBIOSREGS pBiosRegs | Pointor to the Bios register
                     structure.
-                    
-    Return Val    : ULONG 
+
+    Return Val    : ULONG
 
 \******************************************************************************/
 ULONG ClientCustomCall(LPBOARDHANDLE pBoard, ULONG ulServiceNumber,
@@ -790,12 +790,12 @@ ULONG ClientCustomCall(LPBOARDHANDLE pBoard, ULONG ulServiceNumber,
 
     Description   : Not implemented.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
-                    LPBIOSREGS pBiosRegs | Pointor to the Bios register 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
+                    LPBIOSREGS pBiosRegs | Pointor to the Bios register
                     structure.
-                    
-    Return Val    : ULONG 
+
+    Return Val    : ULONG
 
 \******************************************************************************/
 ULONG ClientApplyEpromPatch(LPBOARDHANDLE pBoard)
@@ -812,12 +812,12 @@ ULONG ClientApplyEpromPatch(LPBOARDHANDLE pBoard)
 
     Description   : Not implemented.
 
-    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure 
-                    containing all the information about a specific board. 
-                    LPBIOSREGS pBiosRegs | Pointor to the Bios register 
+    I/O Desc.     : LPBOARDHANDLE pBoard | Handle to the board structure
+                    containing all the information about a specific board.
+                    LPBIOSREGS pBiosRegs | Pointor to the Bios register
                     structure.
-                    
-    Return Val    : ULONG 
+
+    Return Val    : ULONG
 
 \******************************************************************************/
 ULONG ClientDetectHostInterface(LPBOARDHANDLE pBoard, LPULONG pulData)

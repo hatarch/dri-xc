@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/fxfasttmp.h,v 1.1 2000/09/24 13:51:15 alanh Exp $ */
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
