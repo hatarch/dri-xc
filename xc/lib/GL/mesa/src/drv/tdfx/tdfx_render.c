@@ -100,10 +100,13 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
    /* we can't clear accum buffers */
    mask &= ~(DD_ACCUM_BIT);
 
-   if ((mask & DD_STENCIL_BIT) && !fxMesa->haveHwStencil) {
-      /* software stencil buffer */
-      mask &= ~(DD_STENCIL_BIT);
-      softwareMask |= DD_STENCIL_BIT;
+   if (mask & DD_STENCIL_BIT) {
+      if (!fxMesa->haveHwStencil || ctx->Stencil.WriteMask != 0xff) {
+         /* Napalm seems to have trouble with stencil write masks != 0xff */
+         /* do stencil clear in software */
+         mask &= ~(DD_STENCIL_BIT);
+         softwareMask |= DD_STENCIL_BIT;
+      }
    }
 
    if (fxMesa->glVis->RedBits != 8) {
