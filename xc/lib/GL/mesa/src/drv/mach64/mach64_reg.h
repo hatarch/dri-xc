@@ -101,6 +101,7 @@ do {									\
 #	define MACH64_ALPHA_DST_DSTALPHA		(6 << 8)
 #	define MACH64_ALPHA_DST_INVDSTALPHA		(7 << 8)
 #	define MACH64_ALPHA_TST_SRC_TEXEL		(0 << 12)
+#	define MACH64_ALPHA_TST_SRC_SRCALPHA		(1 << 12)
 #	define MACH64_REF_ALPHA_MASK			(0xff << 16)
 #	define MACH64_REF_ALPHA_SHIFT			16
 #	define MACH64_COMPOSITE_SHADOW			(1 << 30)
