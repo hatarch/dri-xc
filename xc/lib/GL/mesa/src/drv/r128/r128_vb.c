@@ -32,7 +32,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keithw@valinux.com>
  *
  */
- 
+
 #include "glheader.h"
 #include "mtypes.h"
 #include "mem.h"
@@ -51,7 +51,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 #define R128_TEX1_BIT       0x1
-#define R128_TEX0_BIT       0x2	
+#define R128_TEX0_BIT       0x2
 #define R128_RGBA_BIT       0x4
 #define R128_SPEC_BIT       0x8
 #define R128_FOG_BIT	    0x10
@@ -101,7 +101,7 @@ static struct {
 #define DO_TEX2 0
 #define DO_TEX3 0
 #define DO_PTEX (IND & R128_PTEX_BIT)
-			       
+
 #define VERTEX r128Vertex
 #define LOCALVARS r128ContextPtr rmesa = R128_CONTEXT(ctx);
 #define GET_VIEWPORT_MAT() rmesa->hw_viewport
@@ -326,7 +326,7 @@ void r128PrintSetupFlags(char *msg, GLuint flags )
    fprintf(stderr, "%s(%x): %s%s%s%s%s%s\n",
 	   msg,
 	   (int)flags,
-	   (flags & R128_XYZW_BIT)     ? " xyzw," : "", 
+	   (flags & R128_XYZW_BIT)     ? " xyzw," : "",
 	   (flags & R128_RGBA_BIT)     ? " rgba," : "",
 	   (flags & R128_SPEC_BIT)     ? " spec," : "",
 	   (flags & R128_FOG_BIT)      ? " fog," : "",
@@ -348,7 +348,7 @@ void r128CheckTexSizes( GLcontext *ctx )
       rmesa->SetupNewInputs = ~0;
       rmesa->SetupIndex |= R128_PTEX_BIT;
 
-      if (!rmesa->Fallback && 
+      if (!rmesa->Fallback &&
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
 	 tnl->Driver.RenderInterp = setup_tab[rmesa->SetupIndex].interp;
 	 tnl->Driver.RenderCopyPV = setup_tab[rmesa->SetupIndex].copy_pv;
@@ -356,8 +356,8 @@ void r128CheckTexSizes( GLcontext *ctx )
    }
 }
 
-void r128BuildVertices( GLcontext *ctx, 
-			GLuint start, 
+void r128BuildVertices( GLcontext *ctx,
+			GLuint start,
 			GLuint count,
 			GLuint newinputs )
 {
@@ -372,17 +372,17 @@ void r128BuildVertices( GLcontext *ctx,
       return;
 
    if (newinputs & VERT_CLIP) {
-      setup_tab[rmesa->SetupIndex].emit( ctx, start, count, v, stride );   
+      setup_tab[rmesa->SetupIndex].emit( ctx, start, count, v, stride );
    } else {
       GLuint ind = 0;
 
       if (newinputs & VERT_RGBA)
 	 ind |= R128_RGBA_BIT;
-      
+
       if (newinputs & VERT_SPEC_RGB)
 	 ind |= R128_SPEC_BIT;
 
-      if (newinputs & VERT_TEX0) 
+      if (newinputs & VERT_TEX0)
 	 ind |= R128_TEX0_BIT;
 
       if (newinputs & VERT_TEX1)
@@ -397,7 +397,7 @@ void r128BuildVertices( GLcontext *ctx,
       ind &= rmesa->SetupIndex;
 
       if (ind) {
-	 setup_tab[ind].emit( ctx, start, count, v, stride );   
+	 setup_tab[ind].emit( ctx, start, count, v, stride );
       }
    }
 }
@@ -408,19 +408,19 @@ void r128ChooseVertexState( GLcontext *ctx )
    r128ContextPtr rmesa = R128_CONTEXT( ctx );
    GLuint ind = R128_XYZW_BIT|R128_RGBA_BIT;
 
-   if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) 
+   if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
       ind |= R128_SPEC_BIT;
 
-   if (ctx->Fog.Enabled) 
+   if (ctx->Fog.Enabled)
       ind |= R128_FOG_BIT;
-   
+
    if (ctx->Texture._ReallyEnabled) {
       ind |= R128_TEX0_BIT;
       if (ctx->Texture.Unit[0]._ReallyEnabled &&
-	  ctx->Texture.Unit[1]._ReallyEnabled) 
+	  ctx->Texture.Unit[1]._ReallyEnabled)
 	 ind |= R128_TEX1_BIT;
    }
-   
+
    rmesa->SetupIndex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
@@ -450,7 +450,7 @@ void r128_emit_contiguous_verts( GLcontext *ctx,
    GLuint *dest = r128AllocDmaLow( rmesa, (count-start) * vertex_size);
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
 }
-				   
+
 
 #if 0
 void r128_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
@@ -465,9 +465,9 @@ void r128_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 
    dest = r128AllocDmaLow( rmesa, bufsz, __FUNCTION__);
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
-   
+
    rmesa->retained_buffer = rmesa->vertex_buffer;
-   rmesa->vb_offset = (rmesa->vertex_buffer->idx * R128_BUFFER_SIZE + 
+   rmesa->vb_offset = (rmesa->vertex_buffer->idx * R128_BUFFER_SIZE +
 		       rmesa->vertex_low - bufsz);
 
    rmesa->vertex_low = (rmesa->vertex_low + 0x7) & ~0x7;  /* alignment */

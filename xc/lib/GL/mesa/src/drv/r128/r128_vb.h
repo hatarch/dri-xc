@@ -40,11 +40,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "swrast/swrast.h"
 #include "r128_context.h"
 
-#define _R128_NEW_VERTEX_STATE (_DD_NEW_SEPARATE_SPECULAR |	\
-                                  _DD_NEW_TRI_LIGHT_TWOSIDE |	\
-                                  _DD_NEW_TRI_UNFILLED |	\
-			          _NEW_TEXTURE |		\
-			          _NEW_FOG)
+#define _R128_NEW_VERTEX_STATE (_DD_NEW_SEPARATE_SPECULAR |		\
+				_DD_NEW_TRI_LIGHT_TWOSIDE |		\
+				_DD_NEW_TRI_UNFILLED |			\
+				_NEW_TEXTURE |				\
+				_NEW_FOG)
 
 extern void r128CheckTexSizes( GLcontext *ctx );
 extern void r128ChooseVertexState( GLcontext *ctx );
@@ -65,8 +65,8 @@ extern void r128_emit_indexed_verts( GLcontext *ctx,
 				       GLuint start,
 				       GLuint count );
 
-extern void r128_translate_vertex( GLcontext *ctx, 
-				     const r128Vertex *src, 
+extern void r128_translate_vertex( GLcontext *ctx,
+				     const r128Vertex *src,
 				     SWvertex *dst );
 
 extern void r128_print_vertex( GLcontext *ctx, const r128Vertex *v );
