@@ -66,6 +66,7 @@ static struct {
    emit_func	        emit;
    interp_func		interp;
    copy_pv_func	        copy_pv;
+   GLboolean           (*check_tex_sizes)( GLcontext *ctx );
    GLuint               vertsize;
    GLuint               vertex_stride_shift;
    GLuint               vc_format;
@@ -116,8 +117,17 @@ static void copy_pv_rgba3( GLcontext *ctx, GLuint edst, GLuint esrc )
 #define TAG(x) x##_wgt0
 #include "radeon_vbtmp.h"
 
+#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_TEX0_BIT|RADEON_PTEX_BIT)
+#define TAG(x) x##_wgpt0
+#include "radeon_vbtmp.h"
+
 #define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT)
 #define TAG(x) x##_wgt0t1
+#include "radeon_vbtmp.h"
+
+#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT|\
+             RADEON_PTEX_BIT)
+#define TAG(x) x##_wgpt0t1
 #include "radeon_vbtmp.h"
 
 #define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT)
@@ -125,8 +135,18 @@ static void copy_pv_rgba3( GLcontext *ctx, GLuint edst, GLuint esrc )
 #include "radeon_vbtmp.h"
 
 #define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT|\
+	     RADEON_PTEX_BIT)
+#define TAG(x) x##_wgspt0
+#include "radeon_vbtmp.h"
+
+#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT|\
              RADEON_TEX1_BIT)
 #define TAG(x) x##_wgst0t1
+#include "radeon_vbtmp.h"
+
+#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT|\
+             RADEON_TEX1_BIT|RADEON_PTEX_BIT)
+#define TAG(x) x##_wgspt0t1
 #include "radeon_vbtmp.h"
 
 #define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT)
@@ -142,88 +162,40 @@ static void copy_pv_rgba3( GLcontext *ctx, GLuint edst, GLuint esrc )
 #include "radeon_vbtmp.h"
 
 #define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_TEX0_BIT|\
+	     RADEON_PTEX_BIT)
+#define TAG(x) x##_wgfpt0
+#include "radeon_vbtmp.h"
+
+#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_TEX0_BIT|\
              RADEON_TEX1_BIT)
 #define TAG(x) x##_wgft0t1
 #include "radeon_vbtmp.h"
 
+#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_TEX0_BIT|\
+             RADEON_TEX1_BIT|RADEON_PTEX_BIT)
+#define TAG(x) x##_wgfpt0t1
+#include "radeon_vbtmp.h"
+
 #define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|\
-             RADEON_TEX0_BIT)
+	     RADEON_TEX0_BIT)
 #define TAG(x) x##_wgfst0
 #include "radeon_vbtmp.h"
 
 #define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|\
-             RADEON_TEX0_BIT|RADEON_TEX1_BIT)
+	     RADEON_TEX0_BIT|RADEON_PTEX_BIT)
+#define TAG(x) x##_wgfspt0
+#include "radeon_vbtmp.h"
+
+#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|\
+	     RADEON_TEX0_BIT|RADEON_TEX1_BIT)
 #define TAG(x) x##_wgfst0t1
 #include "radeon_vbtmp.h"
 
-#define IND (RADEON_TEX0_BIT)
-#define TAG(x) x##_t0
+#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|\
+	     RADEON_TEX0_BIT|RADEON_TEX1_BIT|RADEON_PTEX_BIT)
+#define TAG(x) x##_wgfspt0t1
 #include "radeon_vbtmp.h"
 
-#define IND (RADEON_TEX0_BIT|RADEON_TEX1_BIT)
-#define TAG(x) x##_t0t1
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_FOG_BIT)
-#define TAG(x) x##_f
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_FOG_BIT|RADEON_TEX0_BIT)
-#define TAG(x) x##_ft0
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_FOG_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT)
-#define TAG(x) x##_ft0t1
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT)
-#define TAG(x) x##_g
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_SPEC_BIT)
-#define TAG(x) x##_gs
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_TEX0_BIT)
-#define TAG(x) x##_gt0
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT)
-#define TAG(x) x##_gt0t1
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT)
-#define TAG(x) x##_gst0
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT)
-#define TAG(x) x##_gst0t1
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_FOG_BIT)
-#define TAG(x) x##_gf
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT)
-#define TAG(x) x##_gfs
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_TEX0_BIT)
-#define TAG(x) x##_gft0
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT)
-#define TAG(x) x##_gft0t1
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT)
-#define TAG(x) x##_gfst0
-#include "radeon_vbtmp.h"
-
-#define IND (RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT|\
-             RADEON_TEX1_BIT)
-#define TAG(x) x##_gfst0t1
-#include "radeon_vbtmp.h"
 
 
 static void init_setup_tab( void )
@@ -231,33 +203,26 @@ static void init_setup_tab( void )
    init_wg();
    init_wgs();
    init_wgt0();
+   init_wgpt0();
    init_wgt0t1();
+   init_wgpt0t1();
    init_wgst0();
+   init_wgspt0();
    init_wgst0t1();
+   init_wgspt0t1();
    init_wgf();
    init_wgfs();
    init_wgft0();
+   init_wgfpt0();
    init_wgft0t1();
+   init_wgfpt0t1();
    init_wgfst0();
+   init_wgfspt0();
    init_wgfst0t1();
-   init_t0();
-   init_t0t1();
-   init_f();
-   init_ft0();
-   init_ft0t1();
-   init_g();
-   init_gs();
-   init_gt0();
-   init_gt0t1();
-   init_gst0();
-   init_gst0t1();
-   init_gf();
-   init_gfs();
-   init_gft0();
-   init_gft0t1();
-   init_gfst0();
-   init_gfst0t1();
+   init_wgfspt0t1();
 }
+
+
 
 
 void radeonPrintSetupFlags(char *msg, GLuint flags )
@@ -274,6 +239,27 @@ void radeonPrintSetupFlags(char *msg, GLuint flags )
 }
 
 
+static void transition_to_proj_tex( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   GLuint ind = rmesa->SetupIndex |= (RADEON_PTEX_BIT|RADEON_RGBA_BIT);
+
+   /* Radeon handles projective textures nicely; just have to change
+    * up to the new vertex format.
+    *
+    * FIXME: vc_format pingpongs each call to ValidateBuildProjVerts.  
+    */
+   if (setup_tab[ind].vc_format != rmesa->vc_format) {
+      RADEON_STATECHANGE(rmesa, 0);
+      rmesa->vc_format = setup_tab[ind].vc_format;
+      rmesa->vertsize = setup_tab[ind].vertsize;
+      rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+   }
+}
+
+
+
+
 static void radeonBuildProjVerts( GLcontext *ctx, GLuint start, GLuint count,
 				  GLuint newinputs )
 {
@@ -281,38 +267,18 @@ static void radeonBuildProjVerts( GLcontext *ctx, GLuint start, GLuint count,
    GLubyte *v = ((GLubyte *)rmesa->verts + (start<<rmesa->vertex_stride_shift));
    GLuint stride = 1<<rmesa->vertex_stride_shift;
 
-   if (newinputs & VERT_CLIP) {
-      setup_tab[rmesa->SetupIndex].emit( ctx, start, count, v, stride );   
-   } else {
-      GLuint ind = ~rmesa->SetupDone;
+   newinputs |= rmesa->SetupNewInputs;
+   rmesa->SetupNewInputs = 0;
+   
+   if (!newinputs)
+      return;
 
-      if (newinputs & VERT_RGBA)
-	 ind |= RADEON_RGBA_BIT;
-      
-      if (newinputs & VERT_SPEC_RGB)
-	 ind |= RADEON_SPEC_BIT;
-
-      if (newinputs & VERT_TEX0) 
-	 ind |= RADEON_TEX0_BIT;
-
-      if (newinputs & VERT_TEX1)
-	 ind |= RADEON_TEX1_BIT;
-
-      if (newinputs & VERT_FOG_COORD)
-	 ind |= RADEON_FOG_BIT;
-
-      ind &= rmesa->SetupIndex;
-      if (ind) {
-	 setup_tab[ind].emit( ctx, start, count, v, stride );   
-      }
-   }
-
-   rmesa->SetupDone = rmesa->SetupIndex;
-}
-
-static void radeonPVNoop( GLcontext *ctx )
-{
-   (void) ctx;
+   if (start == 0 && !setup_tab[rmesa->SetupIndex].check_tex_sizes(ctx))
+      transition_to_proj_tex( ctx );
+   
+   /* No longer try to repair vertices.
+    */
+   setup_tab[rmesa->SetupIndex].emit( ctx, start, count, v, stride );   
 }
 
 void radeonValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
@@ -333,22 +299,22 @@ void radeonValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
       ind |= RADEON_TEX0_BIT;
 
    rmesa->SetupIndex = ind;
-
    ctx->Driver.BuildProjectedVertices = radeonBuildProjVerts;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
+      /* In these modes the hardware vertices don't contain all the
+       * necessary information for interpolation (edgeflag,
+       * back-colors).
+       */
       ctx->Driver.RenderInterp = _swsetup_RenderInterp;
       ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-      ctx->Driver.RenderProjectInterpVerts = _swsetup_RenderProjectInterpVerts;
    } else {
       ctx->Driver.RenderInterp = setup_tab[ind].interp;
       ctx->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
-      ctx->Driver.RenderProjectInterpVerts = radeonPVNoop;
    }
 
    if (setup_tab[ind].vc_format != rmesa->vc_format) {
-      FLUSH_BATCH(rmesa);
-      rmesa->dirty |= RADEON_UPLOAD_VERTFMT;
+      RADEON_STATECHANGE(rmesa, 0);
       rmesa->vc_format = setup_tab[ind].vc_format;
       rmesa->vertsize = setup_tab[ind].vertsize;
       rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
@@ -365,9 +331,10 @@ void radeon_emit_contiguous_verts( GLcontext *ctx,
 				 GLuint count )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint vertsize = rmesa->vertsize;
-   CARD32 *dest = radeonAllocVerticesInline( rmesa, (count-start)*vertsize);
-   setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertsize * 4);
+   GLuint vertsize = rmesa->vertsize * 4;
+   CARD32 *dest = radeonAllocDmaLow( rmesa, (count-start)*vertsize );
+   rmesa->num_verts += count - start;
+   setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertsize );
 }
 				   
 

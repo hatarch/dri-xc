@@ -1,5 +1,4 @@
 
-
 #if (IND & (RADEON_TEX0_BIT|RADEON_SPEC_BIT|RADEON_FOG_BIT|RADEON_TEX1_BIT))
 
 static void TAG(emit)( GLcontext *ctx,
@@ -7,29 +6,31 @@ static void TAG(emit)( GLcontext *ctx,
 		       void *dest,
 		       GLuint stride )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+/*     radeonContextPtr rmesa = RADEON_CONTEXT( ctx ); */
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
    GLfloat (*tc0)[4], (*tc1)[4], *fog;
    GLubyte (*col)[4], (*spec)[4];
    GLuint tc0_stride, tc1_stride, col_stride, spec_stride, fog_stride;
+   GLuint tc0_size, tc1_size;
    GLfloat (*clip)[4] = VB->ProjectedClipPtr->data; 
    GLuint clip_stride = VB->ProjectedClipPtr->stride;
    radeonVertex *v = (radeonVertex *)dest;
    int i;
 
-   if (IND & RADEON_TEX1_BIT) {
-      if (VB->TexCoordPtr[0] == 0)
-	 VB->TexCoordPtr[0] = VB->TexCoordPtr[1];
-   }
+   fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (IND & RADEON_TEX0_BIT) {
       tc0_stride = VB->TexCoordPtr[0]->stride;
       tc0 = VB->TexCoordPtr[0]->data;
+      if (IND & RADEON_PTEX_BIT)
+	 tc0_size = VB->TexCoordPtr[0]->size;
    }
 
    if (IND & RADEON_TEX1_BIT) {
       tc1 = VB->TexCoordPtr[1]->data;
       tc1_stride = VB->TexCoordPtr[1]->stride;
+      if (IND & RADEON_PTEX_BIT)
+	 tc1_size = VB->TexCoordPtr[1]->size;
    }
    
    if (IND & RADEON_RGBA_BIT) {
@@ -46,7 +47,6 @@ static void TAG(emit)( GLcontext *ctx,
       fog = VB->FogCoordPtr->data;
       fog_stride = VB->FogCoordPtr->stride;
    }
-
 
    if (VB->importable_data) {
       /* May have nonstandard strides:
@@ -74,14 +74,35 @@ static void TAG(emit)( GLcontext *ctx,
 	    STRIDE_F(fog, fog_stride);
 	 }
 	 if (IND & RADEON_TEX0_BIT) {
-	    v->v.tu0 = tc0[0][0];
-	    v->v.tv0 = tc0[0][1];
+	    if (IND & RADEON_PTEX_BIT) {
+	       v->pv.tu0 = tc0[0][0];
+	       v->pv.tv0 = tc0[0][1];
+	       v->pv.tq0 = 1.0;
+	       if (tc0_size == 4) 
+		  v->pv.tq0 = tc0[0][3];
+	    } 
+	    else {
+	       v->v.tu0 = tc0[0][0];
+	       v->v.tv0 = tc0[0][1];
+	    } 
 	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 +  tc0_stride);
 	 }
 	 if (IND & RADEON_TEX1_BIT) {
-	    v->v.tu1 = tc1[0][0];
-	    v->v.tv1 = tc1[0][1];
+	    if (IND & RADEON_PTEX_BIT) {
+	       v->pv.tu1 = tc1[0][0];
+	       v->pv.tv1 = tc1[0][1];
+	       v->pv.tq1 = 1.0;
+	       if (tc1_size == 4) 
+		  v->pv.tq1 = tc1[0][3];
+	    } 
+	    else if (IND & RADEON_RGBA_BIT) {
+	       v->v.tu1 = tc1[0][0];
+	       v->v.tv1 = tc1[0][1];
+	    }
 	    tc1 =  (GLfloat (*)[4])((GLubyte *)tc1 +  tc1_stride);
+	 } 
+	 else if (IND & RADEON_PTEX_BIT) {
+	    v->pv.tq1 = 0.0;	/* must be valid float to avoid culling? */
 	 }
       }
    }
@@ -105,41 +126,38 @@ static void TAG(emit)( GLcontext *ctx,
 	    v->v.specular.alpha = fog[i] * 255.0;
 	 }
 	 if (IND & RADEON_TEX0_BIT) {
-	    v->v.tu0 = tc0[i][0];
-	    v->v.tv0 = tc0[i][1];
+	    if (IND & RADEON_PTEX_BIT) {
+	       v->pv.tu0 = tc0[i][0];
+	       v->pv.tv0 = tc0[i][1];
+	       v->pv.tq0 = 1.0;
+	       if (tc0_size == 4) 
+		  v->pv.tq0 = tc0[i][3];
+	    } 
+	    else {
+	       v->v.tu0 = tc0[i][0];
+	       v->v.tv0 = tc0[i][1];
+	    }
 	 }
 	 if (IND & RADEON_TEX1_BIT) {
-	    v->v.tu1 = tc1[i][0];
-	    v->v.tv1 = tc1[i][1];
+	    if (IND & RADEON_PTEX_BIT) {
+	       v->pv.tu1 = tc1[i][0];
+	       v->pv.tv1 = tc1[i][1];
+	       v->pv.tq1 = 1.0;
+	       if (tc1_size == 4) 
+		  v->pv.tq1 = tc1[i][3];
+	    } 
+	    else {
+	       v->v.tu1 = tc1[i][0];
+	       v->v.tv1 = tc1[i][1];
+	    }
 	 }
-      }
-   }
-
-   /* Hack.  Need a better handling of projective textures.
-    */
-   if ((IND & RADEON_TEX0_BIT) && VB->TexCoordPtr[0]->size == 4)
-   {
-      GLfloat *tc = (GLfloat *)((GLubyte *)VB->TexCoordPtr[0]->data + 
-				start * tc0_stride);
-      v = rmesa->verts + start;
-      rmesa->SetupDone &= ~RADEON_XYZW_BIT;
- 
-      ctx->Driver.RenderInterp = 0;
-      ctx->Driver.RenderCopyPV = 0;
-
-      for (i=start; i < end; i++, v++)	
-      {
-	 float rhw = 1.0 / tc[3];
-	 v->v.rhw *= tc[3];
-	 v->v.tu0 *= rhw;
-	 v->v.tv0 *= rhw;
-	 STRIDE_F(tc, tc0_stride);
+	 else if (IND & RADEON_PTEX_BIT) {
+	    v->pv.tq1 = 0.0;	/* must be valid float to avoid culling? */
+	 }
       }
    }
 }
-
 #else 
-#if (IND & RADEON_XYZW_BIT)
 static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
 		       void *dest, GLuint stride )
 {
@@ -150,6 +168,9 @@ static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
    GLuint clip_stride = VB->ProjectedClipPtr->stride;
    GLfloat *v = (GLfloat *)dest;
    int i;
+
+   ASSERT(rmesa->SetupIndex == (RADEON_XYZW_BIT|RADEON_RGBA_BIT));
+   ASSERT(stride == 4);
 
    /* Pack what's left into a 4-dword vertex.  Color is in a different
     * place, and there is no 'w' coordinate.  
@@ -173,38 +194,33 @@ static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
       }
    }
 }
-#else
-static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
-		       void *dest, GLuint stride )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   GLubyte (*col)[4] = VB->ColorPtr[0]->data;
-   GLuint col_stride = VB->ColorPtr[0]->stride;
-   GLfloat *v = (GLfloat *)dest;
-   int i;
-
-   ASSERT(IND == RADEON_RGBA_BIT);
-
-   if (start)
-      STRIDE_4UB(col, col_stride * start);
-
-   /* Need to figure out where color is:
-    */
-   if (rmesa->SetupIndex == 0)
-      v += 3;			/* color in v[3] */
-   else
-      v += 4;			/* color in v[4] */
-
-   for (i=start; i < end; i++, v+=4) {
-      *(GLuint *)v = *(GLuint *)col;
-      STRIDE_4UB( col, col_stride );
-   }
-}
-#endif
 #endif
 
 #if (IND & RADEON_XYZW_BIT) && (IND & RADEON_RGBA_BIT)
+
+static GLboolean TAG(check_tex_sizes)( GLcontext *ctx )
+{
+   if (IND & RADEON_PTEX_BIT)
+      return GL_TRUE;
+   
+   if (IND & RADEON_TEX0_BIT) {
+      struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+
+      if (IND & RADEON_TEX1_BIT) {
+	 if (VB->TexCoordPtr[0] == 0)
+	    VB->TexCoordPtr[0] = VB->TexCoordPtr[1];
+	 
+	 if (VB->TexCoordPtr[1]->size == 4)
+	    return GL_FALSE;
+      }
+
+      if (VB->TexCoordPtr[0]->size == 4)
+	 return GL_FALSE;
+   }
+
+   return GL_TRUE;
+}
+
 static void TAG(interp)( GLcontext *ctx,
 			 GLfloat t, 
 			 GLuint edst, GLuint eout, GLuint ein,
@@ -221,6 +237,8 @@ static void TAG(interp)( GLcontext *ctx,
    radeonVertex *in  = (radeonVertex *)(radeonverts + (eout << shift));
    radeonVertex *out = (radeonVertex *)(radeonverts + (ein << shift));
 
+   fprintf(stderr, "%s\n", __FUNCTION__);
+   
    dst->v.x   = dstclip[0] * oow;	
    dst->v.y   = dstclip[1] * oow;	
    dst->v.z   = dstclip[2] * oow;	
@@ -244,10 +262,21 @@ static void TAG(interp)( GLcontext *ctx,
       if (IND & RADEON_TEX0_BIT) {
 	 INTERP_F( t, dst->v.tu0, out->v.tu0, in->v.tu0 );
 	 INTERP_F( t, dst->v.tv0, out->v.tv0, in->v.tv0 );
+	 if (IND & RADEON_PTEX_BIT) 
+	    INTERP_F( t, dst->pv.tq0, out->pv.tq0, in->pv.tq0 );
       }
       if (IND & RADEON_TEX1_BIT) {
-	 INTERP_F( t, dst->v.tu1, out->v.tu1, in->v.tu1 );
-	 INTERP_F( t, dst->v.tv1, out->v.tv1, in->v.tv1 );
+	 if (IND & RADEON_PTEX_BIT) {
+	    INTERP_F( t, dst->pv.tu1, out->pv.tu1, in->pv.tu1 );
+	    INTERP_F( t, dst->pv.tv1, out->pv.tv1, in->pv.tv1 );
+	    INTERP_F( t, dst->pv.tq1, out->pv.tq1, in->pv.tq1 );
+	 } else {
+	    INTERP_F( t, dst->v.tu1, out->v.tu1, in->v.tu1 );
+	    INTERP_F( t, dst->v.tv1, out->v.tv1, in->v.tv1 );
+	 }
+      }
+      else if (IND & RADEON_PTEX_BIT) {
+	 dst->pv.tq0 = 0.0;	/* must be a valid float */
       }
    } else {
       /* 4-dword vertex.  Color is in v[3] and there is no oow coordinate.
@@ -266,6 +295,7 @@ static void TAG(init)( void )
    setup_tab[IND].emit = TAG(emit);
    
 #if ((IND & RADEON_XYZW_BIT) && (IND & RADEON_RGBA_BIT))
+   setup_tab[IND].check_tex_sizes = TAG(check_tex_sizes);
    setup_tab[IND].interp = TAG(interp);
    
    if (IND & RADEON_SPEC_BIT)
@@ -274,11 +304,12 @@ static void TAG(init)( void )
       setup_tab[IND].copy_pv = copy_pv_rgba4;
    else
       setup_tab[IND].copy_pv = copy_pv_rgba3;
+#endif
 
    setup_tab[IND].vc_format = RADEON_TINY_VERTEX_FORMAT;
    setup_tab[IND].vertsize = 4;
    setup_tab[IND].vertex_stride_shift = 4; 
-   
+
    if (IND & RADEON_SPEC_BIT) {
       setup_tab[IND].vc_format = RADEON_NOTEX_VERTEX_FORMAT;
       setup_tab[IND].vertsize = 6;
@@ -290,16 +321,28 @@ static void TAG(init)( void )
       setup_tab[IND].vertex_stride_shift = 5;
    }
    if (IND & RADEON_TEX1_BIT) {
-      setup_tab[IND].vc_format = RADEON_TEX1_VERTEX_FORMAT;
-      setup_tab[IND].vertsize = 10;
-      setup_tab[IND].vertex_stride_shift = 6; 
+      if (IND & RADEON_PTEX_BIT) {
+	 setup_tab[IND].vc_format = RADEON_PROJ_TEX_VERTEX_FORMAT;
+	 setup_tab[IND].vertsize = 12;
+	 setup_tab[IND].vertex_stride_shift = 6; 
+      }
+      else {
+	 setup_tab[IND].vc_format = RADEON_TEX1_VERTEX_FORMAT;
+	 setup_tab[IND].vertsize = 10;
+	 setup_tab[IND].vertex_stride_shift = 6; 
+      }
    } 
    else if (IND & RADEON_TEX0_BIT) {
-      setup_tab[IND].vc_format = RADEON_TEX0_VERTEX_FORMAT;
-      setup_tab[IND].vertsize = 8;
-      setup_tab[IND].vertex_stride_shift = 5; 
+      if (IND & RADEON_PTEX_BIT) {
+	 setup_tab[IND].vc_format = RADEON_PROJ_TEX_VERTEX_FORMAT;
+	 setup_tab[IND].vertsize = 12;
+	 setup_tab[IND].vertex_stride_shift = 6; 
+      } else {
+	 setup_tab[IND].vc_format = RADEON_TEX0_VERTEX_FORMAT;
+	 setup_tab[IND].vertsize = 8;
+	 setup_tab[IND].vertex_stride_shift = 5; 
+      }
    }
-#endif
 }
 
 

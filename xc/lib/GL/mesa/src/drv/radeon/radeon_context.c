@@ -152,9 +152,8 @@ static void radeonFlush( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   FLUSH_BATCH( rmesa );
-
-#if ENABLE_PERF_BOXES
+   RADEON_FIREVERTICES( rmesa );
+   
    if ( rmesa->boxes ) {
       LOCK_HARDWARE( rmesa );
       radeonPerformanceBoxesLocked( rmesa );
@@ -163,7 +162,6 @@ static void radeonFlush( GLcontext *ctx )
 
    /* Log the performance counters if necessary */
    radeonPerformanceCounters( rmesa );
-#endif
 }
 
 /* Make sure all commands have been sent to the hardware and have
@@ -173,13 +171,12 @@ static void radeonFinish( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-#if ENABLE_PERF_BOXES
    /* Bump the performance counter */
    rmesa->c_drawWaits++;
-#endif
-
    radeonFlush( ctx );
-   radeonWaitForIdle( rmesa );
+   LOCK_HARDWARE( rmesa );
+   radeonWaitForIdleLocked( rmesa );
+   UNLOCK_HARDWARE( rmesa );
 }
 
 
@@ -263,16 +260,15 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    make_empty_list( &rmesa->SwappedOut );
 
    for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
-      rmesa->CurrentTexObj[i] = NULL;
       make_empty_list( &rmesa->TexObjList[i] );
       rmesa->texHeap[i] = mmInit( 0, radeonScreen->texSize[i] );
       rmesa->lastTexAge[i] = -1;
    }
    rmesa->lastTexHeap = radeonScreen->numTexHeaps;
 
-   rmesa->RenderIndex = -1;		
-   rmesa->vert_buf = NULL;
-   rmesa->num_verts = 0;
+   rmesa->RenderIndex = ~0;		
+   rmesa->dirty = RADEON_UPLOAD_CONTEXT_ALL;
+   rmesa->upload_cliprects = 1;
 
    /* KW: Set the maximum texture size small enough that we can
     * guarentee that both texture units can bind a maximal texture
@@ -305,13 +301,10 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    ctx->Const.MaxLineWidthAA = 3.0;
    ctx->Const.LineWidthGranularity = 1.0;
 
-
-#if ENABLE_PERF_BOXES
    if (getenv("LIBGL_PERFORMANCE_BOXES"))
       rmesa->boxes = 1;
    else
       rmesa->boxes = 0;
-#endif
 
    /* Initialize the software rasterizer and helper modules.
     */
@@ -362,27 +355,5 @@ void radeonDestroyContext( radeonContextPtr rmesa )
 #endif
 }
 
-/* Load the device specific context into the hardware.  The actual
- * setting of the hardware state is done in the radeonUpdateHWState().
- */
-radeonContextPtr radeonMakeCurrent( radeonContextPtr oldCtx,
-				    radeonContextPtr newCtx,
-				    __DRIdrawablePrivate *dPriv )
-{
-   if ( oldCtx ) {
-      if ( oldCtx != newCtx ) {
-	 newCtx->new_state |= RADEON_NEW_CONTEXT;
-	 newCtx->dirty = RADEON_UPLOAD_ALL;
-      }
-      if ( oldCtx->driDrawable != dPriv ) {
-	 newCtx->new_state |= RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
-      }
-   } else {
-      newCtx->new_state |= RADEON_NEW_CONTEXT;
-      newCtx->dirty = RADEON_UPLOAD_ALL;
-   }
 
-   newCtx->driDrawable = dPriv;
 
-   return newCtx;
-}

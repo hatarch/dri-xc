@@ -79,9 +79,10 @@ struct radeon_tex_obj {
 					   including all mipmap levels */
    GLint texelBytes;			/* Number of bytes per texel */
 
-   GLboolean hasAlpha;
-
-   radeon_texture_regs_t setup;		/* Setup regs for texture */
+   GLuint pp_txfilter;		        /* hardware register values */
+   GLuint pp_txformat;
+   GLuint pp_txoffset;
+   GLuint pp_border_color;
 };
 
 #endif /* __RADEON_TEXOBJ_H__ */

@@ -60,19 +60,6 @@ typedef struct radeon_context *radeonContextPtr;
 #include "radeon_texobj.h"
 #include "radeon_screen.h"
 
-/* Flags for what context state needs to be updated */
-#define RADEON_NEW_ALPHA		0x0001
-#define RADEON_NEW_DEPTH		0x0002
-#define RADEON_NEW_FOG			0x0004
-#define RADEON_NEW_CLIP			0x0008
-#define RADEON_NEW_CULL			0x0010
-#define RADEON_NEW_MASKS		0x0020
-#define RADEON_NEW_WINDOW		0x0040
-#define RADEON_NEW_TEXTURE		0x0080
-#define RADEON_NEW_LINE 		0x0100
-#define RADEON_NEW_CONTEXT		0x0200
-#define RADEON_NEW_ALL			0xffff
-
 /* Flags for software fallback cases */
 #define RADEON_FALLBACK_TEXTURE		0x0001
 #define RADEON_FALLBACK_DRAW_BUFFER	0x0002
@@ -101,8 +88,18 @@ typedef struct {
    radeon_color_t specular;		/* Specular color (alpha is fog) */
    GLfloat tu0, tv0;			/* Texture 0 coordinates */
    GLfloat tu1, tv1;			/* Texture 1 coordinates */
-   GLfloat rhw2;			/* Reciprocal homogeneous w2 */
 } radeon_vertex;
+
+
+typedef struct {
+   GLfloat x, y, z;			/* Coordinates in screen space */
+   GLfloat rhw;				/* Reciprocal homogeneous w */
+   radeon_color_t color;		/* Diffuse color */
+   radeon_color_t specular;		/* Specular color (alpha is fog) */
+   GLfloat tu0, tv0, tq0;		/* Texture 0 coordinates */
+   GLfloat tu1, tv1, tq1;		/* Texture 1 coordinates */
+} radeon_ptex_vertex;
+
 
 typedef struct {
    GLfloat x, y, z;			/* Coordinates in screen space */
@@ -114,6 +111,7 @@ typedef struct {
 union radeon_vertex_t {
    radeon_vertex v;
    radeon_tiny_vertex tv;
+   radeon_ptex_vertex pv;
    GLfloat f[16];
    GLuint ui[16];
    GLubyte ub4[16][4];
@@ -137,30 +135,43 @@ typedef void (*radeon_point_func)( radeonContextPtr,
 				   radeonVertex * );
 
 
+struct radeon_texunit {
+   radeonTexObjPtr texobj;
+   GLenum last_image_fmt;   
+   GLuint pp_txcblend;
+   GLuint pp_txablend;
+   GLuint pp_tfactor;
+   GLuint pp_txfilter;
+};
+
+
+
 struct radeon_context {
    GLcontext *glCtx;			/* Mesa context */
 
    /* Driver and hardware state management
     */
-   GLuint new_state;
    GLuint dirty;			/* Hardware state to be updated */
-   radeon_context_regs_t setup;
+   radeon_context_state_t s_context;
+   radeon_line_state_t s_line;
+   radeon_bumpmap_state_t s_bumpmap;
+   radeon_mask_state_t s_mask;
+   radeon_viewport_state_t s_viewport;
+   radeon_setup_state_t s_setup;
+   radeon_misc_state_t s_misc;
+
+   /* Map GL texture units onto hardware
+    */
+   struct radeon_texunit texunit[RADEON_MAX_TEXTURE_UNITS];
 
    CARD32 ClearColor;			/* Color used to clear color buffer */
    CARD32 ClearDepth;			/* Value used to clear depth buffer */
    CARD32 ClearStencil;			/* Value used to clear stencil */
    GLfloat depth_scale;
 
-   /* Map GL texture units onto hardware
-    */
-   GLuint color_combine[RADEON_MAX_TEXTURE_UNITS];
-   GLuint alpha_combine[RADEON_MAX_TEXTURE_UNITS];
-   GLuint env_color[RADEON_MAX_TEXTURE_UNITS];
-   GLuint lod_bias[RADEON_MAX_TEXTURE_UNITS];
 
    /* Texture object bookkeeping
     */
-   radeonTexObjPtr CurrentTexObj[RADEON_MAX_TEXTURE_UNITS];
    radeonTexObj TexObjList[RADEON_NR_TEX_HEAPS];
    radeonTexObj SwappedOut;
    memHeap_t *texHeap[RADEON_NR_TEX_HEAPS];
@@ -178,18 +189,34 @@ struct radeon_context {
    GLuint NewGLState;
    GLuint Fallback;
    GLuint SetupIndex;
-   GLuint SetupDone;
+   GLuint SetupNewInputs;
    GLuint RenderIndex;
    GLuint vertsize;
    GLuint vertex_stride_shift;
    GLuint vc_format;
+   GLuint num_verts;
    radeonVertex *verts;		
 
    /* Vertex buffers
     */
-   drmBufPtr vert_buf;
-   GLuint vert_prim;
-   GLuint num_verts;
+   drmBufPtr  vertex_buffer;
+   char *vertex_addr;
+   GLuint vertex_low;
+   GLuint vertex_high;
+   GLuint vertex_last_prim;
+   
+
+   /* This will become a per-client shared mapping.  For now it just
+    * lives here.
+    */
+   radeonTexObjPtr state_tex[2][RADEON_MAX_STATES];
+   radeon_state_t state[RADEON_MAX_STATES];
+   radeon_prim_t prim[RADEON_MAX_PRIMS];
+   GLuint primnr;
+   GLuint statenr;
+   GLboolean upload_cliprects;
+
+   GLuint hw_primitive;
    GLenum render_primitive;
 
    /* Page flipping
@@ -252,7 +279,6 @@ extern void radeon_print_vertex( GLcontext *ctx, const radeonVertex *v );
  * Debugging:
  */
 #define DO_DEBUG		0
-#define ENABLE_PERF_BOXES	0
 
 #if DO_DEBUG
 extern int RADEON_DEBUG;

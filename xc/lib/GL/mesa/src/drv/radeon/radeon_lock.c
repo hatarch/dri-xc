@@ -37,6 +37,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_context.h"
 #include "radeon_lock.h"
 #include "radeon_tex.h"
+#include "radeon_state.h"
 
 #if DEBUG_LOCKING
 char *prevLockFile = NULL;
@@ -72,24 +73,33 @@ void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
    XMESA_VALIDATE_DRAWABLE_INFO( rmesa->display, sPriv, dPriv );
 
    if ( rmesa->lastStamp != dPriv->lastStamp ) {
-      rmesa->new_state |= RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
-      rmesa->SetupDone = 0;
+      radeonSetCliprects( rmesa, rmesa->glCtx->Color.DriverDrawBuffer);
+      radeonUpdateViewportOffset( rmesa->glCtx );
       rmesa->lastStamp = dPriv->lastStamp;
    }
 
-   rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_CLIPRECTS;
-
-   rmesa->numClipRects = dPriv->numClipRects;
-   rmesa->pClipRects = dPriv->pClipRects;
-
    if ( sarea->ctxOwner != rmesa->hHWContext ) {
       sarea->ctxOwner = rmesa->hHWContext;
-      rmesa->dirty = RADEON_UPLOAD_ALL;
-   }
 
-   for ( i = 0 ; i < rmesa->lastTexHeap ; i++ ) {
-      if ( sarea->texAge[i] != rmesa->lastTexAge[i] ) {
-	 radeonAgeTextures( rmesa, i );
+      rmesa->upload_cliprects = 1;
+      if (rmesa->statenr) {
+	 rmesa->state[0].dirty = RADEON_UPLOAD_CONTEXT_ALL;
+	 if (rmesa->state_tex[0][0]) 
+	    rmesa->state[0].dirty |= RADEON_UPLOAD_TEX0;
+	 if (rmesa->state_tex[1][0]) 
+	    rmesa->state[0].dirty |= RADEON_UPLOAD_TEX1;
+      }
+      else {
+	 rmesa->dirty = RADEON_UPLOAD_CONTEXT_ALL;
+	 if (rmesa->texunit[0].texobj) rmesa->dirty |= RADEON_UPLOAD_TEX0;
+	 if (rmesa->texunit[1].texobj) rmesa->dirty |= RADEON_UPLOAD_TEX1;
+      }
+
+
+      for ( i = 0 ; i < rmesa->lastTexHeap ; i++ ) {
+	 if ( sarea->texAge[i] != rmesa->lastTexAge[i] ) {
+	    radeonAgeTextures( rmesa, i );
+	 }
       }
    }
 }

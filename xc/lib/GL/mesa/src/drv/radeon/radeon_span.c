@@ -94,7 +94,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define HW_LOCK()							\
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
-   FLUSH_BATCH( rmesa );						\
+   RADEON_FIREVERTICES( rmesa );					\
    LOCK_HARDWARE( rmesa );						\
    radeonWaitForIdleLocked( rmesa );
 
@@ -319,7 +319,7 @@ void radeonInitSpanFuncs( GLcontext *ctx )
       break;
    }
 
-   switch ( rmesa->glCtx->Visual.DepthBits ) {
+   switch ( rmesa->glCtx->Visual.depthBits ) {
    case 16:
       ctx->Driver.ReadDepthSpan		= radeonReadDepthSpan_16;
       ctx->Driver.WriteDepthSpan	= radeonWriteDepthSpan_16;

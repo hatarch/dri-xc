@@ -1,4 +1,63 @@
 
+
+#if (IND == 0) && defined(RADEON_USE_INDEXED_VERTS)
+
+/* Use indexed vertices when renderindex == 0:
+ *
+ * Don't need rmesa->hwvert as we know that these calls are always for
+ * unclipped primitives, hence can calculate the vertex address
+ * directly.
+ */
+static void TAG(quad)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint v2,
+		       GLuint v3 )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   radeon_elt_quad( rmesa, 
+		    rmesa->hwvert[v0], 
+		    rmesa->hwvert[v1],
+		    rmesa->hwvert[v2],
+		    rmesa->hwvert[v3]);
+}
+
+static void TAG(triangle)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint v2 )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   radeon_elt_triangle( rmesa, 
+			rmesa->hwvert[v0], 
+			rmesa->hwvert[v1],
+			rmesa->hwvert[v2]);
+}
+
+static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1 )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   radeon_elt_line( rmesa, rmesa->hwvert[v0], rmesa->hwvert[v1] );
+}
+
+
+static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   struct vertex_buffer *VB = &TNL_CONTEXT( ctx )->vb;
+   GLubyte *radeonhwverts = rmesa->hwvert;
+   int i;
+
+   if (VB->Elts == 0) {
+      for ( i = first ; i < last ; i++ ) {
+	 if ( VB->ClipMask[i] == 0 ) {
+	    radeon_elt_point( rmesa, hwvert[i]);
+	 }
+      }
+   } else {
+      for ( i = first ; i < last ; i++ ) {
+	 GLuint e = VB->Elts[i];
+	 if ( VB->ClipMask[e] == 0 ) {
+	    radeon_elt_point( rmesa, hwvert[e]);
+	 }
+      }
+   }
+}
+#else
 #if (IND & RADEON_FALLBACK_BIT)
 #define POINT(a) rmesa->draw_point( rmesa, a )
 #define LINE(a,b) rmesa->draw_line( rmesa, a, b )
@@ -120,8 +179,8 @@ static void TAG(triangle)( GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2 )
 	 v[2]->v.z += offset;
       }
       if (IND & RADEON_UNFILLED_BIT)
-	 if (rmesa->vert_prim != RADEON_TRIANGLES)
-	    radeonRasterPrimitive( ctx, RADEON_TRIANGLES );
+	 if (rmesa->hw_primitive != RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST)
+	    radeonRasterPrimitive( ctx, RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST );
       TRI( (v[0]), (v[1]), (v[2]) ); 
    }
 
@@ -266,8 +325,8 @@ static void TAG(quad)( GLcontext *ctx,
 	 v[3]->v.z += offset;
       }
       if (IND & RADEON_UNFILLED_BIT)
-	 if (rmesa->vert_prim != RADEON_TRIANGLES)
-	    radeonRasterPrimitive( ctx, RADEON_TRIANGLES );
+	 if (rmesa->hw_primitive != RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST)
+	    radeonRasterPrimitive( ctx, RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST );
       QUAD( (v[0]), (v[1]), (v[2]), (v[3]) ); 
    }
 
@@ -341,6 +400,7 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    }
 }
 
+#endif /* IND != 0 */
 
 static void TAG(init)( void )
 {

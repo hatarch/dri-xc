@@ -128,8 +128,8 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 {
    return _mesa_create_framebuffer( mesaVis,
 				    GL_FALSE, /* software depth buffer? */
-				    mesaVis->StencilBits > 0,
-				    mesaVis->AccumRedBits > 0,
+				    mesaVis->stencilBits > 0,
+				    mesaVis->accumRedBits > 0,
 				    GL_FALSE  /* software alpha buffer? */ );
 }
 
@@ -163,12 +163,12 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
     * needs to be able to swap buffers when not currently bound.  Also,
     * this needs to swap according to buffer, and NOT according to
     * context!
-     */
+    */
    if ( radeonCtx == NULL ) return;
 
    /* Only swap buffers when a back buffer exists.
      */
-   if ( radeonCtx->glCtx->Visual.DBflag ) {
+   if ( radeonCtx->glCtx->Visual.doubleBufferMode ) {
       _mesa_swapbuffers( radeonCtx->glCtx );
       if ( !radeonCtx->doPageFlip ) {
 	 radeonSwapBuffers( radeonCtx );
@@ -186,23 +186,24 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 			    __DRIdrawablePrivate *driReadPriv )
 {
    if ( driContextPriv ) {
-      radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
+      if ( radeonCtx != (radeonContextPtr)driContextPriv->driverPrivate) {
+	 radeonCtx = (radeonContextPtr)driContextPriv->driverPrivate;
+	 radeonCtx->dirty = RADEON_UPLOAD_CONTEXT_ALL;
+	 if (radeonCtx->texunit[0].texobj)
+	    radeonCtx->dirty |= RADEON_UPLOAD_TEX0;
+	 if (radeonCtx->texunit[1].texobj) 
+	    radeonCtx->dirty |= RADEON_UPLOAD_TEX1;
+      }
 
-      radeonCtx = radeonMakeCurrent( radeonCtx, rmesa, driDrawPriv );
+      if ( radeonCtx->driDrawable != driDrawPriv ) {
+	 radeonCtx->driDrawable = driDrawPriv;
+	 radeonCtx->upload_cliprects = 1;
+	 radeonUpdateWindow( radeonCtx->glCtx );
+      }
 
       _mesa_make_current2( radeonCtx->glCtx,
 			   driDrawPriv->mesaBuffer,
 			   driReadPriv->mesaBuffer );
-
-      if ( radeonCtx->driDrawable != driDrawPriv ) {
-	 radeonCtx->driDrawable = driDrawPriv;
-	 radeonCtx->dirty = RADEON_UPLOAD_ALL;
-      }
-
-      /* GH: We need this to correctly calculate the window offset
-       * and aux scissor rects.
-       */
-      radeonCtx->new_state |= RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
 
       if ( !radeonCtx->glCtx->Viewport.Width ) {
 	 gl_Viewport( radeonCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h );
@@ -239,7 +240,7 @@ XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 
    /* FIXME: Do we need to check this?
     */
-   if ( !radeonCtx->glCtx->Visual.DBflag )
+   if ( !radeonCtx->glCtx->Visual.doubleBufferMode )
       return GL_TRUE;
 
    LOCK_HARDWARE( rmesa );

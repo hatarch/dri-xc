@@ -49,66 +49,20 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 extern drmBufPtr radeonGetBufferLocked( radeonContextPtr rmesa );
-extern void radeonFlushVerticesLocked( radeonContextPtr rmesa );
-
-extern void radeonGetEltBufLocked( radeonContextPtr rmesa );
-extern void radeonFlushEltsLocked( radeonContextPtr rmesa );
-extern void radeonFireEltsLocked( radeonContextPtr rmesa,
-				  GLuint start, GLuint end,
-				  GLuint discard );
-extern void radeonReleaseBufLocked( radeonContextPtr rmesa, drmBufPtr buffer );
-
-/* Make this available as both a regular and an inline function.
- */
-extern CARD32 *radeonAllocVertices( radeonContextPtr rmesa, GLuint count );
-
-static __inline CARD32 *radeonAllocVerticesInline( radeonContextPtr rmesa,
-						   GLuint count )
-{
-   int bytes = count * rmesa->vertsize * 4;
-   CARD32 *head;
-
-   if ( !rmesa->vert_buf ) {
-      LOCK_HARDWARE( rmesa );
-
-#if 0
-      if ( rmesa->first_elt != rmesa->next_elt ) {
-	 radeonFlushEltsLocked( rmesa );
-      }
-#endif
-
-      rmesa->vert_buf = radeonGetBufferLocked( rmesa );
-
-      UNLOCK_HARDWARE( rmesa );
-   } else if ( rmesa->vert_buf->used + bytes > rmesa->vert_buf->total ) {
-      LOCK_HARDWARE( rmesa );
-
-      radeonFlushVerticesLocked( rmesa );
-      rmesa->vert_buf = radeonGetBufferLocked( rmesa );
-
-      UNLOCK_HARDWARE( rmesa );
-   }
-
-   head = (CARD32 *)((char *)rmesa->vert_buf->address +
-		     rmesa->vert_buf->used);
-
-   rmesa->vert_buf->used += bytes;
-   rmesa->num_verts += count;
-   return head;
-}
-
+extern void radeonEmitPrim( radeonContextPtr rmesa );
+extern void radeonFlushPrims( radeonContextPtr rmesa ); 
+extern void radeonFlushPrimsLocked( radeonContextPtr rmesa );
+extern void radeonFlushPrimsGetBuffer( radeonContextPtr rmesa );
 extern void radeonFireBlitLocked( radeonContextPtr rmesa,
 				  drmBufPtr buffer,
 				  GLint offset, GLint pitch, GLint format,
 				  GLint x, GLint y,
 				  GLint width, GLint height );
-
 extern void radeonSwapBuffers( radeonContextPtr rmesa );
 extern void radeonPageFlip( radeonContextPtr rmesa );
-
 extern void radeonWaitForIdleLocked( radeonContextPtr rmesa );
-
-
+extern void radeonPerformanceCounters( radeonContextPtr rmesa );
+extern void radeonPerformanceBoxesLocked( radeonContextPtr rmesa );
 extern void radeonInitIoctlFuncs( GLcontext *ctx );
 
 
@@ -116,59 +70,55 @@ extern void radeonInitIoctlFuncs( GLcontext *ctx );
  * Helper macros:
  */
 
-#if 0
-#define FLUSH_BATCH( rmesa )						\
-do {									\
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_IOCTL )				\
-      fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
-   if ( rmesa->vert_buf ) {						\
-      radeonFlushVertices( rmesa );					\
-   } else if ( rmesa->next_elt != rmesa->first_elt ) {			\
-      radeonFlushElts( rmesa );						\
-   }									\
+/* Can accomodate several state changes and primitive changes without
+ * actually firing the buffer.
+ */ 
+#define RADEON_STATECHANGE(rmesa, flag)			\
+do {							\
+   if (1) radeonPrintDirty(__FUNCTION__, flag);		\
+   if (rmesa->vertex_low != rmesa->vertex_last_prim)	\
+      radeonEmitPrim(rmesa);				\
+   rmesa->dirty |= flag;				\
 } while (0)
-#else
-#define FLUSH_BATCH( rmesa )						\
-do {									\
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_IOCTL )				\
-      fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
-   if ( rmesa->vert_buf ) {						\
-      radeonFlushVertices( rmesa );					\
-   }									\
-} while (0)
-#endif
 
-/* 64-bit align the next element address, and then make room for the
- * next indexed prim packet header.
+
+/* Fire the buffer no matter what.
  */
-#define ALIGN_NEXT_ELT( rmesa )						\
-do {									\
-   rmesa->next_elt = (GLushort *)					\
-      (((GLuint)rmesa->next_elt + 7) & ~0x7);				\
-   rmesa->next_elt = (GLushort *)					\
-      ((GLubyte *)rmesa->next_elt + RADEON_INDEX_PRIM_OFFSET);		\
+#define RADEON_FIREVERTICES(rmesa)				\
+do {								\
+   if (rmesa->vertex_buffer) {					\
+      if (0) fprintf(stderr, "RADEON_FIREVERTICES in %s\n", __FUNCTION__); \
+      radeonFlushPrims(rmesa);					\
+   }								\
 } while (0)
 
-#define radeonFlushVertices( rmesa )					\
-do {									\
-   LOCK_HARDWARE( rmesa );						\
-   radeonFlushVerticesLocked( rmesa );					\
-   UNLOCK_HARDWARE( rmesa );						\
-} while (0)
 
-#define radeonFlushElts( rmesa )					\
-do {									\
-   LOCK_HARDWARE( rmesa );						\
-   radeonFlushEltsLocked( rmesa );					\
-   UNLOCK_HARDWARE( rmesa );						\
-} while (0)
+static __inline void *radeonAllocDmaLow( radeonContextPtr rmesa, int bytes )
+{
+   if ( rmesa->vertex_low + bytes > rmesa->vertex_high ) 
+      radeonFlushPrimsGetBuffer( rmesa );
 
-#define radeonWaitForIdle( rmesa )					\
-do {									\
-   LOCK_HARDWARE( rmesa );						\
-   radeonWaitForIdleLocked( rmesa );					\
-   UNLOCK_HARDWARE( rmesa );						\
-} while (0)
+   {
+      char *head = (char *)rmesa->vertex_addr + rmesa->vertex_low;
+      fprintf(stderr, "radeonAllocDmaLow %d bytes low %d high %d\n",
+	      bytes, rmesa->vertex_low, rmesa->vertex_high);
+      rmesa->vertex_low += bytes;
+      return head;
+   }
+}
+
+static __inline void *radeonAllocDmaHigh( radeonContextPtr rmesa, int bytes )
+{
+   if ( rmesa->vertex_low + bytes > rmesa->vertex_high ) 
+      radeonFlushPrimsGetBuffer( rmesa );
+
+   {
+      rmesa->vertex_high -= bytes;
+      return (char *)rmesa->vertex_addr + rmesa->vertex_high;
+   }
+}
+
+
 
 #endif
 #endif /* __RADEON_IOCTL_H__ */
