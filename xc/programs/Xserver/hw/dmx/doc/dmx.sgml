@@ -3,8 +3,8 @@
 
     <!-- Title information -->
       <title>Distributed multihead X design
-      <author>Kevin E. Martin and David H. Dawes
-      <date>28 November 2001 (created 25 July 2001)
+      <author>Kevin E. Martin, David H. Dawes, and Rickard E. Faith
+      <date>31 May 2002 (created 25 July 2001)
       <abstract>
         This document covers the motivation, background, design and
         implementation of the distributed multihead X (DMX) system.  It
@@ -816,7 +816,7 @@ input devices:
     The keyboard and pointer state will be handled in the front end,
     with changes propagated to the back end servers as needed.  This
     option can work well when the keyboards and pointers on each back
-    end are the same.  When they aree different (different numbers of
+    end are the same.  When they are different (different numbers of
     buttons, different keys, etc) there are issues to resolve in how the
     front end exports a single set of consistent core input devices.
 
@@ -958,34 +958,6 @@ system.  The next stage in the output device development will implement
 the more efficient Xnest-style option.
 
 
-<sect1>X Test Suite support
-
-<p>The X Test Suite contains tests that verify Xlib functions operate
-correctly.  The test suite is designed to run on a single X server;
-however, since X applications will not be able to tell the difference
-between the DMX server and a standard X server, the X Test Suite should
-run with minimal modifications on the DMX server to test Xlib
-correctness.  Additional tests which verify that rendering requests
-crossing display boundaries will be developed and added to the test
-suite.
-
-<p>An extension which enables remote input testing is required for the X
-Test Suite to function.  The XTest extension will be implemented in the
-front-end server.
-
-<p>Status: Not yet started.
-
-
-<sect1>Configuration tool
-
-<p>Configuring a large number of screens can be cumbersome, so a
-configuration tool that allows a user to configure the screens to be
-used will be developed.  It will support both a text and graphical
-interface.
-
-<p>Status: Not yet started.
-
-
 <sect1>Optimizing DMX
 
 <p>The simple Xnest-style solution described above sends the repackaged
@@ -1095,27 +1067,182 @@ discussed.
 <sect1>Phase I
 
 <p>The initial development phase dealt with the basic implementation
-including the bootstrap code, which used the shadow frambuffer, and the
+including the bootstrap code, which used the shadow framebuffer, and the
 unoptimized implementation, based on an Xnest-style implementation.
 
 <sect2>Scope
 
-<p>Describe scope.
-
+<p>The goal of Phase I is to provide fundamental functionality that can
+act as a foundation for ongoing work:
 <enum>
     <item>Develop the proxy X server
     <item>Develop graphical configuration tool
     <item>Pass the X Test Suite
 </enum>
+<p>For this phase, the back-end X servers are assumed to be unmodified X
+servers that do not support any DMX-related protocol extensions; future
+optimization pathways are considered, but are not implemented; and the
+configuration tool is assumed to rely only on libraries in the X source
+tree (e.g., Xt).
 
 <sect2>Results
 
-<p>General results description.  Using Xnest as default.  Using config
-file.  Confg tool available.
+<p>General results description.  Using Xnest as default.
+
+<p>The configuration file format was defined (see grammar in Xdmx man
+page) and a parser was implemented that is used by the Xdmx server and
+by a standalone xdmxconfig utility.  The parsing support was implemented
+such that it can be easily factored out of the X source tree for use
+with other tools (e.g., vdl).  Support for converting legacy vdl-format
+configuration files to the DMX format is provided by the vdltodmx
+utility.  The xdmxconfig graphics tool can be used to create and edit
+DMX-format configuration files.  The -configfile and -config
+command-line options can be used to start Xdmx using a configuration
+file.
+
+<p>An extension that enables remote input testing is required for the X
+Test Suite to function.  During this phase, this extension (XTEST) was
+implemented in the Xdmx server.  The results from running the X Test
+Suite are described in detail below.
 
 <sect2>X Test Suite
+          <sect3> Introduction
+            <p>
+              The X Test Suite contains tests that verify Xlib functions
+              operate correctly.  The test suite is designed to run on a
+              single X server; however, since X applications will not be
+              able to tell the difference between the DMX server and a
+              standard X server, the X Test Suite should also run on the
+              DMX server.
+            <p>
+              The Xdmx server was tested with the X Test Suite, and the
+              existing failures are noted in this section.  To put these
+              results in perspective, we first discuss expected X Test
+              failures and how errors in underlying systems can impact
+              Xdmx test results.
 
-<p>XTest results
+          <sect3>Expected Failures for a Single Head
+            <p>
+              A correctly implemented X server with a single screen is
+              expected to fail certain X Test tests.  The following
+              well-known errors occur because of rounding error in the X
+              server code:
+              <verb>
+XDrawArc: Tests 42, 63, 66, 73
+XDrawArcs: Tests 45, 66, 69, 76
+              </verb>
+            <p>
+              The following failures occur because of the high-level X
+              server implementation:
+              <verb>
+XLoadQueryFont: Test 1
+XListFontsWithInfo: Tests 3, 4
+XQueryFont: Tests 1, 2
+              </verb>
+            <p>
+              The following test fails when running the X server as root
+              under Linux because of the way directory modes are
+              interpreted:
+              <verb>
+XWriteBitmapFile: Test 3
+              </verb>
+            <p>
+              Depending on the video card used for the back end, other
+              failures may also occur because of bugs in the low-level
+              driver implementation.  Over time, failures of this kind
+              are usually fixed by XFree86, but will show up in Xdmx
+              testing until then.
+
+          <sect3>Expected Failures for Xinerama
+            <p>
+              Xinerama fails several X Test Suite tests because of
+              design decisions made for the current implementation of
+              Xinerama.  Over time, many of these errors will be
+              corrected by XFree86 and the group working on a new
+              Xinerama implementation.  Therefore, Xdmx will also share
+              X Suite Test failures with Xinerama.
+            <p>
+              We may be able to fix or work-around some of these
+              failures at the Xdmx level, but this will require
+              additional exploration that was not part of Phase I.
+            <p>
+              Xinerama is constantly improving, and the list of
+              Xinerama-related failures depends on XFree86 version and
+              the underlying graphics hardware.  We tested with a
+              variety of hardware, including nVidia, 3dfx, ATI Radeon,
+              and Matrox G400 (in dual-head mode).  The list below
+              includes only those failures that appear to be from the
+              Xinerama layer, and does not include failures listed in
+              the previous section, or failures that appear to be from
+              the low-level graphics driver itself:
+            <p>
+              These failures were noted with multiple Xinerama
+              configurations:
+              <verb>
+XCopyPlane: Tests 13, 22, 31 (well-known Xinerama implementation issue)
+XSetFontPath: Test 4
+XGetDefault: Test 5
+XMatchVisualInfo: Test 1
+              </verb>
+            <p>
+              These failures were noted only when using one dual-head
+              video card with a 4.2.99.x XFree86 server:
+              <verb>
+XListPixmapFormats: Test 1
+XDrawRectangles: Test 45
+              </verb>
+            <p>
+              These failures were noted only when using two video cards
+              from different vendors with a 4.1.99.x XFree86 server:
+              <verb>
+XChangeWindowAttributes: Test 32
+XCreateWindow: Test 30
+XDrawLine: Test 22
+XFillArc: Test 22
+XChangeKeyboardControl: Tests 9, 10
+XRebindKeysym: Test 1
+              </verb>
+
+          <sect3>Additional Failures from Xdmx
+            <p>
+              When running Xdmx, no unexpected failures were noted.
+              Since the Xdmx server is based on Xinerama, we expect to
+              have most of the Xinerama failures present in the Xdmx
+              server.  Similarly, since the Xdmx server must rely on the
+              low-level device drivers on each back-end server, we also
+              expect that Xdmx will exhibit most of the back-end
+              failures.  Here is a summary:
+              <verb>
+XListPixmapFormats: Test 1 (configuration dependent)
+XChangeWindowAttributes: Test 32
+XCreateWindow: Test 30
+XCopyPlane: Test 13, 22, 31
+XSetFontPath: Test 4
+XGetDefault: Test 5 (configuration dependent)
+XMatchVisualInfo: Test 1
+XRebindKeysym: Test 1 (configuration dependent)
+              </verb>
+            <p>
+              Note that this list is shorter than the combined list for
+              Xinerama because Xdmx uses different code paths to perform
+              some Xinerama operations.  Further, some Xinerama failures
+              have been fixed in the XFree86 4.2.99.x CVS repository.
+            
+          <sect3>Summary and Future Work
+            <p>
+              Running the X Test Suite on Xdmx does not produce any
+              failures that cannot be accounted for by the underlying
+              Xinerama subsystem used by the front end or by the
+              low-level device-driver code running on the back-end X
+              servers.  The Xdmx server therefore is as ``correct'' as
+              possible with respect to the standard set of X Test Suite
+              tests.
+            <p>
+              During the following phases, we will continue to verify
+              Xdmx correctness using the X Test Suite.  We may also use
+              other tests suites or write additional tests that run
+              under the X Test Suite that specifically verify the
+              expected behavior of DMX.
 
 <sect2>Fonts
 
