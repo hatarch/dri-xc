@@ -45,12 +45,10 @@ static void gamma_emit( GLcontext *ctx, GLuint start, GLuint end)
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLfloat (*coord)[4];
+   GLuint coord_stride;
    GLubyte (*col)[4] = VB->ColorPtr[0]->data;
-   GLfloat (*coord)[4] = VB->ClipPtr->data;
-   const GLubyte *mask = VB->ClipMask;
-   GLuint coord_stride = VB->ClipPtr->stride;
    GLuint col_stride = VB->ColorPtr[0]->stride;
-   CARD32 vColor;
    int i;
    GLuint tc0_stride;
    GLfloat (*tc0)[4];
@@ -60,6 +58,11 @@ static void gamma_emit( GLcontext *ctx, GLuint start, GLuint end)
       tc0_stride = VB->TexCoordPtr[0]->stride;
       tc0 = VB->TexCoordPtr[0]->data;
       tc0_size = VB->TexCoordPtr[0]->size;
+      coord = VB->ClipPtr->data;
+      coord_stride = VB->ClipPtr->stride;
+   } else {
+      coord = VB->ProjectedClipPtr->data;
+      coord_stride = VB->ProjectedClipPtr->stride;
    }
 
    if (VB->importable_data) {
@@ -70,53 +73,67 @@ static void gamma_emit( GLcontext *ctx, GLuint start, GLuint end)
 	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 + start * tc0_stride);
       }
 
-      if (ctx->Texture.Unit[0]._ReallyEnabled) {
+      if (ctx->Texture.Unit[0]._ReallyEnabled && tc0_size == 4) {
          for (i=start; i < end; i++) {
 	    CHECK_DMA_BUFFER(gmesa, 9);
-	    if (tc0_size == 4) 
-	       WRITEF(gmesa->buf, Tq4, tc0[0][3]);
-	    else
-	       WRITEF(gmesa->buf, Tq4, 1.0);
-	    WRITEF(gmesa->buf, Tr4, 1.0);
+	    WRITEF(gmesa->buf, Tq4, tc0[0][3]);
+	    WRITEF(gmesa->buf, Tr4, tc0[0][2]);
 	    WRITEF(gmesa->buf, Tt4, tc0[0][0]);
 	    WRITEF(gmesa->buf, Ts4, tc0[0][1]);
-	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 +  tc0_stride);
-	    vColor = *(CARD32*)col[0];
-	    STRIDE_4UB(col, col_stride);	    
-	    WRITE(gmesa->buf, PackedColor4, vColor);
+	    WRITE(gmesa->buf, PackedColor4, *(CARD32*)col[0]);
 	    WRITEF(gmesa->buf, Vw, coord[0][3]);
 	    WRITEF(gmesa->buf, Vz, coord[0][2]);
 	    WRITEF(gmesa->buf, Vy, coord[0][1]);
 	    WRITEF(gmesa->buf, Vx4, coord[0][0]);
+	    STRIDE_4UB(col, col_stride);	    
+	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 +  tc0_stride);
+	    coord =  (GLfloat (*)[4])((GLubyte *)coord +  coord_stride);
+         }
+      } else if (ctx->Texture.Unit[0]._ReallyEnabled && tc0_size == 2) {
+         for (i=start; i < end; i++) {
+	    CHECK_DMA_BUFFER(gmesa, 7);
+	    WRITEF(gmesa->buf, Tt2, tc0[0][0]);
+	    WRITEF(gmesa->buf, Ts2, tc0[0][1]);
+	    WRITE(gmesa->buf, PackedColor4, *(CARD32*)col[0]);
+	    WRITEF(gmesa->buf, Vw, coord[0][3]);
+	    WRITEF(gmesa->buf, Vz, coord[0][2]);
+	    WRITEF(gmesa->buf, Vy, coord[0][1]);
+	    WRITEF(gmesa->buf, Vx4, coord[0][0]);
+	    STRIDE_4UB(col, col_stride);	    
+	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 +  tc0_stride);
 	    coord =  (GLfloat (*)[4])((GLubyte *)coord +  coord_stride);
          }
       } else {
          for (i=start; i < end; i++) {
-	    CHECK_DMA_BUFFER(gmesa, 5);
-
-	    vColor = *(CARD32*)col[0];
-	    STRIDE_4UB(col, col_stride);	    
-	    WRITE(gmesa->buf, PackedColor4, vColor);
-	    WRITEF(gmesa->buf, Vw, coord[0][3]);
+	    CHECK_DMA_BUFFER(gmesa, 4);
+	    WRITE(gmesa->buf, PackedColor4, *(CARD32*)col[0]);
 	    WRITEF(gmesa->buf, Vz, coord[0][2]);
 	    WRITEF(gmesa->buf, Vy, coord[0][1]);
-	    WRITEF(gmesa->buf, Vx4, coord[0][0]);
+	    WRITEF(gmesa->buf, Vx3, coord[0][0]);
+	    STRIDE_4UB(col, col_stride);	    
 	    coord =  (GLfloat (*)[4])((GLubyte *)coord +  coord_stride);
          }
       }
    } else {
-      if (ctx->Texture.Unit[0]._ReallyEnabled) {
+      if (ctx->Texture.Unit[0]._ReallyEnabled && tc0_size == 4) {
          for (i=start; i < end; i++) {
 	    CHECK_DMA_BUFFER(gmesa, 9);
-	    if (tc0_size == 4) 
-	       WRITEF(gmesa->buf, Tq4, tc0[i][3]);
-	    else
-	       WRITEF(gmesa->buf, Tq4, 1.0);
-	    WRITEF(gmesa->buf, Tr4, 1.0);
+	    WRITEF(gmesa->buf, Tq4, tc0[i][3]);
+	    WRITEF(gmesa->buf, Tr4, tc0[i][2]);
 	    WRITEF(gmesa->buf, Tt4, tc0[i][0]);
 	    WRITEF(gmesa->buf, Ts4, tc0[i][1]);
-	    vColor = *(CARD32*)col[i];
-	    WRITE(gmesa->buf, PackedColor4, vColor);
+	    WRITE(gmesa->buf, PackedColor4, *(CARD32*)col[i]);
+	    WRITEF(gmesa->buf, Vw, coord[i][3]);
+	    WRITEF(gmesa->buf, Vz, coord[i][2]);
+	    WRITEF(gmesa->buf, Vy, coord[i][1]);
+	    WRITEF(gmesa->buf, Vx4, coord[i][0]);
+         }
+      } else if (ctx->Texture.Unit[0]._ReallyEnabled && tc0_size == 2) {
+         for (i=start; i < end; i++) {
+	    CHECK_DMA_BUFFER(gmesa, 7);
+	    WRITEF(gmesa->buf, Tt2, tc0[i][0]);
+	    WRITEF(gmesa->buf, Ts2, tc0[i][1]);
+	    WRITE(gmesa->buf, PackedColor4, *(CARD32*)col[i]);
 	    WRITEF(gmesa->buf, Vw, coord[i][3]);
 	    WRITEF(gmesa->buf, Vz, coord[i][2]);
 	    WRITEF(gmesa->buf, Vy, coord[i][1]);
@@ -124,13 +141,11 @@ static void gamma_emit( GLcontext *ctx, GLuint start, GLuint end)
          }
       } else {
          for (i=start; i < end; i++) {
-	    CHECK_DMA_BUFFER(gmesa, 5);
-	    vColor = *(CARD32*)col[i];
-	    WRITE(gmesa->buf, PackedColor4, vColor);
-	    WRITEF(gmesa->buf, Vw, coord[i][3]);
+	    CHECK_DMA_BUFFER(gmesa, 4);
+	    WRITE(gmesa->buf, PackedColor4, *(CARD32*)col[i]);
 	    WRITEF(gmesa->buf, Vz, coord[i][2]);
 	    WRITEF(gmesa->buf, Vy, coord[i][1]);
-	    WRITEF(gmesa->buf, Vx4, coord[i][0]);
+	    WRITEF(gmesa->buf, Vx3, coord[i][0]);
          }
       }
    }

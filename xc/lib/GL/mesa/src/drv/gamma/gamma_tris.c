@@ -281,8 +281,8 @@ static struct {
 
 
 #define DO_FALLBACK (IND & GAMMA_FALLBACK_BIT)
-#define DO_OFFSET   (IND & GAMMA_OFFSET_BIT)
-#define DO_UNFILLED (IND & GAMMA_UNFILLED_BIT)
+#define DO_OFFSET    0 /* (IND & GAMMA_OFFSET_BIT) */
+#define DO_UNFILLED  0 /* (IND & GAMMA_UNFILLED_BIT) */
 #define DO_TWOSIDE  (IND & GAMMA_TWOSIDE_BIT)
 #define DO_FLAT      0
 #define DO_TRI       1
@@ -400,7 +400,7 @@ static void init_render_tab( void )
 
 #define VERT(x) (gammaVertex *)(gammaverts + (x << shift))
 #define RENDER_POINTS( start, count )		\
-   for ( ; start < count ; start++)		\
+   for ( ; start < count ; start++) 		\
       gmesa->draw_point( gmesa, VERT(start) )
 #define RENDER_LINE( v0, v1 ) \
    gmesa->draw_line( gmesa, VERT(v0), VERT(v1) )
@@ -408,10 +408,7 @@ static void init_render_tab( void )
    gmesa->draw_tri( gmesa, VERT(v0), VERT(v1), VERT(v2) )
 #define RENDER_QUAD( v0, v1, v2, v3 ) \
    gmesa->draw_quad( gmesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
-#define INIT(x) do {					\
-   if (0) fprintf(stderr, "%s\n", __FUNCTION__);	\
-   gammaRenderPrimitive( ctx, x );			\
-} while (0)
+#define INIT(x) gammaRenderPrimitive( ctx, x );
 #undef LOCAL_VARS
 #define LOCAL_VARS						\
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);		\
@@ -589,7 +586,8 @@ static void gammaResetLineStipple( GLcontext *ctx )
 
    /* Reset the hardware stipple counter.
     */
-   gmesa->dirty |= GAMMA_UPLOAD_LINEMODE;
+   CHECK_DMA_BUFFER(gmesa, 1);
+   WRITE(gmesa->buf, UpdateLineStippleCounters, 0);
 }
 
 
@@ -623,6 +621,7 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
 	 tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
          tnl->Driver.ResetLineStipple = _swrast_ResetLineStipple;
+	 _tnl_need_projected_coords( ctx, GL_TRUE );
 	 gmesa->RenderIndex = ~0;
       }
    }
@@ -635,6 +634,7 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderFinish = gammaRenderFinish;
 	 tnl->Driver.BuildProjectedVertices = gammaBuildVertices;
          tnl->Driver.ResetLineStipple = gammaResetLineStipple;
+	 _tnl_need_projected_coords( ctx, GL_FALSE );
 	 gmesa->new_gl_state |= (_GAMMA_NEW_RENDERSTATE|
 				 _GAMMA_NEW_RASTER_STATE|
 				 _GAMMA_NEW_VERTEX);
