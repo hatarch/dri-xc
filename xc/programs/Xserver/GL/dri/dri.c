@@ -1771,6 +1771,8 @@ DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
     ScrnInfoPtr        pScrn       = xf86Screens[pScreen->myNum];
     WindowPtr	       pWin        = (WindowPtr)pDrawable;
     XF86DRIClipRectPtr pClipRects  = (void *)REGION_RECTS(&pWin->clipList);
+    WindowOptPtr       optional    = pWin->optional;
+    Mask               mask        = pWin->eventMask;
     
     _DRIAdjustFrame(pScrn, pDRIPriv, pScrn->frameX0, pScrn->frameY0);
 
@@ -1796,7 +1798,14 @@ DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
     AddResource(pDrawable->id, DRIFullScreenResType, (pointer)pWin);
 
     xf86EnableVTSwitch(FALSE);
+				/* Turn off visibility change events for
+                                   the top window */
+    pWin->eventMask &= ~VisibilityChangeMask;
+    pWin->optional   = NULL;
     pScrn->EnableDisableFBAccess(pScreen->myNum, FALSE);
+    pWin->eventMask  = mask;
+    pWin->optional   = optional;
+
     pScrn->vtSema        = FALSE;
     pDRIPriv->fullscreen = pDrawable;
     DRIClipNotify(pWin, 0, 0);
