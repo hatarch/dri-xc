@@ -23,10 +23,11 @@
  *
  */
 
-#ifndef I810TIS_INC
-#define I810TIS_INC
+#ifndef I810TRIS_INC
+#define I810TRIS_INC
 
 #include "types.h"
+#include "i810dma.h"
 
 extern void i810PrintRenderState( const char *msg, GLuint state );
 extern void i810DDChooseRenderState(GLcontext *ctx);
@@ -58,8 +59,6 @@ extern GLuint *i810AllocPrimitiveVerts( int dwords );
 #define I810_SELECT_BIT      0x40
 #define I810_POINT_PARAM_BIT 0x80	/* not needed? */
 
-
-#define FINISH_PRIM()
 
 
 static void __inline__ i810_draw_triangle( i810_vertex *v0, 

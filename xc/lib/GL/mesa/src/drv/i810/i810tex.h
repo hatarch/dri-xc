@@ -28,8 +28,10 @@
 
 #include "types.h"
 #include "mmath.h"
+#include "mm.h"
 
 #include "i810context.h"
+#include "i810_3d_reg.h"
 
 #define VALID_I810_TEXTURE_OBJECT(tobj)  (tobj) 
 
@@ -76,12 +78,17 @@ struct i810_texture_object_t {
 
 typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
-i810TextureObjectPtr i810CreateTexObj(i810ContextPtr ctx,
+i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
 				      struct gl_texture_object *tObj);
 
-int i810DestroyTexObj(i810ContextPtr ctx, i810TextureObjectPtr t);
-void i810UpdateTextureState(GLcontext *ctx);
+void i810UpdateTextureState( GLcontext *ctx );
 void i810DDInitTextureFuncs( GLcontext *ctx );
+
+int i810DestroyTexObj( i810ContextPtr imesa, i810TextureObjectPtr t);
+int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t );
+
+
+void i810TexturesGone( i810ContextPtr imesa );
 
 
 #endif

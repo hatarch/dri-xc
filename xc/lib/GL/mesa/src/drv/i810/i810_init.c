@@ -65,10 +65,10 @@ GLboolean i810MapAllRegions(__DRIscreenPrivate *driScrnPriv)
     i810Screen->fbOffset=gDRIPriv->fbOffset;
 
     i810Screen->backOffset=gDRIPriv->backOffset;
-    i810Screen->backStride=gDRIPriv->backStride;
-
     i810Screen->depthOffset=gDRIPriv->depthOffset;
-    i810Screen->depthStride=gDRIPriv->depthStride;
+
+    i810Screen->auxPitch = gDRIPriv->auxPitch;
+    i810Screen->auxPitchBits = gDRIPriv->auxPitchBits;
 
     i810Screen->textureOffset=gDRIPriv->textureOffset;
     i810Screen->textureSize=gDRIPriv->textureSize;

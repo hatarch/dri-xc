@@ -633,8 +633,13 @@ typedef struct {
  * or in a piecewise fashion as required.
  */
 
-/* Destbuffer state (includes zbuffer).  Drawrect is the only thing
- * that needs to be restored for 2d???
+/* Destbuffer state 
+ *    - backbuffer linear offset and pitch -- invarient in the current dri
+ *    - zbuffer linear offset and pitch -- also invarient
+ *    - drawing origin in back and depth buffers.
+ *
+ * Keep the depth/back buffer state here to acommodate private buffers
+ * in the future.
  */
 #define I810_DESTREG_DI0  0	/* CMD_OP_DESTBUFFER_INFO (2 dwords) */
 #define I810_DESTREG_DI1  1
@@ -667,14 +672,22 @@ typedef struct {
 #define I810_CTXREG_B1    12	/* GFX_OP_BOOL_1 */
 #define I810_CTXREG_B2    13	/* GFX_OP_BOOL_2 */
 #define I810_CTXREG_LCS   14	/* GFX_OP_LINEWIDTH_CULL_SHADE_MODE */
-#define I810_CTXREG_SCI0  15 	/* GFX_OP_SCISSOR_INFO (3 dwords) */
-#define I810_CTXREG_SCI1  16	
-#define I810_CTXREG_SCI2  17	
-#define I810_CTXREG_SC    18	/* GFX_OP_SCISSOR */
-#define I810_CTXREG_PV    19	/* GFX_OP_PV_RULE -- Invarient! */
-#define I810_CTXREG_ZA    20	/* GFX_OP_ZBIAS_ALPHAFUNC */
+#define I810_CTXREG_PV    15	/* GFX_OP_PV_RULE -- Invarient! */
+#define I810_CTXREG_ZA    16	/* GFX_OP_ZBIAS_ALPHAFUNC */
 
-#define I810_CTX_SETUP_SIZE (21+1) /* pad to qword */
+#define I810_CTX_SETUP_SIZE (16) /* pad to qword */
+
+
+/* Cliprect state - keep seperate from context as it is used for
+ *                  drawing triangles to the shared backbuffer, and
+ *                  changes more frequently than the 'normal' context.
+ */
+#define I810_CLIPREG_SCI0  0 	/* GFX_OP_SCISSOR_INFO (3 dwords) */
+#define I810_CLIPREG_SCI1  1	
+#define I810_CLIPREG_SCI2  2	
+#define I810_CLIPREG_SC    3	/* GFX_OP_SCISSOR */
+
+#define I810_CLIP_SETUP_SIZE 4
 
 /* Texture state (per tex_buffer)
  */

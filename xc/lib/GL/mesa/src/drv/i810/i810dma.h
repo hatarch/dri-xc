@@ -47,9 +47,6 @@ that have not yet been executed out of the internal FIFO, so this does not
 guarantee that the drawing engine is idle. */
 void i810DmaFinish( void );
 
-/* a i810WaitDrawingEngine command will guarantee that the framebuffer
-is safe to read or write for software rendering */
-int i810WaitDrawingEngine( void );
 
 
 typedef struct {
@@ -60,7 +57,7 @@ typedef struct {
 
 
 
-typedef struct {
+typedef struct i810_batch_buffer {
    I810MemRange mem;
    char *virtual_start;
    int head;
@@ -71,7 +68,7 @@ typedef struct {
 
 
 
-#define I810_USE_BATCH 1
+#define I810_USE_BATCH 0
 #if I810_USE_BATCH
 
 #define BEGIN_BATCH(n)							\
@@ -80,7 +77,7 @@ typedef struct {
    if (I810_DEBUG & DEBUG_VERBOSE_RING)					\
       fprintf(stderr,							\
       "BEGIN_BATCH(%d) in %s\n"						\
-      "(spc left %d/%ld, head %x vstart %p start %lx)\n",			\
+      "(spc left %d/%ld, head %x vstart %p start %lx)\n",		\
       n, __FUNCTION__, i810glx.dma_buffer->space,			\
       i810glx.dma_buffer->mem.Size - i810glx.dma_buffer->head,		\
       i810glx.dma_buffer->head,						\
@@ -113,29 +110,75 @@ typedef struct {
 
 #else
 
+
+/* As an alternate path to dma, we can export the registers (and hence
+ * ringbuffer) to the client.  For security we should alloc these
+ * things in agp memory which isn't exported to the client.  But then
+ * again, the client could blit over such things if it wanted to hang
+ * the system.
+ *
+ * What is the answer?  MGA style security where you only accept batch
+ * buffers containing a single run of primitives, the size (dwords
+ * field) of which tallies with the size of the buffer being
+ * despatched.
+ *
+ * Plus a routine to verify that the contents of the state registers
+ * are everything they say they should be.  This routine should be 
+ * interwoven with the actual output to dma so that the stuff
+ * is only handled once.  
+ */
+
+
+extern void _I810RefreshLpRing( void );
+extern int _I810WaitLpRing( int n, int timeout_usec );
+extern int _I810Sync( void );
+
+
+#define OUT_RING(n) {					\
+   if (I810_DEBUG & DEBUG_VERBOSE_RING)			\
+      fprintf(stderr, "OUT_RING %x: %x\n", outring, n);	\
+   *(volatile unsigned int *)(virt + outring) = n;	\
+   outring += 4;					\
+   outring &= ringmask;					\
+}
+
+#define ADVANCE_LP_RING() {			\
+    i810glx.LpRing.tail = outring;		\
+    OUTREG(LP_RING + RING_TAIL, outring);	\
+}
+
+#define BEGIN_LP_RING(n)					\
+   unsigned int outring, ringmask;				\
+   volatile char *virt;						\
+   if (n>2 && (I810_DEBUG&DEBUG_ALWAYS_SYNC)) _I810Sync();	\
+   if (i810glx.LpRing.space < n*4) _I810WaitLpRing( n*4, 0);	\
+   i810glx.LpRing.space -= n*4;					\
+   if (I810_DEBUG & DEBUG_VERBOSE_RING)				\
+      fprintf(stderr, "BEGIN_LP_RING %d\n",  n);		\
+   outring = i810glx.LpRing.tail;				\
+   ringmask = i810glx.LpRing.tail_mask;				\
+   virt = i810glx.LpRing.virtual_start;			
+
+#define INREG(addr)         *(volatile CARD32 *)(i810glx.MMIOBase + (addr))
+
+#define OUTREG(addr, val) do {					\
+   *(volatile CARD32 *)(i810glx.MMIOBase + (addr)) = (val);	\
+   if (I810_DEBUG&DEBUG_VERBOSE_OUTREG)				\
+     fprintf(stderr, "OUTREG(%x, %x)\n", addr, val);		\
+} while (0)
+
+
+
+
 /* Need some work to be able to do primitives this way.
  */
 #define BEGIN_BATCH(n) BEGIN_LP_RING(n)
 #define ADVANCE_BATCH() ADVANCE_LP_RING()
 #define OUT_BATCH(val) OUT_RING(val)
-#define FINISH_PRIM() OUTREG(I810LpRing.base_reg + RING_TAIL, I810LpRing.tail)
+#define FINISH_PRIM() OUTREG(LP_RING + RING_TAIL, i810glx.LpRing.tail)
 
 #endif
 
-
-/* These are only required by i810direct.c:
- */
-extern GLuint i810ActiveDmaBuffer;
-extern void (*i810DoDmaFlush)( int );
-extern i810BatchBuffer *dmaBuffers[2];
-
-extern int i810WaitForDmaCompletion( void );
-extern void i810DmaResetBuffer( void );
-
-extern void i810DmaExecute( GLuint *code, int dwords );
-
-extern void I810Sync( void ) ;
-extern void I810WaitLpRing( int n );
 
 
 #endif

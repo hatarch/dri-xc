@@ -185,7 +185,7 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
 			  GLsizei w, GLsizei h )
 { 
    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
+/*     i810ContextPtr imesa = I810_CONTEXT(ctx); */
    int x1,x2,y1,y2;
 
    x1 = ctx->Scissor.X;
@@ -203,8 +203,9 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
       y2 = 0; y1 = 1;
    }
 
-   /* Turn it off if full screen?  
+   /* Need to push this into drawing rectangle.
     */
+#if 0
    imesa->Setup[I810_CTXREG_SCI0] = GFX_OP_SCISSOR_INFO;
    imesa->Setup[I810_CTXREG_SCI1] = (y1<<16)|x1;
    imesa->Setup[I810_CTXREG_SCI2] = (y2<<16)|x2;
@@ -215,6 +216,8 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
    imesa->reg_dirty |= ((1<<I810_CTXREG_SCI0) |
 			  (1<<I810_CTXREG_SCI1) |
 			  (1<<I810_CTXREG_SCI2));
+#endif
+
 }
 
 
@@ -342,11 +345,13 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_Z_TEST_ENABLE;
       break;
    case GL_SCISSOR_TEST:
+#if 0
       imesa->reg_dirty |= (1<<I810_CTXREG_SC);
       imesa->Setup[I810_CTXREG_SC] &= ~SC_ENABLE_MASK;
       imesa->Setup[I810_CTXREG_SC] |= SC_UPDATE_SCISSOR;
       if (state)
 	 imesa->Setup[I810_CTXREG_SC] |= SC_ENABLE;
+#endif
       break;
    case GL_FOG:
       imesa->reg_dirty |= (1<<I810_CTXREG_B1);
@@ -388,26 +393,6 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 }
 
 
-/* Don't use the regs parm yet.
- */
-static void i810UpdateRegs( GLcontext *ctx, GLuint regs ) 
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   int i;
-
-   {
-      BEGIN_BATCH( I810_CTX_SETUP_SIZE ); 
-   
-      for (i = 0 ; i < I810_CTX_SETUP_SIZE ; i++) {
-	    OUT_BATCH( imesa->Setup[i] );
-      }
-
-      ADVANCE_BATCH();
-   }
-   
-   imesa->reg_dirty = 0;
-}
-
 
 /* =============================================================
  */
@@ -431,16 +416,101 @@ void i810DDUpdateHwState( GLcontext *ctx )
 
    imesa->new_state = 0;
 
-   if (imesa->reg_dirty) {
-      i810UpdateRegs( ctx, imesa->reg_dirty );
-   }
+   /* Slightly confused.
+    */
+   if (imesa->reg_dirty)
+      imesa->dirty |= I810_UPLOAD_CTX;
 }
 
 
 
+/*
+ * i810DmaExecute
+ * Add a block of data to the dma buffer
+ *
+ * -- In ring buffer mode, must be called with lock held, and translates to 
+ *    OUT_RING rather than outbatch
+ *
+ * -- In dma mode, probably won't be used because state updates will have
+ *    to be done via the kernel for security...
+ */
+static void i810DmaExecute( GLuint *code, int dwords ) 
+{	
+   int i;
+   BEGIN_BATCH(dwords);
+
+   if (dwords & 1) {
+      i810Error( "Misaligned buffer in i810DmaExecute\n" );
+      exit(1);
+   }
+
+   for ( i = 0 ; i < dwords ; i++ )
+      OUT_BATCH( code[i] );
+
+   ADVANCE_BATCH();
+}
+
+void i810EmitScissorValues( i810ContextPtr imesa )
+{
+   imesa->ClipSetup[I810_CLIPREG_SCI1] = (i810Ctx->clipMinX |
+					  (i810Ctx->clipMinY << 16));
+   imesa->ClipSetup[I810_CLIPREG_SCI2] = (i810Ctx->clipMaxX |
+					  (i810Ctx->clipMaxY << 16));
+   imesa->ClipSetup[I810_CLIPREG_SC] = imesa->needClip;
+
+   i810DmaExecute( imesa->ClipSetup, I810_CLIP_SETUP_SIZE );
+}
+
+
+
+/* Spew the state onto the ringbuffer
+ */
+void i810EmitHwStateLocked( i810ContextPtr imesa )
+{
+   if (imesa->dirty & I810_REFRESH_RING) 
+      _I810RefreshLpRing();  
+
+   if (imesa->dirty & I810_REQUIRE_QUIESCENT) {
+      /* Sync the ringbuffer before touching texture memory after
+       * a 3d context swap or when ejecting a texture which
+       * might still be in use.  This is pretty crude.
+       */
+      if (_I810Sync())
+	 i810glx.c_drawWaits++;
+   }
+
+   /* TODO: Refine mechanism to be equivalent to UploadSubImage
+    */
+   if ((imesa->dirty & I810_UPLOAD_TEX0IMAGE) && imesa->CurrentTexObj[0])
+      i810UploadTexImages(imesa, imesa->CurrentTexObj[0]);
+   
+   if ((imesa->dirty & I810_UPLOAD_TEX1IMAGE) && imesa->CurrentTexObj[1])
+      i810UploadTexImages(imesa, imesa->CurrentTexObj[1]);
+  
+   if (imesa->dirty & I810_UPLOAD_CTX) {
+      i810DmaExecute(imesa->Setup, I810_CTX_SETUP_SIZE );
+
+      if (imesa->CurrentTexObj[0])
+	 i810DmaExecute(imesa->CurrentTexObj[0]->Setup,I810_TEX_SETUP_SIZE);
+
+      if (imesa->CurrentTexObj[1])
+	 i810DmaExecute(imesa->CurrentTexObj[1]->Setup,I810_TEX_SETUP_SIZE);
+
+      imesa->reg_dirty = 0;
+   }
+
+   if (imesa->dirty & I810_UPLOAD_BUFFERS) {
+      i810DmaExecute(imesa->BufferSetup,I810_DEST_SETUP_SIZE);
+   }
+
+   imesa->dirty = 0;
+}
+
 
 void i810DDInitState( i810ContextPtr imesa )
 {
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;
+   int format;
 
    imesa->Setup[I810_CTXREG_VF] = (GFX_OP_VERTEX_FMT |
 				   VF_TEXCOORD_COUNT_2 |
@@ -621,14 +691,6 @@ void i810DDInitState( i810ContextPtr imesa )
 
    imesa->LcsCullMode = LCS_CULL_CW;
    
-   imesa->Setup[I810_CTXREG_SCI0] = GFX_OP_SCISSOR_INFO;
-   imesa->Setup[I810_CTXREG_SCI1] = 0;
-   imesa->Setup[I810_CTXREG_SCI2] = 0;
-
-   imesa->Setup[I810_CTXREG_SC] = ( GFX_OP_SCISSOR | 
-				    SC_UPDATE_SCISSOR |
-				    0 );
-
    imesa->Setup[I810_CTXREG_PV] = ( GFX_OP_PV_RULE |
 				    PV_UPDATE_PIXRULE |
 				    PV_PIXRULE_ENABLE |
@@ -638,6 +700,37 @@ void i810DDInitState( i810ContextPtr imesa )
 				    PV_TRIFAN_PV0 |
 				    PV_UPDATE_TRISTRIP |
 				    PV_TRISTRIP_PV0 );
+
+   imesa->ClipSetup[I810_CLIPREG_SCI0] = GFX_OP_SCISSOR_INFO;
+   imesa->ClipSetup[I810_CLIPREG_SCI1] = 0;
+   imesa->ClipSetup[I810_CLIPREG_SCI2] = 0;
+   imesa->ClipSetup[I810_CLIPREG_SC] = ( GFX_OP_SCISSOR | 
+					 SC_UPDATE_SCISSOR |
+					 0 );
+
+   /* This stuff is all invarient as long as we are using
+    * shared back and depth buffers.  Hopefully I'll be able to
+    * at least manage the 'one-context' as a private buffer.
+    */
+   if (i810Screen->bitsPerPixel == 15)
+      format = DV_PF_555;
+   else
+      format = DV_PF_565;
+
+   imesa->BufferSetup[I810_DESTREG_DI0] = CMD_OP_DESTBUFFER_INFO;
+   imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->backOffset | 
+					   i810Screen->auxPitchBits);
+   imesa->BufferSetup[I810_DESTREG_DV0] = GFX_OP_DESTBUFFER_VARS;
+   imesa->BufferSetup[I810_DESTREG_DV1] = (DV_HORG_BIAS_OGL |
+					   DV_VORG_BIAS_OGL |
+					   format);
+   imesa->BufferSetup[I810_DESTREG_ZB0] = CMD_OP_Z_BUFFER_INFO;
+   imesa->BufferSetup[I810_DESTREG_ZB1] = (i810Screen->depthOffset | 
+					   i810Screen->auxPitchBits);
+
+   imesa->BufferSetup[I810_DESTREG_DR0] = GFX_OP_DRAWRECT_INFO;
+   imesa->BufferSetup[I810_DESTREG_DR1] = DR1_RECT_CLIP_ENABLE;
+
 
 }
 

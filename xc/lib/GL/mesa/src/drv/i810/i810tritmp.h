@@ -101,7 +101,7 @@ static __inline__ void TAG(triangle)( GLcontext *ctx, GLuint e0,
    }
 #endif
    
-   BEGIN_CLIP_LOOP()
+   BEGIN_CLIP_LOOP(1)
       {
 	 i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( 3 * 10 );
 	 wv[0] = *v0;
@@ -159,7 +159,7 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
 	 *(int *)&i810VB[pv].v.v.color;
    }
 
-   BEGIN_CLIP_LOOP()
+   BEGIN_CLIP_LOOP(1)
       i810_draw_line( &tmp0, &tmp1, width );
    END_CLIP_LOOP();
 }
@@ -179,7 +179,7 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    for(i=first;i<=last;i++) {
       if(VB->ClipMask[i]==0) {
 	 i810_vertex *tmp = &i810VB[i].v.v;
-	 BEGIN_CLIP_LOOP()
+	 BEGIN_CLIP_LOOP(1)
 	    i810_draw_point( tmp, sz );
 	 END_CLIP_LOOP();
       }

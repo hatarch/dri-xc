@@ -27,7 +27,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Daryll Strauss <daryll@precisioninsight.com>
+ *   Daryll Strauss <daryll@precisioninsight.com> -- tdfx original.
+ *   Keith Whitwell <keithw@precisioninsight.com> -- port to i810.
  *
  * $PI: $
  */
@@ -50,6 +51,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810depth.h"
 #include "i810tris.h"
 #include "i810swap.h"
+
+#include "i810_dri.h"
 
 XMesaContext        gCC     = 0;
 i810ContextPtr      i810Ctx = 0;
@@ -184,7 +187,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    XMesaContext c;
    i810ContextPtr imesa;
    __DRIscreenPrivate *driScrnPriv = driContextPriv->driScreenPriv;
-   i810ScreenPrivate *sPriv = (i810ScreenPrivate *)driScrnPriv->private;
+   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)driScrnPriv->private;
    GLcontext *shareCtx = 0;
    static int onetimeinit = 1;
 
@@ -214,14 +217,8 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    /* Dri stuff
     */
    imesa->hHWContext = driContextPriv->hHWContext;
-   imesa->i810ScrnPriv = sPriv;
+   imesa->i810Screen = i810Screen;
    imesa->glBuffer=gl_create_framebuffer(v->gl_visual);
-
-/*     imesa->glVis=v->gl_visual; */
-/*     imesa->screen_width=sPriv->width; */
-/*     imesa->screen_height=sPriv->height; */
-/*     imesa->haveAlphaBuffer=GL_FALSE;  */
-/*     imesa->haveZBuffer=GL_TRUE; */
 
 
    imesa->haveDoubleBuffer=GL_TRUE; /* Bogus??? */
@@ -237,8 +234,8 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    make_empty_list(&imesa->TexObjList);
    
    imesa->TextureMode = ctx->Texture.Unit[0].EnvMode;
-   imesa->CurrentTex0Obj = 0;
-   imesa->CurrentTex1Obj = 0;
+   imesa->CurrentTexObj[0] = 0;
+   imesa->CurrentTexObj[1] = 0;
    
    i810DDExtensionsInit( ctx );
 
@@ -338,7 +335,37 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
 {
    i810ContextPtr imesa = (i810ContextPtr) xmc->private;
    __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-   GLcontext *ctx=imesa->glCtx;
+   __DRIscreenPrivate *driScrnPriv = xmc->driContextPriv->driScreenPriv;
+   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)driScrnPriv->private;
+   int x0, x1, y0, y1;
+
+   /* Need to set up the drawing rectangle here: 
+    */
+   
+   
+   /* Single onscreen drawing rectangle, normally the window clipped
+    * to screen dimensions, but might also include the single scissor
+    * rect from GL:
+    */
+   x0 = dPriv->x;
+   y0 = dPriv->y;
+   x1 = x0 + dPriv->w;
+   y1 = y0 + dPriv->h;
+   
+   if (x0 < 0) x0 = 0;
+   if (y0 < 0) y0 = 0;
+   if (x1 > i810Screen->width-1) x1 = i810Screen->width-1;
+   if (y1 > i810Screen->height-1) y1 = i810Screen->height-1;
+
+   /* TODO: clip again to GL scissor values.
+    */
+   imesa->BufferSetup[I810_DESTREG_DR2] = ((y0<<16) | x0);
+   imesa->BufferSetup[I810_DESTREG_DR3] = ((y1<<16) | x1);
+
+   /* Real origin of the window - may be offscreen
+    */
+   imesa->BufferSetup[I810_DESTREG_DR4] = ((dPriv->y<<16) | dPriv->x);
+   imesa->dirty |= I810_UPLOAD_BUFFERS;
 
 /*     imesa->numClipRects=dPriv->numClipRects; */
 /*     imesa->pClipRects=dPriv->pClipRects; */
@@ -357,7 +384,7 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
       imesa->clipMaxX=dPriv->x+dPriv->w;
       imesa->clipMinY=dPriv->y;
       imesa->clipMaxY=dPriv->y+dPriv->h;
-      i810EmitScissorValues(ctx);
+      i810EmitScissorValues(imesa);
       imesa->needClip=0;
       break;
    case 1:
@@ -365,7 +392,7 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
       imesa->clipMaxX=dPriv->pClipRects[0].x2;
       imesa->clipMinY=dPriv->pClipRects[0].y1;
       imesa->clipMaxY=dPriv->pClipRects[0].y2;
-      i810EmitScissorValues(ctx);
+      i810EmitScissorValues(imesa);
       imesa->needClip=0;
       break;
    default:
@@ -392,18 +419,17 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 
       fprintf(stderr, "Make current\n");
 
-      i810XMesaWindowMoved( gCC );
       gl_make_current(i810Ctx->glCtx, i810Ctx->glBuffer);
-
-/*        FX_grGlideSetState((GrState*)i810Ctx->state); */
-/*        fxSetupDDPointers(i810Ctx->glCtx); */
-
-      i810Ctx->new_state |= I810_NEW_CONTEXT;
       i810Ctx->reg_dirty = ~0;
 
+      /* This should be done in context creation:
+       */
+      i810XMesaWindowMoved( gCC );
+
+      /* Why is this here???
+       */
       if (!i810Ctx->glCtx->Viewport.Width)
 	 gl_Viewport(i810Ctx->glCtx, 0, 0, dPriv->w, dPriv->h);
-
 
    } else {
       gl_make_current(0,0);
@@ -417,41 +443,53 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 void i810XMesaUpdateState(XMesaContext xmc, int windowMoved) {
    i810ContextPtr imesa = (i810ContextPtr)xmc->private;
    __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-   I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+
+   __DRIscreenPrivate *i810Screen = dPriv->driScreenPriv;
+   I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)i810Screen->pSAREA)+
 					  sizeof(XF86DRISAREARec));
 
-   if (saPriv->ctxOwner!=dPriv->driContextPriv->hHWContext) {
+
+   int me = dPriv->driContextPriv->hHWContext;
+
+   /* If another client has touched the ringbuffer, need to update 
+    * where we think the pointers are:
+    */
+   if (saPriv->ringOwner != me) {
+      i810glx.c_ringlost++;
+      imesa->dirty |= I810_REFRESH_RING;
+   }
+      
+   /* If we lost context, need to dump all registers to hardware.
+    * Note that we don't care about 2d contexts, even if they perform
+    * accelerated commands, so the DRI locking in the X server is even
+    * more broken than usual.
+    */
+   if (saPriv->ctxOwner != me) {
+      i810glx.c_ctxlost++;
       imesa->reg_dirty = ~0;
-      imesa->new_state |= I810_NEW_CONTEXT;	
+      imesa->dirty |= I810_UPLOAD_CTX;
    }
 
-   if (saPriv->texOwner!=dPriv->driContextPriv->hHWContext) {
-      /* There is no managment of sharing texture space between
-       * contexts - if there are two contexts, they kick each others
-       * textures out as they become resident.
-       */
+   /* There is no managment of sharing texture space between
+    * contexts - if there are two contexts, they kick each others
+    * textures out as they become resident.
+    */
+   if (saPriv->texOwner != me) {
+      i810glx.c_texlost++;
       i810TexturesGone(imesa);
-      imesa->new_state |= I810_NEW_TEXTURE;
+
+      imesa->dirty |= (I810_UPLOAD_TEX0IMAGE |
+		       I810_UPLOAD_TEX1IMAGE);
    }
 
-   if (windowMoved)
+   /* If the window moved, may need to set a new cliprect now.
+    */
+   if (windowMoved) 
       i810XMesaWindowMoved( xmc );
 
-   if (imesa->new_state)
-      i810DDUpdateHwState( imesa->glCtx );
+   saPriv->ctxOwner=me;
+   saPriv->texOwner=me;
+   saPriv->ringOwner=me;
 }
 
-
-
-void i810XMesaSetSAREA( XMesaContext xmc ) {
-   __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-   I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+
-					  sizeof(XF86DRISAREARec));
-
-   saPriv->ctxOwner=dPriv->driContextPriv->hHWContext;
-   saPriv->texOwner=dPriv->driContextPriv->hHWContext;
-}
 
 #endif

@@ -195,6 +195,10 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
 }
 
 #else
+
+
+/* Hardware lock is held.
+ */
 GLuint *i810AllocPrimitiveVerts( int dwords ) 
 {
    GLuint orig_dwords = dwords;
@@ -219,7 +223,7 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
       }
       else 
       {
-	 I810LpRing.tail = outring + dwords * 4;
+	 i810glx.LpRing.tail = outring + dwords * 4;
 
 	 if ((orig_dwords & 1) == 0)
 	    OUT_RING(0);

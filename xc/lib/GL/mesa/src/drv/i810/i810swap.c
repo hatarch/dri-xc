@@ -12,6 +12,7 @@
 #include "i810dd.h"
 #include "i810state.h"
 #include "i810swap.h"
+#include "i810dma.h"
 
 /*
  * i810BackToFront
@@ -38,7 +39,7 @@ static int i810BackToFront( void )
       int i;
       int xorg = dPriv->x;
       int yorg = dPriv->y;
-      int pitch = i810Screen->backStride;
+      int pitch = i810Screen->auxPitch;
       int ofs = i810Screen->backOffset; 
       unsigned int BR13 = ((i810Screen->width * i810Screen->cpp) |
 			   (0xCC << 16));
@@ -112,7 +113,7 @@ static void ClearBox( int cx, int cy, int cwidth, int cheight,
 
       {
 	 int start = (i810Screen->backOffset + 
-		      y * i810Screen->backStride + 
+		      y * i810Screen->auxPitch + 
 		      x * i810Screen->cpp);
 
 	 BEGIN_BATCH(6);
@@ -120,7 +121,7 @@ static void ClearBox( int cx, int cy, int cwidth, int cheight,
 	 OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
 	 OUT_BATCH( BR13_SOLID_PATTERN | 
 		    (0xF0 << 16) |
-		    i810Screen->backStride );
+		    i810Screen->auxPitch );
 	 OUT_BATCH( (height << 16) | (width * i810Screen->cpp));
 	 OUT_BATCH( start );
 	 OUT_BATCH( i810PackColor( i810Screen->fbFormat, r, g, b, 0 ) );
@@ -158,25 +159,29 @@ static void i810PerformanceBoxes( void ) {
       i810glx.c_drawWaits = 0;
    }
 	
-   /* draw a blue box if the register protection signal was hit 
-    * (if context was lost, maybe?)
+   /* draw a blue box if the 3d context was lost
     */
-   if ( i810glx.c_signals ) {
+   if ( i810glx.c_ctxlost ) {
       ClearBox( 28, 4, 8, 8, 0, 0, 255 );
-      i810glx.c_signals = 0;
+      i810glx.c_ctxlost = 0;
    }
 	
+   /* draw an orange box if texture state was stomped */
+   if ( i810glx.c_texlost ) {
+      ClearBox( 40, 4, 8, 8, 255, 128, 0 );
+      i810glx.c_texlost = 0;
+   }
+
    /* draw a yellow box if textures were swapped */
    if ( i810glx.c_textureSwaps ) {
-      ClearBox( 40, 4, 8, 8, 255, 255, 0 );
+      ClearBox( 56, 4, 8, 8, 255, 255, 0 );
       i810glx.c_textureSwaps = 0;
    }
-	
-	
+		
    /* draw a green box if we had to wait for dma to complete (full utilization) 
       on the previous frame */
    if ( !i810glx.hardwareWentIdle ) {
-      ClearBox( 64, 4, 8, 8, 0, 255, 0 );
+      ClearBox( 72, 4, 8, 8, 0, 255, 0 );
    }
    i810glx.hardwareWentIdle = 0;
 	
@@ -212,11 +217,18 @@ static void i810SendDmaFlush( void )
 
 void i810SwapBuffers( i810ContextPtr imesa )
 {
+   LOCK_HARDWARE(0);
+
    i810SendDmaFlush();
 
    if ( i810glx.boxes ) 
       i810PerformanceBoxes();
 
    i810BackToFront();
-   i810DmaFlush();
+
+/*     i810DmaFlush(); */
+
+   _I810Sync();			/* why not... */
+
+   UNLOCK_HARDWARE();
 }

@@ -10,14 +10,14 @@
    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;	\
-   GLuint pitch = i810Screen->backStride;				\
+   GLuint pitch = i810Screen->auxPitch;				\
    GLuint height = dPriv->h;    					\
    GLushort *buf = (GLushort *)(sPriv->pFB + i810Screen->fbOffset)
 
 #define INIT_MONO_PIXEL(p) \
    GLushort p = I810_CONTEXT( ctx )->MonoColor;
 
-#define HW_LOCK BEGIN_BOARD_LOCK()
+#define HW_LOCK BEGIN_BOARD_LOCK(0)
 #define HW_UNLOCK END_BOARD_LOCK()
 #define Y_FLIP(y) height - y
 
@@ -48,14 +48,14 @@ do {						\
    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;	\
-   GLuint pitch = i810Screen->backStride;				\
+   GLuint pitch = i810Screen->auxPitch;				\
    GLuint height = dPriv->h;    					\
    GLushort *buf = (GLushort *)(sPriv->pFB + i810Screen->fbOffset)
 
 #define INIT_MONO_PIXEL(p) \
    GLushort p = I810_CONTEXT( ctx )->MonoColor;
 
-#define HW_LOCK BEGIN_BOARD_LOCK()
+#define HW_LOCK BEGIN_BOARD_LOCK(0)
 #define HW_UNLOCK END_BOARD_LOCK()
 #define Y_FLIP(y) height - y
 

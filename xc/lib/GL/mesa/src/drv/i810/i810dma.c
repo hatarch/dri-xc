@@ -69,49 +69,10 @@ int I810_DEBUG = (0
 		  );
 #endif
 
-
-#if 0
-
-static void delay( void ) {
-}
-
-
-
-int i810WaitForDmaCompletion( void ) 
-{
-	int start, end;
-
-	if (I810LpRing.head == I810LpRing.tail && I810LpRing.space) 
-		return 0;
-
-	start = i810_usec();
-	I810LpRing.head = INREG(I810LpRing.base_reg + RING_HEAD);
-	end = i810_usec();
-
-	if (0 && start + 100 < end)
-		fprintf(stderr, "INREG in WaitForDma: %d usec\n", end - start);
-
-	I810LpRing.head &= HEAD_ADDR;
-	I810LpRing.space = I810LpRing.head - (I810LpRing.tail + 8);
-	if (I810LpRing.space < 0) 
-		I810LpRing.space += I810LpRing.mem.Size;
-
-	if (I810LpRing.head == I810LpRing.tail) 
-		return 0;
-
-	start = i810_usec();
-  	I810Sync(); 
-	end = i810_usec();
-
-	return 1;
-}
-
-#endif
-
-
 /*
  * i810DmaResetBuffer
  */
+#if 0
 void i810DmaResetBuffer( void ) {
 
 	i810glx.dma_buffer = dmaBuffers[ i810ActiveDmaBuffer ];
@@ -125,144 +86,27 @@ void i810DmaResetBuffer( void ) {
 	if (i810glx.dma_buffer_age < i810glx.dma_buffer->texture_age) 
 		i810glx.dma_buffer_age = i810glx.dma_buffer->texture_age; 
 }
-
-
-
-
-/*
- * i810FlushRealDma
- */
-static void i810FlushRealDma( void ) {
-
-
-#if 0
-	GLuint start;
-
-	if (MESA_VERBOSE&VERBOSE_DRIVER)
-		fprintf(stderr, "i810FlushRealDma()\n" );
-
-
-	if ( i810glx.skipDma || !I810_USE_BATCH )
-		return;
-	
-
-	if (i810glx.dma_buffer->head & 0x4) {
-		FatalError( "Misaligned batch buffer\n" );
-	}
-
-	if ( (I810_DEBUG&DEBUG_VERBOSE_OUTREG) && 0)
-	{
-		int i;
-		for (i = 0 ; i <= i810glx.dma_buffer->head ; i+=4) 
-			fprintf(stderr, 
-				" 0x%05x : 0x%08x\n", 
-				i/4, 
-				*(GLuint *)(i810glx.dma_buffer->virtual_start +
-					    i));
-	}
-
-
-	/* fire the batch buffer */       
-	for (start = 0 ; start < i810glx.dma_buffer->head ; start += MAX_BATCH)
-	{
-		GLuint ofs = i810glx.dma_buffer->mem.Start;
-		GLuint end = MIN2(start + MAX_BATCH, i810glx.dma_buffer->head);
-		
-		BEGIN_LP_RING(4);
-		OUT_RING( CMD_OP_BATCH_BUFFER );
-		OUT_RING( (ofs + start) | BB1_PROTECTED );
-		OUT_RING( (ofs + end) - 4 );
-		OUT_RING( 0 );
-		ADVANCE_LP_RING();
-	}
-
-	{
-		BEGIN_LP_RING(2);
-		OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH | 
-			  INST_FLUSH_MAP_CACHE );
-		OUT_RING( 0 );
-	}
-
 #endif
 
-}
 
-/*
- * i810DmaFlush
- * Send all pending commands off to the hardware.
- * If we are running async, the hardware will be drawing
- * while we return to do other things.
- */
-void i810ServerDmaFlush( int wait ) {
-	int		start, end;
 
-	if (I810_DEBUG)
-		fprintf(stderr, 
-			"i810ServerDmaFlush, buffer %ld, head %x space %x\n",
-			i810ActiveDmaBuffer, 
-			i810glx.dma_buffer->head,
-			i810glx.dma_buffer->space);
-
-	if ( i810glx.dma_buffer->head == 0 ) 
-	{
-		if (wait && !i810WaitForDmaCompletion())
-			i810glx.hardwareWentIdle = 1;
-
-		return;
-	}
-
-	i810glx.c_dmaFlush++;
-	
-	/* wait for the last buffer to complete */
-	if ( !i810WaitForDmaCompletion() ) 
-		i810glx.hardwareWentIdle = 1;
-	
-
-	/* collect timing information if we are going syncronously */
-	if ( i810glx.dmaDriver != 3 ) {
- 		start = usec();
- 	} else {
- 		start = end = 0;
- 	}
- 	
-	i810FlushRealDma();
- 
-	if ( i810glx.dmaDriver == 2 ) {
-		/* wait until the dma completes */
-		i810WaitForDmaCompletion();
-	}
-
- 	if ( i810glx.dmaDriver != 3 ) {
-		end = usec();
-	}
-
-	i810Msg(10, "flushmode %i, buffer %i: prim dwords:%i usec:%i\n", 
-		i810glx.dmaDriver,  i810ActiveDmaBuffer,
-		i810glx.dma_buffer->head / 4,
-		end - start );	
-
-	/* swap to using the other buffer */
-	i810ActiveDmaBuffer ^= 1;
-	i810DmaResetBuffer();
-	
-	if ( wait ) 
-		i810WaitForDmaCompletion();
-}
 
 
 /*
  * i810DmaFlush
  */
 void i810DmaFlush( void ) {
+#if 0
 	i810glx.dma_buffer->texture_age = ++i810glx.current_texture_age;
 
-	if ( i810Ctx && i810Ctx->CurrentTex0Obj ) 
+	if ( i810Ctx && i810Ctx->CurrentTexObj[0] ) 
 		i810Ctx->CurrentTex0Obj->age = ++i810glx.current_texture_age; 
 
-	if ( i810Ctx && i810Ctx->CurrentTex1Obj ) 
+	if ( i810Ctx && i810Ctx->CurrentTexObj[1] ) 
 		i810Ctx->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
 		
 	i810ServerDmaFlush( 0 );
+#endif
 }
 
 
@@ -270,15 +114,19 @@ void i810DmaFlush( void ) {
  * i810DmaFinish
  */
 void i810DmaFinish( void ) {
+#if 0
 	i810ServerDmaFlush( 1 );
 
 	i810glx.dma_buffer_age = ++i810glx.current_texture_age;
   
-	if ( i810Ctx && i810Ctx->CurrentTex0Obj ) 
+	if ( i810Ctx && i810Ctx->CurrentTexObj[0] ) 
 		i810Ctx->CurrentTex0Obj->age = ++i810glx.current_texture_age; 
 
-	if ( i810Ctx && i810Ctx->CurrentTex1Obj ) 
+	if ( i810Ctx && i810Ctx->CurrentTexObj[1] ) 
 		i810Ctx->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
+#else
+	_I810Sync();
+#endif
 }
 
 
@@ -288,6 +136,7 @@ void i810DmaFinish( void ) {
  */
 void i810DmaOverflow( int newDwords ) {
 
+#if 0
 	if (i810glx.dma_buffer->additional_space) {
 		GLuint incr = MAX_BATCH;
 
@@ -324,43 +173,92 @@ void i810DmaOverflow( int newDwords ) {
  		i810Error("i810DmaOverflow > maxPrimaryDwords");
 		exit(1);
 	}
+#endif
 }
 
 
-/*
- * i810WaitDrawingEngine
- * This will not return until the drawing engine has completed
- * drawing pixels and it is safe to read or write the framebuffer
- * for software rendering.
- */
-int i810WaitDrawingEngine( void ) {
-	/* note this for the performance block display */
-	i810glx.c_drawWaits++;
 
-	/* make sure all pending dma has completed */
-	i810DmaFinish();
-	return 0;
+
+static int
+I810USec( void ) 
+{
+   struct timeval tv;
+   struct timezone tz;	
+   gettimeofday( &tv, &tz );
+   return (tv.tv_sec & 2047) * 1000000 + tv.tv_usec;
 }
 
 
-/*
- * i810DmaExecute
- * Add a block of data to the dma buffer
- */
-void i810DmaExecute( GLuint *code, int dwords ) 
-{	
-	int i;
-	BEGIN_BATCH(dwords);
 
-	if (dwords & 1) {
-		i810Error( "Misaligned buffer in i810DmaExecute\n" );
-		exit(1);
+void
+_I810RefreshLpRing( void )
+{
+	struct i810_ring_buffer *ring = &(i810glx.LpRing);
+	ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
+	ring->tail = INREG(LP_RING + RING_TAIL);
+	ring->space = ring->head - (ring->tail+8);
+	if (ring->space < 0) 
+		ring->space += ring->mem.Size;
+}
+
+int
+_I810WaitLpRing( int n, int timeout_usec )
+{
+	struct i810_ring_buffer *ring = &(i810glx.LpRing);
+	int iters = 0;
+	int startTime = 0;
+	int curTime = 0;
+   
+	if (timeout_usec == 0)
+		timeout_usec = 3000000;
+
+	if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
+		fprintf(stderr, "I810WaitLpRing %d\n", n);
+
+	while (ring->space < n) 
+	{
+		int i;
+
+		ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
+		ring->space = ring->head - (ring->tail+8);
+
+		if (ring->space < 0) 
+			ring->space += ring->mem.Size;
+      
+		iters++;
+		curTime = I810USec();
+		if ( startTime == 0 || curTime < startTime /*wrap case*/) {
+			startTime = curTime;
+		} else if ( curTime - startTime > timeout_usec ) { 
+			fprintf(stderr, "space: %d wanted %d\n", 
+				ring->space, n );
+			UNLOCK_HARDWARE();
+			exit(1);
+		}
+
+		for (i = 0 ; i < 2000 ; i++)
+			;
 	}
 
-	for ( i = 0 ; i < dwords ; i++ )
-		OUT_BATCH( code[i] );
-	ADVANCE_BATCH();
+	return iters;
 }
 
+int
+_I810Sync( void ) 
+{
+   if (I810_DEBUG & (DEBUG_VERBOSE_ACCEL|DEBUG_VERBOSE_SYNC))
+      fprintf(stderr, "I810Sync\n");
+   
+   /* Send a flush instruction and then wait till the ring is empty.
+    * This is stronger than waiting for the blitter to finish as it also
+    * flushes the internal graphics caches.
+    */
+   {
+      BEGIN_LP_RING(2);   
+      OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+      OUT_RING( 0 );		/* pad to quadword */
+      ADVANCE_LP_RING();
+   }
 
-
+   return _I810WaitLpRing( i810glx.LpRing.mem.Size - 8, 0 );	
+}

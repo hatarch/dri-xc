@@ -38,13 +38,6 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    c = imesa->ClearColor;
    zval = (GLuint) (ctx->Depth.Clear * DEPTH_SCALE);
 
-   if (1)
-   {
-      BEGIN_BATCH(2);   
-      OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
-      OUT_BATCH( 0 );		/* pad to quadword */
-      ADVANCE_BATCH();      
-   }
 
 
    do {
@@ -62,7 +55,16 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       cy = dPriv->h-cy-cheight;
    
       
-/*        LOCK_HARDWARE(); */
+      LOCK_HARDWARE(0);
+
+      if (1)
+      {
+	 BEGIN_BATCH(2);   
+	 OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
+	 OUT_BATCH( 0 );
+	 ADVANCE_BATCH();      
+      }
+
       while (_nc--) {	 
 	 GLint x, y, width, height;
 
@@ -87,15 +89,22 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    if ( x + width > cx + cwidth ) width = cx + cwidth - x;
 	    if ( y + height > cy + cheight ) height = cy + cheight - y;
 
+	    fprintf(stderr, "clear clipped rect %d,%d %dx%d\n", 
+		    x,y,x+width,y+height);
+
 	    if (width <= 0 || height <= 0)
 	       continue;
+
 	 }
+	 else
+	    fprintf(stderr, "clear rect %d,%d %dx%d\n", x,y,x+width,y+height);
+
 	    
 	 /* color buffer */
 	 if (mask & GL_COLOR_BUFFER_BIT) 
 	 {
 	    int start = (i810Screen->backOffset +  
-			 y * i810Screen->backStride + 
+			 y * i810Screen->auxPitch + 
 			 x * i810Screen->cpp);
 	    
 	    BEGIN_BATCH(6);
@@ -103,7 +112,7 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
 	    OUT_BATCH( BR13_SOLID_PATTERN | 
 		       (0xF0 << 16) |
-		       i810Screen->backStride );
+		       i810Screen->auxPitch );
 	    OUT_BATCH( (height << 16) | (width * i810Screen->cpp));
 	    OUT_BATCH( start );
 	    OUT_BATCH( c );
@@ -116,15 +125,15 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 if ( (mask & GL_DEPTH_BUFFER_BIT) && ctx->Depth.Mask ) 
 	 {
 	    int start = (i810Screen->depthOffset + 
-			 y * i810Screen->depthStride + 
-			 x * i810Screen->depthCpp);
+			 y * i810Screen->auxPitch + 
+			 x * 2);
 	    
 	    BEGIN_BATCH(6);
    
 	    OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
 	    OUT_BATCH( BR13_SOLID_PATTERN | 
 		       (0xF0 << 16) |
-		       i810Screen->depthStride );
+		       i810Screen->auxPitch );
 	    OUT_BATCH( (height << 16) | (width * 2));
 	    OUT_BATCH( start );
 	    OUT_BATCH( zval );
@@ -135,18 +144,18 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 }
       }
 
-/*        UNLOCK_HARDWARE(); */
+      if (1)
+      {
+	 BEGIN_BATCH(2);   
+	 OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
+	 OUT_BATCH( 0 );		/* pad to quadword */
+	 ADVANCE_BATCH();      
+      }
+
+      UNLOCK_HARDWARE();
 
    } while (0);
       
-   if (1)
-   {
-      BEGIN_BATCH(2);   
-      OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
-      OUT_BATCH( 0 );		/* pad to quadword */
-      ADVANCE_BATCH();      
-   }
-
    mask &= ~GL_COLOR_BUFFER_BIT;
 
    if (ctx->Depth.Mask)

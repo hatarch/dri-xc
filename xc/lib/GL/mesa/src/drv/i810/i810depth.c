@@ -53,7 +53,7 @@
    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			 \
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;	 \
    GLdepth *zbstart = (GLdepth *)(sPriv->pFB + i810Screen->depthOffset); \
-   GLint zbpitch = i810Screen->depthStride
+   GLint zbpitch = i810Screen->auxPitch
 
 #define Z_ADDRESS( X, Y )  \
   (zbstart + zbpitch * (Y) + (X))
@@ -90,7 +90,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
    GLuint i;
    GLuint passed = 0;
 
-   BEGIN_BOARD_LOCK();
+   BEGIN_BOARD_LOCK(0);
 
    /* switch cases ordered from most frequent to less frequent */
    switch (ctx->Depth.Func) {
@@ -326,7 +326,7 @@ static void i810_depth_test_pixels_generic( GLcontext* ctx,
    register GLdepth *zptr;
    register GLuint i;
 
-   BEGIN_BOARD_LOCK();
+   BEGIN_BOARD_LOCK(0);
 
    /* switch cases ordered from most frequent to less frequent */
    switch (ctx->Depth.Func) {
@@ -580,7 +580,7 @@ static void i810_read_depth_span_float( GLcontext* ctx,
    GLfloat scale;
    GLuint i;
 
-   BEGIN_BOARD_LOCK();
+   BEGIN_BOARD_LOCK(0);
 
    scale = 1.0F / DEPTH_SCALE;
 
@@ -613,7 +613,7 @@ static void i810_read_depth_span_int( GLcontext* ctx,
 				      GLdepth depth[] )
 {
    Z_SETUP;
-   BEGIN_BOARD_LOCK();
+   BEGIN_BOARD_LOCK(0);
    
       
    if (ctx->Buffer->Depth) {

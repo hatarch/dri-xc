@@ -46,9 +46,19 @@ typedef struct i810_context_t *i810ContextPtr;
 #define FALLBACK_TEXTURE   1
 
 
+/* for i810ctx.new_state - manage GL->driver state changes
+ */
+#define I810_NEW_TEXTURE 0x1
 
-#define I810_NEW_TEXTURE 0x20
-#define I810_NEW_CONTEXT 0x100
+/* for i810ctx.dirty - manage driver->hw state changes, including
+ * lost contexts.
+ */
+#define I810_REQUIRE_QUIESCENT 0x1
+#define I810_UPLOAD_TEX0IMAGE  0x2
+#define I810_UPLOAD_TEX1IMAGE  0x4
+#define I810_UPLOAD_CTX        0x8
+#define I810_UPLOAD_BUFFERS    0x10
+#define I810_REFRESH_RING      0x20
 
 
 
@@ -57,8 +67,7 @@ struct i810_context_t {
 
    GLcontext *glCtx;
 
-   i810TextureObjectPtr CurrentTex0Obj;
-   i810TextureObjectPtr CurrentTex1Obj;
+   i810TextureObjectPtr CurrentTexObj[2];
 
    struct i810_texture_object_t TexObjList, SwappedOut;
 
@@ -67,6 +76,8 @@ struct i810_context_t {
    /* Hardware state
     */
    GLuint Setup[I810_CTX_SETUP_SIZE];
+   GLuint BufferSetup[I810_DEST_SETUP_SIZE];
+   GLuint ClipSetup[I810_CLIP_SETUP_SIZE];
    
 
    /* Support for CVA and the fast paths.
@@ -86,7 +97,10 @@ struct i810_context_t {
 
    /* Manage our own state */
    GLuint new_state; 
-   GLuint reg_dirty;
+   GLuint reg_dirty;		/* not really used */
+
+   /* Manage hardware state */
+   GLuint dirty;
    
    /* One of the few bits of hardware state that can't be calculated
     * completely on the fly:
@@ -110,11 +124,10 @@ struct i810_context_t {
 
    GLboolean haveDoubleBuffer;
    
-
    drmContext hHWContext;
    int numClipRects;
    XF86DRIClipRectPtr pClipRects;
-   i810ScreenPrivate *i810ScrnPriv; 
+   i810ScreenPrivate *i810Screen; 
 };
 
 

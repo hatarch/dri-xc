@@ -284,11 +284,18 @@ i810TextureObjectPtr i810CreateTexObj(i810ContextPtr ctx,
 int i810DestroyTexObj(i810ContextPtr ctx, i810TextureObjectPtr t)
 {
    if (t) {
-      if (t->age > i810glx.dma_buffer_age)
-	 i810WaitDrawingEngine();
+/*        if (t->age > i810glx.dma_buffer_age) */
+/*  	 i810WaitDrawingEngine(); */
 
-      mmFreeMem(t->MemBlock);
-      t->MemBlock = 0;      
+      /* This is sad - need to sync *in case* we upload a texture
+       * to this newly free memory...
+       */
+      if (t->MemBlock) {
+	 ctx->dirty |= I810_REQUIRE_QUIESCENT;
+	 mmFreeMem(t->MemBlock);
+	 t->MemBlock = 0;      
+      }
+
       remove_from_list(t);
       free(t);
    }
@@ -296,22 +303,39 @@ int i810DestroyTexObj(i810ContextPtr ctx, i810TextureObjectPtr t)
 }
 
 
+static void i810SwapOutTexObj( i810ContextPtr imesa, i810TextureObjectPtr t )
+{
+   if (t->MemBlock) {
+      imesa->dirty |= I810_REQUIRE_QUIESCENT;
+      mmFreeMem(t->MemBlock);
+      t->MemBlock = 0;      
+   }
+
+   t->dirty_images = ~0;
+   move_to_tail(&imesa->SwappedOut, t);
+}
+
+
 /* Card memory management
  */
-static void i810SwapOutOldestTexObj( i810ContextPtr ctx )
+static void i810SwapOutOldestTexObj( i810ContextPtr imesa )
 {
-   i810TextureObjectPtr t = ctx->TexObjList.prev;
+   i810TextureObjectPtr t = imesa->TexObjList.prev;
 
    fprintf(stderr, "swap out oldest, age %d, dma age %d\n",
 	   (int) t->age, (int) i810glx.dma_buffer_age);
 
-   if (t->age > i810glx.dma_buffer_age)
-      i810WaitDrawingEngine();	
+/*     if (t->age > i810glx.dma_buffer_age) */
+/*        i810WaitDrawingEngine();	 */
+
+   /* Will need to sync when we actually upload this.
+    */
+   imesa->dirty |= I810_REQUIRE_QUIESCENT;
 
    mmFreeMem( t->MemBlock );
    t->MemBlock = 0;      
    t->dirty_images = ~0;
-   move_to_tail(&ctx->SwappedOut, t);
+   move_to_tail(&imesa->SwappedOut, t);
 }
 
 /* Just allocates the memory - doesn't do the upload.
@@ -343,6 +367,9 @@ static int i810SwapInTexObj( i810ContextPtr ctx, i810TextureObjectPtr t)
 		    (1<<I810_TEXREG_MI1) |
 		    (1<<I810_TEXREG_MI2) |
 		    (1<<I810_TEXREG_MI3));
+
+   /* Moved to active texture list in calling function.
+    */
    return 0;
 }
 
@@ -357,9 +384,12 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
 
    /* Need triangle (rather than pixel) fallbacks to simulate this using
     * normal textured triangles.
-    */
+    *
+    * DO THIS IN DRIVER STATE MANAGMENT, not hardware state.
+    *
    if (image->Border != 0) 
       i810Error("Not supported texture border %d.\n", (int) image->Border);
+    */
 
    switch (t->image[level].internalFormat) {
    case GL_RGB:
@@ -465,17 +495,13 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
 }
 
 
-
-static int i810UploadTexImages( i810ContextPtr ctx, i810TextureObjectPtr t )
+/* Just pushes it into texture memory - no state updates to our
+ * data structures.  This is called with the lock held.
+ */
+int i810UploadTexImages( i810ContextPtr ctx, i810TextureObjectPtr t )
 {
    int i;
    i810glx.c_textureSwaps++;
-
-   if (!t->MemBlock) 
-      i810SwapInTexObj( ctx, t ); 
-
-   if (t->age > i810glx.dma_buffer_age)
-      i810WaitDrawingEngine();
 
    for (i = t->min_level ; i <= t->max_level ; i++)
       if (t->dirty_images & (1<<i)) {
@@ -554,17 +580,18 @@ static void i810UpdateTex0State( GLcontext *ctx )
    if (t->current_unit != 0)
       i810TexSetUnit( t, 0 );
     
+   /* Finds room for it, doesn't actually upload:
+    */
+   if (!t->MemBlock)
+      i810SwapInTexObj( imesa, t );
+
    if (t->dirty_images) 
-      i810UploadTexImages(imesa, t);
+      imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
 
    t->age = ++i810glx.current_texture_age;
    move_to_head(&imesa->TexObjList, t);
 
-   imesa->CurrentTex0Obj = t;
-
-   if (t->reg_dirty) 
-      i810DmaExecute(t->Setup,I810_TEX_SETUP_SIZE);
-
+   imesa->CurrentTexObj[0] = t;
   
    switch (ctx->Texture.Unit[0].EnvMode) {
       case GL_REPLACE:
@@ -714,7 +741,7 @@ static void i810UpdateTex0State( GLcontext *ctx )
       break;
 
    default:
-      fprintf(stderr, "unkown tex env mode");
+      fprintf(stderr, "unknown tex env mode");
       exit(1);
       break;			
    }
@@ -782,19 +809,19 @@ static void i810UpdateTex1State( GLcontext *ctx )
    }
     
    if (t->dirty_images) 
-      i810UploadTexImages(imesa, t);
+      imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
 
    if (t->current_unit != 1)
       i810TexSetUnit( t, 1 );
 
+   /* Finds room for it, doesn't actually upload:
+    */
+   if (!t->MemBlock)
+      i810SwapInTexObj( imesa, t );
+
    t->age = ++i810glx.current_texture_age;
    move_to_head(&imesa->TexObjList, t);
-   imesa->CurrentTex1Obj = t;
-
-   if (t->reg_dirty) 
-      i810DmaExecute(t->Setup,I810_TEX_SETUP_SIZE);
-
-
+   imesa->CurrentTexObj[1] = t;
    
    switch (ctx->Texture.Unit[1].EnvMode) {
    case GL_REPLACE:
@@ -965,6 +992,22 @@ void i810UpdateTextureState( GLcontext *ctx )
 {
    i810UpdateTex0State( ctx );
    i810UpdateTex1State( ctx );
+}
+
+
+
+/* When they go, they're gone.  This will restore the textures which
+ * would are about to be used and emits our texture state.
+ *
+ * This is called with the lock held, and only occurs in drawing
+ * routines - ie. after we have done our client-level state updates.
+ */
+void i810TexturesGone( i810ContextPtr imesa ) {
+
+	i810TextureObjectPtr t;
+
+	foreach ( t, &imesa->TexObjList ) 
+	   t->dirty_images = ~0;
 }
 
 

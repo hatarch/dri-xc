@@ -60,17 +60,17 @@ typedef struct {
    int mem;
 
    int cpp;			/* for front and back buffers */
+   int bitsPerPixel;
 
    int fbFormat;
-
    int fbOffset;
    int fbStride;
-   int backOffset;
-   int backStride;
 
+   int backOffset;
    int depthOffset;
-   int depthStride;
-   int depthCpp;
+
+   int auxPitch;
+   int auxPitchBits;
 
    int textureOffset;
    int textureSize;
@@ -79,10 +79,6 @@ typedef struct {
 
 } i810ScreenPrivate;
 
-typedef struct {
-  volatile int ctxOwner;
-  volatile int texOwner;
-} I810SAREAPriv;
 
 
 
@@ -94,7 +90,6 @@ extern void i810UnmapAllRegions(__DRIscreenPrivate *driScrnPriv);
 extern GLboolean i810InitHW(XMesaContext c);
 
 extern void i810XMesaUpdateState(XMesaContext c, int windowMoved);
-extern void i810XMesaSetSAREA(XMesaContext c);
 
 extern XMesaContext gCC;	
 extern i810ContextPtr i810Ctx;
@@ -138,8 +133,11 @@ extern int prevLockLine;
                 if (__ret) drmGetLock(fd,context,0);                   \
         } while(0)
 
+
+extern void i810EmitHwStateLocked( i810ContextPtr imesa );
+
 /* Lock the hardware using the global current context */
-#define LOCK_HARDWARE()							\
+#define LOCK_HARDWARE( upd )						\
   do {									\
     int stamp;								\
     char __ret=0;							\
@@ -153,6 +151,7 @@ extern int prevLockLine;
     XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv);		\
     if (*(dPriv->pStamp)!=stamp) __ret=2;				\
     if (__ret) i810XMesaUpdateState(gCC, __ret==2);			\
+    if (i810Ctx->dirty && upd) i810EmitHwStateLocked( i810Ctx );	\
     DEBUG_LOCK();							\
   } while (0)
 
@@ -161,39 +160,39 @@ extern int prevLockLine;
   do {									\
     __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
     __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
-    i810XMesaSetSAREA(gCC);						\
+/*      i810XMesaSetSAREA(gCC);	 */					\
     DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,				\
 	       dPriv->driContextPriv->hHWContext);			\
     DEBUG_RESET();							\
   } while (0)
 
-#define BEGIN_BOARD_LOCK() LOCK_HARDWARE()
+#define BEGIN_BOARD_LOCK(x) LOCK_HARDWARE(x)
 #define END_BOARD_LOCK() UNLOCK_HARDWARE()
 
-extern void i810EmitScissorValues( GLcontext *ctx );
+extern void i810EmitScissorValues( i810ContextPtr imesa );
 
 /*
   This pair of macros makes a loop over the drawing operations
   so it is not self contained and doesn't have the nice single 
   statement semantics of most macros
 */
-#define BEGIN_CLIP_LOOP()	\
+#define BEGIN_CLIP_LOOP(x)	\
   do {				\
     __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv; \
     int _nc = dPriv->numClipRects; \
-    /*  LOCK_HARDWARE(); */ \
+    LOCK_HARDWARE(x); \
     while (_nc--) { \
       if (i810Ctx->needClip) { \
         i810Ctx->clipMinX=dPriv->pClipRects[_nc].x1; \
         i810Ctx->clipMaxX=dPriv->pClipRects[_nc].x2; \
         i810Ctx->clipMinY=dPriv->pClipRects[_nc].y1; \
         i810Ctx->clipMaxY=dPriv->pClipRects[_nc].y2; \
-        i810EmitScissorValues(i810Ctx->glCtx); \
+        i810EmitScissorValues(i810Ctx); \
       }
 
 #define END_CLIP_LOOP() \
     } \
-    /*  UNLOCK_HARDWARE(); */ \
+    UNLOCK_HARDWARE(); \
   } while (0)
 
 #endif

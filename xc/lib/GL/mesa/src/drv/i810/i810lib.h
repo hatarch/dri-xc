@@ -31,8 +31,25 @@
 #include "i810context.h"
 #include "mm.h"
 #include "i810log.h"
-#include "i810dma.h"
 
+
+struct i810_mem_range {
+   unsigned long Start;
+   unsigned long End;
+   unsigned long Size;
+};
+
+struct i810_batch_buffer;
+
+struct i810_ring_buffer {
+   int base_reg;
+   int tail_mask;
+   struct i810_mem_range mem;
+   char *virtual_start;
+   int head;
+   int tail;
+   int space;
+};
 
 typedef struct {
    /* logging stuff */
@@ -62,9 +79,12 @@ typedef struct {
    GLuint c_lines;
    GLuint c_drawWaits;
    GLuint c_textureSwaps;
-   GLuint c_signals;
    GLuint c_dmaFlush;
    GLuint c_overflows;
+
+   GLuint c_ringlost;
+   GLuint c_texlost;
+   GLuint c_ctxlost;
 	
    GLuint hardwareWentIdle;	/* cleared each swapbuffers, set if a
 				   waitfordmacompletion ever exited
@@ -81,13 +101,15 @@ typedef struct {
    memHeap_t *sysmemHeap;
    unsigned char *sysmemVirtual;
 
-   i810BatchBuffer	*dma_buffer;
+   
+   struct i810_batch_buffer *dma_buffer;
+   struct i810_ring_buffer LpRing;
+   unsigned char *MMIOBase;
 
 } i810Glx_t;
 
 extern i810Glx_t	i810glx;
 
-int i810MakeCurrent(i810ContextPtr ctx, struct i810_dest_buffer *buf);
 
 #define I810PACKCOLOR1555(r,g,b,a) \
   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) | \
