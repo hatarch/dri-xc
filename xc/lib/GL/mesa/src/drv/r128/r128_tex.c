@@ -829,7 +829,7 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 
 	/* Try AGP before kicking anything out of local mem */
 	if (!t->memBlock && heap == R128_LOCAL_TEX_HEAP
-		&& !((long)r128ctx->texHeap[R128_AGP_TEX_HEAP] == -1)) {
+		&& !(r128ctx->r128Screen->IsPCI)) {
 	    t->memBlock = mmAllocMem(r128ctx->texHeap[R128_AGP_TEX_HEAP],
 				     t->totalSize, 12, 0);
 
