@@ -189,16 +189,16 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 		pConfigs[i].redSize            = 8;
 		pConfigs[i].greenSize          = 8;
 		pConfigs[i].blueSize           = 8;
-		pConfigs[i].alphaSize          = 8;
+		pConfigs[i].alphaSize          = 0;
 		pConfigs[i].redMask            = 0x00FF0000;
 		pConfigs[i].greenMask          = 0x0000FF00;
 		pConfigs[i].blueMask           = 0x000000FF;
-		pConfigs[i].alphaMask          = 0xFF000000;
+		pConfigs[i].alphaMask          = 0x00000000;
 		if (accum) { /* Simulated in software */
 		    pConfigs[i].accumRedSize   = 16;
 		    pConfigs[i].accumGreenSize = 16;
 		    pConfigs[i].accumBlueSize  = 16;
-		    pConfigs[i].accumAlphaSize = 16;
+		    pConfigs[i].accumAlphaSize = 0;
 		} else {
 		    pConfigs[i].accumRedSize   = 0;
 		    pConfigs[i].accumGreenSize = 0;
