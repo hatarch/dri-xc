@@ -161,7 +161,19 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    mmesa->new_state = MACH64_NEW_ALL;
    mmesa->dirty = MACH64_UPLOAD_ALL;
 
-   ctx->Const.MaxTextureLevels = 9;
+   /* KW: Set the maximum texture size small enough that we can
+    * guarentee that both texture units can bind a maximal texture
+    * and have them both in on-card memory at once.  (Kevin or
+    * Gareth: Please check these numbers are OK)
+    */
+   if ( mach64Screen->texSize[0] < 2*1024*1024 ) {
+      ctx->Const.MaxTextureLevels = 9;
+   } else if ( mach64Screen->texSize[0] < 8*1024*1024 ) {
+      ctx->Const.MaxTextureLevels = 10;
+   } else {
+      ctx->Const.MaxTextureLevels = 11;
+   }
+
    ctx->Const.MaxTextureUnits = 2;
 
    /* No wide points.
