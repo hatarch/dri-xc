@@ -921,9 +921,6 @@ static void tdfxRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    struct vertex_buffer *VB = &tnl->vb;
    GLuint prim = fxMesa->render_primitive;
 
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
-
    /* Render the new vertices as an unclipped polygon. 
     */
    {
@@ -942,8 +939,6 @@ static void tdfxRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 static void tdfxRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
    tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
@@ -1088,7 +1083,7 @@ static GLboolean multipass_cliprect( GLcontext *ctx, GLuint pass )
 /*                Runtime render state and callbacks                  */
 /**********************************************************************/
 
-static void tdfxPipelineStart( GLcontext *ctx )
+static void tdfxRunPipeline( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
@@ -1106,14 +1101,7 @@ static void tdfxPipelineStart( GLcontext *ctx )
       fxMesa->new_gl_state = 0;
    }
 
-   /* XXX is this OK here?  Without it, vertex format changes aren't
-    * uploaded soon enough.
-    */
-   if (fxMesa->dirty) {
-      LOCK_HARDWARE( fxMesa );
-      tdfxEmitHwStateLocked( fxMesa );
-      UNLOCK_HARDWARE( fxMesa );
-   }
+   _tnl_run_pipeline( ctx );
 }
 
 
@@ -1124,12 +1112,14 @@ static void tdfxRenderStart( GLcontext *ctx )
 
    tdfxCheckTexSizes( ctx );
 
-   /* If using old interp, may need to import data, etc.
-    */
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderStart( ctx );
-
    LOCK_HARDWARE(fxMesa);
+
+   /* Make sure vertex format changes get uploaded before we start
+    * sending triangles.  
+    */
+   if (fxMesa->dirty) {
+      tdfxEmitHwStateLocked( fxMesa );
+   }
 
    if (fxMesa->numClipRects && !(fxMesa->RenderIndex & TDFX_FALLBACK_BIT)) {
       grClipWindow(fxMesa->pClipRects[0].x1,
@@ -1211,7 +1201,10 @@ static void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim )
 static void tdfxRenderFinish( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   _swrast_flush( ctx );
+
+   if (fxMesa->RenderIndex & TDFX_FALLBACK_BIT)
+      _swrast_flush( ctx );
+
    UNLOCK_HARDWARE(fxMesa);
 }
 
@@ -1278,7 +1271,7 @@ void tdfxDDInitTriFuncs( GLcontext *ctx )
 
    fxMesa->RenderIndex = ~0;
 	
-   tnl->Driver.PipelineStart            = tdfxPipelineStart;
+   tnl->Driver.RunPipeline              = tdfxRunPipeline;
    tnl->Driver.RenderStart              = tdfxRenderStart;
    tnl->Driver.RenderFinish             = tdfxRenderFinish; 
    tnl->Driver.RenderPrimitive          = tdfxRenderPrimitive;

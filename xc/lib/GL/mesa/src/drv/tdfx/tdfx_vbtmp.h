@@ -110,7 +110,7 @@ static void TAG(emit)( GLcontext *ctx,
 	       if (tc1_size == 4) 
 		  v->pv.tq1 = tc1[0][3] * w;
 	    } 
-	    else if (IND & TDFX_RGBA_BIT) {
+	    else {
 	       v->v.tu1 = tc1[0][0] * u1scale * w;
 	       v->v.tv1 = tc1[0][1] * v1scale * w;
 	    }
