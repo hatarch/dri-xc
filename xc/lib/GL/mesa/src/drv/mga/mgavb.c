@@ -27,11 +27,6 @@
 #include "mgalib.h"
 #include "mgavb.h"
 #include "mgalog.h"
-#include "mgadma.h"
-#include "mgawarp.h"
-#include "xsmesaP.h"
-#include "xsmesa.h"
-
 #include "stages.h"
 
 #include "os.h"
@@ -297,18 +292,6 @@ void mgaChooseRasterSetupFunc(GLcontext *ctx)
 
   mmesa->setupindex = funcindex;
   ctx->Driver.RasterSetup = setup_func[funcindex & ~MGA_ALPHA_BIT];
-}
-
-
-void mgaDDViewport( GLcontext *ctx, 
-		    GLint x, GLint y, 
-		    GLsizei width, GLsizei height )
-{
-}
-
-
-void mgaDDDepthRange( GLcontext *ctx, GLclampd nearval, GLclampd farval )
-{
 }
 
 

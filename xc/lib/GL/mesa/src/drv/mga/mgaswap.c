@@ -48,7 +48,6 @@
 #include "mgadd.h"
 #include "mgalib.h"
 #include "mgalog.h"
-#include "mgadirect.h"
 #include "mgapipeline.h"
 #include "mgarender.h"
 #include "mgatris.h"
@@ -237,7 +236,7 @@ static void mgaPerformanceBoxes( mgaContextPtr mmesa ) {
  */
 void mgaServerSwapBuffers( void ) 
 {
-   mgaWarpFinishSerie();
+   mgaFlushVertexDma();
 
    if ( mgaglx.boxes ) 
       mgaPerformanceBoxes( );

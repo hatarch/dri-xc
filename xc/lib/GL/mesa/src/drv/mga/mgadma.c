@@ -24,6 +24,7 @@
  *
  * original by Jeff Hartmann <slicer@ionet.net>
  * 6/16/99: rewrite by John Carmack <johnc@idsoftware.com>
+ * 1/13/00: rewrite for DRI by Keith Whitwell <keithw@precisioninsight.com>
  */
 
 #include <stdlib.h>
@@ -36,32 +37,19 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <signal.h>
-#if defined(HAVE_ASM_SIGCONTEXT_H)
-# include <asm/sigcontext.h>
-#endif
 
 #include "mm.h"
 #include "mgabuf.h"
 #include "mgadd.h"
 #include "mgalib.h"
 #include "mgalog.h"
-#include "mgadirect.h"
-#include "mgawarp.h"
 #include "mgastate.h"
 #include "mgaglx.h"
 
 #include "pb.h"
 
 /* public vars */
-mgaDma_buffer	*dma_buffer;			/* dmaBuffers[ activeDmaBuffer ] */
-
-
-/* This will be overwritten from the default values when glx.so is
- * loaded on the client.
- */
-mgaUI32	mgaActiveDmaBuffer = 0;	
-void mgaDmaResetBuffer( void );
-
+mgaDma_buffer	*dma_buffer;
 
 
 #ifndef MGA_DEBUG
@@ -72,296 +60,43 @@ int MGA_DEBUG = (0
 		  );
 #endif
 
-
-
-/*
- * mgaDmaResetBuffer
- */
 void mgaDmaResetBuffer( void ) {
-	dma_buffer = dmaBuffers[ mgaActiveDmaBuffer ];
-	dma_buffer->primaryDwords = 0;
 	dma_buffer->secondaryDwords = 0;
-
-	mgaglx.warp_serieStart = (dma_buffer->virtualAddress + 
-				  dma_buffer->maxPrimaryDwords);
-
-	/* This is required because each dma buffer is finished by a
-	 * return to 2d state, as expected by the X server.  Could
-	 * alternately do the stuff to make the fallback inside the
-	 * signal handler, but this way is nicer if we ever support
-	 * multiple direct clients.
-	 */
-	if (mgaCtx) {		
-		if (MESA_VERBOSE&VERBOSE_DRIVER)
-			fprintf(stderr, "needEnter3D and ENTER3D in mgaDmaResetBuffer\n");
-		if ((MGA_DEBUG & MGA_DEBUG_ALWAYS_SYNC) == 0)
-			mgaCtx->new_state |= MGA_NEW_CONTEXT;
-	}
-	
+	mgaglx.warp_serieStart = dma_buffer->virtualAddress; 
 }
 
-
-/*
- * mgaFlushRealDma
- */
-static void mgaFlushRealDma( void ) {
-
-#if 0
-	int		count;
-	mgaUI32	dmaEnd;
-
-	if ( mgaglx.skipDma ) {
-		return;
-	}
-	mgaMsg( 11, "mgaFlushRealDma()\n" );
-
-	/* if we are using a card memory buffer, do a read to 
-	   guarantee the store buffer is flushed */
-	xchangeDummy = dma_buffer->virtualAddress[dma_buffer->primaryDwords];
-
-	/* program the physical registers to start dma going */
-	count = dma_buffer->primaryDwords;
-	dmaEnd = dma_buffer->physicalAddress + count*4;
-
-	OUTREG( MGAREG_PRIMADDRESS, dma_buffer->physicalAddress );
-	OUTREG( MGAREG_PRIMEND, dmaEnd | mgaglx.use_agp);
-
-	if (MGA_DEBUG & MGA_DEBUG_OUTREG)       
-		fprintf(stderr, 
-			"Flush 0x%x..0x%x\n",
-			dma_buffer->physicalAddress,
-			dmaEnd);
-
-#endif
-}
-
-/*
- * mgaDmaFlush
- * Send all pending commands off to the hardware.
- * If we are running async, the hardware will be drawing
- * while we return to do other things.
- */
-void mgaServerDmaFlush( int wait ) {
-	int		start, end;
-
-	/* if the buffer doesn't contain any data, just change in place */
-	if ( !dma_buffer->primaryDwords ) {
-		if (wait) {
-			mgaWaitForDmaCompletion();
-		}
-
-		mgaDmaResetBuffer();
-		return;
-	}
-
-	mgaglx.c_dmaFlush++;
-	
-
-	/* Add the commands at the end of the buffer to go back to
-	 * drawing on the front buffer the way the X server expects.
-	 * These commands aren't added with the normal macros, because that
-	 * might trigger a recursive overflow.  Enough space should have
-	 * been left for all this after any overflow check.
-	 *
-	 * DEBUG_ALWAYS_SYNC requires X server acceleration be turned off,
-	 * so don't do this.
-	 */
-	if ((MGA_DEBUG&MGA_DEBUG_ALWAYS_SYNC) == 0) {
-		memcpy(dma_buffer->virtualAddress + dma_buffer->primaryDwords, 
-		       mgaFrontBuffer->Setup, 
-		       sizeof(mgaUI32) * mgaFrontBuffer->SetupSize);
-		dma_buffer->primaryDwords += mgaFrontBuffer->SetupSize;
-	}
-
-	/* add a draw sync command at the end so we can tell when dma is done */
-	dma_buffer->virtualAddress[ dma_buffer->primaryDwords ] =
-		MGA_ADDRGEN( MGAREG_DMAPAD, MGAREG_DMAPAD, MGAREG_DMAPAD, 
-			     MGAREG_DWGSYNC );
-	dma_buffer->virtualAddress[ dma_buffer->primaryDwords + 1 ] = 0;
-	dma_buffer->virtualAddress[ dma_buffer->primaryDwords + 2 ] = 0;
-	dma_buffer->virtualAddress[ dma_buffer->primaryDwords + 3 ] = 0;
-	dma_buffer->virtualAddress[ dma_buffer->primaryDwords + 4 ] = 0;
-	
-	dma_buffer->primaryDwords += 5;
-	
-	/* if we overran the buffers, there is buggy code! */
-	if ( dma_buffer->primaryDwords > dma_buffer->maxPrimaryDwords ) {
-		FatalError( "Primary dma buffer overflowed by %i dwords!", 
-		dma_buffer->primaryDwords - dma_buffer->maxPrimaryDwords );
-	}
-	if ( dma_buffer->secondaryDwords > dma_buffer->maxSecondaryDwords ) {
-		FatalError( "Secondary dma buffer overflowed by %i dwords!",
-		dma_buffer->secondaryDwords - dma_buffer->maxSecondaryDwords );
-	}
-	
-	/* completely skip doing the dma if we are on another VT */
-	if ( xf86VTSema ) {
-		/* we are going to intentionally touch the registers, so don't
-		 * trip the signal handler
-		 */
-		if ( registersLocked ) {
-			UnlockRegisters();
-		}
-
-		/* wait for the last buffer to complete */
-		if ( !mgaWaitForDmaCompletion() ) {
-			mgaglx.hardwareWentIdle = 1;
-		}
-
-		MgaSetSyncBusy();
-
-		/* collect timing information if we are going syncronously */
-		if ( mgaglx.dmaDriver != 3 ) {
- 			start = usec();
- 		} else {
- 			start = end = 0;
- 		}
- 	
- 	
-	 	/* actually send the data to the card */
-	 	if ( mgaglx.dmaDriver < 2 ) {
-		 	mgaFlushPseudoDma();
-		 } else {
-	 		mgaFlushRealDma();
-			if ( mgaglx.dmaDriver == 2 || wait ) {
-				/* wait until the dma completes */
-				mgaWaitForDmaCompletion();
-			}
-	 	}
- 	
-	 	if ( mgaglx.dmaDriver != 3 ) {
-			end = usec();
-		}
-
-	} else {
-		start = end = 0;
-	}
- 
-
-	mgaMsg(9, "flushmode %i, buffer %i: prim dwords:%i  sec dwords:%i  usec:%i\n", 
-		mgaglx.dmaDriver,  mgaActiveDmaBuffer,
-		dma_buffer->primaryDwords,
-		dma_buffer->secondaryDwords, end - start );	
-
-	/* swap to using the other buffer */
-	mgaActiveDmaBuffer ^= 1;
-
-	mgaDmaResetBuffer();	
-}
-
-/*
- * mgaDmaFlush
- */
 void mgaDmaFlush( void ) {
-	mgaWarpFinishSerie();
-	mgaServerDmaFlush( 0 );
+	mgaFlushVertexDma();
 }
 
-/*
- * mgaDmaFinish
- */
 void mgaDmaFinish( void ) {
-	mgaWarpFinishSerie();
-	mgaServerDmaFlush( 1 );
+	mgaFlushVertexDma();
+	mgaDmaFinishIoctl();
 }
 
-
-
-/*
- * mgaDmaOverflow
- * This is called when MGADMAGETPTR is at the end of the buffer
- */
-void mgaDmaOverflow( int newDwords ) {
-	static int	recursive;
-	int	oldOverflow;
-	
-	mgaMsg( 9, "mgaDmaOverflow(%i)\n", newDwords );
-
-	/* we are so dead if this happens recursively */
-	if ( recursive ) {
-		FatalError( "recursive mgaDmaOverflow\n" );
-	}
-	recursive = 1;
-	
-	/* temporarily remove the overflow padding so the WARP
-	 * secondary dma can be started */
-	oldOverflow = dma_buffer->primaryOverflowPoint;
-	dma_buffer->primaryOverflowPoint = dma_buffer->maxPrimaryDwords;
-	 
-	/* finish any unsent warp triangles */
-	mgaWarpFinishSerie();
-
-	/* put the overflow marker back */
-	dma_buffer->primaryOverflowPoint = oldOverflow;
-	
-	/* flush all the current commands so we will have another
-           empty buffer.  If we are direct rendering, this will go to
-           the server */
-	mgaDoDmaFlush( 0 );
-
-	/* Overflow can happen anywhere, so normal update mechanisms
-	 * aren't sufficient.  We can't just call mgaDDUpdateHwState,
-	 * because we may have overflowed from inside that (especially
-	 * with texture uploads), and the recursion would be Bad.
-	 */
-	 if ( mgaCtx ) 
-		mgaUpdateRegs( ~0 );
-
-	mgaglx.c_overflows++;
-	
-	/* if something was asking for more dwords than an empty buffer
-	   holds, we are completely screwed */
-	if ( dma_buffer->primaryDwords + newDwords > 
-	     dma_buffer->primaryOverflowPoint ) {
- 		FatalError("mgaDmaOverflow > maxPrimaryDwords");
-	}
-	
-	recursive = 0;
-}
-
-void mgaDmaSecondaryOverflow( int newDwords ) {
-	/* if something was asking for more dwords than an empty buffer
-	   holds, we are completely screwed */
-	if ( newDwords > dma_buffer->maxSecondaryDwords ) {
- 		FatalError("mgaDmaSecondaryOverflow > maxPrimaryDwords");
-	}
-
-	mgaDmaOverflow( 0 );	/* no check on primary */
-}
-
-
-void dmaRegisterOverrun( void ) {
-	/* this is only when I am adding debugging code to the DMA macros */
-	FatalError( "dmaRegisterOverrun\n" );
-}
-
-
-/*
- * mgaWaitDrawingEngine
- * This will not return until the drawing engine has completed
- * drawing pixels and it is safe to read or write the framebuffer
- * for software rendering.
- */
 int mgaWaitDrawingEngine( void ) {
-	/* note this for the performance block display */
 	mgaglx.c_drawWaits++;
-
-	/* make sure all pending dma has completed */
 	mgaDmaFinish();
-
 	return 0;
 }
 
+void mgaDmaSecondaryOverflow( int newDwords ) {
+	if ( newDwords > dma_buffer->maxSecondaryDwords ) 
+ 		FatalError("mgaDmaSecondaryOverflow > maxPrimaryDwords");
+	
+	mgaFlushVertexDma();
+}
 
 
-/* secondary dma is for ILOAD and VERTEX transfers, and can be properly
-   simulated with pseudo dma if needed.  The data pointer should be from
-   a previous mgaAllocSecondaryBuffer() */
-void mgaSecondaryDma( transferType_t transferType, mgaUI32 *data, int dwords ) {
+void mgaFlushVertexDma( void ) 
+{
 	int		base;
 	int		offset;
-	DMALOCALS;
-
+	mgaUI32 *data = mgaglx.warp_serieStart;
+	mgaUI32 *dwords = (dma_buffer->virtualAddress + 
+			   dma_buffer->maxPrimaryDwords + 
+			   dma_buffer->secondaryDwords - data);
+	
 	if ( data < 
 	     dma_buffer->virtualAddress + dma_buffer->maxPrimaryDwords ) {
 		FatalError( "mgaSecondaryDma error: below start\n" );
@@ -388,56 +123,61 @@ void mgaSecondaryDma( transferType_t transferType, mgaUI32 *data, int dwords ) {
 	base = dma_buffer->physicalAddress + offset;
 	
 	/* DRI stuff: 
+	 *
+	 *     - Grab drawable lock
 	 *     - Check the cliprect list is uptodate.
+	 *         - if not, send a vendor private request to X for a new one.
+	 *     - Grab hardware lock
+	 *     - Check if hardware state has been changed under us
+	 *         - if so, push our state into sarea, and maybe upload 
+	 *           some textures
 	 *     - Loop over cliprects
-	 *           - set clip rect if necessary, 
+	 *           - push clip rects into sarea if necessary
 	 *           - fire secondary dma buffer
+	 *     - Release hardware lock
+	 *     - Release drawable lock
+	 *
+	 * This is screwy as the X server grabs the hardware lock whenever
+	 * it becomes active ...  A bug in the x server.
 	 */
 	BEGIN_CLIP_LOOP() 
 		{
-			/* this cannot be allowed to overflow, because
-			   the secondary buffer has already been
-			   allocated in this block */
-			MGADMAGETPTR_NO_OVERFLOW(5);
-			
-			DMAOUTREG( MGAREG_SECADDRESS, ( base | transferType ) );
-			DMAOUTREG( MGAREG_SECEND, 
-				   ( ( base + dwords*4 ) | mgaglx.use_agp ) );
-
-			/* don't pad the extra registers, because when
-			   secondary dma ends, it will always fetch a
-			   new quad */
-			DMAADVANCECHOP();
+			fire_vertex_ioctl( base, dwords );
 		}
 	END_CLIP_LOOP();
-	
-	/* now check for overflow */
-	if( dma_buffer->primaryDwords > dma_buffer->primaryOverflowPoint ) {
-		mgaDmaOverflow( 0 );
-	}
+
+	/* Do we get a new buffer now?  Or do we get to cram them in?
+	 *
+	 * Cramming them in would be nice, especially if you get lots of
+	 * half-assed state changes.
+	 */
+	mgaDmaResetBuffer();
 }
 
 
 
-/*
- * mgaAllocPrimaryAndSecondaryBuffer
- */
-mgaUI32 *mgaAllocPrimaryAndSecondaryBuffer( int primaryDwords, 
-					    int secondaryDwords ) {
-	/* if we won't be able to allocate enough of either kind, overflow now */
-	if ( dma_buffer->secondaryDwords + secondaryDwords > 
+
+mgaUI32 *mgaAllocSecondaryBuffer( int dwords ) {
+	mgaUI32	*buf;
+
+	/* make sure there is room */	
+	if ( dma_buffer->secondaryDwords + dwords > 
 	     dma_buffer->maxSecondaryDwords ) {
-		mgaDmaSecondaryOverflow( secondaryDwords );
-	}
-	if ( dma_buffer->primaryDwords + primaryDwords > 
-	     dma_buffer->primaryOverflowPoint ) {
-		mgaDmaOverflow( primaryDwords );
+		mgaDmaSecondaryOverflow( dwords );
 	}
 	
-	return mgaAllocSecondaryBuffer( secondaryDwords );
+	buf = dma_buffer->virtualAddress + dma_buffer->secondaryDwords;
+	dma_buffer->secondaryDwords += dwords;
+
+	if (0)
+	   fprintf(stderr, "AllocSecondary dwords %d virt %p phys %x\n",
+		   dwords, buf, 
+		   dma_buffer->physicalAddress + 
+		   dma_buffer->maxPrimaryDwords*4 + 
+		   dma_buffer->secondaryDwords*4);
+	
+	return buf;
 }
-
-
 
 
 

@@ -37,7 +37,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <X11/Xlibint.h>
 #include <stdio.h>
 
-#include "mga_init.h"
+#include "mga_xmesa.h"
 #include "context.h"
 #include "vbxform.h"
 #include "matrix.h"
@@ -113,6 +113,11 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *driScrnPriv)
       Xfree(driScrnPriv->private);
       return GL_FALSE;
    }
+
+   /* Other mgaglx stuff, too??
+    */
+   mgaglx.warp_serieStart = 0;
+   mgaglx.warp_index = -1;	
 
    return GL_TRUE;
 }

@@ -37,6 +37,21 @@
 
 #define MGA_TEX_MAXLEVELS 5
 
+
+#define MGA_TEX_BORDERCOL   0
+#define MGA_TEX_CTL         1
+#define MGA_TEX_CTL2        2
+#define MGA_TEX_FILTER      3
+#define MGA_TEX_HEIGHT      4
+#define MGA_TEX_WIDTH       5
+#define MGA_TEX_ORG         6
+#define MGA_TEX_ORG1        7
+#define MGA_TEX_ORG2        8
+#define MGA_TEX_ORG3        9
+#define MGA_TEX_ORG4        10
+#define MGA_TEX_SETUP_SIZE  11
+
+
 typedef struct mga_texture_object_s {
 	mgaUI32	magic;
 	struct mga_texture_object_s *next;	/* driver global chain of textures */
@@ -54,17 +69,8 @@ typedef struct mga_texture_object_s {
 	int 		UsePalette;
 	
 	/* hardware register values */
-	mgaUI32		texBorderCol;
-	mgaUI32		texCtl;
-	mgaUI32		texCtl2;
-	mgaUI32		texFilter;
-	mgaUI32		texHeight;
-	mgaUI32		texWidth;
-	mgaUI32		texOrg;
-	mgaUI32		texOrg1;
-	mgaUI32		texOrg2;
-	mgaUI32		texOrg3;
-	mgaUI32		texOrg4;
+        mgaUI32         texSetup[MGA_TEX_SETUP_SIZE];
+
 } mgaTextureObject_t;
 
 typedef mgaTextureObject_t *mgaTextureObjectPtr;

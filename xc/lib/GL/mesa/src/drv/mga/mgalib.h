@@ -79,26 +79,24 @@ typedef void (*mga_interp_func)( GLfloat t,
 				 
 
 /* mga_buffer_t.Setup */
-#define MGA_SETUP_0        0x27262023
-#define MGA_SETUP_PITCH    1
-#define MGA_SETUP_CXBNDRY  2
-#define MGA_SETUP_YTOP     3
-#define MGA_SETUP_YBOT     4
-#define MGA_SETUP_5        0x030701ae
-#define MGA_SETUP_DSTORG   6
-#define MGA_SETUP_MACCESS  7
-#define MGA_SETUP_PLNWT    8
-#define MGA_SETUP_ZORG     9
-#define MGA_SETUP_SIZE     10
+#define MGA_SETUP_PITCH    0
+#define MGA_SETUP_CXBNDRY  1
+#define MGA_SETUP_YTOP     2
+#define MGA_SETUP_YBOT     3
+#define MGA_SETUP_DSTORG   4
+#define MGA_SETUP_MACCESS  5
+#define MGA_SETUP_PLNWT    6
+#define MGA_SETUP_ZORG     7
+#define MGA_SETUP_DWGCTL    8
+#define MGA_SETUP_ALPHACTRL 9
+#define MGA_SETUP_FOGCOLOR  10
+#define MGA_SETUP_TDUAL0    11
+#define MGA_SETUP_TDUAL1    12
+#define MGA_SETUP_WFLAG     13
+#define MGA_SETUP_SIZE      14
 
-/* Some phony ones for the reg_dirty bitfield:
- */
-#define MGA_SETUP_DWGCTL    11
-#define MGA_SETUP_ALPHACTRL 12
-#define MGA_SETUP_FOGCOLOR  13
-#define MGA_SETUP_TDUAL0    14
-#define MGA_SETUP_TDUAL1    15
-#define MGA_SETUP_WFLAG     16
+
+
 
 /* if type == MGA_COLORBUFFER */
 #define MGA_PF_MASK  0xf0
@@ -117,16 +115,6 @@ struct mga_context_t {
    /* Hardware state - moved from mgabuf.h
     */
    mgaUI32 Setup[MGA_SETUP_SIZE];
-   int SetupSize;
-
-
-   mgaUI32 regDWGCTL;
-   mgaUI32 regALPHACTRL;
-   mgaUI32 regSTENCIL;
-   mgaUI32 regSTENCILCTL;   
-   mgaUI32 regFOGCOLOR;
-   mgaUI32 regWFLAG;
-   mgaUI32 regTDUAL[2];		/* G400 dual texturing */
 
    /* Variable sized vertices
     */
@@ -258,7 +246,6 @@ extern int MGA_DEBUG;
 
 #define MGA_DEBUG_ALWAYS_SYNC    0x1
 #define MGA_DEBUG_VERBOSE_MSG    0x2
-#define MGA_DEBUG_OUTREG         0x4
 
 
 static __inline__ mgaUI32 mgaPackColor(mgaUI32 format,

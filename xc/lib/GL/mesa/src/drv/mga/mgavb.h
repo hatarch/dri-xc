@@ -28,8 +28,46 @@
 #define MGAVB_INC
 
 #include "vb.h"
-#include "mgawarp.h"
 #include "mgacommon.h"
+
+
+/* common datatypes for the mga warp engines */
+
+/* 
+ *  color type for the vertex data
+ *  we probably want to use an internal datatype here?
+ */
+typedef struct mga_warp_color_t {
+  GLubyte	blue;
+  GLubyte       green;
+  GLubyte       red;
+  GLubyte       alpha;
+} mga_warp_color;
+
+
+/* 
+ *  vertex type used for the single-warp g200
+ */
+typedef struct mga_warp_vertex_t {
+  GLfloat		x,y,z;	        /* coordinates in screen space*/
+  GLfloat 		rhw;	        /* reciprocal homogeneous w */
+  mga_warp_color	color;		/* vertex color */
+  mga_warp_color	specular;	/* specular color, alpha is fog */
+  GLfloat		tu0,tv0;	/* texture coordinates */
+} mga_warp_vertex1;
+
+/*
+ *  vertex type used for the dual-warp g400
+ */
+typedef struct mga_warp_vertex2_t {
+  GLfloat		x,y,z;	        /* coordinates in screen space*/
+  GLfloat 		rhw;	        /* reciprocal homogeneous w */
+  mga_warp_color	color;		/* vertex color */
+  mga_warp_color	specular;	/* specular color, alpha is fog */
+  GLfloat		tu0,tv0;	/* texture coordinates */
+  GLfloat		tu1,tv1;	/* same for second stage */
+} mga_warp_vertex2;
+
 
 /* The fastpath code still expects a 16-float stride vertex.
  */
@@ -78,13 +116,6 @@ extern void mgaDDDoRasterSetup( struct vertex_buffer *VB );
 extern void mgaDDPartialRasterSetup( struct vertex_buffer *VB );
 extern void mgaDDCheckPartialRasterSetup( GLcontext *ctx, 
 					  struct gl_pipeline_stage *d );
-
-extern void mgaDDViewport( GLcontext *ctx, 
-			   GLint x, GLint y, 
-			   GLsizei width, GLsizei height );
-
-extern void mgaDDDepthRange( GLcontext *ctx, 
-			     GLclampd nearval, GLclampd farval );
 
 
 extern void mgaDDUnregisterVB( struct vertex_buffer *VB );

@@ -38,7 +38,6 @@ struct mga_fast_tab {
 #define LINTERP( T, A, B )   ( (A) + (T) * ( (B) - (A) ) )
 
 
-#if 1
 #define INTERP_RGBA(t, out, a, b) {			\
    int i;						\
    for (i = 0; i < 4; i++) {				\
@@ -48,21 +47,6 @@ struct mga_fast_tab {
       FLOAT_COLOR_TO_UBYTE_COLOR(out[i], fo);		\
    }							\
 }
-#else
-/* Need to check for possible over/underflow cases and verify if
- * there is a real speedup.
- */
-#define INTERP_RGBA(t, out, a, b) {				\
-   int n;							\
-   const GLuint ti = FloatToInt(t*256.0F);			\
-   const GLubyte *Ib = (const GLubyte *)&a[0];			\
-   const GLubyte *Jb = (const GLubyte *)&b[0];			\
-   GLubyte *Ob = (GLubyte *)&out[0];				\
-								\
-   for (n = 0 ; n < 4 ; n++)					\
-      Ob[n] = (GLubyte) (Ib[n] + ((ti * (Jb[n] - Ib[n]))/256));	\
-}
-#endif
 
 
 #define CLIP(SGN,V,PLANE)					\
@@ -356,126 +340,6 @@ static int elt_factor[GL_POLYGON+1] = {
    2,
 };  
 
-static void mga_alloc_vert_elt_buf( struct vertex_buffer *VB )
-{
-   mgaVertexBufferPtr mgaVB = MGA_DRIVER_DATA(VB);
-   GLcontext *ctx = VB->ctx;
-   GLuint vertsize = MGA_CONTEXT(ctx)->vertsize;
-
-   /* Allocate space for vertices and elements (these must be located
-    * in the same dma buffer).  This is only possible for triangle
-    * primitives (tris, fans, strips, quads and polys).
-    */
-
-   if (gl_reduce_prim[ctx->CVA.elt_mode] == GL_TRIANGLES)
-   {
-      int factor = elt_factor[ctx->CVA.elt_mode];
-      int sz = vertsize;
-
-      if (sz == 10) sz = 12;
-
-      mgaVB->vert_buf = mgaAllocSetupBuffer( mgaVB->last_vert * sz +
-					     VB->EltPtr->count * factor + 4,
-					     &mgaVB->vert_phys_start );
-   }
-      
-   
-   /* TODO: don't send clipped verts to the card...  
-    *
-    * TODO: can we avoid building the clip-space vertices?  Or at
-    *       least avoid writing the device-space coordinates over the
-    *       clip-space ones, thus allowing better reuse of the verts
-    *       in CVA mode?
-    */
-   if (mgaVB->vert_buf) {
-      int i;
-      mgaUI32 *buf = mgaVB->vert_buf, *buf4;
-      mgaVertexPtr vert = mgaVB->verts;
-#if defined(USE_MMX_ASM)
-		/* gprof showed impovement... */
-		mmx_t *buf2, *buf3 = (mmx_t *) buf;
-
-		/* runtime detection of MMX */
-		if (gl_x86_cpu_features & GL_CPU_MMX) { 
-        switch (vertsize) {
-          case 10:
-	 			for (i = 0 ; i < mgaVB->last_vert ; i++) {
-		 			buf2 = (mmx_t *)&vert[i];
-		 			movq_m2r(*(buf2), mm0);
-		 			movq_r2m(mm0, *(buf3));
-		 			movq_m2r(*(buf2+1), mm0);
-		 			movq_r2m(mm0, *(buf3+1));
-		 			movq_m2r(*(buf2+2), mm0);
-				 	movq_r2m(mm0, *(buf3+2));
-		 			movq_m2r(*(buf2+3), mm0);
-		 			movq_r2m(mm0, *(buf3+3));
-		 			movq_m2r(*(buf2+4), mm0);
-		 			movq_r2m(mm0, *(buf3+4));
-         		/* Vertices must be 16-byte (4-dword) aligned.  
-       			*/
-		 			buf3+=6;
-	 			}
-	 			break;
-      	 case 8:
-	 			for (i = 0 ; i < mgaVB->last_vert ; i++) {
-		 			buf2 = (mmx_t *)&vert[i];
-		 			movq_m2r(*(buf2), mm0);
-		 			movq_r2m(mm0, *(buf3));
-		 			movq_m2r(*(buf2+1), mm0);
-		 			movq_r2m(mm0, *(buf3+1));
-		 			movq_m2r(*(buf2+2), mm0);
-		 			movq_r2m(mm0, *(buf3+2));
-		 			movq_m2r(*(buf2+3), mm0);
-		 			movq_r2m(mm0, *(buf3+3));
-					buf3+=4;
-	 			}
-	 			break;
-      	 default:
-	 			FatalError("Bad vertex size");
-        }
-		  emms();
-		  buf = (mgaUI32 *) buf3;
-		}
-		else 
-#endif
-        switch (vertsize) {
-          case 10:
-         	/* Vertices must be 16-byte (4-dword) aligned.  
-       		*/
-	 			for (i = 0 ; i < mgaVB->last_vert ; i++, buf+=2) {
-		         buf4 = (mgaUI32 *)&vert[i];
-				   *buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-				 }
-				 break;
-			  case 8:
-			    for (i = 0 ; i < mgaVB->last_vert ; i++) {
-			      buf4 = (mgaUI32 *)&vert[i];
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-					*buf++ = *buf4++;
-				 }
-				 break;
-      	 default:
-	 			FatalError("Bad vertex size");
-		  }
-
-      mgaVB->elt_buf = buf;
-   }
-}
 
 static void mga_project_vertices( struct vertex_buffer *VB )
 {
@@ -495,12 +359,6 @@ static void mga_project_vertices( struct vertex_buffer *VB )
 		   mgaVB->verts[mgaVB->last_vert].f,
 		   m,
 		   16 * 4 );
-
-   mgaVB->vert_buf = 0;
-   mgaVB->elt_buf = 0;
-
-   if (!mgaglx.noSetupDma)
-      mga_alloc_vert_elt_buf( VB );
 }
 
 static void mga_project_clipped_vertices( struct vertex_buffer *VB )
@@ -522,12 +380,6 @@ static void mga_project_clipped_vertices( struct vertex_buffer *VB )
 			   m,
 			   16 * 4,
 			   VB->ClipMask + VB->CopyStart );
-
-   mgaVB->vert_buf = 0;
-   mgaVB->elt_buf = 0;
-
-   if (!mgaglx.noSetupDma)
-      mga_alloc_vert_elt_buf( VB );
 }
 
 
@@ -600,9 +452,7 @@ void mgaDDFastPath( struct vertex_buffer *VB )
    GLenum prim = ctx->CVA.elt_mode;
    mgaContextPtr mmesa = MGA_CONTEXT( ctx ); 
    struct mga_fast_tab *tab = &mgaFastTab[mmesa->setupindex & VALID_SETUP];
-
    GLuint do_cliptest = 1;
-
 
    gl_prepare_arrays_cva( VB );	                 /* still need this */
 
@@ -640,6 +490,7 @@ void mgaDDFastPath( struct vertex_buffer *VB )
       mga_project_vertices( VB );               /* clip->device space  */
       mgaDDRenderElementsDirect( VB );           /* render using orig list */
    }
+
    /* This indicates that there is no cached data to reuse.  
     */
    VB->pipeline->data_valid = 0;

@@ -11,7 +11,6 @@
 #include "mm.h"
 #include "mgalib.h"
 #include "mgadd.h"
-#include "mgadirect.h"
 #include "mgaglx.h"
 #include "mgaclear.h"
 #include "mgastate.h"

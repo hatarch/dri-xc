@@ -26,14 +26,9 @@
 
 
 
-#include "xsmesaP.h"
 #include "types.h"
 #include "vbrender.h"
-#include "glx_log.h"
-#include "glx_config.h"
 
-#include "vga.h"
-#include "vgaPCI.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,7 +38,6 @@
 #include "mgaglx.h"
 #include "mgaclear.h"
 #include "mgadd.h"
-#include "mgadirect.h"
 #include "mgadepth.h"
 #include "mgalog.h"
 #include "mgastate.h"
@@ -56,7 +50,6 @@
 #include "dd.h"
 #include "mgapixel.h"
 
-extern void xsmesa_setup_DD_pointers( GLcontext *ctx );
 
 
 /***************************************
@@ -86,7 +79,7 @@ static GLint mgaGetParameteri(const GLcontext *ctx, GLint param)
     return 1; 
   default:
     mgaError("mgaGetParameteri(): unknown parameter!\n");
-    return 0; /* Should I really return 0? */
+    return 0;
   }
 }
 
@@ -142,17 +135,8 @@ void mgaDDExtensionsInit( GLcontext *ctx )
  */
 void mga_setup_DD_pointers( GLcontext *ctx ) {
 
-/*     xsmesa_setup_DD_pointers(ctx); */
-
    mgaDDInitStatePointers(ctx);
   
-#if 0
-   ctx->Driver.DrawPixels = mgaDDDrawPixels; 
-   ctx->Driver.Bitmap = mgaDDBitmap;
-#endif
-  
-   ctx->Driver.Viewport = mgaDDViewport;
-   ctx->Driver.DepthRange = mgaDDDepthRange;
    ctx->Driver.GetString = mgaDDGetString;
    ctx->Driver.UpdateState = mgaDDUpdateState;
    ctx->Driver.RegisterVB = mgaDDRegisterVB;

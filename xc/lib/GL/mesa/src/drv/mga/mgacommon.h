@@ -28,8 +28,6 @@
 #ifndef MGACOMMON_INC
 #define MGACOMMON_INC
 
-#define MGA_MAXFIFO 64
-
 typedef unsigned int mgaUI32;
 typedef unsigned short mgaUI16;
 typedef unsigned char mgaUI8;
@@ -39,12 +37,8 @@ typedef char mgaI8;
 
 typedef mgaUI8 mgaColor[4];
 
-
 struct mga_context_t;
 typedef struct mga_context_t mgaContext;
 typedef struct mga_context_t *mgaContextPtr;
-
-extern int MGAydstorg;
-extern unsigned char* MGAMMIOBase;
 
 #endif

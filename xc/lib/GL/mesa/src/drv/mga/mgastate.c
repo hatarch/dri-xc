@@ -12,7 +12,6 @@
 #include "mgalib.h"
 #include "mgaglx.h"
 #include "mgadd.h"
-#include "mgadirect.h"
 #include "mgastate.h"
 #include "mgadepth.h"
 #include "mgatex.h"
@@ -56,8 +55,8 @@ static void mgaUpdateZMode(const GLcontext *ctx)
       zmode |= DC_zmode_nozcmp | DC_atype_i;
    }
 
-   mmesa->regDWGCTL &= DC_zmode_MASK & DC_atype_MASK;
-   mmesa->regDWGCTL |= zmode;
+   mmesa->Setup[MGA_SETUP_DWGCTL] &= DC_zmode_MASK & DC_atype_MASK;
+   mmesa->Setup[MGA_SETUP_DWGCTL] |= zmode;
 
    mmesa->reg_dirty |= (1<<MGA_SETUP_DWGCTL);
 }
@@ -127,8 +126,8 @@ static void mgaUpdateFogAttrib( GLcontext *ctx )
 				   (mgaUI8)(ctx->Fog.Color[1]*255.0F), 
 				   (mgaUI8)(ctx->Fog.Color[2]*255.0F));
 
-   if (color != mmesa->regFOGCOLOR) {
-      mmesa->regFOGCOLOR = color;
+   if (color != mmesa->Setup[MGA_SETUP_FOGCOLOR]) {
+      mmesa->Setup[MGA_SETUP_FOGCOLOR] = color;
       mmesa->reg_dirty |= (1<<MGA_SETUP_FOGCOLOR);
    }
 
@@ -276,8 +275,11 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
       a |= AC_src_one|AC_dst_zero;
    }
 
-   mmesa->regALPHACTRL = AC_amode_alpha_channel | 
-    AC_astipple_disable | AC_aten_disable | AC_atmode_noacmp | a;
+   mmesa->Setup[MGA_SETUP_ALPHACTRL] = (AC_amode_alpha_channel | 
+					AC_astipple_disable | 
+					AC_aten_disable | 
+					AC_atmode_noacmp | 
+					a);
  
    mmesa->reg_dirty |= 1<<MGA_SETUP_ALPHACTRL;
 }
@@ -362,7 +364,7 @@ void mgaUpdateCull( GLcontext *ctx )
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE); /* why??? */
    }
 
-   mmesa->regWFLAG = mode;
+   mmesa->Setup[MGA_SETUP_WFLAG] = mode;
    mmesa->reg_dirty |= (1<<MGA_SETUP_WFLAG);
 }
 
@@ -412,7 +414,7 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
    if (mmesa->Setup[MGA_SETUP_PLNWT] != mask) {
       mmesa->Setup[MGA_SETUP_PLNWT] = mask;      
       MGA_CONTEXT(ctx)->new_state |= MGA_NEW_MASK; 
-      mmesa->reg_dirty |= (1<<MGA_SETUP_PLNWT);
+      mmesa->Setup[MGA_SETUP__dirty] |= (1<<MGA_SETUP_PLNWT);
    }
 
    return 1;
@@ -455,50 +457,31 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 }
 
 
-/* Don't use the regs parm yet.
- * This is called directly on dma buffer overflow, which
- * can't tolerate recursive entry into texture uploading.
+/* =============================================================
  */
-void mgaUpdateRegs( GLcontext *ctx ) 
+
+/* Just need to note that it has changed - the kernel will do the
+ * upload the next time we fire a dma buffer.
+ */
+void mgaWarpUpdateState( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLuint regs = mmesa->reg_dirty;
-   DMALOCALS;
-      
-   MGADMAGETPTR( 28 ); 
+   int index = mmesa->setupindex;
+ 
+   index &= ~(MGA_WIN_BIT|MGA_TEX0_BIT|MGA_RGBA_BIT);
+   index |= (mgaglx.warp_residual_pipe & MGA_ALPHA_BIT);
+   mgaglx.warp_residual_pipe |= index;
 
-   DMAOUTREG( MGAREG_PITCH, mmesa->Setup[MGA_SETUP_PITCH] );
+   if (mgaglx.warp_no_pipe_swaps)
+      index = MGA_WARP_TGZA;
 
-   /* the G400 seems to have an issue with the second WARP not
-      stalling clipper register writes.  This bothers me, but the
-      only way I could get it to never clip the last triangle under
-      any circumstances is by inserting TWO dwgsync commands 
-   */
-   if(MGA_IS_G400() && (regs & (1<<MGA_SETUP_CXBNDRY))) {
-      DMAOUTREG( MGAREG_DWGSYNC, SYNC_DMA_BUSY );
-      DMAOUTREG( MGAREG_DWGSYNC, SYNC_DMA_BUSY );
+   if (index != mgaglx.warp_index)
+   {
+      mgaglx.warp_index = index;
+      mmesa->new_state |= MGA_NEW_WARP;
    }
-
-   DMAOUTREG( MGAREG_CXBNDRY, mmesa->Setup[MGA_SETUP_CXBNDRY] );
-   DMAOUTREG( MGAREG_YTOP, mmesa->Setup[MGA_SETUP_YTOP] );
-   DMAOUTREG( MGAREG_YBOT, mmesa->Setup[MGA_SETUP_YBOT] );
-   DMAOUTREG( MGAREG_DSTORG, mmesa->Setup[MGA_SETUP_DSTORG] );
-   DMAOUTREG( MGAREG_MACCESS, mmesa->Setup[MGA_SETUP_MACCESS] );
-   DMAOUTREG( MGAREG_PLNWT, mmesa->Setup[MGA_SETUP_PLNWT] );
-   DMAOUTREG( MGAREG_ZORG, mmesa->Setup[MGA_SETUP_ZORG] );
-   DMAOUTREG( MGAREG_DWGCTL, mmesa->regDWGCTL );
-   DMAOUTREG( MGAREG_ALPHACTRL, mmesa->regALPHACTRL );
-   DMAOUTREG( MGAREG_FOGCOL, mmesa->regFOGCOLOR );
-   DMAOUTREG( MGAREG_WFLAG, mmesa->regWFLAG );
-
-   if (MGA_IS_G400()) { 
-      DMAOUTREG( MGAREG_WFLAG1, mmesa->regWFLAG );
-      DMAOUTREG( MGAREG_TDUALSTAGE0, mmesa->regTDUAL[0] );
-      DMAOUTREG( MGAREG_TDUALSTAGE1, mmesa->regTDUAL[1] );      
-   }
-
-   DMAADVANCE();
 }
+
 
 
 /* =============================================================
@@ -529,7 +512,7 @@ void mgaDDUpdateHwState( GLcontext *ctx )
       mgaMsg( 15, "mgaDDUpdateHwState\n" );
       
       mmesa->new_state = 0;
-      mgaWarpFinishSerie();
+      mgaFlushVertexDma();
 
       if (MESA_VERBOSE&VERBOSE_DRIVER)
 	 mgaDDPrintState("UpdateHwState", new_state);
@@ -601,7 +584,7 @@ void mgaDDInitStatePointers(GLcontext *ctx)
 
 void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 {
-   mgaWarpFinishSerie();
+   mgaFlushVertexDma();
    mgaUpdateCull(ctx);
    mgaUpdateRegs(ctx);
    mgaglx.warp_serieStart = mgaAllocSecondaryBuffer(0);
