@@ -537,7 +537,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
 				   x, y, width, height );
       return;
    }
-   else if (texImage->Target == GL_TEXTURE_RECTANGLE_NV) {
+   else if (t->tObj->Target == GL_TEXTURE_RECTANGLE_NV) {
       assert(level == 0);
       assert(hwlevel == 0);
       fprintf( stderr, "%s: image data is rectangular\n",
