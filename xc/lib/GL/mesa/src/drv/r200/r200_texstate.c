@@ -198,7 +198,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 	      tObj->Image[firstLevel]->HeightLog2);
 
    
-   assert(numLevels < RADEON_MAX_TEXTURE_LEVELS);
+   assert(numLevels <= RADEON_MAX_TEXTURE_LEVELS);
 
    for ( i = 0 ; i < numLevels ; i++ ) {
       const struct gl_texture_image *texImage;
