@@ -122,9 +122,10 @@ typedef void    (*dmxMotionProcPtr)(DevicePtr,
                                     int numValuators,
                                     int *valuators,
                                     DMXMotionType type);
-typedef void    (*dmxEnqueueProcPtr)(DevicePtr, xEvent *, XEvent *);
-typedef int     (*dmxCheckSpecialProcPtr)(DevicePtr,
-                                          xEvent *, KeySym, unsigned short);
+typedef void    (*dmxEnqueueProcPtr)(DevicePtr, int type, int detail,
+                                     KeySym keySym);
+typedef int     (*dmxCheckSpecialProcPtr)(DevicePtr, int type, KeySym keySym,
+                                          unsigned short state);
 typedef void    (*dmxCollectEventsProcPtr)(DevicePtr,
                                            dmxMotionProcPtr,
                                            dmxEnqueueProcPtr,
@@ -163,7 +164,7 @@ typedef struct _DMXLocalInputInfo {
     dmxKBBellProcPtr         kBell;
 
     pointer                  private;
-    int                      core;
+    int                      isCore, sendsCore;
     KeybdCtrl                kctrl;
     PtrCtrl                  mctrl;
 
@@ -175,6 +176,8 @@ typedef struct _DMXLocalInputInfo {
     int                      head, tail;
     unsigned long            *history;
 } DMXLocalInputInfoRec;
+
+DMXLocalInputInfoPtr dmxLocalCorePointer, dmxLocalCoreKeyboard;
 
 extern void                 dmxLocalInitInput(DMXInputInfo *dmxInput);
 extern DMXLocalInputInfoPtr dmxInputCopyLocal(DMXInputInfo *dmxInput,

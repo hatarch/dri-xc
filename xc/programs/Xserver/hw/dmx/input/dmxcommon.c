@@ -233,7 +233,7 @@ void dmxCommonKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
 int dmxCommonKbdOn(DevicePtr pDev)
 {
     GETPRIVFROMPDEV;
-    if (!priv->backendScreen) dmxCommonSaveState(priv);
+    if (priv->backendScreen) dmxCommonSaveState(priv);
     priv->eventMask |= DMX_KEYBOARD_EVENT_MASK;
     XSelectInput(priv->display, priv->window, priv->eventMask);
     if (priv->backendScreen)

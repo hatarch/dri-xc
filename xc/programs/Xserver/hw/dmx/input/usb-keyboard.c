@@ -245,25 +245,23 @@ static KeySym map[NUM_KEYCODES * GLYPHS_PER_KEY] = {
     /* 0x7f */  XK_Menu,	NoSymbol,	NoSymbol,	NoSymbol,
 };
 
-static int kbdLinuxKeyDown(myPrivate *priv, xEvent *xE)
+static int kbdUSBKeyDown(myPrivate *priv, int keyCode)
 {
-    CARD8  key  = xE->u.u.detail;
-    CARD8  byte = key >> 5;
-    CARD32 bit  = 1 << (key & 0x1f);
+    CARD8  byte = keyCode >> 5;
+    CARD32 bit  = 1 << (keyCode & 0x1f);
 
     if (byte > NUM_STATE_ENTRIES) return 0;
     return priv->kbdState[byte] & bit;
 }
 
-static void kbdLinuxKeyState(myPrivate *priv, xEvent *xE)
+static void kbdUSBKeyState(myPrivate *priv, int type, int keyCode)
 {
-    CARD8  key  = xE->u.u.detail;
-    CARD8  byte = key >> 5;
-    CARD32 bit  = 1 << (key & 0x1f);
+    CARD8  byte = keyCode >> 5;
+    CARD32 bit  = 1 << (keyCode & 0x1f);
 
     if (byte > NUM_STATE_ENTRIES) return;
-    if (xE->u.u.type == KeyPress) priv->kbdState[byte] |= bit;
-    else                          priv->kbdState[byte] &= ~bit;
+    if (type == KeyPress) priv->kbdState[byte] |= bit;
+    else                  priv->kbdState[byte] &= ~bit;
 }
 
 pointer kbdUSBCreatePrivate(DeviceIntPtr pKeyboard)
@@ -364,16 +362,14 @@ static void kbdUSBConvert(DevicePtr pDev,
 {
     GETPRIV;
     KeySymsPtr     pKeySyms = &priv->pKeyboard->key->curKeySyms;
-    unsigned short state    = priv->pKeyboard->key->state;
-    KeySym         keySym   = NoSymbol;
+    int            type;
     int            keyCode;
-    xEvent         xE;
+    KeySym         keySym   = NoSymbol;
     int            switching;
 
     /* Set up xEvent information */
-    xE.u.keyButtonPointer.time = GetTimeInMillis();
-    xE.u.u.type   = value ? KeyPress : KeyRelease;
-    xE.u.u.detail = keyCode = (scanCode & 0xff) + MIN_KEYCODE;
+    type   = value ? KeyPress : KeyRelease;
+    keyCode = (scanCode & 0xff) + MIN_KEYCODE;
 
     /* Handle repeats */
 
@@ -395,7 +391,7 @@ static void kbdUSBConvert(DevicePtr pDev,
 #endif
         
         /* If key is already down, ignore or autorepeat */
-        if (xE.u.u.type == KeyPress && kbdLinuxKeyDown(priv, &xE)) {
+        if (type == KeyPress && kbdUSBKeyDown(priv, keyCode)) {
             KbdFeedbackClassRec *feed = priv->pKeyboard->kbdfeed;
 
             /* No auto-repeat? */
@@ -406,20 +402,20 @@ static void kbdUSBConvert(DevicePtr pDev,
                          & (1 << (keyCode & 7))))) return; /* Ignore */
             
             /* Do auto-repeat */
-            xE.u.u.type = KeyRelease;
-            enqueue(pDev, &xE, NULL);
-            xE.u.u.type = KeyPress;
+            enqueue(pDev, KeyRelease, keyCode, keySym);
+            type = KeyPress;
         }
         
         /* If key is already up, ignore */
-        if (xE.u.u.type == KeyRelease && !kbdLinuxKeyDown(priv, &xE)) return;
+        if (type == KeyRelease && !kbdUSBKeyDown(priv, keyCode)) return;
     }
 
     switching = 0;
-    if (checkspecial) switching = checkspecial(pDev, &xE, keySym, state);
+    if (checkspecial) switching = checkspecial(pDev, type, keySym,
+                                               priv->modState);
     if (!switching) {
-        if (enqueue) enqueue(pDev, &xE, NULL);
-        kbdLinuxKeyState(priv, &xE); /* Update our state bitmap */
+        if (enqueue) enqueue(pDev, type, keyCode, keySym);
+        kbdUSBKeyState(priv, type, keyCode); /* Update our state bitmap */
     }
 }
 
@@ -496,5 +492,5 @@ void kbdUSBGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
     info->focusClass       = 1;
     info->kbdFeedbackClass = 1;
     info->names.keycodes   = "powerpcps2";
-    info->names.symbols    = "us(pc104)";
+    info->names.symbols    = "us(pc104)+dvorak";
 }

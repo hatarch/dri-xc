@@ -131,18 +131,14 @@ static void ps2LinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue, xEvent *xE,
 {
     GETPRIV;
     
-#define PRESS(b)                                       \
-    do {                                               \
-        xE->u.u.type   = ButtonPress;                  \
-        xE->u.u.detail = priv->pMouse->button->map[b]; \
-        enqueue(pDev, xE, NULL);                       \
+#define PRESS(b)                                                          \
+    do {                                                                  \
+        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b], 0);      \
     } while (0)
 
-#define RELEASE(b)                                     \
-    do {                                               \
-        xE->u.u.type   = ButtonRelease;                \
-        xE->u.u.detail = priv->pMouse->button->map[b]; \
-        enqueue(pDev, xE, NULL);                       \
+#define RELEASE(b)                                                        \
+    do {                                                                  \
+        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b], 0);    \
     } while (0)
           
     if ((buttons & button1) && !(priv->buttons & button1)) PRESS(1);

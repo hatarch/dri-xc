@@ -277,10 +277,10 @@ void dmxBackendCollectEvents(DevicePtr pDev,
 
         case KeyPress:
         case KeyRelease:
-            enqueue(priv->kbd, NULL, &X);
+            enqueue(priv->kbd, X.type, X.xkey.keycode, 0);
             break;
 	default:
-            enqueue(priv->mou, NULL, &X);
+            enqueue(priv->mou, X.type, X.xbutton.button, 0);
 	    break;
 	}
     }

@@ -66,20 +66,24 @@ static int dmxApplyFunctions(DMXInputInfo *dmxInput, DMXFunctionType f)
     return rc;
 }
 
-static int dmxCheckFunctionKeys(DMXLocalInputInfoPtr dmxLocal, XEvent *X)
+static int dmxCheckFunctionKeys(DMXLocalInputInfoPtr dmxLocal,
+                                int type,
+                                int detail,
+                                KeySym keySym)
 {
     unsigned short state  = 0;
-    int            type   = X->xkey.type;
-    KeySym         keySym = XLookupKeysym(&X->xkey, 0);
 
-    if (dmxLocal->pDevice->key) state = dmxLocal->pDevice->key->state;
+    if (dmxLocal->sendsCore)
+        state = dmxLocalCoreKeyboard->pDevice->key->state;
+    else if (dmxLocal->pDevice->key)
+        state = dmxLocal->pDevice->key->state;
     
-#if DMX_EVENTS_DEBUG > 1
+#if DMX_EVENTS_DEBUG
     dmxLog(dmxDebug,
            "dmxCheckFunctionKeys: keySym=0x%04x %s"
-           " keycode = 0x%04x state=0x%04x (was 0x%04x)\n",
+           " keycode = 0x%04x state=0x%04x\n",
            keySym, type == KeyPress ? "press" : "release",
-           X->xkey.keycode, state, X->xkey.state);
+           detail, state);
 #endif
 
     if ((state & (ControlMask|Mod1Mask)) != (ControlMask|Mod1Mask)) return 0;
@@ -94,7 +98,7 @@ static int dmxCheckFunctionKeys(DMXLocalInputInfoPtr dmxLocal, XEvent *X)
             dmxApplyFunctions(dmxLocal->dmxInput, DMX_FUNCTION_FINE);
         return 1;
     case XK_q:
-        if (type == KeyPress && dmxLocal->core)
+        if (type == KeyPress && dmxLocal->sendsCore)
             if (dmxApplyFunctions(dmxLocal->dmxInput,
                                   DMX_FUNCTION_TERMINATE)) {
                 dmxLog(dmxInfo, "User request for termination\n");
@@ -154,34 +158,6 @@ static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e)
 }
 #endif
 
-static void dmxEnqueueRawEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *xE)
-{
-#if DMX_EVENTS_DEBUG > 1
-    int x, y;
-    
-    miPointerPosition(&x, &y);
-    dmxLog(dmxDebug, "dmxEnqueueRawEvent: Enqueuing 0x%0x @ %dx%d\n",
-           xE->u.u.detail, x, y);
-#endif
-#ifdef XTESTEXT1
-    if (dmxXTestEvent(xE)) return;
-#endif
-#ifdef XINPUT
-    if (!dmxLocal->core) {
-        dmxEnqueueExtEvent(dmxLocal, xE);
-        return;
-    }
-#endif
-    if (xE->u.u.type != MotionNotify) mieqEnqueue(xE);
-    else {
-        /* All MotionNotify events should be sent via dmxCoreMotion and
-         * dmxExtMotion -- no input driver should build motion events by
-         * hand. */
-        dmxLog(dmxError,
-               "dmxEnqueueRawEvent: MotionNotify events not allowed here\n");
-    }
-}
-
 static DMXScreenInfo *dmxFindFirstScreen(int x, int y)
 {
     int i;
@@ -209,7 +185,7 @@ static void dmxCoreMotion(int x, int y, int delta)
 
     if (dmxGlobalX == x && dmxGlobalY == y) return;
     
-#if DMX_EVENTS_DEBUG
+#if DMX_EVENTS_DEBUG > 1
             dmxLog(dmxDebug,
                    "dmxCoreMotion(%d,%d,%d) dmxGlobalX=%d dmxGlobalY=%d\n",
                    x, y, delta, dmxGlobalX, dmxGlobalY);
@@ -232,7 +208,7 @@ static void dmxCoreMotion(int x, int y, int delta)
             miPointerAbsoluteCursor(localX, localY, GetTimeInMillis());
         } else {
                                 /* Screen is new */
-#if DMX_EVENTS_DEBUG
+#if DMX_EVENTS_DEBUG > 1
             dmxLog(dmxDebug,
                    "   New screen: old=%d new=%d localX=%d localY=%d\n",
                    pScreen->myNum, dmxScreen->index, localX, localY);
@@ -246,7 +222,7 @@ static void dmxCoreMotion(int x, int y, int delta)
         if ((pScreen = miPointerCurrentScreen())) {
             dmxGlobalX = localX + dmxScreens[pScreen->myNum].originX;
             dmxGlobalY = localY + dmxScreens[pScreen->myNum].originY;
-#if DMX_EVENTS_DEBUG
+#if DMX_EVENTS_DEBUG > 1
             dmxLog(dmxDebug,
                    "   Moved to dmxGlobalX=%d dmxGlobalY=%d"
                    " on screen index=%d/%d localX=%d localY=%d\n",
@@ -262,11 +238,12 @@ static void dmxCoreMotion(int x, int y, int delta)
         int j;
 
         for (j = 0; j < dmxInput->numDevs; j += dmxInput->devs[j]->binding)
-            if (dmxInput->devs[j]->core && dmxInput->devs[j]->update_position)
+            if (dmxInput->devs[j]->sendsCore
+                && dmxInput->devs[j]->update_position)
                 dmxInput->devs[j]->update_position(dmxInput->devs[j]->private,
                                                    dmxGlobalX, dmxGlobalY);
     }
-#if DMX_EVENTS_DEBUG
+#if DMX_EVENTS_DEBUG > 1
     if ((pScreen = miPointerCurrentScreen())
         && pScreen->myNum != dmxScreen->index) 
         dmxLog(dmxDebug,
@@ -334,7 +311,7 @@ static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
                               | (i+6 >= numAxes ? 0 : MORE_EVENTS));
         xv->num_valuators  = numAxes;
         xv->first_valuator = 0;
-        xv->device_state   = 0; /* FIXME: pointer.buttons */
+        xv->device_state   = 0;
         xv->valuator0      = v[i+0];
         xv->valuator1      = v[i+1];
         xv->valuator2      = v[i+2];
@@ -366,75 +343,6 @@ static int dmxGetButtonMapping(DMXLocalInputInfoPtr dmxLocal, int button)
     return b->map[button];
 }
 
-static void dmxEnqueueXEvent(DMXLocalInputInfoPtr dmxLocal, XEvent *X)
-{
-    xEvent x;
-
-    memset(&x, 0, sizeof(x));
-    switch (X->type) {
-    case KeyPress:
-        if (dmxCheckFunctionKeys(dmxLocal, X)) return;
-        x.u.u.type                 = KeyPress;
-        x.u.u.detail               = X->xkey.keycode;
-        x.u.keyButtonPointer.time  = GetTimeInMillis();
-        dmxEnqueueRawEvent(dmxLocal, &x);
-        break;
-    case KeyRelease:
-        if (dmxCheckFunctionKeys(dmxLocal, X)) return;
-        x.u.u.type                = KeyRelease;
-        x.u.u.detail              = X->xkey.keycode;
-        x.u.keyButtonPointer.time = GetTimeInMillis();
-        dmxEnqueueRawEvent(dmxLocal, &x);
-        break;
-    case ButtonPress:
-        x.u.u.type                = ButtonPress;
-        x.u.u.detail              = dmxGetButtonMapping(dmxLocal,
-                                                        X->xbutton.button);
-        x.u.keyButtonPointer.time = GetTimeInMillis();
-        dmxEnqueueRawEvent(dmxLocal, &x);
-        break;
-    case ButtonRelease:
-        x.u.u.type                = ButtonRelease;
-        x.u.u.detail              = dmxGetButtonMapping(dmxLocal,
-                                                        X->xbutton.button);
-        x.u.keyButtonPointer.time = GetTimeInMillis();
-        dmxEnqueueRawEvent(dmxLocal, &x);
-        break;
-    case MotionNotify:
-        /* All MotionNotify events should be sent via dmxCoreMotion and
-         * dmxExtMotion -- no input driver should build motion events by
-         * hand. */
-        dmxLog(dmxError, "dmxEnqueueXEvent: MotionNotify not allowed here\n");
-        dmxEnqueueRawEvent(dmxLocal, &x);
-        break;
-
-                                /* Always ignore these events */
-    case EnterNotify:
-    case LeaveNotify:
-    case KeymapNotify:
-        break;
-
-    default:
-#if 1 || DMX_EVENTS_DEBUG       /* FIXME: remove 1 || */
-        if (X->type == Expose) {
-            dmxLogInput(dmxLocal->dmxInput,
-                        "Unhandled event (%d) on window %lu:"
-                        " %s [%dx%d w=%d h=%d c=%d]\n",
-                        X->type, X->xexpose.window, dmxEventName(X->type),
-                        X->xexpose.x, X->xexpose.y,
-                        X->xexpose.width, X->xexpose.height, X->xexpose.count);
-        } else if (X->type >= LASTEvent) {
-            dmxLogInput(dmxLocal->dmxInput,
-                        "Unhandled extension event (%d)\n", X->type);
-        } else {
-            dmxLogInput(dmxLocal->dmxInput, "Unhandled event (%d): %s\n",
-                        X->type, dmxEventName(X->type));
-        }
-#endif
-        break;
-    }
-}
-
 void dmxGetGlobalPosition(int *x, int *y)
 {
     *x = dmxGlobalX;
@@ -446,7 +354,7 @@ void dmxMotion(DevicePtr pDev, int numAxes, int *v, DMXMotionType type)
     GETDMXLOCALFROMPDEV;
     
 #ifdef XINPUT
-    if (!dmxLocal->core) {
+    if (!dmxLocal->sendsCore) {
         dmxExtMotion(dmxLocal, numAxes, v, type);
         return;
     }
@@ -459,28 +367,146 @@ void dmxMotion(DevicePtr pDev, int numAxes, int *v, DMXMotionType type)
     }
 }
 
-void dmxEnqueue(DevicePtr pDev, xEvent *x, XEvent *X)
+static KeySym dmxKeyCodeToKeySym(DMXLocalInputInfoPtr dmxLocal,
+                                 KeyCode keyCode)
+{
+    KeySymsPtr pKeySyms = &dmxLocal->pDevice->key->curKeySyms;
+    
+    if (keyCode > pKeySyms->minKeyCode && keyCode <= pKeySyms->maxKeyCode) {
+#if DMX_EVENTS_DEBUG
+        dmxLog(dmxDebug, "Translated keyCode=%d to keySym=0x%04x\n",
+               keyCode,
+               pKeySyms->map[(keyCode - pKeySyms->minKeyCode)
+                             * pKeySyms->mapWidth]);
+#endif
+               
+        return pKeySyms->map[(keyCode - pKeySyms->minKeyCode)
+                             * pKeySyms->mapWidth];
+    }
+    return NoSymbol;
+}
+
+static KeyCode dmxKeySymToKeyCode(DMXLocalInputInfoPtr dmxLocal, KeySym keySym)
+{
+    KeySymsPtr pKeySyms = &dmxLocal->pDevice->key->curKeySyms;
+    int        i;
+
+    for (i = pKeySyms->minKeyCode; i <= pKeySyms->maxKeyCode; i++) {
+        if (pKeySyms->map[(i - pKeySyms->minKeyCode)
+                          * pKeySyms->mapWidth] == keySym) {
+#if DMX_EVENTS_DEBUG
+            dmxLog(dmxDebug,
+                   "Translated keySym=0x%04x to keyCode=%d"
+                   " (reverses to core keySym=0x%04x)\n",
+                   keySym, i, dmxKeyCodeToKeySym(dmxLocalCoreKeyboard,i));
+#endif
+            return i;
+        }
+    }
+    return 0;
+}
+
+static int dmxFixup(DevicePtr pDev, int type, int detail, KeySym keySym)
 {
     GETDMXLOCALFROMPDEV;
-    if (x) dmxEnqueueRawEvent(dmxLocal, x);
-    else dmxEnqueueXEvent(dmxLocal, X);
+    int keyCode;
+    
+    if (!dmxLocal->pDevice->key) {
+        dmxLog(dmxWarning, "dmxFixup: not a keyboard device (%s)\n",
+               dmxLocal->pDevice->name);
+        return NoSymbol;
+    }
+    if (!keySym) keySym = dmxKeyCodeToKeySym(dmxLocal, detail);
+    if (keySym == NoSymbol) return detail;
+    keyCode = dmxKeySymToKeyCode(dmxLocalCoreKeyboard, keySym);
+
+    return keyCode ? keyCode : detail;
+}
+
+void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym)
+{
+    GETDMXLOCALFROMPDEV;
+    xEvent xE;
+
+#if DMX_EVENTS_DEBUG > 2
+    dmxLog(dmxDebug, "dmxEnqueue: Enqueuing type=%d detail=0x%0x\n",
+           type, detail);
+#endif
+
+    switch (type) {
+    case KeyPress:
+    case KeyRelease:
+    case ButtonPress:
+    case ButtonRelease:
+        break;
+    case MotionNotify:
+        /* All MotionNotify events should be sent via dmxCoreMotion and
+         * dmxExtMotion -- no input driver should build motion events by
+         * hand. */
+        dmxLog(dmxError, "dmxEnqueueXEvent: MotionNotify not allowed here\n");
+        break;
+                                /* Always ignore these events */
+    case EnterNotify:
+    case LeaveNotify:
+    case KeymapNotify:
+        return;
+        
+    default:
+#if 1 || DMX_EVENTS_DEBUG       /* FIXME: remove 1 || */
+        if (type >= LASTEvent) {
+            dmxLogInput(dmxLocal->dmxInput,
+                        "Unhandled extension event: %d\n", type);
+        } else {
+            dmxLogInput(dmxLocal->dmxInput, "Unhandled event: %d (%s)\n",
+                        type, dmxEventName(type));
+        }
+#endif
+        return;
+    }
+
+    memset(&xE, 0, sizeof(xE));
+    xE.u.u.type                = type;
+    xE.u.u.detail              = detail;
+    xE.u.keyButtonPointer.time = GetTimeInMillis();
+
+    if (type == ButtonPress || type == ButtonRelease)
+        xE.u.u.detail = dmxGetButtonMapping(dmxLocal, detail);
+
+#ifdef XTESTEXT1
+    if (dmxXTestEvent(&xE)) return;
+#endif
+
+#ifdef XINPUT
+    if (!dmxLocal->sendsCore) {
+        dmxEnqueueExtEvent(dmxLocal, &xE);
+        return;
+    }
+#endif
+
+    if (dmxLocal->sendsCore && (type == KeyPress || type == KeyRelease)) {
+        if (!keySym) keySym = dmxKeyCodeToKeySym(dmxLocal, detail);
+        if (dmxCheckFunctionKeys(dmxLocal, type, detail, keySym)) return;
+        if (dmxLocal != dmxLocalCoreKeyboard)
+            xE.u.u.detail = dmxFixup(pDev, type, detail, keySym);
+    }
+
+    mieqEnqueue(&xE);
 }
 
 int dmxCheckSpecialKeys(DevicePtr pDev,
-                        xEvent *xE,
+                        int type,
                         KeySym keySym,
                         unsigned short state)
 {
     GETDMXLOCALFROMPDEV;
     int          vt        = 0;
 
-    if (!dmxLocal->core) return 0; /* Only for core devices */
+    if (!dmxLocal->sendsCore) return 0; /* Only for core devices */
 
-#if DMX_EVENTS_DEBUG > 1
+#if DMX_EVENTS_DEBUG
     dmxLog(dmxDebug,
-           "dmxCheckSpecialKeys: scan=0x%02x %s keySym=0x%04x state=0x%04x\n",
-           xE->u.u.detail, xE->u.u.type == KeyPress ? "press" : "release",
-           keySym, state);
+           "dmxCheckSpecialKeys: %s keySym=0x%04x state=0x%04x\n",
+           type == KeyPress ? "press" : "release", keySym, state);
 #endif
     
     if ((state & (ControlMask|Mod1Mask)) != (ControlMask|Mod1Mask)) return 0;

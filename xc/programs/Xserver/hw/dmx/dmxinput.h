@@ -76,7 +76,8 @@ typedef enum {
 struct _DMXInputInfo {
     const char              *name; /* Name from command line or config file  */
     int                     index; /* Index into dmxScreens global           */
-    Bool                    core;  /* Initialize as core device              */
+    Bool                    core;  /* Initialize as device that sends
+                                    * core events */
 
     ProcessInputEventsProc  processInputEvents;
 

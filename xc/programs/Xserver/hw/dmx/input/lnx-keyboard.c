@@ -184,25 +184,23 @@ static myPrivate *PRIV = NULL;
 #undef SYSCALL
 #define SYSCALL(call) while(((call) == -1) && (errno == EINTR))
 
-static int kbdLinuxKeyDown(myPrivate *priv, xEvent *xE)
+static int kbdLinuxKeyDown(myPrivate *priv, int keyCode)
 {
-    CARD8  key  = xE->u.u.detail;
-    CARD8  byte = key >> 5;
-    CARD32 bit  = 1 << (key & 0x1f);
+    CARD8  byte = keyCode >> 5;
+    CARD32 bit  = 1 << (keyCode & 0x1f);
 
     if (byte > NUM_STATE_ENTRIES) return 0;
     return priv->kbdState[byte] & bit;
 }
 
-static void kbdLinuxKeyState(myPrivate *priv, xEvent *xE)
+static void kbdLinuxKeyState(myPrivate *priv, int type, int keyCode)
 {
-    CARD8  key  = xE->u.u.detail;
-    CARD8  byte = key >> 5;
-    CARD32 bit  = 1 << (key & 0x1f);
+    CARD8  byte = keyCode >> 5;
+    CARD32 bit  = 1 << (keyCode & 0x1f);
 
     if (byte > NUM_STATE_ENTRIES) return;
-    if (xE->u.u.type == KeyPress) priv->kbdState[byte] |= bit;
-    else                          priv->kbdState[byte] &= ~bit;
+    if (type == KeyPress) priv->kbdState[byte] |= bit;
+    else                  priv->kbdState[byte] &= ~bit;
 }
 
 static KeySym linux_to_x[256] = {
@@ -669,19 +667,16 @@ static void kbdLinuxConvert(DevicePtr pDev,
 {
     GETPRIV;
     KeySymsPtr     pKeySyms = &priv->pKeyboard->key->curKeySyms;
-    unsigned short state    = priv->pKeyboard->key->state;
+    int            type;
     KeySym         keySym   = NoSymbol;
     int            keyCode;
-    xEvent         xE;
     int            switching;
 
     /* Do special PC/AT prefix mapping -- may change scanCode! */
     if (kbdLinuxPrefixMapping(priv, &scanCode)) return;
 
-    /* Set up xEvent information */
-    xE.u.keyButtonPointer.time = GetTimeInMillis();
-    xE.u.u.type   = (scanCode & 0x80) ? KeyRelease : KeyPress;
-    xE.u.u.detail = keyCode = (scanCode & 0x7f) + MIN_KEYCODE;
+    type    = (scanCode & 0x80) ? KeyRelease : KeyPress;
+    keyCode = (scanCode & 0x7f) + MIN_KEYCODE;
 
     /* Handle repeats */
     
@@ -703,7 +698,7 @@ static void kbdLinuxConvert(DevicePtr pDev,
 #endif
         
         /* If key is already down, ignore or autorepeat */
-        if (xE.u.u.type == KeyPress && kbdLinuxKeyDown(priv, &xE)) {
+        if (type == KeyPress && kbdLinuxKeyDown(priv, keyCode)) {
             KbdFeedbackClassRec *feed = priv->pKeyboard->kbdfeed;
 
             /* No auto-repeat? */
@@ -714,20 +709,20 @@ static void kbdLinuxConvert(DevicePtr pDev,
                          & (1 << (keyCode & 7))))) return; /* Ignore */
             
             /* Do auto-repeat */
-            xE.u.u.type = KeyRelease;
-            enqueue(pDev, &xE, NULL);
-            xE.u.u.type = KeyPress;
+            enqueue(pDev, KeyRelease, keyCode, keySym);
+            type = KeyPress;
         }
         
         /* If key is already up, ignore */
-        if (xE.u.u.type == KeyRelease && !kbdLinuxKeyDown(priv, &xE)) return;
+        if (type == KeyRelease && !kbdLinuxKeyDown(priv, keyCode)) return;
     }
 
     switching = 0;
-    if (checkspecial) switching = checkspecial(pDev, &xE, keySym, state);
+    if (checkspecial) switching = checkspecial(pDev, type, keySym,
+                                               priv->modState);
     if (!switching) {
-        if (enqueue) enqueue(pDev, &xE, NULL);
-        kbdLinuxKeyState(priv, &xE); /* Update our state bitmap */
+        if (enqueue) enqueue(pDev, type, keyCode, keySym);
+        kbdLinuxKeyState(priv, type, keyCode); /* Update our state bitmap */
     }
 }
 

@@ -130,23 +130,18 @@ static int msLinuxReadBytes(int fd, unsigned char *buf, int len, int min)
     return tot;
 }
 
-static void msLinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue, xEvent *xE,
-                          int buttons)
+static void msLinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue, int buttons)
 {
     GETPRIV;
 
-#define PRESS(b)                                       \
-    do {                                               \
-        xE->u.u.type   = ButtonPress;                  \
-        xE->u.u.detail = priv->pMouse->button->map[b]; \
-        enqueue(pDev, xE, NULL);                       \
+#define PRESS(b)                                                          \
+    do {                                                                  \
+        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b], 0);      \
     } while (0)
 
-#define RELEASE(b)                                     \
-    do {                                               \
-        xE->u.u.type   = ButtonRelease;                \
-        xE->u.u.detail = priv->pMouse->button->map[b]; \
-        enqueue(pDev, xE, NULL);                       \
+#define RELEASE(b)                                                        \
+    do {                                                                  \
+        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b], 0);    \
     } while (0)
           
     if ((buttons & button1) && !(priv->buttons & button1)) PRESS(1);
@@ -177,7 +172,6 @@ void msLinuxRead(DevicePtr pDev,
     unsigned char   *b;
     int		    n;
     int		    dx, dy, v[2];
-    xEvent          xE;
 
     while ((n = msLinuxReadBytes(priv->fd, buf, sizeof(buf), 3)) > 0) {
 	b = buf;
@@ -188,9 +182,8 @@ void msLinuxRead(DevicePtr pDev,
             v[1] = -dy;
             
             motion(pDev, 2, v, 1);
-            msLinuxButton(pDev, enqueue, &xE,
-                          (((b[0] & 0x10) ? button3 : 0)
-                           | ((b[0] & 0x20) ? button1 : 0)));
+            msLinuxButton(pDev, enqueue, (((b[0] & 0x10) ? button3 : 0)
+                                          | ((b[0] & 0x20) ? button1 : 0)));
             n -= 3;
             b += 3;
 	}

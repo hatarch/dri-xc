@@ -71,24 +71,17 @@ void mouUSBRead(DevicePtr pDev,
                 CHECKPROC checkspecial)
 {
     GETPRIV;
-    xEvent             xE;
     struct input_event raw;
     int                v[2];
 
-#define PRESS(b)                                        \
-    do {                                                \
-        xE.u.keyButtonPointer.time = GetTimeInMillis(); \
-        xE.u.u.type   = ButtonPress;                    \
-        xE.u.u.detail = priv->pMouse->button->map[b];   \
-        enqueue(pDev, &xE, NULL);                       \
+#define PRESS(b)                                                          \
+    do {                                                                  \
+        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b], 0);      \
     } while (0)
 
-#define RELEASE(b)                                      \
-    do {                                                \
-        xE.u.keyButtonPointer.time = GetTimeInMillis(); \
-        xE.u.u.type   = ButtonRelease;                  \
-        xE.u.u.detail = priv->pMouse->button->map[b];   \
-        enqueue(pDev, &xE, NULL);                       \
+#define RELEASE(b)                                                        \
+    do {                                                                  \
+        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b], 0);    \
     } while (0)
 
     while (read(priv->fd, &raw, sizeof(raw)) > 0) {
@@ -103,10 +96,8 @@ void mouUSBRead(DevicePtr pDev,
                 if (raw.value) PRESS(raw.code & 0x0f);
                 else           RELEASE(raw.code & 0x0f);
             } else {
-                xE.u.keyButtonPointer.time = GetTimeInMillis();
-                xE.u.u.type   = raw.value ? KeyPress : KeyRelease;
-                xE.u.u.detail = (raw.code & 0xff) + 8;
-                enqueue(pDev, &xE, NULL);
+                enqueue(pDev, raw.value ? KeyPress : KeyRelease,
+                        (raw.code & 0xff) + 8, 0);
             }
             break;
         case EV_REL:
