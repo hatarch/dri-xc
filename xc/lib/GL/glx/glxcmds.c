@@ -2064,26 +2064,11 @@ GLint GLX_PREFIX(glXBeginFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
 {
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
-    GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw;
-   __GLXdisplayPrivate *priv;
+   __DRIdrawable * const pdraw = GetDRIDrawable(dpy, drawable);
 
-   if ( (gc != NULL) && __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
-      priv = __glXInitialize(gc->currentDpy);
-      if (priv->driDisplay.private) {
-	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	 if (psc && psc->driScreen.private) {
-	    /*
-	    ** getDrawable returning NULL implies that the drawable is
-	    ** not bound to a direct rendering context.
-	    */
-	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
-						  psc->driScreen.private);
-	    if (pdraw && pdraw->frameTracking) {
-	       status = pdraw->frameTracking( dpy, pdraw->private, GL_TRUE );
-	    }
-	 }
-      }
+   if ( (pdraw != NULL) && (pdraw->frameTracking != NULL) 
+	&& __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
+      status = pdraw->frameTracking( dpy, pdraw->private, GL_TRUE );
    }
 #else
    (void) dpy;
@@ -2097,26 +2082,11 @@ GLint GLX_PREFIX(glXEndFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
 {
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
-    GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw;
-   __GLXdisplayPrivate *priv;
+   __DRIdrawable * const pdraw = GetDRIDrawable(dpy, drawable);
 
-   if ( (gc != NULL) && __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
-      priv = __glXInitialize(gc->currentDpy);
-      if (priv->driDisplay.private) {
-	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	 if (psc && psc->driScreen.private) {
-	    /*
-	    ** getDrawable returning NULL implies that the drawable is
-	    ** not bound to a direct rendering context.
-	    */
-	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
-						  psc->driScreen.private);
-	    if (pdraw && pdraw->frameTracking) {
-	       status = pdraw->frameTracking( dpy, pdraw->private, GL_FALSE );
-	    }
-	 }
-      }
+   if ( (pdraw != NULL) && (pdraw->frameTracking != NULL) 
+	&& __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
+      status = pdraw->frameTracking( dpy, pdraw->private, GL_FALSE );
    }
 #else
    (void) dpy;
@@ -2189,7 +2159,7 @@ int GLX_PREFIX(glXGetVideoSyncSGI)(unsigned int *count)
     */
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
-   
+
 
    if ( (gc != NULL) && gc->isDirect
 	&& __glXExtensionBitIsEnabled( SGI_video_sync_bit ) ) {
