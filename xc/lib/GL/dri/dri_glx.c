@@ -44,15 +44,24 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <stdio.h>
 #include <dlfcn.h>
 #include "dri_glx.h"
-
+#include <sys/types.h>
 
 
 typedef void *(*CreateScreenFunc)(Display *dpy, int scrn, __DRIscreen *psc,
                                   int numConfigs, __GLXvisualConfig *config);
 
 
-#define DEFAULT_LIB_DIR "/usr/X11R6/lib/modules/dri"
 
+#ifdef BUILT_IN_DRI_DRIVER
+
+extern void *driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                             int numConfigs, __GLXvisualConfig *config);
+
+
+#else /* BUILT_IN_DRI_DRIVER */
+
+
+#define DEFAULT_LIB_DIR "/usr/X11R6/lib/modules/dri"
 
 
 static void ErrorMessage(const char *msg)
@@ -130,11 +139,14 @@ static void Find_CreateScreenFuncs(Display *dpy,
             char realDriverName[100];
             void *handle;
             CreateScreenFunc createScreenFunc;
-            char *libDir;
+            char *libDir = NULL;
 
-            libDir = getenv("DRI_MODULES_DIR");
+            if (geteuid() == getuid()) {
+               /* don't allow setuid apps to use DRI_MODULES_DIR */
+               libDir = getenv("DRI_MODULES_DIR");
+            }
             if (!libDir)
-                libDir = DEFAULT_LIB_DIR;
+               libDir = DEFAULT_LIB_DIR;
 
             sprintf(realDriverName, "%s/%s_dri.so", libDir, driverName);
             /*printf("OPEN %s\n", realDriverName);*/
@@ -161,6 +173,8 @@ static void Find_CreateScreenFuncs(Display *dpy,
         }
     }
 }
+
+#endif /* BUILT_IN_DRI_DRIVER */
 
 
 static void driDestroyDisplay(Display *dpy, void *private)
@@ -218,7 +232,18 @@ void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp)
        return NULL;
     }
 
+#ifdef BUILT_IN_DRI_DRIVER
+    /* we'll statically bind to the driCreateScreen function */
+    {
+       int i;
+       for (i = 0; i < numScreens; i++) {
+          pdisp->createScreen[i] = driCreateScreen;
+          pdpyp->libraryHandles[i] = NULL;
+       }
+    }
+#else
     Find_CreateScreenFuncs(dpy, pdisp->createScreen, pdpyp->libraryHandles);
+#endif
 
     return (void *)pdpyp;
 }
