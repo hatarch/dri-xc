@@ -33,12 +33,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * $PI$
  */
 
-#include <math.h>
-#include <stdio.h>
-#include <sys/mman.h>
-#include <sys/time.h>
-#include <signal.h>
-
+#include "xf86_ansic.h"
 #include "xf86.h"
 
 #include "i810.h"

@@ -3,6 +3,7 @@ XCOMM
 XCOMM This is the Imakefile for the i810 driver.  
 XCOMM 
 
+#if defined(LinuxArchitecture)
 #define IHaveModules
 #include <Server.tmpl>
 
@@ -71,3 +72,4 @@ InstallDriverSDKNonExecFile(i810_reg.h,$(DRIVERSDKDIR)/drivers/i810)
 
 InstallDriverSDKObjectModule(i810,$(DRIVERSDKMODULEDIR),drivers)
 
+#endif
