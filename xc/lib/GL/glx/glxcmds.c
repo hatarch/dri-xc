@@ -641,6 +641,114 @@ void GLX_PREFIX(glXSwapBuffers)(Display *dpy, GLXDrawable drawable)
     XFlush(dpy);
 }
 
+
+static int GetConfigData(const __GLXvisualConfig *pConfig, int attribute,
+			 int *value_return)
+{
+    switch (attribute) {
+      case GLX_USE_GL:
+	*value_return = GL_TRUE;
+	return Success;
+      case GLX_BUFFER_SIZE:
+	*value_return =  pConfig->bufferSize;
+	return Success;
+      case GLX_RGBA:
+	*value_return = pConfig->rgba;
+	return Success;
+      case GLX_RED_SIZE:
+	*value_return =  pConfig->redSize;
+	return Success;
+      case GLX_GREEN_SIZE:
+	*value_return =  pConfig->greenSize;
+	return Success;
+      case GLX_BLUE_SIZE:
+	*value_return =  pConfig->blueSize;
+	return Success;
+      case GLX_ALPHA_SIZE:
+	*value_return =  pConfig->alphaSize;
+	return Success;
+      case GLX_DOUBLEBUFFER:
+	*value_return =  pConfig->doubleBuffer;
+	return Success;
+      case GLX_STEREO:
+	*value_return =  pConfig->stereo;
+	return Success;
+      case GLX_AUX_BUFFERS:
+	*value_return =  pConfig->auxBuffers;
+	return Success;
+      case GLX_DEPTH_SIZE:
+	*value_return =  pConfig->depthSize;
+	return Success;
+      case GLX_STENCIL_SIZE:
+	*value_return =  pConfig->stencilSize;
+	return Success;
+      case GLX_ACCUM_RED_SIZE:
+	*value_return =  pConfig->accumRedSize;
+	return Success;
+      case GLX_ACCUM_GREEN_SIZE:
+	*value_return =  pConfig->accumGreenSize;
+	return Success;
+      case GLX_ACCUM_BLUE_SIZE:
+	*value_return =  pConfig->accumBlueSize;
+	return Success;
+      case GLX_ACCUM_ALPHA_SIZE:
+	*value_return =  pConfig->accumAlphaSize;
+	return Success;
+      case GLX_LEVEL:
+	*value_return =  pConfig->level;
+	return Success;
+      case GLX_TRANSPARENT_TYPE_EXT:
+	*value_return = pConfig->transparentPixel;
+	return Success;
+      case GLX_TRANSPARENT_RED_VALUE_EXT:
+	*value_return = pConfig->transparentRed;
+	return Success;
+      case GLX_TRANSPARENT_GREEN_VALUE_EXT:
+	*value_return = pConfig->transparentGreen;
+	return Success;
+      case GLX_TRANSPARENT_BLUE_VALUE_EXT:
+	*value_return = pConfig->transparentBlue;
+	return Success;
+      case GLX_TRANSPARENT_ALPHA_VALUE_EXT:
+	*value_return = pConfig->transparentAlpha;
+	return Success;
+      case GLX_TRANSPARENT_INDEX_VALUE_EXT:
+	*value_return = pConfig->transparentIndex;
+	return Success;
+      case GLX_X_VISUAL_TYPE_EXT:
+	switch(pConfig->class) {
+	  case TrueColor:
+	    *value_return = GLX_TRUE_COLOR_EXT;   break;
+	  case DirectColor:
+	    *value_return = GLX_DIRECT_COLOR_EXT; break;
+	  case PseudoColor:
+	    *value_return = GLX_PSEUDO_COLOR_EXT; break;
+	  case StaticColor:
+	    *value_return = GLX_STATIC_COLOR_EXT; break;
+	  case GrayScale:
+	    *value_return = GLX_GRAY_SCALE_EXT;   break;
+	  case StaticGray:
+	    *value_return = GLX_STATIC_GRAY_EXT;  break;
+	}
+	return Success;
+      case GLX_VISUAL_CAVEAT_EXT:
+	*value_return = pConfig->visualRating;
+	return Success;
+      case GLX_VISUAL_ID:
+	*value_return = pConfig->vid;
+	return Success;
+
+      /* Applications are NOT allowed to query GLX_VISUAL_SELECT_GROUP_SGIX.
+       * It is ONLY for communication between the GLX client and the GLX
+       * server.
+       */
+      case GLX_VISUAL_SELECT_GROUP_SGIX:
+      default:
+	return GLX_BAD_ATTRIBUTE;
+    }
+}
+
+
 /*
 ** Return configuration information for the given display, screen and
 ** visual combination.
@@ -680,98 +788,7 @@ int GLX_PREFIX(glXGetConfig)(Display *dpy, XVisualInfo *vis, int attribute,
     /* Lookup attribute after first finding a match on the visual */
     for (i = psc->numConfigs; --i >= 0; pConfig++) {
 	if (pConfig->vid == vis->visualid) {
-	    switch (attribute) {
-	      case GLX_USE_GL:
-		*value_return = GL_TRUE;
-		return Success;
-	      case GLX_BUFFER_SIZE:
-		*value_return =  pConfig->bufferSize;
-		return Success;
-	      case GLX_RGBA:
-		*value_return = pConfig->rgba;
-		return Success;
-	      case GLX_RED_SIZE:
-		*value_return =  pConfig->redSize;
-		return Success;
-	      case GLX_GREEN_SIZE:
-		*value_return =  pConfig->greenSize;
-		return Success;
-	      case GLX_BLUE_SIZE:
-		*value_return =  pConfig->blueSize;
-		return Success;
-	      case GLX_ALPHA_SIZE:
-		*value_return =  pConfig->alphaSize;
-		return Success;
-	      case GLX_DOUBLEBUFFER:
-		*value_return =  pConfig->doubleBuffer;
-		return Success;
-	      case GLX_STEREO:
-		*value_return =  pConfig->stereo;
-		return Success;
-	      case GLX_AUX_BUFFERS:
-		*value_return =  pConfig->auxBuffers;
-		return Success;
-	      case GLX_DEPTH_SIZE:
-		*value_return =  pConfig->depthSize;
-		return Success;
-	      case GLX_STENCIL_SIZE:
-		*value_return =  pConfig->stencilSize;
-		return Success;
-	      case GLX_ACCUM_RED_SIZE:
-		*value_return =  pConfig->accumRedSize;
-		return Success;
-	      case GLX_ACCUM_GREEN_SIZE:
-		*value_return =  pConfig->accumGreenSize;
-		return Success;
-	      case GLX_ACCUM_BLUE_SIZE:
-		*value_return =  pConfig->accumBlueSize;
-		return Success;
-	      case GLX_ACCUM_ALPHA_SIZE:
-		*value_return =  pConfig->accumAlphaSize;
-		return Success;
-	      case GLX_LEVEL:
-		*value_return =  pConfig->level;
-		return Success;
-	      case GLX_TRANSPARENT_TYPE_EXT:
-		*value_return = pConfig->transparentPixel;
-		return Success;
-	      case GLX_TRANSPARENT_RED_VALUE_EXT:
-		*value_return = pConfig->transparentRed;
-		return Success;
-	      case GLX_TRANSPARENT_GREEN_VALUE_EXT:
-		*value_return = pConfig->transparentGreen;
-		return Success;
-	      case GLX_TRANSPARENT_BLUE_VALUE_EXT:
-		*value_return = pConfig->transparentBlue;
-		return Success;
-	      case GLX_TRANSPARENT_ALPHA_VALUE_EXT:
-		*value_return = pConfig->transparentAlpha;
-		return Success;
-	      case GLX_TRANSPARENT_INDEX_VALUE_EXT:
-		*value_return = pConfig->transparentIndex;
-		return Success;
-	      case GLX_X_VISUAL_TYPE_EXT:
-		switch(pConfig->class) {
-		    case TrueColor:    
-		      *value_return = GLX_TRUE_COLOR_EXT;   break;
-		    case DirectColor:  
-		      *value_return = GLX_DIRECT_COLOR_EXT; break;
-		    case PseudoColor:  
-		      *value_return = GLX_PSEUDO_COLOR_EXT; break;
-		    case StaticColor:  
-		      *value_return = GLX_STATIC_COLOR_EXT; break;
-		    case GrayScale:    
-		      *value_return = GLX_GRAY_SCALE_EXT;   break;
-		    case StaticGray:   
-		      *value_return = GLX_STATIC_GRAY_EXT;  break;
-		}
-		return Success;
-	      case GLX_VISUAL_CAVEAT_EXT:
-		*value_return = pConfig->visualRating;
-		return Success;
-	      default:
-		return GLX_BAD_ATTRIBUTE;
-	    }
+	    return GetConfigData( pConfig, attribute, value_return );
 	}
     }
 
@@ -788,79 +805,135 @@ int GLX_PREFIX(glXGetConfig)(Display *dpy, XVisualInfo *vis, int attribute,
 
 /************************************************************************/
 
-/*
-** Penalize for more auxiliary buffers than requested
-*/
-static int AuxScore(int minAux, int aux)
+#define MATCH_DONT_CARE( param ) \
+	do { \
+	    if ( (a-> param != GLX_DONT_CARE) \
+		 && (a-> param != b-> param) ) { \
+		return False; \
+	    } \
+	} while ( 0 )
+
+#define MATCH_MINIMUM( param ) \
+	do { \
+	    if ( a-> param > b-> param) { \
+		return False; \
+	    } \
+	} while ( 0 )
+
+#define MATCH_EXACT( param ) \
+	do { \
+	    if ( a-> param != b-> param) { \
+		return False; \
+	    } \
+	} while ( 0 )
+
+/**
+ * Determine if two GLXFBConfigs are compatible.
+ *
+ * \param a  Application specified config to test.
+ * \param b  Server specified config to test against \c a.
+ */
+static Bool
+fbconfigs_compatible( const __GLXvisualConfig * const a,
+		      const __GLXvisualConfig * const b )
 {
-    return minAux - aux;
-}
+    MATCH_DONT_CARE( doubleBuffer );
+    MATCH_DONT_CARE( class );
+    MATCH_DONT_CARE( visualRating );
 
-/*
-** If color is desired, give increasing score for amount available.
-** Scale this score by a multiplier to make color differences more
-** important than other differences.  Otherwise give decreasing score for
-** amount available.
-*/
-static int ColorScore(int minColor, int color)
-{
-    if (minColor)
-	return 4 * (color - minColor);
-    else
-	return -color;
-}
+    MATCH_MINIMUM( bufferSize );
+    MATCH_MINIMUM( auxBuffers );
+    MATCH_MINIMUM( redSize );
+    MATCH_MINIMUM( greenSize );
+    MATCH_MINIMUM( blueSize );
+    MATCH_MINIMUM( alphaSize );
+    MATCH_MINIMUM( accumRedSize );
+    MATCH_MINIMUM( accumGreenSize );
+    MATCH_MINIMUM( accumBlueSize );
+    MATCH_MINIMUM( accumAlphaSize );
 
-/*
-** If accum buffer is desired, give increasing score for amount
-** available.  Otherwise give decreasing score for amount available.
-*/
-static int AccumScore(int minAccum, int accum)
-{
-    if (minAccum)
-	return accum - minAccum;
-    else
-	return -accum;
-}
+    MATCH_EXACT( stereo );
+    MATCH_EXACT( level );
 
-/*
-** Penalize for indexes larger than requested
-*/
-static int IndexScore(int minIndex, int ix)
-{
-    return minIndex - ix;
-}
+    if ( a->transparentPixel != GLX_DONT_CARE ) {
+	MATCH_EXACT( transparentPixel );
 
-/*
-** If depth buffer is desired, give increasing score for amount
-** available.  Scale this score by a multiplier to make depth differences
-** more important than other non-color differences.  Otherwise give
-** decreasing score for amount available.
-*/
-static int DepthScore(int minDepth, int depth)
-{
-    if (minDepth)
-	return 2 * (depth - minDepth);
-    else
-	return -depth;
-}
+	switch ( a->transparentPixel ) {
+	  case GLX_TRANSPARENT_RGB:
+	    MATCH_DONT_CARE( transparentRed );
+	    MATCH_DONT_CARE( transparentGreen );
+	    MATCH_DONT_CARE( transparentBlue );
+	    MATCH_DONT_CARE( transparentAlpha );
+	    break;
 
-/*
-** Penalize for stencil buffer larger than requested
-*/
-static int StencilScore(int minStencil, int stencil)
-{
-    return minStencil - stencil;
-}
-
-/* "Logical" xor - like && or ||; would be ^^ */
-#define __GLX_XOR(a,b) (((a) && !(b)) || (!(a) && (b)))
-
-/* Fetch a configuration value */
-#define __GLX_GCONF(attrib)				    \
-    if (GLX_PREFIX(glXGetConfig)(dpy, thisVis, attrib, &val)) { 	    \
-	XFree((char *)visualList);			    \
-	return NULL;					    \
+	  case GLX_TRANSPARENT_INDEX:
+	    MATCH_DONT_CARE( transparentIndex );
+	    break;
+	    
+	  case GLX_NONE:
+	  case GL_FALSE:
+	    break;
+	}
     }
+
+    return True;
+}
+
+
+#define PREFER_LARGER(comp) \
+    do { \
+	if ( ((*a)-> comp) != ((*b)-> comp) ) { \
+	    return ((*b)-> comp) - ((*a)-> comp) ; \
+	} \
+    } while( 0 )
+
+#define PREFER_SMALLER(comp) \
+    do { \
+	if ( ((*a)-> comp) != ((*b)-> comp) ) { \
+	    return ((*a)-> comp) - ((*b)-> comp) ; \
+	} \
+    } while( 0 )
+
+/**
+ * Compare two GLXFBConfigs.  This function is intended to be used as the
+ * compare function passed in to qsort.
+ * 
+ * \returns If \c a is a "better" config, according to the specification of
+ *          SGIX_fbconfig, a number less than zero is returned.  If \c b is
+ *          better, then a number greater than zero is return.  If both are
+ *          equal, zero is returned.
+ * \sa qsort, glXChooseVisual, glXChooseFBConfig, glXChooseFBConfigSGIX
+ */
+static int
+fbconfig_compare( const __GLXvisualConfig * const * const a,
+		  const __GLXvisualConfig * const * const b )
+{
+    /* The order of these comparisons must NOT change.  It is defined by
+     * SGIX_fbconfig, SGIX_pbuffer, and ARB_multisample.
+     */
+
+    PREFER_SMALLER( bufferSize );
+
+    if ( ((*a)->doubleBuffer != (*b)->doubleBuffer) ) {
+	/* Prefer single-buffer.
+	 */
+	return ( !(*a)->doubleBuffer ) ? -1 : 1;
+    }
+
+    PREFER_SMALLER( auxBuffers );
+
+    PREFER_LARGER( redSize );
+    PREFER_LARGER( greenSize );
+    PREFER_LARGER( blueSize );
+    PREFER_LARGER( alphaSize );
+    PREFER_LARGER( stencilSize );
+    PREFER_LARGER( accumRedSize );
+    PREFER_LARGER( accumGreenSize );
+    PREFER_LARGER( accumBlueSize );
+    PREFER_LARGER( accumAlphaSize );
+
+    return 0;
+}
 
 
 /*
@@ -871,54 +944,56 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
 {
     XVisualInfo visualTemplate;
     XVisualInfo *visualList;
-    XVisualInfo *thisVis;
-    int count, i, maxscore = 0, maxi, score, val, thisVisRating, maxRating = 0;
+    __GLXdisplayPrivate *priv = __glXInitialize(dpy);
+    __GLXvisualConfig *config_list;
+    __GLXvisualConfig  test_config;
+    const __GLXvisualConfig *best_config = NULL;
+    int count, i;
 
     /*
     ** Declare and initialize template variables
     */
-    int bufferSize = 0;
-    int level = 0;
-    int rgba = 0;
-    int doublebuffer = 0;
-    int stereo = 0;
-    int auxBuffers = 0;
-    int redSize = 0;
-    int greenSize = 0;
-    int blueSize = 0;
-    int alphaSize = 0;
-    int depthSize = 0;
-    int stencilSize = 0;
-    int accumRedSize = 0;
-    int accumGreenSize = 0;
-    int accumBlueSize = 0;
-    int accumAlphaSize = 0;
+    test_config.bufferSize = 0;
+    test_config.level = 0;
+    test_config.rgba = GL_TRUE;
+    test_config.doubleBuffer = GLX_DONT_CARE;
+    test_config.stereo = GL_FALSE;
+    test_config.auxBuffers = 0;
+    test_config.redSize = 0;
+    test_config.greenSize = 0;
+    test_config.blueSize = 0;
+    test_config.alphaSize = 0;
+    test_config.depthSize = 0;
+    test_config.stencilSize = 0;
+    test_config.accumRedSize = 0;
+    test_config.accumGreenSize = 0;
+    test_config.accumBlueSize = 0;
+    test_config.accumAlphaSize = 0;
     /* for visual_info extension */
-    int visualType = 0;		
-    int visualTypeValue = 0;
-    int transparentPixel = 0;
-    int transparentPixelValue = GLX_NONE_EXT; 
-    int transparentIndex = 0;
-    int transparentIndexValue = 0; 
-    int transparentRed = 0;	
-    int transparentRedValue = 0;
-    int transparentGreen = 0;
-    int transparentGreenValue = 0; 
-    int transparentBlue = 0;
-    int transparentBlueValue = 0; 
-    int transparentAlpha = 0;	
-    int transparentAlphaValue = 0; 
+    test_config.class = GLX_DONT_CARE;
+    test_config.transparentPixel = GLX_DONT_CARE; 
+    test_config.transparentIndex = GLX_DONT_CARE;
+    test_config.transparentRed = GLX_DONT_CARE;	
+    test_config.transparentGreen = GLX_DONT_CARE;
+    test_config.transparentBlue = GLX_DONT_CARE;
+    test_config.transparentAlpha = GLX_DONT_CARE;	
     /* for visual_rating extension */
-    int visualRating = 0; 
-    int visualRatingValue = GLX_NONE_EXT; 
+    test_config.visualRating = GLX_NONE;
+
+    test_config.vid = (XID) GLX_DONT_CARE;
 
     /*
     ** Get a list of all visuals, return if list is empty
     */
-    visualTemplate.screen = screen;
-    visualList = XGetVisualInfo(dpy,VisualScreenMask,&visualTemplate,&count);
-    if (visualList == NULL)
+    if ( (priv->screenConfigs != NULL)
+	 && (screen >= 0) && (screen <= ScreenCount(dpy))
+	 && (priv->screenConfigs[screen].numConfigs > 0) ) {
+	config_list = priv->screenConfigs[screen].configs;
+	count = priv->screenConfigs[screen].numConfigs;
+    }
+    else {
 	return None;
+    }
 
     /*
     ** Build a template from the defaults and the attribute list
@@ -929,87 +1004,91 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
 	  case GLX_USE_GL:
 	    break;
 	  case GLX_BUFFER_SIZE:
-	    bufferSize = *attribList++;
+	    test_config.bufferSize = *attribList++;
 	    break;
 	  case GLX_LEVEL:
-	    level = *attribList++;
+	    test_config.level = *attribList++;
 	    break;
 	  case GLX_RGBA:
-	    rgba = 1;
+	    test_config.rgba = 1;
 	    break;
 	  case GLX_DOUBLEBUFFER:
-	    doublebuffer = 1;
+	    test_config.doubleBuffer = 1;
 	    break;
 	  case GLX_STEREO:
-	    stereo = 1;
+	    test_config.stereo = 1;
 	    break;
 	  case GLX_AUX_BUFFERS:
-	    auxBuffers = *attribList++;
+	    test_config.auxBuffers = *attribList++;
 	    break;
 	  case GLX_RED_SIZE:
-	    redSize = *attribList++;
+	    test_config.redSize = *attribList++;
 	    break;
 	  case GLX_GREEN_SIZE:
-	    greenSize = *attribList++;
+	    test_config.greenSize = *attribList++;
 	    break;
 	  case GLX_BLUE_SIZE:
-	    blueSize = *attribList++;
+	    test_config.blueSize = *attribList++;
 	    break;
 	  case GLX_ALPHA_SIZE:
-	    alphaSize = *attribList++;
+	    test_config.alphaSize = *attribList++;
 	    break;
 	  case GLX_DEPTH_SIZE:
-	    depthSize = *attribList++;
+	    test_config.depthSize = *attribList++;
 	    break;
 	  case GLX_STENCIL_SIZE:
-	    stencilSize = *attribList++;
+	    test_config.stencilSize = *attribList++;
 	    break;
 	  case GLX_ACCUM_RED_SIZE:
-	    accumRedSize = *attribList++;
+	    test_config.accumRedSize = *attribList++;
 	    break;
 	  case GLX_ACCUM_GREEN_SIZE:
-	    accumGreenSize = *attribList++;
+	    test_config.accumGreenSize = *attribList++;
 	    break;
 	  case GLX_ACCUM_BLUE_SIZE:
-	    accumBlueSize = *attribList++;
+	    test_config.accumBlueSize = *attribList++;
 	    break;
 	  case GLX_ACCUM_ALPHA_SIZE:
-	    accumAlphaSize = *attribList++;
+	    test_config.accumAlphaSize = *attribList++;
 	    break;
 	  case GLX_X_VISUAL_TYPE_EXT:
-	    visualType = 1;
-	    visualTypeValue = *attribList++;
+	    switch(*attribList++) {
+	      case GLX_TRUE_COLOR_EXT:
+		test_config.class = TrueColor;   break;
+	      case GLX_DIRECT_COLOR_EXT:
+		test_config.class = DirectColor; break;
+	      case GLX_PSEUDO_COLOR_EXT:
+		test_config.class = PseudoColor; break;
+	      case GLX_STATIC_COLOR_EXT:
+		test_config.class = StaticColor; break;
+	      case GLX_GRAY_SCALE_EXT:
+		test_config.class = GrayScale;   break;
+	      case GLX_STATIC_GRAY_EXT:
+		test_config.class = StaticGray;  break;
+	    }
 	    break;
 	  case GLX_TRANSPARENT_TYPE_EXT:
-	    transparentPixel = 1;
-	    transparentPixelValue = *attribList++;
+	    test_config.transparentPixel = *attribList++;
 	    break;
 	  case GLX_TRANSPARENT_INDEX_VALUE_EXT:
-	    transparentIndex= 1;
-	    transparentIndexValue = *attribList++;
+	    test_config.transparentIndex = *attribList++;
 	    break;
 	  case GLX_TRANSPARENT_RED_VALUE_EXT:
-	    transparentRed = 1;
-	    transparentRedValue = *attribList++;
+	    test_config.transparentRed = *attribList++;
 	    break;
 	  case GLX_TRANSPARENT_GREEN_VALUE_EXT:
-	    transparentGreen = 1;
-	    transparentGreenValue = *attribList++;
+	    test_config.transparentGreen = *attribList++;
 	    break;
 	  case GLX_TRANSPARENT_BLUE_VALUE_EXT:
-	    transparentBlue = 1;
-	    transparentBlueValue = *attribList++;
+	    test_config.transparentBlue = *attribList++;
 	    break;
 	  case GLX_TRANSPARENT_ALPHA_VALUE_EXT:
-	    transparentAlpha = 1;
-	    transparentAlphaValue = *attribList++;
+	    test_config.transparentAlpha = *attribList++;
 	    break;
 	  case GLX_VISUAL_CAVEAT_EXT:
-	    visualRating = 1;
-	    visualRatingValue = *attribList++;
+	    test_config.visualRating = *attribList++;
 	    break;
 	  default:
-	    XFree((char *)visualList);
 	    return None;
 	}
     }
@@ -1019,164 +1098,13 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
     ** Compute a score for those that do
     ** Remember which visual, if any, got the highest score
     */
-    maxi = -1;
     for (i = 0; i < count; i++) {
-	score = 0;
-	thisVis = &visualList[i];	/* NOTE: used by __GLX_GCONF */
+	if ( fbconfigs_compatible( & test_config, &config_list[i] ) ) {
+	    const __GLXvisualConfig * const temp = &config_list[i];
 
-	if (thisVis->class == TrueColor || thisVis->class == PseudoColor) {
-	    /* Bump score by one for TrueColor and PseudoColor visuals. */
-	    score++;
-	}
-	
-	__GLX_GCONF(GLX_USE_GL);
-	if (! val)
-	    continue;
-	__GLX_GCONF(GLX_LEVEL);
-	if (level != val)
-	    continue;
-	__GLX_GCONF(GLX_RGBA);
-	if (__GLX_XOR(rgba, val))
-	    continue;
-	__GLX_GCONF(GLX_DOUBLEBUFFER);
-	if (__GLX_XOR(doublebuffer, val))
-	    continue;
-	__GLX_GCONF(GLX_STEREO);
-	if (__GLX_XOR(stereo, val))
-	    continue;
-	__GLX_GCONF(GLX_AUX_BUFFERS);
-	if (auxBuffers > val)
-	    continue;
-	else
-	    score += AuxScore(auxBuffers, val);
-	if (transparentPixel) {
-	    __GLX_GCONF(GLX_TRANSPARENT_TYPE_EXT);
-	    if (transparentPixelValue != val)
-		continue;
-	    if (transparentPixelValue == GLX_TRANSPARENT_TYPE_EXT) {
-		if (rgba) {
-		    __GLX_GCONF(GLX_TRANSPARENT_RGB_EXT);
-		    if (transparentRed) {
-			__GLX_GCONF(GLX_TRANSPARENT_RED_VALUE_EXT);
-			if (transparentRedValue != val)
-			    continue;
-		    }
-		    if (transparentGreen) {
-			__GLX_GCONF(GLX_TRANSPARENT_GREEN_VALUE_EXT);
-			if (transparentGreenValue != val)
-			    continue;
-		    }
-		    if (transparentBlue) {
-			__GLX_GCONF(GLX_TRANSPARENT_BLUE_VALUE_EXT);
-			if (transparentBlueValue != val)
-		    continue;
-		    }
-		    /* Transparent Alpha ignored for now */
-		} else {
-		    __GLX_GCONF(GLX_TRANSPARENT_INDEX_EXT);
-		    if (transparentIndex) {
-			__GLX_GCONF(GLX_TRANSPARENT_INDEX_VALUE_EXT);
-			if (transparentIndexValue != val)
-			    continue;
-		    }
-		}
-	    }
-	}
-	if (visualType) {
-	    __GLX_GCONF(GLX_X_VISUAL_TYPE_EXT);
-	    if (visualTypeValue != val)
-		continue;
-	} else if (rgba) {
-	    /* If the extension isn't specified then insure that rgba
-	    ** and ci return the usual visual types.
-	    */
-	    if (!(thisVis->class == TrueColor || thisVis->class == DirectColor))
-		continue;
-	} else {
-	    if (!(thisVis->class == PseudoColor 
-			|| thisVis->class == StaticColor))
-		continue;
-	}
-	    
-	__GLX_GCONF(GLX_VISUAL_CAVEAT_EXT);
-	/** 
-	** Unrated visuals are given rating GLX_NONE.
-	*/
-	thisVisRating = val ? val : GLX_NONE_EXT;
-	if (visualRating && (visualRatingValue != val))
-	    continue;
-	if (rgba) {
-	    __GLX_GCONF(GLX_RED_SIZE);
-	    if (redSize > val)
-		continue;
-	    else 
-		score += ColorScore(redSize,val);
-	    __GLX_GCONF(GLX_GREEN_SIZE);
-	    if (greenSize > val)
-		continue;
-	    else 
-		score += ColorScore(greenSize, val);
-	    __GLX_GCONF(GLX_BLUE_SIZE);
-	    if (blueSize > val)
-		continue;
-	    else 
-		score += ColorScore(blueSize, val);
-	    __GLX_GCONF(GLX_ALPHA_SIZE);
-	    if (alphaSize > val)
-		continue;
-	    else 
-		score += ColorScore(alphaSize, val);
-	    __GLX_GCONF(GLX_ACCUM_RED_SIZE);
-	    if (accumRedSize > val)
-		continue;
-	    else 
-		score += AccumScore(accumRedSize, val);
-	    __GLX_GCONF(GLX_ACCUM_GREEN_SIZE);
-	    if (accumGreenSize > val)
-		continue;
-	    else 
-		score += AccumScore(accumGreenSize, val);
-	    __GLX_GCONF(GLX_ACCUM_BLUE_SIZE);
-	    if (accumBlueSize > val)
-		continue;
-	    else 
-		score += AccumScore(accumBlueSize, val);
-	    __GLX_GCONF(GLX_ACCUM_ALPHA_SIZE);
-	    if (accumAlphaSize > val)
-		continue;
-	    else 
-		score += AccumScore(accumAlphaSize, val);
-	} else {
-	    __GLX_GCONF(GLX_BUFFER_SIZE);
-	    if (bufferSize > val)
-		continue;
-	    else
-		score += IndexScore(bufferSize, val);
-	}
-	__GLX_GCONF(GLX_DEPTH_SIZE);
-	if (depthSize > val)
-	    continue;
-	else
-	    score += DepthScore(depthSize, val);
-	__GLX_GCONF(GLX_STENCIL_SIZE);
-	if (stencilSize > val)
-	    continue;
-	else
-	    score += StencilScore(stencilSize, val);
-
-	/*
-	** The visual_rating extension indicates that a NONE visual
-	** is always returned in preference to a SLOW one.
-	** Note that enum values are in increasing order (NONE < SLOW).
-	*/
-	if (maxi < 0 || maxRating > thisVisRating) {
-	    maxi = i;
-	    maxscore = score;
-	    maxRating = thisVisRating;
-	} else {
-	    if (score > maxscore) {
-		maxi = i;
-		maxscore = score;
+	    if ( (best_config == None)
+		 || (fbconfig_compare( &temp, &best_config ) > 0) ) {
+		best_config = &config_list[i];
 	    }
 	}
     }
@@ -1186,15 +1114,14 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
     ** Otherwise, create an XVisualInfo list with just the selected X visual
     **   and return this after freeing the original list
     */
-    if (maxi < 0) {
-	XFree((char *)visualList);
-	return None;
-    } else {
-	visualTemplate.visualid = visualList[maxi].visualid;
-	XFree((char *)visualList);
+    visualList = NULL;
+    if (best_config != NULL) {
+	visualTemplate.screen = screen;
+	visualTemplate.visualid = best_config->vid;
 	visualList = XGetVisualInfo(dpy,VisualScreenMask|VisualIDMask,&visualTemplate,&count);
-	return visualList;
     }
+
+    return visualList;
 }
 
 /*
