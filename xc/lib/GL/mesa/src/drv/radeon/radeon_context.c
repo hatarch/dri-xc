@@ -404,8 +404,13 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    radeonInitState( rmesa );
    radeonInitSwtcl( ctx );
 
-   
+   if (rmesa->radeonScreen->irq && getenv("LIBGL_THROTTLE_REFRESH"))
+      rmesa->vblwait = GL_TRUE;
 
+   rmesa->do_irqs = (rmesa->radeonScreen->irq && !getenv("RADEON_NO_IRQS"));
+
+   rmesa->do_usleeps = !getenv("RADEON_NO_USLEEPS");
+   
 #if DO_DEBUG
    if (getenv("RADEON_DEBUG_FALLBACKS"))
       RADEON_DEBUG |= DEBUG_FALLBACKS;
@@ -652,6 +657,11 @@ radeonSwapBuffers(Display *dpy, void *drawablePrivate)
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
          _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+
+	 if ( rmesa->vblwait ) {
+	    radeonWaitForVBlank( rmesa );
+	 }
+
          if ( rmesa->doPageFlip ) {
             radeonPageFlip( dPriv );
          }

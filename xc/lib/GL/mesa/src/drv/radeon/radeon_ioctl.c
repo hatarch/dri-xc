@@ -49,6 +49,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_TIMEOUT             512
 #define RADEON_IDLE_RETRY           16
 
+#undef usleep
+
+static void do_usleep( int nr, const char *caller )
+{
+   if (0) fprintf(stderr, "usleep %d in %s\n", nr, caller );
+   if (1) usleep( nr );
+}
+
 static void radeonWaitForIdle( radeonContextPtr rmesa );
 
 /* =============================================================
@@ -619,7 +627,7 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
    CARD32 frame;
    int wait = 0;
-   int i;
+   int fd = rmesa->dri.fd;
 
    while ( 1 ) {
       int ret;
@@ -629,8 +637,7 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
 
 	gp.param = RADEON_PARAM_LAST_FRAME;
 	gp.value = (int *)&frame;
-	ret = drmCommandWriteRead( rmesa->dri.fd,
-				   DRM_RADEON_GETPARAM, &gp, sizeof(gp) );
+	ret = drmCommandWriteRead( fd, DRM_RADEON_GETPARAM, &gp, sizeof(gp) );
       } else
 	ret = -EINVAL;
 
@@ -649,9 +656,30 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
 	 break;
       }
       wait++;
-      /* Spin in place a bit so we aren't hammering the bus */
-      for ( i = 0 ; i < 10000 ; i++ ) {
-	 delay();
+
+      if (rmesa->do_irqs) {
+	 drmRadeonIrqEmit ie;
+	 drmRadeonIrqWait iw;
+
+	 ie.irq_seq = &iw.irq_seq;
+
+	 ret = drmCommandWriteRead( fd, DRM_RADEON_IRQ_EMIT, &ie, sizeof(ie) );
+	 if ( ret ) {
+	    fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
+	    exit(1);
+	 }
+	 
+	 UNLOCK_HARDWARE( rmesa ); 
+	 ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, &iw, sizeof(iw) );
+	 if ( ret ) {
+	    fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
+	    exit(1);
+	 }
+	 LOCK_HARDWARE( rmesa ); 
+      } else if (rmesa->do_usleeps) {
+	 UNLOCK_HARDWARE( rmesa ); 
+	 do_usleep(1, __FUNCTION__); 
+	 LOCK_HARDWARE( rmesa ); 
       }
    }
 
@@ -987,6 +1015,25 @@ static void radeonWaitForIdle( radeonContextPtr rmesa )
     UNLOCK_HARDWARE(rmesa);
 }
 
+
+void radeonWaitForVBlank( radeonContextPtr rmesa )
+{
+    drmVBlank vbl;
+    int ret;
+
+    assert( rmesa->radeonScreen->irq );
+
+    /* Wait for at least one vertical blank since the last call */
+    vbl.type = DRM_VBLANK_ABSOLUTE;
+    vbl.sequence = rmesa->vbl_seq + 1;
+
+    if ((ret = drmWaitVBlank( rmesa->dri.fd, &vbl )) && (RADEON_DEBUG & DEBUG_IOCTL) )
+	fprintf(stderr, "%s: drmWaitVBlank returned %d\n", __FUNCTION__, ret);
+
+    rmesa->vbl_seq = vbl.sequence;
+}
+
+
 void radeonGetAllParams( radeonContextPtr rmesa )
 {
    int ret;
@@ -999,8 +1046,21 @@ void radeonGetAllParams( radeonContextPtr rmesa )
 			      DRM_RADEON_GETPARAM,
 			      &gp, sizeof(gp));
    if (ret) {
-      fprintf(stderr, "drmRadeonGetParam: %d\n", ret);
+      fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
       exit(1);
+   }
+
+   if ( rmesa->dri.drmMinor >= 6 ) {
+      gp.param = RADEON_PARAM_IRQ_NR;
+      gp.value = &rmesa->radeonScreen->irq;
+
+         ret = drmCommandWriteRead( rmesa->dri.fd,
+				    DRM_RADEON_GETPARAM,
+				    &gp, sizeof(gp));
+	 if (ret) {
+	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ): %d\n", ret);
+	    exit(1);
+	 }
    }
 }
 

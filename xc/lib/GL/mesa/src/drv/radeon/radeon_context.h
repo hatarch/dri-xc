@@ -719,6 +719,11 @@ struct radeon_context {
     */
    GLuint doPageFlip;
 
+   /* Busy waiting
+    */
+   GLuint do_usleeps;
+   GLuint do_irqs;
+
    /* Drawable, cliprect and scissor information
     */
    GLuint numClipRects;			/* Cliprects for the draw buffer */
@@ -737,6 +742,11 @@ struct radeon_context {
    GLuint TexGenEnabled;
    GLmatrix tmpmat;
    GLuint last_ReallyEnabled;
+
+   /* VBI
+    */
+   GLuint vbl_seq;
+   GLboolean vblwait;
 
    /* radeon_tcl.c
     */
