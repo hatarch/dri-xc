@@ -270,13 +270,14 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
    if (level == 0) {
       t->TextureAddressMode &= ~(TAM_WidthMask | TAM_HeightMask);
       t->TextureAddressMode |= (image->WidthLog2 << 9) | 
-				  (image->HeightLog2 << 13);
+			       (image->HeightLog2 << 13);
       t->TextureReadMode &= ~(TRM_WidthMask | TRM_HeightMask | 
-				 TRM_DepthMask | TRM_Border |
-				 TRM_Patch);
+			      TRM_DepthMask | TRM_Border |
+			      TRM_Patch);
       t->TextureReadMode |= (image->WidthLog2 << 1) | 
-			       (image->HeightLog2 << 5) | 
-			       (l2d << 9);
+			    (image->HeightLog2 << 5) | 
+			    (l2d << 9);
+      t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
    }
 
    t->TextureBaseAddr[level] = (t->image[level].offset + t->BufAddr) << 5;
@@ -290,8 +291,8 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
    WRITE(gmesa->buf, WaitForCompletion, 0);
    FLUSH_DMA_BUFFER(gmesa);
 
-#if 0
-#if 0
+#if 0 /* This is the texture download code we SHOULD be using */
+      /* In the routines below, but this causes an DMA overrun - WHY ? */
       while (offset < words) {
          int count = gmesa->bufSize;
 	 int i;
@@ -314,23 +315,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
 
          FLUSH_DMA_BUFFER(gmesa);
       }   
-#else
-	/* The UGLY way, and SLOW !, but the above sometimes causes
-	 * a DMA overrun error ??? FIXME ! */
-      for (i = 0; i < words; i++) {
- 	unsigned int data;
- 	data =  src[0] | (src[1]<<8) | (src[2]<<16);
- 	CHECK_DMA_BUFFER(gmesa, 2);
-      WRITE(gmesa->buf, TextureDownloadOffset, i);
- 	WRITE(gmesa->buf, TextureData, data);
- 	src += 3;
-      }
-      FLUSH_DMA_BUFFER(gmesa);
 #endif
-#endif
-
-
-printf("INTERNAL FORMAT 0x%x\n",t->image[level].internalFormat);
 
    switch (t->image[level].internalFormat) {
    case GL_RGB:
@@ -338,10 +323,9 @@ printf("INTERNAL FORMAT 0x%x\n",t->image[level].internalFormat);
    {
       GLubyte  *src = (GLubyte *)image->Data;
 
-      if (level == 0) {
-         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+      if (level == 0)
          t->TextureFormat |= TF_Compnents_3;
-      }
+      
 	/* The UGLY way, and SLOW !, but the above sometimes causes
 	 * a DMA overrun error ??? FIXME ! */
 
@@ -350,11 +334,10 @@ printf("INTERNAL FORMAT 0x%x\n",t->image[level].internalFormat);
       for (i = 0; i < words; i++) {
  	unsigned int data;
 	data = GAMMAPACKCOLOR565(src[0],src[1],src[2]);
- 	src += 3;
  	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
+ 	src += 3;
       }
-      WRITE(gmesa->buf, WaitForCompletion, 0);
       FLUSH_DMA_BUFFER(gmesa);
 
    }
@@ -364,17 +347,17 @@ printf("INTERNAL FORMAT 0x%x\n",t->image[level].internalFormat);
    {
       GLubyte  *src = (GLubyte *)image->Data;
 
-      if (level == 0) {
-         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+      if (level == 0)
          t->TextureFormat |= TF_Compnents_4;
-      }
+
 	/* The UGLY way, and SLOW !, but the above sometimes causes
 	 * a DMA overrun error ??? FIXME ! */
+      CHECK_DMA_BUFFER(gmesa, 1);
+      WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
 	data = GAMMAPACKCOLOR8888(src[0],src[1],src[2],src[3]);
- 	CHECK_DMA_BUFFER(gmesa, 2);
-      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src += 4;
       }
@@ -387,17 +370,17 @@ printf("INTERNAL FORMAT 0x%x\n",t->image[level].internalFormat);
    {
       GLubyte  *src = (GLubyte *)image->Data;
 
-      if (level == 0) {
-         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+      if (level == 0)
          t->TextureFormat |= TF_Compnents_1 | TF_OneCompFmt_Lum;
-      }
+
 	/* The UGLY way, and SLOW !, but the above sometimes causes
 	 * a DMA overrun error ??? FIXME ! */
+      CHECK_DMA_BUFFER(gmesa, 1);
+      WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
 	data = GAMMAPACKCOLOR888(src[0],src[0],src[0]);
- 	CHECK_DMA_BUFFER(gmesa, 2);
-      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src ++;
       }
@@ -409,17 +392,17 @@ printf("INTERNAL FORMAT 0x%x\n",t->image[level].internalFormat);
    {
       GLubyte  *src = (GLubyte *)image->Data;
 
-      if (level == 0) {
-         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+      if (level == 0)
          t->TextureFormat |= TF_Compnents_1 | TF_OneCompFmt_Intensity;
-      }
+
 	/* The UGLY way, and SLOW !, but the above sometimes causes
 	 * a DMA overrun error ??? FIXME ! */
+      CHECK_DMA_BUFFER(gmesa, 1);
+      WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
 	data = GAMMAPACKCOLOR8888(src[0],src[0],src[0],src[0]);
- 	CHECK_DMA_BUFFER(gmesa, 2);
-      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src ++;
       }
@@ -431,17 +414,17 @@ printf("INTERNAL FORMAT 0x%x\n",t->image[level].internalFormat);
    {
       GLubyte  *src = (GLubyte *)image->Data;
 
-      if (level == 0) {
-         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+      if (level == 0)
          t->TextureFormat |= TF_Compnents_2;
-      }
+
 	/* The UGLY way, and SLOW !, but the above sometimes causes
 	 * a DMA overrun error ??? FIXME ! */
+      CHECK_DMA_BUFFER(gmesa, 1);
+      WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
 	data = GAMMAPACKCOLOR8888(src[0],src[0],src[0],src[1]);
- 	CHECK_DMA_BUFFER(gmesa, 2);
-      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src += 2;
       }
@@ -453,17 +436,17 @@ printf("INTERNAL FORMAT 0x%x\n",t->image[level].internalFormat);
    {
       GLubyte  *src = (GLubyte *)image->Data;
 
-      if (level == 0) {
-         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+      if (level == 0)
          t->TextureFormat |= TF_Compnents_1 | TF_OneCompFmt_Alpha;
-      }
+
 	/* The UGLY way, and SLOW !, but the above sometimes causes
 	 * a DMA overrun error ??? FIXME ! */
+      CHECK_DMA_BUFFER(gmesa, 1);
+      WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
 	data = GAMMAPACKCOLOR8888(255,255,255,src[0]);
- 	CHECK_DMA_BUFFER(gmesa, 2);
-      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src += 1;
       }
