@@ -198,7 +198,6 @@ typedef enum {
   OPTION_HW_CURSOR,
   OPTION_DAC_6BIT,
   OPTION_DAC_8BIT,
-  OPTION_DISABLE_FP,
 #ifdef XF86DRI
   OPTION_IS_PCI,
   OPTION_CCE_PIO,
@@ -217,6 +216,8 @@ typedef enum {
 #endif
   OPTION_PANEL_WIDTH,
   OPTION_PANEL_HEIGHT,
+  OPTION_PROG_FP_REGS,
+  OPTION_PPCFPHACK,
   OPTION_FBDEV
 } R128Opts;
 
@@ -226,7 +227,6 @@ static OptionInfoRec R128Options[] = {
   { OPTION_HW_CURSOR,    "HWcursor",         OPTV_BOOLEAN, {0}, TRUE  },
   { OPTION_DAC_6BIT,     "Dac6Bit",          OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_DAC_8BIT,     "Dac8Bit",          OPTV_BOOLEAN, {0}, TRUE  },
-  { OPTION_DISABLE_FP,   "DisableFP",        OPTV_BOOLEAN, {0}, FALSE },
 #ifdef XF86DRI
   { OPTION_IS_PCI,       "ForcePCIMode",     OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_CCE_PIO,      "CCEPIOMode",       OPTV_BOOLEAN, {0}, FALSE },
@@ -245,6 +245,8 @@ static OptionInfoRec R128Options[] = {
 #endif
   { OPTION_PANEL_WIDTH,  "PanelWidth",       OPTV_INTEGER, {0}, FALSE },
   { OPTION_PANEL_HEIGHT, "PanelHeight",      OPTV_INTEGER, {0}, FALSE },
+  { OPTION_PROG_FP_REGS, "ProgramFPRegs",    OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_PPCFPHACK,    "PPCFPHack",        OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_FBDEV,        "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
   { -1,                  NULL,               OPTV_NONE,    {0}, FALSE }
 };
@@ -679,7 +681,7 @@ static Bool R128GetBIOSParameters(ScrnInfoPtr pScrn)
 		   "Video BIOS not found!\n");
     }
 
-    if (info->VBIOS && info->HasPanelRegs && !info->DisableFP) {
+    if (info->VBIOS && info->HasPanelRegs && !info->PPCFPHack) {
 	info->FPBIOSstart = 0;
 
 	/* FIXME: There should be direct access to the start of the FP info
@@ -1093,18 +1095,26 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
     }
 
 				/* Flat panel (part 1) */
-    /* FIXME: Make this an option */
-    switch (info->Chipset) {
-    case PCI_CHIP_RAGE128LE:
-    case PCI_CHIP_RAGE128LF:
-    case PCI_CHIP_RAGE128MF:
-    case PCI_CHIP_RAGE128ML: info->HasPanelRegs = TRUE;  break;
-    case PCI_CHIP_RAGE128RE:
-    case PCI_CHIP_RAGE128RF:
-    case PCI_CHIP_RAGE128RK:
-    case PCI_CHIP_RAGE128RL:
-    case PCI_CHIP_RAGE128PF:
-    default:                 info->HasPanelRegs = FALSE; break;
+    if (xf86GetOptValBool(R128Options, OPTION_PROG_FP_REGS,
+			  &info->HasPanelRegs)) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Turned flat panel register programming %s\n",
+		   info->HasPanelRegs ? "on" : "off");
+	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+		   "\n\nWARNING: Forcing the driver to use/not use the flat panel registers\nmight damage your flat panel.  Use at your *OWN* *RISK*.\n\n");
+    } else {
+	switch (info->Chipset) {
+	case PCI_CHIP_RAGE128LE:
+	case PCI_CHIP_RAGE128LF:
+	case PCI_CHIP_RAGE128MF:
+	case PCI_CHIP_RAGE128ML: info->HasPanelRegs = TRUE;  break;
+	case PCI_CHIP_RAGE128RE:
+	case PCI_CHIP_RAGE128RF:
+	case PCI_CHIP_RAGE128RK:
+	case PCI_CHIP_RAGE128RL:
+	case PCI_CHIP_RAGE128PF:
+	default:                 info->HasPanelRegs = FALSE; break;
+	}
     }
 
 				/* Read registers used to determine options */
@@ -1156,16 +1166,18 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 
 				/* Flat panel (part 2) */
     if (info->HasPanelRegs) {
-	if ((info->DisableFP = xf86ReturnOptValBool(R128Options,
-						  OPTION_DISABLE_FP, FALSE)))
+	if ((info->PPCFPHack = xf86ReturnOptValBool(R128Options,
+						    OPTION_PPCFPHACK,
+						    FALSE))) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-		       "Not using flat panel registers\n");
-    }
+		       "Using the PPC flat panel hack\n");
+	    xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+		       "\n\nWARNING: Using the PPC flat panel hack might damage your flat panel.\nUse at your *OWN* *RISK*.\n\n");
+	}
 
-    if (info->HasPanelRegs) {
 #if 1
 	info->CRTOnly = FALSE;
-	if (!info->DisableFP)
+	if (!info->PPCFPHack)
 		xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "Using flat panel for display\n");
 #else
@@ -1175,7 +1187,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 		       "Using external CRT instead of "
 		       "flat panel for display\n");
 	} else {
-		if (!info->DisableFP)
+		if (!info->PPCFPHack)
 		    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		       "Using flat panel for display\n");
 	}
@@ -1184,7 +1196,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 	info->CRTOnly = FALSE;
     }
 
-    if (info->HasPanelRegs && !info->DisableFP) {
+    if (info->HasPanelRegs && !info->PPCFPHack) {
 	info->PanelXRes = 0;
 	info->PanelYRes = 0;
 	if (xf86GetOptValInteger(R128Options,
@@ -2267,9 +2279,9 @@ static void R128RestoreMode(ScrnInfoPtr pScrn, R128SavePtr restore)
     R128TRACE(("R128RestoreMode(%p)\n", restore));
     R128RestoreCommonRegisters(pScrn, restore);
     R128RestoreCrtcRegisters(pScrn, restore);
-    if (info->HasPanelRegs && !info->DisableFP)
+    if (info->HasPanelRegs && !info->PPCFPHack)
 	R128RestoreFPRegisters(pScrn, restore);
-    if (!info->HasPanelRegs || info->CRTOnly || info->DisableFP)
+    if (!info->HasPanelRegs || info->CRTOnly || info->PPCFPHack)
 	R128RestorePLLRegisters(pScrn, restore);
     R128RestoreDDARegisters(pScrn, restore);
     R128RestorePalette(pScrn, restore);
@@ -2381,7 +2393,7 @@ static void R128SaveMode(ScrnInfoPtr pScrn, R128SavePtr save)
 
     R128SaveCommonRegisters(pScrn, save);
     R128SaveCrtcRegisters(pScrn, save);
-    if (info->HasPanelRegs && !info->DisableFP)
+    if (info->HasPanelRegs && !info->PPCFPHack)
 	R128SaveFPRegisters(pScrn, save);
     R128SavePLLRegisters(pScrn, save);
     R128SaveDDARegisters(pScrn, save);
@@ -2504,7 +2516,7 @@ static Bool R128InitCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save,
     }
     R128TRACE(("Format = %d (%d bytes per pixel)\n", format, bytpp));
 
-    if (info->HasPanelRegs && !info->DisableFP)
+    if (info->HasPanelRegs && !info->PPCFPHack)
 	if (info->CRTOnly) hsync_fudge = hsync_fudge_fp_crt[format-1];
 	else               hsync_fudge = hsync_fudge_fp[format-1];
     else                   hsync_fudge = hsync_fudge_default[format-1];
@@ -2844,7 +2856,7 @@ static Bool R128Init(ScrnInfoPtr pScrn, DisplayModePtr mode, R128SavePtr save)
 
     R128InitCommonRegisters(save, mode, info);
     if (!R128InitCrtcRegisters(pScrn, save, mode, info)) return FALSE;
-    if (info->HasPanelRegs && !info->DisableFP)
+    if (info->HasPanelRegs && !info->PPCFPHack)
 	R128InitFPRegisters(pScrn, &info->SavedReg, save, mode, info);
     R128InitPLLRegisters(pScrn, save, mode, &info->pll, dot_clock);
     if (!R128InitDDARegisters(pScrn, save, mode, &info->pll, info))
@@ -2907,7 +2919,7 @@ static int R128ValidMode(int scrnIndex, DisplayModePtr mode,
 	if (mode->Flags & V_DBLSCAN)   return MODE_NO_DBLESCAN;
     }
 
-    if (info->HasPanelRegs && !info->DisableFP && !info->CRTOnly && info->VBIOS) {
+    if (info->HasPanelRegs && !info->PPCFPHack && !info->CRTOnly && info->VBIOS) {
 	int i;
 	for (i = info->FPBIOSstart+64; R128_BIOS16(i) != 0; i += 2) {
 	    int j = R128_BIOS16(i);

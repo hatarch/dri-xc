@@ -195,10 +195,10 @@ typedef struct {
     int               Flags;	  /* Saved copy of mode flags                */
     
     Bool              HasPanelRegs; /* Current chip can connect to a FP      */
-    Bool              DisableFP;    /* Don't use the FP registers */
     Bool              CRTOnly;      /* Only use External CRT instead of FP   */
     CARD8             *VBIOS;       /* Video BIOS for mode validation on FPs */
     int               FPBIOSstart;  /* Start of the flat panel info          */
+    Bool              PPCFPHack;    /* Don't use the FP registers on the PPC */
 
 				/* Computed values for FPs */
     int               PanelXRes;
