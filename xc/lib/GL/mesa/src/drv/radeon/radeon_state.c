@@ -642,10 +642,6 @@ static void radeonLogicOpCode( GLcontext *ctx, GLenum opcode )
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_MASKS );
    rmesa->state.mask.rb3d_ropcntl = radeon_rop_tab[rop];
-
-   if ( 1 )
-      fprintf( stderr, __FUNCTION__": opcode=%s \trop=%d\n",
-	       _mesa_lookup_enum_by_nr( opcode ), radeon_rop_tab[rop] >> 8 );
 }
 
 
