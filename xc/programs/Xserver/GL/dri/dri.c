@@ -64,6 +64,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86drm.h"
 #include "glxserver.h"
 #include "mi.h"
+#include "mipointer.h"
 #include "xf86Priv.h"
 
 static int DRIScreenPrivIndex = -1;
@@ -1720,10 +1721,30 @@ DRIAdjustFrame(int scrnIndex, int x, int y, int flags)
     ScreenPtr        pScreen  = screenInfo.screens[scrnIndex];
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     ScrnInfoPtr      pScrn    = xf86Screens[pScreen->myNum];
+    int              px, py;
 
     if (!pDRIPriv || !pDRIPriv->pSAREA) {
 	DRIDrvMsg(scrnIndex, X_ERROR, "[DRI] No SAREA (%p %p)\n",
 		  pDRIPriv, pDRIPriv ? pDRIPriv->pSAREA : NULL);
+	return;
+    }
+
+    if (pDRIPriv->fullscreen) {
+	DRIDrvMsg(scrnIndex, X_INFO, "[DRI] Not adjusting frame to (%d,%d)\n",
+		  x, y);
+				/* Fix up frame */
+	pScrn->frameX0 = pDRIPriv->pSAREA->frame.x;
+	pScrn->frameY0 = pDRIPriv->pSAREA->frame.y;
+	pScrn->frameX1 = pScrn->frameX0 + pDRIPriv->pSAREA->frame.width - 1;
+	pScrn->frameY1 = pScrn->frameY0 + pDRIPriv->pSAREA->frame.height - 1;
+
+				/* Fix up cursor */
+	miPointerPosition(&px, &py);
+	if (px < pScrn->frameX0) px = pScrn->frameX0;
+	if (px > pScrn->frameX1) px = pScrn->frameX1;
+	if (py < pScrn->frameY0) py = pScrn->frameY0;
+	if (py > pScrn->frameY1) py = pScrn->frameY1;
+	pScreen->SetCursorPosition(pScreen, px, py, TRUE);
 	return;
     }
 
@@ -1782,6 +1803,7 @@ DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
 	return FALSE;
     }
 
+    xf86EnableVTSwitch(FALSE);
     pScrn->EnableDisableFBAccess(pScreen->myNum, FALSE);
     pScrn->vtSema        = FALSE;
     pDRIPriv->fullscreen = pDrawable;
@@ -1818,5 +1840,6 @@ DRICloseFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
     pWin->eventMask  = mask;
     pWin->optional   = optional;
     
+    xf86EnableVTSwitch(TRUE);
     return TRUE;
 }
