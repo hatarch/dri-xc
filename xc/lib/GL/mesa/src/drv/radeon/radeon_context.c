@@ -167,9 +167,14 @@ static void radeonInitExtensions( GLcontext *ctx )
 {
    _mesa_enable_imaging_extensions( ctx );
 
+   _mesa_enable_extension( ctx, "GL_ARB_multisample" );
    _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_border_clamp" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_compression" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_combine" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_env_dot3" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_mirrored_repeat" );
 
    _mesa_enable_extension( ctx, "GL_EXT_blend_logic_op" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
@@ -181,6 +186,9 @@ static void radeonInitExtensions( GLcontext *ctx )
 /*     _mesa_enable_extension( ctx, "GL_EXT_fog_coord" ); */
    _mesa_enable_extension( ctx, "GL_EXT_secondary_color" );
    _mesa_enable_extension( ctx, "GL_EXT_blend_subtract" );
+
+   _mesa_enable_extension( ctx, "GL_IBM_texture_mirrored_repeat" );
+   _mesa_enable_extension( ctx, "GL_SGIS_generate_mipmap" );
 }
 
 extern const struct gl_pipeline_stage _radeon_render_stage;
