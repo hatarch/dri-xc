@@ -48,7 +48,65 @@ int prevLockLine = 0;
 #endif
 
 
-GLboolean tdfxCreateScreen( __DRIscreenPrivate *sPriv )
+static GLboolean
+tdfxInitDriver( __DRIscreenPrivate *sPriv )
+{
+   int major, minor, patch;
+   char msg[1024];
+
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, sPriv );
+   }
+
+   /* Check the DRI version */
+   if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
+      if ( major != 4 ||
+	   minor < 0 ||
+	   patch < 0 ) {
+	 sprintf( msg,
+		  "3dfx DRI driver expected DRI version 3.0.x "
+		  "but got version %d.%d.%d",
+		  major, minor, patch );
+	 __driMesaMessage( msg );
+	 return GL_FALSE;
+      }
+   }
+
+   /* Check that the DDX driver version is compatible */
+   if ( sPriv->ddxMajor != 1 ||
+	sPriv->ddxMinor < 0 ||
+	sPriv->ddxPatch < 0 ) {
+      sprintf( msg,
+	       "3dfx DRI driver expected DDX driver version 1.0.x "
+	       "but got version %d.%d.%d",
+	       sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
+      __driMesaMessage( msg );
+      return GL_FALSE;
+   }
+
+   /* Check that the DRM driver version is compatible */
+   if ( sPriv->drmMajor != 1 ||
+	sPriv->drmMinor < 0 ||
+	sPriv->drmPatch < 0 ) {
+      sprintf( msg,
+	       "3dfx DRI driver expected DRM driver version 1.0.x "
+	       "but got version %d.%d.%d",
+	       sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
+      __driMesaMessage( msg );
+      return GL_FALSE;
+   }
+
+   if ( !tdfxCreateScreen( sPriv ) ) {
+      tdfxDestroyScreen( sPriv );
+      return GL_FALSE;
+   }
+
+   return GL_TRUE;
+}
+
+
+static GLboolean
+tdfxCreateScreen( __DRIscreenPrivate *sPriv )
 {
    tdfxScreenPrivate *fxScreen;
    TDFXDRIPtr fxDRIPriv = (TDFXDRIPtr) sPriv->pDevPriv;
@@ -88,7 +146,9 @@ GLboolean tdfxCreateScreen( __DRIscreenPrivate *sPriv )
    return GL_TRUE;
 }
 
-void tdfxDestroyScreen( __DRIscreenPrivate *sPriv )
+
+static void
+tdfxDestroyScreen( __DRIscreenPrivate *sPriv )
 {
    tdfxScreenPrivate *fxScreen = (tdfxScreenPrivate *) sPriv->private;
 
@@ -98,4 +158,207 @@ void tdfxDestroyScreen( __DRIscreenPrivate *sPriv )
       Xfree( fxScreen );
       sPriv->private = NULL;
    }
+}
+
+
+static GLboolean
+tdfxCreateBuffer( Display *dpy,
+                  __DRIscreenPrivate *driScrnPriv,
+                  __DRIdrawablePrivate *driDrawPriv,
+                  const __GLcontextModes *mesaVis,
+                  GLboolean isPixmap )
+{
+   if (isPixmap) {
+      return GL_FALSE; /* not implemented */
+   }
+   else {
+      driDrawPriv->driverPrivate = (void *) 
+         _mesa_create_framebuffer( mesaVis,
+                                   GL_FALSE, /* software depth buffer? */
+                                   mesaVis->stencilBits > 0,
+                                   mesaVis->accumRedBits > 0,
+                                   GL_FALSE /* software alpha channel? */ );
+      return (driDrawPriv->driverPrivate != NULL);
+   }
+}
+
+
+static void
+tdfxDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
+{
+   _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
+}
+
+
+static void
+tdfxSwapBuffers(Display *dpy, void *drawablePrivate)
+{
+   __DRIdrawablePrivate *driDrawPriv = (__DRIdrawablePrivate*) drawablePrivate;
+   GET_CURRENT_CONTEXT(ctx);
+   tdfxContextPtr fxMesa = 0;
+   GLframebuffer *mesaBuffer;
+
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, driDrawPriv );
+   }
+
+   mesaBuffer = (GLframebuffer *) driDrawPriv->driverPrivate;
+   if ( !mesaBuffer->Visual.doubleBufferMode )
+      return; /* can't swap a single-buffered window */
+
+   /* If the current context's drawable matches the given drawable
+    * we have to do a glFinish (per the GLX spec).
+    */
+   if ( ctx ) {
+      __DRIdrawablePrivate *curDrawPriv;
+      fxMesa = TDFX_CONTEXT(ctx);
+      curDrawPriv = fxMesa->driContext->driDrawablePriv;
+
+      if ( curDrawPriv == driDrawPriv ) {
+	 /* swapping window bound to current context, flush first */
+	 _mesa_swapbuffers( ctx );
+	 LOCK_HARDWARE( fxMesa );
+      }
+      else {
+         /* find the fxMesa context previously bound to the window */
+	 fxMesa = (tdfxContextPtr) driDrawPriv->driContextPriv->driverPrivate;
+         if (!fxMesa)
+            return;
+	 LOCK_HARDWARE( fxMesa );
+	 grSstSelect( fxMesa->Glide.Board );
+         printf("SwapBuf SetState 1\n");
+	 grGlideSetState( (GrState *) fxMesa->Glide.State );
+      }
+   }
+
+#ifdef STATS
+   {
+      int stalls;
+      static int prevStalls = 0;
+
+      stalls = grFifoGetStalls();
+
+      fprintf( stderr, "%s:\n", __FUNCTION__ );
+      if ( stalls != prevStalls ) {
+	 fprintf( stderr, "    %d stalls occurred\n",
+		  stalls - prevStalls );
+	 prevStalls = stalls;
+      }
+      if ( fxMesa && fxMesa->texSwaps ) {
+	 fprintf( stderr, "    %d texture swaps occurred\n",
+		  fxMesa->texSwaps );
+	 fxMesa->texSwaps = 0;
+      }
+   }
+#endif
+
+   if (fxMesa->scissoredClipRects) {
+      /* restore clip rects without scissor box */
+      grDRIPosition( driDrawPriv->x, driDrawPriv->y,
+                     driDrawPriv->w, driDrawPriv->h,
+                     driDrawPriv->numClipRects, driDrawPriv->pClipRects );
+   }
+
+   grDRIBufferSwap( fxMesa->Glide.SwapInterval );
+
+   if (fxMesa->scissoredClipRects) {
+      /* restore clip rects WITH scissor box */
+      grDRIPosition( driDrawPriv->x, driDrawPriv->y,
+                     driDrawPriv->w, driDrawPriv->h,
+                     fxMesa->numClipRects, fxMesa->pClipRects );
+   }
+
+
+#if 0
+   {
+      FxI32 result;
+      do {
+	 result = FX_grGetInteger( FX_PENDING_BUFFERSWAPS );
+      } while ( result > fxMesa->maxPendingSwapBuffers );
+   }
+#endif
+
+   fxMesa->stats.swapBuffer++;
+
+   if (ctx) {
+      if (ctx->DriverCtx != fxMesa) {
+         fxMesa = TDFX_CONTEXT(ctx);
+	 grSstSelect( fxMesa->Glide.Board );
+         printf("SwapBuf SetState 2\n");
+	 grGlideSetState( (GrState *) fxMesa->Glide.State );
+      }
+      UNLOCK_HARDWARE( fxMesa );
+   }
+}
+
+
+
+/* This function is called by libGL.so as soon as libGL.so is loaded.
+ * This is where we'd register new extension functions with the dispatcher.
+ */
+void __driRegisterExtensions( void )
+{
+#if 0
+   /* Example.  Also look in tdfx_dd.c for more details. */
+   {
+      const int _gloffset_FooBarEXT = 555; /* just an example number! */
+      if ( _glapi_add_entrypoint( "glFooBarEXT", _gloffset_FooBarEXT ) ) {
+	 void *f = glXGetProcAddressARB( "glFooBarEXT" );
+	 assert( f );
+      }
+   }
+#endif
+}
+
+static GLboolean
+tdfxOpenFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    fprintf(stderr,"***** XMesaOpenFullScreen *****\n");
+#if 0 /* When new glide3 calls exist */
+    return((GLboolean)grDRISetupFullScreen(GL_TRUE));
+#else
+    return GL_TRUE;
+#endif
+}
+
+
+static GLboolean
+tdfxCloseFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    fprintf(stderr,"***** XMesaCloseFullScreen *****\n");
+#if 0 /* When new glide3 calls exist */
+    return((GLboolean)grDRISetupFullScreen(GL_FALSE));
+#else
+    return GL_TRUE;
+#endif
+}
+
+
+
+static struct __DriverAPIRec tdfxAPI = {
+   tdfxInitDriver,
+   tdfxDestroyScreen,
+   tdfxCreateContext,
+   tdfxDestroyContext,
+   tdfxCreateBuffer,
+   tdfxDestroyBuffer,
+   tdfxSwapBuffers,
+   tdfxMakeCurrent,
+   tdfxUnbindContext,
+   tdfxOpenFullScreen,
+   tdfxCloseFullScreen
+};
+
+
+/*
+ * This is the bootstrap function for the driver.
+ * The __driCreateScreen name is the symbol that libGL.so fetches.
+ * Return:  pointer to a __DRIscreenPrivate.
+ */
+void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                        int numConfigs, __GLXvisualConfig *config)
+{
+   __DRIscreenPrivate *psp;
+   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &tdfxAPI);
+   return (void *) psp;
 }

@@ -56,7 +56,6 @@
 #include "macros.h"
 #include "matrix.h"
 #include "mem.h"
-/*#include "texture.h"*/
 #include "mtypes.h"
 
 #include "tdfx_wrapper.h"
@@ -723,16 +722,22 @@ struct tdfx_context {
 #define TDFX_CONTEXT(ctx)	((tdfxContextPtr)((ctx)->DriverCtx))
 
 
-extern GLboolean tdfxCreateContext( Display *dpy,
-                                    const __GLcontextModes *mesaVis,
-				    __DRIcontextPrivate *driContextPriv,
-                                    void *sharedContextPrivate );
+extern GLboolean
+tdfxCreateContext( Display *dpy,
+                   const __GLcontextModes *mesaVis,
+                   __DRIcontextPrivate *driContextPriv,
+                   void *sharedContextPrivate );
 
-extern void tdfxDestroyContext( __DRIcontextPrivate *driContextPriv );
+extern void
+tdfxDestroyContext( __DRIcontextPrivate *driContextPriv );
 
-extern GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
-				  tdfxContextPtr fxMesa );
+extern GLboolean
+tdfxUnbindContext( __DRIcontextPrivate *driContextPriv );
 
+extern GLboolean
+tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
+                 __DRIdrawablePrivate *driDrawPriv,
+                 __DRIdrawablePrivate *driReadPriv );
 
 /* Color packing utilities
  */

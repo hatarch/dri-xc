@@ -284,7 +284,6 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
       }
    }
 
-
    /* Tiny vertex format - 16 bytes.
     */
    grReset( GR_VERTEX_PARAMETER );
@@ -293,8 +292,6 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_Z, TDFX_Z_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_PARGB, TDFX_Q_OFFSET, GR_PARAM_ENABLE );
    grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_TINY] );
-
-
 
    /* Single textured vertex format - 32 bytes.
     */
@@ -305,9 +302,7 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_Q, TDFX_Q_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_PARGB, TDFX_ARGB_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST0, TDFX_ST0_OFFSET, GR_PARAM_ENABLE );
-#if 0
-   grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );
-#endif
+   /*grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );*/
    grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_SINGLE] );
 
    /* Multitextured vertex format - 40 bytes.
@@ -320,9 +315,7 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_PARGB, TDFX_ARGB_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST0, TDFX_ST0_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST1, TDFX_ST1_OFFSET, GR_PARAM_ENABLE );
-#if 0
-   grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );
-#endif
+   /*grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );*/
    grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_MULTI] );
 
    /* Projected texture vertex format - 48 bytes.
@@ -337,10 +330,9 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_Q0, TDFX_Q0_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST1, TDFX_ST1_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Q1, TDFX_Q1_OFFSET, GR_PARAM_ENABLE );
-#if 0
-   grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );
-#endif
+   /*grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );*/
    grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_PROJECT] );
+
    UNLOCK_HARDWARE( fxMesa );
 
    return GL_TRUE;
@@ -350,8 +342,8 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
 /*
  * Initialize the state in an tdfxContextPtr struct.
  */
-GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
-			   tdfxContextPtr fxMesa )
+static GLboolean
+tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr fxMesa )
 {
    /* KW: Would be nice to make one of these a member of the other.
     */
@@ -459,7 +451,8 @@ GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
 }
 
 
-void tdfxDestroyContext( __DRIcontextPrivate *driContextPriv )
+void
+tdfxDestroyContext( __DRIcontextPrivate *driContextPriv )
 {
    tdfxContextPtr fxMesa = (tdfxContextPtr) driContextPriv->driverPrivate;
 
@@ -497,3 +490,84 @@ void tdfxDestroyContext( __DRIcontextPrivate *driContextPriv )
       XFree( fxMesa );
    }
 }
+
+
+GLboolean
+tdfxUnbindContext( __DRIcontextPrivate *driContextPriv )
+{
+   GET_CURRENT_CONTEXT(ctx);
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
+   }
+
+   if ( driContextPriv && (tdfxContextPtr) driContextPriv == fxMesa ) {
+      printf("Unbind GetState\n");
+      FX_grGlideGetState( fxMesa, (GrState *) fxMesa->Glide.State );
+   }
+   return GL_TRUE;
+}
+
+
+GLboolean
+tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
+                 __DRIdrawablePrivate *driDrawPriv,
+                 __DRIdrawablePrivate *driReadPriv )
+{
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
+   }
+
+   if ( driContextPriv ) {
+      tdfxContextPtr newFx = (tdfxContextPtr) driContextPriv->driverPrivate;
+      GLcontext *newCtx = newFx->glCtx;
+      GET_CURRENT_CONTEXT(curCtx);
+
+      if ( newFx->driDrawable != driDrawPriv ) {
+	 newFx->driDrawable = driDrawPriv;
+	 newFx->dirty = ~0;
+      }
+      else if (curCtx == newCtx) {
+         /* same drawable, same context -> no-op */
+         return GL_TRUE;
+      }
+
+      if ( !newFx->Glide.Initialized ) {
+	 if ( !tdfxInitContext( driDrawPriv, newFx ) )
+	    return GL_FALSE;
+
+	 LOCK_HARDWARE( newFx );
+
+	 /* FIXME: Force loading of window information */
+	 newFx->width = 0;
+         tdfxUpdateClipping(newCtx);
+         tdfxUploadClipping(newFx);
+
+	 UNLOCK_HARDWARE( newFx );
+      } else {
+	 LOCK_HARDWARE( newFx );
+
+	 grSstSelect( newFx->Glide.Board );
+	 grGlideSetState( newFx->Glide.State );
+
+         tdfxUpdateClipping(newCtx);
+         tdfxUploadClipping(newFx);
+
+	 UNLOCK_HARDWARE( newFx );
+      }
+
+      _mesa_make_current2( newCtx,
+                           (GLframebuffer *) driDrawPriv->driverPrivate,
+                           (GLframebuffer *) driReadPriv->driverPrivate );
+
+      if ( !newCtx->Viewport.Width ) {
+	 _mesa_set_viewport( newCtx, 0, 0, driDrawPriv->w, driDrawPriv->h );
+      }
+   } else {
+      _mesa_make_current( 0, 0 );
+   }
+
+   return GL_TRUE;
+}
+
