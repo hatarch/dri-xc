@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.130 2002/10/12 16:06:38 herrb Exp $
+XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.139 2003/01/28 22:06:08 alanh Exp $
 XCOMM ----------------------------------------------------------------------
 
 /*
@@ -50,6 +50,13 @@ XCOMM the platform-specific parameters - edit site.def to change
 #endif
 #if defined(HasGcc2) && !defined(HasGcc)
 # define HasGcc HasGcc2
+#endif
+
+#ifndef HasCenterLineC
+#define HasCenterLineC NO
+#endif
+#ifndef HasCenterLineCplusplus
+#define HasCenterLineCplusplus NO
 #endif
 
 #ifndef HasClearmake
@@ -118,6 +125,13 @@ XCOMM the platform-specific parameters - edit site.def to change
 #endif
 #ifndef UseEtcX11
 #define UseEtcX11		YES
+#endif
+#ifndef UseInstalledX11
+# define UseInstalledX11        NO
+#endif
+#ifdef UseInstalled
+# undef UseInstalledX11
+# define UseInstalledX11        YES
 #endif
 #if NothingOutsideProjectRoot
 #undef UseEtcX11
@@ -258,12 +272,29 @@ XCOMM the platform-specific parameters - edit site.def to change
 #endif
 #endif
 
+#ifndef CompressManPages
+#define CompressManPages NO
+#endif
+
 #ifndef HasGroff
 #define HasGroff NO
 #endif
 
 #ifndef HasCookieMaker
 #define HasCookieMaker	NO
+#endif
+
+#ifndef DoLoadableServer
+#define DoLoadableServer NO
+#endif
+#ifndef MakeDllModules
+#define MakeDllModules NO
+#endif
+#ifndef StripInstalledPrograms
+#define StripInstalledPrograms NO	/* leave symbol table just in case */
+#endif
+#ifndef StaticNeedsPicForShared
+#define StaticNeedsPicForShared NO
 #endif
 
 #include <Imake.rules>
@@ -323,6 +354,13 @@ XCOMM the platform-specific parameters - edit site.def to change
 
 #ifndef HasLargeTmp
 #define HasLargeTmp		NO	/* be paranoid */
+#endif
+
+#ifndef HasMotif
+#define HasMotif		NO
+#endif
+#ifndef HasBSDAuth
+#define HasBSDAuth		NO
 #endif
 
 #ifndef HasBSD44Sockets
@@ -409,6 +447,9 @@ XCOMM the platform-specific parameters - edit site.def to change
 #ifndef HasGetpeereid
 #define HasGetpeereid		NO
 #endif
+#ifndef NoStrstr
+#define NoStrstr		NO
+#endif
 /* byte-order defaults */
 #ifndef ByteOrder
 #if defined(VaxArchitecture)
@@ -451,6 +492,9 @@ XCOMM the platform-specific parameters - edit site.def to change
 #endif /* ByteOrder */
 #ifndef HasFortran
 #define HasFortran		NO
+#endif
+#ifndef HasGcc2ForCplusplus
+#define HasGcc2ForCplusplus	NO
 #endif
 #ifndef HasCplusplus
 #if HasGcc2ForCplusplus
@@ -509,10 +553,6 @@ XCOMM the platform-specific parameters - edit site.def to change
 /* If the system has the Fontconfig library */
 #ifndef HasFontconfig
 #define HasFontconfig		NO
-#endif
-/* If the system has the libxml2 library */
-#ifndef HasLibxml2
-#define HasLibxml2		NO
 #endif
 #ifndef HasLibpng
 #define HasLibpng		NO
@@ -673,6 +713,9 @@ TCLIBDIR = TclLibDir
 #define TclLibrary
 #endif
 #endif
+#ifndef HasTsLib
+#define HasTsLib NO
+#endif
 /*
  * Libtool has two different behaviours for version numbers.
  * On platforms which support a minor number, the library
@@ -700,9 +743,6 @@ TCLIBDIR = TclLibDir
 #define NeedWidePrototypes	YES	/* mix and match ANSI-C, non-ANSI */
 #endif
 
-#ifndef StripInstalledPrograms
-#define StripInstalledPrograms NO	/* leave symbol table just in case */
-#endif
 #ifndef UseCCMakeDepend			/* use slow cc -E script */
 #define UseCCMakeDepend NO
 #endif
@@ -759,7 +799,7 @@ TCLIBDIR = TclLibDir
  * various standards (e.g., Linux/OpenGL).
  */
 #ifndef SystemUsrLibDir
-#define SystemUsrLibDir /usr/lib
+#define SystemUsrLibDir /usr/LibDirName
 #endif
 #ifndef SystemUsrIncDir
 #define SystemUsrIncDir /usr/include
@@ -840,11 +880,6 @@ TCLIBDIR = TclLibDir
 #endif
 #ifndef ProjectManDefs
 #define ProjectManDefs -D__projectroot__=$(PROJECTROOT)
-#endif
-
-
-#ifndef CompressManPages
-#define CompressManPages NO
 #endif
 
 #ifndef CompressManCmd
@@ -997,17 +1032,8 @@ TCLIBDIR = TclLibDir
 #ifndef HasGcc
 #define HasGcc HasGcc2
 #endif
-#ifndef HasGcc2ForCplusplus
-#define HasGcc2ForCplusplus NO
-#endif
 #ifndef HasBrokenCCForLink
 #define HasBrokenCCForLink NO
-#endif
-#ifndef HasCenterLineC
-#define HasCenterLineC NO
-#endif
-#ifndef HasCenterLineCplusplus
-#define HasCenterLineCplusplus NO
 #endif
 #ifndef CcCmd
 #if HasGcc2
@@ -1079,7 +1105,7 @@ TCLIBDIR = TclLibDir
 #define GzipCmd gzip
 #endif
 #ifndef CppCmd
-#define CppCmd /lib/cpp
+#define CppCmd /LibDirName/cpp
 #endif
 #ifndef RawCppCmd
 #define RawCppCmd CppCmd -undef
@@ -1254,13 +1280,12 @@ TCLIBDIR = TclLibDir
 #define NdbmDefines /**/
 #endif
 #endif
+#ifndef HasLdRunPath
+#define HasLdRunPath NO
+#endif
 #ifndef LdPreLib
 # if !defined(UseInstalled)
-#  if !BuildLibraries && AlternateUsrLibDir
-#   define LdPreLib -L$(BUILDLIBDIR) -L$(USRLIBDIR)
-#  else
-#   define LdPreLib -L$(BUILDLIBDIR)
-#  endif
+#  define LdPreLib -L$(BUILDLIBDIR)
 # else
 # if AlternateUsrLibDir
 #  define LdPreLib -L$(USRLIBDIR)
@@ -1325,6 +1350,9 @@ TCLIBDIR = TclLibDir
 #define ImakeCmd $(IMAKESRC)/imake
 #endif
 #endif
+#ifndef ImakeWarningFlags
+#define ImakeWarningFlags	/* Nothing */
+#endif
 #ifndef DependCmd
 #if UseGccMakeDepend
 #ifdef UseInstalled		/* assume BINDIR in path */
@@ -1347,7 +1375,7 @@ TCLIBDIR = TclLibDir
 #endif
 #endif
 #ifndef DependDefines
-# if UseCCMakedepend || UseGccMakedepend
+# if UseCCMakeDepend || UseGccMakeDepend
 #  define DependDefines /**/
 # else
 #  define DependDefines -DUSE_MAKEDEPEND
@@ -1782,7 +1810,7 @@ MODLDCOMBINEFLAGS = ModuleLdCombineFlags
     SHAREDCODEDEF = SharedCodeDef
          SHLIBDEF = SharedLibraryDef
 #ifdef SharedLibraryLoadFlags
-     SHLIBLDFLAGS = SharedLibraryLoadFlags
+     SHLIBLDFLAGS = SharedLibraryLoadFlags $(SHLIBGLOBALSFLAGS)
 #endif
 /*
  * Here we set up flags needed to produce position-independent code 
@@ -1871,6 +1899,7 @@ MODLDCOMBINEFLAGS = ModuleLdCombineFlags
 #else
 # define TopInclude	-I$(TOP)
 #endif
+
       CDEBUGFLAGS = DefaultCDebugFlags
         CCOPTIONS = DefaultCCOptions	/* to distinguish from param flags */
 /*
@@ -1884,7 +1913,7 @@ MODLDCOMBINEFLAGS = ModuleLdCombineFlags
        ALLDEFINES = $(ALLINCLUDES) $(STD_DEFINES) $(PROTO_DEFINES) $(THREADS_DEFINES) $(MODULE_DEFINES) $(DEFINES) $(EXTRA_DEFINES)
            CFLAGS = $(CDEBUGFLAGS) $(CCOPTIONS) $(THREADS_CFLAGS) $(MODULE_CFLAGS) $(ALLDEFINES)
         LINTFLAGS = $(LINTOPTS) -DLINT $(ALLDEFINES) $(DEPEND_DEFINES)
-         LDPRELIB = LdPreLib
+         LDPRELIB = LdPreLib $(INSTALLED_LIBS)
         LDPOSTLIB = LdPostLib
         LDOPTIONS = $(CDEBUGFLAGS) $(CCOPTIONS)  $(EXTRA_LDOPTIONS) $(THREADS_LDFLAGS) $(LOCAL_LDFLAGS) $(LDPRELIBS)
      CXXLDOPTIONS = $(CXXDEBUGFLAGS) $(CXXOPTIONS) $(EXTRA_LDOPTIONS) $(THREADS_CXXLDFLAGS) $(LOCAL_LDFLAGS) $(LDPRELIBS)
@@ -1925,12 +1954,14 @@ XCOMM Not sure this belongs here
            RM_CMD = $(RM)
 
     IMAKE_DEFINES = /* leave blank, for command line use only */
+   IMAKE_WARNINGS = ImakeWarningFlags
 #ifdef UseInstalled
          IRULESRC = $(CONFIGDIR)	/* used in rules file */
-        IMAKE_CMD = $(IMAKE) -DUseInstalled -I$(IRULESRC) $(IMAKE_DEFINES)
+        IMAKE_CMD = $(IMAKE) -DUseInstalled -I$(IRULESRC) $(IMAKE_DEFINES) \
+		    $(IMAKE_WARNINGS)
 #else
          IRULESRC = $(CONFIGSRC)/cf
-        IMAKE_CMD = $(IMAKE) -I$(IRULESRC) $(IMAKE_DEFINES)
+        IMAKE_CMD = $(IMAKE) -I$(IRULESRC) $(IMAKE_DEFINES) $(IMAKE_WARNINGS)
 #endif
 #if !HasClearmake
      /* clearmake records relevant defines and flags in the build script,
@@ -1972,6 +2003,9 @@ XCOMM Not sure this belongs here
 INSTALLED_INCLUDES = -I$(INCROOT)
 #endif
 
+#if !defined(UseInstalled) && !BuildLibraries && AlternateUsrLibDir
+INSTALLED_LIBS = -L$(USRLIBDIR)
+#endif
 
 #ifdef FixupLibReferences
 FixupLibReferences()
@@ -1983,7 +2017,7 @@ FixupLibReferences()
            OSNAME = OSName
 #endif
     USRLIBDIRPATH = UsrLibDirPath
-        LDPRELIBS = LdPreLibs
+        LDPRELIBS = LdPreLibs $(INSTALLED_LIBS)
        LDPOSTLIBS = LdPostLibs
      TOP_INCLUDES = TopIncludes
   PROJECT_DEFINES = ProjectDefines
@@ -2065,11 +2099,17 @@ CleanSubdirs($(SUBDIRS))
 #endif
 
 /* must be after all install.man rules that install anything */
+#ifndef MakeManKeywords
+#define MakeManKeywords		NO
+#endif
 #if MakeManKeywords		/* typically only at top level */
 install.man:: man_keywords
 #endif
 
 /* must be after all install.man rules that install anything */
+#ifndef MakeHtmlManIndex
+#define MakeHtmlManIndex	NO
+#endif
 #if MakeHtmlManIndex		/* typically only at top level */
 install.man:: html_index
 #endif
