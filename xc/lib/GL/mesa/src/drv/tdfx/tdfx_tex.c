@@ -123,6 +123,8 @@ tdfxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
         fprintf(stderr, "fxmesa: fxTexValidate(...) Start\n");
     }
 
+    ASSERT(ti);
+
     if (ti->validated) {
         if (MESA_VERBOSE & VERBOSE_DRIVER) {
             fprintf(stderr,
