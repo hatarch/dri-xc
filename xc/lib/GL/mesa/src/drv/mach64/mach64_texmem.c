@@ -695,11 +695,6 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
 				  t->tObj->Image[t->tObj->BaseLevel]->Width,
 				  t->tObj->Image[t->tObj->BaseLevel]->Height );
       } else {
-#if !(MACH64_USE_TEXTURE_BLITS)
-	 /* Need to make sure any vertex buffers in the queue complete */
-	 mach64FlushDMALocked( mmesa );
-         mach64WaitForIdleLocked( mmesa );
-#endif
 	 mach64UploadLocalSubImage( mmesa, t, t->tObj->BaseLevel, 0, 0,
 				    t->tObj->Image[t->tObj->BaseLevel]->Width,
 				    t->tObj->Image[t->tObj->BaseLevel]->Height );
@@ -846,11 +841,6 @@ void mach64UploadMultiTexImages( mach64ContextPtr mmesa,
 				    t0->tObj->Image[t0->tObj->BaseLevel]->Width,
 				    t0->tObj->Image[t0->tObj->BaseLevel]->Height );
       } else {
-#if !(MACH64_USE_TEXTURE_BLITS)
-	 /* Need to make sure any vertex buffers in the queue complete */
-	 mach64FlushDMALocked( mmesa );
-         mach64WaitForIdleLocked( mmesa );
-#endif
 	 mach64UploadLocalSubImage( mmesa, t0, t0->tObj->BaseLevel, 0, 0,
 				    t0->tObj->Image[t0->tObj->BaseLevel]->Width,
 				    t0->tObj->Image[t0->tObj->BaseLevel]->Height );
@@ -866,11 +856,6 @@ void mach64UploadMultiTexImages( mach64ContextPtr mmesa,
 			       t1->tObj->Image[t1->tObj->BaseLevel]->Width,
 			       t1->tObj->Image[t1->tObj->BaseLevel]->Height );
       } else {
-#if !(MACH64_USE_TEXTURE_BLITS)
-	 /* Need to make sure any vertex buffers in the queue complete */
-	 mach64FlushDMALocked( mmesa );
-	 mach64WaitForIdleLocked( mmesa );
-#endif
 	 mach64UploadLocalSubImage( mmesa, t1, t1->tObj->BaseLevel, 0, 0,
 			       t1->tObj->Image[t1->tObj->BaseLevel]->Width,
 			       t1->tObj->Image[t1->tObj->BaseLevel]->Height );
