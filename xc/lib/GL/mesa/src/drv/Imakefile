@@ -31,6 +31,9 @@ DRIVER += ffb
 #if GlxBuiltInSIS
 DRIVER += sis
 #endif
+#if GlxBuiltInMach64
+DRIVER += common mach64
+#endif
 
 SUBDIRS = $(DRIVER)
 #else
@@ -40,16 +43,18 @@ SUBDIRS += gamma
 SUBDIRS += tdfx
 #endif
 SUBDIRS += common
+SUBDIRS += mach64
 SUBDIRS += mga
 SUBDIRS += i810
 SUBDIRS += r128
 SUBDIRS += sis
-#elif defined(AlphaArchitecture) 
+#elif defined(AlphaArchitecture)
 SUBDIRS += gamma
 #if HasGlide3
 SUBDIRS += tdfx
 #endif
 SUBDIRS += common
+SUBDIRS += mach64
 SUBDIRS += mga
 SUBDIRS += r128
 #elif defined(SparcArchitecture)

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiscreen.c,v 1.12 2000/10/11 22:52:57 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiscreen.c,v 1.12 2000/10/11 22:52:57 tsi Exp $ */ /* -*- mode: c; c-basic-offset: 4 -*- */
 /*
  * Copyright 1999 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -19,15 +19,22 @@
  * DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
+ *
+ * DRI support by Gareth Hughes <gareth@valinux.com>
  */
 
 #include "ati.h"
 #include "aticonsole.h"
 #include "atidac.h"
 #include "atidga.h"
+#include "atidri.h"
+#include "atimach64.h"
 #include "atimode.h"
 #include "atiscreen.h"
 #include "atistruct.h"
+
+#include "mach64_dri.h"
+#include "mach64_sarea.h"
 
 #include "shadowfb.h"
 #include "xf86cmap.h"
@@ -85,6 +92,24 @@ ATIRefreshArea
 }
 
 /*
+ * ATIMinBits --
+ *
+ * Compute log base 2 of val.
+ */
+static int
+ATIMinBits
+(
+    int val
+)
+{
+    int bits;
+
+    if (!val) return 1;
+    for (bits = 0; val; val >>= 1, ++bits);
+    return bits;
+}
+
+/*
  * ATIScreenInit --
  *
  * This function is called by DIX to initialise the screen.
@@ -102,6 +127,9 @@ ATIScreenInit
     ATIPtr       pATI        = ATIPTR(pScreenInfo);
     pointer      pFB;
     int          VisualMask;
+    BoxRec       ScreenArea;
+
+    pScreenInfo->fbOffset = 0;
 
     /* Set video hardware state */
     if (!ATIEnterGraphics(pScreen, pScreenInfo, pATI))
@@ -133,6 +161,35 @@ ATIScreenInit
             pATI->OptionShadowFB = FALSE;
         }
     }
+
+#ifdef XF86DRI
+    /* Setup DRI after visuals have been established, but before
+     * cfbScreenInit is called.  cfbScreenInit will eventually call the
+     * driver's InitGLXVisuals call back.
+     */
+    {
+	/* FIXME: When we move to dynamic allocation of back and depth
+	 * buffers, we will want to revisit the following check for 3
+	 * times the virtual size of the screen below.
+	 */
+	int cpp = pATI->bitsPerPixel >> 3;
+	int maxY = pATI->VideoRAM * 1024 / (pATI->displayWidth * cpp);
+
+	if ( maxY > pScreenInfo->virtualY * 3 + ATI_DRI_XAA_LINES )
+	{
+	    pATI->directRenderingEnabled = ATIDRIScreenInit(pScreen);
+	}
+	else
+	{
+	    xf86DrvMsg(iScreen, X_WARNING,
+		       "DRI static buffer allocation failed -- "
+		       "need at least %d kB video memory\n",
+		       (pScreenInfo->displayWidth *
+			pScreenInfo->virtualY * cpp * 3 + 1023) / 1024);
+	    pATI->directRenderingEnabled = FALSE;
+	}
+    }
+#endif
 
     /* Initialise framebuffer layer */
     switch (pATI->bitsPerPixel)
@@ -220,6 +277,137 @@ ATIScreenInit
     /* Initialise DGA support */
     (void)ATIDGAInit(pScreenInfo, pScreen, pATI);
 
+    /* Memory manager setup */
+#ifdef XF86DRI
+    if (pATI->directRenderingEnabled)
+    {
+	ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
+	FBAreaPtr fbarea;
+	int cpp = pATI->bitsPerPixel >> 3;
+	int widthBytes = pScreenInfo->displayWidth * cpp;
+	int fbSize = pATI->VideoRAM * 1024;
+	int bufferSize = pScreenInfo->virtualY * widthBytes;
+	int l, total;
+	int scanlines;
+
+	pATIDRIServer->frontOffset = 0;
+	pATIDRIServer->frontPitch = widthBytes;
+
+	/* Try for front, back, depth, and one viewport's worth of
+	 * pixmap cache.  Should be enough for at least a fullscreen
+	 * background image.
+	 */
+	pATIDRIServer->textureSize = fbSize - (3 * bufferSize +
+					       ATI_DRI_XAA_LINES * widthBytes);
+
+	l = ATIMinBits((pATIDRIServer->textureSize-1) / MACH64_NR_TEX_REGIONS);
+	if (l < MACH64_LOG_TEX_GRANULARITY) l = MACH64_LOG_TEX_GRANULARITY;
+
+	/* Round the texture size up to the nearest whole number of
+	 * texture regions.  Again, be greedy about this, don't round
+	 * down.
+	 */
+	pATIDRIServer->logTextureGranularity = l;
+	pATIDRIServer->textureSize =
+	    (pATIDRIServer->textureSize >> l) << l;
+
+	total = fbSize - pATIDRIServer->textureSize;
+	scanlines = total / widthBytes;
+	if (scanlines > ATIMach64MaxY) scanlines = ATIMach64MaxY;
+
+	/* Recalculate the texture offset and size to accomodate any
+	 * rounding to a whole number of scanlines.
+	 * FIXME: Is this actually needed?
+	 */
+	pATIDRIServer->textureOffset = scanlines * widthBytes;
+	pATIDRIServer->textureSize = fbSize - pATIDRIServer->textureOffset;
+
+	ScreenArea.x1 = 0;
+	ScreenArea.y1 = 0;
+	ScreenArea.x2 = pATI->displayWidth;
+	ScreenArea.y2 = scanlines;
+
+	if (!xf86InitFBManager(pScreen, &ScreenArea))
+	{
+	    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		       "Memory manager initialization to (%d,%d) (%d,%d) failed\n",
+		       ScreenArea.x1, ScreenArea.y1,
+		       ScreenArea.x2, ScreenArea.y2);
+	    return FALSE;
+	}
+	else
+	{
+	    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		       "Memory manager initialized to (%d,%d) (%d,%d)\n",
+		       ScreenArea.x1, ScreenArea.y1, ScreenArea.x2, ScreenArea.y2);
+	}
+
+	/*
+	 * Allocate the shared back buffer.
+	 */
+	fbarea = xf86AllocateOffscreenArea(pScreen,
+					   pScreenInfo->virtualX,
+					   pScreenInfo->virtualY,
+					   32, NULL, NULL, NULL);
+	if (fbarea)
+	{
+	    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		       "Reserved back buffer from (%d,%d) to (%d,%d)\n",
+		       fbarea->box.x1, fbarea->box.y1,
+		       fbarea->box.x2, fbarea->box.y2);
+
+	    pATIDRIServer->backOffset = (fbarea->box.y1 * widthBytes +
+					 fbarea->box.x1 * cpp);
+	    pATIDRIServer->backPitch = widthBytes;
+	}
+	else
+	{
+	    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		       "Unable to reserve back buffer\n");
+	    pATIDRIServer->backOffset = -1;
+	    pATIDRIServer->backPitch = -1;
+	}
+
+        /* Allocate the shared depth buffer */
+	fbarea = xf86AllocateOffscreenArea(pScreen,
+					   pScreenInfo->virtualX,
+					   pScreenInfo->virtualY,
+					   32, NULL, NULL, NULL);
+	if (fbarea)
+	{
+	    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		       "Reserved depth buffer from (%d,%d) to (%d,%d)\n",
+		       fbarea->box.x1, fbarea->box.y1,
+		       fbarea->box.x2, fbarea->box.y2);
+
+	    pATIDRIServer->depthOffset = (fbarea->box.y1 * widthBytes +
+					  fbarea->box.x1 * cpp);
+	    pATIDRIServer->depthPitch = widthBytes;
+	}
+	else
+	{
+	    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		       "Unable to reserve depth buffer\n");
+	    pATIDRIServer->depthOffset = -1;
+	    pATIDRIServer->depthPitch = -1;
+	}
+
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		   "Reserved %d kb for textures at offset 0x%x\n",
+		   pATIDRIServer->textureSize/1024, total);
+    }
+    else
+#endif
+    {
+	ScreenArea.x1 = ScreenArea.y1 = 0;
+	ScreenArea.x2 = pATI->displayWidth;
+	ScreenArea.y2 = pScreenInfo->videoRam * 1024 * 8 / pATI->displayWidth /
+	    pATI->bitsPerPixel;
+	if ((unsigned)ScreenArea.y2 > ATIMach64MaxY)
+	    ScreenArea.y2 = ATIMach64MaxY;
+	xf86InitFBManager(pScreen, &ScreenArea);
+    }
+
     /* Setup acceleration */
     if (!ATIModeAccelInit(pScreenInfo, pScreen, pATI))
         return FALSE;
@@ -270,6 +458,23 @@ ATIScreenInit
     if (serverGeneration == 1)
         xf86ShowUnusedOptions(pScreenInfo->scrnIndex, pScreenInfo->options);
 
+#ifdef XF86DRI
+    /* DRI finalization */
+    if (pATI->directRenderingEnabled) {
+	/* Now that mi, cfb, drm and others have done their thing,
+	 * complete the DRI setup.
+	 */
+	pATI->directRenderingEnabled = ATIDRIFinishScreenInit(pScreen);
+    }
+    if (pATI->directRenderingEnabled) {
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		   "Direct rendering enabled\n");
+    } else {
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		   "Direct rendering disabled\n");
+    }
+#endif
+
     return TRUE;
 }
 
@@ -288,6 +493,15 @@ ATICloseScreen
     ScrnInfoPtr pScreenInfo = xf86Screens[iScreen];
     ATIPtr      pATI        = ATIPTR(pScreenInfo);
     Bool        Closed      = TRUE;
+
+#ifdef XF86DRI
+    /* Disable direct rendering */
+    if (pATI->directRenderingEnabled)
+    {
+	ATIDRICloseScreen(pScreen);
+	pATI->directRenderingEnabled = FALSE;
+    }
+#endif
 
     if (pATI->pXAAInfo)
     {

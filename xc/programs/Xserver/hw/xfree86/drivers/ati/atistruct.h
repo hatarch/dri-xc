@@ -28,6 +28,18 @@
 #include "aticlock.h"
 #include "atiregs.h"
 
+/*
+ * DRI support
+ */
+#ifdef XF86DRI
+#define _XF86DRI_SERVER_
+#include "atidripriv.h"
+#include "mach64_dri.h"
+#include "sarea.h"
+#include "xf86dri.h"
+#include "dri.h"
+#endif
+
 #include "xf86Resources.h"
 #include "xaa.h"
 
@@ -379,6 +391,19 @@ typedef struct _ATIRec
      * Wrapped functions.
      */
     CloseScreenProcPtr CloseScreen;
+
+   /*
+    * DRI data.
+    */
+#ifdef XF86DRI
+   int directRenderingEnabled;
+   DRIInfoPtr pDRIInfo;
+   int drmFD;
+   int numVisualConfigs;
+   __GLXvisualConfig *pVisualConfigs;
+   ATIConfigPrivPtr pVisualConfigsPriv;
+   ATIDRIServerInfoPtr pDRIServerInfo;
+#endif
 } ATIRec;
 
 #define ATIPTR(_p) ((ATIPtr)((_p)->driverPrivate))

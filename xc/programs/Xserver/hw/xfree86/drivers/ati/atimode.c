@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimode.c,v 1.1 2000/10/11 22:52:56 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimode.c,v 1.1 2000/10/11 22:52:56 tsi Exp $ */ /* -*- mode: c; c-basic-offset: 4 -*- */
 /*
  * Copyright 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -1128,8 +1128,6 @@ ATIModeAccelInit
     ATIPtr      pATI
 )
 {
-    BoxRec ScreenArea;
-
     if (!pATI->OptionAccel)
         return TRUE;
 
@@ -1147,14 +1145,6 @@ ATIModeAccelInit
             pATI->pXAAInfo = NULL;
             return FALSE;
     }
-
-    ScreenArea.x1 = ScreenArea.y1 = 0;
-    ScreenArea.x2 = pATI->displayWidth;
-    ScreenArea.y2 = pScreenInfo->videoRam * 1024 * 8 / pATI->displayWidth /
-        pATI->bitsPerPixel;
-    if ((unsigned)ScreenArea.y2 > ATIMach64MaxY)
-        ScreenArea.y2 = ATIMach64MaxY;
-    xf86InitFBManager(pScreen, &ScreenArea);
 
     if (XAAInit(pScreen, pATI->pXAAInfo))
         return TRUE;

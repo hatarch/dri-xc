@@ -229,6 +229,22 @@ REQUIREDLIBS += -lglide3 -ldl
 
   GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/sis
 
+#elif GlxBuiltInMach64
+
+  MACH64OBJS = mesa/src/drv/mach64/?*.o
+ MACH64UOBJS = mesa/src/drv/mach64/unshared/?*.o
+ MACH64DOBJS = mesa/src/drv/mach64/debugger/?*.o
+ MACH64POBJS = mesa/src/drv/mach64/profiled/?*.o
+ MACH64DONES = mesa/src/drv/mach64/DONE
+
+     DRVOBJS = $(MACH64OBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+    DRVUOBJS = $(MACH64UOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(MACH64DOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(MACH64POBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(MACH64DONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/mach64
+
 #elif GlxBuiltInMesa
 
 #ifndef GlxDriverUsesMesa
@@ -264,7 +280,7 @@ MakeSubdirs($(GLXSUBDIRS))
 #ifdef OS2Architecture
         OBJS = $(LIBNAME).a
 #else
-        OBJS = $(GLXOBJS) $(DRIOBJS) $(DRVOBJS) 
+        OBJS = $(GLXOBJS) $(DRIOBJS) $(DRVOBJS)
 #endif
 
 #if HasSharedLibraries
@@ -339,6 +355,7 @@ XCOMM libGL has now been made, continue with building the drivers.
     !GlxBuiltInR128 && \
     !GlxBuiltInFfb && \
     !GlxBuiltInSIS && \
+    !GlxBuiltInMach64 && \
     !GlxBuiltInMesa
 
 DRIVERSUBDIRS = mesa/src/drv
