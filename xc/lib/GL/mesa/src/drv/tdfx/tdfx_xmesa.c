@@ -110,7 +110,7 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 
   v->display = display;
   v->level = level;
-    v->gl_visual = gl_create_visual(rgb_flag, GL_FALSE, db_flag, stereo_flag,
+  v->gl_visual = gl_create_visual(rgb_flag, GL_FALSE, db_flag, stereo_flag,
                                   depth_size, stencil_size, accum_size, 0,
                                   count_bits(visinfo->red_mask),
                                   count_bits(visinfo->green_mask),
