@@ -54,7 +54,7 @@ void tdfxGetLock( tdfxContextPtr fxMesa )
     drmGetLock( fxMesa->driFd, fxMesa->hHWContext, 0 );
 
     /* This macro will update dPriv's cliprects if needed */
-    DRI_VALIDATE_DRAWABLE_INFO( cPriv->display, sPriv, dPriv );
+    DRI_VALIDATE_DRAWABLE_INFO( sPriv, dPriv );
 
     if ( saPriv->fifoOwner != fxMesa->hHWContext ) {
         fxMesa->Glide.grDRIImportFifo( saPriv->fifoPtr, saPriv->fifoRead );

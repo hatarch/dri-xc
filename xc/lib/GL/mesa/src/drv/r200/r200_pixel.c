@@ -32,19 +32,17 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
+#include "glheader.h"
 #include "enums.h"
 #include "mtypes.h"
 #include "macros.h"
 #include "texutil.h"
+#include "swrast/swrast.h"
+
 #include "r200_context.h"
 #include "r200_ioctl.h"
 #include "r200_pixel.h"
 #include "r200_swtcl.h"
-
-#include "xf86drm.h"
-#include "swrast/swrast.h"
-
-
 
 
 
@@ -96,7 +94,7 @@ check_color_per_fragment_ops( const GLcontext *ctx )
 		    !ctx->Color.ColorMask[2] ||
 		    !ctx->Color.ColorMask[3] ||
 		    ctx->Color.ColorLogicOpEnabled ||
-		    ctx->Texture._ReallyEnabled ||
+		    ctx->Texture._EnabledUnits ||
 		    ctx->Depth.OcclusionTest
            ) &&
 	   ctx->Current.RasterPosValid);

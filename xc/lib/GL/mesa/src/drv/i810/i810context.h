@@ -30,8 +30,6 @@ typedef struct i810_context_t i810Context;
 typedef struct i810_context_t *i810ContextPtr;
 typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
-#include <X11/Xlibint.h>
-
 #include "mtypes.h"
 #include "mm.h"
 
@@ -175,7 +173,6 @@ struct i810_context_t {
    drmContext hHWContext;
    drmLock *driHwLock;
    int driFd;
-   Display *display;
 
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;

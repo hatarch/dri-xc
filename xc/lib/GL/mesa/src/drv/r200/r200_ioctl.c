@@ -32,6 +32,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "macros.h"
+#include "context.h"
+#include "swrast/swrast.h"
+
 #include "r200_context.h"
 #include "r200_state.h"
 #include "r200_ioctl.h"
@@ -39,15 +45,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_sanity.h"
 #include "radeon_reg.h"
 
-#include "mem.h"
-#include "macros.h"
-#include "context.h"
-#include "swrast/swrast.h"
+#include <unistd.h>  /* for usleep() */
+
 
 #define R200_TIMEOUT             512
 #define R200_IDLE_RETRY           16
 
-#undef usleep
 
 static void do_usleep( int nr, const char *caller )
 {
@@ -142,7 +145,7 @@ void r200FlushCmdBuf( r200ContextPtr rmesa, const char *caller )
    UNLOCK_HARDWARE( rmesa );
 
    if (ret) {
-      fprintf(stderr, "drmRadeonCmdBuffer: %d\n", ret);
+      fprintf(stderr, "drmRadeonCmdBuffer: %d (exiting)\n", ret);
       exit(ret);
    }
 }

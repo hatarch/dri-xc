@@ -44,6 +44,7 @@ typedef struct radeon_context radeonContextRec;
 typedef struct radeon_context *radeonContextPtr;
 
 #include "mtypes.h"
+#include "macros.h"
 #include "radeon_lock.h"
 #include "radeon_screen.h"
 #include "mm.h"
@@ -474,8 +475,6 @@ struct radeon_dma {
 };
 
 struct radeon_dri_mirror {
-   Display *display;			/* X server display */
-
    __DRIcontextPrivate	*context;	/* DRI context */
    __DRIscreenPrivate	*screen;	/* DRI screen */
    __DRIdrawablePrivate	*drawable;	/* DRI drawable bound to this ctx */

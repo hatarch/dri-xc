@@ -1,9 +1,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.5
+ * Version:  4.1
  *
- * Copyright (C) 1999-2001  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -23,41 +23,35 @@
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
+#ifndef TEXCOMPRESS_H
+#define TEXCOMPRESS_H
 
-#include "glheader.h"
-#include "macros.h"
-#include "mem.h"
-#include "s_context.h"
-#include "s_scissor.h"
+#include "mtypes.h"
 
 
-/*
- * Apply the scissor test to a span of pixels.
- * Return:  0 = all pixels in the span are outside the scissor box.
- *          n = mask[n-1] is the last one to be visible
- */
-GLuint
-_mesa_scissor_span(GLcontext *ctx, GLuint n, GLint x, GLint y, GLubyte mask[])
-{
-   /* first check if whole span is outside the scissor box */
-   if (y < ctx->DrawBuffer->_Ymin
-       || y >= ctx->DrawBuffer->_Ymax
-       || x > ctx->DrawBuffer->_Xmax
-       || x + (GLint) n - 1 < ctx->DrawBuffer->_Xmin) {
-      return 0;
-   }
-   else {
-      const GLint xMin = ctx->DrawBuffer->_Xmin;
-      const GLint xMax = ctx->DrawBuffer->_Xmax;
+extern GLuint
+_mesa_get_compressed_formats( GLcontext *ctx, GLint *formats );
 
-      if (x < xMin)
-         BZERO(mask, (xMin-x) * sizeof(GLubyte));
+extern GLuint
+_mesa_compressed_texture_size( GLcontext *ctx,
+                               GLsizei width, GLsizei height, GLsizei depth,
+                               GLenum format );
 
-      if (x + (GLint) n > xMax) {
-         BZERO(mask + xMax - x, (n - (xMax - x)) * sizeof(GLubyte));
-         return (GLuint) (xMax - x);
-      }
+extern GLint
+_mesa_compressed_row_stride(GLenum format, GLsizei width);
 
-      return n;
-   }
-}
+
+extern GLubyte *
+_mesa_compressed_image_address(GLint col, GLint row, GLint img,
+                               GLenum format,
+                               GLsizei width, const GLubyte *image);
+
+
+extern void
+_mesa_compress_teximage( GLcontext *ctx, GLsizei width, GLsizei height,
+                         GLenum srcFormat, const GLchan *source,
+                         GLint srcRowStride,
+                         const struct gl_texture_format *dstFormat,
+                         GLubyte *dest, GLint dstRowStride );
+
+#endif /* TEXCOMPRESS_H */

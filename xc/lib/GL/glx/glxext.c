@@ -450,6 +450,11 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	if (priv->driDisplay.private &&
 		priv->driDisplay.createScreen &&
 		priv->driDisplay.createScreen[i]) {
+	    /* register glx extensions */
+            __DRIdriver *driver = driGetDriver(dpy, i);
+	    if (driver && driver->registerExtensionsFunc)
+		(*driver->registerExtensionsFunc)();
+	    /* screen initialization (bootstrap the driver) */
 	    psc->driScreen.private =
 		(*(priv->driDisplay.createScreen[i]))(dpy, i, &psc->driScreen,
 						 psc->numConfigs,

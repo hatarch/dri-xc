@@ -33,17 +33,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 #include "glheader.h"
-#include "radeon_context.h"
-#include "radeon_state.h"
-#include "radeon_ioctl.h"
-#include "radeon_tex.h"
-#include "radeon_tcl.h"
-#include "radeon_vtxfmt.h"
-
+#include "imports.h"
 #include "api_noop.h"
 #include "api_arrayelt.h"
 #include "context.h"
-#include "mem.h"
 #include "mmath.h"
 #include "mtypes.h"
 #include "enums.h"
@@ -56,6 +49,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/tnl.h"
 #include "tnl/t_context.h"
 #include "tnl/t_array_api.h"
+
+#include "radeon_context.h"
+#include "radeon_state.h"
+#include "radeon_ioctl.h"
+#include "radeon_tex.h"
+#include "radeon_tcl.h"
+#include "radeon_vtxfmt.h"
 
 struct radeon_vb vb;
 
@@ -108,45 +108,45 @@ void radeon_copy_to_current( GLcontext *ctx )
    assert(vb.context == ctx);
 
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_N0) {
-      ctx->Current.Normal[0] = vb.normalptr[0];
-      ctx->Current.Normal[1] = vb.normalptr[1];
-      ctx->Current.Normal[2] = vb.normalptr[2];
+      ctx->Current.Attrib[VERT_ATTRIB_NORMAL][0] = vb.normalptr[0];
+      ctx->Current.Attrib[VERT_ATTRIB_NORMAL][1] = vb.normalptr[1];
+      ctx->Current.Attrib[VERT_ATTRIB_NORMAL][2] = vb.normalptr[2];
    }
 
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_PKCOLOR) {
-      ctx->Current.Color[0] = UBYTE_TO_FLOAT( vb.colorptr->red );
-      ctx->Current.Color[1] = UBYTE_TO_FLOAT( vb.colorptr->green );
-      ctx->Current.Color[2] = UBYTE_TO_FLOAT( vb.colorptr->blue );
-      ctx->Current.Color[3] = UBYTE_TO_FLOAT( vb.colorptr->alpha );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0] = UBYTE_TO_FLOAT( vb.colorptr->red );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1] = UBYTE_TO_FLOAT( vb.colorptr->green );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2] = UBYTE_TO_FLOAT( vb.colorptr->blue );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3] = UBYTE_TO_FLOAT( vb.colorptr->alpha );
    } 
    
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_FPCOLOR) {
-      ctx->Current.Color[0] = vb.floatcolorptr[0];
-      ctx->Current.Color[1] = vb.floatcolorptr[1];
-      ctx->Current.Color[2] = vb.floatcolorptr[2];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0] = vb.floatcolorptr[0];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1] = vb.floatcolorptr[1];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2] = vb.floatcolorptr[2];
    }
 
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_FPALPHA)
-      ctx->Current.Color[3] = vb.floatcolorptr[3];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3] = vb.floatcolorptr[3];
       
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_PKSPEC) {
-      ctx->Current.SecondaryColor[0] = UBYTE_TO_FLOAT( vb.specptr->red );
-      ctx->Current.SecondaryColor[1] = UBYTE_TO_FLOAT( vb.specptr->green );
-      ctx->Current.SecondaryColor[2] = UBYTE_TO_FLOAT( vb.specptr->blue );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][0] = UBYTE_TO_FLOAT( vb.specptr->red );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][1] = UBYTE_TO_FLOAT( vb.specptr->green );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][2] = UBYTE_TO_FLOAT( vb.specptr->blue );
    } 
 
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_ST0) {
-      ctx->Current.Texcoord[0][0] = vb.texcoordptr[0][0];
-      ctx->Current.Texcoord[0][1] = vb.texcoordptr[0][1];
-      ctx->Current.Texcoord[0][2] = 0.0F;
-      ctx->Current.Texcoord[0][3] = 1.0F;
+      ctx->Current.Attrib[VERT_ATTRIB_TEX0][0] = vb.texcoordptr[0][0];
+      ctx->Current.Attrib[VERT_ATTRIB_TEX0][1] = vb.texcoordptr[0][1];
+      ctx->Current.Attrib[VERT_ATTRIB_TEX0][2] = 0.0F;
+      ctx->Current.Attrib[VERT_ATTRIB_TEX0][3] = 1.0F;
    }
 
    if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_ST1) {
-      ctx->Current.Texcoord[1][0] = vb.texcoordptr[1][0];
-      ctx->Current.Texcoord[1][1] = vb.texcoordptr[1][1];
-      ctx->Current.Texcoord[1][2] = 0.0F;
-      ctx->Current.Texcoord[1][3] = 1.0F;
+      ctx->Current.Attrib[VERT_ATTRIB_TEX1][0] = vb.texcoordptr[1][0];
+      ctx->Current.Attrib[VERT_ATTRIB_TEX1][1] = vb.texcoordptr[1][1];
+      ctx->Current.Attrib[VERT_ATTRIB_TEX1][2] = 0.0F;
+      ctx->Current.Attrib[VERT_ATTRIB_TEX1][3] = 1.0F;
    }
 
    ctx->Driver.NeedFlush &= ~FLUSH_UPDATE_CURRENT;
@@ -390,7 +390,7 @@ static void VFMT_FALLBACK( const char *caller )
    glBegin( prim );
    
    if (rmesa->vb.installed_color_3f_sz == 4)
-      alpha = ctx->Current.Color[3];
+      alpha = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3];
 
    /* Replay saved vertices
     */
@@ -576,8 +576,8 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
 	    ind |= RADEON_CP_VC_FRMT_N0;
 	 }
       } else {
-	 if (ctx->Current.Texcoord[0][2] != 0.0F ||
-	     ctx->Current.Texcoord[0][3] != 1.0) {
+	 if (ctx->Current.Attrib[VERT_ATTRIB_TEX0][2] != 0.0F ||
+	     ctx->Current.Attrib[VERT_ATTRIB_TEX0][3] != 1.0) {
 	    if (RADEON_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
 	       fprintf(stderr, "%s: rq0\n", __FUNCTION__);
 	    return GL_FALSE;
@@ -592,8 +592,8 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
 	    ind |= RADEON_CP_VC_FRMT_N0;
 	 }
       } else {
-	 if (ctx->Current.Texcoord[1][2] != 0.0F ||
-	     ctx->Current.Texcoord[1][3] != 1.0) {
+	 if (ctx->Current.Attrib[VERT_ATTRIB_TEX1][2] != 0.0F ||
+	     ctx->Current.Attrib[VERT_ATTRIB_TEX1][3] != 1.0) {
 	    if (RADEON_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
 	       fprintf(stderr, "%s: rq1\n", __FUNCTION__);
 	    return GL_FALSE;
@@ -610,11 +610,11 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    vb.vertex_size = 3;
    rmesa->vb.prim = &ctx->Driver.CurrentExecPrimitive;
 
-   vb.normalptr = ctx->Current.Normal;
+   vb.normalptr = ctx->Current.Attrib[VERT_ATTRIB_NORMAL];
    vb.colorptr = NULL;
-   vb.floatcolorptr = ctx->Current.Color;
-   vb.texcoordptr[0] = ctx->Current.Texcoord[0];
-   vb.texcoordptr[1] = ctx->Current.Texcoord[1];
+   vb.floatcolorptr = ctx->Current.Attrib[VERT_ATTRIB_COLOR0];
+   vb.texcoordptr[0] = ctx->Current.Attrib[VERT_ATTRIB_TEX0];
+   vb.texcoordptr[1] = ctx->Current.Attrib[VERT_ATTRIB_TEX1];
 
    /* Run through and initialize the vertex components in the order
     * the hardware understands:
@@ -622,55 +622,55 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    if (ind & RADEON_CP_VC_FRMT_N0) {
       vb.normalptr = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 3;
-      vb.normalptr[0] = ctx->Current.Normal[0];
-      vb.normalptr[1] = ctx->Current.Normal[1];
-      vb.normalptr[2] = ctx->Current.Normal[2];
+      vb.normalptr[0] = ctx->Current.Attrib[VERT_ATTRIB_NORMAL][0];
+      vb.normalptr[1] = ctx->Current.Attrib[VERT_ATTRIB_NORMAL][1];
+      vb.normalptr[2] = ctx->Current.Attrib[VERT_ATTRIB_NORMAL][2];
    }
 
    if (ind & RADEON_CP_VC_FRMT_PKCOLOR) {
       vb.colorptr = &vb.vertex[vb.vertex_size].color;
       vb.vertex_size += 1;
-      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->red,   ctx->Current.Color[0] );
-      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->green, ctx->Current.Color[1] );
-      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->blue,  ctx->Current.Color[2] );
-      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->alpha, ctx->Current.Color[3] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->red,   ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->green, ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->blue,  ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->alpha, ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3] );
    }
 
    if (ind & RADEON_CP_VC_FRMT_FPCOLOR) {
       assert(!(ind & RADEON_CP_VC_FRMT_PKCOLOR));
       vb.floatcolorptr = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 3;
-      vb.floatcolorptr[0] = ctx->Current.Color[0];
-      vb.floatcolorptr[1] = ctx->Current.Color[1];
-      vb.floatcolorptr[2] = ctx->Current.Color[2];
+      vb.floatcolorptr[0] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0];
+      vb.floatcolorptr[1] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1];
+      vb.floatcolorptr[2] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2];
 
       if (ind & RADEON_CP_VC_FRMT_FPALPHA) {
 	 vb.vertex_size += 1;
-	 vb.floatcolorptr[3] = ctx->Current.Color[3];
+	 vb.floatcolorptr[3] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3];
       }
    }
    
    if (ind & RADEON_CP_VC_FRMT_PKSPEC) {
       vb.specptr = &vb.vertex[vb.vertex_size].color;
       vb.vertex_size += 1;
-      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->red,   ctx->Current.SecondaryColor[0] );
-      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->green, ctx->Current.SecondaryColor[1] );
-      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->blue,  ctx->Current.SecondaryColor[2] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->red,   ctx->Current.Attrib[VERT_ATTRIB_COLOR1][0] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->green, ctx->Current.Attrib[VERT_ATTRIB_COLOR1][1] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->blue,  ctx->Current.Attrib[VERT_ATTRIB_COLOR1][2] );
    }
 
 
    if (ind & RADEON_CP_VC_FRMT_ST0) {
       vb.texcoordptr[0] = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 2;
-      vb.texcoordptr[0][0] = ctx->Current.Texcoord[0][0];
-      vb.texcoordptr[0][1] = ctx->Current.Texcoord[0][1];   
+      vb.texcoordptr[0][0] = ctx->Current.Attrib[VERT_ATTRIB_TEX0][0];
+      vb.texcoordptr[0][1] = ctx->Current.Attrib[VERT_ATTRIB_TEX0][1];   
    } 
 
    if (ind & RADEON_CP_VC_FRMT_ST1) {
       vb.texcoordptr[1] = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 2;
-      vb.texcoordptr[1][0] = ctx->Current.Texcoord[1][0];
-      vb.texcoordptr[1][1] = ctx->Current.Texcoord[1][1];
+      vb.texcoordptr[1][0] = ctx->Current.Attrib[VERT_ATTRIB_TEX1][0];
+      vb.texcoordptr[1][1] = ctx->Current.Attrib[VERT_ATTRIB_TEX1][1];
    } 
 
    if (rmesa->vb.installed_vertex_format != rmesa->vb.vertex_format) {

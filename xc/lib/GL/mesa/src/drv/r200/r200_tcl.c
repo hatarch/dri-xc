@@ -32,14 +32,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include "r200_context.h"
-#include "r200_state.h"
-#include "r200_ioctl.h"
-#include "r200_tex.h"
-#include "r200_tcl.h"
-#include "r200_swtcl.h"
-#include "r200_maos.h"
-
+#include "glheader.h"
+#include "imports.h"
 #include "mmath.h"
 #include "mtypes.h"
 #include "enums.h"
@@ -49,6 +43,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "array_cache/acache.h"
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
+
+#include "r200_context.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
+#include "r200_tex.h"
+#include "r200_tcl.h"
+#include "r200_swtcl.h"
+#include "r200_maos.h"
 
 
 
@@ -320,7 +322,7 @@ static void r200_check_tcl_render( GLcontext *ctx,
 				     struct gl_pipeline_stage *stage )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   GLuint inputs = VERT_OBJ;
+   GLuint inputs = VERT_BIT_POS;
 
    /* Validate state:
     */
@@ -338,37 +340,37 @@ static void r200_check_tcl_render( GLcontext *ctx,
       /* Make all this event-driven:
        */
       if (ctx->Light.Enabled) {
-	 inputs |= VERT_NORM;
+	 inputs |= VERT_BIT_NORMAL;
 
 	 if (ctx->Light.ColorMaterialEnabled) {
-	    inputs |= VERT_RGBA;
+	    inputs |= VERT_BIT_COLOR0;
 	 }
       }
       else {
-	 inputs |= VERT_RGBA;
+	 inputs |= VERT_BIT_COLOR0;
 	 
 	 if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) {
-	    inputs |= VERT_SPEC_RGB;
+	    inputs |= VERT_BIT_COLOR1;
 	 }
       }
 
       if (ctx->Texture.Unit[0]._ReallyEnabled) {
 	 if (ctx->Texture.Unit[0].TexGenEnabled) {
 	    if (rmesa->TexGenNeedNormals[0]) {
-	       inputs |= VERT_NORM;
+	       inputs |= VERT_BIT_NORMAL;
 	    }
 	 } else {
-	    inputs |= VERT_TEX(0);
+	    inputs |= VERT_BIT_TEX0;
 	 }
       }
 
       if (ctx->Texture.Unit[1]._ReallyEnabled) {
 	 if (ctx->Texture.Unit[1].TexGenEnabled) {
 	    if (rmesa->TexGenNeedNormals[1]) {
-	       inputs |= VERT_NORM;
+	       inputs |= VERT_BIT_NORMAL;
 	    }
 	 } else {
-	    inputs |= VERT_TEX(1);
+	    inputs |= VERT_BIT_TEX1;
 	 }
       }
 

@@ -34,17 +34,21 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "colormac.h"
+#include "context.h"
+#include "enums.h"
+#include "macros.h"
+#include "mmath.h"
+#include "texformat.h"
+
 #include "radeon_context.h"
 #include "radeon_state.h"
 #include "radeon_ioctl.h"
 #include "radeon_swtcl.h"
 #include "radeon_tex.h"
 #include "radeon_tcl.h"
-
-#include "context.h"
-#include "enums.h"
-#include "mem.h"
-#include "texformat.h"
 
 
 static void radeonSetTexImages( radeonContextPtr rmesa,
@@ -1265,7 +1269,7 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
-   if ( texUnit->_ReallyEnabled & (TEXTURE0_1D|TEXTURE0_2D) ) {
+   if ( texUnit->_ReallyEnabled & (TEXTURE_1D_BIT | TEXTURE_2D_BIT) ) {
       struct gl_texture_object *tObj = texUnit->_Current;
       radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
       GLenum format;

@@ -29,20 +29,22 @@
  *    Brian Paul <brianp@valinux.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "colormac.h"
+#include "context.h"
+#include "enums.h"
+#include "image.h"
+#include "simple_list.h"
+#include "texformat.h"
+#include "texstore.h"
+
 #include "radeon_context.h"
 #include "radeon_state.h"
 #include "radeon_ioctl.h"
 #include "radeon_swtcl.h"
 #include "radeon_tex.h"
 
-#include "colormac.h"
-#include "context.h"
-#include "enums.h"
-#include "image.h"
-#include "mem.h"
-#include "simple_list.h"
-#include "texformat.h"
-#include "texstore.h"
 
 
 /* =============================================================
@@ -201,7 +203,7 @@ static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *texObj )
    radeonSetTexWrap( t, texObj->WrapS, texObj->WrapT );
    radeonSetTexMaxAnisotropy( t, texObj->MaxAnisotropy );
    radeonSetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
-   radeonSetTexBorderColor( t, texObj->BorderColor );
+   radeonSetTexBorderColor( t, texObj->_BorderChan );
    return t;
 }
 
@@ -531,7 +533,7 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
       break;
 
    case GL_TEXTURE_BORDER_COLOR:
-      radeonSetTexBorderColor( t, texObj->BorderColor );
+      radeonSetTexBorderColor( t, texObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:

@@ -49,12 +49,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <stdarg.h>
 
 
-typedef void *(*CreateScreenFunc)(Display *dpy, int scrn, __DRIscreen *psc,
-                                  int numConfigs, __GLXvisualConfig *config);
-
-typedef void *(*RegisterExtensionsFunc)(void);
-
-
 #ifdef BUILT_IN_DRI_DRIVER
 
 extern void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
@@ -68,17 +62,6 @@ extern void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 /* this is normally defined in the Imakefile */
 #define DEFAULT_DRIVER_DIR "/usr/X11R6/lib/modules/dri"
 #endif
-
-/*
- * We keep a linked list of these structures, one per DRI device driver.
- */
-typedef struct __DRIdriverRec {
-   const char *name;
-   void *handle;
-   CreateScreenFunc createScreenFunc;
-   RegisterExtensionsFunc registerExtensionsFunc;
-   struct __DRIdriverRec *next;
-} __DRIdriver;
 
 static __DRIdriver *Drivers = NULL;
 
@@ -305,7 +288,7 @@ static Bool GetDriverName(Display *dpy, int scrNum, char **driverName)
  * Given a display pointer and screen number, return a __DRIdriver handle.
  * Return NULL if anything goes wrong.
  */
-static __DRIdriver *GetDriver(Display *dpy, int scrNum)
+__DRIdriver *driGetDriver(Display *dpy, int scrNum)
 {
    char *driverName;
 
@@ -407,7 +390,7 @@ void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp)
      */
     __glXRegisterExtensions();
     for (scrn = 0; scrn < numScreens; scrn++) {
-        __DRIdriver *driver = GetDriver(dpy, scrn);
+        __DRIdriver *driver = driGetDriver(dpy, scrn);
         if (driver) {
            pdisp->createScreen[scrn] = driver->createScreenFunc;
            pdpyp->libraryHandles[scrn] = driver->handle;
@@ -427,12 +410,20 @@ void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp)
 /*
 ** Here we'll query the DRI driver for each screen and let each
 ** driver register its GL extension functions.  We only have to
-** do this once.  But it MUST be done before we create any contexts
-** (i.e. before any dispatch tables are created) and before
-** glXGetProcAddressARB() returns.
+** do this once.
 **
-** Currently called by glXGetProcAddress(), __glXInitialize(), and
-** __glXNewIndirectAPI().
+** In older versions of libGL (prior to October 2002) we _always_
+** called this function during libGL start-up.  Now, we only call
+** it from glXGetProcAddress() as a last resort.
+**
+** Two key things changed along the way:
+** 1. _glapi_get_proc_address() now generates new dispatch stub functions
+**    anytime it gets an unknown "gl*" function name.  I.e. we always return
+**    a valid function address and later patch it up to use the correct
+**    dispatch offset.
+** 2. The GL API dispatch table is a fixed size (with plenty of extra slots).
+**    This means we don't have to register all new functions before we create
+**    the first dispatch table.
 */
 void
 __glXRegisterExtensions(void)
@@ -465,7 +456,7 @@ __glXRegisterExtensions(void)
          const int numScreens = ScreenCount(dpy);
          int screenNum;
          for (screenNum = 0; screenNum < numScreens; screenNum++) {
-            __DRIdriver *driver = GetDriver(dpy, screenNum);
+            __DRIdriver *driver = driGetDriver(dpy, screenNum);
             if (driver && driver->registerExtensionsFunc) {
                (*driver->registerExtensionsFunc)();
             }

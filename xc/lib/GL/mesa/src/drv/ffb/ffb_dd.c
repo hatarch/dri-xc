@@ -26,10 +26,6 @@
  */
 
 #include "mtypes.h"
-
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "mm.h"
 #include "ffb_dd.h"
 #include "ffb_span.h"
@@ -41,7 +37,7 @@
 #include "ffb_lock.h"
 #include "extensions.h"
 
-#define FFB_DATE	"20010624"
+#define FFB_DATE	"20021125"
 
 /* Mesa's Driver Functions */
 

@@ -38,8 +38,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <X11/Xlibint.h>
-
 #include "dri_util.h"
 
 #include "xf86drm.h"
@@ -47,7 +45,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "mtypes.h"
 
-#include "r128_sarea.h"
 #include "r128_reg.h"
 
 struct r128_context;
@@ -184,7 +181,6 @@ struct r128_context {
 
    /* Drawable, cliprect and scissor information
     */
-   GLenum DrawBuffer;			/* Optimize draw buffer update */
    GLint drawOffset, drawPitch;
    GLint readOffset, readPitch;
 
@@ -196,8 +192,6 @@ struct r128_context {
 
    /* Mirrors of some DRI state
     */
-   Display *display;			/* X server display */
-
    __DRIcontextPrivate	*driContext;	/* DRI context */
    __DRIscreenPrivate	*driScreen;	/* DRI screen */
    __DRIdrawablePrivate	*driDrawable;	/* DRI drawable bound to this ctx */
@@ -236,8 +230,7 @@ struct r128_context {
 		(rmesa->r128Screen->chipset == R128_CARD_TYPE_R128_MOBILITY)
 
 
-extern GLboolean r128CreateContext( Display *dpy,
-                                    const __GLcontextModes *glVisual,
+extern GLboolean r128CreateContext( const __GLcontextModes *glVisual,
 				    __DRIcontextPrivate *driContextPriv,
                                     void *sharedContextPrivate );
 

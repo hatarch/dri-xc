@@ -35,16 +35,16 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "simple_list.h"
+#include "swrast/swrast.h"
+
 #include "radeon_context.h"
 #include "radeon_state.h"
 #include "radeon_ioctl.h"
 #include "radeon_tcl.h"
 #include "radeon_sanity.h"
-
-#include "mem.h"
-#include "macros.h"
-#include "swrast/swrast.h"
-#include "simple_list.h"
 
 #define RADEON_TIMEOUT             512
 #define RADEON_IDLE_RETRY           16
