@@ -123,7 +123,7 @@ static void ELT_FALLBACK( GLcontext *ctx,
 #define INIT( prim ) radeonDmaPrimitive( rmesa, prim )
 #define ELT_INIT(prim) radeonEltPrimitive( rmesa, prim )
 #define NEW_PRIMITIVE()  RADEON_STATECHANGE( rmesa, 0 )
-#define FIRE_VERTICES()  RADEON_FIREVERTICES( rmesa )
+#define NEW_BUFFER()  RADEON_FIREVERTICES( rmesa )
 #define GET_CURRENT_VB_MAX_ELTS() \
   (((int)rmesa->dma.high - (int)rmesa->dma.low - 20) / 2)
 #define GET_CURRENT_VB_MAX_VERTS() \

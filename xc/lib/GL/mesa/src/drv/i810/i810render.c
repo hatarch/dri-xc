@@ -116,7 +116,7 @@ static void VERT_FALLBACK( GLcontext *ctx,
    i810RasterPrimitive( ctx, reduced_prim[prim], hw_prim[prim] );	\
 } while (0)
 #define NEW_PRIMITIVE()  I810_STATECHANGE( imesa, 0 )
-#define FIRE_VERTICES()  I810_FIREVERTICES( imesa )
+#define NEW_BUFFER()  I810_FIREVERTICES( imesa )
 #define GET_CURRENT_VB_MAX_VERTS() \
   (((int)imesa->vertex_high - (int)imesa->vertex_low) / (imesa->vertex_size*4))
 #define GET_SUBSEQUENT_VB_MAX_VERTS() \

@@ -112,7 +112,7 @@ static void VERT_FALLBACK( GLcontext *ctx, GLuint start, GLuint count,
    mgaDmaPrimitive( ctx, prim );		\
 } while (0)
 #define NEW_PRIMITIVE()  FLUSH_BATCH( mmesa )
-#define FIRE_VERTICES()  FLUSH_BATCH( mmesa )
+#define NEW_BUFFER()  FLUSH_BATCH( mmesa )
 #define GET_CURRENT_VB_MAX_VERTS() \
    0 /* fix me */
 #define GET_SUBSEQUENT_VB_MAX_VERTS() \

@@ -220,7 +220,7 @@ static __inline void gammaEndPrimitive( gammaContextPtr gmesa )
 #define INIT( prim ) gammaStartPrimitive( gmesa, prim )
 #define FINISH gammaEndPrimitive( gmesa )
 #define NEW_PRIMITIVE()  /* GAMMA_STATECHANGE( gmesa, 0 ) */
-#define FIRE_VERTICES()  /* GAMMA_FIREVERTICES( gmesa ) */
+#define NEW_BUFFER()  /* GAMMA_FIREVERTICES( gmesa ) */
 #define GET_CURRENT_VB_MAX_VERTS() \
   (gmesa->bufSize - gmesa->bufCount) / 2
 #define GET_SUBSEQUENT_VB_MAX_VERTS() \
