@@ -1161,7 +1161,7 @@ static void RADEONDRISAREAInit(ScreenPtr pScreen,
 		    RADEON_ANTI_ALIAS_NONE);
 
     ctx->rb3d_cntl = (RADEON_PLANE_MASK_ENABLE |
-		      color_fmt);
+		      color_fmt | (1<<15));
 
     ctx->rb3d_coloroffset = (info->backOffset & RADEON_COLOROFFSET_MASK);
 
