@@ -26,7 +26,7 @@
  */
 
 #include "mtypes.h"
-
+#include "colormac.h"
 #include "mm.h"
 #include "ffb_dd.h"
 #include "ffb_span.h"
