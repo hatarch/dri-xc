@@ -443,10 +443,10 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
          d |= (t->textureFormat << 4);
    
          mmesa->setup.tex_cntl &= ~(MACH64_COMP_ALPHA |
-   				 MACH64_SEC_TEX_CLAMP_S |
-   				 MACH64_SEC_TEX_CLAMP_T);
+				    MACH64_SEC_TEX_CLAMP_S |
+				    MACH64_SEC_TEX_CLAMP_T);
          mmesa->setup.tex_cntl |= (MACH64_TEXTURE_COMPOSITE |
-   				MACH64_SECONDARY_STW);
+				   MACH64_SECONDARY_STW);
    
          if ( t->BilinearMin ) {
 	    s |= MACH64_COMP_BLEND_BILINEAR;
@@ -470,8 +470,8 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
          }
    
          mmesa->setup.tex_size_pitch |= ((t->widthLog2  << 16) |
-   				      (t->maxLog2    << 20) |
-   				      (t->heightLog2 << 24));
+					 (t->maxLog2    << 20) |
+					 (t->heightLog2 << 24));
       }
    
       if ( mmesa->setup.scale_3d_cntl != s ) {
@@ -539,11 +539,6 @@ void mach64UpdateTextureState( GLcontext *ctx )
    } else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
       mach64UpdateTextureUnit( ctx, 0 );
       mach64UpdateTextureEnv( ctx, 0 );
-   }
-
-   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
-      mach64UpdateTextureUnit( ctx, 1 );
-      mach64UpdateTextureEnv( ctx, 1 );
    }
 
    mmesa->dirty |= (MACH64_UPLOAD_SCALE_3D_CNTL |
