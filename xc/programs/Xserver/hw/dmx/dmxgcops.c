@@ -98,9 +98,44 @@ void dmxPutImage(DrawablePtr pDrawable, GCPtr pGC,
 
 	DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
-	XPutImage(dmxScreen->display, draw, pGCPriv->gc,
-		  img, 0, 0, x, y, w, h);
+	if (dmxSubdividePrimitives && pGC->pCompositeClip) {
+	    RegionPtr  pSubImages;
+	    RegionPtr  pClip;
+	    BoxRec     box;
+	    BoxPtr     pBox;
+	    int        nBox;
+
+	    box.x1 = x;
+	    box.y1 = y;
+	    box.x2 = x + w;
+	    box.y2 = y + h;
+	    pSubImages = REGION_CREATE(pGC->pScreen, &box, 1);
+
+	    pClip = REGION_CREATE(pGC->pScreen, NullBox, 1);
+	    REGION_COPY(pGC->pScreen, pClip, pGC->pCompositeClip);
+	    REGION_TRANSLATE(pGC->pScreen, pClip,
+			     -pDrawable->x, -pDrawable->y);
+	    REGION_INTERSECT(pGC->pScreen, pSubImages, pSubImages, pClip);
+
+	    nBox = REGION_NUM_RECTS(pSubImages);
+	    pBox = REGION_RECTS(pSubImages);
+
+	    while (nBox--) {
+		XPutImage(dmxScreen->display, draw, pGCPriv->gc, img,
+			  pBox->x1 - box.x1,
+			  pBox->y1 - box.y1,
+			  pBox->x1,
+			  pBox->y1,
+			  pBox->x2 - pBox->x1,
+			  pBox->y2 - pBox->y1);
+		pBox++;
+	    }
+	} else {
+	    XPutImage(dmxScreen->display, draw, pGCPriv->gc,
+		      img, 0, 0, x, y, w, h);
+	}
 	XFree(img);
+
 	dmxSync(dmxScreen, False);
     } else {
 	/* Error -- this should not happen! */
@@ -475,6 +510,7 @@ void dmxGetImage(DrawablePtr pDrawable, int sx, int sy, int w, int h,
 	memmove(pdstLine, img->data, len);
 	XDestroyImage(img);
     }
+
     dmxSync(dmxScreen, False);
 }
 

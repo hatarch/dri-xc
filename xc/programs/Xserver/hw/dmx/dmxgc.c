@@ -41,6 +41,7 @@
 
 #include "gcstruct.h"
 #include "pixmapstr.h"
+#include "migc.h"
 
 static GCFuncs dmxGCFuncs = {
     dmxValidateGC,
@@ -137,6 +138,19 @@ void dmxValidateGC(GCPtr pGC, unsigned long changes, DrawablePtr pDrawable)
 	pGCPriv->ops = pGC->ops;
     } else {
 	pGCPriv->ops = NULL;
+    }
+
+    /* If the client clip is different or moved OR the subwindowMode has
+     * changed OR the window's clip has changed since the last
+     * validation, then we need to recompute the composite clip.
+     */
+    if ((changes & (GCClipXOrigin |
+		    GCClipYOrigin |
+		    GCClipMask |
+		    GCSubwindowMode)) ||
+	(pDrawable->serialNumber !=
+	 (pGC->serialNumber & DRAWABLE_SERIAL_BITS))) {
+	miComputeCompositeClip(pGC, pDrawable);
     }
 
     DMX_GC_FUNC_EPILOGUE(pGC);
