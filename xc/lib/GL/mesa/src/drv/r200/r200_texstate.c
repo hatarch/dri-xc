@@ -1051,7 +1051,7 @@ static void import_tex_obj_state( r200ContextPtr rmesa,
    cmd[TEX_PP_BORDER_COLOR] = texobj->pp_border_color;
    texobj->dirty_state &= ~(1<<unit);
 
-   fprintf(stderr, "%s %d: %x\n", __FUNCTION__, unit, cmd[TEX_PP_TXFORMAT_X]);
+/*    fprintf(stderr, "%s %d: %x\n", __FUNCTION__, unit, cmd[TEX_PP_TXFORMAT_X]); */
    R200_DB_STATECHANGE( rmesa, &rmesa->hw.tex[unit] );
 }
 

@@ -364,8 +364,8 @@ void r200InitState( r200ContextPtr rmesa )
        R200_DEPTH_ENDIAN_NO_SWAP);
 
    rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] = (depth_fmt |
-/*  					       R200_Z_TEST_LESS |  */
- 					       R200_Z_TEST_ALWAYS | 
+  					       R200_Z_TEST_LESS |  
+/*  					       R200_Z_TEST_ALWAYS |  */
 					       R200_STENCIL_TEST_ALWAYS |
 					       R200_STENCIL_FAIL_KEEP |
 					       R200_STENCIL_ZPASS_KEEP |
