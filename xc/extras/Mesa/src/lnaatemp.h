@@ -100,6 +100,8 @@
    if (dx == 0 && dy == 0)
       return;
 
+   ctx->PB->mono = GL_FALSE;
+
    if (depthBits <= 16) {
       z0 = FloatToFixed(VB->Win.data[vert0][2]);
       z1 = FloatToFixed(VB->Win.data[vert1][2]);

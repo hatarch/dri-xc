@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -46,37 +46,32 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define TEX0                                                            \
 do {                                                                    \
-    v->v.tu0 = tc0[i][0];                                               \
-    v->v.tv0 = tc0[i][1];                                               \
+    v->vert1.tu0 = tc0[i][0];                                           \
+    v->vert1.tv0 = tc0[i][1];                                           \
 } while (0)
 
 #define TEX1                                                            \
 do {                                                                    \
-    v->v.tu1 = tc1[i][0];                                               \
-    v->v.tv1 = tc1[i][1];                                               \
+    v->vert2.tu1 = tc1[i][0];                                           \
+    v->vert2.tv1 = tc1[i][1];                                           \
 } while (0)
 
 #define SPC                                                             \
 do {                                                                    \
     GLubyte *spec = &(VB->Spec[0][i][0]);                               \
-    v->v.spec_frgb.r = spec[0];                                         \
-    v->v.spec_frgb.g = spec[1];                                         \
-    v->v.spec_frgb.b = spec[2];                                         \
+    v->vert1.spec_frgb.r = spec[0];                                     \
+    v->vert1.spec_frgb.g = spec[1];                                     \
+    v->vert1.spec_frgb.b = spec[2];                                     \
 } while (0)
 
-#define FOG                                                             \
-do {                                                                    \
-    GLubyte *spec = &(VB->Spec[0][i][0]);                               \
-    v->v.spec_frgb.a = spec[3];                                         \
-} while (0)
 
 #define COL                                                             \
 do {                                                                    \
     GLubyte *col = &(VB->Color[0]->data[i][0]);                         \
-    v->v.dif_argb.a = col[3];                                           \
-    v->v.dif_argb.r = col[0];                                           \
-    v->v.dif_argb.g = col[1];                                           \
-    v->v.dif_argb.b = col[2];                                           \
+    v->vert1.dif_argb.a = col[3];                                       \
+    v->vert1.dif_argb.r = col[0];                                       \
+    v->vert1.dif_argb.g = col[1];                                       \
+    v->vert1.dif_argb.b = col[2];                                       \
 } while (0)
 
 #if 1
@@ -91,9 +86,9 @@ do {                                                                    \
 	v = &(R128_DRIVER_DATA(VB)->verts[start]);                      \
 	for (i = start; i < end; i++, v++)   {                          \
 	    float oow = 1.0 / tc[i][3];                                 \
-	    v->v.rhw *= tc[i][3];                                       \
-	    v->v.tu0 *= oow;                                            \
-	    v->v.tv0 *= oow;                                            \
+	    v->vert1.rhw *= tc[i][3];                                   \
+	    v->vert1.tu0 *= oow;                                        \
+	    v->vert1.tv0 *= oow;                                        \
 	}                                                               \
     }                                                                   \
 } while (0)
@@ -106,9 +101,9 @@ do {                                                                    \
 	v = &(R128_DRIVER_DATA(VB)->verts[start]);                      \
 	for (i = start; i < end; i++, v++)   {                          \
 	    float oow = 1.0 / tc[i][3];                                 \
-	    v->v.rhw2 *= tc[i][3];                                      \
-	    v->v.tu1  *= oow;                                           \
-	    v->v.tv1  *= oow;                                           \
+	    v->vert3.rhw2 *= tc[i][3];                                  \
+	    v->vert3.tu1  *= oow;                                       \
+	    v->vert3.tv1  *= oow;                                       \
 	}                                                               \
     }                                                                   \
 } while (0)
@@ -121,26 +116,26 @@ do {                                                                    \
 #define COORD                                                           \
 do {                                                                    \
     GLfloat *win = VB->Win.data[i];                                     \
-    v->v.x =                win[0];                                     \
-    v->v.y =   r128height - win[1];                                     \
-    v->v.z =        scale * win[2];                                     \
-    v->v.rhw = v->v.rhw2 =  win[3];                                     \
+    v->vert3.x =                   win[0];                              \
+    v->vert3.y =      r128height - win[1];                              \
+    v->vert3.z =           scale * win[2];                              \
+    v->vert3.rhw = v->vert3.rhw2 = win[3];                              \
 } while (0)
 #else
 #define COORD                                                           \
 do {                                                                    \
     GLfloat *win = VB->Win.data[i];                                     \
-    v->v.x =                win[0];                                     \
-    v->v.y =   r128height - win[1];                                     \
-    v->v.z =        scale * win[2];                                     \
-    v->v.rhw =              win[3];                                     \
+    v->vert1.x =                win[0];                                 \
+    v->vert1.y =   r128height - win[1];                                 \
+    v->vert1.z =        scale * win[2];                                 \
+    v->vert1.rhw =              win[3];                                 \
 } while (0)
 #endif
 
 #define NOP
 
 /* Setup the r128 vertex buffer entries */
-#define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,tex1_4,spec,fog)        \
+#define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,tex1_4,spec)            \
 static void name(struct vertex_buffer *VB, GLuint start, GLuint end)    \
 {                                                                       \
     r128ContextPtr        r128ctx    = R128_CONTEXT(VB->ctx);           \
@@ -149,22 +144,15 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)    \
     GLfloat               (*tc0)[4];                                    \
     GLfloat               (*tc1)[4];                                    \
     GLfloat               r128height = dPriv->h;                        \
-    GLfloat               scale;                                        \
+    GLfloat               scale = r128ctx->depth_scale;                 \
     int                   i;                                            \
                                                                         \
-    (void) r128height; (void) r128ctx;                                  \
+    (void) r128height; (void) r128ctx; (void) scale;                    \
                                                                         \
     gl_import_client_data(VB, VB->ctx->RenderFlags,                     \
 			  (VB->ClipOrMask                               \
 			   ? VEC_WRITABLE | VEC_GOOD_STRIDE             \
 			   : VEC_GOOD_STRIDE));                         \
-                                                                        \
-    switch (VB->ctx->Visual->DepthBits) {                               \
-    case 16: scale = 1.0 / 65536.0;      break;                         \
-    case 24: scale = 1.0 / 16777216.0;   break;                         \
-    case 32: scale = 1.0 / 4294967296.0; break;                         \
-    default: scale = 1.0 / 65536.0;      break;                         \
-    }                                                                   \
                                                                         \
     tc0 = VB->TexCoordPtr[0]->data;                                     \
     tc1 = VB->TexCoordPtr[1]->data;                                     \
@@ -176,7 +164,6 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)    \
 	    win;                                                        \
 	    col;                                                        \
 	    spec;                                                       \
-	    fog;                                                        \
 	    tex0;                                                       \
 	    tex1;                                                       \
 	}                                                               \
@@ -185,7 +172,6 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)    \
 	    if (VB->ClipMask[i] == 0) {                                 \
 		win;                                                    \
 		spec;                                                   \
-		fog;                                                    \
 		tex0;                                                   \
 		tex1;                                                   \
 	    }                                                           \
@@ -196,52 +182,29 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)    \
 }
 
 
-SETUPFUNC(rs_wt0,       COORD, NOP, TEX0, NOP,  TEX0_4, NOP,    NOP, NOP)
-SETUPFUNC(rs_wt1,       COORD, NOP, NOP,  TEX1, NOP,    TEX1_4, NOP, NOP)
-SETUPFUNC(rs_wt0t1,     COORD, NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP, NOP)
-SETUPFUNC(rs_wft0,      COORD, NOP, TEX0, NOP,  TEX0_4, NOP,    NOP, FOG)
-SETUPFUNC(rs_wft1,      COORD, NOP, NOP,  TEX1, NOP,    TEX1_4, NOP, FOG)
-SETUPFUNC(rs_wft0t1,    COORD, NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP, FOG)
-SETUPFUNC(rs_wg,        COORD, COL, NOP,  NOP,  NOP,    NOP,    NOP, NOP)
-SETUPFUNC(rs_wgs,       COORD, COL, NOP,  NOP,  NOP,    NOP,    SPC, NOP)
-SETUPFUNC(rs_wgt0,      COORD, COL, TEX0, NOP,  TEX0_4, NOP,    NOP, NOP)
-SETUPFUNC(rs_wgt1,      COORD, COL, NOP,  TEX1, NOP,    TEX1_4, NOP, NOP)
-SETUPFUNC(rs_wgt0t1,    COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP, NOP)
-SETUPFUNC(rs_wgst0,     COORD, COL, TEX0, NOP,  TEX0_4, NOP,    SPC, NOP)
-SETUPFUNC(rs_wgst1,     COORD, COL, NOP,  TEX1, NOP,    TEX1_4, SPC, NOP)
-SETUPFUNC(rs_wgst0t1,   COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC, NOP)
-SETUPFUNC(rs_wgf,       COORD, COL, NOP,  NOP,  NOP,    NOP,    NOP, FOG)
-SETUPFUNC(rs_wgfs,      COORD, COL, NOP,  NOP,  NOP,    NOP,    SPC, FOG)
-SETUPFUNC(rs_wgft0,     COORD, COL, TEX0, NOP,  TEX0_4, NOP,    NOP, FOG)
-SETUPFUNC(rs_wgft1,     COORD, COL, NOP,  TEX1, NOP,    TEX1_4, NOP, FOG)
-SETUPFUNC(rs_wgft0t1,   COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP, FOG)
-SETUPFUNC(rs_wgfst0,    COORD, COL, TEX0, NOP,  TEX0_4, NOP,    SPC, FOG)
-SETUPFUNC(rs_wgfst1  ,  COORD, COL, NOP,  TEX1, NOP,    TEX1_4, SPC, FOG)
-SETUPFUNC(rs_wgfst0t1,  COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC, FOG)
+SETUPFUNC(rs_wt0,       COORD, NOP, TEX0, NOP,  TEX0_4, NOP,    NOP)
+SETUPFUNC(rs_wt1,       COORD, NOP, NOP,  TEX1, NOP,    TEX1_4, NOP)
+SETUPFUNC(rs_wt0t1,     COORD, NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP)
+SETUPFUNC(rs_wg,        COORD, COL, NOP,  NOP,  NOP,    NOP,    NOP)
+SETUPFUNC(rs_wgs,       COORD, COL, NOP,  NOP,  NOP,    NOP,    SPC)
+SETUPFUNC(rs_wgt0,      COORD, COL, TEX0, NOP,  TEX0_4, NOP,    NOP)
+SETUPFUNC(rs_wgt1,      COORD, COL, NOP,  TEX1, NOP,    TEX1_4, NOP)
+SETUPFUNC(rs_wgt0t1,    COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP)
+SETUPFUNC(rs_wgst0,     COORD, COL, TEX0, NOP,  TEX0_4, NOP,    SPC)
+SETUPFUNC(rs_wgst1,     COORD, COL, NOP,  TEX1, NOP,    TEX1_4, SPC)
+SETUPFUNC(rs_wgst0t1,   COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC)
 
-SETUPFUNC(rs_t0,        NOP,   NOP, TEX0, NOP,  TEX0_4, NOP,    NOP, NOP)
-SETUPFUNC(rs_t1,        NOP,   NOP, NOP,  TEX1, NOP,    TEX1_4, NOP, NOP)
-SETUPFUNC(rs_t0t1,      NOP,   NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP, NOP)
-SETUPFUNC(rs_f,         NOP,   NOP, NOP,  NOP,  NOP,    NOP,    NOP, FOG)
-SETUPFUNC(rs_ft0,       NOP,   NOP, TEX0, NOP,  TEX0_4, NOP,    NOP, FOG)
-SETUPFUNC(rs_ft1,       NOP,   NOP, NOP,  TEX1, NOP,    TEX1_4, NOP, FOG)
-SETUPFUNC(rs_ft0t1,     NOP,   NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP, FOG)
-SETUPFUNC(rs_g,         NOP,   COL, NOP,  NOP,  NOP,    NOP,    NOP, NOP)
-SETUPFUNC(rs_gs,        NOP,   COL, NOP,  NOP,  NOP,    NOP,    SPC, NOP)
-SETUPFUNC(rs_gt0,       NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    NOP, NOP)
-SETUPFUNC(rs_gt1,       NOP,   COL, NOP,  TEX1, NOP,    TEX1_4, NOP, NOP)
-SETUPFUNC(rs_gt0t1,     NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP, NOP)
-SETUPFUNC(rs_gst0,      NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    SPC, NOP)
-SETUPFUNC(rs_gst1,      NOP,   COL, NOP,  TEX1, NOP,    TEX1_4, SPC, NOP)
-SETUPFUNC(rs_gst0t1,    NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC, NOP)
-SETUPFUNC(rs_gf,        NOP,   COL, NOP,  NOP,  NOP,    NOP,    NOP, FOG)
-SETUPFUNC(rs_gfs,       NOP,   COL, NOP,  NOP,  NOP,    NOP,    SPC, FOG)
-SETUPFUNC(rs_gft0,      NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    NOP, FOG)
-SETUPFUNC(rs_gft1,      NOP,   COL, NOP,  TEX1, NOP,    TEX1_4, NOP, FOG)
-SETUPFUNC(rs_gft0t1,    NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP, FOG)
-SETUPFUNC(rs_gfst0,     NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    SPC, FOG)
-SETUPFUNC(rs_gfst1,     NOP,   COL, NOP,  TEX1, NOP,    TEX1_4, SPC, FOG)
-SETUPFUNC(rs_gfst0t1,   NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC, FOG)
+SETUPFUNC(rs_t0,        NOP,   NOP, TEX0, NOP,  TEX0_4, NOP,    NOP)
+SETUPFUNC(rs_t1,        NOP,   NOP, NOP,  TEX1, NOP,    TEX1_4, NOP)
+SETUPFUNC(rs_t0t1,      NOP,   NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP)
+SETUPFUNC(rs_g,         NOP,   COL, NOP,  NOP,  NOP,    NOP,    NOP)
+SETUPFUNC(rs_gs,        NOP,   COL, NOP,  NOP,  NOP,    NOP,    SPC)
+SETUPFUNC(rs_gt0,       NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    NOP)
+SETUPFUNC(rs_gt1,       NOP,   COL, NOP,  TEX1, NOP,    TEX1_4, NOP)
+SETUPFUNC(rs_gt0t1,     NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP)
+SETUPFUNC(rs_gst0,      NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    SPC)
+SETUPFUNC(rs_gst1,      NOP,   COL, NOP,  TEX1, NOP,    TEX1_4, SPC)
+SETUPFUNC(rs_gst0t1,    NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC)
 
 static void rs_invalid(struct vertex_buffer *VB, GLuint start, GLuint end)
 {
@@ -249,22 +212,20 @@ static void rs_invalid(struct vertex_buffer *VB, GLuint start, GLuint end)
 }
 
 typedef void (*setupFunc)(struct vertex_buffer *, GLuint, GLuint);
-static setupFunc setup_func[0x80];
+static setupFunc setup_func[0x20];
 
 /* Initialize the table of vertex buffer setup functions */
 void r128SetupInit(void)
 {
     int i;
 
-    for (i = 0; i < 0x80; i++) setup_func[i] = rs_invalid;
+    for (i = 0; i < 0x20; i++) setup_func[i] = rs_invalid;
 
     /* Funcs to build vertices from scratch */
     setup_func[R128_WIN_BIT|R128_TEX0_BIT] = rs_wt0;
     setup_func[R128_WIN_BIT|R128_TEX1_BIT] = rs_wt1;
     setup_func[R128_WIN_BIT|R128_TEX0_BIT|R128_TEX1_BIT] = rs_wt0t1;
-    setup_func[R128_WIN_BIT|R128_FOG_BIT|R128_TEX0_BIT] = rs_wft0;
-    setup_func[R128_WIN_BIT|R128_FOG_BIT|R128_TEX1_BIT] = rs_wft1;
-    setup_func[R128_WIN_BIT|R128_FOG_BIT|R128_TEX0_BIT|R128_TEX1_BIT] = rs_wft0t1;
+
     setup_func[R128_WIN_BIT|R128_RGBA_BIT] = rs_wg;
     setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_SPEC_BIT] = rs_wgs;
     setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_TEX0_BIT] = rs_wgt0;
@@ -273,23 +234,12 @@ void r128SetupInit(void)
     setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_SPEC_BIT|R128_TEX0_BIT] = rs_wgst0;
     setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_SPEC_BIT|R128_TEX1_BIT] = rs_wgst1;
     setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_SPEC_BIT|R128_TEX0_BIT|R128_TEX1_BIT] = rs_wgst0t1;
-    setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_FOG_BIT] = rs_wgf;
-    setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_FOG_BIT|R128_SPEC_BIT] = rs_wgfs;
-    setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_FOG_BIT|R128_TEX0_BIT] = rs_wgft0;
-    setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_FOG_BIT|R128_TEX1_BIT] = rs_wgft1;
-    setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_FOG_BIT|R128_TEX0_BIT|R128_TEX1_BIT] = rs_wgft0t1;
-    setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_FOG_BIT|R128_SPEC_BIT|R128_TEX0_BIT] = rs_wgfst0;
-    setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_FOG_BIT|R128_SPEC_BIT|R128_TEX1_BIT] = rs_wgfst1;
-    setup_func[R128_WIN_BIT|R128_RGBA_BIT|R128_FOG_BIT|R128_SPEC_BIT|R128_TEX0_BIT|R128_TEX1_BIT] = rs_wgfst0t1;
+
 
     /* Funcs to repair vertices */
     setup_func[R128_TEX0_BIT] = rs_t0;
     setup_func[R128_TEX1_BIT] = rs_t1;
     setup_func[R128_TEX0_BIT|R128_TEX1_BIT] = rs_t0t1;
-    setup_func[R128_FOG_BIT] = rs_f;
-    setup_func[R128_FOG_BIT|R128_TEX0_BIT] = rs_ft0;
-    setup_func[R128_FOG_BIT|R128_TEX1_BIT] = rs_ft1;
-    setup_func[R128_FOG_BIT|R128_TEX0_BIT|R128_TEX1_BIT] = rs_ft0t1;
     setup_func[R128_RGBA_BIT] = rs_g;
     setup_func[R128_RGBA_BIT|R128_SPEC_BIT] = rs_gs;
     setup_func[R128_RGBA_BIT|R128_TEX0_BIT] = rs_gt0;
@@ -298,14 +248,6 @@ void r128SetupInit(void)
     setup_func[R128_RGBA_BIT|R128_SPEC_BIT|R128_TEX0_BIT] = rs_gst0;
     setup_func[R128_RGBA_BIT|R128_SPEC_BIT|R128_TEX1_BIT] = rs_gst1;
     setup_func[R128_RGBA_BIT|R128_SPEC_BIT|R128_TEX0_BIT|R128_TEX1_BIT] = rs_gst0t1;
-    setup_func[R128_RGBA_BIT|R128_FOG_BIT] = rs_gf;
-    setup_func[R128_RGBA_BIT|R128_FOG_BIT|R128_SPEC_BIT] = rs_gfs;
-    setup_func[R128_RGBA_BIT|R128_FOG_BIT|R128_TEX0_BIT] = rs_gft0;
-    setup_func[R128_RGBA_BIT|R128_FOG_BIT|R128_TEX1_BIT] = rs_gft1;
-    setup_func[R128_RGBA_BIT|R128_FOG_BIT|R128_TEX0_BIT|R128_TEX1_BIT] = rs_gft0t1;
-    setup_func[R128_RGBA_BIT|R128_FOG_BIT|R128_SPEC_BIT|R128_TEX0_BIT] = rs_gfst0;
-    setup_func[R128_RGBA_BIT|R128_FOG_BIT|R128_SPEC_BIT|R128_TEX1_BIT] = rs_gfst1;
-    setup_func[R128_RGBA_BIT|R128_FOG_BIT|R128_SPEC_BIT|R128_TEX0_BIT|R128_TEX1_BIT] = rs_gfst0t1;
 }
 
 /* Initialize the vertex buffer setup functions based on the current
@@ -315,21 +257,32 @@ void r128ChooseRasterSetupFunc(GLcontext *ctx)
     r128ContextPtr r128ctx   = R128_CONTEXT(ctx);
     int            funcIndex = R128_WIN_BIT | R128_RGBA_BIT;
 
-    if (ctx->Texture.Enabled & 0xf) {
+    r128ctx->vertsize = 8;
+    r128ctx->vc_format = R128_TEX0_VERTEX_FORMAT;
+    r128ctx->multitex = 0;
+
+    if (ctx->Texture.Enabled & ENABLE_TEX0) {
 	if (ctx->Texture.Unit[0].EnvMode == GL_REPLACE)
 	    funcIndex &= ~R128_RGBA_BIT;
 	funcIndex |= R128_TEX0_BIT;
     }
 
-    if (ctx->Texture.Enabled & 0xf0)
+    if (ctx->Texture.Enabled & ENABLE_TEX1) {
+        /* GTH: we should really only enable the second texture unit
+	 * when we're doing true multitexturing.  I guess there aren't
+	 * that many cases where apps will only bind a texture to the
+	 * second texture unit, but it would definitely be a performance
+	 * win in those cases.
+	 */
+	r128ctx->vertsize = 10;
+	r128ctx->vc_format = R128_TEX1_VERTEX_FORMAT;
+	r128ctx->multitex = 1;
 	funcIndex |= R128_TEX1_BIT;
+    }
 
     /* FIXME: Verify this works properly */
     if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
 	funcIndex |= R128_SPEC_BIT;
-
-    if (ctx->FogMode == FOG_FRAGMENT)
-	funcIndex |= R128_FOG_BIT;
 
     r128ctx->SetupIndex = funcIndex;
     ctx->Driver.RasterSetup = setup_func[funcIndex];
@@ -351,6 +304,7 @@ void r128CheckPartialRasterSetup(GLcontext *ctx,
     r128ctx->SetupDone = tmp;
 }
 
+
 /* Update the vertex buffer entries, if necessary */
 void r128PartialRasterSetup(struct vertex_buffer *VB)
 {
@@ -361,22 +315,18 @@ void r128PartialRasterSetup(struct vertex_buffer *VB)
 
     if (new & VERT_WIN) {
 	new = available;
-	index |= R128_WIN_BIT | R128_FOG_BIT;
+	index |= R128_WIN_BIT;
     }
 
     if (new & VERT_RGBA)      index |= R128_RGBA_BIT | R128_SPEC_BIT;
     if (new & VERT_TEX0_ANY)  index |= R128_TEX0_BIT;
     if (new & VERT_TEX1_ANY)  index |= R128_TEX1_BIT;
-#if 0
-    /* FIXME */
-    if (new & VERT_FOG_COORD) index |= R128_FOG_BIT;
-#endif
 
     r128ctx->SetupDone &= ~index;
     index              &= r128ctx->SetupIndex;
     r128ctx->SetupDone |= index;
 
-    if (index) setup_func[index & ~R128_ALPHA_BIT](VB, VB->Start, VB->Count);
+    if (index) setup_func[index](VB, VB->Start, VB->Count);
 }
 
 /* Perform the raster setup for the fast path, if using CVA */

@@ -382,7 +382,7 @@ NormalLintTarget($(SRCS))
 #define IHaveSubdirs
 #define PassCDebugFlags
 
-SUBDIRS = $(MESASUBDIRS) $(ASMSUBDIRS) drv
+SUBDIRS = $(MESASUBDIRS) $(ASMSUBDIRS) drv OSmesa
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))

@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -45,16 +45,20 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* FIXME: These routines were copied from the i810 driver, and were only
    slightly modified for the Rage 128.  They still need to be optmizied
-   and cleaned up.  Also, support for USE_RHW2 needs to be added. */
+   and cleaned up.  Also, support for USE_RHW2 needs to be added.
+
+   KW: The fastpath never does projective texturing, so RHW2 support
+   isn't necesary here.
+*/
 
 typedef struct r128_fast_table {
     r128BuildVerticesFunc build_vertices;
     r128InterpFunc        interp;
 } r128FastPathTable;
 
-#define POINT(x)   r128DrawPointVB(r128ctx, &vert[x].v, psize)
-#define LINE(x,y)  r128DrawLineVB(r128ctx, &vert[x].v, &vert[y].v, lwidth)
-#define TRI(x,y,z) r128DrawTriangleVB(r128ctx, &vert[x].v, &vert[y].v, &vert[z].v)
+#define POINT(x)   r128DrawPointVB(r128ctx, &vert[x], psize)
+#define LINE(x,y)  r128DrawLineVB(r128ctx, &vert[x], &vert[y], lwidth)
+#define TRI(x,y,z) r128DrawTriangleVB(r128ctx, &vert[x], &vert[y], &vert[z])
 
 /* Direct, and no clipping required.  The clip funcs have not been
   written yet, so this is only useful for the fast path. */
@@ -227,7 +231,7 @@ static void r128TriClip(GLuint **p_elts,
 
     /* Convert the planar polygon to a list of triangles */
     out = inlist[in];
-   
+
     for (i = 2 ; i < n ; i++) {
 	elts[0] = out[0];
 	elts[1] = out[i-1];
@@ -357,10 +361,10 @@ do {                                                                      \
 /* Pack rgba and/or texture into the remaining half of a 32 byte vertex.
  */
 #define CLIP_UBYTE_COLOR  4
-#define CLIP_UBYTE_B 0   
-#define CLIP_UBYTE_G 1  
+#define CLIP_UBYTE_B 0
+#define CLIP_UBYTE_G 1
 #define CLIP_UBYTE_R 2
-#define CLIP_UBYTE_A 3   
+#define CLIP_UBYTE_A 3
 #define CLIP_S0 6
 #define CLIP_T0 7
 #define CLIP_S1 8
@@ -405,7 +409,7 @@ static void r128RenderElementsDirect(struct vertex_buffer *VB)
     GLuint               nr      = VB->EltPtr->count;
     render_func          func    = render_tab_r128_smooth_indirect[prim];
     GLuint               p       = 0;
-   
+
     if (r128ctx->dirty) r128UpdateHWState(r128ctx);
 
     do {
@@ -427,28 +431,13 @@ static void r128ProjectVertices(struct vertex_buffer *VB)
     m[MAT_TX] =  mat->m[MAT_TX];
     m[MAT_SY] = -mat->m[MAT_SY];
     m[MAT_TY] = -mat->m[MAT_TY] + r128ctx->driDrawable->h;
-    m[MAT_SZ] =  mat->m[MAT_SZ];
-    m[MAT_TZ] =  mat->m[MAT_TZ];
+    m[MAT_SZ] =  mat->m[MAT_SZ] * r128ctx->depth_scale;
+    m[MAT_TZ] =  mat->m[MAT_TZ] * r128ctx->depth_scale;
 
-    switch (ctx->Visual->DepthBits) {
-    case 16: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
-    case 24: m[MAT_SZ] /= 16777216.0;   m[MAT_TZ] /= 16777216.0;   break;
-    case 32: m[MAT_SZ] /= 4294967296.0; m[MAT_TZ] /= 4294967296.0; break;
-    default: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
-    }
-
-#if USE_RHW2
-    /* FIXME: Handle RHW2?? */
     gl_project_v16(r128VB->verts[VB->CopyStart].f,
 		   r128VB->verts[r128VB->last_vert].f,
 		   m,
 		   16 * 4);
-#else
-    gl_project_v16(r128VB->verts[VB->CopyStart].f,
-		   r128VB->verts[r128VB->last_vert].f,
-		   m,
-		   16 * 4);
-#endif
 }
 
 /* Project clipped vertices from clip to device space */
@@ -464,30 +453,14 @@ static void r128ProjectClippedVertices(struct vertex_buffer *VB)
     m[MAT_TX] =  mat->m[MAT_TX];
     m[MAT_SY] = -mat->m[MAT_SY];
     m[MAT_TY] = -mat->m[MAT_TY] + r128ctx->driDrawable->h;
-    m[MAT_SZ] =  mat->m[MAT_SZ];
-    m[MAT_TZ] =  mat->m[MAT_TZ];
+    m[MAT_SZ] =  mat->m[MAT_SZ] * r128ctx->depth_scale;
+    m[MAT_TZ] =  mat->m[MAT_TZ] * r128ctx->depth_scale;
 
-    switch (ctx->Visual->DepthBits) {
-    case 16: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
-    case 24: m[MAT_SZ] /= 16777216.0;   m[MAT_TZ] /= 16777216.0;   break;
-    case 32: m[MAT_SZ] /= 4294967296.0; m[MAT_TZ] /= 4294967296.0; break;
-    default: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
-    }
-
-#if USE_RHW2
-    /* FIXME: Handle RHW2?? */
     gl_project_clipped_v16(r128VB->verts[VB->CopyStart].f,
 			   r128VB->verts[r128VB->last_vert].f,
 			   m,
 			   16 * 4,
 			   VB->ClipMask + VB->CopyStart);
-#else
-    gl_project_clipped_v16(r128VB->verts[VB->CopyStart].f,
-			   r128VB->verts[r128VB->last_vert].f,
-			   m,
-			   16 * 4,
-			   VB->ClipMask + VB->CopyStart);
-#endif
 }
 
 static r128FastPathTable r128FastTab[0x80];

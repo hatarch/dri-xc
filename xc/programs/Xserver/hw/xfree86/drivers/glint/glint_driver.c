@@ -123,13 +123,6 @@ static Bool	GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static int pix24bpp = 0;
 static Bool FBDevProbed = FALSE;
  
-#define VERSION 4000
-#define GLINT_NAME "GLINT"
-#define GLINT_DRIVER_NAME "glint"
-#define GLINT_MAJOR_VERSION 1
-#define GLINT_MINOR_VERSION 0
-#define GLINT_PATCHLEVEL 0
-
 /* 
  * This contains the functions needed by the server after loading the driver
  * module.  It must be supplied, and gets passed back by the SetupProc
@@ -139,7 +132,7 @@ static Bool FBDevProbed = FALSE;
  */
 
 DriverRec GLINT = {
-    VERSION,
+    GLINT_VERSION,
     GLINT_DRIVER_NAME,
 #if 0
     "accelerated driver for 3dlabs and derived chipsets",
@@ -704,7 +697,7 @@ GLINTProbe(DriverPtr drv, int flags)
 						  NULL,NULL,NULL,NULL);
 		    }
 		    /* Fill in what we can of the ScrnInfoRec */
-		    pScrn->driverVersion = VERSION;
+		    pScrn->driverVersion = GLINT_VERSION;
 		    pScrn->driverName	 = GLINT_DRIVER_NAME;
 		    pScrn->name		 = GLINT_NAME;
 		    pScrn->Probe	 = GLINTProbe;
@@ -807,7 +800,7 @@ GLINTProbe(DriverPtr drv, int flags)
 		}
 	    }
 	    /* Fill in what we can of the ScrnInfoRec */
-	    pScrn->driverVersion = VERSION;
+	    pScrn->driverVersion = GLINT_VERSION;
 	    pScrn->driverName	 = GLINT_DRIVER_NAME;
 	    pScrn->name		 = GLINT_NAME;
 	    pScrn->Probe	 = GLINTProbe;
@@ -2664,6 +2657,9 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	return FALSE;
 
     xf86SetBlackWhitePixels(pScreen);
+
+    if (!pGlint->ShadowFB)
+	GLINTDGAInit(pScreen);
 
     if (pScrn->bitsPerPixel > 8) {
         /* Fixup RGB ordering */

@@ -427,7 +427,7 @@
           To update your X locale information do the following:
           <verb>
              cd ~/DRI-CVS/build/xc/nls
-             xmkmf
+             xmkmf -a
              make
              make install
           </verb>

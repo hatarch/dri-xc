@@ -68,10 +68,10 @@ render_bitmap( GLcontext *ctx, GLint px, GLint py,
       g = (GLint) (ctx->Current.RasterColor[1] * 255.0F);
       b = (GLint) (ctx->Current.RasterColor[2] * 255.0F);
       a = (GLint) (ctx->Current.RasterColor[3] * 255.0F);
-      PB_SET_COLOR( ctx, PB, r, g, b, a );
+      PB_SET_COLOR( PB, r, g, b, a );
    }
    else {
-      PB_SET_INDEX( ctx, PB, ctx->Current.RasterIndex );
+      PB_SET_INDEX( PB, ctx->Current.RasterIndex );
    }
 
    fragZ = (GLdepth) ( ctx->Current.RasterPos[2] * ctx->Visual->DepthMaxF);

@@ -65,7 +65,7 @@ static void MGAWakeupHandler(int screenNum,
 			     pointer pReadmask)
 {
     ScreenPtr pScreen = screenInfo.screens[screenNum];
-    DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);
+    /*DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);*/
 
     if (0) ErrorF("MGAWakeupHandler (in)\n");
 
@@ -84,7 +84,7 @@ static void MGABlockHandler(int screenNum,
 
 {
    ScreenPtr pScreen = screenInfo.screens[screenNum];
-   DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);
+   /*DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);*/
    MGASAREAPtr sa = (MGASAREAPtr)DRIGetSAREAPrivate( pScreen );
 
    if (0) ErrorF("MGABlockHandler (out)\n");

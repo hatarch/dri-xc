@@ -719,9 +719,6 @@ void gl_reduced_prim_change( GLcontext *ctx, GLenum prim )
    if (ctx->PB->count > 0) 
       gl_flush_pb(ctx);	
 
-   ctx->PB->count = 0;				
-   ctx->PB->mono = GL_FALSE;			
-   
    if (ctx->PB->primitive != prim) {
       ctx->PB->primitive = prim;			
 

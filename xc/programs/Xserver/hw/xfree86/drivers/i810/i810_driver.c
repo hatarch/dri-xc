@@ -95,15 +95,8 @@ static void I810DisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					  int flags);
 #endif
 
-#define VERSION 4000
-#define I810_NAME "I810"
-#define I810_DRIVER_NAME "i810"
-#define I810_MAJOR_VERSION 1
-#define I810_MINOR_VERSION 0
-#define I810_PATCHLEVEL 0
-
 DriverRec I810 = {
-   VERSION,
+   I810_VERSION,
    "Accelerated driver for Intel i810 cards",
    I810Identify,
    I810Probe,
@@ -407,7 +400,7 @@ I810Probe(DriverPtr drv, int flags) {
 	 /* Allocate new ScrnInfoRec and claim the slot */
 	 pScrn = xf86AllocateScreen(drv, 0);
 
-	 pScrn->driverVersion = VERSION;
+	 pScrn->driverVersion = I810_VERSION;
 	 pScrn->driverName = I810_DRIVER_NAME;
 	 pScrn->name = I810_NAME;
 	 pScrn->Probe = I810Probe;

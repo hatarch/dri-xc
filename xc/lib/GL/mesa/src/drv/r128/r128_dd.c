@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -49,10 +49,6 @@ static GLbitfield r128DDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
 			      GLint x, GLint y, GLint width, GLint height)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
-
-    if (r128ctx->SWonly) {
-	/* FIXME: Provide software fallback for this case?? */
-    }
 
     if (mask & DD_FRONT_LEFT_BIT) {
 	r128ClearColorBuffer(r128ctx, all, x, y, width, height,
@@ -114,7 +110,7 @@ static void r128DDFlush(GLcontext *ctx)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
-    R128CCE_FLUSH_VB_LOCK(r128ctx);
+    r128FlushVertices(r128ctx);
 }
 
 /* Make sure all commands have been sent to the hardware and have
@@ -124,21 +120,19 @@ static void r128DDFinish(GLcontext *ctx)
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
     r128DDFlush(ctx);
-    R128CCE_WAIT_FOR_IDLE_LOCK(r128ctx);
+    r128WaitForIdle(r128ctx);
 }
 
-/* Return various parameters requested by Mesa */
+/* Return various parameters requested by Mesa (this is deprecated) */
 static GLint r128DDGetParameteri(const GLcontext *ctx, GLint param)
 {
     switch (param) {
-#if 0
-	/* FIXME: Support for these needs to be added to Mesa */
-    case DD_MAX_TEXTURE_SIZE:  return 1024;
-    case DD_MAX_TEXTURES:      return 2;
-#endif
-#if 0
-    case DD_HAVE_HARDWARE_FOG: return 1; /* FIXME: Add HW fog support */
-#endif
+       /* Hardware fog isn't working yet -- however returning zero
+	* here means that it looks like fog is working in some cases.
+	* It is less confusing to simply have it never work until it
+	* is actually fixed.
+	*/
+    case DD_HAVE_HARDWARE_FOG: return 1;
     default:                   return 0;
     }
 }

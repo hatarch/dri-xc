@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -77,7 +77,7 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
     LOCK_HARDWARE(r128ctx);
 
     /* Flush any outstanding vertex buffers */
-    R128CCE_FLUSH_VB(r128ctx);
+    r128FlushVerticesLocked(r128ctx);
 
     /* Init the clip rects here in case they changed during the
        LOCK_HARDWARE macro */
@@ -142,10 +142,14 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
     /* NOTE: The restore of TEX_CNTL_C and R128_DP_WRITE_MASK is handled by
     vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv             */
     r128ctx->dirty         |= R128_UPDATE_CONTEXT;
-    r128ctx->dirty_context |= R128_CTX_ALL_DIRTY;
+/*      r128ctx->dirty_context |= R128_CTX_ALL_DIRTY; */
+    r128ctx->dirty_context |= (R128_CTX_MISC        |
+			       R128_CTX_ENGINESTATE |
+			       R128_CTX_ALPHASTATE);
+
 #endif
 
-    R128CCE_SUBMIT_PACKETS();
+    R128CCE_SUBMIT_PACKET();
 
     UNLOCK_HARDWARE(r128ctx);
 }
@@ -183,7 +187,7 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
     LOCK_HARDWARE(r128ctx);
 
     /* Flush any outstanding vertex buffers */
-    R128CCE_FLUSH_VB(r128ctx);
+    r128FlushVerticesLocked(r128ctx);
 
     /* Init the clip rects here in case they changed during the
        LOCK_HARDWARE macro */
@@ -239,10 +243,13 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
     /* NOTE: The restore of TEX_CNTL_C is handled by
     vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv             */
     r128ctx->dirty         |= R128_UPDATE_CONTEXT;
-    r128ctx->dirty_context |= R128_CTX_ALL_DIRTY;
+/*      r128ctx->dirty_context |= R128_CTX_ALL_DIRTY; */
+    r128ctx->dirty_context |= (R128_CTX_MISC        |
+			       R128_CTX_ENGINESTATE |
+			       R128_CTX_ALPHASTATE);
 #endif
 
-    R128CCE_SUBMIT_PACKETS();
+    R128CCE_SUBMIT_PACKET();
 
     UNLOCK_HARDWARE(r128ctx);
 }

@@ -64,6 +64,7 @@
 #include "GL/xmesa.h"
 #include "xmesaP.h"
 #include "context.h"
+#include "extensions.h"
 #include "matrix.h"
 #include "mem.h"
 #include "types.h"
@@ -1354,10 +1355,11 @@ static GLboolean initialize_visual_and_buffer( int client,
 /*
  * Convert an RGBA color to a pixel value.
  */
-unsigned long xmesa_color_to_pixel( XMesaContext xmesa,
-                                    GLubyte r, GLubyte g, GLubyte b, GLubyte a)
+unsigned long
+xmesa_color_to_pixel( XMesaContext xmesa, GLubyte r, GLubyte g, GLubyte b, GLubyte a,
+                      GLuint pixelFormat)
 {
-   switch (xmesa->pixelformat) {
+   switch (pixelFormat) {
       case PF_INDEX:
          return 0;
       case PF_TRUECOLOR:
@@ -1618,6 +1620,7 @@ XMesaContext XMesaCreateContext( XMesaVisual v, XMesaContext share_list
    }
 
    gl_extensions_enable(c->gl_ctx, "GL_HP_occlusion_test");
+   gl_extensions_enable(c->gl_ctx, "GL_ARB_texture_cube_map");
 
    if (CHECK_BYTE_ORDER(v)) {
       c->swapbytes = GL_FALSE;
@@ -2068,13 +2071,14 @@ GLboolean XMesaMakeCurrent2( XMesaContext c, XMesaBuffer drawBuffer,
           * can be different for different windows.
           */
          c->pixel = xmesa_color_to_pixel( c, c->red, c->green,
-                                          c->blue, c->alpha );
+                                          c->blue, c->alpha, c->pixelformat );
          XMesaSetForeground( c->display, c->xm_buffer->gc1, c->pixel );
          c->clearpixel = xmesa_color_to_pixel( c,
                                                c->clearcolor[0],
                                                c->clearcolor[1],
                                                c->clearcolor[2],
-                                               c->clearcolor[3] );
+                                               c->clearcolor[3],
+                                               c->xm_visual->undithered_pf);
          XMesaSetForeground(c->display, c->xm_buffer->cleargc, c->clearpixel);
       }
 
@@ -2174,13 +2178,13 @@ GLboolean XMesaSetFXmode( GLint mode )
       if (XMesa) {
          if (mode == XMESA_FX_WINDOW) {
 	    if (XMesa->xm_buffer->FXisHackUsable) {
-	       grSstControl(GR_CONTROL_DEACTIVATE);
+	       FX_grSstControl(GR_CONTROL_DEACTIVATE);
 	       XMesa->xm_buffer->FXwindowHack = GL_TRUE;
 	       return GL_TRUE;
 	    }
 	 }
 	 else if (mode == XMESA_FX_FULLSCREEN) {
-	    grSstControl(GR_CONTROL_ACTIVATE);
+	    FX_grSstControl(GR_CONTROL_ACTIVATE);
 	    XMesa->xm_buffer->FXwindowHack = GL_FALSE;
 	    return GL_TRUE;
 	 }
@@ -2280,7 +2284,7 @@ static void FXgetImage( XMesaBuffer b )
 					       (pixbuf[x] & 0xf800) >> 8,
 					       (pixbuf[x] & 0x07e0) >> 3,
 					       (pixbuf[x] & 0x001f) << 3,
-					       0xff));
+					       0xff, XMesa->pixelformat));
          }
       }
    }

@@ -219,9 +219,9 @@ XCOMM Disabling 3Dnow code for the time being.
       ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS)
       ASMOBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS)
 
-	 SRCS = $(MESASRCS) $(ASMSRCS)
-	 OBJS = $(MESAOBJS) $(ASMOBJS)
-	UOBJS = $(MESAOBJS) $(ASMOBJS)
+         SRCS = $(MESASRCS) $(ASMSRCS)
+         OBJS = $(MESAOBJS) $(ASMOBJS)
+        UOBJS = $(MESAOBJS) $(ASMOBJS)
         DONES = DONE
 
 #if !GlxUseBuiltInDRIDriver

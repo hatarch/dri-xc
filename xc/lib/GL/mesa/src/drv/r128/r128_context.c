@@ -68,14 +68,6 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128ctx->driContext    = driContextPriv;
     r128ctx->driDrawable   = NULL; /* Set by XMesaMakeCurrent */
 
-    if (getenv("LIBGL_SOFTWARE_RENDERING"))
-	r128ctx->SWonly    = GL_TRUE;
-    else
-	r128ctx->SWonly    = GL_FALSE;
-    if (getenv("LIBGL_NO_SOFTWARE_FALLBACKS"))
-	r128ctx->SWfallbackDisable = GL_TRUE;
-    else
-	r128ctx->SWfallbackDisable = GL_FALSE;
     r128scrn = r128ctx->r128Screen =
 	(r128ScreenPtr)(driContextPriv->driScreenPriv->private);
 
@@ -92,17 +84,7 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
 
     r128ctx->useFastPath      = GL_FALSE;
 
-    r128ctx->vb.start         = 0;
-    r128ctx->vb.count         = 0;
-    r128ctx->vb.size          = 0;
-    r128ctx->vb.index         = 0;
-    r128ctx->vb.buf           = NULL;
-    r128ctx->vb.done          = GL_TRUE;
-
-    if (r128scrn->IsPCI || getenv("LIBGL_DISABLE_VERTEX_BUFFERS"))
-	r128ctx->disableVB    = GL_TRUE;
-    else
-	r128ctx->disableVB    = GL_FALSE;
+    r128ctx->vert_buf         = NULL;
 
     r128ctx->CCEbuf           = (CARD32 *)malloc(sizeof(*r128ctx->CCEbuf) *
 						 r128scrn->ringEntries);
@@ -125,17 +107,50 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128DDInitSpanFuncs(glCtx);
     r128DDInitTextureFuncs(glCtx);
 
+    /* Do this after initialization of r128ctx->Fallback in InitState().
+     */
+    if (getenv("LIBGL_SOFTWARE_RENDERING"))
+	r128ctx->Fallback  |= R128_FALLBACK_SWONLY;
+
+    /* KW: No vertex buffer code for PCI cards -- for now fallback to
+     * software always.
+     * GTH: There is support there, but I'm seeing strange behaviour
+     * with it enabled.  I'll leave the software fallbacks in place
+     * for now.
+     */
+    if (r128scrn->IsPCI)
+	r128ctx->Fallback  |= R128_FALLBACK_SWONLY;
+
+    if (getenv("LIBGL_NO_SOFTWARE_FALLBACKS"))
+	r128ctx->SWfallbackDisable = GL_TRUE;
+    else
+	r128ctx->SWfallbackDisable = GL_FALSE;
+
     glCtx->Driver.TriangleCaps = (DD_TRI_CULL
 				  | DD_TRI_LIGHT_TWOSIDE
 				  | DD_TRI_OFFSET);
-#if 0
-    /* FIXME */
-    glCtx->TriangleCaps |= DD_CLIP_FOG_COORD;
-#endif
 
     /* Reset Mesa's current 2D texture pointers to the driver's textures */
     glCtx->Shared->DefaultD[2][0].DriverData = NULL;
     glCtx->Shared->DefaultD[2][1].DriverData = NULL;
+
+    /* KW: Set the maximum texture size small enough that we can
+     * guarentee that both texture units can bind a maximal texture
+     * and have them both in on-card memory at once.  (Kevin or
+     * Gareth: Please check these numbers are OK)
+     */
+    if (r128scrn->texSize[0] < 2*1024*1024) {
+       glCtx->Const.MaxTextureLevels = 9;
+       glCtx->Const.MaxTextureSize = 1<<8;
+    } else if (r128scrn->texSize[0] < 8*1024*1024) {
+       glCtx->Const.MaxTextureLevels = 10;
+       glCtx->Const.MaxTextureSize = 1<<9;
+    } else {
+       glCtx->Const.MaxTextureLevels = 11;
+       glCtx->Const.MaxTextureSize = 1<<10;
+    }
+
+    glCtx->Const.MaxTextureUnits = 2;
 
     /* If Mesa has current a vertex buffer, make sure the driver's VB
        data is up to date */

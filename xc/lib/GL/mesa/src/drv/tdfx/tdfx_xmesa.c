@@ -45,32 +45,67 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 __DRIcontextPrivate *gCC = 0;
 
 
-GLboolean XMesaInitDriver(__DRIscreenPrivate *driScrnPriv)
+GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
-  tdfxScreenPrivate *gsp;
+   tdfxScreenPrivate *gsp;
 
-  /* Allocate the private area */
-  gsp = (tdfxScreenPrivate *)Xmalloc(sizeof(tdfxScreenPrivate));
-  if (!gsp) return GL_FALSE;
+   /* Check the DRI version */
+   {
+      int major, minor, patch;
+      if (XF86DRIQueryVersion(sPriv->display, &major, &minor, &patch)) {
+         if (major != 3 || minor != 0 || patch < 0) {
+            char msg[1000];
+            sprintf(msg, "3dfx DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch);
+            __driMesaMessage(msg);
+            return GL_FALSE;
+         }
+      }
+   }
 
-  gsp->driScrnPriv = driScrnPriv;
+   /* Check that the DDX driver version is compatible */
+   if (sPriv->ddxMajor != 1 ||
+       sPriv->ddxMinor != 0 ||
+       sPriv->ddxPatch < 0) {
+      char msg[1000];
+      sprintf(msg, "3dfx DRI driver expected DDX driver version 1.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch);
+      __driMesaMessage(msg);
+      return GL_FALSE;
+   }
 
-  driScrnPriv->private = (void *)gsp;
+   /* Check that the DRM driver version is compatible */
+   if (sPriv->drmMajor != 1 ||
+       sPriv->drmMinor != 0 ||
+       sPriv->drmPatch < 0) {
+      char msg[1000];
+      sprintf(msg, "3dfx DRI driver expected DRM driver version 1.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
+      __driMesaMessage(msg);
+      return GL_FALSE;
+   }
 
-  if (!tdfxMapAllRegions(driScrnPriv)) {
-    Xfree(driScrnPriv->private);
-    return GL_FALSE;
-  }
+   /* Allocate the private area */
+   gsp = (tdfxScreenPrivate *)Xmalloc(sizeof(tdfxScreenPrivate));
+   if (!gsp)
+      return GL_FALSE;
 
-  return GL_TRUE;
+   gsp->driScrnPriv = sPriv;
+
+   sPriv->private = (void *) gsp;
+
+   if (!tdfxMapAllRegions(sPriv)) {
+      Xfree(gsp);
+      sPriv->private = NULL;
+      return GL_FALSE;
+   }
+
+   return GL_TRUE;
 }
 
-void XMesaResetDriver(__DRIscreenPrivate *driScrnPriv)
+void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 {
-  tdfxUnmapAllRegions(driScrnPriv);
-  Xfree(driScrnPriv->private);
+  tdfxUnmapAllRegions(sPriv);
+  Xfree(sPriv->private);
+  sPriv->private = NULL;
 }
-
 
 GLvisual *XMesaCreateVisual(Display *dpy,
                             __DRIscreenPrivate *driScrnPriv,
@@ -114,6 +149,18 @@ GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
 
   cPriv->hHWContext = driContextPriv->hHWContext;
   cPriv->tdfxScrnPriv = sPriv;
+  /* deviceID = 0x05 = Voodoo3 */
+  /* deviceID = 0x09 = Voodoo5 (and Voodoo5?) */
+  cPriv->haveHwStencil = sPriv->deviceID == 0x9 && sPriv->cpp == 4;
+
+  cPriv->glVis=mesaVis;
+  cPriv->glBuffer=gl_create_framebuffer(mesaVis,
+                        GL_FALSE,  /* software depth buffer? */
+                        mesaVis->StencilBits > 0 && !cPriv->haveHwStencil,
+                        mesaVis->AccumRedBits > 0,
+                        GL_FALSE   /* software alpha channel */
+                      );
+
   cPriv->screen_width=sPriv->width;
   cPriv->screen_height=sPriv->height;
   cPriv->new_state = ~0;
@@ -135,11 +182,9 @@ GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
 
 void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
-  tdfxContextPrivate *cPriv;
-
-  cPriv = (tdfxContextPrivate *) driContextPriv->driverPrivate;
+  tdfxContextPrivate *cPriv = (tdfxContextPrivate *) driContextPriv->driverPrivate;
   if (cPriv) {
-     /* XXX XFree the tdfxContextPrivate struct? */
+    XFree(cPriv);
     driContextPriv->driverPrivate = NULL;
   }
 
@@ -158,7 +203,7 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
                                 GL_FALSE,  /* software depth buffer? */
                                 mesaVis->StencilBits > 0,
                                 mesaVis->AccumRedBits > 0,
-                                mesaVis->AlphaBits > 0
+                                GL_FALSE   /* software alpha channel? */
                                 );
 }
 
@@ -219,8 +264,8 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
 #endif
     FX_grDRIBufferSwap(gCCPriv->swapInterval);
     do {
-      result=FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
-    } while (result>gCCPriv->maxPendingSwapBuffers);
+      result = FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
+    } while (result > gCCPriv->maxPendingSwapBuffers);
     gCCPriv->stats.swapBuffer++;
   }
 }

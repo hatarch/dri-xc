@@ -93,10 +93,7 @@ DRIDrvMsg(int scrnIndex, MessageType type, const char *format, ...)
 }
 
 Bool
-DRIScreenInit(
-    ScreenPtr pScreen,
-    DRIInfoPtr pDRIInfo,
-    int* pDRMFD)
+DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 {
     DRIScreenPrivPtr 	pDRIPriv;
     drmContextPtr       reserved;
@@ -446,8 +443,7 @@ DRIExtensionInit(void)
 }
 
 void
-DRIReset(
-)
+DRIReset(void)
 {
     /*
      * This stub routine is called when the X Server recycles, resources
@@ -459,10 +455,7 @@ DRIReset(
 }
 
 Bool
-DRIQueryDirectRenderingCapable(
-    ScreenPtr pScreen,
-    Bool* isCapable
-)
+DRIQueryDirectRenderingCapable(ScreenPtr pScreen, Bool* isCapable)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
 
@@ -475,11 +468,7 @@ DRIQueryDirectRenderingCapable(
 }
 
 Bool
-DRIOpenConnection(
-    ScreenPtr pScreen,
-    drmHandlePtr hSAREA,
-    char **busIdString
-)
+DRIOpenConnection(ScreenPtr pScreen, drmHandlePtr hSAREA, char **busIdString)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
 
@@ -490,10 +479,7 @@ DRIOpenConnection(
 }
 
 Bool
-DRIAuthConnection(
-    ScreenPtr pScreen,
-    drmMagic magic
-)
+DRIAuthConnection(ScreenPtr pScreen, drmMagic magic)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
 
@@ -502,21 +488,17 @@ DRIAuthConnection(
 }
 
 Bool
-DRICloseConnection(
-    ScreenPtr pScreen
-)
+DRICloseConnection(ScreenPtr pScreen)
 {
     return TRUE;
 }
 
 Bool
-DRIGetClientDriverName(
-    ScreenPtr pScreen,
-    int* ddxDriverMajorVersion,
-    int* ddxDriverMinorVersion,
-    int* ddxDriverPatchVersion,
-    char** clientDriverName
-)
+DRIGetClientDriverName(ScreenPtr pScreen,
+                       int *ddxDriverMajorVersion,
+                       int *ddxDriverMinorVersion,
+                       int *ddxDriverPatchVersion,
+                       char **clientDriverName)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
 
@@ -628,11 +610,8 @@ DRIDestroyContextPriv(DRIContextPrivPtr pDRIContextPriv)
 }
 
 Bool
-DRICreateContext(
-    ScreenPtr pScreen,
-    VisualPtr visual,
-    XID context,
-    drmContextPtr pHWContext
+DRICreateContext(ScreenPtr pScreen, VisualPtr visual,
+                 XID context, drmContextPtr pHWContext
 )
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
@@ -677,10 +656,7 @@ DRICreateContext(
 }
 
 Bool
-DRIDestroyContext(
-    ScreenPtr pScreen,
-    XID context
-)
+DRIDestroyContext(ScreenPtr pScreen, XID context)
 {
     FreeResourceByType(context, DRIContextPrivResType, FALSE);
 
@@ -689,9 +665,7 @@ DRIDestroyContext(
 
 /* DRIContextPrivDelete is called by the resource manager. */
 Bool
-DRIContextPrivDelete(
-    pointer pResource,
-    XID id)
+DRIContextPrivDelete(pointer pResource, XID id)
 {
     DRIContextPrivPtr pDRIContextPriv = (DRIContextPrivPtr)pResource;
     DRIScreenPrivPtr pDRIPriv;
@@ -715,7 +689,7 @@ DRIContextPrivDelete(
  * shared->private is sometimes missed if we don't do this.  
  */
 static void 
-DRIClipNotifyAllDrawables( ScreenPtr pScreen )
+DRIClipNotifyAllDrawables(ScreenPtr pScreen)
 {
    int i;
    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
@@ -727,7 +701,7 @@ DRIClipNotifyAllDrawables( ScreenPtr pScreen )
 
 
 static void 
-DRITransitionToSharedBuffers( ScreenPtr pScreen )
+DRITransitionToSharedBuffers(ScreenPtr pScreen)
 {
 /*     ErrorF("DRITransitionToSharedBuffers\n"); */
    DRIClipNotifyAllDrawables( pScreen );
@@ -735,7 +709,7 @@ DRITransitionToSharedBuffers( ScreenPtr pScreen )
 
 
 static void 
-DRITransitionToPrivateBuffers( ScreenPtr pScreen )
+DRITransitionToPrivateBuffers(ScreenPtr pScreen)
 {
 /*     ErrorF("DRITransitionToPrivateBuffers\n"); */
    DRIClipNotifyAllDrawables( pScreen );
@@ -743,7 +717,7 @@ DRITransitionToPrivateBuffers( ScreenPtr pScreen )
 
 
 static void
-DRITransitionTo3d( ScreenPtr pScreen )
+DRITransitionTo3d(ScreenPtr pScreen)
 {
    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
    DRIInfoPtr pDRIInfo = pDRIPriv->pDriverInfo;
@@ -755,7 +729,7 @@ DRITransitionTo3d( ScreenPtr pScreen )
 }
 
 static void
-DRITransitionTo2d( ScreenPtr pScreen )
+DRITransitionTo2d(ScreenPtr pScreen)
 {
    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
    DRIInfoPtr pDRIInfo = pDRIPriv->pDriverInfo;
@@ -768,12 +742,8 @@ DRITransitionTo2d( ScreenPtr pScreen )
 
 
 Bool
-DRICreateDrawable(
-    ScreenPtr pScreen,
-    Drawable id,
-    DrawablePtr pDrawable,
-    drmDrawablePtr hHWDrawable
-)
+DRICreateDrawable(ScreenPtr pScreen, Drawable id,
+                  DrawablePtr pDrawable, drmDrawablePtr hHWDrawable)
 {
     DRIScreenPrivPtr	pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     DRIDrawablePrivPtr	pDRIDrawablePriv;
@@ -830,11 +800,7 @@ DRICreateDrawable(
 }
 
 Bool
-DRIDestroyDrawable(
-    ScreenPtr pScreen,
-    Drawable id,
-    DrawablePtr pDrawable
-)
+DRIDestroyDrawable(ScreenPtr pScreen, Drawable id, DrawablePtr pDrawable)
 {
     DRIDrawablePrivPtr	pDRIDrawablePriv;
     WindowPtr		pWin;
@@ -858,9 +824,7 @@ DRIDestroyDrawable(
 }
 
 Bool
-DRIDrawablePrivDelete(
-    pointer pResource,
-    XID id)
+DRIDrawablePrivDelete(pointer pResource, XID id)
 {
     DrawablePtr		pDrawable = (DrawablePtr)pResource;
     DRIScreenPrivPtr	pDRIPriv = DRI_SCREEN_PRIV(pDrawable->pScreen);
@@ -903,28 +867,27 @@ DRIDrawablePrivDelete(
 }
 
 Bool
-DRIGetDrawableInfo(
-    ScreenPtr pScreen,
-    DrawablePtr pDrawable,
-    unsigned int* index,
-    unsigned int* stamp,
-    int* X,
-    int* Y,
-    int* W,
-    int* H,
-    int* numClipRects,
-    XF86DRIClipRectPtr* pClipRects,
-    int* backX,
-    int* backY,
-    int* numBackClipRects,
-    XF86DRIClipRectPtr* pBackClipRects
-)
+DRIGetDrawableInfo(ScreenPtr pScreen,
+                   DrawablePtr pDrawable,
+                   unsigned int* index,
+                   unsigned int* stamp,
+                   int* X,
+                   int* Y,
+                   int* W,
+                   int* H,
+                   int* numClipRects,
+                   XF86DRIClipRectPtr* pClipRects,
+                   int* backX,
+                   int* backY,
+                   int* numBackClipRects,
+                   XF86DRIClipRectPtr* pBackClipRects)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     DRIDrawablePrivPtr	pDRIDrawablePriv, pOldDrawPriv;
     WindowPtr		pWin, pOldWin;
-    int			i, oldestIndex = 0;
-    unsigned int	oldestStamp;
+    int			i;
+
+    printf("maxDrawableTableEntry = %d\n", pDRIPriv->pDriverInfo->maxDrawableTableEntry);
 
     if (pDrawable->type == DRAWABLE_WINDOW) {
 	pWin = (WindowPtr)pDrawable;
@@ -948,7 +911,8 @@ DRIGetDrawableInfo(
 
 		/* Search table for oldest entry */
 		if (i == pDRIPriv->pDriverInfo->maxDrawableTableEntry) {
-		    oldestStamp = ~0;
+                    unsigned int oldestStamp = ~0;
+                    int oldestIndex = 0;
 		    i = pDRIPriv->pDriverInfo->maxDrawableTableEntry;
 		    while (i--) {
 			if (pDRIPriv->pSAREA->drawableTable[i].stamp < 
@@ -966,10 +930,10 @@ DRIGetDrawableInfo(
 		    pOldDrawPriv->drawableIndex = -1;
 
 		    /* claim drawable table entry */
-		    pDRIPriv->DRIDrawables[i] = pDrawable;
+		    pDRIPriv->DRIDrawables[oldestIndex] = pDrawable;
 
 		    /* validate SAREA entry */
-		    pDRIPriv->pSAREA->drawableTable[i].stamp = 
+		    pDRIPriv->pSAREA->drawableTable[oldestIndex].stamp = 
 					DRIDrawableValidationStamp++;
 
 		    /* check for stamp wrap around */
@@ -1050,15 +1014,13 @@ DRIGetDrawableInfo(
 }
 
 Bool
-DRIGetDeviceInfo(
-    ScreenPtr pScreen,
-    drmHandlePtr hFrameBuffer,
-    int* fbOrigin,
-    int* fbSize,
-    int* fbStride,
-    int* devPrivateSize,
-    void** pDevPrivate
-)
+DRIGetDeviceInfo(ScreenPtr pScreen,
+                 drmHandlePtr hFrameBuffer,
+                 int* fbOrigin,
+                 int* fbSize,
+                 int* fbStride,
+                 int* devPrivateSize,
+                 void** pDevPrivate)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
 
@@ -1106,10 +1068,7 @@ DRIDestroyInfoRec(DRIInfoPtr DRIInfo)
 
 
 void
-DRIWakeupHandler(
-    pointer wakeupData,
-    int result,
-    pointer pReadmask)
+DRIWakeupHandler(pointer wakeupData, int result, pointer pReadmask)
 {
     int i;
 
@@ -1125,10 +1084,7 @@ DRIWakeupHandler(
 }
 
 void
-DRIBlockHandler(
-    pointer blockData,
-    OSTimePtr pTimeout,
-    pointer pReadmask)
+DRIBlockHandler(pointer blockData, OSTimePtr pTimeout, pointer pReadmask)
 {
     int i;
 
@@ -1144,11 +1100,8 @@ DRIBlockHandler(
 }
 
 void
-DRIDoWakeupHandler(
-    int screenNum,
-    pointer wakeupData,
-    unsigned long result,
-    pointer pReadmask)
+DRIDoWakeupHandler(int screenNum, pointer wakeupData,
+                   unsigned long result, pointer pReadmask)
 {
     ScreenPtr pScreen = screenInfo.screens[screenNum];
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
@@ -1166,11 +1119,8 @@ DRIDoWakeupHandler(
 }
 
 void 
-DRIDoBlockHandler(
-    int screenNum,
-    pointer blockData,
-    pointer pTimeout,
-    pointer pReadmask)
+DRIDoBlockHandler(int screenNum, pointer blockData,
+                  pointer pTimeout, pointer pReadmask)
 {
     ScreenPtr pScreen = screenInfo.screens[screenNum];
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
@@ -1188,11 +1138,7 @@ DRIDoBlockHandler(
 }
 
 void 
-DRISwapContext(
-    int drmFD,
-    void *oldctx,
-    void *newctx
-)
+DRISwapContext(int drmFD, void *oldctx, void *newctx)
 {
     DRIContextPrivPtr oldContext      = (DRIContextPrivPtr)oldctx;
     DRIContextPrivPtr newContext      = (DRIContextPrivPtr)newctx;
@@ -1347,10 +1293,7 @@ DRIGetContextStore(DRIContextPrivPtr context)
 }
 
 void 
-DRIPaintWindow(
-    WindowPtr pWin,
-    RegionPtr prgn,
-    int what)
+DRIPaintWindow(WindowPtr pWin, RegionPtr prgn, int what)
 {
     ScreenPtr pScreen = pWin->drawable.pScreen;
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
@@ -1412,10 +1355,7 @@ DRIPaintWindow(
 }
 
 void 
-DRICopyWindow(
-    WindowPtr pWin,
-    DDXPointRec ptOldOrg,
-    RegionPtr prgnSrc)
+DRICopyWindow(WindowPtr pWin, DDXPointRec ptOldOrg, RegionPtr prgnSrc)
 {
     ScreenPtr pScreen = pWin->drawable.pScreen;
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
@@ -1509,10 +1449,7 @@ DRISpinLockTimeout(drmLock *lock, int val, unsigned long timeout /* in mS */)
 }
 
 int
-DRIValidateTree(
-    WindowPtr pParent,
-    WindowPtr pChild,
-    VTKind    kind)
+DRIValidateTree(WindowPtr pParent, WindowPtr pChild, VTKind kind)
 {
     ScreenPtr pScreen = pParent->drawable.pScreen;
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
@@ -1567,10 +1504,7 @@ DRIValidateTree(
 }
 
 void
-DRIPostValidateTree(
-    WindowPtr pParent,
-    WindowPtr pChild,
-    VTKind    kind)
+DRIPostValidateTree(WindowPtr pParent, WindowPtr pChild, VTKind kind)
 {
     ScreenPtr pScreen;
     DRIScreenPrivPtr pDRIPriv;
@@ -1601,10 +1535,7 @@ DRIPostValidateTree(
 }
 
 void
-DRIClipNotify(
-    WindowPtr pWin,
-    int dx,
-    int dy)
+DRIClipNotify(WindowPtr pWin, int dx, int dy)
 {
     DRIScreenPrivPtr pDRIPriv;
     DRIDrawablePrivPtr	pDRIDrawablePriv;
@@ -1617,8 +1548,7 @@ DRIClipNotify(
 }
 
 CARD32 
-DRIGetDrawableIndex(
-    WindowPtr pWin)
+DRIGetDrawableIndex(WindowPtr pWin)
 {
     ScreenPtr pScreen = pWin->drawable.pScreen;
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
@@ -1636,16 +1566,15 @@ DRIGetDrawableIndex(
 }
 
 unsigned int 
-DRIGetDrawableStamp(
-   ScreenPtr pScreen,
-   CARD32 drawable_index)
+DRIGetDrawableStamp(ScreenPtr pScreen, CARD32 drawable_index)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     return pDRIPriv->pSAREA->drawableTable[drawable_index].stamp;
 }
 
 
-void DRIPrintDrawableLock(ScreenPtr pScreen, char *msg)
+void
+DRIPrintDrawableLock(ScreenPtr pScreen, char *msg)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     
@@ -1678,14 +1607,16 @@ DRIUnlock(ScreenPtr pScreen) {
       DRM_UNLOCK(pDRIPriv->drmFD, pDRIPriv->pSAREA, pDRIPriv->myContext);
 }
 
-void *DRIGetSAREAPrivate(ScreenPtr pScreen)
+void *
+DRIGetSAREAPrivate(ScreenPtr pScreen)
 {
   DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
   if (!pDRIPriv) return 0;
   return (void *)(((char*)pDRIPriv->pSAREA)+sizeof(XF86DRISAREARec));
 }
 
-drmContext DRIGetContext(ScreenPtr pScreen)
+drmContext
+DRIGetContext(ScreenPtr pScreen)
 {
   DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
   if (!pDRIPriv) return 0;
@@ -1696,7 +1627,18 @@ drmContext DRIGetContext(ScreenPtr pScreen)
  * call the lowerlevel functions, and choose whether they will be
  * called at every level of recursion (eg in validatetree).  
  */
-DRIWrappedFuncsRec *DRIGetWrappedFuncs( ScreenPtr pScreen )
+DRIWrappedFuncsRec *
+DRIGetWrappedFuncs(ScreenPtr pScreen)
 {
    return &(DRI_SCREEN_PRIV(pScreen)->wrap);
+}
+
+void
+DRIQueryVersion(int *majorVersion,
+                int *minorVersion,
+                int *patchVersion)
+{
+   *majorVersion = XF86DRI_MAJOR_VERSION;
+   *minorVersion = XF86DRI_MINOR_VERSION;
+   *patchVersion = XF86DRI_PATCH_VERSION;
 }
