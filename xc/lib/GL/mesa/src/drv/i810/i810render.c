@@ -32,12 +32,6 @@
  * Render unclipped vertex buffers by emitting vertices directly to
  * dma buffers.  Use strip/fan hardware acceleration where possible.
  *
- * For indexed vertices, build projected vertices in memory and copy
- * to dma buffers.  For regular vertices, build the vertices in dma
- * and avoid the copy.
- *    ---> Not really a win.  Just do normal rendering for indexed
- *         vertices.  Hardware with native indexed vertices could
- *         emit the indices after the vertices for a win.
  */
 #include "glheader.h"
 #include "context.h"
@@ -76,8 +70,8 @@
 static GLuint hw_prim[GL_POLYGON+1] = {
    0,
    PR_LINES,
-   PR_LINESTRIP,
    0,
+   PR_LINESTRIP,
    PR_TRIANGLES,
    PR_TRISTRIP_0,
    PR_TRIFAN,
