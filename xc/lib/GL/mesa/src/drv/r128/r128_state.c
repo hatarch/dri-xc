@@ -40,8 +40,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_state.h"
 #include "r128_reg.h"
 #include "r128_cce.h"
+#include "r128_tris.h"
+#include "r128_vb.h"
 
-#if 1
+#if 0
 /* FIXME: FOR TESTING A SIMPLE DRAWING FUNCTION */
 static void pfunc(GLcontext *ctx, GLuint first, GLuint last) {}
 static void lfunc(GLcontext *ctx, GLuint v1, GLuint v2, GLuint pv) {}
@@ -103,15 +105,33 @@ static void r128DDUpdateState(GLcontext *ctx)
     ctx->Driver.QuadFunc     = qfunc;
 }
 #else
+
+#define INTERESTED (~(NEW_MODELVIEW      | \
+		      NEW_PROJECTION     | \
+		      NEW_TEXTURE_MATRIX | \
+		      NEW_USER_CLIP      | \
+		      NEW_CLIENT_STATE   | \
+		      NEW_TEXTURE_ENABLE))
+
 static void r128DDUpdateState(GLcontext *ctx)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
-    ctx->Driver.PointsFunc   = r128ctx->PointsFunc;
-    ctx->Driver.LineFunc     = r128ctx->LineFunc;
-    ctx->Driver.TriangleFunc = r128ctx->TriangleFunc;
-    ctx->Driver.QuadFunc     = r128ctx->QuadFunc;
-    ctx->Driver.RectFunc     = NULL;
+    if (ctx->NewState & INTERESTED) {
+	r128ChooseRenderState(ctx);  
+	r128ChooseRasterSetupFunc(ctx);
+    }
+   
+    if (!r128ctx->Fallback) {
+	ctx->IndirectTriangles   &= ~DD_SW_RASTERIZE;
+	ctx->IndirectTriangles   |= r128ctx->IndirectTriangles;
+
+	ctx->Driver.PointsFunc    = r128ctx->PointsFunc;
+	ctx->Driver.LineFunc      = r128ctx->LineFunc;
+	ctx->Driver.TriangleFunc  = r128ctx->TriangleFunc;
+	ctx->Driver.QuadFunc      = r128ctx->QuadFunc;
+	ctx->Driver.RectFunc      = NULL;
+    }
 }
 #endif
 
@@ -140,10 +160,17 @@ static void r128DDColor(GLcontext *ctx,
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
+#if 1
+    r128ctx->regs.constant_color_c = (((r >> 3) << 11) |
+				      ((g >> 2) << 5)  |
+				      ((b >> 3) << 0)  |
+				      ((a >> 8) << 16));
+#else
     r128ctx->regs.constant_color_c = (((r >> 0) << 16) |
 				      ((g >> 0) << 8)  |
 				      ((b >> 0) << 0)  |
 				      ((a >> 0) << 24));
+#endif
 }
 
 static GLboolean r128DDSetBuffer(GLcontext *ctx, GLenum mode )
@@ -155,19 +182,32 @@ static GLboolean r128DDSetBuffer(GLcontext *ctx, GLenum mode )
 
     switch (mode) {
     case GL_FRONT_LEFT:
-	x += r128ctx->r128Screen->fbX;
-	y += r128ctx->r128Screen->fbY;
+	r128ctx->bufX = r128ctx->r128Screen->fbX;
+	r128ctx->bufY = r128ctx->r128Screen->fbY;
 	found = GL_TRUE;
 	break;
     case GL_BACK_LEFT:
-	x += r128ctx->r128Screen->backX;
-	y += r128ctx->r128Screen->backY;
+	r128ctx->bufX = r128ctx->r128Screen->backX;
+	r128ctx->bufY = r128ctx->r128Screen->backY;
 	found = GL_TRUE;
 	break;
     }
 
+    x += r128ctx->bufX;
+    y += r128ctx->bufY;
+
     r128ctx->regs.window_xy_offset = ((y << R128_WINDOW_Y_SHIFT) |
 				      (x << R128_WINDOW_X_SHIFT));
+
+    /* Recalculate the Z buffer offset since we might be drawing to the
+       back buffer and window_xy_offset affects both color buffer and
+       depth drawing */
+    r128ctx->regs.z_offset_c        = ((r128ctx->r128Screen->depthX -
+					r128ctx->bufX) *
+				       (r128ctx->r128Screen->bpp/8) +
+				       (r128ctx->r128Screen->depthY -
+					r128ctx->bufY) *
+				       r128ctx->r128Screen->fbStride);
     return found;
 }
 
@@ -438,7 +478,7 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	}
 	break;
 
-#if 0
+#if 1
     case GL_DEPTH_TEST:
 	if (state) t |=  R128_Z_ENABLE;
 	else       t &= ~R128_Z_ENABLE;
@@ -618,6 +658,26 @@ void r128DDInitState(r128ContextPtr r128ctx)
 	break;
     }
 
+    r128ctx->dirty             = R128_CLEAN;
+    r128ctx->needClip          = GL_FALSE;
+
+    r128ctx->RenderIndex       = 0;
+    r128ctx->PointsFunc        = NULL;
+    r128ctx->LineFunc          = NULL;
+    r128ctx->TriangleFunc      = NULL;
+    r128ctx->QuadFunc          = NULL;
+
+    r128ctx->IndirectTriangles = 0;
+    r128ctx->Fallback          = 0;
+
+    if (r128ctx->glCtx->Visual->DBflag) {
+	r128ctx->bufX          = r128ctx->r128Screen->backX;
+	r128ctx->bufY          = r128ctx->r128Screen->backY;
+    } else {
+	r128ctx->bufX          = r128ctx->r128Screen->fbX;
+	r128ctx->bufY          = r128ctx->r128Screen->fbY;
+    }
+
     r128ctx->ClearColor = 0x00000000;
     r128ctx->ClearDepth = 0x0000ffff; /* FIXME: init to requested depth */
 
@@ -654,7 +714,8 @@ void r128DDInitState(r128ContextPtr r128ctx)
 
     r128ctx->regs.sc_top_left_c     = 0x00000000;
     r128ctx->regs.sc_bottom_right_c = 0x1fff1fff;
-    r128ctx->regs.z_offset_c        = (r128ctx->r128Screen->depthX +
+    r128ctx->regs.z_offset_c        = (r128ctx->r128Screen->depthX *
+				       (r128ctx->r128Screen->bpp/8) +
 				       r128ctx->r128Screen->depthY *
 				       r128ctx->r128Screen->fbStride);
     r128ctx->regs.z_pitch_c         = pitch;
@@ -874,24 +935,27 @@ static void r128LoadContext(r128ContextPtr r128ctx)
 }
 
 /* This is only called when we have the lock */
+void r128SetClipRect(r128ContextPtr r128ctx, XF86DRIClipRectPtr pc)
+{
+}
+
 static void r128LoadCliprects(r128ContextPtr r128ctx)
 {
-    int x = r128ctx->driDrawable->x;
-    int y = r128ctx->driDrawable->y;
-
-    switch (r128ctx->glCtx->Color.DriverDrawBuffer) {
-    case GL_FRONT_LEFT:
-	x += r128ctx->r128Screen->fbX;
-	y += r128ctx->r128Screen->fbY;
-	break;
-    case GL_BACK_LEFT:
-	x += r128ctx->r128Screen->backX;
-	y += r128ctx->r128Screen->backY;
-	break;
-    }
+    int x = r128ctx->driDrawable->x + r128ctx->bufX;
+    int y = r128ctx->driDrawable->y + r128ctx->bufY;
 
     r128ctx->regs.window_xy_offset = ((y << R128_WINDOW_Y_SHIFT) |
 				      (x << R128_WINDOW_X_SHIFT));
+
+    /* Recalculate the Z buffer offset since we might be drawing to the
+       back buffer and window_xy_offset affects both color buffer and
+       depth drawing */
+    r128ctx->regs.z_offset_c        = ((r128ctx->r128Screen->depthX -
+					r128ctx->bufX) *
+				       (r128ctx->r128Screen->bpp/8) +
+				       (r128ctx->r128Screen->depthY -
+					r128ctx->bufY) *
+				       r128ctx->r128Screen->fbStride);
 }
 
 void r128UpdateState(r128ContextPtr r128ctx)

@@ -111,15 +111,21 @@ typedef struct {
     int                   dirty;
     int                   needClip;
 
+    int                   RenderIndex;
     points_func           PointsFunc;
     line_func             LineFunc;
     triangle_func         TriangleFunc;
     quad_func             QuadFunc;
 
+    CARD32                IndirectTriangles;
+    CARD32                Fallback;
+
+    r128ContextRegs       regs;
     CARD32                ClearColor;
     CARD32                ClearDepth;
 
-    r128ContextRegs       regs;
+    int                   bufX;
+    int                   bufY;
 
     Display              *display;
 

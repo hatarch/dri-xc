@@ -36,6 +36,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_mesa.h"
 #include "r128_cce.h"
 #include "r128_clear.h"
+#include "r128_vb.h"
 #include "r128_dd.h"
 
 static GLbitfield r128DDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
@@ -129,4 +130,7 @@ void r128DDInitDriverFuncs(GLcontext *ctx)
 
     ctx->Driver.DrawPixels    = NULL;
     ctx->Driver.Bitmap        = NULL;
+
+    ctx->Driver.RegisterVB    = r128DDRegisterVB;
+    ctx->Driver.UnregisterVB  = r128DDUnregisterVB;
 }

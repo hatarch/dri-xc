@@ -43,5 +43,7 @@ extern void r128DDInitStateFuncs(GLcontext *ctx);
 extern void r128UpdateState(r128ContextPtr r128ctx);
 extern void r128UpdateStateLocked(r128ContextPtr r128ctx);
 
+extern void r128SetClipRect(r128ContextPtr r128ctx, XF86DRIClipRectPtr pc);
+
 #endif
 #endif /* _R128_STATE_H_ */

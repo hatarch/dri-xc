@@ -138,7 +138,7 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
 			  GLint x, GLint y, GLint width, GLint height)
 {
     unsigned char *R128MMIO = r128ctx->r128Screen->mmio;
-    int            dst_bpp, xoff, yoff;
+    int            dst_bpp;
 
     switch (r128ctx->r128Screen->bpp) {
     case 8:
@@ -155,19 +155,6 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
     default:
 	dst_bpp = R128_GMC_DST_32BPP;
 	break;
-    }
-
-    switch (r128ctx->glCtx->Color.DriverDrawBuffer) {
-    case GL_FRONT_LEFT:
-	xoff = r128ctx->r128Screen->fbX;
-	yoff = r128ctx->r128Screen->fbY;
-	break;
-    case GL_BACK_LEFT:
-	xoff = r128ctx->r128Screen->backX;
-	yoff = r128ctx->r128Screen->backY;
-	break;
-    default:
-	return;
     }
 
     /* FIXME: use x, y, width, height */
@@ -192,8 +179,8 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
 	    | R128_AUX_CLIP_DIS);           /* FIXME?? */
     R128CCE(r128ctx->ClearColor);
     /* FIXME: when not using the back buf, make sure clears go to front buf */
-    R128CCE(((r128ctx->driDrawable->x + xoff)<< 16)
-	    | (r128ctx->driDrawable->y + yoff));
+    R128CCE(((r128ctx->driDrawable->x + r128ctx->bufX)<< 16)
+	    | (r128ctx->driDrawable->y + r128ctx->bufY));
     R128CCE((r128ctx->driDrawable->w << 16) | r128ctx->driDrawable->h);
 
 #if 0

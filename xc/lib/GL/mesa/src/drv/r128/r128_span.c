@@ -34,6 +34,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "r128_init.h"
 #include "r128_mesa.h"
+#include "r128_xmesa.h"
+#include "r128_context.h"
+#include "r128_lock.h"
+#include "r128_state.h"
+#include "r128_reg.h"
+#include "r128_cce.h"
 #include "r128_span.h"
 
 static void r128DDWriteRGBASpan(const GLcontext *ctx,
@@ -89,32 +95,98 @@ static void r128DDReadRGBAPixels(const GLcontext *ctx,
 {
 }
 
+/* 16bpp span routines */
+
+#define DBG 0
+
+#define HW_LOCK()                                                           \
+    r128ContextPtr r128ctx  = R128_CONTEXT(ctx);                            \
+    r128ScreenPtr  r128scrn = r128ctx->r128Screen;                          \
+    LOCK_HARDWARE(r128ctx);                                                 \
+    R128WaitForIdle(r128scrn);
+
+#define LOCAL_VARS                                                          \
+    __DRIdrawablePrivate *dPriv = r128ctx->driDrawable;                     \
+    GLuint pitch = r128scrn->fbStride;                                      \
+    GLuint height = dPriv->h;                                               \
+    char *buf = (char *)(r128scrn->fb +                                     \
+			 (r128ctx->bufX + dPriv->x) * (r128scrn->bpp/8) +   \
+			 (r128ctx->bufY + dPriv->y) * pitch)
+
+#define INIT_MONO_PIXEL(p)                                                  \
+    GLushort p = R128_CONTEXT(ctx)->regs.constant_color_c;
+
+#define CLIPPIXEL(_x,_y) (_x >= minx && _x <= maxx &&                       \
+			  _y >= miny && _y <= maxy)
+
+#define CLIPSPAN(_x,_y,_n,_x1,_n1,_i)                                       \
+    if (_y < miny || _y >= maxy) _n1 = 0, _x1 = x;                          \
+    else {                                                                  \
+	_n1 = _n;                                                           \
+	_x1 = _x;                                                           \
+	if (_x1 < minx) _i += (minx - _x1), _x1 = minx;                     \
+	if (_x1 + _n1 > maxx) n1 -= (_x1 + n1 - maxx);                      \
+    }
+
+#define HW_CLIPLOOP()                                                       \
+    do {                                                                    \
+	__DRIdrawablePrivate *dPriv = r128ctx->driDrawable;                 \
+	int _nc = dPriv->numClipRects;                                      \
+	while (_nc--) {                                                     \
+	    int minx = dPriv->pClipRects[_nc].x1 - dPriv->x;                \
+	    int miny = dPriv->pClipRects[_nc].y1 - dPriv->y;                \
+	    int maxx = dPriv->pClipRects[_nc].x2 - dPriv->x;                \
+	    int maxy = dPriv->pClipRects[_nc].y2 - dPriv->y;
+
+#define HW_ENDCLIPLOOP()                                                    \
+	}                                                                   \
+    } while (0)
+
+#define HW_UNLOCK()                                                         \
+    UNLOCK_HARDWARE(r128ctx);
+
+
+/* For 16 bit depth visuals */
+#define Y_FLIP(_y) (height - _y)
+#define WRITE_RGBA(_x, _y, r, g, b, a)                                      \
+    *(GLushort *)(buf + (_x)*2 + (_y)*pitch) = ((((int)r & 0xf8) << 8) |    \
+						(((int)g & 0xfc) << 3) |    \
+						(((int)b & 0xf8) >> 3))
+#define WRITE_PIXEL(_x, _y, p)                                              \
+    *(GLushort *)(buf + (_x)*2 + (_y)*pitch) = p
+
+#define READ_RGBA(rgba, _x, _y)                                             \
+    do {                                                                    \
+	GLushort p = *(GLushort *)(buf + (_x)*2 + (_y)*pitch);              \
+	rgba[0] = (p >> 8) & 0xf8;                                          \
+	rgba[1] = (p >> 3) & 0xfc;                                          \
+	rgba[2] = (p << 3) & 0xf8;                                          \
+	rgba[3] = 255; /* or 0? */                                          \
+    } while(0)
+
+#define TAG(x) r128DD##x##565
+#include "spantmp.h"
+
+
 void r128DDInitSpanFuncs(GLcontext *ctx)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
     switch (r128ctx->r128Screen->depth) {
     case 8: /* Color Index mode not supported */
-	ctx->Driver.WriteCI32Span       = NULL;
-	ctx->Driver.WriteCI8Span        = NULL;
-	ctx->Driver.WriteMonoCISpan     = NULL;
-	ctx->Driver.WriteCI32Pixels     = NULL;
-	ctx->Driver.WriteMonoCIPixels   = NULL;
-	ctx->Driver.ReadCI32Span        = NULL;
-	ctx->Driver.ReadCI32Pixels      = NULL;
 	break;
-    case 15: /* FIXME? */
     case 16:
-	ctx->Driver.WriteRGBASpan       = r128DDWriteRGBASpan;
-	ctx->Driver.WriteRGBSpan        = r128DDWriteRGBSpan;
-	ctx->Driver.WriteMonoRGBASpan   = r128DDWriteMonoRGBASpan;
-	ctx->Driver.WriteRGBAPixels     = r128DDWriteRGBAPixels;
-	ctx->Driver.WriteMonoRGBAPixels = r128DDWriteMonoRGBAPixels;
-	ctx->Driver.ReadRGBASpan        = r128DDReadRGBASpan;
-	ctx->Driver.ReadRGBAPixels      = r128DDReadRGBAPixels;
+	ctx->Driver.WriteRGBASpan       = r128DDWriteRGBASpan565;
+	ctx->Driver.WriteRGBSpan        = r128DDWriteRGBSpan565;
+	ctx->Driver.WriteMonoRGBASpan   = r128DDWriteMonoRGBASpan565;
+	ctx->Driver.WriteRGBAPixels     = r128DDWriteRGBAPixels565;
+	ctx->Driver.WriteMonoRGBAPixels = r128DDWriteMonoRGBAPixels565;
+	ctx->Driver.ReadRGBASpan        = r128DDReadRGBASpan565;
+	ctx->Driver.ReadRGBAPixels      = r128DDReadRGBAPixels565;
 	break;
-    case 24: /* FIXME? */
-    case 32:
+    case 15: /* FIXME */
+    case 24: /* FIXME */
+    case 32: /* FIXME */
 	ctx->Driver.WriteRGBASpan       = r128DDWriteRGBASpan;
 	ctx->Driver.WriteRGBSpan        = r128DDWriteRGBSpan;
 	ctx->Driver.WriteMonoRGBASpan   = r128DDWriteMonoRGBASpan;
@@ -124,4 +196,12 @@ void r128DDInitSpanFuncs(GLcontext *ctx)
 	ctx->Driver.ReadRGBAPixels      = r128DDReadRGBAPixels;
 	break;
     }
+
+    ctx->Driver.WriteCI32Span           = NULL;
+    ctx->Driver.WriteCI8Span            = NULL;
+    ctx->Driver.WriteMonoCISpan         = NULL;
+    ctx->Driver.WriteCI32Pixels         = NULL;
+    ctx->Driver.WriteMonoCIPixels       = NULL;
+    ctx->Driver.ReadCI32Span            = NULL;
+    ctx->Driver.ReadCI32Pixels          = NULL;
 }

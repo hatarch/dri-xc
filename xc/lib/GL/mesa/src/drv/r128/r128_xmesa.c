@@ -48,6 +48,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_depth.h"
 #include "r128_tex.h"
 #include "r128_swap.h"
+#include "r128_tris.h"
+#include "r128_vb.h"
 
 /* Mesa src includes */
 #include "context.h"
@@ -150,6 +152,9 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
     r128Screen->driScreen      = sPriv;
 
     sPriv->private = (void *)r128Screen;
+
+    r128TriangleFuncsInit();
+    r128SetupInit();
 
     return GL_TRUE;
 }
@@ -280,11 +285,15 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
     r128DDInitDepthFuncs(glCtx);
     r128DDInitTextureFuncs(glCtx);
 
+#if 1
     /* FIXME: Move to r128_tris.c */
     glCtx->Driver.TriangleCaps = (DD_TRI_CULL
 				  | DD_TRI_LIGHT_TWOSIDE
 				  | DD_TRI_OFFSET);
     glCtx->TriangleCaps |= DD_CLIP_FOG_COORD;
+
+    if (glCtx->VB) r128DDRegisterVB(glCtx->VB);
+#endif
 
     r128DDInitState(r128ctx);
 
