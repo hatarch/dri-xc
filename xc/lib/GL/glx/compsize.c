@@ -596,3 +596,18 @@ GLint __glConvolutionParameteriv_size(GLenum pname)
 {
     return __glConvolutionParameterfv_size(pname);
 }
+
+GLint __glPointParameterfvARB_size(GLenum e)
+{
+    switch (e) {
+      case GL_POINT_DISTANCE_ATTENUATION_ARB:
+	return 3;
+      case GL_POINT_SIZE_MIN_ARB:
+      case GL_POINT_SIZE_MAX_ARB:
+      case GL_POINT_FADE_THRESHOLD_SIZE_ARB:
+        return 1;
+      default:
+        return -1;
+    }
+}
+

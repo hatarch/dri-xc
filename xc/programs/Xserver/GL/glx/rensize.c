@@ -998,3 +998,12 @@ int __glXColorTableParameterivReqSize(GLbyte *pc, Bool swap )
     /* no difference between fv and iv versions */
     return __glXColorTableParameterfvReqSize(pc, swap);
 }
+
+int __glXPointParameterfvARBReqSize(GLbyte *pc, Bool swap )
+{
+    GLenum pname = *(GLenum *)(pc + 0);
+    if (swap) {
+	pname = SWAPL( pname );
+    }
+    return 4 * __glPointParameterfvARB_size( pname );
+}

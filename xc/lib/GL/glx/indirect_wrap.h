@@ -633,4 +633,11 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define glMultTransposeMatrixdARB __indirect_glMultTransposeMatrixdARB
 #define glMultTransposeMatrixfARB __indirect_glMultTransposeMatrixfARB
 
+#define glPointParameterfARB __indirect_glPointParameterfARB
+#define glPointParameterfvARB __indirect_glPointParameterfvARB
+
+#define glActiveStencilFaceEXT __indirect_glActiveStencilFaceEXT
+
+
+
 #endif /* _INDIRECT_WRAP_H_ */

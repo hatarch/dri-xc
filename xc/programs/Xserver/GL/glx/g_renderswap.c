@@ -3306,3 +3306,46 @@ void __glXDispSwap_MultiTexCoord4svARB(GLbyte *pc)
 	);
 }
 
+
+/*
+ * Extensions
+ */
+
+void __glXDispSwap_PointParameterfARB(GLbyte *pc)
+{
+	glPointParameterfARB(
+		*(GLenum *)(pc + 0),
+		*(GLfloat *)(pc + 4)
+	);
+}
+
+
+void __glXDispSwap_PointParameterfvARB(GLbyte *pc)
+{
+	GLenum pname;
+	GLint compsize;
+	__GLX_DECLARE_SWAP_VARIABLES;
+	__GLX_DECLARE_SWAP_ARRAY_VARIABLES;
+
+	__GLX_SWAP_INT(pc + 0);
+	pname = *(GLenum *)(pc + 0);
+	compsize = __glPointParameterfvARB_size(pname);
+	if (compsize < 0) compsize = 0;
+	__GLX_SWAP_FLOAT_ARRAY(pc + 4, compsize);
+
+	glPointParameterfvARB(
+		*(GLenum *)(pc + 0),
+		(GLfloat *)(pc + 4)
+	);
+}
+
+void __glXDispSwap_ActiveStencilFaceEXT(GLbyte *pc)
+{
+	__GLX_DECLARE_SWAP_VARIABLES;
+
+	__GLX_SWAP_INT(pc + 0);
+
+	glActiveStencilFaceEXT(
+		*(GLenum *)(pc + 0)
+	);
+}

@@ -2075,3 +2075,32 @@ void __glXDisp_MultiTexCoord4svARB(GLbyte *pc)
 	);
 }
 
+
+/*
+ * Extensions
+ */
+
+void __glXDisp_PointParameterfARB(GLbyte *pc)
+{
+	glPointParameterfARB(
+		*(GLenum *)(pc + 0),
+		*(GLfloat *)(pc + 4)
+	);
+}
+
+
+void __glXDisp_PointParameterfvARB(GLbyte *pc)
+{
+	glPointParameterfvARB(
+		*(GLenum *)(pc + 0),
+		(GLfloat *)(pc + 4)
+	);
+}
+
+void __glXDisp_ActiveStencilFaceEXT(GLbyte *pc)
+{
+	glActiveStencilFaceEXT(
+		*(GLenum *)(pc + 0)
+	);
+}
+

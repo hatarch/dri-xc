@@ -460,4 +460,8 @@ void __indirect_glMultTransposeMatrixfARB(const GLfloat *m);
 void __indirect_glLoadTransposeMatrixdARB(const GLdouble *m);
 void __indirect_glMultTransposeMatrixdARB(const GLdouble *m);
 
+void __indirect_glPointParameterfARB(GLenum pname, GLfloat param);
+void __indirect_glPointParameterfvARB(GLenum pname, const GLfloat *params);
+void __indirect_glActiveStencilFaceEXT(GLenum mode);
+
 #endif /* _INDIRECT_H_ */
