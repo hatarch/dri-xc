@@ -913,8 +913,7 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 depth_boxes[n].f[RADEON_CLEAR_Y1] = (float)b[n].y1;
 	 depth_boxes[n].f[RADEON_CLEAR_X2] = (float)b[n].x2;
 	 depth_boxes[n].f[RADEON_CLEAR_Y2] = (float)b[n].y2;
-	 depth_boxes[n].f[RADEON_CLEAR_DEPTH] = 
-	    (float)rmesa->state.depth.clear;
+	 depth_boxes[n].f[RADEON_CLEAR_DEPTH] = ctx->Depth.Clear; 
       }
 
       ret = drmCommandWrite( rmesa->dri.fd, DRM_RADEON_CLEAR,
