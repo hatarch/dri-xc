@@ -492,6 +492,8 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
    switch ( pname ) {
    case GL_TEXTURE_MIN_FILTER:
    case GL_TEXTURE_MAG_FILTER:
+   case GL_TEXTURE_MAX_ANISOTROPY_EXT:
+      radeonSetTexMaxAnisotropy( t, texObj->MaxAnisotropy );
       radeonSetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
       break;
 
@@ -502,10 +504,6 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
 
    case GL_TEXTURE_BORDER_COLOR:
       radeonSetTexBorderColor( t, texObj->BorderColor );
-      break;
-
-   case GL_TEXTURE_MAX_ANISOTROPY_EXT:
-      radeonSetTexMaxAnisotropy( t, texObj->MaxAnisotropy );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:
