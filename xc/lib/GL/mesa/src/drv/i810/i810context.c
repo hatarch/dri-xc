@@ -58,6 +58,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810ioctl.h"
 
 #include "utils.h"
+#ifndef I810_DEBUG
+int I810_DEBUG = (0);
+#endif
 
 static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
 {
@@ -121,6 +124,22 @@ static const struct gl_pipeline_stage *i810_pipeline[] = {
    0,
 };
 
+static const struct dri_debug_control debug_control[] =
+{
+    { "fall",  DEBUG_FALLBACKS },
+    { "tex",   DEBUG_TEXTURE },
+    { "ioctl", DEBUG_IOCTL },
+    { "prim",  DEBUG_PRIMS },
+    { "vert",  DEBUG_VERTS },
+    { "state", DEBUG_STATE },
+    { "verb",  DEBUG_VERBOSE },
+    { "dri",   DEBUG_DRI },
+    { "dma",   DEBUG_DMA },
+    { "san",   DEBUG_SANITY },
+    { "sync",  DEBUG_SYNC },
+    { "sleep", DEBUG_SLEEP },
+    { NULL,    0 }
+};
 
 GLboolean
 i810CreateContext( const __GLcontextModes *mesaVis,
@@ -238,6 +257,13 @@ i810CreateContext( const __GLcontextModes *mesaVis,
    i810InitIoctlFuncs( ctx );
    i810InitVB( ctx );
    i810InitState( ctx );
+
+#if DO_DEBUG
+   I810_DEBUG  = driParseDebugString( getenv( "I810_DEBUG" ),
+				      debug_control );
+   I810_DEBUG |= driParseDebugString( getenv( "INTEL_DEBUG" ),
+				      debug_control );
+#endif
 
    return GL_TRUE;
 }
