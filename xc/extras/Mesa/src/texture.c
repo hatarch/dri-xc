@@ -2096,8 +2096,15 @@ void gl_texture_pixels( GLcontext *ctx, GLuint texUnit, GLuint n,
    if (ctx->Texture.Enabled & mask) {
       const struct gl_texture_unit *textureUnit = &ctx->Texture.Unit[texUnit];
       if (textureUnit->Current && textureUnit->Current->SampleFunc) {
-
          GLubyte texel[PB_SIZE][4];
+
+	 if (textureUnit->LodBias != 0.0F) {
+	    /* apply LOD bias, but don't clamp yet */
+            GLuint i;
+	    for (i=0;i<n;i++) {
+	       lambda[i] += textureUnit->LodBias;
+	    }
+	 }
 
          if (textureUnit->Current->MinLod != -1000.0
              || textureUnit->Current->MaxLod != 1000.0) {
