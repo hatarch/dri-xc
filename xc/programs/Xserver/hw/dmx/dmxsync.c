@@ -97,6 +97,8 @@ void dmxSyncInit(void)
                                        NULL);
         dmxLog(dmxInfo, "XSync batching with %d ms interval\n",
                dmxSyncInterval);
+    } else {
+        dmxLog(dmxInfo, "XSync batching disabled\n");
     }
 }
 
