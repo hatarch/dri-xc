@@ -223,12 +223,12 @@
      zPtr = (DEPTH_TYPE *) _mesa_zbuffer_address(ctx, x0, y0);
 #  endif
    if (depthBits <= 16) {
-      z0 = FloatToFixed(VB->Win.data[vert0][2]);
-      z1 = FloatToFixed(VB->Win.data[vert1][2]);
+      z0 = FloatToFixed(VB->Win.data[vert0][2] + ctx->LineZoffset);
+      z1 = FloatToFixed(VB->Win.data[vert1][2] + ctx->LineZoffset);
    }
    else {
-      z0 = (int) VB->Win.data[vert0][2];
-      z1 = (int) VB->Win.data[vert1][2];
+      z0 = (int) VB->Win.data[vert0][2] + ctx->LineZoffset;
+      z1 = (int) VB->Win.data[vert1][2] + ctx->LineZoffset;
    }
 #endif
 #ifdef PIXEL_ADDRESS

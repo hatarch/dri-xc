@@ -199,5 +199,14 @@ do {						\
    UNLOCK_HARDWARE( r128ctx );			\
 } while (0)
 
+#define FLUSH_BATCH( r128ctx )						\
+do {									\
+   if ( R128_DEBUG_FLAGS & DEBUG_VERBOSE_IOCTL )			\
+      fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
+   if ( r128ctx->vert_buf ) {						\
+      r128FlushVertices( r128ctx );					\
+   }									\
+} while (0)
+
 #endif
 #endif /* _R128_CCE_H_ */
