@@ -160,6 +160,7 @@ static GLboolean get_occlusion_result( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLboolean result;
 
+   fxMesa->Glide.grFinish(); /* required to flush the FIFO - FB 21-01-2002 */ 
    LOCK_HARDWARE( fxMesa );
 
    if (ctx->Depth.OcclusionTest) {
