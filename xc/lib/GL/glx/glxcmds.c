@@ -67,7 +67,8 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
     __GLXdisplayPrivate *priv;
 #endif
 
-    if (getenv("DRI_ALWAYS_INDIRECT")) allowDirect = GL_FALSE;
+    if (getenv("LIBGL_ALWAYS_INDIRECT"))
+	allowDirect = GL_FALSE;
     opcode = __glXSetupForCommand(dpy);
     if (!opcode) {
 	return NULL;
@@ -397,7 +398,7 @@ void glXUseXFont(Font font, int first, int count, int listBase)
 ** attribute "mask".
 */
 void glXCopyContext(Display *dpy, GLXContext source, GLXContext dest,
-		    GLuint mask)
+		    unsigned long mask)
 {
     xGLXCopyContextReq *req;
     GLXContext gc = __glXGetCurrentContext();
