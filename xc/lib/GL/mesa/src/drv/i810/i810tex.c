@@ -177,11 +177,17 @@ static void i810TexEnv( GLcontext *ctx, GLenum target,
    case GL_TEXTURE_ENV_COLOR: {
       struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
       GLfloat *fc = texUnit->EnvColor;
-      GLuint col = ((((GLubyte)fc[3])<<24) | 
-		    (((GLubyte)fc[0])<<16) | 
-		    (((GLubyte)fc[1])<<8) | 
-		    (((GLubyte)fc[2])<<0));
-	 
+      GLuint r, g, b, a, col;
+      CLAMPED_FLOAT_TO_UBYTE(r, fc[0]);
+      CLAMPED_FLOAT_TO_UBYTE(g, fc[1]);
+      CLAMPED_FLOAT_TO_UBYTE(b, fc[2]);
+      CLAMPED_FLOAT_TO_UBYTE(a, fc[3]);
+
+      col = ((a << 24) | 
+	     (r << 16) | 
+	     (g <<  8) | 
+	     (b <<  0));
+ 
       if (imesa->Setup[I810_CTXREG_CF1] != col) {
 	 I810_STATECHANGE(imesa, I810_UPLOAD_CTX);	
 	 imesa->Setup[I810_CTXREG_CF1] = col;      

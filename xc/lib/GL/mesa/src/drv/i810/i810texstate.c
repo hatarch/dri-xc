@@ -43,12 +43,12 @@ static void i810SetTexImages( i810ContextPtr imesa,
 			      struct gl_texture_object *tObj )
 {
    GLuint height, width, pitch, i, textureFormat, log_pitch;
-   struct gl_texture_image *image = tObj->Image[0];   
    i810TextureObjectPtr t = (i810TextureObjectPtr) tObj->DriverData;
+   const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
-   switch (image->Format) {
+   switch (baseImage->Format) {
    case GL_RGB:
    case GL_LUMINANCE:
       t->texelBytes = 2;
@@ -74,7 +74,7 @@ static void i810SetTexImages( i810ContextPtr imesa,
     * levels.  Choose the smallest pitch to accomodate the largest
     * mipmap:
     */
-   width = image->Width * t->texelBytes;
+   width = baseImage->Width * t->texelBytes;
    for (pitch = 32, log_pitch=2 ; pitch < width ; pitch *= 2 )
       log_pitch++;
    
@@ -84,7 +84,7 @@ static void i810SetTexImages( i810ContextPtr imesa,
    for ( height = i = 0 ; i < I810_TEX_MAXLEVELS && tObj->Image[i] ; i++ ) {
       t->image[i].image = tObj->Image[i];
       t->image[i].offset = height * pitch;
-      t->image[i].internalFormat = image->Format;
+      t->image[i].internalFormat = baseImage->Format;
       height += t->image[i].image->Height;
    }
 
@@ -94,8 +94,8 @@ static void i810SetTexImages( i810ContextPtr imesa,
    t->dirty = I810_UPLOAD_TEX0 | I810_UPLOAD_TEX1;   
    t->Setup[I810_TEXREG_MI1] = (MI1_MAP_0 | textureFormat | log_pitch); 
    t->Setup[I810_TEXREG_MI2] = (MI2_DIMENSIONS_ARE_LOG2 |
-				(image->HeightLog2 << 16) |
-				(image->WidthLog2));
+				(baseImage->HeightLog2 << 16) |
+				(baseImage->WidthLog2));
    t->Setup[I810_TEXREG_MLL] = (GFX_OP_MAP_LOD_LIMITS |
 				MLL_MAP_0  |
 				MLL_UPDATE_MAX_MIP | 
@@ -115,8 +115,9 @@ static void i810SetTexImages( i810ContextPtr imesa,
 #define I810_MODULATE		3
 #define I810_DECAL		4
 #define I810_BLEND		5
-#define I810_ADD		6
-#define I810_MAX_COMBFUNC	7
+#define I810_ALPHA_BLEND	6
+#define I810_ADD		7
+#define I810_MAX_COMBFUNC	8
 
 
 static GLuint i810_color_combine[][I810_MAX_COMBFUNC] =
@@ -201,6 +202,19 @@ static GLuint i810_color_combine[][I810_MAX_COMBFUNC] =
 	MC_ARG2_ITERATED_COLOR |
 	MC_UPDATE_OP |
 	MC_OP_LIN_BLEND_TEX0_COLOR ),
+
+      /* GL_BLEND according to alpha
+       */
+      ( GFX_OP_MAP_COLOR_STAGES |
+	MC_STAGE_0 |
+	MC_UPDATE_DEST |
+	MC_DEST_CURRENT |
+	MC_UPDATE_ARG1 |
+	MC_ARG1_TEX0_COLOR | 
+	MC_UPDATE_ARG2 |
+	MC_ARG2_ITERATED_COLOR |
+	MC_UPDATE_OP |
+	MC_OP_LIN_BLEND_TEX0_ALPHA ),
 
       /* GL_ADD 
        */
@@ -298,6 +312,19 @@ static GLuint i810_color_combine[][I810_MAX_COMBFUNC] =
 	MC_UPDATE_OP |
 	MC_OP_LIN_BLEND_TEX1_COLOR ),
 
+      /* GL_BLEND according to alpha
+       */
+      ( GFX_OP_MAP_COLOR_STAGES |
+	MC_STAGE_1 |
+	MC_UPDATE_DEST |
+	MC_DEST_CURRENT |
+	MC_UPDATE_ARG1 |
+	MC_ARG1_TEX1_COLOR | 
+	MC_UPDATE_ARG2 |
+	MC_ARG2_CURRENT_COLOR |
+	MC_UPDATE_OP |
+	MC_OP_LIN_BLEND_TEX1_ALPHA ),
+
       /* GL_ADD 
        */
       ( GFX_OP_MAP_COLOR_STAGES |
@@ -374,6 +401,17 @@ static GLuint i810_alpha_combine[][I810_MAX_COMBFUNC] =
 	MA_OP_ARG1 ),
 
       /* GL_BLEND 
+       */
+      ( GFX_OP_MAP_ALPHA_STAGES |
+	MA_STAGE_0 |
+	MA_UPDATE_ARG1 |
+	MA_ARG1_ALPHA_FACTOR |
+	MA_UPDATE_ARG2 |
+	MA_ARG2_ITERATED_ALPHA |
+	MA_UPDATE_OP |
+	MA_OP_LIN_BLEND_TEX0_ALPHA ),
+
+      /* GL_BLEND according to alpha (same as above)
        */
       ( GFX_OP_MAP_ALPHA_STAGES |
 	MA_STAGE_0 |
@@ -465,6 +503,17 @@ static GLuint i810_alpha_combine[][I810_MAX_COMBFUNC] =
 	MA_UPDATE_OP |
 	MA_OP_LIN_BLEND_TEX1_ALPHA ),
 
+      /* GL_BLEND according to alpha (same as above)
+       */
+      ( GFX_OP_MAP_ALPHA_STAGES |
+	MA_STAGE_1 |
+	MA_UPDATE_ARG1 |
+	MA_ARG1_ALPHA_FACTOR |
+	MA_UPDATE_ARG2 |
+	MA_ARG2_ITERATED_ALPHA |
+	MA_UPDATE_OP |
+	MA_OP_LIN_BLEND_TEX1_ALPHA ),
+
       /* GL_ADD 
        */
       ( GFX_OP_MAP_ALPHA_STAGES |
@@ -484,15 +533,19 @@ static GLuint i810_alpha_combine[][I810_MAX_COMBFUNC] =
 static void i810UpdateTexEnv( GLcontext *ctx, GLuint unit )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
-   struct gl_texture_object *tObj = texUnit->_Current;
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   const struct gl_texture_object *tObj = texUnit->_Current;
+   const GLuint format = tObj->Image[tObj->BaseLevel]->Format;
    GLuint color_combine, alpha_combine;
 
    switch (texUnit->EnvMode) {
    case GL_REPLACE:
-      if (tObj->Image[0]->Format == GL_ALPHA) {
+      if (format == GL_ALPHA) {
 	 color_combine = i810_color_combine[unit][I810_PASSTHRU];
 	 alpha_combine = i810_alpha_combine[unit][I810_REPLACE];
+      } else if (format == GL_LUMINANCE || format == GL_RGB) {
+	 color_combine = i810_color_combine[unit][I810_REPLACE];
+	 alpha_combine = i810_alpha_combine[unit][I810_PASSTHRU];
       } else {
 	 color_combine = i810_color_combine[unit][I810_REPLACE];
 	 alpha_combine = i810_alpha_combine[unit][I810_REPLACE];
@@ -500,7 +553,7 @@ static void i810UpdateTexEnv( GLcontext *ctx, GLuint unit )
       break;
 
    case GL_MODULATE:
-      if (tObj->Image[0]->Format == GL_ALPHA) {
+      if (format == GL_ALPHA) {
 	 color_combine = i810_color_combine[unit][I810_PASSTHRU];
 	 alpha_combine = i810_alpha_combine[unit][I810_MODULATE];
       } else {
@@ -510,10 +563,13 @@ static void i810UpdateTexEnv( GLcontext *ctx, GLuint unit )
       break;
 
    case GL_DECAL:
-      switch ( tObj->Image[0]->Format ) {
+      switch (format) {
       case GL_RGBA:
+	 color_combine = i810_color_combine[unit][I810_ALPHA_BLEND];
+	 alpha_combine = i810_alpha_combine[unit][I810_PASSTHRU];
+	 break;
       case GL_RGB:
-	 color_combine = i810_color_combine[unit][I810_DECAL];
+	 color_combine = i810_color_combine[unit][I810_REPLACE];
 	 alpha_combine = i810_alpha_combine[unit][I810_PASSTHRU];
 	 break;
       case GL_ALPHA:
@@ -530,9 +586,12 @@ static void i810UpdateTexEnv( GLcontext *ctx, GLuint unit )
       break;
 
    case GL_BLEND:
-      switch ( tObj->Image[0]->Format ) {
-      case GL_RGBA:
+      switch (format) {
       case GL_RGB:
+	 color_combine = i810_color_combine[unit][I810_BLEND];
+	 alpha_combine = i810_alpha_combine[unit][I810_PASSTHRU];
+	 break;
+      case GL_RGBA:
       case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
 	 color_combine = i810_color_combine[unit][I810_BLEND];
@@ -553,10 +612,13 @@ static void i810UpdateTexEnv( GLcontext *ctx, GLuint unit )
       break;
 
    case GL_ADD:
-      switch ( tObj->Image[0]->Format ) {
-      case GL_RGBA:
+      switch (format) {
       case GL_RGB:
       case GL_LUMINANCE:
+	 color_combine = i810_color_combine[unit][I810_ADD];
+	 alpha_combine = i810_alpha_combine[unit][I810_PASSTHRU];
+	 break;
+      case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
 	 color_combine = i810_color_combine[unit][I810_ADD];
 	 alpha_combine = i810_alpha_combine[unit][I810_MODULATE];
@@ -624,8 +686,8 @@ static void i810UpdateTexUnit( GLcontext *ctx, GLuint unit )
       /* Update texture environment if texture object image format or 
        * texture environment state has changed.
        */
-      if (tObj->Image[0]->Format != imesa->TexEnvImageFmt[unit]) {
-	 imesa->TexEnvImageFmt[unit] = tObj->Image[0]->Format;
+      if (tObj->Image[tObj->BaseLevel]->Format != imesa->TexEnvImageFmt[unit]) {
+	 imesa->TexEnvImageFmt[unit] = tObj->Image[tObj->BaseLevel]->Format;
 	 i810UpdateTexEnv( ctx, unit );
       }
    }
