@@ -113,9 +113,6 @@ static int pix24bpp = 0;
 #define VERSION 4000
 #define TRIDENT_NAME "TRIDENT"
 #define TRIDENT_DRIVER_NAME "trident"
-#define TRIDENT_MAJOR_VERSION 1
-#define TRIDENT_MINOR_VERSION 0
-#define TRIDENT_PATCHLEVEL 0
 
 /* 
  * This contains the functions needed by the server after loading the driver
@@ -166,8 +163,7 @@ static SymTabRec TRIDENTChipsets[] = {
     { CYBERBLADEI1D,		"cyberbladei1d" },
     { CYBERBLADEAI1,		"cyberbladeAi1" },
     { CYBERBLADEAI1D,		"cyberbladeAi1d" },
-    { CYBERBLADEXPm8,		"cyberbladeXPm/8" },
-    { CYBERBLADEXPm16,		"cyberbladeXPm/16" },
+    { BLADEXP,			"bladeXP" },
     { CYBERBLADEXPAI1,		"cyberbladeXPAi1" },
     { -1,				NULL }
 };
@@ -209,8 +205,7 @@ static PciChipsets TRIDENTPciChipsets[] = {
     { CYBERBLADEI1D,	PCI_CHIP_8520,	RES_SHARED_VGA },
     { CYBERBLADEAI1,	PCI_CHIP_8600,	RES_SHARED_VGA },
     { CYBERBLADEAI1D,	PCI_CHIP_8620,	RES_SHARED_VGA },
-    { CYBERBLADEXPm8,	PCI_CHIP_9910,	RES_SHARED_VGA },
-    { CYBERBLADEXPm16,	PCI_CHIP_9930,	RES_SHARED_VGA },
+    { BLADEXP,		PCI_CHIP_9910,	RES_SHARED_VGA },
     { CYBERBLADEXPAI1,	PCI_CHIP_8820,	RES_SHARED_VGA },
     { -1,		-1,		RES_UNDEFINED }
 };
@@ -697,15 +692,15 @@ TRIDENTFix1bpp(ScrnInfoPtr pScrn) {
    black. I'm sure there's a better way to do that, just lazy to
    search the docs.  */
 
-#if 1
-   hwp->writeDacWriteAddr(hwp, 0x00);
-   hwp->writeDacData(hwp, 0x00); hwp->writeDacData(hwp, 0x00); hwp->writeDacData(hwp, 0x00);
-   hwp->writeDacWriteAddr(hwp, 0x3F);
-   hwp->writeDacData(hwp, 0x3F); hwp->writeDacData(hwp, 0x3F); hwp->writeDacData(hwp, 0x3F);
-#else
-   outb(0x3C8, 0x00); outb(0x3C9, 0x00); outb(0x3C9, 0x00); outb(0x3C9, 0x00);
-   outb(0x3C8, 0x3F); outb(0x3C9, 0x3F); outb(0x3C9, 0x3F); outb(0x3C9, 0x3F);
-#endif
+   (*hwp->writeDacWriteAddr)(hwp, 0x00);
+   (*hwp->writeDacData)(hwp, 0x00);
+   (*hwp->writeDacData)(hwp, 0x00);
+   (*hwp->writeDacData)(hwp, 0x00);
+
+   (*hwp->writeDacWriteAddr)(hwp, 0x3F);
+   (*hwp->writeDacData)(hwp, 0x3F);
+   (*hwp->writeDacData)(hwp, 0x3F);
+   (*hwp->writeDacData)(hwp, 0x3F);
 }
 
 Bool
@@ -1006,9 +1001,17 @@ TRIDENTProbe(DriverPtr drv, int flags)
 static int *
 GetAccelPitchValues(ScrnInfoPtr pScrn)
 {
+    TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
     int *linePitches = NULL;
     int lines[4] = { 512, 1024, 2048, 4096 }; /* 9440AGi */
     int i, n = 0;
+
+    if (pTrident->Chipset >= BLADEXP) {
+	lines[0] = 1024;
+	lines[1] = 2048;
+	lines[2] = 4096;
+	lines[3] = 8192;
+    }
 	
     for (i = 0; i < 4; i++) {
 	n++;
@@ -1040,6 +1043,7 @@ static Bool
 TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 {
     TRIDENTPtr pTrident;
+    vgaHWPtr hwp;
     MessageType from;
     CARD8 videoram, videorammask;
     char *ramtype = NULL, *chipset = NULL;
@@ -1156,8 +1160,10 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     if (!vgaHWGetHWRec(pScrn))
 	return FALSE;
 
-    vgaHWGetIOBase(VGAHWPTR(pScrn));
-    vgaIOBase = VGAHWPTR(pScrn)->IOBase;
+    hwp = VGAHWPTR(pScrn);
+    vgaHWGetIOBase(hwp);
+    vgaIOBase = hwp->IOBase;
+    pTrident->PIOBase = hwp->PIOOffset;
 
     xf86SetOperatingState(RES_SHARED_VGA, pTrident->pEnt->index, ResUnusedOpr);
 
@@ -1852,36 +1858,37 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    pTrident->NewClockCode = TRUE;
 	    pTrident->frequency = NTSC;
 	    break;
-	case CYBERBLADEXPm8:
+	case BLADEXP: /* 0x9910 */
 	    pTrident->ddc1Read = Tridentddc1Read;
 	    ramtype = "SGRAM";
 	    pTrident->HasSGRAM = TRUE;
-	    pTrident->NoAccel = TRUE; /* Disable acceleration */
-	    pTrident->HWCursor = FALSE;
-	    pTrident->IsCyber = TRUE;
 	    Support24bpp = TRUE;
-	    chipset = "CyberBladeXPm/8";
 	    pTrident->NewClockCode = TRUE;
 	    pTrident->frequency = NTSC;
-	    break;
-	case CYBERBLADEXPm16:
-	    pTrident->ddc1Read = Tridentddc1Read;
-	    ramtype = "SGRAM";
-	    pTrident->HasSGRAM = TRUE;
-	    pTrident->NoAccel = TRUE; /* Disable acceleration */
-	    pTrident->HWCursor = FALSE;
-	    pTrident->IsCyber = TRUE;
-	    Support24bpp = TRUE;
-	    chipset = "CyberBladeXPm/16";
-	    pTrident->NewClockCode = TRUE;
-	    pTrident->frequency = NTSC;
+	    OUTB(0x3C4, 0x5D);
+	    if (pTrident->PciInfo->subsysVendor != 0x1023) {
+	    	chipset = "CyberBladeXP";
+	    	pTrident->IsCyber = TRUE;
+	    } else
+	    if (!(INB(0x3C5) & 0x01)) {
+	    	chipset = "BladeXP";
+	    } else {
+		CARD8 mem1, mem2;
+		OUTB(vgaIOBase + 0x04, SPR);
+		mem1 = INB(vgaIOBase + 5);
+		OUTB(vgaIOBase + 0x04, 0xC1);
+		mem2 = INB(vgaIOBase + 5);
+		if ((mem1 & 0x0e) && (mem2 == 0x11)) {
+	    	    chipset = "BladeT64";
+		} else {
+	    	    chipset = "BladeT16";
+		}
+	    }
 	    break;
 	case CYBERBLADEXPAI1:
     	    pTrident->ddc1Read = Tridentddc1Read;
 	    ramtype = "SGRAM";
             pTrident->HasSGRAM = TRUE;
-            pTrident->NoAccel = TRUE; /* Disable acceleration */
-            pTrident->HWCursor = FALSE;
 	    pTrident->IsCyber = TRUE;
 	    pTrident->shadowNew = TRUE;
 	    Support24bpp = TRUE;
@@ -1932,17 +1939,6 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	pScrn->videoRam = pTrident->pEnt->device->videoRam;
 	from = X_CONFIG;
     } else {
-      if (pTrident->Chipset == CYBERBLADEXPAI1) {
-      	pScrn->videoRam = 16384; /* NOTE: I have no idea what the real
-      				  * value is. BIOS takes about 20M RAM
-      				  * for its own and vid RAM */
-      } else
-      if (pTrident->Chipset == CYBERBLADEXPm8) {
-	pScrn->videoRam = 8192;
-      } else
-      if (pTrident->Chipset == CYBERBLADEXPm16) {
-	pScrn->videoRam = 16384;
-      } else
       if (pTrident->Chipset == CYBER9525DVD) {
 	pScrn->videoRam = 2560;
       } else
@@ -1954,31 +1950,53 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	else
 	    videorammask = 0x0F;
 	switch (videoram & videorammask) {
-	case 0x01:
-	    pScrn->videoRam = 512;
-	    break;
-	case 0x03:
-	    pScrn->videoRam = 1024;
-	    break;
-	case 0x04: /* 8MB, but - hw cursor can't store above 4MB */
-		   /* So, we force to 4MB for now */
-	    	   /* pScrn->videoRam = 8192; */
-	    /* Apparantly this isn't true for the CYBER9397DVD */
-	    /* maybe some other chipsets aren't affected either */
-	    /* XXX this needs to be investigated further */
-	  if (pTrident->HWCursor && (pTrident->Chipset != CYBER9397DVD)) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_PROBED, 
-		       "Found 8MB board, using 4MB\n");
-	    pScrn->videoRam = 4096;
-	  } else
-	    pScrn->videoRam = 8192;
-	    break;
-	case 0x07:
-	    pScrn->videoRam = 2048;
-	    break;
-	case 0x0F:
-	    pScrn->videoRam = 4096;
-	    break;
+  	case 0x01:
+  	    pScrn->videoRam = 512;
+  	    break;
+ 	case 0x02: /* XP */
+ 	    pScrn->videoRam = 6144;
+ 	    break;
+  	case 0x03:
+  	    pScrn->videoRam = 1024;
+  	    break;
+  	case 0x04:
+  	    pScrn->videoRam = 8192;
+  	    break;
+ 	case 0x06: /* XP */
+ 	    pScrn->videoRam = 10240;
+ 	    break;
+  	case 0x07:
+  	    pScrn->videoRam = 2048;
+  	    break;
+ 	case 0x08: /* XP */
+ 	    pScrn->videoRam = 12288;
+ 	    break;
+ 	case 0x0A: /* XP */
+ 	    pScrn->videoRam = 14336;
+ 	    break;
+ 	case 0x0C: /* XP */
+ 	    pScrn->videoRam = 16384;
+ 	    break;
+ 	case 0x0E: /* XP */
+ 	    OUTB(vgaIOBase + 4, 0xC1);
+ 	    switch (INB(vgaIOBase + 5)) {
+ 		case 0x00:
+ 		    pScrn->videoRam = 20480;
+ 		    break;
+ 		case 0x01:
+ 		    pScrn->videoRam = 24576;
+ 		    break;
+ 		case 0x10:
+ 		    pScrn->videoRam = 28672;
+ 		    break;
+ 		case 0x11:
+ 		    pScrn->videoRam = 32768;
+ 		    break;
+ 	    }
+ 	    break;
+ 	case 0x0F:
+  	    pScrn->videoRam = 4096;
+  	    break;
 	default:
 	    pScrn->videoRam = 1024;
 	    xf86DrvMsg(pScrn->scrnIndex, from, 
@@ -2109,7 +2127,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     /* Select valid modes from those available */
-    if (pTrident->NoAccel || Is3Dchip) {
+    if (pTrident->NoAccel || Is3Dchip /*(Is3Dchip && pTrident->Chipset < BLADEXP)*/) {
 	/*
 	 * XXX Assuming min pitch 256, max 4096
 	 * XXX Assuming min height 128, max 4096
@@ -2251,6 +2269,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 
         switch (pScrn->displayWidth * pScrn->bitsPerPixel / 8) {
 	    case 512:
+	    case 8192:
 		pTrident->EngineOperation |= 0x00;
 		break;
 	    case 1024:
@@ -2315,8 +2334,8 @@ TRIDENTMapMem(ScrnInfoPtr pScrn)
     	pTrident->IOBase = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_MMIO, 
 		pTrident->PciTag, pTrident->IOAddress, mapsize);
     else {
-    	pTrident->IOBase = xf86MapVidMem(pScrn->scrnIndex, VIDMEM_MMIO, 
-		pTrident->IOAddress, 0x1000);
+    	pTrident->IOBase = xf86MapDomainMemory(pScrn->scrnIndex, VIDMEM_MMIO, 
+		pTrident->PciTag, pTrident->IOAddress, 0x1000);
     	pTrident->IOBase += 0xF00;
     }
 
@@ -2436,8 +2455,7 @@ TRIDENTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	case CYBERBLADEE4:
 	case CYBER9397:
 	case CYBER9397DVD:
-	case CYBERBLADEXPm8:
-	case CYBERBLADEXPm16:
+	case BLADEXP:
 	case CYBERBLADEXPAI1:
 	    /* Get ready for MUX mode */
 	    if (pTrident->MUX && 
@@ -2598,7 +2616,6 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     	vgaHWSetMmioFuncs(hwp, pTrident->IOBase, 0);
     }
 
-    vgaHWGetIOBase(hwp);
     vgaIOBase = VGAHWPTR(pScrn)->IOBase;
 
     /* Save the current state */
@@ -2668,6 +2685,8 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	pTrident->ShadowPtr = NULL;
 	FBStart = pTrident->FbBase;
     }
+
+    pTrident->directRenderingEnabled = TRIDENTDRIScreenInit(pScreen);
 
     /*
      * Call the framebuffer layer's ScreenInit function, and fill in other
@@ -2776,6 +2795,9 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    (pTrident->Chipset == BLADE3D))
 		BladeAccelInit(pScreen);
 	    else
+	    if (pTrident->Chipset >= BLADEXP)
+		XPAccelInit(pScreen);
+	    else
 	    	ImageAccelInit(pScreen);
     } else {
     	TridentAccelInit(pScreen);
@@ -2824,6 +2846,9 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 
     xf86DPMSInit(pScreen, (DPMSSetProcPtr)TRIDENTDisplayPowerManagementSet, 0);
+
+    if (pTrident->directRenderingEnabled)
+	pTrident->directRenderingEnabled = TRIDENTDRIFinishScreenInit(pScreen);
 
     pScrn->memPhysBase = pTrident->FbAddress;
     pScrn->fbOffset = 0;
@@ -3056,9 +3081,9 @@ TRIDENTSaveScreen(ScreenPtr pScreen, int mode)
 static void
 TRIDENTEnableMMIO(ScrnInfoPtr pScrn)
 {
-    int vgaIOBase = VGAHWPTR(pScrn)->IOBase;
-    CARD8 temp = 0;
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
+    IOADDRESS vgaIOBase = pTrident->PIOBase + VGAHWPTR(pScrn)->IOBase;
+    CARD8 temp = 0;
 
     /*
      * Skip MMIO Enable in PC-9821 PCI Trident Card!!
@@ -3068,14 +3093,17 @@ TRIDENTEnableMMIO(ScrnInfoPtr pScrn)
       return;
 
     /* Goto New Mode */
-    outb(0x3C4, 0x0B); inb(0x3C5);
+    outb(pTrident->PIOBase + 0x3C4, 0x0B);
+    inb(pTrident->PIOBase + 0x3C5);
 
     /* Unprotect registers */
-    outb(0x3C4, NewMode1); temp = inb(0x3C5);
-    outb(0x3C5, 0x80);
+    outb(pTrident->PIOBase + 0x3C4, NewMode1);
+    temp = inb(pTrident->PIOBase + 0x3C5);
+    outb(pTrident->PIOBase + 0x3C5, 0x80);
 
     /* Enable MMIO */
-    outb(vgaIOBase + 4, PCIReg); pTrident->REGPCIReg = inb(vgaIOBase + 5);
+    outb(vgaIOBase + 4, PCIReg);
+    pTrident->REGPCIReg = inb(vgaIOBase + 5);
     outb(vgaIOBase + 5, pTrident->REGPCIReg | 0x01); /* Enable it */
 
     /* Protect registers */
@@ -3110,9 +3138,10 @@ TRIDENTDisableMMIO(ScrnInfoPtr pScrn)
     OUTB(vgaIOBase + 5, pTrident->REGPCIReg & 0xFE);
 
     /* Protect registers */
-    outb(0x3C4, NewMode1);
-    outb(0x3C5, temp);
+    outb(pTrident->PIOBase + 0x3C4, NewMode1);
+    outb(pTrident->PIOBase + 0x3C5, temp);
 }
+
 /* Initialize VGA Block for Trident Chip on PC-98x1 */
 static void
 PC98TRIDENTInit(ScrnInfoPtr pScrn)

@@ -245,7 +245,7 @@ void TRIDENTResetVideo(ScrnInfoPtr pScrn)
     if (pTrident->Chipset >= CYBER9397) {
     	OUTW(vgaIOBase + 4, 0x80B9); 
     	OUTW(0x3C4, 0xC057);
-    	OUTW(0x3C4, 0x3421);
+    	OUTW(0x3C4, 0x3420);
     	OUTW(0x3C4, 0x3037);
     } else {
 	if (pTrident->Chipset >= PROVIDIA9682) {
@@ -258,7 +258,7 @@ void TRIDENTResetVideo(ScrnInfoPtr pScrn)
 	}
     }
 
-    if (pTrident->Chipset >= CYBERBLADEXPm8) {
+    if (pTrident->Chipset >= BLADEXP) {
 	OUTW(0x3C4, 0x007A);
 	OUTW(0x3C4, 0x007D);
     }
@@ -1356,6 +1356,8 @@ tridentFixFrame(ScrnInfoPtr pScrn, int *fixFrame)
 
   pTrident->hsync = (HTotal - HSyncStart) + 23 + h_off;
   pTrident->vsync = (VTotal - VSyncStart) - 2 + v_off;
+  pTrident->hsync_rskew = 0;
+  pTrident->vsync_bskew = 0;
   
   /* 
    * HACK !! As awful as this is, it appears to be the only way....Sigh!
@@ -1378,8 +1380,7 @@ tridentFixFrame(ScrnInfoPtr pScrn, int *fixFrame)
   case PROVIDIA9685:
     /* Spot on */
     break;
-  case CYBERBLADEXPm8:
-  case CYBERBLADEXPm16:
+  case BLADEXP:
   case CYBERBLADEXPAI1:
     pTrident->hsync -= 15;
     pTrident->hsync_rskew = 3;
