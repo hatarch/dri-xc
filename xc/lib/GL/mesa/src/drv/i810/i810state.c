@@ -722,6 +722,8 @@ void i810DDInitState( i810ContextPtr imesa )
 
 
    imesa->Setup[I810_CTXREG_SDM] = ( GFX_OP_SRC_DEST_MONO |
+				     SDM_UPDATE_MONO_ENABLE |
+				     0 |
 				     SDM_UPDATE_SRC_BLEND | 
 				     SDM_SRC_ONE |
 				     SDM_UPDATE_DST_BLEND |
