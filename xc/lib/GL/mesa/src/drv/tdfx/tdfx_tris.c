@@ -1194,6 +1194,7 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
    if (mode) {
       fxMesa->Fallback |= bit;
       if (oldfallback == 0) {
+         /*printf("Go to software rendering, bit = 0x%x\n", bit);*/
 	 FLUSH_BATCH(fxMesa);
 	 tnl->Driver.PointsFunc = _swsetup_Points;
 	 tnl->Driver.LineFunc = _swsetup_Line;
@@ -1220,6 +1221,7 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
    else {
       fxMesa->Fallback &= ~bit;
       if (oldfallback == bit) {
+         /*printf("Go to hardware rendering, bit = 0x%x\n", bit);*/
 	 _swrast_flush( ctx );
 	 tnl->Driver.RenderStart = tdfxRenderStart;
 	 tnl->Driver.RenderPrimitive = tdfxRenderPrimitive;

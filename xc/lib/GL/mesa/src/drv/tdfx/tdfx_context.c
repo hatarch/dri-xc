@@ -594,6 +594,7 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
 /*#define DEBUG_TRAP*/
 #ifdef DEBUG_TRAP
 static void (*real_grDrawTriangle)( const void *a, const void *b, const void *c );
+static void (*real_grDrawPoint)( const void *a );
 static void (*real_grDrawVertexArray)(FxU32 mode, FxU32 Count, void *pointers);
 static void (*real_grDrawVertexArrayContiguous)(FxU32 mode, FxU32 Count,
                                        void *pointers, FxU32 stride);
@@ -605,22 +606,30 @@ static void debug_grDrawTriangle( const void *a, const void *b, const void *c )
    (*real_grDrawTriangle)(a, b, c);
 }
 
+static void debug_grDrawPoint( const void *a )
+{
+   const float *f = (const float *) a;
+   printf("%s %g %g\n", __FUNCTION__, f[0], f[1]);
+   (*real_grDrawPoint)(a);
+}
+
 static void debug_grDrawVertexArray(FxU32 mode, FxU32 Count, void *pointers)
 {
-   printf("%s count=%d\n", __FUNCTION__, Count);
+   printf("%s count=%d\n", __FUNCTION__, (int) Count);
    (*real_grDrawVertexArray)(mode, Count, pointers);
 }
 
 static void debug_grDrawVertexArrayContiguous(FxU32 mode, FxU32 Count,
                                        void *pointers, FxU32 stride)
 {
-   printf("%s count=%d\n", __FUNCTION__, Count);
+   printf("%s mode=0x%x count=%d\n", __FUNCTION__, (int) mode, (int) Count);
    (*real_grDrawVertexArrayContiguous)(mode, Count, pointers, stride);
 }
 
 static void debug_grClipWindow( FxU32 minx, FxU32 miny, FxU32 maxx, FxU32 maxy )
 {
-   printf("%s %d,%d .. %d,%d\n", __FUNCTION__, minx, miny, maxx, maxy);
+   printf("%s %d,%d .. %d,%d\n", __FUNCTION__,
+          (int) minx, (int) miny, (int) maxx, (int) maxy);
    (*real_grClipWindow)(minx, miny, maxx, maxy);
 }
 
@@ -825,6 +834,9 @@ GLboolean tdfxInitGlide(tdfxContextPtr tmesa)
    /* wrap the drawing functions so we can trap them */
    real_grDrawTriangle = tmesa->Glide.grDrawTriangle;
    tmesa->Glide.grDrawTriangle = debug_grDrawTriangle;
+
+   real_grDrawPoint = tmesa->Glide.grDrawPoint;
+   tmesa->Glide.grDrawPoint = debug_grDrawPoint;
 
    real_grDrawVertexArray = tmesa->Glide.grDrawVertexArray;
    tmesa->Glide.grDrawVertexArray = debug_grDrawVertexArray;
