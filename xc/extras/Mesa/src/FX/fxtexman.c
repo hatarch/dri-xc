@@ -128,6 +128,7 @@ static MemRange *fxTMNewRangeNode(fxMesaContext fxMesa, FxU32 start, FxU32 end) 
   }
   result->startAddr=start;
   result->endAddr=end;
+  result->next=0;
   return result;
 }
 
@@ -166,7 +167,6 @@ static void fxTMUInit(fxMesaContext fxMesa, int tmu)
 	      (unsigned int)blockstart,(unsigned int)blockend);
 
     tmn=fxTMNewRangeNode(fxMesa, blockstart, blockend);
-    tmn->next=0;
 
     if (last) last->next=tmn;
     else fxMesa->tmFree[tmu]=tmn;
