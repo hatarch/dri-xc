@@ -975,7 +975,7 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
                                 0, /* dstImageStride */
                                 format, type, pixels, packing);
         assert(!texImage->Data);
-        texImage->Data = MALLOC(mml->width * mml->height * texelBytes);
+        texImage->Data = MESA_PBUFFER_ALLOC(mml->width * mml->height * texelBytes);
         if (!texImage->Data) {
             _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
             FREE(tempImage);
@@ -991,7 +991,7 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
     else {
         /* no rescaling needed */
       assert(!texImage->Data);
-      texImage->Data = MALLOC(mml->width * mml->height * texelBytes);
+      texImage->Data = MESA_PBUFFER_ALLOC(mml->width * mml->height * texelBytes);
       if (!texImage->Data) {
           _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
           return;
