@@ -1524,6 +1524,8 @@ MGAFillColorExpandRects(
     } else
     	StippleFunc = XAAStippleScanlineFuncLSBFirst[2];
 
+    CHECK_DMA_QUIESCENT(pMga, pScrn);
+
     (*infoRec->SetupForCPUToScreenColorExpandFill)(
 				pScrn, fg, bg, rop, planemask);
 
@@ -1858,6 +1860,8 @@ MGAPolyPoint (
     yorg = pDraw->y;
 
     pbox = REGION_RECTS(pGC->pCompositeClip);
+
+    CHECK_DMA_QUIESCENT(pMga, infoRec->pScrn);
 
     (*infoRec->SetClippingRectangle)(infoRec->pScrn,
                 pbox->x1, pbox->y1, pbox->x2 - 1, pbox->y2 - 1);

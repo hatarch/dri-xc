@@ -76,8 +76,8 @@ SUBDIRS = \
 	setxkbmap showfont \
 	$(SMPROXYSRCDIR) $(TWMSRCDIR) viewres x11perf xauth xbiff xcalc \
 	xclipboard xclock \
-	xcmsdb $(XCONSOLESRCDIR) xditview $(XDMSRCDIR) xdpyinfo \
-	$(XF86DGASRCDIR) xedit xev xeyes xfd xfontsel $(XFSSRCDIR) \
+	xcmsdb $(XCONSOLESRCDIR) $(XDMSRCDIR) xdpyinfo \
+	$(XF86DGASRCDIR) xedit xev xeyes xfd $(XFSSRCDIR) \
 	$(XFINDPROXYSRCDIR) $(XFWPSRCDIR) $(XGAMMASRCDIR) xgc $(XHOSTSRCDIR) \
 	xieperf $(XINITSRCDIR) $(XKBSRCDIRS) xkill xload xlogo xlsatoms \
 	xlsclients xlsfonts xmag xman xmessage xmodmap xprop xrdb \

@@ -48,7 +48,7 @@
 #define GLINT_MAX_MX_DEVICES 2
 #define GLINT_VGA_MMIO_OFF 0x6000
 
-#define VERSION 4000
+#define GLINT_VERSION 4000
 #define GLINT_NAME "GLINT"
 #define GLINT_DRIVER_NAME "glint"
 #define GLINT_MAJOR_VERSION 1
@@ -179,8 +179,6 @@ typedef struct {
 #define PCI_VENDOR_3DLABS_CHIP_DELTA	\
 			((PCI_VENDOR_3DLABS << 16) | PCI_CHIP_DELTA)
 
-/* Prototypes */
-
 void Permedia2StoreColors(ColormapPtr pmap, int ndef, xColorItem *pdefs);
 void Permedia2InstallColormap(ColormapPtr pmap);
 void Permedia2UninstallColormap(ColormapPtr pmap);
@@ -198,8 +196,8 @@ Bool Permedia2HWCursorInit(ScreenPtr pScreen);
 void PermediaRestore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 void PermediaSave(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 Bool PermediaInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
-Bool PermediaAccelInit(ScreenPtr pScreen);
 void PermediaInitializeEngine(ScrnInfoPtr pScrn);
+Bool PermediaAccelInit(ScreenPtr pScreen);
 void Permedia2VRestore(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 void Permedia2VSave(ScrnInfoPtr pScrn, GLINTRegPtr glintReg);
 Bool Permedia2VInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
