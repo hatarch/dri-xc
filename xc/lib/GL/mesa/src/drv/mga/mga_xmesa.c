@@ -113,6 +113,24 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->sPriv = sPriv;
    sPriv->private = (void *)mgaScreen;
 
+   if (sPriv->drmMinor >= 1) {
+      int ret;
+      drmMGAGetParam gp;
+
+      gp.param = MGA_PARAM_IRQ_NR;
+      gp.value = &mgaScreen->irq;
+
+      ret = drmCommandWriteRead( sPriv->fd, DRM_MGA_GETPARAM,
+				    &gp, sizeof(gp));
+      if (ret) {
+	    fprintf(stderr, "drmMgaGetParam (MGA_PARAM_IRQ_NR): %d\n", ret);
+	    XFree(mgaScreen);
+	    sPriv->private = NULL;
+	    return GL_FALSE;
+      }
+   }
+   
+
    if (serverInfo->chipset != MGA_CARD_TYPE_G200 &&
        serverInfo->chipset != MGA_CARD_TYPE_G400) {
       XFree(mgaScreen);
@@ -214,21 +232,6 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
       return GL_FALSE;
    }
    mgaScreen->sarea_priv_offset = serverInfo->sarea_priv_offset;
-
-   if (sPriv->drmMinor >= 1) {
-      int ret;
-      drmMGAGetParam gp;
-
-      gp.param = MGA_PARAM_IRQ_NR;
-      gp.value = &mgaScreen->irq;
-
-      ret = drmCommandWriteRead( sPriv->fd, DRM_MGA_GETPARAM,
-				    &gp, sizeof(gp));
-      if (ret) {
-	    fprintf(stderr, "drmMgaGetParam (MGA_PARAM_IRQ_NR): %d\n", ret);
-	    return GL_FALSE;
-      }
-   }
 
    return GL_TRUE;
 }
