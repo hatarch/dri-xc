@@ -25,7 +25,7 @@
 #define BuildXFree86ConfigTools YES
 
 #define XF86CardDrivers savage
-#define DriDrivers r200 savage
+#define DriDrivers savage
 
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
