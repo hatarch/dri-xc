@@ -5,7 +5,7 @@
 
    Copyright: 1998,1999
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.24 2001/05/21 21:43:55 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.23 2001/05/04 19:05:46 dawes Exp $ */
 
 #ifndef _TDFX_H_
 #define _TDFX_H_
@@ -209,7 +209,8 @@ typedef struct _TDFXRec {
    * shadow everything and make it happen automatically for every write. */
   INT32 sst2DSrcFmtShadow;
   INT32 sst2DDstFmtShadow;
-  int pixmapCacheLines;
+  int pixmapCacheLinesMin;
+  int pixmapCacheLinesMax;
   FBAreaPtr reservedArea;
   Bool ShowCache;
   int videoKey;

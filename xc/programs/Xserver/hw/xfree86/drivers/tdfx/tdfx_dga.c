@@ -80,7 +80,7 @@ TDFXDGAInit(ScreenPtr pScreen)
     currentMode->address = pTDFX->FbBase;
     currentMode->bytesPerScanline = ((pScrn->displayWidth*pTDFX->cpp)+3) & ~3L;
     currentMode->imageWidth = pScrn->displayWidth;
-    currentMode->imageHeight =  pMode->VDisplay;
+    currentMode->imageHeight =  pTDFX->pixmapCacheLinesMax;
     currentMode->pixmapWidth = currentMode->imageWidth;
     currentMode->pixmapHeight = currentMode->imageHeight;
     currentMode->maxViewportX = currentMode->imageWidth - 
