@@ -46,6 +46,8 @@
 #include "dmxevents.h"
 #include "dmxcommon.h"
 
+#include "globals.h"
+
 #include "XInput.h"
 
 typedef struct _myPrivate {
@@ -123,10 +125,13 @@ int dmxCommonMouOn(DevicePtr pDev)
     GETPRIVFROMPDEV;
 
     priv->eventMask |= DMX_POINTER_EVENT_MASK;
-    XWarpPointer(priv->display, priv->window, priv->window,
-                 0, 0, 0, 0,
-                 priv->initPointerX,
-                 priv->initPointerY);
+    if (dmxShadowFB) {
+        XWarpPointer(priv->display, priv->window, priv->window,
+                     0, 0, 0, 0,
+                     priv->initPointerX,
+                     priv->initPointerY);
+        XSync(priv->display, False);
+    }
     XSelectInput(priv->display, priv->window, priv->eventMask);
     return -1;
 }
@@ -143,4 +148,18 @@ int dmxCommonEnabledDevice(pointer private)
 {
     GETONLYPRIVFROMPRIVATE;
     return priv ? XConnectionNumber(priv->display) : 0;
+}
+
+int dmxFindPointerScreen(int x, int y)
+{
+    int i;
+
+    for (i = 0; i < dmxNumScreens; i++) {
+	if (x >= dixScreenOrigins[i].x
+            && x < dixScreenOrigins[i].x + screenInfo.screens[i]->width
+            && y >= dixScreenOrigins[i].y
+            && y < dixScreenOrigins[i].y + screenInfo.screens[i]->height)
+	    return i;
+    }
+    return -1;
 }

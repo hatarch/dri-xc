@@ -46,7 +46,7 @@
 
 extern char dispatchException;
 
-#define DMX_EVENT_DEBUG 0
+#define DMX_EVENTS_DEBUG 0
 
 int dmxCheckSpecialKeys(pointer p,
                         xEvent *xE,
@@ -56,7 +56,7 @@ int dmxCheckSpecialKeys(pointer p,
     DMXInputInfo *dmxInput = p;
     int          vt        = 0;
     
-#if DMX_EVENT_DEBUG
+#if DMX_EVENTS_DEBUG > 1
     dmxLog(dmxDebug,
            "dmxCheckSpecialKeys: scan=0x%02x %s keySym=0x%04x state=0x%04x\n",
            xE->u.u.detail, xE->u.u.type == KeyPress ? "press" : "release",
@@ -104,7 +104,7 @@ int dmxCheckSpecialKeys(pointer p,
 
 void dmxEnqueueRawEvent(xEvent *xE)
 {
-#if DMX_EVENT_DEBUG
+#if DMX_EVENTS_DEBUG > 1
     int x, y;
     
     miPointerPosition(&x, &y);
@@ -187,8 +187,10 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
         break;
         
     default:
+#if DMX_EVENTS_DEBUG
         dmxLogInput(dmxInput, "Unhandled event (%d): %s\n",
                     X->type, dmxEventName(X->type));
+#endif
         break;
     }
 }

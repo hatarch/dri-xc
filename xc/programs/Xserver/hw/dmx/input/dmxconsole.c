@@ -34,7 +34,7 @@
  *
  */
 
-#define DEBUG 0
+#define DMX_CONSOLE_DEBUG 0
 
 #include "X.h"
 
@@ -63,7 +63,6 @@ typedef struct _myPrivate {
     DMX_COMMON_PRIVATE;
     double                  xScale;
     double                  yScale;
-    int                     lastScreen; /* FIXME: can we remove this? */
     XlibGC                  gc;
     
     CloseScreenProcPtr      CloseScreen;
@@ -123,24 +122,6 @@ static void dmxDrawConsole(myPrivate *priv)
     XSync(dsp, False);
 }
 
-static int dmxFindPointerScreen(myPrivate *priv, int x, int y)
-{
-    int i;
-    int x1, y1;
-
-    x1 = x / priv->xScale;
-    y1 = y / priv->yScale;
-
-    for (i = 0; i < dmxNumScreens; i++) {
-	if ((x1 >= dixScreenOrigins[i].x) &&
-	    (x1 < dixScreenOrigins[i].x + screenInfo.screens[i]->width) &&
-	    (y1 >= dixScreenOrigins[i].y) &&
-	    (y1 < dixScreenOrigins[i].y + screenInfo.screens[i]->height))
-	    return i;
-    }
-    return -1;
-}
-    
 void dmxConsoleCollectEvents(pointer private)
 {
     GETPRIVFROMPRIVATE;
@@ -154,7 +135,7 @@ void dmxConsoleCollectEvents(pointer private)
     XSetWindowAttributes attribs;
 
     while (XCheckWindowEvent(dsp, win, priv->eventMask, &X)) {
-#if DEBUG > 2
+#if DMX_CONSOLE_DEBUG > 2
 	dmxLog(dmxDebug, "Console event type %d\n", X.type);
 #endif
 	switch(X.type) {
@@ -173,86 +154,33 @@ void dmxConsoleCollectEvents(pointer private)
 	    XChangeWindowAttributes(dsp, win, CWOverrideRedirect, &attribs);
 	    break;
 	case MotionNotify:
-#ifdef CROSS_SCREENS_HERE
-	    x.u.u.type = MotionNotify;
-	    screen = dmxFindPointerScreen(priv, X.xmotion.x, X.xmotion.y);
-	    if (screen == -1) {
-		lastScreen = -1;
-		break;
-	    }
-	    x.u.keyButtonPointer.rootX = (int)(X.xmotion.x / xScale) -
-						dixScreenOrigins[screen].x;
-	    x.u.keyButtonPointer.rootY = (int)(X.xmotion.y / yScale) -
-						dixScreenOrigins[screen].y;
-#if DEBUG > 1
-	    dmxLog(dmxDebug, "CollectCursorEvents: cons X, Y is (%4d, %3d), "
-		   "FE X, Y is (%4d, %3d)\n",
-		   X.xmotion.x, X.xmotion.y,
-		   x.u.keyButtonPointer.rootX, x.u.keyButtonPointer.rootY);
-#endif
-	    x.u.keyButtonPointer.time = GetTimeInMillis();
-
-	    if (screen != lastScreen) {
-		/*
-		 * XXX This method for changing the pointer screen works
-		 * most of the time, but sometimes it fails.  This needs
-		 * further investigation.
-		 *
-		 * (The method is calling miPointerSetNewScreen() then
-		 * miPointerWarpCursor().  The motion event gets queued
-		 * by doing this, so don't call mieqEnqeue directly.)
-		 */
-#if DEBUG
-		dmxLog(dmxDebug,
-                       "CollectCursorEvents: Screen change: %2d -> %d\n",
-                       lastScreen, screen);
-#endif
-		miPointerSetNewScreen(screen,
-				      x.u.keyButtonPointer.rootX,
-				      x.u.keyButtonPointer.rootY);
-		miPointerWarpCursor(screenInfo.screens[screen],
-				      x.u.keyButtonPointer.rootX,
-				      x.u.keyButtonPointer.rootY);
-		lastScreen = screen;
-	    } else {
-		mieqEnqueue(&x);
-		miPointerAbsoluteCursor(x.u.keyButtonPointer.rootX,
-				    x.u.keyButtonPointer.rootY,
-				    x.u.keyButtonPointer.time);
-	    }
-#else
 	    /* This checks if the pointer is in a "dead" area. */
-	    screen = dmxFindPointerScreen(priv, X.xmotion.x, X.xmotion.y);
-	    if (screen == -1) {
-		break;
-	    }
+	    screen = dmxFindPointerScreen(X.xmotion.x / priv->xScale,
+                                          X.xmotion.y / priv->yScale);
+	    if (screen == -1) break;
+            
 	    /*
 	     * Find the screen the pointer was on and deliver the pointer
 	     * position based on its origin.  If the new position
 	     * is beyond it's bounds, the mipointer code will handle changing
-	     * to the new screen.  This is more reliable than the method
-	     * above where changing the screen is handled by calling
-	     * miPointerSetNewScreen() and miPointerWarpCursor().
+	     * to the new screen.
 	     */
-	    screen = miPointerCurrentScreen()->myNum;
-	    x.u.u.type = MotionNotify;
+	    screen                     = miPointerCurrentScreen()->myNum;
+	    x.u.keyButtonPointer.time  = GetTimeInMillis();
 	    x.u.keyButtonPointer.rootX = (X.xmotion.x / priv->xScale
                                           - dixScreenOrigins[screen].x);
 	    x.u.keyButtonPointer.rootY = (X.xmotion.y / priv->yScale
                                           - dixScreenOrigins[screen].y);
-#if DEBUG > 1
+            x.u.keyButtonPointer.pad1  = 0; /* absolute motion */
+	    x.u.u.type                 = MotionNotify;
+            x.u.u.detail               = 0;
+#if DMX_CONSOLE_DEBUG > 1
 	    dmxLog(dmxDebug, "CollectCursorEvents: cons X, Y is (%4d, %3d), "
 		   "FE X, Y is (%4d, %3d)\n",
 		   X.xmotion.x, X.xmotion.y,
 		   x.u.keyButtonPointer.rootX, x.u.keyButtonPointer.rootY);
 #endif
-	    x.u.keyButtonPointer.time = GetTimeInMillis();
-
-	    mieqEnqueue(&x);
-	    miPointerAbsoluteCursor(x.u.keyButtonPointer.rootX,
-				    x.u.keyButtonPointer.rootY,
-				    x.u.keyButtonPointer.time);
-#endif
+            dmxEnqueueRawEvent(&x);
 	    break;
 
 	default:
@@ -303,7 +231,6 @@ void dmxConsoleInitialize(pointer private)
     /* Private initialization using computed values or constants. */
     priv->xScale             = 1.0;
     priv->yScale             = 1.0;
-    priv->lastScreen         = -1;
     priv->initPointerX       = priv->xScale * priv->width / 2;
     priv->initPointerY       = priv->yScale * priv->width / 2;
     priv->eventMask          = (EnterWindowMask
@@ -317,14 +244,11 @@ void dmxConsoleInitialize(pointer private)
     consHeight = DisplayHeight(dsp, screen) * CONSOLE_NUM / CONSOLE_DEN;
 
     for (i = 0; i < dmxNumScreens; i++) {
-	if (dixScreenOrigins[i].x + screenInfo.screens[i]->width > priv->width)
-	    priv->width = (dixScreenOrigins[i].x
-                           + screenInfo.screens[i]->width);
+	if (dixScreenOrigins[i].x+screenInfo.screens[i]->width > priv->width)
+	    priv->width = dixScreenOrigins[i].x+screenInfo.screens[i]->width;
         
-	if (dixScreenOrigins[i].y + screenInfo.screens[i]->height
-            > priv->height)
-	    priv->height = (dixScreenOrigins[i].y
-                            + screenInfo.screens[i]->height);
+	if (dixScreenOrigins[i].y+screenInfo.screens[i]->height > priv->height)
+	    priv->height = dixScreenOrigins[i].y+screenInfo.screens[i]->height;
     }
 
     if ((double)consWidth / priv->width < (double)consHeight / priv->height)

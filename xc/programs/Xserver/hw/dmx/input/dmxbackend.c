@@ -33,7 +33,7 @@
  *   Rickard E. (Rik) Faith <faith@redhat.com>
  */
 
-#define DEBUG 0
+#define DMX_BACKEND_DEBUG 0
 
 /* Core devices on the back end X server -- like Xnest. */
 
@@ -48,13 +48,19 @@
 #include "dmxevents.h"
 #include "dmxbackend.h"
 #include "dmxcommon.h"
+#include "dmxcursor.h"
+
+#include "globals.h"
 
 #include "XInput.h"
 
 typedef struct _myPrivate {
     DMX_COMMON_PRIVATE;
+    int                     myScreen;
+    
     int                     lastX;
     int                     lastY;
+    int                     screen;
 } myPrivate;
 
 pointer dmxBackendCreatePrivate(DMXInputInfo *dmxInput)
@@ -70,49 +76,93 @@ void dmxBackendDestroyPrivate(pointer private)
     if (private) xfree(private);
 }
 
-
-static Bool dmxEventPredicate(Display *display, XEvent *event, char *args)
-{
-    return TRUE;
-}
-
 void dmxBackendCollectEvents(pointer private)
 {
     GETPRIVFROMPRIVATE;
-    XEvent X;
-    xEvent x;
-    int    curX, curY;
+    XEvent    X, N;
+    xEvent    x;
+    int       screen;
+    int       curX, curY;
 
-    if (priv->lastX < 0 || priv->lastY < 0) {
-	priv->lastX = priv->width / 2;
-	priv->lastY = priv->height / 2;
-    }
-
-    while (XCheckIfEvent(priv->display, &X, dmxEventPredicate, NULL)) {
+    while (XPending(priv->display)) {
+        XNextEvent(priv->display, &X);
 	switch (X.type) {
 	case MotionNotify:
-	    miPointerPosition(&curX, &curY);
-            
-	    x.u.keyButtonPointer.time  = GetTimeInMillis();
-	    x.u.keyButtonPointer.rootX = curX + X.xmotion.x - priv->lastX;
-	    x.u.keyButtonPointer.rootY = curY + X.xmotion.y - priv->lastY;
-            x.u.keyButtonPointer.pad1  = 0; /* absolute motion */
-	    x.u.u.type                 = MotionNotify;
-            x.u.u.detail               = 0;
-            
-	    priv->lastX                = X.xmotion.x;
-	    priv->lastY                = X.xmotion.y;
-#if DEBUG
-	    dmxLog(dmxDebug,
-                   "dmxBackendCollectEvents: cursor position is (%4d, %3d)\n",
-                   curX, curY);
-	    dmxLog(dmxDebug,
-                   "dmxBackendCollectEvents: BE was (%4d, %3d) is (%4d, %3d), "
-		   "FE is (%4d, %3d)\n",
-		   priv->lastX, priv->lastY, X.xmotion.x, X.xmotion.y,
-		   x.u.keyButtonPointer.rootX, x.u.keyButtonPointer.rootY);
+            if (XPending(priv->display)) { /* do motion compression */
+                                /* This solves a feedback problem when
+                                 * the backend has more than one pointer
+                                 * and -noShadowFB is used. */
+                XPeekEvent(priv->display, &N);
+                if (N.type == MotionNotify) continue;
+            }
+            if (priv->screen == priv->myScreen) {
+                x.u.keyButtonPointer.time  = GetTimeInMillis();
+                x.u.keyButtonPointer.rootX = X.xmotion.x;
+                x.u.keyButtonPointer.rootY = X.xmotion.y;
+                x.u.keyButtonPointer.pad1  = 0; /* absolute motion */
+                x.u.u.type                 = MotionNotify;
+                x.u.u.detail               = 0;
+
+                if (x.u.keyButtonPointer.rootX == 0)
+                    --x.u.keyButtonPointer.rootX;
+                if (x.u.keyButtonPointer.rootX >= priv->width - 1)
+                    x.u.keyButtonPointer.rootX = priv->width;
+                if (x.u.keyButtonPointer.rootY == 0)
+                    --x.u.keyButtonPointer.rootY;
+                if (x.u.keyButtonPointer.rootY >= priv->width - 1)
+                    x.u.keyButtonPointer.rootY = priv->height;
+            } else {
+                miPointerPosition(&curX, &curY);
+                x.u.keyButtonPointer.time  = GetTimeInMillis();
+                x.u.keyButtonPointer.rootX = curX + X.xmotion.x - priv->lastX;
+                x.u.keyButtonPointer.rootY = curY + X.xmotion.y - priv->lastY;
+                x.u.keyButtonPointer.pad1  = 0; /* absolute motion */
+                x.u.u.type                 = MotionNotify;
+                x.u.u.detail               = 0;
+                priv->lastX                = X.xmotion.x;
+                priv->lastY                = X.xmotion.y;
+            }
+
+#if DMX_BACKEND_DEBUG
+            dmxLog(dmxDebug,
+                   "MotionNotify %d %d -> %d %d on screen %d (%d pending)\n",
+                   X.xmotion.x,
+                   X.xmotion.y,
+                   x.u.keyButtonPointer.rootX,
+                   x.u.keyButtonPointer.rootY,
+                   priv->screen,
+                   XPending(priv->display));
 #endif
+
             dmxEnqueueRawEvent(&x);
+            if (priv->screen != (screen = miPointerCurrentScreen()->myNum)) {
+#if DMX_BACKEND_DEBUG
+                dmxLog(dmxDebug, "Moved from screen %d to %d\n",
+                       priv->screen, screen);
+#endif
+                priv->screen = screen;
+
+                if (priv->screen == priv->myScreen) {
+                    if (dmxShadowFB) {
+                        int newX = x.u.keyButtonPointer.rootX;
+                        int newY = x.u.keyButtonPointer.rootY;
+
+                        if (newX < 0)             newX += priv->width;
+                        if (newX >= priv->width)  newX -= priv->width;
+                        if (newY < 0)             newY += priv->height;
+                        if (newY >= priv->height) newY -= priv->height;
+                        XWarpPointer(priv->display, priv->window, priv->window,
+                                     0, 0, 0, 0, newX, newY);
+                        XSync(priv->display, False);
+                    }
+                } else {
+                    priv->lastX = priv->width / 2;
+                    priv->lastY = priv->height / 2;
+                    XWarpPointer(priv->display, priv->window, priv->window,
+                                 0, 0, 0, 0, priv->lastX, priv->lastY);
+                    XSync(priv->display, False);
+                }
+            }
 	    break;
 
 	default:
@@ -126,12 +176,14 @@ void dmxBackendProcessInput(pointer private)
 {
     GETONLYPRIVFROMPRIVATE;
 
-    if ((priv->lastX != priv->width / 2)
-        || (priv->lastY != priv->height / 2)) {
+    if (priv->screen != priv->myScreen
+        && (priv->lastX != priv->width / 2
+            || priv->lastY != priv->height / 2)) {
 	priv->lastX = priv->width / 2;
 	priv->lastY = priv->height / 2;
-	XWarpPointer(priv->display, priv->window, priv->window,
-		     0, 0, 0, 0, priv->lastX, priv->lastY);
+        XWarpPointer(priv->display, priv->window, priv->window,
+                     0, 0, 0, 0, priv->lastX, priv->lastY);
+        XSync(priv->display, False);
     }
 }
 
@@ -158,13 +210,13 @@ void dmxBackendInitialize(pointer private)
         dmxLog(dmxFatal,
                "%s is not an existing backend display - cannot initialize\n",
                dmxInput->name);
-    
+
     /* Finish dmxInput initialization using computed values or constants. */
     priv->initPointerX       = priv->width / 2;
     priv->initPointerY       = priv->height / 2;
     priv->eventMask          = 0;
-    priv->lastX              = -1;
-    priv->lastY              = -1;
+    priv->myScreen           = dmxScreen->index;
+    priv->screen             = priv->myScreen;
 
     /* Print out information about the XInput Extension. */
     ext = XGetExtensionVersion(priv->display, INAME);
@@ -187,4 +239,3 @@ void dmxBackendInitialize(pointer private)
         XFreeDeviceList(devices);
     }
 }
-

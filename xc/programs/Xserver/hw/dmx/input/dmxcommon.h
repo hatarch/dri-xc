@@ -74,5 +74,6 @@ extern void dmxCommonMouGetMap(DevicePtr pDev,
 extern int  dmxCommonMouOn(DevicePtr pDev);
 extern void dmxCommonMouOff(DevicePtr pDev);
 extern int  dmxCommonEnabledDevice(pointer private);
+extern int  dmxFindPointerScreen(int x, int y);
 
 #endif
