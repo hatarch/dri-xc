@@ -67,7 +67,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * (Alan Hourihane) Update. We now use purely indirect and clip the full
  *                  rectangle. Seems as the direct method has some problems
  *                  with this, although this indirect method is much faster
- *                  than the old method of setting up the engine per scaneline.
+ *                  than the old method of setting up the engine per scanline.
  *                  This code was the basis of the Radeon work we did.
  *   Color8x8PatternFill: Apparently, an 8x8 color brush cannot take an 8x8
  *                  pattern from frame buffer memory.

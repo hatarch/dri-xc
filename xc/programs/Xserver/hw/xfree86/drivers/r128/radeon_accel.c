@@ -437,6 +437,9 @@ static void RADEONSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
 	RADEONWaitForFifo(pScrn, 3);
 	OUTREG(RADEON_CLR_CMP_CLR_SRC, trans_color);
 	OUTREG(RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK);
+	/* Mmmm, Seems as though the transparency compare is opposite to r128
+         * It should only draw when source != trans_color, 
+         * this is the opposite of that. */
 	OUTREG(RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR
 					| RADEON_CLR_CMP_SRC_SOURCE));
     }
@@ -533,6 +536,9 @@ static void RADEONSetupForColor8x8PatternFill(ScrnInfoPtr pScrn,
 	RADEONWaitForFifo(pScrn, 3);
 	OUTREG(RADEON_CLR_CMP_CLR_SRC, trans_color);
 	OUTREG(RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK);
+	/* Mmmm, Seems as though the transparency compare is opposite to r128
+         * It should only draw when source != trans_color, 
+         * this is the opposite of that. */
 	OUTREG(RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR
 					| RADEON_CLR_CMP_SRC_SOURCE));
     }
@@ -687,6 +693,9 @@ static void RADEONSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
 	RADEONWaitForFifo(pScrn, 3);
 	OUTREG(RADEON_CLR_CMP_CLR_SRC, trans_color);
 	OUTREG(RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK);
+	/* Mmmm, Seems as though the transparency compare is opposite to r128
+         * It should only draw when source != trans_color, 
+         * this is the opposite of that. */
 	OUTREG(RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR
 					| RADEON_CLR_CMP_SRC_SOURCE));
     }

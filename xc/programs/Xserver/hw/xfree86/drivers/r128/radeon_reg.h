@@ -287,8 +287,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_CLR_CMP_CLR_DST              0x15c8
 #define RADEON_CLR_CMP_CLR_SRC              0x15c4
 #define RADEON_CLR_CMP_CNTL                 0x15c0
-#       define RADEON_SRC_CMP_EQ_COLOR      (4 <<  0) /* I think these two */
-#       define RADEON_SRC_CMP_NEQ_COLOR     (5 <<  0) /* are back to front */
+#       define RADEON_SRC_CMP_EQ_COLOR      (4 <<  0)
+#       define RADEON_SRC_CMP_NEQ_COLOR     (5 <<  0) 
 #       define RADEON_CLR_CMP_SRC_SOURCE    (1 << 24)
 #define RADEON_CLR_CMP_MASK                 0x15cc
 #       define RADEON_CLR_CMP_MSK           0xffffffff
