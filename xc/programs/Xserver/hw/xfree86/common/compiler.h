@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.81 2001/04/23 16:17:11 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.85 2001/08/06 20:51:09 dawes Exp $ */
 /*
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -30,28 +30,6 @@
 #endif
 
 #define _COMPILER_H
-
-#ifndef __STDC__
-# ifdef signed
-#  undef signed
-# endif
-# ifdef volatile
-#  undef volatile
-# endif
-# ifdef const
-#  undef const
-# endif
-# define signed /**/
-# ifdef __GNUC__
-#  define volatile __volatile__
-#  define const __const__
-# else
-#  define const /**/
-#  ifdef __HIGHC__
-#   define __inline__ _Inline
-#  endif
-# endif /* __GNUC__ */
-#endif /* !__STDC__ */
 
 #if defined(IODEBUG) && defined(__GNUC__)
 #define outb RealOutb
@@ -1123,7 +1101,7 @@ inl(unsigned short port)
 #define mem_barrier()   /* NOP */
 #define write_mem_barrier()   /* NOP */
 
-#if !defined(FAKEIT) && !defined(__mc68000__)
+#if !defined(FAKEIT) && !defined(__mc68000__) && !defined(__sh__)
 #ifdef GCCUSESGAS
 
 /*
@@ -1232,7 +1210,7 @@ inl(unsigned short port)
 
 #endif /* GCCUSESGAS */
 
-#else /* !defined(FAKEIT) && !defined(__mc68000__) */
+#else /* !defined(FAKEIT) && !defined(__mc68000__) && !defined(__sh__) */
 
 static __inline__ void
 outb(unsigned short port, unsigned char val)
@@ -1352,7 +1330,7 @@ extern void outl(unsigned int a, unsigned int l);
 #endif /* !PPCIO_DEBUG */
 
 #else /* !GNUC && !PPC */
-#if !defined(AMOEBA) && !defined(MINIX) && !defined(QNX4)
+#if !defined(QNX4)
 # if defined(__STDC__) && (__STDC__ == 1)
 #  ifndef asm
 #   define asm __asm
@@ -1596,6 +1574,8 @@ extern void xf86SlowBCopyToBus(unsigned char *, unsigned char *, int);
     (*xf86WriteMmioNB8)((CARD8)(val), base, offset)
 #define MMIO_ONB16(base, offset, val) \
     (*xf86WriteMmioNB16)((CARD16)(val), base, offset)
+#define MMIO_MOVE32(base, offset, val) \
+    MMIO_OUT32(base, offset, val)
 
 #elif defined(__powerpc__)  
  /* 
@@ -1632,6 +1612,9 @@ extern void xf86SlowBCopyToBus(unsigned char *, unsigned char *, int);
 #  define MMIO_ONB32(base, offset, val) \
     xf86WriteMmioNB32Le(base, offset, (CARD32)(val))
 # endif
+
+#define MMIO_MOVE32(base, offset, val) \
+    xf86WriteMmio32Be(base, offset, (CARD32)(val))
 
 static __inline__ void ppc_flush_icache(char *addr)
 {
@@ -1682,6 +1665,9 @@ static __inline__ void ppc_flush_icache(char *addr)
     xf86WriteMmio32LeNB(base, offset, (CARD32)(val))
 # endif
 
+#define MMIO_MOVE32(base, offset, val) \
+    xf86WriteMmio32Be(base, offset, (CARD32)(val))
+
 #else /* !__alpha__ && !__powerpc__ && !__sparc__ */
 
 #define MMIO_IN8(base, offset) \
@@ -1699,6 +1685,8 @@ static __inline__ void ppc_flush_icache(char *addr)
 #define MMIO_ONB8(base, offset, val) MMIO_OUT8(base, offset, val) 
 #define MMIO_ONB16(base, offset, val) MMIO_OUT16(base, offset, val) 
 #define MMIO_ONB32(base, offset, val) MMIO_OUT32(base, offset, val) 
+
+#define MMIO_MOVE32(base, offset, val) MMIO_OUT32(base, offset, val)
 
 #endif /* __alpha__ */
 

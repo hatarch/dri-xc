@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.49.2.1 2001/05/23 20:21:52 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.52 2001/06/13 23:34:14 dawes Exp $ */
 
 /*
  * Authors:
@@ -136,29 +136,26 @@ static const OptionInfoRec I810Options[] = {
 };
 
 static const char *vgahwSymbols[] = {
-   "vgaHWGetHWRec",
-   "vgaHWSave", 
-   "vgaHWRestore",
-   "vgaHWProtect",
-   "vgaHWInit",
-   "vgaHWMapMem",
-   "vgaHWSetMmioFuncs",
-   "vgaHWGetIOBase",
-   "vgaHWLock",
-   "vgaHWUnlock",
    "vgaHWFreeHWRec",
+   "vgaHWGetHWRec",
+   "vgaHWGetIOBase",
+   "vgaHWGetIndex",
+   "vgaHWInit",
+   "vgaHWLock",
+   "vgaHWMapMem",
+   "vgaHWProtect",
+   "vgaHWRestore",
+   "vgaHWSave", 
    "vgaHWSaveScreen",
-   "vgaHWHandleColormaps",
-   0
-};
-
-static const char *fbSymbols[] = {
-   "fbScreenInit",
+   "vgaHWSetMmioFuncs",
+   "vgaHWUnlock",
+   "vgaHWUnmapMem",
    NULL
 };
 
-static const char *miscSymbols[] = {
-   "GetTimeInMillis",
+static const char *fbSymbols[] = {
+   "fbPictureInit",
+   "fbScreenInit",
    NULL
 };
 
@@ -176,57 +173,49 @@ static const char *ddcSymbols[] = {
 };
 
 static const char *xaaSymbols[] = {
-   "XAADestroyInfoRec",
    "XAACreateInfoRec",
+   "XAADestroyInfoRec",
+   "XAAFillSolidRects"
    "XAAInit",
-   "XAAStippleScanlineFuncLSBFirst",
-   "XAAOverlayFBfuncs",
-   "XAACachePlanarMonoStipple",
-   "XAAScreenIndex",
    NULL
 };
 
 static const char *ramdacSymbols[] = {
-   "xf86InitCursor",
    "xf86CreateCursorInfoRec",
    "xf86DestroyCursorInfoRec",
+   "xf86InitCursor",
    NULL
 };
 
 #ifdef XF86DRI
 static const char *drmSymbols[] = {
-   "drmAvailable",
    "drmAddBufs",
    "drmAddMap",
-   "drmCtlInstHandler",
-   "drmGetInterruptFromBusID",
    "drmAgpAcquire",
-   "drmAgpRelease",
-   "drmAgpEnable",
    "drmAgpAlloc",
-   "drmAgpFree",
    "drmAgpBind",
+   "drmAgpEnable",
+   "drmAgpFree",
+   "drmAgpRelease",
+   "drmCtlInstHandler",
+   "drmFreeVersion",
+   "drmGetInterruptFromBusID",
+   "drmGetVersion",
    "drmI810CleanupDma",
    "drmI810InitDma",
-   "drmFreeVersion",
-   "drmGetVersion",
    NULL
 };
 
 static const char *driSymbols[] = {
-    "DRIGetDrawableIndex",
-    "DRIFinishScreenInit",
-    "DRIDestroyInfoRec",
     "DRICloseScreen",
-    "DRIDestroyInfoRec",
-    "DRIScreenInit",
-    "DRIDestroyInfoRec",
     "DRICreateInfoRec",
-    "DRILock",
-    "DRIUnlock",
+    "DRIDestroyInfoRec",
+    "DRIFinishScreenInit",
     "DRIGetSAREAPrivate",
-    "DRIGetContext",
+    "DRILock",
     "DRIQueryVersion",
+    "DRIScreenInit",
+    "DRIUnlock",
     "GlxSetVisualConfigs",
     NULL
 };
@@ -295,16 +284,12 @@ i810Setup(pointer module, pointer opts, int *errmaj, int *errmin)
 			fbSymbols, 
 			xaaSymbols, 
 			ramdacSymbols,
-			miscSymbols, 
 #ifdef XF86DRI
 			drmSymbols, 
 			driSymbols,
 #endif
 			vbeSymbols,
 			ddcSymbols, 
-			NULL /* i2csymbols */, 
-			NULL /* shadowSymbols */,
-			NULL /* fbdevsymbols */, 
 			NULL);
 
       /*
@@ -447,6 +432,7 @@ I810DoDDC(ScrnInfoPtr pScrn, int index)
     }
 
     if (xf86LoadSubModule(pScrn, "vbe") && (pVbe = VBEInit(NULL,index))) {
+      xf86LoaderReqSymLists(vbeSymbols, NULL);
       MonInfo = vbeDoEDID(pVbe, NULL);
       xf86PrintEDID( MonInfo );
       xf86SetDDCproperties(pScrn, MonInfo);
@@ -801,13 +787,14 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       I810FreeRec(pScrn);
       return FALSE;
    }
-   xf86LoaderReqSymbols("fbScreenInit", NULL);
+   xf86LoaderReqSymLists(fbSymbols, NULL);
 
    if (!xf86ReturnOptValBool(pI810->Options, OPTION_NOACCEL, FALSE)) {
       if (!xf86LoadSubModule(pScrn, "xaa")) {
 	 I810FreeRec(pScrn);
 	 return FALSE;
       }
+      xf86LoaderReqSymLists(xaaSymbols, NULL);
    }
 
    if (!xf86ReturnOptValBool(pI810->Options, OPTION_SW_CURSOR, FALSE)) {

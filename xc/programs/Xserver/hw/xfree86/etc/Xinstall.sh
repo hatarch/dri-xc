@@ -1,7 +1,7 @@
 #!/bin/sh
 
 #
-# $XFree86: xc/programs/Xserver/hw/xfree86/etc/Xinstall.sh,v 1.20.2.4 2001/06/01 17:16:57 dawes Exp $
+# $XFree86: xc/programs/Xserver/hw/xfree86/etc/Xinstall.sh,v 1.28 2001/07/02 09:37:18 alanh Exp $
 #
 # Copyright © 2000 by Precision Insight, Inc.
 # Copyright © 2000, 2001 by VA Linux Systems, Inc.
@@ -77,6 +77,10 @@ BASEDIST=" \
 	Xdoc.tgz \
 	Xfnts.tgz \
 	Xfenc.tgz \
+	"
+
+UPDDIST=" \
+	Xupd.tgz \
 	"
 
 UPDATEDIST=" \
@@ -229,6 +233,8 @@ Description()
 		echo "a.out compatibility libraries";;
 	Xquartz*)
 		echo "Mac OS X Quartz compatible X server";;
+	Xupd.tgz)
+		echo "Post-release updates";;
 	*)
 		echo "unknown";;
 	esac
@@ -394,6 +400,16 @@ DoOsChecks()
 FindDistName()
 {
 	case "$OsName" in
+	CYGWIN*)
+		case "$OsArch" in
+		i*86)
+			DistName="Cygwin-ix86"
+			;;
+		*)
+			Message="Cygwin binaries are only available for ix86 platforms"
+			;;
+		esac
+		;;
 	Darwin)
 		case "$OsArch" in
 		Power*)
@@ -509,6 +525,19 @@ FindDistName()
 				;;
 			esac
 			;;
+		ppc)
+			case "$OsLibcMajor.$OsLibcMinor" in
+			6.1)
+				DistName="Linux-ppc-glibc21"
+				;;
+			6.*)
+				Message="No Linux/ppc binaries for glibc 2.$OsLibcMinor.  Try Linux-ppc-glibc21"
+				;;
+			*)
+				Message="No Linux/ppc binaries for this libc version"
+				;;
+			esac
+			;;
 		alpha)
 			case "$OsLibcMajor.$OsLibcMinor" in
 			6.1)
@@ -547,7 +576,7 @@ FindDistName()
 			1.[4-9]*)	# Check this
 				case "$OsObjFormat" in
 				a.out)
-					DistName="NetBSD-1.4.1"
+					DistName="NetBSD-1.4.x"
 					;;
 				*)
 					DistName="NetBSD-1.5"
@@ -568,8 +597,8 @@ FindDistName()
 		case "$OsArch" in
 		i386)
 			case "$OsVersion" in
-			2.[89]*)	# Check this
-				DistName="OpenBSD-2.8"
+			2.9*)	# Check this
+				DistName="OpenBSD-2.9"
 				;;
 			*)
 				Message="No OpenBSD/i386 binaries available for this version"
@@ -838,6 +867,9 @@ GetOsInfo
 # Make OS-specific adjustments
 
 case "$OsName" in
+CYGWIN*)
+	SERVDIST="Xxserv.tgz"
+	;;
 Darwin)
 	SERVDIST="Xxserv.tgz"
 	EXTRAOPTDIST="Xquartz.tgz"
@@ -923,8 +955,16 @@ if [ X"$ExtractOK" != XYES ]; then
 fi
 
 # Link extract to gnu-tar so it can also be used as a regular tar
-rm -f gnu-tar
-ln extract gnu-tar
+case "$OsName" in
+CYGWIN*)
+	rm -f gnu-tar
+	ln -s extract.exe gnu-tar
+	;;
+*)
+	rm -f gnu-tar
+	ln extract gnu-tar
+	;;
+esac
 
 EXTRACT=$WDIR/extract
 TAR=$WDIR/gnu-tar
@@ -1211,6 +1251,22 @@ if [ X"$XKBDIR" != X -a X"$XKBDIR" != X"$RUNDIR/lib/X11/xkb/compiled" -a \
 	rm -fr $RUNDIR/lib/X11/xkb/compiled
 	ln -s $XKBDBDIR $RUNDIR/lib/X11/xkb/compiled
 fi
+
+echo "Checking for post-release updates ..."
+for i in $UPDDIST; do
+	if [ -f $i ]; then
+		Echo "Do you want to install update $i (`Description $i`)? (y/n) [y] "
+		read response
+		case "$response" in
+		[nN]*)
+			: skip this one
+			;;
+		*)
+			(cd $RUNDIR; $EXTRACT $WDIR/$i)
+			;;
+		esac
+	fi
+done
 
 echo "Checking for optional components to install ..."
 for i in $OPTDIST $EXTRAOPTDIST; do

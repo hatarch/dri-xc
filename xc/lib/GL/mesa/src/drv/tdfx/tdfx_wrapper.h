@@ -39,7 +39,7 @@
  *
  * See fxapi.h for more revision/author details.
  */
-
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfx_wrapper.h,v 1.3 2001/08/18 11:55:48 tsi Exp $ */
 
 #ifndef __FX_GLIDE_WARPER__
 #define __FX_GLIDE_WARPER__

@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27 alanh Exp $
+XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.26 2001/08/03 23:43:37 alanh Exp $
 
 #ifndef OSName
 #define OSName                  Cygwin
@@ -13,10 +13,10 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 #define OSMinorVersion          3
 #endif
 #ifndef OSTeenyVersion
-#define OSTeenyVersion		1
+#define OSTeenyVersion		2
 #endif
 
-#define ProjectRoot /usr/X11R6
+#define ProjectRoot 		/usr/X11R6
 
 #define BuildServer		YES
 
@@ -28,7 +28,10 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 #define GccUsesGas              YES
 #define UseGas                  YES
 #define GnuCpp                  YES
+
+#if !CrossCompiling
 #define BootstrapCFlags		-L/lib/automode.o
+#endif
 
 #define HasShadowPasswd         NO
 #define HasLibCrypt             YES
@@ -56,8 +59,17 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 #define HasSockets              YES
 #define GzipFontCompression	YES
 #define HasZlib			YES
+#define GzipLibrary             -lz.dll
 
-#define SharedLibFont           NO
+/* We don't need -lm */
+#define MathLibrary             /**/
+
+/*
+ * /lib/libtermcap.a doesn't have tgetent, which is needed for
+ * xc/programs/xterm/resize.exe
+ */
+#define TermcapLibrary -lncurses.dll
+
 #define AvoidNullMakeCommand    YES
 #define StripInstalledPrograms  NO
 #define CompressAllFonts        YES
@@ -71,7 +83,7 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 #define ExpandManNames          NO
 #define HasDlopen	        NO
 #define HasGnuMake		YES
-#define UseGccMakeDepend	YES
+#define UseGccMakeDepend	NO
 
 /*
  * This options may depend on the state of POSIX thread
@@ -81,32 +93,51 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 #define HasThreadSafeAPI        NO
 
 #define LnCmd                   ln -s
+#ifndef CcCmd
 #define CcCmd                   gcc
-#define CpluplusCmd		c++ -fpermissive
+#endif /* CcCmd */
+#ifndef CplusplusCmd
+#define CplusplusCmd		g++
+#endif /* CplusplusCmd */
+#ifndef AsCmd
 #define AsCmd                   as
+#endif /* AsCmd */
 #define GccGasOption	        -DGCCUSESGAS
 #define AsmDefines	        -DUSE_GAS -DGCCUSESGAS
+#ifndef LdCmd
 #define LdCmd                   ld
+#endif /* LdCmd */
 #define MkdirHierCmd            mkdir -p
+#ifndef CppCmd
 #define CppCmd                  cpp
+#endif /* CppCmd */
+#ifndef YaccCmd
 #define YaccCmd                 byacc
+#endif /* YaccCmd */
 #define LexCmd                  flex -l
 #define LexLib                  -lfl
 #define HasFlex			YES
 
 #define PreProcessCmd           CcCmd -E
 
-#define StdIncDir               `CcCmd --print-libgcc-file-name | sed 's,\\\\,/,g' | sed 's,libgcc.a,../../../../i686-pc-cygwin/include,'`
-
+#ifndef PostIncDir
 #define PostIncDir              `CcCmd --print-libgcc-file-name | sed 's,\\\\,/,g' | sed 's,libgcc.a,include,'`
+#endif
 
 #define LdCombineFlags          -r
+
+/* We don't define -ansi yet as newlib (which is cygwin's library) doesn't
+ * define some needed prototypes when -ansi is set, when that's fixed
+ * we can remove these lines and use the default XFree86 options. */
+#ifndef DefaultCCOptions
+# define DefaultCCOptions /* -ansi -pedantic */ GccWarningOptions
+#endif
 
 # ifndef OptimizedCDebugFlags
 #  define OptimizedCDebugFlags	DefaultGcc2i386Opt
 # endif
 
-#define StandardDefines         -D__i386__ -DWIN32_LEAN_AND_MEAN -DX_LOCALE -D_X86_ -D__STDC__ -DNO_TCP_H -D__CYGWIN__ -D_XOPEN_SOURCE -D_POSIX_C_SOURCE=199309L -D_BSD_SOURCE -D_SVID_SOURCE -D_GNU_SOURCE -DX_SOURCE
+#define StandardDefines         -D__i386__ -DWIN32_LEAN_AND_MEAN -DX_LOCALE -D_X86_ -D__STDC__ -DNO_TCP_H -D__CYGWIN__ -D_XOPEN_SOURCE -D_POSIX_C_SOURCE=199309L -D_BSD_SOURCE -D_SVID_SOURCE -D_GNU_SOURCE
 
 #define XawI18nDefines          -DUSE_XWCHAR_STRING -DUSE_XMBTOWC
 #define HasWChar32              YES
@@ -116,14 +147,14 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 #else
 # define StandardCppDefines      StandardDefines
 #endif
-#define ServerOSDefines         XFree86ServerDefines -DDDXTIME -DFD_SETSIZE=256 -DDXOSINIT
+#define ServerOSDefines         XFree86ServerDefines -DDDXTIME -DFD_SETSIZE=256 -DDDXOSINIT
 #define XkbServerDefines        -DXKB_ALWAYS_USES_SOFT_REPEAT
 #define ServerExtraDefines      -DGCCUSESGAS XFree86ServerDefines
 #define ConnectionFlags         -DTCPCONN -DUNIXCONN
 #define ExtraLibraries          
 #define InstUidFlags            -m 4711
-#define UseRgbTxt                YES
-#define ExtraFilesToClean	  *.obj *.orig *.rej junk.c *.exe *.dll *.lib *~
+#define UseRgbTxt               YES
+#define ExtraFilesToClean	*.obj *.orig *.rej junk.c *.exe *.dll *.lib *~
 
 /*
  * You'll probably want BuildDebug to be YES if you are debugging :)
@@ -167,12 +198,13 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 #define BuildGlxExt             YES
 #define BuildXInputExt		YES
 #define BuildXF86VidModeExt     YES
-#define BuildXF86DGA		NO
+#define BuildXF86DGA		NO	/* No direct access to hardware */
 #define BuildXvExt		YES
-#define BuildXF86MiscExt	YES
+#define BuildXF86MiscExt	NO
 #define BuildRender		YES
-#define BuildXF86DRI		NO
-#define BuildXF86DRM		NO
+#define BuildRandR		YES
+#define BuildXF86DRI		NO	/* No direct access to hardware */
+#define BuildXF86DRM		NO	/* No direct access to hardware */
 #define BuildXKB		YES
 #define BuildXCMiscExt		YES
 #define BuildTestExt		YES
@@ -189,7 +221,7 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 #define BuildXCSecurity		YES
 #define BuildAppgroup		YES
 #define BuildShapeExt		YES
-#define BuildScanpci		NO
+#define BuildScanpci		NO	/* No direct access to hardware */
 
 #define BuildScreenSaverExt	NO
 
@@ -239,6 +271,12 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 
 #define XF86CardDrivers		/**/
 
+
+/*
+ * These man rules were ganked from linux.cf, verbatim.
+ * I am not convinced that we need them.
+ */
+#if 0
 /* Some of these man page defaults are overriden in the above OS sections */
 #ifndef ManSuffix
 # define ManSuffix      1x
@@ -258,10 +296,9 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 #ifndef FileManDir
 # define FileManDir     $(MANSOURCEPATH)5
 #endif
+#endif
 
-/* we don't need -lm */
-#define MathLibrary             /**/
-#define TermcapLibrary -ltermcap
+/* Server build rules */
 #define XnestServer			YES
 #define BuildXprint			YES
 #define XprtServer			YES
@@ -269,12 +306,15 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27
 #define XWinServer			YES
 
 /*
- * Why we don't use the smart scheduler?
+ * 2001-06-19 - SmartScheduler is terribly slow on Cygwin.  It causes
+ * visible delays in updating of windows, cursor position, etc.
  */
 #define UseSmartScheduler		NO
 
-/* --unix option of cygwin make fools the standard MakeFlagsToShellFlags macro */
-#define MakeFlagsToShellFlags(makeflags,shellcmd)\
+/*
+ * --unix option of Cygwin make fools the standard MakeFlagsToShellFlags macro
+ */
+#define MakeFlagsToShellFlags(makeflags,shellcmd) \
 	for flag in ${MAKEFLAGS} ''; do \				@@\
 	  case "$$flag" in *=*) ;;--*) ;; *[makeflags]*) shellcmd;; esac; done
 
