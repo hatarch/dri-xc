@@ -182,20 +182,6 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
       return GL_FALSE;
    }
 
-#if 0
-   mgaScreen->status.handle = serverInfo->status.handle;
-   mgaScreen->status.size = serverInfo->status.size;
-   if ( drmMap( sPriv->fd,
-		mgaScreen->status.handle, mgaScreen->status.size,
-		&mgaScreen->status.map ) < 0 ) {
-      drmUnmap( mgaScreen->mmio.map, mgaScreen->mmio.size );
-      FREE( mgaScreen );
-      sPriv->private = NULL;
-      __driUtilMessage( "Couldn't map status page" );
-      return GL_FALSE;
-   }
-#endif
-
    mgaScreen->primary.handle = serverInfo->primary.handle;
    mgaScreen->primary.size = serverInfo->primary.size;
    mgaScreen->buffers.handle = serverInfo->buffers.handle;
@@ -361,6 +347,8 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
       } else {
 	 ctx->Const.MaxTextureLevels = 11;
       }
+
+      ctx->Const.MaxTextureUnits = nr;
    }
 
    ctx->Const.MinLineWidth = 1.0;
@@ -409,6 +397,13 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    _swrast_CreateContext( ctx );
    _ac_CreateContext( ctx );
    _tnl_CreateContext( ctx );
+   
+   fprintf(stderr, "1 sizeof(GLcontext) %d DriverCtx %p (addr %p) vb.size %d\n",
+	   sizeof(GLcontext),
+	   ctx->Shared, 
+	   &(ctx->Shared),
+	   0);
+   
    _swsetup_CreateContext( ctx );
 
    /* Install the customized pipeline:
@@ -421,14 +416,13 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    _swrast_allow_pixel_fog( ctx, GL_FALSE );
    _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
-
-#if 0
-   mmesa->status = (GLuint *)mmesa->mgaScreen->status.map;
-#endif
    mmesa->primary_offset = mmesa->mgaScreen->primary.handle;
 
    ctx->DriverCtx = (void *) mmesa;
    mmesa->glCtx = ctx;
+
+   fprintf(stderr, "2 tnl ctx %p vb.size %d\n",
+	   ctx->swtnl_context, TNL_CONTEXT(ctx)->vb.Size);
 
    mgaDDExtensionsInit( ctx );
 
@@ -440,6 +434,8 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    mgaDDInitPixelFuncs( ctx );
    mgaDDInitTriFuncs( ctx );
 
+   fprintf(stderr, "3 tnl ctx %p vb.size %d\n",
+	   ctx->swtnl_context, TNL_CONTEXT(ctx)->vb.Size);
    mgaInitVB( ctx );
    mgaInitState( mmesa );
 

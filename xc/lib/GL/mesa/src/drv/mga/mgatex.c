@@ -543,7 +543,7 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
          }
 #else
          /* s/w fallback, pretty sure we can't do in h/w */
-	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+	 FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
 	 if ( MGA_DEBUG & DEBUG_VERBOSE_FALLBACK )
 	    fprintf( stderr, "FALLBACK: GL_DECAL RGBA texture, unit=%d\n",
 		     unit );
@@ -620,7 +620,7 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
 		  TD0_alpha_sel_mul);
       }
       else {
-	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+	 FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
 	 if ( MGA_DEBUG & DEBUG_VERBOSE_FALLBACK )
 	    fprintf( stderr, "FALLBACK: GL_BLEND envcolor=0x%08x\n",
 		     mmesa->envcolor );
@@ -676,14 +676,11 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
    }
 
    if (tObj->Image[tObj->BaseLevel]->Border > 0) {
-      mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+      FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
       if ( MGA_DEBUG & DEBUG_VERBOSE_FALLBACK )
 	 fprintf( stderr, "FALLBACK: texture border\n" );
       return;
    }
-
-/*     if (!tObj) tObj = ctx->Texture.Unit[0].Current; */
-/*     if (!tObj) return; */
 
    if ( !tObj->DriverData ) {
       mgaCreateTexObj( mmesa, tObj );
