@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  5.0
+ * Version:  5.0.1
  *
  * Copyright (C) 1999-2002 Brian Paul   All Rights Reserved.
  *
@@ -196,6 +196,10 @@ do {						\
 #define CEILF(x)   ((GLfloat)ceil(x))
 #define FLOORF(x)  ((GLfloat)floor(x))
 #define FABSF(x)   ((GLfloat)fabs(x))
+#elif defined(XFree86LOADER) && defined(IN_MODULE)
+#define CEILF(x)   ((GLfloat) xf86ceil(x))
+#define FLOORF(x)  ((GLfloat) xf86floor(x))
+#define FABSF(x)   ((GLfloat) xf86fabs(x))
 #else
 #define CEILF(x)   ceilf(x)
 #define FLOORF(x)  floorf(x)
