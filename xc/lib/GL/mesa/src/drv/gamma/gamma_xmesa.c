@@ -210,6 +210,8 @@ gammaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 	WRITE(newGammaCtx->buf, GLINTWindow, newGammaCtx->Window);
 #endif
 
+newGammaCtx->new_state |= GAMMA_NEW_WINDOW; /* FIXME */
+
 	_mesa_make_current2( newGammaCtx->glCtx, 
 			  (GLframebuffer *) driDrawPriv->driverPrivate,
 			  (GLframebuffer *) driReadPriv->driverPrivate );

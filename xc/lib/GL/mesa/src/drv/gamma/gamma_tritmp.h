@@ -14,20 +14,24 @@ static void TAG(gamma_point)( gammaContextPtr gmesa,
 	     (v0->v.color.blue  << 16) |
 	     (v0->v.color.green <<  8) |
 	     (v0->v.color.red   <<  0);
-#else
-    vColor = (0xff               << 24) |
-	     (v0->v.color.blue  << 16) |
-	     (v0->v.color.green <<  8) |
-	     (v0->v.color.red   <<  0);
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v0->v.color.blue  << 16) |
+	     (v0->v.color.green <<  8) |
+	     (v0->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v0->v.u0);
-    WRITEF(gmesa->buf, Ts2, v0->v.v0);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Tr4, 0.0);
+    WRITEF(gmesa->buf, Tq4, 1.0);
+    WRITEF(gmesa->buf, Tt4, v0->v.u0);
+    WRITEF(gmesa->buf, Ts4, v0->v.v0);
 #endif
 
 #if 1
@@ -62,20 +66,24 @@ static void TAG(gamma_line)( gammaContextPtr gmesa,
 	     (v0->v.color.blue  << 16) |
 	     (v0->v.color.green <<  8) |
 	     (v0->v.color.red   <<  0);
-#else
-    vColor = (0xff               << 24) |
-	     (v0->v.color.blue  << 16) |
-	     (v0->v.color.green <<  8) |
-	     (v0->v.color.red   <<  0);
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v0->v.color.blue  << 16) |
+	     (v0->v.color.green <<  8) |
+	     (v0->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v0->v.u0);
-    WRITEF(gmesa->buf, Ts2, v0->v.v0);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Tr4, 0.0);
+    WRITEF(gmesa->buf, Tq4, 1.0);
+    WRITEF(gmesa->buf, Tt4, v0->v.u0);
+    WRITEF(gmesa->buf, Ts4, v0->v.v0);
 #endif
 
 #if 1
@@ -94,20 +102,24 @@ static void TAG(gamma_line)( gammaContextPtr gmesa,
 	     (v1->v.color.blue  << 16) |
 	     (v1->v.color.green <<  8) |
 	     (v1->v.color.red   <<  0);
-#else
-    vColor = (0xff               << 24) |
-	     (v1->v.color.blue  << 16) |
-	     (v1->v.color.green <<  8) |
-	     (v1->v.color.red   <<  0);
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v1->v.color.blue  << 16) |
+	     (v1->v.color.green <<  8) |
+	     (v1->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v1->v.u0);
-    WRITEF(gmesa->buf, Ts2, v1->v.v0);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Tr4, 0.0);
+    WRITEF(gmesa->buf, Tq4, 1.0);
+    WRITEF(gmesa->buf, Tt4, v1->v.u0);
+    WRITEF(gmesa->buf, Ts4, v1->v.v0);
 #endif
 
 #if 1
@@ -154,9 +166,11 @@ static void TAG(gamma_triangle)( gammaContextPtr gmesa,
     WRITE(gmesa->buf, PackedColor4, vColor);
 
 #if (IND & GAMMA_RAST_TEX_BIT)
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v0->v.u0);
-    WRITEF(gmesa->buf, Ts2, v0->v.v0);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Tr4, 0.0);
+    WRITEF(gmesa->buf, Tq4, 1.0);
+    WRITEF(gmesa->buf, Tt4, v0->v.u0);
+    WRITEF(gmesa->buf, Ts4, v0->v.v0);
 #endif
 
 #if 1
@@ -186,9 +200,11 @@ static void TAG(gamma_triangle)( gammaContextPtr gmesa,
     WRITE(gmesa->buf, PackedColor4, vColor);
 
 #if (IND & GAMMA_RAST_TEX_BIT)
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v1->v.u0);
-    WRITEF(gmesa->buf, Ts2, v1->v.v0);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Tr4, 0.0);
+    WRITEF(gmesa->buf, Tq4, 1.0);
+    WRITEF(gmesa->buf, Tt4, v1->v.u0);
+    WRITEF(gmesa->buf, Ts4, v1->v.v0);
 #endif
 
 #if 1
@@ -218,9 +234,11 @@ static void TAG(gamma_triangle)( gammaContextPtr gmesa,
     WRITE(gmesa->buf, PackedColor4, vColor);
 
 #if (IND & GAMMA_RAST_TEX_BIT)
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v2->v.u0);
-    WRITEF(gmesa->buf, Ts2, v2->v.v0);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Tr4, 0.0);
+    WRITEF(gmesa->buf, Tq4, 1.0);
+    WRITEF(gmesa->buf, Tt4, v2->v.u0);
+    WRITEF(gmesa->buf, Ts4, v2->v.v0);
 #endif
 
 #if 1
@@ -268,9 +286,11 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
     WRITE(gmesa->buf, PackedColor4, vColor);
 
 #if (IND & GAMMA_RAST_TEX_BIT)
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v0->v.u0);
-    WRITEF(gmesa->buf, Ts2, v0->v.v0);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Tr4, 0.0);
+    WRITEF(gmesa->buf, Tq4, 1.0);
+    WRITEF(gmesa->buf, Tt4, v0->v.u0);
+    WRITEF(gmesa->buf, Ts4, v0->v.v0);
 #endif
 
 #if 1
@@ -300,9 +320,11 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
     WRITE(gmesa->buf, PackedColor4, vColor);
 
 #if (IND & GAMMA_RAST_TEX_BIT)
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v1->v.u0);
-    WRITEF(gmesa->buf, Ts2, v1->v.v0);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Tr4, 0.0);
+    WRITEF(gmesa->buf, Tq4, 1.0);
+    WRITEF(gmesa->buf, Tt4, v1->v.u0);
+    WRITEF(gmesa->buf, Ts4, v1->v.v0);
 #endif
 
 #if 1
@@ -332,9 +354,11 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
     WRITE(gmesa->buf, PackedColor4, vColor);
 
 #if (IND & GAMMA_RAST_TEX_BIT)
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v2->v.u0);
-    WRITEF(gmesa->buf, Ts2, v2->v.v0);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Tr4, 0.0);
+    WRITEF(gmesa->buf, Tq4, 1.0);
+    WRITEF(gmesa->buf, Tt4, v2->v.u0);
+    WRITEF(gmesa->buf, Ts4, v2->v.v0);
 #endif
 
 #if 1
@@ -364,9 +388,11 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
     WRITE(gmesa->buf, PackedColor4, vColor);
 
 #if (IND & GAMMA_RAST_TEX_BIT)
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, Tt2, v3->v.u0);
-    WRITEF(gmesa->buf, Ts2, v3->v.v0);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Tr4, 0.0);
+    WRITEF(gmesa->buf, Tq4, 1.0);
+    WRITEF(gmesa->buf, Tt4, v3->v.u0);
+    WRITEF(gmesa->buf, Ts4, v3->v.v0);
 #endif
 
 #if 1

@@ -590,6 +590,32 @@ static void gammaDDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 }
 
 /* =============================================================
+ * Lines
+ */
+static void gammaDDLineWidth( GLcontext *ctx, GLfloat width )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+   CHECK_DMA_BUFFER(gmesa, 3);
+   WRITE(gmesa->buf, LineWidth, (GLuint)width);
+   WRITEF(gmesa->buf, AAlineWidth, width);
+   WRITE(gmesa->buf, LineWidthOffset, (GLuint)(width-1)/2);
+}
+
+
+/* =============================================================
+ * Points
+ */
+static void gammaDDPointSize( GLcontext *ctx, GLfloat size )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+   CHECK_DMA_BUFFER(gmesa, 2);
+   WRITE(gmesa->buf, PointSize, (GLuint)size);
+   WRITEF(gmesa->buf, AApointSize, size);
+}
+
+/* =============================================================
  * Polygon 
  */
 
@@ -1264,6 +1290,33 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 #endif
 
+   case GL_LINE_SMOOTH:
+      FLUSH_BATCH( gmesa );
+      if (ctx->Line.SmoothFlag)
+         gmesa->LineMode |= LM_AntialiasEnable;
+      else
+         gmesa->LineMode &= ~LM_AntialiasEnable;
+      gmesa->dirty |= GAMMA_UPLOAD_LINEMODE;
+      break;
+
+   case GL_POINT_SMOOTH:
+      FLUSH_BATCH( gmesa );
+      if (ctx->Point.SmoothFlag)
+         gmesa->PointMode |= PM_AntialiasEnable;
+      else
+         gmesa->PointMode &= ~PM_AntialiasEnable;
+      gmesa->dirty |= GAMMA_UPLOAD_POINTMODE;
+      break;
+
+   case GL_POLYGON_SMOOTH:
+      FLUSH_BATCH( gmesa );
+      if (ctx->Polygon.SmoothFlag)
+         gmesa->TriangleMode |= TM_AntialiasEnable;
+      else
+         gmesa->TriangleMode &= ~TM_AntialiasEnable;
+      gmesa->dirty |= GAMMA_UPLOAD_TRIMODE;
+      break;
+
    case GL_SCISSOR_TEST:
       FLUSH_BATCH( gmesa );
       gmesa->new_state |= GAMMA_NEW_CLIP;
@@ -1334,7 +1387,21 @@ void gammaEmitHwState( gammaContextPtr gmesa )
  	WRITEF(gmesa->buf, ViewPortScaleY, gmesa->ViewportScaleY);
  	WRITEF(gmesa->buf, ViewPortScaleZ, gmesa->ViewportScaleZ);
     }
-#if 1
+    if (gmesa->dirty & GAMMA_UPLOAD_POINTMODE) {
+	gmesa->dirty &= ~GAMMA_UPLOAD_POINTMODE;
+ 	CHECK_DMA_BUFFER(gmesa, 1);
+ 	WRITEF(gmesa->buf, PointMode, gmesa->PointMode);
+    }
+    if (gmesa->dirty & GAMMA_UPLOAD_LINEMODE) {
+	gmesa->dirty &= ~GAMMA_UPLOAD_LINEMODE;
+ 	CHECK_DMA_BUFFER(gmesa, 1);
+ 	WRITEF(gmesa->buf, LineMode, gmesa->LineMode);
+    }
+    if (gmesa->dirty & GAMMA_UPLOAD_TRIMODE) {
+	gmesa->dirty &= ~GAMMA_UPLOAD_TRIMODE;
+ 	CHECK_DMA_BUFFER(gmesa, 1);
+ 	WRITEF(gmesa->buf, TriangleMode, gmesa->TriangleMode);
+    }
     if (gmesa->dirty & GAMMA_UPLOAD_FOG) {
 	GLchan c[3], col;
    	UNCLAMPED_FLOAT_TO_RGB_CHAN( c, gmesa->glCtx->Fog.Color );
@@ -1347,9 +1414,8 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	WRITEF(gmesa->buf, FogEnd, gmesa->glCtx->Fog.End);
 	WRITEF(gmesa->buf, FogDensity, gmesa->glCtx->Fog.Density);
 	WRITEF(gmesa->buf, FogScale, 
-		1.0f/	(gmesa->glCtx->Fog.End - gmesa->glCtx->Fog.Start));
+		1.0f/(gmesa->glCtx->Fog.End - gmesa->glCtx->Fog.Start));
     }
-#endif
     if (gmesa->dirty & GAMMA_UPLOAD_DITHER) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_DITHER;
 	CHECK_DMA_BUFFER(gmesa, 1);
@@ -1494,6 +1560,7 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	WRITE(gmesa->buf, TxBaseAddr9, curTex->TextureBaseAddr[9]);
 	WRITE(gmesa->buf, TxBaseAddr10, curTex->TextureBaseAddr[10]);
 	WRITE(gmesa->buf, TxBaseAddr11, curTex->TextureBaseAddr[11]);
+	WRITE(gmesa->buf, TxBaseAddr12, curTex->TextureBaseAddr[12]);
 	WRITE(gmesa->buf, TextureCacheControl, (TCC_Enable | TCC_Invalidate));
 	} else {
 	CHECK_DMA_BUFFER(gmesa, 6);
@@ -1612,11 +1679,13 @@ void gammaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.Flush			= gammaDDFlush;
    ctx->Driver.Fogfv			= gammaDDFogfv;
    ctx->Driver.Hint			= NULL;
+   ctx->Driver.LineWidth		= gammaDDLineWidth;
 #if ENABLELIGHTING
    ctx->Driver.Lightfv			= gammaDDLightfv; 
    ctx->Driver.LightModelfv		= gammaDDLightModelfv;
 #endif
    ctx->Driver.LogicOpcode		= gammaDDLogicalOpcode;
+   ctx->Driver.PointSize		= gammaDDPointSize;
    ctx->Driver.PolygonMode		= gammaDDPolygonMode;
    ctx->Driver.PolygonStipple		= gammaDDPolygonStipple;
    ctx->Driver.Scissor			= gammaDDScissor;

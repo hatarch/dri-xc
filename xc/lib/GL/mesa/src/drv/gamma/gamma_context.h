@@ -79,6 +79,9 @@ extern GLboolean gammaCreateContext( Display *dpy,
 #define GAMMA_UPLOAD_TEX0	0x00020000
 #define GAMMA_UPLOAD_STIPPLE	0x00040000
 #define GAMMA_UPLOAD_TRANSFORM	0x00080000
+#define GAMMA_UPLOAD_LINEMODE	0x00100000
+#define GAMMA_UPLOAD_POINTMODE	0x00200000
+#define GAMMA_UPLOAD_TRIMODE	0x00400000
 
 #define GAMMA_NEW_CLIP		0x00000001
 #define GAMMA_NEW_WINDOW	0x00000002
@@ -286,6 +289,9 @@ struct gamma_context {
 	CARD32			AreaStippleMode;
 	CARD32			LBReadFormat;
 	CARD32			LBWriteFormat;
+	CARD32			LineMode;
+	CARD32			PointMode;
+	CARD32			TriangleMode;
 	GLfloat			ViewportScaleX;
 	GLfloat			ViewportScaleY;
 	GLfloat			ViewportScaleZ;

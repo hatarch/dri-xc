@@ -86,14 +86,20 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    ctx = gmesa->glCtx;
 
-   ctx->Const.MaxTextureLevels = 11;
+   ctx->Const.MaxTextureLevels = 13;
    ctx->Const.MaxTextureSize = 1<<10;
    ctx->Const.MaxTextureUnits = 1; /* Permedia 3 */
-   ctx->Const.MinLineWidth = 1.0;
-   ctx->Const.MinLineWidthAA = 1.0;
-   ctx->Const.MaxLineWidth = 3.0;
-   ctx->Const.MaxLineWidthAA = 3.0;
-   ctx->Const.LineWidthGranularity = 1.0;
+
+   ctx->Const.MinLineWidth = 0.0;
+   ctx->Const.MaxLineWidth = 255.0;
+   ctx->Const.MinLineWidthAA = 0.0;
+   ctx->Const.MaxLineWidthAA = 65536.0;
+
+   ctx->Const.MinPointSize = 0.0;
+   ctx->Const.MaxPointSize = 255.0;
+   ctx->Const.MinPointSizeAA = 0.5;
+   ctx->Const.MaxPointSizeAA = 16.0;
+   ctx->Const.PointSizeGranularity = 0.25;
 
    gmesa->texHeap = mmInit( 0, gmesa->gammaScreen->textureSize );
 
@@ -115,8 +121,8 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    /* Configure swrast to match hardware characteristics:
     */
-   _swrast_allow_pixel_fog( ctx, GL_TRUE );
-   _swrast_allow_vertex_fog( ctx, GL_FALSE );
+   _swrast_allow_pixel_fog( ctx, GL_FALSE );
+   _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
    gammaInitVB( ctx );
    gammaDDInitExtensions( ctx );

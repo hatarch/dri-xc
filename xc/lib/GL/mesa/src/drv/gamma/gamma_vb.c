@@ -91,7 +91,7 @@ static struct {
 #define HAVE_RGBA_COLOR     0 	/* we're BGRA */
 #define HAVE_TINY_VERTICES  0
 #define HAVE_NOTEX_VERTICES 0
-#define HAVE_TEX0_VERTICES  1	/* single vertex format */
+#define HAVE_TEX0_VERTICES  1
 #define HAVE_TEX1_VERTICES  0
 #define HAVE_TEX2_VERTICES  0
 #define HAVE_TEX3_VERTICES  0
@@ -206,10 +206,8 @@ void gammaBuildVertices( GLcontext *ctx,
       if (newinputs & VERT_RGBA)
 	 ind |= GAMMA_RGBA_BIT;
       
-      if (newinputs & VERT_TEX0) { 
+      if (newinputs & VERT_TEX0)
 	 ind |= GAMMA_TEX0_BIT;
-	printf("enabling vb tex bit\n");
-      }
 
       if (gmesa->SetupIndex & GAMMA_PTEX_BIT)
 	 ind = ~0;
@@ -255,7 +253,7 @@ void gammaInitVB( GLcontext *ctx )
       if (firsttime) {
 	 init_setup_tab();
 	 firsttime = 0;
-	 gmesa->vertex_stride_shift = 5; /* FIXME - only one vertex setup */
+	 gmesa->vertex_stride_shift = 6; /* FIXME - only one vertex setup */
       }
    }
 }
