@@ -27,9 +27,9 @@ REQUIREDLIBS = SharedGLReqs
 #endif
 
      GLXOBJS = glx/?*.o
-    GLXUOBJS = glx/unshared/?*.o
-    GLXDOBJS = glx/debugger/?*.o
-    GLXPOBJS = glx/profiled/?*.o
+    GLXUOBJS = glx/unshared/?*.o glx/glapi_x86.o
+    GLXDOBJS = glx/debugger/?*.o glx/glapi_x86.o
+    GLXPOBJS = glx/profiled/?*.o glx/glapi_x86.o
     GLXDONES = glx/DONE
 
 #if BuildXF86DRI
