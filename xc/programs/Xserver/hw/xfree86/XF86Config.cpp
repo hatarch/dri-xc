@@ -730,6 +730,19 @@ can usually be found by running the X server with the
 .B \-scanpci
 command line option.
 .TP 7
+.BI "Screen  " number
+This option is mandatory for cards where a single PCI entity can drive more
+than one display (i.e., multiple CRTCs sharing a single graphics accelerator
+and video memory).  One
+.B Device
+section is required for each head, and this
+parameter determines which head each of the
+.B Device
+sections applies to.  The legal values of
+.I number
+range from 0 to one less than the total number of heads per entity.
+Most drivers require that the primary screen (0) be present.
+.TP 7
 .BI "Chipset  """ chipset """"
 This usually optional entry specifies the chipset used on the graphics
 board.  In most cases this entry is not required because the drivers
