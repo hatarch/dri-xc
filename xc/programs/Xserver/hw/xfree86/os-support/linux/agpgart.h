@@ -1,6 +1,7 @@
 /*
- * AGPGART module version 0.99
- * Copyright (C) 1999 Jeff Hartmann
+ * AGPGART module version 2.0
+ * Copyright (C) 2003 Tungsten Graphics
+ * Copyright (C) 2003 Jeff Hartmann
  * Copyright (C) 1999 Precision Insight, Inc.
  * Copyright (C) 1999 Xi Graphics, Inc.
  *
@@ -23,10 +24,10 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/agpgart.h,v 1.4 2000/08/26 04:30:56 dawes Exp $ */
-
 #ifndef _AGP_H
 #define _AGP_H 1
+
+#include <linux/agp_info.h>
 
 #define AGPIOC_BASE       'A'
 #define AGPIOC_INFO       _IOR (AGPIOC_BASE, 0, agp_info*)
@@ -40,6 +41,14 @@
 #define AGPIOC_BIND       _IOW (AGPIOC_BASE, 8, agp_bind*)
 #define AGPIOC_UNBIND     _IOW (AGPIOC_BASE, 9, agp_unbind*)
 
+#define AGPIOC_GETMAP	  _IOWR(AGPIOC_BASE, 10, agp_map*)
+#define AGPIOC_MAP	  _IOWR(AGPIOC_BASE, 11, agp_map_request*)
+#define AGPIOC_UNMAP	  _IOW (AGPIOC_BASE, 12, agp_map_request*)
+#define AGPIOC_QUERY_SIZE _IOWR(AGPIOC_BASE, 13, agp_query_request*)
+#define AGPIOC_QUERY_CTX  _IOWR(AGPIOC_BASE, 14, agp_query_request*)
+#define AGPIOC_NUM_CTXS   _IO  (AGPIOC_BASE, 15)
+#define AGPIOC_CHG_CTX	  _IOW (AGPIOC_BASE, 16, int)
+
 #define AGP_DEVICE      "/dev/agpgart"
 
 #ifndef TRUE
@@ -50,10 +59,22 @@
 #define FALSE 0
 #endif
 
+#ifndef AGP_RESERVED_KEY
+#define AGP_RESERVED_KEY	(-2)
+#endif
+
 #ifndef __KERNEL__
 #include <linux/types.h>
 #include <asm/types.h>
-#include <sys/types.h>
+
+/* Memory types */
+#ifndef __AGP_MEMORY_TYPES
+#define __AGP_MEMORY_TYPES
+#define AGP_NORMAL_MEMORY		0
+#define AGP_INTEL_DCACHE_MEMORY 	1
+#define AGP_INTEL_PHYS_MEMORY		2
+#define AGP_CACHED_MEMORY		3
+#endif
 
 typedef struct _agp_version {
 	__u16 major;
@@ -109,6 +130,75 @@ typedef struct _agp_unbind {
 	int key;		/* tag of allocation            */
 	__u32 priority;		/* priority for paging out      */
 } agp_unbind;
+
+typedef struct _agp_map {
+	int key;		/* tag of allocation */
+	int is_bound;		/* is the region bound? */
+	off_t pg_start; 	/* Offset in aperture */
+	size_t page_count;	/* number of pages */
+	__u32 type;		/* 0 == normal, other devspec   */
+   	__u32 physical;         /* device specific (some devices  
+				 * need a phys address of the     
+				 * actual page behind the gatt    
+				 * table)                        */
+} agp_map;
+
+typedef struct _agp_map_request {
+	int key;
+	off_t pg_start; 	/* Offset in agp pages into this block */
+	size_t page_count;	/* Number of pages to map from that offset */
+	unsigned long prot;	/* mmap prot argument */
+	unsigned long flags;	/* mmap flags argument */
+	unsigned long addr;	/* Return value of mapped address */
+} agp_map_request;
+
+typedef struct _agp_query_request {
+	int ctx;
+	int size;
+	void *buffer;
+} agp_query_request;
+
+typedef struct _agp_master {
+	int agp_major_version;
+	int agp_minor_version;
+	__u32 master_pci_id;
+	int num_requests_enqueue;
+	int calibration_cycle_ms;
+	int max_bandwidth_bpp;
+	int num_trans_per_period;
+	int max_requests;
+	int payload_size;
+	__u32 flags;
+} agp_master;
+
+typedef struct _agp_driver_info {
+	char *driver_name;		/* Driver name or empty string */
+	int agp_major_version;
+	int agp_minor_version;
+	int num_requests_enqueue;
+	int calibration_cycle_ms;
+	int optimum_request_size;	
+	int max_bandwidth_bpp;
+	int iso_latency_in_periods;
+	int num_trans_per_period;
+	int payload_size;
+	__u32 target_pci_id;
+	__u32 target_flags;
+	__u32 driver_flags;
+	off_t aper_base;
+	size_t aper_size;
+	int agp_page_shift;
+	int alloc_page_shift;
+	unsigned long agp_page_mask;
+	unsigned long alloc_page_mask;
+	int max_system_pages;
+	int current_memory;
+	int context_id;
+	int num_masters;
+	agp_master *masters;		/* Pointer to array of master data
+					 * if no masters == NULL.
+					 */
+} agp_driver_info;
 
 #else				/* __KERNEL__ */
 
@@ -182,6 +272,75 @@ typedef struct _agp_unbind {
 	u32 priority;		/* priority for paging out      */
 } agp_unbind;
 
+typedef struct _agp_map {
+	int key;		/* tag of allocation */
+	int is_bound;		/* is the region bound? */
+	off_t pg_start; 	/* Offset in aperture */
+	size_t page_count;	/* number of pages */
+	u32 type;		/* 0 == normal, other devspec   */
+   	u32 physical;		/* device specific (some devices  
+				 * need a phys address of the     
+				 * actual page behind the gatt    
+				 * table)                        */
+} agp_map;
+
+typedef struct _agp_map_request {
+	int key;
+	off_t pg_start; 	/* Offset in agp pages into this block */
+	size_t page_count;	/* Number of pages to map from that offset */
+	unsigned long prot;	/* mmap prot argument */
+	unsigned long flags;	/* mmap flags argument */
+	unsigned long addr;	/* Return value of mapped address */
+} agp_map_request;
+
+typedef struct _agp_query_request {
+	int ctx;
+	int size;
+	void *buffer;
+} agp_query_request;
+
+typedef struct _agp_master {
+	int agp_major_version;
+	int agp_minor_version;
+	u32 master_pci_id;
+	int num_requests_enqueue;
+	int calibration_cycle_ms;
+	int max_bandwidth_bpp;
+	int num_trans_per_period;
+	int max_requests;
+	int payload_size;
+	u32 flags;
+} agp_master;
+
+typedef struct _agp_driver_info {
+	char *driver_name;		/* Driver name or empty string */
+	int agp_major_version;
+	int agp_minor_version;
+	int num_requests_enqueue;
+	int calibration_cycle_ms;
+	int optimum_request_size;	
+	int max_bandwidth_bpp;
+	int iso_latency_in_periods;
+	int num_trans_per_period;
+	int payload_size;
+	u32 target_pci_id;
+	u32 target_flags;
+	u32 driver_flags;
+	off_t aper_base;
+	size_t aper_size;
+	int agp_page_shift;
+	int alloc_page_shift;
+	unsigned long agp_page_mask;
+	unsigned long alloc_page_mask;
+	int max_system_pages;
+	int current_memory;
+	int context_id;
+	int num_masters;
+	agp_master *masters;		/* Pointer to array of master data
+					 * if no masters == NULL.
+					 */
+} agp_driver_info;
+
 typedef struct _agp_client {
 	struct _agp_client *next;
 	struct _agp_client *prev;
@@ -209,7 +368,7 @@ typedef struct _agp_file_private {
 	struct _agp_file_private *next;
 	struct _agp_file_private *prev;
 	pid_t my_pid;
-	u32 access_flags;
+	long access_flags;	/* long req'd for set_bit --RR */
 } agp_file_private;
 
 struct agp_front_data {

@@ -15,14 +15,6 @@
 #include "xf86_OSlib.h"
 #include "xf86OSpriv.h"
 
-#if defined(linux)
-#include <asm/ioctl.h>
-#include <linux/agpgart.h>
-#elif defined(__FreeBSD__) || defined(__NetBSD__)
-#include <sys/ioctl.h>
-#include <sys/agpio.h>
-#endif
-
 #ifndef AGP_DEVICE
 #define AGP_DEVICE		"/dev/agpgart"
 #endif
@@ -32,6 +24,18 @@
 #endif
 #define AGPGART_MAJOR_VERSION	0
 #define AGPGART_MINOR_VERSION	99
+
+#if defined(linux)
+#include <asm/ioctl.h>
+#include <linux/agpgart.h>
+#elif defined(__FreeBSD__) || defined(__NetBSD__)
+#include <sys/ioctl.h>
+#include <sys/agpio.h>
+#endif
+
+#ifndef _AGP_EXTENDED_DEFINES
+#include "agp_3_0_stuff.h"
+#endif
 
 static int gartFd = -1;
 static int acquiredScreen = -1;
@@ -340,3 +344,143 @@ xf86EnableAGP(int screenNum, CARD32 mode)
 	return TRUE;
 }
 
+static agp_driver_info *agp_alloc_driver_info(int screenNum, int ctx)
+{
+	agp_query_request rq;
+	agp_driver_info *drv;
+
+	rq.ctx = ctx;
+
+	if(ioctl(gartFd, AGPIOC_QUERY_SIZE, &rq) != 0) {
+		xf86DrvMsg(screenNum, X_ERROR,
+			   "xf86GetAGPInfoExtended: Failed to query "
+			   "AgpExtInfo size\n");
+		return NULL;
+	}
+	if ((drv = xcalloc(rq.size, 1)) == NULL) {
+		xf86DrvMsg(screenNum, X_ERROR,
+			   "xf86GetAGPInfoExtended: Failed to allocate "
+			   "AgpExtInfo\n");
+		return NULL;
+	}
+	return drv;
+}
+
+static int agp_copy_driver_info(int ctx, agp_driver_info *buffer)
+{
+	agp_query_request rq;
+   
+	rq.ctx = ctx;
+	rq.buffer = (void *)buffer;
+	if(ioctl(gartFd, AGPIOC_QUERY_CTX, &rq) != 0) {
+		return errno;
+	}
+	return 0;
+}
+
+static void agp_fill_master(AgpMasterInfoPtr info, agp_master *master)
+{
+	info->agp_major_version = master->agp_major_version;
+	info->agp_minor_version = master->agp_minor_version;
+	info->master_pci_id = master->master_pci_id;
+	info->num_requests_enqueue = master->num_requests_enqueue;
+	info->calibration_cycle_ms = master->calibration_cycle_ms;
+	info->max_bandwidth_bpp = master->max_bandwidth_bpp;
+	info->num_trans_per_period = master->num_trans_per_period;
+	info->max_requests = master->max_requests;
+	info->payload_size = master->payload_size;
+	info->flags = master->flags;
+}
+
+static void agp_fill_driver(AgpExtInfoPtr info, agp_driver_info *driver)
+{
+	info->driver_flags = driver->driver_flags;
+	info->agp_major_version = driver->agp_major_version;
+	info->agp_minor_version = driver->agp_minor_version;
+	info->num_requests_enqueue = driver->num_requests_enqueue;
+	info->calibration_cycle_ms = driver->calibration_cycle_ms;
+	info->optimum_request_size = driver->optimum_request_size;
+	info->max_bandwidth_bpp = driver->max_bandwidth_bpp;
+	info->iso_latency_in_periods = driver->iso_latency_in_periods;
+	info->num_trans_per_period = driver->num_trans_per_period;
+	info->payload_size = driver->payload_size;
+	info->target_pci_id = driver->target_pci_id;
+	info->target_flags = driver->target_flags;
+	info->aper_base = driver->aper_base;
+	info->aper_size = driver->aper_size;
+	info->agp_page_shift = driver->agp_page_shift;
+	info->agp_page_mask = driver->agp_page_mask;
+	info->alloc_page_shift = driver->alloc_page_shift;
+	info->alloc_page_mask = driver->alloc_page_mask;
+	info->max_system_pages = driver->max_system_pages;
+	info->current_memory = driver->current_memory;
+	info->num_masters = driver->num_masters;
+	info->context_id = driver->context_id;
+}
+
+static AgpExtInfoPtr parse_extended_info(int screenNum, agp_driver_info *kinfo)
+{
+	AgpExtInfoPtr info = xcalloc(sizeof(AgpExtInfo), 1);
+	AgpMasterInfoPtr master = NULL;
+	agp_master *m_info;
+	int i, length;
+	if(!info) {
+		xf86DrvMsg(screenNum, X_ERROR,
+			   "xf86GetAGPInfoExtended: Failed to allocate "
+			   "AgpExtInfo\n");
+		xfree(kinfo);
+		return NULL;
+	}
+	if(kinfo->num_masters) {
+		master = xcalloc(sizeof(AgpExtInfo), kinfo->num_masters);
+		if(!master) {
+			xf86DrvMsg(screenNum, X_ERROR,
+				   "xf86GetAGPInfoExtended: Failed to "
+				   "allocate AgpExtInfo\n");
+			xfree(kinfo);
+			xfree(info);
+			return NULL;
+		}
+	}
+
+	agp_fill_driver(info, kinfo);
+
+	length = strlen(kinfo->driver_name);
+	info->driver_name = xcalloc(length + 1, 1);
+	if(!info->driver_name) {
+		xf86DrvMsg(screenNum, X_ERROR,
+			   "xf86GetAGPInfoExtended: Failed to "
+			   "allocate AgpExtInfo\n");
+		xfree(master);
+		xfree(kinfo);
+		xfree(info);
+		return NULL;
+	}
+	strcpy(info->driver_name, kinfo->driver_name);
+	m_info = kinfo->masters;
+	for(i = 0; i < kinfo->num_masters; i++) {
+		agp_fill_master(master, m_info);
+		master++;
+		m_info++;
+	}
+	xfree(kinfo);
+	return info;
+}
+
+AgpExtInfoPtr xf86GetAGPInfoExtended(int screenNum)
+{
+	agp_driver_info *drv;
+	AgpExtInfoPtr info;
+	int ret;
+	
+	drv = agp_alloc_driver_info(screenNum, 0);
+	if(!drv) return NULL;
+	ret = agp_copy_driver_info(0, drv);
+	if(ret != 0) {
+		xf86DrvMsg(screenNum, X_ERROR,
+			   "xf86GetAGPInfoExtended: Failed to copy over "
+			   "AgpExtInfo from kernel.\n");
+	}
+	info = parse_extended_info(screenNum, drv);
+	return info;
+}

@@ -96,7 +96,8 @@ typedef enum {
     DRM_REGISTERS       = 1,      /* no caching, no core dump               */
     DRM_SHM             = 2,      /* shared, cached                         */
     DRM_AGP             = 3,	  /* AGP/GART                               */
-    DRM_SCATTER_GATHER  = 4	  /* PCI scatter/gather                     */
+    DRM_SCATTER_GATHER  = 4,	  /* PCI scatter/gather                     */
+    DRM_AGP_MEM         = 5,	  /* AGP/GART Block                         */
 } drmMapType;
 
 typedef enum {
@@ -253,7 +254,102 @@ typedef union _drmVBlank {
 	drmVBlankReply reply;
 } drmVBlank, *drmVBlankPtr;
 
+typedef struct _drmAgpBufferInfo {
+	unsigned long size;	/* In bytes -- will round to page boundary */
+	unsigned long handle;	/* Used for BIND/UNBIND ioctls */
+	unsigned long type;     /* Type of memory to allocate  */
+        unsigned long physical; /* Physical used by i810       */
+	unsigned long offset;	/* In bytes -- will round to page boundary */
+} drmAgpBufferInfo, *drmAgpBufferInfoPtr;
 
+/* Masters and targets flags */
+#define DRM_AGP_SUPPORTS_ISOCHRONOUS		(1<<0)
+#define DRM_AGP_SUPPORTS_SBA			(1<<1)
+#define DRM_AGP_SUPPORTS_AGP_3_0_ENABLED	(1<<2)
+#define DRM_AGP_SUPPORTS_OVER4G_ADDR		(1<<3)
+#define DRM_AGP_SUPPORTS_FAST_WRITE 		(1<<4)
+#define DRM_AGP_SUPPORTS_SPEED_1X		(1<<5)
+#define DRM_AGP_SUPPORTS_SPEED_2X		(1<<6)
+#define DRM_AGP_SUPPORTS_SPEED_4X		(1<<7)
+#define DRM_AGP_SUPPORTS_SPEED_8X		(1<<8)
+#define DRM_AGP_SUPPORTS_ISO_PAYLOAD_32_B      	(1<<9)
+#define DRM_AGP_SUPPORTS_ISO_PAYLOAD_64_B	(1<<10)
+#define DRM_AGP_SUPPORTS_ISO_PAYLOAD_128_B	(1<<11)
+#define DRM_AGP_SUPPORTS_ISO_PAYLOAD_256_B	(1<<12)
+
+/* valid for targets only */
+#define DRM_AGP_SUPPORTS_CACHED_MEMORY		(1<<13)
+#define DRM_AGP_SUPPORTS_APER_MMAP		(1<<14)
+
+/* reserved bits for future use */
+#define DRM_AGP_SUPPORTS_RESERVED_0		(1<<15)
+#define DRM_AGP_SUPPORTS_RESERVED_1		(1<<16)
+#define DRM_AGP_SUPPORTS_RESERVED_2		(1<<17)
+#define DRM_AGP_SUPPORTS_RESERVED_3 		(1<<18)
+#define DRM_AGP_SUPPORTS_RESERVED_4 		(1<<19)
+#define DRM_AGP_SUPPORTS_RESERVED_5 		(1<<20)
+#define DRM_AGP_SUPPORTS_RESERVED_6 		(1<<21)
+#define DRM_AGP_SUPPORTS_RESERVED_7 		(1<<22)
+#define DRM_AGP_SUPPORTS_RESERVED_8 		(1<<23)
+#define DRM_AGP_SUPPORTS_RESERVED_9 		(1<<24)
+#define DRM_AGP_SUPPORTS_RESERVED_10		(1<<25)
+#define DRM_AGP_SUPPORTS_RESERVED_11		(1<<26)
+#define DRM_AGP_SUPPORTS_RESERVED_12		(1<<27)
+#define DRM_AGP_SUPPORTS_RESERVED_13		(1<<28)
+#define DRM_AGP_SUPPORTS_RESERVED_14		(1<<29)
+#define DRM_AGP_SUPPORTS_RESERVED_15		(1<<30)
+#define DRM_AGP_SUPPORTS_RESERVED_16		(1<<31)
+
+/* Driver flags, all the rest of the values are reserved */
+#define DRM_AGP_USE_AGP_3_0_MODES		(1<<0)
+#define DRM_AGP_CAN_MAP_APERTURE		(1<<1)
+#define DRM_AGP_MAPS_USE_CACHE_ATTRS		(1<<2)
+#define DRM_AGP_CAN_DO_CACHED			(1<<3)
+#define DRM_AGP_DRIVER_ACTIVE			(1<<4)
+
+typedef struct _drmAgpMaster {
+	int agp_major_version;
+	int agp_minor_version;
+	int vendor_pci_id;
+	int device_pci_id;
+	int num_requests_enqueue;
+	int calibration_cycle_ms;
+	int max_bandwidth_bpp;
+	int num_trans_per_period;
+	int max_requests;
+	int payload_size;
+	unsigned long flags;
+} drmAgpMaster, *drmAgpMasterPtr;
+
+typedef struct drmAgpDriverInfo {
+	char *driver_name;		/* Driver name or empty string */
+	int agp_major_version;
+	int agp_minor_version;
+	int num_requests_enqueue;
+	int calibration_cycle_ms;
+	int optimum_request_size;	
+	int max_bandwidth_bpp;
+	int iso_latency_in_periods;
+	int num_trans_per_period;
+	int payload_size;
+	int target_vendor_pci_id;
+	int target_device_pci_id;
+	unsigned long target_flags;
+	unsigned long driver_flags;
+	unsigned long aper_base;
+	unsigned long aper_size;
+	int agp_page_shift;
+	int alloc_page_shift;
+	unsigned long agp_page_mask;
+	unsigned long alloc_page_mask;
+	int max_system_pages;
+	int current_memory;
+	int context_id;
+	int num_masters;
+	drmAgpMasterPtr masters;	/* Pointer to array of master data
+					 * if no masters == NULL.
+					 */
+} drmAgpDriverInfo, *drmAgpDriverInfoPtr;
 
 #define __drm_dummy_lock(lock) (*(__volatile__ unsigned int *)lock)
 
