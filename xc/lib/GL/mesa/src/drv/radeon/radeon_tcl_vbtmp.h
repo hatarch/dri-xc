@@ -48,8 +48,6 @@ static void TAG(emit)( GLcontext *ctx,
    GLubyte (*col)[4], (*spec)[4];
    GLuint tc0_stride, tc1_stride, col_stride, spec_stride, fog_stride;
    GLuint tc2_stride, norm_stride;
-   GLuint tc0_size, tc1_size;
-   GLuint tc2_size;
    GLuint (*coord)[4];
    GLuint coord_stride;
    GLubyte dummy[4];
@@ -57,18 +55,41 @@ static void TAG(emit)( GLcontext *ctx,
 
    union emit_union *v = (union emit_union *)dest;
 
-   coord = (GLuint (*)[4])VB->ObjPtr->data;
-   coord_stride = VB->ObjPtr->stride;
 
    if (RADEON_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s\n", __FUNCTION__); 
+
+   /* The vertex code expects Obj to be clean to element 3.  To fix
+    * this, add more vertex code (for obj-2, obj-3) or preferably move
+    * to maos.  
+    */
+   if (VB->ObjPtr->size < 3) {
+      if (VB->ObjPtr->flags & VEC_NOT_WRITEABLE) {
+	 VB->import_data( ctx, VERT_OBJ, VEC_NOT_WRITEABLE );
+      }
+      _mesa_vector4f_clean_elem( VB->ObjPtr, VB->Count, 2 );
+   }
+
+   if (DO_W && VB->ObjPtr->size < 4) {
+      if (VB->ObjPtr->flags & VEC_NOT_WRITEABLE) {
+	 VB->import_data( ctx, VERT_OBJ, VEC_NOT_WRITEABLE );
+      }
+      _mesa_vector4f_clean_elem( VB->ObjPtr, VB->Count, 3 );
+   }
+
+   coord = (GLuint (*)[4])VB->ObjPtr->data;
+   coord_stride = VB->ObjPtr->stride;
 
    if (DO_TEX2) {
       const GLuint t2 = GET_TEXSOURCE(2);
       tc2 = (GLuint (*)[4])VB->TexCoordPtr[t2]->data;
       tc2_stride = VB->TexCoordPtr[t2]->stride;
-      if (DO_PTEX)
-	 tc2_size = VB->TexCoordPtr[t2]->size;
+      if (DO_PTEX && VB->TexCoordPtr[t2]->size < 4) {
+	 if (VB->TexCoordPtr[t2]->flags & VEC_NOT_WRITEABLE) {
+	    VB->import_data( ctx, VERT_TEX2, VEC_NOT_WRITEABLE );
+	 }
+	 _mesa_vector4f_clean_elem( VB->TexCoordPtr[t2], VB->Count, 3 );
+      }
    }
 
    if (DO_TEX1) {
@@ -76,12 +97,15 @@ static void TAG(emit)( GLcontext *ctx,
 	 const GLuint t1 = GET_TEXSOURCE(1);
 	 tc1 = (GLuint (*)[4])VB->TexCoordPtr[t1]->data;
 	 tc1_stride = VB->TexCoordPtr[t1]->stride;
-	 if (DO_PTEX)
-	    tc1_size = VB->TexCoordPtr[t1]->size;
+	 if (DO_PTEX && VB->TexCoordPtr[t1]->size < 4) {
+	    if (VB->TexCoordPtr[t1]->flags & VEC_NOT_WRITEABLE) {
+	       VB->import_data( ctx, VERT_TEX1, VEC_NOT_WRITEABLE );
+	    }
+	    _mesa_vector4f_clean_elem( VB->TexCoordPtr[t1], VB->Count, 3 );
+	 }
       } else {
 	 tc1 = (GLuint (*)[4])&ctx->Current.Texcoord[1]; /* could be anything, really */
 	 tc1_stride = 0;
-	 tc1_size = 4;
       }
    }
 
@@ -90,12 +114,15 @@ static void TAG(emit)( GLcontext *ctx,
 	 const GLuint t0 = GET_TEXSOURCE(0);
 	 tc0_stride = VB->TexCoordPtr[t0]->stride;
 	 tc0 = (GLuint (*)[4])VB->TexCoordPtr[t0]->data;
-	 if (DO_PTEX) 
-	    tc0_size = VB->TexCoordPtr[t0]->size;
+	 if (DO_PTEX && VB->TexCoordPtr[t0]->size < 4) {
+	    if (VB->TexCoordPtr[t0]->flags & VEC_NOT_WRITEABLE) {
+	       VB->import_data( ctx, VERT_TEX0, VEC_NOT_WRITEABLE );
+	    }
+	    _mesa_vector4f_clean_elem( VB->TexCoordPtr[t0], VB->Count, 3 );
+	 }
       } else {
 	 tc0 = (GLuint (*)[4])&ctx->Current.Texcoord[0]; /* could be anything, really */
 	 tc0_stride = 0;
-	 tc0_size = 4;
       }
 	 
    }
@@ -218,10 +245,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    v[1].ui = tc0[0][1];
 	    if (TCL_DEBUG) fprintf(stderr, "t0: %.2f %.2f ", v[0].f, v[1].f);
 	    if (DO_PTEX) {
-	       if (tc0_size == 4) 
-		  v[2].ui = tc0[0][3];
-	       else
-		  v[2].ui = 1.0;
+	       v[2].ui = tc0[0][3];
 	       if (TCL_DEBUG) fprintf(stderr, "%.2f ", v[2].f);
 	       v += 3;
 	    } 
@@ -234,10 +258,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    v[1].ui = tc1[0][1];
 	    if (TCL_DEBUG) fprintf(stderr, "t1: %.2f %.2f ", v[0].f, v[1].f);
 	    if (DO_PTEX) {
-	       if (tc1_size == 4) 
-		  v[2].ui = tc1[0][3];
-	       else
-		  v[2].ui = 1.0;
+	       v[2].ui = tc1[0][3];
 	       if (TCL_DEBUG) fprintf(stderr, "%.2f ", v[2].f);
 	       v += 3;
 	    } 
@@ -249,10 +270,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    v[0].ui = tc2[0][0];
 	    v[1].ui = tc2[0][1];
 	    if (DO_PTEX) {
-	       if (tc2_size == 4) 
-		  v[2].ui = tc2[0][3];
-	       else
-		  v[2].ui = 1.0;
+	       v[2].ui = tc2[0][3];
 	       v += 3;
 	    } 
 	    else
@@ -298,10 +316,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    v[0].ui = tc0[i][0];
 	    v[1].ui = tc0[i][1];
 	    if (DO_PTEX) {
-	       if (tc0_size == 4) 
-		  v[2].ui = tc0[i][3];
-	       else
-		  v[2].ui = 1.0;
+	       v[2].ui = tc0[i][3];
 	       v += 3;
 	    } 
 	    else
@@ -311,10 +326,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    v[0].ui = tc1[i][0];
 	    v[1].ui = tc1[i][1];
 	    if (DO_PTEX) {
-	       if (tc1_size == 4) 
-		  v[2].ui = tc1[i][3];
-	       else
-		  v[2].ui = 1.0;
+	       v[2].ui = tc1[i][3];
 	       v += 3;
 	    } 
 	    else
@@ -324,10 +336,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    v[0].ui = tc2[i][0];
 	    v[1].ui = tc2[i][1];
 	    if (DO_PTEX) {
-	       if (tc2_size == 4) 
-		  v[2].ui = tc2[i][3];
-	       else
-		  v[2].ui = 1.0;
+	       v[2].ui = tc2[i][3];
 	       v += 3;
 	    } 
 	    else

@@ -51,7 +51,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
 
-#define RADEON_TCL_MAX_SETUP 12
+#define RADEON_TCL_MAX_SETUP 13
 
 union emit_union { float f; GLuint ui; GLubyte ub[4]; };
 
@@ -180,6 +180,17 @@ static struct {
 	     RADEON_CP_VC_FRMT_ST0|		\
 	     RADEON_CP_VC_FRMT_Q0)
 #define TAG(x) x##_rgba_stq
+#include "radeon_tcl_vbtmp.h"
+
+#define IDX 11
+#define IND (RADEON_CP_VC_FRMT_XY|		\
+	     RADEON_CP_VC_FRMT_Z|		\
+	     RADEON_CP_VC_FRMT_PKCOLOR|		\
+	     RADEON_CP_VC_FRMT_ST1|		\
+	     RADEON_CP_VC_FRMT_Q1|		\
+	     RADEON_CP_VC_FRMT_ST0|		\
+	     RADEON_CP_VC_FRMT_Q0)
+#define TAG(x) x##_rgba_stq_stq
 #include "radeon_tcl_vbtmp.h"
 
 #define IDX 11
@@ -399,17 +410,7 @@ static void check_vector_sizes( GLcontext *ctx )
    vtx &= ~(RADEON_TCL_VTX_Q0|RADEON_TCL_VTX_Q1);
 
 
-   /* The vertex code expects Obj to be clean to element 3.  To fix
-    * this, add more vertex code (for obj-2, obj-3) or preferably move
-    * to maos.  
-    */
-   if (VB->ObjPtr->size < 3) {
-      if (VB->ObjPtr->flags & VEC_NOT_WRITEABLE) {
-	 VB->import_data( ctx, VERT_OBJ, VEC_NOT_WRITEABLE );
-      }
-      _mesa_vector4f_clean_elem( VB->ObjPtr, VB->Count, 2 );
-   }
-   else if (VB->ObjPtr->size == 4) {
+   if (VB->ObjPtr->size == 4) {
       req |= RADEON_CP_VC_FRMT_W0;
    }
 
@@ -580,6 +581,7 @@ static void radeon_init_tcl_render( GLcontext *ctx,
    init_st_st_n();
    init_rgpa_spec_st_st_n();
    init_rgba_stq();
+   init_rgba_stq_stq();
    init_w_rgpa_spec_stq_stq_n();
    
    stage->check = radeon_check_tcl_render;
