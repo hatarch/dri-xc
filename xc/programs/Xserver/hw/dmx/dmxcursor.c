@@ -43,7 +43,40 @@
 #include "globals.h"
 #include "cursorstr.h"
 
-#define DMX_CURSOR_DEBUG 1
+#define DMX_CURSOR_DEBUG 0
+
+/*
+ * This code is based very closely on the XFree86 equivalent
+ * (xfree86/common/xf86Cursor.c).  --DD
+ * This code was then extensively re-written, as explained here.  --RF
+ *
+ * The code in xf86Cursor.c used edge lists to implement the
+ * CursorOffScreen function.  The edge list computation was complex
+ * (especially in the face of arbitrarily overlapping screens) compared
+ * with the speed savings in the CursorOffScreen function.  The new
+ * implementation has erred on the side of correctness, readability, and
+ * maintainability over efficiency.  For the common (non-edge) case, the
+ * dmxCursorOffScreen function does avoid a loop over all the screens.
+ * When the cursor has left the screen, all the screens are searched,
+ * and the first screen (in dmxScreens order) containing the cursor will
+ * be returned.  If run-time profiling shows that this routing is a
+ * performance bottle-neck, then an edge list may have to be
+ * reimplemented.  An edge list algorithm is O(edges) whereas the new
+ * algorithm is O(dmxNumScreens).  Since edges is usually 1-3 and
+ * dmxNumScreens may be 30-60 for large backend walls, this trade off
+ * may be compelling.
+ *
+ * The xf86InitOrigins routine uses bit masks during the computation and
+ * is therefore limited to the length of a word (e.g., 32 or 64 bits)
+ * screens.  Because Xdmx is expected to be used with a large number of
+ * backend displays, this limitation was removed.  The new
+ * implementation has erred on the side of readability over efficiency,
+ * using the dmxSL* routines to manage a screen list instead of a
+ * bitmap, and a function call to decrease the length of the main
+ * routine.  Both algorithms are of the same order, and both are called
+ * only at server generation time, so trading clarity and long-term
+ * maintainability for efficiency does not seem justified in this case.
+ */
 
 static int dmxCursorDoMultiCursors = 1;
 
@@ -51,12 +84,6 @@ void dmxCursorNoMulti(void)
 {
     dmxCursorDoMultiCursors = 0;
 }
-
-/*
- * This code is based very closely on the XFree86 equivalent
- * (xfree86/common/xf86Cursor.c).  --DD
- * Not any more... --RF
- */
 
 static Bool dmxCursorOffScreen(ScreenPtr *ppScreen, int *x, int *y)
 {
@@ -80,6 +107,17 @@ static Bool dmxCursorOffScreen(ScreenPtr *ppScreen, int *x, int *y)
     globalX = dmxScreen->originX + localX;
     globalY = dmxScreen->originY + localY;
 
+                                /* Is cursor on the current screen?
+                                 * This efficiently exists this routine
+                                 * for the most common case. */
+    if (ppScreen && *ppScreen) {
+        dmxScreen = &dmxScreens[(*ppScreen)->myNum];
+        if (globalX >= dmxScreen->originX
+            && globalX < dmxScreen->originX + dmxScreen->width
+            && globalY >= dmxScreen->originY
+            && globalY < dmxScreen->originY + dmxScreen->height) return FALSE;
+    }
+
                                 /* Find first screen cursor is on */
     for (i = 0; i < dmxNumScreens; i++) {
         dmxScreen = &dmxScreens[i];
@@ -90,7 +128,7 @@ static Bool dmxCursorOffScreen(ScreenPtr *ppScreen, int *x, int *y)
             if (dmxScreen->index == (*ppScreen)->myNum) return FALSE;
             *ppScreen = screenInfo.screens[dmxScreen->index];
             *x        = globalX - dmxScreen->originX;
-            *y        = globalY = dmxScreen->originY;
+            *y        = globalY - dmxScreen->originY;
             return TRUE;
         }
     }
@@ -245,20 +283,12 @@ static void dmxComputeScreenOrigins(void)
 void dmxInitOrigins(void)
 {
     int        i;
-    int        max;
-    const char *spaces = "                                           ";
 
     if (dmxNumScreens > MAXSCREENS)
         dmxLog(dmxFatal, "dmxNumScreens = %d > MAXSCREENS = %d\n",
                dmxNumScreens, MAXSCREENS);
 
     dmxComputeScreenOrigins();
-    
-    for (i = 0, max = 0; i < dmxNumScreens; i++) {
-        int len = strlen(dmxScreens[i].name);
-        if (len > max) max = len;
-    }
-    if (max >= strlen(spaces)) max = strlen(spaces) - 1;
     
                                 /* Copy information to local structure */
     for (i = 0; i < dmxNumScreens; i++) {
@@ -552,7 +582,7 @@ static Bool dmxRealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
         _dmxRealizeCursor(screenInfo.screens[pt->index], pCursor);
         if (pt == start) break;
     }
-    return True;
+    return TRUE;
 }
 
 static Bool dmxUnrealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
@@ -568,7 +598,7 @@ static Bool dmxUnrealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
         _dmxUnrealizeCursor(screenInfo.screens[pt->index], pCursor);
         if (pt == start) break;
     }
-    return True;
+    return TRUE;
 }
 
 static void dmxMoveCursor(ScreenPtr pScreen, int x, int y)
