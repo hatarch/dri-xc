@@ -21,6 +21,9 @@
  * BRIAN PAUL BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * Authors:
+ *    Gareth Hughes <gareth@valinux.com>
  */
 
 
@@ -31,12 +34,53 @@
 #include "texformat.h"
 
 extern GLboolean
-_mesa_convert_texsubimage( GLint mesaFormat,
-			   GLint xoffset, GLint yoffset,
-			   GLint width, GLint height, GLint stride,
-			   GLenum format, GLenum type,
-			   const struct gl_pixelstore_attrib *packing,
-			   const GLvoid *srcImage, GLvoid *dstImage );
+_mesa_convert_texsubimage1d( GLint mesaFormat,
+			     GLint xoffset,
+			     GLint width,
+			     GLenum format, GLenum type,
+			     const struct gl_pixelstore_attrib *packing,
+			     const GLvoid *srcImage, GLvoid *dstImage );
+
+extern GLboolean
+_mesa_convert_texsubimage2d( GLint mesaFormat,
+			     GLint xoffset, GLint yoffset,
+			     GLint width, GLint height,
+			     GLint imageWidth,
+			     GLenum format, GLenum type,
+			     const struct gl_pixelstore_attrib *packing,
+			     const GLvoid *srcImage, GLvoid *dstImage );
+
+extern GLboolean
+_mesa_convert_texsubimage3d( GLint mesaFormat,
+			     GLint xoffset, GLint yoffset, GLint zoffset,
+			     GLint width, GLint height, GLint depth,
+			     GLint imageWidth, GLint imageHeight,
+			     GLenum format, GLenum type,
+			     const struct gl_pixelstore_attrib *packing,
+			     const GLvoid *srcImage, GLvoid *dstImage );
+
+
+/* Deprecated in 3.5:
+ */
+extern GLboolean
+_mesa_unconvert_teximage1d( GLint mesaFormat,
+			    GLint width, GLenum format, GLenum type,
+			    const struct gl_pixelstore_attrib *packing,
+			    const GLvoid *srcImage, GLvoid *dstImage );
+
+extern GLboolean
+_mesa_unconvert_teximage2d( GLint mesaFormat,
+			    GLint width, GLint height,
+			    GLenum format, GLenum type,
+			    const struct gl_pixelstore_attrib *packing,
+			    const GLvoid *srcImage, GLvoid *dstImage );
+
+extern GLboolean
+_mesa_unconvert_teximage3d( GLint mesaFormat,
+			    GLint width, GLint height, GLint depth,
+			    GLenum format, GLenum type,
+			    const struct gl_pixelstore_attrib *packing,
+			    const GLvoid *srcImage, GLvoid *dstImage );
 
 #if 0
 extern void
@@ -45,9 +89,15 @@ _mesa_unconvert_teximage( const struct gl_texture_format *texFormat,
 			  const GLvoid *srcImage, GLint srcRowStride,
 			  GLint dstWidth, GLint dstHeight,
 			  GLenum dstFormat, GLubyte *dstImage );
-
-extern void
-_mesa_set_teximage_component_sizes( struct gl_texture_image *texImage );
 #endif
+
+/* Nearest filtering only (for broken hardware that can't support
+ * all aspect ratios).
+ */
+extern void
+_mesa_rescale_teximage2d( const struct gl_texture_format *texFormat,
+			  GLint srcWidth, GLint srcHeight,
+			  GLint dstWidth, GLint dstHeight,
+			  const GLvoid *srcImage, GLvoid *dstImage );
 
 #endif

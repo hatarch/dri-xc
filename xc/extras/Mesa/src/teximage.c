@@ -218,6 +218,7 @@ is_compressed_format(GLcontext *ctx, GLenum internalFormat)
 
 
 
+#if 0
 /*
  * Examine the texImage->Format field and set the Red, Green, Blue, etc
  * texel component sizes to default values.
@@ -325,6 +326,7 @@ set_teximage_component_sizes( struct gl_texture_image *texImage )
          gl_problem(NULL, "unexpected format in set_teximage_component_sizes");
    }
 }
+#endif
 
 
 static void
@@ -772,6 +774,7 @@ clear_proxy_teximage(struct gl_texture_image *img)
    ASSERT(img);
    img->Format = 0;
    img->IntFormat = 0;
+#if 0
    img->RedBits = 0;
    img->GreenBits = 0;
    img->BlueBits = 0;
@@ -779,6 +782,7 @@ clear_proxy_teximage(struct gl_texture_image *img)
    img->IntensityBits = 0;
    img->LuminanceBits = 0;
    img->IndexBits = 0;
+#endif
    img->Border = 0;
    img->Width = 0;
    img->Height = 0;
@@ -792,6 +796,7 @@ clear_proxy_teximage(struct gl_texture_image *img)
    img->Data = NULL;
    img->IsCompressed = 0;
    img->CompressedSize = 0;
+   img->TexFormat = &_mesa_null_texformat;
 }
 
 

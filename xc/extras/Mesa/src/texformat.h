@@ -57,21 +57,20 @@ _mesa_init_texture_format( GLcontext *ctx,
 			   struct gl_texture_image *texImage,
 			   GLenum internalFormat );
 
-extern void
-_mesa_update_teximage_component_sizes( struct gl_texture_image *texImage );
 
+extern const struct gl_texture_format _mesa_texformat_rgba8888;
+extern const struct gl_texture_format _mesa_texformat_argb8888;
+extern const struct gl_texture_format _mesa_texformat_rgb888;
+extern const struct gl_texture_format _mesa_texformat_rgb565;
+extern const struct gl_texture_format _mesa_texformat_argb4444;
+extern const struct gl_texture_format _mesa_texformat_argb1555;
+extern const struct gl_texture_format _mesa_texformat_al88;
+extern const struct gl_texture_format _mesa_texformat_rgb332;
+extern const struct gl_texture_format _mesa_texformat_a8;
+extern const struct gl_texture_format _mesa_texformat_l8;
+extern const struct gl_texture_format _mesa_texformat_i8;
+extern const struct gl_texture_format _mesa_texformat_ci8;
 
-extern const struct gl_texture_format gl_texformat_rgba8888;
-extern const struct gl_texture_format gl_texformat_argb8888;
-extern const struct gl_texture_format gl_texformat_rgb888;
-extern const struct gl_texture_format gl_texformat_rgb565;
-extern const struct gl_texture_format gl_texformat_argb4444;
-extern const struct gl_texture_format gl_texformat_argb1555;
-extern const struct gl_texture_format gl_texformat_al88;
-extern const struct gl_texture_format gl_texformat_rgb332;
-extern const struct gl_texture_format gl_texformat_a8;
-extern const struct gl_texture_format gl_texformat_l8;
-extern const struct gl_texture_format gl_texformat_i8;
-extern const struct gl_texture_format gl_texformat_ci8;
+extern const struct gl_texture_format _mesa_null_texformat;
 
 #endif

@@ -46,7 +46,7 @@
  * Texture internal formats:
  */
 
-const struct gl_texture_format gl_texformat_rgba8888 = {
+const struct gl_texture_format _mesa_texformat_rgba8888 = {
    MESA_FORMAT_RGBA8888,	/* IntFormat */
    8,				/* RedBits */
    8,				/* GreenBits */
@@ -58,7 +58,7 @@ const struct gl_texture_format gl_texformat_rgba8888 = {
    4,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_argb8888 = {
+const struct gl_texture_format _mesa_texformat_argb8888 = {
    MESA_FORMAT_ARGB8888,	/* IntFormat */
    8,				/* RedBits */
    8,				/* GreenBits */
@@ -70,7 +70,7 @@ const struct gl_texture_format gl_texformat_argb8888 = {
    4,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_rgb888 = {
+const struct gl_texture_format _mesa_texformat_rgb888 = {
    MESA_FORMAT_RGB888,		/* IntFormat */
    8,				/* RedBits */
    8,				/* GreenBits */
@@ -82,7 +82,7 @@ const struct gl_texture_format gl_texformat_rgb888 = {
    3,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_rgb565 = {
+const struct gl_texture_format _mesa_texformat_rgb565 = {
    MESA_FORMAT_RGB565,		/* IntFormat */
    5,				/* RedBits */
    6,				/* GreenBits */
@@ -94,7 +94,7 @@ const struct gl_texture_format gl_texformat_rgb565 = {
    2,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_argb4444 = {
+const struct gl_texture_format _mesa_texformat_argb4444 = {
    MESA_FORMAT_ARGB4444,	/* IntFormat */
    4,				/* RedBits */
    4,				/* GreenBits */
@@ -106,7 +106,7 @@ const struct gl_texture_format gl_texformat_argb4444 = {
    2,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_argb1555 = {
+const struct gl_texture_format _mesa_texformat_argb1555 = {
    MESA_FORMAT_ARGB1555,	/* IntFormat */
    5,				/* RedBits */
    5,				/* GreenBits */
@@ -118,7 +118,7 @@ const struct gl_texture_format gl_texformat_argb1555 = {
    2,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_al88 = {
+const struct gl_texture_format _mesa_texformat_al88 = {
    MESA_FORMAT_AL88,		/* IntFormat */
    0,				/* RedBits */
    0,				/* GreenBits */
@@ -130,7 +130,7 @@ const struct gl_texture_format gl_texformat_al88 = {
    2,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_rgb332 = {
+const struct gl_texture_format _mesa_texformat_rgb332 = {
    MESA_FORMAT_RGB332,		/* IntFormat */
    3,				/* RedBits */
    3,				/* GreenBits */
@@ -142,7 +142,7 @@ const struct gl_texture_format gl_texformat_rgb332 = {
    1,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_a8 = {
+const struct gl_texture_format _mesa_texformat_a8 = {
    MESA_FORMAT_A8,		/* IntFormat */
    0,				/* RedBits */
    0,				/* GreenBits */
@@ -154,7 +154,7 @@ const struct gl_texture_format gl_texformat_a8 = {
    1,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_l8 = {
+const struct gl_texture_format _mesa_texformat_l8 = {
    MESA_FORMAT_L8,		/* IntFormat */
    0,				/* RedBits */
    0,				/* GreenBits */
@@ -166,7 +166,7 @@ const struct gl_texture_format gl_texformat_l8 = {
    1,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_i8 = {
+const struct gl_texture_format _mesa_texformat_i8 = {
    MESA_FORMAT_I8,		/* IntFormat */
    0,				/* RedBits */
    0,				/* GreenBits */
@@ -178,7 +178,7 @@ const struct gl_texture_format gl_texformat_i8 = {
    1,				/* TexelBytes */
 };
 
-const struct gl_texture_format gl_texformat_ci8 = {
+const struct gl_texture_format _mesa_texformat_ci8 = {
    MESA_FORMAT_CI8,		/* IntFormat */
    0,				/* RedBits */
    0,				/* GreenBits */
@@ -188,6 +188,18 @@ const struct gl_texture_format gl_texformat_ci8 = {
    0,				/* IntensityBits */
    8,				/* IndexBits */
    1,				/* TexelBytes */
+};
+
+const struct gl_texture_format _mesa_null_texformat = {
+   -1,				/* IntFormat */
+   0,				/* RedBits */
+   0,				/* GreenBits */
+   0,				/* BlueBits */
+   0,				/* AlphaBits */
+   0,				/* LuminanceBits */
+   0,				/* IntensityBits */
+   0,				/* IndexBits */
+   0,				/* TexelBytes */
 };
 
 
@@ -209,7 +221,8 @@ void _mesa_init_texture_format( GLcontext *ctx,
     * know, it will return -1;
     */
    if ( ctx->Driver.BaseCompressedTexFormat ) {
-      GLint format = (*ctx->Driver.BaseCompressedTexFormat)( ctx, format );
+      GLint format = 0;			/* Silence compiler warning */
+      format = (*ctx->Driver.BaseCompressedTexFormat)( ctx, format );
       if ( format >= 0 ) {
 	 internalFormat = format;
       }
@@ -220,20 +233,21 @@ void _mesa_init_texture_format( GLcontext *ctx,
        * got to be better than sticking them way down the end of this
        * huge list.
        */
+   case 4:				/* Quake3 uses this... */
    case GL_RGBA:
       texImage->Format = GL_RGBA;
-      texImage->TexFormat = &gl_texformat_rgba8888;
+      texImage->TexFormat = &_mesa_texformat_rgba8888;
       break;
 
+   case 3:				/* ... and this. */
    case GL_RGB:
       texImage->Format = GL_RGB;
-      texImage->TexFormat = &gl_texformat_rgb888;
+      texImage->TexFormat = &_mesa_texformat_rgb888;
       break;
 
       /* GH: Okay, keep checking as normal.  Still test for GL_RGB,
        * GL_RGBA formats first.
        */
-   case 4:
    case GL_RGBA2:
    case GL_RGBA4:
    case GL_RGB5_A1:
@@ -242,10 +256,9 @@ void _mesa_init_texture_format( GLcontext *ctx,
    case GL_RGBA12:
    case GL_RGBA16:
       texImage->Format = GL_RGBA;
-      texImage->TexFormat = &gl_texformat_rgba8888;
+      texImage->TexFormat = &_mesa_texformat_rgba8888;
       break;
 
-   case 3:
    case GL_R3_G3_B2:
    case GL_RGB4:
    case GL_RGB5:
@@ -254,7 +267,7 @@ void _mesa_init_texture_format( GLcontext *ctx,
    case GL_RGB12:
    case GL_RGB16:
       texImage->Format = GL_RGB;
-      texImage->TexFormat = &gl_texformat_rgb888;
+      texImage->TexFormat = &_mesa_texformat_rgb888;
       break;
 
    case GL_ALPHA:
@@ -263,7 +276,7 @@ void _mesa_init_texture_format( GLcontext *ctx,
    case GL_ALPHA12:
    case GL_ALPHA16:
       texImage->Format = GL_ALPHA;
-      texImage->TexFormat = &gl_texformat_a8;
+      texImage->TexFormat = &_mesa_texformat_a8;
       break;
 
    case 1:
@@ -273,7 +286,7 @@ void _mesa_init_texture_format( GLcontext *ctx,
    case GL_LUMINANCE12:
    case GL_LUMINANCE16:
       texImage->Format = GL_LUMINANCE;
-      texImage->TexFormat = &gl_texformat_l8;
+      texImage->TexFormat = &_mesa_texformat_l8;
       break;
 
    case 2:
@@ -285,7 +298,7 @@ void _mesa_init_texture_format( GLcontext *ctx,
    case GL_LUMINANCE12_ALPHA12:
    case GL_LUMINANCE16_ALPHA16:
       texImage->Format = GL_LUMINANCE_ALPHA;
-      texImage->TexFormat = &gl_texformat_al88;
+      texImage->TexFormat = &_mesa_texformat_al88;
       break;
 
    case GL_INTENSITY:
@@ -294,7 +307,7 @@ void _mesa_init_texture_format( GLcontext *ctx,
    case GL_INTENSITY12:
    case GL_INTENSITY16:
       texImage->Format = GL_INTENSITY;
-      texImage->TexFormat = &gl_texformat_i8;
+      texImage->TexFormat = &_mesa_texformat_i8;
       break;
 
    case GL_COLOR_INDEX:
@@ -305,32 +318,11 @@ void _mesa_init_texture_format( GLcontext *ctx,
    case GL_COLOR_INDEX12_EXT:
    case GL_COLOR_INDEX16_EXT:
       texImage->Format = GL_COLOR_INDEX;
-      texImage->TexFormat = &gl_texformat_ci8;
+      texImage->TexFormat = &_mesa_texformat_ci8;
       break;
 
    default:
       gl_problem( ctx, "unexpected format in _mesa_init_texture_format" );
       return;
    }
-
-   _mesa_update_teximage_component_sizes( texImage );
-}
-
-
-/*
- * Update the texel component sizes when the texture format changes.
- */
-void _mesa_update_teximage_component_sizes( struct gl_texture_image *texImage )
-{
-   const struct gl_texture_format *texFormat = texImage->TexFormat;
-
-   ASSERT( texFormat );
-
-   texImage->RedBits = texFormat->RedBits;
-   texImage->GreenBits = texFormat->GreenBits;
-   texImage->BlueBits = texFormat->BlueBits;
-   texImage->AlphaBits = texFormat->AlphaBits;
-   texImage->LuminanceBits = texFormat->LuminanceBits;
-   texImage->IntensityBits = texFormat->IntensityBits;
-   texImage->IndexBits = texFormat->IndexBits;
 }
