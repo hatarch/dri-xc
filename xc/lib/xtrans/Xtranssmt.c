@@ -173,12 +173,18 @@ TRANS(SmtInit) (XtransConnInfo ciptr, char *buf, int size,
     if (!TRANS(IsLocal)) return -1;
     
     ciptr->smt_buf            = (struct _XtransSmtBuf *)buf;
+				/* Zero buffer because XAA can read off the
+                                   end, and what it reads should be 0. */
+    memset(ciptr->smt_buf, 0, size);
     ciptr->smt_buf->wp        = 0;
     ciptr->smt_buf->sendEvent = 0;
     ciptr->smt_server         = server;
+				/* Pad by 4 bytes because the XAA bitmap
+                                   routines can read off the end of the
+                                   buffer.  */
     ciptr->smt_size           = size - (unsigned long)&((struct
 							 _XtransSmtBuf
-							 *)0)->data;
+							 *)0)->data - 4;
     ciptr->smt_last           = ciptr->smt_size - 1;
     ciptr->smt_eventBase      = eventBase;
     ciptr->smt_errorBase      = errorBase;
@@ -580,9 +586,12 @@ TRANS(SmtInit) (XtransConnInfo ciptr, int size, int shmid,
     ciptr->smt_server           = XF86SmtServerArea;
     ciptr->smt_server->sleeping = 0;
     ciptr->smt_pending          = 0;
+				/* Pad by 4 bytes because the XAA bitmap
+                                   routines can read off the end of the
+                                   buffer.  */
     ciptr->smt_size             = size - (unsigned long)&((struct
 							   _XtransSmtBuf
-							   *)0)->data;
+							   *)0)->data - 4;
     ciptr->smt_last             = ciptr->smt_size - 1;
     ciptr->smt_client           = client;
     ciptr->smt_counter          = 0;
