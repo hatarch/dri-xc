@@ -572,10 +572,8 @@ void radeonUpdateWindow( GLcontext *ctx )
    GLfloat xoffset = (GLfloat)dPriv->x;
    GLfloat yoffset = (GLfloat)dPriv->y + dPriv->h;
    const GLfloat one = 1.0;
-#if 0
    CARD32 m = rmesa->setup.re_misc;
    CARD32 sx, sy;
-#endif
 
    rmesa->setup.se_vport_xscale  = *(GLuint *)&one;
    rmesa->setup.se_vport_xoffset = *(GLuint *)&xoffset;
@@ -584,14 +582,14 @@ void radeonUpdateWindow( GLcontext *ctx )
    rmesa->setup.se_vport_zscale  = *(GLuint *)&rmesa->depth_scale;
    rmesa->setup.se_vport_zoffset = 0x00000000;
 
-#if 0
-   /* FIXME: This appears to be broken...
-    */
+   /* Update polygon stipple offsets */
    m &= ~(RADEON_STIPPLE_X_OFFSET_MASK |
 	  RADEON_STIPPLE_Y_OFFSET_MASK);
 
-   sx = rmesa->driDrawable->x & RADEON_STIPPLE_COORD_MASK;
-   sy = rmesa->driDrawable->y & RADEON_STIPPLE_COORD_MASK;
+   /* add magic offsets, then invert */
+   sx = 31 - ((rmesa->driDrawable->x - 1) & RADEON_STIPPLE_COORD_MASK);
+   sy = 31 - ((rmesa->driDrawable->y + rmesa->driDrawable->h - 1)
+              & RADEON_STIPPLE_COORD_MASK);
 
    m |= ((sx << RADEON_STIPPLE_X_OFFSET_SHIFT) |
 	 (sy << RADEON_STIPPLE_Y_OFFSET_SHIFT));
@@ -600,7 +598,7 @@ void radeonUpdateWindow( GLcontext *ctx )
       rmesa->setup.re_misc = m;
       rmesa->dirty |= RADEON_UPLOAD_MISC;
    }
-#endif
+
    rmesa->dirty |= RADEON_UPLOAD_VIEWPORT;
 }
 
@@ -713,7 +711,12 @@ static void radeonDDSetReadBuffer( GLcontext *ctx,
 static void radeonDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint *stipple = (GLuint *)mask;
+   GLuint i, stipple[32];
+
+   /* must flip pattern upside down */
+   for (i = 0; i < 32; i++) {
+      stipple[31 - i] = ((GLuint *) mask)[i];
+   }
 
    FLUSH_BATCH( rmesa );
 
@@ -1286,7 +1289,7 @@ void radeonDDInitState( radeonContextPtr rmesa )
 
    rmesa->setup.re_misc = ((0 << RADEON_STIPPLE_X_OFFSET_SHIFT) |
 			   (0 << RADEON_STIPPLE_Y_OFFSET_SHIFT) |
-			   RADEON_STIPPLE_LITTLE_BIT_ORDER);
+			   RADEON_STIPPLE_BIG_BIT_ORDER);
 
    rmesa->env_color[0] = 0x00000000;
    rmesa->env_color[1] = 0x00000000;
