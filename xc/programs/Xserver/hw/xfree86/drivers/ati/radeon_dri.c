@@ -341,202 +341,13 @@ static void RADEONDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
     }
 }
 
-/* The Radeon has depth tiling on all the time, so we have to convert
- * the x,y coordinates into the memory bus address (mba) in the same
- * manner as the engine.  In each case, the linear block address (ba)
- * is calculated, and then wired with x and y to produce the final
- * memory address.
- */
-static CARD32 radeon_mba_z16(RADEONInfoPtr info,
-			     int x, int y)
-{
-    CARD32 pitch = info->frontPitch;
-    CARD32 ba, address = 0;			/* a[0]    = 0           */
-
-    ba = (y / 16) * (pitch / 32) + (x / 32);
-
-    address |= (x & 0x7) << 1;			/* a[1..3] = x[0..2]     */
-    address |= (y & 0x7) << 4;			/* a[4..6] = y[0..2]     */
-    address |= (x & 0x8) << 4;			/* a[7]    = x[3]        */
-    address |= (ba & 0x3) << 8;			/* a[8..9] = ba[0..1]    */
-    address |= (y & 0x8) << 7;			/* a[10]   = y[3]        */
-    address |= ((x & 0x10) ^ (y & 0x10)) << 7;	/* a[11]   = x[4] ^ y[4] */
-    address |= (ba & ~0x3u) << 10;		/* a[12..] = ba[2..]     */
-
-    return address;
-}
-
-static CARD32 radeon_mba_z32(RADEONInfoPtr info,
-			     int x, int y)
-{
-    CARD32 pitch = info->frontPitch;
-    CARD32 ba, address = 0;			/* a[0..1] = 0           */
-
-    ba = (y / 16) * (pitch / 16) + (x / 16);
-
-    address |= (x & 0x7) << 2;			/* a[2..4] = x[0..2]     */
-    address |= (y & 0x3) << 5;			/* a[5..6] = y[0..1]     */
-    address |=
-	(((x & 0x10) >> 2) ^ (y & 0x4)) << 5;	/* a[7]    = x[4] ^ y[2] */
-    address |= (ba & 0x3) << 8;			/* a[8..9] = ba[0..1]    */
-
-    address |= (y & 0x8) << 7;			/* a[10]   = y[3]        */
-    address |=
-	(((x & 0x8) << 1) ^ (y & 0x10)) << 7;	/* a[11]   = x[3] ^ y[4] */
-    address |= (ba & ~0x3u) << 10;		/* a[12..] = ba[2..]     */
-
-    return address;
-}
-
-/* 16-bit depth buffer functions */
-#define WRITE_DEPTH16(_x, _y, d)					\
-    *(CARD16 *)(pointer)(buf + radeon_mba_z16(info, (_x), (_y))) = (d)
-
-#define READ_DEPTH16(d, _x, _y)						\
-    (d) = *(CARD16 *)(pointer)(buf + radeon_mba_z16(info, (_x), (_y)))
-
-/* 24 bit depth, 8 bit stencil depthbuffer functions */
-#define WRITE_DEPTH32(_x, _y, d)					\
-do {									\
-    CARD32 tmp =							\
-	*(CARD32 *)(pointer)(buf + radeon_mba_z32(info, (_x), (_y)));	\
-    tmp &= 0xff000000;							\
-    tmp |= ((d) & 0x00ffffff);						\
-    *(CARD32 *)(pointer)(buf + radeon_mba_z32(info, (_x), (_y))) = tmp;	\
-} while (0)
-
-#define READ_DEPTH32(d, _x, _y)						\
-    d = *(CARD32 *)(pointer)(buf + radeon_mba_z32(info, (_x), (_y))) & 0x00ffffff
-
-/* Screen to screen copy of data in the depth buffer */
-static void RADEONScreenToScreenCopyDepth(ScrnInfoPtr pScrn,
-					  int xa, int ya,
-					  int xb, int yb,
-					  int w, int h)
-{
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-    int           xstart, xend, xdir;
-    int           ystart, yend, ydir;
-    int           x, y, d;
-    unsigned char *buf = info->FB + info->depthOffset;
-
-    if (xa < xb) xdir = -1, xstart = w-1, xend = 0;
-    else         xdir =  1, xstart = 0,   xend = w-1;
-
-    if (ya < yb) ydir = -1, ystart = h-1, yend = 0;
-    else         ydir =  1, ystart = 0,   yend = h-1;
-
-    switch (pScrn->bitsPerPixel) {
-    case 16:
-	for (x = xstart; x != xend; x += xdir) {
-	    for (y = ystart; y != yend; y += ydir) {
-		READ_DEPTH16(d, xa+x, ya+y);
-		WRITE_DEPTH16(xb+x, yb+y, d);
-	    }
-	}
-	break;
-    case 32:
-	for (x = xstart; x != xend; x += xdir) {
-	    for (y = ystart; y != yend; y += ydir) {
-		READ_DEPTH32(d, xa+x, ya+y);
-		WRITE_DEPTH32(xb+x, yb+y, d);
-	    }
-	}
-	break;
-    default: break;
-    }
-}
 
 /* Initialize the state of the back and depth buffers. */
 static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
 {
-    /* FIXME: This routine needs to have acceleration turned on */
-    ScreenPtr          pScreen = pWin->drawable.pScreen;
-    ScrnInfoPtr        pScrn   = xf86Screens[pScreen->myNum];
-    RADEONInfoPtr      info    = RADEONPTR(pScrn);
-    RADEONSAREAPrivPtr pSAREAPriv;
-    BoxPtr             pbox;
-    int                nbox;
-    unsigned int       color, depth, stencil;
-    unsigned int       color_mask, depth_mask, flags;
-    drmRadeonClearType clear;
-    drmRadeonClearRect depth_boxes[RADEON_NR_SAREA_CLIPRECTS];
-
-    /* FIXME: This should be based on the __GLXvisualConfig info */
-    color = 0;
-    switch (pScrn->bitsPerPixel) {
-    case 16:
-       depth = 0x0000ffff;
-       color_mask = 0x0000ffff;
-       depth_mask = 0xffffffff;
-       stencil = 0x00000000;
-       flags = RADEON_BACK | RADEON_DEPTH;
-       break;
-    case 32:
-       depth = 0x00ffffff;
-       color_mask = 0xffffffff;
-       depth_mask = 0x00ffffff;
-       stencil = 0xff000000;
-       flags = RADEON_BACK | RADEON_DEPTH /*| RADEON_STENCIL*/;
-       break;
-    default:
-       return;
-    }
-
-    /* FIXME: Copy XAAPaintWindow() and use REGION_TRANSLATE() */
-    /* FIXME: Only initialize the back and depth buffers for contexts
-       that request them */
-
-    FLUSH_RING();
-
-    pSAREAPriv = (RADEONSAREAPrivPtr)DRIGetSAREAPrivate(pScreen);
-
-    clear.flags = flags;
-    clear.clear_color = color;
-    clear.clear_depth = depth;
-    clear.color_mask = color_mask;
-    clear.depth_mask = depth_mask;
-    clear.depth_boxes = depth_boxes;
-
-    pbox = REGION_RECTS(prgn);
-    nbox = REGION_NUM_RECTS(prgn);
-
-    for (; nbox; nbox--, pbox++) {
-	int ret;
-
-	/* DRM_RADEON_CLEAR uses the clip rects to draw instead of the
-           rect passed to it; however, it uses the rect for the depth
-           clears */
-	pSAREAPriv->boxes[0].x1 = pbox->x1;
-	pSAREAPriv->boxes[0].y1 = pbox->y1;
-	pSAREAPriv->boxes[0].x2 = pbox->x2;
-	pSAREAPriv->boxes[0].y2 = pbox->y2;
-	pSAREAPriv->nbox = 1;
-
-        depth_boxes[0].f[RADEON_CLEAR_X1] = (float)pbox->x1;
-        depth_boxes[0].f[RADEON_CLEAR_Y1] = (float)pbox->y1;
-        depth_boxes[0].f[RADEON_CLEAR_X2] = (float)pbox->x2;
-        depth_boxes[0].f[RADEON_CLEAR_Y2] = (float)pbox->y2;
-        depth_boxes[0].f[RADEON_CLEAR_DEPTH] = (float)depth;
-
-	ret = drmCommandWrite(info->drmFD, DRM_RADEON_CLEAR,
-                              &clear, sizeof(drmRadeonClearType));
-	if (ret) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "[dri] DRIInitBuffers timed out, resetting engine...\n");
-	    RADEONEngineReset(pScrn);
-	    RADEONEngineRestore(pScrn);
-	    RADEONCP_RESET(pScrn, info);
-	    RADEONCP_START(pScrn, info);
-	    return;
-	}
-    }
-
-    /* Mark the X server as the last context owner */
-    pSAREAPriv->ctxOwner = DRIGetContext(pScreen);
-
-    RADEONSelectBuffer(pScrn, RADEON_FRONT);
-    info->accel->NeedToSync = TRUE;
+   /* NOOP.  There's no need for the 2d driver to be clearing buffers
+    * for the 3d client.  It knows how to do that on its own. 
+    */
 }
 
 /* Copy the back and depth buffers when the X server moves a window.
@@ -669,13 +480,6 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 						     xa, ya,
 						     destx, desty,
 						     w, h);
-	RADEONSelectBuffer(pScrn, RADEON_DEPTH);
-
-	if (info->depthMoves)
-	    RADEONScreenToScreenCopyDepth(pScrn,
-					  xa, ya,
-					  destx, desty,
-					  w, h);
     }
 
     RADEONSelectBuffer(pScrn, RADEON_FRONT);
@@ -722,6 +526,11 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     case 1: default: mode |= RADEON_AGP_1X_MODE;
     }
 
+    if (info->agpFastWrite)
+    {
+        mode |= RADEON_AGP_FW_MODE;
+    }
+    
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[agp] Mode 0x%08lx [AGP 0x%04x/0x%04x; Card 0x%04x/0x%04x]\n",
 	       mode, vendor, device,
@@ -993,7 +802,11 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
 
     memset(&drmInfo, 0, sizeof(drmRadeonInit));
 
-    drmInfo.func                = DRM_RADEON_INIT_CP;
+    if (info->IsR200)
+       drmInfo.func             = DRM_RADEON_INIT_R200_CP;
+    else
+       drmInfo.func             = DRM_RADEON_INIT_CP;
+
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
     drmInfo.is_pci              = info->IsPCI;
     drmInfo.cp_mode             = info->CPMode;
@@ -1086,162 +899,6 @@ static void RADEONDRICPInit(ScrnInfoPtr pScrn)
     RADEONSelectBuffer(pScrn, RADEON_FRONT);
 }
 
-/* Initialize the DRI specific hardware state stored in the SAREA.
-   Currently, this involves setting up the 3D hardware state. */
-static void RADEONDRISAREAInit(ScreenPtr pScreen,
-			       RADEONSAREAPrivPtr pSAREAPriv)
-{
-    ScrnInfoPtr           pScrn = xf86Screens[pScreen->myNum];
-    RADEONInfoPtr         info  = RADEONPTR(pScrn);
-    radeon_context_regs_t *ctx;
-    radeon_texture_regs_t *tex;
-    CARD32                color_fmt, depth_fmt;
-    int                   i;
-
-    switch (info->CurrentLayout.pixel_code) {
-    case 16:
-	color_fmt = RADEON_COLOR_FORMAT_RGB565;
-	depth_fmt = RADEON_DEPTH_FORMAT_16BIT_INT_Z;
-	break;
-    case 32:
-	color_fmt = RADEON_COLOR_FORMAT_ARGB8888;
-	depth_fmt = RADEON_DEPTH_FORMAT_24BIT_INT_Z;
-	break;
-    default:
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[dri] RADEONDRISAREAInit failed: Unsupported depth (%d bpp).  Disabling DRI.\n",
-		   info->CurrentLayout.pixel_code);
-	return;
-    }
-
-    /* Initialize the context state */
-    ctx = &pSAREAPriv->ContextState;
-
-    ctx->pp_misc = (RADEON_ALPHA_TEST_PASS |
-		    RADEON_CHROMA_FUNC_FAIL |
-		    RADEON_CHROMA_KEY_NEAREST |
-		    RADEON_SHADOW_FUNC_EQUAL |
-		    RADEON_SHADOW_PASS_1 |
-		    RADEON_RIGHT_HAND_CUBE_OGL);
-
-    ctx->pp_fog_color = ((0x00000000 & RADEON_FOG_COLOR_MASK) |
-			 RADEON_FOG_VERTEX |
-			 RADEON_FOG_USE_DEPTH);
-
-    ctx->re_solid_color = 0x00000000;
-
-    ctx->rb3d_blendcntl = (RADEON_SRC_BLEND_GL_ONE |
-			   RADEON_DST_BLEND_GL_ZERO );
-
-    ctx->rb3d_depthoffset = info->depthOffset;
-
-    ctx->rb3d_depthpitch = ((info->depthPitch & RADEON_DEPTHPITCH_MASK) |
-			    RADEON_DEPTH_ENDIAN_NO_SWAP);
-
-    ctx->rb3d_zstencilcntl = (depth_fmt |
-			      RADEON_Z_TEST_LESS |
-			      RADEON_STENCIL_TEST_ALWAYS |
-			      RADEON_STENCIL_FAIL_KEEP |
-			      RADEON_STENCIL_ZPASS_KEEP |
-			      RADEON_STENCIL_ZFAIL_KEEP |
-			      RADEON_Z_WRITE_ENABLE);
-
-    ctx->pp_cntl = (RADEON_SCISSOR_ENABLE |
-		    RADEON_ANTI_ALIAS_NONE);
-
-    ctx->rb3d_cntl = (RADEON_PLANE_MASK_ENABLE |
-		      color_fmt | (1<<15));
-
-    ctx->rb3d_coloroffset = (info->backOffset & RADEON_COLOROFFSET_MASK);
-
-    ctx->re_width_height = ((0x7ff << RADEON_RE_WIDTH_SHIFT) |
-			    (0x7ff << RADEON_RE_HEIGHT_SHIFT));
-
-    ctx->rb3d_colorpitch = ((info->backPitch & RADEON_COLORPITCH_MASK) |
-			    RADEON_COLOR_ENDIAN_NO_SWAP);
-
-    ctx->se_cntl = (RADEON_FFACE_CULL_CW |
-		    RADEON_BFACE_SOLID |
-		    RADEON_FFACE_SOLID |
-		    RADEON_FLAT_SHADE_VTX_LAST |
-		    RADEON_DIFFUSE_SHADE_GOURAUD |
-		    RADEON_ALPHA_SHADE_GOURAUD |
-		    RADEON_SPECULAR_SHADE_GOURAUD |
-		    RADEON_FOG_SHADE_GOURAUD |
-		    RADEON_VPORT_XY_XFORM_ENABLE |
-		    RADEON_VTX_PIX_CENTER_OGL |
-		    RADEON_ROUND_MODE_TRUNC |
-		    RADEON_ROUND_PREC_8TH_PIX);
-
-    ctx->se_coord_fmt = (RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
-			 RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
-			 RADEON_TEX1_W_ROUTING_USE_Q1);
-
-    ctx->re_line_pattern = ((0x0000 & RADEON_LINE_PATTERN_MASK) |
-			    (0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |
-			    (0 << RADEON_LINE_PATTERN_START_SHIFT) |
-			    RADEON_LINE_PATTERN_LITTLE_BIT_ORDER);
-
-    ctx->re_line_state = ((0 << RADEON_LINE_CURRENT_PTR_SHIFT) |
-			  (0 << RADEON_LINE_CURRENT_COUNT_SHIFT));
-
-    ctx->se_line_width = 0x0000000;
-
-    ctx->pp_lum_matrix = 0x00000000;
-
-    ctx->pp_rot_matrix_0 = 0x00000000;
-    ctx->pp_rot_matrix_1 = 0x00000000;
-
-    ctx->rb3d_stencilrefmask =
-	(CARD32)((0x000 << RADEON_STENCIL_REF_SHIFT) |
-		 (0x0ff << RADEON_STENCIL_MASK_SHIFT) |
-		 (0x0ff << RADEON_STENCIL_WRITEMASK_SHIFT));
-
-    ctx->rb3d_ropcntl   = 0x00000000;
-    ctx->rb3d_planemask = 0xffffffff;
-
-    ctx->se_vport_xscale  = 0x00000000;
-    ctx->se_vport_xoffset = 0x00000000;
-    ctx->se_vport_yscale  = 0x00000000;
-    ctx->se_vport_yoffset = 0x00000000;
-    ctx->se_vport_zscale  = 0x00000000;
-    ctx->se_vport_zoffset = 0x00000000;
-
-#if X_BYTE_ORDER == X_LITTLE_ENDIAN
-    ctx->se_cntl_status = RADEON_VC_NO_SWAP;
-#else
-    ctx->se_cntl_status = RADEON_VC_32BIT_SWAP;
-#endif
-
-    if (info->IsM6)
-	ctx->se_cntl_status |= RADEON_TCL_BYPASS;
-
-    ctx->re_top_left = ((0 << RADEON_RE_LEFT_SHIFT) |
-			(0 << RADEON_RE_TOP_SHIFT) );
-
-    ctx->re_misc = ((0 << RADEON_STIPPLE_X_OFFSET_SHIFT) |
-		    (0 << RADEON_STIPPLE_Y_OFFSET_SHIFT) |
-		    RADEON_STIPPLE_LITTLE_BIT_ORDER);
-
-    /* Initialize the texture state */
-    for (i = 0; i < RADEON_MAX_TEXTURE_UNITS; i++) {
-	tex = &pSAREAPriv->TexState[i];
-
-	tex->pp_txfilter     = 0x00000000;
-	tex->pp_txformat     = 0x00000000;
-	tex->pp_txoffset     = 0x00000000;
-	tex->pp_txcblend     = 0x00000000;
-	tex->pp_txablend     = 0x00000000;
-	tex->pp_tfactor      = 0x00000000;
-	tex->pp_border_color = 0x00000000;
-    }
-
-    /* Mark the context as dirty */
-    pSAREAPriv->dirty    = RADEON_UPLOAD_ALL;
-
-    /* Mark the X server as the last context owner */
-    pSAREAPriv->ctxOwner = DRIGetContext(pScreen);
-}
 
 /* Initialize the screen-specific data structures for the DRI and the
    Radeon.  This is the main entry point to the device-specific
@@ -1300,7 +957,12 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 
     info->pDRIInfo                       = pDRIInfo;
     pDRIInfo->drmDriverName              = RADEON_DRIVER_NAME;
-    pDRIInfo->clientDriverName           = RADEON_DRIVER_NAME;
+
+    if (info->IsR200) 
+       pDRIInfo->clientDriverName        = R200_DRIVER_NAME;
+    else 
+       pDRIInfo->clientDriverName        = RADEON_DRIVER_NAME;
+
     pDRIInfo->busIdString                = xalloc(64);
     sprintf(pDRIInfo->busIdString,
 	    "PCI:%d:%d:%d",
@@ -1399,26 +1061,37 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     /* Check the radeon DRM version */
     version = drmGetVersion(info->drmFD);
     if (version) {
-	if (version->version_major != 1 ||
+        int req_minor, req_patch;
+
+	if (info->IsR200) {
+	   req_minor = 5;
+	   req_patch = 0;	
+	}
+	else {
 #if X_BYTE_ORDER == X_LITTLE_ENDIAN
-	    version->version_minor < 1) {
+	   req_minor = 1;
+	   req_patch = 0;
 #else
-	    version->version_minor < 2 ||
-	    (version->version_minor == 2 && version->version_patchlevel == 0)) {
+	   req_minor = 2;
+	   req_patch = 1;	     
 #endif
+	}
+
+	if (version->version_major != 1 ||
+	    version->version_minor < req_minor ||
+	    (version->version_minor == req_minor && 
+	     version->version_patchlevel < req_patch)) {
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                 "[dri] RADEONDRIScreenInit failed because of a version mismatch.\n"
 		"[dri] radeon.o kernel module version is %d.%d.%d "
-#if X_BYTE_ORDER == X_LITTLE_ENDIAN
-		"but version 1.1.x is needed.\n"
-#else
-		"but version 1.2.x (x > 0) is needed.\n"
-#endif
+		"but version 1.%d.%d or newer is needed.\n"
 		"[dri] Disabling DRI.\n",
                 version->version_major,
                 version->version_minor,
-                version->version_patchlevel);
+                version->version_patchlevel,
+ 	        req_minor,
+		req_patch);
             drmFreeVersion(version);
             RADEONDRICloseScreen(pScreen);
             return FALSE;
@@ -1524,8 +1197,6 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
     /* Initialize the SAREA private data structure */
     pSAREAPriv = (RADEONSAREAPrivPtr)DRIGetSAREAPrivate(pScreen);
     memset(pSAREAPriv, 0, sizeof(*pSAREAPriv));
-
-    RADEONDRISAREAInit(pScreen, pSAREAPriv);
 
     pRADEONDRI                    = (RADEONDRIPtr)info->pDRIInfo->devPrivate;
 
@@ -1801,22 +1472,16 @@ RADEONDRITransitionTo2d(ScreenPtr pScreen)
    RADEONInfoPtr info = RADEONPTR(pScrn);
    RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
 
-   /* Go back to the front buffer if things were left in a flipped state.
-    */
-   if (pSAREAPriv->pfCurrentPage != 0) {
-      /* Won't work as we're not holding the lock at this point:
-       */
-/*       drmRadeonFlipBuffers( info->drmFD ); */
-   }
-
    /* Shut down shadowing if we've made it back to the front page: 
     */
    if (pSAREAPriv->pfCurrentPage == 0) {
       pSAREAPriv->pfAllowPageFlip = 0;
    }
-/*    else  */
-/*       xf86DrvMsg(pScreen->myNum, X_WARNING, */
-/* 		 "[dri] RADEONDRITransitionTo2d failed to unflip buffers.\n"); */
+   else {
+      xf86DrvMsg(pScreen->myNum, X_WARNING,
+		 "[dri] RADEONDRITransitionTo2d: "
+		 "kernel failed to unflip buffers.\n"); 
+   }
 
    info->have3DWindows = 0;
 }

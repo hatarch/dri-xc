@@ -209,9 +209,9 @@ static void EMIT_PRIM( GLcontext *ctx,
 /* Try & join small primitives
  */
 #if 0
-#define PREFER_DISCREET_ELT_PRIM( NR, PRIM ) 0
+#define PREFER_DISCRETE_ELT_PRIM( NR, PRIM ) 0
 #else
-#define PREFER_DISCREET_ELT_PRIM( NR, PRIM )			\
+#define PREFER_DISCRETE_ELT_PRIM( NR, PRIM )			\
   ((NR) < 20 ||							\
    ((NR) < 40 &&						\
     rmesa->tcl.hw_primitive == (PRIM|				\
