@@ -39,15 +39,18 @@
 #include "swrast/swrast.h"
 
 #define _MGA_NEW_RASTERSETUP (_NEW_TEXTURE |			\
-			       _DD_NEW_SEPERATE_SPECULAR |	\
-			       _DD_NEW_TRI_UNFILLED |		\
-			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
-			       _NEW_FOG)
+			      _DD_NEW_SEPERATE_SPECULAR |	\
+			      _DD_NEW_TRI_UNFILLED |		\
+			      _DD_NEW_TRI_LIGHT_TWOSIDE |	\
+			      _NEW_FOG)
 
 
-extern void mgaValidateBuildProjVerts(GLcontext *ctx,
-				      GLuint start, GLuint count,
-				      GLuint newinputs );
+extern void mgaChooseVertexState( GLcontext *ctx );
+extern void mgaCheckTexSizes( GLcontext *ctx );
+extern void mgaBuildVertices( GLcontext *ctx, 
+			      GLuint start, 
+			      GLuint count,
+			      GLuint newinputs );
 
 extern void mgaPrintSetupFlags(char *msg, GLuint flags );
 

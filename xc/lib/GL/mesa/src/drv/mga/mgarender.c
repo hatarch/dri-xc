@@ -138,19 +138,14 @@ static GLboolean mga_run_render( GLcontext *ctx,
    struct vertex_buffer *VB = &tnl->vb; 
    GLuint i, length, flags = 0;
 
-   ctx->Driver.RenderStart( ctx );
-
    /* Don't handle clipping or indexed vertices.
     */
    if (VB->ClipOrMask || mmesa->renderindex != 0 || VB->Elts) {
-      ctx->Driver.RenderFinish( ctx );
       return GL_TRUE;
    }
    
-   if (ctx->Driver.BuildProjectedVertices == mgaValidateBuildProjVerts) 
-      mgaValidateBuildProjVerts( ctx, 0, 0, 0 );
-
-   mmesa->setupnewinputs = VERT_CLIP;      
+   ctx->Driver.RenderStart( ctx );
+   mmesa->setupnewinputs = ~0;      
 
    for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
    {

@@ -486,7 +486,10 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
    t->Setup[MGA_TEXREG_CTL2] &= ~TMC_dualtex_enable; 
    if (ctx->Texture._ReallyEnabled == (TEXTURE0_2D|TEXTURE1_2D)) {
       t->Setup[MGA_TEXREG_CTL2] |= TMC_dualtex_enable; 
+      fprintf(stderr, "unit %d dualtex\n", unit);
    }
+   else
+      fprintf(stderr, "unit %d singletex\n", unit);
 
    t->Setup[MGA_TEXREG_CTL2] &= ~TMC_specen_enable;
    if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)

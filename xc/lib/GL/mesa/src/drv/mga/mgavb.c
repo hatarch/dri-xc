@@ -87,11 +87,12 @@ static struct {
 
 			       
 #define VERTEX mgaVertex
-#define GET_VIEWPORT_MAT() MGA_CONTEXT(ctx)->hw_viewport
-#define GET_TEXSOURCE(n)  n
-#define GET_VERTEX_FORMAT() MGA_CONTEXT(ctx)->vertex_format
-#define GET_VERTEX_STORE() MGA_CONTEXT(ctx)->verts
-#define GET_VERTEX_STRIDE_SHIFT() MGA_CONTEXT(ctx)->vertex_stride_shift
+#define LOCALVARS mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+#define GET_VIEWPORT_MAT() mmesa->hw_viewport
+#define GET_TEXSOURCE(n)  mmesa->tmu_source[n]
+#define GET_VERTEX_FORMAT() mmesa->vertex_format
+#define GET_VERTEX_STORE() mmesa->verts
+#define GET_VERTEX_STRIDE_SHIFT() mmesa->vertex_stride_shift
 
 #define HAVE_HW_VIEWPORT    0
 #define HAVE_HW_DIVIDE      0
@@ -105,7 +106,6 @@ static struct {
 #define HAVE_PTEX_VERTICES  0
 
 #define UNVIEWPORT_VARS					\
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);		\
    const GLfloat dx = - mmesa->drawX - SUBPIXEL_X;	\
    const GLfloat dy = (mmesa->driDrawable->h + 		\
 		       mmesa->drawY + SUBPIXEL_Y);	\
@@ -316,25 +316,29 @@ void mgaPrintSetupFlags(char *msg, GLuint flags )
 }
 
 
-static void transition_to_proj_tex( GLcontext *ctx,
-				    GLuint start, 
-				    GLuint count, 
-				    GLuint newinputs )
+void mgaCheckTexSizes( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   mmesa->setupindex |= MGA_PTEX_BIT;
 
-   if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-      ctx->Driver.RenderInterp = setup_tab[mmesa->setupindex].interp;
-      ctx->Driver.RenderCopyPV = setup_tab[mmesa->setupindex].copy_pv;
+   fprintf(stderr, "%s\n", __FUNCTION__);
+
+   if (!setup_tab[mmesa->setupindex].check_tex_sizes(ctx)) {
+      mmesa->setupindex |= MGA_PTEX_BIT;
+      mmesa->setupnewinputs = ~0;
+
+      if (!mmesa->Fallback &&
+	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
+	 ctx->Driver.RenderInterp = setup_tab[mmesa->setupindex].interp;
+	 ctx->Driver.RenderCopyPV = setup_tab[mmesa->setupindex].copy_pv;
+      }
    }
 }
 
 
-static void mgaBuildProjVerts( GLcontext *ctx, 
-				GLuint start, 
-				GLuint count,
-				GLuint newinputs )
+void mgaBuildVertices( GLcontext *ctx, 
+		       GLuint start, 
+		       GLuint count,
+		       GLuint newinputs )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    GLubyte *v = ((GLubyte *)mmesa->verts + (start<<mmesa->vertex_stride_shift));
@@ -345,11 +349,6 @@ static void mgaBuildProjVerts( GLcontext *ctx,
 
    if (!newinputs)
       return;
-
-   if (start == 0 && !setup_tab[mmesa->setupindex].check_tex_sizes(ctx)) {
-      transition_to_proj_tex( ctx, start, count, newinputs|VERT_CLIP );
-      return;
-   }
 
    if (newinputs & VERT_CLIP) {
       setup_tab[mmesa->setupindex].emit( ctx, start, count, v, stride );   
@@ -383,8 +382,7 @@ static void mgaBuildProjVerts( GLcontext *ctx,
 }
 
 
-void mgaValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
-				GLuint newinputs )
+void mgaChooseVertexState( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    GLuint ind = MGA_XYZW_BIT|MGA_RGBA_BIT;
@@ -413,7 +411,6 @@ void mgaValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
    }
    
    mmesa->setupindex = ind;
-   ctx->Driver.BuildProjectedVertices = mgaBuildProjVerts;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
       ctx->Driver.RenderInterp = _swsetup_RenderInterp;
@@ -431,9 +428,6 @@ void mgaValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
       mmesa->vertex_size = setup_tab[ind].vertex_size;
       mmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
    }
-
-   if (count)
-      ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
 }
 
 
@@ -464,6 +458,12 @@ void mgaInitVB( GLcontext *ctx )
 	 firsttime = 0;
       }
    }
+
+   mmesa->new_state |= MGA_NEW_WARP;
+   mmesa->dirty |= MGA_UPLOAD_PIPE;
+   mmesa->vertex_format = setup_tab[0].vertex_format;
+   mmesa->vertex_size = setup_tab[0].vertex_size;
+   mmesa->vertex_stride_shift = setup_tab[0].vertex_stride_shift;
 }
 
 

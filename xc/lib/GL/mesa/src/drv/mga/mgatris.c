@@ -76,7 +76,6 @@ static void __inline__ mga_draw_triangle( mgaContextPtr mmesa,
    GLuint *vb = mgaAllocDmaLow( mmesa, 3 * 4 * vertex_size );
    int j;
 
-/*     fprintf(stderr, "%s %d\n", __FUNCTION__, vertex_size); */
    EMIT_VERT( j, vb, vertex_size, v0 );
    EMIT_VERT( j, vb, vertex_size, v1 );
    EMIT_VERT( j, vb, vertex_size, v2 );
@@ -93,7 +92,6 @@ static void __inline__ mga_draw_quad( mgaContextPtr mmesa,
    GLuint *vb = mgaAllocDmaLow( mmesa, 6 * 4 * vertex_size );
    int j;
 
-/*     fprintf(stderr, "%s %d %d %d %d\n", __FUNCTION__, v0, v1, v2, v3);  */
    EMIT_VERT( j, vb, vertex_size, v0 );
    EMIT_VERT( j, vb, vertex_size, v1 );
    EMIT_VERT( j, vb, vertex_size, v3 );
@@ -111,9 +109,6 @@ static __inline__ void mga_draw_point( mgaContextPtr mmesa,
    GLuint *vb = mgaAllocDmaLow( mmesa, 6 * 4 * vertex_size );
    int j;
    
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
-
 #if 0
    v0->v.x += PNT_X_OFFSET - TRI_X_OFFSET;
    v0->v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;
@@ -188,15 +183,6 @@ static __inline__ void mga_draw_line( mgaContextPtr mmesa,
       iy = ix; ix = 0;
    }
 
-/*     fprintf(stderr, "%s width %f/%f/%f min %f max %f ix %f iy %f\n",  */
-/*  	   __FUNCTION__, width,  */
-/*  	   mmesa->glCtx->Line.Width, */
-/*  	   mmesa->glCtx->Line._Width, */
-/*  	   mmesa->glCtx->Const.MinLineWidth, */
-/*  	   mmesa->glCtx->Const.MaxLineWidth, */
-/*  	   ix, iy ); */
-
-  
    *(float *)&vb[0] = v0->v.x - ix;
    *(float *)&vb[1] = v0->v.y - iy;
    for (j = 2 ; j < vertex_size ; j++) 
@@ -710,8 +696,6 @@ static void mgaChooseRenderState(GLcontext *ctx)
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
    if (flags & (ANY_FALLBACK_FLAGS|ANY_RASTER_FLAGS)) {
       if (flags & ANY_RASTER_FLAGS) {
 	 if (flags & DD_TRI_LIGHT_TWOSIDE)    index |= MGA_TWOSIDE_BIT;
@@ -771,16 +755,13 @@ static void mgaChooseRenderState(GLcontext *ctx)
 /**********************************************************************/
 
 
-
-
-static void mgaRenderStart( GLcontext *ctx )
+static void mgaPipelineStart( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    if (mmesa->new_gl_state) {
       if (mmesa->new_gl_state & _MGA_NEW_RASTERSETUP)
-	 ctx->Driver.BuildProjectedVertices = mgaValidateBuildProjVerts;
+	 mgaChooseVertexState( ctx );
       
       if (mmesa->new_gl_state & _MGA_NEW_RENDERSTATE)
 	 mgaChooseRenderState( ctx );
@@ -790,11 +771,12 @@ static void mgaRenderStart( GLcontext *ctx )
 
    if (mmesa->new_state) {
       mgaDDUpdateHwState( ctx );
-      if (mmesa->Fallback) {
-	 _swsetup_RenderStart( ctx );
-	 return;
-      }
    }
+}
+
+static void mgaRenderStart( GLcontext *ctx )
+{
+   mgaCheckTexSizes( ctx );
 
    /* If using old interp, may need to import data, etc.
     */
@@ -824,9 +806,6 @@ static GLenum reduced_prim[GL_POLYGON+1] = {
 void mgaRasterPrimitive( GLcontext *ctx, GLenum prim, GLuint hwprim )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-
-/*     fprintf(stderr, "%s %s\n", __FUNCTION__,  */
-/*  	   _mesa_lookup_enum_by_nr( prim )); */
 
    FLUSH_BATCH( mmesa );
    mmesa->raster_primitive = prim;
@@ -858,7 +837,6 @@ static void mgaRenderPrimitive( GLcontext *ctx, GLenum prim )
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLuint rprim = reduced_prim[prim];
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    mmesa->render_primitive = prim;
 
    if (rprim == GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
@@ -885,9 +863,6 @@ void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLuint oldfallback = mmesa->Fallback;
 
-/*     fprintf(stderr, "%s old %x bit %x mode %d\n", __FUNCTION__, */
-/*  	   mmesa->Fallback, bit, mode ); */
-
    if (mode) {
       mmesa->Fallback |= bit;
       if (oldfallback == 0) {
@@ -899,6 +874,7 @@ void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
 	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 ctx->Driver.PipelineStart = 0;
 	 ctx->Driver.RenderStart = _swsetup_RenderStart;
 	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
 	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
@@ -914,11 +890,13 @@ void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       mmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
+	 ctx->Driver.PipelineStart = mgaPipelineStart;
 	 ctx->Driver.RenderStart = mgaRenderStart;
 	 ctx->Driver.RenderPrimitive = mgaRenderPrimitive;
 	 ctx->Driver.RenderFinish = mgaRenderFinish;
-	 ctx->Driver.BuildProjectedVertices = mgaValidateBuildProjVerts;
-	 mmesa->new_gl_state |= _MGA_NEW_RENDERSTATE;
+	 ctx->Driver.BuildProjectedVertices = mgaBuildVertices;
+	 mmesa->new_gl_state |= (_MGA_NEW_RENDERSTATE |
+				 _MGA_NEW_RASTERSETUP);
       }
    }
 }
@@ -933,16 +911,15 @@ void mgaDDInitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
    mmesa->renderindex = ~0;
 	
+   ctx->Driver.PipelineStart            = mgaPipelineStart;
    ctx->Driver.RenderStart              = mgaRenderStart;
    ctx->Driver.RenderFinish             = mgaRenderFinish; 
    ctx->Driver.RenderPrimitive          = mgaRenderPrimitive;
    ctx->Driver.ResetLineStipple         = _swrast_ResetLineStipple;
    ctx->Driver.RenderInterp             = _swsetup_RenderInterp;
    ctx->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
-   ctx->Driver.BuildProjectedVertices   = mgaValidateBuildProjVerts;
+   ctx->Driver.BuildProjectedVertices   = mgaBuildVertices;
    ctx->Driver.MultipassFunc		= NULL;
 }
