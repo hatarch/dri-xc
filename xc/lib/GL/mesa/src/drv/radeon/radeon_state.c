@@ -2193,6 +2193,7 @@ void radeonInitState( radeonContextPtr rmesa )
 	 cmdvec( RADEON_VS_UCP_ADDR + i, 1, 4 );
    }
 
+   rmesa->last_ReallyEnabled = -1;
 
    /* Initial Harware state:
     */
