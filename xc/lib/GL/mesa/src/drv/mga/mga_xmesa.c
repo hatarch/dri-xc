@@ -161,6 +161,9 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->height = serverInfo->height;
    mgaScreen->mem = serverInfo->mem;
    mgaScreen->cpp = serverInfo->cpp;
+
+   mgaScreen->agpMode = serverInfo->agpMode;
+
    mgaScreen->frontPitch = serverInfo->frontPitch;
    mgaScreen->frontOffset = serverInfo->frontOffset;
    mgaScreen->backOffset = serverInfo->backOffset;
@@ -212,9 +215,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->logTextureGranularity[MGA_AGP_HEAP] =
       serverInfo->logAgpTextureGranularity;
 
-   fprintf( stderr, "log tex gran = %d\n",
-	    serverInfo->logTextureGranularity );
-
    mgaScreen->texVirtual[MGA_CARD_HEAP] = (char *)(mgaScreen->sPriv->pFB +
 					   serverInfo->textureOffset);
 #if 0
@@ -227,7 +227,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    /* For calculating setupdma addresses.
     */
    mgaScreen->dmaOffset = serverInfo->buffers.handle;
-   fprintf( stderr, " offset = 0x%08x\n", mgaScreen->dmaOffset );
 
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
    if (!mgaScreen->bufs) {

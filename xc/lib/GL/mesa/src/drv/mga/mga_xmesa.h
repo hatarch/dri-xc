@@ -52,6 +52,7 @@ typedef struct mga_screen_private_s {
    int mem;
 
    int cpp;			/* for front and back buffers */
+   GLint agpMode;
 
    unsigned int mAccess;
 

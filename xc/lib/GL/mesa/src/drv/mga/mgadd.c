@@ -47,7 +47,11 @@
 #include "vb.h"
 #include "dd.h"
 
-#define MGA_DATE	"20010128"
+#if defined(USE_X86_ASM) || defined(USE_3DNOW_ASM) || defined(USE_KATMAI_ASM)
+#include "X86/common_x86_asm.h"
+#endif
+
+#define MGA_DATE	"20010214"
 
 
 
@@ -59,15 +63,57 @@
 static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   switch (name) {
+   static GLubyte buffer[128];
+
+   switch ( name ) {
    case GL_VENDOR:
-      return (GLubyte *) "Gareth Hughes, VA Linux Systems Inc.";
+      return (GLubyte *) "VA Linux Systems Inc.";
+
    case GL_RENDERER:
-      if (MGA_IS_G200(mmesa)) return (GLubyte *) "Mesa DRI G200 " MGA_DATE;
-      if (MGA_IS_G400(mmesa)) return (GLubyte *) "Mesa DRI G400 " MGA_DATE;
-      return (GLubyte *) "Mesa DRI MGA " MGA_DATE;
+      sprintf( (void *)buffer, "Mesa DRI %s " MGA_DATE,
+	       MGA_IS_G400(mmesa) ? "G400" :
+	       MGA_IS_G200(mmesa) ? "G200" : "MGA" );
+
+      /* Append any AGP-specific information.
+       */
+      switch ( mmesa->mgaScreen->agpMode ) {
+      case 1:
+	 strncat( buffer, " AGP 1x", 7 );
+	 break;
+      case 2:
+	 strncat( buffer, " AGP 2x", 7 );
+	 break;
+      case 4:
+	 strncat( buffer, " AGP 4x", 7 );
+	 break;
+      }
+
+      /* Append any CPU-specific information.
+       */
+#ifdef USE_X86_ASM
+      if ( gl_x86_cpu_features ) {
+	 strncat( buffer, " x86", 4 );
+      }
+#endif
+#ifdef USE_MMX_ASM
+      if ( cpu_has_mmx ) {
+	 strncat( buffer, "/MMX", 4 );
+      }
+#endif
+#ifdef USE_3DNOW_ASM
+      if ( cpu_has_3dnow ) {
+	 strncat( buffer, "/3DNow!", 7 );
+      }
+#endif
+#ifdef USE_KATMAI_ASM
+      if ( cpu_has_xmm ) {
+	 strncat( buffer, "/SSE", 4 );
+      }
+#endif
+      return buffer;
+
    default:
-      return 0;
+      return NULL;
    }
 }
 
@@ -122,7 +168,7 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 #endif
 
 #if defined (MESA_experimetal_agp_allocator)
-      if (!getenv("MGA_DISABLE_AGP_ALLOCATOR"))  
+      if (!getenv("MGA_DISABLE_AGP_ALLOCATOR"))
 	 gl_extensions_enable( ctx, "GL_MESA_experimental_agp_allocator" );
 #endif
    }

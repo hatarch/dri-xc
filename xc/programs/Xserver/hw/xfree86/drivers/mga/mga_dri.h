@@ -64,7 +64,6 @@ typedef struct {
    unsigned int textureSize;
 
    drmRegion agp;
-   unsigned long agpMode;
 
    /* PCI mappings */
    drmRegion registers;
@@ -102,6 +101,8 @@ typedef struct {
    int height;
    int mem;
    int cpp;
+
+   int agpMode;
 
    unsigned int frontOffset;
    unsigned int frontPitch;

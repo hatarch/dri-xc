@@ -1150,6 +1150,8 @@ Bool MGADRIFinishScreenInit( ScreenPtr pScreen )
    pMGADRI->mem			= pScrn->videoRam * 1024;
    pMGADRI->cpp			= pScrn->bitsPerPixel / 8;
 
+   pMGADRI->agpMode		= pMga->agpMode;
+
    pMGADRI->frontOffset		= pMGADRIServer->frontOffset;
    pMGADRI->frontPitch		= pMGADRIServer->frontPitch;
    pMGADRI->backOffset		= pMGADRIServer->backOffset;
