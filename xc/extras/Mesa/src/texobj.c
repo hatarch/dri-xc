@@ -91,7 +91,6 @@ gl_alloc_texture_object( struct gl_shared_state *shared, GLuint name,
          _mesa_HashInsert(shared->TexObjects, name, obj);
       }
    }
-   printf("alloc %d at %p\n", name, obj);
    return obj;
 }
 
@@ -114,8 +113,6 @@ void gl_free_texture_object( struct gl_shared_state *shared,
     */
    if (shared)
       gl_remove_texobj_from_dirty_list( shared, t );
-
-   printf("free tex %d at %p\n", t->Name, t);
 
    /* unlink t from the linked list */
    if (shared) {
