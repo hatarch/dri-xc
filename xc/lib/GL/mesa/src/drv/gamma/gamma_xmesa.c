@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_xmesa.c,v 1.8 2000/12/07 20:26:05 dawes Exp $ */
 /*
  * Copyright 2001 by Alan Hourihane.
  *

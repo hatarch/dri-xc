@@ -190,7 +190,9 @@ static void mgaUpdateZMode(const GLcontext *ctx)
    if (ctx->Depth.Test) {
       switch(ctx->Depth.Func)  {
       case GL_NEVER:
-	 zmode = DC_zmode_nozcmp; break;
+         /* can't do this in h/w, we'll use a s/w fallback */
+	 zmode = DC_zmode_nozcmp;
+         break;
       case GL_ALWAYS:
 	 zmode = DC_zmode_nozcmp; break;
       case GL_LESS:
@@ -208,8 +210,15 @@ static void mgaUpdateZMode(const GLcontext *ctx)
       default:
 	 break;
       }
-   } else {
+
+      if (ctx->Depth.Mask)
+         zmode |= DC_atype_zi;
+      else
+         zmode |= DC_atype_i;
+   }
+   else {
       zmode |= DC_zmode_nozcmp;
+      zmode |= DC_atype_i;  /* don't write to zbuffer */
    }
 
    if (ctx->Depth.Mask)
@@ -287,6 +296,10 @@ static void mgaDDDepthFunc(GLcontext *ctx, GLenum func)
 {
    FLUSH_BATCH( MGA_CONTEXT(ctx) );
    MGA_CONTEXT(ctx)->new_state |= MGA_NEW_DEPTH;
+   if (func == GL_NEVER && ctx->Depth.Test)
+      MGA_CONTEXT(ctx)->Fallback |= MGA_FALLBACK_DEPTH;
+   else
+      MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_DEPTH;
 }
 
 static void mgaDDDepthMask(GLcontext *ctx, GLboolean flag)
@@ -439,7 +452,10 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
 	    a |= AC_src_zero;
 	 break;
       case GL_SRC_ALPHA_SATURATE:
-	 a |= AC_src_src_alpha_sat;
+         if (ctx->Visual->AlphaBits > 0)
+            a |= AC_src_src_alpha_sat;
+         else
+            a |= AC_src_zero;
 	 break;
       default:		/* never happens */
 	 break;
@@ -499,10 +515,10 @@ void mgaUpdateClipping(const GLcontext *ctx)
    if (mmesa->driDrawable)
    {
       int x1 = mmesa->driDrawable->x + ctx->Scissor.X;
-      int y1 = mmesa->driDrawable->y + mmesa->driDrawable->h - (ctx->Scissor.Y+
-								ctx->Scissor.Height);
-      int x2 = mmesa->driDrawable->x + ctx->Scissor.X+ctx->Scissor.Width;
-      int y2 = mmesa->driDrawable->y + mmesa->driDrawable->h - ctx->Scissor.Y;
+      int y1 = mmesa->driDrawable->y + mmesa->driDrawable->h
+               - (ctx->Scissor.Y + ctx->Scissor.Height);
+      int x2 = x1 + ctx->Scissor.Width - 1;
+      int y2 = y1 + ctx->Scissor.Height - 1;
 
       if (x1 < 0) x1 = 0;
       if (y1 < 0) y1 = 0;
@@ -636,7 +652,7 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
       mmesa->dirty |= MGA_UPLOAD_CONTEXT;
    }
 
-   return 1;
+   return 0;  /* Kind of a hack */
 }
 
 /* =============================================================
@@ -644,9 +660,12 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
  *
  * The mga supports a subset of possible 4x4 stipples natively, GL
  * wants 32x32.  Fortunately stipple is usually a repeating pattern.
+ *
+ * Note: the fully opaque pattern (0xffff) has been disabled in order
+ * to work around a conformance issue.
  */
 static int mgaStipples[16] = {
-   0xffff,
+   0xffff1,  /* See above note */
    0xa5a5,
    0x5a5a,
    0xa0a0,
@@ -674,7 +693,12 @@ static void mgaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    GLuint stipple;
 
    FLUSH_BATCH(mmesa);
-   ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
+
+   /* Turn off flags.  We'll turn them on below if this stipple pattern
+    * works in h/w.
+    */
+   ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
+   mmesa->canDoStipple = GL_FALSE;
 
    if (active) {
       mmesa->dirty |= MGA_UPLOAD_CONTEXT;
@@ -690,7 +714,6 @@ static void mgaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
       for (j = 0 ; j < 4; j++)
 	 for (i = 0 ; i < 4 ; i++)
 	    if (*m++ != p[j]) {
-	       ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
 	       return;
 	    }
 
@@ -706,13 +729,15 @@ static void mgaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
       }
 
    if (i == 16) {
-      ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
       return;
    }
+
+   mmesa->canDoStipple = GL_TRUE;
 
    if (active) {
       mmesa->setup.dwgctl &= ~(0xf<<20);
       mmesa->setup.dwgctl |= mmesa->poly_stipple;
+      ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
    }
 }
 
@@ -778,6 +803,16 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
    mmesa->sarea->dirty |= mmesa->dirty;
 
    mmesa->dirty &= (MGA_UPLOAD_CLIPRECTS|MGA_WAIT_AGE);
+
+   /* This is a bit of a hack but seems to be the best place to ensure
+    * that separate specular is disabled when not needed.
+    */
+   if (mmesa->glCtx->Texture.ReallyEnabled == 0 ||
+       !mmesa->glCtx->Light.Enabled ||
+       mmesa->glCtx->Light.Model.ColorControl == GL_SINGLE_COLOR) {
+      sarea->TexState[0].texctl2 &= ~TMC_specen_enable;
+      sarea->TexState[1].texctl2 &= ~TMC_specen_enable;
+   }
 }
 
 
@@ -808,6 +843,10 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
    case GL_DEPTH_TEST:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MGA_NEW_DEPTH;
+      if (ctx->Depth.Func == GL_NEVER && ctx->Depth.Test)
+         mmesa->Fallback |= MGA_FALLBACK_DEPTH;
+      else
+         mmesa->Fallback &= ~MGA_FALLBACK_DEPTH;
       break;
    case GL_SCISSOR_TEST:
       FLUSH_BATCH( mmesa );
@@ -829,14 +868,20 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       mmesa->new_state |= (MGA_NEW_TEXTURE|MGA_NEW_ALPHA);
       break;
    case GL_POLYGON_STIPPLE:
-      if ((ctx->Driver.TriangleCaps & DD_TRI_STIPPLE) &&
-	  ctx->PB->primitive == GL_POLYGON)
-      {
-	 FLUSH_BATCH(mmesa);
-	 mmesa->dirty |= MGA_UPLOAD_CONTEXT;
-	 mmesa->setup.dwgctl &= ~(0xf<<20);
-	 if (state)
+      FLUSH_BATCH(mmesa);
+      mmesa->dirty |= MGA_UPLOAD_CONTEXT;
+      mmesa->setup.dwgctl &= ~(0xf<<20);
+      if (state) {
+         if (mmesa->canDoStipple && ctx->PB->primitive == GL_POLYGON) {
 	    mmesa->setup.dwgctl |= mmesa->poly_stipple;
+            ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
+         }
+         else {
+            ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
+         }
+      }
+      else {
+         ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
       }
       break;
    case GL_COLOR_LOGIC_OP:
@@ -948,11 +993,6 @@ void mgaDDUpdateHwState( GLcontext *ctx )
 }
 
 
-
-
-
-
-
 void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
@@ -960,20 +1000,24 @@ void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
    FLUSH_BATCH( mmesa );
    mgaUpdateCull(ctx);
 
-   if (ctx->Polygon.StippleFlag && (ctx->Driver.TriangleCaps & DD_TRI_STIPPLE))
-   {
+   if (ctx->Polygon.StippleFlag) {
       mmesa->dirty |= MGA_UPLOAD_CONTEXT;
       mmesa->setup.dwgctl &= ~(0xf<<20);
-      if (ctx->PB->primitive == GL_POLYGON)
+      ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
+      if (ctx->PB->primitive == GL_POLYGON && mmesa->canDoStipple) {
 	 mmesa->setup.dwgctl |= mmesa->poly_stipple;
+         ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
+      }
+   }
+   else {
+      ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
    }
 }
 
 
 #define INTERESTED (~(NEW_MODELVIEW|NEW_PROJECTION|\
                       NEW_TEXTURE_MATRIX|\
-                      NEW_USER_CLIP|NEW_CLIENT_STATE|\
-                      NEW_TEXTURE_ENABLE))
+                      NEW_USER_CLIP|NEW_CLIENT_STATE))
 
 void mgaDDUpdateState( GLcontext *ctx )
 {
@@ -998,6 +1042,9 @@ void mgaDDUpdateState( GLcontext *ctx )
       ctx->Driver.LineFunc=mmesa->LineFunc;
       ctx->Driver.TriangleFunc=mmesa->TriangleFunc;
       ctx->Driver.QuadFunc=mmesa->QuadFunc;
+   }
+   else {
+      ctx->IndirectTriangles |= mmesa->IndirectTriangles;
    }
 }
 

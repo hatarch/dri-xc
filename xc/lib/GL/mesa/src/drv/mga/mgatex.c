@@ -37,6 +37,7 @@
 #include "mgaregs.h"
 #include "mgaioctl.h"
 
+#include "context.h"
 #include "enums.h"
 #include "simple_list.h"
 #include "mem.h"
@@ -144,11 +145,131 @@ static void mgaSetTexBorderColor(mgaTextureObjectPtr t, GLubyte color[4])
 }
 
 
+/*
+ * Input:
+ *   baseFormat - base texture format
+ *   intFormat - user's prefered internal format
+ *   allow32bpt - allow 32-bit texels?
+ * Output:
+ *   texelBytes - bytes per texel
+ *   mgaFormat - mga hardware texture format
+ *   redBits - actual bits of red
+ *   greenBits - actual bits of green
+ *   blueBits - ...
+ *   ...
+ */
+static void mgaChooseTexelFormat(GLenum baseFormat, GLenum intFormat,
+                                 GLboolean allow32bpt,
+                                 GLint *texelBytes, GLint *mgaFormat,
+                                 GLubyte *redBits, GLubyte *greenBits,
+                                 GLubyte *blueBits, GLubyte *alphaBits,
+                                 GLubyte *luminanceBits,
+                                 GLubyte *intensityBits,
+                                 GLubyte *indexBits)
+{
+   *redBits = 0;
+   *greenBits = 0;
+   *blueBits = 0;
+   *alphaBits = 0;
+   *intensityBits = 0;
+   *luminanceBits = 0;
+   *indexBits = 0;
 
-
-
-
-
+   switch (baseFormat) {
+   case GL_RGB:
+      if (intFormat != GL_RGB5 && (intFormat == GL_RGB8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *redBits = 8;
+         *greenBits = 8;
+         *blueBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw16;
+         *redBits = 5;
+         *greenBits = 6;
+         *blueBits = 5;
+      }
+      break;
+   case GL_LUMINANCE:
+      if (intFormat != GL_RGB5 && (intFormat == GL_RGB8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *luminanceBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw16;
+         *luminanceBits = 5;
+      }
+      break;
+   case GL_ALPHA:
+      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *alphaBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw12;
+         *alphaBits = 4;
+      }
+      break;
+   case GL_LUMINANCE_ALPHA:
+      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *luminanceBits = 8;
+         *alphaBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw12;
+         *luminanceBits = 4;
+         *alphaBits = 4;
+      }
+      break;
+   case GL_INTENSITY:
+      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *intensityBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw12;
+         *intensityBits = 4;
+      }
+      break;
+   case GL_RGBA:
+      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
+	 *texelBytes = 4;
+	 *mgaFormat = TMC_tformat_tw32;
+         *redBits = 8;
+         *greenBits = 8;
+         *blueBits = 8;
+         *alphaBits = 8;
+      }
+      else {
+	 *texelBytes = 2;
+	 *mgaFormat = TMC_tformat_tw12;
+         *redBits = 4;
+         *greenBits = 4;
+         *blueBits = 4;
+         *alphaBits = 4;
+      }
+      break;
+   case GL_COLOR_INDEX:
+      *mgaFormat = TMC_tformat_tw8;
+      *texelBytes = 1;
+      *indexBits = 8;
+      break;
+   default:
+      gl_problem(NULL, "bad format in mgaChooseTexelFormat()");
+      return;
+   }
+}
 
 
 /*
@@ -160,16 +281,18 @@ static void mgaSetTexBorderColor(mgaTextureObjectPtr t, GLubyte color[4])
 static void mgaCreateTexObj(mgaContextPtr mmesa,
 			    struct gl_texture_object *tObj)
 {
-   const struct gl_texture_image *image = tObj->Image[ 0 ];
+   const GLint baseLevel = tObj->BaseLevel;
+   const struct gl_texture_image *image = tObj->Image[baseLevel];
    mgaTextureObjectPtr t;
    int i, ofs;
    int LastLevel;
    int s, s2;
    int textureFormat;
+   GLubyte redBits, greenBits, blueBits, alphaBits;
+   GLubyte intensityBits, luminanceBits, indexBits;
 
 
    if (!image) return;
-
 
    tObj->DriverData = t = CALLOC( sizeof( *t ) );
    if (!t) {
@@ -177,43 +300,11 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
       return;
    }
 
-   switch( image->Format ) {
-   case GL_RGB:
-   case GL_LUMINANCE:
-      if ( image->IntFormat != GL_RGB5 && ( image->IntFormat == GL_RGB8 ||
-					    mmesa->default32BitTextures ) ) {
-	 t->texelBytes = 4;
-	 textureFormat = TMC_tformat_tw32;
-      } else {
-	 t->texelBytes = 2;
-	 textureFormat = TMC_tformat_tw16;
-      }
-      break;
-   case GL_ALPHA:
-   case GL_LUMINANCE_ALPHA:
-   case GL_INTENSITY:
-   case GL_RGBA:
-      if ( image->IntFormat != GL_RGBA4 && ( image->IntFormat == GL_RGBA8 ||
-					     mmesa->default32BitTextures ) ) {
-	 t->texelBytes = 4;
-	 textureFormat = TMC_tformat_tw32;
-      } else {
-	 t->texelBytes = 2;
-	 textureFormat = TMC_tformat_tw12;
-      }
-      break;
-   case GL_COLOR_INDEX:
-      textureFormat = TMC_tformat_tw8;
-      t->texelBytes = 1;
-      break;
-   default:
-      fprintf(stderr, "mgaCreateTexObj: bad image->Format %x/%s\n",
-	      image->Format,
-	      gl_lookup_enum_by_nr(image->Format));
-      FREE( t );
-      tObj->DriverData = 0;
-      return;
-   }
+   mgaChooseTexelFormat(image->Format, image->IntFormat,
+                        mmesa->default32BitTextures,
+                        &t->texelBytes, &textureFormat,
+                        &redBits, &greenBits, &blueBits, &alphaBits,
+                        &luminanceBits, &intensityBits, &indexBits);
 
    /* We are going to upload all levels that are present, even if
     * later levels wouldn't be used by the current filtering mode.  This
@@ -236,7 +327,6 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
 	       MAX2( tObj->Image[i]->Height, 8 ) *
 	       t->texelBytes) + 31) & ~31;
    }
-
    t->totalSize = ofs;
    t->lastLevel = LastLevel;
    t->tObj = tObj;
@@ -331,6 +421,7 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
    GLuint *reg = ((GLuint *)&mmesa->setup.tdualstage0 + unit);
    GLuint source = mmesa->tmu_source[unit];
    struct gl_texture_object *tObj = ctx->Texture.Unit[source].Current;
+   GLenum format;
 
    if ( tObj != ctx->Texture.Unit[source].CurrentD[2] ||
 	!tObj ||
@@ -338,95 +429,170 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
 	((ctx->Enabled>>(source*4))&TEXTURE0_ANY) != TEXTURE0_2D )
       return;
 
+   format = tObj->Image[tObj->BaseLevel]->Format;
 
    switch (ctx->Texture.Unit[source].EnvMode) {
    case GL_REPLACE:
-      *reg = (TD0_color_sel_arg1 |
-	      TD0_alpha_sel_arg1 );
+      if (format == GL_RGB || format == GL_LUMINANCE) {
+	 *reg = (TD0_color_sel_arg1 |
+                 TD0_alpha_arg2_diffuse |
+		 TD0_alpha_sel_arg2 );
+      }
+      else if (format == GL_ALPHA) {
+         *reg = (TD0_color_sel_arg2 |
+                 TD0_color_arg2_diffuse |
+                 TD0_alpha_sel_arg1 );
+      }
+      else {
+         *reg = (TD0_color_sel_arg1 |
+                 TD0_alpha_sel_arg1 );
+      }
       break;
 
    case GL_MODULATE:
-      if (unit == 0)
+      if (unit == 0) {
 	 *reg = ( TD0_color_arg2_diffuse |
 		  TD0_color_sel_mul |
 		  TD0_alpha_arg2_diffuse |
 		  TD0_alpha_sel_mul);
-      else
+      }
+      else {
 	 *reg = ( TD0_color_arg2_prevstage |
 		  TD0_color_alpha_prevstage |
 		  TD0_color_sel_mul |
 		  TD0_alpha_arg2_prevstage |
 		  TD0_alpha_sel_mul);
+      }
       break;
    case GL_DECAL:
-      if (tObj->Image[0]->Format == GL_RGB)
-	 *reg = (TD0_color_sel_arg1 |
-		 TD0_alpha_sel_arg1 );
-      else if (unit == 0)
-	 *reg = (TD0_color_arg2_diffuse |
-		 TD0_color_alpha_currtex |
-		 TD0_color_alpha2inv_enable |
-		 TD0_color_arg2mul_alpha2 |
-		 TD0_color_arg1mul_alpha1 |
-		 TD0_color_add_add |
-		 TD0_color_sel_add |
-		 TD0_alpha_arg2_diffuse |
-		 TD0_alpha_sel_arg2 );
-      else
-	 *reg = (TD0_color_arg2_prevstage |
-		 TD0_color_alpha_currtex |
-		 TD0_color_alpha2inv_enable |
-		 TD0_color_arg2mul_alpha2 |
-		 TD0_color_arg1mul_alpha1 |
-		 TD0_color_add_add |
-		 TD0_color_sel_add |
-		 TD0_alpha_arg2_prevstage |
-		 TD0_alpha_sel_arg2 );
-
+      if (format == GL_RGB) {
+         if (unit == 0) {
+            *reg = (TD0_color_sel_arg1 |
+                    TD0_alpha_arg2_diffuse |
+                    TD0_alpha_sel_arg2 );
+         }
+         else {
+            *reg = (TD0_color_sel_arg1 |
+                    TD0_alpha_arg2_prevstage |
+                    TD0_alpha_sel_arg2 );
+         }
+      }
+      else {
+         /* RGBA, other formats undefined */
+#if 0
+         if (unit == 0) {
+            /* this doesn't work */
+            *reg = (TD0_color_arg2_diffuse |
+                    TD0_color_alpha_currtex |
+                    TD0_color_alpha2inv_enable |
+                    TD0_color_arg2mul_alpha2 |
+                    TD0_color_arg1mul_alpha1 |
+                    TD0_color_blend_enable |
+                    TD0_color_arg1add_mulout |
+                    TD0_color_arg2add_mulout |
+                    TD0_color_add_add |
+                    TD0_color_sel_mul |
+                    TD0_alpha_arg2_diffuse |
+                    TD0_alpha_sel_arg2 );
+         }
+         else {
+            *reg = (TD0_color_arg2_prevstage |
+                    TD0_color_alpha_currtex |
+                    TD0_color_alpha2inv_enable |
+                    TD0_color_arg2mul_alpha2 |
+                    TD0_color_arg1mul_alpha1 |
+                    TD0_color_add_add |
+                    TD0_color_sel_add |
+                    TD0_alpha_arg2_prevstage |
+                    TD0_alpha_sel_arg2 );
+         }
+#else
+         /* s/w fallback, pretty sure we can't do in h/w */
+	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+#endif
+      }
       break;
 
    case GL_ADD:
-      if (unit == 0)
-	 *reg = ( TD0_color_arg2_diffuse |
-		  TD0_color_add_add |
-		  TD0_color_sel_add |
-		  TD0_alpha_arg2_diffuse |
-		  TD0_alpha_sel_add);
-      else
-	 *reg = ( TD0_color_arg2_prevstage |
-		  TD0_color_alpha_prevstage |
-		  TD0_color_add_add |
-		  TD0_color_sel_add |
-		  TD0_alpha_arg2_prevstage |
-		  TD0_alpha_sel_add);
+      if (unit == 0) {
+         if (format == GL_INTENSITY)
+            *reg = ( TD0_color_arg2_diffuse |
+                     TD0_color_add_add |
+                     TD0_color_sel_add |
+                     TD0_alpha_arg2_diffuse |
+                     TD0_alpha_add_enable |
+                     TD0_alpha_sel_add);
+         else if (format == GL_ALPHA)
+            *reg = ( TD0_color_arg2_diffuse |
+                     TD0_color_sel_mul |
+                     TD0_alpha_arg2_diffuse |
+                     TD0_alpha_sel_mul);
+         else
+            *reg = ( TD0_color_arg2_diffuse |
+                     TD0_color_add_add |
+                     TD0_color_sel_add |
+                     TD0_alpha_arg2_diffuse |
+                     TD0_alpha_sel_mul);
+      }
+      else {
+         if (format == GL_INTENSITY) {
+            *reg = ( TD0_color_arg2_prevstage |
+                     TD0_color_add_add |
+                     TD0_color_sel_add |
+                     TD0_alpha_arg2_prevstage |
+                     TD0_alpha_add_enable |
+                     TD0_alpha_sel_add);
+         }
+         else if (format == GL_ALPHA) {
+            *reg = ( TD0_color_arg2_prevstage |
+                     TD0_color_sel_mul |
+                     TD0_alpha_arg2_prevstage |
+                     TD0_alpha_sel_mul);
+         }
+         else {
+            *reg = ( TD0_color_arg2_prevstage |
+                     TD0_color_alpha_prevstage |
+                     TD0_color_add_add |
+                     TD0_color_sel_add |
+                     TD0_alpha_arg2_prevstage |
+                     TD0_alpha_sel_mul);
+         }
+      }
       break;
 
    case GL_BLEND:
-      if (mmesa->blend_flags)
-	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
-
-      /* Do singletexture GL_BLEND with 'all ones' env-color
-       * by using both texture units.  Multitexture gl_blend
-       * is a fallback.
-       */
-      if (unit == 0) {
-	 /* Part 1: R1 = Rf ( 1 - Rt )
-	  *         A1 = Af At
-	  */
+      if (format == GL_ALPHA) {
 	 *reg = ( TD0_color_arg2_diffuse |
-		  TD0_color_arg1_inv_enable |
 		  TD0_color_sel_mul |
 		  TD0_alpha_arg2_diffuse |
-		  TD0_alpha_sel_arg1);
-      } else {
-	 /* Part 2: R2 = R1 + Rt
-	  *         A2 = A1
-	  */
-	 *reg = ( TD0_color_arg2_prevstage |
-		  TD0_color_add_add |
-		  TD0_color_sel_add |
-		  TD0_alpha_arg2_prevstage |
-		  TD0_alpha_sel_arg2);
+		  TD0_alpha_sel_mul);
+      }
+      else {
+	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+
+         /* Do singletexture GL_BLEND with 'all ones' env-color
+          * by using both texture units.  Multitexture gl_blend
+          * is a fallback.
+          */
+         if (unit == 0) {
+            /* Part 1: R1 = Rf ( 1 - Rt )
+             *         A1 = Af At
+             */
+            *reg = ( TD0_color_arg2_diffuse |
+                     TD0_color_arg1_inv_enable |
+                     TD0_color_sel_mul |
+                     TD0_alpha_arg2_diffuse |
+                     TD0_alpha_sel_arg1);
+         } else {
+            /* Part 2: R2 = R1 + Rt
+             *         A2 = A1
+             */
+            *reg = ( TD0_color_arg2_prevstage |
+                     TD0_color_add_add |
+                     TD0_color_sel_add |
+                     TD0_alpha_arg2_prevstage |
+                     TD0_alpha_sel_arg2);
+         }
       }
       break;
    default:
@@ -455,6 +621,11 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
    }
 
    if ( !tObj || tObj != ctx->Texture.Unit[source].CurrentD[2] ) {
+      mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+      return;
+   }
+
+   if (tObj->Image[tObj->BaseLevel]->Border > 0) {
       mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
       return;
    }
@@ -597,6 +768,9 @@ static void mgaDDTexImage( GLcontext *ctx, GLenum target,
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaTextureObjectPtr t;
+   int texelBytes, mgaFormat;
+   /* hack: cast-away const */
+   struct gl_texture_image *img = (struct gl_texture_image *) image;
 
    /* just free the mga texture if it exists, it will be recreated at
       mgaUpdateTextureState time. */
@@ -607,6 +781,12 @@ static void mgaDDTexImage( GLcontext *ctx, GLenum target,
       mgaDestroyTexObj( mmesa, t );
       mmesa->new_state |= MGA_NEW_TEXTURE;
    }
+
+   mgaChooseTexelFormat(image->Format, image->IntFormat, GL_FALSE,
+                        &texelBytes, &mgaFormat,
+                        &img->RedBits, &img->GreenBits, &img->BlueBits,
+                        &img->AlphaBits, &img->LuminanceBits,
+                        &img->IntensityBits, &img->IndexBits);
 
    if (0)
       fprintf(stderr, "mgaDDTexImage tObj %p, level %d, image %p\n",

@@ -20,8 +20,10 @@
  * PERFORMANCE OF THIS SOFTWARE.
  *
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
+ *           Kevin E. Martin <martin@valinux.com>
  *
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_inithw.c,v 1.6 2000/11/27 10:59:37 alanh Exp $ */
 
 #include "gamma_context.h"
 

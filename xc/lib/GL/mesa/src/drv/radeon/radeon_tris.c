@@ -55,6 +55,13 @@ do {									\
    *(GLuint *)(to) = *(GLuint *)(from);					\
 } while (0)
 
+#define RADEON_COLOR3( to, from )		\
+do {						\
+  (to)[0] = (from)[2];				\
+  (to)[1] = (from)[1];				\
+  (to)[2] = (from)[0];				\
+} while (0)
+
 
 static void radeon_null_quad( GLcontext *ctx, GLuint v0,
 			      GLuint v1, GLuint v2, GLuint v3, GLuint pv )
@@ -162,6 +169,10 @@ void radeonDDChooseRenderState( GLcontext *ctx )
 
    if ( rmesa->Fallback ) {
       rmesa->RenderIndex = RADEON_FALLBACK_BIT;
+      /* fixes vorder.c failure: */
+      if (flags & DD_TRI_LIGHT_TWOSIDE) {
+         rmesa->IndirectTriangles = DD_TRI_LIGHT_TWOSIDE;
+      }
       return;
    }
 
@@ -199,6 +210,11 @@ void radeonDDChooseRenderState( GLcontext *ctx )
 	 rmesa->QuadFunc = 0;
 	 rmesa->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
 				      DD_QUAD_SW_RASTERIZE);
+      }
+
+      /* fixes vorder.c failure: */
+      if (flags & DD_TRI_LIGHT_TWOSIDE) {
+         rmesa->IndirectTriangles |= DD_TRI_LIGHT_TWOSIDE;
       }
    }
 

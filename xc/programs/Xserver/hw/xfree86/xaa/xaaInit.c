@@ -538,9 +538,6 @@ XAACreatePixmap(ScreenPtr pScreen, int w, int h, int depth)
 	pPix = (*pScreen->CreatePixmap) (pScreen, 0, 0, depth);
 	XAA_SCREEN_EPILOGUE (pScreen, CreatePixmap, XAACreatePixmap);
 
-	if(pPix) {
-	    pScreenPix = (*pScreen->GetScreenPixmap)(pScreen);
-
 	if (!pPix) {
 	    xfree (pLink);
             xf86FreeOffscreenArea(area);

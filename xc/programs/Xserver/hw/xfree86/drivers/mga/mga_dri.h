@@ -34,7 +34,7 @@
 #include <xf86drm.h>
 #include <xf86drmMga.h>
 
-#define MGA_DEFAULT_AGP_MODE     2
+#define MGA_DEFAULT_AGP_MODE     1
 #define MGA_MAX_AGP_MODE         4
 
 /* Buffer are aligned on 4096 byte boundaries.
@@ -61,7 +61,7 @@ typedef struct {
    unsigned int depthPitch;
 
    unsigned int textureOffset;
-   unsigned int textureSize;
+   int textureSize;
 
    drmRegion agp;
 
