@@ -115,6 +115,17 @@ typedef struct {
     CARD32     crtc_offset_cntl;
     CARD32     crtc_pitch;
 
+				/* Flat panel registers */
+    CARD32     fp_crtc_h_total_disp;
+    CARD32     fp_crtc_v_total_disp;
+    CARD32     fp_gen_cntl;
+    CARD32     fp_h_sync_strt_wid;
+    CARD32     fp_horz_stretch;
+    CARD32     fp_panel_cntl;
+    CARD32     fp_v_sync_strt_wid;
+    CARD32     fp_vert_stretch;
+    CARD32     tmds_crc;
+
 				/* Computed values for PLL */
     int        dot_clock_freq;
     int        pll_output_freq;
@@ -164,6 +175,20 @@ typedef struct {
     unsigned long     FbMapSize;  /* Size of frame buffer, in bytes          */
     int               Flags;	  /* Saved copy of mode flags                */
     
+    Bool              EnableFP;     /* Enable use of FP registers            */
+    Bool              CRTOnly;      /* Only use External CRT instead of FP   */
+    Bool              HasPanelRegs; /* Current chip can connect to a FP      */
+
+				/* Computed values for FPs */
+    int               PanelXRes;
+    int               PanelYRes;
+    int               PanelHNonVis;
+    int               PanelHOverPlus;
+    int               PanelHSyncWidth;
+    int               PanelVNonVis;
+    int               PanelVOverPlus;
+    int               PanelVSyncWidth;
+
     R128PLLRec        pll;
     R128RAMPtr        ram;
 
