@@ -125,10 +125,6 @@ static void     VgaIORestore(int i, void *arg);
 static void	MGAFreeScreen(int scrnIndex, int flags);
 static int	MGAValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose,
 			     int flags);
-#ifdef XF86DRI
-static Bool     MGASetFullScreenMode(int scrnIndex, Bool fullscreen);
-#endif
-
 #ifdef DPMSExtension
 static void	MGADisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					     int PowerManagementMode,
@@ -623,9 +619,6 @@ MGAProbe(DriverPtr drv, int flags)
 		pScrn->LeaveVT		= MGALeaveVT;
 		pScrn->FreeScreen	= MGAFreeScreen;
 		pScrn->ValidMode	= MGAValidMode;
-#ifdef XF86DRI
-		pScrn->FullScreenMode   = MGASetFullScreenMode;
-#endif
 		foundScreen = TRUE;
 	    }
 	
@@ -3350,15 +3343,6 @@ MGASaveScreen(ScreenPtr pScreen, int mode)
 {
     return vgaHWSaveScreen(pScreen, mode);
 }
-
-#ifdef XF86DRI
-static Bool
-MGASetFullScreenMode(int scrnIndex, Bool fullscreen)
-{
-    xf86DrvMsg(scrnIndex, X_INFO, "Fullscreen = %d\n", fullscreen);
-    return TRUE;
-}
-#endif
 
 /*
  * MGADisplayPowerManagementSet --
