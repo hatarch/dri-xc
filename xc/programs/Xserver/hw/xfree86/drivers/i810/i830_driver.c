@@ -1511,7 +1511,7 @@ I830BIOSPreInit(ScrnInfoPtr pScrn, int flags)
       }
    }
 
-   pI830->nobackbuffer =
+   pI830->noBackBuffer =
 	xf86ReturnOptValBool(pI830->Options, OPTION_NO_BACKBUFFER, FALSE);
 #endif
 
