@@ -68,7 +68,7 @@ static GLuint findOption (const driOptionCache *cache, const char *name) {
 
 /** \brief Like strdup but using MALLOC and with error checking. */
 #define XSTRDUP(dest,source) do { \
-    int len = strlen (source); \
+    GLuint len = strlen (source); \
     if (!(dest = MALLOC (len+1))) { \
 	fprintf (stderr, "%s: %d: out of memory.\n", __FILE__, __LINE__); \
 	abort(); \
@@ -80,8 +80,8 @@ static int compare (const void *a, const void *b) {
     return strcmp (*(char *const*)a, *(char *const*)b);
 }
 /** \brief Binary search in a string array. */
-static int bsearchStr (const XML_Char *name,
-		       const XML_Char *elems[], int count) {
+static GLuint bsearchStr (const XML_Char *name,
+			  const XML_Char *elems[], GLuint count) {
     const XML_Char **found;
     found = bsearch (&name, elems, count, sizeof (XML_Char *), compare);
     if (found)
@@ -91,9 +91,9 @@ static int bsearchStr (const XML_Char *name,
 }
 
 /** \brief Parse a value of a given type. */
-static int parseValue (driOptionValue *v, driOptionType type,
-		       const char *string) {
-    const char *tail;
+static GLboolean parseValue (driOptionValue *v, driOptionType type,
+			     const XML_Char *string) {
+    const XML_Char *tail;
   /* skip leading white-space */
     string += strspn (string, " \f\n\r\t\v");
     switch (type) {
@@ -106,7 +106,7 @@ static int parseValue (driOptionValue *v, driOptionType type,
 	    tail = string + 4;
 	}
 	else
-	    return 0;
+	    return GL_FALSE;
 	break;
       case DRI_INT:
 	v->_int = strtol (string, (char **)&tail, 0);
@@ -117,21 +117,21 @@ static int parseValue (driOptionValue *v, driOptionType type,
     }
 
     if (tail == string)
-	return 0; /* empty string (or containing only white-space) */
+	return GL_FALSE; /* empty string (or containing only white-space) */
   /* skip trailing white space */
     if (*tail)
 	tail += strspn (tail, " \f\n\r\t\v");
     if (*tail)
-	return 0; /* something left over that is not part of value */
+	return GL_FALSE; /* something left over that is not part of value */
 
-    return 1;
+    return GL_TRUE;
 }
 
 /** \brief Parse a list of ranges of type info->type. */
-static int parseRanges (driOptionInfo *info, const char *string) {
-    static const char delim[] = ",";
-    char *cp, *range;
-    int nRanges = 0, i;
+static GLboolean parseRanges (driOptionInfo *info, const XML_Char *string) {
+    static const XML_Char delim[] = ",";
+    XML_Char *cp, *range;
+    GLuint nRanges = 0, i;
     driOptionRange *ranges = NULL; /* realloc with NULL requires ISO C! */
 
   /* pass 1: determine the number of ranges */
@@ -139,8 +139,10 @@ static int parseRanges (driOptionInfo *info, const char *string) {
     range = strtok (cp, delim);
     for (nRanges = 0; range; nRanges++)
 	range = strtok (NULL, delim);
-    if (nRanges == 0)
-	return 0;
+    if (nRanges == 0) {
+	FREE (cp);
+	return GL_FALSE;
+    }
 
   /* pass 2: parse all ranges into preallocated array */
     if ((ranges = MALLOC (nRanges*sizeof(driOptionRange))) == NULL) {
@@ -150,58 +152,62 @@ static int parseRanges (driOptionInfo *info, const char *string) {
     strcpy (cp, string);
     range = strtok (cp, delim);
     for (i = 0; i < nRanges; ++i) {
-	char *sep;
+	XML_Char *sep;
 	assert (range);
 	sep = strchr (range, ':');
 	if (sep) { /* non-empty interval */
 	    *sep = '\0';
 	    if (!parseValue (&ranges[i].start, info->type, range) ||
 		!parseValue (&ranges[i].end, info->type, sep+1))
-		return 0;
+	        break;
 	    if (info->type == DRI_INT &&
 		ranges[i].start._int > ranges[i].end._int)
-		return 0;
+		break;
 	    if (info->type == DRI_FLOAT &&
 		ranges[i].start._float > ranges[i].end._float)
-		return 0;
+		break;
 	    *sep = ':'; /* don't want to confuse strtok */
 	} else { /* empty interval */
 	    if (!parseValue (&ranges[i].start, info->type, range))
-		return 0;
+		break;
 	    ranges[i].end = ranges[i].start;
 	}
 	range = strtok (NULL, delim);
     }
     FREE (cp);
+    if (i < nRanges) {
+	FREE (ranges);
+	return GL_FALSE;
+    }
 
     info->nRanges = nRanges;
     info->ranges = ranges;
-    return 1;
+    return GL_TRUE;
 }
 
 /** \brief Check if a value is in one of info->ranges. */
-static int checkValue (const driOptionValue *v, const driOptionInfo *info) {
-    int i;
+static GLboolean checkValue (const driOptionValue *v, const driOptionInfo *info) {
+    GLuint i;
     assert (info->type != DRI_BOOL); /* should be caught by the parser */
     if (info->nRanges == 0)
-	return 1;
+	return GL_TRUE;
     switch (info->type) {
       case DRI_INT:
 	for (i = 0; i < info->nRanges; ++i)
 	    if (v->_int >= info->ranges[i].start._int &&
 		v->_int <= info->ranges[i].end._int)
-		return 1;
+		return GL_TRUE;
 	break;
       case DRI_FLOAT:
 	for (i = 0; i < info->nRanges; ++i)
 	    if (v->_float >= info->ranges[i].start._float &&
 		v->_float <= info->ranges[i].end._float)
-		return 1;
+		return GL_TRUE;
 	break;
       default:
 	assert (0); /* should never happen */
     }
-    return 0;
+    return GL_FALSE;
 }
 
 /** \brief Output a warning message. */
@@ -233,10 +239,10 @@ struct OptInfoData {
     const char *name;
     XML_Parser parser;
     driOptionCache *cache;
-    int inDriInfo;
-    int inSection;
-    int inDesc;
-    int inOption;
+    GLboolean inDriInfo;
+    GLboolean inSection;
+    GLboolean inDesc;
+    GLboolean inOption;
 };
 
 /** \brief Elements in __driConfigOptions. */
@@ -253,8 +259,8 @@ static const XML_Char *OptInfoElems[] = {
  * for external configuration tools.
  */
 static void parseDescAttr (struct OptInfoData *data, const XML_Char **attr) {
-    int i;
-    const char *lang = NULL, *text = NULL;
+    GLuint i;
+    const XML_Char *lang = NULL, *text = NULL;
     for (i = 0; attr[i]; i += 2) {
 	if (!strcmp (attr[i], "lang")) lang = attr[i+1];
 	else if (!strcmp (attr[i], "text")) text = attr[i+1];
@@ -267,13 +273,12 @@ static void parseDescAttr (struct OptInfoData *data, const XML_Char **attr) {
 /** \brief Parse attributes of an option element. */
 static void parseOptInfoAttr (struct OptInfoData *data, const XML_Char **attr) {
     enum OptAttr {OA_DEFAULT = 0, OA_NAME, OA_TYPE, OA_VALID, OA_COUNT};
-    static const char *optAttr[] = {"default", "name", "type", "valid"};
-    const char *attrVal[OA_COUNT] = {NULL, NULL, NULL, NULL};
+    static const XML_Char *optAttr[] = {"default", "name", "type", "valid"};
+    const XML_Char *attrVal[OA_COUNT] = {NULL, NULL, NULL, NULL};
     driOptionCache *cache = data->cache;
-    GLuint opt;
-    int i;
+    GLuint opt, i;
     for (i = 0; attr[i]; i += 2) {
-	int attrName = bsearchStr (attr[i], optAttr, OA_COUNT);
+	GLuint attrName = bsearchStr (attr[i], optAttr, OA_COUNT);
 	if (attrName >= OA_COUNT)
 	    XML_FATAL ("illegal option attribute: %s", attr[i]);
 	attrVal[attrName] = attr[i+1];
@@ -325,7 +330,7 @@ static void optInfoStartElem (void *userData, const XML_Char *name,
 	    XML_FATAL ("nested <driinfo> elements.");
 	if (attr[0])
 	    XML_FATAL ("attributes specified on <driinfo> element.");
-	data->inDriInfo = 1;
+	data->inDriInfo = GL_TRUE;
 	break;
       case OI_SECTION:
 	if (!data->inDriInfo)
@@ -334,14 +339,14 @@ static void optInfoStartElem (void *userData, const XML_Char *name,
 	    XML_FATAL ("nested <section> elements.");
 	if (attr[0])
 	    XML_FATAL ("attributes specified on <section> element.");
-	data->inSection = 1;
+	data->inSection = GL_TRUE;
 	break;
       case OI_DESCRIPTION:
 	if (!data->inSection && !data->inOption)
 	    XML_FATAL ("<description> must be inside <description> or <option.");
 	if (data->inDesc)
 	    XML_FATAL ("nested <description> elements.");
-	data->inDesc = 1;
+	data->inDesc = GL_TRUE;
 	parseDescAttr (data, attr);
 	break;
       case OI_OPTION:
@@ -351,7 +356,7 @@ static void optInfoStartElem (void *userData, const XML_Char *name,
 	    XML_FATAL ("<option> nested in <description> element.");
 	if (data->inOption)
 	    XML_FATAL ("nested <option> elements.");
-	data->inOption = 1;
+	data->inOption = GL_TRUE;
 	parseOptInfoAttr (data, attr);
 	break;
       default:
@@ -365,16 +370,16 @@ static void optInfoEndElem (void *userData, const XML_Char *name) {
     enum OptInfoElem elem = bsearchStr (name, OptInfoElems, OI_COUNT);
     switch (elem) {
       case OI_DRIINFO:
-	data->inDriInfo = 0;
+	data->inDriInfo = GL_FALSE;
 	break;
       case OI_SECTION:
-	data->inSection = 0;
+	data->inSection = GL_FALSE;
 	break;
       case OI_DESCRIPTION:
-	data->inDesc = 0;
+	data->inDesc = GL_FALSE;
 	break;
       case OI_OPTION:
-	data->inOption = 0;
+	data->inOption = GL_FALSE;
 	break;
       default:
 	assert (0); /* should have been caught by StartElem */
@@ -388,8 +393,8 @@ void driParseOptionInfo (driOptionCache *info) {
     struct OptInfoData *data = &userData;
 
   /* determine hash table size and allocate memory */
-    int size, log2size;
-    for (size = 1, log2size = 0; size < driNConfigOptions*3/2;
+    GLuint size, log2size;
+    for (size = 1, log2size = 0; size < __driNConfigOptions*3/2;
 	 size <<= 1, ++log2size);
     info->tableSize = log2size;
     info->info = CALLOC (size * sizeof (driOptionInfo));
@@ -399,17 +404,17 @@ void driParseOptionInfo (driOptionCache *info) {
 	abort();
     }
 
-    p = XML_ParserCreate ("UTF-8");
+    p = XML_ParserCreate ("UTF-8"); /* always UTF-8 */
     XML_SetElementHandler (p, optInfoStartElem, optInfoEndElem);
     XML_SetUserData (p, data);
 
     userData.name = "__driConfigOptions";
     userData.parser = p;
     userData.cache = info;
-    userData.inDriInfo = 0;
-    userData.inSection = 0;
-    userData.inDesc = 0;
-    userData.inOption = 0;
+    userData.inDriInfo = GL_FALSE;
+    userData.inSection = GL_FALSE;
+    userData.inDesc = GL_FALSE;
+    userData.inOption = GL_FALSE;
 
     s = XML_Parse (p, __driConfigOptions, strlen (__driConfigOptions), 1);
     if (s != XML_STATUS_OK)
@@ -423,14 +428,14 @@ struct OptConfData {
     const char *name;
     XML_Parser parser;
     driOptionCache *cache;
-    int screenNum;
+    GLint screenNum;
     const char *driverName, *execName;
-    int ignoringDevice;
-    int ignoringApp;
-    int inDriConf;
-    int inDevice;
-    int inApp;
-    int inOption;
+    GLuint ignoringDevice;
+    GLuint ignoringApp;
+    GLuint inDriConf;
+    GLuint inDevice;
+    GLuint inApp;
+    GLuint inOption;
 };
 
 /** \brief Elements in configuration files. */
@@ -443,8 +448,8 @@ static const XML_Char *OptConfElems[] = {
 
 /** \brief Parse attributes of a device element. */
 static void parseDeviceAttr (struct OptConfData *data, const XML_Char **attr) {
-    int i;
-    const char *driver = NULL, *screen = NULL;
+    GLuint i;
+    const XML_Char *driver = NULL, *screen = NULL;
     for (i = 0; attr[i]; i += 2) {
 	if (!strcmp (attr[i], "driver")) driver = attr[i+1];
 	else if (!strcmp (attr[i], "screen")) screen = attr[i+1];
@@ -463,8 +468,8 @@ static void parseDeviceAttr (struct OptConfData *data, const XML_Char **attr) {
 
 /** \brief Parse attributes of an application element. */
 static void parseAppAttr (struct OptConfData *data, const XML_Char **attr) {
-    int i;
-    const char *name = NULL, *exec = NULL;
+    GLuint i;
+    const XML_Char *name = NULL, *exec = NULL;
     for (i = 0; attr[i]; i += 2) {
 	if (!strcmp (attr[i], "name")) name = attr[i+1];
 	else if (!strcmp (attr[i], "executable")) exec = attr[i+1];
@@ -476,8 +481,8 @@ static void parseAppAttr (struct OptConfData *data, const XML_Char **attr) {
 
 /** \brief Parse attributes of an option element. */
 static void parseOptConfAttr (struct OptConfData *data, const XML_Char **attr) {
-    int i;
-    const char *name = NULL, *value = NULL;
+    GLuint i;
+    const XML_Char *name = NULL, *value = NULL;
     for (i = 0; attr[i]; i += 2) {
 	if (!strcmp (attr[i], "name")) name = attr[i+1];
 	else if (!strcmp (attr[i], "value")) value = attr[i+1];
@@ -617,10 +622,10 @@ static void parseOneConfigFile (XML_Parser p) {
 }
 
 void driParseConfigFiles (driOptionCache *cache, driOptionCache *info,
-			  int screenNum, const char *driverName) {
+			  GLint screenNum, const char *driverName) {
     char *filenames[2] = {"/etc/drirc", NULL};
     char *home;
-    int i;
+    GLuint i;
     struct OptConfData userData;
 
     initOptionCache (cache, info);
@@ -632,7 +637,7 @@ void driParseConfigFiles (driOptionCache *cache, driOptionCache *info,
     userData.execName = program_invocation_short_name;
 
     if ((home = getenv ("HOME"))) {
-	int len = strlen (home);
+	GLuint len = strlen (home);
 	filenames[1] = MALLOC (len + 7+1);
 	if (filenames[1] == NULL)
 	    __driUtilMessage ("Can't allocate memory for %s/.drirc.", home);
@@ -647,7 +652,7 @@ void driParseConfigFiles (driOptionCache *cache, driOptionCache *info,
 	if (filenames[i] == NULL)
 	    continue;
 
-	p = XML_ParserCreate (NULL);
+	p = XML_ParserCreate (NULL); /* use encoding specified by file */
 	XML_SetElementHandler (p, optConfStartElem, optConfEndElem);
 	XML_SetUserData (p, &userData);
 	userData.parser = p;
@@ -670,7 +675,7 @@ void driParseConfigFiles (driOptionCache *cache, driOptionCache *info,
 void driDestroyOptionInfo (driOptionCache *info) {
     driDestroyOptionCache (info);
     if (info->info) {
-	int i, size = 1 << info->tableSize;
+	GLuint i, size = 1 << info->tableSize;
 	for (i = 0; i < size; ++i) {
 	    if (info->info[i].name) {
 		FREE (info->info[i].name);

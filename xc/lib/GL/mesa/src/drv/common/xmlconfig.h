@@ -76,7 +76,7 @@ typedef struct driOptionCache {
     GLuint tableSize;
   /**< \brief Size of the arrays
    *
-   * Depending on the hash function this may differ from driNConfigOptions.
+   * Depending on the hash function this may differ from __driNConfigOptions.
    * In the current implementation it's not actually a size but log2(size).
    * The value is the same in the screen and all contexts. */
 } driOptionCache;
@@ -90,7 +90,7 @@ extern const char __driConfigOptions[];
  *
  * This is used to choose an appropriate hash table size. So any value
  * larger than the actual number of options will work. */
-extern const GLuint driNConfigOptions;
+extern const GLuint __driNConfigOptions;
 
 /** \brief Parse XML option info from __driConfigOptions
  *
@@ -101,7 +101,7 @@ void driParseOptionInfo (driOptionCache *info);
  * To be called in <driver>CreateContext. screenNum and driverName select
  * device sections. */
 void driParseConfigFiles (driOptionCache *cache, driOptionCache *info,
-			  int screenNum, const char *driverName);
+			  GLint screenNum, const char *driverName);
 /** \brief Destroy option info
  *
  * To be called in <driver>DestroyScreen */
