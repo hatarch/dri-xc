@@ -71,6 +71,19 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 static void driMesaDestroyScreen(Display *dpy, int scrn, void *private);
 
 
+
+/*
+** Print message to stderr if LIBGL_DEBUG env var is set.
+*/
+void
+__driMesaMessage(const char *msg)
+{
+    if (getenv("LIBGL_DEBUG")) {
+        fprintf(stderr, "libGL error: %s\n", msg);
+    }
+}
+
+
 /*****************************************************************/
 
 /* Maintain a list of drawables */
@@ -573,6 +586,21 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 	return NULL;
     }
 
+    {
+        drmVersionPtr version = drmGetVersion(psp->fd);
+        if (version) {
+            psp->drmMajor = version->version_major;
+            psp->drmMinor = version->version_minor;
+            psp->drmPatch = version->version_patchlevel;
+            drmFreeVersion(version);
+        }
+        else {
+            psp->drmMajor = -1;
+            psp->drmMinor = -1;
+            psp->drmPatch = -1;
+        }
+    }
+
     if (!XF86DRIAuthConnection(dpy, scrn, magic)) {
 	(void)drmClose(psp->fd);
 	Xfree(psp);
@@ -581,9 +609,9 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     }
 
     if (!XF86DRIGetClientDriverName(dpy, scrn,
-				    &psp->major,
-				    &psp->minor,
-				    &psp->patch,
+				    &psp->ddxMajor,
+				    &psp->ddxMinor,
+				    &psp->ddxPatch,
 				    &driverName)) {
 	(void)drmClose(psp->fd);
 	Xfree(psp);
