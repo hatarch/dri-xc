@@ -684,36 +684,13 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
     info->accel->NeedToSync = TRUE;
 }
 
-/* Initialize the AGP state.  Request memory for use in AGP space, and
- * initialize the Radeon registers to point to that memory.
- */
-static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
+/* Set AGP transfer mode according to requests and constraints */
+static Bool RADEONSetAgpMode(RADEONInfoPtr info, ScreenPtr pScreen)
 {
     unsigned char *RADEONMMIO = info->MMIO;
-    unsigned long  mode;
-    unsigned int   vendor, device;
-    unsigned long agpBase;
-    int            ret;
-    int            s, l;
-
-    if (drmAgpAcquire(info->drmFD) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_WARNING, "[agp] AGP not available\n");
-	return FALSE;
-    }
-
-    /* Workaround for some hardware bugs */
-    if (info->ChipFamily < CHIP_FAMILY_R200)
-	OUTREG(RADEON_AGP_CNTL, INREG(RADEON_AGP_CNTL) | 0x000e0000);
-
-				/* Modify the mode if the default mode
-				 * is not appropriate for this
-				 * particular combination of graphics
-				 * card and AGP chipset.
-				 */
-
-    mode   = drmAgpGetMode(info->drmFD);	/* Default mode */
-    vendor = drmAgpVendorId(info->drmFD);
-    device = drmAgpDeviceId(info->drmFD);
+    unsigned long mode   = drmAgpGetMode(info->drmFD);	/* Default mode */
+    unsigned long vendor = drmAgpVendorId(info->drmFD);
+    unsigned long device = drmAgpDeviceId(info->drmFD);
 
     mode &= ~RADEON_AGP_MODE_MASK;
     switch (info->agpMode) {
@@ -744,6 +721,43 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	drmAgpRelease(info->drmFD);
 	return FALSE;
     }
+
+    /* Workaround for some hardware bugs */
+    if (info->ChipFamily < CHIP_FAMILY_R200)
+	OUTREG(RADEON_AGP_CNTL, INREG(RADEON_AGP_CNTL) | 0x000e0000);
+
+				/* Modify the mode if the default mode
+				 * is not appropriate for this
+				 * particular combination of graphics
+				 * card and AGP chipset.
+				 */
+
+    return TRUE;
+}
+
+/* Initialize Radeon's AGP registers */
+static void RADEONSetAgpBase(RADEONInfoPtr info)
+{
+    unsigned char *RADEONMMIO = info->MMIO;
+
+    OUTREG(RADEON_AGP_BASE, drmAgpBase(info->drmFD));
+}
+
+/* Initialize the AGP state.  Request memory for use in AGP space, and
+ * initialize the Radeon registers to point to that memory.
+ */
+static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
+{
+    int            ret;
+    int            s, l;
+
+    if (drmAgpAcquire(info->drmFD) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_WARNING, "[agp] AGP not available\n");
+	return FALSE;
+    }
+
+    if (!RADEONSetAgpMode(info, pScreen))
+	return FALSE;
 
     info->agpOffset = 0;
 
@@ -863,10 +877,7 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	       "[agp] AGP Texture map mapped at 0x%08lx\n",
 	       (unsigned long)info->agpTex);
 
-				/* Initialize Radeon's AGP registers */
-
-    agpBase = drmAgpBase(info->drmFD);
-    OUTREG(RADEON_AGP_BASE, agpBase);
+    RADEONSetAgpBase(info);
 
     return TRUE;
 }
@@ -1551,81 +1562,42 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
 
 /**
  * This function will attempt to get the Radeon hardware back into shape
- * after a resume from disc.  Basically, it's an extract of all hardware-
- * affecting code from RADEONDRIAgpInit() (which is normally called by
- * RADEONDRIScreenInit()) and RADEONDRIFinishScreenInit()
- * including a new ioctl in the radeon DRM that in its turn is an extraction
- * of the hardware-affecting bits from radeon_do_init_cp() (see radeon_cp.c)
+ * after a resume from disc.
  *
  * Charl P. Botha <http://cpbotha.net>
  */
 void RADEONDRIResume(ScreenPtr pScreen)
 {
-    unsigned long mode;
     int _ret;
     ScrnInfoPtr   pScrn   = xf86Screens[pScreen->myNum];
     RADEONInfoPtr info    = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
 
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[RESUME] Attempting to re-init Radeon hardware.\n");
-    
-    
-    /* Following bits from RADEONDRIAgpInit() */
-    /* -------------------------------------- */
-
-    mode   = drmAgpGetMode(info->drmFD);	/* Default mode */
-
-    mode &= ~RADEON_AGP_MODE_MASK;
-    switch (info->agpMode) {
-    case 4:          mode |= RADEON_AGP_4X_MODE;
-    case 2:          mode |= RADEON_AGP_2X_MODE;
-    case 1: default: mode |= RADEON_AGP_1X_MODE;
-    }
-
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-		"[agp] Mode 0x%08lx [Card 0x%04x/0x%04x]\n",
-		mode,
-		info->PciInfo->vendor,
-		info->PciInfo->chipType);
-
-    if (drmAgpEnable(info->drmFD, mode) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] AGP not enabled\n");
-	drmAgpRelease(info->drmFD);
+    if (info->drmMinor >= 9) {
+	xf86DrvMsg(pScreen->myNum, X_INFO,
+		   "[RESUME] Attempting to re-init Radeon hardware.\n");
+    } else {
+	xf86DrvMsg(pScreen->myNum, X_WARNING,
+		   "[RESUME] Cannot re-init Radeon hardware, DRM too old\n"
+		   "(need 1.9.0  or newer)\n");
 	return;
     }
 
-    /* Ring buffer is at AGP offset 0 - from RADEONAgpInit() */
-    OUTREG(RADEON_AGP_BASE, info->ringHandle);
+    if (!info->IsPCI) {
+	if (!RADEONSetAgpMode(info, pScreen))
+	    return;
 
-    /* enable bus-mastering - we do this here bacause RADEONAgpInit() does it.
-     * The bus-mastering fix does this in RADEONEnterVT() as well, leave that!
-     */
-    /* xf86EnablePciBusMaster(info->PciInfo, TRUE); */
-    /* NB: it seems the root of this problem has been solved: X now
-     * explicitly enables bus-mastering after a VT switch */
+	RADEONSetAgpBase(info);
+    }
 
-    /* Following bits from RADEONDRIFinishScreenInit() */
-    /* ----------------------------------------------- */
-    
-    /* this will make the IOCTL call we've added to try and re-tickle the 
-     * radeon chip in all the right places - similar to what the 
-     * DRM_RADEON_CP_INIT ioctl does in RADEONDRIKernelInit()
-     */
     _ret = drmCommandNone(info->drmFD, DRM_RADEON_CP_RESUME); 
     if (_ret) {      
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,  
 		   "%s: CP resume %d\n", __FUNCTION__, _ret); 
-    }       
+	/* FIXME: return? */
+    }
 
-
-    /* DRM_RADEON_CP_RESUME does an engine reset, which resets some engine
-       registers back to their default values, so we need to restore
-       those engine register here. - from RADEONDRIKernelInit() that's called by
-       RADEONDRIFinishScreenInit() */
     RADEONEngineRestore(pScrn);
 
-    /* Initialize and start the CP if required - from RADEONDRIFinishScreenInit() */
     RADEONDRICPInit(pScrn);
 }
 

@@ -6347,9 +6347,6 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
     } else
 	if (!RADEONModeInit(pScrn, pScrn->currentMode)) return FALSE;
 
-    /* BEGIN RESUME CODE */
-    /*********************/
-
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
 	/* get the Radeon back into shape after resume */
@@ -6358,11 +6355,8 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 #endif
     /* this will get XVideo going again, but only if XVideo was initialised 
        during server startup (hence the info->adaptor if). */
-    if(info->adaptor)
+    if (info->adaptor)
 	RADEONResetVideo(pScrn);
-
-    /* END RESUME CODE */
-    /*******************/
 
     if (info->accelOn)
 	RADEONEngineRestore(pScrn);

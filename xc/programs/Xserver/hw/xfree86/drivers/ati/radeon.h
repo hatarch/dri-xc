@@ -576,8 +576,6 @@ extern Bool        RADEONDGAInit(ScreenPtr pScreen);
 extern int         RADEONMinBits(int val);
 
 extern void        RADEONInitVideo(ScreenPtr pScreen);
-/* added by cpbotha@ieee.org so that we can call this function from
- * radeon_driver.c to get xvideo working after a resume from disc/ram */
 extern void        RADEONResetVideo(ScrnInfoPtr pScrn);
 extern void        R300CGWorkaround(ScrnInfoPtr pScrn);
 
