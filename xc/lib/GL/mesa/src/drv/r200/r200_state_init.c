@@ -300,6 +300,7 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.msl.cmd[MSL_CMD_0] = cmdpkt(R200_EMIT_MATRIX_SELECT_0);
    rmesa->hw.vap.cmd[VAP_CMD_0] = cmdpkt(R200_EMIT_VAP_CTL);
    rmesa->hw.vtx.cmd[VTX_CMD_0] = cmdpkt(R200_EMIT_VTX_FMT_0);
+   rmesa->hw.vtx.cmd[VTX_CMD_1] = cmdpkt(R200_EMIT_OUTPUT_VTX_COMP_SEL);
    rmesa->hw.vte.cmd[VTE_CMD_0] = cmdpkt(R200_EMIT_VTE_CNTL);
    rmesa->hw.mtl[0].cmd[MTL_CMD_0] = 
       cmdvec( R200_VS_MAT_0_EMISS, 1, 16 );
@@ -526,7 +527,9 @@ void r200InitState( r200ContextPtr rmesa )
        R200_VTX_W0 |
        (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT));	
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] = 0;
-
+   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] = 
+      (R200_OUTPUT_XYZW |
+       R200_OUTPUT_COLOR_0);
 						   
 
 

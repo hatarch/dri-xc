@@ -110,6 +110,7 @@ static struct {
    { R200_PP_TXOFFSET_4, 1, "R200_PP_TXOFFSET_4" },
    { R200_PP_TXOFFSET_5, 1, "R200_PP_TXOFFSET_5" },
    { R200_SE_VTE_CNTL, 1, "R200_SE_VTE_CNTL" },
+   { R200_SE_TCL_OUTPUT_VTX_COMP_SEL, 1, "R200_SE_TCL_OUTPUT_VTX_COMP_SEL" },
 };
 
 struct reg_names {
@@ -431,61 +432,68 @@ static struct reg_names reg_names[] = {
    { R200_PP_TXABLEND2_7, "R200_PP_TXABLEND2_7" },
    { R200_RB3D_ABLENDCNTL, "R200_RB3D_ABLENDCNTL" },
    { R200_RB3D_CBLENDCNTL, "R200_RB3D_CBLENDCNTL" },
+   { R200_SE_TCL_OUTPUT_VTX_COMP_SEL, "R200_SE_TCL_OUTPUT_VTX_COMP_SEL" },
 };
 
 static struct reg_names scalar_names[] = {
-   { R200_SS_LIGHT_DCD_ADDR, "LIGHT_DCD" },
-   { R200_SS_LIGHT_SPOT_EXPONENT_ADDR, "LIGHT_SPOT_EXPONENT" },
-   { R200_SS_LIGHT_SPOT_CUTOFF_ADDR, "LIGHT_SPOT_CUTOFF" },
-   { R200_SS_LIGHT_SPECULAR_THRESH_ADDR, "LIGHT_SPECULAR_THRESH" },
-   { R200_SS_LIGHT_RANGE_CUTOFF_SQRD, "LIGHT_RANGE_CUTOFF" },
-   { R200_SS_VERT_GUARD_CLIP_ADJ_ADDR, "VERT_GUARD_CLIP" },
-   { R200_SS_VERT_GUARD_DISCARD_ADJ_ADDR, "VERT_GUARD_DISCARD" },
-   { R200_SS_HORZ_GUARD_CLIP_ADJ_ADDR, "HORZ_GUARD_CLIP" },
-   { R200_SS_HORZ_GUARD_DISCARD_ADJ_ADDR, "HORZ_GUARD_DISCARD" },
-   { R200_SS_MAT_0_SHININESS, "MAT_0_SHININESS" },
+   { R200_SS_LIGHT_DCD_ADDR, "R200_SS_LIGHT_DCD_ADDR" },
+   { R200_SS_LIGHT_DCM_ADDR, "R200_SS_LIGHT_DCM_ADDR" },
+   { R200_SS_LIGHT_SPOT_EXPONENT_ADDR, "R200_SS_LIGHT_SPOT_EXPONENT_ADDR" },
+   { R200_SS_LIGHT_SPOT_CUTOFF_ADDR, "R200_SS_LIGHT_SPOT_CUTOFF_ADDR" },
+   { R200_SS_LIGHT_SPECULAR_THRESH_ADDR, "R200_SS_LIGHT_SPECULAR_THRESH_ADDR" },
+   { R200_SS_LIGHT_RANGE_CUTOFF_SQRD, "R200_SS_LIGHT_RANGE_CUTOFF_SQRD" },
+   { R200_SS_LIGHT_RANGE_ATT_CONST, "R200_SS_LIGHT_RANGE_ATT_CONST" },
+   { R200_SS_VERT_GUARD_CLIP_ADJ_ADDR, "R200_SS_VERT_GUARD_CLIP_ADJ_ADDR" },
+   { R200_SS_VERT_GUARD_DISCARD_ADJ_ADDR, "R200_SS_VERT_GUARD_DISCARD_ADJ_ADDR" },
+   { R200_SS_HORZ_GUARD_CLIP_ADJ_ADDR, "R200_SS_HORZ_GUARD_CLIP_ADJ_ADDR" },
+   { R200_SS_HORZ_GUARD_DISCARD_ADJ_ADDR, "R200_SS_HORZ_GUARD_DISCARD_ADJ_ADDR" },
+   { R200_SS_MAT_0_SHININESS, "R200_SS_MAT_0_SHININESS" },
+   { R200_SS_MAT_1_SHININESS, "R200_SS_MAT_1_SHININESS" },
    { 1000, "" },
 };
 
 /* Puff these out to make them look like normal (dword) registers.
  */
 static struct reg_names vector_names[] = {
-   { R200_VS_MATRIX_0_ADDR * 4, "MATRIX_0" },
-/*    { R200_VS_MATRIX_1_ADDR * 4, "MATRIX_1" }, */
-/*    { R200_VS_MATRIX_2_ADDR * 4, "MATRIX_2" }, */
-/*    { R200_VS_MATRIX_3_ADDR * 4, "MATRIX_3" }, */
-/*    { R200_VS_MATRIX_4_ADDR * 4, "MATRIX_4" }, */
-/*    { R200_VS_MATRIX_5_ADDR * 4, "MATRIX_5" }, */
-/*    { R200_VS_MATRIX_6_ADDR * 4, "MATRIX_6" }, */
-/*    { R200_VS_MATRIX_7_ADDR * 4, "MATRIX_7" }, */
-/*    { R200_VS_MATRIX_8_ADDR * 4, "MATRIX_8" }, */
-/*    { R200_VS_MATRIX_9_ADDR * 4, "MATRIX_9" }, */
-/*    { R200_VS_MATRIX_10_ADDR * 4, "MATRIX_10" }, */
-/*    { R200_VS_MATRIX_11_ADDR * 4, "MATRIX_11" }, */
-/*    { R200_VS_MATRIX_12_ADDR * 4, "MATRIX_12" }, */
-/*    { R200_VS_MATRIX_13_ADDR * 4, "MATRIX_13" }, */
-/*    { R200_VS_MATRIX_14_ADDR * 4, "MATRIX_14" }, */
-/*    { R200_VS_MATRIX_15_ADDR * 4, "MATRIX_15" }, */
-   { R200_VS_LIGHT_AMBIENT_ADDR * 4, "LIGHT_AMBIENT" },
-   { R200_VS_LIGHT_DIFFUSE_ADDR * 4, "LIGHT_DIFFUSE" },
-   { R200_VS_LIGHT_SPECULAR_ADDR * 4, "LIGHT_SPECULAR" },
-   { R200_VS_LIGHT_DIRPOS_ADDR * 4, "LIGHT_DIRPOS" },
-   { R200_VS_LIGHT_HWVSPOT_ADDR * 4, "LIGHT_HWVSPOT" },
-   { R200_VS_LIGHT_ATTENUATION_ADDR * 4, "LIGHT_ATTENUATION" },
-   { R200_VS_EYE2CLIP_MTX * 4, "MATRIX_EYE2CLIP" },
-   { R200_VS_UCP_ADDR * 4, "UCP" },
-   { R200_VS_GLOBAL_AMBIENT_ADDR * 4, "GLOBAL_AMBIENT" },
-   { R200_VS_FOG_PARAM_ADDR * 4, "FOG_PARAM" },
-   { R200_VS_EYE_VECTOR_ADDR * 4, "EYE_VECTOR" },
+   { 0, "start" },
+   { R200_VS_LIGHT_AMBIENT_ADDR, "R200_VS_LIGHT_AMBIENT_ADDR" },
+   { R200_VS_LIGHT_DIFFUSE_ADDR, "R200_VS_LIGHT_DIFFUSE_ADDR" },
+   { R200_VS_LIGHT_SPECULAR_ADDR, "R200_VS_LIGHT_SPECULAR_ADDR" },
+   { R200_VS_LIGHT_DIRPOS_ADDR, "R200_VS_LIGHT_DIRPOS_ADDR" },
+   { R200_VS_LIGHT_HWVSPOT_ADDR, "R200_VS_LIGHT_HWVSPOT_ADDR" },
+   { R200_VS_LIGHT_ATTENUATION_ADDR, "R200_VS_LIGHT_ATTENUATION_ADDR" },
+   { R200_VS_SPOT_DUAL_CONE, "R200_VS_SPOT_DUAL_CONE" },
+   { R200_VS_GLOBAL_AMBIENT_ADDR, "R200_VS_GLOBAL_AMBIENT_ADDR" },
+   { R200_VS_FOG_PARAM_ADDR, "R200_VS_FOG_PARAM_ADDR" },
+   { R200_VS_EYE_VECTOR_ADDR, "R200_VS_EYE_VECTOR_ADDR" },
+   { R200_VS_UCP_ADDR, "R200_VS_UCP_ADDR" },
+   { R200_VS_PNT_SPRITE_VPORT_SCALE, "R200_VS_PNT_SPRITE_VPORT_SCALE" },
+   { R200_VS_MATRIX_0_ADDR, "R200_VS_MATRIX_0_ADDR" },
+   { R200_VS_MAT_0_EMISS, "R200_VS_MAT_0_EMISS" },
+   { R200_VS_MAT_0_AMB, "R200_VS_MAT_0_AMB" },
+   { R200_VS_MAT_0_DIF, "R200_VS_MAT_0_DIF" },
+   { R200_VS_MAT_0_SPEC, "R200_VS_MAT_0_SPEC" },
+   { R200_VS_MAT_1_EMISS, "R200_VS_MAT_1_EMISS" },
+   { R200_VS_MAT_1_AMB, "R200_VS_MAT_1_AMB" },
+   { R200_VS_MAT_1_DIF, "R200_VS_MAT_1_DIF" },
+   { R200_VS_MAT_1_SPEC, "R200_VS_MAT_1_SPEC" },
+   { R200_VS_EYE2CLIP_MTX, "R200_VS_EYE2CLIP_MTX" },
+   { R200_VS_PNT_SPRITE_ATT_CONST, "R200_VS_PNT_SPRITE_ATT_CONST" },
+   { R200_VS_PNT_SPRITE_EYE_IN_MODEL, "R200_VS_PNT_SPRITE_EYE_IN_MODEL" },
+   { R200_VS_PNT_SPRITE_CLAMP, "R200_VS_PNT_SPRITE_CLAMP" },
+   { R200_VS_MAX, "R200_VS_MAX" },
    { 1000, "" },
 };
 
 union fi { float f; int i; };
 
+#define ISVEC   1
+#define ISFLOAT 2
+
 struct reg {
    int idx; 
    struct reg_names *closest;
-   int is_float;
+   int flags;
    union fi current;
    union fi *values;
    int nvalues;
@@ -498,14 +506,6 @@ static struct reg regs[Elements(reg_names)+1];
 static struct reg scalars[512+1];
 static struct reg vectors[512*4+1];
 
-#define V_VTXFMT 0
-#define V_MAX 1
-
-static struct reg others[] = {
-   { V_VTXFMT, 0, 0 },
-   { -1 }
-};
-
 static int total, total_changed, bufs;
 
 static void init_regs( void )
@@ -514,22 +514,23 @@ static void init_regs( void )
    int i;
 
    for (i = 0 ; i < Elements(regs) ; i++) {
-      regs[i].closest = &reg_names[i];
       regs[i].idx = reg_names[i].idx;
+      regs[i].closest = &reg_names[i];
+      regs[i].flags = 0;
    }
 
    for (i = 0, tmp = scalar_names ; i < Elements(scalars) ; i++) {
       if (tmp[1].idx == i) tmp++;
       scalars[i].idx = i;
       scalars[i].closest = tmp;
-      scalars[i].is_float = 1;
+      scalars[i].flags = ISFLOAT;
    }
 
    for (i = 0, tmp = vector_names ; i < Elements(vectors) ; i++) {
-      if (tmp[1].idx == i) tmp++;
-      vectors[i].closest = tmp;
-      vectors[i].is_float = 1;
+      if (tmp[1].idx*4 == i) tmp++;
       vectors[i].idx = i;
+      vectors[i].closest = tmp;
+      vectors[i].flags = ISFLOAT|ISVEC;
    }
 
    regs[Elements(regs)-1].idx = -1;
@@ -577,10 +578,23 @@ static const char *get_reg_name( struct reg *reg )
    if (reg->idx == reg->closest->idx) 
       return reg->closest->name;
 
-   sprintf(tmp, "%s+%d", 
-	   reg->closest->name, 
-	   reg->idx - reg->closest->idx);
-	 
+   
+   if (reg->flags & ISVEC) {
+      if (reg->idx/4 != reg->closest->idx)
+	 sprintf(tmp, "%s+%d[%d]", 
+		 reg->closest->name, 
+		 (reg->idx/4) - reg->closest->idx,
+		 reg->idx%4);
+      else
+	 sprintf(tmp, "%s[%d]", reg->closest->name, reg->idx%4);
+   }
+   else {
+      if (reg->idx != reg->closest->idx)
+	 sprintf(tmp, "%s+%d", reg->closest->name, reg->idx - reg->closest->idx);
+      else
+	 sprintf(tmp, "%s", reg->closest->name);
+   }
+
    return tmp;
 }
 
@@ -641,7 +655,7 @@ static int print_float_reg_assignment( struct reg *reg, float data )
 
 static int print_reg_assignment( struct reg *reg, int data )
 {
-   if (reg->is_float)
+   if (reg->flags & ISFLOAT)
       return print_float_reg_assignment( reg, *(float *)&data );
    else
       return print_int_reg_assignment( reg, data );
@@ -823,7 +837,7 @@ static int print_vertex_format( int vfmt )
 }
 #endif
 
-static char *primname[0xf] = {
+static char *primname[0x10] = {
    "NONE",
    "POINTS",
    "LINES",
@@ -832,6 +846,7 @@ static char *primname[0xf] = {
    "TRIANGLE_FAN",
    "TRIANGLE_STRIP",
    "RECT_LIST",
+   0,
    "3VRT_POINTS",
    "3VRT_LINES",
    "POINT_SPRITES",
@@ -1219,3 +1234,10 @@ int r200SanityCmdBuffer( r200ContextPtr rmesa,
 
    return 0;
 }
+
+
+/* Do the same job to a native command stream 
+ *    -- pull apart packets after they are built.
+ *    -- understand SCALAR, VECTOR stores
+ *    -- understand INDIRECT registers & trace down into indirect buffers.
+ */

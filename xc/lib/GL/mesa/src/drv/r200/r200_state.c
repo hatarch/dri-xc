@@ -705,12 +705,16 @@ static void r200UpdateSpecular( GLcontext *ctx )
 
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] &= ~(3<<R200_VTX_COLOR_0_SHIFT);
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] &= ~(3<<R200_VTX_COLOR_1_SHIFT);
+   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] &= ~R200_OUTPUT_COLOR_0;
+   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] &= ~R200_OUTPUT_COLOR_1;
 
    if ((ctx->Light.Enabled &&
 	ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)) {
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
 	 ((R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT) |
 	  (R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT));	
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_0;
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
    }
    else if (ctx->Fog.Enabled) {
@@ -718,6 +722,8 @@ static void r200UpdateSpecular( GLcontext *ctx )
 	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
 	    ((R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT) |
 	     (R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT));	
+	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_0;
+	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
 	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
       } else {
 	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
@@ -728,6 +734,7 @@ static void r200UpdateSpecular( GLcontext *ctx )
    else if (ctx->Light.Enabled) {
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
 	 ((R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT));	
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_0;
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
    } else if (ctx->Fog.ColorSumEnabled ) {
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_LIGHTING_ENABLE;
@@ -1682,7 +1689,7 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
       } else {
 	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~R200_FOG_ENABLE;
 	 R200_STATECHANGE(rmesa, tcl);
-	 rmesa->hw.ctx.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~R200_TCL_FOG_MASK;
+	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~R200_TCL_FOG_MASK;
       }
       r200UpdateSpecular( ctx ); /* for PK_SPEC */
       if (rmesa->TclFallback) 
@@ -1744,9 +1751,9 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
    case GL_LINE_STIPPLE:
       R200_STATECHANGE( rmesa, set );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[SET_RE_CNTL] |=  R200_PATTERN_ENABLE;
+	 rmesa->hw.set.cmd[SET_RE_CNTL] |=  R200_PATTERN_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[SET_RE_CNTL] &= ~R200_PATTERN_ENABLE;
+	 rmesa->hw.set.cmd[SET_RE_CNTL] &= ~R200_PATTERN_ENABLE;
       }
       break;
 

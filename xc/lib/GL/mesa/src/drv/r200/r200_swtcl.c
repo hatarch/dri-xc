@@ -412,9 +412,8 @@ static void flush_last_swtcl_prim( r200ContextPtr rmesa  )
 			      current_offset);
 
 	 r200EmitVbufPrim( rmesa,
-			     rmesa->swtcl.vertex_format,
-			     rmesa->swtcl.hw_primitive,
-			     rmesa->swtcl.numverts);
+			   rmesa->swtcl.hw_primitive,
+			   rmesa->swtcl.numverts);
       }
 
       rmesa->swtcl.numverts = 0;
@@ -597,7 +596,6 @@ do {									\
 			    rmesa->swtcl.indexed_verts.start));		\
 									\
       dest = r200AllocEltsOpenEnded( rmesa,				\
-				       rmesa->swtcl.vertex_format,	\
 				       rmesa->swtcl.hw_primitive,	\
 				       nr );				\
    }									\

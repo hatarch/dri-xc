@@ -338,7 +338,10 @@ struct r200_state_atom {
 #define VTX_VTXFMT_1            2
 #define VTX_TCL_OUTPUT_VTXFMT_0 3
 #define VTX_TCL_OUTPUT_VTXFMT_1 4
-#define VTX_STATE_SIZE              5
+#define VTX_CMD_1               5
+#define VTX_TCL_OUTPUT_COMPSEL  6
+#define VTX_STATE_SIZE          7
+
 
 #define VTX_COLOR(v,n)   (((v)>>(R200_VTX_COLOR_0_SHIFT+(n)*2))&\
                          R200_VTX_COLOR_MASK)

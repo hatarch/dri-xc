@@ -164,7 +164,6 @@ do {									\
 		     0 );						\
 									\
       dest = r200AllocEltsOpenEnded( rmesa,				\
-				       rmesa->tcl.vertex_format,	\
 				       rmesa->tcl.hw_primitive,		\
 				       nr );				\
    }									\
@@ -193,9 +192,8 @@ static void EMIT_PRIM( GLcontext *ctx,
    /* Why couldn't this packet have taken an offset param?
     */
    r200EmitVbufPrim( rmesa,
-		       rmesa->tcl.vertex_format,
-		       rmesa->tcl.hw_primitive,
-		       count - start );
+		     rmesa->tcl.hw_primitive,
+		     count - start );
 }
 
 
@@ -209,6 +207,7 @@ static void EMIT_PRIM( GLcontext *ctx,
   ((NR) < 20 ||							\
    ((NR) < 40 &&						\
     rmesa->tcl.hw_primitive == (PRIM|				\
+			    R200_VF_TCL_OUTPUT_VTX_ENABLE|	\
 			        R200_VF_PRIM_WALK_IND)))
 #endif
 
@@ -250,7 +249,7 @@ void r200TclPrimitive( GLcontext *ctx,
 			 int hw_prim )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   GLuint newprim = hw_prim /* | R200_CP_VC_CNTL_TCL_ENABLE */;
+   GLuint newprim = hw_prim | R200_VF_TCL_OUTPUT_VTX_ENABLE;
 
    if (newprim != rmesa->tcl.hw_primitive ||
        !discreet_prim[hw_prim&0xf]) {

@@ -58,7 +58,7 @@ static void print_state_atom( struct r200_state_atom *state )
 
    fprintf(stderr, "emit %s/%d\n", state->name, state->cmd_size);
 
-   if (R200_DEBUG & DEBUG_VERBOSE) 
+   if (0 & R200_DEBUG & DEBUG_VERBOSE) 
       for (i = 0 ; i < state->cmd_size ; i++) 
 	 fprintf(stderr, "\t%s[%d]: %x\n", state->name, i, state->cmd[i]);
 
@@ -118,7 +118,6 @@ void r200EmitState( r200ContextPtr rmesa )
  * primtive.  
  */
 extern void r200EmitVbufPrim( r200ContextPtr rmesa,
-				GLuint vertex_format,
 				GLuint primitive,
 				GLuint vertex_nr )
 {
@@ -140,7 +139,6 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
    cmd[2].i = (primitive | 
 	       R200_VF_PRIM_WALK_LIST |
 	       R200_VF_COLOR_ORDER_RGBA |
-/* 	       R200_VF_TCL_OUTPUT_VTX_ENABLE | */
 	       (vertex_nr << R200_VF_VERTEX_NUMBER_SHIFT));
 
    if (R200_DEBUG & DEBUG_PRIMS)
@@ -154,7 +152,7 @@ void r200FlushElts( r200ContextPtr rmesa )
 {
    int *cmd = (int *)(rmesa->store.cmd_buf + rmesa->store.elts_start);
    int dwords;
-   int nr = (rmesa->store.cmd_used - (rmesa->store.elts_start + 16)) / 2;
+   int nr = (rmesa->store.cmd_used - (rmesa->store.elts_start + 12)) / 2;
 
    if (R200_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s\n", __FUNCTION__);
@@ -168,12 +166,11 @@ void r200FlushElts( r200ContextPtr rmesa )
    dwords = (rmesa->store.cmd_used - rmesa->store.elts_start) / 4;
 
    cmd[1] |= (dwords - 3) << 16;
-   cmd[3] |= nr << R200_VF_VERTEX_NUMBER_SHIFT;
+   cmd[2] |= nr << R200_VF_VERTEX_NUMBER_SHIFT;
 }
 
 
 GLushort *r200AllocEltsOpenEnded( r200ContextPtr rmesa,
-				    GLuint vertex_format,
 				    GLuint primitive,
 				    GLuint min_nr )
 {
@@ -181,7 +178,7 @@ GLushort *r200AllocEltsOpenEnded( r200ContextPtr rmesa,
    GLushort *retval;
 
    if (R200_DEBUG & DEBUG_IOCTL)
-      fprintf(stderr, "%s %d\n", __FUNCTION__, min_nr);
+      fprintf(stderr, "%s %d prim %x\n", __FUNCTION__, min_nr, primitive);
 
    assert((primitive & R200_VF_PRIM_WALK_IND));
    
@@ -195,15 +192,15 @@ GLushort *r200AllocEltsOpenEnded( r200ContextPtr rmesa,
    cmd[1].i = R200_CP_CMD_3D_DRAW_INDX_2;
    cmd[2].i = (primitive | 
 	       R200_VF_PRIM_WALK_IND |
-/* 	       R200_VF_TCL_OUTPUT_VTX_ENABLE | */
 	       R200_VF_COLOR_ORDER_RGBA);
 
-   retval = (GLushort *)(cmd+2);
+   
+   retval = (GLushort *)(cmd+3);
 
    if (R200_DEBUG & DEBUG_PRIMS)
-      fprintf(stderr, "%s: header 0x%x vfmt 0x%x prim %x \n",
+      fprintf(stderr, "%s: header 0x%x prim %x \n",
 	      __FUNCTION__,
-	      cmd[1].i, vertex_format, primitive);
+	      cmd[1].i, primitive);
 
    assert(!rmesa->dma.flush);
    rmesa->dma.flush = r200FlushElts;
@@ -291,7 +288,7 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
    if (R200_DEBUG & DEBUG_IOCTL) {
       fprintf(stderr, "%s from %s\n", __FUNCTION__, caller); 
 
-      if (R200_DEBUG & DEBUG_VERBOSE) 
+      if (0 & R200_DEBUG & DEBUG_VERBOSE) 
 	 for (i = 0 ; i < rmesa->store.cmd_used ; i += 4 )
 	    fprintf(stderr, "%d: %x\n", i/4, 
 		    *(int *)(&rmesa->store.cmd_buf[i]));
@@ -311,8 +308,10 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
 	 ret = r200SanityCmdBuffer( rmesa, 
 				    rmesa->numClipRects,
 				    rmesa->pClipRects);
-      if (!ret)
+      if (ret) {
+	 fprintf(stderr, "drmSanityCommandWrite: %d\n", ret);	 
 	 goto out;
+      }
    }
 
 
@@ -330,6 +329,8 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
    ret = drmCommandWrite( rmesa->dri.fd,
 			  DRM_RADEON_CMDBUF,
 			  &cmd, sizeof(cmd) );
+
+   fprintf(stderr, "drmCommandWrite: %d\n", ret);
 
  out:
    rmesa->store.primnr = 0;

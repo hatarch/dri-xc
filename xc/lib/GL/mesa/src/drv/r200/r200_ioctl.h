@@ -50,14 +50,12 @@ extern void r200EmitVertexAOS( r200ContextPtr rmesa,
 				 GLuint offset );
 
 extern void r200EmitVbufPrim( r200ContextPtr rmesa,
-				GLuint vertex_format,
 				GLuint primitive,
 				GLuint vertex_nr );
 
 extern void r200FlushElts( r200ContextPtr rmesa );
 
 extern GLushort *r200AllocEltsOpenEnded( r200ContextPtr rmesa,
-					   GLuint vertex_format,
 					   GLuint primitive,
 					   GLuint min_nr );
 
