@@ -95,10 +95,6 @@ drmBufPtr radeonGetBufferLocked( radeonContextPtr rmesa )
    return buf;
 }
 
-static void print_rect( XF86DRIClipRectPtr rect )
-{
-   fprintf(stderr, "%d,%d-%d,%d", rect->x1, rect->y1, rect->x2, rect->y2 );
-}
 
 static GLboolean intersect_rect( XF86DRIClipRectPtr out,
 				 XF86DRIClipRectPtr a,
@@ -287,17 +283,9 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
 	  */
 	 if ( rmesa->scissor ) {
 	    sarea->nbox = 0;
-	    
-/*  	    fprintf(stderr, "scissor rect: ");  */
-/*  	    print_rect( &rmesa->scissor_rect ); */
-/*  	    fprintf(stderr, "\n");  */
-	    
 
 	    for ( ; i < nr ; i++ ) {
 	       *b = pbox[i];	       
-/*  	       fprintf(stderr, "cliprect %d: ", i);  */
-/*  	       print_rect( b ); */
-/*  	       fprintf(stderr, "\n");  */
 	       if ( intersect_rect( b, b, &rmesa->scissor_rect ) ) {
 		  sarea->nbox++;
 		  b++;
@@ -385,8 +373,7 @@ void radeonEmitPrim( radeonContextPtr rmesa )
    ASSERT(rmesa->vertex_buffer);
    emit_prim( rmesa );
 
-   if (0 ||
-       rmesa->primnr == RADEON_MAX_PRIMS || 
+   if (rmesa->primnr == RADEON_MAX_PRIMS || 
        rmesa->statenr == RADEON_MAX_STATES) {
       LOCK_HARDWARE(rmesa);
       radeonFlushPrimsLocked(rmesa);

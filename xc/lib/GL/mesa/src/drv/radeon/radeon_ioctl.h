@@ -94,17 +94,22 @@ do {								\
 } while (0)
 
 
-static __inline void *radeonAllocDmaLow( radeonContextPtr rmesa, int bytes )
+static __inline void *radeonAllocDmaLow( radeonContextPtr rmesa, int bytes,
+					 const char *where )
 {
    if ( rmesa->vertex_low + bytes > rmesa->vertex_high ) {
-      if (0) fprintf(stderr, "radeonAllocDmaLow flush for %d bytes\n", bytes);
+      if (0) fprintf(stderr, "%s flush for %d (%d/%d/%d)\n", where, bytes,
+		     rmesa->vertex_last_prim,
+		     rmesa->vertex_low, rmesa->vertex_high);
       radeonFlushPrimsGetBuffer( rmesa );
    }
 
    {
       char *head = (char *)rmesa->vertex_addr + rmesa->vertex_low;
-      if (0) fprintf(stderr, "radeonAllocDmaLow %d bytes low %d high %d\n",
-		     bytes, rmesa->vertex_low, rmesa->vertex_high);
+      if (0) fprintf(stderr, "%s: alloc %d (%d/%d/%d)\n",
+		     where, bytes, 
+		     rmesa->vertex_last_prim,
+		     rmesa->vertex_low, rmesa->vertex_high);
       rmesa->vertex_low += bytes;
       return head;
    }

@@ -130,7 +130,7 @@ static __inline void radeon_draw_quad( radeonContextPtr rmesa,
 				       radeonVertexPtr v3 )
 {
    GLuint vertsize = rmesa->vertsize;
-   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 6 * vertsize * 4 );
+   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 6 * vertsize * 4, __FUNCTION__);
    GLuint j;
 
    rmesa->num_verts += 6;
@@ -149,7 +149,7 @@ static __inline void radeon_draw_triangle( radeonContextPtr rmesa,
 					   radeonVertexPtr v2 )
 {
    GLuint vertsize = rmesa->vertsize;
-   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 3 * vertsize * 4 );
+   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 3 * vertsize * 4, __FUNCTION__);
    GLuint j;
 
 /*     radeon_print_vertex( rmesa->glCtx, v0 ); */
@@ -167,7 +167,7 @@ static __inline void radeon_draw_line( radeonContextPtr rmesa,
 				       radeonVertexPtr v1 )
 {
    GLuint vertsize = rmesa->vertsize;
-   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 2 * vertsize * 4 );
+   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 2 * vertsize * 4, __FUNCTION__);
    GLuint j;
 
    rmesa->num_verts += 2;
@@ -179,7 +179,7 @@ static __inline void radeon_draw_point( radeonContextPtr rmesa,
 					radeonVertexPtr v0 )
 {
    int vertsize = rmesa->vertsize;
-   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, vertsize * 4 );
+   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, vertsize * 4, __FUNCTION__);
    int j;
 
    rmesa->num_verts += 1;
@@ -198,7 +198,7 @@ static __inline void radeon_elt_quad( radeonContextPtr rmesa,
 				      GLuint v2,
 				      GLuint v3 )
 {
-   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 6 * 2 );
+   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 6 * 2, __FUNCTION__);
    elts[0] = v0;
    elts[1] = v1;
    elts[2] = v3;
@@ -212,7 +212,7 @@ static __inline void radeon_elt_triangle( radeonContextPtr rmesa,
 					  GLuint v1,
 					  GLuint v2 )
 {
-   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 3 * 2 );
+   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 3 * 2, __FUNCTION__);
    elts[0] = v0;
    elts[1] = v1;
    elts[2] = v2;
@@ -222,7 +222,7 @@ static __inline void radeon_elt_line( radeonContextPtr rmesa,
 				      GLuint v0,
 				      GLuint v1 )
 {
-   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 2 * 2 );
+   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 2 * 2, __FUNCTION__);
    elts[0] = v0;
    elts[1] = v1;
 }
@@ -230,7 +230,7 @@ static __inline void radeon_elt_line( radeonContextPtr rmesa,
 static __inline void radeon_elt_point( radeonContextPtr rmesa,
 					GLuint v0 )
 {
-   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 1 * 2 );
+   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 1 * 2, __FUNCTION__);
    elts[0] = (GLushort)v0;
 }
 
@@ -689,7 +689,7 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
    GLuint vertsize = rmesa->vertsize;
-   GLuint *vb = radeonAllocDmaLow( rmesa, (n-2) * 3 * 4 * vertsize );
+   GLuint *vb = radeonAllocDmaLow( rmesa, (n-2) * 3 * 4 * vertsize, __FUNCTION__);
    GLubyte *radeonverts = (GLubyte *)rmesa->verts;			
    const GLuint shift = rmesa->vertex_stride_shift;       	
    const GLuint *start = (const GLuint *)VERT(elts[0]);

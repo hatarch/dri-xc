@@ -219,7 +219,7 @@ static const struct gl_pipeline_stage *radeon_pipeline[] = {
    &_tnl_texgen_stage, 
    &_tnl_texture_transform_stage, 
 				/* REMOVE: point attenuation stage */
-#if 0
+#if 1
    &_radeon_render_stage,	/* ADD: unclipped rastersetup-to-dma */
 #endif
    &_tnl_render_stage,		

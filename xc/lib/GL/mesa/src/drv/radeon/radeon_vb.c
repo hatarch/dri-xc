@@ -329,7 +329,7 @@ void radeon_emit_contiguous_verts( GLcontext *ctx, GLuint start, GLuint count )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint vertsize = rmesa->vertsize * 4;
-   CARD32 *dest = radeonAllocDmaLow( rmesa, (count-start)*vertsize );
+   CARD32 *dest = radeonAllocDmaLow( rmesa, (count-start)*vertsize, __FUNCTION__);
    rmesa->num_verts += count - start;
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertsize );
 }
@@ -345,7 +345,7 @@ void radeon_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
    rmesa->vertex_low = (rmesa->vertex_low + 63) & ~63; /* alignment */
    rmesa->vertex_last_prim = rmesa->vertex_low;
 
-   dest = radeonAllocDmaLow( rmesa, bufsz );
+   dest = radeonAllocDmaLow( rmesa, bufsz, __FUNCTION__);
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertsize );
    
    rmesa->retained_buffer = rmesa->vertex_buffer;

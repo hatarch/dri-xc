@@ -79,11 +79,13 @@ static GLboolean emit_elt_verts( GLcontext *ctx, GLuint start, GLuint count )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint nr = count - start;
 
+/*     fprintf(stderr, "%s: start %d count %d nr %d\n", __FUNCTION__, start, count, nr ); */
+
    if ( nr * rmesa->vertsize * 4 > RADEON_BUFFER_SIZE )
       return GL_FALSE;
 
    RADEON_STATECHANGE( rmesa, 0 );
-   radeon_emit_indexed_verts( ctx, start, nr );
+   radeon_emit_indexed_verts( ctx, start, count );
    return GL_TRUE;
 }
 
@@ -104,10 +106,10 @@ static void emit_elts( radeonContextPtr rmesa, GLuint *elts, GLuint nr )
    GLint i;
 
    if (rmesa->vertex_low == rmesa->vertex_last_prim) {
-      dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + nr * 2 );
+      dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + nr * 2, __FUNCTION__);
       dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);
    } else {
-      dest = (GLushort *)radeonAllocDmaLow( rmesa, nr * 2 );
+      dest = (GLushort *)radeonAllocDmaLow( rmesa, nr * 2, __FUNCTION__);
    }
 
    for ( i = 0 ; i < nr ; i += 2, dest += 2, elts += 2 ) {      
@@ -115,16 +117,18 @@ static void emit_elts( radeonContextPtr rmesa, GLuint *elts, GLuint nr )
    }
 }
 
-
+/* Emit indexed quads as indexed tris
+ */
 static __inline void emit_elt_quads( radeonContextPtr rmesa,
 				     GLuint *elts,
 				     GLuint nr )
 {
    GLushort *dest;
+   GLint quads = nr/4;
    GLint i;
 
    RADEON_STATECHANGE(rmesa, 0);
-   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + (nr/4)*6*2 );
+   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + quads*6*2, __FUNCTION__);
    dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);
 
    for ( i = 0 ; i < nr-3 ; i+=4, dest += 6, elts += 4 ) {
@@ -142,12 +146,13 @@ static __inline void emit_elt_quad_strips( radeonContextPtr rmesa,
 {
    GLushort *dest;
    GLint i;
+   GLint quads = (nr/2)-1;
 
    RADEON_STATECHANGE(rmesa, 0);
-   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + (nr/2)*6*2 );
+   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + quads*6*2, __FUNCTION__);
    dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);
 
-   for ( i = 0 ; i < nr-3 ; i += 2, dest += 6, elts += 2 ) {
+   for ( i = 0 ; i < quads ; i++, dest += 6, elts += 2 ) {
       EMIT_TWO_ELTS( dest,   elts[0], elts[1] );
       EMIT_TWO_ELTS( dest+2, elts[2], elts[1] );
       EMIT_TWO_ELTS( dest+4, elts[3], elts[2] );
@@ -156,23 +161,26 @@ static __inline void emit_elt_quad_strips( radeonContextPtr rmesa,
    RADEON_STATECHANGE(rmesa, 0);
 }
 
+/* Emit regular quads as indexed tris
+ */
 static __inline void emit_vert_quads( radeonContextPtr rmesa,
 				      GLuint start,
 				      GLuint count )
 {
    GLuint nr = count - start;
    GLushort *dest;
+   GLint quads = nr/4;
    GLint i;
 
 
    RADEON_STATECHANGE(rmesa, 0);
-   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + (nr/4)*6*2 );
+   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + quads*6*2, __FUNCTION__);
    dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);
 
-   for ( i = start ; i < count-3 ; i+=4, dest += 6 ) {
-      EMIT_TWO_ELTS( dest,   (i+0), (i+1) );
-      EMIT_TWO_ELTS( dest+2, (i+3), (i+1) );
-      EMIT_TWO_ELTS( dest+4, (i+2), (i+3) );
+   for ( i = 0 ; i < quads ; i++, dest += 6 ) {
+      EMIT_TWO_ELTS( dest,   (i*4+0), (i*4+1) );
+      EMIT_TWO_ELTS( dest+2, (i*4+3), (i*4+1) );
+      EMIT_TWO_ELTS( dest+4, (i*4+2), (i*4+3) );
    }
 
    RADEON_STATECHANGE(rmesa, 0);
@@ -184,17 +192,20 @@ static __inline void emit_vert_quad_strips( radeonContextPtr rmesa,
 {
    GLuint nr = count - start;
    GLushort *dest;
+   GLint quads = (nr/2)-1;
    GLint i;
 
+   if (quads <= 0) 
+      return;
 
    RADEON_STATECHANGE(rmesa, 0);
-   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + (nr/2)*6*2 );
+   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + quads*6*2, __FUNCTION__);
    dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);
 
-   for ( i = start ; i < count - 3 ; i+=2, dest += 6 ) {
-      EMIT_TWO_ELTS( dest,   (i+0), (i+1) );
-      EMIT_TWO_ELTS( dest+2, (i+2), (i+1) );
-      EMIT_TWO_ELTS( dest+4, (i+3), (i+2) );
+   for ( i = 0 ; i < quads ; i++, dest += 6 ) {
+      EMIT_TWO_ELTS( dest,   (i*2+0), (i*2+1) );
+      EMIT_TWO_ELTS( dest+2, (i*2+2), (i*2+1) );
+      EMIT_TWO_ELTS( dest+4, (i*2+3), (i*2+2) );
    }
 
    RADEON_STATECHANGE(rmesa, 0);
@@ -481,6 +492,8 @@ static void dma_render_quad_strip_verts( GLcontext *ctx,
    int currentsz = (((int)rmesa->vertex_high - (int)rmesa->vertex_low) / 
 		    (rmesa->vertsize * 4));
 
+/*     return; */
+
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
       if (emit_elt_verts( ctx, start, count )) {   
 	 int dmasz = (RADEON_BUFFER_SIZE - 20) / 2;
@@ -504,8 +517,8 @@ static void dma_render_quad_strip_verts( GLcontext *ctx,
 	 if (currentsz < 12)
 	    currentsz = dmasz;
 
-	 currentsz = currentsz/6*4;
-	 dmasz = dmasz/6*4;
+	 currentsz = currentsz/6*2;
+	 dmasz = dmasz/6*2;
 
 	 for (j = start; j < count - 3; j += nr - 2 ) {
 	    nr = MIN2( currentsz, count - j );
@@ -552,6 +565,8 @@ static void dma_render_quads_verts( GLcontext *ctx,
 				    GLuint count,
 				    GLuint flags )
 {
+/*     return; */
+
    /* Radeon doesn't have a quad primitive type -- try to simulate it
     * using indexed vertices and the triangle primitive:
     */
@@ -916,8 +931,8 @@ static void dma_render_quad_strip_elts( GLcontext *ctx,
       radeonRasterPrimitive( ctx, (RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST |
 				   RADEON_CP_VC_CNTL_PRIM_WALK_IND));
 
-      currentsz = currentsz/6*4;
-      dmasz = dmasz/6*4;
+      currentsz = currentsz/6*2;
+      dmasz = dmasz/6*2;
 
       for (j = start; j < count - 3; j += nr - 2 ) {
 	 nr = MIN2( currentsz, count - j );
