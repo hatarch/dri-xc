@@ -58,17 +58,21 @@ grBufferClearExt_t grBufferClearExtPtr = NULL;
 FxI32
 FX_grGetInteger_NoLock(FxU32 pname)
 {
-    FxU32 grname;
-    FxI32 result;
-
     switch (pname) {
     case FX_FOG_TABLE_ENTRIES:
     case FX_GLIDE_STATE_SIZE:
     case FX_LFB_PIXEL_PIPE:
     case FX_PENDING_BUFFERSWAPS:
     case FX_TEXTURE_ALIGN:
-        grname = pname;
-        break;
+    case GR_STATS_PIXELS_DEPTHFUNC_FAIL:
+    case GR_STATS_PIXELS_IN:
+    case GR_STATS_PIXELS_OUT:
+        {
+            FxI32 result;
+            FxU32 grname = pname;
+            grGet(grname, 4, &result);
+            return result;
+        }
     case FX_ZDEPTH_MAX:
         {
             FxI32 zvals[2];
@@ -79,18 +83,16 @@ FX_grGetInteger_NoLock(FxU32 pname)
         if (MESA_VERBOSE & VERBOSE_DRIVER) {
             fprintf(stderr, "Wrong parameter in FX_grGetInteger!\n");
         }
-        return -1;
     }
 
-    grGet(grname, 4, &result);
-    return result;
+    return 0;
 }
+
 
 FxI32
 FX_grGetInteger(fxMesaContext fxMesa, FxU32 pname)
 {
     int result;
-
     BEGIN_BOARD_LOCK(fxMesa);
     result = FX_grGetInteger_NoLock(pname);
     END_BOARD_LOCK(fxMesa);
