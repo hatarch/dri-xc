@@ -1421,11 +1421,12 @@ fxDDInitExtensions(GLcontext * ctx)
         gl_extensions_enable(ctx, "GL_3DFX_texture_compression_FXT1");
         {
             char *legacy_str = getenv("FX_GL_COMPRESS_LEGACY_TEXTURES");
-            if (!legacy_str || ((legacy_str[0] == '1')
+            if (!legacy_str || ((legacy_str[0] == '0')
                                 && (legacy_str[1] == '\0'))) {
                 gl_extensions_add(ctx, ALWAYS_ENABLED, "GL_S3_s3tc", 0);
             }
         }
+        gl_extensions_enable(ctx, "GL_EXT_texture_env_combine");
     }
 
     /* Example of hooking in an extension function.
