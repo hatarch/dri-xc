@@ -1498,12 +1498,12 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		       "DRI disabled on Mobility 128 by default\n");
 	    info->directRenderingEnabled = FALSE;
 #endif
-	} else if (maxy <= pScrn->virtualY * 3) {
+	} else if (maxy <= pScrn->virtualY * 4) {
 	    xf86DrvMsg(scrnIndex, X_WARNING,
 		       "Static buffer allocation failed -- "
 		       "need at least %d kB video memory\n",
 		       (pScrn->displayWidth * pScrn->virtualY *
-			info->CurrentLayout.pixel_bytes * 3 + 1023) / 1024);
+			info->CurrentLayout.pixel_bytes * 4 + 1023) / 1024);
 	    info->directRenderingEnabled = FALSE;
 	} else {
 	    info->directRenderingEnabled = R128DRIScreenInit(pScreen);
