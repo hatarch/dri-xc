@@ -58,7 +58,7 @@ NormalLintTarget($(PROFSRC))
 		mesa/src/swrast/?*.o \
 		mesa/src/swrast_setup/?*.o \
 		mesa/src/array_cache/?*.o \
-		mesa/src/math/?*.o 
+		mesa/src/math/?*.o
 
 #ifdef i386Architecture
 ASM_BASE_OBJS = mesa/src/X86/common_x86_asm.o \
@@ -78,11 +78,9 @@ ASM_BASE_OBJS = mesa/src/X86/common_x86_asm.o \
 #if MesaUse3DNow
    3DNOW_OBJS = mesa/src/X86/3dnow_norm_raw.o \
 		mesa/src/X86/3dnow_vertex.o \
-		mesa/src/X86/3dnow_xform_masked1.o \
 		mesa/src/X86/3dnow_xform_masked2.o \
 		mesa/src/X86/3dnow_xform_masked3.o \
 		mesa/src/X86/3dnow_xform_masked4.o \
-		mesa/src/X86/3dnow_xform_raw1.o \
 		mesa/src/X86/3dnow_xform_raw2.o \
 		mesa/src/X86/3dnow_xform_raw3.o \
 		mesa/src/X86/3dnow_xform_raw4.o
@@ -90,11 +88,9 @@ ASM_BASE_OBJS = mesa/src/X86/common_x86_asm.o \
 #if MesaUseKatmai
   KATMAI_OBJS = mesa/src/X86/katmai_norm_raw.o \
 		mesa/src/X86/katmai_vertex.o \
-		mesa/src/X86/katmai_xform_masked1.o \
 		mesa/src/X86/katmai_xform_masked2.o \
 		mesa/src/X86/katmai_xform_masked3.o \
 		mesa/src/X86/katmai_xform_masked4.o \
-		mesa/src/X86/katmai_xform_raw1.o \
 		mesa/src/X86/katmai_xform_raw2.o \
 		mesa/src/X86/katmai_xform_raw3.o \
 		mesa/src/X86/katmai_xform_raw4.o
@@ -300,7 +296,7 @@ MakeSubdirs($(GLXSUBDIRS))
 #ifdef OS2Architecture
         OBJS = $(LIBNAME).a
 #else
-        OBJS = $(GLXOBJS) $(DRIOBJS) $(DRVOBJS) 
+        OBJS = $(GLXOBJS) $(DRIOBJS) $(DRVOBJS)
 #endif
 
 #if HasSharedLibraries
