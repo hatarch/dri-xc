@@ -141,6 +141,21 @@ extern void r128FireBlitLocked( r128ContextPtr r128ctx, drmBufPtr buffer,
 				GLint offset, GLint pitch, GLint format,
 				GLint x, GLint y, GLint width, GLint height );
 
+
+extern void r128WriteDepthSpanLocked( r128ContextPtr r128ctx,
+				      GLuint n, GLint x, GLint y,
+				      const GLdepth depth[],
+				      const GLubyte mask[] );
+extern void r128WriteDepthPixelsLocked( r128ContextPtr r128ctx, GLuint n,
+					const GLint x[], const GLint y[],
+					const GLdepth depth[],
+					const GLubyte mask[] );
+extern void r128ReadDepthSpanLocked( r128ContextPtr r128ctx,
+				     GLuint n, GLint x, GLint y );
+extern void r128ReadDepthPixelsLocked( r128ContextPtr r128ctx, GLuint n,
+				       const GLint x[], const GLint y[] );
+
+
 extern void r128SwapBuffers( r128ContextPtr r128ctx );
 
 

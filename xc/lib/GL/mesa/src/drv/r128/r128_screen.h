@@ -81,6 +81,7 @@ typedef struct {
     unsigned int	backOffset, backPitch;
     unsigned int	depthX, depthY;	/* Start of shared depth buffer */
     unsigned int	depthOffset, depthPitch;
+    unsigned int	spanOffset;
 
     int			chipset;
     int                 IsPCI;		/* Current card is a PCI card */

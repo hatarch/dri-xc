@@ -186,8 +186,10 @@ struct r128_context {
 
    /* CCE command packets
     */
+#if 0
    CARD32		*CCEbuf;	/* buffer to submit to CCE */
    GLuint		CCEcount;	/* number of dwords in CCEbuf */
+#endif
    GLint		CCEtimeout;	/* number of times to loop
 					   before exiting */
 

@@ -714,8 +714,7 @@ static void r128DDSetReadBuffer( GLcontext *ctx,
 static void r128DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
-   CARD32 *stipple = (CARD32 *)mask;
-   GLuint i;
+   GLuint *stipple = (GLuint *)mask;
 
    FLUSH_BATCH( r128ctx );
    ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
@@ -730,11 +729,7 @@ static void r128DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 
    LOCK_HARDWARE( r128ctx );
 
-   R128CCE0( R128_CCE_PACKET0, R128_BRUSH_DATA0, 31 );
-   for ( i = 0 ; i < 32 ; i++ ) {
-      R128CCE( stipple[i] );
-   }
-   R128CCE_SUBMIT_PACKET();
+   drmR128PolygonStipple( r128ctx->driFd, stipple );
 
    UNLOCK_HARDWARE( r128ctx );
 

@@ -171,33 +171,17 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
     r128Screen->fbStride         = sPriv->fbStride;
     r128Screen->fbSize           = sPriv->fbSize;
 
-    r128Screen->frontX           = r128DRIPriv->fbX;
-    r128Screen->frontY           = r128DRIPriv->fbY;
-    r128Screen->frontOffset      = (r128DRIPriv->fbY *
-				    r128Screen->fbStride +
-				    r128DRIPriv->fbX * cpp);
-    r128Screen->frontPitch       = r128Screen->fbStride / cpp;
+    r128Screen->frontOffset      = r128DRIPriv->frontOffset;
+    r128Screen->frontPitch       = r128DRIPriv->frontPitch;
+    r128Screen->backOffset       = r128DRIPriv->backOffset;
+    r128Screen->backPitch        = r128DRIPriv->backPitch;
+    r128Screen->depthOffset      = r128DRIPriv->depthOffset;
+    r128Screen->depthPitch       = r128DRIPriv->depthPitch;
+    r128Screen->spanOffset       = r128DRIPriv->spanOffset;
 
-    r128Screen->backX            = r128DRIPriv->backX;
-    r128Screen->backY            = r128DRIPriv->backY;
-    r128Screen->backOffset       = (r128DRIPriv->backY *
-				    r128Screen->fbStride +
-				    r128Screen->backX * cpp);
-    r128Screen->backPitch        = r128Screen->fbStride / cpp;
-
-    r128Screen->depthX           = r128DRIPriv->depthX;
-    r128Screen->depthY           = r128DRIPriv->depthY;
-    r128Screen->depthOffset      = (r128DRIPriv->depthY *
-				    r128Screen->fbStride +
-				    r128Screen->depthX * cpp);
-    r128Screen->depthPitch       = r128Screen->fbStride / cpp;
-
-    r128Screen->texOffset[R128_LOCAL_TEX_HEAP]     = (r128DRIPriv->textureY *
-						      r128Screen->fbStride +
-						      r128DRIPriv->textureX *
-						      (r128Screen->bpp/8));
-    r128Screen->texSize[R128_LOCAL_TEX_HEAP]       = r128DRIPriv->textureSize;
-    r128Screen->log2TexGran[R128_LOCAL_TEX_HEAP]   = r128DRIPriv->log2TexGran;
+    r128Screen->texOffset[R128_LOCAL_TEX_HEAP]   = r128DRIPriv->textureOffset;
+    r128Screen->texSize[R128_LOCAL_TEX_HEAP]     = r128DRIPriv->textureSize;
+    r128Screen->log2TexGran[R128_LOCAL_TEX_HEAP] = r128DRIPriv->log2TexGran;
 
     if (r128Screen->IsPCI) {
 	r128Screen->texOffset[R128_AGP_TEX_HEAP]   = 0;

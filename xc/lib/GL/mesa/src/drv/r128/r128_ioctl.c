@@ -528,6 +528,190 @@ static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 }
 
 
+/* ================================================================
+ * Depth spans, pixels
+ */
+
+void r128WriteDepthSpanLocked( r128ContextPtr r128ctx,
+			       GLuint n, GLint x, GLint y,
+			       const GLdepth depth[],
+			       const GLubyte mask[] )
+{
+   XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
+   int nbox = r128ctx->numClipRects;
+   int fd = r128ctx->driScreen->fd;
+   int i;
+
+   if ( !nbox || !n ) {
+      return;
+   }
+   if ( nbox >= R128_NR_SAREA_CLIPRECTS ) {
+      r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
+   }
+
+   if ( !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
+   {
+      if ( nbox < 3 ) {
+	 r128ctx->sarea->nbox = 0;
+      } else {
+	 r128ctx->sarea->nbox = nbox;
+      }
+
+      drmR128WriteDepthSpan( fd, n, x, y, depth, mask );
+   }
+   else
+   {
+      for (i = 0 ; i < nbox ; ) {
+	 int nr = MIN2( i + R128_NR_SAREA_CLIPRECTS, nbox );
+	 XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
+
+	 r128ctx->sarea->nbox = nr - i;
+	 for ( ; i < nr ; i++) {
+	    *b++ = pbox[i];
+	 }
+
+	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
+	 drmR128WriteDepthSpan( fd, n, x, y, depth, mask );
+      }
+   }
+
+   r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
+}
+
+void r128WriteDepthPixelsLocked( r128ContextPtr r128ctx, GLuint n,
+				 const GLint x[], const GLint y[],
+				 const GLdepth depth[],
+				 const GLubyte mask[] )
+{
+   XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
+   int nbox = r128ctx->numClipRects;
+   int fd = r128ctx->driScreen->fd;
+   int i;
+
+   if ( !nbox || !n ) {
+      return;
+   }
+   if ( nbox >= R128_NR_SAREA_CLIPRECTS ) {
+      r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
+   }
+
+   if ( !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
+   {
+      if ( nbox < 3 ) {
+	 r128ctx->sarea->nbox = 0;
+      } else {
+	 r128ctx->sarea->nbox = nbox;
+      }
+
+      drmR128WriteDepthPixels( fd, n, x, y, depth, mask );
+   }
+   else
+   {
+      for (i = 0 ; i < nbox ; ) {
+	 int nr = MIN2( i + R128_NR_SAREA_CLIPRECTS, nbox );
+	 XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
+
+	 r128ctx->sarea->nbox = nr - i;
+	 for ( ; i < nr ; i++) {
+	    *b++ = pbox[i];
+	 }
+
+	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
+	 drmR128WriteDepthPixels( fd, n, x, y, depth, mask );
+      }
+   }
+
+   r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
+}
+
+void r128ReadDepthSpanLocked( r128ContextPtr r128ctx,
+			      GLuint n, GLint x, GLint y )
+{
+   XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
+   int nbox = r128ctx->numClipRects;
+   int fd = r128ctx->driScreen->fd;
+   int i;
+
+   if ( !nbox || !n ) {
+      return;
+   }
+   if ( nbox >= R128_NR_SAREA_CLIPRECTS ) {
+      r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
+   }
+
+   if ( !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
+   {
+      if ( nbox < 3 ) {
+	 r128ctx->sarea->nbox = 0;
+      } else {
+	 r128ctx->sarea->nbox = nbox;
+      }
+
+      drmR128ReadDepthSpan( fd, n, x, y );
+   }
+   else
+   {
+      for (i = 0 ; i < nbox ; ) {
+	 int nr = MIN2( i + R128_NR_SAREA_CLIPRECTS, nbox );
+	 XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
+
+	 r128ctx->sarea->nbox = nr - i;
+	 for ( ; i < nr ; i++) {
+	    *b++ = pbox[i];
+	 }
+
+	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
+	 drmR128ReadDepthSpan( fd, n, x, y );
+      }
+   }
+
+   r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
+}
+
+void r128ReadDepthPixelsLocked( r128ContextPtr r128ctx, GLuint n,
+				const GLint x[], const GLint y[] )
+{
+   XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
+   int nbox = r128ctx->numClipRects;
+   int fd = r128ctx->driScreen->fd;
+   int i;
+
+   if ( !nbox || !n ) {
+      return;
+   }
+   if ( nbox >= R128_NR_SAREA_CLIPRECTS ) {
+      r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
+   }
+
+   if ( !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
+   {
+      if ( nbox < 3 ) {
+	 r128ctx->sarea->nbox = 0;
+      } else {
+	 r128ctx->sarea->nbox = nbox;
+      }
+
+      drmR128ReadDepthPixels( fd, n, x, y );
+   }
+   else
+   {
+      for (i = 0 ; i < nbox ; ) {
+	 int nr = MIN2( i + R128_NR_SAREA_CLIPRECTS, nbox );
+	 XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
+
+	 r128ctx->sarea->nbox = nr - i;
+	 for ( ; i < nr ; i++) {
+	    *b++ = pbox[i];
+	 }
+
+	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
+	 drmR128ReadDepthPixels( fd, n, x, y );
+      }
+   }
+
+   r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
+}
+
 
 /* ================================================================
  * Deprecated function...

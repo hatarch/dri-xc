@@ -50,12 +50,10 @@ typedef struct {
 
    unsigned int fb_bpp;
    unsigned int front_offset, front_pitch;
-   unsigned int front_x, front_y;
    unsigned int back_offset, back_pitch;
-   unsigned int back_x, back_y;
    unsigned int depth_bpp;
    unsigned int depth_offset, depth_pitch;
-   unsigned int depth_x, depth_y;
+   unsigned int span_offset;
 
    unsigned int fb_offset;
    unsigned int mmio_offset;
@@ -64,13 +62,6 @@ typedef struct {
    unsigned int buffers_offset;
    unsigned int agp_textures_offset;
 } drmR128Init;
-
-typedef struct {
-   int index;
-   unsigned short x, y;
-   unsigned short width, height;
-   int padding;
-} drmR128BlitRectRec, *drmR128BlitRectPtr;
 
 extern int drmR128InitCCE( int fd, drmR128Init *info );
 extern int drmR128CleanupCCE( int fd );
@@ -96,6 +87,19 @@ extern int drmR128FlushIndices( int fd, int prim, int index,
 extern int drmR128TextureBlit( int fd, int index,
 			       int offset, int pitch, int format,
 			       int x, int y, int width, int height );
+
+extern int drmR128WriteDepthSpan( int fd, int n, int x, int y,
+				  const unsigned int depth[],
+				  const unsigned char mask[] );
+extern int drmR128WriteDepthPixels( int fd, int n,
+				    const int x[], const int y[],
+				    const unsigned int depth[],
+				    const unsigned char mask[] );
+extern int drmR128ReadDepthSpan( int fd, int n, int x, int y );
+extern int drmR128ReadDepthPixels( int fd, int n,
+				   const int x[], const int y[] );
+
+extern int drmR128PolygonStipple( int fd, unsigned int *mask );
 
 extern int drmR128SubmitPacket( int fd, void *buffer,
 				int *count, int flags );

@@ -1412,7 +1412,6 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     ScrnInfoPtr pScrn  = xf86Screens[pScreen->myNum];
     R128InfoPtr info   = R128PTR(pScrn);
     BoxRec      MemBox;
-    int         y2;
 
     R128TRACE(("R128ScreenInit %x %d\n", pScrn->memPhysBase, pScrn->fbOffset));
 
@@ -1426,6 +1425,8 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #ifdef XF86DRI
     info->fbX          = 0;
     info->fbY          = 0;
+    info->frontOffset  = 0;
+    info->frontPitch   = pScrn->displayWidth;
 #endif
 
     info->PaletteSavedOnVT = FALSE;
@@ -1462,21 +1463,26 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			   info->CurrentLayout.pixel_bytes);
 	int maxy        = info->FbMapSize / width_bytes;
 
-	if (!xf86ReturnOptValBool(R128Options, OPTION_NOACCEL, FALSE) &&
-	    (maxy > pScrn->virtualY * 3)
-#if 0
+	if (xf86ReturnOptValBool(R128Options, OPTION_NOACCEL, FALSE)) {
+	    xf86DrvMsg(scrnIndex, X_WARNING,
+		       "Acceleration disabled, not initializing the DRI");
+	    info->directRenderingEnabled = FALSE;
+#if 1
+	} else if (info->HasPanelRegs) {
 	    /* FIXME: Disable 3D support for FPs until it is tested  */
-	    && !info->HasPanelRegs
+	    xf86DrvMsg(scrnIndex, X_WARNING,
+		       "DRI disabled on Mobility 128 by default");
+	    info->directRenderingEnabled = FALSE;
 #endif
-	    ) {
-	    info->directRenderingEnabled = R128DRIScreenInit(pScreen);
-	} else {
+	} else if (maxy <= pScrn->virtualY * 3) {
 	    xf86DrvMsg(scrnIndex, X_WARNING,
 		       "Static buffer allocation failed -- "
 		       "need at least %d kB video memory\n",
 		       (pScrn->displayWidth * pScrn->virtualY *
 			info->CurrentLayout.pixel_bytes * 3 + 1023) / 1024);
 	    info->directRenderingEnabled = FALSE;
+	} else {
+	    info->directRenderingEnabled = R128DRIScreenInit(pScreen);
 	}
     }
 #endif
@@ -1552,165 +1558,205 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     R128DGAInit(pScreen);
 
 				/* Memory manager setup */
-    MemBox.x1 = 0;
-    MemBox.y1 = 0;
-    MemBox.x2 = pScrn->displayWidth;
-    y2        = (info->FbMapSize
-		 / (pScrn->displayWidth * info->CurrentLayout.pixel_bytes));
-    if (y2 >= 32768) y2 = 32767; /* because MemBox.y2 is signed short */
-    MemBox.y2 = y2;
+#ifdef XF86DRI
+    if (info->directRenderingEnabled) {
+       FBAreaPtr fbarea;
+       int width_bytes = (pScrn->displayWidth *
+			  info->CurrentLayout.pixel_bytes);
+       int cpp = info->CurrentLayout.pixel_bytes;
+       int bufferSize = pScrn->virtualY * width_bytes;
+       int l, total;
+       int scanlines;
 
+       switch (info->CCEMode) {
+       case R128_DEFAULT_CCE_PIO_MODE:
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CCE in PIO mode\n");
+	  break;
+       case R128_DEFAULT_CCE_BM_MODE:
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CCE in BM mode\n");
+	  break;
+       default:
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CCE in UNKNOWN mode\n");
+	  break;
+       }
+
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		  "Using %d MB AGP aperture\n", info->agpSize);
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		  "Using %d MB for the ring buffer\n", info->ringSize);
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		  "Using %d MB for vertex/indirect buffers\n", info->bufSize);
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		  "Using %d MB for AGP textures\n", info->agpTexSize);
+
+       /* Try for front, back, depth, and two framebuffers worth of
+	* pixmap cache.  Should be enough for a fullscreen background
+	* image plus some leftovers.
+	*/
+       info->textureSize = info->FbMapSize - 5 * bufferSize;
+
+       /* If that gives us less than half the available memory, let's
+	* be greedy and grab some more.  Sorry, I care more about 3D
+	* performance than playing nicely, and you'll get around a full
+	* framebuffer's worth of pixmap cache anyway.
+	*/
+       if ( info->textureSize < info->FbMapSize / 2 ) {
+	  info->textureSize = info->FbMapSize - 4 * bufferSize;
+       }
+
+       l = R128MinBits((info->textureSize-1) / R128_NR_TEX_REGIONS);
+       if (l < R128_LOG_TEX_GRANULARITY) l = R128_LOG_TEX_GRANULARITY;
+
+       /* Round the texture size up to the nearest whole number of
+	* texture regions.  Again, be greedy about this, don't round
+	* down.
+	*/
+       info->log2TexGran = l;
+       info->textureSize = ((info->textureSize >> l) + 1) << l;
+
+       total = info->FbMapSize - info->textureSize;
+       scanlines = total / width_bytes;
+       if (scanlines > 8191) scanlines = 8191;
+
+       /* Recalculate the texture offset and size to accomodate any
+	* rounding to a whole number of scanlines.
+	* FIXME: Is this actually needed?
+	*/
+       info->textureOffset = scanlines * width_bytes;
+       info->textureSize = info->FbMapSize - info->textureOffset;
+
+       MemBox.x1 = 0;
+       MemBox.y1 = 0;
+       MemBox.x2 = pScrn->displayWidth;
+       MemBox.y2 = scanlines;
+
+       if (!xf86InitFBManager(pScreen, &MemBox)) {
+	  xf86DrvMsg(scrnIndex, X_ERROR,
+		     "Memory manager initialization to (%d,%d) (%d,%d) failed\n",
+		     MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2);
+	  return FALSE;
+       } else {
+	  int       width, height;
+
+	  xf86DrvMsg(scrnIndex, X_INFO,
+		     "Memory manager initialized to (%d,%d) (%d,%d)\n",
+		     MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2);
+	  if ((fbarea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
+						  2, 0, NULL, NULL, NULL))) {
+	     xf86DrvMsg(scrnIndex, X_INFO,
+			"Reserved area from (%d,%d) to (%d,%d)\n",
+			fbarea->box.x1, fbarea->box.y1,
+			fbarea->box.x2, fbarea->box.y2);
+	  } else {
+	     xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve area\n");
+	  }
+	  if (xf86QueryLargestOffscreenArea(pScreen, &width,
+					    &height, 0, 0, 0)) {
+	     xf86DrvMsg(scrnIndex, X_INFO,
+			"Largest offscreen area available: %d x %d\n",
+			width, height);
+	  }
+       }
+
+				/* Allocate the shared back buffer */
+       if ((fbarea = xf86AllocateOffscreenArea(pScreen,
+					       pScrn->virtualX,
+					       pScrn->virtualY,
+					       32, NULL, NULL, NULL))) {
+	  xf86DrvMsg(scrnIndex, X_INFO,
+		     "Reserved back buffer from (%d,%d) to (%d,%d)\n",
+		     fbarea->box.x1, fbarea->box.y1,
+		     fbarea->box.x2, fbarea->box.y2);
+
+	  info->backX = fbarea->box.x1;
+	  info->backY = fbarea->box.y1;
+	  info->backOffset = (fbarea->box.y1 * width_bytes +
+			       fbarea->box.x1 * cpp);
+	  info->backPitch = pScrn->displayWidth;
+       } else {
+	  xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve back buffer\n");
+	  info->backX = -1;
+	  info->backY = -1;
+	  info->backOffset = -1;
+	  info->backPitch = -1;
+       }
+
+				/* Allocate the shared depth buffer */
+       if ((fbarea = xf86AllocateOffscreenArea(pScreen,
+					       pScrn->virtualX,
+					       pScrn->virtualY + 1,
+					       32, NULL, NULL, NULL))) {
+	  xf86DrvMsg(scrnIndex, X_INFO,
+		     "Reserved depth buffer from (%d,%d) to (%d,%d)\n",
+		     fbarea->box.x1, fbarea->box.y1,
+		     fbarea->box.x2, fbarea->box.y2);
+
+	  info->depthX = fbarea->box.x1;
+	  info->depthY = fbarea->box.y1;
+	  info->depthOffset = (fbarea->box.y1 * width_bytes +
+			       fbarea->box.x1 * cpp);
+	  info->depthPitch = pScrn->displayWidth;
+	  info->spanOffset = ((fbarea->box.y2 - 1) * width_bytes +
+			      fbarea->box.x1 * cpp);
+	  xf86DrvMsg(scrnIndex, X_INFO,
+		     "Reserved depth span from (%d,%d) offset 0x%x\n",
+		     fbarea->box.x1, fbarea->box.y2 - 1, info->spanOffset);
+       } else {
+	  xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve depth buffer\n");
+	  info->depthX = -1;
+	  info->depthY = -1;
+	  info->depthOffset = -1;
+	  info->depthPitch = -1;
+	  info->spanOffset = -1;
+       }
+
+       xf86DrvMsg(scrnIndex, X_INFO,
+		  "Reserved %d kb for textures at offset 0x%x\n",
+		  info->textureSize/1024, total);
+    }
+    else
+#endif
+    {
+	MemBox.x1 = 0;
+	MemBox.y1 = 0;
+	MemBox.x2 = pScrn->displayWidth;
+	MemBox.y2 = (info->FbMapSize
+		     / (pScrn->displayWidth *
+			info->CurrentLayout.pixel_bytes));
 				/* The acceleration engine uses 14 bit
 				   signed coordinates, so we can't have any
 				   drawable caches beyond this region. */
-    if (MemBox.y2 > 8191) MemBox.y2 = 8191;
+	if (MemBox.y2 > 8191) MemBox.y2 = 8191;
 
-    if (!xf86InitFBManager(pScreen, &MemBox)) {
-	xf86DrvMsg(scrnIndex, X_ERROR,
-		   "Memory manager initialization to (%d,%d) (%d,%d) failed\n",
-		   MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2);
-	return FALSE;
-    } else {
-	int       width, height;
-	FBAreaPtr fbarea;
-
-	xf86DrvMsg(scrnIndex, X_INFO,
-		   "Memory manager initialized to (%d,%d) (%d,%d)\n",
-		   MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2);
-	if ((fbarea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
-						2, 0, NULL, NULL, NULL))) {
-	    xf86DrvMsg(scrnIndex, X_INFO,
-		       "Reserved area from (%d,%d) to (%d,%d)\n",
-		       fbarea->box.x1, fbarea->box.y1,
-		       fbarea->box.x2, fbarea->box.y2);
-	} else {
-	    xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve area\n");
-	}
-	if (xf86QueryLargestOffscreenArea(pScreen, &width, &height, 0, 0, 0)) {
-	    xf86DrvMsg(scrnIndex, X_INFO,
-		       "Largest offscreen area available: %d x %d\n",
-		       width, height);
-	}
-    }
-
-#ifdef XF86DRI
-				/* Allocate frame buffer space for the
-				   shared back and depth buffers as well
-				   as for local textures. */
-    if (info->directRenderingEnabled) {
-	FBAreaPtr fbarea;
-	int       width_bytes = (pScrn->displayWidth *
-				 info->CurrentLayout.pixel_bytes);
-	int       maxy        = info->FbMapSize / width_bytes;
-	int       l;
-
-	switch (info->CCEMode) {
-	case R128_DEFAULT_CCE_PIO_MODE:
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CCE in PIO mode\n");
-	    break;
-	case R128_DEFAULT_CCE_BM_MODE:
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CCE in BM mode\n");
-	    break;
-	default:
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CCE in UNKNOWN mode\n");
-	    break;
-	}
-
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB AGP aperture\n", info->agpSize);
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for the ring buffer\n", info->ringSize);
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for vertex/indirect buffers\n", info->bufSize);
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for AGP textures\n", info->agpTexSize);
-
-				/* Allocate the shared back buffer */
-	if ((fbarea = xf86AllocateOffscreenArea(pScreen,
-						pScrn->virtualX,
-						pScrn->virtualY,
-						32, NULL, NULL, NULL))) {
-	    xf86DrvMsg(scrnIndex, X_INFO,
-		       "Reserved back buffer from (%d,%d) to (%d,%d)\n",
-		       fbarea->box.x1, fbarea->box.y1,
-		       fbarea->box.x2, fbarea->box.y2);
-
-	    info->backX = fbarea->box.x1;
-	    info->backY = fbarea->box.y1;
-	} else {
-	    xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve back buffer\n");
-	    info->backX = -1;
-	    info->backY = -1;
-	}
-
-				/* Allocate the shared depth buffer */
-	if ((fbarea = xf86AllocateOffscreenArea(pScreen,
-						pScrn->virtualX,
-						pScrn->virtualY,
-						32, NULL, NULL, NULL))) {
-	    xf86DrvMsg(scrnIndex, X_INFO,
-		       "Reserved depth buffer from (%d,%d) to (%d,%d)\n",
-		       fbarea->box.x1, fbarea->box.y1,
-		       fbarea->box.x2, fbarea->box.y2);
-
-	    info->depthX = fbarea->box.x1;
-	    info->depthY = fbarea->box.y1;
-	} else {
-	    xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve depth buffer\n");
-	    info->depthX = -1;
-	    info->depthY = -1;
-	}
-
-				/* Allocate local texture space */
-	if (((maxy - MemBox.y2 - 1) * width_bytes) >
-	    (pScrn->virtualX * pScrn->virtualY * 2 *
-	     info->CurrentLayout.pixel_bytes)) {
-	    info->textureX = 0;
-	    info->textureY = MemBox.y2 + 1;
-	    info->textureSize = (maxy - MemBox.y2 - 1) * width_bytes;
-
-	    l = R128MinBits((info->textureSize-1) / R128_NR_TEX_REGIONS);
-	    if (l < R128_LOG_TEX_GRANULARITY) l = R128_LOG_TEX_GRANULARITY;
-
-	    info->log2TexGran = l;
-	    info->textureSize = (info->textureSize >> l) << l;
-
-	    xf86DrvMsg(scrnIndex, X_INFO,
-		       "Reserved %d kb for textures: (%d,%d)-(%d,%d)\n",
-		       info->textureSize/1024,
-		       info->textureX,      info->textureY,
-		       pScrn->displayWidth, maxy);
-	} else if ((fbarea = xf86AllocateOffscreenArea(pScreen,
-						       pScrn->virtualX,
-						       pScrn->virtualY * 2,
-						       32,
-						       NULL, NULL, NULL))) {
-	    info->textureX = fbarea->box.x1;
-	    info->textureY = fbarea->box.y1;
-	    info->textureSize = ((fbarea->box.y2 - fbarea->box.y1) *
-				 (fbarea->box.x2 - fbarea->box.x1) *
-				 info->CurrentLayout.pixel_bytes);
-
-	    l = R128MinBits((info->textureSize-1) / R128_NR_TEX_REGIONS);
-	    if (l < R128_LOG_TEX_GRANULARITY) l = R128_LOG_TEX_GRANULARITY;
-
-	    info->log2TexGran = l;
-	    info->textureSize = (info->textureSize >> l) << l;
-
-	    xf86DrvMsg(scrnIndex, X_INFO,
-		       "Reserved %d kb for textures: (%d,%d)-(%d,%d)\n",
-		       info->textureSize/1024,
-		       fbarea->box.x1, fbarea->box.y1,
-		       fbarea->box.x2, fbarea->box.y2);
-	} else {
+	if (!xf86InitFBManager(pScreen, &MemBox)) {
 	    xf86DrvMsg(scrnIndex, X_ERROR,
-		       "Unable to reserve texture space in frame buffer\n");
-	    info->textureX = -1;
-	    info->textureY = -1;
+		       "Memory manager initialization to (%d,%d) (%d,%d) failed\n",
+		       MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2);
+	    return FALSE;
+	} else {
+	    int       width, height;
+	    FBAreaPtr fbarea;
+
+	    xf86DrvMsg(scrnIndex, X_INFO,
+		       "Memory manager initialized to (%d,%d) (%d,%d)\n",
+		       MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2);
+	    if ((fbarea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
+						    2, 0, NULL, NULL, NULL))) {
+		xf86DrvMsg(scrnIndex, X_INFO,
+			   "Reserved area from (%d,%d) to (%d,%d)\n",
+			   fbarea->box.x1, fbarea->box.y1,
+			   fbarea->box.x2, fbarea->box.y2);
+	    } else {
+		xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve area\n");
+	    }
+	    if (xf86QueryLargestOffscreenArea(pScreen, &width, &height,
+					      0, 0, 0)) {
+		xf86DrvMsg(scrnIndex, X_INFO,
+			   "Largest offscreen area available: %d x %d\n",
+			   width, height);
+	    }
 	}
     }
-#endif
-
 				/* Backing store setup */
     miInitializeBackingStore(pScreen);
     xf86SetBackingStore(pScreen);

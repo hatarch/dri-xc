@@ -151,7 +151,11 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 		    pConfigs[i].stencilSize    = 0;
 		pConfigs[i].auxBuffers         = 0;
 		pConfigs[i].level              = 0;
-		pConfigs[i].visualRating       = GLX_NONE_EXT;
+		if (accum || stencil) {
+		   pConfigs[i].visualRating    = GLX_SLOW_VISUAL_EXT;
+		} else {
+		   pConfigs[i].visualRating    = GLX_NONE_EXT;
+		}
 		pConfigs[i].transparentPixel   = GLX_NONE;
 		pConfigs[i].transparentRed     = 0;
 		pConfigs[i].transparentGreen   = 0;
@@ -225,7 +229,11 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 		}
 		pConfigs[i].auxBuffers         = 0;
 		pConfigs[i].level              = 0;
-		pConfigs[i].visualRating       = GLX_NONE_EXT;
+		if (accum || stencil) {
+		   pConfigs[i].visualRating    = GLX_SLOW_VISUAL_EXT;
+		} else {
+		   pConfigs[i].visualRating    = GLX_NONE_EXT;
+		}
 		pConfigs[i].transparentPixel   = GLX_NONE;
 		pConfigs[i].transparentRed     = 0;
 		pConfigs[i].transparentGreen   = 0;
@@ -617,9 +625,6 @@ static Bool R128DRIMapInit(R128InfoPtr info, ScreenPtr pScreen)
 /* Initialize the kernel data structures. */
 static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
 {
-    ScrnInfoPtr pScrn   = xf86Screens[pScreen->myNum];
-    int         pitch   = pScrn->displayWidth;
-    int         cpp     = info->CurrentLayout.pixel_bytes;
     drmR128Init drmInfo;
 
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
@@ -632,23 +637,15 @@ static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
     drmInfo.fb_bpp              = info->CurrentLayout.pixel_code;
     drmInfo.depth_bpp           = info->CurrentLayout.pixel_code;
 
-    drmInfo.front_offset        = (info->fbY * pitch * cpp +
-				   info->fbX * cpp);
-    drmInfo.front_pitch         = pitch;
-    drmInfo.front_x             = info->fbX;
-    drmInfo.front_y             = info->fbY;
+    drmInfo.front_offset        = info->frontOffset;
+    drmInfo.front_pitch         = info->frontPitch;
 
-    drmInfo.back_offset         = (info->backY * pitch * cpp +
-				   info->backX * cpp);
-    drmInfo.back_pitch          = pitch;
-    drmInfo.back_x              = info->backX;
-    drmInfo.back_y              = info->backY;
+    drmInfo.back_offset         = info->backOffset;
+    drmInfo.back_pitch          = info->backPitch;
 
-    drmInfo.depth_offset        = (info->depthY * pitch * cpp +
-				   info->depthX * cpp);
-    drmInfo.depth_pitch         = pitch;
-    drmInfo.depth_x             = info->depthX;
-    drmInfo.depth_y             = info->depthY;
+    drmInfo.depth_offset        = info->depthOffset;
+    drmInfo.depth_pitch         = info->depthPitch;
+    drmInfo.span_offset         = info->spanOffset;
 
     drmInfo.fb_offset           = info->LinearAddr;
     drmInfo.mmio_offset         = info->registerHandle;
@@ -850,12 +847,12 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     version = drmGetVersion(info->drmFD);
     if (version) {
 	if (version->version_major != 2 ||
-	    version->version_minor != 0 ||
+	    version->version_minor != 1 ||
 	    version->version_patchlevel < 0) {
 	    /* incompatible drm version */
 	    xf86DrvMsg(pScreen->myNum, X_ERROR,
 		       "R128DRIScreenInit failed "
-		       "(DRM version = %d.%d.%d, expected 2.0.x).  "
+		       "(DRM version = %d.%d.%d, expected 2.1.x).  "
 		       "Disabling DRI.\n",
 		       version->version_major,
 		       version->version_minor,
@@ -971,14 +968,14 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->depth          = pScrn->depth;
     pR128DRI->bpp            = pScrn->bitsPerPixel;
 
-    pR128DRI->fbX            = info->fbX;
-    pR128DRI->fbY            = info->fbY;
-    pR128DRI->backX          = info->backX;
-    pR128DRI->backY          = info->backY;
-    pR128DRI->depthX         = info->depthX;
-    pR128DRI->depthY         = info->depthY;
-    pR128DRI->textureX       = info->textureX;
-    pR128DRI->textureY       = info->textureY;
+    pR128DRI->frontOffset    = info->frontOffset;
+    pR128DRI->frontPitch     = info->frontPitch;
+    pR128DRI->backOffset     = info->backOffset;
+    pR128DRI->backPitch      = info->backPitch;
+    pR128DRI->depthOffset    = info->depthOffset;
+    pR128DRI->depthPitch     = info->depthPitch;
+    pR128DRI->spanOffset     = info->spanOffset;
+    pR128DRI->textureOffset  = info->textureOffset;
     pR128DRI->textureSize    = info->textureSize;
     pR128DRI->log2TexGran    = info->log2TexGran;
 

@@ -103,9 +103,11 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128ctx->retained_buf = NULL;
     r128ctx->vert_heap = r128ctx->r128Screen->buffers->list->address;
 
+#if 0
     r128ctx->CCEbuf= (CARD32 *)MALLOC(sizeof(*r128ctx->CCEbuf) *
 				      r128scrn->ringEntries);
     r128ctx->CCEcount = 0;
+#endif
 
     if ((v = getenv("LIBGL_CCE_TIMEOUT")))
 	r128ctx->CCEtimeout   = strtoul(v, NULL, 10);
@@ -187,7 +189,9 @@ void r128DestroyContext(r128ContextPtr r128ctx)
 	r128TexObjPtr t, next_t;
 	int           i;
 
+#if 0
 	FREE( r128ctx->CCEbuf );
+#endif
 
 	for (i = 0; i < r128ctx->r128Screen->NRTexHeaps; i++) {
 	    foreach_s (t, next_t, &r128ctx->TexObjList[i])
