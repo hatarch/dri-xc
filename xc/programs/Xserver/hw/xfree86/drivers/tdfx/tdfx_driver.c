@@ -156,6 +156,10 @@ static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 #define PCI_SUBDEVICE_ID_VOODOO3_2000 0x0036
 #define PCI_SUBDEVICE_ID_VOODOO3_3000 0x003a
 
+#ifndef PCI_CHIP_VOODOOEXP
+#define PCI_CHIP_VOODOOEXP 9
+#endif
+
 DriverRec TDFX = {
   VERSION,
   TDFX_DRIVER_NAME,
@@ -172,12 +176,14 @@ DriverRec TDFX = {
 static SymTabRec TDFXChipsets[] = {
   { PCI_CHIP_BANSHEE, "3dfx Banshee"},
   { PCI_CHIP_VOODOO3, "3dfx Voodoo3"},
+  { PCI_CHIP_VOODOOEXP, "3dfx VoodooExp"},
   { -1, NULL }
 };
 
 static PciChipsets TDFXPciChipsets[] = {
   { PCI_CHIP_BANSHEE, PCI_CHIP_BANSHEE, RES_SHARED_VGA },
   { PCI_CHIP_VOODOO3, PCI_CHIP_VOODOO3, RES_SHARED_VGA },
+  { PCI_CHIP_VOODOOEXP, PCI_CHIP_VOODOOEXP, RES_SHARED_VGA },
   { -1, -1, RES_UNDEFINED }
 };
 
@@ -456,6 +462,7 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
     CARD32 
       partSize,                 /* size of SGRAM chips in Mbits */
       nChips,                   /* # chips of SDRAM/SGRAM */
+      banks,			/* Number of banks of chips */
       dramInit0_strap,    
       dramInit1_strap,    
       dramInit1,
@@ -483,21 +490,28 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
 
     dramInit0_strap &= SST_SGRAM_TYPE | SST_SGRAM_NUM_CHIPSETS;
 
-    if ( memType == MEM_TYPE_SDRAM ) {
-      memSize = 16;
-    } else {
-      nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS) == 0) ? 4 : 8;
-    
-      if ( (dramInit0_strap & SST_SGRAM_TYPE) == SST_SGRAM_TYPE_8MBIT )  {
-	partSize = 8;
-      } else if ( (dramInit0_strap & SST_SGRAM_TYPE) == SST_SGRAM_TYPE_16MBIT) {
-	partSize = 16;
+    if (pTDFX->PciInfo->chipType<=5) { /* Banshee/V3 */
+      if (memType == MEM_TYPE_SDRAM) {
+	memSize = 16;
       } else {
-	ErrorF("Invalid sgram type = 0x%x",
-	       (dramInit0_strap & SST_SGRAM_TYPE) << SST_SGRAM_TYPE_SHIFT );
-	return 0;
+	nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS) == 0) ? 4 : 8;
+    
+	if ( (dramInit0_strap & SST_SGRAM_TYPE) == SST_SGRAM_TYPE_8MBIT )  {
+	  partSize = 8;
+	} else if ( (dramInit0_strap & SST_SGRAM_TYPE) == SST_SGRAM_TYPE_16MBIT) {
+	  partSize = 16;
+	} else {
+	  ErrorF("Invalid sgram type = 0x%x",
+		 (dramInit0_strap & SST_SGRAM_TYPE) << SST_SGRAM_TYPE_SHIFT );
+	  return 0;
+	}
+	memSize = (nChips * partSize) / 8;      /* in MBytes */
       }
-      memSize = (nChips * partSize) / 8;      /* in MBytes */
+    } else { /* V4, V5 */
+      nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS)==0) ? 1 : 2;
+      partSize=1<<((dramInit0_strap&0x38000000)>>28);
+      banks=((dramInit0_strap&BIT(30))==0) ? 2 : 4;
+      memSize=nChips*partSize*banks;
     }
     TDFXTRACEREG("dramInit0 = %x dramInit1 = %x\n", dramInit0_strap, dramInit1_strap);
     TDFXTRACEREG("MemConfig %d chips %d size %d total\n", nChips, partSize, memSize);
@@ -766,6 +780,9 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
 	pTDFX->MaxClock = 300000;
 	break;
       }
+      break;
+    case PCI_CHIP_VOODOOEXP:
+      pTDFX->MaxClock = 350000;
       break;
     }
   }
@@ -1074,12 +1091,20 @@ TDFXRestore(ScrnInfoPtr pScrn) {
 #define REFFREQ 14318.18
 
 static int
-CalcPLL(int freq, int *f_out) {
+CalcPLL(int freq, int *f_out, int isBanshee) {
   int m, n, k, best_m, best_n, best_k, f_cur, best_error;
+  int minm, maxm;
 
   TDFXTRACE("CalcPLL start\n");
   best_error=freq;
   best_n=best_m=best_k=0;
+  if (isBanshee) {
+    minm=24;
+    maxm=24;
+  } else {
+    minm=1;
+    maxm=64;
+  }
   for (n=1; n<256; n++) {
     f_cur=REFFREQ*(n+2);
     if (f_cur<freq) {
@@ -1092,7 +1117,7 @@ CalcPLL(int freq, int *f_out) {
 	continue;
       }
     }
-    for (m=1; m<64; m++) {
+    for (m=minm; m<maxm; m++) {
       for (k=0; k<4; k++) {
 	f_cur=REFFREQ*(n+2)/(m+2)/(1<<k);
 	if (abs(f_cur-freq)<best_error) {
@@ -1131,7 +1156,7 @@ SetupVidPLL(ScrnInfoPtr pScrn, DisplayModePtr mode) {
     tdfxReg->dacmode|=SST_DAC_MODE_2X;
     tdfxReg->vidcfg|=SST_VIDEO_2X_MODE_EN;
   }
-  tdfxReg->vidpll=CalcPLL(freq, &f_out);
+  tdfxReg->vidpll=CalcPLL(freq, &f_out, 0);
   TDFXTRACEREG("Vid PLL freq=%d f_out=%d reg=%x\n", freq, f_out, 
      tdfxReg->vidpll);
   return TRUE;
@@ -1163,7 +1188,10 @@ SetupGfxPLL(int freq) {
   TDFXTRACE("SetupGfxPLL start\n");
   pTDFX=TDFXPTR();
   tdfxReg=(vgaTDFXPtr)vgaNewVideoState;
-  tdfxReg->gfxpll=CalcPLL(freq, &f_out);
+  if (pTDFX->PciInfo->chipType==PCI_CHIP_BANSHEE)
+    tdfxReg->gfxpll=CalcPLL(freq, &f_out, 1);
+  else
+    tdfxReg->gfxpll=CalcPLL(freq, &f_out, 0);
   pTDFX->writeLong(pTDFX, PLLCTRL2, tdfxReg->gfxpll);
   TDFXTRACEREG("Gfx PLL freq=%d f_out=%d reg=%x\n", freq, f_out, 
      tdfxReg->gfxpll);
@@ -1196,7 +1224,6 @@ TDFXInitVGA(ScrnInfoPtr pScrn)
 
   tdfxReg->vidcfg = SST_VIDEO_PROCESSOR_EN | SST_CURSOR_X11 | SST_DESKTOP_EN |
     (pTDFX->cpp-1)<<SST_DESKTOP_PIXEL_FORMAT_SHIFT;
-  /* if (pTDFX->cpp!=1) tdfxReg->vidcfg |= SST_DESKTOP_CLUT_BYPASS; */
 
   tdfxReg->stride = pTDFX->stride;
 
@@ -1340,12 +1367,13 @@ TDFXModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
   return TRUE;
 }
 
+static void
 TDFXLoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 		  short visualClass) {
   TDFXPtr pTDFX;
   vgaHWPtr hwp;
   int i, j, index, max;
-  unsigned char r, g, b;
+  unsigned char r, g, b, tmpr, tmpg, tmpb;
 
   TDFXTRACE("TDFXLoadPalette16 start\n");
   pTDFX = TDFXPTR(pScrn);
@@ -1358,10 +1386,16 @@ TDFXLoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
     if (index<255) max=indices[i+1]<<2;
     else max=256;
     for (j=index<<2; j<max; j++) {
-      hwp->writeDacWriteAddr(hwp, j);
-      hwp->writeDacData(hwp, r);
-      hwp->writeDacData(hwp, g);
-      hwp->writeDacData(hwp, b);
+      do {
+	hwp->writeDacWriteAddr(hwp, j);
+	hwp->writeDacData(hwp, r);
+	hwp->writeDacData(hwp, g);
+	hwp->writeDacData(hwp, b);
+	hwp->writeDacReadAddr(hwp, j);
+	tmpr=hwp->readDacData(hwp);
+	tmpg=hwp->readDacData(hwp);
+	tmpb=hwp->readDacData(hwp);
+      } while (tmpr!=r || tmpg!=g || tmpb!=b);
     }
   }
 }
@@ -1372,7 +1406,7 @@ TDFXLoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
   TDFXPtr pTDFX;
   vgaHWPtr hwp;
   int i, index;
-  unsigned char r, g, b;
+  unsigned char r, g, b, tmpr, tmpg, tmpb;
 
   TDFXTRACE("TDFXLoadPalette24 start\n");
   pTDFX = TDFXPTR(pScrn);
@@ -1382,10 +1416,16 @@ TDFXLoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
     r=colors[index].red;
     b=colors[index].blue;
     g=colors[index].green;
-    hwp->writeDacWriteAddr(hwp, index);
-    hwp->writeDacData(hwp, r);
-    hwp->writeDacData(hwp, g);
-    hwp->writeDacData(hwp, b);
+    do {
+      hwp->writeDacWriteAddr(hwp, index);
+      hwp->writeDacData(hwp, r);
+      hwp->writeDacData(hwp, g);
+      hwp->writeDacData(hwp, b);
+      hwp->writeDacReadAddr(hwp, index);
+      tmpr=hwp->readDacData(hwp);
+      tmpg=hwp->readDacData(hwp);
+      tmpb=hwp->readDacData(hwp);
+    } while (tmpr!=r || tmpg!=g || tmpb!=b);
   }
 }
 
