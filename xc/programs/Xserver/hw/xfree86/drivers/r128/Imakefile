@@ -9,7 +9,7 @@ XCOMM
 #if BuildXF86DRI
 DRISRCS     = r128_dri.c
 DRIOBJS     = r128_dri.o
-DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri
+DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri -I$(TOP)/include
 DRIDEFINES  = $(GLX_DEFINES)
 #endif
 

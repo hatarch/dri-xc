@@ -10,7 +10,7 @@ XCOMM
 DRISRCS = i810_dri.c
 DRIOBJS = i810_dri.o
 DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri \
-	-I$(XF86OSSRC)/linux/drm/kernel
+	-I$(XF86OSSRC)/linux/drm/kernel -I$(TOP)/include
 DRIDEFINES = $(GLX_DEFINES)
 #endif
 

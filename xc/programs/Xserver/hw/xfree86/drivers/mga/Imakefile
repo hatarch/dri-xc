@@ -10,7 +10,7 @@ XCOMM
 DRISRCS = mga_dri.c mga_warp.c mga_wrap.c
 DRIOBJS = mga_dri.o mga_warp.o mga_wrap.o
 DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri \
-	-I$(XF86OSSRC)/linux/drm/kernel
+	-I$(XF86OSSRC)/linux/drm/kernel -I$(TOP)/include
 DRIDEFINES = $(GLX_DEFINES)
 #endif
 
