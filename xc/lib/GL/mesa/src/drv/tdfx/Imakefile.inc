@@ -17,13 +17,17 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DFX_GLIDE3
- DRI_INCLUDES = -I$(GLXLIBSRC)/dri -I$(GLXLIBSRC)/glx \
-		-I$(INCLUDESRC) -I$(INCLUDESRC)/GL \
+ DRI_INCLUDES = -I$(GLXLIBSRC)/dri \
+		-I$(GLXLIBSRC)/glx \
+		-I$(INCLUDESRC) \
+		-I$(INCLUDESRC)/GL \
 		-I$(GLXLIBSRC)/mesa/dri \
 		-I$(SERVERSRC)/GL/dri \
 		-I$(XF86OSSRC) \
 		-I$(XF86DRIVERSRC)/tdfx \
-		-I$(GLXLIBSRC)/dri/drm
+		-I$(GLXLIBSRC)/dri/drm \
+		-I$(GLXLIBSRC)/include \
+		-I$(XTOP)/include/GL
 #endif
 
 MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
@@ -32,11 +36,9 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 
      TDFXSRCS = $(MESADRVTDFXBUILDDIR)tdfx_context.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_dd.c \
-		$(MESADRVTDFXBUILDDIR)tdfx_pixels.c \
-		$(MESADRVTDFXBUILDDIR)tdfx_fastpath.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_g3ext.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_lock.c \
-		$(MESADRVTDFXBUILDDIR)tdfx_pipeline.c \
+		$(MESADRVTDFXBUILDDIR)tdfx_pixels.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_render.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_screen.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_span.c \
@@ -46,16 +48,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 		$(MESADRVTDFXBUILDDIR)tdfx_texstate.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_tris.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_vb.c \
-		$(MESADRVTDFXBUILDDIR)tdfx_wrapper.c \
-		$(MESADRVTDFXBUILDDIR)tdfx_xmesa.c
+		$(MESADRVTDFXBUILDDIR)tdfx_wrapper.c
 
      TDFXOBJS = $(MESADRVTDFXBUILDDIR)tdfx_context.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_dd.o \
-		$(MESADRVTDFXBUILDDIR)tdfx_pixels.o \
-		$(MESADRVTDFXBUILDDIR)tdfx_fastpath.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_g3ext.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_lock.o \
-		$(MESADRVTDFXBUILDDIR)tdfx_pipeline.o \
+		$(MESADRVTDFXBUILDDIR)tdfx_pixels.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_render.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_screen.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_span.o \
@@ -65,16 +64,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 		$(MESADRVTDFXBUILDDIR)tdfx_texstate.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_tris.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_vb.o \
-		$(MESADRVTDFXBUILDDIR)tdfx_wrapper.o \
-		$(MESADRVTDFXBUILDDIR)tdfx_xmesa.o
+		$(MESADRVTDFXBUILDDIR)tdfx_wrapper.o
 
      TDFXUOBJS = $(MESADRVTDFXBUILDDIR)unshared/tdfx_context.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_dd.o \
-		$(MESADRVTDFXBUILDDIR)unshared/tdfx_pixels.o \
-		$(MESADRVTDFXBUILDDIR)unshared/tdfx_fastpath.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_g3ext.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_lock.o \
-		$(MESADRVTDFXBUILDDIR)unshared/tdfx_pipeline.o \
+		$(MESADRVTDFXBUILDDIR)unshared/tdfx_pixels.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_render.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_screen.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_span.o \
@@ -84,16 +80,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_texstate.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_tris.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_vb.o \
-		$(MESADRVTDFXBUILDDIR)unshared/tdfx_wrapper.o \
-		$(MESADRVTDFXBUILDDIR)unshared/tdfx_xmesa.o
+		$(MESADRVTDFXBUILDDIR)unshared/tdfx_wrapper.o
 
      TDFXDOBJS = $(MESADRVTDFXBUILDDIR)debugger/tdfx_context.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_dd.o \
-		$(MESADRVTDFXBUILDDIR)debugger/tdfx_pixels.o \
-		$(MESADRVTDFXBUILDDIR)debugger/tdfx_fastpath.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_g3ext.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_lock.o \
-		$(MESADRVTDFXBUILDDIR)debugger/tdfx_pipeline.o \
+		$(MESADRVTDFXBUILDDIR)debugger/tdfx_pixels.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_render.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_screen.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_span.o \
@@ -103,16 +96,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_texstate.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_tris.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_vb.o \
-		$(MESADRVTDFXBUILDDIR)debugger/tdfx_wrapper.o \
-		$(MESADRVTDFXBUILDDIR)debugger/tdfx_xmesa.o
+		$(MESADRVTDFXBUILDDIR)debugger/tdfx_wrapper.o
 
      TDFXPOBJS = $(MESADRVTDFXBUILDDIR)profiled/tdfx_context.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_dd.o \
-		$(MESADRVTDFXBUILDDIR)profiled/tdfx_pixels.o \
-		$(MESADRVTDFXBUILDDIR)profiled/tdfx_fastpath.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_g3ext.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_lock.o \
-		$(MESADRVTDFXBUILDDIR)profiled/tdfx_pipeline.o \
+		$(MESADRVTDFXBUILDDIR)profiled/tdfx_pixels.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_render.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_screen.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_span.o \
@@ -122,17 +112,14 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_texstate.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_tris.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_vb.o \
-		$(MESADRVTDFXBUILDDIR)profiled/tdfx_wrapper.o \
-		$(MESADRVTDFXBUILDDIR)profiled/tdfx_xmesa.o
+		$(MESADRVTDFXBUILDDIR)profiled/tdfx_wrapper.o
 
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(tdfx_context.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_dd.c, $(MESADRVSRCDIR)/tdfx)
-LinkSourceFile(tdfx_pixels.c, $(MESADRVSRCDIR)/tdfx)
-LinkSourceFile(tdfx_fastpath.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_g3ext.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_lock.c, $(MESADRVSRCDIR)/tdfx)
-LinkSourceFile(tdfx_pipeline.c, $(MESADRVSRCDIR)/tdfx)
+LinkSourceFile(tdfx_pixels.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_render.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_screen.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_span.c, $(MESADRVSRCDIR)/tdfx)
@@ -143,6 +130,4 @@ LinkSourceFile(tdfx_texstate.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_tris.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_vb.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_wrapper.c, $(MESADRVSRCDIR)/tdfx)
-LinkSourceFile(tdfx_xmesa.c, $(MESADRVSRCDIR)/tdfx)
 #endif
-
