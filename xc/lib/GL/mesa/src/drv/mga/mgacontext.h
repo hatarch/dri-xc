@@ -1,30 +1,30 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgacontext.h,v 1.1 2000/09/24 13:51:06 alanh Exp $*/
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgacontext.h,v 1.4 2001/04/10 16:07:50 dawes Exp $*/
 /*
- * GLX Hardware Device Driver for Matrox Millenium G200
- * Copyright (C) 1999 Wittawat Yamwong
+ * Copyright 2000-2001 VA Linux Systems, Inc.
+ * All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
  * to deal in the Software without restriction, including without limitation
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
+ * on the rights to use, copy, modify, merge, publish, distribute, sub
+ * license, and/or sell copies of the Software, and to permit persons to whom
+ * the Software is furnished to do so, subject to the following conditions:
  *
- * The above copyright notice and this permission notice shall be included
- * in all copies or substantial portions of the Software.
+ * The above copyright notice and this permission notice (including the next
+ * paragraph) shall be included in all copies or substantial portions of the
+ * Software.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
- * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
- * WITTAWAT YAMWONG, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM, 
- * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR 
- * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE 
- * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.  IN NO EVENT SHALL
+ * VA LINUX SYSTEMS AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
  *
- *
- *    Wittawat Yamwong <Wittawat.Yamwong@stud.uni-hannover.de>
+ * Authors:
+ *    Keith Whitwell <keithw@valinux.com>
  */
-
 
 #ifndef MGALIB_INC
 #define MGALIB_INC
@@ -46,10 +46,11 @@
 #define MGA_IS_G400(mmesa) (mmesa->mgaScreen->chipset == MGA_CARD_TYPE_G400)
 
 
-/* SoftwareFallback 
- *    - texture env GL_BLEND -- can be fixed 
+/* SoftwareFallback
+ *    - texture env GL_BLEND -- can be fixed
  *    - 1D and 3D textures
  *    - incomplete textures
+ *    - GL_DEPTH_FUNC == GL_NEVER not in h/w
  */
 #define MGA_FALLBACK_TEXTURE        0x1
 #define MGA_FALLBACK_DRAW_BUFFER    0x2
@@ -57,6 +58,7 @@
 #define MGA_FALLBACK_LOGICOP        0x8
 #define MGA_FALLBACK_RENDERMODE     0x10
 #define MGA_FALLBACK_STENCIL        0x20
+#define MGA_FALLBACK_DEPTH          0x40
 
 
 /* For mgaCtx->new_state.
@@ -96,21 +98,17 @@ struct mga_screen_private_s;
 
 #define MGA_TEX_MAXLEVELS 5
 
-#define MGA_TEX_SETUP_SIZE (sizeof(mga_texture_regs_t) / sizeof(int))
-
-#define MGA_CTX_SETUP_SIZE (sizeof(mga_context_regs_t) / sizeof(int))
-
-typedef struct mga_texture_object_s 
+typedef struct mga_texture_object_s
 {
-   struct mga_texture_object_s *next;	
-   struct mga_texture_object_s *prev;	
+   struct mga_texture_object_s *next;
+   struct mga_texture_object_s *prev;
    struct gl_texture_object *tObj;
    struct mga_context_t *ctx;
-   PMemBlock	MemBlock;               
+   PMemBlock	MemBlock;
    GLuint		offsets[MGA_TEX_MAXLEVELS];
    int             lastLevel;
    GLuint         dirty_images;
-   GLuint		totalSize;		
+   GLuint		totalSize;
    int		texelBytes;
    GLuint 	age;
    int             bound;
@@ -119,15 +117,13 @@ typedef struct mga_texture_object_s
    mga_texture_regs_t setup;
 } mgaTextureObject_t;
 
-
-
 struct mga_context_t {
 
    GLcontext *glCtx;
-   GLuint lastStamp;		/* fullscreen breaks dpriv->laststamp, 
+   GLuint lastStamp;		/* fullscreen breaks dpriv->laststamp,
 				 * need to shadow it here. */
 
-   /* Bookkeeping for texturing 
+   /* Bookkeeping for texturing
     */
    int lastTexHeap;
    struct mga_texture_object_s TexObjList[MGA_NR_TEX_HEAPS];
@@ -145,19 +141,20 @@ struct mga_context_t {
    
    GLboolean default32BitTextures;
 
-   /* Manage fallbacks 
+   /* Manage fallbacks
     */
    GLuint Fallback;  
 
-   /* Support for limited GL_BLEND fallback
-    */
-   GLuint blend_flags;
-   GLuint envcolor;
 
    /* Temporaries for translating away float colors:
     */
    struct gl_client_array UbyteColor;
    struct gl_client_array UbyteSecondaryColor;
+
+   /* Support for limited GL_BLEND fallback
+    */
+   unsigned int blend_flags;
+   unsigned int envcolor;
 
    /* Rasterization state 
     */
@@ -181,7 +178,7 @@ struct mga_context_t {
    mga_tri_func draw_tri;
 
 
-   /* Manage driver and hardware state 
+   /* Manage driver and hardware state
     */
    GLuint        new_gl_state; 
    GLuint        new_state; 
@@ -192,7 +189,8 @@ struct mga_context_t {
    GLuint        ClearColor;
    GLuint        ClearDepth;
    GLuint        poly_stipple;
-   GLfloat       depth_scale;   
+   GLfloat       depth_scale;
+
    GLuint        depth_clear_mask;
    GLuint        stencil_clear_mask;
    GLuint        hw_stencil;
@@ -204,22 +202,22 @@ struct mga_context_t {
    drmBufPtr  vertex_dma_buffer;
    drmBufPtr  iload_buffer;
 
-   
+
    /* Drawable, cliprect and scissor information
     */
    int dirty_cliprects;		/* which sets of cliprects are uptodate? */
    int draw_buffer;		/* which buffer are we rendering to */
    unsigned int drawOffset;		/* draw buffer address in  space */
-   int read_buffer;	
-   int readOffset;	
+   int read_buffer;
+   int readOffset;
    int drawX, drawY;		/* origin of drawable in draw buffer */
    int lastX, lastY;		/* detect DSTORG bug */
    GLuint numClipRects;		/* cliprects for the draw buffer */
    XF86DRIClipRectPtr pClipRects;
    XF86DRIClipRectRec draw_rect;
-   drm_clip_rect_t scissor_rect;
+   XF86DRIClipRectRec scissor_rect;
    int scissor;
-   
+
    XF86DRIClipRectRec tmp_boxes[2][MGA_NR_SAREA_CLIPRECTS];
 
 
@@ -227,9 +225,8 @@ struct mga_context_t {
     */
    unsigned int texAge[MGA_NR_TEX_HEAPS];/* texture LRU age  */
    unsigned int dirtyAge;		/* buffer age for synchronization */
-   unsigned int lastSwap;		/* throttling runaway apps */
 
-
+   GLuint primary_offset;
 
    /* Mirrors of some DRI state.
     */
@@ -240,8 +237,8 @@ struct mga_context_t {
    Display *display;
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;
-   struct mga_screen_private_s *mgaScreen; 
-   drm_mga_sarea_t *sarea;
+   struct mga_screen_private_s *mgaScreen;
+   MGASAREAPrivPtr sarea;
 };
 
 #define MGA_CONTEXT(ctx) ((mgaContextPtr)(ctx->DriverCtx))
@@ -266,20 +263,21 @@ struct mga_context_t {
   ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
 
 
-#define MGA_DEBUG 0   
+#define MGA_DEBUG 0
 #ifndef MGA_DEBUG
 extern int MGA_DEBUG;
 #endif
 
-#define DEBUG_ALWAYS_SYNC    0x1
-#define DEBUG_VERBOSE_MSG    0x2
-#define DEBUG_VERBOSE_LRU    0x4
-#define DEBUG_VERBOSE_DRI    0x8
-#define DEBUG_VERBOSE_IOCTL  0x10
-#define DEBUG_VERBOSE_2D     0x20
+#define DEBUG_ALWAYS_SYNC	0x1
+#define DEBUG_VERBOSE_MSG	0x2
+#define DEBUG_VERBOSE_LRU	0x4
+#define DEBUG_VERBOSE_DRI	0x8
+#define DEBUG_VERBOSE_IOCTL	0x10
+#define DEBUG_VERBOSE_2D	0x20
+#define DEBUG_VERBOSE_FALLBACK	0x40
 
 static __inline__ GLuint mgaPackColor(GLuint cpp,
-				      GLubyte r, GLubyte g, 
+				      GLubyte r, GLubyte g,
 				      GLubyte b, GLubyte a)
 {
   switch (cpp) {

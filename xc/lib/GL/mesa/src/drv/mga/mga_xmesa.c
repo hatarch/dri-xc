@@ -27,9 +27,30 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **************************************************************************/
 
 /*
- * Authors:
- *   Keith Whitwell <keithw@precisioninsight.com>
+ * Copyright 2000-2001 VA Linux Systems, Inc.
+ * All Rights Reserved.
  *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * on the rights to use, copy, modify, merge, publish, distribute, sub
+ * license, and/or sell copies of the Software, and to permit persons to whom
+ * the Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the next
+ * paragraph) shall be included in all copies or substantial portions of the
+ * Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.  IN NO EVENT SHALL
+ * VA LINUX SYSTEMS AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * Authors:
+ *    Keith Whitwell <keithw@valinux.com>
  */
 
 #ifdef GLX_DIRECT_RENDERING
@@ -68,18 +89,16 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mga_dri.h"
 
 
-
-
-
 #ifndef MGA_DEBUG
 int MGA_DEBUG = (0
-/*  		  | DEBUG_ALWAYS_SYNC */
-/*  		  | DEBUG_VERBOSE_MSG */
-/*   		  | DEBUG_VERBOSE_LRU */
-/*  		  | DEBUG_VERBOSE_DRI */
-/*  		  | DEBUG_VERBOSE_IOCTL */
-/*   		  | DEBUG_VERBOSE_2D */
-		  );
+/*		 | DEBUG_ALWAYS_SYNC */
+/*		 | DEBUG_VERBOSE_MSG */
+/*		 | DEBUG_VERBOSE_LRU */
+/*		 | DEBUG_VERBOSE_DRI */
+/*		 | DEBUG_VERBOSE_IOCTL */
+/*		 | DEBUG_VERBOSE_2D */
+/*		 | DEBUG_VERBOSE_FALLBACK */
+   );
 #endif
 
 
@@ -96,9 +115,9 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    {
       int major, minor, patch;
       if (XF86DRIQueryVersion(sPriv->display, &major, &minor, &patch)) {
-         if (major != 3 || minor != 0 || patch < 0) {
+         if (major != 4 || minor < 0) {
             char msg[1000];
-            sprintf(msg, "MGA DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch);
+            sprintf(msg, "MGA DRI driver expected DRI version 4.0.x but got version %d.%d.%d", major, minor, patch);
             __driUtilMessage(msg);
             return GL_FALSE;
          }
@@ -107,8 +126,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
 
    /* Check that the DDX driver version is compatible */
    if (sPriv->ddxMajor != 1 ||
-       sPriv->ddxMinor != 0 ||
-       sPriv->ddxPatch < 0) {
+       sPriv->ddxMinor < 0) {
       char msg[1000];
       sprintf(msg, "MGA DRI driver expected DDX driver version 1.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch);
       __driUtilMessage(msg);
@@ -116,11 +134,10 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    }
 
    /* Check that the DRM driver version is compatible */
-   if (sPriv->drmMajor != 2 ||
-       sPriv->drmMinor != 1 ||
-       sPriv->drmPatch < 0) {
+   if (sPriv->drmMajor != 3 ||
+       sPriv->drmMinor < 0) {
       char msg[1000];
-      sprintf(msg, "MGA DRI driver expected DRM driver version 2.{0,1}.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
+      sprintf(msg, "MGA DRI driver expected DRM driver version 3.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
       __driUtilMessage(msg);
       return GL_FALSE;
    }
@@ -144,19 +161,21 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
       return GL_FALSE;
    }
 
-   
+
    mgaScreen->chipset = serverInfo->chipset;
    mgaScreen->width = serverInfo->width;
    mgaScreen->height = serverInfo->height;
    mgaScreen->mem = serverInfo->mem;
    mgaScreen->cpp = serverInfo->cpp;
+
+   mgaScreen->agpMode = serverInfo->agpMode;
+
    mgaScreen->frontPitch = serverInfo->frontPitch;
    mgaScreen->frontOffset = serverInfo->frontOffset;
-   mgaScreen->backOffset = serverInfo->backOffset; 
+   mgaScreen->backOffset = serverInfo->backOffset;
    mgaScreen->backPitch  =  serverInfo->backPitch;
    mgaScreen->depthOffset = serverInfo->depthOffset;
    mgaScreen->depthPitch  =  serverInfo->depthPitch;
-
 
    mgaScreen->mmio.handle = serverInfo->registers.handle;
    mgaScreen->mmio.size = serverInfo->registers.size;
@@ -192,10 +211,10 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->agp.handle = serverInfo->agp;
    mgaScreen->agp.size = serverInfo->agpSize;
 
-   if (drmMap(sPriv->fd, 
-	      mgaScreen->agp.handle, 
-	      mgaScreen->agp.size, 
-	      (drmAddress *)&mgaScreen->agp.map) != 0) 
+   if (drmMap(sPriv->fd,
+	      mgaScreen->agp.handle,
+	      mgaScreen->agp.size,
+	      (drmAddress *)&mgaScreen->agp.map) != 0)
    {
       Xfree(mgaScreen);
       sPriv->private = NULL;
@@ -211,25 +230,24 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->textureSize[MGA_CARD_HEAP] = serverInfo->textureSize;
    mgaScreen->textureSize[MGA_AGP_HEAP] = serverInfo->agpTextureSize;
 
-   mgaScreen->logTextureGranularity[MGA_CARD_HEAP] = 
+   mgaScreen->logTextureGranularity[MGA_CARD_HEAP] =
       serverInfo->logTextureGranularity;
-   mgaScreen->logTextureGranularity[MGA_AGP_HEAP] = 
+   mgaScreen->logTextureGranularity[MGA_AGP_HEAP] =
       serverInfo->logAgpTextureGranularity;
 
-   mgaScreen->texVirtual[MGA_CARD_HEAP] = (char *)(mgaScreen->sPriv->pFB + 
+   mgaScreen->texVirtual[MGA_CARD_HEAP] = (char *)(mgaScreen->sPriv->pFB +
 					   serverInfo->textureOffset);
 #if 0
-   mgaScreen->texVirtual[MGA_AGP_HEAP] = (mgaScreen->agp.map + 
+   mgaScreen->texVirtual[MGA_AGP_HEAP] = (mgaScreen->agp.map +
 					  serverInfo->agpTextureOffset);
 #endif
 
    mgaScreen->mAccess = serverInfo->mAccess;
 
-
    /* For calculating setupdma addresses.
     */
-   mgaScreen->dmaOffset = serverInfo->agpBufferOffset;   
-   
+   mgaScreen->dmaOffset = serverInfo->buffers.handle;
+
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
    if (!mgaScreen->bufs) {
       /*drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);*/
@@ -238,6 +256,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
       __driUtilMessage("Couldn't map dma buffers");
       return GL_FALSE;
    }
+   mgaScreen->sarea_priv_offset = serverInfo->sarea_priv_offset;
 
    return GL_TRUE;
 }
@@ -286,7 +305,7 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *)sPriv->private;
    drm_mga_sarea_t *saPriv=(drm_mga_sarea_t*)(((char*)sPriv->pSAREA)+
-					      sizeof(XF86DRISAREARec));
+					      mgaScreen->sarea_priv_offset);
 
    if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
       fprintf(stderr, "mgaCreateContext\n");
@@ -337,10 +356,10 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    { 
       int nr = 2;
 
-      if (mgaScreen->chipset == MGA_CARD_TYPE_G200) {
-	 ctx->Const.MaxTextureLevels = 9;
-	 ctx->Const.MaxTextureSize = 1<<8;
-      } else if (mgaScreen->textureSize[0] < nr*1024*1024) {
+      if (mgaScreen->chipset == MGA_CARD_TYPE_G200)
+	 nr = 1;
+
+      if (mgaScreen->textureSize[0] < nr*1024*1024) {
 	 ctx->Const.MaxTextureLevels = 9;
 	 ctx->Const.MaxTextureSize = 1<<8;
       } else if (mgaScreen->textureSize[0] < nr*4*1024*1024) {
@@ -349,9 +368,8 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
       } else {
 	 ctx->Const.MaxTextureLevels = 11;
 	 ctx->Const.MaxTextureSize = 1<<10;
-      }      
+      }
    }
-
 
    ctx->Const.MinLineWidth = 1.0;
    ctx->Const.MinLineWidthAA = 1.0;
@@ -367,30 +385,30 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
       mmesa->depth_clear_mask = ~0;
       mmesa->ClearDepth = 0xffff;
       break;
-   case 24: 
-      mmesa->depth_scale = 1.0/(GLdouble)0xffffff; 
+   case 24:
+      mmesa->depth_scale = 1.0/(GLdouble)0xffffff;
       if (mmesa->hw_stencil) {
 	 mmesa->depth_clear_mask = 0xffffff00;
 	 mmesa->stencil_clear_mask = 0x000000ff;
       } else
 	 mmesa->depth_clear_mask = ~0;
       mmesa->ClearDepth = 0xffffff00;
-      break; 
-   case 32: 
-      mmesa->depth_scale = 1.0/(GLdouble)0xffffffff; 
+      break;
+   case 32:
+      mmesa->depth_scale = 1.0/(GLdouble)0xffffffff;
       mmesa->depth_clear_mask = ~0;
       mmesa->ClearDepth = 0xffffffff;
       break;
    };
 
-
+   mmesa->canDoStipple = GL_FALSE;
    mmesa->renderindex = -1;		/* impossible value */
    mmesa->new_state = ~0;
    mmesa->dirty = ~0;
    mmesa->vertex_format = 0;   
    mmesa->CurrentTexObj[0] = 0;
    mmesa->CurrentTexObj[1] = 0;
-   
+
    mmesa->texAge[0] = 0;
    mmesa->texAge[1] = 0;
    
@@ -411,13 +429,23 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    _swrast_allow_pixel_fog( ctx, GL_FALSE );
    _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
+
+#if 0
+   mmesa->status = (GLuint *)mmesa->mgaScreen->status.map;
+#endif
+   mmesa->primary_offset = mmesa->mgaScreen->primary.handle;
+
+   ctx->DriverCtx = (void *) mmesa;
+   mmesa->glCtx = ctx;
+
    mgaDDExtensionsInit( ctx );
+
    mgaDDInitStateFuncs( ctx );
    mgaDDInitTextureFuncs( ctx );
    mgaDDInitSpanFuncs( ctx );
    mgaDDInitDriverFuncs( ctx );
    mgaDDInitIoctlFuncs( ctx );
-   mgaDDInitPixelFuncs( ctx );
+/*   mgaDDInitPixelFuncs( ctx );*/
    mgaDDInitTriFuncs( ctx );
 
    mgaInitVB( ctx );
@@ -465,12 +493,16 @@ mgaCreateBuffer( Display *dpy,
       return GL_FALSE; /* not implemented */
    }
    else {
+      GLboolean swStencil = (mesaVis->StencilBits > 0 && 
+			     mesaVis->DepthBits != 24);
+
       driDrawPriv->driverPrivate = (void *) 
          _mesa_create_framebuffer(mesaVis,
                                   GL_FALSE,  /* software depth buffer? */
-                                  mesaVis->stencilBits > 0,
+                                  swStencil,
                                   mesaVis->accumRedBits > 0,
                                   mesaVis->alphaBits > 0 );
+
       return (driDrawPriv->driverPrivate != NULL);
    }
 }
@@ -508,7 +540,7 @@ mgaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 
 /* This looks buggy to me - the 'b' variable isn't used anywhere...
  * Hmm - It seems that the drawable is already hooked in to
- * driDrawablePriv.  
+ * driDrawablePriv.
  *
  * But why are we doing context initialization here???
  */
@@ -543,28 +575,28 @@ mgaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 }
 
 
-void mgaGetLock( mgaContextPtr mmesa, GLuint flags ) 
+void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
 {
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
-   drm_mga_sarea_t *sarea = mmesa->sarea;
+   MGASAREAPrivPtr sarea = mmesa->sarea;
    int me = mmesa->hHWContext;
    int i;
 
-   drmGetLock(mmesa->driFd, mmesa->hHWContext, flags);	
+   drmGetLock(mmesa->driFd, mmesa->hHWContext, flags);
 
-   if (*(dPriv->pStamp) != mmesa->lastStamp) { 
+   if (*(dPriv->pStamp) != mmesa->lastStamp) {
       mmesa->lastStamp = *(dPriv->pStamp);
       mmesa->SetupNewInputs |= VERT_CLIP;
       mmesa->dirty_cliprects = (MGA_FRONT|MGA_BACK);
       mgaUpdateRects( mmesa, (MGA_FRONT|MGA_BACK) );
    }
 
-   mmesa->dirty |= MGA_UPLOAD_CTX | MGA_UPLOAD_CLIPRECTS;
+   mmesa->dirty |= MGA_UPLOAD_CONTEXT | MGA_UPLOAD_CLIPRECTS;
 
-    mmesa->sarea->dirty |= MGA_UPLOAD_CTX; 
+    mmesa->sarea->dirty |= MGA_UPLOAD_CONTEXT;
 
    if (sarea->ctxOwner != me) {
-      mmesa->dirty |= (MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0 | 
+      mmesa->dirty |= (MGA_UPLOAD_CONTEXT | MGA_UPLOAD_TEX0 |
 		       MGA_UPLOAD_TEX1 | MGA_UPLOAD_PIPE);
       sarea->ctxOwner=me;
    }
