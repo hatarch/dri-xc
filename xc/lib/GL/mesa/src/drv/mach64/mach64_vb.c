@@ -105,10 +105,10 @@ static struct {
 #define HAVE_TEX3_VERTICES  0
 #define HAVE_PTEX_VERTICES  0
 
-#define UNVIEWPORT_VARS                                 \
-   const GLfloat dx = - mmesa->drawX - SUBPIXEL_X;	\
-   const GLfloat dy = (mmesa->driDrawable->h + 	        \
-		       mmesa->drawY + SUBPIXEL_Y);	\
+#define UNVIEWPORT_VARS						\
+   const GLfloat dx = - (GLfloat)mmesa->drawX - SUBPIXEL_X;	\
+   const GLfloat dy = (mmesa->driDrawable->h +			\
+		       (GLfloat)mmesa->drawY  + SUBPIXEL_Y);	\
    const GLfloat sz = 1.0 / mmesa->depth_scale
 
 #if MACH64_NATIVE_VTXFMT

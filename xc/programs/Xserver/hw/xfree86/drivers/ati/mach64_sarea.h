@@ -58,10 +58,6 @@
 #define MACH64_UPLOAD_CONTEXT		0x00ff
 #define MACH64_UPLOAD_ALL		0x1fff
 
-#define MACH64_FRONT			0x1
-#define MACH64_BACK			0x2
-#define MACH64_DEPTH			0x4
-
 /* DMA buffer size
  */
 #define MACH64_BUFFER_SIZE		16384

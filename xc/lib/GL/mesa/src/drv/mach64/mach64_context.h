@@ -139,9 +139,12 @@ typedef union mach64_vertex_t mach64Vertex, *mach64VertexPtr;
 #endif
 
 /* Subpixel offsets for window coordinates:
+ * These are enough to fix most glean tests except polygonOffset.
+ * There are also still some gaps that show in e.g. the tunnel Mesa demo
+ * or the lament xscreensaver hack.
  */
-#define SUBPIXEL_X	(0.0F)
-#define SUBPIXEL_Y	(0.0F)
+#define SUBPIXEL_X	(0.0125F)
+#define SUBPIXEL_Y	(0.15F)
 
 
 typedef void (*mach64_tri_func)( mach64ContextPtr,

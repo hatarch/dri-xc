@@ -181,21 +181,6 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    ctx->Const.MaxTextureUnits = 2;
 
-   /* No wide points.
-    */
-   ctx->Const.MinPointSize = 1.0;
-   ctx->Const.MinPointSizeAA = 1.0;
-   ctx->Const.MaxPointSize = 1.0;
-   ctx->Const.MaxPointSizeAA = 1.0;
-
-   /* No wide lines.
-    */
-   ctx->Const.MinLineWidth = 1.0;
-   ctx->Const.MinLineWidthAA = 1.0;
-   ctx->Const.MaxLineWidth = 1.0;
-   ctx->Const.MaxLineWidthAA = 1.0;
-   ctx->Const.LineWidthGranularity = 1.0;
-
 #if ENABLE_PERF_BOXES
    if ( getenv( "LIBGL_PERFORMANCE_BOXES" ) ) {
       mmesa->boxes = 1;

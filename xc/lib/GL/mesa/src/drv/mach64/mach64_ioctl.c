@@ -637,17 +637,17 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
-      flags |= DRM_MACH64_FRONT;
+      flags |= MACH64_FRONT;
       mask &= ~DD_FRONT_LEFT_BIT;
    }
 
    if ( mask & DD_BACK_LEFT_BIT ) {
-      flags |= DRM_MACH64_BACK;
+      flags |= MACH64_BACK;
       mask &= ~DD_BACK_LEFT_BIT;
    }
 
    if ( ( mask & DD_DEPTH_BIT ) && ctx->Depth.Mask ) {
-      flags |= DRM_MACH64_DEPTH;
+      flags |= MACH64_DEPTH;
       mask &= ~DD_DEPTH_BIT;
    }
 

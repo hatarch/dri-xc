@@ -46,29 +46,19 @@
 #include "mach64_vb.h"
 #include "mach64_ioctl.h"
 
-/* Add for now to get this to compile */
-#define MACH64_PRIM_TYPE_NONE          0x00000000
-#define MACH64_PRIM_TYPE_POINT         0x00000001
-#define MACH64_PRIM_TYPE_LINE          0x00000002
-#define MACH64_PRIM_TYPE_POLY_LINE     0x00000003
-#define MACH64_PRIM_TYPE_TRI_LIST      0x00000004
-#define MACH64_PRIM_TYPE_TRI_FAN       0x00000005
-#define MACH64_PRIM_TYPE_TRI_STRIP     0x00000006
-#define MACH64_PRIM_TYPE_TRI_TYPE2     0x00000007
-
 /*#define MACH64_USE_DMA*/
 
 static const GLuint hw_prim[GL_POLYGON+1] = {
-   MACH64_PRIM_TYPE_POINT,
-   MACH64_PRIM_TYPE_LINE,
-   MACH64_PRIM_TYPE_LINE,
-   MACH64_PRIM_TYPE_LINE,
-   MACH64_PRIM_TYPE_TRI_LIST,
-   MACH64_PRIM_TYPE_TRI_LIST,
-   MACH64_PRIM_TYPE_TRI_LIST,
-   MACH64_PRIM_TYPE_TRI_LIST,
-   MACH64_PRIM_TYPE_TRI_LIST,
-   MACH64_PRIM_TYPE_TRI_LIST,
+   MACH64_PRIM_POINTS,
+   MACH64_PRIM_LINES,
+   MACH64_PRIM_LINE_LOOP,
+   MACH64_PRIM_LINE_STRIP,
+   MACH64_PRIM_TRIANGLES,
+   MACH64_PRIM_TRIANGLE_STRIP,
+   MACH64_PRIM_TRIANGLE_FAN,
+   MACH64_PRIM_QUADS,
+   MACH64_PRIM_QUAD_STRIP,
+   MACH64_PRIM_POLYGON,
 };
 
 static void mach64RasterPrimitive( GLcontext *ctx, GLuint hwprim );
@@ -145,13 +135,12 @@ do {									\
 } while (0)
 #endif
 
-/*static __inline*/ void mach64_draw_quad( mach64ContextPtr mmesa,
+static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
 				       mach64VertexPtr v0,
 				       mach64VertexPtr v1,
 				       mach64VertexPtr v2,
 				       mach64VertexPtr v3 )
 {
-   unsigned i;
 #if MACH64_NATIVE_VTXFMT
    GLcontext *ctx = mmesa->glCtx;
    const GLuint vertsize = mmesa->vertex_size;
@@ -228,10 +217,13 @@ do {									\
    assert( vb == vbchk );
    
 #if MACH64_PRINT_BUFFER
-   fprintf(stderr, "quad:\n");
-   for (i = 0; i < vbsiz; i++)
-      fprintf(stderr, "  %08lx\n", *(vb - vbsiz + i));
-   fprintf(stderr, "\n");
+   {
+      int i;
+      fprintf(stderr, "quad:\n");
+      for (i = 0; i < vbsiz; i++)
+	 fprintf(stderr, "  %08lx\n", *(vb - vbsiz + i));
+      fprintf(stderr, "\n");
+   }
 #endif
 #else
    GLuint vertsize = mmesa->vertex_size;
@@ -442,10 +434,13 @@ do {									\
    assert(vbsiz == vbidx);
 
 #if MACH64_PRINT_BUFFER
-   fprintf(stderr, "quad:\n");
-   for (i = 0; i < vbsiz; ++i)
-      fprintf(stderr, "  %08lx\n", *(vb + i));
-   fprintf(stderr, "\n");
+   {
+      int i;
+      fprintf(stderr, "quad:\n");
+      for (i = 0; i < vbsiz; i++)
+	 fprintf(stderr, "  %08lx\n", *(vb + i));
+      fprintf(stderr, "\n");
+   }
 #endif
 #endif
 #if 0
@@ -458,7 +453,6 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
 					   mach64VertexPtr v1,
 					   mach64VertexPtr v2 )
 {
-   int i;
 #if MACH64_NATIVE_VTXFMT
    GLcontext *ctx = mmesa->glCtx;
    GLuint vertsize = mmesa->vertex_size;
@@ -519,10 +513,13 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    assert( vb == vbchk );
 
 #if MACH64_PRINT_BUFFER
-   fprintf(stderr, "tri:\n");
-   for (i = 0; i < vbsiz; i++)
-      fprintf(stderr, "  %08lx\n", *(vb - vbsiz + i));
-   fprintf(stderr, "\n");
+   {
+      int i;
+      fprintf(stderr, "tri:\n");
+      for (i = 0; i < vbsiz; i++)
+	 fprintf(stderr, "  %08lx\n", *(vb - vbsiz + i));
+      fprintf(stderr, "\n");
+   }
 #endif
 #else
    GLuint vertsize = mmesa->vertex_size;
@@ -689,10 +686,13 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    assert(vbsiz == vbidx);
 
 #if MACH64_PRINT_BUFFER
-   fprintf(stderr, "tri:\n");
-   for (i = 0; i < vbsiz; ++i)
-      fprintf(stderr, "  %08lx\n", *(vb + i));
-   fprintf(stderr, "\n");
+   {
+      int i;
+      fprintf(stderr, "tri:\n");
+      for (i = 0; i < vbsiz; ++i)
+	 fprintf(stderr, "  %08lx\n", *(vb + i));
+      fprintf(stderr, "\n");
+   }
 #endif
 #endif
 }
@@ -1588,8 +1588,10 @@ mach64_fallback_point( mach64ContextPtr mmesa,
 static void mach64RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 				     GLuint n )
 {
+   mach64ContextPtr mmesa = MACH64_CONTEXT( ctx );
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLuint prim = mmesa->render_primitive;
 
    /* Render the new vertices as an unclipped polygon.
     */
@@ -1599,6 +1601,11 @@ static void mach64RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
       tnl->Driver.Render.PrimTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
       VB->Elts = tmp;
    }
+
+   /* Restore the render primitive
+    */
+   if (prim != GL_POLYGON)
+      tnl->Driver.Render.PrimitiveNotify( ctx, prim );
 }
 
 static void mach64RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
@@ -1655,6 +1662,8 @@ static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 			          _DD_NEW_LINE_SMOOTH |		\
 			          _DD_NEW_POINT_SMOOTH |	\
 			          _DD_NEW_TRI_SMOOTH |		\
+			          _DD_NEW_TRI_STIPPLE |		\
+			          _NEW_POLYGONSTIPPLE |		\
 			          _DD_NEW_TRI_UNFILLED |	\
 			          _DD_NEW_TRI_LIGHT_TWOSIDE |	\
 			          _DD_NEW_TRI_OFFSET)		\
@@ -1662,7 +1671,7 @@ static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 
 #define POINT_FALLBACK (DD_POINT_SMOOTH)
 #define LINE_FALLBACK (DD_LINE_STIPPLE|DD_LINE_SMOOTH)
-#define TRI_FALLBACK (DD_TRI_SMOOTH)
+#define TRI_FALLBACK (DD_TRI_SMOOTH|DD_TRI_STIPPLE)
 #define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)
 #define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_TRI_UNFILLED)
 
@@ -1748,27 +1757,11 @@ static void mach64RunPipeline( GLcontext *ctx )
 /* This is called when Mesa switches between rendering triangle
  * primitives (such as GL_POLYGON, GL_QUADS, GL_TRIANGLE_STRIP, etc),
  * and lines, points and bitmaps.
- *
- * As the rage128 uses triangles to render lines and points, it is
- * necessary to turn off hardware culling when rendering these
- * primitives.
  */
 
-/* FIXME: is this callback necessary for mach64? */
 static void mach64RasterPrimitive( GLcontext *ctx, GLuint hwprim )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-
-#if 0
-   mmesa->setup.dp_gui_master_cntl_c &= ~MACH64_GMC_BRUSH_NONE;
-
-   if ( ctx->Polygon.StippleFlag && hwprim == GL_TRIANGLES ) {
-      mmesa->setup.dp_gui_master_cntl_c |= MACH64_GMC_BRUSH_32x32_MONO_FG_LA;
-   }
-   else {
-      mmesa->setup.dp_gui_master_cntl_c |= MACH64_GMC_BRUSH_SOLID_COLOR;
-   }
-#endif
 
    mmesa->new_state |= MACH64_NEW_CONTEXT;
    mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
@@ -1783,9 +1776,12 @@ static void mach64RenderPrimitive( GLcontext *ctx, GLenum prim )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    GLuint hw = hw_prim[prim];
+
    mmesa->render_primitive = prim;
+
    if (prim >= GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
       return;
+
    mach64RasterPrimitive( ctx, hw );
 }
 

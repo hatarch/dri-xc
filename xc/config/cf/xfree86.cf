@@ -868,6 +868,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #  ifndef GlxBuiltInI830
 #    define GlxBuiltInI830         NO
 #  endif
+#  ifndef GlxBuiltInMach64
+#    define GlxBuiltInMach64       NO
+#  endif
 #  ifndef GlxBuiltInR128
 #    define GlxBuiltInR128         NO
 #  endif
@@ -885,6 +888,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
       GlxBuiltInMga || \
       GlxBuiltInI810 || \
       GlxBuiltInI830 || \
+      GlxBuiltInMach64 || \
       GlxBuiltInR128 || \
       GlxBuiltInRadeon || \
       GlxBuildInFfb || \
@@ -897,6 +901,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
       GlxBuiltInMga || \
       GlxBuiltInI810 || \
       GlxBuiltInI830 || \
+      GlxBuiltInMach64 || \
       GlxBuiltInR128 || \
       GlxBuiltInRadeon || \
       GlxBuiltInFfb || \
@@ -924,6 +929,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    endif
 #    if GlxBuiltInI830
 #      define DriDrivers i830
+#    endif
+#    if GlxBuiltInMach64
+#      define DriDrivers mach64
 #    endif
 #    if GlxBuiltInR128
 #      define DriDrivers r128

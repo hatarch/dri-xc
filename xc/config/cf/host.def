@@ -58,6 +58,7 @@
 /* #define GlxBuiltInTdfx YES */
 /* #define GlxBuiltInI810 YES */
 /* #define GlxBuiltInMga YES */
+/* #define GlxBuiltInMach64 YES */
 /* #define GlxBuiltInR128 YES */
 /* #define GlxBuiltInRadeon YES */
 /* #define DoLoadableServer NO */

@@ -637,9 +637,9 @@ void mach64CalcViewport( GLcontext *ctx )
    /* See also mach64_translate_vertex.
     */
    m[MAT_SX] =   v[MAT_SX];
-   m[MAT_TX] =   v[MAT_TX] + mmesa->drawX + SUBPIXEL_X;
+   m[MAT_TX] =   v[MAT_TX] + (GLfloat)mmesa->drawX + SUBPIXEL_X;
    m[MAT_SY] = - v[MAT_SY];
-   m[MAT_TY] = - v[MAT_TY] + mmesa->driDrawable->h + mmesa->drawY + SUBPIXEL_Y;
+   m[MAT_TY] = - v[MAT_TY] + mmesa->driDrawable->h + (GLfloat)mmesa->drawY + SUBPIXEL_Y;
    m[MAT_SZ] =   v[MAT_SZ] * mmesa->depth_scale;
    m[MAT_TZ] =   v[MAT_TZ] * mmesa->depth_scale;
 
@@ -817,7 +817,7 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
 	 if ( ctx->Color.DitherFlag ) {
 	    /* Dithering causes problems w/ 24bpp depth */
-	    if ( mmesa->mach64Screen->cpp == 4)
+	    if ( mmesa->mach64Screen->cpp == 4 )
 	       s |=  MACH64_ROUND_EN;
 	    else
 	       s |=  MACH64_DITHER_EN;
@@ -953,9 +953,6 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
    }
 
    sarea->vertsize = mmesa->vertex_size;
-   /* vc_format not defined in sarea, do we need it?
-   sarea->vc_format = mmesa->vertex_format;
-   */
 
    /* Turn off the texture cache flushing.
     */
@@ -1095,9 +1092,9 @@ void mach64DDInitState( mach64ContextPtr mmesa )
 				  (0 << MACH64_REF_ALPHA_SHIFT));
 
    mmesa->setup.scale_3d_cntl = (MACH64_SCALE_PIX_EXPAND_DYNAMIC_RANGE |
-				 /*MACH64_SCALE_DITHER_ERROR_DIFFUSE |*/
+				 /*  MACH64_SCALE_DITHER_ERROR_DIFFUSE | */
 				 MACH64_SCALE_DITHER_2D_TABLE |
-				 /*MACH64_DITHER_INIT_CURRENT |*/
+				 /*  MACH64_DITHER_INIT_CURRENT | */
 				 MACH64_DITHER_INIT_RESET |
 				 MACH64_SCALE_3D_FCN_SHADE |
 				 MACH64_ALPHA_FOG_DIS |
