@@ -212,12 +212,10 @@ static void RADEONCPWaitForIdle(ScrnInfoPtr pScrn)
     RADEONInfoPtr info = RADEONPTR(pScrn);
     int ret, i;
 
-#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONWaitForIdle(pScrn);
 	return;
     }
-#endif
 
     FLUSH_RING();
 
@@ -1082,12 +1080,10 @@ static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
-#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONMMIOSubsequentScanlineCPUToScreenColorExpandFill(pScrn, x, y, w, h, skipleft);
 	return;
     }
-#endif
 
     info->scanline_x      = x;
     info->scanline_y      = y;
@@ -1118,12 +1114,10 @@ static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     int           pad         = 0; /* 32bpp */
 
-#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONMMIOSubsequentScanlineImageWriteRect(pScrn, x, y, w, h, skipleft);
 	return;
     }
-#endif
 
     if (pScrn->bitsPerPixel == 8) pad = 3;
     else if (pScrn->bitsPerPixel == 16) pad = 1;
@@ -1155,12 +1149,10 @@ static void RADEONSubsequentScanline(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
-#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONMMIOSubsequentScanline(pScrn, bufno);
 	return;
     }
-#endif
 
     if ( RADEON_VERBOSE )
         xf86DrvMsg( pScrn->scrnIndex, X_INFO,

@@ -2934,10 +2934,8 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 #ifdef RADEON_DRI_REINIT
     if ((info->directRenderingInitialized = info->directRenderingEnabled)) {
-	info->DRIReinit = xf86ReturnOptValBool(info->Options,
-					       OPTION_DRI_REINIT, FALSE);
-
-	if (info->DRIReinit)
+	if ((info->DRIReinit = xf86ReturnOptValBool(info->Options,
+						   OPTION_DRI_REINIT, FALSE)))
 	    xf86DrvMsg(scrnIndex, X_CONFIG, "Will re-initialize the DRI on VT "
 					    "switches\n");
     }
@@ -4521,7 +4519,7 @@ void RADEONLeaveVT(int scrnIndex, int flags)
 	if (info->DRIReinit) {
 	    int auth, pid, uid;
 	    unsigned long magic, ioctls;
-
+	    /* We can only disable the DRI if no client has the DRM open */
 	    if (drmGetClient(info->drmFD, 1, &auth, &pid, &uid, &magic, &ioctls)) {
 		RADEONDRICloseScreen(pScrn->pScreen);
 		info->directRenderingEnabled = FALSE;
