@@ -1911,7 +1911,8 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   }
 
   /* enough to do DVD */
-  pTDFX->pixmapCacheLines = ((720*480*2) + pTDFX->stride - 1)/pTDFX->stride;
+  pTDFX->pixmapCacheLines = ((720*480*pTDFX->cpp) + pTDFX->stride - 1)
+								/pTDFX->stride;
 
   /* then chop it, if we've got a large resolution */
   if (pTDFX->ChipType > PCI_CHIP_VOODOO3) {
