@@ -518,6 +518,7 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 
    /* check if we're deleting the currently bound context */
    if (rmesa == current) {
+      R200_FIREVERTICES( rmesa );
       _mesa_make_current2(NULL, NULL, NULL);
    }
 
@@ -554,8 +555,6 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 
       if (rmesa->dma.current.buf)
 	 r200ReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
-
-      R200_FIREVERTICES( rmesa );
 
       if (!rmesa->TclFallback & R200_TCL_FALLBACK_TCL_DISABLE)
 	 if (!getenv("R200_NO_VTXFMT"))
