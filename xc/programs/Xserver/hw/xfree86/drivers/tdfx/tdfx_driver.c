@@ -1195,9 +1195,6 @@ PrintRegisters(ScrnInfoPtr pScrn, TDFXRegPtr regs)
   ErrorF("Input Status 1 = %x\n", pTDFX->readLong(pTDFX, 0xda));
   ErrorF("2D Status = %x\n", pTDFX->readLong(pTDFX, SST_2D_OFFSET));
   ErrorF("3D Status = %x\n", pTDFX->readLong(pTDFX, SST_3D_OFFSET));
-#if 0
-sleep(10);
-#endif
 #endif
 #endif
 }
@@ -1343,7 +1340,6 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TDFXRegPtr tdfxReg,
   pTDFX->writeLong(pTDFX, MISCINIT1, tdfxReg->miscinit1);
 #endif
   vgaHWProtect(pScrn, FALSE);
-  sleep(1);
 
   pTDFX->sync(pScrn);
   PrintRegisters(pScrn, tdfxReg);
@@ -1475,7 +1471,7 @@ SetupGfxPLL(int freq) {
 }
 #endif
 
-#if 1
+#if 0
 static Bool
 TDFXInitWithBIOSData(ScrnInfoPtr pScrn)
 {
@@ -1562,7 +1558,6 @@ TDFXInitWithBIOSData(ScrnInfoPtr pScrn)
 
   /* reset */
   pTDFX->writeLong(pTDFX, MISCINIT0, 0xF3);
-  sleep(1);
   pTDFX->writeLong(pTDFX, MISCINIT0, uint[1]);
 
   xfree(bios);
