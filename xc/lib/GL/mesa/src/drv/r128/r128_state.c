@@ -981,7 +981,7 @@ void r128DDUpdateHWState( GLcontext *ctx )
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    int new_state = rmesa->new_state;
 
-   if ( new_state )
+   if ( new_state || rmesa->NewGLState & _NEW_TEXTURE )
    {
       FLUSH_BATCH( rmesa );
 
