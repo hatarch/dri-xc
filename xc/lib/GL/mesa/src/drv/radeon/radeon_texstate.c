@@ -747,8 +747,6 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
    case GL_REPLACE:
       switch ( format ) {
       case GL_RGBA:
-      case GL_RGB:
-      case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
 	 color_combine = radeon_color_combine[unit][RADEON_REPLACE];
@@ -758,6 +756,11 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
 	 alpha_combine = radeon_alpha_combine[unit][RADEON_REPLACE];
 	 break;
+      case GL_LUMINANCE:
+      case GL_RGB:
+	 color_combine = radeon_color_combine[unit][RADEON_REPLACE];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
+         break;
       case GL_COLOR_INDEX:
       default:
 	 return;
@@ -767,8 +770,6 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
    case GL_MODULATE:
       switch ( format ) {
       case GL_RGBA:
-      case GL_RGB:
-      case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
 	 color_combine = radeon_color_combine[unit][RADEON_MODULATE];
@@ -777,6 +778,11 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       case GL_ALPHA:
 	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
 	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
+	 break;
+      case GL_RGB:
+      case GL_LUMINANCE:
+	 color_combine = radeon_color_combine[unit][RADEON_MODULATE];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
 	 break;
       case GL_COLOR_INDEX:
       default:
