@@ -97,7 +97,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../glthread.c \
 		../../hash.c \
 		../../image.c \
-		../../imaging.o \
+		../../imaging.c \
 		../../light.c \
 		../../lines.c \
 		../../logic.c \
