@@ -1148,7 +1148,7 @@ static void RADEONDRIIrqInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	    info->irq = 0;
 	} else {
 	    unsigned char *RADEONMMIO = info->MMIO;
-	    info->gen_int_cntl = INREG( RADEON_GEN_INT_CNTL );
+	    info->ModeReg.gen_int_cntl = INREG( RADEON_GEN_INT_CNTL );
 	}
     }
 
