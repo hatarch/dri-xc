@@ -38,6 +38,7 @@
 #include "glheader.h"
 #include "macros.h"
 #include "mem.h"
+#include "context.h"
 #endif
 
 
@@ -72,6 +73,40 @@ _mesa_free(void *ptr)
 }
 
 
+void *
+_mesa_AllocateAgpMemoryMESA( GLsizei size )
+{
+   GET_CURRENT_CONTEXT( ctx );
+
+   if (gl_extension_is_enabled( ctx, "GL_MESA_experimental_agp_allocator" ) &&
+       ctx->Driver.AllocateAgpMemory) 
+      return ctx->Driver.AllocateAgpMemory( ctx, size );
+
+   return 0;
+}
+
+
+GLint
+_mesa_GetAgpOffsetMESA( const void *ptr )
+{
+   GET_CURRENT_CONTEXT( ctx );
+
+   if (gl_extension_is_enabled( ctx, "GL_MESA_experimental_agp_allocator" ) &&
+       ctx->Driver.AllocateAgpMemory) 
+      return ctx->Driver.GetAgpOffset( ctx, ptr );
+
+   return -1;
+}
+
+void 
+_mesa_FreeAgpMemoryMESA( void *ptr )
+{
+   GET_CURRENT_CONTEXT( ctx );
+
+   if (gl_extension_is_enabled( ctx, "GL_MESA_experimental_agp_allocator" ) &&
+       ctx->Driver.FreeAgpMemory) 
+      ctx->Driver.FreeAgpMemory( ctx, ptr );
+}
 
 /*
  * N-byte aligned memory allocation functions.  Called via the ALIGN_MALLOC,

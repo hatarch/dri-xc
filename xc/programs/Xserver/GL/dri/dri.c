@@ -1604,13 +1604,29 @@ DRIPrintDrawableLock(ScreenPtr pScreen, char *msg)
     ErrorF("%s: %d\n", msg,  pDRIPriv->pSAREA->drawable_lock.lock);
 }
 
-void
+int
 DRILock(ScreenPtr pScreen, int flags) {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
    
-    if (!lockRefCount)
-      DRM_LOCK(pDRIPriv->drmFD, pDRIPriv->pSAREA, pDRIPriv->myContext, flags);
-    lockRefCount++;
+    if (lockRefCount++)
+       return 0;
+    
+    if (flags) {
+       DRM_LOCK(pDRIPriv->drmFD, pDRIPriv->pSAREA, pDRIPriv->myContext, flags);
+       return 1;
+    } else {
+       DRM_CAS_RESULT(__ret);
+
+       DRM_CAS(pDRIPriv->pSAREA,
+	       pDRIPriv->myContext,
+	       pDRIPriv->myContext|DRM_LOCK_HELD,
+	       __ret);    
+
+       if (__ret) 
+	  drmGetLock(pDRIPriv->drmFD,pDRIPriv->myContext,0); 
+
+       return __ret;
+    }
 }
 
 void

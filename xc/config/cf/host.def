@@ -1,4 +1,5 @@
 
+/* #define ProjectRoot /home/keithw/XF39 */
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
 #define BuildServersOnly YES
@@ -7,7 +8,7 @@
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
                           -Wnested-externs
-#define DefaultCCOptions -ansi GccWarningOptions -pipe -g
+#define DefaultCCOptions -ansi GccWarningOptions -pipe -g 
 #define NormalLibGlx NO
 
 #define BuildXF86DRI YES
@@ -19,6 +20,18 @@
 
 /* To do profiling turn on this plus one of the builtin drivers*/
 /* #define ProfileLibGlx YES */
+
+/* To do profiling of the dynamically loaded 'xyz_dri.so' object, turn
+ * this on.
+ * Currently only set up for i810.  
+ * Use 'xc/lib/GL/makeprofile.sh' to make it work.
+ */
+/* #define GlxSoProf YES */
+
+#ifdef GlxSoProf
+#  undef DefaultCCOptions 
+#  define DefaultCCOptions -ansi GccWarningOptions -pipe -g -p  
+#endif
 
 /* Optionally turn these on for debugging */
 /* #define GlxBuiltInTdfx YES */

@@ -93,7 +93,8 @@ struct mga_elt_tab;
 struct mga_texture_object_s;
 struct mga_screen_private_s;
 
-#define MGA_TEX_MAXLEVELS 5
+#define MGA_TEX_G400_MAXLEVELS 5
+#define MGA_TEX_G200_MAXLEVELS 5
 
 typedef struct mga_texture_object_s 
 {
@@ -102,11 +103,12 @@ typedef struct mga_texture_object_s
 	struct gl_texture_object *tObj;
         struct mga_context_t *ctx;
 	PMemBlock	MemBlock;               
-	GLuint		offsets[MGA_TEX_MAXLEVELS];
+	GLuint		offsets[MGA_TEX_G200_MAXLEVELS]; /* not used for g400 */
         int             lastLevel;
         GLuint         dirty_images;
 	GLuint		totalSize;		
 	int		texelBytes;
+	int		textureFormat;
 	GLuint 	age;
         int             bound;
         int             heap;	/* agp or card */
@@ -248,6 +250,9 @@ struct mga_context_t {
 
 #define MGAPACKCOLOR565(r,g,b) \
   ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
+
+#define MGAPACKCOLOR88(l, a) \
+  (((l) << 8) | (a))
 
 #define MGAPACKCOLOR888(r,g,b) \
   (((r) << 16) | ((g) << 8) | (b))

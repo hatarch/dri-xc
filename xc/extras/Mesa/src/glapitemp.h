@@ -3408,6 +3408,21 @@ KEYWORD1 void KEYWORD2 NAME(GetCompressedTexImageARB)(GLenum target, GLint lod, 
    DISPATCH(GetCompressedTexImageARB, (target, lod, img), (F, "glGetCompressedTexImageARB();"));
 }
 
+KEYWORD1 void * KEYWORD2 NAME(AllocateAgpMemoryMESA)(GLsizei size)
+{
+   RETURN_DISPATCH(AllocateAgpMemoryMESA, (size), (F, "glAllocateAgpMemoryMESA();"));
+}
+
+KEYWORD1 GLint KEYWORD2 NAME(GetAgpOffsetMESA)(const void *ptr)
+{
+   RETURN_DISPATCH(GetAgpOffsetMESA, (ptr), (F, "glGetAgpOffsetMESA();"));
+}
+
+KEYWORD1 void KEYWORD2 NAME(FreeAgpMemoryMESA)(void *ptr)
+{
+   DISPATCH(FreeAgpMemoryMESA, (ptr), (F, "glFreeAgpMemoryMESA();"));
+}
+
 
 
 #undef KEYWORD1

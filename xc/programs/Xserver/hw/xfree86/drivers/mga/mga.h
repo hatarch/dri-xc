@@ -360,6 +360,7 @@ Bool MGADGAInit(ScreenPtr pScreen);
 Bool MGADRIScreenInit(ScreenPtr pScreen);
 void MGADRICloseScreen(ScreenPtr pScreen);
 Bool MGADRIFinishScreenInit(ScreenPtr pScreen);
+void MGASwapContext_shared(ScreenPtr pScreen);
 void MGASwapContext(ScreenPtr pScreen);
 Bool mgaConfigureWarp(ScrnInfoPtr pScrn);
 unsigned int mgaInstallMicrocode(ScreenPtr pScreen, int agp_offset);

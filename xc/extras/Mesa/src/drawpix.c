@@ -588,6 +588,110 @@ draw_stencil_pixels( GLcontext *ctx, GLint x, GLint y,
 }
 
 
+/*
+ * Do glDrawPixels of stencil image.  The image datatype may either
+ * be GLubyte or GLbitmap.
+ */
+static void 
+draw_depth_stencil_pixels( GLcontext *ctx, GLint x, GLint y,
+                     GLsizei width, GLsizei height,
+                     GLenum type, const GLvoid *pixels )
+{
+   const GLboolean zoom = (ctx->Pixel.ZoomX != 1.0 || 
+			   ctx->Pixel.ZoomY != 1.0);
+   const GLboolean stencil_shift_or_offset = (ctx->Pixel.IndexShift || 
+					      ctx->Pixel.IndexOffset);
+   const GLint desty = y;
+   GLint row, drawWidth = MIN2(width, MAX_WIDTH);
+   GLubyte rgba_span[MAX_WIDTH][4];
+   GLuint ci_span[MAX_WIDTH];
+
+   if (type != GL_UNSIGNED_INT_8_24_REV_MESA &&
+       type != GL_UNSIGNED_INT_24_8_MESA) {
+      gl_error( ctx, GL_INVALID_ENUM, "glDrawPixels(depth/stencil type)");
+      return;
+   }
+
+   /* Colors or indexes */
+   if (ctx->Visual->RGBAflag) {
+      GLint r = (GLint) (ctx->Current.RasterColor[0] * 255.0F);
+      GLint g = (GLint) (ctx->Current.RasterColor[1] * 255.0F);
+      GLint b = (GLint) (ctx->Current.RasterColor[2] * 255.0F);
+      GLint a = (GLint) (ctx->Current.RasterColor[3] * 255.0F);
+      GLint i;
+      for (i = 0; i < drawWidth; i++) {
+         rgba_span[i][RCOMP] = r;
+         rgba_span[i][GCOMP] = g;
+         rgba_span[i][BCOMP] = b;
+         rgba_span[i][ACOMP] = a;
+      }
+   }
+   else {
+      GLint i;
+      for (i = 0; i < drawWidth; i++) {
+	 ci_span[i] = ctx->Current.RasterIndex;
+      }
+   }
+
+   drawWidth = (width > MAX_WIDTH) ? MAX_WIDTH : width;
+
+   for (row = 0; row < height; row++, y++) {
+      GLstencil stencil_span[MAX_WIDTH];
+      GLdepth depth_span[MAX_WIDTH];
+
+      GLenum stencilDestType = (sizeof(GLstencil) == sizeof(GLubyte))
+	 ? GL_UNSIGNED_BYTE : GL_UNSIGNED_SHORT;
+
+      const GLvoid *source = _mesa_image_address(&ctx->Unpack,
+						 pixels, width, height, 
+						 GL_DEPTH_COMPONENT, 
+						 type, 0, row, 0);
+
+      _mesa_unpack_depth_stencil_span( ctx, drawWidth, depth_span,
+				       stencilDestType, stencil_span,
+				       type, source,
+				       &ctx->Unpack, GL_TRUE );
+
+      if (stencil_shift_or_offset) {
+	 /* already done in the unpack function? */
+         _mesa_shift_and_offset_stencil( ctx, drawWidth, stencil_span );
+      }
+      if (ctx->Pixel.MapStencilFlag) {
+         _mesa_map_stencil( ctx, drawWidth, stencil_span );
+      }
+
+      if (zoom) {
+         gl_write_zoomed_stencil_span( ctx, (GLuint) drawWidth, x, y,
+                                       stencil_span, desty );
+      }
+      else {
+         _mesa_write_stencil_span( ctx, (GLuint) drawWidth, x, y, 
+				   stencil_span );
+      }
+
+      if (ctx->Visual->RGBAflag) {
+	 if (zoom) {
+	    gl_write_zoomed_rgba_span(ctx, width, x, y, depth_span,
+				      (const GLubyte (*)[4])rgba_span, desty);
+	 }
+	 else {
+	    gl_write_rgba_span(ctx, width, x, y, depth_span, rgba_span, GL_BITMAP);
+	 }
+      }
+      else {
+	 if (zoom) {
+	    gl_write_zoomed_index_span(ctx, width, x, y, depth_span,
+				       ci_span, GL_BITMAP);
+	 }
+	 else {
+	    gl_write_index_span(ctx, width, x, y, depth_span, ci_span, 
+				GL_BITMAP);
+	 }
+      }
+   }
+}
+
+
 
 /*
  * Do a glDrawPixels of depth values.
@@ -795,6 +899,7 @@ _mesa_DrawPixels( GLsizei width, GLsizei height,
    if (ctx->RenderMode==GL_RENDER) {
       GLint x, y;
       if (!pixels || !ctx->Current.RasterPosValid) {
+	 fprintf(stderr, "fail 1\n");
 	 return;
       }
 
@@ -839,6 +944,9 @@ _mesa_DrawPixels( GLsizei width, GLsizei height,
 	 case GL_BGRA:
 	 case GL_ABGR_EXT:
             draw_rgba_pixels(ctx, x, y, width, height, format, type, pixels);
+	    break;
+         case GL_DEPTH_STENCIL_MESA:
+	    draw_depth_stencil_pixels(ctx, x, y, width, height, type, pixels);
 	    break;
 	 default:
 	    gl_error( ctx, GL_INVALID_ENUM, "glDrawPixels(format)" );

@@ -268,7 +268,9 @@ extern CARD32 DRIGetDrawableIndex(WindowPtr pWin);
 
 extern void DRIPrintDrawableLock(ScreenPtr pScreen, char *msg);
 
-extern void DRILock(ScreenPtr pScreen, int flags);
+/* Returns 1 if needed to get heavy lock (ie potential context switch).
+ */
+extern int DRILock(ScreenPtr pScreen, int flags);
 
 extern void DRIUnlock(ScreenPtr pScreen);
 

@@ -85,8 +85,6 @@ static void mgaResetGlobalLRU( mgaContextPtr mmesa, GLuint heap )
 
    mmesa->texAge[heap] = ++mmesa->sarea->texAge[heap];
 
-   if (0) fprintf(stderr, "mgaResetGlobalLRU %d\n", (int)heap);
-
    /* (Re)initialize the global circular LRU list.  The last element
     * in the array (MGA_NR_TEX_REGIONS) is the sentinal.  Keeping it
     * at the end of the array allows it to be addressed rationally
@@ -96,7 +94,7 @@ static void mgaResetGlobalLRU( mgaContextPtr mmesa, GLuint heap )
    for (i = 0 ; (i+1) * sz <= mmesa->mgaScreen->textureSize[heap] ; i++) {
       list[i].prev = i-1;
       list[i].next = i+1;
-      list[i].age = mmesa->sarea->texAge[heap];   
+      list[i].age = mmesa->sarea->texAge[heap];
    }
 
    i--;
@@ -128,10 +126,6 @@ static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t )
    /* Update our local LRU
     */
    move_to_head( &(mmesa->TexObjList[heap]), t );
-
-
-   if (0)
-      fprintf(stderr, "mgaUpdateTexLRU heap %d list %p\n", heap, list);
 
 
    /* Update the global LRU
@@ -182,9 +176,6 @@ static void mgaTexturesGone( mgaContextPtr mmesa,
       if (t->MemBlock->ofs >= offset + size ||
 	  t->MemBlock->ofs + t->MemBlock->size <= offset)
 	 continue;
-
-
-
 
       /* It overlaps - kick it off.  Need to hold onto the currently bound
        * objects, however.
@@ -266,7 +257,7 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
    struct gl_texture_image *image;
    int		texelBytes, texelsPerDword, texelMaccess, length;
 
-   if ( level < 0 || level >= MGA_TEX_MAXLEVELS ) 
+   if ( level < 0 || level >= MGA_TEX_G400_MAXLEVELS ) 
       return;
 
    image = t->tObj->Image[level];
@@ -352,17 +343,10 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
    if(t->heap == MGA_CARD_HEAP) {
       mgaGetILoadBufferLocked( mmesa );
       mgaConvertTexture( (GLuint *)mmesa->iload_buffer->address, 
-			 texelBytes, image, x, y, width, height ); 
+			 texelBytes, t->textureFormat,
+			 image, x, y, width, height ); 
       if(length < 64) length = 64;
 
-      if (0)
-	 fprintf(stderr, "TexelBytes : %d, offset: %d, length : %d\n",
-		 texelBytes,
-		 mmesa->mgaScreen->textureOffset[t->heap] +
-		 offset + 
-		 y * width * 4/texelsPerDword,
-		 length);
-	   
       mgaFireILoadLocked( mmesa, 
 			  mmesa->mgaScreen->textureOffset[t->heap] +
 			  offset + 
@@ -372,11 +356,10 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
       /* This works, is slower for uploads to card space and needs
        * additional synchronization with the dma stream.
        */
-      mgaConvertTexture( (GLuint *)
-			 (mmesa->mgaScreen->texVirtual[t->heap] + 
-			  offset + 
-			  y * width * 4/texelsPerDword), 
-			 texelBytes, image, x, y, width, height ); 
+      mgaConvertTexture( (GLuint *) (mmesa->mgaScreen->texVirtual[t->heap] + 
+				     offset + y * width * 4/texelsPerDword), 
+			 texelBytes, t->textureFormat,
+			 image, x, y, width, height ); 
    }
 }
 
@@ -433,16 +416,13 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
 	    break;
 
 	 if (mmesa->TexObjList[heap].prev->bound) {
-	    fprintf(stderr, 
-		    "Hit bound texture in upload\n"); 
+	    fprintf(stderr, "Hit bound texture in upload\n"); 
 	    return -1;
 	 }
 
-	 if (mmesa->TexObjList[heap].prev == 
-	     &(mmesa->TexObjList[heap])) 
+	 if (mmesa->TexObjList[heap].prev == &(mmesa->TexObjList[heap])) 
 	 {
-	    fprintf(stderr, "Failed to upload texture, "
-		    "sz %d\n", t->totalSize);
+	    fprintf(stderr, "Failed to upload texture, sz %d\n", t->totalSize);
 	    mmDumpMemInfo( mmesa->texHeap[heap] );
 	    return -1;
 	 }
@@ -450,9 +430,7 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
 	 mgaDestroyTexObj( mmesa, tmp );
       }
  
-      ofs = t->MemBlock->ofs 
-	 + mmesa->mgaScreen->textureOffset[heap]
-	 ;
+      ofs = t->MemBlock->ofs + mmesa->mgaScreen->textureOffset[heap];
 
       t->Setup[MGA_TEXREG_ORG]  = ofs;
       t->Setup[MGA_TEXREG_ORG1] = ofs + t->offsets[1];

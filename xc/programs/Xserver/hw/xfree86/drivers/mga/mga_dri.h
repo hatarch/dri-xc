@@ -77,7 +77,7 @@ typedef struct {
 typedef struct {
    unsigned char next, prev;
    unsigned char in_use;
-   unsigned int age;
+   unsigned int age;		
 } MGATexRegionRec, *MGATexRegionPtr;
 
 typedef struct {
@@ -94,11 +94,9 @@ typedef struct {
    XF86DRIClipRectRec boxes[MGA_NR_SAREA_CLIPRECTS];
    
    /* Information about the most recently used 3d drawable.  The
-    * client fills in the req_* fields, the server fills in the 
-    * exported_ fields and puts the cliprects into boxes, above.
-    *
-    * The client clears the exported_drawable field before
-    * clobbering the boxes data.
+    * client fills in the req_* fields, the server fills in the
+    * exported_ fields and puts the cliprects into exported_boxes,
+    * below.  
     */
    unsigned int req_drawable;       /* the X drawable id */
    unsigned int req_draw_buffer;    /* MGA_FRONT or MGA_BACK */
@@ -115,9 +113,9 @@ typedef struct {
    
    /* Counters for aging textures and for client-side throttling.
     */
-   unsigned int last_enqueue;       /* last time a buffer was enqueued */
-   unsigned int last_dispatch;      /* age of the most recently dispatched buffer */
-   unsigned int last_quiescent;     /*  */
+   unsigned int last_enqueue;   /* last time a buffer was enqueued */
+   unsigned int last_dispatch;  /* age of the most recently dispatched buffer */
+   unsigned int last_quiescent; /*  */
    
    /* LRU lists for texture memory in agp space and on the card */
    

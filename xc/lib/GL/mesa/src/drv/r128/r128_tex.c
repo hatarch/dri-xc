@@ -964,10 +964,19 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
 
     /* Only update the hardware texture state if the texture is current,
        complete and enabled. */
-    if (!(tObj = ctx->Texture.Unit[0].Current))       return;
+    if (!(tObj = ctx->Texture.Unit[0].Current))      {
+       fprintf(stderr, "foo bar\n");
+       return;
+    }
     if ((tObj != ctx->Texture.Unit[0].CurrentD[2]) &&
-	(tObj != ctx->Texture.Unit[0].CurrentD[1]))   return;
-    if (!tObj->Complete)                              return;
+	(tObj != ctx->Texture.Unit[0].CurrentD[1])) {
+       fprintf(stderr, "foo 1\n");
+       return;
+    }
+    if (!tObj->Complete) {
+       fprintf(stderr, "foo 2\n");
+       return;
+    }
 
     /* If neither tex0 nor tex1 is enabled, then disable tex0.  However,
        if tex1 is enabled but tex0 is disabled, then we need to enable

@@ -127,6 +127,15 @@ _mesa_unpack_depth_span( const GLcontext *ctx, GLuint n, GLdepth *dest,
                          GLboolean applyTransferOps );
 
 
+
+extern void
+_mesa_unpack_depth_stencil_span( const GLcontext *ctx, GLuint n, 
+				 GLdepth *dest, 
+				 GLenum stencilDestType, GLstencil *stencil,
+				 GLenum srcType, const GLvoid *source,
+				 const struct gl_pixelstore_attrib *unpacking,
+				 GLboolean applyTransferOps );
+
 extern void *
 _mesa_unpack_image( GLsizei width, GLsizei height, GLsizei depth,
                     GLenum format, GLenum type, const GLvoid *pixels,

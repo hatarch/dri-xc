@@ -91,7 +91,9 @@ static struct { int enabled; const char *name; } default_extensions[] = {
    { DEFAULT_ON,     "GL_SGIS_pixel_texture" },
    { DEFAULT_ON,     "GL_SGIS_texture_edge_clamp" },
    { DEFAULT_ON,     "GL_SGIX_pixel_texture" },
-   { DEFAULT_OFF,    "GL_3DFX_texture_compression_FXT1" }
+   { DEFAULT_OFF,    "GL_3DFX_texture_compression_FXT1" },
+   { DEFAULT_OFF,    "GL_MESA_experimental_agp_allocator" },
+   { DEFAULT_OFF,    "GL_MESA_packed_depth_stencil" }   
 };
 
 

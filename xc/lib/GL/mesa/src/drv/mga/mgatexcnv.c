@@ -34,6 +34,7 @@
 #include "mm.h"
 #include "mgacontext.h"
 #include "mgatex.h"
+#include "mgaregs.h"
 
 
 /*
@@ -43,7 +44,7 @@
  * for an 8x8 texture.  This happens when we have to crutch the pitch
  * limits of the mga by uploading a block of texels as a single line.
  */
-void mgaConvertTexture( GLuint *destPtr, int texelBytes, 
+void mgaConvertTexture( GLuint *destPtr, int texelBytes, int texelFmt,
 			struct gl_texture_image *image,
 			int x, int y, int width, int height ) 
 {
@@ -51,19 +52,13 @@ void mgaConvertTexture( GLuint *destPtr, int texelBytes,
    GLubyte		*src;
    int stride;
 	
-   if (0)
-      fprintf(stderr, "texture image %p\n", image->Data);
-		
    if (image->Data == 0) 
       return;
 
-   /* FIXME: g400 luminance_alpha internal format */
    switch (texelBytes) {
    case 1:
       switch (image->Format) {
       case GL_COLOR_INDEX:
-      case GL_INTENSITY:
-      case GL_LUMINANCE:
       case GL_ALPHA:
 	 src = (GLubyte *)image->Data + ( y * image->Width + x );
 	 stride = (image->Width - width);
@@ -111,27 +106,49 @@ void mgaConvertTexture( GLuint *destPtr, int texelBytes,
       case GL_LUMINANCE:
 	 src = (GLubyte *)image->Data + ( y * image->Width + x );
 	 stride = (image->Width - width);
-	 for ( i = height ; i ; i-- ) {
-	    for ( j = width >> 1  ; j ; j-- ) {
-	       /* FIXME: should probably use 555 texture to get true grey */
-	       *destPtr++ = MGAPACKCOLOR565(src[0],src[0],src[0]) |  
-		  ( MGAPACKCOLOR565(src[1],src[1],src[1]) << 16 );
-	       src += 2;
+	 if (texelFmt == TMC_tformat_tw16) {
+	    for ( i = height ; i ; i-- ) {
+	       for ( j = width >> 1  ; j ; j-- ) {
+		  /* FIXME: should probably use 555 texture to get true grey */
+		  *destPtr++ = MGAPACKCOLOR565(src[0],src[0],src[0]) |  
+		     ( MGAPACKCOLOR565(src[1],src[1],src[1]) << 16 );
+		  src += 2;
+	       }
+	       src += stride;
 	    }
-	    src += stride;
+	 } else {
+	    for ( i = height ; i ; i-- ) {
+	       for ( j = width >> 1  ; j ; j-- ) {
+		  *destPtr++ = (MGAPACKCOLOR88(src[0],255) |  
+				(MGAPACKCOLOR88(src[1],255) << 16 ));
+		  src += 2;
+	       }
+	       src += stride;
+	    }
 	 }
 	 break;
       case GL_INTENSITY:
 	 src = (GLubyte *)image->Data + ( y * image->Width + x );
 	 stride = (image->Width - width);
-	 for ( i = height ; i ; i-- ) {
-	    for ( j = width >> 1  ; j ; j-- ) {
+	 if (texelFmt == TMC_tformat_tw16) {
+	    for ( i = height ; i ; i-- ) {
+	       for ( j = width >> 1  ; j ; j-- ) {
 			
-	       *destPtr++ = MGAPACKCOLOR4444(src[0],src[0],src[0],src[0]) |  
-		  ( MGAPACKCOLOR4444(src[1],src[1],src[1],src[1]) << 16 );
-	       src += 2;
+		  *destPtr++ = MGAPACKCOLOR4444(src[0],src[0],src[0],src[0]) |  
+		     ( MGAPACKCOLOR4444(src[1],src[1],src[1],src[1]) << 16 );
+		  src += 2;
+	       }
+	       src += stride;
 	    }
-	    src += stride;
+	 } else  {
+	    for ( i = height ; i ; i-- ) {
+	       for ( j = width >> 1  ; j ; j-- ) {
+		  *destPtr++ = (MGAPACKCOLOR88(src[0],src[0]) |  
+				(MGAPACKCOLOR88(src[1],src[1]) << 16 ));
+		  src += 2;
+	       }
+	       src += stride;
+	    }
 	 }
 	 break;
       case GL_ALPHA:
@@ -150,14 +167,24 @@ void mgaConvertTexture( GLuint *destPtr, int texelBytes,
       case GL_LUMINANCE_ALPHA:
 	 src = (GLubyte *)image->Data + ( y * image->Width + x ) * 2;
 	 stride = (image->Width - width) * 2;
-	 for ( i = height ; i ; i-- ) {
-	    for ( j = width >> 1  ; j ; j-- ) {
-			
-	       *destPtr++ = MGAPACKCOLOR4444(src[0],src[0],src[0],src[1]) |  
-		  ( MGAPACKCOLOR4444(src[2],src[2],src[2],src[3]) << 16 );
-	       src += 4;
+	 if (texelFmt == TMC_tformat_tw16) {
+	    for ( i = height ; i ; i-- ) {
+	       for ( j = width >> 1  ; j ; j-- ) {
+		  *destPtr++ = MGAPACKCOLOR4444(src[0],src[0],src[0],src[1]) |  
+		     ( MGAPACKCOLOR4444(src[2],src[2],src[2],src[3]) << 16 );
+		  src += 4;
+	       }
+	       src += stride;
 	    }
-	    src += stride;
+	 } else  {
+	    for ( i = height ; i ; i-- ) {
+	       for ( j = width >> 1  ; j ; j-- ) {
+		  *destPtr++ = (MGAPACKCOLOR88(src[0],src[1]) |  
+				(MGAPACKCOLOR88(src[2],src[3]) << 16 ));
+		  src += 4;
+	       }
+	       src += stride;
+	    }
 	 }
 	 break;
       default:

@@ -955,6 +955,13 @@ struct dd_function_table {
    GLboolean (*GetFloatv)(GLcontext *ctx, GLenum pname, GLfloat *result);
    GLboolean (*GetIntegerv)(GLcontext *ctx, GLenum pname, GLint *result);
    GLboolean (*GetPointerv)(GLcontext *ctx, GLenum pname, GLvoid **result);
+
+   /* Experimental AGP allocator.  This may change without warning.
+    */
+   void *(*AllocateAgpMemory)(GLcontext *ctx, GLsizei size);
+   GLint (*GetAgpOffset)(GLcontext *ctx, const void *ptr);
+   void (*FreeAgpMemory)(GLcontext *ctx, void *ptr);
+
 };
 
 

@@ -1463,6 +1463,10 @@ _mesa_initialize_context( GLcontext *ctx,
    _glapi_add_entrypoint("glCompressedTexSubImage1DARB", 559);
    _glapi_add_entrypoint("glGetCompressedTexImageARB", 560);
 
+   _glapi_add_entrypoint("glAllocateAgpMemoryMESA", 561);
+   _glapi_add_entrypoint("glGetAgpOffsetMESA", 562);
+   _glapi_add_entrypoint("glFreeAgpMemoryMESA", 563);
+
    /* Find the larger of Mesa's dispatch table and libGL's dispatch table.
     * In practice, this'll be the same for stand-alone Mesa.  But for DRI
     * Mesa we do this to accomodate different versions of libGL and various

@@ -43,7 +43,7 @@ void mgaUpdateTextureState( GLcontext *ctx );
 
 /* Driver functions which are called directly from mesa */
 
-void mgaConvertTexture( GLuint *dest, int texelBytes,
+void mgaConvertTexture( GLuint *dest, int texelBytes, int texelFmt,
 			struct gl_texture_image *image,
 			int x, int y, int width, int height );
 

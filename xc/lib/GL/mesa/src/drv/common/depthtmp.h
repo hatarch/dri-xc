@@ -1,7 +1,6 @@
 #ifndef DBG
-#define DBG 0
+#define DBG 1
 #endif
-
 
 
 static void TAG(WriteDepthSpan)( GLcontext *ctx,
@@ -22,8 +21,8 @@ static void TAG(WriteDepthSpan)( GLcontext *ctx,
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
 
-	       if (DBG) fprintf(stderr, "WriteDepthSpan %d..%d (x1 %d)\n",
-				(int)i, (int)n1, (int)x1);
+	       if (DBG) fprintf(stderr, "%s %d..%d (x1 %d)\n",
+				__FUNCTION__, (int)i, (int)n1, (int)x1);
 
 	       if (mask)
 	       {
@@ -55,7 +54,7 @@ static void TAG(WriteDepthPixels)( GLcontext *ctx,
 	 GLint i;
 	 LOCAL_DEPTH_VARS;
 
-	 if (DBG) fprintf(stderr, "WriteDepthPixels\n");
+	 if (DBG) fprintf(stderr, "%s\n", __FUNCTION__);
 
 	 HW_CLIPLOOP()
 	    {
@@ -89,13 +88,13 @@ static void TAG(ReadDepthSpan)( GLcontext *ctx,
 
 	 y = Y_FLIP(y);
 
-	 if (DBG) fprintf(stderr, "ReadDepthSpan\n");
+	 if (DBG) fprintf(stderr, "%s dest %p\n", __FUNCTION__, depth);
 
 	 HW_CLIPLOOP() 
 	    {
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
-	       for (;i<n1;i++)
+	       for (;i<n1;i++) 
 		  READ_DEPTH( depth[i], (x1+i), y );
 	    }
 	 HW_ENDCLIPLOOP();
@@ -112,7 +111,7 @@ static void TAG(ReadDepthPixels)( GLcontext *ctx, GLuint n,
 	 GLint i;
 	 LOCAL_DEPTH_VARS;
 
-	 if (DBG) fprintf(stderr, "ReadDepthPixels\n");
+	 if (DBG) fprintf(stderr, "%s\n", __FUNCTION__);
  
 	 HW_CLIPLOOP()
 	    {
@@ -130,4 +129,5 @@ static void TAG(ReadDepthPixels)( GLcontext *ctx, GLuint n,
 
 #undef WRITE_DEPTH
 #undef READ_DEPTH
+#undef READ_DEPTH_SPAN
 #undef TAG

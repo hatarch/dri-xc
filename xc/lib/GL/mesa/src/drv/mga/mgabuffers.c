@@ -260,6 +260,9 @@ GLboolean mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
 
    mmesa->Fallback &= ~MGA_FALLBACK_BUFFER;
 
+   if(MGA_DEBUG & DEBUG_VERBOSE_MSG)
+      fprintf(stderr, "mgaDDSetDrawBuffer %s\n", gl_lookup_enum_by_nr(mode));
+
    if (mode == GL_FRONT_LEFT) 
    {
       mmesa->drawOffset = mmesa->mgaScreen->frontOffset;

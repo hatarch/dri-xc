@@ -567,6 +567,10 @@ struct _glapi_table
    void (*CompressedTexSubImage2DARB)(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLsizei imageSize, const GLvoid * data); /* 558 */
    void (*CompressedTexSubImage1DARB)(GLenum target, GLint level, GLint xoffset, GLsizei width, GLenum format, GLsizei imageSize, const GLvoid * data); /* 559 */
    void (*GetCompressedTexImageARB)(GLenum target, GLint level, void * img); /* 560 */
+
+   void *(*AllocateAgpMemoryMESA)( GLsizei size ); /* 561 */
+   GLint (*GetAgpOffsetMESA)( const void *ptr ); /* 562 */
+   void (*FreeAgpMemoryMESA)( void *ptr ); /* 563 */
 };
 
 #endif

@@ -5520,6 +5520,10 @@ _mesa_init_dlist_table( struct _glapi_table *table, GLuint tableSize )
    table->CompressedTexSubImage2DARB = save_CompressedTexSubImage2DARB;
    table->CompressedTexSubImage1DARB = save_CompressedTexSubImage1DARB;
    table->GetCompressedTexImageARB = _mesa_GetCompressedTexImageARB;
+
+   table->AllocateAgpMemoryMESA = _mesa_AllocateAgpMemoryMESA;
+   table->GetAgpOffsetMESA = _mesa_GetAgpOffsetMESA;
+   table->FreeAgpMemoryMESA = _mesa_FreeAgpMemoryMESA;
 }
 
 

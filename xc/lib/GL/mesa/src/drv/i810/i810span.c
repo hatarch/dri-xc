@@ -161,12 +161,5 @@ void i810DDInitSpanFuncs( GLcontext *ctx )
    ctx->Driver.WriteDepthSpan = i810WriteDepthSpan_16;
    ctx->Driver.ReadDepthPixels = i810ReadDepthPixels_16;
    ctx->Driver.WriteDepthPixels = i810WriteDepthPixels_16;
-
-   ctx->Driver.WriteCI8Span        =NULL;
-   ctx->Driver.WriteCI32Span       =NULL;
-   ctx->Driver.WriteMonoCISpan     =NULL;
-   ctx->Driver.WriteCI32Pixels     =NULL;
-   ctx->Driver.WriteMonoCIPixels   =NULL;
-   ctx->Driver.ReadCI32Span        =NULL;
-   ctx->Driver.ReadCI32Pixels      =NULL;
 }
+

@@ -60,6 +60,7 @@
 #include "logic.h"
 #include "masking.h"
 #include "matrix.h"
+#include "mem.h"
 #include "mmath.h"
 #include "pipeline.h"
 #include "pixel.h"
@@ -655,6 +656,9 @@ _mesa_init_exec_table(struct _glapi_table *exec, GLuint tableSize)
    exec->CompressedTexSubImage1DARB = _mesa_CompressedTexSubImage1DARB;
    exec->GetCompressedTexImageARB = _mesa_GetCompressedTexImageARB;
 
+   exec->AllocateAgpMemoryMESA = _mesa_AllocateAgpMemoryMESA;
+   exec->GetAgpOffsetMESA = _mesa_GetAgpOffsetMESA;
+   exec->FreeAgpMemoryMESA = _mesa_FreeAgpMemoryMESA;
 }
 
 

@@ -129,7 +129,7 @@ void mgaDDTrifuncInit()
 
 
 
-#define ALL_FALLBACK (DD_MULTIDRAW | DD_SELECT | DD_FEEDBACK)
+#define ALL_FALLBACK (DD_SELECT | DD_FEEDBACK)
 #define POINT_FALLBACK (ALL_FALLBACK | DD_POINT_SMOOTH)
 #define LINE_FALLBACK (ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
 #define TRI_FALLBACK (ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_UNFILLED)
@@ -179,6 +179,7 @@ void mgaDDChooseRenderState(GLcontext *ctx)
 	}
 
 	if (flags & TRI_FALLBACK) {
+	   gl_print_tri_caps("TRI_FALLBACK", flags & TRI_FALLBACK);
 	    mmesa->renderindex |= MGA_FALLBACK_BIT;
 	    mmesa->TriangleFunc = 0;
 	    mmesa->QuadFunc = 0;

@@ -321,6 +321,87 @@ static void read_depth_pixels( GLcontext *ctx,
 
 
 
+static void 
+read_depth_stencil_pixels( GLcontext *ctx,
+			   GLint x, GLint y,
+			   GLsizei width, GLsizei height,
+			   GLenum type, GLvoid *pixels,
+			   const struct gl_pixelstore_attrib *packing )
+{
+   GLboolean stencil_shift_or_offset = (ctx->Pixel.IndexShift != 0 || 
+					ctx->Pixel.IndexOffset != 0);
+   GLboolean depth_bias_or_scale = (ctx->Pixel.DepthBias != 0.0 ||
+				    ctx->Pixel.DepthScale != 1.0);
+   GLint readWidth = MIN2(width, MAX_WIDTH);
+   GLint i, j;
+
+   if (type != GL_UNSIGNED_INT_24_8_MESA &&
+       type != GL_UNSIGNED_INT_8_24_REV_MESA) {
+      gl_error( ctx, GL_INVALID_OPERATION, "glReadPixels(stencil type)");
+      return;
+   }
+
+   if (ctx->Visual->StencilBits <= 0 ||
+       ctx->Visual->DepthBits <= 0) 
+   {
+      gl_error( ctx, GL_INVALID_OPERATION, "glReadPixels" );
+      return;
+   }
+
+   /* process image row by row */
+   for (j=0;j<height;j++,y++) {
+      GLint *dest;
+      GLstencil stencil[MAX_WIDTH];
+      GLfloat depth[MAX_WIDTH];
+
+      _mesa_read_depth_span_float(ctx, readWidth, x, y, depth);
+      _mesa_read_stencil_span( ctx, readWidth, x, y, stencil );
+
+      if (depth_bias_or_scale) {
+	 for (i=0;i<readWidth;i++) {
+	    GLfloat d;
+	    d = depth[i] * ctx->Pixel.DepthScale + ctx->Pixel.DepthBias;
+	    depth[i] = CLAMP( d, 0.0F, 1.0F );
+	 }
+      }
+
+      if (stencil_shift_or_offset) {
+         _mesa_shift_and_offset_stencil( ctx, readWidth, stencil );
+      }
+
+      if (ctx->Pixel.MapStencilFlag) {
+         _mesa_map_stencil( ctx, readWidth, stencil );
+      }
+
+      dest = (GLuint *) _mesa_image_address( packing, pixels, width, height, 
+					     GL_DEPTH_STENCIL_MESA, type,
+					     0, j, 0 );
+
+      switch (type) {
+      case GL_UNSIGNED_INT_24_8_MESA:
+	 for (i=0;i<readWidth;i++) {
+	    dest[i] = ((FLOAT_TO_UINT(depth[i]) & 0xffffff00) |
+		       (GLubyte) stencil[i]);
+	 }
+	 if (packing->SwapBytes) {
+	    _mesa_swap4( dest, readWidth );
+	 }
+	 break;
+      case GL_UNSIGNED_INT_8_24_REV_MESA:	
+	 for (i=0;i<readWidth;i++) {
+	    dest[i] = (((FLOAT_TO_UINT(depth[i]) & 0xffffff00) >> 8) |
+		       (((GLubyte) stencil[i]) << 24));
+	 }
+	 if (packing->SwapBytes) {
+	    _mesa_swap4( dest, readWidth );
+	 }
+	 break;
+ 
+      default:
+	 gl_error( ctx, GL_INVALID_ENUM, "glReadPixels(type)" );
+      }
+   }
+}
 
 static void read_stencil_pixels( GLcontext *ctx,
                                  GLint x, GLint y,
@@ -714,6 +795,9 @@ _mesa_ReadPixels( GLint x, GLint y, GLsizei width, GLsizei height,
          break;
       case GL_DEPTH_COMPONENT:
 	 read_depth_pixels(ctx, x, y, width, height, type, pixels, &ctx->Pack);
+	 break;
+      case GL_DEPTH_STENCIL_MESA:
+	 read_depth_stencil_pixels(ctx, x, y, width, height, type, pixels, &ctx->Pack);
 	 break;
       case GL_RED:
       case GL_GREEN:

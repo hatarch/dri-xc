@@ -238,6 +238,8 @@ GLint _mesa_components_in_format( GLenum format )
 	 return 4;
       case GL_ABGR_EXT:
          return 4;
+      case GL_DEPTH_STENCIL_MESA:
+	 return 2;
       default:
          return -1;
    }
@@ -293,6 +295,12 @@ GLint _mesa_bytes_per_pixel( GLenum format, GLenum type )
       case GL_UNSIGNED_INT_10_10_10_2:
       case GL_UNSIGNED_INT_2_10_10_10_REV:
          if (format == GL_RGBA || format == GL_BGRA || format == GL_ABGR_EXT)
+            return sizeof(GLuint);
+         else
+            return -1;
+      case GL_UNSIGNED_INT_24_8_MESA:
+      case GL_UNSIGNED_INT_8_24_REV_MESA:
+         if (format == GL_DEPTH_STENCIL_MESA)
             return sizeof(GLuint);
          else
             return -1;
@@ -2830,6 +2838,101 @@ _mesa_unpack_index_span( const GLcontext *ctx, GLuint n,
       }
    }
 }
+
+
+
+void
+_mesa_unpack_depth_stencil_span( const GLcontext *ctx, GLuint n, 
+				 GLdepth *dest, 
+				 GLenum stencilDestType, GLstencil *stencil,
+				 GLenum srcType, const GLvoid *source,
+				 const struct gl_pixelstore_attrib *unpacking,
+				 GLboolean applyTransferOps )
+{
+   GLuint i;
+   GLfloat depth[MAX_WIDTH];
+   GLuint index[MAX_WIDTH];
+   const GLuint *src = (const GLuint *) source;
+
+   ASSERT(n <= MAX_WIDTH);
+
+   switch (srcType) {
+   case GL_UNSIGNED_INT_8_24_REV_MESA:
+      for (i = 0; i < n; i++) {
+	 depth[i] = UINT_TO_FLOAT((src[i] & 0xffffff) << 8);
+	 index[i] = (src[i] >> 24) & 0xff;
+      }
+      break;
+   case GL_UNSIGNED_INT_24_8_MESA:
+      for (i = 0; i < n; i++) {
+	 depth[i] = UINT_TO_FLOAT(src[i] & 0xffffff00);
+	 index[i] = src[i] & 0xff;
+      }
+      break;
+   default:
+      gl_problem(NULL, "bad type in _mesa_unpack_depth_span()");
+      return;
+   }
+
+
+   if (applyTransferOps && (ctx->Pixel.IndexShift || 
+			    ctx->Pixel.IndexOffset || 
+			    ctx->Pixel.MapColorFlag)) 
+   {
+      if (ctx->Pixel.IndexShift || ctx->Pixel.IndexOffset) {
+	 /* shift and offset indexes */
+	 _mesa_shift_and_offset_ci(ctx, n, index);
+      }
+      if (ctx->Pixel.MapColorFlag) {
+	 /* Apply lookup table */
+	 _mesa_map_ci(ctx, n, index);
+      }
+   }
+
+   /* apply depth scale and bias */
+   if (ctx->Pixel.DepthScale != 1.0 || ctx->Pixel.DepthBias != 0.0) {
+      GLuint i;
+      for (i = 0; i < n; i++) {
+         depth[i] = depth[i] * ctx->Pixel.DepthScale + ctx->Pixel.DepthBias;
+      }
+   }
+
+   /* clamp depth values to [0,1] and convert from floats to integers */
+   {
+      const GLfloat zs = ctx->Visual->DepthMaxF;
+      GLuint i;
+      for (i = 0; i < n; i++) {
+         dest[i] = (GLdepth) (CLAMP(depth[i], 0.0F, 1.0F) * zs);
+      }
+   }
+
+   switch (stencilDestType) {
+   case GL_UNSIGNED_BYTE: 
+   {
+      GLubyte *dst = (GLubyte *) dest;
+      GLuint i;
+      for (i = 0; i < n; i++) {
+	 dst[i] = (GLubyte) (index[i] & 0xff);
+      }
+      break;
+   }
+   case GL_UNSIGNED_SHORT:
+   {
+      GLuint *dst = (GLuint *) dest;
+      GLuint i;
+      for (i = 0; i < n; i++) {
+	 dst[i] = (GLushort) (index[i] & 0xffff);
+      }
+      break;
+   }
+   case GL_UNSIGNED_INT:
+      MEMCPY(dest, index, n * sizeof(GLuint));
+      break;
+   default:
+      gl_problem(ctx, "bad dstType in _mesa_unpack_index_span");
+   }
+}
+
 
 
 /*

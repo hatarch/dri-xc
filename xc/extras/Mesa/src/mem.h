@@ -124,4 +124,9 @@ extern void _mesa_align_free(void *ptr);
 
 
 
+void * _mesa_AllocateAgpMemoryMESA( GLsizei size );
+GLint _mesa_GetAgpOffsetMESA( const void *ptr );
+void _mesa_FreeAgpMemoryMESA( void *ptr );
+
+
 #endif

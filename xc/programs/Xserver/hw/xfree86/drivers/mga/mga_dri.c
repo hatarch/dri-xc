@@ -818,6 +818,7 @@ static void
 MGADestroyContext(ScreenPtr pScreen, drmContext hwContext, 
 		   DRIContextType contextStore)
 {
+   ErrorF("Destroyed a context, but which one?\n");
 }
 
 Bool
@@ -918,23 +919,8 @@ MGASwapContext_shared(ScreenPtr pScreen)
    pMga2->AccelInfoRec->NeedToSync = TRUE;
 }
 
-
-/* This is really only called from validate/postvalidate as we
- * override the dri lock/unlock.  Want to remove validate/postvalidate
- * processing, but need to remove all client-side use of drawable lock
- * first (otherwise there is noone recover when a client dies holding
- * the drawable lock).
- *
- * What does this mean? 
- *
- *   - The above code gets executed every time a
- *     window changes shape or the focus changes, which isn't really
- *     optimal.  
- *   - The X server therefore believes it needs to do an XAA sync
- *     *and* a dma quiescense ioctl each time that happens.
- *
- * We don't wrap wakeuphandler any longer, so at least we can say that
- * this doesn't happen *every time the mouse moves*...
+/* These are called in odd cases from the dri code, but the main
+ * action is in mga_wrap.c
  */
 static void
 MGADRISwapContext(ScreenPtr pScreen, DRISyncType syncType, 
@@ -961,6 +947,7 @@ MGADRISwapContext_shared(ScreenPtr pScreen, DRISyncType syncType,
       MGASwapContext_shared(pScreen);
    }
 }
+
 
 void 
 MGASelectBuffer(ScrnInfoPtr pScrn, int which)

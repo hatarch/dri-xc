@@ -66,18 +66,13 @@ static void MGAWakeupHandler(int screenNum,
 {
     ScreenPtr pScreen = screenInfo.screens[screenNum];
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    /*DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);*/
 
-    if (0) ErrorF("MGAWakeupHandler (in)\n");
-
-    /* Disabled: Check contention like the 3d clients do before trying
-     *   to restore state.  
-     */
-    DRILock(pScreen, 0);
-    if (xf86IsEntityShared(pScrn->entityList[0]))
-        MGASwapContext_shared(pScreen);
-    else
-        MGASwapContext(pScreen);
+    if (DRILock(pScreen, 0)) {
+       if (xf86IsEntityShared(pScrn->entityList[0]))
+	  MGASwapContext_shared(pScreen);
+       else
+	  MGASwapContext(pScreen);
+    }
 }
 
 static void MGABlockHandler(int screenNum,
@@ -89,10 +84,7 @@ static void MGABlockHandler(int screenNum,
    ScreenPtr pScreen = screenInfo.screens[screenNum];
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    MGAPtr pMga = MGAPTR(pScrn);
-   /*DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);*/
    MGASAREAPtr sa = (MGASAREAPtr)DRIGetSAREAPrivate( pScreen );
-
-   if (0) ErrorF("MGABlockHandler (out)\n");
 
 
    /* Examine the cliprects for the most recently used 3d drawable.
@@ -194,16 +186,10 @@ static void MGABlockHandler(int screenNum,
 
 
 
-/* Just wrap validate tree for now to remove the quiescense hack.
- * This is more of a win for the i810 than the mga, but should be useful
- * here too.
- */
 void MGADRIWrapFunctions(ScreenPtr pScreen, DRIInfoPtr pDRIInfo)
 {
    pDRIInfo->wrap.BlockHandler = MGABlockHandler;   
    pDRIInfo->wrap.WakeupHandler = MGAWakeupHandler;    
-/*     pDRIInfo->wrap.ValidateTree = NULL; */
-/*     pDRIInfo->wrap.PostValidateTree = NULL; */
 }
 
 

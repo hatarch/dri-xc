@@ -53,6 +53,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgatris.h"
 #include "mgapipeline.h"
 #include "mgabuffers.h"
+#include "mgapixel.h"
 
 #include "xf86dri.h"
 #include "mga_xmesa.h"
@@ -181,6 +182,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->textureOffset[MGA_AGP_HEAP] = (serverInfo->agpTextureOffset |
 					     PDEA_pagpxfer_enable | 1);
 
+
    mgaScreen->textureSize[MGA_CARD_HEAP] = serverInfo->textureSize;
    mgaScreen->textureSize[MGA_AGP_HEAP] = serverInfo->agpTextureSize;
 
@@ -200,7 +202,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    /* For calculating setupdma addresses.
     */
    mgaScreen->dmaOffset = serverInfo->agpBufferOffset;   
-   
+
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
    if (!mgaScreen->bufs) {
       /*drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);*/
@@ -326,14 +328,6 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
 
    mmesa->hw_stencil = mesaVis->StencilBits && mesaVis->DepthBits == 24;
 
-/*     fprintf(stderr,  */
-/*  	   "mesaVis->DepthBits: %d " */
-/*  	   "mmesa->glCtx->Visual->DepthBits: %d " */
-/*  	   "mmesa->glCtx->Visual->DepthMax: %x\n",  */
-/*  	   mesaVis->DepthBits, */
-/*  	   ctx->Visual->DepthBits,  */
-/*  	   ctx->Visual->DepthMax); */
-
    switch (mesaVis->DepthBits) {
    case 16: 
       mmesa->depth_scale = 1.0/(GLdouble)0xffff; 
@@ -377,6 +371,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    mgaDDInitSpanFuncs( ctx );
    mgaDDInitDriverFuncs( ctx );
    mgaDDInitIoctlFuncs( ctx );
+   mgaDDInitPixelFuncs( ctx );
 
 
    ctx->Driver.TriangleCaps = (DD_TRI_CULL|
@@ -527,7 +522,7 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
 
    mmesa->dirty |= MGA_UPLOAD_CTX | MGA_UPLOAD_CLIPRECTS;
 
-    mmesa->sarea->dirty |= MGA_UPLOAD_CTX; 
+   mmesa->sarea->dirty |= MGA_UPLOAD_CTX; 
 
    if (sarea->ctxOwner != me) {
       mmesa->dirty |= (MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0 | 
@@ -544,5 +539,13 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
 
 
 
+extern void __driRegisterExtensions(void); /* silence compiler warning */
+
+/* This function is called by libGL.so as soon as libGL.so is loaded.
+ * This is where we'd register new extension functions with the dispatcher.
+ */
+void __driRegisterExtensions(void)
+{
+}
 
 #endif

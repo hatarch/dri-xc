@@ -46,11 +46,14 @@ static const char GL_ClientExtensions[] =
 
 static const char GLXClientVendorName[] = "SGI";
 static const char GLXClientVersion[] = "1.2";
+
 static const char GLXClientExtensions[] = 
 		    "GLX_EXT_visual_info "
 		    "GLX_EXT_visual_rating "
 		    "GLX_EXT_import_context "
-		    "GLX_ARB_get_proc_address ";
+		    "GLX_ARB_get_proc_address "
+/*  		    "GLX_MESA_memory_allocator " */
+                    "";
 
 /*
 ** Create a new context.
@@ -1770,6 +1773,10 @@ static struct name_address_pair GLX_functions[] = {
    { "glXCreateGLXPixmapMESA", (GLvoid *) glXCreateGLXPixmapMESA },
    { "glXCopySubBufferMESA", (GLvoid *) glXCopySubBufferMESA },
    { "glXSet3DfxModeMESA", (GLvoid *) glXSet3DfxModeMESA },
+
+/*     { "glXAllocateMemoryNV", (GLvoid *) glXAllocateMemoryNV }, */
+/*     { "glXAllocateAGPMemoryMESA", (GLvoid *) glXAllocateAGPMemoryMESA }, */
+/*     { "glXFreeMemoryNV", (GLvoid *) glXFreeMemoryNV }, */
 
    { NULL, NULL }   /* end of list */
 };

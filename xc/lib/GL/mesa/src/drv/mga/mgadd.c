@@ -114,6 +114,9 @@ void mgaDDExtensionsInit( GLcontext *ctx )
    if (MGA_IS_G400(MGA_CONTEXT(ctx)))
    {
       gl_extensions_enable( ctx, "GL_EXT_texture_env_add" );
+
+      if (getenv("LIBGL_MGA_AGP_ALLOCATOR")) 
+	 gl_extensions_enable( ctx, "GL_MESA_experimental_agp_allocator" );
    }
 
    /* we don't support point parameters in hardware yet */

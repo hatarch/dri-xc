@@ -855,6 +855,19 @@ typedef double		GLclampd;	/* double precision float in [0,1] */
 
 
 
+/* Experimental mesa extensions:
+ *
+ * We don't have a vendor-specific range for mesa extension
+ * enumerants...  Currently using unused enumerants from the [0,32768)
+ * range, as suggested in enum_allocation.txt.
+ */
+
+/* GL_MESA_depth_stencil
+ */
+#define GL_DEPTH_STENCIL_MESA            0x0010
+#define GL_UNSIGNED_INT_24_8_MESA        0x0011
+#define GL_UNSIGNED_INT_8_24_REV_MESA    0x0012
+
 
 
 #if defined(__BEOS__) || defined(__QUICKDRAW__)

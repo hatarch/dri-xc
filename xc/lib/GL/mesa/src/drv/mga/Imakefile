@@ -58,12 +58,12 @@ MESA_INCLUDES = -I. -I.. -I../../include \
       MGASRCS = mgatexcnv.c mgadd.c mgafastpath.c		\
 		mgaeltpath.c mgapipeline.c mgaspan.c mgastate.c		\
 		mgatex.c mgatexmem.c mgatris.c mgavb.c mgaioctl.c	\
-		mga_xmesa.c mgabuffers.c
+		mga_xmesa.c mgabuffers.c mgapixel.c
 
       MGAOBJS = mgatexcnv.o mgadd.o mgafastpath.o		\
 		mgaeltpath.o mgapipeline.o mgaspan.o mgastate.o		\
 		mgatex.o mgatexmem.o mgatris.o mgavb.o mgaioctl.o	\
-		mga_xmesa.o mgabuffers.o
+		mga_xmesa.o mgabuffers.o mgapixel.o
 
      MESASRCS = ../../aatriangle.c \
 		../../accum.c \

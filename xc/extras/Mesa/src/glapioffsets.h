@@ -564,4 +564,8 @@
 #define _gloffset_CompressedTexSubImage1DARB 559
 #define _gloffset_GetCompressedTexImageARB 560
 
+#define _gloffset_AllocateAGPMemoryMESA 561
+#define _gloffset_GetAgpOffsetMESA 562
+#define _gloffset_FreeAGPMemoryMESA 563
+
 #endif
