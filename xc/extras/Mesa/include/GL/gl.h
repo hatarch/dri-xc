@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -850,7 +851,7 @@ typedef double		GLclampd;	/* double precision float in [0,1] */
 
 #define GL_CLIENT_PIXEL_STORE_BIT		0x00000001
 #define GL_CLIENT_VERTEX_ARRAY_BIT		0x00000002
-#define GL_CLIENT_ALL_ATTRIB_BITS 		0xFFFFFFFF
+#define GL_ALL_CLIENT_ATTRIB_BITS 		0xFFFFFFFF
 
 
 

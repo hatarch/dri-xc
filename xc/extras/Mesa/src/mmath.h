@@ -22,7 +22,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/extras/Mesa/src/mmath.h,v 1.5 2000/06/17 00:02:14 martin Exp $ */
+
 
 /*
  * Faster arithmetic functions.  If the FAST_MATH preprocessor symbol is
@@ -234,11 +234,10 @@ do {						\
 
 #if defined(__i386__) || defined(__sparc__)
 #define USE_IEEE
+#define IEEE_ONE 0x3f7f0000
 #endif
 
 #if defined(USE_IEEE) && !defined(DEBUG)
-
-#define IEEE_ONE 0x3f7f0000
 
 #define CLAMP_FLOAT_COLOR(f)			\
 	do {					\

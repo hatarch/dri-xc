@@ -938,6 +938,7 @@ _mesa_ConvolutionFilter1D(GLenum target, GLenum internalFormat, GLsizei width, G
        format == GL_COLOR_INDEX ||
        format == GL_STENCIL_INDEX ||
        format == GL_DEPTH_COMPONENT ||
+       format == GL_INTENSITY ||
        type == GL_BITMAP) {
       gl_error(ctx, GL_INVALID_ENUM, "glConvolutionFilter1D(format or type)");
       return;
@@ -1007,6 +1008,7 @@ _mesa_ConvolutionFilter2D(GLenum target, GLenum internalFormat, GLsizei width, G
        format == GL_COLOR_INDEX ||
        format == GL_STENCIL_INDEX ||
        format == GL_DEPTH_COMPONENT ||
+       format == GL_INTENSITY ||
        type == GL_BITMAP) {
       gl_error(ctx, GL_INVALID_ENUM, "glConvolutionFilter2D(format or type)");
       return;
@@ -1353,6 +1355,7 @@ _mesa_GetConvolutionFilter(GLenum target, GLenum format, GLenum type, GLvoid *im
        format == GL_COLOR_INDEX ||
        format == GL_STENCIL_INDEX ||
        format == GL_DEPTH_COMPONENT ||
+       format == GL_INTENSITY ||
        type == GL_BITMAP) {
       gl_error(ctx, GL_INVALID_ENUM, "glGetConvolutionFilter(format or type)");
       return;
@@ -1511,6 +1514,7 @@ _mesa_GetSeparableFilter(GLenum target, GLenum format, GLenum type, GLvoid *row,
        format == GL_COLOR_INDEX ||
        format == GL_STENCIL_INDEX ||
        format == GL_DEPTH_COMPONENT ||
+       format == GL_INTENSITY ||
        type == GL_BITMAP) {
       gl_error(ctx, GL_INVALID_ENUM, "glGetConvolutionFilter(format or type)");
       return;
@@ -1554,6 +1558,7 @@ _mesa_SeparableFilter2D(GLenum target, GLenum internalFormat, GLsizei width, GLs
        format == GL_COLOR_INDEX ||
        format == GL_STENCIL_INDEX ||
        format == GL_DEPTH_COMPONENT ||
+       format == GL_INTENSITY ||
        type == GL_BITMAP) {
       gl_error(ctx, GL_INVALID_ENUM, "glSeparableFilter2D(format or type)");
       return;
