@@ -47,6 +47,19 @@ char *prevLockFile = 0;
 int prevLockLine = 0;
 #endif
 
+#ifndef TDFX_DEBUG
+int TDFX_DEBUG = (0
+/*  		  | DEBUG_ALWAYS_SYNC */
+/*		  | DEBUG_VERBOSE_API */
+/*		  | DEBUG_VERBOSE_MSG */
+/*		  | DEBUG_VERBOSE_LRU */
+/*  		  | DEBUG_VERBOSE_DRI */
+/*  		  | DEBUG_VERBOSE_IOCTL */
+/*   		  | DEBUG_VERBOSE_2D */
+   );
+#endif
+
+
 
 static GLboolean
 tdfxInitDriver( __DRIscreenPrivate *sPriv )
