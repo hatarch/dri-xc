@@ -90,6 +90,7 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    if ( !fxMesa ) {
       return GL_FALSE;
    }
+   BZERO(fxMesa, sizeof(tdfxContextRec));
 
    /* Mirror some important DRI state
     */
