@@ -1382,6 +1382,14 @@ TRANS(SmtRequestEvent)(XtransConnInfo ciptr)
 }
 
 int
+TRANS(SmtAvailable)(XtransConnInfo ciptr)
+{
+    if (!ciptr->smt_size) return 0;
+    return (ciptr->smt_buf->rp + ciptr->smt_last - ciptr->smt_buf->wp)
+	% ciptr->smt_size;
+}
+
+int
 TRANS(SmtStart)(XtransConnInfo ciptr, char *buf, int size,
 		int eventBase, int errorBase)
 {

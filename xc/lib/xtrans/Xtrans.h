@@ -486,6 +486,11 @@ TRANS(SmtRequestEvent)(
 );
 
 int
+TRANS(SmtAvailable)(
+    XtransConnInfo      /* ciptr */
+);
+
+int
 TRANS(SmtStart)(
     XtransConnInfo	/* ciptr */,
     char *		/* buf */,
