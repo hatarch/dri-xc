@@ -690,6 +690,10 @@ static void radeonClearStencil( GLcontext *ctx, GLint s )
  * Window position and viewport transformation
  */
 
+/*
+ * To correctly position primitives:
+ */
+#define SUBPIXEL_X 0.125
 
 void radeonUpdateWindow( GLcontext *ctx )
 {
@@ -700,12 +704,11 @@ void radeonUpdateWindow( GLcontext *ctx )
    const GLfloat *v = ctx->Viewport._WindowMap.m;
 
    GLfloat sx = v[MAT_SX];
-   GLfloat tx = v[MAT_TX] + xoffset;
+   GLfloat tx = v[MAT_TX] + xoffset + SUBPIXEL_X;
    GLfloat sy = - v[MAT_SY];
    GLfloat ty = (- v[MAT_TY]) + yoffset;
    GLfloat sz = v[MAT_SZ] * rmesa->state.depth.scale;
    GLfloat tz = v[MAT_TZ] * rmesa->state.depth.scale;
-
 
 /*     fprintf(stderr, "radeonUpdateWindow %d,%d %dx%d\n", */
 /*  	   dPriv->x, dPriv->y, dPriv->w, dPriv->h); */
