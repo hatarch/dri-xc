@@ -213,7 +213,10 @@ driWaitForVBlank( GLuint * vbl_seq, GLuint flags,
    }
 
 
-   /* VBLANK_FLAG_SYNC means to wait for at least one vertical blank.
+   /* VBLANK_FLAG_SYNC means to wait for at least one vertical blank.  If
+    * that flag is not set, do a fake wait for zero vertical blanking
+    * periods so that we can get the current MSC.
+    *
     * VBLANK_FLAG_INTERVAL and VBLANK_FLAG_THROTTLE mean to wait for at
     * least one vertical blank since the last wait.  Since do_wait modifies
     * vbl_seq, we have to save the original value of vbl_seq for the
@@ -221,38 +224,40 @@ driWaitForVBlank( GLuint * vbl_seq, GLuint flags,
     */
 
    original_seq = *vbl_seq;
-   if ( (flags & VBLANK_FLAG_SYNC) != 0 ) {
-      /* Wait for until the next vertical blank */
-      vbl.request.type = DRM_VBLANK_RELATIVE;
-      vbl.request.sequence = 1;
 
-      if ( do_wait( & vbl, vbl_seq, priv->driScreenPriv->fd ) != 0 ) {
-	 return -1;
-      }
-   }
-	
-   vbl.request.type = DRM_VBLANK_ABSOLUTE;
-
-   if ( ((flags & VBLANK_FLAG_INTERVAL) != 0)
-	&& (gc->driContext.swap_interval > 0) ) {
-      /* Wait for until the next vertical blank */
-      vbl.request.sequence = original_seq + gc->driContext.swap_interval;
-      deadline = vbl.request.sequence;
-   }
-   else if ( (flags & VBLANK_FLAG_THROTTLE) != 0 ) {
-      /* Wait for at least one vertical blank since the last call */
-      vbl.request.sequence = original_seq + 1;
-      deadline = vbl.request.sequence;
-   }
-   else {
-      vbl.request.sequence = original_seq;
-      deadline = original_seq + 1;
-   }
-
+   vbl.request.sequence = ((flags & VBLANK_FLAG_SYNC) != 0) ? 1 : 0;
+   vbl.request.type = DRM_VBLANK_RELATIVE;
+      
    if ( do_wait( & vbl, vbl_seq, priv->driScreenPriv->fd ) != 0 ) {
       return -1;
    }
 
+	
+   vbl.request.type = DRM_VBLANK_ABSOLUTE;
+
+   if ( (flags & VBLANK_FLAG_INTERVAL) != 0 ) {
+      interval = gc->driContext.swap_interval;
+   }
+   else if ( (flags & VBLANK_FLAG_THROTTLE) != 0 ) {
+      interval = 1;
+   }
+   else {
+      interval = 0;
+   }
+
+
+   /* Wait for until the next vertical blank.  If the interval is zero, then
+    * the deadline is one vertical blank after the previous wait.
+    */
+
+   vbl.request.sequence = original_seq + interval;
+   if ( *vbl_seq < vbl.request.sequence ) {
+      if ( do_wait( & vbl, vbl_seq, priv->driScreenPriv->fd ) != 0 ) {
+	 return -1;
+      }
+   }
+
+   deadline = original_seq + ((interval == 0) ? 1 : interval);
    *missed_deadline = ( *vbl_seq > deadline );
 
    return 0;
