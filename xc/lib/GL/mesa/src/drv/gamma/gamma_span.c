@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_span.c,v 1.2 2002/02/26 23:37:33 tsi Exp $ */
+/* $XFree86$ */
 
 #include "gamma_context.h"
 #include "gamma_lock.h"
@@ -156,7 +156,7 @@ do {									\
 
 
 
-#if 0	/* unused */
+#if 0 /* Unused */
 /* 32 bit depthbuffer functions.
  */
 #define WRITE_DEPTH( _x, _y, d )	\
@@ -260,17 +260,17 @@ done:
 }
 #endif
 
-static void gammaSetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *colorBuffer,
-				 GLenum mode )
+static void gammaSetBuffer( GLcontext *ctx,
+                            GLframebuffer *colorBuffer,
+                            GLuint bufferBit )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
+   switch ( bufferBit ) {
+   case FRONT_LEFT_BIT:
       gmesa->readOffset = 0;
       break;
-   case GL_BACK_LEFT:
+   case BACK_LEFT_BIT:
       gmesa->readOffset = gmesa->driScreen->fbHeight * gmesa->driScreen->fbWidth * gmesa->gammaScreen->cpp; 
       break;
    }
@@ -282,7 +282,7 @@ void gammaDDInitSpanFuncs( GLcontext *ctx )
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = gammaSetReadBuffer;
+   swdd->SetBuffer = gammaSetBuffer;
 
    switch ( gmesa->gammaScreen->cpp ) {
    case 2:

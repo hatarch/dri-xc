@@ -98,8 +98,13 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 # if HasLibPthread
 #  define ThreadsLibraries	-lpthread
 # else
-#  define BuildThreadStubLibrary  YES 
-#  define NeedUIThrStubs          YES 
+#  if OSRelVersion >= 500043
+#   define BuildThreadStubLibrary  NO
+#   define NeedUIThrStubs          NO
+#  else
+#   define BuildThreadStubLibrary  YES
+#   define NeedUIThrStubs          YES
+#  endif
 #  if (OSRelVersion >= 500016)
 #   define ThreadsLibraries	-lc_r
 #  else
@@ -569,7 +574,7 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #endif
 
 /*
- * A hack to work around an optimization problem with gcc 2.95.2
+ * A hack to work around an optimization problem with gcc 2.95.2 - 2.95.4
  */
 #if OSMajorVersion == 4
 #define GccOptBug295

@@ -22,7 +22,7 @@
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  *
  * Modified from IBMramdac.c to support TI RAMDAC routines 
- *   by Jens Owen, <jens@precisioninsight.com>.
+ *   by Jens Owen, <jens@tungstengraphics.com>.
  *
  * glintOutTIIndReg() and glintInTIIndReg() are used to access 
  * the indirect TI RAMDAC registers only.

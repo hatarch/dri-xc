@@ -22,7 +22,7 @@
  * OTHER DEALINGS IN THE SOFTWARE.
  *
  * Authors:
- *    Keith Whitwell <keithw@valinux.com>
+ *    Keith Whitwell <keith@tungstengraphics.com>
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgaspan.c,v 1.10 2002/02/26 23:37:35 tsi Exp $ */
 
@@ -32,8 +32,6 @@
 #include "mgaspan.h"
 #include "mgaioctl.h"
 #include "swrast/swrast.h"
-
-#include "xf86drmMga.h"
 
 #define DBG 0
 
@@ -235,20 +233,28 @@ do {								\
 
 
 
-static void mgaDDSetReadBuffer(GLcontext *ctx, GLframebuffer *buffer,
-			GLenum mode )
+/*
+ * This function is called to specify which buffer to read and write
+ * for software rasterization (swrast) fallbacks.  This doesn't necessarily
+ * correspond to glDrawBuffer() or glReadBuffer() calls.
+ */
+static void mgaDDSetBuffer(GLcontext *ctx, GLframebuffer *buffer,
+                           GLuint bufferBit)
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   if (mode == GL_FRONT_LEFT) 
+   if (bufferBit == FRONT_LEFT_BIT) 
    {
+      mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
       mmesa->readOffset = mmesa->mgaScreen->frontOffset;
-      mmesa->read_buffer = MGA_FRONT;
    } 
-   else 
+   else if (bufferBit == BACK_LEFT_BIT)
    {
+      mmesa->drawOffset = mmesa->mgaScreen->backOffset;
       mmesa->readOffset = mmesa->mgaScreen->backOffset;
-      mmesa->read_buffer = MGA_BACK;
+   }
+   else {
+      assert(0);
    }
 }
 
@@ -257,7 +263,7 @@ void mgaDDInitSpanFuncs( GLcontext *ctx )
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = mgaDDSetReadBuffer;
+   swdd->SetBuffer = mgaDDSetBuffer;
 
    switch (mmesa->mgaScreen->cpp) {
    case 2:

@@ -52,6 +52,7 @@ typedef struct {
    GLint cpp;
    GLint IsPCI;				/* Current card is a PCI card */
    GLint AGPMode;
+   unsigned int irq;			/* IRQ number (0 means none) */
 
    GLuint frontOffset;
    GLuint frontPitch;

@@ -45,7 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R128_DATE	"20020221"
+#define R128_DATE	"20021125"
 
 
 /* Return the width and height of the current color buffer.
@@ -183,6 +183,7 @@ void r128DDInitExtensions( GLcontext *ctx )
 void r128DDInitDriverFuncs( GLcontext *ctx )
 {
    ctx->Driver.GetBufferSize	= r128DDGetBufferSize;
+   ctx->Driver.ResizeBuffers    = _swrast_alloc_buffers;
    ctx->Driver.GetString	= r128DDGetString;
    ctx->Driver.Finish		= r128DDFinish;
    ctx->Driver.Flush		= r128DDFlush;

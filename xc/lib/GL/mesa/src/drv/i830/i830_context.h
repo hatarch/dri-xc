@@ -100,10 +100,10 @@ struct i830_context_t
    GLboolean mask_blue;
    GLboolean mask_alpha;
 
-   GLboolean clear_red;
-   GLboolean clear_green;
-   GLboolean clear_blue;
-   GLboolean clear_alpha;
+   GLubyte clear_red;
+   GLubyte clear_green;
+   GLubyte clear_blue;
+   GLubyte clear_alpha;
 
    GLfloat depth_scale;
    int depth_clear_mask;
@@ -167,7 +167,7 @@ struct i830_context_t
    GLuint BufferSetup[I830_DEST_SETUP_SIZE];
    int vertex_size;
    int vertex_stride_shift;
-   GLint lastStamp;
+   unsigned int lastStamp;
    GLboolean stipple_in_hw;
 
    GLenum TexEnvImageFmt[2];
@@ -209,7 +209,6 @@ struct i830_context_t
    drmContext hHWContext;
    drmLock *driHwLock;
    int driFd;
-   Display *display;
 
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;

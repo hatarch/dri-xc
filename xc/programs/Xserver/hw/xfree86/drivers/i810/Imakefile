@@ -16,10 +16,6 @@ XCOMM
 #define I830XvSupport NO
 #endif
 
-#ifndef HaveDrmCommand
-#define HaveDrmCommand NO
-#endif
-
 #if BuildXF86DRI
 #if !I830Only
 I810DRISRCS = i810_dri.c i810_hwmc.c
@@ -31,9 +27,6 @@ DRISRCS = $(I810DRISRCS) $(I830DRISRCS)
 DRIOBJS = $(I810DRIOBJS) $(I830DRIOBJS)
 DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri \
 	-I$(XF86OSSRC)/linux/drm/kernel -I$(TOP)/include
-#if HaveDrmCommand
-DRMCOMMANDDEFINES = -DHAVE_DRM_COMMAND
-#endif
 DRIDEFINES = $(GLX_DEFINES) $(DRMCOMMANDDEFINES)
 #endif
 
