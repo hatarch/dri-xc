@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/fb/Imakefile,v 1.8tsi Exp $
+XCOMM $XFree86: xc/programs/Xserver/fb/Imakefile,v 1.10 2000/09/20 00:09:12 keithp Exp $
 XCOMM 
 XCOMM 
 XCOMM Id: Imakefile,v 1.1 1999/11/02 03:54:44 keithp Exp $

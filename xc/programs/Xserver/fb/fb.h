@@ -1,5 +1,5 @@
 /*
- * $XFree86$
+ * $XFree86: xc/programs/Xserver/fb/fb.h,v 1.20 2000/09/22 05:58:00 keithp Exp $
  *
  * Copyright © 1998 Keith Packard
  *

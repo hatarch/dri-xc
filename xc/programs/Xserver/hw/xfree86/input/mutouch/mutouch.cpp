@@ -1,4 +1,4 @@
-.\" $XFree86$
+.\" $XFree86: xc/programs/Xserver/hw/xfree86/input/mutouch/mutouch.cpp,v 1.2 2000/06/14 02:13:18 dawes Exp $
 .\" shorthand for double quote that works everywhere.
 .ds q \N'34'
 .TH MUTOUCH __drivermansuffix__ "Version 4.0.1"  "XFree86"

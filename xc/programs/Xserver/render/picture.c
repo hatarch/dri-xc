@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/picture.c,v 1.3 2000/08/30 18:00:41 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/picture.c,v 1.5 2000/09/22 21:03:07 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -249,6 +249,9 @@ PictureInit (ScreenPtr pScreen, PictFormatPtr formats, int nformats)
 	PictureWindowPrivateIndex = AllocateWindowPrivateIndex();
 	PictureGeneration = serverGeneration;
     }
+    if (!AllocateWindowPrivate (pScreen, PictureWindowPrivateIndex, 0))
+	return FALSE;
+    
     if (!formats)
     {
 	formats = PictureCreateDefaultFormats (pScreen, &nformats);

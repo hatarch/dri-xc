@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/include/servermd.h,v 3.39 2000/05/18 16:30:02 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/include/servermd.h,v 3.40 2000/08/23 22:10:16 tsi Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
