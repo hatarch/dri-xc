@@ -197,15 +197,12 @@ void radeonEmitCurrentPrim( radeonContextPtr rmesa, const char *caller )
 	      ? ((prim->finish-prim->start-20)/2)
 	      : prim->numverts);
 
-   if (0)
-      if (RADEON_DEBUG & DEBUG_VERTS) {
-	 GLubyte *head = rmesa->dma.address + prim->start;
-	 GLuint i;
-	 for (i = prim->start ; i < rmesa->vertex_size*4*3 ; i += 4, head += 4)
-	    fprintf(stderr, "\t%d: %x\n", i, *(int *)head);
-      }
-
-/*     radeonFlushCmdBuf( rmesa, __FUNCTION__ ); */
+   if (0 & RADEON_DEBUG & DEBUG_VERTS) {
+      GLubyte *head = rmesa->dma.address + prim->start;
+      GLuint i;
+      for (i = prim->start ; i < rmesa->vertex_size*4*3 ; i += 4, head += 4)
+	 fprintf(stderr, "\t%d: %x\n", i, *(int *)head);
+   }
 }
 
 
@@ -224,8 +221,6 @@ void radeonEmitArrayPrim( radeonContextPtr rmesa,
    drmRadeonCmdHeader *cmd;
    drmRadeonTclPrim *prim;
    
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
    RADEON_NEWPRIM(rmesa);
    emit_state( rmesa );
    
@@ -290,8 +285,6 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
    rmesa->lost_context = 1;	
 
    UNLOCK_HARDWARE( rmesa );
-
-/*     radeonWaitForIdle( rmesa ); */
 }
 
 
@@ -423,6 +416,9 @@ void radeonAllocDmaRegion( radeonContextPtr rmesa,
 
 #define RADEON_MAX_OUTSTANDING	2
 
+static void delay( void ) {
+/* Prevent an optimizing compiler from removing a spin loop */
+}
 
 static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
 {
@@ -440,6 +436,7 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
       wait++;
       /* Spin in place a bit so we aren't hammering the bus */
       for ( i = 0 ; i < 10000 ; i++ ) {
+	 delay();
       }
    }
 

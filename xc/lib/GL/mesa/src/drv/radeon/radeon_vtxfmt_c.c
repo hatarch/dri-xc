@@ -490,6 +490,12 @@ static void choose_##FN ARGS1						\
       if (NR == 3) ctx->Current.Color[3] = 1.0;				\
       vb.installed_color_3f_sz = NR;					\
    }									\
+   else {								\
+      if (RADEON_DEBUG & DEBUG_CODEGEN)					\
+         fprintf(stderr, "%s -- generic 4f/noop version\n",		\
+		 __FUNCTION__ );					\
+      ctx->Exec->FN = radeon_##FN##_4f;				\
+   }									\
 									\
    ctx->Driver.NeedFlush |= FLUSH_UPDATE_CURRENT;			\
    ctx->Exec->FN ARGS2;							\

@@ -436,22 +436,22 @@ static void check_vector_sizes( GLcontext *ctx )
 	 if ((setup_tab[i].vertex_format & req) == req) 
 	    break;
 
-      if (setup_tab[i].vertex_format == rmesa->vertex_format)
-	 return;
-   
-      if (RADEON_DEBUG & DEBUG_VERTS)
-	 fprintf(stderr, "%s: vfmt upgraded from %x to %x\n",
-		 __FUNCTION__, req,
-		 setup_tab[i].vertex_format);
+      if (setup_tab[i].vertex_format != rmesa->vertex_format) {
+	 if (RADEON_DEBUG & DEBUG_VERTS)
+	    fprintf(stderr, "%s: vfmt upgraded from %x to %x\n",
+		    __FUNCTION__, req,
+		    setup_tab[i].vertex_format);
+	 
+	 RADEON_NEWPRIM(rmesa);
+	 
+	 if (rmesa->dma.indexed_verts.buf)
+	    RELEASE_ELT_VERTS();
 
-      RADEON_NEWPRIM(rmesa);
-      rmesa->tcl_vertex_format = setup_tab[i].vertex_format;
-      rmesa->vertex_format = setup_tab[i].vertex_format;
-      rmesa->vertex_size = setup_tab[i].vertex_size;
-      rmesa->tcl_vertex_emit = setup_tab[i].emit;
-
-      if (rmesa->dma.indexed_verts.buf)
-	 RELEASE_ELT_VERTS();
+	 rmesa->tcl_vertex_format = setup_tab[i].vertex_format;
+	 rmesa->vertex_format = setup_tab[i].vertex_format;
+	 rmesa->vertex_size = setup_tab[i].vertex_size;
+	 rmesa->tcl_vertex_emit = setup_tab[i].emit;
+      }
    }
 }
 
@@ -625,6 +625,9 @@ static void transition_to_swtnl( GLcontext *ctx )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint se_cntl;
 
+   RADEON_NEWPRIM( rmesa );
+   rmesa->vertex_format = 0;
+   rmesa->tcl_vertex_format = 0;
 
    radeonChooseVertexState( ctx );
    radeonChooseRenderState( ctx );
@@ -664,6 +667,9 @@ static void transition_to_hwtnl( GLcontext *ctx )
 
    tnl->Driver.NotifyMaterialChange = radeonUpdateMaterial;
 
+   RADEON_NEWPRIM( rmesa );
+   rmesa->vertex_format = 0;
+   rmesa->tcl_vertex_format = 0;
 
    if (rmesa->dma.indexed_verts.buf) 
       RELEASE_ELT_VERTS();

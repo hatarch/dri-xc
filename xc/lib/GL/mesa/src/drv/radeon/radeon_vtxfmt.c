@@ -340,6 +340,7 @@ static GLuint copy_dma_verts( radeonContextPtr rmesa, GLfloat (*tmp)[15] )
 static void VFMT_FALLBACK_OUTSIDE_BEGIN_END( const char *caller )
 {
    GLcontext *ctx = vb.context;
+   radeonContextPtr rmesa = vb.rmesa;
 
    if (RADEON_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
       fprintf(stderr, "%s from %s\n", __FUNCTION__, caller);
@@ -348,6 +349,11 @@ static void VFMT_FALLBACK_OUTSIDE_BEGIN_END( const char *caller )
       radeon_copy_to_current( ctx );
 
    _tnl_wakeup_exec( ctx );
+
+   RADEON_NEWPRIM( rmesa );
+   rmesa->vertex_format = 0;
+   rmesa->tcl_vertex_format = 0;
+
    vb.fell_back = GL_TRUE;
    vb.installed = GL_FALSE;
 }
@@ -384,6 +390,11 @@ static void VFMT_FALLBACK( const char *caller )
    prim = vb.prim[0];
    ctx->Driver.CurrentExecPrimitive = GL_POLYGON+1;
    _tnl_wakeup_exec( ctx );
+
+   RADEON_NEWPRIM( rmesa );
+   rmesa->vertex_format = 0;
+   rmesa->tcl_vertex_format = 0;
+
    vb.fell_back = GL_TRUE;
    vb.installed = GL_FALSE;
    glBegin( prim );

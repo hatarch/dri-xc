@@ -376,7 +376,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    radeonInitSpanFuncs( ctx );
    radeonInitTextureFuncs( ctx );
    radeonInitTriFuncs( ctx );
-   radeonInitVtxfmt( ctx );
    radeonInitState( rmesa );
 
    
@@ -439,8 +438,10 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       fprintf(stderr, "disabling TCL support\n");
       TCL_FALLBACK(rmesa->glCtx, RADEON_TCL_FALLBACK_TCL_DISABLE, 1); 
    }
-   else 
+   else {
+      radeonInitVtxfmt( ctx );
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
+   }
 
    return GL_TRUE;
 }
