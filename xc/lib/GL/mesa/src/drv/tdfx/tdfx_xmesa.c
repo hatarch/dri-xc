@@ -279,9 +279,9 @@ XMesaSwapBuffers(__DRIdrawablePrivate * driDrawPriv)
             fprintf(stderr, "%d stalls occurred\n", stalls - prevStalls);
             prevStalls = stalls;
         }
-        if (texSwaps) {
-            fprintf(stderr, "%d texture swaps occurred\n", texSwaps);
-            texSwaps = 0;
+        if (fxMesa && fxMesa->texSwaps) {
+            fprintf(stderr, "%d texture swaps occurred\n", fxMesa->texSwaps);
+            fxMesa->texSwaps = 0;
         }
     }
 #endif

@@ -1223,11 +1223,6 @@ typedef struct
 }
 LFBParameters;
 
-static void GetFbParams(fxMesaContext fxMesa,
-                        GrLfbInfo_t * info,
-                        GrLfbInfo_t * backBufferInfo,
-                        LFBParameters * ReadParams, FxU32 elementSize);
-
 /*
  * We need information about the back buffer.  Note that
  * this function *cannot be called* while the aux buffer

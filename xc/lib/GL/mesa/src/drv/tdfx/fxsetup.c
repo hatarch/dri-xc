@@ -301,6 +301,7 @@ fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
 {
     struct TdfxSharedState *shared = (struct TdfxSharedState *) fxMesa->glCtx->Shared->DriverData;
     tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+    const GLcontext *ctx = fxMesa->glCtx;
 
     /* Make sure we're not loaded incorrectly */
     if (ti->isInTM && !shared->umaTexMemory) {
@@ -347,8 +348,7 @@ fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
 
     if (ti->LODblend && ti->whichTMU == FX_TMU_SPLIT) {
         /* mipmap levels split between texture banks */
-        if ((ti->info.format == GR_TEXFMT_P_8)
-            && (!fxMesa->haveGlobalPaletteTexture)) {
+        if (ti->info.format == GR_TEXFMT_P_8 && !ctx->Texture.SharedPalette) {
             if (MESA_VERBOSE & VERBOSE_DRIVER) {
                 fprintf(stderr, "fxmesa: uploading texture palette\n");
             }
@@ -383,8 +383,7 @@ fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
             assert(tmu == FX_TMU0);
         }
 
-        if ((ti->info.format == GR_TEXFMT_P_8)
-            && (!fxMesa->haveGlobalPaletteTexture)) {
+        if (ti->info.format == GR_TEXFMT_P_8 && !ctx->Texture.SharedPalette) {
             if (MESA_VERBOSE & VERBOSE_DRIVER) {
                 fprintf(stderr, "fxmesa: uploading texture palette\n");
             }
@@ -676,6 +675,7 @@ fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
 
     const struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
     const struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
+    const GLcontext *ctx = fxMesa->glCtx;
     tfxTexInfo *ti0 = fxTMGetTexInfo(tObj0);
     tfxTexInfo *ti1 = fxTMGetTexInfo(tObj1);
     GLuint tstate = 0;
@@ -784,7 +784,7 @@ fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
         }
     }
 
-    if (!fxMesa->haveGlobalPaletteTexture) {
+    if (!ctx->Texture.SharedPalette) {
         if (ti0->info.format == GR_TEXFMT_P_8) {
             if (MESA_VERBOSE & VERBOSE_DRIVER) {
                 fprintf(stderr, "fxmesa: uploading texture palette TMU0\n");

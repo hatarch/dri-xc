@@ -474,6 +474,9 @@ fxDDTexPalette(GLcontext * ctx, struct gl_texture_object *tObj)
 }
 
 
+/*
+ * Enable/disable the shared texture palette feature.
+ */
 void
 fxDDTexUseGlbPalette(GLcontext * ctx, GLboolean state)
 {
@@ -484,8 +487,6 @@ fxDDTexUseGlbPalette(GLcontext * ctx, GLboolean state)
     }
 
     if (state) {
-        fxMesa->haveGlobalPaletteTexture = 1;
-
         FX_grTexDownloadTable(fxMesa, GR_TMU0, GR_TEXTABLE_PALETTE_6666_EXT,
                               &(fxMesa->glbPalette));
         if (fxMesa->haveTwoTMUs)
@@ -493,8 +494,6 @@ fxDDTexUseGlbPalette(GLcontext * ctx, GLboolean state)
                                   &(fxMesa->glbPalette));
     }
     else {
-        fxMesa->haveGlobalPaletteTexture = 0;
-
         if ((ctx->Texture.Unit[0].Current == ctx->Texture.Unit[0].CurrentD[2])
             && (ctx->Texture.Unit[0].Current != NULL)) {
             struct gl_texture_object *tObj = ctx->Texture.Unit[0].Current;

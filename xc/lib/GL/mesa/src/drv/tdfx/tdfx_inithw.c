@@ -69,10 +69,6 @@ tdfxInitHW(__DRIdrawablePrivate * driDrawPriv, fxMesaContext fxMesa)
     else
         fxMesa->haveTwoTMUs = GL_TRUE;
 
-    /* !!! We are forcing these !!! */
-    fxMesa->haveAlphaBuffer = GL_FALSE;
-    fxMesa->haveGlobalPaletteTexture = GL_FALSE;
-
     fxMesa->glideContext =
         FX_grSstWinOpen_NoLock((FxU32) - 1, GR_RESOLUTION_NONE,
                                GR_REFRESH_NONE, GR_COLORFORMAT_ABGR,

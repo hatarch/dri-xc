@@ -38,7 +38,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 #include <sys/time.h>
-#include <glide.h>
 #include "dri_tmm.h"
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
@@ -51,20 +50,17 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #if defined(__linux__)
 #include <signal.h>
 #endif
+#include "clip.h"
 #include "context.h"
+#include "fxglidew.h"
 #include "macros.h"
 #include "matrix.h"
 #include "mem.h"
 #include "texture.h"
 #include "types.h"
 #include "vb.h"
-#include "xform.h"
-#include "clip.h"
 #include "vbrender.h"
-#include "fxglidew.h"
-
-
-/*typedef struct tfxMesaContext *fxMesaContext;*/
+#include "xform.h"
 
 
 typedef struct
@@ -369,6 +365,7 @@ typedef struct
     GLuint reqTexUpload;
     GLuint texUpload;
     GLuint memTexUpload;
+    GLuint texSwaps;
 }
 tfxStats;
 
@@ -432,16 +429,14 @@ tfxUnitsState;
  */
 struct tfxMesaVertexBuffer
 {
-    GLvector1ui clipped_elements;
-
-    fxVertex *verts;
-    fxVertex *last_vert;
+    GLuint size;                   /* Number of vertexes */
+    GLvector1ui clipped_elements;  /* Array [size] of GLuints */
+    fxVertex *verts;               /* Array of [size] fxVertex */
+    fxVertex *last_vert;           /* Points into verts array */
 #if defined(FX_GLIDE3)
-    GrVertex **triangle_b;      /* Triangle buffer */
-    GrVertex **strips_b;        /* Strips buffer */
+    GrVertex **triangle_b;         /* Triangle buffer */
+    GrVertex **strips_b;           /* Strips buffer */
 #endif
-
-    GLuint size;
 };
 
 #define FX_DRIVER_DATA(vb) ((struct tfxMesaVertexBuffer *)((vb)->driver_data))
@@ -527,26 +522,64 @@ struct TdfxSharedState
  */
 struct tfxMesaContext
 {
+    /*
+     * Set once and never changed:
+     */
     GLcontext *glCtx;           /* the core Mesa context */
     GLvisual *glVis;            /* describes the color buffer */
 
+    GLboolean initDone;         /* has this context been initialized? */
     GLint board;                /* the board used for this context */
-    GLint width, height;        /* size of color buffer */
+    int screen_width;
+    int screen_height;
 
-    GrBuffer_t currentFB;
+    FX_GrContext_t glideContext; /* returned by grSstWinOpen() */
+    void *state;                 /* Glide state buffer */
 
+    GLint textureAlign;
     GLboolean bgrOrder;
-    GLuint depthClear;
-    GrColor_t color;
-    GrColor_t clearC;
-    GrAlpha_t clearA;
+    GLboolean verbose;
+    GLboolean haveTwoTMUs;      /* True if we really have 2 tmu's  */
+    GLboolean emulateTwoTMUs;   /* True if we present 2 tmu's to mesa.  */
+    GLboolean haveHwStencil;
+    GLboolean isNapalm;
+    GLint swapInterval;
+    GLint maxPendingSwapBuffers;
+
+    /* stuff added for DRI */
+    __DRIcontextPrivate *driContextPriv;
+    drmContext hHWContext;
+    int numClipRects;
+    XF86DRIClipRectPtr pClipRects;
+    tdfxScreenPrivate *tdfxScrnPriv;
+
+    /*
+     * Changes during execution:
+     */
+    int width, height;   /* size of window */
+    int x_offset;        /* distance from window left to screen left */
+    int y_offset;        /* distance from window top to screen top */
+    int y_delta;         /* distance from window bottom to screen bottom */
+    int needClip;        /* need to loop over cliprects? */
+    int clipMinX;        /* if !needClip, bounds of the single clip rect */
+    int clipMaxX;        /* "" */
+    int clipMinY;        /* "" */
+    int clipMaxY;        /* "" */
+
+
+    GrBuffer_t currentFB;  /* front buffer or back buffer */
+
+    GLuint depthClear;     /* glClear depth value */
+    GrColor_t clearC;      /* glClear color value */
+    GrAlpha_t clearA;      /* glClear alpha value */
     GLuint constColor;
+    GrColor_t color;
     GrCullMode_t cullMode;
 
     tfxUnitsState unitsState;
     tfxUnitsState restoreUnitsState; /* saved during multipass */
 
-    GuTexPalette glbPalette;
+    GuTexPalette glbPalette;         /* global texture palette */
 
     GLuint tmu_source[FX_NUM_TMU];
     GLuint tex_dest[MAX_TEXTURE_UNITS];
@@ -561,21 +594,17 @@ struct tfxMesaContext
     GLuint is_in_hardware;
     GLuint new_state;
     GLuint using_fast_path, passes, multipass;
+    GLuint texBindNumber;
+    GLint tmuSrc;
 
     tfxLineClipFunc clip_line;
     tfxTriClipFunc clip_tri_stride;
     tfxTriViewClipFunc view_clip_tri;
 
-    GLuint texBindNumber;
-    GLint tmuSrc;
-
     GLenum fogTableMode;
     GLfloat fogDensity;
     GLfloat fogStart, fogEnd;
     GrFog_t *fogTable;
-    GLint textureAlign;
-
-    /* Acc. functions */
 
     points_func PointsFunc;
     line_func LineFunc;
@@ -583,54 +612,16 @@ struct tfxMesaContext
     quad_func QuadFunc;
 
     render_func **RenderVBTables;
-
     render_func *RenderVBClippedTab;
     render_func *RenderVBCulledTab;
     render_func *RenderVBRawTab;
 
-
     tfxStats stats;
-
-    void *state;
-
-    /* Options */
-
-    GLboolean verbose;
-    GLboolean haveTwoTMUs;      /* True if we really have 2 tmu's  */
-    GLboolean emulateTwoTMUs;   /* True if we present 2 tmu's to mesa.  */
-    GLboolean haveAlphaBuffer;
-    GLboolean haveHwStencil;
-    GLboolean haveGlobalPaletteTexture;
-    GLboolean isNapalm;
-    GLint swapInterval;
-    GLint maxPendingSwapBuffers;
-
-    FX_GrContext_t glideContext;
-
-    int x_offset;
-    int y_offset;
-    int y_delta;
-    int screen_width;
-    int screen_height;
-    int initDone;
-    int clipMinX;
-    int clipMaxX;
-    int clipMinY;
-    int clipMaxY;
-    int needClip;
-
-    /* stuff added for DRI */
-    __DRIcontextPrivate *driContextPriv;
-    drmContext hHWContext;
-    int numClipRects;
-    XF86DRIClipRectPtr pClipRects;
-    tdfxScreenPrivate *tdfxScrnPriv;
 };
 
 
 typedef void (*tfxSetupFunc) (struct vertex_buffer *, GLuint, GLuint);
 
-extern int texSwaps;
 
 extern void fxPrintSetupFlags(const char *msg, GLuint flags);
 extern void fxSetupDDPointers(GLcontext *);

@@ -51,9 +51,6 @@
 
 #define BAD_ADDRESS ((FxU32) -1)
 
-int texSwaps = 0;
-
-
 
 #ifdef TEXSANITY
 static void
@@ -281,7 +278,7 @@ FindStartAddr(fxMesaContext fxMesa, FxU32 tmu, FxU32 size)
             return BAD_ADDRESS;
         }
         fxTMMoveOutTM_NoLock(fxMesa, obj);
-        texSwaps++;
+        fxMesa->stats.texSwaps++;
     }
 
     /* never get here, but play it safe */

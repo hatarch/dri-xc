@@ -461,7 +461,10 @@ fxDDPartialRasterSetup(struct vertex_buffer *VB)
         setupfuncs[ind] (VB, VB->Start, VB->Count);
 }
 
-/* Almost certainly never called.
+
+/*
+ * This is called by the fastpath code if we need to resize a vertex buffer.
+ * (Almost certainly never called.)
  */
 void
 fxDDResizeVB(struct vertex_buffer *VB, GLuint size)
@@ -477,20 +480,13 @@ fxDDResizeVB(struct vertex_buffer *VB, GLuint size)
     ALIGN_FREE(fvb->verts);
     fvb->verts = (fxVertex *) ALIGN_MALLOC(sizeof(fxVertex) * fvb->size, 32);
 
-    if (!fvb->verts || !VB->ClipMask) {
-        fprintf(stderr, "fx Driver: out of memory !\n");
-        return;
-    }
-
     gl_vector1ui_free(&fvb->clipped_elements);
     gl_vector1ui_alloc(&fvb->clipped_elements, VEC_WRITABLE, fvb->size, 32);
 
-    if (!fvb->clipped_elements.start)
-        goto memerror;
-
-    return;
-  memerror:
-    fprintf(stderr, "fx Driver: out of memory !\n");
+    if (!fvb->verts || !VB->ClipMask || !fvb->clipped_elements.start) {
+        gl_problem(NULL, "tdfx driver out of memory in fxDDResizeVB");
+        return;
+    }
 }
 
 
@@ -531,7 +527,6 @@ fxDDRegisterVB(struct vertex_buffer *VB)
         VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte)*fvb->size, 4);
         if (!VB->ClipMask)
             goto memerror;
-
     }
     else {
         fvb->size = VB->Size + 12;
@@ -551,6 +546,7 @@ fxDDRegisterVB(struct vertex_buffer *VB)
 
     VB->driver_data = fvb;
     return;
+
   memerror:
     fprintf(stderr, "fx Driver: out of memory !\n");
 }
