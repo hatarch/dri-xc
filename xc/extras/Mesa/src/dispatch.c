@@ -79,6 +79,14 @@
  * Generate the GL entrypoint functions here.
  */
 
+#if defined(GLX_DIRECT_RENDERING) && !defined(XFree86Server)
+
+/* We're building a DRI driver.
+ * GL entrypoints will be in libGL.so, not in this rendering core.
+ */
+
+#else
+
 #define KEYWORD1
 #define KEYWORD2 GLAPIENTRY
 #if defined(USE_X86_ASM) && !defined(__WIN32__)
@@ -133,6 +141,8 @@ trace(void)
 
 #include "glapitemp.h"
 
+
+#endif /*GLX_DIRECT_RENDERING*/
 
 
 /**********************************************************************/
