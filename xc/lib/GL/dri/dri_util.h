@@ -121,8 +121,8 @@ struct __DriverAPIRec {
     GLboolean (*OpenFullScreen)(__DRIcontextPrivate *driContextPriv);
     GLboolean (*CloseFullScreen)(__DRIcontextPrivate *driContextPriv);
 
-    /* Retrieves statistices about buffer swap operations.  Required for all
-     * of the vsync / swap related GLX extensions.
+    /* Retrieves statistics about buffer swap operations.  Required if
+     * GLX_OML_sync_control or GLX_MESA_swap_frame_usage are supported.
      */
 
     int (*GetSwapInfo)( __DRIdrawablePrivate *dPriv, __DRIswapInfo * sInfo );
@@ -429,13 +429,16 @@ __driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 
 
 /* This is optionally implemented in each driver */
-extern void __driRegisterExtensions( void );
+extern void
+__driRegisterExtensions( void );
 
 /* Test the version of the internal GLX API.  Returns a value like strcmp. */
-extern int driCompareGLXAPIVersion( GLuint required_version );
+extern int
+driCompareGLXAPIVersion( GLuint required_version );
 
-extern float driCalculateSwapUsage( __DRIdrawablePrivate *dPriv,
-    int64_t last_swap_ust, int64_t current_ust );
+extern float
+driCalculateSwapUsage( __DRIdrawablePrivate *dPriv,
+		       int64_t last_swap_ust, int64_t current_ust );
 
 #endif /* GLX_DIRECT_RENDERING */
 
