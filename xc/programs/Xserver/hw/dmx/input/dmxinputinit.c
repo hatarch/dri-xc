@@ -43,6 +43,7 @@
 #include "dmxbackend.h"
 #include "dmxconsole.h"
 #include "dmxcommon.h"
+#include "config/dmxconfig.h"
 
 #include "lnx-keyboard.h"
 #include "lnx-ms.h"
@@ -322,7 +323,17 @@ static int dmxKeyboardOnOff(DeviceIntPtr pDevice, int what)
             names.compat   = NULL;
             names.symbols  = NULL;
             names.geometry = NULL;
-            XkbSetRulesDflts("xfree86", "pc101", "us", NULL, NULL);
+            dmxLog(dmxInfo, "Initializing XKEYBOARD with %s %s %s %s %s\n",
+                   dmxConfigGetXkbRules(),
+                   dmxConfigGetXkbModel(),
+                   dmxConfigGetXkbLayout(),
+                   dmxConfigGetXkbVariant() ? dmxConfigGetXkbVariant() : "",
+                   dmxConfigGetXkbOptions() ? dmxConfigGetXkbOptions() : "");
+            XkbSetRulesDflts(dmxConfigGetXkbRules(),
+                             dmxConfigGetXkbModel(),
+                             dmxConfigGetXkbLayout(),
+                             dmxConfigGetXkbVariant(),
+                             dmxConfigGetXkbOptions());
             XkbInitKeyboardDeviceStruct(pDevice,
                                         &names,
                                         &keysyms,

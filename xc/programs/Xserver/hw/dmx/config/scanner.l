@@ -59,6 +59,7 @@ virtual         return gettoken(T_VIRTUAL, yytext, yyleng);
 display         return gettoken(T_DISPLAY, yytext, yyleng);
 wall            return gettoken(T_WALL, yytext, yyleng);
 option          return gettoken(T_OPTION, yytext, yyleng);
+param           return gettoken(T_PARAM, yytext, yyleng);
 {dimension}     return getdimension(T_DIMENSION, yytext, yyleng);
 {offset}        return getdimension(T_OFFSET, yytext+1, yyleng-1);
 {origin}        return getdimension(T_ORIGIN, yytext+1, yyleng-1);
@@ -96,6 +97,7 @@ void yyerror(const char *message)
         { "`T_STRING'",       "string" },
         { "`T_COMMENT'",      "comment (e.g., #...)" },
         { "`T_LINE_COMMENT'", "comment (e.g., #...)" },
+        { "`T_PARAM'",        "parameter (e.g., keyword value ...)" },
         { NULL, NULL }
     };
     

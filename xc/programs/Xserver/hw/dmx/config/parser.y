@@ -55,6 +55,7 @@ DMXConfigEntryPtr dmxConfigEntry = NULL;
     DMXConfigDisplayPtr    display;
     DMXConfigWallPtr       wall;
     DMXConfigOptionPtr     option;
+    DMXConfigParamPtr      param;
     DMXConfigCommentPtr    comment;
     DMXConfigSubPtr        subentry;
     DMXConfigVirtualPtr    virtual;
@@ -62,7 +63,7 @@ DMXConfigEntryPtr dmxConfigEntry = NULL;
 }
 
 				/* Terminals */
-%token <token>   '{' '}' ';' T_VIRTUAL T_DISPLAY T_WALL T_OPTION
+%token <token>   '{' '}' ';' T_VIRTUAL T_DISPLAY T_WALL T_OPTION T_PARAM
 %token <string>  T_STRING
 %token <pair>    T_DIMENSION T_OFFSET T_ORIGIN
 %token <comment> T_COMMENT T_LINE_COMMENT
@@ -73,6 +74,7 @@ DMXConfigEntryPtr dmxConfigEntry = NULL;
 %type  <pair>     Dimension Offset Origin
 %type  <display>  DisplayEntry
 %type  <option>   OptionEntry
+%type  <param>    ParamEntry ParamList Param
 %type  <subentry> SubList Sub
 %type  <wall>     WallEntry
 %type  <virtual>  Virtual
@@ -109,11 +111,28 @@ Sub : T_LINE_COMMENT { $$ = dmxConfigSubComment($1); }
     | DisplayEntry   { $$ = dmxConfigSubDisplay($1); }
     | WallEntry      { $$ = dmxConfigSubWall($1); }
     | OptionEntry    { $$ = dmxConfigSubOption($1); }
+    | ParamEntry     { $$ = dmxConfigSubParam($1); }
     ;
 
 OptionEntry : T_OPTION NameList Terminal
               { $$ = dmxConfigCreateOption($1, $2, $3); }
             ;
+
+ParamEntry : T_PARAM NameList Terminal
+             { $$ = dmxConfigCreateParam($1, NULL, $2, NULL, $3); }
+           | T_PARAM Open ParamList Close
+             { $$ = dmxConfigCreateParam($1, $2, NULL, $4, NULL);
+               $$->next = $3;
+             }
+           ;
+
+ParamList : Param
+          | ParamList Param { APPEND(DMXConfigParamPtr,$1,$2); $$ = $1; }
+          ;
+
+Param : NameList Terminal
+        { $$ = dmxConfigCreateParam(NULL, NULL, $1, NULL, $2); }
+      ;
 
 DisplayEntry : Display Name Dimension Offset Origin Terminal
                { $$ = dmxConfigCreateDisplay($1, $2, $3, $4, $5, $6); }
@@ -197,6 +216,7 @@ Close : '}'
 
 Wall : T_WALL
      | T_WALL T_COMMENT { $$ = $1; $$->comment = $2->comment; }
+     ;
 
 NameList : Name
          | NameList Name { APPEND(DMXConfigStringPtr, $1, $2); $$ = $1; }

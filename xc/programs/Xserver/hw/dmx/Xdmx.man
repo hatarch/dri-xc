@@ -179,12 +179,44 @@ This option disables the lazy window creation optimization.
 .TP 8
 .BI "-nosubdivprims"
 This option disables the primitive subdivision optimization.
+.sp
+.TP 8
+.BI "-param"
+This option specifies parameters on the command line.  Currently, only
+parameters dealing with XKEYBOARD configuration are supported.  These
+parameters apply only to the core keyboard.  Configuration of additional
+keyboards will be supported when XINPUT support is finished.  Parameter
+values are installation-dependent.  Please see
+.I /usr/X11R6/lib/X11/xkb
+or a similar directory for complete information.
+.RS
+.TP 8
+.B XkbRules
+Defaults to "xfree86".  Other values may include "sgi" and "sun".
+.TP 8
+.B XkbModel
+Defaults to "pc101".  When used with "xfree86" rules, other values may
+include "pc102", "pc104", "pc105", "microsoft", and many others.  When
+used with "sun" rules, other values may include "type4" and "type5".
+.TP 8
+.B XkbLayout
+Defaults to "us".  Other country codes and "dvorak" are usually
+available.
+.TP 8
+.B XkbVariant
+Defaults to "".
+.TP 8
+.B XkbOptions
+Defaults to "".
+.RE
 .SH "CONFIGURATION FILE GRAMMAR"
 The following words and tokens are reserved:
 .RS
 .B virtual
 .B display
 .B wall
+.B option
+.B param
 .B {
 .B }
 .B ;
@@ -226,6 +258,19 @@ wall ::=
 option ::=
 .B option
 name-list
+.B ;
+
+param ::=
+.B param
+name-list
+.B ;
+
+param ::=
+.B param {
+param-list
+.B }
+
+param-list ::= [ param-list ] | name-list
 .B ;
 
 name-list ::= [ name-list ] | name
@@ -419,7 +464,8 @@ Xdmx :1 -configfile filename -config example2
 .SH FILES
 ..
 .SH "SEE ALSO"
-X(__miscmansuffix__), Xserver(1), xdmxconfig(1), vdltodmx(1), xfs(1)
+X(__miscmansuffix__), Xserver(1), xdmxconfig(1), vdltodmx(1), xfs(1),
+xkbcomp(1)
 .SH AUTHORS
 Kevin E. Martin
 .I <kem@redhat.com>,

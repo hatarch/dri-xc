@@ -79,7 +79,8 @@ typedef enum {
     dmxConfigVirtual,
     dmxConfigDisplay,
     dmxConfigWall,
-    dmxConfigOption
+    dmxConfigOption,
+    dmxConfigParam
 } DMXConfigType;
 
 typedef struct _DMXConfigDisplay {
@@ -125,12 +126,25 @@ typedef struct _DMXConfigOption {
     DMXConfigTokenPtr        end;
 } DMXConfigOption, *DMXConfigOptionPtr;
 
+typedef struct _DMXConfigParam {
+    int                      argc;
+    const char               **argv;
+    
+    DMXConfigTokenPtr        start;
+    DMXConfigTokenPtr        open;
+    DMXConfigStringPtr       param;
+    DMXConfigTokenPtr        close;
+    DMXConfigTokenPtr        end; /* Either open/close OR end */
+    struct _DMXConfigParam   *next;
+} DMXConfigParam, *DMXConfigParamPtr;
+
 typedef struct _DMXConfigSub {
     DMXConfigType             type;
     DMXConfigCommentPtr       comment;
     DMXConfigDisplayPtr       display;
     DMXConfigWallPtr          wall;
     DMXConfigOptionPtr        option;
+    DMXConfigParamPtr         param;
     struct _DMXConfigSub      *next;
 } DMXConfigSub, *DMXConfigSubPtr;
 
@@ -208,16 +222,27 @@ extern DMXConfigOptionPtr  dmxConfigCreateOption(DMXConfigTokenPtr pStart,
                                                  DMXConfigStringPtr pOption,
                                                  DMXConfigTokenPtr pEnd);
 extern void                dmxConfigFreeOption(DMXConfigOptionPtr p);
+extern DMXConfigParamPtr   dmxConfigCreateParam(DMXConfigTokenPtr pStart,
+                                                DMXConfigTokenPtr pOpen,
+                                                DMXConfigStringPtr pParam,
+                                                DMXConfigTokenPtr pClose,
+                                                DMXConfigTokenPtr pEnd);
+extern void                dmxConfigFreeParam(DMXConfigParamPtr p);
+extern const char          **dmxConfigLookupParam(DMXConfigParamPtr p,
+                                                  const char *key,
+                                                  int *argc);
 extern DMXConfigSubPtr     dmxConfigCreateSub(DMXConfigType type,
                                               DMXConfigCommentPtr comment,
                                               DMXConfigDisplayPtr display,
                                               DMXConfigWallPtr wall,
-                                              DMXConfigOptionPtr option);
+                                              DMXConfigOptionPtr option,
+                                              DMXConfigParamPtr param);
 extern void                dmxConfigFreeSub(DMXConfigSubPtr sub);
 extern DMXConfigSubPtr     dmxConfigSubComment(DMXConfigCommentPtr comment);
 extern DMXConfigSubPtr     dmxConfigSubDisplay(DMXConfigDisplayPtr display);
 extern DMXConfigSubPtr     dmxConfigSubWall(DMXConfigWallPtr wall);
 extern DMXConfigSubPtr     dmxConfigSubOption(DMXConfigOptionPtr option);
+extern DMXConfigSubPtr     dmxConfigSubParam(DMXConfigParamPtr param);
 extern DMXConfigSubPtr     dmxConfigAddSub(DMXConfigSubPtr head,
                                            DMXConfigSubPtr sub);
 extern DMXConfigVirtualPtr dmxConfigCreateVirtual(DMXConfigTokenPtr pStart,

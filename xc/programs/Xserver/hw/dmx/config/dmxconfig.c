@@ -41,6 +41,12 @@
 #include "dmxstat.h"
 #include "parser.h"
 
+static char *dmxXkbRules;
+static char *dmxXkbModel;
+static char *dmxXkbLayout;
+static char *dmxXkbVariant;
+static char *dmxXkbOptions;
+
 typedef struct DMXConfigListStruct {
     const char                 *name;
     struct DMXConfigListStruct *next;
@@ -255,6 +261,28 @@ static void dmxConfigCopyFromOption(DMXConfigOptionPtr o)
     free(argv);
 }
 
+static void dmxConfigCopyFromParam(DMXConfigParamPtr p)
+{
+    const char **argv;
+    int        argc;
+    
+    if ((argv = dmxConfigLookupParam(p, "xkbrules", &argc)) && argc == 2) {
+        dmxConfigSetXkbRules(argv[1]);
+    } else if ((argv = dmxConfigLookupParam(p, "xkbmodel", &argc))
+               && argc == 2) {
+        dmxConfigSetXkbModel(argv[1]);
+    } else if ((argv = dmxConfigLookupParam(p, "xkblayout", &argc))
+               && argc == 2) {
+        dmxConfigSetXkbLayout(argv[1]);
+    } else if ((argv = dmxConfigLookupParam(p, "xkbvariant", &argc))
+               && argc == 2) {
+        dmxConfigSetXkbVariant(argv[1]);
+    } else if ((argv = dmxConfigLookupParam(p, "xkboptions", &argc))
+               && argc == 2) {
+        dmxConfigSetXkbOptions(argv[1]);
+    }
+}
+
 static void dmxConfigCopyData(DMXConfigVirtualPtr v)
 {
     DMXConfigSubPtr sub;
@@ -266,6 +294,7 @@ static void dmxConfigCopyData(DMXConfigVirtualPtr v)
         case dmxConfigDisplay: dmxConfigCopyFromDisplay(sub->display); break;
         case dmxConfigWall:    dmxConfigCopyFromWall(sub->wall);       break;
         case dmxConfigOption:  dmxConfigCopyFromOption(sub->option);   break;
+        case dmxConfigParam:   dmxConfigCopyFromParam(sub->param);     break;
         default:
             dmxLog(dmxFatal,
                    "dmxConfigCopyData: not a display, wall, or value\n");
@@ -348,3 +377,19 @@ void dmxConfigConfigure(void)
     }
     dmxConfigConfigInputs();
 }
+
+#define GEN(param,glob,def)                                                   \
+ void dmxConfigSet##glob(const char *param) {                                 \
+     if (dmx##glob) free((void *)dmx##glob);                                  \
+     dmx##glob = strdup(param);                                               \
+ }                                                                            \
+ char *dmxConfigGet##glob(void) {                                             \
+     return dmx##glob ? dmx##glob : def;                                      \
+ }
+
+GEN(rules,   XkbRules,   DMX_DEFAULT_XKB_RULES)
+GEN(model,   XkbModel,   DMX_DEFAULT_XKB_MODEL)
+GEN(layout,  XkbLayout,  DMX_DEFAULT_XKB_LAYOUT)
+GEN(variant, XkbVariant, DMX_DEFAULT_XKB_VARIANT)
+GEN(options, XkbOptions, DMX_DEFAULT_XKB_OPTIONS)
+    

@@ -94,10 +94,7 @@ static void dmxConfigPopState(void)
     if (!stack) return;
     indent = old->base;
     stack  = old->next;
-    if (!stack) {
-        dmxConfigLog("Stack underflow\n");
-        return;
-    }
+    if (!stack) dmxConfigLog("Stack underflow\n");
     dmxConfigFree(old);
     dmxConfigNewline();
 }
@@ -129,7 +126,7 @@ static void dmxConfigPrintComment(DMXConfigCommentPtr p)
     dmxConfigOutput(1, 1, p->comment, NULL);
 }
 
-static void dmxConfigPrintToken(DMXConfigTokenPtr p)
+static void dmxConfigPrintTokenFlag(DMXConfigTokenPtr p, int flag)
 {
     if (!p) return;
     switch (p->token) {
@@ -149,21 +146,35 @@ static void dmxConfigPrintToken(DMXConfigTokenPtr p)
         dmxConfigPushState(4, 12, 16);
         dmxConfigOutput(0, 0, p->comment, "option");
         break;
+    case T_PARAM:
+        dmxConfigPushState(4, 8, 12);
+        dmxConfigOutput(0, 0, p->comment, "param");
+        break;
     case ';':
         dmxConfigOutput(0, 1, p->comment, ";");
-        dmxConfigPopState();
+        if (flag) dmxConfigPopState();
         break;
     case '{':
         dmxConfigOutput(1, 1, p->comment, "{");
         dmxConfigPushStep();
         break;
     case '}':
-        dmxConfigPopState();
+        if (flag) dmxConfigPopState();
         dmxConfigOutput(0, 1, p->comment, "}");
         break;
     default:
         dmxConfigLog("unknown token %d on line %d\n", p->token, p->line);
     }
+}
+
+static void dmxConfigPrintToken(DMXConfigTokenPtr p)
+{
+    dmxConfigPrintTokenFlag(p, 1);
+}
+
+static void dmxConfigPrintTokenNopop(DMXConfigTokenPtr p)
+{
+    dmxConfigPrintTokenFlag(p, 0);
 }
 
 static int dmxConfigPrintQuotedString(const char *s)
@@ -181,11 +192,11 @@ static void dmxConfigPrintString(DMXConfigStringPtr p)
     
     if (!p) return;
     for (pt = p; pt; pt = pt->next) {
-        if (dmxConfigPrintQuotedString(pt->string))
-            dmxConfigOutput(1, 0, p->comment, "\"%s\"",
+        if (dmxConfigPrintQuotedString(pt->string)) {
+            dmxConfigOutput(1, 0, pt->comment, "\"%s\"",
                             pt->string ? pt->string : "");
-        else
-            dmxConfigOutput(1, 0, p->comment, "%s",
+            } else
+            dmxConfigOutput(1, 0, pt->comment, "%s",
                             pt->string ? pt->string : "");
     }
 }
@@ -263,12 +274,34 @@ static void dmxConfigPrintOption(DMXConfigOptionPtr p)
     DMXConfigString dummyOption = { T_STRING, 0, NULL, NULL, NULL };
     DMXConfigToken  dummyEnd    = { ';', 0, NULL };
 
-    if (p->option) p->option->string  = p->string;
-    else           dummyOption.string = p->string;
+    dummyOption.string = p->string;
 
     dmxConfigPrintToken(p->start ? p->start : &dummyStart);
-    dmxConfigPrintString(p->option ? p->option : &dummyOption);
+    dmxConfigPrintString(&dummyOption);
     dmxConfigPrintToken(p->end ? p->end : &dummyEnd);
+}
+
+static void dmxConfigPrintParam(DMXConfigParamPtr p)
+{
+    if (!p) return;
+    if (p->start) {
+        if (p->open && p->close) {
+            dmxConfigPrintToken(p->start);
+            dmxConfigPrintToken(p->open);
+            dmxConfigPrintParam(p->next);
+            dmxConfigPrintToken(p->close);
+        } else if (p->end && p->param) {
+            dmxConfigPrintToken(p->start);
+            dmxConfigPrintString(p->param);
+            dmxConfigPrintToken(p->end);
+        } else
+            dmxConfigLog("dmxConfigPrintParam: cannot handle format (a)\n");
+    } else if (p->end && p->param) {
+        dmxConfigPrintString(p->param);
+        dmxConfigPrintTokenNopop(p->end);
+        dmxConfigPrintParam(p->next);
+    } else
+        dmxConfigLog("dmxConfigPrintParam: cannot handle format (b)\n");
 }
 
 static void dmxConfigPrintSub(DMXConfigSubPtr p)
@@ -282,6 +315,7 @@ static void dmxConfigPrintSub(DMXConfigSubPtr p)
         case dmxConfigDisplay: dmxConfigPrintDisplay(pt->display); break;
         case dmxConfigWall:    dmxConfigPrintWall(pt->wall);       break;
         case dmxConfigOption:  dmxConfigPrintOption(pt->option);   break;
+        case dmxConfigParam:   dmxConfigPrintParam(pt->param);     break;
         default:
             dmxConfigLog("dmxConfigPrintSub:"
                          " cannot handle type %d in subentry\n", pt->type);

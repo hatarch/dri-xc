@@ -526,6 +526,24 @@ int ddxProcessArgument(int argc, char *argv[], int i)
     } else if (!strcmp(argv[i], "-nowindowopt")) {
 	dmxLazyWindowCreation = FALSE;
         return 1;
+    } else if (!strcmp(argv[i], "-param")) {
+        if ((i += 2) < argc) {
+            if (!strcasecmp(argv[i-1], "xkbrules"))
+                dmxConfigSetXkbRules(argv[i]);
+            else if (!strcasecmp(argv[i-1], "xkbmodel"))
+                dmxConfigSetXkbModel(argv[i]);
+            else if (!strcasecmp(argv[i-1], "xkblayout"))
+                dmxConfigSetXkbLayout(argv[i]);
+            else if (!strcasecmp(argv[i-1], "xkbvariant"))
+                dmxConfigSetXkbVariant(argv[i]);
+            else if (!strcasecmp(argv[i-1], "xkboptions"))
+                dmxConfigSetXkbOptions(argv[i]);
+            else
+                dmxLog(dmxWarning,
+                       "-param requires: XkbRules, XkbModel, XkbLayout,"
+                       " XkbVariant, or XkbOptions\n");
+        }
+        return 3;
     }
     return 0;
 }
