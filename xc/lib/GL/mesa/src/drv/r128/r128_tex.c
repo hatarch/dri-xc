@@ -700,7 +700,7 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
       return;
 
    image = t->tObj->Image[level];
-   if ( !image )
+   if ( !image || !image->Data )
       return;
 
    switch ( t->texelBytes ) {

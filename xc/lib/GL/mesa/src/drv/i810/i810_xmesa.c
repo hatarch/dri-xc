@@ -157,7 +157,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    if (sPriv->drmMajor != 1 ||
        sPriv->drmMinor < 1) {
       char msg[1000];
-      sprintf(msg, "i810 DRI driver expected DRM driver version 1.1.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
+      sprintf(msg, "i810 DRI driver expected DRM driver version 1.1 or greater but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
       __driMesaMessage(msg);
       return GL_FALSE;
    }

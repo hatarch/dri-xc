@@ -106,8 +106,6 @@ INSTPGMFLAGS =
 #if BuildXIE 
       XIEEXT = XIE/dixie/ModuleLibraryTargetName(dixie) \
 	       XIE/mixie/ModuleLibraryTargetName(mixie)
-#endif
-#if BuildXIE || BuildXIElib
       XIEDIR = XIE
 #endif
 #if BuildXKB

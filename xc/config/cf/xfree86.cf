@@ -938,10 +938,6 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 # endif
 #endif
 
-#ifndef BuildXIElib
-# define BuildXIElib	YES
-#endif
-
 #ifndef BuildDBElib
 # define BuildDBElib	YES
 #endif
