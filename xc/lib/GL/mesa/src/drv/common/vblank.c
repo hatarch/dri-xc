@@ -205,6 +205,7 @@ driWaitForVBlank( GLuint * vbl_seq, GLuint flags,
    __DRIcontextPrivate *priv = gc->driContext.private;
    unsigned   original_seq;
    unsigned   deadline;
+   unsigned   interval;
 
 
    *missed_deadline = GL_FALSE;
@@ -246,7 +247,7 @@ driWaitForVBlank( GLuint * vbl_seq, GLuint flags,
    }
 
 
-   /* Wait for until the next vertical blank.  If the interval is zero, then
+   /* Wait until the next vertical blank.  If the interval is zero, then
     * the deadline is one vertical blank after the previous wait.
     */
 
