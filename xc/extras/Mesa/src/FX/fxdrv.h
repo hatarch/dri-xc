@@ -273,6 +273,7 @@ typedef struct MemRange_t {
 
 typedef struct {
   GLsizei width, height;              /* image size */
+  GLint texelSize;		      /* How many bytes to a texel */
   GrTextureFormat_t glideFormat;      /* Glide image format */
   unsigned short *data;               /* Glide-formated texture image */
 } tfxMipMapLevel;
@@ -437,6 +438,7 @@ struct tfxMesaContext {
   GrBuffer_t currentFB;
 
   GLboolean bgrOrder;
+  GLuint depthClear;
   GrColor_t color;
   GrColor_t clearC;
   GrAlpha_t clearA;

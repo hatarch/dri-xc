@@ -84,6 +84,14 @@ typedef char (*TDFXReadIndexedByteFunc)(TDFXPtr pTDFX, int addr,
 					char index);
 typedef void (*TDFXWriteWordFunc)(TDFXPtr pTDFX, int addr, int value);
 typedef int (*TDFXReadWordFunc)(TDFXPtr pTDFX, int addr);
+typedef void (*TDFXWriteChipIndexedByteFunc)(TDFXPtr pTDFX, int chip, 
+					     int addr, char index, char value);
+typedef char (*TDFXReadChipIndexedByteFunc)(TDFXPtr pTDFX, int chip, 
+					    int addr, char index);
+typedef void (*TDFXWriteChipWordFunc)(TDFXPtr pTDFX, int chip, 
+				      int addr, int value);
+typedef int (*TDFXReadChipWordFunc)(TDFXPtr pTDFX, int chip,
+				    int addr);
 typedef void (*TDFXSyncFunc)(ScrnInfoPtr pScrn);
 typedef void (*TDFXBufferFunc)(TDFXPtr pTDFX, int which);
 
@@ -111,11 +119,14 @@ typedef struct TextureData_t {
   struct TextureData_t *next;
 } TextureData;
 
+#define MAXCHIPS 4
+
 typedef struct _TDFXRec {
-  unsigned char *MMIOBase;
+  unsigned char *MMIOBase[MAXCHIPS];
   unsigned char *FbBase;
-  unsigned int PIOBase;
+  unsigned int PIOBase[MAXCHIPS];
   long FbMapSize;
+  int pixelFormat;
   int stride;
   int cpp;
   int maxClip;
@@ -124,8 +135,9 @@ typedef struct _TDFXRec {
   int LinearAddr;
   int MMIOAddr;
   EntityInfoPtr pEnt;
-  pciVideoPtr PciInfo;
-  PCITAG PciTag;
+  pciVideoPtr PciInfo[MAXCHIPS];
+  int numChips;
+  PCITAG PciTag[MAXCHIPS];
   int HasSGRAM;
   int PciCnt;
   int PrevDrawState;
@@ -154,6 +166,8 @@ typedef struct _TDFXRec {
   TDFXReadIndexedByteFunc readControl;
   TDFXWriteWordFunc writeLong;
   TDFXReadWordFunc readLong;
+  TDFXWriteChipWordFunc writeChipLong;
+  TDFXReadChipWordFunc readChipLong;
   TDFXSyncFunc sync;
   int syncDone;
   int scanlineWidth;

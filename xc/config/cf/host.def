@@ -17,7 +17,7 @@
 /* #define GlxBuiltInTdfx YES */
 /* #define GlxBuiltInI810 YES */
 /* #define GlxBuiltInMga YES */
-/* #define DoLoadableServer NO */
+#define DoLoadableServer NO
 #define SharedLibFont NO
 
 #define XnestServer NO

@@ -52,11 +52,10 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
 
   switch (pScrn->bitsPerPixel) {
   case 8:
+  case 16:
   case 24:
   case 32:
-    break;
-  case 16:
-    numConfigs = 8;
+    numConfigs = 16;
 
     if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
 						   numConfigs))) {
@@ -78,64 +77,70 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
 
     i=0;
     depth=1;
-    for (accum = 0; accum <= 1; accum++) {
-      for (stencil = 0; stencil <= 1; stencil++) {
-        for (db=0; db<=1; db++) {
-          pConfigs[i].vid = -1;
-          pConfigs[i].class = -1;
-          pConfigs[i].rgba = TRUE;
-          pConfigs[i].redSize = 5;
-          pConfigs[i].greenSize = 6;
-          pConfigs[i].blueSize = 5;
-          pConfigs[i].redMask = 0x0000F800;
-          pConfigs[i].greenMask = 0x000007E0;
-          pConfigs[i].blueMask = 0x0000001F;
-          pConfigs[i].alphaMask = 0;
-          if (accum) {
-            pConfigs[i].accumRedSize = 16;
-            pConfigs[i].accumGreenSize = 16;
-            pConfigs[i].accumBlueSize = 16;
-            pConfigs[i].accumAlphaSize = 0;
-          } else {
-            pConfigs[i].accumRedSize = 0;
-            pConfigs[i].accumGreenSize = 0;
-            pConfigs[i].accumBlueSize = 0;
-            pConfigs[i].accumAlphaSize = 0;
-          }
-          if (db)
-            pConfigs[i].doubleBuffer = TRUE;
-          else
-            pConfigs[i].doubleBuffer = FALSE;
-          pConfigs[i].stereo = FALSE;
-          pConfigs[i].bufferSize = 16;
-          if (depth)
-            pConfigs[i].depthSize = 16;
-          else 
-            pConfigs[i].depthSize = 0;
-          if (stencil)
-            pConfigs[i].stencilSize = 8;
-          else
-            pConfigs[i].stencilSize = 0;
-          pConfigs[i].auxBuffers = 0;
-          pConfigs[i].level = 0;
-          if (stencil)
-            pConfigs[i].visualRating = GLX_SLOW_VISUAL_EXT;
-          else
-            pConfigs[i].visualRating = GLX_NONE_EXT;
-          pConfigs[i].transparentPixel = 0;
-          pConfigs[i].transparentRed = 0;
-          pConfigs[i].transparentGreen = 0;
-          pConfigs[i].transparentBlue = 0;
-          pConfigs[i].transparentAlpha = 0;
-          pConfigs[i].transparentIndex = 0;
-          i++;
-        }
+    for (db = 0; db <=1; db++) {
+      for (depth = 0; depth<=1; depth++) {
+	for (accum = 0; accum <= 1; accum++) {
+	  for (stencil = 0; stencil <= 1; stencil++) {
+	    pConfigs[i].vid = -1;
+	    pConfigs[i].class = -1;
+	    pConfigs[i].rgba = TRUE;
+	    pConfigs[i].redSize = 5;
+	    pConfigs[i].greenSize = 6;
+	    pConfigs[i].blueSize = 5;
+	    pConfigs[i].redMask = 0x0000F800;
+	    pConfigs[i].greenMask = 0x000007E0;
+	    pConfigs[i].blueMask = 0x0000001F;
+	    pConfigs[i].alphaMask = 0;
+	    if (accum) {
+	      pConfigs[i].accumRedSize = 16;
+	      pConfigs[i].accumGreenSize = 16;
+	      pConfigs[i].accumBlueSize = 16;
+	      pConfigs[i].accumAlphaSize = 0;
+	    } else {
+	      pConfigs[i].accumRedSize = 0;
+	      pConfigs[i].accumGreenSize = 0;
+	      pConfigs[i].accumBlueSize = 0;
+	      pConfigs[i].accumAlphaSize = 0;
+	    }
+	    if (db)
+	      pConfigs[i].doubleBuffer = TRUE;
+	    else
+	      pConfigs[i].doubleBuffer = FALSE;
+	    pConfigs[i].stereo = FALSE;
+	    pConfigs[i].bufferSize = 16;
+	    if (depth) {
+	      if (pTDFX->cpp>2)
+		pConfigs[i].depthSize = 24;
+	      else 
+		pConfigs[i].depthSize = 16;
+	    } else {
+	      pConfigs[i].depthSize = 0;
+	    }
+	    if (stencil)
+	      pConfigs[i].stencilSize = 8;
+	    else
+	      pConfigs[i].stencilSize = 0;
+	    pConfigs[i].auxBuffers = 0;
+	    pConfigs[i].level = 0;
+	    if (stencil || accum)
+	      pConfigs[i].visualRating = GLX_SLOW_VISUAL_EXT;
+	    else
+	      pConfigs[i].visualRating = GLX_NONE_EXT;
+	    pConfigs[i].transparentPixel = 0;
+	    pConfigs[i].transparentRed = 0;
+	    pConfigs[i].transparentGreen = 0;
+	    pConfigs[i].transparentBlue = 0;
+	    pConfigs[i].transparentAlpha = 0;
+	    pConfigs[i].transparentIndex = 0;
+	    i++;
+	  }
+	}
       }
     }
     if (i!=numConfigs) {
       ErrorF("Incorrect initialization of visuals\n");
       return FALSE;
-    }
+    } else ErrorF("Created %d visuals\n", numConfigs);
     break;
   }
   pTDFX->numVisualConfigs = numConfigs;
@@ -152,7 +157,15 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   DRIInfoPtr pDRIInfo;
   TDFXDRIPtr pTDFXDRI;
 
-  if (pScrn->bitsPerPixel != 16) return FALSE;
+  switch (pScrn->bitsPerPixel) {
+  case 8:
+    return FALSE;
+  case 16:
+    break;
+  case 24:
+  case 32:
+    if (pTDFX->PciInfo[0]->chipType<=PCI_CHIP_VOODOO3) return FALSE;
+  }
 
 #if XFree86LOADER
     /* Check that the GLX, DRI, and DRM modules have been loaded by testing
@@ -170,9 +183,9 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->clientDriverName = TDFXClientDriverName;
   pDRIInfo->busIdString = xalloc(64);
   sprintf(pDRIInfo->busIdString, "PCI:%d:%d:%d",
-	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->busnum,
-	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->devnum,
-	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->funcnum);
+	  ((pciConfigPtr)pTDFX->PciInfo[0]->thisCard)->busnum,
+	  ((pciConfigPtr)pTDFX->PciInfo[0]->thisCard)->devnum,
+	  ((pciConfigPtr)pTDFX->PciInfo[0]->thisCard)->funcnum);
   pDRIInfo->ddxDriverMajorVersion = 0;
   pDRIInfo->ddxDriverMinorVersion = 1;
   pDRIInfo->ddxDriverPatchVersion = 0;
@@ -271,9 +284,7 @@ TDFXCreateContext(ScreenPtr pScreen, VisualPtr visual,
 		  drmContext hwContext, void *pVisualConfigPriv,
 		  DRIContextType contextStore)
 {
-  /*ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];*/
-  /*TDFXPtr pTDFX = TDFXPTR(pScrn);*/
-  /*TDFXConfigPrivPtr pTDFXConfig = (TDFXConfigPrivPtr)pVisualConfigPriv;*/
+  TDFXConfigPrivPtr pTDFXConfig = (TDFXConfigPrivPtr)pVisualConfigPriv;
   TDFXDRIContextPtr ctx;
 
   ctx=(TDFXDRIContextPtr)contextStore;
@@ -298,7 +309,7 @@ TDFXDRIFinishScreenInit(ScreenPtr pScreen)
   pTDFX->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
 
   pTDFXDRI=(TDFXDRIPtr)pTDFX->pDRIInfo->devPrivate;
-  pTDFXDRI->deviceID=pTDFX->PciInfo->chipType;
+  pTDFXDRI->deviceID=pTDFX->PciInfo[0]->chipType;
   pTDFXDRI->width=pScrn->virtualX;
   pTDFXDRI->height=pScrn->virtualY;
   pTDFXDRI->mem=pScrn->videoRam*1024;

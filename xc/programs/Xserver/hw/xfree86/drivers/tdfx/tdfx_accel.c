@@ -103,7 +103,6 @@ TDFXCheckSync(ScrnInfoPtr pScrn) {
 
 void
 TDFXSelectBuffer(TDFXPtr pTDFX, int which) {
-#ifdef XF86DRI
   int fmt;
 
   TDFXMakeRoom(pTDFX, 4);
@@ -118,14 +117,20 @@ TDFXSelectBuffer(TDFXPtr pTDFX, int which) {
     TDFXWriteLong(pTDFX, SST_2D_SRCFORMAT, fmt);
     break;
   case TDFX_BACK:
-    fmt=((pTDFX->stride+127)/128)|(3<<16); /* Tiled 16bpp */
+    if (pTDFX->cpp==2)
+      fmt=((pTDFX->stride+127)/128)|(3<<16); /* Tiled 16bpp */
+    else
+      fmt=((pTDFX->stride+127)/128)|(5<<16); /* Tiled 32bpp */
     TDFXWriteLong(pTDFX, SST_2D_DSTBASEADDR, pTDFX->backOffset|BIT(31));
     TDFXWriteLong(pTDFX, SST_2D_DSTFORMAT, fmt);
     TDFXWriteLong(pTDFX, SST_2D_SRCBASEADDR, pTDFX->backOffset|BIT(31));
     TDFXWriteLong(pTDFX, SST_2D_SRCFORMAT, fmt);
     break;
   case TDFX_DEPTH:
-    fmt=((pTDFX->stride+127)/128)|(3<<16); /* Tiled 16bpp */
+    if (pTDFX->cpp==2)
+      fmt=((pTDFX->stride+127)/128)|(3<<16); /* Tiled 16bpp */
+    else
+      fmt=((pTDFX->stride+127)/128)|(5<<16); /* Tiled 32bpp */
     TDFXWriteLong(pTDFX, SST_2D_DSTBASEADDR, pTDFX->depthOffset|BIT(31));
     TDFXWriteLong(pTDFX, SST_2D_DSTFORMAT, fmt);
     TDFXWriteLong(pTDFX, SST_2D_SRCBASEADDR, pTDFX->depthOffset|BIT(31));
@@ -133,14 +138,24 @@ TDFXSelectBuffer(TDFXPtr pTDFX, int which) {
     break;
   default:
   }
-#endif  
 }
 
 void
 TDFXSetLFBConfig(TDFXPtr pTDFX) {
-  TDFXWriteLongMMIO(pTDFX, LFBMEMORYCONFIG, (pTDFX->backOffset>>12) |
-		    SST_RAW_LFB_ADDR_STRIDE_4K | 
-		    ((pTDFX->stride+127)/128)<<SST_RAW_LFB_TILE_STRIDE_SHIFT);
+  if (pTDFX->PciInfo[0]->chipType<=PCI_CHIP_VOODOO3) {
+    TDFXWriteLongMMIO(pTDFX, LFBMEMORYCONFIG, (pTDFX->backOffset>>12) |
+		      SST_RAW_LFB_ADDR_STRIDE_4K | 
+		      ((pTDFX->stride+127)/128)<<SST_RAW_LFB_TILE_STRIDE_SHIFT);
+  } else {
+    int stride, bits;
+    if (pTDFX->cpp==2) stride=pTDFX->stride;
+    else stride=4*pTDFX->stride/pTDFX->cpp;
+    bits=pTDFX->backOffset>>12;
+    TDFXWriteLongMMIO(pTDFX, LFBMEMORYCONFIG, (bits&0x1FFF) |
+		      SST_RAW_LFB_ADDR_STRIDE_4K | 
+		      ((bits&0x6000)<<10) |
+		      ((stride+127)/128)<<SST_RAW_LFB_TILE_STRIDE_SHIFT);
+  }
 }
 
 Bool

@@ -177,7 +177,7 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
 {
   fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
   const GLuint colorMask = *((GLuint *) &ctx->Color.ColorMask);
-  const FxU16 clearD = (FxU16) (ctx->Depth.Clear * 0xffff);
+  const FxU32 clearD = (FxU32) (ctx->Depth.Clear * fxMesa->depthClear);
   GLbitfield softwareMask = mask & (DD_STENCIL_BIT | DD_ACCUM_BIT);
 
   /* we can't clear stencil or accum buffers */
@@ -538,6 +538,7 @@ static GLboolean fxDDReadPixels( GLcontext *ctx, GLint x, GLint y,
     GLboolean result = GL_FALSE;
 
     BEGIN_BOARD_LOCK();
+    info.size=sizeof(info);
     if (grLfbLock(GR_LFB_READ_ONLY,
                   fxMesa->currentFB,
                   GR_LFBWRITEMODE_ANY,
@@ -778,6 +779,8 @@ int fxDDInitFxMesaContext( fxMesaContext fxMesa )
       fxMesa->verbose=GL_TRUE;
    else
       fxMesa->verbose=GL_FALSE;
+
+   fxMesa->depthClear = FX_grGetInteger(FX_ZDEPTH_MAX);
 
    fxMesa->color=0xffffffff;
    fxMesa->clearC=0;

@@ -71,6 +71,8 @@ FxI32 FX_grGetInteger_NoLock(FxU32 pname)
     case FX_TEXTURE_ALIGN:
         /* This is a guess from reading the glide3 docs */
         return 8;
+    case FX_ZDEPTH_MAX:
+      return 0xFFFF;
     default:
        if (MESA_VERBOSE&VERBOSE_DRIVER) {
           fprintf(stderr,"Wrong parameter in FX_grGetInteger!\n");
@@ -90,6 +92,12 @@ FxI32 FX_grGetInteger_NoLock(FxU32 pname)
      case FX_TEXTURE_ALIGN:
        grname = pname;
        break;
+     case FX_ZDEPTH_MAX: {
+       int zvals[2];
+
+       grGet(GR_ZDEPTH_MIN_MAX, 8, zvals);
+       return zvals[0];
+     }
      default:
        if (MESA_VERBOSE&VERBOSE_DRIVER) {
           fprintf(stderr,"Wrong parameter in FX_grGetInteger!\n");

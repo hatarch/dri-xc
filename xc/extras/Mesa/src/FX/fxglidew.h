@@ -47,6 +47,7 @@
 #define __FX_GLIDE_WARPER__
 
 #include <glide.h>
+#include <g3ext.h>
 
 /* 
  * General context: 
@@ -74,12 +75,13 @@
 	#define FX_PENDING_BUFFERSWAPS          GR_PENDING_BUFFERSWAPS
 	#define FX_TEXTURE_ALIGN		GR_TEXTURE_ALIGN
 #endif
+#define FX_ZDEPTH_MAX 0x100
 
 /*
  * Genral warper functions for Glide2/Glide3:
  */ 
-extern FxI32 FX_grGetInteger(FxU32 pname);
 extern FxI32 FX_grGetInteger_NoLock(FxU32 pname);
+extern FxI32 FX_grGetInteger(FxU32 pname);
 
 /*
  * Glide2 emulation on Glide3:
@@ -252,7 +254,6 @@ typedef struct
 #endif /* FX_USE_PARGB */
 
 #endif
-
 
 /*
  * Glide2 functions for Glide3

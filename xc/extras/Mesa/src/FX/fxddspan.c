@@ -364,6 +364,7 @@ static void read_R5G6B5_span(const GLcontext *ctx,
   fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
   GrLfbInfo_t info;
   BEGIN_BOARD_LOCK();
+  info.size=sizeof(info);
   if (grLfbLock(GR_LFB_READ_ONLY,
                 fxMesa->currentFB,
                 GR_LFBWRITEMODE_ANY,
