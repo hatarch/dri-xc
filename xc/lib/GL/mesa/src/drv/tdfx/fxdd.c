@@ -1168,16 +1168,11 @@ drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
             }
         }
 
-        if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
-            mode = GR_LFBWRITEMODE_8888;
-        else
-            mode = GR_LFBWRITEMODE_888;
-
         BEGIN_BOARD_LOCK(fxMesa);
         info.size = sizeof(info);
         if (grLfbLock(GR_LFB_WRITE_ONLY,
                       fxMesa->currentFB,
-                      mode, GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
+                      GR_LFBWRITEMODE_8888, GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
 #ifdef XF86DRI
             const GLint dstStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
                 ? (fxMesa->screen_width * 4) : (info.strideInBytes);
@@ -1239,7 +1234,6 @@ drawpixels_R8G8B8A8_v2(GLcontext * ctx, GLint x, GLint y,
         fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
         GrLfbInfo_t info;
         GLboolean result = GL_FALSE;
-        GrLfbWriteMode_t mode;
 
         const GLint winX = fxMesa->x_offset;
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
@@ -1260,16 +1254,11 @@ drawpixels_R8G8B8A8_v2(GLcontext * ctx, GLint x, GLint y,
             }
         }
 
-        if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
-            mode = GR_LFBWRITEMODE_8888;
-        else
-            mode = GR_LFBWRITEMODE_888;
-
         BEGIN_BOARD_LOCK(fxMesa);
         info.size = sizeof(info);
         if (grLfbLock(GR_LFB_WRITE_ONLY,
                       fxMesa->currentFB,
-                      mode, GR_ORIGIN_UPPER_LEFT, FXTRUE, &info)) {
+                      GR_LFBWRITEMODE_8888, GR_ORIGIN_UPPER_LEFT, FXTRUE, &info)) {
 #ifdef XF86DRI
             const GLint dstStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
                 ? (fxMesa->screen_width * 4) : (info.strideInBytes);
