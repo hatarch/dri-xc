@@ -156,7 +156,7 @@ static XMesaVisual find_mesa_visual(int screen, VisualID vid)
 #define NO_ACCUM    0
 #define HAS_BACK    GL_TRUE
 #define NO_BACK     GL_FALSE
-#define HAS_DEPTH   DEPTH_BITS
+#define HAS_DEPTH   DEFAULT_SOFTWARE_DEPTH_BITS
 #define NO_DEPTH    0
 #define HAS_STENCIL STENCIL_BITS
 #define NO_STENCIL  0
