@@ -1,334 +1,208 @@
-#include <stdio.h>
-#include "mgadd.h"
-#include "mgavb.h"
-#include "mgadma.h"
-#include "mgalib.h"
+/* $XFree86$ */
+/**************************************************************************
+
+Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
+                     VA Linux Systems Inc., Fremont, California.
+
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+on the rights to use, copy, modify, merge, publish, distribute, sub
+license, and/or sell copies of the Software, and to permit persons to whom
+the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
+ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**************************************************************************/
+
+/*
+ * Authors:
+ *   Keith Whitwell <keithw@valinux.com>
+ *
+ */
+
+
+/*
+ * Render unclipped vertex buffers by emitting vertices directly to
+ * dma buffers.  Use strip/fan hardware primitives where possible.
+ * Simulate missing primitives with indexed vertices.
+ */
+#include "glheader.h"
+#include "context.h"
+#include "macros.h"
+#include "mem.h"
+#include "mtypes.h"
+#include "mmath.h"
+
+#include "tnl/t_context.h"
+
+#include "mgacontext.h"
 #include "mgatris.h"
 #include "mgastate.h"
-#include "xsmesaP.h"
-#include "enums.h"
+#include "mgaioctl.h"
+#include "mgavb.h"
 
-#define POINT(x) mga_draw_point(&gWin[x], psize)
-#define LINE(x,y) mga_draw_line(&gWin[x], &gWin[y], lwidth)
-#define TRI(x,y,z) mga_draw_triangle(&gWin[x], &gWin[y], &gWin[z])
+#define HAVE_POINTS      0
+#define HAVE_LINES       0
+#define HAVE_LINE_STRIPS 0
+#define HAVE_TRIANGLES   1
+#define HAVE_TRI_STRIPS  1
+#define HAVE_TRI_STRIP_1 0
+#define HAVE_TRI_FANS    1
+#define HAVE_POLYGONS    0
+#define HAVE_QUADS       0
+#define HAVE_QUAD_STRIPS 0
 
+#define HAVE_ELTS        0	/* for now */
 
-/* Direct, and no clipping required.  I haven't written the clip funcs
- * yet, so this is only useful for the fast path, which does its own
- * clipping.
- */
-#define RENDER_POINTS( start, count )		\
-do {						\
-   GLuint e;					\
-   for(e=start;e<=count;e++)			\
-     POINT(elt[e]);				\
-} while (0)
-
-#define RENDER_LINE( i1, i )			\
-do {						\
-   GLuint e1 = elt[i1], e = elt[i];		\
-   LINE( e1, e );				\
-} while (0)
-
-
-#define RENDER_TRI( i2, i1, i, pv, parity)		\
-do {							\
-{  GLuint e2 = elt[i2], e1 = elt[i1], e = elt[i];	\
-  if (parity) {GLuint tmp = e2; e2 = e1; e1 = tmp;}	\
-  TRI(e2, e1, e);					\
-}} while (0)
-
-
-#define RENDER_QUAD( i3, i2, i1, i, pv)				\
-do {								\
-  GLuint e3 = elt[i3], e2 = elt[i2], e1 = elt[i1], e = elt[i];	\
-  TRI(e3, e2, e);						\
-  TRI(e2, e1, e);						\
-} while (0)
-
-#define LOCAL_VARS					\
-   mgaVertexPtr gWin = MGA_DRIVER_DATA(VB)->verts;	\
-   const GLuint *elt = VB->EltPtr->data;		\
-   const GLfloat lwidth = VB->ctx->Line.Width;		\
-   const GLfloat psize = VB->ctx->Point.Size;		\
-   GLcontext *ctx = VB->ctx; \
-   (void) lwidth; (void)psize; (void)ctx; (void) gWin;
-
-
-#define TAG(x) x##_mga_smooth_indirect
-#include "render_tmp.h"
-
-
-
-
-#define RENDER_POINTS( start, count )		\
-do {						\
-   GLuint e;					\
-   for(e=start;e<=count;e++)			\
-     POINT(e);					\
-} while (0)
-
-#define RENDER_LINE( i1, i )			\
-do {						\
-   LINE( i1, i );				\
-} while (0)
-
-
-#define RENDER_TRI( i2, i1, i, pv, parity)		\
-do {							\
-  GLuint e2 = i2, e1 = i1;				\
-  if (parity) {GLuint tmp = e2; e2 = e1; e1 = tmp;}	\
-  TRI(e2, e1, i);					\
-} while (0)
-
-
-#define RENDER_QUAD( i3, i2, i1, i, pv)		\
-do {						\
-  TRI(i3, i2, i);				\
-  TRI(i2, i1, i);				\
-} while (0)
-
-#define LOCAL_VARS					\
-   mgaVertexPtr gWin = MGA_DRIVER_DATA(VB)->verts;	\
-   const GLfloat lwidth = VB->ctx->Line.Width;		\
-   const GLfloat psize = VB->ctx->Point.Size;		\
-   GLcontext *ctx = VB->ctx; \
-   (void) lwidth; (void)psize; (void)ctx; (void) gWin;
-
-#define TAG(x) x##_mga_smooth_direct
-#include "render_tmp.h"
-
-
-
-
-
-/* Vertex array rendering via. the SetupDma function - no clipping required. 
- */
-#define RENDER_POINTS( start, count )		\
-do {						\
-    FatalError("Dead code in mgarender.c\n");	\
-} while (0)
-
-#define RENDER_LINE( i1, i )			\
-do {						\
-    FatalError("Dead code in mgarender.c\n");	\
-} while (0)
-
-
-#define RENDER_TRI( i2, i1, i, pv, parity)		\
-do {							\
-   GLuint e2 = elt[i2], e1 = elt[i1], e = elt[i];	\
-   if (/*parity*/0) {GLuint tmp = e2; e2 = e1; e1 = tmp;}	\
-   TRI(e2, e1, e);		\
-} while (0)
-
-#define RENDER_QUAD( i3, i2, i1, i, pv)				\
-do {								\
-  GLuint e3 = elt[i3], e2 = elt[i2], e1 = elt[i1], e = elt[i];	\
-  TRI(e3, e2, e);			\
-  TRI(e2, e1, e);			\
-} while (0)
-
-#define LOCAL_VARS					\
-   mgaVertexBufferPtr mgaVB = MGA_DRIVER_DATA(VB);	\
-   mgaUI32 phys = mgaVB->vert_phys_start;		\
-   const GLuint *elt = VB->EltPtr->data;		\
-   (void) phys; (void) elt;
-
-#define PRESERVE_VB_DEFS
-#undef TRI
-#define VERT_ADDR_10( phys, elt ) ( phys + elt * 48 )
-#define TRI( ee0, ee1, ee2 )				\
-{							\
-   mgaVB->elt_buf[0] = VERT_ADDR_10(phys, ee0);		\
-   mgaVB->elt_buf[1] = VERT_ADDR_10(phys, ee1);		\
-   mgaVB->elt_buf[2] = VERT_ADDR_10(phys, ee2);		\
-   mgaVB->elt_buf += 3;					\
-}
-#define TAG(x) x##_mga_elt_10
-#include "render_tmp.h"
-
-
-#define TAG(x) x##_mga_elt_8
-#undef TRI
-#define VERT_ADDR_8( phys, elt ) ( phys + elt * 32 )
-#define TRI( ee0, ee1, ee2 )			\
-{						\
-   mgaVB->elt_buf[0] = VERT_ADDR_8(phys, ee0);	\
-   mgaVB->elt_buf[1] = VERT_ADDR_8(phys, ee1);	\
-   mgaVB->elt_buf[2] = VERT_ADDR_8(phys, ee2);	\
-   mgaVB->elt_buf += 3;				\
-}
-#include "render_tmp.h"
-
-
-
-
-/* Currently only used on the fast path - need a set of render funcs
- * for clipped primitives.
- */
-void mgaDDRenderElementsDirect( struct vertex_buffer *VB )
+static void mgaDmaPrimitive( GLcontext *ctx, GLenum prim )
 {
-   mgaVertexBufferPtr mgaVB = MGA_DRIVER_DATA(VB);
-   GLcontext *ctx = VB->ctx;
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLenum prim = ctx->CVA.elt_mode;
-   GLuint nr = VB->EltPtr->count;
-   render_func func = render_tab_mga_smooth_indirect[prim];
-   GLuint p = 0;
-   mgaUI32 *start = mgaVB->elt_buf;
-   
-   struct vertex_buffer *saved_vb = ctx->VB;
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   GLuint hwprim;
 
-   if (mmesa->new_state)
-      mgaDDUpdateHwState( ctx );
+   switch (prim) {
+   case GL_TRIANGLES:
+      hwprim = MGA_WA_TRIANGLES;
+      break;
+   case GL_TRIANGLE_STRIP:
+      if (mmesa->vertex_size == 8)
+	 hwprim = MGA_WA_TRISTRIP_T0;
+      else
+	 hwprim = MGA_WA_TRISTRIP_T0T1;
+      break;
+   case GL_TRIANGLE_FAN:
+      if (mmesa->vertex_size == 8)
+	 hwprim = MGA_WA_TRIFAN_T0;
+      else
+	 hwprim = MGA_WA_TRIFAN_T0T1;
+      break;
+   default:
+      return;
+   }
 
-   /* Are we using Setup DMA?
+   mgaRasterPrimitive( ctx, GL_TRIANGLES, hwprim );
+}
+
+static void VERT_FALLBACK( GLcontext *ctx, GLuint start, GLuint count, 
+			   GLuint flags )
+{
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   tnl->Driver.Render.PrimitiveNotify( ctx, flags & PRIM_MODE_MASK );
+   tnl->Driver.Render.BuildVertices( ctx, start, count, ~0 );
+   tnl->Driver.Render.PrimTabVerts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
+   MGA_CONTEXT(ctx)->SetupNewInputs |= VERT_CLIP;
+}
+
+#define LOCAL_VARS mgaContextPtr mmesa = MGA_CONTEXT(ctx) 
+#define INIT( prim ) do {			\
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);	\
+   FLUSH_BATCH(mmesa);				\
+   mgaDmaPrimitive( ctx, prim );		\
+} while (0)
+#define NEW_PRIMITIVE()  FLUSH_BATCH( mmesa )
+#define NEW_BUFFER()  FLUSH_BATCH( mmesa )
+#define GET_CURRENT_VB_MAX_VERTS() \
+   0 /* fix me */
+#define GET_SUBSEQUENT_VB_MAX_VERTS() \
+   MGA_BUFFER_SIZE / (mmesa->vertex_size * 4)
+#define EMIT_VERTS( ctx, j, nr ) \
+   mga_emit_contiguous_verts(ctx, j, (j)+(nr))
+
+ 
+#define TAG(x) mga_##x
+#include "tnl_dd/t_dd_dmatmp.h"
+
+
+
+/**********************************************************************/
+/*                          Render pipeline stage                     */
+/**********************************************************************/
+
+
+static GLboolean mga_run_render( GLcontext *ctx,
+				  struct gl_pipeline_stage *stage )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   struct vertex_buffer *VB = &tnl->vb; 
+   GLuint i, length, flags = 0;
+
+   /* Don't handle clipping or indexed vertices or vertex manipulations.
     */
-   if (start) {
-      switch (MGA_CONTEXT(ctx)->vertsize) {
-      case 10:
-	 func = render_tab_mga_elt_10[prim];
-	 break;
-      case 8:
-	 func = render_tab_mga_elt_8[prim];
-	 break;
-      default:
-      }
-   }
-
-   ctx->VB = VB;
-
-   do {
-      func( VB, 0, nr, 0 );
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( VB, ++p ));
-
-   ctx->VB = saved_vb;
-
-
-   if (start && nr) {
-      if (0)
-	 fprintf(stderr, "%d/%d elts\n", nr, mgaVB->elt_buf-start);
-      mgaSetupDma( start, mgaVB->elt_buf - start );
-      mgaVB->elt_buf = mgaVB->vert_buf = 0;
-   }
-}
-
-
-void mgaDDRenderElementsImmediate( struct vertex_buffer *VB )
-{
-   GLcontext *ctx = VB->ctx;
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLuint nr = VB->EltPtr->count;
-   render_func *tab = render_tab_mga_smooth_indirect;
-   GLuint parity = VB->Parity;
-   GLuint p = 0;
-   GLuint i, next;
-
-   if (mmesa->new_state)
-      mgaDDUpdateHwState( ctx );
-
-   do {
-      for ( i= VB->CopyStart ; i < nr ; parity = 0, i = next ) 
-      {
-	 GLenum prim = VB->Primitive[i];
-	 next = VB->NextPrimitive[i];
-	 tab[prim]( VB, i, next, parity );
-      }
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( VB, ++p ));
-}
-
-
-void mgaDDRenderDirect( struct vertex_buffer *VB )
-{
-   GLcontext *ctx = VB->ctx;
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLuint nr = VB->Count;
-   render_func *tab = render_tab_mga_smooth_direct;
-   GLuint parity = VB->Parity;
-   GLuint p = 0;
-   GLuint i, next;
-
-   if (mmesa->new_state)
-      mgaDDUpdateHwState( ctx );
-
-   do {
-      for ( i= VB->CopyStart ; i < nr ; parity = 0, i = next ) 
-      {
-	 GLenum prim = VB->Primitive[i];
-	 next = VB->NextPrimitive[i];
-	 tab[prim]( VB, i, next, parity );
-      }
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( VB, ++p ));
-}
-
-
-static void optimized_render_vb_triangle_mga_smooth_indirect(struct vertex_buffer *VB,
-							    GLuint start,
-							    GLuint count,
-							    GLuint parity)
-{
-   mgaVertexPtr gWin = MGA_DRIVER_DATA(VB)->verts;
-   const GLuint *elt = VB->EltPtr->data;
-   GLcontext *ctx = VB->ctx;
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-
-   mgaUI32 vertsize = mmesa->vertsize;
-
-   /* We know how many dwords we need so we can allocate all of it
-    * in one call */
-   mgaUI32 *wv = mgaAllocSecondaryBuffer( count * vertsize );
-
-   int vertex;
-
-   (void)ctx; (void) gWin; (void) parity;
-
-
-   for(vertex=start+2;vertex<count;vertex+=3){
-      GLuint e2=elt[vertex-2],e1=elt[vertex-1],e=elt[vertex];
-      mgaUI32 *src;
-
-      int j;
-
-      if(parity){
-         GLuint tmp=e2;
-         e2=e1;
-	 e1=tmp;
-      }
-
-      src=&gWin[e2].ui[0];
-      
-      for(j=vertsize;j;j--){
-	 *wv++=*src++;
-      }
-      
-      src=&gWin[e1].ui[0];
-      for(j=vertsize;j;j--){
-	 *wv++=*src++;
-      }
-      
-      src=&gWin[e].ui[0];
-      for(j=vertsize;j;j--){
-	 *wv++=*src++;
-      }
+   if (VB->ClipOrMask || mmesa->RenderIndex != 0 || VB->Elts) {
+      return GL_TRUE;
    }
    
+   tnl->Driver.Render.Start( ctx );
+   mmesa->SetupNewInputs = ~0;      
+
+   for (i = VB->FirstPrimitive ; !(flags & PRIM_LAST) ; i += length)
+   {
+      flags = VB->Primitive[i];
+      length= VB->PrimitiveLength[i];	
+      if (length)
+	 mga_render_tab_verts[flags & PRIM_MODE_MASK]( ctx, i, i + length,
+						       flags );
+   } 
+
+   tnl->Driver.Render.Finish( ctx );
+
+   return GL_FALSE;		/* finished the pipe */
 }
 
 
-void mgaDDRenderInit()
+static void mga_check_render( GLcontext *ctx, struct gl_pipeline_stage *stage )
 {
+   GLuint inputs = VERT_CLIP|VERT_RGBA;
 
-   render_init_mga_smooth_indirect();
-   render_init_mga_smooth_direct();
-   render_init_mga_elt_10();
-   render_init_mga_elt_8();
-   
-   render_tab_mga_smooth_indirect[GL_TRIANGLES] =
-      optimized_render_vb_triangle_mga_smooth_indirect; 
+   if (ctx->RenderMode == GL_RENDER) {
+      if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) 
+	 inputs |= VERT_SPEC_RGB;
+
+      if (ctx->Texture.Unit[0]._ReallyEnabled)
+	 inputs |= VERT_TEX(0);
+
+      if (ctx->Texture.Unit[1]._ReallyEnabled)
+	 inputs |= VERT_TEX(1);
+
+      if (ctx->Fog.Enabled) 
+	 inputs |= VERT_FOG_COORD;
+   }
+
+   stage->inputs = inputs;
 }
 
 
+static void dtr( struct gl_pipeline_stage *stage )
+{
+   (void)stage;
+}
+
+
+const struct gl_pipeline_stage _mga_render_stage = 
+{ 
+   "mga render",
+   (_DD_NEW_SEPARATE_SPECULAR |
+    _NEW_TEXTURE|
+    _NEW_FOG|
+    _NEW_RENDERMODE),		/* re-check (new inputs) */
+   0,				/* re-run (always runs) */
+   GL_TRUE,			/* active */
+   0, 0,			/* inputs (set in check_render), outputs */
+   0, 0,			/* changed_inputs, private */
+   dtr,				/* destructor */
+   mga_check_render,		/* check - initially set to alloc data */
+   mga_run_render		/* run */
+};

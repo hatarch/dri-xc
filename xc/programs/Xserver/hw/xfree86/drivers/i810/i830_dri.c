@@ -80,12 +80,18 @@ static int i830_pitches[] = {
 Bool I830CleanupDma(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810 = I810PTR(pScrn);
-   Bool ret_val;
-   
-   ret_val = drmI830CleanupDma(pI810->drmSubFD);
-   if (ret_val == FALSE)
+   drmI830Init info;
+
+   memset(&info, 0, sizeof(drmI830Init));
+   info.func = I830_CLEANUP_DMA;
+
+   if (drmCommandWrite(pI810->drmSubFD, DRM_I830_INIT, 
+                       &info, sizeof(drmI830Init))) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "I830 Dma Cleanup Failed\n");
-   return ret_val;
+      return FALSE;
+   }
+
+   return TRUE;
 }
 
 Bool I830InitDma(ScrnInfoPtr pScrn)
@@ -94,16 +100,18 @@ Bool I830InitDma(ScrnInfoPtr pScrn)
    I810RingBuffer *ring = &(pI810->LpRing);
    I830DRIPtr pI830DRI=(I830DRIPtr)pI810->pDRIInfo->devPrivate;
    drmI830Init info;
-   Bool ret_val;
 
-   info.start = ring->mem.Start;
-   info.end = ring->mem.End; 
-   info.size = ring->mem.Size;
+   memset(&info, 0, sizeof(drmI830Init));
+   info.func = I830_INIT_DMA;
+
+   info.ring_start = ring->mem.Start;
+   info.ring_end = ring->mem.End; 
+   info.ring_size = ring->mem.Size;
 
    info.mmio_offset = (unsigned int)pI830DRI->regs;
    info.buffers_offset = (unsigned int)pI810->buffer_map;
 
-   info.sarea_off = sizeof(XF86DRISAREARec);
+   info.sarea_priv_offset = sizeof(XF86DRISAREARec);
 
    info.front_offset = 0;
    info.back_offset = pI810->BackBuffer.Start;
@@ -112,11 +120,17 @@ Bool I830InitDma(ScrnInfoPtr pScrn)
    info.h = pScrn->virtualY;
    info.pitch = pI810->auxPitch;
    info.pitch_bits = pI810->auxPitchBits;
+   info.back_pitch = pI810->auxPitch;
+   info.depth_pitch = pI810->auxPitch;
    info.cpp = pI810->cpp;
 
-   ret_val = drmI830InitDma(pI810->drmSubFD, &info);
-   if(ret_val == FALSE) ErrorF("i830 Dma Initialization Failed\n");
-   return ret_val;
+   if (drmCommandWrite(pI810->drmSubFD, DRM_I830_INIT, 
+                       &info, sizeof(drmI830Init))) {
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "I830 Dma Initialization Failed\n");
+      return FALSE;
+   }
+
+   return TRUE;
 }
 
 static Bool
@@ -445,9 +459,48 @@ Bool I830DRIScreenInit(ScreenPtr pScreen)
       return FALSE;
    }
    
-   /* Check the i830 DRM version */
+   /* Check the DRM versioning */
    {
-      drmVersionPtr version = drmGetVersion(pI810->drmSubFD);
+      drmVersionPtr version;
+
+      /* Check the DRM lib version.
+	 drmGetLibVersion was not supported in version 1.0, so check for
+	 symbol first to avoid possible crash or hang.
+       */
+      if (xf86LoaderCheckSymbol("drmGetLibVersion")) {
+         version = drmGetLibVersion(pI810->drmSubFD);
+      }
+      else {
+	 /* drmlib version 1.0.0 didn't have the drmGetLibVersion
+	    entry point.  Fake it by allocating a version record
+	    via drmGetVersion and changing it to version 1.0.0
+	  */
+	 version = drmGetVersion(pI810->drmSubFD);
+	 version->version_major      = 1;
+	 version->version_minor      = 0;
+	 version->version_patchlevel = 0;
+      }
+
+      if (version) {
+	 if (version->version_major != 1 ||
+	     version->version_minor < 1) {
+	    /* incompatible drm library version */
+	    xf86DrvMsg(pScreen->myNum, X_ERROR,
+                       "[dri] I830DRIScreenInit failed because of a version mismatch.\n"
+                       "[dri] libdrm.a module version is %d.%d.%d but version 1.1.x is needed.\n"
+                       "[dri] Disabling DRI.\n",
+                       version->version_major,
+                       version->version_minor,
+                       version->version_patchlevel);
+	    drmFreeVersion(version);
+            I830DRICloseScreen(pScreen);
+	    return FALSE;
+	 }
+	 drmFreeVersion(version);
+      }
+
+      /* Check the i830 DRM version */
+      version = drmGetVersion(pI810->drmSubFD);
       if (version) {
          if (version->version_major != 1 ||
              version->version_minor < 2) {

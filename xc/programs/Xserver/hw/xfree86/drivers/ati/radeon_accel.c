@@ -186,14 +186,16 @@ void RADEONWaitForIdle(ScrnInfoPtr pScrn)
 static void RADEONCPWaitForIdle(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
-    int         ret;
-    int         i    = 0;
+    int ret, i;
 
     FLUSH_RING();
 
     for (;;) {
 	do {
-	    ret = drmRadeonWaitForIdleCP(info->drmFD);
+            i = 0;
+            do {
+                ret = drmCommandNone(info->drmFD, DRM_RADEON_CP_IDLE);
+            } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
 	    if (ret && ret != -EBUSY) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "%s: CP idle %d\n", __FUNCTION__, ret);
@@ -210,6 +212,47 @@ static void RADEONCPWaitForIdle(ScrnInfoPtr pScrn)
 	/* Always restart the engine when doing CP 2D acceleration */
 	RADEONCP_RESET(pScrn, info);
 	RADEONCP_START(pScrn, info);
+    }
+}
+
+int RADEONCPStop(ScrnInfoPtr pScrn,  RADEONInfoPtr info)
+{
+    drmRadeonCPStop stop;
+    int ret, i;
+
+    stop.flush = 1;
+    stop.idle = 1;
+
+    ret = drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP, &stop, 
+                         sizeof(drmRadeonCPStop));
+
+    if ( ret == 0 ) {
+        return 0;
+    } else if ( errno != EBUSY ) {
+        return -errno;
+    }
+
+    stop.flush = 0;
+ 
+    i = 0;
+    do {
+        ret = drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP, &stop, 
+                              sizeof(drmRadeonCPStop));
+    } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
+
+    if ( ret == 0 ) {
+        return 0;
+    } else if ( errno != EBUSY ) {
+        return -errno;
+    }
+
+    stop.idle = 0;
+
+    if (drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP,
+                        &stop, sizeof(drmRadeonCPStop))) {
+        return -errno;
+    } else {
+        return 0;
     }
 }
 #endif
@@ -817,6 +860,7 @@ static void RADEONSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
     RADEONWaitForFifo(pScrn, 4);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				       | RADEON_GMC_DST_CLIPPING
@@ -827,6 +871,18 @@ static void RADEONSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 				       | RADEON_ROP[rop].rop
 				       | RADEON_GMC_BYTE_LSB_TO_MSB
 				       | RADEON_DP_SRC_SOURCE_HOST_DATA));
+#else
+    RADEONWaitForFifo(pScrn, 5);
+    OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
+    OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
+				       | RADEON_GMC_DST_CLIPPING
+				       | RADEON_GMC_BRUSH_NONE
+				       | (bg == -1
+					  ? RADEON_GMC_SRC_DATATYPE_MONO_FG_LA
+					  : RADEON_GMC_SRC_DATATYPE_MONO_FG_BG)
+				       | RADEON_ROP[rop].rop
+				       | RADEON_DP_SRC_SOURCE_HOST_DATA));
+#endif
     OUTREG(RADEON_DP_WRITE_MASK,      planemask);
     OUTREG(RADEON_DP_SRC_FRGD_CLR,    fg);
     OUTREG(RADEON_DP_SRC_BKGD_CLR,    bg);
@@ -926,13 +982,22 @@ static void RADEONSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
 
     info->scanline_bpp = bpp;
 
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    RADEONWaitForFifo(pScrn, 1);
+    if (bpp == 16)
+      OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_16BIT);
+    else if (bpp == 32)
+      OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_32BIT);
+    else	/* 8 bpp */
+      OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
+#endif
+
     RADEONWaitForFifo(pScrn, 2);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				       | RADEON_GMC_DST_CLIPPING
 				       | RADEON_GMC_BRUSH_NONE
 				       | RADEON_GMC_SRC_DATATYPE_COLOR
 				       | RADEON_ROP[rop].rop
-				       | RADEON_GMC_BYTE_LSB_TO_MSB
 				       | RADEON_DP_SRC_SOURCE_HOST_DATA));
     OUTREG(RADEON_DP_WRITE_MASK,      planemask);
 
@@ -1210,6 +1275,222 @@ static void RADEONCPSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
 
     ADVANCE_RING();
 }
+
+
+/*
+ * XAA scanline color expansion and image writes
+ *
+ * We use HOSTDATA_BLT CP packets, dividing the image in chunks that fit into
+ * the indirect buffer if necessary.
+ */
+static void RADEONCPSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+							      int fg, int bg,
+							      int rop,
+							      unsigned int
+							      planemask)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    RING_LOCALS;
+
+    RADEONCP_REFRESH( pScrn, info );
+
+    BEGIN_RING( 2 );
+    OUT_RING_REG(RADEON_DP_WRITE_MASK, planemask);
+    ADVANCE_RING();
+
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    BEGIN_RING( 2 );
+    OUT_RING_REG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_32BIT);
+    ADVANCE_RING();
+#endif
+
+    info->scanline_fg  = fg;
+    info->scanline_bg  = bg;
+
+    info->scanline_dp_gui_master_cntl = info->dp_gui_master_cntl
+				      | RADEON_GMC_DST_CLIPPING
+				      | RADEON_GMC_BRUSH_NONE
+				      | (bg == -1
+					 ? RADEON_GMC_SRC_DATATYPE_MONO_FG_LA
+					 : RADEON_GMC_SRC_DATATYPE_MONO_FG_BG)
+				      | RADEON_ROP[rop].rop
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
+				      | RADEON_GMC_BYTE_LSB_TO_MSB
+#endif
+				      | RADEON_DP_SRC_SOURCE_HOST_DATA;
+}
+
+/* Setup for XAA indirect image write. */
+static void RADEONCPSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
+					     int rop,
+					     unsigned int planemask,
+					     int trans_color,
+					     int bpp,
+					     int depth)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    RING_LOCALS;
+
+    RADEONCP_REFRESH( pScrn, info );
+
+    BEGIN_RING( 2 );
+    OUT_RING_REG(RADEON_DP_WRITE_MASK,      planemask);
+    ADVANCE_RING();
+
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+      BEGIN_RING( 2 );
+      OUT_RING_REG(RADEON_RBBM_GUICNTL, (bpp == 16) ? RADEON_HOST_DATA_SWAP_HDW
+						    : RADEON_HOST_DATA_SWAP_NONE);
+      ADVANCE_RING();
+#endif
+
+    if (trans_color != -1) {
+				/* Set up for transparency */
+	BEGIN_RING( 6 );
+	OUT_RING_REG(RADEON_CLR_CMP_CLR_SRC, trans_color);
+	OUT_RING_REG(RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK);
+	/* Mmmm, Seems as though the transparency compare is opposite to r128
+	 * It should only draw when source != trans_color,
+	 * this is the opposite of that. */
+	OUT_RING_REG(RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR
+					      | RADEON_CLR_CMP_SRC_SOURCE));
+	ADVANCE_RING();
+    }
+
+    info->scanline_bpp = bpp;
+    info->scanline_dp_gui_master_cntl = info->dp_gui_master_cntl
+				      | RADEON_GMC_DST_CLIPPING
+				      | RADEON_GMC_BRUSH_NONE
+				      | RADEON_GMC_SRC_DATATYPE_COLOR
+				      | RADEON_ROP[rop].rop
+				      | RADEON_DP_SRC_SOURCE_HOST_DATA;
+}
+
+/* Helper function to write out a HOSTDATA_BLT packet into the indirect buffer
+   and set the XAA scratch buffer address appropriately */
+static void RADEONCPScanlinePacket(ScrnInfoPtr pScrn, int bufno)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    int chunk_words = info->scanline_hpass * info->scanline_words;
+    RING_LOCALS;
+
+    RADEONCP_REFRESH( pScrn, info );
+
+    BEGIN_RING( chunk_words+9 );
+
+    OUT_RING( CP_PACKET3( RADEON_CP_PACKET3_CNTL_HOSTDATA_BLT, chunk_words+9-2 ) );
+    OUT_RING( info->scanline_dp_gui_master_cntl );
+    OUT_RING( (info->scanline_y << 16) | (info->scanline_x1clip & 0xffff) );
+    OUT_RING( ((info->scanline_y+info->scanline_hpass) << 16) | (info->scanline_x2clip & 0xffff) );
+    OUT_RING( info->scanline_fg );
+    OUT_RING( info->scanline_bg );
+    OUT_RING( (info->scanline_y << 16) | (info->scanline_x & 0xffff));
+    OUT_RING( (info->scanline_hpass << 16) | (info->scanline_w & 0xffff));
+    OUT_RING( chunk_words );
+
+    info->scratch_buffer[bufno] = (unsigned char *) &__head[__count];
+    __count += chunk_words;
+
+    ADVANCE_RING();
+
+    info->scanline_y += info->scanline_hpass;
+    info->scanline_h -= info->scanline_hpass;
+
+    if ( RADEON_VERBOSE )
+          xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+		      "%s: hpass=%d, words=%d => chunk_words=%d, y=%d, h=%d\n",
+		      __FUNCTION__, info->scanline_hpass, info->scanline_words,
+		      chunk_words, info->scanline_y, info->scanline_h );
+}
+
+#define BUFSIZE ( info->indirectBuffer->total/4-9 )
+
+/* These are only called once for each rectangle. */
+static void RADEONCPSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+								int x, int y,
+								int w, int h,
+								int skipleft)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+
+    info->scanline_x      = x;
+    info->scanline_y      = y;
+    /* Have to pad the width here and use clipping engine */
+    info->scanline_w      = (w + 31) & ~31;
+    info->scanline_h      = h;
+
+    info->scanline_x1clip = x+skipleft;
+    info->scanline_x2clip = x+w;
+
+    info->scanline_words  = info->scanline_w / 32;
+    info->scanline_hpass  = min(h,(BUFSIZE/info->scanline_words));
+
+    if ( RADEON_VERBOSE )
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+		    "%s: x=%d, y=%d, w=%d, h=%d, skipleft=%d => x1clip=%d, x2clip=%d, hpass=%d, words=%d\n",
+		    __FUNCTION__, x, y, w, h, skipleft, info->scanline_x1clip, info->scanline_x2clip,
+		    info->scanline_hpass, info->scanline_words );
+
+    RADEONCPScanlinePacket(pScrn, 0);
+}
+
+static void RADEONCPSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
+						   int x, int y,
+						   int w, int h,
+						   int skipleft)
+{
+    RADEONInfoPtr info        = RADEONPTR(pScrn);
+    int           pad         = 0; /* 32bpp */
+
+    if (pScrn->bitsPerPixel == 8) pad = 3;
+    else if (pScrn->bitsPerPixel == 16) pad = 1;
+
+    info->scanline_x      = x;
+    info->scanline_y      = y;
+    /* Have to pad the width here and use clipping engine */
+    info->scanline_w      = (w + pad) & ~pad;
+    info->scanline_h      = h;
+
+    info->scanline_x1clip = x+skipleft;
+    info->scanline_x2clip = x+w;
+
+    info->scanline_words  = (w * info->scanline_bpp + 31) / 32;
+    info->scanline_hpass  = min(h,(BUFSIZE/info->scanline_words));
+
+    if ( RADEON_VERBOSE )
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+		    "%s: x=%d, y=%d, w=%d, h=%d, skipleft=%d => x1clip=%d, x2clip=%d, hpass=%d, words=%d\n",
+		    __FUNCTION__, x, y, w, h, skipleft, info->scanline_x1clip, info->scanline_x2clip,
+		    info->scanline_hpass, info->scanline_words );
+
+    RADEONCPScanlinePacket(pScrn, 0);
+}
+
+/* This is called once for each scanline. */
+static void RADEONCPSubsequentScanline(ScrnInfoPtr pScrn,
+				       int bufno)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+
+    if ( RADEON_VERBOSE )
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+		    "%s enter: scanline_hpass=%d, scanline_h=%d\n",
+		    __FUNCTION__, info->scanline_hpass, info->scanline_h );
+
+    if (--info->scanline_hpass) {
+        info->scratch_buffer[bufno] += 4 * info->scanline_words;
+    }
+    else if (info->scanline_h) {
+        info->scanline_hpass = min(info->scanline_h,(BUFSIZE/info->scanline_words));
+        RADEONCPScanlinePacket(pScrn, bufno);
+    }
+
+    if ( RADEON_VERBOSE )
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+		    "%s exit: scanline_hpass=%d, scanline_h=%d\n",
+		    __FUNCTION__, info->scanline_hpass, info->scanline_h );
+}
+
 
 /* Setup for XAA solid lines. */
 static void RADEONCPSetupForSolidLine(ScrnInfoPtr pScrn,
@@ -1504,30 +1785,35 @@ drmBufPtr RADEONCPGetBuffer( ScrnInfoPtr pScrn )
 
 /* Flush the indirect buffer to the kernel for submission to the card.
  */
-void RADEONCPFlushIndirect( ScrnInfoPtr pScrn )
+void RADEONCPFlushIndirect( ScrnInfoPtr pScrn, int discard )
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
     drmBufPtr buffer = info->indirectBuffer;
     int start = info->indirectStart;
-    int discard;
+    drmRadeonIndirect indirect;
 
     if ( !buffer )
 	return;
 
-    if ( start == buffer->used )
+    if ( start == buffer->used && !discard )
 	return;
 
-    discard = ( buffer->used + RING_THRESHOLD > buffer->total );
+    indirect.idx = buffer->idx;
+    indirect.start = start;
+    indirect.end = buffer->used;
+    indirect.discard = discard;
 
-    drmRadeonFlushIndirectBuffer( info->drmFD, buffer->idx,
-				  start, buffer->used, discard );
+    drmCommandWriteRead( info->drmFD, DRM_RADEON_INDIRECT,
+	&indirect, sizeof(drmRadeonIndirect) );
 
-    if ( discard ) {
-	info->indirectBuffer = RADEONCPGetBuffer( pScrn );
-	info->indirectStart = 0;
-    } else {
-	info->indirectStart = buffer->used;
-    }
+    if ( discard )
+        buffer = info->indirectBuffer = RADEONCPGetBuffer( pScrn );
+
+    /* pad to an even number of dwords */
+    if (buffer->used & 7)
+        buffer->used = ( buffer->used+7 ) & ~7;
+
+    info->indirectStart = buffer->used;
 }
 
 /* Flush and release the indirect buffer.
@@ -1537,6 +1823,7 @@ void RADEONCPReleaseIndirect( ScrnInfoPtr pScrn )
     RADEONInfoPtr info = RADEONPTR(pScrn);
     drmBufPtr buffer = info->indirectBuffer;
     int start = info->indirectStart;
+    drmRadeonIndirect indirect;
 
     info->indirectBuffer = NULL;
     info->indirectStart = 0;
@@ -1544,8 +1831,13 @@ void RADEONCPReleaseIndirect( ScrnInfoPtr pScrn )
     if ( !buffer )
 	return;
 
-    drmRadeonFlushIndirectBuffer( info->drmFD, buffer->idx,
-				  start, buffer->used, 1 );
+    indirect.idx = buffer->idx;
+    indirect.start = start;
+    indirect.end = buffer->used;
+    indirect.discard = 1;
+
+    drmCommandWriteRead( info->drmFD, DRM_RADEON_INDIRECT,
+	&indirect, sizeof(drmRadeonIndirect) );
 }
 
 static void RADEONCPAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
@@ -1577,7 +1869,43 @@ static void RADEONCPAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     a->SetupForScreenToScreenCopy       = RADEONCPSetupForScreenToScreenCopy;
     a->SubsequentScreenToScreenCopy     = RADEONCPSubsequentScreenToScreenCopy;
 
+				/* Indirect CPU-To-Screen Color Expand */
+    a->ScanlineCPUToScreenColorExpandFillFlags = LEFT_EDGE_CLIPPING
+		/* RADEON gets upset, when using HOST provided data
+		 * without a source rop. To show run 'xtest's drwarc */
+					       | ROP_NEEDS_SOURCE
+					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
+    a->NumScanlineColorExpandBuffers   = 1;
+    a->ScanlineColorExpandBuffers      = info->scratch_buffer;
+    info->scratch_buffer[0]            = NULL;
+    a->SetupForScanlineCPUToScreenColorExpandFill
+	= RADEONCPSetupForScanlineCPUToScreenColorExpandFill;
+    a->SubsequentScanlineCPUToScreenColorExpandFill
+	= RADEONCPSubsequentScanlineCPUToScreenColorExpandFill;
+    a->SubsequentColorExpandScanline   = RADEONCPSubsequentScanline;
 
+				/* ImageWrite */
+    a->NumScanlineImageWriteBuffers    = 1;
+    a->ScanlineImageWriteBuffers       = info->scratch_buffer;
+    info->scratch_buffer[0]            = NULL;
+    a->SetupForScanlineImageWrite      = RADEONCPSetupForScanlineImageWrite;
+    a->SubsequentScanlineImageWriteRect
+	= RADEONCPSubsequentScanlineImageWriteRect;
+    a->SubsequentImageWriteScanline    = RADEONCPSubsequentScanline;
+    a->ScanlineImageWriteFlags           = CPU_TRANSFER_PAD_DWORD
+#if 0 /* DMA should be faster anyway? */
+		/* Performance tests show that we shouldn't use GXcopy for
+		 * uploads as a memcpy is faster */
+					 | NO_GXCOPY
+#endif
+		/* RADEON gets upset, when using HOST provided data
+		 * without a source rop. To show run 'xtest's ptimg */
+					 | ROP_NEEDS_SOURCE
+					 | SCANLINE_PAD_DWORD
+					 | LEFT_EDGE_CLIPPING
+					 | LEFT_EDGE_CLIPPING_NEGATIVE_X;
+
+				/* Lines */
     a->SetupForDashedLine              = RADEONCPSetupForDashedLine;
     a->SubsequentDashedTwoPointLine    = RADEONCPSubsequentDashedTwoPointLine;
     a->DashPatternMaxLength            = 32;
@@ -1640,20 +1968,11 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 					   | BIT_ORDER_IN_BYTE_LSBFIRST);
 
 				/* Indirect CPU-To-Screen Color Expand */
-#if X_BYTE_ORDER == X_LITTLE_ENDIAN
     a->ScanlineCPUToScreenColorExpandFillFlags = LEFT_EDGE_CLIPPING
 		/* RADEON gets upset, when using HOST provided data
 		 * without a source rop. To show run 'xtest's drwarc */
 					       | ROP_NEEDS_SOURCE
 					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
-#else
-    a->ScanlineCPUToScreenColorExpandFillFlags = BIT_ORDER_IN_BYTE_MSBFIRST
-		/* RADEON gets upset, when using HOST provided data
-		 * without a source rop. To show run 'xtest's drwarc */
-					       | ROP_NEEDS_SOURCE
-					       | LEFT_EDGE_CLIPPING
-					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
-#endif
     a->NumScanlineColorExpandBuffers   = 1;
     a->ScanlineColorExpandBuffers      = info->scratch_buffer;
     info->scratch_save                 = xalloc(((pScrn->virtualX+31)/32*4)
