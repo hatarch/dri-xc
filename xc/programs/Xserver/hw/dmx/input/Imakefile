@@ -27,7 +27,7 @@ INCLUDES = -I. -I.. -I$(XBUILDINCDIR) -I$(FONTINCSRC) -I../../../mi \
 	-I../../../include -I../../../render -I$(EXTINCSRC) \
 	-I$(SERVERSRC)/Xext -I$(SERVERSRC)/Xi
 
-DEFINES = $(OS_DEFINES) $(EXT_DEFINES)
+DEFINES = $(OS_DEFINES) $(EXT_DEFINES) -DXTESTEXT1
 
 all:: $(OBJS)
 

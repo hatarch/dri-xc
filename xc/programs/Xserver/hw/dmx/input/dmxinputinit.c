@@ -569,6 +569,11 @@ static DeviceIntPtr dmxAddDevice(DMXLocalInputInfoPtr dmxLocal)
         name            = "extension";
         registerProcPtr = RegisterOtherDevice;
     }
+#else
+    if (!name)
+        dmxLog(dmxFatal,
+               "Server not build with XINPUT support (cannot add %s)\n",
+               dmxLocal->name);
 #endif
 
     if (!name || !registerProcPtr)

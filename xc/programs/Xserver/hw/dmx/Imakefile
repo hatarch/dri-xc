@@ -58,7 +58,7 @@ INCLUDES = -I. -I$(XBUILDINCDIR) -I$(FONTINCSRC) \
 	   -I../../fb -I../../miext/shadow -I../../render \
            -I$(EXTINCSRC) -I$(XINCLUDESRC) -I$(SERVERSRC)/Xext
 
-DEFINES = $(OS_DEFINES) $(EXT_DEFINES) -DDMXEXT
+DEFINES = $(OS_DEFINES) $(EXT_DEFINES) -DDMXEXT -DXTEST -DXTESTEXT1
 
 all:: $(OBJS)
 

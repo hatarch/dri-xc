@@ -51,6 +51,10 @@
 #include "exglobals.h"
 #endif
 
+#ifdef XTESTEXT1
+extern int dmxXTestEvent(xEvent *xE);
+#endif
+
 extern char dispatchException;
 static int  dmxGlobalX, dmxGlobalY; /* Global cursor position */
 

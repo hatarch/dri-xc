@@ -48,9 +48,11 @@ int _dmx_xtest_c_placeholder;   /* So compiler doesn't complain about an
 #ifdef XTESTEXT1
 #include "dmxinputinit.h"
 #include "mipointer.h"
+#define XTestSERVER_SIDE
 #include "xtestext1.h"
 #include "xtest1dd.h"
 #include "dmxxtest.h"
+#include "dmxeq.h"
 
 extern int     on_steal_input;
 extern KeyCode xtest_command_key;
