@@ -235,6 +235,11 @@ void tdfxDDInitExtensions( GLcontext *ctx )
 #endif
 }
 
+#define VISUAL_EQUALS_RGBA(vis, r, g, b, a)        \
+   ((vis->RedBits == r) &&                         \
+    (vis->GreenBits == g) &&                       \
+    (vis->BlueBits == b) &&                        \
+    (vis->AlphaBits == a))
 
 void tdfxDDInitDriverFuncs( GLcontext *ctx )
 {
@@ -247,29 +252,20 @@ void tdfxDDInitDriverFuncs( GLcontext *ctx )
    ctx->Driver.Error			= NULL;
    ctx->Driver.GetParameteri		= tdfxDDGetParameteri;
 
-#if 0
-   if ( ctx->Visual->RedBits == 8 &&
-	ctx->Visual->GreenBits == 8 &&
-	ctx->Visual->BlueBits == 8 &&
-	ctx->Visual->AlphaBits == 8 )
-   {
-      ctx->Driver.DrawPixels		= tdfx_drawpixels_R8G8B8A8;
-      ctx->Driver.ReadPixels		= tdfx_readpixels_R8G8B8A8;
-      ctx->Driver.CopyPixels		= NULL;
-      ctx->Driver.Bitmap		= tdfx_bitmap_R8G8B8A8;
-   }
-   else if ( ctx->Visual->RedBits == 5 &&
-	     ctx->Visual->GreenBits == 6 &&
-	     ctx->Visual->BlueBits == 5 &&
-	     ctx->Visual->AlphaBits == 0 )
+   if ( VISUAL_EQUALS_RGBA(ctx->Visual, 8, 8, 8, 8) )
    {
       ctx->Driver.DrawPixels		= NULL;
-      ctx->Driver.ReadPixels		= tdfx_readpixels_R5G6B5;
+      ctx->Driver.ReadPixels		= NULL;
       ctx->Driver.CopyPixels		= NULL;
-      ctx->Driver.Bitmap		= tdfx_bitmap_R5G6B5;
-   }
-   else
-#endif
+      ctx->Driver.Bitmap		= NULL;
+   } else
+   if ( VISUAL_EQUALS_RGBA(ctx->Visual, 5, 6, 5, 0) )
+   {
+      ctx->Driver.DrawPixels		= NULL;
+      ctx->Driver.ReadPixels		= NULL;
+      ctx->Driver.CopyPixels		= NULL;
+      ctx->Driver.Bitmap		= NULL;
+   } else
    {
       ctx->Driver.DrawPixels		= NULL;
       ctx->Driver.ReadPixels		= NULL;
