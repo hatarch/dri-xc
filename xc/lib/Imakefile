@@ -20,7 +20,7 @@ XAW6LIBDIR = Xaw6
 BERKDIR = Xbsd
 #endif
 
-#if BuildXKBlib
+#if BuildXKBfilelib || BuildXKB
 XKBLIBDIR = xkbfile
 #endif
 

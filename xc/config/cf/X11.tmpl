@@ -331,6 +331,9 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildXKBuilib
 #define BuildXKBuilib		(BuildXKB && !BuildServersOnly)
 #endif
+#ifndef BuildXKBfilelib
+#define BuildXKBfilelib		(BuildXKB && !BuildServersOnly)
+#endif
 	/*
 	 * WARNING: Setting UseXKBInClients to YES cause incompatibilities
 	 *          between many clients (such as xterm) and pre-XKB shared
