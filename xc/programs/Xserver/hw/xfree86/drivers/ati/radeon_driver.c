@@ -130,7 +130,7 @@ typedef enum {
     OPTION_RING_SIZE,
     OPTION_BUFFER_SIZE,
     OPTION_DEPTH_MOVE,
-    OPTION_NO_PAGE_FLIP,
+    OPTION_PAGE_FLIP,
 #endif
     OPTION_CRT_SCREEN,
     OPTION_PANEL_SIZE,
@@ -151,7 +151,7 @@ const OptionInfoRec RADEONOptions[] = {
     { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
     { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
     { OPTION_DEPTH_MOVE,   "EnableDepthMoves", OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_NO_PAGE_FLIP, "DisablePageFlip",  OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_PAGE_FLIP, "EnablePageFlip",  OPTV_BOOLEAN, {0}, FALSE },
 #endif
     { OPTION_CRT_SCREEN,   "CrtScreen",        OPTV_BOOLEAN, {0}, FALSE},
     { OPTION_PANEL_SIZE,   "PanelSize",        OPTV_ANYSTR,  {0}, FALSE },
@@ -1987,19 +1987,21 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 		   "Depth moves disabled by default\n");
     }
 
-    if ((info->allowPageFlip = !xf86ReturnOptValBool(info->Options,
-						     OPTION_NO_PAGE_FLIP, 
-						     FALSE))) {
-       if (!xf86LoadSubModule(pScrn, "shadow")) {
-	  info->allowPageFlip = 0;
-	  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Disabling page flipping\n");
-       }
-       else {
-	  xf86LoaderReqSymLists(driShadowSymbols, NULL);
+
+    if (!xf86LoadSubModule(pScrn, "shadow")) {
+       info->allowPageFlip = 0;
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Disabling page flipping\n");
+    }
+    else {
+       xf86LoaderReqSymLists(driShadowSymbols, NULL);
+
+       if ((info->allowPageFlip = xf86ReturnOptValBool(info->Options,
+						       OPTION_PAGE_FLIP, 
+						       FALSE))) {
 	  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Page flipping enabled\n");
+       } else {
+	  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Disabling page flipping\n");
        }
-    } else {
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Disabling page flipping\n");
     }
 
 
