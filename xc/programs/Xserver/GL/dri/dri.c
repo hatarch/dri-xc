@@ -115,7 +115,7 @@ DRIScreenInit(
     fd = drmOpen(pDRIInfo->drmDriverName, NULL);
     if (fd < 0) {
         /* failed to open DRM */
-        pScreen->devPrivates[DRIScreenPrivIndex].ptr = 0;
+        pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
         return FALSE;
     }
 
@@ -128,7 +128,7 @@ DRIScreenInit(
 
     pDRIPriv = (DRIScreenPrivPtr) xalloc(sizeof(DRIScreenPrivRec));
     if (!pDRIPriv) {
-        pScreen->devPrivates[DRIScreenPrivIndex].ptr = 0;
+        pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
         return FALSE;
     }
 
@@ -140,6 +140,7 @@ DRIScreenInit(
 
     if (drmSetBusid(pDRIPriv->drmFD, pDRIPriv->pDriverInfo->busIdString) < 0) {
 	pDRIPriv->directRenderingSupport = FALSE;
+	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
 	drmClose(pDRIPriv->drmFD);
 	return FALSE;
     }
@@ -158,6 +159,7 @@ DRIScreenInit(
 		   &pDRIPriv->hSAREA) < 0)
     {
 	pDRIPriv->directRenderingSupport = FALSE;
+	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
 	drmClose(pDRIPriv->drmFD);
 	return FALSE;
     }
@@ -171,6 +173,7 @@ DRIScreenInit(
 		(drmAddressPtr)(&pDRIPriv->pSAREA)) < 0)
     {
 	pDRIPriv->directRenderingSupport = FALSE;
+	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
 	drmClose(pDRIPriv->drmFD);
 	return FALSE;
     }
@@ -185,6 +188,7 @@ DRIScreenInit(
 		   &pDRIPriv->hFrameBuffer) < 0)
     {
 	pDRIPriv->directRenderingSupport = FALSE;
+	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
 	drmUnmap(pDRIPriv->pSAREA, pDRIPriv->pDriverInfo->SAREASize);
 	drmClose(pDRIPriv->drmFD);
 	return FALSE;

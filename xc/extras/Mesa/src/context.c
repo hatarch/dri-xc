@@ -338,8 +338,16 @@ _mesa_create_visual( GLboolean rgbFlag,
       vis->DepthMax = 1;
       vis->DepthMaxF = 1.0F;
    }
-   else {
+   else if (depthBits < 32) {
       vis->DepthMax = (1 << depthBits) - 1;
+      vis->DepthMaxF = (GLfloat) vis->DepthMax;
+   }
+   else {
+       /* Special case since shift values greater than or equal to the
+        * number of bits in the left hand expression's type are
+        * undefined.
+	*/
+      vis->DepthMax = 0xffffffff;
       vis->DepthMaxF = (GLfloat) vis->DepthMax;
    }
 

@@ -1,7 +1,6 @@
 <!doctype linuxdoc system>
 <!-- Created: Sun Mar 12 13:00:00 2000 by brian@precisioninsight.com -->
-<!-- Revised: Thu Mar 23 10:00:00 2000 by brian@precisioninsight.com -->
-<!-- $Id$ -->
+<!-- Revised: Wed May 17 22:42:18 2000 by martin@valinux.com -->
 
   <article>
 
@@ -9,7 +8,7 @@
       <author>
           <htmlurl url="http://www.precisioninsight.com/"
             name="Precision Insight, Inc.">
-      <date>$Date$
+      <date>Last modified on: 17 May 2000
         
     <toc>
 
@@ -485,5 +484,3 @@
   <!-- Local Variables: -->
   <!-- fill-column: 72  -->
   <!-- End:             -->
-
-
