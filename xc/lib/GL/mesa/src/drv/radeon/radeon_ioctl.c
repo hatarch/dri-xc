@@ -61,7 +61,42 @@ static void print_state_atom( struct radeon_state_atom *state )
    if (RADEON_DEBUG & DEBUG_VERBOSE) 
       for (i = 0 ; i < state->cmd_size ; i++) 
 	 fprintf(stderr, "\t%s[%d]: %x\n", state->name, i, state->cmd[i]);
+
 }
+
+static void radeon_emit_state_list( radeonContextPtr rmesa, 
+				    struct radeon_state_atom *list )
+{
+   struct radeon_state_atom *state, *tmp;
+   GLuint sz = 0;
+   char *dest;
+
+   if (rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE) 
+      foreach_s( state, tmp, list ) 
+	 if (state->is_tcl) {
+	    remove_from_list( state );
+	    make_empty_list( state );
+	 }
+
+   foreach( state, list ) 
+      if (state->check( rmesa->glCtx ))
+	  sz += state->cmd_size;
+
+   dest = radeonAllocCmdBuf( rmesa, sz * 4, __FUNCTION__);
+
+   foreach_s( state, tmp, list ) {
+      if (state->check( rmesa->glCtx )) {
+	 memcpy( dest, state->cmd, state->cmd_size * 4);
+	 dest += state->cmd_size * 4;
+	 move_to_head( &(rmesa->hw.clean), state );
+	 if (RADEON_DEBUG & DEBUG_STATE) 
+	    print_state_atom( state );
+      }
+      else if (RADEON_DEBUG & DEBUG_STATE)
+	 fprintf(stderr, "skip state %s\n", state->name);
+   }
+}
+
 
 void radeonEmitState( radeonContextPtr rmesa )
 {
@@ -88,34 +123,7 @@ void radeonEmitState( radeonContextPtr rmesa )
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.zbs) );
    }
 
-   /* Todo: don't maintain this state when tcl is disabled:
-    */
-   if (rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE) {
-      foreach_s( state, tmp, &(rmesa->hw.dirty) ) 
-	 if (state->is_tcl) {
-	    remove_from_list( state );
-	    make_empty_list( state );
-	 }
-   }
-
-
-   {    
-      GLuint sz = 0;
-      char *dest;
-
-      foreach( state, &(rmesa->hw.dirty) ) 
-	 sz += state->cmd_size;
-
-      dest = radeonAllocCmdBuf( rmesa, sz * 4, __FUNCTION__);
-
-      foreach_s( state, tmp, &(rmesa->hw.dirty) ) {
-	 memcpy( dest, state->cmd, state->cmd_size * 4);
-	 dest += state->cmd_size * 4;
-	 move_to_head( &(rmesa->hw.clean), state );
-	 if (RADEON_DEBUG & DEBUG_STATE) 
-	    print_state_atom( state );
-      }
-   }
+   radeon_emit_state_list( rmesa, &rmesa->hw.dirty );
 }
 
 
