@@ -8,7 +8,7 @@
 <date>25 May 2001
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Darwin.sgml,v 1.4.4.2 2001/06/02 04:44:37 torrey Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Darwin.sgml,v 1.6 2001/06/07 05:11:41 torrey Exp $
 </ident>
 
 <toc>
@@ -75,7 +75,7 @@ Mac OS&nbsp;X, you will need to install the Developers' Tools.
 If you don't feel the need to live on the cutting edge, you can save
 some time and effort by using the precompiled binaries available on
 the XFree86 FTP server at <url
-url="ftp://ftp.xfree86.org/pub/XFree86/&relvers;/binaries/Darwin/">.
+url="ftp://ftp.xfree86.org/pub/XFree86/&relvers;/binaries/">.
 Follow the instructions in the <htmlurl
 url="http://www.xfree86.org/&relvers;/Install.html" name="Install">
 document to install it. This will create two new directory trees,

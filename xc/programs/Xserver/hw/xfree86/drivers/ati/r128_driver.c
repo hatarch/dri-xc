@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_driver.c,v 1.29.2.1 2001/05/24 19:43:39 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_driver.c,v 1.38 2001/08/18 17:25:51 alanh Exp $ */
 /*
  * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
@@ -53,7 +53,6 @@
  *   DDC1 & DDC2
  *   shadowfb
  *   overlay planes
- *   DGA
  *
  * Modified by Marc Aurele La France <tsi@xfree86.org> for ATI driver merge.
  */
@@ -186,12 +185,13 @@ R128RAMRec R128RAM[] = {        /* Memory Specifications
 };
 
 static const char *vgahwSymbols[] = {
-    "vgaHWGetHWRec",
     "vgaHWFreeHWRec",
+    "vgaHWGetHWRec",
+    "vgaHWGetIndex",
     "vgaHWLock",
-    "vgaHWUnlock",
-    "vgaHWSave",
     "vgaHWRestore",
+    "vgaHWSave",
+    "vgaHWUnlock",
     NULL
 };
 
@@ -199,40 +199,38 @@ static const char *fbdevHWSymbols[] = {
     "fbdevHWInit",
     "fbdevHWUseBuildinMode",
 
-    "fbdevHWGetDepth",
     "fbdevHWGetVidmem",
 
     /* colormap */
     "fbdevHWLoadPalette",
 
     /* ScrnInfo hooks */
-    "fbdevHWSwitchMode",
     "fbdevHWAdjustFrame",
     "fbdevHWEnterVT",
     "fbdevHWLeaveVT",
-    "fbdevHWValidMode",
-    "fbdevHWRestore",
     "fbdevHWModeInit",
+    "fbdevHWRestore",
     "fbdevHWSave",
+    "fbdevHWSwitchMode",
+    "fbdevHWValidMode",
 
-    "fbdevHWUnmapMMIO",
-    "fbdevHWUnmapVidmem",
     "fbdevHWMapMMIO",
     "fbdevHWMapVidmem",
+    "fbdevHWUnmapMMIO",
+    "fbdevHWUnmapVidmem",
 
     NULL
 };
 
 static const char *ddcSymbols[] = {
     "xf86PrintEDID",
-    "xf86DoEDID_DDC1",
-    "xf86DoEDID_DDC2",
+    "xf86SetDDCproperties",
     NULL
 };
 
-#ifdef XFree86LOADER
 #ifdef USE_FB
 static const char *fbSymbols[] = {
+    "fbPictureInit",
     "fbScreenInit",
     NULL
 };
@@ -248,25 +246,16 @@ static const char *cfbSymbols[] = {
 #endif
 
 static const char *xaaSymbols[] = {
-    "XAADestroyInfoRec",
     "XAACreateInfoRec",
+    "XAADestroyInfoRec",
     "XAAInit",
-    "XAAStippleScanlineFuncLSBFirst",
-    "XAAOverlayFBfuncs",
-    "XAACachePlanarMonoStipple",
-    "XAAScreenIndex",
-    NULL
-};
-
-static const char *xf8_32bppSymbols[] = {
-    "xf86Overlay8Plus32Init",
     NULL
 };
 
 static const char *ramdacSymbols[] = {
-    "xf86InitCursor",
     "xf86CreateCursorInfoRec",
     "xf86DestroyCursorInfoRec",
+    "xf86InitCursor",
     NULL
 };
 
@@ -285,39 +274,33 @@ static const char *drmSymbols[] = {
     "drmAgpUnbind",
     "drmAgpVendorId",
     "drmAvailable",
-    "drmCtlAddCommand",
-    "drmCtlInstHandler",
     "drmFreeVersion",
-    "drmGetInterruptFromBusID",
     "drmGetVersion",
     "drmMap",
     "drmMapBufs",
-    "drmMarkBufs",
     "drmR128CleanupCCE",
     "drmR128InitCCE",
     "drmR128ResetCCE",
     "drmR128StartCCE",
     "drmR128StopCCE",
     "drmR128WaitForIdleCCE",
+    "drmScatterGatherAlloc",
+    "drmScatterGatherFree",
     "drmUnmap",
     "drmUnmapBufs",
     NULL
 };
 
 static const char *driSymbols[] = {
-    "DRIGetDrawableIndex",
-    "DRIFinishScreenInit",
-    "DRIDestroyInfoRec",
     "DRICloseScreen",
-    "DRIDestroyInfoRec",
-    "DRIScreenInit",
-    "DRIDestroyInfoRec",
     "DRICreateInfoRec",
-    "DRILock",
-    "DRIUnlock",
+    "DRIDestroyInfoRec",
+    "DRIFinishScreenInit",
     "DRIGetSAREAPrivate",
-    "DRIGetContext",
+    "DRILock",
     "DRIQueryVersion",
+    "DRIScreenInit",
+    "DRIUnlock",
     "GlxSetVisualConfigs",
     NULL
 };
@@ -329,7 +312,14 @@ static const char *vbeSymbols[] = {
     "vbeFree",
     NULL
 };
-#endif
+
+static const char *int10Symbols[] = {
+    "xf86InitInt10",
+    "xf86FreeInt10",
+    "xf86int10Addr",
+    NULL
+};
+
 
 /* Allocate our private R128InfoRec. */
 static Bool R128GetRec(ScrnInfoPtr pScrn)
@@ -894,8 +884,14 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 	case PCI_CHIP_RAGE128RG:
 	case PCI_CHIP_RAGE128RK:
 	case PCI_CHIP_RAGE128RL:
+	case PCI_CHIP_RAGE128SM:
 	case PCI_CHIP_RAGE128PD:
 	case PCI_CHIP_RAGE128PF:
+	case PCI_CHIP_RAGE128PR:
+	/* R128 ULTRA can have dual-head and DFP, not support yet */
+	case PCI_CHIP_RAGE128TF: 
+	case PCI_CHIP_RAGE128TL:
+	case PCI_CHIP_RAGE128TR:
 	default:                 info->HasPanelRegs = FALSE; break;
 	}
     }
@@ -919,25 +915,25 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
        config file setting.  BIOS_5_SCRATCH holds the display device on flat
        panel systems only. */
     if (info->HasPanelRegs) {
-        char *display = xf86GetOptValString(info->Options, OPTION_DISPLAY);
+        char *Display = xf86GetOptValString(info->Options, OPTION_DISPLAY);
 
 	if (info->FBDev)
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		     "Option \"Display\" ignored "
 		     "(framebuffer device determines display type)\n");
-	else if (!display || !xf86NameCmp(display, "FP"))
+	else if (!Display || !xf86NameCmp(Display, "FP"))
 	    info->BIOSDisplay = R128_BIOS_DISPLAY_FP;
-	else if (!xf86NameCmp(display, "BIOS"))
+	else if (!xf86NameCmp(Display, "BIOS"))
 	    info->BIOSDisplay = INREG8(R128_BIOS_5_SCRATCH);
-	else if (!xf86NameCmp(display, "Mirror"))
+	else if (!xf86NameCmp(Display, "Mirror"))
 	    info->BIOSDisplay = R128_BIOS_DISPLAY_FP_CRT;
-	else if (!xf86NameCmp(display, "CRT"))
+	else if (!xf86NameCmp(Display, "CRT"))
 	    info->BIOSDisplay = R128_BIOS_DISPLAY_CRT;
 	else {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		"Unsupported type \"%s\" specified for Option \"Display\".\n"
 		"\tSupported types are: "
-		"\"BIOS\", \"Mirror\", \"CRT\" and \"FP\"\n", display);
+		"\"BIOS\", \"Mirror\", \"CRT\" and \"FP\"\n", Display);
 	    return FALSE;
 	}
     } else {
@@ -951,6 +947,9 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
     switch (info->MemCntl & 0x3) {
     case 0:                     /* SDR SGRAM 1:1 */
 	switch (info->Chipset) {
+	case PCI_CHIP_RAGE128TF:
+	case PCI_CHIP_RAGE128TL:
+	case PCI_CHIP_RAGE128TR:
 	case PCI_CHIP_RAGE128LE:
 	case PCI_CHIP_RAGE128LF:
 	case PCI_CHIP_RAGE128MF:
@@ -960,6 +959,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 	case PCI_CHIP_RAGE128RG: offset = 0; break; /* 128-bit SDR SGRAM 1:1 */
 	case PCI_CHIP_RAGE128RK:
 	case PCI_CHIP_RAGE128RL:
+	case PCI_CHIP_RAGE128SM:
 	default:                 offset = 1; break; /*  64-bit SDR SGRAM 1:1 */
 	}
 	break;
@@ -1025,6 +1025,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 	case PCI_CHIP_RAGE128LE:
 	case PCI_CHIP_RAGE128RE:
 	case PCI_CHIP_RAGE128RK:
+	case PCI_CHIP_RAGE128PR:
 	case PCI_CHIP_RAGE128PD: info->IsPCI = TRUE;  break;
 	case PCI_CHIP_RAGE128LF:
 	case PCI_CHIP_RAGE128MF:
@@ -1032,7 +1033,11 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 	case PCI_CHIP_RAGE128RF:
 	case PCI_CHIP_RAGE128RG:
 	case PCI_CHIP_RAGE128RL:
+	case PCI_CHIP_RAGE128SM:
 	case PCI_CHIP_RAGE128PF:
+	case PCI_CHIP_RAGE128TF:
+	case PCI_CHIP_RAGE128TL:
+	case PCI_CHIP_RAGE128TR:
 	default:                 info->IsPCI = FALSE; break;
 	}
     }
@@ -1054,9 +1059,7 @@ static Bool R128PreInitDDC(ScrnInfoPtr pScrn, xf86Int10InfoPtr pInt10)
     return TRUE;
 #else
     if (xf86LoadSubModule(pScrn, "vbe")) {
-#ifdef XFree86LOADER
 	xf86LoaderReqSymLists(vbeSymbols,NULL);
-#endif
 	pVbe = VBEInit(pInt10,info->pEnt->index);
 	if (!pVbe) return FALSE;
 
@@ -1085,7 +1088,9 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
     ClockRangePtr clockRanges;
     int           modesFound;
     char          *mod = NULL;
+#ifndef USE_FB
     const char    *Sym = NULL;
+#endif
 
 				/* Get mode information */
     pScrn->progClock                   = TRUE;
@@ -1139,7 +1144,6 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
 				/* Get ScreenInit function */
 #ifdef USE_FB
     mod = "fb";
-    Sym = "fbScreenInit";
 #else
     switch (pScrn->bitsPerPixel) {
     case  8: mod = "cfb";   Sym = "cfbScreenInit";   break;
@@ -1155,9 +1159,10 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
     }
 #endif
     if (mod && !xf86LoadSubModule(pScrn, mod)) return FALSE;
-    xf86LoaderReqSymbols(Sym, NULL);
 #ifdef USE_FB
-    xf86LoaderReqSymbols("fbPictureInit", NULL);
+    xf86LoaderReqSymLists(fbSymbols, NULL);
+#else
+    xf86LoaderReqSymbols(Sym, NULL);
 #endif
 
     info->CurrentLayout.displayWidth = pScrn->displayWidth;
@@ -1173,6 +1178,7 @@ static Bool R128PreInitCursor(ScrnInfoPtr pScrn)
 
     if (!xf86ReturnOptValBool(info->Options, OPTION_SW_CURSOR, FALSE)) {
 	if (!xf86LoadSubModule(pScrn, "ramdac")) return FALSE;
+	xf86LoaderReqSymLists(ramdacSymbols, NULL);
     }
     return TRUE;
 }
@@ -1184,6 +1190,7 @@ static Bool R128PreInitAccel(ScrnInfoPtr pScrn)
 
     if (!xf86ReturnOptValBool(info->Options, OPTION_NOACCEL, FALSE)) {
 	if (!xf86LoadSubModule(pScrn, "xaa")) return FALSE;
+	xf86LoaderReqSymLists(xaaSymbols, NULL);
     }
     return TRUE;
 }
@@ -1194,6 +1201,7 @@ static Bool R128PreInitInt10(ScrnInfoPtr pScrn, xf86Int10InfoPtr *ppInt10)
 #if 1 && !defined(__alpha__)
     /* int10 is broken on some Alphas */
     if (xf86LoadSubModule(pScrn, "int10")) {
+	xf86LoaderReqSymLists(int10Symbols, NULL);
 	xf86DrvMsg(pScrn->scrnIndex,X_INFO,"initializing int10\n");
 	*ppInt10 = xf86InitInt10(info->pEnt->index);
     }
@@ -1331,19 +1339,17 @@ Bool R128PreInit(ScrnInfoPtr pScrn, int flags)
 
     R128TRACE(("R128PreInit\n"));
 
-#ifdef XFree86LOADER
     /*
      * Tell the loader about symbols from other modules that this module might
      * refer to.
      */
-    LoaderRefSymLists(vgahwSymbols,
+    xf86LoaderRefSymLists(vgahwSymbols,
 #ifdef USE_FB
 		      fbSymbols,
 #else
 		      cfbSymbols,
 #endif
 		      xaaSymbols,
-		      xf8_32bppSymbols,
 		      ramdacSymbols,
 #ifdef XF86DRI
 		      drmSymbols,
@@ -1351,11 +1357,11 @@ Bool R128PreInit(ScrnInfoPtr pScrn, int flags)
 #endif
 		      fbdevHWSymbols,
 		      vbeSymbols,
-		      /* ddcsymbols, */
+		      int10Symbols,
+		      ddcSymbols,
 		      /* i2csymbols, */
 		      /* shadowSymbols, */
 		      NULL);
-#endif
 
     if (pScrn->numEntities != 1) return FALSE;
 
@@ -1636,7 +1642,6 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		       pScrn->xDpi, pScrn->yDpi, pScrn->displayWidth,
 		       pScrn->bitsPerPixel))
 	return FALSE;
-    fbPictureInit (pScreen, 0, 0);
 #else
     switch (pScrn->bitsPerPixel) {
     case 8:
@@ -1696,8 +1701,10 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	}
     }
 
-    R128DGAInit(pScreen);
-
+#ifdef USE_FB    
+    /* must be after RGB order fixed */
+    fbPictureInit (pScreen, 0, 0);
+#endif
 				/* Memory manager setup */
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
@@ -1932,6 +1939,9 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	xf86DrvMsg(scrnIndex, X_INFO, "Acceleration disabled\n");
 	info->accelOn = FALSE;
     }
+
+				/* DGA setup */
+    R128DGAInit(pScreen);
 
 				/* Cursor setup */
     miDCInitialize(pScreen, xf86GetPointerScreenFuncs());

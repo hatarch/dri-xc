@@ -30,7 +30,7 @@
  *		Peter Busch
  *		Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winpfbdd.c,v 1.5 2001/05/14 16:52:33 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winpfbdd.c,v 1.8 2001/07/02 09:37:17 alanh Exp $ */
 
 #include "win.h"
 
@@ -176,13 +176,13 @@ winAllocateFBPrimaryDD (ScreenPtr pScreen)
     FatalError ("winAllocateFBPrimaryDD () - Color format other than RGB\n");
 
   /* Grab the pitch, and memory pointer from the surface desc */
-  pScreenInfo->dwStrideBytes = pddsdPrimary->u.lPitch;
+  pScreenInfo->dwStrideBytes = pddsdPrimary->u1.lPitch;
   pScreenInfo->dwStride = (pScreenInfo->dwStrideBytes * 8)
     / pScreenInfo->dwDepth;
   pScreenInfo->pfb = pddsdPrimary->lpSurface;
   
   /* Grab the color depth and masks from the surface description */
-  pScreenInfo->dwDepth = pddsdPrimary->ddpfPixelFormat.u.dwRGBBitCount;
+  pScreenInfo->dwDepth = pddsdPrimary->ddpfPixelFormat.u1.dwRGBBitCount;
   pScreenPriv->dwRedMask = pddsdPrimary->ddpfPixelFormat.u2.dwRBitMask;
   pScreenPriv->dwGreenMask = pddsdPrimary->ddpfPixelFormat.u3.dwGBitMask;
   pScreenPriv->dwBlueMask = pddsdPrimary->ddpfPixelFormat.u4.dwBBitMask;
@@ -345,10 +345,6 @@ winInitVisualsPrimaryDD (ScreenPtr pScreen)
       return FALSE;
     }
 
-  /* Set DPI info */
-  pScreenInfo->dwDPIx = 100;
-  pScreenInfo->dwDPIy = 100;
-
   ErrorF ("winInitVisualsPrimaryDD () - Returning\n");
 
   return TRUE;
@@ -362,13 +358,6 @@ winAdjustVideoModePrimaryDD (ScreenPtr pScreen)
   HDC			hdc = NULL;
   DWORD			dwDepth;
 
-  /* Are we fullscreen? */
-  if (pScreenInfo->fFullScreen)
-    {
-      /* We don't need to adjust the video mode for fullscreen */
-      return TRUE;
-    }
-
   /* We're in serious trouble if we can't get a DC */
   hdc = GetDC (NULL);
   if (hdc == NULL)
@@ -380,12 +369,29 @@ winAdjustVideoModePrimaryDD (ScreenPtr pScreen)
   /* Query GDI for current display depth */
   dwDepth = GetDeviceCaps (hdc, BITSPIXEL);
 
-  /* Is GDI using a depth different than command line parameter? */
-  if (dwDepth != pScreenInfo->dwDepth)
+  /* DirectDraw can only change the depth in fullscreen mode */
+  if (pScreenInfo->dwDepth == WIN_DEFAULT_DEPTH)
     {
-      /* Warn user if GDI depth is different than depth specified */
-      ErrorF ("winAdjustVideoModePrimaryDD () - Command line depth: %d, "\
-	      "using depth: %d\n", pScreenInfo->dwDepth, dwDepth);
+      /* No -depth parameter passed, let the user know the depth being used */
+      ErrorF ("winAdjustVideoModePrimaryDD () - Using Windows display "
+	      "depth of %d bits per pixel\n", dwDepth);
+
+      /* Use GDI's depth */
+      pScreenInfo->dwDepth = dwDepth;
+    }
+  else if (pScreenInfo->fFullScreen
+	   && pScreenInfo->dwDepth != dwDepth)
+    {
+      /* FullScreen, and GDI depth differs from -depth parameter */
+      ErrorF ("winAdjustVideoModePrimaryDD () - FullScreen, using command "
+	      "line depth: %d\n", pScreenInfo->dwDepth);
+    }
+  else if (dwDepth != pScreenInfo->dwDepth)
+    {
+      /* Windowed, and GDI depth differs from -depth parameter */
+      ErrorF ("winAdjustVideoModePrimaryDD () - Windowed, command line "
+	      "depth: %d, using depth: %d\n",
+	      pScreenInfo->dwDepth, dwDepth);
 
       /* We'll use GDI's depth */
       pScreenInfo->dwDepth = dwDepth;
@@ -489,8 +495,6 @@ winSetEngineFunctionsPrimaryDD (ScreenPtr pScreen)
   pScreenPriv->pwinAllocateFB = winAllocateFBPrimaryDD;
   pScreenPriv->pwinShadowUpdate
     = (winShadowUpdateProcPtr) (void (*)())NoopDDA;
-  pScreenPriv->pwinShadowWindow
-    = (winShadowWindowProcPtr) (void (*)())NoopDDA;
   pScreenPriv->pwinCloseScreen = winCloseScreenPrimaryDD;
   pScreenPriv->pwinInitVisuals = winInitVisualsPrimaryDD;
   pScreenPriv->pwinAdjustVideoMode = winAdjustVideoModePrimaryDD;

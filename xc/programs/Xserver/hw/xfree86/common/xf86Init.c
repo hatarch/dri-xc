@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.176.2.1 2001/05/24 19:43:39 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.183 2001/08/15 16:25:21 paulo Exp $ */
 
 /*
  * Copyright 1991-1999 by The XFree86 Project, Inc.
@@ -8,11 +8,7 @@
  *   Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  */
 
-#ifndef X_NOT_STDC_ENV
 #include <stdlib.h>
-#else
-extern int atoi();
-#endif
 
 #define NEED_EVENTS
 #include "X.h"
@@ -603,13 +599,6 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 	    xf86DeleteDriver(i);
 #endif
 
-#ifdef XFree86LOADER
-    if (LoaderCheckUnresolved(LD_RESOLV_IFDONE)) {
-	/* For now, just a warning */
-	xf86Msg(X_WARNING, "Some symbols could not be resolved!\n");
-    }
-#endif
-
     /*
      * At this stage we know how many screens there are.
      */
@@ -726,6 +715,8 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 #endif
     /* set up the proper access funcs */
     xf86PostPreInit();
+
+    AddCallback(&ServerGrabCallback, xf86GrabServerCallback, NULL);
     
   } else {
     /*
@@ -818,10 +809,11 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
   for (i = 0; i < xf86NumScreens; i++) {    
    	xf86EnableAccess(xf86Screens[i]);
 	/*
-	 * Almost everything uses this default, and many of those that
-	 * don't, will wrap it.
+	 * Almost everything uses these defaults, and many of those that
+	 * don't, will wrap them.
 	 */
 	xf86Screens[i]->EnableDisableFBAccess = xf86EnableDisableFBAccess;
+	xf86Screens[i]->SetDGAMode = xf86SetDGAMode;
 	scr_index = AddScreen(xf86Screens[i]->ScreenInit, argc, argv);
       if (scr_index == i) {
 	/*
@@ -858,6 +850,14 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
       if (!xf86Info.sharedMonitor) (xf86Screens[i]->EnterLeaveMonitor)(ENTER);
 #endif
   }
+
+#ifdef XFree86LOADER
+    if ((serverGeneration == 1) && LoaderCheckUnresolved(LD_RESOLV_IFDONE)) {
+	/* For now, just a warning */
+	xf86Msg(X_WARNING, "Some symbols could not be resolved!\n");
+    }
+#endif
+
   xf86PostScreenInit();
 
   xf86InitOrigins();
@@ -865,10 +865,8 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
   xf86Resetting = FALSE;
   xf86Initialising = FALSE;
 
-#ifndef AMOEBA
   RegisterBlockAndWakeupHandlers((BlockHandlerProcPtr)NoopDDA, xf86Wakeup,
 				 NULL);
-#endif
 }
 
 
@@ -888,9 +886,7 @@ MatchInput(IDevPtr pDev)
 
 /*
  * InitInput --
- *      Initialize all supported input devices...what else is there
- *      besides pointer and keyboard? Two DeviceRec's are allocated and
- *      registered as the system pointer and keyboard devices.
+ *      Initialize all supported input devices.
  */
 
 void
@@ -1121,7 +1117,7 @@ OsVendorFatalError()
 {
   ErrorF("\nWhen reporting a problem related to a server crash, please send\n"
 	 "the full server output, not just the last messages.\n");
-  if (xf86LogFile)
+  if (xf86LogFile && xf86LogFileWasOpened)
     ErrorF("This can be found in the log file \"%s\".\n", xf86LogFile);
   ErrorF("Please report problems to %s.\n",BUILDERADDR);
   ErrorF("\n");
@@ -1603,7 +1599,6 @@ xf86PrintBanner()
 static void
 xf86RunVtInit(void)
 {
-#if !defined(AMOEBA) && !defined(MINIX)
     int i;
 
     /*
@@ -1633,7 +1628,6 @@ xf86RunVtInit(void)
           wait(NULL);
       }
     }
-#endif /* !AMOEBA && !MINIX */
 }
 
 #ifdef XFree86LOADER

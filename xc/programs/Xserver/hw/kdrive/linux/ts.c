@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/hw/kdrive/linux/ts.c,v 1.2 2000/09/26 15:57:04 tsi Exp $
+ * $XFree86: xc/programs/Xserver/hw/kdrive/linux/ts.c,v 1.5 2001/07/11 02:58:19 keithp Exp $
  *
  * Derived from ps2.c by Jim Gettys
  *
@@ -35,8 +35,12 @@
 #include <sys/ioctl.h>
 #include <linux/h3600_ts.h>	/* touch screen events */
 
+static long lastx = 0, lasty = 0;
+int TsScreen;
+extern int TsFbdev;
+
 void
-TsRead (int tsPort)
+TsRead (int tsPort, void *closure)
 {
     TS_EVENT	    event;
     long	    buf[3];
@@ -52,19 +56,38 @@ TsRead (int tsPort)
     {
 	if (event.pressure) 
 	{
-	    flags = KD_BUTTON_1;
-	    x = event.x;
-	    y = event.y;
-	}
-	else {
+	    /* 
+	     * HACK ATTACK.  (static global variables used !)
+	     * Here we test for the touch screen driver actually being on the
+	     * touch screen, if it is we send absolute coordinates. If not,
+	     * then we send delta's so that we can track the entire vga screen.
+	     */
+	    if (TsScreen == TsFbdev) {
+	    	flags = KD_BUTTON_1;
+	    	x = event.x;
+	    	y = event.y;
+	    } else {
+	    	flags = /* KD_BUTTON_1 |*/ KD_MOUSE_DELTA;
+	    	if ((lastx == 0) || (lasty == 0)) {
+	    	    x = 0;
+	    	    y = 0;
+	    	} else {
+	    	    x = event.x - lastx;
+	    	    y = event.y - lasty;
+	    	}
+	    	lastx = event.x;
+	    	lasty = event.y;
+	    }
+	} else {
 	    flags = KD_MOUSE_DELTA;
 	    x = 0;
 	    y = 0;
+	    lastx = 0;
+	    lasty = 0;
 	}
 	KdEnqueueMouseEvent (flags, x, y);
     }
 }
-
 
 char	*TsNames[] = {
   "/dev/ts",	
@@ -74,31 +97,36 @@ char	*TsNames[] = {
 
 #define NUM_TS_NAMES	(sizeof (TsNames) / sizeof (TsNames[0]))
 
+int TsInputType;
+
 int
 TsInit (void)
 {
     int	    i;
     int	    TsPort;
 
+    if (!TsInputType)
+	TsInputType = KdAllocInputType ();
     for (i = 0; i < NUM_TS_NAMES; i++)    
     {
 	TsPort = open (TsNames[i], 0);
 	if (TsPort >= 0) 
-	    return TsPort;
+	{
+	    if (KdRegisterFd (TsInputType, TsPort, TsRead, 0))
+		return 1;
+	}
     }
     perror("Touch screen not found.\n");
     exit (1);
 }
 
 void
-TsFini (int tsPort)
+TsFini (void)
 {
-    if (tsPort >= 0)
-	close (tsPort);
+    KdUnregisterFds (TsInputType, TRUE);
 }
 
-KdTsFuncs TsFuncs = {
+KdMouseFuncs TsFuncs = {
     TsInit,
-    TsRead,
     TsFini
 };

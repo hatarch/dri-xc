@@ -2,7 +2,7 @@ XCOMM $Xorg: Imakefile,v 1.3 2000/08/17 19:47:01 cpqbld Exp $
 /*
  * Server Master Makefile
  */
-XCOMM $XFree86: xc/programs/Xserver/Imakefile,v 3.229 2001/05/18 17:48:30 torrey Exp $
+XCOMM $XFree86: xc/programs/Xserver/Imakefile,v 3.243 2001/08/03 23:43:37 alanh Exp $
 
 #ifndef InstallXserverSetUID
 #define InstallXserverSetUID NO
@@ -106,8 +106,6 @@ INSTPGMFLAGS =
 #if BuildXIE 
       XIEEXT = XIE/dixie/ModuleLibraryTargetName(dixie) \
 	       XIE/mixie/ModuleLibraryTargetName(mixie)
-#endif
-#if BuildXIE || BuildXIElib
       XIEDIR = XIE
 #endif
 #if BuildXKB
@@ -191,26 +189,29 @@ XPFBLIBS = dix/LibraryTargetName(xpstubs)
       RENDERDIR = render
       RENDERLIB = $(RENDERDIR)/librender.a
 #endif
+#if BuildRandR
+      RANDRDIR = randr
+      RANDRLIB = $(RANDRDIR)/librandr.a
+#endif
 #if DoLoadableServer
-     EXTENSIONS = $(OTHEREXTS) $(RENDERLIB)
+     EXTENSIONS = $(OTHEREXTS) $(RENDERLIB) $(RANDRLIB)
    LOADABLEEXTS = $(PEXLIBS) $(XIEEXT) $(MISCEXT) $(DBEEXT) $(RECORDEXT) \
                   $(GLXEXT)
         MISCEXT = Xext/LibraryTargetName(ext)
       OTHEREXTS = Xext/LibraryTargetName(exts) $(XKBEXT) $(XINPUTEXT) \
                   $(LBXEXT) $(SITEEXTS)
 #else
-     EXTENSIONS = $(OTHEREXTS) $(PEXLIBS) $(GLXEXT) $(RENDERLIB)
+     EXTENSIONS = $(OTHEREXTS) $(PEXLIBS) $(GLXEXT) $(RENDERLIB) $(RANDRLIB)
       OTHEREXTS = Xext/LibraryTargetName(ext) $(XKBEXT) $(XINPUTEXT) \
                   $(XIEEXT) $(LBXEXT) $(DBEEXT) $(RECORDEXT) $(SITEEXTS)
 #endif
         EXTDIRS = Xext $(XKBDIR) $(XIDIR) $(XIEDIR) $(PEXDIR) $(GLXDIR) \
-                  $(LBXDIRS) $(DBEDIR) $(RECORDDIR) $(SITEEXTDIRS) $(RENDERDIR)
-         XAULIB = $(XAUTHSRC)/LibraryTargetName(Xau)
-       XDMCPLIB = $(XDMCPLIBSRC)/LibraryTargetName(Xdmcp)
+                  $(LBXDIRS) $(DBEDIR) $(RECORDDIR) $(SITEEXTDIRS) \
+                  $(RENDERDIR) $(RANDRDIR)
 #if BuildLBX || GzipFontCompression
            ZLIB = GzipLibrary
 #endif
-             OS = os/LibraryTargetName(os) $(XAULIB) $(XDMCPLIB)
+             OS = os/LibraryTargetName(os) $(XAUTHLIB) $(XDMCPLIB)
         BSDEMUL = $(DEPXBSDLIB)
 #if DoLoadableServer
             MFB = mfb/ModuleLibraryTargetName(mfb)
@@ -229,6 +230,7 @@ XPFBLIBS = dix/LibraryTargetName(xpstubs)
           CFB32 = cfb/ModuleLibraryTargetName(cfb) \
 		  cfb32/ModuleLibraryTargetName(cfb32)
          SHADOW = miext/shadow/ModuleLibraryTargetName(shadow)
+          LAYER = miext/layer/ModuleLibraryTargetName(layer) 
 #else 
             MFB = mfb/LibraryTargetName(mfb)
              FB = fb/LibraryTargetName(fb)
@@ -246,6 +248,7 @@ XPFBLIBS = dix/LibraryTargetName(xpstubs)
           CFB32 = cfb/LibraryTargetName(cfb) \
 		  cfb32/LibraryTargetName(cfb32)
          SHADOW = miext/shadow/LibraryTargetName(shadow)
+          LAYER = miext/layer/LibraryTargetName(layer) 
 #endif
 #if BuildLowMem
          LMFCFB = lmfcfb/LibraryTargetName(cfb)
@@ -305,13 +308,6 @@ XCOMM
  *  If a server does not need all of the above components, simply
  *  omit the relevant lines from the build block.
  *  
- *  Additional ddx directories can be split across three variables:
- *  DDXDIR1, DDXDIR2, and DDXDIR3.  Most servers only use DDXDIR1,
- *  but if two servers can be built on a platform then DDXDIR1 is
- *  typically set to the ddx directories that are shared by both
- *  servers, DDXDIR2 is the directories unique to one of the servers,
- *  and DDXDIR3 is the directories unique to the other server.
- *  
  *  If these guidelines are followed, a make at the top of the server
  *  tree should result in each subdirectory being built only once,
  *  even if multiple servers that share subdirectories are being built.
@@ -327,11 +323,11 @@ XCOMM Digital MIPS based WS server (ultrix 4.2 and beyond)
 XCOMM
 MFBDIR  = mfb
 CFB8DIR = cfb
-DDXDIR1 = hw/dec/ws
+DECWSDDXDIR = hw/dec/ws
 #if BuildLowMem
-DECDIRS = $(STDDIRS) $(LMFCFBDIR) $(DDXDIR1) $(DEPDIRS)
+DECDIRS = $(STDDIRS) $(LMFCFBDIR) $(DECWSDDXDIR) $(DEPDIRS)
 #else
-DECDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(DDXDIR1) $(DEPDIRS)
+DECDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(DECWSDDXDIR) $(DEPDIRS)
 #endif
 DECOBJS = hw/dec/ws/init.o hw/dec/ws/sdepthinit.o
 #if BuildLowMem
@@ -357,10 +353,10 @@ CFB8DIR  = cfb
 CFB16DIR = cfb16
 CFB24DIR = cfb24
 CFB32DIR = cfb32
-DDXDIR1  = hw/dec/ws
+DECWSDDXDIR  = hw/dec/ws
 DECDIRS1 = $(STDDIRS) $(MFBDIR) \
 	   $(CFB8DIR) $(CFB16DIR) $(CFB24DIR) $(CFB32DIR) \
-	   $(DDXDIR1) $(DEPDIRS)
+	   $(DECWSDDXDIR) $(DEPDIRS)
 DECOBJS1 = hw/dec/ws/init.o hw/dec/ws/mdepthinit.o
 DECLIBS1 = hw/dec/ws/LibraryTargetName(dec) CFBLibs
 ServerTarget(Xdec_md,$(DECDIRS1),$(DECOBJS1), \
@@ -377,22 +373,24 @@ XCOMM Sun server
 XCOMM
 MFBDIR  = mfb
 CFB8DIR = cfb
-DDXDIR1 = hw/sun
-#ifndef AmoebaArchitecture
-SUNOBJS = hw/sun/sunInit.o
+SUNDDXDIR = hw/sun
+#if DoLoadableServer
+SUNOBJS = hw/sun/sunInit.o hw/sun/sunInitExt.o hw/sun/stubs.o
+#elif XF86Server
+SUNOBJS = hw/sun/sunInit.o hw/sun/stubs.o
 #else
-SUNOBJS = hw/sun/sunInitColor.o
+SUNOBJS = hw/sun/sunInit.o
 #endif
 #if BuildLowMem
-SUNDIRS = $(STDDIRS) $(LMFCFBDIR) $(DDXDIR1) $(DEPDIRS)
+SUNDIRS = $(STDDIRS) $(LMFCFBDIR) $(SUNDDXDIR) $(DEPDIRS)
 SUNLIBS = hw/sun/LibraryTargetName(sun) LMFCFBLibs
 #else
-SUNDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(DDXDIR1) $(DEPDIRS)
+SUNDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(SUNDDXDIR) $(DEPDIRS)
 SUNLIBS = hw/sun/LibraryTargetName(sun) CFB8Libs
 #endif
 SUNSYSLIBS = $(FONTLIBS) $(WIDECHARSYSLIB) $(SYSLIBS)
 SetUIDServerTarget(Xsun,$(SUNDIRS),$(SUNOBJS), \
-	$(SUNLIBS),$(SUNSYSLIBS))
+	$(SUNLIBS) $(LOADABLEEXTS) $(LIBCWRAPPER),$(SUNSYSLIBS))
 #ifndef ServerToInstall
 #define ServerToInstall Xsun
 #endif
@@ -408,14 +406,20 @@ CFB8DIR = cfb
 CFB16DIR = cfb16
 CFB24DIR = cfb24
 CFB32DIR = cfb32
-DDXDIR1 = hw/sun
+SUNDDXDIR = hw/sun
 SUN24DIRS = $(STDDIRS) $(MFBDIR) \
 	    $(CFB8DIR) $(CFB16DIR) $(CFB24DIR) $(CFB32DIR) \
-	    $(DDXDIR1) $(DEPDIRS)
+	    $(SUNDDXDIR) $(DEPDIRS)
+#if DoLoadableServer
+SUN24OBJS = hw/sun/sunInitMulti.o hw/sun/sunInitExt.o hw/sun/stubs.o
+#elif XF86Server
+SUN24OBJS = hw/sun/sunInitMulti.o hw/sun/stubs.o
+#else
 SUN24OBJS = hw/sun/sunInitMulti.o
+#endif
 SUN24LIBS = hw/sun/LibraryTargetName(sun) CFBLibs
 SetUIDServerTarget(Xsun24,$(SUN24DIRS),$(SUN24OBJS), \
-	$(SUN24LIBS),$(FONTLIBS) $(SYSLIBS))
+	$(SUN24LIBS) $(LOADABLEEXTS) $(LIBCWRAPPER),$(FONTLIBS) $(SYSLIBS))
 #ifndef ServerToInstall
 #define ServerToInstall Xsun24
 #endif
@@ -427,51 +431,20 @@ XCOMM
 XCOMM Sun monochrome server
 XCOMM
 MFBDIR = mfb
-DDXDIR1 = hw/sun
-SUNMDIRS = $(STDDIRS) $(MFBDIR) $(DDXDIR1) $(DEPDIRS)
+SUNDDXDIR = hw/sun
+SUNMDIRS = $(STDDIRS) $(MFBDIR) $(SUNDDXDIR) $(DEPDIRS)
+#if XF86Server
+SUNMOBJS = hw/sun/sunInitMono.o hw/sun/sunInExMono.o hw/sun/stubs.o
+#else
 SUNMOBJS = hw/sun/sunInitMono.o hw/sun/sunInExMono.o
+#endif
 SUNMLIBS = hw/sun/LibraryTargetName(sun) MFBBareLibs $(EXTENSIONS)
 SetUIDServerTarget(XsunMono,$(SUNMDIRS),$(SUNMOBJS), \
-	$(SUNMLIBS),$(FONTLIBS) $(SYSLIBS))
+	$(SUNMLIBS) $(LOADABLEEXTS) $(LIBCWRAPPER),$(FONTLIBS) $(SYSLIBS))
 #ifndef ServerToInstall
 #define ServerToInstall XsunMono
 #endif
 #endif /* XsunMonoServer */
-
-
-#if XsunAmoebaServer
-XCOMM
-XCOMM Sun server for Amoeba
-XCOMM
-MFBDIR = mfb
-CFB8DIR = cfb
-DDXDIR1 = hw/sunAmoeba
-SUNDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(DDXDIR1) $(DEPDIRS)
-SUNOBJS = hw/sunAmoeba/sunInitColor.o
-SUNLIBS = hw/sunAmoeba/LibraryTargetName(sun) CFB8Libs
-ServerTarget(Xsun,$(SUNDIRS),$(SUNOBJS), \
-	$(SUNLIBS),$(FONTLIBS) $(SYSLIBS))
-#ifndef ServerToInstall
-#define ServerToInstall Xsun
-#endif
-#endif /* XsunAmoebaServer */
-
-
-#if XsunAmoebaMonoServer
-XCOMM
-XCOMM Sun monochrome server for Amoeba
-XCOMM
-MFBDIR = mfb
-DDXDIR1 = hw/sunAmoeba
-SUNMDIRS = $(STDDIRS) $(MFBDIR) $(DDXDIR1) $(DEPDIRS)
-SUNMOBJS = hw/sunAmoeba/sunInitMono.o hw/sunAmoeba/sunInExMono.o
-SUNMLIBS = hw/sunAmoeba/LibraryTargetName(sun) MFBBareLibs $(OTHEREXTS)
-ServerTarget(XsunMono,$(SUNMDIRS),$(SUNMOBJS), \
-	$(SUNMLIBS),$(FONTLIBS) $(SYSLIBS))
-#ifndef ServerToInstall
-#define ServerToInstall XsunMono
-#endif
-#endif /* XsunAmoebaMonoServer */
 
 
 #if XsunLynxServer
@@ -480,8 +453,8 @@ XCOMM Sun server for LynxOS microSPARC 2.4.0
 XCOMM
 MFBDIR = mfb
 CFB8DIR = cfb
-DDXDIR1 = hw/sunLynx
-SUNDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(DDXDIR1) $(DEPDIRS)
+LYNXDDXDIR = hw/sunLynx
+SUNDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(LYNXDDXDIR) $(DEPDIRS)
 SUNOBJS = hw/sunLynx/sunLyInit.o
 SUNLIBS = hw/sunLynx/libsun.a CFB8Libs
 ServerTarget(Xsun,$(SUNDIRS),$(SUNOBJS), \
@@ -497,8 +470,8 @@ XCOMM
 XCOMM Sun monochrome server for LynxOS microSPARC 2.4.0
 XCOMM
 MFBDIR = mfb
-DDXDIR1 = hw/sunLynx
-SUNMDIRS = $(STDDIRS) $(MFBDIR) $(DDXDIR1) $(DEPDIRS)
+LYNXDDXDIR = hw/sunLynx
+SUNMDIRS = $(STDDIRS) $(MFBDIR) $(LYNXDDXDIR) $(DEPDIRS)
 SUNMOBJS = hw/sunLynx/sunInitMono.o hw/sunLynx/sunInExMono.o
 SUNMLIBS = hw/sunLynx/libsun.a MFBBareLibs $(OTHEREXTS)
 ServerTarget(XsunMono,$(SUNMDIRS),$(SUNMOBJS), \
@@ -516,13 +489,13 @@ XCOMM
 MFBDIR  = mfb
 CFB8DIR = cfb
 CFB32DIR = cfb32
-DDXDIR1 = hw/hp
+HPDDXDIR = hw/hp
 HPOBJS = hw/hp/hp.o
 #if BuildLowMem
-HPSUBDIRS = $(STDDIRS) $(LMFCFBDIR) $(DDXDIR1) $(DEPDIRS)
+HPSUBDIRS = $(STDDIRS) $(LMFCFBDIR) $(HPDDXDIR) $(DEPDIRS)
 HPLIBS = LMFCFBLibs
 #else
-HPSUBDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(CFB32DIR) $(DDXDIR1) $(DEPDIRS)
+HPSUBDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(CFB32DIR) $(HPDDXDIR) $(DEPDIRS)
 HPLIBS = CFB32Libs
 #endif
 HPSYSLIBS = $(FONTLIBS) $(CBRT) $(SYSLIBS)
@@ -571,13 +544,14 @@ CFB16DIR = cfb16
 CFB24DIR = cfb24
 CFB32DIR = cfb32
 SHADOWDIR = miext/shadow
+LAYERDIR = miext/layer
 #if XF86AFB
 AFBDIR = afb
 #endif
-DDXDIR1  = hw/xfree86
+XFREE86DDXDIR  = hw/xfree86
 XF86SERVERSUBDIRS = $(STDDIRS) $(MFBDIR) $(FBDIR) $(AFBDIR) \
 		    $(CFB8DIR) $(CFB16DIR) $(CFB24DIR) $(CFB32DIR) \
-		    $(SHADOWDIR) $(DDXDIR1) $(DEPDIRS)
+		    $(SHADOWDIR) $(LAYERDIR) $(XFREE86DDXDIR) $(DEPDIRS)
 XF86INIT   = $(XF86COMSRC)/xf86Init.o $(XF86COMSRC)/xf86IniExt.o
 XF86COMLIB = $(XF86COMSRC)/LibraryTargetName(xf86)
 XF86PARSLIB= $(XF86PARSERSRC)/LibraryTargetName(xf86config)
@@ -709,13 +683,14 @@ XCOMM
     PSEUDO8DIR = $(KDRIVE)/pseudo8
 #endif
      SHADOWDIR = miext/shadow
+      LAYERDIR = miext/layer
             KD = $(KDRIVE)/LibraryTargetName(kdrive)
        KDFBDEV = $(KDRIVE)/fbdev/LibraryTargetName(fbdev)
 
 
 #define StdKdDirs $(KDRIVE) $(KDOSDIR) $(PSEUDO8DIR) fb $(DEPDIRS)
 #define StdKdSysLibs $(FONTLIBS) $(SYSLIBS)
-#define KdLibs $(KD) $(KDOS) $(PSEUDO8) MiExtLibs $(RENDERLIB) 
+#define KdLibs $(KD) $(KDOS) $(PSEUDO8) MiExtLibs $(RENDERLIB) $(RANDRLIB)
 
 #if XfbdevServer
 XCOMM
@@ -727,11 +702,9 @@ XCOMM
        
       KDDIRS = StdKdDirs
 
-     SHADOWDIR = miext/shadow
-     
-   FBDEVDIRS = $(STDDIRS) $(KDDIRS) $(FBDEVDIR) $(SHADOWDIR)
+   FBDEVDIRS = $(STDDIRS) $(KDDIRS) $(FBDEVDIR) $(SHADOWDIR) $(LAYERDIR)
    
-   FBDEVLIBS = PreFbLibs $(FBDEV) KdLibs FbPostFbLibs
+   FBDEVLIBS = PreFbLibs $(FBDEV) $(LAYER) KdLibs FbPostFbLibs
 FBDEVSYSLIBS = StdKdSysLibs
 
 #if HasParallelMake
@@ -806,16 +779,15 @@ XCOMM
          FBDEV = $(FBDEVDIR)/LibraryTargetName(fbdev)
        VESADIR = $(KDRIVE)/vesa
           VESA = $(VESADIR)/LibraryTargetName(vesa)
-     SHADOWDIR = miext/shadow
     TRIDENTDIR = $(KDRIVE)/trident
        TRIDENT = $(TRIDENTDIR)/LibraryTargetName(trident)
 
         KDDIRS = StdKdDirs
   
    TRIDENTDIRS = $(STDDIRS) $(KDDIRS) \
-		 $(FBDEVDIR) $(VESADIR) $(SHADOWDIR) $(TRIDENTDIR)
+		 $(FBDEVDIR) $(VESADIR) $(SHADOWDIR) $(LAYERDIR) $(TRIDENTDIR)
    
-   TRIDENTLIBS = PreFbLibs $(TRIDENT) $(FBDEV) $(VESA) KdLibs FbPostFbLibs
+   TRIDENTLIBS = PreFbLibs $(TRIDENT) $(FBDEV) $(VESA) $(LAYER) KdLibs FbPostFbLibs
 TRIDENTSYSLIBS = StdKdSysLibs
 
 #if HasParallelMake
@@ -829,6 +801,35 @@ ServerTarget(Xtrident,$(TRIDENTDIRS),$(TRIDENTOBJS), \
 	$(TRIDENTLIBS),$(TRIDENTSYSLIBS))
 #endif /* XTridentServer */
 
+#if Xmach64Server
+XCOMM
+XCOMM server with Keith's Mach64 driver (for Mobility 1 machines)
+XCOMM
+
+       VESADIR = $(KDRIVE)/vesa
+          VESA = $(VESADIR)/LibraryTargetName(vesa)
+     MACH64DIR = $(KDRIVE)/mach64
+        MACH64 = $(MACH64DIR)/LibraryTargetName(mach64)
+
+        KDDIRS = StdKdDirs
+  
+   MACH64DIRS = $(STDDIRS) $(KDDIRS) \
+		 $(VESADIR) $(SHADOWDIR) $(LAYERDIR) $(MACH64DIR)
+   
+   MACH64LIBS = PreFbLibs $(MACH64) $(VESA) $(LAYER) KdLibs FbPostFbLibs
+MACH64SYSLIBS = StdKdSysLibs
+
+#if HasParallelMake
+MakeMutex($(MACH64DIRS) $(MACH64LIBS) $(MACH64SYSLIBS))
+#endif
+#if ForceServerRemake
+$(MACH64OBJS) $(MACH64LIBS) $(MACH64SYSLIBS):: $(MACH64DIRS)
+	@if [ -f $@ ]; then touch $@; fi
+#endif
+ServerTarget(Xmach64,$(MACH64DIRS),$(MACH64OBJS), \
+	$(MACH64LIBS),$(MACH64SYSLIBS))
+#endif /* Xmach64Server */
+
 #if Xi810Server
 XCOMM
 XCOMM server with Intel i810 driver
@@ -838,7 +839,6 @@ XCOMM
          FBDEV = $(FBDEVDIR)/LibraryTargetName(fbdev)
        VESADIR = $(KDRIVE)/vesa
           VESA = $(VESADIR)/LibraryTargetName(vesa)
-     SHADOWDIR = miext/shadow
        I810DIR = $(KDRIVE)/i810
           I810 = $(I810DIR)/LibraryTargetName(i810)
 
@@ -913,6 +913,40 @@ ServerTarget(Xtrio,$(TRIODIRS),$(TRIOOBJS), \
 	$(TRIOLIBS),$(TRIOSYSLIBS))
 #endif /* XTrioServer */
 
+#if XipaqServer
+XCOMM
+XCOMM server with Alan's HP VGA Out PCMCIA driver & fbdev
+XCOMM
+
+     FBDEVDIR = $(KDRIVE)/fbdev
+        FBDEV = $(FBDEVDIR)/LibraryTargetName(fbdev)
+
+    PCMCIADIR = $(KDRIVE)/pcmcia
+       PCMCIA = $(PCMCIADIR)/LibraryTargetName(pcmcia)
+
+    SHADOWDIR = miext/shadow
+
+      IPAQDIR = $(KDRIVE)/ipaq
+         IPAQ = $(IPAQDIR)/LibraryTargetName(ipaq)
+
+       KDDIRS = StdKdDirs
+     
+     IPAQDIRS = $(STDDIRS) $(KDDIRS) $(FBDEVDIR) $(LAYERDIR) $(SHADOWDIR) $(PCMCIADIR) $(IPAQDIR)
+    
+     IPAQLIBS = PreFbLibs $(IPAQ) $(FBDEV) $(LAYER) $(SHADOW) $(PCMCIA) KdLibs FbPostFbLibs
+  IPAQSYSLIBS = StdKdSysLibs
+    
+#if HasParallelMake
+MakeMutex($(IPAQDIRS) $(IPAQOBJS) $(IPAQLIBS) $(IPAQSYSLIBS))
+#endif
+#if ForceServerRemake
+$(IPAQOBJS) $(IPAQLIBS) $(IPAQSYSLIBS):: $(IPAQDIRS)
+	@if [ -f $@ ]; then touch $@; fi
+#endif
+ServerTarget(Xipaq,$(IPAQDIRS),$(IPAQOBJS), \
+	$(IPAQLIBS),$(IPAQSYSLIBS))
+#endif /* XIPAQServer */
+
 #if XTS300Server
 XCOMM
 XCOMM server with Keith's S3 Trio and SiS530 driver for the TS300/TS400
@@ -980,11 +1014,9 @@ XCOMM
 
       KDDIRS = StdKdDirs
 
-   SHADOWDIR = miext/shadow
+    VESADIRS = $(STDDIRS) $(KDDIRS) $(VESADIR) $(SHADOWDIR) $(LAYERDIR)
 
-    VESADIRS = $(STDDIRS) $(KDDIRS) $(VESADIR) $(SHADOWDIR)
-
-   VESALIBS = PreFbLibs $(VESA) KdLibs FbPostFbLibs
+   VESALIBS = PreFbLibs $(VESA) $(LAYER) KdLibs FbPostFbLibs
 VESASYSLIBS = StdKdSysLibs
 
 #if HasParallelMake
@@ -999,7 +1031,8 @@ ServerTarget(Xvesa,$(VESADIRS),$(VESAOBJS), \
 #endif /* XvesaServer */
 
 KDRIVEDIRS=$(KDDIRS) $(FBDEVDIR) $(SAVAGEDIR) $(TRIDENTDIR) $(I810DIR) \
-	   $(SIS530DIR) $(TRIODIR) $(TS300DIR) $(ITSYDIR) $(IGSDIR) $(VESADIR)
+	   $(SIS530DIR) $(TRIODIR) $(TS300DIR) $(ITSYDIR) $(IGSDIR) \
+	   $(VESADIR) $(PCMCIADIR) $(IPAQDIR) $(MACH64DIR)
 #endif	/* KDriveXServer */
 
 #if XprtServer
@@ -1125,32 +1158,36 @@ XCOMM X Server for MS Windows
 XCOMM
 FBDIR = fb
 SHADOWDIR = miext/shadow
-XWINDIR = hw/xwin
-XWIN = $(XWINDIR)/LibraryTargetName(Xwin)
-XWINGDI32 = -lgdi32
-XWINDDRAW = -lddraw
-DDXDIR1 = $(XWINDIR)
-XWINDIRS = $(STDDIRS) $(FBDIR) $(SHADOWDIR) $(XWINDIR) $(DEPDIRS)
+LAYERDIR = miext/layer
+XWINDDXDIR = hw/xwin
+XWINLIB = $(XWINDDXDIR)/LibraryTargetName(Xwin)
+XWINDIRS = $(STDDIRS) $(FBDIR) $(SHADOWDIR) $(LAYERDIR) $(XWINDDXDIR) \
+	   $(DEPDIRS)
+XWINOBJS = $(XWINDDXDIR)/stubs.o
+XWINLIBS = PreFbLibs $(XWINLIB) FbPostFbLibs $(LAYER) $(SHADOW)
+XWINSYSLIBS = $(FONTLIBS) $(LDPRELIBS) $(XLIB) $(SYSLIBS) -lgdi32 -lddraw
 
-XWINOBJSA = $(XWINDIR)/stubs.o
-
-#if BuildDPMS
-XWINOBJSB = $(XWINDIR)/dpmsstubs.o
+#if 0
+/*
+ * Do not erase this block - it will be used in the future, and the
+ * flags are obscure enough as to be easily forgotten.
+ *
+ * These flags cause XWin.exe to be a Windows executable, which
+ * prevents XWin.exe from opening a Command Prompt window when it is
+ * started.  However, the flags also prevent XWin.exe from outputting
+ * its status and error message to a Command Prompt; thus, one most
+ * implement a method to redirect status and error messages to a file
+ * before enabling these flags.
+ */
+EXTRA_LDOPTIONS = -mwindows -e _mainCRTStartup
 #endif
 
-XWINOBJS = $(XWINOBJSA) $(XWINOBJSB)
-
-XWINLIBS = PreFbLibs $(XWIN) FbPostFbLibs $(SHADOW)
-
-XWINSYSLIBS = $(FONTLIBS) $(LDPRELIBS) $(XLIB) $(SYSLIBS) \
-	$(XWINGDI32) $(XWINDDRAW)
-
 #if HasParallelMake
-MakeMutex($(XWINDIRS) $(XWINOBJS) $(XWIN) $(XWINLIBS) $(XWINSYSLIBS))
+MakeMutex($(XWINDIRS) $(XWINOBJS) $(XWINLIB) $(XWINLIBS) $(XWINSYSLIBS))
 #endif
 
 #if ForceServerRemake
-$(XWINOBJS) $(XWIN) $(XWINLIBS) $(XWINSYSLIBS):: $(XWINDIRS)
+$(XWINOBJS) $(XWINLIB) $(XWINLIBS) $(XWINSYSLIBS):: $(XWINDIRS)
 	@if [ -f $@ ]; then touch $@; fi
 #endif
 
@@ -1168,12 +1205,11 @@ ServerTarget(XWin,$(XWINDIRS),$(XWINOBJS), \
 XCOMM
 XCOMM X Darwin server for Mac OS X / Darwin
 XCOMM
-FBDIR    = fb
-DDXDIR1  = hw/darwin
-DDXDIR2  = hw/darwin/bundle
-DARWINDIRS = $(STDDIRS) $(FBDIR) $(DDXDIR1) $(DEPDIRS)
-DARWINOBJS = $(DDXDIR1)/xfIOKitStartup.o
-DARWINLIBS = PreFbLibs $(DDXDIR1)/LibraryTargetName(darwin) FbPostFbLibs
+FBDIR = fb
+DARWINDDXDIR = hw/darwin
+DARWINDIRS = $(STDDIRS) $(FBDIR) $(DARWINDDXDIR) $(DEPDIRS)
+DARWINOBJS = $(DARWINDDXDIR)/xfIOKitStartup.o
+DARWINLIBS = PreFbLibs $(DARWINDDXDIR)/LibraryTargetName(darwin) FbPostFbLibs
 DARWINSYSLIBS = $(FONTLIBS) $(SYSLIBS) -framework IOKit
 
 /*
@@ -1191,7 +1227,7 @@ SetUIDServerTarget(XDarwin,$(DARWINDIRS),$(DARWINOBJS), \
  */
 QUARTZSYSLIBS = -framework ApplicationServices -framework Cocoa \
                 -framework CoreAudio -framework Carbon -ObjC
-QUARTZOBJS = $(DDXDIR2)/quartzStartup.o
+QUARTZOBJS = $(DARWINDDXDIR)/bundle/quartzStartup.o
 #if NothingOutsideProjectRoot
 XDARWINAPPDIR = $(BINDIR)/XDarwin.app/Contents/MacOS
 #else
@@ -1202,7 +1238,7 @@ XDARWINAPPDIR = /Applications/XDarwin.app/Contents/MacOS
  * Quartz X server (installed in its application bundle)
  */
 SetUIDServerTarget(XDarwinApp,$(DARWINDIRS),$(QUARTZOBJS), \
-	$(DARWINLIBS) $(DDXDIR2)/LibraryTargetName(XQuartz), \
+	$(DARWINLIBS) $(DARWINDDXDIR)/bundle/LibraryTargetName(XQuartz), \
 	$(DARWINSYSLIBS) $(QUARTZSYSLIBS))
 
 install::
@@ -1221,9 +1257,11 @@ install::
 
 
 CFBDIRS = $(CFB8DIR) $(CFB16DIR) $(CFB24DIR) $(CFB32DIR)
-MIEXTDIRS = $(SHADOWDIR)
+MIEXTDIRS = $(SHADOWDIR) $(LAYERDIR)
 IPLANDIRS = $(IPLAN2P2DIR) $(IPLAN2P4DIR) $(IPLAN2P8DIR)
-DDXDIRS = $(DDXDIR1) $(DDXDIR2) $(DDXDIR3) $(XVFBDDXDIR) $(XNESTDDXDIR)
+DDXDIRS = $(DECWSDDXDIR) $(SUNDDXDIR) $(LYNXDDXDIR) \
+	  $(HPDDXDIR) $(XFREE86DDXDIR) $(XWINDDXDIR) $(DARWINDDXDIR) \
+	  $(XVFBDDXDIR) $(XNESTDDXDIR)
 SUBDIRS = $(STDDIRS) $(MFBDIR) $(CFBDIRS) $(IPLANDIRS) $(ILBMDIR) $(AFBDIR) \
           $(LMFCFBDIR) $(DDXDIRS) $(FBDIR) $(KDRIVEDIRS) $(MIEXTDIRS)
 

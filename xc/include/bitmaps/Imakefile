@@ -76,4 +76,7 @@ all::
 
 BuildIncludes($(HEADERS),X11/bitmaps,../..)
 
+#if BuildLibraries
 InstallMultipleFlags($(HEADERS),$(INCDIR)/X11/bitmaps,$(INSTINCFLAGS))
+#endif
+

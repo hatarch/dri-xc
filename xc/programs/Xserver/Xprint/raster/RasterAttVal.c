@@ -30,15 +30,15 @@ not be used in advertising or otherwise to promote the sale, use or other
 dealings in this Software without prior written authorization from said
 copyright holders.
 */
+/* $XFree86: xc/programs/Xserver/Xprint/raster/RasterAttVal.c,v 1.2 2001/08/01 00:44:46 tsi Exp $ */
+
 #include <stdio.h>
 #include "X.h"
 #include "misc.h"
 #include "dixstruct.h"
 #include "scrnintstr.h"
 #include "screenint.h"
-#define _XP_PRINT_SERVER_
 #include "extensions/Print.h"
-#undef  _XP_PRINT_SERVER_
 #include "Raster.h"
 
 #include "attributes.h"

@@ -1,3 +1,8 @@
+/*
+ * Set this for each DRI branch.  It will be appended to the XFree86 version
+ * information.
+ */
+#define XFree86CustomVersion "DRI trunk"
 
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2PpcOpt -O2 -mcpu=750
@@ -10,29 +15,20 @@
 #  define LibraryCDebugFlags -O2
 #endif
 
-#define BuildServersOnly YES
-/*
- * Turn this on to build xf86cfg and xf86config.  It has the side-effect of
- * building lots of libraries in xc/lib.
- */
-#define BuildXFree86ConfigTools NO
-#define XF86CardDrivers vga tdfx i810 mga ati glint
-#define LinuxDistribution LinuxRedHat
+#define BuildXFree86ConfigTools YES
+
+#define XF86CardDrivers tdfx i810 mga ati glint vga
+
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
                           -Wnested-externs
 #define DefaultCCOptions -ansi GccWarningOptions -pipe -g
+
 #define NormalLibGlx NO
 
 #define BuildXF86DRI YES
-#define HasGlide3 YES
 
-#ifdef i386Architecture
-#define MesaUse3DNow YES
-#if HasKatmaiSupport
-#  define MesaUseKatmai YES
-#endif
-#endif
+#define HasGlide3 YES
 
 /* To do profiling of the dynamically loaded 'xyz_dri.so' object, turn
  * this on.
@@ -59,10 +55,19 @@
 /* Optionally turn this on to force the kernel modules to build */
 /* #define BuildXF86DRM YES */
 
+#define XF86AFB NO
+
 #define XnestServer NO
 #define XVirtualFramebufferServer NO
-#define XprtServer NO
 
-/* No need to build these extensions */
+/*
+ * Don't change anything below or the build will fail.
+ */
+#define BuildServersOnly YES
+#define BuildLibrariesForXServers NO
+#define BuildLibrariesForConfigTools NO
 #define BuildXIE NO
 #define BuildPexExt NO
+#define XprtServer NO
+#define SharedLibFont NO
+

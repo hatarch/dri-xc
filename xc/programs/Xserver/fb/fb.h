@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/fb/fb.h,v 1.26 2001/03/30 02:15:19 keithp Exp $
+ * $XFree86: xc/programs/Xserver/fb/fb.h,v 1.30 2001/07/24 08:32:57 alanh Exp $
  *
  * Copyright © 1998 Keith Packard
  *
@@ -102,7 +102,8 @@
 typedef unsigned __int64    FbBits;
 # else
 #  if defined(__alpha__) || defined(__alpha) || \
-      defined(ia64) || defined(__ia64__)
+      defined(ia64) || defined(__ia64__) || \
+      defined(__s390x__)
 typedef unsigned long	    FbBits;
 #  else
 typedef unsigned long long  FbBits;
@@ -628,13 +629,21 @@ typedef struct {
 
 #define fbGetScreenPixmap(s)	((PixmapPtr) (s)->devPrivate)
 #ifdef FB_NO_WINDOW_PIXMAPS
-#define fbGetWindowPixmap(d)	fbGetScreenPixmap((d)->pScreen)
+#define fbGetWindowPixmap(d)	fbGetScreenPixmap(((DrawablePtr) (d))->pScreen)
 #else
 #define fbGetWindowPixmap(pWin)	((PixmapPtr)\
 	((WindowPtr) (pWin))->devPrivates[fbWinPrivateIndex].ptr)
 #endif
 
-#define fbGetDrawable(pDrawable, pointer, stride, bpp) { \
+#if 0
+#define __fbPixOriginX(pPix)	((pPix)->drawable.x)
+#define __fbPixOriginY(pPix)	((pPix)->drawable.y)
+#else
+#define __fbPixOriginX(pPix)	0
+#define __fbPixOriginY(pPix)	0
+#endif
+
+#define fbGetDrawable(pDrawable, pointer, stride, bpp, xoff, yoff) { \
     PixmapPtr   _pPix; \
     if ((pDrawable)->type != DRAWABLE_PIXMAP) \
 	_pPix = fbGetWindowPixmap(pDrawable); \
@@ -643,9 +652,11 @@ typedef struct {
     (pointer) = (FbBits *) _pPix->devPrivate.ptr; \
     (stride) = ((int) _pPix->devKind) / sizeof (FbBits); \
     (bpp) = _pPix->drawable.bitsPerPixel; \
+    (xoff) = __fbPixOriginX(_pPix); \
+    (yoff) = __fbPixOriginY(_pPix); \
 }
 
-#define fbGetStipDrawable(pDrawable, pointer, stride, bpp) { \
+#define fbGetStipDrawable(pDrawable, pointer, stride, bpp, xoff, yoff) { \
     PixmapPtr   _pPix; \
     if ((pDrawable)->type != DRAWABLE_PIXMAP) \
 	_pPix = fbGetWindowPixmap(pDrawable); \
@@ -654,6 +665,8 @@ typedef struct {
     (pointer) = (FbStip *) _pPix->devPrivate.ptr; \
     (stride) = ((int) _pPix->devKind) / sizeof (FbStip); \
     (bpp) = _pPix->drawable.bitsPerPixel; \
+    (xoff) = __fbPixOriginX(_pPix); \
+    (yoff) = __fbPixOriginY(_pPix); \
 }
 
 /*
@@ -1543,23 +1556,6 @@ fbPolySegment (DrawablePtr  pDrawable,
  * fbpict.c
  */
 
-#ifdef RENDER
-void
-fbComposite (CARD8      op,
-	     PicturePtr pSrc,
-	     PicturePtr pMask,
-	     PicturePtr pDst,
-	     INT16      xSrc,
-	     INT16      ySrc,
-	     INT16      xMask,
-	     INT16      yMask,
-	     INT16      xDst,
-	     INT16      yDst,
-	     CARD16     width,
-	     CARD16     height);
-
-#endif
-
 Bool
 fbPictureInit (ScreenPtr pScreen,
 	       PictFormatPtr formats,
@@ -1687,6 +1683,14 @@ void
 fbQueryBestSize (int class, 
 		 unsigned short *width, unsigned short *height,
 		 ScreenPtr pScreen);
+
+#ifndef FB_OLD_SCREEN
+PixmapPtr
+_fbGetWindowPixmap (WindowPtr pWindow);
+
+void
+_fbSetWindowPixmap (WindowPtr pWindow, PixmapPtr pPixmap);
+#endif
 
 Bool
 fbSetupScreen(ScreenPtr	pScreen, 

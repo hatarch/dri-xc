@@ -1,3 +1,4 @@
+/* $XFree86: xc/programs/Xserver/mi/micursor.c,v 1.2 2001/05/29 22:24:06 dawes Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
@@ -44,6 +45,7 @@ SOFTWARE.
 #include "scrnintstr.h"
 #include "cursor.h"
 #include "misc.h"
+#include "mi.h"
 
 extern Bool Must_have_memory;
 

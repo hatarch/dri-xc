@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_dga.c,v 1.5 2000/11/21 23:10:35 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_dga.c,v 1.6 2001/05/25 02:44:36 tsi Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -57,27 +57,8 @@ static int  RADEON_GetViewport(ScrnInfoPtr);
 static void RADEON_SetViewport(ScrnInfoPtr, int, int, int);
 static void RADEON_FillRect(ScrnInfoPtr, int, int, int, int, unsigned long);
 static void RADEON_BlitRect(ScrnInfoPtr, int, int, int, int, int, int);
-#if 0
 static void RADEON_BlitTransRect(ScrnInfoPtr, int, int, int, int, int, int,
 				 unsigned long);
-#endif
-
-static
-DGAFunctionRec RADEON_DGAFuncs = {
-    RADEON_OpenFramebuffer,
-    NULL,
-    RADEON_SetMode,
-    RADEON_SetViewport,
-    RADEON_GetViewport,
-    RADEONWaitForIdle,
-    RADEON_FillRect,
-    RADEON_BlitRect,
-#if 0
-    RADEON_BlitTransRect
-#else
-    NULL
-#endif
-};
 
 
 static DGAModePtr RADEONSetupDGAMode(ScrnInfoPtr pScrn,
@@ -123,12 +104,22 @@ SECOND_PASS:
 	(*num)++;
 
 	currentMode->mode           = pMode;
-	/* FIXME: is concurrent access really possible? */
 	currentMode->flags          = DGA_CONCURRENT_ACCESS;
 	if (pixmap)
 	    currentMode->flags     |= DGA_PIXMAP_AVAILABLE;
-	if (info->accel)
-	    currentMode->flags     |= DGA_FILL_RECT | DGA_BLIT_RECT;
+	if (info->accel) {
+	  if (info->accel->SetupForSolidFill &&
+	      info->accel->SubsequentSolidFillRect)
+	    currentMode->flags     |= DGA_FILL_RECT;
+	  if (info->accel->SetupForScreenToScreenCopy &&
+	      info->accel->SubsequentScreenToScreenCopy)
+	    currentMode->flags     |= DGA_BLIT_RECT | DGA_BLIT_RECT_TRANS;
+
+	  if (currentMode->flags &
+	      (DGA_PIXMAP_AVAILABLE | DGA_FILL_RECT |
+	       DGA_BLIT_RECT | DGA_BLIT_RECT_TRANS))
+		currentMode->flags &= ~DGA_CONCURRENT_ACCESS;
+	}
 	if (pMode->Flags & V_DBLSCAN)
 	    currentMode->flags     |= DGA_DOUBLESCAN;
 	if (pMode->Flags & V_INTERLACE)
@@ -239,7 +230,30 @@ Bool RADEONDGAInit(ScreenPtr pScreen)
     info->numDGAModes = num;
     info->DGAModes    = modes;
 
-    return DGAInit(pScreen, &RADEON_DGAFuncs, modes, num);
+    info->DGAFuncs.OpenFramebuffer       = RADEON_OpenFramebuffer;
+    info->DGAFuncs.CloseFramebuffer      = NULL;
+    info->DGAFuncs.SetMode               = RADEON_SetMode;
+    info->DGAFuncs.SetViewport           = RADEON_SetViewport;
+    info->DGAFuncs.GetViewport           = RADEON_GetViewport;
+
+    info->DGAFuncs.Sync                  = NULL;
+    info->DGAFuncs.FillRect              = NULL;
+    info->DGAFuncs.BlitRect              = NULL;
+    info->DGAFuncs.BlitTransRect         = NULL;
+
+    if (info->accel) {
+	info->DGAFuncs.Sync              = RADEONWaitForIdle;
+	if (info->accel->SetupForSolidFill &&
+	    info->accel->SubsequentSolidFillRect)
+	    info->DGAFuncs.FillRect      = RADEON_FillRect;
+	if (info->accel->SetupForScreenToScreenCopy &&
+	    info->accel->SubsequentScreenToScreenCopy) {
+	    info->DGAFuncs.BlitRect      = RADEON_BlitRect;
+	    info->DGAFuncs.BlitTransRect = RADEON_BlitTransRect;
+	}
+    }
+
+    return DGAInit(pScreen, &info->DGAFuncs, modes, num);
 }
 
 static Bool RADEON_SetMode(ScrnInfoPtr pScrn, DGAModePtr pMode)
@@ -303,11 +317,11 @@ static void RADEON_FillRect(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
-    if (info->accel) {
-	(*info->accel->SetupForSolidFill)(pScrn, color, GXcopy, (CARD32)(~0));
-	(*info->accel->SubsequentSolidFillRect)(pScrn, x, y, w, h);
+    (*info->accel->SetupForSolidFill)(pScrn, color, GXcopy, (CARD32)(~0));
+    (*info->accel->SubsequentSolidFillRect)(pScrn, x, y, w, h);
+
+    if (pScrn->bitsPerPixel == info->CurrentLayout.bitsPerPixel)
 	SET_SYNC_FLAG(info->accel);
-    }
 }
 
 static void RADEON_BlitRect(ScrnInfoPtr pScrn,
@@ -315,28 +329,39 @@ static void RADEON_BlitRect(ScrnInfoPtr pScrn,
 			    int dstx, int dsty)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
+    int xdir = ((srcx < dstx) && (srcy == dsty)) ? -1 : 1;
+    int ydir = (srcy < dsty) ? -1 : 1;
 
-    if (info->accel) {
-	int xdir = ((srcx < dstx) && (srcy == dsty)) ? -1 : 1;
-	int ydir = (srcy < dsty) ? -1 : 1;
+    (*info->accel->SetupForScreenToScreenCopy)(pScrn, xdir, ydir,
+					       GXcopy, (CARD32)(~0), -1);
+    (*info->accel->SubsequentScreenToScreenCopy)(pScrn, srcx, srcy,
+						 dstx, dsty, w, h);
 
-	(*info->accel->SetupForScreenToScreenCopy)(pScrn, xdir, ydir,
-						   GXcopy, (CARD32)(~0), -1);
-	(*info->accel->SubsequentScreenToScreenCopy)(pScrn, srcx, srcy,
-						     dstx, dsty, w, h);
+    if (pScrn->bitsPerPixel == info->CurrentLayout.bitsPerPixel)
 	SET_SYNC_FLAG(info->accel);
-    }
 }
 
-#if 0
 static void RADEON_BlitTransRect(ScrnInfoPtr pScrn,
 				 int srcx, int srcy, int w, int h,
 				 int dstx, int dsty, unsigned long color)
 {
-    /* this one should be separate since the XAA function would prohibit
-       usage of ~0 as the key */
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    int xdir = ((srcx < dstx) && (srcy == dsty)) ? -1 : 1;
+    int ydir = (srcy < dsty) ? -1 : 1;
+
+    info->XAAForceTransBlit = TRUE;
+
+    (*info->accel->SetupForScreenToScreenCopy)(pScrn, xdir, ydir,
+					       GXcopy, (CARD32)(~0), color);
+
+    info->XAAForceTransBlit = FALSE;
+
+    (*info->accel->SubsequentScreenToScreenCopy)(pScrn, srcx, srcy,
+						 dstx, dsty, w, h);
+
+    if (pScrn->bitsPerPixel == info->CurrentLayout.bitsPerPixel)
+	SET_SYNC_FLAG(info->accel);
 }
-#endif
 
 static Bool RADEON_OpenFramebuffer(ScrnInfoPtr pScrn,
 				   char **name,

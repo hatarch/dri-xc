@@ -23,7 +23,7 @@
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfx_context.h,v 1.1 2001/03/21 16:14:27 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfx_context.h,v 1.2 2001/08/18 02:51:06 dawes Exp $ */
 
 /*
  * Original rewrite:
@@ -650,10 +650,10 @@ struct tdfx_glide {
    void (*grDisable)( GrEnableMode_t mode );
    void (*grCoordinateSpace)( GrCoordinateSpaceMode_t mode );
    void (*grDepthRange)( FxFloat n, FxFloat f );
-#if defined(__linux__) || defined(__FreeBSD__) 
+#ifdef __linux__ 
    void (*grStippleMode)( GrStippleMode_t mode );
    void (*grStipplePattern)( GrStipplePattern_t mode );
-#endif /* __linux__ || __FreeBSD__ */
+#endif /* __linux__ */
    void (*grViewport)( FxI32 x, FxI32 y, FxI32 width, FxI32 height );
    FxU32 (*grTexCalcMemRequired)(GrLOD_t lodmin, GrLOD_t lodmax,
                                 GrAspectRatio_t aspect, GrTextureFormat_t fmt);

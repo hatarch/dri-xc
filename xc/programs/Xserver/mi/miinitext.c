@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/mi/miinitext.c,v 3.57 2001/05/10 10:17:39 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/mi/miinitext.c,v 3.60 2001/08/06 20:51:18 dawes Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
@@ -66,17 +66,13 @@ extern Bool noXkbExtension;
 #endif
 
 #ifndef XFree86LOADER
-#if NeedFunctionPrototypes
 #define INITARGS void
-#else
-#define INITARGS /*nothing*/
-#endif
 typedef void (*InitExtension)(INITARGS);
 #else /* XFree86Loader */
 #include "loaderProcs.h"
 #endif
 
-#include "Xlib.h"
+#include <X11/Xlib.h>
 #ifdef MITSHM
 #include "shmstr.h"
 #endif
@@ -219,6 +215,9 @@ extern void FontCacheExtensionInit(INITARGS);
 #ifdef RENDER
 extern void RenderExtensionInit(INITARGS);
 #endif
+#ifdef RANDR
+extern void RRExtensionInit(INITARGS);
+#endif
 
 #ifndef XFree86LOADER
 
@@ -331,9 +330,7 @@ InitExtensions(argc, argv)
 #if defined(XFreeXDGA)
     XFree86DGAExtensionInit();
 #endif
-#endif
 #ifdef XF86DRI
-#ifndef XPRINT	/* we don't want Glx in the Xprint server */
     XFree86DRIExtensionInit();
 #endif
 #endif
@@ -349,6 +346,9 @@ InitExtensions(argc, argv)
 #endif
 #ifdef RENDER
     RenderExtensionInit();
+#endif
+#ifdef RANDR
+    RRExtensionInit();
 #endif
 }
 
@@ -416,6 +416,7 @@ ExtensionModule extension[] =
     { NULL, "Adobe-DPS-Extension", NULL, NULL },
     { NULL, "FontCache", NULL, NULL },
     { NULL, "RENDER", NULL, NULL },
+    { NULL, "RANDR", NULL, NULL },
     { NULL, NULL, NULL, NULL }
 };
 #endif
@@ -466,6 +467,9 @@ static ExtensionModule staticExtensions[] = {
 #endif
 #ifdef RENDER
     { RenderExtensionInit, "RENDER", NULL, NULL, NULL },
+#endif
+#ifdef RANDR
+    { RRExtensionInit, "RANDR", NULL, NULL, NULL },
 #endif
     { NULL, NULL, NULL, NULL, NULL }
 };

@@ -1,4 +1,4 @@
-/* $XFree86: xc/include/extensions/shape.h,v 1.1.1.3.2.1 2001/05/25 18:50:07 dawes Exp $ */
+/* $XFree86: xc/include/extensions/shape.h,v 1.2 2001/05/25 18:40:58 dawes Exp $ */
 /************************************************************
 
 Copyright 1989, 1998  The Open Group

@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.102 2001/04/26 21:09:38 dawes Exp $
+XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.105 2001/08/06 20:51:00 dawes Exp $
 XCOMM ----------------------------------------------------------------------
 
 /*
@@ -400,9 +400,17 @@ XCOMM the platform-specific parameters - edit site.def to change
 #define ByteOrder		X_BIG_ENDIAN
 #elif defined(Mc88000Architecture)
 #define ByteOrder		X_BIG_ENDIAN
+#elif defined(s390Architecture)
+#define ByteOrder		X_BIG_ENDIAN
+#elif defined(s390xArchitecture)
+#define ByteOrder		X_BIG_ENDIAN
 #elif defined(Arm32Architecture)
 #define ByteOrder		X_LITTLE_ENDIAN
 #elif defined(PpcArchitecture)
+#define ByteOrder		X_BIG_ENDIAN
+#elif defined(SuperHArchitecture)
+#define ByteOrder		X_LITTLE_ENDIAN
+#elif defined(SuperHebArchitecture)
 #define ByteOrder		X_BIG_ENDIAN
 #endif
 #endif /* ByteOrder */
@@ -1118,7 +1126,7 @@ TCLIBDIR = TclLibDir
 #define NeedModuleRanlib NO
 #endif
 #ifndef ModuleRanlibCmd
-#define ModuleRanlibCmd /*won't be used unless NeedModuleRanlib is YES*/
+#define ModuleRanlibCmd RanlibCmd
 #endif
 
 #ifndef StandardIncludes	/* for platform-specifics */
@@ -1165,7 +1173,11 @@ TCLIBDIR = TclLibDir
 #endif
 #ifndef LdPreLib
 #if !defined(UseInstalled)
+#if !BuildLibraries && AlternateUsrLibDir
+#define LdPreLib -L$(BUILDLIBDIR) -L$(USRLIBDIR)
+#else
 #define LdPreLib -L$(BUILDLIBDIR)
+#endif
 #else
 #if AlternateUsrLibDir
 #define LdPreLib -L$(USRLIBDIR)
@@ -1489,6 +1501,11 @@ CXXEXTRA_INCLUDES = CplusplusExtraIncludes
        CXXDEFINES = $(CXXINCLUDES) $(CXXSTD_DEFINES) $(THREADS_CXXDEFINES) $(DEFINES) $(CXXEXTRA_DEFINES)
          CXXFLAGS = $(CXXDEBUGFLAGS) $(CXXOPTIONS) $(THREADS_CXXFLAGS) $(CXXDEFINES)
 #endif
+
+#if !BuildLibraries && AlternateIncRoot
+INSTALLED_INCLUDES = -I$(INCROOT)
+#endif
+
          COMPRESS = CompressCmd
           GZIPCMD = GzipCmd
               CPP = CppCmd $(STD_CPP_DEFINES)		/* simple filters */
@@ -1680,7 +1697,7 @@ MODLDCOMBINEFLAGS = ModuleLdCombineFlags
  * INCLUDES contains client-specific includes set in Imakefile
  * LOCAL_LDFLAGS contains client-specific ld flags flags set in Imakefile
  */
-      ALLINCLUDES = $(INCLUDES) $(EXTRA_INCLUDES) $(TOP_INCLUDES) $(STD_INCLUDES)
+      ALLINCLUDES = $(INCLUDES) $(EXTRA_INCLUDES) $(TOP_INCLUDES) $(INSTALLED_INCLUDES) $(STD_INCLUDES)
        ALLDEFINES = $(ALLINCLUDES) $(STD_DEFINES) $(PROTO_DEFINES) $(THREADS_DEFINES) $(MODULE_DEFINES) $(DEFINES) $(EXTRA_DEFINES)
            CFLAGS = $(CDEBUGFLAGS) $(CCOPTIONS) $(THREADS_CFLAGS) $(MODULE_CFLAGS) $(ALLDEFINES)
         LINTFLAGS = $(LINTOPTS) -DLINT $(ALLDEFINES) $(DEPEND_DEFINES)

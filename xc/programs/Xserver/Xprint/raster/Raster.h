@@ -30,6 +30,8 @@ not be used in advertising or otherwise to promote the sale, use or other
 dealings in this Software without prior written authorization from said
 copyright holders.
 */
+/* $XFree86: xc/programs/Xserver/Xprint/raster/Raster.h,v 1.2 2001/08/01 00:44:46 tsi Exp $ */
+
 /*******************************************************************
 **
 **    *********************************************************
@@ -56,11 +58,9 @@ typedef char *XPointer;
 #define False 0
 #include "misc.h"
 #include <Xfuncproto.h>
-#include "../Xresource.h"
+#include "Xresource.h"
 
-#define _XP_PRINT_SERVER_
 #include "extensions/Printstr.h"
-#undef _XP_PRINT_SERVER_
 
 #define MAX_TOKEN_LEN 512
 

@@ -1,28 +1,47 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/darwin/bundle/Imakefile,v 1.10.2.1 2001/05/21 04:56:06 torrey Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/darwin/bundle/Imakefile,v 1.13 2001/07/01 02:13:40 torrey Exp $
 
 #include <Server.tmpl>
 #define IHaveSubdirs
 
-SRCS =	Preferences.m \
+SRCS =  Preferences.m \
         XApplication.m \
         Xserver.m \
+        XView.m \
+        XWindow.m \
         quartz.c \
         quartzAudio.c \
         quartzCocoa.m \
         quartzCursor.c \
-        quartzPasteboard.c
+        quartzPasteboard.c \
+        rootlessAquaGlue.c \
+        rootlessAquaImp.m \
+        rootlessCommon.c \
+        rootlessGC.c \
+        rootlessScreen.c \
+        rootlessValTree.c \
+        rootlessWindow.c
 
-OBJS =	Preferences.o \
+OBJS =  Preferences.o \
         XApplication.o \
         Xserver.o \
+        XView.o \
+        XWindow.o \
         quartz.o \
         quartzAudio.o \
         quartzCocoa.o \
         quartzCursor.o \
-        quartzPasteboard.o
+        quartzPasteboard.o \
+        rootlessAquaGlue.o \
+        rootlessAquaImp.o \
+        rootlessCommon.o \
+        rootlessGC.o \
+        rootlessScreen.o \
+        rootlessValTree.o \
+        rootlessWindow.o
 
-INCLUDES = -I. -I$(SERVERSRC)/mi -I$(SERVERSRC)/include -I$(XINCLUDESRC) \
-           -I$(FONTINCSRC)
+INCLUDES = -I. -I$(SERVERSRC)/fb -I$(SERVERSRC)/mi -I$(SERVERSRC)/include \
+           -I$(XINCLUDESRC) -I$(FONTINCSRC) -I$(SERVERSRC)/render \
+           -I$(EXTINCSRC) -I..
 
 #if defined(XFree86CustomVersion)
 CUSTOMVERSION = XFree86CustomVersion

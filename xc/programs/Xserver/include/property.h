@@ -41,8 +41,13 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
+/* $XFree86: xc/programs/Xserver/include/property.h,v 1.2 2001/08/01 00:44:58 tsi Exp $ */
+
 #ifndef PROPERTY_H
 #define PROPERTY_H 
+
+#include "window.h"
+
 typedef struct _Property *PropertyPtr;
 
 extern int ChangeWindowProperty(

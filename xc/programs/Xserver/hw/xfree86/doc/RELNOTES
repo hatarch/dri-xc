@@ -44,7 +44,94 @@ enough space to cover them all here.
 
 2.  Summary of new features in 4.1.0.
 
-2.1  X server
+2.1  Card drivers enhancements
+
+   o  more drivers converted to use the 'fb' layer and render extension (and
+     thus supporting anti-aliased TT fonts)
+
+   o  big endian support for the mga and tdfx drivers
+
+   o  ATI Radeon on alpha (Linux)
+
+   o  vmware driver for use by X servers running under a VMWare guest OS
+
+   o  matrox G450 support
+
+   o  support for Trident CyberBladeXP and CyberBladeXPm
+
+   o  support for NVidia GeForce 3
+
+   o  XvImage support for GeForce 3 chips
+
+   o  add 1400x1050 builtin modes
+
+   o  savage driver updates
+
+   o  GLINT driver updates, including support for the SGI 1600SW flat panel
+
+   o  cirrus driver updates
+
+   o  DRI driver for Radeon
+
+   o  acceleration for Trident Cyber9388
+
+2.2  Miscelaneous X Server / Extensions updates
+
+   o  Mesa 3.4.2
+
+   o  FreeType 2.0.2
+
+   o  UCS versions of most bitmap fonts
+
+   o  more locale/international keyboards support
+
+   o  initial DPS extension support
+
+   o  support several 'internet' keyboards additional keys
+
+   o  X11R6.5.1 merge
+
+   o  lots of int10 support bug fixes
+
+   o  add XvMC extension (an experimental, not yet finished video accelera-
+     tion extension)
+
+   o  fix a crash in Shape extension
+
+   o  XFree86-VidModeExtension now allows setting of gamma ramps rather than
+     just gamma values
+
+2.3  New clients - updates to existing clients
+
+   o  add glxgears
+
+   o  add libXmuu (Xmu version that don't rely on Xt/Xaw)
+
+   o  add libGLU
+
+   o  security problem in XAsyncReply
+
+   o  make xdm xinerama-aware (avoid the split login widget)
+
+2.4  Os support
+
+   o  support for DRI on Linux/ppc
+
+   o  i810 and i815 support on FreeBSD
+
+   o  lots for XDarwin updates
+
+   o  lots of Cygwin support updates
+
+2.5  Build updates
+
+   o  new distclean make target
+
+   o  makedepend scripts updates
+
+3.  Summary of new features in 4.0.3.
+
+3.1  X server
 
    o Darwin/Mac OS X is now supported on PowerPC and Intel/x86.  The X server
      runs from the console or in cooperation with the Mac OS X Aqua GUI.  The
@@ -116,7 +203,7 @@ enough space to cover them all here.
 
    o Big endian problems in Xinerama have been fixed.
 
-   o The new "render" extension has been added (see below (section 4.11, page
+   o The new "render" extension has been added (see below (section 5.11, page
      1)).  The design has been extended in the following ways:
 
         o A new FillRectangles request was added.
@@ -235,10 +322,10 @@ enough space to cover them all here.
      some of the bugs in the current options.  A protocol for plugging in
      external modules is also planned.
 
-2.2  X libraries and clients.
+3.2  X libraries and clients.
 
    o Significant updates to the internationalisation support in Xlib (see
-     below (section 2.3, page 1)).
+     below (section 3.3, page 1)).
 
    o Some xfs updates, including font path verification, and new options.
 
@@ -246,7 +333,7 @@ enough space to cover them all here.
 
    o New "xvinfo" client for querying the XVideo extension.
 
-2.3  Fonts and Internationalisation
+3.3  Fonts and Internationalisation
 
    o Many of the "misc" bdf fonts have been updated and extended, and a wider
      range of ISO-8859 subsets have been added.  These are now auto-generated
@@ -275,7 +362,7 @@ enough space to cover them all here.
 
    o XKB keyboard definitions have been added and updated for some countries.
 
-2.4  Platforms
+3.4  Platforms
 
    o Darwin/Mac OS X.
 
@@ -286,9 +373,9 @@ enough space to cover them all here.
    o Support has been added for more Alpha platforms under Linux.  This now
      includes all platforms that require sparse memory mapping.
 
-3.  Drivers
+4.  Drivers
 
-3.1  Video Drivers
+4.1  Video Drivers
 
 XFree86 4.1.0 includes the following video drivers:
 
@@ -330,6 +417,7 @@ XFree86 4.1.0 includes the following video drivers:
 |tseng         | Tseng Labs               |                                  |
 |vesa          | VESA                     | vesa(4)                          |
 |vga           | Generic VGA              | vga(4)                           |
+|vmware        | VMWare guest OS          | vmware(4)                        |
 +--------------+--------------------------+----------------------------------+
 
 Drivers marked with (*) are present in a preliminary form in this release,
@@ -344,7 +432,7 @@ listed above. Further information can be found in README.Darwin.
 
 XFree86 4.1.0 includes the following input drivers:
 
-3.2  Input Drivers
+4.2  Input Drivers
 
           +------------+--------------------+---------------------+
           |Driver Name | Description        | Further Information |
@@ -365,7 +453,7 @@ XFree86 4.1.0 includes the following input drivers:
           |wacom       | Wacom tablets      | wacom(4)            |
           +------------+--------------------+---------------------+
 
-4.  Summary of XFree86 4.
+5.  Summary of XFree86 4.
 
 Unlike XFree86 3.3.x where there are multiple X server binaries, each of
 which drive different hardware, XFree86 4.1.0 has a single X server binary
@@ -379,7 +467,7 @@ IA-64, Sparc, and Mips platforms, and for Darwin on PowerPC.  Work on support
 for additional architectures and operating systems is in progress, and is
 planned for future releases.
 
-4.1  Loader and Modules
+5.1  Loader and Modules
 
 The XFree86 X server has a built-in run-time loader, donated by Metro Link
 <URL:http://www.metrolink.com>.  This loader can load normal object files and
@@ -417,7 +505,7 @@ Note about module security
      hope to have a mechanism for signing/verifying the modules that we
      provide available in a future release.
 
-4.2  Configuration File
+5.2  Configuration File
 
 The X server configuration file format has been extended to handle some of
 the new functionality.  The xf86config utility can be used to generate a
@@ -577,7 +665,7 @@ The config file search patch has been extended, with the directories /etc/X11
 and /usr/X11R6/etc/X11 being added.  The full search path details are docu-
 mented in the XF86Config manual page.
 
-4.3  Command Line Options
+5.3  Command Line Options
 
 The following new X server command line options have been added:
 
@@ -688,13 +776,13 @@ The following X server command line options have been changed since 3.3.x:
           This makes it possible for users to choose from multiple
           config files that the the sysadmin has provided.
 
-4.4  XAA
+5.4  XAA
 
 The XFree86 Acceleration Architecture (XAA) has been completely rewritten
 from scratch for XFree86 4.x.  Most drivers implement acceleration by making
 use of the XAA module.
 
-4.5  Multi-head
+5.5  Multi-head
 
 Some multi-head configurations are supported in XFree86 4.x, primarily with
 multiple PCI/AGP cards.  However, this is an area that is still being worked
@@ -710,7 +798,7 @@ to be resolved.  Some combinations can be made to work better by changing
 which card is the primary card (either by using a different PCI slot, or by
 changing the system BIOS's preference for the primary card).
 
-4.6  Xinerama
+5.6  Xinerama
 
 Xinerama is an X server extension that allows multiple physical screens to
 behave as a single screen.  With traditional multi-head in X11, windows can-
@@ -732,14 +820,14 @@ Known problems:
      an issue that needs to be dealt with in the individual window managers,
      and isn't specifically an XFree86 problem.
 
-4.7  DGA version 2
+5.7  DGA version 2
 
 DGA 2.0 is included in 4.1.0, but is not implemented by all drivers.  Prelim-
 inary documentation for the client libraries can be found in the README.DGA
 document.  A good degree of backwards compatibility with version 1.0 is pro-
 vided.
 
-4.8  DDC
+5.8  DDC
 
 The VESA(R) Display Data Channel (DDC[tm]) standard allows the monitor to
 tell the video card (or on some cases the computer directly) about itself;
@@ -761,7 +849,7 @@ to the and non-DDC default value 75 with the -dpi 75 command line option for
 the X server, or by specifying appropriate screen dimensions with the "Dis-
 playSize" keyword in the "Monitor" section of the config file.
 
-4.9  GLX and the Direct Rendering Infrastructure (DRI)
+5.9  GLX and the Direct Rendering Infrastructure (DRI)
 
 Precision Insight <URL:http://www.precisioninsight.com> (now part of the Pro-
 fessional Services group at VA Linux Systems <URL:http://www.valinux.com>)
@@ -782,7 +870,7 @@ cards, ATI Rage 128, and Matrox G400.  Updated information on DRI compatible
 drivers can be found at the DRI Project <URL:http://dri.sourceforge.net> on
 SourceForge <URL:http://www.sourceforge.net>.
 
-4.10  XVideo Extension (Xv)
+5.10  XVideo Extension (Xv)
 
 The XVideo extension is supported in XFree86 4.x.  An XvQueryPortAttributes
 function has been added as well as support for XvImages.  XvImages are XIm-
@@ -790,7 +878,7 @@ ages in alternate color spaces such as YUV and can be passed to the server
 through shared memory segments.  This allows clients to display YUV data with
 high quality hardware scaling and filtering.
 
-4.11  X Rendering Extension (Render)
+5.11  X Rendering Extension (Render)
 
 The X Rendering extension provides a 2D rendering model that more closely
 matches application demands and hardware capabilities.  It provides a render-
@@ -812,7 +900,7 @@ This allows the client greater control over text rendering and complete
 access to the available font information while still providing hardware
 acceleration.  The Xft library provides font access for Render applications.
 
-4.11.1  The Xft Library
+5.11.1  The Xft Library
 
 On the client side, the Xft library provides access to fonts for applications
 using the FreeType library, version 2.  FreeType currently supports Type1 and
@@ -835,7 +923,7 @@ tion about which directories contain font files and also provides a sophisti-
 cated font aliasing mechanism.  Documentation for that file is included in
 the Xft man page.
 
-4.11.2  FreeType support in Xft
+5.11.2  FreeType support in Xft
 
 XFree86 4.1.0 includes sources for FreeType version 2.0.1, and, by default,
 they are built and installed automatically.
@@ -855,7 +943,7 @@ file installation and aren't compatible with XFree86. Instructions for build-
 ing and installing FreeType can be found in the INSTALL file included with
 the FreeType release.
 
-4.11.3  Application Support For Anti-Aliased Text
+5.11.3  Application Support For Anti-Aliased Text
 
 Only three applications have been modified in XFree86 4.1.0 to work with the
 Render extension and the Xft and FreeType libraries to provide anti-aliased
@@ -876,7 +964,7 @@ aliased, anti-aliased with sub-pixel sampling and regular chunky text, but
 through the Render extension, a path which is currently somewhat slower than
 core text.
 
-4.12  Other extensions
+5.12  Other extensions
 
 The XFree86-Misc extension has not been fully ported to the new server archi-
 tecture yet.  This should be completed in a future release.
@@ -889,7 +977,7 @@ The new xgamma utility makes use of this feature.  Compatibility with the
 3.3.x version of the extension is provided.  The missing parts of this exten-
 sion and some new features should be completed in a future release.
 
-4.13  Xaw
+5.13  Xaw
 
 Two versions of the Xaw library are provided with XFree86 4.x. A version with
 bug fixes and a few binary compatible improvements and a new version with
@@ -948,11 +1036,11 @@ Bug fixes:
    o Several bugs were fixed in the text code, while some code was rewritten
      from scratch.
 
-4.14  Xpm
+5.14  Xpm
 
 Version 3.4k of the Xpm (X pixmap) library is now integrated into XFree86.
 
-4.15  xedit
+5.15  xedit
 
 Xedit have been changed to use most of the new features added to the new ver-
 sion of the Xaw library, and some xedit only features were added. Emacs users
@@ -991,18 +1079,18 @@ xedit. These include:
 
         o C-mode: this mode is expected to be stable, and fully usable.
 
-4.16  Font support
+5.16  Font support
 
 Details about the font support in XFree86 4.x can be found in the
 README.fonts document.
 
-4.17  TrueType support
+5.17  TrueType support
 
 XFree86 4.x comes with two TrueType backends, known as `xfsft' (the
 "freetype" module) and `X-TrueType' (the "xtt" module).  Both of these back-
 ends are based on the FreeType library.
 
-4.18  CID font support
+5.18  CID font support
 
 Support for CID-keyed fonts is included in XFree86 4.x.  The CID-keyed font
 format was designed by Adobe Systems <URL:http://www.adobe.com> for fonts
@@ -1010,7 +1098,7 @@ with large character sets.  The CID-keyed font support in XFree86 was donated
 by SGI <URL:http://www.sgi.com>.  See the LICENSE document for a copy of the
 CID Font Code Public License.
 
-4.19  Internationalisation of the scalable font backends
+5.19  Internationalisation of the scalable font backends
 
 XFree86 4.x has a ``fontenc'' layer to allow the scalable font backends to
 use a common method of font re-encoding.  This re-encoding makes it possible
@@ -1019,14 +1107,14 @@ layer is used by the Type1 and Speedo backends and the `xfsft' version of the
 TrueType backend.  The `X-TrueType' version of the TrueType backend uses a
 different re-encoding method based on loadable encoding modules.
 
-4.20  Large font optimisation
+5.20  Large font optimisation
 
 The glyph metrics array, which all the X clients using a particular font have
 access to, is now placed in shared memory, so as to reduce redundant memory
 consumption.  For non-local clients, the glyph metrics array is transmitted
 in a compressed format.
 
-4.21  Unicode/ISO 10646 support
+5.21  Unicode/ISO 10646 support
 
 What is included in 4.x:
 
@@ -1059,7 +1147,7 @@ What is included in 4.x:
    o Both the xfsft (the "freetype" module) and the X-TrueType (the "xtt"
      module) TrueType font backends support Unicode-encoded fonts.
 
-4.22  Lucidux fonts from Bigelow and Holmes
+5.22  Lucidux fonts from Bigelow and Holmes
 
 XFree86 now includes the ``Lucidux'' family of professionally hinted Type 1
 fonts.  This family consists of the fonts ``Lucidux Serif'', ``Lucidux Sans''
@@ -1072,7 +1160,7 @@ Blenda Horn from Y&Y, Inc.  For more information, please contact
 <design@bigelowandholmes.com> or <sales@yandy.com>, or consult Y&Y's web site
 <URL:http://www.yandy.com>.
 
-4.23  Directory rearrangements
+5.23  Directory rearrangements
 
 Some changes to the installed XFree86 directory structure have been imple-
 mented for 4.x.  One important change is a modified search path for the X
@@ -1083,7 +1171,7 @@ location pointing to the new location.  Some run-time generated files are now
 located under the appropriate subdirectories of /var, again with the relevant
 symbolic links in the old location.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.60 2001/03/02 17:40:48 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.61 2001/06/04 19:01:21 herrb Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/RELNOTES,v 3.97.2.2 2001/06/02 04:44:36 torrey Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/RELNOTES,v 3.99 2001/06/04 19:06:13 herrb Exp $

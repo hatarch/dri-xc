@@ -1,3 +1,4 @@
+/* $XFree86: xc/programs/Xserver/mi/mipolygen.c,v 1.2 2001/05/29 22:24:07 dawes Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
@@ -46,6 +47,7 @@ SOFTWARE.
 #include "miscanfill.h"
 #include "mipoly.h"
 #include "pixmap.h"
+#include "mi.h"
 
 /*
  *
