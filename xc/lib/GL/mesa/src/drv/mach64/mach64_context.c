@@ -197,6 +197,8 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    /* Allocate the vertex buffer
     */
    mmesa->vert_buf = ALIGN_MALLOC(MACH64_BUFFER_SIZE, 32);
+   if ( !mmesa->vert_buf )
+      return GL_FALSE;
    mmesa->vert_used = 0;
    mmesa->vert_total = MACH64_BUFFER_SIZE;
    
@@ -267,7 +269,8 @@ void mach64DestroyContext( __DRIcontextPrivate *driContextPriv  )
       mach64FreeVB( mmesa->glCtx );
 
       /* Free the vertex buffer */
-      ALIGN_FREE( mmesa->vert_buf );
+      if ( mmesa->vert_buf )
+	 ALIGN_FREE( mmesa->vert_buf );
       
       /* free the Mesa context */
       mmesa->glCtx->DriverCtx = NULL;
