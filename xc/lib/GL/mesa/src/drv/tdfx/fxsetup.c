@@ -738,8 +738,12 @@ fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
 
     if (!(((tstate & T0_IN_TMU0) && (tstate & T1_IN_TMU1)) ||
           ((tstate & T0_IN_TMU1) && (tstate & T1_IN_TMU0)))) {
-        if (tObj0 == tObj1)
-            fxTMMoveInTM_NoLock(fxMesa, tObj1, FX_TMU_BOTH);
+        if (tObj0 == tObj1) {
+            if (shared->umaTexMemory)
+               fxTMMoveInTM_NoLock(fxMesa, tObj1, FX_TMU0);
+            else
+               fxTMMoveInTM_NoLock(fxMesa, tObj1, FX_TMU_BOTH);
+        }
         else {
             /* Find the minimal way to correct the situation */
             if ((tstate & T0_IN_TMU0) || (tstate & T1_IN_TMU1)) {
