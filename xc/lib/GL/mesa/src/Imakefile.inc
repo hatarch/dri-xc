@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/Imakefile.inc,v 1.7 2002/02/23 00:45:46 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/Imakefile.inc,v 1.8 2002/11/14 21:01:16 tsi Exp $
 
 #ifndef MesaBuildDir
 #define MesaBuildDir $(GLXLIBSRC)/mesa/src/
@@ -55,7 +55,6 @@ COREMESABASESRCS = \
 		$(MESABUILDDIR)light.c \
 		$(MESABUILDDIR)lines.c \
 		$(MESABUILDDIR)matrix.c \
-		$(MESABUILDDIR)mmath.c \
 		$(MESABUILDDIR)pixel.c \
 		$(MESABUILDDIR)points.c \
 		$(MESABUILDDIR)polygon.c \
@@ -99,7 +98,6 @@ COREMESASRCS = $(COREMESABASESRCS) \
 		$(MESABUILDDIR)swrast/s_drawpix.c \
 		$(MESABUILDDIR)swrast/s_feedback.c \
 		$(MESABUILDDIR)swrast/s_fog.c \
-		$(MESABUILDDIR)swrast/s_histogram.c \
 		$(MESABUILDDIR)swrast/s_imaging.c \
 		$(MESABUILDDIR)swrast/s_lines.c \
 		$(MESABUILDDIR)swrast/s_logic.c \
@@ -178,7 +176,10 @@ LinkSourceFile(imports.c, $(MESASRCDIR)/src)
 LinkSourceFile(light.c, $(MESASRCDIR)/src)
 LinkSourceFile(lines.c, $(MESASRCDIR)/src)
 LinkSourceFile(matrix.c, $(MESASRCDIR)/src)
-LinkSourceFile(mmath.c, $(MESASRCDIR)/src)
+LinkSourceFile(nvfragparse.c, $(MESASRCDIR)/src)
+LinkSourceFile(nvprogram.c, $(MESASRCDIR)/src)
+LinkSourceFile(nvvertexec.c, $(MESASRCDIR)/src)
+LinkSourceFile(nvvertparse.c, $(MESASRCDIR)/src)
 LinkSourceFile(pixel.c, $(MESASRCDIR)/src)
 LinkSourceFile(points.c, $(MESASRCDIR)/src)
 LinkSourceFile(polygon.c, $(MESASRCDIR)/src)
@@ -239,7 +240,10 @@ COREMESABASEOBJS = \
 		$(MESABUILDDIR)light.o \
 		$(MESABUILDDIR)lines.o \
 		$(MESABUILDDIR)matrix.o \
-		$(MESABUILDDIR)mmath.o \
+		$(MESABUILDDIR)nvfragparse.o \
+		$(MESABUILDDIR)nvprogram.o \
+		$(MESABUILDDIR)nvvertexec.o \
+		$(MESABUILDDIR)nvvertparse.o \
 		$(MESABUILDDIR)pixel.o \
 		$(MESABUILDDIR)points.o \
 		$(MESABUILDDIR)polygon.o \
@@ -270,7 +274,7 @@ GLAPINOOPUOBJS = $(MESABUILDDIR)unshared/glapinoop.o
  GLTHREADUOBJS = $(MESABUILDDIR)unshared/glthread.o
 #endif
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
 COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/api_arrayelt.o \
 		$(MESABUILDDIR)unshared/api_eval.o \
@@ -306,7 +310,10 @@ COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/light.o \
 		$(MESABUILDDIR)unshared/lines.o \
 		$(MESABUILDDIR)unshared/matrix.o \
-		$(MESABUILDDIR)unshared/mmath.o \
+		$(MESABUILDDIR)unshared/nvfragparse.o \
+		$(MESABUILDDIR)unshared/nvprogram.o \
+		$(MESABUILDDIR)unshared/nvvertexec.o \
+		$(MESABUILDDIR)unshared/nvvertparse.o \
 		$(MESABUILDDIR)unshared/pixel.o \
 		$(MESABUILDDIR)unshared/points.o \
 		$(MESABUILDDIR)unshared/polygon.o \
@@ -375,7 +382,10 @@ COREMESABASEDOBJS = $(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/light.o \
 		$(MESABUILDDIR)debugger/lines.o \
 		$(MESABUILDDIR)debugger/matrix.o \
-		$(MESABUILDDIR)debugger/mmath.o \
+		$(MESABUILDDIR)debugger/nvfragparse.o \
+		$(MESABUILDDIR)debugger/nvprogram.o \
+		$(MESABUILDDIR)debugger/nvvertexec.o \
+		$(MESABUILDDIR)debugger/nvvertparse.o \
 		$(MESABUILDDIR)debugger/pixel.o \
 		$(MESABUILDDIR)debugger/points.o \
 		$(MESABUILDDIR)debugger/polygon.o \
@@ -441,7 +451,10 @@ COREMESABASEPOBJS = $(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/light.o \
 		$(MESABUILDDIR)profiled/lines.o \
 		$(MESABUILDDIR)profiled/matrix.o \
-		$(MESABUILDDIR)profiled/mmath.o \
+		$(MESABUILDDIR)profiled/nvfragparse.o \
+		$(MESABUILDDIR)profiled/nvprogram.o \
+		$(MESABUILDDIR)profiled/nvvertexec.o \
+		$(MESABUILDDIR)profiled/nvvertparse.o \
 		$(MESABUILDDIR)profiled/pixel.o \
 		$(MESABUILDDIR)profiled/points.o \
 		$(MESABUILDDIR)profiled/polygon.o \
