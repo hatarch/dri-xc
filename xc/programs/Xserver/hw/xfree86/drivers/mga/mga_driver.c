@@ -305,6 +305,22 @@ static const char *drmSymbols[] = {
     "drmMapBufs",
     "drmMarkBufs",
     "drmUnmapBufs",
+    "drmAgpAcquire",
+    "drmAgpRelease",
+    "drmAgpEnable",
+    "drmAgpAlloc",
+    "drmAgpFree",
+    "drmAgpBind",
+    "drmAgpUnbind",
+    "drmAgpVersionMajor",
+    "drmAgpVersionMinor",
+    "drmAgpGetMode",
+    "drmAgpBase",
+    "drmAgpSize",
+    "drmAgpMemoryUsed",
+    "drmAgpMemoryAvail",
+    "drmAgpVendorId",
+    "drmAgpDeviceId",
     NULL
 };
 
@@ -2128,16 +2144,11 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 #ifdef XF86DRI
    if (pMGA->directRenderingEnabled) {
        DRILock(screenInfo.screens[pScrn->scrnIndex]);
-       /* TDFXSwapContextPrivate(screenInfo.screens[pScrn->scrnIndex]); */
+       MGASwapContext(screenInfo.screens[pScrn->scrnIndex]);
    }
 #endif
      
     (*pMga->Restore)(pScrn, vgaReg, mgaReg, FALSE);
-
-#ifdef XF86DRI
-   if (pMGA->directRenderingEnabled)
-     DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
-#endif
      
     MGAStormSync(pScrn);
     MGAStormEngineInit(pScrn);
@@ -2151,6 +2162,11 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     }
 
     pMga->CurrentLayout.mode = mode;
+   
+#ifdef XF86DRI
+   if (pMGA->directRenderingEnabled)
+     DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+#endif
 
     return TRUE;
 }
@@ -2311,7 +2327,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
       */
      pMGA->directRenderingEnabled = MGADRIScreenInit(pScreen);
      /* Force the initialization of the context */
-     /* TDFXLostContext(pScreen); */
+     MGALostContext(pScreen);
 #endif
      
    
@@ -2449,7 +2465,12 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
    }
    if (pMGA->directRenderingEnabled) {
        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering enabled\n");
-       /* TDFXSetLFBConfig(pTDFX); */
+#if 0
+      /* My driver doesn't fool with the fb start address so it
+       * shouldn't need it
+       */
+       TDFXSetLFBConfig(pTDFX);
+#endif
    } else {
        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering disabled\n");
    }
