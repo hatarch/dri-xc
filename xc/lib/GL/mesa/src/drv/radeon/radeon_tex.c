@@ -753,7 +753,7 @@ static void radeonDDTexParameter( GLcontext *ctx, GLenum target,
     * created with current state before it is used, so we don't have
     * to do anything now.
     */
-   if ( !t || !t->bound )
+   if ( !t )
       return;
 
    if ( ( target != GL_TEXTURE_2D ) &&
