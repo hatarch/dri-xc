@@ -2926,7 +2926,7 @@ typedef void (APIENTRY * PFNGLTEXTURECOLORMASKSGISPROC) (GLboolean red, GLboolea
 #endif
 
 #ifndef GL_MESA_packed_depth_stencil
-#ifndef GL_MESA_packed_depth_stencil 1
+#define GL_MESA_packed_depth_stencil 1
 #endif
 
 #ifdef __cplusplus
