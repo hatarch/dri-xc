@@ -410,7 +410,6 @@ XMesaMakeCurrent(__DRIcontextPrivate * driContextPriv,
         gl_make_current2(fxMesa->glCtx, driDrawPriv->mesaBuffer,
                          driReadPriv->mesaBuffer);
 
-        fxSetupDDPointers(fxMesa->glCtx);
         if (!fxMesa->glCtx->Viewport.Width)
             gl_Viewport(fxMesa->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h);
     }
