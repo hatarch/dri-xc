@@ -174,7 +174,7 @@ Bool XF86SmtInit(Display *dpy, int eventBase, int errorBase,
     GetReq(XF86SmtInit, req);
     req->reqType    = info->codes->major_opcode;
     req->smtReqType = X_XF86SmtInit;
-    req->size       = request_size ? request_size : XF86SMT_DEFAULT_SIZE;
+    req->size       = request_size;
     req->uid        = getuid();
     if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) {
 	UnlockDisplay(dpy);
