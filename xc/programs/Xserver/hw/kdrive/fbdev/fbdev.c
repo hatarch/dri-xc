@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/fbdev/fbdev.c,v 1.7 2000/09/22 06:25:08 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/fbdev/fbdev.c,v 1.10 2000/10/03 17:22:14 keithp Exp $ */
 
 #include "fbdev.h"
 
@@ -136,13 +136,14 @@ fbdevScreenInitialize (KdScreenInfo *screen, FbdevScrPriv *scrpriv)
 	priv->var.bits_per_pixel == 16)
     {
 	fake24 = TRUE;
+	scrpriv->shadow = TRUE;
+	scrpriv->rotate = FALSE;
 	screen->fb[0].redMask = 0xff0000;
 	screen->fb[0].greenMask = 0x00ff00;
 	screen->fb[0].blueMask = 0x0000ff;
 	screen->width = priv->var.xres;
 	screen->height = priv->var.yres;
 	screen->softCursor = TRUE;
-	return KdShadowScreenInit (screen);
     }
     else
 #endif
@@ -164,9 +165,13 @@ fbdevScreenInitialize (KdScreenInfo *screen, FbdevScrPriv *scrpriv)
 	    screen->width = priv->var.yres;
 	    screen->height = priv->var.xres;
 	    screen->softCursor = TRUE;
-	    return KdShadowScreenInit (screen);
 	}
     }
+    if (scrpriv->rotate)
+	scrpriv->shadow = TRUE;
+    if (scrpriv->shadow)
+	return KdShadowScreenInit (screen);
+    return TRUE;
 }
 
 Bool
@@ -177,6 +182,7 @@ fbdevScreenInit (KdScreenInfo *screen)
     scrpriv = xalloc (sizeof (FbdevScrPriv));
     if (!scrpriv)
 	return FALSE;
+    memset (scrpriv, '\0', sizeof (FbdevScrPriv));
     if (!fbdevScreenInitialize (screen, scrpriv))
     {
 	xfree (scrpriv);
@@ -293,23 +299,30 @@ fbdevInitScreen (ScreenPtr pScreen)
     ShadowUpdateProc	update;
     ShadowWindowProc	window;
 
+    if (scrpriv->shadow)
+    {
+        window = fbdevWindowLinear;
 #ifdef FAKE24_ON_16
-    if (pScreenPriv->screen->fb[0].bitsPerPixel == 24 && priv->var.bits_per_pixel == 16)
-    {
-	return KdShadowInitScreen (pScreen, fbdevUpdateFake24, fbdevWindowLinear);
-    }
-    else
+	if (pScreenPriv->screen->fb[0].bitsPerPixel == 24 && priv->var.bits_per_pixel == 16)
+	{
+	    update = fbdevUpdateFake24;
+	}
+	else
 #endif /* FAKE24_ON_16 */
-    if (scrpriv->rotate)
-    {
-	window = fbdevWindowLinear;
-	switch (pScreenPriv->screen->fb[0].bitsPerPixel) {
-	case 8:
-	    update = shadowUpdateRotate8; break;
-	case 16:
-	    update = shadowUpdateRotate16; break;
-	case 32:
-	    update = shadowUpdateRotate32; break;
+	{
+	    update = shadowUpdatePacked;
+	    if (scrpriv->rotate)
+	    {
+		window = fbdevWindowLinear;
+		switch (pScreenPriv->screen->fb[0].bitsPerPixel) {
+		case 8:
+		    update = shadowUpdateRotate8; break;
+		case 16:
+		    update = shadowUpdateRotate16; break;
+		case 32:
+		    update = shadowUpdateRotate32; break;
+		}
+	    }
 	}
 	return KdShadowInitScreen (pScreen, update, window);
     }
@@ -382,7 +395,11 @@ fbdevDPMS (ScreenPtr pScreen, int mode)
     FbdevPriv	*priv = pScreenPriv->card->driver;
 
 #ifdef FBIOPUT_POWERMODE
-    if (!ioctl (priv->fd, FBIOPUT_POWERMODE, &mode))
+    if (ioctl (priv->fd, FBIOPUT_POWERMODE, &mode) >= 0)
+	return TRUE;
+#endif
+#ifdef FBIOBLANK
+    if (ioctl (priv->fd, FBIOBLANK, mode ? mode + 1 : 0) >= 0)
 	return TRUE;
 #endif
     return FALSE;
@@ -401,6 +418,10 @@ fbdevRestore (KdCardInfo *card)
 void
 fbdevScreenFini (KdScreenInfo *screen)
 {
+    FbdevScrPriv	*scrpriv = screen->driver;
+    
+    if (scrpriv->shadow)
+	KdShadowScreenFini (screen);
 }
 
 void

@@ -20,6 +20,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
+/* $XFree86: xc/lib/X11/LiProps.c,v 1.2 2000/09/26 15:56:51 tsi Exp $ */
 
 #define NEED_REPLIES
 #include "Xlibint.h"
@@ -53,7 +54,7 @@ int *n_props;  /* RETURN */
 	    SyncHandle();
 	    return (Atom *) NULL;
 	}
-	_XRead32 (dpy, (char *) properties, nbytes);
+	_XRead32 (dpy, (long *) properties, nbytes);
     }
     else properties = (Atom *) NULL;
 

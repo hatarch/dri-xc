@@ -21,14 +21,14 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/kkeymap.h,v 1.2 2000/02/23 20:29:54 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/kkeymap.h,v 1.3 2000/09/26 04:29:54 keithp Exp $ */
 /*
  *  All global variables and functions pertaining to keyboard key mapping
  *  live in this header file.
  */
 
-#ifndef _KDKEYMP_H
-#define _KDKEYMP_H
+#ifndef _KKEYMAP_H
+#define _KKEYMAP_H
 
 /* Offset of MIN_SCANCODE to 8 (X minimum scancode value) */
 #define KD_KEY_OFFSET	(8 - kdMinScanCode)
@@ -50,4 +50,9 @@ extern CARD8		kdModMap[MAP_LENGTH];
     
 extern KeySymsRec	kdKeySyms;
 
-#endif /* _WINKEYMP_H */
+typedef struct {
+    KeySym  modsym;
+    int	    modbit;
+} KdKeySymModsRec;
+
+#endif /* _KKEYMAP_H */

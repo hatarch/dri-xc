@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/aticlock.c,v 1.12 2000/08/22 21:54:29 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/aticlock.c,v 1.14 2000/10/11 22:52:54 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -198,6 +198,8 @@
 #include "atidac.h"
 #include "atidsp.h"
 #include "atimach64io.h"
+#include "atimode.h"
+#include "atiwonderio.h"
 
 /*
  * Definitions related to non-programmable clock generators.
@@ -466,7 +468,7 @@ ATIMatchClockLine
 
 #ifndef AVOID_CPIO
 
-        /* Only Mach64's and Rage128's can have programmable clocks */
+        /* Only Mach64's and later can have programmable clocks */
         if ((ClockChipIndex >= ATI_CLOCK_MACH64A) &&
             (pATI->Adapter < ATI_ADAPTER_MACH64))
             break;
@@ -778,7 +780,7 @@ ProbeClocks:
              * cannot reliably be prevented from enabling frequencies that are
              * greater than what the adapter can handle.
              */
-            ATIAdapterSave(pScreenInfo, pATI, &pATI->OldHW);
+            ATIModeSave(pScreenInfo, pATI, &pATI->OldHW);
 
             /* Ensure clock select pins are not OR'ed with anything */
             if (pATI->CPIO_VGAWonder && (pATI->OldHW.crtc == ATI_CRTC_VGA))
@@ -972,7 +974,8 @@ ProbeClocks:
         {
             if (ClockIndex == CalibrationClockNumber)
                 pScreenInfo->clock[ClockIndex] = CalibrationClockValue;
-            else        /* Round to the nearest 10 kHz */
+            else if (pScreenInfo->clock[ClockIndex])
+                /* Round to the nearest 10 kHz */
                 pScreenInfo->clock[ClockIndex] =
                     (((ScaleFactor / (double)pScreenInfo->clock[ClockIndex]) +
                       5) / 10) * 10;
@@ -985,7 +988,7 @@ ProbeClocks:
         if (pATI->VGAAdapter != ATI_ADAPTER_NONE)
         {
             /* Restore video state */
-            ATIAdapterSet(pScreenInfo, pATI, &pATI->OldHW);
+            ATIModeSet(pScreenInfo, pATI, &pATI->OldHW);
             xfree(pATI->OldHW.frame_buffer);
             pATI->OldHW.frame_buffer = NULL;
         }

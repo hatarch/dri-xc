@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaalocal.h,v 1.27 2000/09/20 02:05:41 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaalocal.h,v 1.31 2000/10/21 22:26:20 mvojkovi Exp $ */
 
 #ifndef _XAALOCAL_H
 #define _XAALOCAL_H
@@ -1527,6 +1527,7 @@ void XAARemoveAreaCallback(FBAreaPtr area);
 void XAAMoveOutOffscreenPixmap(PixmapPtr pPix); 
 Bool XAAInitStateWrap(ScreenPtr pScreen, XAAInfoRecPtr infoRec);
 
+#ifdef RENDER
 void
 XAAComposite (CARD8      op,
 	      PicturePtr pSrc,
@@ -1551,6 +1552,36 @@ XAAGlyphs (CARD8         op,
 	   int           nlist,
 	   GlyphListPtr  list,
 	   GlyphPtr      *glyphs);
+
+
+Bool
+XAADoComposite (CARD8      op,
+	      PicturePtr pSrc,
+	      PicturePtr pMask,
+	      PicturePtr pDst,
+	      INT16      xSrc,
+	      INT16      ySrc,
+	      INT16      xMask,
+	      INT16      yMask,
+	      INT16      xDst,
+	      INT16      yDst,
+	      CARD16     width,
+	      CARD16     height);
+
+
+/* helpers */
+void
+XAA_888_plus_PICT_a8_to_8888 (
+    CARD32 color,
+    CARD8  *alphaPtr,   /* in bytes */
+    int    alphaPitch,
+    CARD32  *dstPtr,
+    int    dstPitch,	/* in dwords */
+    int    width,
+    int    height
+);
+
+#endif
     
 
 extern GCOps XAAFallbackOps;
@@ -1609,7 +1640,8 @@ CARD32 XAAReverseBitOrder(CARD32 data);
 
 #define CHECK_PLANEMASK(pGC, flags) \
 	(!(flags & NO_PLANEMASK) || \
-	((pGC->planemask & infoRec->FullPlanemask) == infoRec->FullPlanemask))
+	((pGC->planemask & infoRec->FullPlanemasks[pGC->depth - 1]) == \
+          infoRec->FullPlanemasks[pGC->depth - 1]))
 
 #define CHECK_COLORS(pGC, flags) \
 	(!(flags & RGB_EQUAL) || \
@@ -1627,6 +1659,9 @@ CARD32 XAAReverseBitOrder(CARD32 data);
 
 #define OFFSCREEN_PIXMAP_LOCKED(pPix)\
         ((XAA_GET_PIXMAP_PRIVATE((PixmapPtr)(pPix)))->flags & LOCKED_PIXMAP)
+
+#define XAA_DEPTH_BUG(pGC) \
+        ((pGC->depth == 32) && (pGC->bgPixel == 0xffffffff))
 
 #define DELIST_OFFSCREEN_PIXMAP(pPix) { \
 	PixmapLinkPtr _pLink, _prev; \

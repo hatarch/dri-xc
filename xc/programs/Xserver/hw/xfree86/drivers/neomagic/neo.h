@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo.h,v 1.14 2000/09/19 12:46:17 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo.h,v 1.16 2000/09/26 15:57:13 tsi Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -160,6 +160,7 @@ typedef struct {
     /* Hardware cursor address */
     unsigned int CursorAddress;
     Bool UseHWCursor;
+    Bool NoCursorMode;
     unsigned char CursTemp[1024];
     /* Boundaries of the pixmap cache */
     unsigned int cacheStart;
@@ -189,12 +190,12 @@ typedef struct neoRec
     EntityInfoPtr pEnt;
     XAAInfoRecPtr	AccelInfoRec;
     NEOACLRec Accel;
-    unsigned int NeoMMIOAddr;
-    unsigned int NeoLinearAddr;
+    unsigned long NeoMMIOAddr;
+    unsigned long NeoLinearAddr;
     unsigned char* NeoMMIOBase;
     unsigned char* NeoFbBase;
     long NeoFbMapSize;
-    unsigned int vgaIOBase;
+    unsigned long vgaIOBase;
     DGAModePtr		DGAModes;
     int			numDGAModes;
     Bool		DGAactive;

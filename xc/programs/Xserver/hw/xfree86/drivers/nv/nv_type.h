@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_type.h,v 1.14 2000/08/15 22:05:01 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_type.h,v 1.17 2000/10/09 20:26:24 eich Exp $ */
 
 #ifndef __NV_STRUCT_H__
 #define __NV_STRUCT_H__
@@ -8,6 +8,7 @@
 #include "vgaHW.h"
 #include "xaa.h"
 #include "xf86Cursor.h"
+#include "xf86int10.h"
 
 #define SetBitField(value,from,to) SetBF(to, GetBF(value,from))
 #define SetBit(n) (1<<(n))
@@ -57,7 +58,7 @@ typedef struct {
     int                 ChipRev;
     Bool                Primary;
     CARD32              IOAddress;
-    CARD32              FbAddress;
+    unsigned long       FbAddress;
     int                 FbBaseReg;
     unsigned char *     IOBase;
     unsigned char *     FbBase;
@@ -111,6 +112,7 @@ typedef struct {
     void                (*DDC1SetSpeed)(ScrnInfoPtr, xf86ddcSpeed);
     Bool                (*i2cInit)(ScrnInfoPtr);
     I2CBusPtr           I2C;
+  xf86Int10InfoPtr pInt;
 } NVRec, *NVPtr;
 
 #define NVPTR(p) ((NVPtr)((p)->driverPrivate))

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/render.c,v 1.4 2000/09/22 06:02:21 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/render.c,v 1.5 2000/10/13 02:51:03 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -294,7 +294,6 @@ ProcRenderQueryPictFormats (ClientPtr client)
     for (s = 0; s < screenInfo.numScreens; s++)
     {
 	pScreen = screenInfo.screens[s];
-	ps = GetPictureScreen(pScreen);
 	pictDepth = (xPictDepth *) (pictScreen + 1);
 	ndepth = 0;
 	for (d = 0; d < pScreen->numDepths; d++)
@@ -331,7 +330,11 @@ ProcRenderQueryPictFormats (ClientPtr client)
 	    pictDepth = (xPictDepth *) pictVisual;
 	}
 	pictScreen->nDepth = ndepth;
-	pictScreen->fallback = ps->fallback->id;
+	ps = GetPictureScreen(pScreen);
+	if (ps)
+	    pictScreen->fallback = ps->fallback->id;
+	else
+	    pictScreen->fallback = 0;
 	if (client->swapped)
 	{
 	    swapl (&pictScreen->nDepth, n);

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/Imakefile,v 1.19 2000/09/20 00:09:19 keithp Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/Imakefile,v 1.23 2000/10/17 16:53:17 tsi Exp $
 XCOMM
 XCOMM Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
 XCOMM
@@ -29,8 +29,8 @@ CCOPTIONS = ATIDriverCCOptions
 #endif
 
 #if DoLoadableServer
-ATIMODSRC = atimodule.c
-ATIMODOBJ = atimodule.o
+MODSRCS = atiload.c atimodule.c
+MODOBJS = atiload.o atimodule.o
 #endif
 
 /*
@@ -61,15 +61,15 @@ ATIMODOBJ = atimodule.o
 # ifndef ATIAvoidCPIO
 #  define ATIAvoidCPIO NO
 # endif
-#else
+#elif defined(SparcArchitecture) || 1
 # undef ATIAvoidCPIO    /* Clobber any previous setting */
 # define ATIAvoidCPIO YES
 #endif
 
 #if !ATIAvoidCPIO
 
-CPIOSRCS = atibank.c atibios.c atiio.c ativga.c atiwonder.c
-CPIOOBJS = atibank.o atibios.o atiio.o ativga.o atiwonder.o
+CPIOSRCS = atibank.c atibios.c ativga.c ativgaio.c atiwonder.c atiwonderio.c
+CPIOOBJS = atibank.o atibios.o ativga.o ativgaio.o atiwonder.o atiwonderio.o
 
 #else
 
@@ -78,16 +78,16 @@ DEFINES = -DAVOID_CPIO
 #endif
 
 SRCS = ati.c atiadapter.c atiadjust.c atibus.c atichip.c aticlock.c \
-       aticonsole.c atidac.c atidga.c atidsp.c atiident.c atilock.c \
-       atimach64.c atimach64io.c $(ATIMODSRC) atioption.c atipreinit.c \
+       aticonfig.c aticonsole.c atidac.c atidga.c atidsp.c atiident.c \
+       atilock.c atimach64.c atimach64io.c atimode.c atioption.c atipreinit.c \
        atiprint.c atiprobe.c atiscreen.c atiutil.c ativalid.c atividmem.c \
-       $(CPIOSRCS)
+       $(MODSRCS) $(CPIOSRCS)
 
 OBJS = ati.o atiadapter.o atiadjust.o atibus.o atichip.o aticlock.o \
-       aticonsole.o atidac.o atidga.o atidsp.o atiident.o atilock.o \
-       atimach64.o atimach64io.o  $(ATIMODOBJ) atioption.o atipreinit.o \
+       aticonfig.o aticonsole.o atidac.o atidga.o atidsp.o atiident.o \
+       atilock.o atimach64.o atimach64io.o atimode.o atioption.o atipreinit.o \
        atiprint.o atiprobe.o atiscreen.o atiutil.o ativalid.o atividmem.o \
-       $(CPIOOBJS)
+       $(MODOBJS) $(CPIOOBJS)
 
 #if defined(XF86DriverSDK)
 INCLUDES = -I. -I../../include
@@ -100,7 +100,7 @@ INCLUDES = -I. -I$(XF86COMSRC) -I$(XF86OSSRC) -I$(XF86SRC) \
            -I$(SERVERSRC)/cfb -I$(SERVERSRC)/mfb \
            -I$(SERVERSRC)/mi -I$(SERVERSRC)/include \
            -I$(SERVERSRC)/Xext -I$(XINCLUDESRC) -I$(FONTINCSRC) \
-	   -I$(EXTINCSRC) -I$(SERVERSRC)/render
+           -I$(EXTINCSRC) -I$(SERVERSRC)/render
 #endif
 
 #if MakeHasPosixVariableSubstitutions
@@ -137,6 +137,8 @@ InstallDriverSDKNonExecFile(atichip.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atichip.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(aticlock.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(aticlock.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(aticonfig.c,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(aticonfig.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(aticonsole.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(aticonsole.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(aticrtc.h,$(DRIVERSDKDIR)/drivers/ati)
@@ -148,16 +150,18 @@ InstallDriverSDKNonExecFile(atidsp.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atidsp.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atiident.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atiident.h,$(DRIVERSDKDIR)/drivers/ati)
-InstallDriverSDKNonExecFile(atiio.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atiio.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(atiload.c,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(atiload.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atilock.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atilock.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atimach64.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atimach64.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atimach64io.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atimach64io.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(atimode.c,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(atimode.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atimodule.c,$(DRIVERSDKDIR)/drivers/ati)
-InstallDriverSDKNonExecFile(atimodule.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atimono.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atioption.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atioption.h,$(DRIVERSDKDIR)/drivers/ati)
@@ -180,9 +184,13 @@ InstallDriverSDKNonExecFile(ativalid.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(ativersion.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(ativga.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(ativga.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(ativgaio.c,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(ativgaio.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atividmem.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atividmem.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atiwonder.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atiwonder.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(atiwonderio.c,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(atiwonderio.h,$(DRIVERSDKDIR)/drivers/ati)
 
 InstallDriverSDKObjectModule(ati,$(DRIVERSDKMODULEDIR),drivers)

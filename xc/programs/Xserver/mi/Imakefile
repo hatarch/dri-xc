@@ -1,5 +1,5 @@
 XCOMM $XConsortium: Imakefile /main/44 1996/12/02 10:22:16 lehors $
-XCOMM $XFree86: xc/programs/Xserver/mi/Imakefile,v 3.30 2000/03/31 22:55:54 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/mi/Imakefile,v 3.31 2000/10/02 22:54:35 keithp Exp $
 #include <Server.tmpl>
 
 #if ! HasCbrt
@@ -47,7 +47,7 @@ EXT_DEFINES = ExtensionDefines -UXINPUT -UXF86VIDMODE -UXFreeXDGA -UXF86MISC \
 EXT_DEFINES = ExtensionDefines
 #endif
 
-INCLUDES = -I. -I../include -I../../../include/fonts \
+INCLUDES = -I. -I../include -I../../../include/fonts -I../render \
            -I$(XINCLUDESRC) -I$(FONTINCSRC) -I$(EXTINCSRC) -I$(SERVERSRC)/Xext
 LINTLIBS = ../dix/llib-ldix.ln ../os/llib-los.ln
 

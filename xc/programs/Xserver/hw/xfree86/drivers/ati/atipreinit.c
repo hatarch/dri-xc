@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atipreinit.c,v 1.32 2000/08/28 14:20:44 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atipreinit.c,v 1.37 2000/10/26 11:47:45 tsi Exp $ */
 /*
  * Copyright 1999 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -26,17 +26,19 @@
 #include "atiadjust.h"
 #include "atibus.h"
 #include "atichip.h"
+#include "aticonfig.h"
 #include "atidac.h"
 #include "atidsp.h"
 #include "atiident.h"
+#include "atiload.h"
 #include "atilock.h"
 #include "atimach64.h"
 #include "atimach64io.h"
-#include "atimodule.h"
-#include "atioption.h"
+#include "atimode.h"
 #include "atipreinit.h"
 #include "atiprint.h"
 #include "atividmem.h"
+#include "atiwonderio.h"
 
 #include "vbe.h"
 #include "xf86RAC.h"
@@ -488,6 +490,7 @@ ATIPreInit
 
             case ATI_CHIPSET_MACH64:
             case ATI_CHIPSET_RAGE128:
+            case ATI_CHIPSET_RADEON:
                 pATI->Chipset = ATI_CHIPSET_ATI;
                 break;
 
@@ -614,8 +617,6 @@ ATIPreInit
     pATI->Block0Base = 0;       /* Might no longer be valid */
     if ((pVideo = pATI->PCIInfo))
     {
-        ATIRefreshPCIBases(pVideo, pVideo->thisCard);
-
         if (pATI->CPIODecoding == BLOCK_IO)
             pATI->CPIOBase = pVideo->ioBase[1];
 
@@ -1707,13 +1708,13 @@ ATIPreInit
                 if (!pATI->PCIInfo)
                 {
                     if (pATI->Chip == ATI_CHIP_88800CX)
-                        IOValue2 = ~((unsigned long)((1 << 23) - 1));
+                        IOValue2 = ~((CARD32)((1 << 23) - 1));
                     else if (pATI->Chip >= ATI_CHIP_88800GXE)
-                        IOValue2 = ~((unsigned long)((1 << 24) - 1));
+                        IOValue2 = ~((CARD32)((1 << 24) - 1));
                     else if (pATI->VideoRAM >= 4096)
-                        IOValue2 = ~((unsigned long)((1 << 23) - 1));
+                        IOValue2 = ~((CARD32)((1 << 23) - 1));
                     else
-                        IOValue2 = ~((unsigned long)((1 << 22) - 1));
+                        IOValue2 = ~((CARD32)((1 << 22) - 1));
 
                     if ((IOValue2 &= pGDev->MemBase) &&
                         (IOValue2 <= (MaxBits(CFG_MEM_AP_LOC) << 22)))
@@ -1887,7 +1888,7 @@ ATIPreInit
      * After BIOS initialisation, the accelerator (if any) and the VGA won't
      * necessarily agree on the amount of video memory, depending on whether or
      * where the memory boundary is configured.  Any discrepancy will be
-     * resolved by ATIAdapterPreInit().
+     * resolved by ATIModePreInit().
      *
      * However, it's possible that there is more video memory than VGA Wonder
      * can architecturally handle.
@@ -2557,7 +2558,7 @@ ATIPreInit
     } while ((pMode = pMode->next) != pScreenInfo->modes);
 
     /* Initialise CRTC code */
-    ATIAdapterPreInit(pScreenInfo, pATI, &pATI->NewHW);
+    ATIModePreInit(pScreenInfo, pATI, &pATI->NewHW);
 
     if (!pScreenInfo->chipset || !*pScreenInfo->chipset)
         pScreenInfo->chipset = (char *)ATIChipsetNames[0];
