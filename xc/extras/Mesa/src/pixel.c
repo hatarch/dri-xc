@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  4.0.3
+ * Version:  4.0.4
  *
  * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
  *
@@ -223,11 +223,12 @@ _mesa_PixelStorei( GLenum pname, GLint param )
 	 ctx->Unpack.Alignment = param;
 	 break;
       case GL_UNPACK_CLIENT_STORAGE_APPLE:
-	 if (param == (GLint)ctx->Unpack.ClientStorage)
-	    return;
-	 FLUSH_VERTICES(ctx, _NEW_PACKUNPACK);
+         if (param == (GLint)ctx->Unpack.ClientStorage)
+            return;
+         FLUSH_VERTICES(ctx, _NEW_PACKUNPACK);
          ctx->Unpack.ClientStorage = param ? GL_TRUE : GL_FALSE;
-	 break;
+         break;
+
       default:
 	 _mesa_error( ctx, GL_INVALID_ENUM, "glPixelStore" );
 	 return;
