@@ -57,6 +57,19 @@ extern void i830DDInitIoctlFuncs( GLcontext *ctx );
 extern void i830CopyBuffer( const __DRIdrawablePrivate *dpriv );
 extern void i830PageFlip( const __DRIdrawablePrivate *dpriv );
 
+extern void i830EmitBlitLocked( i830ContextPtr imesa,
+				GLuint cpp,
+				GLshort src_pitch,
+				GLuint  src_offset,
+				GLshort dst_pitch,
+				GLuint  dst_offset,
+				GLshort srcx, GLshort srcy,
+				GLshort dstx, GLshort dsty,
+				GLshort w, GLshort h );
+
+extern void i830WaitForIdleLocked( i830ContextPtr imesa );
+
+
 extern void *i830AllocateMemoryNV( GLsizei size, GLfloat readfreq,
 				   GLfloat writefreq, GLfloat priority );
 extern void i830FreeMemoryNV( GLvoid *pointer );

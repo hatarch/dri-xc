@@ -96,7 +96,8 @@ return (to);
 
 /* Upload an image from mesa's internal copy.
  */
-static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
+static void i830UploadTexLevel( i830ContextPtr imesa,
+				i830TextureObjectPtr t, int hwlevel )
 {
    int level = hwlevel + t->firstLevel;
    const struct gl_texture_image *image = t->image[0][hwlevel].image;
@@ -107,14 +108,37 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
 
    if (0) fprintf(stderr, "Uploading level : %d\n", level);
 
-   if (image->Width * image->TexFormat->TexelBytes == t->Pitch) {
-	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[0][hwlevel].offset);
-	 GLubyte *src = (GLubyte *)image->Data;
-	 
-	 memcpy( dst, src, t->Pitch * image->Height );
+
+   if (image->IsClientData) {
+      fprintf(stderr, "Blit uploading level : %d\n", level);
+
+      /* Do it with a blit.
+       */
+      i830EmitBlitLocked( imesa,
+			  image->TexFormat->TexelBytes,
+			  image->RowStride, /* ? */
+			  i830GetAGPOffset( image->Data ),
+			  t->Pitch / image->TexFormat->TexelBytes,
+			  i830GetAGPOffset( t->BufAddr + 
+					    t->image[0][hwlevel].offset ),
+			  0, 0,
+			  0, 0,
+			  image->Width,
+			  image->Height);
    }
-   else switch (image->TexFormat->TexelBytes) {
-   case 1:
+   else if (image->Width * image->TexFormat->TexelBytes == t->Pitch) {
+      GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[0][hwlevel].offset);
+      GLubyte *src = (GLubyte *)image->Data;
+	
+      fprintf(stderr, "memcpy uploading level : %d\n", level);
+ 
+      memcpy( dst, src, t->Pitch * image->Height );
+   }
+   else {
+      fprintf(stderr, "spanline uploading level : %d\n", level);
+
+      switch (image->TexFormat->TexelBytes) {
+      case 1:
       {
 	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[0][hwlevel].offset);
 	 GLubyte *src = (GLubyte *)image->Data;
@@ -126,7 +150,7 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
       }
       break;
 
-   case 2:
+      case 2:
       {
 	 GLushort *dst = (GLushort *)(t->BufAddr + t->image[0][hwlevel].offset);
 	 GLushort *src = (GLushort *)image->Data;
@@ -138,7 +162,7 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
       }
       break;
 
-   case 4:
+      case 4:
       {
 	 GLuint *dst = (GLuint *)(t->BufAddr + t->image[0][hwlevel].offset);
 	 GLuint *src = (GLuint *)image->Data;
@@ -150,12 +174,27 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
       }
       break;
 
-   default:
-      fprintf(stderr, "%s: Not supported texel size %d\n",
-	      __FUNCTION__, image->TexFormat->TexelBytes);
+      default:
+	 fprintf(stderr, "%s: Not supported texel size %d\n",
+		 __FUNCTION__, image->TexFormat->TexelBytes);
+      }
    }
 }
 
+static void upload_dirty( i830ContextPtr imesa, i830TextureObjectPtr t )
+{
+   if (t == imesa->CurrentTexObj[0])
+      imesa->dirty |= I830_UPLOAD_TEX0;
+
+   if (t == imesa->CurrentTexObj[1])
+      imesa->dirty |= I830_UPLOAD_TEX1;
+
+   if (t == imesa->CurrentTexObj[2])
+      I830_STATECHANGE(imesa, I830_UPLOAD_TEX2);
+
+   if (t == imesa->CurrentTexObj[3])
+      I830_STATECHANGE(imesa, I830_UPLOAD_TEX3);
+}
 
 /* This is called with the lock held.  May have to eject our own and/or
  * other client's texture objects to make room for the upload.
@@ -164,58 +203,64 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
 int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
 {
    int ofs;
+   const int numLevels = t->lastLevel - t->firstLevel + 1;
+   const struct gl_texture_image *firstImage = t->image[0][t->firstLevel].image;
+   int pitch = firstImage->RowStride * firstImage->TexFormat->TexelBytes;
 
-   if ( t->base.memBlock == NULL ) {
-      int heap;
+   /* Can we texture out of the existing client data? */
+   if ( numLevels == 1 &&
+	firstImage->IsClientData &&
+	(pitch & 3) == 0) {
 
-      heap = driAllocateTexture( imesa->texture_heaps, imesa->nr_heaps,
-				 (driTextureObject *) t );
-      if ( heap == -1 ) {
-	 return -1;
+      fprintf(stderr, "AGP texturing from client memory\n");
+
+      ofs = i830AgpOffsetFromVirtual( imesa, firstImage->Data );
+      t->Setup[I830_TEXREG_TM0S0] = (TM0S0_USE_FENCE | ofs);
+      t->Setup[I830_TEXREG_TM0S2] = (((pitch / 4) - 1) << TM0S2_PITCH_SHIFT);   
+      t->BufAddr = 0;
+      upload_dirty( imesa, t );
+      return GL_TRUE;
+   }
+   else {
+      fprintf(stderr, "Uploading client data to agp\n");
+
+      if ( t->base.memBlock == NULL ) {
+	 int heap;
+
+	 heap = driAllocateTexture( imesa->texture_heaps, imesa->nr_heaps,
+				    (driTextureObject *) t );
+	 if ( heap == -1 ) 
+	    return GL_FALSE;
+
+	 /* Set the base offset of the texture image */
+	 ofs = t->base.memBlock->ofs;
+	 t->BufAddr = imesa->i830Screen->tex.map + ofs;
+	 t->Setup[I830_TEXREG_TM0S0] = (TM0S0_USE_FENCE |
+					(imesa->i830Screen->textureOffset + ofs));
+	 upload_dirty( imesa, t );
       }
 
-      /* Set the base offset of the texture image */
-      ofs = t->base.memBlock->ofs;
-      t->BufAddr = imesa->i830Screen->tex.map + ofs;
-      t->Setup[I830_TEXREG_TM0S0] = (TM0S0_USE_FENCE |
-				     (imesa->i830Screen->textureOffset + ofs));
 
-      if (t == imesa->CurrentTexObj[0])
-	 imesa->dirty |= I830_UPLOAD_TEX0;
+      /* Let the world know we've used this memory recently.
+       */
+      driUpdateTextureLRU( (driTextureObject *) t );
 
-      if (t == imesa->CurrentTexObj[1])
-	 imesa->dirty |= I830_UPLOAD_TEX1;
-#if 0
-      if (t == imesa->CurrentTexObj[2])
-	 I830_STATECHANGE(imesa, I830_UPLOAD_TEX2);
+      if (imesa->dirtyAge >= GET_DISPATCH_AGE(imesa))
+	 i830WaitAgeLocked( imesa, imesa->dirtyAge );
 
-      if (t == imesa->CurrentTexObj[3])
-	 I830_STATECHANGE(imesa, I830_UPLOAD_TEX3);
-#endif
-   }
+      /* Upload any images that are new */
+      if (t->base.dirty_images[0]) {
+	 int i;
 
-
-   /* Let the world know we've used this memory recently.
-    */
-   driUpdateTextureLRU( (driTextureObject *) t );
-
-
-   if (imesa->dirtyAge >= GET_DISPATCH_AGE(imesa))
-      i830WaitAgeLocked( imesa, imesa->dirtyAge );
-
-   /* Upload any images that are new */
-   if (t->base.dirty_images[0]) {
-      int i;
-      const int numLevels = t->lastLevel - t->firstLevel + 1;
-
-      for (i = 0 ; i < numLevels ; i++) { 
-         if ( (t->base.dirty_images[0] & (1 << (i+t->firstLevel))) != 0 ) {
-	    i830UploadTexLevel( t, i );
-         }
+	 for (i = 0 ; i < numLevels ; i++) { 
+	    if ( (t->base.dirty_images[0] & (1 << (i+t->firstLevel))) != 0 ) {
+	       i830UploadTexLevel( imesa, t, i );
+	    }
+	 }
+	 t->base.dirty_images[0] = 0;
+	 imesa->sarea->perf_boxes |= I830_BOX_TEXTURE_LOAD;
       }
-      t->base.dirty_images[0] = 0;
-      imesa->sarea->perf_boxes |= I830_BOX_TEXTURE_LOAD;
+      
+      return GL_TRUE;
    }
-
-   return 0;
 }

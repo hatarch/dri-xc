@@ -841,6 +841,55 @@ static void i830DDFinish( GLcontext *ctx  )
    i830DmaFinish( imesa );
 }
 
+/* Blitter ioctl
+ */
+
+void i830EmitBlitLocked( i830ContextPtr imesa,
+			 GLuint cpp,
+			 GLshort src_pitch,
+			 GLuint  src_offset,
+			 GLshort dst_pitch,
+			 GLuint  dst_offset,
+			 GLshort srcx, GLshort srcy,
+			 GLshort dstx, GLshort dsty,
+			 GLshort w, GLshort h )
+{
+   drmI830CopyBlit blit;
+
+   if (I830_DEBUG & DEBUG_PIXEL)
+      fprintf(stderr, "%s cpp %d src %d/0x%x dst %d/0x%x %d,%d:%d,%d:%dx%d\n",
+	      __FUNCTION__,
+	      cpp,
+	      src_pitch, src_offset,
+	      dst_pitch, dst_offset,
+	      srcx, srcy,
+	      dstx, dsty,
+	      w, h);
+
+   blit.cpp = cpp;
+   blit.src_pitch = src_pitch;
+   blit.src_offset = src_offset;
+   blit.dst_pitch = dst_pitch;
+   blit.dst_offset = dst_offset;
+   blit.src_x = srcx;
+   blit.src_y = srcy;
+   blit.dst_x = dstx;
+   blit.dst_y = dsty;
+   blit.w = w;
+   blit.h = h;
+
+   if (drmCommandWrite(imesa->driFd, DRM_I830_COPY_BLIT, &blit, sizeof(blit))) {
+      fprintf(stderr, "DRM_I830_BLIT: %d\n",  -errno);
+      UNLOCK_HARDWARE(imesa);
+      exit(1);
+   }
+}
+
+void i830WaitForIdleLocked( i830ContextPtr imesa )
+{
+   drmCommandNone(imesa->driFd, DRM_I830_FLUSH); 
+}
+
 
 /* This version of AllocateMemoryNV allocates only agp memory, and
  * only does so after the point at which the driver has been
@@ -887,6 +936,8 @@ void *i830AllocateMemoryNV(GLsizei size, GLfloat readfreq,
       return NULL;
    }
    
+   fprintf(stderr, "%s: allocated %d bytes\n", __FUNCTION__, size);
+
    {
       char *region_start = (char *)imesa->i830Screen->tex.map;
       return (void *)(region_start + region_offset);

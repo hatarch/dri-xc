@@ -135,6 +135,7 @@ static void i830BufferSize(GLframebuffer *buffer,
  */
 static const char * const card_extensions[] =
 {
+   "GL_APPLE_client_storage",
    "GL_ARB_multisample",
    "GL_ARB_multitexture",
    "GL_ARB_texture_border_clamp",

@@ -56,13 +56,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define I830_TEX_UNIT_ENABLED(unit)		(1<<unit)
 
-static void i830SetTexImages( i830ContextPtr imesa, 
-			      struct gl_texture_object *tObj )
+static GLboolean i830SetTexImages( i830ContextPtr imesa, 
+				   struct gl_texture_object *tObj )
 {
    GLuint total_height, pitch, i, textureFormat;
    i830TextureObjectPtr t = (i830TextureObjectPtr) tObj->DriverData;
    const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
-   GLint firstLevel, lastLevel, numLevels;
+   GLint firstLevel, lastLevel, numLevels, ret;
 
    switch( baseImage->TexFormat->MesaFormat ) {
    case MESA_FORMAT_L8:
@@ -115,7 +115,7 @@ static void i830SetTexImages( i830ContextPtr imesa,
    default:
       fprintf(stderr, "%s: bad image format\n", __FUNCTION__);
       free( t );
-      return;
+      return GL_FALSE;
    }
 
    /* Compute which mipmap levels we really want to send to the hardware.
@@ -140,7 +140,7 @@ static void i830SetTexImages( i830ContextPtr imesa,
    default:
       fprintf(stderr, "%s: bad target %s\n", __FUNCTION__,
 	      _mesa_lookup_enum_by_nr(tObj->Target));
-      return;
+      return GL_FALSE;
    }
 
 
@@ -190,15 +190,17 @@ static void i830SetTexImages( i830ContextPtr imesa,
        ((tObj->Image[firstLevel]->Width - 1) << TM0S1_WIDTH_SHIFT) |
        textureFormat);
    t->Setup[I830_TEXREG_TM0S2] = 
-      ((((pitch / 4) - 1) << TM0S2_PITCH_SHIFT));   
+      (((pitch / 4) - 1) << TM0S2_PITCH_SHIFT);
    t->Setup[I830_TEXREG_TM0S3] &= ~TM0S3_MAX_MIP_MASK;
    t->Setup[I830_TEXREG_TM0S3] &= ~TM0S3_MIN_MIP_MASK;
    t->Setup[I830_TEXREG_TM0S3] |= ((numLevels - 1)*4) << TM0S3_MIN_MIP_SHIFT;
    t->dirty = I830_UPLOAD_TEX0 | I830_UPLOAD_TEX1;
 
    LOCK_HARDWARE( imesa );
-   i830UploadTexImagesLocked( imesa, t );
+   ret = i830UploadTexImagesLocked( imesa, t );
    UNLOCK_HARDWARE( imesa );
+
+   return ret;
 }
 
 /* ================================================================
@@ -1369,10 +1371,8 @@ static GLboolean enable_tex_common( GLcontext *ctx, GLuint unit )
    /* Upload teximages (not pipelined)
     */
    if (t->base.dirty_images[0]) {
-      i830SetTexImages( imesa, tObj );
-      if (!t->base.memBlock) {
+      if (!i830SetTexImages( imesa, tObj ))
 	 return GL_FALSE;
-      }
    }
 
    /* Update state if this is a different texture object to last
