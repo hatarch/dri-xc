@@ -4,7 +4,7 @@
 <!-- Title information -->
 <title>Distributed multihead X design
 <author>Kevin E. Martin and David H. Dawes, <htmlurl url="http://www.valinux.com/" name="VA Linux Systems, Inc.">
-<date>25 July 2001
+<date>25 July 2001 (updated November 2001)
 <abstract>
 This document covers the motivation, background, design and
 implementation of the distributed multihead X (DMX) system.  It is a
@@ -12,7 +12,7 @@ living document and describes the current design and implementation
 details of the DMX system.  As the project progresses, this document
 will be continually updated to reflect the changes in the code and/or
 design.  <it>Copyright 2001 by VA Linux Systems, Inc., Fremont,
-California.</it>
+California.  Copyright 2001 by Red Hat, Inc., Durham, North Carolina</it>
 </abstract>
 
 <!-- Table of contents -->
@@ -21,7 +21,7 @@ California.</it>
 <!-- Begin the document -->
 <sect>Introduction
 
-<p>Current opensource multihead solutions are limited to a single
+<p>Current Open Source multihead solutions are limited to a single
 physical machine.  A single X server controls multiple display devices,
 which can be arranged as independent heads or unified into a single
 desktop.  These solutions are limited to the number of physical devices
@@ -81,7 +81,7 @@ server(s) as needed.
 <!-- ============================================================ -->
 <sect>Background
 
-<p>This section describes the existing open source architectures that
+<p>This section describes the existing Open Source architectures that
 can be used to handle multiple screens and upon which this development
 project is based.
 
@@ -91,6 +91,7 @@ project is based.
 by an X server.
 
 <sect2>InitInput()
+<!-- dmx/dmxinput.c -->
 
 <p>InitInput() is a DDX function that is called at the start of each
 server generation from the X server's main() function.  Its purpose is
@@ -151,12 +152,13 @@ core devices, and is passed the public component of the input handles
 for the two core devices.
 </descrip>
 
-<p>If a "wakeup" handler is required to deliver synchronous input
+<p>If a wakeup handler is required to deliver synchronous input
 events, it can be registered here by calling the DIX function
 RegisterBlockAndWakeupHandlers().  (See the devReadInput() description
 below.)
 
 <sect2>InitAndStartDevices()
+<!-- dix/devices.c - no changes -->
 
 <p>InitAndStartDevices() is a DIX function that is called immediately
 after InitInput() from the X server's main() function.  Its purpose is
@@ -170,10 +172,10 @@ InitAndStartDevices() returns failure, and results in the the X server
 exiting with a fatal error.
 
 <p>Each registered device is initialized by calling its callback
-(dev->deviceProc) with the DEVICE_INIT argument:
+(dev-&gt;deviceProc) with the DEVICE_INIT argument:
 
 <descrip>
-<tag/(*dev->deviceProc)(dev, DEVICE_INIT)/ This function initializes the
+<tag/(*dev-&gt;deviceProc)(dev, DEVICE_INIT)/ This function initializes the
 device structs with core information relevant to the device.
 
 <p>For pointer devices, this means specifying the number of buttons,
@@ -195,7 +197,7 @@ keys are auto-repeating, etc).
 <tag/EnableDevice()/ EnableDevice() calls the device callback with
 DEVICE_ON:
     <descrip>
-    <tag/(*dev->deviceProc)(dev, DEVICE_ON)/ This typically opens and
+    <tag/(*dev-&gt;deviceProc)(dev, DEVICE_ON)/ This typically opens and
     initializes the relevant physical device, and when appropriate,
     registers the device's file descriptor (or equivalent) as a valid
     input source.
@@ -212,8 +214,8 @@ initialized and enabled.  Return failure if either are missing.
 
 <p>Each device will have some function that gets called to read its
 physical input.  These may be called in a number of different ways.  In
-the case of synchronous I/O, they will be called from a DDX "Wakeup"
-handler that gets called after the server detects that new input is
+the case of synchronous I/O, they will be called from a DDX
+wakeup-handler that gets called after the server detects that new input is
 available.  In the case of asynchronous I/O, they will be called from a
 (SIGIO) signal handler triggered when new input is available.  This
 function should do at least two things: make sure that input events get
@@ -241,6 +243,7 @@ relative to its current position.
 </descrip>
 
 <sect2>ProcessInputEvents()
+<!-- dmx/dmxinput.c - currently empty -->
 
 <p>ProcessInputEvents() is a DDX function that is called from the X
 server's main dispatch loop when new events are available in the input
@@ -275,10 +278,10 @@ switching).  Except for special cases, this is not normally called for
 core input devices.
 
 <p>DisableDevice() calls the device's callback function with
-"DEVICE_OFF":
+<tt/DEVICE_OFF/:
 
 <descrip>
-<tag/(*dev->deviceProc)(dev, DEVICE_OFF)/ This typically closes the
+<tag/(*dev-&gt;deviceProc)(dev, DEVICE_OFF)/ This typically closes the
 relevant physical device, and when appropriate, unregisters the device's
 file descriptor (or equivalent) as a valid input source.
 </descrip>
@@ -296,10 +299,10 @@ usually called from CloseDownDevices(), which is called from main() at
 the end of each server generation to close all input devices.
 
 <p>CloseDevice() calls the device's callback function with
-"DEVICE_CLOSE":
+<tt/DEVICE_CLOSE/:
 
 <descrip>
-<tag/(*dev->deviceProc)(dev, DEVICE_CLOSE)/ This typically closes the
+<tag/(*dev-&gt;deviceProc)(dev, DEVICE_CLOSE)/ This typically closes the
 relevant physical device, and when appropriate, unregisters the device's
 file descriptor (or equivalent) as a valid input source.  If any device
 specific data structures were allocated when the device was initialised,
@@ -311,6 +314,7 @@ for the device when it was registered/initialized.
 
 
 <sect2>LegalModifer()
+<!-- dmx/dmxinput.c - currently returns TRUE -->
 <p>LegalModifier() is a required DDX function that can be used to
 restrict which keys may be modifier keys.  This seems to be present for
 historical reasons, so this function should simply return TRUE
@@ -324,6 +328,7 @@ initialize, use and close the output device(s) for each screen in the X
 server.
 
 <sect2>InitOutput()
+<!-- dmx/dmxinit.c -->
 
 <p>This DDX function is called near the start of each server generation
 from the X server's main() function.  InitOutput()'s main purpose is to
@@ -331,6 +336,12 @@ initialize each screen and fill in the global screenInfo structure for
 each screen.  It is passed three arguments: a pointer to the screenInfo
 struct, which is is to initialize, and argc and argv from main(), which
 can be used to determine additional configuration information.
+
+<!-- FIXME for later code drops. -->
+<p><bf/November 2001 Note/: The current implementation only
+initializes a single screen and does not parse configuration information
+other than is necessary to initialize that one screen.  Because only one
+screen is initialized, no screen information is unified.
 
 <p>The primary tasks for this function are outlined below:
 
@@ -380,12 +391,14 @@ are passed to it as arguments.
 <p>This function first allocates a new Screen structure and any privates
 that are required.  It then initializes some of the fields in the Screen
 struct and sets up the pixmap padding information.  Finally, it calls
-the DDX screen initialization function ScreenInit() (see below).  It
+the DDX screen initialization function dmxScreenInit(), which is
+described below.  It
 returns the number of the screen that were just added, or -1 if there is
 insufficient memory to add the screen or if the DDX screen
 initialization fails.
 
-<sect2>ScreenInit()
+<sect2>dmxScreenInit()
+<!-- dmx/dmxscrinit.c -->
 
 <p>This DDX function initializes the rest of the Screen structure with
 either generic or screen-specific functions (as necessary).  It also
@@ -400,6 +413,8 @@ certain screen initialization functions.  They are described below:
 calls another layer's ScreenInit() function (e.g., miScreenInit() or
 fbScreenInit()) to initialize the fallbacks that the DDX driver does not
 specifically handle.
+<!-- FIXME - we call fbScreenInit now; perhaps this section should be
+re-written when this is final. -->
 
 <p>After calling another layer's ScreenInit() function, any
 screen-specific functions either wrap or replace the other layer's
@@ -422,7 +437,13 @@ output device's state.  For example, in the XFree86 X server, the
 ScreenInit() function saves the original state of the video card and
 then initializes the video mode of the graphics device.
 
-<sect2>CloseScreen()
+<!-- FIXME -->
+<p><bf/November 2001 Note:/ Only a prototype of the final
+dmxScreenInit function has been implemented.  This section will be
+expanded in the future when the implementation has been enhanced.
+
+<sect2>dmxCloseScreen()
+<!-- dmx/dmxscrinit.c - currently returns TRUE -->
 
 <p>This function restores any wrapped screen functions (and in
 particular the wrapped CloseScreen() function) and restores the state of
@@ -457,11 +478,11 @@ RestoreAreas().
 
 <sect2>Xnest
 
-<p>The Xnest X server is special proxy X server that relays the X
-protocol requests that it receives to a "real" X server that then
+<p>The Xnest X server is a special proxy X server that relays the X
+protocol requests that it receives to a ``real'' X server that then
 processes the requests and displays the results, if applicable.  To the X
 applications, Xnest appears as if it is a regular X server.  However,
-Xnest is both server to the X application and client of the "real" X
+Xnest is both server to the X application and client of the real X
 server, which will actually handle the requests.
 
 <p>The Xnest server implements all of the standard input and output
@@ -470,14 +491,14 @@ initialization steps outlined above.
 <descrip>
 <tag/InitOutput()/ Xnest takes its configuration information from
 command line arguments via ddxProcessArguments().  This information
-includes the "real" X server display to connect to, it's default visual
+includes the real X server display to connect to, it's default visual
 class, the screen depth, the Xnest window's geometry, etc.  Xnest then
-connects to the "real" X server and gathers visual, colormap, depth and
+connects to the real X server and gathers visual, colormap, depth and
 pixmap information about that server's display, creates a window on that
 server, which will be used as the root window for Xnest.
 
 <p>Next, Xnest initializes its internal data structures and uses the
-data from the "real" X server's pixmaps to initialize its own pixmap
+data from the real X server's pixmaps to initialize its own pixmap
 formats.  Finally, it calls AddScreen(xnestOpenScreen, argc, argv) to
 initialize each of it's screens.
 
@@ -487,7 +508,7 @@ visual information, and then calls miScreenInit() to set up the default
 screen functions.  It then calls miInitializeBackingStore() and
 miDCInitialize() to initialize backing store and the software cursor.
 Finally, it replaces many of the screen functions with it's own
-functions that repackage and send the requests to the "real" X server to
+functions that repackage and send the requests to the real X server to
 which Xnest is attached.
 
 <tag/CloseScreen()/ This function frees its internal data structure
@@ -496,9 +517,9 @@ there are no function pointers to unwrap.  This can potentially lead to
 problems during server regeneration.
 
 <tag/GC operations/ The GC operations in Xnest are very simple since
-they leave all of the drawing to the "real" X server to which Xnest is
+they leave all of the drawing to the real X server to which Xnest is
 attached.  Each of the GCOps takes the request and sends it to the
-"real" X server using standard Xlib calls.  For example, the X
+real X server using standard Xlib calls.  For example, the X
 application issues a XDrawLines() call.  This function turns into a
 protocol request to Xnest, which calls the xnestPolylines() function
 through Xnest's GCOps function pointer table.  The xnestPolylines()
@@ -509,7 +530,7 @@ are the image functions and the BLT operations.
 
 <p>The image functions, GetImage() and PutImage(), must use a temporary
 image to hold the image to be put of the image that was just grabbed
-from the screen while it is in transit to the "real" X server or the
+from the screen while it is in transit to the real X server or the
 client.  When the image has been transmitted, the temporary image is
 destroyed.
 
@@ -518,7 +539,7 @@ copy function, which is the same as the simple cases described above,
 but also the graphics exposures that result when the GC's graphics
 exposure bit is set to True.  Graphics exposures are handled in a helper
 function, xnestBitBlitHelper().  This function collects the exposure
-events from the "real" X server and, if any resulting in regions being
+events from the real X server and, if any resulting in regions being
 exposed, then those regions are passed back to the MI layer so that it
 can generate exposure events for the X application.
 </descrip>
@@ -552,7 +573,7 @@ drawing functions, and registers a block handler that will update the
 screen.  The updateProc is a function that will copy the damaged regions
 to the screen, and the windowProc is a function that is used when the
 entire linear video memory range cannot be accessed simultaneously so
-that only a "window" into that memory is avaliable (e.g., when using the
+that only a window into that memory is avaliable (e.g., when using the
 VGA aperture).
 </descrip>
 
@@ -587,8 +608,9 @@ provide full Xinerama functionality.
 
 <p>The following is a code-level description of how Xinerama functions.
 
-<p>Note: For historical reasons, many of the Xinerama functions have the
-prefix "PanoramiX".  The extension was originally called "PanoramiX".
+<p>Note: Because the Xinerama extension was originally called the
+PanoramiX extension, many of the Xinerama functions still have the
+PanoramiX prefix.
 
 <descrip>
     <tag/PanoramiXExtensionInit()/ PanoramiXExtensionInit() is a
@@ -603,7 +625,8 @@ prefix "PanoramiX".  The extension was originally called "PanoramiX".
 
     <p>The Xinerama extension is registered by calling AddExtension().
     
-    <p>A local per-screen array of data structures (panoramiXdataPtr[])
+    <p>A local per-screen array of data structures
+    (panoramiXdataPtr&lsqb;&rsqb;)
     is allocated for each physical screen, and GC and Screen private
     indexes are allocated, and both GC and Screen private areas are
     allocated for each physical screen.  These hold Xinerama-specific
@@ -613,21 +636,23 @@ prefix "PanoramiX".  The extension was originally called "PanoramiX".
     created for Xinerama drawables and GCs, and resource types for
     Xinerama windows, pixmaps and colormaps.
 
-    <p>A region (XineramaScreenRegions[i]) is initialized for each
+    <p>A region (XineramaScreenRegions&lsqb;i&rsqb;) is initialized for each
     physical screen, and single region (PanoramiXScreenRegion) is
     initialized to be the union of the screen regions.  The
-    panoramiXdataPtr[] array is also initialized with the size and
+    panoramiXdataPtr&lsqb;&rsqb; array is also initialized with the size and
     origin of each screen.  The relative positioning information for the
-    physical screens is taken from the array dixScreenOrigins[], which
+    physical screens is taken from the array
+    dixScreenOrigins&lsqb;&rsqb;, which
     the DDX layer must initialize in InitOutput().  The bounds of the
     combined screen is also calculated (PanoramiXPixWidth and
     PanoramiXPixHeight).
 
-    <p>The DIX layer has a list of function pointers (ProcVector[]) that
+    <p>The DIX layer has a list of function pointers
+    (ProcVector&lsqb;&rsqb;) that
     holds the entry points for the functions that process core protocol
     requests.  The requests that Xinerama must intercept and break up
     into physical screen-specific requests are wrapped.  The original
-    set is copied to SavedProcVector[].  The types of requests
+    set is copied to SavedProcVector&lsqb;&rsqb;.  The types of requests
     intercepted are Window requests, GC requests, colormap requests,
     drawing requests, and some geometry-related requests.  This wrapping
     allows the bulk of the protocol request processing to be handled
@@ -641,8 +666,9 @@ prefix "PanoramiX".  The extension was originally called "PanoramiX".
     devices have been initialized, and before the root windows are
     defined and initialized.
 
-    <p>This function finds the set of depths (PanoramiXDepths[]) and
-    visuals (PanoramiXVisuals[]) common to all of the physical screens.
+    <p>This function finds the set of depths (PanoramiXDepths&lsqb;&rsqb;) and
+    visuals (PanoramiXVisuals&lsqb;&rsqb;)
+              common to all of the physical screens.
     PanoramiXNumDepths is set to the number of common depths, and
     PanoramiXNumVisuals is set to the number of common visuals.
     Resources are created for the single root window and the default
@@ -740,16 +766,16 @@ back-end rendering services will be transitioned to the more efficient
 Xnest-style implementation; and, an input device framework to handle
 various input devices via the input extension will be developed.
 
-<p>Status: The boot strap code is complete
+<p>Status: The boot strap code is complete. <!-- November 2001 -->
 
 
 <sect1>Input device handling
 
 <p>An X server (including the front-end X server) requires two core
-input devices -- a keyboard and a pointer (mouse).  These "core" devices
+input devices -- a keyboard and a pointer (mouse).  These core devices
 are handled and required by the core X11 protocol.  Additional types of
 input devices may be attached and utilized via the XInput extension.
-These are usually referred to as "extended" input devices.
+These are usually referred to as ``extended input devices''.
 
 <p>There are some options as to how the front end X server gets its core
 input devices:
@@ -782,10 +808,10 @@ input devices:
         drivers for extended input devices such as tablets and touch
         screens.
 
-        <item>The "kdrive" X server in XFree86 has built-in drivers that
+        <item>The <tt/kdrive/ X server in XFree86 has built-in drivers that
         support PS/2 mice and keyboard under Linux.  The mouse driver
         can indirectly handle other mouse types if the Linux utility
-        "gpm" is used as to translate the native mouse protocol into
+        <tt/gpm/ is used as to translate the native mouse protocol into
         PS/2 mouse format.  These drivers could be adapted and built in
         to the front end X server if this range of hardware and OS
         support is sufficient.
@@ -802,7 +828,7 @@ input devices:
     <item>The front end can make use of the core input devices attached
     to one or more of the back end X servers.  This is like option 2,
     except that the core input events from multiple back ends are
-    "merged" into a single input event stream.  This can work sanely
+    merged into a single input event stream.  This can work sanely
     when only a single set of input devices is used at any given time.
     The keyboard and pointer state will be handled in the front end,
     with changes propagated to the back end servers as needed.  This
@@ -815,7 +841,7 @@ input devices:
     (or even the front end X server) as providing the core input
     devices, and allowing access to the core input devices on the other
     back ends as extended input devices.  Amongst other things, this
-    would allow the current "core" devices to be switched at run time,
+    would allow the current core devices to be switched at run time,
     and it would allow XInput-aware applications to access the full
     capabilities of each back end's core input devices simultaneously.
     The back end X servers would not need to support the XInput
@@ -824,7 +850,7 @@ input devices:
     core input events, and leveraging this would be an option for
     implementing option 3.
 
-    <item>The front end server could create a "console" window that is
+    <item>The front end server could create a console window that is
     displayed on an X server independent of the back end X servers.
     This console window could display things like the physical screen
     layout, and the front end could get its core input events from events
@@ -844,9 +870,9 @@ for core pointer and keyboard devices, but no input events are ever
 generated.
 
 <p>The input device support in Xnest could be used to implement the
-"input from back end" approach in the bootstrap code.  The mouse and
-keyboard handling code from the "kdrive" X server in XFree86 would be a
-good starting point for implementing the "input from front end" approach
+input-from-back-end approach in the bootstrap code.  The mouse and
+keyboard handling code from the kdrive X server in XFree86 would be a
+good starting point for implementing the input-from-front-end approach
 in the bootstrap code.
 
 <p>Input-related work required with the bootstrap code:
@@ -1101,9 +1127,9 @@ RegisterKeyboardDevice() respectively.  pPointer is also registered with
 MI code via miRegisterPointerDevice().
 
 <p>The MI event queue handling code is initialized with the
-&amp;pKeyboard->public and &amp;pPointer->public.  Since the bootstrap
-code currently using dummy input devices, no wakeup handler to deliver
-synchronous input events is registered at this time.
+&amp;pKeyboard-&gt;public and &amp;pPointer-&gt;public.  Since the
+bootstrap code currently using dummy input devices, no wakeup handler to
+deliver synchronous input events is registered at this time.
 
 <sect2>InitAndStartDevices()
 
@@ -1111,8 +1137,8 @@ synchronous input events is registered at this time.
 InitPointerDeviceStruct() to initialize the core pointer parameters and
 mappings.  The number of buttons is set to 3, the initial button map is
 an identity mapping, miPointerGetMotionEvents() is registered as the
-"get motion events" function, a dummy function (NoopDDA()) is registered
-as "control" function, and the motion buffer size is set to the value
+get-motion-events-function, a dummy function (NoopDDA()) is registered
+as control-function, and the motion buffer size is set to the value
 returned by miPointerGetMotionBufferSize().
 
 <p>KeyboardOnOff(dev, DEVICE_INIT) calls the DIX function
@@ -1124,7 +1150,7 @@ implicitly to empty, and a dummy function (NoopDDA()) is registered as
 the bell and control functions.
 
 <p>MouseOnOff(dev, DEVICE_ON) and KeyboardOnOff(dev, DEVICE_ON) both set
-((DevicePtr)dev)->on to TRUE to indicate that the devices are on.  No
+((DevicePtr)dev)-&gt;on to TRUE to indicate that the devices are on.  No
 file descriptors are registered since these input devices are dummy
 devices that don't generate any events.
 
@@ -1141,13 +1167,13 @@ anything.  This is because there are no input events to process.
 <sect2>DisableDevice()
 
 <p>MouseOnOff(dev, DEVICE_OFF) and KeyboardOnOff(dev, DEVICE_OFF) both
-set ((DevicePtr)dev)->on to FALSE to indicate that the devices are off.
+set ((DevicePtr)dev)-&gt;on to FALSE to indicate that the devices are off.
 No file descriptors were registered, so none need to be unregistered.
 
 <sect2>CloseDevice()
 
 <p>MouseOnOff(dev, DEVICE_CLOSE) and KeyboardOnOff(dev, DEVICE_CLOSE)
-both set ((DevicePtr)dev)->on to FALSE to indicate that the devices are
+both set ((DevicePtr)dev)-&gt;on to FALSE to indicate that the devices are
 off.  No file descriptors were registered, so none need to be
 unregistered.  No data structures are allocated within the drivers, so
 none need to be freed here.
