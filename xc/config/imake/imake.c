@@ -8,7 +8,7 @@
  * be passed to the template file.                                         *
  *                                                                         *
  ***************************************************************************/
-/* $XFree86: xc/config/imake/imake.c,v 3.37 2000/10/24 18:07:35 dawes Exp $ */
+/* $XFree86: xc/config/imake/imake.c,v 3.40 2000/11/27 05:06:43 dawes Exp $ */
 
 /*
  * 
@@ -262,7 +262,7 @@ extern int	errno;
 #  define SYS_NMLN 257
 # endif
 #endif
-#ifdef linux
+#if defined(linux) || defined(__GNU__)
 #include <limits.h>
 #include <stdio.h>
 #endif
@@ -994,13 +994,23 @@ get_distrib(FILE *inFile)
 static void
 get_libc_version(FILE *inFile)
 {
-  char *aout = tmpnam (NULL);
+  char aout[] = "/tmp/imakeXXXXXX";
   FILE *fp;
   const char *format = "%s -o %s -x c -";
   char *cc;
   int len;
   char *command;
 
+  /* Pre-create temp file safely */
+  {
+    /* Linux + ELF has mkstemp() */
+    int tmpfd;
+    if ((tmpfd = mkstemp(aout)) == -1) {
+      perror("mkstemp");
+      abort();
+    }
+    close(tmpfd);
+  }
   cc = getenv ("CC");
   if (cc == NULL)
     cc = "gcc";
@@ -1152,7 +1162,7 @@ static void
 get_gcc_incdir(FILE *inFile)
 {
   static char* gcc_path[] = {
-#if defined(linux) || defined(__OpenBSD__)
+#if defined(linux) || defined(__OpenBSD__) || defined (__GNU__)
     "/usr/bin/cc",	/* for Linux PostIncDir */
 #endif
     "/usr/local/bin/gcc",
@@ -1190,7 +1200,7 @@ define_os_defaults(FILE *inFile)
 {
 #if !defined(WIN32) && !defined(__EMX__)
 #if (defined(DEFAULT_OS_NAME) || defined(DEFAULT_OS_MAJOR_REV) || \
-     defined(DEFAULT_OS_MINOR_REV) || defined(DEFAUL_OS_TEENY_REV))
+     defined(DEFAULT_OS_MINOR_REV) || defined(DEFAULT_OS_TEENY_REV))
 	struct utsname name;
 	char buf[SYS_NMLN * 5 + 1];
 

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/picture.h,v 1.4 2000/10/07 05:58:18 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/picture.h,v 1.5 2000/11/21 04:11:42 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -48,6 +48,7 @@ typedef struct _Picture		*PicturePtr;
 #define PICT_FORMAT_R(f)	(((f) >>  8) & 0x0f)
 #define PICT_FORMAT_G(f)	(((f) >>  4) & 0x0f)
 #define PICT_FORMAT_B(f)	(((f)      ) & 0x0f)
+#define PICT_FORMAT_RGB(f)	(((f)      ) & 0xfff)
 
 #define PICT_OTHER	0
 #define PICT_TYPE_A	1

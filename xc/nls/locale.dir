@@ -4,7 +4,7 @@ XCOMM	This file contains locale database file name
 XCOMM	The first word is the locale database file name and
 XCOMM	the second word is full locale name.
 XCOMM
-XCOMM	$XFree86: xc/nls/locale.dir,v 1.16 2000/11/06 19:24:02 dawes Exp $
+XCOMM	$XFree86: xc/nls/locale.dir,v 1.17 2000/11/27 17:45:54 dawes Exp $
 XCOMM
 #ifdef R63_COMPAT
 XCOMM These entries are in the old format (no ':')
@@ -182,7 +182,7 @@ iso8859-1/XLC_LOCALE	sv_SE.ISO8859-1
 iso8859-15/XLC_LOCALE	sv_SE.ISO8859-15
 tscii-0/XLC_LOCALE	ta_IN.TSCII-0
 koi8-c/XLC_LOCALE	tg_TJ.KOI8-C
-th_TH/XLC_LOCALE	th_TH.TACTIS
+th_TH.TACTIS/XLC_LOCALE	th_TH.TACTIS
 iso8859-1/XLC_LOCALE 	tl_PH.ISO8859-1
 iso8859-9/XLC_LOCALE 	tr_TR.ISO8859-9
 tatar-cyr/XLC_LOCALE	tt_RU.TATAR-CYR
@@ -516,7 +516,7 @@ iso8859-1/XLC_LOCALE:	sv_SE.ISO8859-1
 iso8859-15/XLC_LOCALE:	sv_SE.ISO8859-15
 tscii-0/XLC_LOCALE:		ta_IN.TSCII-0
 koi8-c/XLC_LOCALE:		tg_TJ.KOI8-C
-th_TH/XLC_LOCALE:		th_TH.TACTIS
+th_TH.TACTIS/XLC_LOCALE:		th_TH.TACTIS
 iso8859-1/XLC_LOCALE: 	tl_PH.ISO8859-1
 iso8859-9/XLC_LOCALE:	tr_TR.ISO8859-9
 tatar-cyr/XLC_LOCALE:	tt_RU.TATAR-CYR

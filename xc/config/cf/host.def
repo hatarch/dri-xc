@@ -21,7 +21,7 @@
 #ifdef i386Architecture
 #define MesaUse3DNow
 #if HasKatmaiSupport
-#  define MesaUseKatmai
+/*#  define MesaUseKatmai  -don't use until illegal instruction bug is fixed */
 #endif
 #endif
 
@@ -44,7 +44,7 @@
 /* #define DoLoadableServer NO */
 
 /* Optionally turn this on to change the place where you install the build */
-/* #define ProjectRoot /usr/XF86-main */
+/* #define ProjectRoot /usr/X11R6-DRI */
 
 /* Optionally turn this on to force the kernel modules to build */
 /* #define BuildXF86DRM YES */

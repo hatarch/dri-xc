@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.34 2000/11/03 11:50:20 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.35 2000/11/22 07:19:44 keithp Exp $ */
 
 
 /*
@@ -324,6 +324,7 @@ LOOKUP dixLookupTab[] = {
   SYMFUNC(miPictureInit)
   SYMFUNC(miComputeCompositeRegion)
   SYMFUNC(miGlyphs)
+  SYMFUNC(miCompositeRects)
   SYMVAR(PictureScreenPrivateIndex)
 #endif
 

@@ -27,6 +27,9 @@
 
 /*
  * $Log$
+ * Revision 1.1.1.1  2000/11/30 17:31:36  dawes
+ * Import of XFree86 4.0.1f
+ *
  * Revision 1.2  2000/03/19 01:13:13  brianp
  * updated for Mesa 3.3
  *
