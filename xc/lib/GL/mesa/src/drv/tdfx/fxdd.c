@@ -65,7 +65,6 @@ static const GLboolean true4[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
 GLubyte FX_PixelToRArray[0x10000];
 GLubyte FX_PixelToGArray[0x10000];
 GLubyte FX_PixelToBArray[0x10000];
-#endif	/* defined(FX_PXCONV_TABULAR) */
 
 /*
  * Initialize the FX_PixelTo{RGB} arrays.
@@ -75,7 +74,6 @@ void
 fxInitPixelTables(fxMesaContext fxMesa, GLboolean bgrOrder)
 {
     fxMesa->bgrOrder = bgrOrder;
-#ifdef	FX_PXCONV_TABULAR
    /*
     * We add a level of braces so that we can define the
     * variable pixel here.
@@ -102,8 +100,8 @@ fxInitPixelTables(fxMesaContext fxMesa, GLboolean bgrOrder)
             FX_PixelToBArray[pixel] = b;
         }
     }
-#endif	/* FX_PXCONV_TABULAR */
 }
+#endif	/* FX_PXCONV_TABULAR */
 
 /**********************************************************************/
 /*****                 Miscellaneous functions                    *****/
@@ -1632,7 +1630,9 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
     fxMesa->new_state = NEW_ALL;
     fxMesa->glCtx->Driver.RenderStart = fxSetupFXUnits;
 
+#if	defined(FX_PXCONV_TABULAR)
     fxInitPixelTables(fxMesa, GL_FALSE); /* Load tables of pixel colors */
+#endif	/* FX_PXCONV_TABULAR */
 
     /* Run the config file */
     gl_context_initialize(fxMesa->glCtx);
