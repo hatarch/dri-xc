@@ -31,7 +31,7 @@
 #include "texstore.h"
 #include "texformat.h"
 #include "swrast/swrast.h"
-
+#include "colormac.h"
 #include "mm.h"
 
 #include "i810screen.h"
