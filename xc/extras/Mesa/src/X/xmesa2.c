@@ -5239,7 +5239,7 @@ void xmesa_update_state( GLcontext *ctx )
    /* setup pointers to front and back buffer clear functions */
    /* XXX this bit of code could be moved to a one-time init */
    xmesa->xm_buffer->front_clear_func = clear_front_pixmap;
-   if (xmesa->xm_buffer->buffer != XIMAGE) {
+   if (xmesa->xm_buffer->backpixmap != XIMAGE) {
       /* back buffer is a pixmap */
       xmesa->xm_buffer->back_clear_func = clear_back_pixmap;
    }
