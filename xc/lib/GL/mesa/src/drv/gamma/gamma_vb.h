@@ -46,6 +46,7 @@ extern void gammaBuildVertices( GLcontext *ctx,
 
 
 extern void gamma_import_float_colors( GLcontext *ctx );
+extern void gamma_import_float_spec_colors( GLcontext *ctx );
 
 extern void gamma_translate_vertex( GLcontext *ctx, 
 				    const gammaVertex *src, 

@@ -436,9 +436,6 @@ static void gammaRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint prim = gmesa->render_primitive;
 
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
-
    /* Render the new vertices as an unclipped polygon. 
     */
    {
@@ -457,8 +454,6 @@ static void gammaRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 static void gammaRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
    tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
@@ -562,17 +557,10 @@ static void gammaPipelineStart( GLcontext *ctx )
 
 static void gammaRenderStart( GLcontext *ctx )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
-
    /* Check for projective texturing.  Make sure all texcoord
     * pointers point to something.  (fix in mesa?)  
     */
    gammaCheckTexSizes( ctx );
-
-   /* If using old interp, may need to import data, etc.
-    */
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderStart( ctx );
 }
 
 static void gammaRenderFinish( GLcontext *ctx )
