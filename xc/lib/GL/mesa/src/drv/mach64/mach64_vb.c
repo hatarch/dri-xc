@@ -84,21 +84,7 @@ static struct {
 #define DO_TEX3 0
 #define DO_PTEX (IND & MACH64_PTEX_BIT)
 
-#if MACH64_NATIVE_VTXFMT
-
-typedef union {
-   GLfloat f;
-   GLuint ui;
-   GLushort us2[2];
-   GLubyte ub4[4];
-} VERTEX;
-
-#else
-
 #define VERTEX mach64Vertex
-
-#endif
-
 #define LOCALVARS mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 #define GET_VIEWPORT_MAT() mmesa->hw_viewport
 #define GET_TEXSOURCE(n)  mmesa->tmu_source[n]

@@ -36,14 +36,14 @@
 #endif
 
 void TAG(translate_vertex)(GLcontext *ctx,
-			   const mach64Vertex *src_,
+			   const VERTEX *src,
 			   SWvertex *dst)
 {
    LOCALVARS
    GLuint format = GET_VERTEX_FORMAT();
    GLfloat *s = ctx->Viewport._WindowMap.m;
    UNVIEWPORT_VARS;
-   VERTEX *src = (VERTEX *)src_;   
+   CARD32 *p = (CARD32 *)src;
 
    dst->win[3] = 1.0;
    
@@ -51,49 +51,53 @@ void TAG(translate_vertex)(GLcontext *ctx,
       case TEX1_VERTEX_FORMAT:
 #ifdef MACH64_PREMULT_TEXCOORDS
 	 {
-	    float rhw = 1.0/src[2].f;
-	    dst->texcoord[1][0] = rhw*(*src++).f;
-	    dst->texcoord[1][1] = rhw*(*src++).f;
+	    float rhw = 1.0 / LE32_IN_FLOAT( p + 2 );
+	    
+	    dst->texcoord[1][0] = rhw*LE32_IN_FLOAT( p++ );
+	    dst->texcoord[1][1] = rhw*LE32_IN_FLOAT( p++ );
 	 }
 #else
-	 dst->texcoord[1][0] = (*src++).f;
-	 dst->texcoord[1][1] = (*src++).f;
+	 dst->texcoord[1][0] = LE32_IN_FLOAT( p++ );
+	 dst->texcoord[1][1] = LE32_IN_FLOAT( p++ );
 #endif
 	 dst->texcoord[1][3] = 1.0;
-	 src++;
+	 p++;
 
       case TEX0_VERTEX_FORMAT:
 #ifdef MACH64_PREMULT_TEXCOORDS
 	 {
-	    float rhw = 1.0/src[2].f;
-	    dst->texcoord[0][0] = rhw*(*src++).f;
-	    dst->texcoord[0][1] = rhw*(*src++).f;
+	    float rhw = 1.0 / LE32_IN_FLOAT( p + 2 );
+	    
+	    dst->texcoord[0][0] = rhw*LE32_IN_FLOAT( p++ );
+	    dst->texcoord[0][1] = rhw*LE32_IN_FLOAT( p++ );
 	 }
 #else
-	 dst->texcoord[0][0] = (*src++).f;
-	 dst->texcoord[0][1] = (*src++).f;
+	 dst->texcoord[0][0] = LE32_IN_FLOAT( p++ );
+	 dst->texcoord[0][1] = LE32_IN_FLOAT( p++ );
 #endif
 	 dst->texcoord[0][3] = 1.0;
-	 dst->win[3] = (*src++).f;
+	 dst->win[3] = LE32_IN_FLOAT( p++ );
 	
       case NOTEX_VERTEX_FORMAT:
-	 dst->specular[2] = src->ub4[0];
-	 dst->specular[1] = src->ub4[1];
-	 dst->specular[0] = src->ub4[2];
-	 dst->fog = src->ub4[3];
-	 src++;
+	 dst->specular[2] = *(((GLubyte *)p)++);
+	 dst->specular[1] = *(((GLubyte *)p)++);
+	 dst->specular[0] = *(((GLubyte *)p)++);
+	 dst->fog = *(((GLubyte *)p)++);
 
       case TINY_VERTEX_FORMAT:
-	 dst->win[2] = UNVIEWPORT_Z( (*src++).ui );
+	 dst->win[2] = UNVIEWPORT_Z( LE32_IN( p++ ) );
 
-	 dst->color[2] = src->ub4[0];
-	 dst->color[1] = src->ub4[1];
-	 dst->color[0] = src->ub4[2];
-	 dst->color[3] = src->ub4[3];
-	 src++;
+	 dst->color[2] = *(((GLubyte *)p)++);
+	 dst->color[1] = *(((GLubyte *)p)++);
+	 dst->color[0] = *(((GLubyte *)p)++);
+	 dst->color[3] = *(((GLubyte *)p)++);
 	 
-	 dst->win[1] = UNVIEWPORT_Y( src->us2[0] );
-	 dst->win[0] = UNVIEWPORT_X( src->us2[1] );
+	 {
+	    GLuint xy = LE32_IN( p );
+	    
+	    dst->win[0] = UNVIEWPORT_X( (GLfloat)(GLshort)( xy >> 16 ) );
+	    dst->win[1] = UNVIEWPORT_Y( (GLfloat)(GLshort)( xy & 0xffff ) );
+	 }
    }
 
    dst->pointSize = ctx->Point._Size;
@@ -101,65 +105,75 @@ void TAG(translate_vertex)(GLcontext *ctx,
 
 
 
-void TAG(print_vertex)( GLcontext *ctx, const mach64Vertex *v_ )
+void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 {
    LOCALVARS
    GLuint format = GET_VERTEX_FORMAT();
-   GLfloat u, v, w;
-   GLubyte r, g, b, a;
-   GLfloat x, y, z;
-   VERTEX *src = (VERTEX *)v_;
+   CARD32 *p = (CARD32 *)v;
    
    switch ( format ) {
       case TEX1_VERTEX_FORMAT:
-#ifdef MACH64_PREMULT_TEXCOORDS
 	 {
-	    float rhw = 1.0/src[2].f;
-	    u = rhw*(*src++).f;
-	    v = rhw*(*src++).f;
-	 }
+	    GLfloat u, v, w;
+#ifdef MACH64_PREMULT_TEXCOORDS
+	    float rhw = 1.0 / LE32_IN_FLOAT( p + 2 );
+	    
+	    u = rhw*LE32_IN_FLOAT( p++ );
+	    v = rhw*LE32_IN_FLOAT( p++ );
 #else
-	 u = (*src++).f;
-	 v = (*src++).f;
+	    u = LE32_IN_FLOAT( p++ );
+	    v = LE32_IN_FLOAT( p++ );
 #endif
-	 w = (*src++).f;
-	 fprintf( stderr, "u1 %f v1 %f w1 %f\n", u, v, w );
+	    w = LE32_IN_FLOAT( p++ );
+	    fprintf( stderr, "u1 %f v1 %f w1 %f\n", u, v, w );
+	 }
 
       case TEX0_VERTEX_FORMAT:
-#ifdef MACH64_PREMULT_TEXCOORDS
 	 {
-	    float rhw = 1.0/src[2].f;
-	    u = rhw*(*src++).f;
-	    v = rhw*(*src++).f;
-	 }
+	    GLfloat u, v, w;
+#ifdef MACH64_PREMULT_TEXCOORDS
+	    float rhw = 1.0 / LE32_IN_FLOAT( p + 2 );
+	    
+	    u = rhw*LE32_IN_FLOAT( p++ );
+	    v = rhw*LE32_IN_FLOAT( p++ );
 #else
-	 u = (*src++).f;
-	 v = (*src++).f;
+	    u = LE32_IN_FLOAT( p++ );
+	    v = LE32_IN_FLOAT( p++ );
 #endif
-	 w = (*src++).f;
-	 fprintf( stderr, "u0 %f v0 %f w0 %f\n", u, v, w );
+	    w = LE32_IN_FLOAT( p++ );
+	    fprintf( stderr, "u0 %f v0 %f w0 %f\n", u, v, w );
+	 }
 	
       case NOTEX_VERTEX_FORMAT:
-	 b = src->ub4[0];
-	 g = src->ub4[1];
-	 r = src->ub4[2];
-	 a = src->ub4[3];
-	 src++;
+	 {
+	    GLubyte r, g, b, a;
+	    
+	    b = *(((GLubyte *)p)++);
+	    g = *(((GLubyte *)p)++);
+	    r = *(((GLubyte *)p)++);
+	    a = *(((GLubyte *)p)++);
+	 }
 
       case TINY_VERTEX_FORMAT:
-	 z = (*src++).ui / 65536.0;
+	 {
+	    GLuint xy;
+	    GLfloat x, y, z;
+	    GLubyte r, g, b, a;
+	    
+	    z = LE32_IN( p++ ) / 65536.0;
 
-	 b = src->ub4[0];
-	 g = src->ub4[1];
-	 r = src->ub4[2];
-	 a = src->ub4[3];
-	 src++;
+	    b = *(((GLubyte *)p)++);
+	    g = *(((GLubyte *)p)++);
+	    r = *(((GLubyte *)p)++);
+	    a = *(((GLubyte *)p)++);
 	 
-	 y = src->us2[0] / 4.0;
-	 x = src->us2[1] / 4.0;
-	 
-         fprintf(stderr, "x %f y %f z %f\n", x, y, z);
-   	 fprintf(stderr, "r %d g %d b %d a %d\n", r, g, b, a);
+	    xy = LE32_IN( p );
+	    y = (GLfloat)(GLshort)( xy >> 16 ) / 4.0;
+	    x = (GLfloat)(GLshort)( xy & 0xffff ) / 4.0;
+	    
+	    fprintf(stderr, "x %f y %f z %f\n", x, y, z);
+	    fprintf(stderr, "r %d g %d b %d a %d\n", r, g, b, a);
+	 }
    }
 
    fprintf(stderr, "\n");
