@@ -390,16 +390,24 @@ _XWaitForWritable(dpy
 #ifdef XF86SMT
     if (uses_smt) {
 	int i;
+#if 0
 				/* The SMT buffer is full, and we may have
                                    quite a bit of time left in our slice.
                                    Instead of doing a complete round-trip
                                    through the pipe, we try to force
                                    another process to be scheduled and then
                                    recheck the SMT buffer status. */
+
+				/* Fri Feb 4 05:46:50 2000: with
+                                   optimizations to only poke the server
+                                   when it is asleep, doing a sched_yield
+                                   is no longer a win.  This is good,
+                                   because it wasn't very portable :) */
 	for (i = 0; i < 100; i ++) {
  	    sched_yield();
 	    if (_X11TransSmtAvailable(dpy->trans_conn)) return;
 	}
+#endif
 	while (_X11TransSmtRequestEvent(dpy->trans_conn) < 0) {
 	    fprintf(stderr,
 		    "Xlib: write error on non-SMT transport (errno = %d)\n",
