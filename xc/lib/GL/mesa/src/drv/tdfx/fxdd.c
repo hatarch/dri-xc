@@ -1122,11 +1122,11 @@ readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
                     /* Data is in memory in BGRA format */
                     /* We need to swap R & B values */
                     for (i = 0; i < width; i++, dstp++) {
-                        char *dstp1 = ((char *)(dstp)) + 1;
-                        char *dstp3 = ((char *)(dstp)) + 3;
-                        *dstp1 ^= *dstp3;
-                        *dstp3 ^= *dstp1;
-                        *dstp1 ^= *dstp3;
+                        char *dstp0 = ((char *)(dstp)) + 0;
+                        char *dstp2 = ((char *)(dstp)) + 2;
+                        *dstp0 ^= *dstp2;
+                        *dstp2 ^= *dstp0;
+                        *dstp0 ^= *dstp2;
                     }
                 }
                 result = GL_TRUE;
