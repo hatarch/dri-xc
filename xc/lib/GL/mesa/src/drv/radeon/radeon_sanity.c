@@ -629,6 +629,7 @@ static int print_prim_and_flags( int prim )
       }
       break;
    default:
+      fprintf(stderr, "Bad primitive\n");
       return -1;
    }	
    return 0;
@@ -785,6 +786,7 @@ static int radeon_emit_packet3( drm_radeon_cmd_buffer_t *cmdbuf )
 	      cmdsz);
       break;
    default:
+      fprintf(stderr, "UNKNOWN PACKET, %d dwords\n", cmdsz);
       break;
    }
       
