@@ -20,6 +20,13 @@
 #include "xaa.h"
 #include "xf86xv.h"
 
+#ifdef XF86DRI
+#define _XF86DRI_SERVER_
+#include "savage_dripriv.h"
+#include "dri.h"
+#include "GL/glxint.h"
+#endif
+
 #include "savage_regs.h"
 
 #define VGAIN8(addr) MMIO_IN8(psav->MapBase+0x8000, addr)
@@ -194,8 +201,61 @@ typedef struct _Savage {
     Bool		DGAactive;
     int			DGAViewportStatus;
 
-    /* Support for XVideo */
+    /* Support for DRI */
+#ifdef XF86DRI
+    Bool		directRenderingEnabled;
+    DRIInfoPtr		pDRIInfo;
+    int			drmFD;
+    drmContext		drmCtx;
+    int			numVisualConfigs;
+    __GLXvisualConfig	*pVisualConfigs;
+    SAVAGEConfigPrivPtr	pVisualConfigsPriv;
 
+    drmHandle		fbHandle;
+
+    drmSize		registerSize;
+    drmHandle		registerHandle;
+
+    Bool		IsPCI;            /* Current card is a PCI card */
+    drmSize		pciSize;
+    drmHandle		pciMemHandle;
+    unsigned char	*PCI;             /* Map */
+
+    drmSize		agpSize;
+    drmHandle		agpMemHandle;     /* Handle from drmAgpAlloc */
+    unsigned long	agpOffset;
+    unsigned char	*AGP;             /* Map */
+    int			agpMode;
+
+    /* AGP Texture data */
+    unsigned long	agpTexStart;      /* Offset into AGP space */
+    drmHandle		agpTexHandle;     /* Handle from drmAddMap */
+    drmSize		agpTexMapSize;    /* Size of map */
+    int			agpTexSize;       /* Size of AGP tex space (in MB) */
+    unsigned char	*agpTex;          /* Map */
+    int			log2AGPTexGran;
+
+    /* DRI screen private data */
+    int			fbX;
+    int			fbY;
+    int			backX;
+    int			backY;
+    int			depthX;
+    int			depthY;
+
+    int			frontOffset;
+    int			frontPitch;
+    int			backOffset;
+    int			backPitch;
+    int			depthOffset;
+    int			depthPitch;
+    int			spanOffset;
+    int			textureOffset;
+    int			textureSize;
+    int			log2TexGran;
+#endif
+    
+    /* Support for XVideo */
     unsigned int	videoFlags;
     unsigned int	blendBase;
     int			videoFourCC;
