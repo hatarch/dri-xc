@@ -80,6 +80,10 @@ struct dfn_lists {
    struct dynfn Color4fv;
    struct dynfn Color3f;
    struct dynfn Color3fv;
+   struct dynfn SecondaryColor3ubEXT;
+   struct dynfn SecondaryColor3ubvEXT;
+   struct dynfn SecondaryColor3fEXT;
+   struct dynfn SecondaryColor3fvEXT;
    struct dynfn Normal3f;
    struct dynfn Normal3fv;
    struct dynfn TexCoord2f;
@@ -107,6 +111,10 @@ struct dfn_generators {
    struct dynfn *(*Color4fv)( struct _vb *, int );
    struct dynfn *(*Color3f)( struct _vb *, int );
    struct dynfn *(*Color3fv)( struct _vb *, int );
+   struct dynfn *(*SecondaryColor3ubEXT)( struct _vb *, int );
+   struct dynfn *(*SecondaryColor3ubvEXT)( struct _vb *, int );
+   struct dynfn *(*SecondaryColor3fEXT)( struct _vb *, int );
+   struct dynfn *(*SecondaryColor3fvEXT)( struct _vb *, int );
    struct dynfn *(*Normal3f)( struct _vb *, int );
    struct dynfn *(*Normal3fv)( struct _vb *, int );
    struct dynfn *(*TexCoord2f)( struct _vb *, int );
@@ -118,6 +126,15 @@ struct dfn_generators {
    struct dynfn *(*MultiTexCoord1fARB)( struct _vb *, int );
    struct dynfn *(*MultiTexCoord1fvARB)( struct _vb *, int );
 };
+
+struct prim {
+   GLuint start;
+   GLuint end;
+   GLuint prim;
+};
+
+#define RADEON_MAX_PRIMS 64
+
 
 struct _vb {
    /* Keep these first: referenced from codegen templates:
@@ -145,11 +162,13 @@ struct _vb {
    struct dfn_lists dfn_cache;
    struct dfn_generators codegen;
 
-   GLubyte tmpcolor[4];
+   struct prim primlist[RADEON_MAX_PRIMS];
+   int nrprims;
 
    GLfloat *normalptr;
    GLfloat *floatcolorptr;
    GLubyte *ubytecolorptr;
+   GLubyte *ubytespecptr;
    GLfloat *texcoordptr[2];
    
    GLvertexformat vtxfmt;
@@ -210,6 +229,10 @@ struct dynfn *radeon_makeX86Color4f( struct _vb *, int );
 struct dynfn *radeon_makeX86Color4fv( struct _vb *, int );
 struct dynfn *radeon_makeX86Color3f( struct _vb *, int );
 struct dynfn *radeon_makeX86Color3fv( struct _vb *, int );
+struct dynfn *radeon_makeX86SecondaryColor3ubEXT( struct _vb *, int );
+struct dynfn *radeon_makeX86SecondaryColor3ubvEXT( struct _vb *, int );
+struct dynfn *radeon_makeX86SecondaryColor3fEXT( struct _vb *, int );
+struct dynfn *radeon_makeX86SecondaryColor3fvEXT( struct _vb *, int );
 struct dynfn *radeon_makeX86Normal3f( struct _vb *, int );
 struct dynfn *radeon_makeX86Normal3fv( struct _vb *, int );
 struct dynfn *radeon_makeX86TexCoord2f( struct _vb *, int );

@@ -449,6 +449,10 @@ struct radeon_dma_buffer {
    drmBufPtr buf;
 };
 
+#define GET_START(rvb) (rmesa->dri.agp_buffer_offset +			\
+			(rvb)->address - rmesa->dma.buf0_address +	\
+			(rvb)->start)
+
 /* A retained region, eg vertices for indexed vertices.
  */
 struct radeon_dma_region {

@@ -329,6 +329,46 @@ static void radeon_Color4fv_3f( const GLfloat *v )
 }
 
 
+/* Secondary Color:
+ */
+static void radeon_SecondaryColor3ubEXT( GLubyte r, GLubyte g, GLubyte b )
+{
+   GLubyte *dest = vb.ubytespecptr;
+   dest[0] = r;
+   dest[1] = g;
+   dest[2] = b;
+   dest[3] = 0xff;
+}
+
+static void radeon_SecondaryColor3ubvEXT( const GLubyte *v )
+{
+   GLubyte *dest = vb.ubytespecptr;
+   dest[0] = v[0];
+   dest[1] = v[1];
+   dest[2] = v[2];
+   dest[3] = 0xff;
+}
+
+static void radeon_SecondaryColor3fEXT( GLfloat r, GLfloat g, GLfloat b )
+{
+   GLubyte *dest = vb.ubytespecptr;
+   UNCLAMPED_FLOAT_TO_UBYTE( dest[0], r );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest[1], g );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest[2], b );
+   dest[3] = 255;
+}
+
+static void radeon_SecondaryColor3fvEXT( const GLfloat *v )
+{
+   GLubyte *dest = vb.ubytespecptr;
+   UNCLAMPED_FLOAT_TO_UBYTE( dest[0], v[0] );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest[1], v[1] );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest[2], v[2] );
+   dest[3] = 255;
+}
+
+
+
 /* Normal
  */
 static void radeon_Normal3f( GLfloat n0, GLfloat n1, GLfloat n2 )
@@ -471,9 +511,9 @@ static void choose_##FN ARGS1						\
 									\
       if (vb.installed_color_3f_sz != NR) {				\
          vb.installed_color_3f_sz = NR;					\
+         if (NR == 3) ctx->Current.Color[3] = 1.0;			\
          if (ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT) {		\
             radeon_copy_to_current( ctx );				\
-            if (NR == 3) ctx->Current.Color[3] = 1.0;			\
             _mesa_install_exec_vtxfmt( ctx, &vb.vtxfmt );		\
             ctx->Exec->FN ARGS2;					\
             return;							\
@@ -504,6 +544,8 @@ static void choose_##FN ARGS1						\
 
 
 
+
+
 /* Shorthands
  */
 #define ACTIVE_XYZW (RADEON_CP_VC_FRMT_W0|RADEON_CP_VC_FRMT_Z)
@@ -512,6 +554,7 @@ static void choose_##FN ARGS1						\
 #define ACTIVE_FPCOLOR RADEON_CP_VC_FRMT_FPCOLOR
 #define ACTIVE_FPALPHA RADEON_CP_VC_FRMT_FPALPHA
 #define ACTIVE_COLOR (ACTIVE_FPCOLOR|ACTIVE_PKCOLOR)
+#define ACTIVE_SPEC RADEON_CP_VC_FRMT_PKSPEC
 #define ACTIVE_ST0 RADEON_CP_VC_FRMT_ST0
 #define ACTIVE_ST1 RADEON_CP_VC_FRMT_ST1
 #define ACTIVE_ST_ALL (RADEON_CP_VC_FRMT_ST1|RADEON_CP_VC_FRMT_ST0)
@@ -521,7 +564,8 @@ static void choose_##FN ARGS1						\
  */
 #define MASK_NORM    (ACTIVE_XYZW)
 #define MASK_COLOR   (MASK_NORM|ACTIVE_NORM)
-#define MASK_ST0     (MASK_COLOR|ACTIVE_COLOR)
+#define MASK_SPEC    (MASK_COLOR|ACTIVE_COLOR)
+#define MASK_ST0     (MASK_SPEC|ACTIVE_SPEC)
 #define MASK_ST1     (MASK_ST0|ACTIVE_ST0)
 #define MASK_ST_ALL  (MASK_ST1|ACTIVE_ST1)
 #define MASK_VERTEX  (MASK_ST_ALL|ACTIVE_FPALPHA) 
@@ -548,6 +592,16 @@ CHOOSE_COLOR(Color4fv, pfv, 4, MASK_COLOR, ACTIVE_COLOR,
 CHOOSE_COLOR(Color3f, p3f, 3, MASK_COLOR, ACTIVE_COLOR,
 	(GLfloat a,GLfloat b, GLfloat c), (a,b,c))
 CHOOSE_COLOR(Color3fv, pfv, 3, MASK_COLOR, ACTIVE_COLOR,
+	(const GLfloat *v), (v))
+
+
+CHOOSE(SecondaryColor3ubEXT, p3ub, MASK_SPEC, ACTIVE_SPEC, 
+	(GLubyte a,GLubyte b, GLubyte c), (a,b,c))
+CHOOSE(SecondaryColor3ubvEXT, pubv, MASK_SPEC, ACTIVE_SPEC, 
+	(const GLubyte *v), (v))
+CHOOSE(SecondaryColor3fEXT, p3f, MASK_SPEC, ACTIVE_SPEC,
+	(GLfloat a,GLfloat b, GLfloat c), (a,b,c))
+CHOOSE(SecondaryColor3fvEXT, pfv, MASK_SPEC, ACTIVE_SPEC,
 	(const GLfloat *v), (v))
 
 CHOOSE(TexCoord2f, p2f, MASK_ST0, ACTIVE_ST0, 
@@ -591,6 +645,10 @@ void radeonInitVtxfmtChoosers( GLvertexformat *vfmt )
    vfmt->Color4fv = choose_Color4fv;
    vfmt->Color4ub = choose_Color4ub;
    vfmt->Color4ubv = choose_Color4ubv;
+   vfmt->SecondaryColor3fEXT = choose_SecondaryColor3fEXT;
+   vfmt->SecondaryColor3fvEXT = choose_SecondaryColor3fvEXT;
+   vfmt->SecondaryColor3ubEXT = choose_SecondaryColor3ubEXT;
+   vfmt->SecondaryColor3ubvEXT = choose_SecondaryColor3ubvEXT;
    vfmt->MultiTexCoord1fARB = choose_MultiTexCoord1fARB;
    vfmt->MultiTexCoord1fvARB = choose_MultiTexCoord1fvARB;
    vfmt->MultiTexCoord2fARB = choose_MultiTexCoord2fARB;
@@ -643,6 +701,10 @@ void radeonInitCodegen( struct dfn_generators *gen )
    gen->Color4fv = codegen_noop;
    gen->Color3f = codegen_noop;
    gen->Color3fv = codegen_noop;
+   gen->SecondaryColor3fEXT = codegen_noop;
+   gen->SecondaryColor3fvEXT = codegen_noop;
+   gen->SecondaryColor3ubEXT = codegen_noop;
+   gen->SecondaryColor3ubvEXT = codegen_noop;
    gen->TexCoord1f = codegen_noop;
    gen->TexCoord1fv = codegen_noop;
    gen->MultiTexCoord1fARB = codegen_noop;

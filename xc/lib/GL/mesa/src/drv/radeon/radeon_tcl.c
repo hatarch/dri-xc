@@ -142,14 +142,6 @@ static GLboolean discreet_prim[0x10] = {
 } while (0)
 
 
-static void set_array_offset( radeonContextPtr rmesa, int offset )
-{
-   radeonEmitAOS( rmesa,
-		  rmesa->tcl.aos_components,
-		  rmesa->tcl.nr_aos_components,
-		  offset );
-}
-
 /* How do you extend an existing primitive?
  */
 #define ALLOC_ELTS(nr)							\
@@ -157,17 +149,22 @@ do {									\
    if (rmesa->dma.flush == radeonFlushElts &&				\
        rmesa->store.cmd_used + nr*2 < RADEON_CMD_BUF_SZ) {		\
 									\
-      dest = (GLushort *)(rmesa->store.cmd_buf + rmesa->store.cmd_used);	\
+      dest = (GLushort *)(rmesa->store.cmd_buf + 			\
+			  rmesa->store.cmd_used);			\
       rmesa->store.cmd_used += nr*2;					\
    }									\
    else {								\
       if (rmesa->dma.flush)						\
 	 rmesa->dma.flush( rmesa );					\
 									\
-      set_array_offset( rmesa, 0 );					\
-      dest = radeonAllocEltsOpenEnded( rmesa, 				\
-				       rmesa->tcl.vertex_format, 	\
-				       rmesa->tcl.hw_primitive, 	\
+      radeonEmitAOS( rmesa,						\
+	  	     rmesa->tcl.aos_components,				\
+		     rmesa->tcl.nr_aos_components,			\
+		     0 );						\
+									\
+      dest = radeonAllocEltsOpenEnded( rmesa,				\
+				       rmesa->tcl.vertex_format,	\
+				       rmesa->tcl.hw_primitive,		\
 				       nr );				\
    }									\
 } while (0) 
@@ -186,9 +183,11 @@ static void EMIT_PRIM( GLcontext *ctx,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
    radeonTclPrimitive( ctx, prim, hwprim );
-
    
-   set_array_offset( rmesa, start );
+   radeonEmitAOS( rmesa,
+		  rmesa->tcl.aos_components,
+		  rmesa->tcl.nr_aos_components,
+		  start );
    
    /* Why couldn't this packet have taken an offset param?
     */
@@ -202,12 +201,16 @@ static void EMIT_PRIM( GLcontext *ctx,
 
 /* Try & join small primitives
  */
+#if 0
+#define PREFER_DISCREET_ELT_PRIM( NR, PRIM ) 0
+#else
 #define PREFER_DISCREET_ELT_PRIM( NR, PRIM )			\
   ((NR) < 20 ||							\
    ((NR) < 40 &&						\
     rmesa->tcl.hw_primitive == (PRIM|				\
 			    RADEON_CP_VC_CNTL_PRIM_WALK_IND|	\
 			    RADEON_CP_VC_CNTL_TCL_ENABLE)))
+#endif
 
 #define EMIT_ELT(offset, x) (dest)[offset] = (GLushort) (x)
 #if defined(__i386__)

@@ -488,7 +488,7 @@ void radeonAllocDmaRegion( radeonContextPtr rmesa,
    region->buf = rmesa->dma.current.buf;
    region->buf->refcount++;
 
-   rmesa->dma.current.ptr += bytes;
+   rmesa->dma.current.ptr += bytes; /* bug - if alignment > 7 */
    rmesa->dma.current.start = 
       rmesa->dma.current.ptr = (rmesa->dma.current.ptr + 0x7) & ~0x7;  
 

@@ -43,10 +43,5 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 extern void radeonEmitArrays( GLcontext *ctx, GLuint inputs );
 extern void radeonReleaseArrays( GLcontext *ctx, GLuint newinputs );
 
-#define GET_START(rvb) (rmesa->dri.agp_buffer_offset +			\
-			(rvb)->address - rmesa->dma.buf0_address +	\
-			(rvb)->start)
-
-
 #endif
 #endif
