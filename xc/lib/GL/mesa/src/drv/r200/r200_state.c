@@ -1937,9 +1937,10 @@ static void update_texturematrix( GLcontext *ctx )
    rmesa->TexMatCompSel = 0;
 
    for (unit = 0 ; unit < 2; unit++) {
-      if (!ctx->Texture.Unit[unit]._ReallyEnabled) {
-      }
-      else if (ctx->TextureMatrix[unit].type != MATRIX_IDENTITY) {
+      if (!ctx->Texture.Unit[unit]._ReallyEnabled) 
+	 continue;
+
+      if (ctx->TextureMatrix[unit].type != MATRIX_IDENTITY) {
 	 rmesa->TexMatEnabled |= (R200_TEXGEN_TEXMAT_0_ENABLE|
 				  R200_TEXMAT_0_ENABLE) << unit;
 
@@ -1965,7 +1966,6 @@ static void update_texturematrix( GLcontext *ctx )
       }
    }
 
-
    tpc = (rmesa->TexMatEnabled | rmesa->TexGenEnabled);
    if (tpc != rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_0] ||
        rmesa->TexGenInputs != rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_1]) {
@@ -1974,21 +1974,12 @@ static void update_texturematrix( GLcontext *ctx )
       rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_1] = rmesa->TexGenInputs;
    }
 
-   if (R200_DEBUG & DEBUG_STATE) 
-      fprintf(stderr, "%s tgen: %x tmat %x\n", __FUNCTION__,
-	      rmesa->TexGenCompSel, rmesa->TexMatCompSel);
-
-
    compsel &= ~R200_OUTPUT_TEX_MASK;
    compsel |= rmesa->TexMatCompSel | rmesa->TexGenCompSel;
    if (compsel != rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]) {
       R200_STATECHANGE(rmesa, vtx);
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] = compsel;
    }
-
-   if (R200_DEBUG & DEBUG_STATE) 
-      fprintf(stderr, "%s COMPSEL: %x\n", __FUNCTION__,
-	      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]);
 }
 
 
@@ -2018,7 +2009,7 @@ void r200ValidateState( GLcontext *ctx )
    /* Does this need to be triggered on eg. modelview for
     * texgen-derived objplane/eyeplane matrices?
     */
-   if (new_state & _NEW_TEXTURE_MATRIX) {
+   if (new_state & (_NEW_TEXTURE|_NEW_TEXTURE_MATRIX)) {
       update_texturematrix( ctx );
    }      
 

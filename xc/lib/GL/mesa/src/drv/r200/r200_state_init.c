@@ -413,9 +413,7 @@ void r200InitState( r200ContextPtr rmesa )
 				     R200_ROUND_PREC_8TH_PIX);
 
    rmesa->hw.set.cmd[SET_RE_CNTL] = (R200_PERSPECTIVE_ENABLE |
-				     R200_SCISSOR_ENABLE |
-				     R200_VTX_STQ0_D3D |
-				     R200_VTX_STQ1_D3D);
+				     R200_SCISSOR_ENABLE);
 
    rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] =
       ((0x0000 & R200_LINE_PATTERN_MASK) |
@@ -550,8 +548,6 @@ void r200InitState( r200ContextPtr rmesa )
 
    rmesa->hw.vap.cmd[VAP_SE_VAP_CNTL] = 
       (R200_VAP_TCL_ENABLE | 
-/*        R200_VAP_DX_CLIP_SPACE_DEF | */
-       R200_VAP_D3D_TEX_DEFAULT |
        (0x9 << R200_VAP_VF_MAX_VTX_NUM__SHIFT));
 
    rmesa->hw.vte.cmd[VTE_SE_VTE_CNTL] = 
@@ -611,8 +607,6 @@ void r200InitState( r200ContextPtr rmesa )
        (R200_LM1_SOURCE_LIGHT_PREMULT << R200_BACK_DIFFUSE_SOURCE_SHIFT) |
        (R200_LM1_SOURCE_LIGHT_PREMULT << R200_BACK_SPECULAR_SOURCE_SHIFT)); 
 
-/*     rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_1] = 0x11111111; */
-
    rmesa->hw.tcl.cmd[TCL_PER_LIGHT_CTL_0] = 0; /* filled in via callbacks */
    rmesa->hw.tcl.cmd[TCL_PER_LIGHT_CTL_1] = 0;
    rmesa->hw.tcl.cmd[TCL_PER_LIGHT_CTL_2] = 0;
@@ -623,7 +617,7 @@ void r200InitState( r200ContextPtr rmesa )
        R200_CULL_FRONT_IS_CCW);
 
    /* Texgen/Texmat state */
-   rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_2] = 0; /* masks??? */
+   rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_2] = 0x0; /* masks??? */
    rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_3] = 
       ((0 << R200_TEXGEN_0_INPUT_TEX_SHIFT) |
        (1 << R200_TEXGEN_1_INPUT_TEX_SHIFT) |
