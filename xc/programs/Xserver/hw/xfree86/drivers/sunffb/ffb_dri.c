@@ -118,13 +118,13 @@ FFBDRIInitVisualConfigs(ScreenPtr pScreen)
 	pConfigs->accumAlphaSize = 0;
 	pConfigs->doubleBuffer = TRUE;
 	pConfigs->stereo = FALSE;
-	pConfigs->bufferSize = 32;
+	pConfigs->bufferSize = 24;
 	pConfigs->depthSize = 16;
 	pConfigs->stencilSize = 0;
 	pConfigs->auxBuffers = 0;
 	pConfigs->level = 0;
-	pConfigs->visualRating = 0;
-	pConfigs->transparentPixel = 0;
+	pConfigs->visualRating = GLX_NONE;
+	pConfigs->transparentPixel = GLX_NONE;
 	pConfigs->transparentRed = 0;
 	pConfigs->transparentGreen = 0;
 	pConfigs->transparentBlue = 0;

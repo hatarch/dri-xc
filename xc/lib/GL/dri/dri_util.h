@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/dri/dri_util.h,v 1.1 2002/02/22 21:32:52 dawes Exp $ */
+/* $XFree86$ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -32,6 +32,24 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Brian Paul <brian@precisioninsight.com>
  */
 
+/*
+ * This module acts as glue between GLX and the actual hardware driver.
+ * A DRI driver doesn't really _have_ to use any of this - it's optional.
+ * But, some useful stuff is done here that otherwise would have to be
+ * duplicated in most drivers.
+ * 
+ * Basically, these utility functions take care of some of the dirty details
+ * of screen initialization, context creation, context binding, DRM setup,
+ * etc.
+ *
+ * These functions are compiled into each DRI driver so libGL.so knows
+ * nothing about them.
+ *
+ * Look for more comments in the dri_util.c file.
+ */
+
+
+
 #ifndef _DRI_UTIL_H_
 #define _DRI_UTIL_H_
 
@@ -39,35 +57,36 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define CAPI  /* XXX this should be globally defined somewhere */
 
-#include <stdarg.h>
-#include "glxclient.h"
-#include "xf86dri.h"
-#include "sarea.h"
-#include "GL/internal/glcore.h"
+#include <stdint.h>
+#include "glxclient.h"           /* for GLXDrawable */
+#include "xf86dri.h"             /* for XF86DRIClipRectPtr */
+#include "sarea.h"               /* for XF86DRISAREAPtr */
+#include "GL/internal/glcore.h"  /* for __GLcontextModes */
 
 
 typedef struct __DRIdisplayPrivateRec  __DRIdisplayPrivate;
 typedef struct __DRIscreenPrivateRec   __DRIscreenPrivate;
 typedef struct __DRIcontextPrivateRec  __DRIcontextPrivate;
 typedef struct __DRIdrawablePrivateRec __DRIdrawablePrivate;
+typedef struct __DRIswapInfoRec        __DRIswapInfo;
 
 
-#define DRI_VALIDATE_DRAWABLE_INFO_ONCE(dpy, scrn, pDrawPriv)   \
+#define DRI_VALIDATE_DRAWABLE_INFO_ONCE(pDrawPriv)              \
     do {                                                        \
 	if (*(pDrawPriv->pStamp) != pDrawPriv->lastStamp) {     \
-	    __driUtilUpdateDrawableInfo(dpy, scrn, pDrawPriv);  \
+	    __driUtilUpdateDrawableInfo(pDrawPriv);             \
 	}                                                       \
     } while (0)
 
 
-#define DRI_VALIDATE_DRAWABLE_INFO(dpy, psp, pdp)                       \
+#define DRI_VALIDATE_DRAWABLE_INFO(psp, pdp)                            \
 do {                                                                    \
     while (*(pdp->pStamp) != pdp->lastStamp) {                          \
 	DRM_UNLOCK(psp->fd, &psp->pSAREA->lock,                         \
 		   pdp->driContextPriv->hHWContext);                    \
                                                                         \
 	DRM_SPINLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);     \
-	DRI_VALIDATE_DRAWABLE_INFO_ONCE(dpy, psp->myNum, pdp);          \
+	DRI_VALIDATE_DRAWABLE_INFO_ONCE(pdp);                           \
 	DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);   \
                                                                         \
 	DRM_LIGHT_LOCK(psp->fd, &psp->pSAREA->lock,                     \
@@ -76,27 +95,88 @@ do {                                                                    \
 } while (0)
 
 
+/* Each DRI driver must have one of these structs with all the pointers
+ * set to appropriate functions within the driver.
+ * When glXCreateContext is called, for example, it'll call a helper
+ * function in dri_util.c which in turn will jump through the CreateContext
+ * pointer in this structure.
+ */
 struct __DriverAPIRec {
     GLboolean (*InitDriver)(__DRIscreenPrivate *driScrnPriv);
     void (*DestroyScreen)(__DRIscreenPrivate *driScrnPriv);
-    GLboolean (*CreateContext)(Display *dpy,
-                               const __GLcontextModes *glVis,
+    GLboolean (*CreateContext)(const __GLcontextModes *glVis,
                                __DRIcontextPrivate *driContextPriv,
                                void *sharedContextPrivate);
     void (*DestroyContext)(__DRIcontextPrivate *driContextPriv);
-    GLboolean (*CreateBuffer)(Display *dpy,
-                              __DRIscreenPrivate *driScrnPriv,
+    GLboolean (*CreateBuffer)(__DRIscreenPrivate *driScrnPriv,
                               __DRIdrawablePrivate *driDrawPriv,
                               const __GLcontextModes *glVis,
                               GLboolean pixmapBuffer);
     void (*DestroyBuffer)(__DRIdrawablePrivate *driDrawPriv);
-    void (*SwapBuffers)(Display *dpy, void *drawablePrivate);
+    void (*SwapBuffers)(__DRIdrawablePrivate *driDrawPriv);
     GLboolean (*MakeCurrent)(__DRIcontextPrivate *driContextPriv,
                              __DRIdrawablePrivate *driDrawPriv,
                              __DRIdrawablePrivate *driReadPriv);
     GLboolean (*UnbindContext)(__DRIcontextPrivate *driContextPriv);
     GLboolean (*OpenFullScreen)(__DRIcontextPrivate *driContextPriv);
     GLboolean (*CloseFullScreen)(__DRIcontextPrivate *driContextPriv);
+
+    /* Retrieves statistics about buffer swap operations.  Required if
+     * GLX_OML_sync_control or GLX_MESA_swap_frame_usage is supported.
+     */
+
+    int (*GetSwapInfo)( __DRIdrawablePrivate *dPriv, __DRIswapInfo * sInfo );
+
+
+    /* Required if GLX_SGI_video_sync or GLX_OML_sync_control is
+     * supported.
+     */
+
+    int (*GetMSC)( __DRIscreenPrivate * priv, int64_t * count );
+
+
+    /* These are required if GLX_OML_sync_control is supported.
+     */
+
+    int (*WaitForMSC)( __DRIdrawablePrivate *priv, int64_t target_msc, 
+		       int64_t divisor, int64_t remainder,
+		       int64_t * msc );
+    int (*WaitForSBC)( __DRIdrawablePrivate *priv, int64_t target_sbc,
+		       int64_t * msc, int64_t * sbc );
+
+    int64_t (*SwapBuffersMSC)( __DRIdrawablePrivate *priv, int64_t target_msc,
+			       int64_t divisor, int64_t remainder );
+};
+
+
+struct __DRIswapInfoRec {
+    /*
+    ** Number of swapBuffers operations that have been *completed*.
+    */
+    uint64_t  swap_count;
+
+    /*
+    ** Unadjusted system time of the last buffer swap.  This is the time
+    ** when the swap completed, not the time when swapBuffers was called.
+    */
+    int64_t   swap_ust;
+
+    /*
+    ** Number of swap operations that occurred after the swap deadline.  That
+    ** is if a swap happens more than swap_interval frames after the previous
+    ** swap, it has missed its deadline.  If swap_interval is 0, then the
+    ** swap deadline is 1 frame after the previous swap.
+    */
+    uint64_t  swap_missed_count;
+
+    /*
+    ** Amount of time used by the last swap that missed its deadline.  This
+    ** is calculated as (__glXGetUST() - swap_ust) / (swap_interval * 
+    ** time_for_single_vrefresh)).  If the actual value of swap_interval is
+    ** 0, then 1 is used instead.  If swap_missed_count is non-zero, this
+    ** should be greater-than 1.0.
+    */
+    float     swap_missed_usage;
 };
 
 
@@ -115,6 +195,7 @@ struct __DRIdrawablePrivateRec {
     ** X's drawable ID associated with this private drawable.
     */
     GLXDrawable draw;
+    __DRIdrawable *pdraw;
 
     /*
     ** Reference count for number of context's currently bound to this
@@ -170,6 +251,18 @@ struct __DRIdrawablePrivateRec {
     ** Pointer to screen on which this drawable was created.
     */
     __DRIscreenPrivate *driScreenPriv;
+
+    /*
+    ** Basically just need these for when the locking code needs to call
+    ** __driUtilUpdateDrawableInfo() which calls XF86DRIGetDrawableInfo().
+    */
+    Display *display;
+    int screen;
+
+    /*
+    ** Called via glXSwapBuffers().
+    */
+    void (*swapBuffers)( __DRIdrawablePrivate *dPriv );
 };
 
 struct __DRIcontextPrivateRec {
@@ -228,7 +321,14 @@ struct __DRIscreenPrivateRec {
     int ddxPatch;
 
     /*
-    ** DRM version information.
+    ** DRI X extension version information.
+    */
+    int driMajor;
+    int driMinor;
+    int driPatch;
+
+    /*
+    ** DRM (kernel module) version information.
     */
     int drmMajor;
     int drmMinor;
@@ -300,6 +400,12 @@ struct __DRIscreenPrivateRec {
     /* If we're in full screen mode (via DRIOpenFullScreen), this points
        to the drawable that was bound.  Otherwise, this is NULL. */
     __DRIdrawablePrivate *fullscreen;
+
+    /*
+    ** Number of visuals (configs) for this screen, and a pointer to them.
+    */
+    int numConfigs;
+    __GLXvisualConfig *configs;
 };
 
 
@@ -309,8 +415,8 @@ __driUtilMessage(const char *f, ...);
 
 
 extern void
-__driUtilUpdateDrawableInfo(Display *dpy, int scrn,
-                            __DRIdrawablePrivate *pdp);
+__driUtilUpdateDrawableInfo(__DRIdrawablePrivate *pdp);
+
 
 extern __DRIscreenPrivate *
 __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
@@ -327,6 +433,13 @@ __driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 extern void
 __driRegisterExtensions( void );
 
+/* Test the version of the internal GLX API.  Returns a value like strcmp. */
+extern int
+driCompareGLXAPIVersion( GLuint required_version );
+
+extern float
+driCalculateSwapUsage( __DRIdrawablePrivate *dPriv,
+		       int64_t last_swap_ust, int64_t current_ust );
 
 #endif /* GLX_DIRECT_RENDERING */
 

@@ -1,7 +1,6 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810ioctl.c,v 1.7 2002/10/30 12:51:33 alanh Exp $ */
 
-#include <stdio.h>
-#include <unistd.h>
+#include <unistd.h> /* for usleep() */
 
 #include "glheader.h"
 #include "mtypes.h"

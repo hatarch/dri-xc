@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -33,8 +34,6 @@
  * 2. Points/vertices are to be thought of as column vectors.
  * 3. Transformation of a point p by a matrix M is: p' = M * p
  */
-
-#include <math.h>
 
 #include "glheader.h"
 #include "macros.h"
@@ -189,7 +188,7 @@ void _mesa_transform_point_sz( GLfloat Q[4], const GLfloat M[16],
 /*
  * This is called only once.  It initializes several tables with pointers
  * to optimized transformation functions.  This is where we can test for
- * AMD 3Dnow! capability, Intel SSE, etc. and hook in the right code.
+ * AMD 3Dnow! capability, Intel Katmai, etc. and hook in the right code.
  */
 void
 _math_init_transformation( void )
@@ -219,6 +218,5 @@ _math_init( void )
 {
    _math_init_transformation();
    _math_init_translate();
-   _math_init_vertices();
    _math_init_eval();
 }

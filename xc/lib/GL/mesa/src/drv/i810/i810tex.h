@@ -27,7 +27,6 @@
 #define I810TEX_INC
 
 #include "mtypes.h"
-#include "mmath.h"
 #include "mm.h"
 
 #include "i810context.h"

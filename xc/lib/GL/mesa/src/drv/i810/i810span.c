@@ -1,6 +1,7 @@
 #include "glheader.h"
 #include "macros.h"
 #include "mtypes.h"
+#include "colormac.h"
 
 #include "i810screen.h"
 #include "i810_dri.h"
@@ -116,15 +117,23 @@ do {									\
 #include "depthtmp.h"
 
 
-static void i810SetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
-				GLenum mode )
+/*
+ * This function is called to specify which buffer to read and write
+ * for software rasterization (swrast) fallbacks.  This doesn't necessarily
+ * correspond to glDrawBuffer() or glReadBuffer() calls.
+ */
+static void i810SetBuffer(GLcontext *ctx, GLframebuffer *buffer,
+                          GLuint bufferBit )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
+   (void) buffer;
 
-   if (mode == GL_FRONT_LEFT) {
+   if (bufferBit == FRONT_LEFT_BIT) {
+      imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->readMap = (char *)imesa->driScreen->pFB;
    }
-   else if (mode == GL_BACK_LEFT) {
+   else if (bufferBit == BACK_LEFT_BIT) {
+      imesa->drawMap = imesa->i810Screen->back.map;
       imesa->readMap = imesa->i810Screen->back.map;
    }
    else {
@@ -137,7 +146,7 @@ void i810InitSpanFuncs( GLcontext *ctx )
 {
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = i810SetReadBuffer;
+   swdd->SetBuffer = i810SetBuffer;
 
    swdd->WriteRGBASpan = i810WriteRGBASpan_565;
    swdd->WriteRGBSpan = i810WriteRGBSpan_565;

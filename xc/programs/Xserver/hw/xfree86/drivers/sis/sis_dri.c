@@ -169,8 +169,8 @@ SISInitVisualConfigs(ScreenPtr pScreen)
           }
           pConfigs[i].auxBuffers = 0;
           pConfigs[i].level = 0;
-          pConfigs[i].visualRating = GLX_NONE_EXT;
-          pConfigs[i].transparentPixel = 0;
+          pConfigs[i].visualRating = GLX_NONE;
+          pConfigs[i].transparentPixel = GLX_NONE;
           pConfigs[i].transparentRed = 0;
           pConfigs[i].transparentGreen = 0;
           pConfigs[i].transparentBlue = 0;
