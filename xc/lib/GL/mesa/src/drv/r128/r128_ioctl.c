@@ -101,7 +101,7 @@ void r128FlushVerticesLocked( r128ContextPtr rmesa )
    int nbox = rmesa->numClipRects;
    drmBufPtr buffer = rmesa->vert_buf;
    int count = rmesa->num_verts;
-   int prim = R128_TRIANGLES;
+   int prim = rmesa->hw_primitive;
    int fd = rmesa->driScreen->fd;
    int i;
 

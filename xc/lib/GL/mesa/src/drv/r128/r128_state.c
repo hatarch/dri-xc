@@ -444,7 +444,7 @@ static void r128UpdateCull( GLcontext *ctx )
       }
    }
 
-   if ( rmesa->setup.pm4_vc_fpu_setup != f ) {
+   if ( 1 || rmesa->setup.pm4_vc_fpu_setup != f ) {
       rmesa->setup.pm4_vc_fpu_setup = f;
       rmesa->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_SETUP;
    }
@@ -584,8 +584,6 @@ static void r128CalcViewport( GLcontext *ctx )
    const GLfloat *v = ctx->Viewport._WindowMap.m;
    GLfloat *m = rmesa->hw_viewport;
 
-   fprintf(stderr, "depth scale: %f\n", rmesa->depth_scale);
-   
    /* See also r128_translate_vertex.  
     */
    m[MAT_SX] =   v[MAT_SX];
@@ -709,9 +707,18 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    switch ( cap ) {
    case GL_ALPHA_TEST:
+      FLUSH_BATCH( rmesa );
+      rmesa->new_state |= R128_NEW_ALPHA;
+      break;
    case GL_BLEND:
       FLUSH_BATCH( rmesa );
       rmesa->new_state |= R128_NEW_ALPHA;
+
+      /* For some reason enable(GL_BLEND) affects ColorLogicOpEnabled.
+       */
+      FALLBACK( rmesa, R128_FALLBACK_LOGICOP,
+		(ctx->Color.ColorLogicOpEnabled && 
+		 ctx->Color.LogicOp != GL_COPY));
       break;
 
    case GL_CULL_FACE:

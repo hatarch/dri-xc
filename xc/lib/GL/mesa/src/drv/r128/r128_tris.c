@@ -231,7 +231,7 @@ static struct {
 #define VERT_X(_v) _v->v.x
 #define VERT_Y(_v) _v->v.y
 #define VERT_Z(_v) _v->v.z
-#define AREA_IS_CCW( a ) (a < 0)
+#define AREA_IS_CCW( a ) (a > 0)
 #define GET_VERTEX(e) (rmesa->verts + (e<<rmesa->vertex_stride_shift))
 
 #define VERT_SET_RGBA( v, c )    v->ui[coloroffset] = *(GLuint *)c
@@ -575,7 +575,7 @@ static void r128ChooseRenderState(GLcontext *ctx)
 static void r128PipelineStart( GLcontext *ctx )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
-
+   
    if (rmesa->new_state) 
       r128DDUpdateHWState( ctx );
 

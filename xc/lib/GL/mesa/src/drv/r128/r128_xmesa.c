@@ -154,7 +154,7 @@ r128MakeCurrent( __DRIcontextPrivate *driContextPriv,
 			driReadPriv->mesaBuffer );
 
 
-      r128Ctx->new_state = R128_NEW_WINDOW | R128_NEW_CLIP;
+      r128Ctx->new_state |= R128_NEW_WINDOW | R128_NEW_CLIP;
 
       if ( !r128Ctx->glCtx->Viewport.Width ) {
 	 _mesa_set_viewport(r128Ctx->glCtx, 0, 0,
