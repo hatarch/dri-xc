@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.5
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -36,6 +37,7 @@
 #include "all.h"
 #else
 #include "glheader.h"
+#include "colormac.h"
 #include "context.h"
 #include "pixeltex.h"
 #endif
@@ -44,30 +46,39 @@
 void
 _mesa_PixelTexGenSGIX(GLenum mode)
 {
+   GLenum newRgbSource, newAlphaSource;
    GET_CURRENT_CONTEXT(ctx);
-   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glPixelTexGenSGIX");
+   ASSERT_OUTSIDE_BEGIN_END(ctx);
 
    switch (mode) {
       case GL_NONE:
-         ctx->Pixel.FragmentRgbSource = GL_PIXEL_GROUP_COLOR_SGIS;
-         ctx->Pixel.FragmentAlphaSource = GL_PIXEL_GROUP_COLOR_SGIS;
+         newRgbSource = GL_PIXEL_GROUP_COLOR_SGIS;
+         newAlphaSource = GL_PIXEL_GROUP_COLOR_SGIS;
          break;
       case GL_ALPHA:
-         ctx->Pixel.FragmentRgbSource = GL_PIXEL_GROUP_COLOR_SGIS;
-         ctx->Pixel.FragmentAlphaSource = GL_CURRENT_RASTER_COLOR;
+         newRgbSource = GL_PIXEL_GROUP_COLOR_SGIS;
+         newAlphaSource = GL_CURRENT_RASTER_COLOR;
          break;
       case GL_RGB:
-         ctx->Pixel.FragmentRgbSource = GL_CURRENT_RASTER_COLOR;
-         ctx->Pixel.FragmentAlphaSource = GL_PIXEL_GROUP_COLOR_SGIS;
+         newRgbSource = GL_CURRENT_RASTER_COLOR;
+         newAlphaSource = GL_PIXEL_GROUP_COLOR_SGIS;
          break;
       case GL_RGBA:
-         ctx->Pixel.FragmentRgbSource = GL_CURRENT_RASTER_COLOR;
-         ctx->Pixel.FragmentAlphaSource = GL_CURRENT_RASTER_COLOR;
+         newRgbSource = GL_CURRENT_RASTER_COLOR;
+         newAlphaSource = GL_CURRENT_RASTER_COLOR;
          break;
       default:
          gl_error(ctx, GL_INVALID_ENUM, "glPixelTexGenSGIX(mode)");
          return;
    }
+
+   if (newRgbSource == ctx->Pixel.FragmentRgbSource &&
+       newAlphaSource == ctx->Pixel.FragmentAlphaSource)
+      return;
+
+   FLUSH_VERTICES(ctx, _NEW_PIXEL);
+   ctx->Pixel.FragmentRgbSource = newRgbSource;
+   ctx->Pixel.FragmentAlphaSource = newAlphaSource;
 }
 
 
@@ -89,21 +100,29 @@ void
 _mesa_PixelTexGenParameteriSGIS(GLenum target, GLint value)
 {
    GET_CURRENT_CONTEXT(ctx);
-   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glPixelTexGenParameterSGIS");
+   ASSERT_OUTSIDE_BEGIN_END(ctx);
 
    if (value != GL_CURRENT_RASTER_COLOR && value != GL_PIXEL_GROUP_COLOR_SGIS) {
       gl_error(ctx, GL_INVALID_ENUM, "glPixelTexGenParameterSGIS(value)");
       return;
    }
 
-   if (target == GL_PIXEL_FRAGMENT_RGB_SOURCE_SGIS) {
+   switch (target) {
+   case GL_PIXEL_FRAGMENT_RGB_SOURCE_SGIS:
+      if (ctx->Pixel.FragmentRgbSource == (GLenum) value)
+	 return;
+      FLUSH_VERTICES(ctx, _NEW_PIXEL);
       ctx->Pixel.FragmentRgbSource = (GLenum) value;
-   }
-   else if (target == GL_PIXEL_FRAGMENT_ALPHA_SOURCE_SGIS) {
+      break;
+   case GL_PIXEL_FRAGMENT_ALPHA_SOURCE_SGIS:
+      if (ctx->Pixel.FragmentAlphaSource == (GLenum) value)
+	 return;
+      FLUSH_VERTICES(ctx, _NEW_PIXEL);
       ctx->Pixel.FragmentAlphaSource = (GLenum) value;
-   }
-   else {
+      break;
+   default:
       gl_error(ctx, GL_INVALID_ENUM, "glPixelTexGenParameterSGIS(target)");
+      return;
    }
 }
 
@@ -119,7 +138,7 @@ void
 _mesa_GetPixelTexGenParameterfvSGIS(GLenum target, GLfloat *value)
 {
    GET_CURRENT_CONTEXT(ctx);
-   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glGetPixelTexGenParameterfvSGIS");
+   ASSERT_OUTSIDE_BEGIN_END(ctx);
 
    if (target == GL_PIXEL_FRAGMENT_RGB_SOURCE_SGIS) {
       *value = (GLfloat) ctx->Pixel.FragmentRgbSource;
@@ -137,7 +156,7 @@ void
 _mesa_GetPixelTexGenParameterivSGIS(GLenum target, GLint *value)
 {
    GET_CURRENT_CONTEXT(ctx);
-   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glGetPixelTexGenParameterivSGIS");
+   ASSERT_OUTSIDE_BEGIN_END(ctx);
 
    if (target == GL_PIXEL_FRAGMENT_RGB_SOURCE_SGIS) {
       *value = (GLint) ctx->Pixel.FragmentRgbSource;
@@ -151,54 +170,3 @@ _mesa_GetPixelTexGenParameterivSGIS(GLenum target, GLint *value)
 }
 
 
-
-/*
- * Convert RGBA values into strq texture coordinates.
- */
-void
-_mesa_pixeltexgen(GLcontext *ctx, GLuint n, const GLubyte rgba[][4],
-                  GLfloat s[], GLfloat t[], GLfloat r[], GLfloat q[])
-{
-   static GLboolean firstCall = GL_TRUE;
-   static GLfloat byteToFloat[256];
-
-   if (firstCall) {
-      GLuint i;
-      for (i = 0; i < 256; i++) {
-         byteToFloat[i] = i / 255.0F;
-      }
-      firstCall = GL_FALSE;
-   }
-
-   if (ctx->Pixel.FragmentRgbSource == GL_CURRENT_RASTER_COLOR) {
-      GLuint i;
-      for (i = 0; i < n; i++) {
-         s[i] = ctx->Current.RasterColor[RCOMP];
-         t[i] = ctx->Current.RasterColor[GCOMP];
-         r[i] = ctx->Current.RasterColor[BCOMP];
-      }
-   }
-   else {
-      GLuint i;
-      ASSERT(ctx->Pixel.FragmentRgbSource == GL_PIXEL_GROUP_COLOR_SGIS);
-      for (i = 0; i < n; i++) {
-         s[i] = byteToFloat[rgba[i][RCOMP]];
-         t[i] = byteToFloat[rgba[i][GCOMP]];
-         r[i] = byteToFloat[rgba[i][BCOMP]];
-      }
-   }
-
-   if (ctx->Pixel.FragmentAlphaSource == GL_CURRENT_RASTER_COLOR) {
-      GLuint i;
-      for (i = 0; i < n; i++) {
-         q[i] = ctx->Current.RasterColor[ACOMP];
-      }
-   }
-   else {
-      GLuint i;
-      ASSERT(ctx->Pixel.FragmentAlphaSource == GL_PIXEL_GROUP_COLOR_SGIS);
-      for (i = 0; i < n; i++) {
-         q[i] = byteToFloat[rgba[i][ACOMP]];
-      }
-   }
-}

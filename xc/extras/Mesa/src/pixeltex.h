@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.5
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -60,10 +61,5 @@ _mesa_GetPixelTexGenParameterfvSGIS(GLenum target, GLfloat *value);
 #endif
 extern void
 _mesa_GetPixelTexGenParameterivSGIS(GLenum target, GLint *value);
-
-extern void
-_mesa_pixeltexgen(GLcontext *ctx, GLuint n, const GLubyte rgba[][4],
-                  GLfloat s[], GLfloat t[], GLfloat r[], GLfloat q[]);
-
 
 #endif
