@@ -43,7 +43,7 @@
 #include "globals.h"
 #include "cursorstr.h"
 
-#define DMX_CURSOR_DEBUG 0
+#define DMX_CURSOR_DEBUG 1
 
 static int dmxCursorDoMultiCursors = 1;
 
@@ -294,14 +294,22 @@ static int dmxDoesOverlap(DMXScreenInfo *a, DMXScreenInfo *b)
     if (dmxOnScreen(a->originX,           a->originY+a->width, b)) return 1;
     if (dmxOnScreen(a->originX+a->height, a->originY,          b)) return 1;
     if (dmxOnScreen(a->originX+a->height, a->originY+a->width, b)) return 1;
+    if (dmxOnScreen(b->originX,           b->originY,          a)) return 1;
+    if (dmxOnScreen(b->originX,           b->originY+b->width, a)) return 1;
+    if (dmxOnScreen(b->originX+b->height, b->originY,          a)) return 1;
+    if (dmxOnScreen(b->originX+b->height, b->originY+b->width, a)) return 1;
     return 0;
 }
 
 static void *dmxPrintOverlap(DMXScreenInfo *dmxScreen, void *closure)
 {
     DMXScreenInfo *a = closure;
-    if (dmxScreen != a)
-        dmxLogAdditional(a, " %d/%s", dmxScreen->index, dmxScreen->name);
+    if (dmxScreen != a) {
+        if (dmxScreen->cursorNotShared)
+            dmxLogAdditional(a, " [%d/%s]", dmxScreen->index, dmxScreen->name);
+        else
+            dmxLogAdditional(a, " %d/%s", dmxScreen->index, dmxScreen->name);
+    }
     return NULL;
 }
 
@@ -321,32 +329,65 @@ static void *dmxIterateOverlap(DMXScreenInfo *start,
     return NULL;
 }
 
+static void *dmxTestSameDisplay(DMXScreenInfo *a, void *closure)
+{
+    DMXScreenInfo *b = closure;
+
+    if (a == b) return a;
+    return NULL;
+}
+
 /* Detects overlapping dmxScreens and creates circular lists.  This uses
  * an O(dmxNumScreens^2) algorithm, but dmxNumScreens is < 100 and the
  * computation only needs to be performed every server generation. */
 void dmxInitOverlap(void)
 {
-    int i, j;
+    int           i, j;
+    DMXScreenInfo *a, *b, *pt;
 
     for (i = 0; i < dmxNumScreens; i++) {
-        DMXScreenInfo *a = &dmxScreens[i];
+        a = &dmxScreens[i];
+        
         for (j = i+1; j < dmxNumScreens; j++) {
-            DMXScreenInfo *b = &dmxScreens[j];
+            b = &dmxScreens[j];
+            if (b->over) continue;
+            
             if (dmxDoesOverlap(a, b)) {
-                                /* If a or b are on the same display
-                                 * with other windows, just punt at this
-                                 * time -- it's too complex because
-                                 * there is only one X cursor for both
-                                 * displays. */
-                if (a->next || b->next) continue;
+                dmxLog(dmxDebug, "%d overlaps %d: a=%p %p b=%p %p\n",
+                       a->index, b->index, a, a->over, b, b->over);
                 b->over = (a->over ? a->over : a);
                 a->over = b;
             }
         }
     }
-        
+
     for (i = 0; i < dmxNumScreens; i++) {
-        DMXScreenInfo *a = &dmxScreens[i];
+        a = &dmxScreens[i];
+        
+        if (!a->over) continue;
+        
+                                /* Flag all pairs that are on same display */
+        for (pt = a->over; pt != a; pt = pt->over) {
+            if (dmxPropertyIterate(a, dmxTestSameDisplay, pt)) {
+                /* The ->over sets contain the transitive set of screens
+                 * that overlap.  For screens that are on the same
+                 * backend display, we only want to exclude pairs of
+                 * screens that mutually overlap on the backend display,
+                 * so we call dmxDoesOverlap, which is stricter than the
+                 * ->over set. */
+                if (!dmxDoesOverlap(a, pt)) continue;
+                a->cursorNotShared  = 1;
+                pt->cursorNotShared = 1;
+                dmxLog(dmxDebug,
+                       "Overlapping screens on same backend display: %d %d\n",
+                       a->index, pt->index);
+            }
+        }
+    }
+
+    for (i = 0; i < dmxNumScreens; i++) {
+        a = &dmxScreens[i];
+        
         if (a->over) {
             dmxLogOutput(a, "Overlaps");
             dmxIterateOverlap(a, dmxPrintOverlap, a);
@@ -466,7 +507,7 @@ static void _dmxMoveCursor(ScreenPtr pScreen, int x, int y)
 {
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
 
-#if DMX_CURSOR_DEBUG
+#if 0 && DMX_CURSOR_DEBUG
     dmxLog(dmxDebug, "_dmxMoveCursor(%d,%d,%d)\n", pScreen->myNum, x, y);
 #endif
     XWarpPointer(dmxScreen->display, None, dmxScreen->window,
@@ -503,10 +544,11 @@ static Bool dmxRealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
     DMXScreenInfo *start = &dmxScreens[pScreen->myNum];
     DMXScreenInfo *pt;
 
-    if (!start->over || !dmxCursorDoMultiCursors)
+    if (!start->over || !dmxCursorDoMultiCursors || start->cursorNotShared)
         return _dmxRealizeCursor(pScreen, pCursor);
 
     for (pt = start->over; /* condition at end of loop */; pt = pt->over) {
+        if (pt->cursorNotShared) continue;
         _dmxRealizeCursor(screenInfo.screens[pt->index], pCursor);
         if (pt == start) break;
     }
@@ -518,10 +560,11 @@ static Bool dmxUnrealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
     DMXScreenInfo *start = &dmxScreens[pScreen->myNum];
     DMXScreenInfo *pt;
 
-    if (!start->over || !dmxCursorDoMultiCursors)
+    if (!start->over || !dmxCursorDoMultiCursors || start->cursorNotShared)
         return _dmxUnrealizeCursor(pScreen, pCursor);
 
     for (pt = start->over; /* condition at end of loop */; pt = pt->over) {
+        if (pt->cursorNotShared) continue;
         _dmxUnrealizeCursor(screenInfo.screens[pt->index], pCursor);
         if (pt == start) break;
     }
@@ -533,12 +576,13 @@ static void dmxMoveCursor(ScreenPtr pScreen, int x, int y)
     DMXScreenInfo *start = &dmxScreens[pScreen->myNum];
     DMXScreenInfo *pt;
 
-    if (!start->over || !dmxCursorDoMultiCursors) {
+    if (!start->over || !dmxCursorDoMultiCursors || start->cursorNotShared) {
         _dmxMoveCursor(pScreen, x, y);
         return;
     }
 
     for (pt = start->over; /* condition at end of loop */; pt = pt->over) {
+        if (pt->cursorNotShared) continue;
         if (dmxOnScreen(x + start->originX, y + start->originY, pt)) {
             if (pt != start && !pt->cursorVisible) {
                 _dmxSetCursor(screenInfo.screens[pt->index],
@@ -566,12 +610,13 @@ static void dmxSetCursor(ScreenPtr pScreen, CursorPtr pCursor, int x, int y)
     DMXScreenInfo *start = &dmxScreens[pScreen->myNum];
     DMXScreenInfo *pt;
 
-    if (!start->over || !dmxCursorDoMultiCursors) {
+    if (!start->over || !dmxCursorDoMultiCursors || start->cursorNotShared) {
         _dmxSetCursor(pScreen, pCursor, x, y);
         return;
     }
 
     for (pt = start->over; /* condition at end of loop */; pt = pt->over) {
+        if (pt->cursorNotShared) continue;
         if (dmxOnScreen(x + start->originX, y + start->originY, pt)) {
             _dmxSetCursor(screenInfo.screens[pt->index], pCursor,
                           x + start->originX - pt->originX,

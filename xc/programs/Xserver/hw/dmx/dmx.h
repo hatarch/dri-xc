@@ -105,6 +105,7 @@ typedef struct _DMXScreenInfo {
                                  * backend displays. */
     CursorPtr     cursor;
     int           cursorVisible;
+    int           cursorNotShared; /* for overlapping screens on a backend */
 
     /* Relative layout information */
     PositionType  where;

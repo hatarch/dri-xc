@@ -79,25 +79,6 @@ void *dmxPropertyIterate(DMXScreenInfo *start,
     return NULL;
 }
 
-static void dmxPropertySameServer(DMXScreenInfo *dmxScreen, Atom atom,
-                                  Window window)
-{
-    int           i;
-
-    for (i = 0; i < dmxNumScreens; i++) {
-        if (dmxScreens[i].window == window) {
-            dmxScreen->next    = (dmxScreens[i].next
-                                  ? dmxScreens[i].next
-                                  : &dmxScreens[i]);
-            dmxScreens[i].next = dmxScreen;
-            return;
-        }
-    }
-    dmxLog(dmxWarning,
-           "Windows %lu and %lu both on %s, but %lu not in dmxScreens\n",
-           dmxScreen->window, window, dmxScreen->name, window);
-}
-
 /* Returns 0 if this is the only Xdmx session on the display; 1 otherwise. */
 static int dmxPropertyCheckOtherServers(DMXScreenInfo *dmxScreen, Atom atom)
 {
@@ -123,13 +104,13 @@ static int dmxPropertyCheckOtherServers(DMXScreenInfo *dmxScreen, Atom atom)
             if (XGetTextProperty(dpy, win, &tp, atom) && tp.nitems) {
                 if (!strncmp(tp.value, DMX_IDENT, strlen(DMX_IDENT))) {
                     int flag = 0;
-                    ++retcode;
                     for (i = 0; i < count; i++)
                         if (!strcmp(list[i], tp.value)) {
                             ++flag;
                             break;
                         }
                     if (flag) continue;
+                    ++retcode;
                     dmxLogOutputWarning(dmxScreen,
                                         "%s also running on %s\n",
                                         tp.value, dmxScreen->name);
@@ -148,14 +129,17 @@ static int dmxPropertyCheckOtherServers(DMXScreenInfo *dmxScreen, Atom atom)
     return retcode;
 }
 
-/* Returns 0 if this is the only Xdmx window on the display.  Otherwise,
- * returns the window ID of one of the other windows on the display. */
-static Window dmxPropertyCheckOtherWindows(DMXScreenInfo *dmxScreen, Atom atom)
+/* Returns NULL if this is the only Xdmx window on the display.
+ * Otherwise, returns a pointer to the dmxScreen of the other windows on
+ * the display. */
+static DMXScreenInfo *dmxPropertyCheckOtherWindows(DMXScreenInfo *dmxScreen,
+                                                   Atom atom)
 {
-    Display       *dpy    = dmxScreen->display;
-    XTextProperty tproot;
-    XTextProperty tp;
-    const char    *pt;
+    Display             *dpy = dmxScreen->display;
+    const unsigned char *id  = dmxPropertyIdentifier();
+    XTextProperty       tproot;
+    XTextProperty       tp;
+    const char          *pt;
 
     if (!XGetTextProperty(dpy, DefaultRootWindow(dpy), &tproot, atom)
         || !tproot.nitems) return 0;
@@ -170,7 +154,16 @@ static Window dmxPropertyCheckOtherWindows(DMXScreenInfo *dmxScreen, Atom atom)
             if (XGetTextProperty(dpy, win, &tp, atom) && tp.nitems) {
                 dmxLog(dmxDebug,"On %s/%lu: %s\n",
                        dmxScreen->name, win, tp.value);
-                if (!strcmp(tp.value, dmxPropertyIdentifier())) return win;
+                if (!strncmp(tp.value, id, strlen(id))) {
+                    int idx;
+                    
+                    if (!(pt = strchr(tp.value, ','))) continue;
+                    idx = strtol(pt+1, NULL, 10);
+                    if (idx < 0 || idx >= dmxNumScreens) continue;
+                    if (dmxScreens[idx].window != win) continue;
+                    XSetErrorHandler(dmxOldHandler);
+                    return &dmxScreens[idx];
+                }
             }
         }
     }
@@ -201,16 +194,24 @@ void dmxPropertyWindow(DMXScreenInfo *dmxScreen)
     const unsigned char *id  = dmxPropertyIdentifier();
     Display             *dpy = dmxScreen->display;
     Window              win  = dmxScreen->window;
-    Window              other;
+    DMXScreenInfo       *other;
     char                buf[128];
 
     atom = XInternAtom(dpy, DMX_ATOMNAME, False);
-    if ((other = dmxPropertyCheckOtherWindows(dmxScreen, atom)))
-        dmxPropertySameServer(dmxScreen, atom, other);
+    if ((other = dmxPropertyCheckOtherWindows(dmxScreen, atom))) {
+        DMXScreenInfo *tmp = dmxScreen->next;
+        dmxScreen->next    = (other->next ? other->next : other);
+        other->next        = (tmp         ? tmp         : dmxScreen);
+        dmxLog(dmxDebug, "%d/%s/%lu and %d/%s/%lu are on the same backend\n",
+               dmxScreen->index, dmxScreen->name, dmxScreen->window,
+               other->index, other->name, other->window);
+    }
 
     XmuSnprintf(buf, sizeof(buf), ",%lu", win);
     XChangeProperty(dpy, DefaultRootWindow(dpy), atom, XA_STRING, 8,
                     PropModeAppend, (unsigned char *)buf, strlen(buf));
+
+    XmuSnprintf(buf, sizeof(buf), "%s,%d", id, dmxScreen->index);
     XChangeProperty(dpy, win, atom, XA_STRING, 8,
-                    PropModeReplace, id, strlen((char *)id));
+                    PropModeAppend, (unsigned char *)buf, strlen(buf));
 }
