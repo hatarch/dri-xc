@@ -42,6 +42,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "macros.h"
 #include "mtypes.h"
+#include "colormac.h"
 #include "r200_reg.h"
 
 #define ENABLE_HW_3D_TEXTURE 0  /* XXX this is temporary! */
