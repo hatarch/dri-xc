@@ -547,6 +547,7 @@ TDFXCountRam(ScrnInfoPtr pScrn, Bool doInit) {
       v = (v&~SST_PCI_LOWTHRESH)|8<<SST_PCI_LOWTHRESH_SHIFT;
       v|=SST_PCI_DISABLE_IO|SST_PCI_DISABLE_MEM;
       v &= ~SST_PCI_FORCE_FB_HIGH;
+      v=0x1841B28;
       pTDFX->writeLong(pTDFX, PCIINIT0, v);
       pTDFX->writeLong(pTDFX, DRAMDATA, 0x37);
       pTDFX->writeLong(pTDFX, DRAMCOMMAND, 0x10d);
@@ -816,7 +817,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
                          "SLIAA Mode SLI selected, %d chips\n",
                          pTDFX->numChips);
 #endif
-              pTDFX->numSamples = 1;
+              pTDFX->numSamples = 0;
               switch (pTDFX->numChips) {
               case 1:
                   xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
@@ -1200,6 +1201,8 @@ TDFXMapMem(ScrnInfoPtr pScrn)
 				pTDFX->LinearAddr[0],
 				pTDFX->FbMapSize);
   if (!pTDFX->FbBase) return FALSE;
+
+  pTDFX->prevMode.CRTC=0;
 
   return TRUE;
 }
@@ -2313,7 +2316,6 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   if (serverGeneration == 1)
     xf86ShowUnusedOptions(pScrn->scrnIndex, pScrn->options);
 
-  pTDFX->prevMode.CRTC=0;
   return TRUE;
 }
 

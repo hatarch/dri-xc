@@ -29,7 +29,7 @@ Bool TDFXDisableSLI(ScrnInfoPtr pScrn)
 
   pTDFX=TDFXPTR(pScrn);
   TDFXShutdownFifo(pScrn->pScreen);
-  DoRestore(pScrn, &pTDFX->prevMode, &pTDFX->SavedReg, FALSE);
+  DoRestore(pScrn, &pTDFX->prevMode, &pTDFX->ModeReg, FALSE);
   for (i=0; i<pTDFX->numChips; i++) {
     pTDFX->writeChipLong(pTDFX, i, SST_3D_SLICTRL, 0);
 
@@ -111,6 +111,8 @@ TDFXCopyRegs(ScrnInfoPtr pScrn)
 			 pTDFX->readChipLong(pTDFX, 0, VGAINIT0));
     pTDFX->writeChipLong(pTDFX, i, VGAINIT1, 
 			 pTDFX->readChipLong(pTDFX, 0, VGAINIT1));
+    pTDFX->writeChipLong(pTDFX, i, VIDPROCCFG,
+			 pTDFX->readChipLong(pTDFX, 0, VIDPROCCFG));
   }
 }
 
@@ -177,7 +179,7 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn)
     pciWriteWord(pTDFX->PciTag[i], CFG_PCI_COMMAND, 0x3);
     TDFXEnableVGAPIO(pScrn, TRUE);
     TDFXVgaProtect(pScrn, TRUE);
-    TDFXVgaRestoreMode(pScrn, &pTDFX->prevMode, &pTDFX->SavedReg);
+    TDFXVgaRestoreMode(pScrn, &pTDFX->prevMode, &pTDFX->ModeReg);
     TDFXVgaProtect(pScrn, FALSE);
     TDFXEnableVGAPIO(pScrn, FALSE);
   }
@@ -224,11 +226,7 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn)
     */
     v=pTDFX->readChipLong(pTDFX, i, PCIINIT0);
     v=(v&~(SST_PCI_RETRY_INTERVAL|SST_PCI_FORCE_FB_HIGH))
-        | SST_PCI_READ_WS
-        | SST_PCI_WRITE_WS
-        | SST_PCI_DISABLE_IO
-        | SST_PCI_DISABLE_MEM
-        | (SST_PCI_RETRY_INTERVAL_VALUE<<SST_PCI_RETRY_INTERVAL_SHIFT);
+        | SST_PCI_READ_WS | SST_PCI_WRITE_WS;
     pTDFX->writeChipLong(pTDFX, i, PCIINIT0, v);
     v=pTDFX->readChipLong(pTDFX, i, TMUGBEINIT);
     pTDFX->writeChipLong(pTDFX, i, TMUGBEINIT, 
@@ -1008,9 +1006,8 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn)
       * For the slave chips, make the video PLL lock to the Master's 
       * sync_clk_out clock output...
       */
-      v=pTDFX->readChipLong(pTDFX, i, CFG_VIDEO_CTRL0);
-      pTDFX->writeChipLong(pTDFX, i, CFG_VIDEO_CTRL0,
-                           v|CFG_VIDPLL_SEL);
+      v=pciReadLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL0);
+      pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL0, v|CFG_VIDPLL_SEL);
      /*
       * Power down Slave(s) RAMDAC...
       */
@@ -1021,11 +1018,8 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn)
         * Special case 4 way where master also needs to
         * sync from slave.
         */
-        v = pTDFX->readChipLong(pTDFX, i,
-                                CFG_VIDEO_CTRL0);
-        pTDFX->writeChipLong(pTDFX, i,
-                             CFG_VIDEO_CTRL0,
-                             v|CFG_VIDPLL_SEL);
+        v = pciReadLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL0);
+        pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL0, v|CFG_VIDPLL_SEL);
     }
   }
   TDFXInitFifo(pScrn->pScreen);
