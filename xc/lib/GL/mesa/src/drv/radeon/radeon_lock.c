@@ -60,9 +60,10 @@ radeonUpdatePageFlipping( radeonContextPtr rmesa )
    use_back = (rmesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT);
    use_back ^= (rmesa->sarea->pfCurrentPage == 1);
 
-   fprintf(stderr, "%s allow %d current %d\n", __FUNCTION__, 
-	   rmesa->doPageFlip,
-	   rmesa->sarea->pfCurrentPage );
+   if ( RADEON_DEBUG & DEBUG_VERBOSE )
+      fprintf(stderr, "%s allow %d current %d\n", __FUNCTION__, 
+	      rmesa->doPageFlip,
+	      rmesa->sarea->pfCurrentPage );
 
    if ( use_back ) {
 	 rmesa->state.color.drawOffset = rmesa->radeonScreen->backOffset;
