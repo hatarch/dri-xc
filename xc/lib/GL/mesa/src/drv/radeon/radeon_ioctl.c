@@ -386,7 +386,14 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
    int i;
 
    while ( 1 ) {
+#if defined(__alpha__)
+      /* necessary to preserve the Alpha paradigm */
+      /* NOTE: this will not work on SPARSE machines */
+      mem_barrier();
+      frame = *(volatile CARD32 *)(void *)(RADEONMMIO + RADEON_LAST_FRAME_REG);
+#else
       frame = INREG( RADEON_LAST_FRAME_REG );
+#endif
       if ( sarea->last_frame - frame <= RADEON_MAX_OUTSTANDING ) {
 	 break;
       }
@@ -609,7 +616,14 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
    }
 #else
    while ( 1 ) {
+#if defined(__alpha__)
+     /* necessary to preserve the Alpha paradigm */
+     /* NOTE: this will not work on SPARSE machines */
+     mem_barrier();
+     clear = *(volatile CARD32 *)(void *)(RADEONMMIO + RADEON_LAST_CLEAR_REG);
+#else
       clear = INREG( RADEON_LAST_CLEAR_REG );
+#endif
       if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
 	 break;
       }

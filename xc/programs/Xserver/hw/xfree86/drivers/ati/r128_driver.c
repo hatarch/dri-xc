@@ -626,7 +626,7 @@ static Bool R128GetPLLParameters(ScrnInfoPtr pScrn)
     R128InfoPtr   info = R128PTR(pScrn);
     R128PLLPtr    pll  = &info->pll;
 
-#if defined(__powerpc__)
+#if defined(__powerpc__) || defined(__alpha__)
     /* there is no bios under Linux PowerPC but Open Firmware
        does set up the PLL registers properly and we can use
        those to calculate xclk and find the reference divider */

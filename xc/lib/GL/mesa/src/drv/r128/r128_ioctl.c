@@ -308,7 +308,14 @@ static int r128WaitForFrameCompletion( r128ContextPtr rmesa )
    int wait = 0;
 
    while ( 1 ) {
+#if defined(__alpha__)
+       /* necessary to preserve the Alpha paradigm */
+       /* NOTE: this will not work on SPARSE machines */
+       mem_barrier();
+       frame = *(volatile CARD32 *)(void *)(R128MMIO + R128_LAST_FRAME_REG);
+#else
       frame = INREG( R128_LAST_FRAME_REG );
+#endif
       if ( rmesa->sarea->last_frame - frame <= R128_MAX_OUTSTANDING ) {
 	 break;
       }
