@@ -115,14 +115,16 @@ static struct {
    { NULL }
 };
 
+/* global list of available extensions */
 static struct glx_extension  ext_list;
-static GLboolean ext_list_first_time = GL_TRUE;
 
+/* global bit-fields of available extensions and their characteristics */
 static unsigned char client_support[8];
 static unsigned char direct_support[8];
 static unsigned char client_only[8];
 static unsigned char direct_only[8];
 
+/* client extensions string */
 static const char * __glXGLXClientExtensions = NULL;
 
 static void __glXExtensionsCtr( void );
@@ -210,34 +212,28 @@ __glXProcessServerString( const char * server_string,
  * Enable a named GLX extension.
  * 
  * \param name  Name of the extension to enable.
- * \param force_client  Enable client-side support also.  If this is set
- *                      to GL_TRUE, then the driver MUST supply function
- *                      entry-points via \c __glXRegisterGLXFunction.
- * \sa __glXRegisterGLXFunction, __glXDisableExtension
+ * \param force_client  Deprecated.
  */
 void
 __glXEnableExtension( const char * name, GLboolean force_client )
 {
-   if ( __glXGLXClientExtensions == NULL ) {
-      __glXExtensionsCtr();
-      set_glx_extension( name, strlen( name ), GL_TRUE, direct_support );
-      if ( force_client ) {
-	 set_glx_extension( name, strlen( name ), GL_TRUE, client_support );
-      }
-   }
+   __glXExtensionsCtr();
+   set_glx_extension( name, strlen( name ), GL_TRUE, direct_support );
 }
 
 
 /**
  * Add an extension to the global list of known GLX extensions.
  * 
- * \param enabled  Default state of the extension.
- * \param name     Text name of the extension.
- * \param version_major  Major GLX version that requires this extension.
- * \param version_minor  Minor GLX version that requires this extension.
- * \param bit      Bit number in the global table that is set if this
- *                 extension is enabled.
- * \param client_only_flag  Is this extension client-side only?
+ * \param name                 Text name of the extension.
+ * \param version_major        Major GLX version that requires this extension.
+ * \param version_minor        Minor GLX version that requires this extension.
+ * \param bit                  Bit number in the global table that is set if
+ *                             this extension is enabled.
+ * \param client_enabled_flag  Client-side support in libGL present?
+ * \param direct_enabled_flag  Direct-rendering support in DRI driver present?
+ * \param client_only_flag     Is this extension client-side only?
+ * \param direct_only_flag     Is this extension direct-rendering only?
  */
 static void
 add_extension( const char * name, GLuint version_major, GLuint version_minor,
@@ -247,8 +243,8 @@ add_extension( const char * name, GLuint version_major, GLuint version_minor,
 {
    struct glx_extension * ext;
    unsigned   name_len;
-   
-   
+
+
    name_len = strlen( name );
    ext = Xmalloc( sizeof( *ext ) + name_len + 1 );
    if ( ext != NULL ) {
@@ -294,14 +290,17 @@ add_extension( const char * name, GLuint version_major, GLuint version_minor,
 }
 
 
-
+/**
+ * Initialize global extension support tables.
+ */
 
 static void
 __glXExtensionsCtr( void )
 {
    unsigned   i;
-   
-   
+   static GLboolean ext_list_first_time = GL_TRUE;
+
+
    if ( ext_list_first_time ) {
       ext_list_first_time = GL_FALSE;
 
@@ -321,12 +320,21 @@ __glXExtensionsCtr( void )
 			default_glx_extensions[i].direct_support,
 			default_glx_extensions[i].client_only,
 			default_glx_extensions[i].direct_only );
-     }
+      }
    }
 }
 
 
 
+
+/**
+ * Check if a certain extension is enabled.
+ *
+ * \param bit  Bit index in the direct-support table.
+ * \returns If the extension bit is enabled, \c GL_TRUE is
+ *          returned.  If the extension bit is not enabled, then \c GL_FALSE
+ *          is returned.
+ */
 
 GLboolean
 __glXExtensionBitIsEnabled( unsigned bit )
@@ -402,6 +410,9 @@ __glXGetClientExtensions( void )
  *                                   direct rendering.
  * \param minor_version              GLX minor version from the server.
  * \returns A pointer to the string.
+ * 
+ * \todo Once libGL has full GLX 1.3 support, remove the SGI_make_current_read
+ *       hack.
  */
 char *
 __glXGetUsableExtensions( const char * server_string,
