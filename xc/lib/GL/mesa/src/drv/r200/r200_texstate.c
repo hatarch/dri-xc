@@ -748,16 +748,18 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
-   const struct gl_texture_object *tObj = texUnit->_Current;
-   const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
    GLuint color_combine, alpha_combine;
    GLuint color_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND2];
    GLuint alpha_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND2];
 
+   /* texUnit->_Current can be NULL if and only if the texture unit is
+    * not actually enabled.
+    */
+   assert( (texUnit->_ReallyEnabled == 0)
+	   || (texUnit->_Current != NULL) );
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, "%s( %p, %d ) format=%s\n", __FUNCTION__,
-	       ctx, unit, _mesa_lookup_enum_by_nr( format ) );
+      fprintf( stderr, "%s( %p, %d )\n", __FUNCTION__, ctx, unit );
    }
 
    /* Set the texture environment state.  Isn't this nice and clean?
@@ -775,6 +777,8 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
       alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
    }
    else {
+      const struct gl_texture_object *tObj = texUnit->_Current;
+      const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
       GLuint color_arg[3], alpha_arg[3];
       GLuint i, numColorArgs = 0, numAlphaArgs = 0;
       GLuint RGBshift = texUnit->CombineScaleShiftRGB;
@@ -1064,6 +1068,10 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 
 	 case GL_DOT3_RGB_EXT:
 	 case GL_DOT3_RGBA_EXT:
+	    /* The EXT version of the DOT3 extension does not support the
+	     * scale factor, but the ARB version (and the version in OpenGL
+	     * 1.3) does.
+	     */
 	    RGBshift = 0;
 	    Ashift = 0;
 	    /* FALLTHROUGH */
@@ -1188,9 +1196,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	 }
 
 	 /* Step 3:
-	  * Apply the scale factor.  The EXT version of the DOT3 extension does
-	  * not support the scale factor, but the ARB version (and the version in
-	  * OpenGL 1.3) does.
+	  * Apply the scale factor.
 	  */
 	 color_scale &= ~R200_TXC_SCALE_MASK;
 	 alpha_scale &= ~R200_TXA_SCALE_MASK;
