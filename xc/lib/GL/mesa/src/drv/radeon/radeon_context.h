@@ -74,7 +74,7 @@ typedef struct radeon_context *radeonContextPtr;
 
 /* Use the templated vertex format:
  */
-#define VERT_COLOR_IS_RGBA
+#define COLOR_IS_RGBA
 #define TAG(x) radeon##x
 #include "tnl_dd/t_dd_vertex.h"
 #undef TAG
