@@ -201,7 +201,7 @@ Bool XF86DRIOpenConnection(dpy, screen, hSAREA, busIdString)
 #endif
 
     if (rep.length) {
-        if (!(*busIdString = (char *)Xcalloc(rep.length + 1, 1))) {
+        if (!(*busIdString = (char *)Xcalloc(rep.busIdStringLength + 1, 1))) {
             _XEatData(dpy, ((rep.busIdStringLength+3) & ~3));
             UnlockDisplay(dpy);
             SyncHandle();
@@ -492,6 +492,11 @@ Bool XF86DRIGetDrawableInfo(dpy, screen, drawable,
     *numBackClipRects = rep.numBackClipRects;
     total_rects += *numBackClipRects;
 
+#if 0
+    /* Because of the fix in Xserver/GL/dri/xf86dri.c, this check breaks
+     * backwards compatibility (Because of the >> 2 shift) but the fix
+     * enables multi-threaded apps to work.
+     */
     if (rep.length !=  ((((SIZEOF(xXF86DRIGetDrawableInfoReply) - 
 		       SIZEOF(xGenericReply) + 
 		       total_rects * sizeof(XF86DRIClipRectRec)) + 3) & ~3) >> 2)) {
@@ -501,6 +506,7 @@ Bool XF86DRIGetDrawableInfo(dpy, screen, drawable,
         TRACE("GetDrawableInfo... return False");
         return False;
     }
+#endif
 
     if (*numClipRects) {
        int len = sizeof(XF86DRIClipRectRec) * (*numClipRects);
