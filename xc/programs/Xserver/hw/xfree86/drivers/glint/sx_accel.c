@@ -492,12 +492,6 @@ SXSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     CARD32 *srcp = (CARD32*)pGlint->XAAScanlineColorExpandBuffers[bufno];
     int dwords = pGlint->dwords;
 
-    GLINT_WAIT(7);
-    SXLoadCoord(pScrn, pGlint->startxdom, pGlint->cpucount, pGlint->startxsub, 1, 0, 1);
-
-    GLINT_WRITE_REG(PrimitiveTrapezoid | pGlint->FrameBufferReadMode | SyncOnBitMask,
-							Render);
-
     if (!pGlint->ScanlineDirect) {
 	while(dwords >= pGlint->FIFOSize) {
 	    GLINT_WAIT(pGlint->FIFOSize);

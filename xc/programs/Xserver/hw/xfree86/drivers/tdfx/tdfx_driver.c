@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.82 2001/06/15 21:23:01 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.83 2001/06/26 08:41:58 alanh Exp $ */
 
 /*
  * Authors:
@@ -480,24 +480,6 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
     dramInit1 &= ~SST_MCTL_TYPE_SDRAM;
     dramInit1 |= dramInit1_strap;
 
-<<<<<<< tdfx_driver.c
-    /* Some information about the timing register (for later debugging) */
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
-               "DRAMINIT1 read 0x%x, programming 0x%x (not Banshee)\n",
-	       pTDFX->readLong(pTDFX, DRAMINIT1), dramInit1);
-
-    /* 
-     * Here we don't whack the timing register on the Banshee boards as the
-     * BIOS has done a perfectly good job. As Banshee boards were made by
-     * different manufacturers we don't touch them, but carry on whacking this
-     * for Voodoo3 and Voodoo5 boards, as we've never had a problem with them.
-     * I guess this could be removed for all boards as we probably shouldn't
-     * be doing this to the V3/V5 boards too.
-     */
-    if (pTDFX->ChipType != PCI_CHIP_BANSHEE)
-    	pTDFX->writeLong(pTDFX, DRAMINIT1, dramInit1);
-
-=======
     /* Some information about the timing register (for later debugging) */
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
                "DRAMINIT1 read 0x%x, programming 0x%x (not Banshee)\n",
@@ -514,7 +496,6 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
     if (pTDFX->ChipType != PCI_CHIP_BANSHEE)
     	pTDFX->writeLong(pTDFX, DRAMINIT1, dramInit1);
 
->>>>>>> 1.83
     /* determine memory size from strapping pins (dramInit0 and dramInit1) */
     dramInit0_strap = pTDFX->readLong(pTDFX, DRAMINIT0);
 

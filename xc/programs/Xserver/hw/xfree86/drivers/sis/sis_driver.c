@@ -176,7 +176,6 @@ static PciChipsets SISPciChipsets[] = {
 };
     
 
-
 int sisReg32MMIO[]={0x8280,0x8284,0x8288,0x828C,0x8290,0x8294,0x8298,0x829C,
             0x82A0,0x82A4,0x82A8,0x82AC};
 /* Engine Register for the 2nd Generation Graphics Engine */

@@ -124,7 +124,7 @@ typedef struct _AdaptorPrivRec {
     PortPrivPtr                 pPort;
 } AdaptorPrivRec, *AdaptorPrivPtr;
 
-static AdaptorPrivPtr AdaptorPriv;
+static AdaptorPrivPtr AdaptorPrivList = NULL;
 
 /*
  *  Proprietary Attributes
@@ -384,9 +384,6 @@ AllocateBuffers(PortPrivPtr pPPriv, int w_bpp, int h)
 	"Unable to allocate a buffer.\n"));
     return -1;
 }
-
-#define GET_OFFSET(pScrn, offset)		\
-    (offset + (pScrn->virtualY*pScrn->displayWidth*pScrn->bitsPerPixel/8))
 
 /*
  *  Xv interface
@@ -1524,11 +1521,6 @@ Permedia3VideoInit(ScreenPtr pScreen)
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 	    "Xv initialization failed : XAA is needed\n");
 	return;
-#if 0	/* This works, but crashes the X server after a time. */
-	xf86DrvMsgVerb(pScrn->scrnIndex, X_ERROR, 1,
-	    "Xv : Acceleration disabled, starting offscreen memory manager\n.");
-	Permedia3EnableOffscreen (pScreen);
-#endif
     }
 
     if (!(pAPriv = NewAdaptorPriv(pScrn))) {

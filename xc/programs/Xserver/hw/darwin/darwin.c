@@ -304,8 +304,8 @@ static int DarwinMouseProc(
 
             // Set button map.
             map[1] = 1;
-            map[2] = 3;
-            map[3] = 2;
+            map[2] = 2;
+            map[3] = 3;
             map[4] = 4;
             map[5] = 5;
             InitPointerDeviceStruct( (DevicePtr)pPointer,

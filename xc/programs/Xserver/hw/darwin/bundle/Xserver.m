@@ -312,7 +312,6 @@ static NSPortMessage *signalMessage;
         HideMenuBar();
         ev.data.compound.subType = kXDarwinShow;
         [self sendNXEvent:&ev];
-        HideMenuBar();
 
         // inform the X server of the current modifier state
         ev.flags = [[NSApp currentEvent] modifierFlags];

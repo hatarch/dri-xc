@@ -1594,10 +1594,10 @@ InstallNamedTargetNoClobber(install,srcname,$(INSTBINFLAGS),dest,dstname)
  */
 #ifndef LinkFileList
 #define LinkFileList(step,list,dir,sub)					@@\
-step:: 								@@\
+step:: list								@@\
 	@MakeFlagsToShellFlags(i,set +e); \				@@\
 	echo "	cd" dir; cd dir && \					@@\
-	for i in list; do (set -x; $(LN) sub/$$i .); done
+	for i in list; do (set -x; RemoveFile($$i); $(LN) sub/$$i .); done
 #endif
 
 
