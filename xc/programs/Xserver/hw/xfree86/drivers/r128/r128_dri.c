@@ -288,16 +288,14 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
 
 static Bool R128DRIMapInit(R128InfoPtr pR128, ScreenPtr pScreen)
 {
-    R128DRIPtr  pR128DRI = pR128->pDRIInfo->devPrivate;
-    
 				/* Map registers */
-    pR128DRI->registerSize = R128_MMIOSIZE;
-    if (drmAddMap(pR128->drmFD, pR128->MMIOAddr, pR128DRI->registerSize,
-		  DRM_REGISTERS, 0, &pR128DRI->registerHandle) < 0) {
+    pR128->registerSize = R128_MMIOSIZE;
+    if (drmAddMap(pR128->drmFD, pR128->MMIOAddr, pR128->registerSize,
+		  DRM_REGISTERS, 0, &pR128->registerHandle) < 0) {
 	return FALSE;	
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm] register handle = 0x%08lx\n", pR128DRI->registerHandle);
+	       "[drm] register handle = 0x%08lx\n", pR128->registerHandle);
     
     return TRUE;
 }
@@ -405,6 +403,18 @@ void R128DRICloseScreen(ScreenPtr pScreen)
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     R128InfoPtr pR128 = R128PTR(pScrn);
     
+				/* De-allocate all AGP resources */
+    if (pR128->AGP) {
+	drmUnmap(pR128->AGP, pR128->agpSize);
+	pR128->AGP = NULL;
+    }
+    if (pR128->agpMemHandle) {
+	drmAgpUnbind(pR128->drmFD, pR128->agpMemHandle);
+	drmAgpFree(pR128->drmFD, pR128->agpMemHandle);
+	pR128->agpMemHandle = 0;
+	drmAgpRelease(pR128->drmFD);
+    }
+    
     DRICloseScreen(pScreen);
     
     if (pR128->pDRIInfo) {
@@ -440,8 +450,8 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->registerSize   = pR128->registerSize;
     pR128DRI->agpHandle      = pR128->agpHandle;
     pR128DRI->agpSize        = pR128->agpSize;
-    pR128DRI->fbHandle       = pR128->fbHandle;
-    pR128DRI->fbSize         = pR128->FbMapSize;
     
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "0x%08lx %d\n",
+	       pR128DRI->registerHandle, pR128DRI->registerSize);
     return DRIFinishScreenInit(pScreen);
 }

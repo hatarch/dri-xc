@@ -46,8 +46,6 @@ typedef struct {
     drmSize       registerSize;
     drmHandle     agpHandle;
     drmSize       agpSize;
-    drmHandle     fbHandle;
-    drmSize       fbSize;
 } R128DRIRec, *R128DRIPtr;
 
 #endif

@@ -1,0 +1,9 @@
+all:: testdri
+
+include Makefile
+
+LIBS=-Wl,-rpath,$(BUILDLIBDIR) -L$(BUILDLIBDIR) -lGL -lXext -lX11 -lm
+
+testdri: testdri.c
+	$(CC) -o $@ $(CFLAGS) $(LIBS) $^
+
