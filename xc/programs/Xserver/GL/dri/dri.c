@@ -183,7 +183,6 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
                   "[drm] drmMap failed\n");
 	return FALSE;
     }
-    memset(pDRIPriv->pSAREA, 0, pDRIPriv->pDriverInfo->SAREASize);
     DRIDrvMsg(pScreen->myNum, X_INFO, "[drm] mapped SAREA 0x%08lx to %p\n",
 	      pDRIPriv->hSAREA, pDRIPriv->pSAREA);
     
@@ -358,12 +357,6 @@ DRIFinishScreenInit(ScreenPtr pScreen)
     }
     if (pDRIInfo->wrap.ClipNotify)
        miClipNotify(pDRIInfo->wrap.ClipNotify);
-
-    if (pDRIInfo->wrap.AdjustFrame) {
-	ScrnInfoPtr pScrn          = xf86Screens[pScreen->myNum];
-	pDRIPriv->wrap.AdjustFrame = pScrn->AdjustFrame;
-	pScrn->AdjustFrame         = pDRIInfo->wrap.AdjustFrame;
-    }
    
     DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] installation complete\n");
 
@@ -378,16 +371,6 @@ DRICloseScreen(ScreenPtr pScreen)
     int              reserved_count;
 
     if (pDRIPriv && pDRIPriv->directRenderingSupport) {
-
-	
-    DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] A *************************\n");
-	if (pDRIPriv->wrap.AdjustFrame) {
-	    ScrnInfoPtr pScrn          = xf86Screens[pScreen->myNum];
-    DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] B %p %p %p\n",
-	      pScrn, pDRIPriv->wrap.AdjustFrame, DRIAdjustFrame);
-	    pScrn->AdjustFrame         = pDRIPriv->wrap.AdjustFrame;
-	    pDRIPriv->wrap.AdjustFrame = NULL;
-	}
 
 	if (pDRIPriv->pDriverInfo->driverSwapMethod != DRI_KERNEL_SWAP) {
 	    if (!drmRemoveSIGIOHandler(pDRIPriv->drmFD)) {
@@ -1087,7 +1070,6 @@ DRICreateInfoRec(void)
     inforec->wrap.ValidateTree          = DRIValidateTree;
     inforec->wrap.PostValidateTree      = DRIPostValidateTree;
     inforec->wrap.ClipNotify            = DRIClipNotify;
-    inforec->wrap.AdjustFrame           = DRIAdjustFrame;
 
     inforec->TransitionTo2d = 0;
     inforec->TransitionTo3d = 0;
@@ -1682,40 +1664,4 @@ DRIQueryVersion(int *majorVersion,
    *majorVersion = XF86DRI_MAJOR_VERSION;
    *minorVersion = XF86DRI_MINOR_VERSION;
    *patchVersion = XF86DRI_PATCH_VERSION;
-}
-
-void
-DRIAdjustFrame(int scrnIndex, int x, int y, int flags)
-{
-    ScreenPtr        pScreen  = screenInfo.screens[scrnIndex];
-    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
-    ScrnInfoPtr      pScrn    = xf86Screens[pScreen->myNum];
-
-    if (!pDRIPriv || !pDRIPriv->pSAREA) {
-	DRIDrvMsg(scrnIndex, X_ERROR, "[DRI] No SAREA (%p %p)\n",
-		  pDRIPriv, pDRIPriv ? pDRIPriv->pSAREA : NULL);
-	return;
-    }
-
-    if (pDRIPriv->wrap.AdjustFrame) {
-	/* unwrap */
-	pScrn->AdjustFrame = pDRIPriv->wrap.AdjustFrame;
-	/* call lower layers */
-	(*pScrn->AdjustFrame)(scrnIndex, x, y, flags);
-	/* rewrap */
-	pDRIPriv->wrap.AdjustFrame = pScrn->AdjustFrame;
-	pScrn->AdjustFrame         = DRIAdjustFrame;
-    }
-
-    pDRIPriv->pSAREA->frame.x      = x;
-    pDRIPriv->pSAREA->frame.y      = y;
-    pDRIPriv->pSAREA->frame.width  = pScrn->frameX1 - x + 1;
-    pDRIPriv->pSAREA->frame.height = pScrn->frameY1 - y + 1;
-    
-    DRIDrvMsg(scrnIndex, X_INFO,
-	      "[DRI] Frame at (%d,%d) (%d,%d) ***************************\n",
-	      pDRIPriv->pSAREA->frame.x,
-	      pDRIPriv->pSAREA->frame.y,
-	      pDRIPriv->pSAREA->frame.width,
-	      pDRIPriv->pSAREA->frame.height);
 }
