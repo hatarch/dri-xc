@@ -273,7 +273,7 @@ GLboolean XMesaCreateContext( Display *dpy,
 			      4, 1,
 			      gammaTOLoad,
 			      gammaTOLoadSub);
-	
+
     cPriv->curTexObj = gammaTOFind(0);
     cPriv->curTexObj1D = cPriv->curTexObj;
     cPriv->curTexObj2D = cPriv->curTexObj;
@@ -285,6 +285,7 @@ GLboolean XMesaCreateContext( Display *dpy,
 #else
     cPriv->DepthSize = mesaVis->DepthBits;
 #endif
+    DEBUG_ERROR(("DepthSize is 0x%x\n",cPriv->DepthSize));
     cPriv->zNear = 0.0;
     cPriv->zFar  = 1.0;
 
@@ -301,7 +302,7 @@ GLboolean XMesaCreateContext( Display *dpy,
 
     cPriv->DeltaMode = (DM_SubPixlCorrectionEnable |
 			DM_SmoothShadingEnable |
-			DM_Target300TXMX);
+			DM_Target500TXMX);
 
     switch (cPriv->DepthSize) {
     case 16:
@@ -318,6 +319,14 @@ GLboolean XMesaCreateContext( Display *dpy,
     }
 
     cPriv->gammaScrnPriv = gPriv;
+
+    cPriv->LightingMode = LightingModeDisable;
+    cPriv->Light0Mode = LNM_Off;
+    cPriv->Light1Mode = LNM_Off;
+
+    cPriv->MaterialMode = MaterialModeDisable;
+
+    cPriv->ScissorMode = UserScissorDisable | ScreenScissorDisable;
 
     driContextPriv->driverPrivate = cPriv;
 
@@ -458,7 +467,6 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
                            __DRIdrawablePrivate *driDrawPriv,
                            __DRIdrawablePrivate *driReadPriv)
 {
-   
     if (driContextPriv) {
 	gCC     = driContextPriv;
 	gCCPriv = (gammaContextPrivate *) driContextPriv->driverPrivate;
@@ -470,6 +478,8 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 	WRITE(gCCPriv->buf, GLINTWindow, gCCPriv->Window);
 
         _glapi_set_dispatch(Dispatch);
+
+	_gamma_Viewport(0, 0, driDrawPriv->w, driDrawPriv->h);
     } else {
 	gCC     = NULL;
 	gCCPriv = NULL;

@@ -54,10 +54,10 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../../../dri/drm/xf86drmSL.o
 
     GAMMASRCS = gamma_gl.c gamma_xmesa.c gamma_init.c gamma_matrix.c \
-                gamma_inithw.c gamma_texture.c
+                gamma_inithw.c gamma_texture.c /* gamma_dlist.c */
 
     GAMMAOBJS = gamma_gl.o gamma_xmesa.o gamma_init.o gamma_matrix.o \
-                gamma_inithw.o gamma_texture.o
+                gamma_inithw.o gamma_texture.o /* gamma_dlist.o */
 
      MESASRCS = ../../aatriangle.c \
 		../../accum.c \
