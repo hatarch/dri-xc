@@ -3043,7 +3043,7 @@ static const struct name_address_pair GLX_functions[] = {
    GLX_FUNCTION( glXGetProcAddressARB ),
 
    /*** GLX 1.4 ***/
-   GLX_FUNCTION( glXGetProcAddress ),
+   GLX_FUNCTION2( glXGetProcAddress, glXGetProcAddressARB ),
 
    /*** GLX_OML_sync_control ***/
    GLX_FUNCTION( glXWaitForSbcOML ),
@@ -3091,23 +3091,33 @@ void (*glXGetProcAddressARB(const GLubyte *procName))( void )
    typedef void (*gl_function)( void );
    gl_function f;
 
-   /* try GLX functions */
+
+   /* Search the table of GLX and internal functions first.  If that
+    * fails and the supplied name could be a valid core GL name, try
+    * searching the core GL function table.  This check is done to prevent
+    * DRI based drivers from searching the core GL function table for
+    * internal API functions.
+    */
+
    f = (gl_function) get_glx_proc_address((const char *) procName);
-   if (f) {
-      return f;
+   if ( (f == NULL) && (procName[0] == 'g') && (procName[1] == 'l')
+	&& (procName[2] != 'X') ) {
+      f = (gl_function) _glapi_get_proc_address((const char *) procName);
    }
 
-   /* try regular "gl*" functions */
-   f = (gl_function) _glapi_get_proc_address((const char *) procName);
    return f;
 }
 
 /* GLX 1.4 */
 void (*glXGetProcAddress(const GLubyte *procName))( void )
+#ifdef __GNUC__
+    __attribute__ ((alias ("glXGetProcAddressARB")));
+#else
 {
    return glXGetProcAddressARB(procName);
 }
-#endif
+#endif /* __GNUC__ */
+#endif /* GLX_BUILT_IN_XMESA */
 
 
 /*
@@ -3131,7 +3141,7 @@ int __glXGetInternalVersion(void)
      * 20030606 - Added support for GLX_SGI_make_current_read.
      * 20030813 - Made support for dynamic extensions multi-head aware.
      * 20030818 - Added support for GLX_MESA_allocate_memory in place of the
-     *            depricated GLX_NV_vertex_array_range & GLX_MESA_agp_offset
+     *            deprecated GLX_NV_vertex_array_range & GLX_MESA_agp_offset
      *            interfaces.
      */
     return 20030818;
