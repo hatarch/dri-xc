@@ -66,15 +66,14 @@ static unsigned dummy_swap_counter;
 static unsigned
 driLog2( unsigned n )
 {
-    unsigned   log2;
-    
-    
-    for ( log2 = 1 ; n > 1 ; log2++ )
-    {
-	n >>= 1;
-    }
+   unsigned   log2;
 
-    return log2;
+
+   for ( log2 = 1 ; n > 1 ; log2++ ) {
+      n >>= 1;
+   }
+
+   return log2;
 }
 
 
@@ -97,11 +96,11 @@ GLboolean
 driIsTextureResident( GLcontext * ctx, 
 		      struct gl_texture_object * texObj )
 {
-    driTextureObject * t;
+   driTextureObject * t;
 
 
-    t = (driTextureObject *) texObj->DriverData;
-    return( (t != NULL) && (t->memBlock != NULL) );
+   t = (driTextureObject *) texObj->DriverData;
+   return( (t != NULL) && (t->memBlock != NULL) );
 }
 
 
@@ -218,56 +217,53 @@ static void printGlobalLRU( driTexHeap * heap, const char *callername )
 
 void driUpdateTextureLRU( driTextureObject * t )
 {
-    driTexHeap   * heap;
-    drmTextureRegionPtr list;
-    unsigned   shift;
-    unsigned   start;
-    unsigned   end;
-    unsigned   i;
-
-    
-    heap = t->heap;
-    if ( heap != NULL )
-    {
-	shift = heap->logGranularity;
-	start = t->memBlock->ofs >> shift;
-	end = (t->memBlock->ofs + t->memBlock->size - 1) >> shift;
+   driTexHeap   * heap;
+   drmTextureRegionPtr list;
+   unsigned   shift;
+   unsigned   start;
+   unsigned   end;
+   unsigned   i;
 
 
-	heap->local_age = ++heap->global_age[0];
-	list = heap->global_regions;
+   heap = t->heap;
+   if ( heap != NULL ) {
+      shift = heap->logGranularity;
+      start = t->memBlock->ofs >> shift;
+      end = (t->memBlock->ofs + t->memBlock->size - 1) >> shift;
 
 
-	/* Update the context's local LRU 
-	 */
-
-	move_to_head( & heap->texture_objects, t );
+      heap->local_age = ++heap->global_age[0];
+      list = heap->global_regions;
 
 
-	for (i = start ; i <= end ; i++) 
-	{
-	    list[i].in_use = 1;
-	    list[i].age = heap->local_age;
+      /* Update the context's local LRU 
+       */
 
-	    /* remove_from_list(i)
-	     */
-	    list[(unsigned)list[i].next].prev = list[i].prev;
-	    list[(unsigned)list[i].prev].next = list[i].next;
+      move_to_head( & heap->texture_objects, t );
 
-	    /* insert_at_head(list, i)
-	     */
-	    list[i].prev = heap->nrRegions;
-	    list[i].next = list[heap->nrRegions].next;
-	    list[(unsigned)list[heap->nrRegions].next].prev = i;
-	    list[heap->nrRegions].next = i;
-	}
 
-	if ( 0 ) {
-	    printGlobalLRU( heap, __FUNCTION__ );
-	    printLocalLRU( heap, __FUNCTION__ );
-	}
+      for (i = start ; i <= end ; i++) {
+	 list[i].in_use = 1;
+	 list[i].age = heap->local_age;
 
-    }
+	 /* remove_from_list(i)
+	  */
+	 list[(unsigned)list[i].next].prev = list[i].prev;
+	 list[(unsigned)list[i].prev].next = list[i].next;
+
+	 /* insert_at_head(list, i)
+	  */
+	 list[i].prev = heap->nrRegions;
+	 list[i].next = list[heap->nrRegions].next;
+	 list[(unsigned)list[heap->nrRegions].next].prev = i;
+	 list[heap->nrRegions].next = i;
+      }
+
+      if ( 0 ) {
+	 printGlobalLRU( heap, __FUNCTION__ );
+	 printLocalLRU( heap, __FUNCTION__ );
+      }
+   }
 }
 
 
@@ -281,28 +277,26 @@ void driUpdateTextureLRU( driTextureObject * t )
 
 void driSwapOutTextureObject( driTextureObject * t )
 {
-    unsigned   face;
+   unsigned   face;
 
 
-    if ( t->memBlock != NULL ) {
-	assert( t->heap != NULL );
-	mmFreeMem( t->memBlock );
-	t->memBlock = NULL;
+   if ( t->memBlock != NULL ) {
+      assert( t->heap != NULL );
+      mmFreeMem( t->memBlock );
+      t->memBlock = NULL;
 
-	t->heap->texture_swaps[0]++;
-	move_to_tail( t->heap->swapped_objects, t );
-	t->heap = NULL;
-    }
-    else
-    {
-	assert( t->heap == NULL );
-    }
+      t->heap->texture_swaps[0]++;
+      move_to_tail( t->heap->swapped_objects, t );
+      t->heap = NULL;
+   }
+   else {
+      assert( t->heap == NULL );
+   }
 
 
-    for ( face = 0 ; face < 6 ; face++ ) 
-    {
-	t->dirty_images[face] = ~0;
-    }
+   for ( face = 0 ; face < 6 ; face++ ) {
+      t->dirty_images[face] = ~0;
+   }
 }
 
 
@@ -318,45 +312,42 @@ void driSwapOutTextureObject( driTextureObject * t )
 
 void driDestroyTextureObject( driTextureObject * t )
 {
-    driTexHeap * heap;
+   driTexHeap * heap;
 
 
    if ( 0 ) {
-       fprintf( stderr, "[%s:%d] freeing %p (tObj = %p, DriverData = %p)\n",
-	        __FILE__, __LINE__,
-	        t,
-	        (t != NULL) ? t->tObj : NULL,
-	        (t != NULL && t->tObj != NULL) ? t->tObj->DriverData : NULL );
+      fprintf( stderr, "[%s:%d] freeing %p (tObj = %p, DriverData = %p)\n",
+	       __FILE__, __LINE__,
+	       t,
+	       (t != NULL) ? t->tObj : NULL,
+	       (t != NULL && t->tObj != NULL) ? t->tObj->DriverData : NULL );
    }
 
-    if ( t != NULL )
-    {
-	if ( t->memBlock ) 
-	{
-	    heap = t->heap;
-	    assert( heap != NULL );
+   if ( t != NULL ) {
+      if ( t->memBlock ) {
+	 heap = t->heap;
+	 assert( heap != NULL );
 
-	    heap->texture_swaps[0]++;
+	 heap->texture_swaps[0]++;
 
-	    mmFreeMem( t->memBlock );
-	    t->memBlock = NULL;
+	 mmFreeMem( t->memBlock );
+	 t->memBlock = NULL;
 
-	    heap->destroy_texture_object( heap->driverContext, t );
-	    t->heap = NULL;
-	}
+	 heap->destroy_texture_object( heap->driverContext, t );
+	 t->heap = NULL;
+      }
 
-	if ( t->tObj != NULL )
-	{
-	    assert( t->tObj->DriverData == t );
-	    t->tObj->DriverData = NULL;
-	}
+      if ( t->tObj != NULL ) {
+	 assert( t->tObj->DriverData == t );
+	 t->tObj->DriverData = NULL;
+      }
 
-	remove_from_list( t );
-	FREE( t );
-    }
+      remove_from_list( t );
+      FREE( t );
+   }
 
    if ( 0 ) {
-       fprintf( stderr, "[%s:%d] done freeing %p\n", __FILE__, __LINE__, t );
+      fprintf( stderr, "[%s:%d] done freeing %p\n", __FILE__, __LINE__, t );
    }
 }
 
@@ -380,51 +371,48 @@ void driDestroyTextureObject( driTextureObject * t )
 static void driTexturesGone( driTexHeap * heap, int offset, int size, 
 			     int in_use )
 {
-    driTextureObject * t;
-    driTextureObject * tmp;
+   driTextureObject * t;
+   driTextureObject * tmp;
 
 
-    foreach_s ( t, tmp, & heap->texture_objects ) {
-	if ( (t->memBlock->ofs < (offset + size))
-	     && ((t->memBlock->ofs + t->memBlock->size) > offset) )
-	{
-	    /* It overlaps - kick it out.  If the texture object is just a
-	     * place holder, then destroy it all together.  Otherwise, mark
-	     * it as being swapped out.
-	     */
+   foreach_s ( t, tmp, & heap->texture_objects ) {
+      if ( (t->memBlock->ofs < (offset + size))
+	   && ((t->memBlock->ofs + t->memBlock->size) > offset) ) {
+	 /* It overlaps - kick it out.  If the texture object is just a
+	  * place holder, then destroy it all together.  Otherwise, mark
+	  * it as being swapped out.
+	  */
 
-	    if ( t->tObj != NULL )
-	    {
-		driSwapOutTextureObject( t );
+	 if ( t->tObj != NULL ) {
+	    driSwapOutTextureObject( t );
+	 }
+	 else {
+	    if ( in_use && 
+		 offset == t->memBlock->ofs && size == t->memBlock->size ) {
+	       /* Matching placeholder already exists */
+	       return;
+	    } else {
+	       driDestroyTextureObject( t );
 	    }
-	    else
-	    {
-		if ( in_use && 
-		     offset == t->memBlock->ofs && size == t->memBlock->size ) {
-		    /* Matching placeholder already exists */
-		    return;
-		} else {
-		    driDestroyTextureObject( t );
-		}
-	    }
-	}
-    }
+	 }
+      }
+   }
 
 
-    if ( in_use ) {
-	t = (driTextureObject *) CALLOC( heap->texture_object_size );
-	if ( t == NULL ) return;
+   if ( in_use ) {
+      t = (driTextureObject *) CALLOC( heap->texture_object_size );
+      if ( t == NULL ) return;
 
-	t->memBlock = mmAllocMem( heap->memory_heap, size, 0, offset );
-	if ( t->memBlock == NULL ) {
-	    fprintf( stderr, "Couldn't alloc placeholder: heap %u sz %x ofs %x\n", heap->heapId,
-		    (int)size, (int)offset );
-	    mmDumpMemInfo( heap->memory_heap );
-	    return;
-	}
-	t->heap = heap;
-	insert_at_head( & heap->texture_objects, t );
-    }
+      t->memBlock = mmAllocMem( heap->memory_heap, size, 0, offset );
+      if ( t->memBlock == NULL ) {
+	 fprintf( stderr, "Couldn't alloc placeholder: heap %u sz %x ofs %x\n", heap->heapId,
+		  (int)size, (int)offset );
+	 mmDumpMemInfo( heap->memory_heap );
+	 return;
+      }
+      t->heap = heap;
+      insert_at_head( & heap->texture_objects, t );
+   }
 }
 
 
@@ -441,46 +429,45 @@ static void driTexturesGone( driTexHeap * heap, int offset, int size,
 
 void driAgeTextures( driTexHeap * heap )
 {
-    drmTextureRegionPtr list = heap->global_regions;
-    unsigned       sz = 1U << (heap->logGranularity);
-    unsigned       i, nr = 0;
+   drmTextureRegionPtr list = heap->global_regions;
+   unsigned       sz = 1U << (heap->logGranularity);
+   unsigned       i, nr = 0;
 
 
-    /* Have to go right round from the back to ensure stuff ends up
-     * LRU in the local list...  Fix with a cursor pointer.
-     */
+   /* Have to go right round from the back to ensure stuff ends up
+    * LRU in the local list...  Fix with a cursor pointer.
+    */
 
-    for (i = list[heap->nrRegions].prev ; 
-	 i != heap->nrRegions && nr < heap->nrRegions ; 
-	 i = list[i].prev, nr++)
-    {
-	/* If switching texturing schemes, then the SAREA might not have been
-	 * properly cleared, so we need to reset the global texture LRU.
-	 */
+   for (i = list[heap->nrRegions].prev ; 
+	i != heap->nrRegions && nr < heap->nrRegions ; 
+	i = list[i].prev, nr++) {
+      /* If switching texturing schemes, then the SAREA might not have been
+       * properly cleared, so we need to reset the global texture LRU.
+       */
 
-	if ( (i * sz) > heap->size ) {
-	    nr = heap->nrRegions;
-	    break;
-	}
+      if ( (i * sz) > heap->size ) {
+	 nr = heap->nrRegions;
+	 break;
+      }
 
-	if (list[i].age > heap->local_age) 
-	    driTexturesGone( heap, i * sz, sz, list[i].in_use); 
-    }
+      if (list[i].age > heap->local_age) 
+	  driTexturesGone( heap, i * sz, sz, list[i].in_use); 
+   }
 
-    /* Loop or uninitialized heap detected.  Reset.
-     */
+   /* Loop or uninitialized heap detected.  Reset.
+    */
 
-    if (nr == heap->nrRegions) {
-	driTexturesGone( heap, 0, heap->size, 0);
-	resetGlobalLRU( heap );
-    }
+   if (nr == heap->nrRegions) {
+      driTexturesGone( heap, 0, heap->size, 0);
+      resetGlobalLRU( heap );
+   }
 
-    if ( 0 ) {
-	printGlobalLRU( heap, __FUNCTION__ );
-	printLocalLRU( heap, __FUNCTION__ );
-    }
+   if ( 0 ) {
+      printGlobalLRU( heap, __FUNCTION__ );
+      printLocalLRU( heap, __FUNCTION__ );
+   }
 
-    heap->local_age = heap->global_age[0];
+   heap->local_age = heap->global_age[0];
 }
 
 
@@ -505,91 +492,81 @@ int
 driAllocateTexture( driTexHeap * const * heap_array, unsigned nr_heaps,
 		    driTextureObject * t )
 {
-    driTexHeap       * heap;
-    driTextureObject * temp;
-    unsigned           heap_id;
+   driTexHeap       * heap;
+   driTextureObject * temp;
+   unsigned           id;
 
 
-    /* In case it already has texture space, initialize heap.  This also
-     * prevents GCC from issuing a warning that heap might be used
-     * uninitialized.
-     */
+   /* In case it already has texture space, initialize heap.  This also
+    * prevents GCC from issuing a warning that heap might be used
+    * uninitialized.
+    */
 
-    heap = t->heap;
-
-
-    /* Run through each of the existing heaps and try to allocate a buffer
-     * to hold the texture.
-     */
-
-    for ( heap_id = 0 
-	  ; (t->memBlock == NULL) && (heap_id < nr_heaps) 
-	  ; heap_id++ )
-    {
-	heap = heap_array[ heap_id ];
-	t->memBlock = mmAllocMem( heap->memory_heap, t->totalSize, 
-				  heap->alignmentShift, 0 );
-    }
+   heap = t->heap;
 
 
-    /* Kick textures out until the requested texture fits.
-     */
+   /* Run through each of the existing heaps and try to allocate a buffer
+    * to hold the texture.
+    */
 
-    if ( t->memBlock == NULL )
-    {
-	for ( heap_id = 0 
-	     ; (t->memBlock == NULL) && (heap_id < nr_heaps) 
-	     ; heap_id++ )
-	{
-	    heap = heap_array[ heap_id ];
-	    if ( t->totalSize <= heap->size ) 
-	    { 
-		while ( (t->memBlock == NULL)
-		        && ! is_empty_list( & heap->texture_objects ) )
-		{
-		    /* The the LRU element.  If the texture is bound to one of
-		     * the texture units, then we cannot kick it out.
-		     */
-
-		    temp = last_elem( & heap->texture_objects );
-		    if ( temp->bound != 0 )
-		    {
-			break;
-		    }
-
-		    /* If this is a placeholder, there's no need to keep it */
-		    if (temp->tObj)
-			driSwapOutTextureObject( temp );
-		    else
-			driDestroyTextureObject( temp );
-
-		    t->memBlock = mmAllocMem( heap->memory_heap, t->totalSize, 
-					      heap->alignmentShift, 0 );
-		}
-	    }     /* if ( t->totalSize <= heap->size ) ... */
-	}
-    }
+   for ( id = 0 ; (t->memBlock == NULL) && (id < nr_heaps) ; id++ ) {
+      heap = heap_array[ id ];
+      if ( heap != NULL ) {
+	 t->memBlock = mmAllocMem( heap->memory_heap, t->totalSize, 
+				   heap->alignmentShift, 0 );
+      }
+   }
 
 
-    if ( t->memBlock != NULL )
-    {
-	/* heap_id and heap->heapId may or may not be the same value here.
-	 */
+   /* Kick textures out until the requested texture fits.
+    */
 
-	assert( heap != NULL );
-	assert( (t->heap == NULL) || (t->heap == heap) );
+   if ( t->memBlock == NULL ) {
+      for ( id = 0 ; (t->memBlock == NULL) && (id < nr_heaps) ; id++ ) {
+	 heap = heap_array[ id ];
+	 if ( t->totalSize <= heap->size ) { 
+	    while ( (t->memBlock == NULL)
+		    && ! is_empty_list( & heap->texture_objects ) ) {
+	       /* The the LRU element.  If the texture is bound to one of
+		* the texture units, then we cannot kick it out.
+		*/
 
-	t->heap = heap;
-	return heap->heapId;
-    }
-    else
-    {
-	assert( t->heap == NULL );
+	       temp = last_elem( & heap->texture_objects );
+	       if ( temp->bound != 0 ) {
+		  break;
+	       }
 
-	fprintf( stderr, "[%s:%d] unable to allocate texture\n",
-		 __FUNCTION__, __LINE__ );
-	return -1;
-    }
+	       /* If this is a placeholder, there's no need to keep it */
+	       if (temp->tObj)
+		   driSwapOutTextureObject( temp );
+	       else
+		   driDestroyTextureObject( temp );
+
+	       t->memBlock = mmAllocMem( heap->memory_heap, t->totalSize, 
+					 heap->alignmentShift, 0 );
+	    }
+	 }     /* if ( t->totalSize <= heap->size ) ... */
+      }
+   }
+
+
+   if ( t->memBlock != NULL ) {
+      /* id and heap->heapId may or may not be the same value here.
+       */
+
+      assert( heap != NULL );
+      assert( (t->heap == NULL) || (t->heap == heap) );
+
+      t->heap = heap;
+      return heap->heapId;
+   }
+   else {
+      assert( t->heap == NULL );
+
+      fprintf( stderr, "[%s:%d] unable to allocate texture\n",
+	       __FUNCTION__, __LINE__ );
+      return -1;
+   }
 }
 
 
@@ -602,7 +579,7 @@ driAllocateTexture( driTexHeap * const * heap_array, unsigned nr_heaps,
 void
 driSetTextureSwapCounterLocation( driTexHeap * heap, unsigned * counter )
 {
-    heap->texture_swaps = (counter == NULL) ? & dummy_swap_counter : counter;
+   heap->texture_swaps = (counter == NULL) ? & dummy_swap_counter : counter;
 }
 
 
@@ -645,62 +622,59 @@ driCreateTextureHeap( unsigned heap_id, void * context, unsigned size,
 		      destroy_texture_object_t * destroy_tex_obj
 		    )
 {
-    driTexHeap * heap;
-    unsigned     l;
+   driTexHeap * heap;
+   unsigned     l;
     
     
-    if ( 0 )
-	fprintf( stderr, "%s( %u, %p, %u, %u, %u )\n",
-		 __FUNCTION__,
-		 heap_id, context, size, alignmentShift, nr_regions );
+   if ( 0 )
+       fprintf( stderr, "%s( %u, %p, %u, %u, %u )\n",
+		__FUNCTION__,
+		heap_id, context, size, alignmentShift, nr_regions );
 
-    heap = (driTexHeap *) CALLOC( sizeof( driTexHeap ) );
-    if ( heap != NULL )
-    {
-	l = driLog2( (size - 1) / nr_regions );
-	if ( l < alignmentShift )
-	{
-	    l = alignmentShift;
-	}
+   heap = (driTexHeap *) CALLOC( sizeof( driTexHeap ) );
+   if ( heap != NULL ) {
+      l = driLog2( (size - 1) / nr_regions );
+      if ( l < alignmentShift )
+      {
+	 l = alignmentShift;
+      }
 
-	heap->logGranularity = l;
-	heap->size = size & ~((1L << l) - 1);
+      heap->logGranularity = l;
+      heap->size = size & ~((1L << l) - 1);
 
-	heap->memory_heap = mmInit( 0, heap->size );
-	if ( heap->memory_heap != NULL )
-	{
-	    heap->heapId = heap_id;
-	    heap->driverContext = context;
+      heap->memory_heap = mmInit( 0, heap->size );
+      if ( heap->memory_heap != NULL ) {
+	 heap->heapId = heap_id;
+	 heap->driverContext = context;
 
-	    heap->alignmentShift = alignmentShift;
-	    heap->nrRegions = nr_regions;
-	    heap->global_regions = global_regions;
-	    heap->global_age = global_age;
-	    heap->swapped_objects = swapped_objects;
-	    heap->texture_object_size = texture_object_size;
-	    heap->destroy_texture_object = destroy_tex_obj;
+	 heap->alignmentShift = alignmentShift;
+	 heap->nrRegions = nr_regions;
+	 heap->global_regions = global_regions;
+	 heap->global_age = global_age;
+	 heap->swapped_objects = swapped_objects;
+	 heap->texture_object_size = texture_object_size;
+	 heap->destroy_texture_object = destroy_tex_obj;
 
-	    /* Force global heap init */
-	    if (heap->global_age == 0)
-		heap->local_age = ~0;
-	    else
-		heap->local_age = 0;
+	 /* Force global heap init */
+	 if (heap->global_age == 0)
+	     heap->local_age = ~0;
+	 else
+	     heap->local_age = 0;
 
-	    make_empty_list( & heap->texture_objects );
-	    driSetTextureSwapCounterLocation( heap, NULL );
-	}
-	else
-	{
-	    FREE( heap );
-	    heap = NULL;
-	}
-    }
+	 make_empty_list( & heap->texture_objects );
+	 driSetTextureSwapCounterLocation( heap, NULL );
+      }
+      else {
+	 FREE( heap );
+	 heap = NULL;
+      }
+   }
 
 
-    if ( 0 )
-	fprintf( stderr, "%s returning %p\n", __FUNCTION__, heap );
+   if ( 0 )
+       fprintf( stderr, "%s returning %p\n", __FUNCTION__, heap );
 
-    return heap;
+   return heap;
 }
 
 
@@ -714,24 +688,21 @@ driCreateTextureHeap( unsigned heap_id, void * context, unsigned size,
 void
 driDestroyTextureHeap( driTexHeap * heap )
 {
-    driTextureObject * t;
-    driTextureObject * temp;
+   driTextureObject * t;
+   driTextureObject * temp;
 
 
-    if ( heap != NULL )
-    {
-	foreach_s( t, temp, & heap->texture_objects )
-	{
-	    driDestroyTextureObject( t );
-	}
-	foreach_s( t, temp, heap->swapped_objects )
-	{
-	    driDestroyTextureObject( t );
-	}
+   if ( heap != NULL ) {
+      foreach_s( t, temp, & heap->texture_objects ) {
+	 driDestroyTextureObject( t );
+      }
+      foreach_s( t, temp, heap->swapped_objects ) {
+	 driDestroyTextureObject( t );
+      }
 
-	mmDestroy( heap->memory_heap );
-	FREE( heap );
-    }
+      mmDestroy( heap->memory_heap );
+      FREE( heap );
+   }
 }
 
 
@@ -751,28 +722,27 @@ driDestroyTextureHeap( driTexHeap * heap )
 static unsigned
 texels_this_map_size( int base_size_log2, unsigned dimensions, unsigned faces )
 {
-    unsigned  texels;
+   unsigned  texels;
 
 
-    assert( (faces == 1) || (faces == 6) );
-    assert( (dimensions == 2) || (dimensions == 3) );
+   assert( (faces == 1) || (faces == 6) );
+   assert( (dimensions == 2) || (dimensions == 3) );
 
-    texels = 0;
-    if ( base_size_log2 >= 0 )
-    {
-	texels = (1U << (dimensions * base_size_log2));
+   texels = 0;
+   if ( base_size_log2 >= 0 ) {
+      texels = (1U << (dimensions * base_size_log2));
 
-	/* See http://www.mail-archive.com/dri-devel@lists.sourceforge.net/msg03636.html
-	 * for the complete explaination of why this formulation is used.
-	 * Basically, the smaller mipmap levels sum to 0.333 the size of the
-	 * level 0 map.  The total size is therefore the size of the map
-	 * multipled by 1.333.  The +2 is there to round up.
-	 */
+      /* See http://www.mail-archive.com/dri-devel@lists.sourceforge.net/msg03636.html
+       * for the complete explaination of why this formulation is used.
+       * Basically, the smaller mipmap levels sum to 0.333 the size of the
+       * level 0 map.  The total size is therefore the size of the map
+       * multipled by 1.333.  The +2 is there to round up.
+       */
 
-	texels = (texels * 4 * faces + 2) / 3;
-    }
+      texels = (texels * 4 * faces + 2) / 3;
+   }
 
-    return texels;
+   return texels;
 }
 
 
@@ -788,60 +758,63 @@ fill_in_maximums( driTexHeap * const * heaps, unsigned nr_heaps,
 		  unsigned mipmaps_at_once, unsigned dimensions,
 		  unsigned faces, struct maps_per_heap * max_textures )
 {
-    unsigned   heap;
-    unsigned   log2_size;
-    unsigned   mask;
+   unsigned   heap;
+   unsigned   log2_size;
+   unsigned   mask;
 
 
-    /* Determine how many textures of each size can be stored in each
-     * texture heap.
-     */
+   /* Determine how many textures of each size can be stored in each
+    * texture heap.
+    */
 
-    for ( heap = 0 ; heap < nr_heaps ; heap++ )
-    {
-	mask = (1U << heaps[ heap ]->logGranularity) - 1;
+   for ( heap = 0 ; heap < nr_heaps ; heap++ ) {
+      if ( heaps[ heap ] == NULL ) {
+	 (void) memset( max_textures[ heap ].c, 0, 
+			sizeof( max_textures[ heap ].c ) );
+	 continue;
+      }
 
-	if ( 0 ) {
-	    fprintf( stderr, "[%s:%d] heap[%u] = %u bytes, mask = 0x%08x\n",
+      mask = (1U << heaps[ heap ]->logGranularity) - 1;
+
+      if ( 0 ) {
+	 fprintf( stderr, "[%s:%d] heap[%u] = %u bytes, mask = 0x%08x\n",
+		  __FILE__, __LINE__,
+		  heap, heaps[ heap ]->size, mask );
+      }
+
+      for ( log2_size = max_size ; log2_size > 0 ; log2_size-- ) {
+	 unsigned   total;
+
+
+	 /* Determine the total number of bytes required by a texture of
+	  * size log2_size.
+	  */
+
+	 total = texels_this_map_size( log2_size, dimensions, faces )
+	     - texels_this_map_size( log2_size - mipmaps_at_once,
+				     dimensions, faces );
+	 total *= max_bytes_per_texel;
+	 total = (total + mask) & ~mask;
+
+	 /* The number of textures of a given size that will fit in a heap
+	  * is equal to the size of the heap divided by the size of the
+	  * texture.
+	  */
+
+	 max_textures[ heap ].c[ log2_size ] = heaps[ heap ]->size / total;
+
+	 if ( 0 ) {
+	    fprintf( stderr, "[%s:%d] max_textures[%u].c[%02u] "
+		     "= 0x%08x / 0x%08x "
+		     "= %u (%u)\n",
 		     __FILE__, __LINE__,
-		     heap, heaps[ heap ]->size, mask );
-	}
-
-	for ( log2_size = max_size ; log2_size > 0 ; log2_size-- )
-	{
-	    unsigned   total;
-
-
-	    /* Determine the total number of bytes required by a texture of
-	     * size log2_size.
-	     */
-
-	    total = texels_this_map_size( log2_size, dimensions, faces )
-		- texels_this_map_size( log2_size - mipmaps_at_once,
-					dimensions, faces );
-	    total *= max_bytes_per_texel;
-	    total = (total + mask) & ~mask;
-
-	    /* The number of textures of a given size that will fit in a heap
-	     * is equal to the size of the heap divided by the size of the
-	     * texture.
-	     */
-
-	    max_textures[ heap ].c[ log2_size ] =
-		heaps[ heap ]->size / total;
-
-	    if ( 0 ) {
-		fprintf( stderr, "[%s:%d] max_textures[%u].c[%02u] "
-			 "= 0x%08x / 0x%08x "
-			 "= %u (%u)\n",
-			 __FILE__, __LINE__,
-			 heap, log2_size,
-			 heaps[ heap ]->size, total,
-			 heaps[ heap ]->size / total,
-			 max_textures[ heap ].c[ log2_size ] );
-	    }
-	}
-    }
+		     heap, log2_size,
+		     heaps[ heap ]->size, total,
+		     heaps[ heap ]->size / total,
+		     max_textures[ heap ].c[ log2_size ] );
+	 }
+      }
+   }
 }
 
 
@@ -852,49 +825,47 @@ get_max_size( unsigned nr_heaps,
 	      int all_textures_one_heap,
 	      struct maps_per_heap * max_textures )
 {
-    unsigned   heap;
-    unsigned   log2_size;
+   unsigned   heap;
+   unsigned   log2_size;
 
 
-    /* Determine the largest texture size such that a texture of that size
-     * can be bound to each texture unit at the same time.  Some hardware
-     * may require that all textures be in the same texture heap for
-     * multitexturing.
-     */
+   /* Determine the largest texture size such that a texture of that size
+    * can be bound to each texture unit at the same time.  Some hardware
+    * may require that all textures be in the same texture heap for
+    * multitexturing.
+    */
 
-    for ( log2_size = max_size ; log2_size > 0 ; log2_size-- )
-    {
-	unsigned   total = 0;
+   for ( log2_size = max_size ; log2_size > 0 ; log2_size-- ) {
+      unsigned   total = 0;
 
-	for ( heap = 0 ; heap < nr_heaps ; heap++ )
-	{
-	    total += max_textures[ heap ].c[ log2_size ];
+      for ( heap = 0 ; heap < nr_heaps ; heap++ )
+      {
+	 total += max_textures[ heap ].c[ log2_size ];
 
-	    if ( 0 ) {
-		fprintf( stderr, "[%s:%d] max_textures[%u].c[%02u] = %u, "
-			 "total = %u\n", __FILE__, __LINE__, heap, log2_size,
-			 max_textures[ heap ].c[ log2_size ], total );
-	    }
+	 if ( 0 ) {
+	    fprintf( stderr, "[%s:%d] max_textures[%u].c[%02u] = %u, "
+		     "total = %u\n", __FILE__, __LINE__, heap, log2_size,
+		     max_textures[ heap ].c[ log2_size ], total );
+	 }
 
-	    if ( (max_textures[ heap ].c[ log2_size ] >= texture_units)
-		 || (!all_textures_one_heap && (total >= texture_units)) )
-	    {
-		/* The number of mipmap levels is the log-base-2 of the
-		 * maximum texture size plus 1.  If the maximum texture size
-		 * is 1x1, the log-base-2 is 0 and 1 mipmap level (the base
-		 * level) is available.
-		 */
+	 if ( (max_textures[ heap ].c[ log2_size ] >= texture_units)
+	      || (!all_textures_one_heap && (total >= texture_units)) ) {
+	    /* The number of mipmap levels is the log-base-2 of the
+	     * maximum texture size plus 1.  If the maximum texture size
+	     * is 1x1, the log-base-2 is 0 and 1 mipmap level (the base
+	     * level) is available.
+	     */
 
-		return log2_size + 1;
-	    }
-	}
-    }
+	    return log2_size + 1;
+	 }
+      }
+   }
 
-    /* This should NEVER happen.  It should always be possible to have at
-     * *least* a 1x1 texture in memory!
-     */
-    assert( log2_size != 0 );
-    return 0;
+   /* This should NEVER happen.  It should always be possible to have at
+    * *least* a 1x1 texture in memory!
+    */
+   assert( log2_size != 0 );
+   return 0;
 }
 
 #define SET_MAX(f,v) \
@@ -941,53 +912,51 @@ driCalculateMaxTextureLevels( driTexHeap * const * heaps,
 			      unsigned mipmaps_at_once,
 			      int all_textures_one_heap )
 {
-    struct maps_per_heap  max_textures[8];
-    unsigned         i;
-    const unsigned   dimensions[4] = { 2, 3, 2, 2 };
-    const unsigned   faces[4]      = { 1, 1, 6, 1 };
-    unsigned         max_sizes[4];
-    unsigned         mipmaps[4];
+   struct maps_per_heap  max_textures[8];
+   unsigned         i;
+   const unsigned   dimensions[4] = { 2, 3, 2, 2 };
+   const unsigned   faces[4]      = { 1, 1, 6, 1 };
+   unsigned         max_sizes[4];
+   unsigned         mipmaps[4];
 
 
-    max_sizes[0] = max_2D_size;
-    max_sizes[1] = max_3D_size;
-    max_sizes[2] = max_cube_size;
-    max_sizes[3] = max_rect_size;
+   max_sizes[0] = max_2D_size;
+   max_sizes[1] = max_3D_size;
+   max_sizes[2] = max_cube_size;
+   max_sizes[3] = max_rect_size;
 
-    mipmaps[0] = mipmaps_at_once;
-    mipmaps[1] = mipmaps_at_once;
-    mipmaps[2] = 1;
-    mipmaps[3] = mipmaps_at_once;
+   mipmaps[0] = mipmaps_at_once;
+   mipmaps[1] = mipmaps_at_once;
+   mipmaps[2] = 1;
+   mipmaps[3] = mipmaps_at_once;
 
 
-    /* Calculate the maximum number of texture levels in two passes.  The
-     * first pass determines how many textures of each power-of-two size
-     * (including all mipmap levels for that size) can fit in each texture
-     * heap.  The second pass finds the largest texture size that allows
-     * a texture of that size to be bound to every texture unit.
-     */
+   /* Calculate the maximum number of texture levels in two passes.  The
+    * first pass determines how many textures of each power-of-two size
+    * (including all mipmap levels for that size) can fit in each texture
+    * heap.  The second pass finds the largest texture size that allows
+    * a texture of that size to be bound to every texture unit.
+    */
 
-    for ( i = 0 ; i < 4 ; i++ )
-    {
-	if ( max_sizes[ i ] != 0 ) 
-	{
-	    fill_in_maximums( heaps, nr_heaps, max_bytes_per_texel, 
-			      max_sizes[ i ], mipmaps[ i ],
-			      dimensions[ i ], faces[ i ],
-			      max_textures );
+   for ( i = 0 ; i < 4 ; i++ ) {
+      if ( max_sizes[ i ] != 0 ) {
+	 fill_in_maximums( heaps, nr_heaps, max_bytes_per_texel, 
+			   max_sizes[ i ], mipmaps[ i ],
+			   dimensions[ i ], faces[ i ],
+			   max_textures );
 
-	    max_sizes[ i ] = get_max_size( nr_heaps, 
-					   limits->MaxTextureUnits,
-					   max_sizes[ i ],
-					   all_textures_one_heap,
-					   max_textures );
-	}
-    }
+	 max_sizes[ i ] = get_max_size( nr_heaps, 
+					limits->MaxTextureUnits,
+					max_sizes[ i ],
+					all_textures_one_heap,
+					max_textures );
+      }
+   }
 
-    SET_MAX( MaxTextureLevels,        0 );
-    SET_MAX( Max3DTextureLevels,      1 );
-    SET_MAX( MaxCubeTextureLevels,    2 );
-    SET_MAX_RECT( MaxTextureRectSize, 3 );
+   SET_MAX( MaxTextureLevels,        0 );
+   SET_MAX( Max3DTextureLevels,      1 );
+   SET_MAX( MaxCubeTextureLevels,    2 );
+   SET_MAX_RECT( MaxTextureRectSize, 3 );
 }
 
 
