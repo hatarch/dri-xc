@@ -537,17 +537,19 @@ void r200InitState( r200ContextPtr rmesa )
 
    rmesa->hw.vap.cmd[VAP_SE_VAP_CNTL] = 
       (R200_VAP_TCL_ENABLE | 
-       R200_VAP_DX_CLIP_SPACE_DEF |
+/*        R200_VAP_DX_CLIP_SPACE_DEF | */
        R200_VAP_D3D_TEX_DEFAULT |
        (0x9 << R200_VAP_VF_MAX_VTX_NUM__SHIFT));
 
+/*    rmesa->hw.vap.cmd[VAP_SE_VAP_CNTL] = 0x240001; */
    rmesa->hw.vte.cmd[VTE_SE_VTE_CNTL] = 
       (R200_VPORT_X_SCALE_ENA |
        R200_VPORT_Y_SCALE_ENA |
        R200_VPORT_Z_SCALE_ENA |
        R200_VPORT_X_OFFSET_ENA |
        R200_VPORT_Y_OFFSET_ENA |
-       R200_VPORT_Z_OFFSET_ENA); 
+       R200_VPORT_Z_OFFSET_ENA |
+       R200_VTX_W0_FMT); 
 
 
    rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = 
@@ -558,7 +560,7 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] =
       (R200_VTX_Z0 |
        R200_VTX_W0 |
-       (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT));	
+       (R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT));	
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] = 0;
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] = 
       (R200_OUTPUT_XYZW);

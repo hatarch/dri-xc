@@ -726,8 +726,8 @@ static void r200UpdateSpecular( GLcontext *ctx )
    if ((ctx->Light.Enabled &&
 	ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)) {
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
-	 ((R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT) |
-	  (R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT));	
+	 ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT) |
+	  (R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_0;
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
@@ -735,20 +735,20 @@ static void r200UpdateSpecular( GLcontext *ctx )
    else if (ctx->Fog.Enabled) {
       if (ctx->Light.Enabled) {
 	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
-	    ((R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT) |
-	     (R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT));	
+	    ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT) |
+	     (R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
 	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_0;
 	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
 	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
       } else {
 	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
-	    ((R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT));	
+	    ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT));	
 	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
       }
    }
    else if (ctx->Light.Enabled) {
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
-	 ((R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT));	
+	 ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT));	
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_0;
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
    } else if (ctx->Fog.ColorSumEnabled ) {
