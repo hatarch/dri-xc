@@ -874,7 +874,7 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 static void r128DDPrintDirty( const char *msg, GLuint state )
 {
    fprintf( stderr,
-	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s\n",
+	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s\n",
 	    msg,
 	    state,
 	    (state & R128_UPLOAD_CORE)		? "core, " : "",
@@ -882,8 +882,6 @@ static void r128DDPrintDirty( const char *msg, GLuint state )
 	    (state & R128_UPLOAD_SETUP)		? "setup, " : "",
 	    (state & R128_UPLOAD_TEX0)		? "tex0, " : "",
 	    (state & R128_UPLOAD_TEX1)		? "tex1, " : "",
-	    (state & R128_UPLOAD_TEX0IMAGES)	? "tex0 images, " : "",
-	    (state & R128_UPLOAD_TEX1IMAGES)	? "tex1 images, " : "",
 	    (state & R128_UPLOAD_MASKS)		? "masks, " : "",
 	    (state & R128_UPLOAD_WINDOW)	? "window, " : "",
 	    (state & R128_UPLOAD_CLIPRECTS)	? "cliprects, " : "",
@@ -910,15 +908,6 @@ void r128EmitHwStateLocked( r128ContextPtr rmesa )
 
    if ( R128_DEBUG & DEBUG_VERBOSE_MSG ) {
       r128DDPrintDirty( "r128EmitHwStateLocked", rmesa->dirty );
-   }
-
-   if ( rmesa->dirty & R128_UPLOAD_TEX0IMAGES ) {
-      if ( t0 ) r128UploadTexImages( rmesa, t0 );
-      rmesa->dirty &= ~R128_UPLOAD_TEX0IMAGES;
-   }
-   if ( rmesa->dirty & R128_UPLOAD_TEX1IMAGES ) {
-      if ( t1 ) r128UploadTexImages( rmesa, t1 );
-      rmesa->dirty &= ~R128_UPLOAD_TEX1IMAGES;
    }
 
    if ( rmesa->dirty & (R128_UPLOAD_CONTEXT |

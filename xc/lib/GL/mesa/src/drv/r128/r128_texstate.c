@@ -151,9 +151,7 @@ static void r128SetTexImages( r128ContextPtr rmesa,
    else
       t->setup.tex_cntl &= ~R128_MIP_MAP_DISABLE;
 
-   /* XXX this is done in r128EmitHwStateLocked():
    r128UploadTexImages( rmesa, t );
-   */
 }
 
 
@@ -194,7 +192,7 @@ static void r128SetTexImages( r128ContextPtr rmesa,
 #define INPUT_PREVIOUS			(R128_INPUT_FACTOR_PREV_COLOR |	\
 					 R128_INP_FACTOR_A_PREV_ALPHA)
 
-static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
+static GLboolean r128UpdateTextureEnv( GLcontext *ctx, int unit )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    GLint source = rmesa->tmu_source[unit];
@@ -235,7 +233,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 break;
       case GL_COLOR_INDEX:
       default:
-	 return;
+	 return GL_FALSE;
       }
       break;
 
@@ -258,7 +256,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 break;
       case GL_COLOR_INDEX:
       default:
-	 return;
+	 return GL_FALSE;
       }
       break;
 
@@ -282,7 +280,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 break;
       case GL_COLOR_INDEX:
       default:
-	 return;
+	 return GL_FALSE;
       }
       break;
 
@@ -318,14 +316,13 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	    default:
 	       combine |= (COLOR_COMB_MODULATE |	/* C = fallback      */
 			   ALPHA_COMB_MODULATE);	/* A = fallback      */
-	       FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
-	       break;
+	       return GL_FALSE;
 	    }
 	    break;
 
 	 case GL_COLOR_INDEX:
 	 default:
-	    return;
+	    return GL_FALSE;
 	 }
 	 break;
       }
@@ -334,7 +331,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
        * to software rendering.
        */
       if ( rmesa->blend_flags ) {
-	 FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
+	 return GL_FALSE;
       }
       switch ( format ) {
       case GL_RGBA:
@@ -359,8 +356,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_MODULATE);		/* A = fallback      */
-	    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
-	    break;
+	    return GL_FALSE;
 	 }
 	 break;
       case GL_RGB:
@@ -385,8 +381,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_COPY_INPUT);		/* A = fallback      */
-	    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
-	    break;
+	    return GL_FALSE;
 	 }
 	 break;
       case GL_ALPHA:
@@ -416,8 +411,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_MODULATE);		/* A = fallback      */
-	    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
-	    break;
+	    return GL_FALSE;
 	 }
 	 switch ( rmesa->env_color & 0xff000000 ) {
 	 case 0x00000000:
@@ -436,13 +430,12 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 default:
 	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
 			ALPHA_COMB_MODULATE);		/* A = fallback      */
-	    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
-	    break;
+	    return GL_FALSE;
 	 }
 	 break;
       case GL_COLOR_INDEX:
       default:
-	 return;
+	 return GL_FALSE;
       }
       break;
 
@@ -468,69 +461,144 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 	 break;
       case GL_COLOR_INDEX:
       default:
-	 return;
+	 return GL_FALSE;
       }
       break;
 
    default:
-      return;
+      return GL_FALSE;
    }
 
    rmesa->tex_combine[unit] = combine;
+   return GL_TRUE;
 }
 
-static void r128UpdateTextureUnit( GLcontext *ctx, int unit )
+static void disable_tex( GLcontext *ctx, int unit )
+{
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
+
+   FLUSH_BATCH( rmesa );
+
+   if ( rmesa->CurrentTexObj[unit] ) {
+      rmesa->CurrentTexObj[unit]->base.bound &= ~(1 << unit);
+      rmesa->CurrentTexObj[unit] = NULL;
+   }
+
+   rmesa->setup.tex_cntl_c &= ~(R128_TEXMAP_ENABLE << unit);
+   rmesa->setup.tex_size_pitch_c &= ~(R128_TEX_SIZE_PITCH_MASK << 
+				      (R128_SEC_TEX_SIZE_PITCH_SHIFT * unit));
+
+   /* If either texture unit is disabled, then multitexturing is not
+    * happening.
+    */
+
+   rmesa->blend_flags &= ~R128_BLEND_MULTITEX;
+
+
+   rmesa->new_state |= R128_NEW_TEXTURE;
+}
+
+static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    const int source = rmesa->tmu_source[unit];
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
-   const struct gl_texture_object *tObj = ctx->Texture.Unit[source]._Current;
-   r128TexObjPtr t = tObj->DriverData;
+   const struct gl_texture_object *tObj = texUnit->_Current;
+   r128TexObjPtr t = (r128TexObjPtr) tObj->DriverData;
 
-   assert(unit == 0 || unit == 1);  /* only two tex units */
-
-   if (texUnit->_ReallyEnabled & (TEXTURE0_1D | TEXTURE0_2D)) {
-
-      assert(t);  /* should have driver tex data by now */
-
-      /* Fallback if there's a texture border */
-      if ( tObj->Image[tObj->BaseLevel]->Border > 0 ) {
-         FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
-         return;
-      }
-
-      /* Upload teximages */
-      if (t->base.dirty_images[0]) {
-         r128SetTexImages( rmesa, tObj );
-      }
-
-      /* Bind to the given texture unit */
-      rmesa->CurrentTexObj[unit] = t;
-      t->base.bound |= (1 << unit);
-
-      if ( t->base.memBlock )
-         driUpdateTextureLRU( (driTextureObject *) t );
-
-      /* register setup */
-      if ( unit == 0 ) {
-         rmesa->setup.tex_cntl_c       |= R128_TEXMAP_ENABLE;
-         rmesa->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 0;
-         rmesa->setup.scale_3d_cntl    &= ~R128_TEX_CACHE_SPLIT;
-         t->setup.tex_cntl             &= ~R128_SEC_SELECT_SEC_ST;
-      }
-      else {
-         rmesa->setup.tex_cntl_c       |= R128_SEC_TEXMAP_ENABLE;
-         rmesa->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 16;
-         rmesa->setup.scale_3d_cntl    |= R128_TEX_CACHE_SPLIT;
-         t->setup.tex_cntl             |=  R128_SEC_SELECT_SEC_ST;
-      }
+   /* Need to load the 2d images associated with this unit.
+    */
+   if ( t->base.dirty_images[0] ) {
+      /* FIXME: For Radeon, RADEON_FIREVERTICES is called here.  Should
+       * FIXME: something similar be done for R128?
+       */
+      r128SetTexImages( rmesa, tObj );
+      if ( !t->base.memBlock ) 
+	  return GL_FALSE;
    }
-   else if (texUnit->_ReallyEnabled) {
-      /* 3D or cube map texture enabled - fallback */
-      FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
+
+   return GL_TRUE;
+}
+
+static GLboolean update_tex_common( GLcontext *ctx, int unit )
+{
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
+   const int source = rmesa->tmu_source[unit];
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
+   const struct gl_texture_object *tObj = texUnit->_Current;
+   r128TexObjPtr t = (r128TexObjPtr) tObj->DriverData;
+
+
+   /* Fallback if there's a texture border */
+   if ( tObj->Image[tObj->BaseLevel]->Border > 0 ) {
+      return GL_FALSE;
+   }
+
+
+   /* Update state if this is a different texture object to last
+    * time.
+    */
+   if ( rmesa->CurrentTexObj[unit] != t ) {
+      if ( rmesa->CurrentTexObj[unit] != NULL ) {
+	 /* The old texture is no longer bound to this texture unit.
+	  * Mark it as such.
+	  */
+
+	 rmesa->CurrentTexObj[unit]->base.bound &= 
+	     ~(1UL << unit);
+      }
+
+      rmesa->CurrentTexObj[unit] = t;
+      t->base.bound |= (1UL << unit);
+
+      rmesa->new_state |= R128_NEW_TEXTURE;
+      rmesa->dirty |= R128_UPLOAD_TEX0 << unit;
+
+      driUpdateTextureLRU( (driTextureObject *) t ); /* XXX: should be locked! */
+   }
+
+   /* register setup */
+   if ( unit == 0 ) {
+      rmesa->setup.tex_cntl_c       |= R128_TEXMAP_ENABLE;
+      rmesa->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 0;
+      rmesa->setup.scale_3d_cntl    &= ~R128_TEX_CACHE_SPLIT;
+      t->setup.tex_cntl             &= ~R128_SEC_SELECT_SEC_ST;
    }
    else {
-      /* texture unit disabled */
+      rmesa->setup.tex_cntl_c       |= R128_SEC_TEXMAP_ENABLE;
+      rmesa->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 16;
+      rmesa->setup.scale_3d_cntl    |= R128_TEX_CACHE_SPLIT;
+      t->setup.tex_cntl             |=  R128_SEC_SELECT_SEC_ST;
+
+      /* If the second TMU is enabled, then multitexturing is happening.
+       */
+      if ( R128_IS_PLAIN( rmesa ) )
+	  rmesa->blend_flags            |= R128_BLEND_MULTITEX;
+   }
+
+   /* FIXME: The Radeon has some cached state so that it can avoid calling
+    * FIXME: UpdateTextureEnv in some cases.  Is that possible here?
+    */
+   return r128UpdateTextureEnv( ctx, unit );
+}
+
+static GLboolean r128UpdateTextureUnit( GLcontext *ctx, int unit )
+{
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
+   const int source = rmesa->tmu_source[unit];
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
+
+
+   if (texUnit->_ReallyEnabled & (TEXTURE0_1D | TEXTURE0_2D)) {
+      return (enable_tex_2d( ctx, unit ) &&
+	      update_tex_common( ctx, unit ));
+   }
+   else if ( texUnit->_ReallyEnabled ) {
+      return GL_FALSE;
+   }
+   else {
+      disable_tex( ctx, unit );
+      return GL_TRUE;
    }
 }
 
@@ -538,60 +606,28 @@ static void r128UpdateTextureUnit( GLcontext *ctx, int unit )
 void r128UpdateTextureState( GLcontext *ctx )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
+   GLboolean ok;
 
-   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p ) enabled=0x%x\n",
-	       __FUNCTION__, ctx, ctx->Texture._ReallyEnabled );
-   }
 
-   /* Clear any texturing fallbacks */
-   FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_FALSE );
-
-   /* Unbind any currently bound textures */
-   if ( rmesa->CurrentTexObj[0] )  rmesa->CurrentTexObj[0]->base.bound = 0;
-   if ( rmesa->CurrentTexObj[1] )  rmesa->CurrentTexObj[1]->base.bound = 0;
-   rmesa->CurrentTexObj[0] = NULL;
-   rmesa->CurrentTexObj[1] = NULL;
-
-   /* Disable all texturing until it is known to be good */
-   rmesa->setup.tex_cntl_c &= ~(R128_TEXMAP_ENABLE |
-				R128_SEC_TEXMAP_ENABLE);
-   rmesa->setup.tex_size_pitch_c = 0x00000000;
-
-   /*
-    * Now examine texture enable state to do rest of setup.
+   /* This works around a quirk with the R128 hardware.  If only OpenGL 
+    * TEXTURE1 is enabled, then the hardware TEXTURE0 must be used.  The
+    * hardware TEXTURE1 can ONLY be used when hardware TEXTURE0 is also used.
     */
+
    rmesa->tmu_source[0] = 0;
    rmesa->tmu_source[1] = 1;
-   rmesa->blend_flags &= ~R128_BLEND_MULTITEX;
 
    if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
-      if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
-         /* both texture 0 and 1 enabled */
-	 if ( R128_IS_PLAIN( rmesa ) )
-	    rmesa->blend_flags |= R128_BLEND_MULTITEX;
-	 r128UpdateTextureUnit( ctx, 0 );
-	 r128UpdateTextureEnv( ctx, 0 );
-	 r128UpdateTextureUnit( ctx, 1 );
-	 r128UpdateTextureEnv( ctx, 1 );
-         rmesa->dirty |= (R128_UPLOAD_TEX0IMAGES | R128_UPLOAD_TEX0 |
-                          R128_UPLOAD_TEX1IMAGES | R128_UPLOAD_TEX1);
-      }
-      else {
+      if ( ! (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) ) {
          /* only texture 1 enabled */
 	 rmesa->tmu_source[0] = 1;
 	 rmesa->tmu_source[1] = 0;
-	 r128UpdateTextureUnit( ctx, 0 );
-	 r128UpdateTextureEnv( ctx, 0 );
-         rmesa->dirty |= (R128_UPLOAD_TEX0IMAGES | R128_UPLOAD_TEX0);
       }
    }
-   else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
-      /* only texture 0 enabled */
-      r128UpdateTextureUnit( ctx, 0 );
-      r128UpdateTextureEnv( ctx, 0 );
-      rmesa->dirty |= (R128_UPLOAD_TEX0IMAGES | R128_UPLOAD_TEX0);
-   }
 
+   ok = (r128UpdateTextureUnit( ctx, 0 ) &&
+	 r128UpdateTextureUnit( ctx, 1 ));
+
+   FALLBACK( rmesa, R128_FALLBACK_TEXTURE, !ok );
    rmesa->dirty |= R128_UPLOAD_CONTEXT;
 }

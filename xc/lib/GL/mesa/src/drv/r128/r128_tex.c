@@ -159,7 +159,6 @@ static r128TexObjPtr r128AllocTexObj( struct gl_texture_object *texObj )
       make_empty_list( (driTextureObject *) t );
 
       r128SetTexWrap( t, texObj->WrapS, texObj->WrapT );
-      /*r128SetTexMaxAnisotropy( t, texObj->MaxAnisotropy );*/
       r128SetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
       r128SetTexBorderColor( t, texObj->BorderColor );
    }
@@ -543,22 +542,16 @@ static void r128DDTexParameter( GLcontext *ctx, GLenum target,
 static void r128DDBindTexture( GLcontext *ctx, GLenum target,
 			       struct gl_texture_object *tObj )
 {
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   GLint unit = ctx->Texture.CurrentUnit;
-
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p ) unit=%d\n",
-	       __FUNCTION__, tObj, unit );
+      fprintf( stderr, "%s( %p ) unit=%d\n", __FUNCTION__, tObj,
+	       ctx->Texture.CurrentUnit );
    }
 
-   FLUSH_BATCH( rmesa );
-
-   if ( rmesa->CurrentTexObj[unit] ) {
-      rmesa->CurrentTexObj[unit]->base.bound &= ~(1 << unit);
-      rmesa->CurrentTexObj[unit] = NULL;
+   if ( target == GL_TEXTURE_2D || target == GL_TEXTURE_1D ) {
+      if ( tObj->DriverData == NULL ) {
+	 r128AllocTexObj( tObj );
+      }
    }
-
-   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 static void r128DDDeleteTexture( GLcontext *ctx,
