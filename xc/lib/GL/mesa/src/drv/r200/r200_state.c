@@ -286,8 +286,6 @@ static void r200DepthMask( GLcontext *ctx, GLboolean flag )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    R200_STATECHANGE( rmesa, ctx );
 
-   fprintf(stderr, "%s %d\n", __FUNCTION__, flag );
-
    if ( ctx->Depth.Mask ) {
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |=  R200_Z_WRITE_ENABLE;
    } else {
