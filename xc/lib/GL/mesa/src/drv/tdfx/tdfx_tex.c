@@ -1136,12 +1136,12 @@ tdfxTexturePalette( GLcontext *ctx, struct gl_texture_object *texObj )
       if (!texObj->DriverData)
 	 texObj->DriverData = tdfxAllocTexObjData(tmesa);
       t = TDFX_TEXTURE_DATA(texObj);
-      convertPalette(t->palette.data, &texObj->Palette);
+      convert_palette(t->palette.data, &texObj->Palette);
       /*tdfxTexInvalidate(ctx, texObj);*/
    }
    else {
       /* global texture palette */
-      convertPalette(tmesa->glbPalette.data, &ctx->Texture.Palette);
+      convert_palette(tmesa->glbPalette.data, &ctx->Texture.Palette);
    }
    tmesa->new_state |= TDFX_NEW_TEXTURE; /* XXX too heavy-handed */
 }

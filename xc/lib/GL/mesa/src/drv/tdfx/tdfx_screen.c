@@ -80,7 +80,7 @@ tdfxCreateScreen( __DRIscreenPrivate *sPriv )
       return GL_FALSE;
    }
 
-   tdfxGlideExtensionsInit();
+   tdfxInitGlideExtensions();
 
    return GL_TRUE;
 }
