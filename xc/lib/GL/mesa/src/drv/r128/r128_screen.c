@@ -45,6 +45,20 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <sys/mman.h>
 
+#if 1
+/* Including xf86PciInfo.h introduces a bunch of errors...
+ */
+#define PCI_CHIP_RAGE128LE	0x4C45
+#define PCI_CHIP_RAGE128LF	0x4C46
+#define PCI_CHIP_RAGE128PF	0x5046
+#define PCI_CHIP_RAGE128PR	0x5052
+#define PCI_CHIP_RAGE128RE	0x5245
+#define PCI_CHIP_RAGE128RF	0x5246
+#define PCI_CHIP_RAGE128RK	0x524B
+#define PCI_CHIP_RAGE128RL	0x524C
+#endif
+
+
 /* Create the device specific screen private data struct */
 r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 {
@@ -57,7 +71,6 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 
     /* This is first since which regions we map depends on whether or
        not we are using a PCI card */
-    r128Screen->chipset        = r128DRIPriv->chipset;
     r128Screen->IsPCI          = r128DRIPriv->IsPCI;
 
     r128Screen->mmioRgn.handle = r128DRIPriv->registerHandle;
@@ -247,7 +260,24 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 
     r128Screen->driScreen        = sPriv;
 
-    r128VertexBuffersInit(r128Screen);
+    switch ( r128DRIPriv->deviceID ) {
+    case PCI_CHIP_RAGE128RE:
+    case PCI_CHIP_RAGE128RF:
+    case PCI_CHIP_RAGE128RK:
+    case PCI_CHIP_RAGE128RL:
+	r128Screen->chipset = R128_CARD_TYPE_R128;
+	break;
+    case PCI_CHIP_RAGE128PF:
+	r128Screen->chipset = R128_CARD_TYPE_R128_PRO;
+	break;
+    case PCI_CHIP_RAGE128LE:
+    case PCI_CHIP_RAGE128LF:
+	r128Screen->chipset = R128_CARD_TYPE_R128_MOBILITY;
+	break;
+    default:
+	r128Screen->chipset = R128_CARD_TYPE_R128;
+	break;
+    }
 
     r128DDFastPathInit();
     r128DDEltPathInit();

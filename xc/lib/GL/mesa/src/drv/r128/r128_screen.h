@@ -79,12 +79,12 @@ typedef struct {
     int                 fbStride;
     int                 fbSize;
 
-    int                 frontX, frontY;	/* Start of front buffer */
-    int			frontOffset, frontPitch;
-    int                 backX, backY;	/* Start of shared back buffer */
-    int			backOffset, backPitch;
-    int                 depthX, depthY;	/* Start of shared depth buffer */
-    int			depthOffset, depthPitch;
+    unsigned int	frontX, frontY;	/* Start of front buffer */
+    unsigned int	frontOffset, frontPitch;
+    unsigned int	backX, backY;	/* Start of shared back buffer */
+    unsigned int	backOffset, backPitch;
+    unsigned int	depthX, depthY;	/* Start of shared depth buffer */
+    unsigned int	depthOffset, depthPitch;
 
     int			chipset;
     int                 IsPCI;		/* Current card is a PCI card */

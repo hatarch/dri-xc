@@ -44,33 +44,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define R128_TIMEOUT        2000000
 
-typedef void (*r128_fire_vertices_func)( r128ContextPtr r128ctx, int discard );
 
-r128_get_buffer_func		r128GetBufferLocked;
-r128_fire_vertices_func		r128FireVerticesLocked;
-
-
-static void r128RingStatus( r128ContextPtr r128ctx )
-{
-   r128ScreenPtr r128scrn = r128ctx->r128Screen;
-   unsigned char *R128MMIO = r128scrn->mmio;
-
-   fprintf( stderr, "GUI_STAT           = 0x%08x\n",
-	    (unsigned int) INREG( R128_GUI_STAT ) );
-   fprintf( stderr, "PM4_STAT           = 0x%08x\n",
-	    (unsigned int) INREG( R128_PM4_STAT ) );
-   fprintf( stderr, "PM4_BUFFER_DL_WPTR = 0x%08x\n",
-	    (unsigned int) INREG( R128_PM4_BUFFER_DL_WPTR ) );
-   fprintf( stderr, "PM4_BUFFER_DL_RPTR = 0x%08x\n",
-	    (unsigned int) INREG( R128_PM4_BUFFER_DL_RPTR ) );
-   fprintf( stderr, "ringWrite          = 0x%08x\n",
-	    r128ctx->sarea->ringWrite );
-   fprintf( stderr, "*ringReadPtr       = 0x%08x\n",
-	    *r128scrn->ringReadPtr );
-}
-
-
-
+#if 0
 /* =============================================================
  * State upload - can be placed directly in kernel module
  */
@@ -104,6 +79,8 @@ void r128UploadHwStateLocked( r128ContextPtr r128ctx )
    r128_texture_regs_t *tex0 = &sarea->TexState[0];
    r128_texture_regs_t *tex1 = &sarea->TexState[1];
    int i;
+
+   return;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_MSG ) {
       r128DDPrintUpload( "r128UploadHwState", sarea->dirty );
@@ -246,6 +223,7 @@ static void r128UploadClipRectsLocked( r128ContextPtr r128ctx,
    R128CCE0( R128_CCE_PACKET0, R128_AUX_SC_CNTL, 0 );
    R128CCE( aux_sc_cntl );
 }
+#endif
 
 
 /* =============================================================
@@ -254,7 +232,7 @@ static void r128UploadClipRectsLocked( r128ContextPtr r128ctx,
 
 /* Get a new VB from the pool of vertex buffers in AGP space.
  */
-static drmBufPtr r128_get_buffer_locked( r128ContextPtr r128ctx )
+drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx )
 {
    int fd = r128ctx->r128Screen->driScreen->fd;
    int ret = 0;
@@ -285,7 +263,7 @@ static drmBufPtr r128_get_buffer_locked( r128ContextPtr r128ctx )
    return buf;
 }
 
-static void r128_fire_vertices_locked( r128ContextPtr r128ctx, int discard )
+static void r128FireVerticesLocked( r128ContextPtr r128ctx, int discard )
 {
 #if 0
    r128ScreenPtr r128scrn = r128ctx->r128Screen;
@@ -353,58 +331,6 @@ static void r128_fire_vertices_locked( r128ContextPtr r128ctx, int discard )
       }
    }
 #endif
-
-   r128ctx->vert_buf = NULL;
-}
-
-static drmBufPtr r128_get_ring_locked( r128ContextPtr r128ctx )
-{
-   r128ScreenPtr r128scrn = r128ctx->r128Screen;
-   drmBufPtr buf = NULL;
-
-   buf = (drmBufPtr) MALLOC( sizeof(*buf) );
-
-   buf->idx = -666;
-   buf->total = r128scrn->vbBufSize;
-   buf->used = 0;
-   buf->address = (drmAddress *) MALLOC( r128scrn->vbBufSize );
-
-#if ENABLE_PERF_BOXES
-   /* Bump the performance counter */
-   r128ctx->c_vertexBuffers++;
-#endif
-
-   return buf;
-}
-
-static void r128_fire_ring_locked( r128ContextPtr r128ctx, int discard )
-{
-   int vertsize = r128ctx->vertsize;
-   int format = r128ctx->vc_format;
-   int size = r128ctx->vert_buf->used / (vertsize * sizeof(GLuint));
-   drmBufPtr buf = r128ctx->vert_buf;
-   int dwords = buf->used >> 2;
-   CARD32 prim;
-
-   prim = R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST;
-
-   /* Send the vertex buffer to the hardware */
-   BEGIN_CLIP_LOOP( r128ctx );
-   {
-      R128CCE3( R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, dwords + 1 );
-      R128CCE( format );
-      R128CCE( prim | R128_CCE_VC_CNTL_PRIM_WALK_RING |
-	       (size << R128_CCE_VC_CNTL_NUM_SHIFT) );
-
-      memcpy( &r128ctx->CCEbuf[r128ctx->CCEcount], buf->address, buf->used );
-      r128ctx->CCEcount += dwords;
-
-      R128CCE_SUBMIT_PACKET();
-   }
-   END_CLIP_LOOP( r128ctx );
-
-   FREE( buf->address );
-   FREE( buf );
 
    r128ctx->vert_buf = NULL;
 }
@@ -614,22 +540,4 @@ void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer )
       exit( -1 );
    }
 #endif
-}
-
-
-void r128VertexBuffersInit( r128ScreenPtr r128scrn )
-{
-   if ( !r128scrn->IsPCI ) {
-      r128GetBufferLocked = r128_get_buffer_locked;
-      r128FireVerticesLocked = r128_fire_vertices_locked;
-   } else {
-      r128GetBufferLocked = r128_get_ring_locked;
-      r128FireVerticesLocked = r128_fire_ring_locked;
-   }
-
-   /* Provide a fallback for Rage 128 Pro cards until we fix the lockups */
-   if (getenv("LIBGL_USE_RING_VB")) {
-      r128GetBufferLocked = r128_get_ring_locked;
-      r128FireVerticesLocked = r128_fire_ring_locked;
-   }
 }

@@ -46,14 +46,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "extensions.h"
 
-#define R128_DATE	"20000919"
+#define R128_DATE	"20000926"
 
 
 /* Driver entry point for clearing color and ancillary buffers */
 static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 			       GLint cx, GLint cy, GLint cw, GLint ch )
 {
-   r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+   r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+   __DRIdrawablePrivate *dPriv = r128ctx->driDrawable;
+   GLuint flags = 0;
+   GLint i;
+   GLint ret;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s:\n", __FUNCTION__ );
@@ -61,49 +65,104 @@ static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    FLUSH_BATCH( r128ctx );
 
+   /* Update and emit any new state.  We need to do this here to catch
+    * changes to the masks.
+    * FIXME: Just update the masks?
+    */
    if ( r128ctx->new_state )
       r128DDUpdateHWState( ctx );
 
-
-   /* FIXME: We need to update the masks and other state for clears */
-   if ( r128ctx->dirty & ~R128_UPLOAD_CLIPRECTS ) {
-      LOCK_HARDWARE( r128ctx );
-      r128EmitHwStateLocked( r128ctx );
-      UNLOCK_HARDWARE( r128ctx );
-   }
-   if ( r128ctx->sarea->dirty & ~R128_UPLOAD_CLIPRECTS ) {
-      LOCK_HARDWARE( r128ctx );
-      r128UploadHwStateLocked( r128ctx );
-      UNLOCK_HARDWARE( r128ctx );
-   }
-
-
    if ( mask & DD_FRONT_LEFT_BIT ) {
-      r128ClearColorBuffer( r128ctx, all, cx, cy, cw, ch,
-			    r128ctx->r128Screen->frontX,
-			    r128ctx->r128Screen->frontY );
+      flags |= DRM_R128_FRONT;
       mask &= ~DD_FRONT_LEFT_BIT;
    }
 
    if ( mask & DD_BACK_LEFT_BIT ) {
-      r128ClearColorBuffer( r128ctx, all, cx, cy, cw, ch,
-			    r128ctx->r128Screen->backX,
-			    r128ctx->r128Screen->backY );
+      flags |= DRM_R128_BACK;
       mask &= ~DD_BACK_LEFT_BIT;
    }
 
-   if ( mask & DD_DEPTH_BIT ) {
-      r128ClearDepthBuffer( r128ctx, all, cx, cy, cw, ch );
+   if ( ( mask & DD_DEPTH_BIT ) && ctx->Depth.Mask ) {
+      flags |= DRM_R128_DEPTH;
       mask &= ~DD_DEPTH_BIT;
    }
-
 #if 0
    /* FIXME: Add stencil support */
    if ( mask & DD_STENCIL_BIT ) {
-      r128ClearStencilBuffer( r128ctx, all, cx, cy, cw, ch );
+      flags |= DRM_R128_DEPTH;
       mask &= ~DD_STENCIL_BIT;
    }
 #endif
+
+   /* Flip top to bottom */
+   cx += dPriv->x;
+   cy  = dPriv->y + dPriv->h - cy - ch;
+
+   LOCK_HARDWARE( r128ctx );
+
+   if ( r128ctx->dirty & ~R128_UPLOAD_CLIPRECTS ) {
+      r128EmitHwStateLocked( r128ctx );
+   }
+
+   for ( i = 0 ; i < r128ctx->numClipRects ; ) {
+      GLint nr = MIN2( i + R128_NR_SAREA_CLIPRECTS , r128ctx->numClipRects );
+      XF86DRIClipRectPtr box = r128ctx->pClipRects;
+      XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
+      GLint n = 0;
+
+      if ( !all ) {
+	 for ( ; i < nr ; i++ ) {
+	    GLint x = box[i].x1;
+	    GLint y = box[i].y1;
+	    GLint w = box[i].x2 - x;
+	    GLint h = box[i].y2 - y;
+
+	    if ( x < cx ) w -= cx - x, x = cx;
+	    if ( y < cy ) h -= cy - y, y = cy;
+	    if ( x + w > cx + cw ) w = cx + cw - x;
+	    if ( y + h > cy + ch ) h = cy + ch - y;
+	    if ( w <= 0 ) continue;
+	    if ( h <= 0 ) continue;
+
+	    b->x1 = x;
+	    b->y1 = y;
+	    b->x2 = x + w;
+	    b->y2 = y + h;
+	    b++;
+	    n++;
+	 }
+      } else {
+	 for ( ; i < nr ; i++ ) {
+	    *b++ = *(XF86DRIClipRectRec *)&box[i];
+	    n++;
+	 }
+      }
+
+      r128ctx->sarea->nbox = n;
+
+      if ( R128_DEBUG & DEBUG_VERBOSE_IOCTL ) {
+	 fprintf( stderr,
+		  "drmR128Clear: flag 0x%x color %x depth %x nbox %d\n",
+		  flags,
+		  (GLuint)r128ctx->ClearColor,
+		  (GLuint)r128ctx->ClearDepth,
+		  r128ctx->sarea->nbox );
+      }
+
+      ret = drmR128Clear( r128ctx->driFd, flags,
+			  cx, cy, cw, ch,
+			  r128ctx->ClearColor, r128ctx->ClearDepth,
+			  0xffffffff, 0xffffffff );
+
+      if ( ret ) {
+	 fprintf( stderr, "drmR128Clear: return = %d\n", ret );
+	 exit( 1 );
+      }
+   }
+
+   UNLOCK_HARDWARE( r128ctx );
+
+   r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
 
    return mask;
 }

@@ -108,10 +108,8 @@ static __inline void r128WaitForIdleLocked( r128ContextPtr r128ctx )
     int to = 0;
     int ret;
 
-    drmR128EngineFlush( fd );
-
     do {
-	ret = drmR128WaitForIdle( fd );
+	ret = drmR128WaitForIdleCCE( fd );
     } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
 
     if ( ret < 0 ) {
@@ -123,14 +121,9 @@ static __inline void r128WaitForIdleLocked( r128ContextPtr r128ctx )
 
 /* Vertex buffer handling functions:
  */
-typedef drmBufPtr (*r128_get_buffer_func)( r128ContextPtr r128ctx );
-
-extern r128_get_buffer_func r128GetBufferLocked;
-
-extern void r128VertexBuffersInit( r128ScreenPtr r128scrn );
-
 extern CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords );
 
+extern drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx );
 extern void r128FlushVerticesLocked( r128ContextPtr r128ctx );
 
 extern void r128GetEltBufLocked( r128ContextPtr r128ctx );
@@ -203,8 +196,6 @@ do {									\
       r128FlushElts( r128ctx );						\
    }									\
 } while (0)
-
-extern void r128UploadHwStateLocked( r128ContextPtr r128ctx );
 
 #endif
 #endif /* _R128_CCE_H_ */

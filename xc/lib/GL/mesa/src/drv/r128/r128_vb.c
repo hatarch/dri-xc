@@ -42,6 +42,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_vb.h"
 
 #include "stages.h"
+#include "mem.h"
 
 #define TEX0								\
 do {									\
@@ -410,31 +411,31 @@ void r128DDResizeVB( struct vertex_buffer *VB, GLuint size )
 {
    r128VertexBufferPtr r128vb = R128_DRIVER_DATA(VB);
 
-   while (r128vb->size < size)
+   while ( r128vb->size < size )
       r128vb->size *= 2;
 
-   free(r128vb->vert_store);
-   r128vb->vert_store = malloc(sizeof(r128Vertex) * r128vb->size + 31);
-   if (!r128vb->vert_store) {
-      fprintf(stderr, "Cannot allocate vertex store!  Exiting...\n");
-      exit(1);
+   ALIGN_FREE( r128vb->vert_store );
+   r128vb->vert_store = ALIGN_MALLOC( sizeof(r128Vertex) * r128vb->size, 32 );
+   if ( !r128vb->vert_store ) {
+      fprintf( stderr, "Cannot allocate vertex store!  Exiting...\n" );
+      exit( 1 );
    }
 
-   r128vb->verts = (r128VertexPtr)(((CARD32)r128vb->vert_store + 31) & ~31);
+   r128vb->verts = (r128VertexPtr)r128vb->vert_store;
 
-   gl_vector1ui_free(&r128vb->clipped_elements);
-   gl_vector1ui_alloc(&r128vb->clipped_elements,
-		      VEC_WRITABLE, r128vb->size, 32);
-   if (!r128vb->clipped_elements.start) {
-      fprintf(stderr, "Cannot allocate clipped elements!  Exiting...\n");
-      exit(1);
+   gl_vector1ui_free( &r128vb->clipped_elements );
+   gl_vector1ui_alloc( &r128vb->clipped_elements,
+		       VEC_WRITABLE, r128vb->size, 32 );
+   if ( !r128vb->clipped_elements.start ) {
+      fprintf( stderr, "Cannot allocate clipped elements!  Exiting...\n" );
+      exit( 1 );
    }
 
-   free(VB->ClipMask);
-   VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * r128vb->size);
-   if (!VB->ClipMask) {
-      fprintf(stderr, "Cannot allocate clipmask!  Exiting...\n");
-      exit(1);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *)ALIGN_MALLOC( sizeof(GLubyte) * r128vb->size, 32 );
+   if ( !VB->ClipMask ) {
+      fprintf( stderr, "Cannot allocate clipmask!  Exiting...\n" );
+      exit( 1 );
    }
 }
 
@@ -443,29 +444,29 @@ void r128DDRegisterVB( struct vertex_buffer *VB )
 {
    r128VertexBufferPtr r128vb;
 
-   r128vb = (r128VertexBufferPtr)calloc(1, sizeof(*r128vb));
+   r128vb = (r128VertexBufferPtr)CALLOC( sizeof(*r128vb) );
 
    r128vb->size = VB->Size * 2;
-   r128vb->vert_store = malloc(sizeof(r128Vertex) * r128vb->size + 31);
-   if (!r128vb->vert_store) {
-      fprintf(stderr, "Cannot allocate vertex store!  Exiting...\n");
-      exit(1);
+   r128vb->vert_store = ALIGN_MALLOC( sizeof(r128Vertex) * r128vb->size, 32 );
+   if ( !r128vb->vert_store ) {
+      fprintf( stderr, "Cannot allocate vertex store!  Exiting...\n" );
+      exit( 1 );
    }
 
-   r128vb->verts = (r128VertexPtr)(((CARD32)r128vb->vert_store + 31) & ~31);
+   r128vb->verts = (r128VertexPtr)r128vb->vert_store;
 
-   gl_vector1ui_alloc(&r128vb->clipped_elements,
-		      VEC_WRITABLE, r128vb->size, 32);
-   if (!r128vb->clipped_elements.start) {
-      fprintf(stderr, "Cannot allocate clipped elements!  Exiting...\n");
-      exit(1);
+   gl_vector1ui_alloc( &r128vb->clipped_elements,
+		       VEC_WRITABLE, r128vb->size, 32 );
+   if ( !r128vb->clipped_elements.start ) {
+      fprintf( stderr, "Cannot allocate clipped elements!  Exiting...\n" );
+      exit( 1 );
    }
 
-   free(VB->ClipMask);
-   VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * r128vb->size);
-   if (!VB->ClipMask) {
-      fprintf(stderr, "Cannot allocate clipmask!  Exiting...\n");
-      exit(1);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *)ALIGN_MALLOC( sizeof(GLubyte) * r128vb->size, 32 );
+   if ( !VB->ClipMask ) {
+      fprintf( stderr, "Cannot allocate clipmask!  Exiting...\n" );
+      exit( 1 );
    }
 
    VB->driver_data = r128vb;
