@@ -55,7 +55,6 @@ void r128GetLock( r128ContextPtr rmesa, GLuint flags )
    __DRIdrawablePrivate *dPriv = rmesa->driDrawable;
    __DRIscreenPrivate *sPriv = rmesa->driScreen;
    R128SAREAPrivPtr sarea = rmesa->sarea;
-   int stamp = dPriv->lastStamp;
    int i;
 
    drmGetLock( rmesa->driFd, rmesa->hHWContext, flags );
@@ -70,7 +69,8 @@ void r128GetLock( r128ContextPtr rmesa, GLuint flags )
     */
    XMESA_VALIDATE_DRAWABLE_INFO( rmesa->display, sPriv, dPriv );
 
-   if ( stamp != dPriv->lastStamp ) {
+   if ( rmesa->lastStamp != dPriv->lastStamp ) {
+      rmesa->lastStamp = dPriv->lastStamp;
       rmesa->new_state |= R128_NEW_WINDOW | R128_NEW_CLIP;
       rmesa->SetupDone = 0;
    }
