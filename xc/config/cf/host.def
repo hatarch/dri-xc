@@ -1,5 +1,5 @@
 
-#define DefaultCCOptions -Wall -g
+#define DefaultCCOptions -Wall
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
 #define BuildServersOnly YES

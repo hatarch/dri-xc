@@ -184,21 +184,8 @@ Bool TDFXInitPrivate(ScreenPtr pScreen)
   pTDFX->fifoMirrorPtr = pTDFX->fifoMirrorBase;
 #endif
 
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASEADDR0, pTDFX->fifoOffset>>12);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BUMP0, 0);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_RDPTRL0, pTDFX->fifoOffset);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_RDPTRH0, 0);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_AMIN0, pTDFX->fifoOffset-4);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_AMAX0, pTDFX->fifoOffset-4);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_DEPTH0, 0);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_HOLECNT0, 0);
-  if (pTDFX->PciInfo->chipType == PCI_CHIP_BANSHEE) 
-    TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0x9<<5) | 0x2);
-  else 
-    TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0xf<<5) | 0x8);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASESIZE0, (CMDFIFO_PAGES-1) | SST_EN_CMDFIFO);
-
   pTDFX->sync=TDFXSyncFifo;
+  InstallFifo(pTDFX);
   return TRUE;
 }
 
