@@ -362,7 +362,7 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
    rmesa->store.statenr = 0;
    rmesa->store.cmd_used = 0;
    rmesa->dma.nr_released_bufs = 0;
-   rmesa->lost_context = 0;
+/*    rmesa->lost_context = 0; */
    rmesa->lost_context = 1;	
    return ret;
 }

@@ -340,13 +340,13 @@ static void r200Fogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 	 }
 	 else {
 	    c.f = ctx->Fog.End/(ctx->Fog.End-ctx->Fog.Start);
-	    d.f = 1.0/(ctx->Fog.End-ctx->Fog.Start);
+	    d.f = -1.0/(ctx->Fog.End-ctx->Fog.Start);
 	 }
 	 break;
       case GL_EXP:
 	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= R200_TCL_FOG_EXP;
 	 c.f = 0.0;
-	 d.f = ctx->Fog.Density;
+	 d.f = -ctx->Fog.Density;
 	 break;
       case GL_EXP2:
 	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= R200_TCL_FOG_EXP2;
@@ -361,7 +361,7 @@ static void r200Fogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
       switch (ctx->Fog.Mode) {
       case GL_EXP:
 	 c.f = 0.0;
-	 d.f = ctx->Fog.Density;
+	 d.f = -ctx->Fog.Density;
 	 break;
       case GL_EXP2:
 	 c.f = 0.0;
@@ -379,7 +379,7 @@ static void r200Fogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 	    d.f = 1.0F;
 	 } else {
 	    c.f = ctx->Fog.End/(ctx->Fog.End-ctx->Fog.Start);
-	    d.f = 1.0/(ctx->Fog.End-ctx->Fog.Start);
+	    d.f = -1.0/(ctx->Fog.End-ctx->Fog.Start);
 	 }
       }
       break;
@@ -699,11 +699,6 @@ static void r200UpdateSpecular( GLcontext *ctx )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    CARD32 p = rmesa->hw.ctx.cmd[CTX_PP_CNTL];
 
-
-/*    fprintf(stderr, "%s before COMPSEL: %x\n", __FUNCTION__, */
-/* 	   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]); */
-
-
    R200_STATECHANGE( rmesa, tcl );
    R200_STATECHANGE( rmesa, vtx );
 
@@ -739,8 +734,6 @@ static void r200UpdateSpecular( GLcontext *ctx )
 	 ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT) |
 	  (R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
       p |=  R200_SPECULAR_ENABLE;
-/*       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &=  */
-/* 	 ~R200_DIFFUSE_SPECULAR_COMBINE; */
    } else {
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
 	 ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT));	
@@ -750,7 +743,6 @@ static void r200UpdateSpecular( GLcontext *ctx )
        rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
 	  ((R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
        rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
-   } else {
    }
 
    if ( rmesa->hw.ctx.cmd[CTX_PP_CNTL] != p ) {
@@ -764,9 +756,6 @@ static void r200UpdateSpecular( GLcontext *ctx )
       r200ChooseRenderState( ctx );
       r200ChooseVertexState( ctx );
    }
-
-/*    fprintf(stderr, "%s COMPSEL: %x\n", __FUNCTION__, */
-/* 	   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]); */
 }
 
 
