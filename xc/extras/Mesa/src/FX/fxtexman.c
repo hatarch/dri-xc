@@ -182,14 +182,12 @@ static int fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, int size)
   int result;
   struct gl_texture_object *obj;
 
-  size+=fxMesa->textureAlign-1;
   while (1) {
     prev=0;
     tmp=fxMesa->tmFree[tmu];
     while (tmp) {
       if (tmp->endAddr-tmp->startAddr>=size) { /* Fits here */
 	result=tmp->startAddr;
-	result=(result+fxMesa->textureAlign-1)&~(fxMesa->textureAlign-1);
 	tmp->startAddr+=size;
 	if (tmp->startAddr==tmp->endAddr) { /* Empty */
 	  if (prev) {
