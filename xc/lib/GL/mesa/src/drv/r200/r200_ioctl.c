@@ -683,6 +683,8 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	       __FUNCTION__, all, cx, cy, cw, ch );
    }
 
+   r200EmitState( rmesa );
+
    /* Need to cope with lostcontext here as kernel relies on
     * some residual state:
     */
