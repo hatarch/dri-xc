@@ -82,4 +82,6 @@
 #define BuildPexExt NO
 #define XprtServer NO
 #define SharedLibFont NO
-
+#define XInputDrivers /* */
+#define XF1Bpp NO
+#define XF4Bpp NO
