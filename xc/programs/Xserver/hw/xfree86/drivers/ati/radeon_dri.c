@@ -468,7 +468,8 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 			     pbox->y1,
 			     pbox->x2 - pbox->x1,
 			     pbox->y2 - pbox->y1,
-			     0, depth);
+			     0, ~0,
+			     depth);
 	if (ret) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		       "DRIInitBuffers timed out, resetting engine...\n");
@@ -944,185 +945,171 @@ static void RADEONDRICPInit(ScrnInfoPtr pScrn)
 static void RADEONDRISAREAInit(ScreenPtr pScreen,
 			       RADEONSAREAPrivPtr pSAREAPriv)
 {
-    ScrnInfoPtr           pScrn = xf86Screens[pScreen->myNum];
-    RADEONInfoPtr         info  = RADEONPTR(pScrn);
-    radeon_context_regs_t *ctx;
-    radeon_texture_regs_t *tex;
-    CARD32                color_fmt, depth_fmt;
-    int                   i;
+   ScrnInfoPtr           pScrn = xf86Screens[pScreen->myNum];
+   RADEONInfoPtr         info  = RADEONPTR(pScrn);
+   radeon_state_t       *state = &pSAREAPriv->state[0];
+   CARD32                color_fmt, depth_fmt;
 
-    switch (info->CurrentLayout.pixel_code) {
-    case 16:
-	color_fmt = RADEON_COLOR_FORMAT_RGB565;
-	depth_fmt = RADEON_DEPTH_FORMAT_16BIT_INT_Z;
-	break;
-    case 32:
-	color_fmt = RADEON_COLOR_FORMAT_ARGB8888;
-	depth_fmt = RADEON_DEPTH_FORMAT_24BIT_INT_Z;
-	break;
-    default:
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "RADEONDRISAREAInit failed: Unsupported depth (%d bpp)\n",
-		   info->CurrentLayout.pixel_code);
-	return;
-    }
+   /* Mark the X server as the last context owner */
+   pSAREAPriv->ctxOwner = DRIGetContext(pScreen);
+   ErrorF("\n\nset ctxOwner %d\n\n", pSAREAPriv->ctxOwner);
 
-    /* Initialize the context state */
-    ctx = &pSAREAPriv->ContextState;
+   switch ( info->CurrentLayout.pixel_code ) {
+   case 16:
+      color_fmt = RADEON_COLOR_FORMAT_RGB565;
+      depth_fmt = RADEON_DEPTH_FORMAT_16BIT_INT_Z;
+      break;
+   case 32:
+      color_fmt = RADEON_COLOR_FORMAT_ARGB8888;
+      depth_fmt = RADEON_DEPTH_FORMAT_24BIT_INT_Z;
+      break;
+   default:
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+		 "RADEONDRISAREAInit failed: Unsupported depth (%d bpp)\n",
+		 info->CurrentLayout.pixel_code);
+      return;
+   }
 
-    ctx->pp_misc = (RADEON_ALPHA_TEST_PASS |
-		    RADEON_CHROMA_FUNC_FAIL |
-		    RADEON_CHROMA_KEY_NEAREST |
-		    RADEON_SHADOW_FUNC_EQUAL |
-		    RADEON_SHADOW_PASS_1 |
-		    RADEON_RIGHT_HAND_CUBE_OGL);
 
-    ctx->pp_fog_color = ((0x00000000 & RADEON_FOG_COLOR_MASK) |
-			 RADEON_FOG_VERTEX |
-			 RADEON_FOG_USE_DEPTH);
+   state->context.pp_misc = (RADEON_ALPHA_TEST_PASS |
+			     RADEON_CHROMA_FUNC_FAIL |
+			     RADEON_CHROMA_KEY_NEAREST |
+			     RADEON_SHADOW_FUNC_EQUAL |
+			     RADEON_SHADOW_PASS_1 |
+			     RADEON_RIGHT_HAND_CUBE_OGL);
 
-    ctx->re_solid_color = 0x00000000;
+   state->context.pp_fog_color = ((0x00000000 & RADEON_FOG_COLOR_MASK) |
+				  RADEON_FOG_VERTEX |
+				  RADEON_FOG_USE_DEPTH);
 
-    ctx->rb3d_blendcntl = (RADEON_SRC_BLEND_GL_ONE |
-			   RADEON_DST_BLEND_GL_ZERO );
+   state->context.re_solid_color = 0x00000000;
 
-    ctx->rb3d_depthoffset = info->depthOffset;
+   state->context.rb3d_blendcntl = (RADEON_SRC_BLEND_GL_ONE |
+				    RADEON_DST_BLEND_GL_ZERO );
 
-    ctx->rb3d_depthpitch = ((info->depthPitch & RADEON_DEPTHPITCH_MASK) |
-			    RADEON_DEPTH_ENDIAN_NO_SWAP);
+   state->context.rb3d_depthoffset = info->depthOffset;
 
-    ctx->rb3d_zstencilcntl = (depth_fmt |
-			      RADEON_Z_TEST_LESS |
-			      RADEON_STENCIL_TEST_ALWAYS |
-			      RADEON_STENCIL_S_FAIL_KEEP |
-			      RADEON_STENCIL_ZPASS_KEEP |
-			      RADEON_STENCIL_ZFAIL_KEEP |
-			      RADEON_Z_WRITE_ENABLE);
+   state->context.rb3d_depthpitch = ((info->depthPitch &
+				      RADEON_DEPTHPITCH_MASK) |
+				     RADEON_DEPTH_ENDIAN_NO_SWAP);
 
-    ctx->pp_cntl = (RADEON_SCISSOR_ENABLE |
-		    RADEON_ANTI_ALIAS_NONE);
+   state->context.rb3d_zstencilcntl = (depth_fmt |
+				       RADEON_Z_TEST_LESS |
+				       RADEON_STENCIL_TEST_ALWAYS |
+				       RADEON_STENCIL_S_FAIL_KEEP |
+				       RADEON_STENCIL_ZPASS_KEEP |
+				       RADEON_STENCIL_ZFAIL_KEEP |
+				       RADEON_Z_WRITE_ENABLE);
 
-    ctx->rb3d_cntl = (RADEON_PLANE_MASK_ENABLE |
-		      color_fmt |
-		      RADEON_ZBLOCK16);
+   state->context.pp_cntl = (RADEON_SCISSOR_ENABLE |
+			     RADEON_ANTI_ALIAS_NONE);
 
-    ctx->rb3d_coloroffset = (info->backOffset & RADEON_COLOROFFSET_MASK);
+   state->context.rb3d_cntl = (RADEON_PLANE_MASK_ENABLE |
+			       color_fmt |
+			       RADEON_ZBLOCK16);
 
-    ctx->re_width_height = ((0x7ff << RADEON_RE_WIDTH_SHIFT) |
-			    (0x7ff << RADEON_RE_HEIGHT_SHIFT));
+   state->context.rb3d_coloroffset = (info->backOffset &
+				      RADEON_COLOROFFSET_MASK);
 
-    ctx->rb3d_colorpitch = ((info->backPitch & RADEON_COLORPITCH_MASK) |
-			    RADEON_COLOR_ENDIAN_NO_SWAP);
+   state->context.re_width_height = ((0x7ff << RADEON_RE_WIDTH_SHIFT) |
+				     (0x7ff << RADEON_RE_HEIGHT_SHIFT));
 
-    ctx->se_cntl = (RADEON_FFACE_CULL_CW |
-		    RADEON_BFACE_SOLID |
-		    RADEON_FFACE_SOLID |
-		    RADEON_FLAT_SHADE_VTX_LAST |
-		    RADEON_DIFFUSE_SHADE_GOURAUD |
-		    RADEON_ALPHA_SHADE_GOURAUD |
-		    RADEON_SPECULAR_SHADE_GOURAUD |
-		    RADEON_FOG_SHADE_GOURAUD |
-		    RADEON_VPORT_XY_XFORM_ENABLE |
-		    RADEON_VTX_PIX_CENTER_OGL |
-		    RADEON_ROUND_MODE_TRUNC |
-		    RADEON_ROUND_PREC_8TH_PIX);
+   state->context.rb3d_colorpitch = ((info->backPitch &
+				      RADEON_COLORPITCH_MASK) |
+				     RADEON_COLOR_ENDIAN_NO_SWAP);
 
-    ctx->se_coord_fmt = (RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
-			 RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
-			 RADEON_TEX1_W_ROUTING_USE_Q1);
+   state->setup.se_cntl = (RADEON_FFACE_CULL_CW |
+			   RADEON_BFACE_SOLID |
+			   RADEON_FFACE_SOLID |
+			   RADEON_FLAT_SHADE_VTX_LAST |
+			   RADEON_DIFFUSE_SHADE_GOURAUD |
+			   RADEON_ALPHA_SHADE_GOURAUD |
+			   RADEON_SPECULAR_SHADE_GOURAUD |
+			   RADEON_FOG_SHADE_GOURAUD |
+			   RADEON_VPORT_XY_XFORM_ENABLE |
+			   RADEON_VPORT_Z_XFORM_ENABLE |
+			   RADEON_VTX_PIX_CENTER_OGL |
+			   RADEON_ROUND_MODE_TRUNC |
+			   RADEON_ROUND_PREC_8TH_PIX);
 
-    ctx->re_line_pattern = ((0x0000 & RADEON_LINE_PATTERN_MASK) |
-			    (0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |
-			    (0 << RADEON_LINE_PATTERN_START_SHIFT) |
-			    RADEON_LINE_PATTERN_LITTLE_BIT_ORDER);
+   state->setup.se_coord_fmt = (
+      RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
+      RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
+      RADEON_TEX1_W_ROUTING_USE_Q1);
 
-    ctx->re_line_state = ((0 << RADEON_LINE_CURRENT_PTR_SHIFT) |
-			  (0 << RADEON_LINE_CURRENT_COUNT_SHIFT));
+   state->setup.se_cntl_status = (RADEON_VC_NO_SWAP |
+				  RADEON_TCL_BYPASS);
+   
 
-    ctx->se_line_width = 0x0000000;
+   state->line.re_line_pattern = ((0x0000 & RADEON_LINE_PATTERN_MASK) |
+				  (0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |
+				  (0 << RADEON_LINE_PATTERN_START_SHIFT) |
+				  RADEON_LINE_PATTERN_LITTLE_BIT_ORDER);
 
-    ctx->pp_lum_matrix = 0x00000000;
+   state->line.re_line_state = ((0 << RADEON_LINE_CURRENT_PTR_SHIFT) |
+				(0 << RADEON_LINE_CURRENT_COUNT_SHIFT));
 
-    ctx->pp_rot_matrix_0 = 0x00000000;
-    ctx->pp_rot_matrix_1 = 0x00000000;
+   state->line.se_line_width = 0x1;
 
-    ctx->rb3d_stencilrefmask = ((0x00 << RADEON_STENCIL_REF_SHIFT) |
-				(0xff << RADEON_STENCIL_MASK_SHIFT) |
-				(0xff << RADEON_STENCIL_WRITEMASK_SHIFT));
+   state->bumpmap.pp_lum_matrix = 0x00000000;
+   state->bumpmap.pp_rot_matrix_0 = 0x00000000;
+   state->bumpmap.pp_rot_matrix_1 = 0x00000000;
 
-    ctx->rb3d_ropcntl   = 0x00000000;
-    ctx->rb3d_planemask = 0xffffffff;
+   state->mask.rb3d_stencilrefmask = ((0x00 << RADEON_STENCIL_REF_SHIFT) |
+				      (0xff << RADEON_STENCIL_MASK_SHIFT) |
+				      (0xff << RADEON_STENCIL_WRITEMASK_SHIFT));
 
-    ctx->se_vport_xscale  = 0x00000000;
-    ctx->se_vport_xoffset = 0x00000000;
-    ctx->se_vport_yscale  = 0x00000000;
-    ctx->se_vport_yoffset = 0x00000000;
-    ctx->se_vport_zscale  = 0x00000000;
-    ctx->se_vport_zoffset = 0x00000000;
+   state->mask.rb3d_ropcntl   = 0x00000000;
+   state->mask.rb3d_planemask = 0xffffffff;
 
-    ctx->se_cntl_status = (RADEON_VC_NO_SWAP |
-			   RADEON_TCL_BYPASS);
+   state->viewport.se_vport_xscale  = 0x00000000;
+   state->viewport.se_vport_xoffset = 0x00000000;
+   state->viewport.se_vport_yscale  = 0x00000000;
+   state->viewport.se_vport_yoffset = 0x00000000;
+   state->viewport.se_vport_zscale  = 0x00000000;
+   state->viewport.se_vport_zoffset = 0x00000000;
 
 #ifdef TCL_ENABLE
    /* FIXME: Obviously these need to be properly initialized */
-    ctx->se_tcl_material_emmissive.red   = 0x00000000;
-    ctx->se_tcl_material_emmissive.green = 0x00000000;
-    ctx->se_tcl_material_emmissive.blue  = 0x00000000;
-    ctx->se_tcl_material_emmissive.alpha = 0x00000000;
+   state->tcl.se_tcl_material_emmissive.red	= 0x00000000;
+   state->tcl.se_tcl_material_emmissive.green	= 0x00000000;
+   state->tcl.se_tcl_material_emmissive.blue	= 0x00000000;
+   state->tcl.se_tcl_material_emmissive.alpha	= 0x00000000;
 
-    ctx->se_tcl_material_ambient.red     = 0x00000000;
-    ctx->se_tcl_material_ambient.green   = 0x00000000;
-    ctx->se_tcl_material_ambient.blue    = 0x00000000;
-    ctx->se_tcl_material_ambient.alpha   = 0x00000000;
+   state->tcl.se_tcl_material_ambient.red	= 0x00000000;
+   state->tcl.se_tcl_material_ambient.green	= 0x00000000;
+   state->tcl.se_tcl_material_ambient.blue	= 0x00000000;
+   state->tcl.se_tcl_material_ambient.alpha	= 0x00000000;
 
-    ctx->se_tcl_material_diffuse.red     = 0x00000000;
-    ctx->se_tcl_material_diffuse.green   = 0x00000000;
-    ctx->se_tcl_material_diffuse.blue    = 0x00000000;
-    ctx->se_tcl_material_diffuse.alpha   = 0x00000000;
+   state->tcl.se_tcl_material_diffuse.red	= 0x00000000;
+   state->tcl.se_tcl_material_diffuse.green	= 0x00000000;
+   state->tcl.se_tcl_material_diffuse.blue	= 0x00000000;
+   state->tcl.se_tcl_material_diffuse.alpha	= 0x00000000;
 
-    ctx->se_tcl_material_specular.red    = 0x00000000;
-    ctx->se_tcl_material_specular.green  = 0x00000000;
-    ctx->se_tcl_material_specular.blue   = 0x00000000;
-    ctx->se_tcl_material_specular.alpha  = 0x00000000;
+   state->tcl.se_tcl_material_specular.red	= 0x00000000;
+   state->tcl.se_tcl_material_specular.green	= 0x00000000;
+   state->tcl.se_tcl_material_specular.blue	= 0x00000000;
+   state->tcl.se_tcl_material_specular.alpha	= 0x00000000;
 
-    ctx->se_tcl_shininess                = 0x00000000;
-    ctx->se_tcl_output_vtx_fmt           = 0x00000000;
-    ctx->se_tcl_output_vtx_sel           = 0x00000000;
-    ctx->se_tcl_matrix_select_0          = 0x00000000;
-    ctx->se_tcl_matrix_select_1          = 0x00000000;
-    ctx->se_tcl_ucp_vert_blend_ctl       = 0x00000000;
-    ctx->se_tcl_texture_proc_ctl         = 0x00000000;
-    ctx->se_tcl_light_model_ctl          = 0x00000000;
-    for ( i = 0 ; i < 4 ; i++ ) {
-	ctx->se_tcl_per_light_ctl[i]     = 0x00000000;
-    }
+   state->tcl.se_tcl_shininess		= 0x00000000;
+   state->tcl.se_tcl_output_vtx_fmt		= 0x00000000;
+   state->tcl.se_tcl_output_vtx_sel		= 0x00000000;
+   state->tcl.se_tcl_matrix_select_0		= 0x00000000;
+   state->tcl.se_tcl_matrix_select_1		= 0x00000000;
+   state->tcl.se_tcl_ucp_vert_blend_ctl	= 0x00000000;
+   state->tcl.se_tcl_texture_proc_ctl		= 0x00000000;
+   state->tcl.se_tcl_light_model_ctl		= 0x00000000;
+   for ( i = 0 ; i < 4 ; i++ ) {
+      state->tcl.se_tcl_per_light_ctl[i]	= 0x00000000;
+   }
 #endif
 
-    ctx->re_top_left = ((0 << RADEON_RE_LEFT_SHIFT) |
-			(0 << RADEON_RE_TOP_SHIFT) );
 
-    ctx->re_misc = ((0 << RADEON_STIPPLE_X_OFFSET_SHIFT) |
-		    (0 << RADEON_STIPPLE_Y_OFFSET_SHIFT) |
-		    RADEON_STIPPLE_LITTLE_BIT_ORDER);
+   state->misc.re_misc = ((0 << RADEON_STIPPLE_X_OFFSET_SHIFT) |
+			  (0 << RADEON_STIPPLE_Y_OFFSET_SHIFT) |
+			  RADEON_STIPPLE_LITTLE_BIT_ORDER);
 
-    /* Initialize the texture state */
-    for (i = 0; i < RADEON_MAX_TEXTURE_UNITS; i++) {
-	tex = &pSAREAPriv->TexState[i];
-
-	tex->pp_txfilter     = 0x00000000;
-	tex->pp_txformat     = 0x00000000;
-	tex->pp_txoffset     = 0x00000000;
-	tex->pp_txcblend     = 0x00000000;
-	tex->pp_txablend     = 0x00000000;
-	tex->pp_tfactor      = 0x00000000;
-	tex->pp_border_color = 0x00000000;
-    }
-
-    /* Mark the context as dirty */
-    pSAREAPriv->dirty    = RADEON_UPLOAD_ALL;
-
-    /* Mark the X server as the last context owner */
-    pSAREAPriv->ctxOwner = DRIGetContext(pScreen);
+   state->dirty = RADEON_UPLOAD_CONTEXT_ALL;
 }
 
 /* Initialize the screen-specific data structures for the DRI and the

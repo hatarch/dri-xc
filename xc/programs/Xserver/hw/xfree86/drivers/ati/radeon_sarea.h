@@ -46,42 +46,26 @@
 /* What needs to be changed for the current vertex buffer?
  */
 #define RADEON_UPLOAD_CONTEXT		0x00000001
-#define RADEON_UPLOAD_VERTFMT		0x00000002
+#define RADEON_UPLOAD_MISC		0x00000002
 #define RADEON_UPLOAD_LINE		0x00000004
 #define RADEON_UPLOAD_BUMPMAP		0x00000008
 #define RADEON_UPLOAD_MASKS		0x00000010
 #define RADEON_UPLOAD_VIEWPORT		0x00000020
 #define RADEON_UPLOAD_SETUP		0x00000040
 #define RADEON_UPLOAD_TCL		0x00000080
-#define RADEON_UPLOAD_MISC		0x00000100
-#define RADEON_UPLOAD_TEX0		0x00000200
-#define RADEON_UPLOAD_TEX1		0x00000400
-#define RADEON_UPLOAD_TEX2		0x00000800
-#define RADEON_UPLOAD_TEX0IMAGES	0x00001000
-#define RADEON_UPLOAD_TEX1IMAGES	0x00002000
-#define RADEON_UPLOAD_TEX2IMAGES	0x00004000
-#define RADEON_UPLOAD_CLIPRECTS		0x00008000 /* handled client-side */
-#define RADEON_REQUIRE_QUIESCENCE	0x00010000
-#define RADEON_UPLOAD_ALL		0x0001ffff
+#define RADEON_UPLOAD_TEX0		0x00000100
+#define RADEON_UPLOAD_TEX1		0x00000200
+#define RADEON_UPLOAD_TEX2		0x00000400
+#define RADEON_UPLOAD_CONTEXT_ALL	0x000000ff
+#define RADEON_UPLOAD_ALL		0x000007ff
 
 #define RADEON_FRONT			0x1
 #define RADEON_BACK			0x2
 #define RADEON_DEPTH			0x4
 
-/* Primitive types
- */
-#define RADEON_POINTS			0x1
-#define RADEON_LINES			0x2
-#define RADEON_LINE_STRIP		0x3
-#define RADEON_TRIANGLES		0x4
-#define RADEON_TRIANGLE_FAN		0x5
-#define RADEON_TRIANGLE_STRIP		0x6
-#define RADEON_3VTX_POINTS		0x9
-#define RADEON_3VTX_LINES		0xa
-
 /* Vertex/indirect buffer size
  */
-#define RADEON_BUFFER_SIZE		16384
+#define RADEON_BUFFER_SIZE		65536
 
 /* Byte offsets for indirect buffer data
  */
@@ -95,12 +79,12 @@
 #define RADEON_NR_SAREA_CLIPRECTS	12
 
 /* There are 2 heaps (local/AGP).  Each region within a heap is a
- * minimum of 64k, and there are at most 64 of them per heap.
+ * minimum of 64k, and there are at most 32 of them per heap.
  */
 #define RADEON_CARD_HEAP		0
 #define RADEON_AGP_HEAP			1
 #define RADEON_NR_TEX_HEAPS		2
-#define RADEON_NR_TEX_REGIONS		64
+#define RADEON_NR_TEX_REGIONS		32
 #define RADEON_LOG_TEX_GRANULARITY	16
 
 #define RADEON_MAX_TEXTURE_LEVELS	11
@@ -122,108 +106,146 @@ typedef struct {
     unsigned int alpha;
 } radeon_color_regs_t;
 
+
+/* Context state */
 typedef struct {
-    /* Context state */
-    unsigned int pp_misc;
-    unsigned int pp_fog_color;
-    unsigned int re_solid_color;
-    unsigned int rb3d_blendcntl;
-    unsigned int rb3d_depthoffset;
-    unsigned int rb3d_depthpitch;
-    unsigned int rb3d_zstencilcntl;
+   unsigned int pp_misc;				/* 0x1c14 */
+   unsigned int pp_fog_color;
+   unsigned int re_solid_color;
+   unsigned int rb3d_blendcntl;
+   unsigned int rb3d_depthoffset;
+   unsigned int rb3d_depthpitch;
+   unsigned int rb3d_zstencilcntl;
+   unsigned int pp_cntl;				/* 0x1c38 */
+   unsigned int rb3d_cntl;
+   unsigned int rb3d_coloroffset;
+   unsigned int re_width_height;
+   unsigned int rb3d_colorpitch;
+} radeon_context_state_t;
 
-    unsigned int pp_cntl;
-    unsigned int rb3d_cntl;
-    unsigned int rb3d_coloroffset;
-    unsigned int re_width_height;
-    unsigned int rb3d_colorpitch;
-    unsigned int se_cntl;
 
-    /* Vertex format state */
-    unsigned int se_coord_fmt;
+/* Line state */
+typedef struct {
+   unsigned int re_line_pattern;			/* 0x1cd0 */
+   unsigned int re_line_state;
+   unsigned int se_line_width;			/* 0x1db8 */
+} radeon_line_state_t;
 
-    /* Line state */
-    unsigned int re_line_pattern;
-    unsigned int re_line_state;
+/* Bumpmap state */
+typedef struct {
+   unsigned int pp_lum_matrix;			/* 0x1d00 */
+   unsigned int pp_rot_matrix_0;			/* 0x1d58 */
+   unsigned int pp_rot_matrix_1;
+} radeon_bumpmap_state_t;
 
-    unsigned int se_line_width;
+/* Mask state */
+typedef struct {
+   unsigned int rb3d_stencilrefmask;		/* 0x1d7c */
+   unsigned int rb3d_ropcntl;
+   unsigned int rb3d_planemask;
+} radeon_mask_state_t;
 
-    /* Bumpmap state */
-    unsigned int pp_lum_matrix;
+/* Viewport state */
+typedef struct {
+   unsigned int se_vport_xscale;			/* 0x1d98 */
+   unsigned int se_vport_xoffset;
+   unsigned int se_vport_yscale;
+   unsigned int se_vport_yoffset;
+   unsigned int se_vport_zscale;
+   unsigned int se_vport_zoffset;
+} radeon_viewport_state_t;
 
-    unsigned int pp_rot_matrix_0;
-    unsigned int pp_rot_matrix_1;
-
-    /* Mask state */
-    unsigned int rb3d_stencilrefmask;
-    unsigned int rb3d_ropcntl;
-    unsigned int rb3d_planemask;
-
-    /* Viewport state */
-    unsigned int se_vport_xscale;
-    unsigned int se_vport_xoffset;
-    unsigned int se_vport_yscale;
-    unsigned int se_vport_yoffset;
-    unsigned int se_vport_zscale;
-    unsigned int se_vport_zoffset;
-
-    /* Setup state */
-    unsigned int se_cntl_status;
+/* Setup state */
+typedef struct {
+   unsigned int se_cntl;
+   unsigned int se_cntl_status;			/* 0x2140 */
+   unsigned int se_coord_fmt;			/* 0x1c50 */
+} radeon_setup_state_t;
 
 #ifdef TCL_ENABLE
-    /* TCL state */
-    radeon_color_regs_t se_tcl_material_emmissive;
-    radeon_color_regs_t se_tcl_material_ambient;
-    radeon_color_regs_t se_tcl_material_diffuse;
-    radeon_color_regs_t se_tcl_material_specular;
-    unsigned int se_tcl_shininess;
-    unsigned int se_tcl_output_vtx_fmt;
-    unsigned int se_tcl_output_vtx_sel;
-    unsigned int se_tcl_matrix_select_0;
-    unsigned int se_tcl_matrix_select_1;
-    unsigned int se_tcl_ucp_vert_blend_ctl;
-    unsigned int se_tcl_texture_proc_ctl;
-    unsigned int se_tcl_light_model_ctl;
-    unsigned int se_tcl_per_light_ctl[4];
+/* TCL state */
+typedef struct {
+   radeon_color_regs_t se_tcl_material_emmissive;	/* 0x2210 */
+   radeon_color_regs_t se_tcl_material_ambient;
+   radeon_color_regs_t se_tcl_material_diffuse;
+   radeon_color_regs_t se_tcl_material_specular;
+   unsigned int se_tcl_shininess;
+   unsigned int se_tcl_output_vtx_fmt;
+   unsigned int se_tcl_output_vtx_sel;
+   unsigned int se_tcl_matrix_select_0;
+   unsigned int se_tcl_matrix_select_1;
+   unsigned int se_tcl_ucp_vert_blend_ctl;
+   unsigned int se_tcl_texture_proc_ctl;
+   unsigned int se_tcl_light_model_ctl;
+   unsigned int se_tcl_per_light_ctl[4];
+} radeon_tcl_state_t;
 #endif
 
-    /* Misc state */
-    unsigned int re_top_left;
-    unsigned int re_misc;
-} radeon_context_regs_t;
-
-/* Setup registers for each texture unit */
+/* Misc state */
 typedef struct {
-    unsigned int pp_txfilter;
-    unsigned int pp_txformat;
-    unsigned int pp_txoffset;
-    unsigned int pp_txcblend;
-    unsigned int pp_txablend;
-    unsigned int pp_tfactor;
+   unsigned int re_misc;
+} radeon_misc_state_t;
 
-    unsigned int pp_border_color;
-
+/* Setup registers for each texture unit
+ */
+typedef struct {
+   unsigned int pp_txfilter;
+   unsigned int pp_txformat;
+   unsigned int pp_txoffset;
+   unsigned int pp_txcblend;
+   unsigned int pp_txablend;
+   unsigned int pp_tfactor;
+   unsigned int pp_border_color;
 #ifdef CUBIC_ENABLE
-    unsigned int pp_cubic_faces;
-    unsigned int pp_cubic_offset[5];
+   unsigned int pp_cubic_faces;
+   unsigned int pp_cubic_offset[5];
 #endif
 } radeon_texture_regs_t;
 
 typedef struct {
-    unsigned char next, prev;	/* indices to form a circular LRU  */
-    unsigned char in_use;	/* owned by a client, or free? */
-    int age;			/* tracked by clients to update local LRU's */
+   unsigned char next, prev;
+   unsigned char in_use;
+   int age;
 } radeon_tex_region_t;
+
+
+typedef struct {
+   radeon_context_state_t context;
+   radeon_line_state_t line;
+   radeon_bumpmap_state_t bumpmap;
+   radeon_mask_state_t mask;
+   radeon_viewport_state_t viewport;
+   radeon_setup_state_t setup;
+   radeon_misc_state_t misc;
+   radeon_texture_regs_t texunit[RADEON_MAX_TEXTURE_UNITS];
+   int dirty;
+} radeon_state_t;
+
+/* Space is crucial:
+ */
+typedef struct {
+   unsigned int start;	
+   unsigned int finish;	
+   unsigned int prim:8;
+   unsigned int stateidx:8;
+   unsigned int numverts:16;
+   unsigned int vc_format;		/* ouch */
+} radeon_prim_t;
+
+/* Really need a bigger area to hold the primitive and state data:
+ */
+#define RADEON_MAX_PRIMS  30
+#define RADEON_MAX_STATES 2
+
 
 typedef struct {
     /* The channel for communication of state information to the kernel
      * on firing a vertex buffer.
      */
-    radeon_context_regs_t ContextState;
-    radeon_texture_regs_t TexState[RADEON_MAX_TEXTURE_UNITS];
-    unsigned int dirty;
-    unsigned int vertsize;
-    unsigned int vc_format;
+    radeon_state_t state[RADEON_MAX_STATES];
+    radeon_prim_t prim[RADEON_MAX_PRIMS];
+    unsigned int primnr;
+   
 
     /* The current cliprects, or a subset thereof
      */
