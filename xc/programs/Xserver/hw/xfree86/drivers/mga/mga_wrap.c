@@ -100,7 +100,7 @@ static void MGABlockHandler(int screenNum,
     * numbers of cliprects, for all operations except swapbuffers.
     *
     * Thus the number of round trips in the cases where comparison is
-    * possible is reduced to no more (and often fewer) than the number
+    * possible is reduced to no more (and usually fewer) than the number
     * Utah requires.  
     */
 
@@ -109,7 +109,7 @@ static void MGABlockHandler(int screenNum,
    {
       int i;
       XF86DRIClipRectPtr frontboxes, backboxes;
-      XF86DRIClipRectPtr boxes = (XF86DRIClipRectPtr)sa->boxes;
+      XF86DRIClipRectPtr boxes = (XF86DRIClipRectPtr)sa->exported_boxes;
       WindowPtr window = LookupIDByType( sa->req_drawable, RT_WINDOW );
 
       ErrorF("Trying to update req_drawable: %d (exp %d), stamp %d/%d\n", 

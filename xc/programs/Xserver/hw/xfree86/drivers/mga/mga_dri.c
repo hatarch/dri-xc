@@ -271,6 +271,10 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     ErrorF("Data does not fit in SAREA\n");
     return FALSE;
   }
+  
+  ErrorF("\n\n\nSarea %d+%d: %d\n", sizeof(XF86DRISAREARec), sizeof(drm_mga_sarea_t),
+	 sizeof(XF86DRISAREARec) + sizeof(drm_mga_sarea_t));
+
   pDRIInfo->SAREASize = SAREA_MAX;
 
   if (!(pMGADRI = (MGADRIPtr)xnfcalloc(sizeof(MGADRIRec),1))) {
@@ -406,9 +410,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 
   mgaInstallMicrocode(pScreen, prim_size);
 
-   ErrorF("init_offset: %x\n", init_offset);
-   ErrorF("pMGADRI->agpSize: %x\n", pMGADRI->agpSize);
-	  
   if(drmAddMap(pMGA->drmSubFD, (drmHandle)init_offset,
 	       pMGADRI->agpSize, DRM_AGP, 0, 
 	       &pMGADRI->agp) < 0) {
@@ -416,7 +417,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
      DRICloseScreen(pScreen);
      return FALSE;
   }
-   ErrorF("Mapped public agp area\n");
 
 
    switch(pMGA->Chipset) {
@@ -440,10 +440,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   pMGADRI->frontPitch = pScrn->displayWidth * (pScrn->bitsPerPixel / 8);
 
 
-  fprintf(stderr, "calc backoffset vY %d dW %d bPP %d\n",
-	  pScrn->virtualY, pScrn->displayWidth,
-	  pScrn->bitsPerPixel);
-
   pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
 			 (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
 
@@ -455,7 +451,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   size = 2 * pScrn->virtualX * pScrn->virtualY;
   pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
   pMGADRI->textureOffset = pMGADRI->depthOffset + size;
-/*    pMGADRI->depthOffset = (pMGADRI->frontOffset + size/2 + 4095) & ~0xFFF; */
 
   /*
    * The rest of the framebuffer is for textures except for the
@@ -595,9 +590,6 @@ MGACreateContext(ScreenPtr pScreen, VisualPtr visual,
 		  drmContext hwContext, void *pVisualConfigPriv,
 		  DRIContextType contextStore)
 {
-  MGADRIContextPtr ctx;
-
-  ctx = (MGADRIContextPtr)contextStore;
   return TRUE;
 }
 
@@ -605,8 +597,6 @@ static void
 MGADestroyContext(ScreenPtr pScreen, drmContext hwContext, 
 		   DRIContextType contextStore)
 {
-  MGADRIContextPtr ctx;
-  ctx = (MGADRIContextPtr)contextStore;
 }
 
 Bool
