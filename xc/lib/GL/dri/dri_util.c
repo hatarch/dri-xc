@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/dri/dri_util.c,v 1.6 2003/02/15 22:12:29 dawes Exp $ */
+/* $XFree86: xc/lib/GL/dri/dri_util.c,v 1.6 2003/02/15 22:12:29 dawes Exp $ */ /* -*- mode: c; c-basic-offset: 4 -*- */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -643,11 +643,20 @@ __driUtilUpdateDrawableInfo(__DRIdrawablePrivate *pdp)
  */
 static void driSwapBuffers( Display *dpy, void *drawablePrivate )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
-   dPriv->swapBuffers(dPriv);
-   (void) dpy;
+    __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+    dPriv->swapBuffers(dPriv);
+    (void) dpy;
 }
 
+/*
+ * Called directly from a number of higher-level GLX functions.
+ */
+static int driGetMSC( void *screenPrivate, int64_t *msc )
+{
+    __DRIscreenPrivate *sPriv = (__DRIscreenPrivate *) screenPrivate;
+
+    return sPriv->DriverAPI.GetMSC( sPriv, msc );
+}
 
 /*
  * Called directly from a number of higher-level GLX functions.
@@ -669,10 +678,10 @@ static int driWaitForSBC( Display * dpy, void *drawablePriv,
 			  int64_t target_sbc,
 			  int64_t * msc, int64_t * sbc )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
+    __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
 
-   return dPriv->driScreenPriv->DriverAPI.WaitForSBC( dPriv, target_sbc,
-						      msc, sbc );
+    return dPriv->driScreenPriv->DriverAPI.WaitForSBC( dPriv, target_sbc,
+                                                       msc, sbc );
 }
 
 static int driWaitForMSC( Display * dpy, void *drawablePriv,
@@ -680,31 +689,37 @@ static int driWaitForMSC( Display * dpy, void *drawablePriv,
 			  int64_t divisor, int64_t remainder,
 			  int64_t * msc, int64_t * sbc )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
-   __DRIswapInfo  sInfo;
-   int  status;
+    __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
+    __DRIswapInfo  sInfo;
+    int  status;
 
 
-   status = dPriv->driScreenPriv->DriverAPI.WaitForMSC( dPriv, target_msc,
-							divisor, remainder,
-							msc );
-   if ( status == 0 ) {
-      status = dPriv->driScreenPriv->DriverAPI.GetSwapInfo( dPriv, & sInfo );
-      *sbc = sInfo.swap_count;
-   }
+    status = dPriv->driScreenPriv->DriverAPI.WaitForMSC( dPriv, target_msc,
+                                                         divisor, remainder,
+                                                         msc );
 
-   return status;
+    /* GetSwapInfo() may not be provided by the driver if GLX_SGI_video_sync
+     * is supported but GLX_OML_sync_control is not.  Therefore, don't return
+     * an error value if GetSwapInfo() is not implemented.
+    */
+    if ( status == 0
+         && dPriv->driScreenPriv->DriverAPI.GetSwapInfo ) {
+        status = dPriv->driScreenPriv->DriverAPI.GetSwapInfo( dPriv, & sInfo );
+        *sbc = sInfo.swap_count;
+    }
+
+    return status;
 }
 
 static int64_t driSwapBuffersMSC( Display * dpy, void *drawablePriv,
 				  int64_t target_msc,
 				  int64_t divisor, int64_t remainder )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
+    __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
 
-   return dPriv->driScreenPriv->DriverAPI.SwapBuffersMSC( dPriv, target_msc,
-							  divisor, 
-							  remainder );
+    return dPriv->driScreenPriv->DriverAPI.SwapBuffersMSC( dPriv, target_msc,
+                                                           divisor, 
+                                                           remainder );
 }
 
 /*
@@ -715,7 +730,7 @@ static void *driCreateDrawable_dummy(Display *dpy, int scrn,
                                      GLXDrawable draw,
                                      VisualID vid, __DRIdrawable *pdraw)
 {
-   return driCreateDrawable(dpy, scrn, draw, GL_FALSE, vid, pdraw);
+    return driCreateDrawable(dpy, scrn, draw, GL_FALSE, vid, pdraw);
 }
 
 
@@ -778,10 +793,14 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
 
     pdraw->destroyDrawable = driDestroyDrawable;
     pdraw->swapBuffers = driSwapBuffers;  /* called by glXSwapBuffers() */
-    pdraw->getSBC = driGetSBC;
-    pdraw->waitForSBC = driWaitForSBC;
-    pdraw->waitForMSC = driWaitForMSC;
-    pdraw->swapBuffersMSC = driSwapBuffersMSC;
+
+    if ( driCompareGLXAPIVersion( 20030317 ) >= 0 ) {
+        pdraw->getSBC = driGetSBC;
+        pdraw->waitForSBC = driWaitForSBC;
+        pdraw->waitForMSC = driWaitForMSC;
+        pdraw->swapBuffersMSC = driSwapBuffersMSC;
+    }
+
     pdp->swapBuffers = psp->DriverAPI.SwapBuffers;
 
     return (void *) pdp;
@@ -846,8 +865,8 @@ static void driDestroyContext(Display *dpy, int scrn, void *contextPrivate)
 }
 
 static void *driCreateContext(Display *dpy, XVisualInfo *vis,
-                              void *sharedPrivate,
-                              __DRIcontext *pctx)
+                              void *sharedPrivate, __DRIcontext *pctx,
+			       __GLXFBConfig * fbconfig)
 {
     __DRIscreen *pDRIScreen;
     __DRIcontextPrivate *pcp;
@@ -1174,6 +1193,8 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     psc->createContext  = driCreateContext;
     psc->createDrawable = driCreateDrawable_dummy;
     psc->getDrawable    = driGetDrawable;
+    if ( driCompareGLXAPIVersion( 20030317 ) >= 0 )
+        psc->getMSC     = driGetMSC;
 
     return psp;
 }
