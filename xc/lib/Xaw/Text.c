@@ -70,7 +70,7 @@ SOFTWARE.
  * XFree86 Project.
  */
 
-/* $XFree86: xc/lib/Xaw/Text.c,v 3.36 2000/08/25 21:51:00 dawes Exp $ */
+/* $XFree86: xc/lib/Xaw/Text.c,v 3.38 2000/09/19 12:46:05 eich Exp $ */
 
 #include <stdio.h>
 #include <X11/IntrinsicP.h>

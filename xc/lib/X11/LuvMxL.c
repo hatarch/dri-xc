@@ -31,7 +31,7 @@
  *		querying routine.
  *
  */
-/* $XFree86$ */
+/* $XFree86: xc/lib/X11/LuvMxL.c,v 1.2 1999/05/09 10:49:47 dawes Exp $ */
 
 #include "Xlibint.h"
 #include "Xcmsint.h"

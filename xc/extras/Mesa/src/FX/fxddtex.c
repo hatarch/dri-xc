@@ -41,7 +41,7 @@
  *
  * See fxapi.h for more revision/author details.
  */
-/* $XFree86$ */
+/* $XFree86: xc/extras/Mesa/src/FX/fxddtex.c,v 1.7 2000/08/28 02:43:10 tsi Exp $ */
 
 #ifdef HAVE_CONFIG_H
 #include "conf.h"

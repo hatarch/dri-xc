@@ -41,7 +41,7 @@
  *
  * See fxapi.h for more revision/author details.
  */
-/* $XFree86$ */
+/* $XFree86: xc/extras/Mesa/src/FX/fxtexman.c,v 1.6 2000/08/28 02:43:10 tsi Exp $ */
 
 /* fxtexman.c - 3Dfx VooDoo texture memory functions */
 
