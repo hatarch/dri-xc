@@ -408,13 +408,11 @@ static void R128DRILoadMicrocode(ScrnInfoPtr pScrn)
     }
 }
 
-void R128DRICCEInit(ScrnInfoPtr pScrn)
+static void R128DRICCEInit(ScrnInfoPtr pScrn)
 {
     R128InfoPtr    info     = R128PTR(pScrn);
-    unsigned char *R128MMIO = info->MMIO;
-    unsigned long  addr;
 
-				/* Initialize the CCE ring buffer */
+				/* Initialize the CCE ring buffer data */
     info->ringStart      = 0;
     info->ringSize       = 8192; /* FIXME */
     info->ringWrite      = 0;
@@ -422,6 +420,13 @@ void R128DRICCEInit(ScrnInfoPtr pScrn)
 
     info->CCEMode        = R128_PM4_192_DWORD_CCE_PIO; /* FIXME */
     info->CCEFifoSize    = 192; /* FIXME */
+}
+
+void R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn)
+{
+    R128InfoPtr    info     = R128PTR(pScrn);
+    unsigned char *R128MMIO = info->MMIO;
+    unsigned long  addr;
 
 				/* The manual (p. 2) says this address is
                                    in "VM space".  This means it's an
@@ -561,10 +566,8 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 				/* Reset the Graphics Engine */
     R128EngineReset(pScrn);
     
-#if 0 /* This is done in R128AccelInit() */
 				/* Initialize CCE */
     R128DRICCEInit(pScrn);
-#endif
     
     return TRUE;
 }

@@ -255,7 +255,7 @@ extern Bool        R128CursorInit(ScreenPtr pScreen);
 extern Bool        R128DRIScreenInit(ScreenPtr pScreen);
 extern void        R128DRICloseScreen(ScreenPtr pScreen);
 extern Bool        R128DRIFinishScreenInit(ScreenPtr pScreen);
-extern void        R128DRICCEInit(ScrnInfoPtr pScrn);
+extern void        R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn);
 extern void        R128LostContext(ScreenPtr pScreen);
 extern void        R128SwapContextPrivate(ScreenPtr pScreen);
 #endif

@@ -1065,7 +1065,7 @@ Bool R128AccelInit(ScreenPtr pScreen)
     R128EngineInit(pScrn);
 
 #ifdef XF86DRI
-    R128DRICCEInit(pScrn);
+    R128DRICCEInitRingBuffer(pScrn);
 #endif
 
     return XAAInit(pScreen, a);
