@@ -487,10 +487,10 @@ int ddxProcessArgument(int argc, char *argv[], int i)
     if (!strcmp(argv[i], "-display")) {
 	if (++i < argc) dmxConfigStoreDisplay(argv[i]);
         return 2;
-    } else if (!strcmp(argv[i], "-inputfrom")) {
+    } else if (!strcmp(argv[i], "-inputfrom") || !strcmp(argv[i], "-input")) {
 	if (++i < argc) dmxConfigStoreInput(argv[i]);
         return 2;
-    } else if (!strcmp(argv[i], "-xinput")) {
+    } else if (!strcmp(argv[i], "-xinputfrom") || !strcmp(argv[i],"-xinput")) {
         if (++i < argc) dmxConfigStoreXInput(argv[i]);
         return 2;
     } else if (!strcmp(argv[i], "-noshadowfb")) {
@@ -555,7 +555,8 @@ void ddxUseMsg(void)
 {
     ErrorF("\n\nDevice Dependent Usage:\n");
     ErrorF("-display string      Specify the back-end display(s)\n");
-    ErrorF("-inputfrom string    Specify input source\n");
+    ErrorF("-input string        Specify input source for core device\n");
+    ErrorF("-xinput string       Specify input source for XInput device\n");
     ErrorF("-shadowfb            Enable shadow frame buffer\n");
     ErrorF("-configfile file     Read from a configuration file\n");
     ErrorF("-config config       Select a specific configuration\n");
@@ -567,21 +568,24 @@ void ddxUseMsg(void)
     ErrorF("-nosubdivprims       Disable primitive subdivision\n");
     ErrorF("                     optimization\n");
     ErrorF("-nowindowopt         Disable lazy window creation optimization\n");
+    ErrorF("-param ...           Specify configuration parameters\n");
     ErrorF("\n");
-    ErrorF("    If the -inputfrom string matches a -display string, then\n"
-           "    input is taken from that backend display.\n\n");
-    ErrorF("    Otherwise, if the -inputfrom string specifies another X\n"
-           "    display, then a console window will be created on that\n"
+    ErrorF("    If the -input string matches a -display string, then input\n"
+           "    is taken from that backend display.  (XInput cannot be taken\n"
+           "    from a backend display.)\n\n");
+    ErrorF("    Otherwise, if the -input or -xinput string specifies another\n"
+           "    X display, then a console window will be created on that\n"
            "    display.\n\n");
-    ErrorF("    -inputfrom dummy specifies no input.\n");
-    ErrorF("    -inputfrom local specifies the use of a raw keyboard and\n"
-           "    mouse:\n"
-           "        -inputfrom local,kbd,ps2 will use a ps2 mouse\n"
-           "        -inputfrom local,kbd,ms  will use a serial mouse\n\n");
+    ErrorF("    -input or -xinput dummy specifies no input.\n");
+    ErrorF("    -input or -xinput local specifies the use of a raw keyboard,\n"
+           "    mouse, or other (extension) device:\n"
+           "        -input local,kbd,ps2 will use a ps2 mouse\n"
+           "        -input local,kbd,ms  will use a serial mouse\n\n"
+           "        -input local,usb-kbd,usb-mou will use USB devices \n\n");
     ErrorF("    Special Keys:\n");
     ErrorF("        Ctrl-Alt-g    Server grab/ungrab (console only)\n");
     ErrorF("        Ctrl-Alt-f    Fine (1-pixel) mouse mode (console only)\n");
-    ErrorF("        Ctrl-Alt-q    Quit\n");
+    ErrorF("        Ctrl-Alt-q    Quit (core devices only)\n");
     ErrorF("        Ctrl-Alt-F*   Switch to VC (local only)\n");
 }
 

@@ -39,7 +39,17 @@ etc.  If this option is omitted, the
 environment variable is used as the single back-end X server display.
 .sp
 .TP 8
-.BI "\-inputfrom " input-source
+.BI "\-xinput " input-source
+This specifies the source to use for XInput extension devices.  The
+choices are the same as for
+.BR "\-input " ,
+described below, except that core devices on backend servers cannot be
+treated as XInput extension devices.  (Although extension devices on
+backend servers will soon be supported as extension devices under
+.IR Xdmx ).
+.sp
+.TP 8
+.BI "\-input " input-source
 This specifies the source to use for the core input devices.  The choices are:
 .RS 8
 .TP 4
@@ -51,7 +61,7 @@ input events.
 The raw keyboard and pointer from the local computer are used.  A
 comma-separated list of driver names can be appended.  For example, to
 select the example Linux keyboard and PS/2 mouse driver use:
-.BR "-inputfrom local,kbd,ps2" .
+.BR "-input local,kbd,ps2" .
 The following drivers have been implemented for Linux: kbd, ms (a
 two-button Microsoft mouse driver), and ps2 (a PS/2 mouse driver).
 Additional drivers may be implemented in the future.  Appropriate
@@ -185,7 +195,7 @@ This option disables the primitive subdivision optimization.
 This option specifies parameters on the command line.  Currently, only
 parameters dealing with XKEYBOARD configuration are supported.  These
 parameters apply only to the core keyboard.  Configuration of additional
-keyboards will be supported when XINPUT support is finished.  Parameter
+keyboards will be supported when XInput support is finished.  Parameter
 values are installation-dependent.  Please see
 .I /usr/X11R6/lib/X11/xkb
 or a similar directory for complete information.
@@ -314,7 +324,7 @@ is the dimension of each display in the wall (e.g., 1280x1024).
 The
 .B option
 line can be used to specify any command-line options (e.g.,
-.BR \-inputfrom ).
+.BR \-input ).
 (It cannot be used to specify the name of the front-end display.)  The
 option line is processed once at server startup, just line command line
 options.  This behavior may be unexpected.
@@ -424,18 +434,18 @@ Xdmx :1 -display d0:0 -display d1:0 +xinerama
 .PP
 As above, except with core input from d1:
 .RS 8
-Xdmx :1 -display d0:0 -display d1:0 -inputfrom d1:0 +xinerama
+Xdmx :1 -display d0:0 -display d1:0 -input d1:0 +xinerama
 .RE
 .PP
 As above, except with core input from a console window on the local
 display:
 .RS 8
-Xdmx :1 -display d0:0 -display d1:0 -inputfrom :0 +xinerama
+Xdmx :1 -display d0:0 -display d1:0 -input :0 +xinerama
 .RE
 .PP
 As above, except with core input from the local keyboard and mouse:
 .RS 8
-Xdmx :1 -display d0:0 -display d1:0 -inputfrom local,kbd,ps2 +xinerama
+Xdmx :1 -display d0:0 -display d1:0 -input local,kbd,ps2 +xinerama
 .RE
 Note that local input can be used under Linux while another X session is
 running on :0 (assuming the user can access the Linux console tty and
@@ -447,11 +457,11 @@ Xdmx session and return to the original VC.
 .PP
 This example uses the configuration file shown in the previous section:
 .RS
-Xdmx :1 -inputfrom :0 +xinerama -configfile filename -config example2
+Xdmx :1 -input :0 +xinerama -configfile filename -config example2
 .RE
 With this configuration file line:
 .RS
-option -inputfrom :0 +xinerama;
+option -input :0 +xinerama;
 .RE
 the command line can be shortened to:
 .RS
