@@ -933,6 +933,9 @@
 #define RADEON_XPLL_CNTL                    0x000b /* PLL */
 
 				/* Registers for 3D/TCL */
+#define RADEON_PP_BORDER_COLOR_0            0x1d40
+#define RADEON_PP_BORDER_COLOR_1            0x1d44
+#define RADEON_PP_BORDER_COLOR_2            0x1d48
 #define RADEON_PP_CNTL                      0x1c38
 #       define RADEON_STIPPLE_ENABLE        (1 <<  0)
 #       define RADEON_SCISSOR_ENABLE        (1 <<  1)
@@ -995,6 +998,94 @@
 #       define RADEON_RIGHT_HAND_CUBE_OGL   (1 << 24)
 #define RADEON_PP_ROT_MATRIX_0              0x1d58
 #define RADEON_PP_ROT_MATRIX_1              0x1d5c
+#define RADEON_PP_TXFILTER_0                0x1c54
+#define RADEON_PP_TXFILTER_1                0x1c6c
+#define RADEON_PP_TXFILTER_2                0x1c84
+#       define RADEON_MAG_FILTER_NEAREST                   (0  <<  0)
+#       define RADEON_MAG_FILTER_LINEAR                    (1  <<  0)
+#       define RADEON_MAG_FILTER_MASK                      (1  <<  0)
+#       define RADEON_MIN_FILTER_NEAREST                   (0  <<  1)
+#       define RADEON_MIN_FILTER_LINEAR                    (1  <<  1)
+#       define RADEON_MIN_FILTER_NEAREST_MIP_NEAREST       (2  <<  1)
+#       define RADEON_MIN_FILTER_NEAREST_MIP_LINEAR        (3  <<  1)
+#       define RADEON_MIN_FILTER_LINEAR_MIP_NEAREST        (6  <<  1)
+#       define RADEON_MIN_FILTER_LINEAR_MIP_LINEAR         (7  <<  1)
+#       define RADEON_MIN_FILTER_ANISO_NEAREST             (8  <<  1)
+#       define RADEON_MIN_FILTER_ANISO_LINEAR              (9  <<  1)
+#       define RADEON_MIN_FILTER_ANISO_NEAREST_MIP_NEAREST (10 <<  1)
+#       define RADEON_MIN_FILTER_ANISO_NEAREST_MIP_LINEAR  (11 <<  1)
+#       define RADEON_MIN_FILTER_MASK                      (15 <<  1)
+#       define RADEON_LOD_BIAS_MASK                        (0xffff <<  8)
+#       define RADEON_LOD_BIAS_SHIFT                       8
+#       define RADEON_MAX_MIP_LEVEL_MASK                   (0x0f << 16)
+#       define RADEON_MAX_MIP_LEVEL_SHIFT                  16
+#       define RADEON_WRAPEN_S                             (1  << 22)
+#       define RADEON_CLAMP_S_WRAP                         (0  << 23)
+#       define RADEON_CLAMP_S_MIRROR                       (1  << 23)
+#       define RADEON_CLAMP_S_CLAMP_LAST                   (2  << 23)
+#       define RADEON_CLAMP_S_MIRROR_CLAMP_LAST            (3  << 23)
+#       define RADEON_CLAMP_S_CLAMP_BORDER                 (4  << 23)
+#       define RADEON_CLAMP_S_MIRROR_CLAMP_BORDER          (5  << 23)
+#       define RADEON_CLAMP_S_MASK                         (7  << 23)
+#       define RADEON_WRAPEN_T                             (1  << 26)
+#       define RADEON_CLAMP_T_WRAP                         (0  << 27)
+#       define RADEON_CLAMP_T_MIRROR                       (1  << 27)
+#       define RADEON_CLAMP_T_CLAMP_LAST                   (2  << 27)
+#       define RADEON_CLAMP_T_MIRROR_CLAMP_LAST            (3  << 27)
+#       define RADEON_CLAMP_T_CLAMP_BORDER                 (4  << 27)
+#       define RADEON_CLAMP_T_MIRROR_CLAMP_BORDER          (5  << 27)
+#       define RADEON_CLAMP_T_MASK                         (7  << 27)
+#       define RADEON_BORDER_MODE_OGL                      (0  << 31)
+#       define RADEON_BORDER_MODE_D3D                      (1  << 31)
+#define RADEON_PP_TXFORMAT_0                0x1c58
+#define RADEON_PP_TXFORMAT_1                0x1c70
+#define RADEON_PP_TXFORMAT_2                0x1c88
+#       define RADEON_TXF_8BPP_I             (0  <<  0)
+#       define RADEON_TXF_16BPP_AI           (1  <<  0)
+#       define RADEON_TXF_8BPP_RGB332        (2  <<  0)
+#       define RADEON_TXF_16BPP_ARGB1555     (3  <<  0)
+#       define RADEON_TXF_16BPP_RGB565       (4  <<  0)
+#       define RADEON_TXF_16BPP_ARGB4444     (5  <<  0)
+#       define RADEON_TXF_32BPP_ARGB8888     (6  <<  0)
+#       define RADEON_TXF_32BPP_RGBA8888     (7  <<  0)
+#       define RADEON_TXF_8BPP_Y             (8  <<  0)
+#       define RADEON_TXF_FORMAT_MASK        (31 <<  0)
+#       define RADEON_TXF_FORMAT_SHIFT       0
+#       define RADEON_TXF_APPLE_YUV_MODE     (1  <<  5)
+#       define RADEON_TXF_ALPHA_IN_MAP       (1  <<  6)
+#       define RADEON_TXF_NON_POWER2         (1  <<  7)
+#       define RADEON_TXF_WIDTH_MASK         (15 <<  8)
+#       define RADEON_TXF_WIDTH_SHIFT        8
+#       define RADEON_TXF_HEIGHT_MASK        (15 << 12)
+#       define RADEON_TXF_HEIGHT_SHIFT       12
+#       define RADEON_TXF_ST_ROUTE_STQ0      (0  << 24)
+#       define RADEON_TXF_ST_ROUTE_STQ1      (1  << 24)
+#       define RADEON_TXF_ST_ROUTE_STQ2      (2  << 24)
+#       define RADEON_TXF_ENDIAN_NO_SWAP     (0  << 26)
+#       define RADEON_TXF_ENDIAN_16BPP_SWAP  (1  << 26)
+#       define RADEON_TXF_ENDIAN_32BPP_SWAP  (2  << 26)
+#       define RADEON_TXF_ENDIAN_HALFDW_SWAP (3  << 26)
+#       define RADEON_TXF_ALPHA_MASK_ENABLE  (1  << 28)
+#       define RADEON_TXF_CHROMA_KEY_ENABLE  (1  << 29)
+#       define RADEON_TXF_CUBIC_MAP_ENABLE   (1  << 30)
+#       define RADEON_TXF_PERSPECTIVE_ENABLE (1  << 31)
+#define RADEON_PP_TXOFFSET_0                0x1c5c
+#define RADEON_PP_TXOFFSET_1                0x1c74
+#define RADEON_PP_TXOFFSET_2                0x1c8c
+#       define RADEON_TXO_ENDIAN_NO_SWAP     (0 << 0)
+#       define RADEON_TXO_ENDIAN_BYTE_SWAP   (1 << 0)
+#       define RADEON_TXO_ENDIAN_WORD_SWAP   (2 << 0)
+#       define RADEON_TXO_ENDIAN_HALFDW_SWAP (3 << 0)
+#       define RADEON_TXO_MACRO_LINEAR       (0 << 2)
+#       define RADEON_TXO_MACRO_TILE         (1 << 2)
+#       define RADEON_TXO_MICRO_LINEAR       (0 << 3)
+#       define RADEON_TXO_MICRO_TILE_X2      (1 << 3)
+#       define RADEON_TXO_MICRO_TILE_OPT     (2 << 3)
+#       define RADEON_TXO_OFFSET_MASK        0xffffffe0
+#       define RADEON_TXO_OFFSET_SHIFT       5
+#define RADEON_PP_TFACTOR_0                 0x1c68
+#define RADEON_PP_TFACTOR_1                 0x1c80
+#define RADEON_PP_TFACTOR_2                 0x1c98
 
 #define RADEON_RB3D_BLENDCNTL               0x1c20
 #       define RADEON_COMB_FCN_ADD_CLAMP               (0  << 12)

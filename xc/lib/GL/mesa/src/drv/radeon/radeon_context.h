@@ -82,6 +82,10 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_MULTIDRAW	0x0020
 #define RADEON_FALLBACK_LOGICOP		0x0040
 
+/* Subpixel offsets for window coordinates: */
+#define SUBPIXEL_X		(-0.125F)
+#define SUBPIXEL_Y		( 0.375F)
+
 typedef void (*radeon_interp_func)( GLfloat t,
 				    GLfloat *result,
 				    const GLfloat *in,
@@ -106,8 +110,7 @@ struct radeon_elt_tab {
 struct radeon_context {
    GLcontext		*glCtx;		/* Mesa context */
 
-   /* Driver and hardware state management
-    */
+   /* Driver and hardware state management */
    GLuint		new_state;
    GLuint		dirty;		/* Hardware state to be updated */
    radeon_context_regs_t setup;
@@ -121,8 +124,7 @@ struct radeon_context {
    CARD32		ClearDepth;	/* Value used to clear depth buffer */
    CARD32		ClearStencil;	/* Value used to clear stencil */
 
-   /* Map GL texture units onto hardware
-    */
+   /* Map GL texture units onto hardware */
    GLint		multitex;
    GLint		tmu_source[2];
    GLint		tex_dest[2];
@@ -130,8 +132,7 @@ struct radeon_context {
    GLuint		envcolor;
    GLint		lod_bias;
 
-   /* Texture object bookkeeping
-    */
+   /* Texture object bookkeeping */
    radeonTexObjPtr	CurrentTexObj[2];
    radeonTexObj		TexObjList[RADEON_NR_TEX_HEAPS];
    radeonTexObj		SwappedOut;
@@ -139,8 +140,7 @@ struct radeon_context {
    GLint		lastTexAge[RADEON_NR_TEX_HEAPS];
    GLint		lastTexHeap;
 
-   /* Current rendering state, fallbacks
-    */
+   /* Current rendering state, fallbacks */
    points_func		PointsFunc;
    line_func		LineFunc;
    triangle_func	TriangleFunc;
@@ -149,21 +149,18 @@ struct radeon_context {
    CARD32		IndirectTriangles;
    CARD32		Fallback;
 
-   /* Fast path
-    */
+   /* Fast path */
    GLuint		useFastPath;
    GLuint		SetupIndex;
    GLuint		SetupDone;
    GLuint		RenderIndex;
    radeon_interp_func	interp;
 
-   /* Vertex buffers
-    */
+   /* Vertex buffers */
    GLuint		num_verts;
    drmBufPtr		vert_buf;
 
-   /* Elt path
-    */
+   /* Elt path */
    drmBufPtr		elt_buf, retained_buf;
    GLushort		*first_elt, *next_elt;
    GLfloat		*next_vert;
@@ -172,21 +169,18 @@ struct radeon_context {
    struct radeon_elt_tab *elt_tab;
    GLfloat		device_matrix[16];
 
-   /* Texture blit buffers
-    */
+   /* Texture blit buffers */
    drmRadeonBlitRectPtr	BlitRects;
    drmBufPtr		*BlitBuffers;
    GLint		numBlitBuffers;
 
-   /* CP command packets
-    */
+   /* CP command packets */
    CARD32		*CPbuf;		/* buffer to submit to CP */
    GLuint		CPcount;	/* number of dwords in CPbuf */
    GLint		CPtimeout;	/* number of times to loop
 					   before exiting */
 
-   /* Visual, drawable, cliprect and scissor information
-    */
+   /* Visual, drawable, cliprect and scissor information */
    GLint		BufferSize;	/* Bits in color buffer */
    GLint		DepthSize;	/* Bits in depth buffer */
    GLint		StencilSize;	/* Bits in stencil buffer */
@@ -203,8 +197,7 @@ struct radeon_context {
    GLuint		scissor;
    XF86DRIClipRectRec	ScissorRect;	/* Current software scissor */
 
-   /* Mirrors of some DRI state
-    */
+   /* Mirrors of some DRI state */
    Display		*display;	/* X server display */
 
    __DRIcontextPrivate	*driContext;	/* DRI context */
@@ -218,8 +211,7 @@ struct radeon_context {
    radeonScreenPtr	radeonScreen;	/* Screen private DRI data */
    RADEONSAREAPriv	*sarea;		/* Private SAREA data */
 
-   /* Performance counters
-     */
+   /* Performance counters */
    GLuint		boxes;		/* Draw performance boxes */
    GLuint		hardwareWentIdle;
    GLuint		c_clears;

@@ -59,9 +59,10 @@ static radeonTexObjPtr radeonCreateTexObj( radeonContextPtr radeon_ctx,
 {
    radeonTexObjPtr t;
    struct gl_texture_image *image;
-   int log2Pitch, log2Height, log2Size, log2MinSize;
+   int log2Width, log2Height, log2Size, log2MinSize;
    int totalSize;
    int i;
+   int txformat;
 
    image = tObj->Image[0];
    if ( !image )
@@ -81,51 +82,37 @@ static radeonTexObjPtr radeonCreateTexObj( radeonContextPtr radeon_ctx,
    case GL_INTENSITY:
       if ( radeon_ctx->radeonScreen->bpp == 32 ) {
 	 t->texelBytes = 4;
-#if 0
-	 t->textureFormat = RADEON_DATATYPE_ARGB8888;
-#endif
+	 txformat = RADEON_TXF_32BPP_ARGB8888;
       } else {
 	 t->texelBytes = 2;
-#if 0
-	 t->textureFormat = RADEON_DATATYPE_ARGB4444;
-#endif
+	 txformat = RADEON_TXF_16BPP_ARGB4444;
       }
       break;
 
    case GL_RGB:
       if ( radeon_ctx->radeonScreen->bpp == 32 ) {
 	 t->texelBytes = 4;
-#if 0
-	 t->textureFormat = RADEON_DATATYPE_ARGB8888;
-#endif
+	 txformat = RADEON_TXF_32BPP_ARGB8888;
       } else {
 	 t->texelBytes = 2;
-#if 0
-	 t->textureFormat = RADEON_DATATYPE_RGB565;
-#endif
+	 txformat = RADEON_TXF_16BPP_RGB565;
       }
       break;
 
    case GL_LUMINANCE:
       if ( radeon_ctx->radeonScreen->bpp == 32 ) {
 	 t->texelBytes = 4;
-#if 0
-	 t->textureFormat = RADEON_DATATYPE_ARGB8888;
-#endif
+	 txformat = RADEON_TXF_32BPP_ARGB8888;
       } else {
 	 t->texelBytes = 2;
 	 /* Use this to get true greys */
-#if 0
-	 t->textureFormat = RADEON_DATATYPE_ARGB1555;
-#endif
+	 txformat = RADEON_TXF_16BPP_ARGB1555;
       }
       break;
 
    case GL_COLOR_INDEX:
       t->texelBytes = 1;
-#if 0
-      t->textureFormat = RADEON_DATATYPE_CI8;
-#endif
+      txformat = RADEON_TXF_8BPP_I;
       break;
 
    default:
@@ -138,11 +125,11 @@ static radeonTexObjPtr radeonCreateTexObj( radeonContextPtr radeon_ctx,
    for ( i = 1, log2Height = 0 ; i < image->Height ; i *= 2 ) {
       log2Height++;
    }
-   for ( i = 1, log2Pitch = 0 ;  i < image->Width ;  i *= 2 ) {
-      log2Pitch++;
+   for ( i = 1, log2Width = 0 ;  i < image->Width ;  i *= 2 ) {
+      log2Width++;
    }
    if ( image->Width > image->Height ) {
-      log2Size = log2Pitch;
+      log2Size = log2Width;
    } else {
       log2Size = log2Height;
    }
@@ -168,7 +155,6 @@ static radeonTexObjPtr radeonCreateTexObj( radeonContextPtr radeon_ctx,
    log2MinSize = log2Size - i + 1;
 
    t->totalSize = totalSize;
-   t->internFormat = image->IntFormat;
 
    t->bound = 0;
    t->heap = 0;
@@ -177,31 +163,35 @@ static radeonTexObjPtr radeonCreateTexObj( radeonContextPtr radeon_ctx,
    t->memBlock = NULL;
    t->bufAddr = NULL;
 
-   /* Hardware state:
-    */
-#if 0
-   t->setup.tex_cntl = (RADEON_MIN_BLEND_NEAREST |
-			RADEON_MAG_BLEND_NEAREST |
-			RADEON_TEX_CLAMP_S_WRAP |
-			RADEON_TEX_CLAMP_T_WRAP |
-			t->textureFormat);
+   /* Hardware state: */
+   t->setup.pp_txfilter =
+       RADEON_MAG_FILTER_NEAREST |
+       RADEON_MIN_FILTER_NEAREST |
+       (radeon_ctx->lod_bias << RADEON_LOD_BIAS_SHIFT) |
+       (log2Size << RADEON_MAX_MIP_LEVEL_SHIFT) |
+       RADEON_CLAMP_S_WRAP |
+       RADEON_CLAMP_T_WRAP |
+       RADEON_BORDER_MODE_OGL;
 
-   t->setup.tex_combine_cntl = 0x00000000;
+   t->setup.pp_txformat =
+       txformat |
+       ((txformat == RADEON_TXF_16BPP_RGB565) ? 0 : RADEON_TXF_ALPHA_IN_MAP) |
+       (log2Width << RADEON_TXF_WIDTH_SHIFT) |
+       (log2Height << RADEON_TXF_HEIGHT_SHIFT) |
+       RADEON_TXF_ST_ROUTE_STQ0 |
+       RADEON_TXF_ENDIAN_NO_SWAP |
+       RADEON_TXF_PERSPECTIVE_ENABLE;
 
-   t->setup.tex_size_pitch = ((log2Pitch   << RADEON_TEX_PITCH_SHIFT) |
-			      (log2Size    << RADEON_TEX_SIZE_SHIFT) |
-			      (log2Height  << RADEON_TEX_HEIGHT_SHIFT) |
-			      (log2MinSize << RADEON_TEX_MIN_SIZE_SHIFT));
+   t->setup.pp_txoffset =
+       RADEON_TXO_ENDIAN_NO_SWAP |
+       RADEON_TXO_MACRO_LINEAR |
+       RADEON_TXO_MICRO_LINEAR |
+       (0x00000000 & RADEON_TXO_OFFSET_MASK);
 
-   for ( i = 0 ; i < RADEON_TEX_MAXLEVELS ; i++ ) {
-      t->setup.tex_offset[i]  = 0x00000000;
-   }
-   t->setup.tex_border_color = 0x00000000;
-
-   if ( ( log2MinSize == log2Size ) || ( log2MinSize != 0 ) ) {
-      t->setup.tex_cntl |= RADEON_MIP_MAP_DISABLE;
-   }
-#endif
+   t->setup.pp_txcblend = 0x00000000;
+   t->setup.pp_txablend = 0x00000000;
+   t->setup.pp_tfactor = 0x00000000;
+   t->setup.pp_border_color = 0x00000000;
 
    radeonSetTexWrap( t, tObj->WrapS, tObj->WrapT );
    radeonSetTexFilter( t, tObj->MinFilter, tObj->MagFilter );
@@ -684,7 +674,8 @@ static void radeonUploadSubImage( radeonContextPtr radeon_ctx,
    imageWidth  = image->Width;
    imageHeight = image->Height;
 
-   format = t->textureFormat >> 16;
+   format = (t->setup.pp_txformat
+	     & RADEON_TXF_FORMAT_MASK) >> RADEON_TXF_FORMAT_SHIFT;
 
    /* The texel upload routines have a minimum width, so force the size
     * if needed.
@@ -768,7 +759,7 @@ static void radeonUploadSubImage( radeonContextPtr radeon_ctx,
 	       width, height, image->Width, image->Height, x, y );
       fprintf( stderr, "          blit ofs: 0x%07x pitch: 0x%x dwords: %d "
 	       "level: %d format: %x\n",
-	       (int)offset, pitch, dwords, level, format );
+	       (int)offset, (unsigned int)pitch, dwords, level, format );
    }
 
    /* Subdivide the texture if required */
@@ -831,8 +822,6 @@ static void radeonUploadSubImage( radeonContextPtr radeon_ctx,
 int radeonUploadTexImages( radeonContextPtr radeon_ctx, radeonTexObjPtr t )
 {
    int i;
-   int minLevel;
-   int maxLevel;
    int heap;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
@@ -844,10 +833,12 @@ int radeonUploadTexImages( radeonContextPtr radeon_ctx, radeonTexObjPtr t )
 
    /* Choose the heap appropriately */
    heap = t->heap = RADEON_LOCAL_TEX_HEAP;
+#if 0
    if ( !radeon_ctx->radeonScreen->IsPCI &&
 	t->totalSize > radeon_ctx->radeonScreen->texSize[heap] ) {
       heap = t->heap = RADEON_AGP_TEX_HEAP;
    }
+#endif
 
    /* Do we need to eject LRU texture objects? */
    if ( !t->memBlock ) {
@@ -900,29 +891,12 @@ int radeonUploadTexImages( radeonContextPtr radeon_ctx, radeonTexObjPtr t )
       t->bufAddr = (unsigned char *)radeon_ctx->radeonScreen->texOffset[heap];
       t->bufAddr += t->memBlock->ofs;
 
+      t->setup.pp_txoffset = (CARD32)t->bufAddr;
 #if 0
-      maxLevel = ((t->setup.tex_size_pitch & RADEON_TEX_SIZE_MASK) >>
-		  RADEON_TEX_SIZE_SHIFT);
-      minLevel = ((t->setup.tex_size_pitch & RADEON_TEX_MIN_SIZE_MASK) >>
-		  RADEON_TEX_MIN_SIZE_SHIFT);
-
-      /* Set texture offsets */
-      if ( t->setup.tex_cntl & RADEON_MIP_MAP_DISABLE ) {
-	 for ( i = 0 ; i < RADEON_TEX_MAXLEVELS ; i++ ) {
-	    t->setup.tex_offset[i] = (CARD32)t->bufAddr;
-	 }
-      } else {
-	 for ( i = maxLevel ; i >= minLevel ; i-- ) {
-	    t->setup.tex_offset[i] =
-	       t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
-	 }
-      }
       /* Fix AGP texture offsets */
       if ( heap == RADEON_AGP_TEX_HEAP ) {
-	 for ( i = 0 ; i < RADEON_TEX_MAXLEVELS ; i++ ) {
-	    t->setup.tex_offset[i] += RADEON_AGP_TEX_OFFSET +
-	       radeon_ctx->radeonScreen->agpTexOffset;
-	 }
+	  t->setup.pp_tx_offset += RADEON_AGP_TEX_OFFSET +
+	      radeon_ctx->radeonScreen->agpTexOffset;
       }
 #endif
 
@@ -946,11 +920,8 @@ int radeonUploadTexImages( radeonContextPtr radeon_ctx, radeonTexObjPtr t )
 
    /* Upload any images that are new */
    if ( t->dirty_images ) {
-#if 0
-      int num_levels = (((t->setup.tex_size_pitch & RADEON_TEX_SIZE_MASK) >>
-			 RADEON_TEX_SIZE_SHIFT) -
-			((t->setup.tex_size_pitch & RADEON_TEX_MIN_SIZE_MASK) >>
-			 RADEON_TEX_MIN_SIZE_SHIFT));
+      int num_levels = ((t->setup.pp_txfilter & RADEON_MAX_MIP_LEVEL_MASK) >>
+			RADEON_MAX_MIP_LEVEL_SHIFT);
 
       for ( i = 0 ; i <= num_levels ; i++ ) {
 	 if ( t->dirty_images & (1 << i) ) {
@@ -958,9 +929,6 @@ int radeonUploadTexImages( radeonContextPtr radeon_ctx, radeonTexObjPtr t )
 				  t->image[i].width, t->image[i].height );
 	 }
       }
-
-      radeon_ctx->setup.tex_cntl_c |= RADEON_TEX_CACHE_FLUSH;
-#endif
 
       radeon_ctx->dirty |= RADEON_UPLOAD_CONTEXT;
    }
@@ -1023,7 +991,7 @@ static void radeonUpdateTextureStage( GLcontext *ctx, int unit )
    struct gl_texture_object *tObj;
    radeonTexObjPtr t;
    GLuint enabled;
-   CARD32 combine;
+   CARD32 color_combine, alpha_combine;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %d )\n",
@@ -1048,6 +1016,16 @@ static void radeonUpdateTextureStage( GLcontext *ctx, int unit )
    /* We definately have a valid texture now */
    t = tObj->DriverData;
 
+#if 1
+   /* FIXME: forced to replace */
+   if ( unit == 0 ) {
+      color_combine = 0x00802800;
+      alpha_combine = 0x00800500;
+   } else {
+      color_combine = 0x00803000;
+      alpha_combine = 0x00800600;
+   }
+#else
    if ( unit == 0 ) {
       combine = INPUT_INTERP;
    } else {
@@ -1208,10 +1186,10 @@ static void radeonUpdateTextureStage( GLcontext *ctx, int unit )
    default:
       return;
    }
-
-#if 0
-   t->setup.tex_combine_cntl = combine;
 #endif
+
+   t->setup.pp_txcblend = color_combine;
+   t->setup.pp_txablend = alpha_combine;
 }
 
 static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
@@ -1228,10 +1206,10 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
    }
 
    /* Disable all texturing until it is known to be good */
-#if 0
-   radeon_ctx->setup.tex_cntl_c &= ~(RADEON_TEXMAP_ENABLE |
-				  RADEON_SEC_TEXMAP_ENABLE);
-#endif
+   radeon_ctx->setup.pp_cntl &= ~(RADEON_TEX_0_ENABLE |
+				  RADEON_TEX_1_ENABLE |
+				  RADEON_TEX_2_ENABLE |
+				  RADEON_TEX_3_ENABLE);
 
    enabled = (ctx->Texture.ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
    if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D ) {
@@ -1283,22 +1261,9 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
    if ( t->memBlock )
       radeonUpdateTexLRU( radeon_ctx, t );
 
-#if 0
-   if ( unit == 0 ) {
-      radeon_ctx->setup.tex_cntl_c       |= RADEON_TEXMAP_ENABLE;
-      radeon_ctx->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 0;
-      radeon_ctx->setup.scale_3d_cntl    &= ~RADEON_TEX_CACHE_SPLIT;
-
-      t->setup.tex_cntl &= ~RADEON_SEC_SELECT_SEC_ST;
-   } else {
-      t->setup.tex_cntl |=  RADEON_SEC_SELECT_SEC_ST;
-
-      radeon_ctx->setup.tex_cntl_c       |= (RADEON_TEXMAP_ENABLE |
-					  RADEON_SEC_TEXMAP_ENABLE) ;
-      radeon_ctx->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 16;
-      radeon_ctx->setup.scale_3d_cntl    |= RADEON_TEX_CACHE_SPLIT;
-   }
-#endif
+   radeon_ctx->setup.pp_cntl |= RADEON_TEX_0_ENABLE;
+   if ( unit == 1 )
+      radeon_ctx->setup.pp_cntl |= RADEON_TEX_1_ENABLE;
 }
 
 /* Update the hardware texture state */
@@ -1323,10 +1288,6 @@ void radeonUpdateTextureState( GLcontext *ctx )
    if ( ctx->Enabled & (TEXTURE0_3D|TEXTURE1_3D) )
       radeon_ctx->Fallback |= RADEON_FALLBACK_TEXTURE;
 
-#if 0
-   radeon_ctx->setup.tex_size_pitch_c = 0x00000000;
-#endif
-
    radeonUpdateTextureObject( ctx, 0 );
    radeonUpdateTextureStage( ctx, 0 );
 
@@ -1340,73 +1301,67 @@ void radeonUpdateTextureState( GLcontext *ctx )
 /* Set the texture wrap mode */
 static void radeonSetTexWrap( radeonTexObjPtr t, GLenum swrap, GLenum twrap )
 {
-#if 0
-   t->setup.tex_cntl &= ~(RADEON_TEX_CLAMP_S_MASK | RADEON_TEX_CLAMP_T_MASK);
+   t->setup.pp_txfilter &= ~(RADEON_CLAMP_S_MASK | RADEON_CLAMP_T_MASK);
 
    switch ( swrap ) {
    case GL_CLAMP:
-      t->setup.tex_cntl |= RADEON_TEX_CLAMP_S_CLAMP;
+      t->setup.pp_txfilter |= RADEON_CLAMP_S_CLAMP_LAST;
       break;
    case GL_REPEAT:
-      t->setup.tex_cntl |= RADEON_TEX_CLAMP_S_WRAP;
+      t->setup.pp_txfilter |= RADEON_CLAMP_S_WRAP;
       break;
    }
 
    switch ( twrap ) {
    case GL_CLAMP:
-      t->setup.tex_cntl |= RADEON_TEX_CLAMP_T_CLAMP;
+      t->setup.pp_txfilter |= RADEON_CLAMP_T_CLAMP_LAST;
       break;
    case GL_REPEAT:
-      t->setup.tex_cntl |= RADEON_TEX_CLAMP_T_WRAP;
+      t->setup.pp_txfilter |= RADEON_CLAMP_T_WRAP;
       break;
    }
-#endif
 }
 
 /* Set the texture filter mode */
 static void radeonSetTexFilter( radeonTexObjPtr t, GLenum minf, GLenum magf )
 {
-#if 0
-   t->setup.tex_cntl &= ~(RADEON_MIN_BLEND_MASK | RADEON_MAG_BLEND_MASK);
+   t->setup.pp_txfilter &= ~(RADEON_MIN_FILTER_MASK | RADEON_MAG_FILTER_MASK);
 
    switch ( minf ) {
    case GL_NEAREST:
-      t->setup.tex_cntl |= RADEON_MIN_BLEND_NEAREST;
+      t->setup.pp_txfilter |= RADEON_MIN_FILTER_NEAREST;
       break;
    case GL_LINEAR:
-      t->setup.tex_cntl |= RADEON_MIN_BLEND_LINEAR;
+      t->setup.pp_txfilter |= RADEON_MIN_FILTER_LINEAR;
       break;
    case GL_NEAREST_MIPMAP_NEAREST:
-      t->setup.tex_cntl |= RADEON_MIN_BLEND_MIPNEAREST;
+      t->setup.pp_txfilter |= RADEON_MIN_FILTER_NEAREST_MIP_NEAREST;
       break;
    case GL_LINEAR_MIPMAP_NEAREST:
-      t->setup.tex_cntl |= RADEON_MIN_BLEND_LINEARMIPNEAREST;
+      t->setup.pp_txfilter |= RADEON_MIN_FILTER_LINEAR_MIP_NEAREST;
       break;
    case GL_NEAREST_MIPMAP_LINEAR:
-      t->setup.tex_cntl |= RADEON_MIN_BLEND_MIPLINEAR;
+      t->setup.pp_txfilter |= RADEON_MIN_FILTER_NEAREST_MIP_LINEAR;
       break;
    case GL_LINEAR_MIPMAP_LINEAR:
-      t->setup.tex_cntl |= RADEON_MIN_BLEND_LINEARMIPLINEAR;
+      t->setup.pp_txfilter |= RADEON_MIN_FILTER_LINEAR_MIP_LINEAR;
       break;
    }
 
    switch ( magf ) {
    case GL_NEAREST:
-      t->setup.tex_cntl |= RADEON_MAG_BLEND_NEAREST;
+      t->setup.pp_txfilter |= RADEON_MAG_FILTER_NEAREST;
       break;
    case GL_LINEAR:
-      t->setup.tex_cntl |= RADEON_MAG_BLEND_LINEAR;
+      t->setup.pp_txfilter |= RADEON_MAG_FILTER_LINEAR;
       break;
    }
-#endif
 }
 
 /* Set the texture border color */
 static void radeonSetTexBorderColor( radeonTexObjPtr t, GLubyte c[4] )
 {
-#if 0
-   t->setup.tex_border_color = radeonPackColor( 32, c[0], c[1], c[2], c[3] );
-#endif
+   t->setup.pp_border_color = radeonPackColor( 32, c[0], c[1], c[2], c[3] );
 }
 
 
@@ -1424,6 +1379,7 @@ static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
 			  GLenum pname, const GLfloat *param )
 {
    radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );
+   radeonTexObjPtr t;
    struct gl_texture_unit *texUnit;
    GLubyte c[4];
    CARD32 col;
@@ -1445,14 +1401,13 @@ static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
       texUnit = &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
       FLOAT_RGBA_TO_UBYTE_RGBA( texUnit->EnvColor, c );
       col = radeonPackColor( 32, c[0], c[1], c[2], c[3] );
-#if 0
-      if ( radeon_ctx->setup.constant_color_c != col ) {
+      t = radeon_ctx->CurrentTexObj[ctx->Texture.CurrentUnit];
+      if ( t->setup.pp_tfactor != col ) {
 	 FLUSH_BATCH( radeon_ctx );
-	 radeon_ctx->setup.constant_color_c = col;
+	 t->setup.pp_tfactor = col;
 
 	 radeon_ctx->new_state |= RADEON_NEW_TEXTURE;
       }
-#endif
       break;
 
    case GL_TEXTURE_LOD_BIAS_EXT:
@@ -1475,6 +1430,7 @@ static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
       }
       if ( radeon_ctx->lod_bias != bias ) {
 	 FLUSH_BATCH( radeon_ctx );
+	 /* FIXME: Add support for setting the LOD bias to pp_txfilter */
 	 radeon_ctx->lod_bias = bias;
 
 	 radeon_ctx->new_state |= RADEON_NEW_RENDER;
@@ -1544,10 +1500,6 @@ static void radeonDDTexSubImage( GLcontext *ctx, GLenum target,
       UNLOCK_HARDWARE( radeon_ctx );
 
       /* Update the context state */
-#if 0
-      radeon_ctx->setup.tex_cntl_c |= RADEON_TEX_CACHE_FLUSH;
-#endif
-
       radeon_ctx->new_state |= RADEON_NEW_TEXTURE;
    }
 }

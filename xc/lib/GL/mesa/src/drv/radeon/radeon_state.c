@@ -502,15 +502,6 @@ static void radeonUpdateRenderAttrib( GLcontext *ctx )
     CARD32 p = radeon_ctx->setup.pp_cntl;
     CARD32 r = radeon_ctx->setup.rb3d_cntl;
 
-#if 0
-    /* This is stored in the PP_TEXFILTER_# register and should go in
-       radeon_tex.c */
-    CARD32 bias = radeon_ctx->lod_bias & 0xff;;
-
-    p &= ~RADEON_LOD_BIAS_MASK;
-    p |= (bias << RADEON_LOD_BIAS_SHIFT);
-#endif
-
     if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
 	p |=  RADEON_SPECULAR_ENABLE;
     } else {
@@ -1153,7 +1144,8 @@ void radeonDDInitState( radeonContextPtr radeon_ctx )
     radeon_ctx->setup.rb3d_blendcntl    =
 	RADEON_SRC_BLEND_GL_ONE  |
 	RADEON_DST_BLEND_GL_ZERO;
-    radeon_ctx->setup.rb3d_depthoffset  = 0x00000000;
+    radeon_ctx->setup.rb3d_depthoffset  =
+	radeon_ctx->radeonScreen->depthOffset;
     radeon_ctx->setup.rb3d_depthpitch   =
 	(radeon_ctx->radeonScreen->depthPitch & RADEON_DEPTHPITCH_MASK) |
 	RADEON_DEPTH_ENDIAN_NO_SWAP;

@@ -110,10 +110,10 @@ do {									\
 #define COORD								\
 do {									\
    GLfloat *win = VB->Win.data[i];					\
-   v->v.x =               win[0];					\
-   v->v.y =  radeon_height - win[1];					\
-   v->v.z =       scale * win[2];					\
-   v->v.rhw = v->v.rhw2 = win[3];					\
+   v->v.x =                   win[0] + x_offset;			\
+   v->v.y =   radeon_height - win[1] + y_offset;			\
+   v->v.z =           scale * win[2];					\
+   v->v.rhw =     v->v.rhw2 = win[3];					\
 } while (0)
 
 #else /* USE_RHW2 */
@@ -123,10 +123,10 @@ do {									\
 #define COORD								\
 do {									\
     GLfloat *win = VB->Win.data[i];					\
-    v->v.x =                win[0];					\
-    v->v.y =   radeon_height - win[1];					\
-    v->v.z =        scale * win[2];					\
-    v->v.rhw =              win[3];					\
+    v->v.x =                   win[0] + x_offset;			\
+    v->v.y =   radeon_height - win[1] + y_offset;			\
+    v->v.z =           scale * win[2];					\
+    v->v.rhw =                 win[3];					\
 } while (0)								\
 
 #endif /* USE_RHW2 */
@@ -137,16 +137,19 @@ do {									\
 #define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,tex1_4,spec,fog)	\
 static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 {									\
-   radeonContextPtr        radeon_ctx    = RADEON_CONTEXT(VB->ctx);		\
+   radeonContextPtr      radeon_ctx = RADEON_CONTEXT(VB->ctx);		\
    __DRIdrawablePrivate *dPriv      = radeon_ctx->driDrawable;		\
-   radeonVertexPtr         v;						\
+   radeonVertexPtr       v;						\
    GLfloat               (*tc0)[4];					\
    GLfloat               (*tc1)[4];					\
    GLfloat               radeon_height = dPriv->h;			\
    GLfloat               scale = radeon_ctx->depth_scale;		\
+   GLfloat               x_offset = dPriv->x + SUBPIXEL_X;		\
+   GLfloat               y_offset = dPriv->y + SUBPIXEL_Y;		\
    int                   i;						\
 									\
    (void) radeon_height; (void) radeon_ctx; (void) scale;		\
+   (void) x_offset; (void) y_offset;					\
 									\
    gl_import_client_data(VB, VB->ctx->RenderFlags,			\
 			 (VB->ClipOrMask				\

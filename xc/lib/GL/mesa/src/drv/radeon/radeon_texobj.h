@@ -71,9 +71,6 @@ struct radeon_tex_obj {
 
    GLint		totalSize;	/* Total size of the texture
 					   including all mipmap levels */
-   GLuint		internFormat;	/* Internal GL format used to store
-					   texture on card */
-   CARD32		textureFormat;	/* Actual hardware format */
    GLint		texelBytes;	/* Number of bytes per texel */
 
    radeon_texture_regs_t setup;		/* Setup regs for texture */
