@@ -1106,6 +1106,7 @@ DRIWakeupHandler(
 	DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
 
 	if (pDRIPriv &&
+	    pDRIPriv->directRenderingSupport == TRUE &&
 	    pDRIPriv->pDriverInfo->wrap.WakeupHandler)
 	    (*pDRIPriv->pDriverInfo->wrap.WakeupHandler)(i, wakeupData,
 							 result, pReadmask);
@@ -1125,6 +1126,7 @@ DRIBlockHandler(
 	DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
 
 	if (pDRIPriv &&
+	    pDRIPriv->directRenderingSupport == TRUE &&
 	    pDRIPriv->pDriverInfo->wrap.BlockHandler)
 	    (*pDRIPriv->pDriverInfo->wrap.BlockHandler)(i, blockData,
 							pTimeout, pReadmask);
