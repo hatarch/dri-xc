@@ -1478,35 +1478,29 @@ fxDDInitExtensions(GLcontext * ctx)
 int
 fxDDInitFxMesaContext(fxMesaContext fxMesa)
 {
-    /* Get Glide3vn function pointers */
+    /* Get Glide3 extension function pointers */
     {
-        void *handle;
-        grStencilFuncPtr = grGetProcAddress("grStencilFunc");
-        grStencilMaskPtr = grGetProcAddress("grStencilMask");
-        grStencilOpPtr = grGetProcAddress("grStencilOp");
-        grBufferClearExtPtr = grGetProcAddress("grBufferClearExt");
-        grColorMaskExtPtr = grGetProcAddress("grColorMaskExt");
-        ASSERT(grStencilFuncPtr);
-        ASSERT(grStencilMaskPtr);
-        ASSERT(grStencilOpPtr);
-        ASSERT(grBufferClearExtPtr);
-        ASSERT(grColorMaskExtPtr);
-       /*
-        * These are not exported by Glide.
-        */
-        handle = dlopen(NULL, RTLD_NOW | RTLD_GLOBAL);
+        void *handle = dlopen(NULL, RTLD_NOW | RTLD_GLOBAL);
         if (!handle) {
             txImgQuantizePtr = 0;
             txImgDequantizeFXT1Ptr = 0;
             txErrorSetCallbackPtr = 0;
             return 0;
-        } else {
+        }
+        else {
+           /*
+            * These are not exported by Glide.
+            */
             txImgQuantizePtr = dlsym(handle, "txImgQuantize");
             txImgDequantizeFXT1Ptr = dlsym(handle, "_txImgDequantizeFXT1");
             txErrorSetCallbackPtr = dlsym(handle, "txErrorSetCallback");
+            grStencilFuncPtr = dlsym(handle, "grStencilFunc");
+            grStencilMaskPtr = dlsym(handle, "grStencilMask");
+            grStencilOpPtr = dlsym(handle, "grStencilOp");
+            grBufferClearExtPtr = dlsym(handle, "grBufferClearExt");
+            grColorMaskExtPtr = dlsym(handle, "grColorMaskExt");
         }
         dlclose(handle);
-        /* call dlclose()? */
     }
 
     FX_setupGrVertexLayout(fxMesa);
