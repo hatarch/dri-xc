@@ -362,6 +362,7 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
    const struct gl_texture_format *texFormat;
    GLint txformat;
+   GLboolean done = GL_FALSE;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, __FUNCTION__"( %p, %d )\n", texObj, level );
@@ -382,28 +383,66 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
       FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, GL_TRUE );
       return;
    }
+   texFormat = texImage->TexFormat;
 
+   /* Initialize the rest of the main texture image record.
+    */
    texImage->FetchTexel = texImage->TexFormat->FetchTexel1D;
 
-   if ( texImage->Data ) {
+   /* Allocate space for the final texture image.  Even if we have to
+    * make two passes at the conversion, the final hardware-format image
+    * will end up in this block of memory.
+    */
+   if ( texImage->Data )
       FREE( texImage->Data );
-      texImage->Data = NULL;
-   }
-
-   texFormat = texImage->TexFormat;
 
    texImage->Data = (GLubyte *) MALLOC( texImage->Width *
 					texFormat->TexelBytes );
-   if ( !texImage->Data )
-      return;				/* FIXME: Report this error? */
-
-   if ( !_mesa_convert_texsubimage1d( texFormat->IntFormat,
-				      0, texImage->Width,
-				      format, type, packing,
-				      pixels, texImage->Data ) ) {
-      FREE( texImage->Data );
-      /* FIXME: ... */
+   if ( !texImage->Data ) {
+      _mesa_error( ctx, GL_OUT_OF_MEMORY, "glTexImage1D" );
       return;
+   }
+
+   /* First attempt at image conversion.  This is a fast path for common
+    * image formats, but can only be used when there are no pixel
+    * transfer operations enabled.
+    */
+   if ( !ctx->_ImageTransferState ) {
+      done = _mesa_convert_texsubimage1d( texFormat->IntFormat,
+					  0, texImage->Width,
+					  format, type, packing,
+					  pixels, texImage->Data );
+   }
+
+   /* Second attempt at image conversion.  This must not fail.
+    */
+   if ( !done ) {
+      GLint texelBytes = _mesa_components_in_format( texImage->Format );
+      GLubyte *temp;
+
+      temp = (GLubyte *) MALLOC( texImage->Width *  texelBytes );
+      if ( !temp ) {
+	 _mesa_error( ctx, GL_OUT_OF_MEMORY, "glTexImage1D" );
+	 return;
+      }
+
+      _mesa_transfer_teximage( ctx, 1, texImage->Format, temp,
+			       texImage->Width, 1, 1,
+			       0, 0, 0,
+			       0, 0,
+			       format, type, pixels, packing );
+
+      done = _mesa_convert_texsubimage1d( texFormat->IntFormat,
+					  0, texImage->Width,
+					  texImage->Format, CHAN_TYPE,
+					  &_mesa_native_packing,
+					  temp, texImage->Data );
+      FREE( temp );
+
+      if ( !done ) {
+	 _mesa_problem( ctx, "failed to convert texture" );
+	 return;
+      }
    }
 
    t->dirty_images |= (1 << level);
