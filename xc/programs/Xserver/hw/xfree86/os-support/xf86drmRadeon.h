@@ -227,6 +227,8 @@ extern int drmRadeonEngineReset( int fd );
 extern int drmRadeonFullScreen( int fd, int enable );
 
 extern int drmRadeonSwapBuffers( int fd );
+extern int drmRadeonFlipBuffers( int fd );
+
 extern int drmRadeonClear( int fd, unsigned int flags,
 			   unsigned int clear_color, unsigned int clear_depth,
 			   unsigned int color_mask, unsigned int stencil,

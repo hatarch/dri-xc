@@ -237,6 +237,15 @@ int drmRadeonSwapBuffers( int fd )
    }
 }
 
+int drmRadeonFlipBuffers( int fd )
+{
+   if ( ioctl( fd, DRM_IOCTL_RADEON_FLIP, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
 int drmRadeonClear( int fd, unsigned int flags,
 		    unsigned int clear_color, unsigned int clear_depth,
 		    unsigned int color_mask, unsigned int stencil,
