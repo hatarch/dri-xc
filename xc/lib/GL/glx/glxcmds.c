@@ -1609,7 +1609,7 @@ void GLX_PREFIX(glXDestroyWindow)(Display *dpy, GLXWindow window)
 GLXDrawable glXGetCurrentReadDrawable(void)
 {
     GLXContext gc = __glXGetCurrentContext();
-    return gc->currentDrawable;
+    return gc->currentReadable;
 }
 
 

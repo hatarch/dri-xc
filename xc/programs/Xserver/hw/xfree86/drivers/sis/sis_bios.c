@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_bios.c,v 1.15 2002/01/17 10:49:35 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_bios.c,v 1.17 2002/04/04 14:05:47 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86PciInfo.h"
@@ -11,7 +11,8 @@
 PDEBUG(static int scrnidx;)
 
 #if 0
-static UShort DRAMType[17][5]={{0x0C,0x0A,0x02,0x40,0x39},{0x0D,0x0A,0x01,0x40,0x48},
+static UShort DRAMType[17][5]=
+                    {{0x0C,0x0A,0x02,0x40,0x39},{0x0D,0x0A,0x01,0x40,0x48},
                      {0x0C,0x09,0x02,0x20,0x35},{0x0D,0x09,0x01,0x20,0x44},
                      {0x0C,0x08,0x02,0x10,0x31},{0x0D,0x08,0x01,0x10,0x40},
                      {0x0C,0x0A,0x01,0x20,0x34},{0x0C,0x09,0x01,0x08,0x32},
@@ -21,8 +22,8 @@ static UShort DRAMType[17][5]={{0x0C,0x0A,0x02,0x40,0x39},{0x0D,0x0A,0x01,0x40,0
                      {0x0B,0x08,0x01,0x04,0x20},{0x0A,0x08,0x01,0x02,0x10},
                      {0x09,0x08,0x01,0x01,0x00}};
 #endif
-
-static UShort MDA_DAC[]={0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+static UShort MDA_DAC[]=
+              {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
                0x15,0x15,0x15,0x15,0x15,0x15,0x15,0x15,
                0x15,0x15,0x15,0x15,0x15,0x15,0x15,0x15,
                0x3F,0x3F,0x3F,0x3F,0x3F,0x3F,0x3F,0x3F,
@@ -31,7 +32,8 @@ static UShort MDA_DAC[]={0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
                0x15,0x15,0x15,0x15,0x15,0x15,0x15,0x15,
                0x3F,0x3F,0x3F,0x3F,0x3F,0x3F,0x3F,0x3F};
 
-static UShort CGA_DAC[]={0x00,0x10,0x04,0x14,0x01,0x11,0x09,0x15,
+static UShort CGA_DAC[]=
+              {0x00,0x10,0x04,0x14,0x01,0x11,0x09,0x15,
                0x00,0x10,0x04,0x14,0x01,0x11,0x09,0x15,
                0x2A,0x3A,0x2E,0x3E,0x2B,0x3B,0x2F,0x3F,
                0x2A,0x3A,0x2E,0x3E,0x2B,0x3B,0x2F,0x3F,
@@ -40,7 +42,8 @@ static UShort CGA_DAC[]={0x00,0x10,0x04,0x14,0x01,0x11,0x09,0x15,
                0x2A,0x3A,0x2E,0x3E,0x2B,0x3B,0x2F,0x3F,
                0x2A,0x3A,0x2E,0x3E,0x2B,0x3B,0x2F,0x3F};
 
-static UShort EGA_DAC[]={0x00,0x10,0x04,0x14,0x01,0x11,0x05,0x15,
+static UShort EGA_DAC[]=
+              {0x00,0x10,0x04,0x14,0x01,0x11,0x05,0x15,
                0x20,0x30,0x24,0x34,0x21,0x31,0x25,0x35,
                0x08,0x18,0x0C,0x1C,0x09,0x19,0x0D,0x1D,
                0x28,0x38,0x2C,0x3C,0x29,0x39,0x2D,0x3D,
@@ -49,7 +52,8 @@ static UShort EGA_DAC[]={0x00,0x10,0x04,0x14,0x01,0x11,0x05,0x15,
                0x0A,0x1A,0x0E,0x1E,0x0B,0x1B,0x0F,0x1F,
                0x2A,0x3A,0x2E,0x3E,0x2B,0x3B,0x2F,0x3F};
 
-static UShort VGA_DAC[]={0x00,0x10,0x04,0x14,0x01,0x11,0x09,0x15,
+static UShort VGA_DAC[]=
+              {0x00,0x10,0x04,0x14,0x01,0x11,0x09,0x15,
                0x2A,0x3A,0x2E,0x3E,0x2B,0x3B,0x2F,0x3F,
                0x00,0x05,0x08,0x0B,0x0E,0x11,0x14,0x18,
                0x1C,0x20,0x24,0x28,0x2D,0x32,0x38,0x3F,
@@ -70,17 +74,19 @@ static UShort  ModeIndex_1280x1024[] = {0x3A, 0x4D, 0x4E, 0x65};
 static UShort  ModeIndex_1600x1200[] = {0x3C, 0x3D, 0x3E, 0x66};
 static UShort  ModeIndex_1920x1440[] = {0x68, 0x69, 0x6A, 0x6B};
 static UShort  RefreshRate[8][8] = { 
-    {60, 72, 75, 85, 100, 120, 160, 200}, /* 640x480 */
-    {56, 60, 72, 75,  85, 100, 120, 160}, /* 800x600 */
-    {43, 60, 70, 75,  85, 100, 120,   0}, /* 1024x768 */
-    {43, 60, 75, 85,   0,   0,   0,   0}, /* 1280x1024 */
-    {60, 65, 70, 75,  85,   0,   0,   0}, /* 1600x1200 */
-    {60, 0 , 0 , 0 , 0  , 0  , 0  , 0  }, /* 720x480 */
-    {50, 0 , 0 , 0 , 0  , 0  , 0  , 0  }, /* 720x576 */
-    {60, 0 , 0 , 0 , 0  , 0  , 0  , 0  }}; /* 1920x1440 */
+                         {60, 72, 75, 85, 100, 120, 160, 200}, /* 640x480 */
+                         {56, 60, 72, 75,  85, 100, 120, 160}, /* 800x600 */
+                         {43, 60, 70, 75,  85, 100, 120,   0}, /* 1024x768 */
+                         {43, 60, 75, 85,   0,   0,   0,   0}, /* 1280x1024 */
+                         {60, 65, 70, 75,  85,   0,   0,   0}, /* 1600x1200 */
+                         {60, 0 , 0 , 0 , 0  , 0  , 0  , 0  }, /* 720x480 */
+                         {50, 0 , 0 , 0 , 0  , 0  , 0  , 0  }, /* 720x576 */
+ 			{60, 0 , 0 , 0 , 0  , 0  , 0  , 0  }}; /* 1920x1440 */
+
 #define MODEID_OFF 0x449
 
-static UShort StResInfo[5][2]={{640,400},{640,350},{720,400},{720,350},{640,480}};
+static UShort StResInfo[5][2]=
+                       {{640,400},{640,350},{720,400},{720,350},{640,480}};
 static UShort ModeResInfo[15][4]={{320,200,8,8},{320,240,8,8},{320,400,8,8},
                        {400,300,8,8},{512,384,8,8},{640,400,8,16},
                        {640,480,8,16},{800,600,8,16},{1024,768,8,16},
@@ -174,9 +180,9 @@ static UShort PALTiming[61]={ 0x019,0x052,0x035,0x06E,0x004,0x038,0x03D,0x070,
                     0x092,0x08F,0x040,0x060,0x080,0x014,0x090,0x08C,
                     0x060,0x014,0x063,0x000,0x040,
                     0x0003E,0x002E1,0x00028};    /* Ajust xxx */
-
 #if 0
-static UShort NTSCGroup3Data[63]= {0x000,0x014,0x015,0x025,0x055,0x015,0x00B,0x089,
+static UShort NTSCGroup3Data[63]= 
+                        {0x000,0x014,0x015,0x025,0x055,0x015,0x00B,0x089,
                          0x0D7,0x040,0x0B0,0x0B0,0x0FF,0x0C4,0x045,0x0A6,
                          0x025,0x02F,0x067,0x0F6,0x0BF,0x0FF,0x08E,0x020,
                          0x08C,0x0DA,0x060,0x092,0x0C8,0x055,0x08B,0x000,
@@ -185,7 +191,8 @@ static UShort NTSCGroup3Data[63]= {0x000,0x014,0x015,0x025,0x055,0x015,0x00B,0x0
                          0x000,0x051,0x00F,0x00F,0x008,0x00F,0x008,0x06F,
                          0x018,0x005,0x005,0x005,0x04C,0x0AA,0x001};
 
-static UShort PALGroup3Data[63]={0x000,0x01A,0x022,0x063,0x062,0x022,0x008,0x085,
+static UShort PALGroup3Data[63]=
+                      {0x000,0x01A,0x022,0x063,0x062,0x022,0x008,0x085,
                        0x0C3,0x020,0x0A4,0x0A4,0x055,0x047,0x02A,0x0A6,
                        0x025,0x02F,0x047,0x0FA,0x0C8,0x0FF,0x08E,0x020,
                        0x08C,0x0DC,0x060,0x092,0x0C8,0x04F,0x085,0x000,
@@ -200,36 +207,26 @@ static UShort Part1[41]={0x30, 0x16, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x00,
                   0x15, 0xff, 0xa0, 0x00, 0x01, 0x03, 0x2c, 0x11, 
                   0x92};
 #endif
-
 static UShort   P3c4,P3d4,P3c0,P3ce,P3c2,P3ca,P3c6,P3c7,P3c8,P3c9,P3da;
-static UShort   CRT1VCLKLen;      /*VCLKData table length of bytes of each entry*/
-#if 0
-static UShort   flag_clearbuffer; /*0: no clear frame buffer 1:clear frame buffer*/
-static int      RAMType;
-#endif
-static int      ModeIDOffset,StandTable,CRT1Table,ScreenOffset,VCLKData;
-#if 0
-static int	MCLKData, ECLKData;
-#endif
+      /*VCLKData table length of bytes of each entry*/
+static UShort   CRT1VCLKLen;
+      /*0: no clear frame buffer 1:clear frame buffer*/
+static int      ModeIDOffset,StandTable,CRT1Table,ScreenOffset;
+static int     VCLKData;
 static int      REFIndex,ModeType;
 static UShort   IF_DEF_LVDS;
 static UShort   IF_DEF_HiVision;
 static UShort   IF_DEF_CH7005;
-static UShort VBInfo, SetFlag,RVBHCFACT,RVBHCMAX,VGAVT,VGAHT,VT,HT,VGAVDE,VGAHDE;
-static UShort VDE,HDE,RVBHRS,NewFlickerMode,RY1COE,RY2COE,RY3COE,RY4COE;                
+static UShort   VBInfo, SetFlag,RVBHCFACT,RVBHCMAX,VGAVT,VGAHT;
+static UShort   VT,HT,VGAVDE,VGAHDE;
+static UShort VDE,HDE,RVBHRS,NewFlickerMode,RY1COE,RY2COE,RY3COE,RY4COE;
 static UShort LCDResInfo,LCDTypeInfo,LCDInfo,VCLKLen;
 static UShort LCDHDES,LCDVDES;
 static UShort DDC_Port;
 static UShort DDC_Index;
 static UShort DDC_DataShift;
 static UShort DDC_DeviceAddr;
-#if 0
-static UShort DDC_Flag;
-#endif
 static UShort DDC_ReadAddr;
-#if 0
-static UShort DDC_Buffer;
-#endif
 
 static Bool SearchModeID(ULong ROMAddr, UShort ModeNo);
 static Bool CheckMemorySize(ULong ROMAddr);
@@ -252,7 +249,7 @@ static void WriteDAC(UShort dl, UShort ah, UShort al, UShort dh);
 static void DisplayOn(void);
 static void DisplayOff(void);
 static void SetReg3(UShort port, UShort data);
-/* static UShort SiSGetReg1(UShort port, UShort index); */
+/* static UShort GetReg1(UShort port, UShort index); */
 static UShort GetReg2(UShort port);
 static UShort GetModeIDLength(ULong ROMAddr, UShort ModeNo);
 static UShort GetRefindexLength(ULong ROMAddr, UShort ModeNo);
@@ -345,7 +342,8 @@ static void SetSCLKHigh(void);
 static void DDC2Delay(void);
 static UShort CheckACK(void);
 
-void SiSRegInit(UShort BaseAddr)
+void 
+SiSRegInit(UShort BaseAddr)
 {
    P3c4=BaseAddr+0x14;
    P3d4=BaseAddr+0x24;
@@ -371,24 +369,24 @@ Bool SiSBIOSSetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
     UShort  Rate;
     
     SiSRegInit(BaseAddr); /* TW: Set global SiS Regs definitions */
- 
-
-   ModeNo = SiSCalcModeIndex(pScrn, mode);
+    
+    
+    PDEBUG(scrnidx = pScrn->scrnIndex;)
+       
+   ModeNo = sisCalcModeIndex(pScrn, mode);
    if (!ModeNo) return FALSE;
    xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Mode # 0x%2.2x\n",ModeNo);
-
-   SiSSetReg1(P3c4,0x05,0x86); /* TW: Unlock regs */
-
-   PDEBUG(scrnidx = pScrn->scrnIndex);
-   
+  
+   sisSetReg1(P3c4,0x05,0x86); /* TW: Unlock regs */
+ 
    Rate = CalcRefreshRate(pScrn, mode);
-   SiSSetReg1(P3d4, 0x33, Rate);
-
+   sisSetReg1(P3d4, 0x33, Rate);
+   
    /* TW: Enable PCI adressing (0x80) & MMIO enable (0x1) & ? (0x40) */
-   SiSSetReg1(P3c4, 0x20, 0xa1);
+   sisSetReg1(P3c4, 0x20, 0xa1);
    /* TW: Enable 2D (0x42) & 3D accelerator (0x18) */
-   SiSSetReg1(P3c4, 0x1E, 0x5A);
-
+   sisSetReg1(P3c4, 0x1E, 0x5A);
+  
    if(pSiS->VBFlags & VB_LVDS)
       IF_DEF_LVDS = 1;
    else
@@ -406,7 +404,7 @@ Bool SiSBIOSSetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    /* replace GetSenseStatus,SetTVSystem,SetDisplayInfo */
 
    DisplayOff();
-   SiSSetReg1(P3c4,0x05,0x86);                     /* 1.Openkey */
+   sisSetReg1(P3c4,0x05,0x86);                     /* 1.Openkey */
    temp=SearchModeID(ROMAddr,ModeNo);           /* 2.Get ModeID Table */
    if(temp==0)  return(0);
 
@@ -420,10 +418,10 @@ Bool SiSBIOSSetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
    PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "VBInfo = 0x%x\n", VBInfo));
    
-   cr30flag=(UChar)SiSGetReg1(P3d4,0x30);
+   cr30flag=(UChar)sisGetReg1(P3d4,0x30);
    if(((cr30flag&0x01)==1)||((cr30flag&0x02)==0)){
      /* if cr30 d[0]=1 or d[1]=0 set crt1 */
-     SiSSetReg1(P3d4,0x34,ModeNo);
+     sisSetReg1(P3d4,0x34,ModeNo);
      /* set CR34->CRT1 ModeNofor CRT2 FIFO */
      GetModePtr(ROMAddr,ModeNo);                  /* 4.GetModePtr */
      SetSeqRegs(ROMAddr);                         /* 5.SetSeqRegs */
@@ -451,7 +449,7 @@ Bool SiSBIOSSetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
                      SetInterlace(ROMAddr,ModeNo);
      LoadDAC(ROMAddr);
    }
-   cr31flag=(UChar)SiSGetReg1(P3d4,0x31);
+   cr31flag=(UChar)sisGetReg1(P3d4,0x31);
    if(((cr30flag&0x01)==1)||((cr30flag&0x03)==0x02)||
      (((cr30flag&0x03)==0x00)&&((cr31flag&0x20)==0x20))) {
      /* if CR30 d[0]=1 or d[1:0]=10, set CRT2 or cr30 cr31== 0x00 0x20 */
@@ -499,7 +497,7 @@ static Bool CheckMemorySize(ULong ROMAddr)
   memorysize=memorysize>MemorySizeShift;
   memorysize++;                                        /* Get memory size  */
 
-  temp=SiSGetReg1(P3c4,0x14);                             /* Get DRAM Size    */
+  temp=sisGetReg1(P3c4,0x14);                          /* Get DRAM Size    */
   temp=temp&0x3F;
   temp++;
 
@@ -528,7 +526,7 @@ static void SetSeqRegs(ULong ROMAddr)
    UChar SRdata;
    UShort i;
 
-   SiSSetReg1(P3c4,0x00,0x03);                        /* Set SR0               */
+   sisSetReg1(P3c4,0x00,0x03);                        /* Set SR0               */
    StandTable=StandTable+0x05;
    SRdata=*((UChar *)(ROMAddr+StandTable));        /* Get SR01 from file    */
    if(IF_DEF_LVDS==1){
@@ -548,13 +546,13 @@ static void SetSeqRegs(ULong ROMAddr)
      }
    }
    SRdata=SRdata|0x20;
-   SiSSetReg1(P3c4,0x01,SRdata);                      /* Set SR1               */
+   sisSetReg1(P3c4,0x01,SRdata);                      /* Set SR1               */
    PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "SeqReg 1 -> 0x%x\n", SRdata));
    for(i=02;i<=04;i++) {
      StandTable++;
      SRdata=*((UChar *)(ROMAddr+StandTable));      /* Get SR2,3,4 from file */
      PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "SeqReg %x -> 0x%x\n", i, SRdata));
-     SiSSetReg1(P3c4,i,SRdata);                       /* Set SR2 3 4           */
+     sisSetReg1(P3c4,i,SRdata);                       /* Set SR2 3 4           */
    }
 }
 
@@ -573,14 +571,14 @@ static void SetCRTCRegs(ULong ROMAddr)
   UChar CRTCdata;
   UShort i;
 
-  CRTCdata=(UChar)SiSGetReg1(P3d4,0x11);
+  CRTCdata=(UChar)sisGetReg1(P3d4,0x11);
   CRTCdata=CRTCdata&0x7f;
-  SiSSetReg1(P3d4,0x11,CRTCdata);                     /* Unlock CRTC        */
+  sisSetReg1(P3d4,0x11,CRTCdata);                     /* Unlock CRTC        */
 
   for(i=0;i<=0x18;i++) {
      StandTable++;
      CRTCdata=*((UChar *)(ROMAddr+StandTable));    /* Get CRTC from file */
-     SiSSetReg1(P3d4,i,CRTCdata);                     /* Set CRTC(3d4)      */
+     sisSetReg1(P3d4,i,CRTCdata);                     /* Set CRTC(3d4)      */
      PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "CRTReg %x -> 0x%x\n", i, CRTCdata));
   }
 }
@@ -610,7 +608,8 @@ static void SetATTRegs(ULong ROMAddr)
      GetReg2(P3da);                              /* reset 3da        */
      SetReg3(P3c0,i);                            /* set index        */
      SetReg3(P3c0,ARdata);                       /* set data         */
-     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "AttReg index %d -> 0x%x\n", i, ARdata));
+     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "AttReg index %d -> 0x%x\n",
+		       i, ARdata));
    }
 
    GetReg2(P3da);                                /* reset 3da        */
@@ -628,13 +627,13 @@ static void SetGRCRegs(ULong ROMAddr)
    for(i=0;i<=0x08;i++) {
      StandTable++;
      GRdata=*((UChar *)(ROMAddr+StandTable));    /* Get GR from file */
-     SiSSetReg1(P3ce,i,GRdata);                     /* Set GR(3ce)      */
+     sisSetReg1(P3ce,i,GRdata);                     /* Set GR(3ce)      */
      PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "GRCReg %x -> 0x%x\n", i, GRdata));
    }
    if(ModeType>ModeVGA){
-     GRdata=(UChar)SiSGetReg1(P3ce,0x05);
+     GRdata=(UChar)sisGetReg1(P3ce,0x05);
      GRdata=GRdata&0xBF;
-     SiSSetReg1(P3ce,0x05,GRdata);
+     sisSetReg1(P3ce,0x05,GRdata);
    }
 }
 
@@ -642,7 +641,7 @@ static void ClearExt1Regs()
 {
   UShort i;
 
-  for(i=0x0A;i<=0x0E;i++) SiSSetReg1(P3c4,i,0x00);      /* Clear SR0A-SR0E */
+  for(i=0x0A;i<=0x0E;i++) sisSetReg1(P3c4,i,0x00);      /* Clear SR0A-SR0E */
 }
 
 
@@ -654,7 +653,7 @@ static Bool GetRatePtr(ULong ROMAddr, UShort ModeNo)
 
   if(ModeNo<0x14) return(FALSE);                       /* Mode No <= 13h then return */
 
-  index=SiSGetReg1(P3d4,0x33);                            /* Get 3d4 CRTC33   */
+  index=sisGetReg1(P3d4,0x33);                         /* Get 3d4 CRTC33   */
   index=index&0x0F;                                    /* Frame rate index */
   if(index!=0) index--;
   REFIndex=*((UShort *)(ROMAddr+ModeIDOffset+0x04));   /* si+Ext_point   */
@@ -700,43 +699,43 @@ static void SetCRT1CRTC(ULong ROMAddr)
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "CRT1CRT: CRT1Table %x index %d CRT1Len %d REFIndex %x",
 		CRT1Table, index, CRT1Len, REFIndex));
 
-  data=(UChar)SiSGetReg1(P3d4,0x11);
+  data=(UChar)sisGetReg1(P3d4,0x11);
   data=data&0x7F;
-  SiSSetReg1(P3d4,0x11,data);                            /* Unlock CRTC */
+  sisSetReg1(P3d4,0x11,data);                            /* Unlock CRTC */
 
   CRT1Table--;
   for(i=0;i<=0x05;i++) {
     CRT1Table++;
     data=*((UChar *)(ROMAddr+CRT1Table));
-    SiSSetReg1(P3d4,i,data);
+    sisSetReg1(P3d4,i,data);
   }
   for(i=0x06;i<=0x07;i++) {
     CRT1Table++;
     data=*((UChar *)(ROMAddr+CRT1Table));
-    SiSSetReg1(P3d4,i,data);
+    sisSetReg1(P3d4,i,data);
   }
   for(i=0x10;i<=0x12;i++) {
     CRT1Table++;
     data=*((UChar *)(ROMAddr+CRT1Table));
-    SiSSetReg1(P3d4,i,data);
+    sisSetReg1(P3d4,i,data);
   }
   for(i=0x15;i<=0x16;i++) {
     CRT1Table++;
     data=*((UChar *)(ROMAddr+CRT1Table));
-    SiSSetReg1(P3d4,i,data);
+    sisSetReg1(P3d4,i,data);
   }
   for(i=0x0A;i<=0x0C;i++) {
     CRT1Table++;
     data=*((UChar *)(ROMAddr+CRT1Table));
-    SiSSetReg1(P3c4,i,data);
+    sisSetReg1(P3c4,i,data);
   }
 
   CRT1Table++;
   data=*((UChar *)(ROMAddr+CRT1Table));
   data=data&0xE0;
-  SiSSetReg1(P3c4,0x0E,data);
+  sisSetReg1(P3c4,0x0E,data);
 
-  data=(UChar)SiSGetReg1(P3d4,0x09);
+  data=(UChar)sisGetReg1(P3d4,0x09);
   data=data&0xDF;
   i=*((UChar *)(ROMAddr+CRT1Table));
   i=i&0x01;
@@ -745,9 +744,9 @@ static void SetCRT1CRTC(ULong ROMAddr)
   i=*((UShort *)(ROMAddr+ModeIDOffset+0x01));
   i=i&DoubleScanMode;
   if(i) data=data|0x80;
-  SiSSetReg1(P3d4,0x09,data);
+  sisSetReg1(P3d4,0x09,data);
 
-  if(ModeType>0x03) SiSSetReg1(P3d4,0x14,0x4F);
+  if(ModeType>0x03) sisSetReg1(P3d4,0x14,0x4F);
 }
 
 static void SetCRT1Offset(ULong ROMAddr)
@@ -781,16 +780,16 @@ static void SetCRT1Offset(ULong ROMAddr)
    temp2=temp;
    temp=temp>>8;                                         /* ah */
    temp=temp&0x0F;
-   i=SiSGetReg1(P3c4,0x0E);
+   i=sisGetReg1(P3c4,0x0E);
    i=i&0xF0;
    i=i|temp;
    PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT1Offset) 0e = 0x%x\n", i));
-   SiSSetReg1(P3c4,0x0E,i);
+   sisSetReg1(P3c4,0x0E,i);
 
    temp=(UChar)temp2;
    temp=temp&0xFF;                                        /* al */
    PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT1Offset) 13 = 0x%x\n", temp));
-   SiSSetReg1(P3d4,0x13,temp);
+   sisSetReg1(P3d4,0x13,temp);
 
    temp2=*((UShort *)(ROMAddr+REFIndex+0x00));
    temp2=temp2&InterlaceMode;
@@ -802,7 +801,7 @@ static void SetCRT1Offset(ULong ROMAddr)
    if(al==0) ah=ah+1;
    else ah=ah+2;
    PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT1Offset) 10 = 0x%x\n", ah));
-   SiSSetReg1(P3c4,0x10,ah);
+   sisSetReg1(P3c4,0x10,ah);
 }
 
 static void SetCRT1VCLK(ULong ROMAddr)
@@ -818,14 +817,15 @@ static void SetCRT1VCLK(ULong ROMAddr)
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "VCLKData %x CRT1VCLKLen %x index %x data %x SiS_BIOS_REFIndex %x\n",
 			VCLKData, CRT1VCLKLen, index, data, REFIndex));
 
-  SiSSetReg1(P3c4,0x31,0);
+  sisSetReg1(P3c4,0x31,0);
   for(i=0x2B;i<=0x2C;i++) {
      data=*((UChar *)(ROMAddr+VCLKData));
-     SiSSetReg1(P3c4,i,data);
-     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT1VCLK) Reg %x -> 0x%x\n", i, data));
+     sisSetReg1(P3c4,i,data);
+     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT1VCLK) Reg %x -> 0x%x\n",
+		       i, data));
      VCLKData++;
   }
-  SiSSetReg1(P3c4,0x2D,0x80);
+  sisSetReg1(P3c4,0x2D,0x80);
 }
 
 
@@ -847,29 +847,29 @@ static void SetCRT1ModeRegs(ULong ROMAddr, UShort ModeNo)
    data=data&InterlaceMode;
    if(data) data2=data2|0x20;
    PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT1ModeRegs) 06 -> 0x%x\n", data2));
-   SiSSetReg1(P3c4,0x06,data2);
+   sisSetReg1(P3c4,0x06,data2);
 
-   data=SiSGetReg1(P3c4,0x01);
+   data=sisGetReg1(P3c4,0x01);
    data=data&0xF7;
    data2=*((UShort *)(ROMAddr+ModeIDOffset+0x01));
    data2=data2&HalfDCLK;
    if(data2) data=data|0x08;
-   SiSSetReg1(P3c4,0x01,data);
+   sisSetReg1(P3c4,0x01,data);
 
-   data=SiSGetReg1(P3c4,0x0F);
+   data=sisGetReg1(P3c4,0x0F);
    data=data&0xF7;
    data2=*((UShort *)(ROMAddr+ModeIDOffset+0x01));
    data2=data2&LineCompareOff;
    if(data2) data=data|0x08;
-   SiSSetReg1(P3c4,0x0F,data);
+   sisSetReg1(P3c4,0x0F,data);
 
-   data=SiSGetReg1(P3c4,0x21);
+   data=sisGetReg1(P3c4,0x21);
    data=data&0x1F;
    if(ModeType==0x00) data=data|0x60;                /* Text Mode */
    else if(ModeType<=0x02) data=data|0x00;           /* EGA Mode  */
    else data=data|0xA0;                              /* VGA Mode  */
    PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT1ModeRegs) 21 -> 0x%x\n", data));
-   SiSSetReg1(P3c4,0x21,data);
+   sisSetReg1(P3c4,0x21,data);
 }
 
 /* TW: values identical to sisfb */
@@ -888,25 +888,25 @@ static void SetVCLKState(ULong ROMAddr, UShort ModeNo)
 
   if(ModeNo<=0x13) VCLK=0;
 
-  data=SiSGetReg1(P3c4,0x07);
+  data=sisGetReg1(P3c4,0x07);
   data=data&0x7B;
   if(VCLK>150) data=data|0x80;                      /* VCLK > 150; TW: was >= */
-  SiSSetReg1(P3c4,0x07,data);
+  sisSetReg1(P3c4,0x07,data);
 
-  data=SiSGetReg1(P3c4,0x32);
+  data=sisGetReg1(P3c4,0x32);
   data=data&0xD7;
   if(VCLK>=150) data=data|0x08;                     /* VCLK > 150 */
-  SiSSetReg1(P3c4,0x32,data);
+  sisSetReg1(P3c4,0x32,data);
 
   data2=0x03;
   if(VCLK>=135) data2=0x02;	/* TW: was > */
   if(VCLK>=160) data2=0x01;     /* TW: was > */
   if(VCLK>260) data2=0x00;
 
-  data=SiSGetReg1(P3c4,0x07);
+  data=sisGetReg1(P3c4,0x07);
   data=data&0xFC;
   data=data|data2;
-  SiSSetReg1(P3c4,0x07,data);
+  sisSetReg1(P3c4,0x07,data);
 }
 
 static void LoadDAC(ULong ROMAddr)
@@ -1009,21 +1009,21 @@ static void DisplayOn(void)
 {
    UShort data;
 
-   data=SiSGetReg1(P3c4,0x01);
+   data=sisGetReg1(P3c4,0x01);
    data=data&0xDF;
-   SiSSetReg1(P3c4,0x01,data);
+   sisSetReg1(P3c4,0x01,data);
 }
 
 static void DisplayOff(void)
 {
    UShort data;
 
-   data=SiSGetReg1(P3c4,0x01);
+   data=sisGetReg1(P3c4,0x01);
    data=data|0x20;
-   SiSSetReg1(P3c4,0x01,data);
+   sisSetReg1(P3c4,0x01,data);
 }
 
-void SiSSetReg1(UShort port, UShort index, UShort  data)
+void sisSetReg1(UShort port, UShort index, UShort  data)
 {
     outb(port ,(UChar)(index & 0xff));
     port++;
@@ -1035,7 +1035,7 @@ static void SetReg3(UShort port, UShort data)
     outb(port, (UChar)(data & 0xff));
 }
 
-UShort SiSGetReg1(UShort port, UShort index)
+UShort sisGetReg1(UShort port, UShort index)
 {
     UChar   data;
 
@@ -1106,7 +1106,7 @@ static void SetInterlace(ULong ROMAddr, UShort ModeNo)
   ULong Temp;
   UShort data,Temp2;
 
-  Temp = (ULong)SiSGetReg1(P3d4, 0x01);
+  Temp = (ULong)sisGetReg1(P3d4, 0x01);
   Temp++;
   Temp=Temp*8;
 
@@ -1118,16 +1118,16 @@ static void SetInterlace(ULong ROMAddr, UShort ModeNo)
   Temp2 &= InterlaceMode;
   if(Temp2 == 0) data=0x0000;
 
-  SiSSetReg1(P3d4,0x19,data);
+  sisSetReg1(P3d4,0x19,data);
 
-  Temp = (ULong)SiSGetReg1(P3d4, 0x1A);
+  Temp = (ULong)sisGetReg1(P3d4, 0x1A);
   Temp2= (UShort)(Temp & 0xFC);
-  SiSSetReg1(P3d4,0x1A,(UShort)Temp);
+  sisSetReg1(P3d4,0x1A,(UShort)Temp);
 
-  Temp = (ULong)SiSGetReg1(P3c4, 0x0f);
+  Temp = (ULong)sisGetReg1(P3c4, 0x0f);
   Temp2= (UShort)Temp & 0xBF;
   if(ModeNo==0x37) Temp2=Temp2|0x40;
-  SiSSetReg1(P3d4,0x1A,(UShort)Temp2);
+  sisSetReg1(P3d4,0x1A,(UShort)Temp2);
 }
 
 static void SetCRT1FIFO(ULong ROMAddr)
@@ -1143,7 +1143,7 @@ static void SetCRT1FIFO(ULong ROMAddr)
   VCLK=*((UShort *)(ROMAddr+VCLKData));           /* Get VCLK */
 
   MCLKOffset=*((UShort *)(ROMAddr+0x20C));
-  index=SiSGetReg1(P3c4,0x1A);  /* TW: was 0x3A - WRONG! */
+  index=sisGetReg1(P3c4,0x1A);  /* TW: was 0x3A - WRONG! */
   index=index&07;
   MCLKOffset=MCLKOffset+index*5;
   MCLK=*((UChar *)(ROMAddr+MCLKOffset+0x03));     /* Get MCLK */
@@ -1176,14 +1176,14 @@ static void SetCRT1FIFO(ULong ROMAddr)
 
      bl++;
      if(bl>0x13) {
-        data=SiSGetReg1(P3c4,0x16);
+        data=sisGetReg1(P3c4,0x16);
         data=data>>6;
         if(data!=0) {
           data--;
           data=data<<6;
-          data2=SiSGetReg1(P3c4,0x16);
+          data2=sisGetReg1(P3c4,0x16);
           data2=(data2&0x3f)|data;
-          SiSSetReg1(P3c4,0x16,data2);
+          sisSetReg1(P3c4,0x16,data2);
         }
         else bl=0x13;
      }
@@ -1193,23 +1193,23 @@ static void SetCRT1FIFO(ULong ROMAddr)
   ah=bl;
   ah=ah<<4;
   ah=ah|0x0f;
-  SiSSetReg1(P3c4,0x08,ah);
+  sisSetReg1(P3c4,0x08,ah);
 
   data=bl;
   data=data&0x10;
   data=data<<1;
-  data2=SiSGetReg1(P3c4,0x0F);
+  data2=sisGetReg1(P3c4,0x0F);
   data2=data2&0x9f;
   data2=data2|data;
-  SiSSetReg1(P3c4,0x0F,data2);
+  sisSetReg1(P3c4,0x0F,data2);
 
   data=bl+3;
   if(data>0x0f) data=0x0f;
-  SiSSetReg1(P3c4,0x3b,0x00);
-  data2=SiSGetReg1(P3c4,0x09);
+  sisSetReg1(P3c4,0x3b,0x00);
+  data2=sisGetReg1(P3c4,0x09);
   data2=data2&0xF0;
   data2=data2|data;
-  SiSSetReg1(P3c4,0x09,data2);
+  sisSetReg1(P3c4,0x09,data2);
 }
 
 static UShort CalcDelay(ULong ROMAddr,UShort key)
@@ -1223,9 +1223,9 @@ static UShort CalcDelay(ULong ROMAddr,UShort key)
                      42,4,45,6,55,8, 75,12};
   UChar   ThTiming[]= {1,2,2,3,0,1,1,2};
 
-  data=SiSGetReg1(P3c4,0x16);
+  data=sisGetReg1(P3c4,0x16);
   data=data>>6;
-  data2=SiSGetReg1(P3c4,0x14);
+  data2=sisGetReg1(P3c4,0x14);
   data2=(data2>>4)&0x0C;
   data=data|data2;
   data=data<1;
@@ -1239,7 +1239,7 @@ static UShort CalcDelay(ULong ROMAddr,UShort key)
   }
 
   data2=0;
-  data=SiSGetReg1(P3c4,0x18);
+  data=sisGetReg1(P3c4,0x18);
   if(data&0x02) data2=data2|0x01;
   if(data&0x20) data2=data2|0x02;
   if(data&0x40) data2=data2|0x04;
@@ -1262,12 +1262,13 @@ static void SetCRT1FIFO2(ULong ROMAddr)
   VCLK=*((UShort *)(ROMAddr+VCLKData));           /* Get VCLK */
 
   MCLKOffset=*((UShort *)(ROMAddr+0x20C));
-  index=SiSGetReg1(P3c4,0x1A);
+  index=sisGetReg1(P3c4,0x1A);
   index=index&07;
   MCLKOffset=MCLKOffset+index*5;
   MCLK=*((UShort *)(ROMAddr+MCLKOffset+0x03));     /* Get MCLK */
 
-  PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(FIFO2) VCLK %x MCLK %x ModeType %x\n", VCLK, MCLK, ModeType));
+  PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(FIFO2) VCLK %x MCLK %x ModeType %x\n",
+		    VCLK, MCLK, ModeType));
 
   data2=ModeType-0x02;
     switch (data2) {
@@ -1282,7 +1283,8 @@ static void SetCRT1FIFO2(ULong ROMAddr)
   do{
 /*==============*/
      B=(CalcDelay2(ROMAddr,0)*VCLK*colorth);
-     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT1FIFO2) CalcDelay returned %x\n", B));
+     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED,"(CRT1FIFO2) CalcDelay returned %x\n",
+		       B));
      if (B%(16*MCLK) == 0)
      {
        B=B/(16*MCLK);
@@ -1295,15 +1297,15 @@ static void SetCRT1FIFO2(ULong ROMAddr)
      }
 
      if(bl>0x13) {
-        data=SiSGetReg1(P3c4,0x15);
+        data=sisGetReg1(P3c4,0x15);
         data=data&0xf0;
         if(data!=0xb0) {
           data=data+0x20;
           if(data==0xa0) data=0x30;
 
-          data2=SiSGetReg1(P3c4,0x15);
+          data2=sisGetReg1(P3c4,0x15);
           data2=(data2&0x0f)|data;
-          SiSSetReg1(P3c4,0x15,data2);
+          sisSetReg1(P3c4,0x15,data2);
         }
         else bl=0x13;
      }
@@ -1312,7 +1314,7 @@ static void SetCRT1FIFO2(ULong ROMAddr)
 
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT1FIFO2) Threshold %x\n", bl));
 
-  data2=SiSGetReg1(P3c4,0x15);
+  data2=sisGetReg1(P3c4,0x15);
   data2=(data2&0xf0)>>4;
   data2=data2<<24;
 
@@ -1329,26 +1331,27 @@ static void SetCRT1FIFO2(ULong ROMAddr)
   ah=ah<<4;
   ah=ah|0x0f;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED,"(CRT1FIFO2) 08 -> 0x%x\n", ah));
-  SiSSetReg1(P3c4,0x08,ah);
+  sisSetReg1(P3c4,0x08,ah);
 
   data=bl;
   data=data&0x10;
   data=data<<1;
-  data2=SiSGetReg1(P3c4,0x0F);
+  data2=sisGetReg1(P3c4,0x0F);
   data2=data2&0x9f;       /* TW: x: 0x9f (works) sisfb: 0xdf */
   data2=data2|data;
-  SiSSetReg1(P3c4,0x0F,data2);
+  sisSetReg1(P3c4,0x0F,data2);
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED,"(CRT1FIFO2) 0f -> | 0x%x\n", data));
   
-  SiSSetReg1(P3c4,0x3b,0x09);  /* TW: x: 00  sisfb: 09 (works) */
- 
+  sisSetReg1(P3c4,0x3b,0x09);  /* TW: x: 00  sisfb: 09 (works) */
+  
   data=bl+3;
   if(data>0x0f) data=0x0f;
-  data2=SiSGetReg1(P3c4,0x09);
+  data2=sisGetReg1(P3c4,0x09);
   data2=data2&0xF0;         /* TW: x: 0xf0 (works) sisfb: 0x80 */
   data2=data2|data;
-  SiSSetReg1(P3c4,0x09,data2);
+  sisSetReg1(P3c4,0x09,data2);
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED,"(CRT1FIFO2) 09 -> | 0x%x\n", data)); 
+    
 }
 
 static UShort CalcDelay2(ULong ROMAddr,UShort key)
@@ -1371,10 +1374,10 @@ static UShort CalcDelay2(ULong ROMAddr,UShort key)
 #endif
 
   index=0;
-  data=SiSGetReg1(P3c4,0x14);
+  data=sisGetReg1(P3c4,0x14);
   if(data&0x80) index=index+12;
 
-  data=SiSGetReg1(P3c4,0x15);
+  data=sisGetReg1(P3c4,0x15);
   data=(data&0xf0)>>4;
   if(data&0x01) index=index+6;
 
@@ -1406,18 +1409,18 @@ static void SetPitch(ScrnInfoPtr pScrn, UShort BaseAddr)
     UShort Port = BaseAddr + IND_SIS_CRT2_PORT_04;
 
     HDisplay = pSiS->scrnOffset / 8;
-    SiSSetReg1(P3d4, 0x13, HDisplay);
-    temp = (SiSGetReg1(P3c4, 0x0E) & 0xF0) | (HDisplay>>8);
-    SiSSetReg1(P3c4, 0x0E, temp);
+    sisSetReg1(P3d4, 0x13, HDisplay);
+    temp = (sisGetReg1(P3c4, 0x0E) & 0xF0) | (HDisplay>>8);
+    sisSetReg1(P3c4, 0x0E, temp);
     
-    SiSSetReg1(Port, 0x24, 1);
-    SiSSetReg1(Port, 0x07, HDisplay); 
-    temp = (SiSGetReg1(Port, 0x09) & 0xF0) | (HDisplay>>8);
-    SiSSetReg1(Port, 0x09, temp);
+    sisSetReg1(Port, 0x24, 1);
+    sisSetReg1(Port, 0x07, HDisplay); 
+    temp = (sisGetReg1(Port, 0x09) & 0xF0) | (HDisplay>>8);
+    sisSetReg1(Port, 0x09, temp);
 
 }
 
-UShort SiSCalcModeIndex(ScrnInfoPtr pScrn, DisplayModePtr mode)
+UShort sisCalcModeIndex(ScrnInfoPtr pScrn, DisplayModePtr mode)
 {
    UShort i = (pScrn->bitsPerPixel+7)/8 - 1;
    UShort ModeIndex = 0;
@@ -1534,13 +1537,13 @@ static Bool SetCRT2Group(UShort BaseAddr,ULong ROMAddr,UShort ModeNo, ScrnInfoPt
    if(((temp&0x02)==0) && ((VBInfo&CRT2DisplayFlag)==0))
      return(FALSE);
    SaveCRT2Info(ModeNo);
-   SiSDisableBridge(BaseAddr);   
-   SiSUnLockCRT2(BaseAddr);
+   sisDisableBridge(BaseAddr);   
+   sisUnLockCRT2(BaseAddr);
    SetDefCRT2ExtRegs(BaseAddr);
    SetCRT2ModeRegs(BaseAddr,ModeNo);   
    if(IF_DEF_LVDS==0) {
     if(VBInfo&CRT2DisplayFlag){
-      SiSLockCRT2(BaseAddr);
+      sisLockCRT2(BaseAddr);
       return 0;
     }
    }
@@ -1561,11 +1564,11 @@ static Bool SetCRT2Group(UShort BaseAddr,ULong ROMAddr,UShort ModeNo, ScrnInfoPt
      SetCRT2ECLK(ROMAddr,ModeNo);
    }
    EnableCRT2();
-   SiSEnableBridge(BaseAddr);
+   sisEnableBridge(BaseAddr);
    if(IF_DEF_LVDS==0) {
   /*   SetLockRegs();  */
    }
-   SiSLockCRT2(BaseAddr);
+   sisLockCRT2(BaseAddr);
    return 1;
 }
 
@@ -1577,17 +1580,17 @@ static void SetDefCRT2ExtRegs(UShort BaseAddr)
   Part2Port=BaseAddr+IND_SIS_CRT2_PORT_10;
   Part4Port=BaseAddr+IND_SIS_CRT2_PORT_14;
   if(IF_DEF_LVDS==0) {
-    SiSSetReg1(Part1Port,0x02,0x40);
-    SiSSetReg1(Part4Port,0x10,0x80);
-    temp=(UChar)SiSGetReg1(P3c4,0x16);
+    sisSetReg1(Part1Port,0x02,0x40);
+    sisSetReg1(Part4Port,0x10,0x80);
+    temp=(UChar)sisGetReg1(P3c4,0x16);
     temp=temp&0xC3;
-    SiSSetReg1(P3d4,0x35,temp);
+    sisSetReg1(P3d4,0x35,temp);
   }
   else {
     /* TW: Set VB to SVIDEO and clear eg. CRT1 and LCD ?! */
     /*     Why touch this? CR32 should be read only */
-    /* SiSSetReg1(P3d4,0x32,0x02); */
-    SiSSetReg1(Part1Port,0x02,0x00);
+    /* sisSetReg1(P3d4,0x32,0x02); */
+    sisSetReg1(Part1Port,0x02,0x00);
   }
 }
 
@@ -1607,7 +1610,7 @@ static UShort GetRatePtrCRT2(ULong ROMAddr, UShort ModeNo)
   }
   if(ModeNo<0x14) return(0);       /* Mode No <= 13h then return              */
 
-  index=SiSGetReg1(P3d4,0x33);        /* Get 3d4 CRTC33                          */
+  index=sisGetReg1(P3d4,0x33);        /* Get 3d4 CRTC33                          */
   index=index>>SelectCRT2Rate;     /* For CRT2,cl=SelectCRT2Rate=4, shr ah,cl */
   index=index&0x0F;                /* Frame rate index                        */
   if(index!=0) index--;
@@ -1657,10 +1660,12 @@ static UShort GetRatePtrCRT2(ULong ROMAddr, UShort ModeNo)
     }
   } while(index>=0);
   REFIndex=REFIndex-ulRefIndexLength;                    /* rate size */
-  PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "RefIndex after GetRatePtrCRT2: %x\n", REFIndex));
+  PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "RefIndex after GetRatePtrCRT2: %x\n",
+		    REFIndex));
   if((SetFlag&ProgrammingCRT2)){
     temp1=AjustCRT2Rate(ROMAddr);
-    PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "RefIndex after AdjustCRT2Rate: %x\n", REFIndex));
+    PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "RefIndex after AdjustCRT2Rate: %x\n",
+		      REFIndex));
   }else{
     temp1=0;
   }
@@ -1756,81 +1761,82 @@ static void SaveCRT2Info(UShort ModeNo)
   UShort temp1,temp2,temp3;
   temp1=(VBInfo&SetInSlaveMode)>>8;
   temp2=~(SetInSlaveMode>>8);
-  temp3=(UChar)SiSGetReg1(P3d4,0x31);
+  temp3=(UChar)sisGetReg1(P3d4,0x31);
   temp3=((temp3&temp2)|temp1);
-  SiSSetReg1(P3d4,0x31,(UShort)temp3);
-  temp3=(UChar)SiSGetReg1(P3d4,0x35);
+  sisSetReg1(P3d4,0x31,(UShort)temp3);
+  temp3=(UChar)sisGetReg1(P3d4,0x35);
   temp3=temp3&0xF3;
-  SiSSetReg1(P3d4,0x35,(UShort)temp3);
+  sisSetReg1(P3d4,0x35,(UShort)temp3);
 }
 
 static void DisableLockRegs(void)
 {
   UChar temp3;
-  temp3=(UChar)SiSGetReg1(P3c4,0x32);
+  temp3=(UChar)sisGetReg1(P3c4,0x32);
   temp3=temp3&0xDF;
-  SiSSetReg1(P3c4,0x32,(UShort)temp3);
+  sisSetReg1(P3c4,0x32,(UShort)temp3);
 }
 
 static void DisableCRT2(void)
 {
   UChar temp3;
-  temp3=(UChar)SiSGetReg1(P3c4,0x1E);
+  temp3=(UChar)sisGetReg1(P3c4,0x1E);
   temp3=temp3&0xDF;
-  SiSSetReg1(P3c4,0x1E,(UShort)temp3);
+  sisSetReg1(P3c4,0x1E,(UShort)temp3);
 }
 
-void SiSDisableBridge(UShort  BaseAddr)
+void sisDisableBridge(UShort BaseAddr)
 {
-  if(IF_DEF_LVDS==0) {
-    SiSDisableBridge301(BaseAddr);
-  } else {
-    SiSDisableBridgeLVDS(BaseAddr);
-  }
-}
-
-void SiSDisableBridge301(UShort BaseAddr)  /* TW: needed for external X driver using VESA */
-{
-  UChar   temp3,part2_02,part2_05;
-  UShort  Part2Port;
-  Part2Port=BaseAddr+IND_SIS_CRT2_PORT_10;
-
-    part2_02=(UChar)SiSGetReg1(Part2Port,0x02);
-    part2_05=(UChar)SiSGetReg1(Part2Port,0x05);
-/*    if(!WaitVBRetrace(BaseAddr))  */        /* return 0:no enable read dram */
-    {
-      LongWait();
-      DisableLockRegs();
-    }
-    SiSSetReg1(Part2Port,0x02,0x38);
-    SiSSetReg1(Part2Port,0x05,0xFF);
-    temp3=(UChar)SiSGetReg1(Part2Port,0x00);
-    temp3=temp3&0xDF;
-    SiSSetReg1(Part2Port,0x00,(UShort)temp3);
-    SiSSetReg1(Part2Port,0x02,part2_02);
-    SiSSetReg1(Part2Port,0x05,part2_05);
-    DisableCRT2();
+   if(IF_DEF_LVDS==0) {
+     sisDisableBridge301(BaseAddr);
+   } else {
+     sisDisableBridgeLVDS(BaseAddr);
+   }
 }
  
-void SiSDisableBridge301B(UShort BaseAddr)  /* TW: needed for external X driver using VESA */
+ void 
+sisDisableBridge301(UShort BaseAddr)  /* TW: needed for external X driver using VESA */
 {
-   UChar   temp3;
-   UShort  Part4Port,Part2Port=0;
-   Part2Port=BaseAddr+IND_SIS_CRT2_PORT_10;
-   Part4Port=BaseAddr+IND_SIS_CRT2_PORT_14;
-   
-   SetRegANDOR (P3c4,0x11,0xF7,0x08);
-   
-   SetRegAND(P3c4, 0x32, 0xDF);
-   if ((!(IsDualEdge301B(BaseAddr))) && (!(IsVAMode301B(BaseAddr))))
-       temp3 = 0x7F;
-   else if ((!(IsDualEdge301B(BaseAddr))) && (IsVAMode301B(BaseAddr)))
-       temp3 = 0xBF;
-   else	temp3 = 0x3F;
-   SetRegAND (Part4Port,0x1F,temp3);
+    UChar   temp3,part2_02,part2_05;
+    UShort  Part2Port=0;
+    Part2Port=BaseAddr+IND_SIS_CRT2_PORT_10;
+    
+    part2_02=(UChar)sisGetReg1(Part2Port,0x02);
+    part2_05=(UChar)sisGetReg1(Part2Port,0x05);
+    /*  if(!WaitVBRetrace(BaseAddr))  */        /* return 0:no enable read dram */
+    {
+	LongWait();
+	DisableLockRegs();
+    }
+    sisSetReg1(Part2Port,0x02,0x38);
+    sisSetReg1(Part2Port,0x05,0xFF);
+    temp3=(UChar)sisGetReg1(Part2Port,0x00);
+    temp3=temp3&0xDF;
+    sisSetReg1(Part2Port,0x00,(UShort)temp3);
+    sisSetReg1(Part2Port,0x02,part2_02);
+    sisSetReg1(Part2Port,0x05,part2_05);
+    DisableCRT2();
+}
+  
+void sisDisableBridge301B(UShort BaseAddr)  /* TW: needed for external X driver using VESA */
+{
+    UChar   temp3;
+    UShort  Part4Port,Part2Port=0;
+    Part2Port=BaseAddr+IND_SIS_CRT2_PORT_10;
+    Part4Port=BaseAddr+IND_SIS_CRT2_PORT_14;
+    
+    SetRegANDOR (P3c4,0x11,0xF7,0x08);
+    
+    SetRegAND(P3c4, 0x32, 0xDF);
+    if ((!(IsDualEdge301B(BaseAddr))) && (!(IsVAMode301B(BaseAddr))))
+ 	temp3 = 0x7F;
+    else if ((!(IsDualEdge301B(BaseAddr))) && (IsVAMode301B(BaseAddr)))
+ 	temp3 = 0xBF;
+    else	temp3 = 0x3F;
+    SetRegAND (Part4Port,0x1F,temp3);
 }
 
-void SiSDisableBridgeLVDS(UShort BaseAddr)	/* TW: needed for external X driver using VESA */
+void sisDisableBridgeLVDS(UShort BaseAddr)	/* TW: needed for external X driver using VESA */
 {
     UShort  Part2Port,Part1Port=0;
     Part2Port=BaseAddr+IND_SIS_CRT2_PORT_10;
@@ -1838,35 +1844,34 @@ void SiSDisableBridgeLVDS(UShort BaseAddr)	/* TW: needed for external X driver u
 
     DisableLockRegs();
     DisableCRT2();
-    SiSUnLockCRT2(BaseAddr);
+    sisUnLockCRT2(BaseAddr);
     SetRegANDOR(Part1Port,0x02,0xFF,0x40); /*et Part1Port ,index 2, D6=1,  */
 }
-
+  
 static Bool IsDualEdge301B(UShort BaseAddr)
 {
 #if 0  /* TW: This is only for SiS315 */
-  UShort flag;
-  flag = SiSGetReg1(P3d4,0x38);
-  if (flag & EnableDualEdge)
- 	return (0);
-  else
+    UShort flag;
+    flag = sisGetReg1(P3d4,0x38);
+    if (flag & EnableDualEdge)
+  	return (0);
+    else
 #endif
-	return (1);
+ 	return (1);
 }
-
+ 
 static Bool IsVAMode301B (UShort BaseAddr)
 {
 #if 0  /* TW: This is only for SiS315 */
-  UShort flag;
-
-  flag = SiSGetReg1(P3d4,0x38);
-  if ((flag & EnableDualEdge) && (flag & SetToLCDA))
- 	return (0);
-  else
+    UShort flag;
+    
+    flag = sisGetReg1(P3d4,0x38);
+    if ((flag & EnableDualEdge) && (flag & SetToLCDA))
+  	return (0);
+    else
 #endif
-	return (1);
+ 	return (1);
 }
-
 
 static void GetCRT2Data(ULong ROMAddr,UShort ModeNo)
 {
@@ -1887,7 +1892,8 @@ static void GetCRT2DataLVDS(ULong ROMAddr,UShort ModeNo)
    GetResInfo(ROMAddr,ModeNo);
    GetCRT2Ptr(ROMAddr,ModeNo);
 
-   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "BIOSIndex: 0x%x, ModeNo 0x%x\n", REFIndex, ModeNo));
+   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "BIOSIndex: 0x%x, ModeNo 0x%x\n",
+		     REFIndex, ModeNo));
 
    tempax=*((UShort *)(ROMAddr+REFIndex));
    tempax=tempax&0x0FFF;
@@ -2245,14 +2251,14 @@ static void GetCRT2Ptr(ULong ROMAddr,UShort ModeNo)
   }
 }
 
-void SiSUnLockCRT2(UShort BaseAddr)
+void sisUnLockCRT2(UShort BaseAddr)
 {
   UChar temp3;
   UShort  Part1Port;
   Part1Port=BaseAddr+IND_SIS_CRT2_PORT_04;
-  temp3=(UChar)SiSGetReg1(Part1Port,0x24);
+  temp3=(UChar)sisGetReg1(Part1Port,0x24);
   temp3=temp3|0x01;
-  SiSSetReg1(Part1Port,0x24,(UShort)temp3);
+  sisSetReg1(Part1Port,0x24,(UShort)temp3);
 }
 
 static void SetCRT2ModeRegs(UShort BaseAddr,UShort ModeNo)
@@ -2264,7 +2270,7 @@ static void SetCRT2ModeRegs(UShort BaseAddr,UShort ModeNo)
   Part4Port=BaseAddr+IND_SIS_CRT2_PORT_14;
   Part1Port=BaseAddr+IND_SIS_CRT2_PORT_04;
   for(i=0,j=4;i<3;i++,j++){
-     SiSSetReg1(Part1Port,j,0);
+     sisSetReg1(Part1Port,j,0);
   }
 
   tempcl=ModeType;
@@ -2283,7 +2289,7 @@ static void SetCRT2ModeRegs(UShort BaseAddr,UShort ModeNo)
   if(VBInfo&CRT2DisplayFlag){
     tempah=0;
   }
-  SiSSetReg1(Part1Port,0,tempah);
+  sisSetReg1(Part1Port,0,tempah);
 
 
   if(IF_DEF_LVDS==0) {   /* (TW) 301 */
@@ -2301,7 +2307,7 @@ static void SetCRT2ModeRegs(UShort BaseAddr,UShort ModeNo)
     if(VBInfo&CRT2DisplayFlag){
       tempah=0;
     }
-    SiSSetReg1(Part1Port,0x01,tempah);
+    sisSetReg1(Part1Port,0x01,tempah);
 
     tempah=tempah>>5;
     if((ModeType==ModeVGA)&&(!(VBInfo&SetInSlaveMode))){
@@ -2316,10 +2322,10 @@ static void SetCRT2ModeRegs(UShort BaseAddr,UShort ModeNo)
       }
     }
 
-    temp3=(UChar)SiSGetReg1(Part4Port,0x0D);
+    temp3=(UChar)sisGetReg1(Part4Port,0x0D);
     temp3=temp3&(~0x0BF);
     temp3=temp3|tempah;
-    SiSSetReg1(Part4Port,0x0D,(UShort)temp3);
+    sisSetReg1(Part4Port,0x0D,(UShort)temp3);
 
 /* ynlai begin */
     tempah=0;
@@ -2339,7 +2345,7 @@ static void SetCRT2ModeRegs(UShort BaseAddr,UShort ModeNo)
     }
     if(LCDResInfo==Panel1280x1024) tempah=tempah|0x80;
     if(LCDResInfo==Panel1280x960) tempah=tempah|0x80;
-    SiSSetReg1(Part4Port,0x0C,(UShort)temp3);
+    sisSetReg1(Part4Port,0x0C,(UShort)temp3);
 /* ynlai end */
   }
   else {   /* (TW) - LVDS */
@@ -2359,7 +2365,7 @@ static void SetCRT2ModeRegs(UShort BaseAddr,UShort ModeNo)
      * this register.
      */
 #if 0
-    SiSSetReg1(Part1Port,0x01,tempah);
+    sisSetReg1(Part1Port,0x01,tempah);
 #endif
 
 /* TW start */
@@ -2397,14 +2403,14 @@ static void SetGroup1_LVDS(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo,
   SetCRT2Sync(BaseAddr,ROMAddr,ModeNo);
 
   temp1=(VGAHT-1)&0x0FF;            /*BTVGA2HT 0x08,0x09  */
-  SiSSetReg1(Part1Port,0x08,temp1);
+  sisSetReg1(Part1Port,0x08,temp1);
   temp1=(((VGAHT-1)&0xFF00)>>8)<<4;
   SetRegANDOR(Part1Port,0x09,~0x0F0,temp1);
 
   temp1=(VGAHDE+12)&0x0FF;              /*BTVGA2HDEE 0x0A,0x0C  */
-  SiSSetReg1(Part1Port,0x0A,temp1);
+  sisSetReg1(Part1Port,0x0A,temp1);
   /*temp1=((VGAHDE+12)&0xFF00)>>8;    Wrong              */
-  /*SiSSetReg1(Part1Port,0x0C,temp1);  */
+  /*sisSetReg1(Part1Port,0x0C,temp1);  */
 
   temp1=VGAHDE+12;      /*bx  BTVGA@HRS 0x0B,0x0C  */
   temp2=(VGAHT-VGAHDE)>>2;      /* */
@@ -2412,72 +2418,71 @@ static void SetGroup1_LVDS(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo,
   temp2=(temp2<<1)+temp1;
   tempcl=temp2&0x0FF;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 0b -> 0x%x\n", temp1)); 
-  SiSSetReg1(Part1Port,0x0B,(UShort)(temp1&0x0FF));
+  sisSetReg1(Part1Port,0x0B,(UShort)(temp1&0x0FF));
 
   tempah=(temp1&0xFF00)>>8;
   tempbh=((((VGAHDE+12)&0xFF00)>>8)<<4)&0x0FF;
   tempah=tempah|tempbh;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 0c -> 0x%x\n", tempah));
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 0d -> 0x%x\n", tempcl));
-  SiSSetReg1(Part1Port,0x0C,tempah);
-  SiSSetReg1(Part1Port,0x0D,tempcl);       /*BTVGA2HRE 0x0D  */
+  sisSetReg1(Part1Port,0x0C,tempah);
+  sisSetReg1(Part1Port,0x0D,tempcl);       /*BTVGA2HRE 0x0D  */
   tempcx=(VGAVT-1);
   tempah=tempcx&0x0FF;
   if(IF_DEF_CH7005==1) {
     if(VBInfo&0x0C)  tempah=tempah-1;
   }
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 0e -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x0E,tempah);        /*BTVGA2TV 0x0E,0x12 */
+  sisSetReg1(Part1Port,0x0E,tempah);        /*BTVGA2TV 0x0E,0x12 */
   tempbx=VGAVDE-1;
   tempah=tempbx&0x0FF;
   if(IF_DEF_CH7005==1) {
     if(VBInfo&0x0C)  tempah=tempah-1;
   }
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 0f -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x0F,tempah);       /*BTVGA2VDEE 0x0F,0x12  */
+  sisSetReg1(Part1Port,0x0F,tempah);       /*BTVGA2VDEE 0x0F,0x12  */
   tempah=((tempbx&0xFF00)<<3)>>8;
   tempah=tempah|((tempcx&0xFF00)>>8);
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 12 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x12,tempah);
+  sisSetReg1(Part1Port,0x12,tempah);
 
   tempbx=(VGAVT+VGAVDE)>>1;             /*BTVGA2VRS     0x10,0x11 */
   tempcx=((VGAVT-VGAVDE)>>4)+tempbx+1;  /*BTVGA2VRE     0x11  */
 
   tempah=tempbx&0x0FF;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 10 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x10,tempah);
+  sisSetReg1(Part1Port,0x10,tempah);
   tempbh=(tempbx&0xFF00)>>8;
   tempah=((tempbh<<4)&0x0FF)|(tempcx&0x0F);
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 11 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x11,tempah);
-
+  sisSetReg1(Part1Port,0x11,tempah);
   /* TW: new */
-  if (IF_DEF_LVDS==0) {
-      tempah = 0x20;
-      if (LCDResInfo == Panel1280x1024)
-	  tempah = 0x20;
-      if (LCDResInfo == Panel1280x960)
-	  tempah = 0x24;
-      if (VBInfo & SetCRT2ToTV)
-	  tempah = 0x08;
-      if (VBInfo & SetCRT2ToHiVisionTV) {
-	  if (VBInfo & SetInSlaveMode)
-	      tempah = 0x2c;
-	  else
-	      tempah = 0x20;
-      }
-  } else {
-      tempah = 0x20;
-  }
-  /* TW end */
-  /* TW: old comment: */
-  /* @@@ This can't be right! For now we just leave it as it is */
-  /* TW: This is right - with the new code above! */
+   if (IF_DEF_LVDS==0) {
+       tempah = 0x20;
+       if (LCDResInfo == Panel1280x1024)
+	   tempah = 0x20;
+       if (LCDResInfo == Panel1280x960)
+	   tempah = 0x24;
+       if (VBInfo & SetCRT2ToTV)
+	   tempah = 0x08;
+       if (VBInfo & SetCRT2ToHiVisionTV) {
+	   if (VBInfo & SetInSlaveMode)
+	       tempah = 0x2c;
+	   else
+	       tempah = 0x20;
+       }
+   } else {
+       tempah = 0x20;
+   }
+   /* TW end */
+   /* TW: old comment: */
+   /* @@@ This can't be right! For now we just leave it as it is */
+   /* TW: This is right - with the new code above! */
 #if 1
-  SetRegANDOR(Part1Port,0x13,~0x03C,tempah);
+   SetRegANDOR(Part1Port,0x13,~0x03C,tempah);
 #endif
-
-  /*lines below are newly added for LVDS  */
+  
+    /*lines below are newly added for LVDS  */
   tempax=LCDHDES;
   tempbx=HDE;
   tempcx=HT;
@@ -2500,7 +2505,7 @@ static void SetGroup1_LVDS(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo,
   tempax=tempax>>3; /*BPLHRS */
   tempah=tempax&0x0FF;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 14 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x14,tempah); /*Part1_14h  */
+  sisSetReg1(Part1Port,0x14,tempah); /*Part1_14h  */
   tempah=tempah+2;
   tempah=tempah+0x01F;
   tempcl=tempcx&0x0FF;
@@ -2508,23 +2513,23 @@ static void SetGroup1_LVDS(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo,
   tempcl=(tempcl<<5)&0xFF; /* PHLHSKEW */
   tempah=tempah|tempcl;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 15 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x15,tempah); /*Part1_15h  */
+  sisSetReg1(Part1Port,0x15,tempah); /*Part1_15h  */
   tempbx=lcdhdee;       /*lcdhdee  */
   tempcx=LCDHDES;       /*lcdhdes  */
   tempah=(tempcx&0xFF);
   tempah=tempah&0x07;   /*BPLHDESKEW  */
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 1a -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x1A,tempah); /*Part1_1Ah  */
+  sisSetReg1(Part1Port,0x1A,tempah); /*Part1_1Ah  */
   tempcx=tempcx>>3;     /*BPLHDES */
   tempah=(tempcx&0xFF);
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 16 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x16,tempah); /*Part1_16h  */
+  sisSetReg1(Part1Port,0x16,tempah); /*Part1_16h  */
   if (tempbx&0x07)
        tempbx=tempbx+8;
   tempbx=tempbx>>3;     /*BPLHDEE  */
   tempah=tempbx&0xFF;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 17 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x17,tempah); /*Part1_17h  */
+  sisSetReg1(Part1Port,0x17,tempah); /*Part1_17h  */
 
   tempcx=VGAVT;
   tempbx=VGAVDE;
@@ -2553,7 +2558,7 @@ static void SetGroup1_LVDS(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo,
   }
   tempah=tempbx&0xFF;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 18 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x18,tempah); /*Part1_18h  */
+  sisSetReg1(Part1Port,0x18,tempah); /*Part1_18h  */
   tempcx=tempcx>>3;
   tempcx=tempcx+tempbx;
   tempcx++;             /*BPLVRE  */
@@ -2589,7 +2594,7 @@ static void SetGroup1_LVDS(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo,
   }
   tempah=(UShort)(tempebx&0x0FF);
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 1e -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x1E,tempah); /*Part1_1Eh */
+  sisSetReg1(Part1Port,0x1E,tempah); /*Part1_1Eh */
 
   tempbx=temppush2;     /* p bx temppush2 BPLVDEE  */
   tempcx=temppush1;     /*pop cx temppush1 NPLVDES */
@@ -2601,13 +2606,13 @@ static void SetGroup1_LVDS(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo,
   tempch=tempch&0x07;
   tempah=tempah|tempch;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 1d -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x1D,tempah); /*Part1_1Dh */
+  sisSetReg1(Part1Port,0x1D,tempah); /*Part1_1Dh */
   tempah=tempbx&0xFF;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 1c -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x1C,tempah); /*Part1_1Ch  */
+  sisSetReg1(Part1Port,0x1C,tempah); /*Part1_1Ch  */
   tempah=tempcx&0xFF;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 1b -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x1B,tempah); /*Part1_1Bh  */
+  sisSetReg1(Part1Port,0x1B,tempah); /*Part1_1Bh  */
   
   tempecx=VGAHDE;
   tempebx=HDE;
@@ -2629,7 +2634,7 @@ static void SetGroup1_LVDS(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo,
   tempcx=tempax;
   tempah=tempcx&0x0FF;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 1f -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x1F,tempah); /*Part1_1Fh  */
+  sisSetReg1(Part1Port,0x1F,tempah); /*Part1_1Fh  */
   tempbx=VDE;
   tempbx--;             /*BENPLACCEND */
   if(SetFlag&EnableLVDSDDA){
@@ -2641,10 +2646,10 @@ static void SetGroup1_LVDS(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo,
   tempch=tempch&0x07;
   tempah=tempah|tempch;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 20 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x20,tempah); /*Part1_20h */
+  sisSetReg1(Part1Port,0x20,tempah); /*Part1_20h */
   tempah=tempbx&0xFF;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 21 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x21,tempah); /*Part1_21h */
+  sisSetReg1(Part1Port,0x21,tempah); /*Part1_21h */
   tempecx=tempecx>>16;          /*BPLHCFACT  */
   temp1=*((UShort *)(ROMAddr+ModeIDOffset+0x01));   /* si+St_ModeFlag  */
   if(temp1&HalfDCLK){
@@ -2653,10 +2658,10 @@ static void SetGroup1_LVDS(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo,
   tempcx=(UShort)(tempecx&0x0FFFF);
   tempah=(tempcx&0xFF00)>>8;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 22 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x22,tempah); /*Part1_22h */
+  sisSetReg1(Part1Port,0x22,tempah); /*Part1_22h */
   tempah=tempcx&0x0FF;
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(grp1) 23 -> 0x%x\n", tempah));
-  SiSSetReg1(Part1Port,0x23,tempah); /*Part1_23h */
+  sisSetReg1(Part1Port,0x23,tempah); /*Part1_23h */
   if(IF_DEF_TRUMPION==1){
     tempal=(UShort)*((UChar *)(ROMAddr+ModeIDOffset+0x05));   /* si+St_ResInfo */
     if(ModeNo>0x13){
@@ -2699,12 +2704,12 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
   GetCRT1Ptr(ROMAddr);
 
   temp1=(VGAHT-1)&0x0FF;            /* BTVGA2HT 0x08,0x09 */
-  SiSSetReg1(Part1Port,0x08,temp1);
+  sisSetReg1(Part1Port,0x08,temp1);
   temp1=(((VGAHT-1)&0xFF00)>>8)<<4;
   SetRegANDOR(Part1Port,0x09,~0x0F0,temp1);
 
   temp1=(VGAHDE+12)&0x0FF;              /* BTVGA2HDEE 0x0A,0x0C */
-  SiSSetReg1(Part1Port,0x0A,temp1);
+  sisSetReg1(Part1Port,0x0A,temp1);
 
   temp1=VGAHDE+12;      /* bx  BTVGA@HRS 0x0B,0x0C */
   temp2=(VGAHT-VGAHDE)>>2;      /* cx */
@@ -2722,21 +2727,21 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
     tempch=(tempch&0x04)<<(6-2);
     tempcl=((tempcl|tempch)-1)<<3;
   }
-  SiSSetReg1(Part1Port,0x0B,(UShort)(temp1&0x0FF));
+  sisSetReg1(Part1Port,0x0B,(UShort)(temp1&0x0FF));
   tempah=(temp1&0xFF00)>>8;
   tempbh=((((VGAHDE+12)&0xFF00)>>8)<<4)&0x0FF;
   tempah=tempah|tempbh;
-  SiSSetReg1(Part1Port,0x0C,tempah);
-  SiSSetReg1(Part1Port,0x0D,tempcl);       /* BTVGA2HRE 0x0D */
+  sisSetReg1(Part1Port,0x0C,tempah);
+  sisSetReg1(Part1Port,0x0D,tempcl);       /* BTVGA2HRE 0x0D */
   tempcx=(VGAVT-1);
   tempah=tempcx&0x0FF;
-  SiSSetReg1(Part1Port,0x0E,tempah);       /* BTVGA2TV 0x0E,0x12 */
+  sisSetReg1(Part1Port,0x0E,tempah);       /* BTVGA2TV 0x0E,0x12 */
   tempbx=VGAVDE-1;
   tempah=tempbx&0x0FF;
-  SiSSetReg1(Part1Port,0x0F,tempah);       /* BTVGA2VDEE 0x0F,0x12 */
+  sisSetReg1(Part1Port,0x0F,tempah);       /* BTVGA2VDEE 0x0F,0x12 */
   tempah=((tempbx&0xFF00)<<3)>>8;
   tempah=tempah|((tempcx&0xFF00)>>8);
-  SiSSetReg1(Part1Port,0x12,tempah);
+  sisSetReg1(Part1Port,0x12,tempah);
 
   tempbx=(VGAVT+VGAVDE)>>1;             /* BTVGA2VRS     0x10,0x11 */
   tempcx=((VGAVT-VGAVDE)>>4)+tempbx+1;  /* BTVGA2VRE     0x11      */
@@ -2757,10 +2762,10 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
     tempcx=(tempcx&0xFF00)|(tempcl&0x00FF);
   }
   tempah=tempbx&0x0FF;
-  SiSSetReg1(Part1Port,0x10,tempah);
+  sisSetReg1(Part1Port,0x10,tempah);
   tempbh=(tempbx&0xFF00)>>8;
   tempah=((tempbh<<4)&0x0FF)|(tempcx&0x0F);
-  SiSSetReg1(Part1Port,0x11,tempah);
+  sisSetReg1(Part1Port,0x11,tempah);
 
   if( pSiS->Chipset == PCI_CHIP_SIS300 ){
     tempah=0x10;
@@ -2799,7 +2804,7 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
   tempax=(tempax/tempcl)-5;
   tempbl=tempax;
   tempah=0xFF;          /* set MAX HT */
-  SiSSetReg1(Part1Port,0x03,tempah);
+  sisSetReg1(Part1Port,0x03,tempah);
 
   tempax=VGAHDE;                /* 0x04 Horizontal Display End */
   if(temp1&HalfDCLK){
@@ -2807,7 +2812,7 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
   }
   tempax=(tempax/tempcl)-1;
   tempbh=tempax;
-  SiSSetReg1(Part1Port,0x04,tempax);
+  sisSetReg1(Part1Port,0x04,tempax);
 
   tempah=tempbh;
   if(VBInfo&SetCRT2ToTV){
@@ -2819,8 +2824,8 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
     if(resinfo==7) tempah=tempah-2;
   }
 /* ynlai end */
-  SiSSetReg1(Part1Port,0x05,tempah); /* 0x05 Horizontal Display Start */
-  SiSSetReg1(Part1Port,0x06,0x03);   /* 0x06 Horizontal Blank end     */
+  sisSetReg1(Part1Port,0x05,tempah); /* 0x05 Horizontal Display Start */
+  sisSetReg1(Part1Port,0x06,0x03);   /* 0x06 Horizontal Blank end     */
                                   /* 0x07 horizontal Retrace Start */
 /* ynlai begin */
   if(IF_DEF_HiVision==1) {
@@ -2869,12 +2874,12 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
        }
     }
   }
-  SiSSetReg1(Part1Port,0x07,tempah); /* 0x07 Horizontal Retrace Start */
+  sisSetReg1(Part1Port,0x07,tempah); /* 0x07 Horizontal Retrace Start */
 
-  SiSSetReg1(Part1Port,0x08,0);      /* 0x08 Horizontal Retrace End   */
-  SiSSetReg1(Part1Port,0x18,0x03);   /* 0x18 SR08                     */
-  SiSSetReg1(Part1Port,0x19,0);      /* 0x19 SR0C                     */
-  SiSSetReg1(Part1Port,0x09,0xFF);   /* 0x09 Set Max VT               */
+  sisSetReg1(Part1Port,0x08,0);      /* 0x08 Horizontal Retrace End   */
+  sisSetReg1(Part1Port,0x18,0x03);   /* 0x18 SR08                     */
+  sisSetReg1(Part1Port,0x19,0);      /* 0x19 SR0C                     */
+  sisSetReg1(Part1Port,0x09,0xFF);   /* 0x09 Set Max VT               */
 
   tempcx=0x121;
   tempcl=0x21;
@@ -2885,8 +2890,8 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
   if(tempbx==405) tempbx=400;
   tempbx--;
   tempah=tempbx&0x0FF;
-  SiSSetReg1(Part1Port,0x0E,tempah);
-  SiSSetReg1(Part1Port,0x10,tempah); /* 0x10 vertical Blank Start */
+  sisSetReg1(Part1Port,0x0E,tempah);
+  sisSetReg1(Part1Port,0x10,tempah); /* 0x10 vertical Blank Start */
   tempbh=(tempbx&0xFF00)>>8;
   if(tempbh&0x01){
     tempcl=tempcl|0x0A;
@@ -2899,12 +2904,12 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
     tempcl=tempcl|0x040;
     tempah=tempah|0x020;
   }
-  SiSSetReg1(Part1Port,0x0B,tempah);
+  sisSetReg1(Part1Port,0x0B,tempah);
   if(tempbh&0x04){
     tempch=tempch|0x06;
   }
 
-  SiSSetReg1(Part1Port,0x11,0);  /* 0x11 Vertival Blank End */
+  sisSetReg1(Part1Port,0x11,0);  /* 0x11 Vertival Blank End */
 
   tempax=VGAVT-tempbx;          /* 0x0C Vertical Retrace Start */
   tempax=tempax>>2;
@@ -2917,7 +2922,7 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
     tempbx=tempbx+40;
   }
   tempah=(tempbx&0x0FF);
-  SiSSetReg1(Part1Port,0x0C,tempah);
+  sisSetReg1(Part1Port,0x0C,tempah);
   tempbh=(tempbx&0xFF00)>>8;
   if(tempbh&0x01){
     tempcl=tempcl|0x04;
@@ -2933,23 +2938,23 @@ static void SetGroup1_301(UShort BaseAddr,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
   tempax=(tempax>>2)+1;
   tempbx=tempbx+tempax;
   tempah=(tempbx&0x0FF)&0x0F;
-  SiSSetReg1(Part1Port,0x0D,tempah);  /* 0x0D vertical Retrace End */
+  sisSetReg1(Part1Port,0x0D,tempah);  /* 0x0D vertical Retrace End */
   tempbl=tempbx&0x0FF;
   if(tempbl&0x10){
     tempch=tempch|0x020;
   }
 
   tempah=tempcl;
-  SiSSetReg1(Part1Port,0x0A,tempah); /* 0x0A CR07 */
+  sisSetReg1(Part1Port,0x0A,tempah); /* 0x0A CR07 */
   tempah=tempch;
-  SiSSetReg1(Part1Port,0x17,tempah); /* 0x17 SR0A */
+  sisSetReg1(Part1Port,0x17,tempah); /* 0x17 SR0A */
   tempax=*((UShort *)(ROMAddr+ModeIDOffset+0x01));   /* si+St_ModeFlag */
   tempah=(tempax&0xFF00)>>8;
   tempah=(tempah>>1)&0x09;
-  SiSSetReg1(Part1Port,0x16,tempah); /* 0x16 SR01 */
-  SiSSetReg1(Part1Port,0x0F,0);      /* 0x0F CR14 */
-  SiSSetReg1(Part1Port,0x12,0);      /* 0x12 CR17 */
-  SiSSetReg1(Part1Port,0x1A,0);      /* 0x1A SR0E */
+  sisSetReg1(Part1Port,0x16,tempah); /* 0x16 SR01 */
+  sisSetReg1(Part1Port,0x0F,0);      /* 0x0F CR14 */
+  sisSetReg1(Part1Port,0x12,0);      /* 0x12 CR17 */
+  sisSetReg1(Part1Port,0x1A,0);      /* 0x1A SR0E */
 
   REFIndex=OldREFIndex;           /* pop di */
 }
@@ -2962,9 +2967,9 @@ static void SetCRT2Offset(UShort Part1Port,ULong ROMAddr)
   }
   offset=GetOffset(ROMAddr);
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT2Offset) offset %x\n", offset)); 
-  SiSSetReg1(Part1Port,0x07,(UShort)(offset&0xFF));
-  SiSSetReg1(Part1Port,0x09,(UShort)((offset&0xFF00)>>8));
-  SiSSetReg1(Part1Port,0x03,(UShort)(((offset>>3)&0xFF)+1));
+  sisSetReg1(Part1Port,0x07,(UShort)(offset&0xFF));
+  sisSetReg1(Part1Port,0x09,(UShort)((offset&0xFF00)>>8));
+  sisSetReg1(Part1Port,0x03,(UShort)(((offset>>3)&0xFF)+1));
 }
 
 static UShort GetOffset(ULong ROMAddr)
@@ -3028,7 +3033,7 @@ static void SetCRT2FIFO(UShort  Part1Port,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
   oldREFIndex=REFIndex;         /* push REFIndex(CRT2 now) */
   oldModeIDOffset=ModeIDOffset; /* push ModeIDOffset       */
 
-  CRT1ModeNo=(UChar)SiSGetReg1(P3d4,0x34); /* get CRT1 ModeNo  */
+  CRT1ModeNo=(UChar)sisGetReg1(P3d4,0x34); /* get CRT1 ModeNo  */
   SearchModeID(ROMAddr,CRT1ModeNo);     /* Get ModeID Table */
 
   GetRatePtr(ROMAddr,CRT1ModeNo); /* Set REFIndex-> for crt1 refreshrate */
@@ -3036,9 +3041,9 @@ static void SetCRT2FIFO(UShort  Part1Port,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
   temp2=GetColorTh(ROMAddr);
   temp3=GetMCLK(ROMAddr);
   PDEBUG(xf86DrvMsg(0, X_PROBED,
-            "(FIFO) VCLK %x MCLK %x Colorth=%d\n", temp1, temp3, temp2));
+		"(FIFO) VCLK %x MCLK %x Colorth=%d\n", temp1, temp3, temp2));
   temp=((UShort)(temp1*temp2)/temp3);   /* temp->bx */
-  temp1=(UChar)SiSGetReg1(P3c4,0x14);      /* SR_14    */
+  temp1=(UChar)sisGetReg1(P3c4,0x14);      /* SR_14    */
   temp1=temp1>>6;
   temp1=temp1<<1;
   if(temp1==0) temp1=1;
@@ -3057,7 +3062,7 @@ static void SetCRT2FIFO(UShort  Part1Port,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
   if( pSiS->Chipset == PCI_CHIP_SIS300 ){
     temp1=CalcDelayVB();
   }else{ /* for Trojan and Spartan */
-    flag=(UChar)SiSGetReg1(P3c4,0x14);   /* SR_14 */
+    flag=(UChar)sisGetReg1(P3c4,0x14);   /* SR_14 */
     if(flag&0x80){
       latencyindex=12;  /* 128 bit */
     }else{
@@ -3073,7 +3078,7 @@ static void SetCRT2FIFO(UShort  Part1Port,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
     latencyindex=latencyindex + (flag>>5);
     temp1= LatencyFactor[latencyindex];
     temp1=temp1+15;
-    flag=(UChar)SiSGetReg1(P3c4,0x14);   /* SR_14 */
+    flag=(UChar)sisGetReg1(P3c4,0x14);   /* SR_14 */
     if(!(flag&0x80)){
       temp1=temp1+5;    /* 64 bit */
     }
@@ -3089,7 +3094,7 @@ static void SetCRT2FIFO(UShort  Part1Port,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
   temp3=GetColorTh(ROMAddr);
 
   longtemp=temp1*temp2*temp3;
-  
+
   temp3=GetMCLK(ROMAddr);
   temp3=temp3<<4;
   temp2=(int)(longtemp/temp3);
@@ -3105,17 +3110,17 @@ static void SetCRT2FIFO(UShort  Part1Port,ULong ROMAddr,UShort ModeNo,ScrnInfoPt
   /* ynlai end */
   
   if(temp2>0x14) temp2=0x14;
- 
-  temp1=(UChar)SiSGetReg1(Part1Port,0x01);         /* part1port index 01 */
+  
+  temp1=(UChar)sisGetReg1(Part1Port,0x01);         /* part1port index 01 */
   temp1=(temp1&(~0x1F))|temp2;
   /* TW: temp2 was 0x16 and made calculations void! */
-  SiSSetReg1(Part1Port,0x01,temp1);
+  sisSetReg1(Part1Port,0x01,temp1);
   
-    temp1=(UChar)SiSGetReg1(Part1Port,0x02);         /* part1port index 02 */
-    temp1=(temp1&(~0x1F))|temp2;
-    SiSSetReg1(Part1Port,0x02,temp1);
+  temp1=(UChar)sisGetReg1(Part1Port,0x02);         /* part1port index 02 */
+  temp1=(temp1&(~0x1F))|temp2;
+  sisSetReg1(Part1Port,0x02,temp1);
 }
-
+  
 static UShort GetVCLK(ULong ROMAddr,UShort ModeNo)
 {
   UShort tempptr;
@@ -3206,7 +3211,7 @@ static UShort GetDRAMType(ULong ROMAddr)
  UShort tsoftsetting,temp3;
  tsoftsetting=*((UChar *)(ROMAddr+0x52));
  if(!(tsoftsetting&SoftDramType)){
-   temp3=(UChar)SiSGetReg1(P3c4,0x1A);
+   temp3=(UChar)sisGetReg1(P3c4,0x1A);
    /* TW: 0x1A was 0x3A = POWER_ON_TRAP_III ? WRONG! */
    tsoftsetting=temp3;
  }
@@ -3222,7 +3227,7 @@ static UShort CalcDelayVB(void)
                   55,4,54,6,66,8,90,12,
                   42,4,45,6,55,8,75,12};
 
-  tempah=(UChar)SiSGetReg1(P3c4,0x18);     /* SR_18 */
+  tempah=(UChar)sisGetReg1(P3c4,0x18);     /* SR_18 */
   tempah=tempah&0x62;
   tempah=tempah>>1;
   tempal=tempah;
@@ -3232,9 +3237,9 @@ static UShort CalcDelayVB(void)
 
   temp1=ThTiming[tempal];       /* temp1->cl */
 
-  tempbx=(UChar)SiSGetReg1(P3c4,0x16);     /* SR_16 */
+  tempbx=(UChar)sisGetReg1(P3c4,0x16);     /* SR_16 */
   tempbx=tempbx>>6;
-  tempah=(UChar)SiSGetReg1(P3c4,0x14);     /* SR_14 */
+  tempah=(UChar)sisGetReg1(P3c4,0x14);     /* SR_14 */
   tempah=((tempah>>4)&0x0C);
   tempbx=((tempbx|tempah)<<1);
 
@@ -3378,9 +3383,9 @@ static void SetCRT2Sync(UShort BaseAddr,ULong ROMAddr,UShort ModeNo)
   temp=*((UShort *)(ROMAddr+REFIndex));    /* di+Ext_InfoFlag */
   tempah=(temp>>8)&0x0C0;
   }
-  temp1=(UChar)SiSGetReg1(Part1Port,0x19);    /* part1port index 02 */
+  temp1=(UChar)sisGetReg1(Part1Port,0x19);    /* part1port index 02 */
   temp1=(temp1&(~0x0C0))|tempah;
-  SiSSetReg1(Part1Port,0x19,temp1);
+  sisSetReg1(Part1Port,0x19,temp1);
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "(CRT2Sync) 19 -> | %x\n", tempah));
 }
 
@@ -3397,27 +3402,27 @@ static void GetCRT1Ptr(ULong ROMAddr)
 static void SetRegANDOR(UShort Port,UShort Index,UShort DataAND,UShort DataOR)
 {
   UShort temp1;
-  temp1=SiSGetReg1(Port,Index);     /* part1port index 02 */
+  temp1=sisGetReg1(Port,Index);     /* part1port index 02 */
   temp1=(temp1&(DataAND))|DataOR;
-  SiSSetReg1(Port,Index,temp1);
+  sisSetReg1(Port,Index,temp1);
 }
 
 static void SetRegAND (UShort Port, UShort Index, UShort DataAND)
 {
   UShort temp;
 
-  temp=SiSGetReg1(Port,Index);	/* Part1Port index 02 */
+  temp=sisGetReg1(Port,Index);	/* Part1Port index 02 */
   temp=temp&DataAND;
-  SiSSetReg1(Port,Index,temp);
+  sisSetReg1(Port,Index,temp);
 }
 
 static void SetRegOR (UShort Port, UShort Index, UShort DataOR)
 {
   UShort temp;
 
-  temp=SiSGetReg1(Port,Index);	/* Part1Port index 02 */
+  temp=sisGetReg1(Port,Index);	/* Part1Port index 02 */
   temp=temp|DataOR;
-  SiSSetReg1(Port,Index,temp);
+  sisSetReg1(Port,Index,temp);
 }
 
 static UShort GetVGAHT2(void)
@@ -3480,25 +3485,25 @@ static void SetGroup2(UShort  BaseAddr,ULong ROMAddr, UShort ModeNo)
       temp2=NTSCTiming;
     }
   }
-  SiSSetReg1(Part2Port,0x0,tempah);
+  sisSetReg1(Part2Port,0x0,tempah);
   for(i=0x31;i<=0x34;i++,temp1++){
-     SiSSetReg1(Part2Port,i,*(UChar *)temp1);
+     sisSetReg1(Part2Port,i,*(UChar *)temp1);
   }
   for(i=0x01,j=0;i<=0x2D;i++,j++){
-     SiSSetReg1(Part2Port,i,temp2[j]);
+     sisSetReg1(Part2Port,i,temp2[j]);
   }
   for(i=0x39;i<=0x45;i++,j++){
-     SiSSetReg1(Part2Port,i,temp2[j]);   /* di->temp2[j] */
+     sisSetReg1(Part2Port,i,temp2[j]);   /* di->temp2[j] */
   }
 
-  tempah=SiSGetReg1(Part2Port,0x0A);
+  tempah=sisGetReg1(Part2Port,0x0A);
   tempah=tempah|NewFlickerMode;
-  SiSSetReg1(Part2Port,0x0A,tempah);
+  sisSetReg1(Part2Port,0x0A,tempah);
 
-  SiSSetReg1(Part2Port,0x35,RY1COE);
-  SiSSetReg1(Part2Port,0x36,RY2COE);
-  SiSSetReg1(Part2Port,0x37,RY3COE);
-  SiSSetReg1(Part2Port,0x38,RY4COE);
+  sisSetReg1(Part2Port,0x35,RY1COE);
+  sisSetReg1(Part2Port,0x36,RY2COE);
+  sisSetReg1(Part2Port,0x37,RY3COE);
+  sisSetReg1(Part2Port,0x38,RY4COE);
 
 /* ynlai begin */
   if(IF_DEF_HiVision==1) tempax=950;
@@ -3511,16 +3516,16 @@ static void SetGroup2(UShort  BaseAddr,ULong ROMAddr, UShort ModeNo)
     tempax=tempax>>2;
     tempah=(tempax&0xFF00)>>8;
     tempah=tempah+temp2[0];
-    SiSSetReg1(Part2Port,0x01,tempah);
+    sisSetReg1(Part2Port,0x01,tempah);
     tempah=tempax&0x00FF;
     tempah=tempah+temp2[1];
-    SiSSetReg1(Part2Port,0x02,tempah);
+    sisSetReg1(Part2Port,0x02,tempah);
   }
 /* begin end */
 
   tempcx=HT-1;
   tempah=tempcx&0xFF;
-  SiSSetReg1(Part2Port,0x1B,tempah);
+  sisSetReg1(Part2Port,0x1B,tempah);
   tempah=(tempcx&0xFF00)>>8;
   SetRegANDOR(Part2Port,0x1D,~0x0F,(UChar)tempah);
 
@@ -3539,7 +3544,7 @@ static void SetGroup2(UShort  BaseAddr,ULong ROMAddr, UShort ModeNo)
   tempbx=temp2[j];
   tempbx=tempbx+tempcx;
   tempah=tempbx&0xFF;
-  SiSSetReg1(Part2Port,0x24,tempah);
+  sisSetReg1(Part2Port,0x24,tempah);
   tempah=(tempbx&0xFF00)>>8;
   tempah=(tempah<<4)&0xFF;
   SetRegANDOR(Part2Port,0x25,~0x0F0,tempah);
@@ -3556,7 +3561,7 @@ static void SetGroup2(UShort  BaseAddr,ULong ROMAddr, UShort ModeNo)
 
   tempcx=tempcx+temp2[++j];
   tempah=tempcx&0xFF;
-  SiSSetReg1(Part2Port,0x27,tempah);
+  sisSetReg1(Part2Port,0x27,tempah);
   tempah=(((tempcx&0xFF00)>>8)<<4)&0xFF;
   SetRegANDOR(Part2Port,0x28,~0x0F0,tempah);
 
@@ -3580,7 +3585,7 @@ static void SetGroup2(UShort  BaseAddr,ULong ROMAddr, UShort ModeNo)
     tempcx=tempax-1;
   }
   tempah=tempcx&0xFF;
-  SiSSetReg1(Part2Port,0x2E,tempah);
+  sisSetReg1(Part2Port,0x2E,tempah);
 
   tempbx=VDE;
   if(VGAVDE==360){
@@ -3604,7 +3609,7 @@ static void SetGroup2(UShort  BaseAddr,ULong ROMAddr, UShort ModeNo)
     if(VBInfo&SetInSlaveMode)
       if(ModeNo==0x2f) tempah=tempah+1;
 /* ynlai end   */
-  SiSSetReg1(Part2Port,0x2F,tempah);
+  sisSetReg1(Part2Port,0x2F,tempah);
 
   tempah=(tempcx&0xFF00)>>8;
   tempbh=(tempbx&0xFF00)>>8;
@@ -3619,7 +3624,7 @@ static void SetGroup2(UShort  BaseAddr,ULong ROMAddr, UShort ModeNo)
     }
   }
 /* ynlai end   */
-  SiSSetReg1(Part2Port,0x30,tempah);
+  sisSetReg1(Part2Port,0x30,tempah);
 
   tempbh=0;
   tempbx=tempbx&0xFF;
@@ -3667,13 +3672,13 @@ static void SetGroup2(UShort  BaseAddr,ULong ROMAddr, UShort ModeNo)
     tempah=tempax&0xFF;
   }
 
-  SiSSetReg1(Part2Port,0x44,tempah);
+  sisSetReg1(Part2Port,0x44,tempah);
   tempah=tempbh;
   SetRegANDOR(Part2Port,0x45,~0x03F,tempah);
 
   if(IF_DEF_HiVision==1) {
     if(!(VBInfo&SetInSlaveMode)) {
-      SiSSetReg1(Part2Port,0x0B,0x00);
+      sisSetReg1(Part2Port,0x0B,0x00);
     }
   }
 
@@ -3688,30 +3693,30 @@ static void SetGroup2(UShort  BaseAddr,ULong ROMAddr, UShort ModeNo)
       }
     }
   }
-  SiSSetReg1(Part2Port,0x0B,tempah);
+  sisSetReg1(Part2Port,0x0B,tempah);
 
   tempbx=HDE-1;         /* RHACTE=HDE-1 */
   tempah=tempbx&0xFF;
-  SiSSetReg1(Part2Port,0x2C,tempah);
+  sisSetReg1(Part2Port,0x2C,tempah);
   tempah=(tempbx&0xFF00)>>8;
   tempah=(tempah<<4)&0xFF;
   SetRegANDOR(Part2Port,0x2B,~0x0F0,tempah);
 
   tempbx=VDE-1;         /* RTVACTEO=(VDE-1)&0xFF */
   tempah=tempbx&0xFF;
-  SiSSetReg1(Part2Port,0x03,tempah);
+  sisSetReg1(Part2Port,0x03,tempah);
   tempah=((tempbx&0xFF00)>>8)&0x07;
   SetRegANDOR(Part2Port,0x0C,~0x07,tempah);
 
   tempcx=VT-1;
   tempah=tempcx&0xFF;   /* RVTVT=VT-1 */
-  SiSSetReg1(Part2Port,0x19,tempah);
+  sisSetReg1(Part2Port,0x19,tempah);
   tempah=(tempcx&0xFF00)>>8;
   tempah=(tempah<<5)&0xFF;
   if(LCDInfo&LCDRGB18Bit){
     tempah=tempah|0x10;
   }
-  SiSSetReg1(Part2Port,0x1A,tempah);
+  sisSetReg1(Part2Port,0x1A,tempah);
 
   tempcx++;
   if(LCDResInfo==Panel1024x768){
@@ -3730,65 +3735,65 @@ static void SetGroup2(UShort  BaseAddr,ULong ROMAddr, UShort ModeNo)
   tempbx=tempbx-tempax; /* lcdvdee */
 
   tempah=tempcx&0xFF;   /* RVEQ1EQ=lcdvdes */
-  SiSSetReg1(Part2Port,0x05,tempah);
+  sisSetReg1(Part2Port,0x05,tempah);
   tempah=tempbx&0xFF;   /* RVEQ2EQ=lcdvdee */
-  SiSSetReg1(Part2Port,0x06,tempah);
+  sisSetReg1(Part2Port,0x06,tempah);
 
   tempah=(tempbx&0xFF00)>>8;
   tempah=(tempah<<3)&0xFF;
   tempah=tempah|((tempcx&0xFF00)>>8);
-  SiSSetReg1(Part2Port,0x02,tempah);
+  sisSetReg1(Part2Port,0x02,tempah);
 
   tempcx=(VT-VDE)>>4;   /* (VT-VDE)>>4 */
   tempbx=(VT+VDE)>>1;
   tempah=tempbx&0xFF;   /* RTVACTEE=lcdvrs */
-  SiSSetReg1(Part2Port,0x04,tempah);
+  sisSetReg1(Part2Port,0x04,tempah);
 
  tempah=(tempbx&0xFF00)>>8;
  tempah=(tempah<<4)&0xFF;
  tempbx=tempbx+tempcx+1;
  tempbl=(tempbx&0x0F);
  tempah=tempah|tempbl;  /* RTVACTSO=lcdvrs&0x700>>4+lcdvre */
- SiSSetReg1(Part2Port,0x01,tempah);
+ sisSetReg1(Part2Port,0x01,tempah);
 
- tempah=SiSGetReg1(Part2Port,0x09);
+ tempah=sisGetReg1(Part2Port,0x09);
  tempah=tempah&0xF0;
- SiSSetReg1(Part2Port,0x09,tempah);
+ sisSetReg1(Part2Port,0x09,tempah);
 
- tempah=SiSGetReg1(Part2Port,0x0A);
+ tempah=sisGetReg1(Part2Port,0x0A);
  tempah=tempah&0xF0;
- SiSSetReg1(Part2Port,0x0A,tempah);
+ sisSetReg1(Part2Port,0x0A,tempah);
 
  tempcx=(HT-HDE)>>2;    /* (HT-HDE)>>2     */
  tempbx=(HDE+7);        /* lcdhdee         */
  tempah=tempbx&0xFF;    /* RHEQPLE=lcdhdee */
- SiSSetReg1(Part2Port,0x23,tempah);
+ sisSetReg1(Part2Port,0x23,tempah);
  tempah=(tempbx&0xFF00)>>8;
  SetRegANDOR(Part2Port,0x25,~0x0F,tempah);
 
- SiSSetReg1(Part2Port,0x1F,0x07);  /* RHBLKE=lcdhdes */
- tempah=SiSGetReg1(Part2Port,0x20);
+ sisSetReg1(Part2Port,0x1F,0x07);  /* RHBLKE=lcdhdes */
+ tempah=sisGetReg1(Part2Port,0x20);
  tempah=tempah&0x0F;
- SiSSetReg1(Part2Port,0x20,tempah);
+ sisSetReg1(Part2Port,0x20,tempah);
 
  tempbx=tempbx+tempcx;
  tempah=tempbx&0xFF;            /* RHBURSTS=lcdhrs */
- SiSSetReg1(Part2Port,0x1C,tempah);
+ sisSetReg1(Part2Port,0x1C,tempah);
  tempah=(tempbx&0xFF00)>>8;
  tempah=(tempah<<4)&0xFF;
  SetRegANDOR(Part2Port,0x1D,~0x0F0,tempah);
 
  tempbx=tempbx+tempcx;
  tempah=tempbx&0xFF;            /* RHSYEXP2S=lcdhre */
- SiSSetReg1(Part2Port,0x21,tempah);
+ sisSetReg1(Part2Port,0x21,tempah);
 
- tempah=SiSGetReg1(Part2Port,0x17);
+ tempah=sisGetReg1(Part2Port,0x17);
  tempah=tempah&0xFB;
- SiSSetReg1(Part2Port,0x17,tempah);
+ sisSetReg1(Part2Port,0x17,tempah);
 
- tempah=SiSGetReg1(Part2Port,0x18);
+ tempah=sisGetReg1(Part2Port,0x18);
  tempah=tempah&0xDF;
- SiSSetReg1(Part2Port,0x18,tempah);
+ sisSetReg1(Part2Port,0x18,tempah);
  return;
 }
 
@@ -3800,14 +3805,14 @@ static void SetGroup3(UShort  BaseAddr,ULong ROMAddr)
   UShort  modeflag;
   Part3Port=BaseAddr+IND_SIS_CRT2_PORT_12;
 /* ynlai begin */
-  SiSSetReg1(Part3Port,0x00,0x00);
+  sisSetReg1(Part3Port,0x00,0x00);
   if(VBInfo&SetPALTV){
-    SiSSetReg1(Part3Port,0x13,0xFA);
-    SiSSetReg1(Part3Port,0x14,0xC8);
+    sisSetReg1(Part3Port,0x13,0xFA);
+    sisSetReg1(Part3Port,0x14,0xC8);
   }
   else {
-    SiSSetReg1(Part3Port,0x13,0xF6);
-    SiSSetReg1(Part3Port,0x14,0xBF);
+    sisSetReg1(Part3Port,0x13,0xF6);
+    sisSetReg1(Part3Port,0x14,0xBF);
   }
   if(IF_DEF_HiVision==1) {
     tempdi=HiTVGroup3Data;
@@ -3819,7 +3824,7 @@ static void SetGroup3(UShort  BaseAddr,ULong ROMAddr)
       }
     }
     for(i=0;i<=0x3E;i++){
-       SiSSetReg1(Part3Port,i,tempdi[i]);
+       sisSetReg1(Part3Port,i,tempdi[i]);
     }
   }
 /* ynlai end   */
@@ -3850,19 +3855,19 @@ static void SetGroup4(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo)
     tempax=tempax|0x08000;
   }
   tempah=(tempax&0xFF00)>>8;
-  SiSSetReg1(Part4Port,0x0C,tempah);
+  sisSetReg1(Part4Port,0x0C,tempah);
 
   tempah=RVBHCFACT;
-  SiSSetReg1(Part4Port,0x13,tempah);
+  sisSetReg1(Part4Port,0x13,tempah);
 
   tempbx=RVBHCMAX;
   tempah=tempbx&0xFF;
-  SiSSetReg1(Part4Port,0x14,tempah);
+  sisSetReg1(Part4Port,0x14,tempah);
   tempbh=(((tempbx&0xFF00)>>8)<<7)&0xFF;
 
   tempcx=VGAHT-1;
   tempah=tempcx&0xFF;
-  SiSSetReg1(Part4Port,0x16,tempah);
+  sisSetReg1(Part4Port,0x16,tempah);
   tempch=(((tempcx&0xFF00)>>8)<<3)&0xFF;
   tempbh=tempbh|tempch;
 
@@ -3871,10 +3876,10 @@ static void SetGroup4(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo)
     tempcx=tempcx-5;
   }
   tempah=tempcx&0xFF;
-  SiSSetReg1(Part4Port,0x17,tempah);
+  sisSetReg1(Part4Port,0x17,tempah);
   tempbh=tempbh|((tempcx&0xFF00)>>8);
   tempah=tempbh;
-  SiSSetReg1(Part4Port,0x15,tempah);
+  sisSetReg1(Part4Port,0x15,tempah);
 
   tempcx=VBInfo;
   tempbx=VGAHDE;
@@ -3918,7 +3923,7 @@ static void SetGroup4(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo)
 
   tempcx=RVBHRS;
   tempah=tempcx&0xFF;
-  SiSSetReg1(Part4Port,0x18,tempah);
+  sisSetReg1(Part4Port,0x18,tempah);
 
   tempeax=VGAVDE;
   tempcx=tempcx|0x04000;
@@ -3937,14 +3942,14 @@ static void SetGroup4(UShort  BaseAddr,ULong ROMAddr,UShort ModeNo)
 
 
   tempah=tempebx&0xFF;
-  SiSSetReg1(Part4Port,0x1B,tempah);
+  sisSetReg1(Part4Port,0x1B,tempah);
   tempah=(tempebx&0xFF00)>>8;
-  SiSSetReg1(Part4Port,0x1A,tempah);
+  sisSetReg1(Part4Port,0x1A,tempah);
   tempebx=tempebx>>16;
   tempah=tempebx&0xFF;
   tempah=(tempah<<4)&0xFF;
   tempah=tempah|((tempcx&0xFF00)>>8);
-  SiSSetReg1(Part4Port,0x19,tempah);
+  sisSetReg1(Part4Port,0x19,tempah);
 
   SetCRT2VCLK(BaseAddr,ROMAddr,ModeNo); 
 }
@@ -3957,19 +3962,19 @@ static void SetCRT2VCLK(UShort BaseAddr,ULong ROMAddr,UShort ModeNo)
 
   Part4Port=BaseAddr+IND_SIS_CRT2_PORT_14;
   vclk2ptr=GetVCLK2Ptr(ROMAddr,ModeNo);
-  SiSSetReg1(Part4Port,0x0A,0x01);
+  sisSetReg1(Part4Port,0x0A,0x01);
   tempah=*((UChar *)(ROMAddr+vclk2ptr+0x01));   /* di+1 */
-  SiSSetReg1(Part4Port,0x0B,tempah);
+  sisSetReg1(Part4Port,0x0B,tempah);
   tempah=*((UChar *)(ROMAddr+vclk2ptr+0x00));   /* di */
-  SiSSetReg1(Part4Port,0x0A,tempah);
-  SiSSetReg1(Part4Port,0x12,0x00);
+  sisSetReg1(Part4Port,0x0A,tempah);
+  sisSetReg1(Part4Port,0x12,0x00);
   tempah=0x08;
   if(VBInfo&SetCRT2ToRAMDAC){
     tempah=tempah|0x020;
   }
-  temp1=SiSGetReg1(Part4Port,0x12);
+  temp1=sisGetReg1(Part4Port,0x12);
   tempah=tempah|temp1;
-  SiSSetReg1(Part4Port,0x12,tempah);
+  sisSetReg1(Part4Port,0x12,tempah);
 }
 
 static void SetGroup5(UShort  BaseAddr,ULong ROMAddr)
@@ -3991,9 +3996,9 @@ static void SetGroup5(UShort  BaseAddr,ULong ROMAddr)
 static void EnableCRT2(void)
 {
   UShort temp1;
-  temp1=SiSGetReg1(P3c4,0x1E);
+  temp1=sisGetReg1(P3c4,0x1E);
   temp1=temp1|0x20;
-  SiSSetReg1(P3c4,0x1E,temp1);     /* SR 1E */
+  sisSetReg1(P3c4,0x1E,temp1);     /* SR 1E */
 }
 
 static void LoadDAC2(ULong ROMAddr,UShort Part5Port)
@@ -4093,16 +4098,16 @@ static void WriteDAC2(UShort Pdata,UShort dl, UShort ah, UShort al, UShort dh)
   SetReg3(Pdata,(UShort)bl);
 }
 
-void SiSLockCRT2(UShort BaseAddr)
+void sisLockCRT2(UShort BaseAddr)
 {
   UShort  Part1Port;
   UShort  Part4Port;
   UShort temp1;
   Part1Port=BaseAddr+IND_SIS_CRT2_PORT_04;
   Part4Port=BaseAddr+IND_SIS_CRT2_PORT_14;
-  temp1=SiSGetReg1(Part1Port,0x24);
+  temp1=sisGetReg1(Part1Port,0x24);
   temp1=temp1&0xFE;
-  SiSSetReg1(Part1Port,0x24,temp1);
+  sisSetReg1(Part1Port,0x24,temp1);
 }
 
 #if 0
@@ -4112,60 +4117,60 @@ static void SetLockRegs(void)
 
   if((VBInfo&SetInSlaveMode)&&(!(VBInfo&SetCRT2ToRAMDAC))){
     VBLongWait();
-    temp1=SiSGetReg1(P3c4,0x32);
+    temp1=sisGetReg1(P3c4,0x32);
     temp1=temp1|0x20;
-    SiSSetReg1(P3c4,0x32,temp1);
+    sisSetReg1(P3c4,0x32,temp1);
     VBLongWait();
   }
 }
 #endif
 
-void SiSEnableBridge(UShort BaseAddr)
+void sisEnableBridge(UShort BaseAddr)
 {
-  UShort Part1Port;
-  Part1Port=BaseAddr+IND_SIS_CRT2_PORT_04;
-
-  if(IF_DEF_LVDS==0) {
-  	SiSEnableBridge301(BaseAddr);
-  } else {
-  	SiSEnableBridgeLVDS(BaseAddr);
-
-  }
+    UShort Part1Port;
+    Part1Port=BaseAddr+IND_SIS_CRT2_PORT_04;
+    
+    if(IF_DEF_LVDS==0) {
+   	sisEnableBridge301(BaseAddr);
+    } else {
+   	sisEnableBridgeLVDS(BaseAddr);
+	
+    }
 }
-
-void SiSEnableBridge301(UShort BaseAddr)
+ 
+void sisEnableBridge301(UShort BaseAddr)
 {
-  UShort part2_02,part2_05;
-  UShort Part2Port, Part1Port;
-  Part2Port=BaseAddr+IND_SIS_CRT2_PORT_10;
-  Part1Port=BaseAddr+IND_SIS_CRT2_PORT_04;
-
-    part2_02=(UChar)SiSGetReg1(Part2Port,0x02);
-    part2_05=(UChar)SiSGetReg1(Part2Port,0x05);
-    SiSSetReg1(Part2Port,0x02,0x38);
-    SiSSetReg1(Part2Port,0x05,0xFF);
+    UShort part2_02,part2_05;
+    UShort Part2Port, Part1Port;
+    Part2Port=BaseAddr+IND_SIS_CRT2_PORT_10;
+    Part1Port=BaseAddr+IND_SIS_CRT2_PORT_04;
+ 
+    part2_02=(UChar)sisGetReg1(Part2Port,0x02);
+    part2_05=(UChar)sisGetReg1(Part2Port,0x05);
+    sisSetReg1(Part2Port,0x02,0x38);
+    sisSetReg1(Part2Port,0x05,0xFF);
     LongWait();
     SetRegANDOR(Part2Port,0x00,~0x0E0,0x020);
- /*   WaitVBRetrace(BaseAddr);  */
-    SiSSetReg1(Part2Port,0x02,part2_02);
-    SiSSetReg1(Part2Port,0x05,part2_05);
-  }
+    /*   WaitVBRetrace(BaseAddr);  */
+    sisSetReg1(Part2Port,0x02,part2_02);
+    sisSetReg1(Part2Port,0x05,part2_05);
+}
  
 /* TW: New for 301b (used externally only yet) */
-void SiSEnableBridge301B(UShort BaseAddr)
+void sisEnableBridge301B(UShort BaseAddr)
 {
     UShort temp, tempah;
     UShort Part4Port,Part2Port,Part1Port;
     Part2Port=BaseAddr+IND_SIS_CRT2_PORT_10;
     Part1Port=BaseAddr+IND_SIS_CRT2_PORT_04;
     Part4Port=BaseAddr+IND_SIS_CRT2_PORT_14;
-    
-    SetRegANDOR(P3c4,0x11,0xFB,0x00);
  
+    SetRegANDOR(P3c4,0x11,0xFB,0x00);
+    
     SetRegANDOR(Part2Port,0x00,0x1F,0x20);
     LongWait();
-    
-    temp=SiSGetReg1(Part1Port,0x2E);
+ 
+    temp=sisGetReg1(Part1Port,0x2E);
     if (!(temp&0x80)) SetRegOR(Part1Port,0x2E,0x80);
     if ((!(IsDualEdge301B(BaseAddr))) && (!(IsVAMode301B(BaseAddr))))
      	tempah=0x80;
@@ -4175,23 +4180,23 @@ void SiSEnableBridge301B(UShort BaseAddr)
     SetRegOR(Part4Port,0x1F,tempah);
 }
 
-void SiSEnableBridgeLVDS(UShort BaseAddr)
+void sisEnableBridgeLVDS(UShort BaseAddr)
 {
     UShort Part2Port, Part1Port;
     Part2Port=BaseAddr+IND_SIS_CRT2_PORT_10;
     Part1Port=BaseAddr+IND_SIS_CRT2_PORT_04;
     
     EnableCRT2();
-    SiSUnLockCRT2(BaseAddr);
+    sisUnLockCRT2(BaseAddr);
     /* TW: new 10/2/01 */
     SetRegANDOR(Part1Port,0x02,~0x040,0x0);
     if (BridgeInSlave ()) {
-	SetRegANDOR (Part1Port, 0x01, 0x1F, 0x00);
+ 	SetRegANDOR(Part1Port, 0x01, 0x1F, 0x00);
     } else {
-	SetRegANDOR (Part1Port, 0x01, 0x1F, 0x40);
+ 	SetRegANDOR(Part1Port, 0x01, 0x1F, 0x40);
     }
     /* TW end */
-}
+} 
 
 static void GetVBInfo(UShort BaseAddr,ULong ROMAddr)
 {
@@ -4202,15 +4207,15 @@ static void GetVBInfo(UShort BaseAddr,ULong ROMAddr)
   tempbl=tempbx&ModeInfoFlag;
   ModeType=tempbl;
   tempbx=0;
-  flag1=SiSGetReg1(P3c4,0x38);     /* call BridgeisOn */
+  flag1=sisGetReg1(P3c4,0x38);     /* call BridgeisOn */
   if(IF_DEF_LVDS==0) {          /* for 301 */
    if(!(flag1&0x20)){
      VBInfo=CRT2DisplayFlag;
      return;
    }
   }
-  tempbl=SiSGetReg1(P3d4,0x30);
-  tempbh=SiSGetReg1(P3d4,0x31);
+  tempbl=sisGetReg1(P3d4,0x30);
+  tempbh=sisGetReg1(P3d4,0x31);
 
   tempah=((SetCHTVOverScan>>8)|(SetInSlaveMode>>8)|(DisableCRT2Display>>8));
   tempah=tempah^0xFF; 
@@ -4252,7 +4257,7 @@ static void GetVBInfo(UShort BaseAddr,ULong ROMAddr)
     if(tempbl&SetCRT2ToLCD) 
       tempbl=tempbl&(SetCRT2ToLCD|SwitchToCRT2|SetSimuScanMode);
   }
-  tempah=SiSGetReg1(P3d4,0x31);
+  tempah=sisGetReg1(P3d4,0x31);
   if(tempah&(CRT2DisplayFlag>>8)){
     if(!(tempbl&(SwitchToCRT2|SetSimuScanMode))){
       tempbx=SetSimuScanMode|CRT2DisplayFlag;
@@ -4298,7 +4303,7 @@ static void GetVBInfo(UShort BaseAddr,ULong ROMAddr)
     }
   } 
   if(IF_DEF_CH7005==1) {
-    tempah=SiSGetReg1(P3d4,0x35);
+    tempah=sisGetReg1(P3d4,0x35);
     if(tempah&TVOverScan) VBInfo=VBInfo|SetCHTVOverScan; 
   }
 }
@@ -4312,9 +4317,9 @@ static Bool BridgeIsEnable(UShort BaseAddr)
   if(IF_DEF_LVDS==1){
     return 1;
   }
-  flag1=SiSGetReg1(P3c4,0x38);                   /* call BridgeisOn */
+  flag1=sisGetReg1(P3c4,0x38);                   /* call BridgeisOn */
   if(!(flag1&0x20)){ return 0;}
-  flag1=SiSGetReg1(Part1Port,0x0);
+  flag1=sisGetReg1(Part1Port,0x0);
   if(flag1&0x0a0){
     return 1;
   }else{
@@ -4325,7 +4330,7 @@ static Bool BridgeIsEnable(UShort BaseAddr)
 static Bool BridgeInSlave(void)
 {
   UShort flag1;
-  flag1=SiSGetReg1(P3d4,0x31);
+  flag1=sisGetReg1(P3d4,0x31);
   if(flag1&(SetInSlaveMode>>8)){
     return 1;
   }else{
@@ -4337,7 +4342,7 @@ static Bool GetLCDResInfo(ULong ROMAddr,UShort P3d4Reg)
 {
   UShort tempah,tempbh,tempflag;        
 
-  tempah=(UChar)SiSGetReg1(P3d4Reg,0x36);
+  tempah=(UChar)sisGetReg1(P3d4Reg,0x36);
   tempbh=tempah;
   tempah=tempah&0x0F;
 /*  if(tempah!=0) tempah--; */
@@ -4346,7 +4351,7 @@ static Bool GetLCDResInfo(ULong ROMAddr,UShort P3d4Reg)
   tempbh=tempbh>>4;
   LCDTypeInfo=tempbh;
 
-  tempah=(UChar)SiSGetReg1(P3d4Reg,0x37);
+  tempah=(UChar)sisGetReg1(P3d4Reg,0x37);
   LCDInfo=tempah;
 
   if(IF_DEF_LVDS==1){
@@ -4389,15 +4394,16 @@ static Bool GetLCDResInfo(ULong ROMAddr,UShort P3d4Reg)
   }else{
     SetFlag=SetFlag|LCDVESATiming;
   }
-  PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "SetFlag=0x%x, LCDTypeInfo=%d, LCDResInfo=%d, LCDInfo=0x%x\n",
-              SetFlag, LCDTypeInfo, LCDResInfo, LCDInfo));
+  PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "SetFlag=0x%x, LCDTypeInfo=%d, "
+		    "LCDResInfo=%d, LCDInfo=0x%x\n",
+		    SetFlag, LCDTypeInfo, LCDResInfo, LCDInfo));
 
   return 1;
 }
 
 static void PresetScratchregister(UShort P3d4Reg)
 {
-  SiSSetReg1(P3d4Reg,0x37,0x00);
+  sisSetReg1(P3d4Reg,0x37,0x00);
 }
 
 #if 0
@@ -4406,7 +4412,7 @@ static Bool GetLCDDDCInfo(ScrnInfoPtr pScrn)
   UShort tempah;
 /*tempah=(HwDeviceExtension->usLCDType);// set in sisv.c                                                 */
   tempah=1;
-  SiSSetReg1(P3d4,0x36,tempah);  /* cr 36 0:no LCD 1:1024x768 2:1280x1024 */
+  sisSetReg1(P3d4,0x36,tempah);  /* cr 36 0:no LCD 1:1024x768 2:1280x1024 */
   if(tempah>0) return 1;
   else return 0;
 }
@@ -4416,7 +4422,7 @@ static Bool GetLCDDDCInfo(ScrnInfoPtr pScrn)
 static void SetTVSystem(void)
 {
   UShort tempah;
-  tempah=SiSGetReg1(P3c4,0x38);           /* SR 38                          */
+  tempah=sisGetReg1(P3c4,0x38);           /* SR 38                          */
   tempah=tempah&0x01;                  /* get SR 38 D0 TV Type Selection */
                                        /* 0:NTSC 1:PAL                   */
   SetRegANDOR(P3d4,0x31,~0x01,tempah); /* set CR 31 D0= SR 38 D0         */
@@ -4427,7 +4433,7 @@ static void LongWait(void)
 {
   UShort i;
 
-  i = SiSGetReg1(P3c4, 0x1F);
+  i = sisGetReg1(P3c4, 0x1F);
   if (!(i & 0xC0)) {
 
   	for(i=0; i<0xFFFF; i++) {
@@ -4446,9 +4452,9 @@ static void VBLongWait(void)
 {
   UShort regsr1f,tempah,temp;
 
-  regsr1f=SiSGetReg1(P3c4,0x1F);
+  regsr1f=sisGetReg1(P3c4,0x1F);
   tempah=regsr1f&(~0xC0);
-  SiSSetReg1(P3c4,0x1F,tempah);
+  sisSetReg1(P3c4,0x1F,tempah);
 
   for(temp=1;temp>0;){
      temp=GetReg2(P3da);
@@ -4459,7 +4465,7 @@ static void VBLongWait(void)
      temp=temp&0x08;
   }
 
-  SiSSetReg1(P3c4,0x1F,regsr1f);
+  sisSetReg1(P3c4,0x1F,regsr1f);
   return;
 }
 #endif
@@ -4470,17 +4476,17 @@ static Bool WaitVBRetrace(UShort  BaseAddr)
   UShort temp;
   UShort Part1Port;
   Part1Port=BaseAddr+IND_SIS_CRT2_PORT_04;
-  temp=SiSGetReg1(Part1Port,0x00);
+  temp=sisGetReg1(Part1Port,0x00);
   if(!(temp&0x80)){
     return 0;
   }
 
   for(temp=0;temp==0;){
-     temp=SiSGetReg1(Part1Port,0x25);
+     temp=sisGetReg1(Part1Port,0x25);
      temp=temp&0x01;
   }
   for(;temp>0;){
-     temp=SiSGetReg1(Part1Port,0x25);
+     temp=sisGetReg1(Part1Port,0x25);
      temp=temp&0x01;
   }
   return 1;
@@ -4497,43 +4503,43 @@ static void ModCRT1CRTC(ULong ROMAddr,UShort ModeNo)
     REFIndex=OldREFIndex;
     return;
   }
-  tempah=(UChar)SiSGetReg1(P3d4,0x11);/*unlock cr0-7  */
+  tempah=(UChar)sisGetReg1(P3d4,0x11);/*unlock cr0-7  */
   tempah=tempah&0x7F;
-  SiSSetReg1(P3d4,0x11,tempah);
+  sisSetReg1(P3d4,0x11,tempah);
   tempah=*((UChar *)(ROMAddr+REFIndex));
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "LVDS Data 0: %x\n", tempah));
-  SiSSetReg1(P3d4,0x0,tempah);
+  sisSetReg1(P3d4,0x0,tempah);
   REFIndex++;
   for(i=0x02;i<=0x05;REFIndex++,i++){
     tempah=*((UChar *)(ROMAddr+REFIndex));
     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "LVDS Data: %x\n", tempah));
-    SiSSetReg1(P3d4,i,tempah); 
+    sisSetReg1(P3d4,i,tempah); 
   }
   for(i=0x06;i<=0x07;REFIndex++,i++){
     tempah=*((UChar *)(ROMAddr+REFIndex));
     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "LVDS Data: %x\n", tempah));
-    SiSSetReg1(P3d4,i,tempah); 
+    sisSetReg1(P3d4,i,tempah); 
   }
   for(i=0x10;i<=0x11;REFIndex++,i++){
     tempah=*((UChar *)(ROMAddr+REFIndex));
     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "LVDS Data: %x\n", tempah));
-    SiSSetReg1(P3d4,i,tempah); 
+    sisSetReg1(P3d4,i,tempah); 
   }
   for(i=0x15;i<=0x16;REFIndex++,i++){
     tempah=*((UChar *)(ROMAddr+REFIndex));
     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "LVDS Data: %x\n", tempah));
-    SiSSetReg1(P3d4,i,tempah);
+    sisSetReg1(P3d4,i,tempah);
   }
 
   for(i=0x0A;i<=0x0C;REFIndex++,i++){
     tempah=*((UChar *)(ROMAddr+REFIndex));
     PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "LVDS Data: %x\n", tempah));
-    SiSSetReg1(P3c4,i,tempah); 
+    sisSetReg1(P3c4,i,tempah); 
   }
   tempah=*((UChar *)(ROMAddr+REFIndex));
   PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "LVDS Data: %x\n", tempah));
   tempah=tempah&0x0E0;
-  SiSSetReg1(P3c4,0x0E,tempah);
+  sisSetReg1(P3c4,0x0E,tempah);
 
   tempah=*((UChar *)(ROMAddr+REFIndex));
   tempah=tempah&0x01;
@@ -4571,16 +4577,18 @@ static void SetCRT2ECLK(ULong ROMAddr, UShort ModeNo)
   if(!(VBInfo&SetInSlaveMode)){
     tempal=tempal+3;
   }
-  SiSSetReg1(P3c4,0x05,0x86);
+  sisSetReg1(P3c4,0x05,0x86);
   tempah=*((UChar *)(ROMAddr+REFIndex));
-  PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "SetCRT2ECLK: Reg %x -> 0x%x\n", tempal, tempah));
-  SiSSetReg1(P3c4,tempal,tempah);
+  PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "SetCRT2ECLK: Reg %x -> 0x%x\n",
+		    tempal, tempah));
+  sisSetReg1(P3c4,tempal,tempah);
   tempah=*((UChar *)(ROMAddr+REFIndex+1));
   tempal++;
-  PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "SetCRT2ECLK: Reg %x -> 0x%x\n", tempal, tempah));
-  SiSSetReg1(P3c4,tempal,tempah);
+  PDEBUG(xf86DrvMsg(scrnidx, X_PROBED, "SetCRT2ECLK: Reg %x -> 0x%x\n",
+		    tempal, tempah));
+  sisSetReg1(P3c4,tempal,tempah);
   tempal++;
-  SiSSetReg1(P3c4,tempal,0x80);
+  sisSetReg1(P3c4,tempal,0x80);
   REFIndex=OldREFIndex;
   return;
 }
@@ -4665,33 +4673,33 @@ static void SetCHTVReg(ULong ROMAddr,UShort ModeNo)
   GetCHTVRegPtr(ROMAddr,ModeNo);
 
   if(VBInfo&SetPALTV) {
-    SiSSetCH7005(0x4304);
-    SiSSetCH7005(0x6909);
+    sisSetCH7005(0x4304);
+    sisSetCH7005(0x6909);
   }
   else {
-    SiSSetCH7005(0x0304);
-    SiSSetCH7005(0x7109);
+    sisSetCH7005(0x0304);
+    sisSetCH7005(0x7109);
   }
 
   temp=*((UShort *)(ROMAddr+REFIndex+0x00));
   tempbx=((temp&0x00FF)<<8)|0x00;
-  SiSSetCH7005(tempbx);
+  sisSetCH7005(tempbx);
   temp=*((UShort *)(ROMAddr+REFIndex+0x01));
   tempbx=((temp&0x00FF)<<8)|0x07;
-  SiSSetCH7005(tempbx);
+  sisSetCH7005(tempbx);
   temp=*((UShort *)(ROMAddr+REFIndex+0x02));
   tempbx=((temp&0x00FF)<<8)|0x08;
-  SiSSetCH7005(tempbx);
+  sisSetCH7005(tempbx);
   temp=*((UShort *)(ROMAddr+REFIndex+0x03));
   tempbx=((temp&0x00FF)<<8)|0x0A;
-  SiSSetCH7005(tempbx);
+  sisSetCH7005(tempbx);
   temp=*((UShort *)(ROMAddr+REFIndex+0x04));
   tempbx=((temp&0x00FF)<<8)|0x0B;
-  SiSSetCH7005(tempbx);
+  sisSetCH7005(tempbx);
 
-  SiSSetCH7005(0x2801);
-  SiSSetCH7005(0x3103);
-  SiSSetCH7005(0x003D);
+  sisSetCH7005(0x2801);
+  sisSetCH7005(0x3103);
+  sisSetCH7005(0x003D);
   SetCHTVRegANDOR(0x0010,0x1F);
   SetCHTVRegANDOR(0x0211,0xF8);
   SetCHTVRegANDOR(0x001C,0xEF);
@@ -4751,9 +4759,9 @@ static void SetCHTVRegANDOR(UShort tempax,UShort tempbh)
 
   tempal=tempax&0x00FF;
   tempah=(tempax>>8)&0x00FF;
-  tempbl=SiSGetCH7005(tempal);
+  tempbl=sisGetCH7005(tempal);
   tempbl=(((tempbl&tempbh)|tempah)<<8|tempal);
-  SiSSetCH7005(tempbl);
+  sisSetCH7005(tempbl);
 }
 
 static void GetCHTVRegPtr(ULong ROMAddr,UShort ModeNo)
@@ -4779,7 +4787,7 @@ static void GetCHTVRegPtr(ULong ROMAddr,UShort ModeNo)
   }
 }
 
-void SiSSetCH7005(UShort tempbx)
+void sisSetCH7005(UShort tempbx)
 {
   UShort tempah,temp;
 
@@ -4799,7 +4807,7 @@ void SiSSetCH7005(UShort tempbx)
   SetStop();
 }
 
-UShort SiSGetCH7005(UShort tempbx)
+UShort sisGetCH7005(UShort tempbx)
 {
   UShort tempah;
 
@@ -4832,11 +4840,11 @@ static void SetSwitchDDC2(void)
 
   SetSCLKHigh();
   for(i=0;i<1000;i++) {
-    SiSGetReg1(DDC_Port,0x05);
+    sisGetReg1(DDC_Port,0x05);
   }
   SetSCLKLow();
   for(i=0;i<1000;i++) {
-    SiSGetReg1(DDC_Port,0x05);
+    sisGetReg1(DDC_Port,0x05);
   }
 }
 
@@ -4888,7 +4896,7 @@ static UShort ReadDDC2Data(UShort tempax)
     SetSCLKLow();
     SetRegANDOR(DDC_Port,DDC_Index,0xFD,0x02);
     SetSCLKHigh();
-    temp=SiSGetReg1(DDC_Port,DDC_Index);
+    temp=sisGetReg1(DDC_Port,DDC_Index);
     if(temp&0x02) getdata=getdata|0x01;
   }
   return(getdata);
@@ -4907,7 +4915,7 @@ static void SetSCLKHigh(void)
 
   SetRegANDOR(DDC_Port,DDC_Index,0xFE,0x01);      /* SetSCLKLow()  */
   do {
-    temp=SiSGetReg1(DDC_Port,DDC_Index);
+    temp=sisGetReg1(DDC_Port,DDC_Index);
   } while(!(temp&0x01));
   DDC2Delay();
 }
@@ -4917,7 +4925,7 @@ static void DDC2Delay(void)
   UShort i;
 
    for(i=0;i<DDC2DelayTime;i++) {
-    SiSGetReg1(P3c4,0x05);
+    sisGetReg1(P3c4,0x05);
   }
 }
 
@@ -4928,7 +4936,7 @@ static UShort CheckACK(void)
   SetSCLKLow();
   SetRegANDOR(DDC_Port,DDC_Index,0xFD,0x02);
   SetSCLKHigh();
-  tempah=SiSGetReg1(DDC_Port,DDC_Index);
+  tempah=sisGetReg1(DDC_Port,DDC_Index);
   SetSCLKLow();
   if(tempah&0x01) return(1);
   else return(0);
@@ -4936,16 +4944,18 @@ static UShort CheckACK(void)
 
 unsigned char SiSGetSetModeID(ScrnInfoPtr pScrn, unsigned char id)
 {
-    unsigned char ret;
+    SISPtr         pSiS = SISPTR(pScrn);
+    unsigned char  ret;
+    unsigned char* base;
 
-    unsigned char* base = xf86MapVidMem(pScrn->scrnIndex,
-					VIDMEM_MMIO, 0, 0x2000);
+    base = xf86MapDomainMemory(pScrn->scrnIndex, VIDMEM_MMIO, pSiS->PciTag,
+			       0, 0x2000);
     ret = *(base + MODEID_OFF);
 
     /* id != 0xff means: set mode */
     if (id != 0xff)
 	*(base + MODEID_OFF) = id;
-    xf86UnMapVidMem(pScrn->scrnIndex,base,0x2000);
+    xf86UnMapVidMem(pScrn->scrnIndex, base, 0x2000);
 
     return ret;
 }

@@ -20,7 +20,7 @@
  * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sunffb/ffb_driver.c,v 1.9 2001/05/04 19:05:46 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sunffb/ffb_driver.c,v 1.10 2002/09/16 18:06:01 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -436,7 +436,12 @@ FFBPreInit(ScrnInfoPtr pScrn, int flags)
 	return FALSE;
     }
 
-#ifdef XF86DRI
+#if 0
+/*#ifdef XF86DRI*/
+/*
+ * Loading this automatically isn't compatible
+ * to the behavior of other drivers
+ */
     if (xf86LoadSubModule(pScrn, "drm") == NULL) {
 	FFBFreeRec(pScrn);
 	return FALSE;

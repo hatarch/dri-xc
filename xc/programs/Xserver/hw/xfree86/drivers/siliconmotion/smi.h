@@ -26,7 +26,7 @@ Silicon Motion shall not be used in advertising or otherwise to promote the
 sale, use or other dealings in this Software without prior written
 authorization from the XFree86 Project and Silicon Motion.
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/smi.h,v 1.8 2001/12/20 21:35:38 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/smi.h,v 1.11 2002/09/16 18:05:59 eich Exp $ */
 
 #ifndef _SMI_H
 #define _SMI_H
@@ -88,6 +88,7 @@ authorization from the XFree86 Project and Silicon Motion.
 /* Driver data structure; this should contain all needed info for a mode */
 typedef struct
 {
+	Bool    modeInit;
 	CARD16	mode;
 	CARD8	SR17, SR18, SR21, SR31, SR32, SR6A, SR6B, SR81, SRA0;
 	CARD8	CR33, CR33_2, CR3A;
@@ -149,6 +150,7 @@ typedef struct
 	CARD8 *			DataPortBase;	/* Base of data port */
 	int			DataPortSize;	/* Size of data port */
 	CARD8 *			IOBase;		/* Base of MMIO VGA ports */
+	IOADDRESS		PIOBase;	/* Base of I/O ports */
 	unsigned char *		FBBase;		/* Base of FB */
 	CARD32			FBOffset;	/* Current visual FB starting
 						   location */
@@ -210,8 +212,7 @@ typedef struct
 	int			lcdHeight;	/* LCD height */
 
 	I2CBusPtr		I2C;		/* Pointer into I2C module */
-	xf86Int10InfoPtr	pInt;		/* Pointer to INT10 module */
-	vbeInfoPtr		pVbe;		/* Pointer to VBE module */
+	xf86Int10InfoPtr	pInt10;		/* Pointer to INT10 module */
 
 	/* Shadow frame buffer (rotation) */
 	Bool			shadowFB;	/* Flag if shadow buffer is

@@ -1,5 +1,5 @@
 /*
- * Dynamic module support v1.1 for Mesa 4.0.3
+ * Dynamic module support v1.1 for Mesa 4.0.4
  *
  *  Copyright (C) 2002 - Borca Daniel
  *  Email : dborca@yahoo.com

@@ -28,7 +28,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen, 
  * Siemens Nixdorf Informationssysteme and Appian Graphics.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.144 2002/01/04 21:22:30 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.150 2002/10/08 22:14:07 tsi Exp $ */
 
 #include "fb.h"
 #include "cfb8_32.h"
@@ -1077,8 +1077,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	    return FALSE;
     }
 
-    xf86SetOperatingState(resVgaMemShared, pGlint->pEnt->index, ResDisableOpr);
-    xf86SetOperatingState(resVgaIoShared, pGlint->pEnt->index, ResDisableOpr);
+    xf86SetOperatingState(resVga, pGlint->pEnt->index, ResDisableOpr);
     
     /* Operations for which memory access is required. */
     pScrn->racMemFlags = RAC_FB | RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
@@ -1422,6 +1421,21 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     }
     }
 
+    /* Initialize the card through int10 interface if needed */
+    if (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA && 
+	pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA2 &&
+	pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_DELTA &&
+	!xf86IsPrimaryPci(pGlint->PciInfo) && !pGlint->FBDev) {
+    	if ( xf86LoadSubModule(pScrn, "int10")){
+	    xf86Int10InfoPtr pInt;
+
+	    xf86LoaderReqSymLists(GLINTint10Symbols, NULL);
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
+	    pInt = xf86InitInt10(pGlint->pEnt->index);
+	    xf86FreeInt10(pInt);
+        }
+    }
+
     pGlint->FbMapSize = 0;
 
     {
@@ -1716,12 +1730,24 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	    pGlint->FIFOSize = 31;
 	    maxheight = 1024;
 	    maxwidth = 1536;
-	    GLINTProbeIBMramdac(pScrn);
-	    if (pGlint->RamDac == NULL) return FALSE;
-	    if (pGlint->RamDac->RamDacType != (IBM526DB_RAMDAC) &&
-		pGlint->RamDac->RamDacType != (IBM526_RAMDAC))
+	    /* Test for an TI ramdac */
+	    if (!pGlint->RamDac) {
+	    	GLINTProbeTIramdac(pScrn);
+		if (pGlint->RamDac)
+	             if (pGlint->RamDac->RamDacType == (TI3026_RAMDAC)) 
+		    	pGlint->RefClock = 14318;
+	    }
+	    /* Test for an IBM ramdac */
+	    if (!pGlint->RamDac) {
+	    	GLINTProbeIBMramdac(pScrn);
+		if (pGlint->RamDac) {
+	    	    if (pGlint->RamDac->RamDacType == (IBM526DB_RAMDAC) ||
+		    	pGlint->RamDac->RamDacType == (IBM526_RAMDAC))
+		    	pGlint->RefClock = 14318;
+		}
+	    }
+	    if (!pGlint->RamDac)
 		return FALSE;
-	    pGlint->RefClock = 14318;
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_500TX:
 	case PCI_VENDOR_3DLABS_CHIP_300SX:
@@ -1764,12 +1790,24 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 		case PCI_CHIP_TI_PERMEDIA:
 	    	    maxheight = 1024;
 	    	    maxwidth = 1536;
-	    	    GLINTProbeIBMramdac(pScrn);
-	    	    if (pGlint->RamDac == NULL) return FALSE;
-	    	    if (pGlint->RamDac->RamDacType != (IBM526DB_RAMDAC) &&
-			pGlint->RamDac->RamDacType != (IBM526_RAMDAC))
+	    	    /* Test for an TI ramdac */
+	    	    if (!pGlint->RamDac) {
+	    		GLINTProbeTIramdac(pScrn);
+			if (pGlint->RamDac)
+	             	    if (pGlint->RamDac->RamDacType == (TI3026_RAMDAC)) 
+		    		pGlint->RefClock = 14318;
+	    	    }
+	    	    /* Test for an IBM ramdac */
+	    	    if (!pGlint->RamDac) {
+	    		GLINTProbeIBMramdac(pScrn);
+			if (pGlint->RamDac) {
+	    	    	    if (pGlint->RamDac->RamDacType == (IBM526DB_RAMDAC) ||
+		    		pGlint->RamDac->RamDacType == (IBM526_RAMDAC))
+		    		    pGlint->RefClock = 14318;
+			}
+	    	    }
+	    	    if (!pGlint->RamDac)
 			return FALSE;
-	    	    pGlint->RefClock = 14318;
 		    break;
 		case PCI_CHIP_500TX:
 		case PCI_CHIP_300SX:
@@ -1897,21 +1935,6 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     if (pGlint->FIFOSize)
     	xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "FIFO Size is %d DWORDS\n",
 	       pGlint->FIFOSize);
-
-    /* Initialize the card through int10 interface if needed */
-    if (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA && 
-	pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA2 &&
-	pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_DELTA &&
-	!xf86IsPrimaryPci(pGlint->PciInfo) && !pGlint->FBDev) {
-    	if ( xf86LoadSubModule(pScrn, "int10")){
-	    xf86Int10InfoPtr pInt;
-
-	    xf86LoaderReqSymLists(GLINTint10Symbols, NULL);
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
-	    pInt = xf86InitInt10(pGlint->pEnt->index);
-	    xf86FreeInt10(pInt);
-        }
-    }
 
     /* Set the min pixel clock */
     pGlint->MinClock = 16250;	/* XXX Guess, need to check this */
@@ -3609,12 +3632,15 @@ GLINTBlockHandler (
     ScreenPtr      pScreen = screenInfo.screens[i];
     ScrnInfoPtr    pScrn = xf86Screens[i];
     GLINTPtr       pGlint = GLINTPTR(pScrn);
+    int sigstate = xf86BlockSIGIO();
 
     if(pGlint->CursorColorCallback) 
 	(*pGlint->CursorColorCallback)(pScrn);
 
     if(pGlint->LoadCursorCallback) 
 	(*pGlint->LoadCursorCallback)(pScrn);
+
+    xf86UnblockSIGIO(sigstate);
 
     pScreen->BlockHandler = pGlint->BlockHandler;
     (*pScreen->BlockHandler) (i, blockData, pTimeout, pReadmask);

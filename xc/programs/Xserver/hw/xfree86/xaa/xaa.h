@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaa.h,v 1.36 2001/06/03 19:47:59 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaa.h,v 1.38 2002/10/21 01:54:04 mvojkovi Exp $ */
 
 #ifndef _XAA_H
 #define _XAA_H
@@ -1328,7 +1328,7 @@ typedef struct _XAAInfoRec {
 
 
 #endif
-    
+
    BoxRec SolidLineLimits;
    BoxRec DashedLineLimits;
 

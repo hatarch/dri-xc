@@ -25,7 +25,7 @@
  *    Keith Whitwell <keithw@valinux.com>
  *    Gareth Hughes <gareth@valinux.com>
  */
-/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgapixel.c,v 1.3 2001/04/10 16:07:51 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgapixel.c,v 1.7 2002/09/18 17:11:41 tsi Exp $ */
 
 #include "enums.h"
 #include "mtypes.h"
@@ -42,12 +42,12 @@
 
 #include "swrast/swrast.h"
 
-#define IS_AGP_MEM( mmesa, p )						\
-   ((GLuint)mmesa->mgaScreen->buffers.map <= ((GLuint)p) &&		\
-    (GLuint)mmesa->mgaScreen->buffers.map +				\
-    (GLuint)mmesa->mgaScreen->buffers.size > ((GLuint)p))
-#define AGP_OFFSET( mmesa, p )						\
-     (((GLuint)p) - (GLuint)mmesa->mgaScreen->buffers.map )
+#define IS_AGP_MEM( mmesa, p )						  \
+   ((unsigned long)mmesa->mgaScreen->buffers.map <= ((unsigned long)p) && \
+    (unsigned long)mmesa->mgaScreen->buffers.map +			  \
+    (unsigned long)mmesa->mgaScreen->buffers.size > ((unsigned long)p))
+#define AGP_OFFSET( mmesa, p )						  \
+     (((unsigned long)p) - (unsigned long)mmesa->mgaScreen->buffers.map)
 
 
 #if defined(MESA_packed_depth_stencil)
@@ -226,12 +226,14 @@ mgaTryReadPixels( GLcontext *ctx,
    GLboolean ok;
 
    GLuint planemask;
-   GLuint source, dest;
+   GLuint source;
+#if 0
+   GLuint dest;
    GLint source_pitch, dest_pitch;
    GLint delta_sx, delta_sy;
    GLint delta_dx, delta_dy;
    GLint blit_height, ydir;
-
+#endif
 
    if (!clip_pixelrect(ctx, ctx->ReadBuffer,
 		       &x, &y, &width, &height,

@@ -23,7 +23,7 @@
  * Adapted for use in the I830M:
  *   Jeff Hartmann <jhartmann@2d3d.com>
  */
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/i830/i830_vb.h,v 1.1 2002/09/09 19:18:49 dawes Exp $ */
 
 #ifndef I830VB_INC
 #define I830VB_INC
