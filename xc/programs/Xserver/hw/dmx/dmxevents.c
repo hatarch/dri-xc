@@ -44,7 +44,7 @@
 
 extern char dispatchException;
 
-#define DMX_EVENT_DEBUG 1
+#define DMX_EVENT_DEBUG 0
 
 int dmxCheckSpecialKeys(DMXInputInfo * dmxInput,
                         xEvent *xE,
@@ -78,7 +78,7 @@ int dmxCheckSpecialKeys(DMXInputInfo * dmxInput,
 
     case XK_F11:
     case XK_F12:
-        vt = keySym - XK_F11 + 10;
+        vt = keySym - XK_F11 + 11;
         break;
         
     case XK_BackSpace:
@@ -93,6 +93,7 @@ int dmxCheckSpecialKeys(DMXInputInfo * dmxInput,
     if (vt) {
         dmxLog(dmxInfo, "Request to switch to VT %d\n", vt);
         dmxInput->vt_switch_pending = vt;
+        return vt;
     }
 
     return 0;                   /* Do nothing */
