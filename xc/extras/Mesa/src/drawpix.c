@@ -899,7 +899,6 @@ _mesa_DrawPixels( GLsizei width, GLsizei height,
    if (ctx->RenderMode==GL_RENDER) {
       GLint x, y;
       if (!pixels || !ctx->Current.RasterPosValid) {
-	 fprintf(stderr, "fail 1\n");
 	 return;
       }
 

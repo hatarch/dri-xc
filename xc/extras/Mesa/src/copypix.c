@@ -644,6 +644,10 @@ _mesa_CopyPixels( GLint srcx, GLint srcy, GLsizei width, GLsizei height,
       else if (type == GL_STENCIL) {
          copy_stencil_pixels( ctx, srcx, srcy, width, height, destx, desty );
       }
+      else if (type == GL_DEPTH_STENCIL_MESA) {
+         copy_depth_pixels( ctx, srcx, srcy, width, height, destx, desty );
+         copy_stencil_pixels( ctx, srcx, srcy, width, height, destx, desty );
+      }
       else {
 	 gl_error( ctx, GL_INVALID_ENUM, "glCopyPixels" );
       }
