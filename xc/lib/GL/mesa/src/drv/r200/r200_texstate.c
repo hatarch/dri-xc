@@ -1329,7 +1329,7 @@ void r200UpdateTextureState( GLcontext *ctx )
 	((((rmesa->hw.tex[0].cmd[TEX_PP_TXFILTER] & R200_MIN_FILTER_MASK)) & 
 	  0x04) == 0)))
    {
-      dbg |= 0x04;
+      dbg |= 0x02;
    }
 
    if (((rmesa->hw.ctx.cmd[CTX_PP_CNTL] & R200_TEX_1_ENABLE) &&
