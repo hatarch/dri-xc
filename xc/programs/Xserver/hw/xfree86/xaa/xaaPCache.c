@@ -827,10 +827,11 @@ XAAInitPixmapCache(
 	CacheLinkPtr next;
 	int max = (Num128 > MAX_128) ? MAX_128 : 0;
 
+	next = List128->next;
 	while(Num128 > max) {
-	   next = List128->next;
 	   List128->next = ListPartial;	ListPartial = List128;
 	   List128 = next;
+	   next = List128->next;
 	   NumPartial++; Num128--;
 	}
     }
