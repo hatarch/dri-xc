@@ -516,6 +516,11 @@ struct tdfx_depth {
    FxBool Mask;				/* Write enable flag */
 };
 
+#ifndef GrStippleMode_t
+#error "You MUST upgrade your Glide3 libraries and headers."
+#error "Get the latest from http://dri.sourceforge.net/resources.html"
+#endif
+
 struct tdfx_stipple {
    GrStippleMode_t Mode;		/* Stipple enable/disable */
    FxU32 Pattern;			/* 8x4 Stipple Pattern */
