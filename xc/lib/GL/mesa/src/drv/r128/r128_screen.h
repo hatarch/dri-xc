@@ -56,17 +56,12 @@ typedef struct {
     /* CCE ring read pointer data */
     r128RegionRec       ringReadRgn;
 
-    /* CCE vertex buffer data */
-    r128RegionRec       vbRgn;
-    unsigned char      *vb;
-    int                 vbOffset;
-    int                 vbMapSize;
-    int                 vbBufSize;
-    drmBufMapPtr        vbBufs;
-
-    /* CCE indirect buffer data */
-    r128RegionRec       indRgn;
-    unsigned char      *ind;
+    /* CCE vertex/indirect buffer data */
+    r128RegionRec       bufRgn;
+    unsigned char      *buf;
+    int                 bufOffset;
+    int                 bufMapSize;
+    drmBufMapPtr        buffers;
 
     /* CCE AGP Texture data */
     r128RegionRec       agpTexRgn;

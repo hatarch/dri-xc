@@ -46,7 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "extensions.h"
 
-#define R128_DATE	"20001015"
+#define R128_DATE	"20001016"
 
 
 /* Driver entry point for clearing color and ancillary buffers */

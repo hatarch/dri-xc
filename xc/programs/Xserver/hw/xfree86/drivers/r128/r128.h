@@ -288,22 +288,14 @@ typedef struct {
     drmSize           ringReadMapSize;	/* Size of map */
     unsigned char     *ringReadPtr;	/* Map */
 
-				/* CCE vertex buffer data */
-    unsigned long     vbStart;		/* Offset into AGP space */
-    drmHandle         vbHandle;		/* Handle from drmAddMap */
-    drmSize           vbMapSize;	/* Size of map */
-    int               vbSize;		/* Size of vert bufs (in MB) */
-    unsigned char     *vb;		/* Map */
-    int               vbBufSize;	/* Size of individual vert buf */
-    int               vbNumBufs;	/* Number of vert bufs */
-    drmBufMapPtr      vbBufs;		/* Buffer map */
-
-				/* CCE indirect buffer data */
-    unsigned long     indStart;		/* Offset into AGP space */
-    drmHandle         indHandle;	/* Handle from drmAddMap */
-    drmSize           indMapSize;	/* Size of map */
-    int               indSize;		/* Size of indirect bufs (in MB) */
-    unsigned char     *ind;		/* Map */
+				/* CCE vertex/indirect buffer data */
+    unsigned long     bufStart;		/* Offset into AGP space */
+    drmHandle         bufHandle;	/* Handle from drmAddMap */
+    drmSize           bufMapSize;	/* Size of map */
+    int               bufSize;		/* Size of buffers (in MB) */
+    unsigned char     *buf;		/* Map */
+    int               bufNumBufs;	/* Number of buffers */
+    drmBufMapPtr      buffers;		/* Buffer map */
 
 				/* CCE AGP Texture data */
     unsigned long     agpTexStart;	/* Offset into AGP space */

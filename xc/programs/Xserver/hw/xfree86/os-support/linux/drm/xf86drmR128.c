@@ -116,8 +116,7 @@ int drmR128InitCCE( int fd, drmR128Init *info )
    init.mmio_offset		= info->mmio_offset;
    init.ring_offset		= info->ring_offset;
    init.ring_rptr_offset	= info->ring_rptr_offset;
-   init.vertex_buffers_offset	= info->vertex_buffers_offset;
-   init.indirect_buffers_offset	= info->indirect_buffers_offset;
+   init.buffers_offset		= info->buffers_offset;
    init.agp_textures_offset	= info->agp_textures_offset;
 
    if ( ioctl( fd, DRM_IOCTL_R128_INIT, &init ) ) {

@@ -499,16 +499,12 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
     pR128->ringReadOffset  = pR128->ringStart + pR128->ringMapSize;
     pR128->ringReadMapSize = 4096;
 
-				/* Reserve space for the vertex buffer */
-    pR128->vbStart         = pR128->ringReadOffset + pR128->ringReadMapSize;
-    pR128->vbMapSize       = pR128->vbSize*1024*1024;
-
-				/* Reserve space for the indirect buffer */
-    pR128->indStart        = pR128->vbStart + pR128->vbMapSize;
-    pR128->indMapSize      = pR128->indSize*1024*1024;
+				/* Reserve space for vertex/indirect buffers */
+    pR128->bufStart        = pR128->ringReadOffset + pR128->ringReadMapSize;
+    pR128->bufMapSize      = pR128->bufSize*1024*1024;
 
 				/* Reserve the rest for AGP textures */
-    pR128->agpTexStart     = pR128->indStart + pR128->indMapSize;
+    pR128->agpTexStart     = pR128->bufStart + pR128->bufMapSize;
     s = (pR128->agpSize*1024*1024 - pR128->agpTexStart);
     l = R128MinBits((s-1) / R128_NR_TEX_REGIONS);
     if (l < R128_LOG_TEX_GRANULARITY) l = R128_LOG_TEX_GRANULARITY;
@@ -556,43 +552,25 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
 	       "[agp] Ring read ptr mapped at 0x%08lx\n",
 	       (unsigned long)pR128->ringReadPtr);
 
-    if (drmAddMap(pR128->drmFD, pR128->vbStart, pR128->vbMapSize,
-		  DRM_AGP, 0, &pR128->vbHandle) < 0) {
+    if (drmAddMap(pR128->drmFD, pR128->bufStart, pR128->bufMapSize,
+		  DRM_AGP, 0, &pR128->bufHandle) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Could not add vertex buffers mapping\n");
+		   "[agp] Could not add vertex/indirect buffers mapping\n");
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] vertex buffers handle = 0x%08lx\n", pR128->vbHandle);
+	       "[agp] vertex/indirect buffers handle = 0x%08lx\n",
+	       pR128->bufHandle);
 
-    if (drmMap(pR128->drmFD, pR128->vbHandle, pR128->vbMapSize,
-	       (drmAddressPtr)&pR128->vb) < 0) {
+    if (drmMap(pR128->drmFD, pR128->bufHandle, pR128->bufMapSize,
+	       (drmAddressPtr)&pR128->buf) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Could not map vertex buffers\n");
+		   "[agp] Could not map vertex/indirect buffers\n");
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] Vertex buffers mapped at 0x%08lx\n",
-	       (unsigned long)pR128->vb);
-
-    if (drmAddMap(pR128->drmFD, pR128->indStart, pR128->indMapSize,
-		  DRM_AGP, flags, &pR128->indHandle) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Could not add indirect buffers mapping\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] indirect buffers handle = 0x%08lx\n", pR128->indHandle);
-
-    if (drmMap(pR128->drmFD, pR128->indHandle, pR128->indMapSize,
-	       (drmAddressPtr)&pR128->ind) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Could not map indirect buffers\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] Indirect buffers mapped at 0x%08lx\n",
-	       (unsigned long)pR128->ind);
+	       "[agp] Vertex/indirect buffers mapped at 0x%08lx\n",
+	       (unsigned long)pR128->buf);
 
     if (drmAddMap(pR128->drmFD, pR128->agpTexStart, pR128->agpTexMapSize,
 		  DRM_AGP, 0, &pR128->agpTexHandle) < 0) {
@@ -640,8 +618,8 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
 /* Fake the vertex buffers for PCI cards. */
 static Bool R128DRIPciInit(R128InfoPtr pR128, ScreenPtr pScreen)
 {
-    pR128->vbStart = 0;
-    pR128->vbMapSize = pR128->vbSize*1024*1024;
+    pR128->bufStart = 0;
+    pR128->bufMapSize = pR128->bufSize*1024*1024;
 
     return TRUE;
 }
@@ -720,8 +698,7 @@ static int R128DRIKernelInit(R128InfoPtr pR128, ScreenPtr pScreen)
     drmInfo.mmio_offset			= pR128->registerHandle;
     drmInfo.ring_offset			= pR128->ringHandle;
     drmInfo.ring_rptr_offset		= pR128->ringReadPtrHandle;
-    drmInfo.vertex_buffers_offset	= pR128->vbHandle;
-    drmInfo.indirect_buffers_offset	= pR128->indHandle;
+    drmInfo.buffers_offset		= pR128->bufHandle;
     drmInfo.agp_textures_offset		= pR128->agpTexHandle;
 
     if (drmR128InitCCE(pR128->drmFD, &drmInfo) < 0) return FALSE;
@@ -734,33 +711,33 @@ static int R128DRIKernelInit(R128InfoPtr pR128, ScreenPtr pScreen)
 static Bool R128DRIBufInit(R128InfoPtr pR128, ScreenPtr pScreen)
 {
 				/* Initialize vertex buffers */
-    if ((pR128->vbNumBufs = drmAddBufs(pR128->drmFD,
-				       pR128->vbMapSize / pR128->vbBufSize,
-				       pR128->vbBufSize,
-				       DRM_AGP_BUFFER,
-				       pR128->vbStart)) <= 0) {
+    if ((pR128->bufNumBufs = drmAddBufs(pR128->drmFD,
+					pR128->bufMapSize / R128_BUFFER_SIZE,
+					R128_BUFFER_SIZE,
+					DRM_AGP_BUFFER,
+					pR128->bufStart)) <= 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[drm] Could not create vertex buffers list\n");
+		   "[drm] Could not create vertex/indirect buffers list\n");
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm] Added %d %d byte vertex buffers\n",
-	       pR128->vbNumBufs, pR128->vbBufSize);
+	       "[drm] Added %d %d byte vertex/indirect buffers\n",
+	       pR128->bufNumBufs, R128_BUFFER_SIZE);
 
     if (drmMarkBufs(pR128->drmFD, 0.133333, 0.266666)) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[drm] Failed to mark vertex buffers list\n");
+		   "[drm] Failed to mark vertex/indirect buffers list\n");
 	return FALSE;
     }
 
-    if (!(pR128->vbBufs = drmMapBufs(pR128->drmFD))) {
+    if (!(pR128->buffers = drmMapBufs(pR128->drmFD))) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[drm] Failed to map vertex buffers list\n");
+		   "[drm] Failed to map vertex/indirect buffers list\n");
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm] Mapped %d vertex buffers\n",
-	       pR128->vbBufs->count);
+	       "[drm] Mapped %d vertex/indirect buffers\n",
+	       pR128->buffers->count);
 
     return TRUE;
 }
@@ -1017,13 +994,9 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->ringReadPtrHandle = pR128->ringReadPtrHandle;
     pR128DRI->ringReadMapSize   = pR128->ringReadMapSize;
 
-    pR128DRI->vbHandle       = pR128->vbHandle;
-    pR128DRI->vbMapSize      = pR128->vbMapSize;
-    pR128DRI->vbOffset       = pR128->vbStart;
-    pR128DRI->vbBufSize      = pR128->vbBufSize;
-
-    pR128DRI->indHandle      = pR128->indHandle;
-    pR128DRI->indMapSize     = pR128->indMapSize;
+    pR128DRI->bufHandle      = pR128->bufHandle;
+    pR128DRI->bufMapSize     = pR128->bufMapSize;
+    pR128DRI->bufOffset      = pR128->bufStart;
 
     pR128DRI->agpTexHandle   = pR128->agpTexHandle;
     pR128DRI->agpTexMapSize  = pR128->agpTexMapSize;
@@ -1069,10 +1042,10 @@ void R128DRICloseScreen(ScreenPtr pScreen)
 	drmR128StopCCE(pR128->drmFD);
     }
 
-				/* De-allocate vertex buffers */
-    if (pR128->vbBufs) {
-	drmUnmapBufs(pR128->vbBufs);
-	pR128->vbBufs = NULL;
+				/* De-allocate vertex/indirect buffers */
+    if (pR128->buffers) {
+	drmUnmapBufs(pR128->buffers);
+	pR128->buffers = NULL;
     }
 
 				/* De-allocate all kernel resources */
@@ -1083,13 +1056,9 @@ void R128DRICloseScreen(ScreenPtr pScreen)
 	drmUnmap(pR128->agpTex, pR128->agpTexMapSize);
 	pR128->agpTex = NULL;
     }
-    if (pR128->ind) {
-	drmUnmap(pR128->ind, pR128->indMapSize);
-	pR128->ind = NULL;
-    }
-    if (pR128->vb) {
-	drmUnmap(pR128->vb, pR128->vbMapSize);
-	pR128->vb = NULL;
+    if (pR128->buf) {
+	drmUnmap(pR128->buf, pR128->bufMapSize);
+	pR128->buf = NULL;
     }
     if (pR128->ringReadPtr) {
 	drmUnmap(pR128->ringReadPtr, pR128->ringReadMapSize);

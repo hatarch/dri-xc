@@ -244,7 +244,7 @@ drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx )
       ret = drmR128VertexBuffer( fd, &index, 0, 0, 0, 1 );
 
       if ( ret == 0 ) {
-	 buf = &r128ctx->r128Screen->vbBufs->list[index];
+	 buf = &r128ctx->r128Screen->buffers->list[index];
 	 buf->used = 0;
 #if ENABLE_PERF_BOXES
 	 /* Bump the performance counter */
@@ -263,25 +263,13 @@ drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx )
    return buf;
 }
 
-static void r128FireVerticesLocked( r128ContextPtr r128ctx, int discard )
+static __inline void r128FireVerticesLocked( r128ContextPtr r128ctx,
+					     int discard )
 {
-#if 0
-   r128ScreenPtr r128scrn = r128ctx->r128Screen;
-   int vertsize = r128ctx->vertsize;
-   int format = r128ctx->vc_format;
-   int index = r128ctx->vert_buf->idx;
-   int offset = r128scrn->vbOffset + index * r128scrn->vbBufSize;
-   int size = r128ctx->vert_buf->used / (vertsize * sizeof(GLuint));
-   int fd = r128scrn->driScreen->fd;
-   int to = 0;
-   int ret, i = 0;
-   CARD32 prim;
-#else
    r128ScreenPtr r128scrn = r128ctx->r128Screen;
    int fd = r128scrn->driScreen->fd;
    int index = r128ctx->vert_buf->idx;
    int used = r128ctx->vert_buf->used;
-#endif
 
    if ( R128_DEBUG & DEBUG_VERBOSE_MSG ) {
       fprintf( stderr, "%s: nbox=%d nc=%d\n",
@@ -290,47 +278,6 @@ static void r128FireVerticesLocked( r128ContextPtr r128ctx, int discard )
    }
 
    drmR128VertexBuffer( fd, &index, used, 1, discard, 0 );
-
-
-#if 0
-   prim = R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST;
-
-   /* Upload the cliprects in sets of three
-    */
-   do {
-      if ( i < r128ctx->sarea->nbox ) {
-	 r128UploadClipRectsLocked( r128ctx,
-				    &r128ctx->sarea->boxes[i],
-				    r128ctx->sarea->nbox - i );
-      }
-
-      /* Render the vertex buffer
-       */
-      R128CCE3( R128_CCE_PACKET3_3D_RNDR_GEN_INDX_PRIM, 3 );
-      R128CCE( offset );
-      R128CCE( size );
-      R128CCE( format );
-      R128CCE( prim | R128_CCE_VC_CNTL_PRIM_WALK_LIST |
-	       (size << R128_CCE_VC_CNTL_NUM_SHIFT) );
-
-      R128CCE_SUBMIT_PACKET();
-
-      i += 3;
-   } while ( i < r128ctx->sarea->nbox );
-
-   if ( discard ) {
-      /* Tell the kernel to release the vertex buffer */
-      do {
-	 ret = drmR128FlushVertexBuffers( fd, 1, &index, &size );
-      } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
-
-      if ( ret < 0 ) {
-	 drmR128EngineReset( fd );
-	 fprintf( stderr, "Error: Could not flush VB... exiting\n" );
-	 exit( -1 );
-      }
-   }
-#endif
 
    r128ctx->vert_buf = NULL;
 }

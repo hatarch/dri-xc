@@ -65,7 +65,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_NR_SAREA_CLIPRECTS		12
 
 /* There are 2 heaps (local/AGP).  Each region within a heap is a
- *  minimum of 64k, and there are at most 64 of them per heap.
+ * minimum of 64k, and there are at most 64 of them per heap.
  */
 #define R128_LOCAL_TEX_HEAP		0
 #define R128_AGP_TEX_HEAP		1
@@ -75,6 +75,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define R128_NR_CONTEXT_REGS		12
 #define R128_TEX_MAXLEVELS		11
+
+/* Vertex/indirect buffer size
+ */
+#define R128_BUFFER_SIZE		16384
 
 #endif /* __R128_SAREA_DEFINES__ */
 

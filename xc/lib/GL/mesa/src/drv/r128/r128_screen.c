@@ -108,12 +108,12 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 	    return NULL;
 	}
 
-	r128Screen->vbRgn.handle = r128DRIPriv->vbHandle;
-	r128Screen->vbRgn.size   = r128DRIPriv->vbMapSize;
+	r128Screen->bufRgn.handle = r128DRIPriv->bufHandle;
+	r128Screen->bufRgn.size   = r128DRIPriv->bufMapSize;
 	if (drmMap(sPriv->fd,
-		   r128Screen->vbRgn.handle,
-		   r128Screen->vbRgn.size,
-		   (drmAddressPtr)&r128Screen->vb)) {
+		   r128Screen->bufRgn.handle,
+		   r128Screen->bufRgn.size,
+		   (drmAddressPtr)&r128Screen->buf)) {
 	    drmUnmap((drmAddress)r128Screen->ringReadPtr,
 		     r128Screen->ringReadRgn.size);
 	    drmUnmap((drmAddress)r128Screen->ring, r128Screen->ringRgn.size);
@@ -121,22 +121,7 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 	    Xfree(r128Screen);
 	    return NULL;
 	}
-	r128Screen->vbOffset     = r128DRIPriv->vbOffset;
-
-	r128Screen->indRgn.handle = r128DRIPriv->indHandle;
-	r128Screen->indRgn.size   = r128DRIPriv->indMapSize;
-	if (drmMap(sPriv->fd,
-		   r128Screen->indRgn.handle,
-		   r128Screen->indRgn.size,
-		   (drmAddressPtr)&r128Screen->ind)) {
-	    drmUnmap((drmAddress)r128Screen->vb, r128Screen->vbRgn.size);
-	    drmUnmap((drmAddress)r128Screen->ringReadPtr,
-		     r128Screen->ringReadRgn.size);
-	    drmUnmap((drmAddress)r128Screen->ring, r128Screen->ringRgn.size);
-	    drmUnmap((drmAddress)r128Screen->mmio, r128Screen->mmioRgn.size);
-	    Xfree(r128Screen);
-	    return NULL;
-	}
+	r128Screen->bufOffset     = r128DRIPriv->bufOffset;
 
 	r128Screen->agpTexRgn.handle = r128DRIPriv->agpTexHandle;
 	r128Screen->agpTexRgn.size   = r128DRIPriv->agpTexMapSize;
@@ -144,8 +129,7 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 		   r128Screen->agpTexRgn.handle,
 		   r128Screen->agpTexRgn.size,
 		   (drmAddressPtr)&r128Screen->agpTex)) {
-	    drmUnmap((drmAddress)r128Screen->ind,  r128Screen->indRgn.size);
-	    drmUnmap((drmAddress)r128Screen->vb,   r128Screen->vbRgn.size);
+	    drmUnmap((drmAddress)r128Screen->buf,   r128Screen->bufRgn.size);
 	    drmUnmap((drmAddress)r128Screen->ringReadPtr,
 		     r128Screen->ringReadRgn.size);
 	    drmUnmap((drmAddress)r128Screen->ring, r128Screen->ringRgn.size);
@@ -155,11 +139,10 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 	}
 	r128Screen->agpTexOffset   = r128DRIPriv->agpTexOffset;
 
-	if (!(r128Screen->vbBufs = drmMapBufs(sPriv->fd))) {
+	if (!(r128Screen->buffers = drmMapBufs(sPriv->fd))) {
 	    drmUnmap((drmAddress)r128Screen->agpTex,
 		     r128Screen->agpTexRgn.size);
-	    drmUnmap((drmAddress)r128Screen->ind,  r128Screen->indRgn.size);
-	    drmUnmap((drmAddress)r128Screen->vb,   r128Screen->vbRgn.size);
+	    drmUnmap((drmAddress)r128Screen->buf,   r128Screen->bufRgn.size);
 	    drmUnmap((drmAddress)r128Screen->ringReadPtr,
 		     r128Screen->ringReadRgn.size);
 	    drmUnmap((drmAddress)r128Screen->ring, r128Screen->ringRgn.size);
@@ -173,8 +156,7 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
      * the ring walker method, ie. the vertex buffer data is actually part
      * of the command stream.
      */
-    r128Screen->vbMapSize        = r128DRIPriv->vbMapSize;
-    r128Screen->vbBufSize        = r128DRIPriv->vbBufSize;
+    r128Screen->bufMapSize        = r128DRIPriv->bufMapSize;
 
     r128Screen->deviceID         = r128DRIPriv->deviceID;
 
@@ -283,11 +265,10 @@ void r128DestroyScreen(__DRIscreenPrivate *sPriv)
     r128ScreenPtr r128Screen = (r128ScreenPtr)sPriv->private;
 
     if (!r128Screen->IsPCI) {
-	drmUnmapBufs(r128Screen->vbBufs);
+	drmUnmapBufs(r128Screen->buffers);
 
 	drmUnmap((drmAddress)r128Screen->agpTex, r128Screen->agpTexRgn.size);
-	drmUnmap((drmAddress)r128Screen->ind,    r128Screen->indRgn.size);
-	drmUnmap((drmAddress)r128Screen->vb,     r128Screen->vbRgn.size);
+	drmUnmap((drmAddress)r128Screen->buf,    r128Screen->bufRgn.size);
 	drmUnmap((drmAddress)r128Screen->ringReadPtr,
 		 r128Screen->ringReadRgn.size);
 	drmUnmap((drmAddress)r128Screen->ring,   r128Screen->ringRgn.size);

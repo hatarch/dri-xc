@@ -92,7 +92,7 @@ static void fire_elts( r128ContextPtr r128ctx )
    switch ( vertsize ) {
    case 10:
       exit( -1 );
-      offset = r128ctx->elt_buf->idx * r128ctx->r128Screen->vbBufSize;
+      offset = r128ctx->elt_buf->idx * R128_BUFFER_SIZE;
       adjust = 10 * sizeof(GLuint) - (offset % 10);
       r128ctx->next_vert = (GLfloat *)r128ctx->elt_buf->address + adjust;
       r128ctx->next_vert_index = (offset + adjust) / (10 * sizeof(GLuint));
@@ -103,7 +103,7 @@ static void fire_elts( r128ContextPtr r128ctx )
    case 8:
       r128ctx->next_vert = (GLfloat *)r128ctx->elt_buf->address;
       r128ctx->next_vert_index = (r128ctx->elt_buf->idx *
-				  r128ctx->r128Screen->vbBufSize /
+				  R128_BUFFER_SIZE /
 				  (8 * sizeof(GLuint)));
       break;
    }
