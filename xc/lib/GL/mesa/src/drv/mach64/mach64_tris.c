@@ -114,8 +114,9 @@ do {									\
    if ( vertsize > 7 ) {						\
       *vb++ = (2 << 16) | ADRINDEX( MACH64_VERTEX_##n##_SECONDARY_S );	\
       __asm__ __volatile__( "movsl ; movsl ; movsl"			\
-			    : "=c" (__s), "=D" (vb), "=S" (__p)		\
-			    : "0" (__s), "1" (vb), "2" (__p) );		\
+			    : "=D" (vb), "=S" (__p)			\
+			    : "0" (vb), "1" (__p) );			\
+      __s -= 3;								\
    }									\
    *vb++ = ((__s - 1) << 16) |						\
    	   (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (__s - 1) );		\
