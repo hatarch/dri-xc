@@ -70,12 +70,12 @@ static void TAG(WriteRGBSpan)( const GLcontext *ctx,
 	       {
 		  for (;i<n1;i++,x1++)
 		     if (mask[i])
-			WRITE_RGBA( x1, y, rgb[i][0], rgb[i][1], rgb[i][2], 0 );
+			WRITE_RGBA( x1, y, rgb[i][0], rgb[i][1], rgb[i][2], 255 );
 	       }
 	       else
 	       {
 		  for (;i<n1;i++,x1++)
-		     WRITE_RGBA( x1, y, rgb[i][0], rgb[i][1], rgb[i][2], 0 );
+		     WRITE_RGBA( x1, y, rgb[i][0], rgb[i][1], rgb[i][2], 255 );
 	       }
 	    }
 	 HW_ENDCLIPLOOP();
