@@ -172,9 +172,11 @@ ATIScreenInit
 	 * times the virtual size of the screen below.
 	 */
 	int cpp = pATI->bitsPerPixel >> 3;
-	int maxY = pATI->VideoRAM * 1024 / (pATI->displayWidth * cpp);
+	int maxY = pScreenInfo->videoRam * 1024 / (pATI->displayWidth * cpp);
 
-	if ( maxY > pScreenInfo->virtualY * 3 + ATI_DRI_XAA_LINES )
+	if ( maxY > pScreenInfo->virtualY * 2     /* front, back buffers */
+	     + (pScreenInfo->virtualY * cpp / 2)  /* depth buffer (always 16-bit) */
+	     + ATI_DRI_XAA_LINES )                /* pixmap cache */
 	{
 	    pATI->directRenderingEnabled = ATIDRIScreenInit(pScreen);
 	}
@@ -184,7 +186,8 @@ ATIScreenInit
 		       "DRI static buffer allocation failed -- "
 		       "need at least %d kB video memory\n",
 		       (pScreenInfo->displayWidth *
-			pScreenInfo->virtualY * cpp * 3 + 1023) / 1024);
+			pScreenInfo->virtualY * (cpp * 2 + 2) 
+			+ ATI_DRI_XAA_LINES * pScreenInfo->displayWidth * cpp ) / 1024);
 	    pATI->directRenderingEnabled = FALSE;
 	}
     }
@@ -296,8 +299,10 @@ ATIScreenInit
 	FBAreaPtr fbarea;
 	int cpp = pATI->bitsPerPixel >> 3;
 	int widthBytes = pScreenInfo->displayWidth * cpp;
+	int zWidthBytes = pScreenInfo->displayWidth * 2; /* always 16-bit z-buffer */
 	int fbSize = pScreenInfo->videoRam * 1024;
 	int bufferSize = pScreenInfo->virtualY * widthBytes;
+	int zBufferSize = pScreenInfo->virtualY * zWidthBytes;
 	int l, total;
 	int scanlines;
 
@@ -308,8 +313,8 @@ ATIScreenInit
 	 * pixmap cache.  Should be enough for at least a fullscreen
 	 * background image.
 	 */
-	pATIDRIServer->textureSize = fbSize - (3 * bufferSize +
-					       ATI_DRI_XAA_LINES * widthBytes);
+	pATIDRIServer->textureSize = fbSize - (2 * bufferSize + zBufferSize
+					       + ATI_DRI_XAA_LINES * widthBytes);
 
 	l = ATIMinBits((pATIDRIServer->textureSize-1) / MACH64_NR_TEX_REGIONS);
 	if (l < MACH64_LOG_TEX_GRANULARITY) l = MACH64_LOG_TEX_GRANULARITY;
@@ -380,9 +385,12 @@ ATIScreenInit
 	}
 
         /* Allocate the shared depth buffer */
+	/* We always want a 16-bit z-buffer, so divide scan lines in half
+	 * for 32fbbpp
+	 */
 	fbarea = xf86AllocateOffscreenArea(pScreen,
 					   pScreenInfo->virtualX,
-					   pScreenInfo->virtualY,
+					   (pScreenInfo->virtualY * 2 / cpp),
 					   32, NULL, NULL, NULL);
 	if (fbarea)
 	{
