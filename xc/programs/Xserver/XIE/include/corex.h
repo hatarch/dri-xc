@@ -66,7 +66,7 @@ terms and conditions:
 		Dean Verheiden -- AGE Logic, Inc. April, 1993
 
 ******************************************************************************/
-/* $XFree86$ */
+/* $XFree86: xc/programs/Xserver/XIE/include/corex.h,v 1.3 1998/10/25 12:47:53 dawes Exp $ */
 
 #ifndef _XIEH_COREX
 #define _XIEH_COREX

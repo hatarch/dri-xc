@@ -30,7 +30,7 @@
  *		Source for XcmsCIELabClipL() gamut compression routine.
  *
  */
-/* $XFree86$ */
+/* $XFree86: xc/lib/X11/LabGcL.c,v 1.2 1999/05/09 10:49:41 dawes Exp $ */
 
 #include "Xlibint.h"
 #include "Xcmsint.h"
