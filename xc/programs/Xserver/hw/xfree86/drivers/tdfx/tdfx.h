@@ -42,7 +42,7 @@ extern void TDFXSwapContextPrivate(ScreenPtr pScreen);
 extern void FillPrivateDRI(TDFXPtr pTDFX, TDFXDRIPtr pTDFXDRI);
 #endif
 
-#if 1
+#if 0
 /* These are not normally turned on. They are only included for debugging. */
 #define TRACE 1
 #define TRACEACCEL 1
@@ -125,6 +125,7 @@ typedef struct TextureData_t {
 typedef struct _TDFXRec {
   unsigned char *MMIOBase[MAXCHIPS];
   unsigned char *FbBase;
+  unsigned char *myFbBase;
   unsigned int PIOBase[MAXCHIPS];
   long FbMapSize;
   int pixelFormat;
@@ -132,11 +133,11 @@ typedef struct _TDFXRec {
   int cpp;
   int maxClip;
   int MaxClock;
-  int Chipset;
-  int LinearAddr;
-  int MMIOAddr;
+  int ChipType;
+  pciVideoPtr PciInfo;
+  int LinearAddr[MAXCHIPS];
+  int MMIOAddr[MAXCHIPS];
   EntityInfoPtr pEnt;
-  pciVideoPtr PciInfo[MAXCHIPS];
   int numChips;
   PCITAG PciTag[MAXCHIPS];
   int HasSGRAM;
@@ -204,8 +205,8 @@ typedef struct {
 
 #define TDFX2XCUTOFF 135000
 
-#ifndef PCI_CHIP_VOODOOEXP
-#define PCI_CHIP_VOODOOEXP 9
+#ifndef PCI_CHIP_VOODOO5
+#define PCI_CHIP_VOODOO5 9
 #endif
 
 extern Bool TDFXAccelInit(ScreenPtr pScreen);

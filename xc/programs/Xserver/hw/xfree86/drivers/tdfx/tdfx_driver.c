@@ -159,7 +159,7 @@ DriverRec TDFX = {
   VERSION,
   TDFX_DRIVER_NAME,
 #if 0
-  "Accelerated driver for 3dfx Voodoo Banshee and Voodoo3 cards",
+  "Accelerated driver for 3dfx cards",
 #endif
   TDFXIdentify,
   TDFXProbe,
@@ -171,14 +171,14 @@ DriverRec TDFX = {
 static SymTabRec TDFXChipsets[] = {
   { PCI_CHIP_BANSHEE, "3dfx Banshee"},
   { PCI_CHIP_VOODOO3, "3dfx Voodoo3"},
-  { PCI_CHIP_VOODOOEXP, "3dfx VoodooExp"},
+  { PCI_CHIP_VOODOO5, "3dfx Voodoo5"},
   { -1, NULL }
 };
 
 static PciChipsets TDFXPciChipsets[] = {
   { PCI_CHIP_BANSHEE, PCI_CHIP_BANSHEE, RES_SHARED_VGA },
   { PCI_CHIP_VOODOO3, PCI_CHIP_VOODOO3, RES_SHARED_VGA },
-  { PCI_CHIP_VOODOOEXP, PCI_CHIP_VOODOOEXP, RES_SHARED_VGA },
+  { PCI_CHIP_VOODOO5, PCI_CHIP_VOODOO5, RES_SHARED_VGA },
   { -1, -1, RES_UNDEFINED }
 };
 
@@ -188,13 +188,15 @@ static PciChipsets TDFXPciChipsets[] = {
 typedef enum {
   OPTION_NOACCEL,
   OPTION_SW_CURSOR,
-  OPTION_USE_PIO
+  OPTION_USE_PIO,
+  OPTION_NO_SLI
 } TDFXOpts;
 
 static OptionInfoRec TDFXOptions[] = {
   { OPTION_NOACCEL, "NoAccel", OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_SW_CURSOR, "SWcursor", OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_USE_PIO, "UsePIO", OPTV_BOOLEAN, {0}, FALSE},
+  { OPTION_NO_SLI, "NoSLI", OPTV_BOOLEAN, {0}, FALSE},
   { -1, NULL, OPTV_NONE, {0}, FALSE}
 };
 
@@ -493,7 +495,7 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
     /* determine memory size from strapping pins (dramInit0 and dramInit1) */
     dramInit0_strap = pTDFX->readLong(pTDFX, DRAMINIT0);
 
-    if (pTDFX->PciInfo[0]->chipType<=PCI_CHIP_VOODOO3) { /* Banshee/V3 */
+    if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) { /* Banshee/V3 */
       if (memType == MEM_TYPE_SDRAM) {
 	memSize = 16;
       } else {
@@ -577,15 +579,14 @@ TDFXFindChips(ScrnInfoPtr pScrn, pciVideoPtr match)
 
   pTDFX=TDFXPTR(pScrn);
   pTDFX->numChips=0;
+  pTDFX->ChipType=match->chipType;
   for (ppPci = xf86GetPciVideoInfo(); *ppPci != NULL; ppPci++) {
     if ((*ppPci)->bus == match->bus && 
 	(*ppPci)->device == match->device) {
-      pTDFX->PciInfo[pTDFX->numChips] = (*ppPci);
       pTDFX->PciTag[pTDFX->numChips] = pciTag((*ppPci)->bus, 
 					      (*ppPci)->device,
 					      (*ppPci)->func);
-      pTDFX->PIOBase[pTDFX->numChips] = 
-	pTDFX->PciInfo[pTDFX->numChips]->ioBase[2]&0xFFFFFFFC;
+      pTDFX->PIOBase[pTDFX->numChips] = (*ppPci)->ioBase[2]&0xFFFFFFFC;
       pTDFX->numChips++;
     }
   }
@@ -599,14 +600,11 @@ TDFXInitChips(ScrnInfoPtr pScrn)
   int mem0base, mem1base, mem0size, mem0bits, mem1size, mem1bits;
 
   pTDFX=TDFXPTR(pScrn);
-  if (pTDFX->numChips==1) return;
-  /* Chip0 allocates all the space for all the boards. We have to
-     reassign it correctly. */
   cfgbits=pciReadLong(pTDFX->PciTag[0], CFG_PCI_DECODE);
   mem0base=pciReadLong(pTDFX->PciTag[0], CFG_MEM0BASE);
   mem1base=pciReadLong(pTDFX->PciTag[0], CFG_MEM1BASE);
   mem0size=32*1024*1024; /* Registers are always 32MB */
-  mem1size=pScrn->videoRam*1024*4; /* Linear mapping is 4x memory */
+  mem1size=pScrn->videoRam*1024*2; /* Linear mapping is 2x memory */
   mem0bits=TDFXSizeToCfg(mem0size);
   mem1bits=TDFXSizeToCfg(mem1size)<<4;
   cfgbits=(cfgbits&~(0xFF))|mem0bits|mem1bits;
@@ -614,10 +612,14 @@ TDFXInitChips(ScrnInfoPtr pScrn)
     initbits=pciReadLong(pTDFX->PciTag[i], CFG_INIT_ENABLE);
     initbits|=BIT(10);
     pciWriteLong(pTDFX->PciTag[i], CFG_INIT_ENABLE, initbits);
+    pTDFX->MMIOAddr[i]=mem0base+i*mem0size;
     pciWriteLong(pTDFX->PciTag[i], CFG_MEM0BASE, 0xFFFFFFFF);
-    pciWriteLong(pTDFX->PciTag[i], CFG_MEM0BASE, mem0base+i*mem0size);
+    pciWriteLong(pTDFX->PciTag[i], CFG_MEM0BASE, pTDFX->MMIOAddr[i]);
+    pTDFX->MMIOAddr[i]&=0xFFFFFF00;
+    pTDFX->LinearAddr[i]=mem1base+i*mem1size;
     pciWriteLong(pTDFX->PciTag[i], CFG_MEM1BASE, 0xFFFFFFFF);
-    pciWriteLong(pTDFX->PciTag[i], CFG_MEM1BASE, mem1base+i*mem1size);
+    pciWriteLong(pTDFX->PciTag[i], CFG_MEM1BASE, pTDFX->LinearAddr[i]);
+    pTDFX->LinearAddr[i]&=0xFFFFFF00;
     pciWriteLong(pTDFX->PciTag[i], CFG_PCI_DECODE, cfgbits);
     initbits&=~BIT(10);
     pciWriteLong(pTDFX->PciTag[i], CFG_INIT_ENABLE, initbits);
@@ -641,6 +643,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   char *mod=0, *reqSym=0;
   int flags24;
   rgb defaultWeight = {0, 0, 0};
+  pciVideoPtr match;
 
   TDFXTRACE("TDFXPreInit start\n");
   if (pScrn->numEntities != 1) return FALSE;
@@ -675,7 +678,8 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     }
   }
 
-  TDFXFindChips(pScrn, xf86GetPciInfoForEntity(pTDFX->pEnt->index));
+  match=pTDFX->PciInfo=xf86GetPciInfoForEntity(pTDFX->pEnt->index);
+  TDFXFindChips(pScrn, match);
 
   if (xf86RegisterResources(pTDFX->pEnt->index, 0, ResNone))
       return FALSE;
@@ -689,6 +693,14 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     return FALSE;
   }
   
+  /* The vgahw module should be loaded here when needed */
+  if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
+
+  xf86LoaderReqSymLists(vgahwSymbols, NULL);
+
+  /* Allocate a vgaHWRec */
+  if (!vgaHWGetHWRec(pScrn)) return FALSE;
+
   /* Set pScrn->monitor */
   pScrn->monitor = pScrn->confScreen->monitor;
 
@@ -729,14 +741,6 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     }
   }
 
-  /* The vgahw module should be loaded here when needed */
-  if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
-
-  xf86LoaderReqSymLists(vgahwSymbols, NULL);
-
-  /* Allocate a vgaHWRec */
-  if (!vgaHWGetHWRec(pScrn)) return FALSE;
-
   /* We use a programamble clock */
   pScrn->progClock = TRUE;
 
@@ -760,7 +764,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 	       pTDFX->pEnt->device->chipID);
   } else {
     from = X_PROBED;
-    pScrn->chipset = (char *)xf86TokenToString(TDFXChipsets, pTDFX->PciInfo[0]->chipType);
+    pScrn->chipset = (char *)xf86TokenToString(TDFXChipsets, match->chipType);
   }
   if (pTDFX->pEnt->device->chipRev >= 0) {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ChipRev override: %d\n",
@@ -770,11 +774,11 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   xf86DrvMsg(pScrn->scrnIndex, from, "Chipset: \"%s\"\n", pScrn->chipset);
 
   if (pTDFX->pEnt->device->MemBase != 0) {
-    pTDFX->LinearAddr = pTDFX->pEnt->device->MemBase;
+    pTDFX->LinearAddr[0] = pTDFX->pEnt->device->MemBase;
     from = X_CONFIG;
   } else {
-    if (pTDFX->PciInfo[0]->memBase[1] != 0) {
-      pTDFX->LinearAddr = pTDFX->PciInfo[0]->memBase[1];
+    if (match->memBase[1] != 0) {
+      pTDFX->LinearAddr[0] = match->memBase[1];
       from = X_PROBED;
     } else {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
@@ -787,11 +791,11 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 	     (unsigned long)pTDFX->LinearAddr);
 
   if (pTDFX->pEnt->device->IOBase != 0) {
-    pTDFX->MMIOAddr = pTDFX->pEnt->device->IOBase;
+    pTDFX->MMIOAddr[0] = pTDFX->pEnt->device->IOBase;
     from = X_CONFIG;
   } else {
-    if (pTDFX->PciInfo[0]->memBase[0]) {
-      pTDFX->MMIOAddr = pTDFX->PciInfo[0]->memBase[0];
+    if (match->memBase[0]) {
+      pTDFX->MMIOAddr[0] = match->memBase[0];
       from = X_PROBED;
     } else {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -803,8 +807,8 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   xf86DrvMsg(pScrn->scrnIndex, from, "MMIO registers at addr 0x%lX\n",
 	     (unsigned long)pTDFX->MMIOAddr);
 
-  if (pTDFX->PciInfo[0]->ioBase[2]) {
-    pTDFX->PIOBase[0] = pTDFX->PciInfo[0]->ioBase[2]&0xFFFFFFFC;
+  if (match->ioBase[2]) {
+    pTDFX->PIOBase[0] = match->ioBase[2]&0xFFFFFFFC;
   } else {
     xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 	       "No valid PIO address in PCI config space\n");
@@ -861,12 +865,12 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
       pTDFX->MaxClock = pTDFX->pEnt->device->dacSpeeds[0];
     from = X_CONFIG;
   } else {
-    switch (pTDFX->PciInfo[0]->chipType) {
+    switch (pTDFX->ChipType) {
     case PCI_CHIP_BANSHEE:
       pTDFX->MaxClock = 270000;
       break;
     case PCI_CHIP_VOODOO3:
-      switch(pTDFX->PciInfo[0]->subsysCard) {
+      switch(match->subsysCard) {
       case PCI_SUBDEVICE_ID_VOODOO3_2000:
 	pTDFX->MaxClock = 300000;
 	break;
@@ -878,7 +882,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 	break;
       }
       break;
-    case PCI_CHIP_VOODOOEXP:
+    case PCI_CHIP_VOODOO5:
       pTDFX->MaxClock = 350000;
       break;
     }
@@ -994,7 +998,7 @@ TDFXMapMem(ScrnInfoPtr pScrn)
   for (i=0; i<pTDFX->numChips; i++) {
     pTDFX->MMIOBase[i] = xf86MapPciMem(pScrn->scrnIndex, mmioFlags, 
 				       pTDFX->PciTag[i], 
-				       pTDFX->PciInfo[i]->memBase[0],
+				       pTDFX->MMIOAddr[i],
 				       TDFXIOMAPSIZE);
 
     if (!pTDFX->MMIOBase[i]) return FALSE;
@@ -1002,7 +1006,7 @@ TDFXMapMem(ScrnInfoPtr pScrn)
 
   pTDFX->FbBase = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_FRAMEBUFFER,
 				pTDFX->PciTag[0],
-				pTDFX->LinearAddr,
+				pTDFX->LinearAddr[0],
 				pTDFX->FbMapSize);
   if (!pTDFX->FbBase) return FALSE;
 
@@ -1294,7 +1298,7 @@ SetupGfxPLL(int freq) {
   TDFXTRACE("SetupGfxPLL start\n");
   pTDFX=TDFXPTR();
   tdfxReg=(vgaTDFXPtr)vgaNewVideoState;
-  if (pTDFX->PciInfo[0]->chipType==PCI_CHIP_BANSHEE)
+  if (pTDFX->chipType==PCI_CHIP_BANSHEE)
     tdfxReg->gfxpll=CalcPLL(freq, &f_out, 1);
   else
     tdfxReg->gfxpll=CalcPLL(freq, &f_out, 0);
@@ -1467,8 +1471,9 @@ TDFXModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 #endif
   DoRestore(pScrn, &hwp->ModeReg, &pTDFX->ModeReg, FALSE);
 #ifdef XF86DRI
-  if (pTDFX->directRenderingEnabled)
+  if (pTDFX->directRenderingEnabled) {
     DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+  }
 #endif
 
   return TRUE;
@@ -1670,17 +1675,6 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   /* Depth buffer */
   pTDFX->depthOffset=pTDFX->backOffset+screenSizeInTiles;
 
-  fprintf(stderr, "Cursor at %x Size %x\n", pTDFX->cursorOffset, 1024);
-  fprintf(stderr, "Fifo at %x Size %x\n", 
-	  pTDFX->fifoOffset, pTDFX->fifoSize);
-  fprintf(stderr, "Textures at %x Size %x\n",
-	  pTDFX->texOffset, pTDFX->texSize);
-  fprintf(stderr, "Framebuffer at %x Size %x\n", pTDFX->fbOffset,
-	  pScrn->virtualX*(pScrn->virtualY+128)*pTDFX->cpp);
-  fprintf(stderr, "Back buffer at %x Size %x\n", 
-	  pTDFX->backOffset, screenSizeInTiles);
-  fprintf(stderr, "Depth buffer at %x Size %x\n",
-	  pTDFX->depthOffset, screenSizeInTiles);
   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Textures Memory %0.02f MB\n",
 	     (float)texSize/1024.0/1024.0);
 }
@@ -1694,7 +1688,6 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   int maxy;
   BoxRec MemBox;
   RegionRec MemRegion;
-  int tmp;
 
   TDFXTRACE("TDFXScreenInit start\n");
   pScrn = xf86Screens[pScreen->myNum];
@@ -1708,13 +1701,17 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   vgaHWGetIOBase(hwp);
   if (!vgaHWMapMem(pScrn)) return FALSE;
 
-  tmp=pTDFX->numChips;
-  pTDFX->numChips=1;
-  if (pTDFX->numChips>1)
-    TDFXSetupSLI(pScrn, TRUE, 0);
-  pTDFX->numChips=tmp;
-
   allocateMemory(pScrn);
+
+  if (pTDFX->numChips>1) {
+    if (xf86ReturnOptValBool(TDFXOptions, OPTION_NO_SLI, FALSE)) {
+      TDFXSetupSLI(pScrn, FALSE, 0);
+    } else {
+      TDFXSetupSLI(pScrn, TRUE, 0);
+    }
+  }
+
+  TDFXSetLFBConfig(pTDFX);
 
 #ifdef PROP_3DFX
   if (!TDFXInitPrivate(pScreen)) {
@@ -1863,7 +1860,6 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     }
     if (pTDFX->directRenderingEnabled) {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering enabled\n");
-	TDFXSetLFBConfig(pTDFX);
     } else {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering disabled\n");
     }
@@ -1930,6 +1926,7 @@ TDFXEnterVT(int scrnIndex, int flags) {
   if (pTDFX->directRenderingEnabled) {
     pScreen = screenInfo.screens[scrnIndex];
     DRIUnlock(pScreen);
+    TDFXLostContext(pScreen);
   }
 #endif
   if (!TDFXModeInit(pScrn, pScrn->currentMode)) return FALSE;
@@ -1956,6 +1953,7 @@ TDFXLeaveVT(int scrnIndex, int flags) {
   pTDFX = TDFXPTR(pScrn);
   if (pTDFX->directRenderingEnabled) {
     DRILock(pScreen, 0);
+    TDFXSwapContextPrivate(pScreen);
   }
 #endif
 }
@@ -2102,3 +2100,4 @@ TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
   pTDFX->writeLong(pTDFX, DACMODE, dacmode);
 }
 #endif
+

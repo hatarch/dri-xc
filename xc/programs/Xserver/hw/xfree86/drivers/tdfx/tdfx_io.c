@@ -91,7 +91,7 @@ static char TDFXReadControlMMIO(TDFXPtr pTDFX, int addr, char index) {
   return minb(pTDFX->MMIOBase[0], addr+1);
 }
 
-static void TDFXWriteChipLongMMIO(TDFXPtr pTDFX, int chip, int addr, int val) {
+void TDFXWriteChipLongMMIO(TDFXPtr pTDFX, int chip, int addr, int val) {
   moutl(pTDFX->MMIOBase[chip], addr, val);
 }
 

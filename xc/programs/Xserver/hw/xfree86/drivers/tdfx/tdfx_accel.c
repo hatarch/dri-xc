@@ -81,13 +81,18 @@ TDFXNeedSync(ScrnInfoPtr pScrn) {
   pTDFX->syncDone=FALSE;
 }
 
-static void
+void
 TDFXFirstSync(ScrnInfoPtr pScrn) {
   TDFXPtr pTDFX = TDFXPTR(pScrn);
 
   if (!pTDFX->syncDone) {
-    pTDFX->sync(pScrn);
+    if (pTDFX->directRenderingEnabled) {
+      fprintf(stderr, "Lock\n");
+      DRILock(screenInfo.screens[pScrn->scrnIndex], 0);
+      TDFXSwapContextPrivate(screenInfo.screens[pScrn->scrnIndex]);
+    }
     pTDFX->syncDone=TRUE;
+    pTDFX->sync(pScrn);
   }
 }
 
@@ -98,6 +103,11 @@ TDFXCheckSync(ScrnInfoPtr pScrn) {
   if (pTDFX->syncDone) {
     pTDFX->sync(pScrn);
     pTDFX->syncDone=FALSE;
+    if (pTDFX->directRenderingEnabled) {
+      TDFXLostContext(screenInfo.screens[pScrn->scrnIndex]);
+      DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+      fprintf(stderr, "Unlock\n");
+    }
   }
 }
 
@@ -142,19 +152,22 @@ TDFXSelectBuffer(TDFXPtr pTDFX, int which) {
 
 void
 TDFXSetLFBConfig(TDFXPtr pTDFX) {
-  if (pTDFX->PciInfo[0]->chipType<=PCI_CHIP_VOODOO3) {
+  if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) {
     TDFXWriteLongMMIO(pTDFX, LFBMEMORYCONFIG, (pTDFX->backOffset>>12) |
 		      SST_RAW_LFB_ADDR_STRIDE_4K | 
 		      ((pTDFX->stride+127)/128)<<SST_RAW_LFB_TILE_STRIDE_SHIFT);
   } else {
+    int chip;
     int stride, bits;
     if (pTDFX->cpp==2) stride=pTDFX->stride;
     else stride=4*pTDFX->stride/pTDFX->cpp;
     bits=pTDFX->backOffset>>12;
-    TDFXWriteLongMMIO(pTDFX, LFBMEMORYCONFIG, (bits&0x1FFF) |
-		      SST_RAW_LFB_ADDR_STRIDE_4K | 
-		      ((bits&0x6000)<<10) |
-		      ((stride+127)/128)<<SST_RAW_LFB_TILE_STRIDE_SHIFT);
+    for (chip=0; chip<pTDFX->numChips; chip++) {
+      TDFXWriteChipLongMMIO(pTDFX, chip, LFBMEMORYCONFIG, (bits&0x1FFF) |
+			    SST_RAW_LFB_ADDR_STRIDE_4K | 
+			    ((bits&0x6000)<<10) |
+			    ((stride+127)/128)<<SST_RAW_LFB_TILE_STRIDE_SHIFT);
+    }
   }
 }
 
@@ -280,8 +293,11 @@ static void TDFXMakeRoomNoProp(TDFXPtr pTDFX, int size) {
   }
 }
 
-static void TDFXSendNOPNoProp(TDFXPtr pTDFX)
+static void TDFXSendNOPNoProp(ScrnInfoPtr pScrn)
 {
+  TDFXPtr pTDFX;
+
+  pTDFX=TDFXPTR(pScrn);
   TDFXMakeRoomNoProp(pTDFX, 1);
   TDFXWriteLongMMIO(pTDFX, SST_2D_COMMAND, SST_2D_NOP);
 }  
@@ -295,7 +311,7 @@ void TDFXSync(ScrnInfoPtr pScrn)
   TDFXTRACEACCEL("TDFXSync\n");
   pTDFX=TDFXPTR(pScrn);
 
-  TDFXSendNOPNoProp(pTDFX);
+  TDFXSendNOPNoProp(pScrn);
   i=0;
   do {
     stat=TDFXReadLongMMIO(pTDFX, 0);
@@ -425,7 +441,7 @@ TDFXSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int srcX, int srcY,
   }
   if ((srcY>=dstY-32 && srcY<=dstY)||
       (srcY>=pTDFX->prevBlitDest.y1-32 && srcY<=pTDFX->prevBlitDest.y1)) {
-    TDFXSendNOP(pTDFX);
+    TDFXSendNOP(pScrn);
   }
   pTDFX->sync(pScrn);
 
@@ -751,7 +767,7 @@ TDFXSubsequentScreenToScreenColorExpandFill(ScrnInfoPtr pScrn, int x, int y,
   pTDFX->DrawState|=DRAW_STATE_CLIP1CHANGED;
 
   if (srcy>=pTDFX->prevBlitDest.y1-8 && srcy<=pTDFX->prevBlitDest.y1) {
-    TDFXSendNOP(pTDFX);
+    TDFXSendNOP(pScrn);
   }
 
   if (pTDFX->cpp==1) fmt=(1<<16)|pTDFX->stride; 

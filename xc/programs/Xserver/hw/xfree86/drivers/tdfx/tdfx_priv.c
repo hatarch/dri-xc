@@ -23,28 +23,38 @@
    C    - D-1  : Z buffer
 */
 
-void TDFXSendNOPPrivate2D(TDFXPtr pTDFX)
+void TDFXSendNOPPrivate3D(ScrnInfoPtr pScrn)
 {
+  TDFXPtr pTDFX;
+
+  if (!pTDFX->syncDone) return TDFXFirstSync(pScrn);
+  pTDFX=TDFXPTR(pScrn);
   TDFXAllocateSlots(pTDFX, 2);
-  SET_3DPK4_HEADER(1, 0x48);
+  SET_3DPK4_HEADER(1, 0x48<<3);
   WRITE_FIFO(pTDFX, 0, 0);
 }
 
-void TDFXSendNOPPrivate3D(TDFXPtr pTDFX)
+void TDFXSendNOPPrivate2D(ScrnInfoPtr pScrn)
 {
+  TDFXPtr pTDFX;
+
+  pTDFX=TDFXPTR(pScrn);
   TDFXAllocateSlots(pTDFX, 2);
   SET_PKT2_HEADER(SSTCP_COMMAND);
   WRITE_FIFO(pTDFX, SST_2D_COMMAND, SST_2D_NOP|SST_2D_GO);
 }  
 
-void TDFXSendNOPPrivate(TDFXPtr pTDFX)
+void TDFXSendNOPPrivate(ScrnInfoPtr pScrn)
 {
-  TDFXSendNOPPrivate2D(pTDFX);
-  TDFXSendNOPPrivate3D(pTDFX);
+  TDFXSendNOPPrivate2D(pScrn);
+  TDFXSendNOPPrivate3D(pScrn);
 }
 
-void InstallFifo(TDFXPtr pTDFX)
+void InstallFifo(ScrnInfoPtr pScrn)
 {
+  TDFXPtr pTDFX;
+
+  pTDFX=TDFXPTR(pScrn);
   /* Install the fifo */
   TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASEADDR0, pTDFX->fifoOffset>>12);
   TDFXWriteLongMMIO(pTDFX, SST_FIFO_BUMP0, 0);
@@ -54,7 +64,7 @@ void InstallFifo(TDFXPtr pTDFX)
   TDFXWriteLongMMIO(pTDFX, SST_FIFO_AMAX0, pTDFX->fifoOffset-4);
   TDFXWriteLongMMIO(pTDFX, SST_FIFO_DEPTH0, 0);
   TDFXWriteLongMMIO(pTDFX, SST_FIFO_HOLECNT0, 0);
-  if (pTDFX->PciInfo[0]->chipType == PCI_CHIP_BANSHEE) 
+  if (pTDFX->ChipType == PCI_CHIP_BANSHEE) 
     TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0x9<<5) | 0x2);
   else 
     TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0xf<<5) | 0x8);
@@ -65,14 +75,16 @@ void InstallFifo(TDFXPtr pTDFX)
   pTDFX->fifoPtr = pTDFX->fifoBase;
   pTDFX->fifoSlots = (pTDFX->fifoSize>>2) - 1;
   pTDFX->fifoEnd = pTDFX->fifoBase+pTDFX->fifoSlots;
-  TDFXSendNOPPrivate(pTDFX);
+  TDFXSendNOPPrivate(pScrn);
 }
 
-void TDFXResetFifo(TDFXPtr pTDFX)
+void TDFXResetFifo(ScrnInfoPtr pScrn)
 {
+  TDFXPtr pTDFX;
   int oldValue;
   CARD32 start_sec, end_sec, dummy;
 
+  pTDFX=TDFXPTR(pScrn);
   ErrorF("Resetting FIFO\n");
   /* Shut down the fifo */
   TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASESIZE0, 0);
@@ -91,7 +103,7 @@ void TDFXResetFifo(TDFXPtr pTDFX)
     xf86getsecs(&end_sec, &dummy);
   } while (end_sec-start_sec<2);
   TDFXWriteLongMMIO(pTDFX, MISCINIT1, oldValue);
-  InstallFifo(pTDFX);
+  InstallFifo(pScrn);
 }
 
 /*
@@ -111,7 +123,7 @@ void TDFXSyncFifo(ScrnInfoPtr pScrn)
 
   TDFXTRACEACCEL("TDFXSyncFifo start\n");
   pTDFX=TDFXPTR(pScrn);
-  TDFXSendNOPPrivate(pTDFX);
+  TDFXSendNOPPrivate(pScrn);
   i=0;
   cnt=0;
   start_sec=0;
@@ -125,7 +137,7 @@ void TDFXSyncFifo(ScrnInfoPtr pScrn)
       } else {
 	xf86getsecs(&end_sec, &dummy);
 	if (end_sec-start_sec>3) {
-	  TDFXResetFifo(pTDFX);
+	  TDFXResetFifo(pScrn);
 	  start_sec=0;
         }
       }
@@ -153,7 +165,7 @@ Bool TDFXInitPrivate(ScreenPtr pScreen)
   pTDFX->fifoMirrorPtr = pTDFX->fifoMirrorBase;
 #endif
   pTDFX->sync=TDFXSyncFifo;
-  InstallFifo(pTDFX);
+  InstallFifo(pScrn);
   return TRUE;
 }
 
@@ -190,7 +202,6 @@ void TDFXSwapContextPrivate(ScreenPtr pScreen)
   ScrnInfoPtr pScrn;
   TDFXPtr pTDFX;
   int dummy, readPos;
-  int offset;
   TDFXSAREAPriv *sPriv;
 
   pScrn = xf86Screens[pScreen->myNum];
@@ -214,7 +225,7 @@ void TDFXSwapContextPrivate(ScreenPtr pScreen)
       (sPriv->fifoRead<pTDFX->fifoOffset) ||
       (sPriv->fifoRead>(int)pTDFX->fifoOffset+pTDFX->fifoSize)) {
     ErrorF("Invalid offsets passed between client and X server\n");
-    ResetFifo(pTDFX);
+    ResetFifo(pScrn);
   } else {
     pTDFX->fifoPtr = (unsigned int *)(pTDFX->FbBase+sPriv->fifoPtr);
     pTDFX->fifoRead = (unsigned int *)(pTDFX->FbBase+sPriv->fifoRead);

@@ -240,6 +240,28 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
   return TRUE;
 }
 
+static void
+TDFXDoWakeupHandler(int screenNum, pointer wakeupData, unsigned long result,
+		    pointer pReadmask)
+{
+  ScreenPtr pScreen = screenInfo.screens[screenNum];
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+
+  fprintf(stderr, "Wakeup\n");
+  TDFXNeedSync(pScrn);
+}
+
+static void 
+TDFXDoBlockHandler(int screenNum, pointer blockData, pointer pTimeout,
+		  pointer pReadmask)
+{
+  ScreenPtr pScreen = screenInfo.screens[screenNum];
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+
+  TDFXCheckSync(pScrn);
+  fprintf(stderr, "Block\n");
+}
+
 Bool TDFXDRIScreenInit(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
@@ -254,7 +276,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
     break;
   case 24:
   case 32:
-    if (pTDFX->PciInfo[0]->chipType<=PCI_CHIP_VOODOO3) return FALSE;
+    if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) return FALSE;
   }
 
 #if XFree86LOADER
@@ -273,16 +295,20 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->clientDriverName = TDFXClientDriverName;
   pDRIInfo->busIdString = xalloc(64);
   sprintf(pDRIInfo->busIdString, "PCI:%d:%d:%d",
-	  ((pciConfigPtr)pTDFX->PciInfo[0]->thisCard)->busnum,
-	  ((pciConfigPtr)pTDFX->PciInfo[0]->thisCard)->devnum,
-	  ((pciConfigPtr)pTDFX->PciInfo[0]->thisCard)->funcnum);
+	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->busnum,
+	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->devnum,
+	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->funcnum);
   pDRIInfo->ddxDriverMajorVersion = 0;
   pDRIInfo->ddxDriverMinorVersion = 1;
   pDRIInfo->ddxDriverPatchVersion = 0;
-  pDRIInfo->frameBufferPhysicalAddress = pTDFX->LinearAddr;
+  pDRIInfo->frameBufferPhysicalAddress = pTDFX->LinearAddr[0];
   pDRIInfo->frameBufferSize = pTDFX->FbMapSize;
   pDRIInfo->frameBufferStride = pTDFX->stride;
   pDRIInfo->ddxDrawableTableEntry = TDFX_MAX_DRAWABLES;
+
+  pDRIInfo->wrap.ValidateTree = 0;
+  pDRIInfo->wrap.BlockHandler = TDFXDoBlockHandler;
+  pDRIInfo->wrap.WakeupHandler = TDFXDoWakeupHandler;
 
   if (SAREA_MAX_DRAWABLES < TDFX_MAX_DRAWABLES)
     pDRIInfo->maxDrawableTableEntry = SAREA_MAX_DRAWABLES;
@@ -332,7 +358,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   }
 
   pTDFXDRI->regsSize=TDFXIOMAPSIZE;
-  if (drmAddMap(pTDFX->drmSubFD, (drmHandle)pTDFX->MMIOAddr, 
+  if (drmAddMap(pTDFX->drmSubFD, (drmHandle)pTDFX->MMIOAddr[0], 
 		pTDFXDRI->regsSize, DRM_REGISTERS, 0, &pTDFXDRI->regs)<0) {
     TDFXDRICloseScreen(pScreen);
     return FALSE;
@@ -399,7 +425,7 @@ TDFXDRIFinishScreenInit(ScreenPtr pScreen)
   pTDFX->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
 
   pTDFXDRI=(TDFXDRIPtr)pTDFX->pDRIInfo->devPrivate;
-  pTDFXDRI->deviceID=pTDFX->PciInfo[0]->chipType;
+  pTDFXDRI->deviceID=pTDFX->PciInfo->chipType;
   pTDFXDRI->width=pScrn->virtualX;
   pTDFXDRI->height=pScrn->virtualY;
   pTDFXDRI->mem=pScrn->videoRam*1024;
@@ -420,14 +446,21 @@ TDFXDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 		   DRIContextType oldContextType, void *oldContext,
 		   DRIContextType newContextType, void *newContext)
 {
+#if 0
+  ScrnInfoPtr pScrn;
+
+  pScrn = xf86Screens[pScreen->myNum];
+  if ((syncType==DRI_2D_SYNC) && (oldContextType==DRI_NO_CONTEXT) &&
+      (newContextType==DRI_2D_CONTEXT)) { /* Exiting from Block Handler */
+    TDFXCheckSync(pScrn);
+    TDFXLostContext(pScreen);
+  }
   if ((syncType==DRI_3D_SYNC) && (oldContextType==DRI_2D_CONTEXT) &&
       (newContextType==DRI_2D_CONTEXT)) { /* Entering from Wakeup */
     TDFXSwapContextPrivate(pScreen);
+    TDFXNeedSync(pScrn);
   }
-  if ((syncType==DRI_2D_SYNC) && (oldContextType==DRI_NO_CONTEXT) &&
-      (newContextType==DRI_2D_CONTEXT)) { /* Exiting from Block Handler */
-    TDFXLostContext(pScreen);
-  }
+#endif
 }
 
 static void
