@@ -40,7 +40,8 @@ extern void    msLinuxDestroyPrivate(pointer priv);
 extern void    msLinuxRead(DevicePtr pDev,
                            dmxMotionProcPtr motion,
                            dmxEnqueueProcPtr enqueue,
-                           dmxCheckSpecialProcPtr checkspecial);
+                           dmxCheckSpecialProcPtr checkspecial,
+                           DMXBlockType block);
 extern void    msLinuxInit(DevicePtr pDev);
 extern void    msLinuxGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     msLinuxOn(DevicePtr pDev);

@@ -54,6 +54,7 @@
 #define MOTIONPROC    dmxMotionProcPtr
 #define ENQUEUEPROC   dmxEnqueueProcPtr
 #define CHECKPROC     dmxCheckSpecialProcPtr
+#define BLOCK         DMXBlockType
 
 /* End of interface definitions. */
 /*****************************************************************************/
@@ -61,9 +62,10 @@
 void othUSBRead(DevicePtr pDev,
                 MOTIONPROC motion,
                 ENQUEUEPROC enqueue,
-                CHECKPROC checkspecial)
+                CHECKPROC checkspecial,
+                BLOCK block)
 {
-    usbRead(pDev, motion, enqueue, 0xffff);
+    usbRead(pDev, motion, enqueue, 0xffff, block);
 }
 
 void othUSBInit(DevicePtr pDev)

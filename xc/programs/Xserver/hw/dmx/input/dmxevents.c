@@ -37,10 +37,11 @@
 #include "dmxcb.h"
 #include "dmxcommon.h"
 #include "dmxmotion.h"
+#include "dmxeq.h"
+#include "dmxsigio.h"
 #include "keysym.h"
 #include "opaque.h"
 #include "inputstr.h"
-#include "mi.h"
 #include "mipointer.h"
 
 #ifdef XINPUT
@@ -68,7 +69,6 @@ static int dmxApplyFunctions(DMXInputInfo *dmxInput, DMXFunctionType f)
 
 static int dmxCheckFunctionKeys(DMXLocalInputInfoPtr dmxLocal,
                                 int type,
-                                int detail,
                                 KeySym keySym,
                                 unsigned short state)
 {
@@ -79,10 +79,8 @@ static int dmxCheckFunctionKeys(DMXLocalInputInfoPtr dmxLocal,
     
 #if DMX_EVENTS_DEBUG
     dmxLog(dmxDebug,
-           "dmxCheckFunctionKeys: keySym=0x%04x %s"
-           " keycode = 0x%04x state=0x%04x\n",
-           keySym, type == KeyPress ? "press" : "release",
-           detail, state);
+           "dmxCheckFunctionKeys: keySym=0x%04x %s state=0x%04x\n",
+           keySym, type == KeyPress ? "press" : "release", state);
 #endif
 
     if ((state & (ControlMask|Mod1Mask)) != (ControlMask|Mod1Mask)) return 0;
@@ -111,7 +109,7 @@ static int dmxCheckFunctionKeys(DMXLocalInputInfoPtr dmxLocal,
 
 #ifdef XINPUT
 static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e,
-                               unsigned char state)
+                               unsigned char state, DMXBlockType block)
 {
     xEvent                 xE[2];
     deviceKeyButtonPointer *xev    = (deviceKeyButtonPointer *)xE;
@@ -164,10 +162,9 @@ static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e,
     xv->num_valuators  = 0;
     xv->first_valuator = 0;
 
-    if (pDevice->public.processInputProc)
-        pDevice->public.processInputProc(&xE[0], pDevice, 2);
-    else
-        dmxLog(dmxDebug, "No processInputProc for %s\n", pDevice->name);
+    if (block) dmxSigioBlock();
+    dmxeqEnqueue(xE);
+    if (block) dmxSigioUnblock();
 }
 #endif
 
@@ -187,7 +184,7 @@ static DMXScreenInfo *dmxFindFirstScreen(int x, int y)
     return NULL;
 }
 
-static void dmxCoreMotion(int x, int y, int delta)
+static void dmxCoreMotion(int x, int y, int delta, DMXBlockType block)
 {
     DMXScreenInfo *dmxScreen;
     DMXInputInfo  *dmxInput;
@@ -218,7 +215,9 @@ static void dmxCoreMotion(int x, int y, int delta)
         if ((pScreen = miPointerCurrentScreen())
             && pScreen->myNum == dmxScreen->index) {
                                 /* Screen is old screen */
+            if (block) dmxSigioBlock();
             miPointerAbsoluteCursor(localX, localY, GetTimeInMillis());
+            if (block) dmxSigioUnblock();
         } else {
                                 /* Screen is new */
 #if DMX_EVENTS_DEBUG > 1
@@ -226,9 +225,11 @@ static void dmxCoreMotion(int x, int y, int delta)
                    "   New screen: old=%d new=%d localX=%d localY=%d\n",
                    pScreen->myNum, dmxScreen->index, localX, localY);
 #endif
-            mieqProcessInputEvents();
+            if (block) dmxSigioBlock();
+            dmxeqProcessInputEvents();
             miPointerSetNewScreen(dmxScreen->index, localX, localY);
             miPointerAbsoluteCursor(localX, localY, GetTimeInMillis());
+            if (block) dmxSigioUnblock();
         }
         miPointerPosition(&localX, &localY);
 
@@ -269,7 +270,7 @@ static void dmxCoreMotion(int x, int y, int delta)
 #define DMX_MAX_AXES 32         /* Max axes reported by this routine */
 static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
                          int numAxes, int *v, int firstAxis, int axesCount,
-                         DMXMotionType type)
+                         DMXMotionType type, DMXBlockType block)
 {
     DeviceIntPtr           pDevice = dmxLocal->pDevice;
     xEvent                 xE[2 * DMX_MAX_AXES/6];
@@ -344,8 +345,7 @@ static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
             xev               += 2;
             
             xv->type           = DeviceValuator;
-            xv->deviceid       = (pDevice->id
-                                  | (i+6 >= numAxes ? 0 : MORE_EVENTS));
+            xv->deviceid       = pDevice->id;
             xv->num_valuators  = (i+6 >= numAxes ? numAxes - i : 6);
             xv->first_valuator = i;
             xv->valuator0      = v[i+0];
@@ -360,12 +360,10 @@ static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
         }
     }
 
+    if (block) dmxSigioBlock();
     dmxPointerPutMotionEvent(pDevice, numAxes, v, xev->time);
-
-    if (pDevice->public.processInputProc)
-        pDevice->public.processInputProc(&xE[0], pDevice, count);
-    else
-        dmxLog(dmxDebug, "No processInputProc for %s\n", pDevice->name);
+    dmxeqEnqueue(xE);
+    if (block) dmxSigioUnblock();
 }
 #endif
 
@@ -388,21 +386,22 @@ void dmxGetGlobalPosition(int *x, int *y)
 }
 
 void dmxMotion(DevicePtr pDev, int numAxes, int *v,
-               int first, int count, DMXMotionType type)
+               int first, int count, DMXMotionType type, DMXBlockType block)
 {
     GETDMXLOCALFROMPDEV;
     
 #ifdef XINPUT
     if (!dmxLocal->sendsCore) {
-        dmxExtMotion(dmxLocal, numAxes, v, first, count, type);
+        dmxExtMotion(dmxLocal, numAxes, v, first, count, type, block);
         return;
     }
 #endif
     switch (type) {
       case DMX_RELATIVE:          dmxCoreMotion(dmxGlobalX - v[0],
-                                                dmxGlobalY - v[1], 0); break;
-      case DMX_ABSOLUTE:          dmxCoreMotion(v[0], v[1], 0);        break;
-      case DMX_ABSOLUTE_CONFINED: dmxCoreMotion(v[0], v[1], -1);       break;
+                                                dmxGlobalY - v[1],
+                                                0, block);              break;
+      case DMX_ABSOLUTE:          dmxCoreMotion(v[0], v[1], 0, block);  break;
+      case DMX_ABSOLUTE_CONFINED: dmxCoreMotion(v[0], v[1], -1, block); break;
     }
 }
 
@@ -458,7 +457,7 @@ static KeyCode dmxKeySymToKeyCode(DMXLocalInputInfoPtr dmxLocal, KeySym keySym,
     return 0;
 }
 
-static int dmxFixup(DevicePtr pDev, int type, int detail, KeySym keySym)
+static int dmxFixup(DevicePtr pDev, int detail, KeySym keySym)
 {
     GETDMXLOCALFROMPDEV;
     int keyCode;
@@ -476,7 +475,7 @@ static int dmxFixup(DevicePtr pDev, int type, int detail, KeySym keySym)
 }
 
 void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym,
-                unsigned short state)
+                unsigned short state, DMXBlockType block)
 {
     GETDMXLOCALFROMPDEV;
     xEvent xE;
@@ -490,10 +489,10 @@ void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym,
     case KeyPress:
     case KeyRelease:
         if (!keySym) keySym = dmxKeyCodeToKeySym(dmxLocal, detail);
-        if (dmxCheckFunctionKeys(dmxLocal, type, detail, keySym, state))
+        if (dmxCheckFunctionKeys(dmxLocal, type, keySym, state))
             return;
         if (dmxLocal->sendsCore && dmxLocal != dmxLocalCoreKeyboard)
-            xE.u.u.detail = dmxFixup(pDev, type, detail, keySym);
+            xE.u.u.detail = dmxFixup(pDev, detail, keySym);
         break;
     case ButtonPress:
     case ButtonRelease:
@@ -534,10 +533,10 @@ void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym,
 #endif
 
 #ifdef XINPUT
-    if (!dmxLocal->sendsCore) dmxEnqueueExtEvent(dmxLocal, &xE, state);
+    if (!dmxLocal->sendsCore) dmxEnqueueExtEvent(dmxLocal, &xE, state, block);
     else
 #endif
-        mieqEnqueue(&xE);
+        dmxeqEnqueue(&xE);
 }
 
 int dmxCheckSpecialKeys(DevicePtr pDev,

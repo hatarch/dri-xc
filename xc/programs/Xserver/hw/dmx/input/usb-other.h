@@ -37,7 +37,8 @@
 extern void    othUSBRead(DevicePtr pDev,
                           dmxMotionProcPtr motion,
                           dmxEnqueueProcPtr enqueue,
-                          dmxCheckSpecialProcPtr checkspecial);
+                          dmxCheckSpecialProcPtr checkspecial,
+                          DMXBlockType block);
 extern void    othUSBInit(DevicePtr pDev);
 extern void    othUSBGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     othUSBOn(DevicePtr pDev);

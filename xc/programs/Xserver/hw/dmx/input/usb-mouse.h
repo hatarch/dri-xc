@@ -37,7 +37,8 @@
 extern void    mouUSBRead(DevicePtr pDev,
                           dmxMotionProcPtr motion,
                           dmxEnqueueProcPtr enqueue,
-                          dmxCheckSpecialProcPtr checkspecial);
+                          dmxCheckSpecialProcPtr checkspecial,
+                          DMXBlockType block);
 extern void    mouUSBInit(DevicePtr pDev);
 extern void    mouUSBGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     mouUSBOn(DevicePtr pDev);

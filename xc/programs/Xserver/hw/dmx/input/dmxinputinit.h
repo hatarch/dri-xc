@@ -69,6 +69,11 @@ typedef enum {
     DMX_ABSOLUTE_CONFINED
 } DMXMotionType;
 
+typedef enum {
+    DMX_NO_BLOCK = 0,
+    DMX_BLOCK    = 1
+} DMXBlockType;
+
 typedef struct _DMXLocalInitInfo {
     int                  keyboard; /* => keySyms, modMap, kbdFeedbackClass */
     
@@ -128,15 +133,18 @@ typedef void    (*dmxMotionProcPtr)(DevicePtr,
                                     int *valuators,
                                     int firstAxis,
                                     int axesCount,
-                                    DMXMotionType type);
+                                    DMXMotionType type,
+                                    DMXBlockType block);
 typedef void    (*dmxEnqueueProcPtr)(DevicePtr, int type, int detail,
-                                     KeySym keySym, unsigned short state);
+                                     KeySym keySym, unsigned short state,
+                                     DMXBlockType block);
 typedef int     (*dmxCheckSpecialProcPtr)(DevicePtr, int type, KeySym keySym,
                                           unsigned short state);
 typedef void    (*dmxCollectEventsProcPtr)(DevicePtr,
                                            dmxMotionProcPtr,
                                            dmxEnqueueProcPtr,
-                                           dmxCheckSpecialProcPtr);
+                                           dmxCheckSpecialProcPtr,
+                                           DMXBlockType);
 typedef void    (*dmxProcessInputProcPtr)(pointer);
 typedef int     (*dmxFunctionsProcPtr)(pointer, DMXFunctionType);
                 

@@ -39,6 +39,7 @@
 #include "dmxcursor.h"
 #include "dmxlog.h"
 #include "dmxprop.h"
+#include "input/dmxeq.h"
 
 #include "mipointer.h"
 #include "globals.h"
@@ -153,6 +154,8 @@ miPointerScreenFuncRec dmxPointerCursorFuncs =
     dmxCursorOffScreen,
     dmxCrossScreen,
     dmxWarpCursor,
+    dmxeqEnqueue,
+    dmxeqSwitchScreen
 };
 
 

@@ -42,7 +42,8 @@
  */
 
 int _dmx_xtest_c_placeholder;   /* So compiler doesn't complain about an
-                                 * empty source file. */
+                                 * empty source file when XTESTEXT1 is
+                                 * not defined. */
 
 #ifdef XTESTEXT1
 #include "dmxinputinit.h"
@@ -50,14 +51,6 @@ int _dmx_xtest_c_placeholder;   /* So compiler doesn't complain about an
 #include "xtestext1.h"
 #include "xtest1dd.h"
 #include "dmxxtest.h"
-#if 0
-#include "inputstr.h"
-#include "input.h"
-#include "mi.h"
-#include "keysym.h"
-#include "opaque.h"
-#include "inputstr.h"
-#endif
 
 extern int     on_steal_input;
 extern KeyCode xtest_command_key;
@@ -120,7 +113,7 @@ void XTestGenerateEvent(int dev_type, int keycode, int keystate,
     x.u.keyButtonPointer.rootX = mousex;
     x.u.keyButtonPointer.rootY = mousey;
     x.u.keyButtonPointer.time  = GetTimeInMillis();
-    dmxEnqueueRawEvent(&x);     /* FIXME: call mieqEnqueue directly? */
+    dmxeqEnqueue(&x);
 }
 
 void XTestGetPointerPos(short *fmousex, short *fmousey)

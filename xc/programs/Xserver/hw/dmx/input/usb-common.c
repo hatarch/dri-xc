@@ -56,6 +56,7 @@
 #define MOTIONPROC    dmxMotionProcPtr
 #define ENQUEUEPROC   dmxEnqueueProcPtr
 #define CHECKPROC     dmxCheckSpecialProcPtr
+#define BLOCK         DMXBlockType
 
 /* End of interface definitions. */
 /*****************************************************************************/
@@ -63,21 +64,22 @@
 void usbRead(DevicePtr pDev,
              MOTIONPROC motion,
              ENQUEUEPROC enqueue,
-             int minButton)
+             int minButton,
+             BLOCK block)
 {
     GETPRIV;
     struct input_event raw;
     int                v[DMX_MAX_AXES];
     int                axis;
 
-#define PRESS(b)                                                           \
-    do {                                                                   \
-        enqueue(pDev, ButtonPress, priv->pDevice->button->map[b], 0, 0);   \
+#define PRESS(b)                                                              \
+    do {                                                                      \
+        enqueue(pDev, ButtonPress, priv->pDevice->button->map[b],0,0,block);  \
     } while (0)
 
-#define RELEASE(b)                                                         \
-    do {                                                                   \
-        enqueue(pDev, ButtonRelease, priv->pDevice->button->map[b], 0, 0); \
+#define RELEASE(b)                                                            \
+    do {                                                                      \
+        enqueue(pDev, ButtonRelease, priv->pDevice->button->map[b],0,0,block);\
     } while (0)
 
     while (read(priv->fd, &raw, sizeof(raw)) > 0) {
@@ -93,7 +95,7 @@ void usbRead(DevicePtr pDev,
                 else           RELEASE((raw.code & 0x0f) + 1);
             } else {
                 enqueue(pDev, raw.value ? KeyPress : KeyRelease,
-                        (raw.code & 0xff) + 8, 0, 0);
+                        (raw.code & 0xff) + 8, 0, 0, block);
             }
             break;
         case EV_REL:
@@ -101,12 +103,12 @@ void usbRead(DevicePtr pDev,
             case REL_X:
                 v[0] = -raw.value;
                 v[1] = 0;
-                motion(pDev, 2, v, 0, 1, DMX_RELATIVE);
+                motion(pDev, 2, v, 0, 1, DMX_RELATIVE, block);
                 break;
             case REL_Y:
                 v[0] = 0;
                 v[1] = -raw.value;
-                motion(pDev, 2, v, 1, 1, DMX_RELATIVE);
+                motion(pDev, 2, v, 1, 1, DMX_RELATIVE, block);
                 break;
             case REL_WHEEL:
                 if ((int)raw.value > 0) {
@@ -121,14 +123,14 @@ void usbRead(DevicePtr pDev,
                 memset(v, 0, sizeof(v));
                 axis = priv->relmap[raw.code];
                 v[axis] = raw.value;
-                motion(pDev, priv->numRel, v, axis, 1, DMX_RELATIVE);
+                motion(pDev, priv->numRel, v, axis, 1, DMX_RELATIVE, block);
             }
             break;
         case EV_ABS:
             memset(v, 0, sizeof(v));
             axis = priv->absmap[raw.code];
             v[axis] = raw.value;
-            motion(pDev, priv->numAbs, v, axis, 1, DMX_ABSOLUTE);
+            motion(pDev, priv->numAbs, v, axis, 1, DMX_ABSOLUTE, block);
             break;
         }
     }

@@ -52,7 +52,8 @@ extern int     kbdLinuxVTSwitch(pointer p, int vt,
 extern void    kbdLinuxRead(DevicePtr pDev,
                             dmxMotionProcPtr motion,
                             dmxEnqueueProcPtr enqueue,
-                            dmxCheckSpecialProcPtr checkspecial);
+                            dmxCheckSpecialProcPtr checkspecial,
+                            DMXBlockType block);
 
 extern void    kbdLinuxCtrl(DevicePtr pDev, KeybdCtrl *ctrl);
 extern void    kbdLinuxBell(DevicePtr pDev, int percent,

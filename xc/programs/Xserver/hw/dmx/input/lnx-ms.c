@@ -88,6 +88,7 @@
 #define MOTIONPROC    dmxMotionProcPtr
 #define ENQUEUEPROC   dmxEnqueueProcPtr
 #define CHECKPROC     dmxCheckSpecialProcPtr
+#define BLOCK         DMXBlockType
 
 /* End of interface definitions. */
 /*****************************************************************************/
@@ -130,18 +131,19 @@ static int msLinuxReadBytes(int fd, unsigned char *buf, int len, int min)
     return tot;
 }
 
-static void msLinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue, int buttons)
+static void msLinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue, int buttons,
+                          BLOCK block)
 {
     GETPRIV;
 
-#define PRESS(b)                                                          \
-    do {                                                                  \
-        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b], 0, 0);   \
+#define PRESS(b)                                                              \
+    do {                                                                      \
+        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b],0,0,block);   \
     } while (0)
 
-#define RELEASE(b)                                                        \
-    do {                                                                  \
-        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b], 0, 0); \
+#define RELEASE(b)                                                            \
+    do {                                                                      \
+        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b],0,0,block); \
     } while (0)
           
     if ((buttons & button1) && !(priv->buttons & button1)) PRESS(1);
@@ -165,7 +167,8 @@ static void msLinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue, int buttons)
 void msLinuxRead(DevicePtr pDev,
                  MOTIONPROC motion,
                  ENQUEUEPROC enqueue,
-                 CHECKPROC checkspecial)
+                 CHECKPROC checkspecial,
+                 BLOCK block)
 {
     GETPRIV;
     unsigned char   buf[3 * 200];
@@ -181,9 +184,10 @@ void msLinuxRead(DevicePtr pDev,
             v[0] = -dx;
             v[1] = -dy;
             
-            motion(pDev, 2, v, 0, 2, 1);
+            motion(pDev, 2, v, 0, 2, 1, block);
             msLinuxButton(pDev, enqueue, (((b[0] & 0x10) ? button3 : 0)
-                                          | ((b[0] & 0x20) ? button1 : 0)));
+                                          | ((b[0] & 0x20) ? button1 : 0)),
+                          block);
             n -= 3;
             b += 3;
 	}

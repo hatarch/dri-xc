@@ -56,7 +56,8 @@ static void dmxSigioHandler(int sig)
                     dmxLocal->collect_events(&dmxLocal->pDevice->public,
                                              dmxMotion,
                                              dmxEnqueue,
-                                             dmxCheckSpecialKeys);
+                                             dmxCheckSpecialKeys,
+                                             DMX_NO_BLOCK);
                 }
             }
         }

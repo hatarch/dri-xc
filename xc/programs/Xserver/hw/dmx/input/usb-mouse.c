@@ -53,6 +53,7 @@
 #define MOTIONPROC    dmxMotionProcPtr
 #define ENQUEUEPROC   dmxEnqueueProcPtr
 #define CHECKPROC     dmxCheckSpecialProcPtr
+#define BLOCK         DMXBlockType
 
 /* End of interface definitions. */
 /*****************************************************************************/
@@ -60,9 +61,10 @@
 void mouUSBRead(DevicePtr pDev,
                 MOTIONPROC motion,
                 ENQUEUEPROC enqueue,
-                CHECKPROC checkspecial)
+                CHECKPROC checkspecial,
+                BLOCK block)
 {
-    usbRead(pDev, motion, enqueue, BTN_MISC);
+    usbRead(pDev, motion, enqueue, BTN_MISC, block);
 }
 
 void mouUSBInit(DevicePtr pDev)

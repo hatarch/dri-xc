@@ -152,6 +152,7 @@
 #define ENQUEUEPROC   dmxEnqueueProcPtr
 #define CHECKPROC     dmxCheckSpecialProcPtr
 #define SWITCHRETPROC dmxVTSwitchReturnProcPtr
+#define BLOCK         DMXBlockType
 #define MESSAGE       "\033c\n\n\nDMX taking input from this console..."
 #define FINALMESSAGE  "\033cDMX terminated."
 
@@ -662,8 +663,9 @@ static int kbdLinuxPrefixMapping(myPrivate *priv, unsigned char *scanCode)
 
 static void kbdLinuxConvert(DevicePtr pDev,
                             unsigned char scanCode,
-                            dmxEnqueueProcPtr enqueue,
-                            dmxCheckSpecialProcPtr checkspecial)
+                            ENQUEUEPROC enqueue,
+                            CHECKPROC checkspecial,
+                            BLOCK block)
 {
     GETPRIV;
     KeySymsPtr     pKeySyms = &priv->pKeyboard->key->curKeySyms;
@@ -709,7 +711,7 @@ static void kbdLinuxConvert(DevicePtr pDev,
                          & (1 << (keyCode & 7))))) return; /* Ignore */
             
             /* Do auto-repeat */
-            enqueue(pDev, KeyRelease, keyCode, keySym, priv->modState);
+            enqueue(pDev, KeyRelease, keyCode, keySym, priv->modState, block);
             type = KeyPress;
         }
         
@@ -721,7 +723,8 @@ static void kbdLinuxConvert(DevicePtr pDev,
     if (checkspecial) switching = checkspecial(pDev, type, keySym,
                                                priv->modState);
     if (!switching) {
-        if (enqueue) enqueue(pDev, type, keyCode, keySym, priv->modState);
+        if (enqueue)
+            enqueue(pDev, type, keyCode, keySym, priv->modState, block);
         kbdLinuxKeyState(priv, type, keyCode); /* Update our state bitmap */
     }
 }
@@ -729,7 +732,8 @@ static void kbdLinuxConvert(DevicePtr pDev,
 void kbdLinuxRead(DevicePtr pDev,
                   MOTIONPROC motion,
                   ENQUEUEPROC enqueue,
-                  CHECKPROC checkspecial)
+                  CHECKPROC checkspecial,
+                  BLOCK block)
 {
     GETPRIV;
     unsigned char buf[256];
@@ -738,7 +742,7 @@ void kbdLinuxRead(DevicePtr pDev,
 
     while ((n = read(priv->fd, buf, sizeof(buf))) > 0)
         for (pt = buf; n; --n, ++pt)
-            kbdLinuxConvert(pDev, *pt, enqueue, checkspecial);
+            kbdLinuxConvert(pDev, *pt, enqueue, checkspecial, block);
 }
 
 int kbdLinuxOn(DevicePtr pDev)
@@ -772,8 +776,7 @@ void kbdLinuxOff(DevicePtr pDev)
 }
 
 
-static void kbdLinuxReadKernelMapping(int fd, KeySymsPtr pKeySyms,
-                                      CARD8 *pModMap)
+static void kbdLinuxReadKernelMapping(int fd, KeySymsPtr pKeySyms)
 {
     KeySym        *k;
     int           i;
@@ -924,7 +927,7 @@ static void kbdLinuxGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
     char          type;
     int           i;
 
-    kbdLinuxReadKernelMapping(priv->fd, pKeySyms, pModMap);
+    kbdLinuxReadKernelMapping(priv->fd, pKeySyms);
 
     /* compute the modifier map */
     for (i = 0; i < MAP_LENGTH; i++)

@@ -36,9 +36,9 @@
 #define _DMXEVENTS_H_
 
 extern void dmxMotion(DevicePtr pDev, int numAxes, int *v, int firstAxis,
-                      int axesCount, DMXMotionType type);
+                      int axesCount, DMXMotionType type, DMXBlockType block);
 extern void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym,
-                       unsigned short state);
+                       unsigned short state, DMXBlockType block);
 extern int  dmxCheckSpecialKeys(DevicePtr pDev, int type, KeySym keySym,
                                 unsigned short state);
 extern void dmxGetGlobalPosition(int *x, int *y);

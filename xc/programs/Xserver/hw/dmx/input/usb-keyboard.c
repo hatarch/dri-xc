@@ -90,6 +90,7 @@
 #define MOTIONPROC    dmxMotionProcPtr
 #define ENQUEUEPROC   dmxEnqueueProcPtr
 #define CHECKPROC     dmxCheckSpecialProcPtr
+#define BLOCK         DMXBlockType
 
 /* End of interface definitions. */
 /*****************************************************************************/
@@ -285,7 +286,8 @@ static void kbdUSBConvert(DevicePtr pDev,
                           unsigned int scanCode,
                           int value,
                           ENQUEUEPROC enqueue,
-                          CHECKPROC checkspecial)
+                          CHECKPROC checkspecial,
+                          BLOCK block)
 {
     GETPRIV;
     KeySymsPtr     pKeySyms = &priv->pDevice->key->curKeySyms;
@@ -329,7 +331,7 @@ static void kbdUSBConvert(DevicePtr pDev,
                          & (1 << (keyCode & 7))))) return; /* Ignore */
             
             /* Do auto-repeat */
-            enqueue(pDev, KeyRelease, keyCode, keySym, priv->modState);
+            enqueue(pDev, KeyRelease, keyCode, keySym, priv->modState, block);
             type = KeyPress;
         }
         
@@ -341,7 +343,8 @@ static void kbdUSBConvert(DevicePtr pDev,
     if (checkspecial) switching = checkspecial(pDev, type, keySym,
                                                priv->modState);
     if (!switching) {
-        if (enqueue) enqueue(pDev, type, keyCode, keySym, priv->modState);
+        if (enqueue)
+            enqueue(pDev, type, keyCode, keySym, priv->modState, block);
         kbdUSBKeyState(priv, type, keyCode); /* Update our state bitmap */
     }
 }
@@ -349,7 +352,8 @@ static void kbdUSBConvert(DevicePtr pDev,
 void kbdUSBRead(DevicePtr pDev,
                 MOTIONPROC motion,
                 ENQUEUEPROC enqueue,
-                CHECKPROC checkspecial)
+                CHECKPROC checkspecial,
+                BLOCK block)
 {
     GETPRIV;
     struct input_event raw;
@@ -359,7 +363,7 @@ void kbdUSBRead(DevicePtr pDev,
         LOG3("KBD: type = %d, code = 0x%02x, value = %d\n",
              raw.type, raw.code, raw.value);
 #endif
-        kbdUSBConvert(pDev, raw.code, raw.value, enqueue, checkspecial);
+        kbdUSBConvert(pDev, raw.code, raw.value, enqueue, checkspecial, block);
     }
 }
 

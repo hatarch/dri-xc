@@ -85,6 +85,7 @@
 #define MOTIONPROC    dmxMotionProcPtr
 #define ENQUEUEPROC   dmxEnqueueProcPtr
 #define CHECKPROC     dmxCheckSpecialProcPtr
+#define BLOCK         DMXBlockType
 
 /* End of interface definitions. */
 /*****************************************************************************/
@@ -126,19 +127,19 @@ static int ps2LinuxReadBytes(int fd, unsigned char *buf, int len, int min)
     return tot;
 }
 
-static void ps2LinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue, xEvent *xE,
-                           int buttons)
+static void ps2LinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue,
+                           int buttons, BLOCK block)
 {
     GETPRIV;
     
-#define PRESS(b)                                                          \
-    do {                                                                  \
-        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b], 0, 0);   \
+#define PRESS(b)                                                              \
+    do {                                                                      \
+        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b],0,0,block);   \
     } while (0)
 
-#define RELEASE(b)                                                        \
-    do {                                                                  \
-        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b], 0, 0); \
+#define RELEASE(b)                                                            \
+    do {                                                                      \
+        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b],0,0,block); \
     } while (0)
           
     if ((buttons & button1) && !(priv->buttons & button1)) PRESS(1);
@@ -160,14 +161,13 @@ static void ps2LinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue, xEvent *xE,
 }
 
 void ps2LinuxRead(DevicePtr pDev, MOTIONPROC motion,
-                  ENQUEUEPROC enqueue, CHECKPROC checkspecial)
+                  ENQUEUEPROC enqueue, CHECKPROC checkspecial, BLOCK block)
 {
     GETPRIV;
     unsigned char   buf[3 * 200];
     unsigned char   *b;
     int		    n;
     int		    dx, dy, v[2];
-    xEvent          xE;
 
     while ((n = ps2LinuxReadBytes(priv->fd, buf, sizeof(buf), 3)) > 0) {
 	b = buf;
@@ -177,11 +177,11 @@ void ps2LinuxRead(DevicePtr pDev, MOTIONPROC motion,
             v[0] = -dx;
             v[1] = -dy;
 
-            motion(pDev, 2, v, 0, 2, 1);
-            ps2LinuxButton(pDev, enqueue, &xE,
-                           (((b[0] & 4) ? button2 : 0)
-                            | ((b[0] & 2) ? button3 : 0)
-                            | ((b[0] & 1) ? button1 : 0)));
+            motion(pDev, 2, v, 0, 2, 1, block);
+            ps2LinuxButton(pDev, enqueue, (((b[0] & 4) ? button2 : 0)
+                                           | ((b[0] & 2) ? button3 : 0)
+                                           | ((b[0] & 1) ? button1 : 0)),
+                           block);
             n -= 3;
             b += 3;
 	}

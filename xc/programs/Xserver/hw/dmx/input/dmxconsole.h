@@ -43,7 +43,8 @@ extern void    dmxConsoleKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern void    dmxConsoleCollectEvents(DevicePtr pDev,
                                        dmxMotionProcPtr motion,
                                        dmxEnqueueProcPtr enqueue,
-                                       dmxCheckSpecialProcPtr checkspecial);
+                                       dmxCheckSpecialProcPtr checkspecial,
+                                       DMXBlockType block);
 extern int     dmxConsoleFunctions(pointer private, DMXFunctionType function);
 extern void    dmxConsoleUpdatePosition(pointer private, int x, int y);
 extern void    dmxConsoleKbdSetCtrl(pointer private, KeybdCtrl *ctrl);

@@ -13,9 +13,9 @@ DRVSRCS = dmxdummy.c dmxbackend.c dmxconsole.c dmxcommon.c
 DRVOBJS = dmxdummy.o dmxbackend.o dmxconsole.o dmxcommon.o
 
 DMXSRCS = dmxinputinit.c dmxarg.c dmxsigio.c dmxevents.c dmxxtest.c \
-	  dmxxinput.c dmxmotion.c
+	  dmxxinput.c dmxmotion.c dmxeq.c
 DMXOBJS = dmxinputinit.o dmxarg.o dmxsigio.o dmxevents.o dmxxtest.o \
-	  dmxxinput.o dmxmotion.o
+	  dmxxinput.o dmxmotion.o dmxeq.o
 
 LIBSRCS = ChkNotMaskEv.c
 LIBOBJS = ChkNotMaskEv.o

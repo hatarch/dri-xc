@@ -41,7 +41,6 @@
 #include "input.h"
 #include "keysym.h"
 #include "mipointer.h"
-#include "mi.h"
 #include "scrnintstr.h"
 
 #include "dmxinputinit.h"
@@ -202,7 +201,8 @@ void dmxBackendUpdatePosition(pointer private, int x, int y)
 void dmxBackendCollectEvents(DevicePtr pDev,
                              dmxMotionProcPtr motion,
                              dmxEnqueueProcPtr enqueue,
-                             dmxCheckSpecialProcPtr checkspecial)
+                             dmxCheckSpecialProcPtr checkspecial,
+                             DMXBlockType block)
 {
     GETPRIVFROMPDEV;
     XEvent               X;
@@ -257,7 +257,7 @@ void dmxBackendCollectEvents(DevicePtr pDev,
                 
                 v[0]     = dmxScreen->originX + newX;
                 v[1]     = dmxScreen->originY + newY;
-                motion(priv->mou, 2, v, 0, 2, DMX_ABSOLUTE);
+                motion(priv->mou, 2, v, 0, 2, DMX_ABSOLUTE, block);
             } else {
                 int newX = dmxScreen->originX + priv->lastX - X.xmotion.x;
                 int newY = dmxScreen->originY + priv->lastY - X.xmotion.y;
@@ -271,16 +271,17 @@ void dmxBackendCollectEvents(DevicePtr pDev,
                 priv->lastY = X.xmotion.y;
                 v[0]        = newX;
                 v[1]        = newY;
-                motion(priv->mou, 2, v, 0, 2, DMX_RELATIVE);
+                motion(priv->mou, 2, v, 0, 2, DMX_RELATIVE, block);
             }
 	    break;
 
         case KeyPress:
         case KeyRelease:
-            enqueue(priv->kbd, X.type, X.xkey.keycode, 0, X.xkey.state);
+            enqueue(priv->kbd, X.type, X.xkey.keycode, 0, X.xkey.state, block);
             break;
 	default:
-            enqueue(priv->mou, X.type, X.xbutton.button, 0, X.xbutton.state);
+            enqueue(priv->mou, X.type, X.xbutton.button, 0, X.xbutton.state,
+                    block);
 	    break;
 	}
     }

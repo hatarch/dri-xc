@@ -42,7 +42,6 @@
 #include "inputstr.h"
 #include "input.h"
 #include "mipointer.h"
-#include "mi.h"
 
 #include "dmxinputinit.h"
 #include "dmxevents.h"
@@ -253,7 +252,8 @@ static void dmxConsoleUpdateFineCursor(myPrivate *priv)
 }
 
 static void dmxConsoleMoveAbsolute(myPrivate *priv, int x, int y,
-                                   DevicePtr pDev, dmxMotionProcPtr motion)
+                                   DevicePtr pDev, dmxMotionProcPtr motion,
+                                   DMXBlockType block)
 {
     int tmpX, tmpY, v[2];
 
@@ -266,19 +266,20 @@ static void dmxConsoleMoveAbsolute(myPrivate *priv, int x, int y,
     if (tmpX == priv->curX && tmpY == priv->curY) return;
     v[0] = unscalex(priv, x);
     v[1] = unscaley(priv, y);
-    motion(pDev, 2, v, 0, 2, DMX_ABSOLUTE_CONFINED);
+    motion(pDev, 2, v, 0, 2, DMX_ABSOLUTE_CONFINED, block);
     /* dmxConsoleUpdatePosition gets called here by dmxAbsoluteMotion */
 }
 
 static void dmxConsoleMoveRelative(myPrivate *priv, int x, int y,
-                                   DevicePtr pDev, dmxMotionProcPtr motion)
+                                   DevicePtr pDev, dmxMotionProcPtr motion,
+                                   DMXBlockType block)
 {
     int v[2];
     /* Ignore the event generated from * warping back to middle */
     if (x == priv->lastX && y == priv->lastY) return;
     v[0] = priv->lastX - x;
     v[1] = priv->lastY - y;
-    motion(pDev, 2, v, 0, 2, DMX_RELATIVE);
+    motion(pDev, 2, v, 0, 2, DMX_RELATIVE, block);
     /* dmxConsoleUpdatePosition gets called here by dmxAbsoluteMotion */
 }
 
@@ -310,7 +311,8 @@ void dmxConsoleUpdatePosition(pointer private, int x, int y)
 void dmxConsoleCollectEvents(DevicePtr pDev,
                              dmxMotionProcPtr motion,
                              dmxEnqueueProcPtr enqueue,
-                             dmxCheckSpecialProcPtr checkspecial)
+                             dmxCheckSpecialProcPtr checkspecial,
+                             DMXBlockType block)
 {
     GETPRIVFROMPDEV;
     Display              *dsp        = priv->display;
@@ -376,7 +378,7 @@ void dmxConsoleCollectEvents(DevicePtr pDev,
             if (raising) {
                 raising = 0;
                 dmxConsoleMoveAbsolute(priv, raiseX, raiseY,
-                                       priv->mou, motion);
+                                       priv->mou, motion, block);
             } else {
                 if (priv->fine) {
                     /* The raise will generate an event near the center,
@@ -390,7 +392,7 @@ void dmxConsoleCollectEvents(DevicePtr pDev,
                     XRaiseWindow(priv->display, priv->window);
                 }
                 dmxConsoleMoveAbsolute(priv, X.xmotion.x, X.xmotion.y,
-                                       priv->mou, motion);
+                                       priv->mou, motion, block);
             }
             break;
 	case MotionNotify:
@@ -407,22 +409,23 @@ void dmxConsoleCollectEvents(DevicePtr pDev,
             if (raising) {
                 raising = 0;
                 dmxConsoleMoveAbsolute(priv, raiseX, raiseY,
-                                       priv->mou, motion);
+                                       priv->mou, motion, block);
             } else {
                 if (priv->fine)
                     dmxConsoleMoveRelative(priv, X.xmotion.x, X.xmotion.y,
-                                           priv->mou, motion);
+                                           priv->mou, motion, block);
                 else
                     dmxConsoleMoveAbsolute(priv, X.xmotion.x, X.xmotion.y,
-                                           priv->mou, motion);
+                                           priv->mou, motion, block);
             }
 	    break;
         case KeyPress:
         case KeyRelease:
-            enqueue(priv->kbd, X.type, X.xkey.keycode, 0, X.xkey.state);
+            enqueue(priv->kbd, X.type, X.xkey.keycode, 0, X.xkey.state, block);
             break;
         default:
-            enqueue(priv->mou, X.type, X.xbutton.button, 0, X.xbutton.state);
+            enqueue(priv->mou, X.type, X.xbutton.button, 0, X.xbutton.state,
+                    block);
 	    break;
 	}
     }

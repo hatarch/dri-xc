@@ -40,7 +40,8 @@ extern int     kbdUSBOn(DevicePtr pDev);
 extern void    kbdUSBRead(DevicePtr pDev,
                           dmxMotionProcPtr motion,
                           dmxEnqueueProcPtr enqueue,
-                          dmxCheckSpecialProcPtr checkspecial);
+                          dmxCheckSpecialProcPtr checkspecial,
+                          DMXBlockType block);
 extern void    kbdUSBCtrl(DevicePtr pDev, KeybdCtrl *ctrl);
 extern Bool    kbdUSBLegalModifier(unsigned int key, DevicePtr pDev);
 #endif

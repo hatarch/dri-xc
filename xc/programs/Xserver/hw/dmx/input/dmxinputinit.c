@@ -35,7 +35,6 @@
 #include "inputstr.h"
 #include "input.h"
 #include "mipointer.h"
-#include "mi.h"
 
 #include "dmxinputinit.h"
 
@@ -45,6 +44,7 @@
 #include "dmxcommon.h"
 #include "dmxevents.h"
 #include "dmxmotion.h"
+#include "dmxeq.h"
 #include "config/dmxconfig.h"
 
 #include "lnx-keyboard.h"
@@ -397,6 +397,17 @@ static int dmxDeviceOnOff(DeviceIntPtr pDevice, int what)
         if (info.proximityClass)   InitProximityClassDeviceStruct(pDevice);
         if (info.ptrFeedbackClass)
             InitPtrFeedbackClassDeviceStruct(pDevice, dmxChangePointerControl);
+        if (info.kbdFeedbackClass)
+            InitKbdFeedbackClassDeviceStruct(pDevice, dmxKeyboardBellProc,
+                                             dmxKeyboardKbdCtrlProc);
+        if (info.intFeedbackClass || info.strFeedbackClass)
+            dmxLog(dmxWarning,
+                   "Integer and string feedback not supported for %s\n",
+                   pDevice->name);
+        if (!info.keyboard && (info.ledFeedbackClass || info.belFeedbackClass))
+            dmxLog(dmxWarning,
+                   "Led and bel feedback not supported for non-keyboard %s\n",
+                   pDevice->name);
         break;
     case DEVICE_ON:
         if (dmxLocal->on && (fd = dmxLocal->on(pDev)) >= 0)
@@ -418,7 +429,7 @@ static void dmxProcessInputEvents(DMXInputInfo *dmxInput)
 {
     int i;
 
-    mieqProcessInputEvents();   /* FIXME: only for dmxInput->index == 0? */
+    dmxeqProcessInputEvents();   /* FIXME: only for dmxInput->index == 0? */
     miPointerUpdate();
     for (i = 0; i < dmxInput->numDevs; i += dmxInput->devs[i]->binding)
         if (dmxInput->devs[i]->process_input)
@@ -477,7 +488,7 @@ static void dmxWakeupHandler(pointer blockData, int result, pointer pReadMask)
                                               ->pDevice->public,
                                               dmxMotion,
                                               dmxEnqueue,
-                                              dmxCheckSpecialKeys);
+                                              dmxCheckSpecialKeys, DMX_BLOCK);
 }
 
 static char *dmxMakeUniqueDeviceName(DMXLocalInputInfoPtr dmxLocal)
@@ -702,7 +713,7 @@ void dmxInputInit(DMXInputInfo *dmxInput)
                 dmxLogInput(dmxInput,
                             "Using %s and %s as true core devices\n",
                             pKeyboard->name, pPointer->name);
-                mieqInit(&pKeyboard->public, &pPointer->public);
+                dmxeqInit(&pKeyboard->public, &pPointer->public);
             }
         }
     }

@@ -39,7 +39,6 @@
 #include "input.h"
 #include "keysym.h"
 #include "mipointer.h"
-#include "mi.h"
 #include "scrnintstr.h"
 
 #include "dmxinputinit.h"
