@@ -1780,14 +1780,17 @@ XMesaBuffer XMesaCreateWindowBuffer2( XMesaVisual v,
          b->FXisHackUsable = GL_FALSE;
          b->FXwindowHack = GL_FALSE;
        }
+       /*
        fprintf(stderr, "voodoo %d, wid %d height %d hack: usable %d active %d\n",
 	      hw, b->width, b->height, b->FXisHackUsable, b->FXwindowHack);
+       */
      }
-   } else {
-     fprintf(stderr,"WARNING: This Mesa Library includes the Glide driver but\n");
-     fprintf(stderr,"         you have not defined the MESA_GLX_FX env. var.\n");
-     fprintf(stderr,"         (check the README.3DFX file for more information).\n\n");
-     fprintf(stderr,"         you can disable this message with a 'export MESA_GLX_FX=disable'.\n");
+   }
+   else {
+      fprintf(stderr,"WARNING: This Mesa Library includes the Glide driver but\n");
+      fprintf(stderr,"         you have not defined the MESA_GLX_FX env. var.\n");
+      fprintf(stderr,"         (check the README.3DFX file for more information).\n\n");
+      fprintf(stderr,"         you can disable this message with a 'export MESA_GLX_FX=disable'.\n");
    }
 #endif
 
@@ -2028,7 +2031,8 @@ GLboolean XMesaMakeCurrent2( XMesaContext c, XMesaBuffer drawBuffer,
  */
 GLboolean XMesaUnbindContext( XMesaContext c )
 {
-    return GL_TRUE;
+   /* A no-op for XFree86 integration purposes */
+   return GL_TRUE;
 }
 
 
