@@ -1974,7 +1974,7 @@ static void update_texturematrix( GLcontext *ctx )
 
 	 rmesa->TexMatCompSel |= R200_OUTPUT_TEX_0 << unit;
 
-	 if (rmesa->TexMatEnabled & (R200_TEXMAT_0_ENABLE << unit)) {
+	 if (rmesa->TexGenEnabled & (R200_TEXMAT_0_ENABLE << unit)) {
 	    /* Need to preconcatenate any active texgen 
 	     * obj/eyeplane matrices:
 	     */

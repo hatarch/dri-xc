@@ -50,7 +50,7 @@ SOFTWARE.
 #include "r200_swtcl.h"
 #include "r200_tex.h"
 
-#undef usleep  /* undo wrapping from xf86_ansic.h */
+#include <unistd.h>  /* for usleep() */
 
 
 /* Destroy hardware state associated with texture `t'.

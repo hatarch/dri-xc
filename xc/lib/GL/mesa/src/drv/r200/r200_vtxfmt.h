@@ -80,8 +80,8 @@ do {						\
 #define FIXUP2( CODE, OFFSET, CHECKVAL, NEWVAL )		\
 do {								\
    while (*(int *)(CODE+OFFSET) != CHECKVAL) OFFSET++;		\
-   fprintf(stderr, "%s/%d CVAL %x OFFSET %d VAL %x\n", __FUNCTION__,	\
-	   __LINE__, CHECKVAL, OFFSET, (int)(NEWVAL));			\
+   /*fprintf(stderr, "%s/%d CVAL %x OFFSET %d VAL %x\n", __FUNCTION__,*/ \
+   /*	   __LINE__, CHECKVAL, OFFSET, (int)(NEWVAL));*/		\
    *(int *)(CODE+OFFSET) = (int)(NEWVAL);				\
    OFFSET += 4;							\
 } while (0)

@@ -480,11 +480,7 @@ void r200InitState( r200ContextPtr rmesa )
    for (i = 0; i < 2; i++) { /* 2 texture units for now */
       rmesa->hw.tex[i].cmd[TEX_PP_TXFILTER] = R200_BORDER_MODE_OGL;
       rmesa->hw.tex[i].cmd[TEX_PP_TXFORMAT] = 
-#if 0
-         ((R200_TXFORMAT_ST_ROUTE_STQ0 + i) |  /* <-- note i */
-#else
          ((i << R200_TXFORMAT_ST_ROUTE_SHIFT) |  /* <-- note i */
-#endif
           (2 << R200_TXFORMAT_WIDTH_SHIFT) |
           (2 << R200_TXFORMAT_HEIGHT_SHIFT));
       rmesa->hw.tex[i].cmd[TEX_PP_TXOFFSET] = 0;
