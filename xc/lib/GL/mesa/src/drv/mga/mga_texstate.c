@@ -131,7 +131,7 @@ mgaSetTexImages( mgaContextPtr mmesa,
 
    totalSize = 0;
    for ( i = 0 ; i < numLevels ; i++ ) {
-      const struct gl_texture_image * const texImage = tObj->Image[i];
+      const struct gl_texture_image * const texImage = tObj->Image[i+firstLevel];
 
       if ( (texImage == NULL)
 	   || ((i != 0)

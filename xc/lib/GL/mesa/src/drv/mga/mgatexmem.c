@@ -79,7 +79,7 @@ mgaDestroyTexObj( mgaContextPtr mmesa, mgaTextureObjectPtr t )
  * 
  * \param mmesa  Driver context.
  * \param t      Texture to be uploaded.
- * \param level  Mipmap level of the texture to be uploaded.
+ * \param hwlevel  Mipmap level of the texture to be uploaded.
  * 
  * \bug As mentioned above, this fuction actually copies the entier mipmap
  *      level.  There should be a version of this function that performs
@@ -261,11 +261,13 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
       mgaWaitAgeLocked( mmesa, mmesa->dirtyAge );
 
    if (t->base.dirty_images[0]) {
+      const int numLevels = t->base.lastLevel - t->base.firstLevel + 1;
+
       if (MGA_DEBUG&DEBUG_VERBOSE_TEXTURE)
 	 fprintf(stderr, "[%s:%d] dirty_images[0] = 0x%04x\n",
 		 __FILE__, __LINE__, t->base.dirty_images[0] );
 
-      for (i = 0 ; i <= t->base.lastLevel ; i++) {
+      for (i = 0 ; i < numLevels ; i++) {
 	 if ( (t->base.dirty_images[0] & (1U << i)) != 0 ) {
 	    mgaUploadSubImage( mmesa, t, i );
 	 }
