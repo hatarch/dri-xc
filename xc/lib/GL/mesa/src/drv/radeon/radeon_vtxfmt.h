@@ -41,10 +41,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_context.h"
 
 
-
-extern struct radeon_vb vb;
-
-
 extern void radeonVtxfmtUpdate( GLcontext *ctx );
 extern void radeonVtxfmtInit( GLcontext *ctx );
 extern void radeonVtxfmtInvalidate( GLcontext *ctx );
