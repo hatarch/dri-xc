@@ -86,7 +86,7 @@ static void r128RenderPrimitive( GLcontext *ctx, GLenum prim );
 #define COPY_DWORDS( j, vb, vertsize, v )				\
 do {									\
    for ( j = 0 ; j < vertsize ; j++ )					\
-      vb[j] = v->ui[j];							\
+      vb[j] = (v)->ui[j];						\
    vb += vertsize;							\
 } while (0)
 #endif
@@ -499,9 +499,9 @@ static void r128FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    rmesa->num_verts += (n-2) * 3;
 
    for (i = 2 ; i < n ; i++) {
-      COPY_DWORDS( j, vb, vertsize, start );
-      COPY_DWORDS( j, vb, vertsize, VERT(elts[i-1]) );
-      COPY_DWORDS( j, vb, vertsize, VERT(elts[i]) );
+      COPY_DWORDS( j, vb, vertsize, (r128VertexPtr) start );
+      COPY_DWORDS( j, vb, vertsize, (r128VertexPtr) VERT(elts[i-1]) );
+      COPY_DWORDS( j, vb, vertsize, (r128VertexPtr) VERT(elts[i]) );
    }
 }
 

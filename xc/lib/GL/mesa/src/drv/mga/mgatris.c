@@ -62,10 +62,10 @@ do {	int __tmp;					\
 			   "S" ((long)v));		\
 } while (0)
 #else
-#define EMIT_VERT( j, vb, vertex_size, v )		\
+#define EMIT_VERT( j, vb, vertex_size, v )	\
 do {						\
-   for ( j = 0 ; j < vertex_size ; j++ )		\
-      vb[j] = v->ui[j];				\
+   for ( j = 0 ; j < vertex_size ; j++ )	\
+      vb[j] = (v)->ui[j];			\
    vb += vertex_size;				\
 } while (0)
 #endif
@@ -669,9 +669,9 @@ static void mgaFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    int i,j;
 
    for (i = 2 ; i < n ; i++) {
-      EMIT_VERT( j, vb, vertex_size, start );
-      EMIT_VERT( j, vb, vertex_size, VERT(elts[i-1]) );
-      EMIT_VERT( j, vb, vertex_size, VERT(elts[i]) );
+      EMIT_VERT( j, vb, vertex_size, (mgaVertexPtr) start );
+      EMIT_VERT( j, vb, vertex_size, (mgaVertexPtr) VERT(elts[i-1]) );
+      EMIT_VERT( j, vb, vertex_size, (mgaVertexPtr) VERT(elts[i]) );
    }
 }
 
