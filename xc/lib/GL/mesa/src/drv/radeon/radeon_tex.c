@@ -327,7 +327,10 @@ static void radeonDeleteTexture( GLcontext *ctx,
    radeonTexObjPtr t = (radeonTexObjPtr)tObj->DriverData;
 
    if ( t ) {
-      RADEON_FIREVERTICES(rmesa);
+      /* XXX why is this RADEON_FIREVERTICES needed? */
+      if (rmesa) {
+         RADEON_FIREVERTICES(rmesa);
+      }
       radeonDestroyTexObj( rmesa, t );
       tObj->DriverData = NULL;
    }

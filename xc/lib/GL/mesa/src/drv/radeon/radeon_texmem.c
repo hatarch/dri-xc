@@ -53,9 +53,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 void radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
 {
-   /* Bump the performace counter */
-   rmesa->c_textureSwaps++;
-   if ( !t ) return;
+   if ( !t )
+      return;
 
    if ( t->memBlock ) {
       mmFreeMem( t->memBlock );
@@ -65,14 +64,19 @@ void radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
    if ( t->tObj )
       t->tObj->DriverData = NULL;
 
-   if (rmesa->texunit[0].texobj == t) {
-      rmesa->texunit[0].texobj = 0; 
-      rmesa->dirty &= ~RADEON_UPLOAD_TEX0;
-   }
+   if (rmesa) {
+      /* Bump the performace counter */
+      rmesa->c_textureSwaps++;
 
-   if (rmesa->texunit[1].texobj == t) {
-      rmesa->texunit[1].texobj = 0; 
-      rmesa->dirty &= ~RADEON_UPLOAD_TEX1;
+      if (rmesa->texunit[0].texobj == t) {
+         rmesa->texunit[0].texobj = 0; 
+         rmesa->dirty &= ~RADEON_UPLOAD_TEX0;
+      }
+
+      if (rmesa->texunit[1].texobj == t) {
+         rmesa->texunit[1].texobj = 0; 
+         rmesa->dirty &= ~RADEON_UPLOAD_TEX1;
+      }
    }
 
    remove_from_list( t );
