@@ -128,7 +128,9 @@ void mach64DDInitExtensions( GLcontext *ctx )
 {
    if ( !getenv( "LIBGL_NO_MULTITEXTURE" ) )
       _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
-
+   _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
+   _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
+   _mesa_enable_imaging_extensions( ctx );
 #if 1
    _mesa_enable_extension( ctx, "GL_SGIS_pixel_texture" );
    _mesa_enable_extension( ctx, "GL_SGIS_texture_edge_clamp" );

@@ -273,6 +273,10 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
 	    break;
 	 }
+      case GL_ADD:
+	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
       default:
 	 s |= MACH64_TEX_LIGHT_FCN_MODULATE;
 	 break;
@@ -326,6 +330,13 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
 	 }
 	 break;
+      case GL_ADD:
+	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
+	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
+	    break;
+      default:
+	 mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
+       	 break;
       }
    }
 }
