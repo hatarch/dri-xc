@@ -364,8 +364,9 @@ typedef struct {
    GLfloat rhw;				/* Reciprocal homogeneous w */
    tdfx_color_t color;		/* Diffuse color */
    GLuint pad;			
-   GLfloat tu0, tv0, tq0;		/* Texture 0 coordinates */
-   GLfloat tu1, tv1, tq1;		/* Texture 1 coordinates */
+   GLfloat tu0, tv0;		/* Texture 0 coordinates */
+   GLfloat tu1, tv1;		/* Texture 1 coordinates */
+   GLfloat tq0, tq1;		/* Texture 0/1 q coords */
 } tdfx_ptex_vertex;
 
 typedef struct {
