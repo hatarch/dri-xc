@@ -717,7 +717,8 @@ _XWaitForReadable(dpy)
 #endif
 	UnlockDisplay(dpy);
 #ifdef XF86SMT
-	_X11TransSmtKickServer(dpy->trans_conn, 1);
+	if (_X11TransSmtClient(dpy->trans_conn))
+	    _X11TransSmtKickServer(dpy->trans_conn, 1);
 #endif
 #ifdef USE_POLL
 	result = poll(filedes,
@@ -811,7 +812,183 @@ int _XSeqSyncFunction(dpy)
 
 #ifdef XTHREADS
 static void _XFlushInt();
+#ifdef XF86SMT
+static void _XSmtFlushInt();
 #endif
+#endif
+
+void _XSmtFlush(dpy, length)
+    register Display *dpy;
+    register int     length;
+{
+#ifdef XTHREADS
+    _XSmtFlushInt(dpy, NULL, length);
+}
+
+static void _XSmtFlushInt(dpy, cv, length)
+    register Display      *dpy;
+    register xcondition_t cv;
+    register int          length;
+{
+#endif /* XTHREADS */
+	_XExtension *ext;
+	char        *last_req    = dpy->last_req;
+	long        save;
+	long        size;
+	char        initial[32];
+
+#if 0
+	fprintf(stderr, "_XSmtFlush(%d) bufptr = %p, bufmax = %p\n",
+		length, dpy->bufptr, dpy->bufmax);
+	if (dpy->bufptr >= dpy->bufmax) StopMe();
+#endif
+	if (length < 0) {
+	    length = BUFSIZE;
+	}
+	if (!_X11TransSmtClient(dpy->trans_conn)) {
+#ifdef XTHREADS
+	    _XFlushInt(dpy, cv);
+#else
+	    _XFlush(dpy);
+#endif
+	    return;
+	}
+
+				/* Some functions do a GetReq followed by
+                                   other buffer allocation functions (e.g.,
+                                   _XFlush or BufAlloc) _before_ the
+                                   request has been built.  If this is the
+                                   case, we have to save the partial
+                                   command, truncate the buffer, and
+                                   restore the partial command to the new
+                                   buffer (if bufptr moves). */
+
+	save = (last_req == &_dummy_request) ? 0 : dpy->bufptr - last_req;
+	if (save && save >> 2 != ((xReq *)last_req)->length) {
+	    memcpy(initial, last_req,
+		   save > sizeof(initial) ? sizeof(initial) : save);
+	    dpy->bufptr = last_req;
+	} else {
+	    save   = 0;
+	}
+#if 0
+	fprintf(stderr,
+		"dpy->bufptr = %p, last_req = %p, save = %d\n",
+		dpy->bufptr, last_req, save);
+#endif
+	_X11TransSmtSetWritePointer(dpy->trans_conn, dpy->bufptr);
+
+	if (!length) {
+				/* Must be able to happen without a
+                                   XlibDisplayWriting lock.  FIXME: Setting
+                                   write pointer above is not thread safe!  */
+#if 0
+	    _X11TransSmtKickServer(dpy->trans_conn, 1);
+#endif
+	    return;
+	}
+
+#if 0
+#ifdef XTHREADS
+	while (dpy->flags & XlibDisplayWriting) {
+	    ConditionWait(dpy, dpy->lock->writers);
+	}
+#endif
+#endif
+	
+	size = dpy->bufptr - dpy->buffer + save;
+
+#if 0
+#ifdef XTHREADS
+	dpy->flags |= XlibDisplayWriting;
+	dpy->bufptr = dpy->bufmax;
+#endif
+#endif
+
+				/* Call callbacks */
+	if (size)
+	    for (ext = dpy->flushes; ext; ext = ext->next_flush)
+		(*ext->before_flush)(dpy, &ext->codes, dpy->buffer, size);
+
+				/* FIXME: this can be optimized */
+	if (dpy->bufptr + 4 > dpy->bufmax) {
+#if 0
+		fprintf(stderr,"a buffer = %p, bufptr = %p, bufmax = %p, req=%d\n",
+			dpy->buffer, dpy->bufptr, dpy->bufmax, dpy->request);
+#endif
+		_XWaitForWritable(dpy
+#ifdef XTHREADS
+				  , cv
+#endif
+		                 );
+		dpy->buffer = _X11TransSmtGetWritePointer(dpy->trans_conn);
+		dpy->bufptr = dpy->buffer;
+		dpy->bufmax = _X11TransSmtGetMaxWritePointer(dpy->trans_conn);
+#if 0
+		fprintf(stderr,"b buffer = %p, bufptr = %p, bufmax = %p, req=%d\n",
+			dpy->buffer, dpy->bufptr, dpy->bufmax, dpy->request);
+#endif
+	}
+
+	if (!_X11TransSmtWrapOk(dpy->trans_conn)) {
+				/* The server hasn't caught up to the last
+                                   XF86SmtWrapPointer, and we need to wrap
+                                   again, so we have to wait for it now. */
+#if 0
+	    fprintf(stderr, "SYNC!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+#endif
+	    XSync(dpy, 0);
+	    dpy->bufptr = _X11TransSmtGetWritePointer(dpy->trans_conn);
+	    dpy->bufmax = _X11TransSmtGetMaxWritePointer(dpy->trans_conn);
+#if 0
+	    fprintf(stderr,"S buffer = %p, bufptr = %p, bufmax = %p, req=%d\n",
+		    dpy->buffer, dpy->bufptr, dpy->bufmax, dpy->request);
+#endif
+	}
+	
+	if (dpy->bufptr + length > dpy->bufmax) {
+	    if (_X11TransSmtAvailableAtStart(dpy->trans_conn) >= length) {
+				/* Have enough room.  Wrap and go. */
+		XF86SmtWrapPointer(dpy);
+	    } else {
+				/* Need more room.  Wrap and wait. */
+		XF86SmtSyncPointer(dpy);
+	    }
+#if 0
+	    fprintf(stderr,"c buffer = %p, bufptr = %p, bufmax = %p, req=%d\n",
+		    dpy->buffer, dpy->bufptr, dpy->bufmax, dpy->request);
+#endif
+	}
+
+	if (save) {
+	    if (dpy->bufptr != last_req) {
+				/* bufptr moved, so we have to copy the
+                                   extra stuff after last_req.  The first
+                                   set of bytes may have been clobbered by
+                                   a wrap requests and/or syncs, so we copy
+                                   those from a temporary area. */
+		if (save > sizeof(initial)) {
+		    memcpy(last_req, initial, sizeof(initial));
+		    memmove(dpy->bufptr, last_req, save);
+		} else {
+		    memcpy(dpy->bufptr, initial, save);
+		}
+		dpy->last_req = last_req;
+	    }
+	    dpy->bufptr += save;
+#if 0
+	    fprintf(stderr,
+		    "d bufptr = %p (%d bytes from %p) !!!!!!!!!!!!!!!\n",
+		    dpy->bufptr, save, last_req);
+#endif
+	}
+
+#if 0
+#ifdef XTHREADS
+	dpy->flags &= ~XlibDisplayWriting;
+#endif
+#endif
+}
 
 /*
  * _XFlush - Flush the X request buffer.  If the buffer is empty, no
@@ -844,6 +1021,18 @@ static void _XFlushInt (dpy, cv)
 	_XExtension *ext;
 
 	if (dpy->flags & XlibDisplayIOError) return;
+	
+#ifdef XF86SMT
+	if (_X11TransSmtClient(dpy->trans_conn)) {
+#ifdef XTHREADS
+	    _XSmtFlushInt(dpy, cv, -1);
+#else
+	    _XSmtFlush(dpy, -1);
+#endif
+	    return;
+	}
+#endif
+	
 #ifdef XTHREADS
 	while (dpy->flags & XlibDisplayWriting) {
 	    ConditionWait(dpy, dpy->lock->writers);
@@ -1553,17 +1742,31 @@ _XSend (dpy, data, size)
 {
 	struct iovec iov[3];
 	static char pad[3] = {0, 0, 0};
+#ifdef XF86SMT
+	char *bufptr = dpy->bufptr;
+#endif
            /* XText8 and XText16 require that the padding bytes be zero! */
 
 	long skip, dbufsize, padsize, total, todo;
 	_XExtension *ext;
 
+#if 0
+	fprintf(stderr, "_XSend(%ld) bufptr = %p\n", size, bufptr);
+#endif
 	if (!size || (dpy->flags & XlibDisplayIOError)) return;
 	dbufsize = dpy->bufptr - dpy->buffer;
 #ifdef XTHREADS
 	dpy->flags |= XlibDisplayWriting;
 	/* make sure no one else can put in data */
-	dpy->bufptr = dpy->bufmax;
+
+#ifdef XF86SMT
+	if (!_X11TransSmtClient(dpy->trans_conn))
+	    dpy->bufptr = dpy->bufmax;
+#endif
+#endif
+#ifdef XF86SMT
+	if (_X11TransSmtClient(dpy->trans_conn))
+	    _X11TransSmtSetWritePointer(dpy->trans_conn, bufptr);
 #endif
 	padsize = padlength[size & 3];
 	for (ext = dpy->flushes; ext; ext = ext->next_flush) {
@@ -1573,6 +1776,11 @@ _XSend (dpy, data, size)
 		(*ext->before_flush)(dpy, &ext->codes, pad, padsize);
 	}
 	skip = 0;
+#ifdef XF86SMT
+	if (_X11TransSmtClient(dpy->trans_conn))
+	    todo = total = size + padsize;
+	else
+#endif
 	todo = total = dbufsize + size + padsize;
 
 	/*
@@ -1618,7 +1826,13 @@ _XSend (dpy, data, size)
 		before = 0; \
 	    }
 
+#ifdef XF86SMT
+	    if (!_X11TransSmtClient(dpy->trans_conn)) {
+#endif
 	    InsertIOV (dpy->buffer, dbufsize)
+#ifdef XF86SMT
+	    }
+#endif
 	    InsertIOV ((char *)data, size)
 	    InsertIOV (pad, padsize)
     
@@ -1664,9 +1878,20 @@ _XSend (dpy, data, size)
 	    dpy->synchandler = _XSeqSyncFunction;
 	    dpy->flags |= XlibDisplayPrivSync;
 	}
+#ifdef XF86SMT
+	if (_X11TransSmtClient(dpy->trans_conn)) {
+	    dpy->bufptr = _X11TransSmtGetWritePointer(dpy->trans_conn);
+	    dpy->buffer = dpy->bufptr;
+	    dpy->bufmax = _X11TransSmtGetMaxWritePointer(dpy->trans_conn);
+	} else
+#endif
 	dpy->bufptr = dpy->buffer;
 #ifdef XTHREADS
 	dpy->flags &= ~XlibDisplayWriting;
+#endif
+#if 0
+	fprintf(stderr,"  _XSend returns buffer=%p bufptr=%p bufmax=%p\n",
+		dpy->buffer, dpy->bufptr, dpy->bufmax);
 #endif
 	return;
 }
@@ -1895,7 +2120,11 @@ _XReply (dpy, rep, extra, discard)
 	   XThread_Self(), cvl);
 #endif
 
+#ifdef XF86SMT
+    _XSmtFlushInt(dpy, cvl ? cvl->cv : NULL, 0);
+#else
     _XFlushInt(dpy, cvl ? cvl->cv : NULL);
+#endif /* XF86SMT */
     /* if it is not our turn to read a reply off the wire,
      * wait til we're at head of list.  if there is an event waiter,
      * and our reply hasn't been read, they'll be in select and will
@@ -1907,7 +2136,11 @@ _XReply (dpy, rep, extra, discard)
     }
     dpy->flags |= XlibDisplayReply;
 #else /* XTHREADS else */
+#ifdef XF86SMT
+    _XSmtFlush(dpy, 0);
+#else
     _XFlush(dpy);
+#endif /* XF86SMT */
 #endif
 
     for (;;) {

@@ -479,6 +479,11 @@ TRANS(SmtClient)(
     XtransConnInfo      /* ciptr */
 );
 
+int
+TRANS(SmtWrapPointer)(
+    XtransConnInfo      /* ciptr */
+);    
+
 #ifdef TRANS_CLIENT
 int
 TRANS(SmtStart)(
@@ -489,6 +494,16 @@ TRANS(SmtStart)(
     int                 /* eventBase */,
     int                 /* errorBase */
 );
+
+int
+TRANS(SmtWrapOk)(
+    XtransConnInfo      /* ciptr */
+);    
+
+int
+TRANS(SmtBeforeWrapPointer)(
+    XtransConnInfo      /* ciptr */
+);    
 
 int
 TRANS(SmtRequestEvent)(
@@ -510,6 +525,32 @@ int
 TRANS(SmtKickServer)(
     XtransConnInfo      /* ciptr */,
     int                 /* always */
+);
+
+int
+TRANS(SmtSetWritePointer)(
+    XtransConnInfo      /* ciptr */,
+    char*               /* pt */
+);
+
+char *
+TRANS(SmtGetWritePointer)(
+    XtransConnInfo      /* ciptr */
+);
+
+char *
+TRANS(SmtGetMaxWritePointer)(
+    XtransConnInfo      /* ciptr */
+);
+
+char *
+TRANS(SmtGetBufferPointer)(
+    XtransConnInfo      /* ciptr */
+);
+
+int
+TRANS(SmtAvailableAtStart)(
+    XtransConnInfo      /* ciptr */
 );
 #endif /* TRANS_CLIENT */
 

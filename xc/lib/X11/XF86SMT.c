@@ -151,11 +151,16 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
 				/* Switch from local transport to SMT */
     fprintf(stderr, "Calling XF86SmtOpen =================================\n");
     if (!XF86SmtOpen(dpy, atoi(size), &grant, &buf, &server))  return False;
+    Xfree(dpy->buffer);
     fprintf(stderr, "Calling SmtStart %d %d ==============================\n",
 	    eventBase, errorBase);
     if (_X11TransSmtStart(dpy->trans_conn, buf, grant, server,
 			  eventBase, errorBase))               return False;
     fprintf(stderr, "Finished calling SmtStart   =========================\n");
+    
+    dpy->buffer = dpy->bufptr = _X11TransSmtGetBufferPointer(dpy->trans_conn);
+    dpy->bufmax = _X11TransSmtGetMaxWritePointer(dpy->trans_conn);
+    fprintf(stderr, "   buffer %p-%p\n", dpy->buffer, dpy->bufmax);
 
     if (majorVersion) *majorVersion = majorV;
     if (minorVersion) *minorVersion = minorV;
@@ -203,94 +208,62 @@ Bool XF86SmtOpen(Display *dpy, int request_size, int *grant_size, char **buf,
     return True;
 }
 
+
+Bool XF86SmtWrapPointer(Display *dpy)
+{
+  XExtDisplayInfo        *info = find_display(dpy);
+  xXF86SmtWrapPointerReq *req;
+
 #if 0
-Bool XF86SmtLockPixmap(Display *dpy, int screen, Pixmap pixmap, void **addr)
-{
-  XExtDisplayInfo *info = find_display (dpy);
-  xXF86SmtLockPixmapReply rep;
-  xXF86SmtLockPixmapReq *req;
-
-  XF86SmtCheckExtension (dpy, info, False);
-  LockDisplay(dpy);
-  GetReq(XF86SmtLockPixmap, req);
-  req->reqType = info->codes->major_opcode;
-  req->smtReqType = X_XF86SmtLockPixmap;
-  req->screen=screen;
-  req->pixmap=pixmap;
-  if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) {
-    UnlockDisplay(dpy);
-    SyncHandle();
-    return False;
-  }
-  *addr=(void*)rep.addr;
-  UnlockDisplay(dpy);
-  SyncHandle();
-  return True;
-}
-
-Bool XF86SmtUnlockPixmap(Display *dpy, int screen, Pixmap pixmap)
-{
-  XExtDisplayInfo *info = find_display(dpy);
-  xXF86SmtUnlockPixmapReq *req;
-
-  XF86SmtCheckExtension (dpy, info, False);
-  LockDisplay(dpy);
-  GetReq(XF86SmtUnlockPixmap, req);
-  req->reqType = info->codes->major_opcode;
-  req->smtReqType = X_XF86SmtUnlockPixmap;
-  req->screen=screen;
-  req->pixmap=pixmap;
-  UnlockDisplay(dpy);
-  SyncHandle();
-  return True;
-}
-
-Bool XF86SmtUnlockAllPixmaps(Display *dpy)
-{
-  XExtDisplayInfo *info = find_display(dpy);
-  xXF86SmtUnlockAllPixmapsReq *req;
-
-  XF86SmtCheckExtension (dpy, info, False);
-  LockDisplay(dpy);
-  GetReq(XF86SmtUnlockAllPixmaps, req);
-  req->reqType = info->codes->major_opcode;
-  req->smtReqType = X_XF86SmtUnlockAllPixmaps;
-  UnlockDisplay(dpy);
-  SyncHandle();
-  return True;
-}
-
-Bool XF86SmtSetCopyMode(Display *dpy, int screen, int mode)
-{
-  XExtDisplayInfo *info = find_display(dpy);
-  xXF86SmtSetCopyModeReq *req;
-
-  XF86SmtCheckExtension (dpy, info, False);
-  LockDisplay(dpy);
-  GetReq(XF86SmtSetCopyMode, req);
-  req->reqType = info->codes->major_opcode;
-  req->smtReqType = X_XF86SmtSetCopyMode;
-  req->screen = screen;
-  req->CopyMode = mode;
-  UnlockDisplay(dpy);
-  SyncHandle();
-  return True;
-}
-
-Bool XF86SmtSetPixelStride(Display *dpy, int screen, int stride)
-{
-  XExtDisplayInfo *info = find_display(dpy);
-  xXF86SmtSetPixelStrideReq *req;
-
-  XF86SmtCheckExtension (dpy, info, False);
-  LockDisplay(dpy);
-  GetReq(XF86SmtSetPixelStride, req);
-  req->reqType = info->codes->major_opcode;
-  req->smtReqType = X_XF86SmtSetPixelStride;
-  req->screen = screen;
-  req->PixelStride = stride;
-  UnlockDisplay(dpy);
-  SyncHandle();
-  return True;
-}
+  fprintf(stderr, "XF86SmtWrapPointer\n");
 #endif
+  XF86SmtCheckExtension (dpy, info, False);
+  LockDisplay(dpy);
+  _X11TransSmtBeforeWrapPointer(dpy->trans_conn);
+  GetReq(XF86SmtWrapPointer, req);
+  req->reqType    = info->codes->major_opcode;
+  req->smtReqType = X_XF86SmtWrapPointer;
+  _X11TransSmtSetWritePointer(dpy->trans_conn, dpy->bufptr);
+  _X11TransSmtWrapPointer(dpy->trans_conn);
+  dpy->buffer = _X11TransSmtGetBufferPointer(dpy->trans_conn);
+  dpy->bufptr = dpy->buffer;
+  dpy->bufmax = _X11TransSmtGetMaxWritePointer(dpy->trans_conn);
+  UnlockDisplay(dpy);
+  SyncHandle();
+  return True;
+}
+
+Bool XF86SmtSyncPointer(Display *dpy)
+{
+  XExtDisplayInfo          *info = find_display(dpy);
+  xXF86SmtSyncPointerReply rep;
+  xXF86SmtSyncPointerReq   *req;
+
+#if 0
+  fprintf(stderr, "XF86SmtSyncPointer\n");
+#endif
+  XF86SmtCheckExtension (dpy, info, False);
+  LockDisplay(dpy);
+  _X11TransSmtBeforeWrapPointer(dpy->trans_conn);
+  GetReq(XF86SmtSyncPointer, req);
+  req->reqType    = info->codes->major_opcode;
+  req->smtReqType = X_XF86SmtSyncPointer;
+#if 0
+  req->pad2 = 0;		/* FIXME: for debugging only */
+  req->pad3 = 12345678;
+  req->pad4 = 87654321;
+  req->pad5 = 10101010;
+#endif
+  if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) {
+      UnlockDisplay(dpy);
+      SyncHandle();
+      return False;
+  }
+  _X11TransSmtWrapPointer(dpy->trans_conn);
+  dpy->buffer = _X11TransSmtGetBufferPointer(dpy->trans_conn);
+  dpy->bufptr = dpy->buffer;
+  dpy->bufmax = _X11TransSmtGetMaxWritePointer(dpy->trans_conn);
+  UnlockDisplay(dpy);
+  SyncHandle();
+  return True;
+}

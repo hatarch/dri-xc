@@ -43,6 +43,46 @@ from The Open Group.
 #define _XFlush _XFlushIt
 #endif
 
+				/* _XFlush actually does two things.
+                                   First, it flushes the pending data to
+                                   the server.  Second, it ensures that the
+                                   buffer is completely empty.  For
+                                   XF86SMT, the semantic is that the write
+                                   pointer will be updated at the end of
+                                   each call (via a hook in _XReply or the
+                                   SyncHandle macro), so the requests are
+                                   always flushed.  However, to ensure that
+                                   the buffer is completely empty, we have
+                                   to wait for a message back from the
+                                   server -- this is wasteful if we are
+                                   merely wrapping at the end of the buffer
+                                   and already have a lot of space
+                                   available at the front because the
+                                   server has moved the read pointer.  So,
+                                   to preserve the intended semantics of
+                                   the _XFlush routine, we introduce a
+                                   _XSmtFlush routine that has an
+                                   additional length parameter.  The
+                                   cleanest way to introduce this function
+                                   is to replace all _XFlush occurrences
+                                   with the new _XFLUSH macro.  Note that
+                                   we'll leave the semantics of _XFlush to
+                                   be that the buffer is completely empty,
+                                   so that using _XFlush in parts of the
+                                   library will not be incorrect, just
+                                   slower.  Then the use of the _XFLUSH
+                                   macro can be introduced as needed. The
+                                   only special care that must be taken is
+                                   that _XFlush will not work if a reply is
+                                   pending.  This appears to be the case in
+                                   _XReply, which we special case. */
+
+#ifdef XF86SMT
+#define _XFLUSH(dpy, length) _XSmtFlush(dpy, length)
+#else
+#define _XFLUSH(dpy, length) _XFlush(dpy)
+#endif
+
 /*
  * If your BytesReadable correctly detects broken connections, then
  * you should NOT define XCONN_CHECK_FREQ.
@@ -448,7 +488,7 @@ extern int errno;			/* Internal system error number. */
 #define GetReq(name, req) \
         WORD64ALIGN\
 	if ((dpy->bufptr + SIZEOF(x##name##Req)) > dpy->bufmax)\
-		_XFlush(dpy);\
+		_XFLUSH(dpy, SIZEOF(x##name##Req));\
 	req = (x##name##Req *)(dpy->last_req = dpy->bufptr);\
 	req->reqType = X_##name;\
 	req->length = (SIZEOF(x##name##Req))>>2;\
@@ -459,7 +499,7 @@ extern int errno;			/* Internal system error number. */
 #define GetReq(name, req) \
         WORD64ALIGN\
 	if ((dpy->bufptr + SIZEOF(x/**/name/**/Req)) > dpy->bufmax)\
-		_XFlush(dpy);\
+		_XFLUSH(dpy, SIZEOF(x/**/name/**/Req));\
 	req = (x/**/name/**/Req *)(dpy->last_req = dpy->bufptr);\
 	req->reqType = X_/**/name;\
 	req->length = (SIZEOF(x/**/name/**/Req))>>2;\
@@ -474,7 +514,7 @@ extern int errno;			/* Internal system error number. */
 #define GetReqExtra(name, n, req) \
         WORD64ALIGN\
 	if ((dpy->bufptr + SIZEOF(x##name##Req) + n) > dpy->bufmax)\
-		_XFlush(dpy);\
+		_XFLUSH(dpy, SIZEOF(x##name##Req) + n);\
 	req = (x##name##Req *)(dpy->last_req = dpy->bufptr);\
 	req->reqType = X_##name;\
 	req->length = (SIZEOF(x##name##Req) + n)>>2;\
@@ -484,7 +524,7 @@ extern int errno;			/* Internal system error number. */
 #define GetReqExtra(name, n, req) \
         WORD64ALIGN\
 	if ((dpy->bufptr + SIZEOF(x/**/name/**/Req) + n) > dpy->bufmax)\
-		_XFlush(dpy);\
+		_XFLUSH(dpy, SIZEOF(x/**/name/**/Req) + n);\
 	req = (x/**/name/**/Req *)(dpy->last_req = dpy->bufptr);\
 	req->reqType = X_/**/name;\
 	req->length = (SIZEOF(x/**/name/**/Req) + n)>>2;\
@@ -503,7 +543,7 @@ extern int errno;			/* Internal system error number. */
 #define GetResReq(name, rid, req) \
         WORD64ALIGN\
 	if ((dpy->bufptr + SIZEOF(xResourceReq)) > dpy->bufmax)\
-	    _XFlush(dpy);\
+	    _XFLUSH(dpy, SIZEOF(xResourceReq));\
 	req = (xResourceReq *) (dpy->last_req = dpy->bufptr);\
 	req->reqType = X_##name;\
 	req->length = 2;\
@@ -514,7 +554,7 @@ extern int errno;			/* Internal system error number. */
 #define GetResReq(name, rid, req) \
         WORD64ALIGN\
 	if ((dpy->bufptr + SIZEOF(xResourceReq)) > dpy->bufmax)\
-	    _XFlush(dpy);\
+	    _XFLUSH(dpy, SIZEOF(xResourceReq));\
 	req = (xResourceReq *) (dpy->last_req = dpy->bufptr);\
 	req->reqType = X_/**/name;\
 	req->length = 2;\
@@ -531,7 +571,7 @@ extern int errno;			/* Internal system error number. */
 #define GetEmptyReq(name, req) \
         WORD64ALIGN\
 	if ((dpy->bufptr + SIZEOF(xReq)) > dpy->bufmax)\
-	    _XFlush(dpy);\
+	    _XFLUSH(dpy, SIZEOF(xReq));\
 	req = (xReq *) (dpy->last_req = dpy->bufptr);\
 	req->reqType = X_##name;\
 	req->length = 1;\
@@ -541,7 +581,7 @@ extern int errno;			/* Internal system error number. */
 #define GetEmptyReq(name, req) \
         WORD64ALIGN\
 	if ((dpy->bufptr + SIZEOF(xReq)) > dpy->bufmax)\
-	    _XFlush(dpy);\
+	    _XFLUSH(dpy, SIZEOF(xReq));\
 	req = (xReq *) (dpy->last_req = dpy->bufptr);\
 	req->reqType = X_/**/name;\
 	req->length = 1;\
@@ -624,7 +664,7 @@ extern void _XFlushGCCache(Display *dpy, GC gc);
 
 #define BufAlloc(type, ptr, n) \
     if (dpy->bufptr + (n) > dpy->bufmax) \
-        _XFlush (dpy); \
+        _XFLUSH (dpy, (n)); \
     ptr = (type) dpy->bufptr; \
     dpy->bufptr += (n);
 
@@ -1022,6 +1062,14 @@ extern void _XFlush(
     Display*	/* dpy */
 #endif
 );
+#ifdef XF86SMT
+extern void _XSmtFlush(
+#if NeedFunctionPrototypes
+    Display*    /* dpy */,
+    int         /* length */
+#endif
+);
+#endif
 extern int _XEventsQueued(
 #if NeedFunctionPrototypes
     Display*	/* dpy */,

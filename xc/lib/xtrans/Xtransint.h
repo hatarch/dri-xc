@@ -74,7 +74,7 @@ from The Open Group.
 #define XTRANSDEBUG 1
 #endif
 
-#define XF86SMT_STATS 1		/* Print performance stats at close? */
+#define XF86SMT_STATS 0		/* Print performance stats at close? */
 
 #ifdef WIN32
 #define _WILLWINSOCK_
@@ -194,11 +194,13 @@ extern int  errno;		/* Internal system error number. */
 #endif
 
 #ifdef XF86SMT
-struct _XtransSmtBuf {
-    volatile CARD32 rp;		/* read pointer */
-    volatile CARD32 wp;		/* write pointer */
-    volatile CARD32 sendEvent;	/* request for server to send event */
-    volatile char   data[1];	/* start of data */
+struct _XtransSmtBuf {		/* FIXME: align on cachelines for SMP */
+    volatile CARD32 clientSet;	/* pointers in use by client          */
+    volatile CARD32 serverSet;	/* pointers in use by server          */
+    volatile CARD32 rp[2];	/* read pointers                      */
+    volatile CARD32 wp[2];	/* write pointers                     */
+    volatile CARD32 sendEvent;	/* request for server to send event   */
+    volatile char   data[1];	/* start of data                      */
 };
 #endif
 
@@ -227,6 +229,7 @@ struct _XtransConnInfo {
     unsigned long        smt_stats_possible_kicks;
     unsigned long        smt_stats_actual_kicks;
     unsigned long        smt_stats_event_requests;
+    unsigned long        smt_stats_wraps;
 #endif /* XF86SMT_STATS */
 #endif /* TRANS_CLIENT */
 #ifdef TRANS_SERVER
@@ -236,6 +239,7 @@ struct _XtransConnInfo {
     int                  smt_counter; /* FIXME: just for debugging */
     int                  smt_rp; /* server-side notion of read pointer */
     int                  smt_slot;
+    int                  smt_wrapped;
 #if XF86SMT_STATS
     unsigned long        smt_stats_events_sent;
 #endif /* XF86SMT_STATS */
