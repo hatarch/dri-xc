@@ -26,6 +26,7 @@
  */
 
 #include "mtypes.h"
+#include "swrast/swrast.h"
 #include "ffb_dd.h"
 #include "ffb_span.h"
 #include "ffb_context.h"
@@ -185,8 +186,10 @@ FFBReadDepthPixels(GLcontext *ctx, GLuint n, const GLint x[], const GLint y[],
 
 void ffbDDInitDepthFuncs(GLcontext *ctx)
 {
-	ctx->Driver.WriteDepthSpan	= FFBWriteDepthSpan;
-	ctx->Driver.ReadDepthSpan	= FFBReadDepthSpan;
-	ctx->Driver.WriteDepthPixels	= FFBWriteDepthPixels;
-	ctx->Driver.ReadDepthPixels	= FFBReadDepthPixels;
+	struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
+
+	swdd->WriteDepthSpan	= FFBWriteDepthSpan;
+	swdd->ReadDepthSpan	= FFBReadDepthSpan;
+	swdd->WriteDepthPixels	= FFBWriteDepthPixels;
+	swdd->ReadDepthPixels	= FFBReadDepthPixels;
 }
