@@ -87,9 +87,7 @@ extern void i810UnmapAllRegions(__DRIscreenPrivate *driScrnPriv);
 
 extern void i810XMesaUpdateState( i810ContextPtr imesa );
 extern void i810EmitHwStateLocked( i810ContextPtr imesa );
-extern void i810EmitScissorValues( i810ContextPtr imesa, 
-				   XF86DRIClipRectPtr box,
- 				   int emit );
+extern void i810EmitScissorValues( i810ContextPtr imesa, int box_nr, int emit );
 
 
 /* The global driver context.  Infrequently accessed directly.
@@ -125,12 +123,12 @@ extern i810ContextPtr i810Ctx;
 */
 #define BEGIN_CLIP_LOOP(imesa)						\
   do {									\
-    __DRIdrawablePrivate *dPriv = imesa->driDrawable;			\
-    int _nc = dPriv->numClipRects;					\
+    int _nc;								\
     LOCK_HARDWARE( imesa );						\
-    while (_nc--) {							\
+    for (_nc = imesa->numClipRects; _nc ; _nc--) {			\
       if (imesa->needClip)						\
-        i810EmitScissorValues(imesa, &(dPriv->pClipRects[_nc]), 1);
+        i810EmitScissorValues(imesa, _nc, 1);
+
 
 
 #define END_CLIP_LOOP(imesa)			\

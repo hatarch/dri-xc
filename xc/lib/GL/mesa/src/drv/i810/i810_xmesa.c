@@ -334,7 +334,6 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    i810ScreenPrivate *i810Screen = imesa->i810Screen;
    int x0, x1, y0, y1;
-   XF86DRIClipRectRec box;
 
    /* Single onscreen drawing rectangle, normally the window clipped
     * to screen dimensions, but might also include the single scissor
@@ -368,26 +367,28 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
    imesa->BufferSetup[I810_DESTREG_DR4] = ((dPriv->y<<16) | 
 					   (((unsigned int)dPriv->x)&0xFFFF));
 
-   switch (dPriv->numClipRects) {
+   imesa->numClipRects = dPriv->numClipRects;
+
+   switch (imesa->numClipRects) {
    case 0:
-      box.x1 = 0;		/* bogus values */
-      box.y1 = 0;
-      box.x2 = 1;
-      box.y2 = 1;
-      imesa->needClip=0;
-      i810EmitScissorValues( imesa, &box, 0 );
+      imesa->ClipSetup[I810_CLIPREG_SC] = ( GFX_OP_SCISSOR |
+					    SC_UPDATE_SCISSOR );
+      imesa->ClipSetup[I810_CLIPREG_SCI1] = 0;
+      imesa->ClipSetup[I810_CLIPREG_SCI2] = 0;
+      imesa->needClip = 0;
+      imesa->dirty |= I810_EMIT_CLIPRECT;
       break;
    case 1:
-      imesa->needClip=0;
-      i810EmitScissorValues( imesa, &dPriv->pClipRects[0], 0 );
+      imesa->needClip = 0;
+      i810EmitScissorValues( imesa, 0, 0 );
+      imesa->dirty |= I810_EMIT_CLIPRECT;
       break;
    default:
       imesa->needClip=1;
-      i810EmitScissorValues( imesa, &dPriv->pClipRects[0], 0 );
       break;
    }
 
-   imesa->dirty |= I810_UPLOAD_BUFFERS | I810_EMIT_CLIPRECT;
+   imesa->dirty |= I810_UPLOAD_BUFFERS;
 }
 
 

@@ -203,19 +203,10 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
 }
 
 
-/* State not yet properly managed:
- */
-
 static void i810DDDither(GLcontext *ctx, GLboolean enable)
 {
-#if 0
-  if (enable) {
-    FX_grDitherMode(GR_DITHER_4x4);
-  } else {
-    FX_grDitherMode(GR_DITHER_DISABLE);
-  }
-#endif
 }
+
 
 static GLboolean i810DDSetBuffer(GLcontext *ctx, GLenum mode )
 {
@@ -457,12 +448,12 @@ void i810DDUpdateHwState( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
-/*     if (imesa->new_state & I810_NEW_TEXTURE) */
+   if (imesa->new_state & I810_NEW_TEXTURE)
       i810UpdateTextureState( ctx );
 
    imesa->new_state = 0;
 
-   if (1 || imesa->dirty) {
+   if (imesa->dirty) {
       LOCK_HARDWARE(imesa);
       i810EmitHwStateLocked( imesa );	
       UNLOCK_HARDWARE(imesa);
@@ -502,13 +493,13 @@ static void i810DmaExecute( GLuint *code, int dwords, const char *where )
    }
 }
 
-void i810EmitScissorValues( i810ContextPtr imesa, XF86DRIClipRectPtr box,
-			    int emit )
+void i810EmitScissorValues( i810ContextPtr imesa, int nr, int emit )
 {
-   int x1 = box->x1 - imesa->driDrawable->x;
-   int y1 = box->y1 - imesa->driDrawable->y;
-   int x2 = box->x2 - imesa->driDrawable->x;
-   int y2 = box->y2 - imesa->driDrawable->y;
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+   int x1 = dPriv->pClipRects[nr].x1 - dPriv->x;
+   int y1 = dPriv->pClipRects[nr].y1 - dPriv->y;
+   int x2 = dPriv->pClipRects[nr].x2 - dPriv->x;
+   int y2 = dPriv->pClipRects[nr].y2 - dPriv->y;
 
    if (I810_DEBUG&DEBUG_VERBOSE_API)
       fprintf(stderr, "i810EmitScissorValues %d,%d - %d,%d\n",
@@ -561,11 +552,8 @@ void i810EmitHwStateLocked( i810ContextPtr imesa )
    if ((imesa->dirty & I810_UPLOAD_TEX1IMAGE) && imesa->CurrentTexObj[1])
       i810UploadTexImages(imesa, imesa->CurrentTexObj[1]);
   
-   if (1 || (imesa->dirty & I810_UPLOAD_CTX)) {
+   if ((imesa->dirty & I810_UPLOAD_CTX)) {
       i810DmaExecute(imesa->Setup, I810_CTX_SETUP_SIZE, "context" );
-
-
-/*        I810_DEBUG |= DEBUG_VERBOSE_RING; */
 
       if (imesa->CurrentTexObj[0])
 	 i810DmaExecute(imesa->CurrentTexObj[0]->Setup,
@@ -574,9 +562,6 @@ void i810EmitHwStateLocked( i810ContextPtr imesa )
       if (imesa->CurrentTexObj[1]) 
 	 i810DmaExecute(imesa->CurrentTexObj[1]->Setup,
 			I810_TEX_SETUP_SIZE, "tex-1");
-      
-/*        I810_DEBUG &= ~DEBUG_VERBOSE_RING; */
-
    }
 
    if (imesa->dirty & I810_UPLOAD_BUFFERS) 
@@ -857,15 +842,14 @@ void i810DDInitStateFuncs(GLcontext *ctx)
    ctx->Driver.RenderStart = i810DDUpdateHwState; 
    ctx->Driver.RenderFinish = 0; 
 
-   ctx->Driver.SetBuffer      = i810DDSetBuffer;
-   ctx->Driver.Color          = i810DDSetColor;
-   ctx->Driver.ClearColor     = i810DDClearColor;
-/*      ctx->Driver.LogicOp        = logicop; */
+   ctx->Driver.SetBuffer = i810DDSetBuffer;
+   ctx->Driver.Color = i810DDSetColor;
+   ctx->Driver.ClearColor = i810DDClearColor;
    ctx->Driver.Dither = i810DDDither;
 
-   ctx->Driver.Index          = 0;
-   ctx->Driver.ClearIndex     = 0;
-   ctx->Driver.IndexMask      = 0;
+   ctx->Driver.Index = 0;
+   ctx->Driver.ClearIndex = 0;
+   ctx->Driver.IndexMask = 0;
 
 }
 

@@ -121,6 +121,7 @@ struct i810_context_t {
    int drawOffset;
    GLuint Fallback;
    GLuint needClip;
+   GLuint numClipRects;
 
    drmContext hHWContext;
    drmLock *driHwLock;

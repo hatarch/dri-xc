@@ -236,7 +236,6 @@ void
 _I810RefreshLpRing( int needed )
 {
 	struct i810_ring_buffer *ring = &(i810glx.LpRing);
-	struct i810_ring_buffer old = i810glx.LpRing;
 	
 	ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
 	ring->tail = INREG(LP_RING + RING_TAIL);
