@@ -927,10 +927,10 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
    {
       int major, minor, patch;
       DRIQueryVersion( &major, &minor, &patch );
-      if ( major != 4 || minor < 0 ) {
+      if ( major != 5 || minor < 0 ) {
          xf86DrvMsg( pScreen->myNum, X_ERROR,
 		     "[dri] MGADRIScreenInit failed because of a version mismatch.\n"
-		     "[dri] libDRI version = %d.%d.%d but version 4.0.x is needed.\n"
+		     "[dri] libDRI version = %d.%d.%d but version 5.0.x is needed.\n"
 		     "[dri] Disabling the DRI.\n",
 		     major, minor, patch );
          return FALSE;
@@ -1067,12 +1067,12 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
    {
       drmVersionPtr version = drmGetVersion(pMga->drmFD);
       if ( version ) {
-         if ( version->version_major != 3 ||
+         if ( version->version_major != 4 ||
 	      version->version_minor < 0 ) {
             /* incompatible drm version */
             xf86DrvMsg( pScreen->myNum, X_ERROR,
 			"[dri] MGADRIScreenInit failed because of a version mismatch.\n"
-			"[dri] mga.o kernel module version is %d.%d.%d but version 3.0.x is needed.\n"
+			"[dri] mga.o kernel module version is %d.%d.%d but version 4.0.x is needed.\n"
 			"[dri] Disabling DRI.\n",
 			version->version_major,
 			version->version_minor,

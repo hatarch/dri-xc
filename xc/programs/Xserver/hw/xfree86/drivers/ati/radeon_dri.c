@@ -1278,10 +1278,10 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 
     /* Check the DRI version */
     DRIQueryVersion(&major, &minor, &patch);
-    if (major != 4 || minor < 0) {
+    if (major != 5 || minor < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[dri] RADEONDRIScreenInit failed because of a version mismatch.\n"
-		   "[dri] libDRI version is %d.%d.%d but version 4.0.x is needed.\n"
+		   "[dri] libDRI version is %d.%d.%d but version 5.0.x is needed.\n"
 		   "[dri] Disabling DRI.\n",
 		   major, minor, patch);
 	return FALSE;
@@ -1388,7 +1388,7 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                 "[dri] RADEONDRIScreenInit failed because of a version mismatch.\n"
-		"[dri] radeon.o kernel module version is %d.%d.%d but version 1.1.x is needed.\n"
+		"[dri] radeon.o kernel module version is %d.%d.%d but version 2.0.x is needed.\n"
 		"[dri] Disabling DRI.\n",
                 version->version_major,
                 version->version_minor,

@@ -243,10 +243,10 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    {
       int major, minor, patch;
       DRIQueryVersion(&major, &minor, &patch);
-      if (major != 4 || minor < 0) {
+      if (major != 5 || minor < 0) {
          xf86DrvMsg(pScreen->myNum, X_ERROR,
                     "[dri] I810DRIScreenInit failed because of a version mismatch.\n"
-                    "[dri] libDRI version is %d.%d.%d bug version 4.0.x is needed.\n"
+                    "[dri] libDRI version is %d.%d.%d bug version 5.0.x is needed.\n"
                     "[dri] Disabling DRI.\n",
                     major, minor, patch);
          return FALSE;
@@ -336,12 +336,12 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    {
       drmVersionPtr version = drmGetVersion(pI810->drmSubFD);
       if (version) {
-         if (version->version_major != 1 ||
-             version->version_minor < 1) {
+         if (version->version_major != 2 ||
+             version->version_minor < 0) {
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                        "[dri] I810DRIScreenInit failed because of a version mismatch.\n"
-                       "[dri] i810.o kernel module version is %d.%d.%d but version 1.0.x is needed.\n"
+                       "[dri] i810.o kernel module version is %d.%d.%d but version 2.0.x is needed.\n"
                        "[dri] Disabling DRI.\n",
                        version->version_major,
                        version->version_minor,

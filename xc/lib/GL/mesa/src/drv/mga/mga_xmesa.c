@@ -115,8 +115,8 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    {
       int major, minor, patch;
       if (XF86DRIQueryVersion(sPriv->display, &major, &minor, &patch)) {
-         if (major != 4 || minor < 0) {
-            __driUtilMessage("MGA DRI driver expected DRI version 4.0.x but got version %d.%d.%d", major, minor, patch);
+         if (major != 5 || minor < 0) {
+            __driUtilMessage("MGA DRI driver expected DRI version 5.0.x but got version %d.%d.%d", major, minor, patch);
             return GL_FALSE;
          }
       }
@@ -130,9 +130,9 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    }
 
    /* Check that the DRM driver version is compatible */
-   if (sPriv->drmMajor != 3 ||
+   if (sPriv->drmMajor != 4 ||
        sPriv->drmMinor < 0) {
-      __driUtilMessage("MGA DRI driver expected DRM driver version 3.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
+      __driUtilMessage("MGA DRI driver expected DRM driver version 4.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
       return GL_FALSE;
    }
 
