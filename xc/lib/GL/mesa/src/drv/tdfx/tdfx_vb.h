@@ -41,7 +41,7 @@
 #define TDFX_MAX_SETUP      0x20
 
 #define _TDFX_NEW_RASTERSETUP (_NEW_TEXTURE |			\
-			       _DD_NEW_SEPERATE_SPECULAR |	\
+			       _DD_NEW_SEPARATE_SPECULAR |	\
 			       _DD_NEW_TRI_UNFILLED |		\
 			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
 			       _NEW_FOG)

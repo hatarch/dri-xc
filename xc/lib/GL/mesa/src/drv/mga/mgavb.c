@@ -392,7 +392,7 @@ void mgaChooseVertexState( GLcontext *ctx )
    mmesa->tmu_source[0] = 0;
    mmesa->tmu_source[1] = 1;
 
-   if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) 
+   if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) 
       ind |= MGA_SPEC_BIT;
 
    if (ctx->Fog.Enabled) 

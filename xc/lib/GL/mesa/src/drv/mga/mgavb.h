@@ -39,7 +39,7 @@
 #include "swrast/swrast.h"
 
 #define _MGA_NEW_RASTERSETUP (_NEW_TEXTURE |			\
-			      _DD_NEW_SEPERATE_SPECULAR |	\
+			      _DD_NEW_SEPARATE_SPECULAR |	\
 			      _DD_NEW_TRI_UNFILLED |		\
 			      _DD_NEW_TRI_LIGHT_TWOSIDE |	\
 			      _NEW_FOG)

@@ -40,7 +40,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "swrast/swrast.h"
 #include "r128_context.h"
 
-#define _R128_NEW_VERTEX_STATE (_DD_NEW_SEPERATE_SPECULAR |	\
+#define _R128_NEW_VERTEX_STATE (_DD_NEW_SEPARATE_SPECULAR |	\
                                   _DD_NEW_TRI_LIGHT_TWOSIDE |	\
                                   _DD_NEW_TRI_UNFILLED |	\
 			          _NEW_TEXTURE |		\

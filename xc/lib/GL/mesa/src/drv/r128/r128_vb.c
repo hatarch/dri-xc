@@ -408,7 +408,7 @@ void r128ChooseVertexState( GLcontext *ctx )
    r128ContextPtr rmesa = R128_CONTEXT( ctx );
    GLuint ind = R128_XYZW_BIT|R128_RGBA_BIT;
 
-   if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) 
+   if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) 
       ind |= R128_SPEC_BIT;
 
    if (ctx->Fog.Enabled) 

@@ -340,7 +340,7 @@ void radeonChooseVertexState( GLcontext *ctx )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint ind = (RADEON_XYZW_BIT | RADEON_RGBA_BIT);
 
-   if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR)
+   if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
       ind |= RADEON_SPEC_BIT;
 
    if (ctx->Fog.Enabled)

@@ -216,7 +216,7 @@ static void radeon_check_render( GLcontext *ctx,
    GLuint inputs = VERT_CLIP|VERT_RGBA;
 
    if (ctx->RenderMode == GL_RENDER) {
-      if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR)
+      if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
 	 inputs |= VERT_SPEC_RGB;
 
       if (ctx->Texture.Unit[0]._ReallyEnabled)
@@ -242,7 +242,7 @@ static void dtr( struct gl_pipeline_stage *stage )
 const struct gl_pipeline_stage _radeon_render_stage =
 {
    "radeon render",
-   (_DD_NEW_SEPERATE_SPECULAR |
+   (_DD_NEW_SEPARATE_SPECULAR |
     _NEW_TEXTURE|
     _NEW_FOG|
     _NEW_RENDERMODE),		/* re-check (new inputs) */
