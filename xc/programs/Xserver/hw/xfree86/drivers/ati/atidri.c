@@ -395,7 +395,7 @@ static void ATIDRIMoveBuffers( WindowPtr pWin, DDXPointRec ptOldOrg,
 }
 
 /* Compute log base 2 of val. */
-int Mach64MinBits(int val)
+static int Mach64MinBits(int val)
 {
     int bits;
 
@@ -1008,6 +1008,10 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
    drmMach64CleanupDMA( pATI->drmFD );
 
    /* De-allocate all AGP resources */
+   if ( pATIDRIServer->agpTexMap ) {
+      drmUnmap( pATIDRIServer->agpTexMap, pATIDRIServer->agpTexMapSize );
+      pATIDRIServer->agpTexMap = NULL;
+   }
    if ( pATIDRIServer->bufferMap ) {
       drmUnmap( pATIDRIServer->bufferMap, pATIDRIServer->bufferSize );
       pATIDRIServer->bufferMap = NULL;
