@@ -267,7 +267,7 @@ XCOMM Disabling 3Dnow code for the time being.
          OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS)	\
 		$(COMMONOBJS) $(I810OBJS) $(HIOBJS)
 
-REQUIREDLIBS += -lm
+REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInI810
 REQUIREDLIBS += -L../../../.. -lGL
 #endif

@@ -302,7 +302,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
          OBJS = $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) \
 		$(COMMONOBJS) $(R128OBJS)
 
-REQUIREDLIBS += -lm
+REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInMga
 REQUIREDLIBS += -L../../../.. -lGL
 #endif

@@ -204,7 +204,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 	 SRCS = $(FFBSRCS) $(DRISRCS) $(DRMSRCS) $(MESASRCS)
 	 OBJS = $(FFBOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS)
 
-REQUIREDLIBS += -lm
+REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInFfb
 REQUIREDLIBS += -L../../../.. -lGL
 #endif
