@@ -1950,16 +1950,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 
 	if (xf86GetOptValInteger(info->Options,
 				 OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
-	    switch (info->agpSize) {
-	    case 4:
-	    case 8:
-	    case 16:
-	    case 32:
-	    case 64:
-	    case 128:
-	    case 256:
-		break;
-	    default:
+	    if (info->agpSize < 4 || info->agpSize > 256) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "Illegal AGP size: %d MB\n", info->agpSize);
 		return FALSE;
@@ -2022,7 +2013,8 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 
     if (!xf86LoadSubModule(pScrn, "shadow")) {
        info->allowPageFlip = 0;
-       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Disabling page flipping\n");
+       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
+		  "Couldn't load shadowfb module: disabling page flipping\n");
     }
     else if (info->noBackBuffer) {
        info->allowPageFlip = 0;
@@ -2423,7 +2415,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
     unsigned char r, g, b;
 
 #ifdef XF86DRI
-    if (info->directRenderingEnabled) DRILock(pScrn->pScreen, 0);
+    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
 #endif
 
     if (info->accelOn) info->accel->Sync(pScrn);
@@ -2490,7 +2482,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
     }
 
 #ifdef XF86DRI
-    if (info->directRenderingEnabled) DRIUnlock(pScrn->pScreen);
+    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
 #endif
 }
 
@@ -4521,7 +4513,7 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
     RADEONInfoPtr info        = RADEONPTR(pScrn);
 
 #ifdef XF86DRI
-    if (info->directRenderingEnabled) DRILock(pScrn->pScreen, 0);
+    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
 #endif
 
     if (info->accelOn) info->accel->Sync(pScrn);
@@ -4551,7 +4543,7 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
     }
 
 #ifdef XF86DRI
-    if (info->directRenderingEnabled) DRIUnlock(pScrn->pScreen);
+    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
 #endif
 }
 

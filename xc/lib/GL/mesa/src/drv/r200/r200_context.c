@@ -425,12 +425,23 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    if (rmesa->r200Screen->irq && getenv("LIBGL_THROTTLE_REFRESH"))
       rmesa->vblwait = GL_TRUE;
 
+   rmesa->iw.irq_seq = -1;
    rmesa->do_irqs = (rmesa->dri.drmMinor >= 6 && 
 		     !getenv("R200_NO_IRQS") &&
 		     rmesa->r200Screen->irq);
-   rmesa->iw.irq_seq = -1;
+
+   if (!rmesa->do_irqs)
+      fprintf(stderr, 
+	      "IRQ's not enabled, falling back to busy waits: %d %d %d\n",
+	      rmesa->dri.drmMinor,
+	      !!getenv("R200_NO_IRQS"),
+	      rmesa->r200Screen->irq);
+
 
    rmesa->do_usleeps = !getenv("R200_NO_USLEEPS");
+   rmesa->prefer_agp_client_texturing = 
+      (getenv("R200_AGP_CLIENT_TEXTURES") != 0);
+   
    
 #if DO_DEBUG
    if (getenv("R200_DEBUG"))

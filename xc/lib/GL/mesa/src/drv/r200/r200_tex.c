@@ -483,6 +483,8 @@ static void r200TexImage2D( GLcontext *ctx, GLenum target, GLint level,
       texObj->DriverData = t;
    }
 
+   texImage->IsClientData = GL_FALSE;
+
    if (r200ValidateClientStorage( ctx, target, 
 				  internalFormat, 
 				  width, height, 
