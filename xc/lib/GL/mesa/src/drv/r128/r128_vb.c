@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_vb.c,v 1.3 2000/06/25 16:03:43 tsi Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_vb.c,v 1.4 2000/08/25 13:42:31 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -41,8 +41,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_state.h"
 #include "r128_vb.h"
 
-#include "stages.h"
 #include "mem.h"
+#include "stages.h"
 
 #define TEX0								\
 do {									\
@@ -477,10 +477,10 @@ void r128DDUnregisterVB( struct vertex_buffer *VB )
 {
    r128VertexBufferPtr r128vb = R128_DRIVER_DATA(VB);
 
-   if (r128vb) {
-      if (r128vb->vert_store)     free(r128vb->vert_store);
-      gl_vector1ui_free(&r128vb->clipped_elements);
-      free(r128vb);
+   if ( r128vb ) {
+      if ( r128vb->vert_store ) ALIGN_FREE( r128vb->vert_store );
+      gl_vector1ui_free( &r128vb->clipped_elements );
+      FREE( r128vb );
       VB->driver_data = 0;
    }
 }

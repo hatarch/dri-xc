@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Config.c,v 3.228 2000/08/11 19:51:02 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Config.c,v 3.230 2000/09/19 12:46:12 eich Exp $ */
 
 
 /*
@@ -941,11 +941,7 @@ configInputKbd(IDevPtr inputp)
 #ifdef XKB
   if (!xf86IsPc98()) {
     xf86Info.xkbrules      = "xfree86";
-#ifdef __SOL8__
-    xf86Info.xkbmodel      = "pc101_sol8x86";
-#else
     xf86Info.xkbmodel      = "pc101";
-#endif
     xf86Info.xkblayout     = "us";
     xf86Info.xkbvariant    = NULL;
     xf86Info.xkboptions    = NULL;
@@ -1342,6 +1338,13 @@ configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout,
 		strcmp(slp[i].rightname, slp[j].screen->id) == 0) {
 		slp[i].right = slp[j].screen;
 	    }
+	}
+	if (slp[i].where != CONF_ADJ_OBSOLETE
+	    && slp[i].where != CONF_ADJ_ABSOLUTE
+	    && !slp[i].refscreen) {
+	    xf86Msg(X_ERROR,"Screen %s doesn't exist: deleting placement\n",
+		     slp[i].refname);
+	    slp[i].where = 0;
 	}
     }
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/mi/micmap.h,v 1.6 2000/01/29 18:58:37 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/mi/micmap.h,v 1.7 2000/09/20 00:09:15 keithp Exp $ */
 
 #include "colormapst.h"
 
@@ -24,6 +24,7 @@ int miExpandDirectColors(ColormapPtr, int, xColorItem *, xColorItem *);
 Bool miCreateDefColormap(ScreenPtr);
 void miClearVisualTypes(void);
 Bool miSetVisualTypes(int, int, int, int);
+Bool miSetPixmapDepths(void);
 Bool miSetVisualTypesAndMasks(int depth, int visuals, int bitsPerRGB, 
 			      int preferredCVC,
 			      Pixel redMask, Pixel greenMask, Pixel blueMask);

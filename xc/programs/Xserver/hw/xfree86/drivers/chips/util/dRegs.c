@@ -4,7 +4,7 @@
 
 
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/util/dRegs.c,v 1.4 1999/04/04 08:46:14 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/util/dRegs.c,v 1.6 2000/09/22 11:35:49 alanh Exp $ */
 
 #ifdef __NetBSD__
 #  include <sys/types.h>
@@ -65,9 +65,10 @@ void main(void)
 {
     int i, HTotal, HDisplay, HSyncStart, HSyncEnd, 
     VTotal, VDisplay, VSyncStart, VSyncEnd, Clock;
-    unsigned char storeReg, bpp, shift;
+    unsigned char storeReg, bpp, shift, IOSS, MSS, again;
     unsigned short port;
     int isHiQV = 0;
+    int is69030 = 0;
 
     SET_IOPL();
     
@@ -83,19 +84,33 @@ void main(void)
 	|| storeReg == 0xC0)	/* CT69000 */
     {
 	isHiQV = 1;
+    } else if (storeReg == 0x30) {
+      outb(0x3D6,0x03);
+      storeReg = inb(0x3D7);
+      if (storeReg == 0xC) {
+	isHiQV = 1;
+	is69030 = 1;
+	IOSS=inb(0x3CD);
+	MSS=inb(0x3CB);
+	outb(0x3CD,((IOSS&0xE0)| 0x11));  /* Select Channel 0 */
+	outb(0x3CB,((MSS&0xF0)| 0x8));
+	again = 1;
+	printf("Pipeline A:\n");
+      }
     }
         
+ again:
     printf("port 0x3D6 (C&T)\n");
     storeReg = inb(0x3D6);
     shift = 3;
     if (isHiQV==1) {
 	outw(0x102,1);	/*global enable, VGA awake*/
-	printf("0x%2X\n",inb(0x3C3)&0xFF);
+	printf("0x%2.2X\n",inb(0x3C3)&0xFF);
 	outb(0x3C3,0);	/*disable VGA*/
 	outb(0x3C3,1);	/*enable VGA*/
 	for(i = 0;i < 0xFF;i++){
 	    outb(0x3D6,i);
-	    printf("XR 0x%2X\t0x%X\n",i,inb(0x3D7)&0xFF);
+	    printf("XR 0x%2.2X\t0x%2.2X\n",i,inb(0x3D7)&0xFF);
 	}
 	outb(0x3D6,0xE2);
 	bpp = inb(0x3D7)&0xF0;
@@ -105,7 +120,7 @@ void main(void)
 	outw(0x46E8,0x0016);	/*setup mode*/
 	outw(0x102,1);	/*global enable, VGA awake*/
 	outw(0x46E8,0x000E);	/*exit from setup mode*/
-	printf("0x%2X\n",inb(0x3C3)&0xFF);
+	printf("0x%2.2X\n",inb(0x3C3)&0xFF);
 	outb(0x3C3,0);	/*disable VGA*/
 	outw(0x46E8,0x0000);	/*exit from setup mode*/
 	outw(0x46E8,0x000E);	/*exit from setup mode*/
@@ -113,7 +128,7 @@ void main(void)
 	outw(0x46E8,0x0000);	/*exit from setup mode*/
 	for(i = 0;i < 0x80;i++){
 	    outb(0x3D6,i);
-	    printf("XR 0x%2X\t0x%X\n",i,inb(0x3D7)&0xFF);
+	    printf("XR 0x%2.2X\t0x%2.2X\n",i,inb(0x3D7)&0xFF);
 	}
 	outb(0x3D6,0x2B);
 	bpp = inb(0x3D7)&0xF0;
@@ -143,27 +158,27 @@ void main(void)
     if (isHiQV==1) {
 	for(i = 0;i < 0x7F;i++){
 	    outb(0x3D4,i);
-	    printf("CR 0x%2X\t0x%X\n",i,inb(0x3D5)&0xFF);
+	    printf("CR 0x%2.2X\t0x%2.2X\n",i,inb(0x3D5)&0xFF);
 	}
 	outb(0x3D4,storeReg);
 	printf("\nport 0x3D0 (Flat Panel)\n");
 	storeReg = inb(0x3D0);
 	for(i = 0;i < 0x7F;i++){
 	    outb(0x3D0,i);
-	    printf("FR 0x%2X\t0x%X\n",i,inb(0x3D1)&0xFF);
+	    printf("FR 0x%2.2X\t0x%2.2X\n",i,inb(0x3D1)&0xFF);
 	}
 	outb(0x3D1,storeReg);
 	printf("\nport 0x3D2 (Multimedia)\n");
 	storeReg = inb(0x3D2);
 	for(i = 0;i < 0x7F;i++){
 	    outb(0x3D2,i);
-	    printf("MR 0x%2X\t0x%X\n",i,inb(0x3D3)&0xFF);
+	    printf("MR 0x%2.2X\t0x%2.2X\n",i,inb(0x3D3)&0xFF);
 	}
 	outb(0x3D3,storeReg);
     } else {	
 	for(i = 0;i < 0x40;i++){
 	    outb(0x3D4,i);
-	    printf("CR 0x%2X\t0x%X\n",i,inb(0x3D5)&0xFF);
+	    printf("CR 0x%2.2X\t0x%2.2X\n",i,inb(0x3D5)&0xFF);
 	}
 	outb(0x3D4,storeReg);
     }
@@ -173,14 +188,14 @@ void main(void)
     storeReg = inb(0x3CE);
     for(i = 0;i < 0x10;i++){
 	outb(0x3CE,i);
-	printf("GC 0x%2X\t0x%X\n",i,inb(0x3CF)&0xFF);
+	printf("GC 0x%2.2X\t0x%X2.2\n",i,inb(0x3CF)&0xFF);
     }
     outb(0x3CE,storeReg);
     printf("port 0x3C4 (Sequencer)\n");
     storeReg = inb(0x3C4);
     for(i = 0;i < 0x10;i++){
 	outb(0x3C4,i);
-	printf("SQ 0x%2X\t0x%X\n",i,inb(0x3C5)&0xFF);
+	printf("SQ 0x%2.2X\t0x%X2.2\n",i,inb(0x3C5)&0xFF);
     }
     outb(0x3C4,storeReg);
 
@@ -191,7 +206,7 @@ void main(void)
     for(i = 0;i < 0xFF;i++){
 	inb(0x3DA);
 	outb(0x3C0,i);
-	printf("AT 0x%2X\t0x%X\n",i,inb(0x3C1)&0xFF);
+	printf("AT 0x%2.2X\t0x%2.2X\n",i,inb(0x3C1)&0xFF);
     }
     inb(0x3DA);
     outb(0x3C0,storeReg);
@@ -210,12 +225,12 @@ void main(void)
     if (isHiQV!=1) {
 	printf("\nBitBLT\nport\tvalue\n");
 	for(port = 0x83D0; port <= 0x9FD0;port+=0x400){
-	    printf("0x%4X\t0x%4X\n",port,inw(port));
+	    printf("0x%4.4X\t0x%4X\n",port,inw(port));
 	}
 
 	printf("\nH/W cursor\nport\tvalue\n");
 	for(port = 0xA3D0; port <= 0xB3D0;port+=0x400){
-	    printf("0x%4X\t0x%4X\n",port,inw(port));
+	    printf("0x%4.4X\t0x%4X\n",port,inw(port));
 	}
 
 
@@ -270,6 +285,21 @@ void main(void)
 	   HDisplay, HSyncStart, HSyncEnd, HTotal,
 	   VDisplay, VSyncStart, VSyncEnd, VTotal);
 
+
+    if (is69030==1) {
+      if (again==1) {
+	again=0;
+	printf("\n\nPipeline B:\n");
+	outb(0x3CD,((IOSS&0xE0)| 0x1F));  /* Select Channel 1 */
+	outb(0x3CB,((MSS&0xF0)| 0xF));
+	goto again;
+      } else {
+	outb(0x3CD,IOSS);
+	outb(0x3CB,MSS);
+	printf("\n\n0x3CB\t0x%X  (MSS)\n",inb(0x3CB)&0xFF);
+	printf("0x3CD\t0x%X  (IOSS)\n",inb(0x3CD)&0xFF);
+      }
+    }
     RESET_IOPL();
 }
 

@@ -21,6 +21,7 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgaelttmp.h,v 1.3 2000/08/28 02:43:12 tsi Exp $ */
 
 /* Buffers fill from high addresses down with vertices and from low
  * addresses up with elements.  
@@ -124,8 +125,23 @@ static void TAG(build_tri_verts)( mgaContextPtr mmesa,
       O[3] = clip[3];
 
       if (TYPE & MGA_RGBA_BIT) {
-	 GLubyte *col = VEC_ELT(VB->ColorPtr, GLubyte, elt[i]);
-	 *(GLuint *)&O[4] = *(GLuint *)col;
+	 GLubyte *color = VEC_ELT(VB->ColorPtr, GLubyte, elt[i]);
+#if defined(USE_X86_ASM)
+	 __asm__ (
+	    "movl (%%edx),%%eax   \n"
+	    "bswap %%eax          \n"
+	    "rorl $8,%%eax        \n"
+	    "movl %%eax,16(%%edi) \n"
+	    :
+	    : "d" (color), "D" (O)
+	    : "%eax" );
+#else
+	 GLubyte *b = (GLubyte *)&O[4];
+	 b[CLIP_UBYTE_B] = color[2];
+	 b[CLIP_UBYTE_G] = color[1];
+	 b[CLIP_UBYTE_R] = color[0];
+	 b[CLIP_UBYTE_A] = color[3];
+#endif
       }
 
       *(GLuint *)&O[5] = UNCLIPPED_VERT(elt[i]);

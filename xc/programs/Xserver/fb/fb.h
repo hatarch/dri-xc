@@ -1,5 +1,5 @@
 /*
- * Id: fb.h,v 1.1 1999/11/02 03:54:45 keithp Exp $
+ * $XFree86: xc/programs/Xserver/fb/fb.h,v 1.20 2000/09/22 05:58:00 keithp Exp $
  *
  * Copyright © 1998 Keith Packard
  *
@@ -21,7 +21,6 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fb.h,v 1.16 2000/05/06 21:09:30 keithp Exp $ */
 
 #ifndef _FB_H_
 #define _FB_H_
@@ -39,6 +38,9 @@
 #include "mi.h"
 #include "migc.h"
 #include "mibstore.h"
+#ifdef RENDER
+#include "picturestr.h"
+#endif
 
 /*
  * This single define controls the basic size of data manipulated
@@ -70,14 +72,6 @@
 #endif
 
 /*
- * 24bpp code doesn't work on BE machines yet; I need something to
- * test on.
- */
-#if BITMAP_BIT_ORDER == MSBFirst
-#undef FB_24BIT
-#endif
-
-/*
  * Unless otherwise instructed, fb includes code to advertise 24bpp
  * windows with 32bpp image format for application compatibility
  */
@@ -105,7 +99,8 @@
 # ifdef WIN32
 typedef unsigned __int64    FbBits;
 # else
-#  ifdef __alpha__
+#  if defined(__alpha__) || defined(__alpha) || \
+      defined(ia64) || defined(__ia64__)
 typedef unsigned long	    FbBits;
 #  else
 typedef unsigned long long  FbBits;
@@ -500,10 +495,24 @@ extern void fbSetBits (FbStip *bits, int stride, FbStip data);
 #if FB_UNIT == 64
 #define FbNext24Rot(r)        ((r) == 16 ? 0 : (r) + 8)
 #define FbPrev24Rot(r)        ((r) == 0 ? 16 : (r) - 8)
+
+#if IMAGE_BYTE_ORDER == MSBFirst
+#define FbFirst24Rot(x)		(((x) + 8) % 24)
+#else
+#define FbFirst24Rot(x)		((x) % 24)
 #endif
+
+#endif
+
 #if FB_UNIT == 32
 #define FbNext24Rot(r)        ((r) == 0 ? 16 : (r) - 8)
 #define FbPrev24Rot(r)        ((r) == 16 ? 0 : (r) + 8)
+
+#if IMAGE_BYTE_ORDER == MSBFirst
+#define FbFirst24Rot(x)		(((x) + 16) % 24)
+#else
+#define FbFirst24Rot(x)		((x) % 24)
+#endif
 #endif
 
 #define FbNext24RotStip(r)        ((r) == 0 ? 16 : (r) - 8)
@@ -1488,6 +1497,29 @@ fbPolySegment (DrawablePtr  pDrawable,
 	       xSegment	    *pseg);
 
 #define fbPolyRectangle	miPolyRectangle
+
+/*
+ * fbpict.c
+ */
+
+#ifdef RENDER
+void
+fbComposite (CARD8      op,
+	     PicturePtr pSrc,
+	     PicturePtr pMask,
+	     PicturePtr pDst,
+	     INT16      xSrc,
+	     INT16      ySrc,
+	     INT16      xMask,
+	     INT16      yMask,
+	     INT16      xDst,
+	     INT16      yDst,
+	     CARD16     width,
+	     CARD16     height);
+
+Bool
+fbPictureInit (ScreenPtr pScreen, PictFormatPtr formats, int nformats);
+#endif
 
 /*
  * fbpixmap.c

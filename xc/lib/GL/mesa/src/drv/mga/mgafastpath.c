@@ -21,6 +21,7 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgafastpath.c,v 1.4 2000/08/28 02:43:12 tsi Exp $ */
 
 #include <stdio.h>
 
@@ -30,7 +31,7 @@
 #include "vertices.h"
 #include "mmath.h"
 
-#include "mgalib.h"
+#include "mgacontext.h"
 #include "mgapipeline.h"
 #include "mgatris.h"
 #include "mgastate.h"
@@ -386,8 +387,8 @@ static void mga_project_vertices( struct vertex_buffer *VB )
    m[MAT_TX] =   mat->m[MAT_TX] + mmesa->drawX + SUBPIXEL_X;
    m[MAT_SY] = (- mat->m[MAT_SY]);
    m[MAT_TY] = (- mat->m[MAT_TY]) + mmesa->driDrawable->h + mmesa->drawY + SUBPIXEL_Y;
-   m[MAT_SZ] =   mat->m[MAT_SZ] * (1.0 / 0x10000);
-   m[MAT_TZ] =   mat->m[MAT_TZ] * (1.0 / 0x10000);
+   m[MAT_SZ] =   mat->m[MAT_SZ] * mmesa->depth_scale;
+   m[MAT_TZ] =   mat->m[MAT_TZ] * mmesa->depth_scale;
 
    gl_project_v16( mgaVB->verts[VB->CopyStart].f,
 		   mgaVB->verts[mgaVB->last_vert].f,
@@ -409,8 +410,8 @@ static void mga_project_clipped_vertices( struct vertex_buffer *VB )
    m[MAT_TX] =   mat->m[MAT_TX] + mmesa->drawX + SUBPIXEL_X;
    m[MAT_SY] = (- mat->m[MAT_SY]);
    m[MAT_TY] = (- mat->m[MAT_TY]) + mmesa->driDrawable->h + mmesa->drawY - SUBPIXEL_Y;
-   m[MAT_SZ] =   mat->m[MAT_SZ] * (1.0 / 0x10000);
-   m[MAT_TZ] =   mat->m[MAT_TZ] * (1.0 / 0x10000);
+   m[MAT_SZ] =   mat->m[MAT_SZ] * mmesa->depth_scale;
+   m[MAT_TZ] =   mat->m[MAT_TZ] * mmesa->depth_scale;
 
    gl_project_clipped_v16( mgaVB->verts[VB->CopyStart].f,
 			   mgaVB->verts[mgaVB->last_vert].f,
@@ -486,8 +487,10 @@ void mgaDDFastPath( struct vertex_buffer *VB )
    struct mga_fast_tab *tab = &mgaFastTab[mmesa->setupindex & VALID_SETUP];
    GLuint do_cliptest = 1;
 
+
    gl_prepare_arrays_cva( VB );	                 /* still need this */
 
+#if 1
    if (gl_reduce_prim[prim] == GL_TRIANGLES && 
        VB->Count < (MGA_DMA_BUF_SZ / 48) &&
        (ctx->ModelProjectMatrix.flags & (MAT_FLAG_GENERAL|
@@ -497,6 +500,7 @@ void mgaDDFastPath( struct vertex_buffer *VB )
       mgaDDEltPath( VB );
       return;
    }
+#endif
 
    /* Reserve enough space for the pathological case.
     */

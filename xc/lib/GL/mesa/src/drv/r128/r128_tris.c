@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_tris.c,v 1.1 2000/06/17 00:03:08 martin Exp $ */ /* -*- c-basic-offset: 3 -*- */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_tris.c,v 1.2 2000/08/25 13:42:31 dawes Exp $ */ /* -*- c-basic-offset: 3 -*- */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -45,10 +45,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "pipeline.h"
 
 static struct {
-    points_func   points;
-    line_func     line;
-    triangle_func tri;
-    quad_func     quad;
+   points_func		points;
+   line_func		line;
+   triangle_func	tri;
+   quad_func		quad;
 } rast_tab[0x10];
 
 #define R128_COLOR(to, from)                                                \
@@ -158,47 +158,47 @@ void r128DDChooseRenderState( GLcontext *ctx )
    GLuint flags = ctx->TriangleCaps;
    CARD32 index = 0;
 
-    if ( r128ctx->Fallback ) {
-	r128ctx->RenderIndex = R128_FALLBACK_BIT;
-	return;
-    }
+   if ( r128ctx->Fallback ) {
+      r128ctx->RenderIndex = R128_FALLBACK_BIT;
+      return;
+   }
 
-    if ( flags & (DD_FLATSHADE | DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET) ) {
-	if ( flags & DD_FLATSHADE )             index |= R128_FLAT_BIT;
-	if ( flags & DD_TRI_LIGHT_TWOSIDE )     index |= R128_TWOSIDE_BIT;
-	if ( flags & DD_TRI_OFFSET )            index |= R128_OFFSET_BIT;
-    }
+   if ( flags & (DD_FLATSHADE | DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET) ) {
+      if ( flags & DD_FLATSHADE )               index |= R128_FLAT_BIT;
+      if ( flags & DD_TRI_LIGHT_TWOSIDE )       index |= R128_TWOSIDE_BIT;
+      if ( flags & DD_TRI_OFFSET )              index |= R128_OFFSET_BIT;
+   }
 
-    r128ctx->PointsFunc = rast_tab[index].points;
-    r128ctx->LineFunc = rast_tab[index].line;
-    r128ctx->TriangleFunc = rast_tab[index].tri;
-    r128ctx->QuadFunc = rast_tab[index].quad;
+   r128ctx->PointsFunc = rast_tab[index].points;
+   r128ctx->LineFunc = rast_tab[index].line;
+   r128ctx->TriangleFunc = rast_tab[index].tri;
+   r128ctx->QuadFunc = rast_tab[index].quad;
 
-    r128ctx->RenderIndex = index;
-    r128ctx->IndirectTriangles = 0;
+   r128ctx->RenderIndex = index;
+   r128ctx->IndirectTriangles = 0;
 
-    if ( flags & ANY_FALLBACK ) {
-	r128ctx->RenderIndex |= R128_FALLBACK_BIT;
+   if ( flags & ANY_FALLBACK ) {
+      r128ctx->RenderIndex |= R128_FALLBACK_BIT;
 
-	if ( flags & POINT_FALLBACK ) {
-	    r128ctx->PointsFunc = 0;
-	    r128ctx->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
-	}
+      if ( flags & POINT_FALLBACK ) {
+	 r128ctx->PointsFunc = 0;
+	 r128ctx->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
+      }
 
-	if ( flags & LINE_FALLBACK ) {
-	    r128ctx->LineFunc = 0;
-	    r128ctx->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
-	}
+      if ( flags & LINE_FALLBACK ) {
+	 r128ctx->LineFunc = 0;
+	 r128ctx->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
+      }
 
-	if ( flags & TRI_FALLBACK ) {
-	    r128ctx->TriangleFunc = 0;
-	    r128ctx->QuadFunc = 0;
-	    r128ctx->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
-					   DD_QUAD_SW_RASTERIZE);
-	}
-    }
+      if ( flags & TRI_FALLBACK ) {
+	 r128ctx->TriangleFunc = 0;
+	 r128ctx->QuadFunc = 0;
+	 r128ctx->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
+					DD_QUAD_SW_RASTERIZE);
+      }
+   }
 
-    if ( 0 ) {
+   if ( 0 ) {
       gl_print_tri_caps( "tricaps", ctx->TriangleCaps );
       r128PrintRenderState( "r128 render state", r128ctx->RenderIndex );
    }

@@ -13,6 +13,10 @@
 #define BuildXF86DRI YES
 #define HasGlide3 YES
 
+#ifdef i386Architecture
+#define MesaUse3DNow
+#endif
+
 /* To do profiling turn on this plus one of the builtin drivers*/
 /* #define ProfileLibGlx YES */
 
@@ -33,3 +37,4 @@
 #define XnestServer NO
 #define XVirtualFramebufferServer NO
 #define XprtServer NO
+

@@ -26,7 +26,7 @@
  * 
  * Author: Rickard E. (Rik) Faith <faith@valinux.com>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drm.h,v 1.9 2000/06/20 05:08:48 dawes Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drm.h,v 1.11 2000/08/28 16:27:00 dawes Exp $
  * 
  */
 
@@ -187,7 +187,8 @@ typedef struct { unsigned int a[100]; } __drm_dummy_lock_t;
 #define DRM_LOCK_HELD  0x80000000 /* Hardware lock is held                 */
 #define DRM_LOCK_CONT  0x40000000 /* Hardware lock is contended            */
 
-#if __GNUC__ >= 2 && defined(__i386)
+#if __GNUC__ >= 2
+# if defined(__i386)
 				/* Reflect changes here to drmP.h */
 #define DRM_CAS(lock,old,new,__ret)                                    \
 	do {                                                           \
@@ -201,9 +202,34 @@ typedef struct { unsigned int a[100]; } __drm_dummy_lock_t;
 			: "2" (old),                                   \
 			  "r" (new));                                  \
 	} while (0)
-#endif
 
-#ifdef __sparc__
+#elif defined(__alpha__)
+
+#define	DRM_CAS(lock, old, new, ret) 		\
+ 	do {					\
+ 		int old32;                      \
+ 		int cur32;			\
+ 		__asm__ __volatile__(		\
+ 		"       mb\n"			\
+ 		"       zap   %4, 0xF0, %0\n"   \
+ 		"       ldl_l %1, %2\n"		\
+ 		"       zap   %1, 0xF0, %1\n"   \
+                "       cmpeq %0, %1, %1\n"	\
+                "       beq   %1, 1f\n"		\
+ 		"       bis   %5, %5, %1\n"	\
+                "       stl_c %1, %2\n"		\
+                "1:     xor   %1, 1, %1\n"	\
+                "       stl   %1, %3"		\
+                : "+r" (old32),                 \
+		  "+&r" (cur32),		\
+                   "=m" (__drm_dummy_lock(lock)),\
+                   "=m" (ret)			\
+ 		: "r" (old),			\
+ 		  "r" (new));			\
+ 	} while(0)
+ 
+#elif defined(__sparc__)
+
 #define DRM_CAS(lock,old,new,__ret)				\
 do {	register unsigned int __old __asm("o0");		\
 	register unsigned int __new __asm("o1");		\
@@ -223,15 +249,52 @@ do {	register unsigned int __old __asm("o0");		\
 		: "memory");					\
 	__ret = (__new != __old);				\
 } while(0)
+
+#elif defined(__ia64__)
+
+#if 0
+/* this currently generates bad code (missing stop bits)... */
+#include <ia64intrin.h>
+
+#define DRM_CAS(lock,old,new,__ret)					      \
+	do {								      \
+		__ret = (__sync_val_compare_and_swap(&__drm_dummy_lock(lock), \
+						     (old), (new))	      \
+			 != (old));					      \
+	} while (0)
+
+#else
+#define DRM_CAS(lock,old,new,__ret)					  \
+	do {								  \
+		unsigned int __result, __old = (old);			  \
+		__asm__ __volatile__(					  \
+			"mf\n"						  \
+			"mov ar.ccv=%2\n"				  \
+			";;\n"						  \
+			"cmpxchg4.acq %0=%1,%3,ar.ccv"			  \
+			: "=r" (__result), "=m" (__drm_dummy_lock(lock))  \
+			: "r" (__old), "r" (new)			  \
+			: "memory");					  \
+		__ret = (__result) != (__old);				  \
+	} while (0)
+
 #endif
+#endif /* architecture */
+#endif /* __GNUC__ >= 2 */
 
 #ifndef DRM_CAS
 #define DRM_CAS(lock,old,new,ret) do { ret=1; } while (0) /* FAST LOCK FAILS */
 #endif
 
+#ifdef __alpha__
+#define DRM_CAS_RESULT(_result)		int _result
+#else
+#define DRM_CAS_RESULT(_result)		char _result
+#endif
+
 #define DRM_LIGHT_LOCK(fd,lock,context)                                \
 	do {                                                           \
-                char __ret;                                            \
+                DRM_CAS_RESULT(__ret);                                 \
 		DRM_CAS(lock,context,DRM_LOCK_HELD|context,__ret);     \
                 if (__ret) drmGetLock(fd,context,0);                   \
         } while(0)
@@ -240,7 +303,7 @@ do {	register unsigned int __old __asm("o0");		\
                                    benchmarking only. */
 #define DRM_LIGHT_LOCK_COUNT(fd,lock,context,count)                    \
 	do {                                                           \
-                char __ret;                                            \
+                DRM_CAS_RESULT(__ret);                                 \
 		DRM_CAS(lock,context,DRM_LOCK_HELD|context,__ret);     \
                 if (__ret) drmGetLock(fd,context,0);                   \
                 else       ++count;                                    \
@@ -254,7 +317,7 @@ do {	register unsigned int __old __asm("o0");		\
 			      
 #define DRM_UNLOCK(fd,lock,context)                                    \
 	do {                                                           \
-                char __ret;                                            \
+                DRM_CAS_RESULT(__ret);                                 \
 		DRM_CAS(lock,DRM_LOCK_HELD|context,context,__ret);     \
                 if (__ret) drmUnlock(fd,context);                      \
         } while(0)
@@ -262,7 +325,7 @@ do {	register unsigned int __old __asm("o0");		\
 				/* Simple spin locks */
 #define DRM_SPINLOCK(spin,val)                                         \
 	do {                                                           \
-	    char __ret;                                                \
+            DRM_CAS_RESULT(__ret);                                     \
 	    do {                                                       \
 		DRM_CAS(spin,0,val,__ret);                             \
 		if (__ret) while ((spin)->lock);                       \
@@ -271,7 +334,7 @@ do {	register unsigned int __old __asm("o0");		\
 
 #define DRM_SPINLOCK_TAKE(spin,val)                                    \
 	do {                                                           \
-	    char __ret;                                                \
+            DRM_CAS_RESULT(__ret);                                     \
             int  cur;                                                  \
 	    do {                                                       \
                 cur = (*spin).lock;                                    \
@@ -291,7 +354,7 @@ do {	register unsigned int __old __asm("o0");		\
 
 #define DRM_SPINUNLOCK(spin,val)                                       \
 	do {                                                           \
-	    char __ret;                                                \
+            DRM_CAS_RESULT(__ret);                                     \
             if ((*spin).lock == val) { /* else server stole lock */    \
 	        do {                                                   \
 		    DRM_CAS(spin,val,0,__ret);                         \

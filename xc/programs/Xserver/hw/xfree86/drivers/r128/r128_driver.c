@@ -1428,6 +1428,10 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 		       "Buffers are too big for requested AGP space\n");
 	    return FALSE;
 	}
+
+	info->agpTexSize = info->agpSize - (info->ringSize +
+					    info->vbSize +
+					    info->indSize);
     }
 
     if (xf86GetOptValInteger(R128Options, OPTION_USEC_TIMEOUT,

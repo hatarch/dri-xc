@@ -21,6 +21,7 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgaeltpath.c,v 1.3 2000/08/28 02:43:12 tsi Exp $ */
 
 #include <stdio.h>
 
@@ -31,7 +32,7 @@
 #include "mmath.h"
 #include "xform.h"
 
-#include "mgalib.h"
+#include "mgacontext.h"
 #include "mgapipeline.h"
 #include "mgatris.h"
 #include "mgastate.h"
@@ -328,8 +329,8 @@ static void refresh_projection_matrix( GLcontext *ctx )
    m[MAT_TX] =   mat->m[MAT_TX] + mmesa->drawX + .5;
    m[MAT_SY] = (- mat->m[MAT_SY]);
    m[MAT_TY] = (- mat->m[MAT_TY]) + mmesa->driDrawable->h + mmesa->drawY - .5;
-   m[MAT_SZ] =   mat->m[MAT_SZ] * (1.0 / 0x10000);
-   m[MAT_TZ] =   mat->m[MAT_TZ] * (1.0 / 0x10000);
+   m[MAT_SZ] =   mat->m[MAT_SZ] * mmesa->depth_scale;
+   m[MAT_TZ] =   mat->m[MAT_TZ] * mmesa->depth_scale;
 }
 
 #define CLIP_UBYTE_B 0   

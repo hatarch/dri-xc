@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnxResource.c,v 3.9 2000/06/13 02:28:36 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnxResource.c,v 3.10 2000/09/19 12:46:22 eich Exp $ */
 
 /* Resource information code */
 
@@ -104,10 +104,10 @@ xf86PciBusAccWindowsFromOS(void)
 	RANGE(range,0xF9000000,0xffffffff,ResExcMemBlock);
 	ret = xf86AddResToList(ret, &range, -1);
     } else {
-	RANGE(range,0,0xffffffff,ResExcMemBlock);
+      /* Some drivers choke if a PCI base address is set to 0 */
+	RANGE(range,1,0xffffffff,ResExcMemBlock);
 	ret = xf86AddResToList(ret, &range, -1);
     }
-
     RANGE(range,0,0xffffffff,ResExcIoBlock);
     ret = xf86AddResToList(ret, &range, -1);
     return ret;

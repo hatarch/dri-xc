@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_dri.c,v 1.9 2000/08/03 02:30:25 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_dri.c,v 1.11 2000/09/17 01:36:27 mvojkovi Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -7,13 +7,8 @@
 
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb32.h"
 
-#include "miline.h"
+#include "windowstr.h"
 
 #include "GL/glxtokens.h"
 
@@ -140,7 +135,7 @@ I810InitVisualConfigs(ScreenPtr pScreen)
       depth = 1;
       for (accum = 0; accum <= 1; accum++) {
          for (stencil = 0; stencil <= 1; stencil++) {
-            for (db = 0; db <= 1; db++) {
+            for (db = 1; db >= 0; db--) {
                pConfigs[i].vid = -1;
                pConfigs[i].class = -1;
                pConfigs[i].rgba = TRUE;
@@ -176,7 +171,7 @@ I810InitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].stencilSize = 0;
                pConfigs[i].auxBuffers = 0;
                pConfigs[i].level = 0;
-               if (stencil)
+               if (stencil || accum)
                   pConfigs[i].visualRating = GLX_SLOW_VISUAL_EXT;
                else
                   pConfigs[i].visualRating = GLX_NONE_EXT;
@@ -226,7 +221,8 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    int i;
    
    /* Hardware 3D rendering only implemented for 16bpp */
-   if (pScrn->bitsPerPixel != 16)
+   /* And it only works for 5:6:5 (Mark) */
+   if (pScrn->depth != 16)
       return FALSE;
 
    /* Check that the GLX, DRI, and DRM modules have been loaded by testing
@@ -568,28 +564,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
     pI810->OverlayPhysical = pI810->CursorPhysical + 1024;
     pI810->OverlayStart = pI810->CursorStart + 1024;
 
-    /* Allocate overlay memory */
-    I810AllocHigh( &(pI810->OverlayBuf0), &(pI810->SysMem),
-                 202 * 4096);
-
-    if(pI810->OverlayBuf0.Start == 0 ||
-       pI810->OverlayBuf0.End - pI810->OverlayBuf0.Start >
-       202 * 4096) {
-       ErrorF("Not enough memory for overlay buffer\n");
-       DRICloseScreen(pScreen);
-       return FALSE;
-    }
-    I810AllocHigh( &(pI810->OverlayBuf1), &(pI810->SysMem),
-                 202 * 4096);
-
-    if(pI810->OverlayBuf1.Start == 0 ||
-       pI810->OverlayBuf1.End - pI810->OverlayBuf1.Start >
-       202 * 4096) {
-       ErrorF("Not enough memory for overlay buffer\n");
-       DRICloseScreen(pScreen);
-       return FALSE;
-    }
-
     /* drmAddMap happens later to preserve index order */
 
 
@@ -705,24 +679,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 
    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] added %d %d byte DMA buffers\n",
 	      bufs, I810_DMA_BUF_SZ);
-
-    /* add the drm map for the overlay. It is added here so that the index
-     * numbers of the other maps didn't have to be changed.
-     */
-    if(drmAddMap(pI810->drmSubFD, (drmHandle)pI810->OverlayBuf0.Start,
-               pI810->OverlayBuf0.Size, DRM_AGP, 0,
-               &pI810->overlay_map) < 0) {
-       ErrorF("drmAddMap(overlay_map) failed\n");
-       DRICloseScreen(pScreen);
-       return FALSE;
-    }
-    if(drmAddMap(pI810->drmSubFD, (drmHandle)pI810->OverlayBuf1.Start,
-               pI810->OverlayBuf1.Size, DRM_AGP, 0,
-               &pI810->overlay_map) < 0) {
-       ErrorF("drmAddMap(overlay_map) failed\n");
-       DRICloseScreen(pScreen);
-       return FALSE;
-    }
 
 
    I810InitDma(pScrn);
@@ -894,9 +850,6 @@ I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 
    I810SetupForSolidFill(pScrn, 0, GXcopy, -1);
    while (nbox--) {
-      I810SelectBuffer(pScrn, I810_FRONT);
-      I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
-				  pbox->x2-pbox->x1, pbox->y2-pbox->y1);
       I810SelectBuffer(pScrn, I810_BACK);
       I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
 				  pbox->x2-pbox->x1, pbox->y2-pbox->y1);

@@ -1,3 +1,5 @@
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/drm/xf86drmMga.c,v 1.3 2000/08/24 22:20:17 tsi Exp $ */
+
 #ifdef XFree86Server
 # include "xf86.h"
 # include "xf86_OSproc.h"
@@ -40,7 +42,9 @@ extern int xf86RemoveSIGIOHandler(int fd);
 #define MAP_FAILED ((void *)-1)
 #endif
 
+#ifdef __linux__
 #include <sys/sysmacros.h>	/* for makedev() */
+#endif
 #include "xf86drm.h"
 #include "xf86drmMga.h"
 #include "drm.h"

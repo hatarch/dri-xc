@@ -222,7 +222,6 @@ void R128WaitForIdle(ScrnInfoPtr pScrn)
     unsigned int j;
     R128MMIO_VARS();
 
-
     R128WaitForFifoFunction(pScrn, 64);
 
     for (;;) {

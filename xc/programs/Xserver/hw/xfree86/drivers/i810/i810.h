@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810.h,v 1.13 2000/08/03 02:30:24 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810.h,v 1.16 2000/09/17 01:36:27 mvojkovi Exp $ */
 
 /*
  * Authors:
@@ -148,19 +148,17 @@ typedef struct _I810Rec {
    I810MemRange TexMem;
    I810MemRange Scratch;
    I810MemRange BufferMem;
-   I810MemRange OverlayBuf0;
-   I810MemRange OverlayBuf1;
  
 
    int auxPitch;
    int auxPitchBits;
 
    int CursorOffset;
-   int CursorPhysical;
-   int CursorStart;
-   int OverlayPhysical;
-   int OverlayStart;
-
+   unsigned long CursorPhysical;
+   unsigned long CursorStart;
+   unsigned long OverlayPhysical;
+   unsigned long OverlayStart;
+   int colorKey;
 
    DGAModePtr DGAModes;
    int numDGAModes;
@@ -177,15 +175,14 @@ typedef struct _I810Rec {
    I810RingBuffer LpRing;
    unsigned int BR[20]; 
 
-   int  gartfd;
    int  LmFreqSel;
 
    int VramKey;
-   long VramOffset;
+   unsigned long VramOffset;
    int DcacheKey;
-   long DcacheOffset;
+   unsigned long DcacheOffset;
    int HwcursKey; 
-   long HwcursOffset;
+   unsigned long HwcursOffset;
 
    int GttBound;
    
@@ -295,6 +292,8 @@ extern void I810EmitFlush(ScrnInfoPtr pScrn);
 extern void I810EmitInvarientState(ScrnInfoPtr pScrn);
 
 extern Bool I810DGAInit(ScreenPtr pScreen);
+
+extern void I810InitVideo(ScreenPtr pScreen);
 
 #define minb(p) *(volatile CARD8 *)(pI810->MMIOBase + (p))
 #define moutb(p,v) *(volatile CARD8 *)(pI810->MMIOBase + (p)) = (v)
