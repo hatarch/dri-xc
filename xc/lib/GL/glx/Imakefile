@@ -37,7 +37,6 @@ LinkSourceFile(glapi.c, $(MESASRCDIR)/src)
 LinkSourceFile(glthread.c, $(MESASRCDIR)/src)
 LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
 LinkSourceFile(glapi_sparc.S, $(MESASRCDIR)/src/SPARC)
-LinkSourceFile(misc.S, $(MESASRCDIR)/src/SPARC)
 
 
 
@@ -98,8 +97,8 @@ LinkSourceFile(misc.S, $(MESASRCDIR)/src/SPARC)
      ASM_DEFS = -DUSE_X86_ASM
 #endif
 #if defined(SparcArchitecture)
-     ASM_SRCS = glapi_sparc.S misc.S
-     ASM_OBJS = glapi_sparc.o misc.o
+     ASM_SRCS = glapi_sparc.S
+     ASM_OBJS = glapi_sparc.o
      ASM_DEFS = -DUSE_SPARC_ASM
 #endif
 #endif
@@ -134,7 +133,6 @@ ObjectFromAsmSource(glapi_x86, NullParameter)
 #endif
 #if BuildXF86DRI && defined(SparcArchitecture)
 STD_CPP_DEFINES = StandardDefines $(PROJECT_DEFINES)
-ObjectFromAsmSource(misc, NullParameter)
 ObjectFromAsmSource(glapi_sparc, NullParameter)
 #endif
 
