@@ -2596,6 +2596,7 @@ Bool GLX_PREFIX(glXGetMscRateOML)(Display * dpy, GLXDrawable drawable,
       XF86VidModeModeLine   mode_line;
       int   dot_clock;
       int   screen_num;
+      unsigned   i;
 
 
       GetDRIDrawable( dpy, drawable, & screen_num );
@@ -2626,7 +2627,6 @@ Bool GLX_PREFIX(glXGetMscRateOML)(Display * dpy, GLXDrawable drawable,
 	    d = 1;
 	 }
 	 else {
-	    unsigned   i;
 	    static const unsigned f[] = { 13, 11, 7, 5, 3, 2, 0 };
 
 
