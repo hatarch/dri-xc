@@ -58,7 +58,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifndef I810_DEBUG
 int I810_DEBUG = (0
-   		  | DEBUG_ALWAYS_SYNC 
+/*     		  | DEBUG_ALWAYS_SYNC  */
 		  | DEBUG_VERBOSE_RING   
 		  | DEBUG_VERBOSE_OUTREG 
 /*  		  | DEBUG_VERBOSE_MSG */
@@ -67,7 +67,8 @@ int I810_DEBUG = (0
 /*  		  | DEBUG_VERBOSE_API */
 /*  		  | DEBUG_VERBOSE_2D */
 /*  		  | DEBUG_VERBOSE_DRI */
-		  | DEBUG_VALIDATE_RING
+/*  		  | DEBUG_VALIDATE_RING */
+		  | DEBUG_VERBOSE_IOCTL
 		  );
 #endif
 
@@ -121,8 +122,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    i810Screen->driScrnPriv = sPriv;
    sPriv->private = (void *)i810Screen;
 
-   i810Screen->regs.handle=gDRIPriv->regs;
-   i810Screen->regs.size=gDRIPriv->regsSize;
    i810Screen->deviceID=gDRIPriv->deviceID;
    i810Screen->width=gDRIPriv->width;
    i810Screen->height=gDRIPriv->height;
@@ -144,32 +143,54 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    i810Screen->textureSize=gDRIPriv->textureSize;
    i810Screen->logTextureGranularity = gDRIPriv->logTextureGranularity;
 
-
    if (0)
       fprintf(stderr, "Tex heap size %x, granularity %x bytes\n",
 	      i810Screen->textureSize, 1<<(i810Screen->logTextureGranularity));
+
+   i810Screen->bufs = drmMapBufs(sPriv->fd);
     
+
+   i810Screen->back.handle = gDRIPriv->backbuffer;
+   i810Screen->back.size = gDRIPriv->backbufferSize;
+
    if (drmMap(sPriv->fd, 
-	      i810Screen->regs.handle, 
-	      i810Screen->regs.size, 
-	      &i810Screen->regs.map) != 0) 
+	      i810Screen->back.handle, 
+	      i810Screen->back.size, 
+	      (drmAddress *)&i810Screen->back.map) != 0) 
    {
       Xfree(i810Screen);
       return GL_FALSE;
    }
 
+   i810Screen->depth.handle = gDRIPriv->depthbuffer;
+   i810Screen->depth.size = gDRIPriv->depthbufferSize;
+
+   if (drmMap(sPriv->fd, 
+	      i810Screen->depth.handle, 
+	      i810Screen->depth.size, 
+	      (drmAddress *)&i810Screen->depth.map) != 0) 
+   {
+      Xfree(i810Screen);
+      return GL_FALSE;
+   }
+
+   i810Screen->tex.handle = gDRIPriv->textures;
+   i810Screen->tex.size = gDRIPriv->textureSize;
+
+   if (drmMap(sPriv->fd, 
+	      i810Screen->tex.handle, 
+	      i810Screen->tex.size, 
+	      (drmAddress *)&i810Screen->tex.map) != 0) 
+   {
+      Xfree(i810Screen);
+      return GL_FALSE;
+   }
+
+
    /* Ditch i810glx in favor of i810Screen?
     */
    memset(&i810glx, 0, sizeof(i810glx));
-
-   i810glx.LpRing.mem.Start = gDRIPriv->ringOffset;
-   i810glx.LpRing.mem.Size = gDRIPriv->ringSize;
-   i810glx.LpRing.mem.End = gDRIPriv->ringOffset + gDRIPriv->ringSize;
-   i810glx.LpRing.virtual_start = sPriv->pFB + i810glx.LpRing.mem.Start;
-   i810glx.LpRing.tail_mask = i810glx.LpRing.mem.Size - 1;
-   i810glx.MMIOBase = i810Screen->regs.map;
    i810glx.texVirtual = sPriv->pFB + i810Screen->textureOffset;
-
    
    i810DDFastPathInit();
    i810DDTrifuncInit();
@@ -184,7 +205,10 @@ void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 {
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
 
-   drmUnmap(i810Screen->regs.map, i810Screen->regs.size);
+   /* Need to unmap all the bufs and maps here:
+    */
+
+
    Xfree(i810Screen);
 }
 
@@ -258,8 +282,8 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    i810ContextPtr imesa;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
-   I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+
-					  sizeof(XF86DRISAREARec));
+   drm_i810_sarea_t *saPriv=(drm_i810_sarea_t *)(((char*)sPriv->pSAREA)+
+						 sizeof(XF86DRISAREARec));
 
    GLcontext *shareCtx = 0;
 
@@ -406,17 +430,15 @@ static void i810InitClipRects( i810ContextPtr imesa )
       imesa->ClipSetup[I810_CLIPREG_SCI1] = 0;
       imesa->ClipSetup[I810_CLIPREG_SCI2] = 0;
       imesa->needClip = 0;
-      imesa->dirty |= I810_EMIT_CLIPRECT;
       break;
    case 1:
       imesa->needClip = 0;
-      i810EmitScissorValues( imesa, 0, 0 );
-      imesa->dirty |= I810_EMIT_CLIPRECT;
       break;
    default:
       imesa->needClip=1;
       break;
    }
+      imesa->dirty |= I810_EMIT_CLIPRECT;
 }
 
 
@@ -490,7 +512,6 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
       fprintf(stderr, "fallback buffer\n");
       break;
    }
-
 }
 
 
@@ -530,7 +551,7 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    __DRIscreenPrivate *sPriv = imesa->driScreen;
-   I810SAREAPriv *sarea = imesa->sarea;
+   drm_i810_sarea_t *sarea = imesa->sarea;
    int me = imesa->hHWContext;
    int stamp = dPriv->lastStamp; 
 
@@ -542,16 +563,6 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
     */
    XMESA_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);		
 
-   i810glx.LpRing.synced = 0;
-
-   /* If another client has touched the ringbuffer, need to update 
-    * where we think the pointers are:
-    */
-   if (sarea->ringOwner != me) {
-      i810glx.c_ringlost++;
-      imesa->dirty |= I810_REFRESH_RING;
-   }
-      
    /* If we lost context, need to dump all registers to hardware.
     * Note that we don't care about 2d contexts, even if they perform
     * accelerated commands, so the DRI locking in the X server is even
@@ -597,14 +608,26 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
       i810XMesaWindowMoved( imesa );
 
    sarea->ctxOwner=me;
-   sarea->ringOwner=me;
 
 
+
+
+#if (!I810_USE_BATCH)
+   i810glx.LpRing.synced = 0;
+
+   /* If another client has touched the ringbuffer, need to update 
+    * where we think the pointers are:
+    */
+   if (sarea->ringOwner != me) {
+      i810glx.c_ringlost++;
+      imesa->dirty |= I810_REFRESH_RING;
+   }
+      
    _I810RefreshLpRing(imesa, 0);  
 
    if (imesa->dirty) 
        i810EmitHwStateLocked( imesa );  
-
+#endif
 }
 
 

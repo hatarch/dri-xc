@@ -8,6 +8,9 @@
 
 #define DBG 0
 
+/* Mesa does the scissoring for us, so no need to redo that
+ * calcuation. 
+ */
 
 #define LOCAL_VARS					\
    i810ContextPtr imesa = I810_CONTEXT(ctx);		\
@@ -41,8 +44,7 @@
   do {								\
     __DRIdrawablePrivate *dPriv = imesa->driDrawable;		\
     int _nc = dPriv->numClipRects;				\
-    LOCK_HARDWARE(imesa);						\
-    if (!i810glx.LpRing.synced) _I810Sync( imesa );			\
+    LOCK_HARDWARE_QUIESCENT(imesa);					\
     while (_nc--) {						\
        int minx = dPriv->pClipRects[_nc].x1 - dPriv->x;		\
        int miny = dPriv->pClipRects[_nc].y1 - dPriv->y; 	\

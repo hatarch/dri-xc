@@ -14,6 +14,7 @@
 #include "i810clear.h"
 #include "i810state.h"
 #include "i810tris.h"
+#include "i810ioctl.h"
 
 
 
@@ -39,7 +40,7 @@ static void i810_clear_depthbuffer( GLcontext *ctx,
    cy = dPriv->h-cy-cheight;
    cx += dPriv->auxX;
    cy += dPriv->auxY;
-         
+
    while (_nc--) {	 
       GLint x = box[_nc].x1;
       GLint y = box[_nc].y1;
@@ -163,6 +164,9 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	
    LOCK_HARDWARE(imesa);
 
+   i810FlushVerticesLocked(imesa);
+   i810GetGeneralDmaBuffer(imesa);
+
    {
       BEGIN_BATCH( imesa, 2 );   
       OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
@@ -187,6 +191,7 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       ADVANCE_BATCH();      
    }
 
+   i810FlushGeneralLocked(imesa);
    UNLOCK_HARDWARE( imesa );
    return mask;
 }

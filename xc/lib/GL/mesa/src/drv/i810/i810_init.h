@@ -46,13 +46,16 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xmesaP.h"
 
 typedef struct {
-  drmHandle handle;
-  drmSize size;
-  drmAddress map;
+   drmHandle handle;
+   drmSize size;
+   char *map;
 } i810Region, *i810RegionPtr;
 
 typedef struct {
-   i810Region regs;
+   i810Region front;
+   i810Region back;
+   i810Region depth;
+   i810Region tex;
 
    int deviceID;
    int width;
@@ -77,6 +80,7 @@ typedef struct {
    int logTextureGranularity;
 
    __DRIscreenPrivate *driScrnPriv;
+   drmBufMapPtr  bufs;
 
 } i810ScreenPrivate;
 
@@ -111,11 +115,20 @@ extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
     DRM_UNLOCK(imesa->driFd, imesa->driHwLock, imesa->hHWContext);	
 
 
-/*
-  This pair of macros makes a loop over the drawing operations
-  so it is not self contained and doesn't have the nice single 
-  statement semantics of most macros
-*/
+#define I810_USE_BATCH 1
+
+
+#if (I810_USE_BATCH)
+
+#define BEGIN_CLIP_LOOP(imesa) do {
+#define END_CLIP_LOOP(imesa) } while (0)
+#define LOCK_HARDWARE_QUIESCENT(imesa) LOCK_HARDWARE(imesa)
+
+
+
+#else
+
+
 #define BEGIN_CLIP_LOOP(imesa)						\
   do {									\
     int _nc;								\
@@ -124,12 +137,20 @@ extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
       if (imesa->needClip)						\
         i810EmitScissorValues(imesa, _nc-1, 1);
 
-
-
 #define END_CLIP_LOOP(imesa)			\
     }						\
     UNLOCK_HARDWARE(imesa);			\
   } while (0)
+
+
+#define LOCK_HARDWARE_QUIESCENT(imesa)  do {		\
+   LOCK_HARDWARE(imesa);				\
+   if (!i810glx.LpRing.synced) _I810Sync( imesa ); 	\
+} while(0)
+
+
+#endif
+
 
 #endif
 #endif

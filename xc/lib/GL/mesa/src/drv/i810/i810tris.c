@@ -156,96 +156,6 @@ void i810DDTrifuncInit()
 }
 
 
-/* Everything is done via single triangle instructiopns at the moment;
- * this can change fairly easily.
- */
-#if I810_USE_BATCH
-
-GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords ) 
-{
-   GLuint orig_dwords = dwords;
-
-   dwords+=2;
-   dwords&=~1;
-
-   while (1) {
-      if (i810glx.dma_buffer->space < dwords * 4) 
-      {
-	 if (I810_DEBUG & DEBUG_VERBOSE_RING)
-	    fprintf(stderr, "i810AllocPrimitiveVerts: dma buffer overflow\n");
-	 i810DmaOverflow( dwords );
-      }
-      else
-      {
-	 GLuint start = i810glx.dma_buffer->head;
-	 i810glx.dma_buffer->head += dwords * 4;
-	 i810glx.dma_buffer->space -= dwords * 4;
-
-	 if ((orig_dwords & 1) == 0) {
-	    *(GLuint *)(i810glx.dma_buffer->virtual_start + start ) = 0;
-	    start += 4;
-	 }
-
-	 *(GLuint *)(i810glx.dma_buffer->virtual_start + start ) = 
-	    GFX_OP_PRIMITIVE | PR_TRIANGLES | (orig_dwords-1);
-
-	 return (GLuint *)(i810glx.dma_buffer->virtual_start + start + 4);
-      }
-   }
-}
-
-#else
-
-/* Hardware lock is held.
- */
-GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords ) 
-{
-   GLuint orig_dwords = dwords;
-   
-   dwords+=2;
-   dwords&=~1;
-
-   while (1)
-   {
-      BEGIN_LP_RING( imesa, dwords );
-
-      if (outring + dwords * 4 != ((outring + dwords * 4) & ringmask)) 
-      {
-	 int i;
-
-	 if (I810_DEBUG & DEBUG_VERBOSE_RING)
-	    fprintf(stderr, "\n\nwrap case in i810AllocPrimitiveVerts\n\n");
-	 
-	 for (i = 0 ; i < dwords ; i++)
-	    OUT_RING( 0 );
-	 ADVANCE_LP_RING();
-      }
-      else 
-      {
-	 i810glx.LpRing.tail = outring + dwords * 4;
-	 
-	 if ((orig_dwords & 1) == 0)
-	    OUT_RING(0);
-	 
-	 OUT_RING( GFX_OP_PRIMITIVE | PR_TRIANGLES | (orig_dwords-1) );
-	 return (GLuint *)(virt + outring);
-      }
-   }
-}
-
-#if 0
-void i810FinishPrim( void )
-{
-   char *virt = i810glx.LpRing.virtual_start;
-
-   for (i = i810glx.LpRing.head ; i != i810glx.LpRing.tail ; i += 4) 
-      fprintf(stderr, "prim %x (%f)", *(virt + i), *(float *)(virt + i));
-
-   OUTREG(LP_RING + RING_TAIL, i810glx.LpRing.tail);
-}
-#endif 
-#endif
-
 
 
 void i810DDChooseRenderState( GLcontext *ctx )
@@ -258,12 +168,11 @@ void i810DDChooseRenderState( GLcontext *ctx )
    if (flags) {
       GLuint ind = 0;
       GLuint shared = 0;
-      GLuint setup = imesa->setupindex;
       GLuint fallback = I810_FALLBACK_BIT; 
 
       if (i810glx.noFallback) fallback = 0; 
 
-      if ((flags & DD_FLATSHADE) && (setup & I810_RGBA_BIT)) shared |= I810_FLAT_BIT;
+      if (flags & DD_FLATSHADE)                    shared |= I810_FLAT_BIT;
       if (flags & DD_MULTIDRAW)                    shared |= fallback;
       if (flags & DD_SELECT)                       shared |= I810_FALLBACK_BIT;
       if (flags & DD_FEEDBACK)                     shared |= I810_FALLBACK_BIT;

@@ -14,6 +14,7 @@
 #include "i810state.h"
 #include "i810swap.h"
 #include "i810dma.h"
+#include "i810ioctl.h"
 
 /*
  * i810BackToFront
@@ -215,7 +216,7 @@ static void i810PerformanceBoxes( i810ContextPtr imesa ) {
 }
 
 
-static void i810SendDmaFlush( i810ContextPtr imesa )
+static void i810EmitFlush( i810ContextPtr imesa )
 {
    BEGIN_BATCH( imesa, 2 );
    OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
@@ -229,11 +230,20 @@ void i810SwapBuffers( i810ContextPtr imesa )
       fprintf(stderr, "i810SwapBuffers()\n");
 
    LOCK_HARDWARE( imesa );
-   i810SendDmaFlush( imesa );
+   
+   i810FlushVerticesLocked( imesa );
+   i810GetGeneralDmaBuffer( imesa );
+
+   i810EmitFlush( imesa );
+
    if ( i810glx.boxes )  
       i810PerformanceBoxes( imesa );
+
    i810BackToFront( imesa );
 
+
+
+#if (!I810_USE_BATCH)
    /* Check if we are emitting thousands of tiny frames, and if so
     * throttle them.  Would be better to simply go to sleep until
     * our stuff had cleared, rather than polling.  A dma solution
@@ -251,9 +261,9 @@ void i810SwapBuffers( i810ContextPtr imesa )
    imesa->lastSwap = imesa->sarea->lastSync;
    if (imesa->sarea->lastWrap > imesa->lastSwap) 
       imesa->lastSwap = imesa->sarea->lastWrap;
-      
-   
-   UNLOCK_HARDWARE( imesa );
+#endif
 
-/*     XSync(imesa->display, 0); */
+
+   i810FlushGeneralLocked( imesa );
+   UNLOCK_HARDWARE( imesa );
 }

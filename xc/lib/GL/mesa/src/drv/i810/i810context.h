@@ -46,6 +46,8 @@ typedef struct i810_context_t *i810ContextPtr;
 
 #define I810_FALLBACK_TEXTURE   0x1
 #define I810_FALLBACK_BUFFER    0x2
+#define I810_FALLBACK_COLORMASK 0x4
+#define I810_FALLBACK_STIPPLE   0x8
 
 
 
@@ -125,6 +127,9 @@ struct i810_context_t {
 
    /* DRI stuff
     */
+   drmBufPtr  dma_buffer;
+   drmBufPtr  vertex_dma_buffer;
+
    GLframebuffer *glBuffer;
    
    GLuint Fallback;
@@ -142,7 +147,10 @@ struct i810_context_t {
    int lastSwap;
    int texAge;
 
+   int scissor;
+
    XF86DRIClipRectRec draw_rect;
+   XF86DRIClipRectRec scissor_rect;
 
    drmContext hHWContext;
    drmLock *driHwLock;
@@ -152,14 +160,14 @@ struct i810_context_t {
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;
    i810ScreenPrivate *i810Screen; 
-   I810SAREAPriv *sarea;
+   drm_i810_sarea_t *sarea;
 };
 
 
 /* To remove all debugging, make sure I810_DEBUG is defined as a
  * preprocessor symbol, and equal to zero.  
  */
-#define I810_DEBUG 0   
+/*  #define I810_DEBUG 0    */
 #ifndef I810_DEBUG
 /*  #warning "Debugging enabled - expect reduced performance" */
 extern int I810_DEBUG;
@@ -176,6 +184,7 @@ extern int I810_DEBUG;
 #define DEBUG_VALIDATE_RING  0x800
 #define DEBUG_VERBOSE_LRU    0x1000
 #define DEBUG_VERBOSE_DRI    0x2000
+#define DEBUG_VERBOSE_IOCTL  0x4000
 
 
 
