@@ -42,9 +42,17 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define XF86DRINAME "XFree86-DRI"
 
-#define XF86DRI_MAJOR_VERSION	4	/* current version numbers */
+/* The DRI version number.  This was originally set to be the same of the
+ * XFree86 version number.  However, this version is really indepedent of
+ * the XFree86 version.
+ *
+ * Version History:
+ *    4.0.0: Original
+ *    4.0.1: Patch to bump clipstamp when windows are destroyed
+ */
+#define XF86DRI_MAJOR_VERSION	4
 #define XF86DRI_MINOR_VERSION	0
-#define XF86DRI_PATCH_VERSION	0
+#define XF86DRI_PATCH_VERSION	1
 
 typedef struct _XF86DRIQueryVersion {
     CARD8	reqType;		/* always DRIReqCode */
