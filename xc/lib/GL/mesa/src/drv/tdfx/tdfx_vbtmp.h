@@ -62,12 +62,14 @@ static void TAG(emit)( GLcontext *ctx,
       for (i=start; i < end; i++, v = (tdfxVertex *)((GLubyte *)v + stride)) {
 	 if (IND & TDFX_XYZW_BIT) {
 	    if (mask[i] == 0) {
+               /* unclipped */
 	       v->v.x   = s[0]  * proj[0][0] + s[12];	
 	       v->v.y   = s[5]  * proj[0][1] + s[13];	
 	       v->v.z   = s[10] * proj[0][2] + s[14];	
 	       v->v.rhw = proj[0][3];	
 	    } else {
-	       v->v.rhw = 1.0;	
+               /* clipped */
+               v->v.rhw = 1.0;
 	    }
 	    proj =  (GLfloat (*)[4])((GLubyte *)proj +  proj_stride);
 	 }
@@ -125,7 +127,7 @@ static void TAG(emit)( GLcontext *ctx,
 	       v->v.z   = s[10] * proj[i][2] + s[14];	
 	       v->v.rhw = proj[i][3];	
 	    } else {
-	       v->v.rhw = 1.0;	
+	       v->v.rhw = 1.0;
 	    }
 	 }
 	 if (IND & TDFX_RGBA_BIT) {
@@ -280,18 +282,17 @@ static void TAG(interp)( GLcontext *ctx,
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   GLubyte *tdfxverts = (GLubyte *)fxMesa->verts;
-   GLuint shift = fxMesa->vertex_stride_shift;
+   const GLuint shift = fxMesa->vertex_stride_shift;
    const GLfloat *dstclip = VB->ClipPtr->data[edst];
-   GLfloat oow = 1.0 / dstclip[3];
-   GLfloat wout = VB->ProjectedClipPtr->data[eout][3];
-   GLfloat win = VB->ProjectedClipPtr->data[ein][3];
+   const GLfloat oow = 1.0 / dstclip[3];
    const GLfloat *s = fxMesa->hw_viewport;
+   GLubyte *tdfxverts = (GLubyte *)fxMesa->verts;
+   tdfxVertex *dst = (tdfxVertex *) (tdfxverts + (edst << shift));
+   const tdfxVertex *out = (const tdfxVertex *) (tdfxverts + (eout << shift));
+   const tdfxVertex *in = (const tdfxVertex *) (tdfxverts + (ein << shift));
+   const GLfloat wout = 1.0F / out->v.rhw;
+   const GLfloat win = 1.0F / in->v.rhw;
 
-   tdfxVertex *dst = (tdfxVertex *)(tdfxverts + (edst << shift));
-   tdfxVertex *in  = (tdfxVertex *)(tdfxverts + (eout << shift));
-   tdfxVertex *out = (tdfxVertex *)(tdfxverts + (ein << shift));
-   
 /*     fprintf(stderr, "%s dst %f %f %f oow %f\n", */
 /*  	   __FUNCTION__, */
 /*  	   dstclip[0], */
