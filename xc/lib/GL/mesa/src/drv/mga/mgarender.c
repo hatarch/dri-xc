@@ -148,7 +148,7 @@ static GLboolean mga_run_render( GLcontext *ctx,
    tnl->Driver.Render.Start( ctx );
    mmesa->SetupNewInputs = ~0;      
 
-   for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
+   for (i = VB->FirstPrimitive ; !(flags & PRIM_LAST) ; i += length)
    {
       flags = VB->Primitive[i];
       length= VB->PrimitiveLength[i];	

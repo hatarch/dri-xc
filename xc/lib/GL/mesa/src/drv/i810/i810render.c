@@ -154,7 +154,7 @@ static GLboolean i810_run_render( GLcontext *ctx,
 
    tnl->Driver.Render.Start( ctx );
 
-   for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
+   for (i = VB->FirstPrimitive ; !(flags & PRIM_LAST) ; i += length)
    {
       flags = VB->Primitive[i];
       length= VB->PrimitiveLength[i];

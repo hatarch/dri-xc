@@ -112,7 +112,7 @@ static void ELT_FALLBACK( GLcontext *ctx,
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    tnl->Driver.Render.PrimitiveNotify( ctx, flags & PRIM_MODE_MASK );
-   tnl->Driver.Render.BuildVertices( ctx, start, count, ~0 );
+   tnl->Driver.Render.BuildVertices( ctx, 0, tnl->vb.Count, ~0 ); /* argh! */
    tnl->Driver.Render.PrimTabElts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
    RADEON_CONTEXT(ctx)->SetupNewInputs = VERT_CLIP;
 }
@@ -180,7 +180,7 @@ static GLboolean radeon_run_render( GLcontext *ctx,
 
    if (rmesa->dma.retained && (!VB->Elts || stage->changed_inputs)) 
       radeonReleaseRetainedBuffer( rmesa );
-   				
+
    if (VB->ClipOrMask ||	     /* No clipping */
        rmesa->RenderIndex != 0 ||    /* No per-vertex manipulations */
        ctx->Line.StippleFlag)        /* GH: THIS IS A HACK!!! */
@@ -195,9 +195,10 @@ static GLboolean radeon_run_render( GLcontext *ctx,
       tab = TAG(render_tab_verts);
    }
 
+
    tnl->Driver.Render.Start( ctx );
 
-   for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
+   for (i = VB->FirstPrimitive ; !(flags & PRIM_LAST) ; i += length)
    {
       flags = VB->Primitive[i];
       length = VB->PrimitiveLength[i];
