@@ -120,4 +120,4 @@ do {                                                                  \
     pGlint->buf2D++ = val;                                           \
 } while (0)
 
-#endif _GLINT_DRI_H_
+#endif /* _GLINT_DRI_H_ */
