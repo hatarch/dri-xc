@@ -281,18 +281,16 @@ static void uploadSubImage( r200ContextPtr rmesa, r200TexObjPtr t,
 			    GLuint face )
 {
    struct gl_texture_image *texImage = NULL;
-   const struct gl_texture_format *texFormat;
-   GLint texelsPerDword = 0;
-   GLuint format, pitch, offset;
+   GLuint offset;
    GLint imageWidth, imageHeight;
    GLint ret;
    drmRadeonTexture tex;
    drmRadeonTexImage tmp;
-   int level = hwlevel + t->firstLevel;
+   const int level = hwlevel + t->firstLevel;
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, "%s( %p, %p ) level/width/height = %d/%d/%d\n", 
-	       __FUNCTION__, t, t->base.tObj, level, width, height );
+      fprintf( stderr, "%s( %p, %p ) level/width/height/face = %d/%d/%d/%u\n", 
+	       __FUNCTION__, t, t->base.tObj, level, width, height, face );
    }
 
    ASSERT(face < 6);
@@ -357,32 +355,10 @@ static void uploadSubImage( r200ContextPtr rmesa, r200TexObjPtr t,
 	       __FUNCTION__);
       
 
-   texFormat = texImage->TexFormat;
-
-   switch ( texFormat->TexelBytes ) {
-   case 1:
-      texelsPerDword = 4;
-      break;
-   case 2:
-      texelsPerDword = 2;
-      break;
-   case 4:
-      texelsPerDword = 1;
-      break;
-   }
-
-   format = t->pp_txformat & R200_TXFORMAT_FORMAT_MASK;
-
    imageWidth = texImage->Width;
    imageHeight = texImage->Height;
 
    offset = t->bufAddr;
-
-   if (texFormat->TexelBytes == 0)
-      pitch = (t->image[face][0].width * 1) / 64;
-   else
-      pitch = (t->image[face][0].width * texFormat->TexelBytes) / 64;
-
 
    if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
       GLint imageX = 0;
@@ -395,9 +371,8 @@ static void uploadSubImage( r200ContextPtr rmesa, r200TexObjPtr t,
 	       imageWidth, imageHeight, imageX, imageY );
       fprintf( stderr, "   upload  blit: %d,%d at %d,%d\n",
 	       blitWidth, blitHeight, blitX, blitY );
-      fprintf( stderr, "       blit ofs: 0x%07x pitch: 0x%x "
-	       "level: %d/%d format: %x\n",
-	       (GLuint)offset, (GLuint)pitch, hwlevel, level, format );
+      fprintf( stderr, "       blit ofs: 0x%07x level: %d/%d\n",
+	       (GLuint)offset, hwlevel, level );
    }
 
    t->image[face][hwlevel].data = texImage->Data;
@@ -441,8 +416,8 @@ static void uploadSubImage( r200ContextPtr rmesa, r200TexObjPtr t,
 
    if ( ret ) {
       fprintf( stderr, "DRM_RADEON_TEXTURE: return = %d\n", ret );
-      fprintf( stderr, "   offset=0x%08x pitch=0x%x format=%d\n",
-	       offset, pitch, format );
+      fprintf( stderr, "   offset=0x%08x\n",
+	       offset );
       fprintf( stderr, "   image width=%d height=%d\n",
 	       imageWidth, imageHeight );
       fprintf( stderr, "    blit width=%d height=%d data=%p\n",
