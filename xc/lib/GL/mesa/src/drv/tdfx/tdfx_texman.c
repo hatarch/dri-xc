@@ -474,10 +474,12 @@ AllocTexMem(tdfxContextPtr fxMesa, FxU32 tmu, FxU32 texmemsize)
 static void
 DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
 {
-    tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
+    tdfxTexInfo *ti;
     GLint l;
     FxU32 targetTMU;
 
+    assert(tObj);
+    ti = TDFX_TEXTURE_DATA(tObj);
     assert(ti);
     targetTMU = ti->whichTMU;
 
@@ -487,7 +489,7 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
         if (ti->tm[targetTMU]) {
             for (l = ti->minLevel; l <= ti->maxLevel
                     && ti->mipmapLevel[l].data; l++) {
-                const GrLOD_t glideLod = ti->info.largeLodLog2 - l;
+                GrLOD_t glideLod = ti->info.largeLodLog2 - l + tObj->BaseLevel;
                 FX_grTexDownloadMipMapLevel_NoLock(targetTMU,
                                                   ti->tm[targetTMU]->startAddr,
                                                   glideLod,
@@ -503,7 +505,7 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
         if (ti->tm[TDFX_TMU0] && ti->tm[TDFX_TMU1]) {
             for (l = ti->minLevel; l <= ti->maxLevel
                     && ti->mipmapLevel[l].data; l++) {
-                const GrLOD_t glideLod = ti->info.largeLodLog2 - l;
+                GrLOD_t glideLod = ti->info.largeLodLog2 - l + tObj->BaseLevel;
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
                                                   ti->tm[TDFX_TMU0]->startAddr,
                                                   glideLod,
@@ -528,7 +530,7 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
         if (ti->tm[TDFX_TMU0] && ti->tm[TDFX_TMU1]) {
             for (l = ti->minLevel; l <= ti->maxLevel
                     && ti->mipmapLevel[l].data; l++) {
-                const GrLOD_t glideLod = ti->info.largeLodLog2 - l;
+                GrLOD_t glideLod = ti->info.largeLodLog2 - l + tObj->BaseLevel;
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
                                                   ti->tm[TDFX_TMU0]->startAddr,
                                                   glideLod,
@@ -657,7 +659,7 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     }
 
     tmu = ti->whichTMU;
-    glideLod =  ti->info.largeLodLog2 - level;
+    glideLod =  ti->info.largeLodLog2 - level + tObj->BaseLevel;
     tdfxTMMoveInTM(fxMesa, tObj, tmu);
 
     switch (tmu) {
