@@ -81,7 +81,7 @@ void radeonEmitState( radeonContextPtr rmesa )
 
       rmesa->lost_context = 0;
    }
-   else if (0) {
+   else if (1) {
       /* This is a darstardly kludge to work around a lockup that I
        * haven't otherwise figured out.
        */
