@@ -157,7 +157,7 @@ ATIProcessOptions
         ShadowFB = TRUE;
     }
 
-    Blend = CSync = /* Sync = */ TRUE;
+    Blend = /* CSync = Sync = */ TRUE;
 
     xf86ProcessOptions(pScreenInfo->scrnIndex, pScreenInfo->options,
         PublicOption);
