@@ -32,7 +32,7 @@
 #include "mmath.h"
 #include "xform.h"
 
-#include "mgalib.h"
+#include "mgacontext.h"
 #include "mgapipeline.h"
 #include "mgatris.h"
 #include "mgastate.h"
