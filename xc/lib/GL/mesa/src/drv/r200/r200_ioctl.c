@@ -133,7 +133,7 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
    
    r200EmitState( rmesa );
    
-   if (R200_DEBUG & DEBUG_IOCTL)
+   if (R200_DEBUG & (DEBUG_IOCTL|DEBUG_PRIMS))
       fprintf(stderr, "%s cmd_used/4: %d prim %x nr %d\n", __FUNCTION__,
 	      rmesa->store.cmd_used/4, primitive, vertex_nr);
    
@@ -147,10 +147,6 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
 	       R200_VF_COLOR_ORDER_RGBA |
 	       (vertex_nr << R200_VF_VERTEX_NUMBER_SHIFT));
 
-   if (R200_DEBUG & DEBUG_PRIMS)
-      fprintf(stderr, "%s: header 0x%x vfmt 0x%x vfcntl %x \n",
-	      __FUNCTION__,
-	      cmd[1].i, cmd[2].i, cmd[3].i);
 
    if (R200_DEBUG & DEBUG_SYNC) {
       fprintf(stderr, "\nSyncing\n\n");
@@ -166,7 +162,7 @@ void r200FlushElts( r200ContextPtr rmesa )
    int dwords;
    int nr = (rmesa->store.cmd_used - (rmesa->store.elts_start + 12)) / 2;
 
-   if (R200_DEBUG & DEBUG_IOCTL)
+   if (R200_DEBUG & (DEBUG_IOCTL|DEBUG_PRIMS))
       fprintf(stderr, "%s\n", __FUNCTION__);
 
    assert( rmesa->dma.flush == r200FlushElts );
@@ -181,7 +177,7 @@ void r200FlushElts( r200ContextPtr rmesa )
    cmd[2] |= nr << R200_VF_VERTEX_NUMBER_SHIFT;
 
    if (R200_DEBUG & DEBUG_SYNC) {
-      fprintf(stderr, "\nSyncing\n\n");
+      fprintf(stderr, "\nSyncing in %s\n\n", __FUNCTION__);
       R200_FIREVERTICES( rmesa );
       r200Finish( rmesa->glCtx );
    }
@@ -914,6 +910,12 @@ void r200GetAllParams( r200ContextPtr rmesa )
       fprintf(stderr, "drmR200GetParam: %d\n", ret);
       exit(1);
    }
+   if (0) fprintf(stderr, "drmR200GetParam: agp_buffer_offset 0x%x\n",
+	   *(gp.value));
+
+   rmesa->dri.agp_texture_offset = rmesa->dri.agp_buffer_offset + 2*1024*1024;
+
+   
 }
 
 void r200Flush( GLcontext *ctx )

@@ -58,6 +58,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "simple_list.h"
 #include "mem.h"
 #include "matrix.h"
+#include "state.h"
 #include "extensions.h"
 #include "state.h"
 #if defined(USE_X86_ASM)

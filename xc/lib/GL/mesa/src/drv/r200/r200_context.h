@@ -56,13 +56,13 @@ typedef struct r200_context *r200ContextPtr;
 
 /* Flags for software fallback cases */
 /* See correponding strings in r200_swtcl.c */
-#define R200_FALLBACK_TEXTURE		0x0001
-#define R200_FALLBACK_DRAW_BUFFER	0x0002
-#define R200_FALLBACK_STENCIL		0x0004
-#define R200_FALLBACK_RENDER_MODE	0x0008
-#define R200_FALLBACK_BLEND_EQ	0x0010
-#define R200_FALLBACK_BLEND_FUNC	0x0020
-#define R200_FALLBACK_DISABLE 	0x0040
+#define R200_FALLBACK_TEXTURE           0x1
+#define R200_FALLBACK_DRAW_BUFFER       0x2
+#define R200_FALLBACK_STENCIL           0x4
+#define R200_FALLBACK_RENDER_MODE       0x8
+#define R200_FALLBACK_BLEND_EQ          0x10
+#define R200_FALLBACK_BLEND_FUNC        0x20
+#define R200_FALLBACK_DISABLE           0x40
 
 /* Use the templated vertex format:
  */
@@ -155,7 +155,6 @@ struct r200_tex_obj {
 
    GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
-   GLuint pp_txformat_x;
    GLuint pp_txoffset;
    GLuint pp_txsize;		        /* npot only */
    GLuint pp_txpitch;		        /* npot only */
@@ -574,7 +573,8 @@ struct r200_dri_mirror {
    drmLock *hwLock;
    int fd;
    int drmMinor;
-   int agp_buffer_offset;
+   int agp_buffer_offset;	/* offset in card memory space */
+   int agp_texture_offset;	/* offset in card memory space */
 };
 
 

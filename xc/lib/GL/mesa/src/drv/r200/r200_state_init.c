@@ -477,6 +477,9 @@ void r200InitState( r200ContextPtr rmesa )
        (2 << R200_TXFORMAT_HEIGHT_SHIFT));
    rmesa->hw.tex[0].cmd[TEX_PP_TXOFFSET] = 0;
    rmesa->hw.tex[0].cmd[TEX_PP_BORDER_COLOR] = 0;
+   rmesa->hw.tex[0].cmd[TEX_PP_TXFORMAT_X] =
+      (/* R200_TEXCOORD_PROJ | */
+       0x100000);	/* Small default bias */
 
    rmesa->hw.pix[0].cmd[PIX_PP_TXCBLEND] =  
       (R200_TXC_ARG_A_ZERO |
@@ -503,15 +506,15 @@ void r200InitState( r200ContextPtr rmesa )
        R200_TXA_OUTPUT_REG_R0);
 
    rmesa->hw.tex[1].cmd[TEX_PP_TXFILTER] = R200_BORDER_MODE_OGL;
-
    rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT] = 
       (R200_TXFORMAT_ST_ROUTE_STQ1 |
        (2 << R200_TXFORMAT_WIDTH_SHIFT) |
        (2 << R200_TXFORMAT_HEIGHT_SHIFT));
-
    rmesa->hw.tex[1].cmd[TEX_PP_TXOFFSET] = 0;
-
    rmesa->hw.tex[1].cmd[TEX_PP_BORDER_COLOR] = 0;
+   rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT_X] = 
+      (/* R200_TEXCOORD_PROJ | */
+       0x100000);	/* Small default bias */
 
    rmesa->hw.pix[1].cmd[PIX_PP_TXCBLEND] =  
       (R200_TXC_ARG_A_ZERO |

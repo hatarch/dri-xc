@@ -58,7 +58,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    GLint texelsPerDword = 0, blitWidth = 0, blitPitch = 0;
    GLint x, y, width, height;
    GLint i;
-   GLint firstLevel, lastLevel, numLevels;
+   GLint firstLevel=0, lastLevel=0, numLevels;
    GLint log2Width, log2Height;
    GLuint txformat = 0;
 
@@ -139,9 +139,15 @@ static void r200SetTexImages( r200ContextPtr rmesa,
     * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
     * Yes, this looks overly complicated, but it's all needed.
     */
-   firstLevel = tObj->BaseLevel + (GLint) (tObj->MinLod + 0.5);
+/*    fprintf(stderr,  */
+/* 	   "\nBaseLevel %d MinLod %f MaxLod %f MaxLevel %d\n",  */
+/* 	   tObj->BaseLevel, tObj->MinLod, tObj->MaxLod, */
+/* 	   tObj->MaxLevel); */
+
+
+   firstLevel = tObj->BaseLevel + (GLint)(tObj->MinLod + 0.5);
    firstLevel = MAX2(firstLevel, tObj->BaseLevel);
-   lastLevel = tObj->BaseLevel + (GLint) (tObj->MaxLod + 0.5);
+   lastLevel = tObj->BaseLevel + (GLint)(tObj->MaxLod + 0.5);
    lastLevel = MAX2(lastLevel, tObj->BaseLevel);
    lastLevel = MIN2(lastLevel, tObj->BaseLevel + baseImage->MaxLog2);
    lastLevel = MIN2(lastLevel, tObj->MaxLevel);
@@ -150,6 +156,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    /* save these values */
    t->firstLevel = firstLevel;
    t->lastLevel = lastLevel;
+
 
    numLevels = lastLevel - firstLevel + 1;
 
@@ -227,7 +234,6 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    t->pp_txformat |= ((log2Width << R200_TXFORMAT_WIDTH_SHIFT) |
 		      (log2Height << R200_TXFORMAT_HEIGHT_SHIFT));
 
-/*    t->pp_txformat_x = R200_TEXCOORD_VOLUME; */
    t->dirty_state = TEX_ALL;
 
    r200UploadTexImages( rmesa, t );
@@ -1044,6 +1050,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 			      R200_TXFORMAT_ALPHA_IN_MAP)
 
 
+
 static void import_tex_obj_state( r200ContextPtr rmesa,
 				  int unit,
 				  r200TexObjPtr texobj )
@@ -1054,15 +1061,12 @@ static void import_tex_obj_state( r200ContextPtr rmesa,
    cmd[TEX_PP_TXFILTER] |= texobj->pp_txfilter & TEXOBJ_TXFILTER_MASK;
    cmd[TEX_PP_TXFORMAT] &= ~TEXOBJ_TXFORMAT_MASK;
    cmd[TEX_PP_TXFORMAT] |= texobj->pp_txformat & TEXOBJ_TXFORMAT_MASK;
-   cmd[TEX_PP_TXFORMAT_X] = texobj->pp_txformat_x;   
-   cmd[TEX_PP_TXFORMAT_X] = R200_TEXCOORD_PROJ;   
    cmd[TEX_PP_TXSIZE] = texobj->pp_txsize; /* NPOT only! */
    cmd[TEX_PP_TXPITCH] = texobj->pp_txpitch; /* NPOT only! */
    cmd[TEX_PP_TXOFFSET] = texobj->pp_txoffset;
    cmd[TEX_PP_BORDER_COLOR] = texobj->pp_border_color;
    texobj->dirty_state &= ~(1<<unit);
 
-/*    fprintf(stderr, "%s %d: %x\n", __FUNCTION__, unit, cmd[TEX_PP_TXFORMAT_X]); */
    R200_DB_STATECHANGE( rmesa, &rmesa->hw.tex[unit] );
 }
 
@@ -1255,6 +1259,7 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 	 rmesa->state.texture.unit[unit].envMode = texUnit->EnvMode;
 	 r200UpdateTextureEnv( ctx, unit );
       }
+
    }
    else if ( texUnit->_ReallyEnabled ) {
       /* 3d textures, etc:

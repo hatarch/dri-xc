@@ -421,10 +421,6 @@ static void r200TexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
 }
 
 
-
-#define SCALED_FLOAT_TO_BIAS( x, scale ) \
-		(((GLuint)((255.0F / scale) * (x))) / 2)
-
 static void r200TexEnv( GLcontext *ctx, GLenum target,
 			  GLenum pname, const GLfloat *param )
 {
@@ -457,10 +453,18 @@ static void r200TexEnv( GLcontext *ctx, GLenum target,
 
       /* The R200's LOD bias is a signed 2's complement value with a
        * range of -16.0 <= bias < 16.0. 
+       *
+       * NOTE: Add a small bias to the bias for conform mipsel.c test.
        */
-      bias = CLAMP( *param, -16.0, 16.0 );
+      bias = *param + .01;
+      bias = CLAMP( bias, -16.0, 16.0 );
       b = (int)(bias * fixed_one) & R200_LOD_BIAS_MASK;
       
+	 fprintf(stderr, "%s: Bias: %f b: 0x%x was 0x%x\n",
+		 __FUNCTION__,
+		 bias, b,
+		 rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] );
+
       if ( (rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] & R200_LOD_BIAS_MASK) != b ) {
 	 R200_STATECHANGE( rmesa, tex[unit] );
 	 rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] &= ~R200_LOD_BIAS_MASK;

@@ -261,7 +261,8 @@ static void emit_vector( GLcontext *ctx,
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    if (R200_DEBUG & DEBUG_VERTS)
-      fprintf(stderr, "%s %d/%d\n", __FUNCTION__, count, size);
+      fprintf(stderr, "%s count %d size %d stride %d\n",
+	      __FUNCTION__, count, size, stride);
 
    assert (!rvb->buf);
 

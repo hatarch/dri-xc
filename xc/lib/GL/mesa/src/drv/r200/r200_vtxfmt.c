@@ -103,6 +103,9 @@ void r200_copy_to_current( GLcontext *ctx )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
+   if (R200_DEBUG & DEBUG_VFMT)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
    assert(ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT);
    assert(vb.context == ctx);
 
@@ -226,10 +229,11 @@ static void flush_prims( r200ContextPtr rmesa )
 		 rmesa->vb.primlist[i].start,
 		 rmesa->vb.primlist[i].end);
 
-      r200EmitPrimitive( vb.context,
-			   rmesa->vb.primlist[i].start,
-			   rmesa->vb.primlist[i].end,
-			   rmesa->vb.primlist[i].prim );
+      if (rmesa->vb.primlist[i].start < rmesa->vb.primlist[i].end)
+	 r200EmitPrimitive( vb.context,
+			    rmesa->vb.primlist[i].start,
+			    rmesa->vb.primlist[i].end,
+			    rmesa->vb.primlist[i].prim );
    }
 
    rmesa->vb.nrprims = 0;
@@ -362,7 +366,7 @@ static void VFMT_FALLBACK_OUTSIDE_BEGIN_END( const char *caller )
    assert( rmesa->dma.flush == 0 );
    rmesa->vb.fell_back = GL_TRUE;
    rmesa->vb.installed = GL_FALSE;
-   vb.context = 0;
+/*    vb.context = 0; */
 }
 
 
@@ -788,7 +792,8 @@ static void r200_Begin( GLenum mode )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    if (R200_DEBUG & DEBUG_VFMT)
-      fprintf(stderr, "%s\n", __FUNCTION__);
+      fprintf(stderr, "%s( %s )\n", __FUNCTION__,
+	      _mesa_lookup_enum_by_nr( mode ));
 
    if (mode > GL_POLYGON) {
       _mesa_error( ctx, GL_INVALID_ENUM, "glBegin" );
