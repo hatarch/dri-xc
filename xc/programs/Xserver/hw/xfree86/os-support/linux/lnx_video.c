@@ -312,10 +312,13 @@ mtrr_add_wc_region(int screenNum, unsigned long base, unsigned long size,
 		/* Don't complain about the VGA region: MTRR fixed
 		   regions aren't currently supported, but might be in
 		   the future. */
-		if ((unsigned long)base >= 0x100000) {
-			xf86DrvMsgVerb(screenNum, X_WARNING, 0,
-				"Failed to set up write-combining range "
-				"(0x%lx,0x%lx)\n", base, size);
+		/* Avoid printing on every VT switch */
+		if (xf86ServerIsInitialising()) {
+			if ((unsigned long)base >= 0x100000) {
+				xf86DrvMsgVerb(screenNum, X_WARNING, 0,
+					"Failed to set up write-combining "
+					"range (0x%lx,0x%lx)\n", base, size);
+			}
 		}
 		return NULL;
 	}
