@@ -28,6 +28,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DDRIVERTS
  DRI_INCLUDES = -I../../../../dri \
+		-I../../../../dri/drm \
 		-I../../../../glx \
 		-I../../../dri \
 		-I$(TOP)/include \
@@ -152,6 +153,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../stages.c \
 		../../state.c \
 		../../stencil.c \
+		../../texformat.c \
 		../../teximage.c \
 		../../texobj.c \
 		../../texstate.c \
@@ -225,6 +227,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../stages.o \
 		../../state.o \
 		../../stencil.o \
+		../../texformat.o \
 		../../teximage.o \
 		../../texobj.o \
 		../../texstate.o \
