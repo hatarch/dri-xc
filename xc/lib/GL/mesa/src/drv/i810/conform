@@ -1,5 +1,5 @@
 i810 Conformance results
-Date: 20 March 2001
+Date: 22 March 2001
 Tester:  Brian Paul
 
 conform -d 40 -v 2 -direct
@@ -36,8 +36,6 @@ conform -d 40 -v 2 -direct
         from the expected color. For u = 0.005 v = 0.035 the expected color
         is RGBA = (0.93245, 0.107812, 0.0722122, 1). The color observed was
         (0.967742, 0.111111, 0.0645161, 1).
-    Texture LOD test (Test number #77) failed.
-	- driver doesn't implement min/max lod levels yet
 
 -p 1
 
@@ -53,7 +51,6 @@ conform -d 40 -v 2 -direct
     Mipmaps Selection test (Test number #70) failed.
     Mipmaps Interpolation test (Test number #71) failed.
     Evaluator Color test (Test number #74) failed.
-    Texture LOD test (Test number #77) failed.
 
 -p 3
 
@@ -61,7 +58,6 @@ conform -d 40 -v 2 -direct
     Mipmaps Selection test (Test number #70) failed.
     Mipmaps Interpolation test (Test number #71) failed.
     Evaluator Color test (Test number #74) failed.
-    Texture LOD test (Test number #77) failed.
 
 -p 4
 
@@ -72,5 +68,4 @@ conform -d 40 -v 2 -direct
     Mipmaps Selection test (Test number #70) failed.
     Mipmaps Interpolation test (Test number #71) failed.
     Evaluator Color test (Test number #74) failed.
-    Texture LOD test (Test number #77) failed.
 

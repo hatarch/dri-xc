@@ -76,6 +76,8 @@ struct i810_texture_object_t {
 
    GLuint Setup[I810_TEX_SETUP_SIZE];
    GLuint dirty;
+
+   GLint firstLevel, lastLevel;  /* upload tObj->Image[first .. lastLevel] */
 };		
 
 void i810UpdateTextureState( GLcontext *ctx );

@@ -378,6 +378,7 @@ void i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
 {
    int i;
    int ofs;
+   int numLevels;
 
    LOCK_HARDWARE( imesa );
 
@@ -422,7 +423,8 @@ void i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
    if (imesa->dirtyAge >= GET_DISPATCH_AGE(imesa)) 
       i810WaitAgeLocked( imesa, imesa->dirtyAge );
    
-   for (i = 0 ; i <= t->max_level ; i++)
+   numLevels = t->lastLevel - t->firstLevel + 1;
+   for (i = 0 ; i < numLevels ; i++)
       if (t->dirty_images & (1<<i)) 
 	 i810UploadTexLevel( t, i );
    
