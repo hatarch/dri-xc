@@ -41,7 +41,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "enums.h"
 #include "dd.h"
 
-#include "mm.h"
+#include "texmem.h"
 
 #include "i830_screen.h"
 #include "i830_dri.h"
@@ -1398,9 +1398,14 @@ void i830EmitHwStateLocked( i830ContextPtr imesa )
 	 memcpy(imesa->sarea->TexState[i],
 		imesa->CurrentTexObj[i]->Setup,
 		sizeof(imesa->sarea->TexState[i]));
+	  
+	 imesa->sarea->TexState[i][I830_TEXREG_TM0S3] &= ~TM0S3_LOD_BIAS_MASK;
+	 imesa->sarea->TexState[i][I830_TEXREG_TM0S3] |= imesa->LodBias[i];
+
 	 /* Update the LRU usage */
-	 if (imesa->CurrentTexObj[i]->MemBlock)
-	    i830UpdateTexLRU(imesa, imesa->CurrentTexObj[i]);
+	 if (imesa->CurrentTexObj[i]->base.memBlock)
+	    driUpdateTextureLRU( (driTextureObject *) 
+				 imesa->CurrentTexObj[i] );
       }
    }
    /* Need to figure out if texturing state, or enable changed. */
@@ -1733,7 +1738,7 @@ static void i830InvalidateState( GLcontext *ctx, GLuint new_state )
    _swsetup_InvalidateState( ctx, new_state );
    _ac_InvalidateState( ctx, new_state );
    _tnl_InvalidateState( ctx, new_state );
-   I830_CONTEXT(ctx)->new_state |= new_state;
+   I830_CONTEXT(ctx)->NewGLState |= new_state;
 }
 
 void i830DDInitStateFuncs(GLcontext *ctx)

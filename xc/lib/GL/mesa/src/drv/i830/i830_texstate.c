@@ -173,17 +173,17 @@ static void i830SetTexImages( i830ContextPtr imesa,
     * lines required:
     */
    for ( total_height = i = 0 ; i < numLevels ; i++ ) {
-      t->image[i].image = tObj->Image[firstLevel + i];
-      if (!t->image[i].image) 
+      t->image[0][i].image = tObj->Image[firstLevel + i];
+      if (!t->image[0][i].image) 
 	 break;
       
-      t->image[i].offset = total_height * pitch;
-      t->image[i].internalFormat = baseImage->Format;
-      total_height += t->image[i].image->Height;
+      t->image[0][i].offset = total_height * pitch;
+      t->image[0][i].internalFormat = baseImage->Format;
+      total_height += t->image[0][i].image->Height;
    }
 
    t->Pitch = pitch;
-   t->totalSize = total_height*pitch;
+   t->base.totalSize = total_height*pitch;
    t->max_level = i-1;
    t->Setup[I830_TEXREG_TM0S1] = 
       (((tObj->Image[firstLevel]->Height - 1) << TM0S1_HEIGHT_SHIFT) |
@@ -1294,7 +1294,7 @@ static void i830UpdateTexEnv( GLcontext *ctx, GLuint unit )
       i830SetBlend_GL1_2(imesa,
 			 unit,
 			 texUnit->EnvMode,
-			 t->image[0].internalFormat);
+			 t->image[0][0].internalFormat);
 
       /* add blend color */
       {
@@ -1338,8 +1338,9 @@ static void i830TexSetUnit( i830TextureObjectPtr t, GLuint unit )
 				  (LOAD_TEXTURE_MAP0 << unit) | 4);
 
    I830_SET_FIELD(t->Setup[I830_TEXREG_MCS], MAP_UNIT_MASK, MAP_UNIT(unit));
-   
+
    t->current_unit = unit;
+   t->base.bound |= (1U << unit);
 }
 
 #define TEXCOORDTYPE_MASK	(~((1<<13)|(1<<12)|(1<<11)))
@@ -1367,9 +1368,9 @@ static GLboolean enable_tex_common( GLcontext *ctx, GLuint unit )
 
    /* Upload teximages (not pipelined)
     */
-   if (t->dirty_images) {
+   if (t->base.dirty_images[0]) {
       i830SetTexImages( imesa, tObj );
-      if (!t->MemBlock) {
+      if (!t->base.memBlock) {
 	 return GL_FALSE;
       }
    }
@@ -1377,8 +1378,17 @@ static GLboolean enable_tex_common( GLcontext *ctx, GLuint unit )
    /* Update state if this is a different texture object to last
     * time.
     */
-   if (imesa->CurrentTexObj[unit] != t || 
+   if (imesa->CurrentTexObj[unit] != t ||
        mcs != t->Setup[I830_TEXREG_MCS]) {
+
+      if ( imesa->CurrentTexObj[unit] != NULL ) {
+	 /* The old texture is no longer bound to this texture unit.
+	  * Mark it as such.
+	  */
+
+	 imesa->CurrentTexObj[unit]->base.bound &= ~(1U << unit);
+      }
+
       I830_STATECHANGE(imesa, (I830_UPLOAD_TEX0<<unit));
       t->Setup[I830_TEXREG_MCS] = mcs;
       imesa->CurrentTexObj[unit] = t;
@@ -1453,7 +1463,16 @@ static GLboolean disable_tex0( GLcontext *ctx )
     * used.  We need to only do this up to the last unit enabled, or unit
     * one if nothing is enabled.
     */
-   imesa->CurrentTexObj[unit] = 0;
+
+   if ( imesa->CurrentTexObj[unit] != NULL ) {
+      /* The old texture is no longer bound to this texture unit.
+       * Mark it as such.
+       */
+
+      imesa->CurrentTexObj[unit]->base.bound &= ~(1U << unit);
+      imesa->CurrentTexObj[unit] = NULL;
+   }
+
    imesa->TexEnvImageFmt[unit] = 0;
    imesa->dirty &= ~(I830_UPLOAD_TEX_N(unit));
    

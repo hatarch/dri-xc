@@ -157,6 +157,7 @@ static const char * const card_extensions[] =
    "GL_EXT_texture_filter_anisotropic",
    "GL_EXT_texture_lod_bias",
    "GL_IBM_texture_mirrored_repeat",
+   "GL_INGR_blend_func_separate",
    "GL_MESA_ycbcr_texture",
    "GL_NV_texture_rectangle",
    "GL_SGIS_generate_mipmap",
@@ -209,9 +210,9 @@ GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
    GLcontext *ctx , *shareCtx;
    i830ContextPtr imesa;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
-   i830ScreenPrivate *i830Screen = (i830ScreenPrivate *)sPriv->private;
+   i830ScreenPrivate *screen = (i830ScreenPrivate *)sPriv->private;
    I830SAREAPtr saPriv=(I830SAREAPtr)
-       (((GLubyte *)sPriv->pSAREA)+i830Screen->sarea_priv_offset);
+       (((GLubyte *)sPriv->pSAREA)+screen->sarea_priv_offset);
 
    /* Allocate i830 context */
    imesa = (i830ContextPtr) CALLOC_STRUCT(i830_context_t);
@@ -229,19 +230,49 @@ GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
    }
    driContextPriv->driverPrivate = imesa;
 
-   /* Set the maximum texture size small enough that we can guarentee
+
+   imesa->i830Screen = screen;
+   imesa->driScreen = sPriv;
+   imesa->sarea = saPriv;
+   imesa->glBuffer = NULL;
+
+
+   (void) memset( imesa->texture_heaps, 0, sizeof( imesa->texture_heaps ) );
+   make_empty_list( & imesa->swapped );
+
+   imesa->nr_heaps = 1;
+   imesa->texture_heaps[0] = driCreateTextureHeap( 0, imesa,
+	    screen->textureSize,
+	    12,
+	    I830_NR_TEX_REGIONS,
+	    imesa->sarea->texList,
+	    & imesa->sarea->texAge,
+	    & imesa->swapped,
+	    sizeof( struct i830_texture_object_t ),
+	    (destroy_texture_object_t *) i830DestroyTexObj );
+
+
+   /* Set the maximum texture size small enough that we can guarantee
     * that both texture units can bind a maximal texture and have them
     * in memory at once.
     */
+
    ctx = imesa->glCtx;
-   if (i830Screen->textureSize < 2*1024*1024) {
-      ctx->Const.MaxTextureLevels = 9;
-   } else if (i830Screen->textureSize < 8*1024*1024) {
-      ctx->Const.MaxTextureLevels = 10;
-   } else {
-      ctx->Const.MaxTextureLevels = 11;
-   }
    ctx->Const.MaxTextureUnits = 2;
+
+   /* FIXME: driCalcualteMaxTextureLevels assumes that mipmaps are tightly
+    * FIXME: packed, but they're not in Intel graphics hardware.
+    */
+   driCalculateMaxTextureLevels( imesa->texture_heaps,
+				 imesa->nr_heaps,
+				 & ctx->Const,
+				 4,
+				 11, /* max 2D texture size is 2048x2048 */
+				 0,  /* 3D textures unsupported */
+				 0,  /* cube textures unsupported. */
+				 0,  /* texture rectangles unsupported. */
+				 12,
+				 GL_FALSE );
 
    ctx->Const.MaxTextureMaxAnisotropy = 2.0;
 
@@ -310,18 +341,9 @@ GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
    imesa->hw_stencil = 0;
 #endif
 
-   imesa->i830Screen = i830Screen;
-   imesa->driScreen = sPriv;
-   imesa->sarea = saPriv;
-   imesa->glBuffer = NULL;
-
-   imesa->texHeap = mmInit( 0, i830Screen->textureSize );
    imesa->RenderIndex = ~0;
    imesa->dirty = ~0;
    imesa->upload_cliprects = GL_TRUE;
-
-   make_empty_list(&imesa->TexObjList);
-   make_empty_list(&imesa->SwappedOut);
 
    imesa->CurrentTexObj[0] = 0;
    imesa->CurrentTexObj[1] = 0;
@@ -363,6 +385,10 @@ void i830DestroyContext(__DRIcontextPrivate *driContextPriv)
 
    assert(imesa); /* should never be null */
    if (imesa) {
+      GLboolean   release_texture_heaps;
+
+
+      release_texture_heaps = (imesa->glCtx->Shared->RefCount == 1);
       _swsetup_DestroyContext (imesa->glCtx);
       _tnl_DestroyContext (imesa->glCtx);
       _ac_DestroyContext (imesa->glCtx);
@@ -373,6 +399,20 @@ void i830DestroyContext(__DRIcontextPrivate *driContextPriv)
       /* free the Mesa context */
       imesa->glCtx->DriverCtx = NULL;
       _mesa_destroy_context(imesa->glCtx);
+
+      if ( release_texture_heaps ) {
+         /* This share group is about to go away, free our private
+          * texture object data.
+          */
+         int i;
+
+	 assert( is_empty_list( & imesa->swapped ) );
+
+         for ( i = 0 ; i < imesa->nr_heaps ; i++ ) {
+	    driDestroyTextureHeap( imesa->texture_heaps[ i ] );
+	    imesa->texture_heaps[ i ] = NULL;
+         }
+      }
 
       Xfree (imesa);
    }
@@ -477,6 +517,7 @@ void i830GetLock( i830ContextPtr imesa, GLuint flags )
    __DRIscreenPrivate *sPriv = imesa->driScreen;
    I830SAREAPtr sarea = imesa->sarea;
    int me = imesa->hHWContext;
+   unsigned   i;
 
    drmGetLock(imesa->driFd, imesa->hHWContext, flags);
 
@@ -512,26 +553,9 @@ void i830GetLock( i830ContextPtr imesa, GLuint flags )
     * texture space, figure out which if any of our textures have been
     * ejected, and update our global LRU.
     */
-   if (sarea->texAge != imesa->texAge) {
-      int sz = 1 << (imesa->i830Screen->logTextureGranularity);
-      int idx, nr = 0;
 
-      /* Have to go right round from the back to ensure stuff ends up
-       * LRU in our local list...
-       */
-      for (idx = sarea->texList[I830_NR_TEX_REGIONS].prev ;
-	   idx != I830_NR_TEX_REGIONS && nr < I830_NR_TEX_REGIONS ;
-	   idx = sarea->texList[idx].prev, nr++) {
-	 if (sarea->texList[idx].age > imesa->texAge)
-	   i830TexturesGone(imesa, idx * sz, sz, sarea->texList[idx].in_use);
-      }
-
-      if (nr == I830_NR_TEX_REGIONS) {
-	 i830TexturesGone(imesa, 0, imesa->i830Screen->textureSize, 0);
-	 i830ResetGlobalLRU( imesa );
-      }
-
-      imesa->texAge = sarea->texAge;
+   for ( i = 0 ; i < imesa->nr_heaps ; i++ ) {
+      DRI_AGE_TEXTURES( imesa->texture_heaps[ i ] );
    }
 
    if (imesa->lastStamp != dPriv->lastStamp) {

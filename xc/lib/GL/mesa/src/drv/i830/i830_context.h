@@ -86,6 +86,7 @@ struct i830_context_t
    GLuint Init_TexBlendColorPipeNum[I830_TEXBLEND_COUNT];
    GLuint TexBlendColorPipeNum[I830_TEXBLEND_COUNT];
    GLuint Init_BufferSetup[I830_DEST_SETUP_SIZE];
+   GLuint LodBias[2];
    
    GLenum palette_format;
    GLuint palette[256];
@@ -116,16 +117,18 @@ struct i830_context_t
    GLuint LastTexEnabled;
    GLuint TexEnabledMask;
    
-   /* Textures
+   /* Texture object bookkeeping
     */
-   i830TextureObjectPtr CurrentTexObj[2];
-   struct i830_texture_object_t TexObjList;
-   struct i830_texture_object_t SwappedOut; 
-   memHeap_t *texHeap;
+   unsigned              nr_heaps;
+   driTexHeap          * texture_heaps[1];
+   driTextureObject      swapped;
 
-   /* Bit flag to keep track of fallbacks.
+   struct i830_texture_object_t *CurrentTexObj[2];
+
+   /* Rasterization and vertex state:
     */
    GLuint Fallback;
+   GLuint NewGLState;
 
    /* Temporaries for translating away float colors:
     */
@@ -134,7 +137,6 @@ struct i830_context_t
 
    /* State for i830vb.c and i830tris.c.
     */
-   GLuint new_state;		/* _NEW_* flags */
    GLuint SetupNewInputs;
    GLuint SetupIndex;
    GLuint RenderIndex;

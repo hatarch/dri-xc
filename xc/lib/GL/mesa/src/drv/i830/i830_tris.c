@@ -663,21 +663,21 @@ static void i830RunPipeline( GLcontext *ctx )
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
 
-   if (imesa->new_state) {
-      if (imesa->new_state & _NEW_TEXTURE) {
+   if (imesa->NewGLState) {
+      if (imesa->NewGLState & _NEW_TEXTURE) {
 	 I830_FIREVERTICES( imesa );
-	 i830UpdateTextureState( ctx ); /* may modify imesa->new_state */
+	 i830UpdateTextureState( ctx ); /* may modify imesa->NewGLState */
       }
 
       if (!imesa->Fallback) {
-	 if (imesa->new_state & _I830_NEW_VERTEX)
+	 if (imesa->NewGLState & _I830_NEW_VERTEX)
 	    i830ChooseVertexState( ctx );
 
-	 if (imesa->new_state & _I830_NEW_RENDERSTATE)
+	 if (imesa->NewGLState & _I830_NEW_RENDERSTATE)
 	    i830ChooseRenderState( ctx );
       }
 
-      imesa->new_state = 0;
+      imesa->NewGLState = 0;
    }
 
    _tnl_run_pipeline( ctx );
@@ -848,7 +848,7 @@ void i830Fallback( i830ContextPtr imesa, GLuint bit, GLboolean mode )
 	 tnl->Driver.Render.PrimitiveNotify = i830RenderPrimitive;
 	 tnl->Driver.Render.Finish = i830RenderFinish;
 	 tnl->Driver.Render.BuildVertices = i830BuildVertices;
-	 imesa->new_state |= (_I830_NEW_RENDERSTATE|_I830_NEW_VERTEX);
+	 imesa->NewGLState |= (_I830_NEW_RENDERSTATE|_I830_NEW_VERTEX);
       }
    }
 }
