@@ -611,11 +611,8 @@ int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
     */
    i810UpdateTexLRU( imesa, t );
 
-
    if (t->dirty_images) {
-/*        _I810Sync( imesa ); */
-
-/*        if (I810_DEBUG & DEBUG_VERBOSE_LRU) */
+      if (I810_DEBUG & DEBUG_VERBOSE_LRU)
 	 fprintf(stderr, "*");
 
       for (i = t->min_level ; i <= t->max_level ; i++)
