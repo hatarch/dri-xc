@@ -166,7 +166,8 @@
 #       define RADEON_AGP_1X_MODE           0x01
 #       define RADEON_AGP_2X_MODE           0x02
 #       define RADEON_AGP_4X_MODE           0x04
-#       define RADEON_AGP_MODE_MASK         0x07
+#       define RADEON_AGP_FW_MODE           0x10
+#       define RADEON_AGP_MODE_MASK         0x17
 #define RADEON_AMCGPIO_A_REG                0x01a0
 #define RADEON_AMCGPIO_EN_REG               0x01a8
 #define RADEON_AMCGPIO_MASK                 0x0194
