@@ -887,6 +887,7 @@ static void radeonColorMaterial( GLcontext *ctx, GLenum face, GLenum mode )
 
 	 for (p = 0 ; p < MAX_LIGHTS; p++) 
 	    update_light_colors( ctx, p );
+	 update_global_ambient( ctx );
       }
    }
    
