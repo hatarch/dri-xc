@@ -58,6 +58,9 @@ generate_vismask(const fxMesaContext fxMesa, GLint x, GLint y, GLint n,
     GLboolean initialized = GL_FALSE;
     GLint i, j;
 
+    /* Ensure we clear the visual mask */
+    MEMSET(vismask, 0, n);
+
     /* turn on flags for all visible pixels */
     for (i = 0; i < fxMesa->numClipRects; i++) {
         const XF86DRIClipRectPtr rect = &fxMesa->pClipRects[i];
@@ -665,7 +668,7 @@ read_R8G8B8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
                 + (winY - y) * srcStride + (winX + x) * 4;
             GLuint i;
             for (i = 0; i < n; i++) {
-                rgba[i][0] = src[i * 4 + 0];
+                rgba[i][0] = src[i * 4 + 2];
                 rgba[i][1] = src[i * 4 + 1];
                 rgba[i][2] = src[i * 4 + 0];
                 rgba[i][3] = src[i * 4 + 3];
