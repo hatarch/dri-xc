@@ -54,7 +54,6 @@ mgaDma_buffer	*dma_buffer;
 
 #ifndef MGA_DEBUG
 int MGA_DEBUG = (0
-/*  		  | MGA_DEBUG_OUTREG */
 /*  		  | MGA_DEBUG_ALWAYS_SYNC */
 /*  		  | MGA_DEBUG_VERBOSE_MSG */
 		  );
