@@ -56,6 +56,7 @@ WS              [[:blank:]]+
 %%              
 virtual         return gettoken(T_VIRTUAL, yytext, yyleng);
 display         return gettoken(T_DISPLAY, yytext, yyleng);
+wall            return gettoken(T_WALL, yytext, yyleng);
 {dimension}     return getdimension(T_DIMENSION, yytext, yyleng);
 {offset}        return getdimension(T_OFFSET, yytext+1, yyleng-1);
 {word}          return getstring(T_STRING, yytext, yyleng);
@@ -85,7 +86,7 @@ void yyerror(const char *message)
         { "`T_VIRTUAL'",      "\"virtual\"" },
         { "`T_DISPLAY'",      "\"display\"" },
         { "`T_WALL'",         "\"wall\"" },
-        { "`T_DIMENSION'",    "dimension (e.g., 1024x768)" },
+        { "`T_DIMENSION'",    "dimension (e.g., 2x2 or 1024x768)" },
         { "`T_OFFSET'",       "offset (e.g., @1280x1024)" },
         { "`T_STRING'",       "string" },
         { "`T_COMMENT'",      "comment (e.g., #...)" },
@@ -93,7 +94,7 @@ void yyerror(const char *message)
         { NULL, NULL }
     };
     
-    fprintf(stderr, "Parse error on line %d at token \"%*.*s\"\n",
+    fprintf(stderr, "parse error on line %d at token \"%*.*s\"\n",
             lineno, yyleng, yyleng, yytext);
     for (pt = message; *pt; pt++) {
         if (*pt == '`') {

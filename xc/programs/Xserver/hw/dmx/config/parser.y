@@ -112,10 +112,18 @@ DisplayEntry : Display Name Dimension Terminal
                { $$ = dmxConfigCreateDisplay($1, $2, $3, NULL, $4); }
              | Display Name Dimension Offset Terminal
                { $$ = dmxConfigCreateDisplay($1, $2, $3, $4, $5); }
+             | Display Name Terminal
+               { $$ = dmxConfigCreateDisplay($1, $2, NULL, NULL, $3); }
+             | Display Name Offset Terminal
+               { $$ = dmxConfigCreateDisplay($1, $2, NULL, $3, $4); }
              ;
 
 WallEntry : Wall Dimension Dimension NameList Terminal
             { $$ = dmxConfigCreateWall($1, $2, $3, $4, $5); }
+          | Wall Dimension NameList Terminal
+            { $$ = dmxConfigCreateWall($1, $2, NULL, $3, $4); }
+          | Wall NameList Terminal
+            { $$ = dmxConfigCreateWall($1, NULL, NULL, $2, $3); }
           ;
 
 Display : T_DISPLAY
@@ -150,5 +158,5 @@ Wall : T_WALL
      | T_WALL T_COMMENT { $$ = $1; $$->comment = $2->comment; }
 
 NameList : Name
-         | NameList Name { $$ = $1; $$->next = $2; }
+         | NameList Name { APPEND(DMXConfigStringPtr, $1, $2); $$ = $1; }
          ;
