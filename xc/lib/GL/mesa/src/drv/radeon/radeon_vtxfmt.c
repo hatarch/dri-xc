@@ -534,6 +534,8 @@ void radeonInitTnlModule( GLcontext *ctx )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLvertexformat *vfmt = &(rmesa->imm.vtxfmt);
 
+   return;
+
    radeon_init_norm_funcs();
    radeon_init_vert_funcs();
 
@@ -600,7 +602,7 @@ void radeonInitTnlModule( GLcontext *ctx )
    vfmt->Indexiv = _mesa_noop_Indexiv;
 
 
-   /* Active but unsupported;  fallback if we receive these:
+   /* Active but unsupported -- fallback if we receive these:
     *
     * All of these fallbacks can be fixed with additional code, except
     * CallList, unless we build a play_immediate_noop() command which
