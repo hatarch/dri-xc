@@ -843,6 +843,33 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     return TRUE;
 }
 
+static void RADEONDRIAgpHeapInit(RADEONInfoPtr info, ScreenPtr pScreen)
+{
+    drmRadeonMemInitHeap drmHeap;
+
+    /* Start up the simple memory manager for agp space.
+     */
+    if (info->drmMinor >= 6) {
+       drmHeap.region = RADEON_MEM_REGION_AGP;
+       drmHeap.start = 0;
+       drmHeap.size = info->agpTexMapSize;
+    
+       if (drmCommandWrite(info->drmFD, DRM_RADEON_INIT_HEAP,
+			   &drmHeap, sizeof(drmHeap))) {
+	  xf86DrvMsg(pScreen->myNum, X_ERROR,
+		     "[drm] Failed to initialized agp heap manager\n");
+       }
+       else
+	  xf86DrvMsg(pScreen->myNum, X_INFO,
+		     "[drm] Initialized kernel agp heap manager, %d\n",
+		     info->agpTexMapSize);
+    }    
+    else
+       xf86DrvMsg(pScreen->myNum, X_INFO,
+		  "[drm] Kernel module too old (1.%d) for agp heap manager\n",
+		  info->drmMinor);
+}
+
 /* Add a map for the vertex buffers that will be accessed by any
    DRI-based clients. */
 static Bool RADEONDRIBufInit(RADEONInfoPtr info, ScreenPtr pScreen)
@@ -1103,8 +1130,8 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
                 version->version_major,
                 version->version_minor,
                 version->version_patchlevel);
-	    info->drmMinor = version->version_minor;
 	}
+	info->drmMinor = version->version_minor;
 	drmFreeVersion(version);
     }
 
@@ -1190,6 +1217,9 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
 	RADEONDRICloseScreen(pScreen);
 	return FALSE;
     }
+
+    /* Initialize kernel agp memory manager */
+    RADEONDRIAgpHeapInit(info, pScreen);
 
     /* Initialize and start the CP if required */
     RADEONDRICPInit(pScrn);
