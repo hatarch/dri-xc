@@ -33,6 +33,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include <stdlib.h>
+#include <dlfcn.h>
 
 #include "r200_context.h"
 #include "r200_ioctl.h"
@@ -58,6 +59,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mem.h"
 #include "matrix.h"
 #include "extensions.h"
+#include "state.h"
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
@@ -681,6 +683,21 @@ r200OpenCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 }
 
 
+static void *
+r200AllocateAGP(GLsizei size, GLfloat readfreq, GLfloat writefreq, GLfloat priority)
+{
+   printf("r200::glXAllocateMemoryNV(%d, %f, %f, %f) not implemented yet.\n",
+          size, readfreq, writefreq, priority);
+   return NULL;
+}
+
+
+static void
+r200FreeAGP(GLvoid *pointer)
+{
+   printf("r200::glXFreeMemoryNV(%p) not implemented yet.\n", pointer);
+}
+
 
 /* This function is called by libGL.so as soon as libGL.so is loaded.
  * This is where we'd register new extension functions with the dispatcher.
@@ -688,6 +705,25 @@ r200OpenCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 void
 __driRegisterExtensions( void )
 {
+   /* dlopen ourself */
+   void *dll = dlopen(NULL, RTLD_GLOBAL);
+   if (dll) {
+      /* get pointer to libGL's __glXRegisterGLXFunction, if it exists */
+      typedef void *(*registerFunc)(const char *funcName, void *funcAddr);
+      registerFunc reg = (registerFunc) dlsym(dll, "__glXRegisterGLXFunction");
+      if (reg) {
+         /* register our GLX extensions with libGL */
+         void *p;
+         p = reg("glXAllocateMemoryNV", (void *) r200AllocateAGP);
+         if (p)
+            ;  /* XXX already registered - what to do, wrap? */
+
+         p = reg("glXFreeMemoryNV", (void *) r200FreeAGP);
+         if (p)
+            ;  /* XXX already registered - what to do, wrap? */
+      }
+      dlclose(dll);
+   }
 }
 
 
