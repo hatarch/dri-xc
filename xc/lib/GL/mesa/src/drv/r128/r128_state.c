@@ -362,6 +362,52 @@ static void r128DDScissor( GLcontext *ctx,
    r128ctx->ScissorRect.y2 = r128ctx->driDrawable->h - y;
 }
 
+void r128SetClipRects( r128ContextPtr r128ctx,
+		       XF86DRIClipRectPtr pc, int nc )
+{
+   CARD32 aux_sc_cntl = 0x00000000;
+
+   if ( !pc ) return;
+
+   switch ( nc ) {
+   case 3:
+      R128CCE0( R128_CCE_PACKET0, R128_AUX3_SC_LEFT, 3 );
+      R128CCE( pc[2].x1   + r128ctx->drawX );
+      R128CCE( pc[2].x2-1 + r128ctx->drawX );
+      R128CCE( pc[2].y1   + r128ctx->drawY );
+      R128CCE( pc[2].y2-1 + r128ctx->drawY );
+
+      aux_sc_cntl |= R128_AUX3_SC_EN | R128_AUX3_SC_MODE_OR;
+
+   case 2:
+      R128CCE0( R128_CCE_PACKET0, R128_AUX2_SC_LEFT, 3 );
+      R128CCE( pc[1].x1   + r128ctx->drawX );
+      R128CCE( pc[1].x2-1 + r128ctx->drawX );
+      R128CCE( pc[1].y1   + r128ctx->drawY );
+      R128CCE( pc[1].y2-1 + r128ctx->drawY );
+
+      aux_sc_cntl |= R128_AUX2_SC_EN | R128_AUX2_SC_MODE_OR;
+
+   case 1:
+      R128CCE0( R128_CCE_PACKET0, R128_AUX1_SC_LEFT, 3 );
+      R128CCE( pc[0].x1   + r128ctx->drawX );
+      R128CCE( pc[0].x2-1 + r128ctx->drawX );
+      R128CCE( pc[0].y1   + r128ctx->drawY );
+      R128CCE( pc[0].y2-1 + r128ctx->drawY );
+
+      aux_sc_cntl |= R128_AUX1_SC_EN | R128_AUX1_SC_MODE_OR;
+      break;
+
+   default:
+      return;
+   }
+
+   R128CCE0( R128_CCE_PACKET0, R128_AUX_SC_CNTL, 0 );
+   R128CCE( aux_sc_cntl );
+
+   R128CCE_SUBMIT_PACKET();
+}
+
 
 /* =============================================================
  * Culling

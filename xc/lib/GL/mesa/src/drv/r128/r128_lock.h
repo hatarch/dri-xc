@@ -148,13 +148,13 @@ extern int   prevLockLine;
                                                                         \
 	for (_nc = _dPriv->numClipRects; _nc > 0; _nc -= 3, _pc += 3) { \
 	    _sc = (_nc <= 3) ? _nc : 3;                                 \
-	    r128SetClipRects(CC, _pc, _sc)
+	    /*r128SetClipRects(CC, _pc, _sc)*/
 
 /* FIXME: This should be a function call to turn off aux clipping */
 #define END_CLIP_LOOP(CC)                                               \
-	    R128CCE0(R128_CCE_PACKET0, R128_AUX_SC_CNTL, 0);            \
+	    /*R128CCE0(R128_CCE_PACKET0, R128_AUX_SC_CNTL, 0);            \
 	    R128CCE(0x00000000);                                        \
-	    R128CCE_SUBMIT_PACKET();                                    \
+	    R128CCE_SUBMIT_PACKET();*/                                    \
 	}                                                               \
     } while (0)
 

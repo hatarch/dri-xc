@@ -138,6 +138,15 @@ int drmR128EngineFlush( int fd )
    }
 }
 
+int drmR128WaitForIdle( int fd )
+{
+   if ( ioctl( fd, DRM_IOCTL_R128_IDLE, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
 int drmR128SubmitPacket( int fd, void *buffer, int *count, int flags )
 {
    drm_r128_packet_t packet;
