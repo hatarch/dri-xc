@@ -36,6 +36,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_mesa.h"
 #include "r128_state.h"
 #include "r128_reg.h"
+#include "r128_cce.h"
 
 static int INPLL(r128ScreenPtr pScrn, int addr)
 {
@@ -93,6 +94,8 @@ void R128WaitForFifoFunction(r128ScreenPtr pScrn, int entries)
 				    & R128_GUI_FIFOCNT_MASK);
 	    if (pScrn->MMIOFifoSlots >= entries) return;
 	}
+	R128_DEBUG(("Reseting Engine: GUI_STAT = 0x%08x\n",
+		    INREG(R128_GUI_STAT)));
 	R128EngineReset(pScrn);
     }
 }
@@ -111,6 +114,8 @@ void R128WaitForIdle(r128ScreenPtr pScrn)
 		return;
 	    }
 	}
+	R128_DEBUG(("Reseting Engine: GUI_STAT = 0x%08x\n",
+		    INREG(R128_GUI_STAT)));
 	R128EngineReset(pScrn);
     }
 }
@@ -125,6 +130,8 @@ void R128CCEWaitForFifoFunction(r128ScreenPtr pScrn, int entries)
 	    pScrn->CCEFifoSlots = INREG(R128_PM4_STAT) & R128_PM4_FIFOCNT_MASK;
 	    if (pScrn->CCEFifoSlots >= entries) return;
 	}
+	R128_DEBUG(("Reseting Engine: PM4_STAT = 0x%08x\n",
+		    INREG(R128_PM4_STAT)));
 	R128EngineReset(pScrn);
     }
 }
@@ -144,6 +151,34 @@ void R128CCEWaitForIdle(r128ScreenPtr pScrn)
 		return;
 	    }
 	}
+	R128_DEBUG(("Reseting Engine: PM4_STAT = 0x%08x\n",
+		    INREG(R128_PM4_STAT)));
 	R128EngineReset(pScrn);
     }
+}
+
+/* NOTE: This function must be called before using the CCE */
+void R128CCEStart(r128ScreenPtr pScrn)
+{
+    unsigned char *R128MMIO = pScrn->mmio;
+
+    R128WaitForIdle(pScrn);
+    OUTREG(R128_PM4_BUFFER_CNTL, pScrn->CCEMode);
+    (void)INREG(R128_PM4_BUFFER_ADDR); /* as per the sample code */
+    OUTREG(R128_PM4_MICRO_CNTL, R128_PM4_MICRO_FREERUN);
+}
+
+/* NOTE: This function must be called before using the standard MMIO
+   mode for the X server.  Also, this function is not (currently) called
+   by the client-side DRI driver; rather, it is only called in the X
+   server when the X server's context is swapped in. */
+void R128CCEEnd(r128ScreenPtr pScrn)
+{
+    unsigned char *R128MMIO = pScrn->mmio;
+
+    R128CCEWaitForIdle(pScrn);
+    OUTREGP(R128_PM4_BUFFER_DL_WPTR,
+	    R128_PM4_BUFFER_DL_DONE, ~R128_PM4_BUFFER_DL_DONE);
+    OUTREG(R128_PM4_MICRO_CNTL, 0);
+    OUTREG(R128_PM4_BUFFER_CNTL, R128_PM4_NONPM4);
 }

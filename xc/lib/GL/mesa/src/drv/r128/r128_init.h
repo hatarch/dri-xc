@@ -48,5 +48,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_screen.h"
 #include "r128_context.h"
 
+#define DEBUG
+#ifdef  DEBUG
+#include <stdio.h>
+#define R128_DEBUG(p) printf p
+#endif
+
 #endif
 #endif /* _R128_INIT_H_ */

@@ -1,0 +1,115 @@
+/* $XFree86$ */
+/**************************************************************************
+
+Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
+                                               Cedar Park, Texas. 
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+on the rights to use, copy, modify, merge, publish, distribute, sub
+license, and/or sell copies of the Software, and to permit persons to whom
+the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
+ATI, PRECISION INSIGHT AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**************************************************************************/
+
+/*
+ * Authors:
+ *   Kevin E. Martin <kevin@precisioninsight.com>
+ *
+ */
+
+#ifndef _R128_CCE_H_
+#define _R128_CCE_H_
+
+#ifdef GLX_DIRECT_RENDERING
+
+#define R128_USE_CCE_PIO_MODE
+#ifdef  R128_USE_CCE_PIO_MODE
+
+#define R128CCE_BEGIN(n)                                                     \
+    do {                                                                     \
+	LOCK_HARDWARE(r128ctx);                                              \
+	R128WaitForFifo(r128ctx->r128Screen, (n));                           \
+    } while (0)
+#define R128CCE(v)                                                           \
+    do {                                                                     \
+	OUTREG(r128ctx->r128Screen->CCEFifoAddr, (v));                       \
+	r128ctx->r128Screen->CCEFifoAddr ^= 0x0004;                          \
+    } while (0)
+#define R128CCE_END()                                                        \
+    do {                                                                     \
+	if (r128ctx->r128Screen->CCEFifoAddr != R128_PM4_FIFO_DATA_EVEN) {   \
+	    OUTREG(r128ctx->r128Screen->CCEFifoAddr, R128_CCE_PACKET2);      \
+	    r128ctx->r128Screen->CCEFifoAddr ^= 0x0004;                      \
+	}                                                                    \
+	UNLOCK_HARDWARE(r128ctx);                                            \
+    } while (0)
+
+#define R128CCE_BEGIN_LOCKED(n)                                              \
+    do {                                                                     \
+	R128WaitForFifo(r128ctx->r128Screen, (n));                           \
+    } while (0)
+#define R128CCE_WAIT_LOCKED(n)                                               \
+    do {                                                                     \
+	R128WaitForFifo(r128ctx->r128Screen, (n));                           \
+    } while (0)
+#define R128CCE_END_LOCKED()                                                 \
+    do {                                                                     \
+	if (r128ctx->r128Screen->CCEFifoAddr != R128_PM4_FIFO_DATA_EVEN) {   \
+	    OUTREG(r128ctx->r128Screen->CCEFifoAddr, R128_CCE_PACKET2);      \
+	    r128ctx->r128Screen->CCEFifoAddr ^= 0x0004;                      \
+	}                                                                    \
+    } while (0)
+
+#else
+
+#define R128CCE_BEGIN(n)
+#define R128CCE(v)
+#define R128CCE_END()
+
+#endif
+
+#define R128_TIMEOUT 2000000
+
+#define R128WaitForFifo(pScrn, entries)                                      \
+do {                                                                         \
+    if (pScrn->MMIOFifoSlots < entries)                                      \
+	R128WaitForFifoFunction(pScrn, entries);                             \
+    pScrn->MMIOFifoSlots -= entries;                                         \
+} while (0)
+
+#define R128CCEWaitForFifo(pScrn, entries)                                   \
+do {                                                                         \
+    if (pScrn->CCEFifoSlots < entries)                                       \
+	R128CCEWaitForFifoFunction(pScrn, entries);                          \
+    pScrn->CCEFifoSlots -= entries;                                          \
+} while (0)
+
+extern void R128EngineFlush(r128ScreenPtr pScrn);
+extern void R128EngineReset(r128ScreenPtr pScrn);
+
+extern void R128WaitForFifoFunction(r128ScreenPtr pScrn, int entries);
+extern void R128WaitForIdle(r128ScreenPtr pScrn);
+
+extern void R128CCEWaitForFifoFunction(r128ScreenPtr pScrn, int entries);
+extern void R128CCEWaitForIdle(r128ScreenPtr pScrn);
+
+extern void R128CCEStart(r128ScreenPtr pScrn);
+extern void R128CCEEnd(r128ScreenPtr pScrn);
+
+#endif
+#endif /* _R128_CCE_H_ */

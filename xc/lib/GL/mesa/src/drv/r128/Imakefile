@@ -23,9 +23,9 @@ MESA_INCLUDES = -I. -I.. -I../../include
 
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
-      DRISRCS = r128_xmesa.c r128_screen.c r128_dd.c r128_state.c \
+      DRISRCS = r128_xmesa.c r128_cce.c r128_dd.c r128_state.c \
 		r128_span.c r128_depth.c r128_tex.c
-      DRIOBJS = r128_xmesa.o r128_screen.o r128_dd.o r128_state.o \
+      DRIOBJS = r128_xmesa.o r128_cce.o r128_dd.o r128_state.o \
 		r128_span.o r128_depth.o r128_tex.o
 
 	 SRCS = $(DRISRCS)

@@ -39,6 +39,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_lock.h"
 #include "r128_state.h"
 #include "r128_reg.h"
+#include "r128_cce.h"
 
 #if 1
 /* FIXME: FOR TESTING A SIMPLE DRAWING FUNCTION */
@@ -48,41 +49,39 @@ static void tfunc(GLcontext *ctx, GLuint v1, GLuint v2, GLuint v3, GLuint pv)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
     unsigned char *R128MMIO = r128ctx->r128Screen->mmio;
-    static int x, y;
+#if 1
+
+    R128CCE_BEGIN(12);
+    R128CCE(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM | (10 << 16));
+    R128CCE(0);
+    R128CCE(0x00030034);
+    R128CCE(ctx->VB->Win.data[v1][0]);
+    R128CCE(ctx->VB->Win.data[v1][1]);
+    R128CCE(ctx->VB->Win.data[v1][2]/65536.0);
+    R128CCE(ctx->VB->Win.data[v2][0]);
+    R128CCE(ctx->VB->Win.data[v2][1]);
+    R128CCE(ctx->VB->Win.data[v2][2]/65536.0);
+    R128CCE(ctx->VB->Win.data[v3][0]);
+    R128CCE(ctx->VB->Win.data[v3][1]);
+    R128CCE(ctx->VB->Win.data[v3][2]/65536.0);
+    R128CCE_END();
+#else
+    int x, y;
     
     x = ctx->VB->Win.data[v1][0];
     y = ctx->VB->Win.data[v1][1];
 
-    LOCK_HARDWARE(r128ctx);
-
-#if 0
-    /* This is handled in r128UpdateState (below) */
-    R128WaitForIdle(r128ctx->r128Screen);
-    OUTREG(R128_PM4_BUFFER_CNTL, R128_PM4_192_DWORD_CCE_PIO);
-    (void)INREG(R128_PM4_BUFFER_ADDR);
-    OUTREG(R128_PM4_MICRO_CNTL, R128_PM4_MICRO_FREERUN);
+    R128CCE_BEGIN(6);
+    R128CCE(R128_CCE_PACKET3_CNTL_PAINT | (3 << 16));
+    R128CCE((R128_GMC_BRUSH_SOLID_COLOR
+	     | R128_GMC_SRC_DATATYPE_COLOR
+	     | (6 << 8) /* GMC_DST_DATATYPE(6=32bpp) */
+	     | R128_ROP3_P));
+    R128CCE((random() / (double)RAND_MAX) * 16777216);
+    R128CCE(x | (y<<16));
+    R128CCE((x+10)|((y+10)<<16));
+    R128CCE_END();
 #endif
-
-    OUTREG(R128_PM4_FIFO_DATA_EVEN, R128_CCE_PACKET3_CNTL_PAINT | (3 << 16));
-    OUTREG(R128_PM4_FIFO_DATA_ODD,  (R128_GMC_BRUSH_SOLID_COLOR
-				     | R128_GMC_SRC_DATATYPE_COLOR
-				     | (6 << 8) /* GMC_DST_DATATYPE(6=32bpp) */
-				     | R128_ROP3_P));
-    OUTREG(R128_PM4_FIFO_DATA_EVEN, (random() / (double)RAND_MAX) * 16777216);
-    OUTREG(R128_PM4_FIFO_DATA_ODD,  x | (y<<16));
-    OUTREG(R128_PM4_FIFO_DATA_EVEN, (x+10)|((y+10)<<16));
-    OUTREG(R128_PM4_FIFO_DATA_ODD,  R128_CCE_PACKET2);
-
-#if 0
-    /* This is handled in the X server (R128SwapContextPrivate) */
-    R128CCEWaitForIdle(r128ctx->r128Screen);
-    OUTREGP(R128_PM4_BUFFER_DL_WPTR,
-	    R128_PM4_BUFFER_DL_DONE, ~R128_PM4_BUFFER_DL_DONE);
-    OUTREG(R128_PM4_MICRO_CNTL, 0);
-    OUTREG(R128_PM4_BUFFER_CNTL, R128_PM4_NONPM4);
-#endif
-
-    UNLOCK_HARDWARE(r128ctx);
 }
 static void qfunc(GLcontext *ctx, GLuint v1, GLuint v2, GLuint v3, GLuint v4, GLuint pv)
 {
@@ -246,224 +245,280 @@ void r128DDInitStateFuncs(GLcontext *ctx)
 
 void r128DDInitState(r128ContextPtr r128ctx)
 {
-#if 0
     int dst_bpp, pitch;
 
     pitch = r128ctx->r128Screen->fbStride * r128ctx->r128Screen->bpp/8;
 
     switch (r128ctx->r128Screen->bpp) {
     case 8:
-	dst_bpp = DST_8BPP;
+	dst_bpp = R128_GMC_DST_8BPP_CI;
 	break;
     case 16:
-	if (r128ctx->r128Screen->depth == 15) dst_bpp = DST_15BPP;
-	else                                  dst_bpp = DST_16BPP;
+	if (r128ctx->r128Screen->depth == 15) dst_bpp = R128_GMC_DST_15BPP;
+	else                                  dst_bpp = R128_GMC_DST_16BPP;
 	break;
     case 24:
-	dst_bpp = DST_24BPP;
+	dst_bpp = R128_GMC_DST_24BPP;
 	break;
     case 32:
-	dst_bpp = DST_32BPP;
+    default:
+	dst_bpp = R128_GMC_DST_32BPP;
 	break;
     }
 
     r128ctx->regs.scale_3d_cntl = 
-	SCALE_3D_CNTL_SCALE_DITHER_ERR_DIFF |
-	SCALE_3D_CNTL_TEX_CACHE_SIZE_FULL |
-	SCALE_3D_CNTL_DITHER_INIT_RESET |
-	SCALE_3D_CNTL_ROUND_EN_OFF |
-	SCALE_3D_CNTL_TEX_CACHE_DIS_OFF |
-	SCALE_3D_CNTL_SCALE_3D_FN_TMAP_SHADE |
-	SCALE_3D_CNTL_SCALE_PIX_REP_BLEND |
-	SCALE_3D_CNTL_TEX_CACHE_SPLIT_OFF |
-	SCALE_3D_CNTL_APPLE_YUV_MODE_OFF |
-	SCALE_3D_CNTL_TEX_CACHE_PAL_MODE_OFF |
-	SCALE_3D_CNTL_ALPHA_COMB_FNC_ADD_CLAMP |
-	SCALE_3D_CNTL_FOG_TABLE_EN_ON |
-	SCALE_3D_CNTL_SIGNED_DST_CLAMP_OFF |
-	SCALE_3D_CNTL_ALPHA_BLEND_SRC_ONE |
-	SCALE_3D_CNTL_ALPHA_BLEND_DST_ZERO |
-	SCALE_3D_CNTL_ALPHA_TEST_OP_ALWAYS |
-	SCALE_3D_CNTL_COMPOSITE_SHADOW_CMP_EQUAL |
-	SCALE_3D_CNTL_COMPOSITE_SHADOW_EN_OFF |
-	SCALE_3D_CNTL_TEX_MAP_AEN_ON |
-	SCALE_3D_CNTL_TEX_CACHE_LINE_SIZE_8QW;
+	R128_SCALE_DITHER_ERR_DIFF |
+	R128_TEX_CACHE_SIZE_FULL |
+	R128_DITHER_INIT_RESET |
+	R128_SCALE_3D_TEXMAP_SHADE |
+	R128_SCALE_PIX_BLEND |
+	R128_ALPHA_COMB_ADD_CLAMP |
+	R128_FOG_TABLE |
+	R128_ALPHA_BLEND_SRC_ONE |
+	R128_ALPHA_BLEND_DST_ZERO |
+	R128_ALPHA_TEST_ALWAYS |
+	R128_COMPOSITE_SHADOW_CMP_EQUAL |
+	R128_TEX_MAP_ALPHA_IN_TEXTURE |
+	R128_TEX_CACHE_LINE_SIZE_8QW;
 
-    r128->regs.dst_pitch_offset_c = pitch << 21;
+    r128ctx->regs.dst_pitch_offset_c = pitch << R128_PITCH_SHIFT;
 
-    r128->regs.dp_gui_master_cntl = 
-	GMC_SRC_PITCH_OFFSET_DEFAULT |
-	GMC_DST_PITCH_OFFSET_LEAVE |
-	GMC_SRC_CLIP_DEFAULT |
-	GMC_DST_CLIP_DEFAULT |
-	GMC_BRUSH_SOLIDCOLOR |
-	(dst_bpp << 8) |
-	GMC_SRC_DSTCOLOR |
-	GMC_BYTE_ORDER_MSB_TO_LSB |
-	GMC_DP_CONVERSION_TEMP_6500 |
-	ROP3_SRCCOPY |
-	GMC_DP_SRC_RECT |
-	GMC_3D_FCN_EN_SET |
-	GMC_DST_CLR_CMP_FCN_CLEAR |
-	GMC_AUX_CLIP_CLEAR |
-	GMC_WRITE_MASK_SET;
+    r128ctx->regs.dp_gui_master_cntl = 
+	R128_GMC_DST_PITCH_OFFSET_CNTL |
+	R128_GMC_BRUSH_SOLID_COLOR |
+	(dst_bpp << R128_GMC_DST_DATATYPE_SHIFT) |
+	R128_GMC_SRC_DATATYPE_COLOR |
+	R128_GMC_BYTE_MSB_TO_LSB |
+	R128_GMC_CONVERSION_TEMP_6500 |
+	R128_ROP3_S |
+	R128_DP_SRC_SOURCE_MEMORY |
+	R128_GMC_3D_FCN_EN |
+	R128_GMC_CLR_CMP_CNTL_DIS |
+	R128_AUX_CLIP_DIS |
+	R128_GMC_WR_MSK_DIS;
 
-    r128->regs.sc_top_left_c     = 0x00000000;
-    r128->regs.sc_bottom_right_c = 0x1FFF1FFF;
-    r128->regs.z_offset_c        = 0x00000000;
-    r128->regs.z_pitch_c         = pitch;
+    r128ctx->regs.sc_top_left_c     = 0x00000000;
+    r128ctx->regs.sc_bottom_right_c = 0x1FFF1FFF;
+    r128ctx->regs.z_offset_c        = 0x00000000;
+    r128ctx->regs.z_pitch_c         = pitch;
 
-    r128->regs.z_sten_cntl_c = 
-	Z_STEN_CNTL_Z_PIX_WIDTH_16 |
-	Z_STEN_CNTL_Z_TEST_LESSEQUAL |
-	Z_STEN_CNTL_STENCIL_TEST_ALWAYS |
-	Z_STEN_CNTL_STENCIL_S_FAIL_OP_KEEP |
-	Z_STEN_CNTL_STENCIL_ZPASS_OP_KEEP |
-	Z_STEN_CNTL_STENCIL_ZFAIL_OP_KEEP;
+    r128ctx->regs.z_sten_cntl_c = 
+	R128_Z_PIX_WIDTH_16 |
+	R128_Z_TEST_LESSEQUAL |
+	R128_STENCIL_TEST_ALWAYS |
+	R128_STENCIL_S_FAIL_KEEP |
+	R128_STENCIL_ZPASS_KEEP |
+	R128_STENCIL_ZFAIL_KEEP;
 
-    r128->regs.tex_cntl_c = 
-	TEX_CNTL_Z_EN_OFF |
-	TEX_CNTL_Z_MASK_EN |
-	TEX_CNTL_STENCIL_EN_OFF |
-	TEX_CNTL_TEX_EN_SHADE |
-	TEX_CNTL_SECONDARY_TEX_EN_OFF |
-	TEX_CNTL_FOG_EN_OFF |
-	TEX_CNTL_DITHRE_EN_OFF |
-	TEX_CNTL_ALPHA_EN_OFF |
-	TEX_CNTL_ALPHA_TEST_EN_OFF |
-	TEX_CNTL_SPEC_LIGHT_EN_OFF |
-	TEX_CNTL_TEX_CHROMA_KEY_EN_OFF |
-	TEX_CNTL_AMASK_EN_OFF |
-	TEX_CNTL_LIGHT_FN_DIS |
-	TEX_CNTL_ALPHA_LIGHT_FN_DIS |
-	TEX_CNTL_TEX_CACHE_FLUSH_OFF |
-	(0xfL << 24);
+    r128ctx->regs.tex_cntl_c = 
+	R128_Z_WRITE_ENABLE |
+	R128_SHADE_ENABLE |
+	R128_ALPHA_IN_TEX_COMPLETE_A |
+	R128_LIGHT_DIS |
+	R128_ALPHA_LIGHT_DIS |
+	(0x0f << R128_LOD_BIAS_SHIFT);
 
-    r128->regs.misc_3d_state_cntl_reg = 
-	MISC_3D_STATE_SCALE_3D_FN_TMAP_SHADE |
-	MISC_3D_STATE_SCALE_PIX_REP_REPLICATE |
-	MISC_3D_STATE_ALPHA_COMB_FNC_ADD_CLAMP |
-	MISC_3D_STATE_FOG_TABLE_EN_TABLE_FOG |
-	MISC_3D_STATE_ALPHA_BLEND_SRC_ONE |
-	MISC_3D_STATE_ALPHA_BLEND_DST_ZERO |
-	MISC_3D_STATE_ALPHA_TEST_OP_ALWAYS;
+    r128ctx->regs.misc_3d_state_cntl_reg = 
+	R128_SCALE_3D_TEXMAP_SHADE |
+	R128_SCALE_PIX_REPLICATE |
+	R128_ALPHA_COMB_ADD_CLAMP |
+	R128_FOG_TABLE |
+	R128_ALPHA_BLEND_SRC_ONE |
+	R128_ALPHA_BLEND_DST_ZERO |
+	R128_ALPHA_TEST_ALWAYS;
 
-    r128->regs.texture_clr_cmp_clr_c = 0x00000000;
-    r128->regs.texture_clr_cmp_msk_c = 0xffffffff;
-    r128->regs.fog_color_c           = 0x00808080;
+    r128ctx->regs.texture_clr_cmp_clr_c = 0x00000000;
+    r128ctx->regs.texture_clr_cmp_msk_c = 0xffffffff;
+    r128ctx->regs.fog_color_c           = 0x00808080;
 
-    r128->regs.prim_tex_cntl_c =
-	PRIM_TEX_CNTL_PRIM_MIN_BLEND_FN_NEAREST |
-	PRIM_TEX_CNTL_PRIM_MAG_BLEND_FN_NEAREST |
-	PRIM_TEX_CNTL_MIP_MAP_DIS_ON |
-	PRIM_TEX_CNTL_PRIM_TEX_CLAMP_MODE_S_WRAP |
-	PRIM_TEX_CNTL_PRIM_TEX_WRAP_S_OFF |
-	PRIM_TEX_CNTL_PRIM_TEX_CLAMP_MODE_T_WRAP |
-	PRIM_TEX_CNTL_PRIM_TEX_WRAP_T_OFF |
-	PRIM_TEX_CNTL_PRIM_TEX_PERSPECTIVE_DIS_OFF;
+    r128ctx->regs.prim_tex_cntl_c =
+	R128_MIN_BLEND_NEAREST |
+	R128_MAG_BLEND_NEAREST |
+	R128_MIP_MAP_DISABLE |
+	R128_TEX_CLAMP_S_WRAP |
+	R128_TEX_CLAMP_T_WRAP;
 
-    r128->regs.prim_texture_combine_cntl_c =
-	TEX_COMBINE_CNTL_COMB_FNC_MODULATE |
-	TEX_COMBINE_CNTL_COLOR_FACTOR_TEX |
-	TEX_COMBINE_CNTL_INPUT_FACTOR_INT_COLOR |
-	TEX_COMBINE_CNTL_COMB_FNC_ALPHA_COPY |
-	TEX_COMBINE_CNTL_ALPHA_FACTOR_TEX_ALPHA |
-	TEX_COMBINE_CNTL_INP_FACTOR_ALPHA_INT_ALPHA;
+    r128ctx->regs.prim_texture_combine_cntl_c =
+	R128_COMB_MODULATE |
+	R128_COLOR_FACTOR_TEX |
+	R128_INPUT_FACTOR_INT_COLOR |
+	R128_COMB_ALPHA_COPY |
+	R128_ALPHA_FACTOR_TEX_ALPHA |
+	R128_INP_FACTOR_A_INT_ALPHA;
 
-    r128->regs.tex_size_pitch_c     = 0x00000000;
-    r128->regs.prim_tex_0_offset_c  = 0x00000000;
-    r128->regs.prim_tex_1_offset_c  = 0x00000000;
-    r128->regs.prim_tex_2_offset_c  = 0x00000000;
-    r128->regs.prim_tex_3_offset_c  = 0x00000000;
-    r128->regs.prim_tex_4_offset_c  = 0x00000000;
-    r128->regs.prim_tex_5_offset_c  = 0x00000000;
-    r128->regs.prim_tex_6_offset_c  = 0x00000000;
-    r128->regs.prim_tex_7_offset_c  = 0x00000000;
-    r128->regs.prim_tex_8_offset_c  = 0x00000000;
-    r128->regs.prim_tex_9_offset_c  = 0x00000000;
-    r128->regs.prim_tex_10_offset_c = 0x00000000;
+    r128ctx->regs.tex_size_pitch_c     =
+	(0 << R128_TEX_PITCH_SHIFT) |
+	(0 << R128_TEX_SIZE_SHIFT) |
+	(0 << R128_TEX_HEIGHT_SHIFT) |
+	(0 << R128_TEX_MIN_SIZE_SHIFT) |
+	(0 << R128_SEC_TEX_PITCH_SHIFT) |
+	(0 << R128_SEC_TEX_SIZE_SHIFT) |
+	(0 << R128_SEC_TEX_HEIGHT_SHIFT) |
+	(0 << R128_SEC_TEX_MIN_SIZE_SHIFT);
 
-    r128->regs.sec_tex_cntl_c =
-	SEC_TEX_CNTL_SEC_SRC_SEL_ST_0;
+    r128ctx->regs.prim_tex_0_offset_c  = 0x00000000;
+    r128ctx->regs.prim_tex_1_offset_c  = 0x00000000;
+    r128ctx->regs.prim_tex_2_offset_c  = 0x00000000;
+    r128ctx->regs.prim_tex_3_offset_c  = 0x00000000;
+    r128ctx->regs.prim_tex_4_offset_c  = 0x00000000;
+    r128ctx->regs.prim_tex_5_offset_c  = 0x00000000;
+    r128ctx->regs.prim_tex_6_offset_c  = 0x00000000;
+    r128ctx->regs.prim_tex_7_offset_c  = 0x00000000;
+    r128ctx->regs.prim_tex_8_offset_c  = 0x00000000;
+    r128ctx->regs.prim_tex_9_offset_c  = 0x00000000;
+    r128ctx->regs.prim_tex_10_offset_c = 0x00000000;
 
-    r128->regs.sec_tex_combine_cntl_c =
-	TEX_COMBINE_CNTL_COMB_FNC_DIS |
-	TEX_COMBINE_CNTL_COLOR_FACTOR_TEX |
-	TEX_COMBINE_CNTL_INPUT_FACTOR_PREV_COLOR |
-	TEX_COMBINE_CNTL_COMB_FNC_ALPHA_DIS |
-	TEX_COMBINE_CNTL_ALPHA_FACTOR_TEX_ALPHA |
-	TEX_COMBINE_CNTL_INP_FACTOR_ALPHA_PREV_ALPHA;
+    r128ctx->regs.sec_tex_cntl_c =
+	R128_SEC_SELECT_PRIM_ST;
 
-    r128->regs.sec_tex_0_offset_c   = 0x00000000;
-    r128->regs.sec_tex_1_offset_c   = 0x00000000;
-    r128->regs.sec_tex_2_offset_c   = 0x00000000;
-    r128->regs.sec_tex_3_offset_c   = 0x00000000;
-    r128->regs.sec_tex_4_offset_c   = 0x00000000;
-    r128->regs.sec_tex_5_offset_c   = 0x00000000;
-    r128->regs.sec_tex_6_offset_c   = 0x00000000;
-    r128->regs.sec_tex_7_offset_c   = 0x00000000;
-    r128->regs.sec_tex_8_offset_c   = 0x00000000;
-    r128->regs.sec_tex_9_offset_c   = 0x00000000;
-    r128->regs.sec_tex_10_offset_c  = 0x00000000;
+    r128ctx->regs.sec_tex_combine_cntl_c =
+	R128_COMB_DIS |
+	R128_COLOR_FACTOR_TEX |
+	R128_INPUT_FACTOR_PREV_COLOR |
+	R128_COMB_ALPHA_DIS |
+	R128_ALPHA_FACTOR_TEX_ALPHA |
+	R128_INP_FACTOR_A_PREV_ALPHA;
 
-    r128->regs.constant_color_c            = 0x00ffffff;
-    r128->regs.prim_texture_border_color_c = 0x00ffffff;
-    r128->regs.sec_texture_border_color_c  = 0x00ffffff;
-    r128->regs.sten_ref_mask_c             = 0xffff0000;
-    r128->regs.plane_3d_mask_c             = 0xffffffff;
+    r128ctx->regs.sec_tex_0_offset_c   = 0x00000000;
+    r128ctx->regs.sec_tex_1_offset_c   = 0x00000000;
+    r128ctx->regs.sec_tex_2_offset_c   = 0x00000000;
+    r128ctx->regs.sec_tex_3_offset_c   = 0x00000000;
+    r128ctx->regs.sec_tex_4_offset_c   = 0x00000000;
+    r128ctx->regs.sec_tex_5_offset_c   = 0x00000000;
+    r128ctx->regs.sec_tex_6_offset_c   = 0x00000000;
+    r128ctx->regs.sec_tex_7_offset_c   = 0x00000000;
+    r128ctx->regs.sec_tex_8_offset_c   = 0x00000000;
+    r128ctx->regs.sec_tex_9_offset_c   = 0x00000000;
+    r128ctx->regs.sec_tex_10_offset_c  = 0x00000000;
 
-    r128->regs.setup_cntl =
-	SETUP_CNTL_DONT_START_TRI_OFF |
-	SETUP_CNTL_DONT_START_ANY_OFF |
-	SETUP_CNTL_COLOR_FNC_GOURAUD |
-	SETUP_CNTL_PRIM_TYPE_SELECT_TRI |
-	SETUP_CNTL_TEXTURE_ST_FORMAT_MULT_W |
-	SETUP_CNTL_STARTING_VERTEX_SELECT_1 |
-	SETUP_CNTL_ENDING_VERTEX_SELECT_3 |
-	SETUP_CNTL_SU_POLY_LINE_NOT_LAST |
-	SETUP_CNTL_SUB_PIX_AMOUNT_4BITS;
+    r128ctx->regs.constant_color_c            = 0x00ffffff;
+    r128ctx->regs.prim_texture_border_color_c = 0x00ffffff;
+    r128ctx->regs.sec_texture_border_color_c  = 0x00ffffff;
+    r128ctx->regs.sten_ref_mask_c             = 0xffff0000;
+    r128ctx->regs.plane_3d_mask_c             = 0xffffffff;
 
-    r128->regs.pm4_vc_fpu_setup =
-	PM4_VC_FPU_SETUP_FRONT_DIR_CW |
-	PM4_VC_FPU_SETUP_BACKFACE_CULLING_FN_CULL |
-	PM4_VC_FPU_SETUP_FRONTFACE_CULLING_FN_REV_SOLID |
-	PM4_VC_FPU_SETUP_PM4_COLOR_FCN_GOURAUD |
-	PM4_VC_FPU_SETUP_PM4_SUB_PIX_AMOUNT_4BITS |
-	PM4_VC_FPU_SETUP_FPU_MODE_3D |
-	PM4_VC_FPU_SETUP_TRAP_DISABLE_ON |
-	PM4_VC_FPU_SETUP_EDGE_ANTIALIAS_OFF |
-	PM4_VC_FPU_SETUP_SUPERSAMPLE_OFF |
-	PM4_VC_FPU_SETUP_XFACTOR_2 |
-	PM4_VC_FPU_SETUP_YFACTOR_2 |
-	PM4_VC_FPU_SETUP_FLAT_SHADE_VERTEX_D3D |
-	PM4_VC_FPU_SETUP_FPU_ROUND_EN_OFF |
-	PM4_VC_FPU_SETUP_VC_WM_SEL_8DW;
+    r128ctx->regs.setup_cntl =
+	R128_COLOR_GOURAUD |
+	R128_PRIM_TYPE_TRI |
+	R128_TEXTURE_ST_MULT_W |
+	R128_STARTING_VERTEX_1 |
+	R128_ENDING_VERTEX_3 |
+	R128_SU_POLY_LINE_NOT_LAST |
+	R128_SUB_PIX_4BITS;
 
-    r128->regs.fog_3d_table_start   = 0x00000000;
-    r128->regs.fog_3d_table_end     = 0xffffffff;
-    r128->regs.fog_3d_table_density = 0x00000000;
-#endif
+    r128ctx->regs.pm4_vc_fpu_setup =
+	R128_FRONT_DIR_CW |
+	R128_BACKFACE_CULL |
+	R128_FRONTFACE_SOLID |
+	R128_FPU_COLOR_GOURAUD |
+	R128_FPU_SUB_PIX_4BITS |
+	R128_FPU_MODE_3D |
+	R128_TRAP_BITS_DISABLE |
+	R128_XFACTOR_2 |
+	R128_YFACTOR_2 |
+	R128_FLAT_SHADE_VERTEX_OGL |
+	R128_FPU_ROUND_TRUNCATE |
+	R128_WM_SEL_8DW;
+
+    r128ctx->regs.fog_3d_table_start   = 0x00000000;
+    r128ctx->regs.fog_3d_table_end     = 0xffffffff;
+    r128ctx->regs.fog_3d_table_density = 0x00000000;
 }
 
-void r128UpdateState(r128ContextPtr r128ctx)
+/* This is only called when we have the lock */
+static void r128LoadContext(r128ContextPtr r128ctx)
 {
     unsigned char *R128MMIO = r128ctx->r128Screen->mmio;
 
-    if (r128ctx->dirty & R128_REQUIRE_QUIESCENCE) {
-	R128WaitForIdle(r128ctx->r128Screen); /* FIXME */
-    }
+    R128CCE_BEGIN_LOCKED(2);
 
-    if (r128ctx->dirty & R128_START_CCE) {
-	OUTREG(R128_PM4_BUFFER_CNTL, R128_PM4_192_DWORD_CCE_PIO);
-	(void)INREG(R128_PM4_BUFFER_ADDR);
-	OUTREG(R128_PM4_MICRO_CNTL, R128_PM4_MICRO_FREERUN);
-    }
+    R128CCE(R128_CCE_PACKET0 | (0  << 16) | (R128_SCALE_3D_CNTL >> 2));
+    R128CCE(r128ctx->regs.scale_3d_cntl);
 
-    if (r128ctx->dirty & R128_UPDATE_CONTEXT) {
-    }
+    R128CCE_WAIT_LOCKED(27);
+    R128CCE(R128_CCE_PACKET0 | (25 << 16) | (R128_DST_PITCH_OFFSET_C >> 2));
+    R128CCE(r128ctx->regs.dst_pitch_offset_c);
+    R128CCE(r128ctx->regs.dp_gui_master_cntl);
+    R128CCE(r128ctx->regs.sc_top_left_c);
+    R128CCE(r128ctx->regs.sc_bottom_right_c);
+    R128CCE(r128ctx->regs.z_offset_c);
+    R128CCE(r128ctx->regs.z_pitch_c);
+    R128CCE(r128ctx->regs.z_sten_cntl_c);
+    R128CCE(r128ctx->regs.tex_cntl_c);
+    R128CCE(r128ctx->regs.misc_3d_state_cntl_reg);
+    R128CCE(r128ctx->regs.texture_clr_cmp_clr_c);
+    R128CCE(r128ctx->regs.texture_clr_cmp_msk_c);
+    R128CCE(r128ctx->regs.fog_color_c);
+    R128CCE(r128ctx->regs.prim_tex_cntl_c);
+    R128CCE(r128ctx->regs.prim_texture_combine_cntl_c);
+    R128CCE(r128ctx->regs.tex_size_pitch_c);
+    R128CCE(r128ctx->regs.prim_tex_0_offset_c);
+    R128CCE(r128ctx->regs.prim_tex_1_offset_c);
+    R128CCE(r128ctx->regs.prim_tex_2_offset_c);
+    R128CCE(r128ctx->regs.prim_tex_3_offset_c);
+    R128CCE(r128ctx->regs.prim_tex_4_offset_c);
+    R128CCE(r128ctx->regs.prim_tex_5_offset_c);
+    R128CCE(r128ctx->regs.prim_tex_6_offset_c);
+    R128CCE(r128ctx->regs.prim_tex_7_offset_c);
+    R128CCE(r128ctx->regs.prim_tex_8_offset_c);
+    R128CCE(r128ctx->regs.prim_tex_9_offset_c);
+    R128CCE(r128ctx->regs.prim_tex_10_offset_c);
 
-    if (r128ctx->dirty & R128_UPDATE_CLIPRECTS) {
-    }
+    R128CCE_WAIT_LOCKED(19);
+    R128CCE(R128_CCE_PACKET0 | (17 << 16) | (R128_SEC_TEX_CNTL_C >> 2));
+    R128CCE(r128ctx->regs.sec_tex_cntl_c);
+    R128CCE(r128ctx->regs.sec_tex_combine_cntl_c);
+    R128CCE(r128ctx->regs.sec_tex_0_offset_c);
+    R128CCE(r128ctx->regs.sec_tex_1_offset_c);
+    R128CCE(r128ctx->regs.sec_tex_2_offset_c);
+    R128CCE(r128ctx->regs.sec_tex_3_offset_c);
+    R128CCE(r128ctx->regs.sec_tex_4_offset_c);
+    R128CCE(r128ctx->regs.sec_tex_5_offset_c);
+    R128CCE(r128ctx->regs.sec_tex_6_offset_c);
+    R128CCE(r128ctx->regs.sec_tex_7_offset_c);
+    R128CCE(r128ctx->regs.sec_tex_8_offset_c);
+    R128CCE(r128ctx->regs.sec_tex_9_offset_c);
+    R128CCE(r128ctx->regs.sec_tex_10_offset_c);
+    R128CCE(r128ctx->regs.constant_color_c);
+    R128CCE(r128ctx->regs.prim_texture_border_color_c);
+    R128CCE(r128ctx->regs.sec_texture_border_color_c);
+    R128CCE(r128ctx->regs.sten_ref_mask_c);
+    R128CCE(r128ctx->regs.plane_3d_mask_c);
+
+    R128CCE_WAIT_LOCKED(2);
+    R128CCE(R128_CCE_PACKET0 | (0  << 16) | (R128_SETUP_CNTL >> 2));
+    R128CCE(r128ctx->regs.setup_cntl);
+
+    R128CCE_WAIT_LOCKED(2);
+    R128CCE(R128_CCE_PACKET0 | (0  << 16) | (R128_PM4_VC_FPU_SETUP >> 2));
+    R128CCE(r128ctx->regs.pm4_vc_fpu_setup);
+
+    R128CCE_WAIT_LOCKED(3);
+    R128CCE(R128_CCE_PACKET0 | (1  << 16) | (R128_FOG_3D_TABLE_START >> 2));
+    R128CCE(r128ctx->regs.fog_3d_table_start);
+    R128CCE(r128ctx->regs.fog_3d_table_end);
+
+    R128CCE_WAIT_LOCKED(2);
+    R128CCE(R128_CCE_PACKET0 | (0  << 16) | (R128_FOG_3D_TABLE_DENSITY >> 2));
+    R128CCE(r128ctx->regs.fog_3d_table_density);
+
+    R128CCE_END_LOCKED();
+}
+
+/* This is only called when we have the lock */
+static void r128LoadCliprects(r128ContextPtr r128ctx)
+{
+}
+
+/* This is only called when we have the lock */
+void r128UpdateState(r128ContextPtr r128ctx)
+{
+    r128ScreenPtr  r128Screen = r128ctx->r128Screen;
+
+    if (r128ctx->dirty & R128_REQUIRE_QUIESCENCE) R128WaitForIdle(r128Screen);
+    if (r128ctx->dirty & R128_START_CCE)          R128CCEStart(r128Screen);
+    if (r128ctx->dirty & R128_UPDATE_CONTEXT)     r128LoadContext(r128ctx);
+    if (r128ctx->dirty & R128_UPDATE_CLIPRECTS)   r128LoadCliprects(r128ctx);
 
     r128ctx->dirty = R128_CLEAN;
 }

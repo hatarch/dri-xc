@@ -36,6 +36,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* r128 DDX driver includes */
 #include "r128_dri.h"
+#include "r128_reg.h"
 
 /* r128 Mesa driver includes */
 #include "r128_init.h"
@@ -119,15 +120,19 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
     r128Screen->textureOffset  = r128DRIPriv->textureOffset;
     r128Screen->textureSize    = r128DRIPriv->textureSize;
 
+    r128Screen->CCEMode        = r128DRIPriv->CCEMode;
+    r128Screen->CCEFifoSize    = r128DRIPriv->CCEFifoSize;
+
     r128Screen->ringStart      = r128DRIPriv->ringStart;
     r128Screen->ringSize       = r128DRIPriv->ringSize;
     r128Screen->ringWritePtr   = &r128DRIPriv->ringWrite;
     r128Screen->ringReadPtr    = (int *)(r128Screen->agp
 					 + r128DRIPriv->ringReadOffset);
 
-    r128Screen->CCEFifoSize    = r128DRIPriv->CCEFifoSize;
+    r128Screen->MMIOFifoSlots  = 0;
+    r128Screen->CCEFifoSlots   = 0;
 
-    r128Screen->CCEMode        = r128DRIPriv->CCEMode;
+    r128Screen->CCEFifoAddr    = R128_PM4_FIFO_DATA_EVEN;
 
     r128Screen->driScreen      = sPriv;
 

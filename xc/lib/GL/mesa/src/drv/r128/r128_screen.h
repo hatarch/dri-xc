@@ -37,8 +37,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#define R128_TIMEOUT 2000000
-
 typedef struct {
     drmHandle  handle;
     drmSize    size;
@@ -79,31 +77,10 @@ typedef struct {
     int                 MMIOFifoSlots;
     int                 CCEFifoSlots;
 
+    int                 CCEFifoAddr;
+
     __DRIscreenPrivate *driScreen;
 } r128ScreenRec, *r128ScreenPtr;
-
-#define R128WaitForFifo(pScrn, entries)                                      \
-do {                                                                         \
-    if (pScrn->MMIOFifoSlots < entries)                                      \
-	R128WaitForFifoFunction(pScrn, entries);                             \
-    pScrn->MMIOFifoSlots -= entries;                                         \
-} while (0)
-
-#define R128CCEWaitForFifo(pScrn, entries)                                   \
-do {                                                                         \
-    if (pScrn->CCEFifoSlots < entries)                                       \
-	R128CCEWaitForFifoFunction(pScrn, entries);                          \
-    pScrn->CCEFifoSlots -= entries;                                          \
-} while (0)
-
-extern void R128EngineFlush(r128ScreenPtr pScrn);
-extern void R128EngineReset(r128ScreenPtr pScrn);
-
-extern void R128WaitForFifoFunction(r128ScreenPtr pScrn, int entries);
-extern void R128WaitForIdle(r128ScreenPtr pScrn);
-
-extern void R128CCEWaitForFifoFunction(r128ScreenPtr pScrn, int entries);
-extern void R128CCEWaitForIdle(r128ScreenPtr pScrn);
 
 #endif
 #endif /* _R128_SCREEN_H_ */
