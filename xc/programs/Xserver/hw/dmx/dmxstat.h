@@ -37,8 +37,9 @@
 
 #define DMX_STAT_LENGTH     10  /* number of events for moving average */
 #define DMX_STAT_INTERVAL 1000  /* msec between printouts */
-#define DMX_STAT_BINS        6  /* number of bins */
-#define DMX_STAT_BIN0      100  /* us for bin[0] */
+#define DMX_STAT_BINS        3  /* number of bins */
+#define DMX_STAT_BIN0    10000  /* us for bin[0] */
+#define DMX_STAT_BINMULT   100  /* multiplier for next bin[] */
 
 extern int         dmxStatInterval; /* Only for dmxstat.c and dmxsync.c */
 extern void        dmxStatActivate(const char *interval, const char *displays);
@@ -46,6 +47,7 @@ extern DMXStatInfo *dmxStatAlloc(void);
 extern void        dmxStatFree(DMXStatInfo *);
 extern void        dmxStatInit(void);
 extern void        dmxStatSync(DMXScreenInfo *dmxScreen,
-                               struct timeval *stop, struct timeval *start);
+                               struct timeval *stop, struct timeval *start,
+                               unsigned long pending);
 
 #endif

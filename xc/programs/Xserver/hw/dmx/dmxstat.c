@@ -36,14 +36,19 @@
 #include "dmxstat.h"
 #include "dmxlog.h"
 
+typedef struct _DMXStatAvg {
+    int           pos;
+    int           count;
+    unsigned long value[DMX_STAT_LENGTH];
+} DMXStatAvg;
+
 struct _DMXStatInfo {
     unsigned long syncCount;
     unsigned long oldSyncCount;
 
-    int           pos;
-    int           count;
-    unsigned long usec[DMX_STAT_LENGTH];
-    
+    DMXStatAvg    usec;
+    DMXStatAvg    pending;
+
     unsigned long bins[DMX_STAT_BINS];
 };
 
@@ -58,15 +63,19 @@ static unsigned long usec(struct timeval *stop, struct timeval *start)
         + stop->tv_usec - start->tv_usec;
 }
 
-static unsigned long avg(DMXStatInfo *stat)
+static unsigned long avg(DMXStatAvg *data, unsigned long *max)
 {
     unsigned long sum;
     int           i;
 
-    if (!stat->count) return 0;
+    *max = 0;
+    if (!data->count) return 0;
 
-    for (i = 0, sum = 0; i < stat->count; i++) sum += stat->usec[i];
-    return sum / stat->count;
+    for (i = 0, sum = 0; i < data->count; i++) {
+        if (data->value[i] > *max) *max = data->value[i];
+        sum += data->value[i];
+    }
+    return sum / data->count;
 }
 
 void dmxStatActivate(const char *interval, const char *displays)
@@ -90,8 +99,16 @@ void dmxStatFree(DMXStatInfo *pt)
     if (pt) free(pt);
 }
 
+static void dmxStatValue(DMXStatAvg *data, unsigned long value)
+{
+    if (data->count != DMX_STAT_LENGTH) ++data->count;
+    if (data->pos >= DMX_STAT_LENGTH-1) data->pos = 0;
+    data->value[data->pos++] = value;
+}
+
 void dmxStatSync(DMXScreenInfo *dmxScreen,
-                 struct timeval *stop, struct timeval *start)
+                 struct timeval *stop, struct timeval *start,
+                 unsigned long pending)
 {
     DMXStatInfo   *stat   = dmxScreen->stat;
     unsigned long elapsed = usec(stop, start);
@@ -99,15 +116,15 @@ void dmxStatSync(DMXScreenInfo *dmxScreen,
     int           i;
 
     ++stat->syncCount;
-    if (stat->count != DMX_STAT_LENGTH) ++stat->count;
-    if (++stat->pos >= DMX_STAT_LENGTH) stat->pos = 0;
-    stat->usec[stat->pos] = elapsed;
+    dmxStatValue(&stat->usec, elapsed);
+    dmxStatValue(&stat->pending, pending);
+    
     for (i = 0, thresh = DMX_STAT_BIN0; i < DMX_STAT_BINS-1; i++) {
         if (elapsed < thresh) {
             ++stat->bins[i];
             break;
         }
-        thresh *= 10;
+        thresh *= DMX_STAT_BINMULT;
     }
     if (i == DMX_STAT_BINS-1) ++stat->bins[i];
 }
@@ -125,22 +142,30 @@ static CARD32 dmxStatCallback(OsTimerPtr timer, CARD32 time, pointer arg)
 
     if (!header++ || !(header % 10)) {
         dmxLog(dmxDebug,
-               " S SyncCount  Sync/s us/Sync | "
-               "<.1ms  <1ms <10ms  <.1s   <1s   >1s\n");
+               " S SyncCount  Sync/s avSync mxSync avPend mxPend | "
+               "<10ms   <1s   >1s\n");
     }
 
     if (dmxStatDisplays && dmxStatDisplays < limit) limit = dmxStatDisplays;
     for (i = 0; i < limit; i++) {
         DMXScreenInfo *dmxScreen = &dmxScreens[i];
         DMXStatInfo   *stat      = dmxScreen->stat;
+        unsigned long aSync, mSync;
+        unsigned long aPend, mPend;
         
         if (!stat) continue;
 
-        dmxLog(dmxDebug, "%2d %9lu %7lu %7lu |",
-               i,
-               stat->syncCount,
-               (stat->syncCount - stat->oldSyncCount) * 1000 / dmxStatInterval,
-               avg(stat));
+        aSync = avg(&stat->usec,    &mSync);
+        aPend = avg(&stat->pending, &mPend);
+        dmxLog(dmxDebug, "%2d %9lu %7lu %6lu %6lu %6lu %6lu |",
+               i,                                               /* S */
+               stat->syncCount,                                 /* SyncCount */
+               (stat->syncCount
+                - stat->oldSyncCount) * 1000 / dmxStatInterval, /* Sync/s */
+               aSync,                                           /* us/Sync */
+               mSync,                                           /* max/Sync */
+               aPend,                                           /* avgPend */
+               mPend);                                          /* maxPend */
         for (j = 0; j < DMX_STAT_BINS; j++)
             dmxLogCont(dmxDebug, " %5lu", stat->bins[j]);
         dmxLogCont(dmxDebug, "\n");

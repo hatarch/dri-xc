@@ -40,6 +40,8 @@
 
 static int        dmxSyncInterval;
 static OsTimerPtr dmxSyncTimer;
+static int        dmxSyncBlocked;
+static int        dmxSyncPending;
 
 static void dmxDoSync(DMXScreenInfo *dmxScreen)
 {
@@ -51,7 +53,7 @@ static void dmxDoSync(DMXScreenInfo *dmxScreen)
         gettimeofday(&start, 0);
         XSync(dmxScreen->display, False);
         gettimeofday(&stop, 0);
-        dmxStatSync(dmxScreen, &stop, &start);
+        dmxStatSync(dmxScreen, &stop, &start, dmxSyncPending);
     }
     dmxScreen->needsSync = False;
 }
@@ -60,11 +62,27 @@ static CARD32 dmxSyncCallback(OsTimerPtr timer, CARD32 time, pointer arg)
 {
     int           i;
 
-    for (i = 0; i < dmxNumScreens; i++) {
-        DMXScreenInfo *dmxScreen = &dmxScreens[i];
-        if (dmxScreen->needsSync) dmxDoSync(dmxScreen);
+    if (dmxSyncPending) {
+        for (i = 0; i < dmxNumScreens; i++) {
+            DMXScreenInfo *dmxScreen = &dmxScreens[i];
+            if (dmxScreen->needsSync) dmxDoSync(dmxScreen);
+        }
     }
-    return dmxSyncInterval;
+    dmxSyncPending = 0;
+    return 0;
+}
+
+static void dmxSyncBlockHandler(pointer blockData, OSTimePtr pTimeout,
+                                pointer pReadMask)
+{
+    TimerForce(dmxSyncTimer);
+    ++dmxSyncBlocked;
+}
+
+static void dmxSyncWakeupHandler(pointer blockData, int result,
+                                 pointer pReadMask)
+{
+    dmxSyncBlocked = 0;
 }
 
 void dmxSyncActivate(const char *interval)
@@ -76,13 +94,25 @@ void dmxSyncActivate(const char *interval)
 
 void dmxSyncInit(void)
 {
-    if (dmxSyncInterval) 
-        dmxSyncTimer = TimerSet(NULL, 0,
-                                dmxSyncInterval, dmxSyncCallback, NULL);
+    if (dmxSyncInterval) {
+        RegisterBlockAndWakeupHandlers(dmxSyncBlockHandler,
+                                       dmxSyncWakeupHandler,
+                                       NULL);
+    }
 }
 
 void dmxSync(DMXScreenInfo *dmxScreen, Bool now)
 {
-    if (dmxSyncInterval && !now) dmxScreen->needsSync = True;
-    else                         dmxDoSync(dmxScreen);
+    if (dmxSyncBlocked) {
+        dmxLog(dmxWarning, "dmxSync called after block handler\n");
+        now = True;
+    }
+    if (dmxSyncInterval && !now) {
+        dmxScreen->needsSync = True;
+        if (!dmxSyncPending++)
+            dmxSyncTimer = TimerSet(dmxSyncTimer, 0, dmxSyncInterval,
+                                    dmxSyncCallback, NULL);
+    } else {
+        dmxDoSync(dmxScreen);
+    }
 }

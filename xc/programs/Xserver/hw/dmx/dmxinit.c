@@ -415,7 +415,7 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 
     /* Initialized things that need timer hooks */
     dmxStatInit();
-    dmxSyncInit();
+    dmxSyncInit();              /* Calls RegisterBlockAndWakeupHandlers */
 
     dmxLog(dmxInfo, "Shadow framebuffer support %s\n",
 	   dmxShadowFB ? "enabled" : "disabled");
