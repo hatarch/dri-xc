@@ -82,31 +82,34 @@ int yywrap(void)
 
 void yyerror(const char *message)
 {
-    const char *pt;
+    const char *pt, *end;
     struct _entry {
         const char *from;
         const char *to;
     } *entry, list[] = {
-        { "`T_VIRTUAL'",      "\"virtual\"" },
-        { "`T_DISPLAY'",      "\"display\"" },
-        { "`T_WALL'",         "\"wall\"" },
-        { "`T_OPTION'",       "\"option\"" },
-        { "`T_DIMENSION'",    "dimension (e.g., 2x2 or 1024x768)" },
-        { "`T_OFFSET'",       "display offset (e.g., +10-10)" },
-        { "`T_ORIGIN'",       "tile origin (e.g., @1280x1024)" },
-        { "`T_STRING'",       "string" },
-        { "`T_COMMENT'",      "comment (e.g., #...)" },
-        { "`T_LINE_COMMENT'", "comment (e.g., #...)" },
-        { "`T_PARAM'",        "parameter (e.g., keyword value ...)" },
+        { "T_VIRTUAL",      "\"virtual\"" },
+        { "T_DISPLAY",      "\"display\"" },
+        { "T_WALL",         "\"wall\"" },
+        { "T_OPTION",       "\"option\"" },
+        { "T_PARAM",        "\"param\"" },
+        { "T_DIMENSION",    "dimension (e.g., 2x2 or 1024x768)" },
+        { "T_OFFSET",       "display offset (e.g., +10-10)" },
+        { "T_ORIGIN",       "tile origin (e.g., @1280x1024)" },
+        { "T_STRING",       "string" },
+        { "T_COMMENT",      "comment (e.g., #...)" },
+        { "T_LINE_COMMENT", "comment (e.g., #...)" },
         { NULL, NULL }
     };
     
     fprintf(stderr, "parse error on line %d at token \"%*.*s\"\n",
             lineno, yyleng, yyleng, yytext);
+    end = message + strlen(message);
     for (pt = message; *pt; pt++) {
-        if (*pt == '`') {
-            const char *next = strchr(pt, '\'');
-            if (!next || !*next) goto bail;
+        if (pt[0] == 'T' && pt[1] == '_') {
+            const char *next = strchr(pt, ' ');
+            if (!next || !*next) next = strchr(pt, '\0');
+            if (!next) goto bail;
+            --next;
             if (next-pt == 1 && next[1]
                 && next[2] == '\'' && next[3] == '\'') {
                 fprintf(stderr, "\"%c\"", next[1]);
@@ -120,6 +123,13 @@ void yyerror(const char *message)
                     goto cnt;
                 }
             }
+        } else if (end-pt >= 5 && pt[0] == '\'' && pt[1] == '\'' && pt[3]
+                   && pt[4] == '\'' && pt[5] == '\'') {
+            fprintf(stderr, "\"%c\"", pt[3]);
+            pt += 5;
+        } else if (end-pt >= 3 && pt[0] == '\'' && pt[1] && pt[2] == '\'') {
+            fprintf(stderr, "\"%c\"", pt[1]);
+            pt += 3;
         }
       bail:
         putc(*pt, stderr);
