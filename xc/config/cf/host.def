@@ -16,7 +16,7 @@
 #ifdef i386Architecture
 #define MesaUse3DNow
 #if HasKatmaiSupport
-/*#  define MesaUseKatmai  -don't use until illegal instruction bug is fixed */
+#  define MesaUseKatmai
 #endif
 #endif
 
