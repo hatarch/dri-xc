@@ -54,8 +54,8 @@ MESA_INCLUDES = -I. -I.. -I../../include
 XCOMM	 SRCS = $(DRISRCS) $(DRMSRCS) $(GAMMASRCS)
 XCOMM	 OBJS = $(DRIOBJS) $(DRMOBJS) $(GAMMAOBJS)
 
-	 SRCS = $(GAMMASRCS)
-	 OBJS = $(DRIOBJS) $(DRMOBJS) $(GAMMAOBJS)
+         SRCS = $(GAMMASRCS)
+         OBJS = $(DRIOBJS) $(DRMOBJS) $(GAMMAOBJS)
 
 #if !GlxBuiltInGamma
 REQUIREDLIBS += -L../../../.. -lGL
