@@ -321,7 +321,8 @@
           The default <tt>host.def</tt> file will look something like this:
           <verb>
             #define DefaultCCOptions -Wall
-            #define DefaultGcc2i386Opt -O2
+(i386)      #define DefaultGcc2i386Opt -O2
+(Alpha)     #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
             #define LibraryCDebugFlags -O2
             #define BuildServersOnly YES
             #define XF86CardDrivers vga tdfx mga r128 i810
