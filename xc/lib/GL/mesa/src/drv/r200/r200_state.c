@@ -1772,6 +1772,16 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
       }
       break;
 
+   case GL_POINT_SMOOTH:
+      R200_STATECHANGE( rmesa, set );
+      if ( state ) {
+	 rmesa->hw.set.cmd[SET_RE_CNTL] |=  R200_POINT_SMOOTH;
+      } else {
+	 rmesa->hw.set.cmd[SET_RE_CNTL] &= ~R200_POINT_SMOOTH;
+      }
+      break;
+
+
    case GL_POLYGON_OFFSET_POINT:
       R200_STATECHANGE( rmesa, set );
       if ( state ) {
@@ -1809,11 +1819,11 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_POLYGON_STIPPLE:
-      R200_STATECHANGE(rmesa, ctx );
+      R200_STATECHANGE(rmesa, set );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |=  R200_STIPPLE_ENABLE;
+	 rmesa->hw.set.cmd[SET_RE_CNTL] |=  R200_STIPPLE_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~R200_STIPPLE_ENABLE;
+	 rmesa->hw.set.cmd[SET_RE_CNTL] &= ~R200_STIPPLE_ENABLE;
       }
       break;
 
