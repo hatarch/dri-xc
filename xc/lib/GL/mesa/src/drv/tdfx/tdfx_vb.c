@@ -180,6 +180,10 @@ static void copy_pv_extras( GLcontext *ctx, GLuint dst, GLuint src )
 #define TAG(x) x##_wgpt0t1
 #include "tdfx_vbtmp.h"
 
+#define IND (TDFX_RGBA_BIT)
+#define TAG(x) x##_g
+#include "tdfx_vbtmp.h"
+
 #define IND (TDFX_TEX0_BIT)
 #define TAG(x) x##_t0
 #include "tdfx_vbtmp.h"
@@ -206,6 +210,7 @@ static void init_setup_tab( void )
    init_wgpt0();
    init_wgpt0t1();
 
+   init_g();
    init_t0();
    init_t0t1();
    init_gt0();
@@ -218,7 +223,7 @@ void tdfxPrintSetupFlags(char *msg, GLuint flags )
    fprintf(stderr, "%s(%x): %s%s%s%s\n",
 	   msg,
 	   (int)flags,
-	   (flags & TDFX_XYZW_BIT)      ? " xyzw," : "", 
+	   (flags & TDFX_XYZW_BIT)     ? " xyzw," : "", 
 	   (flags & TDFX_RGBA_BIT)     ? " rgba," : "",
 	   (flags & TDFX_TEX0_BIT)     ? " tex-0," : "",
 	   (flags & TDFX_TEX1_BIT)     ? " tex-1," : "");
