@@ -77,7 +77,7 @@ XFINDPROXYSRCDIR = xfindproxy
       GLXINFODIR = glxinfo
 #endif
 
-#if BuildServersOnly
+#if BuildServersOnly || !BuildClients
 SUBDIRS = $(XSSRCDIR)
 #else
 SUBDIRS = \

@@ -43,7 +43,7 @@ XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/etc/Imakefile,v 3.37 2000/07/30 1
 # endif
 #endif
 
-#if !BuildServersOnly
+#if !BuildServersOnly && BuildClients
 #ifdef SunArchitecture
    TERMFILES = xterm.termcap xterm.terminfo
 #else
@@ -128,7 +128,7 @@ InstallNamedProg(svr4_patch,svr4_patch,$(LIBDIR)/etc)
 InstallNamedProg(svr4_rem_pch,svr4_patch_rem,$(LIBDIR)/etc)
 #endif
 
-#if !BuildServersOnly
+#if !BuildServersOnly && BuildClients
 LinkFile(xterm.termcap,$(PROGRAMSRC)/xterm/termcap)
 LinkFile(xterm.terminfo,$(PROGRAMSRC)/xterm/terminfo)
 #endif
