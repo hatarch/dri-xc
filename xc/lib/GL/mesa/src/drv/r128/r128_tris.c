@@ -43,10 +43,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_tris.h"
 #include "r128_state.h"
 
-static triangle_func tri_tab[0x40];    /* only 0x20 actually used */
-static quad_func     quad_tab[0x40];   /* only 0x20 actually used */
-static line_func     line_tab[0x40];   /* less than 0x20 used */
-static points_func   points_tab[0x40]; /* less than 0x20 used */
+static triangle_func tri_tab[0x10];   
+static quad_func     quad_tab[0x10];  
+static line_func     line_tab[0x10];  
+static points_func   points_tab[0x10];
 
 /* Draw a triangle from the vertices in the vertex buffer */
 void r128DrawTriangleVB(r128ContextPtr r128ctx,
@@ -56,45 +56,11 @@ void r128DrawTriangleVB(r128ContextPtr r128ctx,
 {
     r128_vertex *vbptr;
 
-    if (r128ctx->disableVB) {
-	r128DrawTriangle(r128ctx, v0, v1, v2);
-	return;
-    }
-
     R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 3);
 
     *vbptr++ = *v0;
     *vbptr++ = *v1;
     *vbptr++ = *v2;
-}
-
-/* Draw a triangle */
-void r128DrawTriangle(r128ContextPtr r128ctx,
-		      r128_vertex *v0,
-		      r128_vertex *v1,
-		      r128_vertex *v2)
-{
-    LOCK_HARDWARE(r128ctx);
-    BEGIN_CLIP_LOOP(r128ctx);
-
-#if USE_RHW2
-    R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 34);
-#else
-    R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 31);
-#endif
-    R128CCE(R128_FULL_VERTEX_FORMAT);
-    R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST |
-	    R128_CCE_VC_CNTL_PRIM_WALK_RING     |
-	    (3 << R128_CCE_VC_CNTL_NUM_SHIFT));
-
-    R128CCE_SEND_VERTEX(v0);
-    R128CCE_SEND_VERTEX(v1);
-    R128CCE_SEND_VERTEX(v2);
-
-    R128CCE_SUBMIT_PACKETS();
-
-    END_CLIP_LOOP(r128ctx);
-    UNLOCK_HARDWARE(r128ctx);
 }
 
 /* Draw a line from the vertices in the vertex buffer */
@@ -106,12 +72,8 @@ void r128DrawLineVB(r128ContextPtr r128ctx,
     r128_vertex *vbptr;
 
     /* FIXME: Use r128's line primitive for width 1 lines */
-    if (r128ctx->disableVB) {
-	r128DrawLine(r128ctx, v0, v1, width);
-	return;
-    }
 
-    R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 3);
+    R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 6);
 
     dx = v0->x - v1->x;
     dy = v0->y - v1->y;
@@ -129,144 +91,6 @@ void r128DrawLineVB(r128ContextPtr r128ctx,
     *++vbptr = *v1; vbptr->x = v1->x + ix; vbptr->y = v1->y + iy;
 }
 
-/* Draw a line */
-void r128DrawLine(r128ContextPtr r128ctx,
-		  r128_vertex *v0, r128_vertex *v1,
-		  float width)
-{
-    LOCK_HARDWARE(r128ctx);
-    if (width != 1) {
-	float dx, dy, ix, iy;
-
-	dx = v0->x - v1->x;
-	dy = v0->y - v1->y;
-
-	ix = width * 0.5; iy = 0;
-	if (dx*dx > dy*dy) {
-	    iy = ix; ix = 0;
-	}
-
-	BEGIN_CLIP_LOOP(r128ctx);
-
-#if USE_RHW2
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 67);
-#else
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 61);
-#endif
-	R128CCE(R128_FULL_VERTEX_FORMAT);
-	R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST |
-		R128_CCE_VC_CNTL_PRIM_WALK_RING     |
-		(6 << R128_CCE_VC_CNTL_NUM_SHIFT));
-
-	R128CCEF(v0->x - ix);
-	R128CCEF(v0->y - iy);
-	R128CCEF(v0->z);
-	R128CCEF(v0->rhw);
-	R128CCE(*(int *)&v0->dif_argb);
-	R128CCE(*(int *)&v0->spec_frgb);
-	R128CCEF(v0->tu0);
-	R128CCEF(v0->tv0);
-	R128CCEF(v0->tu1);
-	R128CCEF(v0->tv1);
-#if USE_RHW2
-	R128CCEF(v0->rhw2);
-#endif
-
-	R128CCEF(v1->x + ix);
-	R128CCEF(v1->y + iy);
-	R128CCEF(v1->z);
-	R128CCEF(v1->rhw);
-	R128CCE(*(int *)&v1->dif_argb);
-	R128CCE(*(int *)&v1->spec_frgb);
-	R128CCEF(v1->tu0);
-	R128CCEF(v1->tv0);
-	R128CCEF(v1->tu1);
-	R128CCEF(v1->tv1);
-#if USE_RHW2
-	R128CCEF(v1->rhw2);
-#endif
-
-	R128CCEF(v0->x + ix);
-	R128CCEF(v0->y + iy);
-	R128CCEF(v0->z);
-	R128CCEF(v0->rhw);
-	R128CCE(*(int *)&v0->dif_argb);
-	R128CCE(*(int *)&v0->spec_frgb);
-	R128CCEF(v0->tu0);
-	R128CCEF(v0->tv0);
-	R128CCEF(v0->tu1);
-	R128CCEF(v0->tv1);
-#if USE_RHW2
-	R128CCEF(v0->rhw2);
-#endif
-
-	R128CCEF(v0->x - ix);
-	R128CCEF(v0->y - iy);
-	R128CCEF(v0->z);
-	R128CCEF(v0->rhw);
-	R128CCE(*(int *)&v0->dif_argb);
-	R128CCE(*(int *)&v0->spec_frgb);
-	R128CCEF(v0->tu0);
-	R128CCEF(v0->tv0);
-	R128CCEF(v0->tu1);
-	R128CCEF(v0->tv1);
-#if USE_RHW2
-	R128CCEF(v0->rhw2);
-#endif
-
-	R128CCEF(v1->x - ix);
-	R128CCEF(v1->y - iy);
-	R128CCEF(v1->z);
-	R128CCEF(v1->rhw);
-	R128CCE(*(int *)&v1->dif_argb);
-	R128CCE(*(int *)&v1->spec_frgb);
-	R128CCEF(v1->tu0);
-	R128CCEF(v1->tv0);
-	R128CCEF(v1->tu1);
-	R128CCEF(v1->tv1);
-#if USE_RHW2
-	R128CCEF(v1->rhw2);
-#endif
-
-	R128CCEF(v1->x + ix);
-	R128CCEF(v1->y + iy);
-	R128CCEF(v1->z);
-	R128CCEF(v1->rhw);
-	R128CCE(*(int *)&v1->dif_argb);
-	R128CCE(*(int *)&v1->spec_frgb);
-	R128CCEF(v1->tu0);
-	R128CCEF(v1->tv0);
-	R128CCEF(v1->tu1);
-	R128CCEF(v1->tv1);
-#if USE_RHW2
-	R128CCEF(v1->rhw2);
-#endif
-
-	R128CCE_SUBMIT_PACKETS();
-
-	END_CLIP_LOOP(r128ctx);
-    } else {
-	BEGIN_CLIP_LOOP(r128ctx);
-
-#if USE_RHW2
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 23);
-#else
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 21);
-#endif
-	R128CCE(R128_FULL_VERTEX_FORMAT);
-	R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_LINE     |
-		R128_CCE_VC_CNTL_PRIM_WALK_RING     |
-		(2 << R128_CCE_VC_CNTL_NUM_SHIFT));
-
-	R128CCE_SEND_VERTEX(v0);
-	R128CCE_SEND_VERTEX(v1);
-
-	R128CCE_SUBMIT_PACKETS();
-
-	END_CLIP_LOOP(r128ctx);
-    }
-    UNLOCK_HARDWARE(r128ctx);
-}
 
 /* Draw a point from the vertices in the vertex buffer */
 void r128DrawPointVB(r128ContextPtr r128ctx,
@@ -275,12 +99,8 @@ void r128DrawPointVB(r128ContextPtr r128ctx,
     r128_vertex *vbptr;
 
     /* FIXME: Use r128's point primitive for diameter 1 points */
-    if (r128ctx->disableVB) {
-	r128DrawPoint(r128ctx, v0, size);
-	return;
-    }
 
-    R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 3);
+    R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 6);
 
     *vbptr   = *v0; vbptr->x = v0->x - size; vbptr->y = v0->y - size;
     *++vbptr = *v0; vbptr->x = v0->x + size; vbptr->y = v0->y - size;
@@ -290,132 +110,6 @@ void r128DrawPointVB(r128ContextPtr r128ctx,
     *++vbptr = *v0; vbptr->x = v0->x - size; vbptr->y = v0->y - size;
 }
 
-/* Draw a point */
-void r128DrawPoint(r128ContextPtr r128ctx,
-		   r128_vertex *v0, float size)
-{
-    LOCK_HARDWARE(r128ctx);
-    if (size != 0.5) {
-	BEGIN_CLIP_LOOP(r128ctx);
-
-#if USE_RHW2
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 67);
-#else
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 61);
-#endif
-	R128CCE(R128_FULL_VERTEX_FORMAT);
-	R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST |
-		R128_CCE_VC_CNTL_PRIM_WALK_RING     |
-		(6 << R128_CCE_VC_CNTL_NUM_SHIFT));
-
-	R128CCEF(v0->x - size);
-	R128CCEF(v0->y - size);
-	R128CCEF(v0->z);
-	R128CCEF(v0->rhw);
-	R128CCE(*(int *)&v0->dif_argb);
-	R128CCE(*(int *)&v0->spec_frgb);
-	R128CCEF(v0->tu0);
-	R128CCEF(v0->tv0);
-	R128CCEF(v0->tu1);
-	R128CCEF(v0->tv1);
-#if USE_RHW2
-	R128CCEF(v0->rhw2);
-#endif
-
-	R128CCEF(v0->x + size);
-	R128CCEF(v0->y - size);
-	R128CCEF(v0->z);
-	R128CCEF(v0->rhw);
-	R128CCE(*(int *)&v0->dif_argb);
-	R128CCE(*(int *)&v0->spec_frgb);
-	R128CCEF(v0->tu0);
-	R128CCEF(v0->tv0);
-	R128CCEF(v0->tu1);
-	R128CCEF(v0->tv1);
-#if USE_RHW2
-	R128CCEF(v0->rhw2);
-#endif
-
-	R128CCEF(v0->x + size);
-	R128CCEF(v0->y + size);
-	R128CCEF(v0->z);
-	R128CCEF(v0->rhw);
-	R128CCE(*(int *)&v0->dif_argb);
-	R128CCE(*(int *)&v0->spec_frgb);
-	R128CCEF(v0->tu0);
-	R128CCEF(v0->tv0);
-	R128CCEF(v0->tu1);
-	R128CCEF(v0->tv1);
-#if USE_RHW2
-	R128CCEF(v0->rhw2);
-#endif
-
-	R128CCEF(v0->x + size);
-	R128CCEF(v0->y + size);
-	R128CCEF(v0->z);
-	R128CCEF(v0->rhw);
-	R128CCE(*(int *)&v0->dif_argb);
-	R128CCE(*(int *)&v0->spec_frgb);
-	R128CCEF(v0->tu0);
-	R128CCEF(v0->tv0);
-	R128CCEF(v0->tu1);
-	R128CCEF(v0->tv1);
-#if USE_RHW2
-	R128CCEF(v0->rhw2);
-#endif
-
-	R128CCEF(v0->x - size);
-	R128CCEF(v0->y + size);
-	R128CCEF(v0->z);
-	R128CCEF(v0->rhw);
-	R128CCE(*(int *)&v0->dif_argb);
-	R128CCE(*(int *)&v0->spec_frgb);
-	R128CCEF(v0->tu0);
-	R128CCEF(v0->tv0);
-	R128CCEF(v0->tu1);
-	R128CCEF(v0->tv1);
-#if USE_RHW2
-	R128CCEF(v0->rhw2);
-#endif
-
-	R128CCEF(v0->x - size);
-	R128CCEF(v0->y - size);
-	R128CCEF(v0->z);
-	R128CCEF(v0->rhw);
-	R128CCE(*(int *)&v0->dif_argb);
-	R128CCE(*(int *)&v0->spec_frgb);
-	R128CCEF(v0->tu0);
-	R128CCEF(v0->tv0);
-	R128CCEF(v0->tu1);
-	R128CCEF(v0->tv1);
-#if USE_RHW2
-	R128CCEF(v0->rhw2);
-#endif
-
-	R128CCE_SUBMIT_PACKETS();
-
-	END_CLIP_LOOP(r128ctx);
-    } else {
-	BEGIN_CLIP_LOOP(r128ctx);
-
-#if USE_RHW2
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 12);
-#else
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 11);
-#endif
-	R128CCE(R128_FULL_VERTEX_FORMAT);
-	R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_POINT    |
-		R128_CCE_VC_CNTL_PRIM_WALK_RING     |
-		(1 << R128_CCE_VC_CNTL_NUM_SHIFT));
-
-	R128CCE_SEND_VERTEX(v0);
-
-	R128CCE_SUBMIT_PACKETS();
-
-	END_CLIP_LOOP(r128ctx);
-    }
-    UNLOCK_HARDWARE(r128ctx);
-}
 
 #define R128_COLOR(to, from)                                                \
 do {                                                                        \
@@ -478,36 +172,36 @@ void r128ChooseRenderState(GLcontext *ctx)
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
     GLuint         flags   = ctx->TriangleCaps;
 
-    if (r128ctx->Fallback) return;
+    /* KW: Includes handling of SWonly rendering:  
+     */
+    if (r128ctx->Fallback) 
+       return;
 
-    if (r128ctx->SWonly) {
-	r128ctx->IndirectTriangles = DD_SW_RASTERIZE;
-	r128ctx->PointsFunc   = NULL;
-	r128ctx->LineFunc     = NULL;
-	r128ctx->TriangleFunc = NULL;
-	r128ctx->QuadFunc     = NULL;
-	return;
-    } else {
-	r128ctx->IndirectTriangles = 0;
-    }
+    r128ctx->IndirectTriangles = 0;
 
     if (flags) {
 	CARD32 index    = 0;
 	CARD32 shared   = 0;
-	CARD32 fallback = R128_FALLBACK_BIT;
-
-	if (r128ctx->SWfallbackDisable) fallback = 0; /* No fallbacks */
-	if (r128ctx->SWonly) shared = fallback; /* Everything's a fallback */
+ 	CARD32 fallback = R128_FALLBACK_BIT;
+ 
+	/* KW: I'd prefer to remove SWfallbackDisable & just use
+	 * R128_FALLBACK_BIT throughout this routine.
+	 */
+  	if (r128ctx->SWfallbackDisable) fallback = 0; 
 
 	if (flags & DD_FLATSHADE)               shared |= R128_FLAT_BIT;
-	if (flags & DD_MULTIDRAW)               shared |= fallback;
-	if (flags & DD_SELECT)                  shared |= R128_FALLBACK_BIT;
-	if (flags & DD_FEEDBACK)                shared |= R128_FALLBACK_BIT;
+	if (flags & DD_TRI_LIGHT_TWOSIDE)       shared |= R128_TWOSIDE_BIT;
+
+	/* TODO: Fix mesa so that these can be handled in
+	 * r128ctx->Fallback.  
+	 */
+	if (flags & (DD_MULTIDRAW |
+		     DD_SELECT | 
+		     DD_FEEDBACK))              shared |= R128_FALLBACK_BIT;
 
 	/* Setup PointFunc */
 	index = shared;
 	if (flags & DD_POINT_SMOOTH)            index  |= fallback;
-	if (flags & DD_POINT_ATTEN)             index  |= fallback;
 
 	r128ctx->RenderIndex = index;
 	r128ctx->PointsFunc  = points_tab[index];
@@ -526,9 +220,8 @@ void r128ChooseRenderState(GLcontext *ctx)
 
 	/* Setup TriangleFunc and QuadFunc */
 	index = shared;
-	if (flags & DD_TRI_SMOOTH)              index  |= fallback;
 	if (flags & DD_TRI_OFFSET)              index  |= R128_OFFSET_BIT;
-	if (flags & DD_TRI_LIGHT_TWOSIDE)       index  |= R128_TWOSIDE_BIT;
+	if (flags & DD_TRI_SMOOTH)              index  |= fallback;
 	if (flags & DD_TRI_UNFILLED)            index  |= fallback;
 	if (flags & DD_TRI_STIPPLE)             index  |= fallback;
 
