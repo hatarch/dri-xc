@@ -129,6 +129,14 @@ static GLboolean check_##NM( GLcontext *ctx, int idx )	\
 }
 
 
+static GLboolean check_firsttime( GLcontext *ctx, int idx )	
+{
+   static int firsttime = 1;
+   int i = firsttime;
+   firsttime = 0;
+   return i;
+}
+
 CHECK( always, GL_TRUE )
 CHECK( tex_any, ctx->Texture._ReallyEnabled )
 CHECK( tex, ctx->Texture.Unit[idx]._ReallyEnabled )
@@ -230,6 +238,7 @@ void r200InitState( r200ContextPtr rmesa )
    ALLOC_STATE( vap, always, VAP_STATE_SIZE, "VAP/vap", 0 );
    ALLOC_STATE( vte, always, VTE_STATE_SIZE, "VTE/vte", 0 );
    ALLOC_STATE( msc, always, MSC_STATE_SIZE, "MSC/misc", 0 );
+   ALLOC_STATE( cst, firsttime, CST_STATE_SIZE, "CST/constant", 0 );
    ALLOC_STATE( zbs, always, ZBS_STATE_SIZE, "ZBS/zbias", 0 );
    ALLOC_STATE( tam, tex_any, TAM_STATE_SIZE, "TAM/tam", 0 );
    ALLOC_STATE( tf, tex_any, TF_STATE_SIZE, "TF/tfactor", 0 );
@@ -278,6 +287,13 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.vpt.cmd[VPT_CMD_0] = cmdpkt(RADEON_EMIT_SE_VPORT_XSCALE);
    rmesa->hw.set.cmd[SET_CMD_0] = cmdpkt(RADEON_EMIT_SE_CNTL);
    rmesa->hw.msc.cmd[MSC_CMD_0] = cmdpkt(RADEON_EMIT_RE_MISC);
+   rmesa->hw.cst.cmd[CST_CMD_0] = cmdpkt(R200_EMIT_PP_CNTL_X);
+   rmesa->hw.cst.cmd[CST_CMD_1] = cmdpkt(R200_EMIT_RB3D_DEPTHXY_OFFSET);
+   rmesa->hw.cst.cmd[CST_CMD_2] = cmdpkt(R200_EMIT_RE_AUX_SCISSOR_CNTL);
+   rmesa->hw.cst.cmd[CST_CMD_3] = cmdpkt(R200_EMIT_RE_SCISSOR_TL_0);
+   rmesa->hw.cst.cmd[CST_CMD_4] = cmdpkt(R200_EMIT_SE_VAP_CNTL_STATUS);
+   rmesa->hw.cst.cmd[CST_CMD_5] = cmdpkt(R200_EMIT_SE_VTX_STATE_CNTL);
+   rmesa->hw.cst.cmd[CST_CMD_6] = cmdpkt(R200_EMIT_RE_POINTSIZE);
    rmesa->hw.tam.cmd[TAM_CMD_0] = cmdpkt(R200_EMIT_PP_TAM_DEBUG3);
    rmesa->hw.tf.cmd[TF_CMD_0]   = cmdpkt(R200_EMIT_TFACTOR_0);
    rmesa->hw.tex[0].cmd[TEX_CMD_0] = cmdpkt(R200_EMIT_PP_TXFILTER_0);
@@ -348,7 +364,8 @@ void r200InitState( r200ContextPtr rmesa )
        R200_DEPTH_ENDIAN_NO_SWAP);
 
    rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] = (depth_fmt |
- 					       R200_Z_TEST_LESS | 
+/*  					       R200_Z_TEST_LESS |  */
+ 					       R200_Z_TEST_ALWAYS | 
 					       R200_STENCIL_TEST_ALWAYS |
 					       R200_STENCIL_FAIL_KEEP |
 					       R200_STENCIL_ZPASS_KEEP |
@@ -358,7 +375,7 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.ctx.cmd[CTX_PP_CNTL] = (R200_ANTI_ALIAS_NONE 
  				     | R200_TEX_BLEND_0_ENABLE);
 
-   rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = (R200_PLANE_MASK_ENABLE |
+   rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = (/*R200_PLANE_MASK_ENABLE |*/
 				       color_fmt);
 
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = (rmesa->state.color.drawOffset &
@@ -410,6 +427,17 @@ void r200InitState( r200ContextPtr rmesa )
       ((0 << R200_STIPPLE_X_OFFSET_SHIFT) |
        (0 << R200_STIPPLE_Y_OFFSET_SHIFT) |
        R200_STIPPLE_BIG_BIT_ORDER);
+
+
+   rmesa->hw.cst.cmd[CST_PP_CNTL_X] = 0;
+   rmesa->hw.cst.cmd[CST_RB3D_DEPTHXY_OFFSET] = 0;
+   rmesa->hw.cst.cmd[CST_RE_AUX_SCISSOR_CNTL] = 0x10000000;
+   rmesa->hw.cst.cmd[CST_RE_SCISSOR_TL_0] = 0;
+   rmesa->hw.cst.cmd[CST_RE_SCISSOR_BR_0] = 0;
+   rmesa->hw.cst.cmd[CST_SE_VAP_CNTL_STATUS] = 0;
+   rmesa->hw.cst.cmd[CST_SE_VTX_STATE_CNTL] = 0x1001;
+   rmesa->hw.cst.cmd[CST_RE_POINTSIZE] = 0x100010;
+  
 
    rmesa->hw.vpt.cmd[VPT_SE_VPORT_XSCALE]  = 0x00000000;
    rmesa->hw.vpt.cmd[VPT_SE_VPORT_XOFFSET] = 0x00000000;

@@ -439,6 +439,24 @@ struct r200_state_atom {
 #define EYE_RESCALE_FACTOR 4
 #define EYE_STATE_SIZE     5
 
+/* CST - constant state
+ */
+#define CST_CMD_0                             0
+#define CST_PP_CNTL_X                         1
+#define CST_CMD_1                             2
+#define CST_RB3D_DEPTHXY_OFFSET               3
+#define CST_CMD_2                             4
+#define CST_RE_AUX_SCISSOR_CNTL               5
+#define CST_CMD_3                             6
+#define CST_RE_SCISSOR_TL_0                   7
+#define CST_RE_SCISSOR_BR_0                   8
+#define CST_CMD_4                             9
+#define CST_SE_VAP_CNTL_STATUS                10
+#define CST_CMD_5                             11
+#define CST_SE_VTX_STATE_CNTL                 12
+#define CST_CMD_6                             13
+#define CST_RE_POINTSIZE                      14
+#define CST_STATE_SIZE                        15
 
 
 
@@ -466,6 +484,7 @@ struct r200_hw_state {
    struct r200_state_atom msl;
    struct r200_state_atom tcg;
    struct r200_state_atom msc;
+   struct r200_state_atom cst;
    struct r200_state_atom tam;
    struct r200_state_atom tf;
    struct r200_state_atom tex[2];

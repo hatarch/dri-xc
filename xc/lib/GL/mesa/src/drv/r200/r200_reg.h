@@ -277,7 +277,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_VTX_STQ5_D3D                       0x04000000
 /* gap */
 #define R200_RE_STIPPLE_ADDR              0x1cc8
-#define R200_RE_STIPPLE_DATA              0x1cca
+#define R200_RE_STIPPLE_DATA              0x1ccc
 #define R200_RE_LINE_PATTERN              0x1cd0 
 #define     R200_LINE_PATTERN_MASK             0x0000ffff
 #define     R200_LINE_REPEAT_COUNT_SHIFT       16
@@ -288,12 +288,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_RE_LINE_STATE                0x1cd4 
 #define     R200_LINE_CURRENT_PTR_SHIFT       0
 #define     R200_LINE_CURRENT_COUNT_SHIFT     8
-#define R220_RE_SCISSOR_TL_0              0x1cd8
-#define R220_RE_SCISSOR_BR_0              0x1cda
-#define R220_RE_SCISSOR_TL_1              0x1ce0
-#define R220_RE_SCISSOR_BR_1              0x1ce4
-#define R220_RE_SCISSOR_TL_2              0x1ce8
-#define R220_RE_SCISSOR_BR_2              0x1cea
+#define R200_RE_SCISSOR_TL_0              0x1cd8
+#define R200_RE_SCISSOR_BR_0              0x1cdc
+#define R200_RE_SCISSOR_TL_1              0x1ce0
+#define R200_RE_SCISSOR_BR_1              0x1ce4
+#define R200_RE_SCISSOR_TL_2              0x1ce8
+#define R200_RE_SCISSOR_BR_2              0x1cec
 /* gap */
 #define R200_RB3D_DEPTHXY_OFFSET          0x1d60 
 #define     R200_DEPTHX_SHIFT  0
@@ -335,6 +335,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_SE_ZBIAS_FACTOR              0x1db0 
 #define R200_SE_ZBIAS_CONSTANT            0x1db4 
 #define R200_SE_LINE_WIDTH                0x1db8 
+#define	    R200_LINE_WIDTH_SHIFT                   0x00000000
+#define	    R200_MINPOINTSIZE_SHIFT                 0x00000010
 /* gap */
 #define R200_SE_VAP_CNTL                           0x2080
 #define     R200_VAP_TCL_ENABLE                       0x00000001
@@ -423,24 +425,26 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_SE_VTX_NUM_ARRAYS            0x20c0
 #define R200_SE_VTX_AOS_ATTR01            0x20c4
 #define R200_SE_VTX_AOS_ADDR0             0x20c8
-#define R200_SE_VTX_AOS_ADDR1             0x20ca
+#define R200_SE_VTX_AOS_ADDR1             0x20cc
 #define R200_SE_VTX_AOS_ATTR23            0x20d0
 #define R200_SE_VTX_AOS_ADDR2             0x20d4
 #define R200_SE_VTX_AOS_ADDR3             0x20d8
-#define R200_SE_VTX_AOS_ATTR45            0x20da
+#define R200_SE_VTX_AOS_ATTR45            0x20dc
 #define R200_SE_VTX_AOS_ADDR4             0x20e0
 #define R200_SE_VTX_AOS_ADDR5             0x20e4
 #define R200_SE_VTX_AOS_ATTR67            0x20e8
-#define R200_SE_VTX_AOS_ADDR6             0x20ea
+#define R200_SE_VTX_AOS_ADDR6             0x20ec
 #define R200_SE_VTX_AOS_ADDR7             0x20f0
 #define R200_SE_VTX_AOS_ATTR89            0x20f4
 #define R200_SE_VTX_AOS_ADDR8             0x20f8
-#define R200_SE_VTX_AOS_ADDR9             0x20fa
+#define R200_SE_VTX_AOS_ADDR9             0x20fc
 #define R200_SE_VTX_AOS_ATTR1011          0x2100
 #define R200_SE_VTX_AOS_ADDR10            0x2104
 #define R200_SE_VTX_AOS_ADDR11            0x2108
-#define R200_SE_VF_MAX_VTX_INDX           0x210a
+#define R200_SE_VF_MAX_VTX_INDX           0x210c
 #define R200_SE_VF_MIN_VTX_INDX           0x2110
+/* gap */
+#define R200_SE_VAP_CNTL_STATUS           0x2140
 /* gap */
 #define R200_SE_VTX_STATE_CNTL                     0x2180
 #define     R200_VSC_COLOR_0_ASSEMBLY_CNTL_MASK      0x00000003
@@ -918,6 +922,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_PP_TXPITCH_5                 0x2cb0
 #define R200_PP_BORDER_COLOR_5            0x2cb4
 #define R200_PP_CUBIC_FACES_5             0x2cb8
+/* gap */
+#define R200_PP_CNTL_X             0x2cc4
+/* gap */
 #define R200_PP_TXOFFSET_0                0x2d00
 #define     R200_TXO_ENDIAN_NO_SWAP     (0 << 0)
 #define     R200_TXO_ENDIAN_BYTE_SWAP   (1 << 0)
@@ -943,7 +950,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_PP_CUBIC_OFFSET_F4_2         0x2d40
 #define R200_PP_CUBIC_OFFSET_F5_2         0x2d44
 #define R200_PP_TXOFFSET_3                0x2d48
-#define R200_PP_CUBIC_OFFSET_F1_3         0x2d4a
+#define R200_PP_CUBIC_OFFSET_F1_3         0x2d4c
 #define R200_PP_CUBIC_OFFSET_F2_3         0x2d50
 #define R200_PP_CUBIC_OFFSET_F3_3         0x2d54
 #define R200_PP_CUBIC_OFFSET_F4_3         0x2d58
@@ -1374,6 +1381,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 #define R200_AGP_TEX_OFFSET               0x02000000
+
+
+
 
 #endif
 
