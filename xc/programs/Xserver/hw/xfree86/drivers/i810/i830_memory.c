@@ -814,6 +814,8 @@ I830Allocate3DMemory(ScrnInfoPtr pScrn, const int flags)
 		  alloced / 1024, pI830->BackBuffer.Start);
 
    /* Depth Buffer -- same size as the back buffer */
+   size = ROUND_TO_PAGE(pScrn->displayWidth * lines * pI830->cpp);
+
    memset(&(pI830->DepthBuffer), 0, sizeof(pI830->DepthBuffer));
    pI830->DepthBuffer.Key = -1;
    /*
