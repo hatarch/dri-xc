@@ -28,7 +28,7 @@
 #define _GAMMA_CONTEXT_H_
 
 #include "dri_util.h"
-
+#include "colormac.h"
 #include "gamma_regs.h"
 #include "gamma_macros.h"
 #include "gamma_screen.h"

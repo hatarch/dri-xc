@@ -28,7 +28,6 @@
 #include "gamma_context.h"
 #include "gamma_vb.h"
 #include "context.h"
-#include "mmath.h"
 #include "matrix.h"
 #include "glint_dri.h"
 
