@@ -107,7 +107,6 @@ void XMesaResetDriver(__DRIscreenPrivate *sPriv)
   sPriv->private = NULL;
 }
 
-
 GLvisual *XMesaCreateVisual(Display *dpy,
                             __DRIscreenPrivate *driScrnPriv,
                             const XVisualInfo *visinfo,
@@ -150,6 +149,18 @@ GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
 
   cPriv->hHWContext = driContextPriv->hHWContext;
   cPriv->tdfxScrnPriv = sPriv;
+  /* deviceID = 0x05 = Voodoo3 */
+  /* deviceID = 0x09 = Voodoo5 (and Voodoo5?) */
+  cPriv->haveHwStencil = sPriv->deviceID == 0x9 && sPriv->cpp == 4;
+
+  cPriv->glVis=mesaVis;
+  cPriv->glBuffer=gl_create_framebuffer(mesaVis,
+                        GL_FALSE,  /* software depth buffer? */
+                        mesaVis->StencilBits > 0 && !cPriv->haveHwStencil,
+                        mesaVis->AccumRedBits > 0,
+                        GL_FALSE   /* software alpha channel */
+                      );
+
   cPriv->screen_width=sPriv->width;
   cPriv->screen_height=sPriv->height;
   cPriv->new_state = ~0;
