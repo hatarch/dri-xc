@@ -43,9 +43,9 @@
 
 /* Clear the color and/or depth buffers.
  */
-static GLbitfield tdfxDDClear( GLcontext *ctx,
-			       GLbitfield mask, GLboolean all,
-			       GLint x, GLint y, GLint width, GLint height )
+static void tdfxDDClear( GLcontext *ctx,
+			 GLbitfield mask, GLboolean all,
+			 GLint x, GLint y, GLint width, GLint height )
 {
    tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
    GLbitfield softwareMask = mask & (DD_ACCUM_BIT);
@@ -378,7 +378,9 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
    }
 
 #endif
-   return softwareMask;
+
+   if (softwareMask)
+      _swrast_Clear( ctx, softwareMask, all, x, y, width, height );
 }
 
 

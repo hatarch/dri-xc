@@ -41,7 +41,6 @@
 #include "tdfx_state.h"
 #include "tdfx_vb.h"
 #include "tdfx_render.h"
-#include "tdfx_pipeline.h"
 #include "tdfx_span.h"
 #include "tdfx_texman.h"
 #include "extensions.h"
@@ -112,6 +111,18 @@ static void tdfxDDInitExtensions( GLcontext *ctx )
 
 
 
+static const struct gl_pipeline_stage *tdfx_pipeline[] = {
+   &_tnl_vertex_transform_stage, 
+   &_tnl_normal_transform_stage, 
+   &_tnl_lighting_stage,	/* REMOVE: fog coord stage */
+   &_tnl_texgen_stage, 
+   &_tnl_texture_transform_stage, 
+				/* REMOVE: point attenuation stage */
+   &_tnl_render_stage,		
+   0,
+};
+
+
 GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 			     __DRIcontextPrivate *driContextPriv )
 {
@@ -123,11 +134,13 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 					      sizeof(XF86DRISAREARec));
 
 
-   fxMesa = (tdfxContextPtr) Xmalloc( sizeof(tdfxContextRec) );
-   if ( !fxMesa ) {
-      return GL_FALSE;
-   }
-   BZERO(fxMesa, sizeof(tdfxContextRec));
+   fxMesa = (tdfxContextPtr) CALLOC( sizeof(tdfxContextRec) );
+   if ( !fxMesa ) return GL_FALSE;
+
+
+   ctx->DriverCtx = (void *) fxMesa;
+   fxMesa->glCtx = driContextPriv->mesaContext;
+   fxMesa->glVis = mesaVis;
 
    /* Mirror some important DRI state
     */
@@ -140,22 +153,17 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    fxMesa->fxScreen = fxScreen;
    fxMesa->sarea = saPriv;
 
-
-
    fxMesa->haveHwStencil = ( TDFX_IS_NAPALM( fxMesa ) &&
-			     mesaVis->StencilBits &&
-			     mesaVis->DepthBits == 24 );
+			     mesaVis->stencilBits &&
+			     mesaVis->depthBits == 24 );
 
    fxMesa->screen_width = fxScreen->width;
    fxMesa->screen_height = fxScreen->height;
 
    fxMesa->new_state = ~0;
    fxMesa->dirty = ~0;
-
    fxMesa->vertexFormat = 0;
 
-   fxMesa->glCtx = driContextPriv->mesaContext;
-   fxMesa->glVis = mesaVis;
 
    grDRIOpen( sPriv->pFB, fxScreen->regs.map, fxScreen->deviceID,
 	      fxScreen->width, fxScreen->height, fxScreen->mem, fxScreen->cpp,
@@ -207,25 +215,34 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
       ctx->Const.NumCompressedTextureFormats = 0;
    }
    ctx->Const.MaxTextureUnits = TDFX_IS_BANSHEE( fxMesa ) ? 1 : 2;
-   ctx->NewState |= NEW_DRVSTATE1;
 
 
-   ctx->DriverCtx = (void *) fxMesa;
+
+   /* Initialize the software rasterizer and helper modules.
+    */
+   _swrast_CreateContext( ctx );
+   _ac_CreateContext( ctx );
+   _tnl_CreateContext( ctx );
+   _swsetup_CreateContext( ctx );
+
+
+   /* Install the customized pipeline:
+    */
+   _tnl_destroy_pipeline( ctx );
+   _tnl_install_pipeline( ctx, tdfx_pipeline );
+
+   /* Configure swrast to match hardware characteristics:
+    */
+   _swrast_allow_pixel_fog( ctx, GL_TRUE );
+   _swrast_allow_vertex_fog( ctx, GL_FALSE );
 
    tdfxDDInitExtensions( ctx );
-
    tdfxDDInitDriverFuncs( ctx );
    tdfxDDInitStateFuncs( ctx );
    tdfxDDInitRenderFuncs( ctx );
    tdfxDDInitSpanFuncs( ctx );
+   tdfxDDInitVB( ctx );
 
-   ctx->Driver.TriangleCaps = (DD_TRI_CULL |
-			       DD_TRI_LIGHT_TWOSIDE |
-			       DD_TRI_STIPPLE |
-			       DD_TRI_OFFSET);
-
-   if ( ctx->VB )
-      tdfxDDRegisterVB( ctx->VB );
 
    if ( ctx->NrPipelineStages )
       ctx->NrPipelineStages =
@@ -235,17 +252,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 
    /* Run the config file */
    gl_context_initialize( ctx );
-
-#if 0
-   /* HACK: Allocate buffer for vertex data.
-    */
-   if ( fxMesa->buffer ) {
-      ALIGN_FREE( fxMesa->buffer );
-   }
-   fxMesa->buffer = ALIGN_MALLOC( 2048, 32 );
-   fxMesa->buffer_total = 2048;
-   fxMesa->buffer_used = 0;
-#endif
 
    tdfxInitState( fxMesa );
 
@@ -271,10 +277,21 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
       }
    }
 
+
+   /* Tiny vertex format - 16 bytes.
+    */
+   grReset( GR_VERTEX_PARAMETER );
+   grCoordinateSpace( GR_WINDOW_COORDS );
+   grVertexLayout( GR_PARAM_XY,	TDFX_XY_OFFSET, GR_PARAM_ENABLE );
+   grVertexLayout( GR_PARAM_Z, TDFX_Z_OFFSET, GR_PARAM_ENABLE );
+   grVertexLayout( GR_PARAM_PARGB, TDFX_Q_OFFSET, GR_PARAM_ENABLE );
+   grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_TINY] );
+
+
+
    /* Single textured vertex format - 32 bytes.
     */
    grReset( GR_VERTEX_PARAMETER );
-
    grCoordinateSpace( GR_WINDOW_COORDS );
    grVertexLayout( GR_PARAM_XY,	TDFX_XY_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Z, TDFX_Z_OFFSET, GR_PARAM_ENABLE );
@@ -284,13 +301,11 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
 #if 0
    grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );
 #endif
-
    grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_SINGLE] );
 
    /* Multitextured vertex format - 40 bytes.
     */
    grReset( GR_VERTEX_PARAMETER );
-
    grCoordinateSpace( GR_WINDOW_COORDS );
    grVertexLayout( GR_PARAM_XY, TDFX_XY_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Z, TDFX_Z_OFFSET, GR_PARAM_ENABLE );
@@ -301,28 +316,24 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
 #if 0
    grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );
 #endif
-
    grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_MULTI] );
 
    /* Projected texture vertex format - 48 bytes.
     */
    grReset( GR_VERTEX_PARAMETER );
-
    grCoordinateSpace( GR_WINDOW_COORDS );
    grVertexLayout( GR_PARAM_XY, TDFX_XY_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Z, TDFX_Z_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Q, TDFX_Q_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_PARGB, TDFX_ARGB_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST0, TDFX_ST0_OFFSET, GR_PARAM_ENABLE );
-   grVertexLayout( GR_PARAM_ST1, TDFX_ST1_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Q0, TDFX_Q0_OFFSET, GR_PARAM_ENABLE );
+   grVertexLayout( GR_PARAM_ST1, TDFX_ST1_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Q1, TDFX_Q1_OFFSET, GR_PARAM_ENABLE );
 #if 0
    grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );
 #endif
-
    grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_PROJECT] );
-
    UNLOCK_HARDWARE( fxMesa );
 
    return GL_TRUE;

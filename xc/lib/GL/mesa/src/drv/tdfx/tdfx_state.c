@@ -782,12 +782,7 @@ static GLboolean tdfxDDColorMask( GLcontext *ctx,
       if (ctx->Visual->RedBits < 8) {
          /* Can't do RGB colormasking in 16bpp mode. */
          /* We can completely ignore the alpha mask. */
-         if (r != g || g != b) {
-            fxMesa->Fallback |= TDFX_FALLBACK_COLORMASK;
-         }
-         else {
-            fxMesa->Fallback &= ~TDFX_FALLBACK_COLORMASK;
-         }
+	 FALLBACK( fxMesa, TDFX_FALLBACK_COLORMASK, (r != g || g != b) );
       }
    }
 
@@ -834,14 +829,9 @@ static void tdfxDDLightModelfv( GLcontext *ctx, GLenum pname,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
    if ( pname == GL_LIGHT_MODEL_COLOR_CONTROL ) {
-      FLUSH_BATCH( fxMesa );
-
-      fxMesa->Fallback &= ~TDFX_FALLBACK_SPECULAR;
-
-      if ( ctx->Light.Enabled &&
-	   ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
-	 fxMesa->Fallback |= TDFX_FALLBACK_SPECULAR;
-      }
+      FALLBACK( fxMesa, TDFX_FALLBACK_SPECULAR, 
+		(ctx->Light.Enabled &&
+		 ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ));
    }
 }
 
@@ -884,10 +874,18 @@ static void tdfxUpdateRenderAttrib( GLcontext *ctx )
 
 static void tdfxUpdateViewport( GLcontext *ctx )
 {
-   /* XXX: Implement this when we're doing clip coordinates */
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
-   }
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   const GLfloat *v = ctx->Viewport._WindowMap.m;
+   GLfloat *m = imesa->ViewportMatrix.m;
+
+   /* See also i810_translate_vertex.
+    */
+   m[MAT_SX] =   v[MAT_SX];
+   m[MAT_TX] =   v[MAT_TX] - .5;
+   m[MAT_SY] = - v[MAT_SY];
+   m[MAT_TY] = - v[MAT_TY] + imesa->driDrawable->h - .5;
+   m[MAT_SZ] =   v[MAT_SZ] * (1.0 / 0x10000);
+   m[MAT_TZ] =   v[MAT_TZ] * (1.0 / 0x10000);
 }
 
 
@@ -918,9 +916,16 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    switch ( cap ) {
    case GL_ALPHA_TEST:
+      FLUSH_BATCH( fxMesa );
+      fxMesa->new_state |= TDFX_NEW_ALPHA;
+      break;
+
    case GL_BLEND:
       FLUSH_BATCH( fxMesa );
       fxMesa->new_state |= TDFX_NEW_ALPHA;
+      FALLBACK( imesa, TDFX_FALLBACK_LOGICOP,
+		(ctx->Color.ColorLogicOpEnabled && 
+		 ctx->Color.LogicOp != GL_COPY));
       break;
 
    case GL_CULL_FACE:
@@ -948,14 +953,16 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       fxMesa->new_state |= TDFX_NEW_FOG;
       break;
 
-   case GL_INDEX_LOGIC_OP:
    case GL_COLOR_LOGIC_OP:
-      FLUSH_BATCH( fxMesa );
-      if ( state && ctx->Color.LogicOp != GL_COPY ) {
-         fxMesa->Fallback |= TDFX_FALLBACK_LOGICOP;
-      } else {
-         fxMesa->Fallback &= ~TDFX_FALLBACK_LOGICOP;
-      }
+      FALLBACK( imesa, TDFX_FALLBACK_LOGICOP,
+		(ctx->Color.ColorLogicOpEnabled && 
+		 ctx->Color.LogicOp != GL_COPY));
+      break;
+
+   case GL_LIGHTING:
+      FALLBACK( fxMesa, TDFX_FALLBACK_SPECULAR, 
+		(ctx->Light.Enabled &&
+		 ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ));
       break;
 
    case GL_LINE_SMOOTH:
@@ -975,20 +982,13 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_STENCIL_TEST:
       FLUSH_BATCH( fxMesa );
-      if (fxMesa->haveHwStencil)
-	 fxMesa->new_state |= TDFX_NEW_STENCIL;
-      else if (state)
-	 fxMesa->Fallback |= TDFX_FALLBACK_STENCIL;
-      else
-	 fxMesa->Fallback &= ~TDFX_FALLBACK_STENCIL;
+      FALLBACK( fxMesa, TDFX_FALLBACK_STENCIL, state && !fxMesa->haveHwStencil);
       break;
 
    case GL_TEXTURE_1D:
    case GL_TEXTURE_3D:
-      if (state)
-	 fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE;
-      else
-	 fxMesa->Fallback &= ~TDFX_FALLBACK_TEXTURE;
+      FLUSH_BATCH( fxMesa );
+      FALLBACK( fxMesa, TDFX_FALLBACK_TEXTURE, state); /* wrong */
       fxMesa->new_state |= TDFX_NEW_TEXTURE;
       break;
 
@@ -1018,23 +1018,26 @@ static GLboolean tdfxDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 
    fxMesa->Fallback &= ~TDFX_FALLBACK_BUFFER;
 
-   switch ( mode ) {
+   switch( mode) {
    case GL_FRONT_LEFT:
       fxMesa->DrawBuffer = GR_BUFFER_FRONTBUFFER;
       fxMesa->new_state |= TDFX_NEW_RENDER;
+      FALLBACK( fxMesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
       return GL_TRUE;
 
    case GL_BACK_LEFT:
       fxMesa->DrawBuffer = GR_BUFFER_BACKBUFFER;
       fxMesa->new_state |= TDFX_NEW_RENDER;
+      FALLBACK( fxMesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
       return GL_TRUE;
 
    case GL_NONE:
       FX_grColorMaskv( ctx, false4 );
+      FALLBACK( fxMesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
       return GL_TRUE;
 
    default:
-      fxMesa->Fallback |= TDFX_FALLBACK_BUFFER;
+      FALLBACK( fxMesa, TDFX_FALLBACK_DRAW_BUFFER, GL_TRUE );
       return GL_FALSE;
    }
 }
@@ -1055,14 +1058,17 @@ static void tdfxDDSetReadBuffer( GLcontext *ctx,
    switch ( mode ) {
    case GL_FRONT_LEFT:
       fxMesa->ReadBuffer = GR_BUFFER_FRONTBUFFER;
+      FALLBACK( imesa, I810_FALLBACK_READ_BUFFER, GL_FALSE );
       break;
 
    case GL_BACK_LEFT:
       fxMesa->ReadBuffer = GR_BUFFER_BACKBUFFER;
+      FALLBACK( imesa, I810_FALLBACK_READ_BUFFER, GL_FALSE );
       break;
 
    default:
       fxMesa->Fallback |= TDFX_FALLBACK_BUFFER;
+      FALLBACK( imesa, I810_FALLBACK_READ_BUFFER, GL_TRUE );
       break;
    }
 }
@@ -1080,10 +1086,7 @@ static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    int active = (ctx->Polygon.StippleFlag && ctx->PB->primitive == GL_POLYGON);
 
    FLUSH_BATCH(fxMesa);
-
-   if (active) {
-      ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
-   }
+   fxMesa->dirty |= TDFX_UPLOAD_STIPPLE;
 
    q[0] = mask[0];
    q[1] = mask[4];
@@ -1094,7 +1097,7 @@ static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
       for (j = 0 ; j < 4; j++)
 	 for (i = 0 ; i < 4 ; i++,m++) {
 	    if (*m != q[j]) {
-	       ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
+	       fxMesa->haveHwStipple = GL_FALSE;
                fxMesa->Stipple.Pattern = 0xffffffff; /* ensure all pixels on */
 	       return;
 	    }
@@ -1105,7 +1108,6 @@ static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
                                (q[1] << 8) |
                                (q[2] << 16) |
                                (q[3] << 24) );
-   fxMesa->dirty |= TDFX_UPLOAD_STIPPLE;
 }
 
 /* Always called between RenderStart and RenderFinish --> We already
@@ -1250,46 +1252,55 @@ static void tdfxDDRenderFinish( GLcontext *ctx )
 		      NEW_CLIENT_STATE |	\
 		      NEW_TEXTURE_ENABLE))
 
-static void tdfxDDUpdateState( GLcontext *ctx )
+static void i810InvalidateState( GLcontext *ctx, GLuint new_state )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   _swrast_InvalidateState( ctx, new_state );
+   _swsetup_InvalidateState( ctx, new_state );
+   _ac_InvalidateState( ctx, new_state );
+   _tnl_InvalidateState( ctx, new_state );
+   I810_CONTEXT(ctx)->new_state |= new_state;
+}
 
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
-   }
 
-   /* Have to do this here to detect texture, line fallbacks in time:
-    */
-   if ( fxMesa->new_state & (TDFX_NEW_TEXTURE | TDFX_NEW_LINE) )
-      tdfxDDUpdateHwState( ctx );
 
-   if ( ctx->NewState & INTERESTED ) {
-      tdfxDDChooseRenderState( ctx );
-   }
+/* Handle rasterization fallbacks
+ */
+void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
+{
+   GLcontext *ctx = imesa->glCtx;
+   GLuint oldfallback = imesa->Fallback;
 
-   /* The choise of vertex setup function only depends on whether fog
-    * and/or texturing is enabled.
-    */
-   if ( ctx->NewState & (NEW_FOG | NEW_TEXTURE_ENABLE | NEW_TEXTURING)) {
-      tdfxDDChooseRasterSetupFunc( ctx );
-   }
-
-   if ( 0 )
-      fprintf( stderr, "fallback %x indirect %x\n",
-	       fxMesa->Fallback, fxMesa->IndirectTriangles );
-
-   if ( fxMesa->Fallback ) {
-      ctx->IndirectTriangles |= ctx->TriangleCaps;
+   if (mode) {
+      imesa->Fallback |= bit;
+      if (oldfallback == 0) {
+	 FLUSH_BATCH(imesa);
+	 ctx->Driver.PointsFunc = _swsetup_Points;
+	 ctx->Driver.LineFunc = _swsetup_Line;
+	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
+	 ctx->Driver.QuadFunc = _swsetup_Quad;
+	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 ctx->Driver.RenderStart = _swsetup_RenderStart;
+	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
+	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+	 imesa->renderindex = ~0;
+      }
    }
    else {
-      ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
-      ctx->IndirectTriangles |= fxMesa->IndirectTriangles;
-
-      ctx->Driver.PointsFunc	= fxMesa->PointsFunc;
-      ctx->Driver.LineFunc	= fxMesa->LineFunc;
-      ctx->Driver.TriangleFunc	= fxMesa->TriangleFunc;
-      ctx->Driver.QuadFunc	= fxMesa->QuadFunc;
-      ctx->Driver.RenderVBRawTab = fxMesa->RenderVBRawTab;
+      imesa->Fallback &= ~bit;
+      if (oldfallback == bit) {
+	 _swrast_flush( ctx );
+	 ctx->Driver.RenderStart = i810RenderStart;
+	 ctx->Driver.RenderPrimitive = i810RenderPrimitive;
+	 ctx->Driver.RenderFinish = i810RenderFinish;
+	 ctx->Driver.BuildProjectedVertices = i810ValidateBuildProjVerts;
+	 imesa->new_state |= _I810_NEW_RENDERSTATE;
+      }
    }
 }
 
@@ -1452,8 +1463,23 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
-   ctx->Driver.UpdateState		= tdfxDDUpdateState;
+   ctx->Driver.UpdateState		= tdfxDDInvalidateState;
+   ctx->Driver.RenderStart              = i810RenderStart;
+   ctx->Driver.RenderFinish             = i810RenderFinish; 
+   ctx->Driver.RenderPrimitive          = i810RenderPrimitive;
+   ctx->Driver.ResetLineStipple         = _swrast_ResetLineStipple;
+   ctx->Driver.RenderInterp             = _swsetup_RenderInterp;
+   ctx->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
+   ctx->Driver.BuildProjectedVertices   = i810ValidateBuildProjVerts;
+   ctx->Driver.RenderStart		= tdfxDDRenderStart;
+   ctx->Driver.RenderFinish		= tdfxDDRenderFinish;
+   ctx->Driver.RasterSetup		= NULL;
+   ctx->Driver.MultipassFunc		= NULL;
 
+
+
+   /* State notification callbacks:
+    */
    ctx->Driver.ClearIndex		= NULL;
    ctx->Driver.ClearColor		= tdfxDDClearColor;
    ctx->Driver.Index			= NULL;
@@ -1465,17 +1491,6 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.ColorMask		= tdfxDDColorMask;
 
    ctx->Driver.NearFar			= tdfxDDNearFar;
-
-   ctx->Driver.RenderStart		= tdfxDDRenderStart;
-   ctx->Driver.RenderFinish		= tdfxDDRenderFinish;
-   ctx->Driver.RasterSetup		= NULL;
-
-   ctx->Driver.RenderVBClippedTab	= NULL;
-   ctx->Driver.RenderVBCulledTab	= NULL;
-   ctx->Driver.RenderVBRawTab		= NULL;
-
-   ctx->Driver.ReducedPrimitiveChange	= tdfxDDReducedPrimitiveChange;
-   ctx->Driver.MultipassFunc		= NULL;
 
    ctx->Driver.AlphaFunc		= tdfxDDAlphaFunc;
    ctx->Driver.BlendEquation		= tdfxDDBlendEquation;
@@ -1523,4 +1538,15 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    }
 
    ctx->Driver.Viewport			= tdfxDDViewport;
+
+
+   /* Pixel path fallbacks.
+    */
+   ctx->Driver.Accum = _swrast_Accum;
+   ctx->Driver.Bitmap = _swrast_Bitmap;
+   ctx->Driver.CopyPixels = _swrast_CopyPixels;
+   ctx->Driver.DrawPixels = _swrast_DrawPixels;
+   ctx->Driver.ReadPixels = _swrast_ReadPixels;
+   ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
+
 }

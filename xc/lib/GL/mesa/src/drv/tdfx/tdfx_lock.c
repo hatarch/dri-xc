@@ -86,11 +86,5 @@ void tdfxGetLock( tdfxContextPtr fxMesa )
        tdfxUploadClipping(fxMesa);
     }
 
-    /* Detect if we have swapped between 1 and >1 cliprects, and change
-     * triangle funcs if necessary.
-     */
-    if (one_rect != (fxMesa->numClipRects <= 1))
-       tdfxDDToggleTriCliprects( fxMesa->glCtx );
-
     DEBUG_LOCK();
 }

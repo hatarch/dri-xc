@@ -45,6 +45,7 @@
 
 #include "../../image.h"
 
+
 #if 0
 /* test if window coord (px,py) is visible */
 static GLboolean

@@ -59,10 +59,7 @@
 #include "matrix.h"
 #include "mem.h"
 #include "texture.h"
-#include "types.h"
-#include "vb.h"
-#include "vbrender.h"
-#include "xform.h"
+#include "mtypes.h"
 
 #include "tdfx_wrapper.h"
 #include "tdfx_screen.h"
@@ -161,10 +158,11 @@
 
 /* Different Glide vertex layouts
  */
-#define TDFX_LAYOUT_SINGLE	0
-#define TDFX_LAYOUT_MULTI	1
-#define TDFX_LAYOUT_PROJECT	2
-#define TDFX_NUM_LAYOUTS	3
+#define TDFX_LAYOUT_TINY	0
+#define TDFX_LAYOUT_SINGLE	1
+#define TDFX_LAYOUT_MULTI	2
+#define TDFX_LAYOUT_PROJECT	3
+#define TDFX_NUM_LAYOUTS	4
 
 #define TDFX_XY_OFFSET		0
 #define TDFX_Z_OFFSET		8
@@ -261,7 +259,6 @@
       (((GLuint) (G) & 0xF8)     << 2)  | \
       (((GLuint) (R) & 0xF8)     >> 3))
 
-typedef void (*tdfxRenderEltsFunc)( struct vertex_buffer * );
 
 /* Used in calls to grColorMaskv()...
  */
@@ -628,38 +625,23 @@ struct tdfx_context {
    GLuint vertexFormat;            /* the current format */
    void *layout[TDFX_NUM_LAYOUTS];
 
-   GLuint tmu_source[TDFX_NUM_TMU];
-   GLuint tex_dest[MAX_TEXTURE_UNITS];
-
    GLuint SetupIndex;
    GLuint SetupDone;
    GLuint RenderIndex;
-
-   GLuint IndirectTriangles;
    GLuint Fallback;
 
    GLfloat sScale0, tScale0;
    GLfloat sScale1, tScale1;
 
-#if 0
-   GLuint last_tri_caps;
-   GLuint stw_hint_state;      /* for grHints */
-#endif
-   GLuint using_fast_path, passes, multipass;
    GLuint texBindNumber;
    GLint tmuSrc;
 
    int screen_width;
    int screen_height;
 
-#if 0
-   void *state;                 /* Glide state buffer */
-
-   GLint textureAlign;
-   GLboolean verbose;
-#endif
    GLboolean haveTwoTMUs;      /* True if we have 2 tmu's  */
    GLboolean haveHwStencil;
+   GLboolean haveHwStipple;
 
    GLint maxPendingSwapBuffers;
 
@@ -686,26 +668,9 @@ struct tdfx_context {
    XF86DRIClipRectPtr pClipRects;
    GLboolean scissoredClipRects;  /* if true, pClipRects is private storage */
 
-
    GuTexPalette glbPalette;         /* global texture palette */
 
-   tdfx_interp_func interp;
-
-   points_func PointsFunc;
-   line_func LineFunc;
-   triangle_func TriangleFunc;
-   quad_func QuadFunc;
-   render_func *RenderVBRawTab;
-   tdfxRenderEltsFunc RenderElementsRaw;
-
-
    tdfxStats stats;
-
-   /* HACK: Let's get some buffering of vertices happening...
-    */
-   GLuint *buffer;
-   GLuint buffer_total;
-   GLuint buffer_used;
 };
 
 #define TDFX_CONTEXT(ctx)	((tdfxContextPtr)((ctx)->DriverCtx))
