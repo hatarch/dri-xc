@@ -52,18 +52,18 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 
-
 #ifdef GLX_DIRECT_RENDERING
 
+#include <assert.h>
 #include <unistd.h>
 #include <Xlibint.h>
 #include <Xext.h>
 #include <extutil.h>
+#include <stdio.h>
 #include "glxclient.h"
 #include "xf86dri.h"
 #include "sarea.h"
 #include "dri_mesa.h"
-#include "../src/context.h"
 
 
 /* forward declarations */
