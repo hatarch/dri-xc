@@ -1102,6 +1102,7 @@ void r200VtxfmtMakeCurrent( GLcontext *ctx )
    if (_glapi_Context == 0) {
       if (R200_DEBUG & (DEBUG_DRI|DEBUG_VFMT))
 	 fprintf(stderr, "**** Multithreading: disabling vtxfmt!\n");      
+      TNL_CONTEXT(ctx)->Driver.NotifyBegin = 0;
       return;
    }
 #endif
