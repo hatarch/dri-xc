@@ -64,6 +64,10 @@ SUBDIRS += tdfx
 
 SUBDIRS += common
 SUBDIRS += ffb
+SUBDIRS += gamma
+SUBDIRS += mga
+SUBDIRS += r128
+SUBDIRS += radeon
 
 #else
 
