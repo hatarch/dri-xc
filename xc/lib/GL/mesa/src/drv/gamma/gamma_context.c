@@ -117,9 +117,9 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    ctx->Const.MinPointSize = 0.0;
    ctx->Const.MaxPointSize = 255.0;
 
-   ctx->Const.MinPointSizeAA = 0.25; /* 8x8 quality mode */
-   ctx->Const.MaxPointSizeAA = 8.0; 
-   ctx->Const.PointSizeGranularity = 0.125;
+   ctx->Const.MinPointSizeAA = 0.5; /* 4x4 quality mode */
+   ctx->Const.MaxPointSizeAA = 16.0; 
+   ctx->Const.PointSizeGranularity = 0.25;
 
    gmesa->texHeap = mmInit( 0, gmesa->gammaScreen->textureSize );
 

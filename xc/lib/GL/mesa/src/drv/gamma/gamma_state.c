@@ -1302,28 +1302,37 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_LINE_SMOOTH:
       FLUSH_BATCH( gmesa );
-      if (ctx->Line.SmoothFlag)
+      if (ctx->Line.SmoothFlag) {
+         gmesa->AntialiasMode |= AntialiasModeEnable;
          gmesa->LineMode |= LM_AntialiasEnable;
-      else
+      } else {
+         gmesa->AntialiasMode &= ~AntialiasModeEnable;
          gmesa->LineMode &= ~LM_AntialiasEnable;
+      }
       gmesa->dirty |= GAMMA_UPLOAD_LINEMODE;
       break;
 
    case GL_POINT_SMOOTH:
       FLUSH_BATCH( gmesa );
-      if (ctx->Point.SmoothFlag)
+      if (ctx->Point.SmoothFlag) {
+         gmesa->AntialiasMode |= AntialiasModeEnable;
          gmesa->PointMode |= PM_AntialiasEnable;
-      else
+      } else {
+         gmesa->AntialiasMode &= ~AntialiasModeEnable;
          gmesa->PointMode &= ~PM_AntialiasEnable;
+      }
       gmesa->dirty |= GAMMA_UPLOAD_POINTMODE;
       break;
 
    case GL_POLYGON_SMOOTH:
       FLUSH_BATCH( gmesa );
-      if (ctx->Polygon.SmoothFlag)
+      if (ctx->Polygon.SmoothFlag) {
+         gmesa->AntialiasMode |= AntialiasModeEnable;
          gmesa->TriangleMode |= TM_AntialiasEnable;
-      else
+      } else {
+         gmesa->AntialiasMode &= ~AntialiasModeEnable;
          gmesa->TriangleMode &= ~TM_AntialiasEnable;
+      }
       gmesa->dirty |= GAMMA_UPLOAD_TRIMODE;
       break;
 
@@ -1468,6 +1477,7 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	gmesa->dirty &= ~GAMMA_UPLOAD_BLEND;
 	CHECK_DMA_BUFFER(gmesa, 1);
 	WRITE(gmesa->buf, AlphaBlendMode, gmesa->AlphaBlendMode);
+	WRITE(gmesa->buf, AntialiasMode, gmesa->AntialiasMode);
     } 
     CHECK_DMA_BUFFER(gmesa, 1);
     if (gmesa->glCtx->Color.BlendEnabled || gmesa->glCtx->Color.AlphaEnabled) {

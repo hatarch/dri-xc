@@ -299,6 +299,7 @@ struct gamma_context {
 	CARD32			LineMode;
 	CARD32			PointMode;
 	CARD32			TriangleMode;
+	CARD32			AntialiasMode;
 	GLfloat			ViewportScaleX;
 	GLfloat			ViewportScaleY;
 	GLfloat			ViewportScaleZ;

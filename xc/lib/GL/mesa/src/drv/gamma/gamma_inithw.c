@@ -49,7 +49,6 @@ void gammaInitHW( gammaContextPtr gmesa )
 			     AB_Src_One |
 			     AB_Dst_Zero |
 			     AB_ColorFmt_8888 |
-			     AB_NoAlphaBufferPresent |
 			     AB_ColorOrder_RGB |
 			     AB_OpenGLType |
 			     AB_AlphaDst_FBData |
@@ -143,9 +142,10 @@ void gammaInitHW( gammaContextPtr gmesa )
     gmesa->ModelViewCount = 0;
     gmesa->ProjCount = 0;
     gmesa->TextureCount = 0;
-    gmesa->PointMode = PM_AntialiasQuality_8x8;
-    gmesa->LineMode = LM_AntialiasQuality_8x8;
-    gmesa->TriangleMode = TM_AntialiasQuality_8x8;
+    gmesa->PointMode = PM_AntialiasQuality_4x4;
+    gmesa->LineMode = LM_AntialiasQuality_4x4;
+    gmesa->TriangleMode = TM_AntialiasQuality_4x4;
+    gmesa->AntialiasMode = AntialiasModeDisable;
 
     for (i = 0; i < 16; i++)
 	if (i % 5 == 0)

@@ -139,6 +139,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define AB_AlphaConversionScale       0x00000000
 #define AB_AlphaConversionShift       0x00020000
 
+/* AntialiasMode */
+#define AntialiasModeDisable          0x00000000
+#define AntialiasModeEnable           0x00000001
+
 /* AreaStippleMode */
 #define AreaStippleModeDisable        0x00000000
 #define AreaStippleModeEnable         0x00000001
