@@ -328,24 +328,25 @@ extern int           drmUnlock(int fd, drmContext context);
 extern int           drmFinish(int fd, int context, drmLockFlags flags);
 
 /* AGP/GART support: X server (root) only */
-extern int           drmAgpAcquire(void);
-extern int           drmAgpRelease(void);
-extern int           drmAgpEnable(unsigned long mode);
-extern unsigned long drmAgpAlloc(unsigned long size);
-extern int           drmAgpFree(unsigned long handle);
-extern unsigned long drmAgpBind(unsigned long handle, unsigned long offset);
-extern int           drmAgpUnbind(unsigned long handle);
+extern int           drmAgpAcquire(int fd);
+extern int           drmAgpRelease(int fd);
+extern int           drmAgpEnable(int fd, unsigned long mode);
+extern unsigned long drmAgpAlloc(int fd, unsigned long size);
+extern int           drmAgpFree(int fd, unsigned long handle);
+extern unsigned long drmAgpBind(int fd, unsigned long handle,
+				unsigned long offset);
+extern int           drmAgpUnbind(int fd, unsigned long handle);
 
 /* AGP/GART info: authenticated client and/or X */
-extern int           drmAgpVersionMajor(void);
-extern int           drmAgpVersionMinor(void);
-extern unsigned long drmAgpGetMode(void);
-extern unsigned long drmAgpBase(void); /* Physical location */
-extern unsigned long drmAgpSize(void); /* Bytes */
-extern unsigned long drmAgpMemoryUsed(void);
-extern unsigned long drmAgpMemoryAvail(void);
-extern unsigned int  drmAgpVendorId(void);
-extern unsigned int  drmAgpDeviceId(void);
+extern int           drmAgpVersionMajor(int fd);
+extern int           drmAgpVersionMinor(int fd);
+extern unsigned long drmAgpGetMode(int fd);
+extern unsigned long drmAgpBase(int fd); /* Physical location */
+extern unsigned long drmAgpSize(int fd); /* Bytes */
+extern unsigned long drmAgpMemoryUsed(int fd);
+extern unsigned long drmAgpMemoryAvail(int fd);
+extern unsigned int  drmAgpVendorId(int fd);
+extern unsigned int  drmAgpDeviceId(int fd);
 
 /* Support routines */
 extern int           drmError(int err, const char *label);
