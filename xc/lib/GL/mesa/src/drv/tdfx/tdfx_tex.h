@@ -52,12 +52,6 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
                    struct gl_texture_object *tObj,
                    GLenum pname, const GLfloat * params);
 
-extern void
-tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
-               GrLOD_t *lodlevel, GrAspectRatio_t *aspectratio,
-               float *sscale, float *tscale,
-               int *wscale, int *hscale);
-
 extern GLboolean
 tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
                  GLenum format, GLenum type, const GLvoid * pixels,

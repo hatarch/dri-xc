@@ -41,58 +41,140 @@
  */
 
 
+#include "image.h"
+#include "texutil.h"
 #include "tdfx_context.h"
 #include "tdfx_tex.h"
 #include "tdfx_texman.h"
-#include "image.h"
-#include "texutil.h"
-
-#if 000
-#include "fxdrv.h"
-#include "fxddtex.h"
-#include "fxtexman.h"
-#include "fxsetup.h"
-#endif
 
 
-#if 000 /* old driver */
-void
-fxPrintTextureData(tfxTexInfo * ti)
+
+static int
+logbase2(int n)
 {
-    fprintf(stderr, "Texture Data:\n");
-    if (ti->tObj) {
-        fprintf(stderr, "\tName: %d\n", ti->tObj->Name);
-        fprintf(stderr, "\tBaseLevel: %d\n", ti->tObj->BaseLevel);
-        fprintf(stderr, "\tSize: %d x %d\n",
-                ti->tObj->Image[ti->tObj->BaseLevel]->Width,
-                ti->tObj->Image[ti->tObj->BaseLevel]->Height);
+    GLint i = 1;
+    GLint log2 = 0;
+
+    if (n < 0) {
+        return -1;
     }
-    else
-        fprintf(stderr, "\tName: UNNAMED\n");
-    fprintf(stderr, "\tLast used: %d\n", ti->lastTimeUsed);
-    fprintf(stderr, "\tTMU: %ld\n", (unsigned long)ti->whichTMU);
-    fprintf(stderr, "\t%s\n", (ti->isInTM) ? "In TMU" : "Not in TMU");
-    if (ti->tm[0])
-        fprintf(stderr, "\tMem0: %x-%x\n", (unsigned) ti->tm[0]->startAddr,
-                (unsigned) ti->tm[0]->endAddr);
-    if (ti->tm[1])
-        fprintf(stderr, "\tMem1: %x-%x\n", (unsigned) ti->tm[1]->startAddr,
-                (unsigned) ti->tm[1]->endAddr);
-    fprintf(stderr, "\tMipmaps: %d-%d\n", ti->minLevel, ti->maxLevel);
-    fprintf(stderr, "\tFilters: min %d mag %d\n",
-            (int) ti->minFilt, (int) ti->magFilt);
-    fprintf(stderr, "\tClamps: s %d t %d\n", (int) ti->sClamp,
-            (int) ti->tClamp);
-    fprintf(stderr, "\tScales: s %f t %f\n", ti->sScale, ti->tScale);
-    fprintf(stderr, "\t%s\n",
-            (ti->validated) ? "Validated" : "Not validated");
+
+    while (n > i) {
+        i *= 2;
+        log2++;
+    }
+    if (i != n) {
+        return -1;
+    }
+    else {
+        return log2;
+    }
 }
+
+
+/*
+ * Compute various texture image parameters.
+ * Input:  w, h - source texture width and height
+ * Output:  lodlevel - Glide lod level token
+ *          aspectratio - Glide aspect ratio token
+ *          sscale - S scale factor used during triangle setup
+ *          tscale - T scale factor used during triangle setup
+ *          wscale - OpenGL -> Glide image width scale factor
+ *          hscale - OpenGL -> Glide image height scale factor
+ *
+ * Sample results:
+ *      w    h       lodlevel               aspectRatio
+ *     128  128  GR_LOD_LOG2_128 (=7)  GR_ASPECT_LOG2_1x1 (=0)
+ *      64   64  GR_LOD_LOG2_64 (=6)   GR_ASPECT_LOG2_1x1 (=0)
+ *      64   32  GR_LOD_LOG2_64 (=6)   GR_ASPECT_LOG2_2x1 (=1)
+ *      32   64  GR_LOD_LOG2_64 (=6)   GR_ASPECT_LOG2_1x2 (=-1)
+ *      32   32  GR_LOD_LOG2_32 (=5)   GR_ASPECT_LOG2_1x1 (=0)
+ */
+static void
+tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
+               GrLOD_t *lodlevel, GrAspectRatio_t *aspectratio,
+               float *sscale, float *tscale,
+               int *wscale, int *hscale)
+{
+    int logw, logh, ar, lod, ws, hs;
+    float s, t;
+
+    ASSERT(w >= 1);
+    ASSERT(h >= 1);
+
+    logw = logbase2(w);
+    logh = logbase2(h);
+    ar = logw - logh;  /* aspect ratio = difference in log dimensions */
+
+    /* Hardware only allows a maximum aspect ratio of 8x1, so handle
+       |ar| > 3 by scaling the image and using an 8x1 aspect ratio */
+    if (ar >= 0) {
+        ASSERT(width >= height);
+        lod = logw;
+#if 1
+        s = 256.0;
+#else
+        s = ctx->Const.MaxTextureSize;
 #endif
+        ws = 1;
+        if (ar < 3) {
+#if 1
+            t = 256 >> ar;
+#else
+            t = ctx->Const.MaxTextureSize >> ar;
+#endif
+            hs = 1;
+        }
+        else {
+            t = 32.0;
+            hs = 1 << (ar - 3);
+        }
+    }
+    else {
+        ASSERT(width < height);
+        lod = logh;
+#if 1
+        t = 256.0;
+#else
+        t = ctx->Const.MaxTextureSize;
+#endif
+        hs = 1;
+        if (-ar < 3) {
+#if 1
+            s = 256 >> -ar;
+#else
+            s = ctx->Const.MaxTextureSize >> - ar;
+#endif
+            ws = 1;
+        }
+        else {
+            s = 32.0;
+            ws = 1 << (-ar - 3);
+        }
+    }
+    if (ar < -3)
+        ar = -3;
+    if (ar > 3)
+        ar = 3;
+
+    if (lodlevel)
+        *lodlevel = (GrLOD_t) lod;
+    if (aspectratio)
+        *aspectratio = (GrAspectRatio_t) ar;
+    if (sscale)
+        *sscale = s;
+    if (tscale)
+        *tscale = t;
+    if (wscale)
+        *wscale = ws;
+    if (hscale)
+        *hscale = hs;
+}
 
 
-/************************************************************************/
-/*************************** Texture Mapping ****************************/
-/************************************************************************/
+
+
+
 
 static void
 tdfxTexInvalidate(GLcontext * ctx, struct gl_texture_object *tObj)
@@ -542,120 +624,6 @@ fxDDTexUseGlobalPalette(GLcontext * ctx, GLboolean state)
             tdfxTexInvalidate(ctx, tObj);
         }
     }
-}
-
-
-static int
-logbase2(int n)
-{
-    GLint i = 1;
-    GLint log2 = 0;
-
-    if (n < 0) {
-        return -1;
-    }
-
-    while (n > i) {
-        i *= 2;
-        log2++;
-    }
-    if (i != n) {
-        return -1;
-    }
-    else {
-        return log2;
-    }
-}
-
-/*
- * Compute various texture image parameters.
- * Input:  w, h - source texture width and height
- * Output:  lodlevel - Glide lod level token
- *          aspectratio - Glide aspect ratio token
- *          sscale - S scale factor used during triangle setup
- *          tscale - T scale factor used during triangle setup
- *          wscale - OpenGL -> Glide image width scale factor
- *          hscale - OpenGL -> Glide image height scale factor
- */
-void
-tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
-               GrLOD_t *lodlevel, GrAspectRatio_t *aspectratio,
-               float *sscale, float *tscale,
-               int *wscale, int *hscale)
-{
-    int logw, logh, ar, lod, ws, hs;
-    float s, t;
-
-    ASSERT(w >= 1);
-    ASSERT(h >= 1);
-
-    logw = logbase2(w);
-    logh = logbase2(h);
-    ar = logw - logh;  /* aspect ratio = difference in log dimensions */
-
-    /* Hardware only allows a maximum aspect ratio of 8x1, so handle
-       |ar| > 3 by scaling the image and using an 8x1 aspect ratio */
-    if (ar >= 0) {
-        ASSERT(width >= height);
-        lod = logw;
-#if 1
-        s = 256.0;
-#else
-        s = ctx->Const.MaxTextureSize;
-#endif
-        ws = 1;
-        if (ar < 3) {
-#if 1
-            t = 256 >> ar;
-#else
-            t = ctx->Const.MaxTextureSize >> ar;
-#endif
-            hs = 1;
-        }
-        else {
-            t = 32.0;
-            hs = 1 << (ar - 3);
-        }
-    }
-    else {
-        ASSERT(width < height);
-        lod = logh;
-#if 1
-        t = 256.0;
-#else
-        t = ctx->Const.MaxTextureSize;
-#endif
-        hs = 1;
-        if (-ar < 3) {
-#if 1
-            s = 256 >> -ar;
-#else
-            s = ctx->Const.MaxTextureSize >> - ar;
-#endif
-            ws = 1;
-        }
-        else {
-            s = 32.0;
-            ws = 1 << (-ar - 3);
-        }
-    }
-    if (ar < -3)
-        ar = -3;
-    if (ar > 3)
-        ar = 3;
-
-    if (lodlevel)
-        *lodlevel = (GrLOD_t) lod;
-    if (aspectratio)
-        *aspectratio = (GrAspectRatio_t) ar;
-    if (sscale)
-        *sscale = s;
-    if (tscale)
-        *tscale = t;
-    if (wscale)
-        *wscale = ws;
-    if (hscale)
-        *hscale = hs;
 }
 
 
@@ -1206,12 +1174,8 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
     }
 
     if (ti->validated && ti->isInTM)
-        /* Don't use this, it's very broken.  Download whole image for now.*/
-#if 0
-        fxTMReloadSubMipMapLevel(ctx, texObj, level, yoffset, height);
-#else
+        /* Reload whole mipmap level (subtex load broken in glide?) */
         tdfxTMReloadMipMapLevel(ctx, texObj, level);
-#endif
     else
         tdfxTexInvalidate(ctx, texObj);
 

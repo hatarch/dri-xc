@@ -264,16 +264,6 @@ extern const char *FX_grGetString(tdfxContextPtr fxMesa, FxU32 pname);
     END_CLIP_LOOP(fxMesa);			\
   } while (0)
 
-/*
- * For Lod/LodLog2 conversion.
- */
-#define FX_lodToValue(val)		((int)(GR_LOD_256-val))
-#define FX_valueToLod(val)		((GrLOD_t)(GR_LOD_256-val))
-
-#define FX_largeLodValue(info)		((int)(GR_LOD_256-(info).largeLodLog2))
-#define FX_smallLodValue(info)		((int)(GR_LOD_256-(info).smallLodLog2))
-
-
 
 
 extern void FX_grHints_NoLock(GrHint_t hintType, FxU32 hintMask);

@@ -466,47 +466,47 @@ AllocTexMem(tdfxContextPtr fxMesa, FxU32 tmu, FxU32 texmemsize)
 }
 
 
-
 /*
- * Download (copy) the given texture data into the Voodoo's texture memory.
+ * Download (copy) the given texture data (all mipmap levels) into the
+ * Voodoo's texture memory.
  * The texture memory must have already been allocated.
- * Called by fxTMMoveInTM_NoLock() and fxTMRestoreTextures().
  */
 static void
 DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
 {
     tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
-    int i, l;
+    GLint l;
     FxU32 targetTMU;
 
-    assert(tObj);
     assert(ti);
-
     targetTMU = ti->whichTMU;
 
     switch (targetTMU) {
     case TDFX_TMU0:
     case TDFX_TMU1:
         if (ti->tm[targetTMU]) {
-            for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
-                 i <= FX_smallLodValue(ti->info); i++, l++)
+            for (l = ti->minLevel; l <= ti->maxLevel
+                    && ti->mipmapLevel[l].data; l++) {
+                const GrLOD_t glideLod = ti->info.largeLodLog2 - l;
                 FX_grTexDownloadMipMapLevel_NoLock(targetTMU,
-                                                   ti->tm[targetTMU]->startAddr,
-                                                   FX_valueToLod(i),
-                                                   ti->info.largeLodLog2,
-                                                   ti->info.aspectRatioLog2,
-                                                   ti->info.format,
-                                                   GR_MIPMAPLEVELMASK_BOTH,
-                                                   ti->mipmapLevel[l].data);
+                                                  ti->tm[targetTMU]->startAddr,
+                                                  glideLod,
+                                                  ti->info.largeLodLog2,
+                                                  ti->info.aspectRatioLog2,
+                                                  ti->info.format,
+                                                  GR_MIPMAPLEVELMASK_BOTH,
+                                                  ti->mipmapLevel[l].data);
+            }
         }
         break;
     case TDFX_TMU_SPLIT:
         if (ti->tm[TDFX_TMU0] && ti->tm[TDFX_TMU1]) {
-            for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
-                 i <= FX_smallLodValue(ti->info); i++, l++) {
+            for (l = ti->minLevel; l <= ti->maxLevel
+                    && ti->mipmapLevel[l].data; l++) {
+                const GrLOD_t glideLod = ti->info.largeLodLog2 - l;
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
                                                   ti->tm[TDFX_TMU0]->startAddr,
-                                                  FX_valueToLod(i),
+                                                  glideLod,
                                                   ti->info.largeLodLog2,
                                                   ti->info.aspectRatioLog2,
                                                   ti->info.format,
@@ -515,7 +515,7 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
 
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU1,
                                                   ti->tm[TDFX_TMU1]->startAddr,
-                                                  FX_valueToLod(i),
+                                                  glideLod,
                                                   ti->info.largeLodLog2,
                                                   ti->info.aspectRatioLog2,
                                                   ti->info.format,
@@ -526,11 +526,12 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
         break;
     case TDFX_TMU_BOTH:
         if (ti->tm[TDFX_TMU0] && ti->tm[TDFX_TMU1]) {
-            for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
-                 i <= FX_smallLodValue(ti->info); i++, l++) {
+            for (l = ti->minLevel; l <= ti->maxLevel
+                    && ti->mipmapLevel[l].data; l++) {
+                const GrLOD_t glideLod = ti->info.largeLodLog2 - l;
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU0,
                                                   ti->tm[TDFX_TMU0]->startAddr,
-                                                  FX_valueToLod(i),
+                                                  glideLod,
                                                   ti->info.largeLodLog2,
                                                   ti->info.aspectRatioLog2,
                                                   ti->info.format,
@@ -539,7 +540,7 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
 
                 FX_grTexDownloadMipMapLevel_NoLock(GR_TMU1,
                                                   ti->tm[TDFX_TMU1]->startAddr,
-                                                  FX_valueToLod(i),
+                                                  glideLod,
                                                   ti->info.largeLodLog2,
                                                   ti->info.aspectRatioLog2,
                                                   ti->info.format,
@@ -549,10 +550,8 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
         }
         break;
     default:
-        fprintf(stderr,
-            "fx Driver: internal error in DownloadTexture -> bad tmu (%d)\n",
-            (int) targetTMU);
-        return;  /* used to abort here */
+        gl_problem(NULL, "error in DownloadTexture: bad tmu");
+        return;
     }
 }
 
@@ -576,9 +575,8 @@ tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
     fxMesa->stats.reqTexUpload++;
 
     if (!ti->validated) {
-        gl_problem(NULL,
-            "fx Driver: internal error in fxTMMoveInTM() -> not validated\n");
-        return;  /* used to abort here */
+        gl_problem(NULL, "error in tdfxTMMoveInTM() -> not validated");
+        return;
     }
 
     if (ti->isInTM) {
@@ -635,10 +633,8 @@ tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
         DownloadTexture(fxMesa, tObj);
         break;
     default:
-        fprintf(stderr,
-            "fx Driver: internal error in fxTMMoveInTM() -> bad tmu (%d)\n",
-            (int) targetTMU);
-        return;  /* used to abort here */
+        gl_problem(NULL, "error in tdfxTMMoveInTM() -> bad tmu (%d)");
+        return;
     }
 
     fxMesa->stats.texUpload++;
@@ -652,31 +648,24 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
 {
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
     tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
-    GrLOD_t lodlevel;
+    GrLOD_t glideLod;
     FxU32 tmu;
 
     if (!ti->validated) {
-        gl_problem(ctx, "internal error in fxTMReloadMipMapLevel() -> not validated\n");
+        gl_problem(ctx, "error in tdfxTMReloadMipMapLevel(): not validated\n");
         return;
     }
 
     tmu = ti->whichTMU;
+    glideLod =  ti->info.largeLodLog2 - level;
     tdfxTMMoveInTM(fxMesa, tObj, tmu);
 
-    tdfxTexGetInfo(ctx, ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
-                   &lodlevel, NULL, NULL, NULL, NULL, NULL);
-
-#ifdef FX_GLIDE3
-    lodlevel -= level;
-#else
-    lodlevel += level;
-#endif
     switch (tmu) {
     case TDFX_TMU0:
     case TDFX_TMU1:
         FX_grTexDownloadMipMapLevel(fxMesa, tmu,
                                     ti->tm[tmu]->startAddr,
-                                    lodlevel,
+                                    glideLod,
                                     ti->info.largeLodLog2,
                                     ti->info.aspectRatioLog2,
                                     ti->info.format,
@@ -686,7 +675,7 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     case TDFX_TMU_SPLIT:
         FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU0,
                                     ti->tm[GR_TMU0]->startAddr,
-                                    lodlevel,
+                                    glideLod,
                                     ti->info.largeLodLog2,
                                     ti->info.aspectRatioLog2,
                                     ti->info.format,
@@ -695,7 +684,7 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
 
         FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU1,
                                     ti->tm[GR_TMU1]->startAddr,
-                                    lodlevel,
+                                    glideLod,
                                     ti->info.largeLodLog2,
                                     ti->info.aspectRatioLog2,
                                     ti->info.format,
@@ -705,7 +694,7 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     case TDFX_TMU_BOTH:
         FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU0,
                                     ti->tm[GR_TMU0]->startAddr,
-                                    lodlevel,
+                                    glideLod,
                                     ti->info.largeLodLog2,
                                     ti->info.aspectRatioLog2,
                                     ti->info.format,
@@ -714,7 +703,7 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
 
         FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU1,
                                     ti->tm[GR_TMU1]->startAddr,
-                                    lodlevel,
+                                    glideLod,
                                     ti->info.largeLodLog2,
                                     ti->info.aspectRatioLog2,
                                     ti->info.format,
@@ -723,106 +712,10 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
         break;
 
     default:
-        fprintf(stderr,
-                "fx Driver: internal error in fxTMReloadMipMapLevel() -> wrong tmu (%d)\n",
-                (int) tmu);
+        gl_problem(ctx, "error in tdfxTMReloadMipMapLevel(): wrong tmu");
         break;
     }
 }
-
-#if	0
-/*
- * This doesn't work.  It can't work for compressed textures.
- */
-void
-fxTMReloadSubMipMapLevel(GLcontext *ctx,
-                         struct gl_texture_object *tObj,
-                         GLint level, GLint yoffset, GLint height)
-{
-    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-    tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
-    GrLOD_t lodlevel;
-    unsigned short *data;
-    GLint tmu;
-
-    if (!ti->validated) {
-       gl_problem(ctx, "fx Driver: internal error in fxTMReloadSubMipMapLevel() -> not validated\n");
-       return;
-    }
-
-    tmu = (int) ti->whichTMU;
-    tdfxTMMoveInTM(fxMesa, tObj, tmu);
-
-    td fxTexGetInfo(ctx, ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
-                    &lodlevel, NULL, NULL, NULL, NULL, NULL);
-
-    data = ti->mipmapLevel[level].data +
-        yoffset * ti->mipmapLevel[level].width *
-        ti->mipmapLevel[level].texelSize;
-
-    switch (tmu) {
-    case TDFX_TMU0:
-    case TDFX_TMU1:
-        FX_grTexDownloadMipMapLevelPartial(fxMesa, tmu,
-                                           ti->tm[tmu]->startAddr,
-                                           FX_valueToLod(FX_lodToValue
-                                                         (lodlevel) + level),
-                                           ti->info.largeLodLog2,
-                                           ti->info.aspectRatioLog2,
-                                           ti->info.format,
-                                           GR_MIPMAPLEVELMASK_BOTH, data,
-                                           yoffset, yoffset + height - 1);
-        break;
-    case TDFX_TMU_SPLIT:
-        FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU0,
-                                           ti->tm[TDFX_TMU0]->startAddr,
-                                           FX_valueToLod(FX_lodToValue
-                                                         (lodlevel) + level),
-                                           ti->info.largeLodLog2,
-                                           ti->info.aspectRatioLog2,
-                                           ti->info.format,
-                                           GR_MIPMAPLEVELMASK_ODD, data,
-                                           yoffset, yoffset + height - 1);
-
-        FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU1,
-                                           ti->tm[TDFX_TMU1]->startAddr,
-                                           FX_valueToLod(FX_lodToValue
-                                                         (lodlevel) + level),
-                                           ti->info.largeLodLog2,
-                                           ti->info.aspectRatioLog2,
-                                           ti->info.format,
-                                           GR_MIPMAPLEVELMASK_EVEN, data,
-                                           yoffset, yoffset + height - 1);
-        break;
-    case TDFX_TMU_BOTH:
-        FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU0,
-                                           ti->tm[TDFX_TMU0]->startAddr,
-                                           FX_valueToLod(FX_lodToValue
-                                                         (lodlevel) + level),
-                                           ti->info.largeLodLog2,
-                                           ti->info.aspectRatioLog2,
-                                           ti->info.format,
-                                           GR_MIPMAPLEVELMASK_BOTH, data,
-                                           yoffset, yoffset + height - 1);
-
-        FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU1,
-                                           ti->tm[TDFX_TMU1]->startAddr,
-                                           FX_valueToLod(FX_lodToValue
-                                                         (lodlevel) + level),
-                                           ti->info.largeLodLog2,
-                                           ti->info.aspectRatioLog2,
-                                           ti->info.format,
-                                           GR_MIPMAPLEVELMASK_BOTH, data,
-                                           yoffset, yoffset + height - 1);
-        break;
-    default:
-        fprintf(stderr,
-                "fx Driver: internal error in fxTMReloadSubMipMapLevel() -> wrong tmu (%d)\n",
-                tmu);
-        return;
-    }
-}
-#endif
 
 
 /*
