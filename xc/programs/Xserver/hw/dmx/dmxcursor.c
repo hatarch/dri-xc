@@ -523,7 +523,6 @@ static Bool dmxRealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
 				   pBits->width, pBits->height);
     if (source == None) {
 	XFreePixmap(dmxScreen->display, source);
-	XFreePixmap(dmxScreen->display, mask);
 	xfree(pCursor->devPriv[pScreen->myNum]);
 	pCursor->devPriv[pScreen->myNum] = NULL;
 	return FALSE;
@@ -534,6 +533,7 @@ static Bool dmxRealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
 				 pBits->width, pBits->height);
     if (mask == None) {
 	XFreePixmap(dmxScreen->display, source);
+	XFreePixmap(dmxScreen->display, mask);
 	xfree(pCursor->devPriv[pScreen->myNum]);
 	pCursor->devPriv[pScreen->myNum] = NULL;
 	return FALSE;
