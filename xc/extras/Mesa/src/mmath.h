@@ -602,11 +602,7 @@ static INLINE int IS_INF_OR_NAN( float x )
    return tmp.i == IEEE_INF || tmp.i == IEEE_NAN;
 }
 #else
-#ifdef __APPLE__
-#define IS_INF_OR_NAN(x)        (isnan(x) || isinf(x))
-#else
 #define IS_INF_OR_NAN(x)        (!finite(x)) 
-#endif
 #endif
 
 extern void
