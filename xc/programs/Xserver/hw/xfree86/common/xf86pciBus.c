@@ -2939,3 +2939,12 @@ pciConvertRange2Host(int entityIndex, resRange *pRange)
     pciTagConvertRange2Host(tag, pRange);
 }
 
+void 
+xf86EnableBusMaster(PCITAG pcitag)
+{
+       CARD32 temp;
+   
+       temp = pciReadLong(pcitag, PCI_CMD_STAT_REG);
+       pciWriteLong(pcitag, PCI_CMD_STAT_REG,
+		                     temp | PCI_CMD_MASTER_ENABLE);
+}  
