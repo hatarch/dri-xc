@@ -1672,14 +1672,17 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	}
 
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB AGP aperture\n", info->agp.size);
+		   "Using %d MB AGP aperture\n",
+		   info->agp.size / 0x100000);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for the ring buffer\n", info->ring.size);
+		   "Using %d MB for the ring buffer\n",
+		   info->ring.size / 0x100000);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "Using %d MB for vertex/indirect buffers\n",
-		   info->buffers.size);
+		   info->buffers.size / 0x100000);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for AGP textures\n", info->agpTextures.size);
+		   "Using %d MB for AGP textures\n",
+		   info->agpTextures.size / 0x100000);
 
 	/* Try for front, back, depth, and two framebuffers worth of
 	 * pixmap cache.  Should be enough for a fullscreen background
