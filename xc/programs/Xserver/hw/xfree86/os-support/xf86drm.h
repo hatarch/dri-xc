@@ -97,7 +97,7 @@ typedef enum {
     DRM_SHM             = 2,      /* shared, cached                         */
     DRM_AGP             = 3,	  /* AGP/GART                               */
     DRM_SCATTER_GATHER  = 4,	  /* PCI scatter/gather                     */
-    DRM_AGP_MEM         = 5,	  /* AGP/GART Block                         */
+    DRM_AGP_MEM         = 5	  /* AGP/GART Block                         */
 } drmMapType;
 
 typedef enum {
@@ -647,6 +647,13 @@ extern int           drmAgpFree(int fd, unsigned long handle);
 extern int 	     drmAgpBind(int fd, unsigned long handle,
 				unsigned long offset);
 extern int           drmAgpUnbind(int fd, unsigned long handle);
+extern unsigned long drmAgpQueryHandleSize(int fd, unsigned long handle);
+extern unsigned long drmAgpQueryHandleType(int fd, unsigned long handle);
+extern unsigned long drmAgpQueryHandlePhysical(int fd, unsigned long handle);
+extern unsigned long drmAgpQueryHandleBoundOffset(int fd, 
+						  unsigned long handle);
+extern int	     drmAgpGetNumContexts(int fd);
+extern int	     drmAgpChangeContext(int fd, int context);
 
 /* AGP/GART info: authenticated client and/or X */
 extern int           drmAgpVersionMajor(int fd);
