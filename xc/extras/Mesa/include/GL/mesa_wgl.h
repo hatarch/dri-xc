@@ -32,7 +32,6 @@
 #define _mesa_wgl_h_
 
 
-#include <windows.h>
 #include <gl/gl.h>
 
 #ifdef __cplusplus

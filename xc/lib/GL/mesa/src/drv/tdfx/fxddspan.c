@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/fxddspan.c,v 1.7 2000/12/08 19:36:23 alanh Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/fxddspan.c,v 1.1 2000/09/24 13:51:14 alanh Exp $ */
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
@@ -321,13 +321,14 @@ read_R5G6B5_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             ? (fxMesa->screen_width) : (info.strideInBytes / 2);
         const GLushort *data16 = (const GLushort *) info.lfbPtr
             + (winY - y) * srcStride + (winX + x);
+        const GLuint *data32 = (const GLuint *) data16;
         GLuint i, j;
         GLuint extraPixel = (n & 1);
         n -= extraPixel;
         for (i = j = 0; i < n; i += 2, j++) {
-	    /* use data16[] to keep correct alignment */
-            GLuint pixel0 = data16[i];
-            GLuint pixel1 = data16[i+1];
+            GLuint pixel = data32[j];
+            GLuint pixel0 = pixel & 0xffff;
+            GLuint pixel1 = pixel >> 16;
             rgba[i][RCOMP] = FX_PixelToR(fxMesa, pixel0);
             rgba[i][GCOMP] = FX_PixelToG(fxMesa, pixel0);
             rgba[i][BCOMP] = FX_PixelToB(fxMesa, pixel0);
@@ -781,20 +782,19 @@ write_R8G8B8A8_rgb_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
         const GLint winX = fxMesa->x_offset;
         const GLint scrX = winX + x;
         const GLint scrY = winY - y;
-        GLubyte visMask[MAX_WIDTH];
-
-        generate_vismask(fxMesa, scrX, scrY, n, visMask);
 
         if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
             GLint dstStride = fxMesa->screen_width * 4;
             GLubyte *dst = (GLubyte *) info.lfbPtr
                 + (winY - y) * dstStride + (winX + x) * 4;
             GLuint *dst32 = (GLuint *) dst;
+            GLubyte visMask[MAX_WIDTH];
             GLuint i;
+            generate_vismask(fxMesa, scrX, scrY, n, visMask);
             for (i = 0; i < n; i++) {
                 if (visMask[i] && (!mask || mask[i])) {
                     dst32[i] =
-                       PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
+                        PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
                 }
             }
         }
@@ -807,7 +807,7 @@ write_R8G8B8A8_rgb_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             if (mask) {
                 GLuint i;
                 for (i = 0; i < n; i++) {
-                    if (visMask[i] && mask[i]) {
+                    if (mask[i]) {
                         dst32[i] =
                             PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
                     }
@@ -816,10 +816,8 @@ write_R8G8B8A8_rgb_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             else {
                 GLuint i;
                 for (i = 0; i < n; i++) {
-                    if (visMask[i]) {
-                        dst32[i] = PACK_BGRA32(rgb[i][0], rgb[i][1],
-                                               rgb[i][2], 255);
-                    }
+                    dst32[i] =
+                        PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
                 }
             }
         }
@@ -863,20 +861,20 @@ write_R8G8B8A8_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
         const GLint winX = fxMesa->x_offset;
         const GLint scrX = winX + x;
         const GLint scrY = winY - y;
-        GLubyte visMask[MAX_WIDTH];
-
-        generate_vismask(fxMesa, scrX, scrY, n, visMask);
 
         if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
             GLint dstStride = fxMesa->screen_width * 4;
             GLubyte *dst = (GLubyte *) info.lfbPtr
                 + (winY - y) * dstStride + (winX + x) * 4;
             GLuint *dst32 = (GLuint *) dst;
+            GLubyte visMask[MAX_WIDTH];
             GLuint i;
+            generate_vismask(fxMesa, scrX, scrY, n, visMask);
             for (i = 0; i < n; i++) {
                 if (visMask[i] && (!mask || mask[i])) {
-                    dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1], rgba[i][2],
-                                           rgba[i][3]);
+                    dst32[i] =
+                        PACK_BGRA32(rgba[i][0], rgba[i][1], rgba[i][2],
+                                    rgba[i][3]);
                 }
             }
         }
@@ -886,14 +884,12 @@ write_R8G8B8A8_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             GLubyte *dst = (GLubyte *) info.lfbPtr
                 + (winY - y) * dstStride + (winX + x) * 4;
             GLuint *dst32 = (GLuint *) dst;
-            GLubyte visMask[MAX_WIDTH];
-            generate_vismask(fxMesa, scrX, scrY, n, visMask);
             if (mask) {
                 GLuint i;
                 for (i = 0; i < n; i++) {
-                    if (visMask[i] && mask[i]) {
-                        dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1],
-                                               rgba[i][2], rgba[i][3]);
+                    if (mask[i]) {
+                       dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1],
+                                              rgba[i][2], rgba[i][3]);
                     }
                 }
             }
@@ -901,10 +897,8 @@ write_R8G8B8A8_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
                 /* no mask, write all pixels */
                 GLuint i;
                 for (i = 0; i < n; i++) {
-                   if (visMask[i]) {
-                       dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1],
-                                              rgba[i][2], rgba[i][3]);
-                   }
+                   dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1],
+                                          rgba[i][2], rgba[i][3]);
                 }
             }
         }
@@ -953,11 +947,13 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             const GLuint *src32 = (const GLuint *) info.lfbPtr
                 + (winY - y) * srcStride + (winX + x);
             GLuint i;
-	    MEMCPY(rgba, src32, n * 4);
+	    GLuint *color = (GLuint*)rgba;
+	    MEMCPY(color, src32, n * 4);
             for (i = 0; i < n; i++) {
-		rgba[i][0] ^= rgba[i][2];
-		rgba[i][2] ^= rgba[i][0];
-		rgba[i][0] ^= rgba[i][2];
+                const GLuint p = *color;
+                *color++ = ((p & 0x00ff0000) >> 16) |
+                            (p & 0xff00ff00)        |
+                           ((p & 0x000000ff) << 16);
             }
         }
         else {
@@ -966,11 +962,13 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             const GLuint *src32 = (const GLuint *) info.lfbPtr
                 + (winY - y) * srcStride + (winX + x);
             GLuint i;
-	    MEMCPY(rgba, src32, n * 4);
+	    GLuint *color = (GLuint*)rgba;
+	    MEMCPY(color, src32, n * 4);
             for (i = 0; i < n; i++) {
-		rgba[i][0] ^= rgba[i][2];
-		rgba[i][2] ^= rgba[i][0];
-		rgba[i][0] ^= rgba[i][2];
+                const GLuint p = *color;
+                *color++ = ((p & 0x00ff0000) >> 16) |
+                            (p & 0xff00ff00)        |
+                           ((p & 0x000000ff) << 16);
             }
         }
         grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
@@ -1223,6 +1221,11 @@ typedef struct
 }
 LFBParameters;
 
+static void GetFbParams(fxMesaContext fxMesa,
+                        GrLfbInfo_t * info,
+                        GrLfbInfo_t * backBufferInfo,
+                        LFBParameters * ReadParams, FxU32 elementSize);
+
 /*
  * We need information about the back buffer.  Note that
  * this function *cannot be called* while the aux buffer
@@ -1248,7 +1251,7 @@ GetFbParams(fxMesaContext fxMesa,
 {
     FxU32 physicalStrideInBytes, bufferOffset;
     FxU32 strideInBytes = info->strideInBytes;
-    char *lfbPtr = (char *) (info->lfbPtr);
+    FxU32 lfbPtr = (FxU32) (info->lfbPtr);
 
     /*
      * These two come directly from the info structure.
@@ -1275,7 +1278,7 @@ GetFbParams(fxMesaContext fxMesa,
      *             < bufferOffset&(info->strideInBytes-1)
      * the buffer begins in the forbidden zone.  We assert for this.
      */
-    bufferOffset = (FxU32)(lfbPtr - (char *) backBufferInfo->lfbPtr);
+    bufferOffset = lfbPtr - (FxU32) backBufferInfo->lfbPtr;
     physicalStrideInBytes
         = (fxMesa->screen_width * elementSize + TILE_WIDTH_IN_BYTES - 1)
         & ~(TILE_WIDTH_IN_BYTES - 1);
@@ -1287,7 +1290,7 @@ GetFbParams(fxMesaContext fxMesa,
      * This is the address of the next physical line.
      */
     ReadParamsp->lfbWrapPtr
-        = (void *) ((char *) backBufferInfo->lfbPtr
+        = (void *) ((FxU32) backBufferInfo->lfbPtr
                     + (bufferOffset & ~(strideInBytes - 1))
                     + (TILE_HEIGHT_IN_LINES) * strideInBytes);
 }
@@ -1378,7 +1381,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                     wrappedPartStart = n;
                 }
                 else {
-                    wrappedPartStart = (ReadParams.firstWrappedX - x);
+                    wrappedPartStart = n - (ReadParams.firstWrappedX - x);
                 }
                 for (i = 0; i < wrappedPartStart; i++) {
                     if (mask[i] && visMask[i]) {
@@ -1417,7 +1420,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                     wrappedPartStart = n;
                 }
                 else {
-                    wrappedPartStart = (ReadParams.firstWrappedX - x);
+                    wrappedPartStart = n - (ReadParams.firstWrappedX - x);
                 }
                 for (i = 0; i < wrappedPartStart; i++) {
                     GLuint d32;
@@ -1484,7 +1487,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                     wrappedPartStart = n;
                 }
                 else {
-                    wrappedPartStart = (ReadParams.firstWrappedX - x);
+                    wrappedPartStart = n - (ReadParams.firstWrappedX - x);
                 }
                 for (i = 0; i < wrappedPartStart; i++) {
                     if (visMask[i]) {
@@ -1530,7 +1533,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                     wrappedPartStart = n;
                 }
                 else {
-                    wrappedPartStart = (ReadParams.firstWrappedX - x);
+                    wrappedPartStart = n - (ReadParams.firstWrappedX - x);
                 }
                 for (i = 0; i < wrappedPartStart; i++) {
                     if (visMask[i]) {
@@ -1571,8 +1574,10 @@ fxDDReadDepthSpan(GLcontext * ctx,
 {
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
+    GLushort depth16[MAX_WIDTH];
     GLuint i;
     GLuint depth_size = fxMesa->glVis->DepthBits;
+    GLuint stencil_size = fxMesa->glVis->StencilBits;
     GrLfbInfo_t info;
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
@@ -1586,48 +1591,17 @@ fxDDReadDepthSpan(GLcontext * ctx,
     y = bottom - y;
     switch (depth_size) {
     case 16:
-        {
-            LFBParameters ReadParams;
-            GrLfbInfo_t backBufferInfo;
-            int wrappedPartStart;
-            GetBackBufferInfo(fxMesa, &backBufferInfo);
-           /*
-            * Note that the _LOCK macro adds a curly brace,
-            * and the UNLOCK macro removes it.
-            */
-            READ_FB_SPAN_LOCK(fxMesa, info, GR_BUFFER_AUXBUFFER);
-            GetFbParams(fxMesa, &info, &backBufferInfo,
-                        &ReadParams, sizeof(GLushort));
-            if (ReadParams.firstWrappedX <= x) {
-                wrappedPartStart = 0;
-            }
-            else if (n <= (ReadParams.firstWrappedX - x)) {
-                wrappedPartStart = n;
-            }
-            else {
-                wrappedPartStart = (ReadParams.firstWrappedX - x);
-            }
-            /*
-             * Read the line.
-             */
-            for (i = 0; i < wrappedPartStart; i++) {
-                depth[i] =
-                    GET_ORDINARY_FB_DATA(&ReadParams, GLushort, x + i, y);
-            }
-            for (; i < n; i++) {
-                depth[i] = GET_WRAPPED_FB_DATA(&ReadParams, GLushort,
-                                               x + i, y);
-            }
-            READ_FB_SPAN_UNLOCK(fxMesa, GR_BUFFER_AUXBUFFER);
-            break;
+        FX_grLfbReadRegion(fxMesa, GR_BUFFER_AUXBUFFER, x, y, n, 1, 0, depth16);
+        for (i = 0; i < n; i++) {
+            depth[i] = depth16[i];
         }
+        break;
     case 24:
     case 32:
         {
             LFBParameters ReadParams;
             GrLfbInfo_t backBufferInfo;
             int wrappedPartStart;
-            GLuint stencil_size = fxMesa->glVis->StencilBits;
             GetBackBufferInfo(fxMesa, &backBufferInfo);
            /*
             * Note that the _LOCK macro adds a curly brace,
@@ -1781,14 +1755,14 @@ fxDDReadDepthPixels(GLcontext * ctx, GLuint n,
         {
             LFBParameters ReadParams;
             GetFbParams(fxMesa, &info, &backBufferInfo,
-                        &ReadParams, sizeof(GLushort));
+                        &ReadParams, sizeof(GLuint));
             for (i = 0; i < n; i++) {
                 /*
                  * Convert to screen coordinates.
                  */
                 xpos = x[i] + fxMesa->x_offset;
                 ypos = bottom - y[i];
-                d16 = GET_FB_DATA(&ReadParams, GLushort, xpos, ypos);
+                d16 = GET_FB_DATA(&ReadParams, GLuint, xpos, ypos);
                 depth[i] = d16;
             }
         }
