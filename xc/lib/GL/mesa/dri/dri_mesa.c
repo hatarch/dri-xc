@@ -337,6 +337,30 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	int clw = pdp->pClipRects[0].x2 - pdp->pClipRects[0].x1;
 	int clh = pdp->pClipRects[0].y2 - pdp->pClipRects[0].y1;
 
+	fprintf(stderr,
+		"********************************************\n"
+		"********************************************\n"
+		"********************************************\n"
+		"%d @ %d,%d,%d,%d\n"
+		"frame %d,%d,%d,%d\n"
+		"win   %d,%d,%d,%d\n"
+		"fs = %p pdp = %p sarea = %d\n"
+		"********************************************\n"
+		"********************************************\n"
+		"********************************************\n",
+		pdp->numClipRects,
+		pdp->pClipRects[0].x1,
+		pdp->pClipRects[0].y1,
+		pdp->pClipRects[0].x2,
+		pdp->pClipRects[0].y2,
+		psp->pSAREA->frame.x,
+		psp->pSAREA->frame.y,
+		psp->pSAREA->frame.width,
+		psp->pSAREA->frame.height,
+		pdp->x, pdp->y, pdp->w, pdp->h,
+		psp->fullscreen, pdp, psp->pSAREA->frame.fullscreen);
+
+
 	if (pdp->x != pdp->pClipRects[0].x1
 	    || pdp->y != pdp->pClipRects[0].y1
 	    || pdp->w != clw
@@ -350,7 +374,12 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	}
 
 	if (try) {
-	    if (!psp->fullscreen && XF86DRIOpenFullScreen(dpy, scrn, draw)) {
+	    if (psp->fullscreen && !psp->pSAREA->frame.fullscreen) {
+				/* Server has closed fullscreen mode */
+		psp->MesaAPI.CloseFullScreen(NULL);
+		psp->fullscreen = NULL;
+	    }
+	    if (XF86DRIOpenFullScreen(dpy, scrn, draw)) {
 		psp->fullscreen = pdp;
 		psp->MesaAPI.OpenFullScreen(pcp);
 	    }

@@ -615,7 +615,6 @@ Bool XF86DRIOpenFullScreen(dpy, screen, drawable)
     if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) {
 	UnlockDisplay(dpy);
 	SyncHandle();
-        TRACE("OpenFullScreen... return False");
 	return False;
     }
 

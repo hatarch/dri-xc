@@ -759,6 +759,8 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
     Bool sentRequestToOldDpy = False;
     Bool bindReturnValue = True;
 
+    fprintf(stderr,"****************************** MAKE CURRENT\n");
+
     opcode = __glXSetupForCommand(dpy);
     if (!opcode) {
 	return GL_FALSE;
