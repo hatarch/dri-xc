@@ -118,7 +118,7 @@ static IsaChipsets VESAISAchipsets[] = {
 };
 
 typedef enum {
-    OPTION_SHADOW_FB
+    OPTION_SHADOW_FB,
 } VESAOpts;
 
 static OptionInfoRec VESAOptions[] = {
