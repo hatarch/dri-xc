@@ -198,7 +198,7 @@ static void tdfx_render_vb_poly( struct vertex_buffer *VB,
 #define RENDER_POINTS( start, count ) 		\
 do {						\
    int i;					\
-   for(i = start ; i <= count ; i++) {		\
+   for(i = start ; i < count ; i++) {		\
       grDrawPoint(&v[elt[i]]);			\
    }						\
 } while (0)

@@ -50,7 +50,7 @@ do {									\
 #define RENDER_POINTS( start, count )					\
 do {									\
    GLuint e;								\
-   for ( e = start ; e <= count ; e++ )					\
+   for ( e = start ; e < count ; e++ )					\
       POINT( elt[e] );							\
 } while (0)
 
@@ -96,7 +96,7 @@ do {									\
 #define RENDER_POINTS( start, count )					\
 do {									\
    GLuint e;								\
-   for ( e = start ; e <= count ; e++ )					\
+   for ( e = start ; e < count ; e++ )					\
       POINT( elt[e] );							\
 } while (0)
 

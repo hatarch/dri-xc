@@ -632,7 +632,6 @@ static void tdfxDDColor( GLcontext *ctx,
    FLUSH_BATCH( fxMesa );
 
    color = tdfxPackColor( fxMesa->fxScreen->cpp, r, g, b, a );
-   color = tdfxPackColor( fxMesa->fxScreen->cpp, b, g, r, a );
 
    if ( fxMesa->Color.MonoColor != color ) {
       fxMesa->Color.MonoColor = color;

@@ -446,7 +446,7 @@ do {						\
  */
 #define RENDER_POINTS( start, count )			\
    (void) cullmask;					\
-   (*ctx->Driver.PointsFunc)( ctx, start, count-1 );
+   (*ctx->Driver.PointsFunc)( ctx, start, count );
 
 
 #define RENDER_LINE( i1, i )			\
@@ -530,7 +530,7 @@ do {							\
 /* Direct, no clipping or culling.
  */
 #define RENDER_POINTS( start, count ) \
-   (*ctx->Driver.PointsFunc)( ctx, start, count-1 )
+   (*ctx->Driver.PointsFunc)( ctx, start, count )
 
 #define RENDER_LINE( i1, i ) \
    (*ctx->Driver.LineFunc)( ctx, i1, i, i )
@@ -565,16 +565,17 @@ do {						\
 /* Direct, with the possibility of clipping.
  */ 
 #define RENDER_POINTS( start, count )			\
-   (*ctx->Driver.PointsFunc)( ctx, start, count-1 )
+   (*ctx->Driver.PointsFunc)( ctx, start, count )
 
 #define RENDER_LINE( i1, i )			\
    gl_render_clipped_line2( ctx, i1, i )
 
 #define RENDER_TRI( i2, i1, i, pv, parity)	\
 do {						\
-  GLuint e2=i2, e1=i1;				\
-  if (parity) { GLuint t=e2; e2=e1; e1=t; }	\
-  gl_render_clipped_triangle2(ctx,e2,e1,i,pv);	\
+   if (parity)					\
+      gl_render_clipped_triangle2( ctx, i1, i2, i, pv );	\
+   else						\
+      gl_render_clipped_triangle2( ctx, i2, i1, i, pv );	\
 } while (0)
 
 #define RENDER_QUAD( i3, i2, i1, i, pv)		\
