@@ -28,6 +28,7 @@
 /* THIS IS NOT AN X CONSORTIUM STANDARD */
 
 #include <sys/types.h>
+#include <errno.h>
 #ifndef Lynx
 #include <sys/ipc.h>
 #include <sys/shm.h>
@@ -49,6 +50,8 @@
 #define _XF86SMT_SERVER_
 #include "xf86smt.h"
 #include "xf86smtstr.h"
+#include "Xtrans.h"
+#include "osdep.h"
 
 #ifdef EXTMODULE
 #include "xf86_ansic.h"
@@ -75,6 +78,7 @@ static void XF86SMTResetProc (ExtensionEntry *extEntry)
 
 static int XF86SMTDetachSegment(pointer value, XID shmseg)
 {
+    return 0;
 }
 
 void XFree86SMTExtensionInit(void)
@@ -82,8 +86,8 @@ void XFree86SMTExtensionInit(void)
     ExtensionEntry* extEntry;
 
     XF86SmtSegType = CreateNewResourceType(XF86SMTDetachSegment);
-    if ((XF86SmtSegType
-	 && extEntry = AddExtension(XF86SMTNAME,
+    if (XF86SmtSegType
+	&& (extEntry = AddExtension(XF86SMTNAME,
 				    XF86SmtNumberEvents,
 				    XF86SmtNumberErrors,
 				    ProcXF86SMTDispatch,
@@ -114,6 +118,7 @@ static int ProcXF86SMTOpen(ClientPtr client)
 {
     xXF86SmtOpenReply rep;
     struct shmid_ds   buf;
+    void              *shmbuf;
     REQUEST(xXF86SmtOpenReq);
 
     REQUEST_SIZE_MATCH(xXF86SmtOpenReq);
@@ -123,7 +128,8 @@ static int ProcXF86SMTOpen(ClientPtr client)
     rep.size           = stuff->size;
     rep.shmid          = shmget(IPC_PRIVATE, rep.size, IPC_CREAT);
 
-    ErrorF("********** Got %d\n", rep.shmid);
+    ErrorF("********** Got %d, errno = %d, size = %d\n",
+	   rep.shmid, errno, rep.size);
     if (rep.shmid == -1) return BadAlloc;
 
     shmctl(rep.shmid, IPC_STAT, &buf);
@@ -132,6 +138,15 @@ static int ProcXF86SMTOpen(ClientPtr client)
     buf.shm_perm.mode  = 0770;
     shmctl(rep.shmid, IPC_SET, &buf);
 
+    shmbuf = shmat(rep.shmid, 0, 0);
+    if (shmbuf == (void *)(-1)
+	|| _XSERVTransSmtStart(((OsCommPtr)client->osPrivate)->trans_conn,
+			    shmbuf, buf.shm_segsz)) {
+	ErrorF("SmtStart FAILED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+	shmctl(rep.shmid, IPC_RMID, NULL);
+	shmdt(shmbuf);
+	return BadAlloc;
+    }
     WriteToClient(client, sizeof(xXF86SmtOpenReply), (char *)&rep);
     return client->noClientException;
 }

@@ -1346,13 +1346,12 @@ int TRANS(GetHostname) (char *buf, int maxlen)
 }
 
 #ifdef XF86SMT
-#ifdef TRANS_CLIENT
 int
-TRANS(SmtOpen)(XtransConnInfo ciptr)
+TRANS(SmtStart)(XtransConnInfo ciptr, char *buf, int size)
 {
-    PRMSG (2,"SmtOpen(%d)\n", ciptr->fd, 0, 0);
-    if (!ciptr->transptr->SmtOpen) return -1;
-    return ciptr->transptr->SmtOpen (ciptr);
+    PRMSG (2,"SmtStart(%d,%p,%d)\n", ciptr->fd, buf, size);
+    if (!ciptr->transptr->SmtStart) return -1;
+    return ciptr->transptr->SmtStart (ciptr, buf, size);
 }
 
 int
@@ -1362,5 +1361,4 @@ TRANS(SmtClose)(XtransConnInfo ciptr)
     if (!ciptr->transptr->SmtClose) return -1;
     return ciptr->transptr->SmtClose (ciptr);
 }
-#endif /* TRANS_CLIENT */
 #endif /* XF86SMT */

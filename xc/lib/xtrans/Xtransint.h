@@ -69,7 +69,7 @@ from The Open Group.
  */
 
 #ifndef __EMX__
-#  define XTRANSDEBUG 2
+#  define XTRANSDEBUG 1
 #else
 #define XTRANSDEBUG 1
 #endif
@@ -191,6 +191,14 @@ extern int  errno;		/* Internal system error number. */
 #define X_TCP_PORT	6000
 #endif
 
+#ifdef XF86SMT
+struct _XtransSmtBuf {
+    volatile int  rp;		/* read pointer */
+    volatile int  wp;		/* write pointer */
+    volatile char data[1];	/* start of data */
+};
+#endif
+
 struct _XtransConnInfo {
     struct _Xtransport     *transptr;
     int		index;
@@ -203,6 +211,13 @@ struct _XtransConnInfo {
     int		addrlen;
     char	*peeraddr;
     int		peeraddrlen;
+#ifdef XF86SMT
+    struct _Xtransport   *smt_orig; /* original function pointers */
+    struct _XtransSmtBuf *smt_buf;
+    int                  smt_size;
+    int                  smt_last;
+    int                  smt_pending;
+#endif
 };
 
 #define XTRANS_OPEN_COTS_CLIENT       1
@@ -353,8 +368,10 @@ typedef struct _Xtransport {
     );
 
 #ifdef XF86SMT
-    int (*SmtOpen)(
-	XtransConnInfo		/* connection */
+    int (*SmtStart)(
+	XtransConnInfo		/* connection */,
+	char *                  /* buf */,
+	int                     /* size */
     );
     int (*SmtClose)(
 	XtransConnInfo		/* connection */

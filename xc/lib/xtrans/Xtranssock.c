@@ -1219,6 +1219,157 @@ TRANS(SocketUNIXAccept) (XtransConnInfo ciptr, int *status)
     return newciptr;
 }
 
+#ifdef XF86SMT
+static int
+TRANS(SocketSmtReadv) (XtransConnInfo ciptr, struct iovec *buf, int size)
+{
+    int  i;
+    int  total = 0;
+    int  len;
+    int  count;
+    char *base;
+    
+    PRMSG (2,"SocketSmtReadv(%d,%x,%d) ******************************\n",
+	   ciptr->fd, buf, size);
+
+    for (i = 0; i < size; i++) {
+	for (len = buf[i].iov_len, base = buf[i].iov_base; len > 0;) {
+	    count = ciptr->transptr->Read(ciptr, base, len);
+	    if (count < 0 && !total) return -1;
+	    if (count <= 0)          return total;
+	    len   -= count;
+	    total += count;
+	    base  += count;
+	}
+    }
+    exit(1);			/* This routine is never used in the server */
+    return total;
+}
+
+static int
+TRANS(SocketSmtRead) (XtransConnInfo ciptr, char *buf, int size)
+{
+    int rp    = ciptr->smt_buf->rp;
+    int wp    = ciptr->smt_buf->wp;
+    int total;
+    int retval;
+    int errno_save;
+    int pend;
+    int count;
+
+    PRMSG (2,"SocketSmtRead(%d,%d)\n", ciptr->fd, size, 0);
+
+#if 0
+    {
+	int        ret;
+	static int fd = 0;
+	int        errno_save;
+
+	if (!fd) fd = open("/tmp/server.pristine",
+			   O_CREAT | O_TRUNC | O_WRONLY, 0777);
+	
+	ret = ciptr->smt_orig->Read(ciptr, buf, size);
+	errno_save = errno;
+	if (ret > 0) write(fd, buf, ret);
+	errno = errno_save;
+	return ret;
+    }
+#endif
+
+				/* New data? */
+    retval     = ciptr->smt_orig->Read(ciptr, &total, sizeof(total));
+    errno_save = errno;
+    if (retval <= 0) total = 0;
+    
+				/* Old data? */
+    total += ciptr->smt_pending;
+
+    PRMSG (2, "   rp = %d, wp = %d, total = %d\n", rp, wp, total);
+
+    if (!total) {
+	PRMSG (2, "   total = %d, retval = %d, errno = %d\n",
+	       total, retval, errno);
+	if (!retval) return 0;	/* EOF */
+	errno = errno_save;
+	return retval;		/* Probably EAGAIN */
+    }
+
+    if (total > size) {
+	ciptr->smt_pending = total - size;
+	total              = size;
+    } else {
+	ciptr->smt_pending = 0;
+    }
+
+
+    for (pend = total; pend;) {
+				/* How much can be read before wrap? */
+	count = (wp > rp) ? wp - rp : ciptr->smt_size - rp;
+
+				/* But don't read more than can be stored */
+	if (count > pend) count = pend;
+
+				/* Read and update pointers */
+	memcpy(buf, (void *)&ciptr->smt_buf->data[rp], count);
+#if 0
+	{
+	    static int fd = 0;
+	    
+	    if (!fd) fd = open("/tmp/server.smt",
+			       O_CREAT | O_TRUNC | O_WRONLY | O_SYNC, 0777);
+	    write(fd, buf, count);
+	}
+#endif
+	pend -= count;
+	rp   += count;
+	buf  += count;
+	if (rp == ciptr->smt_size) rp = 0;
+    }
+    ciptr->smt_buf->rp = rp;	/* Update read pointer */
+    
+    PRMSG (2, "   rp = %d, wp = %d, total = %d\n",
+	   ciptr->smt_buf->rp, ciptr->smt_buf->wp, total);
+
+    if (ciptr->smt_buf->rp < 0
+	|| ciptr->smt_buf->wp < 0
+	|| ciptr->smt_buf->rp > ciptr->smt_last
+	|| ciptr->smt_buf->wp > ciptr->smt_last)
+	PRMSG (2, "   rp=%d, wp=%d, last=%d *******************************\n",
+	       ciptr->smt_buf->rp, ciptr->smt_buf->wp, ciptr->smt_last);
+
+    return total;
+}
+
+static int
+TRANS(SocketUNIXSmtClose) (XtransConnInfo ciptr)
+{
+    PRMSG (2,"SocketUNIXSmtClose(%d)\n", ciptr->fd, 0, 0);
+    if (ciptr->smt_orig) {
+	memcpy(ciptr->transptr, ciptr->smt_orig, sizeof(*ciptr->smt_orig));
+	xfree(ciptr->smt_orig);
+	ciptr->smt_orig = NULL;
+    }
+    return 0;
+}
+
+static int
+TRANS(SocketUNIXSmtStart) (XtransConnInfo ciptr, char *buf, int size)
+{
+    PRMSG (2,"SocketUNIXSmtStart(%d,%p,%d)\n", ciptr->fd, buf, size);
+    ciptr->smt_buf     = (struct _XtransSmtBuf *)buf;
+    ciptr->smt_buf->rp = 0;
+    ciptr->smt_pending = 0;
+    ciptr->smt_size    = size - 128; /* FIXME offsetof(struct _XtransSmtBuf, data); */
+    ciptr->smt_last    = ciptr->smt_size - 1;
+    ciptr->smt_orig    = xalloc(sizeof(*ciptr->smt_orig));
+    memcpy(ciptr->smt_orig, ciptr->transptr, sizeof(*ciptr->smt_orig));
+    ciptr->transptr->Close = TRANS(SocketUNIXSmtClose);
+    ciptr->transptr->Read  = TRANS(SocketSmtRead);
+    ciptr->transptr->Readv = TRANS(SocketSmtReadv);
+    return 0;
+}
+#endif /* XF86SMT */
+
 #endif /* UNIXCONN */
 
 #endif /* TRANS_SERVER */
@@ -1675,18 +1826,149 @@ TRANS(SocketUNIXConnect) (XtransConnInfo ciptr, char *host, char *port)
     return 0;
 }
 
+
 #ifdef XF86SMT
 static int
-TRANS(SocketUNIXSmtOpen) (XtransConnInfo ciptr)
+TRANS(SocketSmtWritev) (XtransConnInfo ciptr, struct iovec *buf, int size)
+
 {
-    PRMSG (2,"SocketUNIXSmtOpen(%d)\n", ciptr->fd, 0, 0);
-    return 0;
+    int  i;
+    int  total = 0;
+    int  len;
+    int  count;
+    char *base;
+    
+    PRMSG (2,"SocketWritev(%d,%x,%d) *************************************\n",
+	   ciptr->fd, buf, size);
+
+    for (i = 0; i < size; i++) {
+	for (len = buf[i].iov_len, base = buf[i].iov_base; len > 0;) {
+	    count = ciptr->transptr->Write(ciptr, base, len);
+	    if (count < 0 && !total) {
+		int errno_save = errno;
+		PRMSG (2,"returning -1, errno = %d\n", errno_save, 0, 0);
+		errno = errno_save;
+		return -1;
+	    }
+	    if (count <= 0) {
+		PRMSG (2,"returning %d\n", total, 0, 0);
+		return total;
+	    }
+	    len   -= count;
+	    total += count;
+	    base  += count;
+	}
+    }
+    PRMSG (2,"  wrote %d **************************************************\n",
+	   total, 0, 0);
+    return total;
+}
+
+static int
+TRANS(SocketSmtWrite) (XtransConnInfo ciptr, char *buf, int size)
+{
+    int rp    = ciptr->smt_buf->rp;
+    int wp    = ciptr->smt_buf->wp;
+    int avail = (rp + ciptr->smt_last - wp) % ciptr->smt_size;
+    int total;
+    int pend;
+    int count;
+
+    pend = total = (size > avail) ? avail : size;
+
+    PRMSG (2,"SocketSmtWrite(%d,%d) %d \n", ciptr->fd, size, total);
+    PRMSG (2, "   rp = %d, wp = %d, avail = %d\n", rp, wp, avail);
+
+#if 0
+    {
+	static int fd = 0;
+	int        ret;
+	int        errno_save;
+
+	if (!fd) {
+	    fd = open("/tmp/client.pristine",
+		      O_CREAT | O_TRUNC | O_WRONLY, 0777);
+	    PRMSG (2, "   fd = %d, errno = %d\n", fd, errno, 0);
+	}
+
+	ret = ciptr->smt_orig->Write(ciptr, buf, size);
+	errno_save = errno;
+	if (ret > 0) write(fd, buf, ret);
+	PRMSG (2, "   fd = %d, errno = %d\n", fd, errno, 0);
+	errno = errno_save;
+	return ret;
+    }
+#endif
+    
+    if (!avail) return 0;	/* SMT area full */
+
+    while (pend) {
+				/* How much can be written before wrap? */
+	count = (wp >= rp) ? ciptr->smt_size - wp : rp - wp - 1;
+
+				/* But don't write more than we have */
+	if (count > pend) count = pend;
+
+				/* Write and update pointers */
+	memcpy((void *)&ciptr->smt_buf->data[wp], buf, count);
+#if 0
+	{
+	    int        ret;
+	    static int fd = 0;
+	    
+	    if (!fd) fd = open("/tmp/client.smt",
+			       O_CREAT | O_TRUNC | O_WRONLY | O_SYNC, 0777);
+	    write(fd, buf, count);
+	}
+#endif
+	pend -= count;
+	wp   += count;
+	buf  += count;
+	if (wp == ciptr->smt_size) wp = 0;
+    }
+    ciptr->smt_buf->wp = wp;	/* Update write pointer */
+    
+    PRMSG (2, "   rp = %d, wp = %d, total = %d\n",
+	   ciptr->smt_buf->rp, ciptr->smt_buf->wp, total);
+
+    if (!total
+	|| ciptr->smt_buf->rp < 0
+	|| ciptr->smt_buf->wp < 0
+	|| ciptr->smt_buf->rp > ciptr->smt_last
+	|| ciptr->smt_buf->wp > ciptr->smt_last)
+	PRMSG (2, "   rp=%d, wp=%d, last=%d *******************************\n",
+	       ciptr->smt_buf->rp, ciptr->smt_buf->wp, ciptr->smt_last);
+
+    ciptr->smt_orig->Write(ciptr, (char *)&total, sizeof(total));
+    
+    return total;
 }
 
 static int
 TRANS(SocketUNIXSmtClose) (XtransConnInfo ciptr)
 {
     PRMSG (2,"SocketUNIXSmtClose(%d)\n", ciptr->fd, 0, 0);
+    if (ciptr->smt_orig) {
+	memcpy(ciptr->transptr, ciptr->smt_orig, sizeof(*ciptr->smt_orig));
+	xfree(ciptr->smt_orig);
+	ciptr->smt_orig = NULL;
+    }
+    return 0;
+}
+
+static int
+TRANS(SocketUNIXSmtStart) (XtransConnInfo ciptr, char *buf, int size)
+{
+    PRMSG (2,"SocketUNIXSmtStart(%d,%p,%d)\n", ciptr->fd, buf, size);
+    ciptr->smt_buf     = (struct _XtransSmtBuf *)buf;
+    ciptr->smt_buf->wp = 0;
+    ciptr->smt_size    = size - 128; /* FIXME!!!!!!! use portable offsetof */
+    ciptr->smt_last    = ciptr->smt_size - 1;
+    ciptr->smt_orig    = xalloc(sizeof(*ciptr->smt_orig));
+    memcpy(ciptr->smt_orig, ciptr->transptr, sizeof(*ciptr->smt_orig));
+    ciptr->transptr->Close  = TRANS(SocketUNIXSmtClose);
+    ciptr->transptr->Write  = TRANS(SocketSmtWrite);
+    ciptr->transptr->Writev = TRANS(SocketSmtWritev);
     return 0;
 }
 #endif /* XF86SMT */
@@ -1964,6 +2246,10 @@ Xtransport	TRANS(SocketLocalFuncs) = {
 	TRANS(SocketDisconnect),
 	TRANS(SocketUNIXClose),
 	TRANS(SocketUNIXCloseForCloning),
+#ifdef XF86SMT
+	TRANS(SocketUNIXSmtStart),
+	TRANS(SocketUNIXSmtClose),
+#endif /* XF86SMT */
 	};
 #endif /* !LOCALCONN */
 
@@ -2009,7 +2295,7 @@ Xtransport	TRANS(SocketUNIXFuncs) = {
 	TRANS(SocketUNIXClose),
 	TRANS(SocketUNIXCloseForCloning),
 #ifdef XF86SMT
-	TRANS(SocketUNIXSmtOpen),
+	TRANS(SocketUNIXSmtStart),
 	TRANS(SocketUNIXSmtClose),
 #endif /* XF86SMT */
 	};

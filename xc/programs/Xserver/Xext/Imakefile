@@ -48,6 +48,7 @@ XF86MISCOBJS = xf86misc.o
 #endif
 
 #if BuildXF86SmtExt
+ XF86SMTDEFS = -DXF86SMT -DXSERV_t -DTRANS_SERVER
  XF86SMTSRCS = xf86smt.c
  XF86SMTOBJS = xf86smt.o
 #endif
@@ -86,7 +87,6 @@ XF86MISCOBJS = xf86misc.o
         DPMSSRCS = dpms.c
         DPMSOBJS = dpms.o
 #endif
-
        SRCS = shape.c $(SHMSRCS) $(MULTIBUFSRC) \
               mitmisc.c xtest.c xtest1di.c xtest1dd.c sleepuntil.c \
 	      bigreq.c sync.c $(SCRNSAVSRC) xcmisc.c $(VIDMODESRCS) \
@@ -121,6 +121,10 @@ NormalLibraryTarget(exts,$(SOBJS))
 
 #if BuildXCSecurity
 SpecialCObjectRule(security,$(ICONFIGFILES),$(POLICYFILEDEF))
+#endif
+
+#if BuildXF86SmtExt
+SpecialCObjectRule(xf86smt,$(ICONFIGFILES),$(XF86SMTDEFS))
 #endif
 
 LinkVarDirectory(xserver,.,xserver,.)

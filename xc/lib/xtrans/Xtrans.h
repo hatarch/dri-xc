@@ -469,9 +469,12 @@ TRANS(GetHostname) (
 
 #ifdef XF86SMT
 int
-TRANS(SmtOpen)(
-    XtransConnInfo	/* ciptr */
+TRANS(SmtStart)(
+    XtransConnInfo	/* ciptr */,
+    char *		/* buf */,
+    int			/* size */
 );
+
 int
 TRANS(SmtClose)(
     XtransConnInfo	/* ciptr */
