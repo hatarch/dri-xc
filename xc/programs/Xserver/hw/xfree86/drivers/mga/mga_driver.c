@@ -586,10 +586,6 @@ MGAProbe(DriverPtr drv, int flags)
     if (numUsed <= 0)
 	return FALSE;
 
-ErrorF("numUsed is %d\n", numUsed);
-for (i = 0; i < numUsed; i++)
-ErrorF("usedChips[%d] is %d\n", i, usedChips[i]);
-
     if (flags & PROBE_DETECT)
 	foundScreen = TRUE;
     else for (i = 0; i < numUsed; i++) {
@@ -599,8 +595,6 @@ ErrorF("usedChips[%d] is %d\n", i, usedChips[i]);
 	MgaSavePtr smga;
 #endif
 	
-ErrorF("Handling #%d\n", i);
-
 	/* Allocate a ScrnInfoRec and claim the slot */
 	pScrn = xf86AllocateScreen(drv, 0);
 	
@@ -1207,7 +1201,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 			  pMga->PciInfo->func);
 
     pMga->Primary = xf86IsPrimaryPci(pMga->PciInfo);
-    ErrorF("pMga->Primary : %d\n", pMga->Primary);
 
 #ifndef DISABLE_VGA_IO
     {
@@ -1689,53 +1682,56 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     if(xf86IsEntityShared(pScrn->entityList[0])) {
        /* This takes gives either half or 8 meg to the second head
 	* whichever is less. */
-       if(pMga->SecondCrtc == FALSE) {
-	  Bool UseHalf = FALSE;
-	  int adjust;
+        if(pMga->SecondCrtc == FALSE) {
+	    Bool UseHalf = FALSE;
+	    int adjust;
 	  
-	  xf86GetOptValBool(MGAOptions, OPTION_CRTC2HALF, &UseHalf);
-	  adjust = pScrn->videoRam / 2;
-	  if (UseHalf == FALSE)
-	    adjust = min(adjust, 8192);
-	  pMgaEnt->mastervideoRam = pScrn->videoRam - adjust;
-	  pScrn->videoRam = pMgaEnt->mastervideoRam;
-	  pMgaEnt->slavevideoRam = adjust;
-	  pMgaEnt->masterFbAddress = pMga->FbAddress;
-	  pMga->FbMapSize = 
-	    pMgaEnt->masterFbMapSize = pScrn->videoRam * 1024;
-	  pMgaEnt->slaveFbAddress = pMga->FbAddress + 
-	    pMgaEnt->masterFbMapSize;
-	  pMgaEnt->slaveFbMapSize = pMgaEnt->slavevideoRam * 1024;
-	  pMga->realSrcOrg = pMga->SrcOrg = 0;
-	  pMga->DstOrg = 0;
-	  ErrorF("pMga->DstOrg : 0x%x\n", pMga->DstOrg);
-	  ErrorF("pMga->FbAddress : 0x%x\n", pMga->FbAddress);
-	  ErrorF("pMga->FbMapSize : 0x%x\n", pMga->FbMapSize);
-       } else {
-	  pMga->FbAddress = pMgaEnt->slaveFbAddress;
-	  pMga->FbMapSize = pMgaEnt->slaveFbMapSize;
-	  pScrn->videoRam = pMgaEnt->slavevideoRam;
-	  pMga->DstOrg = pMga->realSrcOrg = 
-	    pMgaEnt->slaveFbAddress - pMgaEnt->masterFbAddress; 
-	  pMga->SrcOrg = 0; /* This is not stored in hw format!! */
-	  ErrorF("pMga->DstOrg : 0x%x\n", pMga->DstOrg);
-	  ErrorF("pMga->FbAddress : 0x%x\n", pMga->FbAddress);
-	  ErrorF("pMga->FbMapSize : 0x%x\n", pMga->FbMapSize);
-       }
-       pMgaEnt->refCount++;
+	    xf86GetOptValBool(MGAOptions, OPTION_CRTC2HALF, &UseHalf);
+	    adjust = pScrn->videoRam / 2;
+
+	    if (UseHalf == TRUE) {
+	        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, 
+			   "Crtc2 will use %dK of VideoRam\n",
+			   adjust);
+	    } else { 
+	        adjust = min(adjust, 8192);
+	        xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
+			   "Crtc2 will use %dK of VideoRam\n",
+			   adjust);
+	    }
+	    pMgaEnt->mastervideoRam = pScrn->videoRam - adjust;
+	    pScrn->videoRam = pMgaEnt->mastervideoRam;
+	    pMgaEnt->slavevideoRam = adjust;
+	    pMgaEnt->masterFbAddress = pMga->FbAddress;
+	    pMga->FbMapSize = 
+	       pMgaEnt->masterFbMapSize = pScrn->videoRam * 1024;
+	    pMgaEnt->slaveFbAddress = pMga->FbAddress + 
+	       pMgaEnt->masterFbMapSize;
+	    pMgaEnt->slaveFbMapSize = pMgaEnt->slavevideoRam * 1024;
+	    pMga->realSrcOrg = pMga->SrcOrg = 0;
+	    pMga->DstOrg = 0;
+	} else {
+	    pMga->FbAddress = pMgaEnt->slaveFbAddress;
+	    pMga->FbMapSize = pMgaEnt->slaveFbMapSize;
+	    pScrn->videoRam = pMgaEnt->slavevideoRam;
+	    pMga->DstOrg = pMga->realSrcOrg = 
+	      pMgaEnt->slaveFbAddress - pMgaEnt->masterFbAddress; 
+	    pMga->SrcOrg = 0; /* This is not stored in hw format!! */
+	}
+        pMgaEnt->refCount++;
     } else {
-       /* Normal Handling of video ram etc */
-       pMga->FbMapSize = pScrn->videoRam * 1024;
-       switch(pMga->Chipset) {
-	case PCI_CHIP_MGAG400:
-	case PCI_CHIP_MGAG200:
-	case PCI_CHIP_MGAG200_PCI:
-	  pMga->SrcOrg = 0;
-	  pMga->DstOrg = 0;
-	  break;
-	default:
-	  break;
-       }
+        /* Normal Handling of video ram etc */
+        pMga->FbMapSize = pScrn->videoRam * 1024;
+        switch(pMga->Chipset) {
+	  case PCI_CHIP_MGAG400:
+	  case PCI_CHIP_MGAG200:
+	  case PCI_CHIP_MGAG200_PCI:
+	    pMga->SrcOrg = 0;
+	    pMga->DstOrg = 0;
+	    break;
+	  default:
+	    break;
+	}
     }
     xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
                pScrn->videoRam);
@@ -1997,7 +1993,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     pScrn->displayWidth = mgaModeInfo.ulFBPitch;
-ErrorF("Pitch for screen %s is %d\n", pMga->SecondCrtc ? "1" : "0", pScrn->displayWidth);
 
 #endif /* USEMGAHAL */
 
@@ -2372,7 +2367,6 @@ MGASave(ScrnInfoPtr pScrn)
     MGAPtr pMga = MGAPTR(pScrn);
     MGARegPtr mgaReg = &pMga->SavedReg;
 
-    ErrorF("\n\n\n\n\n\nMGASave  pBoard : %p\n", pMga->pBoard);
 #ifdef USEMGAHAL
     if(pMga->SecondCrtc == TRUE) return;
 
@@ -2463,7 +2457,6 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     }
 
     pMga->pMgaModeInfo->ulFBPitch = pScrn->displayWidth;
-ErrorF("Pitch for screen %s is %d\n", pMga->SecondCrtc ? "1" : "0", pScrn->displayWidth);
     if(MGAValidateMode(pMga->pBoard,pMga->pMgaModeInfo) != 0) {
        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,"Invalid parameters\n");
        return FALSE;
@@ -2539,7 +2532,6 @@ MGARestore(ScrnInfoPtr pScrn)
    if(pMga->SecondCrtc == TRUE) return;
    /* Only restore text mode fonts/text for the primary card */
    vgaHWProtect(pScrn, TRUE);
-   ErrorF("\n\n\n\npMga->pBoard : %p\n", pMga->pBoard);
    if (pMga->Primary) {
 #ifdef USEMGAHAL
         if(pMga->pBoard != NULL) {              
@@ -2613,14 +2605,10 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	  pMgaEnt->pClientStruct = pMga->pClientStruct;
 	  pMgaEnt->pBoard = pMga->pBoard;
 	  pMgaEnt->pMgaHwInfo = pMga->pMgaHwInfo;
-	  ErrorF("Crtc1 FbAddress : 0x%x, FbMapSize : 0x%x, FbUsableSize : 0x%x\n",
-		 pMga->FbAddress, pMga->FbMapSize, pMga->FbUsableSize);
        } else { /* Ref count is 2 */
 	  pMga->pClientStruct = pMgaEnt->pClientStruct;
 	  pMga->pBoard = pMgaEnt->pBoard;
 	  pMga->pMgaHwInfo = pMgaEnt->pMgaHwInfo;
-	  ErrorF("Crtc2 FbAddress : 0x%x, FbMapSize : 0x%x, FbUsableSize : 0x%x\n",
-		 pMga->FbAddress, pMga->FbMapSize, pMga->FbUsableSize);
        }
 #endif /* USEMGAHAL */
     } else {
@@ -3269,8 +3257,6 @@ MGADisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
 {
 	MGAPtr pMga = MGAPTR(pScrn);
 	unsigned char seq1 = 0, crtcext1 = 0;
-
-ErrorF("MGADisplayPowerManagementSet: %d\n", PowerManagementMode);
 
 	switch (PowerManagementMode)
 	{
