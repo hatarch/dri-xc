@@ -61,4 +61,11 @@ extern int drmMGAFlushIndices( int fd, int index,
 extern int drmMGATextureLoad( int fd, int index,
 			      unsigned int dstorg, unsigned int length );
 
+extern int drmMGAAgpBlit( int fd, unsigned int planemask,
+			  unsigned int src, int src_pitch,
+			  unsigned int dst, int dst_pitch,
+			  int delta_sx, int delta_sy,
+			  int delta_dx, int delta_dy,
+			  int height, int ydir );
+
 #endif

@@ -90,11 +90,7 @@
 
 /* 32 buffers of 64k each, total 1 meg.
  */
-#define MGA_DMA_BUF_ORDER	16
-#define MGA_DMA_BUF_SZ		(1 << MGA_DMA_BUF_ORDER)
-#define MGA_DMA_BUF_NR		31
-
-#define MGA_BUFFER_SIZE		(1 << 14)
+#define MGA_BUFFER_SIZE		(1 << 15)
 #define MGA_NUM_BUFFERS		128
 
 /* Keep these small for testing.

@@ -1,34 +1,5 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgastate.c,v 1.6 2000/11/08 05:02:46 dawes Exp $ */
 
-/*
- * Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
- * Copyright 2000 VA Linux Systems, Inc., Sunnyvale, California.
- * All Rights Reserved.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice (including the next
- * paragraph) shall be included in all copies or substantial portions of the
- * Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
- * VA LINUX SYSTEMS AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
- * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
- * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
- * OTHER DEALINGS IN THE SOFTWARE.
- *
- * Authors:
- *   Keith Whitwell <keithw@valinux.com>
- *   Gareth Hughes <gareth@valinux.com>
- */
-
 #include <stdio.h>
 
 #include "types.h"
@@ -44,7 +15,6 @@
 #include "mgatris.h"
 #include "mgaregs.h"
 #include "mgabuffers.h"
-
 
 /* Some outstanding problems with accelerating logic ops...
  */
@@ -62,13 +32,327 @@ static GLuint mgarop_NoBLK[16] = {
 #endif
 
 
+static void mgaUpdateStencil(const GLcontext *ctx)
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   GLuint stencil = 0, stencilctl = 0;
+
+   if (ctx->Stencil.Enabled)
+   {
+      stencil = ctx->Stencil.Ref |
+	 ( ctx->Stencil.ValueMask << 8 ) |
+	 ( ctx->Stencil.WriteMask << 16 );
+
+      switch (ctx->Stencil.Function)
+      {
+      case GL_NEVER:
+	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_snever);
+	 break;
+      case GL_LESS:
+	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_slt);
+	 break;
+      case GL_LEQUAL:
+	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_slte);
+	 break;
+      case GL_GREATER:
+	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_sgt);
+	 break;
+      case GL_GEQUAL:
+	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_sgte);
+	 break;
+      case GL_NOTEQUAL:
+	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_sne);
+	 break;
+      case GL_EQUAL:
+	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_se);
+	 break;
+      case GL_ALWAYS:
+	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_salways);
+      default:
+	 break;
+      }
+
+      switch (ctx->Stencil.FailFunc)
+      {
+      case GL_KEEP:
+	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_keep);
+	 break;
+      case GL_ZERO:
+	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_zero);
+	 break;
+      case GL_REPLACE:
+	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_replace);
+	 break;
+      case GL_INCR:
+	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_incrsat);
+	 break;
+      case GL_DECR:
+	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_decrsat);
+	 break;
+      case GL_INVERT:
+	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_invert);
+	 break;
+      default:
+	 break;
+      }
+
+      switch (ctx->Stencil.ZFailFunc)
+      {
+      case GL_KEEP:
+	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_keep);
+	 break;
+      case GL_ZERO:
+	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_zero);
+	 break;
+      case GL_REPLACE:
+	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_replace);
+	 break;
+      case GL_INCR:
+	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_incrsat);
+	 break;
+      case GL_DECR:
+	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_decrsat);
+	 break;
+      case GL_INVERT:
+	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_invert);
+	 break;
+      default:
+	 break;
+      }
+
+      switch (ctx->Stencil.ZPassFunc)
+      {
+      case GL_KEEP:
+	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_keep);
+	 break;
+      case GL_ZERO:
+	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_zero);
+	 break;
+      case GL_REPLACE:
+	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_replace);
+	 break;
+      case GL_INCR:
+	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_incrsat);
+	 break;
+      case GL_DECR:
+	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_decrsat);
+	 break;
+      case GL_INVERT:
+	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_invert);
+	 break;
+      default:
+	 break;
+      }
+   }
+
+   mmesa->setup.stencil = stencil;
+   mmesa->setup.stencilctl = stencilctl;
+   mmesa->dirty |= MGA_UPLOAD_CONTEXT;
+}
+
+static void mgaDDStencilFunc(GLcontext *ctx, GLenum func, GLint ref,
+			     GLuint mask)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_STENCIL;
+}
+
+static void mgaDDStencilMask(GLcontext *ctx, GLuint mask)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_STENCIL;
+}
+
+static void mgaDDStencilOp(GLcontext *ctx, GLenum fail, GLenum zfail,
+			   GLenum zpass)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_STENCIL;
+}
+
+static void mgaDDClearDepth(GLcontext *ctx, GLclampd d)
+{
+    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+    switch (mmesa->setup.maccess & ~MA_zwidth_MASK) {
+    case MA_zwidth_16: mmesa->ClearDepth = d * 0x0000ffff; break;
+    case MA_zwidth_24: mmesa->ClearDepth = d * 0xffffff00; break;
+    case MA_zwidth_32: mmesa->ClearDepth = d * 0xffffffff; break;
+    default: return;
+    }
+}
+
+static void mgaUpdateZMode(const GLcontext *ctx)
+{
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   int zmode = 0;
+
+   if (ctx->Depth.Test) {
+      switch(ctx->Depth.Func)  {
+      case GL_NEVER:
+	 zmode = DC_zmode_nozcmp; break;
+      case GL_ALWAYS:
+	 zmode = DC_zmode_nozcmp; break;
+      case GL_LESS:
+	 zmode = DC_zmode_zlt; break;
+      case GL_LEQUAL:
+	 zmode = DC_zmode_zlte; break;
+      case GL_EQUAL:
+	 zmode = DC_zmode_ze; break;
+      case GL_GREATER:
+	 zmode = DC_zmode_zgt; break;
+      case GL_GEQUAL:
+	 zmode = DC_zmode_zgte; break;
+      case GL_NOTEQUAL:
+	 zmode = DC_zmode_zne; break;
+      default:
+	 break;
+      }
+   } else {
+      zmode |= DC_zmode_nozcmp;
+   }
+
+   if (ctx->Depth.Mask)
+      zmode |= DC_atype_zi;
+   else
+      zmode |= DC_atype_i;
+
+#if defined(ACCEL_ROP)
+   mmesa->setup.dwgctl &= DC_bop_MASK;
+   if (ctx->Color.ColorLogicOpEnabled)
+      zmode |= mgarop_NoBLK[(ctx->Color.LogicOp)&0xf];
+   else
+      zmode |= mgarop_NoBLK[GL_COPY & 0xf];
+#endif
+
+   mmesa->setup.dwgctl &= DC_zmode_MASK & DC_atype_MASK;
+   mmesa->setup.dwgctl |= zmode;
+   mmesa->dirty |= MGA_UPLOAD_CONTEXT;
+}
+
+
+static void mgaDDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_ALPHA;
+}
+
+
+static void mgaDDBlendEquation(GLcontext *ctx, GLenum mode)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_ALPHA;
+
+   if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+      MGA_CONTEXT(ctx)->Fallback |= MGA_FALLBACK_LOGICOP;
+   else
+      MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_LOGICOP;
+
+}
+
+static void mgaDDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_ALPHA;
+}
+
+static void mgaDDBlendFuncSeparate( GLcontext *ctx, GLenum sfactorRGB,
+				    GLenum dfactorRGB, GLenum sfactorA,
+				    GLenum dfactorA )
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_ALPHA;
+}
+
+
+
+static void mgaDDLightModelfv(GLcontext *ctx, GLenum pname,
+			      const GLfloat *param)
+{
+   if (pname == GL_LIGHT_MODEL_COLOR_CONTROL) {
+      FLUSH_BATCH( MGA_CONTEXT(ctx) );
+      MGA_CONTEXT(ctx)->new_state |= MGA_NEW_TEXTURE;
+   }
+}
+
+
+static void mgaDDShadeModel(GLcontext *ctx, GLenum mode)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_TEXTURE;
+}
+
+
+static void mgaDDDepthFunc(GLcontext *ctx, GLenum func)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_DEPTH;
+}
+
+static void mgaDDDepthMask(GLcontext *ctx, GLboolean flag)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_DEPTH;
+}
+
+#if defined(ACCEL_ROP)
+static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_DEPTH;
+}
+#else
+static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
+{
+   if (ctx->Color.ColorLogicOpEnabled) {
+      FLUSH_BATCH( MGA_CONTEXT(ctx) );
+
+      if (opcode == GL_COPY)
+	 MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_LOGICOP;
+      else
+	 MGA_CONTEXT(ctx)->Fallback |= MGA_FALLBACK_LOGICOP;
+   }
+   else
+	 MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_LOGICOP;
+}
+#endif
+
+
+static void mgaUpdateFogAttrib( GLcontext *ctx )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   GLuint color = MGAPACKCOLOR888((GLubyte)(ctx->Fog.Color[0]*255.0F),
+				   (GLubyte)(ctx->Fog.Color[1]*255.0F),
+				   (GLubyte)(ctx->Fog.Color[2]*255.0F));
+
+   if (color != mmesa->setup.fogcolor)
+      mmesa->setup.fogcolor = color;
+
+   mmesa->setup.maccess &= ~MA_fogen_enable;
+   if (ctx->FogMode == FOG_FRAGMENT)
+      mmesa->setup.maccess |= MA_fogen_enable;
+
+   mmesa->dirty |= MGA_UPLOAD_CONTEXT;
+}
+
+static void mgaDDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_FOG;
+}
+
+
+
+
 /* =============================================================
  * Alpha blending
  */
 
-static void mgaUpdateAlphaMode( GLcontext *ctx )
+
+static void mgaUpdateAlphaMode(GLcontext *ctx)
 {
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;
    int a = 0;
 
@@ -194,319 +478,18 @@ static void mgaUpdateAlphaMode( GLcontext *ctx )
    }
 
    mmesa->setup.alphactrl = (AC_amode_alpha_channel |
-			     AC_astipple_disable |
-			     AC_aten_disable |
-			     AC_atmode_noacmp |
-			     a);
+					AC_astipple_disable |
+					AC_aten_disable |
+					AC_atmode_noacmp |
+					a);
 
    mmesa->dirty |= MGA_UPLOAD_CONTEXT;
 }
 
-static void mgaDDAlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_ALPHA;
-}
-
-
-static void mgaDDBlendEquation( GLcontext *ctx, GLenum mode )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_ALPHA;
-}
-
-static void mgaDDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_ALPHA;
-}
-
-static void mgaDDBlendFuncSeparate( GLcontext *ctx,
-				    GLenum sfactorRGB, GLenum dfactorRGB,
-				    GLenum sfactorA, GLenum dfactorA )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_ALPHA;
-}
 
 
 /* =============================================================
- * Depth testing
- */
-
-static void mgaUpdateZMode( const GLcontext *ctx )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-   int zmode = 0;
-
-   if (ctx->Depth.Test) {
-      switch(ctx->Depth.Func)  {
-      case GL_NEVER:
-	 zmode = DC_zmode_nozcmp; break;
-      case GL_ALWAYS:
-	 zmode = DC_zmode_nozcmp; break;
-      case GL_LESS:
-	 zmode = DC_zmode_zlt; break;
-      case GL_LEQUAL:
-	 zmode = DC_zmode_zlte; break;
-      case GL_EQUAL:
-	 zmode = DC_zmode_ze; break;
-      case GL_GREATER:
-	 zmode = DC_zmode_zgt; break;
-      case GL_GEQUAL:
-	 zmode = DC_zmode_zgte; break;
-      case GL_NOTEQUAL:
-	 zmode = DC_zmode_zne; break;
-      default:
-	 break;
-      }
-      if (ctx->Depth.Mask)
-	 zmode |= DC_atype_zi;
-      else
-	 zmode |= DC_atype_i;
-   } else {
-      zmode |= DC_zmode_nozcmp | DC_atype_i;
-   }
-
-#if defined(ACCEL_ROP)
-   mmesa->setup.dwgctl &= DC_bop_MASK;
-   if (ctx->Color.ColorLogicOpEnabled)
-      zmode |= mgarop_NoBLK[(ctx->Color.LogicOp)&0xf];
-   else
-      zmode |= mgarop_NoBLK[GL_COPY & 0xf];
-#endif
-
-   mmesa->setup.dwgctl &= DC_zmode_MASK & DC_atype_MASK;
-   mmesa->setup.dwgctl |= zmode;
-   mmesa->dirty |= MGA_UPLOAD_CONTEXT;
-}
-
-static void mgaDDDepthFunc( GLcontext *ctx, GLenum func )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_DEPTH;
-}
-
-static void mgaDDDepthMask( GLcontext *ctx, GLboolean flag )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_DEPTH;
-}
-
-static void mgaDDClearDepth( GLcontext *ctx, GLclampd d )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   switch ( mmesa->setup.maccess & MA_zwidth_MASK ) {
-   case MA_zwidth_16:
-      mmesa->ClearDepth = d * 0x0000ffff;
-      break;
-   case MA_zwidth_24:
-      mmesa->ClearDepth = d * 0xffffff00;
-      break;
-   case MA_zwidth_32:
-      mmesa->ClearDepth = d * 0xffffffff;
-      break;
-   default:
-      return;
-   }
-}
-
-
-/* =============================================================
- * Stencil testing
- */
-
-static void mgaUpdateStencil( const GLcontext *ctx )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-   GLuint stencil = 0, stencilctl = 0;
-
-   if (ctx->Stencil.Enabled)
-   {
-      stencil = ctx->Stencil.Ref |
-	 ( ctx->Stencil.ValueMask << 8 ) |
-	 ( ctx->Stencil.WriteMask << 16 );
-
-      switch (ctx->Stencil.Function)
-      {
-      case GL_NEVER:
-	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_snever);
-	 break;
-      case GL_LESS:
-	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_slt);
-	 break;
-      case GL_LEQUAL:
-	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_slte);
-	 break;
-      case GL_GREATER:
-	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_sgt);
-	 break;
-      case GL_GEQUAL:
-	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_sgte);
-	 break;
-      case GL_NOTEQUAL:
-	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_sne);
-	 break;
-      case GL_EQUAL:
-	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_se);
-	 break;
-      case GL_ALWAYS:
-	 MGA_SET_FIELD(stencilctl, SC_smode_MASK, SC_smode_salways);
-      default:
-	 break;
-      }
-
-      switch (ctx->Stencil.FailFunc)
-      {
-      case GL_KEEP:
-	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_keep);
-	 break;
-      case GL_ZERO:
-	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_zero);
-	 break;
-      case GL_REPLACE:
-	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_replace);
-	 break;
-      case GL_INCR:
-	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_incrsat);
-	 break;
-      case GL_DECR:
-	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_decrsat);
-	 break;
-      case GL_INVERT:
-	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_invert);
-	 break;
-      default:
-	 break;
-      }
-
-      switch (ctx->Stencil.ZFailFunc)
-      {
-      case GL_KEEP:
-	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_keep);
-	 break;
-      case GL_ZERO:
-	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_zero);
-	 break;
-      case GL_REPLACE:
-	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_replace);
-	 break;
-      case GL_INCR:
-	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_incrsat);
-	 break;
-      case GL_DECR:
-	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_decrsat);
-	 break;
-      case GL_INVERT:
-	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_invert);
-	 break;
-      default:
-	 break;
-      }
-
-      switch (ctx->Stencil.ZPassFunc)
-      {
-      case GL_KEEP:
-	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_keep);
-	 break;
-      case GL_ZERO:
-	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_zero);
-	 break;
-      case GL_REPLACE:
-	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_replace);
-	 break;
-      case GL_INCR:
-	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_incrsat);
-	 break;
-      case GL_DECR:
-	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_decrsat);
-	 break;
-      case GL_INVERT:
-	 MGA_SET_FIELD(stencilctl, SC_szpassop_MASK, SC_szpassop_invert);
-	 break;
-      default:
-	 break;
-      }
-   }
-
-   mmesa->setup.stencil = stencil;
-   mmesa->setup.stencilctl = stencilctl;
-   mmesa->dirty |= MGA_UPLOAD_CONTEXT;
-}
-
-static void mgaDDStencilFunc( GLcontext *ctx, GLenum func,
-			      GLint ref, GLuint mask )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_STENCIL;
-}
-
-static void mgaDDStencilMask( GLcontext *ctx, GLuint mask )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_STENCIL;
-}
-
-static void mgaDDStencilOp( GLcontext *ctx, GLenum fail,
-			    GLenum zfail, GLenum zpass )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_STENCIL;
-}
-
-
-/* =============================================================
- * Fog
- */
-
-static void mgaUpdateFogAttrib( GLcontext *ctx )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   GLuint color = MGAPACKCOLOR888((GLubyte)(ctx->Fog.Color[0]*255.0F),
-				   (GLubyte)(ctx->Fog.Color[1]*255.0F),
-				   (GLubyte)(ctx->Fog.Color[2]*255.0F));
-
-   if (color != mmesa->setup.fogcolor )
-      mmesa->setup.fogcolor = color;
-
-   mmesa->setup.maccess &= ~MA_fogen_enable;
-   if (ctx->FogMode == FOG_FRAGMENT)
-      mmesa->setup.maccess |= MA_fogen_enable;
-
-   mmesa->dirty |= MGA_UPLOAD_CONTEXT;
-}
-
-static void mgaDDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_FOG;
-}
-
-
-/* =============================================================
- * Clipping
+ * Hardware clipping
  */
 
 void mgaUpdateClipping(const GLcontext *ctx)
@@ -542,129 +525,13 @@ void mgaUpdateClipping(const GLcontext *ctx)
    }
 }
 
+
 static void mgaDDScissor( GLcontext *ctx, GLint x, GLint y,
 			  GLsizei w, GLsizei h )
 {
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_CLIP;
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_CLIP;
 }
-
-
-/* =============================================================
- * Culling
- */
-
-#define _CULL_DISABLE 0
-#define _CULL_NEGATIVE ((1<<11)|(1<<5)|(1<<16))
-#define _CULL_POSITIVE (1<<11)
-
-static void mgaUpdateCull( GLcontext *ctx )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-   GLuint mode = _CULL_DISABLE;
-
-   if (ctx->Polygon.CullFlag &&
-       ctx->PB->primitive == GL_POLYGON &&
-       ctx->Polygon.CullFaceMode != GL_FRONT_AND_BACK)
-   {
-      mode = _CULL_NEGATIVE;
-      if (ctx->Polygon.CullFaceMode == GL_FRONT)
-	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
-      if (ctx->Polygon.FrontFace != GL_CCW)
-	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
-      if (mmesa->warp_pipe & MGA_TEX1_BIT)
-	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE); /* why??? */
-   }
-
-   mmesa->setup.wflag = mode;
-   mmesa->dirty |= MGA_UPLOAD_CONTEXT;
-}
-
-static void mgaDDCullFaceFrontFace(GLcontext *ctx, GLenum mode)
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_CULL;
-}
-
-
-/* =============================================================
- * Alpha blending
- */
-
-
-/* =============================================================
- * Alpha blending
- */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-static void mgaDDLightModelfv(GLcontext *ctx, GLenum pname,
-			      const GLfloat *param)
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   if ( pname == GL_LIGHT_MODEL_COLOR_CONTROL ) {
-      FLUSH_BATCH( mmesa );
-      mmesa->new_state |= MGA_NEW_TEXTURE;
-   }
-}
-
-
-static void mgaDDShadeModel(GLcontext *ctx, GLenum mode)
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_TEXTURE;
-}
-
-#if defined(ACCEL_ROP)
-static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_DEPTH;
-}
-#else
-static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   if ( ctx->Color.ColorLogicOpEnabled ) {
-      FLUSH_BATCH( mmesa );
-
-      if ( opcode == GL_COPY ) {
-	 mmesa->Fallback &= ~MGA_FALLBACK_LOGICOP;
-      } else {
-	 mmesa->Fallback |= MGA_FALLBACK_LOGICOP;
-      }
-   }
-}
-#endif
 
 
 /* ======================================================================
@@ -699,6 +566,47 @@ static void mgaDDClearColor(GLcontext *ctx,
 
 
 /* =============================================================
+ * Culling
+ */
+
+#define _CULL_DISABLE 0
+#define _CULL_NEGATIVE ((1<<11)|(1<<5)|(1<<16))
+#define _CULL_POSITIVE (1<<11)
+
+
+static void mgaUpdateCull( GLcontext *ctx )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   GLuint mode = _CULL_DISABLE;
+
+   if (ctx->Polygon.CullFlag &&
+       ctx->PB->primitive == GL_POLYGON &&
+       ctx->Polygon.CullFaceMode != GL_FRONT_AND_BACK)
+   {
+      mode = _CULL_NEGATIVE;
+      if (ctx->Polygon.CullFaceMode == GL_FRONT)
+	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
+      if (ctx->Polygon.FrontFace != GL_CCW)
+	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
+      if (mmesa->warp_pipe & MGA_TEX1_BIT)
+	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE); /* why??? */
+   }
+
+   mmesa->setup.wflag = mode;
+   mmesa->dirty |= MGA_UPLOAD_CONTEXT;
+}
+
+
+static void mgaDDCullFaceFrontFace(GLcontext *ctx, GLenum mode)
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_CULL;
+}
+
+
+
+
+/* =============================================================
  * Color masks
  */
 
@@ -708,15 +616,15 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
 				GLboolean r, GLboolean g,
 				GLboolean b, GLboolean a )
 {
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;
 
 
-   GLuint mask = mgaPackColor( mgaScreen->cpp,
-			       ctx->Color.ColorMask[RCOMP],
-			       ctx->Color.ColorMask[GCOMP],
-			       ctx->Color.ColorMask[BCOMP],
-			       ctx->Color.ColorMask[ACOMP] );
+   GLuint mask = mgaPackColor(mgaScreen->cpp,
+			      ctx->Color.ColorMask[RCOMP],
+			      ctx->Color.ColorMask[GCOMP],
+			      ctx->Color.ColorMask[BCOMP],
+			      ctx->Color.ColorMask[ACOMP]);
 
    if (mgaScreen->cpp == 2)
       mask = mask | (mask << 16);
@@ -724,7 +632,7 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
    if (mmesa->setup.plnwt != mask) {
       FLUSH_BATCH( MGA_CONTEXT(ctx) );
       mmesa->setup.plnwt = mask;
-      mmesa->new_state |= MGA_NEW_MASK;
+      MGA_CONTEXT(ctx)->new_state |= MGA_NEW_MASK;
       mmesa->dirty |= MGA_UPLOAD_CONTEXT;
    }
 
@@ -769,8 +677,8 @@ static void mgaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
 
    if (active) {
-      mmesa->setup.dwgctl &= ~(0xf<<20);
       mmesa->dirty |= MGA_UPLOAD_CONTEXT;
+      mmesa->setup.dwgctl &= ~(0xf<<20);
    }
 
    p[0] = mask[0] & 0xf; p[0] |= p[0] << 4;
@@ -816,13 +724,13 @@ static void mgaDDPrintDirty( const char *msg, GLuint state )
    fprintf(stderr, "%s (0x%x): %s%s%s%s%s%s%s\n",
 	   msg,
 	   (unsigned int) state,
-	   (state & MGA_WAIT_AGE)		? "wait-age, " : "",
-	   (state & MGA_UPLOAD_TEX0IMAGE)	? "upload-tex0-img, " : "",
-	   (state & MGA_UPLOAD_TEX1IMAGE)	? "upload-tex1-img, " : "",
-	   (state & MGA_UPLOAD_CONTEXT)		? "upload-ctx, " : "",
-	   (state & MGA_UPLOAD_TEX0)		? "upload-tex0, " : "",
-	   (state & MGA_UPLOAD_TEX1)		? "upload-tex1, " : "",
-	   (state & MGA_UPLOAD_PIPE)		? "upload-pipe, " : ""
+	   (state & MGA_WAIT_AGE) ? "wait-age, " : "",
+	   (state & MGA_UPLOAD_TEX0IMAGE)  ? "upload-tex0-img, " : "",
+	   (state & MGA_UPLOAD_TEX1IMAGE)  ? "upload-tex1-img, " : "",
+	   (state & MGA_UPLOAD_CONTEXT)        ? "upload-ctx, " : "",
+	   (state & MGA_UPLOAD_TEX0)       ? "upload-tex0, " : "",
+	   (state & MGA_UPLOAD_TEX1)       ? "upload-tex1, " : "",
+	   (state & MGA_UPLOAD_PIPE)       ? "upload-pipe, " : ""
 	   );
 }
 
@@ -842,39 +750,32 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
       mgaUploadTexImages(mmesa, mmesa->CurrentTexObj[1]);
 
    if (mmesa->dirty & MGA_UPLOAD_CONTEXT) {
-      memcpy( &sarea->ContextState, &mmesa->setup, sizeof(mmesa->setup) );
+      memcpy( &sarea->ContextState, &mmesa->setup, sizeof(mmesa->setup));
    }
 
    if ((mmesa->dirty & MGA_UPLOAD_TEX0) && mmesa->CurrentTexObj[0]) {
-      memcpy( &sarea->TexState[0],
-	      &mmesa->CurrentTexObj[0]->setup,
-	      sizeof(sarea->TexState[0]) );
+      memcpy(&sarea->TexState[0],
+	     &mmesa->CurrentTexObj[0]->setup,
+	     sizeof(sarea->TexState[0]));
    }
 
    if ((mmesa->dirty & MGA_UPLOAD_TEX1) && mmesa->CurrentTexObj[1]) {
-      memcpy( &sarea->TexState[1],
-	      &mmesa->CurrentTexObj[1]->setup,
-	      sizeof(sarea->TexState[1]) );
+      memcpy(&sarea->TexState[1],
+	     &mmesa->CurrentTexObj[1]->setup,
+	     sizeof(sarea->TexState[1]));
    }
 
-   if ( sarea->TexState[0].texctl2 != sarea->TexState[1].texctl2 ) {
-      memcpy( &sarea->TexState[1],
-	      &sarea->TexState[0],
-	      sizeof(sarea->TexState[0]) );
-      mmesa->dirty |= MGA_UPLOAD_TEX1 | MGA_UPLOAD_TEX0;
+   if (sarea->TexState[0].texctl2 !=
+       sarea->TexState[1].texctl2) {
+      memcpy(&sarea->TexState[1],
+	     &sarea->TexState[0],
+	     sizeof(sarea->TexState[0]));
+      mmesa->dirty |= MGA_UPLOAD_TEX1|MGA_UPLOAD_TEX0;
    }
 
    mmesa->sarea->WarpPipe = mmesa->warp_pipe;
    mmesa->sarea->vertsize = mmesa->vertsize;
-/*     mmesa->sarea->vertexsize = 10; */
    mmesa->sarea->dirty |= mmesa->dirty;
-
-#if 0
-   if (mmesa->dirty & MGA_UPLOAD_PIPE)
-      mgaPrintSetupFlags("warp pipe", mmesa->sarea->WarpPipe);
-/*     fprintf(stderr, "in mgaEmitHwStateLocked: dirty now %x\n", */
-/*  	   mmesa->sarea->dirty); */
-#endif
 
    mmesa->dirty &= (MGA_UPLOAD_CLIPRECTS|MGA_WAIT_AGE);
 }
@@ -896,6 +797,13 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
    case GL_BLEND:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MGA_NEW_ALPHA;
+
+      /* For some reason enable(GL_BLEND) affects ColorLogicOpEnabled.
+       */
+      if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+	 mmesa->Fallback |= MGA_FALLBACK_LOGICOP;
+      else
+	 mmesa->Fallback &= ~MGA_FALLBACK_LOGICOP;
       break;
    case GL_DEPTH_TEST:
       FLUSH_BATCH( mmesa );
@@ -932,7 +840,6 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       }
       break;
    case GL_COLOR_LOGIC_OP:
-   case GL_INDEX_LOGIC_OP:
       FLUSH_BATCH( mmesa );
 #if !defined(ACCEL_ROP)
       mmesa->Fallback &= ~MGA_FALLBACK_LOGICOP;
@@ -1083,9 +990,6 @@ void mgaDDUpdateState( GLcontext *ctx )
    if (mmesa->new_state & MGA_NEW_TEXTURE)
       mgaDDUpdateHwState( ctx );
 
-   if (0) fprintf(stderr, "fallback %x indirect %x\n", mmesa->Fallback,
-		  mmesa->IndirectTriangles);
-
    if (!mmesa->Fallback) {
       ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
       ctx->IndirectTriangles |= mmesa->IndirectTriangles;
@@ -1121,57 +1025,57 @@ void mgaInitState( mgaContextPtr mmesa )
    switch (mmesa->glCtx->Visual->DepthBits) {
    case 16:
       mmesa->setup.maccess = (MA_pwidth_16 |
-			      MA_zwidth_16 | /* 1bit stencil? */
-			      MA_memreset_disable |
-			      MA_fogen_disable |
-			      MA_tlutload_disable |
-			      MA_nodither_disable |
-			      MA_dit555_disable);
+					  MA_zwidth_16 | /* 1bit stencil? */
+					  MA_memreset_disable |
+					  MA_fogen_disable |
+					  MA_tlutload_disable |
+					  MA_nodither_disable |
+					  MA_dit555_disable);
       break;
    case 24:
       mmesa->setup.maccess = (MA_pwidth_32 |
-			      MA_zwidth_24 |
-			      MA_memreset_disable |
-			      MA_fogen_disable |
-			      MA_tlutload_disable |
-			      MA_nodither_enable |
-			      MA_dit555_disable);
+					  MA_zwidth_24 |
+					  MA_memreset_disable |
+					  MA_fogen_disable |
+					  MA_tlutload_disable |
+					  MA_nodither_enable |
+					  MA_dit555_disable);
       break;
    case 32:
       mmesa->setup.maccess = (MA_pwidth_32 |
-			      MA_zwidth_32 |
-			      MA_memreset_disable |
-			      MA_fogen_disable |
-			      MA_tlutload_disable |
-			      MA_nodither_enable |
-			      MA_dit555_disable);
+					  MA_zwidth_32 |
+					  MA_memreset_disable |
+					  MA_fogen_disable |
+					  MA_tlutload_disable |
+					  MA_nodither_enable |
+					  MA_dit555_disable);
       break;
    }
 
    mmesa->setup.dwgctl = (DC_opcod_trap |
-			  DC_atype_i |
-			  DC_linear_xy |
-			  DC_zmode_nozcmp |
-			  DC_solid_disable |
-			  DC_arzero_disable |
-			  DC_sgnzero_disable |
-			  DC_shftzero_enable |
-			  (0xC << DC_bop_SHIFT) |
-			  (0x0 << DC_trans_SHIFT) |
-			  DC_bltmod_bmonolef |
-			  DC_pattern_disable |
-			  DC_transc_disable |
-			  DC_clipdis_disable);
+				      DC_atype_i |
+				      DC_linear_xy |
+				      DC_zmode_nozcmp |
+				      DC_solid_disable |
+				      DC_arzero_disable |
+				      DC_sgnzero_disable |
+				      DC_shftzero_enable |
+				      (0xC << DC_bop_SHIFT) |
+				      (0x0 << DC_trans_SHIFT) |
+				      DC_bltmod_bmonolef |
+				      DC_pattern_disable |
+				      DC_transc_disable |
+				      DC_clipdis_disable);
 
 
    mmesa->setup.plnwt = ~0;
    mmesa->setup.alphactrl = ( AC_src_one |
-			      AC_dst_zero |
-			      AC_amode_FCOL |
-			      AC_astipple_disable |
-			      AC_aten_disable |
-			      AC_atmode_noacmp |
-			      AC_alphasel_fromtex );
+					  AC_dst_zero |
+					  AC_amode_FCOL |
+					  AC_astipple_disable |
+					  AC_aten_disable |
+					  AC_atmode_noacmp |
+					  AC_alphasel_fromtex );
 
    mmesa->setup.fogcolor =
       MGAPACKCOLOR888((GLubyte)(ctx->Fog.Color[0]*255.0F),

@@ -53,6 +53,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgatris.h"
 #include "mgapipeline.h"
 #include "mgabuffers.h"
+#include "mgapixel.h"
 
 #include "xf86dri.h"
 #include "mga_xmesa.h"
@@ -135,10 +136,13 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
       return GL_FALSE;
    }
 
+
    /* Allocate the private area */
    mgaScreen = (mgaScreenPrivate *)MALLOC(sizeof(mgaScreenPrivate));
-   if (!mgaScreen)
+   if (!mgaScreen) {
+      __driMesaMessage("Couldn't malloc screen struct");
       return GL_FALSE;
+   }
 
    mgaScreen->sPriv = sPriv;
    sPriv->private = (void *)mgaScreen;
@@ -147,6 +151,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
        serverInfo->chipset != MGA_CARD_TYPE_G400) {
       XFree(mgaScreen);
       sPriv->private = NULL;
+      __driMesaMessage("Unrecognized chipset");
       return GL_FALSE;
    }
 
@@ -163,13 +168,21 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->depthOffset = serverInfo->depthOffset;
    mgaScreen->depthPitch  =  serverInfo->depthPitch;
 
-   fprintf( stderr, "front offset=0x%x pitch=%d\n",
-	    mgaScreen->frontOffset, mgaScreen->frontPitch );
-   fprintf( stderr, " back offset=0x%x pitch=%d\n",
-	    mgaScreen->backOffset, mgaScreen->backPitch );
-   fprintf( stderr, "depth offset=0x%x pitch=%d\n",
-	    mgaScreen->depthOffset, mgaScreen->depthPitch );
+   mgaScreen->status.handle = serverInfo->status.handle;
+   mgaScreen->status.size = serverInfo->status.size;
 
+   if ( drmMap( sPriv->fd,
+		mgaScreen->status.handle, mgaScreen->status.size,
+		&mgaScreen->status.map ) < 0 ) {
+      FREE( mgaScreen );
+      sPriv->private = NULL;
+      return GL_FALSE;
+   }
+
+   mgaScreen->primary.handle = serverInfo->primary.handle;
+   mgaScreen->primary.size = serverInfo->primary.size;
+   mgaScreen->buffers.handle = serverInfo->buffers.handle;
+   mgaScreen->buffers.size = serverInfo->buffers.size;
 
 #if 0
    mgaScreen->agp.handle = serverInfo->agp;
@@ -182,6 +195,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    {
       Xfree(mgaScreen);
       sPriv->private = NULL;
+      __driMesaMessage("Couldn't map agp region");
       return GL_FALSE;
    }
 #endif
@@ -203,23 +217,24 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 
    mgaScreen->texVirtual[MGA_CARD_HEAP] = (char *)(mgaScreen->sPriv->pFB +
 					   serverInfo->textureOffset);
+#if 0
    mgaScreen->texVirtual[MGA_AGP_HEAP] = (mgaScreen->agp.map +
 					  serverInfo->agpTextureOffset);
+#endif
 
    mgaScreen->mAccess = serverInfo->mAccess;
 
-
-#if 0
    /* For calculating setupdma addresses.
     */
-   mgaScreen->dmaOffset = serverInfo->agpBufferOffset;
-#endif
+   mgaScreen->dmaOffset = serverInfo->buffers.handle;
+   fprintf( stderr, " offset = 0x%08x\n", mgaScreen->dmaOffset );
 
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
    if (!mgaScreen->bufs) {
       /*drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);*/
       XFree(mgaScreen);
       sPriv->private = NULL;
+      __driMesaMessage("Couldn't map dma buffers");
       return GL_FALSE;
    }
 
@@ -340,14 +355,6 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
 
    mmesa->hw_stencil = mesaVis->StencilBits && mesaVis->DepthBits == 24;
 
-/*     fprintf(stderr,  */
-/*  	   "mesaVis->DepthBits: %d " */
-/*  	   "mmesa->glCtx->Visual->DepthBits: %d " */
-/*  	   "mmesa->glCtx->Visual->DepthMax: %x\n",  */
-/*  	   mesaVis->DepthBits, */
-/*  	   ctx->Visual->DepthBits,  */
-/*  	   ctx->Visual->DepthMax); */
-
    switch (mesaVis->DepthBits) {
    case 16:
       mmesa->depth_scale = 1.0/(GLdouble)0xffff;
@@ -381,6 +388,9 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    mmesa->texAge[0] = 0;
    mmesa->texAge[1] = 0;
 
+   mmesa->status = (GLuint *)mmesa->mgaScreen->status.map;
+   mmesa->status_offset = mmesa->mgaScreen->primary.handle;
+
    ctx->DriverCtx = (void *) mmesa;
    mmesa->glCtx = ctx;
 
@@ -391,7 +401,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    mgaDDInitSpanFuncs( ctx );
    mgaDDInitDriverFuncs( ctx );
    mgaDDInitIoctlFuncs( ctx );
-
+/*   mgaDDInitPixelFuncs( ctx );*/
 
    ctx->Driver.TriangleCaps = (DD_TRI_CULL|
 			       DD_TRI_LIGHT_TWOSIDE|
@@ -544,7 +554,8 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
 
    drmGetLock(mmesa->driFd, mmesa->hHWContext, flags);
 
-   if (*(dPriv->pStamp) != dPriv->lastStamp) {
+   if (*(dPriv->pStamp) != mmesa->lastStamp) {
+      mmesa->lastStamp = *(dPriv->pStamp);
       mmesa->setupdone = 0;
       mmesa->dirty_cliprects = (MGA_FRONT|MGA_BACK);
       mgaUpdateRects( mmesa, (MGA_FRONT|MGA_BACK) );

@@ -149,7 +149,9 @@ int drmMGAFlushDMA( int fd, drmLockFlags flags )
    if ( flags & DRM_LOCK_FLUSH )	lock.flags |= _DRM_LOCK_FLUSH;
    if ( flags & DRM_LOCK_FLUSH_ALL )	lock.flags |= _DRM_LOCK_FLUSH_ALL;
 
-   ret = ioctl( fd, DRM_IOCTL_MGA_FLUSH, &lock );
+   do {
+      ret = ioctl( fd, DRM_IOCTL_MGA_FLUSH, &lock );
+   } while ( ret && errno == EBUSY && i++ < MGA_IDLE_RETRY );
 
    if ( ret == 0 )
       return 0;
@@ -189,10 +191,16 @@ int drmMGAFullScreen( int fd, int enable )
 
 int drmMGASwapBuffers( int fd )
 {
-   if ( ioctl( fd, DRM_IOCTL_MGA_SWAP, NULL ) ) {
-      return -errno;
-   } else {
+   int ret, i = 0;
+
+   do {
+      ret = ioctl( fd, DRM_IOCTL_MGA_SWAP, NULL );
+   } while ( ret && errno == EBUSY && i++ < MGA_IDLE_RETRY );
+
+   if ( ret == 0 ) {
       return 0;
+   } else {
+      return -errno;
    }
 }
 
@@ -201,6 +209,7 @@ int drmMGAClear( int fd, unsigned int flags,
 		 unsigned int color_mask, unsigned int depth_mask )
 {
    drm_mga_clear_t clear;
+   int ret, i = 0;
 
    clear.flags = flags;
    clear.clear_color = clear_color;
@@ -208,10 +217,14 @@ int drmMGAClear( int fd, unsigned int flags,
    clear.color_mask = color_mask;
    clear.depth_mask = depth_mask;
 
-   if ( ioctl( fd, DRM_IOCTL_MGA_CLEAR, &clear ) ) {
-      return -errno;
-   } else {
+   do {
+      ret = ioctl( fd, DRM_IOCTL_MGA_CLEAR, &clear );
+   } while ( ret && errno == EBUSY && i++ < MGA_IDLE_RETRY );
+
+   if ( ret == 0 ) {
       return 0;
+   } else {
+      return -errno;
    }
 }
 
@@ -232,21 +245,70 @@ int drmMGAFlushVertexBuffer( int fd, int index, int used, int discard )
 
 int drmMGAFlushIndices( int fd, int index, int start, int end, int discard )
 {
-   return -EINVAL;
+   drm_mga_indices_t indices;
+
+   indices.idx = index;
+   indices.start = start;
+   indices.end = end;
+   indices.discard = discard;
+
+   if ( ioctl( fd, DRM_IOCTL_MGA_INDICES, &indices ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
 int drmMGATextureLoad( int fd, int index,
 		       unsigned int dstorg, unsigned int length )
 {
    drm_mga_iload_t iload;
+   int ret, i = 0;
 
    iload.idx = index;
    iload.dstorg = dstorg;
    iload.length = length;
 
-   if ( ioctl( fd, DRM_IOCTL_MGA_ILOAD, &iload ) ) {
-      return -errno;
-   } else {
+   do {
+      ret = ioctl( fd, DRM_IOCTL_MGA_ILOAD, &iload );
+   } while ( ret && errno == EBUSY && i++ < MGA_IDLE_RETRY );
+
+   if ( ret == 0 ) {
       return 0;
+   } else {
+      return -errno;
+   }
+}
+
+int drmMGAAgpBlit( int fd, unsigned int planemask,
+		   unsigned int src_offset, int src_pitch,
+		   unsigned int dst_offset, int dst_pitch,
+		   int delta_sx, int delta_sy,
+		   int delta_dx, int delta_dy,
+		   int height, int ydir )
+{
+   drm_mga_blit_t blit;
+   int ret, i = 0;
+
+   blit.planemask = planemask;
+   blit.srcorg = src_offset;
+   blit.dstorg = dst_offset;
+   blit.src_pitch = src_pitch;
+   blit.dst_pitch = dst_pitch;
+   blit.delta_sx = delta_sx;
+   blit.delta_sy = delta_sy;
+   blit.delta_dx = delta_dx;
+   blit.delta_dx = delta_dx;
+   blit.height = height;
+   blit.ydir = ydir;
+
+   do {
+      ret = ioctl( fd, DRM_IOCTL_MGA_BLIT, &blit );
+   } while ( ret && errno == EBUSY && i++ < MGA_IDLE_RETRY );
+
+   if ( ret == 0 ) {
+      return 0;
+   } else {
+      return -errno;
    }
 }

@@ -613,12 +613,11 @@ static Bool MGADRIAgpInit(ScreenPtr pScreen)
 
    pMGADRIServer->primary.offset = (pMGADRIServer->warp.offset +
 				    pMGADRIServer->warp.size);
-   pMGADRIServer->primary.size = 256 * 1024;
+   pMGADRIServer->primary.size = 512 * 1024;
 
    pMGADRIServer->buffers.offset = (pMGADRIServer->primary.offset +
 				    pMGADRIServer->primary.size);
-   pMGADRIServer->buffers.size = 2 * 1024 * 1024;
-
+   pMGADRIServer->buffers.size = MGA_NUM_BUFFERS * MGA_BUFFER_SIZE;
 
 
    if ( drmAgpAcquire( pMGA->drmFD ) < 0 ) {
@@ -949,13 +948,13 @@ static Bool MGADRIKernelInit( ScreenPtr pScreen )
 
    init.fb_cpp		= pScrn->bitsPerPixel / 8;
    init.front_offset	= pMGADRIServer->frontOffset;
-   init.front_pitch	= pMGADRIServer->frontPitch;
+   init.front_pitch	= pMGADRIServer->frontPitch / init.fb_cpp;
    init.back_offset	= pMGADRIServer->backOffset;
-   init.back_pitch	= pMGADRIServer->backPitch;
+   init.back_pitch	= pMGADRIServer->backPitch / init.fb_cpp;
 
    init.depth_cpp	= pScrn->bitsPerPixel / 8;
    init.depth_offset	= pMGADRIServer->depthOffset;
-   init.depth_pitch	= pMGADRIServer->depthPitch;
+   init.depth_pitch	= pMGADRIServer->depthPitch / init.depth_cpp;
 
    init.texture_offset[0] = pMGADRIServer->textureOffset;
    init.texture_size[0] = pMGADRIServer->textureSize;
@@ -989,39 +988,6 @@ static Bool MGADRIKernelInit( ScreenPtr pScreen )
 		  "[drm] Failed to initialize DMA! (%d)\n", ret );
       return FALSE;
    }
-
-   if ( !pMGADRIServer->irq ) {
-      pciConfigPtr pCard = (pciConfigPtr)(pMGA->PciInfo->thisCard);
-
-      pMGADRIServer->irq = drmGetInterruptFromBusID( pMGA->drmFD,
-						     pCard->busnum,
-						     pCard->devnum,
-						     pCard->funcnum );
-
-      if ( !pMGADRIServer->irq && !pMGA->useIrqZero ) {
-	 xf86DrvMsg( pScrn->scrnIndex, X_INFO,
-		     "[drm] Your graphics card has Interrupt zero"
-		     " assigned to it.\n"
-		     "This is highly unlikely so I'm disabling the DRI.\n"
-		     "If your graphics card really has Interrupt zero, please"
-		     "add the config option UseIrqZero\n"
-		     "to the device section in your XF86Config file.\n"
-		     "Please be warned that Interrupt zero is normally "
-		     "the timer interrupt on X86 systems.\n"
-		     "Using this option could make your system unusable.\n"
-		     "The more likely solution is that your graphics card has"
-		     " no interrupt assigned to it.\nPlease consult your"
-		     " system BIOS manual for instructions on how to enable "
-		     "an interrupt for your graphics card.\n" );
-	 return FALSE;
-      }
-
-      drmCtlInstHandler( pMGA->drmFD, pMGADRIServer->irq );
-   }
-
-   xf86DrvMsg( pScrn->scrnIndex, X_INFO,
-	       "[drm] DMA control initialized, using IRQ %d\n",
-	       pMGADRIServer->irq );
 
 #if 0
    /* FIXME: This is just here to clean up after the engine reset test
@@ -1352,7 +1318,11 @@ Bool MGADRIFinishScreenInit( ScreenPtr pScreen )
    pMGADRI->textureSize = (pMGADRI->textureSize >> i) << i; /* truncate */
 
    pMGADRI->status.handle	= pMGADRIServer->status.handle;
+   pMGADRI->status.size		= pMGADRIServer->status.size;
+   pMGADRI->primary.handle	= pMGADRIServer->primary.handle;
+   pMGADRI->primary.size	= pMGADRIServer->primary.size;
    pMGADRI->buffers.handle	= pMGADRIServer->buffers.handle;
+   pMGADRI->buffers.size	= pMGADRIServer->buffers.size;
 
    return TRUE;
 
@@ -1445,9 +1415,6 @@ void MGADRICloseScreen( ScreenPtr pScreen )
       pMGADRIServer->drmBuffers = NULL;
    }
 
-   if ( pMGADRIServer->irq ) {
-      drmCtlUninstHandler( pMGA->drmFD );
-   }
    drmMGACleanupDMA( pMGA->drmFD );
 
    if ( pMGADRIServer->status.map ) {

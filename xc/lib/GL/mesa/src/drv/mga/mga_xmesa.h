@@ -75,10 +75,9 @@ typedef struct mga_screen_private_s {
    __DRIscreenPrivate *sPriv;
    drmBufMapPtr  bufs;
 
-   /* Maps the dma buffers as well as textures ?
-    */
-   drmRegion agp;
-
+   drmRegion status;
+   drmRegion primary;
+   drmRegion buffers;
 } mgaScreenPrivate;
 
 

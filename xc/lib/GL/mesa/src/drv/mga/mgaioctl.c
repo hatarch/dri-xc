@@ -19,9 +19,6 @@
 #include "drm.h"
 #include <sys/ioctl.h>
 
-#define DEPTH_SCALE_16 ((GLfloat)0xffff)
-#define DEPTH_SCALE_32 ((GLfloat)0xffffffff)
-
 static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 				unsigned long dest,
 				int length)
@@ -29,7 +26,7 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
    drmBufPtr buf = mmesa->iload_buffer;
    int ret;
 
-   if (1 /* MGA_DEBUG&DEBUG_VERBOSE_IOCTL */)
+   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
       fprintf(stderr, "DRM_IOCTL_MGA_ILOAD idx %d dst %x length %d\n",
 	      buf->idx, dest, length);
 
@@ -107,7 +104,7 @@ drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
    dma.send_sizes = NULL;
    dma.flags = 0;
    dma.request_count = 1;
-   dma.request_size = MGA_DMA_BUF_SZ;
+   dma.request_size = MGA_BUFFER_SIZE;
    dma.request_list = &idx;
    dma.request_sizes = &size;
    dma.granted_count = 0;
@@ -172,8 +169,6 @@ GLbitfield mgaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    int i;
    static int nrclears;
 
-   if (0) fprintf(stderr, "clear %d: %d,%d %dx%d\n", all,cx,cy,cw,ch);
-
    FLUSH_BATCH( mmesa );
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
@@ -207,7 +202,7 @@ GLbitfield mgaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    LOCK_HARDWARE( mmesa );
 
-   if ( 1 /*mmesa->dirty_cliprects*/ )
+   if ( mmesa->dirty_cliprects )
       mgaUpdateRects( mmesa, (MGA_FRONT | MGA_BACK) );
 
    /* flip top to bottom */
@@ -295,11 +290,14 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
    int ret;
    int i;
    int tmp;
-
+   GLuint last_frame, last_wrap;
 
    FLUSH_BATCH( mmesa );
 
    LOCK_HARDWARE( mmesa );
+
+   last_frame = mmesa->sarea->last_frame.head;
+   last_wrap = mmesa->sarea->last_frame.wrap;
 
    /* Use the frontbuffer cliprects
     */
@@ -309,8 +307,6 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
 
    pbox = dPriv->pClipRects;
    nbox = dPriv->numClipRects;
-
-   if (0) fprintf(stderr, "swap, nbox %d\n", nbox);
 
    for (i = 0 ; i < nbox ; )
    {
@@ -330,13 +326,29 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
 	 printf("send swap retcode = %d\n", ret);
 	 exit(1);
       }
-
-      if (0)
-	 fprintf(stderr, "finished swap %d\n", ++nrswaps);
    }
 
-   fprintf( stderr, "%s: head=0x%06x wrap=%d\n",
-	    __FUNCTION__, mmesa->sarea->status[0], mmesa->sarea->last_wrap );
+   if ( 0 ) {
+      fprintf( stderr, "waiting...\n" );
+   }
+
+   while ( 1 ) {
+      if ( last_wrap < mmesa->sarea->last_wrap ||
+	   ( last_wrap == mmesa->sarea->last_wrap &&
+	      last_frame <= *mmesa->status - mmesa->status_offset ) ) {
+	 break;
+      }
+      if ( 0 ) {
+	 fprintf( stderr, "   head=0x%06x wrap=%d\n",
+		  *mmesa->status - mmesa->status_offset,
+		  mmesa->sarea->last_wrap );
+	 fprintf( stderr, "  frame=0x%06x wrap=%d\n\n",
+		  last_frame, last_wrap );
+      }
+   }
+
+   if ( 0 )
+      fprintf( stderr, "waiting... done.\n" );
 
    UNLOCK_HARDWARE( mmesa );
 
@@ -369,7 +381,6 @@ void mgaDDFinish( GLcontext *ctx  )
 void mgaWaitAgeLocked( mgaContextPtr mmesa, int age  )
 {
    if (GET_DISPATCH_AGE(mmesa) < age) {
-      if (0) fprintf(stderr, "\n\n\nmgaWaitAgeLocked\n");
       mgaUpdateLock( mmesa, DRM_LOCK_FLUSH );
    }
 }
@@ -380,7 +391,6 @@ void mgaWaitAge( mgaContextPtr mmesa, int age  )
    if (GET_DISPATCH_AGE(mmesa) < age) {
       LOCK_HARDWARE(mmesa);
       if (GET_DISPATCH_AGE(mmesa) < age) {
-	 if (0) fprintf(stderr, "\n\n\nmgaWaitAge\n");
 	 mgaUpdateLock( mmesa, DRM_LOCK_FLUSH );
       }
       UNLOCK_HARDWARE(mmesa);
@@ -433,20 +443,13 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
     */
    mmesa->sarea->dirty |= MGA_UPLOAD_CONTEXT;
 
-   /* FIXME: dstorg bug
-    */
-   if (0)
-      if (mmesa->lastX != mmesa->drawX || mmesa->lastY != mmesa->drawY)
-	 fprintf(stderr, "****** last: %d,%d current: %d,%d\n",
-		 mmesa->lastX, mmesa->lastY,
-		 mmesa->drawX, mmesa->drawY);
-
    if (!nbox)
       buffer->used = 0;
 
    if (nbox >= MGA_NR_SAREA_CLIPRECTS)
       mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 
+#if 0
    if (!buffer->used || !(mmesa->dirty & MGA_UPLOAD_CLIPRECTS))
    {
       if (nbox == 1)
@@ -461,6 +464,7 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       age_mmesa(mmesa, mmesa->sarea->last_enqueue);
    }
    else
+#endif
    {
       for (i = 0 ; i < nbox ; )
       {
@@ -571,7 +575,7 @@ void mgaFireILoadLocked( mgaContextPtr mmesa,
       return;
    }
 
-   if (1 /*MGA_DEBUG&DEBUG_VERBOSE_IOCTL*/)
+   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
       fprintf(stderr, "mgaFireILoad idx %d ofs 0x%x length %d\n",
 	      mmesa->iload_buffer->idx, (int)offset, (int)length );
 
@@ -590,6 +594,18 @@ void mgaGetILoadBufferLocked( mgaContextPtr mmesa )
    mmesa->iload_buffer = mga_get_buffer_ioctl( mmesa );
 }
 
+drmBufPtr mgaGetBufferLocked( mgaContextPtr mmesa )
+{
+   return mga_get_buffer_ioctl( mmesa );
+}
+
+void mgaGetEltBufLocked( mgaContextPtr mmesa )
+{
+   mmesa->elt_buf = mga_get_buffer_ioctl( mmesa );
+}
+
+
+
 
 void mgaDDFlush( GLcontext *ctx )
 {
@@ -603,7 +619,6 @@ void mgaDDFlush( GLcontext *ctx )
     */
    if (1 || GET_DISPATCH_AGE( mmesa ) < mmesa->sarea->last_enqueue) {
       LOCK_HARDWARE( mmesa );
-      if (0) fprintf(stderr, "mgaDDFlush %d %d\n", GET_DISPATCH_AGE( mmesa ),  mmesa->sarea->last_enqueue);
       mgaUpdateLock( mmesa, DRM_LOCK_FLUSH );
       UNLOCK_HARDWARE( mmesa );
    }
@@ -619,11 +634,7 @@ void mgaFireEltsLocked( mgaContextPtr mmesa,
    XF86DRIClipRectPtr pbox = mmesa->pClipRects;
    int nbox = mmesa->numClipRects;
    drmBufPtr buffer = mmesa->elt_buf;
-   drm_mga_indices_t elts;
    int i;
-
-
-   if (0) fprintf(stderr, "FireElts %d %d\n", start/4, end/4);
 
    if (!buffer)
       return;
@@ -638,29 +649,21 @@ void mgaFireEltsLocked( mgaContextPtr mmesa,
     */
    mmesa->sarea->dirty |= MGA_UPLOAD_CONTEXT;
 
-   elts.idx = buffer->idx;
-   elts.start = start;
-   elts.end = end;
-   elts.discard = 0;
-
    if (!nbox)
-      elts.end = start;
+      end = start;
 
    if (nbox >= MGA_NR_SAREA_CLIPRECTS)
       mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 
-   if (elts.end == start || !(mmesa->dirty & MGA_UPLOAD_CLIPRECTS))
+   if ( end == start || !(mmesa->dirty & MGA_UPLOAD_CLIPRECTS))
    {
       if (nbox == 1)
 	 mmesa->sarea->nbox = 0;
       else
 	 mmesa->sarea->nbox = nbox;
 
-      if (0)
-	 fprintf(stderr, "Firing elts -- case a nbox %d\n", nbox);
 
-      elts.discard = discard;
-      ioctl(mmesa->driFd, DRM_IOCTL_MGA_INDICES, &elts);
+      drmMGAFlushIndices( mmesa->driFd, buffer->idx, start, end, discard );
       age_mmesa(mmesa, mmesa->sarea->last_enqueue);
    }
    else
@@ -669,6 +672,7 @@ void mgaFireEltsLocked( mgaContextPtr mmesa,
       {
 	 int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, nbox);
 	 XF86DRIClipRectPtr b = mmesa->sarea->boxes;
+	 int d = 0;
 
 	 if (mmesa->scissor) {
 	    mmesa->sarea->nbox = 0;
@@ -685,7 +689,7 @@ void mgaFireEltsLocked( mgaContextPtr mmesa,
 	     */
 	    if (!mmesa->sarea->nbox) {
 	       if (nr < nbox) continue;
-	       elts.end = start;
+	       end = start;
 	    }
 	 } else {
 	    mmesa->sarea->nbox = nr - i;
@@ -696,13 +700,11 @@ void mgaFireEltsLocked( mgaContextPtr mmesa,
 	 /* Potentially finished with the buffer?
 	  */
 	 if (nr == nbox)
-	    elts.discard = discard;
+	    d = discard;
 
-	 if (0)
-	    fprintf(stderr, "Firing elts -- case b nbox %d\n", nbox);
 
 	 mmesa->sarea->dirty |= MGA_UPLOAD_CLIPRECTS;
-	 ioctl(mmesa->driFd, DRM_IOCTL_MGA_INDICES, &elts);
+	 drmMGAFlushIndices( mmesa->driFd, buffer->idx, start, end, d );
 	 age_mmesa(mmesa, mmesa->sarea->last_enqueue);
       }
    }
@@ -710,21 +712,12 @@ void mgaFireEltsLocked( mgaContextPtr mmesa,
    mmesa->dirty &= ~MGA_UPLOAD_CLIPRECTS;
 }
 
-void mgaGetEltBufLocked( mgaContextPtr mmesa )
-{
-   mmesa->elt_buf = mga_get_buffer_ioctl( mmesa );
-}
 
 void mgaReleaseBufLocked( mgaContextPtr mmesa, drmBufPtr buffer )
 {
-   drm_mga_vertex_t vertex;
-
    if (!buffer) return;
 
-   vertex.idx = buffer->idx;
-   vertex.used = 0;
-   vertex.discard = 1;
-   ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex);
+   drmMGAFlushVertexBuffer( mmesa->driFd, buffer->idx, 0, 1 );
 }
 
 

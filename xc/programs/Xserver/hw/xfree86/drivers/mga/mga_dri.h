@@ -121,17 +121,12 @@ typedef struct {
    unsigned int agpTextureSize;
    int logAgpTextureGranularity;
 
-   /* Redundant?
-    */
-   unsigned int frontOrg;
-   unsigned int backOrg;
-   unsigned int depthOrg;
-
    unsigned int mAccess;
 
    drmRegion status;
+   drmRegion primary;
    drmRegion buffers;
-   drmRegion agpTextures;
+
 } MGADRIRec, *MGADRIPtr;
 
 #endif
