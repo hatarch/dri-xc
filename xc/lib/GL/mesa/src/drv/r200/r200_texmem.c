@@ -452,6 +452,10 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
    if ( !t || t->totalSize == 0 )
       return 0;
 
+/*    R200_FIREVERTICES( rmesa ); */
+/*    r200Finish( rmesa->glCtx ); */
+/*    fprintf(stderr, "Starting\n"); */
+
    LOCK_HARDWARE( rmesa );
 
    /* Choose the heap appropriately */
@@ -551,6 +555,9 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
 
 
    UNLOCK_HARDWARE( rmesa );
+
+/*    r200Finish( rmesa->glCtx ); */
+/*    fprintf(stderr, "Finished\n"); */
 
    return 0;
 }

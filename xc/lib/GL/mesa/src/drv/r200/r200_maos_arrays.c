@@ -301,113 +301,6 @@ static void emit_vector( GLcontext *ctx,
 
 
 
-static void emit_s0_vec( GLcontext *ctx,
-			 struct r200_dma_region *rvb,
-			 char *data,
-			 int stride,
-			 int count )
-{
-   int i;
-   int *out = (int *)(rvb->address + rvb->start);
-
-   if (R200_DEBUG & DEBUG_VERTS)
-      fprintf(stderr, "%s count %d stride %d\n",
-	      __FUNCTION__, count, stride);
-
-   for (i = 0; i < count; i++) {
-      out[0] = *(int *)data;
-      out[1] = 0;
-      out += 2;
-      data += stride;
-   }
-}
-
-static void emit_stq_vec( GLcontext *ctx,
-			 struct r200_dma_region *rvb,
-			 char *data,
-			 int stride,
-			 int count )
-{
-   int i;
-   int *out = (int *)(rvb->address + rvb->start);
-
-   if (R200_DEBUG & DEBUG_VERTS)
-      fprintf(stderr, "%s count %d stride %d\n",
-	      __FUNCTION__, count, stride);
-
-   for (i = 0; i < count; i++) {
-      out[0] = *(int *)data;
-      out[1] = *(int *)(data+4);
-      out[2] = *(int *)(data+12);
-      out += 3;
-      data += stride;
-   }
-}
-
-
-
-
-static void emit_tex_vector( GLcontext *ctx,
-			     struct r200_dma_region *rvb,
-			     char *data,
-			     int size,
-			     int stride,
-			     int count )
-{
-   r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   int emitsize;
-
-   if (R200_DEBUG & DEBUG_VERTS)
-      fprintf(stderr, "%s %d/%d\n", __FUNCTION__, count, size);
-
-   assert (!rvb->buf);
-
-   switch (size) {
-   case 4: emitsize = 3; break;
-   default: emitsize = 2; break;
-   }
-
-
-   if (stride == 0) {
-      r200AllocDmaRegion( rmesa, rvb, 4 * emitsize, 4 );
-      count = 1;
-      rvb->aos_start = GET_START(rvb);
-      rvb->aos_stride = 0;
-      rvb->aos_size = emitsize;
-   }
-   else {
-      r200AllocDmaRegion( rmesa, rvb, 4 * emitsize * count, 4 );
-      rvb->aos_start = GET_START(rvb);
-      rvb->aos_stride = emitsize;
-      rvb->aos_size = emitsize;
-   }
-
-
-   /* Emit the data
-    */
-   switch (size) {
-   case 1:
-      emit_s0_vec( ctx, rvb, data, stride, count ); 
-      break;
-   case 2:
-      emit_vec8( ctx, rvb, data, stride, count );
-      break;
-   case 3:
-      emit_vec8( ctx, rvb, data, stride, count );
-      break;
-   case 4:
-      emit_stq_vec( ctx, rvb, data, stride, count );
-      break;
-   default:
-      assert(0);
-      exit(1);
-      break;
-   }
-}
-
-
-
-
 /* Emit any changed arrays to new agp memory, re-emit a packet to
  * update the arrays.  
  */
@@ -518,12 +411,12 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
       
    if (inputs & VERT_TEX0) {
       if (!rmesa->tcl.tex[0].buf)
-	 emit_tex_vector( ctx, 
-			  &(rmesa->tcl.tex[0]), 
-			  (char *)VB->TexCoordPtr[0]->data,
-			  VB->TexCoordPtr[0]->size,
-			  VB->TexCoordPtr[0]->stride,
-			  count );
+	 emit_vector( ctx, 
+		      &(rmesa->tcl.tex[0]), 
+		      (char *)VB->TexCoordPtr[0]->data,
+		      VB->TexCoordPtr[0]->size,
+		      VB->TexCoordPtr[0]->stride,
+		      count );
 
       vfmt1 |= VB->TexCoordPtr[0]->size << R200_VTX_TEX0_COMP_CNT_SHIFT;
       component[nr++] = &rmesa->tcl.tex[0];
@@ -531,12 +424,12 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
 
    if (inputs & VERT_TEX1) {
       if (!rmesa->tcl.tex[1].buf)
-	 emit_tex_vector( ctx, 
-			  &(rmesa->tcl.tex[1]), 
-			  (char *)VB->TexCoordPtr[1]->data,
-			  VB->TexCoordPtr[1]->size,
-			  VB->TexCoordPtr[1]->stride,
-			  count );
+	 emit_vector( ctx, 
+		      &(rmesa->tcl.tex[1]), 
+		      (char *)VB->TexCoordPtr[1]->data,
+		      VB->TexCoordPtr[1]->size,
+		      VB->TexCoordPtr[1]->stride,
+		      count );
 	 
       vfmt1 |= VB->TexCoordPtr[1]->size << R200_VTX_TEX1_COMP_CNT_SHIFT;
       component[nr++] = &rmesa->tcl.tex[1];
