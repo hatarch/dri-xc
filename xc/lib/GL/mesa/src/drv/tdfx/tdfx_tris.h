@@ -80,9 +80,9 @@ static __inline void tdfx_draw_point( tdfxContextPtr fxMesa,
 {
    if ( sz <= 1.0 )
    {
-      LOCK_HARDWARE( fxMesa );
+      BEGIN_CLIP_LOOP( fxMesa );
       grDrawPoint( tmp );
-      UNLOCK_HARDWARE( fxMesa );
+      END_CLIP_LOOP( fxMesa );
    }
    else
    {
@@ -105,10 +105,9 @@ static __inline void tdfx_draw_point( tdfxContextPtr fxMesa,
       verts[3].v.x = tmp->v.x - sz;
       verts[3].v.y = tmp->v.y + sz;
 
-      LOCK_HARDWARE( fxMesa );
-      grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4,
-				   verts, sizeof(tdfxVertex) );
-      UNLOCK_HARDWARE( fxMesa );
+      BEGIN_CLIP_LOOP( fxMesa );
+      grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4, verts, sizeof(tdfxVertex) );
+      END_CLIP_LOOP( fxMesa );
    }
 }
 
@@ -120,9 +119,9 @@ static __inline void tdfx_draw_line( tdfxContextPtr fxMesa,
 {
    if ( width <= 1.0 )
    {
-      LOCK_HARDWARE( fxMesa );
+      BEGIN_CLIP_LOOP( fxMesa );
       grDrawLine( tmp0, tmp1 );
-      UNLOCK_HARDWARE( fxMesa );
+      END_CLIP_LOOP( fxMesa );
    }
    else
    {
@@ -157,10 +156,9 @@ static __inline void tdfx_draw_line( tdfxContextPtr fxMesa,
       verts[3].v.x = tmp1->v.x - ix;
       verts[3].v.y = tmp1->v.y - iy;
 
-      LOCK_HARDWARE( fxMesa );
-      grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4,
-				   verts, sizeof(tdfxVertex) );
-      UNLOCK_HARDWARE( fxMesa );
+      BEGIN_CLIP_LOOP( fxMesa );
+      grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4, verts, sizeof(tdfxVertex) );
+      END_CLIP_LOOP( fxMesa );
    }
 }
 
