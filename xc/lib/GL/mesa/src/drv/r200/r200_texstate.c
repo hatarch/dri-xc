@@ -153,11 +153,12 @@ static void r200SetTexImages( r200ContextPtr rmesa,
     * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
     * Yes, this looks overly complicated, but it's all needed.
     */
-   fprintf(stderr,  
- 	   "%s: BaseLevel %d MinLod %f MaxLod %f MaxLevel %d\n",  
-	   __FUNCTION__,
- 	   tObj->BaseLevel, tObj->MinLod, tObj->MaxLod, 
- 	   tObj->MaxLevel); 
+   if (R200_DEBUG & DEBUG_TEXTURE)
+      fprintf(stderr,  
+	      "%s: BaseLevel %d MinLod %f MaxLod %f MaxLevel %d\n",  
+	      __FUNCTION__,
+	      tObj->BaseLevel, tObj->MinLod, tObj->MaxLod, 
+	      tObj->MaxLevel); 
 
 
    switch (target) {
@@ -176,7 +177,6 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    case GL_TEXTURE_RECTANGLE_NV:
       firstLevel = lastLevel = 0;
       log2Width = log2Height = 1; /* ? */
-/*       blitWidth = (blitWidth + blitPitch - 1) & ~(blitPitch - 1); */
       break;
    default:
       return;
@@ -188,13 +188,14 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 
    numLevels = lastLevel - firstLevel + 1;
 
-   fprintf(stderr, 
-	   "%s: firstLevel %d last Level %d w,h: %d,%d log(w,h) %d,%d\n",  
-	   __FUNCTION__, firstLevel, lastLevel,
-	   tObj->Image[firstLevel]->Width,
-	   tObj->Image[firstLevel]->Height,
-	   tObj->Image[firstLevel]->WidthLog2,
-	   tObj->Image[firstLevel]->HeightLog2);
+   if (R200_DEBUG & DEBUG_TEXTURE)
+      fprintf(stderr, 
+	      "%s: firstLevel %d last Level %d w,h: %d,%d log(w,h) %d,%d\n",  
+	      __FUNCTION__, firstLevel, lastLevel,
+	      tObj->Image[firstLevel]->Width,
+	      tObj->Image[firstLevel]->Height,
+	      tObj->Image[firstLevel]->WidthLog2,
+	      tObj->Image[firstLevel]->HeightLog2);
 
    
    assert(numLevels < RADEON_MAX_TEXTURE_LEVELS);
@@ -248,7 +249,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 	 }
       }
 
-      if ( 1 )
+      if ( 0 )
 	 fprintf( stderr, "level=%d p=%d   %dx%d -> %dx%d at (%d,%d)\n",
 		  i, blitWidth, baseImage->Width, baseImage->Height,
 		  t->image[i].width, t->image[i].height,

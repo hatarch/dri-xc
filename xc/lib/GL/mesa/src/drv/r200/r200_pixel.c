@@ -89,9 +89,7 @@ check_color_per_fragment_ops( const GLcontext *ctx )
 		    ctx->Texture._ReallyEnabled ||
 		    ctx->Depth.OcclusionTest
            ) &&
-	   ctx->Current.RasterPosValid &&
-	   ctx->Pixel.ZoomX == 1.0F &&
-	   (ctx->Pixel.ZoomY == 1.0F || ctx->Pixel.ZoomY == -1.0F));
+	   ctx->Current.RasterPosValid);
    
    return result;
 }
@@ -293,20 +291,11 @@ static void do_draw_pix( GLcontext *ctx,
       return;
    }
 
-#if 0
-   /* Is there any way to flip blits around on the radeon?
-    *   -- Emit blit per scanline in reverse order
-    *   -- Use the NPOT texture engine...
-    */ 
-   if (ctx->Pixel.ZoomY == -1) {
-      ydir = 1;
-   } else {
-      ydir = -1;
-   }
-#endif
 
    LOCK_HARDWARE( rmesa );
 
+   y -= height;			/* cope with pixel zoom */
+   
    if (!clip_pixelrect(ctx, ctx->DrawBuffer,
 		       &x, &y, &width, &height,
 		       &size)) {
@@ -314,9 +303,10 @@ static void do_draw_pix( GLcontext *ctx,
       return;
    }
 
-   y = dPriv->h - y - height;
+   y = dPriv->h - y - height; 	/* convert from gl to hardware coords */
    x += dPriv->x;
    y += dPriv->y;
+
 
    r200EmitWait( rmesa, RADEON_WAIT_3D );
 
@@ -389,6 +379,10 @@ r200TryDrawPixels( GLcontext *ctx,
       if (!check_color_per_fragment_ops(ctx)) {
 	 return GL_FALSE;
       }
+
+      if (ctx->Pixel.ZoomX != 1.0F ||
+	  ctx->Pixel.ZoomY != -1.0F)
+	 return GL_FALSE;
       break;
 
    default:
@@ -437,7 +431,7 @@ void r200InitPixelFuncs( GLcontext *ctx )
    ctx->Driver.DrawPixels = _swrast_DrawPixels;
    ctx->Driver.ReadPixels = _swrast_ReadPixels;
 
-   if (!getenv("R200_NO_BLITS")) {
+   if (!getenv("R200_NO_BLITS") && R200_CONTEXT(ctx)->dri.drmMinor >= 6) {
       ctx->Driver.ReadPixels = r200ReadPixels;  
       ctx->Driver.DrawPixels = r200DrawPixels; 
    }

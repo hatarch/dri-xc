@@ -156,20 +156,17 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 	 r200Screen->agp_buffer_offset + 2*1024*1024;
 
 
-      gp.param = RADEON_PARAM_AGP_BASE;
-      gp.value = &r200Screen->agp_base;
+      if (sPriv->drmMinor >= 6) {
+	 gp.param = RADEON_PARAM_AGP_BASE;
+	 gp.value = &r200Screen->agp_base;
 
-      ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
-				 &gp, sizeof(gp));
-      if (ret) {
-	 fprintf(stderr, "drmR200GetParam: %d\n", ret);
-	 return NULL;
+	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
+				    &gp, sizeof(gp));
+	 if (ret) {
+	    fprintf(stderr, "drmR200GetParam: %d\n", ret);
+	    return NULL;
+	 }
       }
-
-      fprintf(stderr, "RADEON_PARAM_AGP_BUFFER_OFFSET: %x\n", 
-	      r200Screen->agp_buffer_offset);
-      fprintf(stderr, "RADEON_PARAM_AGP_BASE: %x\n", r200Screen->agp_base);
-
    }
 
    r200Screen->mmio.handle = r200DRIPriv->registerHandle;

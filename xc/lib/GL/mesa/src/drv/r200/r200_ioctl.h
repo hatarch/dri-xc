@@ -74,6 +74,8 @@ extern void r200EmitBlit( r200ContextPtr rmesa,
 			  GLint dstx, GLint dsty,
 			  GLuint w, GLuint h );
 
+extern void r200EmitWait( r200ContextPtr rmesa, GLuint flags );
+
 extern void r200FlushCmdBuf( r200ContextPtr rmesa, const char * );
 extern int r200FlushCmdBufLocked( r200ContextPtr rmesa, const char * caller );
 

@@ -734,7 +734,10 @@ void *r200AllocateMemoryNV(GLsizei size, GLfloat readfreq,
 
    if (getenv("R200_NO_ALLOC"))
       return NULL;
-
+   
+   if (rmesa->dri.drmMinor < 6) 
+      return NULL;
+      
    alloc.region = RADEON_MEM_REGION_AGP;
    alloc.alignment = 0;
    alloc.size = size;
@@ -765,12 +768,16 @@ void r200FreeMemoryNV(GLvoid *pointer)
    drmRadeonMemFree memfree;
    int ret;
 
-   fprintf(stderr, "%s %p\n", __FUNCTION__, pointer);
+   if (R200_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "%s %p\n", __FUNCTION__, pointer);
 
    if (!ctx || !(rmesa = R200_CONTEXT(ctx)) || rmesa->r200Screen->IsPCI ) {
       fprintf(stderr, "%s: no context\n", __FUNCTION__);
       return;
    }
+
+   if (rmesa->dri.drmMinor < 6) 
+      return;
 
    region_offset = (char *)pointer - (char *)rmesa->r200Screen->agpTextures.map;
 
@@ -805,6 +812,9 @@ GLuint r200GetAGPOffset(const GLvoid *pointer)
    }
 
    if (!r200IsAgpMemory( rmesa, pointer, 0 ))
+      return ~0;
+
+   if (rmesa->dri.drmMinor < 6) 
       return ~0;
 
    card_offset = r200AgpOffsetFromVirtual( rmesa, pointer );
