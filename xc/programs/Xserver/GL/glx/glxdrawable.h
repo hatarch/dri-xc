@@ -78,9 +78,13 @@ struct __GLXdrawablePrivateRec {
     GLint width, height;
 
     /*
-    ** list of contexts bound to this drawable
+    ** Lists of contexts bound to this drawable.  There are two lists here.
+    ** One list is of the contexts that have this drawable bound for drawing,
+    ** and the other is the list of contexts that have this drawable bound
+    ** for reading.
     */
-    struct __GLXcontextRec *glxc;
+    struct __GLXcontextRec *drawGlxc;
+    struct __GLXcontextRec *readGlxc;
 
     /*
     ** "methods" that the drawble should be able to respond to.

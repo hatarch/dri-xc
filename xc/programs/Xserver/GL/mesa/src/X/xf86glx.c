@@ -774,12 +774,14 @@ GLboolean __MESA_loseCurrent(__GLcontext *gc)
 
 GLboolean __MESA_makeCurrent(__GLcontext *gc)
 {
-    __GLdrawablePrivate *glPriv = gc->imports.getDrawablePrivate( gc );
-    __MESA_buffer buf = (__MESA_buffer)glPriv->private;
+    __GLdrawablePrivate *drawPriv = gc->imports.getDrawablePrivate( gc );
+    __MESA_buffer drawBuf = (__MESA_buffer)drawPriv->private;
+    __GLdrawablePrivate *readPriv = gc->imports.getReadablePrivate( gc );
+    __MESA_buffer readBuf = (__MESA_buffer)readPriv->private;
     XMesaContext xmesa = (XMesaContext) gc->DriverCtx;
 
     MESA_CC = gc;
-    return XMesaMakeCurrent(xmesa, buf->xm_buf);
+    return XMesaMakeCurrent2(xmesa, drawBuf->xm_buf, readBuf->xm_buf);
 }
 
 GLboolean __MESA_shareContext(__GLcontext *gc, __GLcontext *gcShare)

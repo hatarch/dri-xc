@@ -54,12 +54,12 @@ __GLXdispatchSingleProcPtr __glXSingleTable[__GLX_SINGLE_TABLE_SIZE] = {
 	__glXQueryExtensionsString,
 	__glXQueryServerString,
 	__glXClientInfo,
-	__glXNoSuchSingleOpcode,
-	__glXNoSuchSingleOpcode,
-	__glXNoSuchSingleOpcode,
-	__glXNoSuchSingleOpcode,
-	__glXNoSuchSingleOpcode,
-	__glXNoSuchSingleOpcode,
+	__glXNoSuchSingleOpcode, /* glXGetFBConfigs */
+	__glXNoSuchSingleOpcode, /* glXCreatePixmap */
+	__glXNoSuchSingleOpcode, /* glXDestroyPixmap */
+	__glXNoSuchSingleOpcode, /* glXCreateNewContext */
+	__glXNoSuchSingleOpcode, /* glXQueryContext */
+	__glXMakeContextCurrent,
 	__glXNoSuchSingleOpcode,
 	__glXNoSuchSingleOpcode,
 	__glXNoSuchSingleOpcode,
@@ -451,12 +451,12 @@ __GLXdispatchSingleProcPtr __glXSwapSingleTable[__GLX_SINGLE_TABLE_SIZE] = {
 	__glXSwapQueryExtensionsString,
 	__glXSwapQueryServerString,
 	__glXSwapClientInfo,
-	__glXNoSuchSingleOpcode,
-	__glXNoSuchSingleOpcode,
-	__glXNoSuchSingleOpcode,
-	__glXNoSuchSingleOpcode,
-	__glXNoSuchSingleOpcode,
-	__glXNoSuchSingleOpcode,
+	__glXNoSuchSingleOpcode, /* glXGetFBConfigs */
+	__glXNoSuchSingleOpcode, /* glXCreatePixmap */
+	__glXNoSuchSingleOpcode, /* glXDestroyPixmap */
+	__glXNoSuchSingleOpcode, /* glXCreateNewContext */
+	__glXNoSuchSingleOpcode, /* glXQueryContext */
+	__glXSwapMakeContextCurrent,
 	__glXNoSuchSingleOpcode,
 	__glXNoSuchSingleOpcode,
 	__glXNoSuchSingleOpcode,

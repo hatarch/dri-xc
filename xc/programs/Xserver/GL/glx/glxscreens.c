@@ -129,6 +129,7 @@ static char GLXServerExtensions[] =
 			"GLX_EXT_visual_info "
 			"GLX_EXT_visual_rating "
 			"GLX_EXT_import_context "
+			"GLX_SGI_make_current_read "
 			;
 
 /*
@@ -242,8 +243,13 @@ static Bool DrawableGone(__GLXdrawablePrivate *glxPriv, XID xid)
 	** When a window is destroyed, notify all context bound to 
 	** it, that there are no longer bound to anything.
 	*/
-	for (cx = glxPriv->glxc; cx; cx = cx1) {
-	    cx1 = cx->nextPriv;
+	for (cx = glxPriv->drawGlxc; cx; cx = cx1) {
+	    cx1 = cx->nextDrawPriv;
+	    cx->pendingState |= __GLX_PENDING_DESTROY;
+	}
+
+	for (cx = glxPriv->readGlxc; cx; cx = cx1) {
+	    cx1 = cx->nextReadPriv;
 	    cx->pendingState |= __GLX_PENDING_DESTROY;
 	}
     }
@@ -303,9 +309,14 @@ static Bool PositionWindow(WindowPtr pWin, int x, int y)
 	/* XXX: what can we possibly do here? */
 	ret = False;
     }
+
     /* mark contexts as needing resize */
-    glxc = NULL;
-    for (glxc = glxPriv->glxc; glxc; glxc = glxc->nextPriv) {
+
+    for (glxc = glxPriv->drawGlxc; glxc; glxc = glxc->nextDrawPriv) {
+	glxc->pendingState |= __GLX_PENDING_RESIZE;
+    }
+
+    for (glxc = glxPriv->readGlxc; glxc; glxc = glxc->nextReadPriv) {
 	glxc->pendingState |= __GLX_PENDING_RESIZE;
     }
 
