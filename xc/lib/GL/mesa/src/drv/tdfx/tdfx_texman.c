@@ -267,13 +267,17 @@ tdfxTMInit(tdfxContextPtr fxMesa)
         if (!shared)
            return;
 
-        extensions = FX_grGetString(fxMesa, GR_EXTENSION);
+        LOCK_HARDWARE(fxMesa);
+        extensions = fxMesa->Glide.grGetString(GR_EXTENSION);
+        UNLOCK_HARDWARE(fxMesa);
         if (strstr(extensions, "TEXUMA")) {
             FxU32 start, end;
             shared->umaTexMemory = GL_TRUE;
-            FX_grEnable(fxMesa, GR_TEXTURE_UMA_EXT);
-            start = FX_grTexMinAddress(fxMesa, 0);
-            end = FX_grTexMaxAddress(fxMesa, 0);
+            LOCK_HARDWARE(fxMesa);
+            fxMesa->Glide.grEnable(GR_TEXTURE_UMA_EXT);
+            start = fxMesa->Glide.grTexMinAddress(0);
+            end = fxMesa->Glide.grTexMaxAddress(0);
+            UNLOCK_HARDWARE(fxMesa);
             shared->totalTexMem[0] = end - start;
             shared->totalTexMem[1] = 0;
             shared->freeTexMem[0] = end - start;
@@ -286,14 +290,16 @@ tdfxTMInit(tdfxContextPtr fxMesa)
             const int numTMUs = fxMesa->haveTwoTMUs ? 2 : 1;
             int tmu;
             shared->umaTexMemory = GL_FALSE;
+            LOCK_HARDWARE(fxMesa);
             for (tmu = 0; tmu < numTMUs; tmu++) {
-                FxU32 start = FX_grTexMinAddress(fxMesa, tmu);
-                FxU32 end = FX_grTexMaxAddress(fxMesa, tmu);
+                FxU32 start = fxMesa->Glide.grTexMinAddress(tmu);
+                FxU32 end = fxMesa->Glide.grTexMaxAddress(tmu);
                 shared->totalTexMem[tmu] = end - start;
                 shared->freeTexMem[tmu] = end - start;
                 shared->tmFree[tmu] = NewRangeNode(fxMesa, start, end);
                 /*printf("Split tex memory: %d\n", (int) (end - start));*/
             }
+            UNLOCK_HARDWARE(fxMesa);
         }
 
         shared->tmPool = NULL;

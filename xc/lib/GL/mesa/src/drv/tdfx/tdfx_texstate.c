@@ -1306,7 +1306,7 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
              * first bank is full is not working at this time.
              */
             if (fxMesa->haveTwoTMUs) {
-               GLint memReq = FX_grTexTextureMemRequired_NoLock(
+               GLint memReq = fxMesa->Glide.grTexTextureMemRequired(
                                        GR_MIPMAPLEVELMASK_BOTH, &(ti->info));
                if (shared->freeTexMem[TDFX_TMU0] > memReq) {
                   tdfxTMMoveInTM_NoLock(fxMesa, tObj, TDFX_TMU0);

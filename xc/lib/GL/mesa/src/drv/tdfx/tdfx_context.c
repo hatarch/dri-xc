@@ -519,7 +519,9 @@ tdfxUnbindContext( __DRIcontextPrivate *driContextPriv )
 
    if ( driContextPriv && (tdfxContextPtr) driContextPriv == fxMesa ) {
       printf("Unbind GetState\n");
-      FX_grGlideGetState( fxMesa, (GrState *) fxMesa->Glide.State );
+      LOCK_HARDWARE(fxMesa);
+      fxMesa->Glide.grGlideGetState((GrState *) fxMesa->Glide.State);
+      UNLOCK_HARDWARE(fxMesa);
    }
    return GL_TRUE;
 }

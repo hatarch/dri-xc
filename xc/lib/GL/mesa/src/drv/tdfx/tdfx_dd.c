@@ -67,7 +67,9 @@ static const GLubyte *tdfxDDGetString( GLcontext *ctx, GLenum name )
       static char buffer[100];
       char hardware[100];
 
-      strcpy( hardware, FX_grGetString( fxMesa, GR_HARDWARE ) );
+      LOCK_HARDWARE(fxMesa);
+      strcpy( hardware, fxMesa->Glide.grGetString(GR_HARDWARE) );
+      UNLOCK_HARDWARE(fxMesa);
 
       if ( strcmp( hardware, "Voodoo3 (tm)" ) == 0 ) {
 	 strcpy( hardware, "Voodoo3" );
