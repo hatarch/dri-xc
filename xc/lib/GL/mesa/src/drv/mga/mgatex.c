@@ -251,8 +251,8 @@ static GLint mgaChooseTexFormat( mgaContextPtr mmesa,
    case GL_ALPHA8:
    case GL_ALPHA12:
    case GL_ALPHA16:
-      /* FIXME: This breaks the G200... */
-      SET_FORMAT( TMC_tformat_tw8a, _mesa_texformat_a8 );
+      /* FIXME: This will report incorrect component sizes... */
+      SET_FORMAT( TMC_tformat_tw12, _mesa_texformat_argb4444 );
       break;
 
    case 1:
@@ -261,8 +261,8 @@ static GLint mgaChooseTexFormat( mgaContextPtr mmesa,
    case GL_LUMINANCE8:
    case GL_LUMINANCE12:
    case GL_LUMINANCE16:
-      /* FIXME: This breaks the G200... */
-      SET_FORMAT( TMC_tformat_tw8al, _mesa_texformat_al88 );
+      /* FIXME: This will report incorrect component sizes... */
+      SET_FORMAT( TMC_tformat_tw16, _mesa_texformat_rgb565 );
       break;
 
    case 2:
@@ -273,8 +273,8 @@ static GLint mgaChooseTexFormat( mgaContextPtr mmesa,
    case GL_LUMINANCE12_ALPHA4:
    case GL_LUMINANCE12_ALPHA12:
    case GL_LUMINANCE16_ALPHA16:
-      /* FIXME: This breaks the G200... */
-      SET_FORMAT( TMC_tformat_tw8al, _mesa_texformat_al88 );
+      /* FIXME: This will report incorrect component sizes... */
+      SET_FORMAT( TMC_tformat_tw12, _mesa_texformat_argb4444 );
       break;
 
    case GL_INTENSITY:
@@ -282,8 +282,8 @@ static GLint mgaChooseTexFormat( mgaContextPtr mmesa,
    case GL_INTENSITY8:
    case GL_INTENSITY12:
    case GL_INTENSITY16:
-      /* FIXME: This breaks the G200... */
-      SET_FORMAT( TMC_tformat_tw8al, _mesa_texformat_al88 );
+      /* FIXME: This will report incorrect component sizes... */
+      SET_FORMAT( TMC_tformat_tw12, _mesa_texformat_argb4444 );
       break;
 
    case GL_COLOR_INDEX:
@@ -306,135 +306,6 @@ static GLint mgaChooseTexFormat( mgaContextPtr mmesa,
 
    return ret;
 }
-
-
-#if 0
-/*
- * Input:
- *   baseFormat - base texture format
- *   intFormat - user's prefered internal format
- *   allow32bpt - allow 32-bit texels?
- * Output:
- *   texelBytes - bytes per texel
- *   mgaFormat - mga hardware texture format
- *   redBits - actual bits of red
- *   greenBits - actual bits of green
- *   blueBits - ...
- *   ...
- */
-static void mgaChooseTexelFormat(GLenum baseFormat, GLenum intFormat,
-                                 GLboolean allow32bpt,
-                                 GLint *texelBytes, GLint *mgaFormat,
-                                 GLubyte *redBits, GLubyte *greenBits,
-                                 GLubyte *blueBits, GLubyte *alphaBits,
-                                 GLubyte *luminanceBits,
-                                 GLubyte *intensityBits,
-                                 GLubyte *indexBits)
-{
-   *redBits = 0;
-   *greenBits = 0;
-   *blueBits = 0;
-   *alphaBits = 0;
-   *intensityBits = 0;
-   *luminanceBits = 0;
-   *indexBits = 0;
-
-   switch (baseFormat) {
-   case GL_RGB:
-      if (intFormat != GL_RGB5 && (intFormat == GL_RGB8 || allow32bpt)) {
-	 *texelBytes = 4;
-	 *mgaFormat = TMC_tformat_tw32;
-         *redBits = 8;
-         *greenBits = 8;
-         *blueBits = 8;
-      }
-      else {
-	 *texelBytes = 2;
-	 *mgaFormat = TMC_tformat_tw16;
-         *redBits = 5;
-         *greenBits = 6;
-         *blueBits = 5;
-      }
-      break;
-   case GL_LUMINANCE:
-      if (intFormat != GL_RGB5 && (intFormat == GL_RGB8 || allow32bpt)) {
-	 *texelBytes = 4;
-	 *mgaFormat = TMC_tformat_tw32;
-         *luminanceBits = 8;
-      }
-      else {
-	 *texelBytes = 2;
-	 *mgaFormat = TMC_tformat_tw16;
-         *luminanceBits = 5;
-      }
-      break;
-   case GL_ALPHA:
-      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
-	 *texelBytes = 4;
-	 *mgaFormat = TMC_tformat_tw32;
-         *alphaBits = 8;
-      }
-      else {
-	 *texelBytes = 2;
-	 *mgaFormat = TMC_tformat_tw12;
-         *alphaBits = 4;
-      }
-      break;
-   case GL_LUMINANCE_ALPHA:
-      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
-	 *texelBytes = 4;
-	 *mgaFormat = TMC_tformat_tw32;
-         *luminanceBits = 8;
-         *alphaBits = 8;
-      }
-      else {
-	 *texelBytes = 2;
-	 *mgaFormat = TMC_tformat_tw12;
-         *luminanceBits = 4;
-         *alphaBits = 4;
-      }
-      break;
-   case GL_INTENSITY:
-      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
-	 *texelBytes = 4;
-	 *mgaFormat = TMC_tformat_tw32;
-         *intensityBits = 8;
-      }
-      else {
-	 *texelBytes = 2;
-	 *mgaFormat = TMC_tformat_tw12;
-         *intensityBits = 4;
-      }
-      break;
-   case GL_RGBA:
-      if (intFormat != GL_RGBA4 && (intFormat == GL_RGBA8 || allow32bpt)) {
-	 *texelBytes = 4;
-	 *mgaFormat = TMC_tformat_tw32;
-         *redBits = 8;
-         *greenBits = 8;
-         *blueBits = 8;
-         *alphaBits = 8;
-      }
-      else {
-	 *texelBytes = 2;
-	 *mgaFormat = TMC_tformat_tw12;
-         *redBits = 4;
-         *greenBits = 4;
-         *blueBits = 4;
-         *alphaBits = 4;
-      }
-      break;
-   case GL_COLOR_INDEX:
-      *mgaFormat = TMC_tformat_tw8;
-      *texelBytes = 1;
-      *indexBits = 8;
-      break;
-   default:
-      gl_problem(NULL, "bad format in mgaChooseTexelFormat()");
-      return;
-   }
-}
-#endif
 
 
 /*
@@ -466,6 +337,7 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
     */
    tformat = mgaChooseTexFormat( mmesa, image, image->Format,
 				 GL_UNSIGNED_BYTE );
+   t->texelBytes = image->TexFormat->TexelBytes;
 
    /* We are going to upload all levels that are present, even if
     * later levels wouldn't be used by the current filtering mode.  This
@@ -495,7 +367,6 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
    t->age = 0;
    t->bound = 0;
    t->MemBlock = 0;
-   t->texelBytes = image->TexFormat->TexelBytes;
 
    insert_at_tail(&(mmesa->SwappedOut), t);
 

@@ -558,10 +558,8 @@ radeonDDTexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
     */
    ASSERT( t );
 
-   if ( t->bound ) {
-      FLUSH_VB( ctx, "radeonDDTexSubImage2D" );
+   if ( t->bound )
       FLUSH_BATCH( rmesa );
-   }
 
    texFormat = texImage->TexFormat;
 
@@ -599,10 +597,8 @@ radeonDDTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
     */
    ASSERT( t );
 
-   if ( t->bound ) {
-      FLUSH_VB( ctx, "radeonDDTexSubImage2D" );
+   if ( t->bound )
       FLUSH_BATCH( rmesa );
-   }
 
    texFormat = texImage->TexFormat;
 
