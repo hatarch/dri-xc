@@ -62,14 +62,14 @@
 
 /* For mgaCtx->new_state.
  */
-#define MGA_NEW_DEPTH   0x1
-#define MGA_NEW_ALPHA   0x2
-#define MGA_NEW_CLIP    0x8
-#define MGA_NEW_TEXTURE 0x20
-#define MGA_NEW_CULL    0x40
-#define MGA_NEW_WARP    0x80
-#define MGA_NEW_STENCIL 0x100
-#define MGA_NEW_CONTEXT 0x200
+/*#define MGA_NEW_DEPTH   0x01*/
+#define MGA_NEW_ALPHA   0x02
+/*#define MGA_NEW_CLIP    0x04*/
+/*#define MGA_NEW_TEXTURE 0x08*/
+/*#define MGA_NEW_CULL    0x10*/
+/*#define MGA_NEW_WARP    0x20*/
+/*#define MGA_NEW_STENCIL 0x40*/
+/*#define MGA_NEW_CONTEXT 0x80*/
 
 /* Use the templated vertex formats:
  */
@@ -109,11 +109,31 @@ typedef struct mga_texture_object_s
    mga_texture_regs_t setup;
 } mgaTextureObject_t;
 
+struct mga_hw_state {
+   GLuint   specen;
+   GLuint   cull;
+   GLuint   cull_dualtex;
+   GLuint   stencil;
+   GLuint   stencilctl;
+   GLuint   stencil_enable;
+   GLuint   zmode;
+   GLuint   rop;
+   GLuint   alpha_func;
+   GLuint   alpha_func_enable;
+   GLuint   blend_func;
+   GLuint   blend_func_enable;
+   GLuint   alpha_sel;
+};
+
 struct mga_context_t {
 
    GLcontext *glCtx;
    unsigned int lastStamp;		/* fullscreen breaks dpriv->laststamp,
-				 * need to shadow it here. */
+					 * need to shadow it here. */
+   
+   /* Hardware state management
+    */
+   struct mga_hw_state hw;
 
    /* Bookkeeping for texturing
     */
@@ -169,8 +189,7 @@ struct mga_context_t {
 
    /* Manage driver and hardware state
     */
-   GLuint        new_gl_state; 
-   GLuint        new_state; 
+   GLuint        NewGLState; 
    GLuint        dirty;
 
    mga_context_regs_t setup;
@@ -200,7 +219,6 @@ struct mga_context_t {
    int dirty_cliprects;		/* which sets of cliprects are uptodate? */
    int draw_buffer;		/* which buffer are we rendering to */
    unsigned int drawOffset;		/* draw buffer address in  space */
-   int read_buffer;
    int readOffset;
    int drawX, drawY;		/* origin of drawable in draw buffer */
    int lastX, lastY;		/* detect DSTORG bug */

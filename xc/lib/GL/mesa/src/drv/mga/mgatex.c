@@ -313,14 +313,6 @@ static void mgaDDTexEnv( GLcontext *ctx, GLenum target,
       }
       break;
    }
-
-   case GL_TEXTURE_ENV_MODE: {
-      /* force the texture state to be updated */
-      FLUSH_BATCH( MGA_CONTEXT(ctx) );
-      MGA_CONTEXT(ctx)->new_state |= (MGA_NEW_TEXTURE |
-				      MGA_NEW_ALPHA);
-      break;
-   }
    }
 }
 
@@ -333,9 +325,7 @@ static void mgaTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			    struct gl_texture_object *texObj,
 			    struct gl_texture_image *texImage )
 {
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    driTextureObject * t = (driTextureObject *) texObj->DriverData;
-   unsigned   i;
 
 
    if ( t != NULL ) {
@@ -353,16 +343,6 @@ static void mgaTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			   width, height, border, format, type,
 			   pixels, packing, texObj, texImage );
    t->dirty_images[0] |= (1UL << level);
-   mmesa->new_state |= MGA_NEW_TEXTURE;
-
-   for ( i = 0 ; i < ctx->Const.MaxTextureUnits ; i++ ) {
-      if ( (t->bound & (1U << i)) != 0 ) {
-	 assert( mmesa->CurrentTexObj[i] == (void *) t );
-	 MGA_STATECHANGE( mmesa, MGA_UPLOAD_TEX0 << i );
-      } else {
-	 assert( mmesa->CurrentTexObj[i] != (void *) t );
-      }
-   }
 }
 
 static void mgaTexSubImage2D( GLcontext *ctx, 
@@ -376,9 +356,7 @@ static void mgaTexSubImage2D( GLcontext *ctx,
 			       struct gl_texture_object *texObj,
 			       struct gl_texture_image *texImage )
 {
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    driTextureObject * t = (driTextureObject *) texObj->DriverData;
-   unsigned   i;
 
 
    assert( t != NULL ); /* this _should_ be true */
@@ -397,17 +375,6 @@ static void mgaTexSubImage2D( GLcontext *ctx,
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
    t->dirty_images[0] |= (1UL << level);
-   mmesa->new_state |= MGA_NEW_TEXTURE;
-
-   for ( i = 0 ; i < ctx->Const.MaxTextureUnits ; i++ )
-   {
-      if ( (t->bound & (1U << i)) != 0 ) {
-	 assert( mmesa->CurrentTexObj[i] == (void *) t );
-	 MGA_STATECHANGE( mmesa, MGA_UPLOAD_TEX0 << i );
-      } else {
-	 assert( mmesa->CurrentTexObj[i] != (void *) t );
-      }
-   }
 }
 
 
@@ -423,7 +390,6 @@ mgaDDTexParameter( GLcontext *ctx, GLenum target,
 {
    mgaContextPtr       mmesa = MGA_CONTEXT( ctx );
    mgaTextureObjectPtr t;
-   unsigned            i;
 
    t = (mgaTextureObjectPtr) tObj->DriverData;
 
@@ -458,17 +424,6 @@ mgaDDTexParameter( GLcontext *ctx, GLenum target,
    default:
       return;
    }
-
-   mmesa->new_state |= MGA_NEW_TEXTURE;
-   for ( i = 0 ; i < ctx->Const.MaxTextureUnits ; i++ ) {
-      if ( (t->base.bound & (1U << i)) != 0 ) {
-	 assert( mmesa->CurrentTexObj[i] == (void *) t );
-	 MGA_STATECHANGE( mmesa, MGA_UPLOAD_TEX0 << i );
-      } else {
-	 assert( mmesa->CurrentTexObj[i] != (void *) t );
-      }
-   }
-
 }
 
 
@@ -476,11 +431,6 @@ static void
 mgaDDBindTexture( GLcontext *ctx, GLenum target,
 		  struct gl_texture_object *tObj )
 {
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-
-   FLUSH_BATCH( mmesa );
-   mmesa->new_state |= MGA_NEW_TEXTURE;
-
    if ( target == GL_TEXTURE_2D ) {
       if ( tObj->DriverData == NULL ) {
 	 mgaAllocTexObj( tObj );
@@ -498,15 +448,6 @@ mgaDDDeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
    if ( t ) {
       if ( mmesa ) {
 	 FLUSH_BATCH( mmesa );
-         mmesa->new_state |= MGA_NEW_TEXTURE;
-      }
-
-      if ( MGA_DEBUG & DEBUG_VERBOSE_TEXTURE ) {
-	 fprintf( stderr, "[%s:%d] freeing %p (tObj = %p, DriverData = %p)\n",
-		  __FILE__, __LINE__,
-		  t,
-		  (t != NULL) ? t->tObj : NULL,
-		  (t != NULL && t->tObj != NULL) ? t->tObj->DriverData : NULL );
       }
 
       driDestroyTextureObject( t );

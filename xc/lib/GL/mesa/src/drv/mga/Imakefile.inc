@@ -34,8 +34,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		-I$(MESADRVSRCDIR)/mga
    X_INCLUDES = -I$(XINCLUDESRC) -I$(EXTINCSRC)
 
-      MGASRCS = $(MESADRVMGABUILDDIR)mgabuffers.c \
-		$(MESADRVMGABUILDDIR)mgadd.c \
+      MGASRCS = $(MESADRVMGABUILDDIR)mgadd.c \
 		$(MESADRVMGABUILDDIR)mgarender.c \
 		$(MESADRVMGABUILDDIR)mgaioctl.c \
 		$(MESADRVMGABUILDDIR)mgapixel.c \
@@ -48,8 +47,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)mgavb.c \
 		$(MESADRVMGABUILDDIR)mga_xmesa.c \
 
-      MGAOBJS = $(MESADRVMGABUILDDIR)mgabuffers.o \
-		$(MESADRVMGABUILDDIR)mgadd.o \
+      MGAOBJS = $(MESADRVMGABUILDDIR)mgadd.o \
 		$(MESADRVMGABUILDDIR)mgarender.o \
 		$(MESADRVMGABUILDDIR)mgaioctl.o \
 		$(MESADRVMGABUILDDIR)mgapixel.o \
@@ -62,8 +60,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)mgavb.o \
 		$(MESADRVMGABUILDDIR)mga_xmesa.o
 
-      MGAUOBJS = $(MESADRVMGABUILDDIR)unshared/mgabuffers.o \
-		$(MESADRVMGABUILDDIR)unshared/mgadd.o \
+      MGAUOBJS = $(MESADRVMGABUILDDIR)unshared/mgadd.o \
 		$(MESADRVMGABUILDDIR)unshared/mgarender.o \
 		$(MESADRVMGABUILDDIR)unshared/mgaioctl.o \
 		$(MESADRVMGABUILDDIR)unshared/mgapixel.o \
@@ -76,8 +73,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)unshared/mgavb.o \
 		$(MESADRVMGABUILDDIR)unshared/mga_xmesa.o
 
-      MGADOBJS = $(MESADRVMGABUILDDIR)debugger/mgabuffers.o \
-		$(MESADRVMGABUILDDIR)debugger/mgadd.o \
+      MGADOBJS = $(MESADRVMGABUILDDIR)debugger/mgadd.o \
 		$(MESADRVMGABUILDDIR)debugger/mgarender.o \
 		$(MESADRVMGABUILDDIR)debugger/mgaioctl.o \
 		$(MESADRVMGABUILDDIR)debugger/mgapixel.o \
@@ -90,8 +86,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)debugger/mgavb.o \
 		$(MESADRVMGABUILDDIR)debugger/mga_xmesa.o
 
-      MGAPOBJS = $(MESADRVMGABUILDDIR)profiled/mgabuffers.o \
-		$(MESADRVMGABUILDDIR)profiled/mgadd.o \
+      MGAPOBJS = $(MESADRVMGABUILDDIR)profiled/mgadd.o \
 		$(MESADRVMGABUILDDIR)profiled/mgarender.o \
 		$(MESADRVMGABUILDDIR)profiled/mgaioctl.o \
 		$(MESADRVMGABUILDDIR)profiled/mgapixel.o \
@@ -105,7 +100,6 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)profiled/mga_xmesa.o
 
 #ifdef NeedToLinkMesaSrc
-LinkSourceFile(mgabuffers.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgadd.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgarender.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgaioctl.c, $(MESADRVSRCDIR)/mga)

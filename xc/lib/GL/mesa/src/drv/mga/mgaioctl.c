@@ -40,7 +40,6 @@
 #include "mgavb.h"
 #include "mgaioctl.h"
 #include "mgatris.h"
-#include "mgabuffers.h"
 #include "mga_common.h"
 
 
@@ -273,9 +272,6 @@ mgaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 }
 
 
-int nrswaps;
-
-
 void mgaWaitForVBlank( mgaContextPtr mmesa )
 {
     drmVBlank vbl;
@@ -390,6 +386,10 @@ void mgaSwapBuffers( __DRIdrawablePrivate *dPriv )
    }
 
    UNLOCK_HARDWARE( mmesa );
+
+   if (MGA_DEBUG & DEBUG_VERBOSE_MSG) {
+      fprintf( stderr, "%s: done\n", __FUNCTION__ );
+   }
 
    mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 }
@@ -552,7 +552,7 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
          vertex.idx = buffer->idx;
          vertex.used = buffer->used;
          vertex.discard = discard;
-         drmCommandWrite( mmesa->driFd, DRM_MGA_VERTEX, 
+         drmCommandWrite( mmesa->driFd, DRM_MGA_VERTEX,
                           &vertex, sizeof(drmMGAVertex) );
 
 	 age_mmesa(mmesa, mmesa->sarea->last_enqueue);

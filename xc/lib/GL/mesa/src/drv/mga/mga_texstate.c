@@ -56,9 +56,9 @@ static const unsigned TMC_tformat[ TMC_nr_tformat ] =
 };
 #endif
 
-void
+static void
 mgaSetTexImages( mgaContextPtr mmesa,
-		 struct gl_texture_object * tObj )
+		 const struct gl_texture_object * tObj )
 {
     mgaTextureObjectPtr t = (mgaTextureObjectPtr) tObj->DriverData;
     struct gl_texture_image *baseImage = tObj->Image[ tObj->BaseLevel ];
@@ -136,10 +136,6 @@ mgaSetTexImages( mgaContextPtr mmesa,
    else
       t->setup.texctl |= (TMC_tpitchlin_enable |
 			  (baseImage->Width << TMC_tpitchext_SHIFT));
-
-
-   if ( mmesa->glCtx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR )
-      t->setup.texctl2 |= TMC_specen_enable;
 
    t->setup.texfilter &= TF_mapnb_MASK;
    t->setup.texfilter |= (lastLevel << TF_mapnb_SHIFT);
@@ -385,9 +381,10 @@ static const GLuint g400_alpha_combine[][MGA_MAX_COMBFUNC] =
 static void mgaUpdateTextureEnvG400( GLcontext *ctx, GLuint unit )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   const int source = mmesa->tmu_source[unit];
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
+   const struct gl_texture_object *tObj = texUnit->_Current;
    GLuint *reg = ((GLuint *)&mmesa->setup.tdualstage0 + unit);
-   GLuint source = mmesa->tmu_source[unit];
-   struct gl_texture_object *tObj = ctx->Texture.Unit[source]._Current;
    GLenum format;
 
    if ( tObj != ctx->Texture.Unit[source].Current2D || !tObj ) 
@@ -525,86 +522,155 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, GLuint unit )
 }
 
 
-static void mgaUpdateTextureUnit( GLcontext *ctx, int hw_unit )
+static void disable_tex( GLcontext *ctx, int unit )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[ mmesa->tmu_source[hw_unit] ];
 
+   /* Texture unit disabled */
 
-   if ( texUnit->_ReallyEnabled == TEXTURE_2D_BIT) {
-      struct gl_texture_object	*tObj = texUnit->_Current;
-      mgaTextureObjectPtr t = (mgaTextureObjectPtr) tObj->DriverData;
+   if ( mmesa->CurrentTexObj[unit] != NULL ) {
+      /* The old texture is no longer bound to this texture unit.
+       * Mark it as such.
+       */
 
-       /* Fallback if there's a texture border */
-       if (tObj->Image[tObj->BaseLevel]->Border > 0) {
-	   FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
-	   if ( MGA_DEBUG & DEBUG_VERBOSE_FALLBACK )
-	       fprintf( stderr, "FALLBACK: texture border\n" );
-	   return;
-       }
-       
-
-       /* Upload teximages (not pipelined)
-	*/
-       if (t->base.dirty_images[0]) {
-	   FLUSH_BATCH( mmesa );
-	   mgaSetTexImages( mmesa, tObj );
-	   if ( t->base.memBlock == NULL ) {
-	       FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
-	       return;
-	   }
-       }
-
-       /* Update state if this is a different texture object to last
-	* time.
-	*/
-       if ( mmesa->CurrentTexObj[hw_unit] != t ) {
-	   if ( mmesa->CurrentTexObj[hw_unit] != NULL ) {
-	       /* The old texture is no longer bound to this texture unit.
-		* Mark it as such.
-		*/
-
-	       mmesa->CurrentTexObj[hw_unit]->base.bound &= ~(1UL << hw_unit);
-	   }
-
-	   mmesa->CurrentTexObj[hw_unit] = t;
-	   t->base.bound |= (1UL << hw_unit);
-	   driUpdateTextureLRU( (driTextureObject *) t ); /* done too often */
-       }
-
-       t->setup.texctl2 &= ~TMC_dualtex_enable;
-       if ((ctx->Texture.Unit[0]._ReallyEnabled == TEXTURE_2D_BIT)
-	   && (ctx->Texture.Unit[1]._ReallyEnabled == TEXTURE_2D_BIT))
-	   t->setup.texctl2 |= TMC_dualtex_enable;
-
-       t->setup.texctl2 &= ~TMC_specen_enable;
-       if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
-	   t->setup.texctl2 |= TMC_specen_enable;
-
-       if (MGA_IS_G400(mmesa)) {
-	  mgaUpdateTextureEnvG400( ctx, hw_unit );
-       } else {
-	  mgaUpdateTextureEnvG200( ctx, hw_unit );
-       }
+      mmesa->CurrentTexObj[unit]->base.bound &= ~(1UL << unit);
+      mmesa->CurrentTexObj[unit] = NULL;
    }
-   else if ( texUnit->_ReallyEnabled ) {
-      FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
-      return;
+
+   if ( unit != 0 ) {
+      mmesa->setup.tdualstage1 = mmesa->setup.tdualstage0;
    }
-   else {
-      /* Texture unit disabled */
 
-      if ( mmesa->CurrentTexObj[hw_unit] != NULL ) {
-	  /* The old texture is no longer bound to this texture unit.
-	   * Mark it as such.
-	   */
+   if ( ctx->Texture._EnabledUnits == 0 ) {
+      mmesa->setup.dwgctl &= DC_opcod_MASK;
+      mmesa->setup.dwgctl |= DC_opcod_trap;
+      mmesa->hw.alpha_sel = AC_alphasel_diffused;
+   }
 
-	  mmesa->CurrentTexObj[hw_unit]->base.bound &= ~(1UL << hw_unit);
-	  mmesa->CurrentTexObj[hw_unit] = NULL;
+   mmesa->dirty |= MGA_UPLOAD_CONTEXT | (MGA_UPLOAD_TEX0 << unit);
+}
+
+static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   const int source = mmesa->tmu_source[unit];
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
+   const struct gl_texture_object *tObj = texUnit->_Current;
+   mgaTextureObjectPtr t = (mgaTextureObjectPtr) tObj->DriverData;
+
+   /* Upload teximages (not pipelined)
+    */
+   if (t->base.dirty_images[0]) {
+      FLUSH_BATCH( mmesa );
+      mgaSetTexImages( mmesa, tObj );
+      if ( t->base.memBlock == NULL ) {
+	 return GL_FALSE;
       }
    }
 
-   mmesa->dirty |= MGA_UPLOAD_CONTEXT | (MGA_UPLOAD_TEX0 << hw_unit);
+   return GL_TRUE;
+}
+
+static GLboolean update_tex_common( GLcontext *ctx, int unit )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   const int source = mmesa->tmu_source[unit];
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
+   struct gl_texture_object	*tObj = texUnit->_Current;
+   mgaTextureObjectPtr t = (mgaTextureObjectPtr) tObj->DriverData;
+
+   /* Fallback if there's a texture border */
+   if ( tObj->Image[tObj->BaseLevel]->Border > 0 ) {
+      return GL_FALSE;
+   }
+
+
+   /* Update state if this is a different texture object to last
+    * time.
+    */
+   if ( mmesa->CurrentTexObj[unit] != t ) {
+      if ( mmesa->CurrentTexObj[unit] != NULL ) {
+	 /* The old texture is no longer bound to this texture unit.
+	  * Mark it as such.
+	  */
+
+	 mmesa->CurrentTexObj[unit]->base.bound &= ~(1UL << unit);
+      }
+
+      mmesa->CurrentTexObj[unit] = t;
+      t->base.bound |= (1UL << unit);
+
+      driUpdateTextureLRU( (driTextureObject *) t ); /* done too often */
+   }
+
+   /* register setup */
+   if ( unit == 1 ) {
+      mmesa->setup.tdualstage1 = mmesa->setup.tdualstage0;
+   }
+
+   t->setup.texctl2 &= TMC_dualtex_MASK;
+   if (ctx->Texture._EnabledUnits == 0x03) {
+      t->setup.texctl2 |= TMC_dualtex_enable;
+   }
+
+   /* FIXME: The Radeon has some cached state so that it can avoid calling
+    * FIXME: UpdateTextureEnv in some cases.  Is that possible here?
+    */
+   if (MGA_IS_G400(mmesa)) {
+      /* G400: Regardless of texture env mode, we use the alpha from the
+       * texture unit (AC_alphasel_fromtex) since it will have already
+       * been modulated by the incoming fragment color, if needed.
+       * We don't want (AC_alphasel_modulate) since that'll effectively
+       * do the modulation twice.
+       */
+      mmesa->hw.alpha_sel = AC_alphasel_fromtex;
+
+      mgaUpdateTextureEnvG400( ctx, unit );
+   } else {
+      mmesa->hw.alpha_sel = 0;
+      switch (ctx->Texture.Unit[0].EnvMode) {
+      case GL_DECAL:
+	 mmesa->hw.alpha_sel |= AC_alphasel_diffused;
+      case GL_REPLACE:
+	 mmesa->hw.alpha_sel |= AC_alphasel_fromtex;
+	 break;
+      case GL_BLEND:
+      case GL_MODULATE:
+	 mmesa->hw.alpha_sel |= AC_alphasel_modulated;
+	 break;
+      default:
+	 break;
+      }
+
+      mgaUpdateTextureEnvG200( ctx, unit );
+   }
+
+   mmesa->setup.dwgctl &= DC_opcod_MASK;
+   mmesa->setup.dwgctl |= DC_opcod_texture_trap;
+   mmesa->dirty |= MGA_UPLOAD_CONTEXT | (MGA_UPLOAD_TEX0 << unit);
+
+   return GL_TRUE;
+}
+
+
+static GLboolean updateTextureUnit( GLcontext *ctx, int unit )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   const int source = mmesa->tmu_source[unit];
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
+
+
+   if ( texUnit->_ReallyEnabled == TEXTURE_2D_BIT) {
+      return(enable_tex_2d( ctx, unit ) &&
+	     update_tex_common( ctx, unit ));
+   }
+   else if ( texUnit->_ReallyEnabled ) {
+      return GL_FALSE;
+   }
+   else {
+      disable_tex( ctx, unit );
+      return GL_TRUE;
+   }
 }
 
 /* The G400 is now programmed quite differently wrt texture environment.
@@ -612,7 +678,8 @@ static void mgaUpdateTextureUnit( GLcontext *ctx, int hw_unit )
 void mgaUpdateTextureState( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_FALSE );
+   GLboolean ok;
+   unsigned  i;
 
 
    /* This works around a quirk with the MGA hardware.  If only OpenGL 
@@ -620,24 +687,24 @@ void mgaUpdateTextureState( GLcontext *ctx )
     * hardware TEXTURE1 can ONLY be used when hardware TEXTURE0 is also used.
     */
 
-   if ((ctx->Texture.Unit[0]._ReallyEnabled == 0) &&
-       (ctx->Texture.Unit[1]._ReallyEnabled == TEXTURE_2D_BIT)) {
+   mmesa->tmu_source[0] = 0;
+   mmesa->tmu_source[1] = 1;
+
+   if ((ctx->Texture._EnabledUnits & 0x03) == 0x02) {
+      /* only texture 1 enabled */
       mmesa->tmu_source[0] = 1;
-   } else {
-      mmesa->tmu_source[0] = 0;
+      mmesa->tmu_source[1] = 0;
    }
 
-   mgaUpdateTextureUnit( ctx, 0 );
-   if (MGA_IS_G400(mmesa)) {
-      mmesa->setup.tdualstage1 = mmesa->setup.tdualstage0;
-
-      mgaUpdateTextureUnit( ctx, 1 );
+   for ( i = 0, ok = GL_TRUE 
+	 ; (i < ctx->Const.MaxTextureUnits) && ok
+	 ; i++ ) {
+      ok = updateTextureUnit( ctx, i );
    }
 
-   /* FIXME: I have a feeling that this should be in mgaUpdateTextureUnit. */
-
-   mmesa->setup.dwgctl &= DC_opcod_MASK;
-   mmesa->setup.dwgctl |= (ctx->Texture._EnabledUnits
-			   ? DC_opcod_texture_trap
-			   : DC_opcod_trap);
+   FALLBACK( ctx, MGA_FALLBACK_TEXTURE, !ok );
+   
+   /* FIXME: I believe that ChooseVertexState should be called here instead of
+    * FIXME: in mgaDDValidateState.
+    */
 }
