@@ -2617,6 +2617,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     unsigned char *FBStart;
     int width, height, displayWidth;
     MGAEntPtr pMgaEnt = NULL;
+    int f;
 
     /* 
      * First get the ScrnInfoRec
@@ -2742,6 +2743,11 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			      pScrn->rgbBits, PseudoColor))
 		return FALSE;
 	if (!miSetVisualTypes(24, TrueColorMask, pScrn->rgbBits, TrueColor))
+		return FALSE;
+    } else if (pMga->SecondCrtc) {
+	/* No DirectColor on the second head */
+	if (!miSetVisualTypes(pScrn->depth, TrueColorMask, pScrn->rgbBits,
+			      TrueColor))
 		return FALSE;
     } else {
 	if (!miSetVisualTypes(pScrn->depth,
@@ -2882,9 +2888,12 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     /* Initialize colormap layer.  
 	Must follow initialization of the default colormap */
+    if (!pMga->SecondCrtc)
+	f = CMAP_PALETTED_TRUECOLOR | CMAP_RELOAD_ON_MODE_SWITCH;
+    else
+	f = CMAP_RELOAD_ON_MODE_SWITCH;
     if(!xf86HandleColormaps(pScreen, 256, 8, 
-	(pMga->FBDev ? fbdevHWLoadPalette : MGAdac->LoadPalette), NULL,
-	CMAP_PALETTED_TRUECOLOR | CMAP_RELOAD_ON_MODE_SWITCH))	
+	(pMga->FBDev ? fbdevHWLoadPalette : MGAdac->LoadPalette), NULL, f))
 	return FALSE;
 
     if(pMga->Overlay8Plus24) { /* Must come after colormap initialization */
@@ -2940,12 +2949,11 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     pScrn->memPhysBase = pMga->FbAddress;
     pScrn->fbOffset = pMga->YDstOrg * (pScrn->bitsPerPixel / 8);
 
-    MGAInitVideo(pScreen);
-
     if(pMga->SecondCrtc == TRUE) {
         pScreen->SaveScreen = MGASaveScreenCrtc2;
     } else {
         pScreen->SaveScreen = MGASaveScreen;
+	MGAInitVideo(pScreen);
     }
     /* Wrap the current CloseScreen function */
     pMga->CloseScreen = pScreen->CloseScreen;
