@@ -362,8 +362,12 @@ __glXRegisterExtensions(void)
    __driRegisterExtensions();
 #else
    {
-      int displayNum;
-      for (displayNum = 0; ; displayNum++) {
+      int displayNum, maxDisplays;
+      if (getenv("LIBGL_MULTIHEAD"))
+          maxDisplays = 10;  /* infinity, really */
+      else
+          maxDisplays = 1;
+      for (displayNum = 0; displayNum < maxDisplays; displayNum++) {
          char displayName[200];
          Display *dpy;
          snprintf(displayName, 199, ":%d.0", displayNum);
