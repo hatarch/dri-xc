@@ -93,14 +93,14 @@ static struct {
 	     RADEON_CP_VC_FRMT_Z|		\
 	     RADEON_CP_VC_FRMT_PKCOLOR)
 #define TAG(x) x##_rgba
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 1
 #define IND (RADEON_CP_VC_FRMT_XY|		\
 	     RADEON_CP_VC_FRMT_Z|		\
 	     RADEON_CP_VC_FRMT_N0)
 #define TAG(x) x##_n
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 2
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -108,7 +108,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_PKCOLOR|		\
 	     RADEON_CP_VC_FRMT_ST0)
 #define TAG(x) x##_rgba_st
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 3
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -116,7 +116,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_PKCOLOR|		\
 	     RADEON_CP_VC_FRMT_N0)
 #define TAG(x) x##_rgba_n
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 4
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -124,7 +124,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_ST0|		\
 	     RADEON_CP_VC_FRMT_N0)
 #define TAG(x) x##_st_n
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 5
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -133,7 +133,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_ST0|		\
 	     RADEON_CP_VC_FRMT_ST1)
 #define TAG(x) x##_rgba_st_st
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 6
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -142,7 +142,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_ST0|		\
 	     RADEON_CP_VC_FRMT_N0)
 #define TAG(x) x##_rgba_st_n
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 7
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -152,7 +152,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_ST0|		\
 	     RADEON_CP_VC_FRMT_ST1)
 #define TAG(x) x##_rgba_spec_st_st
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 8
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -161,7 +161,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_ST1|		\
 	     RADEON_CP_VC_FRMT_N0)
 #define TAG(x) x##_st_st_n
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 9
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -172,7 +172,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_ST1|		\
 	     RADEON_CP_VC_FRMT_N0)
 #define TAG(x) x##_rgpa_spec_st_st_n
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 10
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -181,7 +181,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_ST0|		\
 	     RADEON_CP_VC_FRMT_Q0)
 #define TAG(x) x##_rgba_stq
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 11
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -192,7 +192,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_ST0|		\
 	     RADEON_CP_VC_FRMT_Q0)
 #define TAG(x) x##_rgba_stq_stq
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 #define IDX 12
 #define IND (RADEON_CP_VC_FRMT_XY|		\
@@ -206,7 +206,7 @@ static struct {
 	     RADEON_CP_VC_FRMT_Q1|		\
 	     RADEON_CP_VC_FRMT_N0)
 #define TAG(x) x##_w_rgpa_spec_stq_stq_n
-#include "radeon_tcl_vbtmp.h"
+#include "radeon_maos_vbtmp.h"
 
 
 
