@@ -272,7 +272,6 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		vtxfmt.o \
 		winpos.o
 
-
 #ifdef i386Architecture
      ASM_SRCS =
      ASM_OBJS =
@@ -318,8 +317,7 @@ NormalLintTarget($(SRCS))
 #define IHaveSubdirs
 #define PassCDebugFlags
 
-# NOTE: there are some order dependencies here
-SUBDIRS = X86 math array_cache swrast swrast_setup tnl tnl_dd drv
+SUBDIRS = X86 math array_cache swrast swrast_setup tnl tnl_dd
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
