@@ -1,6 +1,6 @@
 <!doctype linuxdoc system>
 <!-- Created: Sun Mar 12 13:00:00 2000 by brian@precisioninsight.com -->
-<!-- Revised: Sun Mar 12 16:00:00 2000 by brian@precisioninsight.com -->
+<!-- Revised: Thu Mar 23 10:00:00 2000 by brian@precisioninsight.com -->
 <!-- $Id$ -->
 
   <article>
@@ -241,36 +241,50 @@
       <p>
         After the DRI tree has been compiled you can install the XFree86
         headers, libraries, programs, etc for testing.
-      <p>
-        As mentioned above, the install directory is specified by the
-        <tt>ProjectRoot</tt> variable in the <tt>host.def</tt> file.
-        Create that directory now if it doesn't already exist:
-        <verb>
-            mkdir /usr/XF86-main
-        </verb>
-      <p>
-        You'll have to change to root since the install process puts
-        several files in <tt>/etc/X11/</tt> and sets the setuid flag on
-        the X server executable.
-        <verb>
-            cd ~/DRI-CVS/build/xc
-            su
-            make install
-        </verb>
-        Edit your <tt>/etc/ld.so.conf</tt> file and put
-        <tt>/usr/XF86-main/lib</tt> as the first line.
-        Continue with:
-        <verb>
-            ldconfig
-            exit
-        </verb>
-      <p>
-        Look in <tt>/usr/XF86-main</tt> to be sure the files installed there.
-      <P>
-        Strictly speaking, installing the DRI tree isn't required.
-        It's possible to run and test the X server directly from the
-        build directory but it's a bit error prone.
 
+      <sect1>X Installation
+	<p>
+	  As mentioned above, the install directory is specified by the
+	  <tt>ProjectRoot</tt> variable in the <tt>host.def</tt> file.
+	  Create that directory now if it doesn't already exist:
+	  <verb>
+	      mkdir /usr/XF86-main
+	  </verb>
+	<p>
+	  You'll have to change to root since the install process puts
+	  several files in <tt>/etc/X11/</tt> and sets the setuid flag on
+	  the X server executable.
+	  <verb>
+	      cd ~/DRI-CVS/build/xc
+	      su
+	      make install
+	  </verb>
+	  Edit your <tt>/etc/ld.so.conf</tt> file and put
+	  <tt>/usr/XF86-main/lib</tt> as the first line.
+	  Continue with:
+	  <verb>
+	      ldconfig
+	      exit
+	  </verb>
+	<p>
+	  Look in <tt>/usr/XF86-main</tt> to be sure the files installed
+          there.
+	<P>
+	  Strictly speaking, installing the DRI tree isn't required.
+	  It's possible to run and test the X server directly from the
+	  build directory but it's a bit error prone.
+
+      <sect1>Update Locale Information
+        <p>
+          To update your X locale information do the following:
+          <verb>
+             cd ~/DRI-CVS/build/xc/nls
+             xmkmf
+             make
+             make install
+          </verb>
+          This will prevent a locale error message from being printed
+          when you run Xlib programs.
 
     <sect>X Server Configuration
       <p>
