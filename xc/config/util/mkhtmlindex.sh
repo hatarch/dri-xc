@@ -25,7 +25,7 @@ fi
 cd $1
 
 for s in $VOLLIST; do
-	list="`ls *.$s.html 2> /dev/null`" 
+	list="`ls *.$s.html 2> /dev/null`" || : # ignore failed glob expansion
 	if [ X"$list" != X ]; then
 		file=$INDEX$s.html
 		rm -f $file

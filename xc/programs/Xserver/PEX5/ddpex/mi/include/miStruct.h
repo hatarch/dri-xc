@@ -59,8 +59,9 @@ typedef struct {
 	/* concatenate imp. dep. data definitions here */
 	/* sample server definitions are listed later in this file */
 	
-	/* do the following to pad to 64 bit alignment for alpha */
-#if defined(__alpha) || defined(__alpha__)
+	/* do the following to pad to 64 bit alignment for alpha and ia64 */
+#if defined(__alpha) || defined(__alpha__) || \
+    defined(ia64) || defined(__ia64__)
 	ddUSHORT		unused0;
 	ddUSHORT		unused1;
 #endif

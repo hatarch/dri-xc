@@ -21,7 +21,7 @@ in this Software without prior written authorization from The Open Group.
 
 */
 
-/* $XFree86: xc/lib/X11/GetPntMap.c,v 1.3 1998/10/03 08:41:18 dawes Exp $ */
+/* $XFree86: xc/lib/X11/GetPntMap.c,v 1.2 1998/06/28 08:41:30 dawes Exp $ */
 
 #define NEED_REPLIES
 #include "Xlibint.h"

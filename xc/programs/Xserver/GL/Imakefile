@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/GL/Imakefile,v 1.6 2000/02/23 04:46:51 martin Exp $
+XCOMM $XFree86: xc/programs/Xserver/GL/Imakefile,v 1.6tsi Exp $
 
 #define IHaveModules
 #include <Server.tmpl>
@@ -42,7 +42,7 @@ $(DONES): $(SUBDIRS)
 
 ModuleObjectRule()
 
-NormalDepLibraryTarget(glx,$(SUBDIRS) $(DONES) $(MOBJS),$(OBJS))
+DepLibraryModuleTarget(glx,$(SUBDIRS) $(DONES) $(MOBJS),$(OBJS))
 
 InstallLibraryModule(glx,$(MODULEDIR),extensions)
 ForceSubdirs($(SUBDIRS))

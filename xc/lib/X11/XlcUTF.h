@@ -25,7 +25,7 @@ OR PERFORMANCE OF THIS SOFTWARE.
   Author: Hiromu Inukai (inukai@Japan.Sun.COM) SunSoft, inc.
 
 ******************************************************************/
-/* $XFree86: xc/lib/X11/XlcUTF.h,v 1.6 1999/06/06 14:05:52 dawes Exp $ */
+/* $XFree86: xc/lib/X11/XlcUTF.h,v 1.5 1999/05/30 15:28:19 dawes Exp $ */
 
 #include "Xlibint.h"
 #include "XlcGeneric.h"

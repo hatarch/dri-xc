@@ -87,7 +87,7 @@ LinkSourceFile(cup.c,..)
               $(CUPOBJS) $(DPMSOBJS) $(FONTCACHEOBJS) \
 	      $(EVIOBJS) $(XVOBJS)
 
-    DEFINES = -DEXTMODULE
+    DEFINES = -DEXTMODULE $(EXT_DEFINES)
 
 XF86INCLUDES = -I$(XF86COMSRC)
     INCLUDES = -I.. -I../../include -I$(XINCLUDESRC) -I$(EXTINCSRC) \

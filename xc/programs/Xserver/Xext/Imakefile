@@ -120,6 +120,8 @@ XF86INCLUDES = -I$(XF86COMSRC)
  		$(FONTCACHEINCLUDES)
     LINTLIBS = ../dix/llib-ldix.ln ../os/llib-los.ln
 
+     DEFINES = $(EXT_DEFINES)
+
 NormalLibraryObjectRule()
 
 /*

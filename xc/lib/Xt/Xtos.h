@@ -57,7 +57,8 @@ SOFTWARE.
 #define WORD64
 #endif
 
-#if defined(__alpha) || defined(__alpha__)
+#if defined(__alpha) || defined(__alpha__) || \
+    defined(__ia64__) || defined(ia64)
 #define LONG64
 #endif
 
