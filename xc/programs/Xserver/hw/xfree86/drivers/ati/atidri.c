@@ -1257,19 +1257,6 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
    /* Enable bus mastering in PCI config space (we need this for both PCI and AGP) */
    xf86EnablePciBusMaster(pATI->PCIInfo, TRUE);
 
-#if 0
-   /* Get IRQ number */
-   if (pATI->irq <= 0) {
-      pATI->irq = drmGetInterruptFromBusID(pATI->drmFD,
-					     ((pciConfigPtr)pATI->PCIInfo
-					      ->thisCard)->busnum,
-					     ((pciConfigPtr)pATI->PCIInfo
-					      ->thisCard)->devnum,
-					     ((pciConfigPtr)pATI->PCIInfo
-					      ->thisCard)->funcnum);
-   }
-#endif
-
    return TRUE;
 }
 
@@ -1320,14 +1307,22 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
    }
 
 #if 0
-   if ( pATI->OptionDMAMode != MACH64_MODE_MMIO ) {
+   if ( pATI->irq <= 0 ) {
       int ret;
+      pATI->irq = drmGetInterruptFromBusID(pATI->drmFD,
+					   ((pciConfigPtr)pATI->PCIInfo
+					    ->thisCard)->busnum,
+					   ((pciConfigPtr)pATI->PCIInfo
+					    ->thisCard)->devnum,
+					   ((pciConfigPtr)pATI->PCIInfo
+					    ->thisCard)->funcnum);
       if ( pATI->irq <= 0 ) {
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
 		    "[drm] Couldn't find IRQ for bus id %d:%d:%d\n",
 		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->busnum,
 		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->devnum,
 		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->funcnum);
+	 pATI->irq = 0;
 	 ATIDRICloseScreen(pScreen);
 	 return FALSE;
       }
@@ -1336,6 +1331,7 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
 		    "[drm] Cannot initialize interrupt handler with IRQ %d\n",
 		    pATI->irq);
+	 pATI->irq = 0;
 	 ATIDRICloseScreen(pScreen);
 	 return FALSE;
       }
@@ -1393,20 +1389,20 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
    ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
    drmMach64Init info;
-#if 0
-   int ret;
 
-   /* Stop interrupt generation and handling */
-   if ( !pATI->OptionPseudoDMA && pATI->irq > 0 ) {
+   /* Stop interrupt generation and handling if used */
+   if ( pATI->irq > 0 ) {
+      int ret;
       ret = drmCtlUninstHandler(pATI->drmFD);
-      xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-		    "[drm] Uninstalled interrupt handler for IRQ %d\n", pATI->irq);
+      pATI->irq = 0;
       if ( ret < 0 ) {
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
 		    "[drm] Error uninstalling interrupt handler for IRQ %d\n", pATI->irq);
+      } else {
+	 xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		    "[drm] Uninstalled interrupt handler for IRQ %d\n", pATI->irq);
       }
    }
-#endif
 
    /* De-allocate DMA buffers */
    if ( pATIDRIServer->drmBuffers ) {
