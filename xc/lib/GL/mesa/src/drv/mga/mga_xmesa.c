@@ -378,9 +378,6 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
                            __DRIdrawablePrivate *driReadPriv)
 {
    if (driContextPriv) {
-      if (driContextPriv->driverPrivate == (void *)mgaCtx)
-         return GL_TRUE;
-
       mgaCtx = (mgaContextPtr) driContextPriv->driverPrivate;
 
       gl_make_current2(mgaCtx->glCtx, driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);

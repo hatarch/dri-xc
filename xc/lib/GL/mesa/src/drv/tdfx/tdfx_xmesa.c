@@ -242,9 +242,6 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
   if (driContextPriv) {
     tdfxContextPrivate *gCCPriv;
 
-    if (driContextPriv == gCC)
-      return GL_TRUE;
-
     gCC = driContextPriv;
     gCCPriv = (tdfxContextPrivate *)driContextPriv->driverPrivate;
 

@@ -480,9 +480,6 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
                            __DRIdrawablePrivate *driDrawPriv,
                            __DRIdrawablePrivate *driReadPriv)
 {
-   if (driContextPriv->driverPrivate==(void *)i810Ctx)
-      return GL_TRUE;
-
    if (driContextPriv) {
       i810Ctx = (i810ContextPtr) driContextPriv->driverPrivate;
 
