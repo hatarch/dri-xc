@@ -75,9 +75,9 @@ typedef struct {
 typedef struct _I830SAREA {
    unsigned int ContextState[I830_CTX_SETUP_SIZE];
    unsigned int BufferState[I830_DEST_SETUP_SIZE];
-   unsigned int TexState[I830_TEXTURE_COUNT][I830_TEX_SETUP_SIZE];
-   unsigned int TexBlendState[I830_TEXBLEND_COUNT][I830_TEXBLEND_SIZE];
-   unsigned int TexBlendStateWordsUsed[I830_TEXBLEND_COUNT];
+   unsigned int TexState[2][I830_TEX_SETUP_SIZE];
+   unsigned int TexBlendState[2][I830_TEXBLEND_SIZE];
+   unsigned int TexBlendStateWordsUsed[2];
    unsigned int Palette[2][256];
    unsigned int dirty;
 
