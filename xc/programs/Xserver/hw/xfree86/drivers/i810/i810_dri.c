@@ -614,6 +614,9 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    
    /* Use the rest of memory for textures. */
    pI810DRI->textureSize = pI810->SysMem.Size;
+
+   ErrorF("INITIAL texsize: %x\n", pI810DRI->textureSize);
+
    i = mylog2(pI810DRI->textureSize / I810_NR_TEX_REGIONS);
 
    if (i < I810_LOG_MIN_TEX_REGION_SIZE)
@@ -622,13 +625,16 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    pI810DRI->logTextureGranularity = i;
    pI810DRI->textureSize = (pI810DRI->textureSize >> i) << i; /* truncate */
 
+   ErrorF("REDUCED texsize: %x (i: %d)\n", pI810DRI->textureSize, i);
+
    if(pI810DRI->textureSize < 512*1024) {
       ErrorF("Less then 512k for textures\n");
       DRICloseScreen(pScreen);
    }
    
    I810AllocLow( &(pI810->TexMem), &(pI810->SysMem),
-		 pI810->SysMem.Size);
+		 pI810DRI->textureSize);
+
    
    ErrorF("Texture map : %lx\n", pI810->TexMem.Start);
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->TexMem.Start,
@@ -708,7 +714,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    
    
    pI810DRI->textureOffset=pI810->TexMem.Start;
-   pI810DRI->textureSize=pI810->TexMem.Size;
    
    pI810DRI->backOffset=pI810->BackBuffer.Start;
    pI810DRI->depthOffset=pI810->DepthBuffer.Start;

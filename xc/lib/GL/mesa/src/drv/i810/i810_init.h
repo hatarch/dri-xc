@@ -87,12 +87,16 @@ typedef struct {
 
 #include "i810context.h"
 
-extern void i810XMesaUpdateState( i810ContextPtr imesa );
+extern void i810GetLock( i810ContextPtr imesa, GLuint flags );
 extern void i810EmitHwStateLocked( i810ContextPtr imesa );
 extern void i810EmitScissorValues( i810ContextPtr imesa, int box_nr, int emit );
 extern void i810EmitDrawingRectangle( i810ContextPtr imesa );
 extern void i810XMesaSetBackClipRects( i810ContextPtr imesa );
 extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
+
+
+#define GET_DISPATCH_AGE( imesa ) imesa->sarea->last_dispatch
+#define GET_ENQUEUE_AGE( imesa ) imesa->sarea->last_enqueue
 
 
 /* Lock the hardware and validate our state.  
@@ -102,11 +106,10 @@ extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
     char __ret=0;					\
     DRM_CAS(imesa->driHwLock, imesa->hHWContext,	\
 	    (DRM_LOCK_HELD|imesa->hHWContext), __ret);	\
-    if (__ret) {					\
-        drmGetLock(imesa->driFd, imesa->hHWContext, 0);	\
-        i810XMesaUpdateState( imesa );			\
-    }							\
+    if (__ret)						\
+        i810GetLock( imesa, 0 );			\
   } while (0)
+
 
 
 /* Unlock the hardware using the global current context 
@@ -122,7 +125,17 @@ extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
 
 #define BEGIN_CLIP_LOOP(imesa) do {
 #define END_CLIP_LOOP(imesa) } while (0)
-#define LOCK_HARDWARE_QUIESCENT(imesa) LOCK_HARDWARE(imesa)
+
+/* This is the wrong way to do it, I'm sure.  Otherwise the drm
+ * bitches that I've already got the heavyweight lock.  At worst,
+ * this is 3 ioctls.  The best solution probably only gets me down 
+ * to 2 ioctls in the worst case.
+ */
+#define LOCK_HARDWARE_QUIESCENT( imesa ) do {	\
+   LOCK_HARDWARE( imesa );			\
+   i810RegetLockQuiescent( imesa );		\
+} while(0)
+     
 
 
 

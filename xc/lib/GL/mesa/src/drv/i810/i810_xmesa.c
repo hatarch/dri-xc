@@ -51,6 +51,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810tris.h"
 #include "i810swap.h"
 #include "i810pipeline.h"
+#include "i810ioctl.h"
 
 #include "i810_dri.h"
 
@@ -59,8 +60,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef I810_DEBUG
 int I810_DEBUG = (0
 /*     		  | DEBUG_ALWAYS_SYNC  */
-		  | DEBUG_VERBOSE_RING   
-		  | DEBUG_VERBOSE_OUTREG 
+/*  		  | DEBUG_VERBOSE_RING    */
+/*  		  | DEBUG_VERBOSE_OUTREG  */
 /*  		  | DEBUG_VERBOSE_MSG */
 /*  		  | DEBUG_NO_OUTRING */
 /*  		  | DEBUG_NO_OUTREG */
@@ -68,7 +69,7 @@ int I810_DEBUG = (0
 /*  		  | DEBUG_VERBOSE_2D */
 /*  		  | DEBUG_VERBOSE_DRI */
 /*  		  | DEBUG_VALIDATE_RING */
-		  | DEBUG_VERBOSE_IOCTL
+/*  		  | DEBUG_VERBOSE_IOCTL */
 		  );
 #endif
 
@@ -143,7 +144,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    i810Screen->textureSize=gDRIPriv->textureSize;
    i810Screen->logTextureGranularity = gDRIPriv->logTextureGranularity;
 
-   if (0)
+   if (1)
       fprintf(stderr, "Tex heap size %x, granularity %x bytes\n",
 	      i810Screen->textureSize, 1<<(i810Screen->logTextureGranularity));
 
@@ -190,7 +191,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    /* Ditch i810glx in favor of i810Screen?
     */
    memset(&i810glx, 0, sizeof(i810glx));
-   i810glx.texVirtual = sPriv->pFB + i810Screen->textureOffset;
+   i810glx.texVirtual = i810Screen->tex.map;
    
    i810DDFastPathInit();
    i810DDTrifuncInit();
@@ -348,6 +349,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    i810DDInitSpanFuncs( ctx );
    i810DDInitDepthFuncs( ctx );
    i810DDInitDriverFuncs( ctx );
+   i810DDInitIoctlFuncs( ctx );
 
    ctx->Driver.TriangleCaps = (DD_TRI_CULL|
 			       DD_TRI_LIGHT_TWOSIDE|
@@ -453,6 +455,7 @@ void i810XMesaSetFrontClipRects( i810ContextPtr imesa )
    imesa->drawY = dPriv->y;
 
    imesa->drawOffset = imesa->i810Screen->fbOffset;
+   imesa->drawMap = imesa->driScreen->pFB;
    i810EmitDrawingRectangle( imesa );
    i810InitClipRects( imesa );
 }
@@ -485,6 +488,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
    }
 
    imesa->drawOffset = imesa->i810Screen->backOffset;
+   imesa->drawMap = imesa->i810Screen->back.map;
    i810EmitDrawingRectangle( imesa );
    i810InitClipRects( imesa );
 
@@ -501,6 +505,9 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 
 static void i810XMesaWindowMoved( i810ContextPtr imesa ) 
 {
+   if (0)
+   fprintf(stderr, "i810XMesaWindowMoved\n\n");
+
    switch (imesa->glCtx->Color.DriverDrawBuffer) {
    case GL_FRONT_LEFT:
       i810XMesaSetFrontClipRects( imesa );
@@ -547,7 +554,7 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 }
 
 
-void i810XMesaUpdateState( i810ContextPtr imesa ) 
+void i810GetLock( i810ContextPtr imesa, GLuint flags ) 
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    __DRIscreenPrivate *sPriv = imesa->driScreen;
@@ -556,12 +563,25 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
    int stamp = dPriv->lastStamp; 
 
 
+   if (0) fprintf(stderr, ".\n");
+
+   /* We know there has been contention.
+    */
+   drmGetLock(imesa->driFd, imesa->hHWContext, flags);	
+
+
    /* If the window moved, may need to set a new cliprect now.
     *
     * NOTE: This releases and regains the hw lock, so all state
     * checking must be done *after* this call:
     */
    XMESA_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);		
+
+
+   if (0)
+   fprintf(stderr, "i810GetLock, last enque: %d last dispatch: %d\n",
+	   sarea->last_enqueue, 
+	   sarea->last_dispatch);
 
    /* If we lost context, need to dump all registers to hardware.
     * Note that we don't care about 2d contexts, even if they perform
@@ -573,6 +593,7 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
       imesa->dirty |= I810_UPLOAD_CTX;
       imesa->dirty |= I810_EMIT_CLIPRECT;
       imesa->dirty |= I810_UPLOAD_BUFFERS;
+      sarea->ctxOwner = me;
    }
 
    /* Shared texture managment - if another client has played with
@@ -599,18 +620,18 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
 	 i810ResetGlobalLRU( imesa );
       }
 
+      if (0) fprintf(stderr, "imesa %d sarea %d\n", imesa->texAge, sarea->texAge);
+      imesa->dirty |= I810_UPLOAD_TEX0IMAGE;
+      imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
       imesa->texAge = sarea->texAge;
-      imesa->dirty |= I810_UPLOAD_TEX0IMAGE | I810_UPLOAD_TEX1IMAGE;
    }
 
    
    if (dPriv->lastStamp != stamp)
       i810XMesaWindowMoved( imesa );
 
-   sarea->ctxOwner=me;
-
-
-
+   
+   sarea->last_quiescent = -1;	/* just kill it for now */
 
 #if (!I810_USE_BATCH)
    i810glx.LpRing.synced = 0;

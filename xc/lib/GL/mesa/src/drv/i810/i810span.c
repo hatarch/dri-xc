@@ -4,6 +4,7 @@
 #include "i810dma.h"
 #include "i810log.h"
 #include "i810span.h"
+#include "i810ioctl.h"
 
 
 #define DBG 0
@@ -12,15 +13,16 @@
  * calcuation. 
  */
 
+#define HW_LOCK()				\
+   i810ContextPtr imesa = I810_CONTEXT(ctx);	\
+   LOCK_HARDWARE_QUIESCENT(imesa);
+
 #define LOCAL_VARS					\
-   i810ContextPtr imesa = I810_CONTEXT(ctx);		\
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;	\
-   __DRIscreenPrivate *sPriv = imesa->driScreen;	\
    i810ScreenPrivate *i810Screen = imesa->i810Screen;	\
    GLuint pitch = i810Screen->auxPitch;			\
    GLuint height = dPriv->h;				\
-   char *buf = (char *)(sPriv->pFB + 			\
-			imesa->drawOffset +	\
+   char *buf = (char *)(imesa->drawMap +	\
 			dPriv->x * 2 + 			\
 			dPriv->y * pitch)
 
@@ -44,7 +46,6 @@
   do {								\
     __DRIdrawablePrivate *dPriv = imesa->driDrawable;		\
     int _nc = dPriv->numClipRects;				\
-    LOCK_HARDWARE_QUIESCENT(imesa);					\
     while (_nc--) {						\
        int minx = dPriv->pClipRects[_nc].x1 - dPriv->x;		\
        int miny = dPriv->pClipRects[_nc].y1 - dPriv->y; 	\
@@ -54,9 +55,10 @@
 
 #define HW_ENDCLIPLOOP()			\
     }						\
-    UNLOCK_HARDWARE(imesa);			\
   } while (0)
 
+#define HW_UNLOCK()				\
+    UNLOCK_HARDWARE(imesa);
 
 
 

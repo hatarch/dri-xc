@@ -226,44 +226,36 @@ static void i810EmitFlush( i810ContextPtr imesa )
 
 void i810SwapBuffers( i810ContextPtr imesa )
 {
+   int tmp;
+
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       fprintf(stderr, "i810SwapBuffers()\n");
 
+   FLUSH_BATCH( imesa );
    LOCK_HARDWARE( imesa );
    
-   i810FlushVerticesLocked( imesa );
-   i810GetGeneralDmaBuffer( imesa );
-
+   i810GetGeneralDmaBufferLocked( imesa );
    i810EmitFlush( imesa );
 
-   if ( i810glx.boxes )  
+   if ( i810glx.boxes )   
       i810PerformanceBoxes( imesa );
 
    i810BackToFront( imesa );
-
-
-
-#if (!I810_USE_BATCH)
-   /* Check if we are emitting thousands of tiny frames, and if so
-    * throttle them.  Would be better to simply go to sleep until
-    * our stuff had cleared, rather than polling.  A dma solution
-    * should provide for this.
-    */   
-   if (imesa->lastSwap >= imesa->sarea->lastWrap &&
-       imesa->lastSwap >= imesa->sarea->lastSync) {
-
-      if (I810_DEBUG & DEBUG_VERBOSE_API)
-	 fprintf(stderr, ".");
-
-      _I810Sync( imesa );
-   }
-
-   imesa->lastSwap = imesa->sarea->lastSync;
-   if (imesa->sarea->lastWrap > imesa->lastSwap) 
-      imesa->lastSwap = imesa->sarea->lastWrap;
-#endif
-
-
+   i810EmitFlush( imesa );
    i810FlushGeneralLocked( imesa );
+
+   /* Throttle app if the last swap hasn't dispatched yet
+    */
+   if (0) 
+      fprintf(stderr, "dispatch age: %d last swap: %d\n", 
+	      GET_DISPATCH_AGE(imesa), imesa->lastSwap);
+   
+   tmp = GET_ENQUEUE_AGE(imesa);
+
    UNLOCK_HARDWARE( imesa );
+
+   if (GET_DISPATCH_AGE(imesa) < imesa->lastSwap)
+      i810WaitAge(imesa, imesa->lastSwap);
+
+   imesa->lastSwap = tmp;
 }

@@ -163,7 +163,7 @@ void i810DDChooseRenderState( GLcontext *ctx )
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint flags = ctx->TriangleCaps;
 
-   ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
+   imesa->IndirectTriangles = 0;
 
    if (flags) {
       GLuint ind = 0;
@@ -184,7 +184,7 @@ void i810DDChooseRenderState( GLcontext *ctx )
       imesa->renderindex = ind;
       imesa->PointsFunc = points_tab[ind]; 
       if (ind & I810_FALLBACK_BIT)  
-	 ctx->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
+	 imesa->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
 
       ind = shared;
       if (flags & DD_LINE_SMOOTH)                   ind |= I810_ANTIALIAS_BIT;
@@ -193,7 +193,7 @@ void i810DDChooseRenderState( GLcontext *ctx )
       imesa->renderindex |= ind;
       imesa->LineFunc = line_tab[ind];
       if (ind & I810_FALLBACK_BIT) 
-	 ctx->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
+	 imesa->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
 
       ind = shared;
       if (flags & DD_TRI_SMOOTH)                    ind |= I810_ANTIALIAS_BIT;
@@ -205,7 +205,7 @@ void i810DDChooseRenderState( GLcontext *ctx )
       imesa->TriangleFunc = tri_tab[ind];
       imesa->QuadFunc = quad_tab[ind];
       if (ind & I810_FALLBACK_BIT)
-	 ctx->IndirectTriangles |= (DD_TRI_SW_RASTERIZE|DD_QUAD_SW_RASTERIZE);
+	 imesa->IndirectTriangles |= (DD_TRI_SW_RASTERIZE|DD_QUAD_SW_RASTERIZE);
    } 
    else if (imesa->renderindex)
    {

@@ -1595,7 +1595,11 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
    xf86memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
    if(
 #ifdef XF86DRI
+/* For the clientside ringbuffer, want a big one.
+ */
+#if (!I810_USE_BATCH)
       I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 64*4096 )||
+#endif
 #endif
       I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 4096 )
       ) {

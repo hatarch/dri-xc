@@ -46,8 +46,9 @@ typedef struct i810_context_t *i810ContextPtr;
 
 #define I810_FALLBACK_TEXTURE   0x1
 #define I810_FALLBACK_BUFFER    0x2
-#define I810_FALLBACK_COLORMASK 0x4
-#define I810_FALLBACK_STIPPLE   0x8
+#define I810_FALLBACK_COLORMASK 0x4  
+#define I810_FALLBACK_STIPPLE   0x8  
+#define I810_FALLBACK_SPECULAR  0x10 
 
 
 
@@ -58,7 +59,7 @@ typedef struct i810_context_t *i810ContextPtr;
 /* for i810ctx.dirty - manage driver->hw state changes, including
  * lost contexts.
  */
-#define I810_REQUIRE_QUIESCENT 0x1
+#define I810_WAIT_AGE          0x1
 #define I810_UPLOAD_TEX0IMAGE  0x2
 #define I810_UPLOAD_TEX1IMAGE  0x4
 #define I810_UPLOAD_CTX        0x8
@@ -132,20 +133,27 @@ struct i810_context_t {
 
    GLframebuffer *glBuffer;
    
+   /* Two flags to keep track of fallbacks.
+    */
+   GLuint IndirectTriangles;
    GLuint Fallback;
+
+
    GLuint needClip;
 
    /* These refer to the current draw (front vs. back) buffer:
     */
    int drawOffset;		/* draw buffer address in agp space */
+   char *drawMap;		/* draw buffer address in virtual mem */
    int drawX;			/* origin of drawable in draw buffer */
    int drawY;
    GLuint numClipRects;		/* cliprects for that buffer */
    XF86DRIClipRectPtr pClipRects;
 
-
    int lastSwap;
    int texAge;
+   int ctxAge;
+   int dirtyAge;
 
    int scissor;
 

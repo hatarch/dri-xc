@@ -41,6 +41,7 @@
 #include "types.h"
 #include "mm.h"
 #include "i810lib.h"
+#include "i810ioctl.h"
 #endif
 
 
@@ -48,15 +49,17 @@
 /*
  * Return the address of the Z-buffer value for window coordinate (x,y):
  */
-#define Z_SETUP								\
-   i810ContextPtr imesa = I810_CONTEXT(ctx);				\
-   __DRIscreenPrivate *sPriv = imesa->driScreen;			\
-   i810ScreenPrivate *i810Screen = imesa->i810Screen;			\
-   GLdepth *zbstart = (GLdepth *)(sPriv->pFB + i810Screen->depthOffset);\
-   GLint zbpitch = i810Screen->auxPitch
+#define Z_SETUP							\
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;		\
+    __DRIdrawablePrivate *dPriv = imesa->driDrawable;		\
+   GLuint height = dPriv->h;				\
+   GLint zbpitch = i810Screen->auxPitch;			\
+   char *zbstart = (char *)(i810Screen->depth.map +	\
+				  dPriv->x * 2 +		\
+				  dPriv->y * zbpitch)
 
 #define Z_ADDRESS( X, Y )  \
-  (zbstart + zbpitch * (Y) + (X))
+  (GLdepth *)(zbstart + zbpitch * (height - (Y)) + (X) * 2)
 
 
 /**********************************************************************/
@@ -84,19 +87,21 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 					    const GLdepth z[],
 					    GLubyte mask[] )
 {
-   Z_SETUP;
-   GLdepth *zptr = Z_ADDRESS( x, y );
    GLubyte *m = mask;
    GLuint i;
    GLuint passed = 0;
+   i810ContextPtr imesa = I810_CONTEXT(ctx); 
+   LOCK_HARDWARE_QUIESCENT(imesa);
+   {
+      Z_SETUP;
+      GLdepth *zptr = Z_ADDRESS( x, y );
 
-   LOCK_HARDWARE(imesa);
 
-   /* switch cases ordered from most frequent to less frequent */
-   switch (ctx->Depth.Func) {
+      /* switch cases ordered from most frequent to less frequent */
+      switch (ctx->Depth.Func) {
       case GL_LESS:
-         if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+	 if (ctx->Depth.Mask) {
+				/* Update Z buffer */
 	    for (i=0; i<n; i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] < *zptr) {
@@ -112,7 +117,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0; i<n; i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] < *zptr) {
@@ -128,7 +133,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_LEQUAL:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] <= *zptr) {
@@ -142,7 +147,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] <= *zptr) {
@@ -158,7 +163,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_GEQUAL:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] >= *zptr) {
@@ -172,7 +177,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] >= *zptr) {
@@ -188,7 +193,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_GREATER:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] > *zptr) {
@@ -202,7 +207,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] > *zptr) {
@@ -218,7 +223,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_NOTEQUAL:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] != *zptr) {
@@ -232,7 +237,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] != *zptr) {
@@ -248,7 +253,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_EQUAL:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] == *zptr) {
@@ -262,7 +267,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] == *zptr) {
@@ -278,7 +283,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_ALWAYS:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  *zptr = z[i];
@@ -287,7 +292,7 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer or mask */
+				/* Don't update Z buffer or mask */
 	    passed = n;
 	 }
 	 break;
@@ -297,8 +302,8 @@ static GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 }
 	 break;
       default:
-   }   
-
+      }   
+   }
    UNLOCK_HARDWARE(imesa);
 
    return passed;
@@ -322,14 +327,15 @@ static void i810_depth_test_pixels_generic( GLcontext* ctx,
 					    const GLdepth z[], 
 					    GLubyte mask[] )
 {
-   Z_SETUP;
-   register GLdepth *zptr;
-   register GLuint i;
+   i810ContextPtr imesa = I810_CONTEXT(ctx); 
+   LOCK_HARDWARE_QUIESCENT(imesa);
+   {
+      Z_SETUP;
+      register GLdepth *zptr;
+      register GLuint i;
 
-   LOCK_HARDWARE(imesa);
-
-   /* switch cases ordered from most frequent to less frequent */
-   switch (ctx->Depth.Func) {
+      /* switch cases ordered from most frequent to less frequent */
+      switch (ctx->Depth.Func) {
       case GL_LESS:
          if (ctx->Depth.Mask) {
 	    /* Update Z buffer */
@@ -549,8 +555,8 @@ static void i810_depth_test_pixels_generic( GLcontext* ctx,
 	 }
 	 break;
       default:
-   } 
-   
+      } 
+   }   
    UNLOCK_HARDWARE(imesa);
 }
 
@@ -575,27 +581,28 @@ static void i810_read_depth_span_float( GLcontext* ctx,
 					GLuint n, GLint x, GLint y, 
 					GLfloat depth[] )
 {
-   Z_SETUP;
-   GLdepth *zptr;
-   GLfloat scale;
-   GLuint i;
+   i810ContextPtr imesa = I810_CONTEXT(ctx); 
+   LOCK_HARDWARE_QUIESCENT(imesa);
+   {
+      Z_SETUP;
+      GLdepth *zptr;
+      GLfloat scale;
+      GLuint i;
 
-   LOCK_HARDWARE(imesa);
+      scale = 1.0F / DEPTH_SCALE;
 
-   scale = 1.0F / DEPTH_SCALE;
-
-   if (ctx->Buffer->Depth) {
-      zptr = Z_ADDRESS( x, y );
-      for (i=0;i<n;i++) {
-	 depth[i] = (GLfloat) zptr[i] * scale;
+      if (ctx->Buffer->Depth) {
+	 zptr = Z_ADDRESS( x, y );
+	 for (i=0;i<n;i++) {
+	    depth[i] = (GLfloat) zptr[i] * scale;
+	 }
+      }
+      else {
+	 for (i=0;i<n;i++) {
+	    depth[i] = 0.0F;
+	 }
       }
    }
-   else {
-      for (i=0;i<n;i++) {
-	 depth[i] = 0.0F;
-      }
-   }
-
    UNLOCK_HARDWARE(imesa);
 }
 
@@ -612,21 +619,22 @@ static void i810_read_depth_span_int( GLcontext* ctx,
 				      GLuint n, GLint x, GLint y, 
 				      GLdepth depth[] )
 {
-   Z_SETUP;
-
-   LOCK_HARDWARE(imesa);
+   i810ContextPtr imesa = I810_CONTEXT(ctx); 
+   LOCK_HARDWARE_QUIESCENT(imesa);
+   {
+      Z_SETUP;
       
-   if (ctx->Buffer->Depth) {
-      GLdepth *zptr = Z_ADDRESS( x, y );
-      MEMCPY( depth, zptr, n * sizeof(GLdepth) );
-   }
-   else {
-      GLuint i;
-      for (i=0;i<n;i++) {
-	 depth[i] = 0;
+      if (ctx->Buffer->Depth) {
+	 GLdepth *zptr = Z_ADDRESS( x, y );
+	 MEMCPY( depth, zptr, n * sizeof(GLdepth) );
+      }
+      else {
+	 GLuint i;
+	 for (i=0;i<n;i++) {
+	    depth[i] = 0;
+	 }
       }
    }
-
    UNLOCK_HARDWARE(imesa);
 }
 

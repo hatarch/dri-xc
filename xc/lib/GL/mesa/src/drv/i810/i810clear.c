@@ -162,10 +162,10 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       fprintf(stderr, "i810Clear( %d, %d, %d, %d, %d )\n",
 	      (int)mask, (int)cx, (int)cy, (int)cwidth, (int)cheight );
 	
+   FLUSH_BATCH(imesa);
+   
    LOCK_HARDWARE(imesa);
-
-   i810FlushVerticesLocked(imesa);
-   i810GetGeneralDmaBuffer(imesa);
+   i810GetGeneralDmaBufferLocked( imesa );
 
    {
       BEGIN_BATCH( imesa, 2 );   

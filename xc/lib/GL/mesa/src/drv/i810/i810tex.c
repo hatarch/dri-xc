@@ -31,6 +31,7 @@
 #include "i810lib.h"
 #include "i810tex.h"
 #include "i810log.h"
+#include "i810ioctl.h"
 #include "simple_list.h"
 #include "enums.h"
 
@@ -204,6 +205,7 @@ static i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
       log_pitch++;
    
    t->dirty_images = 0;
+   t->bound = 0;
    
    for ( height = i = 0 ; i < I810_TEX_MAXLEVELS && tObj->Image[i] ; i++ ) {
       t->image[i].image = tObj->Image[i];
@@ -285,9 +287,11 @@ void i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
     * to this newly free memory...
     */
    if (t->MemBlock) {
-      imesa->dirty |= I810_REQUIRE_QUIESCENT;
       mmFreeMem(t->MemBlock);
-      t->MemBlock = 0;      
+      t->MemBlock = 0;
+
+      if (t->age > imesa->dirtyAge)
+	 imesa->dirtyAge = t->age;
    }
 
    if (t->globj)
@@ -305,9 +309,11 @@ void i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 static void i810SwapOutTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 {
    if (t->MemBlock) {
-      imesa->dirty |= I810_REQUIRE_QUIESCENT;
       mmFreeMem(t->MemBlock);
       t->MemBlock = 0;      
+
+      if (t->age > imesa->dirtyAge)
+	 imesa->dirtyAge = t->age;
    }
 
    t->dirty_images = ~0;
@@ -556,7 +562,7 @@ void i810TexturesGone( i810ContextPtr imesa,
       /* It overlaps - kick it off.  Need to hold onto the currently bound
        * objects, however.
        */
-      if (t == imesa->CurrentTexObj[0] || t == imesa->CurrentTexObj[1]) 
+      if (t->bound) 
 	 i810SwapOutTexObj( imesa, t );
       else
 	 i810DestroyTexObj( imesa, t );
@@ -612,6 +618,14 @@ int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
    /* Let the world know we've used this memory recently.
     */
    i810UpdateTexLRU( imesa, t );
+
+   if (I810_DEBUG & DEBUG_VERBOSE_LRU)
+      fprintf(stderr, "dispatch age: %d age freed memory: %d\n",
+	      GET_DISPATCH_AGE(imesa), imesa->dirtyAge);
+
+   if (imesa->dirtyAge >= GET_DISPATCH_AGE(imesa)) 
+      i810WaitAgeLocked( imesa, imesa->dirtyAge );
+   
 
    if (t->dirty_images) {
       if (I810_DEBUG & DEBUG_VERBOSE_LRU)
@@ -694,8 +708,10 @@ static void i810UpdateTex0State( GLcontext *ctx )
     
    if (t->dirty_images) 
       imesa->dirty |= I810_UPLOAD_TEX0IMAGE;
+   
 
    imesa->CurrentTexObj[0] = t;
+   t->bound = 1;
   
    switch (ctx->Texture.Unit[0].EnvMode) {
       case GL_REPLACE:
@@ -911,7 +927,7 @@ static void i810UpdateTex1State( GLcontext *ctx )
       imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
 
    imesa->CurrentTexObj[1] = t;
-
+   t->bound = 2;
 
    switch (ctx->Texture.Unit[1].EnvMode) {
    case GL_REPLACE:
@@ -1097,6 +1113,7 @@ static void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 
    if (pname == GL_TEXTURE_ENV_MODE) {
 
+      FLUSH_BATCH(imesa);	
       imesa->new_state |= I810_NEW_TEXTURE;
 
    } else if (pname == GL_TEXTURE_ENV_COLOR) {
@@ -1110,6 +1127,7 @@ static void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param )
       col = (c[3]<<24) | (c[0]<<16) | (c[1]<<8) | (c[2]);
     
       if (imesa->Setup[I810_CTXREG_CF1] != col) {
+	 FLUSH_BATCH(imesa);	
 	 imesa->Setup[I810_CTXREG_CF1] = col;      
 	 imesa->dirty |= I810_UPLOAD_CTX;
       }
@@ -1137,6 +1155,7 @@ static void i810TexImage( GLcontext *ctx,
 
    t = (i810TextureObjectPtr) tObj->DriverData;
    if (t) {
+      if (t->bound) FLUSH_BATCH(imesa);
       /* if this is the current object, it will force an update */
       i810DestroyTexObj( imesa, t );
       tObj->DriverData = 0;
@@ -1163,6 +1182,7 @@ static void i810TexSubImage( GLcontext *ctx, GLenum target,
    
    t = (i810TextureObjectPtr) tObj->DriverData;
    if (t) {
+      if (t->bound) FLUSH_BATCH( imesa );
       i810DestroyTexObj( imesa, t );
       tObj->DriverData = 0;
       imesa->new_state |= I810_NEW_TEXTURE;
@@ -1183,15 +1203,18 @@ static void i810TexParameter( GLcontext *ctx, GLenum target,
    switch (pname) {
    case GL_TEXTURE_MIN_FILTER:
    case GL_TEXTURE_MAG_FILTER:
+      if (t->bound) FLUSH_BATCH( imesa );
       i810SetTexFilter(t,tObj->MinFilter,tObj->MagFilter);
       break;
 
    case GL_TEXTURE_WRAP_S:
    case GL_TEXTURE_WRAP_T:
+      if (t->bound) FLUSH_BATCH( imesa );
       i810SetTexWrapping(t,tObj->WrapS,tObj->WrapT);
       break;
   
    case GL_TEXTURE_BORDER_COLOR:
+      if (t->bound) FLUSH_BATCH( imesa );
       i810SetTexBorderColor(t,tObj->BorderColor);
       break;
 
@@ -1206,7 +1229,14 @@ static void i810BindTexture( GLcontext *ctx, GLenum target,
 			     struct gl_texture_object *tObj )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-   imesa->CurrentTexObj[ctx->Texture.CurrentUnit] = 0;  
+   
+   FLUSH_BATCH(imesa);
+
+   if (imesa->CurrentTexObj[ctx->Texture.CurrentUnit]) {
+      imesa->CurrentTexObj[ctx->Texture.CurrentUnit]->bound = 0;
+      imesa->CurrentTexObj[ctx->Texture.CurrentUnit] = 0;  
+   }
+
    imesa->new_state |= I810_NEW_TEXTURE;
 }
 
@@ -1216,6 +1246,13 @@ static void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
    i810ContextPtr imesa = I810_CONTEXT( ctx );
 
    if (t) {
+
+      if (t->bound) {
+	 FLUSH_BATCH(imesa);
+	 imesa->CurrentTexObj[t->bound-1] = 0;
+	 imesa->new_state |= I810_NEW_TEXTURE;
+      }
+
       i810DestroyTexObj(imesa,t);
       tObj->DriverData=0;
    }

@@ -19,7 +19,7 @@
       fprintf(stderr, "BEGIN_BATCH(%d) in %s\n", n, __FUNCTION__);	\
    if (imesa->dma_buffer->total - imesa->dma_buffer->used < n*4) {	\
       i810FlushGeneralLocked( imesa );					\
-      i810GetGeneralDmaBuffer( imesa );					\
+      i810GetGeneralDmaBufferLocked( imesa );					\
    }									\
    outbatch = imesa->dma_buffer->used;					\
    virt = imesa->dma_buffer->address;			
