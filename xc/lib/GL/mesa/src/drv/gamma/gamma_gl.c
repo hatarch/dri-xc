@@ -2483,28 +2483,16 @@ void _gamma_NewList(GLuint list, GLenum mode)
 
 void _gamma_Normal3b(GLbyte nx, GLbyte ny, GLbyte nz)
 {
-    GLfloat x,y,z;
-
     DEBUG_GLCMDS(("Normal3b: %d %d %d\n", nx, ny, nz));
 
-    x = BYTE_TO_FLOAT(nx);
-    y = BYTE_TO_FLOAT(ny);
-    z = BYTE_TO_FLOAT(nz);
-   
-    _gamma_Normal3f(x,y,z);
+    _gamma_Normal3f((GLfloat)nx,(GLfloat)ny,(GLfloat)nz);
 }
 
 void _gamma_Normal3bv(const GLbyte *v)
 {
-    GLfloat p[3];
-
     DEBUG_GLCMDS(("Normal3bv: %d %d %d\n", v[0], v[1], v[2]));
 
-    p[0] = BYTE_TO_FLOAT(v[0]);
-    p[1] = BYTE_TO_FLOAT(v[1]);
-    p[2] = BYTE_TO_FLOAT(v[2]);
-   
-    _gamma_Normal3fv(p);
+    _gamma_Normal3f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2]);
 }
 
 void _gamma_Normal3d(GLdouble nx, GLdouble ny, GLdouble nz)
@@ -2518,7 +2506,7 @@ void _gamma_Normal3dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Normal3dv: %f %f %f\n", v[0], v[1], v[2]));
 
-    _gamma_Normal3fv((GLfloat*)v);
+    _gamma_Normal3f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2]);
 }
 
 void _gamma_Normal3f(GLfloat nx, GLfloat ny, GLfloat nz)
@@ -2535,62 +2523,35 @@ void _gamma_Normal3fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Normal3fv: %f %f %f\n", v[0], v[1], v[2]));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Nz, v[2]);
-    WRITEF(gCCPriv->buf, Ny, v[1]);
-    WRITEF(gCCPriv->buf, Nx, v[0]);
+    _gamma_Normal3f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2]);
 }
 
 void _gamma_Normal3i(GLint nx, GLint ny, GLint nz)
 {
-    GLfloat x,y,z;
-
     DEBUG_GLCMDS(("Normal3i: %d %d %d\n", (int)nx, (int)ny, (int)nz));
 
-    x = INT_TO_FLOAT(nx);
-    y = INT_TO_FLOAT(ny);
-    z = INT_TO_FLOAT(nz);
-
-    _gamma_Normal3f(x,y,z);
+    _gamma_Normal3f((GLfloat)nx,(GLfloat)ny,(GLfloat)nz);
 }
 
 void _gamma_Normal3iv(const GLint *v)
 {
-    GLfloat p[3];
-
     DEBUG_GLCMDS(("Normal3iv: %d %d %d\n", (int)v[0], (int)v[1], (int)v[2]));
 
-    p[0] = INT_TO_FLOAT(v[0]);
-    p[1] = INT_TO_FLOAT(v[1]);
-    p[2] = INT_TO_FLOAT(v[2]);
-
-    _gamma_Normal3fv(p);
+    _gamma_Normal3f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2]);
 }
 
 void _gamma_Normal3s(GLshort nx, GLshort ny, GLshort nz)
 {
-    GLfloat x,y,z;
-
     DEBUG_GLCMDS(("Normal3s: %d %d %d\n", nx, ny, nz));
 
-    x = SHORT_TO_FLOAT(nx);
-    y = SHORT_TO_FLOAT(ny);
-    z = SHORT_TO_FLOAT(nz);
-
-    _gamma_Normal3f(x,y,z);
+    _gamma_Normal3f((GLfloat)nx,(GLfloat)ny,(GLfloat)nz);
 }
 
 void _gamma_Normal3sv(const GLshort *v)
 {
-    GLfloat p[3];
-
     DEBUG_GLCMDS(("Normal3sv: %d %d %d\n", v[0], v[1], v[2]));
 
-    p[0] = SHORT_TO_FLOAT(v[0]);
-    p[1] = SHORT_TO_FLOAT(v[1]);
-    p[2] = SHORT_TO_FLOAT(v[2]);
-
-    _gamma_Normal3fv(p);
+    _gamma_Normal3f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2]);
 }
 
 void _gamma_NormalPointer(GLenum type, GLsizei stride, const GLvoid *pointer)
