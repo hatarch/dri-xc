@@ -205,6 +205,10 @@ GLint __glTexParameterfv_size(GLenum e)
       case GL_TEXTURE_BASE_LEVEL:
       case GL_TEXTURE_MAX_LEVEL:
 	return 1;
+      case GL_TEXTURE_COMPARE_MODE_ARB: /* GL_ARB_shadow */
+      case GL_TEXTURE_COMPARE_FUNC_ARB: /* GL_ARB_shadow */
+      case GL_TEXTURE_COMPARE_FAIL_VALUE_ARB: /* GL_ARB_shadow_ambient */
+	return 1;
       default:
 	return 0;
     }
@@ -267,6 +271,7 @@ GLint __glTexImage1D_size(GLenum format, GLenum type, GLsizei w)
       case GL_ALPHA:
       case GL_LUMINANCE:
       case GL_INTENSITY:
+      case GL_DEPTH_COMPONENT:
 	elements = 1;
 	break;
       case GL_LUMINANCE_ALPHA:
@@ -347,6 +352,7 @@ GLint __glTexImage2D_size(GLenum format, GLenum type, GLsizei w, GLsizei h)
       case GL_ALPHA:
       case GL_LUMINANCE:
       case GL_INTENSITY:
+      case GL_DEPTH_COMPONENT:
 	elements = 1;
 	break;
       case GL_LUMINANCE_ALPHA:
