@@ -94,14 +94,6 @@ extern void r200WaitForIdleLocked( r200ContextPtr rmesa );
 extern void r200InitIoctlFuncs( GLcontext *ctx );
 extern void r200GetAllParams( r200ContextPtr rmesa );
 
-/* r200_compat.c:
- */
-extern void r200CompatEmitPrimitive( r200ContextPtr rmesa,
-				       GLuint vertex_format,
-				       GLuint hw_primitive,
-				       GLuint nrverts );
-
-
 /* ================================================================
  * Helper macros:
  */

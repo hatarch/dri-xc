@@ -275,15 +275,6 @@ struct r200_state_atom {
 #define TF_TFACTOR_5                6
 #define TF_STATE_SIZE               7
 
-#define MSEL_CMD_0                 0
-#define MSEL_MATRIX_SELECT_0       1
-#define MSEL_MATRIX_SELECT_1       2
-#define MSEL_MATRIX_SELECT_2       3
-#define MSEL_MATRIX_SELECT_3       4
-#define MSEL_MATRIX_SELECT_4       5
-#define MSEL_MATRIX_SELECT_5       6
-#define MSEL_STATE_SIZE            7
-
 #define TCL_CMD_0                 0
 #define TCL_LIGHT_MODEL_CTL_0     1
 #define TCL_LIGHT_MODEL_CTL_1     2
@@ -294,6 +285,14 @@ struct r200_state_atom {
 #define TCL_CMD_1                 7
 #define TCL_UCP_VERT_BLEND_CTL    8
 #define TCL_STATE_SIZE            9
+
+#define MSL_CMD_0                     0
+#define MSL_MATRIX_SELECT_0           1
+#define MSL_MATRIX_SELECT_1           2
+#define MSL_MATRIX_SELECT_2           3
+#define MSL_MATRIX_SELECT_3           4
+#define MSL_MATRIX_SELECT_4           5
+#define MSL_STATE_SIZE                6
 
 #define TCG_CMD_0                 0
 #define TCG_TEX_PROC_CTL_2            1
@@ -446,8 +445,8 @@ struct r200_hw_state {
    struct r200_state_atom vap;
    struct r200_state_atom vtx;
    struct r200_state_atom tcl;
+   struct r200_state_atom msl;
    struct r200_state_atom tcg;
-   struct r200_state_atom msel;
    struct r200_state_atom msc;
    struct r200_state_atom tf;
    struct r200_state_atom tex[2];

@@ -66,7 +66,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_MAX_SETUP	0x40
 
 static void flush_last_swtcl_prim( r200ContextPtr rmesa  );
-static void flush_last_swtcl_prim_compat( r200ContextPtr rmesa );
 
 static struct {
    void                (*emit)( GLcontext *, GLuint, GLuint, void *, GLuint );
@@ -288,8 +287,7 @@ static void r200RenderStart( GLcontext *ctx )
    }
    
    if (rmesa->dma.flush != 0 && 
-       rmesa->dma.flush != flush_last_swtcl_prim &&
-       rmesa->dma.flush != flush_last_swtcl_prim_compat)
+       rmesa->dma.flush != flush_last_swtcl_prim)
       rmesa->dma.flush( rmesa );
 }
 
@@ -403,45 +401,6 @@ static void flush_last_swtcl_prim( r200ContextPtr rmesa  )
 }
 
 
-static void flush_last_swtcl_prim_compat( r200ContextPtr rmesa )
-{
-   struct r200_dma_region *current = &rmesa->dma.current;
-
-   if (R200_DEBUG & DEBUG_IOCTL)
-      fprintf(stderr, "%s buf %p start %d ptr %d\n", 
-	      __FUNCTION__,
-	      current->buf,
-	      current->start,
-	      current->ptr);
-
-   assert (!(rmesa->swtcl.hw_primitive & R200_VF_PRIM_WALK_IND));
-   assert (current->start + 
-	   rmesa->swtcl.numverts * rmesa->swtcl.vertex_size * 4 ==
-	   current->ptr);
-   assert (current->start == 0);
-
-   if (current->ptr && current->buf) {
-      assert (current->buf->refcount == 1);
-
-      r200CompatEmitPrimitive( rmesa,
-				 rmesa->swtcl.vertex_format,
-				 rmesa->swtcl.hw_primitive,
-				 rmesa->swtcl.numverts);
-      
-      /* The buffer has been released:
-       */
-      FREE(current->buf);
-      current->buf = 0;
-      current->start = 0;
-      current->ptr = current->end;
-
-   }
-
-   rmesa->swtcl.numverts = 0;
-   rmesa->dma.flush = 0;
-}
-
-
 /* Alloc space in the current dma region.
  */
 static __inline void *r200AllocDmaLowVerts( r200ContextPtr rmesa,
@@ -457,8 +416,7 @@ static __inline void *r200AllocDmaLowVerts( r200ContextPtr rmesa,
    }
 
    assert( vsize == rmesa->swtcl.vertex_size * 4 );
-   assert( rmesa->dma.flush == flush_last_swtcl_prim ||
-	   rmesa->dma.flush == flush_last_swtcl_prim_compat);
+   assert( rmesa->dma.flush == flush_last_swtcl_prim );
    assert (rmesa->dma.current.start + 
 	   rmesa->swtcl.numverts * rmesa->swtcl.vertex_size * 4 ==
 	   rmesa->dma.current.ptr);

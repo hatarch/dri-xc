@@ -36,7 +36,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_state.h"
 #include "r200_ioctl.h"
 #include "r200_tcl.h"
-#include "r200_sanity.h"
 
 #include "mem.h"
 #include "macros.h"
@@ -301,17 +300,6 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
       fprintf(stderr, "%s: Releasing %d buffers\n", __FUNCTION__,
 	      rmesa->dma.nr_released_bufs);
 
-
-   if (R200_DEBUG & DEBUG_SANITY) {
-      if (rmesa->state.scissor.enabled) 
-	 ret = r200SanityCmdBuffer( rmesa, 
-				      rmesa->state.scissor.numClipRects,
-				      rmesa->state.scissor.pClipRects);
-      else
-	 ret = r200SanityCmdBuffer( rmesa, 
-				      rmesa->numClipRects,
-				      rmesa->pClipRects);
-   }
 
    cmd.bufsz = rmesa->store.cmd_used;
    cmd.buf = rmesa->store.cmd_buf;

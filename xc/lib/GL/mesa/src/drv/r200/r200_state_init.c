@@ -226,20 +226,22 @@ void r200InitState( r200ContextPtr rmesa )
    ALLOC_STATE( lin, always, LIN_STATE_SIZE, "LIN/line", 0 );
    ALLOC_STATE( msk, always, MSK_STATE_SIZE, "MSK/mask", 0 );
    ALLOC_STATE( vpt, always, VPT_STATE_SIZE, "VPT/viewport", 0 );
-   ALLOC_STATE( vtx, always, VTX_STATE_SIZE, "VTX/vertex", 1 );
-   ALLOC_STATE( tcl, always, TCL_STATE_SIZE, "TCL/tcl", 1 );
-   ALLOC_STATE( tcg, tcl_tex_any, TCG_STATE_SIZE, "TCG/texcoordgen", 1 );
-   ALLOC_STATE( tcl, always, TCL_STATE_SIZE, "TCL/tcl", 1 );
+   ALLOC_STATE( vtx, always, VTX_STATE_SIZE, "VTX/vertex", 0 );
+   ALLOC_STATE( vap, always, VAP_STATE_SIZE, "VAP/vap", 0 );
    ALLOC_STATE( msc, always, MSC_STATE_SIZE, "MSC/misc", 0 );
    ALLOC_STATE( zbs, always, ZBS_STATE_SIZE, "ZBS/zbias", 0 );
+   ALLOC_STATE( tf, tex_any, TF_STATE_SIZE, "TF/tfactor", 0 );
+   ALLOC_STATE( tex[0], tex0, TEX_STATE_SIZE, "TEX/tex-0", 0 );
+   ALLOC_STATE( tex[1], tex1, TEX_STATE_SIZE, "TEX/tex-1", 0 );
+
+   ALLOC_STATE( tcl, always, TCL_STATE_SIZE, "TCL/tcl", 1 );
+   ALLOC_STATE( msl, always, MSL_STATE_SIZE, "MSL/matrix-select", 1 );
+   ALLOC_STATE( tcg, tcl_tex_any, TCG_STATE_SIZE, "TCG/texcoordgen", 1 );
    ALLOC_STATE( mtl[0], tcl_lighting, MTL_STATE_SIZE, "MTL0/material0", 1 );
    ALLOC_STATE( grd, always, GRD_STATE_SIZE, "GRD/guard-band", 1 );
    ALLOC_STATE( fog, fog, FOG_STATE_SIZE, "FOG/fog", 1 );
    ALLOC_STATE( glt, tcl_lighting, GLT_STATE_SIZE, "GLT/light-global", 1 );
    ALLOC_STATE( eye, tcl_lighting, EYE_STATE_SIZE, "EYE/eye-vector", 1 );
-   ALLOC_STATE( tf, tex_any, TF_STATE_SIZE, "TF/tfactor", 0 );
-   ALLOC_STATE( tex[0], tex0, TEX_STATE_SIZE, "TEX/tex-0", 0 );
-   ALLOC_STATE( tex[1], tex1, TEX_STATE_SIZE, "TEX/tex-1", 0 );
    ALLOC_STATE( mat[0], tcl, MAT_STATE_SIZE, "MAT/modelproject", 1 );
    ALLOC_STATE( mat[1], tcl_eyespace_or_fog, MAT_STATE_SIZE, "MAT/modelview", 1 );
    ALLOC_STATE( mat[2], tcl_eyespace_or_lighting, MAT_STATE_SIZE, "MAT/it-modelview", 1 );
@@ -281,6 +283,8 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.tex[1].cmd[TEX_CMD_2] = cmdpkt(R200_EMIT_PP_TXCBLEND_1);
    rmesa->hw.zbs.cmd[ZBS_CMD_0] = cmdpkt(RADEON_EMIT_SE_ZBIAS_FACTOR);
    rmesa->hw.tcl.cmd[TCL_CMD_0] = cmdpkt(R200_EMIT_TCL_LIGHT_MODEL_CTL_0);
+   rmesa->hw.msl.cmd[MSL_CMD_0] = cmdpkt(R200_EMIT_MATRIX_SELECT_0);
+   rmesa->hw.vap.cmd[VAP_CMD_0] = cmdpkt(R200_EMIT_VAP_CTL);
    rmesa->hw.mtl[0].cmd[MTL_CMD_0] = 
       cmdvec( R200_VS_MAT_0_EMISS, 1, 16 );
    rmesa->hw.grd.cmd[GRD_CMD_0] = 
@@ -497,20 +501,20 @@ void r200InitState( r200ContextPtr rmesa )
 
 
    /* Matrix selection */
-   rmesa->hw.msel.cmd[MSEL_MATRIX_SELECT_0] = 
+   rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_0] = 
       (MODEL << R200_MODELVIEW_0_SHIFT);
    
-   rmesa->hw.msel.cmd[MSEL_MATRIX_SELECT_1] = 
+   rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_1] = 
        (MODEL_IT << R200_IT_MODELVIEW_0_SHIFT);
 
-   rmesa->hw.msel.cmd[MSEL_MATRIX_SELECT_2] = 
+   rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_2] = 
       (MODEL_PROJ << R200_MODELPROJECT_0_SHIFT);
 
-   rmesa->hw.msel.cmd[MSEL_MATRIX_SELECT_3] = 
+   rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_3] = 
       ((TEXMAT_0 << R200_TEXMAT_0_SHIFT) |
        (TEXMAT_1 << R200_TEXMAT_1_SHIFT));
 
-   rmesa->hw.msel.cmd[MSEL_MATRIX_SELECT_4] = 0;
+   rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_4] = 0;
 
 
    /* General TCL state */
