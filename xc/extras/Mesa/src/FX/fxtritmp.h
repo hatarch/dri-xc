@@ -308,21 +308,13 @@ static void TAG(fx_line)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint pv)
 
    if (IND & FX_FLAT) 
    {
-      FX_VB_COLOR(fxMesa, color[pv]);
-      if (IND & FX_ANTIALIAS)
-#if FX_USE_PARGB
-      {
-        GLuint v1argb = v1->argb;
-        GLuint v2argb = v2->argb;
-	v1->argb = (color[pv][ACOMP] << 24) | (v1argb & 0x00FFFFFF);
-	v2->argb = (color[pv][ACOMP] << 24) | (v2argb & 0x00FFFFFF);
-      }
-#else
-	v1->a = v2->a = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[pv][3]);
-#endif 
+      /* Flat shading seems broke. Explicitly set vertex colors to same color */
+      GOURAUD2(v1,color[pv]);
+      GOURAUD2(v2,color[pv]);
    } 
    else if (IND & FX_TWOSIDE) 
    {
+      /* XXX use signed area of the polygon to determine front/back color choice */
       GOURAUD2(v1,color[e1]); 
       GOURAUD2(v2,color[e2]); 
    }
