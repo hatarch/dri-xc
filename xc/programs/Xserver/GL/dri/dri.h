@@ -71,6 +71,7 @@ typedef int DRIWindowRequests;
 
 
 typedef void (*ClipNotifyPtr)( WindowPtr, int, int );
+typedef void (*AdjustFramePtr)(int scrnIndex, int x, int y, int flags);
 
 
 /*
@@ -87,6 +88,7 @@ typedef struct {
     ValidateTreeProcPtr          ValidateTree;
     PostValidateTreeProcPtr      PostValidateTree;
     ClipNotifyPtr                ClipNotify;
+    AdjustFramePtr               AdjustFrame;
 } DRIWrappedFuncsRec, *DRIWrappedFuncsPtr;
 
 
@@ -294,6 +296,8 @@ extern drmContext DRIGetContext(ScreenPtr pScreen);
 extern void DRIQueryVersion(int *majorVersion,
                             int *minorVersion,
                             int *patchVersion);
+
+extern void DRIAdjustFrame(int scrnIndex, int x, int y, int flags);
 
 #define _DRI_H_
 
