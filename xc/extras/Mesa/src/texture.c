@@ -32,6 +32,7 @@
 #include "macros.h"
 #include "mmath.h"
 #include "pb.h"
+#include "teximage.h"
 #include "texture.h"
 #include "types.h"
 #include "xform.h"
@@ -245,11 +246,13 @@ static void palette_sample(const struct gl_texture_object *tObj,
    GLenum format;
 
    if (ctx->Texture.SharedPalette) {
-      palette = ctx->Texture.Palette.Table;
+      ASSERT(ctx->Texture.Palette.TableType == GL_UNSIGNED_BYTE);
+      palette = (const GLubyte *) ctx->Texture.Palette.Table;
       format = ctx->Texture.Palette.Format;
    }
    else {
-      palette = tObj->Palette.Table;
+      ASSERT(tObj->Palette.TableType == GL_UNSIGNED_BYTE);
+      palette = (const GLubyte *) tObj->Palette.Table;
       format = tObj->Palette.Format;
    }
 
@@ -532,10 +535,10 @@ static void sample_1d_linear( const struct gl_texture_object *tObj,
    }
 
    {
-      GLfloat a = myFrac(u);
+      const GLfloat a = myFrac(u);
       /* compute sample weights in fixed point in [0,WEIGHT_SCALE] */
-      GLint w0 = (GLint) ((1.0F-a) * WEIGHT_SCALE + 0.5F);
-      GLint w1 = (GLint) (      a  * WEIGHT_SCALE + 0.5F);
+      const GLint w0 = (GLint) ((1.0F-a) * WEIGHT_SCALE + 0.5F);
+      const GLint w1 = (GLint) (      a  * WEIGHT_SCALE + 0.5F);
 
       GLubyte t0[4], t1[4];  /* texels */
 
@@ -614,7 +617,7 @@ sample_1d_nearest_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];
-      GLfloat f = myFrac(lambda);
+      const GLfloat f = myFrac(lambda);
       sample_1d_nearest( tObj, tObj->Image[level  ], s, t0 );
       sample_1d_nearest( tObj, tObj->Image[level+1], s, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -643,7 +646,7 @@ sample_1d_linear_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];
-      GLfloat f = myFrac(lambda);
+      const GLfloat f = myFrac(lambda);
       sample_1d_linear( tObj, tObj->Image[level  ], s, t0 );
       sample_1d_linear( tObj, tObj->Image[level+1], s, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -906,13 +909,13 @@ static void sample_2d_linear( const struct gl_texture_object *tObj,
    }
 
    {
-      GLfloat a = myFrac(u);
-      GLfloat b = myFrac(v);
+      const GLfloat a = myFrac(u);
+      const GLfloat b = myFrac(v);
       /* compute sample weights in fixed point in [0,WEIGHT_SCALE] */
-      GLint w00 = (GLint) ((1.0F-a)*(1.0F-b) * WEIGHT_SCALE + 0.5F);
-      GLint w10 = (GLint) (      a *(1.0F-b) * WEIGHT_SCALE + 0.5F);
-      GLint w01 = (GLint) ((1.0F-a)*      b  * WEIGHT_SCALE + 0.5F);
-      GLint w11 = (GLint) (      a *      b  * WEIGHT_SCALE + 0.5F);
+      const GLint w00 = (GLint) ((1.0F-a)*(1.0F-b) * WEIGHT_SCALE + 0.5F);
+      const GLint w10 = (GLint) (      a *(1.0F-b) * WEIGHT_SCALE + 0.5F);
+      const GLint w01 = (GLint) ((1.0F-a)*      b  * WEIGHT_SCALE + 0.5F);
+      const GLint w11 = (GLint) (      a *      b  * WEIGHT_SCALE + 0.5F);
       GLubyte t00[4];
       GLubyte t10[4];
       GLubyte t01[4];
@@ -1008,7 +1011,7 @@ sample_2d_nearest_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];  /* texels */
-      GLfloat f = myFrac(lambda);
+      const GLfloat f = myFrac(lambda);
       sample_2d_nearest( tObj, tObj->Image[level  ], s, t, t0 );
       sample_2d_nearest( tObj, tObj->Image[level+1], s, t, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -1037,7 +1040,7 @@ sample_2d_linear_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];  /* texels */
-      GLfloat f = myFrac(lambda);
+      const GLfloat f = myFrac(lambda);
       sample_2d_linear( tObj, tObj->Image[level  ], s, t, t0 );
       sample_2d_linear( tObj, tObj->Image[level+1], s, t, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -1385,9 +1388,9 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
    }
 
    {
-      GLfloat a = myFrac(u);
-      GLfloat b = myFrac(v);
-      GLfloat c = myFrac(w);
+      const GLfloat a = myFrac(u);
+      const GLfloat b = myFrac(v);
+      const GLfloat c = myFrac(w);
       /* compute sample weights in fixed point in [0,WEIGHT_SCALE] */
       GLint w000 = (GLint) ((1.0F-a)*(1.0F-b)*(1.0F-c) * WEIGHT_SCALE + 0.5F);
       GLint w100 = (GLint) (      a *(1.0F-b)*(1.0F-c) * WEIGHT_SCALE + 0.5F);
@@ -1525,7 +1528,7 @@ sample_3d_nearest_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];  /* texels */
-      GLfloat f = myFrac(lambda);
+      const GLfloat f = myFrac(lambda);
       sample_3d_nearest( tObj, tObj->Image[level  ], s, t, r, t0 );
       sample_3d_nearest( tObj, tObj->Image[level+1], s, t, r, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -1553,7 +1556,7 @@ sample_3d_linear_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];  /* texels */
-      GLfloat f = myFrac(lambda);
+      const GLfloat f = myFrac(lambda);
       sample_3d_linear( tObj, tObj->Image[level  ], s, t, r, t0 );
       sample_3d_linear( tObj, tObj->Image[level+1], s, t, r, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -2096,8 +2099,15 @@ void gl_texture_pixels( GLcontext *ctx, GLuint texUnit, GLuint n,
    if (ctx->Texture.Enabled & mask) {
       const struct gl_texture_unit *textureUnit = &ctx->Texture.Unit[texUnit];
       if (textureUnit->Current && textureUnit->Current->SampleFunc) {
-
          GLubyte texel[PB_SIZE][4];
+
+	 if (textureUnit->LodBias != 0.0F) {
+	    /* apply LOD bias, but don't clamp yet */
+            GLuint i;
+	    for (i=0;i<n;i++) {
+	       lambda[i] += textureUnit->LodBias;
+	    }
+	 }
 
          if (textureUnit->Current->MinLod != -1000.0
              || textureUnit->Current->MaxLod != 1000.0) {
@@ -2108,6 +2118,38 @@ void gl_texture_pixels( GLcontext *ctx, GLuint texUnit, GLuint n,
             for (i=0;i<n;i++) {
                GLfloat l = lambda[i];
                lambda[i] = CLAMP(l, min, max);
+            }
+         }
+
+         /* fetch texture images from device driver, if needed */
+         {
+            static const GLenum targets[] = {GL_TEXTURE_1D, GL_TEXTURE_2D, GL_TEXTURE_3D};
+            struct gl_texture_object *texObj = textureUnit->Current;
+            GLboolean needLambda = (texObj->MinFilter != texObj->MagFilter);
+            GLenum target = targets[texObj->Dimensions - 1];
+            if (needLambda) {
+               GLint level;
+               /* Get images for all mipmap levels.  We might not need them
+                * all but this is easier.  We're on a (slow) software path
+                * anyway.
+                */
+               for (level = 0; level <= texObj->P; level++) {
+                  struct gl_texture_image *texImg = texObj->Image[level];
+                  if (!texImg->Data) {
+                     _mesa_get_teximage_from_driver(ctx, target, level, texObj);
+                     if (!texImg->Data)
+                        return;  /* out of memory */
+                  }
+               }
+            }
+            else {
+               GLint level = texObj->BaseLevel;
+               struct gl_texture_image *texImg = texObj->Image[level];
+               if (!texImg->Data) {
+                  _mesa_get_teximage_from_driver(ctx, target, level, texObj);
+                  if (!texImg->Data)
+                     return;  /* out of memory */
+               }
             }
          }
 

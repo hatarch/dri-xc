@@ -1,9 +1,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.1
+ * Version:  3.3
  * 
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -24,15 +24,11 @@
  */
 
 
-
-
-
 #ifndef PB_H
 #define PB_H
 
 
 #include "types.h"
-
 
 
 /*
@@ -44,7 +40,7 @@
 struct pixel_buffer {
 	GLint x[PB_SIZE];         /* X window coord in [0,MAX_WIDTH) */
 	GLint y[PB_SIZE];         /* Y window coord in [0,MAX_HEIGHT) */
-	GLdepth z[PB_SIZE];       /* Z window coord in [0,MAX_DEPTH] */
+	GLdepth z[PB_SIZE];       /* Z window coord in [0,Visual.MaxDepth] */
 	GLubyte rgba[PB_SIZE][4]; /* Colors */
 	GLubyte spec[PB_SIZE][3]; /* Separate specular colors */
 	GLuint i[PB_SIZE];        /* Index */
@@ -61,8 +57,6 @@ struct pixel_buffer {
 
 
 
-
-
 /*
  * Set the color used for all subsequent pixels in the buffer.
  */
@@ -71,7 +65,7 @@ struct pixel_buffer {
 	 || (PB)->color[BCOMP]!=(B) || (PB)->color[ACOMP]!=(A)	\
 	 || !(PB)->mono) {					\
 		gl_flush_pb( ctx );				\
-	}								\
+	}							\
 	(PB)->color[RCOMP] = R;					\
 	(PB)->color[GCOMP] = G;					\
 	(PB)->color[BCOMP] = B;					\

@@ -1,12 +1,12 @@
 XCOMM $XFree86: xc/lib/GL/mesa/src/drv/gamma/Imakefile,v 1.8 2000/03/02 16:07:35 martin Exp $
 
+
 #define DoNormalLib NormalLibGlx
 #define DoSharedLib SharedLibGlx
 #define DoExtraLib SharedLibGlx
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
 
-LinkSourceFile(xmesaP.h, ../../../../../../extras/Mesa/src/X)
 LinkSourceFile(glapi.h, ../../../../../../extras/Mesa/src)
 
 
