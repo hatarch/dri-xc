@@ -1129,7 +1129,7 @@ read_R8G8B8A8_pixels(const GLcontext * ctx,
                 FXFALSE,                                            \
                 &info)) {
 #define WRITE_FB_SPAN_UNLOCK(target_buffer)                         \
-    grLfbUnlock(GR_LFB_READ_ONLY, target_buffer);                   \
+    grLfbUnlock(GR_LFB_WRITE_ONLY, target_buffer);                  \
   }                                                                 \
   END_BOARD_LOCK();
 
@@ -1373,7 +1373,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
             GetBackBufferInfo(&backBufferInfo);
             READ_FB_SPAN_LOCK(read_info, GR_BUFFER_AUXBUFFER);
             WRITE_FB_SPAN_LOCK(write_info, GR_BUFFER_AUXBUFFER,
-                               GR_LFBWRITEMODE_Z32);
+                               GR_LFBWRITEMODE_ANY);
             generate_vismask(fxMesa, x, y, n, visMask);
             {
                 LFBParameters ReadParams;
@@ -1447,7 +1447,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
             GetBackBufferInfo(&backBufferInfo);
             READ_FB_SPAN_LOCK(read_info, GR_BUFFER_AUXBUFFER);
             WRITE_FB_SPAN_LOCK(write_info,
-                               GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_Z32);
+                               GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_ANY);
             generate_vismask(fxMesa, x, y, n, visMask);
             {
                 LFBParameters ReadParams;
@@ -1580,7 +1580,7 @@ fxDDWriteDepthPixels(GLcontext * ctx,
         GetBackBufferInfo(&backBufferInfo);
         READ_FB_SPAN_LOCK(read_info, GR_BUFFER_AUXBUFFER);
         WRITE_FB_SPAN_LOCK(write_info,
-                           GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_Z32);
+                           GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_ANY);
         {
             LFBParameters ReadParams;
             GetFbParams(fxMesa, &read_info, &backBufferInfo,
@@ -1687,7 +1687,7 @@ write_stencil_span(GLcontext * ctx, GLuint n, GLint x, GLint y,
     GrLfbInfo_t backBufferInfo;
 
     GetBackBufferInfo(&backBufferInfo);
-    WRITE_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_Z32);
+    WRITE_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_ANY);
     {
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
         const GLint winX = fxMesa->x_offset;
@@ -1787,7 +1787,7 @@ write_stencil_pixels(GLcontext * ctx, GLuint n,
     GrLfbInfo_t backBufferInfo;
 
     GetBackBufferInfo(&backBufferInfo);
-    WRITE_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_Z32);
+    WRITE_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_ANY);
     {
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
         const GLint winX = fxMesa->x_offset;
