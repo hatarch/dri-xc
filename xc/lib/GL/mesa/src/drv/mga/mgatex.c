@@ -625,14 +625,24 @@ static void mgaDDTexSubImage( GLcontext *ctx, GLenum target,
    mgaTextureObjectPtr t;
 
    t = (mgaTextureObjectPtr) tObj->DriverData;
-   if (t) {
+
+
+   /* just free the mga texture if it exists, it will be recreated at
+      mgaUpdateTextureState time. */  
+   t = (mgaTextureObjectPtr) tObj->DriverData;
+   if ( t ) {
       if (t->bound) FLUSH_BATCH(mmesa);
-      LOCK_HARDWARE( mmesa );
-      /* the texture currently exists, so directly update it */
-      mgaUploadSubImageLocked( mmesa, t, level, 
-			       xoffset, yoffset, width, height );
-      UNLOCK_HARDWARE( mmesa );
+      /* if this is the current object, it will force an update */
+      mgaDestroyTexObj( mmesa, t );
+      mmesa->new_state |= MGA_NEW_TEXTURE;
    }
+
+
+
+#if 0
+   /* the texture currently exists, so directly update it */
+   mgaUploadSubImage( t, level, xoffset, yoffset, width, height );
+#endif
 }
 
 
