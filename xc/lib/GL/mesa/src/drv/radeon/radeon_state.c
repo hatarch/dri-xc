@@ -1055,8 +1055,14 @@ static void radeonLightfv( GLcontext *ctx, GLenum light,
 
    case GL_POSITION: {
       /* positions picked up in update_light, but can do flag here */	
-      GLuint flag = (p&1)? RADEON_LIGHT_1_IS_LOCAL : RADEON_LIGHT_0_IS_LOCAL;
+      GLuint flag;
       GLuint idx = TCL_PER_LIGHT_CTL_0 + p/2;
+
+      /* FIXME: Set RANGE_ATTEN only when needed */
+      if (p&1) 
+	 flag = RADEON_LIGHT_1_IS_LOCAL | RADEON_LIGHT_1_ENABLE_RANGE_ATTEN;
+      else
+	 flag = RADEON_LIGHT_0_IS_LOCAL | RADEON_LIGHT_0_ENABLE_RANGE_ATTEN;
 
       RADEON_STATECHANGE(rmesa, tcl);
       if (l->EyePosition[3] != 0.0F)
