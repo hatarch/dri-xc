@@ -1,3 +1,5 @@
+XCOMM $XFree86$
+
             SRCS = xdriinfo.c
             OBJS = xdriinfo.o
  LOCAL_LIBRARIES = $(XLIB) $(GLXLIB)
@@ -10,4 +12,4 @@ InstallProgram(xdriinfo,$(BINDIR))
 
 DependTarget()
 
-/* InstallManPage(xdriinfo,$(MANDIR)) */
+InstallManPage(xdriinfo,$(MANDIR))
