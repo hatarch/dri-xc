@@ -37,12 +37,14 @@ See the Release Notes for non-OS dependent new features in XFree86 4.0.2.
 
 3.1  New OS dependent features in 4.0.2
 
-   o Support for the OpenBSD ports tree
+   o Support for the OpenBSD ports tree,
 
    o Preliminary support for the powerpc architecture (clients build and
-     work, the server doesn't work yet)
+     work, the server doesn't work yet),
 
-   o Xdm now writes an utmp entry
+   o xdm now writes an utmp entry,
+
+   o startx now creates an Xauthority magic cookie for the display.
 
 3.2  New OS dependent features in 4.0.1
 
@@ -185,6 +187,38 @@ To enable the aperture driver, once included in the kernel, set
 
 in /etc/sysctl.conf.
 
+Some drivers need a patch to the aperture driver in the kernel to work cor-
+rectly with int10 support. If you get warning from xf86ReadBIOS like this
+one:
+
+     (II) checkDevMem: using aperture driver /dev/xf86
+     (WW) xf86ReadBIOS: /dev/mem mmap[s=600,a=0,o=0] failed (Invalid argument)
+
+you should patch your kernel and rebuild it. Until it's integrated in
+OpenBSD-current, or a better fix is found, the patch is available at
+ftp://ftp.laas.fr/pub/ii/matthieu/OpenBSD/patch-kernel-xf4.
+
+I've also included it below, if you want to edit the source file by hand.
+
+     Index: sys/arch/i386/i386/mem.c
+     ===================================================================
+     RCS file: /cvs/src/sys/arch/i386/i386/mem.c,v
+     retrieving revision 1.14
+     diff -u -r1.14 mem.c
+     --- sys/arch/i386/i386/mem.c  1999/11/20 11:11:28 1.14
+     +++ sys/arch/i386/i386/mem.c  2000/11/13 10:54:22
+     @@ -269,8 +269,8 @@
+      /* minor device 4 is aperture driver */
+          case 4:
+               if (allowaperture &&
+     -             (((off >= VGA_START && off <= BIOS_END) ||
+     -             (unsigned)off > (unsigned)ctob(physmem))))
+     +             (off <= BIOS_END ||
+     +              (unsigned)off > (unsigned)ctob(physmem)))
+                    return i386_btop(off);
+               else
+                    return -1;
+
 Another (less recommended) way to enable linear memory and I/O ports access
 is to disable the kernel security feature by adding ``option INSECURE'' in
 your kernel configuration file and build a new kernel.  You will also need to
@@ -242,7 +276,7 @@ OpenBSD/powerpc and on OpenBSD/i386 -current  can be built by adding:
 
       #define XFree86ConsoleDefines -DWSCONS_SUPPORT
 
-to xc/config/host.def before rebuilding the server.  This has not been tor-
+to xc/config/host.def before rebuilding the server.  This has not been thor-
 oughly tested, except on the macppc.
 
 8.2  Building on other architectures
@@ -264,7 +298,7 @@ Many thanks to all people who contributed to make XFree86 work on *BSD, in
 particular, David Dawes, Pace Willison, Amancio Hasty, Christoph Robitschko,
 Nate Williams, Rod Grimes, Jack Velte and Michael Smith.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OpenBSD.sgml,v 1.12 2000/12/02 15:27:09 herrb Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OpenBSD.sgml,v 1.15 2000/12/12 18:54:29 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.OpenBSD,v 1.16 2000/12/04 21:01:00 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.OpenBSD,v 1.20 2000/12/12 19:04:02 dawes Exp $

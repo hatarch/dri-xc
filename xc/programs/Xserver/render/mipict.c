@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/mipict.c,v 1.3 2000/11/20 07:13:13 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/mipict.c,v 1.5 2000/12/07 06:11:30 keithp Exp $
  *
  * Copyright © 1999 Keith Packard
  *
@@ -28,6 +28,7 @@
 #include "windowstr.h"
 #include "mi.h"
 #include "picturestr.h"
+#include "mipict.h"
 
 int
 miCreatePicture (PicturePtr pPicture)
@@ -120,9 +121,8 @@ miValidatePicture (PicturePtr pPicture,
 		   Mask       mask)
 {
     DrawablePtr	    pDrawable = pPicture->pDrawable;
-    ScreenPtr       pScreen = pDrawable->pScreen;
 
-    if ((mask & (GCClipXOrigin|GCClipYOrigin|GCClipMask|GCSubwindowMode)) ||
+    if ((mask & (CPClipXOrigin|CPClipYOrigin|CPClipMask|CPSubwindowMode)) ||
 	(pDrawable->serialNumber != (pPicture->serialNumber & DRAWABLE_SERIAL_BITS)))
     {
 	if (pDrawable->type == DRAWABLE_WINDOW)
@@ -314,11 +314,8 @@ miComputeCompositeRegion (RegionPtr	pRegion,
 			  CARD16	width,
 			  CARD16	height)
 {
-    DrawablePtr	pDstDraw = pDst->pDrawable;
-    ScreenPtr	pScreen = pDstDraw->pScreen;    
     BoxRec	dstBox;
     RegionPtr	pDstClip = pDst->pCompositeClip;
-    int		x2, y2;
 
     miInitBox (&dstBox, xDst, yDst, width, height);
     REGION_INIT (pScreen, pRegion, &dstBox, 1);

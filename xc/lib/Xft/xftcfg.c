@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftcfg.c,v 1.4 2000/12/03 19:05:27 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftcfg.c,v 1.7 2000/12/17 09:11:37 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -179,10 +179,10 @@ _XftConfigCompareValue (XftValue    m,
 	case XftTypeString:
 	    switch (op) {
 	    case XftOpEqual:    
-		ret = strcmp (m.u.s, v.u.s) == 0;
+		ret = _XftStrCmpIgnoreCase (m.u.s, v.u.s) == 0;
 		break;
 	    case XftOpNotEqual:    
-		ret = strcmp (m.u.s, v.u.s) != 0;
+		ret = _XftStrCmpIgnoreCase (m.u.s, v.u.s) != 0;
 		break;
 	    default:
 		break;
@@ -210,7 +210,7 @@ _XftConfigMatchValueList (XftTest	*t,
     
     for (; v; v = v->next)
     {
-	if (_XftConfigCompareValue (t->value, t->op, v->value))
+	if (_XftConfigCompareValue (v->value, t->op, t->value))
 	{
 	    if (!ret)
 		ret = v;
@@ -366,11 +366,11 @@ _XftConfigEvaluate (XftPattern *p, XftExpr *e)
 		switch (e->op) {
 		case XftOpEqual:
 		    v.type = XftTypeBool;
-		    v.u.b = strcmp (vl.u.s, vr.u.s) == 0;
+		    v.u.b = _XftStrCmpIgnoreCase (vl.u.s, vr.u.s) == 0;
 		    break;
 		case XftOpNotEqual:
 		    v.type = XftTypeBool;
-		    v.u.b = strcmp (vl.u.s, vr.u.s) != 0;
+		    v.u.b = _XftStrCmpIgnoreCase (vl.u.s, vr.u.s) != 0;
 		    break;
 		case XftOpPlus:
 		    v.type = XftTypeString;
@@ -549,7 +549,7 @@ XftConfigSubstitute (XftPattern *p)
 	    if (v.type == XftTypeVoid)
 		continue;
 	    for (t = s->test, i = 0; t; t = t->next, i++)
-		if (!strcmp (t->field, e->field))
+		if (!_XftStrCmpIgnoreCase (t->field, e->field))
 		    break;
 	    switch (e->op) {
 	    case XftOpAssign:

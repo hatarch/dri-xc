@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/Xft.h,v 1.10 2000/12/03 19:03:22 keithp Exp $
+ * $XFree86: xc/lib/Xft/Xft.h,v 1.13 2000/12/08 07:51:26 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -27,6 +27,13 @@
 
 #include <X11/extensions/Xrender.h>
 #include <stdarg.h>
+
+#include <X11/Xfuncproto.h>
+#include <X11/Xosdefs.h>
+
+typedef unsigned char	XftChar8;
+typedef unsigned short	XftChar16;
+typedef unsigned int	XftChar32;
 
 #define XFT_FAMILY	    "family"	/* String */
 #define XFT_STYLE	    "style"	/* String */
@@ -149,6 +156,8 @@ typedef struct _XftObjectSet {
     const char	**objects;
 } XftObjectSet;
 
+_XFUNCPROTOBEGIN
+
 /* xftcfg.c */
 Bool
 XftConfigSubstitute (XftPattern *p);
@@ -208,6 +217,10 @@ XftDrawCreate (Display   *dpy,
 	       Visual    *visual,
 	       Colormap  colormap);
 
+XftDraw *
+XftDrawCreateBitmap (Display  *dpy,
+		     Pixmap   bitmap);
+
 void
 XftDrawChange (XftDraw	*draw,
 	       Drawable	drawable);
@@ -221,7 +234,7 @@ XftDrawString8 (XftDraw		*d,
 		XftFont		*font,
 		int		x, 
 		int		y,
-		unsigned char	*string,
+		XftChar8	*string,
 		int		len);
 
 void
@@ -230,7 +243,7 @@ XftDrawString16 (XftDraw	*draw,
 		 XftFont	*font,
 		 int		x,
 		 int		y,
-		 unsigned short	*string,
+		 XftChar16	*string,
 		 int		len);
 
 void
@@ -239,7 +252,7 @@ XftDrawString32 (XftDraw	*draw,
 		 XftFont	*font,
 		 int		x,
 		 int		y,
-		 unsigned int	*string,
+		 XftChar32	*string,
 		 int		len);
 void
 XftDrawRect (XftDraw	    *d,
@@ -250,26 +263,30 @@ XftDrawRect (XftDraw	    *d,
 	     unsigned int   height);
 
 
+Bool
+XftDrawSetClip (XftDraw	    *d,
+		Region	    r);
+
 /* xftextent.c */
 
 void
 XftTextExtents8 (Display	*dpy,
 		 XftFont	*font,
-		 unsigned char  *string, 
+		 XftChar8	*string, 
 		 int		len,
 		 XGlyphInfo	*extents);
 
 void
 XftTextExtents16 (Display	    *dpy,
 		  XftFont	    *font,
-		  unsigned short    *string, 
+		  XftChar16	    *string, 
 		  int		    len,
 		  XGlyphInfo	    *extents);
 
 void
 XftTextExtents32 (Display	*dpy,
 		  XftFont	*font,
-		  unsigned int	*string, 
+		  XftChar32	*string, 
 		  int		len,
 		  XGlyphInfo	*extents);
     
@@ -293,7 +310,7 @@ void
 XftFontClose (Display *dpy, XftFont *font);
 
 Bool
-XftGlyphExists (Display *dpy, XftFont *font, unsigned int glyph);
+XftGlyphExists (Display *dpy, XftFont *font, XftChar32 glyph);
     
 /* xftfreetype.c */
 /* xftfs.c */
@@ -431,5 +448,7 @@ XftXlfdParse (const char *xlfd_orig, Bool ignore_scalable, Bool complete);
     
 XFontStruct *
 XftCoreOpen (Display *dpy, XftPattern *pattern);
+
+_XFUNCPROTOEND
 
 #endif /* _XFT_H_ */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_video.c,v 3.42 2000/12/01 08:56:02 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_video.c,v 3.44 2000/12/06 18:08:55 eich Exp $ */
 /*
  * Copyright 1992 by Orest Zborowski <obz@Kodak.com>
  * Copyright 1993 by David Wexelblat <dwex@goblin.org>
@@ -69,7 +69,7 @@ extern void sethae(unsigned long hae);
 #  define isJensen (axpSystem == JENSEN)
 # endif
 
-# define BUS_BASE _bus_base()
+# define BUS_BASE bus_base
 
 #else 
 
@@ -421,17 +421,6 @@ unmapVidMem(int ScreenNum, pointer Base, unsigned long Size)
 /* FIXME: init this... */
 volatile unsigned char *ioBase = MAP_FAILED;
 
-void
-ppc_flush_icache(char *addr)
-{
-	__asm__ volatile (
-		"dcbf 0,%0;" 
-		"sync;" 
-		"icbi 0,%0;" 
-		"sync;" 
-		"isync;" 
-		: : "r"(addr) : "memory");
-}
 #endif
 
 void

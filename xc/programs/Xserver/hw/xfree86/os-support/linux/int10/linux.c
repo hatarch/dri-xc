@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/int10/linux.c,v 1.18 2000/11/21 23:10:40 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/int10/linux.c,v 1.19 2000/12/06 15:35:31 eich Exp $ */
 /*
  * linux specific part of the int10 module
  * Copyright 1999 Egbert Eich
@@ -426,12 +426,12 @@ do_vm86(xf86Int10InfoPtr pInt)
 void
 xf86ExecX86int10(xf86Int10InfoPtr pInt)
 {
-    setup_int(pInt);
+    int sig = setup_int(pInt);
 
     if (int_handler(pInt))
 	while(do_vm86(pInt)) {};
 
-    finish_int(pInt);
+    finish_int(pInt,sig);
 }
 
 static int

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_reg.h,v 1.4 2000/12/04 19:21:53 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_reg.h,v 1.6 2000/12/12 17:17:13 dawes Exp $ */
 /*
  * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
@@ -288,6 +288,8 @@
 #define R128_CONFIG_APER_SIZE             0x0108
 #define R128_CONFIG_BONDS                 0x00e8
 #define R128_CONFIG_CNTL                  0x00e0
+#       define APER_0_BIG_ENDIAN_16BPP_SWAP (1 << 0)
+#       define APER_0_BIG_ENDIAN_32BPP_SWAP (2 << 0)
 #define R128_CONFIG_MEMSIZE               0x00f8
 #define R128_CONFIG_MEMSIZE_EMBEDDED      0x0114
 #define R128_CONFIG_REG_1_BASE            0x010c
@@ -1092,8 +1094,8 @@
 #       define R128_SET_UP_CONTINUE       (1 << 31)
 
 #define R128_WINDOW_XY_OFFSET             0x1bcc
-#       define R128_WINDOW_Y_SHIFT        2
-#       define R128_WINDOW_X_SHIFT        18
+#       define R128_WINDOW_Y_SHIFT        4
+#       define R128_WINDOW_X_SHIFT        20
 
 #define R128_Z_OFFSET_C                   0x1c90
 #define R128_Z_PITCH_C                    0x1c94

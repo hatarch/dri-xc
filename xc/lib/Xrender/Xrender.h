@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xrender/Xrender.h,v 1.6 2000/12/03 23:41:44 keithp Exp $
+ * $XFree86: xc/lib/Xrender/Xrender.h,v 1.7 2000/12/05 03:13:30 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -27,6 +27,10 @@
 #define _XRENDER_H_
 
 #include "render.h"
+
+#include <X11/Xfuncproto.h>
+#include <X11/Xosdefs.h>
+#include <X11/Xutil.h>
 
 typedef struct {
     short   red;
@@ -120,6 +124,8 @@ typedef struct _XGlyphInfo {
     short	    yOff;
 } XGlyphInfo;
 
+_XFUNCPROTOBEGIN
+
 Bool XRenderQueryExtension (Display *dpy, int *event_basep, int *error_basep);
 
 Status XRenderQueryVersion (Display *dpy,
@@ -149,6 +155,19 @@ XRenderChangePicture (Display                   *dpy,
 		      Picture			picture,
 		      unsigned long             valuemask,
 		      XRenderPictureAttributes  *attributes);
+
+void
+XRenderSetPictureClipRectangles (Display	*dpy,
+				 Picture	picture,
+				 int		xOrigin,
+				 int		yOrigin,
+				 XRectangle	*rects,
+				 int		n);
+
+void
+XRenderSetPictureClipRegion (Display	    *dpy,
+			     Picture	    picture,
+			     Region	    r);
 
 void
 XRenderFreePicture (Display                   *dpy,
@@ -252,5 +271,7 @@ XRenderFillRectangles (Display	    *dpy,
 		       XRenderColor *color,
 		       XRectangle   *rectangles,
 		       int	    n_rects);
+
+_XFUNCPROTOEND
 
 #endif /* _XRENDER_H_ */

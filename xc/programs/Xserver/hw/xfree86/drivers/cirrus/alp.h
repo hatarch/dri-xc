@@ -1,10 +1,14 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp.h,v 1.3 2000/09/22 11:12:32 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp.h,v 1.4 2000/12/06 15:35:15 eich Exp $ */
 
 /* (c) Itai Nahshon */
 
 #ifndef ALP_H
 #define ALP_H
 
+extern ScrnInfoPtr AlpProbe(int entity);
+extern OptionInfoPtr	AlpAvailableOptions(int chipid);
+
+# ifdef _ALP_PRIVATE_
 /* Saved registers that are not part of the core VGA */
 /* CRTC >= 0x19; Sequencer >= 0x05; Graphics >= 0x09; Attribute >= 0x15 */
 
@@ -69,5 +73,6 @@ typedef struct alpRec {
 	CARD32			sr0f, sr17;
 } AlpRec, *AlpPtr;
 
+# endif /* _ALP_PRIVATE_ */
 #endif /* ALP_H */
 

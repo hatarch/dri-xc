@@ -1,5 +1,5 @@
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_acl.c,v 1.24 2000/10/17 16:53:18 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_acl.c,v 1.25 2000/12/14 16:33:10 eich Exp $ */
 
 
 
@@ -112,9 +112,8 @@ tseng_recover_timeout(TsengPtr pTseng)
 }
 
 void 
-tseng_init_acl(ScreenPtr pScreen)
+tseng_init_acl(ScrnInfoPtr pScrn)
 {
-    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     TsengPtr pTseng = TsengPTR(pScrn);
 
     PDEBUG("	tseng_init_acl\n");
