@@ -1993,6 +1993,7 @@ static void RADEONRestorePLLRegisters(ScrnInfoPtr pScrn, RADEONSavePtr restore)
     OUTPLLP(pScrn, RADEON_PPLL_DIV_3,
 	    restore->ppll_div_3, ~RADEON_PPLL_FB3_DIV_MASK);
     RADEONPLLWriteUpdate(pScrn);
+    RADEONPLLWaitForReadUpdateComplete(pScrn);
     OUTPLLP(pScrn, RADEON_PPLL_DIV_3,
 	    restore->ppll_div_3, ~RADEON_PPLL_POST3_DIV_MASK);
     RADEONPLLWriteUpdate(pScrn);

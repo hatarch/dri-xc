@@ -504,6 +504,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_DST_HEIGHT_WIDTH_8           0x158c
 #define RADEON_DST_HEIGHT_WIDTH_BW          0x15b4
 #define RADEON_DST_HEIGHT_Y                 0x15a0
+#define RADEON_DST_LINE_START               0x1600
+#define RADEON_DST_LINE_END                 0x1604
 #define RADEON_DST_OFFSET                   0x1404
 #define RADEON_DST_PITCH                    0x1408
 #define RADEON_DST_PITCH_OFFSET             0x142c
@@ -621,18 +623,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_GUI_DEBUG4                   0x16b0
 #define RADEON_GUI_DEBUG5                   0x16b4
 #define RADEON_GUI_DEBUG6                   0x16b8
-#define RADEON_GUI_PROBE                    0x16bc
 #define RADEON_GUI_SCRATCH_REG0             0x15e0
 #define RADEON_GUI_SCRATCH_REG1             0x15e4
 #define RADEON_GUI_SCRATCH_REG2             0x15e8
 #define RADEON_GUI_SCRATCH_REG3             0x15ec
 #define RADEON_GUI_SCRATCH_REG4             0x15f0
 #define RADEON_GUI_SCRATCH_REG5             0x15f4
-/* This name is deprecated on the radeon - kept for the moment - use RBBM */
-#define RADEON_GUI_STAT                     0x1740
-#       define RADEON_GUI_FIFOCNT_MASK      0x007f
-#       define RADEON_GUI_ACTIVE            (1 << 31)
-
 #define RADEON_HEADER                       0x0f0e /* PCI */
 #define RADEON_HOST_DATA0                   0x17c0
 #define RADEON_HOST_DATA1                   0x17c4
@@ -655,8 +651,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define RADEON_LATENCY                      0x0f0d /* PCI */
 #define RADEON_LEAD_BRES_DEC                0x1608
-#define RADEON_LEAD_BRES_ERR                0x1600
-#define RADEON_LEAD_BRES_INC                0x1604
 #define RADEON_LEAD_BRES_LNTH               0x161c
 #define RADEON_LEAD_BRES_LNTH_SUB           0x1624
 #define RADEON_LVDS_GEN_CNTL                0x02d0

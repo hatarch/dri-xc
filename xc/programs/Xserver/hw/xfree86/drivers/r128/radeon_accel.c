@@ -65,15 +65,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *                  address, the code would be simpler.
  *   Color8x8PatternFill: Apparently, an 8x8 color brush cannot take an 8x8
  *                  pattern from frame buffer memory.
- *   ImageWrites:   The direct method isn't supported because XAA does not
- *                  support a final trigger register write.  The indirect
- *                  method slows down common operations.  Perhaps additional
- *                  XAA flags to use this only for some operations would help.
+ *   ImageWrites:   Same as CPUToScreenColorExpandFill
  *
  */
 
 #define RADEON_CLIPPING   1
-#define RADEON_IMAGEWRITE 0	/* Indirect image write is slow        */
 #define RADEON_TRAPEZOIDS 0	/* Trapezoids don't work               */
 
 				/* X and server generic header files */
@@ -196,13 +192,12 @@ void RADEONWaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
     for (;;) {
 	for (i = 0; i < RADEON_TIMEOUT; i++) {
 	    info->fifo_slots =
-		INREG(RADEON_GUI_STAT) & RADEON_GUI_FIFOCNT_MASK;
+		INREG(RADEON_RBBM_STATUS) & RADEON_RBBM_FIFOCNT_MASK;
 	    if (info->fifo_slots >= entries) return;
 	}
-	RADEONTRACE(("FIFO timed out: %d entries, stat=0x%08x, probe=0x%08x\n",
-		     INREG(RADEON_GUI_STAT) & RADEON_GUI_FIFOCNT_MASK,
-		     INREG(RADEON_GUI_STAT),
-		     INREG(RADEON_GUI_PROBE)));
+	RADEONTRACE(("FIFO timed out: %d entries, stat=0x%08x\n",
+		     INREG(RADEON_RBBM_STATUS) & RADEON_RBBM_FIFOCNT_MASK,
+		     INREG(RADEON_RBBM_STATUS)));
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		   "FIFO timed out, resetting engine...\n");
 	RADEONEngineReset(pScrn);
@@ -227,15 +222,14 @@ void RADEONWaitForIdle(ScrnInfoPtr pScrn)
 
     for (;;) {
 	for (i = 0; i < RADEON_TIMEOUT; i++) {
-	    if (!(INREG(RADEON_GUI_STAT) & RADEON_GUI_ACTIVE)) {
+	    if (!(INREG(RADEON_RBBM_STATUS) & RADEON_RBBM_ACTIVE)) {
 		RADEONEngineFlush(pScrn);
 		return;
 	    }
 	}
-	RADEONTRACE(("Idle timed out: %d entries, stat=0x%08x, probe=0x%08x\n",
-		     INREG(RADEON_GUI_STAT) & RADEON_GUI_FIFOCNT_MASK,
-		     INREG(RADEON_GUI_STAT),
-		     INREG(RADEON_GUI_PROBE)));
+	RADEONTRACE(("Idle timed out: %d entries, stat=0x%08x\n",
+		     INREG(RADEON_RBBM_STATUS) & RADEON_RBBM_FIFOCNT_MASK,
+		     INREG(RADEON_RBBM_STATUS)));
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		   "Idle timed out, resetting engine...\n");
 	RADEONEngineReset(pScrn);
@@ -301,12 +295,6 @@ static void RADEONSetupForSolidLine(ScrnInfoPtr pScrn,
    
    [See http://www.xfree86.org/devel/archives/devel/1999-Jun/0102.shtml for
    Mark Vojkovich's linetest program, posted 2Jun99 to devel@xfree86.org.]
-
-   x11perf -line500
-                               1024x768@76Hz   1024x768@76Hz
-			                8bpp           32bpp
-   not used:                     39700.0/sec     34100.0/sec
-   used:                         47600.0/sec     36800.0/sec
 */
 static void RADEONSubsequentSolidBresenhamLine(ScrnInfoPtr pScrn,
 					       int x, int y,
@@ -330,13 +318,24 @@ static void RADEONSubsequentSolidBresenhamLine(ScrnInfoPtr pScrn,
     OUTREG(RADEON_DST_BRES_LNTH,            len);
 }
 
-/* Subsequent XAA solid horizontal and vertical lines
+static void RADEONSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
+					      int x1, int y1, int x2, int y2,
+					      int flags)
+{
+    RADEONInfoPtr info        = RADEONPTR(pScrn);
+    unsigned char *RADEONMMIO = info->MMIO;
+    int direction = 0;
 
-   1024x768@76Hz 8bpp
-                             Without             With
-   x11perf -hseg500      87600.0/sec     798000.0/sec
-   x11perf -vseg500      38100.0/sec      38000.0/sec
-*/
+    if (x1 < x2) direction |= RADEON_DST_X_DIR_LEFT_TO_RIGHT;
+    if (y1 < y2) direction |= RADEON_DST_Y_DIR_TOP_TO_BOTTOM;
+			      
+    RADEONWaitForFifo(pScrn, 3);
+    OUTREG(RADEON_DP_CNTL_XDIR_YDIR_YMAJOR, direction);
+    OUTREG(RADEON_DST_LINE_START, (y1<<16) | x1);
+    OUTREG(RADEON_DST_LINE_END,   (y2<<16) | x2);
+}
+
+/* Subsequent XAA solid horizontal and vertical lines */
 static void RADEONSubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
 					     int x, int y, int len, int dir )
 {
@@ -359,14 +358,7 @@ static void RADEONSubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
    Tests: xtest CH05/stdshs, XFree86/drwln
 
    NOTE: Since we can only accelerate lines with power-of-2 patterns of
-   length <= 32, these x11perf numbers are not representative of the
-   speed-up on appropriately-sized patterns.
-   
-   1024x768@76Hz 8bpp
-                             Without             With
-   x11perf -dseg100     218000.0/sec     222000.0/sec
-   x11perf -dline100    215000.0/sec     221000.0/sec
-   x11perf -ddline100   178000.0/sec     180000.0/sec
+   length <= 32.
 */
 static void RADEONSetupForDashedLine(ScrnInfoPtr pScrn,
 				     int fg, int bg,
@@ -487,16 +479,6 @@ static void RADEONSubsequentSolidFillTrap(ScrnInfoPtr pScrn, int y, int h,
 /* Setup for XAA clipping rectangle.
 
    Tests: xtest CH06/drwrctngl
-
-   These x11perf data show why we don't use clipping for lines.  Clipping
-   can improve performance for other functions.
-   
-   1024x768@76 8bpp
-                             Without           With
-   x11perf -seg100c1    241000.0/sec   185000.0/sec
-   x11perf -seg100c2    238000.0/sec   154000.0/sec
-   x11perf -seg100c3    194000.0/sec   132000.0/sec
-
 */
 static void RADEONSetClippingRectangle(ScrnInfoPtr pScrn,
 				       int left, int top,
@@ -588,11 +570,6 @@ static void RADEONSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
 
    Tests: xtest XFree86/fllrctngl (no other test will test this routine with
                                    both transparency and non-transparency)
-
-   1024x768@76Hz 8bpp
-                             Without             With
-   x11perf -srect100     38600.0/sec      85700.0/sec
-   x11perf -osrect100    38600.0/sec      85700.0/sec
 */
 static void RADEONSetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
 					     int patternx, int patterny,
@@ -685,12 +662,6 @@ static void RADEONSubsequentColor8x8PatternFillRect(ScrnInfoPtr pScrn,
    mainstore-to-screen color expansion.  Transparency is supported when `bg
    == -1'.
 
-   x11perf -ftext (pure indirect):
-                               1024x768@76Hz   1024x768@76Hz
-			                8bpp           32bpp
-   not used:                    685000.0/sec    794000.0/sec
-   used:                       1070000.0/sec   1080000.0/sec
-
    We could improve this indirect routine by about 10% if the hardware
    could accept DWORD padded scanlines, or if XAA could provide bit-packed
    data.  We might also be able to move to a direct routine if there were
@@ -698,30 +669,6 @@ static void RADEONSubsequentColor8x8PatternFillRect(ScrnInfoPtr pScrn,
 
    Implementing the hybrid indirect/direct scheme improved performance in a
    few areas:
-
-   1024x768@76 8bpp
-                                   Indirect          Hybrid
-   x11perf -oddsrect10          50100.0/sec     71700.0/sec   
-   x11perf -oddsrect100          4240.0/sec      6660.0/sec
-   x11perf -bigsrect10          50300.0/sec     71100.0/sec
-   x11perf -bigsrect100          4190.0/sec      6800.0/sec
-   x11perf -polytext           584000.0/sec    714000.0/sec
-   x11perf -polytext16         154000.0/sec    172000.0/sec
-   x11perf -seg1              1780000.0/sec   1880000.0/sec
-   x11perf -copyplane10         42900.0/sec     58300.0/sec
-   x11perf -copyplane100         4400.0/sec      6710.0/sec
-   x11perf -putimagexy10         5090.0/sec      6670.0/sec
-   x11perf -putimagexy100         424.0/sec       575.0/sec
-   
-   1024x768@76 -depth 24 -fbbpp 32
-                                   Indirect          Hybrid
-   x11perf -oddsrect100          4240.0/sec      6670.0/sec
-   x11perf -bigsrect100          4190.0/sec      6800.0/sec
-   x11perf -polytext         12000000.0/sec  24000000.0/sec
-   x11perf -seg1              2960000.0/sec   2990000.0/sec
-   x11perf -copyplane100         4400.0/sec      6700.0/sec
-   x11perf -putimagexy100         138.0/sec       191.0/sec
-
 */
 static void RADEONSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 							     int fg, int bg,
@@ -820,16 +767,7 @@ static void RADEONSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     }
 }
 
-#if RADEON_IMAGEWRITE
-/* Setup for XAA indirect image write.
-
-
-   1024x768@76Hz 8bpp
-                             Without             With
-   x11perf -putimage10   37500.0/sec      39300.0/sec
-   x11perf -putimage100   2150.0/sec       1170.0/sec
-   x11perf -putimage500    108.0/sec         49.8/sec
- */
+/* Setup for XAA indirect image write. */
 static void RADEONSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
 					     int rop,
 					     unsigned int planemask,
@@ -844,7 +782,8 @@ static void RADEONSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
 
     RADEONWaitForFifo(pScrn, 2);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				       | RADEON_GMC_BRUSH_SOLID_COLOR
+    				       | RADEON_GMC_DST_CLIPPING
+				       | RADEON_GMC_BRUSH_NONE
 				       | RADEON_GMC_SRC_DATATYPE_COLOR
 				       | RADEON_ROP[rop].rop
 				       | RADEON_GMC_BYTE_LSB_TO_MSB
@@ -870,27 +809,32 @@ static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
+    int shift = 0; /* 32bpp */
 
-    info->scanline_y      = y;
-    info->scanline_x      = x;
+    if (pScrn->bitsPerPixel == 8) shift = 3;
+    else if (pScrn->bitsPerPixel == 16) shift = 1;
+
     info->scanline_h      = h;
-    info->scanline_h_w    = (1 << 16) | w;
     info->scanline_words  = (w * info->scanline_bpp + 31) / 32;
     info->scanline_direct = 0;
 
-    if (info->scanline_words <= 9 && info->scanline_h > 1) {
-				/* Turn on direct for next set of scan lines */
+    if ((info->scanline_words * h) <= 9) {
+    	/* Turn on direct for less than 9 dword colour expansion */
 	info->scratch_buffer[0]
 	    = (unsigned char *)(ADDRREG(RADEON_HOST_DATA_LAST)
 				- (info->scanline_words - 1));
-	info->scanline_direct = 1;
-
-				/* Make engine ready for next line */
-	RADEONWaitForFifo(pScrn, 2);
-	OUTREG(RADEON_DST_Y_X,            ((info->scanline_y++ << 16)
-					   | info->scanline_x));
-	OUTREG(RADEON_DST_HEIGHT_WIDTH,   info->scanline_h_w);
+    	info->scanline_direct = 1;
+    } else {
+    	/* Use indirect for anything else */
+    	info->scratch_buffer[0]            = info->scratch_save;
     }
+   
+    RADEONWaitForFifo(pScrn, 4);
+    OUTREG(RADEON_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0x1fff));
+    OUTREG(RADEON_SC_BOTTOM_RIGHT,  ((y+h) << 16)   | (x+w));
+    OUTREG(RADEON_DST_Y_X,          (y << 16)       | x);
+    /* Have to pad the width here and use clipping engine */
+    OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16)       | ((w + shift) & ~shift));
 }
 
 /* Subsequent XAA indirect iamge write.  This is called once for each
@@ -904,24 +848,24 @@ static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
     int             left        = info->scanline_words;
     volatile CARD32 *d;
 
-    --info->scanline_h;
-    if (info->scanline_direct) {
-	if (info->scanline_h <= 1) {
-				/* Turn off direct for last scan line */
-	    info->scratch_buffer[0] = info->scratch_save;
-	    info->scanline_direct   = 0;
-	    return;
-	}
-    }
-    
     if (info->scanline_direct) return;
-    
+    --info->scanline_h;
     while (left) {
-	if (left <= 9) {
+	if (left <= 8) {
+	  /* Last scanline - finish write to DATA_LAST */
+	  if (info->scanline_h == 0) {
 	    RADEONWaitForFifo(pScrn, left);
 				/* Unrolling doesn't improve performance */
 	    for (d = ADDRREG(RADEON_HOST_DATA_LAST) - (left - 1); left; --left)
 		*d++ = *p++;
+	    /* Disable clipping now ! */
+    	    info->dp_gui_master_cntl &= ~RADEON_GMC_DST_CLIPPING;
+	  } else {
+	    RADEONWaitForFifo(pScrn, left);
+				/* Unrolling doesn't improve performance */
+	    for (d = ADDRREG(RADEON_HOST_DATA7) - (left - 1); left; --left)
+		*d++ = *p++;
+	  }
 	} else {
 	    RADEONWaitForFifo(pScrn, 8);
 				/* Unrolling doesn't improve performance */
@@ -931,7 +875,6 @@ static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 	}
     }
 }
-#endif
 
 /* Initialize the acceleration hardware. */
 void RADEONEngineInit(ScrnInfoPtr pScrn)
@@ -971,6 +914,14 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
                                   (pitch64 << 22));
     OUTREG(RADEON_DEFAULT_PITCH,  info->pitch);
 
+    RADEONWaitForFifo(pScrn, 1);
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    OUTREGP(RADEON_DP_DATATYPE,
+	    RADEON_HOST_BIG_ENDIAN_EN, ~RADEON_HOST_BIG_ENDIAN_EN);
+#else
+    OUTREGP(RADEON_DP_DATATYPE, 0, ~RADEON_HOST_BIG_ENDIAN_EN);
+#endif
+
     RADEONWaitForFifo(pScrn, 4);
     OUTREG(RADEON_AUX_SC_CNTL,             0);
     OUTREG(RADEON_DEFAULT_SC_BOTTOM_RIGHT, (RADEON_DEFAULT_SC_RIGHT_MAX
@@ -978,7 +929,6 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
     OUTREG(RADEON_SC_TOP_LEFT,             0);
     OUTREG(RADEON_SC_BOTTOM_RIGHT,         (RADEON_DEFAULT_SC_RIGHT_MAX
 					    | RADEON_DEFAULT_SC_BOTTOM_MAX));
-
     info->dp_gui_master_cntl =
 	((info->datatype << RADEON_GMC_DST_DATATYPE_SHIFT)
 	 | RADEON_GMC_CLR_CMP_CNTL_DIS);
@@ -996,13 +946,6 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
     OUTREG(RADEON_DP_SRC_FRGD_CLR,   0xffffffff);
     OUTREG(RADEON_DP_SRC_BKGD_CLR,   0x00000000);
     OUTREG(RADEON_DP_WRITE_MASK,     0xffffffff);
-
-#if X_BYTE_ORDER == X_BIG_ENDIAN
-    OUTREGP(RADEON_DP_DATATYPE,
-	    RADEON_HOST_BIG_ENDIAN_EN, ~RADEON_HOST_BIG_ENDIAN_EN);
-#else
-    OUTREGP(RADEON_DP_DATATYPE, 0, ~RADEON_HOST_BIG_ENDIAN_EN);
-#endif
 
     RADEONWaitForIdle(pScrn);
 }
@@ -1074,13 +1017,9 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 #endif
     a->NumScanlineColorExpandBuffers   = 1;
     a->ScanlineColorExpandBuffers      = info->scratch_buffer;
-#if RADEON_IMAGEWRITE
     info->scratch_save                 = xalloc(((pScrn->virtualX+31)/32*4)
-						+ (pScrn->virtualX
-						   * info->pixel_bytes));
-#else
-    info->scratch_save                 = xalloc(((pScrn->virtualX+31)/32*4));
-#endif
+					    + (pScrn->virtualX
+					    * info->CurrentLayout.pixel_bytes));
     info->scratch_buffer[0]            = info->scratch_save;
     a->SetupForScanlineCPUToScreenColorExpandFill
 	= RADEONSetupForScanlineCPUToScreenColorExpandFill;
@@ -1090,6 +1029,7 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 
 				/* Bresenham Solid Lines */
     a->SetupForSolidLine               = RADEONSetupForSolidLine;
+    a->SubsequentSolidTwoPointLine     = RADEONSubsequentSolidTwoPointLine;
     a->SubsequentSolidBresenhamLine    = RADEONSubsequentSolidBresenhamLine;
     a->SubsequentSolidHorVertLine      = RADEONSubsequentSolidHorVertLine;
 
@@ -1116,7 +1056,6 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     }
 #endif
 
-#if RADEON_IMAGEWRITE
 				/* ImageWrite */
     a->NumScanlineImageWriteBuffers    = 1;
     a->ScanlineImageWriteBuffers       = info->scratch_buffer;
@@ -1127,8 +1066,9 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     a->SubsequentImageWriteScanline    = RADEONSubsequentImageWriteScanline;
     a->ImageWriteFlags                 = (CPU_TRANSFER_PAD_DWORD
 					  | SCANLINE_PAD_DWORD
+					  | LEFT_EDGE_CLIPPING
+					  | LEFT_EDGE_CLIPPING_NEGATIVE_X
 					  | SYNC_AFTER_IMAGE_WRITE);
-#endif
 }
 
 /* Initialize XAA for supported acceleration and also initialize the
