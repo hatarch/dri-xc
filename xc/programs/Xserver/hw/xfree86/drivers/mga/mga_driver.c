@@ -211,7 +211,6 @@ typedef enum {
     OPTION_VIDEO_KEY,
     OPTION_ROTATE,
     OPTION_TEXTURED_VIDEO,
-    OPTION_XAALINES,
     OPTION_CRTC2HALF,
     OPTION_INT10,
     OPTION_AGP_MODE,
@@ -219,7 +218,6 @@ typedef enum {
     OPTION_TV,
     OPTION_TVSTANDARD,
     OPTION_CABLETYPE,
-    OPTION_USEIRQZERO,
     OPTION_NOHAL
 } MGAOpts;
 
@@ -240,7 +238,6 @@ static OptionInfoRec MGAOptions[] = {
     { OPTION_VIDEO_KEY,		"VideoKey",	OPTV_INTEGER,	{0}, FALSE },
     { OPTION_ROTATE,		"Rotate",	OPTV_ANYSTR,	{0}, FALSE },
     { OPTION_TEXTURED_VIDEO,	"TexturedVideo",OPTV_BOOLEAN,	{0}, FALSE },
-    { OPTION_XAALINES,		"XAALines",	OPTV_INTEGER,	{0}, FALSE },
     { OPTION_CRTC2HALF,		"Crtc2Half",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_INT10,		"Int10",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_AGP_MODE,		"AGPMode",	OPTV_INTEGER,	{0}, FALSE },
@@ -248,7 +245,6 @@ static OptionInfoRec MGAOptions[] = {
     { OPTION_TV,		"TV",		OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_TVSTANDARD,	"TVStandard",	OPTV_ANYSTR,	{0}, FALSE },
     { OPTION_CABLETYPE,		"CableType",	OPTV_ANYSTR,	{0}, FALSE },
-    { OPTION_USEIRQZERO,	"UseIrqZero",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_NOHAL,		"NoHal",	OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
@@ -1446,62 +1442,23 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 
     xf86DrvMsg(pScrn->scrnIndex, from, "Chipset: \"%s\"\n", pScrn->chipset);
 
-
-    if(xf86GetOptValInteger(MGAOptions, OPTION_XAALINES,
-			    &(pMga->numXAALines))) {
-        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Will Use %d lines for "
-		   "offscreen memory if the DRI is enabled.\n",
-		   pMga->numXAALines);
-    } else {
-        /* The default is to use 512 lines on a G400, 128 on a G200 */
-        switch (pMga->Chipset) {
-	  case PCI_CHIP_MGAG200:
-	  case PCI_CHIP_MGAG200_PCI:
-	    pMga->numXAALines = 128;
-            break;
-	  default:
-	    pMga->numXAALines = 512;
-            break;
-	}
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Offscreen memory usage "
-                   "will be limited to %d lines if the DRI is enabled.\n",
-		   pMga->numXAALines);
-    }
-
 #ifdef XF86DRI
-    {
-        Bool temp;
+    from = X_DEFAULT;
+    pMga->agpMode = MGA_DEFAULT_AGP_MODE;
 
-        from = X_DEFAULT;
-        pMga->agpMode = 2;
-
-#if 0
-        if (xf86GetOptValInteger(MGAOptions, OPTION_AGP_MODE,
-				 &temp)) {
-	    pMga->agp_mode = 2;
-	    from = X_CONFIG;
-	}
-
-        if (xf86GetOptValBool(MGAOptions, OPTION_AGP_MODE_4X,
-			      &temp)) {
-	    pMga->agp_mode = 4;
-	    from = X_CONFIG;
-	}
-#endif
-        xf86DrvMsg(pScrn->scrnIndex, from, "Using AGP %dx mode\n",
-		   pMga->agpMode);
-
-        pMga->useIrqZero = 0;
-
-        if (xf86GetOptValBool(MGAOptions, OPTION_USEIRQZERO,
-			      &temp)) {
-	    pMga->useIrqZero = 1;
-	    from = X_CONFIG;
-	    xf86DrvMsg(pScrn->scrnIndex, from, "Enabling use of IRQ "
-		       "Zero (Dangerous)\n");
-	}
-
+    if (xf86GetOptValInteger(MGAOptions,
+			     OPTION_AGP_MODE, &(pMga->agpMode))) {
+       if (pMga->agpMode < 1) {
+	  pMga->agpMode = 1;
+       }
+       if (pMga->agpMode > MGA_MAX_AGP_MODE) {
+	  pMga->agpMode = MGA_MAX_AGP_MODE;
+       }
+       from = X_CONFIG;
     }
+
+    xf86DrvMsg(pScrn->scrnIndex, from, "Using AGP %dx mode\n",
+	       pMga->agpMode);
 #endif
 
     from = X_DEFAULT;
@@ -3253,10 +3210,10 @@ MGAEnterVTFBDev(int scrnIndex, int flags)
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
 #ifdef XF86DRI
     ScreenPtr pScreen;
-    MGAPtr pMGA;
+    MGAPtr pMga;
 
-    pMGA = MGAPTR(pScrn);
-    if (pMGA->directRenderingEnabled) {
+    pMga = MGAPTR(pScrn);
+    if (pMga->directRenderingEnabled) {
         pScreen = screenInfo.screens[scrnIndex];
         DRIUnlock(pScreen);
     }
@@ -3282,7 +3239,7 @@ MGALeaveVT(int scrnIndex, int flags)
     vgaHWPtr hwp = VGAHWPTR(pScrn);
 #ifdef XF86DRI
     ScreenPtr pScreen;
-    MGAPtr pMGA;
+    MGAPtr pMga;
 #endif
 
     MGARestore(pScrn);
@@ -3291,8 +3248,8 @@ MGALeaveVT(int scrnIndex, int flags)
     if (xf86IsPc98())
 	outb(0xfac, 0x00);
 #ifdef XF86DRI
-    pMGA = MGAPTR(pScrn);
-    if (pMGA->directRenderingEnabled) {
+    pMga = MGAPTR(pScrn);
+    if (pMga->directRenderingEnabled) {
         pScreen = screenInfo.screens[scrnIndex];
         DRILock(pScreen, 0);
     }

@@ -793,22 +793,6 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
     }
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     maxFastBlitMem = (pMga->Interleave ? 4096 : 2048) * 1024;
 
     if(pMga->FbMapSize > maxFastBlitMem) {
@@ -823,12 +807,10 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
     if ( pMga->directRenderingEnabled ) {
        MGADRIServerPrivatePtr pMGADRIServer = pMga->DRIServerInfo;
        BoxRec MemBox;
-       FBAreaPtr fbarea;
        int cpp = pScrn->bitsPerPixel / 8;
        int width_bytes = pScrn->displayWidth * cpp;
        int bufferSize = ((pScrn->virtualY * width_bytes + MGA_BUFFER_ALIGN)
 			 & ~MGA_BUFFER_ALIGN);
-       int l;
        int scanlines;
 
        pMGADRIServer->frontOffset = 0;
@@ -857,22 +839,6 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
 	  pMGADRIServer->textureSize = (pMga->FbMapSize -
 					maxlines * width_bytes -
 					bufferSize * 2);
-       }
-
-       if ( pMGADRIServer->textureSize > 0 ) {
-#if 0
-	  l = RADEONMinBits((pMGADRIServer->textureSize-1) / RADEON_NR_TEX_REGIONS);
-	  if (l < RADEON_LOG_TEX_GRANULARITY) l = RADEON_LOG_TEX_GRANULARITY;
-
-	  /* Round the texture size up to the nearest whole number of
-	   * texture regions.  Again, be greedy about this, don't
-	   * round down.
-	   */
-	  pMGADRIServer->log2TexGran = l;
-	  pMGADRIServer->textureSize = (pMGADRIServer->textureSize >> l) << l;
-#endif
-       } else {
-	  pMGADRIServer->textureSize = 0;
        }
 
        /* Set a minimum usable local texture heap size.  This will fit
@@ -937,47 +903,6 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
 		   "Reserved %d kb for textures at offset 0x%x\n",
 		   pMGADRIServer->textureSize/1024,
 		   pMGADRIServer->textureOffset );
-
-
-
-
-
-
-#if 0
-
-
-
-
-
-	if(maxlines > (pMga->numXAALines + pScrn->virtualY))
-	     maxlines = pMga->numXAALines + pScrn->virtualY;
-
-	if(maxlines < (pMga->numXAALines + pScrn->virtualY))
-	     pMga->numXAALines = maxlines - pScrn->virtualY;
-
-	/* not like the 3D will even work when there's not
-           even enough memory for a tiny pixmap cache */
-
-	AvailFBArea.x1 = 0;
-	AvailFBArea.x2 = pScrn->displayWidth;
-	AvailFBArea.y1 = 0;
-	AvailFBArea.y2 = maxlines;
-
-	/*
-	 * Need to keep a strip of memory to the right of screen to workaround
-	 * a display problem with the second CRTC.
-	 */
-	if (pMga->SecondCrtc)
-	   AvailFBArea.x2 = pScrn->virtualX;
-
-	xf86InitFBManager(pScreen, &AvailFBArea);
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Using %d lines for offscreen "
-		   "memory.\n",
-		   maxlines - pScrn->virtualY);
-
-#endif
-
-
     }
     else
 #endif
@@ -1000,14 +925,6 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
 		  maxlines - pScrn->virtualY);
 
     }
-
-
-
-
-
-
-
-
 
     {
 	Bool shared_accel = FALSE;
@@ -2574,7 +2491,7 @@ MGANAME(DRIInitBuffers)(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 {
     ScreenPtr pScreen = pWin->drawable.pScreen;
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    MGAPtr pMGA = MGAPTR(pScrn);
+    MGAPtr pMga = MGAPTR(pScrn);
     BoxPtr pbox = REGION_RECTS(prgn);
     int nbox  = REGION_NUM_RECTS(prgn);
 
@@ -2592,7 +2509,7 @@ MGANAME(DRIInitBuffers)(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     }
     MGASelectBuffer(pScrn, MGA_FRONT);
 
-    pMGA->AccelInfoRec->NeedToSync = TRUE;
+    pMga->AccelInfoRec->NeedToSync = TRUE;
 }
 
 /*
@@ -2608,7 +2525,7 @@ MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg,
 {
     ScreenPtr pScreen = pParent->drawable.pScreen;
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    MGAPtr pMGA = MGAPTR(pScrn);
+    MGAPtr pMga = MGAPTR(pScrn);
     int nbox;
     BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
     DDXPointPtr pptTmp, pptNew1, pptNew2;
@@ -2741,7 +2658,7 @@ MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg,
         DEALLOCATE_LOCAL(pboxNew1);
     }
 
-    pMGA->AccelInfoRec->NeedToSync = TRUE;
+    pMga->AccelInfoRec->NeedToSync = TRUE;
 }
 
 #endif /* XF86DRI */

@@ -12,8 +12,8 @@ SUBDIRS=hallib
 #endif
 
 #if BuildXF86DRI
-DRISRCS = mga_dri.c mga_wrap.c
-DRIOBJS = mga_dri.o mga_wrap.o
+DRISRCS = mga_dri.c
+DRIOBJS = mga_dri.o
 DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri \
 	-I$(TOP)/include
 DRIDEFINES = $(GLX_DEFINES)

@@ -276,7 +276,6 @@ typedef struct {
     int			MaxBlitDWORDS;
     Bool		TexturedVideo;
     MGAPortPrivPtr	portPrivate;
-    int 		numXAALines;
     unsigned char	*ScratchBuffer;
     unsigned char	*ColorExpandBase;
     int			expandRows;
@@ -299,7 +298,6 @@ typedef struct {
     void		(*GetQuiescence)(ScrnInfoPtr pScrn);
 
     int 		agpMode;
-    Bool		useIrqZero;
 
 #endif
     XF86VideoAdaptorPtr adaptor;
@@ -418,15 +416,10 @@ Bool MGADRIScreenInit( ScreenPtr pScreen );
 void MGADRICloseScreen( ScreenPtr pScreen );
 Bool MGADRIFinishScreenInit( ScreenPtr pScreen );
 
-void MGASwapContext( ScreenPtr pScreen );
-void MGASwapContextShared( ScreenPtr pScreen );
-
 Bool MGALockUpdate( ScrnInfoPtr pScrn, drmLockFlags flags );
 
 void MGAGetQuiescence( ScrnInfoPtr pScrn );
 void MGAGetQuiescenceShared( ScrnInfoPtr pScrn );
-
-
 
 void MGASelectBuffer(ScrnInfoPtr pScrn, int which);
 Bool MgaCleanupDma(ScrnInfoPtr pScrn);

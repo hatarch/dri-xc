@@ -34,6 +34,9 @@
 #include <xf86drm.h>
 #include <xf86drmMga.h>
 
+#define MGA_DEFAULT_AGP_MODE     2
+#define MGA_MAX_AGP_MODE         4
+
 /* Buffer are aligned on 4096 byte boundaries.
  */
 #define MGA_BUFFER_ALIGN	0x00000fff
