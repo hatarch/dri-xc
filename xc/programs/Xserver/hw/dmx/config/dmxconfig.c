@@ -314,9 +314,16 @@ static void dmxConfigFromCommandLine(void)
             dmxScreen->where  = PosAbsolute;
             dmxScreen->whereX = 0;
             dmxScreen->whereY = 0;
+            dmxLog(dmxInfo, "Added %s at %d %d\n",
+                   dmxScreen->name, dmxScreen->whereX, dmxScreen->whereY);
         } else {
             dmxScreen->where          = PosRightOf;
-            dmxScreen->whereRefScreen = 0;
+            dmxScreen->whereRefScreen = dmxNumScreens - 2;
+            if (dmxScreen->whereRefScreen < 0) dmxScreen->whereRefScreen = 0;
+            dmxLog(dmxInfo, "Added %s %s %s\n",
+                   dmxScreen->name,
+                   dmxScreen->where == PosBelow ? "below" : "right of",
+                   dmxScreens[dmxScreen->whereRefScreen].name);
         }
     }
 }

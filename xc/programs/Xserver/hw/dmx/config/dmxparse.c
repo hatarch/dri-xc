@@ -282,9 +282,10 @@ DMXConfigOptionPtr dmxConfigCreateOption(DMXConfigTokenPtr pStart,
     
     for (p = pOption; p; p = p->next) {
         if (p->string) {
-            strcpy(option->string + offset, p->string);
-            offset += strlen(option->string);
-            option->string[offset++] = ' ';
+            int len = strlen(p->string);
+            strncpy(option->string + offset, p->string, len);
+            offset += len;
+            if (p->next) option->string[offset++] = ' ';
         }
     }
     option->string[offset] = '\0';

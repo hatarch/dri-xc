@@ -58,7 +58,7 @@ InstallManPage(xdmxconfig,$(MANDIR))
 
 DependTarget()
 
-tests: $(EXES)
+test: $(EXES)
 	@for i in test-*.in; do \
 		b=`echo $$i | sed 's,.in$$,,'` \
 		export b; \
@@ -69,7 +69,7 @@ tests: $(EXES)
 		fi \
 	done
 
-tests-update:
+test-update:
 	@for i in test-*.in; do \
 		b=`echo $$i | sed 's,.in$$,,'` \
 		export b; \

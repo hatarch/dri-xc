@@ -1,5 +1,5 @@
 virtual a {
-    option "aaa aa";
+    option "aaa aa cc";
     param { # comment 1
             a b;
             c d;

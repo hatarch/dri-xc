@@ -409,9 +409,9 @@ void dmxInitOverlap(void)
                 if (!dmxDoesOverlap(a, pt)) continue;
                 a->cursorNotShared  = 1;
                 pt->cursorNotShared = 1;
-                dmxLog(dmxDebug,
-                       "Overlapping screens on same backend display: %d %d\n",
-                       a->index, pt->index);
+                dmxLog(dmxInfo,
+                       "Screen %d and %d overlap on %s\n",
+                       a->index, pt->index, a->name);
             }
         }
     }
