@@ -10,7 +10,7 @@ static __inline void TAG(ffb_line)(GLcontext *ctx, ffb_vertex *v0,
 #endif
 	FFB_DELAYED_VIEWPORT_VARS;
 
-#ifdef LINE_DEBUG
+#ifdef FFB_LINE_TRACE
 	fprintf(stderr, "FFB: ffb_line ["
 #if (IND & FFB_LINE_FLAT_BIT)
 		" FLAT"
@@ -24,7 +24,7 @@ static __inline void TAG(ffb_line)(GLcontext *ctx, ffb_vertex *v0,
 #if (IND & FFB_LINE_FLAT_BIT)
 	FFBFifo(fmesa, 1);
 	ffb->fg = const_fg;
-#ifdef LINE_DEBUG
+#ifdef FFB_LINE_TRACE
 	fprintf(stderr, "FFB: ffb_line confg_fg[%08x]\n", const_fg);
 #endif
 #endif

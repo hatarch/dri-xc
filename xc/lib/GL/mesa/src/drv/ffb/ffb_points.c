@@ -42,10 +42,9 @@
 #include "ffb_lock.h"
 #include "extensions.h"
 
-#define FFB_POINT_AA_BIT	0x01
-#define FFB_POINT_ALPHA_BIT	0x02
-#define FFB_POINT_FALLBACK_BIT	0x04
+#undef FFB_POINT_TRACE
 
+#define FFB_POINT_AA_BIT	0x01
 
 static ffb_point_func ffb_point_tab[0x08];
 
@@ -57,22 +56,11 @@ static ffb_point_func ffb_point_tab[0x08];
 #define TAG(x) x##_aa
 #include "ffb_pointtmp.h"
 
-#define IND (FFB_POINT_ALPHA_BIT)
-#define TAG(x) x##_alpha
-#include "ffb_pointtmp.h"
-
-#define IND (FFB_POINT_ALPHA_BIT|FFB_POINT_AA_BIT)
-#define TAG(x) x##_alpha_aa
-#include "ffb_pointtmp.h"
-
 void ffbDDPointfuncInit(void)
 {
 	init();
 	init_aa();
-	init_alpha();
-	init_alpha_aa();
 }
-
 
 static void ffb_dd_points( GLcontext *ctx, GLuint first, GLuint last )
 {
@@ -97,7 +85,6 @@ static void ffb_dd_points( GLcontext *ctx, GLuint first, GLuint last )
 	}
 }
 
-
 void ffbChoosePointState(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
@@ -109,14 +96,6 @@ void ffbChoosePointState(GLcontext *ctx)
 
 	if (flags & DD_POINT_SMOOTH)
 		ind |= FFB_POINT_AA_BIT;
-
-	/* If blending or the alpha test is enabled we need to
-	 * provide alpha components to the chip, else we can
-	 * do without it and thus feed vertex data to the chip
-	 * more efficiently.
-	 */
-	if (ctx->Color.BlendEnabled || ctx->Color.AlphaEnabled)
-		ind |= FFB_POINT_ALPHA_BIT;
 
 	fmesa->draw_point = ffb_point_tab[ind];
 }

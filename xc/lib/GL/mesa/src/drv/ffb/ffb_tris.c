@@ -668,6 +668,23 @@ static void init_render_tab(void)
 /*                    Choose render functions                         */
 /**********************************************************************/
 
+#ifdef FFB_RENDER_TRACE
+static void ffbPrintRenderFlags(GLuint index, GLuint render_index)
+{
+	fprintf(stderr,
+		"ffbChooseRenderState: "
+		"index(%s%s%s) "
+		"render_index(%s%s%s%s)\n",
+		((index & FFB_TWOSIDE_BIT) ? "twoside " : ""),
+		((index & FFB_OFFSET_BIT) ? "offset " : ""),
+		((index & FFB_UNFILLED_BIT) ? "unfilled " : ""),
+		((render_index & FFB_FLAT_BIT) ? "flat " : ""),
+		((render_index & FFB_ALPHA_BIT) ? "alpha " : ""),
+		((render_index & FFB_TRI_CULL_BIT) ? "tricull " : ""),
+		((render_index & FFB_OFFSET_BIT) ? "offset " : ""));
+}
+#endif
+
 void ffbChooseRenderState(GLcontext *ctx)
 {
 	GLuint flags = ctx->_TriangleCaps;
@@ -704,9 +721,15 @@ void ffbChooseRenderState(GLcontext *ctx)
 		if (index & FFB_OFFSET_BIT)
 			render_index |= FFB_OFFSET_BIT;
 
+#ifdef FFB_RENDER_TRACE
+		ffbPrintRenderFlags(index, render_index);
+#endif
 		tnl->Driver.RenderTabVerts = render_tabs[render_index];
 		tnl->Driver.RenderTabElts = render_tabs_elt[render_index];
 	} else {
+#ifdef FFB_RENDER_TRACE
+		ffbPrintRenderFlags(index, 0);
+#endif
 		tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
 		tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
 	}
@@ -888,7 +911,11 @@ static void ffbRasterPrimitive(GLcontext *ctx, GLenum rprim)
 		fbc |=   FFB_FBC_RGBE_MASK;
 		ppc &= ~(FFB_PPC_ABE_MASK | FFB_PPC_XS_MASK);
 		if (ctx->Color.BlendEnabled) {
-			ppc |= FFB_PPC_ABE_ENABLE | FFB_PPC_XS_VAR;
+			if ((rprim == GL_POINTS && !ctx->Point.SmoothFlag) ||
+			    (rprim != GL_POINTS && ctx->_TriangleCaps & DD_FLATSHADE))
+				ppc |= FFB_PPC_ABE_ENABLE | FFB_PPC_XS_CONST;
+			else
+				ppc |= FFB_PPC_ABE_ENABLE | FFB_PPC_XS_VAR;
 		} else {
 			ppc |= FFB_PPC_ABE_DISABLE | FFB_PPC_XS_WID;
 		}

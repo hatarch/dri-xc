@@ -41,11 +41,11 @@
 #include "ffb_lock.h"
 #include "extensions.h"
 
+#undef FFB_LINE_TRACE
+
 #define FFB_LINE_FLAT_BIT	0x01
 #define FFB_LINE_ALPHA_BIT	0x02
 #define MAX_FFB_LINE_FUNCS      0x04
-
-#undef LINE_DEBUG
 
 static ffb_line_func ffb_line_tab[MAX_FFB_LINE_FUNCS];
 
