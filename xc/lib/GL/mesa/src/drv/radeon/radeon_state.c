@@ -2111,7 +2111,7 @@ void radeonInitState( radeonContextPtr rmesa )
       rmesa->state.depth.clear = 0x00ffffff;
       rmesa->state.depth.scale = 1.0 / (GLfloat)0xffffff;
       depth_fmt = RADEON_DEPTH_FORMAT_24BIT_INT_Z;
-      rmesa->state.stencil.clear = 0xffff0000;
+      rmesa->state.stencil.clear = 0xff000000;
       break;
    default:
       fprintf( stderr, "Error: Unsupported depth %d... exiting\n",
