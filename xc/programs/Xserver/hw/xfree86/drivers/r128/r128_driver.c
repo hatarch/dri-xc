@@ -171,6 +171,8 @@ static SymTabRec R128Chipsets[] = {
     { PCI_CHIP_RAGE128RK, "ATI Rage 128 RK (PCI)" },
     { PCI_CHIP_RAGE128RL, "ATI Rage 128 RL (AGP)" },
     { PCI_CHIP_RAGE128PF, "ATI Rage 128 Pro PF (AGP)" },
+    { PCI_CHIP_RAGE128LE, "ATI Rage 128 Mobility LE (PCI)" },
+    { PCI_CHIP_RAGE128LF, "ATI Rage 128 Mobility LF (AGP)" },
     { -1,                 NULL }
 };
 
@@ -180,6 +182,8 @@ static PciChipsets R128PciChipsets[] = {
     { PCI_CHIP_RAGE128RK, PCI_CHIP_RAGE128RK, RES_SHARED_VGA },
     { PCI_CHIP_RAGE128RL, PCI_CHIP_RAGE128RL, RES_SHARED_VGA },
     { PCI_CHIP_RAGE128PF, PCI_CHIP_RAGE128PF, RES_SHARED_VGA },
+    { PCI_CHIP_RAGE128LE, PCI_CHIP_RAGE128LE, RES_SHARED_VGA },
+    { PCI_CHIP_RAGE128LF, PCI_CHIP_RAGE128LF, RES_SHARED_VGA },
     { -1,                 -1,                 RES_UNDEFINED }
 };
 
@@ -201,6 +205,8 @@ typedef enum {
   OPTION_VBUF_SIZE,
   OPTION_USE_CCE_2D,
 #endif
+  OPTION_ENABLE_FP,
+  OPTION_CRT,
   OPTION_FBDEV
 } R128Opts;
 
@@ -222,6 +228,8 @@ static OptionInfoRec R128Options[] = {
   { OPTION_VBUF_SIZE,    "VBSize",           OPTV_INTEGER, {0}, FALSE },
   { OPTION_USE_CCE_2D,   "UseCCEfor2D",      OPTV_BOOLEAN, {0}, FALSE },
 #endif
+  { OPTION_ENABLE_FP,    "EnableFP",         OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_CRT,          "CRTOnly",          OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_FBDEV,        "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
   { -1,                  NULL,               OPTV_NONE,    {0}, FALSE }
 };
@@ -852,6 +860,9 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
     int           offset = 0;	/* RAM Type */
     MessageType   from;
     unsigned char *R128MMIO;
+    CARD32        fp_horz_stretch      = 0, fp_vert_stretch      = 0;
+    CARD32        crtc_h_total_disp    = 0, crtc_v_total_disp    = 0;
+    CARD32        crtc_h_sync_strt_wid = 0, crtc_v_sync_strt_wid = 0;
 
 				/* Chipset */
     from = X_PROBED;
@@ -935,21 +946,46 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 		   "BIOS at 0x%08lx\n", info->BIOSAddr);
     }
 
-				/* RAM */
-    from             = X_PROBED;
+				/* Flat panel (part 1) */
+    /* FIXME: Make this an option */
+    switch (info->Chipset) {
+    case PCI_CHIP_RAGE128LE:
+    case PCI_CHIP_RAGE128LF: info->HasPanelRegs = TRUE;  break;
+    case PCI_CHIP_RAGE128RE:
+    case PCI_CHIP_RAGE128RF:
+    case PCI_CHIP_RAGE128RK:
+    case PCI_CHIP_RAGE128RL:
+    case PCI_CHIP_RAGE128PF:
+    default:                 info->HasPanelRegs = FALSE; break;
+    }
+
+				/* Read registers used to determine options */
+    from                     = X_PROBED;
     R128MapMMIO(pScrn);
-    R128MMIO         = info->MMIO;
+    R128MMIO                 = info->MMIO;
     if (info->FBDev)
-	pScrn->videoRam = fbdevHWGetVidmem(pScrn) / 1024;
+	pScrn->videoRam      = fbdevHWGetVidmem(pScrn) / 1024;
     else
-	pScrn->videoRam = INREG(R128_CONFIG_MEMSIZE) / 1024;
-    info->MemCntl    = INREG(R128_MEM_CNTL);
-    info->BusCntl    = INREG(R128_BUS_CNTL);
-    R128MMIO         = NULL;
+	pScrn->videoRam      = INREG(R128_CONFIG_MEMSIZE) / 1024;
+    info->MemCntl            = INREG(R128_MEM_CNTL);
+    info->BusCntl            = INREG(R128_BUS_CNTL);
+    if (info->HasPanelRegs) {
+	fp_horz_stretch      = INREG(R128_FP_HORZ_STRETCH);
+	fp_vert_stretch      = INREG(R128_FP_VERT_STRETCH);
+	crtc_h_total_disp    = INREG(R128_CRTC_H_TOTAL_DISP);
+	crtc_v_total_disp    = INREG(R128_CRTC_V_TOTAL_DISP);
+	crtc_h_sync_strt_wid = INREG(R128_CRTC_H_SYNC_STRT_WID);
+	crtc_v_sync_strt_wid = INREG(R128_CRTC_V_SYNC_STRT_WID);
+    }
+    R128MMIO                 = NULL;
     R128UnmapMMIO(pScrn);
+
+				/* RAM */
     switch (info->MemCntl & 0x3) {
     case 0:			/* SDR SGRAM 1:1 */
 	switch (info->Chipset) {
+	case PCI_CHIP_RAGE128LE:
+	case PCI_CHIP_RAGE128LF:
 	case PCI_CHIP_RAGE128RE:
 	case PCI_CHIP_RAGE128RF: offset = 0; break; /* 128-bit SDR SGRAM 1:1 */
 	case PCI_CHIP_RAGE128RK:
@@ -975,6 +1011,72 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
     xf86DrvMsg(pScrn->scrnIndex, from,
 	       "VideoRAM: %d kByte (%s)\n", pScrn->videoRam, info->ram->name);
 
+				/* Flat panel (part 2) */
+    if ((info->EnableFP = xf86ReturnOptValBool(R128Options,
+					       OPTION_ENABLE_FP, FALSE))) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Enabling use of flat panel registers\n");
+	if ((info->CRTOnly = xf86ReturnOptValBool(R128Options,
+						  OPTION_CRT, FALSE))) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		       "Using external CRT instead of "
+		       "flat panel for display\n");
+	} else {
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		       "Using flat panel for display\n");
+	}
+    }
+
+    if (info->HasPanelRegs) {
+	int tmp;
+
+	info->PanelXRes  =
+	    (fp_horz_stretch & R128_HORZ_PANEL_SIZE) >> R128_HORZ_PANEL_SHIFT;
+	info->PanelXRes  = (info->PanelXRes + 1) * 8;
+	info->PanelYRes  =
+	    (fp_vert_stretch & R128_VERT_PANEL_SIZE) >> R128_VERT_PANEL_SHIFT;
+	info->PanelYRes += 1;
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Panel dimensions: %dx%d\n",
+		   info->PanelXRes, info->PanelYRes);
+
+	info->PanelHNonVis     =
+	    (crtc_h_total_disp & R128_CRTC_H_TOTAL) >> R128_CRTC_H_TOTAL_SHIFT;
+	info->PanelHNonVis    += 4; /* Add 4 since we are in VGA mode */
+	tmp                    =
+	    (crtc_h_total_disp & R128_CRTC_H_DISP) >> R128_CRTC_H_DISP_SHIFT;
+	info->PanelHNonVis    -= tmp;
+	info->PanelHOverPlus   =
+	    (crtc_h_sync_strt_wid & R128_CRTC_H_SYNC_STRT_CHAR)
+		>> R128_CRTC_H_SYNC_STRT_CHAR_SHIFT;
+	info->PanelHOverPlus  -= tmp;
+	switch (info->pixel_code) { /* Adjustments are from ATI */
+	case 8:  info->PanelHOverPlus += 2; break;
+	case 15:
+	case 16: info->PanelHOverPlus += 1; break;
+	case 24:
+	case 32: info->PanelHOverPlus += 0; break;
+	}
+	info->PanelHSyncWidth  =
+	    (crtc_h_sync_strt_wid & R128_CRTC_H_SYNC_WID)
+		>> R128_CRTC_H_SYNC_WID_SHIFT;
+	info->PanelHSyncWidth += 14; /* ??? */
+
+	info->PanelVNonVis     =
+	    (crtc_v_total_disp & R128_CRTC_V_TOTAL) >> R128_CRTC_V_TOTAL_SHIFT;
+	info->PanelVNonVis    += 1; /* Add 1 since we are in VGA mode */
+	tmp                    =
+	    (crtc_v_total_disp & R128_CRTC_V_DISP) >> R128_CRTC_V_DISP_SHIFT;
+	info->PanelVNonVis    -= tmp;
+	info->PanelVOverPlus   =
+	    (crtc_v_sync_strt_wid & R128_CRTC_V_SYNC_STRT)
+		>> R128_CRTC_V_SYNC_STRT_SHIFT;
+	info->PanelVOverPlus  -= tmp + 1;
+	info->PanelVSyncWidth  =
+	    (crtc_v_sync_strt_wid & R128_CRTC_V_SYNC_WID)
+		>> R128_CRTC_V_SYNC_WID_SHIFT;
+	info->PanelVSyncWidth -= 2; /* ??? */
+    }
+
 #ifdef XF86DRI
 				/* AGP/PCI */
     if (xf86ReturnOptValBool(R128Options, OPTION_IS_PCI, FALSE)) {
@@ -982,8 +1084,10 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Forced into PCI-only mode\n");
     } else {
 	switch (info->Chipset) {
+	case PCI_CHIP_RAGE128LE:
 	case PCI_CHIP_RAGE128RE:
 	case PCI_CHIP_RAGE128RK: info->IsPCI = TRUE;  break;
+	case PCI_CHIP_RAGE128LF:
 	case PCI_CHIP_RAGE128RF:
 	case PCI_CHIP_RAGE128RL:
 	case PCI_CHIP_RAGE128PF:
@@ -991,6 +1095,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 	}
     }
 #endif
+
     return TRUE;
 }
 
@@ -1862,6 +1967,24 @@ static void R128RestoreCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr restore)
     OUTREG(R128_CRTC_PITCH,           restore->crtc_pitch);
 }
 
+/* Write flat panel registers */
+static void R128RestoreFPRegisters(ScrnInfoPtr pScrn, R128SavePtr restore)
+{
+    R128MMIO_VARS();
+
+    OUTREG(R128_CRTC2_GEN_CNTL,       restore->crtc2_gen_cntl);
+    OUTREG(R128_FP_CRTC_H_TOTAL_DISP, restore->fp_crtc_h_total_disp);
+    OUTREG(R128_FP_CRTC_V_TOTAL_DISP, restore->fp_crtc_v_total_disp);
+    OUTREG(R128_FP_GEN_CNTL,          restore->fp_gen_cntl);
+    OUTREG(R128_FP_H_SYNC_STRT_WID,   restore->fp_h_sync_strt_wid);
+    OUTREG(R128_FP_HORZ_STRETCH,      restore->fp_horz_stretch);
+    OUTREG(R128_FP_PANEL_CNTL,        restore->fp_panel_cntl);
+    OUTREG(R128_FP_V_SYNC_STRT_WID,   restore->fp_v_sync_strt_wid);
+    OUTREG(R128_FP_VERT_STRETCH,      restore->fp_vert_stretch);
+    OUTREG(R128_LVDS_GEN_CNTL,        restore->lvds_gen_cntl);
+    OUTREG(R128_TMDS_CRC,             restore->tmds_crc);
+}
+
 static void R128PLLWaitForReadUpdateComplete(ScrnInfoPtr pScrn)
 {
     while (INPLL(pScrn, R128_PPLL_REF_DIV) & R128_PPLL_ATOMIC_UPDATE_R);
@@ -1945,6 +2068,8 @@ static void R128RestoreMode(ScrnInfoPtr pScrn, R128SavePtr restore)
     R128TRACE(("R128RestoreMode(%p)\n", restore));
     R128RestoreCommonRegisters(pScrn, restore);
     R128RestoreCrtcRegisters(pScrn, restore);
+    if (R128PTR(pScrn)->HasPanelRegs && R128PTR(pScrn)->EnableFP)
+	R128RestoreFPRegisters(pScrn, restore);
     R128RestorePLLRegisters(pScrn, restore);
     R128RestoreDDARegisters(pScrn, restore);
     R128RestorePalette(pScrn, restore);
@@ -1985,6 +2110,24 @@ static void R128SaveCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save)
     save->crtc_offset          = INREG(R128_CRTC_OFFSET);
     save->crtc_offset_cntl     = INREG(R128_CRTC_OFFSET_CNTL);
     save->crtc_pitch           = INREG(R128_CRTC_PITCH);
+}
+
+/* Read flat panel registers */
+static void R128SaveFPRegisters(ScrnInfoPtr pScrn, R128SavePtr save)
+{
+    R128MMIO_VARS();
+
+    save->crtc2_gen_cntl       = INREG(R128_CRTC2_GEN_CNTL);
+    save->fp_crtc_h_total_disp = INREG(R128_FP_CRTC_H_TOTAL_DISP);
+    save->fp_crtc_v_total_disp = INREG(R128_FP_CRTC_V_TOTAL_DISP);
+    save->fp_gen_cntl          = INREG(R128_FP_GEN_CNTL);
+    save->fp_h_sync_strt_wid   = INREG(R128_FP_H_SYNC_STRT_WID);
+    save->fp_horz_stretch      = INREG(R128_FP_HORZ_STRETCH);
+    save->fp_panel_cntl        = INREG(R128_FP_PANEL_CNTL);
+    save->fp_v_sync_strt_wid   = INREG(R128_FP_V_SYNC_STRT_WID);
+    save->fp_vert_stretch      = INREG(R128_FP_VERT_STRETCH);
+    save->lvds_gen_cntl        = INREG(R128_LVDS_GEN_CNTL);
+    save->tmds_crc             = INREG(R128_TMDS_CRC);
 }
 
 /* Read PLL registers. */
@@ -2031,6 +2174,8 @@ static void R128SaveMode(ScrnInfoPtr pScrn, R128SavePtr save)
 
     R128SaveCommonRegisters(pScrn, save);
     R128SaveCrtcRegisters(pScrn, save);
+    if (R128PTR(pScrn)->HasPanelRegs && R128PTR(pScrn)->EnableFP)
+	R128SaveFPRegisters(pScrn, save);
     R128SavePLLRegisters(pScrn, save);
     R128SaveDDARegisters(pScrn, save);
     R128SavePalette(pScrn, save);
@@ -2203,6 +2348,127 @@ static Bool R128InitCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save,
     R128TRACE(("Pitch = %d bytes (virtualX = %d, displayWidth = %d)\n",
 	       save->crtc_pitch, pScrn->virtualX, pScrn->displayWidth));
     return TRUE;
+}
+
+/* Define CRTC registers for requested video mode. */
+static void R128InitFPRegisters(ScrnInfoPtr pScrn, R128SavePtr orig,
+				R128SavePtr save, DisplayModePtr mode,
+				R128InfoPtr info)
+{
+    int   xres = mode->CrtcHDisplay;
+    int   yres = mode->CrtcVDisplay;
+    float Hratio, Vratio;
+    int   disp_end;
+
+    if (info->CRTOnly) {
+	save->crtc_ext_cntl  |= R128_CRTC_CRT_ON;
+	save->crtc2_gen_cntl  = 0;
+	save->fp_gen_cntl     = orig->fp_gen_cntl;
+	save->fp_gen_cntl    &= ~(R128_FP_FPON |
+				  R128_FP_CRTC_USE_SHADOW_VEND |
+				  R128_FP_CRTC_HORZ_DIV2_EN |
+				  R128_FP_CRTC_HOR_CRT_DIV2_DIS |
+				  R128_FP_USE_SHADOW_EN);
+	save->fp_gen_cntl    |= (R128_FP_SEL_CRTC2 |
+				 R128_FP_CRTC_DONT_SHADOW_VPAR);
+	save->fp_panel_cntl   = orig->fp_panel_cntl & ~R128_FP_DIGON;
+	save->lvds_gen_cntl   = orig->lvds_gen_cntl & ~R128_LVDS_ON;
+	return;
+    }
+
+    if (xres > info->PanelXRes) xres = info->PanelXRes;
+    if (yres > info->PanelYRes) yres = info->PanelYRes;
+
+    Hratio = (float)xres/(float)info->PanelXRes;
+    Vratio = (float)yres/(float)info->PanelYRes;
+
+    save->fp_horz_stretch =
+	(((((int)(Hratio * R128_HORZ_STRETCH_RATIO_MAX))
+	   & R128_HORZ_STRETCH_RATIO_MASK) << R128_HORZ_STRETCH_RATIO_SHIFT) |
+	 (orig->fp_horz_stretch & (R128_HORZ_PANEL_SIZE |
+				   R128_HORZ_FP_LOOP_STRETCH |
+				   R128_HORZ_STRETCH_RESERVED)));
+    if (Hratio != 1.0) save->fp_horz_stretch |= (R128_HORZ_STRETCH_BLEND |
+						 R128_HORZ_STRETCH_ENABLE);
+
+    save->fp_vert_stretch =
+	(((((int)(Vratio * R128_VERT_STRETCH_RATIO_MAX))
+	   & R128_VERT_STRETCH_RATIO_MASK) << R128_VERT_STRETCH_RATIO_SHIFT) |
+	 (orig->fp_vert_stretch & (R128_VERT_PANEL_SIZE |
+				   R128_VERT_STRETCH_RESERVED |
+				   R128_VERT_STRETCH_BLEND)));
+    if (Vratio == 1.0) save->fp_vert_stretch &= ~R128_VERT_STRETCH_ENABLE;
+    else               save->fp_vert_stretch |=  R128_VERT_STRETCH_ENABLE;
+
+    save->fp_gen_cntl = ((orig->fp_gen_cntl & ~(R128_FP_SEL_CRTC2 |
+						R128_FP_CRTC_USE_SHADOW_VEND |
+						R128_FP_CRTC_HORZ_DIV2_EN |
+						R128_FP_CRTC_HOR_CRT_DIV2_DIS |
+						R128_FP_USE_SHADOW_EN)) |
+			 R128_FP_CRTC_DONT_SHADOW_VPAR |
+			 R128_FP_TDMS_EN);
+    save->fp_panel_cntl        = orig->fp_panel_cntl;
+    save->fp_crtc_h_total_disp = orig->fp_crtc_h_total_disp;
+    save->fp_crtc_v_total_disp = orig->fp_crtc_v_total_disp;
+    save->fp_h_sync_strt_wid   = orig->fp_h_sync_strt_wid;
+    save->fp_v_sync_strt_wid   = orig->fp_v_sync_strt_wid;
+    save->lvds_gen_cntl        = orig->lvds_gen_cntl;
+
+    save->tmds_crc             = orig->tmds_crc;
+
+    /* Disable CRT output by disabling CRT output and setting the CRT
+       DAC to use CRTC2, which we set to 0's.  In the future, we will
+       want to use the dual CRTC capabilities of the R128 to allow both
+       the flat panel and external CRT to either simultaneously display
+       the same image or display two different images. */
+    save->crtc_ext_cntl  &= ~R128_CRTC_CRT_ON;
+    save->dac_cntl       |= R128_DAC_CRT_SEL_CRTC2;
+    save->crtc2_gen_cntl  = 0;
+
+    save->fp_panel_cntl  |= (R128_FP_DIGON | R128_FP_BLON);
+    save->fp_gen_cntl    |= (R128_FP_FPON);
+
+    save->crtc_gen_cntl  &= ~(R128_CRTC_DBL_SCAN_EN |
+			      R128_CRTC_INTERLACE_EN |
+			      R128_CRTC_CSYNC_EN |
+			      R128_CRTC_CUR_EN |
+			      R128_CRTC_CUR_MODE_MASK |
+			      R128_CRTC_ICON_EN |
+			      R128_CRTC_EXT_DISP_EN |
+			      R128_CRTC_EN |
+			      R128_CRTC_DISP_REQ_EN_B);
+    save->crtc_gen_cntl  |= R128_CRTC_EXT_DISP_EN | R128_CRTC_EN;
+
+    disp_end = xres/8 - 1;
+    save->crtc_h_total_disp = ((disp_end << R128_CRTC_H_DISP_SHIFT) |
+			       (disp_end + info->PanelHNonVis));
+
+    save->crtc_h_sync_strt_wid &= ~(R128_CRTC_H_SYNC_STRT_PIX |
+				    R128_CRTC_H_SYNC_STRT_CHAR |
+				    R128_CRTC_H_SYNC_WID);
+    save->crtc_h_sync_strt_wid |=
+	(disp_end + info->PanelHOverPlus) << R128_CRTC_H_SYNC_STRT_CHAR_SHIFT;
+    switch (info->pixel_code) { /* Adjustments are from ATI */
+    case 8:  save->crtc_h_sync_strt_wid |= 2; break;
+    case 15:
+    case 16: save->crtc_h_sync_strt_wid |= 1; break;
+    case 24: save->crtc_h_sync_strt_wid |= 6; break;
+    case 32: save->crtc_h_sync_strt_wid |= 5; break;
+    }
+    save->crtc_h_sync_strt_wid |=
+	info->PanelHSyncWidth << R128_CRTC_H_SYNC_WID_SHIFT;
+    save->crtc_h_sync_strt_wid |= R128_CRTC_H_SYNC_POL;
+
+    disp_end = yres - 1;
+    save->crtc_v_total_disp = ((disp_end << R128_CRTC_V_DISP_SHIFT) |
+			       (disp_end + info->PanelVNonVis));
+
+    save->crtc_v_sync_strt_wid &= ~(R128_CRTC_V_SYNC_STRT |
+				    R128_CRTC_V_SYNC_WID);
+    save->crtc_v_sync_strt_wid |= (disp_end + info->PanelVOverPlus);
+    save->crtc_v_sync_strt_wid |=
+	info->PanelVSyncWidth << R128_CRTC_V_SYNC_WID_SHIFT;
+    save->crtc_v_sync_strt_wid |= R128_CRTC_V_SYNC_POL;
 }
 
 /* Define PLL registers for requested video mode. */
@@ -2386,6 +2652,8 @@ static Bool R128Init(ScrnInfoPtr pScrn, DisplayModePtr mode, R128SavePtr save)
     
     R128InitCommonRegisters(save, mode, info);
     if (!R128InitCrtcRegisters(pScrn, save, mode, info)) return FALSE;
+    if (info->HasPanelRegs && info->EnableFP)
+	R128InitFPRegisters(pScrn, &info->SavedReg, save, mode, info);
     R128InitPLLRegisters(pScrn, save, mode, &info->pll, dot_clock);
     if (!R128InitDDARegisters(pScrn, save, mode, &info->pll, info))
 	return FALSE;
