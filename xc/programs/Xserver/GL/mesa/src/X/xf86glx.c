@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/GL/mesa/src/X/xf86glx.c,v 1.11 2001/10/31 22:50:27 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/GL/mesa/src/X/xf86glx.c,v 1.15 2002/09/10 02:54:15 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -50,6 +50,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "context.h"
 #include "xmesaP.h"
 #include <GL/xf86glx.h>
+#include "context.h"
 
 /*
  * This structure is statically allocated in the __glXScreens[]
@@ -599,6 +600,10 @@ extern void __MESA_resetExtension(void)
 	}
 	__glXFree(MESAScreens[i].glx_vis);
 	MESAScreens[i].glx_vis = NULL;
+	__glXFree(MESAScreens[i].private);
+	MESAScreens[i].private = NULL;
+	__glXFree(MESAScreens[i].xm_vis);
+	MESAScreens[i].xm_vis = NULL;
 	MESAScreens[i].num_vis = 0;
     }
     __glDDXScreenInfo.pGlxVisual = NULL;
@@ -646,7 +651,7 @@ GLboolean __MESA_resizeBuffers(__GLdrawableBuffer *buffer,
     __MESA_buffer buf = (__MESA_buffer)glPriv->private;
 
     if (buf->xm_buf)
-        XMesaResizeBuffers(buf->xm_buf);
+	XMesaResizeBuffers(buf->xm_buf);
 
     return (*buf->fbresize)(buffer, x, y, width, height, glPriv, bufferMask);
 }

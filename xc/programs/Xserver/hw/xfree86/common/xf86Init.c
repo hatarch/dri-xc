@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.185 2002/01/15 01:56:56 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.192 2002/10/19 20:04:21 herrb Exp $ */
 
 /*
  * Copyright 1991-1999 by The XFree86 Project, Inc.
@@ -43,8 +43,12 @@
 #else
 #include "inputstr.h"
 #endif
+#include "xf86DDC.h"
 #include "xf86Xinput.h"
 #include "xf86InPriv.h"
+#ifdef RENDER
+#include "picturestr.h"
+#endif
 
 #include "globals.h"
 
@@ -65,7 +69,7 @@ static int extraDays = 0;
 static char *expKey = NULL;
 #endif
 
-#ifdef __EMX__
+#ifdef __UNIXOS2__
 extern void os2ServerVideoAccess();
 #endif
 
@@ -209,7 +213,7 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
   MessageType		 pix24From = X_DEFAULT;
   Bool			 pix24Fail = FALSE;
   
-#ifdef __EMX__
+#ifdef __UNIXOS2__
   os2ServerVideoAccess();  /* See if we have access to the screen before doing anything */
 #endif
 
@@ -239,14 +243,13 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 
     xf86PrintBanner();
     xf86PrintMarkers();
-    {
+    if (xf86LogFile)  {
 	time_t t;
 	const char *ct;
 	t = time(NULL);
 	ct = ctime(&t);
-	if (xf86LogFile)
-	    xf86MsgVerb(xf86LogFileFrom, 0, "Log file: \"%s\", Time: %s",
-			xf86LogFile, ct);
+	xf86MsgVerb(xf86LogFileFrom, 0, "Log file: \"%s\", Time: %s",
+		    xf86LogFile, ct);
     }
 
     /* Read and parse the config file */
@@ -279,6 +282,9 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 #endif
 #ifdef SIGXFSZ
        signal(SIGXFSZ,xf86SigHandler);
+#endif
+#ifdef MEMDEBUG
+       signal(SIGUSR2,xf86SigMemDebug);
 #endif
     }
 
@@ -843,6 +849,19 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 	= (void*)(xf86Screens[i]->pScreen->CreateWindow);
       xf86Screens[i]->pScreen->CreateWindow = xf86CreateRootWindow;
 
+#ifdef RENDER
+    {
+	xf86MonPtr DDC = (xf86MonPtr)(xf86Screens[i]->monitor->DDC); 
+	PictureSetSubpixelOrder (xf86Screens[i]->pScreen,
+				 DDC ?
+				 (DDC->features.input_type ?
+				  SubPixelHorizontalRGB : SubPixelNone) :
+				 SubPixelUnknown);;
+    }
+#endif
+#ifdef RANDR
+    xf86RandRInit (screenInfo.screens[scr_index]);
+#endif
 #ifdef NOT_USED
       /*
        * Here we have to let the driver getting access of the VT. Note that
@@ -898,7 +917,8 @@ InitInput(argc, argv)
 {
     IDevPtr pDev;
     InputDriverPtr pDrv;
-    InputInfoPtr pInfo, coreKeyboard = NULL, corePointer = NULL;
+    InputInfoPtr pInfo;
+    static InputInfoPtr coreKeyboard = NULL, corePointer = NULL;
 
     xf86Info.vtRequestsPending = FALSE;
     xf86Info.inputPending = FALSE;
@@ -991,6 +1011,7 @@ InitInput(argc, argv)
 
     if (coreKeyboard) {
       xf86Info.pKeyboard = coreKeyboard->dev;
+      xf86Info.kbdEvents = NULL; /* to prevent the internal keybord driver usage*/
     }
     else {
       xf86Info.pKeyboard = AddInputDevice(xf86Info.kbdProc, TRUE);
@@ -1074,7 +1095,24 @@ OsVendorInit()
 void
 ddxGiveUp()
 {
+    int i;
+
+    if (xf86OSPMClose)
+	xf86OSPMClose();
+    xf86OSPMClose = NULL;
+
     xf86AccessLeaveState();
+
+    for (i = 0; i < xf86NumScreens; i++) {
+	/*
+	 * zero all access functions to
+	 * trap calls when switched away.
+	 */
+	xf86Screens[i]->vtSema = FALSE;
+	xf86Screens[i]->access = NULL;
+	xf86Screens[i]->busAccess = NULL;
+    }
+
 #ifdef USE_XF86_SERVERLOCK
     xf86UnlockServer();
 #endif
@@ -1083,9 +1121,6 @@ ddxGiveUp()
 #endif
 
     xf86CloseConsole();
-    if (xf86OSPMClose)
-	xf86OSPMClose();
-    xf86OSPMClose = NULL;
 
     xf86CloseLog();
 
@@ -1668,7 +1703,7 @@ xf86RunVtInit(void)
               dup(xf86Info.consoleFd);
             }
           }
-          execl("/bin/sh", "sh", "-c", xf86Info.vtinit, NULL);
+          execl("/bin/sh", "sh", "-c", xf86Info.vtinit, (void *)NULL);
           xf86Msg(X_WARNING, "exec of /bin/sh failed for VTInit (%s)\n",
                  strerror(errno));
           exit(255);

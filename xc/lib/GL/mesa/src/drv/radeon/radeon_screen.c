@@ -1,4 +1,4 @@
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_screen.c,v 1.4 2002/02/22 21:45:00 dawes Exp $ */
 /**************************************************************************
 
 Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
@@ -38,8 +38,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "imports.h"
 
 #include "radeon_screen.h"
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
+
 
 #if 1
 /* Including xf86PciInfo.h introduces a bunch of errors...
@@ -121,6 +120,34 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
     * not we are using a PCI card.
     */
    radeonScreen->IsPCI = radeonDRIPriv->IsPCI;
+
+   if (sPriv->drmMinor >= 3) {
+      int ret;
+      drmRadeonGetParam gp;
+
+      gp.param = RADEON_PARAM_AGP_BUFFER_OFFSET;
+      gp.value = &radeonScreen->agp_buffer_offset;
+
+      ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
+				 &gp, sizeof(gp));
+      if (ret) {
+	 fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
+	 return NULL;
+      }
+
+      if (sPriv->drmMinor >= 6) {
+	 gp.param = RADEON_PARAM_IRQ_NR;
+	 gp.value = &radeonScreen->irq;
+
+	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
+				    &gp, sizeof(gp));
+	 if (ret) {
+	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ_NR): %d\n", ret);
+	    return NULL;
+	 }
+      }
+
+   }
 
    radeonScreen->mmio.handle = radeonDRIPriv->registerHandle;
    radeonScreen->mmio.size   = radeonDRIPriv->registerSize;

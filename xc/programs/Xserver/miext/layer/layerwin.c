@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/miext/layer/layerwin.c,v 1.5 2001/10/28 03:34:16 tsi Exp $
+ * $XFree86: xc/programs/Xserver/miext/layer/layerwin.c,v 1.6 2002/10/03 22:50:21 keithp Exp $
  *
  * Copyright © 2001 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -63,7 +63,8 @@ LayerCreatePixmap (ScreenPtr pScreen, LayerPtr pLayer)
     if (pLayer->pKind->kind == LAYER_SHADOW)
     {
 	if (!shadowAdd (pScreen, pLayer->pPixmap, pLayer->update, 
-			pLayer->window, pLayer->rotate, pLayer->closure))
+			pLayer->window, pLayer->randr, 
+			pLayer->closure))
 	    return FALSE;
     }
     return TRUE;

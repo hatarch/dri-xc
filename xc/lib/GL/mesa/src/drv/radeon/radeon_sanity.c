@@ -29,7 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@tungstengraphics.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  *
  */
 
@@ -41,7 +41,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* Set this '1' to get more verbiage.
  */
-#define MORE_VERBOSE 0
+#define MORE_VERBOSE 1
 
 #if MORE_VERBOSE
 #define VERBOSE (RADEON_DEBUG & DEBUG_VERBOSE)
@@ -220,10 +220,14 @@ static struct reg_names vector_names[] = {
 
 union fi { float f; int i; };
 
+#define ISVEC   1
+#define ISFLOAT 2
+#define TOUCHED 4
+
 struct reg {
    int idx; 
    struct reg_names *closest;
-   int is_float;
+   int flags;
    union fi current;
    union fi *values;
    int nvalues;
@@ -233,16 +237,8 @@ struct reg {
 
 
 static struct reg regs[Elements(reg_names)+1];
-static struct reg scalars[64+1];
-static struct reg vectors[128*4+1];
-
-#define V_VTXFMT 0
-#define V_MAX 1
-
-static struct reg others[] = {
-   { V_VTXFMT, 0, 0 },
-   { -1 }
-};
+static struct reg scalars[512+1];
+static struct reg vectors[512*4+1];
 
 static int total, total_changed, bufs;
 
@@ -252,22 +248,23 @@ static void init_regs( void )
    int i;
 
    for (i = 0 ; i < Elements(regs) ; i++) {
-      regs[i].closest = &reg_names[i];
       regs[i].idx = reg_names[i].idx;
+      regs[i].closest = &reg_names[i];
+      regs[i].flags = 0;
    }
 
-   for (i = 0, tmp = scalar_names ; i < 64 ; i++) {
+   for (i = 0, tmp = scalar_names ; i < Elements(scalars) ; i++) {
       if (tmp[1].idx == i) tmp++;
       scalars[i].idx = i;
       scalars[i].closest = tmp;
-      scalars[i].is_float = 1;
+      scalars[i].flags = ISFLOAT;
    }
 
-   for (i = 0, tmp = vector_names ; i < 128*4 ; i++) {
-      if (tmp[1].idx == i) tmp++;
-      vectors[i].closest = tmp;
-      vectors[i].is_float = 1;
+   for (i = 0, tmp = vector_names ; i < Elements(vectors) ; i++) {
+      if (tmp[1].idx*4 == i) tmp++;
       vectors[i].idx = i;
+      vectors[i].closest = tmp;
+      vectors[i].flags = ISFLOAT|ISVEC;
    }
 
    regs[Elements(regs)-1].idx = -1;
@@ -303,7 +300,7 @@ static struct reg *lookup_reg( struct reg *tab, int reg )
 	 return &tab[i];
    }
 
-   fprintf(stderr, "*** unknown reg %d\n", reg);
+   fprintf(stderr, "*** unknown reg 0x%x\n", reg);
    return 0;
 }
 
@@ -315,10 +312,23 @@ static const char *get_reg_name( struct reg *reg )
    if (reg->idx == reg->closest->idx) 
       return reg->closest->name;
 
-   sprintf(tmp, "%s+%d", 
-	   reg->closest->name, 
-	   reg->idx - reg->closest->idx);
-	 
+   
+   if (reg->flags & ISVEC) {
+      if (reg->idx/4 != reg->closest->idx)
+	 sprintf(tmp, "%s+%d[%d]", 
+		 reg->closest->name, 
+		 (reg->idx/4) - reg->closest->idx,
+		 reg->idx%4);
+      else
+	 sprintf(tmp, "%s[%d]", reg->closest->name, reg->idx%4);
+   }
+   else {
+      if (reg->idx != reg->closest->idx)
+	 sprintf(tmp, "%s+%d", reg->closest->name, reg->idx - reg->closest->idx);
+      else
+	 sprintf(tmp, "%s", reg->closest->name);
+   }
+
    return tmp;
 }
 
@@ -379,11 +389,40 @@ static int print_float_reg_assignment( struct reg *reg, float data )
 
 static int print_reg_assignment( struct reg *reg, int data )
 {
-   if (reg->is_float)
+   reg->flags |= TOUCHED;
+   if (reg->flags & ISFLOAT)
       return print_float_reg_assignment( reg, *(float *)&data );
    else
       return print_int_reg_assignment( reg, data );
 }
+
+static void print_reg( struct reg *reg )
+{
+   if (reg->flags & TOUCHED) {
+      if (reg->flags & ISFLOAT) {
+	 fprintf(stderr, "   %s == %f\n", get_reg_name(reg), reg->current.f);
+      } else {
+	 fprintf(stderr, "   %s == 0x%x\n", get_reg_name(reg), reg->current.i);
+      }
+   }
+}
+
+
+static void dump_state( void )
+{
+   int i;
+
+   for (i = 0 ; i < Elements(regs) ; i++) 
+      print_reg( &regs[i] );
+
+   for (i = 0 ; i < Elements(scalars) ; i++) 
+      print_reg( &scalars[i] );
+
+   for (i = 0 ; i < Elements(vectors) ; i++) 
+      print_reg( &vectors[i] );
+}
+
+
 
 static int radeon_emit_packets( 
    drmRadeonCmdHeader header,
@@ -399,6 +438,12 @@ static int radeon_emit_packets(
       return -EINVAL;
    }
 
+   if (!packet[id].name) {
+      fprintf(stderr, "*** Unknown packet 0 nr %d\n", id );
+      return -EINVAL;
+   }
+
+   
    if (VERBOSE) 
       fprintf(stderr, "Packet 0 reg %s nr %d\n", packet[id].name, sz );
 
@@ -429,7 +474,35 @@ static int radeon_emit_scalars(
       fprintf(stderr, "emit scalars, start %d stride %d nr %d (end %d)\n",
 	      start, stride, sz, start + stride * sz);
 
-   if (start + stride * sz > 64) {
+
+   for (i = 0 ; i < sz ; i++, start += stride) {
+      struct reg *reg = lookup_reg( scalars, start );
+      if (print_reg_assignment( reg, data[i] ))
+	 total_changed++;
+      total++;
+   }
+	 
+   cmdbuf->buf += sz * sizeof(int);
+   cmdbuf->bufsz -= sz * sizeof(int);
+   return 0;
+}
+
+
+static int radeon_emit_scalars2( 
+   drmRadeonCmdHeader header,
+   drmRadeonCmdBuffer *cmdbuf )
+{
+   int sz = header.scalars.count;
+   int *data = (int *)cmdbuf->buf;
+   int start = header.scalars.offset + 0x100;
+   int stride = header.scalars.stride;
+   int i;
+
+   if (VERBOSE)
+      fprintf(stderr, "emit scalars2, start %d stride %d nr %d (end %d)\n",
+	      start, stride, sz, start + stride * sz);
+
+   if (start + stride * sz > 257) {
       fprintf(stderr, "emit scalars OVERFLOW %d/%d/%d\n", start, stride, sz);
       return -1;
    }
@@ -446,7 +519,6 @@ static int radeon_emit_scalars(
    return 0;
 }
 
-
 /* Check: inf/nan/extreme-size?
  * Check: table start, end, nr, etc.
  */
@@ -461,13 +533,13 @@ static int radeon_emit_vectors(
    int i,j;
 
    if (VERBOSE)
-      fprintf(stderr, "emit vectors, start %d stride %d nr %d (end %d)\n",
-	      start, stride, sz, start + stride * sz);
+      fprintf(stderr, "emit vectors, start %d stride %d nr %d (end %d) (0x%x)\n",
+	      start, stride, sz, start + stride * sz, header.i);
 
-   if (start + stride * (sz/4) > 128) {
-      fprintf(stderr, "emit vectors OVERFLOW %d/%d/%d\n", start, stride, sz);
-      return -1;
-   }
+/*    if (start + stride * (sz/4) > 128) { */
+/*       fprintf(stderr, "emit vectors OVERFLOW %d/%d/%d\n", start, stride, sz); */
+/*       return -1; */
+/*    } */
 
    for (i = 0 ; i < sz ;  start += stride) {
       int changed = 0;
@@ -518,8 +590,8 @@ static int print_vertex_format( int vfmt )
 	      (vfmt & RADEON_CP_VC_FRMT_N1) ? "n1," : "");
 
    
-      if (!find_or_add_value( &others[V_VTXFMT], vfmt ))
-	 fprintf(stderr, " *** NEW VALUE");
+/*       if (!find_or_add_value( &others[V_VTXFMT], vfmt )) */
+/* 	 fprintf(stderr, " *** NEW VALUE"); */
 
       fprintf(stderr, "\n");
    }
@@ -778,6 +850,12 @@ static int radeon_emit_packet3_cliprect( drmRadeonCmdBuffer *cmdbuf )
    XF86DRIClipRectRec *boxes = (XF86DRIClipRectRec *)cmdbuf->boxes;
    int i = 0;
 
+   if (VERBOSE && total_changed) {
+      dump_state();
+      total_changed = 0;
+   }
+   else fprintf(stderr, "total_changed zero\n");
+
    if (NORMAL) {
       do {
 	 if ( i < cmdbuf->nbox ) {
@@ -835,6 +913,13 @@ int radeonSanityCmdBuffer( radeonContextPtr rmesa,
 	 }
 	 break;
 
+      case RADEON_CMD_SCALARS2:
+	 if (radeon_emit_scalars2( header, &cmdbuf )) {
+	    fprintf(stderr,"radeon_emit_scalars failed\n");
+	    return -EINVAL;
+	 }
+	 break;
+
       case RADEON_CMD_VECTORS:
 	 if (radeon_emit_vectors( header, &cmdbuf )) {
 	    fprintf(stderr,"radeon_emit_vectors failed\n");
@@ -863,6 +948,9 @@ int radeonSanityCmdBuffer( radeonContextPtr rmesa,
 	 }
 	 break;
 
+      case RADEON_CMD_WAIT:
+	 break;
+
       default:
 	 fprintf(stderr,"bad cmd_type %d at %p\n", 
 		   header.header.cmd_type,
@@ -871,7 +959,7 @@ int radeonSanityCmdBuffer( radeonContextPtr rmesa,
       }
    }
 
-   if (NORMAL)
+   if (0)
    {
       static int n = 0;
       n++;

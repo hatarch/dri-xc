@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_vb.c,v 1.3 2001/11/08 04:00:12 tsi Exp $
+/* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_vb.c,v 1.4 2002/02/22 21:32:59 dawes Exp $
  *
  * GLX Hardware Device Driver for Sun Creator/Creator3D
  * Copyright (C) 2000, 2001 David S. Miller
@@ -175,12 +175,12 @@ static void ffbDDBuildVertices(GLcontext *ctx, GLuint start, GLuint count,
 	if (!newinputs)
 		return;
 
-	if (newinputs & VERT_CLIP) {
+	if (newinputs & VERT_BIT_CLIP) {
 		setup_tab[fmesa->setupindex].emit(ctx, start, count);
 	} else {
 		GLuint ind = 0;
 
-		if (newinputs & VERT_RGBA)
+		if (newinputs & VERT_BIT_COLOR0)
 			ind |= (FFB_VB_RGBA_BIT | FFB_VB_TWOSIDE_BIT);
 
 		ind &= fmesa->setupindex;

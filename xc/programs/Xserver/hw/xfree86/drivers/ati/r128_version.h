@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_version.h,v 1.3 2002/01/16 16:22:28 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_version.h,v 1.4 2002/04/06 19:06:06 tsi Exp $ */
 /*
  * Copyright 2000 through 2002 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
@@ -27,15 +27,22 @@
 #define R128_NAME          "R128"
 #define R128_DRIVER_NAME   "r128"
 
-#define R128_VERSION_NAME  "4.0.1"
-
 #define R128_VERSION_MAJOR 4
 #define R128_VERSION_MINOR 0
 #define R128_VERSION_PATCH 1
+
+#define R128_VERSION_EXTRA ""
 
 #define R128_VERSION_CURRENT \
     ((R128_VERSION_MAJOR << 20) | \
      (R128_VERSION_MINOR << 10) | \
      (R128_VERSION_PATCH))
+
+#define R128_VERSION_EVALUATE(__x) #__x
+#define R128_VERSION_STRINGIFY(_x) R128_VERSION_EVALUATE(_x)
+#define R128_VERSION_NAME                                         \
+    R128_VERSION_STRINGIFY(R128_VERSION_MAJOR) "."                \
+    R128_VERSION_STRINGIFY(R128_VERSION_MINOR) "."                \
+    R128_VERSION_STRINGIFY(R128_VERSION_MINOR) R128_VERSION_EXTRA
 
 #endif /* _R128_VERSION_H_ */

@@ -324,7 +324,7 @@ _real_glXFreeMemoryNV( GLvoid *pointer );
 
 #ifdef GLX_MESA_agp_offset
 extern GLuint
-_real_glXGetAGPOffset( const GLvoid *pointer );
+_real_glXGetAGPOffsetMESA( const GLvoid *pointer );
 #endif
 
 

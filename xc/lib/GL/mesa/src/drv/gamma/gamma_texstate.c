@@ -1,3 +1,5 @@
+/* $XFree86$ */
+
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -67,7 +69,8 @@ static void gammaSetTexImages( gammaContextPtr gmesa,
       t->image[i].offset = height * pitch;
       t->image[i].internalFormat = baseImage->Format;
       height += t->image[i].image->Height;
-      t->TextureBaseAddr[i] = (t->image[i].offset + t->BufAddr) << 5;
+      t->TextureBaseAddr[i] = /* ??? */
+	(unsigned long)(t->image[i].offset + t->BufAddr) << 5;
 
    }
 

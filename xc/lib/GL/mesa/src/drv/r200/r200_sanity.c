@@ -29,7 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@tungstengraphics.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  *
  */
 

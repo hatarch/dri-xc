@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/Imakefile,v 3.52 2001/12/27 20:07:05 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/Imakefile,v 3.55 2002/08/06 13:13:15 herrb Exp $
 
 
 
@@ -13,9 +13,12 @@ XCOMM $XConsortium: Imakefile /main/9 1996/10/25 15:38:46 kaleb $
 #if defined(i386Architecture) || defined(ia64Architecture) || \
 	(defined(SunArchitecture) && defined(SparcArchitecture)) || \
 	(defined(FreeBSDArchitecture) && defined(AlphaArchitecture)) || \
-	(defined(OpenBSDArchitecture) && defined(PpcArchitecture)) || \
+	(defined(NetBSDArchitecture) && defined(AlphaArchitecture)) || \
+	(defined(NetBSDArchitecture) && defined(PpcArchitecture)) || \
+	(defined(NetBSDArchitecture) && defined(SparcArchitecture)) || \
+	defined(OpenBSDArchitecture) || \
 	(defined(LynxOSArchitecture) && defined(PpcArchitecture)) || \
-	defined(LinuxArchitecture)
+	defined(x86_64Architecture) || defined(LinuxArchitecture)
 BUS_SUBDIR = bus
 #endif
 

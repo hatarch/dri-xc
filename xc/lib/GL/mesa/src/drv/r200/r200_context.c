@@ -460,10 +460,8 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r200InitState( rmesa );
    r200InitSwtcl( ctx );
 
-   if (rmesa->r200Screen->irq && getenv("LIBGL_THROTTLE_REFRESH"))
-      rmesa->vblwait = GL_TRUE;
-
    rmesa->iw.irq_seq = -1;
+   rmesa->irqsEmitted = 0;
    rmesa->do_irqs = (rmesa->dri.drmMinor >= 6 && 
 		     !getenv("R200_NO_IRQS") &&
 		     rmesa->r200Screen->irq);
@@ -537,6 +535,7 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
                r200DestroyTexObj( rmesa, t );
             }
             mmDestroy( rmesa->texture.heap[i] );
+	    rmesa->texture.heap[i] = NULL;
          }
 
          foreach_s ( t, next_t, &rmesa->texture.swapped ) {
@@ -589,10 +588,6 @@ r200SwapBuffers(Display *dpy, void *drawablePrivate)
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
          _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
-
-	 if ( rmesa->vblwait ) {
-	    r200WaitForVBlank( rmesa );
-	 }
 
          if ( rmesa->doPageFlip ) {
             r200PageFlip( dPriv );

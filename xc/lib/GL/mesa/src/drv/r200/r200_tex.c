@@ -801,7 +801,7 @@ static void r200TexParameter( GLcontext *ctx, GLenum target,
 
    if ( R200_DEBUG & (DEBUG_STATE|DEBUG_TEXTURE) ) {
       fprintf( stderr, "%s( %s )\n", __FUNCTION__,
-               _mesa_lookup_enum_by_nr( pname ) );
+	       _mesa_lookup_enum_by_nr( pname ) );
    }
 
    if (!t)

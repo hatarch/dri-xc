@@ -4,17 +4,15 @@
  */
 #define XFree86CustomVersion "DRI trunk"
 
-#define XF86Compat42 YES
-
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2PpcOpt -O2 -mcpu=750
-#define DefaultGcc2i386Opt 
+#define DefaultGcc2i386Opt -O2
 #if defined(AlphaArchitecture)
 #  define LibraryCDebugFlags -O2 -mcpu=ev6
 #elif defined(PpcArchitecture)
 #  define LibraryCDebugFlags -O2 -mcpu=750
 #else
-#  define LibraryCDebugFlags -g
+#  define LibraryCDebugFlags -O2
 #endif
 
 #define BuildXFree86ConfigTools YES
@@ -27,7 +25,7 @@
 #else
 
 #define XF86CardDrivers tdfx i810 mga ati glint vga
-#define DriDrivers r200 tdfx mga i810 r128 radeon gamma i830 /* sis ffb */
+#define DriDrivers r200 tdfx mga i810 r128 radeon gamma i830 ffb /* sis */
 
 #endif
 
@@ -76,11 +74,16 @@
  * Don't change anything below or the build will fail.
  */
 #define BuildServersOnly YES
+#define BuildXvLibrary YES
+#define BuildXvMCLibrary YES
 #define BuildLibrariesForXServers NO
 #define BuildLibrariesForConfigTools NO
 #define BuildXIE NO
 #define BuildPexExt NO
 #define XprtServer NO
 #define SharedLibFont NO
+#define XInputDrivers /* */
+#define XF1Bpp NO
+#define XF4Bpp NO
 
-#define MesaSrcDir /home/sourceforge/Mesa-4.1/Mesa
+#define MesaSrcDir /home/sourceforge/Mesa-5.0/Mesa

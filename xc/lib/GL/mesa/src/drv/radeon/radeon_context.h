@@ -1,4 +1,4 @@
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_context.h,v 1.4 2002/09/10 00:39:39 dawes Exp $ */
 /**************************************************************************
 
 Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
@@ -31,7 +31,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
- *   Keith Whitwell <keith_whitwell@yahoo.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
 #ifndef __RADEON_CONTEXT_H__
@@ -39,19 +39,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <X11/Xlibint.h>
-#include "dri_util.h"
-#include "xf86drm.h"
-#include "radeon_common.h"
-
-#include "macros.h"
-#include "mtypes.h"
-#include "radeon_reg.h"
-
 struct radeon_context;
 typedef struct radeon_context radeonContextRec;
 typedef struct radeon_context *radeonContextPtr;
 
+#include "mtypes.h"
 #include "radeon_lock.h"
 #include "radeon_screen.h"
 #include "mm.h"
@@ -452,7 +444,7 @@ struct radeon_dma_buffer {
    drmBufPtr buf;
 };
 
-#define GET_START(rvb) (rmesa->dri.agp_buffer_offset +			\
+#define GET_START(rvb) (rmesa->radeonScreen->agp_buffer_offset +			\
 			(rvb)->address - rmesa->dma.buf0_address +	\
 			(rvb)->start)
 
@@ -492,7 +484,6 @@ struct radeon_dri_mirror {
    drmLock *hwLock;
    int fd;
    int drmMinor;
-   int agp_buffer_offset;
 };
 
 
@@ -723,6 +714,7 @@ struct radeon_context {
     */
    GLuint do_usleeps;
    GLuint do_irqs;
+   GLuint irqsEmitted;
    drmRadeonIrqWait iw;
 
    /* Drawable, cliprect and scissor information

@@ -177,10 +177,12 @@ _tnl_DrawArrays(GLenum mode, GLint start, GLsizei count)
 	 minimum = 0;
 	 modulo = 1;
 	 skip = 0;
+	 break;
       case GL_LINES:
 	 minimum = 1;
 	 modulo = 2;
 	 skip = 1;
+	 break;
       case GL_LINE_STRIP:
 	 minimum = 1;
 	 modulo = 1;

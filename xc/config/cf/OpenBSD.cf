@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/OpenBSD.cf,v 3.66 2002/01/03 16:33:49 tsi Exp $
+XCOMM platform:  $XFree86: xc/config/cf/OpenBSD.cf,v 3.75 2002/10/06 20:04:51 herrb Exp $
 XCOMM
 
 #ifndef OSName
@@ -66,11 +66,18 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 
 #define HasVarRun		YES
 #define HasVarDb		YES
+#define VarLibDir		VarDbDirectory
 
 #define InstallXloadSetGID	NO
 
 #ifndef HasLibPthread
 #define HasLibPthread		NO
+#endif
+
+#ifndef HasIssetugid
+# if (OSMajorVersion >= 2)
+#  define HasIssetugid		YES
+# endif
 #endif
 
 #ifndef HasMktemp
@@ -79,6 +86,11 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 # else
 #  define HasMktemp		NO
 # endif
+#endif
+
+/* OpenBSD >= 2.7 has getifaddrs() */
+#if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion >= 7)
+#define HasGetIfAddrs		YES
 #endif
 
 /* OpenBSD >= 2.8 has setusercontext() */
@@ -91,6 +103,11 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 # define HasBSDAuth		YES
 #endif
 
+/* OpenBSD 3.0 and later has getpeereid() */
+#if OSMajorVersion >= 3
+# define HasGetpeereid		YES
+#endif
+
 /* OpenBSD 3.0 has APM with kqueue interface */
 #if OSMajorVersion >= 3
 # define HasApmKqueue		YES
@@ -100,7 +117,7 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #if OSMajorVersion >= 3 
 # define HasLibUsb		YES
 # ifndef HasLibUsbHid
-#  if OSMajorVersion == 3 && OsMinorVersion > 0 || OSMajorVersion > 3
+#  if OSMajorVersion == 3 && OSMinorVersion > 0 || OSMajorVersion > 3
 #   define HasLibUsbHid		YES
 #   define UsbHidLib 		-lusbhid
 #  else
@@ -194,9 +211,6 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #define NroffCmd		nroff -Tlatin1
 #define	EqnCmd 			eqn -Tps
 #define HasGroff		YES
-/* Don't build HTML manual pages */
-#define BuildRman		NO
-#define BuildHtmlManPages	NO
 
 #ifndef HasCookieMaker
 #  define HasCookieMaker	YES
@@ -355,10 +369,6 @@ install:: fonts.alias							@@\
 
 # endif /* XF86Server */
 
-/* FreeType2 don't work on 64bit machines */
-# define BuildFreetype2Library  NO
-# define BuildXftLibrary	NO
-
 # include <xfree86.cf>
 
 #endif /* AlphaArchitecture */
@@ -417,7 +427,16 @@ install:: fonts.alias							@@\
 #  define GccOptBug295
 # endif
 
-# include <xfree86.cf>
+/* No MMX support in OpenBSD/a.out gas */
+# if !UseElfFormat
+#   define HasMMXSupport		NO
+# endif
+
+# if KDriveXServer
+#  include <kdrive.cf>
+# else 
+#  include <xfree86.cf>
+# endif
 
 #endif /* i386Architecture */
 
@@ -693,15 +712,19 @@ install:: fonts.alias							@@\
 # define UseElfFormat		YES
 
 # ifndef XF86Server
-#  define XF86Server		NO
+#  define XF86Server		YES
 # endif
 
 # define ServerExtraDefines	GccGasOption -D_XSERVER64 XFree86ServerDefines
-# define ServerOSDefines	XFree86ServerOSDefines -DDDXTIME
+# define ServerOSDefines	XFree86ServerOSDefines -DDDXTIME -DDDXOSINIT
+# define XkbServerDefines  -DXKB_ALWAYS_USES_SOFT_REPEAT
 
-/* FreeType2 don't work on 64bit machines */
-# define BuildFreetype2Library  NO
-# define BuildXftLibrary	NO
+# if XF86Server
+#   ifndef DoLoadableServer
+#     define DoLoadableServer	NO
+#   endif
+#   define XFree86ConsoleDefines -DWSCONS_SUPPORT
+# endif
 
 # include <xfree86.cf>
 
@@ -720,16 +743,6 @@ install:: fonts.alias							@@\
 
 #ifndef ServerExtraDefines
 #  define ServerExtraDefines GccGasOption
-#endif
-
-#ifndef BuildCyrillicFonts
-# define BuildCyrillicFonts	YES
-#endif
-#ifndef BuildLatin2Fonts
-# define BuildLatin2Fonts	YES
-#endif
-#ifndef UseKoi8RForCyrillic
-# define UseKoi8RForCyrillic	YES
 #endif
 
 #ifndef HasWeakSymbols
@@ -812,7 +825,7 @@ install:: fonts.alias							@@\
 #endif
 
 #ifndef DlLibrary
-# if (OSMajorVersion < 3 || OSMajorVersion == 3 && OsMinorVersion == 0)\
+# if (OSMajorVersion < 3 || OSMajorVersion == 3 && OSMinorVersion == 0)\
     && UseElfFormat
 #  define DlLibrary -ldl
 # else

@@ -43,13 +43,14 @@ SOFTWARE.
 #include "mmath.h"
 #include "macros.h"
 #include "simple_list.h"
-
+#include "radeon_reg.h" /* gets definition for usleep */
 #include "r200_context.h"
 #include "r200_state.h"
 #include "r200_ioctl.h"
 #include "r200_swtcl.h"
 #include "r200_tex.h"
 
+#undef usleep
 
 /* Destroy hardware state associated with texture `t'.
  */

@@ -199,6 +199,20 @@ static void r200SetTexImages( r200ContextPtr rmesa,
          if (w < 32)
             w = 32;
          size = w * texImage->Height * texImage->Depth;
+#if 0 /* trunk code */      
+      if (target == GL_TEXTURE_RECTANGLE_NV) 
+	 size = ((width*baseImage->TexFormat->TexelBytes+63)&~63) * height;
+      else
+	 size = width * height * baseImage->TexFormat->TexelBytes;
+
+      totalSize += size;
+
+      if (target != GL_TEXTURE_RECTANGLE_NV) {
+	 while ( width < blitWidth && height > 1 ) {
+	    width *= 2;
+	    height /= 2;
+	 }
+#endif
       }
       assert(size > 0);
 

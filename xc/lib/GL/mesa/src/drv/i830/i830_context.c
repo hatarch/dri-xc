@@ -24,7 +24,7 @@
  * SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * 
  * **************************************************************************/
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/i830/i830_context.c,v 1.4 2002/09/12 02:20:08 tsi Exp $ */
 
 /*
  * Authors:
@@ -100,15 +100,7 @@ static const GLubyte *i830DDGetString( GLcontext *ctx, GLenum name )
       }
       break;
    default:
-      switch (name) {
-      case GL_VENDOR:
-	 return (GLubyte *)"DRI Project";
-      case GL_RENDERER:
-	 return (GLubyte *)"Mesa DRI Intel? " DRIVER_DATE;
-      default:
-	 return 0;
-      }
-      break;
+      return 0;
    }
 }
 

@@ -2,7 +2,7 @@
 
                           The XFree86 Project, Inc
 
-                         Last modified 1 August 2001
+                          Last modified 18 May 2002
 
 NOTE: This is a DRAFT document, and the interfaces described here are subject
 to change without notice.
@@ -2109,8 +2109,8 @@ Next, the higher level functions that most drivers would use.
           of options that isn't marked as used.  This is intended
           to show options that the driver hasn't recognised.  It
           would normally be called near the end of the Chip-
-          ScreenInit() function, but only when serverGenera-
-          tion == 1.
+          ScreenInit() function, but only when
+          serverGeneration == 1.
 
      OptionInfoPtr xf86TokenToOptinfo(const OptionInfoRec *table, int
      token)
@@ -4063,6 +4063,11 @@ improve the consistency of driver behaviour.
 
                     No prefix.
 
+               X_NOT_IMPLEMENTED
+
+                    The message relates to functionality
+                    that is not yet implemented.
+
      xf86MsgVerb(MessageType type, int verb, const char *format, ...)
 
           Like xf86Msg(), but with the verbosity level given
@@ -4821,9 +4826,9 @@ pixel clock values on older hardware.
 
      Bool xf86IsUnblank(int mode)
 
-          Returns FALSE when the screen saver mode specified by
-          mode requires the screen be unblanked, and TRUE other-
-          wise.  The screen saver modes that require blanking are
+          Returns TRUE when the screen saver mode specified by mode
+          requires the screen be unblanked, and FALSE otherwise.
+          The screen saver modes that require blanking are
           SCREEN_SAVER_ON and SCREEN_SAVER_CYCLE, and the screen
           saver modes that require unblanking are SCREEN_SAVER_OFF
           and SCREEN_SAVER_FORCER.  Drivers may call this helper
@@ -6346,7 +6351,7 @@ eScreen() function.
          ZZZFreeRec(xf86Screens[scrnIndex]);
      }
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.47 2002/01/16 20:38:44 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.49 2002/05/18 20:52:22 herrb Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/DESIGN,v 1.40 2002/01/16 20:51:01 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/DESIGN,v 1.42 2002/05/18 20:58:41 herrb Exp $

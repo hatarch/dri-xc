@@ -26,7 +26,7 @@
  * Author:
  *   Gareth Hughes <gareth@valinux.com>
  *   Kevin E. Martin <martin@valinux.com>
- *   Keith Whitwell <keith_whitwell@yahoo.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  *
  * Converted to common header format:
  *   Jens Owen <jens@tungstengraphics.com>

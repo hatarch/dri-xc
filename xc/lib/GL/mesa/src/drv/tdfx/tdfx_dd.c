@@ -23,7 +23,7 @@
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfx_dd.c,v 1.9 2002/09/10 00:39:39 dawes Exp $ */
 
 /*
  * Original rewrite:
@@ -41,6 +41,7 @@
 #include "tdfx_vb.h"
 #include "tdfx_pixels.h"
 
+#include "context.h"
 #include "enums.h"
 #include "swrast/swrast.h"
 #if defined(USE_X86_ASM)
@@ -129,7 +130,7 @@ static const GLubyte *tdfxDDGetString( GLcontext *ctx, GLenum name )
       return (const GLubyte *) buffer;
    }
    case GL_VENDOR:
-      return "VA Linux Systems, Inc.";
+      return (const GLubyte *)"VA Linux Systems, Inc.";
    default:
       return NULL;
    }

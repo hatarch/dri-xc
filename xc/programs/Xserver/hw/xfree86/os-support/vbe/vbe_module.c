@@ -1,9 +1,10 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbe_module.c,v 1.2 1999/12/06 03:57:06 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbe_module.c,v 1.4 2002/09/16 18:06:15 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86str.h"
 #include "vbe.h"
 
+extern const char *vbe_ddcSymbols[];
 
 #ifdef XFree86LOADER
 
@@ -32,6 +33,7 @@ vbeSetup(pointer module, pointer opts, int *errmaj, int *errmin)
     
     if (!setupDone) {
 	setupDone = TRUE;
+	LoaderRefSymLists(vbe_ddcSymbols,NULL);
 	/*
 	 * Tell the loader about symbols from other modules that this module
 	 * might refer to.

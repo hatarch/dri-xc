@@ -3,7 +3,7 @@ XCOMM $Xorg: Imakefile,v 1.3 2000/08/17 19:53:45 cpqbld Exp $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/xkb/Imakefile,v 3.17 2001/08/27 17:41:01 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/xkb/Imakefile,v 3.18 2002/05/31 18:46:06 dawes Exp $
 
 #define SGIHyperOpt
 #include <Server.tmpl>
@@ -14,11 +14,7 @@ EXTRA_ALLOC_DEFINES = -DFORCE_ALLOCA
 
 #if BuildXInputExt
 XKBXI_SRCS = xkbPrOtherEv.c
-#ifdef OS2Architecture
-XKBXI_OBJS =
-#else
 XKBXI_OBJS = xkbPrOtherEv.o
-#endif
 #endif
 
 #ifdef DfltDisableXKB
