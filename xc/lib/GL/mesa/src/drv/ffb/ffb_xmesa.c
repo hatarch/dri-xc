@@ -512,7 +512,7 @@ void ffbXMesaUpdateState(ffbContextPtr fmesa)
 	__DRIscreenPrivate *sPriv = fmesa->driScreen;
 	int stamp = dPriv->lastStamp;
 
-	VALIDATE_DRAWABLE_INFO(fmesa->display, sPriv, dPriv);
+	DRI_VALIDATE_DRAWABLE_INFO(fmesa->display, sPriv, dPriv);
 
 	if (dPriv->lastStamp != stamp) {
 		GLcontext *ctx = fmesa->glCtx;

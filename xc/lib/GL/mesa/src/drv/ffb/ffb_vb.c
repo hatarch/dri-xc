@@ -32,17 +32,19 @@
 #include "tnl/t_context.h"
 #include "swrast_setup/swrast_setup.h"
 
+#define GET_COLOR(ptr, idx) (((GLfloat (*)[4])((ptr)->Ptr))[idx])
+
 #define COL {						\
-	GLubyte *col = &(VB->ColorPtr[0]->data[i][0]);	\
-        FFB_PACK_VERTEX_UBYTE_ARGB_COLOR( v, 0, col );	\
+	GLfloat *col = GET_COLOR(VB->ColorPtr[0], i);	\
+        FFB_PACK_VERTEX_FLOAT_ARGB_COLOR( v, 0, col );	\
 }
 
 
 #define COL2 {						\
-	GLubyte *col0 = &(VB->ColorPtr[0]->data[i][0]);	\
-	GLubyte *col1 = &(VB->ColorPtr[1]->data[i][0]);	\
-        FFB_PACK_VERTEX_UBYTE_ARGB_COLOR( v, 0, col0 );	\
-        FFB_PACK_VERTEX_UBYTE_ARGB_COLOR( v, 1, col1 );	\
+	GLfloat *col0 = GET_COLOR(VB->ColorPtr[0], i);	\
+	GLfloat *col1 = GET_COLOR(VB->ColorPtr[1], i);	\
+        FFB_PACK_VERTEX_FLOAT_ARGB_COLOR( v, 0, col0 );	\
+        FFB_PACK_VERTEX_FLOAT_ARGB_COLOR( v, 1, col1 );	\
 }
 
 

@@ -82,11 +82,9 @@ static void ffbDDFinish(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
-#ifndef __i386__
 	LOCK_HARDWARE(fmesa);
 	FFBWait(fmesa, fmesa->regs);
 	UNLOCK_HARDWARE(fmesa);
-#endif
 }
 
 void ffbDDInitDriverFuncs(GLcontext *ctx)

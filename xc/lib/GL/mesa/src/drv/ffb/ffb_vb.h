@@ -21,11 +21,16 @@
          (FFB_UBYTE_FROM_COLOR(C.green) << 16) |	\
          (FFB_UBYTE_FROM_COLOR(C.blue)  << 24))
 
-#define FFB_PACK_VERTEX_UBYTE_ARGB_COLOR(v, n, col) 		\
-	v->color[n].alpha = FFB_COLOR_FROM_UBYTE(col[3]);	\
-	v->color[n].red   = FFB_COLOR_FROM_UBYTE(col[0]);	\
-	v->color[n].green = FFB_COLOR_FROM_UBYTE(col[1]);	\
-	v->color[n].blue  = FFB_COLOR_FROM_UBYTE(col[2]);	\
+
+/* FIX ME: Need to clamp colors to 0..1 (use UNCLAMPED_COLOR_TO_UBYTE_COLOR)
+ */
+#define FFB_COLOR_FROM_UNCLAMPED_FLOAT(f) FFB_COLOR_FROM_UBYTE((GLubyte)(f*255.0))
+
+#define FFB_PACK_VERTEX_FLOAT_ARGB_COLOR(v, n, col) 		\
+	v->color[n].alpha = FFB_COLOR_FROM_UNCLAMPED_FLOAT(col[3]);	\
+	v->color[n].red   = FFB_COLOR_FROM_UNCLAMPED_FLOAT(col[0]);	\
+	v->color[n].green = FFB_COLOR_FROM_UNCLAMPED_FLOAT(col[1]);	\
+	v->color[n].blue  = FFB_COLOR_FROM_UNCLAMPED_FLOAT(col[2]);	\
 
 
 #define _FFB_NEW_VERTEX (_DD_NEW_TRI_LIGHT_TWOSIDE)
