@@ -22,7 +22,7 @@
  * PERFORMANCE OF THIS SOFTWARE.
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/sunLynx/sunLyIo.c,v 3.4 2001/01/17 22:36:53 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/sunLynx/sunLyIo.c,v 3.4.2.1 2001/05/25 18:50:08 dawes Exp $ */
 
  /*
  *
@@ -90,7 +90,7 @@ THE USE OR PERFORMANCE OF THIS SOFTWARE.
 void
 ProcessInputEvents ()
 {
-    (void) mieqProcessInputEvents ();
+    mieqProcessInputEvents ();
     miPointerUpdate ();
 }
 

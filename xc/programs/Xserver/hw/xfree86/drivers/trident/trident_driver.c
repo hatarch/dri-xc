@@ -28,7 +28,7 @@
  *	    Massimiliano Ghilardi, max@Linuz.sns.it, some fixes to the
  *				   clockchip programming code.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.133 2001/04/26 15:07:44 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.136 2001/05/15 10:19:41 eich Exp $ */
 
 #include "xf1bpp.h"
 #include "xf4bpp.h"
@@ -68,7 +68,7 @@
 #include "xf86xv.h"
 #endif
 
-static OptionInfoPtr TRIDENTAvailableOptions(int chipid, int busid);
+static const OptionInfoRec * TRIDENTAvailableOptions(int chipid, int busid);
 static void	TRIDENTIdentify(int flags);
 static Bool	TRIDENTProbe(DriverPtr drv, int flags);
 static Bool	TRIDENTPreInit(ScrnInfoPtr pScrn, int flags);
@@ -218,7 +218,7 @@ typedef enum {
     OPTION_CYBER_STRETCH
 } TRIDENTOpts;
 
-static OptionInfoRec TRIDENTOptions[] = {
+static const OptionInfoRec TRIDENTOptions[] = {
     { OPTION_SW_CURSOR,		"SWcursor",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_PCI_RETRY,		"PciRetry",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_NOACCEL,		"NoAccel",	OPTV_BOOLEAN,	{0}, FALSE },
@@ -499,6 +499,7 @@ static const char *shadowSymbols[] = {
 static const char *vbeSymbols[] = {
     "VBEInit",
     "vbeDoEDID",
+    "vbeFree",
     NULL
 };
 
@@ -633,8 +634,7 @@ TRIDENTBlockHandler (
     }
 }
 
-static 
-OptionInfoPtr
+static const OptionInfoRec *
 TRIDENTAvailableOptions(int chipid, int busid)
 {
     return TRIDENTOptions;
@@ -1047,7 +1047,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     	    pTrident->Linear = FALSE;
 	}
     }
-    
+
     if (flags & PROBE_DETECT) {
 	TRIDENTProbeDDC(pScrn, pTrident->pEnt->index);
 	return TRUE;
@@ -1124,13 +1124,6 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     vgaHWGetIOBase(VGAHWPTR(pScrn));
     vgaIOBase = VGAHWPTR(pScrn)->IOBase;
 
-    if (!xf86IsPc98()) {
-        if (xf86LoadSubModule(pScrn, "int10")) {
-	    xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Initializing int10\n");
-	    pTrident->Int10 = xf86InitInt10(pTrident->pEnt->index);
-        }
-    }
-
     xf86SetOperatingState(RES_SHARED_VGA, pTrident->pEnt->index, ResUnusedOpr);
 
     /* The ramdac module should be loaded here when needed */
@@ -1181,7 +1174,10 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     xf86CollectOptions(pScrn, NULL);
 
     /* Process the options */
-    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, TRIDENTOptions);
+    if (!(pTrident->Options = xalloc(sizeof(TRIDENTOptions))))
+	return FALSE;
+    memcpy(pTrident->Options, TRIDENTOptions, sizeof(TRIDENTOptions));
+    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, pTrident->Options);
 
     /* Set the bits per RGB for 8bpp mode */
     if (pScrn->depth <= 8) {
@@ -1189,7 +1185,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	/* Default to 8 */
 	pScrn->rgbBits = 6;
 #if 0
-	if (xf86GetOptValInteger(TRIDENTOptions, OPTION_RGB_BITS,
+	if (xf86GetOptValInteger(pTrident->Options, OPTION_RGB_BITS,
 				 &pScrn->rgbBits)) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Bits per RGB set to %d\n",
 		       pScrn->rgbBits);
@@ -1198,26 +1194,24 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     }
     from = X_DEFAULT;
     pTrident->HWCursor = TRUE;
-    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_SW_CURSOR, FALSE)) {
+    if (xf86ReturnOptValBool(pTrident->Options, OPTION_SW_CURSOR, FALSE)) {
 	from = X_CONFIG;
 	pTrident->HWCursor = FALSE;
     }
-    xf86DrvMsg(pScrn->scrnIndex, from, "Using %s cursor\n",
-		pTrident->HWCursor ? "HW" : "SW");
-    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_NOACCEL, FALSE)) {
+    if (xf86ReturnOptValBool(pTrident->Options, OPTION_NOACCEL, FALSE)) {
 	pTrident->NoAccel = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Acceleration disabled\n");
     }
-    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_PCI_RETRY, FALSE)) {
+    if (xf86ReturnOptValBool(pTrident->Options, OPTION_PCI_RETRY, FALSE)) {
 	pTrident->UsePCIRetry = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "PCI retry enabled\n");
     }
     pTrident->UsePCIBurst = TRUE;
-    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_NOPCIBURST, FALSE)) {
+    if (xf86ReturnOptValBool(pTrident->Options, OPTION_NOPCIBURST, FALSE)) {
 	pTrident->UsePCIBurst = FALSE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "PCI Burst disbled\n");
     }
-    if(xf86GetOptValInteger(TRIDENTOptions, OPTION_VIDEO_KEY,
+    if(xf86GetOptValInteger(pTrident->Options, OPTION_VIDEO_KEY,
 						&(pTrident->videoKey))) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
 							pTrident->videoKey);
@@ -1227,11 +1221,11 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 			(((pScrn->mask.blue >> pScrn->offset.blue) - 1)
 			<< pScrn->offset.blue); 
     }
-    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_NOMMIO, FALSE)) {
+    if (xf86ReturnOptValBool(pTrident->Options, OPTION_NOMMIO, FALSE)) {
 	pTrident->NoMMIO = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "MMIO Disabled\n");
     }
-    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_MMIO_ONLY, FALSE)) {
+    if (xf86ReturnOptValBool(pTrident->Options, OPTION_MMIO_ONLY, FALSE)) {
 	if (pTrident->NoMMIO)
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "MMIO only cannot be set"
 		       " with NoMMIO\n");
@@ -1240,22 +1234,22 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "MMIO Disabled\n");
 	}
     }
-    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_CYBER_SHADOW, FALSE)) {
+    if (xf86ReturnOptValBool(pTrident->Options, OPTION_CYBER_SHADOW, FALSE)) {
 	pTrident->CyberShadow = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Cyber Shadow enabled\n");
     }
-    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_CYBER_STRETCH, FALSE)) {
+    if (xf86ReturnOptValBool(pTrident->Options, OPTION_CYBER_STRETCH, FALSE)) {
 	pTrident->CyberStretch = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Cyber Stretch enabled\n");
     }
 
     pTrident->MUXThreshold = 160000; /* 160MHz */
-    if (xf86GetOptValInteger(TRIDENTOptions, OPTION_MUX_THRESHOLD, 
+    if (xf86GetOptValInteger(pTrident->Options, OPTION_MUX_THRESHOLD, 
 						&pTrident->MUXThreshold)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "MUX Threshold set to %d\n",
 						pTrident->MUXThreshold);
     }
-    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_SHADOW_FB, FALSE)) {
+    if (xf86ReturnOptValBool(pTrident->Options, OPTION_SHADOW_FB, FALSE)) {
         if (!pTrident->Linear) 
 	    xf86DrvMsg(pScrn->scrnIndex, X_WARNING, "Ignoring Option SHADOW_FB"
 		       " in non-Linear Mode\n");
@@ -1270,7 +1264,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	}
     }
     pTrident->Rotate = 0;
-    if ((s = xf86GetOptValString(TRIDENTOptions, OPTION_ROTATE))) {
+    if ((s = xf86GetOptValString(pTrident->Options, OPTION_ROTATE))) {
         if (!pTrident->Linear) 
 	    xf86DrvMsg(pScrn->scrnIndex, X_WARNING, "Ignoring Option ROTATE "
 		       "in non-Linear Mode\n");
@@ -1356,10 +1350,11 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
      * PIO access will be blocked
      * when MMIO is turned on!
      */
+
     if (xf86LoadSubModule(pScrn, "vbe")) {
 	xf86MonPtr pMon;
 	vbeInfoPtr pVbe;
-	pVbe = VBEInit(pTrident->Int10, pTrident->pEnt->index);
+	pVbe =  VBEInit(NULL,pTrident->pEnt->index);
 	pMon = vbeDoEDID(pVbe, NULL);
 	vbeFree(pVbe);
 	if (pMon) {
@@ -1720,6 +1715,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    ramtype = "SGRAM";
 	    pTrident->HasSGRAM = TRUE;
 	    pTrident->NoAccel = TRUE; /* Disable acceleration */
+	    pTrident->HWCursor = FALSE;
 	    /* pTrident->IsCyber = TRUE; */
 	    Support24bpp = TRUE;
 	    chipset = "Cyber/BladeXP";
@@ -1731,6 +1727,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    ramtype = "SGRAM";
 	    pTrident->HasSGRAM = TRUE;
 	    pTrident->NoAccel = TRUE; /* Disable acceleration */
+	    pTrident->HWCursor = FALSE;
 	    pTrident->IsCyber = TRUE;
 	    Support24bpp = TRUE;
 	    chipset = "CyberBlade/XPm";
@@ -1738,6 +1735,8 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    pTrident->frequency = NTSC;
 	    break;
     }
+    xf86DrvMsg(pScrn->scrnIndex, from, "Using %s cursor\n",
+		pTrident->HWCursor ? "HW" : "SW");
 
     if (!pScrn->progClock) {
 	pScrn->numClocks = NoClocks;
@@ -1844,11 +1843,11 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	OUTB(0x3CE, FPConfig);
 	pTrident->lcdActive = (INB(0x3CF) & 0x10);
     }
-    
+
     pTrident->MCLK = 0;
     mclk = CalculateMCLK(pScrn);
     xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "Memory Clock is %3.2f MHz\n", mclk);
-    if (xf86GetOptValFreq(TRIDENTOptions, OPTION_SETMCLK, OPTUNITS_MHZ,
+    if (xf86GetOptValFreq(pTrident->Options, OPTION_SETMCLK, OPTUNITS_MHZ,
 				&real)) {
 	pTrident->MCLK = (int)(real * 1000.0);
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Setting new Memory Clock to %3.2f MHz\n",
@@ -2112,6 +2111,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	TRIDENTUnmapMem(pScrn);
     }
 
+
     pTrident->FbMapSize = pScrn->videoRam * 1024;
     
     pScrn->racMemFlags = RAC_FB | RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
@@ -2279,26 +2279,17 @@ TRIDENTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    break;
     }
 
-    /* Calculate skew offsets for video overlay */
-    pTrident->hsync = (mode->CrtcHTotal - mode->CrtcHSyncStart) - 23;
-    pTrident->vsync = (mode->CrtcVTotal - mode->CrtcVSyncStart) - 4;
-
     vgaHWUnlock(hwp);
-
     /* Initialise the ModeReg values */
     if (!vgaHWInit(pScrn, mode))
 	return FALSE;
     pScrn->vtSema = TRUE;
-
-    /* Program the registers */
-    vgaHWProtect(pScrn, TRUE);
-    vgaReg = &hwp->ModeReg;
-    tridentReg = &pTrident->ModeReg;
-
-    vgaHWRestore(pScrn, vgaReg, VGA_SR_MODE);
-
     /*
-     * TridentInit() has to modified registers
+     * We used to do this at a later time. 
+     * Now since READOUT isn't defined any more
+     * we do it here. 
+     * The original NOTE read:
+     * TridentInit() has to modify registers
      * that have already been set by vgaHWRestore().
      * So we call it _after_ vgaHWRestore() has
      * programmed these registers.
@@ -2310,6 +2301,13 @@ TRIDENTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     	if (!TVGAInit(pScrn, mode))
 	    return FALSE;
     }
+
+    /* Program the registers */
+    vgaHWProtect(pScrn, TRUE);
+    vgaReg = &hwp->ModeReg;
+    tridentReg = &pTrident->ModeReg;
+
+    vgaHWRestore(pScrn, vgaReg, VGA_SR_MODE);
 
     if (pScrn->progClock)
     	TridentRestore(pScrn, tridentReg);
@@ -2397,6 +2395,13 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (!TRIDENTMapMem(pScrn))
 	return FALSE;
 
+    if (!xf86IsPc98()) {
+	if (xf86LoadSubModule(pScrn, "int10")) {
+	    xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Initializing int10\n");
+	    pTrident->Int10 = xf86InitInt10(pTrident->pEnt->index);
+	}
+    }
+    
     hwp = VGAHWPTR(pScrn);
 
     if (IsPciCard && UseMMIO) {
@@ -2418,7 +2423,7 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
      */
     if (IsPciCard && xf86IsPc98()) {
 	 PC98TRIDENTInit(pScrn);
-    }
+    } else tridentSetModeBIOS(pScrn,pScrn->currentMode);
 
     /* Initialise the first mode */
     if (!TRIDENTModeInit(pScrn, pScrn->currentMode))
@@ -2449,8 +2454,10 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     if (!miSetVisualTypes(pScrn->depth, 
 			  miGetDefaultVisualMask(pScrn->depth),
-			  pScrn->rgbBits, pScrn->defaultVisual))
+			  pScrn->rgbBits, pScrn->defaultVisual)) {
+      xf86FreeInt10(pTrident->Int10);
       return FALSE;
+    }
 
     miSetPixmapDepths ();
 
@@ -2509,9 +2516,10 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    ret = FALSE;
 	break;
     }
-    if (!ret)
+    if (!ret) {
+        xf86FreeInt10(pTrident->Int10);
 	return FALSE;
-
+    }
     if (pScrn->bitsPerPixel > 8) {
         /* Fixup RGB ordering */
         visual = pScreen->visuals + pScreen->numVisuals;
@@ -2544,9 +2552,10 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 	/* Setup the vga banking variables */
 	pBankInfo = xnfcalloc(sizeof(miBankInfoRec),1);
-	if (pBankInfo == NULL)
+	if (pBankInfo == NULL) {
+	    xf86FreeInt10(pTrident->Int10);
 	    return FALSE;
-	
+	}
 	pBankInfo->pBankA = pTrident->FbBase;
 	pBankInfo->pBankB = pTrident->FbBase;
 	pBankInfo->BankSize = 0x10000;
@@ -2562,6 +2571,7 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 				 pScrn->displayWidth, pBankInfo)) {
 	    xfree(pBankInfo);
 	    pBankInfo = NULL;
+	    xf86FreeInt10(pTrident->Int10);
 	    return FALSE;
 	}
     }
@@ -2599,13 +2609,15 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 
     /* Initialise default colourmap */
-    if (!miCreateDefColormap(pScreen))
+    if (!miCreateDefColormap(pScreen)) {
+        xf86FreeInt10(pTrident->Int10);
 	return FALSE;
-
+    }
     if(!xf86HandleColormaps(pScreen, 256, 6, TridentLoadPalette,
-	TridentSetOverscan, CMAP_RELOAD_ON_MODE_SWITCH|CMAP_PALETTED_TRUECOLOR))
+			    TridentSetOverscan, CMAP_RELOAD_ON_MODE_SWITCH|CMAP_PALETTED_TRUECOLOR)) {
+        xf86FreeInt10(pTrident->Int10);
 	return FALSE;
-
+    }
     if(pTrident->ShadowFB) {
         if(pTrident->Rotate) {
 	    if (!pTrident->PointerMoved) {
@@ -2811,6 +2823,7 @@ TRIDENTCloseScreen(int scrnIndex, ScreenPtr pScreen)
     if(pTrident->BlockHandler)
 	pScreen->BlockHandler = pTrident->BlockHandler;
     
+    xf86FreeInt10(pTrident->Int10);
     pScreen->CloseScreen = pTrident->CloseScreen;
     return (*pScreen->CloseScreen)(scrnIndex, pScreen);
 }
@@ -3162,4 +3175,39 @@ PC98TRIDENT96xxDisable(ScrnInfoPtr pScrn)
     outb(0x6A, 0x8E);
     outb(0x6A, 0x06);
     outb(0x68, 0x0F);
+}
+
+
+/* 
+ * This is a terrible hack! If we are on a notebook in a stretched
+ * mode and don't want full screen we use the BIOS to set an unstreched
+ * mode.
+ */
+void
+tridentSetModeBIOS(ScrnInfoPtr pScrn, DisplayModePtr mode)
+{
+    TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
+    if (pTrident->IsCyber && pTrident->lcdMode) {
+        int i = pTrident->lcdMode;
+	if ((pScrn->currentMode->HDisplay != LCD[i].display_x) /* !fullsize? */
+	    || (pScrn->currentMode->VDisplay != LCD[i].display_y)) {
+	    if (pTrident->lcdActive)  { /* LCD Active ?*/
+	        int h_str, v_str;
+
+		OUTB(0x3CE,HorStretch);  h_str = INB(0x3CF) & 0x01;
+		OUTB(0x3CE,VertStretch); v_str = INB(0x3CF) & 0x01;
+		if (h_str || v_str) {
+		    OUTB(0x3C4, 0x11); OUTB(0x3C5, 0x92);
+		    OUTW(0x3CE, BiosReg );
+		    pTrident->Int10->ax = 0x3;
+		    pTrident->Int10->num = 0x10;
+		    if (IsPciCard && UseMMIO) 
+		      TRIDENTDisableMMIO(pScrn);
+		    xf86ExecX86int10(pTrident->Int10);
+		    if (IsPciCard && UseMMIO) 
+		      TRIDENTEnableMMIO(pScrn);
+		}
+	    }
+	}
+    }
 }

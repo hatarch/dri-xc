@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.9 2001/04/27 12:32:42 alanh Exp $
+XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.16.2.1 2001/05/30 14:29:27 alanh Exp $
 
 #ifndef OSName
 #define OSName                  Cygwin
@@ -10,10 +10,10 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.9 2001/04/27 12:32:42 alan
 #define OSMajorVersion          1
 #endif
 #ifndef OSMinorVersion
-#define OSMinorVersion          1
+#define OSMinorVersion          3
 #endif
 #ifndef OSTeenyVersion
-#define OSTeenyVersion		8
+#define OSTeenyVersion		1
 #endif
 
 #define ProjectRoot /usr/X11R6
@@ -34,9 +34,14 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.9 2001/04/27 12:32:42 alan
 #define HasLibCrypt             YES
 #define HasPutenv               YES
 #define HasPoll			NO
-#define HasShm                  NO
+#if UseCygIPC
+# define HasShm			YES
+# define ServerExtraSysLibs	-lcygipc
+#else
+# define HasShm                 NO
+# define ServerExtraSysLibs	/**/
+#endif
 #define HasSnprintf		YES
-#define HasZlib			YES
 
 /*
  * Cygwin has Tcl/Tk, but you need to keep the version numbers
@@ -50,6 +55,7 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.9 2001/04/27 12:32:42 alan
 
 #define HasSockets              YES
 #define GzipFontCompression	YES
+#define HasZlib			YES
 
 #define SharedLibFont           NO
 #define AvoidNullMakeCommand    YES
@@ -65,11 +71,6 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.9 2001/04/27 12:32:42 alan
 #define ExpandManNames          NO
 #define HasDlopen	        NO
 #define HasGnuMake		YES
-#ifndef DefaultCCOptions
-#define DefaultCCOptions        -Wall
-#endif /* DefaultCCOptions */
-#define DefaultGcc2i386Opt      -O2 
-#define LibraryCDebugFlags      -O2
 #define UseGccMakeDepend	YES
 
 /*
@@ -101,13 +102,20 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.9 2001/04/27 12:32:42 alan
 
 #define LdCombineFlags          -r
 
-#define OptimizedCDebugFlags	-O2 -fno-strength-reduce -fpcc-struct-return -m486
+# ifndef OptimizedCDebugFlags
+#  define OptimizedCDebugFlags	DefaultGcc2i386Opt
+# endif
 
 #define StandardDefines         -D__i386__ -DWIN32_LEAN_AND_MEAN -DX_LOCALE -D_X86_ -D__STDC__ -DNO_TCP_H -D__CYGWIN__ -D_XOPEN_SOURCE -D_POSIX_C_SOURCE=199309L -D_BSD_SOURCE -D_SVID_SOURCE -D_GNU_SOURCE -DX_SOURCE
 
 #define XawI18nDefines          -DUSE_XWCHAR_STRING -DUSE_XMBTOWC
 #define HasWChar32              YES
-#define StandardCppDefines      -traditional StandardDefines
+#define StandardCppOptions	-traditional
+#if UseCygIPC
+# define StandardCppDefines      -DHAS_SHM StandardDefines
+#else
+# define StandardCppDefines      StandardDefines
+#endif
 #define ServerOSDefines         XFree86ServerDefines -DDDXTIME -DFD_SETSIZE=256 -DDXOSINIT
 #define XkbServerDefines        -DXKB_ALWAYS_USES_SOFT_REPEAT
 #define ServerExtraDefines      -DGCCUSESGAS XFree86ServerDefines
@@ -122,12 +130,41 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.9 2001/04/27 12:32:42 alan
  */
 #define BuildDebug		NO
 #define XFree86Devel		NO
-#define BuildPexExt		YES
+
+/*
+ * Xinerama is multiple monitor support and will require special code,
+ * if it even makes sense to enable such a beast in Cygwin/XFree86.
+ */
 #define BuildXinerama		NO
+
+/*
+ * PEX and XIE were deprecated on 2001-05-29, as Keith Packard says,
+ * "they are so broken as to be unusable in real applications," furthermore,
+ * "neither PEX nor XIE have seen any development for almost a decade".
+ * 
+ * XIE is the X Image Extension Protocol, not to be confused with
+ * XInputExt, which is the X Input Extension.
+ */
+#define BuildPexExt		NO
+#define BuildXIE		NO
+
+/*
+ * Rush is a non standard extension for cooperation between the glide
+ * library and the X server.  Cygwin/XFree86 will never need Rush,
+ * as all graphics requests are processed through GDI or DirectDraw.
+ */
+#define BuildXF86RushExt	NO
+
+/*
+ * DPMS is the Display Power Management System.  Cygwin/XFree86 doesn't
+ * own the display hardware, Windows does, so it doesn't make sense
+ * for Cygwin/XFree86 to try to provide power management.
+ */
+#define BuildDPMS		NO
+#define BuildDPMSExt		NO
+#define DPMSDefines		/**/
+
 #define BuildGlxExt             YES
-#define BuildXIE		YES
-#define BuildXF86RushExt	YES
-#define BuildXF86RushLibrary	YES
 #define BuildXInputExt		YES
 #define BuildXF86VidModeExt     YES
 #define BuildXF86DGA		NO
@@ -153,9 +190,7 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.9 2001/04/27 12:32:42 alan
 #define BuildAppgroup		YES
 #define BuildShapeExt		YES
 #define BuildScanpci		NO
-#define BuildDPMS		NO
-#define BuildDPMSExt		NO
-#define DPMSDefines		/**/
+
 #define BuildScreenSaverExt	NO
 
 /*
@@ -163,10 +198,14 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.9 2001/04/27 12:32:42 alan
  */
 #define BuildPlugin		NO
 
-/* DPS is the Adobe Display Postscript library */
-#define BuildDPS		YES
-#define BuildDPSLibraries	YES
-#define BuildDPSLibrary		YES
+/*
+ * DPS is the Adobe Display Postscript (r) library.
+ * It seems that we do not yet have a postscript client library
+ * to work in conjunction with DPS; the remedy to this may be
+ * as simple as flipping a build switch or instaling Ghostscript.
+ * In any case, some work needs to be done before DPS will work. 
+ */
+#define BuildDPS		NO
 
 /*
  * Doing a loadable server would probably take some extra work.

@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.71 2001/04/23 16:52:22 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.75.2.2 2001/05/23 13:29:28 alanh Exp $ */
 
 /*
  * Authors:
@@ -98,7 +98,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* Required Functions: */
 
-static OptionInfoPtr	TDFXAvailableOptions(int chipid, int busid);
+static const OptionInfoRec *	TDFXAvailableOptions(int chipid, int busid);
 /* Print a driver identifying message. */
 static void TDFXIdentify(int flags);
 
@@ -170,16 +170,18 @@ typedef enum {
   OPTION_SHOWCACHE,
   OPTION_VIDEO_KEY,
   OPTION_NO_SLI,
+  OPTION_TEXTURED_VIDEO,
   OPTION_DRI
 } TDFXOpts;
 
-static OptionInfoRec TDFXOptions[] = {
+static const OptionInfoRec TDFXOptions[] = {
   { OPTION_NOACCEL, "NoAccel", OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_SW_CURSOR, "SWcursor", OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_USE_PIO, "UsePIO", OPTV_BOOLEAN, {0}, FALSE},
   { OPTION_SHOWCACHE, "ShowCache", OPTV_BOOLEAN, {0}, FALSE},
   { OPTION_VIDEO_KEY, "VideoKey", OPTV_INTEGER, {0}, FALSE},
   { OPTION_NO_SLI, "NoSLI", OPTV_BOOLEAN, {0}, FALSE},
+  { OPTION_TEXTURED_VIDEO, "TexturedVideo", OPTV_BOOLEAN, {1}, FALSE},
   { OPTION_DRI, "DRI", OPTV_BOOLEAN, {0}, FALSE},
   { -1, NULL, OPTV_NONE, {0}, FALSE}
 };
@@ -376,8 +378,7 @@ TDFXIdentify(int flags) {
   xf86PrintChipsets(TDFX_NAME, "Driver for 3dfx Banshee/Voodoo3 chipsets", TDFXChipsets);
 }
 
-static
-OptionInfoPtr
+static const OptionInfoRec *
 TDFXAvailableOptions(int chipid, int busid)
 {
     return TDFXOptions;
@@ -393,6 +394,7 @@ TDFXProbeDDC(ScrnInfoPtr pScrn, int index)
     {
 	pVbe =  VBEInit(NULL,index);
 	ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
+	vbeFree(pVbe);
     }
 }
 
@@ -465,12 +467,12 @@ TDFXProbe(DriverPtr drv, int flags) {
 static int
 TDFXCountRam(ScrnInfoPtr pScrn) {
   TDFXPtr pTDFX;
-  int memSize;
-  int memType=-1; /* SDRAM or SGRAM */
+  int vmemSize;
+  int vmemType=-1; /* SDRAM or SGRAM */
 
   pTDFX = TDFXPTR(pScrn);
   TDFXTRACE("TDFXCountRam start\n");
-  memSize=0;
+  vmemSize=0;
   if (pTDFX->PIOBase[0]) {
     CARD32 
       partSize,                 /* size of SGRAM chips in Mbits */
@@ -482,10 +484,10 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
       miscInit1;
 
     /* determine memory type: SDRAM or SGRAM */
-    memType = MEM_TYPE_SGRAM;
+    vmemType = MEM_TYPE_SGRAM;
     dramInit1_strap = pTDFX->readLong(pTDFX, DRAMINIT1);
     dramInit1_strap &= SST_MCTL_TYPE_SDRAM;
-    if (dramInit1_strap) memType = MEM_TYPE_SDRAM;
+    if (dramInit1_strap) vmemType = MEM_TYPE_SDRAM;
 
     /* set memory interface delay values and enable refresh */
     /* these apply to all RAM vendors */
@@ -505,8 +507,8 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
     dramInit0_strap = pTDFX->readLong(pTDFX, DRAMINIT0);
 
     if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) { /* Banshee/V3 */
-      if (memType == MEM_TYPE_SDRAM) {
-	memSize = 16;
+      if (vmemType == MEM_TYPE_SDRAM) {
+	vmemSize = 16;
       } else {
 	nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS) == 0) ? 4 : 8;
     
@@ -519,22 +521,22 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
 		 (dramInit0_strap & SST_SGRAM_TYPE) << SST_SGRAM_TYPE_SHIFT );
 	  return 0;
 	}
-	memSize = (nChips * partSize) / 8;      /* in MBytes */
+	vmemSize = (nChips * partSize) / 8;      /* in MBytes */
       }
     } else { /* V4, V5 */
       nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS)==0) ? 4 : 8;
       partSize=1<<((dramInit0_strap&0x38000000)>>28);
       banks=((dramInit0_strap&BIT(30))==0) ? 2 : 4;
-      memSize=nChips*partSize*banks;
+      vmemSize=nChips*partSize*banks;
     }
     TDFXTRACEREG("dramInit0 = %x dramInit1 = %x\n", dramInit0_strap, dramInit1_strap);
-    TDFXTRACEREG("MemConfig %d chips %d size %d total\n", nChips, partSize, memSize);
+    TDFXTRACEREG("MemConfig %d chips %d size %d total\n", nChips, partSize, vmemSize);
 
     /*
       disable block writes for SDRAM
     */
     miscInit1 = pTDFX->readLong(pTDFX, MISCINIT1);
-    if ( memType == MEM_TYPE_SDRAM ) {
+    if ( vmemType == MEM_TYPE_SDRAM ) {
       miscInit1 |= SST_DISABLE_2D_BLOCK_WRITE;
     }
     miscInit1|=1;
@@ -542,7 +544,7 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
   }
 
   /* return # of KBytes of board memory */
-  return memSize*1024;
+  return vmemSize*1024;
 }
 
 #if 0
@@ -647,6 +649,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   int flags24;
   rgb defaultWeight = {0, 0, 0};
   pciVideoPtr match;
+  int availableMem;
 
   TDFXTRACE("TDFXPreInit start\n");
   if (pScrn->numEntities != 1) return FALSE;
@@ -661,12 +664,14 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   pTDFX->initDone=FALSE;
   pTDFX->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
 
-#if !defined(__powerpc__)
   if (flags & PROBE_DETECT) {
+#if !defined(__powerpc__)
     TDFXProbeDDC(pScrn, pTDFX->pEnt->index);
     return TRUE;
-  }
+#else
+    return FALSE;
 #endif
+  }
 
   if (pTDFX->pEnt->location.type != BUS_PCI) return FALSE;
 
@@ -701,7 +706,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   match=pTDFX->PciInfo=xf86GetPciInfoForEntity(pTDFX->pEnt->index);
   TDFXFindChips(pScrn, match);
 
-  if (xf86RegisterResources(pTDFX->pEnt->index, 0, ResExclusive)) {
+  if (xf86RegisterResources(pTDFX->pEnt->index, NULL, ResExclusive)) {
       TDFXFreeRec(pScrn);
       return FALSE;
   }
@@ -776,7 +781,10 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 
   /* Process the options */
   xf86CollectOptions(pScrn, NULL);
-  xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, TDFXOptions);
+  if (!(pTDFX->Options = xalloc(sizeof(TDFXOptions))))
+    return FALSE;
+  memcpy(pTDFX->Options, TDFXOptions, sizeof(TDFXOptions));
+  xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, pTDFX->Options);
 
   /*
    * Set the Chipset and ChipRev, allowing config file entries to
@@ -923,12 +931,19 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   clockRanges->interlaceAllowed = FALSE;
   clockRanges->doubleScanAllowed = TRUE;
 
+  /*
+   * Max memory available for the framebuffer is the total less the
+   * HW cursor space and FIFO space.
+   */
+  availableMem = pScrn->videoRam - 4096 -
+		 (((255 <= CMDFIFO_PAGES) ? 255 : CMDFIFO_PAGES) << 12);
+
   i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
 			pScrn->display->modes, clockRanges,
 			0, 320, 2048, 16*pScrn->bitsPerPixel, 
-			200, 1536,
-			pScrn->virtualX, pScrn->virtualY,
-			pTDFX->FbMapSize, LOOKUP_BEST_REFRESH);
+			200, 2047,
+			pScrn->display->virtualX, pScrn->display->virtualY,
+			availableMem, LOOKUP_BEST_REFRESH);
 
   if (i==-1) {
     TDFXFreeRec(pScrn);
@@ -957,33 +972,32 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   }
   xf86LoaderReqSymbols("fbScreenInit", "fbPictureInit", NULL);
 
-  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_NOACCEL, FALSE)) {
+  if (!xf86ReturnOptValBool(pTDFX->Options, OPTION_NOACCEL, FALSE)) {
     if (!xf86LoadSubModule(pScrn, "xaa")) {
       TDFXFreeRec(pScrn);
       return FALSE;
     }
   }
 
-  if (!xf86GetOptValBool(TDFXOptions, OPTION_SHOWCACHE, &(pTDFX->ShowCache))) {
+  if (!xf86GetOptValBool(pTDFX->Options, OPTION_SHOWCACHE, &(pTDFX->ShowCache))) {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShowCache %s\n", pTDFX->ShowCache ? "Enabled" : "Disabled");
   } else {
     pTDFX->ShowCache = FALSE;
   }
 
-  if (xf86GetOptValInteger(TDFXOptions, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
+  if (xf86GetOptValBool(pTDFX->Options, OPTION_TEXTURED_VIDEO, &(pTDFX->TextureXvideo))) {
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Texture Xvideo Adaptor %s\n", pTDFX->TextureXvideo ? "Enabled" : "Disabled");
+  } else {
+    pTDFX->TextureXvideo = FALSE;
+  }
+
+  if (xf86GetOptValInteger(pTDFX->Options, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n", pTDFX->videoKey);
   } else {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key default 0x%x\n", pTDFX->videoKey = 0x1E);
   }
 
-  if (xf86GetOptValInteger(TDFXOptions, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
-       xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
-                                		pTDFX->videoKey);
-  } else 
-	pTDFX->videoKey = 0x1E;
-
-
-  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_SW_CURSOR, FALSE)) {
+  if (!xf86ReturnOptValBool(pTDFX->Options, OPTION_SW_CURSOR, FALSE)) {
     if (!xf86LoadSubModule(pScrn, "ramdac")) {
       TDFXFreeRec(pScrn);
       return FALSE;
@@ -1003,12 +1017,14 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   /* Initialize DDC1 if possible */
   if (xf86LoadSubModule(pScrn, "vbe")) {
       xf86MonPtr pMon;
-      pMon = vbeDoEDID(VBEInit(NULL,pTDFX->pEnt->index), NULL);
+      vbeInfoPtr pVbe = VBEInit(NULL,pTDFX->pEnt->index);
+      pMon = vbeDoEDID(pVbe, NULL);
+      vbeFree(pVbe);
       xf86SetDDCproperties(pScrn,xf86PrintEDID(pMon));
   }
 #endif
 
-  if (xf86ReturnOptValBool(TDFXOptions, OPTION_USE_PIO, FALSE)) {
+  if (xf86ReturnOptValBool(pTDFX->Options, OPTION_USE_PIO, FALSE)) {
     pTDFX->usePIO=TRUE;
   }
 
@@ -1711,6 +1727,9 @@ calcBufferSize(int xres, int yres, Bool tiled, int cpp)
 static void allocateMemory(ScrnInfoPtr pScrn) {
   TDFXPtr pTDFX;
   int memRemaining, fifoSize, screenSizeInTiles, cursorSize;
+  int fbSize;
+  int verb;
+  char *str;
 
   pTDFX = TDFXPTR(pScrn);
 
@@ -1723,6 +1742,14 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
     screenSizeInTiles=calcBufferSize(pScrn->virtualX, pScrn->virtualY,
 				     TRUE, 4);
   }
+
+  /*
+   * Layout is:
+   *    cursor, fifo, fb, tex, bb, db
+   */
+
+  fbSize = (pScrn->virtualY + pTDFX->pixmapCacheLinesMin) * pTDFX->stride;
+
   memRemaining=((pScrn->videoRam<<10) - 1) &~ 0xFFF;
   /* Note that a page is 4096 bytes, and a  */
   /* tile is 32 x 128 = 4096 bytes.  So,    */
@@ -1732,10 +1759,12 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   pTDFX->depthOffset = (memRemaining - screenSizeInTiles) &~ 0xFFF;
   if ((pTDFX->depthOffset & (0x1 << 12)) == 0) {
 #if	1
+    if (pTDFX->depthOffset > 0) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
                  "Changing depth offset from 0x%08x to 0x%08x\n",
                  pTDFX->depthOffset,
                  pTDFX->depthOffset - (0x1 << 12));
+    }
 #endif
       pTDFX->depthOffset -= (0x1 << 12);
   }
@@ -1744,10 +1773,12 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   pTDFX->backOffset = (pTDFX->depthOffset - screenSizeInTiles) &~ 0xFFF;
   if (pTDFX->backOffset & (0x1 << 12)) {
 #if	1
+    if (pTDFX->backOffset > 0) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
                  "Changing back offset from 0x%08x to 0x%08x\n",
                  pTDFX->backOffset,
                  pTDFX->backOffset - (0x1 << 12));
+    }
 #endif
       pTDFX->backOffset -= (0x1 << 12);
   }
@@ -1763,46 +1794,62 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   /* it to be on a page boundary too, just  */
   /* for giggles.                           */
   pTDFX->fbOffset = pTDFX->fifoOffset + pTDFX->fifoSize;
-  pTDFX->texOffset = pTDFX->fbOffset +
-                ((pScrn->virtualY+pTDFX->pixmapCacheLinesMin)*pTDFX->stride);
-  pTDFX->texSize = pTDFX->backOffset - pTDFX->texOffset;
-  pTDFX->cursorOffset = 0;
-  if (pTDFX->texSize < 0) {
-    pTDFX->backOffset = -1;
+  pTDFX->texOffset = pTDFX->fbOffset + fbSize;
+  if (pTDFX->depthOffset <= pTDFX->texOffset ||
+	pTDFX->backOffset <= pTDFX->texOffset) {
+    /*
+     * pTDFX->texSize < 0 means that the DRI is disabled.  pTDFX->backOffset
+     * is used to calculate the maximum amount of memory available for
+     * 2D offscreen use.  With DRI disabled, set this to the top of memory.
+     */
+
+    pTDFX->texSize = -1;
+    pTDFX->backOffset = pScrn->videoRam * 1024;
     pTDFX->depthOffset = -1;
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "No Texture Memory available, disabling DRI\n");
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	"Not enough video memory available for textures and depth buffer\n"
+	"\tand/or back buffer.  Disabling DRI.  To use DRI try lower\n"
+	"\tresolution modes and/or a smaller virtual screen size\n");
   } else {
+    pTDFX->texSize = pTDFX->backOffset - pTDFX->texOffset;
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Textures Memory %0.02f MB\n",
 		(float)pTDFX->texSize/1024.0/1024.0);
   }
 
-#if	1
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+/* This could be set to 2 or 3 */
+#define OFFSET_VERB 1
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, OFFSET_VERB,
              "Cursor Offset: [0x%08X,0x%08X)\n",
              pTDFX->cursorOffset,
              pTDFX->cursorOffset + cursorSize);
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, OFFSET_VERB,
              "Fifo Offset: [0x%08X, 0x%08X)\n",
              pTDFX->fifoOffset,
              pTDFX->fifoOffset + pTDFX->fifoSize);
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-             "Texture Offset: [0x%08X, 0x%08X)\n",
-             pTDFX->texOffset,
-             pTDFX->texOffset + pTDFX->texSize);
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, OFFSET_VERB,
              "Front Buffer Offset: [0x%08X, 0x%08X)\n",
              pTDFX->fbOffset,
              pTDFX->fbOffset +
 		(pScrn->virtualY+pTDFX->pixmapCacheLinesMin)*pTDFX->stride);
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-             "BackOffset: [0x%08X, 0x%08X)\n",
+  if (pTDFX->texSize > 0) {
+    verb = OFFSET_VERB;
+    str = "";
+  } else {
+    verb = 3;
+    str = "(NOT USED) ";
+  }
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, verb,
+             "%sTexture Offset: [0x%08X, 0x%08X)\n", str,
+             pTDFX->texOffset,
+             pTDFX->texOffset + pTDFX->texSize);
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, verb,
+             "%sBackOffset: [0x%08X, 0x%08X)\n", str,
              pTDFX->backOffset,
              pTDFX->backOffset + screenSizeInTiles);
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-             "DepthOffset: [0x%08X, 0x%08X)\n",
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, verb,
+             "%sDepthOffset: [0x%08X, 0x%08X)\n", str,
              pTDFX->depthOffset,
              pTDFX->depthOffset + screenSizeInTiles);
-#endif	/* 0/1 */
 }
 
 static Bool
@@ -1813,6 +1860,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   VisualPtr visual;
   BoxRec MemBox;
   MessageType driFrom = X_DEFAULT;
+  int scanlines;
 
   TDFXTRACE("TDFXScreenInit start\n");
   pScrn = xf86Screens[pScreen->myNum];
@@ -1829,13 +1877,14 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   pTDFX->stride = pScrn->displayWidth*pTDFX->cpp;
 
   /* enough to do DVD */
-  pTDFX->pixmapCacheLinesMin = ((720*480*2) + pTDFX->stride - 1)/pTDFX->stride;
+  pTDFX->pixmapCacheLinesMin = ((720*480*pTDFX->cpp) + 
+					pTDFX->stride - 1)/pTDFX->stride;
 
   allocateMemory(pScrn);
 
 #if 0
   if (pTDFX->numChips>1) {
-    if (xf86ReturnOptValBool(TDFXOptions, OPTION_NO_SLI, FALSE)) {
+    if (xf86ReturnOptValBool(pTDFX->Options, OPTION_NO_SLI, FALSE)) {
       TDFXSetupSLI(pScrn, FALSE, 0);
     } else {
       TDFXSetupSLI(pScrn, TRUE, 0);
@@ -1852,18 +1901,23 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     return FALSE;
   }
 
-  pTDFX->pixmapCacheLinesMax = (pTDFX->backOffset - pTDFX->fbOffset) / 
-				pTDFX->stride;
-
+  scanlines = (pTDFX->backOffset - pTDFX->fbOffset) / pTDFX->stride;
   if(pTDFX->ChipType < PCI_CHIP_VOODOO5) {
-      if(pTDFX->pixmapCacheLinesMax > 2048) 
-	pTDFX->pixmapCacheLinesMax = 2048;
+      if (scanlines > 2047) 
+	scanlines = 2047;
   } else {
       /* MaxClip seems to have only 12 bits => 0->4095 */
-      if(pTDFX->pixmapCacheLinesMax > 4095) 
-	pTDFX->pixmapCacheLinesMax = 4095;
+      if (scanlines > 4095) 
+	scanlines = 4095;
   }
 
+  pTDFX->pixmapCacheLinesMax = scanlines - pScrn->virtualY;
+
+  /*
+   * Note, pTDFX->pixmapCacheLinesMax may be smaller than
+   * pTDFX->pixmapCacheLinesMin when pTDFX->texSize < 0.  DRI is disabled
+   * in that case, so pTDFX->pixmapCacheLinesMin isn't used when that's true.
+   */
   xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
     "%i lines of offscreen memory available for 2D and video\n", 
 	pTDFX->pixmapCacheLinesMax);
@@ -1871,7 +1925,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   MemBox.y1 = 0;
   MemBox.x1 = 0;
   MemBox.x2 = pScrn->displayWidth;
-  MemBox.y2 = pTDFX->pixmapCacheLinesMax;
+  MemBox.y2 = scanlines;
 
   pTDFX->maxClip = MemBox.x2 | (MemBox.y2 << 16);
 
@@ -1888,17 +1942,17 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   miSetPixmapDepths ();
     
-  pTDFX->NoAccel=xf86ReturnOptValBool(TDFXOptions, OPTION_NOACCEL, FALSE);
+  pTDFX->NoAccel=xf86ReturnOptValBool(pTDFX->Options, OPTION_NOACCEL, FALSE);
 #ifdef XF86DRI
   /*
    * Setup DRI after visuals have been established, but before fbScreenInit
    * is called.   fbScreenInit will eventually call into the drivers
    * InitGLXVisuals call back.
    */
-  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_DRI, TRUE) || pTDFX->NoAccel) {
+  if (!xf86ReturnOptValBool(pTDFX->Options, OPTION_DRI, TRUE) || pTDFX->NoAccel) {
       pTDFX->directRenderingEnabled = FALSE;
       driFrom = X_CONFIG;
-  } else if ((pTDFX->backOffset == -1) || (pTDFX->depthOffset == -1)) {
+  } else if (pTDFX->texSize < 0) {
       pTDFX->directRenderingEnabled = FALSE;
       driFrom = X_PROBED;
   } else {
@@ -1958,7 +2012,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
-  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_SW_CURSOR, FALSE)) {
+  if (!xf86ReturnOptValBool(pTDFX->Options, OPTION_SW_CURSOR, FALSE)) {
     if (!TDFXCursorInit(pScreen)) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		 "Hardware cursor initialization failed\n");
@@ -2128,12 +2182,12 @@ TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen)
   if (pTDFX->scanlineColorExpandBuffers[1])
     xfree(pTDFX->scanlineColorExpandBuffers[1]);
   pTDFX->scanlineColorExpandBuffers[1]=0;
-
-  if (pTDFX->adaptor) {
-     xfree(pTDFX->adaptor->pPortPrivates[0].ptr);
-     xf86XVFreeVideoAdaptorRec(pTDFX->adaptor);
-     pTDFX->adaptor = NULL;
-  }
+  if (pTDFX->overlayAdaptor)
+    xfree(pTDFX->overlayAdaptor);
+  pTDFX->overlayAdaptor=0;
+  if (pTDFX->textureAdaptor)
+    xfree(pTDFX->textureAdaptor);
+  pTDFX->textureAdaptor=0;
 
   pScrn->vtSema=FALSE;
 

@@ -1,6 +1,7 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/darwin/bundle/Imakefile,v 1.9 2001/04/18 20:28:52 torrey Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/darwin/bundle/Imakefile,v 1.10.2.1 2001/05/21 04:56:06 torrey Exp $
 
 #include <Server.tmpl>
+#define IHaveSubdirs
 
 SRCS =	Preferences.m \
         XApplication.m \
@@ -28,12 +29,23 @@ CUSTOMVERSION = XFree86CustomVersion
 CUSTOMVERDEF =  -DXF86_CUSTOM_VERSION='$(CUSTOMVERSION)'
 #endif
 
-DEFINES = $(CUSTOMVERDEF) -DXBINDIR=$(DESTDIR)$(BINDIR) -DXINITDIR=$(XINITDIR)
+DEFINES = $(CUSTOMVERDEF) -DXBINDIR=$(BINDIR) -DXINITDIR=$(XINITDIR)
 #if NothingOutsideProjectRoot
-XDARWINROOT = $(DESTDIR)$(BINDIR)
+XDARWINROOT = $(BINDIR)
 #else
 XDARWINROOT = /Applications
 #endif
+
+#if XFree86Devel
+PBXBUILDSTYLE = -buildstyle Development
+#else
+PBXBUILDSTYLE = -buildstyle Deployment
+#endif
+
+SUBDIRS = English.lproj Japanese.lproj
+
+MakeSubdirs($(SUBDIRS))
+DependSubdirs($(SUBDIRS))
 
 NormalLibraryObjectRule()
 NormalLibraryTarget(XQuartz,$(OBJS))
@@ -43,19 +55,20 @@ AllTarget(quartzStartup.o)
 AllTarget(XDarwinStartup)
 NormalProgramTarget(XDarwinStartup,XDarwinStartup.o,NullParameter, \
 	NullParameter,NullParameter)
-InstallProgram(XDarwinStartup,$(DESTDIR)$(BINDIR))
+InstallProgram(XDarwinStartup,$(BINDIR))
 install::
 	-(cd $(DESTDIR)$(BINDIR); $(RM) X; $(LN) XDarwinStartup X)
 
 AllTarget(XDarwin)
 XDarwin:
-	pbxbuild -target XDarwin
+	pbxbuild -target XDarwin $(PBXBUILDSTYLE)
 
 install::
-	pbxbuild install -target XDarwin DSTROOT=$(XDARWINROOT)
+	pbxbuild install -target XDarwin $(PBXBUILDSTYLE) \
+		DSTROOT=$(DESTDIR)$(XDARWINROOT)
 
 clean::
-	pbxbuild "clean" -target XDarwin
+	pbxbuild "clean" -target XDarwin $(PBXBUILDSTYLE)
 
 DependTarget()
 

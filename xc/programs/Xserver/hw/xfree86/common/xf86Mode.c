@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.39 2001/03/22 03:51:39 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.40 2001/05/10 10:17:39 alanh Exp $ */
 
 /*
  * Copyright (c) 1997,1998 by The XFree86 Project, Inc.
@@ -1718,7 +1718,7 @@ void
 xf86PrintModes(ScrnInfoPtr scrp)
 {
     DisplayModePtr p;
-    float hsync, refresh;
+    float hsync, refresh = 0;
     char *desc, *desc2, *prefix;
 
     if (scrp == NULL)

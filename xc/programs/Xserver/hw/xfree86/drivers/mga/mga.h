@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.74 2001/04/18 15:29:18 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.75 2001/05/04 19:05:41 dawes Exp $ */
 /*
  * MGA Millennium (MGA2064W) functions
  *
@@ -372,6 +372,7 @@ typedef struct {
 #ifdef USEMGAHAL
     Bool                HALLoaded;
 #endif
+    OptionInfoPtr	Options;
 } MGARec, *MGAPtr;
 
 extern CARD32 MGAAtype[16];
