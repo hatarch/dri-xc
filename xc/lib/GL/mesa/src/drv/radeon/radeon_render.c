@@ -56,7 +56,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 #define HAVE_POINTS      1
 #define HAVE_LINES       1
-#define HAVE_LINE_STRIPS 1
+#define HAVE_LINE_STRIPS 0	/* broken??? */
 #define HAVE_TRIANGLES   1
 #define HAVE_TRI_STRIPS  1	
 #define HAVE_TRI_STRIP_1 0	
@@ -182,13 +182,11 @@ static GLboolean radeon_run_render( GLcontext *ctx,
    if (VB->ClipOrMask || rmesa->RenderIndex != 0) 
       return GL_TRUE;		/* don't handle clipping here */
 
-   
    if (VB->Elts) {
-/*        return GL_TRUE; */
       tab = TAG(render_tab_elts);
-      if (!rmesa->retained_buffer && !TAG(emit_elt_verts)(ctx, 0, VB->Count)) {
-	 return GL_TRUE;	/* too many vertices */
-      }
+      if (!rmesa->retained_buffer)
+	 if (!TAG(emit_elt_verts)(ctx, 0, VB->Count)) 
+	    return GL_TRUE;	/* too many vertices */
    } else {
       tab = TAG(render_tab_verts);
    }
