@@ -74,7 +74,7 @@ static enum {
 static Widget              canvas;
 static Widget              cnamebox, cdimbox;
 static Widget              openpopup, opendialog;
-static Widget              namebox, dimbox, offsetbox, okbutton, buttonpopup;
+static Widget              namebox, dimbox, origbox, okbutton, buttonpopup;
 static Widget              ecpopup, ecdialog0, ecdialog1;
 static Widget              edpopup, eddialog0, eddialog1, eddialog2;
 
@@ -131,8 +131,8 @@ static void dmxConfigGetDims(int *maxWidth, int *maxHeight)
     if (!dmxConfigWallWidth || !dmxConfigWallHeight) {
         for (pt = dmxConfigCurrent->subentry; pt; pt = pt->next) {
             if (pt->type == dmxConfigDisplay) {
-                int x = pt->display->width  + pt->display->xoff;
-                int y = pt->display->height + pt->display->yoff;
+                int x = pt->display->width  + pt->display->xorig;
+                int y = pt->display->height + pt->display->yorig;
                 if (x > dmxConfigWallWidth)  dmxConfigWallWidth  = x;
                 if (y > dmxConfigWallHeight) dmxConfigWallHeight = y;
             }
@@ -144,8 +144,8 @@ static void dmxConfigGetDims(int *maxWidth, int *maxHeight)
         if (e->type != dmxConfigVirtual) continue;
         for (pt = e->virtual->subentry; pt; pt = pt->next) {
             if (pt->type == dmxConfigDisplay) {
-                int x = pt->display->width  + pt->display->xoff;
-                int y = pt->display->height + pt->display->yoff;
+                int x = pt->display->width  + pt->display->xorig;
+                int y = pt->display->height + pt->display->yorig;
                 if (x > *maxWidth)  *maxWidth  = x;
                 if (y > *maxHeight) *maxHeight = y;
             }
@@ -182,21 +182,25 @@ static void dmxConfigDataUpdate(void)
     }
     
     if (!dmxConfigCurrentDisplay) {
-        XtVaSetValues(namebox,   XtNlabel, "", NULL);
-        XtVaSetValues(dimbox,    XtNlabel, "", NULL);
-        XtVaSetValues(offsetbox, XtNlabel, "", NULL);
+        XtVaSetValues(namebox, XtNlabel, "", NULL);
+        XtVaSetValues(dimbox,  XtNlabel, "", NULL);
+        XtVaSetValues(origbox, XtNlabel, "", NULL);
     } else {
         name = dmxConfigCurrentDisplay->name;
         XmuSnprintf(nambuf, sizeof(nambuf), "%s", name ? name : "");
-        XmuSnprintf(dimbuf, sizeof(dimbuf), "%dx%d",
+        XmuSnprintf(dimbuf, sizeof(dimbuf), "%dx%d%c%d%c%d",
                     dmxConfigCurrentDisplay->width,
-                    dmxConfigCurrentDisplay->height);
-        XmuSnprintf(offbuf, sizeof(offbuf), "@%dx%d",
+                    dmxConfigCurrentDisplay->height,
+                    dmxConfigCurrentDisplay->xsign < 0 ? '-' : '+',
                     dmxConfigCurrentDisplay->xoff,
+                    dmxConfigCurrentDisplay->ysign < 0 ? '-' : '+',
                     dmxConfigCurrentDisplay->yoff);
-        XtVaSetValues(namebox,   XtNlabel, nambuf, NULL);
-        XtVaSetValues(dimbox,    XtNlabel, dimbuf, NULL);
-        XtVaSetValues(offsetbox, XtNlabel, offbuf, NULL);
+        XmuSnprintf(offbuf, sizeof(offbuf), "@%dx%d",
+                    dmxConfigCurrentDisplay->xorig,
+                    dmxConfigCurrentDisplay->yorig);
+        XtVaSetValues(namebox, XtNlabel, nambuf, NULL);
+        XtVaSetValues(dimbox,  XtNlabel, dimbuf, NULL);
+        XtVaSetValues(origbox, XtNlabel, offbuf, NULL);
     }
 }
 
@@ -229,8 +233,8 @@ static void dmxConfigCanvasUpdate(void)
         gc  = (pt->display == dmxConfigCurrentDisplay
                ? dmxConfigGCHL
                : dmxConfigGC);
-        x   = scalex(pt->display->xoff);
-        y   = scaley(pt->display->yoff);
+        x   = scalex(pt->display->xorig);
+        y   = scaley(pt->display->yorig);
         w   = scalex(pt->display->width);
         h   = scaley(pt->display->height);
         len = pt->display->name ? strlen(pt->display->name) : 0;
@@ -394,10 +398,10 @@ static DMXConfigDisplayPtr dmxConfigFindDisplay(int x, int y)
     for (pt = dmxConfigCurrent->subentry; pt; pt = pt->next) {
         DMXConfigDisplayPtr d = pt->display;
         if (pt->type != dmxConfigDisplay) continue;
-        if (x >= scalex(d->xoff)
-            && x <= scalex(d->xoff + d->width)
-            && y >= scaley(d->yoff)
-            && y <= scaley(d->yoff + d->height)) return d;
+        if (x >= scalex(d->xorig)
+            && x <= scalex(d->xorig + d->width)
+            && y >= scaley(d->yorig)
+            && y <= scaley(d->yorig + d->height)) return d;
     }
     return NULL;
 }
@@ -429,15 +433,15 @@ static void dmxConfigPlaceMenu(Widget w, XEvent *event,
 
 static void dmxConfigMove(int deltaX, int deltaY)
 {
-    dmxConfigCurrentDisplay->xoff += deltaX;
-    dmxConfigCurrentDisplay->yoff += deltaY;
-    if (dmxConfigCurrentDisplay->xoff < 0) dmxConfigCurrentDisplay->xoff = 0;
-    if (dmxConfigCurrentDisplay->yoff < 0) dmxConfigCurrentDisplay->yoff = 0;
+    dmxConfigCurrentDisplay->xorig += deltaX;
+    dmxConfigCurrentDisplay->yorig += deltaY;
+    if (dmxConfigCurrentDisplay->xorig < 0) dmxConfigCurrentDisplay->xorig = 0;
+    if (dmxConfigCurrentDisplay->yorig < 0) dmxConfigCurrentDisplay->yorig = 0;
     if (dmxConfigWallWidth && dmxConfigWallHeight) {
-        if (dmxConfigCurrentDisplay->xoff >= dmxConfigWallWidth)
-            dmxConfigCurrentDisplay->xoff = dmxConfigWallWidth - 1;
-        if (dmxConfigCurrentDisplay->yoff >= dmxConfigWallHeight)
-            dmxConfigCurrentDisplay->yoff = dmxConfigWallHeight - 1;
+        if (dmxConfigCurrentDisplay->xorig >= dmxConfigWallWidth)
+            dmxConfigCurrentDisplay->xorig = dmxConfigWallWidth - 1;
+        if (dmxConfigCurrentDisplay->yorig >= dmxConfigWallHeight)
+            dmxConfigCurrentDisplay->yorig = dmxConfigWallHeight - 1;
     }
     dmxConfigCanvasUpdate();
 }
@@ -644,13 +648,17 @@ static void dmxConfigEDCallback(Widget w, XtPointer closure,
                   ? dmxConfigCurrentDisplay->name
                   : "",
                   NULL);
-    XmuSnprintf(buf, sizeof(buf), "%dx%d",
+    XmuSnprintf(buf, sizeof(buf), "%dx%d%c%d%c%d",
                 dmxConfigCurrentDisplay->width,
-                dmxConfigCurrentDisplay->height);
+                dmxConfigCurrentDisplay->height,
+                dmxConfigCurrentDisplay->xsign < 0 ? '-' : '+',
+                dmxConfigCurrentDisplay->xoff,
+                dmxConfigCurrentDisplay->ysign < 0 ? '-' : '+',
+                dmxConfigCurrentDisplay->yoff);
     XtVaSetValues(eddialog1, XtNvalue, buf, NULL);
     XmuSnprintf(buf, sizeof(buf), "@%dx%d",
-                dmxConfigCurrentDisplay->xoff,
-                dmxConfigCurrentDisplay->yoff);
+                dmxConfigCurrentDisplay->xorig,
+                dmxConfigCurrentDisplay->yorig);
     XtVaSetValues(eddialog2, XtNvalue, buf, NULL);
     XtPopup(edpopup, XtGrabExclusive);
 }
@@ -666,7 +674,7 @@ static void dmxConfigNDCallback(Widget w, XtPointer closure,
         height = dmxConfigCurrentDisplay->height;
     }
     dmxConfigCurrentDisplay = dmxConfigCreateDisplay(NULL, NULL, NULL,
-                                                     NULL, NULL);
+                                                     NULL, NULL, NULL);
     dmxConfigCurrentDisplay->width  = width;
     dmxConfigCurrentDisplay->height = height;
     
@@ -710,17 +718,33 @@ static void dmxConfigQuitCallback(Widget w, XtPointer closure,
 static void dmxConfigEDOkCallback(Widget w, XtPointer closure,
                                   XtPointer callData)
 {
-    const char *value;
-    char       *endpt;
+    char *value;
+    char *endpt;
     
     dmxConfigGetValueString((char **)&dmxConfigCurrentDisplay->name,
                             eddialog0);
     value                           = XawDialogGetValueString(eddialog1);
-    dmxConfigCurrentDisplay->width  = strtol(value, &endpt, 10);
-    dmxConfigCurrentDisplay->height = strtol(endpt+1, NULL, 10);
+    if (*value == '-' || *value == '+') {
+        dmxConfigCurrentDisplay->width  = 0;
+        dmxConfigCurrentDisplay->height = 0;
+        endpt                           = value;
+    } else {
+        dmxConfigCurrentDisplay->width  = strtol(value, &endpt, 10);
+        dmxConfigCurrentDisplay->height = strtol(endpt+1, &endpt, 10);
+    }
+    if (*endpt) {
+        dmxConfigCurrentDisplay->xsign  = (*endpt == '-') ? -1 : 1;
+        dmxConfigCurrentDisplay->xoff   = strtol(endpt+1, &endpt, 10);
+        dmxConfigCurrentDisplay->ysign  = (*endpt == '-') ? -1 : 1;
+        dmxConfigCurrentDisplay->yoff   = strtol(endpt+1, NULL, 10);
+    }
+    if (dmxConfigCurrentDisplay->xoff < 0)
+        dmxConfigCurrentDisplay->xoff = -dmxConfigCurrentDisplay->xoff;
+    if (dmxConfigCurrentDisplay->yoff < 0)
+        dmxConfigCurrentDisplay->yoff = -dmxConfigCurrentDisplay->yoff;
     value                           = XawDialogGetValueString(eddialog2);
-    dmxConfigCurrentDisplay->xoff   = strtol(value+1, &endpt, 10);
-    dmxConfigCurrentDisplay->yoff   = strtol(endpt+1, NULL, 10);
+    dmxConfigCurrentDisplay->xorig  = strtol(value+1, &endpt, 10);
+    dmxConfigCurrentDisplay->yorig  = strtol(endpt+1, NULL, 10);
     XtPopdown(edpopup);
     dmxConfigSetupCnamemenu();
     dmxConfigCanvasDraw(NULL);
@@ -798,8 +822,8 @@ int main(int argc, char **argv)
                                 /* Main boxes */
     parent      = XtVaCreateManagedWidget("parent", formWidgetClass, toplevel,
                                           XtNorientation, XtorientVertical,
-                                          XtNwidth, 600,
-                                          XtNheight, 400,
+                                          XtNwidth, 800,
+                                          XtNheight, 600,
                                           NULL);
     menubox     = XtVaCreateManagedWidget("menubox", boxWidgetClass, parent,
                                           XtNborderWidth, 0,
@@ -815,7 +839,7 @@ int main(int argc, char **argv)
                                           bottombox,
                                           XtNborderWidth, 0,
                                           XtNhorizDistance, 0,
-                                          XtNwidth, 100,
+                                          XtNwidth, 200,
                                           XtNheight, 200,
                                           XtNleft, XtChainLeft,
                                           XtNorientation, XtorientVertical,
@@ -826,7 +850,7 @@ int main(int argc, char **argv)
                                           databox,
                                           XtNtop, XtChainTop,
                                           XtNjustify, XtJustifyLeft,
-                                          XtNwidth, 100,
+                                          XtNwidth, 200,
                                           XtNlabel, "",
                                           XtNmenuName, "cnamemenu",
                                           NULL);
@@ -834,27 +858,27 @@ int main(int argc, char **argv)
                                           databox,
                                           XtNfromVert, cnamebox,
                                           XtNjustify, XtJustifyLeft,
-                                          XtNwidth, 100,
+                                          XtNwidth, 200,
                                           XtNlabel, "",
                                           NULL);
     namebox     = XtVaCreateManagedWidget("namebox", labelWidgetClass, databox,
                                           XtNfromVert, cdimbox,
                                           XtNjustify, XtJustifyLeft,
-                                          XtNwidth, 100,
+                                          XtNwidth, 200,
                                           XtNlabel, "",
                                           NULL);
     dimbox      = XtVaCreateManagedWidget("dimbox", labelWidgetClass,
                                           databox,
                                           XtNfromVert, namebox,
                                           XtNjustify, XtJustifyLeft,
-                                          XtNwidth, 100,
+                                          XtNwidth, 200,
                                           XtNlabel, "",
                                           NULL);
-    offsetbox   = XtVaCreateManagedWidget("offsetbox", labelWidgetClass,
+    origbox     = XtVaCreateManagedWidget("origbox", labelWidgetClass,
                                           databox,
                                           XtNfromVert, dimbox,
                                           XtNjustify, XtJustifyLeft,
-                                          XtNwidth, 100,
+                                          XtNwidth, 200,
                                           XtNlabel, "",
                                           NULL);
 
@@ -862,15 +886,15 @@ int main(int argc, char **argv)
     canvasbox   = XtVaCreateManagedWidget("canvasbox", boxWidgetClass,
                                           bottombox,
                                           XtNborderWidth, 0,
-                                          XtNwidth, 200,
-                                          XtNheight, 200,
+                                          XtNwidth, 400,
+                                          XtNheight, 400,
                                           XtNfromHoriz, databox,
                                           NULL);
 
     canvas      = XtVaCreateManagedWidget("canvas", canvasWidgetClass,
                                           canvasbox,
-                                          XtNwidth, 200,
-                                          XtNheight, 200,
+                                          XtNwidth, 400,
+                                          XtNheight, 400,
                                           NULL);
 
     
@@ -948,12 +972,12 @@ int main(int argc, char **argv)
                                            NULL);
     eddialog1    = XtVaCreateManagedWidget("eddialog1", dialogWidgetClass,
                                            edbox,
-                                           XtNlabel, "Display Dimension: ",
+                                           XtNlabel, "Geometry: ",
                                            XtNvalue, "",
                                            NULL);
     eddialog2    = XtVaCreateManagedWidget("eddialog2", dialogWidgetClass,
                                            edbox,
-                                           XtNlabel, "Display Offset:    ",
+                                           XtNlabel, "Offset:    ",
                                            XtNvalue, "",
                                            NULL);
     edokbutton   = XtVaCreateManagedWidget("OK", commandWidgetClass,

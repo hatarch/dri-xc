@@ -63,13 +63,13 @@ DMXConfigEntryPtr dmxConfigEntry = NULL;
 				/* Terminals */
 %token <token>   '{' '}' ';' T_VIRTUAL T_DISPLAY T_WALL
 %token <string>  T_STRING
-%token <pair>    T_DIMENSION T_OFFSET
+%token <pair>    T_DIMENSION T_OFFSET T_ORIGIN
 %token <comment> T_COMMENT T_LINE_COMMENT
 
                                 /* Non-termials */
 %type  <token>    Display Wall Terminal Open Close
 %type  <string>   NameList Name
-%type  <pair>     Dimension Offset
+%type  <pair>     Dimension Offset Origin
 %type  <display>  DisplayEntry
 %type  <subentry> SubList Sub
 %type  <wall>     WallEntry
@@ -108,14 +108,44 @@ Sub : T_LINE_COMMENT { $$ = dmxConfigSubComment($1); }
     | WallEntry      { $$ = dmxConfigSubWall($1); }
     ;
 
-DisplayEntry : Display Name Dimension Terminal
-               { $$ = dmxConfigCreateDisplay($1, $2, $3, NULL, $4); }
+DisplayEntry : Display Name Dimension Offset Origin Terminal
+               { $$ = dmxConfigCreateDisplay($1, $2, $3, $4, $5, $6); }
+
+             | Display Dimension Offset Origin Terminal
+               { $$ = dmxConfigCreateDisplay($1, NULL, $2, $3, $4, $5); }
+             | Display Name Offset Origin Terminal
+               { $$ = dmxConfigCreateDisplay($1, $2, NULL, $3, $4, $5); }
+             | Display Name Dimension Origin Terminal
+               { $$ = dmxConfigCreateDisplay($1, $2, $3, NULL, $4, $5); }
              | Display Name Dimension Offset Terminal
-               { $$ = dmxConfigCreateDisplay($1, $2, $3, $4, $5); }
-             | Display Name Terminal
-               { $$ = dmxConfigCreateDisplay($1, $2, NULL, NULL, $3); }
+               { $$ = dmxConfigCreateDisplay($1, $2, $3, $4, NULL, $5); }
+ 
+             | Display Offset Origin Terminal
+               { $$ = dmxConfigCreateDisplay($1, NULL, NULL, $2, $3, $4); }
+             | Display Dimension Origin Terminal
+               { $$ = dmxConfigCreateDisplay($1, NULL, $2, NULL, $3, $4); }
+             | Display Dimension Offset Terminal
+               { $$ = dmxConfigCreateDisplay($1, NULL, $2, $3, NULL, $4); }
+
+             | Display Name Origin Terminal
+               { $$ = dmxConfigCreateDisplay($1, $2, NULL, NULL, $3, $4); }
              | Display Name Offset Terminal
-               { $$ = dmxConfigCreateDisplay($1, $2, NULL, $3, $4); }
+               { $$ = dmxConfigCreateDisplay($1, $2, NULL, $3, NULL, $4); }
+
+             | Display Name Dimension Terminal
+               { $$ = dmxConfigCreateDisplay($1, $2, $3, NULL, NULL, $4); }
+
+             | Display Origin Terminal
+               { $$ = dmxConfigCreateDisplay($1, NULL, NULL, NULL, $2, $3); }
+             | Display Offset Terminal
+               { $$ = dmxConfigCreateDisplay($1, NULL, NULL, $2, NULL, $3); }
+             | Display Dimension Terminal
+               { $$ = dmxConfigCreateDisplay($1, NULL, $2, NULL, NULL, $3); }
+             | Display Name Terminal
+               { $$ = dmxConfigCreateDisplay($1, $2, NULL, NULL, NULL, $3); }
+
+             | Display Terminal
+               { $$ = dmxConfigCreateDisplay($1, NULL, NULL, NULL, NULL, $2); }
              ;
 
 WallEntry : Wall Dimension Dimension NameList Terminal
@@ -140,6 +170,10 @@ Dimension : T_DIMENSION
 
 Offset : T_OFFSET
        | T_OFFSET T_COMMENT { $$ = $1; $$->comment = $2->comment; }
+       ;
+
+Origin : T_ORIGIN
+       | T_ORIGIN T_COMMENT { $$ = $1; $$->comment = $2->comment; }
        ;
 
 Terminal : ';'

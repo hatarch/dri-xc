@@ -173,19 +173,33 @@ static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
 
     XGetWindowAttributes(dpy, DefaultRootWindow(dpy), &attribs);
 
-    if ((dmxScreen->width && dmxScreen->width != attribs.width)
-        || (dmxScreen->height && dmxScreen->height != attribs.height)) {
-        dmxLogOutputWarning(dmxScreen,
-                            "Mismatched dimensions:"
-                            " config file = %d %d; actual = %d %d\n",
-                            dmxScreen->width, dmxScreen->height,
-                            attribs.width, attribs.height);
+    dmxScreen->displayWidth  = attribs.width;
+    dmxScreen->displayHeight = attribs.height;
+    
+                                /* Fill in missing geometry information */
+    if (dmxScreen->xsign < 0) {
+        if (dmxScreen->width) {
+            dmxScreen->xoff   = (attribs.width - dmxScreen->width
+                                 - dmxScreen->xoff);
+        } else {
+            dmxScreen->width  = attribs.width - dmxScreen->xoff;
+            dmxScreen->xoff   = 0;
+        }
     }
-
-    dmxScreen->x      = 0;
-    dmxScreen->y      = 0;
-    dmxScreen->width  = attribs.width;
-    dmxScreen->height = attribs.height;
+    if (dmxScreen->ysign < 0) {
+        if (dmxScreen->height) {
+            dmxScreen->yoff   = (attribs.height - dmxScreen->height
+                                 - dmxScreen->yoff);
+        } else {
+            dmxScreen->height = attribs.height - dmxScreen->yoff;
+            dmxScreen->yoff   = 0;
+        }
+    }
+    if (!dmxScreen->width)
+        dmxScreen->width  = attribs.width  - dmxScreen->xoff;
+    if (!dmxScreen->height)
+        dmxScreen->height = attribs.height - dmxScreen->yoff;
+    
     dmxScreen->depth  = attribs.depth; /* FIXME: verify that this works
                                         * always.  In particular, this will
                                         * work well for depth=16, will fail
@@ -199,8 +213,10 @@ static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
     else                             dmxScreen->bpp = 32;
 
     dmxPrintScreenInfo(dmxScreen);
-    dmxLogOutput(dmxScreen, "Using %dx%d at depth=%d, bpp=%d\n",
+    dmxLogOutput(dmxScreen, "%dx%d+%d+%d on %dx%d at depth=%d, bpp=%d\n",
                  dmxScreen->width, dmxScreen->height,
+                 dmxScreen->xoff, dmxScreen->yoff,
+                 dmxScreen->displayWidth, dmxScreen->displayHeight,
                  dmxScreen->depth, dmxScreen->bpp);
     if (dmxScreen->depth != 16)
         dmxLogOutputWarning(dmxScreen,

@@ -50,7 +50,8 @@ string          \"(([^\"\n])|\"\")*\"
 badstring       \"(([^\"\n])|\"\")*
 number          [[:digit:]x]+
 dimension       [[:digit:]]+[[:blank:]]*x[[:blank:]]*[[:digit:]]+
-offset          @[[:blank:]]*[[:digit:]]+[[:blank:]]*[[:blank:]]*x[[:digit:]]+
+offset          [+-][[:digit:]]+[[:blank:]]*[+-][[:blank:]]*[[:digit:]]+
+origin          @[[:blank:]]*[[:digit:]]+[[:blank:]]*[[:blank:]]*x[[:digit:]]+
 NL              \n
 WS              [[:blank:]]+
 %%              
@@ -59,6 +60,7 @@ display         return gettoken(T_DISPLAY, yytext, yyleng);
 wall            return gettoken(T_WALL, yytext, yyleng);
 {dimension}     return getdimension(T_DIMENSION, yytext, yyleng);
 {offset}        return getdimension(T_OFFSET, yytext+1, yyleng-1);
+{origin}        return getdimension(T_ORIGIN, yytext+1, yyleng-1);
 {word}          return getstring(T_STRING, yytext, yyleng);
 {string}        return getstring(T_STRING, yytext+1, yyleng-2);
 {NL}            ++lineno;
@@ -87,7 +89,8 @@ void yyerror(const char *message)
         { "`T_DISPLAY'",      "\"display\"" },
         { "`T_WALL'",         "\"wall\"" },
         { "`T_DIMENSION'",    "dimension (e.g., 2x2 or 1024x768)" },
-        { "`T_OFFSET'",       "offset (e.g., @1280x1024)" },
+        { "`T_OFFSET'",       "offset (e.g., +10-10)" },
+        { "`T_ORIGIN'",       "origin (e.g., @1280x1024)" },
         { "`T_STRING'",       "string" },
         { "`T_COMMENT'",      "comment (e.g., #...)" },
         { "`T_LINE_COMMENT'", "comment (e.g., #...)" },
@@ -133,14 +136,15 @@ static int getdimension(int token, const char *text, int leng)
     while (*endptr && !isdigit(*endptr)) ++endptr;
     y = strtol(endptr, NULL, 10);
     dmxConfigFree(tmp);
-    yylval.pair = dmxConfigCreatePair(token, lineno, NULL, x, y);
+    yylval.pair = dmxConfigCreatePair(token, lineno, NULL, x, y, 1, 1);
     return token;
 }
 
 static int getstring(int token, const char *text, int leng)
 {
     yylval.string = dmxConfigCreateString(token, lineno, NULL,
-                                          dmxConfigCopyString(text, leng));
+                                          dmxConfigCopyString(leng ? text : "",
+                                                              leng));
     return token;
 }
 

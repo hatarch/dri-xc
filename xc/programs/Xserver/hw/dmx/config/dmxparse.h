@@ -64,6 +64,8 @@ typedef struct _DMXConfigPair {
     const char               *comment;
     int                      x;
     int                      y;
+    int                      xsign;
+    int                      ysign;
 } DMXConfigPair, *DMXConfigPairPtr;
 
 typedef struct _DMXConfigComment {
@@ -82,14 +84,19 @@ typedef enum {
 typedef struct _DMXConfigDisplay {
                                 /* Summary information */
     const char               *name;
-    int                      width, height; /* dimensions */
-    int                      xoff, yoff;    /* offset */
+                                /* Geometry */
+    int                      width, height;
+    int                      xoff, yoff;
+    int                      xsign, ysign;
+                                /* Origin in global space */
+    int                      xorig, yorig;
     
                                 /* Raw configuration information */
     DMXConfigTokenPtr        start;
     DMXConfigStringPtr       dname;
     DMXConfigPairPtr         dim;
     DMXConfigPairPtr         offset;
+    DMXConfigPairPtr         origin;
     DMXConfigTokenPtr        end;
 } DMXConfigDisplay, *DMXConfigDisplayPtr;
 
@@ -166,7 +173,8 @@ extern DMXConfigNumberPtr  dmxConfigCreateNumber(int token, int line,
 extern void                dmxConfigFreeNumber(DMXConfigNumberPtr p);
 extern DMXConfigPairPtr    dmxConfigCreatePair(int token, int line,
                                                const char *comment,
-                                               int x, int y);
+                                               int x, int y,
+                                               int xsign, int ysign);
 extern void                dmxConfigFreePair(DMXConfigPairPtr p);
 extern DMXConfigCommentPtr dmxConfigCreateComment(int token, int line,
                                                   const char *comment);
@@ -175,6 +183,7 @@ extern DMXConfigDisplayPtr dmxConfigCreateDisplay(DMXConfigTokenPtr pStart,
                                                   DMXConfigStringPtr pName,
                                                   DMXConfigPairPtr pDim,
                                                   DMXConfigPairPtr pOffset,
+                                                  DMXConfigPairPtr pOrigin,
                                                   DMXConfigTokenPtr pEnd);
 extern void                dmxConfigFreeDisplay(DMXConfigDisplayPtr p);
 extern DMXConfigWallPtr    dmxConfigCreateWall(DMXConfigTokenPtr pStart,

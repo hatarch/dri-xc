@@ -124,7 +124,9 @@ static const char *dmxConfigMatch(const char *target, DMXConfigEntryPtr entry)
 }
 
 static DMXScreenInfo *dmxConfigAddDisplay(const char *name,
-                                          int width, int height)
+                                          int width, int height,
+                                          int xoff, int yoff,
+                                          int xsign, int ysign)
 {
     DMXScreenInfo *dmxScreen;
     
@@ -140,6 +142,10 @@ static DMXScreenInfo *dmxConfigAddDisplay(const char *name,
     dmxScreen->index   = dmxNumScreens;
     dmxScreen->width   = width;
     dmxScreen->height  = height;
+    dmxScreen->xoff    = xoff;
+    dmxScreen->yoff    = yoff;
+    dmxScreen->xsign   = xsign;
+    dmxScreen->ysign   = ysign;
     ++dmxNumScreens;
     return dmxScreen;
 }
@@ -166,10 +172,12 @@ static void dmxConfigCopyFromDisplay(DMXConfigDisplayPtr d)
 {
     DMXScreenInfo *dmxScreen;
 
-    dmxScreen         = dmxConfigAddDisplay(d->name, d->width, d->height);
+    dmxScreen         = dmxConfigAddDisplay(d->name, d->width, d->height,
+                                            d->xoff, d->yoff,
+                                            d->xsign, d->ysign);
     dmxScreen->where  = PosAbsolute;
-    dmxScreen->whereX = d->xoff;
-    dmxScreen->whereY = d->yoff;
+    dmxScreen->whereX = d->xorig;
+    dmxScreen->whereY = d->yorig;
 }
 
 static void dmxConfigCopyFromWall(DMXConfigWallPtr w)
@@ -186,7 +194,8 @@ static void dmxConfigCopyFromWall(DMXConfigWallPtr w)
     }
 
     for (pt = w->nameList; pt; pt = pt->next) {
-        dmxScreen = dmxConfigAddDisplay( pt->string, w->width, w->height);
+        dmxScreen = dmxConfigAddDisplay(pt->string, w->width, w->height,
+                                        0, 0, 0, 0);
         if (pt == w->nameList) { /* Upper left */
             dmxScreen->where  = PosAbsolute;
             dmxScreen->whereX = 0;
@@ -238,7 +247,8 @@ static void dmxConfigFromCommandLine(void)
     
     dmxLog(dmxInfo, "Using configuration from command line\n");
     for (pt = dmxConfigCmd.displays; pt; pt = pt->next) {
-        DMXScreenInfo *dmxScreen = dmxConfigAddDisplay(pt->name, 0, 0);
+        DMXScreenInfo *dmxScreen = dmxConfigAddDisplay(pt->name, 0, 0,
+                                                       0, 0, 0, 0);
         if (dmxNumScreens == 1) {
             dmxScreen->where  = PosAbsolute;
             dmxScreen->whereX = 0;

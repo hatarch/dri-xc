@@ -80,7 +80,8 @@ static void dmxVDLVirtualEntry(const char *buf,
 static void dmxVDLDisplayEntry(const char *buf,
                                char *name, int *len,
                                int *x, int *y,
-                               int *xoff, int *yoff)
+                               int *xoff, int *yoff,
+                               int *xorig, int *yorig)
 {
     const char *pt;
     char       *end;
@@ -90,10 +91,12 @@ static void dmxVDLDisplayEntry(const char *buf,
     name[pt-buf] = '\0';
     *len  = strlen(name);
     
-    *x    = strtol(pt, &end, 10);
-    *y    = strtol(end, &end, 10);
-    *xoff = strtol(end, &end, 10);
-    *yoff = strtol(end, NULL, 10);
+    *x     = strtol(pt, &end, 10);
+    *y     = strtol(end, &end, 10);
+    *xorig = strtol(end, &end, 10);
+    *yorig = strtol(end, &end, 10);
+    *xoff  = strtol(end, &end, 10);
+    *yoff  = strtol(end, NULL, 10);
 }
 
 DMXConfigEntryPtr dmxVDLRead(const char *filename)
@@ -109,7 +112,7 @@ DMXConfigEntryPtr dmxVDLRead(const char *filename)
     int                 vcount  = 0;
     int                 dcount  = 0;
     int                 icount  = 0;
-    int                 x, y, xoff, yoff;
+    int                 x, y, xoff, yoff, xorig, yorig;
     char                name[2048];
     const char          *tmp;
     int                 len;
@@ -162,7 +165,7 @@ DMXConfigEntryPtr dmxVDLRead(const char *filename)
                                              dmxConfigCreatePair(T_DIMENSION,
                                                                  lineno,
                                                                  NULL,
-                                                                 x, y),
+                                                                 x, y, 0, 0),
                                              NULL, NULL, NULL);
             state = displayCount;
             break;
@@ -171,7 +174,8 @@ DMXConfigEntryPtr dmxVDLRead(const char *filename)
             state = displayEntry;
             break;
         case displayEntry:
-            dmxVDLDisplayEntry(buf, name, &len, &x, &y, &xoff, &yoff);
+            dmxVDLDisplayEntry(buf, name, &len, &x, &y, &xoff, &yoff,
+                               &xorig, &yorig);
             tmp     = dmxConfigCopyString(name, len);
             display = dmxConfigCreateDisplay(NULL,
                                              dmxConfigCreateString(T_STRING,
@@ -181,11 +185,17 @@ DMXConfigEntryPtr dmxVDLRead(const char *filename)
                                              dmxConfigCreatePair(T_DIMENSION,
                                                                  lineno,
                                                                  NULL,
-                                                                 x, y),
+                                                                 x, y, 0, 0),
                                              dmxConfigCreatePair(T_OFFSET,
                                                                  lineno,
                                                                  NULL,
+                                                                 xoff, yoff,
                                                                  xoff, yoff),
+                                             dmxConfigCreatePair(T_ORIGIN,
+                                                                 lineno,
+                                                                 NULL,
+                                                                 xorig, yorig,
+                                                                 0, 0),
                                              NULL);
             sub = dmxConfigAddSub(sub, dmxConfigSubDisplay(display));
             if (!--dcount) {

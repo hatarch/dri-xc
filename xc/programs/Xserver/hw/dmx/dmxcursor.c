@@ -515,6 +515,16 @@ void dmxInitOrigins(void)
     if (max >= strlen(spaces)) max = strlen(spaces) - 1;
 
     for (i = 0; i < dmxNumScreens; i++) {
+        DMXScreenInfo    *dmxScreen  = &dmxScreens[i];
+        dmxLogOutput(dmxScreen,
+                     "%dx%d+%d+%d @%dx%d (physical=%dx%d, depth=%d, bpp=%d)\n",
+                     dmxScreen->width, dmxScreen->height,
+                     dmxScreen->xoff, dmxScreen->yoff,
+                     dixScreenOrigins[i].x, dixScreenOrigins[i].y,
+                     dmxScreen->displayWidth, dmxScreen->displayHeight,
+                     dmxScreen->depth, dmxScreen->bpp);
+    }
+    for (i = 0; i < dmxNumScreens; i++) {
         DMXScreenInfo    *screen  = &dmxScreens[i];
         ScreenLayoutPtr  lo       = &dmxScreenLayout[i];
         int              n        = max - strlen(screen->name);

@@ -152,7 +152,8 @@ void dmxConfigFreeNumber(DMXConfigNumberPtr p)
 
 DMXConfigPairPtr dmxConfigCreatePair(int token, int line,
                                      const char *comment,
-                                     int x, int y)
+                                     int x, int y,
+                                     int xsign, int ysign)
 {
     DMXConfigPairPtr pPair = dmxConfigAlloc(sizeof(*pPair));
 
@@ -161,6 +162,8 @@ DMXConfigPairPtr dmxConfigCreatePair(int token, int line,
     pPair->comment = comment;
     pPair->x       = x;
     pPair->y       = y;
+    pPair->xsign   = (xsign < 0) ? -1 : 1;
+    pPair->ysign   = (ysign < 0) ? -1 : 1;
     return pPair;
 }
 
@@ -193,6 +196,7 @@ DMXConfigDisplayPtr dmxConfigCreateDisplay(DMXConfigTokenPtr pStart,
                                            DMXConfigStringPtr pName,
                                            DMXConfigPairPtr pDim,
                                            DMXConfigPairPtr pOffset,
+                                           DMXConfigPairPtr pOrigin,
                                            DMXConfigTokenPtr pEnd)
 {
     DMXConfigDisplayPtr pDisplay = dmxConfigAlloc(sizeof(*pDisplay));
@@ -201,6 +205,7 @@ DMXConfigDisplayPtr dmxConfigCreateDisplay(DMXConfigTokenPtr pStart,
     pDisplay->dname  = pName;
     pDisplay->dim    = pDim;
     pDisplay->offset = pOffset;
+    pDisplay->origin = pOrigin;
     pDisplay->end    = pEnd;
 
     pDisplay->name   = pName ? pName->string : NULL;
@@ -208,6 +213,10 @@ DMXConfigDisplayPtr dmxConfigCreateDisplay(DMXConfigTokenPtr pStart,
     pDisplay->height = pDim ? pDim->y : 0;
     pDisplay->xoff   = pOffset ? pOffset->x : 0;
     pDisplay->yoff   = pOffset ? pOffset->y : 0;
+    pDisplay->xsign  = pOffset ? pOffset->xsign : 0;
+    pDisplay->ysign  = pOffset ? pOffset->ysign : 0;
+    pDisplay->xorig  = pOrigin ? pOrigin->x : 0;
+    pDisplay->yorig  = pOrigin ? pOrigin->y : 0;
 
     return pDisplay;
 }
