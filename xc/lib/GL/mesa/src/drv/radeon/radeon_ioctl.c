@@ -85,7 +85,6 @@ drmBufPtr radeonGetBufferLocked( radeonContextPtr rmesa )
    }
 
    if ( !buf ) {
-      drmRadeonEngineReset( fd );
       UNLOCK_HARDWARE( rmesa );
       fprintf( stderr, "Error: Could not get new VB... exiting\n" );
       exit( -1 );
@@ -806,7 +805,6 @@ void radeonWaitForIdleLocked( radeonContextPtr rmesa )
     } while ( ( ret == -EBUSY ) && ( to++ < RADEON_TIMEOUT ) );
 
     if ( ret < 0 ) {
-	drmRadeonEngineReset( fd );
 	UNLOCK_HARDWARE( rmesa );
 	fprintf( stderr, "Error: Radeon timed out... exiting\n" );
 	exit( -1 );
