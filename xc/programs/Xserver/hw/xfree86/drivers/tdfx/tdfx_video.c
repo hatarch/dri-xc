@@ -18,8 +18,9 @@
 
 #define VIDPROCCFGMASK	0xa2e3eb6c
 
-#define OFF_DELAY               250  /* milliseconds */
-#define FREE_DELAY              15000
+#ifndef XvExtension
+void TDFXInitVideo(ScreenPtr pScreen) {}
+#else
 
 static XF86VideoAdaptorPtr TDFXSetupImageVideo(ScreenPtr);
 static int  TDFXSetPortAttribute(ScrnInfoPtr, Atom, INT32, pointer);
@@ -144,7 +145,7 @@ TDFXResetVideo(ScrnInfoPtr pScrn)
 
 
 static XF86VideoAdaptorPtr
-TDFXAllocAdaptor(ScrnInfoPtr pScrn, int numberPorts)
+TDFXAllocAdaptor(ScrnInfoPtr pScrn)
 {
     XF86VideoAdaptorPtr adapt;
     TDFXPtr pTDFX = TDFXPTR(pScrn);
@@ -183,9 +184,6 @@ TDFXSetupImageVideo(ScreenPtr pScreen)
     if(!(adapt = TDFXAllocAdaptor(pScrn)))
 	return NULL;
 
-    if(!(adapt = TDFXAllocAdaptor(pScrn, TDFX_MAX_OVERLAY_PORTS)))
-        return NULL;
-
     adapt->type = XvWindowMask | XvInputMask | XvImageMask;
     adapt->flags = VIDEO_OVERLAID_IMAGES | VIDEO_CLIP_TO_VIEWPORT;
     adapt->name = "3dfx Video Overlay";
@@ -202,9 +200,9 @@ TDFXSetupImageVideo(ScreenPtr pScreen)
     adapt->PutStill = NULL;
     adapt->GetVideo = NULL;
     adapt->GetStill = NULL;
-    adapt->StopVideo = TDFXStopVideoOverlay;
-    adapt->SetPortAttribute = TDFXSetPortAttributeOverlay;
-    adapt->GetPortAttribute = TDFXGetPortAttributeOverlay;
+    adapt->StopVideo = TDFXStopVideo;
+    adapt->SetPortAttribute = TDFXSetPortAttribute;
+    adapt->GetPortAttribute = TDFXGetPortAttribute;
     adapt->QueryBestSize = TDFXQueryBestSize;
     adapt->PutImage = TDFXPutImage;
     adapt->QueryImageAttributes = TDFXQueryImageAttributes;

@@ -205,6 +205,7 @@ typedef struct _TDFXRec {
   int pixmapCacheLinesMax;
   FBAreaPtr reservedArea;
   Bool ShowCache;
+  FBLinearPtr videoScratch;
   int videoKey;
   void (*VideoTimerCallback)(ScrnInfoPtr, Time);
   XF86VideoAdaptorPtr adaptor;
@@ -217,15 +218,6 @@ typedef struct {
   int CtxOwner;
   int TexOwner;
 } TDFXSAREAPriv;
-
-typedef struct {
-   RegionRec     clip;
-   CARD32        colorKey;
-   int           filterQuality;
-   CARD32        videoStatus;
-   Time          offTime;
-   Time          freeTime;
-} TDFXPortPrivRec, *TDFXPortPrivPtr;
 
 #define TDFXPTR(p) ((TDFXPtr)((p)->driverPrivate))
 
@@ -279,5 +271,6 @@ extern void TDFXSubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y,
 
 extern void TDFXSelectBuffer(TDFXPtr pTDFX, int which);
 
+extern void TDFXInitVideo(ScreenPtr pScreen);
 
 #endif
