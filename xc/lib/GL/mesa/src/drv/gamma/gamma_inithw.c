@@ -86,6 +86,7 @@ void gammaInitHW(gammaContextPrivate *gcp)
     WRITE(gcp->buf, PixelSize, 0);
 
     /* Set Gamma to known state */
+    CHECK_DMA_BUFFER(nullCC, gcp, 10);
     WRITE(gcp->buf, TriangleMode, 0);
     WRITE(gcp->buf, GeometryMode, 0);
     WRITE(gcp->buf, NormalizeMode, 0);
