@@ -1240,7 +1240,7 @@
 #define RADEON_PP_TFACTOR_2                 0x1c98
 
 #define RADEON_RB3D_BLENDCNTL               0x1c20
-#	define RADEON_COMB_FNC_MASK                    (3  << 12)
+#	define RADEON_COMB_FCN_MASK                    (3  << 12)
 #       define RADEON_COMB_FCN_ADD_CLAMP               (0  << 12)
 #       define RADEON_COMB_FCN_ADD_NOCLAMP             (1  << 12)
 #       define RADEON_COMB_FCN_SUB_CLAMP               (2  << 12)
