@@ -180,10 +180,7 @@ static GLboolean radeon_run_render( GLcontext *ctx,
 
    if (rmesa->dma.retained && (!VB->Elts || stage->changed_inputs))
       radeonReleaseRetainedBuffer( rmesa );
-   
-   return GL_TRUE;
-
-				
+   				
    if (VB->ClipOrMask ||	     /* No clipping */
        rmesa->RenderIndex != 0 ||    /* No per-vertex manipulations */
        ctx->Line.StippleFlag)        /* GH: THIS IS A HACK!!! */
