@@ -51,6 +51,12 @@
 #include "dmxsigio.h"
 #include "dmxarg.h"
 
+#ifdef XKB
+#include <X11/extensions/XKB.h>
+#include <X11/extensions/XKBstr.h>
+#include <X11/extensions/XKBsrv.h>
+#endif
+
 static DMXLocalInputInfoRec DMXDummyKbd = {
     "dummy-kbd",
     DMX_LOCAL_KEYBOARD,
@@ -258,6 +264,15 @@ static void dmxKeyboardKbdCtrlProc(DeviceIntPtr pDevice, KeybdCtrl *ctrl)
                 dmxInput->kbd->kCtrl(&dmxInput->pKeyboard->public, ctrl);
         }
     }
+#if XKB
+    if (!noXkbExtension) {
+        XkbEventCauseRec cause;
+        XkbSetCauseUnknown(&cause);
+                                /* Generate XKB events, as necessary */
+        XkbUpdateIndicators(pDevice, XkbAllIndicatorsMask, False,
+                            NULL, &cause);
+    }
+#endif
 }
 
 static void dmxKeyboardBellProc(int percent, DeviceIntPtr pDevice,
@@ -291,10 +306,33 @@ static int dmxKeyboardOnOff(DeviceIntPtr pDevice, int what)
     case DEVICE_INIT:
         if (dmxInput->kbd->init) dmxInput->kbd->init(pDev);
         tmp = dmxInput->kbd->kGetmap(pDev, &keysyms, modmap);
-        if (!InitKeyboardDeviceStruct(pDev, &keysyms, modmap,
-                                      dmxKeyboardBellProc,
-                                      dmxKeyboardKbdCtrlProc))
-            return BadImplementation;
+#ifdef XKB
+        if (noXkbExtension) {
+#endif
+            if (!InitKeyboardDeviceStruct(pDev, &keysyms, modmap,
+                                          dmxKeyboardBellProc,
+                                          dmxKeyboardKbdCtrlProc))
+                return BadImplementation;
+#ifdef XKB
+        } else {
+            XkbComponentNamesRec names;
+            names.keymap   = XkbInitialMap;
+            names.keycodes = NULL;
+            names.types    = NULL;
+            names.compat   = NULL;
+            names.symbols  = NULL;
+            names.geometry = NULL;
+            XkbSetRulesDflts("xfree86", "pc101", "us", NULL, NULL);
+            XkbInitKeyboardDeviceStruct(pDevice,
+                                        &names,
+                                        &keysyms,
+                                        modmap,
+                                        dmxKeyboardBellProc,
+                                        dmxKeyboardKbdCtrlProc);
+        }
+#endif
+            
+        
         if (tmp) XFree(tmp);
         break;
     case DEVICE_ON:
