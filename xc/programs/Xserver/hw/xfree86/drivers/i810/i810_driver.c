@@ -181,6 +181,12 @@ static const char *xf8_32bppSymbols[] = {
    NULL
 };
 
+static const char *miscSymbols[] = {
+   "GetTimeInMillis",
+   NULL
+};
+
+
 static const char *xaaSymbols[] = {
    "XAADestroyInfoRec",
    "XAACreateInfoRec",
@@ -288,6 +294,7 @@ i810Setup(pointer module, pointer opts, int *errmaj, int *errmin)
 			xaaSymbols, 
 			xf8_32bppSymbols, 
 			ramdacSymbols,
+			miscSymbols, 
 #ifdef XF86DRI
 			drmSymbols, 
 			driSymbols,
@@ -507,7 +514,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    hwp = VGAHWPTR(pScrn);
    pI810->cpp = pScrn->bitsPerPixel/8;
 
-   fprintf(stderr, "Depth %d BitsPerPixel %d cpp %d\n",
+   ErrorF( "Depth %d BitsPerPixel %d cpp %d\n",
 	   pScrn->depth, 
 	   pScrn->bitsPerPixel,
 	   pI810->cpp);
@@ -603,17 +610,22 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 	 pI810->LmFreqSel = 100;
    }
 
-
-   /* 4.0 driver requires kernel GTT support.
+   
+   
+   /* Default to 4MB framebuffer, which is sufficient for all
+    * supported 2d resolutions.  If the user has specified a different
+    * size in the XF86Config, use that amount instead.
     */
-   if (!I810AllocateGARTMemory( pScrn )) {
-      I810FreeRec(pScrn);
-      return FALSE;
+   pScrn->videoRam = 4096;	
+   from = X_PROBED;
+   if (pI810->pEnt->device->videoRam) {
+      pScrn->videoRam = pI810->pEnt->device->videoRam;
+      from = X_CONFIG;
    }
 
-
-   xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
+   xf86DrvMsg(pScrn->scrnIndex, from, "Will alloc AGP framebuffer: %d kByte\n",
 	      pScrn->videoRam);
+
    pI810->FbMapSize = pScrn->videoRam*1024;
 
    /*
@@ -770,7 +782,7 @@ I810MapMMIO(ScrnInfoPtr pScrn)
    pI810->MMIOBase = xf86MapPciMem(pScrn->scrnIndex, mmioFlags, 
 				   pI810->PciTag, 
 				   pI810->MMIOAddr,
-				   0x80000);
+				   I810_REG_SIZE);
    if (!pI810->MMIOBase) return FALSE;
    return TRUE;
 }
@@ -801,7 +813,7 @@ I810UnmapMem(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810 = I810PTR(pScrn);
 
-   xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pI810->MMIOBase, 0x80000);
+   xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pI810->MMIOBase, I810_REG_SIZE);
    pI810->MMIOBase=0;
 
    xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pI810->FbBase, pI810->FbMapSize);
@@ -817,34 +829,34 @@ I810PrintErrorState(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810 = I810PTR(pScrn);
 
-   fprintf(stderr, "pgetbl_ctl: 0x%lx pgetbl_err: 0x%lx\n", 
+   ErrorF( "pgetbl_ctl: 0x%lx pgetbl_err: 0x%lx\n", 
 	   INREG(PGETBL_CTL),
 	   INREG(PGE_ERR));
 
-   fprintf(stderr, "ipeir: %lx iphdr: %lx\n", 
+   ErrorF( "ipeir: %lx iphdr: %lx\n", 
 	   INREG(IPEIR),
 	   INREG(IPEHR));
 
-   fprintf(stderr, "LP ring tail: %lx head: %lx len: %lx start %lx\n",
+   ErrorF( "LP ring tail: %lx head: %lx len: %lx start %lx\n",
 	   INREG(LP_RING + RING_TAIL),
 	   INREG(LP_RING + RING_HEAD) & HEAD_ADDR,
 	   INREG(LP_RING + RING_LEN),
 	   INREG(LP_RING + RING_START));
 
-   fprintf(stderr, "eir: %x esr: %x emr: %x\n",
+   ErrorF( "eir: %x esr: %x emr: %x\n",
 	   INREG16(EIR),
 	   INREG16(ESR),
 	   INREG16(EMR));
 
-   fprintf(stderr, "instdone: %x instpm: %x\n",
+   ErrorF( "instdone: %x instpm: %x\n",
 	   INREG16(INST_DONE),
 	   INREG8(INST_PM));
 
-   fprintf(stderr, "memmode: %lx instps: %lx\n",
+   ErrorF( "memmode: %lx instps: %lx\n",
 	   INREG(MEMMODE),
 	   INREG(INST_PS));
 
-   fprintf(stderr, "hwstam: %x ier: %x imr: %x iir: %x\n",
+   ErrorF( "hwstam: %x ier: %x imr: %x iir: %x\n",
 	   INREG16(HWSTAM),
 	   INREG16(IER),
 	   INREG16(IMR),
@@ -1433,6 +1445,15 @@ I810LoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
    }
 }
 
+struct { int pitch; CARD32 bits; } i810_dest_pitch[] = {
+   { 512, 0x0 },
+   { 1024, 0x1 },
+   { 2048, 0x2 },
+   { 4096, 0x3 }
+};
+
+
+
 static Bool
 I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    ScrnInfoPtr pScrn;
@@ -1444,6 +1465,40 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    pScrn = xf86Screens[pScreen->myNum];
    pI810 = I810PTR(pScrn);
    hwp = VGAHWPTR(pScrn);
+
+
+
+   miClearVisualTypes();
+
+   if (!miSetVisualTypes(pScrn->depth, miGetDefaultVisualMask(pScrn->depth),
+			 pScrn->rgbBits, pScrn->defaultVisual))
+      return FALSE;
+
+
+
+   /* Have to init the DRM earlier than in other drivers to get agp
+    * memory.  Wonder if this is going to be a problem...
+    */
+
+#ifndef XF86DRI
+   /* This is daft: use drm to talk to the agp module, or else talk to
+    * it on its own.
+    */
+   if (!I810AllocateGARTMemory( pScrn )) {
+      I810FreeRec(pScrn);
+      return FALSE;
+   }
+#else
+   /*
+    * Setup DRI after visuals have been established, but before cfbScreenInit
+    * is called.   cfbScreenInit will eventually call into the drivers
+    * InitGLXVisuals call back.
+    */
+   pI810->directRenderingEnabled = I810DRIScreenInit(pScreen);
+   /* Force the initialization of the context */
+/*     I180LostContext(pScreen); */
+#endif
+
 
    if (!I810MapMem(pScrn)) return FALSE;
    pScrn->memPhysBase = (int)pI810->FbBase;
@@ -1459,22 +1514,6 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    I810SaveScreen(pScreen, FALSE);
    I810AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
-   miClearVisualTypes();
-
-   if (!miSetVisualTypes(pScrn->depth, miGetDefaultVisualMask(pScrn->depth),
-			 pScrn->rgbBits, pScrn->defaultVisual))
-      return FALSE;
-
-#ifdef XF86DRI
-   /*
-    * Setup DRI after visuals have been established, but before cfbScreenInit
-    * is called.   cfbScreenInit will eventually call into the drivers
-    * InitGLXVisuals call back.
-    */
-   pI810->directRenderingEnabled = I810DRIScreenInit(pScreen);
-   /* Force the initialization of the context */
-/*     I180LostContext(pScreen); */
-#endif
 
    switch (pScrn->bitsPerPixel) {
    case 8:
@@ -1594,7 +1633,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       if (I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 4096 )) {
 
 	 if (I810_DEBUG & DEBUG_VERBOSE_MEMORY)
-	    fprintf(stderr, "ring buffer at local %lx\n", 
+	    ErrorF( "ring buffer at local %lx\n", 
 		    pI810->LpRing.mem.Start);
 
 	 pI810->LpRing.base_reg = LP_RING;
@@ -1621,6 +1660,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    }
 
 #ifdef XF86DRI
+#define Elements(x) sizeof(x)/sizeof(*x)
 
    /* Preallocate a shared backbuffer and depth buffer.  Use a fixed
     * size pool of texture memory for now.  
@@ -1629,17 +1669,35 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     * unable to do so, then switch to shared operation.  
     */
    if (pI810->directRenderingEnabled) {
-      int size = ((MemBox.x2 * MemBox.y2 * pI810->cpp) + 4095) & ~4095; 
-   
-      if (I810AllocLow( &(pI810->BackBuffer), &(pI810->SysMem), size) &&
-	  I810AllocLow( &(pI810->DepthBuffer), &(pI810->DcacheMem), size) ) 
-      {
-	 I810AllocLow( &(pI810->TexMem), &(pI810->SysMem), pI810->SysMem.Size);
-      }
-      else 
-      {
+      int width = MemBox.x2 * pI810->cpp;
+      int i;
+      
+      for (i = 0 ; i < Elements(i810_dest_pitch) ; i++) 
+	 if (width < i810_dest_pitch[i].pitch) 
+	    break;
+
+      if (i < Elements(i810_dest_pitch)) {
+	 int sz = i810_dest_pitch[i].pitch * MemBox.y2;
+	 if (I810AllocLow( &(pI810->BackBuffer), &(pI810->SysMem), sz) &&
+	     (I810AllocLow( &(pI810->DepthBuffer), &(pI810->DcacheMem), sz) ||
+	      I810AllocLow( &(pI810->DepthBuffer), &(pI810->SysMem), sz)))
+	 {
+	    /* Use the rest for texture memory.
+	     */
+	    I810AllocLow( &(pI810->TexMem), &(pI810->SysMem),
+			  pI810->SysMem.Size);
+	    pI810->auxPitch = i810_dest_pitch[i].pitch;
+	    pI810->auxPitchBits = i810_dest_pitch[i].bits;
+	 }
+	 else 
+	 {
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		       "Insufficient memory for back and/or depth buffers");
+	    pI810->directRenderingEnabled = 0;
+	 }
+      } else {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
-		    "Insufficient memory for back and/or depth buffers");
+		    "Couldn't find depth/back buffer pitch");
 	 pI810->directRenderingEnabled = 0;
       }
    } 
@@ -1673,7 +1731,7 @@ I810SwitchMode(int scrnIndex, DisplayModePtr mode, int flags) {
    ScrnInfoPtr pScrn =xf86Screens[scrnIndex];
 
    if (I810_DEBUG & DEBUG_VERBOSE_CURSOR)
-      fprintf(stderr, "I810SwitchMode %p %x\n", mode, flags);
+      ErrorF( "I810SwitchMode %p %x\n", mode, flags);
 
    return I810ModeInit(pScrn, mode);
 }
@@ -1686,7 +1744,7 @@ I810AdjustFrame(int scrnIndex, int x, int y, int flags) {
    int Base = (y * pScrn->displayWidth + x) >> 2;
 
    if (I810_DEBUG & DEBUG_VERBOSE_CURSOR)
-      fprintf(stderr, "I810AdjustFrame %d,%d %x\n", x, y, flags);
+      ErrorF( "I810AdjustFrame %d,%d %x\n", x, y, flags);
 
 
    switch (pScrn->bitsPerPixel) {
@@ -1756,7 +1814,14 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
    I810Ptr pI810 = I810PTR(pScrn);
    XAAInfoRecPtr infoPtr = pI810->AccelInfoRec;
 
-#ifdef XF86DRI
+   
+#ifndef XF86DRI
+   /* Need to free this here as we are now allocating it in
+    * I810ScreenInit() -- the question is will we always be able to
+    * get it back...
+    */
+   I810FreeGARTMemory();
+#else
     if (pI810->directRenderingEnabled) {
 	I810DRICloseScreen(pScreen);
 	pI810->directRenderingEnabled=FALSE;

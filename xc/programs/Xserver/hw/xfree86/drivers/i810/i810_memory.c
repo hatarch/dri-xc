@@ -46,6 +46,46 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <agpgart.h>
 
+int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size )
+{
+   if (size > pool->Size) return 0;
+
+   pool->Size -= size;
+   result->Size = size;
+   result->Start = pool->Start;
+   result->End = pool->Start += size;
+   return 1;
+}
+
+
+int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size )
+{
+   if (size > pool->Size) return 0;
+
+   pool->Size -= size;
+   result->Size = size;
+   result->End = pool->End;
+   result->Start = pool->End -= size;
+   return 1;
+}
+
+
+
+
+/* This communicates with the 'old' agpgart.o module, which was never
+ * part of the standard kernel, but which shipped with the XFree86 3.3
+ * server.  There is a rewritten version of that driver in the current
+ * 2.3 kernels - we talk to that module via the DRI.  So currently, the
+ * choices are - 
+ *   2.2-early 2.3 kernels - use the old i810AgpGart module
+ *   2.3-2.4 kernels - use the DRM to talk to the new agpgart module.
+ *
+ * It may be useful to add an interface to talk to the new agpgart
+ * without the drm, but perhaps that should happen only once this
+ * interface is retired:
+ */
+#ifndef XF86DRI
+
 
 #define XCONFIG_PROBED "()"
 #define NAME "i810"
@@ -55,9 +95,9 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
 {
    struct stat sb;
    struct gart_info gartinf;
-   int size = 4 * 1024 * 1024;
-   int i, pages = size / 4096; 
+   int i, pages = pScrn->videoRam / 4; 
    I810Ptr pI810 = I810PTR(pScrn);
+
 
    if (stat("/dev/agpgart", &sb) != 0) {
       ErrorF("%s %s: Stat failed on /dev/agpgart: %s\n", 
@@ -83,7 +123,8 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    }
 
    /* Dcache - half the speed of normal ram, so not really useful for
-    * a 2d server.  Don't bother reporting its presence.  
+    * a 2d server.  Don't bother reporting its presence.  This is
+    * mapped in addition to the requested amount of system ram.
     */
    if (gartinf.num_dcache_slots) {
       pI810->DcacheMem.Start = gartinf.num_of_slots * 4096;
@@ -94,7 +135,7 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
 
    /* Treat the gart like video memory - we assume we own all that is
     * there, so ignore EBUSY errors.  Don't try to remove it on
-    * failure, either.
+    * failure, either, as other X server may be using it.
     */
    for (i = 0; i < pages; i++) 
       if (ioctl(pI810->gartfd, GARTIOCINSERT, &i) != 0) {
@@ -113,8 +154,6 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
 
    pI810->SavedSysMem = pI810->SysMem;
 
-   pScrn->videoRam = pages * 4;
-
    return TRUE;
 }
 
@@ -130,8 +169,6 @@ void I810FreeGARTMemory( ScrnInfoPtr pScrn )
    }
 }
 
-
-
 unsigned long I810LocalToPhysical( ScrnInfoPtr pScrn, unsigned long local )
 {
    I810Ptr pI810 = I810PTR(pScrn);
@@ -146,34 +183,22 @@ unsigned long I810LocalToPhysical( ScrnInfoPtr pScrn, unsigned long local )
       return 0;
    }
 
-   fprintf(stderr, "local: 0x%lx physical 0x%lx\n", local, 
+   ErrorF( "local: 0x%lx physical 0x%lx\n", local, 
 	   gart_pg_inf.physical + (local & 4095));
 
    return gart_pg_inf.physical + (local & 4095);
 }
 
+#else 
 
-int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size )
+/* Need to add this to new agpgart as a device-specific ioctl, or
+ * perhaps a special ioctl to alloc a page *and* return a physical
+ * address in system ram.
+ */
+unsigned long I810LocalToPhysical( ScrnInfoPtr pScrn, unsigned long local )
 {
-   if (size > pool->Size) return 0;
-
-   pool->Size -= size;
-   result->Size = size;
-   result->Start = pool->Start;
-   result->End = pool->Start += size;
-   return 1;
+   return 0;			/* no hardware cursor */
 }
 
-
-int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size )
-{
-   if (size > pool->Size) return 0;
-
-   pool->Size -= size;
-   result->Size = size;
-   result->End = pool->End;
-   result->Start = pool->End -= size;
-   return 1;
-}
-
+#endif
 

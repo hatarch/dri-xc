@@ -38,7 +38,13 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define _I810_H_
 
 
+#include "xf86PciInfo.h"
+#include "xf86Pci.h"
 #include "i810_reg.h"
+#include "xaa.h"
+#include "xf86Cursor.h"
+
+
 
 #ifdef XF86DRI
 #include "xf86drm.h"
@@ -48,7 +54,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri.h"
 #include "GL/glxint.h"
 #include "i810_dri.h"
-#include "i810_dripriv.h"
 #endif
 
 
@@ -71,7 +76,7 @@ extern void FillPrivateDRI(I810Ptr pI810, I810DRIPtr pI810DRI);
 /* Linear region allocated in framebuffer.
  */
 typedef struct {
-   FBAreaPtr Fbarea; 
+/*     FBAreaPtr Fbarea;  */
    unsigned long Start;
    unsigned long End;
    unsigned long Size;
@@ -131,9 +136,12 @@ typedef struct _I810Rec {
    int MaxClock;
 
    I810MemRange FrontBuffer;
-   I810MemRange BackBuffer;
+   I810MemRange BackBuffer;   
    I810MemRange DepthBuffer;
    I810MemRange TexMem;
+
+   int auxPitch;
+   int auxPitchBits;
 
    I810MemRange Cursor;
    int CursorPhysical;
@@ -166,7 +174,7 @@ typedef struct _I810Rec {
    I810RegRec ModeReg;
    XAAInfoRecPtr AccelInfoRec;
    xf86CursorInfoPtr CursorInfoRec;
-   FBAreaPtr CursorData;
+/*     FBAreaPtr CursorData; */
    CloseScreenProcPtr CloseScreen;
 
    I810WriteIndexedByteFunc writeControl;
@@ -185,11 +193,6 @@ typedef struct _I810Rec {
 
 
 } I810Rec;
-
-typedef struct {
-  int CtxOwner;
-  int TexOwner;
-} I810SAREAPriv;
 
 #define I810PTR(p) ((I810Ptr)((p)->driverPrivate))
 
@@ -217,10 +220,8 @@ extern void I810SetPIOAccess(I810Ptr pI810);
 extern void I810SetMMIOAccess(I810Ptr pI810);
 extern unsigned int I810CalcWatermark( ScrnInfoPtr pScrn, double freq, 
 				       Bool dcache );
-extern int I810AllocateGARTMemory( ScrnInfoPtr pScrn );
-extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
 extern void I810PrintErrorState( ScrnInfoPtr pScrn  );
-extern int I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_usec );
+extern int I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis );
 extern void I810Sync( ScrnInfoPtr pScrn );
 extern unsigned long I810LocalToPhysical( ScrnInfoPtr pScrn, 
 					  unsigned long local );
@@ -229,23 +230,11 @@ extern int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size );
 
 extern void I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y);
 
+#ifndef XF86DRI
+extern int I810AllocateGARTMemory( ScrnInfoPtr pScrn );
+extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
+#endif
 
-
-/* These accel funcs are additionally used in the DRI code - I'm not
- * sure if I really want to do it this way, or if it's actually
- * appropriate...
- */
-extern void I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, 
-					   int ydir, int rop,
-					   unsigned int planemask, 
-					   int trans_color);
-extern void I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int srcX, 
-					     int srcY, int dstX, int dstY, 
-					     int w, int h);
-extern void I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop, 
-				  unsigned int planemask);
-extern void I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, 
-					int w, int h);
 
 
 
@@ -318,6 +307,11 @@ extern int I810_DEBUG;
 #define DEBUG_VERBOSE_MEMORY 0x20
 #define DEBUG_VERBOSE_CURSOR 0x40
 #define DEBUG_ALWAYS_SYNC    0x80
+
+
+/* Size of the mmio region.
+ */
+#define I810_REG_SIZE 0x80000
 
 #endif
   

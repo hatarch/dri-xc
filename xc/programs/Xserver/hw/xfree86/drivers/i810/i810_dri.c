@@ -19,7 +19,6 @@
 
 #include "i810.h"
 #include "i810_dri.h"
-#include "i810_dripriv.h"
 
 static char I810KernelDriverName[] = "i810";
 static char I810ClientDriverName[] = "i810";
@@ -38,6 +37,14 @@ static void I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 static void I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index);
 static void I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 			       RegionPtr prgnSrc, CARD32 index);
+
+
+
+extern void GlxSetVisualConfigs(int nconfigs,
+				__GLXvisualConfig *configs,
+				void **configprivs);
+
+
 
 static Bool
 I810InitVisualConfigs(ScreenPtr pScreen)
@@ -214,93 +221,181 @@ I810InitVisualConfigs(ScreenPtr pScreen)
 
 Bool I810DRIScreenInit(ScreenPtr pScreen)
 {
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  I810Ptr pI810 = I810PTR(pScrn);
-  DRIInfoPtr pDRIInfo;
-  I810DRIPtr pI810DRI;
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   I810Ptr pI810 = I810PTR(pScrn);
+   DRIInfoPtr pDRIInfo;
+   I810DRIPtr pI810DRI;
+/*     int bufs; */
 
-  pDRIInfo = DRICreateInfoRec();
-  if (!pDRIInfo) return FALSE;
-  pI810->pDRIInfo = pDRIInfo;
+   pDRIInfo = DRICreateInfoRec();
+   if (!pDRIInfo) return FALSE;
+   pI810->pDRIInfo = pDRIInfo;
 
-  pDRIInfo->drmDriverName = I810KernelDriverName;
-  pDRIInfo->clientDriverName = I810ClientDriverName;
-  pDRIInfo->busIdString = xalloc(64);
-  sprintf(pDRIInfo->busIdString, "PCI:%d:%d:%d",
-	  ((pciConfigPtr)pI810->PciInfo->thisCard)->busnum,
-	  ((pciConfigPtr)pI810->PciInfo->thisCard)->devnum,
-	  ((pciConfigPtr)pI810->PciInfo->thisCard)->funcnum);
-  pDRIInfo->ddxDriverMajorVersion = 0;
-  pDRIInfo->ddxDriverMinorVersion = 1;
-  pDRIInfo->ddxDriverPatchVersion = 0;
-  pDRIInfo->frameBufferPhysicalAddress = pI810->LinearAddr;
-  pDRIInfo->frameBufferSize = pI810->FbMapSize;
-  pDRIInfo->frameBufferStride = pScrn->displayWidth*pI810->cpp;
-  pDRIInfo->ddxDrawableTableEntry = I810_MAX_DRAWABLES;
+   pDRIInfo->drmDriverName = I810KernelDriverName;
+   pDRIInfo->clientDriverName = I810ClientDriverName;
+   pDRIInfo->busIdString = xalloc(64);
+   sprintf(pDRIInfo->busIdString, "PCI:%d:%d:%d",
+	   ((pciConfigPtr)pI810->PciInfo->thisCard)->busnum,
+	   ((pciConfigPtr)pI810->PciInfo->thisCard)->devnum,
+	   ((pciConfigPtr)pI810->PciInfo->thisCard)->funcnum);
+   pDRIInfo->ddxDriverMajorVersion = 0;
+   pDRIInfo->ddxDriverMinorVersion = 1;
+   pDRIInfo->ddxDriverPatchVersion = 0;
+   pDRIInfo->frameBufferPhysicalAddress = pI810->LinearAddr;
+   pDRIInfo->frameBufferSize = pI810->FbMapSize;
+   pDRIInfo->frameBufferStride = pScrn->displayWidth*pI810->cpp;
+   pDRIInfo->ddxDrawableTableEntry = I810_MAX_DRAWABLES;
 
-  if (SAREA_MAX_DRAWABLES < I810_MAX_DRAWABLES)
-    pDRIInfo->maxDrawableTableEntry = SAREA_MAX_DRAWABLES;
-  else
-    pDRIInfo->maxDrawableTableEntry = I810_MAX_DRAWABLES;
+   if (SAREA_MAX_DRAWABLES < I810_MAX_DRAWABLES)
+      pDRIInfo->maxDrawableTableEntry = SAREA_MAX_DRAWABLES;
+   else
+      pDRIInfo->maxDrawableTableEntry = I810_MAX_DRAWABLES;
 
-#ifdef NOT_DONE
-  /* FIXME need to extend DRI protocol to pass this size back to client 
-   * for SAREA mapping that includes a device private record
-   */
-  pDRIInfo->SAREASize = 
-    ((sizeof(XF86DRISAREARec) + 0xfff) & 0x1000); /* round to page */
-  /* + shared memory device private rec */
-#else
-  /* For now the mapping works by using a fixed size defined
-   * in the SAREA header
-   */
-  if (sizeof(XF86DRISAREARec)+sizeof(I810SAREAPriv)>SAREA_MAX) {
-    ErrorF("Data does not fit in SAREA\n");
-    return FALSE;
-  }
-  pDRIInfo->SAREASize = SAREA_MAX;
+   /* For now the mapping works by using a fixed size defined
+    * in the SAREA header
+    */
+   if (sizeof(XF86DRISAREARec)+sizeof(I810SAREAPriv)>SAREA_MAX) {
+      ErrorF("Data does not fit in SAREA\n");
+      return FALSE;
+   }
+   pDRIInfo->SAREASize = SAREA_MAX;
+
+   if (!(pI810DRI = (I810DRIPtr)xnfcalloc(sizeof(I810DRIRec),1))) {
+      DRIDestroyInfoRec(pI810->pDRIInfo);
+      pI810->pDRIInfo=0;
+      return FALSE;
+   }
+   pDRIInfo->devPrivate = pI810DRI;
+   pDRIInfo->devPrivateSize = sizeof(I810DRIRec);
+   pDRIInfo->contextSize = sizeof(I810DRIContextRec);
+
+   pDRIInfo->CreateContext = I810CreateContext;
+   pDRIInfo->DestroyContext = I810DestroyContext;
+   pDRIInfo->SwapContext = I810DRISwapContext;
+   pDRIInfo->InitBuffers = I810DRIInitBuffers;
+   pDRIInfo->MoveBuffers = I810DRIMoveBuffers;
+   pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
+
+
+   /* This adds the framebuffer as a drm map *before* we have asked agp
+    * to allocate it.  Scary stuff, hold on...
+    */
+   if (!DRIScreenInit(pScreen, pDRIInfo, &pI810->drmSubFD)) {
+      xfree(pDRIInfo->devPrivate);
+      pDRIInfo->devPrivate=0;
+      DRIDestroyInfoRec(pI810->pDRIInfo);
+      pI810->pDRIInfo=0;
+      return FALSE;
+   }
+
+   pI810DRI->regsSize=I810_REG_SIZE;
+   if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->MMIOAddr, 
+		 pI810DRI->regsSize, DRM_REGISTERS, 0, &pI810DRI->regs)<0) {
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
+   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
+	      pI810DRI->regs);
+
+
+
+   /* Agp Support - Need this just to get the framebuffer.
+    */
+   if(drmAgpAcquire(pI810->drmSubFD) < 0) {
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
+   pI810DRI->agpSize = drmAgpSize(pI810->drmSubFD);
+   pI810DRI->agpBase = drmAgpBase(pI810->drmSubFD);
+   if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810DRI->agpBase,
+		 pI810DRI->agpSize, DRM_AGP, DRM_WRITE_COMBINING, 
+		 &pI810DRI->agp) < 0) {
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
+
+
+   /* Now allocate and bind the agp space.  This memory will include the
+    * regular framebuffer as well as back and texture memory.
+    *
+    * --> What about the dcache??? 
+    */
+   pI810DRI->agpHandle = drmAgpAlloc(pI810->drmSubFD, pScrn->videoRam * 1024);
+   if(pI810DRI->agpHandle == 0) {
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
+
+   if(drmAgpBind(pI810->drmSubFD, pI810DRI->agpHandle, 0) < 0) {
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
+
+   pI810->SysMem.Start = 0;
+   pI810->SysMem.Size = pScrn->videoRam * 1024;
+   pI810->SysMem.End = pScrn->videoRam * 1024;
+
+   pI810->SavedSysMem = pI810->SysMem;
+
+
+   /* TODO: dcache.
+    */
+   pI810->DcacheMem.Start = 0;
+   pI810->DcacheMem.Size = 0;
+   pI810->DcacheMem.End = 0;
+   
+
+#if 0
+   if((bufs = drmAddBufs(pI810->drmSubFD,
+			 63,
+			 65536,
+			 DRM_AGP_BUFFER)) <= 0) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		 "[drm] failure adding %d %d byte DMA buffers\n",
+		 63,
+		 65536);
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
+
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] added %d %d byte DMA buffers\n",
+	      bufs, 65536);
+
+   if (!(pI810DRI->drmBufs = drmMapBufs(pI810->drmSubFD))) { 
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		 "[drm] failure mapping DMA buffers\n");
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
+
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] buffers mapped with %p\n",
+	      pI810DRI->drmBufs);
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
+	      pI810DRI->drmBufs->count);
+
+   if (!pI810DRI->irq) {
+      pI810DRI->irq = drmGetInterruptFromBusID(pI810->drmSubFD,
+					       ((pciConfigPtr)pI810->PciInfo
+						->thisCard)->busnum,
+					       ((pciConfigPtr)pI810->PciInfo
+						->thisCard)->devnum,
+					       ((pciConfigPtr)pI810->PciInfo
+						->thisCard)->funcnum);
+   }
+
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	      "[drm] dma control initialized, using IRQ %d\n",
+	      pI810DRI->irq);
+   
 #endif
 
-  if (!(pI810DRI = (I810DRIPtr)xnfcalloc(sizeof(I810DRIRec),1))) {
-    DRIDestroyInfoRec(pI810->pDRIInfo);
-    pI810->pDRIInfo=0;
-    return FALSE;
-  }
-  pDRIInfo->devPrivate = pI810DRI;
-  pDRIInfo->devPrivateSize = sizeof(I810DRIRec);
-  pDRIInfo->contextSize = sizeof(I810DRIContextRec);
+   if (!(I810InitVisualConfigs(pScreen))) {
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
 
-  pDRIInfo->CreateContext = I810CreateContext;
-  pDRIInfo->DestroyContext = I810DestroyContext;
-  pDRIInfo->SwapContext = I810DRISwapContext;
-  pDRIInfo->InitBuffers = I810DRIInitBuffers;
-  pDRIInfo->MoveBuffers = I810DRIMoveBuffers;
-  pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
-
-  if (!DRIScreenInit(pScreen, pDRIInfo, &pI810->drmSubFD)) {
-    xfree(pDRIInfo->devPrivate);
-    pDRIInfo->devPrivate=0;
-    DRIDestroyInfoRec(pI810->pDRIInfo);
-    pI810->pDRIInfo=0;
-    return FALSE;
-  }
-
-  pI810DRI->regsSize=0x80000;
-  if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->MMIOAddr, 
-		pI810DRI->regsSize, DRM_REGISTERS, 0, &pI810DRI->regs)<0) {
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
-  xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
-	       pI810DRI->regs);
-
-  if (!(I810InitVisualConfigs(pScreen))) {
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
-
-  return TRUE;
+   return TRUE;
 }
 
 void
@@ -361,18 +456,16 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
 
   pI810DRI->fbOffset=0;
   pI810DRI->fbStride=pI810->cpp*pScrn->displayWidth;
+  pI810DRI->bitsPerPixel = pScrn->bitsPerPixel;
+
 
   pI810DRI->textureOffset=pI810->TexMem.Start;
   pI810DRI->textureSize=pI810->TexMem.Size;
 
-  /* I810 has additional stride rules for back and depth buffers,
-   * and also for textures.  FIXME
-   */
   pI810DRI->backOffset=pI810->BackBuffer.Start;
-  pI810DRI->backStride=pI810->cpp*pScrn->displayWidth;
-
   pI810DRI->depthOffset=pI810->DepthBuffer.Start;
-  pI810DRI->depthStride=pI810->cpp*pScrn->displayWidth;
+  pI810DRI->auxPitch = pI810->auxPitch;
+  pI810DRI->auxPitchBits = pI810->auxPitchBits;
 
   return DRIFinishScreenInit(pScreen);
 }
@@ -400,39 +493,21 @@ I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
   ScreenPtr pScreen = pWin->drawable.pScreen;
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   I810Ptr pI810 = I810PTR(pScrn);
-  BoxPtr pbox;
-  int nbox;
 
-  /* It looks nicer if these start out black */
-  pbox = REGION_RECTS(prgn);
-  nbox = REGION_NUM_RECTS(prgn);
-
-
-  /* This won't really work - probably need to emit the operations
-   * directly (as done in the Utah driver) instead of trying to reuse
-   * the XAA stuff.  
-   */
-  I810SetupForSolidFill(pScrn, 0, GXcopy, -1);
-  while (nbox--) {
-/*      I810SelectBuffer(pI810, I810_BACK); */
-    I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
-				pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-/*      I810SelectBuffer(pI810, I810_DEPTH); */
-    I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
-				pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-    pbox++;
-  }
-/*    I810SelectBuffer(pI810, I810_FRONT); */
+  /* TODO: It looks nicer if the buffers start out black */
 
   pI810->AccelInfoRec->NeedToSync = TRUE;
 }
 
-/*
-  This routine is a modified form of XAADoBitBlt with the calls to
-  ScreenToScreenBitBlt built in. My routine has the prgnSrc as source
-  instead of destination. My origin is upside down so the ydir cases
-  are reversed.
-*/
+/* This routine is a modified form of XAADoBitBlt with the calls to
+ * ScreenToScreenBitBlt built in. My routine has the prgnSrc as source
+ * instead of destination. My origin is upside down so the ydir cases
+ * are reversed. 
+ *
+ * KW: as SelectBuffer doesn't mean anything on i810, may have to hard
+ * code the accel commands into this routine.  For the moment, do
+ * nothing.
+ */
 static void
 I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 		   RegionPtr prgnSrc, CARD32 index)
@@ -532,16 +607,16 @@ I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
     xdir = 1;
   }
 
-  I810SetupForScreenToScreenCopy(pScrn, xdir, ydir, GXcopy, -1, -1);
+/*    I810SetupForScreenToScreenCopy(pScrn, xdir, ydir, GXcopy, -1, -1); */
   while (nbox--) {
     w=pbox->x2-pbox->x1+1;
     h=pbox->y2-pbox->y1+1;
 /*      I810SelectBuffer(pI810, I810_BACK); */
-    I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
-				     pbox->x1+dx, pbox->y1+dy, w, h);
+/*      I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1,  */
+/*  				     pbox->x1+dx, pbox->y1+dy, w, h); */
 /*      I810SelectBuffer(pI810, I810_DEPTH); */
-    I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
-				     pbox->x1+dx, pbox->y1+dy, w, h);
+/*      I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1,  */
+/*  				     pbox->x1+dx, pbox->y1+dy, w, h); */
     pbox++;
   }
 /*    I810SelectBuffer(pI810, I810_FRONT); */

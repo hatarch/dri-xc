@@ -119,7 +119,7 @@ I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y) {
   int flag;
 
   if (I810_DEBUG & DEBUG_VERBOSE_CURSOR)
-     fprintf(stderr, "I810SetCursorPosition %d %d\n", x, y);
+     ErrorF( "I810SetCursorPosition %d %d\n", x, y);
 
   x += pI810->CursorOffset;
 
