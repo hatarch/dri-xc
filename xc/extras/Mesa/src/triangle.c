@@ -1505,6 +1505,8 @@ void gl_set_triangle_function( GLcontext *ctx )
       }
 
       if (ctx->Depth.OcclusionTest &&
+          ctx->DrawBuffer->DepthBuffer &&
+          ctx->Depth.Test &&
           ctx->Depth.Mask == GL_FALSE &&
           ctx->Depth.Func == GL_LESS &&
           !ctx->Stencil.Enabled) {
