@@ -239,7 +239,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    
   if((pScrn->bitsPerPixel / 8) != 2) {
      ErrorF("Direct Rendering only supported in 16 bpp mode\n");
-     return;
+     return FALSE;
   }
    
   pDRIInfo = DRICreateInfoRec();
