@@ -25,8 +25,8 @@
  *    David S. Miller <davem@redhat.com>
  */
 
-#include "types.h"
-#include "vbrender.h"
+#include "mtypes.h"
+#include "extensions.h"
 
 #include "mm.h"
 #include "ffb_dd.h"
@@ -37,9 +37,6 @@
 #include "ffb_tris.h"
 #include "ffb_clear.h"
 #include "ffb_lock.h"
-#include "extensions.h"
-#include "vb.h"
-#include "dd.h"
 
 #define BOX_AREA(__w, __h)	((int)(__w) * (int)(__h))
 
@@ -347,3 +344,4 @@ void ffbDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
 	if (mask) 
 	   _swrast_Clear( ctx, mask, all, cx, cy, cwidth, cheight );
 }
+

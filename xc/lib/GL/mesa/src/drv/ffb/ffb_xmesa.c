@@ -32,10 +32,15 @@
 
 #include "ffb_xmesa.h"
 #include "context.h"
-#include "vbxform.h"
 #include "matrix.h"
 #include "simple_list.h"
 #include "mmath.h"
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "tnl/tnl.h"
+#include "array_cache/acache.h"
+
 
 #include "xf86dri.h"
 
@@ -50,7 +55,6 @@
 #include "ffb_lines.h"
 #include "ffb_points.h"
 #include "ffb_state.h"
-#include "ffb_pipeline.h"
 #include "ffb_lock.h"
 
 #if 0
@@ -154,11 +158,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 	ffbScreen->sPriv = sPriv;
 	sPriv->private = (void *) ffbScreen;
 
-	ffbDDSetupInit();
-	ffbDDTrifuncInit();
-	ffbDDLinefuncInit();
-	ffbDDPointfuncInit();
-
 	return GL_TRUE;
 }
 
@@ -241,9 +240,6 @@ GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
 	fmesa->regs = ffbScreen->regs;
 	fmesa->sfb32 = ffbScreen->sfb32;
 
-	if (getenv("LIBGL_SOFTWARE_RENDERING"))
-		fmesa->bad_fragment_attrs |= FFB_BADATTR_SWONLY;
-
 	ffbDDInitContextHwState(glCtx);
 
 	/* Default clear and depth colors. */
@@ -259,6 +255,13 @@ GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
 	fmesa->clear_depth = Z_FROM_MESA(glCtx->Depth.Clear * 4294967295.0f);
 	fmesa->clear_stencil = glCtx->Stencil.Clear & 0xf;
 
+	/* Initialize the software rasterizer and helper modules.
+	 */
+	_swrast_CreateContext( glCtx );
+	_ac_CreateContext( glCtx );
+	_tnl_CreateContext( glCtx );
+	_swsetup_CreateContext( glCtx );
+
 	/* All of this need only be done once for a new context. */
 	ffbDDExtensionsInit(glCtx);
 	ffbDDInitDriverFuncs(glCtx);
@@ -266,28 +269,11 @@ GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
 	ffbDDInitSpanFuncs(glCtx);
 	ffbDDInitDepthFuncs(glCtx);
 	ffbDDInitStencilFuncs(glCtx);
+	ffbDDInitRenderFuncs(glCtx);
+	ffbInitVB(glCtx);
 
-	/* Actually we do the culling in software.  The problem is
-	 * that there is apparently some bug in generic MESA if you
-	 * provide a driver triangle rendering function when culling
-	 * is enabled.
-	 *
-	 * Generic MESA in such a case does the culling in it's very
-	 * own software triangle rasterizers (ie. when the driver indicates
-	 * it cannot do it).  Perhaps this is a clue.
-	 */
-	glCtx->Driver.TriangleCaps = DD_TRI_CULL;
-
-	if (glCtx->VB)
-		ffbDDRegisterVB(glCtx->VB);
-
-	if (glCtx->NrPipelineStages)
-		glCtx->NrPipelineStages =
-			ffbDDRegisterPipelineStages(glCtx->PipelineStage,
-						    glCtx->PipelineStage,
-						    glCtx->NrPipelineStages);
-
-	driContextPriv->driverPrivate = (void *) fmesa;
+	if (getenv("LIBGL_SOFTWARE_RENDERING"))
+		FALLBACK( fmesa->glCtx, FFB_BADATTR_SWONLY, GL_TRUE );
 
 	return GL_TRUE;
 }
@@ -299,8 +285,10 @@ void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 	if (fmesa == ffbCtx)
 		ffbCtx = NULL;
 
-	if (fmesa)
+	if (fmesa) {
+		ffbFreeVB(fmesa->glCtx);
 		Xfree(fmesa);
+	}
 }
 
 /* Create and initialize the Mesa and driver specific pixmap buffer data */
@@ -309,11 +297,11 @@ GLframebuffer *XMesaCreateWindowBuffer(Display *dpy,
 				       __DRIdrawablePrivate *driDrawPriv,
 				       GLvisual *mesaVis)
 {
-	return gl_create_framebuffer(mesaVis,
-				     GL_FALSE,  /* software depth buffer? */
-				     mesaVis->StencilBits > 0,
-				     mesaVis->AccumRedBits > 0,
-				     mesaVis->AlphaBits > 0);
+	return _mesa_create_framebuffer(mesaVis,
+					GL_FALSE,  /* software depth buffer? */
+					mesaVis->stencilBits > 0,
+					mesaVis->accumRedBits > 0,
+					mesaVis->alphaBits > 0);
 }
 
 /* Create and initialize the Mesa and driver specific pixmap buffer data */
@@ -335,7 +323,7 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
 	ffb_dacPtr dac;
 
 	if (ffbCtx == NULL ||
-	    ffbCtx->glCtx->Visual->DBflag == 0)
+	    ffbCtx->glCtx->Visual.doubleBufferMode == 0)
 		return;
 
 	ffb = ffbCtx->regs;
@@ -469,14 +457,16 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 		ffbCtx = fmesa;
 		fmesa->driDrawable = driDrawPriv;
 
-		gl_make_current2(ffbCtx->glCtx, 
-				 driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);
+		_mesa_make_current2(ffbCtx->glCtx, 
+				    driDrawPriv->mesaBuffer, 
+				    driReadPriv->mesaBuffer);
 
 		if (!ffbCtx->glCtx->Viewport.Width)
 			_mesa_set_viewport(ffbCtx->glCtx,
-				    0, 0,
-				    driDrawPriv->w, driDrawPriv->h);
-
+					   0, 0,
+					   driDrawPriv->w, 
+					   driDrawPriv->h);
+		
 		first_time = 0;
 		if (ffbCtx->wid == ~0)
 			first_time = 1;
@@ -503,7 +493,7 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 				   1, 0, 0, 0, 0);
 		}
 	} else {
-		gl_make_current(0,0);
+		_mesa_make_current(0,0);
 		ffbCtx = NULL;
 	}
 

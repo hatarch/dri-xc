@@ -46,7 +46,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 
       FFBSRCS = ffb_clear.c \
 		ffb_dd.c \
-		ffb_dd_render.c \
 		ffb_depth.c \
 		ffb_fog.c \
 		ffb_lines.c \
@@ -60,7 +59,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 
       FFBOBJS = ffb_clear.o \
 		ffb_dd.o \
-		ffb_dd_render.o \
 		ffb_depth.o \
 		ffb_fog.o \
 		ffb_lines.o \
@@ -413,12 +411,12 @@ MESA_INCLUDES = -I. -I.. -I../../include \
    COMMONSRCS = ../common/mm.c ../common/hwlog.c
    COMMONOBJS = ../common/mm.o ../common/hwlog.o
 
-         SRCS = $(COMMONSRCS) $(I810SRCS)
+         SRCS = $(COMMONSRCS) $(FFBSRCS)
          OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
-		$(ASMOBJS) $(COMMONOBJS) $(I810OBJS) $(HIOBJS)
+		$(ASMOBJS) $(COMMONOBJS) $(FFBOBJS) $(HIOBJS)
 
 REQUIREDLIBS += MathLibrary
-#if !GlxBuiltInI810
+#if !GlxBuiltInFFB
 REQUIREDLIBS += -L../../../.. -lGL
 #endif
 
@@ -438,14 +436,14 @@ SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
 
 #if !GlxUseBuiltInDRIDriver
-LIBNAME = i810_dri.so
+LIBNAME = ffb_dri.so
 ALL_OBJS = $(OBJS)
 ALL_DEPS = DONE
 SharedDepModuleTarget($(LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
 InstallDynamicModule($(LIBNAME),$(MODULEDIR),dri)
 
 #ifdef GlxSoProf
-SOPROF_LIBNAME = _i810_dri_p
+SOPROF_LIBNAME = _ffb_dri_p
 NormalDepLibraryTarget($(SOPROF_LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
 InstallLibrary($(SOPROF_LIBNAME),$(MODULEDIR)/dri)
 #endif

@@ -25,7 +25,7 @@
  *    David S. Miller <davem@redhat.com>
  */
 
-#include "types.h"
+#include "mtypes.h"
 #include "ffb_dd.h"
 #include "ffb_span.h"
 #include "ffb_context.h"
@@ -45,10 +45,14 @@
 #define LOCAL_VARS						\
 	__DRIdrawablePrivate *dPriv = fmesa->driDrawable;	\
 	GLuint height = dPriv->h;				\
-	char *buf
+        GLushort p;						\
+	char *buf; 						\
+        (void) p
 
-#define INIT_MONO_PIXEL(p)		\
-	GLuint p = fmesa->MonoColor;
+#define INIT_MONO_PIXEL(p, color)		\
+        p = ((color[0] <<  0) |			\
+	     (color[1] << 8) |			\
+	     (color[2] << 16))
 
 /* We use WID clipping, so this test always passes. */
 #define CLIPPIXEL(__x, __y)	(1)

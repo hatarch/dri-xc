@@ -353,10 +353,15 @@ static struct {
 #define DO_UNFILLED (IND & MGA_UNFILLED_BIT)
 #define DO_TWOSIDE  (IND & MGA_TWOSIDE_BIT)
 #define DO_FLAT     (IND & MGA_FLAT_BIT)
+#define DO_TRI       1
+#define DO_QUAD      1
+#define DO_LINE      1
+#define DO_POINTS    1
 #define DO_FULL_QUAD 1
 
-#define HAVE_RGBA   1
-#define HAVE_SPEC   1
+#define HAVE_RGBA         1
+#define HAVE_BACK_COLORS  0
+#define HAVE_SPEC         1
 #define HAVE_HW_FLATSHADE 0
 #define VERTEX mgaVertex
 #define TAB rast_tab

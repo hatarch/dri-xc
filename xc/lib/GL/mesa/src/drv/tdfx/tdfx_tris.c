@@ -347,6 +347,10 @@ static struct {
 #define DO_UNFILLED (IND & TDFX_UNFILLED_BIT)
 #define DO_TWOSIDE  (IND & TDFX_TWOSIDE_BIT)
 #define DO_FLAT     (IND & TDFX_FLAT_BIT)
+#define DO_TRI       1
+#define DO_QUAD      1
+#define DO_LINE      1
+#define DO_POINTS    1
 #define DO_FULL_QUAD 1
 
 #define HAVE_RGBA   1

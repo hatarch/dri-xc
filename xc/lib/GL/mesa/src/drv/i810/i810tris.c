@@ -204,10 +204,15 @@ static struct {
 #define DO_UNFILLED (IND & I810_UNFILLED_BIT)
 #define DO_TWOSIDE  (IND & I810_TWOSIDE_BIT)
 #define DO_FLAT      0
+#define DO_TRI       1
+#define DO_QUAD      1
+#define DO_LINE      1
+#define DO_POINTS    1
 #define DO_FULL_QUAD 1
 
 #define HAVE_RGBA         1
 #define HAVE_SPEC         1
+#define HAVE_BACK_COLORS  0
 #define HAVE_HW_FLATSHADE 1
 #define VERTEX            i810Vertex
 #define TAB               rast_tab

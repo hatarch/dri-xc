@@ -129,7 +129,6 @@ static struct {
 #define GET_VERTEX_FORMAT() RADEON_CONTEXT(ctx)->vertex_format
 #define GET_VERTEX_STORE() RADEON_CONTEXT(ctx)->verts
 #define GET_VERTEX_STRIDE_SHIFT() RADEON_CONTEXT(ctx)->vertex_stride_shift
-#define INVALIDATE_STORED_VERTICES() 
 
 #define HAVE_HW_VIEWPORT    1
 #define HAVE_HW_DIVIDE      (IND & ~(RADEON_XYZW_BIT|RADEON_RGBA_BIT))
@@ -363,6 +362,9 @@ void radeonChooseVertexState( GLcontext *ctx )
    if (setup_tab[ind].vertex_format != rmesa->vertex_format) {
       GLuint se_coord_fmt;
 
+      /* HW perspective divide is a win, but tiny vertex formats are a
+       * bigger one.
+       */
       if (setup_tab[ind].vertex_format == TINY_VERTEX_FORMAT) {
 	 _tnl_need_projected_coords( ctx, GL_TRUE );
 	 se_coord_fmt = (RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |

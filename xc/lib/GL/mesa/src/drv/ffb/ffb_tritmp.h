@@ -1,13 +1,12 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_tritmp.h,v 1.1 2000/06/20 05:08:40 dawes Exp $ */
 
 static void TAG(ffb_triangle)( GLcontext *ctx, 	
-			       const ffb_vertex *v0,
-			       const ffb_vertex *v1,
-			       const ffb_vertex *v2 )
+			       ffb_vertex *v0,
+			       ffb_vertex *v1,
+			       ffb_vertex *v2 )
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	ffb_fbcPtr ffb = fmesa->regs;
-	struct vertex_buffer *VB = ctx->VB;
 #if (IND & FFB_TRI_FLAT_BIT)
 	GLuint const_fg;
 #endif
@@ -27,10 +26,9 @@ static void TAG(ffb_triangle)( GLcontext *ctx,
 #endif
 
 #if (IND & FFB_TRI_FLAT_BIT)
-	const_fg = FFB_PACK_UBYTE_ARGB_COLOR( v2->color[0] );
+	const_fg = FFB_PACK_CONST_UBYTE_ARGB_COLOR( v2->color[0] );
 #endif
 
-	FFB_DUMP_PRIM(TRIANGLE);
 
 #if (IND & FFB_TRI_FLAT_BIT)
 	FFBFifo(fmesa, 1);
@@ -154,14 +152,13 @@ update_vcache:
 
 
 static void TAG(ffb_quad)(GLcontext *ctx, 			      
-			  const ffb_vertex *v0,
-			  const ffb_vertex *v1,
-			  const ffb_vertex *v2,
-			  const ffb_vertex *v3 )
+			  ffb_vertex *v0,
+			  ffb_vertex *v1,
+			  ffb_vertex *v2,
+			  ffb_vertex *v3 )
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	ffb_fbcPtr ffb = fmesa->regs;
-	ffb_vertex *ffbVB = FFB_DRIVER_DATA(VB)->verts;
 
 #if (IND & FFB_TRI_FLAT_BIT)
 	GLuint const_fg;
@@ -182,10 +179,9 @@ static void TAG(ffb_quad)(GLcontext *ctx,
 #endif
 
 #if (IND & FFB_TRI_FLAT_BIT)
-	const_fg = FFB_PACK_UBYTE_ARGB_COLOR( v3->color[0] );
+	const_fg = FFB_PACK_CONST_UBYTE_ARGB_COLOR( v3->color[0] );
 #endif
 
-	FFB_DUMP_PRIM(QUAD);
 
 #if (IND & FFB_TRI_FLAT_BIT)
 	FFBFifo(fmesa, 13);
@@ -253,7 +249,7 @@ static void TAG(ffb_quad)(GLcontext *ctx,
 	fmesa->ffbScreen->rp_active = 1;
 }
 
-static void TAG(init)(void)
+static void TAG(ffb_init)(void)
 {
 	ffb_tri_tab[IND]	= TAG(ffb_triangle);
 	ffb_quad_tab[IND]	= TAG(ffb_quad);

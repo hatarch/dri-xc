@@ -237,7 +237,7 @@ static void mgaUpdateZMode(const GLcontext *ctx)
 }
 
 
-static void mgaDDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
+static void mgaDDAlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
 {
    FLUSH_BATCH( MGA_CONTEXT(ctx) );
    MGA_CONTEXT(ctx)->new_state |= MGA_NEW_ALPHA;

@@ -5,9 +5,37 @@
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
 
-#include "types.h"
+#include "mtypes.h"
 
 #include "ffb_xmesa.h"
+
+
+/* These are all in 2:30 signed fixed point format. */
+typedef struct {
+	GLuint	alpha;
+	GLuint	red;
+	GLuint	green;
+	GLuint	blue;
+} ffb_color;
+
+typedef struct {
+	/* As for colors, this is in 2:30 signed fixed point. */
+	GLint		z;
+	/* These are in 16:16 fixed point. */
+	GLuint		y, x;
+	ffb_color	color[2];
+} ffb_vertex;
+
+
+typedef void (*ffb_point_func)( GLcontext *, ffb_vertex * );
+typedef void (*ffb_line_func)( GLcontext *, ffb_vertex *, ffb_vertex * );
+typedef void (*ffb_tri_func)( GLcontext *, ffb_vertex *, ffb_vertex *,
+			      ffb_vertex * );
+
+typedef void (*ffb_quad_func)( GLcontext *, ffb_vertex *, ffb_vertex *,
+			       ffb_vertex *, ffb_vertex * );
+
+
 
 typedef struct ffb_context_t {
 	GLcontext		*glCtx;
@@ -40,6 +68,21 @@ typedef struct ffb_context_t {
 	 * changes).
 	 */
 	void			*vtx_cache[4];
+
+	/* Vertices in driver format
+	 */
+	ffb_vertex              *verts;
+
+	/* Rasterization functions 
+	 */
+	ffb_point_func draw_point;
+	ffb_line_func draw_line;
+	ffb_tri_func draw_tri;
+	ffb_quad_func draw_quad;
+
+	GLenum raster_primitive;
+	GLenum render_primitive;
+	GLfloat backface_sign;
 
 	/* This records state bits when a per-fragment attribute has
 	 * been set which prevents us from rendering in hardware.

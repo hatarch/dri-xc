@@ -25,8 +25,7 @@
  *    David S. Miller <davem@redhat.com>
  */
 
-#include "types.h"
-#include "vbrender.h"
+#include "mtypes.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,7 +38,6 @@
 #include "ffb_vb.h"
 #include "ffb_tris.h"
 #include "ffb_clear.h"
-#include "ffb_pipeline.h"
 #include "ffb_lock.h"
 #include "extensions.h"
 
@@ -84,16 +82,17 @@ static void ffbDDFinish(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
+#ifndef __i386__
 	LOCK_HARDWARE(fmesa);
 	FFBWait(fmesa, fmesa->regs);
 	UNLOCK_HARDWARE(fmesa);
+#endif
 }
 
 void ffbDDInitDriverFuncs(GLcontext *ctx)
 {
 	ctx->Driver.GetBufferSize	 = ffbBufferSize;
 	ctx->Driver.GetString		 = ffbDDGetString;
-	ctx->Driver.GetParameteri	 = ffbGetParameteri;
 	ctx->Driver.Clear		 = ffbDDClear;
 
 	ctx->Driver.Finish		 = ffbDDFinish;

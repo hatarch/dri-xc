@@ -55,7 +55,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* =============================================================
  * Alpha blending
  */
-static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref )
+static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 

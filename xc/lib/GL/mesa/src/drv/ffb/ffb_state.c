@@ -25,8 +25,7 @@
  *    David S. Miller <davem@redhat.com>
  */
 
-#include "types.h"
-#include "vbrender.h"
+#include "mtypes.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,11 +42,14 @@
 #include "ffb_state.h"
 #include "ffb_lock.h"
 #include "extensions.h"
-#include "vb.h"
-#include "dd.h"
 #include "enums.h"
-#include "pipeline.h"
-#include "pb.h"
+
+#include "swrast/swrast.h"
+#include "array_cache/acache.h"
+#include "tnl/tnl.h"
+#include "swrast_setup/swrast_setup.h"
+
+#include "tnl/t_pipeline.h"
 
 #undef STATE_TRACE
 
@@ -80,7 +82,7 @@ static unsigned int ffbComputeAlphaFunc(GLcontext *ctx)
 	return xclip;
 }
 
-static void ffbDDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
+static void ffbDDAlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
@@ -97,15 +99,11 @@ static void ffbDDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
 
 static void ffbDDBlendEquation(GLcontext *ctx, GLenum mode)
 {
-	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
 #ifdef STATE_TRACE
 	fprintf(stderr, "ffbDDBlendEquation: mode(%s)\n", gl_lookup_enum_by_nr(mode));
 #endif
-	if (mode != GL_FUNC_ADD_EXT)
-		fmesa->bad_fragment_attrs |= FFB_BADATTR_BLENDEQN;
-	else
-		fmesa->bad_fragment_attrs &= ~FFB_BADATTR_BLENDEQN;
+	FALLBACK( ctx, (mode != GL_FUNC_ADD_EXT), FFB_BADATTR_BLENDEQN);
 }
 
 static void ffbDDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
@@ -136,7 +134,7 @@ static void ffbDDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 
 	default:
 		if (ctx->Color.BlendEnabled)
-			fmesa->bad_fragment_attrs |= FFB_BADATTR_BLENDFUNC;
+			FALLBACK( ctx, FFB_BADATTR_BLENDFUNC, GL_TRUE );
 		return;
 	};
 
@@ -159,7 +157,7 @@ static void ffbDDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 
 	default:
 		if (ctx->Color.BlendEnabled)
-			fmesa->bad_fragment_attrs |= FFB_BADATTR_BLENDFUNC;
+			FALLBACK( ctx, FFB_BADATTR_BLENDFUNC, GL_TRUE );
 		return;
 	};
 
@@ -173,12 +171,11 @@ static void ffbDDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 		 * also it would add more state tracking to a lot
 		 * of the code in this file.
 		 */
-		fmesa->bad_fragment_attrs |= FFB_BADATTR_BLENDROP;
+		FALLBACK(ctx, FFB_BADATTR_BLENDROP, GL_TRUE);
 		return;
 	}
 
-	fmesa->bad_fragment_attrs &= ~(FFB_BADATTR_BLENDFUNC |
-				       FFB_BADATTR_BLENDROP);
+	FALLBACK( ctx, (FFB_BADATTR_BLENDFUNC|FFB_BADATTR_BLENDROP), GL_FALSE );
 
 	if (blendc != fmesa->blendc) {
 		fmesa->blendc = blendc;
@@ -501,22 +498,13 @@ static void ffbDDSetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
 	}
 }
 
-static void ffbDDSetColor(GLcontext *ctx, GLubyte r, GLubyte g, GLubyte b, GLubyte a)
+static void ffbDDClearColor(GLcontext *ctx, const GLchan color[4])
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
-	fmesa->MonoColor = ((r <<  0) |
-			    (g << 8) |
-			    (b << 16));
-}
-
-static void ffbDDClearColor(GLcontext *ctx, GLubyte r, GLubyte g, GLubyte b, GLubyte a)
-{
-	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-
-	fmesa->clear_pixel = ((r << 0) |
-			      (g << 8) |
-			      (b << 16));
+	fmesa->clear_pixel = ((color[0] << 0) |
+			      (color[1] << 8) |
+			      (color[2] << 16));
 }
 
 static void ffbDDClearDepth(GLcontext *ctx, GLclampd depth)
@@ -533,151 +521,11 @@ static void ffbDDClearStencil(GLcontext *ctx, GLint stencil)
 	fmesa->clear_stencil = stencil & 0xf;
 }
 
-static void ffbDDRenderPrimitive(GLcontext *ctx, GLenum prim)
-{
-}
-
-static void ffbDDRasterPrimitive(GLcontext *ctx, GLenum rprim)
-{
-	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-	GLuint drawop, fbc, ppc;
-	int do_sw = 0;
-
-	drawop = fmesa->drawop;
-	fbc = fmesa->fbc;
-	ppc = fmesa->ppc & ~(FFB_PPC_ZS_MASK | FFB_PPC_CS_MASK);
-
-#ifdef STATE_TRACE
-	fprintf(stderr,
-		"ffbDDReducedPrimitiveChange: prim(%d) ", prim);
-#endif
-	switch(prim) {
-	case GL_POINTS:
-#ifdef STATE_TRACE
-		fprintf(stderr, "GL_POINTS ");
-#endif
-		if (ctx->Driver.PointsFunc == ffb_fallback_points) {
-			do_sw = 1;
-			break;
-		}
-
-		if (ctx->_TriangleCaps & DD_POINT_SIZE) {
-			ppc |= FFB_PPC_ZS_CONST | FFB_PPC_CS_CONST;
-			drawop = FFB_DRAWOP_TRIANGLE;
-		} else {
-			if (ctx->Point.SmoothFlag) {
-				ppc |= (FFB_PPC_ZS_VAR | FFB_PPC_CS_CONST);
-				drawop = FFB_DRAWOP_AADOT;
-			} else {
-				ppc |= (FFB_PPC_ZS_CONST | FFB_PPC_CS_CONST);
-				drawop = FFB_DRAWOP_DOT;
-			}
-		}
-		break;
-
-	case GL_LINES:
-#ifdef STATE_TRACE
-		fprintf(stderr, "GL_LINES ");
-#endif
-		if (ctx->Driver.LineFunc == ffb_fallback_line) {
-			do_sw = 1;
-			break;
-		}
-
-		if (ctx->_TriangleCaps & DD_FLATSHADE) {
-			ppc |= FFB_PPC_ZS_VAR | FFB_PPC_CS_CONST;
-		} else {
-			ppc |= FFB_PPC_ZS_VAR | FFB_PPC_CS_VAR;
-		}
-		if (ctx->_TriangleCaps & DD_LINE_WIDTH) {
-			drawop = FFB_DRAWOP_TRIANGLE;
-		} else {
-			if (ctx->Line.SmoothFlag)
-				drawop = FFB_DRAWOP_AALINE;
-			else
-				drawop = FFB_DRAWOP_DDLINE;
-		}
-		break;
-
-	case GL_TRIANGLES:
-#ifdef STATE_TRACE
-		fprintf(stderr, "GL_POLYGON ");
-#endif
-		if (ctx->Driver.TriangleFunc == ffb_fallback_triangle) {
-			do_sw = 1;
-			break;
-		}
-
-		ppc &= ~FFB_PPC_APE_MASK;
-		if (ctx->Polygon.StippleFlag)
-			ppc |= FFB_PPC_APE_ENABLE;
-		else
-			ppc |= FFB_PPC_APE_DISABLE;
-
-		if (ctx->_TriangleCaps & DD_FLATSHADE) {
-			ppc |= FFB_PPC_ZS_VAR | FFB_PPC_CS_CONST;
-		} else {
-			ppc |= FFB_PPC_ZS_VAR | FFB_PPC_CS_VAR;
-		}
-		drawop = FFB_DRAWOP_TRIANGLE;
-		break;
-
-	default:
-#ifdef STATE_TRACE
-		fprintf(stderr, "unknown %d!\n", prim);
-#endif
-		return;
-	};
-
-#ifdef STATE_TRACE
-	fprintf(stderr, "do_sw(%d) ", do_sw);
-#endif
-	if (do_sw != 0) {
-		fbc &= ~(FFB_FBC_WB_C);
-		fbc &= ~(FFB_FBC_ZE_MASK | FFB_FBC_RGBE_MASK);
-		fbc |=   FFB_FBC_ZE_OFF  | FFB_FBC_RGBE_MASK;
-		ppc &= ~(FFB_PPC_XS_MASK | FFB_PPC_ABE_MASK |
-			 FFB_PPC_DCE_MASK | FFB_PPC_APE_MASK);
-		ppc |=  (FFB_PPC_ZS_VAR | FFB_PPC_CS_VAR | FFB_PPC_XS_WID |
-			 FFB_PPC_ABE_DISABLE | FFB_PPC_DCE_DISABLE |
-			 FFB_PPC_APE_DISABLE);
-	} else {
-		fbc |= FFB_FBC_WB_C;
-		fbc &= ~(FFB_FBC_RGBE_MASK);
-		fbc |=   FFB_FBC_RGBE_MASK;
-		ppc &= ~(FFB_PPC_ABE_MASK | FFB_PPC_XS_MASK);
-		if (ctx->Color.BlendEnabled) {
-			ppc |= FFB_PPC_ABE_ENABLE | FFB_PPC_XS_VAR;
-		} else {
-			ppc |= FFB_PPC_ABE_DISABLE | FFB_PPC_XS_WID;
-		}
-	}
-#ifdef STATE_TRACE
-	fprintf(stderr, "fbc(%08x) ppc(%08x)\n", fbc, ppc);
-#endif
-
-	FFBFifo(fmesa, 4);
-	if (fmesa->drawop != drawop)
-		fmesa->regs->drawop = fmesa->drawop = drawop;
-	if (fmesa->fbc != fbc)
-		fmesa->regs->fbc = fmesa->fbc = fbc;
-	if (fmesa->ppc != ppc)
-		fmesa->regs->ppc = fmesa->ppc = ppc;
-	if (do_sw != 0) {
-		fmesa->regs->cmp =
-			(fmesa->cmp & ~(0xff<<16)) | (0x80 << 16);
-	} else
-		fmesa->regs->cmp = fmesa->cmp;
-
-	/* Flush the vertex cache. */
-	fmesa->vtx_cache[0] = fmesa->vtx_cache[1] =
-		fmesa->vtx_cache[2] = fmesa->vtx_cache[3] = NULL;
-}
 
 /* XXX Actually, should I be using FBC controls for this? -DaveM */
-static GLboolean ffbDDColorMask(GLcontext *ctx,
-				GLboolean r, GLboolean g,
-				GLboolean b, GLboolean a)
+static void ffbDDColorMask(GLcontext *ctx,
+			   GLboolean r, GLboolean g,
+			   GLboolean b, GLboolean a)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	unsigned int new_pmask = 0x0;
@@ -698,11 +546,9 @@ static GLboolean ffbDDColorMask(GLcontext *ctx,
 		fmesa->state_dirty |= FFB_STATE_PMASK;
 		fmesa->state_fifo_ents += 1;
 	}
-
-	return GL_TRUE;
 }
 
-static GLboolean ffbDDLogicOp(GLcontext *ctx, GLenum op)
+static void ffbDDLogicOp(GLcontext *ctx, GLenum op)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	unsigned int rop;
@@ -730,7 +576,7 @@ static GLboolean ffbDDLogicOp(GLcontext *ctx, GLenum op)
 	case GL_OR_INVERTED: rop = FFB_ROP_NNEW_OR_OLD; break;
 
 	default:
-		return GL_FALSE;
+		return;
 	};
 
 	rop |= fmesa->rop & ~0xff;
@@ -740,10 +586,8 @@ static GLboolean ffbDDLogicOp(GLcontext *ctx, GLenum op)
 		fmesa->state_fifo_ents += 1;
 
 		if (op == GL_COPY)
-			fmesa->bad_fragment_attrs &= ~FFB_BADATTR_BLENDROP;
+			FALLBACK( ctx, FFB_BADATTR_BLENDROP, GL_FALSE );
 	}
-
-	return GL_TRUE;
 }
 
 #if 0
@@ -841,11 +685,9 @@ static void ffbDDLineStipple(GLcontext *ctx, GLint factor, GLushort pattern)
 	if (ctx->Line.StippleFlag) {
 		factor = ctx->Line.StippleFactor;
 		pattern = ctx->Line.StipplePattern;
-		if ((GLuint) factor > 15) {
-			ctx->Driver.TriangleCaps &= ~DD_LINE_STIPPLE;
+		if ((GLuint) factor > 15) {			
 			fmesa->lpat = FFB_LPAT_BAD;
 		} else {
-			ctx->Driver.TriangleCaps |= DD_LINE_STIPPLE;
 			fmesa->lpat = ((factor << FFB_LPAT_SCALEVAL_SHIFT) |
 				       (0 << FFB_LPAT_PATLEN_SHIFT) |
 				       ((pattern & 0xffff) << FFB_LPAT_PATTERN_SHIFT));
@@ -888,11 +730,6 @@ static void ffbDDPolygonStipple(GLcontext *ctx, const GLubyte *mask)
 	fprintf(stderr, "ffbDDPolygonStipple: state(%d)\n",
 		ctx->Polygon.StippleFlag);
 #endif
-	if (ctx->Polygon.StippleFlag) {
-		ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
-	} else {
-		ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
-	}
 	ffbXformAreaPattern(fmesa, mask);
 }
 
@@ -967,11 +804,7 @@ static void ffbDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
 	case GL_STENCIL_TEST:
 		if (!(fmesa->ffb_sarea->flags & FFB_DRI_FFB2PLUS)) {
-			if (state)
-				fmesa->bad_fragment_attrs |= FFB_BADATTR_STENCIL;
-			else
-				fmesa->bad_fragment_attrs &= ~FFB_BADATTR_STENCIL;
-			break;
+			FALLBACK( ctx, FFB_BADATTR_STENCIL, state );
 		}
 
 		tmp = fmesa->fbc & ~FFB_FBC_YE_MASK;
@@ -1002,10 +835,7 @@ static void ffbDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
 	case GL_FOG:
 		/* Until I implement the fog support... */
-		if (state)
-			fmesa->bad_fragment_attrs |= FFB_BADATTR_FOG;
-		else
-			fmesa->bad_fragment_attrs &= ~FFB_BADATTR_FOG;
+		FALLBACK( ctx, FFB_BADATTR_FOG, state );
 		break;
 
 	case GL_LINE_STIPPLE:
@@ -1139,42 +969,30 @@ void ffbSyncHardware(ffbContextPtr fmesa)
 	fmesa->ffbScreen->rp_active = 1;
 }
 
-static void ffbDDRenderStart(GLcontext *ctx)
-{
-	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-
-	LOCK_HARDWARE(fmesa);
-	fmesa->hw_locked = 1;
-
-	if (fmesa->state_dirty != 0)
-		ffbSyncHardware(fmesa);
-}
-
-static void ffbDDRenderFinish(GLcontext *ctx)
-{
-	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-
-	UNLOCK_HARDWARE(fmesa);
-	fmesa->hw_locked = 0;
-}
-
 static void ffbDDUpdateState(GLcontext *ctx, GLuint newstate)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-	unsigned int flags;
+
+	_swrast_InvalidateState( ctx, newstate );
+	_swsetup_InvalidateState( ctx, newstate );
+	_ac_InvalidateState( ctx, newstate );
+	_tnl_InvalidateState( ctx, newstate );
 
 	if (newstate & _NEW_TEXTURE)
-	   FALLBACK( fmesa, FFB_BADATTR_TEXTURE, 
+	   FALLBACK( ctx, FFB_BADATTR_TEXTURE, 
 		     (ctx->Texture._ReallyEnabled != 0));
 
 	if (newstate & _FFB_NEW_TRIANGLE) 
-	   ffbDDChooseTriRenderState(ctx);
+	   ffbChooseTriangleState(ctx);
 	
 	if (newstate & _FFB_NEW_LINE) 
-	   ffbDDChooseLineRenderState(ctx);
+	   ffbChooseLineState(ctx);
 
 	if (newstate & _FFB_NEW_POINT) 
-	   ffbDDChoosePointRenderState(ctx);
+	   ffbChoosePointState(ctx);
+
+	if (newstate & _FFB_NEW_RENDER) 
+	   ffbChooseRenderState(ctx);
 
 	if (newstate & _FFB_NEW_VERTEX) 
 	   ffbChooseVertexState(ctx);
@@ -1182,7 +1000,7 @@ static void ffbDDUpdateState(GLcontext *ctx, GLuint newstate)
 	/* Force a reduced primitive change next rendering
 	 * pass.
 	 */
-	ctx->PB->primitive = GL_POLYGON + 1;
+	fmesa->raster_primitive = GL_POLYGON + 1;
 
 #if 0
 	/* When the modelview matrix changes, this changes what
@@ -1198,50 +1016,6 @@ static void ffbDDUpdateState(GLcontext *ctx, GLuint newstate)
 
 
 
-/**********************************************************************/
-/*           Transition to/from hardware rasterization.               */
-/**********************************************************************/
-
-
-void ffbFallback( ffbContextPtr imesa, GLuint bit, GLboolean mode )
-{
-	GLcontext *ctx = imesa->glCtx;
-	GLuint oldfallback = imesa->Fallback;
-
-	if (mode) {
-		imesa->Fallback |= bit;
-
-		if (oldfallback != 0) 
-			return;
-
-		FFB_FIREVERTICES(imesa);
-
-		ctx->Driver.PointsFunc = _swsetup_Points;
-		ctx->Driver.LineFunc = _swsetup_Line;
-		ctx->Driver.TriangleFunc = _swsetup_Triangle;
-		ctx->Driver.QuadFunc = _swsetup_Quad;
-		ctx->Driver.BuildProjectedVertices = 
-			_swsetup_BuildProjectedVertices;
-		ctx->Driver.RenderStart = _swsetup_RenderStart;
-		ctx->Driver.RenderFinish = _swsetup_RenderFinish;
-		ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
-	}
-	else {
-		imesa->Fallback &= ~bit;
-		if (oldfallback != bit) 
-			return;
-
-		_swrast_flush( ctx );
-
-		ctx->Driver.RenderStart = ffbRenderStart;
-		ctx->Driver.RenderPrimitive = ffbRenderPrimitive;
-		ctx->Driver.RenderFinish = ffbRenderFinish;
-		ctx->Driver.BuildProjectedVertices = ffbBuildVertices;
-
-		ffbDDUpdateState( ctx, ~0 );
-	}
-}
-
 
 
 
@@ -1250,20 +1024,6 @@ void ffbDDInitStateFuncs(GLcontext *ctx)
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
 	ctx->Driver.UpdateState = ffbDDUpdateState;
-
-	ctx->Driver.BuildProjectedVertices = ffbValidateBuildProjVerts;
-	ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
-	ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
-	ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-	ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-	ctx->Driver.RenderFinish = ffbRenderFinish; 
-	ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	ctx->Driver.RenderPrimitive = ffbRenderPrimitive;
-	ctx->Driver.RenderStart = ffbRenderStart;
-	ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	ctx->Driver.ResetLineStipple = _swrast_ResetLineStipple;
 
 	ctx->Driver.Enable = ffbDDEnable;
 	ctx->Driver.LightModelfv = NULL;
@@ -1280,7 +1040,7 @@ void ffbDDInitStateFuncs(GLcontext *ctx)
 	ctx->Driver.CullFace = NULL;
 	ctx->Driver.FrontFace = NULL;
 	ctx->Driver.ColorMask = ffbDDColorMask;
-	ctx->Driver.LogicOp = ffbDDLogicOp;
+	ctx->Driver.LogicOpcode = ffbDDLogicOp;
 
 	if (fmesa->ffb_sarea->flags & FFB_DRI_FFB2PLUS) {
 		ctx->Driver.StencilFunc = ffbDDStencilFunc;
@@ -1294,14 +1054,11 @@ void ffbDDInitStateFuncs(GLcontext *ctx)
 
 	ctx->Driver.SetDrawBuffer = ffbDDSetDrawBuffer;
 	ctx->Driver.SetReadBuffer = ffbDDSetReadBuffer;
-	ctx->Driver.Color = ffbDDSetColor;
 	ctx->Driver.ClearColor = ffbDDClearColor;
 	ctx->Driver.ClearDepth = ffbDDClearDepth;
 	ctx->Driver.ClearStencil = ffbDDClearStencil;
-	ctx->Driver.Dither = NULL;
 
 	/* We will support color index modes later... -DaveM */
-	ctx->Driver.Index = 0;
 	ctx->Driver.ClearIndex = 0;
 	ctx->Driver.IndexMask = 0;
 }
@@ -1322,7 +1079,7 @@ void ffbDDInitContextHwState(GLcontext *ctx)
 		      FFB_FBC_SB_BOTH | FFB_FBC_ZE_MASK |
 		      FFB_FBC_YE_OFF | FFB_FBC_XE_OFF |
 		      FFB_FBC_RGBE_MASK);
-	if (ctx->Visual->DBflag) {
+	if (ctx->Visual.doubleBufferMode) {
 		/* Buffer B is the initial back buffer. */
 		fmesa->back_buffer = 1;
 		fmesa->fbc |= FFB_FBC_WB_BC | FFB_FBC_RB_B;

@@ -8,7 +8,7 @@
 #include <sys/time.h>
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
-#include "types.h"
+#include "mtypes.h"
 #include "ffb_drishare.h"
 #include "ffb_regs.h"
 #include "ffb_dac.h"

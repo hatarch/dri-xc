@@ -25,8 +25,7 @@
  *    David S. Miller <davem@redhat.com>
  */
 
-#include "types.h"
-#include "vbrender.h"
+#include "mtypes.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,18 +39,13 @@
 #include "ffb_lines.h"
 #include "ffb_lock.h"
 #include "extensions.h"
-#include "vb.h"
-#include "dd.h"
-#include "pipeline.h"
 
 #define FFB_LINE_FLAT_BIT	0x01
-#define FFB_LINE_TWOSIDE_BIT	0x02
-#define FFB_LINE_OFFSET_BIT	0x04
-#define FFB_LINE_WIDE_BIT	0x08
-#define FFB_LINE_ALPHA_BIT	0x10
-#define FFB_LINE_FALLBACK_BIT	0x20
+#define FFB_LINE_WIDE_BIT	0x02
+#define FFB_LINE_ALPHA_BIT	0x04
+#define MAX_FFB_LINE_FUNCS      0x08
 
-static line_func ffb_line_tab[0x40];
+static ffb_line_func ffb_line_tab[MAX_FFB_LINE_FUNCS];
 
 /* If the line is not wide, we can support all of the line
  * patterning and smooth shading features of OpenGL fully.
@@ -74,60 +68,12 @@ static line_func ffb_line_tab[0x40];
 #define TAG(x) x##_flat
 #include "ffb_linetmp.h"
 
-#define IND (FFB_LINE_OFFSET_BIT)
-#define TAG(x) x##_offset
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_OFFSET_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_offset_flat
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_TWOSIDE_BIT)
-#define TAG(x) x##_twoside
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_TWOSIDE_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_twoside_flat
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_TWOSIDE_BIT|FFB_LINE_OFFSET_BIT)
-#define TAG(x) x##_twoside_offset
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_TWOSIDE_BIT|FFB_LINE_OFFSET_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_twoside_offset_flat
-#include "ffb_linetmp.h"
-
 #define IND (FFB_LINE_WIDE_BIT)
 #define TAG(x) x##_wide
 #include "ffb_linetmp.h"
 
 #define IND (FFB_LINE_WIDE_BIT|FFB_LINE_FLAT_BIT)
 #define TAG(x) x##_wide_flat
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_WIDE_BIT|FFB_LINE_OFFSET_BIT)
-#define TAG(x) x##_wide_offset
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_WIDE_BIT|FFB_LINE_OFFSET_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_wide_offset_flat
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_WIDE_BIT|FFB_LINE_TWOSIDE_BIT)
-#define TAG(x) x##_wide_twoside
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_WIDE_BIT|FFB_LINE_TWOSIDE_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_wide_twoside_flat
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_WIDE_BIT|FFB_LINE_TWOSIDE_BIT|FFB_LINE_OFFSET_BIT)
-#define TAG(x) x##_wide_twoside_offset
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_WIDE_BIT|FFB_LINE_TWOSIDE_BIT|FFB_LINE_OFFSET_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_wide_twoside_offset_flat
 #include "ffb_linetmp.h"
 
 #define IND (FFB_LINE_ALPHA_BIT)
@@ -138,30 +84,6 @@ static line_func ffb_line_tab[0x40];
 #define TAG(x) x##_alpha_flat
 #include "ffb_linetmp.h"
 
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_OFFSET_BIT)
-#define TAG(x) x##_alpha_offset
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_OFFSET_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_alpha_offset_flat
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_TWOSIDE_BIT)
-#define TAG(x) x##_alpha_twoside
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_TWOSIDE_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_alpha_twoside_flat
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_TWOSIDE_BIT|FFB_LINE_OFFSET_BIT)
-#define TAG(x) x##_alpha_twoside_offset
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_TWOSIDE_BIT|FFB_LINE_OFFSET_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_alpha_twoside_offset_flat
-#include "ffb_linetmp.h"
-
 #define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_WIDE_BIT)
 #define TAG(x) x##_alpha_wide
 #include "ffb_linetmp.h"
@@ -170,100 +92,52 @@ static line_func ffb_line_tab[0x40];
 #define TAG(x) x##_alpha_wide_flat
 #include "ffb_linetmp.h"
 
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_WIDE_BIT|FFB_LINE_OFFSET_BIT)
-#define TAG(x) x##_alpha_wide_offset
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_WIDE_BIT|FFB_LINE_OFFSET_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_alpha_wide_offset_flat
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_WIDE_BIT|FFB_LINE_TWOSIDE_BIT)
-#define TAG(x) x##_alpha_wide_twoside
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_WIDE_BIT|FFB_LINE_TWOSIDE_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_alpha_wide_twoside_flat
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_WIDE_BIT|FFB_LINE_TWOSIDE_BIT|FFB_LINE_OFFSET_BIT)
-#define TAG(x) x##_alpha_wide_twoside_offset
-#include "ffb_linetmp.h"
-
-#define IND (FFB_LINE_ALPHA_BIT|FFB_LINE_WIDE_BIT|FFB_LINE_TWOSIDE_BIT|FFB_LINE_OFFSET_BIT|FFB_LINE_FLAT_BIT)
-#define TAG(x) x##_alpha_wide_twoside_offset_flat
-#include "ffb_linetmp.h"
 
 void ffbDDLinefuncInit(void)
 {
 	init();
 	init_flat();
-	init_offset();
-	init_offset_flat();
-	init_twoside();
-	init_twoside_flat();
-	init_twoside_offset();
-	init_twoside_offset_flat();
 	init_wide();
 	init_wide_flat();
-	init_wide_offset();
-	init_wide_offset_flat();
-	init_wide_twoside();
-	init_wide_twoside_flat();
-	init_wide_twoside_offset();
-	init_wide_twoside_offset_flat();
 	init_alpha();
 	init_alpha_flat();
-	init_alpha_offset();
-	init_alpha_offset_flat();
-	init_alpha_twoside();
-	init_alpha_twoside_flat();
-	init_alpha_twoside_offset();
-	init_alpha_twoside_offset_flat();
 	init_alpha_wide();
 	init_alpha_wide_flat();
-	init_alpha_wide_offset();
-	init_alpha_wide_offset_flat();
-	init_alpha_wide_twoside();
-	init_alpha_wide_twoside_flat();
-	init_alpha_wide_twoside_offset();
-	init_alpha_wide_twoside_offset_flat();
 }
 
-
-
-static void 
-ffb_fallback_line( GLcontext *ctx, GLuint v0, GLuint v1 )
+void ffb_fallback_line( GLcontext *ctx, ffb_vertex *v0, ffb_vertex *v1 )
 {
-   SWvertex v[2];
-   ffb_translate_vertex( ctx, v0, &v[0] );
-   ffb_translate_vertex( ctx, v1, &v[1] );
-   _swrast_Line( ctx, &v[0], &v[1] );
+	SWvertex v[2];
+	ffb_translate_vertex( ctx, v0, &v[0] );
+	ffb_translate_vertex( ctx, v1, &v[1] );
+	_swrast_Line( ctx, &v[0], &v[1] );
 }
 
+static void ffb_dd_line( GLcontext *ctx, GLuint e0, GLuint e1 )
+{
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+	ffb_vertex *v0 = &fmesa->verts[e0];
+	ffb_vertex *v1 = &fmesa->verts[e1];
+	fmesa->draw_line( ctx, v0, v1 );
+}
 
-/* Our caller makes sure this is not a total fallback (eg feedback, select, textured rendering, and so on
- */
-void ffbDDChooseLineRenderState(GLcontext *ctx)
+void ffbChooseLineState(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	GLuint flags = ctx->_TriangleCaps;
 	GLuint ind = 0;
 
-	if (!flags) {
-		ctx->Driver.LineFunc = ffb_line_tab[0];
-		return;
-	}
+	ctx->Driver.LineFunc = ffb_dd_line;
 
 	if (flags & DD_FLATSHADE)
 		ind |= FFB_LINE_FLAT_BIT;
+
 	if (flags & DD_LINE_WIDTH) {
 		/* We cannot currently do wide lines with stipples
 		 * or antialiased in HW.
 		 */
-		if ((flags & DD_LINE_STIPPLE) != 0 ||
-		    ctx->Line.SmoothFlag) {
-			ctx->Driver.LineFunc = ffb_fallback_line;
+		if (flags & (DD_LINE_STIPPLE|DD_LINE_SMOOTH)) {
+			fmesa->draw_line = ffb_fallback_line;
 			return;
 		}
 		else
@@ -271,7 +145,7 @@ void ffbDDChooseLineRenderState(GLcontext *ctx)
 	} else {
 		if ((flags & DD_LINE_STIPPLE) != 0 &&
 		    fmesa->lpat == FFB_LPAT_BAD) {
-			ctx->Driver.LineFunc = ffb_fallback_line;
+			fmesa->draw_line = ffb_fallback_line;
 			return;
 		}
 	}
@@ -284,5 +158,5 @@ void ffbDDChooseLineRenderState(GLcontext *ctx)
 	if (ctx->Color.BlendEnabled || ctx->Color.AlphaEnabled)
 		ind |= FFB_LINE_ALPHA_BIT;
 
-	ctx->Driver.LineFunc = ffb_line_tab[ind];
+	fmesa->draw_line = ffb_line_tab[ind];
 }

@@ -207,7 +207,8 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 			   driReadPriv->mesaBuffer );
 
       if ( !radeonCtx->glCtx->Viewport.Width ) {
-	 gl_Viewport( radeonCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h );
+	 _mesa_set_viewport( radeonCtx->glCtx, 0, 0, 
+			     driDrawPriv->w, driDrawPriv->h );
       }
    } else {
       _mesa_make_current( 0, 0 );

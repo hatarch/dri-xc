@@ -1,11 +1,12 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_linetmp.h,v 1.1 2000/06/20 05:08:38 dawes Exp $ */
 
-static void TAG(ffb_line)(GLcontext *ctx, ffb_vertex *v0, ffb_vertex *v1)
+static __inline void TAG(ffb_line)(GLcontext *ctx, ffb_vertex *v0, 
+				   ffb_vertex *v1 )
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	ffb_fbcPtr ffb = fmesa->regs;
 #if (IND & FFB_LINE_FLAT_BIT)
-	const GLuint const_fg = FFB_PACK_UBYTE_ARGB_COLOR( v1->color[0] );
+	const GLuint const_fg = FFB_PACK_CONST_UBYTE_ARGB_COLOR( v1->color[0] );
 #endif
 
 #if (IND & FFB_LINE_FLAT_BIT)
@@ -123,7 +124,7 @@ static void TAG(ffb_line)(GLcontext *ctx, ffb_vertex *v0, ffb_vertex *v1)
 		 */
 		dx = (float)v0->x - (float)v1->x;
 		dy = (float)v0->y - (float)v1->y;
-		ix = FFB_COORD_FROM_FLOAT(width * 0.5f);
+		ix = FFB_XY_FROM_FLOAT(width * 0.5f);
 		iy = 0;
 		if ((dx * dx) > (dy * dy)) {
 			iy = ix;
