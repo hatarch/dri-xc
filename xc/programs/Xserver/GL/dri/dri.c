@@ -940,7 +940,7 @@ DRIGetDrawableInfo(
 	    *auxX = *X;
 	    *auxY = *Y;
 
-	    if (pDRIPriv->nrWindows == 1) {
+	    if (pDRIPriv->nrWindows == 1 && *numClipRects) {
 	       /* Use a single cliprect. */
 
 	       int x0 = *X;
@@ -958,7 +958,6 @@ DRIGetDrawableInfo(
 	       pDRIPriv->private_buffer_rect.x2 = x1;
 	       pDRIPriv->private_buffer_rect.y2 = y1;
 
-	       /* Culled case? */
 	       *numAuxClipRects = 1;
 	       *pAuxClipRects = &(pDRIPriv->private_buffer_rect);
 	    } else {
