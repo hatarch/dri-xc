@@ -2614,7 +2614,7 @@ MGACrtc2FillStrip(ScrnInfoPtr pScrn)
     if (pMga->NoAccel) {
 	/* Clears the whole screen, but ... */
 	bzero(pMga->FbStart,
-	    pScrn->bitsPerPixel >> 3 * pScrn->displayWidth * pScrn->virtualY);
+	    (pScrn->bitsPerPixel >> 3) * pScrn->displayWidth * pScrn->virtualY);
     } else {
 	xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
 	pMga->RestoreAccelState(pScrn);
@@ -3285,10 +3285,14 @@ MGAValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
 	(mode->CrtcVTotal <= 4096 * lace)) {
 
 	/* Can't have horizontal panning for second head of G400 */
-	if (pMga->SecondCrtc)
-	    if (flags == MODECHECK_FINAL)
-		if (mode->CrtcHDisplay != pScrn->virtualX)
+	if (pMga->SecondCrtc) {
+	    if (flags == MODECHECK_FINAL) {
+		if (pMga->allowedWidth == 0)
+		    pMga->allowedWidth = pScrn->virtualX;
+		if (mode->HDisplay != pMga->allowedWidth)
 		    return(MODE_ONE_WIDTH);
+	    }
+	}
 
 	return(MODE_OK);
     } else {

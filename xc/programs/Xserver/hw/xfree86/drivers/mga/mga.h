@@ -285,6 +285,7 @@ typedef struct {
     void		(*SubsequentSolidFillRect)(ScrnInfoPtr pScrn,
 					     int x, int y, int w, int h);
     void		(*RestoreAccelState)(ScrnInfoPtr pScrn);
+    int			allowedWidth;
 } MGARec, *MGAPtr;
 
 #ifdef XF86DRI
