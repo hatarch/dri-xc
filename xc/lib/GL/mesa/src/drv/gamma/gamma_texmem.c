@@ -1,4 +1,3 @@
-/* $XFree86$ */
 
 #include "glheader.h"
 #include "macros.h"

@@ -50,7 +50,6 @@ SOFTWARE.
 #include "r200_swtcl.h"
 #include "r200_tex.h"
 
-#undef usleep
 
 /* Destroy hardware state associated with texture `t'.
  */
@@ -517,7 +516,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
 				GLint x, GLint y, GLint width, GLint height,
                                 GLuint face )
 {
-   struct gl_texture_image *texImage;
+   struct gl_texture_image *texImage = NULL;
    const struct gl_texture_format *texFormat;
    GLint texelsPerDword = 0;
    GLuint format, pitch, offset;

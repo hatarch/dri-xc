@@ -298,7 +298,7 @@ struct gamma_context {
 
 	memHeap_t *texHeap;
 
-   	int lastSwap;
+   	unsigned int lastSwap;
    	int texAge;
    	int ctxAge;
    	int dirtyAge;

@@ -583,7 +583,6 @@ r200SwapBuffers( __DRIdrawablePrivate *dPriv )
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
          _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
-
          if ( rmesa->doPageFlip ) {
             r200PageFlip( dPriv );
          }

@@ -167,7 +167,7 @@ struct i830_context_t
    GLuint BufferSetup[I830_DEST_SETUP_SIZE];
    int vertex_size;
    int vertex_stride_shift;
-   GLint lastStamp;
+   unsigned int lastStamp;
    GLboolean stipple_in_hw;
 
    GLenum TexEnvImageFmt[2];
