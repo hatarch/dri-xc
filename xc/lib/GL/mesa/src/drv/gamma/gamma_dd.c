@@ -126,7 +126,7 @@ static GLint gammaDDGetParameteri( const GLcontext *ctx, GLint param )
 {
    switch ( param ) {
    case DD_HAVE_HARDWARE_FOG:
-      return 1;
+      return 0;
    default:
       return 0;
    }
@@ -139,6 +139,7 @@ void gammaDDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_ARB_imaging" );
    gl_extensions_disable( ctx, "GL_ARB_texture_compression" );
    gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
+   gl_extensions_disable( ctx, "GL_ARB_multitexture" );
 
    gl_extensions_disable( ctx, "GL_EXT_blend_color" );
    gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );

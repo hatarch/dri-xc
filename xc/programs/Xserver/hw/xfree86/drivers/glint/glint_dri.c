@@ -28,8 +28,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **************************************************************************/
 
 /*
- * Author:
+ * Authors:
  *   Jens Owen <jens@precisioninsight.com>
+ *   Alan Hourihane <alanh@fairlite.demon.co.uk>
  *
  */
 
@@ -56,6 +57,14 @@ static char GLINTClientDriverName[] = "gamma";
 static void GLINTDestroyContext(ScreenPtr pScreen, drmContext hwContext,
                                 DRIContextType contextStore);
 
+
+static unsigned int mylog2( unsigned int n )
+{
+   unsigned int log2 = 1;
+   while ( n > 1 ) n >>= 1, log2++;
+   return log2;
+}
+
 static int 
 GLINTDRIControlInit(int drmSubFD, int irq)
 {
@@ -68,265 +77,221 @@ GLINTDRIControlInit(int drmSubFD, int irq)
 static Bool
 GLINTInitVisualConfigs(ScreenPtr pScreen)
 {
-    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    int numConfigs = 0;
-    __GLXvisualConfig *pConfigs = NULL;
-    GLINTConfigPrivPtr pGlintConfigs = NULL;
-    GLINTConfigPrivPtr *pGlintConfigPtrs = NULL;
-    int i;
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   GLINTPtr pGlint = GLINTPTR(pScrn);
+   int numConfigs = 0;
+   __GLXvisualConfig *pConfigs = NULL;
+   GLINTConfigPrivPtr pGlintConfigs = NULL;
+   GLINTConfigPrivPtr *pGlintConfigPtrs = NULL;
+   int db, depth, stencil, accum;
+   int i;
     
-    switch (pScrn->bitsPerPixel) {
-    case 8:
-	break;
-    case 16:
-	if (pGlint->DoubleBuffer) {
-	}
-	else {
-	}
-	break;
-    case 24:
-	break;
-    case 32:
-	/* if(pGlint->Overlay): differentiate overlays when we support
-	   either alpha buffer or 3D rendering in Overlay */
-	numConfigs = 5;
+   switch ( pScrn->bitsPerPixel ) {
+   case 8:
+   case 24:
+      return FALSE;
+      break;
 
-	if (!(pConfigs = (__GLXvisualConfig *)xnfcalloc(
-					    sizeof(__GLXvisualConfig),
-					    numConfigs))) {
-	    return FALSE;
-	}
+   case 16:
+      numConfigs = 8;
 
-	if (!(pGlintConfigs = (GLINTConfigPrivPtr)xnfcalloc(
-					    sizeof(GLINTConfigPrivRec),
-					    numConfigs))) {
-	    xfree(pConfigs);
-	    return FALSE;
-	}
+      pConfigs = (__GLXvisualConfig*)xnfcalloc( sizeof(__GLXvisualConfig),
+						numConfigs );
+      if ( !pConfigs ) {
+	 return FALSE;
+      }
 
-	if (!(pGlintConfigPtrs = (GLINTConfigPrivPtr *)xnfcalloc(
-					    sizeof(GLINTConfigPrivPtr),
-					    numConfigs))) {
-	    xfree(pGlintConfigs);
-	    xfree(pConfigs);
-	    return FALSE;
-	}
+      pGlintConfigs = (GLINTConfigPrivPtr)xnfcalloc( sizeof(GLINTConfigPrivRec),
+						 numConfigs );
+      if ( !pGlintConfigs ) {
+	 xfree( pConfigs );
+	 return FALSE;
+      }
 
-	/* Init the list of Glint config pointers */
-	for (i = 0; i < numConfigs; i++)
-	    pGlintConfigPtrs[i] = &pGlintConfigs[i];
+      pGlintConfigPtrs = (GLINTConfigPrivPtr*)xnfcalloc( sizeof(GLINTConfigPrivPtr),
+						     numConfigs );
+      if ( !pGlintConfigPtrs ) {
+	 xfree( pConfigs );
+	 xfree( pGlintConfigs );
+	 return FALSE;
+      }
 
-	/* config 0: db=FALSE, depth=0, stencil=0, conformant (a lie) */ 
-	pConfigs[0].vid              = -1;
-	pConfigs[0].class            = -1;
-	pConfigs[0].rgba             = TRUE;
-	pConfigs[0].redSize          = 8;
-	pConfigs[0].greenSize        = 8;
-	pConfigs[0].blueSize         = 8;
-	pConfigs[0].alphaSize        = 8;
-	pConfigs[0].redMask          = 0x00ff0000;
-	pConfigs[0].greenMask        = 0x0000ff00;
-	pConfigs[0].blueMask         = 0x000000ff;
-	pConfigs[0].alphaMask        = 0xff000000;
-	pConfigs[0].accumRedSize     = 0;
-	pConfigs[0].accumGreenSize   = 0;
-	pConfigs[0].accumBlueSize    = 0;
-	pConfigs[0].accumAlphaSize   = 0;
-	pConfigs[0].doubleBuffer     = FALSE;
-	pConfigs[0].stereo           = FALSE;
-	pConfigs[0].bufferSize       = 32;
-	pConfigs[0].depthSize        = 0;
-	pConfigs[0].stencilSize      = 0;
-	pConfigs[0].auxBuffers       = 0;
-	pConfigs[0].level            = 0;
-	pConfigs[0].visualRating     = 0;
-	pConfigs[0].transparentPixel = 0;
-	pConfigs[0].transparentRed   = 0;
-	pConfigs[0].transparentGreen = 0;
-	pConfigs[0].transparentBlue  = 0;
-	pConfigs[0].transparentAlpha = 0;
-	pConfigs[0].transparentIndex = 0;
-	pGlintConfigs[0].index = 0;
+      for ( i = 0 ; i < numConfigs ; i++ ) {
+	 pGlintConfigPtrs[i] = &pGlintConfigs[i];
+      }
 
-	/* config 1: db=FALSE, depth=16, stencil=0, conformant (a lie) */ 
-	pConfigs[1].vid              = -1;
-	pConfigs[1].class            = -1;
-	pConfigs[1].rgba             = TRUE;
-	pConfigs[1].redSize          = 8;
-	pConfigs[1].greenSize        = 8;
-	pConfigs[1].blueSize         = 8;
-	pConfigs[1].alphaSize        = 8;
-	pConfigs[1].redMask          = 0x00ff0000;
-	pConfigs[1].greenMask        = 0x0000ff00;
-	pConfigs[1].blueMask         = 0x000000ff;
-	pConfigs[1].alphaMask        = 0xff000000;
-	pConfigs[1].accumRedSize     = 0;
-	pConfigs[1].accumGreenSize   = 0;
-	pConfigs[1].accumBlueSize    = 0;
-	pConfigs[1].accumAlphaSize   = 0;
-	pConfigs[1].doubleBuffer     = FALSE;
-	pConfigs[1].stereo           = FALSE;
-	pConfigs[1].bufferSize       = 32;
-	pConfigs[1].depthSize        = 16;
-	pConfigs[1].stencilSize      = 0;
-	pConfigs[1].auxBuffers       = 0;
-	pConfigs[1].level            = 0;
-	pConfigs[1].visualRating     = 0;
-	pConfigs[1].transparentPixel = 0;
-	pConfigs[1].transparentRed   = 0;
-	pConfigs[1].transparentGreen = 0;
-	pConfigs[1].transparentBlue  = 0;
-	pConfigs[1].transparentAlpha = 0;
-	pConfigs[1].transparentIndex = 0;
-	pGlintConfigs[1].index = 1;
+      i = 0;
+      depth = 1;
+      for ( accum = 0 ; accum <= 1 ; accum++ ) {
+         for ( stencil = 0 ; stencil <= 1 ; stencil++ ) {
+            for ( db = 1 ; db >= 0 ; db-- ) {
+               pConfigs[i].vid			= -1;
+               pConfigs[i].class		= -1;
+               pConfigs[i].rgba			= TRUE;
+               pConfigs[i].redSize		= 5;
+               pConfigs[i].greenSize		= 6;
+               pConfigs[i].blueSize		= 5;
+               pConfigs[i].alphaSize		= 0;
+               pConfigs[i].redMask		= 0x0000F800;
+               pConfigs[i].greenMask		= 0x000007E0;
+               pConfigs[i].blueMask		= 0x0000001F;
+               pConfigs[i].alphaMask		= 0;
+               if ( accum ) {
+                  pConfigs[i].accumRedSize	= 16;
+                  pConfigs[i].accumGreenSize	= 16;
+                  pConfigs[i].accumBlueSize	= 16;
+                  pConfigs[i].accumAlphaSize	= 0;
+               } else {
+                  pConfigs[i].accumRedSize	= 0;
+                  pConfigs[i].accumGreenSize	= 0;
+                  pConfigs[i].accumBlueSize	= 0;
+                  pConfigs[i].accumAlphaSize	= 0;
+               }
+               if ( db ) {
+                  pConfigs[i].doubleBuffer	= TRUE;
+               } else {
+                  pConfigs[i].doubleBuffer	= FALSE;
+	       }
+               pConfigs[i].stereo		= FALSE;
+               pConfigs[i].bufferSize		= 16;
+               if ( depth ) {
+                  pConfigs[i].depthSize		= 16;
+               } else {
+                  pConfigs[i].depthSize		= 0;
+	       }
+               if ( stencil ) {
+                  pConfigs[i].stencilSize	= 8;
+               } else {
+                  pConfigs[i].stencilSize	= 0;
+	       }
+               pConfigs[i].auxBuffers		= 0;
+               pConfigs[i].level		= 0;
+               if ( accum || stencil ) {
+                  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+               } else {
+                  pConfigs[i].visualRating	= GLX_NONE_EXT;
+	       }
+               pConfigs[i].transparentPixel	= 0;
+               pConfigs[i].transparentRed	= 0;
+               pConfigs[i].transparentGreen	= 0;
+               pConfigs[i].transparentBlue	= 0;
+               pConfigs[i].transparentAlpha	= 0;
+               pConfigs[i].transparentIndex	= 0;
+               i++;
+            }
+         }
+      }
+      if ( i != numConfigs ) {
+         xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
+		     "[drm] Incorrect initialization of visuals\n" );
+         return FALSE;
+      }
+      break;
 
-	/* config 2: db=TRUE, depth=0, stencil=0, conformant (a lie) */ 
-	pConfigs[2].vid              = -1;
-	pConfigs[2].class            = -1;
-	pConfigs[2].rgba             = TRUE;
-	pConfigs[2].redSize          = 8;
-	pConfigs[2].greenSize        = 8;
-	pConfigs[2].blueSize         = 8;
-	pConfigs[2].alphaSize        = 8;
-	pConfigs[2].redMask          = 0x00ff0000;
-	pConfigs[2].greenMask        = 0x0000ff00;
-	pConfigs[2].blueMask         = 0x000000ff;
-	pConfigs[2].alphaMask        = 0xff000000;
-	pConfigs[2].accumRedSize     = 0;
-	pConfigs[2].accumGreenSize   = 0;
-	pConfigs[2].accumBlueSize    = 0;
-	pConfigs[2].accumAlphaSize   = 0;
-	pConfigs[2].doubleBuffer     = TRUE;
-	pConfigs[2].stereo           = FALSE;
-	pConfigs[2].bufferSize       = 32;
-	pConfigs[2].depthSize        = 0;
-	pConfigs[2].stencilSize      = 0;
-	pConfigs[2].auxBuffers       = 0;
-	pConfigs[2].level            = 0;
-	pConfigs[2].visualRating     = 0;
-	pConfigs[2].transparentPixel = 0;
-	pConfigs[2].transparentRed   = 0;
-	pConfigs[2].transparentGreen = 0;
-	pConfigs[2].transparentBlue  = 0;
-	pConfigs[2].transparentAlpha = 0;
-	pConfigs[2].transparentIndex = 0;
-	pGlintConfigs[2].index = 2;
+   case 32:
+      numConfigs = 8;
 
-	/* config 3: db=TRUE, depth=16, stencil=0, conformant (a lie) */ 
-	pConfigs[3].vid              = -1;
-	pConfigs[3].class            = -1;
-	pConfigs[3].rgba             = TRUE;
-	pConfigs[3].redSize          = 8;
-	pConfigs[3].greenSize        = 8;
-	pConfigs[3].blueSize         = 8;
-	pConfigs[3].alphaSize        = 8;
-	pConfigs[3].redMask          = 0x00ff0000;
-	pConfigs[3].greenMask        = 0x0000ff00;
-	pConfigs[3].blueMask         = 0x000000ff;
-	pConfigs[3].alphaMask        = 0xff000000;
-	pConfigs[3].accumRedSize     = 0;
-	pConfigs[3].accumGreenSize   = 0;
-	pConfigs[3].accumBlueSize    = 0;
-	pConfigs[3].accumAlphaSize   = 0;
-	pConfigs[3].doubleBuffer     = TRUE;
-	pConfigs[3].stereo           = FALSE;
-	pConfigs[3].bufferSize       = 32;
-	pConfigs[3].depthSize        = 16;
-	pConfigs[3].stencilSize      = 0;
-	pConfigs[3].auxBuffers       = 0;
-	pConfigs[3].level            = 0;
-	pConfigs[3].visualRating     = 0;
-	pConfigs[3].transparentPixel = 0;
-	pConfigs[3].transparentRed   = 0;
-	pConfigs[3].transparentGreen = 0;
-	pConfigs[3].transparentBlue  = 0;
-	pConfigs[3].transparentAlpha = 0;
-	pConfigs[3].transparentIndex = 0;
-	pGlintConfigs[3].index = 3;
+      pConfigs = (__GLXvisualConfig*)xnfcalloc( sizeof(__GLXvisualConfig),
+						numConfigs );
+      if ( !pConfigs ) {
+	 return FALSE;
+      }
 
-	/* config 4: db=TRUE, depth=16, stencil=8, conformant (a lie) */ 
-	pConfigs[4].vid              = -1;
-	pConfigs[4].class            = -1;
-	pConfigs[4].rgba             = TRUE;
-	pConfigs[4].redSize          = 8;
-	pConfigs[4].greenSize        = 8;
-	pConfigs[4].blueSize         = 8;
-	pConfigs[4].alphaSize        = 8;
-	pConfigs[4].redMask          = 0x00ff0000;
-	pConfigs[4].greenMask        = 0x0000ff00;
-	pConfigs[4].blueMask         = 0x000000ff;
-	pConfigs[4].alphaMask        = 0xff000000;
-	pConfigs[4].accumRedSize     = 0;
-	pConfigs[4].accumGreenSize   = 0;
-	pConfigs[4].accumBlueSize    = 0;
-	pConfigs[4].accumAlphaSize   = 0;
-	pConfigs[4].doubleBuffer     = TRUE;
-	pConfigs[4].stereo           = FALSE;
-	pConfigs[4].bufferSize       = 32;
-	pConfigs[4].depthSize        = 16;
-	pConfigs[4].stencilSize      = 8;
-	pConfigs[4].auxBuffers       = 0;
-	pConfigs[4].level            = 0;
-	pConfigs[4].visualRating     = 0;
-	pConfigs[4].transparentPixel = 0;
-	pConfigs[4].transparentRed   = 0;
-	pConfigs[4].transparentGreen = 0;
-	pConfigs[4].transparentBlue  = 0;
-	pConfigs[4].transparentAlpha = 0;
-	pConfigs[4].transparentIndex = 0;
-	pGlintConfigs[4].index = 4;
+      pGlintConfigs = (GLINTConfigPrivPtr)xnfcalloc( sizeof(GLINTConfigPrivRec),
+						 numConfigs );
+      if ( !pGlintConfigs ) {
+	 xfree( pConfigs );
+	 return FALSE;
+      }
 
-	break;
-    }
+      pGlintConfigPtrs = (GLINTConfigPrivPtr*)xnfcalloc( sizeof(GLINTConfigPrivPtr),
+						     numConfigs );
+      if ( !pGlintConfigPtrs ) {
+	 xfree( pConfigs );
+	 xfree( pGlintConfigs );
+	 return FALSE;
+      }
 
-    pGlint->numVisualConfigs = numConfigs;
-    pGlint->pVisualConfigs = pConfigs;
-    pGlint->pVisualConfigsPriv = pGlintConfigs;
-    GlxSetVisualConfigs(numConfigs, pConfigs, (void **)pGlintConfigPtrs);
+      for ( i = 0 ; i < numConfigs ; i++ ) {
+	 pGlintConfigPtrs[i] = &pGlintConfigs[i];
+      }
 
-    /*
-     * All of the above visual configs use the same local buffer memory
-     * organiation, so just set once here at the bottom
-     */
-    GLINT_SLOW_WRITE_REG(
-			 (LBRF_DepthWidth16    | 
-                          LBRF_StencilWidth8   |
-                          LBRF_StencilPos16    |
-                          LBRF_FrameCount8     |
-                          LBRF_FrameCountPos24 |
-                          LBRF_GIDWidth4       |
-                          LBRF_GIDPos32         ), LBReadFormat);
-    GLINT_SLOW_WRITE_REG(
-			 (LBRF_DepthWidth16    | 
-                          LBRF_StencilWidth8   |
-                          LBRF_StencilPos16    |
-                          LBRF_FrameCount8     |
-                          LBRF_FrameCountPos24 |
-                          LBRF_GIDWidth4       |
-                          LBRF_GIDPos32         ), LBWriteFormat);
-    if (pGlint->numMultiDevices == 2) {
-    	ACCESSCHIP2();
-    	GLINT_SLOW_WRITE_REG(
-			 (LBRF_DepthWidth16    | 
-                          LBRF_StencilWidth8   |
-                          LBRF_StencilPos16    |
-                          LBRF_FrameCount8     |
-                          LBRF_FrameCountPos24 |
-                          LBRF_GIDWidth4       |
-                          LBRF_GIDPos32         ), LBReadFormat);
-    	GLINT_SLOW_WRITE_REG(
-			 (LBRF_DepthWidth16    | 
-                          LBRF_StencilWidth8   |
-                          LBRF_StencilPos16    |
-                          LBRF_FrameCount8     |
-                          LBRF_FrameCountPos24 |
-                          LBRF_GIDWidth4       |
-                          LBRF_GIDPos32         ), LBWriteFormat);
-    	ACCESSCHIP1();
-    }
+      i = 0;
+      for ( accum = 0 ; accum <= 1 ; accum++ ) {
+         for ( depth = 0 ; depth <= 1 ; depth++ ) { /* and stencil */
+            for ( db = 1 ; db >= 0 ; db-- ) {
+               pConfigs[i].vid			= -1;
+               pConfigs[i].class		= -1;
+               pConfigs[i].rgba			= TRUE;
+               pConfigs[i].redSize		= 8;
+               pConfigs[i].greenSize		= 8;
+               pConfigs[i].blueSize		= 8;
+               pConfigs[i].alphaSize		= 0;
+               pConfigs[i].redMask		= 0x00FF0000;
+               pConfigs[i].greenMask		= 0x0000FF00;
+               pConfigs[i].blueMask		= 0x000000FF;
+               pConfigs[i].alphaMask		= 0;
+               if ( accum ) {
+                  pConfigs[i].accumRedSize	= 16;
+                  pConfigs[i].accumGreenSize	= 16;
+                  pConfigs[i].accumBlueSize	= 16;
+                  pConfigs[i].accumAlphaSize	= 0;
+               } else {
+                  pConfigs[i].accumRedSize	= 0;
+                  pConfigs[i].accumGreenSize	= 0;
+                  pConfigs[i].accumBlueSize	= 0;
+                  pConfigs[i].accumAlphaSize	= 0;
+               }
+               if ( db ) {
+                  pConfigs[i].doubleBuffer	= TRUE;
+               } else {
+                  pConfigs[i].doubleBuffer	= FALSE;
+	       }
+               pConfigs[i].stereo		= FALSE;
+               pConfigs[i].bufferSize		= 32;
+               if ( depth ) {
+		     pConfigs[i].depthSize	= 16;
+                     pConfigs[i].stencilSize	= 8;
+               }
+               else {
+                     pConfigs[i].depthSize	= 0;
+                     pConfigs[i].stencilSize	= 0;
+               }
+               pConfigs[i].auxBuffers		= 0;
+               pConfigs[i].level		= 0;
+               if ( accum ) {
+                  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+               } else {
+                  pConfigs[i].visualRating	= GLX_NONE_EXT;
+	       }
+               pConfigs[i].transparentPixel	= 0;
+               pConfigs[i].transparentRed	= 0;
+               pConfigs[i].transparentGreen	= 0;
+               pConfigs[i].transparentBlue	= 0;
+               pConfigs[i].transparentAlpha	= 0;
+               pConfigs[i].transparentIndex	= 0;
+               i++;
+            }
+         }
+      }
+      if ( i != numConfigs ) {
+         xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
+		     "[drm] Incorrect initialization of visuals\n" );
+         return FALSE;
+      }
+      break;
 
-    return TRUE;
+   default:
+      /* Unexpected bits/pixels */
+      break;
+   }
+
+   pGlint->numVisualConfigs = numConfigs;
+   pGlint->pVisualConfigs = pConfigs;
+   pGlint->pVisualConfigsPriv = pGlintConfigs;
+   GlxSetVisualConfigs(numConfigs, pConfigs, (void **)pGlintConfigPtrs);
+
+   return TRUE;
 }
 
 static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
@@ -350,7 +315,9 @@ static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
       return FALSE;
    }
 
-   pciWriteLong(pGlint->PciTag, 0x48, AGPCap | 1<<8);
+   pciWriteLong(pGlint->PciTag, 0x48, (AGPCap & ~(1<<9)) | 1<<8);
+
+ErrorF("PCI 0x%x\n",pciReadLong(pGlint->PciTag, 0x48));
 
    if ( drmAgpAcquire( pGlint->drmSubFD ) < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] AGP not available\n" );
@@ -578,6 +545,16 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     pGlintDRI->cpp = pScrn->bitsPerPixel / 8;
     pGlintDRI->frontPitch = pScrn->displayWidth;
     pGlintDRI->frontOffset = 0;
+
+#if 0
+    i = mylog2( pMGADRI->textureSize / MGA_NR_TEX_REGIONS );
+    if ( i < MGA_LOG_MIN_TEX_REGION_SIZE )
+      i = MGA_LOG_MIN_TEX_REGION_SIZE;
+#endif
+
+    pGlintDRI->textureSize = 32 * 1024 * 1024;
+    pGlintDRI->logTextureGranularity = 
+		mylog2( pGlintDRI->textureSize / GAMMA_NR_TEX_REGIONS );
    
     /* setup device specific direct rendering memory maps */
 
@@ -697,6 +674,27 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 		   bufs, GLINT_DRI_BUF_SIZE);
     }
 
+#if 0
+    {
+	int bufs;
+	
+	if ((bufs = drmAddBufs(pGlint->drmSubFD,
+			       1,
+			       (unsigned int)(2 * 1024 * 1024),
+			       0,
+			       DRM_RESTRICTED /* flags */)) <= 0) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		       "[drm] 0x%x failure adding 21 2MB byte DMA buffers\n",bufs);
+	    DRICloseScreen(pScreen);
+	    return FALSE;
+	}
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		   "[drm] added 1 2MB byte DMA buffers\n");
+    }
+#endif
+
+    /* tell the generic kernel driver how to handle Gamma DMA */
+
     /* -->> If you mark the buffer queueing policy, you'd do it here. <<-- */
     
     if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {
@@ -709,9 +707,10 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 	       pGlint->drmBufs);
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
 	       pGlint->drmBufs->count);
+
+xf86DrvMsg(pScrn->scrnIndex, X_INFO, "MAPPING 21st buffer at 0x%x\n",pGlint->drmBufs->list[21].address);
     } /* PCIMODE */
 
-    /* tell the generic kernel driver how to handle Gamma DMA */
     if (pGlint->irq <= 0) {
 	pGlint->irq = drmGetInterruptFromBusID(pGlint->drmSubFD,
 					       ((pciConfigPtr)pGlint->PciInfo
@@ -753,16 +752,6 @@ GLINTDRICloseScreen(ScreenPtr pScreen)
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     GLINTPtr pGlint = GLINTPTR(pScrn);
 
-#if 0
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	       "[drm] unmapping %d buffers\n",
-	       pGlint->drmBufs->count);
-    if (drmUnmapBufs(pGlint->drmBufs)) {
-	xf86DrvMsg(pScreen->myNum, X_INFO, 
-		   "[drm] unable to unmap DMA buffers\n");
-    }
-#endif
-
     if (pGlint->buffers.map) {
 	drmUnmap( pGlint->buffers.map, pGlint->buffers.size);
 	pGlint->buffers.map = NULL;
@@ -773,7 +762,15 @@ GLINTDRICloseScreen(ScreenPtr pScreen)
 	drmAgpFree( pGlint->drmSubFD, pGlint->agp.handle );
 	pGlint->agp.handle = 0;
 	drmAgpRelease( pGlint->drmSubFD );
+    } else {
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	       "[drm] unmapping %d buffers\n",
+	       pGlint->drmBufs->count);
+    if (drmUnmapBufs(pGlint->drmBufs)) {
+	xf86DrvMsg(pScreen->myNum, X_INFO, 
+		   "[drm] unable to unmap DMA buffers\n");
     }
+}
 
     DRICloseScreen(pScreen);
 	    
@@ -924,7 +921,11 @@ if (!pGlint->drmBufs) {
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[agp] %d DMA buffers mapped\n",
 	       pGlint->drmBufs->count);
 }
- 
+
+    /* Get the X server's context */
+    pGlint->DRIctx = DRIGetContext(pScreen);
+    pGlint->buf2D  = pGlint->drmBufs->list[GLINT_DRI_BUF_COUNT + 1].address;
+
     return TRUE;
 }
 

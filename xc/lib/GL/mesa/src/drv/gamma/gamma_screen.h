@@ -24,4 +24,7 @@ typedef struct {
 
     int		depthOffset;
     int		depthPitch;
+
+    int		textureSize;
+    int		logTextureGranularity;
 } gammaScreenRec, *gammaScreenPtr;

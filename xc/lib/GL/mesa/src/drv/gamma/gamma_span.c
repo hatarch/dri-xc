@@ -21,6 +21,7 @@
    GLuint p;								\
    (void) read_buf; (void) buf; (void) p
 
+/* FIXME! Depth/Stencil read/writes don't work ! */
 #define LOCAL_DEPTH_VARS				\
    gammaScreenPtr gammascrn = gmesa->gammaScreen;	\
    __DRIdrawablePrivate *dPriv = gmesa->driDrawable;	\
@@ -218,6 +219,8 @@ moredata:
 
    dwords1 = *(volatile CARD32*)(void *)(((CARD8*)gammascrn->regions[0].map) + (GlintOutFIFOWords));
    dwords2 = *(volatile CARD32*)(void *)(((CARD8*)gammascrn->regions[2].map) + (GlintOutFIFOWords));
+
+printf("0x%x 0x%x\n",dwords1,dwords2);
 
    if (dwords1) {
 	memcpy(src, (char*)gammascrn->regions[1].map + 0x1000, dwords1 << 2);

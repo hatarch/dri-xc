@@ -1492,6 +1492,16 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
 		   pGlint->FbMapSize / 1024);
 
+    if (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) {
+	GLINTMapMem(pScrn);
+	pGlint->LBRam = 1024 * 
+		(1 << ((GLINT_READ_REG(LBMemoryCtl) & 0x07000000) >> 24));
+	GLINTUnmapMem(pScrn);
+	
+    	xf86DrvMsg(pScrn->scrnIndex, from, "LocalBuffer RAM: %d kByte\n",
+		   pGlint->LBRam);
+    }
+
     /* The ramdac module should be loaded here when needed */
     if (!xf86LoadSubModule(pScrn, "ramdac"))
 	return FALSE;

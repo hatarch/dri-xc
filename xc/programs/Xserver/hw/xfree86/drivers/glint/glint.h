@@ -83,6 +83,7 @@ typedef struct {
     int			HwBpp;
     int			BppShift;
     int			pprod;
+    int			LBRam;
     int			ForeGroundColor;
     int			BackGroundColor;
     int			bppalign;
@@ -174,6 +175,8 @@ typedef struct {
     __GLXvisualConfig*	pVisualConfigs;
     GLINTConfigPrivPtr	pVisualConfigsPriv;
     GLINTRegRec		DRContextRegs;
+    int			DRIctx;
+    unsigned char 	*buf2D;
 #endif
 } GLINTRec, *GLINTPtr;
 

@@ -25,6 +25,8 @@
 
 #include "gamma_context.h"
 #include "gamma_vb.h"
+#define DONT
+#include "glint_dri.h"
 
 #include "mem.h"
 
@@ -103,6 +105,7 @@ gammaScreenPtr gammaCreateScreen( __DRIscreenPrivate *sPriv )
 
     /* Get the list of dma buffers */
     gammaScreen->bufs = drmMapBufs(sPriv->fd);
+
     if (!gammaScreen->bufs) {
 	while (gammaScreen->regionCount > 0) {
 	    (void)drmUnmap(gammaScreen->regions[gammaScreen->regionCount].map,
@@ -112,6 +115,8 @@ gammaScreenPtr gammaCreateScreen( __DRIscreenPrivate *sPriv )
 	return GL_FALSE;
     }
 
+   gammaScreen->textureSize	= gDRIPriv->textureSize;
+   gammaScreen->logTextureGranularity = gDRIPriv->logTextureGranularity;
    gammaScreen->cpp = gDRIPriv->cpp;
    gammaScreen->frontOffset	= gDRIPriv->frontOffset;
    gammaScreen->frontPitch	= gDRIPriv->frontPitch;

@@ -26,15 +26,97 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_inithw.c,v 1.6 2000/11/27 10:59:37 alanh Exp $ */
 
 #include "gamma_context.h"
+#define DONT
+#include "glint_dri.h"
 
 void gammaInitHW( gammaContextPtr gmesa )
 {
     GLINTDRIPtr gDRIPriv = (GLINTDRIPtr)gmesa->driScreen->pDevPriv;
     int i;
 
+    gmesa->AlphaBlendMode = (AlphaBlendModeDisable |
+			     AB_Src_One |
+			     AB_Dst_Zero |
+			     AB_ColorFmt_8888 |
+			     AB_NoAlphaBufferPresent |
+			     AB_ColorOrder_RGB |
+			     AB_OpenGLType |
+			     AB_AlphaDst_FBData |
+			     AB_ColorConversionScale |
+			     AB_AlphaConversionScale);
+
+    gmesa->DitherMode = DitherModeEnable | DM_ColorOrder_RGB;
+
+    switch (gmesa->gammaScreen->cpp) {
+	case 2:
+    		gmesa->DitherMode |= DM_ColorFmt_5555;
+		gmesa->AlphaBlendMode |= AB_ColorFmt_5555;
+		break;
+	case 4:
+    		gmesa->DitherMode |= DM_ColorFmt_8888;
+		gmesa->AlphaBlendMode |= AB_ColorFmt_8888;
+		break;
+    }
+
+    /* FIXME for stencil, gid, etc */
+    switch (gmesa->DepthSize) {
+	case 16:
+   		gmesa->LBReadFormat = 
+			 (LBRF_DepthWidth16    | 
+                          LBRF_StencilWidth8   |
+                          LBRF_StencilPos16    |
+                          LBRF_FrameCount8     |
+                          LBRF_FrameCountPos24 |
+                          LBRF_GIDWidth4       |
+                          LBRF_GIDPos32         );
+   		gmesa->LBWriteFormat = 
+			 (LBRF_DepthWidth16    | 
+                          LBRF_StencilWidth8   |
+                          LBRF_StencilPos16    |
+                          LBRF_FrameCount8     |
+                          LBRF_FrameCountPos24 |
+                          LBRF_GIDWidth4       |
+                          LBRF_GIDPos32         );
+		break;
+	case 24:
+   		gmesa->LBReadFormat = 
+			 (LBRF_DepthWidth24    | 
+                          LBRF_StencilWidth8   |
+                          LBRF_StencilPos24    |
+                          LBRF_FrameCount8     |
+                          LBRF_FrameCountPos32 |
+                          LBRF_GIDWidth4       |
+                          LBRF_GIDPos36         );
+   		gmesa->LBWriteFormat = 
+			 (LBRF_DepthWidth24    | 
+                          LBRF_StencilWidth8   |
+                          LBRF_StencilPos24    |
+                          LBRF_FrameCount8     |
+                          LBRF_FrameCountPos32 |
+                          LBRF_GIDWidth4       |
+                          LBRF_GIDPos36         );
+		break;
+	case 32:
+   		gmesa->LBReadFormat = 
+			 (LBRF_DepthWidth32    | 
+                          LBRF_StencilWidth8   |
+                          LBRF_StencilPos32    |
+                          LBRF_FrameCount8     |
+                          LBRF_FrameCountPos40 |
+                          LBRF_GIDWidth4       |
+                          LBRF_GIDPos44         );
+   		gmesa->LBWriteFormat = 
+			 (LBRF_DepthWidth32    | 
+                          LBRF_StencilWidth8   |
+                          LBRF_StencilPos32    |
+                          LBRF_FrameCount8     |
+                          LBRF_FrameCountPos40 |
+                          LBRF_GIDWidth4       |
+                          LBRF_GIDPos44         );
+		break;
+    }
+
     gmesa->FBHardwareWriteMask = 0xffffffff;
-    gmesa->DitherMode = DitherModeEnable | DM_ColorOrder_RGB
-						   | DM_ColorFmt_8888;
     gmesa->FogMode = FogModeDisable;
     gmesa->ClearDepth = 0xffffffff;
     gmesa->AreaStippleMode = AreaStippleModeDisable;
@@ -139,17 +221,6 @@ void gammaInitHW( gammaContextPtr gmesa )
     gmesa->AlphaTestMode = (AlphaTestModeDisable |
 			    AT_Always);
 
-    gmesa->AlphaBlendMode = (AlphaBlendModeDisable |
-			     AB_Src_One |
-			     AB_Dst_Zero |
-			     AB_ColorFmt_8888 |
-			     AB_NoAlphaBufferPresent |
-			     AB_ColorOrder_RGB |
-			     AB_OpenGLType |
-			     AB_AlphaDst_FBData |
-			     AB_ColorConversionScale |
-			     AB_AlphaConversionScale);
-
     gmesa->AB_FBReadMode_Save = gmesa->AB_FBReadMode = 0;
 
     gmesa->Window = (WindowEnable  | /* For GID testing */
@@ -162,8 +233,8 @@ void gammaInitHW( gammaContextPtr gmesa )
     gmesa->Texture1DEnabled = GL_FALSE;
     gmesa->Texture2DEnabled = GL_FALSE;
 
-    gmesa->zNear = 0.0;
-    gmesa->zFar  = 1.0;
+    gmesa->zNear = 0.0f;
+    gmesa->zFar  = 1.0f;
 
     gmesa->DepthMode |= (DepthModeDisable |
 			DM_WriteMask |
@@ -197,19 +268,22 @@ void gammaInitHW( gammaContextPtr gmesa )
 
     gmesa->ScissorMode = UserScissorDisable | ScreenScissorDisable;
 
-    gmesa->TransformMode = XM_UseModelViewProjMatrix;
+    gmesa->TransformMode = XM_UseModelViewProjMatrix |
+				    XM_TexGenModeS_None |
+				    XM_TexGenModeT_None |
+				    XM_TexGenModeR_None |
+				    XM_TexGenModeQ_None;
 
     if (gDRIPriv->numMultiDevices == 2) {
 	/* Set up each MX's ScanLineOwnership for OpenGL */
-	CHECK_DMA_BUFFER(gmesa, 4);
+	CHECK_DMA_BUFFER(gmesa, 5);
 	WRITE(gmesa->buf, BroadcastMask, 1);
 	WRITE(gmesa->buf, ScanLineOwnership, 5); /* Use bottom left as [0,0] */
 	WRITE(gmesa->buf, BroadcastMask, 2);
 	WRITE(gmesa->buf, ScanLineOwnership, 1); /* Use bottom left as [0,0] */
-
 	/* Broadcast to both MX's */
-	CHECK_DMA_BUFFER(gmesa, 1);
 	WRITE(gmesa->buf, BroadcastMask, 3);
+	FLUSH_DMA_BUFFER(gmesa); 
     }
 
     /* Set MXs to known state */
@@ -255,11 +329,9 @@ void gammaInitHW( gammaContextPtr gmesa )
     WRITE(gmesa->buf, TransformMode, 0);
     WRITE(gmesa->buf, DeltaMode, 0);
 
-#ifdef FORCE_DEPTH32
     CHECK_DMA_BUFFER(gmesa, 2);
-    WRITE(gmesa->buf, LBWriteFormat, 0x00000d4a);
-    WRITE(gmesa->buf, LBReadFormat,  0x00000d4a);
-#endif
+    WRITE(gmesa->buf, LBWriteFormat, gmesa->LBWriteFormat);
+    WRITE(gmesa->buf, LBReadFormat,  gmesa->LBReadFormat);
 
     /* Framebuffer initialization */
     CHECK_DMA_BUFFER(gmesa, 10);
@@ -456,11 +528,7 @@ void gammaInitHW( gammaContextPtr gmesa )
     WRITE(gmesa->buf, TriangleMode, (TM_AntialiasDisable |
 				   TM_AntialiasQuality_4x4 |
 				   TM_UseTriPacketInterface));
-    WRITE(gmesa->buf, TransformMode, (XM_UseModelViewProjMatrix |
-				    XM_TexGenModeS_None |
-				    XM_TexGenModeT_None |
-				    XM_TexGenModeR_None |
-				    XM_TexGenModeQ_None));
+    WRITE(gmesa->buf, TransformMode, gmesa->TransformMode);
     WRITE(gmesa->buf, DeltaMode, gmesa->DeltaMode);
 
     CHECK_DMA_BUFFER(gmesa, 16);
@@ -504,6 +572,10 @@ void gammaInitHW( gammaContextPtr gmesa )
     WRITEF(gmesa->buf, Light0LinearAttenuation,   0.0);
     WRITEF(gmesa->buf, Light0QuadraticAttenuation,0.0);
 
+    CHECK_DMA_BUFFER(gmesa, 2);
+    WRITEF(gmesa->buf, XBias, 0.0);
+    WRITEF(gmesa->buf, YBias, 0.0);
+
     CHECK_DMA_BUFFER(gmesa, 6);
     WRITEF(gmesa->buf, ViewPortScaleX, gmesa->driScreen->fbWidth);
     WRITEF(gmesa->buf, ViewPortScaleY, gmesa->driScreen->fbHeight);
@@ -511,10 +583,6 @@ void gammaInitHW( gammaContextPtr gmesa )
     WRITEF(gmesa->buf, ViewPortOffsetX, gmesa->x);
     WRITEF(gmesa->buf, ViewPortOffsetY, gmesa->y);
     WRITEF(gmesa->buf, ViewPortOffsetZ, 0.0f);
-
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEF(gmesa->buf, XBias, 0.0);
-    WRITEF(gmesa->buf, YBias, 0.0);
 
     CHECK_DMA_BUFFER(gmesa, 3);
     WRITEF(gmesa->buf, Nz, 1.0);

@@ -594,16 +594,13 @@ static void uploadTextureImages( tdfxContextPtr fxMesa )
 {
    GLcontext *ctx = fxMesa->glCtx;
    int unit;
-   for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
-      if (ctx->Texture.Unit[unit].ReallyEnabled == TEXTURE0_2D) {
+   for ( unit = 0 ; unit < TDFX_NUM_TMU ; unit++ ) {
+      if ( ctx->Texture.Unit[unit].ReallyEnabled == TEXTURE0_2D ) {
          struct gl_texture_object *tObj = ctx->Texture.Unit[unit].CurrentD[2];
-         tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
-         if (ti && ti->reloadImages) {
-            /*
-            printf("download texture image on unit %d\n", unit);
-            */
-            tdfxTMDownloadTexture(fxMesa, tObj);
-            ti->reloadImages = GL_FALSE;
+         tdfxTexObjPtr t = TDFX_TEXTURE_DATA(tObj);
+         if ( t && t->reloadImages ) {
+            tdfxTMDownloadTextureLocked( fxMesa, tObj );
+            t->reloadImages = GL_FALSE;
          }
       }
    }

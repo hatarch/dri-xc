@@ -128,7 +128,7 @@ static gammaTextureObjectPtr gammaCreateTexObj(gammaContextPtr gmesa,
    t->TextureAddressMode = TextureAddressModeEnable | TAM_Operation_3D |
 			   TAM_DY_Enable | TAM_LODEnable;
    t->TextureReadMode = TextureReadModeEnable | TRM_PrimaryCacheEnable |
-			TRM_MipMapEnable;
+			TRM_MipMapEnable | TRM_BorderClamp;
    t->TextureColorMode = TextureColorModeEnable;
    t->TextureFilterMode = TextureFilterModeEnable;
 
@@ -150,7 +150,7 @@ static gammaTextureObjectPtr gammaCreateTexObj(gammaContextPtr gmesa,
 
    tc = t->TextureColorMode & ~TCM_BaseFormatMask;
 
-   t->texelBytes = 4;
+   t->texelBytes = image->TexFormat->TexelBytes;
    switch( image->Format ) {
    case GL_RGB:
       tc |= TCM_BaseFormat_RGB;
@@ -261,183 +261,213 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
 {
    const struct gl_texture_image *image = t->image[level].image;
    int i,j;
-   int l2d, l2h, l2w;
+   int l2d;
    int offset = 0;
    int words, depthLog2;
 
-   switch (t->image[level].internalFormat) {
-   case GL_RGB:
-   {
-      GLuint    dst = t->BufAddr + t->image[level].offset;
-      GLubyte  *src = (GLubyte *)image->Data;
+   l2d = 5; /* 32bits per texel == 1<<5 */
 
-      CALC_LOG2(l2w, image->Width);
-      CALC_LOG2(l2h, image->Height);
-      l2d = 5; /* 32bits per texel == 1<<5 */
-
-      if (level == 0) {
-         t->TextureAddressMode &= ~(TAM_WidthMask | TAM_HeightMask);
-         t->TextureAddressMode |= (l2w << 9) | (l2h << 13);
-         t->TextureReadMode &= ~(TRM_WidthMask | TRM_HeightMask | 
+   if (level == 0) {
+      t->TextureAddressMode &= ~(TAM_WidthMask | TAM_HeightMask);
+      t->TextureAddressMode |= (image->WidthLog2 << 9) | 
+				  (image->HeightLog2 << 13);
+      t->TextureReadMode &= ~(TRM_WidthMask | TRM_HeightMask | 
 				 TRM_DepthMask | TRM_Border |
 				 TRM_Patch);
-         t->TextureReadMode |= (l2w << 1) | (l2h << 5) | (l2d << 9);
-	 t->TextureFormat &= ~TF_CompnentsMask;
-	 t->TextureFormat |= TF_Compnents_3;
-	 gmesa->dirty |= GAMMA_UPLOAD_TEX0;
-      }
+      t->TextureReadMode |= (image->WidthLog2 << 1) | 
+			       (image->HeightLog2 << 5) | 
+			       (l2d << 9);
+   }
 
-      CALC_LOG2(depthLog2, 1<<l2d);
+   t->TextureBaseAddr[level] = (t->image[level].offset + t->BufAddr) << 5;
 
-      words = (image->Width * image->Height) >> (5-depthLog2);
+   CALC_LOG2(depthLog2, 1<<l2d);
+   words = (image->Width * image->Height) >> (5-depthLog2);
 
-printf("UPLOADING DATA LEVEL %d\n",level);
+   CHECK_DMA_BUFFER(gmesa, 3);
+   WRITE(gmesa->buf, LBWindowBase, t->TextureBaseAddr[level] >> 5);
+   WRITE(gmesa->buf, TextureCacheControl, (TCC_Enable | TCC_Invalidate));
+   WRITE(gmesa->buf, WaitForCompletion, 0);
+   FLUSH_DMA_BUFFER(gmesa);
 
-      CHECK_DMA_BUFFER(gmesa, 3);
-      WRITE(gmesa->buf, LBWindowBase, dst);
-      WRITE(gmesa->buf, TextureCacheControl, (TCC_Enable | TCC_Invalidate));
-      WRITE(gmesa->buf, WaitForCompletion, 0);
-      FLUSH_DMA_BUFFER(gmesa);
-
+#if 0
+#if 0
       while (offset < words) {
          int count = gmesa->bufSize;
 	 int i;
-	count -= 3;
+	 count -= 3;
          if (count > words-offset) count = words-offset;
 
-printf("offset %d count %d\n",offset,count);
+	 gmesa->buf++->i = GlintTextureDownloadOffsetTag;
+	 gmesa->buf++->i = offset;
+         gmesa->buf++->i = GlintTextureDataTag | ((count-1) << 16);
 
-      WRITE(gmesa->buf, TextureDownloadOffset, offset);
-      gmesa->buf++->i = GlintTextureDataTag | ((count-1) << 16);
-      gmesa->bufCount++;
 	 for (i = 0; i < count; i++) {
-#if 0
-		gmesa->buf++->i = (*(src[0]) << 0) |
-				  (*(src[1]) << 8) |
-				  (*(src[2]) << 16);
-#endif
-		gmesa->buf++->i = 0x00345678;
+		gmesa->buf++->i = (CARD32)((src[0] << 0) |
+				  	   (src[1] << 8) |
+				  	   (src[2] << 16));
 		src += 3;
 	 }
-		
-         gmesa->bufCount = count+3;
-         FLUSH_DMA_BUFFER(gmesa);
-	offset += count;
-      }   
 
-      CHECK_DMA_BUFFER(gmesa, 3);
-      WRITE(gmesa->buf, WaitForCompletion, 0);
-      WRITE(gmesa->buf, LBWindowBase, gmesa->LBWindowBase);
-      switch (level) {
-         case 0:
-            WRITE(gmesa->buf, TxBaseAddr0, dst);
-            break;
-         case 1:
-            WRITE(gmesa->buf, TxBaseAddr1, dst);
-            break;
-         case 2:
-            WRITE(gmesa->buf, TxBaseAddr2, dst);
-            break;
-         case 3:
-            WRITE(gmesa->buf, TxBaseAddr3, dst);
-            break;
-         case 4:
-            WRITE(gmesa->buf, TxBaseAddr4, dst);
-            break;
-         case 5:
-            WRITE(gmesa->buf, TxBaseAddr5, dst);
-            break;
-         case 6:
-            WRITE(gmesa->buf, TxBaseAddr6, dst);
-            break;
-         case 7:
-            WRITE(gmesa->buf, TxBaseAddr7, dst);
-            break;
-         case 8:
-            WRITE(gmesa->buf, TxBaseAddr8, dst);
-            break;
-         case 9:
-            WRITE(gmesa->buf, TxBaseAddr9, dst);
-            break;
-         case 10:
-            WRITE(gmesa->buf, TxBaseAddr10, dst);
-            break;
-         case 11:
-            WRITE(gmesa->buf, TxBaseAddr11, dst);
-            break;
+	 gmesa->bufCount = count+3; /* texture data + 3 values */
+	 offset += count;
+
+         FLUSH_DMA_BUFFER(gmesa);
+      }   
+#else
+	/* The UGLY way, and SLOW !, but the above sometimes causes
+	 * a DMA overrun error ??? FIXME ! */
+      for (i = 0; i < words; i++) {
+ 	unsigned int data;
+ 	data =  src[0] | (src[1]<<8) | (src[2]<<16);
+ 	CHECK_DMA_BUFFER(gmesa, 2);
+      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	WRITE(gmesa->buf, TextureData, data);
+ 	src += 3;
       }
       FLUSH_DMA_BUFFER(gmesa);
-   }
-   break;
-      
-   case GL_RGBA:
+#endif
+#endif
+
+
+printf("INTERNAL FORMAT 0x%x\n",t->image[level].internalFormat);
+
+   switch (t->image[level].internalFormat) {
+   case GL_RGB:
+   case 3:
    {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
 
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = GAMMAPACKCOLOR4444(src[0],src[1],src[2],src[3]);
-	    src += 4;
-	 }
+      if (level == 0) {
+         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+         t->TextureFormat |= TF_Compnents_3;
       }
+	/* The UGLY way, and SLOW !, but the above sometimes causes
+	 * a DMA overrun error ??? FIXME ! */
+
+      CHECK_DMA_BUFFER(gmesa, 1);
+      WRITE(gmesa->buf, TextureDownloadOffset, 0);
+      for (i = 0; i < words; i++) {
+ 	unsigned int data;
+	data = GAMMAPACKCOLOR565(src[0],src[1],src[2]);
+ 	src += 3;
+ 	CHECK_DMA_BUFFER(gmesa, 1);
+ 	WRITE(gmesa->buf, TextureData, data);
+      }
+      WRITE(gmesa->buf, WaitForCompletion, 0);
+      FLUSH_DMA_BUFFER(gmesa);
+
+   }
+   break;
+   case GL_RGBA:
+   case 4:
+   {
+      GLubyte  *src = (GLubyte *)image->Data;
+
+      if (level == 0) {
+         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+         t->TextureFormat |= TF_Compnents_4;
+      }
+	/* The UGLY way, and SLOW !, but the above sometimes causes
+	 * a DMA overrun error ??? FIXME ! */
+      for (i = 0; i < words; i++) {
+ 	unsigned int data;
+	data = GAMMAPACKCOLOR8888(src[0],src[1],src[2],src[3]);
+ 	CHECK_DMA_BUFFER(gmesa, 2);
+      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	WRITE(gmesa->buf, TextureData, data);
+ 	src += 4;
+      }
+      FLUSH_DMA_BUFFER(gmesa);
+
    }
    break;
       
    case GL_LUMINANCE:
    {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
 
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = GAMMAPACKCOLOR565(src[0],src[0],src[0]);
-	    src ++;
-	 }
+      if (level == 0) {
+         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+         t->TextureFormat |= TF_Compnents_1 | TF_OneCompFmt_Lum;
       }
+	/* The UGLY way, and SLOW !, but the above sometimes causes
+	 * a DMA overrun error ??? FIXME ! */
+      for (i = 0; i < words; i++) {
+ 	unsigned int data;
+	data = GAMMAPACKCOLOR888(src[0],src[0],src[0]);
+ 	CHECK_DMA_BUFFER(gmesa, 2);
+      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	WRITE(gmesa->buf, TextureData, data);
+ 	src ++;
+      }
+      FLUSH_DMA_BUFFER(gmesa);
    }
    break;
 
    case GL_INTENSITY:
    {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
-      int i;
 
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = GAMMAPACKCOLOR4444(src[0],src[0],src[0],src[0]);
-	    src ++;
-	 }
+      if (level == 0) {
+         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+         t->TextureFormat |= TF_Compnents_1 | TF_OneCompFmt_Intensity;
       }
+	/* The UGLY way, and SLOW !, but the above sometimes causes
+	 * a DMA overrun error ??? FIXME ! */
+      for (i = 0; i < words; i++) {
+ 	unsigned int data;
+	data = GAMMAPACKCOLOR8888(src[0],src[0],src[0],src[0]);
+ 	CHECK_DMA_BUFFER(gmesa, 2);
+      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	WRITE(gmesa->buf, TextureData, data);
+ 	src ++;
+      }
+      FLUSH_DMA_BUFFER(gmesa);
    }
    break;
       
    case GL_LUMINANCE_ALPHA:
    {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
 
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = GAMMAPACKCOLOR4444(src[0],src[0],src[0],src[1]);
-	    src += 2;
-	 }
+      if (level == 0) {
+         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+         t->TextureFormat |= TF_Compnents_2;
       }
+	/* The UGLY way, and SLOW !, but the above sometimes causes
+	 * a DMA overrun error ??? FIXME ! */
+      for (i = 0; i < words; i++) {
+ 	unsigned int data;
+	data = GAMMAPACKCOLOR8888(src[0],src[0],src[0],src[1]);
+ 	CHECK_DMA_BUFFER(gmesa, 2);
+      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	WRITE(gmesa->buf, TextureData, data);
+ 	src += 2;
+      }
+      FLUSH_DMA_BUFFER(gmesa);
    }
    break;
 
    case GL_ALPHA:
    {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
       GLubyte  *src = (GLubyte *)image->Data;
 
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = GAMMAPACKCOLOR4444(255,255,255,src[0]);
-	    src += 1;
-	 }
+      if (level == 0) {
+         t->TextureFormat &= ~(TF_CompnentsMask | TF_OneCompFmt_Mask);
+         t->TextureFormat |= TF_Compnents_1 | TF_OneCompFmt_Alpha;
       }
+	/* The UGLY way, and SLOW !, but the above sometimes causes
+	 * a DMA overrun error ??? FIXME ! */
+      for (i = 0; i < words; i++) {
+ 	unsigned int data;
+	data = GAMMAPACKCOLOR8888(255,255,255,src[0]);
+ 	CHECK_DMA_BUFFER(gmesa, 2);
+      WRITE(gmesa->buf, TextureDownloadOffset, i);
+ 	WRITE(gmesa->buf, TextureData, data);
+ 	src += 1;
+      }
+      FLUSH_DMA_BUFFER(gmesa);
    }
    break;
 
@@ -459,6 +489,10 @@ printf("offset %d count %d\n",offset,count);
       
    default:
    }
+
+   CHECK_DMA_BUFFER(gmesa, 2);
+   WRITE(gmesa->buf, WaitForCompletion, 0);
+   WRITE(gmesa->buf, LBWindowBase, gmesa->LBWindowBase);
 }
 
 
@@ -466,7 +500,6 @@ printf("offset %d count %d\n",offset,count);
 void gammaPrintLocalLRU( gammaContextPtr gmesa ) 
 {
    gammaTextureObjectPtr t;
-#if 0
    int sz = 1 << (gmesa->gammaScreen->logTextureGranularity);
 
    foreach( t, &gmesa->TexObjList ) {
@@ -482,13 +515,11 @@ void gammaPrintLocalLRU( gammaContextPtr gmesa )
 		 t->MemBlock->size);      
 
    }
-#endif
 }
 
 void gammaPrintGlobalLRU( gammaContextPtr gmesa )
 {
    int i, j;
-#if 0
    drm_gamma_tex_region_t *list = gmesa->sarea->texList;
 
    for (i = 0, j = GAMMA_NR_TEX_REGIONS ; i < GAMMA_NR_TEX_REGIONS ; i++) {
@@ -500,13 +531,11 @@ void gammaPrintGlobalLRU( gammaContextPtr gmesa )
    
    if (j != GAMMA_NR_TEX_REGIONS)
       fprintf(stderr, "Loop detected in global LRU\n");
-#endif
 }
 
 
 void gammaResetGlobalLRU( gammaContextPtr gmesa )
 {
-#if 0
    drm_gamma_tex_region_t *list = gmesa->sarea->texList;
    int sz = 1 << gmesa->gammaScreen->logTextureGranularity;
    int i;
@@ -530,13 +559,11 @@ void gammaResetGlobalLRU( gammaContextPtr gmesa )
    list[GAMMA_NR_TEX_REGIONS].prev = i;
    list[GAMMA_NR_TEX_REGIONS].next = 0;
    gmesa->sarea->texAge = 0;
-#endif
 }
 
 
 static void gammaUpdateTexLRU( gammaContextPtr gmesa, gammaTextureObjectPtr t ) 
 {
-#if 0
    int i;
    int logsz = gmesa->gammaScreen->logTextureGranularity;
    int start = t->MemBlock->ofs >> logsz;
@@ -568,7 +595,6 @@ static void gammaUpdateTexLRU( gammaContextPtr gmesa, gammaTextureObjectPtr t )
       list[(unsigned)list[GAMMA_NR_TEX_REGIONS].next].prev = i;
       list[GAMMA_NR_TEX_REGIONS].next = i;
    }
-#endif
 }
 
 
@@ -648,7 +674,7 @@ int gammaUploadTexImages( gammaContextPtr gmesa, gammaTextureObjectPtr t )
       }
  
       ofs = t->MemBlock->ofs;
-      t->BufAddr = 0x80000; /* Should be calculated from depth buffer offset */
+      t->BufAddr = gmesa->LBWindowBase + ofs;
       gmesa->dirty |= GAMMA_UPLOAD_CONTEXT;
    }
 
@@ -727,7 +753,7 @@ static void gammaUpdateTex0State( GLcontext *ctx )
    if (t->MemBlock)
       gammaUpdateTexLRU( gmesa, t );
   
-   tc = t->TextureColorMode;
+   tc = t->TextureColorMode & ~TCM_ApplicationMask;
 
    switch (ctx->Texture.Unit[0].EnvMode) {
    case GL_REPLACE:
@@ -757,6 +783,18 @@ void gammaUpdateTexGen( GLcontext *ctx )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
+   if (ctx->Texture.Unit[0].GenModeS & GL_SPHERE_MAP) {
+	gmesa->TransformMode |= XM_TexGenModeS_SphereMap;
+   } else {
+	gmesa->TransformMode &= ~XM_TexGenModeS_SphereMap;
+   }
+
+   if (ctx->Texture.Unit[0].GenModeT & GL_SPHERE_MAP) {
+	gmesa->TransformMode |= XM_TexGenModeT_SphereMap;
+   } else {
+	gmesa->TransformMode &= ~XM_TexGenModeT_SphereMap;
+   }
+
    if (ctx->Texture.Unit[0].TexGenEnabled & S_BIT)
    	gmesa->TransformMode |= XM_TexGenS;
    else 
@@ -778,9 +816,7 @@ void gammaUpdateTextureState( GLcontext *ctx )
    gmesa->CurrentTexObj[0] = 0;
    gmesa->CurrentTexObj[1] = 0;   
    gammaUpdateTex0State( ctx );
-#if 0
    GAMMA_CONTEXT( ctx )->dirty |= (GAMMA_UPLOAD_CONTEXT | GAMMA_UPLOAD_TEX0);
-#endif
 }
 
 

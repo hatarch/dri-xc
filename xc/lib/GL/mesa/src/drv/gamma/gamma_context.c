@@ -37,6 +37,8 @@ GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    gammaContextPtr gmesa;
    gammaScreenPtr gammascrn;
+   drm_gamma_sarea_t *saPriv=(drm_gamma_sarea_t *)(((char*)sPriv->pSAREA)+
+						 sizeof(XF86DRISAREARec));
 
    gmesa = (gammaContextPtr) CALLOC( sizeof(*gmesa) );
    if ( !gmesa ) return GL_FALSE;
@@ -53,6 +55,7 @@ GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
    gmesa->hHWContext = driContextPriv->hHWContext;
    gmesa->driHwLock = &sPriv->pSAREA->lock;
    gmesa->driFd = sPriv->fd;
+   gmesa->sarea = saPriv;
 
    gammascrn = gmesa->gammaScreen = (gammaScreenPtr)(sPriv->private);
 
@@ -65,7 +68,7 @@ GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
    ctx->Const.MaxLineWidthAA = 3.0;
    ctx->Const.LineWidthGranularity = 1.0;
 
-   gmesa->texHeap = mmInit( 0, 2 * 1024 * 1024 );
+   gmesa->texHeap = mmInit( 0, gmesa->gammaScreen->textureSize );
 
    gmesa->RenderIndex = -1;
 
@@ -85,9 +88,7 @@ GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
 			       DD_TRI_CULL_FRONT_BACK |
 			       DD_TRI_OFFSET;
 
-#if 0
    ctx->TriangleCaps |= DD_CLIP_FOG_COORD;
-#endif
 
    if ( ctx->VB )
       gammaDDRegisterVB( ctx->VB );
@@ -118,12 +119,15 @@ GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
     switch (glVisual->DepthBits) {
     case 16:
 	gmesa->DeltaMode = DM_Depth16;
+	gmesa->depth_scale = 1.0f / 0xffff;
 	break;
     case 24:
 	gmesa->DeltaMode = DM_Depth24;
+	gmesa->depth_scale = 1.0f / 0xffffff;
 	break;
     case 32:
 	gmesa->DeltaMode = DM_Depth32;
+	gmesa->depth_scale = 1.0f / 0xffffffff;
 	break;
     default:
 	break;

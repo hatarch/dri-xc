@@ -222,7 +222,7 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 
 	if (gammaCtx->driDrawable != driDrawPriv) {
 	    gammaCtx->driDrawable = driDrawPriv;
-	    gammaCtx->dirty = ~GAMMA_UPLOAD_TEX0IMAGE;
+	    gammaCtx->dirty = ~0;
 	}
 
 	gammaCtx->Window &= ~W_GIDMask;
@@ -232,9 +232,13 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 
 	gammaCtx->new_state = GAMMA_NEW_WINDOW | GAMMA_NEW_CLIP;
 
+#if 0
 	if (!gammaCtx->glCtx->Viewport.Width) {
+#endif
 	    gl_Viewport(gammaCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h);
+#if 0
 	}
+#endif
     } else {
 	gammaCtx = NULL;
     }

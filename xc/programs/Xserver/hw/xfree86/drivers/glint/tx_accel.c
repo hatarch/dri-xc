@@ -43,6 +43,7 @@
 
 #include "glint_regs.h"
 #include "glint.h"
+#include "glint_dri.h"
 
 #include "xaalocal.h"	/* For replacements */
 
@@ -63,6 +64,11 @@ static void TXSetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir,
 						int rop, unsigned int planemask,
 				    		int transparency_color);
 static void TXSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
+						int x2, int y2, int w, int h);
+static void GammaSetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir,
+						int rop, unsigned int planemask,
+				    		int transparency_color);
+static void GammaSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
 						int x2, int y2, int w, int h);
 static void TXWriteBitmap(ScrnInfoPtr pScrn, int x, int y, int w, int h,
     				unsigned char *src, int srcwidth,
@@ -242,6 +248,14 @@ TXAccelInit(ScreenPtr pScreen)
 					       ONLY_LEFT_TO_RIGHT_BITBLT;
     	infoPtr->SetupForScreenToScreenCopy = TXSetupForScreenToScreenCopy;
     	infoPtr->SubsequentScreenToScreenCopy = TXSubsequentScreenToScreenCopy;
+#if 0
+    } else {
+    	infoPtr->ScreenToScreenCopyFlags = NO_TRANSPARENCY | GXCOPY_ONLY |
+						NO_PLANEMASK |
+					       ONLY_LEFT_TO_RIGHT_BITBLT;
+    	infoPtr->SetupForScreenToScreenCopy = GammaSetupForScreenToScreenCopy;
+    	infoPtr->SubsequentScreenToScreenCopy = GammaSubsequentScreenToScreenCopy;
+#endif
     }
 
     infoPtr->Mono8x8PatternFillFlags = HARDWARE_PATTERN_PROGRAMMED_ORIGIN |
@@ -694,7 +708,6 @@ TXWriteBitmap(ScrnInfoPtr pScrn,
     TXLoadCoord(pScrn, x, y, x+w, h, 0, 1);
 
     if(bg == -1) {
-	/* >>>>> set fg <<<<<<<< */
 	REPLICATE(fg);
 	GLINT_WAIT(3);
 	if (rop == GXcopy) {
@@ -947,4 +960,64 @@ TXSubsequentSolidBresenhamLine( ScrnInfoPtr pScrn,
                 (octant & YDECREASING) ? -1 : 1, 
                 (octant & YMAJOR) ? Y_AXIS : X_AXIS,
                 x, y, dmin + e, dmin, -dmaj, len);
+}
+
+static void
+GammaSetupForScreenToScreenCopy(
+	ScrnInfoPtr pScrn,
+	int xdir, int  ydir, 	
+	int rop,
+	unsigned int planemask, 
+	int transparency_color
+){
+    GLINTPtr pGlint = GLINTPTR(pScrn);
+    
+    pGlint->BltScanDirection = ydir;
+
+    GLINT_WAIT(5);
+    DO_PLANEMASK(planemask);
+    GLINT_WRITE_REG(UNIT_DISABLE, PatternRamMode);
+
+    if (rop == GXcopy) {
+	GLINT_WRITE_REG(pGlint->pprod | FBRM_SrcEnable, FBReadMode);
+    } else {
+	GLINT_WRITE_REG(pGlint->pprod | FBRM_SrcEnable | FBRM_DstEnable, FBReadMode);
+    }
+    LOADROP(rop);
+}
+
+static void
+GammaSubsequentScreenToScreenCopy(
+	ScrnInfoPtr pScrn, 
+	int x1, int y1, 
+	int x2, int y2,
+	int w, int h
+){
+    GLINTPtr pGlint = GLINTPTR(pScrn);
+    int srcaddr, dstaddr;
+
+    GLINT_WAIT(8);
+    if (pGlint->BltScanDirection != 1) {
+	y1 += h - 1;
+	y2 += h - 1;
+        TXLoadCoord(pScrn, x2, y2, x2+w, h, 0, -1);
+    } else {
+        TXLoadCoord(pScrn, x2, y2, x2+w, h, 0, 1);
+    }	
+
+    srcaddr = y1 * pScrn->displayWidth + x1;
+    dstaddr = y2 * pScrn->displayWidth + x2;
+
+    GLINT_WRITE_REG(srcaddr - dstaddr, FBSourceOffset);
+    GLINT_WRITE_REG(PrimitiveTrapezoid| FastFillEnable | SpanOperation, Render);
+
+#if 0 /* Need help from the kernel for this */
+	/* Shove it offscreen */
+    GLINT_WRITE_REG( 0x200, FilterMode); /* Let Color Data through */
+    GLINT_WRITE_REG( pScrn->FbAddress + ((y1 * pScrn->displayWidth) + x1) * pScrn->bitsPerPixel/8, DMARectangleWriteAddress);
+    GLINT_WRITE_REG( pScrn->displayWidth * pScrn->bitsPerPixel / 8, DMARectangleWriteLinePitch);
+    GLINT_WRITE_REG((x2-x1) | (y2-y1)<<12 | ((pScrn->bitsPerPixel/8)-1)<<24 | 
+	       1<<26, 0x539);
+    DMA_WRITE( 0x400, 0x180); /* put filtermode back */
+#endif
 }

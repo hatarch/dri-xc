@@ -24,11 +24,11 @@
  */
 
 #include "dri_mesaint.h"
-#include "glint_dri.h"
 #include "gamma_regs.h"
 #include "gamma_macros.h"
 #include "gamma_screen.h"
 #include "types.h"
+#include "drm.h"
 #include "mm.h"
 
 typedef union {
@@ -50,16 +50,11 @@ typedef union {
 #define MAX_PROJECTION_STACK    2
 #define MAX_TEXTURE_STACK       2
 
-extern void       gammaSetMatrix(GLfloat m[16]);
-extern void       gammaMultMatrix(GLfloat m[16]);
-extern void       gammaLoadHWMatrix(void);
 extern void	  gammaDDUpdateHWState(GLcontext *ctx);
 extern gammaScreenPtr	  gammaCreateScreen(__DRIscreenPrivate *sPriv);
 extern void	  gammaDestroyScreen(__DRIscreenPrivate *sPriv);
 extern GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
 			     __DRIcontextPrivate *driContextPriv );
-
-extern float                IdentityMatrix[16];
 
 #define GAMMA_UPLOAD_ALL	0xffffffff
 #define GAMMA_UPLOAD_CLIPRECTS	0x00000002
@@ -102,6 +97,7 @@ extern float                IdentityMatrix[16];
 #define GAMMA_FALLBACK_TRI	0x00000001
 
 #define FLUSH_BATCH(gmesa) do {						\
+	FLUSH_DMA_BUFFER(gmesa);					\
 } while(0)
 
 struct gamma_context;
@@ -151,6 +147,7 @@ struct gamma_texture_object_t {
       int internalFormat;
    } image[GAMMA_TEX_MAXLEVELS];
 
+   CARD32 TextureBaseAddr[GAMMA_TEX_MAXLEVELS];
    CARD32 TextureAddressMode;
    CARD32 TextureColorMode;
    CARD32 TextureFilterMode;
@@ -186,6 +183,8 @@ struct gamma_context {
 
 	GLuint 			new_state;
 	GLuint 			dirty;
+
+	drm_gamma_sarea_t	*sarea;
 
    	/* Mirrors of some DRI state
     	 */
@@ -250,6 +249,8 @@ struct gamma_context {
     	CARD32			ClearDepth;
 	CARD32			FogMode;
 	CARD32			AreaStippleMode;
+	CARD32			LBReadFormat;
+	CARD32			LBWriteFormat;
     int                 MatrixMode;
     int                 DepthMode;
     int			TransformMode;

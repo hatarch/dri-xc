@@ -29,8 +29,9 @@
 #include "gamma_macros.h"
 #include "mmath.h"
 #include "pb.h"
+#define DONT
+#include "glint_dri.h"
 
-#define ENABLEFOG 0
 #define ENABLELIGHTING 0
 
 /* =============================================================
@@ -165,12 +166,14 @@ static void gammaUpdateAlphaMode( GLcontext *ctx )
       gmesa->dirty |= GAMMA_UPLOAD_BLEND;
       gmesa->new_state |= GAMMA_NEW_CONTEXT;
    }
-   gmesa->AB_FBReadMode = gmesa->AB_FBReadMode_Save = f;
+   gmesa->AB_FBReadMode_Save = f;
 }
 
 static void gammaDDAlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+   FLUSH_BATCH( gmesa );
 
    gmesa->new_state |= GAMMA_NEW_ALPHA;
 }
@@ -179,12 +182,16 @@ static void gammaDDBlendEquation( GLcontext *ctx, GLenum mode )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
+   FLUSH_BATCH( gmesa );
+
    gmesa->new_state |= GAMMA_NEW_ALPHA;
 }
 
 static void gammaDDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+   FLUSH_BATCH( gmesa );
 
    gmesa->new_state |= GAMMA_NEW_ALPHA;
 }
@@ -194,6 +201,8 @@ static void gammaDDBlendFuncSeparate( GLcontext *ctx,
 				     GLenum sfactorA, GLenum dfactorA )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+   FLUSH_BATCH( gmesa );
 
    gmesa->new_state |= GAMMA_NEW_ALPHA;
 }
@@ -480,8 +489,8 @@ static void gammaDDDepthRange( GLcontext *ctx, GLclampd zNear, GLclampd zFar)
    gmesa->zNear = zNear;
    gmesa->zFar = zFar;
 
-   oz = (zFar+zNear)/2.0;
-   sz = (zFar-zNear)/2.0;
+   oz = (zFar+zNear) * gmesa->depth_scale;
+   sz = (zFar-zNear) * gmesa->depth_scale;
 
    CHECK_DMA_BUFFER(gmesa, 2);
    WRITEF(gmesa->buf, ViewPortScaleZ,  sz);
@@ -718,8 +727,8 @@ static void gammaUpdateCull( GLcontext *ctx )
       g |= GM_FrontFaceCW;
    }
 
-   if ( ctx->Polygon.CullFlag && 
-	ctx->PB->primitive == GL_POLYGON ) {
+   if ( ctx->Polygon.CullFlag/* && 
+	ctx->PB->primitive == GL_POLYGON*/ ) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
 	 g |= GM_PolyCullFront | GM_PolyCullEnable;
@@ -1074,6 +1083,105 @@ static void gammaDDViewport( GLcontext *ctx, GLint x, GLint y, GLsizei width,
    gmesa->dirty |= GAMMA_UPLOAD_VIEWPORT;
 }
 
+/* 
+ * Matrix 
+ */
+
+static void gammaLoadHWMatrix(GLcontext *ctx)
+{
+    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+    gmesa->TransformMode &= ~XM_XformTexture;
+
+#if 0
+    switch (ctx->Transform.MatrixMode) {
+    case GL_MODELVIEW:
+	gmesa->TransformMode |= XM_UseModelViewMatrix;
+	CHECK_DMA_BUFFER(gmesa, 16);
+	WRITEF(gmesa->buf, ModelViewMatrix0,  ctx->ModelView.m[0]);
+	WRITEF(gmesa->buf, ModelViewMatrix1,  ctx->ModelView.m[1]);
+	WRITEF(gmesa->buf, ModelViewMatrix2,  ctx->ModelView.m[2]);
+	WRITEF(gmesa->buf, ModelViewMatrix3,  ctx->ModelView.m[3]);
+	WRITEF(gmesa->buf, ModelViewMatrix4,  ctx->ModelView.m[4]);
+	WRITEF(gmesa->buf, ModelViewMatrix5,  ctx->ModelView.m[5]);
+	WRITEF(gmesa->buf, ModelViewMatrix6,  ctx->ModelView.m[6]);
+	WRITEF(gmesa->buf, ModelViewMatrix7,  ctx->ModelView.m[7]);
+	WRITEF(gmesa->buf, ModelViewMatrix8,  ctx->ModelView.m[8]);
+	WRITEF(gmesa->buf, ModelViewMatrix9,  ctx->ModelView.m[9]);
+	WRITEF(gmesa->buf, ModelViewMatrix10, ctx->ModelView.m[10]);
+	WRITEF(gmesa->buf, ModelViewMatrix11, ctx->ModelView.m[11]);
+	WRITEF(gmesa->buf, ModelViewMatrix12, ctx->ModelView.m[12]);
+	WRITEF(gmesa->buf, ModelViewMatrix13, ctx->ModelView.m[13]);
+	WRITEF(gmesa->buf, ModelViewMatrix14, ctx->ModelView.m[14]);
+	WRITEF(gmesa->buf, ModelViewMatrix15, ctx->ModelView.m[15]);
+	break;
+    case GL_PROJECTION:
+	CHECK_DMA_BUFFER(gmesa, 16);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix0, 
+						ctx->ProjectionMatrix.m[0]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix1, 
+						ctx->ProjectionMatrix.m[1]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix2, 
+						ctx->ProjectionMatrix.m[2]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix3, 
+						ctx->ProjectionMatrix.m[3]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix4, 
+						ctx->ProjectionMatrix.m[4]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix5, 
+						ctx->ProjectionMatrix.m[5]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix6, 
+						ctx->ProjectionMatrix.m[6]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix7, 
+						ctx->ProjectionMatrix.m[7]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix8, 
+						ctx->ProjectionMatrix.m[8]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix9,
+						ctx->ProjectionMatrix.m[9]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix10, 
+						ctx->ProjectionMatrix.m[10]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix11, 
+						ctx->ProjectionMatrix.m[11]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix12, 
+						ctx->ProjectionMatrix.m[12]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix13, 
+						ctx->ProjectionMatrix.m[13]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix14, 
+						ctx->ProjectionMatrix.m[14]);
+	WRITEF(gmesa->buf, ModelViewProjectionMatrix15, 
+						ctx->ProjectionMatrix.m[15]);
+	break;
+    case GL_TEXTURE:
+#endif
+	CHECK_DMA_BUFFER(gmesa, 16);
+	gmesa->TransformMode |= XM_XformTexture;
+	WRITEF(gmesa->buf, TextureMatrix0,  ctx->TextureMatrix[0].m[0]);
+	WRITEF(gmesa->buf, TextureMatrix1,  ctx->TextureMatrix[0].m[1]);
+	WRITEF(gmesa->buf, TextureMatrix2,  ctx->TextureMatrix[0].m[2]);
+	WRITEF(gmesa->buf, TextureMatrix3,  ctx->TextureMatrix[0].m[3]);
+	WRITEF(gmesa->buf, TextureMatrix4,  ctx->TextureMatrix[0].m[4]);
+	WRITEF(gmesa->buf, TextureMatrix5,  ctx->TextureMatrix[0].m[5]);
+	WRITEF(gmesa->buf, TextureMatrix6,  ctx->TextureMatrix[0].m[6]);
+	WRITEF(gmesa->buf, TextureMatrix7,  ctx->TextureMatrix[0].m[7]);
+	WRITEF(gmesa->buf, TextureMatrix8,  ctx->TextureMatrix[0].m[8]);
+	WRITEF(gmesa->buf, TextureMatrix9,  ctx->TextureMatrix[0].m[9]);
+	WRITEF(gmesa->buf, TextureMatrix10,  ctx->TextureMatrix[0].m[10]);
+	WRITEF(gmesa->buf, TextureMatrix11,  ctx->TextureMatrix[0].m[11]);
+	WRITEF(gmesa->buf, TextureMatrix12,  ctx->TextureMatrix[0].m[12]);
+	WRITEF(gmesa->buf, TextureMatrix13,  ctx->TextureMatrix[0].m[13]);
+	WRITEF(gmesa->buf, TextureMatrix14,  ctx->TextureMatrix[0].m[14]);
+	WRITEF(gmesa->buf, TextureMatrix15,  ctx->TextureMatrix[0].m[15]);
+#if 0
+	break;
+
+    default:
+	/* ERROR!!! -- how did this happen? */
+	break;
+    }
+#endif
+
+    gmesa->dirty |= GAMMA_UPLOAD_TRANSFORM;
+}
+
 /* =============================================================
  * State enable/disable
  */
@@ -1086,10 +1194,6 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
    case GL_ALPHA_TEST:
    case GL_BLEND:
       FLUSH_BATCH( gmesa );
-      if ( ctx->Color.AlphaEnabled || ctx->Color.BlendEnabled )
-         gmesa->AB_FBReadMode = gmesa->AB_FBReadMode_Save;
-      else
-         gmesa->AB_FBReadMode = 0;
       gmesa->new_state |= GAMMA_NEW_ALPHA;
       break;
 
@@ -1121,12 +1225,10 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       } while (0);
       break;
 
-#if ENABLEFOG
    case GL_FOG:
       FLUSH_BATCH( gmesa );
       gmesa->new_state |= GAMMA_NEW_FOG;
       break;
-#endif
 
    case GL_INDEX_LOGIC_OP:
    case GL_COLOR_LOGIC_OP:
@@ -1189,11 +1291,13 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       gmesa->new_state |= GAMMA_NEW_STIPPLE;
       break;
 
+#if 0
    case GL_TEXTURE_GEN_S:
    case GL_TEXTURE_GEN_T:
       FLUSH_BATCH( gmesa );
       gmesa->new_state |= GAMMA_NEW_TEXGEN;
       break;
+#endif
 
    case GL_TEXTURE_1D:
    case GL_TEXTURE_2D:
@@ -1238,20 +1342,22 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	WRITEF(gmesa->buf, ViewPortOffsetZ, (gmesa->zFar+gmesa->zNear)/65536.0);
 #endif
     }
+#if 0
     if (gmesa->dirty & GAMMA_UPLOAD_FOG) {
 	GLuint c[4], col;
    	FLOAT_RGBA_TO_UBYTE_RGBA( c, gmesa->glCtx->Fog.Color );
 	col = gammaPackColor(4, c[0], c[1], c[2], c[3]);
 	gmesa->dirty &= ~GAMMA_UPLOAD_FOG;
-	CHECK_DMA_BUFFER(gmesa, 6);
+	CHECK_DMA_BUFFER(gmesa, 5);
 	WRITE(gmesa->buf, FogMode, gmesa->FogMode);
 	WRITE(gmesa->buf, FogColor, col);
 	WRITEF(gmesa->buf, FStart, gmesa->glCtx->Fog.Start);
 	WRITEF(gmesa->buf, FogEnd, gmesa->glCtx->Fog.End);
 	WRITEF(gmesa->buf, FogDensity, gmesa->glCtx->Fog.Density);
 	WRITEF(gmesa->buf, FogScale, 
-		1.0f / (gmesa->glCtx->Fog.End - gmesa->glCtx->Fog.Start));
+			(gmesa->glCtx->Fog.End - gmesa->glCtx->Fog.Start));
     }
+#endif
     if (gmesa->dirty & GAMMA_UPLOAD_DITHER) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_DITHER;
 	CHECK_DMA_BUFFER(gmesa, 1);
@@ -1293,11 +1399,12 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	CHECK_DMA_BUFFER(gmesa, 1);
 	WRITE(gmesa->buf, AlphaBlendMode, gmesa->AlphaBlendMode);
     } 
-
-    /* Ensure correct FBReadMode operation */
     CHECK_DMA_BUFFER(gmesa, 1);
-    WRITE(gmesa->buf, FBReadMode, gmesa->FBReadMode | gmesa->AB_FBReadMode);
-
+    if (gmesa->glCtx->Color.BlendEnabled || gmesa->glCtx->Color.AlphaEnabled) {
+    	WRITE(gmesa->buf, FBReadMode, gmesa->FBReadMode | gmesa->AB_FBReadMode_Save);
+    } else {
+    	WRITE(gmesa->buf, FBReadMode, gmesa->FBReadMode);
+    }
     if (gmesa->dirty & GAMMA_UPLOAD_LIGHT) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_LIGHT;
 	CHECK_DMA_BUFFER(gmesa, 2);
@@ -1370,11 +1477,9 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	CHECK_DMA_BUFFER(gmesa, 1);
 	WRITE(gmesa->buf, TransformMode, gmesa->TransformMode);
     }
-#if 0
     if (gmesa->dirty & GAMMA_UPLOAD_TEX0IMAGE) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0IMAGE;
         if (gmesa->CurrentTexObj[0]) {
-printf("UPLOADING TEXTURE IMAGE\n");
 	 	gammaUploadTexImages(gmesa, gmesa->CurrentTexObj[0]);
 	}
     }
@@ -1382,33 +1487,40 @@ printf("UPLOADING TEXTURE IMAGE\n");
 	gammaTextureObjectPtr curTex = gmesa->CurrentTexObj[0];
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0;
 	if (gmesa->CurrentTexObj[0]) {
-printf("UPLOADING TEXTURE STATE\n");
-	CHECK_DMA_BUFFER(gmesa, 8);
-printf("TextureReadMode 0x%x\n",curTex->TextureReadMode);
-printf("TextureColorMode 0x%x\n",curTex->TextureColorMode);
-printf("TextureAddressMode 0x%x\n",curTex->TextureAddressMode);
-printf("TextureFormat 0x%x\n",curTex->TextureFormat);
+#if 0
+gammaLoadHWMatrix(gmesa->glCtx);
+#endif
+	CHECK_DMA_BUFFER(gmesa, 20);
 	WRITE(gmesa->buf, GeometryMode, gmesa->GeometryMode | GM_TextureEnable);
 	WRITE(gmesa->buf, DeltaMode, gmesa->DeltaMode | DM_TextureEnable);
 	WRITE(gmesa->buf, TextureAddressMode, curTex->TextureAddressMode);
 	WRITE(gmesa->buf, TextureReadMode, curTex->TextureReadMode);
-	WRITE(gmesa->buf, TextureFormat, curTex->TextureFormat);
-	WRITE(gmesa->buf, TextureFilterMode, curTex->TextureFilterMode);
 	WRITE(gmesa->buf, TextureColorMode, curTex->TextureColorMode);
-	WRITE(gmesa->buf, TxBaseAddr12, curTex->image[0].offset + 0x80000);
+	WRITE(gmesa->buf, TextureFilterMode, curTex->TextureFilterMode);
+	WRITE(gmesa->buf, TextureFormat, curTex->TextureFormat);
+	WRITE(gmesa->buf, TxBaseAddr0, curTex->TextureBaseAddr[0]);
+	WRITE(gmesa->buf, TxBaseAddr1, curTex->TextureBaseAddr[1]);
+	WRITE(gmesa->buf, TxBaseAddr2, curTex->TextureBaseAddr[2]);
+	WRITE(gmesa->buf, TxBaseAddr3, curTex->TextureBaseAddr[3]);
+	WRITE(gmesa->buf, TxBaseAddr4, curTex->TextureBaseAddr[4]);
+	WRITE(gmesa->buf, TxBaseAddr5, curTex->TextureBaseAddr[5]);
+	WRITE(gmesa->buf, TxBaseAddr6, curTex->TextureBaseAddr[6]);
+	WRITE(gmesa->buf, TxBaseAddr7, curTex->TextureBaseAddr[7]);
+	WRITE(gmesa->buf, TxBaseAddr8, curTex->TextureBaseAddr[8]);
+	WRITE(gmesa->buf, TxBaseAddr9, curTex->TextureBaseAddr[9]);
+	WRITE(gmesa->buf, TxBaseAddr10, curTex->TextureBaseAddr[10]);
+	WRITE(gmesa->buf, TxBaseAddr11, curTex->TextureBaseAddr[11]);
+	WRITE(gmesa->buf, TextureCacheControl, (TCC_Enable | TCC_Invalidate));
 	} else {
-	CHECK_DMA_BUFFER(gmesa, 7);
-printf("DISABLING TEXTURE STATE\n");
+	CHECK_DMA_BUFFER(gmesa, 6);
 	WRITE(gmesa->buf, GeometryMode, gmesa->GeometryMode);
 	WRITE(gmesa->buf, DeltaMode, gmesa->DeltaMode);
 	WRITE(gmesa->buf, TextureAddressMode, TextureAddressModeDisable);
 	WRITE(gmesa->buf, TextureReadMode, TextureReadModeDisable);
 	WRITE(gmesa->buf, TextureFilterMode, TextureFilterModeDisable);
 	WRITE(gmesa->buf, TextureColorMode, TextureColorModeDisable);
-	WRITE(gmesa->buf, TextureCacheControl, (TCC_Enable | TCC_Invalidate));
 	}
     }
-#endif
 }
 
 void gammaDDUpdateHWState( GLcontext *ctx )
@@ -1430,10 +1542,8 @@ void gammaDDUpdateHWState( GLcontext *ctx )
       if ( new_state & GAMMA_NEW_DEPTH )
 	 gammaUpdateZMode( ctx );
 
-#if ENABLEFOG
       if ( new_state & GAMMA_NEW_FOG )
 	 gammaUpdateFogAttrib( ctx );
-#endif
 
       if ( new_state & GAMMA_NEW_CLIP )
 	 gammaUpdateClipping( ctx );
@@ -1490,7 +1600,7 @@ void gammaDDUpdateState( GLcontext *ctx )
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
    if ( ctx->NewState & INTERESTED ) {
-      gammaDDChooseTriRenderState( ctx );
+      gammaDDChooseRenderState( ctx );
       gammaDDChooseRasterSetupFunc( ctx );
    }
 
@@ -1562,9 +1672,7 @@ void gammaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.Enable			= gammaDDEnable;
    ctx->Driver.Finish			= gammaDDFinish;
    ctx->Driver.Flush			= gammaDDFlush;
-#if ENABLEFOG
    ctx->Driver.Fogfv			= gammaDDFogfv;
-#endif
    ctx->Driver.Hint			= NULL;
 #if ENABLELIGHTING
    ctx->Driver.Lightfv			= gammaDDLightfv; 

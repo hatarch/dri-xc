@@ -55,6 +55,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define TURN_OFF_TEXTURES_NOT
 #define DO_VALIDATE
 
+#define GAMMA_DMA_BUFFER_SIZE 4096
+
 #if 0
 #define GAMMA_DMA_SEND_FLAGS    DRM_DMA_PRIORITY
 #define GAMMA_DMA_SEND_FLAGS    DRM_DMA_BLOCK
@@ -63,10 +65,12 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define GAMMA_DMA_SEND_FLAGS    0
 #endif
 
+#if 0
 #define GAMMA_DMA_GET_FLAGS     \
     (DRM_DMA_SMALLER_OK | DRM_DMA_LARGER_OK | DRM_DMA_WAIT)
-
-#define GAMMA_DMA_BUFFER_SIZE   4096
+#else
+#define GAMMA_DMA_GET_FLAGS     DRM_DMA_WAIT
+#endif
 
 #if defined(DEBUG_DRMDMA) || defined(DEBUG_COMMANDS) || defined(DEBUG_VERBOSE)
 #include <stdio.h>
@@ -136,7 +140,8 @@ do {                                                                  \
 
 #define FLUSH_DMA_BUFFER(gcp)                                     \
 do {                                                                  \
-    if (gcp->bufCount)                                                \
+   __asm__ __volatile__ ("lock; addl $0,0(%%esp)": : :"memory");	\
+   if (gcp->bufCount)                                                \
 	PROCESS_DMA_BUFFER(gcp);                                  \
 } while (0)
 
