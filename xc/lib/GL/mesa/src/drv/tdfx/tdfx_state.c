@@ -1148,7 +1148,7 @@ void tdfxInitState( tdfxContextPtr fxMesa )
       fxMesa->TexState[i].Enabled	= 0;
    }
 
-   if ( ctx->Color.DriverDrawBuffer == GL_BACK_LEFT ) {
+   if ( ctx->Visual->DBflag) {
       fxMesa->DrawBuffer		= GR_BUFFER_BACKBUFFER;
       fxMesa->ReadBuffer		= GR_BUFFER_BACKBUFFER;
    } else {
