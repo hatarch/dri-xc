@@ -62,8 +62,6 @@
 int MGA_DEBUG = 0;
 #endif
 
-static int get_MSC( __DRIscreenPrivate * priv, int64_t * count );
-
 static GLboolean
 mgaInitDriver(__DRIscreenPrivate *sPriv)
 {
@@ -672,26 +670,24 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
 }
 
 
-
 static const struct __DriverAPIRec mgaAPI = {
-   mgaInitDriver,
-   mgaDestroyScreen,
-   mgaCreateContext,
-   mgaDestroyContext,
-   mgaCreateBuffer,
-   mgaDestroyBuffer,
-   mgaSwapBuffers,
-   mgaMakeCurrent,
-   mgaUnbindContext,
-   mgaOpenFullScreen,
-   mgaCloseFullScreen,
-
-   .GetMSC = get_MSC,
-   .WaitForMSC = driWaitForMSC32,
-   .WaitForSBC = NULL,
-   .SwapBuffersMSC = NULL
+   .InitDriver      = mgaInitDriver,
+   .DestroyScreen   = mgaDestroyScreen,
+   .CreateContext   = mgaCreateContext,
+   .DestroyContext  = mgaDestroyContext,
+   .CreateBuffer    = mgaCreateBuffer,
+   .DestroyBuffer   = mgaDestroyBuffer,
+   .SwapBuffers     = mgaSwapBuffers,
+   .MakeCurrent     = mgaMakeCurrent,
+   .UnbindContext   = mgaUnbindContext,
+   .OpenFullScreen  = mgaOpenFullScreen,
+   .CloseFullScreen = mgaCloseFullScreen,
+   .GetSwapInfo     = NULL,
+   .GetMSC          = driGetMSC32,
+   .WaitForMSC      = driWaitForMSC32,
+   .WaitForSBC      = NULL,
+   .SwapBuffersMSC  = NULL
 };
-
 
 
 /*
@@ -729,21 +725,5 @@ __driRegisterExtensions( void )
    }
 }
 
-static int
-get_MSC( __DRIscreenPrivate * priv, int64_t * count )
-{
-   drmVBlank vbl;
-   int ret;
 
-
-   /* Don't wait for anything.  Just get the current frame count. */
-
-   vbl.request.type = DRM_VBLANK_ABSOLUTE;
-   vbl.request.sequence = 0;
-
-   ret = drmWaitVBlank( priv->fd, &vbl );
-   *count = vbl.reply.sequence;
-
-   return ret;
-}
 #endif

@@ -1,3 +1,4 @@
+/* -*- mode: c; c-basic-offset: 3 -*- */
 /*
  * (c) Copyright IBM Corporation 2002
  * All Rights Reserved.
@@ -41,6 +42,7 @@
 #define VBLANK_FLAG_NO_IRQ    (1U << 7)  /* DRM has no IRQ to wait on.
 					  */
 
+extern int driGetMSC32( __DRIscreenPrivate * priv, int64_t * count );
 extern int driWaitForMSC32( __DRIdrawablePrivate *priv,
     int64_t target_msc, int64_t divisor, int64_t remainder, int64_t * msc );
 extern GLuint driGetDefaultVBlankFlags( void );
