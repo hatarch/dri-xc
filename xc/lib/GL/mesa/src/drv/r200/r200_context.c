@@ -401,8 +401,8 @@ GLboolean r200CreateContext( const __GLcontextModes *glVisual,
    rmesa->vblank_flags = (rmesa->r200Screen->irq != 0)
        ? driGetDefaultVBlankFlags() : VBLANK_FLAG_NO_IRQ;
 
-   rmesa->prefer_agp_client_texturing = 
-      (getenv("R200_AGP_CLIENT_TEXTURES") != 0);
+   rmesa->prefer_gart_client_texturing = 
+      (getenv("R200_GART_CLIENT_TEXTURES") != 0);
    
    rmesa->get_ust = (PFNGLXGETUSTPROC) glXGetProcAddress( "__glXGetUST" );
    if ( rmesa->get_ust == NULL ) {
