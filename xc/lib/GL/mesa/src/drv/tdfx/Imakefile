@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.12 2000/08/25 13:42:32 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.15 2000/10/28 01:05:22 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -29,11 +29,10 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
 		-I$(XF86DRIVERSRC)/tdfx \
-		-I../../../include -I../.. -I../../X
+		-I../../../include -I../.. -I../../X -I../common
 #endif
 
-MESA_INCLUDES = -I. -I.. -I../../include \
-		-I../../../../dri/drm
+MESA_INCLUDES = -I. -I.. -I../../include
 
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES) \
@@ -337,7 +336,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
          OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
 		$(ASMOBJS) $(TDFXOBJS) $(HIOBJS)
 
-REQUIREDLIBS = -lglide3x -lm
+REQUIREDLIBS = -l$(GLIDE3LIBNAME) MathLibrary
 #if !GlxBuiltInTdfx
 REQUIREDLIBS += -L../../../.. -lGL
 #endif

@@ -333,7 +333,6 @@ _mesa_is_legal_format_and_type( GLenum format, GLenum type )
       case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
       case GL_DEPTH_COMPONENT:
-      case GL_BGR:
          switch (type) {
             case GL_BYTE:
             case GL_UNSIGNED_BYTE:
@@ -347,6 +346,7 @@ _mesa_is_legal_format_and_type( GLenum format, GLenum type )
                return GL_FALSE;
          }
       case GL_RGB:
+      case GL_BGR:
          switch (type) {
             case GL_BYTE:
             case GL_UNSIGNED_BYTE:
@@ -629,7 +629,7 @@ _mesa_pack_rgba_span( GLcontext *ctx,
    }
    else if (!applyTransferOps && format == GL_RGB && type == GL_UNSIGNED_BYTE) {
       /* common simple case */
-      GLint i;
+      GLuint i;
       GLubyte *dest = (GLubyte *) destination;
       for (i = 0; i < n; i++) {
          dest[0] = srcRgba[i][RCOMP];
@@ -3015,7 +3015,7 @@ _mesa_unpack_depth_span( const GLcontext *ctx, GLuint n, GLdepth *dest,
                          const struct gl_pixelstore_attrib *unpacking,
                          GLboolean applyTransferOps )
 {
-   GLfloat *depth = MALLOC(n * sizeof(GLfloat));
+   GLfloat *depth = (GLfloat *) MALLOC(n * sizeof(GLfloat));
    if (!depth)
       return;
 
@@ -3146,7 +3146,7 @@ _mesa_unpack_image( GLsizei width, GLsizei height, GLsizei depth,
    }
 
    {
-      GLubyte *destBuffer = MALLOC(bytesPerRow * height * depth);
+      GLubyte *destBuffer = (GLubyte *) MALLOC(bytesPerRow * height * depth);
       GLubyte *dst;
       GLint img, row;
       if (!destBuffer)
@@ -3200,9 +3200,8 @@ _mesa_unpack_bitmap( GLint width, GLint height, const GLubyte *pixels,
    width_in_bytes = CEILING( width, 8 );
    dst = buffer;
    for (row = 0; row < height; row++) {
-      GLubyte *src = _mesa_image_address( packing, pixels, width, height,
-                                          GL_COLOR_INDEX, GL_BITMAP,
-                                          0, row, 0 );
+      GLubyte *src = (GLubyte *) _mesa_image_address(packing, pixels, width,
+                                 height, GL_COLOR_INDEX, GL_BITMAP, 0, row, 0);
       if (!src) {
          FREE(buffer);
          return NULL;
@@ -3295,7 +3294,7 @@ _mesa_pack_bitmap( GLint width, GLint height, const GLubyte *source,
    width_in_bytes = CEILING( width, 8 );
    src = source;
    for (row = 0; row < height; row++) {
-      GLubyte *dst = _mesa_image_address( packing, dest, width, height,
+      GLubyte *dst = (GLubyte *) _mesa_image_address( packing, dest, width, height,
                                           GL_COLOR_INDEX, GL_BITMAP,
                                           0, row, 0 );
       if (!dst)

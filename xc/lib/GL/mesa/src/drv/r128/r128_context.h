@@ -160,7 +160,6 @@ struct r128_context {
     */
    drmBufPtr		vert_buf;
    GLuint		num_verts;
-   GLuint		max_verts;
 
    /* Elt path
     */

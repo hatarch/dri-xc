@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.162 2000/05/31 07:14:52 eich Exp $
+XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.165 2000/11/02 16:48:05 tsi Exp $
 /******************************************************************************/
 /*
  * This file is to provide a quick method for most people to change the
@@ -254,9 +254,9 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.162 2000/05/31 07:14:52 eich Exp $
 #define XF86CardDrivers		mga glint nv tga s3virge sis rendition \
 				neomagic i740 tdfx \
 				cirrus tseng trident chips apm \
-				GlideDriver fbdev \
-				ati r128 AgpGartDrivers cyrix \
-				vga XF86OSCardDrivers XF86ExtraCardDrivers
+				GlideDriver fbdev i128 \
+				ati AgpGartDrivers DevelDrivers cyrix \
+				vesa vga XF86OSCardDrivers XF86ExtraCardDrivers
  */
 
 /*
@@ -312,6 +312,13 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.162 2000/05/31 07:14:52 eich Exp $
  * Consult your system administrator before making the X server setuid.
  *
 #define InstallXserverSetUID	NO
+ */
+
+/*
+ * To link the X server with a dynamic version of the Xfont library,
+ * uncomment this.
+ *
+#define XserverStaticFontLib	NO
  */
 
 /*

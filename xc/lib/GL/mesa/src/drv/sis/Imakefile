@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/sis/Imakefile,v 1.7 2000/08/24 22:20:08 tsi Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/sis/Imakefile,v 1.10 2000/10/20 12:57:23 alanh Exp $
 
 #include <Threads.tmpl>
 
@@ -30,7 +30,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines $(SIS_DEFINES)
-  DRI_INCLUDES = -I../../../../dri -I../../../../glx \
+ DRI_INCLUDES = -I../../../../dri -I../../../../glx \
 		-I../../../dri \
 		-I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
@@ -183,8 +183,7 @@ LinkSourceFile(xdriP.h, ../../X)
 		../../vertices.c \
 		../../winpos.c \
 		../../xform.c \
-		../../zoom.c \
-		../../X86/common_x86.c
+		../../zoom.c
 
      MESAOBJS = ../../aatriangle.o \
 		../../accum.o \
@@ -357,7 +356,7 @@ LinkSourceFile(xdriP.h, ../../X)
          OBJS = $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
 		$(ASMOBJS) $(SISOBJS) $(HIOBJS)
 
-REQUIREDLIBS += -lm
+REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInSIS
 REQUIREDLIBS += -L../../../.. -lGL -L../../../../../X11 -lX11
 #endif

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Configure.c,v 3.40 2000/08/04 16:13:24 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Configure.c,v 3.43 2000/11/03 18:46:06 eich Exp $ */
 /*
  * Copyright 2000 by Alan Hourihane, Sychdyn, North Wales.
  *
@@ -116,6 +116,7 @@ xf86AddBusDeviceToConfigure(const char *driver, BusType bus, void *busData, int 
 {
     int i, j;
     pciVideoPtr pVideo = NULL;
+    Bool isPrimary = FALSE;
 
     if (xf86DoProbe || !xf86DoConfigure || !xf86DoConfigurePass1)
 	return NULL;
@@ -130,6 +131,7 @@ xf86AddBusDeviceToConfigure(const char *driver, BusType bus, void *busData, int 
 		(DevToConfig[i].pVideo->device == pVideo->device) &&
 		(DevToConfig[i].pVideo->func == pVideo->func))
 		return NULL;
+	isPrimary = xf86IsPrimaryPci(pVideo);
 	break;
     case BUS_ISA:
 	/*
@@ -138,6 +140,7 @@ xf86AddBusDeviceToConfigure(const char *driver, BusType bus, void *busData, int 
 	 */
 	if (!xf86IsPrimaryIsa())
 	    return NULL;
+	isPrimary = TRUE;
 	for (i = 0;  i < nDevToConfig;  i++)
 	    if (!DevToConfig[i].pVideo)
 		return NULL;
@@ -158,6 +161,13 @@ xf86AddBusDeviceToConfigure(const char *driver, BusType bus, void *busData, int 
     i = nDevToConfig++;
     DevToConfig =
 	xnfrealloc(DevToConfig, nDevToConfig * sizeof(DevToConfigRec));
+#if 1
+    if (i > 0 && isPrimary) {
+        memmove(DevToConfig + 1,DevToConfig,
+	       (nDevToConfig - 1) * sizeof(DevToConfigRec));
+	i = 0;
+    } 
+#endif
     memset(DevToConfig + i, 0, sizeof(DevToConfigRec));
 
 #   define NewDevice DevToConfig[i]
@@ -291,10 +301,10 @@ configureInputSection (void)
     mouse->inp_identifier = "Mouse0";
     mouse->inp_driver = "mouse";
     mouse->inp_option_lst = 
-		addNewOption(mouse->inp_option_lst, "Protocol", DFLT_MOUSE_PROTO);
+		xf86addNewOption(mouse->inp_option_lst, "Protocol", DFLT_MOUSE_PROTO);
     mouse->inp_option_lst = 
-		addNewOption(mouse->inp_option_lst, "Device", DFLT_MOUSE_DEV);
-    ptr = (XF86ConfInputPtr)addListItem((glp)ptr, (glp)mouse);
+		xf86addNewOption(mouse->inp_option_lst, "Device", DFLT_MOUSE_DEV);
+    ptr = (XF86ConfInputPtr)xf86addListItem((glp)ptr, (glp)mouse);
     return ptr;
 }
 
@@ -338,7 +348,7 @@ configureScreenSection (int screennum)
 	display = xf86confmalloc(sizeof(XF86ConfDisplayRec));
     	memset((XF86ConfDisplayPtr)display,0,sizeof(XF86ConfDisplayRec));
 	display->disp_depth = depths[i];
-	ptr->scrn_display_lst = (XF86ConfDisplayPtr)addListItem(
+	ptr->scrn_display_lst = (XF86ConfDisplayPtr)xf86addListItem(
 				     (glp)ptr->scrn_display_lst, (glp)display);
     }
 
@@ -413,7 +423,7 @@ configureDeviceSection (int screennum)
     	memset((XF86OptionPtr)fbdev,0,sizeof(XF86OptionRec));
     	fbdev->opt_name = "UseFBDev";
 	fbdev->opt_val = "ON";
-	ptr->dev_option_lst = (XF86OptionPtr)addListItem(
+	ptr->dev_option_lst = (XF86OptionPtr)xf86addListItem(
 					(glp)ptr->dev_option_lst, (glp)fbdev);
     }
     */
@@ -439,9 +449,9 @@ configureLayoutSection (void)
 	iptr->iref_option_lst = NULL;
 	iptr->iref_inputdev_str = "Mouse0";
 	iptr->iref_option_lst =
-		addNewOption (iptr->iref_option_lst, "CorePointer", NULL);
+		xf86addNewOption (iptr->iref_option_lst, "CorePointer", NULL);
 	ptr->lay_input_lst = (XF86ConfInputrefPtr)
-		addListItem ((glp) ptr->lay_input_lst, (glp) iptr);
+		xf86addListItem ((glp) ptr->lay_input_lst, (glp) iptr);
     }
 
     {
@@ -452,9 +462,9 @@ configureLayoutSection (void)
 	iptr->iref_option_lst = NULL;
 	iptr->iref_inputdev_str = "Keyboard0";
 	iptr->iref_option_lst =
-		addNewOption (iptr->iref_option_lst, "CoreKeyboard", NULL);
+		xf86addNewOption (iptr->iref_option_lst, "CoreKeyboard", NULL);
 	ptr->lay_input_lst = (XF86ConfInputrefPtr)
-		addListItem ((glp) ptr->lay_input_lst, (glp) iptr);
+		xf86addListItem ((glp) ptr->lay_input_lst, (glp) iptr);
     }
 
     for (scrnum = 0;  scrnum < nDevToConfig;  scrnum++) {
@@ -477,7 +487,7 @@ configureLayoutSection (void)
 	    sprintf(aptr->adj_refscreen, "Screen%d", scrnum - 1);
 	}
     	ptr->lay_adjacency_lst =
-	    (XF86ConfAdjacencyPtr)addListItem((glp)ptr->lay_adjacency_lst,
+	    (XF86ConfAdjacencyPtr)xf86addListItem((glp)ptr->lay_adjacency_lst,
 					      (glp)aptr);
     }
 
@@ -533,7 +543,7 @@ configureModuleSection (void)
     	    module = xf86confmalloc(sizeof(XF86LoadRec));
     	    memset((XF86LoadPtr)module,0,sizeof(XF86LoadRec));
     	    module->load_name = *el;
-	    ptr->mod_load_lst = (XF86LoadPtr)addListItem(
+	    ptr->mod_load_lst = (XF86LoadPtr)xf86addListItem(
 					(glp)ptr->mod_load_lst, (glp)module);
     	}
 	xfree(elist);
@@ -549,12 +559,12 @@ configureFilesSection (void)
     parsePrologue (XF86ConfFilesPtr, XF86ConfFilesRec)
 
 #ifdef XFree86LOADER
-   if (xf86ModulePath && xf86ModPathFrom == X_CMDLINE)
+   if (xf86ModulePath)
        ptr->file_modulepath = strdup(xf86ModulePath);
 #endif
-   if (xf86fpFlag && defaultFontPath)
+   if (defaultFontPath)
        ptr->file_fontpath = strdup(defaultFontPath);
-   if (xf86coFlag && rgbPath)
+   if (rgbPath)
        ptr->file_rgbpath = strdup(rgbPath);
    
     return ptr;
@@ -674,13 +684,13 @@ DoConfigure()
 	XF86ConfScreenPtr ScreenPtr;
 
 	DevicePtr = configureDeviceSection(screennum);
-    	xf86config->conf_device_lst = (XF86ConfDevicePtr)addListItem(
+    	xf86config->conf_device_lst = (XF86ConfDevicePtr)xf86addListItem(
 			    (glp)xf86config->conf_device_lst, (glp)DevicePtr);
 	MonitorPtr = configureMonitorSection(screennum);
-    	xf86config->conf_monitor_lst = (XF86ConfMonitorPtr)addListItem(
+    	xf86config->conf_monitor_lst = (XF86ConfMonitorPtr)xf86addListItem(
 			    (glp)xf86config->conf_monitor_lst, (glp)MonitorPtr);
 	ScreenPtr = configureScreenSection(screennum);
-    	xf86config->conf_screen_lst = (XF86ConfScreenPtr)addListItem(
+    	xf86config->conf_screen_lst = (XF86ConfScreenPtr)xf86addListItem(
 			    (glp)xf86config->conf_screen_lst, (glp)ScreenPtr);
     }
 
@@ -700,22 +710,23 @@ DoConfigure()
 #ifdef __EMX__
 #define PATH_MAX 2048
 #endif
+        const char* configfile = XF86CONFIGFILE".new";
     	char homebuf[PATH_MAX];
     	/* getenv might return R/O memory, as with OS/2 */
     	strncpy(homebuf,home,PATH_MAX-1);
     	homebuf[PATH_MAX-1] = '\0';
     	home = homebuf;
-
+	ErrorF("CONFIGFILE %s\n",configfile);
     	if (!(filename =
 	     (char *)ALLOCATE_LOCAL(strlen(home) + 
-	  			 strlen("XF86Config.new") + 3)))
+	  			 strlen(configfile) + 3)))
 
       	if (home[0] == '/' && home[1] == '\0')
             home[0] = '\0';
-      	sprintf(filename, "%s/XF86Config.new", home);
+      	sprintf(filename, "%s/%s", home,configfile);
     }
 
-    xf86WriteConfigFile(filename, xf86config);
+    xf86writeConfigFile(filename, xf86config);
 
     xf86DoConfigurePass1 = FALSE;
     /* Try to get DDC information filled in */
@@ -755,9 +766,9 @@ DoConfigure()
 	xf86Screens[j]->scrnIndex = j;
     }
 
-    freeMonitorList(xf86config->conf_monitor_lst);
+    xf86freeMonitorList(xf86config->conf_monitor_lst);
     xf86config->conf_monitor_lst = NULL;
-    freeScreenList(xf86config->conf_screen_lst);
+    xf86freeScreenList(xf86config->conf_screen_lst);
     xf86config->conf_screen_lst = NULL;
     for (j = 0; j < xf86NumScreens; j++) {
 	XF86ConfMonitorPtr MonitorPtr;
@@ -773,13 +784,13 @@ DoConfigure()
 	    MonitorPtr = configureMonitorSection(j);
 	}
 	ScreenPtr = configureScreenSection(j);
-	xf86config->conf_monitor_lst = (XF86ConfMonitorPtr)addListItem(
+	xf86config->conf_monitor_lst = (XF86ConfMonitorPtr)xf86addListItem(
 		(glp)xf86config->conf_monitor_lst, (glp)MonitorPtr);
-	xf86config->conf_screen_lst = (XF86ConfScreenPtr)addListItem(
+	xf86config->conf_screen_lst = (XF86ConfScreenPtr)xf86addListItem(
 		(glp)xf86config->conf_screen_lst, (glp)ScreenPtr);
     }
 
-    xf86WriteConfigFile(filename, xf86config);
+    xf86writeConfigFile(filename, xf86config);
 
     ErrorF("\n");
 

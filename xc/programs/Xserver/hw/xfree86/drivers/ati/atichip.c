@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atichip.c,v 1.13 2000/08/22 21:54:29 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atichip.c,v 1.15 2000/10/10 15:16:34 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -77,9 +77,14 @@ const char *ATIChipNames[] =
     "ATI 3D Rage Mobility",
     "ATI unknown Mach64",
     "ATI Rage 128 GL",
-    "ATI Rage 128 Pro",
-    "ATI Rage 128 Mobility",
+    "ATI Rage 128 VR",
+    "ATI Rage 128 Pro GL",
+    "ATI Rage 128 Pro VR",
+    "ATI Rage 128 Mobility M3",
+    "ATI Rage 128 Mobility M4",
     "ATI unknown Rage 128"
+    "ATI Radeon",
+    "ATI Rage HDTV"
 };
 
 const char *ATIFoundryNames[] =
@@ -275,8 +280,10 @@ ATIMach64ChipID
             break;
 
         case OldChipID('G', 'V'):
+        case OldChipID('G', 'Y'):
             pATI->ChipType = OldToNewChipID(pATI->ChipType);
         case NewChipID('G', 'V'):
+        case NewChipID('G', 'Y'):
             pATI->ChipRevision =
                 GetBits(pATI->config_chip_id, CFG_CHIP_REVISION);
             pATI->Chip = ATI_CHIP_264GT2C;
@@ -485,6 +492,7 @@ ATIChipID
 
         case OldChipID('G', 'V'):  case NewChipID('G', 'V'):
         case OldChipID('G', 'W'):  case NewChipID('G', 'W'):
+        case OldChipID('G', 'Y'):  case NewChipID('G', 'Y'):
         case OldChipID('G', 'Z'):  case NewChipID('G', 'Z'):
             return ATI_CHIP_264GT2C;
 
@@ -517,9 +525,17 @@ ATIChipID
 
         case OldChipID('R', 'E'):  case NewChipID('R', 'E'):
         case OldChipID('R', 'F'):  case NewChipID('R', 'F'):
+        case OldChipID('S', 'K'):  case NewChipID('S', 'K'):
+        case OldChipID('S', 'L'):  case NewChipID('S', 'L'):
+        case OldChipID('S', 'M'):  case NewChipID('S', 'M'):
+            return ATI_CHIP_RAGE128GL;
+
         case OldChipID('R', 'K'):  case NewChipID('R', 'K'):
         case OldChipID('R', 'L'):  case NewChipID('R', 'L'):
-            return ATI_CHIP_RAGE128GL;
+        case OldChipID('S', 'E'):  case NewChipID('S', 'E'):
+        case OldChipID('S', 'F'):  case NewChipID('S', 'F'):
+        case OldChipID('S', 'G'):  case NewChipID('S', 'G'):
+            return ATI_CHIP_RAGE128VR;
 
         case OldChipID('P', 'A'):  case NewChipID('P', 'A'):
         case OldChipID('P', 'B'):  case NewChipID('P', 'B'):
@@ -527,6 +543,8 @@ ATIChipID
         case OldChipID('P', 'D'):  case NewChipID('P', 'D'):
         case OldChipID('P', 'E'):  case NewChipID('P', 'E'):
         case OldChipID('P', 'F'):  case NewChipID('P', 'F'):
+            return ATI_CHIP_RAGE128PROGL;
+
         case OldChipID('P', 'G'):  case NewChipID('P', 'G'):
         case OldChipID('P', 'H'):  case NewChipID('P', 'H'):
         case OldChipID('P', 'I'):  case NewChipID('P', 'I'):
@@ -545,17 +563,26 @@ ATIChipID
         case OldChipID('P', 'V'):  case NewChipID('P', 'V'):
         case OldChipID('P', 'W'):  case NewChipID('P', 'W'):
         case OldChipID('P', 'X'):  case NewChipID('P', 'X'):
-        case OldChipID('S', 'E'):  case NewChipID('S', 'E'):
-        case OldChipID('S', 'F'):  case NewChipID('S', 'F'):
-        case OldChipID('S', 'G'):  case NewChipID('S', 'G'):
-        case OldChipID('S', 'K'):  case NewChipID('S', 'K'):
-        case OldChipID('S', 'L'):  case NewChipID('S', 'L'):
-        case OldChipID('S', 'M'):  case NewChipID('S', 'M'):
-            return ATI_CHIP_RAGE128PRO;
+            return ATI_CHIP_RAGE128PROVR;
 
         case OldChipID('L', 'E'):  case NewChipID('L', 'E'):
         case OldChipID('L', 'F'):  case NewChipID('L', 'F'):
-            return ATI_CHIP_RAGE128MOBILITY;
+        case OldChipID('L', 'K'):  case NewChipID('L', 'K'):
+        case OldChipID('L', 'L'):  case NewChipID('L', 'L'):
+            return ATI_CHIP_RAGE128MOBILITY3;
+
+        case OldChipID('M', 'F'):  case NewChipID('M', 'F'):
+        case OldChipID('M', 'L'):  case NewChipID('M', 'L'):
+            return ATI_CHIP_RAGE128MOBILITY4;
+
+        case OldChipID('Q', 'D'):  case NewChipID('Q', 'D'):
+        case OldChipID('Q', 'E'):  case NewChipID('Q', 'E'):
+        case OldChipID('Q', 'F'):  case NewChipID('Q', 'F'):
+        case OldChipID('Q', 'G'):  case NewChipID('Q', 'G'):
+            return ATI_CHIP_RADEON;
+
+        case OldChipID('H', 'D'):  case NewChipID('H', 'D'):
+            return ATI_CHIP_HDTV;
 
         default:
             /*

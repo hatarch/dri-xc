@@ -160,7 +160,7 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr r128ctx,
    t->tObj = tObj;
 
    t->memBlock = NULL;
-   t->bufAddr = NULL;
+   t->bufAddr = 0;
 
    /* Hardware state:
     */
@@ -726,7 +726,7 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    }
 
    dwords = width * height / texelsPerDword;
-   offset = (CARD32)(t->bufAddr + t->image[level].offset);
+   offset = t->bufAddr + t->image[level].offset;
 
    /* Fix offset for AGP textures */
    if ( t->heap == R128_AGP_TEX_HEAP ) {
@@ -875,8 +875,7 @@ int r128UploadTexImages( r128ContextPtr r128ctx, r128TexObjPtr t )
       }
 
       /* Set the base offset of the texture image */
-      t->bufAddr = (unsigned char *)r128ctx->r128Screen->texOffset[heap];
-      t->bufAddr += t->memBlock->ofs;
+      t->bufAddr = r128ctx->r128Screen->texOffset[heap] + t->memBlock->ofs;
 
       maxLevel = ((t->setup.tex_size_pitch & R128_TEX_SIZE_MASK) >>
 		  R128_TEX_SIZE_SHIFT);
@@ -886,12 +885,12 @@ int r128UploadTexImages( r128ContextPtr r128ctx, r128TexObjPtr t )
       /* Set texture offsets */
       if ( t->setup.tex_cntl & R128_MIP_MAP_DISABLE ) {
 	 for ( i = 0 ; i < R128_TEX_MAXLEVELS ; i++ ) {
-	    t->setup.tex_offset[i] = (CARD32)t->bufAddr;
+	    t->setup.tex_offset[i] = t->bufAddr;
 	 }
       } else {
 	 for ( i = maxLevel ; i >= minLevel ; i-- ) {
 	    t->setup.tex_offset[i] =
-	       t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
+	       t->image[maxLevel-i].offset + t->bufAddr;
 	 }
       }
       /* Fix AGP texture offsets */

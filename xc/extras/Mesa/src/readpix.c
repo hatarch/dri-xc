@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -38,6 +39,7 @@
 #include "pixel.h"
 #include "readpix.h"
 #include "span.h"
+#include "state.h"
 #include "stencil.h"
 #include "types.h"
 #endif
@@ -655,7 +657,7 @@ static void read_rgba_pixels( GLcontext *ctx,
          dest = _mesa_image_address( packing, pixels, width, height,
                                      format, type, 0, j, 0);
 
-         _mesa_pack_rgba_span( ctx, readWidth, (const GLubyte (*)[4]) rgba,
+         _mesa_pack_rgba_span( ctx, readWidth, (CONST GLubyte (*)[4]) rgba,
                                format, type, dest, packing, GL_TRUE );
       }
    }
@@ -678,7 +680,7 @@ static void read_rgba_pixels( GLcontext *ctx,
          dest = _mesa_image_address( packing, pixels, width, height,
                                      format, type, 0, j, 0);
 
-         _mesa_pack_rgba_span( ctx, readWidth, (const GLubyte (*)[4]) rgba,
+         _mesa_pack_rgba_span( ctx, readWidth, (CONST GLubyte (*)[4]) rgba,
                                format, type, dest, packing, GL_TRUE );
       }
    }
@@ -698,6 +700,10 @@ _mesa_ReadPixels( GLint x, GLint y, GLsizei width, GLsizei height,
    if (!pixels) {
       gl_error( ctx, GL_INVALID_VALUE, "glReadPixels(pixels)" );
       return;
+   }
+
+   if (ctx->NewState) {
+      gl_update_state(ctx);
    }
 
    if (ctx->Driver.ReadPixels &&

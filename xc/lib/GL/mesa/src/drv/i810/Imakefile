@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/i810/Imakefile,v 1.9 2000/08/25 13:42:19 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/i810/Imakefile,v 1.11 2000/10/20 12:57:22 alanh Exp $
 
 #include <Threads.tmpl>
 
@@ -317,15 +317,15 @@ MESA_INCLUDES = -I. -I.. -I../../include \
       ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS) $(KATMAI_SRCS)
       ASMOBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(KATMAI_OBJS)
 
-      COMMONSRCS = ../common/mm.c ../common/hwlog.c
-      COMMONOBJS = ../common/mm.o ../common/hwlog.o
+   COMMONSRCS = ../common/mm.c ../common/hwlog.c
+   COMMONOBJS = ../common/mm.o ../common/hwlog.o
 
          SRCS = $(LOSRCS) $(DRISRCS) $(DRMSRCS) $(MESASRCS) \
 		$(ASMSRCS) $(COMMONSRCS) $(I810SRCS) $(HISRCS)
          OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
 		$(ASMOBJS) $(COMMONOBJS) $(I810OBJS) $(HIOBJS)
 
-REQUIREDLIBS += -lm
+REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInI810
 REQUIREDLIBS += -L../../../.. -lGL
 #endif

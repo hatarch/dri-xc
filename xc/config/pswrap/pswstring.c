@@ -35,9 +35,11 @@
  * 
  * Author:  Adobe Systems Incorporated
  */
+/* $XFree86: xc/config/pswrap/pswstring.c,v 1.3 2000/09/26 15:56:28 tsi Exp $ */
 
 #include <stdio.h>
 #include <ctype.h>
+#include <string.h>
 
 #include "pswpriv.h"
 #include "psw.h"

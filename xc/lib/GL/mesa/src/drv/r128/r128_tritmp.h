@@ -351,7 +351,7 @@ static void TAG(points)(GLcontext *ctx,
    int                   i;
 
 
-   for(i = first; i <= last; i++) {
+   for(i = first; i < last; i++) {
       if(VB->ClipMask[i] == 0) {
 	 if (IND & (R128_TWOSIDE_BIT|R128_OFFSET_BIT)) {
 	    r128Vertex tmp0 = r128verts[i];

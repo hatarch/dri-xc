@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/config.h,v 1.5 2000/08/04 16:13:44 eich Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/config.h,v 1.7 2000/11/03 18:46:17 eich Exp $
  */
 
 #include <X11/IntrinsicP.h>
@@ -112,7 +112,7 @@ struct _XF86SetupInfo {
     XF86SetupFunctionList *lists;
 };
 
-typedef Bool (*ConfigCheckFunction)();
+typedef Bool (*ConfigCheckFunction)(void);
 
 typedef struct _xf86cfgDevice xf86cfgDevice;
 
@@ -188,6 +188,7 @@ extern char *ident_string;
 extern XF86ConfigPtr XF86Config;
 extern char *XF86Config_path;
 extern char *XF86Module_path;
+extern char *XFree86_path;
 extern char *XF86Font_path;
 extern char *XF86RGB_path;
 extern char *XFree86Dir;

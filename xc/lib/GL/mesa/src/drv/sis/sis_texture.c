@@ -24,6 +24,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86: xc/lib/GL/mesa/src/drv/sis/sis_texture.c,v 1.5 2000/09/26 15:56:49 tsi Exp $ */
 
 /*
  * Authors:
@@ -252,7 +253,8 @@ sis_TexSubImage (GLcontext * ctx, GLenum target,
       GLuint texelSize = area->texelSize;
       GLuint copySize = texelSize * width;
 
-      src = image->Data + (xoffset + yoffset * image->Width) * texelSize;
+      src = (GLbyte *)image->Data +
+	(xoffset + yoffset * image->Width) * texelSize;
       dst = area->Data + (xoffset + yoffset * image->Width) * texelSize;
       soffset = image->Width * texelSize;
 
@@ -773,11 +775,11 @@ sis_set_texobj_parm (GLcontext * ctx, GLtextureObject * object, int hw_unit)
 
 	switch(area->memType){
 	case VIDEO_TYPE:
-	  texOffset = ((GLuint) area->Data - (GLuint) GET_FbBase (hwcx));
+	  texOffset = ((char *) area->Data - (char *) GET_FbBase (hwcx));
 	  break;
 	case AGP_TYPE:
-	  texOffset = ((GLuint) area->Data - (GLuint) GET_AGPBase (hwcx) +
-	               (GLuint) hwcx->AGPAddr);
+	  texOffset = ((char *) area->Data - (char *) GET_AGPBase (hwcx)) +
+	               (unsigned long) hwcx->AGPAddr;
           current->texture[hw_unit].hwTextureMip |= (0x40000 << i);
           break;
         default:

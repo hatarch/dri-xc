@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/Xxf86dga/XF86DGA2.c,v 1.14 2000/05/23 04:47:35 dawes Exp $ */
+/* $XFree86: xc/lib/Xxf86dga/XF86DGA2.c,v 1.16 2000/09/29 00:53:57 keithp Exp $ */
 /*
 
 Copyright (c) 1995  Jon Tombs
@@ -46,9 +46,9 @@ unsigned char* XDGAGetMappedMemory(int);
  *                                                                           *
  *****************************************************************************/
 
-static int xdga_close_display();
-static Bool xdga_wire_to_event();
-static Status xdga_event_to_wire();
+static int xdga_close_display(Display *dpy, XExtCodes *codes);
+static Bool xdga_wire_to_event(Display *dpy, XEvent *event, xEvent *wire_ev);
+static Status xdga_event_to_wire(Display *dpy, XEvent *event, xEvent *wire_ev);
 
 static XExtensionHooks xdga_extension_hooks = {
     NULL,				/* create_gc */
@@ -70,14 +70,14 @@ static XEXT_GENERATE_CLOSE_DISPLAY (xdga_close_display, xdga_info)
 XEXT_GENERATE_FIND_DISPLAY (xdga_find_display, xdga_info, 
 				   "XFree86-DGA", 
 				   &xdga_extension_hooks, 
-				   XF86DGANumberEvents, NULL)
+				   0, NULL)
 
 
 static Status
 xdga_event_to_wire(
   Display *dpy,
   XEvent *event,
-  dgaEvent *wire
+  xEvent *wire_ev
 ){
     return True;
 }
@@ -86,8 +86,9 @@ static Bool
 xdga_wire_to_event(
   Display *dpy,
   XEvent *event,
-  dgaEvent *wire
+  xEvent *wire_ev
 ){
+  dgaEvent *wire = (dgaEvent *) wire_ev;
   XDGAButtonEvent *bevent;
   XDGAKeyEvent *kevent;
   XDGAMotionEvent *mevent;
@@ -177,7 +178,18 @@ Bool XDGAQueryVersion(
     UnlockDisplay(dpy);
     SyncHandle();
     if (*majorVersion >= 2)
+    {
+	int i, j;
+
+	for (i = 0, j = info->codes->first_event;
+	     i < XF86DGANumberEvents;
+	     i++, j++) 
+	{
+	    XESetWireToEvent (dpy, j, xdga_wire_to_event);
+	    XESetEventToWire (dpy, j, xdga_event_to_wire);
+	}
 	XDGASetClientVersion(dpy);
+    }
     return True;
 }
 
@@ -228,7 +240,8 @@ Bool XDGAOpenFramebuffer(
 	_XRead(dpy, deviceName, rep.length << 2);
     }
 
-    ret = XDGAMapFramebuffer(screen, deviceName, (unsigned char*)rep.mem1, 
+    ret = XDGAMapFramebuffer(screen, deviceName,
+				(unsigned char*)(long)rep.mem1, 
 				rep.size, rep.offset, rep.extra);
 
     if(deviceName)

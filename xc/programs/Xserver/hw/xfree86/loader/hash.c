@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/hash.c,v 1.12 1999/03/14 03:22:13 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/hash.c,v 1.13 2000/09/26 15:57:18 tsi Exp $ */
 
 /*
  *
@@ -258,7 +258,7 @@ unsigned long address;
     entry=LoaderHashFindNearest(address);
     if (entry) {
 	const char *module, *section;
-#ifdef __alpha__
+#if defined(__alpha__) || defined(__ia64__)
 	ErrorF("0x%016lx %s+%lx\n", entry->address, entry->name,
 		   address - (unsigned long) entry->address);
 #else
@@ -278,7 +278,7 @@ LoaderPrintItem(itemPtr pItem)
 {
     if (pItem) {
 	const char *module, *section;
-#ifdef __alpha__
+#if defined(__alpha__) || defined(__ia64__)
 	ErrorF("0x%016lx %s\n", pItem->address, pItem->name);
 #else
 	ErrorF("0x%lx %s\n", pItem->address, pItem->name);

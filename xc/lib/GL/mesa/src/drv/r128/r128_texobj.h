@@ -56,7 +56,7 @@ struct r128_tex_obj {
    struct gl_texture_object *tObj;	/* Mesa texture object */
 
    PMemBlock		memBlock;	/* Memory block containing texture */
-   unsigned char	*bufAddr;	/* Offset to start of locally
+   CARD32		bufAddr;	/* Offset to start of locally
 					   shared texture block */
 
    CARD32		dirty_images;	/* Flags for whether or not

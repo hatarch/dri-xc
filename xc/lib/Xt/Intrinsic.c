@@ -32,7 +32,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION  WITH
 THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ******************************************************************/
-/* $XFree86: xc/lib/Xt/Intrinsic.c,v 3.15 2000/09/19 12:46:06 eich Exp $ */
+/* $XFree86: xc/lib/Xt/Intrinsic.c,v 3.16 2000/09/27 18:49:59 keithp Exp $ */
 
 /*
 
@@ -1241,7 +1241,6 @@ static char *ExtractLocaleName(lang)
 # endif
 # ifdef STARTCHAR
     if (start && (start = strchr (start, STARTCHAR))) 
-        start++;
 # elif  defined (STARTSTR)
     if (start && (start = strstr (start,STARTSTR)))
 # endif

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/gamma/Imakefile,v 1.13 2000/08/24 22:20:06 tsi Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/gamma/Imakefile,v 1.14 2000/10/20 12:57:22 alanh Exp $
 
 #include <Threads.tmpl>
 
@@ -59,7 +59,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		gamma_xmesa.c \
 		gamma_init.c \
 		gamma_matrix.c \
-                gamma_inithw.c \
+		gamma_inithw.c \
 		gamma_texture.c \
 		/* gamma_dlist.c */
 
@@ -67,7 +67,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		gamma_xmesa.o \
 		gamma_init.o \
 		gamma_matrix.o \
-                gamma_inithw.o \
+		gamma_inithw.o \
 		gamma_texture.o \
 		/* gamma_dlist.o */
 
@@ -317,7 +317,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
          OBJS = $(LOWOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
 		$(ASMOBJS) $(GAMMAOBJS) $(HIOBJS)
 
-REQUIREDLIBS += -lm
+REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInGamma
 REQUIREDLIBS += -L../../../.. -lGL
 #endif

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.61 2000/08/21 00:36:37 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.65 2000/10/24 22:45:06 dawes Exp $ */
 /*
  * MGA Millennium (MGA2064W) functions
  *
@@ -187,11 +187,11 @@ typedef struct {
     int			YDstOrg;
     int			DstOrg;
     int			SrcOrg;
-    CARD32		IOAddress;
-    CARD32		FbAddress;
-    CARD32		ILOADAddress;
+    unsigned long	IOAddress;
+    unsigned long	FbAddress;
+    unsigned long	ILOADAddress;
     int			FbBaseReg;
-    CARD32		BiosAddress;
+    unsigned long	BiosAddress;
     MessageType		BiosFrom;
     unsigned char *     IOBase;
     unsigned char *     IOBaseDense;
@@ -271,6 +271,7 @@ typedef struct {
     int			expandY;
 #ifdef XF86DRI
     int 		agp_mode;
+    Bool		ReallyUseIrqZero;
     Bool		have_quiescense;
     Bool 		directRenderingEnabled;
     DRIInfoPtr 		pDRIInfo;
@@ -296,7 +297,10 @@ typedef struct {
     int			allowedWidth;
     void		(*VideoTimerCallback)(ScrnInfoPtr, Time);
     void		(*PaletteLoadCallback)(ScrnInfoPtr);
+    void		(*RenderCallback)(ScrnInfoPtr);
+    Time		RenderTime;
     MGAPaletteInfo	palinfo[256];  /* G400 hardware bug workaround */
+    FBLinearPtr		LinearScratch;
 } MGARec, *MGAPtr;
 
 #ifdef XF86DRI
@@ -361,6 +365,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen);
 void MGADRICloseScreen(ScreenPtr pScreen);
 Bool MGADRIFinishScreenInit(ScreenPtr pScreen);
 void MGASwapContext(ScreenPtr pScreen);
+void MGASwapContext_shared(ScreenPtr pScreen);
 Bool mgaConfigureWarp(ScrnInfoPtr pScrn);
 unsigned int mgaInstallMicrocode(ScreenPtr pScreen, int agp_offset);
 unsigned int mgaGetMicrocodeSize(ScreenPtr pScreen);

@@ -295,7 +295,6 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
    r128ctx->multitex = 0;
    r128ctx->vertsize = 8;
    r128ctx->vc_format = R128_TEX0_VERTEX_FORMAT;
-   r128ctx->max_verts = R128_TEX0_VB_MAX;
    r128ctx->tmu_source[0] = 0;
    r128ctx->tmu_source[1] = 1;
    r128ctx->tex_dest[0] = R128_TEX0_BIT;
@@ -310,7 +309,6 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
 	 r128ctx->multitex = 1;
 	 r128ctx->vertsize = 10;
 	 r128ctx->vc_format = R128_TEX1_VERTEX_FORMAT;
-	 r128ctx->max_verts = R128_TEX1_VB_MAX;
 	 index |= R128_TEX1_BIT;
       } else {
 	 /* Just a funny way of doing single texturing.

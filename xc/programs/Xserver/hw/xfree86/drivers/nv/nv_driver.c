@@ -24,7 +24,7 @@
 /* Hacked together from mga driver and 3.3.4 NVIDIA driver by Jarno Paananen
    <jpaana@s2.org> */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.46 2000/08/15 22:05:01 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.49 2000/11/03 18:46:12 eich Exp $ */
 
 #include "nv_include.h"
 
@@ -35,6 +35,10 @@
 #include "nvvga.h"
 
 #include "xf86int10.h"
+#ifdef RENDER
+#include "picturestr.h"
+#endif
+
 /*
  * Forward definitions for the functions that make up the driver.
  */
@@ -171,6 +175,9 @@ static const char *cfbSymbols[] = {
 static const char *fbSymbols[] = {
     "fbScreenInit",
     "fbBres",
+#ifdef RENDER
+    "fbPictureInit",
+#endif
     NULL
 };
 #endif
@@ -197,6 +204,13 @@ static const char *ddcSymbols[] = {
 #if NVuseI2C
     "xf86DoEDID_DDC2",
 #endif
+    NULL
+};
+
+static const char *vbeSymbols[] = {
+    "VBEInit",
+    "vbeDoEDID",
+    "vbeFree",
     NULL
 };
 
@@ -366,7 +380,7 @@ nvSetup(pointer module, pointer opts, int *errmaj, int *errmin)
                           fbSymbols,
 #endif                          
                           ramdacSymbols, shadowSymbols,
-                          i2cSymbols, ddcSymbols,
+                          i2cSymbols, ddcSymbols, vbeSymbols,
                           fbdevHWSymbols, int10Symbols, NULL);
 
         /*
@@ -541,10 +555,13 @@ static Bool
 NVEnterVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+    NVPtr pNv = NVPTR(pScrn);
+    vgaHWPtr hwp = VGAHWPTR(pScrn);
 
     DEBUG(xf86DrvMsg(scrnIndex, X_INFO, "NVEnterVT\n"));
 
-    RivaEnterLeave(pScrn, TRUE);
+    vgaHWUnlock(hwp);
+    pNv->riva.LockUnlock(&pNv->riva, 0);
     if (!NVModeInit(pScrn, pScrn->currentMode))
         return FALSE;
     NVAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
@@ -572,10 +589,14 @@ static void
 NVLeaveVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+    NVPtr pNv = NVPTR(pScrn);
+    vgaHWPtr hwp = VGAHWPTR(pScrn);
+
     DEBUG(xf86DrvMsg(scrnIndex, X_INFO, "NVLeaveVT\n"));
 
     NVRestore(pScrn);
-    RivaEnterLeave(pScrn, FALSE);
+    pNv->riva.LockUnlock(&pNv->riva, 1);
+    vgaHWLock(hwp);
 }
 
 /*
@@ -597,11 +618,12 @@ NVCloseScreen(int scrnIndex, ScreenPtr pScreen)
 
     if (pScrn->vtSema) {
         NVRestore(pScrn);
+        pNv->riva.LockUnlock(&pNv->riva, 1);
         vgaHWLock(hwp);
-        NVUnmapMem(pScrn);
-        vgaHWUnmapMem(pScrn);
     }
 
+    NVUnmapMem(pScrn);
+    vgaHWUnmapMem(pScrn);
     if (pNv->AccelInfoRec)
         XAADestroyInfoRec(pNv->AccelInfoRec);
     if (pNv->CursorInfoRec)
@@ -654,11 +676,43 @@ NVdoDDC(ScrnInfoPtr pScrn)
     NVPtr pNv;
     NVRamdacPtr NVdac;
     xf86MonPtr MonInfo = NULL;
-
+#if 0
+    vbeInfoPtr pVbe;
+#endif
     hwp = VGAHWPTR(pScrn);
     pNv = NVPTR(pScrn);
     NVdac = &pNv->Dac;
 
+    /* Load DDC if we have the code to use it */
+    /* This gives us DDC1 */
+    if (xf86LoadSubModule(pScrn, "ddc")) {
+      xf86LoaderReqSymLists(ddcSymbols, NULL);
+    } else {
+      /* ddc module not found, we can do without it */
+      pNv->ddc1Read = NULL;
+      
+      /* Without DDC, we have no use for the I2C bus */
+      pNv->i2cInit = NULL;
+      return NULL;
+    }
+
+#if 0 /* for some reason vbe messes up modes */
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+        xf86LoaderReqSymLists(vbeSymbols,NULL);
+	pVbe = VBEInit(pNv->pInt,pNv->pEnt->index);
+	if (pVbe) {
+	    MonInfo = xf86PrintEDID(vbeDoEDID(pVbe,NULL));
+	    vbeFree(pVbe);
+	    if (MonInfo) {
+	        xf86SetDDCproperties(pScrn,MonInfo);
+		return MonInfo;
+	    }
+	}
+    } 
+#endif
+     if (pNv->pInt)
+         xf86FreeInt10(pNv->pInt);
+     pNv->pInt = NULL;
     if (!pNv->Primary) {
         /* XXX Need to write an NV mode ddc1SetSpeed */
         if (pNv->DDC1SetSpeed == vgaHWddc1SetSpeed) {
@@ -672,10 +726,23 @@ NVdoDDC(ScrnInfoPtr pScrn)
     NVSave(pScrn);
 
     /* Enable access to extended registers */
-    RivaEnterLeave(pScrn, TRUE);
+    vgaHWUnlock(hwp);
+    pNv->riva.LockUnlock(&pNv->riva, 0);
 
     /* It is now safe to talk to the card */
 #if NVuseI2C
+    /* - DDC can use I2C bus */
+    /* Load I2C if we have the code to use it */
+    if (pNv->i2cInit) {
+        if ( xf86LoadSubModule(pScrn, "i2c") ) {
+            xf86LoaderReqSymLists(i2cSymbols,NULL);
+        } else {
+            /* i2c module not found, we can do without it */
+            pNv->i2cInit = NULL;
+            pNv->I2C = NULL;
+        }
+    }
+
     /* Initialize I2C bus - used by DDC if available */
     if (pNv->i2cInit) {
         pNv->i2cInit(pScrn);
@@ -695,14 +762,15 @@ NVdoDDC(ScrnInfoPtr pScrn)
 #endif /* NVuseI2C */
         /* Read and output monitor info using DDC1 */
         if (pNv->ddc1Read && pNv->DDC1SetSpeed) {
+#if 0
             MonInfo = xf86DoEDID_DDC1(pScrn->scrnIndex, pNv->DDC1SetSpeed,
                                       pNv->ddc1Read );
             xf86DrvMsg(pScrn->scrnIndex, X_INFO, "DDC Monitor info: %p\n",
                        MonInfo);
             xf86PrintEDID( MonInfo );
             xf86DrvMsg(pScrn->scrnIndex, X_INFO, "end of DDC Monitor info\n\n");
+#endif
         }
-
     /* Restore previous state */
     NVRestore(pScrn);
 
@@ -755,17 +823,6 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     if (pNv->pEnt->location.type != BUS_PCI)
 	return FALSE;
  
-    /* Initialize the card through int10 interface if needed */
-    if ( xf86LoadSubModule(pScrn, "int10")){
-        xf86Int10InfoPtr pInt;
-
-	xf86LoaderReqSymLists(int10Symbols, NULL);
-
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
-        pInt = xf86InitInt10(pNv->pEnt->index);
-        xf86FreeInt10(pInt);
-    }
-   
     /* Find the PCI info for this screen */
     pNv->PciInfo = xf86GetPciInfoForEntity(pNv->pEnt->index);
     pNv->PciTag = pciTag(pNv->PciInfo->bus, pNv->PciInfo->device,
@@ -773,6 +830,18 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
 
     pNv->Primary = xf86IsPrimaryPci(pNv->PciInfo);
 
+    /* Initialize the card through int10 interface if needed */
+#if 0
+     if ( !pNv->Primary &&)
+#endif
+       if (xf86LoadSubModule(pScrn, "int10")){
+ 
+ 	xf86LoaderReqSymLists(int10Symbols, NULL);
+ 
+         xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
+         pNv->pInt = xf86InitInt10(pNv->pEnt->index);
+     }
+   
     {
         resRange vgaio[] =      { {ResShrIoBlock,0x3B0,0x3BB},
                                   {ResShrIoBlock,0x3C0,0x3DF},
@@ -1107,36 +1176,39 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
 	
     pNv->FbMapSize = pScrn->videoRam * 1024;
 
-    /* Load DDC if we have the code to use it */
-    /* This gives us DDC1 */
-    if (pNv->ddc1Read || pNv->i2cInit) {
-        if (xf86LoadSubModule(pScrn, "ddc")) {
-            xf86LoaderReqSymLists(ddcSymbols, NULL);
-        } else {
-            /* ddc module not found, we can do without it */
-            pNv->ddc1Read = NULL;
-
-            /* Without DDC, we have no use for the I2C bus */
-            pNv->i2cInit = NULL;
-        }
-    }
-#if NVuseI2C
-    /* - DDC can use I2C bus */
-    /* Load I2C if we have the code to use it */
-    if (pNv->i2cInit) {
-        if ( xf86LoadSubModule(pScrn, "i2c") ) {
-            xf86LoaderReqSymLists(i2cSymbols,NULL);
-        } else {
-            /* i2c module not found, we can do without it */
-            pNv->i2cInit = NULL;
-            pNv->I2C = NULL;
-        }
-    }
-#endif /* NVuseI2C */
-
     /* Read and print the Monitor DDC info */
     pScrn->monitor->DDC = NVdoDDC(pScrn);
-
+#if 0
+    /*
+     * This code was for testing. It will be removed as soon
+     * as this is integrated into the common level.
+     */
+    if ((!pScrn->monitor->nHsync || !pScrn->monitor->nVrefresh)
+ 	&& pScrn->monitor->DDC) {
+ 	int i;
+ 	int h = (!pScrn->monitor->nHsync) ? 0 : -1;
+ 	int v = (!pScrn->monitor->nVrefresh) ? 0 : -1;
+ 	xf86MonPtr pMon = (xf86MonPtr)pScrn->monitor->DDC;
+ 	for (i = 0; i < DET_TIMINGS; i++) {
+ 	    if (pMon->det_mon[i].type == DS_RANGES) {
+ 		if (h != -1) {
+ 		    pScrn->monitor->hsync[h].lo
+ 			= pMon->det_mon[i].section.ranges.min_h;
+ 		    pScrn->monitor->hsync[h++].hi
+ 			= pMon->det_mon[i].section.ranges.max_h;
+ 		}
+ 		if (v != -1) {
+ 		    pScrn->monitor->vrefresh[v].lo
+ 			= pMon->det_mon[i].section.ranges.min_v;
+ 		    pScrn->monitor->vrefresh[v++].hi
+ 			= pMon->det_mon[i].section.ranges.max_v;
+ 		}
+ 	    }
+ 	}
+ 	if (h != -1) pScrn->monitor->nHsync = h;
+ 	if (v != -1) pScrn->monitor->nVrefresh = v;
+     }     
+#endif
     /*
      * If the driver can do gamma correction, it should call xf86SetGamma()
      * here.
@@ -1504,6 +1576,8 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    return FALSE;
     } else {
 	/* Save the current state */
+        vgaHWUnlock(hwp);
+        pNv->riva.LockUnlock(&pNv->riva, 0);
 	NVSave(pScrn);
 	/* Initialise the first mode */
 	if (!NVModeInit(pScrn, pScrn->currentMode))
@@ -1545,6 +1619,8 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
         if (!miSetVisualTypes(pScrn->depth, 
                               miGetDefaultVisualMask(pScrn->depth),
                               pScrn->rgbBits, pScrn->defaultVisual))
+            return FALSE;
+        if (!miSetPixmapDepths ())
             return FALSE;
     }
 
@@ -1596,6 +1672,10 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
             ret = fbScreenInit(pScreen, FBStart, pScrn->virtualX,
                                pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
                                displayWidth, pScrn->bitsPerPixel);
+#ifdef RENDER
+            if (ret)
+                fbPictureInit (pScreen, 0, 0);
+#endif
             break;
 #endif           
         default:

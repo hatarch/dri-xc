@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/ativersion.h,v 1.22 2000/08/31 19:03:59 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/ativersion.h,v 1.26 2000/11/02 16:55:29 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -24,14 +24,14 @@
 #ifndef ___ATIVERSION_H___
 #define ___ATIVERSION_H___ 1
 
-#define ATI_NAME            "ATI"
-#define ATI_DRIVER_NAME     "ati"
+#define ATI_NAME          "ATI"
+#define ATI_DRIVER_NAME   "ati"
 
-#define ATI_VERSION_NAME    "6.0.5"
+#define ATI_VERSION_NAME  "6.2.0"
 
-#define ATI_VERSION_MAJOR   6
-#define ATI_VERSION_MINOR   0
-#define ATI_VERSION_PATCH   5
+#define ATI_VERSION_MAJOR 6
+#define ATI_VERSION_MINOR 2
+#define ATI_VERSION_PATCH 0
 
 #define ATI_VERSION_CURRENT \
     ((ATI_VERSION_MAJOR << 20) | (ATI_VERSION_MINOR << 10) | ATI_VERSION_PATCH)

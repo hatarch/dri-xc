@@ -45,7 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R128_DATE	"20001115"
+#define R128_DATE	"20001127"
 
 /* Return the current color buffer size */
 static void r128DDGetBufferSize( GLcontext *ctx,

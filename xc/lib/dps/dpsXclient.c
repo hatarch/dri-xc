@@ -35,10 +35,12 @@
  * 
  * Author:  Adobe Systems Incorporated
  */
+/* $XFree86: xc/lib/dps/dpsXclient.c,v 1.3 2000/09/26 15:56:59 tsi Exp $ */
 
 #include <stdlib.h>
 #include <unistd.h>	/* sleep() */
 #include <stdio.h>
+#include <string.h>
 #include <ctype.h>
 
 #ifdef VMS

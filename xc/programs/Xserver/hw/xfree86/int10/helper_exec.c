@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_exec.c,v 1.5 2000/07/13 21:31:38 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_exec.c,v 1.9 2000/11/03 18:46:16 eich Exp $ */
 /*
  *                   XFree86 int10 module
  *   execute BIOS int 10h calls in x86 real mode environment
@@ -23,7 +23,7 @@
 #include "int10Defines.h"
 #include "xf86int10.h"
 
-#ifndef _PC
+#if !defined (_PC) && !defined (_PC_PCI)
 static int pciCfg1in(CARD16 addr, CARD32 *val);
 static int pciCfg1out(CARD16 addr, CARD32 val);
 #endif
@@ -44,7 +44,7 @@ setup_int(xf86Int10InfoPtr pInt)
     X86_ESI = (CARD32) pInt->si;
     X86_EDI = (CARD32) pInt->di;
     X86_ES  = (CARD32) pInt->es;
-    X86_EBP = 0;
+    X86_EBP = (CARD32) pInt->bp;
     X86_EIP = 0;
     X86_CS = 0x60;               /* address of 'hlt' */               
     X86_ESP = 0x100;
@@ -65,6 +65,7 @@ finish_int(xf86Int10InfoPtr pInt)
     pInt->dx = (CARD16) X86_EDX;
     pInt->si = (CARD16) X86_ESI;
     pInt->di = (CARD16) X86_EDI;
+    pInt->bp = (CARD16) X86_EBP;
     pInt->flags = (CARD16) X86_FLAGS;
 }
 
@@ -254,7 +255,7 @@ run_bios_int(int num, xf86Int10InfoPtr pInt)
     CARD32 eflags;
 #ifndef _PC
     /* check if bios vector is initialized */
-    if (MEM_RW(pInt,(num<<2)+2) == 0xF000) { /* SYS_BIOS_SEG ?*/
+    if (MEM_RW(pInt,(num<<2)+2) == (SYS_BIOS >> 4)) { /* SYS_BIOS_SEG ?*/
 #ifdef PRINT_INT
         ErrorF("card BIOS not loaded\n");
 #endif
@@ -435,7 +436,7 @@ port_rep_outl(xf86Int10InfoPtr pInt,
     return (dst-base);
 }
 
-#if defined(PRINT_PORT) || !defined(_PC)
+#if defined(PRINT_PORT) || (!defined(_PC) && !defined(_PC_IO))
 CARD8
 x_inb(CARD16 port)
 {
@@ -483,7 +484,7 @@ x_inl(CARD16 port)
 {
     CARD32 val;
 
-#ifndef _PC
+#if !defined  (_PC) && !defined (_PC_PCI)
     if (!pciCfg1in(port,&val))
 #endif
     val = inl(port);
@@ -500,7 +501,7 @@ x_outl(CARD16 port, CARD32 val)
 #ifdef PRINT_PORT
     ErrorF(" outl(%#x, %8.8x)\n",port,val);
 #endif
-#ifndef _PC
+#if !defined  (_PC) && !defined (_PC_PCI)
             if (!pciCfg1out(port,val))
 #endif
 	    outl(port,val);
@@ -543,7 +544,7 @@ Mem_wl(int addr,CARD32 val)
     Int10Current->mem->wl(Int10Current,addr,val);
 }
 
-#ifndef _PC
+#if !defined  (_PC) && !defined (_PC_PCI)
 static CARD32 PciCfg1Addr = 0;
 
 #define TAG(Cfg1Addr) (Cfg1Addr & 0xffff00)
@@ -577,6 +578,16 @@ pciCfg1out(CARD16 addr, CARD32 val)
     return 0;
 }
 #endif
+
+CARD8
+bios_checksum(CARD8 *start, int size)
+{
+    CARD8 sum = 0;
+
+    while (size-- > 0)
+	sum += *start++;
+    return sum;
+}
 
 /*
  * Lock/Unlock legacy VGA. Some Bioses try to be very clever and make

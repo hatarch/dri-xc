@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaInitAccel.c,v 1.24 2000/06/20 05:08:49 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaInitAccel.c,v 1.27 2000/10/21 22:26:20 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "xf86.h"
@@ -12,6 +12,7 @@
 #include "xaalocal.h"
 #include "xf86fbman.h"
 #include "servermd.h"
+
 
 /*
  * XAA Config options
@@ -131,9 +132,6 @@ XAAInitAccel(ScreenPtr pScreen, XAAInfoRecPtr infoRec)
         if(!XAAInitStateWrap(pScreen, infoRec)) return FALSE;
     }
    
-    if(!infoRec->FullPlanemask)
-	infoRec->FullPlanemask =  (1 << pScrn->depth) - 1;
-
     if (serverGeneration == 1)
 	xf86DrvMsg(index, X_INFO, 
 		"Using XFree86 Acceleration Architecture (XAA)\n");
@@ -431,6 +429,20 @@ XAAInitAccel(ScreenPtr pScreen, XAAInfoRecPtr infoRec)
 	infoRec->SubsequentImageWriteScanline = NULL;
     }
 
+#ifndef __i386__
+   /* XAA makes some unaligned accesses when clipping is not available */
+   #define CLIP_FLAGS (LEFT_EDGE_CLIPPING | LEFT_EDGE_CLIPPING_NEGATIVE_X)
+   if(HaveImageWriteRect &&
+      ((infoRec->ImageWriteFlags & CLIP_FLAGS) != CLIP_FLAGS))
+   {
+        HaveImageWriteRect = FALSE;
+   }
+   if(HaveScanlineImageWriteRect &&
+      ((infoRec->ScanlineImageWriteFlags & CLIP_FLAGS) != CLIP_FLAGS))
+   {
+        HaveScanlineImageWriteRect = FALSE;
+   }
+#endif
 
     if (serverGeneration == 1) {
 	if(HaveScreenToScreenCopy)
@@ -1190,6 +1202,16 @@ XAAInitAccel(ScreenPtr pScreen, XAAInfoRecPtr infoRec)
 	   infoRec->ComputeDash = XAAComputeDash;
     }
 
+#ifdef RENDER
+    /* Render stuff */
+    if(!infoRec->Composite &&
+       infoRec->SetupForCPUToScreenAlphaTexture &&
+       infoRec->SubsequentCPUToScreenAlphaTexture)
+    {
+	infoRec->Composite = XAADoComposite;
+    }
+	
+#endif
 
     /************  Validation Functions **************/
 
@@ -1321,9 +1343,8 @@ XAAInitAccel(ScreenPtr pScreen, XAAInfoRecPtr infoRec)
 	infoRec->PolylinesMask = 
 		infoRec->FillSpansMask | GCLineStyle | GCLineWidth;
 
-	if(infoRec->PolySegmentThinDashed || infoRec->PolylinesThinDashed)
+	if(infoRec->PolySegmentThinDashed || infoRec->PolylinesThinDashed) 
 	    infoRec->PolylinesMask |= GCDashList;
-
 	if(compositeFlags & NO_PLANEMASK)
 	    infoRec->PolylinesMask |= GCPlaneMask;
 	if((compositeFlags & GXCOPY_ONLY) ||

@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/fxddspan.c,v 1.1 2000/09/24 13:51:14 alanh Exp $ */
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
@@ -1216,7 +1217,7 @@ typedef struct
     void *lfbPtr;
     void *lfbWrapPtr;
     FxU32 LFBStrideInElts;
-    FxU32 firstWrappedX;
+    GLint firstWrappedX;
 }
 LFBParameters;
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PciInfo.h,v 1.72 2000/09/13 15:47:31 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PciInfo.h,v 1.76 2000/11/02 22:15:46 robin Exp $ */
 /*
  * PCI Probe
  *
@@ -233,6 +233,10 @@
 #define PCI_CHIP_RAGE128ML	0x4D4C
 #define PCI_CHIP_RAGE128PF	0x5046
 #define PCI_CHIP_RAGE128PR	0x5052
+#define PCI_CHIP_RADEON_QD	0x5144
+#define PCI_CHIP_RADEON_QE	0x5145
+#define PCI_CHIP_RADEON_QF	0x5146
+#define PCI_CHIP_RADEON_QG	0x5147
 #define PCI_CHIP_RAGE128RE	0x5245
 #define PCI_CHIP_RAGE128RF	0x5246
 #define PCI_CHIP_RAGE128RK	0x524B
@@ -783,6 +787,10 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_RAGE128ML,	"Rage 128 Mobility ML",0},
 				{PCI_CHIP_RAGE128PF,	"Rage 128 Pro PF",0},
 				{PCI_CHIP_RAGE128PR,	"Rage 128 Pro PR",0},
+				{PCI_CHIP_RADEON_QD,	"Radeon QD",0},
+				{PCI_CHIP_RADEON_QE,	"Radeon QE",0},
+				{PCI_CHIP_RADEON_QF,	"Radeon QF",0},
+				{PCI_CHIP_RADEON_QG,	"Radeon QG",0},
 				{PCI_CHIP_RAGE128RE,	"Rage 128 RE",0},
 				{PCI_CHIP_RAGE128RF,	"Rage 128 RF",0},
 				{PCI_CHIP_RAGE128RK,	"Rage 128 RK",0},
@@ -1003,8 +1011,8 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
     {PCI_VENDOR_NUMNINE, {
 				{PCI_CHIP_I128,		"Imagine 128",0},
 				{PCI_CHIP_I128_2,	"Imagine 128 II",0},
-				{PCI_CHIP_I128_T2R,	"Imagine 128 T2R",0},
-				{PCI_CHIP_I128_T2R4,	"Imagine 128 T2R4",0},
+				{PCI_CHIP_I128_T2R,	"Imagine 128 Rev 3D T2R",0},
+				{PCI_CHIP_I128_T2R4,	"Imagine 128 Rev IV T2R4",0},
 				{0x0000,		NULL,0}}},
 #ifdef VENDOR_INCLUDE_NONVIDEO
     {PCI_VENDOR_UMC,	{
@@ -1078,6 +1086,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
     {PCI_VENDOR_SUN, {
                                 {0x1000,		"EBUS",0 },
 				{0x1001,		"Happy Meal",0 },
+				{0x5000,		"Advanced PCI bridge",0 },
 				{0x8000,		"PCI Bus Module",0 },
 				{0x0000,		NULL,0}}},
     {PCI_VENDOR_CMD, {
