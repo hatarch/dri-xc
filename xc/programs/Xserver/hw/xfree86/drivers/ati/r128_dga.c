@@ -217,7 +217,7 @@ R128DGAInit(ScreenPtr pScreen)
    info->DGAFuncs.BlitTransRect      = NULL;
 
    if (info->accel) {
-      info->DGAFuncs.Sync            = R128WaitForIdle;
+      info->DGAFuncs.Sync            = info->accel->Sync;
       if (info->accel->SetupForSolidFill &&
 	  info->accel->SubsequentSolidFillRect)
 	info->DGAFuncs.FillRect      = R128_FillRect;
