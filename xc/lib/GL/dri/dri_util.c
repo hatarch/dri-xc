@@ -1054,6 +1054,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     }
     psp->display = dpy;
     psp->myNum = scrn;
+    psp->psc = psc;
 
     psp->numConfigs = numConfigs;
     psp->configs = configs;

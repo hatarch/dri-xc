@@ -510,6 +510,12 @@ struct __DRIscreenPrivateRec {
     int numConfigs;		/**< Number of visuals. */
     __GLXvisualConfig *configs;	/**< Visuals list pointer. */
     /*@}*/
+
+    /**
+     * Pointer back to the \c __DRIscreen that contains this structure.
+     */
+
+    __DRIscreen *psc;
 };
 
 
