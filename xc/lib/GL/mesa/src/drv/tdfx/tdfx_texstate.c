@@ -681,6 +681,7 @@ SetupTexEnvNapalm(GLcontext *ctx, GLboolean useIteratedRGBA,
                         * choose to not add the - 1/2.
                         */
                         Bmode_A = GR_FUNC_MODE_ONE_MINUS_X;
+                        return GL_FALSE;
                     }
                 }
                 C_A = D_A = GR_CMBX_ZERO;
