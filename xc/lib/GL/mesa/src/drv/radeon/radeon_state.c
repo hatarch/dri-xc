@@ -92,6 +92,7 @@ static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLboolean fallback = GL_FALSE;
 
    switch ( mode ) {
    case GL_FUNC_ADD_EXT:
@@ -105,9 +106,11 @@ static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
       break;
 
    default:
-      FALLBACK( rmesa, RADEON_FALLBACK_BLEND_EQ, GL_TRUE );
-      return;
+      fallback = GL_TRUE;
+      break;
    }
+
+   FALLBACK( rmesa, RADEON_FALLBACK_BLEND_EQ, fallback );
 }
 
 static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
@@ -186,8 +189,8 @@ static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
       break;
    }
 
-   FALLBACK( rmesa, RADEON_FALLBACK_BLEND_FUNC, fallback);
-   if (!fallback) {
+   FALLBACK( rmesa, RADEON_FALLBACK_BLEND_FUNC, fallback );
+   if ( !fallback ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
       rmesa->state.context.rb3d_blendcntl = s;
    }
@@ -639,6 +642,10 @@ static void radeonLogicOpCode( GLcontext *ctx, GLenum opcode )
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_MASKS );
    rmesa->state.mask.rb3d_ropcntl = radeon_rop_tab[rop];
+
+   if ( 1 )
+      fprintf( stderr, __FUNCTION__": opcode=%s \trop=%d\n",
+	       _mesa_lookup_enum_by_nr( opcode ), radeon_rop_tab[rop] >> 8 );
 }
 
 
