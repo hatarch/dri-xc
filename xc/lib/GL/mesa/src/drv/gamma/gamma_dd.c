@@ -63,18 +63,23 @@ static const GLubyte *gammaDDGetString( GLcontext *ctx, GLenum name )
       /* Append any CPU-specific information.
        */
 #ifdef USE_X86_ASM
-      if ( gl_x86_cpu_features ) {
-	 strncat( (pointer)buffer, " x86", 4 );
+      if ( _mesa_x86_cpu_features ) {
+	 strncat( buffer, " x86", 4 );
+      }
+#endif
+#ifdef USE_MMX_ASM
+      if ( cpu_has_mmx ) {
+	 strncat( buffer, "/MMX", 4 );
       }
 #endif
 #ifdef USE_3DNOW_ASM
       if ( cpu_has_3dnow ) {
-	 strncat( (pointer)buffer, "/3DNow!", 7 );
+	 strncat( buffer, "/3DNow!", 7 );
       }
 #endif
 #ifdef USE_KATMAI_ASM
       if ( cpu_has_xmm ) {
-	 strncat( (pointer)buffer, "/SSE", 4 );
+	 strncat( buffer, "/SSE", 4 );
       }
 #endif
       return buffer;
