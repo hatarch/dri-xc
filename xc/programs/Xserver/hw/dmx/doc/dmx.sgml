@@ -1936,8 +1936,8 @@ XCopyPlane: Test 11, 15, 27, 31         [2]
 XSetFontPath: Test 4                    [1]
 XChangeKeyboardControl: Test 9, 10      [1]
 
-[1] Previously documented errors caused in Xinerama
-    (see Phase I discussion)
+[1] Previously documented errors expected from the Xinerama
+    implementation (see Phase I discussion)
 [2] Newly noted errors that have been verified as expected
     behavior of the Xinerama implementation
 [3] Newly noted error that has been verified as a Xinerama
