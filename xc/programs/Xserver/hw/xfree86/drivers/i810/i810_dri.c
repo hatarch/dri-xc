@@ -225,6 +225,10 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    int width = pScrn->displayWidth * pI810->cpp;
    int i;
    
+   /* Hardware 3D rendering only implemented for 16bpp */
+   if (pScrn->bitsPerPixel != 16)
+      return FALSE;
+
 #if XFree86LOADER
    /* Check that the GLX, DRI, and DRM modules have been loaded by testing
     * for known symbols in each module. */
