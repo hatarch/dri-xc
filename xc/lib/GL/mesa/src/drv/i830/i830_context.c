@@ -138,25 +138,24 @@ static const char * const card_extensions[] =
    "GL_ARB_multisample",
    "GL_ARB_multitexture",
    "GL_ARB_texture_border_clamp",
+   "GL_ARB_texture_compression",
    "GL_ARB_texture_env_add",
    "GL_ARB_texture_env_combine",
+   "GL_ARB_texture_env_dot3",
    "GL_ARB_texture_mirrored_repeat",
    "GL_EXT_blend_color",
+   "GL_EXT_blend_func_separate",
    "GL_EXT_blend_minmax",
    "GL_EXT_blend_subtract",
-   "GL_EXT_blend_func_separate",
    "GL_EXT_fog_coord",
    "GL_EXT_secondary_color",
+   "GL_EXT_stencil_wrap",
    "GL_EXT_texture_edge_clamp",
    "GL_EXT_texture_env_add",
    "GL_EXT_texture_env_combine",
+   "GL_EXT_texture_env_dot3",
+   "GL_EXT_texture_filter_anisotropic",
    "GL_EXT_texture_lod_bias",
-
-   /* Leave this for later */
-#if 0
-   "GL_EXT_stencil_wrap",
-#endif
-
    "GL_IBM_texture_mirrored_repeat",
    "GL_SGIS_generate_mipmap",
    "GL_SGIS_texture_border_clamp",
@@ -183,46 +182,23 @@ static const struct gl_pipeline_stage *i830_pipeline[] = {
 };
 
 
-#if DO_DEBUG
-static void add_debug_flags( const char *debug )
+static const struct dri_debug_control debug_control[] =
 {
-   if (strstr(debug, "fall")) 
-      I830_DEBUG |= DEBUG_FALLBACKS;
+    { "fall",  DEBUG_FALLBACKS },
+    { "tex",   DEBUG_TEXTURE },
+    { "ioctl", DEBUG_IOCTL },
+    { "prim",  DEBUG_PRIMS },
+    { "vert",  DEBUG_VERTS },
+    { "state", DEBUG_STATE },
+    { "verb",  DEBUG_VERBOSE },
+    { "dri",   DEBUG_DRI },
+    { "dma",   DEBUG_DMA },
+    { "san",   DEBUG_SANITY },
+    { "sync",  DEBUG_SYNC },
+    { "sleep", DEBUG_SLEEP },
+    { NULL,    0 }
+};
 
-   if (strstr(debug, "tex")) 
-      I830_DEBUG |= DEBUG_TEXTURE;
-
-   if (strstr(debug, "ioctl")) 
-      I830_DEBUG |= DEBUG_IOCTL;
-
-   if (strstr(debug, "prim")) 
-      I830_DEBUG |= DEBUG_PRIMS;
-
-   if (strstr(debug, "vert")) 
-      I830_DEBUG |= DEBUG_VERTS;
-
-   if (strstr(debug, "state")) 
-      I830_DEBUG |= DEBUG_STATE;
-
-   if (strstr(debug, "verb")) 
-      I830_DEBUG |= DEBUG_VERBOSE;
-
-   if (strstr(debug, "dri")) 
-      I830_DEBUG |= DEBUG_DRI;
-
-   if (strstr(debug, "dma")) 
-      I830_DEBUG |= DEBUG_DMA;
-
-   if (strstr(debug, "san")) 
-      I830_DEBUG |= DEBUG_SANITY;
-
-   if (strstr(debug, "sync")) 
-      I830_DEBUG |= DEBUG_SYNC;
-
-   if (strstr(debug, "sleep")) 
-      I830_DEBUG |= DEBUG_SLEEP;
-}
-#endif
 
 GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
                              __DRIcontextPrivate *driContextPriv,
@@ -264,6 +240,8 @@ GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
       ctx->Const.MaxTextureLevels = 11;
    }
    ctx->Const.MaxTextureUnits = 2;
+
+   ctx->Const.MaxTextureMaxAnisotropy = 2.0;
 
    ctx->Const.MinLineWidth = 1.0;
    ctx->Const.MinLineWidthAA = 1.0;
@@ -361,10 +339,10 @@ GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
    i830DDInitState (ctx);
 
 #if DO_DEBUG
-   if (getenv("INTEL_DEBUG"))
-      add_debug_flags( getenv("INTEL_DEBUG") );
-   if (getenv("I830_DEBUG"))
-      add_debug_flags( getenv("I830_DEBUG") );
+   I830_DEBUG  = driParseDebugString( getenv( "I830_DEBUG" ),
+				      debug_control );
+   I830_DEBUG |= driParseDebugString( getenv( "INTEL_DEBUG" ),
+				      debug_control );
 #endif
 
    if (getenv("I830_NO_RAST") || 
@@ -579,6 +557,6 @@ void i830SwapBuffers( __DRIdrawablePrivate *dPriv )
       }
    } else {
       /* XXX this shouldn't be an error but we can't handle it for now */
-      _mesa_problem(NULL, "i830SwapBuffers: drawable has no context!\n");
+      _mesa_problem(NULL, "%s: drawable has no context!\n", __FUNCTION__);
    }
 }
