@@ -176,10 +176,6 @@ LinkSourceFile(imports.c, $(MESASRCDIR)/src)
 LinkSourceFile(light.c, $(MESASRCDIR)/src)
 LinkSourceFile(lines.c, $(MESASRCDIR)/src)
 LinkSourceFile(matrix.c, $(MESASRCDIR)/src)
-LinkSourceFile(nvfragparse.c, $(MESASRCDIR)/src)
-LinkSourceFile(nvprogram.c, $(MESASRCDIR)/src)
-LinkSourceFile(nvvertexec.c, $(MESASRCDIR)/src)
-LinkSourceFile(nvvertparse.c, $(MESASRCDIR)/src)
 LinkSourceFile(pixel.c, $(MESASRCDIR)/src)
 LinkSourceFile(points.c, $(MESASRCDIR)/src)
 LinkSourceFile(polygon.c, $(MESASRCDIR)/src)
@@ -240,10 +236,6 @@ COREMESABASEOBJS = \
 		$(MESABUILDDIR)light.o \
 		$(MESABUILDDIR)lines.o \
 		$(MESABUILDDIR)matrix.o \
-		$(MESABUILDDIR)nvfragparse.o \
-		$(MESABUILDDIR)nvprogram.o \
-		$(MESABUILDDIR)nvvertexec.o \
-		$(MESABUILDDIR)nvvertparse.o \
 		$(MESABUILDDIR)pixel.o \
 		$(MESABUILDDIR)points.o \
 		$(MESABUILDDIR)polygon.o \
@@ -310,10 +302,6 @@ COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/light.o \
 		$(MESABUILDDIR)unshared/lines.o \
 		$(MESABUILDDIR)unshared/matrix.o \
-		$(MESABUILDDIR)unshared/nvfragparse.o \
-		$(MESABUILDDIR)unshared/nvprogram.o \
-		$(MESABUILDDIR)unshared/nvvertexec.o \
-		$(MESABUILDDIR)unshared/nvvertparse.o \
 		$(MESABUILDDIR)unshared/pixel.o \
 		$(MESABUILDDIR)unshared/points.o \
 		$(MESABUILDDIR)unshared/polygon.o \
@@ -382,10 +370,6 @@ COREMESABASEDOBJS = $(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/light.o \
 		$(MESABUILDDIR)debugger/lines.o \
 		$(MESABUILDDIR)debugger/matrix.o \
-		$(MESABUILDDIR)debugger/nvfragparse.o \
-		$(MESABUILDDIR)debugger/nvprogram.o \
-		$(MESABUILDDIR)debugger/nvvertexec.o \
-		$(MESABUILDDIR)debugger/nvvertparse.o \
 		$(MESABUILDDIR)debugger/pixel.o \
 		$(MESABUILDDIR)debugger/points.o \
 		$(MESABUILDDIR)debugger/polygon.o \
@@ -451,10 +435,6 @@ COREMESABASEPOBJS = $(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/light.o \
 		$(MESABUILDDIR)profiled/lines.o \
 		$(MESABUILDDIR)profiled/matrix.o \
-		$(MESABUILDDIR)profiled/nvfragparse.o \
-		$(MESABUILDDIR)profiled/nvprogram.o \
-		$(MESABUILDDIR)profiled/nvvertexec.o \
-		$(MESABUILDDIR)profiled/nvvertparse.o \
 		$(MESABUILDDIR)profiled/pixel.o \
 		$(MESABUILDDIR)profiled/points.o \
 		$(MESABUILDDIR)profiled/polygon.o \
