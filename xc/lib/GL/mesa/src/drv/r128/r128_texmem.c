@@ -176,7 +176,7 @@ static void uploadSubImage( r128ContextPtr rmesa, r128TexObjPtr t,
    }
 
    dwords = width * height / texelsPerDword;
-   offset = t->bufAddr + t->image[level - t->firstLevel].offset;
+   offset = t->bufAddr + t->image[level - t->base.firstLevel].offset;
 
 #if ENABLE_PERF_BOXES
    /* Bump the performace counter */
@@ -240,7 +240,7 @@ static void uploadSubImage( r128ContextPtr rmesa, r128TexObjPtr t,
  */
 void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 {
-   const GLint numLevels = t->lastLevel - t->firstLevel + 1;
+   const GLint numLevels = t->base.lastLevel - t->base.firstLevel + 1;
    GLint i;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
@@ -288,7 +288,7 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
    /* Upload any images that are new */
    if ( t->base.dirty_images[0] ) {
       for ( i = 0 ; i < numLevels; i++ ) {
-         const GLint j = t->firstLevel + i;  /* the texObj's level */
+         const GLint j = t->base.firstLevel + i;  /* the texObj's level */
 	 if ( t->base.dirty_images[0] & (1 << j) ) {
 	    uploadSubImage( rmesa, t, j, 0, 0,
 			    t->image[i].width, t->image[i].height );

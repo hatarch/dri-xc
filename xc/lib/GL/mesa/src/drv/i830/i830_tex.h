@@ -42,8 +42,6 @@ struct i830_texture_object_t
    int Pitch;
    int Height;
    char *BufAddr;   
-   GLuint min_level;
-   GLuint max_level;
    GLenum palette_format;
    GLuint palette[256];
    struct {
@@ -59,7 +57,6 @@ struct i830_texture_object_t
    GLuint current_unit;
    GLuint Setup[I830_TEX_SETUP_SIZE];
    GLuint dirty;
-   GLuint firstLevel,lastLevel;
 
    GLfloat  max_anisotropy;
 };

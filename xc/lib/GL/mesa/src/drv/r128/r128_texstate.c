@@ -135,8 +135,8 @@ static void r128SetTexImages( r128ContextPtr rmesa,
    }
 
    t->base.totalSize = totalSize;
-   t->firstLevel = firstLevel;
-   t->lastLevel = lastLevel;
+   t->base.firstLevel = firstLevel;
+   t->base.lastLevel = lastLevel;
 
    /* Set the texture format */
    t->setup.tex_cntl &= ~(0xf << 16);

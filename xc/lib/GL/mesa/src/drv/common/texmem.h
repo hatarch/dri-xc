@@ -77,14 +77,29 @@ struct dri_texture_object {
 					 * need to be uploaded to local or
 					 * AGP texture space.  One flag set
 					 * for each cube face for cubic
-					 * textures.
+					 * textures.  Bit zero corresponds to
+					 * the base-level, which may or may
+					 * not be the level zero mipmap.
 					 */
 
         unsigned    timestamp;	        /**< Timestamp used to
 					 * synchronize with 3d engine
 					 * in hardware where textures
 					 * are uploaded directly to
-					 * the framebuffer.  */
+					 * the framebuffer.  
+					 */
+
+        unsigned    firstLevel;         /**< Image in \c tObj->Image that
+					 * corresponds to the base-level of
+					 * this texture object.
+					 */
+
+        unsigned    lastLevel;          /**< Last image in \c tObj->Image used
+					 * by the current LOD settings of this
+					 * texture object.  This value must be
+					 * greater than or equal to
+					 * \c firstLevel.
+					 */
 };
 
 

@@ -64,11 +64,6 @@ struct r128_tex_obj {
    CARD32 textureFormat;		/* Actual hardware format */
 
    r128_texture_regs_t setup;		/* Setup regs for texture */
-
-   /* texObj->Image[firstLevel] through texObj->Image[lastLevel] are the
-    * images to upload.
-    */
-   GLint firstLevel, lastLevel;
 };
 
 #endif /* _R128_TEXOBJ_H_ */

@@ -145,8 +145,8 @@ static void i830SetTexImages( i830ContextPtr imesa,
 
 
    /* save these values */
-   t->firstLevel = firstLevel;
-   t->lastLevel = lastLevel;
+   t->base.firstLevel = firstLevel;
+   t->base.lastLevel = lastLevel;
 
 
    /* Figure out the amount of memory required to hold all the mipmap
@@ -184,7 +184,6 @@ static void i830SetTexImages( i830ContextPtr imesa,
 
    t->Pitch = pitch;
    t->base.totalSize = total_height*pitch;
-   t->max_level = i-1;
    t->Setup[I830_TEXREG_TM0S1] = 
       (((tObj->Image[firstLevel]->Height - 1) << TM0S1_HEIGHT_SHIFT) |
        ((tObj->Image[firstLevel]->Width - 1) << TM0S1_WIDTH_SHIFT) |

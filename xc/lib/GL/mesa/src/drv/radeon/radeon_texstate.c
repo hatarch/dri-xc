@@ -157,8 +157,8 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    }
 
    /* save these values */
-   t->firstLevel = firstLevel;
-   t->lastLevel = lastLevel;
+   t->base.firstLevel = firstLevel;
+   t->base.lastLevel = lastLevel;
 
    numLevels = lastLevel - firstLevel + 1;
 

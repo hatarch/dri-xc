@@ -285,7 +285,7 @@ static void uploadSubImage( r200ContextPtr rmesa, r200TexObjPtr t,
    GLint ret;
    drmRadeonTexture tex;
    drmRadeonTexImage tmp;
-   const int level = hwlevel + t->firstLevel;
+   const int level = hwlevel + t->base.firstLevel;
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
       fprintf( stderr, "%s( %p, %p ) level/width/height/face = %d/%d/%d/%u\n", 
@@ -438,12 +438,12 @@ static void uploadSubImage( r200ContextPtr rmesa, r200TexObjPtr t,
 
 int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t, GLuint face )
 {
-   const int numLevels = t->lastLevel - t->firstLevel + 1;
+   const int numLevels = t->base.lastLevel - t->base.firstLevel + 1;
 
    if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
       fprintf( stderr, "%s( %p, %p ) sz=%d lvls=%d-%d\n", __FUNCTION__,
 	       rmesa->glCtx, t->base.tObj, t->base.totalSize,
-	       t->firstLevel, t->lastLevel );
+	       t->base.firstLevel, t->base.lastLevel );
    }
 
    if ( !t || t->base.totalSize == 0 )
@@ -486,7 +486,7 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t, GLuint face )
    if (t->base.dirty_images[face]) {
       int i;
       for ( i = 0 ; i < numLevels ; i++ ) {
-         if ( (t->base.dirty_images[face] & (1 << (i+t->firstLevel))) != 0 ) {
+         if ( (t->base.dirty_images[face] & (1 << (i+t->base.firstLevel))) != 0 ) {
             uploadSubImage( rmesa, t, i, 0, 0, t->image[face][i].width,
 			    t->image[face][i].height, face );
          }

@@ -151,8 +151,8 @@ mgaSetTexImages( mgaContextPtr mmesa,
    lastLevel = firstLevel + numLevels - 1;
 
    /* save these values */
-   t->firstLevel = firstLevel;
-   t->lastLevel = lastLevel;
+   t->base.firstLevel = firstLevel;
+   t->base.lastLevel = lastLevel;
 
    t->base.totalSize = totalSize;
 

@@ -199,10 +199,10 @@ int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
    /* Upload any images that are new */
    if (t->base.dirty_images[0]) {
       int i;
-      const int numLevels = t->lastLevel - t->firstLevel + 1;
+      const int numLevels = t->base.lastLevel - t->base.firstLevel + 1;
 
       for (i = 0 ; i < numLevels ; i++) { 
-         if ( (t->base.dirty_images[0] & (1 << (i+t->firstLevel))) != 0 ) {
+         if ( (t->base.dirty_images[0] & (1 << (i+t->base.firstLevel))) != 0 ) {
 	    i830UploadTexLevel( imesa, t, i );
          }
       }
