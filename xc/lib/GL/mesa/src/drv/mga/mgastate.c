@@ -710,6 +710,7 @@ void mgaInitState( mgaContextPtr mmesa )
    mmesa->Setup[MGA_CTXREG_WFLAG] = 0;
    mmesa->Setup[MGA_CTXREG_TDUAL0] = 0;
    mmesa->Setup[MGA_CTXREG_TDUAL1] = 0;
+   mmesa->Setup[MGA_CTXREG_FCOL] = 0;
    mmesa->new_state = ~0;
 }
 
