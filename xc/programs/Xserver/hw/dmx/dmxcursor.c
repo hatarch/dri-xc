@@ -39,6 +39,7 @@
 
 #include "mipointer.h"
 #include "globals.h"
+#include "cursorstr.h"
 
 /*
  * This code is based very closely on the XFree86 equivalent
@@ -507,11 +508,67 @@ dmxInitOrigins()
 	
 static Bool dmxRealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
 {
+    DMXScreenInfo    *dmxScreen = &dmxScreens[pScreen->myNum];
+    CursorBitsPtr     pBits = pCursor->bits;
+    dmxCursorPrivPtr  pCursorPriv;
+    Pixmap            source, mask;
+    XColor            fg, bg;
+
+    pCursor->devPriv[pScreen->myNum] = xalloc(sizeof(*pCursorPriv));
+    if (!pCursor->devPriv[pScreen->myNum])
+	return FALSE;
+
+    source = XCreateBitmapFromData(dmxScreen->display, dmxScreen->window,
+				   (char *)pBits->source,
+				   pBits->width, pBits->height);
+    if (source == None) {
+	XFreePixmap(dmxScreen->display, source);
+	XFreePixmap(dmxScreen->display, mask);
+	xfree(pCursor->devPriv[pScreen->myNum]);
+	pCursor->devPriv[pScreen->myNum] = NULL;
+	return FALSE;
+    }
+
+    mask = XCreateBitmapFromData(dmxScreen->display, dmxScreen->window,
+				 (char *)pBits->mask,
+				 pBits->width, pBits->height);
+    if (mask == None) {
+	XFreePixmap(dmxScreen->display, source);
+	xfree(pCursor->devPriv[pScreen->myNum]);
+	pCursor->devPriv[pScreen->myNum] = NULL;
+	return FALSE;
+    }
+
+    fg.red   = pCursor->foreRed;
+    fg.green = pCursor->foreGreen;
+    fg.blue  = pCursor->foreBlue;
+
+    bg.red   = pCursor->backRed;
+    bg.green = pCursor->backGreen;
+    bg.blue  = pCursor->backBlue;
+
+    pCursorPriv = DMX_GET_CURSOR_PRIV(pCursor, pScreen);
+    pCursorPriv->cursor = XCreatePixmapCursor(dmxScreen->display,
+					      source, mask,
+					      &fg, &bg,
+					      pBits->xhot, pBits->yhot);
+
+    XFreePixmap(dmxScreen->display, source);
+    XFreePixmap(dmxScreen->display, mask);
+
+    XSync(dmxScreen->display, False);
     return TRUE;
 }
 
 static Bool dmxUnrealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
 {
+    DMXScreenInfo    *dmxScreen = &dmxScreens[pScreen->myNum];
+    dmxCursorPrivPtr  pCursorPriv = DMX_GET_CURSOR_PRIV(pCursor, pScreen);
+
+    XFreeCursor(dmxScreen->display, pCursorPriv->cursor);
+    xfree(pCursor->devPriv[pScreen->myNum]);
+    pCursor->devPriv[pScreen->myNum] = NULL;
+
     return TRUE;
 }
 
@@ -526,11 +583,26 @@ static void dmxMoveCursor(ScreenPtr pScreen, int x, int y)
 
 static void dmxSetCursor(ScreenPtr pScreen, CursorPtr pCursor, int x, int y)
 {
+    DMXScreenInfo    *dmxScreen = &dmxScreens[pScreen->myNum];
+
     if (pCursor) {
+#if 0
+	dmxCursorPrivPtr  pCursorPriv = DMX_GET_CURSOR_PRIV(pCursor, pScreen);
+	if (dmxScreen->curCursor != pCursorPriv->cursor) {
+	    XDefineCursor(dmxScreen->display, dmxScreen->window,
+			  pCursorPriv->cursor);
+	    dmxScreen->curCursor = pCursorPriv->cursor;
+	}
+#else
+	XDefineCursor(dmxScreen->display, dmxScreen->window, None);
+#endif
 	dmxMoveCursor(pScreen, x, y);
     } else {
-	/* KEM: Disable cursor (i.e., make invisible) */
+	XDefineCursor(dmxScreen->display, dmxScreen->window,
+		      dmxScreen->noCursor);
+	dmxScreen->curCursor = (Cursor)0;
     }
+    XSync(dmxScreen->display, False);
 }
 
 miPointerSpriteFuncRec dmxPointerSpriteFuncs =

@@ -90,6 +90,9 @@ typedef struct _DMXScreenInfo {
     Pixel         blackPixel;
     Pixel         whitePixel;
 
+    Cursor        noCursor;
+    Cursor        curCursor;
+
     /* relative layout information */
     PositionType  where;
     int           whereX;

@@ -38,10 +38,17 @@
 
 #include "mipointer.h"
 
+typedef struct _dmxCursorPriv {
+    Cursor  cursor;
+} dmxCursorPrivRec, *dmxCursorPrivPtr;
+
 extern miPointerScreenFuncRec dmxPointerCursorFuncs;
 extern miPointerSpriteFuncRec dmxPointerSpriteFuncs;
 
 extern void dmxInitOrigins(void);
 extern Bool dmxCursorCanMoveOffScreen(int screen, int x, int y);
+
+#define DMX_GET_CURSOR_PRIV(_pCursor, _pScreen)				\
+    (dmxCursorPrivPtr)(_pCursor)->devPriv[(_pScreen)->myNum]
 
 #endif /* DMXCURSOR_H */

@@ -225,10 +225,9 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
      * This turns off the cursor by defining a cursor with no visible
      * components.
      */
-    if (dmxShadowFB) {
+    {
 	char noCursorData[] = {0, 0, 0, 0,
 			       0, 0, 0, 0};
-	Cursor noCursor;
 	Pixmap pixmap;
 	XColor color, tmp;
 
@@ -236,9 +235,11 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 				       noCursorData, 8, 8);
 	XAllocNamedColor(dmxScreen->display, dmxScreen->defColormaps[0],
 			 "black", &color, &tmp);
-	noCursor = XCreatePixmapCursor(dmxScreen->display, pixmap, pixmap,
-					&color, &color, 0, 0);
-	XDefineCursor(dmxScreen->display, dmxScreen->window, noCursor);
+	dmxScreen->noCursor = XCreatePixmapCursor(dmxScreen->display,
+						  pixmap, pixmap,
+						  &color, &color, 0, 0);
+	XDefineCursor(dmxScreen->display, dmxScreen->window,
+		      dmxScreen->noCursor);
     }
 
     XMapWindow(dmxScreen->display, dmxScreen->window);
