@@ -1,12 +1,6 @@
 
-#define ProjectRoot /home/keithw/XF39
 #define BuildXF86DRM NO
 
-
-/* This branch requires an uptodate Mesa CVS checkout.  
- * Specify the path to that data here:
- */
-#define MesaSrcDir ~/work/Mesa-3.5
 
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2i386Opt -O2
