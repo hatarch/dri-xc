@@ -62,6 +62,10 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #define UseMatroxHal NO
 #endif
 
+#ifndef BuildMatroxHal
+#define BuildMatroxHal NO
+#endif
+
 /*
  * For Intel x86 platforms, the default is to build all modules which
  * are supported on this platform.

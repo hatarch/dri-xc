@@ -6,6 +6,11 @@ XCOMM
 #define IHaveModules
 #include <Server.tmpl>
 
+#if BuildMatroxHal
+#define IHaveSubdirs
+SUBDIRS=hallib
+#endif
+
 #if 0
 #if BuildXF86DRI
 DRISRCS = mga_dri.c mga_warp.c mga_wrap.c
@@ -18,9 +23,15 @@ DRIDEFINES = $(GLX_DEFINES)
 
 #if UseMatroxHal
 MGAHALSRCS = clientlx.c
+MGAHALDEFINES = -DUSEMGAHAL
+#if !BuildMatroxHal
 MGAHALOBJS = clientlx.o HALlib/mgaHALlib.a
 MGAHALINCLUDES = -IHALlib
-MGAHALDEFINES = -DUSEMGAHAL
+#else
+MGAHALOBJS = clientlx.o hallib/libmga_hal.a
+MGAHALINCLUDES = -Ihallib
+hallib/libmga_hal.a: $(SUBDIRS)
+#endif
 #endif
 
 SRCS = mga_driver.c mga_hwcurs.c /* mga_cmap.c */ mga_dac3026.c mga_dacG.c \
@@ -85,4 +96,10 @@ InstallDriverSDKNonExecFile(mga_storm.c,$(DRIVERSDKDIR)/drivers/mga)
 InstallDriverSDKNonExecFile(mga_video.c,$(DRIVERSDKDIR)/drivers/mga)
 
 InstallDriverSDKObjectModule(mga,$(DRIVERSDKMODULEDIR),drivers)
+
+#if BuildMatroxHal
+MakeSubdirs($(SUBDIRS))
+ForceSubdirs($(SUBDIRS))
+DependSubdirs($(SUBDIRS))
+#endif
 

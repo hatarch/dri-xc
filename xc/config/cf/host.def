@@ -8,7 +8,7 @@
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
                           -Wnested-externs
-#define DefaultCCOptions -ansi GccWarningOptions -pipe -g
+#define DefaultCCOptions GccWarningOptions -pipe -g
 #define NormalLibGlx NO
 
 #define BuildXF86DRI YES
