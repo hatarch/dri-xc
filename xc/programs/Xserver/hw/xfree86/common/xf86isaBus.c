@@ -43,9 +43,11 @@ xf86ClaimIsaSlot(DriverPtr drvp, int chipset, GDevPtr dev, Bool active)
     p->driver = drvp;
     p->chipset = chipset;
     p->busType = BUS_ISA;
-    p->device = dev;
     p->active = active;
     p->inUse = FALSE;
+    p->numInstances = 1;
+    p->devices = xnfalloc(sizeof(GDevPtr));
+    p->devices[0] = dev;
     p->access = xnfcalloc(1,sizeof(EntityAccessRec));
     p->access->fallback = &AccessNULL;
     p->access->pAccess = &AccessNULL;

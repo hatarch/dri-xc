@@ -6,6 +6,7 @@ XCOMM
 #define IHaveModules
 #include <Server.tmpl>
 
+#if 0
 #if BuildXF86DRI
 DRISRCS = mga_dri.c mga_warp.c mga_wrap.c
 DRIOBJS = mga_dri.o mga_warp.o mga_wrap.o
@@ -13,18 +14,26 @@ DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri \
 	-I$(XF86OSSRC)/linux/drm/kernel
 DRIDEFINES = $(GLX_DEFINES)
 #endif
+#endif
+
+#if UseMatroxHal
+MGAHALSRCS = clientlx.c
+MGAHALOBJS = clientlx.o HALlib/mgaHALlib.a
+MGAHALINCLUDES = -IHALlib
+MGAHALDEFINES = -DUSEMGAHAL
+#endif
 
 SRCS = mga_driver.c mga_hwcurs.c /* mga_cmap.c */ mga_dac3026.c mga_dacG.c \
        mga_storm8.c mga_storm16.c mga_storm24.c mga_storm32.c mga_arc.c \
-       mga_dga.c mga_shadow.c mga_video.c $(DRISRCS)
+       mga_dga.c mga_shadow.c mga_video.c $(MGAHALSRCS) $(DRISRCS)
 OBJS = mga_driver.o mga_hwcurs.o /* mga_cmap.o */ mga_dac3026.o mga_dacG.o \
        mga_storm8.o mga_storm16.o mga_storm24.o mga_storm32.o mga_arc.o \
-       mga_dga.o mga_shadow.o mga_video.o $(DRIOBJS)
+       mga_dga.o mga_shadow.o mga_video.o $(MGAHALOBJS) $(DRIOBJS)
 
 #if defined(XF86DriverSDK)
 INCLUDES = -I. -I../../include
 #else
-INCLUDES = -I. -I$(XF86COMSRC) -I$(XF86OSSRC) \
+INCLUDES = -I. $(MGAHALINCLUDES) -I$(XF86COMSRC) -I$(XF86OSSRC) \
            -I$(SERVERSRC)/mfb -I$(SERVERSRC)/mi -I$(XF86SRC)/int10 \
            -I$(SERVERSRC)/cfb -I$(XF86SRC)/xaa -I$(XF86SRC)/rac \
            -I$(XF86SRC)/vgahw -I$(XF86SRC)/fbdevhw \
@@ -35,7 +44,7 @@ INCLUDES = -I. -I$(XF86COMSRC) -I$(XF86OSSRC) \
 	   -I$(XF86OSSRC)/vbe $(DRIINCLUDES)
 #endif
 
-DEFINES = $(DRIDEFINES)
+DEFINES = $(MGAHALDEFINES) $(DRIDEFINES)
 
 #if MakeHasPosixVariableSubstitutions
 SubdirLibraryRule($(OBJS))

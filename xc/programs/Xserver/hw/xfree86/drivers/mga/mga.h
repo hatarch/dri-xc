@@ -32,6 +32,11 @@
 #include "mga_dri.h"
 #endif
 
+#ifdef USEMGAHAL
+#include "client.h"
+#include "mga_bios.h"
+#endif
+
 #if !defined(EXTRADEBUG)
 #define INREG8(addr) MMIO_IN8(pMga->IOBase, addr)
 #define INREG16(addr) MMIO_IN16(pMga->IOBase, addr)
@@ -205,16 +210,25 @@ typedef struct {
     int			MaxBlitDWORDS;
 
 #ifdef XF86DRI
-   Bool directRenderingEnabled;
-   DRIInfoPtr pDRIInfo;
-   int drmSubFD;
-   int numVisualConfigs;
-   __GLXvisualConfig* pVisualConfigs;
-   MGAConfigPrivPtr pVisualConfigsPriv;
-   MGARegRec DRContextRegs;
-   MGADRIServerPrivatePtr  DRIServerInfo;
-   Bool have_quiescense;
+    Bool directRenderingEnabled;
+    DRIInfoPtr pDRIInfo;
+    int drmSubFD;
+    int numVisualConfigs;
+    __GLXvisualConfig* pVisualConfigs;
+    MGAConfigPrivPtr pVisualConfigsPriv;
+    MGARegRec DRContextRegs;
+    MGADRIServerPrivatePtr  DRIServerInfo;
+    Bool have_quiescense;
 #endif
+
+#ifdef USEMGAHAL
+    LPCLIENTDATA	pClientStruct;
+    LPBOARDHANDLE	pBoard;
+    LPMGAMODEINFO	pMgaModeInfo;
+    LPMGAHWINFO		pMgaHwInfo;
+#endif
+
+    Bool		SecondCrtc;
 
     XF86VideoAdaptorPtr adaptor;
 } MGARec, *MGAPtr;
@@ -283,7 +297,9 @@ unsigned int mgaInstallMicrocode(ScreenPtr pScreen, int agp_offset);
 unsigned int mgaGetMicrocodeSize(ScreenPtr pScreen);
 Bool MgaCleanupDma(ScrnInfoPtr pScrn);
 Bool MgaInitDma(ScrnInfoPtr pScrn, int prim_size);
+#ifdef XF86DRI
 Bool MgaLockUpdate(ScrnInfoPtr pScrn, drmLockFlags flags);
+#endif
 
 void MGARefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void MGARefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);

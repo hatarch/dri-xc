@@ -28,3 +28,6 @@
 #define XnestServer NO
 #define XVirtualFramebufferServer NO
 #define XprtServer NO
+
+/* Set this to use Matrox's binary HAL library */
+#define UseMatroxHal YES

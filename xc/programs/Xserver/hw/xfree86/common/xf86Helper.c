@@ -1899,6 +1899,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 		    pEnt->pciBusId.device == pPci->device &&
 		    pEnt->pciBusId.func == pPci->func) {
 		    retEntities[numFound - 1] = j;
+		    xf86AddDevToEntity(j, instances[i].dev);
 		    break;
 		}
 	    }

@@ -297,6 +297,8 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86IsPrimInitDone)
    SYMFUNC(xf86SetPrimInitDone)
    SYMFUNC(xf86ClearPrimInitDone)
+   SYMFUNC(xf86AllocateEntityPrivateIndex)
+   SYMFUNC(xf86GetEntityPrivate)
 	   
 
    /* xf86Configure.c */

@@ -84,6 +84,8 @@ void xf86ClaimFixedResources(resList list, int entityIndex);
 void xf86AddEntityToScreen(ScrnInfoPtr pScrn, int entityIndex);
 void xf86RemoveEntityFromScreen(ScrnInfoPtr pScrn, int entityIndex);
 EntityInfoPtr xf86GetEntityInfo(int entityIndex);
+int xf86GetNumEntityInstances(int entityIndex);
+GDevPtr xf86GetDevFromEntity(int entityIndex, int instance);
 pciVideoPtr xf86GetPciInfoForEntity(int entityIndex);
 int xf86GetEntityForPciInfo(pciVideoPtr pvp);
 Bool xf86SetEntityFuncs(int entityIndex, EntityProc init,
@@ -129,6 +131,8 @@ void xf86SetEntitySharable(int entityIndex);
 Bool xf86IsPrimInitDone(int entityIndex);
 void xf86SetPrimInitDone(int entityIndex);
 void xf86ClearPrimInitDone(int entityIndex);
+int xf86AllocateEntityPrivateIndex(void);
+DevUnion *xf86GetEntityPrivate(int entityIndex, int privIndex);
 
 /* xf86Configure.c */
 GDevPtr xf86AddDeviceToConfigure(const char *driver, pciVideoPtr pVideo,

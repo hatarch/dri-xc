@@ -30,7 +30,6 @@ typedef struct {
     EntityProc                  entityEnter;
     EntityProc                  entityLeave;
     pointer                     private;
-    GDevPtr                     device;
     resPtr                      resources;
     Bool                        active;
     Bool                        inUse;
@@ -39,6 +38,9 @@ typedef struct {
     AccessFuncPtr               rac;
     pointer                     busAcc;
     int 			lastScrnFlag;
+    DevUnion *			entityPrivates;
+    int				numInstances;
+    GDevPtr *			devices;
 } EntityRec, *EntityPtr;
 
 /* asynchronous event handling */

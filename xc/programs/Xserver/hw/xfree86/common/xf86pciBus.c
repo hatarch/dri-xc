@@ -2146,12 +2146,14 @@ xf86ClaimPciSlot(int bus, int device, int func, DriverPtr drvp,
 	p->driver = drvp;
 	p->chipset = chipset;
 	p->busType = BUS_PCI;
- 	p->device = dev;
 	p->pciBusId.bus = bus;
 	p->pciBusId.device = device;
 	p->pciBusId.func = func;
 	p->active = active;
 	p->inUse = FALSE;
+	p->numInstances = 1;
+	p->devices = xnfalloc(sizeof(GDevPtr));
+	p->devices[0] = dev;
 	/* Here we initialize the access structure */
 	p->access = xnfcalloc(1,sizeof(EntityAccessRec));
 	while (ppaccp && *ppaccp) {
