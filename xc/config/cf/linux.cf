@@ -512,6 +512,10 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define StaticLibrary(libpath,libname) -Wl,-Bstatic Concat(-L,libpath) Concat(-l,libname) -Wl,-Bdynamic
 #endif
 
+#ifndef LinkGLToUsrLib
+#define LinkGLToUsrLib	YES
+#endif
+
 #define HasGnuMake	YES
 
 #define MakeNamedTargetSubdir(dir,flags,subname)\
