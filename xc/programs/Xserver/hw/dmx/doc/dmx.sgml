@@ -1065,11 +1065,11 @@ support for the current version will be added to the DMX system.
 <p>Support for the XTest extension was added during the first
 development phase.
 
-<p>Status: XTest extension support has been added.  Support for XInput,
-XKeyboard, Shape and Render are being added during the current
-development phase.
-<!-- October 2002 -->
-
+<p>Status: The following extensions are supported: DMX, DPMS (not
+currently functional), LBX, RENDER, SECURITY, SHAPE, XC-APPGROUP,
+XFree86-Bigfont, XINERAMA, XInputExtension, XKEYBOARD, XTEST, and
+XTestExtension1.
+<!-- November 2002 -->
 
 <sect1>OpenGL support
 
@@ -2070,6 +2070,77 @@ XChangeKeyboardControl: Test 9, 10      [1]
     implementation bug.
             </verb>
           
+<!-- ============================================================ -->
+<sect1>Phase III
+
+<p>During the third phase of development, support was provided for the
+following extensions: SHAPE, RENDER, XKEYBAORD, XInput.
+
+<sect2>XKEYBOARD
+
+<p>The XKEYBOARD extension is supported.  If present on the backend X
+servers, the XKEYBOARD extension will be used to obtain information
+about the type of the keyboard for initialization.  Otherwise, the
+keyboard will be initialized using defaults.  Note that this departs
+from older behavior: when Xdmx is compiled without XKEYBOARD support,
+the map from the backend X server will be preserved.  With XKEYBOARD
+support, the map is not preserved because better information and control
+of the keyboard is available.
+
+<sect2>XInput
+
+<p>The XInput extension is supported.  Any device that can be used as a
+core device and be used as an XInput extension device, with the
+exception of core devices on the backend servers.  This limitation is
+present because cursor handling on the backend requires that the backend
+cursor sometimes track the Xdmx core cursor -- behavior that is
+incompatible with using the backend pointer as a non-core device.
+
+<p>Currently, backend extension devices are not available as Xdmx
+extension devices, but this limitation should be removed in the future.
+
+<p>To demonstrate the XInput extension, and to provide more examples for
+low-level input device driver writers, USB device drivers have been
+written for mice (usb-mou), keyboards (usb-kbd), and
+non-mouse/non-keyboard USB devices (usb-oth).  Pleae see the man page
+for information on Linux kernel drivers that are required for using
+these Xdmx drivers.
+
+<sect2>DPMS
+
+<p>The DPMS extension is exported but does not do anything at this time.
+
+<sect2>Other Extensions
+
+<p>The LBX,
+       SECURITY,
+       XC-APPGROUP, and
+       XFree86-Bigfont
+extensions do not require any special Xdmx support and have been exported.
+
+<p>The following common extensions are <it/not/ supported at this time:
+    BIG-REQUESTS,
+    DEC-XTRAP,
+    DOUBLE-BUFFER,
+    Extended-Visual-Information,
+    FontCache,
+    GLX,
+    MIT-SCREEN-SAVER,
+    MIT-SHM,
+    MIT-SUNDRY-NONSTANDARD,
+    RECORD,
+    SECURITY,
+    SGI-GLX,
+    SYNC,
+    TOG-CUP,
+    X-Resource,
+    XC-MISC,
+    XFree86-DGA,
+    XFree86-DRI,
+    XFree86-Misc,
+    XFree86-VidModeExtension, and
+    XVideo.
+
 <!-- ============================================================ -->
 <sect>Current issues
 

@@ -1,4 +1,4 @@
-  Distributed multihead X design
+  Distributed Multihead X design
   Kevin E. Martin, David H. Dawes, and Rickard E. Faith
 
   16 September 2002 (created 25 July 2001)
@@ -17,57 +17,8 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   1. Introduction
-
   2. Background
-
      2.1 Core input device handling
         2.1.1 InitInput()
         2.1.2 InitAndStartDevices()
@@ -90,7 +41,6 @@
         2.3.3 Intercepted DIX core requests
 
   3. Development plan
-
      3.1 Bootstrap code
      3.2 Input device handling
      3.3 Output device handling
@@ -102,7 +52,6 @@
      3.7 OpenGL support
 
   4. Development Results
-
      4.1 Phase I
         4.1.1 Scope
         4.1.2 Results
@@ -120,14 +69,20 @@
         4.2.2 Global changes
         4.2.3 XSync() Batching
         4.2.4 Offscreen Optimization
-        4.2.5 Window Optimization
-        4.2.6 Subdivprims
+        4.2.5 Lazy Window Creation Optimization
+        4.2.6 Subdividing Rendering Primitives
         4.2.7 Summary of x11perf Data
         4.2.8 Profiling with OProfile
+           4.2.8.1 Retired Instructions %
+           4.2.8.2 Clock Cycles %
         4.2.9 X Test Suite
+     4.3 Phase III
+        4.3.1 XKEYBOARD
+        4.3.2 XInput
+        4.3.3 DPMS
+        4.3.4 Other Extensions
 
   5. Current issues
-
      5.1 Fonts
      5.2 Zero width rendering primitives
      5.3 DMX extension
@@ -262,6 +217,7 @@
   is not necessary for correct miPointer operation in the current
   XFree86 code, it is still done mostly for compatibility reasons.
 
+
      mmiiRReeggiisstteerrPPooiinntteerrDDeevviiccee(())
         This MI function registers the core pointer's input handle with
         with the miPointer code.
@@ -394,6 +350,7 @@
   Enqueued events are processed by mieqProcessInputEvents() and passed
   to the DIX layer for transmission to clients:
 
+
      mmiieeqqPPrroocceessssIInnppuuttEEvveennttss(())
         This function processes each event in the event queue, and
         passes it to the device's input processing function.  The DIX
@@ -456,10 +413,6 @@
 
   CloseDevice() then frees the data structures that were allocated for
   the device when it was registered/initialized.
-
-
-
-
   22..11..77..  LLeeggaallMMooddiiffiieerr(())
 
   LegalModifier() is a required DDX function that can be used to
@@ -587,8 +540,6 @@
   output device state.  For example, in the XFree86 X server, the
   ScreenInit() function saves the original state of the video card and
   then initializes the video mode of the graphics device.
-
-
 
 
 
@@ -1088,12 +1039,12 @@
      devices directly to the front-end:
 
 
-  +o  Implement back-end input in the bootstrap code.
+     +o  Implement back-end input in the bootstrap code.
 
-  +o  Implement front-end input in the bootstrap code.
+     +o  Implement front-end input in the bootstrap code.
 
-  +o  Evaluate both options with the bootstrap code extended to drive
-     more than one back-end.
+     +o  Evaluate both options with the bootstrap code extended to drive
+        more than one back-end.
 
 
   Status: The input code is complete.
@@ -1185,7 +1136,6 @@
 
 
 
-
   33..44..  OOppttiimmiizziinngg DDMMXX
 
   Initially, the Xnest-style solution's performance will be measured and
@@ -1193,7 +1143,7 @@
   are four main areas that will be addressed.
 
 
-  First, to obtain reasonable interactivity in the first development
+  First, to obtain reasonable interactivity with the first development
   phase, XSync() was called after each protocol request.  The XSync()
   function flushes any pending protocol requests.  It then waits for the
   back-end to process the request and send a reply that the request has
@@ -1258,10 +1208,13 @@
   Also note that the approach proposed in the second and third
   optimizations might cause backing store algorithms in the back-end to
   be defeated, so a DMX X server configuration flag will be added to
-  disable this optimization.
+  disable these optimizations.
 
 
-  Status: Begun and partially implemented.
+  Status: The optimizations proposed above are complete.  It was
+  determined that the using the xfs font server was sufficient and
+  creating a new mechanism to pass glyphs was redundant; therefore, the
+  fourth optimization proposed above was not included in DMX.
 
 
 
@@ -1279,28 +1232,40 @@
   extension is Chromium.
 
 
-  Status: The initial protocol specification has been written.
+  Status: The protocol specification has been written and implemented.
+  Future changes might be required based on feedback and other proposed
+  enhancements to DMX.
 
 
 
   33..66..  CCoommmmoonn XX eexxtteennssiioonn ssuuppppoorrtt
 
-  The XInput, XKeyboard and Shape X extensions are commonly used and
-  support for them will be added to the DMX system.  In addition,
-  support for the Render extension (as well as the XTest extension
-  mentioned above) will be added.
+  The XInput, XKeyboard and Shape extensions are commonly used
+  extensions to the base X11 protocol.  XInput allows multiple and non-
+  standard input devices to be accessed simultaneously.  These input
+  devices can be connected to either the front-end or back-end servers.
+  XKeyboard allows much better keyboard mappings control.  Shape adds
+  support for arbitrarily shaped windows and is used by various window
+  managers.  Nearly all potential back-end X servers make these
+  extensions available, and support for each one will be added to the
+  DMX system.
 
 
-  The XInput extension will be used to allow multiple and non-standard
-  input devices to be accessed simultaneously.  These input devices
-  might be connected to either the front-end or back-end servers.  The
-  XKeyboard extension will allow much better keyboard mappings control.
-  The Shape extension allows arbitrarily shaped windows and is commonly
-  used by various window managers.
+  In addition to the extensions listed above, support for the X
+  Rendering extension (Render) is being developed.  Render adds digital
+  image composition to the rendering model used by the X Window System.
+  While this extension is still under development by Keith Packard of
+  HP, support for the current version will be added to the DMX system.
 
 
-  Status: Not yet started.
+  Support for the XTest extension was added during the first development
+  phase.
 
+
+  Status: The following extensions are supported: DMX, DPMS (not
+  currently functional), LBX, RENDER, SECURITY, SHAPE, XC-APPGROUP,
+  XFree86-Bigfont, XINERAMA, XInputExtension, XKEYBOARD, XTEST, and
+  XTestExtension1.
 
 
   33..77..  OOppeennGGLL ssuuppppoorrtt
@@ -1366,6 +1331,7 @@
   discussed.
 
 
+
   44..11..  PPhhaassee II
 
   The initial development phase dealt with the basic implementation
@@ -1381,30 +1347,31 @@
 
   1. Develop the proxy X server
 
-  +o  The proxy X server will operate on the X11 protocol and relay
-     requests as necessary to correctly perform the request.
+     +o  The proxy X server will operate on the X11 protocol and relay
+        requests as necessary to correctly perform the request.
 
-  +o  Work will be based on the existing work for Xinerama and Xnest.
+     +o  Work will be based on the existing work for Xinerama and Xnest.
 
-  +o  Input events and windowing operations are handled in the proxy
-     server and rendering requests are repackaged and sent to each of
-     the back-end servers for display.
+     +o  Input events and windowing operations are handled in the proxy
+        server and rendering requests are repackaged and sent to each of
+        the back-end servers for display.
 
-  +o  The multiple screen layout (including support for overlapping
-     screens) will be user configurable via a configuration file or
-     through the configuration tool.
+     +o  The multiple screen layout (including support for overlapping
+        screens) will be user configurable via a configuration file or
+        through the configuration tool.
 
   2. Develop graphical configuration tool
 
-  +o  There will be potentially a large number of X servers to configure
-     into a single display.  The tool will allow the user to specify
-     which servers are involved in the configuration and how they should
-     be laid out.
+     +o  There will be potentially a large number of X servers to
+        configure into a single display.  The tool will allow the user
+        to specify which servers are involved in the configuration and
+        how they should be laid out.
 
   3. Pass the X Test Suite
 
-  +o  The X Test Suite covers the basic X11 operations.  All tests known
-     to succeed must correctly operate in the distributed X environment.
+     +o  The X Test Suite covers the basic X11 operations.  All tests
+        known to succeed must correctly operate in the distributed X
+        environment.
 
 
   For this phase, the back-end X servers are assumed to be unmodified X
@@ -1431,7 +1398,6 @@
   devices are gathered, processed and delivered to clients attached to
   the Xdmx server.
 
-
   An intuitive configuration format was developed to help the user
   easily configure the multiple back-end X servers.  It was defined (see
   grammar in Xdmx man page) and a parser was implemented that is used by
@@ -1450,19 +1416,16 @@
   the configuration file.  The --ccoonnffiiggffiillee and --ccoonnffiigg command-line
   options can be used to start Xdmx using a configuration file.
 
+
   An extension that enables remote input testing is required for the X
   Test Suite to function.  During this phase, this extension (XTEST) was
   implemented in the Xdmx server.  The results from running the X Test
   Suite are described in detail below.
 
 
-  44..11..33..
+  44..11..33..  XX TTeesstt SSuuiittee
 
-  XX TTeesstt SSuuiittee
-
-  44..11..33..11..
-
-  IInnttrroodduuccttiioonn
+  44..11..33..11..  IInnttrroodduuccttiioonn
 
   The X Test Suite contains tests that verify Xlib functions operate
   correctly.  The test suite is designed to run on a single X server;
@@ -1476,9 +1439,7 @@
   in underlying systems can impact Xdmx test results.
 
 
-  44..11..33..22..
-
-  EExxppeecctteedd FFaaiilluurreess ffoorr aa SSiinnggllee HHeeaadd
+  44..11..33..22..  EExxppeecctteedd FFaaiilluurreess ffoorr aa SSiinnggllee HHeeaadd
 
   A correctly implemented X server with a single screen is expected to
   fail certain X Test tests.  The following well-known errors occur
@@ -1486,7 +1447,6 @@
 
   XDrawArc: Tests 42, 63, 66, 73
   XDrawArcs: Tests 45, 66, 69, 76
-
 
 
 
@@ -1499,12 +1459,10 @@
 
 
 
-
   The following test fails when running the X server as root under Linux
   because of the way directory modes are interpreted:
 
   XWriteBitmapFile: Test 3
-
 
 
 
@@ -1514,11 +1472,7 @@
   will show up in Xdmx testing until then.
 
 
-
-
-  44..11..33..33..
-
-  EExxppeecctteedd FFaaiilluurreess ffoorr XXiinneerraammaa
+  44..11..33..33..  EExxppeecctteedd FFaaiilluurreess ffoorr XXiinneerraammaa
 
   Xinerama fails several X Test Suite tests because of design decisions
   made for the current implementation of Xinerama.  Over time, many of
@@ -1548,13 +1502,11 @@
 
 
 
-
   These failures were noted only when using one dual-head video card
   with a 4.2.99.x XFree86 server:
 
   XListPixmapFormats: Test 1
   XDrawRectangles: Test 45
-
 
 
 
@@ -1570,11 +1522,7 @@
 
 
 
-
-
-  44..11..33..44..
-
-  AAddddiittiioonnaall FFaaiilluurreess ffrroomm XXddmmxx
+  44..11..33..44..  AAddddiittiioonnaall FFaaiilluurreess ffrroomm XXddmmxx
 
   When running Xdmx, no unexpected failures were noted.  Since the Xdmx
   server is based on Xinerama, we expect to have most of the Xinerama
@@ -1582,6 +1530,7 @@
   must rely on the low-level device drivers on each back-end server, we
   also expect that Xdmx will exhibit most of the back-end failures.
   Here is a summary:
+
   XListPixmapFormats: Test 1 (configuration dependent)
   XChangeWindowAttributes: Test 32
   XCreateWindow: Test 30
@@ -1593,16 +1542,13 @@
 
 
 
-
   Note that this list is shorter than the combined list for Xinerama
   because Xdmx uses different code paths to perform some Xinerama
   operations.  Further, some Xinerama failures have been fixed in the
   XFree86 4.2.99.x CVS repository.
 
 
-  44..11..33..55..
-
-  SSuummmmaarryy aanndd FFuuttuurree WWoorrkk
+  44..11..33..55..  SSuummmmaarryy aanndd FFuuttuurree WWoorrkk
 
   Running the X Test Suite on Xdmx does not produce any failures that
   cannot be accounted for by the underlying Xinerama subsystem used by
@@ -1640,6 +1586,7 @@
   back-end machine.
 
 
+
   The -fontpath command line option was added to allow users to
   initialize the font path of the front end server.  This font path is
   propagated to each back-end server when the default font is loaded.
@@ -1647,6 +1594,7 @@
   describe the problem and list the current font path.  For more
   information about setting the font path, see the -fontpath option
   description in the man page.
+
 
   44..11..55..  PPeerrffoorrmmaannccee
 
@@ -1702,6 +1650,8 @@
   After this update, the following tests were noted to be more than 10%
   faster:
 
+
+
   1.13   Fill 300x300 opaque stippled trapezoid (161x145 stipple)
   1.16   Fill 1x1 tiled trapezoid (161x145 tile)
   1.13   Fill 10x10 tiled trapezoid (161x145 tile)
@@ -1710,7 +1660,6 @@
   1.20   Fill 10x10 tiled trapezoid (216x208 tile)
   1.15   Fill 100x100 tiled trapezoid (216x208 tile)
   1.37   Circulate Unmapped window (200 kids)
-
 
 
 
@@ -1725,7 +1674,6 @@
 
 
 
-
   These changes were not caused by any changes in the DMX system, and
   may point to changes in the XFree86 tree or to tests that have more
   "jitter" than most other x11perf tests.
@@ -1735,7 +1683,7 @@
 
   During the development of the Phase II DMX server, several global
   changes were made.  These changes were also compared with the Phase I
-  server.  The following tests were ntoed to be more than 10% faster:
+  server.  The following tests were noted to be more than 10% faster:
 
   1.13   Fill 300x300 opaque stippled trapezoid (161x145 stipple)
   1.15   Fill 1x1 tiled trapezoid (161x145 tile)
@@ -1748,9 +1696,7 @@
 
 
 
-
-
-  The following tests were ntoed to be more than 10% slower:
+  The following tests were noted to be more than 10% slower:
 
   0.69   Scroll 10x10 pixels
   0.68   Scroll 100x100 pixels
@@ -1758,8 +1704,6 @@
   0.68   Copy 100x100 from window to window
   0.76   Circulate Unmapped window (75 kids)
   0.83   Circulate Unmapped window (100 kids)
-
-
 
 
 
@@ -1796,10 +1740,19 @@
 
 
 
-
   44..22..44..  OOffffssccrreeeenn OOppttiimmiizzaattiioonn
 
-  DESCRIPTION OF OFFSCREEN OPTIMIZATION
+  Windows span one or more of the back-end servers' screens; however,
+  during Phase I development, windows were created on every back-end
+  server and every rendering request was sent to every window regardless
+  of whether or not that window was visible.  With the offscreen
+  optimization, the DMX server tracks when a window is completely off of
+  a back-end server's screen and, in that case, it does not send
+  rendering requests to those back-end windows.  This optimization saves
+  bandwidth between the front and back-end servers, and it reduces the
+  number of XSync() calls.  The performance tests were run on a DMX
+  system with only two back-end servers.  Greater performance gains will
+  be had as the number of back-end servers increases.
 
 
   Out of more than 300 x11perf tests, 3 tests were at least twice as
@@ -1811,11 +1764,53 @@
 
 
 
+  44..22..55..  LLaazzyy WWiinnddooww CCrreeaattiioonn OOppttiimmiizzaattiioonn
+
+  As mentioned above, during Phase I, windows were created on every
+  back-end server even if they were not visible on that back-end.  With
+  the lazy window creation optimization, the DMX server does not create
+  windows on a back-end server until they are either visible or they
+  become the parents of a visible window.  This optimization builds on
+  the offscreen optimization (described above) and requires it to be
+  enabled.
 
 
-  44..22..55..  WWiinnddooww OOppttiimmiizzaattiioonn
+  The lazy window creation optimization works by creating the window
+  data structures in the front-end server when a client creates a
+  window, but delays creation of the window on the back-end server(s).
+  A private window structure in the DMX server saves the relevant window
+  data and tracks changes to the window's attributes and stacking order
+  for later use.  The only times a window is created on a back-end
+  server are (1) when it is mapped and is at least partially overlapping
+  the back-end server's screen (tracked by the offscreen optimization),
+  or (2) when the window becomes the parent of a previously visible
+  window.  The first case occurs when a window is mapped or when a
+  visible window is copied, moved or resized and now overlaps the back-
+  end server's screen.  The second case occurs when starting a window
+  manager after having created windows to which the window manager needs
+  to add decorations.
 
-  DESCRIPTION OF WINDOW OPTIMIZATION
+
+  When either case occurs, a window on the back-end server is created
+  using the data saved in the DMX server's window private data
+  structure.  The stacking order is then adjusted to correctly place the
+  window on the back-end and lastly the window is mapped.  From this
+  time forward, the window is handled exactly as if the window had been
+  created at the time of the client's request.
+
+
+  Note that when a window is no longer visible on a back-end server's
+  screen (e.g., it is moved offscreen), the window is not destroyed;
+  rather, it is kept and reused later if the window once again becomes
+  visible on the back-end server's screen.  Originally with this
+  optimization, destroying windows was implemented but was later
+  rejected because it increased bandwidth when windows were opaquely
+  moved or resized, which is common in many window managers.
+
+
+  The performance tests were run on a DMX system with only two back-end
+  servers.  Greater performance gains will be had as the number of back-
+  end servers increases.
 
 
   This optimization improved the following x11perf tests by more than
@@ -1828,23 +1823,39 @@
 
 
 
+  44..22..66..  SSuubbddiivviiddiinngg RReennddeerriinngg PPrriimmiittiivveess
+
+  X11 imaging requests transfer significant data between the client and
+  the X server.  During Phase I, the DMX server would then transfer the
+  image data to each back-end server.  Even with the offscreen
+  optimization (above), these requests still required transferring
+  significant data to each back-end server that contained a visible
+  portion of the window.  For example, if the client uses XPutImage() to
+  copy an image to a window that overlaps the entire DMX screen, then
+  the entire image is copied by the DMX server to every back-end server.
 
 
-  44..22..66..  SSuubbddiivvpprriimmss
+  To reduce the amount of data transferred between the DMX server and
+  the back-end servers when XPutImage() is called, the image data is
+  subdivided and only the data that will be visible on a back-end
+  server's screen is sent to that back-end server.  Xinerama already
+  implements a subdivision algorithm for XGetImage() and no further
+  optimization was needed.
 
-  DESCRIPTION OF SUBDIVPRIMS
+
+  Other rendering primitives were analyzed, but the time required to
+  subdivide these primitives was a significant proportion of the time
+  required to send the entire rendering request to the back-end server,
+  so this optimization was rejected for the other rendering primitives.
+
+
+  Again, the performance tests were run on a DMX system with only two
+  back-end servers.  Greater performance gains will be had as the number
+  of back-end servers increases.
 
 
   This optimization improved the following x11perf tests by more than
   10%:
-
-
-
-
-
-
-
-
 
   1.12   Fill 100x100 stippled trapezoid (161x145 stipple)
   1.26   PutImage 10x10 square
@@ -1858,14 +1869,10 @@
 
 
 
-
-
   The following test was noted to be more than 10% slower with this
   optimization:
 
   0.88   10-pixel fill chord partial circle
-
-
 
 
 
@@ -1887,38 +1894,13 @@
 
 
 
+  1: XSync() batching only
+  2: Off screen optimizations only
+  3: Window optimizations only
+  4: Subdivprims only
+  5: All optimizations
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  2: XSync() batching only
-  3: Off screen optimizations only
-  4: Window optimizations only
-  5: Subdivprims only
-  6: All optimizations
-
-      2     3    4    5      6 Operation
+      1     2    3    4      5 Operation
   ------ ---- ---- ---- ------ ---------
     2.14 1.85 1.00 1.00   4.13 Dot
     1.67 1.80 1.00 1.00   3.31 1x1 rectangle
@@ -2249,8 +2231,6 @@
 
 
 
-
-
   44..22..88..  PPrrooffiilliinngg wwiitthh OOPPrrooffiillee
 
   OProfile (available from http://oprofile.sourceforge.net/) is a
@@ -2260,22 +2240,70 @@
   of recompiling the program with special instrumentation (i.e.,
   OProfile can collect statistical profiling information about optimized
   programs).  A test harness was developed to collect OProfile data for
-  each x11perf test.  The results were examined by hand and were found
-  to correlate well with gprof data.  However, they failed to reveal any
-  information that was helpful for optimization of Xdmx.
+  each x11perf test individually.
 
-  The OProfile results for x11perf tests showed drawing, text, copying,
-  and image tests to be dominated (> 30%) by calls to Hash(),
-  SecurityLookupIDByClass(), SecurityLookupIDByType(), and
-  StandardReadRequestFromClient().  Some of these tests also spent
-  significant time in WaitForSomething().  In contrast, the window tests
-  spent significant time in SecurityLookupIDByType(), Hash(),
-  StandardReadRequestFromClient(), but also spent significant time in
-  other routines, such as ConfigureWindow().  Some time was spent
-  looking at Hash() and the LookupID functions, but optimizations in
-  these routines do not lead to a dramatic increase in x11perf
-  performance.  Since these routines are in the dix layer and are not
-  specific to DMX, work based on the OProfile results has been deferred.
+
+  Test runs were performed using the RETIRED_INSNS counter on the AMD
+  Athlon and the CPU_CLK_HALTED counter on the Intel Pentium III (with a
+  test configuration different from the one described above).  We are
+  continuing to examine OProfile output and to compare it with gprof
+  output.  This investigation is ongoing and has not yet produced
+  results that yield performance increases in x11perf numbers.  However,
+  we will continue this investigation and provide addition information
+  and discussion as necessary.
+
+  %
+
+  44..22..88..11..  RReettiirreedd IInnssttrruuccttiioonnss %%
+
+  The initial tests using OProfile were done using the RETIRED_INSNS
+  %counter with DMX running on the dual-processor AMD Athlon machine --
+  the %same test configuration that was described above and that was
+  used for %other tests.  The RETIRED_INSNS counter counts retired
+  instructions and %showed drawing, text, copying, and image tests to be
+  dominated (> %30%) by calls to Hash(), SecurityLookupIDByClass(),
+  %SecurityLookupIDByType(), and StandardReadRequestFromClient().  Some
+  of %these tests also executed significant instructions in
+  %WaitForSomething().
+
+  %
+
+  In contrast, the window tests executed significant %instructions in
+  SecurityLookupIDByType(), Hash(), %StandardReadRequestFromClient(),
+  but also executed significant %instructions in other routines, such as
+  ConfigureWindow().  Some time %was spent looking at Hash() function,
+  but optimizations in this routine %did not lead to a dramatic increase
+  in x11perf performance.
+
+  %
+
+  44..22..88..22..  CClloocckk CCyycclleess %%
+
+  Retired instructions can be misleading because Intel/AMD instructions
+  %execute in variable amounts of time.  The OProfile tests were
+  repeated %using the Intel CPU_CLK_HALTED counter with DMX running on
+  the second %back-end machine.  Note that this is a different test
+  configuration that %the one described above.  However, these tests
+  show the amount of time %(as measured in CPU cycles) that are spent in
+  each routine.  Because %x11perf was running on the first back-end
+  machine and because %window optimizations were on, the load on the
+  second back-end machine %was not significant.
+  %
+
+  Using CPU_CLK_HALTED, DMX showed simple drawing %tests spending more
+  than 10% of their time in %StandardReadRequestFromClient(), with
+  significant time (> 20% total) %spent in SecurityLookupIDByClass(),
+  WaitForSomething(), and Dispatch().  %For these tests, < 5% of the
+  time was spent in Hash(), which explains %why optimizing the Hash()
+  routine did not impact x11perf results.
+
+  %
+
+  The trapezoid, text, scrolling, copying, and image tests were
+  %dominated by time in ProcFillPoly(), PanoramiXFillPoly(),
+  dmxFillPolygon(), %SecurityLookupIDByClass(),
+  SecurityLookupIDByType(), and %StandardReadRequestFromClient().
+  Hash() time was generally above 5% but %less than 10% of total time.
 
 
   44..22..99..  XX TTeesstt SSuuiittee
@@ -2293,20 +2321,79 @@
   XChangeKeyboardControl: Test 9, 10      [1]
 
   [1] Previously documented errors expected from the Xinerama
-      implementation (see Phase I discussion)
+      implementation (see Phase I discussion).
   [2] Newly noted errors that have been verified as expected
-      behavior of the Xinerama implementation
+      behavior of the Xinerama implementation.
   [3] Newly noted error that has been verified as a Xinerama
-      implementation bug
+      implementation bug.
 
 
 
+  44..33..  PPhhaassee IIIIII
+
+  During the third phase of development, support was provided for the
+  following extensions: SHAPE, RENDER, XKEYBAORD, XInput.
+
+
+  44..33..11..  XXKKEEYYBBOOAARRDD
+
+  The XKEYBOARD extension is supported.  If present on the backend X
+  servers, the XKEYBOARD extension will be used to obtain information
+  about the type of the keyboard for initialization.  Otherwise, the
+  keyboard will be initialized using defaults.  Note that this departs
+  from older behavior: when Xdmx is compiled without XKEYBOARD support,
+  the map from the backend X server will be preserved.  With XKEYBOARD
+  support, the map is not preserved because better information and
+  control of the keyboard is available.
+
+
+  44..33..22..  XXIInnppuutt
+
+  The XInput extension is supported.  Any device that can be used as a
+  core device and be used as an XInput extension device, with the
+  exception of core devices on the backend servers.  This limitation is
+  present because cursor handling on the backend requires that the
+  backend cursor sometimes track the Xdmx core cursor -- behavior that
+  is incompatible with using the backend pointer as a non-core device.
+
+
+  Currently, backend extension devices are not available as Xdmx
+  extension devices, but this limitation should be removed in the
+  future.
+
+
+  To demonstrate the XInput extension, and to provide more examples for
+  low-level input device driver writers, USB device drivers have been
+  written for mice (usb-mou), keyboards (usb-kbd), and non-mouse/non-
+  keyboard USB devices (usb-oth).  Pleae see the man page for
+  information on Linux kernel drivers that are required for using these
+  Xdmx drivers.
+
+
+  44..33..33..  DDPPMMSS
+
+  The DPMS extension is exported but does not do anything at this time.
+
+
+  44..33..44..  OOtthheerr EExxtteennssiioonnss
+
+  The LBX, SECURITY, XC-APPGROUP, and XFree86-Bigfont extensions do not
+  require any special Xdmx support and have been exported.
+
+
+  The following common extensions are _n_o_t supported at this time: BIG-
+  REQUESTS, DEC-XTRAP, DOUBLE-BUFFER, Extended-Visual-Information,
+  FontCache, GLX, MIT-SCREEN-SAVER, MIT-SHM, MIT-SUNDRY-NONSTANDARD,
+  RECORD, SECURITY, SGI-GLX, SYNC, TOG-CUP, X-Resource, XC-MISC,
+  XFree86-DGA, XFree86-DRI, XFree86-Misc, XFree86-VidModeExtension, and
+  XVideo.
 
 
   55..  CCuurrrreenntt iissssuueess
 
   In this sections the current issues are outlined that require further
   investigation.
+
 
   55..11..  FFoonnttss
 
@@ -2327,6 +2414,7 @@
   servers that do not exactly match, zero width primitives will be
   automatically converted to one width primitives.  This can be handled
   in the front-end server via the GC state.
+
 
 
   55..33..  DDMMXX eexxtteennssiioonn
@@ -2377,66 +2465,6 @@
   to advertise to X client of the DMX server a TrueColor visual while
   using DirectColor visuals on the back-end servers to implement this
   type of color correction.  Other options will be investigated.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

@@ -587,8 +587,10 @@ void ddxUseMsg(void)
     ErrorF("    -input or -xinput local specifies the use of a raw keyboard,\n"
            "    mouse, or other (extension) device:\n"
            "        -input local,kbd,ps2 will use a ps2 mouse\n"
-           "        -input local,kbd,ms  will use a serial mouse\n\n"
-           "        -input local,usb-kbd,usb-mou will use USB devices \n\n");
+           "        -input local,kbd,ms  will use a serial mouse\n"
+           "        -input local,usb-kbd,usb-mou will use USB devices \n"
+           "        -xinput local,usb-oth will use a non-mouse and\n"
+           "                non-keyboard USB device with XInput\n\n");
     ErrorF("    Special Keys:\n");
     ErrorF("        Ctrl-Alt-g    Server grab/ungrab (console only)\n");
     ErrorF("        Ctrl-Alt-f    Fine (1-pixel) mouse mode (console only)\n");
