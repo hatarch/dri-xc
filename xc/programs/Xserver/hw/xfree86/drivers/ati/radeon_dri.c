@@ -285,8 +285,8 @@ static void RADEONLeaveServer(ScreenPtr pScreen)
      * we must flush them to the kernel module now.
      */
     if (info->CPInUse) {
-	RADEON_WAIT_UNTIL_2D_IDLE();
 	RADEON_FLUSH_CACHE();
+	RADEON_WAIT_UNTIL_IDLE();
 	RADEONCPReleaseIndirect(pScrn);
 
 	info->CPInUse = FALSE;
@@ -736,7 +736,6 @@ static Bool RADEONDRIMapInit(RADEONInfoPtr info, ScreenPtr pScreen)
 static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
     ScrnInfoPtr   pScrn       = xf86Screens[pScreen->myNum];
-    int           pitch       = pScrn->virtualX;
     int           cpp         = info->CurrentLayout.pixel_bytes;
     drmRadeonInit drmInfo;
 

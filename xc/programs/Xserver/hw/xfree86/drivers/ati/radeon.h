@@ -563,6 +563,14 @@ do {									\
    ADVANCE_RING();							\
 } while (0)
 
+#define RADEON_PURGE_CACHE()						\
+do {									\
+   BEGIN_RING( 2 );							\
+   OUT_RING( CP_PACKET0( RADEON_RB2D_DSTCACHE_CTLSTAT, 0 ) );		\
+   OUT_RING( RADEON_RB2D_DC_FLUSH_ALL );				\
+   ADVANCE_RING();							\
+} while (0)
+
 #endif /* XF86DRI */
 
 #endif /* _RADEON_H_ */
