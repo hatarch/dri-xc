@@ -88,48 +88,6 @@ drmBufPtr mach64GetBufferLocked( mach64ContextPtr mmesa )
    return buf;
 }
 
-#if 0
-void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
-{
-   if( mmesa->vert_buf && mmesa->vert_buf->address ) {
-      CARD32 * p = mmesa->vert_buf->address;
-      unsigned used = mmesa->vert_buf->used >> 2;
-      
-      /* HACK!!!  This is evil shit...
-       */
-      if ( mmesa->dirty ) {
-	 mach64EmitHwStateLocked( mmesa );
-      }
-      if ( mmesa->sarea->dirty ) {
-	 mach64UploadHwStateLocked( mmesa );
-      }
-
-      while(used)
-      {
-	 unsigned reg, count;
-
-	 reg = *p & 0xffff;
-	 count = (*p >> 16) + 1;
-
-	 p++;
-	 used--;
-	 
-	 while(count && used)
-	 {
-	    unsigned data;
-
-	    data = *p;
-
-	    MACH64_WRITE( reg, data );
-	    
-	    p++;
-	    used--;
-	    count--;
-	 }
-      }
-   }
-}
-#else
 void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 {
    XF86DRIClipRectPtr pbox = mmesa->pClipRects;
@@ -204,7 +162,6 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 
    mmesa->dirty &= ~MACH64_UPLOAD_CLIPRECTS;
 }
-#endif
 
 /* ================================================================
  * Texture uploads
@@ -293,6 +250,7 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
       ret = drmMach64SwapBuffers( mmesa->driFd );
 
       if ( ret ) {
+	 UNLOCK_HARDWARE( mmesa );
 	 fprintf( stderr, "drmMach64SwapBuffers: return = %d\n", ret );
 	 exit( 1 );
       }
@@ -349,39 +307,39 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 
    if ( flags ) {
-   
+
       /* Flip top to bottom */
       cx += mmesa->drawX;
       cy  = mmesa->drawY + dPriv->h - cy - ch;
-   
+
       LOCK_HARDWARE( mmesa );
-   
+
       /* HACK!!!
        */
       if ( mmesa->dirty & ~MACH64_UPLOAD_CLIPRECTS ) {
          mach64EmitHwStateLocked( mmesa );
       }
-   
+
       for ( i = 0 ; i < mmesa->numClipRects ; ) {
          int nr = MIN2( i + MACH64_NR_SAREA_CLIPRECTS, mmesa->numClipRects );
          XF86DRIClipRectPtr box = mmesa->pClipRects;
          XF86DRIClipRectPtr b = mmesa->sarea->boxes;
          GLint n = 0;
-   
+
          if ( !all ) {
 	    for ( ; i < nr ; i++ ) {
 	       GLint x = box[i].x1;
 	       GLint y = box[i].y1;
 	       GLint w = box[i].x2 - x;
 	       GLint h = box[i].y2 - y;
-	       
+
 	       if ( x < cx ) w -= cx - x, x = cx;
 	       if ( y < cy ) h -= cy - y, y = cy;
 	       if ( x + w > cx + cw ) w = cx + cw - x;
 	       if ( y + h > cy + ch ) h = cy + ch - y;
 	       if ( w <= 0 ) continue;
 	       if ( h <= 0 ) continue;
-	       
+
 	       b->x1 = x;
 	       b->y1 = y;
 	       b->x2 = x + w;
@@ -395,30 +353,32 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	       n++;
 	    }
          }
-   
+
          mmesa->sarea->nbox = n;
-   
+
          if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL ) {
-   	 fprintf( stderr,
-   		  "drmMach64Clear: flag 0x%x color %x depth %x nbox %d\n",
-   		  flags,
-   		  (GLuint)mmesa->ClearColor,
-   		  (GLuint)mmesa->ClearDepth,
-   		  mmesa->sarea->nbox );
+	    fprintf( stderr,
+		     "drmMach64Clear: flag 0x%x color %x depth %x nbox %d\n",
+		     flags,
+		     (GLuint)mmesa->ClearColor,
+		     (GLuint)mmesa->ClearDepth,
+		     mmesa->sarea->nbox );
          }
-   
+
          ret = drmMach64Clear( mmesa->driFd, flags,
-   			    cx, cy, cw, ch,
-   			    mmesa->ClearColor, mmesa->ClearDepth );
-   
-         if ( ret ) {
-   	 fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
-   	 exit( 1 );
-         }
+			       cx, cy, cw, ch,
+			       mmesa->ClearColor, 
+			       mmesa->ClearDepth );
+
+	 if ( ret ) {
+	    UNLOCK_HARDWARE( mmesa );
+	    fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
+	    exit( 1 );
+	 }
       }
-   
+
       UNLOCK_HARDWARE( mmesa );
-   
+
       mmesa->dirty |= (MACH64_UPLOAD_CONTEXT |
    		    MACH64_UPLOAD_MISC |
    		    MACH64_UPLOAD_CLIPRECTS);
@@ -426,21 +386,6 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    if ( mask )
       _swrast_Clear( ctx, mask, all, cx, cy, cw, ch );
-}
-
-
-void mach64WaitForIdleLocked( mach64ContextPtr mmesa )
-{
-   int fd = mmesa->driFd;
-   int to = 0;
-   int ret;
-
-   ret = drmMach64WaitForIdle( fd );
-
-   if ( ret < 0 ) {
-      fprintf( stderr, "drmMach64WaitForIdle: return = %d\n", ret );
-      exit( -1 );
-   }
 }
 
 
@@ -536,6 +481,24 @@ void mach64UploadHwStateLocked( mach64ContextPtr mmesa )
    sarea->dirty = 0;
 }
 
+
+void mach64WaitForIdleLocked( mach64ContextPtr mmesa )
+{
+   int fd = mmesa->driFd;
+   int to = 0;
+   int ret;
+
+   do {
+      ret = drmMach64WaitForIdle( fd );
+   } while ( ( ret == -EBUSY ) && ( to++ < MACH64_TIMEOUT ) );
+
+   if ( ret < 0 ) {
+      drmMach64EngineReset( fd );
+      UNLOCK_HARDWARE( mmesa );
+      fprintf( stderr, "Error: Mach64 timed out... exiting\n" );
+      exit( -1 );
+   }
+}
 
 
 void mach64DDInitIoctlFuncs( GLcontext *ctx )
