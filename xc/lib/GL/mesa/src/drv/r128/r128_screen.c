@@ -303,8 +303,8 @@ r128InitDriver( __DRIscreenPrivate *sPriv )
    {
       int major, minor, patch;
       if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
-         if ( major != 5 || minor < 0 ) {
-            __driUtilMessage( "R128 DRI driver expected DRI version 5.0.x but got version %d.%d.%d", major, minor, patch );
+         if ( major != 4 || minor < 0 ) {
+            __driUtilMessage( "R128 DRI driver expected DRI version 4.0.x but got version %d.%d.%d", major, minor, patch );
             return GL_FALSE;
          }
       }

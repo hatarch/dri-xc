@@ -62,8 +62,8 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    {
       int major, minor, patch;
       if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
-         if ( major != 5 || minor < 0 ) {
-            __driUtilMessage( "Radeon DRI driver expected DRI version 5.0.x but got version %d.%d.%d", major, minor, patch );
+         if ( major != 4 || minor < 0 ) {
+            __driUtilMessage( "Radeon DRI driver expected DRI version 4.0.x but got version %d.%d.%d", major, minor, patch );
             return NULL;
          }
       }

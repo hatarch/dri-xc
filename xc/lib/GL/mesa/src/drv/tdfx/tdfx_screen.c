@@ -127,10 +127,10 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
 
    /* Check the DRI version */
    if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
-      if ( major != 5 ||
+      if ( major != 4 ||
 	   minor < 0 ) {
 	 __driUtilMessage(
-		  "3dfx DRI driver expected DRI version 5.0.x "
+		  "3dfx DRI driver expected DRI version 4.0.x "
 		  "but got version %d.%d.%d",
 		  major, minor, patch );
 	 return GL_FALSE;
