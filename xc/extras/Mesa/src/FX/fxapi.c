@@ -940,10 +940,8 @@ fxMesaContext GLAPIENTRY fxMesaCreateContext(GLuint win,
    else
       fxMesa->haveTwoTMUs=GL_FALSE;
 
-   fxMesa->haveDoubleBuffer=doubleBuffer;
    fxMesa->haveAlphaBuffer=alphaBuffer;
    fxMesa->haveGlobalPaletteTexture=GL_FALSE;
-   fxMesa->haveZBuffer=depthSize ? 1 : 0;
    fxMesa->verbose=verbose;
    fxMesa->board=glbCurrentBoard;
 
@@ -1296,7 +1294,7 @@ void GLAPIENTRY fxMesaSwapBuffers(void)
   if(fxMesaCurrentCtx) {
    FLUSH_VB( fxMesaCurrentCtx->glCtx, "swap buffers" );
 
-    if(fxMesaCurrentCtx->haveDoubleBuffer) {
+    if (fxMesaCurrentCtx->glVis->DBflag) {
 
       grBufferSwap(fxMesaCurrentCtx->swapInterval);
 

@@ -150,38 +150,6 @@ static void fxDDClearColor(GLcontext *ctx, GLubyte red, GLubyte green,
 }
 
 
-#if 000
-/*
- * Set up the stencil state for clear.
- *
- * If the mask bit is off, and stencil is enabled, we want
- * to set the write mask to 0.
- */
-#define fxSetStencilStateForClear(fxMesa, mask)			 \
-{								 \
-  if ((fxMesa)->unitsState.stencilEnabled			 \
-      && !((mask) & DD_STENCIL_BIT)) {				 \
-    FX_grStencilMask(0);					 \
-  }								 \
-}
-
-/*
- * Restore the stencil state.
- *
- * If the mask bit is off and stencil is enabled, we just set
- * the write mask to 0, so we need to restore it.
- */
-#define fxResetStencilStateForClear(fxMesa, mask)		 \
-{								 \
-  if ((fxMesa)->unitsState.stencilEnabled			 \
-      && !((mask) & DD_STENCIL_BIT)) {				 \
-    FX_grStencilMask((fxMesa)->unitsState.stencilWriteMask);	 \
-  }								 \
-}
-#endif
-
-
-
 /* Clear the color and/or depth buffers */
 static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
                             GLint x, GLint y, GLint width, GLint height )
@@ -1077,11 +1045,12 @@ int fxDDInitFxMesaContext( fxMesaContext fxMesa )
    */
 
    FX_grColorMask(FXTRUE, fxMesa->haveAlphaBuffer ? FXTRUE : FXFALSE);
-   if(fxMesa->haveDoubleBuffer) {
-      fxMesa->currentFB=GR_BUFFER_BACKBUFFER;
+   if (fxMesa->glVis->DBflag) {
+      fxMesa->currentFB = GR_BUFFER_BACKBUFFER;
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
-   } else {
-      fxMesa->currentFB=GR_BUFFER_FRONTBUFFER;
+   }
+   else {
+      fxMesa->currentFB = GR_BUFFER_FRONTBUFFER;
       FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
    }
   
@@ -1097,7 +1066,7 @@ int fxDDInitFxMesaContext( fxMesaContext fxMesa )
       return 0;
    }
 
-   if(fxMesa->haveZBuffer)
+   if (fxMesa->glVis->DepthBits > 0)
       FX_grDepthBufferMode(GR_DEPTHBUFFER_ZBUFFER);
     
 #if (!FXMESA_USE_ARGB)

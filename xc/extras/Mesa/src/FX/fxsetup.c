@@ -63,14 +63,10 @@ static void fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
 			     struct gl_texture_object *tObj0,
 			     struct gl_texture_object *tObj1);
 static void fxSetupTexture_NoLock(GLcontext *ctx);
-static void fxSetupTexture(GLcontext *ctx);
-static void fxSetupBlend(GLcontext *ctx);
-static void fxSetupDepthTest(GLcontext *ctx);
-static void fxSetupScissor(GLcontext *ctx);
-static void fxSetupCull(GLcontext *ctx);
 static void gl_print_fx_state_flags( const char *msg, GLuint flags);
-/*static GLboolean fxMultipassBlend(struct vertex_buffer *, GLuint);*/
 static GLboolean fxMultipassTexture( struct vertex_buffer *, GLuint );
+
+
 
 static void fxTexValidate(GLcontext *ctx, struct gl_texture_object *tObj)
 {
@@ -1325,7 +1321,8 @@ static void fxSetupAlphaTest(GLcontext *ctx)
 /*
  * Evaluate all depth-test state and make the Glide calls.
  */
-static void fxSetupDepthTest(GLcontext *ctx)
+static void
+fxSetupDepthTest(GLcontext *ctx)
 {
   if (ctx->Depth.Test) {
     GrCmpFnc_t dfunc;
@@ -1398,7 +1395,8 @@ fxConvertGLStencilOp(GLenum op)
  * This function is called just before any rendering is done.
  * It will validate the stencil parameters.
  */
-static void fxSetupStencilTest(GLcontext *ctx)
+static void
+fxSetupStencilTest(GLcontext *ctx)
 {
   if (ctx->Stencil.Enabled) {
     GrStencil_t sfail = fxConvertGLStencilOp(ctx->Stencil.FailFunc);
