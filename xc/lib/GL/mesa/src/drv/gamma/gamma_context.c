@@ -107,7 +107,7 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    ctx = gmesa->glCtx;
 
-   ctx->Const.MaxTextureLevels = 13;  /* 4K by 4K?  Is that right? */
+   ctx->Const.MaxTextureLevels = 12;  /* 2K by 2K */
    ctx->Const.MaxTextureUnits = 1; /* Permedia 3 */
 
    ctx->Const.MinLineWidth = 0.0;
