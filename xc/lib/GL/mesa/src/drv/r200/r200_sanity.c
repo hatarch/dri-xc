@@ -1176,7 +1176,10 @@ static int radeon_emit_packet3_cliprect( drmRadeonCmdBuffer *cmdbuf )
    XF86DRIClipRectRec *boxes = (XF86DRIClipRectRec *)cmdbuf->boxes;
    int i = 0;
 
-   if (1) dump_state();
+   if (VERBOSE && total_changed) {
+      dump_state();
+      total_changed = 0;
+   }
 
    if (NORMAL) {
       do {
@@ -1278,7 +1281,7 @@ int r200SanityCmdBuffer( r200ContextPtr rmesa,
       }
    }
 
-   if (NORMAL)
+   if (0)
    {
       static int n = 0;
       n++;

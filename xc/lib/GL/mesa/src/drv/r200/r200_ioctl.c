@@ -95,6 +95,7 @@ static void r200_emit_state_list( r200ContextPtr rmesa,
 
 void r200EmitState( r200ContextPtr rmesa )
 {
+   static int ss = 0;
    struct r200_state_atom *state, *tmp;
 
    if (R200_DEBUG & (DEBUG_STATE|DEBUG_PRIMS))
@@ -102,7 +103,7 @@ void r200EmitState( r200ContextPtr rmesa )
 
    /* Somewhat overkill:
     */
-   if (rmesa->lost_context) {
+   if ( rmesa->lost_context) {
       if (R200_DEBUG & (DEBUG_STATE|DEBUG_PRIMS|DEBUG_IOCTL))
 	 fprintf(stderr, "%s - lost context\n", __FUNCTION__); 
 
@@ -111,11 +112,8 @@ void r200EmitState( r200ContextPtr rmesa )
 
       rmesa->lost_context = 0;
    }
-   else if (1) {
-      /* This is a darstardly kludge to work around a lockup that I
-       * haven't otherwise figured out.
-       */
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.zbs) );
+   else {
+      move_to_tail( &rmesa->hw.dirty, &rmesa->hw.mtl[0] ); /* odd bug? */
    }
 
    r200_emit_state_list( rmesa, &rmesa->hw.dirty );
@@ -347,6 +345,7 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
    rmesa->store.statenr = 0;
    rmesa->store.cmd_used = 0;
    rmesa->dma.nr_released_bufs = 0;
+   rmesa->lost_context = 0;
    rmesa->lost_context = 1;	
    return ret;
 }
@@ -613,6 +612,7 @@ void r200CopyBuffer( const __DRIdrawablePrivate *dPriv )
    }
 
    UNLOCK_HARDWARE( rmesa );
+   rmesa->lost_context = 1;
 }
 
 void r200PageFlip( const __DRIdrawablePrivate *dPriv )
@@ -825,6 +825,7 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 
    UNLOCK_HARDWARE( rmesa );
+   rmesa->lost_context = 1;
 }
 
 

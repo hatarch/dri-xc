@@ -221,8 +221,8 @@ void r200InitState( r200ContextPtr rmesa )
 
    /* Initialize lists:
     */
-   make_empty_list(&(rmesa->hw.dirty));
-   make_empty_list(&(rmesa->hw.clean));
+   make_empty_list(&(rmesa->hw.dirty)); rmesa->hw.dirty.name = "DIRTY";
+   make_empty_list(&(rmesa->hw.clean)); rmesa->hw.clean.name = "CLEAN";
 
 
 #define ALLOC_STATE( ATOM, CHK, SZ, NM, IDX )				\
@@ -691,4 +691,6 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.eye.cmd[EYE_RESCALE_FACTOR] = IEEE_ONE;
 
    r200LightingSpaceChange( ctx );
+   
+   rmesa->lost_context = 1;
 }

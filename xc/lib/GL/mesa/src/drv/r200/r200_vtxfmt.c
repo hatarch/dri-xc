@@ -215,7 +215,6 @@ static void flush_prims( r200ContextPtr rmesa )
       R200_STATECHANGE( rmesa, vtx ); 
       rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = rmesa->vb.vtxfmt_0;
       rmesa->hw.vtx.cmd[VTX_VTXFMT_1] = rmesa->vb.vtxfmt_1;
-/*       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] = rmesa->vb.vtxfmt_1; */
    } 
 
 
