@@ -128,6 +128,10 @@ static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t )
    mmesa->texAge[heap] = ++mmesa->sarea->texAge[heap];
 
    fprintf(stderr, "mgaUpdateTexLRU\n");
+   if (!t->MemBlock) {
+	   fprintf(stderr, "no memblock\n\n");
+	   return;
+   }
 
    /* Update our local LRU
     */
@@ -193,6 +197,12 @@ static void mgaTexturesGone( mgaContextPtr mmesa,
       if (!t) return;
 
       t->MemBlock = mmAllocMem( mmesa->texHeap[heap], size, 0, offset);      
+      if (!t->MemBlock) {
+	      fprintf(stderr, "Couldn't alloc placeholder sz %x ofs %x\n",
+		      size, offset);
+	      mmDumpMemInfo( mmesa->texHeap[heap]);
+	      return;
+      }
       insert_at_head( &(mmesa->TexObjList[heap]), t );
    }
 }

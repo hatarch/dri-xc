@@ -354,8 +354,6 @@ void mgaRegetLockQuiescent( mgaContextPtr mmesa  )
 void mgaWaitAgeLocked( mgaContextPtr mmesa, int age  ) 
 {
    int i = 0;
-   while (GET_DISPATCH_AGE(mmesa) < age && i < 1000000) 
-      i++;
 
    if (GET_DISPATCH_AGE(mmesa) < age) {
 	   fprintf(stderr, "\n\n\nmgaWaitAgeLocked\n");
@@ -367,8 +365,6 @@ void mgaWaitAgeLocked( mgaContextPtr mmesa, int age  )
 void mgaWaitAge( mgaContextPtr mmesa, int age  ) 
 {
    int i = 0;
-   while (GET_DISPATCH_AGE(mmesa) < age && i < 1000000) 
-      i++;
 
    if (GET_DISPATCH_AGE(mmesa) < age) {
       LOCK_HARDWARE(mmesa);
@@ -451,9 +447,11 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       mmesa->sarea->nbox = nbox;
       if (ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex) != 0)
 	 exit(1);
+
+      age_mmesa(mmesa, mmesa->sarea->last_enqueue);
    } else {      
 
-      if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
+/*        if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL) */
 	 fprintf(stderr, "Firing vertex -- case b, nbox %d dirty %x\n",
 		 nbox, mmesa->sarea->dirty);
 
@@ -488,7 +486,6 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
 	    vertex.idx = vertex.real_idx;
 	 	 
 	 vertex.discard = discard;
-	 age_mmesa(mmesa, vertex.age);
 
 /*  	 fprintf(stderr, "fire, %d box\n", mmesa->sarea->nbox); */
 
@@ -503,6 +500,8 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       
 	 if (ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex) != 0)
 	    exit(1);
+
+	 age_mmesa(mmesa, mmesa->sarea->last_enqueue);
       }
    }
 
@@ -582,7 +581,7 @@ static void mgaDDFlush( GLcontext *ctx )
 	   (volatile int)GET_DISPATCH_AGE(mmesa), mmesa->sarea->last_enqueue);
    
 
-   if (1 || GET_DISPATCH_AGE( mmesa ) < mmesa->sarea->last_enqueue) {
+   if (GET_DISPATCH_AGE( mmesa ) < mmesa->sarea->last_enqueue) {
       fprintf(stderr, "mgaDDFlush\n");
       ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH);   
       fprintf(stderr, "after flush, DISPATCH: %d ENQUEUE %d\n",
