@@ -15,15 +15,15 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
  * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
- * KEITH WHITWELL, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM, 
- * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR 
- * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE 
+ * KEITH WHITWELL, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  *
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810vb.c,v 1.7 2000/11/08 05:02:43 dawes Exp $ */
- 
+
 #include "glheader.h"
 #include "mtypes.h"
 #include "mem.h"
@@ -42,7 +42,7 @@
 
 
 #define I810_TEX1_BIT       0x1
-#define I810_TEX0_BIT       0x2	
+#define I810_TEX0_BIT       0x2
 #define I810_RGBA_BIT       0x4
 #define I810_SPEC_BIT       0x8
 #define I810_FOG_BIT	    0x10
@@ -97,7 +97,7 @@ static struct {
 #define DO_TEX2 0
 #define DO_TEX3 0
 #define DO_PTEX (IND & I810_PTEX_BIT)
-			       
+
 #define VERTEX i810Vertex
 #define GET_VIEWPORT_MAT() I810_CONTEXT(ctx)->ViewportMatrix.m
 #define GET_TEXSOURCE(n)  n
@@ -321,7 +321,7 @@ void i810PrintSetupFlags(char *msg, GLuint flags )
    fprintf(stderr, "%s(%x): %s%s%s%s%s%s\n",
 	   msg,
 	   (int)flags,
-	   (flags & I810_XYZW_BIT)      ? " xyzw," : "", 
+	   (flags & I810_XYZW_BIT)      ? " xyzw," : "",
 	   (flags & I810_RGBA_BIT)     ? " rgba," : "",
 	   (flags & I810_SPEC_BIT)     ? " spec," : "",
 	   (flags & I810_FOG_BIT)      ? " fog," : "",
@@ -342,7 +342,7 @@ void i810CheckTexSizes( GLcontext *ctx )
       imesa->SetupNewInputs = ~0;
       imesa->setupindex |= I810_PTEX_BIT;
 
-      if (!imesa->Fallback && 
+      if (!imesa->Fallback &&
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
 	 tnl->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
 	 tnl->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
@@ -350,8 +350,8 @@ void i810CheckTexSizes( GLcontext *ctx )
    }
 }
 
-void i810BuildVertices( GLcontext *ctx, 
-			GLuint start, 
+void i810BuildVertices( GLcontext *ctx,
+			GLuint start,
 			GLuint count,
 			GLuint newinputs )
 {
@@ -360,7 +360,7 @@ void i810BuildVertices( GLcontext *ctx,
    GLuint stride = 1<<imesa->vertex_stride_shift;
 
    if (0) fprintf(stderr, "%s\n", __FUNCTION__);
-   
+
    newinputs |= imesa->SetupNewInputs;
    imesa->SetupNewInputs = 0;
 
@@ -368,17 +368,17 @@ void i810BuildVertices( GLcontext *ctx,
       return;
 
    if (newinputs & VERT_CLIP) {
-      setup_tab[imesa->setupindex].emit( ctx, start, count, v, stride );   
+      setup_tab[imesa->setupindex].emit( ctx, start, count, v, stride );
    } else {
       GLuint ind = 0;
 
       if (newinputs & VERT_RGBA)
 	 ind |= I810_RGBA_BIT;
-      
+
       if (newinputs & VERT_SPEC_RGB)
 	 ind |= I810_SPEC_BIT;
 
-      if (newinputs & VERT_TEX0) 
+      if (newinputs & VERT_TEX0)
 	 ind |= I810_TEX0_BIT;
 
       if (newinputs & VERT_TEX1)
@@ -393,7 +393,7 @@ void i810BuildVertices( GLcontext *ctx,
       ind &= imesa->setupindex;
 
       if (ind) {
-	 setup_tab[ind].emit( ctx, start, count, v, stride );   
+	 setup_tab[ind].emit( ctx, start, count, v, stride );
       }
    }
 }
@@ -404,17 +404,17 @@ void i810ChooseVertexState( GLcontext *ctx )
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint ind = I810_XYZW_BIT|I810_RGBA_BIT;
 
-   if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) 
+   if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
       ind |= I810_SPEC_BIT;
 
-   if (ctx->Fog.Enabled) 
+   if (ctx->Fog.Enabled)
       ind |= I810_FOG_BIT;
-   
-   if (ctx->Texture._ReallyEnabled & 0xf0) 
+
+   if (ctx->Texture._ReallyEnabled & 0xf0)
       ind |= I810_TEX1_BIT|I810_TEX0_BIT;
-   else if (ctx->Texture._ReallyEnabled & 0xf) 
+   else if (ctx->Texture._ReallyEnabled & 0xf)
       ind |= I810_TEX0_BIT;
-   
+
    imesa->setupindex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
@@ -444,7 +444,7 @@ void i810_emit_contiguous_verts( GLcontext *ctx,
    GLuint *dest = i810AllocDmaLow( imesa, (count-start) * vertex_size);
    setup_tab[imesa->setupindex].emit( ctx, start, count, dest, vertex_size );
 }
-				   
+
 
 
 void i810InitVB( GLcontext *ctx )

@@ -15,9 +15,9 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
  * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
- * KEITH WHITWELL, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM, 
- * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR 
- * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE 
+ * KEITH WHITWELL, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  *
@@ -31,16 +31,16 @@
 #include "swrast/swrast.h"
 
 #define _I810_NEW_VERTEX (_NEW_TEXTURE |			\
-			  _DD_NEW_SEPERATE_SPECULAR |	\
+			  _DD_NEW_SEPARATE_SPECULAR |		\
 			  _DD_NEW_TRI_UNFILLED |		\
-			  _DD_NEW_TRI_LIGHT_TWOSIDE |	\
+			  _DD_NEW_TRI_LIGHT_TWOSIDE |		\
 			  _NEW_FOG)
 
 
 extern void i810ChooseVertexState( GLcontext *ctx );
 extern void i810CheckTexSizes( GLcontext *ctx );
-extern void i810BuildVertices( GLcontext *ctx, 
-			       GLuint start, 
+extern void i810BuildVertices( GLcontext *ctx,
+			       GLuint start,
 			       GLuint count,
 			       GLuint newinputs );
 
@@ -49,8 +49,8 @@ extern void i810_emit_contiguous_verts( GLcontext *ctx,
 					GLuint start,
 					GLuint count );
 
-extern void i810_translate_vertex( GLcontext *ctx, 
-				   const i810Vertex *src, 
+extern void i810_translate_vertex( GLcontext *ctx,
+				   const i810Vertex *src,
 				   SWvertex *dst );
 
 extern void i810InitVB( GLcontext *ctx );

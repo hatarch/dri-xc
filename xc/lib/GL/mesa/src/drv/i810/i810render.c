@@ -24,7 +24,7 @@
  * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  * Author:
- *    Keith Whitwell <keithw@valinux.com> 
+ *    Keith Whitwell <keithw@valinux.com>
  */
 
 
@@ -47,7 +47,7 @@
 #include "i810state.h"
 #include "i810vb.h"
 #include "i810ioctl.h"
-				  
+
 /*
  * Render unclipped vertex buffers by emitting vertices directly to
  * dma buffers.  Use strip/fan hardware primitives where possible.
@@ -57,9 +57,9 @@
 #define HAVE_LINES       1
 #define HAVE_LINE_STRIPS 1
 #define HAVE_TRIANGLES   1
-#define HAVE_TRI_STRIPS  1	
+#define HAVE_TRI_STRIPS  1
 #define HAVE_TRI_STRIP_1 0	/* has it, template can't use it yet */
-#define HAVE_TRI_FANS    1	
+#define HAVE_TRI_FANS    1
 #define HAVE_POLYGONS    1
 #define HAVE_QUADS       0
 #define HAVE_QUAD_STRIPS 0
@@ -109,7 +109,7 @@ static void VERT_FALLBACK( GLcontext *ctx,
 
 
 
-#define LOCAL_VARS i810ContextPtr imesa = I810_CONTEXT(ctx) 
+#define LOCAL_VARS i810ContextPtr imesa = I810_CONTEXT(ctx)
 #define INIT( prim ) do {						\
    I810_STATECHANGE(imesa, 0);						\
    i810RasterPrimitive( ctx, reduced_prim[prim], hw_prim[prim] );	\
@@ -140,7 +140,7 @@ static GLboolean i810_run_render( GLcontext *ctx,
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   struct vertex_buffer *VB = &tnl->vb; 
+   struct vertex_buffer *VB = &tnl->vb;
    GLuint i, length, flags = 0;
 
    /* Don't handle clipping or indexed vertices.
@@ -148,19 +148,19 @@ static GLboolean i810_run_render( GLcontext *ctx,
    if (VB->ClipOrMask || imesa->renderindex != 0 || VB->Elts) {
       return GL_TRUE;
    }
-   
-   imesa->SetupNewInputs = VERT_CLIP;      
+
+   imesa->SetupNewInputs = VERT_CLIP;
 
    tnl->Driver.RenderStart( ctx );
 
    for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
    {
       flags = VB->Primitive[i];
-      length= VB->PrimitiveLength[i];	
+      length= VB->PrimitiveLength[i];
       if (length)
-	 i810_render_tab_verts[flags & PRIM_MODE_MASK]( ctx, i, i + length, 
+	 i810_render_tab_verts[flags & PRIM_MODE_MASK]( ctx, i, i + length,
 							flags );
-   } 
+   }
 
    tnl->Driver.RenderFinish( ctx );
 
@@ -173,7 +173,7 @@ static void i810_check_render( GLcontext *ctx, struct gl_pipeline_stage *stage )
    GLuint inputs = VERT_CLIP|VERT_RGBA;
 
    if (ctx->RenderMode == GL_RENDER) {
-      if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) 
+      if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
 	 inputs |= VERT_SPEC_RGB;
 
       if (ctx->Texture.Unit[0]._ReallyEnabled)
@@ -182,7 +182,7 @@ static void i810_check_render( GLcontext *ctx, struct gl_pipeline_stage *stage )
       if (ctx->Texture.Unit[1]._ReallyEnabled)
 	 inputs |= VERT_TEX(1);
 
-      if (ctx->Fog.Enabled) 
+      if (ctx->Fog.Enabled)
 	 inputs |= VERT_FOG_COORD;
    }
 
@@ -196,8 +196,8 @@ static void dtr( struct gl_pipeline_stage *stage )
 }
 
 
-const struct gl_pipeline_stage _i810_render_stage = 
-{ 
+const struct gl_pipeline_stage _i810_render_stage =
+{
    "i810 render",
    (_DD_NEW_SEPARATE_SPECULAR |
     _NEW_TEXTURE|
