@@ -1969,15 +1969,15 @@ MGANAME(DRIInitBuffers)(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 
   MGANAME(SetupForSolidFill)(pScrn, 0, GXcopy, -1);
   while (nbox--) {
-    MGASelectBuffer(pMGA, MGA_BACK);
+    MGASelectBuffer(pScrn, MGA_BACK);
     MGANAME(SubsequentSolidFillRect)(pScrn, pbox->x1, pbox->y1,
 				     pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-    MGASelectBuffer(pMGA, MGA_DEPTH);
+    MGASelectBuffer(pScrn, MGA_DEPTH);
     MGANAME(SubsequentSolidFillRect)(pScrn, pbox->x1, pbox->y1,
 				     pbox->x2-pbox->x1, pbox->y2-pbox->y1);
     pbox++;
   }
-  MGASelectBuffer(pMGA, MGA_FRONT);
+  MGASelectBuffer(pScrn, MGA_FRONT);
 
   pMGA->AccelInfoRec->NeedToSync = TRUE;
 }
@@ -1993,7 +1993,6 @@ void
 MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg, 
 		   RegionPtr prgnSrc, CARD32 index)
 {
-#if 0
   ScreenPtr pScreen = pParent->drawable.pScreen;
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMGA = MGAPTR(pScrn);
@@ -2001,8 +2000,11 @@ MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg,
   BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
   DDXPointPtr pptTmp, pptNew1, pptNew2;
   int xdir, ydir;
-  int dx, dy, w, h;
+  int dx, dy;
   DDXPointPtr pptSrc;
+
+  int screenwidth = pScrn->virtualX;
+  int screenheight = pScrn->virtualY;
 
   pbox = REGION_RECTS(prgnSrc);
   nbox = REGION_NUM_RECTS(prgnSrc);
@@ -2090,18 +2092,28 @@ MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg,
   }
   
   MGANAME(SetupForScreenToScreenCopy)(pScrn, xdir, ydir, GXcopy, -1, -1);
-  while (nbox--) {
-    w=pbox->x2-pbox->x1+1;
-    h=pbox->y2-pbox->y1+1;
-    MGASelectBuffer(pMGA, MGA_BACK);
-    MGANAME(SubsequentScreenToScreenCopy)(pScrn, pbox->x1, pbox->y1, 
-				     pbox->x1+dx, pbox->y1+dy, w, h);
-    MGASelectBuffer(pMGA, MGA_DEPTH);
-    MGANAME(SubsequentScreenToScreenCopy)(pScrn, pbox->x1, pbox->y1, 
-				     pbox->x1+dx, pbox->y1+dy, w, h);
-    pbox++;
+  for ( ; nbox-- ; pbox++) 
+  {
+      int x1 = pbox->x1;
+      int y1 = pbox->y1;
+      int destx = x1 + dx;
+      int desty = y1 + dy;
+      int w = pbox->x2 - x1 + 1;
+      int h = pbox->y2 - y1 + 1;
+      
+      if ( destx < 0 ) w += destx, destx = 0; 
+      if ( desty < 0 ) h += desty, desty = 0;
+      if ( destx + w > screenwidth ) w = screenwidth - destx;
+      if ( desty + h > screenheight ) h = screenheight - desty;
+      if ( w <= 0 ) continue;
+      if ( h <= 0 ) continue;
+      
+    MGASelectBuffer(pScrn, MGA_BACK);
+    MGANAME(SubsequentScreenToScreenCopy)(pScrn, x1,y1, destx,desty, w, h);
+    MGASelectBuffer(pScrn, MGA_DEPTH);
+    MGANAME(SubsequentScreenToScreenCopy)(pScrn, x1,y1, destx,desty, w, h);
   }
-  MGASelectBuffer(pMGA, MGA_FRONT);
+  MGASelectBuffer(pScrn, MGA_FRONT);
 
   if (pboxNew2) {
     DEALLOCATE_LOCAL(pptNew2);
@@ -2113,7 +2125,6 @@ MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg,
   }
 
   pMGA->AccelInfoRec->NeedToSync = TRUE;
-#endif
 }
 	   
 #endif /* XF86DRI */

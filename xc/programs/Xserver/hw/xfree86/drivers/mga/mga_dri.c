@@ -447,7 +447,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    * memory for the hardware cursor. 
    */
   pMGADRI->textureSize = pMGA->FbUsableSize - pMGADRI->textureOffset;
-  pMGADRI->frontOffset = pMGA->YDstOrg * (pScrn->bitsPerPixel / 8);
+  pMGADRI->frontOffset = 0; /* pMGA->YDstOrg * (pScrn->bitsPerPixel / 8) */
   pMGADRI->mAccess = pMGA->MAccess;
 
   i = mylog2(pMGADRI->textureSize / MGA_NR_TEX_REGIONS);
@@ -666,7 +666,22 @@ MGADRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
   }
 }
 
-/* Needs to be written */
-void MGASelectBuffer(MGAPtr pMGA, int which)
+void 
+MGASelectBuffer(ScrnInfoPtr pScrn, int which)
 {
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGADRIPtr pMGADRI = (MGADRIPtr)pMga->pDRIInfo->devPrivate;
+
+   switch (which) {
+   case MGA_BACK:
+      OUTREG(MGAREG_DSTORG, pMGADRI->backOffset);
+      break;
+   case MGA_DEPTH:
+      OUTREG(MGAREG_DSTORG, pMGADRI->depthOffset);
+      break;
+   default:
+   case MGA_FRONT:
+      OUTREG(MGAREG_DSTORG, pMGADRI->frontOffset);
+      break;
+   }
 }
