@@ -672,6 +672,8 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *contextPrivate)
 	__driMesaGarbageCollectDrawables(pcp->driScreenPriv->drawHash);
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
 	(*pcp->driScreenPriv->DriverAPI.DestroyContext)(pcp);
+        pcp->driverPrivate = NULL;
+        pcp->mesaContext->DriverCtx = NULL;
         _mesa_destroy_context(pcp->mesaContext);
 	Xfree(pcp);
     }
