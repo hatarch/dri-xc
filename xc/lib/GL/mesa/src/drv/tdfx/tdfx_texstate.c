@@ -123,7 +123,7 @@
  * If we fail, we'll have to use software rendering.
  */
 static GLboolean
-SetupTexEnvNapalm(GLcontext *ctx, FxU32 unit, GLboolean useIteratedRGBA,
+SetupTexEnvNapalm(GLcontext *ctx, GLboolean useIteratedRGBA,
                   const struct gl_texture_unit *texUnit, GLenum baseFormat,
                   struct tdfx_texcombine_ext *env)
 {
@@ -313,11 +313,10 @@ SetupTexEnvNapalm(GLcontext *ctx, FxU32 unit, GLboolean useIteratedRGBA,
             env->Alpha.InvertD = FXFALSE;
         }
         /* Also have to set up the tex env constant color */
-        env->EnvColor = PACK_RGBA32(
-                                 ctx->Texture.Unit[unit].EnvColor[0] * 255.0F,
-                                 ctx->Texture.Unit[unit].EnvColor[1] * 255.0F,
-                                 ctx->Texture.Unit[unit].EnvColor[2] * 255.0F,
-                                 ctx->Texture.Unit[unit].EnvColor[3] * 255.0F);
+        env->EnvColor = PACK_RGBA32(texUnit->EnvColor[0] * 255.0F,
+                                    texUnit->EnvColor[1] * 255.0F,
+                                    texUnit->EnvColor[2] * 255.0F,
+                                    texUnit->EnvColor[3] * 255.0F);
         break;
     case GL_ADD:
         /* -- Setup RGB combiner */
@@ -1489,13 +1488,19 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
    envMode = ctx->Texture.Unit[unit].EnvMode;
    baseFormat = tObj->Image[tObj->BaseLevel]->Format;
 
+#if 0
+   /* Disable this for now because multi-texture mode doesn't updated
+    * this info as it should.
+    */
    if (fxMesa->TexState[unit].EnvMode != envMode ||
        fxMesa->TexState[unit].EnvMode == GL_COMBINE_EXT ||
        fxMesa->TexState[unit].TexFormat != baseFormat ||
-       fxMesa->TexState[unit].Enabled != ctx->Texture.Unit[unit].ReallyEnabled) {
+       fxMesa->TexState[unit].Enabled != ctx->Texture.Unit[unit].ReallyEnabled)
+#endif
+ {
 
       if (TDFX_IS_VOODOO5(fxMesa)) {
-         if (!SetupTexEnvNapalm(ctx, unit, GL_TRUE,
+         if (!SetupTexEnvNapalm(ctx, GL_TRUE,
                                 &ctx->Texture.Unit[unit], baseFormat,
                                 &fxMesa->TexCombineExt[unit])) {
             /* software fallback */
@@ -1767,10 +1772,10 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
        * order compared to OpenGL.
        */
       GLboolean ok1, ok2;
-      ok1 = SetupTexEnvNapalm(ctx, 1, GL_TRUE, &ctx->Texture.Unit[0],
+      ok1 = SetupTexEnvNapalm(ctx, GL_TRUE, &ctx->Texture.Unit[0],
                               tObj0->Image[tObj0->BaseLevel]->Format,
                               &fxMesa->TexCombineExt[1]);
-      ok2 = SetupTexEnvNapalm(ctx, 0, GL_FALSE, &ctx->Texture.Unit[1],
+      ok2 = SetupTexEnvNapalm(ctx, GL_FALSE, &ctx->Texture.Unit[1],
                               tObj1->Image[tObj1->BaseLevel]->Format,
                               &fxMesa->TexCombineExt[0]);
       if (!ok1 || !ok2) {
