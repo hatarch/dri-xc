@@ -109,9 +109,9 @@
 #define READ_RGBA( rgba, _x, _y )					\
     do {								\
 	GLushort p = *(GLushort *)(buf + _x*2 + _y*pitch);		\
-	rgba[0] = (p >> 8) & 0xf8;					\
-	rgba[1] = (p >> 3) & 0xfc;					\
-	rgba[2] = (p << 3) & 0xf8;					\
+	rgba[0] = (((p >> 11) & 0x1f) * 255) / 31;			\
+	rgba[1] = (((p >>  5) & 0x3f) * 255) / 63;			\
+	rgba[2] = (((p >>  0) & 0x1f) * 255) / 31;			\
 	rgba[3] = 0xff;							\
     } while (0)
 
