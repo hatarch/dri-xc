@@ -33,6 +33,45 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#include <xf86drmGamma.h>
+
+typedef struct {
+   drmRegion agp;
+
+   /* PCI mappings */
+   drmRegion registers;
+   drmRegion status;
+
+   /* AGP mappings */
+   drmRegion warp;
+   drmRegion primary;
+   drmRegion buffers;
+   drmRegion agpTextures;
+
+   drmBufMapPtr drmBuffers;
+
+   Bool agpAcquired;
+   drmHandle agp_private;
+   drmSize agpSizep;
+   drmAddress agpBase;
+   int irq;
+   drmHandle regs;
+   drmSize regsSize;
+   drmAddress regsMap;
+   CARD8 *agp_map;
+} GLINTDRIServerPrivateRec, *GLINTDRIServerPrivatePtr;
+
+typedef struct {
+    CARD32		GDeltaMode;
+    CARD32		GDepthMode;
+    CARD32		GGeometryMode;
+    CARD32		GTransformMode;
+} drm_gamma_context_regs_t;
+
+typedef struct {
+    drm_gamma_context_regs_t ContextState;
+} GLINTSAREADRIRec, *GLINTSAREADRIPtr;
+
 /* 
  * Glint specific record passed back to client driver 
  * via DRIGetDeviceInfo request
@@ -63,5 +102,5 @@ typedef struct {
     int			depthPitch;
 } GLINTDRIRec, *GLINTDRIPtr;
 
-#define GLINT_DRI_BUF_COUNT 100
-#define GLINT_DRI_BUF_SIZE  0x4000
+#define GLINT_DRI_BUF_COUNT 20
+#define GLINT_DRI_BUF_SIZE  0x1000

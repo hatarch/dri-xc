@@ -329,6 +329,112 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
     return TRUE;
 }
 
+static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   GLINTPtr pGlint = GLINTPTR(pScrn);
+   int ret, count;
+
+   /* FIXME: Make these configurable...
+    */
+   pGlint->agp.size = 2 * 1024 * 1024;
+   pGlint->buffers.offset = 0;
+   pGlint->buffers.size = GLINT_DRI_BUF_COUNT * GLINT_DRI_BUF_SIZE;
+
+   if ( drmAgpAcquire( pGlint->drmSubFD ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] AGP not available\n" );
+      return FALSE;
+   }
+
+   if ( drmAgpEnable( pGlint->drmSubFD, 0x01 /* AGP MODE 1x */) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] AGP not enabled\n" );
+      drmAgpRelease( pGlint->drmSubFD );
+      return FALSE;
+   }
+
+   ret = drmAgpAlloc( pGlint->drmSubFD, pGlint->agp.size, 0, NULL, 
+		      &pGlint->agp.handle);
+
+   if ( ret < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] Out of memory (%d)\n", ret );
+      drmAgpRelease( pGlint->drmSubFD );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[agp] %d kB allocated with handle 0x%08x\n",
+	       pGlint->agp.size/1024, pGlint->agp.handle );
+
+   if ( drmAgpBind( pGlint->drmSubFD, pGlint->agp.handle, 0 ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] Could not bind memory\n" );
+      drmAgpFree( pGlint->drmSubFD, pGlint->agp.handle );
+      drmAgpRelease( pGlint->drmSubFD );
+      return FALSE;
+   }
+
+   /* DMA buffers
+    */
+   if ( drmAddMap( pGlint->drmSubFD, pGlint->buffers.offset, 
+		   pGlint->buffers.size, DRM_AGP, 0,
+		   &pGlint->buffers.handle ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[agp] Could not add DMA buffers mapping\n" );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[agp] DMA buffers handle = 0x%08lx\n",
+	       pGlint->buffers.handle );
+
+   if ( drmMap( pGlint->drmSubFD, pGlint->buffers.handle, 
+		pGlint->buffers.size, &pGlint->buffers.map ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[agp] Could not map DMA buffers\n" );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[agp] DMA buffers mapped at 0x%08lx\n", pGlint->buffers.map);
+
+   count = drmAddBufs( pGlint->drmSubFD,
+		       GLINT_DRI_BUF_COUNT, GLINT_DRI_BUF_SIZE,
+		       DRM_AGP_BUFFER, pGlint->buffers.offset );
+   if ( count <= 0 ) {
+      xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+		  "[drm] failure adding %d %d byte DMA buffers\n",
+		  GLINT_DRI_BUF_COUNT, GLINT_DRI_BUF_SIZE );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[drm] Added %d %d byte DMA buffers\n",
+	       count, GLINT_DRI_BUF_SIZE );
+
+   xf86EnableBusMaster(pGlint->PciTag);
+
+   return TRUE;
+}
+
+static Bool GLINTDRIKernelInit( ScreenPtr pScreen )
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   GLINTPtr pGlint = GLINTPTR(pScrn);
+   drmGAMMAInit init;
+   int ret;
+
+   memset( &init, 0, sizeof(drmGAMMAInit) );
+
+   init.sarea_priv_offset = sizeof(XF86DRISAREARec);
+
+   init.buffers_offset = pGlint->buffers.handle;
+
+   ret = drmGAMMAInitDMA( pGlint->drmSubFD, &init );
+
+   if ( ret < 0 ) {
+      xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
+		  "[drm] Failed to initialize DMA! (%d)\n", ret );
+      return FALSE;
+   }
+
+   return TRUE;
+}
+
 Bool
 GLINTDRIScreenInit(ScreenPtr pScreen)
 {
@@ -535,6 +641,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 
     /* setup DMA buffers */
 
+#if 0 /* Let's use AGP */
     if (xf86ConfigDRI.bufs_count) {
 	int i;
 	int bufs;
@@ -577,7 +684,14 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 		   "[drm] added %d %d byte DMA buffers\n",
 		   bufs, GLINT_DRI_BUF_SIZE);
     }
+#endif
 
+    if ( !GLINTDRIAgpInit( pScreen ) ) {
+	DRICloseScreen(pScreen);
+	return FALSE;
+    }
+
+#if 0
     /* -->> If you mark the buffer queueing policy, you'd do it here. <<-- */
     
     if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {
@@ -590,8 +704,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 	       pGlint->drmBufs);
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
 	       pGlint->drmBufs->count);
-
-    xf86EnableBusMaster(pGlint->PciTag);
+#endif
 
     /* tell the generic kernel driver how to handle Gamma DMA */
     if (pGlint->irq <= 0) {
@@ -633,12 +746,26 @@ GLINTDRICloseScreen(ScreenPtr pScreen)
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     GLINTPtr pGlint = GLINTPTR(pScrn);
 
+#if 0
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	       "[drm] unmapping %d buffers\n",
 	       pGlint->drmBufs->count);
     if (drmUnmapBufs(pGlint->drmBufs)) {
 	xf86DrvMsg(pScreen->myNum, X_INFO, 
 		   "[drm] unable to unmap DMA buffers\n");
+    }
+#endif
+
+    if (pGlint->buffers.map) {
+	drmUnmap( pGlint->buffers.map, pGlint->buffers.size);
+	pGlint->buffers.map = NULL;
+    }
+
+    if (pGlint->agp.handle) {
+	drmAgpUnbind( pGlint->drmSubFD, pGlint->agp.handle );
+	drmAgpFree( pGlint->drmSubFD, pGlint->agp.handle );
+	pGlint->agp.handle = 0;
+	drmAgpRelease( pGlint->drmSubFD );
     }
 
     DRICloseScreen(pScreen);
@@ -768,7 +895,28 @@ GLINTDRIFinishScreenInit(ScreenPtr pScreen)
         pGlintDRI->backOffset = -1;
     }
 
-    return(DRIFinishScreenInit(pScreen));
+    if (!DRIFinishScreenInit(pScreen)) {
+	DRICloseScreen(pScreen);
+	return FALSE;
+    }
+
+    if (!GLINTDRIKernelInit(pScreen)) {
+	DRICloseScreen(pScreen);
+	return FALSE;
+    }
+
+    if (!(pGlint->drmBufs = drmMapBufs(pGlint->drmSubFD))) {
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		   "[drm] failure mapping DMA buffers\n");
+	DRICloseScreen(pScreen);
+	return FALSE;
+    }
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] buffers mapped with %p\n",
+	       pGlint->drmBufs);
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
+	       pGlint->drmBufs->count);
+ 
+    return TRUE;
 }
 
 #define ContextDump_tag 	0x1b8

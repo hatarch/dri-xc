@@ -168,6 +168,8 @@ typedef struct {
     DRIInfoPtr		pDRIInfo;
     int			drmSubFD;
     drmBufMapPtr        drmBufs;         /* Map of DMA buffers */
+    drmRegion		agp;
+    drmRegion		buffers;
     int			numVisualConfigs;
     __GLXvisualConfig*	pVisualConfigs;
     GLINTConfigPrivPtr	pVisualConfigsPriv;
