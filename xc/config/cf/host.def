@@ -1,7 +1,7 @@
 
 /* #define UseCompaqMathLibrary YES */
-#define DefaultGcc2i386Opt -g -O2 -mcpu=ev6
-#define LibraryCDebugFlags -g -O2 -mcpu=ev6
+#define DefaultGcc2i386Opt -g -O2
+#define LibraryCDebugFlags -g -O2
 #define BuildServersOnly YES
 #define XF86CardDrivers tdfx
 #define LinuxDistribution LinuxRedHat
