@@ -308,7 +308,7 @@ visible_pixel(const tdfxContextPtr fxMesa, int scrX, int scrY)
   if (grLfbLock(GR_LFB_READ_ONLY,                                   \
                 target_buffer,                                      \
                 GR_LFBWRITEMODE_ANY,                                \
-                GR_ORIGIN_LOWER_LEFT,                               \
+                GR_ORIGIN_UPPER_LEFT,                               \
                 FXFALSE,                                            \
                 &(info))) {
 
@@ -331,7 +331,7 @@ visible_pixel(const tdfxContextPtr fxMesa, int scrX, int scrY)
   if (grLfbLock(GR_LFB_WRITE_ONLY,                                  \
                 target_buffer,                                      \
                 write_mode,                                         \
-                GR_ORIGIN_LOWER_LEFT,                               \
+                GR_ORIGIN_UPPER_LEFT,                               \
                 FXFALSE,                                            \
                 &info)) {
 
