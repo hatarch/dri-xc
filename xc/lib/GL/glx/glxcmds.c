@@ -226,37 +226,33 @@ static void * DriverCreateContextWrapper( __GLXscreenConfigs *psc,
  */
 
 static __DRIdrawable *
-GetDRIDrawable( Display *dpy, GLXDrawable drawable )
+GetDRIDrawable( Display *dpy, GLXDrawable drawable, int * const scrn_num )
 {
 #ifdef GLX_DIRECT_RENDERING
-    __DRIdrawable *pdraw = NULL;
-    __GLXdisplayPrivate *priv = __glXInitialize(dpy);
-    unsigned   i;
-    const unsigned  screen_count = ScreenCount(dpy);
+    __GLXdisplayPrivate * const priv = __glXInitialize(dpy);
 
-    if (priv->driDisplay.private) {
+    if ( (priv != NULL) && (priv->driDisplay.private != NULL) ) {
+	const unsigned  screen_count = ScreenCount(dpy);
+	unsigned   i;
+
 	for ( i = 0 ; i < screen_count ; i++ ) {
-	    __GLXscreenConfigs *psc = &priv->screenConfigs[i];
+	    __DRIscreen * const psc = &priv->screenConfigs[i].driScreen;
+	    __DRIdrawable * const pdraw = (*psc->getDrawable)(dpy, drawable,
+							      psc->private);
 
-	    if (psc && psc->driScreen.private) {
-		/*
-		** getDrawable returning NULL implies that the drawable is
-		** not bound to a direct rendering context.
-		*/
-		pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
-						      psc->driScreen.private);
-		if ( pdraw != NULL ) {
-		    break;
+	    if ( pdraw != NULL ) {
+		if ( scrn_num != NULL ) {
+		    *scrn_num = i;
 		}
+		return pdraw;
 	    }
 	}
     }
-
-    return pdraw;
 #else
     (void) dpy;
-    return NULL;
 #endif
+
+    return NULL;
 }
 
 
@@ -771,7 +767,7 @@ void GLX_PREFIX(glXSwapBuffers)(Display *dpy, GLXDrawable drawable)
     GLXContextTag tag;
     CARD8 opcode;
 #ifdef GLX_DIRECT_RENDERING
-    __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable );
+    __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable, NULL );
 
     if ( pdraw != NULL ) {
 	(*pdraw->swapBuffers)(dpy, pdraw->private);
@@ -1977,7 +1973,7 @@ int GLX_PREFIX(glXSwapIntervalSGI)(int interval)
 #ifdef GLX_DIRECT_RENDERING
    if ( gc->isDirect && __glXExtensionBitIsEnabled( SGI_swap_control_bit ) ) {
       __DRIdrawable *pdraw = GetDRIDrawable( gc->currentDpy,
-					     gc->currentDrawable );
+					     gc->currentDrawable, NULL );
 
       if ( pdraw != NULL ) {
 	 pdraw->swap_interval = interval;
@@ -2018,7 +2014,7 @@ GLint GLX_PREFIX(glXSwapIntervalMESA)(unsigned interval)
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
    __DRIdrawable *pdraw = GetDRIDrawable( gc->currentDpy,
-					  gc->currentDrawable );
+					  gc->currentDrawable, NULL );
 
    if ( pdraw == NULL ) {
       return GLX_BAD_CONTEXT;
@@ -2044,7 +2040,7 @@ GLint GLX_PREFIX(glXGetSwapIntervalMESA)( void )
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
    __DRIdrawable *pdraw = GetDRIDrawable( gc->currentDpy,
-					  gc->currentDrawable );
+					  gc->currentDrawable, NULL );
 
 
    if ( pdraw && __glXExtensionBitIsEnabled( MESA_swap_control_bit ) ) {
@@ -2064,7 +2060,7 @@ GLint GLX_PREFIX(glXBeginFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
 {
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
-   __DRIdrawable * const pdraw = GetDRIDrawable(dpy, drawable);
+   __DRIdrawable * const pdraw = GetDRIDrawable(dpy, drawable, NULL);
 
    if ( (pdraw != NULL) && (pdraw->frameTracking != NULL) 
 	&& __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
@@ -2082,7 +2078,7 @@ GLint GLX_PREFIX(glXEndFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
 {
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
-   __DRIdrawable * const pdraw = GetDRIDrawable(dpy, drawable);
+   __DRIdrawable * const pdraw = GetDRIDrawable(dpy, drawable, NULL);
 
    if ( (pdraw != NULL) && (pdraw->frameTracking != NULL) 
 	&& __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
@@ -2101,7 +2097,7 @@ GLint GLX_PREFIX(glXGetFrameUsageMESA)(Display *dpy, GLXDrawable drawable,
 {
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
-   __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable );
+   __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable, NULL );
 
    if ( (pdraw != NULL ) && (pdraw->queryFrameTracking != NULL)
 	&& __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
@@ -2127,7 +2123,7 @@ GLint GLX_PREFIX(glXQueryFrameTrackingMESA)(Display *dpy, GLXDrawable drawable,
 {
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
-   __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable );
+   __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable, NULL );
 
    if ( (pdraw != NULL ) && (pdraw->queryFrameTracking != NULL)
 	&& __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
@@ -2187,7 +2183,7 @@ int GLX_PREFIX(glXWaitVideoSyncSGI)(int divisor, int remainder, unsigned int *co
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
    __DRIdrawable *pdraw = GetDRIDrawable( gc->currentDpy,
-					  gc->currentDrawable );
+					  gc->currentDrawable, NULL );
 
    if ( divisor <= 0 || remainder < 0 )
      return GLX_BAD_VALUE;
@@ -2548,40 +2544,20 @@ Bool GLX_PREFIX(glXGetSyncValuesOML)(Display *dpy, GLXDrawable drawable,
 				     int64_t *ust, int64_t *msc, int64_t *sbc)
 {
 #ifdef GLX_DIRECT_RENDERING
-   GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw;
-   __GLXdisplayPrivate *priv;
-   int   ret;
+    __GLXdisplayPrivate * const priv = __glXInitialize(dpy);
 
-   if ( (gc != NULL) && __glXExtensionBitIsEnabled( OML_sync_control_bit ) ) {
-      priv = __glXInitialize(gc->currentDpy);
-      if (priv->driDisplay.private) {
-	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	 if (psc && psc->driScreen.private && psc->driScreen.getMSC) {
-	    /*
-	    ** getDrawable returning NULL implies that the drawable is
-	    ** not bound to a direct rendering context.
-	    */
-	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
-						  psc->driScreen.private);
-	    if (pdraw && pdraw->getSBC) {
-	       ret = psc->driScreen.getMSC( psc->driScreen.private, msc );
-	       if ( ret != 0 )
-		   return False;
+    if ( priv != NULL ) {
+	unsigned   i;
+	__DRIdrawable * const pdraw = GetDRIDrawable( dpy, drawable, & i );
+	__DRIscreen * const psc = &priv->screenConfigs[i].driScreen;
 
-	       ret = pdraw->getSBC( dpy, psc->driScreen.private, sbc );
-	       if ( ret != 0 )
-		   return False;
-
-	       ret = __glXGetUST( ust );
-	       if ( ret != 0 )
-		   return False;
-	    
-	       return True;
-	    }
-	 }
-      }
-   }
+	assert( (pdraw == NULL) || (i != -1) );
+	return ( (pdraw && pdraw->getSBC && psc->getMSC)
+		 && __glXExtensionBitIsEnabled( OML_sync_control_bit )
+		 && ((*psc->getMSC)( psc->private, msc ) == 0)
+		 && ((*pdraw->getSBC)( dpy, psc->private, sbc ) == 0)
+		 && (__glXGetUST( ust ) == 0) );
+    }
 #else
    (void) dpy;
    (void) drawable;
@@ -2593,76 +2569,93 @@ Bool GLX_PREFIX(glXGetSyncValuesOML)(Display *dpy, GLXDrawable drawable,
 }
 
 
-#ifdef GLX_DIRECT_RENDERING
-# define V_INTERLACE 0x010
-# define V_DBLSCAN   0x020
-#endif
+/**
+ * Determine the refresh rate of the specified drawable and display.
+ * 
+ * \param dpy          Display whose refresh rate is to be determined.
+ * \param drawable     Drawable whose refresh rate is to be determined.
+ * \param numerator    Numerator of the refresh rate.
+ * \param demoninator  Denominator of the refresh rate.
+ * \return  If the refresh rate for the specified display and drawable could
+ *          be calculated, True is returned.  Otherwise False is returned.
+ * 
+ * \note This function is implemented entirely client-side.  A lot of other
+ *       functionality is required to export GLX_OML_sync_control, so on
+ *       XFree86 this function can be called for direct-rendering contexts
+ *       when GLX_OML_sync_control appears in the client extension string.
+ */
 
 Bool GLX_PREFIX(glXGetMscRateOML)(Display * dpy, GLXDrawable drawable,
 				  int32_t * numerator, int32_t * denominator)
 {
 #if defined( GLX_DIRECT_RENDERING )
-   XF86VidModeModeLine   mode_line;
-   GLXContext gc = __glXGetCurrentContext();
-   int   dot_clock;
-   unsigned   n;
-   unsigned   d;
+   __GLXdisplayPrivate * const priv = __glXInitialize(dpy);
 
 
-   if (! XF86VidModeQueryVersion( dpy, & n, & d )
-       || ! XF86VidModeGetModeLine( dpy, gc->screen, & dot_clock,
-				    & mode_line ) ) {
-      return False;
-   }
-
-   d = mode_line.vtotal * mode_line.htotal;
-   n = dot_clock * 1000;
-
-   if ( (mode_line.flags & V_INTERLACE) ) {
-      n *= 2;
-   }
-   else if ( (mode_line.flags & V_DBLSCAN) ) {
-      d *= 2;
-   }
-
-   /* The OML_sync_control spec requires that if the refresh rate is a whole
-    * number, that the returned numerator be equal to the refresh rate and
-    * the denominator be 1.
-    */
-
-   if ( (n % d) == 0 ) {
-      n /= d;
-      d = 1;
-   }
-   else {
-      unsigned   i;
-      static const unsigned f[] = { 13, 11, 7, 5, 3, 2, 0 };
+   if ( priv != NULL ) {
+      XF86VidModeModeLine   mode_line;
+      int   dot_clock;
+      int   screen_num;
 
 
-      /* This is a poor man's way to reduce a fraction.  It's far from
-       * perfect, but it will work well enough for this situation.
-       */
+      GetDRIDrawable( dpy, drawable, & screen_num );
+      if ( (screen_num != -1)
+	   && XF86VidModeQueryVersion( dpy, & i, & i )
+	   && XF86VidModeGetModeLine( dpy, screen_num, & dot_clock,
+				      & mode_line ) ) {
+	 unsigned   n = dot_clock * 1000;
+	 unsigned   d = mode_line.vtotal * mode_line.htotal;
 
-      for ( i = 0 ; f[i] != 0 ; i++ ) {
-	 while ( ((n % f[i]) == 0) && ((d % f[i]) == 0) ) {
-	    d /= f[i];
-	    n /= f[i];
+# define V_INTERLACE 0x010
+# define V_DBLSCAN   0x020
+
+	 if ( (mode_line.flags & V_INTERLACE) ) {
+	    n *= 2;
 	 }
+	 else if ( (mode_line.flags & V_DBLSCAN) ) {
+	    d *= 2;
+	 }
+
+	 /* The OML_sync_control spec requires that if the refresh rate is a
+	  * whole number, that the returned numerator be equal to the refresh
+	  * rate and the denominator be 1.
+	  */
+
+	 if ( (n % d) == 0 ) {
+	    n /= d;
+	    d = 1;
+	 }
+	 else {
+	    unsigned   i;
+	    static const unsigned f[] = { 13, 11, 7, 5, 3, 2, 0 };
+
+
+	    /* This is a poor man's way to reduce a fraction.  It's far from
+	     * perfect, but it will work well enough for this situation.
+	     */
+
+	    for ( i = 0 ; f[i] != 0 ; i++ ) {
+	       while ( ((n % f[i]) == 0) && ((d % f[i]) == 0) ) {
+		  d /= f[i];
+		  n /= f[i];
+	       }
+	    }
+	 }
+
+	 *numerator = n;
+	 *denominator = d;
+
+	 (void) drawable;
+	 return True;
       }
    }
-
-   *numerator = n;
-   *denominator = d;
-
-   (void) drawable;
-   return True;
 #else
    (void) dpy;
    (void) drawable;
    (void) numerator;
    (void) denominator;
-   return False;
 #endif
+   return False;
 }
 
 
@@ -2671,7 +2664,7 @@ int64_t GLX_PREFIX(glXSwapBuffersMscOML)(Display *dpy, GLXDrawable drawable,
 					 int64_t divisor, int64_t remainder)
 {
 #ifdef GLX_DIRECT_RENDERING
-   __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable );
+   __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable, NULL );
 
    /* The OML_sync_control spec says these should "generate a GLX_BAD_VALUE
     * error", but it also says "It [glXSwapBuffersMscOML] will return a value
@@ -2704,7 +2697,7 @@ Bool GLX_PREFIX(glXWaitForMscOML)(Display * dpy, GLXDrawable drawable,
 				  int64_t *ust, int64_t *msc, int64_t *sbc)
 {
 #ifdef GLX_DIRECT_RENDERING
-   __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable );
+   __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable, NULL );
    int  ret;
 
    /* The OML_sync_control spec says these should "generate a GLX_BAD_VALUE
@@ -2744,7 +2737,7 @@ Bool GLX_PREFIX(glXWaitForSbcOML)(Display * dpy, GLXDrawable drawable,
 				  int64_t *ust, int64_t *msc, int64_t *sbc )
 {
 #ifdef GLX_DIRECT_RENDERING
-   __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable );
+   __DRIdrawable *pdraw = GetDRIDrawable( dpy, drawable, NULL );
    int  ret;
 
    /* The OML_sync_control spec says this should "generate a GLX_BAD_VALUE
