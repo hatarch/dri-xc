@@ -199,7 +199,7 @@ static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
       
    default:
       fprintf(stderr, "Not supported texture format %s\n",
-		gl_lookup_enum_by_nr(image->Format));
+              _mesa_lookup_enum_by_nr(image->Format));
    }
 }
 

@@ -68,7 +68,7 @@ static void i810BlendEquation(GLcontext *ctx, GLenum mode)
    if (mode != GL_FUNC_ADD_EXT) {
       ctx->Color.BlendEquation = GL_FUNC_ADD_EXT;
       if (0) fprintf(stderr, "Unsupported blend equation: %s\n", 
-		     gl_lookup_enum_by_nr(mode));
+		     _mesa_lookup_enum_by_nr(mode));
    }
 
    /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
