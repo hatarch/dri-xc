@@ -894,9 +894,6 @@ I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 
    I810SetupForSolidFill(pScrn, 0, GXcopy, -1);
    while (nbox--) {
-      I810SelectBuffer(pScrn, I810_FRONT);
-      I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
-				  pbox->x2-pbox->x1, pbox->y2-pbox->y1);
       I810SelectBuffer(pScrn, I810_BACK);
       I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
 				  pbox->x2-pbox->x1, pbox->y2-pbox->y1);

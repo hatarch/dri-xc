@@ -61,7 +61,6 @@ int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size )
    return 1;
 }
 
-
 int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size )
 {
    if (size > pool->Size) return 0;
@@ -72,7 +71,6 @@ int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size )
    result->Start = pool->End -= size;
    return 1;
 }
-
 
 int I810AllocateGARTMemory( ScrnInfoPtr pScrn ) 
 {
@@ -85,6 +83,11 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    long tom = 0;
    int gartfd = -1;
 
+   if (pI810->agpAcquired2d == TRUE) {
+      I810BindGARTMemory(pScrn);
+      return TRUE;
+   }
+
    gartfd = open("/dev/agpgart", O_RDWR, 0);
 
    if (gartfd == -1) {	
@@ -93,10 +96,6 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    }
 
    if (ioctl(gartfd, AGPIOC_ACQUIRE, 0) != 0) {
-      if(pI810->agpAcquired2d == TRUE) {
-	 close(gartfd);
-	 return TRUE;
-      }
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "AGPIOC_ACQUIRE failed\n"); 
       return FALSE;
    }
