@@ -112,8 +112,8 @@ static void MGABlockHandler(int screenNum,
       XF86DRIClipRectPtr boxes = (XF86DRIClipRectPtr)sa->boxes;
       WindowPtr window = LookupIDByType( sa->req_drawable, RT_WINDOW );
 
-   if (0)
-      ErrorF("Trying to update req_drawable: %d\n", sa->req_drawable);
+      ErrorF("Trying to update req_drawable: %d (exp %d), stamp %d/%d\n", 
+	     sa->req_drawable, sa->exported_drawable);
 
       sa->exported_drawable = 0;
 
@@ -121,7 +121,7 @@ static void MGABlockHandler(int screenNum,
 	 ErrorF("Couldn't retreive window\n");
 	 goto finished;
       }
-       
+
       if (!DRIGetDrawableInfo( pScreen, &(window->drawable), 
 			       &sa->exported_index, 
 			       &sa->exported_stamp, 

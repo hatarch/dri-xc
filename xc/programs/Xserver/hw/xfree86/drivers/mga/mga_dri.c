@@ -220,7 +220,7 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
 
 static unsigned int mylog2(unsigned int n)
 {
-   unsigned int log2 = 0;
+   unsigned int log2 = 1;
    while (n>1) n >>= 1, log2++;
    return log2;
 }
