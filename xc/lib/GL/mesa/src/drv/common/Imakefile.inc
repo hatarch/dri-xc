@@ -16,29 +16,46 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
 #if BuildXF86DRI
-  DRI_DEFINES = GlxDefines
- DRI_INCLUDES = 
+  DRI_DEFINES = GlxDefines -DX_BYTE_ORDER=ByteOrder
+ DRI_INCLUDES = -I$(GLXLIBSRC)/dri \
+		-I$(GLXLIBSRC)/glx \
+		-I$(INCLUDESRC) \
+		-I$(INCLUDESRC)/GL \
+		-I$(SERVERSRC)/GL/dri \
+		-I$(XF86OSSRC) \
+		-I$(XF86DRIVERSRC)/ati \
+		-I$(XF86COMSRC) \
+		-I$(GLXLIBSRC)/dri/drm \
+		-I$(GLXLIBSRC)/include \
+		-I$(XTOP)/include
 #endif
 
-MESA_INCLUDES = -I$(MESADRVSRCDIR)/common
+MESA_INCLUDES = -I$(MESASRCDIR)/src \
+		-I$(MESADRVSRCDIR)/common
    X_INCLUDES = -I$(XINCLUDESRC) -I$(EXTINCSRC)
 
    COMMONSRCS = $(MESADRVCOMMONBUILDDIR)hwlog.c \
-		$(MESADRVCOMMONBUILDDIR)mm.c
+		$(MESADRVCOMMONBUILDDIR)mm.c \
+		$(MESADRVCOMMONBUILDDIR)texmem.c
 
    COMMONOBJS = $(MESADRVCOMMONBUILDDIR)hwlog.o \
-		$(MESADRVCOMMONBUILDDIR)mm.o
+		$(MESADRVCOMMONBUILDDIR)mm.o \
+		$(MESADRVCOMMONBUILDDIR)texmem.o
 
    COMMONUOBJS = $(MESADRVCOMMONBUILDDIR)unshared/hwlog.o \
-		$(MESADRVCOMMONBUILDDIR)unshared/mm.o
+		$(MESADRVCOMMONBUILDDIR)unshared/mm.o \
+		$(MESADRVCOMMONBUILDDIR)unshared/texmem.o
 
    COMMONDOBJS = $(MESADRVCOMMONBUILDDIR)debugger/hwlog.o \
-		$(MESADRVCOMMONBUILDDIR)debugger/mm.o
+		$(MESADRVCOMMONBUILDDIR)debugger/mm.o \
+		$(MESADRVCOMMONBUILDDIR)debugger/texmem.o
 
    COMMONPOBJS = $(MESADRVCOMMONBUILDDIR)profiled/hwlog.o \
-		$(MESADRVCOMMONBUILDDIR)profiled/mm.o
+		$(MESADRVCOMMONBUILDDIR)profiled/mm.o \
+		$(MESADRVCOMMONBUILDDIR)profiled/texmem.o
 
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(hwlog.c, $(MESADRVSRCDIR)/common)
 LinkSourceFile(mm.c, $(MESADRVSRCDIR)/common)
+LinkSourceFile(texmem.c, $(MESADRVSRCDIR)/common)
 #endif
