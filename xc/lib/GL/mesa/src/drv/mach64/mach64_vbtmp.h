@@ -258,6 +258,10 @@ static void TAG(emit)( GLcontext *ctx,
 	 if (DO_TEX0) {
 	    v->v.u0 = tc0[0][0];
 	    v->v.v0 = tc0[0][1];
+#ifdef MACH64_PREMULT_TEXCOORDS
+	    v->v.u0 *= v->v.w;
+	    v->v.v0 *= v->v.w;
+#endif
 	    if (DO_PTEX) {
 	       if (HAVE_PTEX_VERTICES) {
 		  if (tc0_size == 4) 
@@ -266,16 +270,16 @@ static void TAG(emit)( GLcontext *ctx,
 		     v->pv.q0 = 1.0;
 	       } 
 	       else if (tc0_size == 4) {
+#ifdef MACH64_PREMULT_TEXCOORDS
+		  v->v.w *= tc0[0][3];
+#else
 		  float rhw = 1.0 / tc0[0][3];
 		  v->v.w *= tc0[0][3];
 		  v->v.u0 *= rhw;
 		  v->v.v0 *= rhw;
+#endif
 	       } 
 	    } 
-#ifdef MACH64_PREMULT_TEXCOORDS
-	    v->v.u0 *= v->v.w;
-	    v->v.v0 *= v->v.w;
-#endif
 	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 +  tc0_stride);
 	 }
 	 if (DO_TEX1) {
@@ -364,6 +368,10 @@ static void TAG(emit)( GLcontext *ctx,
 	 if (DO_TEX0) {
 	    v->v.u0 = tc0[i][0];
 	    v->v.v0 = tc0[i][1];
+#ifdef MACH64_PREMULT_TEXCOORDS
+	    v->v.u0 *= v->v.w;
+	    v->v.v0 *= v->v.w;
+#endif
 	    if (DO_PTEX) {
 	       if (HAVE_PTEX_VERTICES) {
 		  if (tc0_size == 4) 
@@ -374,16 +382,16 @@ static void TAG(emit)( GLcontext *ctx,
 		  v->pv.q1 = 0;	/* radeon */
 	       } 
 	       else if (tc0_size == 4) {
+#ifdef MACH64_PREMULT_TEXCOORDS
+		  v->v.w *= tc0[i][3];
+#else
 		  float rhw = 1.0 / tc0[i][3];
 		  v->v.w *= tc0[i][3];
 		  v->v.u0 *= rhw;
 		  v->v.v0 *= rhw;
+#endif
 	       } 
 	    } 
-#ifdef MACH64_PREMULT_TEXCOORDS
-	    v->v.u0 *= v->v.w;
-	    v->v.v0 *= v->v.w;
-#endif
 	 }
 	 if (DO_TEX1) {
 	    if (DO_PTEX) {
