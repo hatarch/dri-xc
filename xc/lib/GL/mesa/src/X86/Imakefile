@@ -33,6 +33,19 @@ LinkSourceFile(3dnow_xform_raw3.S, $(MESASRCDIR)/src/X86)
 LinkSourceFile(3dnow_xform_raw4.S, $(MESASRCDIR)/src/X86)
 LinkSourceFile(vertex_3dnow.S, $(MESASRCDIR)/src/X86)
 
+LinkSourceFile(katmai.c, $(MESASRCDIR)/src/X86)
+LinkSourceFile(katmai.h, $(MESASRCDIR)/src/X86)
+LinkSourceFile(katmai_norm_raw.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(katmai_xform_masked1.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(katmai_xform_masked2.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(katmai_xform_masked3.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(katmai_xform_masked4.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(katmai_xform_raw1.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(katmai_xform_raw2.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(katmai_xform_raw3.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(katmai_xform_raw4.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(vertex_katmai.S, $(MESASRCDIR)/src/X86)
+
 LinkSourceFile(glapioffsets.h, $(MESASRCDIR)/src)
 
 #if Malloc0ReturnsNull
