@@ -63,12 +63,14 @@
 /* #define GlxBuiltInMach64 YES */
 /* #define GlxBuiltInR128 YES */
 /* #define GlxBuiltInRadeon YES */
-/* #define DoLoadableServer NO */
+#define DoLoadableServer YES
 
 /* Optionally turn this on to change the place where you install the build.
  * Warning: trailing blanks will cause build failures.
  */
 /* #define ProjectRoot /usr/X11R6-DRI */
+
+/* #define UsrLibDir /usr/X11R6/lib */
 
 /* Optionally turn this on to force the kernel modules to build */
 /* #define BuildXF86DRM YES */
@@ -87,6 +89,7 @@
 #define BuildLibrariesForXServers NO
 #define BuildLibrariesForConfigTools NO
 #define BuildGLXLibrary YES
+#define BuildXInputLib NO
 #define BuildXIE NO
 #define BuildPexExt NO
 #define XprtServer NO

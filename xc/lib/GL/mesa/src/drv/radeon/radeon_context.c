@@ -741,7 +741,6 @@ radeonUnbindContext( __DRIcontextPrivate *driContextPriv )
    if (RADEON_DEBUG & DEBUG_DRI)
       fprintf(stderr, "%s ctx %p\n", __FUNCTION__, rmesa->glCtx);
 
-   radeonVtxfmtUnbindContext( rmesa->glCtx );
    return GL_TRUE;
 }
 

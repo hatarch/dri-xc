@@ -326,7 +326,7 @@ GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
    /* Completely disable stenciling for now, there are some serious issues
     * with stencil.
     */
-#if 1
+#if 0
    imesa->hw_stencil = 0;
 #endif
 

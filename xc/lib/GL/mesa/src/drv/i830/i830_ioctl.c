@@ -149,7 +149,7 @@ static void i830ClearWithTris(GLcontext *ctx, GLbitfield mask,
    GLuint old_dirty;
    int x0, y0, x1, y1;
 
-   if (I830_DEBUG & DEBUG_IOCTL)
+   if (I830_DEBUG & DEBUG_IOCTL) 
      fprintf(stderr, "Clearing with triangles\n");
 
    old_dirty = imesa->dirty & ~I830_UPLOAD_CLIPRECTS;
@@ -352,31 +352,36 @@ static void i830ClearWithTris(GLcontext *ctx, GLbitfield mask,
 						     ENABLE_DEPTH_WRITE |
 						     ENABLE_COLOR_WRITE);
 
-      sarea->ContextState[I830_CTXREG_ENABLES_2] |= (ENABLE_STENCIL_WRITE |
-					    DISABLE_DEPTH_WRITE |
-					    (1 << WRITEMASK_RED_SHIFT) |
-					    (1 << WRITEMASK_GREEN_SHIFT) |
-					    (1 << WRITEMASK_BLUE_SHIFT) |
-					    (1 << WRITEMASK_ALPHA_SHIFT) |
-					    ENABLE_COLOR_WRITE);
+      sarea->ContextState[I830_CTXREG_ENABLES_2] |= 
+	 (ENABLE_STENCIL_WRITE |
+	  DISABLE_DEPTH_WRITE |
+	  (1 << WRITEMASK_RED_SHIFT) |
+	  (1 << WRITEMASK_GREEN_SHIFT) |
+	  (1 << WRITEMASK_BLUE_SHIFT) |
+	  (1 << WRITEMASK_ALPHA_SHIFT) |
+	  ENABLE_COLOR_WRITE);
 
-      sarea->ContextState[I830_CTXREG_STATE4] &= ~MODE4_ENABLE_STENCIL_MASK;
-      sarea->ContextState[I830_CTXREG_STATE4] |= (ENABLE_STENCIL_TEST_MASK |
-						 ENABLE_STENCIL_WRITE_MASK |
-						 STENCIL_TEST_MASK(s_mask) |
-						 STENCIL_WRITE_MASK(s_mask));
+      sarea->ContextState[I830_CTXREG_STATE4] &= 
+	 ~MODE4_ENABLE_STENCIL_WRITE_MASK;
 
-      sarea->ContextState[I830_CTXREG_STENCILTST] &= ~(STENCIL_OPS_MASK |
-					       STENCIL_REF_VALUE_MASK |
-					       ENABLE_STENCIL_TEST_FUNC_MASK);
-      sarea->ContextState[I830_CTXREG_STENCILTST] |= (ENABLE_STENCIL_PARMS |
-			      ENABLE_STENCIL_REF_VALUE |
-			      ENABLE_STENCIL_TEST_FUNC |
-			      STENCIL_FAIL_OP(STENCILOP_REPLACE) |
-			      STENCIL_PASS_DEPTH_FAIL_OP(STENCILOP_REPLACE) |
-			      STENCIL_PASS_DEPTH_PASS_OP(STENCILOP_REPLACE) |
-			      STENCIL_REF_VALUE((ctx->Stencil.Clear & 0xff)) |
-			      STENCIL_TEST_FUNC(COMPAREFUNC_ALWAYS));
+      sarea->ContextState[I830_CTXREG_STATE4] |= 
+	 (ENABLE_STENCIL_WRITE_MASK |
+	  STENCIL_WRITE_MASK(s_mask));
+
+      sarea->ContextState[I830_CTXREG_STENCILTST] &= 
+	 ~(STENCIL_OPS_MASK |
+	   STENCIL_REF_VALUE_MASK |
+	   ENABLE_STENCIL_TEST_FUNC_MASK);
+
+      sarea->ContextState[I830_CTXREG_STENCILTST] |= 
+	 (ENABLE_STENCIL_PARMS |
+	  ENABLE_STENCIL_REF_VALUE |
+	  ENABLE_STENCIL_TEST_FUNC |
+	  STENCIL_FAIL_OP(STENCILOP_REPLACE) |
+	  STENCIL_PASS_DEPTH_FAIL_OP(STENCILOP_REPLACE) |
+	  STENCIL_PASS_DEPTH_PASS_OP(STENCILOP_REPLACE) |
+	  STENCIL_REF_VALUE((ctx->Stencil.Clear & 0xff)) |
+	  STENCIL_TEST_FUNC(COMPAREFUNC_ALWAYS));
 
       if(0) 
 	fprintf(stderr, "Enables_1 (0x%x) Enables_2 (0x%x) StenTst (0x%x)\n"
@@ -459,7 +464,7 @@ static void i830Clear(GLcontext *ctx, GLbitfield mask, GLboolean all,
       } else {
 	 clear.flags |= I830_DEPTH;
 	 clear.clear_depthmask |= imesa->stencil_clear_mask;
-	 clear.clear_depth |= imesa->stencil_clear_mask;
+	 clear.clear_depth |= (ctx->Stencil.Clear & 0xff) << 24;
       }
       mask &= ~DD_STENCIL_BIT;
    }
@@ -467,8 +472,6 @@ static void i830Clear(GLcontext *ctx, GLbitfield mask, GLboolean all,
    /* First check for clears that need to happen with triangles */
    if(tri_mask) {
       i830ClearWithTris(ctx, tri_mask, all, cx, cy, cw, ch);
-   } else {
-      mask |= tri_mask;
    }
 
    if (clear.flags) {

@@ -594,8 +594,6 @@ struct dfn_lists {
    struct dynfn MultiTexCoord1fvARB;
 };
 
-struct _vb;
-
 struct dfn_generators {
    struct dynfn *(*Vertex2f)( GLcontext *, int );
    struct dynfn *(*Vertex2fv)( GLcontext *, int );
@@ -626,9 +624,14 @@ struct dfn_generators {
 };
 
 
-struct radeon_vb {
-   /* Keep these first: referenced from codegen templates:
-    */
+
+struct radeon_prim {
+   GLuint start;
+   GLuint end;
+   GLuint prim;
+};
+
+struct radeon_vbinfo {
    GLint counter, initial_counter;
    GLint *dmaptr;
    void (*notify)( void );
@@ -653,23 +656,12 @@ struct radeon_vb {
    radeon_color_t *specptr;
    GLfloat *texcoordptr[2];
 
-   GLcontext *context;		/* current context : Single thread only! */
-};
-
-struct radeon_prim {
-   GLuint start;
-   GLuint end;
-   GLuint prim;
-};
-
-struct radeon_vbinfo {
    GLenum *prim;		/* &ctx->Driver.CurrentExecPrimitive */
    GLuint primflags;
    GLboolean enabled;		/* RADEON_NO_VTXFMT//RADEON_NO_TCL env vars */
    GLboolean installed;
    GLboolean fell_back;
    GLboolean recheck;
-   GLint initial_counter;
    GLint nrverts;
    GLuint vertex_format;
 

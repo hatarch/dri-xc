@@ -352,7 +352,7 @@ static void radeon_check_tcl_render( GLcontext *ctx,
       if (ctx->Light.Enabled) {
 	 inputs |= VERT_BIT_NORMAL;
 
-	 if (ctx->Light.ColorMaterialEnabled) {
+	 if (1 || ctx->Light.ColorMaterialEnabled) {
 	    inputs |= VERT_BIT_COLOR0;
 	 }
       }

@@ -41,9 +41,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 
-extern struct r200_vb vb;
-
-
 extern void r200VtxfmtUpdate( GLcontext *ctx );
 extern void r200VtxfmtInit( GLcontext *ctx );
 extern void r200VtxfmtInvalidate( GLcontext *ctx );
