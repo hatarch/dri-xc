@@ -180,20 +180,18 @@ static void i810PolygonStipple( GLcontext *ctx, const GLubyte *mask )
    int i,j,k;
    int active = (ctx->Polygon.StippleFlag && 
 		 imesa->reduced_primitive == GL_TRIANGLES);
-
-   printf("polygon stipple\n");
+   GLuint newMask;
 
    if (active) {
       I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
       imesa->Setup[I810_CTXREG_ST1] &= ~ST1_ENABLE;
    }
 
-   p[0] = mask[0] & 0xf; p[0] |= p[0] << 4;
-   p[1] = mask[4] & 0xf; p[1] |= p[1] << 4;
-   p[2] = mask[8] & 0xf; p[2] |= p[2] << 4;
-   p[3] = mask[12] & 0xf; p[3] |= p[3] << 4;
+   p[0] = mask[12] & 0xf; p[0] |= p[0] << 4;
+   p[1] = mask[8] & 0xf; p[1] |= p[1] << 4;
+   p[2] = mask[4] & 0xf; p[2] |= p[2] << 4;
+   p[3] = mask[0] & 0xf; p[3] |= p[3] << 4;
 
-   imesa->stipple_in_hw = 1;
    for (k = 0 ; k < 8 ; k++)
       for (j = 0 ; j < 4; j++) 
 	 for (i = 0 ; i < 4 ; i++) 
@@ -202,11 +200,20 @@ static void i810PolygonStipple( GLcontext *ctx, const GLubyte *mask )
 	       return;
 	    }
    
+   newMask = ((p[0] & 0xf) << 0) |
+             ((p[1] & 0xf) << 4) |
+             ((p[2] & 0xf) << 8) |
+             ((p[3] & 0xf) << 12);
+
+   if (newMask == 0xffff) {
+      /* this is needed to make conform pass */
+      imesa->stipple_in_hw = 0;
+      return;
+   }
+
    imesa->Setup[I810_CTXREG_ST1] &= ~0xffff;
-   imesa->Setup[I810_CTXREG_ST1] |= ( ((p[0] & 0xf) << 0) |
-				      ((p[1] & 0xf) << 4) |
-				      ((p[2] & 0xf) << 8) |
-				      ((p[3] & 0xf) << 12) );   
+   imesa->Setup[I810_CTXREG_ST1] |= newMask;
+   imesa->stipple_in_hw = 1;
 
    if (active)
       imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
