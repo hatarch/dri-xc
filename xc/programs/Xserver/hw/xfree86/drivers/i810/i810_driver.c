@@ -1608,7 +1608,6 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    /* Have to init the DRM earlier than in other drivers to get agp
     * memory.  Wonder if this is going to be a problem...
     */
-
 #ifdef XF86DRI
    /*
     * Setup DRI after visuals have been established, but before cfbScreenInit
@@ -1616,10 +1615,18 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     * InitGLXVisuals call back.
     */
    
-
-   pI810->directRenderingEnabled = I810DRIScreenInit(pScreen); 
+   if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {
+      pI810->directRenderingEnabled = I810DRIScreenInit(pScreen); 
+   } else {
+      pI810->directRenderingEnabled = FALSE;
+   }
+   
+#else
+   if (!I810AllocateGARTMemory( pScrn )) 
+     return FALSE;
+   I810AllocateFront(pScrn);
 #endif
-
+   
    if (!I810MapMem(pScrn)) return FALSE;
 
    pScrn->memPhysBase = (int)pI810->FbBase;
@@ -1723,11 +1730,14 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       }
    }
 #endif
-   
+#ifdef XF86DRI
    if (!pI810->directRenderingEnabled) {
       pI810->DoneFrontAlloc = FALSE;
+      if (!I810AllocateGARTMemory( pScrn )) 
+	 return FALSE;
       I810AllocateFront(pScrn);
    }
+#endif
    
    if (!xf86InitFBManager(pScreen, &(pI810->FbMemBox))) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
@@ -1753,13 +1763,12 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       }
    }
 
-#ifdef XF86DRI
+#if XF86DRI
    if (pI810->LpRing.mem.Start == 0) {
       pI810->directRenderingEnabled = 0;
       I810DRICloseScreen(pScreen);
    }
 	 
-
    if (pI810->directRenderingEnabled) {
       /* Now that mi, cfb, drm and others have done their thing, 
        * complete the DRI setup.
@@ -1767,13 +1776,17 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       pI810->directRenderingEnabled = I810DRIFinishScreenInit(pScreen);
    }
 #endif
-
+   
    if (pI810->directRenderingEnabled) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Enabled\n");
    } else {
-      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Disabled\n");
-      if (!I810AllocateGARTMemory( pScrn )) 
-	 return FALSE;	 
+      if(pI810->agpAcquired2d == TRUE) {
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Disabled\n");
+      }
+      else {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Failed\n");
+	 return FALSE;
+      }
    }
 
    pScreen->SaveScreen = I810SaveScreen;
@@ -1896,13 +1909,7 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
    XAAInfoRecPtr infoPtr = pI810->AccelInfoRec;
 
    
-#ifndef XF86DRI
-   /* Need to free this here as we are now allocating it in
-    * I810ScreenInit() -- the question is will we always be able to
-    * get it back...
-    */
-   I810FreeGARTMemory( pScrn );
-#else
+#ifdef XF86DRI
     if (pI810->directRenderingEnabled) {
 	I810DRICloseScreen(pScreen);
 	pI810->directRenderingEnabled=FALSE;

@@ -200,8 +200,7 @@ typedef struct _I810Rec {
    drmHandle buffer_map;
    drmHandle ring_map;
 #endif
-
-   
+   Bool agpAcquired2d;
 } I810Rec;
 
 #define I810PTR(p) ((I810Ptr)((p)->driverPrivate))
