@@ -227,11 +227,9 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    ctx = fxMesa->glCtx;
    if ( TDFX_IS_NAPALM( fxMesa ) ) {
       ctx->Const.MaxTextureLevels = 12;
-      ctx->Const.MaxTextureSize = 2048;
       ctx->Const.NumCompressedTextureFormats = 1;
    } else {
       ctx->Const.MaxTextureLevels = 9;
-      ctx->Const.MaxTextureSize = 256;
       ctx->Const.NumCompressedTextureFormats = 0;
    }
    ctx->Const.MaxTextureUnits = TDFX_IS_BANSHEE( fxMesa ) ? 1 : 2;
@@ -773,7 +771,10 @@ GLboolean tdfxInitGlide(tdfxContextPtr tmesa)
    GET_FUNCTION(grFlush, "grFlush");
    GET_FUNCTION(grSstWinOpen, "grSstWinOpen");
    GET_FUNCTION(grSstWinClose, "grSstWinClose");
+#if 0
+   /* Not in V3 lib, and not used anyway. */
    GET_FUNCTION(grSetNumPendingBuffers, "grSetNumPendingBuffers");
+#endif
    GET_FUNCTION(grSelectContext, "grSelectContext");
    GET_FUNCTION(grSstOrigin, "grSstOrigin");
    GET_FUNCTION(grSstSelect, "grSstSelect");

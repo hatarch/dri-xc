@@ -361,13 +361,10 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 
       if (mgaScreen->textureSize[0] < nr*1024*1024) {
 	 ctx->Const.MaxTextureLevels = 9;
-	 ctx->Const.MaxTextureSize = 1<<8;
       } else if (mgaScreen->textureSize[0] < nr*4*1024*1024) {
 	 ctx->Const.MaxTextureLevels = 10;
-	 ctx->Const.MaxTextureSize = 1<<9;
       } else {
 	 ctx->Const.MaxTextureLevels = 11;
-	 ctx->Const.MaxTextureSize = 1<<10;
       }
    }
 

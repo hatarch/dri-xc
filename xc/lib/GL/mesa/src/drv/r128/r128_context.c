@@ -135,13 +135,10 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
     */
    if ( r128scrn->texSize[0] < 2*1024*1024 ) {
       ctx->Const.MaxTextureLevels = 9;
-      ctx->Const.MaxTextureSize = (1 << 8);
    } else if ( r128scrn->texSize[0] < 8*1024*1024 ) {
       ctx->Const.MaxTextureLevels = 10;
-      ctx->Const.MaxTextureSize = (1 << 9);
    } else {
       ctx->Const.MaxTextureLevels = 11;
-      ctx->Const.MaxTextureSize = (1 << 10);
    }
 
    ctx->Const.MaxTextureUnits = 2;
