@@ -136,7 +136,6 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
       }
 
       if ( flags & TRI_FALLBACK ) {
-	 fprintf(stderr, "tri fallback\n");
 	 fxMesa->TriangleFunc = 0;
 	 fxMesa->QuadFunc = 0;
 	 fxMesa->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
