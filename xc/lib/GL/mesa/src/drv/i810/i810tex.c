@@ -491,7 +491,7 @@ void i810ResetGlobalLRU( i810ContextPtr imesa )
     * when looking up objects at a particular location in texture
     * memory.  
     */
-   for (i = 0 ; (i+1) * sz < imesa->i810Screen->textureSize ; i++) {
+   for (i = 0 ; (i+1) * sz <= imesa->i810Screen->textureSize ; i++) {
       list[i].prev = i-1;
       list[i].next = i+1;
       list[i].age = 0;
