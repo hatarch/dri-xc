@@ -994,7 +994,7 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 	    /* incompatible drm version */
 	    xf86DrvMsg(pScreen->myNum, X_ERROR,
 		"[dri] R128DRIScreenInit failed because of a version mismatch.\n"
-		"[dri] r128.o kernel module version is %d.%d.%d but version 2.1 or greater is needed.\n"
+		"[dri] r128.o kernel module version is %d.%d.%d but version 3.0 or greater is needed.\n"
 		"[dri] Disabling the DRI.\n",
 		version->version_major,
 		version->version_minor,
