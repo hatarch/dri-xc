@@ -462,7 +462,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   pMGADRI->textureOffset = pMGADRI->backOffset + size;
   pMGADRI->textureSize = pMGADRI->depthOffset - pMGADRI->textureOffset;
 
-  if (pMGADRI->depthOffset < pmga->textureOffset + 512*1024) {
+  if (pMGADRI->depthOffset < pMGADRI->textureOffset + 512*1024) {
      ErrorF("Insufficient memory for direct rendering\n");
      DRICloseScreen(pScreen);
      return FALSE;
