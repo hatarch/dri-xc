@@ -78,11 +78,14 @@ static void radeonResetLineStipple( GLcontext *ctx );
 
 #if defined(USE_X86_ASM)
 #define COPY_DWORDS( j, vb, vertsize, v )				\
-   __asm__ __volatile__( "rep ; movsl"					\
-			 : "=%c" (j), "=D" (vb)				\
-			 : "0" (vertsize),				\
-			   "D" ((long)vb),				\
-			   "S" ((long)v) )
+do {									\
+	int __tmp;							\
+	__asm__ __volatile__( "rep ; movsl"				\
+			      : "=%c" (j), "=D" (vb), "=S" (__tmp)	\
+			      : "0" (vertsize),				\
+			        "D" ((long)vb),				\
+			        "S" ((long)v) );			\
+} while (0)
 #else
 #define COPY_DWORDS( j, vb, vertsize, v )				\
 do {									\
