@@ -47,6 +47,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <glxext.h>
 #include <glxutil.h>
 #include "xf86glxint.h"
+#include "context.h"
 #include "xmesaP.h"
 #include <GL/xf86glx.h>
 
@@ -634,15 +635,8 @@ GLboolean __MESA_resizeBuffers(__GLdrawableBuffer *buffer,
 {
     __MESA_buffer buf = (__MESA_buffer)glPriv->private;
 
-    if (buf->xm_buf && buf->xm_buf->xm_context) {
-	GLcontext *ctx = buf->xm_buf->xm_context->gl_ctx;
-	XMesaForceCurrent(buf->xm_buf->xm_context);
-	(*ctx->CurrentDispatch->ResizeBuffersMESA)();
-        if (MESA_CC) {
-	   XMesaContext xmesa = (XMesaContext) MESA_CC->DriverCtx;
-           XMesaForceCurrent(xmesa);
-	}
-    }
+    if (buf->xm_buf)
+        XMesaResizeBuffers(buf->xm_buf);
 
     return (*buf->fbresize)(buffer, x, y, width, height, glPriv, bufferMask);
 }
