@@ -62,7 +62,7 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
 	break;
     case R128_Z_PIX_WIDTH_24:
 	write_mask = 0x00ffffff;
-	dst_bpp    = R128_GMC_DST_24BPP;
+	dst_bpp    = R128_GMC_DST_32BPP;
 	break;
     case R128_Z_PIX_WIDTH_32:
 	write_mask = 0xffffffff;

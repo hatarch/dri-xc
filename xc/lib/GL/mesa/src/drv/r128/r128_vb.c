@@ -121,19 +121,19 @@ do {                                                                    \
 #define COORD                                                           \
 do {                                                                    \
     GLfloat *win = VB->Win.data[i];                                     \
-    v->v.x =                 win[0];                                    \
-    v->v.y =    r128height - win[1];                                    \
-    v->v.z = (1.0/0x10000) * win[2];                                    \
-    v->v.rhw = v->v.rhw2 =   win[3];                                    \
+    v->v.x =                win[0];                                     \
+    v->v.y =   r128height - win[1];                                     \
+    v->v.z =        scale * win[2];                                     \
+    v->v.rhw = v->v.rhw2 =  win[3];                                     \
 } while (0)
 #else
 #define COORD                                                           \
 do {                                                                    \
     GLfloat *win = VB->Win.data[i];                                     \
-    v->v.x =                 win[0];                                    \
-    v->v.y =    r128height - win[1];                                    \
-    v->v.z = (1.0/0x10000) * win[2];                                    \
-    v->v.rhw =               win[3];                                    \
+    v->v.x =                win[0];                                     \
+    v->v.y =   r128height - win[1];                                     \
+    v->v.z =        scale * win[2];                                     \
+    v->v.rhw =              win[3];                                     \
 } while (0)
 #endif
 
@@ -149,6 +149,7 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)    \
     GLfloat               (*tc0)[4];                                    \
     GLfloat               (*tc1)[4];                                    \
     GLfloat               r128height = dPriv->h;                        \
+    GLfloat               scale;                                        \
     int                   i;                                            \
                                                                         \
     (void) r128height; (void) r128ctx;                                  \
@@ -157,6 +158,13 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)    \
 			  (VB->ClipOrMask                               \
 			   ? VEC_WRITABLE | VEC_GOOD_STRIDE             \
 			   : VEC_GOOD_STRIDE));                         \
+                                                                        \
+    switch (VB->ctx->Visual->DepthBits) {                               \
+    case 16: scale = 1.0 / 65536.0;      break;                         \
+    case 24: scale = 1.0 / 16777216.0;   break;                         \
+    case 32: scale = 1.0 / 4294967296.0; break;                         \
+    default: scale = 1.0 / 65536.0;      break;                         \
+    }                                                                   \
                                                                         \
     tc0 = VB->TexCoordPtr[0]->data;                                     \
     tc1 = VB->TexCoordPtr[1]->data;                                     \

@@ -50,13 +50,22 @@ static void TAG(triangle)(GLcontext *ctx,
     const r128_vertex    *v2        = &r128verts[e2].v;  
 
 #if (IND & R128_OFFSET_BIT)
-    GLfloat offset = ctx->Polygon.OffsetUnits * 1.0/0x10000;
+    GLfloat offset;
 #endif
 
 #if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
     int c0 = *(int *)&r128verts[pv].v.dif_argb; 
     int c1 = c0;
     int c2 = c0;
+#endif
+
+#if (IND & R128_OFFSET_BIT)
+    switch (ctx->Visual->DepthBits) {
+    case 16: offset = ctx->Polygon.OffsetUnits / 65536.0;      break;
+    case 24: offset = ctx->Polygon.OffsetUnits / 16777216.0;   break;
+    case 32: offset = ctx->Polygon.OffsetUnits / 4294967296.0; break;
+    default: offset = ctx->Polygon.OffsetUnits / 65536.0;      break;
+    }
 #endif
 
 #if (IND & (R128_TWOSIDE_BIT | R128_OFFSET_BIT)) 

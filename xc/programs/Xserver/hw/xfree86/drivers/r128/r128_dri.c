@@ -72,6 +72,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 				/* DRI support */
 #include "GL/glxint.h"
+#include "GL/glxtokens.h"
 #include "xf86drm.h"
 #include "xf86drmR128.h"
 #include "sarea.h"
@@ -233,7 +234,7 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
     __GLXvisualConfig *pConfigs        = 0;
     R128ConfigPrivPtr pR128Configs     = 0;
     R128ConfigPrivPtr *pR128ConfigPtrs = 0;
-    int               i;
+    int               i, accum, stencil;
     
     switch (pR128->pixel_code) {
     case 8:  /* 8bpp mode is not support */
@@ -241,9 +242,12 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
     case 24: /* FIXME */
 	return FALSE;
 
+#define R128_USE_ACCUM   1
+#define R128_USE_STENCIL 0 /* Only in 24 depth mode */
+
     case 16:
-    case 32:
-	numConfigs = 4;
+	numConfigs = 1;
+	if (R128_USE_ACCUM) numConfigs *= 2;
 	
 	if (!(pConfigs
 	      = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
@@ -264,55 +268,128 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 	    return FALSE;
 	}
 	
-	for (i = 0; i < numConfigs; i++) {
+	i = 0;
+	for (accum = 0; accum <= R128_USE_ACCUM; accum++) {
 	    pR128ConfigPtrs[i] = &pR128Configs[i];
 
-	    pConfigs[i].vid              = -1;
-	    pConfigs[i].class            = -1;
-	    pConfigs[i].rgba             = TRUE;
-	    if (pScrn->depth == 16) {
-		pConfigs[i].redSize      = 5;
-		pConfigs[i].greenSize    = 6;
-		pConfigs[i].blueSize     = 5;
-		pConfigs[i].redMask      = 0x0000F800;
-		pConfigs[i].greenMask    = 0x000007E0;
-		pConfigs[i].blueMask     = 0x0000001F;
+	    pConfigs[i].vid                = -1;
+	    pConfigs[i].class              = -1;
+	    pConfigs[i].rgba               = TRUE;
+	    pConfigs[i].redSize            = 5;
+	    pConfigs[i].greenSize          = 6;
+	    pConfigs[i].blueSize           = 5;
+	    pConfigs[i].redMask            = 0x0000F800;
+	    pConfigs[i].greenMask          = 0x000007E0;
+	    pConfigs[i].blueMask           = 0x0000001F;
+
+	    pConfigs[i].alphaMask          = 0;
+	    if (accum) { /* Simulated in software */
+		pConfigs[i].accumRedSize   = 16;
+		pConfigs[i].accumGreenSize = 16;
+		pConfigs[i].accumBlueSize  = 16;
+		pConfigs[i].accumAlphaSize = 0;
 	    } else {
-		pConfigs[i].redSize      = 8;
-		pConfigs[i].greenSize    = 8;
-		pConfigs[i].blueSize     = 8;
-		pConfigs[i].redMask      = 0x00FF0000;
-		pConfigs[i].greenMask    = 0x0000FF00;
-		pConfigs[i].blueMask     = 0x000000FF;
+		pConfigs[i].accumRedSize   = 0;
+		pConfigs[i].accumGreenSize = 0;
+		pConfigs[i].accumBlueSize  = 0;
+		pConfigs[i].accumAlphaSize = 0;
 	    }
-	    pConfigs[i].alphaMask        = 0;
-	    pConfigs[i].accumRedSize     = 0;
-	    pConfigs[i].accumGreenSize   = 0;
-	    pConfigs[i].accumBlueSize    = 0;
-	    pConfigs[i].accumAlphaSize   = 0;
-	    pConfigs[i].doubleBuffer     = TRUE;
-	    pConfigs[i].stereo           = FALSE;
-	    pConfigs[i].bufferSize       = pScrn->depth;
-	    pConfigs[i].depthSize        = 16; /* FIXME: Support other depth */
-	    pConfigs[i].stencilSize      = 0;  /* buffer depths with the new */
-	    pConfigs[i].auxBuffers       = 0;  /* Mesa code. */
-	    pConfigs[i].level            = 0;
-	    pConfigs[i].visualRating     = 0;
-	    pConfigs[i].transparentPixel = 0;
-	    pConfigs[i].transparentRed   = 0;
-	    pConfigs[i].transparentGreen = 0;
-	    pConfigs[i].transparentBlue  = 0;
-	    pConfigs[i].transparentAlpha = 0;
-	    pConfigs[i].transparentIndex = 0;
+	    pConfigs[i].doubleBuffer       = TRUE;
+	    pConfigs[i].stereo             = FALSE;
+	    pConfigs[i].bufferSize         = 16;
+	    pConfigs[i].depthSize          = 16;
+	    pConfigs[i].stencilSize        = 0;
+	    pConfigs[i].auxBuffers         = 0;
+	    pConfigs[i].level              = 0;
+	    if (accum)
+		pConfigs[i].visualRating   = GLX_SLOW_VISUAL_EXT;
+	    else
+		pConfigs[i].visualRating   = GLX_NONE_EXT;
+	    pConfigs[i].transparentPixel   = 0;
+	    pConfigs[i].transparentRed     = 0;
+	    pConfigs[i].transparentGreen   = 0;
+	    pConfigs[i].transparentBlue    = 0;
+	    pConfigs[i].transparentAlpha   = 0;
+	    pConfigs[i].transparentIndex   = 0;
+	    i++;
 	}
+	break;
+    case 32:
+	numConfigs = 1;
+	if (R128_USE_ACCUM)   numConfigs *= 2;
+	if (R128_USE_STENCIL) numConfigs *= 2;
+	
+	if (!(pConfigs
+	      = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
+					      numConfigs))) {
+	    return FALSE;
+	}
+	if (!(pR128Configs
+	      = (R128ConfigPrivPtr)xnfcalloc(sizeof(R128ConfigPrivRec),
+					     numConfigs))) {
+	    xfree(pConfigs);
+	    return FALSE;
+	}
+	if (!(pR128ConfigPtrs
+	      = (R128ConfigPrivPtr*)xnfcalloc(sizeof(R128ConfigPrivPtr),
+					      numConfigs))) {
+	    xfree(pConfigs);
+	    xfree(pR128Configs);
+	    return FALSE;
+	}
+	
+	i = 0;
+	for (accum = 0; accum <= R128_USE_ACCUM; accum++) {
+	    for (stencil = 0; stencil <= R128_USE_STENCIL; stencil++) {
+		pR128ConfigPtrs[i] = &pR128Configs[i];
 
-	/* Turn off double buffer support for certain visuals */
-	pConfigs[1].doubleBuffer = FALSE;
-	pConfigs[3].doubleBuffer = FALSE;
+		pConfigs[i].vid                = -1;
+		pConfigs[i].class              = -1;
+		pConfigs[i].rgba               = TRUE;
+		pConfigs[i].redSize            = 8;
+		pConfigs[i].greenSize          = 8;
+		pConfigs[i].blueSize           = 8;
+		pConfigs[i].redMask            = 0x00FF0000;
+		pConfigs[i].greenMask          = 0x0000FF00;
+		pConfigs[i].blueMask           = 0x000000FF;
 
-	/* Turn off depth buffer support for certain visuals */
-	pConfigs[2].depthSize    = 0;
-	pConfigs[3].depthSize    = 0;
+		pConfigs[i].alphaMask          = 0;
+		if (accum) { /* Simulated in software */
+		    pConfigs[i].accumRedSize   = 16;
+		    pConfigs[i].accumGreenSize = 16;
+		    pConfigs[i].accumBlueSize  = 16;
+		    pConfigs[i].accumAlphaSize = 0;
+		} else {
+		    pConfigs[i].accumRedSize   = 0;
+		    pConfigs[i].accumGreenSize = 0;
+		    pConfigs[i].accumBlueSize  = 0;
+		    pConfigs[i].accumAlphaSize = 0;
+		}
+		pConfigs[i].doubleBuffer       = TRUE;
+		pConfigs[i].stereo             = FALSE;
+		pConfigs[i].bufferSize         = 24;
+		if (stencil) {
+		    pConfigs[i].depthSize      = 24;
+		    pConfigs[i].stencilSize    = 8;
+		} else {
+		    pConfigs[i].depthSize      = 32;
+		    pConfigs[i].stencilSize    = 0;
+		}
+		pConfigs[i].auxBuffers         = 0;
+		pConfigs[i].level              = 0;
+		if (accum)
+		    pConfigs[i].visualRating   = GLX_SLOW_VISUAL_EXT;
+		else
+		    pConfigs[i].visualRating   = GLX_NONE_EXT;
+		pConfigs[i].transparentPixel   = 0;
+		pConfigs[i].transparentRed     = 0;
+		pConfigs[i].transparentGreen   = 0;
+		pConfigs[i].transparentBlue    = 0;
+		pConfigs[i].transparentAlpha   = 0;
+		pConfigs[i].transparentIndex   = 0;
+		i++;
+	    }
+	}
 	break;
     }
     

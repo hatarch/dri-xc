@@ -427,8 +427,15 @@ static void r128ProjectVertices(struct vertex_buffer *VB)
     m[MAT_TX] =  mat->m[MAT_TX];
     m[MAT_SY] = -mat->m[MAT_SY];
     m[MAT_TY] = -mat->m[MAT_TY] + r128ctx->driDrawable->h;
-    m[MAT_SZ] =  mat->m[MAT_SZ] * (1.0 / 0x10000);
-    m[MAT_TZ] =  mat->m[MAT_TZ] * (1.0 / 0x10000);
+    m[MAT_SZ] =  mat->m[MAT_SZ];
+    m[MAT_TZ] =  mat->m[MAT_TZ];
+
+    switch (ctx->Visual->DepthBits) {
+    case 16: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
+    case 24: m[MAT_SZ] /= 16777216.0;   m[MAT_TZ] /= 16777216.0;   break;
+    case 32: m[MAT_SZ] /= 4294967296.0; m[MAT_TZ] /= 4294967296.0; break;
+    default: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
+    }
 
 #if USE_RHW2
     /* FIXME: Handle RHW2?? */
@@ -457,8 +464,15 @@ static void r128ProjectClippedVertices(struct vertex_buffer *VB)
     m[MAT_TX] =  mat->m[MAT_TX];
     m[MAT_SY] = -mat->m[MAT_SY];
     m[MAT_TY] = -mat->m[MAT_TY] + r128ctx->driDrawable->h;
-    m[MAT_SZ] =  mat->m[MAT_SZ] * (1.0 / 0x10000);
-    m[MAT_TZ] =  mat->m[MAT_TZ] * (1.0 / 0x10000);
+    m[MAT_SZ] =  mat->m[MAT_SZ];
+    m[MAT_TZ] =  mat->m[MAT_TZ];
+
+    switch (ctx->Visual->DepthBits) {
+    case 16: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
+    case 24: m[MAT_SZ] /= 16777216.0;   m[MAT_TZ] /= 16777216.0;   break;
+    case 32: m[MAT_SZ] /= 4294967296.0; m[MAT_TZ] /= 4294967296.0; break;
+    default: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
+    }
 
 #if USE_RHW2
     /* FIXME: Handle RHW2?? */

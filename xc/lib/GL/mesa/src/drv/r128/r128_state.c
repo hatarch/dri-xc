@@ -772,14 +772,8 @@ void r128DDInitState(r128ContextPtr r128ctx)
 	exit(-1);
     }
 
-    switch (
-#if 0
-	/* FIXME: Figure out how to use 16bpp depth buffer in 32bpp mode */
-	r128ctx->glCtx->Visual->DepthBits
-#else
-	r128ctx->r128Screen->bpp
-#endif
-	) {
+    /* FIXME: Figure out how to use 16bpp depth buffer in 32bpp mode */
+    switch (r128ctx->glCtx->Visual->DepthBits) {
     case 16: depthClear = 0x0000ffff; depth_bpp  = R128_Z_PIX_WIDTH_16; break;
     case 24: depthClear = 0x00ffffff; depth_bpp  = R128_Z_PIX_WIDTH_24; break;
     case 32: depthClear = 0xffffffff; depth_bpp  = R128_Z_PIX_WIDTH_32; break;
