@@ -54,6 +54,8 @@
 #define DRM_ERR_INVALID    (-1004)
 #define DRM_ERR_NO_FD      (-1005)
 
+#define DRM_AGP_NO_HANDLE 0
+
 typedef unsigned long drmHandle,   *drmHandlePtr;   /**< To mapped regions */
 typedef unsigned int  drmSize,     *drmSizePtr;	    /**< For mapped regions */
 typedef void          *drmAddress, **drmAddressPtr; /**< For mapped regions */
