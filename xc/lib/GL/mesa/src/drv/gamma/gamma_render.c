@@ -79,7 +79,6 @@ static void gamma_emit( GLcontext *ctx, GLuint start, GLuint end)
 	       v.v.w = coord[0][3];
 	    }
 	    coord =  (GLfloat (*)[4])((GLubyte *)coord +  coord_stride);
-printf("%d 0x%x\n",i,coord);
 	    {
 	       v.v.color.blue  = col[0][2];
 	       v.v.color.green = col[0][1];
@@ -190,10 +189,8 @@ static const GLuint hw_prim[GL_POLYGON+1] = {
 
 static __inline void gammaStartPrimitive( gammaContextPtr gmesa, GLenum prim )
 {
-   gmesa->Begin &= ~B_PrimType_Mask;
-   gmesa->Begin |= hw_prim[prim];
    CHECK_DMA_BUFFER(gmesa, 1);
-   WRITE(gmesa->buf, Begin, gmesa->Begin);
+   WRITE(gmesa->buf, Begin, gmesa->Begin | hw_prim[prim]);
 }
 
 static __inline void gammaEndPrimitive( gammaContextPtr gmesa )
