@@ -516,6 +516,8 @@ typedef struct {
 #ifdef PER_CONTEXT_SAREA
     int               perctx_sarea_size;
 #endif
+    Bool              usingAgp30;
+
 #endif
 
 				/* XVideo */

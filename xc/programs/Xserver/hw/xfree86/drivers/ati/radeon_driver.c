@@ -3012,6 +3012,28 @@ static Bool RADEONPreInitInt10(ScrnInfoPtr pScrn, xf86Int10InfoPtr *ppInt10)
 }
 
 #ifdef XF86DRI
+/* Read from the agp status register and see if the agp 3.0 bit is set. */
+
+/* The agp 3.0 mode bit will only be set in the status register if the
+ * whole system is using 3.0 capable devices.
+ */
+static Bool RADEONAgp30Active(ScrnInfoPtr pScrn)
+{
+    RADEONInfoPtr  info = RADEONPTR(pScrn);
+    unsigned char *RADEONMMIO = info->MMIO;
+
+    if (INREG(RADEON_AGP_STATUS) & RADEON_AGP_MODE_3_0) {
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "[agp] Detected AGP v3.0\n");
+        return TRUE;
+    }
+    
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "[agp] Using AGP v2.0\n", status);
+
+    return FALSE;
+}
+
+
+
 static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr  info = RADEONPTR(pScrn);
@@ -3024,6 +3046,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
     }
 
     info->agpMode       = RADEON_DEFAULT_AGP_MODE;
+    info->usingAgp30    = FALSE;
     info->agpSize       = RADEON_DEFAULT_AGP_SIZE;
     info->ringSize      = RADEON_DEFAULT_RING_SIZE;
     info->bufSize       = RADEON_DEFAULT_BUFFER_SIZE;
@@ -3552,7 +3575,10 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (info->IsSecondary) pScrn->fbOffset = pScrn->videoRam * 1024;
     if (!RADEONMapMem(pScrn)) return FALSE;
 
+
 #ifdef XF86DRI
+    info->usingAgp30 = RADEONAgp30Active( pScrn );
+
     info->fbX = 0;
     info->fbY = 0;
 #endif

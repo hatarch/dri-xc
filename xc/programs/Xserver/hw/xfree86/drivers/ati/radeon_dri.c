@@ -716,14 +716,21 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     device = drmAgpDeviceId(info->drmFD);
 
     mode &= ~RADEON_AGP_MODE_MASK;
-    switch (info->agpMode) {
-    case 4:          mode |= RADEON_AGP_4X_MODE;
-    case 2:          mode |= RADEON_AGP_2X_MODE;
-    case 1: default: mode |= RADEON_AGP_1X_MODE;
+    if(info->usingAgp30) {
+        switch (info->agpMode) {
+	case 8:          mode |= RADEON_AGP_2X_MODE;
+	case 4: default: mode |= RADEON_AGP_1X_MODE;
+	}
+    } else {
+        switch (info->agpMode) {
+	case 4:          mode |= RADEON_AGP_4X_MODE;
+	case 2:          mode |= RADEON_AGP_2X_MODE;
+	case 1: default: mode |= RADEON_AGP_1X_MODE;
+	}
     }
 
     if (info->agpFastWrite) mode |= RADEON_AGP_FW_MODE;
-    
+
     if ((vendor == PCI_VENDOR_AMD) &&
 	(device == PCI_CHIP_AMD761)) {
 	/* The combination of 761 with MOBILITY chips will lockup the
@@ -737,7 +744,7 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	/* Disable fast write for AMD 761 chipset, since they cause
 	 * lockups when enabled.
 	 */
-	mode &= ~0x10; /* FIXME: Magic number */
+	mode &= ~RADEON_AGP_FW_MODE;
     }
 
     xf86DrvMsg(pScreen->myNum, X_INFO,
