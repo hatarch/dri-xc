@@ -457,8 +457,8 @@ void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size )
    if (!mvb->clipped_elements.start) 
       FatalError("mga-glx: out of memory !\n");
 
-   FREE( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)MALLOC(sizeof(GLubyte) * mvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *)ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 32);
    if (!VB->ClipMask) 
       FatalError("mga-glx: out of memory !\n");
 
@@ -477,7 +477,7 @@ void mgaDDRegisterVB( struct vertex_buffer *VB )
 {
    mgaVertexBufferPtr mvb;
 
-   mvb = (mgaVertexBufferPtr)CALLOC( sizeof(*mvb) );
+   mvb = (mgaVertexBufferPtr)MALLOC( sizeof(*mvb) );
 
    /* This looks like it allocates a lot of memory, but it basically
     * just sets an upper limit on how much can be used - nothing like
@@ -494,8 +494,8 @@ void mgaDDRegisterVB( struct vertex_buffer *VB )
    if (!mvb->clipped_elements.start) 
       FatalError("mga-glx: out of memory !\n");
 
-   FREE( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)MALLOC(sizeof(GLubyte) * mvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *)ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 32);
    if (!VB->ClipMask) 
       FatalError("mga-glx: out of memory !\n");
 
