@@ -2193,6 +2193,17 @@ static struct name_address_pair GLX_functions[] = {
    /*** GLX_MESA_agp_pointer ***/
    { "glXGetAGPOffsetMESA", (GLvoid *) glXGetAGPOffsetMESA, NULL },
 
+   /***
+    *** Internal functions useful to DRI drivers
+    *** With this, the DRI drivers shouldn't need dlopen()/dlsym() to
+    *** access internal libGL functions which may or may not exist.
+    ***/
+   { "__glXInitialize", (GLvoid *) __glXInitialize, NULL },
+   { "__glXFindDRIScreen", (GLvoid *) __glXFindDRIScreen, NULL },
+   { "__glXGetInternalVersion", (GLvoid *) __glXGetInternalVersion, NULL },
+   { "__glXRegisterGLXExtensionString", (GLvoid *) __glXRegisterGLXExtensionString, NULL },
+   { "__glXRegisterGLXFunction", (GLvoid *) __glXRegisterGLXFunction, NULL },
+
    { NULL, NULL, NULL }   /* end of list */
 };
 
