@@ -120,6 +120,7 @@ void yyerror(const char *message)
       bail:
         putc(*pt, stderr);
       cnt:
+        ;
     }
     fprintf(stderr, "\n");
     exit( 1 );

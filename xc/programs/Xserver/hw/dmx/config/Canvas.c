@@ -44,7 +44,11 @@ static void CanvasInitialize(Widget request, Widget w,
 
 static void CanvasExpose(Widget w, XEvent *event, Region region)
 {
-    CanvasExposeDataRec data = {w, event, region};
+    CanvasExposeDataRec data;
+
+    data.w      = w;
+    data.event  = event;
+    data.region = region;
     
     if (!XtIsRealized(w)) return;
     XtCallCallbacks(w, XtNcanvasExposeCallback, (XtPointer)&data);

@@ -106,7 +106,7 @@ typedef struct _myPrivate {
     }              buttons;
 } myPrivate;
 
-static int msLinuxReadBytes(int fd, char *buf, int len, int min)
+static int msLinuxReadBytes(int fd, unsigned char *buf, int len, int min)
 {
     int		    n, tot;
     fd_set	    set;

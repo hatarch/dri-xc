@@ -67,7 +67,7 @@ static Dimension           dmxConfigWallWidth, dmxConfigWallHeight;
 static double              dmxConfigScaleX, dmxConfigScaleY;
 static enum {
     dmxConfigStateOpen,
-    dmxConfigStateSave,
+    dmxConfigStateSave
 }                          dmxConfigState;
 
 /* Global widgets */
