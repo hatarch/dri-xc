@@ -597,7 +597,8 @@ typedef GLint ( * PFNGLXGETSWAPINTERVALMESAPROC) ( void );
 #define GLX_OML_swap_method 1
 #endif
 
-#if (defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 199901L)) || defined(_STDINT_H) || defined(_SYS_INTTYPES_H_)
+#if (defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 199901L)) || \
+	defined(_STDINT_H) || defined(_SYS_INTTYPES_H_) || defined(_INTTYPES_H_)
 /* Include ISO C99 integer types for OML_sync_control; need a better test */
 #include <inttypes.h>
 
