@@ -90,7 +90,7 @@ static int dmxPropertyCheckOtherServers(DMXScreenInfo *dmxScreen, Atom atom)
     int           i;
     int           (*dmxOldHandler)(Display *, XErrorEvent *);
 
-    if (!XGetTextProperty(dpy, DefaultRootWindow(dpy), &tproot, atom)
+    if (!XGetTextProperty(dpy, RootWindow(dpy,0), &tproot, atom)
         || !tproot.nitems) return 0;
     
                                 /* Ignore BadWindow errors for this
@@ -141,12 +141,12 @@ static DMXScreenInfo *dmxPropertyCheckOtherWindows(DMXScreenInfo *dmxScreen,
     const char          *pt;
     int                 (*dmxOldHandler)(Display *, XErrorEvent *);
 
-    if (!XGetTextProperty(dpy, DefaultRootWindow(dpy), &tproot, atom)
+    if (!XGetTextProperty(dpy, RootWindow(dpy,0), &tproot, atom)
         || !tproot.nitems) return 0;
+
                                 /* Ignore BadWindow errors for this
                                  * routine because the window id stored
                                  * in the property might be old */
-    
     dmxOldHandler = XSetErrorHandler(dmxPropertyErrorHandler);
     for (pt = (const char *)tproot.value; pt && *pt; pt = pt ? pt + 1 : NULL) {
         if ((pt = strchr(pt, ','))) {
@@ -183,7 +183,7 @@ int dmxPropertyDisplay(DMXScreenInfo *dmxScreen)
         dmxScreen->shared = 1;
         return 1;
     }
-    XChangeProperty(dpy, DefaultRootWindow(dpy), atom, XA_STRING, 8,
+    XChangeProperty(dpy, RootWindow(dpy,0), atom, XA_STRING, 8,
                     PropModeReplace, id, strlen((char *)id));
     return 0;
 }
@@ -208,7 +208,7 @@ void dmxPropertyWindow(DMXScreenInfo *dmxScreen)
     }
 
     XmuSnprintf(buf, sizeof(buf), ",%lu", win);
-    XChangeProperty(dpy, DefaultRootWindow(dpy), atom, XA_STRING, 8,
+    XChangeProperty(dpy, RootWindow(dpy,0), atom, XA_STRING, 8,
                     PropModeAppend, (unsigned char *)buf, strlen(buf));
 
     XmuSnprintf(buf, sizeof(buf), "%s,%d", id, dmxScreen->index);
