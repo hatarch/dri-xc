@@ -151,18 +151,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
       fxMesa->haveTwoTMUs = GL_TRUE;
    }
 
-   switch ( mesaVis->DepthBits ) {
-   case 16:
-      fxMesa->Depth.Clear = 0x0000ffff;
-      break;
-   case 24:
-      fxMesa->Depth.Clear = 0x00ffffff;
-      break;
-   case 32:
-      fxMesa->Depth.Clear = 0xffffffff;
-      break;
-   };
-
    fxMesa->stats.swapBuffer = 0;
    fxMesa->stats.reqTexUpload = 0;
    fxMesa->stats.texUpload = 0;
@@ -360,9 +348,6 @@ GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
    } else {
       grDepthBufferMode(GR_DEPTHBUFFER_DISABLE);
    }
-
-   grGet( GR_ZDEPTH_MIN_MAX, 2 * sizeof(FxI32), result );
-   fxMesa->Depth.Clear = result[0];
 
    grLfbWriteColorFormat( GR_COLORFORMAT_ABGR );
 

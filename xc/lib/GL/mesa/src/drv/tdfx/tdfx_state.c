@@ -313,6 +313,9 @@ static void tdfxUpdateZMode( GLcontext *ctx )
       mask = FXFALSE;        /* zbuffer is not touched */
    }
 
+   fxMesa->Depth.Clear = (FxU32) (((1 << fxMesa->glVis->DepthBits) - 1)
+                                  * ctx->Depth.Clear);
+
    if ( fxMesa->Depth.Bias != bias ) {
       fxMesa->Depth.Bias = bias;
       fxMesa->dirty |= TDFX_UPLOAD_DEPTH_BIAS;
@@ -347,19 +350,8 @@ static void tdfxDDClearDepth( GLcontext *ctx, GLclampd d )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
 
-   /* FIXME: is this correct?
-    */
-   switch ( fxMesa->glVis->DepthBits ) {
-   case 16:
-      fxMesa->Depth.Clear = d * 0x0000ffff;
-      break;
-   case 24:
-      fxMesa->Depth.Clear= d * 0x00ffffff;
-      break;
-   case 32:
-      fxMesa->Depth.Clear = d * 0xffffffff;
-      break;
-   }
+   FLUSH_BATCH( fxMesa );
+   fxMesa->new_state |= TDFX_NEW_DEPTH;
 }
 
 
@@ -1187,9 +1179,7 @@ void tdfxInitState( tdfxContextPtr fxMesa )
    }
    fxMesa->Depth.Bias			= 0;
    fxMesa->Depth.Func			= GR_CMP_LESS;
-#if 0
-   fxMesa->Depth.Clear			= ; /* init */
-#endif
+   fxMesa->Depth.Clear			= 0; /* computed later */
    fxMesa->Depth.Mask			= FXTRUE;
 
 
