@@ -77,7 +77,7 @@ static const GLubyte *mach64DDGetString( GLcontext *ctx, GLenum name )
       }
 #ifdef USE_MMX_ASM
       if ( cpu_has_mmx ) {
-	 strncat( buffer, "/3DNow!", 4 );
+	 strncat( buffer, "/MMX", 4 );
       }
 #endif
 #ifdef USE_3DNOW_ASM
