@@ -38,6 +38,7 @@
 #include "imports.h"
 
 #include "utils.h"
+#include "vblank.h"
 
 #include "glxextensions.h"
 
@@ -50,7 +51,7 @@ mach64CreateScreen( __DRIscreenPrivate *driScreen )
    ATIDRIPtr serverInfo = (ATIDRIPtr)driScreen->pDevPriv;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_DRI ) 
-      fprintf( stderr, "mach64CreateScreen\n" );
+      fprintf( stderr, "%s\n", __FUNCTION__ );
 
    if ( ! driCheckDriDdxDrmVersions( driScreen, "Mach64", 4, 0, 6, 4, 1, 0 ) )
       return NULL;
@@ -164,7 +165,7 @@ mach64DestroyScreen( __DRIscreenPrivate *driScreen )
       return;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_DRI ) 
-      fprintf( stderr, "mach64DestroyScreen\n" );
+      fprintf( stderr, "%s\n", __FUNCTION__ );
 
    if ( !mach64Screen->IsPCI ) {
       drmUnmap( (drmAddress)mach64Screen->agpTextures.map,
@@ -276,6 +277,7 @@ void __driRegisterExtensions( void )
 
       if ( glx_enable_extension != NULL ) {
 	 glx_enable_extension( "GLX_SGI_swap_control", GL_FALSE );
+	 glx_enable_extension( "GLX_SGI_video_sync", GL_FALSE );
 	 glx_enable_extension( "GLX_MESA_swap_control", GL_FALSE );
       }
    }
@@ -283,17 +285,22 @@ void __driRegisterExtensions( void )
 
 
 static struct __DriverAPIRec mach64API = {
-   mach64InitDriver,
-   mach64DestroyScreen,
-   mach64CreateContext,
-   mach64DestroyContext,
-   mach64CreateBuffer,
-   mach64DestroyBuffer,
-   mach64SwapBuffers,
-   mach64MakeCurrent,
-   mach64UnbindContext,
-   mach64OpenFullScreen,
-   mach64CloseFullScreen
+   .InitDriver      = mach64InitDriver,
+   .DestroyScreen   = mach64DestroyScreen,
+   .CreateContext   = mach64CreateContext,
+   .DestroyContext  = mach64DestroyContext,
+   .CreateBuffer    = mach64CreateBuffer,
+   .DestroyBuffer   = mach64DestroyBuffer,
+   .SwapBuffers     = mach64SwapBuffers,
+   .MakeCurrent     = mach64MakeCurrent,
+   .UnbindContext   = mach64UnbindContext,
+   .OpenFullScreen  = mach64OpenFullScreen,
+   .CloseFullScreen = mach64CloseFullScreen,
+   .GetSwapInfo     = NULL,
+   .GetMSC          = driGetMSC32,
+   .WaitForMSC      = driWaitForMSC32,
+   .WaitForSBC      = NULL,
+   .SwapBuffersMSC  = NULL
 };
 
 
