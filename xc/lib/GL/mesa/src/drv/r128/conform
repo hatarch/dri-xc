@@ -11,8 +11,9 @@ conform -d 38 -v 2 -direct
 
     Triangle Stipple test (Test number #40) failed.
     Polygon Stipple test (Test number #45) failed.
-	- need to adjust polygon offset depending on window position
+	- need to adjust stipple offset depending on window position
     Texture Border test (Test number #69) failed.
+	- 1x1 texture sampling is incorrect for GL_LINEAR_MIPMAP_NEAREST
     Mipmaps Selection test (Test number #70) failed.
     Mipmaps Interpolation test (Test number #71) failed.
 
