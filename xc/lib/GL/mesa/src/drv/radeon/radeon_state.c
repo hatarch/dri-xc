@@ -1717,6 +1717,7 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       radeonUpdateSpecular( ctx ); /* for PK_SPEC */
       if (rmesa->TclFallback) 
 	 radeonChooseVertexState( ctx );
+      _mesa_allow_light_in_model( ctx, !state );
       break;
 
    case GL_LIGHT0:
