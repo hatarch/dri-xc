@@ -37,10 +37,12 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#define CAPI  /* XXX this should be globally defined somewhere */
+
 #include "glxclient.h"
 #include "xf86dri.h"
 #include "sarea.h"
-#include "glheader.h"
+#include "GL/internal/glcore.h"
 
 
 typedef struct __DRIdisplayPrivateRec  __DRIdisplayPrivate;
