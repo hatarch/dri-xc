@@ -759,6 +759,7 @@ static void smooth_multitextured_line( GLcontext *ctx,
    GLchan (*pbspec)[3] = PB->spec;
 
    PB->mono = GL_FALSE;
+   PB->haveSpec = GL_TRUE;
 
    if (ctx->Line.StippleFlag) {
       /* stippled */
@@ -860,6 +861,7 @@ static void flat_multitextured_line( GLcontext *ctx,
    GLchan sBlue  = vert1->specular[2];
 
    PB->mono = GL_FALSE;
+   PB->haveSpec = GL_TRUE;
 
    if (ctx->Line.StippleFlag) {
       /* stippled */
