@@ -890,6 +890,7 @@ void gl_execute_cassette( GLcontext *ctx, struct immediate *IM )
    VB->ColorPtr = &IM->v.Color;
    VB->Color[0] = VB->Color[1] = VB->ColorPtr;
    VB->IndexPtr = &IM->v.Index;
+   VB->Index[0] = VB->Index[1] = VB->IndexPtr;
    VB->EdgeFlagPtr = &IM->v.EdgeFlag;
    VB->TexCoordPtr[0] = &IM->v.TexCoord[0];
    VB->TexCoordPtr[1] = &IM->v.TexCoord[1];
