@@ -163,6 +163,9 @@ void _mesa_free_texture_object( struct gl_shared_state *shared,
       }
    }
 
+   /* destroy the mutex -- it may have allocated memory (eg on bsd) */
+   _glthread_DESTROY_MUTEX(t->Mutex);
+
    /* free this object */
    FREE( t );
 }
