@@ -114,6 +114,8 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    fxMesa->new_state = ~0;
    fxMesa->dirty = ~0;
 
+   fxMesa->multitex = 0;
+
    fxMesa->glCtx = driContextPriv->mesaContext;
    fxMesa->glVis = mesaVis;
 
@@ -408,6 +410,10 @@ GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
 
    UNLOCK_HARDWARE( fxMesa );
 
+   fxMesa->numClipRects = 0;
+   fxMesa->pClipRects = NULL;
+   fxMesa->scissoredClipRects = GL_FALSE;
+
    fxMesa->Glide.Initialized = GL_TRUE;
 
    return GL_TRUE;
@@ -421,8 +427,19 @@ void tdfxDestroyContext( tdfxContextPtr fxMesa )
    }
 
    if ( fxMesa ) {
-      tdfxTMClose(fxMesa);  /* free texture memory */
+      if (fxMesa->glCtx->Shared->RefCount == 1) {
+         /* This share group is about to go away, free our private
+          * texture object data.
+          */
+         struct gl_texture_object *tObj;
+         tObj = fxMesa->glCtx->Shared->TexObjectList;
+         while (tObj) {
+            tdfxTMFreeTexture(fxMesa, tObj);
+            tObj = tObj->Next;
+         }
+      }
 
+      tdfxTMClose(fxMesa);  /* free texture memory */
       XFree( fxMesa );
    }
 }
