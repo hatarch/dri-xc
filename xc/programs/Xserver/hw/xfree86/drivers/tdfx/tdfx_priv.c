@@ -1,3 +1,5 @@
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_priv.c,v 1.2 1999/12/16 02:26:29 robin Exp $ */
+
 
 #include <sys/time.h>
 #include "xf86.h"
@@ -181,8 +183,9 @@ Bool TDFXInitPrivate(ScreenPtr pScreen)
   pTDFX->fifoMirrorBase = xalloc(pTDFX->fifoSize);
   pTDFX->fifoMirrorPtr = pTDFX->fifoMirrorBase;
 #endif
-  InstallFifo(pTDFX);
+
   pTDFX->sync=TDFXSyncFifo;
+  InstallFifo(pTDFX);
   return TRUE;
 }
 
@@ -224,6 +227,7 @@ void TDFXSwapContextPrivate(ScreenPtr pScreen)
   ScrnInfoPtr pScrn;
   TDFXPtr pTDFX;
   int dummy, readPos;
+  int offset;
   TDFXSAREAPriv *sPriv;
 
   pScrn = xf86Screens[pScreen->myNum];

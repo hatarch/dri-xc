@@ -23,7 +23,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
-/* $XFree86: xc/lib/font/bitmap/fontink.c,v 1.4 1999/07/17 05:30:31 dawes Exp $ */
+/* $XFree86: xc/lib/font/bitmap/fontink.c,v 1.5 1999/11/19 13:53:29 hohndel Exp $ */
 
 /*
  * Author:  Keith Packard, MIT X Consortium
@@ -49,13 +49,13 @@ FontCharInkMetrics(FontPtr pFont, CharInfoPtr pCI, xCharInfo *pInk)
                 descent;
     register int vpos,
                 hpos,
-                bpos;
+                bpos = 0;
     int         bitmapByteWidth,
                 bitmapByteWidthPadded;
     int         bitmapBitWidth;
     int         span;
     register unsigned char *p;
-    unsigned char *ink_mask;
+    unsigned char *ink_mask = 0;
     register int bmax;
     register unsigned char charbits;
 

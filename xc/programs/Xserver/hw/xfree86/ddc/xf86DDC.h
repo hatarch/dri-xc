@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/xf86DDC.h,v 1.2 1999/03/14 03:21:56 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/xf86DDC.h,v 1.5 1999/12/03 19:17:26 eich Exp $ */
 
 /* xf86DDC.h
  *
@@ -34,8 +34,21 @@ extern xf86MonPtr xf86DoEDID_DDC2(
    I2CBusPtr pBus
 );
 
-extern void xf86PrintEDID(
+extern xf86MonPtr xf86PrintEDID(
     xf86MonPtr 
+);
+
+extern xf86MonPtr xf86InterpretEDID(
+    Uchar *block
+);
+
+extern xf86vdifPtr xf86InterpretVdif(
+    CARD8 *c
+);
+
+extern Bool xf86SetDDCproperties(
+     ScrnInfoPtr pScreen,
+     xf86MonPtr DDC
 );
 
 #endif

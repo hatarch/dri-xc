@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/loader/Imakefile,v 1.17 1999/07/04 06:39:09 dawes Exp $ */
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/loader/Imakefile,v 1.19 1999/12/28 13:47:43 robin Exp $ */
 
 
 
@@ -22,7 +22,11 @@ DLSRC=dlloader.c
 DLOBJ=dlloader.o
 #endif
 
-DEFINES = $(DBMALLOCDEFINE) $(DLOPENDEFINES)
+#if defined(SunArchitecture) && defined(SVR4Architecture) && OSMinorVersion >= 8
+OSDEFINES = -DSOL8
+#endif
+
+DEFINES = $(DBMALLOCDEFINE) $(DLOPENDEFINES) $(OSDEFINES)
 
 MODULEDEFINES = -DDEFAULT_MODULE_PATH=\"$(MODULEDIR)\"
 
@@ -38,9 +42,11 @@ OBJS1 = os2funcs.o
 #endif
 
 SRCS = aoutloader.c coffloader.c $(DLSRC) elfloader.c hash.c loader.c \
-	loadmod.c loadfont.c os.c dixsym.c misym.c xf86sym.c fontsym.c $(SRCS1)
+	loadmod.c loadfont.c os.c dixsym.c misym.c xf86sym.c fontsym.c \
+	extsym.c $(SRCS1)
 OBJS = aoutloader.o coffloader.o $(DLOBJ) elfloader.o hash.o loader.o \
-	loadmod.o loadfont.o os.o dixsym.o misym.o xf86sym.o fontsym.o $(OBJS1)
+	loadmod.o loadfont.o os.o dixsym.o misym.o xf86sym.o fontsym.o \
+	extsym.o $(OBJS1)
 
 NormalAsmObjectRule()
 

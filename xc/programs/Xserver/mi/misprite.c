@@ -26,7 +26,7 @@ Except as contained in this notice, the name of The Open Group shall not be
 used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 */
-/* $XFree86: xc/programs/Xserver/mi/misprite.c,v 3.1 1998/10/04 09:39:33 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/mi/misprite.c,v 3.2 1999/11/19 13:55:09 hohndel Exp $ */
 
 # include   "X.h"
 # include   "Xproto.h"
@@ -1883,20 +1883,20 @@ miSpriteSetCursor (pScreen, pCursor, x, y)
     miSpriteScreenPtr	pScreenPriv;
 
     pScreenPriv = (miSpriteScreenPtr) pScreen->devPrivates[miSpriteScreenIndex].ptr;
-    pScreenPriv->shouldBeUp = TRUE;
-    if (pScreenPriv->x == x &&
-	pScreenPriv->y == y &&
-	pScreenPriv->pCursor == pCursor &&
-	!pScreenPriv->checkPixels)
-    {
-	return;
-    }
     if (!pCursor)
     {
     	pScreenPriv->shouldBeUp = FALSE;
     	if (pScreenPriv->isUp)
 	    miSpriteRemoveCursor (pScreen);
 	pScreenPriv->pCursor = 0;
+	return;
+    }
+    pScreenPriv->shouldBeUp = TRUE;
+    if (pScreenPriv->x == x &&
+	pScreenPriv->y == y &&
+	pScreenPriv->pCursor == pCursor &&
+	!pScreenPriv->checkPixels)
+    {
 	return;
     }
     pScreenPriv->x = x;

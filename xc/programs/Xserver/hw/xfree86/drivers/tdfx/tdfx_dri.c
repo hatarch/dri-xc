@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.c,v 1.3 1999/09/27 06:29:57 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.c,v 1.4 1999/12/14 01:33:49 robin Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -56,11 +56,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
   case 32:
     break;
   case 16:
-#if 0
-    numConfigs = 4;
-#else
     numConfigs = 1;
-#endif
 
     if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
 						   numConfigs))) {
@@ -98,7 +94,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
     pConfigs[0].stereo = FALSE;
     pConfigs[0].bufferSize = 16;
     pConfigs[0].depthSize = 16;
-    pConfigs[0].stencilSize = 8;
+    pConfigs[0].stencilSize = 0;
     pConfigs[0].auxBuffers = 0;
     pConfigs[0].level = 0;
     pConfigs[0].visualRating = 0;
@@ -110,7 +106,6 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
     pConfigs[0].transparentIndex = 0;
     break;
   }
-
   pTDFX->numVisualConfigs = numConfigs;
   pTDFX->pVisualConfigs = pConfigs;
   pTDFX->pVisualConfigsPriv = pTDFXConfigs;
@@ -342,7 +337,7 @@ TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
   BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
   DDXPointPtr pptTmp, pptNew1, pptNew2;
   int xdir, ydir;
-  int x, y, dx, dy, w, h;
+  int dx, dy, w, h;
   DDXPointPtr pptSrc;
 
   pbox = REGION_RECTS(prgnSrc);
@@ -434,31 +429,12 @@ TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
   while (nbox--) {
     w=pbox->x2-pbox->x1+1;
     h=pbox->y2-pbox->y1+1;
-
-    if (pbox->x1+dx<0) {
-      x=-dx;
-      w-=x-pbox->x1;
-    } else {
-      if (pbox->x1+dx+w>pScrn->virtualX) {
-	x=pScrn->virtualX-dx-w-1;
-	w-=pbox->x1-x;
-      } else x=pbox->x1;
-    }
-    if (pbox->y1+dy<0) {
-      y=-dy;
-      h-=y-pbox->y1;
-    } else {
-      if (pbox->y1+dy+h>pScrn->virtualY) {
-	y=pScrn->virtualY-dy-h-1;
-	h-=pbox->y1-y;
-      } else y=pbox->y1;
-    }
-    if (w<0 || h<0 || x>pScrn->virtualX || y>pScrn->virtualY) continue;
-
     TDFXSelectBuffer(pTDFX, TDFX_BACK);
-    TDFXSubsequentScreenToScreenCopy(pScrn, x, y, x+dx, y+dy, w, h);
+    TDFXSubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
+				     pbox->x1+dx, pbox->y1+dy, w, h);
     TDFXSelectBuffer(pTDFX, TDFX_DEPTH);
-    TDFXSubsequentScreenToScreenCopy(pScrn, x, y, x+dx, y+dy, w, h);
+    TDFXSubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
+				     pbox->x1+dx, pbox->y1+dy, w, h);
     pbox++;
   }
   TDFXSelectBuffer(pTDFX, TDFX_FRONT);

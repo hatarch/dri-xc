@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/elfloader.c,v 1.22 1999/08/22 05:57:38 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/elfloader.c,v 1.23 1999/12/13 23:56:38 robin Exp $ */
 
 /*
  *
@@ -730,7 +730,11 @@ int		force;
 	      rel->r_addend );
 #endif
 #endif
+#if defined(__alpha__)
+    if (ELF_R_SYM(rel->r_info) && ELF_R_TYPE(rel->r_info) != R_ALPHA_GPDISP) {
+#else
     if (ELF_R_SYM(rel->r_info)) {
+#endif
 	symval = ElfGetSymbolValue(elffile, ELF_R_SYM(rel->r_info));
 	if (symval == 0) {
 	    if (force) {

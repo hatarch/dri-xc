@@ -45,7 +45,7 @@ not be used in advertising or otherwise to promote the sale, use or other
 dealings in this Software without prior written authorization from said
 copyright holders.
 */
-/* $XFree86: xc/programs/Xserver/Xprint/pcl/PclSFonts.c,v 1.3 1996/12/31 07:06:02 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xprint/pcl/PclSFonts.c,v 1.4 1999/12/13 02:12:57 robin Exp $ */
 
 
 #include <stdio.h>
@@ -76,8 +76,7 @@ PclDownloadSoftFont8(
     PclSoftFontInfoPtr pSoftFontInfo,
     PclFontHead8Ptr pfh,
     PclCharDataPtr pcd,
-    unsigned char *code,
-    int flag
+    unsigned char *code
 )
 {
     /*
@@ -104,8 +103,7 @@ PclDownloadSoftFont16(
     PclFontHead16Ptr pfh,
     PclCharDataPtr pcd,
     unsigned char row,
-    unsigned char col,
-    int flag
+    unsigned char col
 )
 {
     /*
@@ -130,8 +128,7 @@ PclDownloadSoftFont16(
  * of the downloaded soft font.
  * **************************************************************************/
 PclSoftFontInfoPtr
-PclCreateSoftFontInfo(
-)
+PclCreateSoftFontInfo(void)
 {
 PclSoftFontInfoPtr pSoftFontInfo;
 

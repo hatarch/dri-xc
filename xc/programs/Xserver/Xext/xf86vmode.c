@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/Xext/xf86vmode.c,v 3.48 1999/08/28 09:00:42 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/xf86vmode.c,v 3.50 1999/12/13 01:39:40 robin Exp $ */
 
 /*
 
@@ -740,11 +740,6 @@ ProcXF86VidModeAddModeLine(ClientPtr client)
     if (stuff->privsize)
 	ErrorF("AddModeLine - Privates in request have been ignored\n");
 
-    if (!VidModeCheckModeClock(stuff->screen, mode, stuff->dotclock)) {
-	xfree(mode);
-	return VidModeErrorBase + XF86VidModeBadClock;
-    }
-    
     /* Check that the mode is consistent with the monitor specs */
     switch (VidModeCheckModeForMonitor(stuff->screen, mode)) {
     	case MODE_OK:
@@ -1091,11 +1086,6 @@ ProcXF86VidModeValidateModeLine(ClientPtr client)
     if (stuff->privsize)
 	ErrorF("ValidateModeLine - Privates in request have been ignored\n");
 
-    if (!VidModeCheckModeClock(stuff->screen, modetmp, stuff->dotclock)) {
-	status = MODE_BAD;
-	goto status_reply;
-    }
-    
     /* Check that the mode is consistent with the monitor specs */
     if ((status = VidModeCheckModeForMonitor(stuff->screen, modetmp)) != MODE_OK)
 	goto status_reply;
@@ -1262,18 +1252,18 @@ ProcXF86VidModeGetMonitor(ClientPtr client)
 
     REQUEST_SIZE_MATCH(xXF86VidModeGetMonitorReq);
 
-    nHsync = VidModeGetMonitorValue(monitor, VIDMODE_MON_NHSYNC, 0);
-    nVrefresh = VidModeGetMonitorValue(monitor, VIDMODE_MON_NVREFRESH, 0);
+    nHsync = VidModeGetMonitorValue(monitor, VIDMODE_MON_NHSYNC, 0).i;
+    nVrefresh = VidModeGetMonitorValue(monitor, VIDMODE_MON_NVREFRESH, 0).i;
     
     rep.type = X_Reply;
-    if ((char *)(VidModeGetMonitorValue(monitor, VIDMODE_MON_VENDOR, 0)))
+    if ((char *)(VidModeGetMonitorValue(monitor, VIDMODE_MON_VENDOR, 0)).ptr)
 	rep.vendorLength = strlen((char *)(VidModeGetMonitorValue(monitor,
-				  VIDMODE_MON_VENDOR, 0)));
+				  VIDMODE_MON_VENDOR, 0)).ptr);
     else
 	rep.vendorLength = 0;
-    if ((char *)(VidModeGetMonitorValue(monitor, VIDMODE_MON_MODEL, 0)))
+    if ((char *)(VidModeGetMonitorValue(monitor, VIDMODE_MON_MODEL, 0)).ptr)
 	rep.modelLength = strlen((char *)(VidModeGetMonitorValue(monitor,
-				  VIDMODE_MON_MODEL, 0)));
+				  VIDMODE_MON_MODEL, 0)).ptr);
     else
 	rep.modelLength = 0;
     rep.length = (SIZEOF(xXF86VidModeGetMonitorReply) - SIZEOF(xGenericReply) +
@@ -1296,15 +1286,15 @@ ProcXF86VidModeGetMonitor(ClientPtr client)
 
     for (i = 0; i < nHsync; i++) {
 	hsyncdata[i] = (unsigned short)(VidModeGetMonitorValue(monitor,
-			     VIDMODE_MON_HSYNC_LO, i)) |
+			     VIDMODE_MON_HSYNC_LO, i)).f |
 		       (unsigned short)(VidModeGetMonitorValue(monitor,
-			     VIDMODE_MON_HSYNC_HI, i)) << 16;
+			     VIDMODE_MON_HSYNC_HI, i)).f << 16;
     }
     for (i = 0; i < nVrefresh; i++) {
 	vsyncdata[i] = (unsigned short)(VidModeGetMonitorValue(monitor,
-			     VIDMODE_MON_VREFRESH_LO, i)) |
+			     VIDMODE_MON_VREFRESH_LO, i)).f |
 		       (unsigned short)(VidModeGetMonitorValue(monitor,
-			     VIDMODE_MON_VREFRESH_HI, i)) << 16;
+			     VIDMODE_MON_VREFRESH_HI, i)).f << 16;
     }
     
 
@@ -1319,9 +1309,9 @@ ProcXF86VidModeGetMonitor(ClientPtr client)
     WriteSwappedDataToClient(client, nVrefresh * sizeof(CARD32),
 			     vsyncdata);
     if (rep.vendorLength)
-	WriteToClient(client, rep.vendorLength, (char *)(VidModeGetMonitorValue(monitor, VIDMODE_MON_VENDOR, 0)));
+	WriteToClient(client, rep.vendorLength, (char *)(VidModeGetMonitorValue(monitor, VIDMODE_MON_VENDOR, 0)).ptr);
     if (rep.modelLength)
-	WriteToClient(client, rep.modelLength, (char *)(VidModeGetMonitorValue(monitor, VIDMODE_MON_MODEL, 0)));
+	WriteToClient(client, rep.modelLength, (char *)(VidModeGetMonitorValue(monitor, VIDMODE_MON_MODEL, 0)).ptr);
 
     DEALLOCATE_LOCAL(hsyncdata);
     DEALLOCATE_LOCAL(vsyncdata);

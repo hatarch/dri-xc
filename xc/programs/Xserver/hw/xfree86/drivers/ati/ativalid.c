@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/ativalid.c,v 1.4 1999/08/01 07:57:23 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/ativalid.c,v 1.8 1999/11/18 16:52:12 tsi Exp $ */
 /*
  * Copyright 1997 through 1999 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -31,8 +31,7 @@
 /*
  * ATIValidMode --
  *
- * This checks for hardware-related limits on mode timings.  This assumes
- * xf86CheckMode has already done some basic consistency checks.
+ * This checks for hardware-related limits on mode timings.
  */
 int
 ATIValidMode
@@ -43,15 +42,129 @@ ATIValidMode
     int flags
 )
 {
-    ATIPtr pATI = ATIPTR(xf86Screens[iScreen]);
-    int    VDisplay, VTotal, HBlankWidth;
+    ScrnInfoPtr pScreenInfo = xf86Screens[iScreen];
+    ATIPtr      pATI        = ATIPTR(pScreenInfo);
+    Bool        InterlacedSeen;
+    int         VDisplay, VTotal, HBlankWidth;
+    int         HAdjust, VScan, VInterlace;
 
-    if (pATI->LCDPanelID >= 0)
+    if (flags & MODECHECK_FINAL)
     {
-        if ((pMode->HDisplay > pATI->LCDHorizontal) ||
-            (pMode->VDisplay > pATI->LCDVertical))
-            return MODE_PANEL;
+        /*
+         * This is the final check before the common layer accepts a mode.
+         * pScreenInfo->displayWidth is set to the proposed virtual pitch
+         * should the mode be accepted.  The only check needed here is for
+         * 18800's and 28800's, which don't support interlaced modes if the
+         * pitch is over half the chipset's maximum pitch.
+         */
+        if (pATI->MaximumInterlacedPitch)
+        {
+            /*
+             * Ensure no interlaced modes have a scanline pitch larger than the
+             * limit.
+             */
+            if (pMode->Flags & V_INTERLACE)
+                InterlacedSeen = TRUE;
+            else
+                InterlacedSeen = pATI->InterlacedSeen;
+
+            if (InterlacedSeen &&
+                (pScreenInfo->displayWidth > pATI->MaximumInterlacedPitch))
+                return MODE_INTERLACE_WIDTH;
+
+            pATI->InterlacedSeen = InterlacedSeen;
+        }
+
         return MODE_OK;
+    }
+
+    /*
+     * The following is done for every mode in the monitor section that
+     * survives the common layer's basic checks.
+     */
+    if (pMode->VScan <= 1)
+        VScan = 1;
+    else
+        VScan = pMode->VScan;
+
+    if (pMode->Flags & V_DBLSCAN)
+        VScan <<= 1;
+
+    if (!pATI->OptionCRT && (pATI->LCDPanelID >= 0))
+    {
+        if ((pMode->CrtcHDisplay > pATI->LCDHorizontal) ||
+            (pMode->CrtcVDisplay > pATI->LCDVertical))
+            return MODE_PANEL;
+
+        if (!pATI->OptionSync)
+            return MODE_OK;
+
+        /*
+         * Adjust effective timings for monitor checks.  Here the modeline
+         * clock is ignored.  Horizontal timings are scaled by the stretch
+         * ratio used for the displayed area.  The vertical porch is scaled by
+         * the native resolution's aspect ratio.  This seems rather arbitrary,
+         * and it is, but it does make all applicable VESA modes sync on a
+         * panel after stretching.  This has the unfortunate, but necessary,
+         * side-effect of changing the mode's horizontal sync and vertical
+         * refresh rates.  With some exceptions, this tends to increase the
+         * mode's horizontal sync rate, and decrease its vertical refresh rate.
+         */
+        pMode->SynthClock = pATI->LCDClock;
+
+        pMode->CrtcHTotal = pMode->CrtcHBlankEnd =
+            ATIDivide(pMode->CrtcHTotal * pATI->LCDHorizontal,
+                pMode->CrtcHDisplay, -3, 1) << 3;
+        pMode->CrtcHSyncEnd =
+            ATIDivide(pMode->CrtcHSyncEnd * pATI->LCDHorizontal,
+                pMode->CrtcHDisplay, -3, 1) << 3;
+        pMode->CrtcHSyncStart =
+            ATIDivide(pMode->CrtcHSyncStart * pATI->LCDHorizontal,
+                pMode->CrtcHDisplay, -3, -1) << 3;
+        pMode->CrtcHDisplay = pMode->CrtcHBlankStart = pATI->LCDHorizontal;
+
+        pMode->CrtcVTotal = pMode->CrtcVBlankEnd =
+            ATIDivide((pMode->CrtcVTotal - pMode->CrtcVDisplay) *
+                pATI->LCDVertical, pATI->LCDHorizontal, 0, 1) +
+                pATI->LCDVertical;
+        pMode->CrtcVSyncEnd =
+            ATIDivide((pMode->CrtcVSyncEnd - pMode->CrtcVDisplay) *
+                pATI->LCDVertical, pATI->LCDHorizontal, 0, 1) +
+                pATI->LCDVertical;
+        pMode->CrtcVSyncStart =
+            ATIDivide((pMode->CrtcVSyncStart - pMode->CrtcVDisplay) *
+                pATI->LCDVertical, pATI->LCDHorizontal, 0, -1) +
+                pATI->LCDVertical;
+        pMode->CrtcVDisplay = pMode->CrtcVBlankStart = pATI->LCDVertical;
+
+        /*
+         * The CRTC only stretches the mode's displayed area, not its porches.
+         * Reverse-engineer the mode's timings back into the user specified
+         * values so that the stretched mode is produced when the CRTC is
+         * eventually programmed.  The reverse-engineered mode is then checked
+         * against CRTC limits below.
+         */
+        pMode->Clock = pATI->LCDClock;
+
+        HAdjust = pATI->LCDHorizontal - pMode->HDisplay;
+#       define ATIReverseHorizontal(_x) \
+            (pMode->_x - HAdjust)
+
+        pMode->HSyncStart = ATIReverseHorizontal(CrtcHSyncStart);
+        pMode->HSyncEnd = ATIReverseHorizontal(CrtcHSyncEnd);
+        pMode->HTotal = ATIReverseHorizontal(CrtcHTotal);
+
+        VInterlace = GetBits(pMode->Flags, V_INTERLACE) + 1;
+#       define ATIReverseVertical(_y) \
+            ((((pMode->_y - pATI->LCDVertical) * VInterlace) / VScan) + \
+             pMode->VDisplay)
+
+        pMode->VSyncStart = ATIReverseVertical(CrtcVSyncStart);
+        pMode->VSyncEnd = ATIReverseVertical(CrtcVSyncEnd);
+        pMode->VTotal = ATIReverseVertical(CrtcVTotal);
+
+#       undef ATIReverseHorizontal
+#       undef ATIReverVertical
     }
 
     HBlankWidth = (pMode->HTotal >> 3) - (pMode->HDisplay >> 3);
@@ -68,23 +181,11 @@ ATIValidMode
             if (pMode->HDisplay > 2048)
                 return MODE_BAD_HVALUE;
 
-            VDisplay = pMode->VDisplay;
-            VTotal = pMode->VTotal;
+            if (VScan > 64)
+                return MODE_BAD_VSCAN;
 
-            if (pMode->VScan > 1)
-            {
-                if (pMode->VScan > 32)
-                    return MODE_BAD_VSCAN;
-
-                VDisplay *= pMode->VScan;
-                VTotal *= pMode->VScan;
-            }
-
-            if (pMode->Flags & V_DBLSCAN)
-            {
-                VDisplay <<= 1;
-                VTotal <<= 1;
-            }
+            VDisplay = pMode->VDisplay * VScan;
+            VTotal = pMode->VTotal * VScan;
 
             if ((pMode->Flags & V_INTERLACE) && (pATI->Chip < ATI_CHIP_264CT))
             {
@@ -104,7 +205,7 @@ ATIValidMode
             break;
 
         case ATI_CRTC_MACH64:
-            if (pMode->VScan > 1)
+            if (VScan > 2)
                 return MODE_NO_VSCAN;
 
             break;

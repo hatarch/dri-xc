@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/aticrtc.c,v 1.7 1999/08/21 13:48:31 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/aticrtc.c,v 1.14 1999/11/18 16:52:10 tsi Exp $ */
 /*
  * Copyright 1997 through 1999 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -251,23 +251,30 @@ ATICRTCPreInit
     if (pATI->Chip >= ATI_CHIP_88800GXC)
         ATIMach64PreInit(pScreenInfo, pATI, pATIHW);
 
-    /* For now disable extended reference and feedback dividers */
-    if (pATI->Chip >= ATI_CHIP_264LT)
-        pATIHW->pll_ext_vpll_cntl = ATIGetMach64PLLReg(PLL_EXT_VPLL_CNTL) &
-            ~(PLL_EXT_VPLL_EN | PLL_EXT_VPLL_VGA_EN | PLL_EXT_VPLL_INSYNC);
+    /* Ensure proper VCLK source */
+    if (pATI->Chip >= ATI_CHIP_264CT)
+    {
+        pATIHW->pll_vclk_cntl = ATIGetMach64PLLReg(PLL_VCLK_CNTL) |
+            (PLL_VCLK_SRC_SEL | PLL_VCLK_RESET);
+
+        /* For now disable extended reference and feedback dividers */
+        if (pATI->Chip >= ATI_CHIP_264LT)
+            pATIHW->pll_ext_vpll_cntl = ATIGetMach64PLLReg(PLL_EXT_VPLL_CNTL) &
+                ~(PLL_EXT_VPLL_EN | PLL_EXT_VPLL_VGA_EN | PLL_EXT_VPLL_INSYNC);
+    }
 
     /* Initialize CRTC data for LCD panels */
     if (pATI->LCDPanelID >= 0)
     {
-        int HDisplay, VDisplay;
-
         if (pATI->Chip == ATI_CHIP_264LT)
         {
+            pATIHW->horz_stretching = inl(pATI->CPIO_HORZ_STRETCHING);
+            pATIHW->vert_stretching = inl(pATI->CPIO_VERT_STRETCHING);
             pATIHW->lcd_gen_ctrl = inl(pATI->CPIO_LCD_GEN_CTRL);
-            pATIHW->power_management = inl(pATI->CPIO_POWER_MANAGEMENT);
         }
         else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
-                    (pATI->Chip == ATI_CHIP_264XL)) */
+                    (pATI->Chip == ATI_CHIP_264XL) ||
+                    (pATI->Chip == ATI_CHIP_MOBILITY)) */
         {
             lcd_index = inl(pATI->CPIO_LCD_INDEX);
             pATIHW->lcd_index = (lcd_index &
@@ -276,96 +283,145 @@ ATICRTCPreInit
             pATIHW->config_panel =
                 ATIGetLTProLCDReg(LCD_CONFIG_PANEL) | DONT_SHADOW_HEND;
             pATIHW->lcd_gen_ctrl = ATIGetLTProLCDReg(LCD_GEN_CNTL);
-            pATIHW->power_management =
-                ATIGetLTProLCDReg(LCD_POWER_MANAGEMENT);
+            pATIHW->horz_stretching = ATIGetLTProLCDReg(LCD_HORZ_STRETCHING);
+            pATIHW->vert_stretching = ATIGetLTProLCDReg(LCD_VERT_STRETCHING);
             outl(pATI->CPIO_LCD_INDEX, lcd_index);
         }
 
-        /*
-         * Use primary CRTC to drive the panel.  Turn off CRT interface.
-         */
         pATIHW->lcd_gen_ctrl &=
-            ~(CRT_ON | CRTC_RW_SELECT | HORZ_DIVBY2_EN | DIS_HOR_CRT_DIVBY2 |
-              USE_SHADOWED_VEND | USE_SHADOWED_ROWCUR | SHADOW_EN |
-              SHADOW_RW_EN);
+            ~(CRT_ON | LCD_ON | HORZ_DIVBY2_EN | DISABLE_PCLK_RESET |
+              DIS_HOR_CRT_DIVBY2 | VCLK_DAC_PM_EN | XTALIN_PM_EN |
+              CRTC_RW_SELECT | USE_SHADOWED_VEND | USE_SHADOWED_ROWCUR |
+              SHADOW_EN | SHADOW_RW_EN);
         pATIHW->lcd_gen_ctrl |= DONT_SHADOW_VPAR | LOCK_8DOT;
 
-        /* Disable power management */
-        pATIHW->power_management &= ~PWR_MGT_ON;
-
-        /*
-         * XXX
-         *
-         * Determine porch data.  This is ugly and will be removed when the
-         * common layer's mode validation is changed to better deal with
-         * panels.  The intent here is to produce stretched modes that
-         * approximate the horizontal sync and vertical refresh rates of the
-         * mode on server entry (which, BTW, hasn't been saved yet).  The
-         * following is inaccurate (but still good enough) when BIOS
-         * initialization has set things up so that the registers read here are
-         * not the ones actually in use by the panel.
-         */
-        if (inl(pATI->CPIO_CRTC_GEN_CNTL) & CRTC_EXT_DISP_EN)
+        if (pATI->OptionCRT)
         {
-            pATIHW->crtc_h_total_disp = inl(pATI->CPIO_CRTC_H_TOTAL_DISP);
-            pATIHW->crtc_h_sync_strt_wid =
-                inl(pATI->CPIO_CRTC_H_SYNC_STRT_WID);
-            pATIHW->crtc_v_total_disp = inl(pATI->CPIO_CRTC_V_TOTAL_DISP);
-            pATIHW->crtc_v_sync_strt_wid =
-                inl(pATI->CPIO_CRTC_V_SYNC_STRT_WID);
-
-            HDisplay = GetBits(pATIHW->crtc_h_total_disp, CRTC_H_DISP);
-            VDisplay = GetBits(pATIHW->crtc_v_total_disp, CRTC_V_DISP);
-
-            pATI->LCDHSyncStart =
-                (GetBits(pATIHW->crtc_h_sync_strt_wid, CRTC_H_SYNC_STRT_HI) *
-                 (MaxBits(CRTC_H_SYNC_STRT) + 1)) +
-                GetBits(pATIHW->crtc_h_sync_strt_wid, CRTC_H_SYNC_STRT) -
-                HDisplay;
-            pATI->LCDHSyncWidth =
-                GetBits(pATIHW->crtc_h_sync_strt_wid, CRTC_H_SYNC_WID);
-            pATI->LCDHBlankWidth =
-                GetBits(pATIHW->crtc_h_total_disp, CRTC_H_TOTAL) - HDisplay;
-            pATI->LCDVSyncStart =
-                GetBits(pATIHW->crtc_v_sync_strt_wid, CRTC_V_SYNC_STRT) -
-                VDisplay;
-            pATI->LCDVSyncWidth =
-                GetBits(pATIHW->crtc_v_sync_strt_wid, CRTC_V_SYNC_WID);
-            pATI->LCDVBlankWidth =
-                GetBits(pATIHW->crtc_v_total_disp, CRTC_V_TOTAL) - VDisplay;
+            /*
+             * Use primary CRTC to drive the CRT.  Turn off panel interface.
+             */
+            pATIHW->lcd_gen_ctrl |= CRT_ON;
         }
         else
         {
-            pATIHW->crt[0] = GetReg(CRTX(pATI->CPIO_VGABase), 0x00U);
-            pATIHW->crt[1] = GetReg(CRTX(pATI->CPIO_VGABase), 0x01U);
-            pATIHW->crt[4] = GetReg(CRTX(pATI->CPIO_VGABase), 0x04U);
-            pATIHW->crt[5] = GetReg(CRTX(pATI->CPIO_VGABase), 0x05U);
-            pATIHW->crt[6] = GetReg(CRTX(pATI->CPIO_VGABase), 0x06U);
-            pATIHW->crt[7] = GetReg(CRTX(pATI->CPIO_VGABase), 0x07U);
-            pATIHW->crt[16] = GetReg(CRTX(pATI->CPIO_VGABase), 0x10U);
-            pATIHW->crt[17] = GetReg(CRTX(pATI->CPIO_VGABase), 0x11U);
-            pATIHW->crt[18] = GetReg(CRTX(pATI->CPIO_VGABase), 0x12U);
+            /*
+             * Use primary CRTC to drive the panel.  Turn off CRT interface.
+             */
+            pATIHW->lcd_gen_ctrl |= LCD_ON;
 
-            HDisplay = pATIHW->crt[1] + 1;
-            VDisplay = (((pATIHW->crt[7] << 3) & 0x0200U) |
-                        ((pATIHW->crt[7] << 7) & 0x0100U) |
-                        pATIHW->crt[18]) + 1;
+            if (!pATI->OptionSync)
+            {
+                int HDisplay, VDisplay;
 
-            pATI->LCDHSyncStart = pATIHW->crt[4] - HDisplay;
-            pATI->LCDHSyncWidth = (pATIHW->crt[5] - pATIHW->crt[4]) & 0x1FU;
-            pATI->LCDHBlankWidth = pATIHW->crt[0] + 5 - HDisplay;
-            pATI->LCDVSyncStart = (((pATIHW->crt[7] << 2) & 0x0200U) |
-                                   ((pATIHW->crt[7] << 6) & 0x0100U) |
-                                   pATIHW->crt[16]) - VDisplay;
-            pATI->LCDVSyncWidth = (pATIHW->crt[17] - pATIHW->crt[16]) & 0x0FU;
-            pATI->LCDVBlankWidth = (((pATIHW->crt[7] << 4) & 0x0200U) |
-                                    ((pATIHW->crt[7] << 8) & 0x0100U) |
-                                    pATIHW->crt[6]) + 2 - VDisplay;
+                /*
+                 * XXX
+                 *
+                 * Determine porch data.  This is ugly and will be removed when
+                 * a more panel-friendly mode validation scheme is finalised.
+                 * The intent here is to produce stretched modes that
+                 * approximate the horizontal sync and vertical refresh rates
+                 * of the mode on server entry (which, BTW, hasn't been saved
+                 * yet).  The following is inaccurate (but still good enough)
+                 * when BIOS initialization has set things up so that the
+                 * registers read here are not the ones actually in use by the
+                 * panel.
+                 */
+                if (inl(pATI->CPIO_CRTC_GEN_CNTL) & CRTC_EXT_DISP_EN)
+                {
+                    pATIHW->crtc_h_total_disp =
+                        inl(pATI->CPIO_CRTC_H_TOTAL_DISP);
+                    pATIHW->crtc_h_sync_strt_wid =
+                        inl(pATI->CPIO_CRTC_H_SYNC_STRT_WID);
+                    pATIHW->crtc_v_total_disp =
+                        inl(pATI->CPIO_CRTC_V_TOTAL_DISP);
+                    pATIHW->crtc_v_sync_strt_wid =
+                        inl(pATI->CPIO_CRTC_V_SYNC_STRT_WID);
+
+                    HDisplay = GetBits(pATIHW->crtc_h_total_disp, CRTC_H_DISP);
+                    VDisplay = GetBits(pATIHW->crtc_v_total_disp, CRTC_V_DISP);
+
+                    pATI->LCDHSyncStart =
+                        (GetBits(pATIHW->crtc_h_sync_strt_wid,
+                                 CRTC_H_SYNC_STRT_HI) *
+                         (MaxBits(CRTC_H_SYNC_STRT) + 1)) +
+                        GetBits(pATIHW->crtc_h_sync_strt_wid,
+                         CRTC_H_SYNC_STRT) -
+                        HDisplay;
+                    pATI->LCDHSyncWidth =
+                        GetBits(pATIHW->crtc_h_sync_strt_wid, CRTC_H_SYNC_WID);
+                    pATI->LCDHBlankWidth =
+                        GetBits(pATIHW->crtc_h_total_disp, CRTC_H_TOTAL) -
+                        HDisplay;
+                    pATI->LCDVSyncStart =
+                        GetBits(pATIHW->crtc_v_sync_strt_wid,
+                         CRTC_V_SYNC_STRT) -
+                        VDisplay;
+                    pATI->LCDVSyncWidth =
+                        GetBits(pATIHW->crtc_v_sync_strt_wid, CRTC_V_SYNC_WID);
+                    pATI->LCDVBlankWidth =
+                        GetBits(pATIHW->crtc_v_total_disp, CRTC_V_TOTAL) -
+                        VDisplay;
+                }
+                else
+                {
+                    pATIHW->crt[0] = GetReg(CRTX(pATI->CPIO_VGABase), 0x00U);
+                    pATIHW->crt[1] = GetReg(CRTX(pATI->CPIO_VGABase), 0x01U);
+                    pATIHW->crt[4] = GetReg(CRTX(pATI->CPIO_VGABase), 0x04U);
+                    pATIHW->crt[5] = GetReg(CRTX(pATI->CPIO_VGABase), 0x05U);
+                    pATIHW->crt[6] = GetReg(CRTX(pATI->CPIO_VGABase), 0x06U);
+                    pATIHW->crt[7] = GetReg(CRTX(pATI->CPIO_VGABase), 0x07U);
+                    pATIHW->crt[16] = GetReg(CRTX(pATI->CPIO_VGABase), 0x10U);
+                    pATIHW->crt[17] = GetReg(CRTX(pATI->CPIO_VGABase), 0x11U);
+                    pATIHW->crt[18] = GetReg(CRTX(pATI->CPIO_VGABase), 0x12U);
+
+                    HDisplay = pATIHW->crt[1] + 1;
+                    VDisplay = (((pATIHW->crt[7] << 3) & 0x0200U) |
+                                ((pATIHW->crt[7] << 7) & 0x0100U) |
+                                pATIHW->crt[18]) + 1;
+
+                    pATI->LCDHSyncStart = pATIHW->crt[4] - HDisplay;
+                    pATI->LCDHSyncWidth =
+                        (pATIHW->crt[5] - pATIHW->crt[4]) & 0x1FU;
+                    pATI->LCDHBlankWidth = pATIHW->crt[0] + 5 - HDisplay;
+                    pATI->LCDVSyncStart = (((pATIHW->crt[7] << 2) & 0x0200U) |
+                                           ((pATIHW->crt[7] << 6) & 0x0100U) |
+                                           pATIHW->crt[16]) - VDisplay;
+                    pATI->LCDVSyncWidth =
+                        (pATIHW->crt[17] - pATIHW->crt[16]) & 0x0FU;
+                    pATI->LCDVBlankWidth = (((pATIHW->crt[7] << 4) & 0x0200U) |
+                                            ((pATIHW->crt[7] << 8) & 0x0100U) |
+                                            pATIHW->crt[6]) + 2 - VDisplay;
+                }
+
+                HDisplay <<= 3;
+                pATI->LCDHSyncStart <<= 3;
+                pATI->LCDHSyncWidth <<= 3;
+                pATI->LCDHBlankWidth <<= 3;
+
+                /* If the mode on entry wasn't stretched, adjust timings */
+                if (!(pATIHW->horz_stretching & HORZ_STRETCH_EN) &&
+                    ((HDisplay = pATI->LCDHorizontal - HDisplay) > 0))
+                {
+                    if ((pATI->LCDHSyncStart -= HDisplay) < 0)
+                        pATI->LCDHSyncStart = 0;
+                    pATI->LCDHBlankWidth -= HDisplay;
+                    HDisplay = pATI->LCDHSyncStart + pATI->LCDHSyncWidth;
+                    if (pATI->LCDHBlankWidth < HDisplay)
+                        pATI->LCDHBlankWidth = HDisplay;
+                }
+
+                if (!(pATIHW->vert_stretching & VERT_STRETCH_EN) &&
+                    ((VDisplay = pATI->LCDVertical - VDisplay) > 0))
+                {
+                    if ((pATI->LCDVSyncStart -= VDisplay) < 0)
+                        pATI->LCDVSyncStart = 0;
+                    pATI->LCDVBlankWidth -= VDisplay;
+                    VDisplay = pATI->LCDVSyncStart + pATI->LCDVSyncWidth;
+                    if (pATI->LCDVBlankWidth < VDisplay)
+                        pATI->LCDVBlankWidth = VDisplay;
+                }
+            }
         }
-
-        pATI->LCDHSyncStart <<= 3;
-        pATI->LCDHSyncWidth <<= 3;
-        pATI->LCDHBlankWidth <<= 3;
     }
 
     /* Set RAMDAC data */
@@ -375,7 +431,7 @@ ATICRTCPreInit
 /*
  * ATICRTCSave --
  *
- * This function saves the curent video state.
+ * This function saves the current video state.
  */
 void
 ATICRTCSave
@@ -392,8 +448,14 @@ ATICRTCSave
 
     /* Save clock data */
     ATIClockSave(pScreenInfo, pATI, pATIHW);
-    if (pATI->Chip >= ATI_CHIP_264LT)
-        pATIHW->pll_ext_vpll_cntl = ATIGetMach64PLLReg(PLL_EXT_VPLL_CNTL);
+
+    if (pATI->Chip >= ATI_CHIP_264CT)
+    {
+        pATIHW->pll_vclk_cntl = ATIGetMach64PLLReg(PLL_VCLK_CNTL) |
+            PLL_VCLK_RESET;
+        if (pATI->Chip >= ATI_CHIP_264LT)
+            pATIHW->pll_ext_vpll_cntl = ATIGetMach64PLLReg(PLL_EXT_VPLL_CNTL);
+    }
 
     /* Save LCD registers */
     if (pATI->LCDPanelID >= 0)
@@ -403,14 +465,14 @@ ATICRTCSave
             pATIHW->horz_stretching = inl(pATI->CPIO_HORZ_STRETCHING);
             pATIHW->vert_stretching = inl(pATI->CPIO_VERT_STRETCHING);
             pATIHW->lcd_gen_ctrl = inl(pATI->CPIO_LCD_GEN_CTRL);
-            pATIHW->power_management = inl(pATI->CPIO_POWER_MANAGEMENT);
 
             /* Set up to save non-shadow registers */
             outl(pATI->CPIO_LCD_GEN_CTRL, pATIHW->lcd_gen_ctrl &
                 ~(CRTC_RW_SELECT | SHADOW_EN | SHADOW_RW_EN));
         }
         else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
-                    (pATI->Chip == ATI_CHIP_264XL)) */
+                    (pATI->Chip == ATI_CHIP_264XL) ||
+                    (pATI->Chip == ATI_CHIP_MOBILITY)) */
         {
             pATIHW->lcd_index = inl(pATI->CPIO_LCD_INDEX);
             pATIHW->config_panel = ATIGetLTProLCDReg(LCD_CONFIG_PANEL);
@@ -418,7 +480,6 @@ ATICRTCSave
             pATIHW->horz_stretching = ATIGetLTProLCDReg(LCD_HORZ_STRETCHING);
             pATIHW->vert_stretching = ATIGetLTProLCDReg(LCD_VERT_STRETCHING);
             pATIHW->ext_vert_stretch = ATIGetLTProLCDReg(LCD_EXT_VERT_STRETCH);
-            pATIHW->power_management = ATIGetLTProLCDReg(LCD_POWER_MANAGEMENT);
 
             /* Set up to save non-shadow registers */
             ATIPutLTProLCDReg(LCD_GEN_CNTL, pATIHW->lcd_gen_ctrl &
@@ -446,33 +507,40 @@ ATICRTCSave
 
     if (pATI->LCDPanelID >= 0)
     {
-        /* Switch to shadow registers */
-        if (pATI->Chip == ATI_CHIP_264LT)
-            outl(pATI->CPIO_LCD_GEN_CTRL,
-                (pATIHW->lcd_gen_ctrl & ~CRTC_RW_SELECT) |
-                (SHADOW_EN | SHADOW_RW_EN));
-        else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
-                    (pATI->Chip == ATI_CHIP_264XL)) */
-            ATIPutLTProLCDReg(LCD_GEN_CNTL,
-                (pATIHW->lcd_gen_ctrl & ~CRTC_RW_SELECT) |
-                (SHADOW_EN | SHADOW_RW_EN));
+        if (!pATI->OptionCRT)
+        {
+            /* Switch to shadow registers */
+            if (pATI->Chip == ATI_CHIP_264LT)
+                outl(pATI->CPIO_LCD_GEN_CTRL,
+                    (pATIHW->lcd_gen_ctrl & ~CRTC_RW_SELECT) |
+                    (SHADOW_EN | SHADOW_RW_EN));
+            else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
+                        (pATI->Chip == ATI_CHIP_264XL) ||
+                        (pATI->Chip == ATI_CHIP_MOBILITY)) */
+                ATIPutLTProLCDReg(LCD_GEN_CNTL,
+                    (pATIHW->lcd_gen_ctrl & ~CRTC_RW_SELECT) |
+                    (SHADOW_EN | SHADOW_RW_EN));
 
-        /* Save shadow VGA CRTC registers */
-        for (Index = 0;  Index < NumberOf(pATIHW->shadow_vga);  Index++)
-            pATIHW->shadow_vga[Index] =
-                GetReg(CRTX(pATI->CPIO_VGABase), Index);
+            /* Save shadow VGA CRTC registers */
+            for (Index = 0;  Index < NumberOf(pATIHW->shadow_vga);  Index++)
+                pATIHW->shadow_vga[Index] =
+                    GetReg(CRTX(pATI->CPIO_VGABase), Index);
 
-        /* Save shadow Mach64 CRTC registers */
-        pATIHW->shadow_h_total_disp = inl (pATI->CPIO_CRTC_H_TOTAL_DISP);
-        pATIHW->shadow_h_sync_strt_wid = inl(pATI->CPIO_CRTC_H_SYNC_STRT_WID);
-        pATIHW->shadow_v_total_disp = inl (pATI->CPIO_CRTC_V_TOTAL_DISP);
-        pATIHW->shadow_v_sync_strt_wid = inl(pATI->CPIO_CRTC_V_SYNC_STRT_WID);
+            /* Save shadow Mach64 CRTC registers */
+            pATIHW->shadow_h_total_disp = inl(pATI->CPIO_CRTC_H_TOTAL_DISP);
+            pATIHW->shadow_h_sync_strt_wid =
+                inl(pATI->CPIO_CRTC_H_SYNC_STRT_WID);
+            pATIHW->shadow_v_total_disp = inl(pATI->CPIO_CRTC_V_TOTAL_DISP);
+            pATIHW->shadow_v_sync_strt_wid =
+                inl(pATI->CPIO_CRTC_V_SYNC_STRT_WID);
+        }
 
         /* Restore CRTC selection and shadow state */
         if (pATI->Chip == ATI_CHIP_264LT)
             outl(pATI->CPIO_LCD_GEN_CTRL, pATIHW->lcd_gen_ctrl);
         else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
-                    (pATI->Chip == ATI_CHIP_264XL)) */
+                    (pATI->Chip == ATI_CHIP_264XL) ||
+                    (pATI->Chip == ATI_CHIP_MOBILITY)) */
         {
             ATIPutLTProLCDReg(LCD_GEN_CNTL, pATIHW->lcd_gen_ctrl);
             outl(pATI->CPIO_LCD_INDEX, pATIHW->lcd_index);
@@ -510,9 +578,9 @@ ATICRTCSave
 /*
  * ATICRTCCalculate --
  *
- * This function fills in the an ATIHWRec with all register values needed to
- * enable a video state.  It's important that this be done without modifying
- * the current video state.
+ * This function fills in an ATIHWRec with all register values needed to enable
+ * a video state.  It's important that this be done without modifying the
+ * current video state.
  */
 Bool
 ATICRTCCalculate
@@ -526,22 +594,49 @@ ATICRTCCalculate
     CARD32 lcd_index;
     int Index;
 
-    /* XXX Clobber mode timings */
-    if ((pATI->LCDPanelID >= 0) &&
-        !(pMode->CrtcHAdjusted) &&
-        !(pMode->CrtcVAdjusted))
+    /* Clobber mode timings */
+    if ((pATI->LCDPanelID >= 0) && !pATI->OptionCRT && !pATI->OptionSync &&
+        !pMode->CrtcHAdjusted && !pMode->CrtcVAdjusted)
     {
+        int VScan;
+
         pMode->Flags &= ~(V_DBLSCAN | V_INTERLACE | V_CLKDIV2);
+
+        /*
+         * Use doublescanning or multiscanning to get around vertical blending
+         * limitations.
+         */
+        VScan = pATI->LCDVertical / pMode->VDisplay;
+        switch (pATIHW->crtc)
+        {
+            case ATI_CRTC_VGA:
+                if (VScan > 64)
+                    VScan = 64;
+                pMode->VScan = VScan;
+                break;
+
+            case ATI_CRTC_MACH64:
+                pMode->VScan = 0;
+                if (VScan <= 1)
+                    break;
+                VScan = 2;
+                pMode->Flags |= V_DBLSCAN;
+                break;
+
+            default:
+                break;
+        }
 
         pMode->HSyncStart = pMode->HDisplay + pATI->LCDHSyncStart;
         pMode->HSyncEnd = pMode->HSyncStart + pATI->LCDHSyncWidth;
         pMode->HTotal = pMode->HDisplay + pATI->LCDHBlankWidth;
 
-        pMode->VSyncStart = pMode->VDisplay + pATI->LCDVSyncStart;
-        pMode->VSyncEnd = pMode->VSyncStart + pATI->LCDVSyncWidth;
-        pMode->VTotal = pMode->VDisplay + pATI->LCDVBlankWidth;
-
-        pMode->VScan = 0;
+        pMode->VSyncStart = pMode->VDisplay +
+            ATIDivide(pATI->LCDVSyncStart, VScan, 0, 0);
+        pMode->VSyncEnd = pMode->VSyncStart +
+            ATIDivide(pATI->LCDVSyncWidth, VScan, 0, 1);
+        pMode->VTotal = pMode->VDisplay +
+            ATIDivide(pATI->LCDVBlankWidth, VScan, 0, 0);
     }
 
     switch (pATIHW->crtc)
@@ -556,6 +651,34 @@ ATICRTCCalculate
 
             if (pATI->Chip >= ATI_CHIP_88800GXC)
             {
+                if (pATI->Chip >= ATI_CHIP_264CT)
+                {
+                    /*
+                     * Selected bits of accelerator & VGA CRTC registers are
+                     * actually copies of each other.
+                     */
+                    pATIHW->crtc_h_total_disp =
+                        SetBits(pMode->CrtcHTotal, CRTC_H_TOTAL) |
+                            SetBits(pMode->CrtcHDisplay, CRTC_H_DISP);
+                    pATIHW->crtc_h_sync_strt_wid =
+                        SetBits(pMode->CrtcHSyncStart, CRTC_H_SYNC_STRT) |
+                            SetBits(pMode->CrtcHSkew, CRTC_H_SYNC_DLY) | /* ? */
+                            SetBits(GetBits(pMode->CrtcHSyncStart, 0x0100U),
+                                CRTC_H_SYNC_STRT_HI) |
+                            SetBits(pMode->CrtcHSyncEnd, CRTC_H_SYNC_WID);
+                    if (pMode->Flags & V_NHSYNC)
+                        pATIHW->crtc_h_sync_strt_wid |= CRTC_H_SYNC_POL;
+
+                    pATIHW->crtc_v_total_disp =
+                        SetBits(pMode->CrtcVTotal, CRTC_V_TOTAL) |
+                            SetBits(pMode->CrtcVDisplay, CRTC_V_DISP);
+                    pATIHW->crtc_v_sync_strt_wid =
+                        SetBits(pMode->CrtcVSyncStart, CRTC_V_SYNC_STRT) |
+                            SetBits(pMode->CrtcVSyncEnd, CRTC_V_SYNC_WID);
+                    if (pMode->Flags & V_NVSYNC)
+                        pATIHW->crtc_v_sync_strt_wid |= CRTC_V_SYNC_POL;
+                }
+
                 pATIHW->crtc_gen_cntl = inl(pATI->CPIO_CRTC_GEN_CNTL) &
                     ~(CRTC_DBL_SCAN_EN | CRTC_INTERLACE_EN |
                       CRTC_HSYNC_DIS | CRTC_VSYNC_DIS | CRTC_CSYNC_EN |
@@ -596,61 +719,68 @@ ATICRTCCalculate
     /* Set up LCD register values */
     if (pATI->LCDPanelID >= 0)
     {
+        int VDisplay = pMode->VDisplay;
+
+        if (pMode->Flags & V_DBLSCAN)
+            VDisplay <<= 1;
+        if (pMode->VScan > 1)
+            VDisplay *= pMode->VScan;
+        if (pMode->Flags & V_INTERLACE)
+            VDisplay >>= 1;
+
         if (pATI->Chip == ATI_CHIP_264LT)
-        {
             pATIHW->horz_stretching = inl(pATI->CPIO_HORZ_STRETCHING);
-            pATIHW->vert_stretching = inl(pATI->CPIO_VERT_STRETCHING);
-        }
         else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
-                    (pATI->Chip == ATI_CHIP_264XL)) */
+                    (pATI->Chip == ATI_CHIP_264XL) ||
+                    (pATI->Chip == ATI_CHIP_MOBILITY)) */
         {
             lcd_index = inl(pATI->CPIO_LCD_INDEX);
             pATIHW->horz_stretching = ATIGetLTProLCDReg(LCD_HORZ_STRETCHING);
-            pATIHW->vert_stretching = ATIGetLTProLCDReg(LCD_VERT_STRETCHING);
             pATIHW->ext_vert_stretch =
                 ATIGetLTProLCDReg(LCD_EXT_VERT_STRETCH) &
                 ~(AUTO_VERT_RATIO | VERT_STRETCH_MODE);
 
             /*
-             * Don't use vertical blending if the mode is too wide, too short,
-             * or not vertically stretched.
+             * Don't use vertical blending if the mode is too wide or not
+             * vertically stretched.
              */
-            if ((pMode->HDisplay <= pATI->LCDVBlendFIFOSize) &&
-                (pMode->VDisplay < pATI->LCDVertical) &&
-                (pMode->VDisplay >= (pATI->LCDVertical / 2)))
+            if (!pATI->OptionCRT &&
+                (pMode->HDisplay <= pATI->LCDVBlendFIFOSize) &&
+                (VDisplay < pATI->LCDVertical))
                 pATIHW->ext_vert_stretch |= VERT_STRETCH_MODE;
 
             outl(pATI->CPIO_LCD_INDEX, lcd_index);
         }
 
         pATIHW->horz_stretching &=
-            ~(HORZ_STRETCH_RATIO | HORZ_STRETCH_LOOP | HORZ_STRETCH_MODE |
-              HORZ_STRETCH_EN);
-        if (pMode->HDisplay < pATI->LCDHorizontal)
+            ~(HORZ_STRETCH_RATIO | HORZ_STRETCH_LOOP | AUTO_HORZ_RATIO |
+              HORZ_STRETCH_MODE | HORZ_STRETCH_EN);
+        if (!pATI->OptionCRT && (pMode->HDisplay < pATI->LCDHorizontal))
             pATIHW->horz_stretching |= (HORZ_STRETCH_MODE | HORZ_STRETCH_EN) |
                 SetBits(((pMode->HDisplay & ~7) *
                          (MaxBits(HORZ_STRETCH_BLEND) + 1)) /
                         pATI->LCDHorizontal, HORZ_STRETCH_BLEND);
 
-        if (pMode->VDisplay >= pATI->LCDVertical)
-            pATIHW->vert_stretching &= ~VERT_STRETCH_EN;
+        if (pATI->OptionCRT || (VDisplay >= pATI->LCDVertical))
+            pATIHW->vert_stretching = 0;
         else
         {
-            pATIHW->vert_stretching &= ~VERT_STRETCH_RATIO0;
-            pATIHW->vert_stretching |= (VERT_STRETCH_USE0 | VERT_STRETCH_EN) |
-                SetBits((pMode->VDisplay *
-                         (MaxBits(VERT_STRETCH_RATIO0) + 1)) /
+            pATIHW->vert_stretching = (VERT_STRETCH_USE0 | VERT_STRETCH_EN) |
+                SetBits((VDisplay * (MaxBits(VERT_STRETCH_RATIO0) + 1)) /
                         pATI->LCDVertical, VERT_STRETCH_RATIO0);
         }
 
-        /* Copy non-shadow CRTC register values to the shadow set */
-        for (Index = 0;  Index < NumberOf(pATIHW->shadow_vga);  Index++)
-            pATIHW->shadow_vga[Index] = pATIHW->crt[Index];
+        if (!pATI->OptionCRT)
+        {
+            /* Copy non-shadow CRTC register values to the shadow set */
+            for (Index = 0;  Index < NumberOf(pATIHW->shadow_vga);  Index++)
+                pATIHW->shadow_vga[Index] = pATIHW->crt[Index];
 
-        pATIHW->shadow_h_total_disp = pATIHW->crtc_h_total_disp;
-        pATIHW->shadow_h_sync_strt_wid = pATIHW->crtc_h_sync_strt_wid;
-        pATIHW->shadow_v_total_disp = pATIHW->crtc_v_total_disp;
-        pATIHW->shadow_v_sync_strt_wid = pATIHW->crtc_v_sync_strt_wid;
+            pATIHW->shadow_h_total_disp = pATIHW->crtc_h_total_disp;
+            pATIHW->shadow_h_sync_strt_wid = pATIHW->crtc_h_sync_strt_wid;
+            pATIHW->shadow_v_total_disp = pATIHW->crtc_v_total_disp;
+            pATIHW->shadow_v_sync_strt_wid = pATIHW->crtc_v_sync_strt_wid;
+        }
     }
 
     /* Fill in clock data */
@@ -676,8 +806,14 @@ ATICRTCSet
     /* Get back to bank 0 */
     (*pATIHW->SetBank)(pATI, 0);
 
-    if (pATI->Chip >= ATI_CHIP_264LT)
-        ATIPutMach64PLLReg(PLL_EXT_VPLL_CNTL, pATIHW->pll_ext_vpll_cntl);
+    if (pATI->Chip >= ATI_CHIP_264CT)
+    {
+        ATIPutMach64PLLReg(PLL_VCLK_CNTL, pATIHW->pll_vclk_cntl);
+        ATIPutMach64PLLReg(PLL_VCLK_CNTL,
+            pATIHW->pll_vclk_cntl & ~PLL_VCLK_RESET);
+        if (pATI->Chip >= ATI_CHIP_264LT)
+            ATIPutMach64PLLReg(PLL_EXT_VPLL_CNTL, pATIHW->pll_ext_vpll_cntl);
+    }
 
     /* Load LCD registers */
     if (pATI->LCDPanelID >= 0)
@@ -690,7 +826,8 @@ ATICRTCSet
         {
             /* Update non-shadow registers first */
             outl(pATI->CPIO_LCD_GEN_CTRL, pATIHW->lcd_gen_ctrl &
-                ~(CRTC_RW_SELECT | SHADOW_EN | SHADOW_RW_EN));
+                ~(DISABLE_PCLK_RESET | CRTC_RW_SELECT |
+                  SHADOW_EN | SHADOW_RW_EN));
 
             /* Temporarily disable stretching */
             outl(pATI->CPIO_HORZ_STRETCHING, pATIHW->horz_stretching &
@@ -700,12 +837,14 @@ ATICRTCSet
                   VERT_STRETCH_USE0 | VERT_STRETCH_EN));
         }
         else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
-                    (pATI->Chip == ATI_CHIP_264XL)) */
+                    (pATI->Chip == ATI_CHIP_264XL) ||
+                    (pATI->Chip == ATI_CHIP_MOBILITY)) */
         {
             /* Update non-shadow registers first */
             ATIPutLTProLCDReg(LCD_CONFIG_PANEL, pATIHW->config_panel);
             ATIPutLTProLCDReg(LCD_GEN_CNTL, pATIHW->lcd_gen_ctrl &
-                ~(CRTC_RW_SELECT | SHADOW_EN | SHADOW_RW_EN));
+                ~(DISABLE_PCLK_RESET | CRTC_RW_SELECT |
+                  SHADOW_EN | SHADOW_RW_EN));
 
             /* Temporarily disable stretching */
             ATIPutLTProLCDReg(LCD_HORZ_STRETCHING, pATIHW->horz_stretching &
@@ -745,12 +884,20 @@ ATICRTCSet
                 outl(pATI->CPIO_CRTC_GEN_CNTL, pATIHW->crtc_gen_cntl);
                 outl(pATI->CPIO_MEM_VGA_WP_SEL, pATIHW->mem_vga_wp_sel);
                 outl(pATI->CPIO_MEM_VGA_RP_SEL, pATIHW->mem_vga_rp_sel);
+                outl(pATI->CPIO_CONFIG_CNTL, pATIHW->config_cntl);
                 if (pATI->Chip >= ATI_CHIP_264CT)
                 {
+                    outl(pATI->CPIO_CRTC_H_TOTAL_DISP,
+                        pATIHW->crtc_h_total_disp);
+                    outl(pATI->CPIO_CRTC_H_SYNC_STRT_WID,
+                        pATIHW->crtc_h_sync_strt_wid);
+                    outl(pATI->CPIO_CRTC_V_TOTAL_DISP,
+                        pATIHW->crtc_v_total_disp);
+                    outl(pATI->CPIO_CRTC_V_SYNC_STRT_WID,
+                        pATIHW->crtc_v_sync_strt_wid);
                     outl(pATI->CPIO_CRTC_OFF_PITCH, pATIHW->crtc_off_pitch);
                     outl(pATI->CPIO_BUS_CNTL, pATIHW->bus_cntl);
                     outl(pATI->CPIO_DAC_CNTL, pATIHW->dac_cntl);
-                    outl(pATI->CPIO_CONFIG_CNTL, pATIHW->config_cntl);
                 }
             }
 
@@ -778,17 +925,21 @@ ATICRTCSet
 
     if (pATI->LCDPanelID >= 0)
     {
-        if (!pATI->OptionDevel || (pATIHW == &pATI->OldHW))
+        if (!pATI->OptionCRT &&
+            (!pATI->OptionDevel || (pATIHW == &pATI->OldHW)))
         {
             /* Switch to shadow registers */
             if (pATI->Chip == ATI_CHIP_264LT)
                 outl(pATI->CPIO_LCD_GEN_CTRL,
-                    (pATIHW->lcd_gen_ctrl & ~CRTC_RW_SELECT) |
+                    (pATIHW->lcd_gen_ctrl &
+                     ~(DISABLE_PCLK_RESET | CRTC_RW_SELECT)) |
                     (SHADOW_EN | SHADOW_RW_EN));
             else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
-                        (pATI->Chip == ATI_CHIP_264XL)) */
+                        (pATI->Chip == ATI_CHIP_264XL) ||
+                        (pATI->Chip == ATI_CHIP_MOBILITY)) */
                 ATIPutLTProLCDReg(LCD_GEN_CNTL,
-                    (pATIHW->lcd_gen_ctrl & ~CRTC_RW_SELECT) |
+                    (pATIHW->lcd_gen_ctrl &
+                     ~(DISABLE_PCLK_RESET | CRTC_RW_SELECT)) |
                     (SHADOW_EN | SHADOW_RW_EN));
 
             /* Restore shadow registers */
@@ -824,23 +975,22 @@ ATICRTCSet
             outl(pATI->CPIO_LCD_GEN_CTRL, pATIHW->lcd_gen_ctrl);
             outl(pATI->CPIO_HORZ_STRETCHING, pATIHW->horz_stretching);
             outl(pATI->CPIO_VERT_STRETCHING, pATIHW->vert_stretching);
-            outl(pATI->CPIO_POWER_MANAGEMENT, pATIHW->power_management);
         }
         else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
-                    (pATI->Chip == ATI_CHIP_264XL)) */
+                    (pATI->Chip == ATI_CHIP_264XL) ||
+                    (pATI->Chip == ATI_CHIP_MOBILITY)) */
         {
             ATIPutLTProLCDReg(LCD_GEN_CNTL, pATIHW->lcd_gen_ctrl);
             ATIPutLTProLCDReg(LCD_HORZ_STRETCHING, pATIHW->horz_stretching);
             ATIPutLTProLCDReg(LCD_VERT_STRETCHING, pATIHW->vert_stretching);
             ATIPutLTProLCDReg(LCD_EXT_VERT_STRETCH, pATIHW->ext_vert_stretch);
-            ATIPutLTProLCDReg(LCD_POWER_MANAGEMENT, pATIHW->power_management);
             outl(pATI->CPIO_LCD_INDEX, pATIHW->lcd_index);
         }
     }
 
     /*
-     * Set DSP registers.  Note that sequencer resets clear the DSP_CONFIG
-     * register, for some reason.
+     * Set DSP registers.  Note that, for some reason, sequencer resets clear
+     * the DSP_CONFIG register on early integrated controllers.
      */
     if ((pATI->Chip >= ATI_CHIP_264VTB) && (pATI->CPIODecoding == BLOCK_IO))
         ATIDSPSet(pATI, pATIHW);

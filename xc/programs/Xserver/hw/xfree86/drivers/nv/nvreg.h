@@ -21,7 +21,7 @@
  * SOFTWARE.
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nvreg.h,v 1.4 1999/08/01 07:20:59 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nvreg.h,v 1.5 1999/11/12 02:12:41 mvojkovi Exp $ */
 
 #ifndef __NVREG_H_
 #define __NVREG_H_
@@ -199,7 +199,7 @@ extern volatile unsigned  *nvPNVMPort;    /* Priviled Bus */
 extern volatile unsigned  *dumb;          /* FrameBuffer - hack!!!! */
 
 
-typedef enum {NV1,NV3,NV4,NumNVChips} NVChipType;
+typedef enum {NV1,NV3,NV4,NV10,NumNVChips} NVChipType;
 
 NVChipType GetChipType(void);
 

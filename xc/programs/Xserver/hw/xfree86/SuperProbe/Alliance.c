@@ -25,7 +25,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/Alliance.c,v 3.2 1999/08/28 09:00:49 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/Alliance.c,v 3.4 1999/11/19 13:54:13 hohndel Exp $ */
 
 #include "Probe.h"
 
@@ -42,7 +42,7 @@ Chip_Descriptor Alliance_Descriptor = {
 	FALSE,
 	FALSE,
 	TRUE,
-	NULL,
+	MemProbe_Alliance,
 };
 
 Bool Probe_Alliance(Chipset)
@@ -56,7 +56,7 @@ int *Chipset;
 	if (!NoPCI)
 	{
 	    while ((pcrp = pci_devp[i]) != (struct pci_config_reg *)NULL) {
-		if (pcrp->_vendor == PCI_VENDOR_ALLIANCE)
+		if (pcrp->_vendor == PCI_VENDOR_ALLIANCE && pcrp->_status_command & 7)
 		{
 			switch (pcrp->_device)
 			{
@@ -105,4 +105,13 @@ int *Chipset;
 	return(TRUE);
 }
 
+static int MemProbe_Alliance(Chipset)
+int Chipset;
+{
+    int mem = 0;
 
+    EnableIOPorts(NUMPORTS, Ports);
+    mem = rdinx(SEQ_IDX, 0x20) * 64;
+    DisableIOPorts(NUMPORTS, Ports);
+    return mem;
+}

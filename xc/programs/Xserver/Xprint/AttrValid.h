@@ -1,3 +1,5 @@
+/* $XFree86: xc/programs/Xserver/Xprint/AttrValid.h,v 1.3 1999/12/16 02:26:24 robin Exp $ */
+
 /* $XConsortium: AttrValid.h /main/1 1996/09/28 16:57:36 rws $ */
 /*
 (c) Copyright 1996 Hewlett-Packard Company
@@ -34,8 +36,8 @@ copyright holders.
 #ifndef _Xp_AttrValid_h
 #define _Xp_AttrValid_h
 
+#include "Printstr.h"
 #include "Oid.h"
-#include "attributes.h"
 
 #define XpNumber(a) (sizeof(a) / sizeof(*(a)))
 
@@ -81,6 +83,9 @@ typedef struct
     (const char*)XpGetOneAttribute(pContext, pool, (char*)XpOidString(oid))
 #define XpPutStringAttr(pContext, pool, oid, value) \
     XpPutOneAttribute(pContext, pool, XpOidString(oid), value)
+
+#ifdef _XP_PRINT_SERVER_	/* needed for XpContextPtr in Printstr.h */
+
 /*
  * XpOid-valued attribute access
  */
@@ -173,7 +178,7 @@ void XpPutMediumSSAttr(XpContextPtr pContext,
 		       XPAttributes pool,
 		       XpOid oid,
 		       const XpOidMediumSS* msss);
-const XpOidMediumSS* XpGetDefaultMediumSS();
+const XpOidMediumSS* XpGetDefaultMediumSS(void);
 
 /*
  * XpOidTrayMediumList-valued attribute access
@@ -187,12 +192,15 @@ void XpPutTrayMediumListAttr(XpContextPtr pContext,
 			     XPAttributes pool,
 			     XpOid oid,
 			     const XpOidTrayMediumList* tm);
+BOOL XpOidTrayMediumListHasTray(const XpOidTrayMediumList* list, XpOid tray);
+
 /*
  * Attribute pool validation
  */
 void XpValidateAttributePool(XpContextPtr pContext,
 			     XPAttributes pool,
 			     const XpValidatePoolsRec* vpr);
+void XpValidateNotificationProfile(XpContextPtr pContext);
 void XpValidatePrinterPool(XpContextPtr pContext,
 			   const XpValidatePoolsRec* vpr);
 void XpValidateJobPool(XpContextPtr pContext,
@@ -201,6 +209,10 @@ void XpValidateDocumentPool(XpContextPtr pContext,
 			    const XpValidatePoolsRec* vpr);
 void XpValidatePagePool(XpContextPtr pContext,
 			const XpValidatePoolsRec* vpr);
+void XpValidatePrinterMediaAttrs(XpContextPtr pContext,
+			    const XpOidList* valid_trays,
+			    const XpOidList* valid_sizes);
 
+#endif /* _XP_PRINT_SERVER_ */
 
 #endif /* _Xp_AttrValid_h - don't add anything after this line */

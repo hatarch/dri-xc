@@ -23,8 +23,6 @@
  *
  */
 
-/* $Id$ */
-
 #ifndef I810TEX_INC
 #define I810TEX_INC
 

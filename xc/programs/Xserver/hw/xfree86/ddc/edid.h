@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/edid.h,v 1.3 1999/01/31 14:07:11 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/edid.h,v 1.4 1999/11/19 13:54:24 hohndel Exp $ */
 
 /* edid.h: defines to parse an EDID block 
  *
@@ -411,6 +411,7 @@ typedef struct {
   struct detailed_monitor_section det_mon[4];
   xf86vdifPtr vdif;
   int no_sections;
+  Uchar *rawData;
 } xf86Monitor, *xf86MonPtr;
 
 

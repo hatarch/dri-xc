@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v.h,v 1.15 1999/08/21 13:48:38 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v.h,v 1.18 1999/12/14 02:52:47 robin Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -77,34 +77,20 @@ in this Software without prior written authorization from the XFree86 Project.
 #ifndef _S3V_VGAHWMMIO_H
 #define _S3V_VGAHWMMIO_H
 
-#ifdef __alpha__
-#define VGAIN8(addr) xf86ReadSparse8(ps3v->IOBase, (addr))
-#define VGAIN16(addr) xf86ReadSparse16(ps3v->IOBase, (addr))
-#define VGAIN(addr) xf86ReadSparse32(ps3v->IOBase, (addr))
-#define VGAOUT8(addr,val) xf86WriteSparse8((val),ps3v->IOBase,(addr))
-#define VGAOUT16(addr,val) xf86WriteSparse16((val),ps3v->IOBase,(addr))
-#define VGAOUT(addr, val) xf86WriteSparse32((val),ps3v->IOBase,(addr))
+#define VGAIN8(addr) MMIO_IN8(ps3v->MapBase,(S3V_MMIO_REGSIZE + (addr)))
+#define VGAIN16(addr) MMIO_IN16(ps3v->MapBase,(S3V_MMIO_REGSIZE + (addr)))
+#define VGAIN(addr) MMIO_IN32(ps3v->MapBase,(S3V_MMIO_REGSIZE + (addr)))
+#define VGAOUT8(addr,val) MMIO_OUT8(ps3v->MapBase,(S3V_MMIO_REGSIZE + (addr)),\
+                                                                          val)
+#define VGAOUT16(addr,val) MMIO_OUT16(ps3v->MapBase,\
+				      (S3V_MMIO_REGSIZE + (addr)), val)
+#define VGAOUT(addr, val) MMIO_OUT32(ps3v->MapBase,\
+				     (S3V_MMIO_REGSIZE + (addr)), val)
 
-#define INREG(addr) xf86ReadSparse32(ps3v->MapBase, (addr))
-#define OUTREG(addr, val) xf86WriteSparse32((val),ps3v->MapBase,(addr))
-#define NEW_INREG(addr) xf86ReadSparse32(s3vMmioMem, (addr))
-#define NEW_OUTREG(addr, val) xf86WriteSparse32((val), s3vMmioMem, (addr))
-
-#else
-
-#define VGAIN8(addr) *(volatile CARD8 *)(ps3v->IOBase + (addr))
-#define VGAIN16(addr) *(volatile CARD16 *)(ps3v->IOBase + (addr))
-#define VGAIN(addr) *(volatile CARD32 *)(ps3v->IOBase + (addr))
-#define VGAOUT8(addr, val) *(volatile CARD8 *)(ps3v->IOBase + (addr)) = (val)
-#define VGAOUT16(addr, val) *(volatile CARD16 *)(ps3v->IOBase + (addr)) = (val)
-#define VGAOUT(addr, val) *(volatile CARD32 *)(ps3v->IOBase + (addr)) = (val)
-
-#define INREG(addr) *(volatile CARD32*)(ps3v->MapBase + (addr))
-#define OUTREG(addr, val) *(volatile CARD32 *)(ps3v->MapBase + (addr)) = (val)
-#define NEW_INREG(addr) INREG(addr)
-#define NEW_OUTREG(addr, val) OUTREG(addr, val)
-#endif /* __alpha__ */
-
+#define INREG(addr) MMIO_IN32(ps3v->MapBase, addr)
+#define OUTREG(addr, val) MMIO_OUT32(ps3v->MapBase, addr, val)
+#define NEW_INREG(addr) MMIO_IN32(s3vMmioMem, addr)
+#define NEW_OUTREG(addr, val) MMIO_OUT32(s3vMmioMem, addr, val)
 
 #endif /*_S3V_VGAHWMMIO_H*/
 
@@ -140,11 +126,11 @@ typedef struct {
    unsigned char Clock;
    unsigned char s3DacRegs[0x101];
    unsigned char CR31, CR33, CR34, CR36, CR3A, CR3B, CR3C;
-   unsigned char CR40, CR42, CR43, CR45;
+   unsigned char CR40, CR41, CR42, CR43, CR45;
    unsigned char CR51, CR53, CR54, CR55, CR58, CR5D, CR5E;
    unsigned char CR63, CR65, CR66, CR67, CR68, CR69, CR6D; /* Video attrib. */
    unsigned char CR86;
-   unsigned char CR90;
+   unsigned char CR90, CR91;
    unsigned char ColorStack[8]; /* S3 hw cursor color stack CR4A/CR4B */
    unsigned int  STREAMS[22];   /* Streams regs */
    unsigned int  MMPR0, MMPR1, MMPR2, MMPR3;   /* MIU regs */
@@ -194,12 +180,8 @@ typedef struct {
   /* returned when the MMIO registers */
   /* are mapped with xf86MapPciMem    */
   unsigned char *	MapBase;
-#ifdef __alpha__
   unsigned char *       MapBaseDense;
-#endif
   
-  /* MapBase + 0x8000 */
-  unsigned char *	IOBase;
   /* Same as MapBase, except framebuffer*/
   unsigned char *	FBBase;
   /* Current visual FB starting location */
@@ -222,8 +204,12 @@ typedef struct {
   Bool		bankedMono;
   /* Memory Clock */
   int 		MCLK;
+  /* input reference Clock */
+  int 		REFCLK;
   /* MX LCD clock			*/
   int			LCDClk;
+  /* MX reference clock scale		*/
+  double refclk_fact;
   /* Limit the number of errors	*/
   /* printed using a counter 	*/
   int			GEResetCnt;

@@ -1,3 +1,5 @@
+/* $XFree86: xc/programs/Xserver/Xprint/attributes.h,v 1.3 1999/12/16 02:26:25 robin Exp $ */
+
 /* $XConsortium: attributes.h /main/1 1996/09/28 16:59:43 rws $ */
 /*
 (c) Copyright 1996 Hewlett-Packard Company
@@ -31,12 +33,31 @@ dealings in this Software without prior written authorization from said
 copyright holders.
 */
 
-#include "Oid.h"
+#ifndef _Xp_attributes_h
+#define _Xp_attributes_h 1
+
+#define _XP_PRINT_SERVER_
+#include "scrnintstr.h"
+#include "AttrValid.h"
+
+#define BFuncArgs int ndx, ScreenPtr pScreen, int argc, char **argv
+typedef Bool (*pBFunc)(BFuncArgs);
+
+#define VFuncArgs char *name, XpValidatePoolsRec *pValRec, float *width, float *height, int *res
+typedef void (*pVFunc)(VFuncArgs);
 
 /*
  * attributes.c
  */
 void XpInitAttributes(XpContextPtr pContext);
+void XpBuildAttributeStore(char *printerName,
+			   char *qualifierName);
+void XpAddPrinterAttribute(char *printerName,
+			   char *printerQualifier,
+			   char *attributeName,
+			   char *attributeValue);
+void XpDestroyAttributes(XpContextPtr pContext);
+char *XpGetConfigDir(Bool useLocale);
 char *XpGetOneAttribute(XpContextPtr pContext,
 			XPAttributes class,
 			char *attributeName);
@@ -44,6 +65,7 @@ void XpPutOneAttribute(XpContextPtr pContext,
 		       XPAttributes class,
 		       const char* attributeName,
 		       const char* value);
+int XpRehashAttributes(void);
 char *XpGetAttributes(XpContextPtr pContext,
 		      XPAttributes class);
 int XpAugmentAttributes(XpContextPtr pContext,
@@ -57,6 +79,7 @@ const char *XpGetPrinterAttribute(const char *printerName,
 void XpGetTrayMediumFromContext(XpContextPtr pCon,
 				char **medium,
 				char **tray);
+int XpSubmitJob(char *fileName, XpContextPtr pContext);
 
 /*
  * mediaSizes.c
@@ -75,3 +98,36 @@ void XpGetMediumDimensions(XpContextPtr pContext,
 			   unsigned short *height);
 void XpGetReproductionArea(XpContextPtr pContext,
 			   xRectangle *pRect);
+void XpGetMaxWidthHeightRes(const char *printer_name,
+			   const XpValidatePoolsRec* vpr,
+			   float *width,
+			   float *height,
+			   int* resolution);
+
+/* Util.c */
+char * ReplaceAnyString(char *string, 
+			char *target, 
+			char *replacement);
+char * ReplaceFileString(char *string,
+			 char *inFileName,
+			 char *outFileName);
+void ExecCommand(char *pCommand,
+		 char **argVector);
+int TransferBytes(FILE *pSrcFile,
+		  FILE *pDstFile,
+		  int numBytes);
+Bool CopyContentsAndDelete(FILE **ppSrcFile,
+			   char **pSrcFileName,
+			   FILE *pDstFile);
+int XpSendDocumentData(ClientPtr client,
+		       FILE *fp,
+		       int fileLen,
+		       int maxBufSize);
+int XpFinishDocData(ClientPtr client);
+Bool XpOpenTmpFile(char *mode,
+		   char **fname,
+		   FILE **stream);
+
+#undef _XP_PRINT_SERVER_
+
+#endif /* _Xp_attributes_h */

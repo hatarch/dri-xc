@@ -23,8 +23,6 @@
  *
  */
 
-/* $Id$ */
-
 #ifndef I810GLX_INC
 #define I810GLX_INC
 

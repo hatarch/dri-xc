@@ -19,7 +19,7 @@ Except as contained in this notice, the name of The Open Group shall not be
 used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 */
-/* $XFree86: xc/lib/Xaw/List.c,v 1.11 1999/06/06 08:47:58 dawes Exp $ */
+/* $XFree86: xc/lib/Xaw/List.c,v 1.12 1999/12/30 02:12:50 robin Exp $ */
 
 /*
  * List.c - List widget
@@ -92,7 +92,7 @@ static char defaultTranslations[] =
 "<Btn1Up>:"	"Notify()\n"
 ;
 
-#define offset(field) XtOffset(ListWidget, field)
+#define offset(field) XtOffsetOf(ListRec, field)
 static XtResource resources[] = {
   {
     XtNforeground,

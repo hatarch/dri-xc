@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.43 1999/06/14 12:02:08 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.47 1999/12/27 00:39:41 robin Exp $ */
 /*
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -61,6 +61,31 @@
 #define inb RealInb
 #define inw RealInw
 #define inl RealInl
+#endif
+
+#if defined(QNX4) /* Do this for now to keep Watcom happy */
+#define outb outp
+#define outw outpw
+#define outl outpd 
+#define inb inp
+#define inw inpw
+#define inl inpd
+
+/* Define the ffs function for inlining */
+extern int ffs(unsigned long);
+#pragma aux ffs_ = \
+        "bsf edx, eax"          \
+        "jnz bits_set"          \
+        "xor eax, eax"          \
+        "jmp exit1"             \
+        "bits_set:"             \
+        "mov eax, edx"          \
+        "inc eax"               \
+        "exit1:"                \
+        __parm [eax]            \
+        __modify [eax edx]      \
+        __value [eax]           \
+        ;
 #endif
 
 #if defined(NO_INLINE) || defined(DO_PROTOTYPES)
@@ -488,13 +513,13 @@ static __inline__ unsigned long ldw_u(unsigned short * r11)
 }
 
 #define stq_u(v,p)	stl_u(v,p)
-#define stl_u(v,p)	((unsigned char *)(p)) = (v); \
-			((unsigned char *)(p)+1) = ((v) >> 8);  \
-			((unsigned char *)(p)+2) = ((v) >> 16); \
-			((unsigned char *)(p)+3) = ((v) >> 24)
+#define stl_u(v,p)	(*(unsigned char *)(p)) = (v); \
+			(*(unsigned char *)(p)+1) = ((v) >> 8);  \
+			(*(unsigned char *)(p)+2) = ((v) >> 16); \
+			(*(unsigned char *)(p)+3) = ((v) >> 24)
 
-#define stw_u(v,p)	((unsigned char *)(p)) = (v); \
-			((unsigned char *)(p)+1) = ((v) >> 8)
+#define stw_u(v,p)	(*(unsigned char *)(p)) = (v); \
+			(*(unsigned char *)(p)+1) = ((v) >> 8)
 
 #define mem_barrier()   /* NOP */
 #endif /* __mips__ */
@@ -503,9 +528,9 @@ static __inline__ unsigned long ldw_u(unsigned short * r11)
 #define ldq_u(p)	(*((unsigned long  *)(p)))
 #define ldl_u(p)	(*((unsigned int   *)(p)))
 #define ldw_u(p)	(*((unsigned short *)(p)))
-#define stq_u(v,p)	((unsigned long  *)(p)) = (v)
-#define stl_u(v,p)	((unsigned int   *)(p)) = (v)
-#define stw_u(v,p)	((unsigned short *)(p)) = (v)
+#define stq_u(v,p)	(*(unsigned long  *)(p)) = (v)
+#define stl_u(v,p)	(*(unsigned int   *)(p)) = (v)
+#define stw_u(v,p)	(*(unsigned short *)(p)) = (v)
 #define mem_barrier()	/* NOP */
 #define write_mem_barrier()	/* NOP */
 #endif /* __arm32__ */
@@ -606,9 +631,9 @@ inl(unsigned short port)
 #define ldq_u(p)	(*((unsigned long  *)(p)))
 #define ldl_u(p)	(*((unsigned int   *)(p)))
 #define ldw_u(p)	(*((unsigned short *)(p)))
-#define stq_u(v,p)	((unsigned long  *)(p)) = (v)
-#define stl_u(v,p)	((unsigned int   *)(p)) = (v)
-#define stw_u(v,p)	((unsigned short *)(p)) = (v)
+#define stq_u(v,p)	(*(unsigned long  *)(p)) = (v)
+#define stl_u(v,p)	(*(unsigned int   *)(p)) = (v)
+#define stw_u(v,p)	(*(unsigned short *)(p)) = (v)
 #define mem_barrier()   /* NOP */
 #define write_mem_barrier()   /* NOP */
 
@@ -1023,9 +1048,9 @@ inl(unsigned short port)
 #define ldq_u(p)	(*((unsigned long long  *)(p)))
 #define ldl_u(p)	(*((unsigned long   *)(p)))
 #define ldw_u(p)	(*((unsigned short *)(p)))
-#define stq_u(v,p)	((unsigned long long *)(p)) = (v)
-#define stl_u(v,p)	((unsigned long  *)(p)) = (v)
-#define stw_u(v,p)	((unsigned short *)(p)) = (v)
+#define stq_u(v,p)	(*(unsigned long long *)(p)) = (v)
+#define stl_u(v,p)	(*(unsigned long  *)(p)) = (v)
+#define stw_u(v,p)	(*(unsigned short *)(p)) = (v)
 #define mem_barrier()         eieio()
 #define write_mem_barrier()   eieio()
 
@@ -1081,7 +1106,7 @@ extern void outl(unsigned int a, unsigned char l);
 #endif /* !PPCIO_DEBUG */
 
 #else /* !GNUC && !PPC */
-#if !defined(AMOEBA) && !defined(MINIX)
+#if !defined(AMOEBA) && !defined(MINIX) && !defined(QNX4)
 # if defined(__STDC__) && (__STDC__ == 1)
 #  ifndef asm
 #   define asm __asm
@@ -1387,12 +1412,30 @@ static int inb(port)
 #define ldq_u(p)	(*((unsigned long  *)(p)))
 #define ldl_u(p)	(*((unsigned int   *)(p)))
 #define ldw_u(p)	(*((unsigned short *)(p)))
-#define stq_u(v,p)	((unsigned long  *)(p)) = (v)
-#define stl_u(v,p)	((unsigned int   *)(p)) = (v)
-#define stw_u(v,p)	((unsigned short *)(p)) = (v)
+#define stq_u(v,p)	(*(unsigned long  *)(p)) = (v)
+#define stl_u(v,p)	(*(unsigned int   *)(p)) = (v)
+#define stw_u(v,p)	(*(unsigned short *)(p)) = (v)
 #define mem_barrier()   /* NOP */
 #define write_mem_barrier()   /* NOP */
 #endif /* __GNUC__ */
+
+#if defined(QNX4)
+#include <sys/types.h>
+extern unsigned  inb(unsigned port);
+extern unsigned  inw(unsigned port);
+extern unsigned  inl(unsigned port);
+extern void outb(unsigned port, unsigned val);
+extern void outw(unsigned port, unsigned val);
+extern void outl(unsigned port, unsigned val);
+#define ldq_u(p)        (*((unsigned long  *)(p)))
+#define ldl_u(p)        (*((unsigned int   *)(p)))
+#define ldw_u(p)        (*((unsigned short *)(p)))
+#define stq_u(v,p)      ((unsigned long  *)(p)) = (v)
+#define stl_u(v,p)      ((unsigned int   *)(p)) = (v)
+#define stw_u(v,p)      ((unsigned short *)(p)) = (v)
+#define mem_barrier()   /* NOP */
+#define write_mem_barrier()   /* NOP */
+#endif /* QNX4 */
 
 #if defined(IODEBUG) && defined(__GNUC__)
 #undef inb
@@ -1517,4 +1560,35 @@ testinx(unsigned short port, unsigned char ind)
 #endif /* NO_COMPILER_H_EXTRAS */
 
 #endif /* NO_INLINE */
+
+/* Some macros to hide the system dependencies for MMIO accesses */
+#ifdef __alpha__
+#define MMIO_IN8(base, offset) xf86ReadSparse8(base, offset)
+#define MMIO_IN16(base, offset) xf86ReadSparse16(base, offset)
+#define MMIO_IN32(base, offset) xf86ReadSparse32(base, offset)
+#define MMIO_OUT8(base, offset, val) xf86WriteSparse8(val, base, offset)
+#define MMIO_OUT16(base, offset, val) xf86WriteSparse16(val, base, offset)
+#define MMIO_OUT32(base, offset, val) xf86WriteSparse32(val, base, offset)
+#else /* !__alpha__ */
+#define MMIO_IN8(base, offset) *(volatile CARD8 *)(((CARD8*)(base)) + (offset))
+#define MMIO_IN16(base, offset) *(volatile CARD16 *)(((CARD8*)(base)) + (offset))
+#define MMIO_IN32(base, offset) *(volatile CARD32 *)(((CARD8*)(base)) + (offset))
+#define MMIO_OUT8(base, offset, val) *(volatile CARD8 *)(((CARD8*)(base)) + (offset)) = (val)
+#define MMIO_OUT16(base, offset, val) *(volatile CARD16 *)(((CARD8*)(base)) + (offset)) = (val)
+#define MMIO_OUT32(base, offset, val) *(volatile CARD32 *)(((CARD8*)(base)) + (offset)) = (val)
+#endif /* __alpha__ */
+
+/*
+ * With Intel, the version in os-support/misc/SlowBcopy.s is used.
+ * This avoids port I/O during the copy (which causes problems with
+ * some hardware).
+ */
+#ifdef __alpha__
+#define slowbcopy_tobus(src,dst,count) xf86SlowBCopyToBus(src,dst,count)
+#define slowbcopy_frombus(src,dst,count) xf86SlowBCopyFromBus(src,dst,count)
+#else /* __alpha__ */
+#define slowbcopy_tobus(src,dst,count) xf86SlowBcopy(src,dst,count)
+#define slowbcopy_frombus(src,dst,count) xf86SlowBcopy(src,dst,count)
+#endif /* __alpha__ */
+
 #endif /* _COMPILER_H */

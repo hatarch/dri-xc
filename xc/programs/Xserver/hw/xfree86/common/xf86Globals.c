@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Globals.c,v 1.21 1999/07/11 10:27:04 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Globals.c,v 1.26 1999/11/02 16:16:27 tsi Exp $ */
 
 /*
  * Copyright (c) 1997 by The XFree86 Project, Inc.
@@ -10,6 +10,8 @@
 
 #include "X.h"
 #include "os.h"
+#include "windowstr.h"
+#include "propertyst.h"
 #include "xf86.h"
 #include "xf86Priv.h"
 #include "xf86Parser.h"
@@ -19,6 +21,7 @@
 /* Globals that video drivers may access */
 
 int xf86ScreenIndex = -1;	/* Index of ScrnInfo in pScreen.devPrivates */
+int xf86CreateRootWindowIndex = -1;	/* Index into pScreen.devPrivates */
 ScrnInfoPtr *xf86Screens = NULL;	/* List of ScrnInfos */
 int xf86PixmapIndex = 0;
 const unsigned char byte_reversed[256] =
@@ -93,9 +96,6 @@ xf86InfoRec xf86Info = {
 #ifdef XINPUT
 	NULL,		/* mouseLocal */
 #endif
-#ifndef NEW_INPUT
-	NULL,		/* mouseDev */
-#endif
 	-1,		/* lastEventTime */
 	FALSE,		/* vtRequestsPending */
 	FALSE,		/* inputPending */
@@ -146,10 +146,10 @@ MessageType xf86LogFileFrom = X_DEFAULT;
 serverLayoutRec xf86ConfigLayout = {NULL, };
 confDRIRec xf86ConfigDRI = {0, };
 XF86ConfigPtr xf86configptr = NULL;
-Bool xf86Exiting = FALSE;
 Bool xf86Resetting = FALSE;
 Bool xf86Initialising = FALSE;
 Bool xf86ProbeFailed = FALSE;
+Bool xf86DoProbe = FALSE;
 #ifdef XFree86LOADER
 DriverPtr *xf86DriverList = NULL;
 int xf86NumDrivers = 0;
@@ -174,6 +174,7 @@ Bool xf86coFlag = FALSE;
 Bool xf86sFlag = FALSE;
 Bool xf86bsEnableFlag = FALSE;
 Bool xf86bsDisableFlag = FALSE;
+Bool xf86silkenMouseDisableFlag = FALSE;
 char *xf86LayoutName = NULL;
 char *xf86ScreenName = NULL;
 char *xf86PointerName = NULL;
@@ -198,6 +199,7 @@ Bool xf86VidModeAllowNonLocal = FALSE;
 Bool xf86MiscModInDevDisabled = FALSE;
 Bool xf86MiscModInDevAllowNonLocal = FALSE;
 #endif
+PropertyPtr *xf86RegisteredPropertiesTable = NULL;
 
 #ifdef DLOPEN_HACK
 /*

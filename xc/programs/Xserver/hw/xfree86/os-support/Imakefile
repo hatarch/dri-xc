@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/Imakefile,v 3.29 1999/08/14 10:50:04 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/Imakefile,v 3.34 1999/12/27 00:39:45 robin Exp $
 
 
 
@@ -16,6 +16,14 @@ XCOMM $XConsortium: Imakefile /main/9 1996/10/25 15:38:46 kaleb $
 BUS_SUBDIR = bus
 #endif
 
+#if defined(QNX4Architecture)
+OS_SUBDIR = qnx4
+#endif
+
+#if defined(NTOArchitecture)
+OS_SUBDIR = nto
+#endif
+
 #if defined(ArcArchitecture)
 OS_SUBDIR = bsd
 #endif
@@ -30,7 +38,11 @@ OS_SUBDIR = sysv
 
 #if defined(SVR4Architecture) 
 # if defined(SunArchitecture)
+#  if OSMinorVersion < 8
 OS_SUBDIR = solx86
+#  else
+OS_SUBDIR = sol8_x86
+#  endif
 # elif defined(PmaxOSArchitecture)
 OS_SUBDIR = pmax
 # elif defined(DguxArchitecture)
@@ -85,11 +97,16 @@ OS_SUBDIR = sco
 #endif
 
 #if BuildXF86DRI && !DoLoadableServer
-DRM_SRC = $(OS_SUBDIR)/drm/?*.o
+DRM_SRC = $(OS_SUBDIR)/drm/?*.c
 DRM_OBJ = $(OS_SUBDIR)/drm/?*.o
 #endif
 
-SUBDIRS = $(OS_SUBDIR) $(BUS_SUBDIR) misc
+/* A quick hack */
+#if !XF86INT10
+INT10STUBDIR = int10
+#endif
+
+SUBDIRS = $(OS_SUBDIR) $(BUS_SUBDIR) misc $(INT10STUBDIR) vbe
 
 SRCS = $(OS_SUBDIR)/?*.c $(BUS_SUBDIR)/?*.c misc/?*.c $(DRM_SRC)
 OBJS = $(OS_SUBDIR)/?*.o $(BUS_SUBDIR)/?*.o misc/?*.o $(DRM_OBJ)
@@ -113,7 +130,6 @@ LinkSourceFile(snprintf.c,$(LIBSRC)/misc)
 ForceSubdirs($(SUBDIRS))
 
 DependSubdirs($(SUBDIRS))
-
 
 InstallDriverSDKNonExecFile(xf86_OSproc.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(xf86_ansic.h,$(DRIVERSDKINCLUDEDIR))

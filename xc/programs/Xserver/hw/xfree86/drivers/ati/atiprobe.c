@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.10 1999/08/21 13:48:32 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.14 1999/10/15 15:45:55 tsi Exp $ */
 /*
  * Copyright 1997 through 1999 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -798,18 +798,18 @@ ATIProbe
     int       flags
 )
 {
-    ATIPtr              pATI, *ATIPtrs = NULL, pVGA, p8514 = NULL;
+    ATIPtr              pATI, *ATIPtrs = NULL, pVGA = NULL, p8514 = NULL;
     ATIPtr              pMach64[3] = {NULL, NULL, NULL};
     GDevPtr             *GDevs, pGDev;
     pciVideoPtr         pVideo, *xf86PciVideoInfo = xf86GetPciVideoInfo();
     pciConfigPtr        pPCI,   *xf86PciInfo      = xf86GetPciConfigInfo();
-    ATIGDev             *ATIGDevs, *pATIGDev;
+    ATIGDev             *ATIGDevs = NULL, *pATIGDev;
     ScrnInfoPtr         pScreenInfo;
     PortPtr             PCIPorts = NULL;
     CARD32              PciReg;
     int                 i, j, k;
     int                 nGDev, nATIGDev = 0, nATIPtr = 0, nPCIPort = 0;
-    int                 nScreen = 0;
+    int                 nAdapter = 0;
     int                 Chipset;
     CARD8               fChipsets[ATI_CHIPSET_MAX];
     ATIChipType         Chip;
@@ -833,55 +833,58 @@ ATIProbe
         (_p)->iEntity = -2;                                                \
     } while(0)
 
-    /*
-     * Get a list of XF86Config device sections whose "Driver" is either not
-     * specified, or specified as this driver.  From this list, eliminate those
-     * device sections that specify a "Chipset" or a "ChipID" not recognized by
-     * the driver.  Those device sections that specify a "ChipRev" without a
-     * "ChipID" are also weeded out.
-     */
-    if ((nGDev = xf86MatchDevice(ATI_NAME, &GDevs)) <= 0)
-        return FALSE;
-
-    ATIGDevs = (ATIGDevPtr)xnfcalloc(nGDev, SizeOf(ATIGDev));
-    memset(fChipsets, FALSE, SizeOf(fChipsets));
-
-    for (i = 0, pATIGDev = ATIGDevs;  i < nGDev;  i++)
+    if (!(flags & PROBE_DETECT))
     {
-        pGDev = GDevs[i];
-        Chipset = ATIIdentProbe(pGDev->chipset);
-        if (Chipset == -1)
-            continue;
+        /*
+         * Get a list of XF86Config device sections whose "Driver" is either
+         * not specified, or specified as this driver.  From this list,
+         * eliminate those device sections that specify a "Chipset" or a
+         * "ChipID" not recognized by the driver.  Those device sections that
+         * specify a "ChipRev" without a "ChipID" are also weeded out.
+         */
+        if ((nGDev = xf86MatchDevice(ATI_NAME, &GDevs)) <= 0)
+            return FALSE;
 
-        if ((pGDev->chipID > (int)((CARD16)(-1))) ||
-            (pGDev->chipRev > (int)((CARD8)(-1))))
-            continue;
+        ATIGDevs = (ATIGDevPtr)xnfcalloc(nGDev, SizeOf(ATIGDev));
+        memset(fChipsets, FALSE, SizeOf(fChipsets));
 
-        if (pGDev->chipID >= 0)
+        for (i = 0, pATIGDev = ATIGDevs;  i < nGDev;  i++)
         {
-            if (ATIChipID(pGDev->chipID, 0) == ATI_CHIP_Mach64)
+            pGDev = GDevs[i];
+            Chipset = ATIIdentProbe(pGDev->chipset);
+            if (Chipset == -1)
                 continue;
+
+            if ((pGDev->chipID > (int)((CARD16)(-1))) ||
+                (pGDev->chipRev > (int)((CARD8)(-1))))
+                continue;
+
+            if (pGDev->chipID >= 0)
+            {
+                if (ATIChipID(pGDev->chipID, 0) == ATI_CHIP_Mach64)
+                    continue;
+            }
+            else
+            {
+                if (pGDev->chipRev >= 0)
+                    continue;
+            }
+
+            pATIGDev->pGDev = pGDev;
+            pATIGDev->Chipset = Chipset;
+            nATIGDev++;
+            pATIGDev++;
+            fChipsets[Chipset] = TRUE;
         }
-        else
+
+        xfree(GDevs);
+
+        /* If no device sections remain, return now */
+        if (!nATIGDev)
         {
-            if (pGDev->chipRev >= 0)
-                continue;
+            xfree(ATIGDevs);
+            return FALSE;
         }
-
-        pATIGDev->pGDev = pGDev;
-        pATIGDev->Chipset = Chipset;
-        nATIGDev++;
-        pATIGDev++;
-        fChipsets[Chipset] = TRUE;
-    }
-
-    xfree(GDevs);
-
-    /* If no device sections remain, return now */
-    if (!nATIGDev)
-    {
-        xfree(ATIGDevs);
-        return FALSE;
     }
 
     /*
@@ -1062,9 +1065,21 @@ ATIProbe
                 !IsATIBlockIOBase(pVideo->ioBase[1]))
                 continue;
 
+            /* For now, ignore Rage128's */
+            Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
+            if (Chip > ATI_CHIP_Mach64)
+            {
+                xf86Msg(X_WARNING,
+                        ATI_NAME ":  PCI/AGP ATI Rage 128 detected in slot"
+                        " %d:%d:%d is not yet supported\n by this driver.  Use"
+                        " separate (upcoming) driver from Precision Insight"
+                        " Inc\n instead.\n",
+                        pVideo->bus, pVideo->device, pVideo->func);
+                continue;
+            }
+
             pATI = ATIMach64Probe(pVideo->ioBase[1], BLOCK_IO,
-                pVideo->chipType,
-                ATIChipID(pVideo->chipType, pVideo->chipRev));
+                pVideo->chipType, Chip);
             if (!pATI)
                 continue;
 
@@ -1104,8 +1119,8 @@ ATIProbe
                 {
                     xfree(pATI);
                     xf86Msg(X_WARNING,
-                            ATI_NAME ":  PCI VGA-compatible in slot %d:%d:%d"
-                            " could not be detected!" ATI_README,
+                            ATI_NAME ":  PCI/AGP VGA-compatible in slot"
+                            " %d:%d:%d could not be detected!" ATI_README,
                             pVideo->bus, pVideo->device, pVideo->func);
                 }
                 else
@@ -1276,6 +1291,11 @@ ATIProbe
                 !IsATIBlockIOBase(pVideo->ioBase[1]))
                 continue;
 
+            /* For now, ignore Rage128's */
+            Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
+            if (Chip > ATI_CHIP_Mach64)
+                continue;
+
             /* Check if this one has already been detected */
             for (j = 0;  j < nATIPtr;  j++)
             {
@@ -1288,8 +1308,7 @@ ATIProbe
             xf86SetPciVideo(pVideo, IO);
 
             pATI = ATIMach64Probe(pVideo->ioBase[1], BLOCK_IO,
-                pVideo->chipType,
-                ATIChipID(pVideo->chipType, pVideo->chipRev));
+                pVideo->chipType, Chip);
             if (pATI)
             {
                 AddAdapter(pATI);
@@ -1328,10 +1347,24 @@ ATIProbe
         if (pVGA->Coprocessor == ATI_CHIP_NONE)
             AddAdapter(pVGA);
 
+        /*
+         * Non-ix86's should never get here.  Any VGA should have installed its
+         * int 10 vector.  Use that to find the VGA BIOS.  If this fails, scan
+         * all legacy BIOS segments, in 512-byte increments.
+         */
+        if (xf86ReadBIOS(0U, 0x42U, BIOS, 2) != 2)
+            goto NoVGAWonder;
+
+        pATI = NULL;
+        BIOSBase = ((BIOS[1] << 8) | BIOS[0]) << 4;
+
         /* Look for its BIOS */
-        for (BIOSBase = 0x000C0000U;  ;  BIOSBase += 0x00000200U)
+        for(;  ;  BIOSBase += 0x00000200U)
         {
-            if (BIOSBase >= 0x000F0000U)
+            if (!BIOSBase)
+                goto SkipBiosSegment;
+
+            if (BIOSBase >= 0x000F8000U)
                 goto NoVGAWonder;
 
             /* Skip over those that are already known */
@@ -1345,7 +1378,7 @@ ATIProbe
                 goto NoVGAWonder;
 
             if ((BIOS[0x00U] != 0x55U) || (BIOS[0x01U] != 0xAAU))
-                continue;
+                goto SkipBiosSegment;
 
             if ((BIOS[0x1EU] == 'I') &&
                 (BIOS[0x1FU] == 'B') &&
@@ -1358,7 +1391,12 @@ ATIProbe
                 (BIOS[0x22U] == 'I'))
                 break;
 
-    SkipBiosSegment:  ;
+    SkipBiosSegment:
+            if (pATI)
+                continue;
+
+            pATI = pVGA;
+            BIOSBase = 0x000C0000U - 0x00000200U;
         }
 
         pVGA->BIOSBase = BIOSBase;
@@ -1465,6 +1503,29 @@ NoVGAWonder:;
     {
         xfree(ATIGDevs);
         return FALSE;
+    }
+
+    if (flags & PROBE_DETECT)
+    {
+        /*
+         * No XF86Config information available, so use the default Chipset of
+         * "ati", and as many device sections as there are adapters.
+         */
+        for (i = 0;  i < nATIPtr;  i++)
+        {
+            pATI = ATIPtrs[i];
+
+            if ((pATI->Adapter != ATI_ADAPTER_VGA) &&
+                ((pATI->Adapter != ATI_ADAPTER_8514A) ||
+                 ((pATI->VGAAdapter != ATI_ADAPTER_VGA) &&
+                  (pATI->VGAAdapter != ATI_ADAPTER_NONE))))
+                nAdapter++;
+
+            xfree(pATI);
+        }
+
+        xfree(ATIPtrs);
+        return (nAdapter != 0);
     }
 
     /*
@@ -1683,7 +1744,7 @@ NoVGAWonder:;
 
         pATI->Chipset = pATIGDev->Chipset;
 
-        nScreen++;
+        nAdapter++;
     }
 
     /* Deal with unassigned adapters */
@@ -1699,5 +1760,5 @@ NoVGAWonder:;
     xfree(ATIPtrs);
     xfree(ATIGDevs);
 
-    return (nScreen != 0);
+    return (nAdapter != 0);
 }

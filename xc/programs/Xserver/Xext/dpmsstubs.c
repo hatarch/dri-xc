@@ -1,3 +1,5 @@
+/* $XFree86: xc/programs/Xserver/Xext/dpmsstubs.c,v 3.3 1999/12/16 02:26:23 robin Exp $ */
+
 /* $TOG: dpmsstubs.c /main/3 1997/11/14 11:08:23 kaleb $ */
 /*****************************************************************
 
@@ -31,18 +33,17 @@ typedef int Bool;
 
 #define FALSE 0
 
-Bool DPMSSupported()
+Bool DPMSSupported(void)
 {
     return FALSE;
 }
 
-int DPSMGet(level)
-    int *level;
+int DPSMGet(int *level)
 {
     return -1;
 }
 
-void DPMSSet(level)
+void DPMSSet(int level)
 {
 
 }

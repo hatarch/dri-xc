@@ -27,8 +27,6 @@
  * and others.
  */
 
-/* $Id$ */
-
 #ifndef I810BUF_INC
 #define I810BUF_INC
 

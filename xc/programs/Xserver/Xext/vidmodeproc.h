@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/Xext/vidmodeproc.h,v 1.2 1999/03/14 11:17:50 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/vidmodeproc.h,v 1.4 1999/12/13 01:39:40 robin Exp $ */
 
 /* Prototypes for DGA functions that the DDX must provide */
 
@@ -31,6 +31,11 @@ typedef enum {
     VIDMODE_MON_VREFRESH_HI
 } VidModeSelectMonitor;
 
+typedef union {
+  pointer ptr;
+  int i;
+  float f;
+} vidMonitorValue;
 
 void XFree86VidModeExtensionInit(void);
 
@@ -45,7 +50,6 @@ Bool VidModeSetViewPort(int scrnIndex, int x, int y);
 Bool VidModeSwitchMode(int scrnIndex, pointer mode);
 Bool VidModeLockZoom(int scrnIndex, Bool lock);
 Bool VidModeGetMonitor(int scrnIndex, pointer *monitor);
-Bool VidModeCheckModeClock(int scrnIndex, pointer mode, int dotClock);
 int VidModeGetNumOfClocks(int scrnIndex, Bool *progClock);
 Bool VidModeGetClocks(int scrnIndex, int *Clocks);
 ModeStatus VidModeCheckModeForMonitor(int scrnIndex, pointer mode);
@@ -60,6 +64,8 @@ pointer VidModeCreateMode(void);
 void VidModeCopyMode(pointer modefrom, pointer modeto);
 int VidModeGetModeValue(pointer mode, int valtyp);
 void VidModeSetModeValue(pointer mode, int valtyp, int val);
-int VidModeGetMonitorValue(pointer monitor, int valtyp, int indx);
+vidMonitorValue VidModeGetMonitorValue(pointer monitor, int valtyp, int indx);
 
 #endif
+
+

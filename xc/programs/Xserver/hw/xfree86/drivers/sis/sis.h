@@ -25,7 +25,7 @@
  *           Mitani Hiroshi <hmitani@drl.mei.co.jp> 
  *           David Thomas <davtom@dream.org.uk>. 
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis.h,v 1.8 1999/06/20 15:02:55 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis.h,v 1.9 1999/12/03 19:17:35 eich Exp $ */
 
 #ifndef _SIS_H
 #define _SIS_H_
@@ -56,9 +56,6 @@ typedef struct {
     CARD32		IOAddress;
     CARD32		FbAddress;
     unsigned char *     IOBase;
-#ifdef __alpha__
-    unsigned char *     IOBaseDense;
-#endif
     unsigned char *	FbBase;
     CARD32		IOAccelAddress;
     unsigned char * 	IOAccel;

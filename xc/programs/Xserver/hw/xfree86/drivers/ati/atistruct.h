@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atistruct.h,v 1.3 1999/08/21 13:48:32 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atistruct.h,v 1.10 1999/11/18 16:52:12 tsi Exp $ */
 /*
  * Copyright 1999 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -56,8 +56,8 @@ typedef struct _ATIHWRec
     CARD8             a3,         a6, a7,             ab, ac, ad, ae,
           b0, b1, b2, b3,     b5, b6,     b8, b9, ba,         bd, be, bf;
 
-    /* Mach64 PLL register */
-    CARD8 pll_ext_vpll_cntl;
+    /* Mach64 PLL registers */
+    CARD8 pll_vclk_cntl, pll_ext_vpll_cntl;
 
     /* Mach64 registers */
     CARD32 crtc_h_total_disp, crtc_h_sync_strt_wid,
@@ -68,7 +68,7 @@ typedef struct _ATIHWRec
            dac_cntl, config_cntl;
 
     /* LCD registers */
-    CARD32 lcd_index, config_panel, lcd_gen_ctrl, power_management,
+    CARD32 lcd_index, config_panel, lcd_gen_ctrl,
            horz_stretching, vert_stretching, ext_vert_stretch;
 
     /* Shadow VGA CRTC registers */
@@ -144,8 +144,7 @@ typedef struct _ATIRec
            CPIO_MEM_VGA_WP_SEL, CPIO_MEM_VGA_RP_SEL,
            CPIO_DAC_REGS, CPIO_DAC_CNTL,
            CPIO_HORZ_STRETCHING, CPIO_VERT_STRETCHING,
-           CPIO_GEN_TEST_CNTL, CPIO_LCD_GEN_CTRL,
-           CPIO_POWER_MANAGEMENT, CPIO_CONFIG_CNTL;
+           CPIO_GEN_TEST_CNTL, CPIO_LCD_GEN_CTRL, CPIO_CONFIG_CNTL;
 
     /*
      * DAC-related definitions.
@@ -174,10 +173,17 @@ typedef struct _ATIRec
     /*
      * Definitions related to video memory apertures.
      */
-    pointer pBank, pMemory;
+    pointer pBank, pMemory, pShadow;
     unsigned long LinearBase, ApertureBase;
-    int LinearSize, ApertureSize;
+    int LinearSize, ApertureSize, FBPitch, FBBytesPerPixel;
     CARD8 UseSmallApertures;
+
+    /*
+     * Definitions related to MMIO register apertures.
+     */
+    pointer pMMIO, pBlock[2];
+    unsigned long PageSize, MMIOBase;
+    unsigned long Block0Base, Block1Base;
 
     /*
      * Banking interface.
@@ -229,11 +235,13 @@ typedef struct _ATIRec
 
         /* Mach64 registers */
         CARD32 bus_cntl, config_cntl, crtc_gen_cntl, mem_info, gen_test_cntl,
-               dac_cntl, crtc_int_cntl;
+               dac_cntl, crtc_int_cntl, lcd_index;
     } LockData;
 
     /* Mode data */
     ATIHWRec OldHW, NewHW;
+    int MaximumInterlacedPitch;
+    Bool InterlacedSeen;
 
     /*
      * Resource Access Control entity index.
@@ -243,7 +251,14 @@ typedef struct _ATIRec
     /*
      * Driver options.
      */
-    CARD8 OptionCSync, OptionDevel, OptionLinear, OptionProbeClocks;
+    CARD8 OptionAccel;          /* Use hardware draw engine */
+    CARD8 OptionCRT;            /* Prefer CRT over digital panel */
+    CARD8 OptionCSync;          /* Use composite sync */
+    CARD8 OptionDevel;          /* Intentionally undocumented */
+    CARD8 OptionLinear;         /* Use linear fb aperture when available */
+    CARD8 OptionProbeClocks;    /* Force probe for fixed clocks */
+    CARD8 OptionShadowFB;       /* Use shadow frame buffer */
+    CARD8 OptionSync;           /* Temporary */
 
     /*
      * State flags.

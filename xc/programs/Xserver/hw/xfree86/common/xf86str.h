@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86str.h,v 1.47 1999/08/22 05:57:31 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86str.h,v 1.58 1999/12/13 01:39:47 robin Exp $ */
 
 /*
  * Copyright (c) 1997 by The XFree86 Project, Inc.
@@ -45,6 +45,11 @@ typedef enum {
     INTERLACE_HALVE_V	= 0x0001	/* Halve V values for interlacing */
 } CrtcAdjustFlags;
 
+/* Flags passed to ChipValidMode() */
+typedef enum {
+    MODECHECK_INITIAL = 0,
+    MODECHECK_FINAL   = 1
+} ModeCheckFlags;
 
 /* These are possible return values for xf86CheckMode() and ValidMode() */
 typedef enum {
@@ -78,6 +83,7 @@ typedef enum {
     MODE_VBLANK_NARROW,	/* vertical blanking too narrow */
     MODE_VBLANK_WIDE,	/* vertical blanking too wide */
     MODE_PANEL,         /* exceeds panel dimensions */
+    MODE_INTERLACE_WIDTH, /* width too large for interlaced mode */
     MODE_BAD = -2,	/* unspecified reason */
     MODE_ERROR	= -1	/* error condition */
 } ModeStatus;
@@ -88,8 +94,8 @@ typedef enum {
 # define M_T_CLOCK_CRTC_C  (M_T_CLOCK_C | M_T_CRTC_C)
                                /* built-in mode - configure CRTC and clock */
 # define M_T_DEFAULT 0x10	/* (VESA) default modes */
-/* Video mode */
 
+/* Video mode */
 typedef struct _DisplayModeRec {
     struct _DisplayModeRec *	prev;
     struct _DisplayModeRec *	next;
@@ -133,6 +139,8 @@ typedef struct _DisplayModeRec {
     int				PrivSize;
     INT32 *			Private;
     int				PrivFlags;
+
+    float			HSync, VRefresh;
 } DisplayModeRec, *DisplayModePtr;
 
 /* The monitor description */
@@ -180,6 +188,20 @@ typedef struct x_ClockRange {
     int			ClockDivFactor;
     int			PrivFlags;
 } ClockRange, *ClockRangePtr;
+
+/* Need to store the strategy with clockRange for VidMode extension */
+typedef struct x_ClockRanges {
+    struct x_ClockRanges *next;
+    int			minClock;
+    int			maxClock;
+    int			clockIndex;	/* -1 for programmable clocks */
+    Bool		interlaceAllowed;
+    Bool		doubleScanAllowed;
+    int			ClockMulFactor;
+    int			ClockDivFactor;
+    int			PrivFlags;
+    int			strategy;
+} ClockRanges, *ClockRangesPtr;
 
 /*
  * The driver list struct.  This contains the information required for each
@@ -288,6 +310,7 @@ typedef struct {
     memType   	        biosBase;
     int			biosSize;
     pointer		thisCard;
+    Bool                validSize;
     Bool                validate;
 } pciVideoRec, *pciVideoPtr;
 
@@ -333,12 +356,31 @@ typedef struct _confscreenrec {
     pointer		options;
 } confScreenRec, *confScreenPtr;
 
+typedef enum {
+    PosObsolete = -1,
+    PosAbsolute = 0,
+    PosRightOf,
+    PosLeftOf,
+    PosAbove,
+    PosBelow,
+    PosRelative
+} PositionType;
+
 typedef struct _screenlayoutrec {
     confScreenPtr	screen;
+    char *		topname;
     confScreenPtr	top;
+    char *		bottomname;
     confScreenPtr	bottom;
+    char *		leftname;
     confScreenPtr	left;
+    char *		rightname;
     confScreenPtr	right;
+    PositionType	where;
+    int			x;
+    int			y;
+    char *		refname;
+    confScreenPtr	refscreen;
 } screenLayoutRec, *screenLayoutPtr;
 
 typedef struct _serverlayoutrec {
@@ -495,9 +537,11 @@ typedef struct {
     memType b;
 } resRange, *resList;
 
-#define RANGE(r,u,v,t) (r).a = (u);\
+#define RANGE(r,u,v,t) {\
+                       (r).a = (u);\
                        (r).b = (v);\
-                       (r).type = t;
+                       (r).type = t;\
+                       }
 
 #define rBase a
 #define rMask b
@@ -584,6 +628,13 @@ typedef struct {
    DGAModePtr mode;
    PixmapPtr pPix;
 } DGADeviceRec, *DGADevicePtr;
+
+/*
+ * Flags for driver Probe() functions.
+ */
+#define PROBE_DEFAULT	0x00
+#define PROBE_DETECT	0x01
+#define PROBE_TRYHARD	0x02
 
 /*
  * ScrnInfoRec
@@ -693,8 +744,18 @@ typedef struct _ScrnInfoRec {
     xf86CurrentAccessPtr CurrentAccess;
     resType		resourceType;
     pointer		busAccess;
+
     /* Allow screens to be enabled/disabled individually */
     Bool		vtSema;
+    PixmapPtr		ppix;			/* Previous screen root pixmap
+						 * while switched out */
+    /* hw cursor moves at SIGIO time */
+    Bool		silkenMouse;
+
+    /* Storage for clockRanges and adjustFlags for use with the VidMode ext */
+    ClockRangesPtr	clockRanges;
+    int			adjustFlags;
+  
     /*
      * These can be used when the minor ABI version is incremented.
      * The NUM_* parameters must be reduced appropriately to keep the
@@ -776,22 +837,14 @@ typedef struct {
 } SymTabRec, *SymTabPtr;
 
 
-/* These are the possible flags for ValidMode */
-typedef enum {
-    MODE_USED,		/* this mode is really being used in the */
-			/* modes line of the Display Subsection  */
-    MODE_SUGGESTED,	/* this mode is included in the available*/
-			/* modes in the Monitor Section */
-    MODE_VID		/* this is called from the VidMode extension */
-} ValidModeFlags;
-
 /* flags for xf86LookupMode */
 typedef enum {
     LOOKUP_DEFAULT		= 0,	/* Use default mode lookup method */
     LOOKUP_BEST_REFRESH,		/* Pick modes with best refresh */
     LOOKUP_CLOSEST_CLOCK,		/* Pick modes with the closest clock */
     LOOKUP_LIST_ORDER,			/* Pick first useful mode in list */
-    LOOKUP_CLKDIV2		= 0x0100 /* Allow half clocks */
+    LOOKUP_CLKDIV2		= 0x0100, /* Allow half clocks */
+    LOOKUP_OPTIONAL_TOLERANCES	= 0x0200  /* Allow missing hsync/vrefresh */
 } LookupModeFlags;
 
 #define NoDepth24Support	0x00
@@ -801,38 +854,6 @@ typedef enum {
 #define SupportConvert32to24	0x08	/* Can convert 32bpp pixmap to 24bpp */
 #define PreferConvert24to32	0x10	/* prefer 24bpp pixmap to 32bpp conv */
 #define PreferConvert32to24	0x20	/* prefer 32bpp pixmap to 24bpp conv */
-
-#ifndef NEW_INPUT
-/*
- * mouse protocol types
- */
-typedef enum {
-    PROT_OSMOUSE = -1,
-    PROT_MS			= 0,	/* Microsoft */
-    PROT_MSC,				/* Mouse Systems Corp */
-    PROT_MM,				/* MMseries */
-    PROT_LOGI,				/* Logitech */
-    PROT_BM,				/* BusMouse ??? */
-    PROT_LOGIMAN,			/* MouseMan / TrackMan */
-    PROT_PS2,				/* PS/2 mouse */
-    PROT_MMHIT,				/* MM_HitTab */
-    PROT_GLIDEPOINT,			/* ALPS serial GlidePoint */
-    PROT_IMSERIAL,			/* Microsoft serial IntelliMouse */
-    PROT_THINKING,			/* Kensington serial ThinkingMouse */
-    PROT_IMPS2,				/* Microsoft PS/2 IntelliMouse */
-    PROT_THINKINGPS2,			/* Kensington PS/2 ThinkingMouse */
-    PROT_MMANPLUSPS2,			/* Logitech PS/2 MouseMan+ */
-    PROT_GLIDEPOINTPS2,			/* ALPS PS/2 GlidePoint */
-    PROT_NETPS2,			/* Genius PS/2 NetMouse */
-    PROT_NETSCROLLPS2,			/* Genius PS/2 NetScroll */
-    PROT_SYSMOUSE,			/* SysMouse */
-    PROT_WSMOUSE,			/* wsmouse (NetBSD) */
-    PROT_SUN,				/* Sun Microsystems */
-    PROT_AUTO,				/* automatic */
-    PROT_ACECAD,			/* Acecad tablets */
-    NUM_PROTOCOLS			/* MUST BE LAST */
-} MouseProtocol;
-#endif
 
 
 /* For DPMS */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/xf86tokens.h,v 1.11 1999/06/27 14:08:32 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/xf86tokens.h,v 1.13 1999/12/13 23:52:58 robin Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -83,6 +83,7 @@ typedef enum {
     STANDBYTIME,
     SUSPENDTIME,
     OFFTIME,
+    DEFAULTLAYOUT,
 
     /* Monitor tokens */
     MODEL,
@@ -224,6 +225,13 @@ typedef enum {
     SCREEN,
     INACTIVE,
     INPUTDEVICE,
+
+    /* Adjaceny Tokens */
+    RIGHTOF,
+    LEFTOF,
+    ABOVE,
+    BELOW,
+    RELATIVE,
 
     /* Vendor Tokens */
     VENDORNAME,

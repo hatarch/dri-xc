@@ -1,8 +1,8 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Config.c,v 3.191 1999/07/18 08:14:30 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Config.c,v 3.197 1999/12/13 23:52:56 robin Exp $ */
 
 
 /*
- * Copyright 1991-1997 by The XFree86 Project, Inc.
+ * Copyright 1991-1999 by The XFree86 Project, Inc.
  * Copyright 1997 by Metro Link, Inc.
  *
  * Loosely based on code bearing the following copyright:
@@ -509,7 +509,8 @@ typedef enum {
     FLAG_DPMS_SUSPENDTIME,
     FLAG_DPMS_OFFTIME,
     FLAG_PIXMAP,
-    FLAG_PC98
+    FLAG_PC98,
+    FLAG_ESTIMATE_SIZES_AGGRESSIVELY
 } FlagValues;
    
 static OptionInfoRec FlagOptions[] = {
@@ -551,6 +552,8 @@ static OptionInfoRec FlagOptions[] = {
 	{0}, FALSE },
   { FLAG_PIXMAP,		"Pixmap",			OPTV_INTEGER,
 	{0}, FALSE },
+  { FLAG_ESTIMATE_SIZES_AGGRESSIVELY,"EstimateSizesAggressively",OPTV_INTEGER,
+	{0}, FALSE },
   { FLAG_PC98,			"PC98",				OPTV_BOOLEAN,
 	{0}, FALSE },
   { -1,				NULL,				OPTV_NONE,
@@ -558,7 +561,7 @@ static OptionInfoRec FlagOptions[] = {
 };
 
 static Bool
-detectPC98()
+detectPC98(void)
 {
 #ifdef SUPPORT_PC98
     unsigned char buf[2];
@@ -649,6 +652,11 @@ configServerFlags(XF86ConfFlagsPtr flagsconf, XF86OptionPtr layoutopts)
 	xf86Info.pciFlags = PCIForceConfig2;
 
     i = -1;
+    xf86GetOptValInteger(FlagOptions, FLAG_ESTIMATE_SIZES_AGGRESSIVELY, &i);
+    if (i >= 0)
+	xf86EstimateSizesAggressively = i;
+    
+    i = -1;
     xf86GetOptValInteger(FlagOptions, FLAG_SAVER_BLANKTIME, &i);
     if (i >= 0)
 	ScreenSaverTime = defaultScreenSaverTime = i * MILLI_PER_MIN;
@@ -709,475 +717,6 @@ configServerFlags(XF86ConfFlagsPtr flagsconf, XF86OptionPtr layoutopts)
     return TRUE;
 }
 
-#ifndef NEW_INPUT
-static Bool
-configKeyboard(XF86ConfKeyboardPtr keybconf)
-{
-#ifdef XKB
-  MessageType from = X_DEFAULT;
-#endif
-
-  /* Initialize defaults */
-  xf86Info.xleds         = 0L;
-  xf86Info.kbdDelay      = 500;
-  xf86Info.kbdRate       = 30;
-  xf86Info.kbdProc       = NULL;
-  xf86Info.vtinit        = NULL;
-  xf86Info.vtSysreq      = VT_SYSREQ_DEFAULT;
-#if defined(SVR4) && defined(i386)
-  xf86Info.panix106      = FALSE;
-#endif
-#ifdef XKB
-  if (!xf86IsPc98()) {
-    xf86Info.xkbrules      = "xfree86";
-    xf86Info.xkbmodel      = "pc101";
-    xf86Info.xkblayout     = "us";
-    xf86Info.xkbvariant    = NULL;
-    xf86Info.xkboptions    = NULL;
-  } else {
-    xf86Info.xkbrules      = "xfree86";
-    xf86Info.xkbmodel      = "pc98";
-    xf86Info.xkblayout     = "nec/jp";
-    xf86Info.xkbvariant    = NULL;
-    xf86Info.xkboptions    = NULL;
-  }
-  xf86Info.xkbcomponents_specified = FALSE;
-  /* Should discourage the use of these. */
-  xf86Info.xkbkeymap     = NULL;
-  xf86Info.xkbtypes      = NULL;
-  xf86Info.xkbcompat     = NULL;
-  xf86Info.xkbkeycodes   = NULL;
-  xf86Info.xkbsymbols    = NULL;
-  xf86Info.xkbgeometry   = NULL;
-#endif
-
-  if ( NameCompare(keybconf->keyb_protocol,"standard") == 0 ) {
-     xf86Info.kbdProc    = xf86KbdProc;
-#ifdef AMOEBA
-     xf86Info.kbdEvents  = NULL;
-#else
-     xf86Info.kbdEvents  = xf86KbdEvents;
-#endif
-  } else if ( NameCompare(keybconf->keyb_protocol,"xqueue") == 0 ) {
-#ifdef XQUEUE
-    xf86Info.kbdProc = xf86XqueKbdProc;
-    xf86Info.kbdEvents = xf86XqueEvents;
-#ifndef NEW_INPUT
-    xf86Info.mouseDev->xqueSema  = 0;
-#endif
-    xf86Msg(X_CONFIG, "Xqueue selected for keyboard input\n");
-#endif
-  } else {
-    xf86ConfigError("\"%s\" is not a valid keyboard protocol name",
-		    keybconf->keyb_protocol);
-    return 0;
-  }
-
-  if ( keybconf->keyb_kbdDelay > 0 ) {
-    xf86Info.kbdDelay = keybconf->keyb_kbdDelay;
-  }
-
-  if ( keybconf->keyb_kbdRate > 0 ) {
-    xf86Info.kbdRate = keybconf->keyb_kbdRate;
-  }
-
-  if ( keybconf->keyb_xleds ) {
-    xf86Info.xleds = keybconf->keyb_xleds;
-  }
-
-#ifdef XKB
-  if ( keybconf->keyb_xkbDisable ) {
-    noXkbExtension = TRUE;
-    from = X_CONFIG;
-    xf86Msg(X_CONFIG, "XKB: disabled\n");
-  } else if (noXkbExtension)
-    from = X_CMDLINE;
-  if (noXkbExtension)
-    xf86Msg(from, "XKB: disabled\n");
-
-  if (!noXkbExtension && !XkbInitialMap) {
-    if ( keybconf->keyb_xkbkeymap ) {
-      xf86Info.xkbkeymap = keybconf->keyb_xkbkeymap;
-      xf86Msg(X_CONFIG, "XKB: keymap: \"%s\" "
-	        "(overrides other XKB settings)\n", xf86Info.xkbkeymap);
-    } else {
-      if ( keybconf->keyb_xkbcompat ) {
-        xf86Info.xkbcompat = keybconf->keyb_xkbcompat;
-        xf86Info.xkbcomponents_specified = TRUE;
-        xf86Msg(X_CONFIG, "XKB: compat: \"%s\"\n", xf86Info.xkbcompat);
-      }
-
-      if ( keybconf->keyb_xkbtypes ) {
-        xf86Info.xkbtypes = keybconf->keyb_xkbtypes;
-        xf86Info.xkbcomponents_specified = TRUE;
-        xf86Msg(X_CONFIG, "XKB: types: \"%s\"\n", xf86Info.xkbtypes);
-      }
-
-      if ( keybconf->keyb_xkbkeycodes ) {
-        xf86Info.xkbkeycodes = keybconf->keyb_xkbkeycodes;
-        xf86Info.xkbcomponents_specified = TRUE;
-        xf86Msg(X_CONFIG, "XKB: keycodes: \"%s\"\n", xf86Info.xkbkeycodes);
-      }
-
-      if ( keybconf->keyb_xkbgeometry ) {
-        xf86Info.xkbgeometry = keybconf->keyb_xkbgeometry;
-        xf86Info.xkbcomponents_specified = TRUE;
-        xf86Msg(X_CONFIG, "XKB: geometry: \"%s\"\n", xf86Info.xkbgeometry);
-      }
-
-      if ( keybconf->keyb_xkbsymbols ) {
-        xf86Info.xkbsymbols = keybconf->keyb_xkbsymbols;
-        xf86Info.xkbcomponents_specified = TRUE;
-        xf86Msg(X_CONFIG, "XKB: symbols: \"%s\"\n", xf86Info.xkbsymbols);
-      }
-
-      if ( keybconf->keyb_xkbrules ) {
-        xf86Info.xkbrules = keybconf->keyb_xkbrules;
-        xf86Info.xkbcomponents_specified = TRUE;
-        xf86Msg(X_CONFIG, "XKB: rules: \"%s\"\n", xf86Info.xkbrules);
-      }
-
-      if ( keybconf->keyb_xkbmodel ) {
-        xf86Info.xkbmodel = keybconf->keyb_xkbmodel;
-        xf86Info.xkbcomponents_specified = TRUE;
-        xf86Msg(X_CONFIG, "XKB: model: \"%s\"\n", xf86Info.xkbmodel);
-      }
-
-      if ( keybconf->keyb_xkblayout ) {
-        xf86Info.xkblayout = keybconf->keyb_xkblayout;
-        xf86Info.xkbcomponents_specified = TRUE;
-        xf86Msg(X_CONFIG, "XKB: layout: \"%s\"\n", xf86Info.xkblayout);
-      }
-
-      if ( keybconf->keyb_xkbvariant ) {
-        xf86Info.xkbvariant = keybconf->keyb_xkbvariant;
-        xf86Info.xkbcomponents_specified = TRUE;
-        xf86Msg(X_CONFIG, "XKB: variant: \"%s\"\n", xf86Info.xkbvariant);
-      }
-
-      if ( keybconf->keyb_xkboptions ) {
-        xf86Info.xkboptions = keybconf->keyb_xkboptions;
-        xf86Info.xkbcomponents_specified = TRUE;
-        xf86Msg(X_CONFIG, "XKB: options: \"%s\"\n", xf86Info.xkboptions);
-      }
-    }
-  }
-#endif
-#if defined(SVR4) && defined(i386)
-  if ( keybconf->keyb_panix106 ) {
-    xf86Info.panix106 = TRUE;
-    xf86Msg(X_CONFIG, "PANIX106: enabled\n");
-  }
-#endif
-
-  return TRUE;
-}
-
-static SymTabRec MouseTab[] = {
-  { PROT_MS,			"microsoft" },
-  { PROT_MSC,			"mousesystems" },
-  { PROT_MM,			"mmseries" },
-  { PROT_LOGI,			"logitech" },
-  { PROT_BM,			"busmouse" },
-  { PROT_LOGIMAN,		"mouseman" },
-  { PROT_PS2,			"ps/2" },
-  { PROT_MMHIT,			"mmhittab" },
-  { PROT_GLIDEPOINT,		"glidepoint" },
-  { PROT_IMSERIAL,		"intellimouse" },
-  { PROT_THINKING,		"thinkingmouse" },
-  { PROT_IMPS2,			"imps/2" },
-  { PROT_THINKINGPS2,		"thinkingmouseps/2" },
-  { PROT_MMANPLUSPS2,		"mousemanplusps/2" },
-  { PROT_GLIDEPOINTPS2,		"glidepointps/2" },
-  { PROT_NETPS2,		"netmouseps/2" },
-  { PROT_NETSCROLLPS2,		"netscrollps/2" },
-  { PROT_SYSMOUSE,		"sysmouse" },
-  { PROT_WSMOUSE,		"wsmouse" },
-  { PROT_SUN,			"sun" },
-  { PROT_AUTO,			"auto" },
-  { PROT_ACECAD,		"acecad" },
-  { -1,				"" },
-};
-
-#define ISSERIALPROT(m) \
-	((m) == PROT_MS || (m) == PROT_MSC || (m) == PROT_MM ||	\
-	 (m) == PROT_LOGI || (m) == PROT_LOGIMAN || (m) == PROT_MMHIT || \
-	 (m) == PROT_GLIDEPOINT || (m) == PROT_IMSERIAL || \
-	 (m) == PROT_THINKING || (m) == PROT_AUTO || (m) == PROT_ACECAD)
-
-/* XXXSTU The interface in xf86XInput.c also needs to change to match this.
- * This function is also used for the (*device_config)() function */
-
-static Bool
-configPointer(MouseDevPtr mouse_dev, XF86ConfPointerPtr pointerconf)
-{
-  int mtoken = -1;
-
-  /* Set defaults */
-  mouse_dev->baudRate        = 1200;
-  mouse_dev->oldBaudRate     = -1;
-  mouse_dev->sampleRate      = 0;
-  mouse_dev->emulate3Buttons = FALSE;
-  mouse_dev->emulate3Timeout = 50;
-  mouse_dev->chordMiddle     = FALSE;
-  mouse_dev->mouseFlags      = 0;
-  mouse_dev->mseProc         = NULL;
-  mouse_dev->mseDevice       = NULL;
-  mouse_dev->mseType         = -1;
-  mouse_dev->mseModel        = 0;
-  mouse_dev->resolution      = 0;
-  mouse_dev->buttons         = MSE_DFLTBUTTONS;
-  mouse_dev->negativeZ       = 0;
-  mouse_dev->positiveZ       = 0;
-
-  if ( pointerconf->pntr_protocol ) {
-#if defined(USE_OSMOUSE) || defined(OSMOUSE_ONLY)
-    if ( NameCompare(pointerconf->pntr_protocol,"osmouse") == 0 ) {
-      xf86Msg(X_CONFIG, "OsMouse selected for mouse input\n");
-      mouse_dev->mseProc   = xf86OsMouseProc;
-      mouse_dev->mseEvents = (void(*)(MouseDevPtr))xf86OsMouseEvents;
-    }
-#endif
-#ifdef XQUEUE
-    if ( NameCompare(pointerconf->pntr_protocol,"xqueue") == 0 ) {
-      mouse_dev->mseProc   = xf86XqueMseProc;
-      mouse_dev->mseEvents = (void(*)(MouseDevPtr))xf86XqueEvents;
-      mouse_dev->xqueSema  = 0;
-      xf86Msg(X_CONFIG, "Xqueue selected for mouse input\n");
-    }
-#endif
-#ifndef OSMOUSE_ONLY
-    if( !mouse_dev->mseProc ) {
-      mtoken = xf86StringToToken(MouseTab, pointerconf->pntr_protocol);
-#ifdef AMOEBA
-      mouse_dev->mseProc    = xf86MseProc;
-      mouse_dev->mseEvents  = NULL;
-#else
-      mouse_dev->mseProc    = xf86MseProc;
-      mouse_dev->mseEvents  = xf86MseEvents;
-#endif
-      if (mtoken == -1)
-      {
-        xf86ConfigError("Pointer Protocol \"%s\" not recognized",
-			pointerconf->pntr_protocol);
-        return FALSE;
-      }
-      mouse_dev->mseType    = mtoken;
-      if (!xf86MouseSupported(mouse_dev->mseType))
-      {
-        xf86ConfigError("Mouse type \"%s\"not supported by this OS",
-			pointerconf->pntr_protocol);
-        return FALSE;
-      }
-    }
-#endif /* !OSMOUSE_ONLY */
-
-    if( !mouse_dev->mseProc ) {
-      xf86ConfigError("Mouse type \"%s\" not supported by this OS",
-		      pointerconf->pntr_protocol);
-      return FALSE;
-     }
-  } else {
-    xf86ConfigError("No mouse protocol given\n");
-    return FALSE;
-  }
-
-#ifndef OSMOUSE_ONLY
-#ifdef MACH386
-  mouse_dev->mseDevice = "/dev/mouse";
-#else
-  if( pointerconf->pntr_device ) {
-    mouse_dev->mseDevice = pointerconf->pntr_device;
-  }
-#endif
-
-  if( pointerconf->pntr_baudrate ) {
-    if (mouse_dev->mseType == PROT_LOGIMAN) {
-      /*
-       * XXXX This should be extended to other mouse types -- most
-       * support only 1200.  Should also disallow baudrate for bus mice
-       */
-      /* Moan if illegal baud rate!  [CHRIS-211092] */
-      if ((pointerconf->pntr_baudrate != 1200)
-         && (pointerconf->pntr_baudrate != 9600)) {
-        xf86ConfigError("Only 1200 or 9600 Baud are supported by MouseMan");
-        return FALSE;
-      }
-    }
-    else {
-      if (pointerconf->pntr_baudrate%1200 != 0
-         || pointerconf->pntr_baudrate < 1200
-         || pointerconf->pntr_baudrate > 9600) {
-        xf86ConfigError("Baud rate must be one of 1200, 2400, 4800, or 9600");
-        return FALSE;
-      }
-    }
-    mouse_dev->baudRate = pointerconf->pntr_baudrate;
-  }
-
-  if( pointerconf->pntr_samplerate ) {
-    if (mouse_dev->mseType == PROT_LOGIMAN) {
-      /* XXXX Most mice don't allow this */
-      /* Moan about illegal sample rate!  [CHRIS-211092] */
-      xf86ConfigError("Selection of sample rate is not supported by MouseMan");
-      return FALSE;
-    }
-    mouse_dev->sampleRate = pointerconf->pntr_samplerate;
-  }
-
-  if (pointerconf->pntr_resolution) {
-    if (pointerconf->pntr_resolution <= 0) {
-      xf86ConfigError("Resolution must be a positive value");
-    } else {
-      mouse_dev->resolution = pointerconf->pntr_resolution;
-    }
-  }
-
-#endif /* !OSMOUSE_ONLY */
-  if( pointerconf->pntr_emulate3Buttons ) {
-    if( pointerconf->pntr_chordMiddle ) {
-      xf86ConfigError("Can't use Emulate3Buttons with ChordMiddle");
-      return FALSE;
-    }
-    mouse_dev->emulate3Buttons = pointerconf->pntr_emulate3Buttons;
-  }
-  if( pointerconf->pntr_emulate3Timeout ) {
-    mouse_dev->emulate3Timeout = pointerconf->pntr_emulate3Timeout;
-  }
-#ifndef OSMOUSE_ONLY
-  if( pointerconf->pntr_chordMiddle ) {
-    if (mouse_dev->mseType == PROT_MS ||
-        mouse_dev->mseType == PROT_LOGIMAN) {
-      if (mouse_dev->emulate3Buttons) {
-        xf86ConfigError("Can't use ChordMiddle with Emulate3Buttons");
-        return FALSE;
-      }
-      mouse_dev->chordMiddle = pointerconf->pntr_chordMiddle;
-    }
-    else {
-      xf86ConfigError("ChordMiddle is only supported for "
-		      "Microsoft and Logiman");
-      return 0;
-    }
-  }
-  if( pointerconf->pntr_clearDtr ) {
-#ifdef CLEARDTR_SUPPORT
-    if (mouse_dev->mseType == PROT_MSC)
-      mouse_dev->mouseFlags |= MF_CLEAR_DTR;
-    else
-      xf86ConfigError("ClearDTR only supported for MouseSystems mouse");
-#else
-    xf86ConfigError("ClearDTR not supported on this OS");
-#endif
-  }
-
-  if( pointerconf->pntr_clearRts ) {
-#ifdef CLEARDTR_SUPPORT
-    if (mouse_dev->mseType == PROT_MSC)
-      mouse_dev->mouseFlags |= MF_CLEAR_RTS;
-    else
-      xf86ConfigError("ClearRTS only supported for MouseSystems mouse");
-#else
-    xf86ConfigError("ClearRTS not supported on this OS");
-#endif
-  }
-
-  if( pointerconf->pntr_alwaysCore ) {
-#ifdef XINPUT
-    xf86AlwaysCore(mouse_dev->local, TRUE);
-#else
-    xf86ConfigError("AlwaysCore not supported in this Server");
-#endif
-  }
-#endif /* OSMOUSE_ONLY */
-
-  if (pointerconf->pntr_buttons) {
-    if (pointerconf->pntr_buttons <= 0
-        || pointerconf->pntr_buttons > MSE_MAXBUTTONS) {
-      xf86ConfigError("Number of buttons (1..12) expected");
-    } else {
-      mouse_dev->buttons = pointerconf->pntr_buttons;
-    }
-  }
-
-  if (pointerconf->pntr_positiveZ) {
-    switch (pointerconf->pntr_positiveZ) {
-    case CONF_ZAXIS_MAPTOX:
-      mouse_dev->negativeZ = mouse_dev->positiveZ = MSE_MAPTOX;
-      break;
-    case CONF_ZAXIS_MAPTOY:
-      mouse_dev->negativeZ = mouse_dev->positiveZ = MSE_MAPTOY;
-      break;
-    default:	/* number */
-      if (pointerconf->pntr_negativeZ <= 0
-	  || pointerconf->pntr_negativeZ > MSE_MAXBUTTONS
-	  || pointerconf->pntr_positiveZ <= 0
-	  || pointerconf->pntr_positiveZ > MSE_MAXBUTTONS) {
-	xf86ConfigError("Button number (1..12) expected");
-      } else {
-	mouse_dev->negativeZ = 1 << (pointerconf->pntr_negativeZ - 1);
-	mouse_dev->positiveZ = 1 << (pointerconf->pntr_positiveZ - 1);
-	if (pointerconf->pntr_negativeZ > mouse_dev->buttons)
-	  mouse_dev->buttons = pointerconf->pntr_negativeZ;
-	if (pointerconf->pntr_positiveZ > mouse_dev->buttons)
-	  mouse_dev->buttons = pointerconf->pntr_positiveZ;
-      }
-      break;
-    }
-  }
-    
-  /*
-   * If mseProc is set and mseType isn't, then using Xqueue or OSmouse.
-   * Otherwise, a mouse device is required.
-   */
-  if (mouse_dev->mseType >= 0 && !mouse_dev->mseDevice) {
-    xf86ConfigError("No mouse device given");
-  }
-
-  if (mouse_dev->mseType >= 0) {
-    Bool formatFlag = FALSE;
-    xf86Msg(X_CONFIG, "Mouse: type: %s, device: %s",
-	    pointerconf->pntr_protocol, mouse_dev->mseDevice);
-    if (ISSERIALPROT(mouse_dev->mseType)) {
-      formatFlag = TRUE;
-      xf86ErrorF(", baudrate: %d", mouse_dev->baudRate);
-    }
-    if (mouse_dev->sampleRate) {
-      xf86ErrorF("%ssamplerate: %d", formatFlag ? ",\n\t" : ", ",
-                 mouse_dev->sampleRate);
-      formatFlag = !formatFlag;
-    }
-    if (mouse_dev->resolution) {
-      xf86ErrorF("%sresolution: %d", formatFlag ? ",\n\t" : ", ",
-                 mouse_dev->resolution);
-      if (formatFlag)
-	formatFlag = FALSE;
-    }
-    if (mouse_dev->emulate3Buttons)
-      xf86ErrorF("%s3 button emulation (timeout: %dms)",
-                 formatFlag ? ",\n\t" : ", ", mouse_dev->emulate3Timeout);
-    if (mouse_dev->chordMiddle)
-      xf86ErrorF("%sChorded middle button", formatFlag ? ",\n\t" : ", ");
-    switch (mouse_dev->negativeZ) {
-    case 0: /* none */
-      break;
-    case MSE_MAPTOX:
-      xf86ErrorF("%szaxis mapping: X", formatFlag ? ",\n\t" : ", ");
-      break;
-    case MSE_MAPTOY:
-      xf86ErrorF("%szaxis mapping: Y", formatFlag ? ",\n\t" : ", ");
-      break;
-    default: /* buttons */
-      xf86ErrorF("%szaxis mapping: (-)%d (+)%d", formatFlag ? ",\n\t" : ", ",
-		 pointerconf->pntr_negativeZ, pointerconf->pntr_positiveZ);
-      break;
-    }
-    xf86ErrorF("\n");
-  }
-  return TRUE;
-}
-#endif
-
 /*
  * XXX This function is temporary, and will be removed when the keyboard
  * driver is converted into a regular input driver.
@@ -1203,7 +742,11 @@ configInputKbd(IDevPtr inputp)
 #ifdef XKB
   if (!xf86IsPc98()) {
     xf86Info.xkbrules      = "xfree86";
+#ifdef SOL8
+    xf86Info.xkbmodel      = "pc101_sol8x86";
+#else
     xf86Info.xkbmodel      = "pc101";
+#endif
     xf86Info.xkblayout     = "us";
     xf86Info.xkbvariant    = NULL;
     xf86Info.xkboptions    = NULL;
@@ -1468,7 +1011,8 @@ checkCoreInputDevices(serverLayoutPtr servlayoutp, Bool implicitLayout)
  * which drivers and monitors are used in these screens
  */
 static Bool
-configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout)
+configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout,
+	     char *default_layout)
 {
     XF86ConfAdjacencyPtr adjp;
     XF86ConfInactivePtr idp;
@@ -1480,6 +1024,7 @@ configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout)
     screenLayoutPtr slp;
     GDevPtr gdp;
     IDevPtr indp;
+    int i = 0, j;
 
     if (!servlayoutp)
 	return FALSE;
@@ -1490,7 +1035,13 @@ configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout)
      * If there is a -layout command line option, use that one, otherwise
      * pick the first one.
      */
-    from = X_CONFIG;
+    from = X_DEFAULT;
+    if (xf86LayoutName != NULL)
+	from = X_CMDLINE;
+    else if (default_layout) {
+	xf86LayoutName = default_layout;
+	from = X_CONFIG;
+    }
     if (xf86LayoutName != NULL) {
 	if ((l = xf86FindLayout(xf86LayoutName, conf_layout)) == NULL) {
 	    xf86Msg(X_ERROR, "No ServerLayout section called \"%s\"\n",
@@ -1498,7 +1049,6 @@ configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout)
 	    return FALSE;
 	}
 	conf_layout = l;
-	from = X_CMDLINE;
     }
     xf86Msg(from, "ServerLayout \"%s\"\n", conf_layout->lay_identifier);
     adjp = conf_layout->lay_adjacency_lst;
@@ -1535,9 +1085,108 @@ configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout)
 	if (!configScreen(slp[count].screen, adjp->adj_screen, scrnum,
 			  X_CONFIG))
 	    return FALSE;
+	slp[count].x = adjp->adj_x;
+	slp[count].y = adjp->adj_y;
+	slp[count].refname = adjp->adj_refscreen;
+	switch (adjp->adj_where) {
+	case CONF_ADJ_OBSOLETE:
+	    slp[count].where = PosObsolete;
+	    slp[count].topname = adjp->adj_top_str;
+	    slp[count].bottomname = adjp->adj_bottom_str;
+	    slp[count].leftname = adjp->adj_left_str;
+	    slp[count].rightname = adjp->adj_right_str;
+	    break;
+	case CONF_ADJ_ABSOLUTE:
+	    slp[count].where = PosAbsolute;
+	    break;
+	case CONF_ADJ_RIGHTOF:
+	    slp[count].where = PosRightOf;
+	    break;
+	case CONF_ADJ_LEFTOF:
+	    slp[count].where = PosLeftOf;
+	    break;
+	case CONF_ADJ_ABOVE:
+	    slp[count].where = PosAbove;
+	    break;
+	case CONF_ADJ_BELOW:
+	    slp[count].where = PosBelow;
+	    break;
+	case CONF_ADJ_RELATIVE:
+	    slp[count].where = PosRelative;
+	    break;
+	}
         count++;
         adjp = (XF86ConfAdjacencyPtr)adjp->list.next;
     }
+
+    /* XXX Need to tie down the upper left screen. */
+
+    /* Fill in the refscreen and top/bottom/left/right values */
+    for (i = 0; i < count; i++) {
+	for (j = 0; j < count; j++) {
+	    if (slp[i].refname &&
+		strcmp(slp[i].refname, slp[j].screen->id) == 0) {
+		slp[i].refscreen = slp[j].screen;
+	    }
+	    if (slp[i].topname &&
+		strcmp(slp[i].topname, slp[j].screen->id) == 0) {
+		slp[i].top = slp[j].screen;
+	    }
+	    if (slp[i].bottomname &&
+		strcmp(slp[i].bottomname, slp[j].screen->id) == 0) {
+		slp[i].bottom = slp[j].screen;
+	    }
+	    if (slp[i].leftname &&
+		strcmp(slp[i].leftname, slp[j].screen->id) == 0) {
+		slp[i].left = slp[j].screen;
+	    }
+	    if (slp[i].rightname &&
+		strcmp(slp[i].rightname, slp[j].screen->id) == 0) {
+		slp[i].right = slp[j].screen;
+	    }
+	}
+    }
+
+#define LAYOUT_DEBUG
+#ifdef LAYOUT_DEBUG
+    ErrorF("Layout \"%s\"\n", conf_layout->lay_identifier);
+    for (i = 0; i < count; i++) {
+	ErrorF("Screen: \"%s\" (%d):\n", slp[i].screen->id,
+	       slp[i].screen->screennum);
+	switch (slp[i].where) {
+	case PosObsolete:
+	    ErrorF("\tObsolete format: \"%s\" \"%s\" \"%s\" \"%s\"\n",
+		   slp[i].top, slp[i].bottom, slp[i].left, slp[i].right);
+	    break;
+	case PosAbsolute:
+	    if (slp[i].x == -1)
+		if (slp[i].screen->screennum == 0)
+		    ErrorF("\tImplicitly left-most\n");
+		else
+		    ErrorF("\tImplicitly right of screen %d\n",
+			   slp[i].screen->screennum - 1);
+	    else
+		ErrorF("\t%d %d\n", slp[i].x, slp[i].y);
+	    break;
+	case PosRightOf:
+	    ErrorF("\tRight of \"%s\"\n", slp[i].refscreen->id);
+	    break;
+	case PosLeftOf:
+	    ErrorF("\tLeft of \"%s\"\n", slp[i].refscreen->id);
+	    break;
+	case PosAbove:
+	    ErrorF("\tAbove \"%s\"\n", slp[i].refscreen->id);
+	    break;
+	case PosBelow:
+	    ErrorF("\tBelow \"%s\"\n", slp[i].refscreen->id);
+	    break;
+	case PosRelative:
+	    ErrorF("\t%d %d relative to \"%s\"\n", slp[i].x, slp[i].y,
+		   slp[i].refscreen->id);
+	    break;
+	}
+    }
+#endif
     /*
      * Count the number of inactive devices.
      */
@@ -1590,10 +1239,19 @@ configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout)
     servlayoutp->inactives = gdp;
     servlayoutp->inputs = indp;
     servlayoutp->options = conf_layout->lay_option_lst;
-#ifdef NEW_INPUT
+    from = X_DEFAULT;
+    if (!noPanoramiXExtension)
+      from = X_CMDLINE;
+    else if (xf86FindOption(conf_layout->lay_option_lst, "Xinerama")) {
+      noPanoramiXExtension =
+	  !xf86SetBoolOption(conf_layout->lay_option_lst, "Xinerama", FALSE);
+      from = X_CONFIG;
+    }
+    if (!noPanoramiXExtension)
+      xf86Msg(from, "Xinerama: enabled\n");
+
     if (!checkCoreInputDevices(servlayoutp, FALSE))
 	return FALSE;
-#endif
     return TRUE;
 }
 
@@ -1650,10 +1308,8 @@ configImpliedLayout(serverLayoutPtr servlayoutp, XF86ConfScreenPtr conf_screen)
     indp = xnfalloc(sizeof(IDevRec));
     indp->identifier = NULL;
     servlayoutp->inputs = indp;
-#ifdef NEW_INPUT
     if (!checkCoreInputDevices(servlayoutp, TRUE))
 	return FALSE;
-#endif
     
     return TRUE;
 }
@@ -2159,17 +1815,6 @@ xf86HandleConfigFile(void)
 
     /* Initialise a few things. */
 
-#ifndef NEW_INPUT
-#if defined(XINPUT)
-    xf86Info.mouseLocal = mouse_assoc.device_allocate();
-    xf86Info.mouseDev = (MouseDevPtr)
-			((LocalDevicePtr)xf86Info.mouseLocal)->private;
-    xf86Info.mouseDev->mseProc = NULL;
-#else
-    xf86Info.mouseDev = (MouseDevPtr)xnfcalloc(1, sizeof(MouseDevRec));
-#endif
-#endif
-
     /* Show what the marker symbols mean */
     xf86ErrorF("Markers: " X_PROBE_STRING " probed, "
 			   X_CONFIG_STRING " from config file, "
@@ -2203,7 +1848,13 @@ xf86HandleConfigFile(void)
 	    return FALSE;
 	}
     } else {
-	if (!configLayout(&xf86ConfigLayout, xf86configptr->conf_layout_lst)) {
+	char *dfltlayout = NULL;
+	pointer optlist = xf86configptr->conf_flags->flg_option_lst;
+
+	if (optlist && xf86FindOption(optlist, "defaultserverlayout"))
+	    dfltlayout = xf86SetStrOption(optlist, "defaultserverlayout", NULL);
+	if (!configLayout(&xf86ConfigLayout, xf86configptr->conf_layout_lst,
+			  dfltlayout)) {
 	    xf86Msg(X_ERROR, "Unable to determine the screen layout\n");
 	    return FALSE;
 	}
@@ -2214,10 +1865,6 @@ xf86HandleConfigFile(void)
     if (!configFiles(xf86configptr->conf_files) ||
         !configServerFlags(xf86configptr->conf_flags,
 			   xf86ConfigLayout.options)
-#ifndef NEW_INPUT
-        || !configKeyboard(xf86configptr->conf_keyboard)
-        || !configPointer(xf86Info.mouseDev,xf86configptr->conf_pointer)
-#endif
 #ifdef XF86DRI
 	|| !configDRI(xf86configptr->conf_dri)
 #endif

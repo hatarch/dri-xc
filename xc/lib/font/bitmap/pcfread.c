@@ -23,7 +23,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
-/* $XFree86: xc/lib/font/bitmap/pcfread.c,v 1.11 1999/08/14 10:49:20 dawes Exp $ */
+/* $XFree86: xc/lib/font/bitmap/pcfread.c,v 1.12 1999/11/19 13:53:29 hohndel Exp $ */
 
 /*
  * Author:  Keith Packard, MIT X Consortium
@@ -326,7 +326,7 @@ pcfReadFont(FontPtr pFont, FontFilePtr file,
     xCharInfo  *ink_metrics = 0;
     char       *bitmaps = 0;
     CharInfoPtr **encoding = 0;
-    int         nencoding;
+    int         nencoding = 0;
     int         encodingOffset;
     CARD32      bitmapSizes[GLYPHPADOPTIONS];
     CARD32     *offsets = 0;
@@ -678,7 +678,7 @@ pmfReadFont(FontPtr pFont, FontFilePtr file,
     xCharInfo  *ink_metrics = 0;
     char       *bitmaps = 0;
     CharInfoPtr **encoding = 0;
-    int         nencoding;
+    int         nencoding = 0;
     int         encodingOffset;
     Bool	hasBDFAccelerators;
     CharInfoPtr pci;

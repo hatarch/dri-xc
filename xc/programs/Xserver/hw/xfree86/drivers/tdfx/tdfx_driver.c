@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.6 1999/12/03 19:17:36 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.9 1999/12/30 03:25:24 robin Exp $ */
 
 /*
  * Authors:
@@ -39,6 +39,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * DDC1 & DDC2 (requires I2C)
  * shadowFb (if requested or acceleration is off)
  * Overlay planes
+ * DGA
  */
 
 /*
@@ -49,6 +50,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86_OSproc.h"
 #include "xf86Resources.h"
 #include "xf86RAC.h"
+#include "xf86int10.h"
 #include "xf86cmap.h"
 
 /* If the driver uses port I/O directly, it needs: */
@@ -85,9 +87,13 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "cfb16.h"
 #include "cfb24.h"
 #include "cfb32.h"
+
+/* !!! These need to be checked !!! */
 #if 0
-#include "cfb24_32.h"
-#include "cfb8_32.h"
+#ifdef XFreeXDGA
+#define _XF86DGA_SERVER_
+#include "extensions/xf86dgastr.h"
+#endif
 #endif
 
 /* The driver's own header file: */
@@ -230,6 +236,7 @@ static const char *xaaSymbols[] = {
     "XAAOverlayFBfuncs",
     "XAACachePlanarMonoStipple",
     "XAAScreenIndex",
+    "XAAReverseBitOrder",
     NULL
 };
 
@@ -404,6 +411,9 @@ TDFXProbe(DriverPtr drv, int flags) {
   devSections=NULL;
   if (numUsed<=0) return FALSE;
 
+  if (flags & PROBE_DETECT)
+    return TRUE;
+
   for (i=0; i<numUsed; i++) {
     ScrnInfoPtr pScrn;
 
@@ -544,6 +554,24 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   pTDFX->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
   if (pTDFX->pEnt->location.type != BUS_PCI) return FALSE;
 
+  if (xf86LoadSubModule(pScrn, "int10")) {
+    xf86Int10InfoPtr pInt;
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+               "Softbooting the board (through the int10 interface).\n");
+    pInt = xf86InitInt10(pTDFX->pEnt->index);
+    if (!pInt)
+    {
+      xf86DrvMsg(pScrn->scrnIndex, X_WARNING, 
+                 "Softbooting the board failed.\n");
+    }
+    else
+    {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+                 "Softbooting the board succeeded.\n");
+      xf86FreeInt10(pInt);
+    }
+  }
+
   pTDFX->PciInfo = xf86GetPciInfoForEntity(pTDFX->pEnt->index);
   pTDFX->PciTag = pciTag(pTDFX->PciInfo->bus, pTDFX->PciInfo->device,
 			 pTDFX->PciInfo->func);
@@ -564,7 +592,6 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   } else {
     switch (pScrn->depth) {
     case 8:
-    case 15:
     case 16:
     case 24:
       break;
@@ -1497,6 +1524,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   miInitializeBackingStore(pScreen);
   xf86SetBackingStore(pScreen);
+  xf86SetSilkenMouse(pScreen);
 
   miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
@@ -1510,11 +1538,11 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   if (!miCreateDefColormap(pScreen)) return FALSE;
 
   if (pScrn->bitsPerPixel==16) {
-    if (!xf86HandleColormaps(pScreen, 256, 8, TDFXLoadPalette16, 0,
+    if (!xf86HandleColormaps(pScreen, 256, 8, (LoadPaletteFuncPtr)TDFXLoadPalette16, 0,
 			     CMAP_PALETTED_TRUECOLOR|CMAP_RELOAD_ON_MODE_SWITCH))
       return FALSE;
   } else {
-    if (!xf86HandleColormaps(pScreen, 256, 8, TDFXLoadPalette24, 0,
+    if (!xf86HandleColormaps(pScreen, 256, 8, (LoadPaletteFuncPtr)TDFXLoadPalette24, 0,
 			     CMAP_PALETTED_TRUECOLOR|CMAP_RELOAD_ON_MODE_SWITCH))
       return FALSE;
   }
@@ -1596,11 +1624,8 @@ TDFXEnterVT(int scrnIndex, int flags) {
 
   TDFXTRACE("TDFXEnterVT start\n");
   pScrn = xf86Screens[scrnIndex];
-  pTDFX = TDFXPTR(pScrn);
-#ifdef PROP_3DFX
-  InstallFifo(pTDFX);
-#endif
 #ifdef XF86DRI
+  pTDFX = TDFXPTR(pScrn);
   if (pTDFX->directRenderingEnabled) {
     pScreen = screenInfo.screens[scrnIndex];
     DRIUnlock(pScreen);
@@ -1622,18 +1647,15 @@ TDFXLeaveVT(int scrnIndex, int flags) {
 
   TDFXTRACE("TDFXLeaveVT start\n");
   pScrn = xf86Screens[scrnIndex];
-  pTDFX = TDFXPTR(pScrn);
   hwp=VGAHWPTR(pScrn);
   TDFXRestore(pScrn);
   vgaHWLock(hwp);
   pScreen = screenInfo.screens[scrnIndex];
 #ifdef XF86DRI
+  pTDFX = TDFXPTR(pScrn);
   if (pTDFX->directRenderingEnabled) {
     DRILock(pScreen);
   }
-#endif
-#ifdef PROP_3DFX
-  TDFXShutdownPrivate(pScreen);
 #endif
 }
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_ddc.c,v 1.5 1999/08/21 13:48:34 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_ddc.c,v 1.6 1999/12/03 19:17:27 eich Exp $ */
 
 /* Everything using inb/outb, etc needs "compiler.h" */
 #include "compiler.h"
@@ -27,10 +27,12 @@ chips_ddc1Read(ScrnInfoPtr pScrn)
 {
     unsigned char ddc_mask = ((CHIPSPtr)pScrn->driverPrivate)->ddc_mask;
     CHIPSPtr cPtr = CHIPSPTR(pScrn);
+    vgaHWPtr hwp = VGAHWPTR(pScrn);
+    
     register unsigned int tmp;
 
-    while ((cPtr->readST01(cPtr)) & 0x08){};
-    while (!(cPtr->readST01(cPtr)) & 0x08){};
+    while ((hwp->readST01(hwp)) & 0x08){};
+    while (!(hwp->readST01(hwp)) & 0x08){};
     tmp = cPtr->readXR(cPtr, 0x63);
     return (tmp & ddc_mask);
 }

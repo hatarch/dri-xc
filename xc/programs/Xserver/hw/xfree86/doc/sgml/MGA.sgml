@@ -165,7 +165,7 @@ Mark Vojkovich, <it>mvojkovi@sdcc10.ucsd.edu</it>
 and:
 
 <itemize>
-<item>Andrew Vanderstock, <it>vanderaj@mail2.svhm.org.au</it>
+<item>Andrew van der Stock, <it>ajv@greebo.net</it>
 <item>Angsar Hockmann, <it>Ansgar.Hockmann@hrz.uni-dortmund.de</it>
 <item>Michael Will, <it>Michael.Will@student.uni-tuebingen.de</it>
 <item>Andrew Mileski, <it>aem@ott.hookup.net</it>
@@ -179,7 +179,7 @@ and:
 </itemize>
 
 <verb>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/MGA.sgml,v 3.8 1999/08/23 06:38:47 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/MGA.sgml,v 3.9 1999/11/19 13:54:27 hohndel Exp $
 </verb>
 
 </article>
