@@ -320,8 +320,8 @@ void __driRegisterExtensions( void )
 static GLboolean
 tdfxOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 {
-    fprintf(stderr,"***** XMesaOpenFullScreen *****\n");
 #if 0 /* When new glide3 calls exist */
+    fprintf(stderr,"***** XMesaOpenFullScreen *****\n");
     return((GLboolean)grDRISetupFullScreen(GL_TRUE));
 #else
     return GL_TRUE;
@@ -332,8 +332,8 @@ tdfxOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 static GLboolean
 tdfxCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {
-    fprintf(stderr,"***** XMesaCloseFullScreen *****\n");
 #if 0 /* When new glide3 calls exist */
+    fprintf(stderr,"***** XMesaCloseFullScreen *****\n");
     return((GLboolean)grDRISetupFullScreen(GL_FALSE));
 #else
     return GL_TRUE;
