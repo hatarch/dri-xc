@@ -492,17 +492,6 @@ void dmxInputInit(DMXInputInfo *dmxInput)
 
     if (dmxInput->gen && dmxInput->gen->enable_device)
         dmxInput->gen->enable_device(dmxInput ->gen->private);
-#if 0
-    dmxLog(dmxDebug, "%p %p\n", dmxInput->gen, dmxInput->gen->enabled_device);
-    if (dmxInput->gen && dmxInput->gen->enabled_device) {
-        int i;
-        for (i = 0; i < dmxNumScreens; i++) {
-            dmxLog(dmxDebug, "Adding commextion %d\n",
-                   XConnectionNumber(dmxScreens[i].display));
-            AddEnabledDevice(XConnectionNumber(dmxScreens[i].display));
-        }
-    }
-#endif
 
     dmxLogInput(dmxInput, "Keyboard: %s; Pointer: %s\n",
                 pKeyboard->name, pPointer->name);
@@ -511,9 +500,7 @@ void dmxInputInit(DMXInputInfo *dmxInput)
 static void dmxInputFreeLocal(DMXLocalInputInfoRec *local)
 {
     if (!local) return;
-#if 0
     if (local->destroy_private) local->destroy_private(local->private);
-#endif
     local->private   = NULL;
 }
 
