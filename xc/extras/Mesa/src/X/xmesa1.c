@@ -2435,7 +2435,7 @@ GLboolean XMesaGetBackBuffer( XMesaBuffer b,
 GLboolean XMesaGetDepthBuffer( XMesaBuffer b, GLint *width, GLint *height,
                                GLint *bytesPerValue, void **buffer )
 {
-   if ((!b->gl_buffer) || (!b->gl_buffer->Depth)) {
+   if ((!b->gl_buffer) || (!b->gl_buffer->DepthBuffer)) {
       *width = 0;
       *height = 0;
       *bytesPerValue = 0;
@@ -2446,7 +2446,7 @@ GLboolean XMesaGetDepthBuffer( XMesaBuffer b, GLint *width, GLint *height,
       *width = b->gl_buffer->Width;
       *height = b->gl_buffer->Height;
       *bytesPerValue = sizeof(GLdepth);
-      *buffer = b->gl_buffer->Depth;
+      *buffer = b->gl_buffer->DepthBuffer;
       return GL_TRUE;
    }
 }
