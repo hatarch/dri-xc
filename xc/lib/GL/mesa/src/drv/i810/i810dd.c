@@ -22,16 +22,9 @@
  *
  */
 
-/* $Id$ */
 
-
-#include "xsmesaP.h"
-#include "mesaglx/types.h"
+#include "types.h"
 #include "vbrender.h"
-#include "glx_log.h"
-
-#include "vga.h"
-#include "vgaPCI.h"
 
 #include <stdio.h>
 
@@ -53,9 +46,6 @@
 #include "dd.h"
 
 
-extern int I810ydstorg;
-extern int I810maccess;
-extern void xsmesa_setup_DD_pointers( GLcontext *ctx );
 extern int xf86VTSema;
 
 
@@ -79,11 +69,6 @@ const GLubyte *i810DDGetString( GLcontext *ctx, GLenum name )
 
 void i810DDExtensionsInit( GLcontext *ctx )
 {
-   /* CVA only available for direct contexts.
-    */
-   if (__glx_is_server) 
-      gl_extensions_disable( ctx, "GL_EXT_compiled_vertex_array" );
-
    /* No support for multitexture
     */
    if (getenv("I810_NO_MULTITEX")) {
@@ -109,8 +94,7 @@ static GLint i810GetParameteri(const GLcontext *ctx, GLint param)
    case DD_HAVE_HARDWARE_FOG:  
       return 1;
    default:
-      fprintf(stderr, "i810GetParameteri(): unknown parameter!\n");
-      return 0; /* Should I really return 0? */
+      return 0; 
    }
 }
 
@@ -122,55 +106,10 @@ GLboolean i810IsTextureResident( GLcontext *ctx, struct gl_texture_object *t )
 }
 
 
-static int i810CanUseHardware(const GLcontext *ctx)
+
+
+void i810_setup_DD_pointers( GLcontext *ctx )
 {
-   XSMesaContext xsmesa = (XSMesaContext) ctx->DriverCtx;
-   XSMesaBuffer xsmbuf = xsmesa->xsm_buffer;
-   CHECK_CONTEXT( return 0; );
-
-   if ( !i810DB || !xsmbuf->buffer == XIMAGE) {
-      return 0;
-   }
-  
-   return 1;
-}
-
-
-/*
- * if we can't hardware accelerate the context now, but could
- * before (the window was sized up to the point a buffer alloc failed)
- * then just have software mesa do everything.
- */
-void i810_setup_DD_pointers_no_accel( GLcontext *ctx ) {
-    /* disable hardware accel. */
-    i810Msg(5,"no hw accel.\n");
-
-    ctx->Driver.RenderStart  = NULL; 
-    ctx->Driver.RenderFinish = NULL; 
-    ctx->Driver.NearFar = NULL;
-    ctx->Driver.GetParameteri = NULL;
-    ctx->Driver.RasterSetup = NULL;    
-    ctx->Driver.TexEnv = NULL;
-    ctx->Driver.TexImage = NULL;
-    ctx->Driver.BindTexture = NULL;
-    ctx->Driver.DeleteTexture = NULL;
-    ctx->Driver.TexParameter = NULL;
-    
-    xsmesa_setup_DD_pointers(ctx);
-    ctx->Driver.UpdateState = i810_setup_DD_pointers;
-}
-
-
-
-void i810_setup_DD_pointers( GLcontext *ctx ) {
-
-   if ( !i810CanUseHardware(ctx) ) {
-      i810_setup_DD_pointers_no_accel( ctx );
-      return;
-   }
-
-   xsmesa_setup_DD_pointers(ctx);
-
    i810DDInitStatePointers(ctx);
    
    ctx->Driver.GetString = i810DDGetString;
@@ -194,24 +133,22 @@ void i810_setup_DD_pointers( GLcontext *ctx ) {
 
    i810DDInitSpans( ctx );
 
-   if (i810DB->ZBuffer) {
-      ctx->Driver.ReadDepthSpanFloat = i810_read_depth_span_float;
-      ctx->Driver.ReadDepthSpanInt = i810_read_depth_span_int;
-      if (ctx->Depth.Test) {
-	 switch (ctx->Depth.Func) {
-	 case GL_LESS:
-	    ctx->Driver.DepthTestSpan = i810_depth_test_span_less;
-	    ctx->Driver.DepthTestPixels = i810_depth_test_pixels_less;
-	    break;
-	 case GL_GREATER:
-	    ctx->Driver.DepthTestSpan = i810_depth_test_span_greater;
-	    ctx->Driver.DepthTestPixels = i810_depth_test_pixels_greater;
-	    break;
-	 default:
-	    ctx->Driver.DepthTestSpan = i810_depth_test_span_generic;
-	    ctx->Driver.DepthTestPixels = i810_depth_test_pixels_generic;
-	    break;
-	 }
+   ctx->Driver.ReadDepthSpanFloat = i810_read_depth_span_float;
+   ctx->Driver.ReadDepthSpanInt = i810_read_depth_span_int;
+   if (ctx->Depth.Test) {
+      switch (ctx->Depth.Func) {
+      case GL_LESS:
+	 ctx->Driver.DepthTestSpan = i810_depth_test_span_less;
+	 ctx->Driver.DepthTestPixels = i810_depth_test_pixels_less;
+	 break;
+      case GL_GREATER:
+	 ctx->Driver.DepthTestSpan = i810_depth_test_span_greater;
+	 ctx->Driver.DepthTestPixels = i810_depth_test_pixels_greater;
+	 break;
+      default:
+	 ctx->Driver.DepthTestSpan = i810_depth_test_span_generic;
+	 ctx->Driver.DepthTestPixels = i810_depth_test_pixels_generic;
+	 break;
       }
    }
 

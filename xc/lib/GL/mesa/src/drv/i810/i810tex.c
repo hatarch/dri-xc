@@ -22,8 +22,6 @@
  *
  */
 
-/* $Id$ */
-
 #include "xsmesaP.h"
 #include <stdlib.h>
 #include <stdio.h>
@@ -953,13 +951,11 @@ void i810UpdateTextureState( GLcontext *ctx )
 
 void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 {
-   if (!i810Ctx) 
-      return;
-   
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
 
    if (pname == GL_TEXTURE_ENV_MODE) {
 
-      i810Ctx->new_state |= I810_NEW_TEXTURE;
+      imesa->new_state |= I810_NEW_TEXTURE;
 
    } else if (pname == GL_TEXTURE_ENV_COLOR) {
 
@@ -969,11 +965,11 @@ void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param )
       GLuint col;
 
       FLOAT_RGBA_TO_UBYTE_RGBA(texUnit->EnvColor, c);
-      col = i810PackColor(c[0],c[1],c[2],c[3]);
+      col = (c[3]<<24) | (c[0]<<16) | (c[1]<<8) | (c[2]);
     
-      if (i810DB->Setup[I810_CTXREG_CF1] != col) {
-	 i810DB->Setup[I810_CTXREG_CF1] = col;      
-	 i810Ctx->reg_dirty |= (1<<I810_CTXREG_CF1);
+      if (imesa->Setup[I810_CTXREG_CF1] != col) {
+	 imesa->Setup[I810_CTXREG_CF1] = col;      
+	 imesa->reg_dirty |= (1<<I810_CTXREG_CF1);
       }
    } 
 }
@@ -985,6 +981,7 @@ void i810TexImage( GLcontext *ctx,
 		   GLint internalFormat,
 		   const struct gl_texture_image *image )
 {
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
    i810TextureObjectPtr t;
 
    CHECK_CONTEXT( return; );
@@ -1001,9 +998,9 @@ void i810TexImage( GLcontext *ctx,
    t = (i810TextureObjectPtr) tObj->DriverData;
    if (t) {
       /* if this is the current object, it will force an update */
-      i810DestroyTexObj( i810Ctx, t );
+      i810DestroyTexObj( imesa, t );
       tObj->DriverData = 0;
-      i810Ctx->new_state |= I810_NEW_TEXTURE;
+      imesa->new_state |= I810_NEW_TEXTURE;
    }
 }
 
@@ -1014,6 +1011,7 @@ void i810TexSubImage( GLcontext *ctx, GLenum target,
 		      GLint internalFormat,
 		      const struct gl_texture_image *image ) 
 {
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
    i810TextureObjectPtr t;
    i810Msg(10,"i810TexSubImage():\n");
    i810Msg(10,"  Size: %d,%d of %d,%d; Level %d\n",
@@ -1027,9 +1025,9 @@ void i810TexSubImage( GLcontext *ctx, GLenum target,
    
    t = (i810TextureObjectPtr) tObj->DriverData;
    if (t) {
-      i810DestroyTexObj( i810Ctx, t );
+      i810DestroyTexObj( imesa, t );
       tObj->DriverData = 0;
-      i810Ctx->new_state |= I810_NEW_TEXTURE;
+      imesa->new_state |= I810_NEW_TEXTURE;
       i810glx.c_textureSwaps++;
    }
 }
@@ -1039,8 +1037,7 @@ void i810TexParameter( GLcontext *ctx, GLenum target,
 		      GLenum pname, const GLfloat *params )
 {
    i810TextureObjectPtr t = (i810TextureObjectPtr) tObj->DriverData;
-
-   CHECK_CONTEXT( return; );
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
 
    if (!t || target != GL_TEXTURE_2D)
       return;
@@ -1063,38 +1060,38 @@ void i810TexParameter( GLcontext *ctx, GLenum target,
    default:
       return;
    }
-   i810Ctx->new_state |= I810_NEW_TEXTURE;
+   imesa->new_state |= I810_NEW_TEXTURE;
 }
 
 void i810BindTexture( GLcontext *ctx, GLenum target,
 		     struct gl_texture_object *tObj )
 {
-   CHECK_CONTEXT( return; );
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
 
    if (target != GL_TEXTURE_2D)
       return;
 
-   i810Ctx->new_state |= I810_NEW_TEXTURE;
+   imesa->new_state |= I810_NEW_TEXTURE;
 }
 
 void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
 {
    i810TextureObjectPtr t = (i810TextureObjectPtr)tObj->DriverData;
-   CHECK_CONTEXT( return; );
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
 
-   i810DestroyTexObj(i810Ctx,t);
+   i810DestroyTexObj(imesa,t);
    tObj->DriverData=0;
 }
 
 void i810UpdateTexturePalette( GLcontext *ctx, struct gl_texture_object *tObj )
 {
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
    i810TextureObjectPtr t;
    GLushort *dst;
    GLubyte *src;
    int i, size, next;
    GLenum format;
 
-   CHECK_CONTEXT( return; );
 
    return;
 
@@ -1112,10 +1109,10 @@ void i810UpdateTexturePalette( GLcontext *ctx, struct gl_texture_object *tObj )
    else
    {
       /* shared palette */
-      i810Ctx->GlobalPaletteUpdated = 1;
+      imesa->GlobalPaletteUpdated = 1;
       size = ctx->Texture.PaletteSize;
       format = ctx->Texture.PaletteFormat;
-      dst = i810Ctx->GlobalPalette;
+      dst = imesa->GlobalPalette;
       src = (GLubyte *) ctx->Texture.Palette;
     
       i810Msg(8, "i810UpdateTexturePalette(): size %d intFormat %x format %x\n",

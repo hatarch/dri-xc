@@ -22,8 +22,6 @@
  *
  */
 
-/* $Id$ */
-
 
 #ifndef I810CONTEXT_INC
 #define I810CONTEXT_INC
@@ -43,8 +41,6 @@
 
 
 
-/* For i810Ctx->new_state.
- */
 #define I810_NEW_TEXTURE 0x20
 #define I810_NEW_CONTEXT 0x100
 
@@ -101,7 +97,24 @@ struct i810_context_t {
     * completely on the fly:
     */
    GLuint LcsCullMode;
+
+   /* For mono span and pixel funcs.
+    */
+   GLushort CurrentColor;
+
+   /* DRI crap:
+    */
+   drmContext hHWContext;
+   int numClipRects;
+   XF86DRIClipRectPtr pClipRects;
+
+   i810ScreenPrivate *i810ScrnPriv; /* private this private that - its
+                                       all fucking private */
 };
+
+typedef struct i810_context_t i810Context;
+typedef struct i810_context_t *i810ContextPtr;
+
 
 i810ContextPtr i810CreateContext(GLcontext *ctx); /* Do I need visual info? */
 int i810DestroyContext(i810ContextPtr ctx);
@@ -114,15 +127,5 @@ extern GLuint i810DDRegisterPipelineStages( struct gl_pipeline_stage *out,
 extern GLboolean i810DDBuildPrecalcPipeline( GLcontext *ctx );
 
 
-/* i810DB will be invalid when the frame buffer have to be reallocate
- * but there was not enough video memory avialable. 
- * TODO: fix this.
- */
-#define CHECK_CONTEXT(x) do {			\
-  if (!i810Ctx || !i810DB) {	\
-    fprintf(stderr, "CHECK_CONTEXT failed in %s\n", __FUNCTION__); \
-    x						\
-  }						\
-} while(0)
 
 #endif

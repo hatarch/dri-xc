@@ -217,16 +217,6 @@ void i810DmaResetBuffer( void ) {
 
 	if (i810glx.dma_buffer_age < i810glx.dma_buffer->texture_age) 
 		i810glx.dma_buffer_age = i810glx.dma_buffer->texture_age; 
-
-
-	/* This is required because each dma buffer is finished by a
-	 * return to 2d state, as expected by the X server.  Could
-	 * alternately do the stuff to make the fallback inside the
-	 * signal handler, but this way is nicer if we ever support
-	 * multiple direct clients.
-	 */
-/*  	if (i810Ctx)  */
-/*  		i810Ctx->new_state |= I810_NEW_CONTEXT; */
 }
 
 
@@ -422,14 +412,6 @@ void i810DmaOverflow( int newDwords ) {
 	/* flush all the current commands so we will have another
            empty buffer */
 	i810DmaFlush();
-
-	/* Overflow can happen anywhere, so normal update mechanisms
-	 * aren't sufficient.
-	if (i810Ctx) {
-		i810Ctx->new_state |= I810_NEW_CONTEXT;
-		i810DDUpdateHwState( i810Ctx->gl_ctx );
-	}
-	 */
 
 	i810glx.c_overflows++;
 
