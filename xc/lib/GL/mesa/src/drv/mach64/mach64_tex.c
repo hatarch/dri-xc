@@ -51,6 +51,7 @@ static void mach64SetTexWrap( mach64TextureObjectPtr t,
 {
    switch ( swrap ) {
    case GL_CLAMP:
+   case GL_CLAMP_TO_EDGE:
       t->ClampS = GL_TRUE;
       break;
    case GL_REPEAT:
@@ -60,6 +61,7 @@ static void mach64SetTexWrap( mach64TextureObjectPtr t,
 
    switch ( twrap ) {
    case GL_CLAMP:
+   case GL_CLAMP_TO_EDGE:
       t->ClampT = GL_TRUE;
       break;
    case GL_REPEAT:
@@ -402,7 +404,10 @@ static void mach64DDTexEnv( GLcontext *ctx, GLenum target,
 #if 0
    case GL_TEXTURE_ENV_COLOR:
       texUnit = &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
-      FLOAT_RGBA_TO_UBYTE_RGBA( c, texUnit->EnvColor );
+      CLAMPED_FLOAT_TO_UBYTE( c[0], texUnit->EnvColor[0] );
+      CLAMPED_FLOAT_TO_UBYTE( c[1], texUnit->EnvColor[1] );
+      CLAMPED_FLOAT_TO_UBYTE( c[2], texUnit->EnvColor[2] );
+      CLAMPED_FLOAT_TO_UBYTE( c[3], texUnit->EnvColor[3] );
       mmesa->env_color = mach64PackColor( 32, c[0], c[1], c[2], c[3] );
       if ( mmesa->setup.constant_color_c != mmesa->env_color ) {
 	 FLUSH_BATCH( mmesa );
@@ -416,7 +421,9 @@ static void mach64DDTexEnv( GLcontext *ctx, GLenum target,
 	  */
 	 mmesa->blend_flags &= ~MACH64_BLEND_ENV_COLOR;
 	 if ( mmesa->env_color != 0x00000000 &&
-	      mmesa->env_color != 0xff000000 ) {
+	      mmesa->env_color != 0xff000000 &&
+	      mmesa->env_color != 0x00ffffff &&
+	      mmesa->env_color != 0xffffffff )) {	
 	    mmesa->blend_flags |= MACH64_BLEND_ENV_COLOR;
 	 }
       }
