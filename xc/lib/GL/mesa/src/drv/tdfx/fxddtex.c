@@ -931,7 +931,8 @@ fxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
     dstWidth = texImage->Width * wScale;
     dstHeight = texImage->Height * hScale;
     if (isCompressedFormat) {
-        texsize = fxDDCompressedImageSize(texImage->IntFormat,
+        texsize = fxDDCompressedImageSize(ctx,
+                                          texImage->IntFormat,
                                           2,
                                           texImage->Width,
                                           texImage->Height,
@@ -1306,7 +1307,8 @@ fxDDCompressedTexImage2D( GLcontext *ctx, GLenum target,
     /* housekeeping */
     _mesa_set_teximage_component_sizes(intFormat, texImage);
 
-    texsize = fxDDCompressedImageSize(texImage->IntFormat,
+    texsize = fxDDCompressedImageSize(ctx,
+                                      texImage->IntFormat,
                                       2,
                                       texImage->Width,
                                       texImage->Height,
@@ -1596,7 +1598,7 @@ fxDDBaseCompressedTexFormat(GLcontext *ctx,
  * function pointer.
  */
 GLboolean
-fxDDIsCompressedFormat(GLint      internalFormat)
+fxDDIsCompressedFormat(GLcontext *ctx, GLint internalFormat)
 {
     return(fxDDIsCompressedFormatMacro(internalFormat));
 }
@@ -1614,7 +1616,8 @@ fxDDIsCompressedFormat(GLint      internalFormat)
  * exactly the right parameters.
  */
 GLsizei
-fxDDCompressedImageSize(GLenum intFormat,
+fxDDCompressedImageSize(GLcontext *ctx,
+                        GLenum intFormat,
                         GLuint numDimensions,
                         GLuint width, 
                         GLuint height,

@@ -64,7 +64,7 @@ extern GLint fxDDBaseCompressedTexFormat(GLcontext *ctx,
      ((internalFormat) == GL_COMPRESSED_RGBA_FXT1_3DFX))
 #define fxDDIsCompressedGlideFormatMacro(internalFormat) \
     ((internalFormat) == GR_TEXFMT_ARGB_CMP_FXT1)
-extern GLboolean fxDDIsCompressedFormat(GLint      internalFormat);
+extern GLboolean fxDDIsCompressedFormat(GLcontext *ctx, GLint internalFormat);
 
 extern void fxDDTexEnv(GLcontext *, GLenum, GLenum, const GLfloat *);
 
@@ -88,7 +88,8 @@ extern void fxDDTexUseGlbPalette(GLcontext *, GLboolean);
  * We return 0 if we can't calculate the size.
  */
 
-extern GLsizei fxDDCompressedImageSize(GLenum internalFormat,
+extern GLsizei fxDDCompressedImageSize(GLcontext *ctx,
+                                       GLenum internalFormat,
                                        GLuint numDimensions,
                                        GLuint width,
                                        GLuint height,
