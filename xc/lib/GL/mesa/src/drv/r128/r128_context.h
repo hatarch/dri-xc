@@ -122,8 +122,6 @@ struct r128_context {
    GLint		lastTexAge[R128_NR_TEX_HEAPS];
    GLint		lastTexHeap;
 
-   CARD32		lastSwapAge;	/* Throttle runaway apps */
-
    /* Current rendering state, fallbacks
     */
    points_func		PointsFunc;

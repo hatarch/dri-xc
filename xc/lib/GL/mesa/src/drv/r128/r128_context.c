@@ -94,7 +94,6 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128ctx->DepthSize   = glVisual->DepthBits;
     r128ctx->StencilSize = glVisual->StencilBits;
 
-    r128ctx->lastSwapAge = 0;
     r128ctx->useFastPath = GL_FALSE;
     r128ctx->lod_bias = 0x3f;
     r128ctx->vert_buf = NULL;

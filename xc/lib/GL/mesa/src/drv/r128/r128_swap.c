@@ -170,13 +170,13 @@ static void delay( void ) {
 static int r128WaitForFrameCompletion( r128ContextPtr r128ctx )
 {
    unsigned char *R128MMIO = r128ctx->r128Screen->mmio;
-   CARD32 swapAge;
+   CARD32 frame;
    int i;
    int wait = 0;
 
    while ( 1 ) {
-      swapAge = INREG( R128_SWAP_AGE_REG );
-      if ( r128ctx->lastSwapAge <= swapAge ) {
+      frame = INREG( R128_LAST_FRAME_REG );
+      if ( r128ctx->sarea->last_frame <= frame ) {
 	 break;
       }
 
@@ -187,12 +187,8 @@ static int r128WaitForFrameCompletion( r128ContextPtr r128ctx )
       }
    }
 
-   /* Increment the frame counter */
-   r128ctx->lastSwapAge = swapAge + 1;
-
    return wait;
 }
-
 
 
 /* Copy the back color buffer to the front color buffer */
@@ -210,6 +206,15 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
    FLUSH_BATCH( r128ctx );
 
    LOCK_HARDWARE( r128ctx );
+
+   /* Throttle the frame rate -- only allow one pending swap buffers
+    * request at a time.
+    */
+   if ( !r128WaitForFrameCompletion( r128ctx ) ) {
+      r128ctx->hardwareWentIdle = 1;
+   } else {
+      r128ctx->hardwareWentIdle = 0;
+   }
 
    for ( i = 0 ; i < r128ctx->numClipRects ; ) {
       GLint nr = MIN2( i + R128_NR_SAREA_CLIPRECTS , r128ctx->numClipRects );
@@ -230,75 +235,6 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
 	 exit( 1 );
       }
    }
-
-#if 0
-   switch ( r128ctx->BufferSize ) {
-   case 16:
-      dst_bpp = R128_GMC_DST_16BPP;
-      break;
-   case 24:
-      dst_bpp = R128_GMC_DST_24BPP;
-      break;
-   case 32:
-   default:
-      dst_bpp = R128_GMC_DST_32BPP;
-      break;
-   }
-
-   LOCK_HARDWARE( r128ctx );
-
-   /* Throttle the frame rate -- only allow one pending swap buffers
-    * request at a time.
-    */
-   if ( !r128WaitForFrameCompletion( r128ctx ) ) {
-      r128ctx->hardwareWentIdle = 1;
-   } else {
-      r128ctx->hardwareWentIdle = 0;
-   }
-
-#if ENABLE_PERF_BOXES
-   /* Draw the performance boxes */
-   r128PerformanceBoxesLocked( r128ctx );
-#endif
-
-   /* Init the clip rects here in case they changed during the
-      LOCK_HARDWARE macro */
-   c  = dPriv->pClipRects;
-   nc = dPriv->numClipRects;
-
-   /* Cycle through the clip rects */
-   while ( nc-- ) {
-      int fx = c[nc].x1;
-      int fy = c[nc].y1;
-      int fw = c[nc].x2 - fx;
-      int fh = c[nc].y2 - fy;
-      int bx = fx + r128ctx->r128Screen->backX;
-      int by = fy + r128ctx->r128Screen->backY;
-
-      fx += r128ctx->r128Screen->frontX;
-      fy += r128ctx->r128Screen->frontY;
-
-      R128CCE3( R128_CCE_PACKET3_CNTL_BITBLT_MULTI, 3 );
-      R128CCE( R128_GMC_BRUSH_NONE
-	       | R128_GMC_SRC_DATATYPE_COLOR
-	       | R128_DP_SRC_SOURCE_MEMORY
-	       | dst_bpp
-	       | R128_ROP3_S
-	       | R128_GMC_CLR_CMP_CNTL_DIS
-	       | R128_GMC_AUX_CLIP_DIS
-	       | R128_GMC_WR_MSK_DIS );
-
-      R128CCE( (bx << 16) | by );
-      R128CCE( (fx << 16) | fy );
-      R128CCE( (fw << 16) | fh );
-
-   }
-
-   R128CCE0( R128_CCE_PACKET0, R128_SWAP_AGE_REG, 0 );
-   R128CCE( r128ctx->lastSwapAge );
-
-   R128CCE_SUBMIT_PACKET();
-#endif
 
    UNLOCK_HARDWARE( r128ctx );
 

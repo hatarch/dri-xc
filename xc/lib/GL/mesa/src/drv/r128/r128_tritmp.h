@@ -53,7 +53,7 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 #endif
 
 #if (IND & R128_TWOSIDE_BIT)
-   int c[3];
+   GLuint c[3];
 #endif
 
    v[0] = &r128verts[e0];
@@ -79,12 +79,12 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 	 GLuint  facing        = (cc > 0.0) ^ ctx->Polygon.FrontBit;
 	 GLubyte (*vbcolor)[4] = VB->Color[facing]->data;
 	 if (IND & R128_FLAT_BIT) {
-	    R128_COLOR((char *)&v[0]->ui[4], vbcolor[pv]);
+	    R128_COLOR( (char *)&v[0]->ui[4], vbcolor[pv] );
 	    v[2]->ui[4] = v[1]->ui[4] = v[0]->ui[4];
 	 } else {
-	    R128_COLOR((char *)&v[0]->ui[4], vbcolor[e0]);
-	    R128_COLOR((char *)&v[1]->ui[4], vbcolor[e1]);
-	    R128_COLOR((char *)&v[2]->ui[4], vbcolor[e2]);
+	    R128_COLOR( (char *)&v[0]->ui[4], vbcolor[e0] );
+	    R128_COLOR( (char *)&v[1]->ui[4], vbcolor[e1] );
+	    R128_COLOR( (char *)&v[2]->ui[4], vbcolor[e2] );
 	 }
       }
 #endif
@@ -132,11 +132,107 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 
 
 static void TAG(quad)( GLcontext *ctx,
-		       GLuint v0, GLuint v1, GLuint v2, GLuint v3,
+		       GLuint e0, GLuint e1, GLuint e2, GLuint e3,
 		       GLuint pv )
 {
-   TAG(triangle)( ctx, v0, v1, v3, pv );
-   TAG(triangle)( ctx, v1, v2, v3, pv );
+#if 0
+   TAG(triangle)( ctx, e0, e1, e3, pv );
+   TAG(triangle)( ctx, e1, e2, e3, pv );
+#else
+   r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+   struct vertex_buffer *VB = ctx->VB;
+   r128VertexPtr r128verts = R128_DRIVER_DATA(VB)->verts;
+   r128Vertex *v[4];
+
+#if (IND & R128_OFFSET_BIT)
+   GLfloat offset;
+   GLfloat z[4];
+#endif
+
+#if (IND & R128_TWOSIDE_BIT)
+   int c[4];
+#endif
+
+   v[0] = &r128verts[e0];
+   v[1] = &r128verts[e1];
+   v[2] = &r128verts[e2];
+   v[3] = &r128verts[e3];
+
+#if (IND & R128_TWOSIDE_BIT)
+   c[0] = v[0]->ui[4];
+   c[1] = v[1]->ui[4];
+   c[2] = v[2]->ui[4];
+   c[3] = v[3]->ui[4];
+#endif
+
+#if (IND & (R128_TWOSIDE_BIT | R128_OFFSET_BIT))
+   {
+      GLfloat ex = v[0]->v.x - v[2]->v.x;
+      GLfloat ey = v[0]->v.y - v[2]->v.y;
+      GLfloat fx = v[1]->v.x - v[2]->v.x;
+      GLfloat fy = v[1]->v.y - v[2]->v.y;
+      GLfloat cc  = ex*fy - ey*fx;
+
+#if (IND & R128_TWOSIDE_BIT)
+      {
+	 GLuint  facing        = (cc > 0.0) ^ ctx->Polygon.FrontBit;
+	 GLubyte (*vbcolor)[4] = VB->Color[facing]->data;
+	 if (IND & R128_FLAT_BIT) {
+	    R128_COLOR((char *)&v[0]->ui[4], vbcolor[pv]);
+	    v[3]->ui[4] = v[2]->ui[4] = v[1]->ui[4] = v[0]->ui[4];
+	 } else {
+	    R128_COLOR((char *)&v[0]->ui[4], vbcolor[e0]);
+	    R128_COLOR((char *)&v[1]->ui[4], vbcolor[e1]);
+	    R128_COLOR((char *)&v[2]->ui[4], vbcolor[e2]);
+	    R128_COLOR((char *)&v[3]->ui[4], vbcolor[e3]);
+	 }
+      }
+#endif
+
+#if (IND & R128_OFFSET_BIT)
+      {
+	 offset = ctx->Polygon.OffsetUnits * r128ctx->depth_scale;
+	 z[0] = v[0]->v.z;
+	 z[1] = v[1]->v.z;
+	 z[2] = v[2]->v.z;
+	 z[3] = v[3]->v.z;
+	 if (cc * cc > 1e-16) {
+	    GLfloat ez     = z[0] - z[2];
+	    GLfloat fz     = z[1] - z[2];
+	    GLfloat a      = ey*fz - ez*fy;
+	    GLfloat b      = ez*fx - ex*fz;
+	    GLfloat ic     = 1.0 / cc;
+	    GLfloat ac     = a * ic;
+	    GLfloat bc     = b * ic;
+	    if (ac < 0.0f) ac = -ac;
+	    if (bc < 0.0f) bc = -bc;
+	    offset += MAX2(ac, bc) * ctx->Polygon.OffsetFactor;
+	 }
+	 v[0]->v.z += offset;
+	 v[1]->v.z += offset;
+	 v[2]->v.z += offset;
+	 v[3]->v.z += offset;
+      }
+#endif
+   }
+#endif
+
+   r128_draw_quad( r128ctx, v[0], v[1], v[2], v[3] );
+
+#if (IND & R128_OFFSET_BIT)
+   v[0]->v.z = z[0];
+   v[1]->v.z = z[1];
+   v[2]->v.z = z[2];
+   v[3]->v.z = z[3];
+#endif
+
+#if (IND & R128_TWOSIDE_BIT)
+   v[0]->ui[4] = c[0];
+   v[1]->ui[4] = c[1];
+   v[2]->ui[4] = c[2];
+   v[3]->ui[4] = c[3];
+#endif
+#endif
 }
 
 
@@ -150,17 +246,69 @@ static void TAG(quad)( GLcontext *ctx,
  * harness.
  */
 static void TAG(line)( GLcontext *ctx,
-		       GLuint v0, GLuint v1,
+		       GLuint e0, GLuint e1,
 		       GLuint pv )
 {
-   r128ContextPtr  r128ctx   = R128_CONTEXT(ctx);
-   r128VertexPtr   r128verts = R128_DRIVER_DATA(ctx->VB)->verts;
-   float           width     = ctx->Line.Width;
+   r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+   r128VertexPtr r128verts = R128_DRIVER_DATA(ctx->VB)->verts;
+   GLfloat width = ctx->Line.Width;
+   r128Vertex *v[2];
+
+#if (IND & R128_OFFSET_BIT)
+   GLfloat offset;
+   GLfloat z[2];
+#endif
+#if (IND & R128_TWOSIDE_BIT)
+   int c[2];
+#endif
+
+   v[0] = &r128verts[e0];
+   v[1] = &r128verts[e1];
+
+#if (IND & R128_TWOSIDE_BIT)
+   c[0] = v[0]->ui[4];
+   c[1] = v[1]->ui[4];
+#endif
+
+#if (IND & R128_TWOSIDE_BIT)
+   {
+      GLubyte (*vbcolor)[4] = ctx->VB->ColorPtr->data;
+      if (IND & R128_FLAT_BIT) {
+	 R128_COLOR( (char *)&v[0]->ui[4], vbcolor[pv] );
+	 v[1]->ui[4] = v[0]->ui[4];
+      } else {
+	 R128_COLOR( (char *)&v[0]->ui[4], vbcolor[e0] );
+	 R128_COLOR( (char *)&v[1]->ui[4], vbcolor[e1] );
+      }
+   }
+#endif
+
+#if (IND & R128_OFFSET_BIT)
+   offset = ctx->LineZoffset * r128ctx->depth_scale;
+   z[0] = v[0]->v.z;
+   z[1] = v[1]->v.z;
+   v[0]->v.z += offset;
+   v[1]->v.z += offset;
+#endif
+
+   r128_draw_line( r128ctx, v[0], v[1], width );
+
+#if (IND & R128_OFFSET_BIT)
+   v[0]->v.z = z[0];
+   v[1]->v.z = z[1];
+#endif
+
+#if (IND & R128_TWOSIDE_BIT)
+   v[0]->ui[4] = c[0];
+   v[1]->ui[4] = c[1];
+#endif
+
+#if 0
 
 
    if (IND & (R128_TWOSIDE_BIT|R128_FLAT_BIT|R128_OFFSET_BIT)) {
-      r128Vertex tmp0 = r128verts[v0];
-      r128Vertex tmp1 = r128verts[v1];
+      r128Vertex tmp0 = r128verts[e0];
+      r128Vertex tmp1 = r128verts[e1];
 
       if (IND & R128_TWOSIDE_BIT) {
 	 GLubyte (*vbcolor)[4] = ctx->VB->ColorPtr->data;
@@ -169,8 +317,8 @@ static void TAG(line)( GLcontext *ctx,
  	    R128_COLOR((char *)&tmp0.v.color, vbcolor[pv]);
 	    *(int *)&tmp1.v.color = *(int *)&tmp0.v.color;
 	 } else {
-	    R128_COLOR((char *)&tmp0.v.color, vbcolor[v0]);
-	    R128_COLOR((char *)&tmp1.v.color, vbcolor[v1]);
+	    R128_COLOR((char *)&tmp0.v.color, vbcolor[e0]);
+	    R128_COLOR((char *)&tmp1.v.color, vbcolor[e1]);
 	 }
       } else if (IND & R128_FLAT_BIT) {
 	 *(int *)&tmp0.v.color = *(int *)&r128verts[pv].v.color;
@@ -185,8 +333,9 @@ static void TAG(line)( GLcontext *ctx,
 
       r128_draw_line( r128ctx, &tmp0, &tmp1, width );
    } else {
-      r128_draw_line( r128ctx, &r128verts[v0], &r128verts[v1], width );
+      r128_draw_line( r128ctx, &r128verts[e0], &r128verts[e1], width );
    }
+#endif
 }
 
 /* Draw a set of points.  Note that the device-dependent vertex data

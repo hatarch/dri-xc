@@ -55,39 +55,106 @@ static __inline void r128_draw_triangle( r128ContextPtr r128ctx,
 					 r128Vertex *v1,
 					 r128Vertex *v2 )
 {
-    int vertsize = r128ctx->vertsize;
-    CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 3 * vertsize );
-    int j;
+   int vertsize = r128ctx->vertsize;
+   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 3 * vertsize );
+   int j;
 
 #if defined (USE_X86_ASM)
-    /* GTH: We can safely assume the vertex stride is some number of
-     * dwords, and thus a "rep movsd" is okay.  The vb pointer is
-     * automagically updated with this instruction, so we don't have
-     * to manually take care of incrementing it.
-     */
-    __asm__ __volatile__( "rep ; movsl"
-			  : "=%c" (j)
-			  : "0" (vertsize), "D" ((long)vb), "S" ((long)v0)
-			  : "memory" );
-    __asm__ __volatile__( "rep ; movsl"
-			  : "=%c" (j)
-			  : "0" (vertsize), "S" ((long)v1)
-			  : "memory" );
-    __asm__ __volatile__( "rep ; movsl"
-			  : "=%c" (j)
-			  : "0" (vertsize), "S" ((long)v2)
-			  : "memory" );
+   /* GTH: We can safely assume the vertex stride is some number of
+    * dwords, and thus a "rep movsd" is okay.  The vb pointer is
+    * automagically updated with this instruction, so we don't have
+    * to manually take care of incrementing it.
+    */
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v0)
+			 : "memory" );
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "S" ((long)v1)
+			 : "memory" );
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "S" ((long)v2)
+			 : "memory" );
 #else
-    for (j = 0 ; j < vertsize ; j++)
-        vb[j] = v0->ui[j];
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = v0->ui[j];
 
-    vb += vertsize;
-    for (j = 0 ; j < vertsize ; j++)
-        vb[j] = v1->ui[j];
+   vb += vertsize;
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = v1->ui[j];
 
-    vb += vertsize;
-    for (j = 0 ; j < vertsize ; j++)
-        vb[j] = v2->ui[j];
+   vb += vertsize;
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = v2->ui[j];
+#endif
+}
+
+/* Draw a quad from the vertices in the vertex buffer */
+static __inline void r128_draw_quad( r128ContextPtr r128ctx,
+				     r128Vertex *v0,
+				     r128Vertex *v1,
+				     r128Vertex *v2,
+				     r128Vertex *v3 )
+{
+   int vertsize = r128ctx->vertsize;
+   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
+   int j;
+
+#if defined (USE_X86_ASM)
+   /* GTH: We can safely assume the vertex stride is some number of
+    * dwords, and thus a "rep movsd" is okay.  The vb pointer is
+    * automagically updated with this instruction, so we don't have
+    * to manually take care of incrementing it.
+    */
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)v0)
+			 : "memory" );
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "S" ((long)v1)
+			 : "memory" );
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "S" ((long)v3)
+			 : "memory" );
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "S" ((long)v1)
+			 : "memory" );
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "S" ((long)v2)
+			 : "memory" );
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "S" ((long)v3)
+			 : "memory" );
+#else
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = v0->ui[j];
+
+   vb += vertsize;
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = v1->ui[j];
+
+   vb += vertsize;
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = v3->ui[j];
+
+   vb += vertsize;
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = v1->ui[j];
+
+   vb += vertsize;
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = v2->ui[j];
+
+   vb += vertsize;
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = v3->ui[j];
 #endif
 }
 
@@ -97,101 +164,101 @@ static __inline void r128_draw_line( r128ContextPtr r128ctx,
 				     r128Vertex *tmp1,
 				     float width )
 {
-    int vertsize = r128ctx->vertsize;
-    CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
-    float dx, dy, ix, iy;
-    int j;
+   int vertsize = r128ctx->vertsize;
+   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
+   float dx, dy, ix, iy;
+   int j;
 
-    dx = tmp0->v.x - tmp1->v.x;
-    dy = tmp0->v.y - tmp1->v.y;
+   dx = tmp0->v.x - tmp1->v.x;
+   dy = tmp0->v.y - tmp1->v.y;
 
-    ix = width * .5; iy = 0;
+   ix = width * .5; iy = 0;
 
-    if ((ix<.5) && (ix>0.1)) ix = .5; /* I want to see lines with width
-					 0.5 also */
+   if ((ix<.5) && (ix>0.1)) ix = .5; /* I want to see lines with width
+					0.5 also */
 
-    if (dx * dx > dy * dy) {
-        iy = ix; ix = 0;
-    }
+   if (dx * dx > dy * dy) {
+      iy = ix; ix = 0;
+   }
 
-    *(float *)&vb[0] = tmp0->v.x - ix;
-    *(float *)&vb[1] = tmp0->v.y - iy;
-    for (j = 2 ; j < vertsize ; j++)
-        vb[j] = tmp0->ui[j];
-    vb += vertsize;
+   *(float *)&vb[0] = tmp0->v.x - ix;
+   *(float *)&vb[1] = tmp0->v.y - iy;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp0->ui[j];
+   vb += vertsize;
 
-    *(float *)&vb[0] = tmp1->v.x + ix;
-    *(float *)&vb[1] = tmp1->v.y + iy;
-    for (j = 2 ; j < vertsize ; j++)
-        vb[j] = tmp1->ui[j];
-    vb += vertsize;
+   *(float *)&vb[0] = tmp1->v.x + ix;
+   *(float *)&vb[1] = tmp1->v.y + iy;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp1->ui[j];
+   vb += vertsize;
 
-    *(float *)&vb[0] = tmp0->v.x + ix;
-    *(float *)&vb[1] = tmp0->v.y + iy;
-    for (j = 2 ; j < vertsize ; j++)
-        vb[j] = tmp0->ui[j];
-    vb += vertsize;
+   *(float *)&vb[0] = tmp0->v.x + ix;
+   *(float *)&vb[1] = tmp0->v.y + iy;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp0->ui[j];
+   vb += vertsize;
 
-    *(float *)&vb[0] = tmp0->v.x - ix;
-    *(float *)&vb[1] = tmp0->v.y - iy;
-    for (j = 2 ; j < vertsize ; j++)
-        vb[j] = tmp0->ui[j];
-    vb += vertsize;
+   *(float *)&vb[0] = tmp0->v.x - ix;
+   *(float *)&vb[1] = tmp0->v.y - iy;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp0->ui[j];
+   vb += vertsize;
 
-    *(float *)&vb[0] = tmp1->v.x - ix;
-    *(float *)&vb[1] = tmp1->v.y - iy;
-    for (j = 2 ; j < vertsize ; j++)
-        vb[j] = tmp1->ui[j];
-    vb += vertsize;
+   *(float *)&vb[0] = tmp1->v.x - ix;
+   *(float *)&vb[1] = tmp1->v.y - iy;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp1->ui[j];
+   vb += vertsize;
 
-    *(float *)&vb[0] = tmp1->v.x + ix;
-    *(float *)&vb[1] = tmp1->v.y + iy;
-    for (j = 2 ; j < vertsize ; j++)
-        vb[j] = tmp1->ui[j];
+   *(float *)&vb[0] = tmp1->v.x + ix;
+   *(float *)&vb[1] = tmp1->v.y + iy;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp1->ui[j];
 }
 
 /* Draw a point from the vertices in the vertex buffer */
 static __inline void r128_draw_point( r128ContextPtr r128ctx,
 				      r128Vertex *tmp, float sz )
 {
-    int vertsize = r128ctx->vertsize;
-    CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
-    int j;
+   int vertsize = r128ctx->vertsize;
+   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
+   int j;
 
-    *(float *)&vb[0] = tmp->v.x - sz;
-    *(float *)&vb[1] = tmp->v.y - sz;
-    for (j = 2 ; j < vertsize ; j++)
-	vb[j] = tmp->ui[j];
-    vb += vertsize;
+   *(float *)&vb[0] = tmp->v.x - sz;
+   *(float *)&vb[1] = tmp->v.y - sz;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
 
-    *(float *)&vb[0] = tmp->v.x + sz;
-    *(float *)&vb[1] = tmp->v.y - sz;
-    for (j = 2 ; j < vertsize ; j++)
-	vb[j] = tmp->ui[j];
-    vb += vertsize;
+   *(float *)&vb[0] = tmp->v.x + sz;
+   *(float *)&vb[1] = tmp->v.y - sz;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
 
-    *(float *)&vb[0] = tmp->v.x + sz;
-    *(float *)&vb[1] = tmp->v.y + sz;
-    for (j = 2 ; j < vertsize ; j++)
-	vb[j] = tmp->ui[j];
-    vb += vertsize;
+   *(float *)&vb[0] = tmp->v.x + sz;
+   *(float *)&vb[1] = tmp->v.y + sz;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
 
-    *(float *)&vb[0] = tmp->v.x + sz;
-    *(float *)&vb[1] = tmp->v.y + sz;
-    for (j = 2 ; j < vertsize ; j++)
-	vb[j] = tmp->ui[j];
-    vb += vertsize;
+   *(float *)&vb[0] = tmp->v.x + sz;
+   *(float *)&vb[1] = tmp->v.y + sz;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
 
-    *(float *)&vb[0] = tmp->v.x - sz;
-    *(float *)&vb[1] = tmp->v.y + sz;
-    for (j = 2 ; j < vertsize ; j++)
-	vb[j] = tmp->ui[j];
-    vb += vertsize;
+   *(float *)&vb[0] = tmp->v.x - sz;
+   *(float *)&vb[1] = tmp->v.y + sz;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
 
-    *(float *)&vb[0] = tmp->v.x - sz;
-    *(float *)&vb[1] = tmp->v.y - sz;
-    for (j = 2 ; j < vertsize ; j++)
-	vb[j] = tmp->ui[j];
+   *(float *)&vb[0] = tmp->v.x - sz;
+   *(float *)&vb[1] = tmp->v.y - sz;
+   for (j = 2 ; j < vertsize ; j++)
+      vb[j] = tmp->ui[j];
 }
 
 #endif

@@ -59,6 +59,9 @@ do {                                                                        \
    (to)[3] = (from)[3];                                                    \
 } while (0)
 
+/* Color is the fifth element in the D3D-style vertices */
+#define VERT_COLOR	4
+
 static void r128_null_quad( GLcontext *ctx, GLuint v0,
 			    GLuint v1, GLuint v2, GLuint v3, GLuint pv ) {
 }
