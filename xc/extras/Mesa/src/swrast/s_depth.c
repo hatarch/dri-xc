@@ -1530,11 +1530,9 @@ _mesa_clear_depth_buffer( GLcontext *ctx )
 {
    SWcontext *swrast = SWRAST_CONTEXT(ctx);
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
    if (ctx->Visual.depthBits == 0
        || !ctx->Depth.Mask) {
       /* no depth buffer, or writing to it is disabled */
-      fprintf(stderr, "%s: disabled\n", __FUNCTION__);
       return;
    }
 
