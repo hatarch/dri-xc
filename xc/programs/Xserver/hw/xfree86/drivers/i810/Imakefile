@@ -70,6 +70,7 @@ INCLUDES = -I. -I$(XF86COMSRC) -I$(XF86OSSRC)				\
            -I$(SERVERSRC)/fb -I$(XF86SRC)/xaa -I$(XF86SRC)/ramdac	\
 	   -I$(XF86SRC)/vgahw -I$(XF86SRC)/ddc -I$(XF86SRC)/i2c		\
 	   -I$(XF86SRC)/vbe -I$(XF86SRC)/int10			\
+	   -I$(XF86SRC)/shadowfb                                \
 	   -I$(SERVERSRC)/Xext 						\
            -I$(FONTINCSRC) -I$(SERVERSRC)/include -I$(XINCLUDESRC)	\
 	   -I$(EXTINCSRC) -I$(SERVERSRC)/render				\
