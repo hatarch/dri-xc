@@ -436,7 +436,6 @@ struct tfxMesaVertexBuffer
 
     fxVertex *verts;
     fxVertex *last_vert;
-    void *vert_store;
 #if defined(FX_GLIDE3)
     GrVertex **triangle_b;      /* Triangle buffer */
     GrVertex **strips_b;        /* Strips buffer */
