@@ -69,13 +69,20 @@ enum {
    SUN_get_transparent_index_bit
 };
 
-extern GLboolean __glXExtensionBitIsEnabled( unsigned bit );
+extern GLboolean __glXExtensionBitIsEnabled( __GLXscreenConfigs *psc, unsigned bit );
 extern const char * __glXGetClientExtensions( void );
-extern char * __glXGetUsableExtensions( const char * server_string,
+extern void __glXCalculateUsableExtensions( __GLXscreenConfigs *psc,
     GLboolean display_is_direct_capable, int server_minor_version );
-extern void __glXEnableExtension( const char * name, GLboolean force_client );
+extern void __glXScrEnableExtension( __GLXscreenConfigs *psc, const char * name );
 
-typedef void (* PFNGLXADDEXTENSIONPROC) ( GLboolean enabled, const char * name );
+/* The void pointers here are because __GLXscreenConfigs is opaque for
+ * DRI drivers.
+ */
+typedef void (* PFNGLXSCRENABLEEXTENSIONPROC) ( void *psc, const char * name );
+
+/* Source-level backwards compatibility with old drivers. They won't
+ * find the respective functions, though. 
+ */
 typedef void (* PFNGLXENABLEEXTENSIONPROC) ( const char * name,
     GLboolean force_client );
 typedef void (* PFNGLXDISABLEEXTENSIONPROC) ( const char * name );

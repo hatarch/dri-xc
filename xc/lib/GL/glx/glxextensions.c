@@ -120,14 +120,20 @@ static struct glx_extension  ext_list;
 
 /* global bit-fields of available extensions and their characteristics */
 static unsigned char client_support[8];
-static unsigned char direct_support[8];
 static unsigned char client_only[8];
 static unsigned char direct_only[8];
+
+/**
+ * Bits representing the set of extensions that are enabled by default in all
+ * direct rendering drivers.
+ */
+static unsigned char direct_support[8];
 
 /* client extensions string */
 static const char * __glXGLXClientExtensions = NULL;
 
 static void __glXExtensionsCtr( void );
+static void __glXExtensionsCtrScreen( __GLXscreenConfigs *psc );
 static void __glXProcessServerString( const char * server_string,
     unsigned char * server_support );
 
@@ -209,16 +215,17 @@ __glXProcessServerString( const char * server_string,
 
 
 /**
- * Enable a named GLX extension.
+ * Enable a named GLX extension on a given screen.
  * 
+ * \param psc   Pointer to GLX per-screen record.
  * \param name  Name of the extension to enable.
- * \param force_client  Deprecated.
  */
 void
-__glXEnableExtension( const char * name, GLboolean force_client )
+__glXScrEnableExtension( __GLXscreenConfigs *psc, const char * name )
 {
    __glXExtensionsCtr();
-   set_glx_extension( name, strlen( name ), GL_TRUE, direct_support );
+   __glXExtensionsCtrScreen(psc);
+   set_glx_extension( name, strlen( name ), GL_TRUE, psc->direct_support );
 }
 
 
@@ -325,25 +332,45 @@ __glXExtensionsCtr( void )
 }
 
 
-
-
 /**
- * Check if a certain extension is enabled.
+ * Make sure that per-screen direct-support table is initialized.
  *
- * \param bit  Bit index in the direct-support table.
- * \returns If the extension bit is enabled, \c GL_TRUE is
- *          returned.  If the extension bit is not enabled, then \c GL_FALSE
- *          is returned.
+ * \param psc  Pointer to GLX per-screen record.
  */
 
-GLboolean
-__glXExtensionBitIsEnabled( unsigned bit )
+static void
+__glXExtensionsCtrScreen( __GLXscreenConfigs *psc )
 {
-   __glXExtensionsCtr();
-   return EXT_ENABLED( bit, direct_support );
+    if (psc->ext_list_first_time) {
+	psc->ext_list_first_time = GL_FALSE;
+	(void) memcpy( psc->direct_support, direct_support,
+		       sizeof( direct_support ) );
+    }
 }
 
 
+/**
+ * Check if a certain extension is enabled on a given screen.
+ *
+ * \param psc  Pointer to GLX per-screen record.
+ * \param bit  Bit index in the direct-support table.
+ * \returns If the extension bit is enabled for the screen, \c GL_TRUE is
+ *          returned.  If the extension bit is not enabled or if \c psc is
+ *          \c NULL, then \c GL_FALSE is returned.
+ */
+GLboolean
+__glXExtensionBitIsEnabled( __GLXscreenConfigs *psc, unsigned bit )
+{
+   GLboolean enabled = GL_FALSE;
+   
+   if ( psc != NULL ) {
+      __glXExtensionsCtr();
+      __glXExtensionsCtrScreen( psc );
+      enabled = EXT_ENABLED( bit, psc->direct_support );
+   }
+
+   return enabled;
+}
 
 
 /**
@@ -402,29 +429,30 @@ __glXGetClientExtensions( void )
 
 
 /**
- * Get the list of application usable extensions.
+ * Calculate the list of application usable extensions.  The resulting
+ * string is stored in \c psc->effectiveGLXexts.
  * 
- * \param server_string              GLX extension string supplied by 
- *                                   the X-server
+ * \param psc                        Pointer to GLX per-screen record.
  * \param display_is_direct_capable  True if the display is capable of
  *                                   direct rendering.
  * \param minor_version              GLX minor version from the server.
- * \returns A pointer to the string.
  * 
  * \todo Once libGL has full GLX 1.3 support, remove the SGI_make_current_read
  *       hack.
  */
-char *
-__glXGetUsableExtensions( const char * server_string,
-			  GLboolean display_is_direct_capable,
-			  int minor_version )
+
+void
+__glXCalculateUsableExtensions( __GLXscreenConfigs *psc,
+				GLboolean display_is_direct_capable,
+				int minor_version )
 {
    unsigned char server_support[8];
    unsigned char usable[8];
    unsigned      i;
 
    __glXExtensionsCtr();
-   __glXProcessServerString( server_string, server_support );
+   __glXExtensionsCtrScreen( psc );
+   __glXProcessServerString( psc->serverGLXexts, server_support );
 
 
    /* This is a hack.  Some servers support GLX 1.3 but don't export
@@ -451,8 +479,8 @@ __glXGetUsableExtensions( const char * server_string,
    if ( display_is_direct_capable ) {
       for ( i = 0 ; i < 8 ; i++ ) {
 	 usable[i] = (client_support[i] & client_only[i])
-	     | (client_support[i] & (direct_support[i] & server_support[i]))
-	     | (client_support[i] & (direct_support[i] & direct_only[i]));
+	     | (client_support[i] & psc->direct_support[i] & server_support[i])
+	     | (client_support[i] & psc->direct_support[i] & direct_only[i]);
       }
    }
    else {
@@ -462,5 +490,5 @@ __glXGetUsableExtensions( const char * server_string,
       }
    }
 
-   return __glXGetStringFromTable( usable );
+   psc->effectiveGLXexts = __glXGetStringFromTable( usable );
 }

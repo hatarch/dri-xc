@@ -148,12 +148,6 @@ struct __DRIscreenRec {
 				  void *drawablePrivate);
 
     /*
-    ** XXX in the future, implement this:
-    void *(*createPBuffer)(Display *dpy, int scrn, GLXPbuffer pbuffer,
-			   GLXFBConfig config, __DRIdrawable *pdraw);
-    **/
-
-    /*
     ** Opaque pointer to private per screen direct rendering data.  NULL
     ** if direct rendering is not supported on this screen.  Never
     ** dereferenced in libGL.
@@ -167,6 +161,16 @@ struct __DRIscreenRec {
     ** Added with internal API version "20030317".
     */
     int (*getMSC)( void *screenPrivate, int64_t *msc );
+
+    /*
+    ** Opaque pointer that points back to the containing __GLXscreenConfigs.
+    ** This data structure is shared with DRI drivers but __GLXscreenConfigs
+    ** is not. However, they are needed by some GLX functions called by DRI
+    ** drivers.
+    **
+    ** Added with internal API version "20030813".
+    */
+    void *screenConfigs;
 };
 
 /*
@@ -306,8 +310,6 @@ struct __DRIdrawableRec {
 typedef void *(*CreateScreenFunc)(Display *dpy, int scrn, __DRIscreen *psc,
                                   int numConfigs, __GLXvisualConfig *config);
 
-typedef void *(*RegisterExtensionsFunc)(void);
-
 /*
 ** We keep a linked list of these structures, one per DRI device driver.
 */
@@ -315,7 +317,6 @@ struct __DRIdriverRec {
    const char *name;
    void *handle;
    CreateScreenFunc createScreenFunc;
-   RegisterExtensionsFunc registerExtensionsFunc;
    struct __DRIdriverRec *next;
 };
 
@@ -610,6 +611,19 @@ typedef struct __GLXscreenConfigsRec {
     */
     __DRIscreen driScreen;
 #endif
+
+   /**
+    * Per-screen dynamic GLX extension tracking.  The \c direct_support
+    * field only contains enough bits for 64 extensions.  Should libGL
+    * ever need to track more than 64 GLX extensions, we can safely grow
+    * this field.  The \c __GLXscreenConfigs structure is not used outside
+    * libGL.
+    */
+   /*@{*/
+   unsigned char direct_support[8];
+   GLboolean ext_list_first_time;
+   /*@}*/
+
 } __GLXscreenConfigs;
 
 /*
@@ -664,9 +678,6 @@ extern void __glXSendLargeCommand(__GLXcontext *, const GLvoid *, GLint,
 
 /* Initialize the GLX extension for dpy */
 extern __GLXdisplayPrivate *__glXInitialize(Display*);
-
-/* Query drivers for dynamically registered extensions */
-extern void __glXRegisterExtensions(void);
 
 /************************************************************************/
 

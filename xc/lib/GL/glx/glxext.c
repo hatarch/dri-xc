@@ -767,22 +767,20 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	UnlockDisplay(dpy);
 
 #ifdef GLX_DIRECT_RENDERING
+        /* Initialize per screen dynamic client GLX extensions */
+	psc->ext_list_first_time = GL_TRUE;
 	/* Initialize the direct rendering per screen data and functions */
 	if (priv->driDisplay.private &&
 		priv->driDisplay.createScreen &&
 		priv->driDisplay.createScreen[i]) {
-	    /* register glx extensions */
-            __DRIdriver *driver = driGetDriver(dpy, i);
-	    if (driver && driver->registerExtensionsFunc)
-		(*driver->registerExtensionsFunc)();
 	    /* screen initialization (bootstrap the driver) */
-
 	    if ( (psc->old_configs == NULL)
 		 && !FillInVisuals(psc) ) {
 		FreeScreenConfigs(priv);
 		return GL_FALSE;
 	    }
-			
+
+	    psc->driScreen.screenConfigs = (void *)psc;
 	    psc->driScreen.private =
 		(*(priv->driDisplay.createScreen[i]))(dpy, i, &psc->driScreen,
 						 psc->numOldConfigs,
