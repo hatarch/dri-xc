@@ -40,7 +40,7 @@ typedef struct {
    drmHandle regsHandle;
    drmSize regsSize;
 
-   Bool IsPCI;
+   int IsPCI;	/* FIXME: Should this be Bool and/or this structure on other place? */
 
    drmHandle agpHandle;
    drmSize agpSize;
