@@ -30,8 +30,10 @@
 
 #include "mm.h"
 #include "i810lib.h"
+#include "i810glx.h"
 #include "i810clear.h"
 #include "i810dd.h"
+#include "i810direct.h"
 #include "i810depth.h"
 #include "i810log.h"
 #include "i810state.h"
@@ -39,7 +41,6 @@
 #include "i810tex.h"
 #include "i810tris.h"
 #include "i810vb.h"
-#include "i810pipeline.h"
 #include "extensions.h"
 #include "vb.h"
 #include "dd.h"
@@ -53,38 +54,17 @@ extern int xf86VTSema;
  ***************************************/
 
 
-static const GLubyte *i810DDGetString( GLcontext *ctx, GLenum name )
+const GLubyte *i810DDGetString( GLcontext *ctx, GLenum name )
 {
    switch (name) {
    case GL_VENDOR:
       return "Keith Whitwell, Precision Insight Inc.";
    case GL_RENDERER:
-      return "DRI-I810";
+      return "GLX-I810";
    default:
       return 0;
    }
 }
-
-static GLint i810GetParameteri(const GLcontext *ctx, GLint param)
-{
-   switch (param) {
-   case DD_HAVE_HARDWARE_FOG:  
-      return 1;
-   default:
-      return 0; 
-   }
-}
-
-
-
-static void i810BufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);  
-   *width = imesa->driDrawable->w;
-   *height = imesa->driDrawable->h;
-}
-
-
 
 
 void i810DDExtensionsInit( GLcontext *ctx )
@@ -106,41 +86,77 @@ void i810DDExtensionsInit( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
 
 
-   if (0) gl_extensions_disable( ctx, "GL_ARB_multitexture" );
-
-
    /* We do support tex_env_add, however
     */
    gl_extensions_enable( ctx, "GL_EXT_texture_env_add" );
 }
 
 
-static void i810DDFlush( GLcontext *ctx )
+static GLint i810GetParameteri(const GLcontext *ctx, GLint param)
 {
-   i810DmaFlush( I810_CONTEXT(ctx) );
-}
-
-static void i810DDFinish( GLcontext *ctx )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   LOCK_HARDWARE( imesa );
-   i810DmaFinish( imesa );
-   UNLOCK_HARDWARE( imesa );
+   switch (param) {
+   case DD_HAVE_HARDWARE_FOG:  
+      return 1;
+   default:
+      return 0; 
+   }
 }
 
 
-void i810DDInitDriverFuncs( GLcontext *ctx )
+GLboolean i810IsTextureResident( GLcontext *ctx, struct gl_texture_object *t )
 {
-   ctx->Driver.GetBufferSize = i810BufferSize;
+   i810TextureObjectPtr mt = (i810TextureObjectPtr)t->DriverData;
+   return mt && mt->MemBlock;
+}
+
+
+
+
+void i810_setup_DD_pointers( GLcontext *ctx )
+{
+   i810DDInitStatePointers(ctx);
+   
    ctx->Driver.GetString = i810DDGetString;
-   ctx->Driver.GetParameteri = i810GetParameteri;
+   ctx->Driver.UpdateState = i810DDUpdateState;
    ctx->Driver.RegisterVB = i810DDRegisterVB;
    ctx->Driver.UnregisterVB = i810DDUnregisterVB;
    ctx->Driver.Clear = i810Clear;
+   ctx->Driver.GetParameteri = i810GetParameteri;
+   ctx->Driver.TexEnv = i810TexEnv;
+   ctx->Driver.TexImage = i810TexImage;
+   ctx->Driver.TexSubImage = i810TexSubImage;
+   ctx->Driver.BindTexture = i810BindTexture;
+   ctx->Driver.DeleteTexture = i810DeleteTexture;
+   ctx->Driver.TexParameter = i810TexParameter;
+   ctx->Driver.UpdateTexturePalette = i810UpdateTexturePalette;
+   ctx->Driver.IsTextureResident = i810IsTextureResident;
 
+   ctx->Driver.TriangleCaps = (DD_TRI_CULL|
+			       DD_TRI_LIGHT_TWOSIDE|
+			       DD_TRI_OFFSET);
 
-   ctx->Driver.Flush          = i810DDFlush;
-   ctx->Driver.Finish         = i810DDFinish;
+   i810DDInitSpans( ctx );
 
-   ctx->Driver.BuildPrecalcPipeline = i810DDBuildPrecalcPipeline;
+   ctx->Driver.ReadDepthSpanFloat = i810_read_depth_span_float;
+   ctx->Driver.ReadDepthSpanInt = i810_read_depth_span_int;
+   if (ctx->Depth.Test) {
+      switch (ctx->Depth.Func) {
+      case GL_LESS:
+	 ctx->Driver.DepthTestSpan = i810_depth_test_span_less;
+	 ctx->Driver.DepthTestPixels = i810_depth_test_pixels_less;
+	 break;
+      case GL_GREATER:
+	 ctx->Driver.DepthTestSpan = i810_depth_test_span_greater;
+	 ctx->Driver.DepthTestPixels = i810_depth_test_pixels_greater;
+	 break;
+      default:
+	 ctx->Driver.DepthTestSpan = i810_depth_test_span_generic;
+	 ctx->Driver.DepthTestPixels = i810_depth_test_pixels_generic;
+	 break;
+      }
+   }
+
+   /* Also do the normal GL state-change checks.
+    */
+   i810DDUpdateState( ctx );
 }

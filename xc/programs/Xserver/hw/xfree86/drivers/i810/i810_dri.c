@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_dri.c,v 1.1 2000/02/11 17:25:51 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_dri.c,v 1.3 1999/09/27 06:29:57 dawes Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -20,8 +20,23 @@
 #include "i810.h"
 #include "i810_dri.h"
 
+#include <linux/ioctl.h>
 #include "xf86drm.h"
-#include "dristruct.h"
+
+
+#define DRM_IOCTL_BASE	     'd'
+#define DRM_IOCTL_NR(n)	     _IOC_NR(n)
+#define DRM_IO(nr)	     _IO(DRM_IOCTL_BASE,nr)
+#define DRM_IOR(nr,size)     _IOR(DRM_IOCTL_BASE,nr,size)
+#define DRM_IOW(nr,size)     _IOW(DRM_IOCTL_BASE,nr,size)
+#define DRM_IOWR(nr,size)    _IOWR(DRM_IOCTL_BASE,nr,size)
+
+typedef struct drm_agp_binding {
+	unsigned long handle;   /* From drm_agp_buffer */
+	unsigned long offset;	/* In bytes -- will round to page boundary */
+} drm_agp_binding_t;
+
+#define DRM_IOCTL_AGP_BIND    DRM_IOWR(0x36, drm_agp_binding_t)
 
 
 static char I810KernelDriverName[] = "i810";
@@ -41,6 +56,9 @@ static void I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 static void I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index);
 static void I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 			       RegionPtr prgnSrc, CARD32 index);
+
+
+extern int xf86ioctl(int fd, unsigned long request, pointer argp);
 
 extern void GlxSetVisualConfigs(int nconfigs,
 				__GLXvisualConfig *configs,
@@ -227,8 +245,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    I810Ptr pI810 = I810PTR(pScrn);
    DRIInfoPtr pDRIInfo;
    I810DRIPtr pI810DRI;
-   unsigned long tom;
-   unsigned long agpHandle;
 /*     int bufs; */
 
    pDRIInfo = DRICreateInfoRec();
@@ -238,7 +254,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    }
 
    pI810->pDRIInfo = pDRIInfo;
-   pI810->LockHeld = 0;
 
    pDRIInfo->drmDriverName = I810KernelDriverName;
    pDRIInfo->clientDriverName = I810ClientDriverName;
@@ -317,7 +332,19 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       DRICloseScreen(pScreen);
       return FALSE;
    }
+   pI810DRI->agpSize = drmAgpSize(pI810->drmSubFD);
+   pI810DRI->agpBase = drmAgpBase(pI810->drmSubFD);
 
+
+   /* Don't we already have this as the framebuffer map?
+    */
+   if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810DRI->agpBase,
+		 pI810DRI->agpSize, DRM_AGP, DRM_WRITE_COMBINING, 
+		 &pI810DRI->agp) < 0) {
+      ErrorF("drmAddMap(agp space) failed\n");
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
 
 
    /* Now allocate and bind the agp space.  This memory will include the
@@ -325,78 +352,59 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
     *
     * --> What about the dcache??? 
     */
-   agpHandle = drmAgpAlloc(pI810->drmSubFD, pScrn->videoRam * 1024, 0, NULL);
-   if(agpHandle == 0) {
+   pI810DRI->agpHandle = drmAgpAlloc(pI810->drmSubFD, pScrn->videoRam * 1024);
+   if(pI810DRI->agpHandle == 0) {
       ErrorF("drmAgpAlloc failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
 
-   if(drmAgpBind(pI810->drmSubFD, agpHandle, 0) != 0) {
+#if 1
+   {
+      struct {
+	 unsigned long handle;   /* From drm_agp_buffer */
+	 unsigned long offset;	/* In bytes -- will round to page boundary */
+      } b;
+
+      int rv;
+
+      b.handle = pI810DRI->agpHandle;
+      b.offset = 0;
+      
+      rv = xf86ioctl(pI810->drmSubFD, DRM_IOCTL_AGP_BIND, &b);
+ 
+      ErrorF("xf86ioctl(%d, %x, {%x,%x}) returns %d\n",
+	     pI810->drmSubFD, DRM_IOCTL_AGP_BIND, b.handle, b.offset, rv);
+
+
+      if (rv < 0) {
+	 ErrorF("drmAgpBind failed\n");
+	 DRICloseScreen(pScreen);
+	 return FALSE;
+      }
+   }
+#else
+   ErrorF("Calling bloody drmAgpBind, handle %x \n", pI810DRI->agpHandle);
+   if(drmAgpBind(pI810->drmSubFD, pI810DRI->agpHandle, 0) != 0) {
       ErrorF("drmAgpBind failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
+#endif
 
    pI810->SysMem.Start = 0;
    pI810->SysMem.Size = pScrn->videoRam * 1024;
    pI810->SysMem.End = pScrn->videoRam * 1024;
+
    pI810->SavedSysMem = pI810->SysMem;
 
-   tom = pI810->SysMem.End;
 
-   xf86memset (&pI810->DcacheMem, 0, sizeof(I810MemRange));
-   pI810->CursorPhysical = 0;
-
-   /* Dcache - half the speed of normal ram, but has use as a Z buffer
-    * under the DRI.  
+   /* TODO: dcache.
     */
-
-
-   /* Keep it 512K aligned for the sake of tiled regions.
-    */
-   tom += 0x7ffff;
-   tom &= ~0x7ffff;
-
-   agpHandle = drmAgpAlloc(pI810->drmSubFD, 4096 * 1024, 1, NULL);
-   if (agpHandle != 0) {
-      if(drmAgpBind(pI810->drmSubFD, agpHandle, tom) == 0) {
-	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
-		    "GART: Found 4096K Z buffer memory\n");
-	 pI810->DcacheMem.Start = tom;
-	 pI810->DcacheMem.Size = 1024 * 4096;
-	 pI810->DcacheMem.End = pI810->DcacheMem.Start + pI810->DcacheMem.Size;
-	 tom = pI810->DcacheMem.End;
-      } else {
-	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: dcache bind failed\n");
-      } 
-   } else {
-      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: no dcache memory found\n");
-   }
-      
-
-
-   pI810->SavedDcacheMem = pI810->DcacheMem;
-
-   /* Mouse cursor - needs the physical address for hardware.
-    */
-   agpHandle = drmAgpAlloc(pI810->drmSubFD, 4096, 2, 
-			   (unsigned long *)&pI810->CursorPhysical); 
-   if (agpHandle != 0) {
-      if(drmAgpBind(pI810->drmSubFD, agpHandle, tom) == 0) { 
-	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
-		    "GART: Allocated 4K for mouse cursor image\n");
-	 pI810->CursorStart = tom;	 
-	 tom += 4096;
-      } else {
-	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: cursor bind failed\n");
-	 pI810->CursorPhysical = 0;    
-      } 
-   } else {
-      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: cursor alloc failed\n");
-      pI810->CursorPhysical = 0;
-   }
-
+   pI810->DcacheMem.Start = 0;
+   pI810->DcacheMem.Size = 0;
+   pI810->DcacheMem.End = 0;
+   
 
 #if 0
    if((bufs = drmAddBufs(pI810->drmSubFD,
@@ -491,129 +499,66 @@ I810DestroyContext(ScreenPtr pScreen, drmContext hwContext,
   ctx=(I810DRIContextPtr)contextStore;
 }
 
-static unsigned int mylog2(unsigned int n)
-{
-   unsigned int log2 = 0;
-   while (n>1) n >>= 1, log2++;
-   return log2;
-}
-
 Bool
 I810DRIFinishScreenInit(ScreenPtr pScreen)
 {
-   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-   I810Ptr pI810 = I810PTR(pScrn);
-   I810DRIPtr pI810DRI = (I810DRIPtr) pI810->pDRIInfo->devPrivate;
-   I810SAREAPriv *sPriv = (I810SAREAPriv *)DRIGetSAREAPrivate(pScreen);
-   int i;
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  I810Ptr pI810 = I810PTR(pScrn);
+  I810DRIPtr pI810DRI;
 
-   pI810->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
+  pI810->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
+  /* pI810->pDRIInfo->driverSwapMethod = DRI_SERVER_SWAP; */
 
-   pI810DRI->deviceID=pI810->PciInfo->chipType;
-   pI810DRI->width=pScrn->virtualX;
-   pI810DRI->height=pScrn->virtualY;
-   pI810DRI->mem=pScrn->videoRam*1024;
-   pI810DRI->cpp=pI810->cpp;
-   pI810DRI->fbOffset=pI810->FrontBuffer.Start;
-   pI810DRI->fbStride=pI810->auxPitch;
-   pI810DRI->bitsPerPixel = pScrn->bitsPerPixel;
-   pI810DRI->textureOffset=pI810->TexMem.Start;
-   pI810DRI->textureSize=pI810->TexMem.Size;
-   pI810DRI->backOffset=pI810->BackBuffer.Start;
-   pI810DRI->depthOffset=pI810->DepthBuffer.Start;
-   pI810DRI->ringOffset=pI810->LpRing.mem.Start;
-   pI810DRI->ringSize=pI810->LpRing.mem.Size;
-   pI810DRI->auxPitch = pI810->auxPitch;
-   pI810DRI->auxPitchBits = pI810->auxPitchBits;
+  pI810DRI=(I810DRIPtr)pI810->pDRIInfo->devPrivate;
+  pI810DRI->deviceID=pI810->PciInfo->chipType;
+  pI810DRI->width=pScrn->virtualX;
+  pI810DRI->height=pScrn->virtualY;
+  pI810DRI->mem=pScrn->videoRam*1024;
+  pI810DRI->cpp=pI810->cpp;
+
+  pI810DRI->fbOffset=0;
+  pI810DRI->fbStride=pI810->cpp*pScrn->displayWidth;
+  pI810DRI->bitsPerPixel = pScrn->bitsPerPixel;
 
 
-#define I810_LOG_MIN_TEX_REGION_SIZE 18
+  pI810DRI->textureOffset=pI810->TexMem.Start;
+  pI810DRI->textureSize=pI810->TexMem.Size;
 
-   i = mylog2(pI810DRI->textureSize / I810_NR_TEX_REGIONS);
+  pI810DRI->backOffset=pI810->BackBuffer.Start;
+  pI810DRI->depthOffset=pI810->DepthBuffer.Start;
+  pI810DRI->auxPitch = pI810->auxPitch;
+  pI810DRI->auxPitchBits = pI810->auxPitchBits;
 
-   if (i < I810_LOG_MIN_TEX_REGION_SIZE)
-      i = I810_LOG_MIN_TEX_REGION_SIZE;
-
-   pI810DRI->logTextureGranularity = i;
-   pI810DRI->textureSize = (pI810DRI->textureSize >> i) << i; /* truncate */
-
-   ErrorF( "texture granularity: 0x%x size: 0x%x\n", 
-	   (1<<i), pI810DRI->textureSize );
-
-   xf86memset( sPriv, 0, sizeof(sPriv) );
-
-   return DRIFinishScreenInit(pScreen);
+  return DRIFinishScreenInit(pScreen);
 }
 
-
-void
+static void
 I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType, 
 		   DRIContextType oldContextType, void *oldContext,
 		   DRIContextType newContextType, void *newContext)
 {
-   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-   I810Ptr pI810 = I810PTR(pScrn);
-
-   if (syncType == DRI_3D_SYNC && 
-       oldContextType == DRI_2D_CONTEXT &&
-       newContextType == DRI_2D_CONTEXT) 
-   { 
-      ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-
-      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
-	 ErrorF("I810DRISwapContext (in)\n");
-   
-      pI810->LockHeld = 1;
-      I810RefreshRing( pScrn );
-   }
-   else if (syncType == DRI_2D_SYNC && 
-	    oldContextType == DRI_NO_CONTEXT &&
-	    newContextType == DRI_2D_CONTEXT) 
-   { 
-      pI810->LockHeld = 0;
-      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
-	 ErrorF("I810DRISwapContext (out)\n");
-   }
-   else if (I810_DEBUG & DEBUG_VERBOSE_DRI)
-      ErrorF("I810DRISwapContext (other)\n");
+#if 0
+  if ((syncType==DRI_3D_SYNC) && (oldContextType==DRI_2D_CONTEXT) &&
+      (newContextType==DRI_2D_CONTEXT)) { /* Entering from Wakeup */
+    I810SwapContextPrivate(pScreen);
+  }
+  if ((syncType==DRI_2D_SYNC) && (oldContextType==DRI_NO_CONTEXT) &&
+      (newContextType==DRI_2D_CONTEXT)) { /* Exiting from Block Handler */
+    I810LostContext(pScreen);
+  }
+#endif
 }
 
 static void
 I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 {
-   ScreenPtr pScreen = pWin->drawable.pScreen;
-   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-   I810Ptr pI810 = I810PTR(pScrn);
-   BoxPtr pbox = REGION_RECTS(prgn);
-   int nbox = REGION_NUM_RECTS(prgn);
+  ScreenPtr pScreen = pWin->drawable.pScreen;
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  I810Ptr pI810 = I810PTR(pScrn);
 
-   if (I810_DEBUG & DEBUG_VERBOSE_DRI)
-      ErrorF( "I810DRIInitBuffers\n");
+  /* TODO: It looks nicer if the buffers start out black */
 
-   I810SetupForSolidFill(pScrn, 0, GXcopy, -1);
-   while (nbox--) {
-      I810SelectBuffer(pScrn, I810_FRONT);
-      I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
-				  pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-      I810SelectBuffer(pScrn, I810_BACK);
-      I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
-				  pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-      pbox++;
-   }
-
-   /* Clear the depth buffer - uses 0xffff rather than 0.
-    */
-   pbox = REGION_RECTS(prgn);
-   nbox = REGION_NUM_RECTS(prgn);
-   I810SelectBuffer(pScrn, I810_DEPTH);
-   I810SetupForSolidFill(pScrn, 0xffff, GXcopy, -1);
-   while (nbox--) {  
-      I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
-				  pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-      pbox++;
-   }
-   I810SelectBuffer(pScrn, I810_FRONT);
-   pI810->AccelInfoRec->NeedToSync = TRUE;
+  pI810->AccelInfoRec->NeedToSync = TRUE;
 }
 
 /* This routine is a modified form of XAADoBitBlt with the calls to
@@ -621,148 +566,131 @@ I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
  * instead of destination. My origin is upside down so the ydir cases
  * are reversed. 
  *
- * KW: can you believe that this is called even when a 2d window moves?
+ * KW: as SelectBuffer doesn't mean anything on i810, may have to hard
+ * code the accel commands into this routine.  For the moment, do
+ * nothing.
  */
 static void
 I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 		   RegionPtr prgnSrc, CARD32 index)
 {
-   ScreenPtr pScreen = pParent->drawable.pScreen;
-   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-   I810Ptr pI810 = I810PTR(pScrn);
-   BoxPtr pboxTmp, pboxNext, pboxBase;
-   DDXPointPtr pptTmp, pptNew2;
-   int xdir, ydir;
+  ScreenPtr pScreen = pParent->drawable.pScreen;
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  I810Ptr pI810 = I810PTR(pScrn);
+  int nbox;
+  BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
+  DDXPointPtr pptTmp, pptNew1, pptNew2;
+  int xdir, ydir;
+  int dx, dy, w, h;
+  DDXPointPtr pptSrc;
 
-   int screenwidth = pScrn->virtualX;
-   int screenheight = pScrn->virtualY;
+  pbox = REGION_RECTS(prgnSrc);
+  nbox = REGION_NUM_RECTS(prgnSrc);
+  pboxNew1 = 0;
+  pptNew1 = 0;
+  pboxNew2 = 0;
+  pboxNew2 = 0;
+  pptSrc = &ptOldOrg;
 
-   BoxPtr pbox = REGION_RECTS(prgnSrc);
-   int nbox = REGION_NUM_RECTS(prgnSrc);
+  dx = pParent->drawable.x - ptOldOrg.x;
+  dy = pParent->drawable.y - ptOldOrg.y;
 
-   BoxPtr pboxNew1 = 0;
-   BoxPtr pboxNew2 = 0;
-   DDXPointPtr pptNew1 = 0;
-   DDXPointPtr pptSrc = &ptOldOrg;
+  /* If the copy will overlap in Y, reverse the order */
+  if (dy>0) {
+    ydir = -1;
 
-   int dx = pParent->drawable.x - ptOldOrg.x;
-   int dy = pParent->drawable.y - ptOldOrg.y;
-
-   /* If the copy will overlap in Y, reverse the order */
-   if (dy>0) {
-      ydir = -1;
-
-      if (nbox>1) {
-	 /* Keep ordering in each band, reverse order of bands */
-	 pboxNew1 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
-	 if (!pboxNew1) return;
-	 pptNew1 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
-	 if (!pptNew1) {
-	    DEALLOCATE_LOCAL(pboxNew1);
-	    return;
-	 }
-	 pboxBase = pboxNext = pbox+nbox-1;
-	 while (pboxBase >= pbox) {
-	    while ((pboxNext >= pbox) && (pboxBase->y1 == pboxNext->y1))
-	       pboxNext--;
-	    pboxTmp = pboxNext+1;
-	    pptTmp = pptSrc + (pboxTmp - pbox);
-	    while (pboxTmp <= pboxBase) {
-	       *pboxNew1++ = *pboxTmp++;
-	       *pptNew1++ = *pptTmp++;
-	    }
-	    pboxBase = pboxNext;
-	 }
-	 pboxNew1 -= nbox;
-	 pbox = pboxNew1;
-	 pptNew1 -= nbox;
-	 pptSrc = pptNew1;
+    if (nbox>1) {
+      /* Keep ordering in each band, reverse order of bands */
+      pboxNew1 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
+      if (!pboxNew1) return;
+      pptNew1 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
+      if (!pptNew1) {
+	DEALLOCATE_LOCAL(pboxNew1);
+	return;
       }
-   } else {
-      /* No changes required */
-      ydir = 1;
-   }
-
-   /* If the regions will overlap in X, reverse the order */
-   if (dx>0) {
-      xdir = -1;
-
-      if (nbox > 1) {
-	 /*reverse orderof rects in each band */
-	 pboxNew2 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
-	 pptNew2 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
-	 if (!pboxNew2 || !pptNew2) {
-	    if (pptNew2) DEALLOCATE_LOCAL(pptNew2);
-	    if (pboxNew2) DEALLOCATE_LOCAL(pboxNew2);
-	    if (pboxNew1) {
-	       DEALLOCATE_LOCAL(pptNew1);
-	       DEALLOCATE_LOCAL(pboxNew1);
-	    }
-	    return;
-	 }
-	 pboxBase = pboxNext = pbox;
-	 while (pboxBase < pbox+nbox) {
-	    while ((pboxNext < pbox+nbox) && (pboxNext->y1 == pboxBase->y1))
-	       pboxNext++;
-	    pboxTmp = pboxNext;
-	    pptTmp = pptSrc + (pboxTmp - pbox);
-	    while (pboxTmp != pboxBase) {
-	       *pboxNew2++ = *--pboxTmp;
-	       *pptNew2++ = *--pptTmp;
-	    }
-	    pboxBase = pboxNext;
-	 }
-	 pboxNew2 -= nbox;
-	 pbox = pboxNew2;
-	 pptNew2 -= nbox;
-	 pptSrc = pptNew2;
+      pboxBase = pboxNext = pbox+nbox-1;
+      while (pboxBase >= pbox) {
+	while ((pboxNext >= pbox) && (pboxBase->y1 == pboxNext->y1))
+	  pboxNext--;
+	pboxTmp = pboxNext+1;
+	pptTmp = pptSrc + (pboxTmp - pbox);
+	while (pboxTmp <= pboxBase) {
+	  *pboxNew1++ = *pboxTmp++;
+	  *pptNew1++ = *pptTmp++;
+	}
+	pboxBase = pboxNext;
       }
-   } else {
-      /* No changes are needed */
-      xdir = 1;
-   }
+      pboxNew1 -= nbox;
+      pbox = pboxNew1;
+      pptNew1 -= nbox;
+      pptSrc = pptNew1;
+    }
+  } else {
+    /* No changes required */
+    ydir = 1;
+  }
 
-   /* SelectBuffer isn't really a good concept for the i810.
-    */
-   I810EmitFlush(pScrn);
-   I810SetupForScreenToScreenCopy(pScrn, xdir, ydir, GXcopy, -1, -1);
-   for ( ; nbox-- ; pbox++ ) {
-      
-      int x1 = pbox->x1;
-      int y1 = pbox->y1;
-      int destx = x1 + dx;
-      int desty = y1 + dy;
-      int w = pbox->x2 - x1 + 1;
-      int h = pbox->y2 - y1 + 1;
-      
-      if ( destx < 0 ) w += destx, destx = 0; 
-      if ( desty < 0 ) h += desty, desty = 0;
-      if ( destx + w > screenwidth ) w = screenwidth - destx;
-      if ( desty + h > screenheight ) h = screenheight - desty;
-      if ( w <= 0 ) continue;
-      if ( h <= 0 ) continue;
-      
+  /* If the regions will overlap in X, reverse the order */
+  if (dx>0) {
+    xdir = -1;
 
-      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
-	 ErrorF( "MoveBuffers %d,%d %dx%d dx: %d dy: %d\n",
-		 x1, y1, w, h, dx, dy);
+    if (nbox > 1) {
+      /*reverse orderof rects in each band */
+      pboxNew2 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
+      pptNew2 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
+      if (!pboxNew2 || !pptNew2) {
+	if (pptNew2) DEALLOCATE_LOCAL(pptNew2);
+	if (pboxNew2) DEALLOCATE_LOCAL(pboxNew2);
+	if (pboxNew1) {
+	  DEALLOCATE_LOCAL(pptNew1);
+	  DEALLOCATE_LOCAL(pboxNew1);
+	}
+	return;
+      }
+      pboxBase = pboxNext = pbox;
+      while (pboxBase < pbox+nbox) {
+	while ((pboxNext < pbox+nbox) && (pboxNext->y1 == pboxBase->y1))
+	  pboxNext++;
+	pboxTmp = pboxNext;
+	pptTmp = pptSrc + (pboxTmp - pbox);
+	while (pboxTmp != pboxBase) {
+	  *pboxNew2++ = *--pboxTmp;
+	  *pptNew2++ = *--pptTmp;
+	}
+	pboxBase = pboxNext;
+      }
+      pboxNew2 -= nbox;
+      pbox = pboxNew2;
+      pptNew2 -= nbox;
+      pptSrc = pptNew2;
+    }
+  } else {
+    /* No changes are needed */
+    xdir = 1;
+  }
 
-      I810SelectBuffer(pScrn, I810_BACK);
-      I810SubsequentScreenToScreenCopy(pScrn, x1, y1, destx, desty, w, h);
-      I810SelectBuffer(pScrn, I810_DEPTH);
-      I810SubsequentScreenToScreenCopy(pScrn, x1, y1, destx, desty, w, h);
-   }
-   I810SelectBuffer(pScrn, I810_FRONT);
-   I810EmitFlush(pScrn);
+/*    I810SetupForScreenToScreenCopy(pScrn, xdir, ydir, GXcopy, -1, -1); */
+  while (nbox--) {
+    w=pbox->x2-pbox->x1+1;
+    h=pbox->y2-pbox->y1+1;
+/*      I810SelectBuffer(pI810, I810_BACK); */
+/*      I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1,  */
+/*  				     pbox->x1+dx, pbox->y1+dy, w, h); */
+/*      I810SelectBuffer(pI810, I810_DEPTH); */
+/*      I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1,  */
+/*  				     pbox->x1+dx, pbox->y1+dy, w, h); */
+    pbox++;
+  }
+/*    I810SelectBuffer(pI810, I810_FRONT); */
 
-   if (pboxNew2) {
-      DEALLOCATE_LOCAL(pptNew2);
-      DEALLOCATE_LOCAL(pboxNew2);
-   }
-   if (pboxNew1) {
-      DEALLOCATE_LOCAL(pptNew1);
-      DEALLOCATE_LOCAL(pboxNew1);
-   }
+  if (pboxNew2) {
+    DEALLOCATE_LOCAL(pptNew2);
+    DEALLOCATE_LOCAL(pboxNew2);
+  }
+  if (pboxNew1) {
+    DEALLOCATE_LOCAL(pptNew1);
+    DEALLOCATE_LOCAL(pboxNew1);
+  }
 
-   pI810->AccelInfoRec->NeedToSync = TRUE;
+  pI810->AccelInfoRec->NeedToSync = TRUE;
 }

@@ -34,6 +34,7 @@
 #include "i810tris.h"
 #include "i810vb.h"
 #include "i810log.h"
+#include "xsmesaP.h"
 
 
 static void i810_null_quad( GLcontext *ctx, GLuint v0,
@@ -72,7 +73,7 @@ static points_func   points_tab[0x20];
 void i810PrintRenderState( const char *msg, GLuint state )
 {
    fprintf(stderr, "%s: (%x) %s%s%s%s%s%s\n",
-	   msg, (int) state,
+	   msg, state,
 	   (state & I810_FLAT_BIT)       ? "flat, "       : "",
 	   (state & I810_OFFSET_BIT)     ? "offset, "     : "",
 	   (state & I810_TWOSIDE_BIT)    ? "twoside, "    : "",
@@ -161,7 +162,7 @@ void i810DDTrifuncInit()
  */
 #if I810_USE_BATCH
 
-GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords ) 
+GLuint *i810AllocPrimitiveVerts( int dwords ) 
 {
    GLuint orig_dwords = dwords;
 
@@ -195,10 +196,7 @@ GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords )
 }
 
 #else
-
-/* Hardware lock is held.
- */
-GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords ) 
+GLuint *i810AllocPrimitiveVerts( int dwords ) 
 {
    GLuint orig_dwords = dwords;
    
@@ -207,7 +205,7 @@ GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords )
 
    while (1)
    {
-      BEGIN_LP_RING( imesa, dwords );
+      BEGIN_LP_RING( dwords );
 
       if (outring + dwords * 4 != ((outring + dwords * 4) & ringmask)) 
       {
@@ -215,35 +213,23 @@ GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords )
 
 	 if (I810_DEBUG & DEBUG_VERBOSE_RING)
 	    fprintf(stderr, "\n\nwrap case in i810AllocPrimitiveVerts\n\n");
-	 
+
 	 for (i = 0 ; i < dwords ; i++)
 	    OUT_RING( 0 );
 	 ADVANCE_LP_RING();
       }
       else 
       {
-	 i810glx.LpRing.tail = outring + dwords * 4;
-	 
+	 I810LpRing.tail = outring + dwords * 4;
+
 	 if ((orig_dwords & 1) == 0)
 	    OUT_RING(0);
-	 
+
 	 OUT_RING( GFX_OP_PRIMITIVE | PR_TRIANGLES | (orig_dwords-1) );
 	 return (GLuint *)(virt + outring);
       }
    }
 }
-
-#if 0
-void i810FinishPrim( void )
-{
-   char *virt = i810glx.LpRing.virtual_start;
-
-   for (i = i810glx.LpRing.head ; i != i810glx.LpRing.tail ; i += 4) 
-      fprintf(stderr, "prim %x (%f)", *(virt + i), *(float *)(virt + i));
-
-   OUTREG(LP_RING + RING_TAIL, i810glx.LpRing.tail);
-}
-#endif 
 #endif
 
 
@@ -307,7 +293,7 @@ void i810DDChooseRenderState( GLcontext *ctx )
       imesa->QuadFunc     = quad_tab[0];
    }
 
-   if (I810_DEBUG&DEBUG_VERBOSE_API) {
+   if (MESA_VERBOSE&VERBOSE_DRIVER) {
       gl_print_tri_caps("tricaps", ctx->TriangleCaps);
       i810PrintRenderState("i810: Render state", imesa->renderindex);
    }

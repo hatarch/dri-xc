@@ -76,7 +76,7 @@ XCOMM Disabling 3DNow code for the time being
 #endif
 
       DEFINES = $(ALLOC_DEFINES) GlxDefines -DFX $(X86_DEFS) $(MMX_DEFS) $(3DNOW_DEFS)
-     INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) -I../include -I../../dri -I..
+     INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) -I../include -I../../include -I../../dri -I..
          SRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS)
          OBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS)
 

@@ -27,8 +27,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@precisioninsight.com>
- *   Daryll Strauss <daryll@precisioninsight.com> (Origninal tdfx driver).
+ *   Daryll Strauss <daryll@precisioninsight.com>
  *
  * $PI: $
  */
@@ -39,6 +38,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 #include <sys/time.h>
+#include <glide.h>
 #include "dri_tmm.h"
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
@@ -52,83 +52,141 @@ typedef struct {
 } i810Region, *i810RegionPtr;
 
 typedef struct {
-   i810Region regs;
-
-   int deviceID;
-   int width;
-   int height;
-   int mem;
-
-   int cpp;			/* for front and back buffers */
-   int bitsPerPixel;
-
-   int fbFormat;
-   int fbOffset;
-   int fbStride;
-
-   int backOffset;
-   int depthOffset;
-
-   int auxPitch;
-   int auxPitchBits;
-
-   int textureOffset;
-   int textureSize;
-   int logTextureGranularity;
-
-   __DRIscreenPrivate *driScrnPriv;
-
+  i810Region regs;
+  int deviceID;
+  int width;
+  int height;
+  int mem;
+  int cpp;
+  int stride;
+  int fbOffset;
+  int backOffset;
+  int depthOffset;
+  int textureOffset;
+  int textureSize;
+  __DRIscreenPrivate *driScrnPriv;
 } i810ScreenPrivate;
+
+typedef struct {
+  volatile int *fifoPtr;
+  volatile int *fifoRead;
+  volatile int fifoOwner;
+  volatile int ctxOwner;
+  volatile int texOwner;
+} I810SAREAPriv;
+
+
 
 
 #include "i810context.h"
 
-extern void i810XMesaUpdateState( i810ContextPtr imesa );
-extern void i810EmitHwStateLocked( i810ContextPtr imesa );
-extern void i810EmitScissorValues( i810ContextPtr imesa, int box_nr, int emit );
-extern void i810EmitDrawingRectangle( i810ContextPtr imesa );
-extern void i810XMesaSetBackClipRects( i810ContextPtr imesa );
-extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
+extern GLboolean i810MapAllRegions(__DRIscreenPrivate *driScrnPriv);
+extern void i810UnmapAllRegions(__DRIscreenPrivate *driScrnPriv);
+extern GLboolean i810InitHW(XMesaContext c);
 
+extern void XMesaWindowMoved(XMesaContext *c);
+extern void XMesaUpdateState(XMesaContext *c, int windowMoved);
+extern void XMesaSetSAREA(XMesaContext *c);
 
-/* Lock the hardware and validate our state.  
- */
-#define LOCK_HARDWARE( imesa )				\
-  do {							\
-    char __ret=0;					\
-    DRM_CAS(imesa->driHwLock, imesa->hHWContext,	\
-	    (DRM_LOCK_HELD|imesa->hHWContext), __ret);	\
-    if (__ret) {					\
-        drmGetLock(imesa->driFd, imesa->hHWContext, 0);	\
-        i810XMesaUpdateState( imesa );			\
-    }							\
+extern XMesaContext gCC;
+extern i810ContextPtr i810Ctx;
+
+/* 
+You can turn this on to find locking conflicts.
+#define DEBUG_LOCKING 
+*/
+
+#ifdef DEBUG_LOCKING
+extern char *prevLockFile;
+extern int prevLockLine;
+#define DEBUG_LOCK() \
+  do { \
+    prevLockFile=(__FILE__); \
+    prevLockLine=(__LINE__); \
+  } while (0)
+#define DEBUG_RESET() \
+  do { \
+    prevLockFile=0; \
+    prevLockLine=0; \
+  } while (0)
+#define DEBUG_CHECK_LOCK() \
+  do { \
+    if (prevLockFile) { \
+      fprintf(stderr, "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n", \
+	prevLockFile, prevLockLine, __FILE__, __LINE__); \
+      exit(1); \
+    } \
+  } while (0)
+#else
+#define DEBUG_LOCK()
+#define DEBUG_RESET()
+#define DEBUG_CHECK_LOCK()    
+#endif
+
+/* !!! We may want to separate locks from locks with validation.
+   This could be used to improve performance for those things
+   commands that do not do any drawing !!! */
+
+#define DRM_LIGHT_LOCK_RETURN(fd,lock,context,__ret)                   \
+	do {                                                           \
+		DRM_CAS(lock,context,DRM_LOCK_HELD|context,__ret);     \
+                if (__ret) drmGetLock(fd,context,0);                   \
+        } while(0)
+
+/* Lock the hardware using the global current context */
+#define LOCK_HARDWARE() \
+  do { \
+    int stamp; \
+    char __ret=0; \
+    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv; \
+    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv; \
+    DEBUG_CHECK_LOCK(); \
+    DRM_LIGHT_LOCK_RETURN(sPriv->fd, &sPriv->pSAREA->lock, \
+		   dPriv->driContextPriv->hHWContext, __ret); \
+    if (__ret) __ret=1; \
+    stamp=dPriv->lastStamp; \
+    XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv); \
+    if (*(dPriv->pStamp)!=stamp) __ret=2; \
+    if (__ret) XMesaUpdateState(gCC, __ret==2); \
+    DEBUG_LOCK(); \
   } while (0)
 
+/* Unlock the hardware using the global current context */
+#define UNLOCK_HARDWARE() \
+  do { \
+    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv; \
+    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv; \
+    XMesaSetSAREA(gCC); \
+    DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,  \
+	       dPriv->driContextPriv->hHWContext); \
+    DEBUG_RESET(); \
+  } while (0)
 
-/* Unlock the hardware using the global current context 
- */
-#define UNLOCK_HARDWARE(imesa)					\
-    DRM_UNLOCK(imesa->driFd, imesa->driHwLock, imesa->hHWContext);	
-
+#define BEGIN_BOARD_LOCK() LOCK_HARDWARE()
+#define END_BOARD_LOCK() UNLOCK_HARDWARE()
 
 /*
   This pair of macros makes a loop over the drawing operations
   so it is not self contained and doesn't have the nice single 
   statement semantics of most macros
 */
-#define BEGIN_CLIP_LOOP(imesa)						\
-  do {									\
-    int _nc;								\
-    LOCK_HARDWARE( imesa );						\
-    for (_nc = imesa->numClipRects; _nc ; _nc--) {			\
-      if (imesa->needClip)						\
-        i810EmitScissorValues(imesa, _nc-1, 1);
+#define BEGIN_CLIP_LOOP()	\
+  do {				\
+    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv; \
+    int _nc = dPriv->numClipRects; \
+    LOCK_HARDWARE(); \
+    while (_nc--) { \
+      if (i810Ctx->needClip) { \
+        i810Ctx->clipMinX=dPriv->pClipRects[_nc].x1; \
+        i810Ctx->clipMaxX=dPriv->pClipRects[_nc].x2; \
+        i810Ctx->clipMinY=dPriv->pClipRects[_nc].y1; \
+        i810Ctx->clipMaxY=dPriv->pClipRects[_nc].y2; \
+        i810SetScissorValues(i810Ctx->glCtx); \
+      }
 
-
-
-#define END_CLIP_LOOP(imesa)			\
-    }						\
-    UNLOCK_HARDWARE(imesa);			\
+#define END_CLIP_LOOP() \
+    } \
+    UNLOCK_HARDWARE(); \
   } while (0)
 
 #endif
