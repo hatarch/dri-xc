@@ -26,20 +26,30 @@
  */
 #include "gamma_context.h"
 
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
+
+#include "context.h"
+#include "simple_list.h"
+#include "mem.h"
+#include "matrix.h"
+#include "extensions.h"
+#if defined(USE_X86_ASM) || defined(USE_3DNOW_ASM) || defined(USE_KATMAI_ASM)
+#include "X86/common_x86_asm.h"
+#endif
 #include "simple_list.h"
 #include "mem.h"
 #include "mm.h"
 
-#include "swrast/swrast.h"
-#include "swrast_setup/swrast_setup.h"
-#include "tnl/tnl.h"
-#include "array_cache/acache.h"
-#include "tnl/t_pipeline.h"
-
 GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
-			     __DRIcontextPrivate *driContextPriv )
+			     __DRIcontextPrivate *driContextPriv,
+                     	     void *sharedContextPrivate)
 {
-   GLcontext *ctx = driContextPriv->mesaContext;
+   GLcontext *ctx, *shareCtx; 
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    gammaContextPtr gmesa;
    gammaScreenPtr gammascrn;
@@ -47,11 +57,21 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 						 sizeof(XF86DRISAREARec));
 
    gmesa = (gammaContextPtr) CALLOC( sizeof(*gmesa) );
-   if ( !gmesa ) return GL_FALSE;
+   if ( !gmesa ) return GL_FALSE; 
+
+   /* Allocate the Mesa context */
+   if (sharedContextPrivate)
+      shareCtx = ((gammaContextPtr) sharedContextPrivate)->glCtx;
+   else
+      shareCtx = NULL;
+   gmesa->glCtx = _mesa_create_context(glVisual, shareCtx, gmesa, GL_TRUE);
+   if (!gmesa->glCtx) {
+      FREE(gmesa);
+      return GL_FALSE;
+   }
 
    ctx->DriverCtx = (void *)gmesa;
 
-   gmesa->glCtx = ctx;
    gmesa->display = dpy;
 
    gmesa->driContext = driContextPriv;

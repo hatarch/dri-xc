@@ -700,68 +700,62 @@ static void gammaTexSetUnit( gammaTextureObjectPtr t, GLuint unit )
 
 
 
-static void gammaUpdateTex0State( GLcontext *ctx )
+static void gammaUpdateTexState( GLcontext *ctx, GLuint unit )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
-   struct gl_texture_object	*tObj;
-   gammaTextureObjectPtr t;
-   int ma_modulate_op;
-   CARD32 tc;
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
-   tObj = ctx->Texture.Unit[0].Current;
+   if (texUnit->_ReallyEnabled == TEXTURE0_2D) 
+   {
+      struct gl_texture_object *tObj = texUnit->_Current;
+      gammaTextureObjectPtr t = (gammaTextureObjectPtr)tObj->DriverData;
 
-   if ( tObj != ctx->Texture.Unit[0].CurrentD[2] ) 
-      tObj = 0;
+      /* Upload teximages (not pipelined)
+       */
+      if (t->dirty_images) {
+	 FLUSH_DMA(gmesa);
+	 gammaSetTexImages( gmesa, tObj );
+	 if (!t->MemBlock) {
+	    FALLBACK( gmesa, GAMMA_FALLBACK_TEXTURE, GL_TRUE );
+	    return;
+	 }
+      }
 
-   if (!(ctx->Texture.ReallyEnabled & 0xf) || !tObj || !tObj->Complete) {
-      return;
-   }
+      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
+         FALLBACK( gmesa, GAMMA_FALLBACK_TEXTURE, GL_TRUE );
+         return;
+      }
 
-   t = tObj->DriverData;
-  
-   if (!t) {
-      t = gammaCreateTexObj( gmesa, tObj );
-      if (!t) return;
-   }
-
+      /* Update state if this is a different texture object to last
+       * time.
+       */
+      if (gmesa->CurrentTexObj[unit] != t) {
 #if 0
-   if (t->current_unit != 0)
-      gammaTexSetUnit( t, 0 );
+	 I810_STATECHANGE(gmesa, (I810_UPLOAD_TEX0<<unit));
 #endif
-    
-   if (t->dirty_images) 
-      gmesa->dirty |= GAMMA_UPLOAD_TEX0IMAGE;
-   
-   gmesa->CurrentTexObj[0] = t;
-   t->bound = 1;
-
-   if (t->MemBlock)
-      gammaUpdateTexLRU( gmesa, t );
-  
-   tc = t->TextureColorMode & ~TCM_ApplicationMask;
-
-   switch (ctx->Texture.Unit[0].EnvMode) {
-   case GL_REPLACE:
-      tc |= TCM_Replace;
-      break;
-   case GL_MODULATE:
-      tc |= TCM_Modulate;
-      break;
-   case GL_ADD:
-      /* do nothing ???*/
-      break;
-   case GL_DECAL:
-      tc |= TCM_Decal;
-      break;
-   case GL_BLEND:
-      tc |= TCM_Blend;
-      break;
-   default:
-      fprintf(stderr, "unknown tex env mode");
-      exit(1);
-      break;			
+	 gmesa->CurrentTexObj[unit] = t;
+	 gammaUpdateTexLRU( gmesa, t ); /* done too often */
+      }
+      
+      /* Update texture environment if texture object image format or 
+       * texture environment state has changed.
+       */
+      if (tObj->Image[tObj->BaseLevel]->Format != gmesa->TexEnvImageFmt[unit]) {
+	 gmesa->TexEnvImageFmt[unit] = tObj->Image[tObj->BaseLevel]->Format;
+	 gammaUpdateTexEnv( ctx, unit );
+      }
    }
-   t->TextureColorMode = tc;
+   else if (texUnit->_ReallyEnabled) {
+      FALLBACK( gmesa, GAMMA_FALLBACK_TEXTURE, GL_TRUE );
+   }
+   else /*if (gmesa->CurrentTexObj[unit])*/ {
+      gmesa->CurrentTexObj[unit] = 0;
+      gmesa->TexEnvImageFmt[unit] = 0;	
+      gmesa->dirty &= ~(GAMMA_UPLOAD_TEX0); 
+#if 0
+      I810_STATECHANGE( gmesa, I810_UPLOAD_CTX );
+#endif
+   }
 }
 
 void gammaUpdateTexGen( GLcontext *ctx )
@@ -800,7 +794,7 @@ void gammaUpdateTextureState( GLcontext *ctx )
    if (gmesa->CurrentTexObj[1]) gmesa->CurrentTexObj[1]->bound = 0;
    gmesa->CurrentTexObj[0] = 0;
    gmesa->CurrentTexObj[1] = 0;   
-   gammaUpdateTex0State( ctx );
+   gammaUpdateTexState( ctx, 0 );
    GAMMA_CONTEXT( ctx )->dirty |= (GAMMA_UPLOAD_CONTEXT | GAMMA_UPLOAD_TEX0);
 }
 

@@ -35,7 +35,6 @@ void gammaGetLock( gammaContextPtr gmesa, GLuint flags )
    if ( gmesa->lastStamp != dPriv->lastStamp ) {
       gmesa->lastStamp = dPriv->lastStamp;
       gmesa->new_state |= GAMMA_NEW_WINDOW | GAMMA_NEW_CLIP;
-      gmesa->SetupDone = 0;
    }
 
    gmesa->numClipRects = dPriv->numClipRects;

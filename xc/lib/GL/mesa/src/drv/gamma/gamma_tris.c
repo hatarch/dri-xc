@@ -50,7 +50,7 @@
 #define GAMMA_RAST_TEX_BIT	0x02
 
 static gamma_line_func gamma_line_tab[0x4];
-static gamma_triangle_func gamma_tri_tab[0x4];
+static gamma_tri_func gamma_tri_tab[0x4];
 static gamma_quad_func gamma_quad_tab[0x4];
 
 #define IND (0)

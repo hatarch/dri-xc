@@ -57,7 +57,8 @@ extern gammaScreenPtr	  gammaCreateScreen(__DRIscreenPrivate *sPriv);
 extern void	  gammaDestroyScreen(__DRIscreenPrivate *sPriv);
 extern GLboolean gammaCreateContext( Display *dpy,
                                      const __GLcontextModes *glVisual,
-                                     __DRIcontextPrivate *driContextPriv );
+                                     __DRIcontextPrivate *driContextPriv,
+                                     void *sharedContextPrivate);
 
 #define GAMMA_UPLOAD_ALL	0xffffffff
 #define GAMMA_UPLOAD_CLIPRECTS	0x00000002
@@ -241,13 +242,19 @@ struct gamma_context {
 
    	gamma_point_func    draw_point;
    	gamma_line_func     draw_line;
-   	gamma_triangle_func draw_tri;
+   	gamma_tri_func      draw_tri;
    	gamma_quad_func     draw_quad;
 
    	GLuint Fallback;
 	GLuint RenderIndex;
 	GLuint SetupNewInputs;
 	GLuint SetupIndex;
+
+	GLuint vertex_stride_shift;
+	char *verts;
+
+	GLuint hw_primitive;
+	GLenum render_primitive;
 
 	GLfloat	depth_scale;
 

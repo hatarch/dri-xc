@@ -1,5 +1,7 @@
 #include "gamma_context.h"
 
+#include "swrast/swrast.h"
+
 #define DBG 0
 
 #define LOCAL_VARS							\
@@ -254,33 +256,53 @@ done:
    WRITE(gmesa->buf, FilterMode, 0x400);
 }
 
-void gammaDDInitSpanFuncs( GLcontext *ctx )
+static void gammaSetReadBuffer( GLcontext *ctx,
+				 GLframebuffer *colorBuffer,
+				 GLenum mode )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
+   switch ( mode ) {
+   case GL_FRONT_LEFT:
+      gmesa->readOffset = 0;
+      break;
+   case GL_BACK_LEFT:
+      gmesa->readOffset = gmesa->driScreen->fbHeight * gmesa->driScreen->fbWidth * gmesa->gammaScreen->cpp; 
+      break;
+   }
+}
+
+
+void gammaDDInitSpanFuncs( GLcontext *ctx )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
+
+   swdd->SetReadBuffer = gammaSetReadBuffer;
+
    switch ( gmesa->gammaScreen->cpp ) {
    case 2:
-      ctx->Driver.WriteRGBASpan		= gammaWriteRGBASpan_RGB565;
-      ctx->Driver.WriteRGBSpan		= gammaWriteRGBSpan_RGB565;
-      ctx->Driver.WriteMonoRGBASpan	= gammaWriteMonoRGBASpan_RGB565;
-      ctx->Driver.WriteRGBAPixels	= gammaWriteRGBAPixels_RGB565;
-      ctx->Driver.WriteMonoRGBAPixels	= gammaWriteMonoRGBAPixels_RGB565;
-      ctx->Driver.ReadRGBASpan		= gammaReadRGBASpan_RGB565;
-      ctx->Driver.ReadRGBAPixels	= gammaReadRGBAPixels_RGB565;
+      swdd->WriteRGBASpan	= gammaWriteRGBASpan_RGB565;
+      swdd->WriteRGBSpan	= gammaWriteRGBSpan_RGB565;
+      swdd->WriteMonoRGBASpan	= gammaWriteMonoRGBASpan_RGB565;
+      swdd->WriteRGBAPixels	= gammaWriteRGBAPixels_RGB565;
+      swdd->WriteMonoRGBAPixels	= gammaWriteMonoRGBAPixels_RGB565;
+      swdd->ReadRGBASpan	= gammaReadRGBASpan_RGB565;
+      swdd->ReadRGBAPixels      = gammaReadRGBAPixels_RGB565;
       break;
 
    case 4:
-      ctx->Driver.WriteRGBASpan		= gammaWriteRGBASpan_ARGB8888;
-      ctx->Driver.WriteRGBSpan		= gammaWriteRGBSpan_ARGB8888;
-      ctx->Driver.WriteMonoRGBASpan	= gammaWriteMonoRGBASpan_ARGB8888;
-      ctx->Driver.WriteRGBAPixels	= gammaWriteRGBAPixels_ARGB8888;
-      ctx->Driver.WriteMonoRGBAPixels	= gammaWriteMonoRGBAPixels_ARGB8888;
+      swdd->WriteRGBASpan	= gammaWriteRGBASpan_ARGB8888;
+      swdd->WriteRGBSpan	= gammaWriteRGBSpan_ARGB8888;
+      swdd->WriteMonoRGBASpan   = gammaWriteMonoRGBASpan_ARGB8888;
+      swdd->WriteRGBAPixels     = gammaWriteRGBAPixels_ARGB8888;
+      swdd->WriteMonoRGBAPixels = gammaWriteMonoRGBAPixels_ARGB8888;
 #if 1
-      ctx->Driver.ReadRGBASpan		= gammaReadRGBASpan_ARGB8888;
+      swdd->ReadRGBASpan	= gammaReadRGBASpan_ARGB8888;
 #else
-      ctx->Driver.ReadRGBASpan		= gammaReadRGBASpan8888;
+      swdd->ReadRGBASpan	= gammaReadRGBASpan8888;
 #endif
-      ctx->Driver.ReadRGBAPixels	= gammaReadRGBAPixels_ARGB8888;
+      swdd->ReadRGBAPixels      = gammaReadRGBAPixels_ARGB8888;
       break;
 
    default:
@@ -289,34 +311,27 @@ void gammaDDInitSpanFuncs( GLcontext *ctx )
 
    switch ( gmesa->glCtx->Visual.depthBits ) {
    case 16:
-      ctx->Driver.ReadDepthSpan		= gammaReadDepthSpan_16;
-      ctx->Driver.WriteDepthSpan	= gammaWriteDepthSpan_16;
-      ctx->Driver.ReadDepthPixels	= gammaReadDepthPixels_16;
-      ctx->Driver.WriteDepthPixels	= gammaWriteDepthPixels_16;
+      swdd->ReadDepthSpan	= gammaReadDepthSpan_16;
+      swdd->WriteDepthSpan	= gammaWriteDepthSpan_16;
+      swdd->ReadDepthPixels	= gammaReadDepthPixels_16;
+      swdd->WriteDepthPixels	= gammaWriteDepthPixels_16;
       break;
 
    case 24:
-      ctx->Driver.ReadDepthSpan		= gammaReadDepthSpan_24_8;
-      ctx->Driver.WriteDepthSpan	= gammaWriteDepthSpan_24_8;
-      ctx->Driver.ReadDepthPixels	= gammaReadDepthPixels_24_8;
-      ctx->Driver.WriteDepthPixels	= gammaWriteDepthPixels_24_8;
+      swdd->ReadDepthSpan	= gammaReadDepthSpan_24_8;
+      swdd->WriteDepthSpan	= gammaWriteDepthSpan_24_8;
+      swdd->ReadDepthPixels	= gammaReadDepthPixels_24_8;
+      swdd->WriteDepthPixels	= gammaWriteDepthPixels_24_8;
+
 #if 0
-	 ctx->Driver.ReadStencilSpan = gammaReadStencilSpan_24_8;
-	 ctx->Driver.WriteStencilSpan = gammaWriteStencilSpan_24_8;
-	 ctx->Driver.ReadStencilPixels = gammaReadStencilPixels_24_8;
-	 ctx->Driver.WriteStencilPixels = gammaWriteStencilPixels_24_8;
+      swdd->ReadStencilSpan	= gammaReadStencilSpan_24_8;
+      swdd->WriteStencilSpan	= gammaWriteStencilSpan_24_8;
+      swdd->ReadStencilPixels	= gammaReadStencilPixels_24_8;
+      swdd->WriteStencilPixels	= gammaWriteStencilPixels_24_8;
 #endif
       break;
 
    default:
       break;
    }
-
-   ctx->Driver.WriteCI8Span		= NULL;
-   ctx->Driver.WriteCI32Span		= NULL;
-   ctx->Driver.WriteMonoCISpan		= NULL;
-   ctx->Driver.WriteCI32Pixels		= NULL;
-   ctx->Driver.WriteMonoCIPixels	= NULL;
-   ctx->Driver.ReadCI32Span		= NULL;
-   ctx->Driver.ReadCI32Pixels		= NULL;
 }

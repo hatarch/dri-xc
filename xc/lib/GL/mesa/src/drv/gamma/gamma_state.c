@@ -27,7 +27,7 @@
 #include <X11/Xlibint.h>
 #include "gamma_context.h"
 #include "gamma_macros.h"
-#include "mmath.h"
+#include "macros.h"
 #define DONT
 #include "glint_dri.h"
 
@@ -168,7 +168,7 @@ static void gammaUpdateAlphaMode( GLcontext *ctx )
    gmesa->AB_FBReadMode_Save = f;
 }
 
-static void gammaDDAlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref )
+static void gammaDDAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
@@ -211,12 +211,11 @@ static void gammaDDBlendFuncSeparate( GLcontext *ctx,
  * Buffer clear
  */
 
-static GLbitfield gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
+static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 			       GLint cx, GLint cy, GLint cw, GLint ch )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    GLINTDRIPtr gDRIPriv = (GLINTDRIPtr)gmesa->driScreen->pDevPriv;
-   GLbitfield softwareMask = mask & (DD_ACCUM_BIT);
    GLuint temp = 0;
 
    FLUSH_BATCH( gmesa );
@@ -402,12 +401,6 @@ static GLbitfield gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
     PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
 #endif
-
-    softwareMask &= ~DD_FRONT_LEFT_BIT;
-    softwareMask &= ~DD_BACK_LEFT_BIT;
-    softwareMask &= ~DD_DEPTH_BIT;
-
-    return softwareMask;
 }
 
 /* =============================================================
@@ -798,16 +791,13 @@ static void gammaUpdateMasks( GLcontext *ctx )
    }
 }
 
-static GLboolean gammaDDColorMask( GLcontext *ctx,
-				  GLboolean r, GLboolean g,
-				  GLboolean b, GLboolean a )
+static void gammaDDColorMask( GLcontext *ctx, GLboolean r, GLboolean g,
+			      GLboolean b, GLboolean a)
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
    FLUSH_BATCH( gmesa );
    gmesa->new_state |= GAMMA_NEW_MASKS;
-
-   return GL_TRUE;
 }
 
 /* =============================================================
@@ -1006,13 +996,12 @@ void gammaUpdateWindow( GLcontext *ctx )
  * Miscellaneous
  */
 
-static void gammaDDClearColor( GLcontext *ctx,
-			      GLubyte r, GLubyte g, GLubyte b, GLubyte a )
+static void gammaDDClearColor( GLcontext *ctx, const GLchan color[4])
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
    gmesa->ClearColor = gammaPackColor( gmesa->gammaScreen->cpp,
-				      r, g, b, a );
+				      color[0], color[1], color[2], color[3] );
 }
 
 
@@ -1051,22 +1040,6 @@ static GLboolean gammaDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
    return GL_TRUE;
 }
 
-static void gammaDDSetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *colorBuffer,
-				 GLenum mode )
-{
-   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
-
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
-      gmesa->readOffset = 0;
-      break;
-   case GL_BACK_LEFT:
-      gmesa->readOffset = gmesa->driScreen->fbHeight * gmesa->driScreen->fbWidth * gmesa->gammaScreen->cpp; 
-      break;
-   }
-}
-
 /* =============================================================
  * Viewport
  */
@@ -1086,6 +1059,7 @@ static void gammaDDViewport( GLcontext *ctx, GLint x, GLint y, GLsizei width,
    gmesa->dirty |= GAMMA_UPLOAD_VIEWPORT;
 }
 
+#if 0
 /* fix me?
  */
 static void gammaDDDepthRange( GLcontext *ctx, 
@@ -1100,6 +1074,7 @@ static void gammaDDDepthRange( GLcontext *ctx,
 	v->y = (GLfloat)(win[1]/gmesa->driScreen->fbHeight) + gammayoff;\
 	v->z = (GLfloat)(win[2] * gmesa->depth_scale);	\
 }	
+#endif
 
 /* 
  * Matrix 
@@ -1605,13 +1580,13 @@ void gammaDDUpdateHWState( GLcontext *ctx )
 }
 
 
-void gammaDDUpdateState( GLcontext *ctx )
+void gammaDDUpdateState( GLcontext *ctx, GLuint new_state )
 {
    _swrast_InvalidateState( ctx, new_state );
    _swsetup_InvalidateState( ctx, new_state );
    _ac_InvalidateState( ctx, new_state );
    _tnl_InvalidateState( ctx, new_state );
-   I810_CONTEXT(ctx)->new_state |= new_state;
+   GAMMA_CONTEXT(ctx)->new_state |= new_state;
 }
 
 
@@ -1631,15 +1606,10 @@ void gammaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.Clear			= gammaDDClear;
    ctx->Driver.ClearIndex		= NULL;
    ctx->Driver.ClearColor		= gammaDDClearColor;
-   ctx->Driver.Index			= NULL;
    ctx->Driver.SetDrawBuffer		= gammaDDSetDrawBuffer;
-   ctx->Driver.SetReadBuffer		= gammaDDSetReadBuffer;
 
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= gammaDDColorMask;
-
-
-   ctx->Driver.MultipassFunc		= NULL;
 
    ctx->Driver.AlphaFunc		= gammaDDAlphaFunc;
    ctx->Driver.BlendEquation		= gammaDDBlendEquation;
