@@ -49,6 +49,35 @@
 #include <glide.h>
 #include <g3ext.h>
 
+/*
+ * These are glide extension definitions.  These are not
+ * defined in glide.h.  They should really be defined in
+ * g3ext.h, but they are not.
+ */
+FX_ENTRY void FX_CALL 
+grStencilFunc(GrCmpFnc_t fnc, GrStencil_t ref, GrStencil_t mask);
+
+FX_ENTRY void FX_CALL 
+grStencilMask(GrStencil_t write_mask);
+
+FX_ENTRY void FX_CALL 
+grStencilOp(
+            GrStencilOp_t stencil_fail,
+            GrStencilOp_t depth_fail,
+            GrStencilOp_t depth_pass);
+
+FX_ENTRY void FX_CALL 
+grBufferClearExt(
+              GrColor_t color,
+              GrAlpha_t alpha,
+              FxU32     depth,
+              GrStencil_t stencil);
+
+FX_ENTRY void FX_CALL
+grEnable(GrEnableMode_t mode);
+
+FX_ENTRY void FX_CALL
+grEnable(GrEnableMode_t mode);
 /* 
  * General context: 
  */
@@ -566,6 +595,55 @@ extern void FX_grDrawPolygonVertexList(int n, GrVertex *v);
     BEGIN_CLIP_LOOP();			\
     grBufferClear(c, a, d);		\
     END_CLIP_LOOP();			\
+  } while (0)
+
+#define FX_grBufferClearExt(c, a, d, s)	\
+  do {					\
+    BEGIN_CLIP_LOOP();			\
+    grBufferClearExt(c, a, d, s);	\
+    END_CLIP_LOOP();			\
+  } while (0)
+
+/*
+ * Enable/Disable
+ */
+#define FX_grEnable(m)                   \
+  do {				         \
+    BEGIN_BOARD_LOCK();		         \
+    grEnable(m);                         \
+    END_BOARD_LOCK();		         \
+  } while (0)
+
+#define FX_grDisable(m)                  \
+  do {				         \
+    BEGIN_BOARD_LOCK();		         \
+    grDisable(m);                        \
+    END_BOARD_LOCK();		         \
+  } while (0)
+
+/*
+ * Stencil operations.
+ */
+#define FX_grStencilFunc(fnc, ref, mask) \
+  do {				         \
+    BEGIN_BOARD_LOCK();		         \
+    grStencilFunc((fnc), (ref), (mask)); \
+    END_BOARD_LOCK();		         \
+  } while (0)
+
+#define FX_grStencilMask(write_mask)     \
+  do {				         \
+    BEGIN_BOARD_LOCK();		         \
+    grStencilMask(write_mask);           \
+    END_BOARD_LOCK();		         \
+  } while (0)
+
+
+#define FX_grStencilOp(stencil_fail, depth_fail, depth_pass) \
+  do {				                             \
+    BEGIN_BOARD_LOCK();		                             \
+    grStencilOp((stencil_fail), (depth_fail), (depth_pass)); \
+    END_BOARD_LOCK();		                             \
   } while (0)
 
 #define FX_grDepthMask(m)	\

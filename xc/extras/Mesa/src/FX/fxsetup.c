@@ -1393,6 +1393,152 @@ static void fxSetupDepthTest(GLcontext *ctx)
 }
 
 /************************************************************************/
+/***************************** Stencil Setup ****************************/
+/************************************************************************/
+/*
+ * The next three functions are called from the
+ * similarly named state setting functions.  The parameters
+ * are passed through from the user's call.  In each case, we record
+ * that the state has changed.  We don't call the glide function
+ * until rendering starts.  (The rest of the state setting functions
+ * in this file do the same thing.)
+ */
+void
+fxDDStencilFunc(GLcontext *ctx, GLenum func, GLint ref, GLuint mask)
+{
+  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  tfxUnitsState *us=&fxMesa->unitsState;
+  /*printf("fxDDStencilFunc( 0x%x %d 0x%x\n", func, ref, mask);*/
+  if (func != us->gl_stencilFunc) {
+    fxMesa->new_state |= FX_NEW_STENCIL;
+    us->stencilState |= FX_STENCIL_STATE_FUNC;
+    us->gl_stencilFunc = func;
+    us->stencilRefValue = ref;
+    us->stencilMask = mask;
+    ctx->Driver.RenderStart = fxSetupFXUnits;
+  }
+}
+
+void
+fxDDStencilMask(GLcontext *ctx, GLuint mask)
+{
+  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  tfxUnitsState *us=&fxMesa->unitsState;
+  if (mask != us->stencilWriteMask) {
+    fxMesa->new_state |= FX_NEW_STENCIL;
+    us->stencilState |= FX_STENCIL_STATE_WRITE_MASK;
+    us->stencilWriteMask = mask;
+    ctx->Driver.RenderStart = fxSetupFXUnits;
+  }
+}
+
+void
+fxDDStencilOp(GLcontext *ctx, GLenum stenop, GLenum zfail, GLenum zpass)
+{
+  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  tfxUnitsState *us=&fxMesa->unitsState;
+  /*printf("fxDDStencilOp( 0x%x 0x%x 0x%x\n", stenop, zfail, zpass);*/
+  if ((us->gl_stencilOp != stenop)
+      || (us->gl_stencilZFail != zfail)
+      || (us->gl_stencilZPass != zpass)) {
+    us->gl_stencilOp = stenop;
+    us->gl_stencilZFail = zfail;
+    us->gl_stencilZPass = zpass;
+    us->stencilState |= FX_STENCIL_STATE_OP;
+    fxMesa->new_state |= FX_NEW_STENCIL;
+    ctx->Driver.RenderStart = fxSetupFXUnits;
+  }
+}
+
+/*
+ * This function converts stencil operations from GL values
+ * to glide values.
+ */
+static GrStencil_t
+fxConvertGLStencilOp(GLenum gl_stenop)
+{
+  switch (gl_stenop) {
+  case GL_KEEP:
+    return(GR_STENCILOP_KEEP);
+  case GL_ZERO:
+    return(GR_STENCILOP_ZERO);
+  case GL_REPLACE:
+    return(GR_STENCILOP_REPLACE);
+  case GL_INCR:
+    return(GR_STENCILOP_INCR_CLAMP);
+  case GL_DECR:
+    return(GR_STENCILOP_DECR_CLAMP);
+  case GL_INVERT:
+    return(GR_STENCILOP_INVERT);
+  default:
+    assert(0);
+  }
+ /*
+  * This will never actually happen, but it keeps the
+  * compiler happy.
+  */
+  return(GR_STENCILOP_KEEP);
+}
+
+/*
+ * This function is called just before any rendering is done.
+ * It will validate the stencil parameters.
+ */
+static void fxSetupStencilTest(GLcontext *ctx)
+{
+  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  tfxUnitsState *us=&fxMesa->unitsState;
+
+  if (us->stencilState & FX_STENCIL_STATE_ENABLE) {
+    if (!us->stencilEnabled) {
+      FX_grDisable(GR_STENCIL_MODE_EXT);
+    } else {
+      FX_grEnable(GR_STENCIL_MODE_EXT);
+    }
+  }
+  if (us->stencilEnabled) {
+    if (us->stencilState & FX_STENCIL_STATE_FUNC) {
+      GrCmpFnc_t glide_func = us->gl_stencilFunc - GL_NEVER;
+      FX_grStencilFunc(glide_func, us->stencilRefValue, us->stencilMask);
+    }
+    if (us->stencilState & FX_STENCIL_STATE_OP) {
+      GrStencil_t stencil_op = fxConvertGLStencilOp(us->gl_stencilOp);
+      GrStencil_t zfail = fxConvertGLStencilOp(us->gl_stencilZFail);
+      GrStencil_t zpass = fxConvertGLStencilOp(us->gl_stencilZPass);
+      FX_grStencilOp(stencil_op, zfail, zpass);
+    }
+    if (us->stencilState & FX_STENCIL_STATE_WRITE_MASK) {
+      FX_grStencilMask(us->stencilWriteMask);
+    }
+  }
+ /*
+  * Clear the state, since we are validated now.
+  */
+  us->stencilState = 0;
+}
+
+/*
+ * Set the state so that stencil is either enabled or disabled.
+ * This is called from Mesa only.  Glide is invoked at
+ * setup time, not now.
+ */
+static void
+fxDDEnableStencil(GLcontext *ctx, GLboolean state)
+{
+  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  tfxUnitsState *us=&fxMesa->unitsState;
+  GLboolean newstate = (state != 0);
+
+  /*printf("fxDDEnableStencil %d\n", state);*/
+  if (us->stencilEnabled != newstate) {
+    us->stencilEnabled = newstate;
+    fxMesa->new_state |= FX_NEW_STENCIL;
+    us->stencilState |= FX_STENCIL_STATE_ENABLE;
+    ctx->Driver.RenderStart = fxSetupFXUnits;
+  }
+}
+
+/************************************************************************/
 /**************************** Color Mask SetUp **************************/
 /************************************************************************/
 
@@ -1635,6 +1781,16 @@ void fxDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       fxMesa->new_state |= FX_NEW_TEXTURING;
       ctx->Driver.RenderStart = fxSetupFXUnits;
       break;
+  case GL_STENCIL_TEST:
+     /*
+      * Note that (state != 0) is 1 just in
+      * case state is not zero.  We are just normalizing
+      * boolean values, so that we can test for equality.
+      */
+      if ((state != 0) != us->stencilEnabled) {
+	fxDDEnableStencil(ctx, state);
+      }
+      break;
   default:
     ;  /* XXX no-op? */
   }    
@@ -1668,6 +1824,12 @@ static GLboolean fxMultipassBlend(struct vertex_buffer *VB, GLuint pass)
       }
       fxDDDepthMask(ctx, FALSE);
     }
+   /*
+    * Disable stencil as well.
+    */
+    if (ctx->Stencil.Enabled) {
+      fxDDEnableStencil(ctx, GL_FALSE);
+    } 
     /* Enable Cc*Ct mode */
     /* XXX Set the Constant Color ? */
     fxDDEnable(ctx, GL_BLEND, GL_TRUE);
@@ -1684,6 +1846,7 @@ static GLboolean fxMultipassBlend(struct vertex_buffer *VB, GLuint pass)
     fxSetupTextureSingleTMU(ctx, XXX);
     fxSetupBlend(ctx);
     fxSetupDepthTest(ctx);
+    fxSetupStencilText(ctx);
     break;
   }
 
@@ -1735,7 +1898,7 @@ static GLboolean fxMultipassTexture( struct vertex_buffer *VB, GLuint pass )
 
 	 fxDDDepthMask( ctx, GL_FALSE ); 
       }
-      
+      fxDDEnableStencil(ctx, GL_FALSE);
       if (ctx->Texture.Unit[1].EnvMode == GL_MODULATE) {
 	 fxDDEnable( ctx, GL_BLEND, GL_TRUE );
 	 fxDDBlendFunc( ctx, GL_DST_COLOR, GL_ZERO );
@@ -1755,6 +1918,7 @@ static GLboolean fxMultipassTexture( struct vertex_buffer *VB, GLuint pass )
       fxSetupTextureSingleTMU( ctx, 0 ); 
       fxSetupBlend( ctx );
       fxSetupDepthTest( ctx );
+      fxSetupStencilTest( ctx );
       break;
    }
 
@@ -1816,6 +1980,9 @@ void fxSetupFXUnits( GLcontext *ctx )
      if (newstate & FX_NEW_DEPTH)
 	fxSetupDepthTest(ctx);
 
+     if (newstate & FX_NEW_STENCIL)
+       fxSetupStencilTest(ctx);
+
      if (newstate & FX_NEW_FOG)
 	fxSetupFog(ctx);
 
@@ -1832,8 +1999,6 @@ void fxSetupFXUnits( GLcontext *ctx )
 /*       ctx->Driver.RenderStart = 0; */
   }
 }
-
-
 
 #else
 

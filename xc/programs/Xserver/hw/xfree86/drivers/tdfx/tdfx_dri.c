@@ -143,7 +143,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
 
   case 24:
   case 32:
-    numConfigs = 16;
+    numConfigs = 8;
 
     if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
 						   numConfigs))) {
@@ -164,11 +164,12 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
       pTDFXConfigPtrs[i] = &pTDFXConfigs[i];
 
     i=0;
-    depth=1;
     for (db = 0; db <=1; db++) {
       for (depth = 0; depth<=1; depth++) {
+         /*stencil = depth;*/  /* Z and stencil share the same memory */
 	for (accum = 0; accum <= 1; accum++) {
-	  for (stencil = 0; stencil <= 1; stencil++) {
+           /*for (stencil = 0; stencil <=1; stencil++) {*/
+           stencil = depth;
 	    pConfigs[i].vid = -1;
 	    pConfigs[i].class = -1;
 	    pConfigs[i].rgba = TRUE;
@@ -211,7 +212,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
 	      pConfigs[i].stencilSize = 0;
 	    pConfigs[i].auxBuffers = 0;
 	    pConfigs[i].level = 0;
-	    if (stencil || accum)
+	    if (accum)
 	      pConfigs[i].visualRating = GLX_SLOW_VISUAL_EXT;
 	    else
 	      pConfigs[i].visualRating = GLX_NONE_EXT;
@@ -222,7 +223,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
 	    pConfigs[i].transparentAlpha = 0;
 	    pConfigs[i].transparentIndex = 0;
 	    i++;
-	  }
+         /*}*/
 	}
       }
     }

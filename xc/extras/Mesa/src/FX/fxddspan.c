@@ -69,10 +69,120 @@
 
 #if defined(FX_GLIDE3) && defined(XF86DRI)
 
+typedef enum { FBS_READ, FBS_WRITE } FBS_DIRECTION;
+/*
+ *     Read or write a single span from the frame buffer.
+ *     Input Parameters:
+ *         fxMesa:                The context
+ *         target_buffer:         Which buffer to read from.
+ *         xpos, ypos:            Starting Coordinates.
+ *         xlength:               Length of the span.
+ *         data_size:             Size of data elements: 1, 2, or 4.
+ *         buffer:                Pointer to the buffer to read
+ *                                to or write from.  This needs
+ *                                to be turned into a pointer.
+ *         direction:             Read or Write.
+ */
+static void
+rw_fb_span(fxMesaContext fxMesa,
+           GrBuffer_t    target_buffer,
+           FxU32         xpos,
+           FxU32         ypos,
+           FxU32         xlength,
+           FxU32         data_size,
+           void         *buffer,
+           FBS_DIRECTION direction)
+{
+  GrLfbInfo_t info;
+  BEGIN_BOARD_LOCK();
+  info.size=sizeof(info);
+  if (grLfbLock(GR_LFB_READ_ONLY,
+                target_buffer,
+                GR_LFBWRITEMODE_ANY,
+                GR_ORIGIN_UPPER_LEFT,
+                FXFALSE,
+                &info)) {
+    const GLint winX = fxMesa->x_offset;
+    const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+#ifdef XF86DRI
+    /* stride in data elements */
+    const GLint srcStride =
+      (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
+        ? (fxMesa->screen_width)
+        : (info.strideInBytes / data_size);
+#else
+    /* stride in data elements */
+    const GLint srcStride = info.strideInBytes / data_size;
+#endif
+    GLushort *data16 = (GLushort *) info.lfbPtr
+      + (winY - ypos) * srcStride
+      + (winX + xpos);
+    GLubyte *target16 = (GLubyte *)  buffer;
+    GLubyte *data8    = (GLubyte *)  data16;
+    GLubyte *target8  = (GLubyte *)  buffer;
+    GLuint  *data32   = (GLuint *)   data16;
+    GLuint  *target32 = (GLuint *)  buffer;
+    GLuint i, j;
+
+    for (i = j = 0; i < xlength; i += 1, j += 1) {
+      switch (data_size) {
+      case 1:
+        switch (direction) {
+        case FBS_READ:
+          *target8++ = *data8++;
+          break;
+        case FBS_WRITE:
+          *data8++ = *target8++;
+          break;
+        }
+        break;
+      case 2:
+        switch (direction) {
+        case FBS_READ:
+          *target16++ = *data16++;
+          break;
+        case FBS_WRITE:
+          *data16++ = *target16++;
+          break;
+        }
+        break;
+      case 4:
+        switch (direction) {
+        case FBS_READ:
+          *target32++ = *data32++;
+          break;
+        case FBS_WRITE:
+          *data32++ = *target32++;
+          break;
+        }
+        break;
+      }
+    }
+    grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
+  }
+  END_BOARD_LOCK();
+}
+           
+static FxBool
+fb_point_is_clipped(fxMesaContext fxMesa,
+                    FxU32 dst_x, FxU32 dst_y)
+{
+  int i;
+  for (i=0; i<fxMesa->numClipRects; i++) {
+    if ((dst_x>=fxMesa->pClipRects[i].x1) && 
+        (dst_x<fxMesa->pClipRects[i].x2) &&
+        (dst_y>=fxMesa->pClipRects[i].y1) && 
+        (dst_y<fxMesa->pClipRects[i].y2)) {
+      return GL_FALSE;
+    }
+  }
+  return GL_TRUE;
+}
+
 static FxBool writeRegionClipped(fxMesaContext fxMesa, GrBuffer_t dst_buffer,
-			  FxU32 dst_x, FxU32 dst_y, GrLfbSrcFmt_t src_format,
-			  FxU32 src_width, FxU32 src_height, FxI32 src_stride,
-			  void *src_data)
+				 FxU32 dst_x, FxU32 dst_y, GrLfbSrcFmt_t src_format,
+				 FxU32 src_width, FxU32 src_height, FxI32 src_stride,
+				 void *src_data)
 {
   int i, x, w, srcElt;
   void *data;
@@ -80,12 +190,12 @@ static FxBool writeRegionClipped(fxMesaContext fxMesa, GrBuffer_t dst_buffer,
   if (src_width==1 && src_height==1) { /* Easy case writing a point */
     for (i=0; i<fxMesa->numClipRects; i++) {
       if ((dst_x>=fxMesa->pClipRects[i].x1) && 
-	  (dst_x<fxMesa->pClipRects[i].x2) &&
-	  (dst_y>=fxMesa->pClipRects[i].y1) && 
-	  (dst_y<fxMesa->pClipRects[i].y2)) {
-	FX_grLfbWriteRegion(dst_buffer, dst_x, dst_y, src_format,
-			    1, 1, src_stride, src_data);
-	return GL_TRUE;
+          (dst_x<fxMesa->pClipRects[i].x2) &&
+          (dst_y>=fxMesa->pClipRects[i].y1) && 
+          (dst_y<fxMesa->pClipRects[i].y2)) {
+        FX_grLfbWriteRegion(dst_buffer, dst_x, dst_y, src_format,
+                            1, 1, src_stride, src_data);
+        return GL_TRUE;
       }
     }
   } else if (src_height==1) { /* Writing a span */
@@ -97,20 +207,20 @@ static FxBool writeRegionClipped(fxMesaContext fxMesa, GrBuffer_t dst_buffer,
     }
     for (i=0; i<fxMesa->numClipRects; i++) {
       if (dst_y>=fxMesa->pClipRects[i].y1 && dst_y<fxMesa->pClipRects[i].y2) {
-	if (dst_x<fxMesa->pClipRects[i].x1) {
-	  x=fxMesa->pClipRects[i].x1;
-	  data=((char*)src_data)+srcElt*(x - dst_x);
-	  w=src_width-(x-dst_x);
-	} else {
-	  x=dst_x;
-	  data=src_data;
-	  w=src_width;
-	}
-	if (x+w>fxMesa->pClipRects[i].x2) {
-	  w=fxMesa->pClipRects[i].x2-x;
-	}
-	FX_grLfbWriteRegion(dst_buffer, x, dst_y, src_format, w, 1,
-			    src_stride, data);
+        if (dst_x<fxMesa->pClipRects[i].x1) {
+          x=fxMesa->pClipRects[i].x1;
+          data=((char*)src_data)+srcElt*(x - dst_x);
+          w=src_width-(x-dst_x);
+        } else {
+          x=dst_x;
+          data=src_data;
+          w=src_width;
+        }
+        if (x+w>fxMesa->pClipRects[i].x2) {
+          w=fxMesa->pClipRects[i].x2-x;
+        }
+        FX_grLfbWriteRegion(dst_buffer, x, dst_y, src_format, w, 1,
+                            src_stride, data);
       }
     }
   } else { /* Punt on the case of arbitrary rectangles */
@@ -121,7 +231,7 @@ static FxBool writeRegionClipped(fxMesaContext fxMesa, GrBuffer_t dst_buffer,
 
 #else
 
-#define writeRegionClipped(fxm,dst_buffer,dst_x,dst_y,src_format,src_width,src_height,src_stride,src_data)		\
+#define writeRegionClipped(fxm,dst_buffer,dst_x,dst_y,src_format,src_width,src_height,src_stride,src_data)              \
   FX_grLfbWriteRegion(dst_buffer,dst_x,dst_y,src_format,src_width,src_height,src_stride,src_data)
 
 #endif
@@ -129,58 +239,58 @@ static FxBool writeRegionClipped(fxMesaContext fxMesa, GrBuffer_t dst_buffer,
 
 /* KW: Rearranged the args in the call to grLfbWriteRegion().
  */
-#define LFB_WRITE_SPAN_MESA(dst_buffer,		\
-			    dst_x,		\
-			    dst_y,		\
-			    src_width,		\
-			    src_stride,		\
-			    src_data)		\
-  writeRegionClipped(fxMesa, dst_buffer,	\
-		   dst_x,			\
-		   dst_y,			\
-		   GR_LFB_SRC_FMT_8888,		\
-		   src_width,			\
-		   1,				\
-		   src_stride,			\
-		   src_data)			\
+#define LFB_WRITE_SPAN_MESA(dst_buffer,         \
+                            dst_x,              \
+                            dst_y,              \
+                            src_width,          \
+                            src_stride,         \
+                            src_data)           \
+  writeRegionClipped(fxMesa, dst_buffer,        \
+                   dst_x,                       \
+                   dst_y,                       \
+                   GR_LFB_SRC_FMT_8888,         \
+                   src_width,                   \
+                   1,                           \
+                   src_stride,                  \
+                   src_data)                    \
 
 
 #else /* !defined(FXMESA_USE_RGBA) */
 
-#define writeRegionClipped(fxm,dst_buffer,dst_x,dst_y,src_format,src_width,src_height,src_stride,src_data)		\
+#define writeRegionClipped(fxm,dst_buffer,dst_x,dst_y,src_format,src_width,src_height,src_stride,src_data)              \
   FX_grLfbWriteRegion(dst_buffer,dst_x,dst_y,src_format,src_width,src_height,src_stride,src_data)
 
 
-#define MESACOLOR_TO_ARGB(c) (				\
-             ( ((unsigned int)(c[ACOMP]))<<24 ) |	\
-             ( ((unsigned int)(c[RCOMP]))<<16 ) |	\
-             ( ((unsigned int)(c[GCOMP]))<<8 )  |	\
+#define MESACOLOR_TO_ARGB(c) (                          \
+             ( ((unsigned int)(c[ACOMP]))<<24 ) |       \
+             ( ((unsigned int)(c[RCOMP]))<<16 ) |       \
+             ( ((unsigned int)(c[GCOMP]))<<8 )  |       \
              (  (unsigned int)(c[BCOMP])) )
   
 inline void LFB_WRITE_SPAN_MESA(GrBuffer_t dst_buffer, 
-			 FxU32 dst_x, 
-			 FxU32 dst_y, 
-			 FxU32 src_width,
-			 FxI32 src_stride, 
-			 void *src_data )
+				FxU32 dst_x, 
+				FxU32 dst_y, 
+				FxU32 src_width,
+				FxI32 src_stride, 
+				void *src_data )
 {
-   /* Covert to ARGB */
-   GLubyte (*rgba)[4] = src_data;
-   GLuint argb[MAX_WIDTH];
-   int i;
+  /* Covert to ARGB */
+  GLubyte (*rgba)[4] = src_data;
+  GLuint argb[MAX_WIDTH];
+  int i;
    
-   for (i = 0; i < src_width; i++)
-   {
-      argb[i] = MESACOLOR_TO_ARGB(rgba[i]);
-   }
-   writeRegionClipped( /*fxMesa,*/ NULL, dst_buffer,
-		       dst_x,
-		       dst_y,
-		       GR_LFB_SRC_FMT_8888,
-		       src_width,
-		       1,
-		       src_stride,
-		       (void*)argb);
+  for (i = 0; i < src_width; i++)
+  {
+    argb[i] = MESACOLOR_TO_ARGB(rgba[i]);
+  }
+  writeRegionClipped( /*fxMesa,*/ NULL, dst_buffer,
+		      dst_x,
+		      dst_y,
+		      GR_LFB_SRC_FMT_8888,
+		      src_width,
+		      1,
+		      src_stride,
+		      (void*)argb);
 }
  
 #endif /* !defined(FXMESA_USE_RGBA) */
@@ -200,7 +310,7 @@ static void fxDDWriteRGBASpan(const GLcontext *ctx,
   GLint bottom=fxMesa->height+fxMesa->y_offset-1; 
 
   if (MESA_VERBOSE&VERBOSE_DRIVER) {
-     fprintf(stderr,"fxmesa: fxDDWriteRGBASpan(...)\n");
+    fprintf(stderr,"fxmesa: fxDDWriteRGBASpan(...)\n");
   }
 
   x+=fxMesa->x_offset;
@@ -213,7 +323,7 @@ static void fxDDWriteRGBASpan(const GLcontext *ctx,
       } else {
         if (span > 0) {
           LFB_WRITE_SPAN_MESA( fxMesa->currentFB, x+i-span, bottom-y,
-                           /* GR_LFB_SRC_FMT_8888,*/ span, /*1,*/ 0, (void *) rgba[i-span] );
+			       /* GR_LFB_SRC_FMT_8888,*/ span, /*1,*/ 0, (void *) rgba[i-span] );
           span = 0;
         }
       }
@@ -221,10 +331,10 @@ static void fxDDWriteRGBASpan(const GLcontext *ctx,
 
     if (span > 0)
       LFB_WRITE_SPAN_MESA( fxMesa->currentFB, x+n-span, bottom-y,
-                        /* GR_LFB_SRC_FMT_8888, */ span, /*1,*/ 0, (void *) rgba[n-span] );
+			   /* GR_LFB_SRC_FMT_8888, */ span, /*1,*/ 0, (void *) rgba[n-span] );
   } else
     LFB_WRITE_SPAN_MESA( fxMesa->currentFB, x, bottom-y,/* GR_LFB_SRC_FMT_8888,*/
-                      n,/* 1,*/ 0, (void *) rgba );
+			 n,/* 1,*/ 0, (void *) rgba );
 }
 
 
@@ -238,7 +348,7 @@ static void fxDDWriteRGBSpan(const GLcontext *ctx,
   GLubyte rgba[MAX_WIDTH][4];
 
   if (MESA_VERBOSE&VERBOSE_DRIVER) {
-     fprintf(stderr,"fxmesa: fxDDWriteRGBSpan()\n");
+    fprintf(stderr,"fxmesa: fxDDWriteRGBSpan()\n");
   }
 
   x+=fxMesa->x_offset;
@@ -255,7 +365,7 @@ static void fxDDWriteRGBSpan(const GLcontext *ctx,
       } else {
         if (span > 0) {
           LFB_WRITE_SPAN_MESA( fxMesa->currentFB, x+i-span, bottom-y,
-                            /*GR_LFB_SRC_FMT_8888,*/ span,/* 1,*/ 0, (void *) rgba );
+			       /*GR_LFB_SRC_FMT_8888,*/ span,/* 1,*/ 0, (void *) rgba );
           span = 0;
         }
       }
@@ -263,7 +373,7 @@ static void fxDDWriteRGBSpan(const GLcontext *ctx,
 
     if (span > 0)
       LFB_WRITE_SPAN_MESA( fxMesa->currentFB, x+n-span, bottom-y,
-                        /*GR_LFB_SRC_FMT_8888,*/ span,/* 1,*/ 0, (void *) rgba );
+			   /*GR_LFB_SRC_FMT_8888,*/ span,/* 1,*/ 0, (void *) rgba );
   } else {
     for (i=0;i<n;i++) {
       rgba[i][RCOMP]=rgb[i][0];
@@ -273,7 +383,7 @@ static void fxDDWriteRGBSpan(const GLcontext *ctx,
     }
 
     LFB_WRITE_SPAN_MESA( fxMesa->currentFB, x, bottom-y,/* GR_LFB_SRC_FMT_8888,*/
-                      n,/* 1,*/ 0, (void *) rgba );
+			 n,/* 1,*/ 0, (void *) rgba );
   }
 }
 
@@ -288,7 +398,7 @@ static void fxDDWriteMonoRGBASpan(const GLcontext *ctx,
   GLuint data[MAX_WIDTH];
 
   if (MESA_VERBOSE&VERBOSE_DRIVER) {
-     fprintf(stderr,"fxmesa: fxDDWriteMonoRGBASpan(...)\n");
+    fprintf(stderr,"fxmesa: fxDDWriteMonoRGBASpan(...)\n");
   }
 
   x+=fxMesa->x_offset;
@@ -302,8 +412,8 @@ static void fxDDWriteMonoRGBASpan(const GLcontext *ctx,
       } else {
         if (span > 0) {
           writeRegionClipped(fxMesa,  fxMesa->currentFB, x+i-span, bottom-y,
-                            GR_LFB_SRC_FMT_8888, span, 1, 0,
-                            (void *) data );
+			     GR_LFB_SRC_FMT_8888, span, 1, 0,
+			     (void *) data );
           span = 0;
         }
       }
@@ -311,15 +421,15 @@ static void fxDDWriteMonoRGBASpan(const GLcontext *ctx,
 
     if (span > 0)
       writeRegionClipped(fxMesa,  fxMesa->currentFB, x+n-span, bottom-y,
-                        GR_LFB_SRC_FMT_8888, span, 1, 0,
-                        (void *) data );
+			 GR_LFB_SRC_FMT_8888, span, 1, 0,
+			 (void *) data );
   } else {
     for (i=0;i<n;i++) {
       data[i]=(GLuint) fxMesa->color;
     }
 
     writeRegionClipped(fxMesa,  fxMesa->currentFB, x, bottom-y, GR_LFB_SRC_FMT_8888,
-                      n, 1, 0, (void *) data );
+		       n, 1, 0, (void *) data );
   }
 }
 
@@ -335,7 +445,7 @@ static void fxDDReadRGBASpan(const GLcontext *ctx,
 
   printf("read span %d, %d, %d\n", x,y,n);
   if (MESA_VERBOSE&VERBOSE_DRIVER) {
-     fprintf(stderr,"fxmesa: fxDDReadRGBASpan(...)\n");
+    fprintf(stderr,"fxmesa: fxDDReadRGBASpan(...)\n");
   }
 
   assert(n < MAX_WIDTH);
@@ -375,13 +485,13 @@ static void read_R5G6B5_span(const GLcontext *ctx,
     const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
 #ifdef XF86DRI
     const GLint srcStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
-                          ? (fxMesa->screen_width) : (info.strideInBytes / 2);
+      ? (fxMesa->screen_width) : (info.strideInBytes / 2);
 #else
     const GLint srcStride = info.strideInBytes / 2; /* stride in GLushorts */
 #endif
     const GLushort *data16 = (const GLushort *) info.lfbPtr
-                           + (winY - y) * srcStride
-                           + (winX + x);
+      + (winY - y) * srcStride
+      + (winX + x);
     const GLuint *data32 = (const GLuint *) data16;
     GLuint i, j;
     GLuint extraPixel = (n & 1);
@@ -413,6 +523,14 @@ static void read_R5G6B5_span(const GLcontext *ctx,
 }
 
 
+static void read_R8G8B8A8_span(const GLcontext *ctx, 
+                               GLuint n, GLint x, GLint y, GLubyte rgba[][4])
+{
+  printf("read_R8G8B8A8_span\n");
+}
+
+
+
 /************************************************************************/
 /*****                    Pixel functions                           *****/
 /************************************************************************/
@@ -426,13 +544,13 @@ static void fxDDWriteRGBAPixels(const GLcontext *ctx,
   GLint bottom=fxMesa->height+fxMesa->y_offset-1;
 
   if (MESA_VERBOSE&VERBOSE_DRIVER) {
-     fprintf(stderr,"fxmesa: fxDDWriteRGBAPixels(...)\n");
+    fprintf(stderr,"fxmesa: fxDDWriteRGBAPixels(...)\n");
   }
 
   for(i=0;i<n;i++)
     if(mask[i])
-       LFB_WRITE_SPAN_MESA(fxMesa->currentFB, x[i]+fxMesa->x_offset, bottom-y[i],
-                       1, 1, (void *)rgba[i]);
+      LFB_WRITE_SPAN_MESA(fxMesa->currentFB, x[i]+fxMesa->x_offset, bottom-y[i],
+			  1, 1, (void *)rgba[i]);
 }
 
 static void fxDDWriteMonoRGBAPixels(const GLcontext *ctx,
@@ -444,13 +562,13 @@ static void fxDDWriteMonoRGBAPixels(const GLcontext *ctx,
   GLint bottom=fxMesa->height+fxMesa->y_offset-1;
 
   if (MESA_VERBOSE&VERBOSE_DRIVER) {
-     fprintf(stderr,"fxmesa: fxDDWriteMonoRGBAPixels(...)\n");
+    fprintf(stderr,"fxmesa: fxDDWriteMonoRGBAPixels(...)\n");
   }
 
   for(i=0;i<n;i++)
     if(mask[i])
       writeRegionClipped(fxMesa, fxMesa->currentFB,x[i]+fxMesa->x_offset,bottom-y[i],
-                       GR_LFB_SRC_FMT_8888,1,1,0,(void *) &fxMesa->color);
+			 GR_LFB_SRC_FMT_8888,1,1,0,(void *) &fxMesa->color);
 }
 
 static void fxDDReadRGBAPixels(const GLcontext *ctx,
@@ -462,7 +580,7 @@ static void fxDDReadRGBAPixels(const GLcontext *ctx,
   GLint bottom=fxMesa->height+fxMesa->y_offset-1;
 
   if (MESA_VERBOSE&VERBOSE_DRIVER) {
-     fprintf(stderr,"fxmesa: fxDDReadRGBAPixels(...)\n");
+    fprintf(stderr,"fxmesa: fxDDReadRGBAPixels(...)\n");
   }
 
   for(i=0;i<n;i++) {
@@ -488,9 +606,11 @@ void fxDDWriteDepthSpan(GLcontext *ctx,
 {
   fxMesaContext fxMesa = (fxMesaContext)ctx->DriverCtx;
   GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
+  GLuint depth_size = fxMesa->glVis->DepthBits;
+  GLuint stencil_size = fxMesa->glVis->StencilBits;
 
-  if (MESA_VERBOSE & VERBOSE_DRIVER) {
-     fprintf(stderr, "fxmesa: fxDDWriteDepthSpan(...)\n");
+  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+    fprintf(stderr, "fxmesa: fxDDWriteDepthSpan(...)\n");
   }
 
   x += fxMesa->x_offset;
@@ -499,20 +619,75 @@ void fxDDWriteDepthSpan(GLcontext *ctx,
     GLint i;
     for (i = 0; i < n; i++) {
       if (mask[i]) {
-        GLshort d = depth[i];
-        writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, x + i, bottom - y,
-                           GR_LFB_SRC_FMT_ZA16, 1, 1, 0, (void *) &d);
+	GLshort d16;
+	GLuint d32;
+	switch (depth_size) {
+	case 16:
+	  d16 = depth[i];
+	  writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, x + i, bottom - y,
+			     GR_LFB_SRC_FMT_ZA16, 1, 1, 0, (void *) &d16);
+	  break;
+	case 32:
+	  if (!fb_point_is_clipped(fxMesa, x+i, bottom-y)) {
+	    if (stencil_size > 0) {
+	      rw_fb_span(fxMesa,
+			 GR_BUFFER_AUXBUFFER,
+			 x + i, bottom - y,
+			 1,
+			 sizeof(GLdepth),
+			 &d32,
+			 FBS_READ);
+	      d32 = depth[i] & 0xFF000000;
+	      break;
+	    } else {
+	      d32 = depth[i];
+	    }
+	    rw_fb_span(fxMesa,
+		       GR_BUFFER_AUXBUFFER,
+		       x + i, bottom - y,
+		       1,
+		       sizeof(GLdepth),
+		       &d32,
+		       FBS_READ);
+	  }
+	}
       }
     }
-  }
-  else {
+  } else {
     GLushort depth16[MAX_WIDTH];
     GLint i;
-    for (i = 0; i < n; i++) {
-      depth16[i] = depth[i];
+    GLuint d32;
+    switch (depth_size) {
+    case 16:
+      for (i = 0; i < n; i++) {
+	depth16[i] = depth[i];
+      }
+      writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, x, bottom - y,
+			 GR_LFB_SRC_FMT_ZA16, n, 1, 0, (void *) depth16);
+      break;
+    case 32:
+      for (i = 0; i < n; i++) {
+	if (fb_point_is_clipped(fxMesa, x+i, bottom-y)) {
+	  if (stencil_size > 0) {
+	    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+		       x + i, bottom - y,
+		       1,
+		       sizeof(GLdepth),
+		       &d32,
+		       FBS_READ);
+	    d32 = (d32 & 0xFF0000) | (depth[i] & 0x00FFFFFF);
+	  } else {
+	    d32 = depth[i];
+	  }
+	  rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+		     x + i, bottom - y,
+		     1,
+		     sizeof(GLdepth),
+		     &d32,
+		     FBS_WRITE);
+	}
+      }	   
     }
-    writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, x, bottom - y,
-                       GR_LFB_SRC_FMT_ZA16, n, 1, 0, (void *) depth16);
   }
 }
 
@@ -524,15 +699,34 @@ void fxDDReadDepthSpan(GLcontext *ctx,
   GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
   GLushort depth16[MAX_WIDTH];
   GLuint i;
+  GLuint depth_size = fxMesa->glVis->DepthBits;
+  GLuint stencil_size = fxMesa->glVis->StencilBits;
 
-  if (MESA_VERBOSE & VERBOSE_DRIVER) {
-     fprintf(stderr, "fxmesa: fxDDReadDepthSpan(...)\n");
+  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+    fprintf(stderr, "fxmesa: fxDDReadDepthSpan(...)\n");
   }
 
   x += fxMesa->x_offset;
-  FX_grLfbReadRegion(GR_BUFFER_AUXBUFFER, x, bottom - y, n, 1, 0, depth16);
-  for (i = 0; i < n; i++) {
-    depth[i] = depth16[i];
+  switch (depth_size) {
+  case 16:
+    FX_grLfbReadRegion(GR_BUFFER_AUXBUFFER, x, bottom - y, n, 1, 0, depth16);
+    for (i = 0; i < n; i++) {
+      depth[i] = depth16[i];
+    }
+    break;
+  case 32:
+    rw_fb_span(fxMesa,
+	       GR_BUFFER_AUXBUFFER,
+	       x, bottom - y,
+	       n,
+	       sizeof(GLdepth),
+	       depth,
+	       FBS_READ);
+    if (stencil_size > 0) {
+      for (i = 0; i < n; i++) {
+	depth[i] &= 0xFFFFFF;
+      }
+    }
   }
 }
 
@@ -545,8 +739,11 @@ void fxDDWriteDepthPixels(GLcontext *ctx,
   fxMesaContext fxMesa = (fxMesaContext)ctx->DriverCtx;
   GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
   GLuint i;
+  GLuint d32;
+  GLuint depth_size = fxMesa->glVis->DepthBits;
+  GLuint stencil_size = fxMesa->glVis->StencilBits;
 
-  if (MESA_VERBOSE & VERBOSE_DRIVER) {
+  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxDDWriteDepthPixels(...)\n");
   }
 
@@ -554,9 +751,41 @@ void fxDDWriteDepthPixels(GLcontext *ctx,
     if (mask[i]) {
       int xpos = x[i] + fxMesa->x_offset;
       int ypos = bottom - y[i];
-      GLushort d = depth[i];
-      writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, xpos, ypos,
-                         GR_LFB_SRC_FMT_ZA16, 1, 1, 0, (void *) &d);
+      GLushort d16 = depth[i];
+      switch (depth_size) {
+      case 16:
+	writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, xpos, ypos,
+			   GR_LFB_SRC_FMT_ZA16, 1, 1, 0,
+			   (void *) &d16);
+	break;
+      case 32:
+        if (!fb_point_is_clipped(fxMesa, xpos, ypos)) {
+          if (stencil_size > 0) {
+	    /*
+	     * Should I sign extend this?  I don't
+	     * believe so, since GLdepth is unsigned.
+	     */
+            rw_fb_span(fxMesa,
+                       GR_BUFFER_AUXBUFFER,
+                       xpos, ypos,
+                       1,
+                       sizeof(GLdepth),
+                       &d32,
+                       FBS_READ);
+            d32 = (d32 &~ 0xFF000000) | (depth[i] & 0x00FFFFFF);
+          } else {
+            d32 = depth[i];
+          }
+          rw_fb_span(fxMesa,
+                     GR_BUFFER_AUXBUFFER,
+                     xpos, ypos,
+                     1,
+                     sizeof(GLdepth),
+                     &d32,
+                     FBS_READ);
+        }
+        break;
+      }
     }
   }
 }
@@ -569,47 +798,248 @@ void fxDDReadDepthPixels(GLcontext *ctx, GLuint n,
   GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
   GLuint i;
 
-  if (MESA_VERBOSE & VERBOSE_DRIVER) {
+  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxDDReadDepthPixels(...)\n");
   }
 
   for (i = 0; i < n; i++) {
     int xpos = x[i] + fxMesa->x_offset;
     int ypos = bottom - y[i];
-    GLushort d;
-    FX_grLfbReadRegion(GR_BUFFER_AUXBUFFER, xpos, ypos, 1, 1, 0, &d);
-    depth[i] = d;
+    GLushort d16;
+    GLuint d32;
+    GLuint depth_size = fxMesa->glVis->DepthBits;
+    GLuint stencil_size = fxMesa->glVis->StencilBits;
+    
+    assert((depth_size == 16) || (depth_size == 32));
+    switch (depth_size) {
+    case 16:
+      FX_grLfbReadRegion(GR_BUFFER_AUXBUFFER, xpos, ypos, 1, 1, 0, &d16);
+      depth[i] = d16;
+      break;
+    case 32:
+      rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+		 xpos, ypos,
+		 1,
+		 depth_size/8,
+		 &d32,
+		 FBS_READ);
+      /*
+       * Get rid of the stencil bits.  Should I sign
+       * extend this?  I don't believe so, since GLdepth
+       * is unsigned.
+       */
+      if (stencil_size > 0) {
+	d32 &= 0xFFFFFF;
+      }
+      depth[i] = d32;
+      break;
+    default:
+      assert(0);
+    }
   }
 }
 
-
-
-
 /************************************************************************/
-
 
 void fxSetupDDSpanPointers(GLcontext *ctx)
 {
-  ctx->Driver.WriteRGBASpan       =fxDDWriteRGBASpan;
-  ctx->Driver.WriteRGBSpan        =fxDDWriteRGBSpan;
-  ctx->Driver.WriteMonoRGBASpan   =fxDDWriteMonoRGBASpan;
-  ctx->Driver.WriteRGBAPixels     =fxDDWriteRGBAPixels;
-  ctx->Driver.WriteMonoRGBAPixels =fxDDWriteMonoRGBAPixels;
+  if (ctx->Visual->RedBits == 5 &&
+      ctx->Visual->GreenBits == 6 &&
+      ctx->Visual->BlueBits == 5) {
+    ctx->Driver.WriteRGBASpan       =fxDDWriteRGBASpan;
+    ctx->Driver.WriteRGBSpan        =fxDDWriteRGBSpan;
+    ctx->Driver.WriteMonoRGBASpan   =fxDDWriteMonoRGBASpan;
+    ctx->Driver.WriteRGBAPixels     =fxDDWriteRGBAPixels;
+    ctx->Driver.WriteMonoRGBAPixels =fxDDWriteMonoRGBAPixels;
 
-  ctx->Driver.WriteCI8Span        =NULL;
-  ctx->Driver.WriteCI32Span       =NULL;
-  ctx->Driver.WriteMonoCISpan     =NULL;
-  ctx->Driver.WriteCI32Pixels     =NULL;
-  ctx->Driver.WriteMonoCIPixels   =NULL;
+    ctx->Driver.ReadRGBASpan = read_R5G6B5_span;
+    ctx->Driver.ReadRGBAPixels      =fxDDReadRGBAPixels;
+  }
+  else {
+    ctx->Driver.WriteRGBASpan       = NULL; /*fxDDWriteRGBASpan;*/
+    ctx->Driver.WriteRGBSpan        = NULL; /*fxDDWriteRGBSpan;*/
+    ctx->Driver.WriteMonoRGBASpan   = NULL; /*fxDDWriteMonoRGBASpan;*/
+    ctx->Driver.WriteRGBAPixels     = NULL; /*fxDDWriteRGBAPixels;*/
+    ctx->Driver.WriteMonoRGBAPixels = NULL; /*fxDDWriteMonoRGBAPixels;*/
 
-  /*  ctx->Driver.ReadRGBASpan        =fxDDReadRGBASpan;*/
-  ctx->Driver.ReadRGBASpan = read_R5G6B5_span;
-  ctx->Driver.ReadRGBAPixels      =fxDDReadRGBAPixels;
+    ctx->Driver.ReadRGBASpan        = read_R8G8B8A8_span;
+    ctx->Driver.ReadRGBAPixels      = NULL; /*fxDDReadRGBAPixels;*/
+  }
 
-  ctx->Driver.ReadCI32Span        =NULL;
-  ctx->Driver.ReadCI32Pixels      =NULL;
+  ctx->Driver.WriteCI8Span        = NULL;
+  ctx->Driver.WriteCI32Span       = NULL;
+  ctx->Driver.WriteMonoCISpan     = NULL;
+  ctx->Driver.WriteCI32Pixels     = NULL;
+  ctx->Driver.WriteMonoCIPixels   = NULL;
+  ctx->Driver.ReadCI32Span        = NULL;
+  ctx->Driver.ReadCI32Pixels      = NULL;
 }
 
+/************************************************************************/
+/*****                   Stencil functions                          *****/
+/************************************************************************/
+#define DEPTH_VALUE_TO_STENCIL_VALUE(d)         (((d) >> 24) & 0xFF)
+#define STENCIL_VALUE_TO_DEPTH_VALUE(s,d) \
+        ((((s) & 0xFF) << 24) | ((d) & 0xFFFFFF))
+#define ASSEMBLE_STENCIL_VALUE(os, ns, mask) \
+        (((os) &~ (mask)) | ((ns) & (mask)))
+/*
+ * Read a horizontal span of stencil values from the stencil buffer.
+ */
+void
+fxDDReadStencilSpan( GLcontext *ctx,
+                     GLuint n,
+                     GLint x,
+                     GLint y,
+                     GLstencil stencil[] )
+{
+  fxMesaContext fxMesa = (fxMesaContext)ctx->DriverCtx;
+  GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
+  GLuint i;
+  int xpos = x + fxMesa->x_offset;
+  int ypos = bottom - y;
+
+  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+    fprintf(stderr, "fxmesa: fxDDReadStencilSpan(...)\n");
+  }
+
+  for (i = 0; i < n; i++, ypos += 1) {
+    GLuint d;
+    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+	       xpos, ypos,
+	       1,
+	       sizeof(GLdepth),
+	       &d,
+	       FBS_READ);
+    stencil[i] = DEPTH_VALUE_TO_STENCIL_VALUE(d);
+  }
+}
+
+/*
+ * Write a horizontal span of stencil values into the stencil buffer.
+ * If mask is NULL, write all stencil values.
+ * Else, only write stencil[i] if mask[i] is non-zero.
+ */
+void
+fxDDWriteStencilSpan( GLcontext *ctx,
+                      GLuint n,
+                      GLint x,
+                      GLint y,
+                      const GLstencil stencil[],
+                      const GLubyte mask[] )
+{
+  fxMesaContext fxMesa = (fxMesaContext)ctx->DriverCtx;
+  GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
+  GLuint i;
+  int xpos = x + fxMesa->x_offset;
+  int ypos = bottom - y;
+
+  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+    fprintf(stderr, "fxmesa: fxDDWriteStencilSpan(...)\n");
+  }
+
+  for (i = 0; i < n; i++, ypos += 1) {
+    GLdepth d;
+    GLstencil ns;
+    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+	       xpos, ypos,
+	       1,
+	       sizeof(GLdepth),
+	       &d,
+	       FBS_READ);
+   /*
+    * Find the old stencil value, and strip off the bits
+    * we are going to write.
+    */
+    ns = ASSEMBLE_STENCIL_VALUE(DEPTH_VALUE_TO_STENCIL_VALUE(d),
+                                stencil[i],
+                                mask[i]);
+   /*
+    * Now, assemble the new StenDepth value, with the old
+    * depth value, the old stencil value in the bits
+    * where mask is 0, and the new stencil value in the bits
+    * where mask is 1.
+    */
+    d = STENCIL_VALUE_TO_DEPTH_VALUE(ns, d);
+    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+	       xpos, ypos,
+	       1,
+	       sizeof(GLdepth),
+	       &d,
+	       FBS_WRITE);
+  }
+}
+/* Write an array of stencil values into the stencil buffer.
+ * If mask is NULL, write all stencil values.
+ * Else, only write stencil[i] if mask[i] is non-zero.
+ */
+void
+fxDDReadStencilPixels( GLcontext *ctx,
+                       GLuint n,
+                       const GLint x[],
+                       const GLint y[],
+                       GLstencil stencil[])
+{
+  fxMesaContext fxMesa = (fxMesaContext)ctx->DriverCtx;
+  GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
+  GLuint i;
+
+  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+    fprintf(stderr, "fxmesa: fxDDReadStencilPixels(...)\n");
+  }
+
+  for (i = 0; i < n; i++) {
+    int xpos = x[i] + fxMesa->x_offset;
+    int ypos = bottom - y[i];
+    GLuint d;
+    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+	       xpos, ypos,
+	       1,
+	       sizeof(GLdepth),
+	       &d,
+	       FBS_READ);
+    stencil[i] = DEPTH_VALUE_TO_STENCIL_VALUE(d);
+  }
+}
+
+/*
+ * Read an array of stencil values from the stencil buffer.
+ */
+void
+fxDDWriteStencilPixels( GLcontext *ctx,
+                        GLuint n,
+                        const GLint x[],
+                        const GLint y[],
+                        const GLstencil stencil[],
+			const GLstencil mask[])
+{
+  fxMesaContext fxMesa = (fxMesaContext)ctx->DriverCtx;
+  GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
+  GLuint i;
+
+  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+    fprintf(stderr, "fxmesa: fxDDWriteStencilPixels(...)\n");
+  }
+
+  for (i = 0; i < n; i++) {
+    int xpos = x[i] + fxMesa->x_offset;
+    int ypos = bottom - y[i];
+    GLuint d;
+    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+	       xpos, ypos,
+	       1,
+	       sizeof(GLdepth),
+	       &d,
+	       FBS_READ);
+    d = STENCIL_VALUE_TO_DEPTH_VALUE(stencil[i], d);
+    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+	       xpos, ypos,
+	       1,
+	       sizeof(GLdepth),
+	       &d,
+	       FBS_WRITE);
+  }
+}
 
 #else
 

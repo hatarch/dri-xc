@@ -362,8 +362,50 @@ typedef struct {
   GLboolean depthTestEnabled;
   GLboolean depthMask;
   GrCmpFnc_t depthTestFunc;
+
+  /*
+   * Stencil test
+   */
+  /*
+   * The bits in this word tell which set of states have
+   * been changed.
+   */
+  GLuint                stencilState;
+  /*
+   * This is TRUE iff stencil is enabled.  If this is
+   * changed, the FX_STENCIL_STATE_ENABLE bit is set.
+   */
+  GLboolean             stencilEnabled;
+  /*
+   * These are the parameters to glStencilFunc.  If this
+   * is changed, the FX_STENCIL_STATE_FUNC bit is set.
+   */
+  GLenum                gl_stencilFunc;
+  GLuint                stencilRefValue; 
+  GLuint                stencilMask;
+  /*
+   * This is the value of glStencilMask.  If this is
+   * changed, the FX_STENCIL_STATE_WRITE_MASK bit is set.
+   */
+  GLuint                stencilWriteMask;
+  /*
+   * These are the values of glStencilOp.  If these are
+   * changed, the FX_STENCIL_STATE_OP bit is set.
+   * These are saved as the GL values, not the glide
+   * values.
+   */
+  GLenum                gl_stencilOp;
+  GLenum                gl_stencilZPass;
+  GLenum                gl_stencilZFail;
 } tfxUnitsState;
 
+/*
+ * Flags for stencilState.
+ */
+#define      FX_STENCIL_STATE_ENABLE          (1 << 0)
+#define      FX_STENCIL_STATE_FUNC            (1 << 1)
+#define      FX_STENCIL_STATE_WRITE_MASK      (1 << 2)
+#define      FX_STENCIL_STATE_OP              (1 << 3)
 
 /* Flags for render_index.
  */
@@ -385,6 +427,7 @@ typedef struct {
 #define FX_NEW_SCISSOR        0x20
 #define FX_NEW_COLOR_MASK     0x40
 #define FX_NEW_CULL           0x80
+#define FX_NEW_STENCIL        0x100
 
 /* FX struct stored in VB->driver_data.
  */
@@ -507,6 +550,7 @@ struct tfxMesaContext {
   GLboolean emulateTwoTMUs;	/* True if we present 2 tmu's to mesa.  */
   GLboolean haveAlphaBuffer;
   GLboolean haveZBuffer;
+  GLboolean haveStencilBuffer;
   GLboolean haveDoubleBuffer;
   GLboolean haveGlobalPaletteTexture;
   GLint swapInterval;
@@ -687,4 +731,33 @@ extern void fxTMMoveInTM_NoLock(fxMesaContext fxMesa,
 				GLint where);
 extern void fxInitPixelTables(fxMesaContext fxMesa, GLboolean bgrOrder);
 
+extern void fxDDStencilFunc(GLcontext *ctx, GLenum func, GLint ref, GLuint mask);
+extern void fxDDStencilMask(GLcontext *ctx, GLuint mask);
+
+extern void fxDDStencilOp(GLcontext *ctx, GLenum stenop, GLenum zfail, GLenum zpass);
+
+extern void fxDDWriteStencilSpan( GLcontext *ctx, GLuint n, GLint x, GLint y,
+				  const GLstencil stencil[], const GLubyte mask[] );
+/*
+ * Read a horizontal span of stencil values from the stencil buffer.
+ */
+extern void fxDDReadStencilSpan( GLcontext *ctx, GLuint n, GLint x, GLint y,
+				 GLstencil stencil[] );
+
+/*
+ * Write an array of stencil values into the stencil buffer.
+ * If mask is NULL, write all stencil values.
+ * Else, only write stencil[i] if mask[i] is non-zero.
+ */
+extern void fxDDWriteStencilPixels( GLcontext *ctx, GLuint n,
+				    const GLint x[], const GLint y[],
+				    const GLstencil stencil[],
+				    const GLubyte mask[] );
+
+/*
+ * Read an array of stencil values from the stencil buffer.
+ */
+extern void fxDDReadStencilPixels( GLcontext *ctx, GLuint n,
+				   const GLint x[], const GLint y[],
+				   GLstencil stencil[]);
 #endif

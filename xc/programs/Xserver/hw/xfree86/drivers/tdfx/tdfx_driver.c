@@ -1629,7 +1629,8 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   if (pTDFX->cpp!=3) {
     screenSizeInTiles=calcBufferSize(pScrn->virtualX, pScrn->virtualY,
 				     TRUE, pTDFX->cpp);
-  } else {
+  }
+  else {
     /* cpp==3 needs to bump up to 4 */
     screenSizeInTiles=calcBufferSize(pScrn->virtualX, pScrn->virtualY,
 				     TRUE, 4);

@@ -171,6 +171,34 @@ static void fxDDClearColor(GLcontext *ctx, GLubyte red, GLubyte green,
 }
 
 
+/*
+ * Set up the stencil state for clear.
+ *
+ * If the mask bit is off, and stencil is enabled, we want
+ * to set the write mask to 0.
+ */
+#define fxSetStencilStateForClear(fxMesa, mask)			 \
+{								 \
+  if ((fxMesa)->unitsState.stencilEnabled			 \
+      && !((mask) & DD_STENCIL_BIT)) {				 \
+    FX_grStencilMask(0);					 \
+  }								 \
+}
+
+/*
+ * Restore the stencil state.
+ *
+ * If the mask bit is off and stencil is enabled, we just set
+ * the write mask to 0, so we need to restore it.
+ */
+#define fxResetStencilStateForClear(fxMesa, mask)		 \
+{								 \
+  if ((fxMesa)->unitsState.stencilEnabled			 \
+      && !((mask) & DD_STENCIL_BIT)) {				 \
+    FX_grStencilMask((fxMesa)->unitsState.stencilWriteMask);	 \
+  }								 \
+}
+
 /* Clear the color and/or depth buffers */
 static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
                             GLint x, GLint y, GLint width, GLint height )
@@ -178,10 +206,13 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
   fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
   const GLuint colorMask = *((GLuint *) &ctx->Color.ColorMask);
   const FxU32 clearD = (FxU32) (ctx->Depth.Clear * fxMesa->depthClear);
-  GLbitfield softwareMask = mask & (DD_STENCIL_BIT | DD_ACCUM_BIT);
+  const FxU32 clearS = (FxU32) (ctx->Stencil.Clear);
+  GLbitfield softwareMask = mask & (DD_ACCUM_BIT);
 
-  /* we can't clear stencil or accum buffers */
-  mask &= ~(DD_STENCIL_BIT | DD_ACCUM_BIT);
+  printf("fxDDClear 0x%x\n", mask);
+
+  /* we can't clear accum buffers */
+  mask &= ~(DD_ACCUM_BIT);
 
   if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr,"fxmesa: fxDDClear(%d,%d,%d,%d)\n", (int) x, (int) y,
@@ -198,15 +229,17 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
    * This could probably be done fancier but doing each possible case
    * explicitly is less error prone.
    */
-  switch (mask) {
+  switch (mask &~ DD_STENCIL_BIT) {
     case DD_BACK_LEFT_BIT | DD_DEPTH_BIT:
       /* back buffer & depth */
       FX_grDepthMask(FXTRUE);
+      fxSetStencilStateForClear(fxMesa, mask);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
-      FX_grBufferClear(fxMesa->clearC, fxMesa->clearA, clearD);
+      FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       if (!ctx->Depth.Mask) {
         FX_grDepthMask(FXFALSE);
       }
+      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_FRONT_LEFT_BIT | DD_DEPTH_BIT:
       /* XXX it appears that the depth buffer isn't cleared when
@@ -215,65 +248,77 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
        */
       /* clear depth */
       FX_grDepthMask(FXTRUE);
+      fxSetStencilStateForClear(fxMesa, mask);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
       FX_grColorMask(FXFALSE,FXFALSE);
-      FX_grBufferClear(fxMesa->clearC, fxMesa->clearA, clearD);
+      FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       /* clear front */
       FX_grColorMask(FXTRUE, ctx->Color.ColorMask[ACOMP] && fxMesa->haveAlphaBuffer);
       FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
-      FX_grBufferClear(fxMesa->clearC, fxMesa->clearA, clearD);
+      FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
+      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_BACK_LEFT_BIT:
       /* back buffer only */
+      fxSetStencilStateForClear(fxMesa, mask);
       FX_grDepthMask(FXFALSE);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
-      FX_grBufferClear(fxMesa->clearC, fxMesa->clearA, clearD);
+      FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       if (ctx->Depth.Mask) {
         FX_grDepthMask(FXTRUE);
       }
+      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_FRONT_LEFT_BIT:
       /* front buffer only */
+      fxSetStencilStateForClear(fxMesa, mask);
       FX_grDepthMask(FXFALSE);
       FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
-      FX_grBufferClear(fxMesa->clearC, fxMesa->clearA, clearD);
+      FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       if (ctx->Depth.Mask) {
         FX_grDepthMask(FXTRUE);
       }
+      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT:
       /* front and back */
+      fxSetStencilStateForClear(fxMesa, mask);
       FX_grDepthMask(FXFALSE);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
-      FX_grBufferClear(fxMesa->clearC, fxMesa->clearA, clearD);
+      FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
-      FX_grBufferClear(fxMesa->clearC, fxMesa->clearA, clearD);
+      FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       if (ctx->Depth.Mask) {
         FX_grDepthMask(FXTRUE);
       }
+      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT | DD_DEPTH_BIT:
       /* clear front */
+      fxSetStencilStateForClear(fxMesa, mask);
       FX_grDepthMask(FXFALSE);
       FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
-      FX_grBufferClear(fxMesa->clearC, fxMesa->clearA, clearD);
+      FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       /* clear back and depth */
       FX_grDepthMask(FXTRUE);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
-      FX_grBufferClear(fxMesa->clearC, fxMesa->clearA, clearD);
+      FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       if (!ctx->Depth.Mask) {
         FX_grDepthMask(FXFALSE);
       }
+      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_DEPTH_BIT:
       /* just the depth buffer */
+      fxSetStencilStateForClear(fxMesa, mask);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
       FX_grColorMask(FXFALSE,FXFALSE);
       FX_grDepthMask(FXTRUE);
-      FX_grBufferClear(fxMesa->clearC, fxMesa->clearA, clearD);
+      FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       FX_grColorMask(FXTRUE, ctx->Color.ColorMask[ACOMP] && fxMesa->haveAlphaBuffer);
       if (ctx->Color.DrawDestMask & FRONT_LEFT_BIT)
         FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
+      fxResetStencilStateForClear(fxMesa, mask);
       break;
     default:
       /* error */
@@ -367,7 +412,7 @@ static GLboolean fxDDDrawBitmap(GLcontext *ctx, GLint px, GLint py,
                          FOG_BIT |
                          LOGIC_OP_BIT |
                          SCISSOR_BIT |
-                         STENCIL_BIT |
+/*                         STENCIL_BIT |*/
                          MASKING_BIT |
                          ALPHABUF_BIT |
                          MULTI_DRAW_BIT))
@@ -807,6 +852,15 @@ int fxDDInitFxMesaContext( fxMesaContext fxMesa )
    fxMesa->unitsState.blendSrcFuncAlpha=GR_BLEND_ONE;
    fxMesa->unitsState.blendDstFuncAlpha=GR_BLEND_ZERO;
 
+   fxMesa->unitsState.stencilEnabled = FXFALSE;
+   fxMesa->unitsState.gl_stencilFunc = GL_ALWAYS;
+   fxMesa->unitsState.gl_stencilOp = GL_KEEP;
+   fxMesa->unitsState.gl_stencilZPass = GL_KEEP;
+   fxMesa->unitsState.gl_stencilZFail = GL_KEEP;
+   fxMesa->unitsState.stencilRefValue = 0;
+   fxMesa->unitsState.stencilMask = 0xFFFFFFFF;
+   fxMesa->unitsState.stencilWriteMask = 0xFFFFFFFF;
+
    fxMesa->unitsState.depthTestEnabled	=GL_FALSE;
    fxMesa->unitsState.depthMask		=GL_TRUE;
    fxMesa->unitsState.depthTestFunc	=GR_CMP_LESS;
@@ -946,8 +1000,7 @@ static GLboolean fxIsInHardware(GLcontext *ctx)
   if (!ctx->Hint.AllowDrawMem)
      return GL_TRUE;		/* you'll take it and like it */
 
-  if((ctx->RasterMask & STENCIL_BIT) ||
-     ((ctx->Color.BlendEnabled) && (ctx->Color.BlendEquation!=GL_FUNC_ADD_EXT)) ||
+  if(((ctx->Color.BlendEnabled) && (ctx->Color.BlendEquation!=GL_FUNC_ADD_EXT)) ||
      ((ctx->Color.ColorLogicOpEnabled) && (ctx->Color.LogicOp!=GL_COPY)) ||
      (ctx->Light.Model.ColorControl==GL_SEPARATE_SPECULAR_COLOR) ||
      (!((ctx->Color.ColorMask[RCOMP]==ctx->Color.ColorMask[GCOMP]) &&
@@ -1135,6 +1188,14 @@ void fxSetupDDPointers(GLcontext *ctx)
 
   ctx->Driver.RectFunc=NULL;
 
+  ctx->Driver.StencilFunc = fxDDStencilFunc;
+  ctx->Driver.StencilMask = fxDDStencilMask;
+  ctx->Driver.StencilOp   = fxDDStencilOp;
+  ctx->Driver.ReadStencilSpan = fxDDReadStencilSpan;
+  ctx->Driver.WriteStencilSpan = fxDDWriteStencilSpan;
+  ctx->Driver.ReadStencilPixels = fxDDReadStencilPixels;
+  ctx->Driver.WriteStencilPixels = fxDDWriteStencilPixels;
+
   ctx->Driver.AlphaFunc=fxDDAlphaFunc;
   ctx->Driver.BlendFunc=fxDDBlendFunc;
   ctx->Driver.DepthFunc=fxDDDepthFunc;
@@ -1169,6 +1230,7 @@ void fxSetupDDPointers(GLcontext *ctx)
   FX_CONTEXT(ctx)->render_index = 1; /* force an update */
   fxDDUpdateDDPointers(ctx);
 }
+
 
 
 #else

@@ -42,13 +42,14 @@ extern void TDFXSwapContextPrivate(ScreenPtr pScreen);
 extern void FillPrivateDRI(TDFXPtr pTDFX, TDFXDRIPtr pTDFXDRI);
 #endif
 
-#if 0
+#if 1
 /* These are not normally turned on. They are only included for debugging. */
 #define TRACE 1
 #define TRACEACCEL 1
 #define TDFX_DEBUG_CMDS
 #define TRACECURS 1
 #define REGDEBUG 1
+#define TRACEREG
 #endif
 
 #ifdef TRACE
