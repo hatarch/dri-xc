@@ -12,7 +12,7 @@
       <author>
           <htmlurl url="http://www.valinux.com/"
             name="VA Linux Systems, Inc."> Professional Services - Graphics.
-      <date>24 October 2000
+      <date>20 November 2000
 
     <ident>
     $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.8 2000/09/24 13:51:26 alanh Exp $
@@ -628,7 +628,7 @@
               If you try to run an OpenGL application and see an error message
               similar to
               <verb>
-              gd error (glide): gd error (glide): grSstSelect:  non-existent SSTgd error (glide): grSstSelect:  non-existent SSTS
+      gd error (glide): gd error (glide): grSstSelect:  non-existent SSTgd error (glide): grSstSelect:  non-existent SSTS
               </verb>
               it means that you have the wrong version of the Glide library
               for your hardware.
@@ -959,7 +959,17 @@
 
         <sect2>Performance
 <p>
-          No data at this time.
+          Software rendering will be used under any of the
+          following conditions:
+          <itemize>
+          <item>Using glDrawBuffer(GL_FRONT_AND_BACK).
+          <item>Using point, line, or triangle smoothing.
+          <item>Using glLogicOp.
+          <item>Using glPolygonStipple or glLineStipple.
+          <item>Using 1D or 3D textures.
+          <item>Using the accumulation buffer.
+          </itemize>
+
 
         <sect2>IRQ Assignment
 <p>
@@ -1009,14 +1019,8 @@
 
         <sect2>Known Problems
 <p>
-          <itemize>
-            <item>
-	      Multitexture is currently disabled on the G400 to work
-	      around a hardware lockup bug.  This should be restored in
-	      a subsequent release.
-            <item>
-	      32bpp mode has not been tested on the G400 at this time.
-          </itemize>
+          None.
+          <p>
 
 
       <sect1>ATI Rage 128
@@ -1112,16 +1116,13 @@
           in an X protocol error.
         <p>
 
-      <sect1>Signal Handling
+      <sect1>Debugging
 <p>
-          There are several understood, but unresolved problems relating
-          to hardware locking and signal handling.
-          Hitting CTRL-z to suspend a 3D application can sometimes cause
-          the X server to lock-up if executing device driver code at that
-          moment.
-          Also, using a debugger to step through OpenGL/Mesa device driver
-          functions code could cause a lock-up.
-          These problems will be fixed in the future.
+          Debugging DRI drivers with gdb can be difficult because of the
+          locking involved.  When debugging OpenGL applications, you should
+          avoid stepping inside the GL functions.  If you're trying to debug
+          a DRI driver it's recommended that you do so remotely, from a
+          second system.
 
       <sect1>Scheduling
 <p>
