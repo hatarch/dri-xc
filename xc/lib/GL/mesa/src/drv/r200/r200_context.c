@@ -411,7 +411,7 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    /* Does busy waiting sleep?
     */
-   rmesa->do_irqs = !getenv("R200_NO_IRQS");
+   rmesa->do_irqs = rmesa->dri.drmMinor >= 6 && !getenv("R200_NO_IRQS");
    rmesa->do_usleeps = !rmesa->do_irqs && !getenv("R200_NO_USLEEPS");
    
 #if DO_DEBUG
