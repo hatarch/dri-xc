@@ -1718,7 +1718,7 @@ fxIsInHardware(GLcontext * ctx)
         if (ctx->Texture.ReallyEnabled & TEXTURE1_2D) {
             if (ctx->Texture.Unit[1].EnvMode == GL_BLEND)
                 return GL_FALSE;
-            if (ctx->Texture.Unit[0].Current->Image[0]->Border > 0)
+            if (ctx->Texture.Unit[1].Current->Image[0]->Border > 0)
                 return GL_FALSE;
         }
 
@@ -1877,6 +1877,7 @@ fxSetupDDPointers(GLcontext * ctx)
 
     ctx->Driver.TexImage2D = fxDDTexImage2D;
     ctx->Driver.TexSubImage2D = fxDDTexSubImage2D;
+    ctx->Driver.TestProxyTexImage = fxDDTestProxyTexImage;
     ctx->Driver.GetTexImage = fxDDGetTexImage;
     ctx->Driver.CompressedTexImage2D = fxDDCompressedTexImage2D;
     ctx->Driver.CompressedTexSubImage2D = fxDDCompressedTexSubImage2D;

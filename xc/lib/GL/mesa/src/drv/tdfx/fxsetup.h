@@ -2,6 +2,8 @@
 #define FXSETUP_H
 
 
+extern void fxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj);
+
 extern void fxDDEnable(GLcontext *, GLenum, GLboolean);
 
 extern void fxDDAlphaFunc(GLcontext *, GLenum, GLclampf);

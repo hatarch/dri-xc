@@ -18,7 +18,7 @@ extern void fxTMClose(fxMesaContext ctx);
 
 extern void fxTMRestoreTextures_NoLock(fxMesaContext ctx);
 
-extern void fxTMMoveInTM(fxMesaContext, struct gl_texture_object *, GLint);
+extern void fxTMMoveInTM(fxMesaContext, struct gl_texture_object *, FxU32);
 
 extern void fxTMMoveOutTM(fxMesaContext, struct gl_texture_object *);
 

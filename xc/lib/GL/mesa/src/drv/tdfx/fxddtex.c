@@ -896,11 +896,6 @@ fxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
     GLint texsize;
     void *uncompressedImage;
 
-    if (target == GL_PROXY_TEXTURE_2D) {
-        /* XXX not possible for now */
-
-    }
-
     isCompressedFormat = texImage->IsCompressed;
     if (target != GL_TEXTURE_2D || texImage->Border > 0)
         return GL_FALSE;
@@ -1266,11 +1261,6 @@ fxDDCompressedTexImage2D( GLcontext *ctx, GLenum target,
     GLboolean isCompressedFormat;
     GLsizei texsize;
 
-    if (target == GL_PROXY_TEXTURE_2D) {
-        /* XXX not possible for now */
-
-    }
-
     if (target != GL_TEXTURE_2D || texImage->Border > 0)
         return GL_FALSE;
 
@@ -1395,6 +1385,84 @@ PrintTexture(int w, int h, int c, const GLubyte * data)
     }
 }
 #endif
+
+
+GLboolean
+fxDDTestProxyTexImage(GLcontext *ctx, GLenum target,
+                      GLint level, GLint internalFormat,
+                      GLenum format, GLenum type,
+                      GLint width, GLint height,
+                      GLint depth, GLint border )
+{
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
+    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+    struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
+
+    switch (target) {
+    case GL_PROXY_TEXTURE_1D:
+        return GL_TRUE;  /* software rendering */
+    case GL_PROXY_TEXTURE_2D:
+        {
+            struct gl_texture_object *tObj;
+            tfxTexInfo *ti;
+            int memNeeded;
+
+            tObj = ctx->Texture.Proxy2D;
+            if (!tObj->DriverData)
+                tObj->DriverData = fxAllocTexObjData(fxMesa);
+            ti = fxTMGetTexInfo(tObj);
+
+            /* assign the parameters to test against */
+            tObj->Image[level]->Width = width;
+            tObj->Image[level]->Height = height;
+            tObj->Image[level]->Border = border;
+            tObj->Image[level]->IntFormat = internalFormat;
+            if (level == 0) {
+               /* don't use mipmap levels > 0 */
+               tObj->MinFilter = tObj->MagFilter = GL_NEAREST;
+            }
+            else {
+               /* test with all mipmap levels */
+               tObj->MinFilter = GL_LINEAR_MIPMAP_LINEAR;
+               tObj->MagFilter = GL_NEAREST;
+            }
+            ti->validated = GL_FALSE;
+            fxTexValidate(ctx, tObj);
+
+            /*
+            printf("small lodlog2 0x%x\n", ti->info.smallLodLog2);
+            printf("large lodlog2 0x%x\n", ti->info.largeLodLog2);
+            printf("aspect ratio 0x%x\n", ti->info.aspectRatioLog2);
+            printf("glide format 0x%x\n", ti->info.format);
+            printf("data %p\n", ti->info.data);
+            printf("lodblend %d\n", (int) ti->LODblend);
+            */
+
+            /* determine where texture will reside */
+            if (ti->LODblend && !shared->umaTexMemory) {
+                /* XXX GR_MIPMAPLEVELMASK_BOTH might not be right, but works */
+                memNeeded = FX_grTexTextureMemRequired_NoLock(
+                                        GR_MIPMAPLEVELMASK_BOTH, &(ti->info));
+            }
+            else {
+                /* XXX GR_MIPMAPLEVELMASK_BOTH might not be right, but works */
+                memNeeded = FX_grTexTextureMemRequired_NoLock(
+                                        GR_MIPMAPLEVELMASK_BOTH, &(ti->info));
+            }
+            /*
+            printf("Proxy test %d > %d\n", memNeeded, shared->totalTexMem[0]);
+            */
+            if (memNeeded > shared->totalTexMem[0])
+                return GL_FALSE;
+            else
+                return GL_TRUE;
+        }
+    case GL_PROXY_TEXTURE_3D:
+        return GL_TRUE;  /* software rendering */
+    default:
+        return GL_TRUE;  /* never happens, silence compiler */
+    }
+}
 
 
 /*

@@ -501,6 +501,24 @@ extern GLubyte FX_PixelToBArray[0x10000];
 #error	Need to define pixel a conversion method.
 #endif
 
+
+/*
+ * This is state which may be shared by several tdfx contexts.
+ * It hangs off of Mesa's gl_shared_state object (ctx->Shared->DriverData).
+ */
+struct TdfxSharedState
+{
+    GLboolean umaTexMemory;
+    GLuint totalTexMem[FX_NUM_TMU]; /* constant */
+    GLuint freeTexMem[FX_NUM_TMU]; /* changes as we go */
+    MemRange *tmPool;
+    MemRange *tmFree[FX_NUM_TMU];
+};
+
+
+/*
+ * This is the tdfx context struct.
+ */
 struct tfxMesaContext
 {
     GLcontext *glCtx;           /* the core Mesa context */
@@ -542,14 +560,8 @@ struct tfxMesaContext
     tfxTriClipFunc clip_tri_stride;
     tfxTriViewClipFunc view_clip_tri;
 
-
-    /* Texture Memory Manager Data */
-    GLboolean umaTexMemory;
     GLuint texBindNumber;
     GLint tmuSrc;
-    GLuint freeTexMem[FX_NUM_TMU];
-    MemRange *tmPool;
-    MemRange *tmFree[FX_NUM_TMU];
 
     GLenum fogTableMode;
     GLfloat fogDensity;
@@ -675,7 +687,7 @@ extern int fxDDInitFxMesaContext(fxMesaContext fxMesa);
 
 extern void fxSetScissorValues(GLcontext * ctx);
 extern void fxTMMoveInTM_NoLock(fxMesaContext fxMesa,
-                                struct gl_texture_object *tObj, GLint where);
+                                struct gl_texture_object *tObj, FxU32 where);
 extern void fxInitPixelTables(fxMesaContext fxMesa, GLboolean bgrOrder);
 
 

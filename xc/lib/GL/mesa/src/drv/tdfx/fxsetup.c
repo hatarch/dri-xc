@@ -54,7 +54,7 @@ static GLboolean fxMultipassTexture(struct vertex_buffer *, GLuint);
 
 
 
-static void
+void
 fxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
 {
     fxMesaContext fxMesa = FX_CONTEXT(ctx);
@@ -299,11 +299,14 @@ fxGetTexSetConfiguration(GLcontext * ctx,
 static void
 fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
 {
+    struct TdfxSharedState *shared = (struct TdfxSharedState *) fxMesa->glCtx->Shared->DriverData;
     tfxTexInfo *ti = fxTMGetTexInfo(tObj);
-    int tmu;
 
     /* Make sure we're not loaded incorrectly */
-    if (ti->isInTM) {
+    if (ti->isInTM && !shared->umaTexMemory) {
+        /* if doing filtering between mipmap levels, alternate mipmap levels
+         * must be in alternate TMUs.
+         */
         if (ti->LODblend) {
             if (ti->whichTMU != FX_TMU_SPLIT)
                 fxTMMoveOutTM(fxMesa, tObj);
@@ -316,25 +319,34 @@ fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
 
     /* Make sure we're loaded correctly */
     if (!ti->isInTM) {
-        if (ti->LODblend)
-            fxTMMoveInTM_NoLock(fxMesa, tObj, FX_TMU_SPLIT);
+        /* Have to download the texture */
+        if (shared->umaTexMemory) {
+           fxTMMoveInTM_NoLock(fxMesa, tObj, FX_TMU0);
+        }
         else {
-            if (fxMesa->haveTwoTMUs) {
-                if (fxMesa->freeTexMem[FX_TMU0] >
-                    FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
-                                                      &(ti->info))) {
-                    fxTMMoveInTM_NoLock(fxMesa, tObj, FX_TMU0);
-                }
-                else {
-                    fxTMMoveInTM_NoLock(fxMesa, tObj, FX_TMU1);
-                }
-            }
-            else
-                fxTMMoveInTM_NoLock(fxMesa, tObj, FX_TMU0);
+           /* Voodoo3 (split texture memory) */
+           if (ti->LODblend) {
+               fxTMMoveInTM_NoLock(fxMesa, tObj, FX_TMU_SPLIT);
+           }
+           else {
+               if (fxMesa->haveTwoTMUs) {
+                   GLint memReq = FX_grTexTextureMemRequired_NoLock(
+                                         GR_MIPMAPLEVELMASK_BOTH, &(ti->info));
+                   if (shared->freeTexMem[FX_TMU0] > memReq) {
+                       fxTMMoveInTM_NoLock(fxMesa, tObj, FX_TMU0);
+                   }
+                   else {
+                       fxTMMoveInTM_NoLock(fxMesa, tObj, FX_TMU1);
+                   }
+               }
+               else
+                   fxTMMoveInTM_NoLock(fxMesa, tObj, FX_TMU0);
+           }
         }
     }
 
     if (ti->LODblend && ti->whichTMU == FX_TMU_SPLIT) {
+        /* mipmap levels split between texture banks */
         if ((ti->info.format == GR_TEXFMT_P_8)
             && (!fxMesa->haveGlobalPaletteTexture)) {
             if (MESA_VERBOSE & VERBOSE_DRIVER) {
@@ -359,6 +371,12 @@ fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
                               GR_MIPMAPLEVELMASK_EVEN, &(ti->info));
     }
     else {
+        FxU32 tmu;
+
+        if (shared->umaTexMemory) {
+            assert(ti->whichTMU == FX_TMU0);
+        }
+
         if (ti->whichTMU == FX_TMU_BOTH)
             tmu = FX_TMU0;
         else
@@ -645,6 +663,8 @@ fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
 #define T0_IN_TMU1     0x10
 #define T1_IN_TMU1     0x20
 
+    const struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+    const struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
     tfxTexInfo *ti0 = fxTMGetTexInfo(tObj0);
     tfxTexInfo *ti1 = fxTMGetTexInfo(tObj1);
     GLuint tstate = 0;
@@ -714,7 +734,10 @@ fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
             if ((tstate & T0_IN_TMU0) || (tstate & T1_IN_TMU1)) {
                 /* We have one in the standard order, setup the other */
                 if (tstate & T0_IN_TMU0) { /* T0 is in TMU0, put T1 in TMU1 */
-                    fxTMMoveInTM_NoLock(fxMesa, tObj1, FX_TMU1);
+                    if (shared->umaTexMemory)
+                        fxTMMoveInTM_NoLock(fxMesa, tObj1, FX_TMU0);
+                    else
+                        fxTMMoveInTM_NoLock(fxMesa, tObj1, FX_TMU1);
                 }
                 else {
                     fxTMMoveInTM_NoLock(fxMesa, tObj0, FX_TMU0);
@@ -724,7 +747,10 @@ fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
             else if ((tstate & T0_IN_TMU1) || (tstate & T1_IN_TMU0)) {
                 /* we have one in the reverse order, setup the other */
                 if (tstate & T1_IN_TMU0) { /* T1 is in TMU0, put T0 in TMU1 */
-                    fxTMMoveInTM_NoLock(fxMesa, tObj0, FX_TMU1);
+                    if (shared->umaTexMemory)
+                        fxTMMoveInTM_NoLock(fxMesa, tObj0, FX_TMU0);
+                    else
+                        fxTMMoveInTM_NoLock(fxMesa, tObj0, FX_TMU1);
                 }
                 else {
                     fxTMMoveInTM_NoLock(fxMesa, tObj1, FX_TMU0);
@@ -734,7 +760,10 @@ fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
             }
             else {              /* Nothing is loaded */
                 fxTMMoveInTM_NoLock(fxMesa, tObj0, FX_TMU0);
-                fxTMMoveInTM_NoLock(fxMesa, tObj1, FX_TMU1);
+                if (shared->umaTexMemory)
+                    fxTMMoveInTM_NoLock(fxMesa, tObj1, FX_TMU0);
+                else
+                    fxTMMoveInTM_NoLock(fxMesa, tObj1, FX_TMU1);
                 /* tmu0 and tmu1 are setup */
             }
         }
@@ -764,8 +793,13 @@ fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
     FX_grTexFilterMode_NoLock(tmu0, ti0->minFilt, ti0->maxFilt);
     FX_grTexMipMapMode_NoLock(tmu0, ti0->mmMode, FXFALSE);
 
-    FX_grTexSource_NoLock(tmu1, ti1->tm[tmu1]->startAddr,
-                          GR_MIPMAPLEVELMASK_BOTH, &(ti1->info));
+    if (shared->umaTexMemory)
+        FX_grTexSource_NoLock(tmu1, ti1->tm[tmu0]->startAddr,
+                              GR_MIPMAPLEVELMASK_BOTH, &(ti1->info));
+    else
+        FX_grTexSource_NoLock(tmu1, ti1->tm[tmu1]->startAddr,
+                              GR_MIPMAPLEVELMASK_BOTH, &(ti1->info));
+
     FX_grTexClampMode_NoLock(tmu1, ti1->sClamp, ti1->tClamp);
     FX_grTexFilterMode_NoLock(tmu1, ti1->minFilt, ti1->maxFilt);
     FX_grTexMipMapMode_NoLock(tmu1, ti1->mmMode, FXFALSE);

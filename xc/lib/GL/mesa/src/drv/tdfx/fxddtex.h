@@ -31,6 +31,12 @@ extern GLboolean fxDDTexSubImage2D(GLcontext * ctx, GLenum target,
                                    struct gl_texture_object *texObj,
                                    struct gl_texture_image *texImage);
 
+extern GLboolean fxDDTestProxyTexImage(GLcontext *ctx, GLenum target,
+                                       GLint level, GLint internalFormat,
+                                       GLenum format, GLenum type,
+                                       GLint width, GLint height,
+                                       GLint depth, GLint border );
+
 extern GLvoid *fxDDGetTexImage(GLcontext * ctx, GLenum target, GLint level,
                                const struct gl_texture_object *texObj,
                                GLenum * formatOut, GLenum * typeOut,
