@@ -40,11 +40,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define KEYWORD2
 
-#if defined(USE_X86_ASM)
-#define NAME(func) _glapi_fallback_##func
-#else
+#if !defined(USE_X86_ASM)
+
 #define NAME(func) gl##func
-#endif
 
 #define DISPATCH(func, args, msg)					\
    const struct _glapi_table *dispatch;					\
@@ -59,6 +57,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "glapitemp.h"
 
+#endif /* USE_X86_ASM */
 
 
 
