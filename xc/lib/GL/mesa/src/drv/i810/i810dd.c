@@ -77,8 +77,15 @@ static GLint i810GetParameteri(const GLcontext *ctx, GLint param)
 static void i810BufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);  
+
+   /* Need to lock to make sure the driDrawable is uptodate.  This
+    * information is used to resize Mesa's software buffers, so it has
+    * to be correct.
+    */
+   LOCK_HARDWARE(imesa);
    *width = imesa->driDrawable->w;
    *height = imesa->driDrawable->h;
+   UNLOCK_HARDWARE(imesa);
 }
 
 
