@@ -38,6 +38,7 @@
 #include "glxclient.h"
 #include <extutil.h>
 #include <Xext.h>
+#include <assert.h>
 #include <string.h>
 #include "glapi.h"
 #ifdef GLX_DIRECT_RENDERING
@@ -2230,6 +2231,11 @@ __glXRegisterGLXFunction(const char *funcName, void *funcAddr)
 {
    struct name_address_pair *ext;
 
+   assert(funcName);
+   assert(funcName[0] == 'g');
+   assert(funcName[1] == 'l');
+   assert(funcName[2] == 'X');
+
    /* look if the function is already registered */
    for (ext = Dynamic_GLX_functions; ext; ext = ext->Next) {
       if (strcmp(ext->Name, funcName) == 0) {
@@ -2286,15 +2292,22 @@ void (*glXGetProcAddressARB(const GLubyte *procName))( void )
    typedef void (*gl_function)( void );
    gl_function f;
 
-#if defined(GLX_DIRECT_RENDERING)
-   __glXRegisterExtensions();
-#endif
-
    f = (gl_function) get_glx_proc_address((const char *) procName);
    if (f) {
       return f;
    }
-
+#if defined(GLX_DIRECT_RENDERING)
+   else if (procName[0] == 'g' && procName[1] == 'l' && procName[2] == 'X') {
+      /* The user might be asking for a glX function that might be
+       * dynamically added by a driver.  Call __glXRegisterExtensions()
+       * to try to make that happen.
+       */
+      __glXRegisterExtensions();
+      f = (gl_function) get_glx_proc_address((const char *) procName);
+      return f; /* may be NULL */
+   }
+#endif
+   /* try regular "gl*" functions */
    f = (gl_function) _glapi_get_proc_address((const char *) procName);
    return f;
 }

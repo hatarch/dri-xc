@@ -87,6 +87,7 @@ typedef struct __DRIdisplayRec  __DRIdisplay;
 typedef struct __DRIscreenRec   __DRIscreen;
 typedef struct __DRIcontextRec  __DRIcontext;
 typedef struct __DRIdrawableRec __DRIdrawable;
+typedef struct __DRIdriverRec   __DRIdriver;
 
 extern __DRIscreen *__glXFindDRIScreen(Display *dpy, int scrn);
 
@@ -216,11 +217,30 @@ struct __DRIdrawableRec {
     void *private;
 };
 
+
+typedef void *(*CreateScreenFunc)(Display *dpy, int scrn, __DRIscreen *psc,
+                                  int numConfigs, __GLXvisualConfig *config);
+
+typedef void *(*RegisterExtensionsFunc)(void);
+
+/*
+** We keep a linked list of these structures, one per DRI device driver.
+*/
+struct __DRIdriverRec {
+   const char *name;
+   void *handle;
+   CreateScreenFunc createScreenFunc;
+   RegisterExtensionsFunc registerExtensionsFunc;
+   struct __DRIdriverRec *next;
+};
+
 /*
 ** Function to create and DRI display data and initialize the display
 ** dependent methods.
 */
 extern void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp);
+
+extern  __DRIdriver *driGetDriver(Display *dpy, int scrNum);
 
 extern void DRI_glXUseXFont( Font font, int first, int count, int listbase );
 
