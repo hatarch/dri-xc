@@ -48,5 +48,10 @@ extern Bool PanoramiXWindowExposureSent;
 extern Bool PanoramiXOneExposeRequest;
 #endif
 
+#ifdef XF86SMT
+extern CARD32 XF86SmtGlobalMax;
+extern CARD32 XF86SmtClientMin;
+extern CARD32 XF86SmtClientMax;
+#endif
 
 #endif /* _XSERV_GLOBAL_H_ */

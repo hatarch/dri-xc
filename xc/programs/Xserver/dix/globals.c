@@ -113,6 +113,12 @@ int  defaultScreenSaverAllowExposures = DEFAULT_SCREEN_SAVER_EXPOSURES;
 int  logoScreenSaver = DEFAULT_LOGO_SCREEN_SAVER;
 #endif
 
+#ifdef XF86SMT
+CARD32 XF86SmtGlobalMax = 0;
+CARD32 XF86SmtClientMin = 0;
+CARD32 XF86SmtClientMax = 0;
+#endif
+
 char *defaultFontPath = COMPILEDDEFAULTFONTPATH;
 char *defaultTextFont = COMPILEDDEFAULTFONT;
 char *defaultCursorFont = COMPILEDCURSORFONT;
