@@ -39,12 +39,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <stdio.h>
 #include <dlfcn.h>
 #endif
-#if USE_GAMMA
-#include "gamma_gl.h"
-#include "gamma_xmesa.h"
-#else
 #include "mesa_api.h"
-#endif
 #include "dri_mesa.h"
 #include "dri_glapi.h"
 #include "dri_xmesaapi.h"
@@ -80,7 +75,7 @@ void *driMesaInitAPI(char *name, __XMESAapi *XMesaAPI, __GLapi *glAPI)
     dlopen_error = False;
 
     if (name) {
-	snprintf(libname, 256, "%s.so", name);
+	snprintf(libname, 256, "%s_dri.so", name);
     } else {
 	return NULL;
     }
