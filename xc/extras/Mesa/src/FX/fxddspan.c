@@ -96,7 +96,8 @@ rw_fb_span(fxMesaContext fxMesa,
   GrLfbInfo_t info;
   BEGIN_BOARD_LOCK();
   info.size=sizeof(info);
-  if (grLfbLock(GR_LFB_READ_ONLY,
+
+  if (grLfbLock(direction == FBS_READ ? GR_LFB_READ_ONLY : GR_LFB_WRITE_ONLY,
                 target_buffer,
                 GR_LFBWRITEMODE_ANY,
                 GR_ORIGIN_UPPER_LEFT,
@@ -816,7 +817,7 @@ void fxDDWriteDepthSpan(GLcontext *ctx,
   GLuint depth_size = fxMesa->glVis->DepthBits;
   GLuint stencil_size = fxMesa->glVis->StencilBits;
 
-  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxDDWriteDepthSpan(...)\n");
   }
 
@@ -855,7 +856,7 @@ void fxDDWriteDepthSpan(GLcontext *ctx,
 		       1,
 		       sizeof(GLdepth),
 		       &d32,
-		       FBS_READ);
+		       FBS_WRITE);
 	  }
 	}
       }
@@ -876,7 +877,8 @@ void fxDDWriteDepthSpan(GLcontext *ctx,
       for (i = 0; i < n; i++) {
 	if (fb_point_is_clipped(fxMesa, x+i, bottom-y)) {
 	  if (stencil_size > 0) {
-	    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+	    rw_fb_span(fxMesa,
+		       GR_BUFFER_AUXBUFFER,
 		       x + i, bottom - y,
 		       1,
 		       sizeof(GLdepth),
@@ -886,7 +888,8 @@ void fxDDWriteDepthSpan(GLcontext *ctx,
 	  } else {
 	    d32 = depth[i];
 	  }
-	  rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+	  rw_fb_span(fxMesa,
+		     GR_BUFFER_AUXBUFFER,
 		     x + i, bottom - y,
 		     1,
 		     sizeof(GLdepth),
@@ -909,7 +912,7 @@ void fxDDReadDepthSpan(GLcontext *ctx,
   GLuint depth_size = fxMesa->glVis->DepthBits;
   GLuint stencil_size = fxMesa->glVis->StencilBits;
 
-  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxDDReadDepthSpan(...)\n");
   }
 
@@ -950,7 +953,7 @@ void fxDDWriteDepthPixels(GLcontext *ctx,
   GLuint depth_size = fxMesa->glVis->DepthBits;
   GLuint stencil_size = fxMesa->glVis->StencilBits;
 
-  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxDDWriteDepthPixels(...)\n");
   }
 
@@ -989,7 +992,7 @@ void fxDDWriteDepthPixels(GLcontext *ctx,
                      1,
                      sizeof(GLdepth),
                      &d32,
-                     FBS_READ);
+                     FBS_WRITE);
         }
         break;
       }
@@ -1005,7 +1008,7 @@ void fxDDReadDepthPixels(GLcontext *ctx, GLuint n,
   GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
   GLuint i;
 
-  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxDDReadDepthPixels(...)\n");
   }
 
@@ -1024,7 +1027,8 @@ void fxDDReadDepthPixels(GLcontext *ctx, GLuint n,
       depth[i] = d16;
       break;
     case 32:
-      rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+      rw_fb_span(fxMesa,
+		 GR_BUFFER_AUXBUFFER,
 		 xpos, ypos,
 		 1,
 		 depth_size/8,
@@ -1112,13 +1116,14 @@ fxDDReadStencilSpan( GLcontext *ctx,
   int xpos = x + fxMesa->x_offset;
   int ypos = bottom - y;
 
-  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxDDReadStencilSpan(...)\n");
   }
 
   for (i = 0; i < n; i++, ypos += 1) {
     GLuint d;
-    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+    rw_fb_span(fxMesa,
+               GR_BUFFER_AUXBUFFER,
 	       xpos, ypos,
 	       1,
 	       sizeof(GLdepth),
@@ -1147,14 +1152,15 @@ fxDDWriteStencilSpan( GLcontext *ctx,
   int xpos = x + fxMesa->x_offset;
   int ypos = bottom - y;
 
-  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxDDWriteStencilSpan(...)\n");
   }
 
   for (i = 0; i < n; i++, ypos += 1) {
     GLdepth d;
     GLstencil ns;
-    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+    rw_fb_span(fxMesa,
+               GR_BUFFER_AUXBUFFER,
 	       xpos, ypos,
 	       1,
 	       sizeof(GLdepth),
@@ -1174,7 +1180,8 @@ fxDDWriteStencilSpan( GLcontext *ctx,
     * where mask is 1.
     */
     d = STENCIL_VALUE_TO_DEPTH_VALUE(ns, d);
-    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+    rw_fb_span(fxMesa,
+               GR_BUFFER_AUXBUFFER,
 	       xpos, ypos,
 	       1,
 	       sizeof(GLdepth),
@@ -1197,7 +1204,7 @@ fxDDReadStencilPixels( GLcontext *ctx,
   GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
   GLuint i;
 
-  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxDDReadStencilPixels(...)\n");
   }
 
@@ -1205,7 +1212,8 @@ fxDDReadStencilPixels( GLcontext *ctx,
     int xpos = x[i] + fxMesa->x_offset;
     int ypos = bottom - y[i];
     GLuint d;
-    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+    rw_fb_span(fxMesa,
+               GR_BUFFER_AUXBUFFER,
 	       xpos, ypos,
 	       1,
 	       sizeof(GLdepth),
@@ -1230,7 +1238,7 @@ fxDDWriteStencilPixels( GLcontext *ctx,
   GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
   GLuint i;
 
-  if (1 || MESA_VERBOSE & VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr, "fxmesa: fxDDWriteStencilPixels(...)\n");
   }
 
@@ -1238,14 +1246,16 @@ fxDDWriteStencilPixels( GLcontext *ctx,
     int xpos = x[i] + fxMesa->x_offset;
     int ypos = bottom - y[i];
     GLuint d;
-    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+    rw_fb_span(fxMesa,
+               GR_BUFFER_AUXBUFFER,
 	       xpos, ypos,
 	       1,
 	       sizeof(GLdepth),
 	       &d,
 	       FBS_READ);
     d = STENCIL_VALUE_TO_DEPTH_VALUE(stencil[i], d);
-    rw_fb_span(fxMesa, GR_BUFFER_AUXBUFFER,
+    rw_fb_span(fxMesa,
+               GR_BUFFER_AUXBUFFER,
 	       xpos, ypos,
 	       1,
 	       sizeof(GLdepth),
