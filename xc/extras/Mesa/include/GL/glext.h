@@ -1469,10 +1469,6 @@ extern "C" {
 #define GL_TRANSFORM_HINT_APPLE           0x85B1
 #endif
 
-#ifndef GL_APPLE_client_storage
-#define GL_UNPACK_CLIENT_STORAGE_APPLE    0x85B2
-#endif
-
 #ifndef GL_SGIX_fog_scale
 #define GL_FOG_SCALE_SGIX                 0x81FC
 #define GL_FOG_SCALE_VALUE_SGIX           0x81FD
@@ -3980,10 +3976,6 @@ typedef void (APIENTRY * PFNGLBINORMALPOINTEREXTPROC) (GLenum type, GLsizei stri
 
 #ifndef GL_APPLE_transform_hint
 #define GL_APPLE_transform_hint 1
-#endif
-
-#ifndef GL_APPLE_client_storage
-#define GL_APPLE_client_storage 1
 #endif
 
 #ifndef GL_SGIX_fog_scale
