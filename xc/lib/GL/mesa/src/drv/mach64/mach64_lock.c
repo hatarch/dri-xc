@@ -32,6 +32,7 @@
 #include "mach64_context.h"
 #include "mach64_state.h"
 #include "mach64_lock.h"
+#include "mach64_tex.h"
 
 #if DEBUG_LOCKING
 char *prevLockFile = NULL;
@@ -80,11 +81,9 @@ void mach64GetLock( mach64ContextPtr mmesa, GLuint flags )
       mmesa->dirty = MACH64_UPLOAD_ALL;
    }
 
-#if 0
    for ( i = 0 ; i < mmesa->lastTexHeap ; i++ ) {
       if ( sarea->texAge[i] != mmesa->lastTexAge[i] ) {
 	 mach64AgeTextures( mmesa, i );
       }
    }
-#endif
 }

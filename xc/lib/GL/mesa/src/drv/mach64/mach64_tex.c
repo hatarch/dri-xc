@@ -374,7 +374,16 @@ void mach64EmitTexStateLocked( mach64ContextPtr mmesa,
    ATISAREAPrivPtr sarea = mmesa->sarea;
    mach64_context_regs_t *regs = &(mmesa->setup);
 
+   /* for multitex, both textures must be local or AGP */
+   if ( t0 && t1 )
+      assert(t0->heap == t1->heap);
+
    if ( t0 ) {
+      if (t0->heap == MACH64_CARD_HEAP) {
+	 mmesa->setup.tex_cntl &= ~MACH64_TEX_SRC_AGP;
+      } else {
+	 mmesa->setup.tex_cntl |= MACH64_TEX_SRC_AGP;
+      }
       mmesa->setup.tex_offset = t0->offset;
    }
 

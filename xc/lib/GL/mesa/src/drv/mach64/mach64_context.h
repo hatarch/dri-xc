@@ -183,6 +183,7 @@ struct mach64_context {
    mach64TexObj TexObjList[MACH64_NR_TEX_HEAPS];
    mach64TexObj SwappedOut;
    memHeap_t *texHeap[MACH64_NR_TEX_HEAPS];
+   GLint lastTexAge[MACH64_NR_TEX_HEAPS];
    GLint lastTexHeap;
 
    /* Fallback rasterization functions

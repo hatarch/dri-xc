@@ -167,7 +167,7 @@ static void mach64ResetGlobalLRU( mach64ContextPtr mmesa, int heap )
    mmesa->sarea->texAge[heap] = 0;
 }
 
-/* Update the local and glock texture LRUs.
+/* Update the local and global texture LRUs.
  */
 /* NOTE: This function is only called while holding the hardware lock */
 void mach64UpdateTexLRU( mach64ContextPtr mmesa,
@@ -206,7 +206,7 @@ void mach64UpdateTexLRU( mach64ContextPtr mmesa,
       list[MACH64_NR_TEX_REGIONS].next = i;
    }
 
-   if ( 0 ) {
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_LRU ) {
       mach64PrintGlobalLRU( mmesa, t->heap );
       mach64PrintLocalLRU( mmesa, t->heap );
    }
@@ -426,7 +426,7 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
 	       width, height, image->Width, image->Height, x, y );
       fprintf( stderr, "            blit ofs: 0x%07x pitch: 0x%x dwords: %d\n",
 	       (GLuint)offset, (GLint)width, dwords );
-      mmDumpMemInfo( mmesa->texHeap[0] );
+      mmDumpMemInfo( mmesa->texHeap[t->heap] );
    }
 
    /* Copy entire texture in one go for now, since we're not using a buffer */
@@ -440,7 +440,10 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
    }
 #endif
 
-   dst = (CARD32 *)((char *)driScreen->pFB + t->offset);
+   if (t->heap == MACH64_CARD_HEAP)
+     dst = (CARD32 *)((char *)driScreen->pFB + t->offset);
+   else
+     dst = (CARD32 *)((char *)mach64Screen->agpTextures.map + t->memBlock->ofs);
 
    for ( i = 0, remaining = height ;
 	 remaining > 0 ;
@@ -509,7 +512,7 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
       t->memBlock = mmAllocMem( mmesa->texHeap[heap], t->size, 6, 0 );
 
       /* Try AGP before kicking anything out of local mem */
-      if ( !t->memBlock && heap == MACH64_CARD_HEAP ) {
+      if ( !mmesa->mach64Screen->IsPCI && !t->memBlock && heap == MACH64_CARD_HEAP ) {
 	 t->memBlock = mmAllocMem( mmesa->texHeap[MACH64_AGP_HEAP],
 				   t->size, 6, 0 );
 
