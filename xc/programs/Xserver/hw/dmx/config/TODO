@@ -1,0 +1,11 @@
+Thu Apr 18 23:10:56 2002
+
+1) Sanitize values from input boxes.
+
+2) Do not quit without saving without a dialog.
+
+3) Add canvas colors to cavas widget resources or to command-line options.
+
+4) Make non-active menu entries grey.
+
+5) Add menu under Help button.

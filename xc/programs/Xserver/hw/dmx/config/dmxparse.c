@@ -190,7 +190,7 @@ DMXConfigDisplayPtr dmxConfigCreateDisplay(DMXConfigTokenPtr pStart,
     pDisplay->offset = pOffset;
     pDisplay->end    = pEnd;
 
-    pDisplay->name   = pName->string;
+    pDisplay->name   = pName ? pName->string : NULL;
     pDisplay->width  = pDim ? pDim->x : 0;
     pDisplay->height = pDim ? pDim->y : 0;
     pDisplay->xoff   = pOffset ? pOffset->x : 0;
@@ -259,6 +259,23 @@ DMXConfigSubPtr dmxConfigCreateSub(DMXConfigType type,
     return pSub;
 }
 
+void dmxConfigFreeSub(DMXConfigSubPtr sub)
+{
+    DMXConfigSubPtr pt;
+
+    for (pt = sub; pt; pt = pt->next) {
+        switch (pt->type) {
+        case dmxConfigComment: dmxConfigFreeComment(pt->comment); break;
+        case dmxConfigDisplay: dmxConfigFreeDisplay(pt->display); break;
+        case dmxConfigWall:    dmxConfigFreeWall(pt->wall);       break;
+        default:
+            dmxConfigLog("Type %d not supported in subentry\n", pt->type);
+            break;
+        }
+    }
+    dmxConfigFree(sub);
+}
+
 DMXConfigSubPtr dmxConfigSubComment(DMXConfigCommentPtr comment)
 {
     return dmxConfigCreateSub(dmxConfigComment, comment, NULL, NULL);
@@ -285,23 +302,38 @@ extern DMXConfigSubPtr dmxConfigAddSub(DMXConfigSubPtr head,
     return head;
 }
 
-DMXConfigVirtualPtr dmxConfigCreateVirtual(DMXConfigTokenPtr start,
-                                           DMXConfigStringPtr name,
-                                           DMXConfigPairPtr dim,
-                                           DMXConfigTokenPtr open,
-                                           DMXConfigSubPtr subentry,
-                                           DMXConfigTokenPtr close)
+DMXConfigVirtualPtr dmxConfigCreateVirtual(DMXConfigTokenPtr pStart,
+                                           DMXConfigStringPtr pName,
+                                           DMXConfigPairPtr pDim,
+                                           DMXConfigTokenPtr pOpen,
+                                           DMXConfigSubPtr pSubentry,
+                                           DMXConfigTokenPtr pClose)
 {
     DMXConfigVirtualPtr pVirtual = dmxConfigAlloc(sizeof(*pVirtual));
 
-    pVirtual->start    = start;
-    pVirtual->name     = name;
-    pVirtual->dim      = dim;
-    pVirtual->open     = open;
-    pVirtual->subentry = subentry;
-    pVirtual->close    = close;
+    pVirtual->start    = pStart;
+    pVirtual->vname    = pName;
+    pVirtual->dim      = pDim;
+    pVirtual->open     = pOpen;
+    pVirtual->subentry = pSubentry;
+    pVirtual->close    = pClose;
+
+    pVirtual->name     = pName ? pName->string : NULL;
+    pVirtual->width    = pDim ? pDim->x : 0;
+    pVirtual->height   = pDim ? pDim->y : 0;
     
     return pVirtual;
+}
+
+void dmxConfigFreeVirtual(DMXConfigVirtualPtr virtual)
+{
+    dmxConfigFreeToken(virtual->start);
+    dmxConfigFreeString(virtual->vname);
+    dmxConfigFreePair(virtual->dim);
+    dmxConfigFreeToken(virtual->open);
+    dmxConfigFreeSub(virtual->subentry);
+    dmxConfigFreeToken(virtual->close);
+    dmxConfigFree(virtual);
 }
 
 DMXConfigEntryPtr dmxConfigCreateEntry(DMXConfigType type,
@@ -316,6 +348,22 @@ DMXConfigEntryPtr dmxConfigCreateEntry(DMXConfigType type,
     default: dmxConfigLog("Type %d not supported in entry\n", type); break;
     }
     return pEntry;
+}
+
+void dmxConfigFreeEntry(DMXConfigEntryPtr entry)
+{
+    DMXConfigEntryPtr pt;
+
+    for (pt = entry; pt; pt = pt->next) {
+        switch (pt->type) {
+        case dmxConfigComment: dmxConfigFreeComment(pt->comment); break;
+        case dmxConfigVirtual: dmxConfigFreeVirtual(pt->virtual); break;
+        default:
+            dmxConfigLog("Type %d not supported in entry\n", pt->type);
+            break;
+        }
+    }
+    dmxConfigFree(entry);
 }
 
 DMXConfigEntryPtr dmxConfigAddEntry(DMXConfigEntryPtr head,

@@ -171,11 +171,12 @@ static void dmxConfigPrintString(DMXConfigStringPtr p)
     DMXConfigStringPtr pt;
     
     if (!p) return;
-    for (pt = p; pt; pt = pt->next)
+    for (pt = p; pt; pt = pt->next) {
         if (dmxConfigPrintQuotedString(pt->string))
             dmxConfigOutput(1, 0, p->comment, "\"%s\"", pt->string);
         else
             dmxConfigOutput(1, 0, p->comment, "%s", pt->string);
+    }
 }
 
 static void dmxConfigPrintPair(DMXConfigPairPtr p)
@@ -183,6 +184,7 @@ static void dmxConfigPrintPair(DMXConfigPairPtr p)
     const char *format = NULL;
     
     if (!p) return;
+    if (!p->comment && !p->x && !p->y) return;
     switch (p->token) {
     case T_OFFSET:    format = "@%dx%d"; break;
     case T_DIMENSION: format = "%dx%d";  break;
@@ -192,13 +194,25 @@ static void dmxConfigPrintPair(DMXConfigPairPtr p)
 
 static void dmxConfigPrintDisplay(DMXConfigDisplayPtr p)
 {
-    DMXConfigToken dummyStart = { T_DISPLAY, 0, NULL };
-    DMXConfigToken dummyEnd   = { ';', 0, NULL };
+    DMXConfigToken  dummyStart  = { T_DISPLAY, 0, NULL };
+    DMXConfigToken  dummyEnd    = { ';', 0, NULL };
+    DMXConfigString dummyName   = { T_STRING, 0, NULL, NULL, NULL };
+    DMXConfigPair   dummyDim    = { T_DIMENSION, 0, NULL, 0, 0 };
+    DMXConfigPair   dummyOffset = { T_OFFSET, 0, NULL, 0, 0 };
+
+    if (p->dname) p->dname->string = p->name;
+    else          dummyName.string = p->name;
+    
+    if (p->dim) p->dim->x  = p->width, p->dim->y  = p->height;
+    else        dummyDim.x = p->width, dummyDim.y = p->height;
+
+    if (p->offset) p->offset->x  = p->xoff, p->offset->y  = p->yoff;
+    else           dummyOffset.x = p->xoff, dummyOffset.y = p->yoff;
     
     dmxConfigPrintToken(p->start ? p->start : &dummyStart);
-    dmxConfigPrintString(p->dname);
-    dmxConfigPrintPair(p->dim);
-    dmxConfigPrintPair(p->offset);
+    dmxConfigPrintString(p->dname ? p->dname : &dummyName);
+    dmxConfigPrintPair(p->dim ? p->dim : &dummyDim);
+    dmxConfigPrintPair(p->offset ? p->offset : &dummyOffset);
     dmxConfigPrintToken(p->end ? p->end : &dummyEnd);
 }
 
@@ -230,23 +244,34 @@ static void dmxConfigPrintSub(DMXConfigSubPtr p)
 
 static void dmxConfigPrintVirtual(DMXConfigVirtualPtr p)
 {
-    DMXConfigToken dummyStart = { T_VIRTUAL, 0, NULL };
-    DMXConfigToken dummyOpen  = { '{', 0, NULL };
-    DMXConfigToken dummyClose = { '}', 0, NULL };
+    DMXConfigToken  dummyStart = { T_VIRTUAL, 0, NULL };
+    DMXConfigToken  dummyOpen  = { '{', 0, NULL };
+    DMXConfigToken  dummyClose = { '}', 0, NULL };
+    DMXConfigString dummyName  = { T_STRING, 0, NULL, NULL, NULL };
+    DMXConfigPair   dummyDim   = { T_DIMENSION, 0, NULL, 0, 0 };
+
+    if (p->vname) p->vname->string = p->name;
+    else          dummyName.string = p->name;
+
+    if (p->dim) p->dim->x  = p->width, p->dim->y  = p->height;
+    else        dummyDim.x = p->width, dummyDim.y = p->height;
+    
 
     dmxConfigPrintToken(p->start ? p->start : &dummyStart);
-    dmxConfigPrintString(p->name);
-    dmxConfigPrintPair(p->dim);
+    dmxConfigPrintString(p->vname ? p->vname : &dummyName);
+    dmxConfigPrintPair(p->dim ? p->dim : &dummyDim);
     dmxConfigPrintToken(p->open ? p->open : &dummyOpen);
     dmxConfigPrintSub(p->subentry);
     dmxConfigPrintToken(p->close ? p->close : &dummyClose);
 }
 
-void dmxConfigPrint(DMXConfigEntryPtr entry)
+void dmxConfigPrint(FILE *stream, DMXConfigEntryPtr entry)
 {
     DMXConfigEntryPtr pt;
 
-    if (!str) str = stdout;
+    if (!stream) str = stdout;
+    else         str = stream;
+    
     stack = &initialStack;
     
     for (pt = entry; pt; pt = pt->next) {
@@ -258,5 +283,16 @@ void dmxConfigPrint(DMXConfigEntryPtr entry)
                          pt->type);
         }
     }
+    if (pos) dmxConfigNewline();
+}
+
+void dmxConfigVirtualPrint(FILE *stream, DMXConfigVirtualPtr p)
+{
+    if (!stream) str = stdout;
+    else         str = stream;
+
+    stack = &initialStack;
+    
+    dmxConfigPrintVirtual(p);
     if (pos) dmxConfigNewline();
 }

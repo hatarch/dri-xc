@@ -35,6 +35,7 @@
 #ifndef _DMXPRINT_H_
 #define _DMXPRINT_H_
 
-void dmxConfigPrint(DMXConfigEntryPtr entry);
+void dmxConfigPrint(FILE *str, DMXConfigEntryPtr entry);
+void dmxConfigVirtualPrint(FILE *str, DMXConfigVirtualPtr p);
 
 #endif

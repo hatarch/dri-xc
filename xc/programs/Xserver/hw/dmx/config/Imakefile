@@ -8,23 +8,26 @@ YFLAGS = -d
 LIBSRCS = parser.c scanner.c dmxparse.c dmxprint.c dmxcompat.c dmxconfigfile.c
 LIBOBJS = parser.o scanner.o dmxparse.o dmxprint.o dmxcompat.o dmxconfigfile.o
 
-CONFIGSRCS = dmxconfig.c
-CONFIGOBJS = dmxconfig.o
+CONFIGSRCS = xdmxconfig.c dmxlog.c Canvas.c
+CONFIGOBJS = xdmxconfig.o dmxlog.o Canvas.o
 
 COMPATSRCS = vdltodmx.c
 COMPATOBJS = vdltodmx.o
 
-SRCS = $(LIBSRCS) $(CONFIGSRCS) $(COMPATSRCS)
-OBJS = $(LIBOBJS) $(CONFIGOBJS) $(COMPATOBJS)
+TESTSRCS = dmxtodmx.c
+TESTOBJS = dmxtodmx.o
 
-EXES = dmxconfig vdltodmx
+SRCS = $(LIBSRCS) $(CONFIGSRCS) $(COMPATSRCS) $(TESTSRCS)
+OBJS = $(LIBOBJS) $(CONFIGOBJS) $(COMPATOBJS) $(TESTOBJS)
+
+EXES = xdmxconfig vdltodmx dmxtodmx
 
 LOCAL_LIBRARIES = -L. -ldmxconfig
 
 INCLUDES = -I. -I.. -I$(XBUILDINCDIR) -I$(FONTINCSRC) -I../../../mi \
 	-I../../../include -I$(EXTINCSRC)
 
-DEFINES = $(OS_DEFINES) $(EXT_DEFINES)
+DEFINES = $(OS_DEFINES) $(EXT_DEFINES) -DDMX_LOG_STANDALONE
 
 all::
 
@@ -34,19 +37,28 @@ YaccFile(parser,$(YFLAGS))
 NormalLibraryObjectRule()
 NormalLibraryTarget(dmxconfig,$(LIBOBJS))
 
-NormalProgramTarget(dmxconfig,$(CONFIGOBJS),libdmxconfig.a,$(LOCAL_LIBRARIES),NullParameter)
-AllTarget(ProgramTargetName(dmxconfig))
+NormalProgramTarget(xdmxconfig,$(CONFIGOBJS),\
+	 	    libdmxconfig.a XawClientDepLibs $(DEPXTOOLLIB),\
+	            $(LOCAL_LIBRARIES) XawClientLibs $(XTOOLLIB),NullParameter)
+AllTarget(ProgramTargetName(xdmxconfig))
 
-NormalProgramTarget(vdltodmx,$(COMPATOBJS),libdmxconfig.a,$(LOCAL_LIBRARIES),NullParameter)
+NormalProgramTarget(vdltodmx,$(COMPATOBJS),libdmxconfig.a,\
+                    $(LOCAL_LIBRARIES),NullParameter)
 AllTarget(ProgramTargetName(vdltodmx))
+
+NormalProgramTarget(dmxtodmx,$(TESTOBJS),libdmxconfig.a,\
+                    $(LOCAL_LIBRARIES),NullParameter)
+AllTarget(ProgramTargetName(dmxtodmx))
+
+LinkSourceFile(dmxlog.c,..)
 
 DependTarget()
 
-tests:
+tests: $(EXES)
 	@for i in test-*.in; do \
 		b=`echo $$i | sed 's,.in$$,,'` \
 		export b; \
-		(./dmxconfig < $$i > $$b.tmp 2>&1; exit 0); \
+		(./dmxtodmx < $$i > $$b.tmp 2>&1; exit 0); \
 		if cmp -s ./$$b.out ./$$b.tmp; \
 			then echo PASSED $$b; rm -f $$b.tmp; \
 			else echo "FAILED $$b **********"; \
@@ -58,5 +70,5 @@ tests-update:
 		b=`echo $$i | sed 's,.in$$,,'` \
 		export b; \
 		echo Writing $$b.out; \
-		(./dmxconfig < $$i > $$b.out 2>&1; exit 0) \
+		(./dmxtodmx < $$i > $$b.out 2>&1; exit 0) \
 	done

@@ -68,9 +68,9 @@ static const char *dmxConfigMatch(const char *target, DMXConfigEntryPtr entry)
     DMXConfigVirtualPtr v     = entry->virtual;
     const char          *name = NULL;
 
-    if (v && v->name && v->name->string) name = v->name->string;
+    if (v && v->name) name = v->name;
 
-    if (v && !dmxConfigName)   return v->name ? v->name->string : "<noname>";
+    if (v && !dmxConfigName)   return v->name ? v->name : "<noname>";
     if (!name)                 return NULL;
     if (!strcmp(name, target)) return name;
     return NULL;
@@ -190,8 +190,9 @@ void dmxConfigConfigure(void)
 {
     DMXConfigEntryPtr pt;
     const char        *name;
+    static int        fromConfigFile = 0;
 
-    if (dmxNumScreens) {
+    if (!fromConfigFile && dmxNumScreens) {
         if (dmxConfigEntry || dmxConfigName) {
             dmxLog(dmxWarning,
                    "Configuration file ignored when -display used\n");
@@ -210,6 +211,7 @@ void dmxConfigConfigure(void)
         if ((name = dmxConfigMatch(dmxConfigName, pt))) {
             dmxLog(dmxInfo, "Using configuration \"%s\"\n", name);
             dmxConfigCopyData(pt->virtual);
+            ++fromConfigFile;
             return;
         }
     }
