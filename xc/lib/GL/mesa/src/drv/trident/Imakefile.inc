@@ -37,35 +37,30 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 
     TRIDENTSRCS = $(MESADRVTRIDENTBUILDDIR)trident_context.c \
 		$(MESADRVTRIDENTBUILDDIR)trident_dd.c \
-		$(MESADRVTRIDENTBUILDDIR)trident_screen.c \
 		$(MESADRVTRIDENTBUILDDIR)trident_state.c \
 		$(MESADRVTRIDENTBUILDDIR)trident_tris.c \
 		$(MESADRVTRIDENTBUILDDIR)trident_vb.c
 
     TRIDENTOBJS = $(MESADRVTRIDENTBUILDDIR)trident_context.o \
 		$(MESADRVTRIDENTBUILDDIR)trident_dd.o \
-		$(MESADRVTRIDENTBUILDDIR)trident_screen.o \
 		$(MESADRVTRIDENTBUILDDIR)trident_state.o \
 		$(MESADRVTRIDENTBUILDDIR)trident_tris.o \
 		$(MESADRVTRIDENTBUILDDIR)trident_vb.o
 
     TRIDENTUOBJS = $(MESADRVTRIDENTBUILDDIR)unshared/trident_context.o \
 		$(MESADRVTRIDENTBUILDDIR)unshared/trident_dd.o \
-		$(MESADRVTRIDENTBUILDDIR)unshared/trident_screen.o \
 		$(MESADRVTRIDENTBUILDDIR)unshared/trident_state.o \
 		$(MESADRVTRIDENTBUILDDIR)unshared/trident_tris.o \
 		$(MESADRVTRIDENTBUILDDIR)unshared/trident_vb.o
 
     TRIDENTDOBJS = $(MESADRVTRIDENTBUILDDIR)debugger/trident_context.o \
 		$(MESADRVTRIDENTBUILDDIR)debugger/trident_dd.o \
-		$(MESADRVTRIDENTBUILDDIR)debugger/trident_screen.o \
 		$(MESADRVTRIDENTBUILDDIR)debugger/trident_state.o \
 		$(MESADRVTRIDENTBUILDDIR)debugger/trident_tris.o \
 		$(MESADRVTRIDENTBUILDDIR)debugger/trident_vb.o
 
     TRIDENTPOBJS = $(MESADRVTRIDENTBUILDDIR)profiled/trident_context.o \
 		$(MESADRVTRIDENTBUILDDIR)profiled/triedent_dd.o \
-		$(MESADRVTRIDENTBUILDDIR)profiled/trident_screen.o \
 		$(MESADRVTRIDENTBUILDDIR)profiled/trident_state.o \
 		$(MESADRVTRIDENTBUILDDIR)profiled/trident_tris.o \
 		$(MESADRVTRIDENTBUILDDIR)profiled/trident_vb.o

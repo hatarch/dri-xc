@@ -28,7 +28,6 @@
 #define _TRIDENT_CONTEXT_H_
 
 #include "dri_util.h"
-#include "trident_screen.h"
 #include "macros.h"
 #include "mtypes.h"
 #include "drm.h"
@@ -37,6 +36,11 @@
 #define TAG(x) trident##x
 #include "tnl_dd/t_dd_vertex.h"
 #undef TAG
+
+
+typedef struct {
+    __DRIscreenPrivate *driScreen; /* Back pointer to DRI screen */
+} tridentScreenRec, *tridentScreenPtr;
 
 typedef struct trident_context {
 	GLcontext 		*glCtx;		/* Mesa context */

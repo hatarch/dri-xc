@@ -30,15 +30,17 @@
 #endif
 
 #include "swrast/swrast.h"
+#include "context.h"
 
-#define TRIDENT_DATE	"20010624"
+#define TRIDENT_DATE	"20020318"
 
 
 /* Return the width and height of the current color buffer.
  */
-static void tridentDDGetBufferSize( GLcontext *ctx,
+static void tridentDDGetBufferSize( GLframebuffer *framebuffer,
 				 GLuint *width, GLuint *height )
 {
+   GET_CURRENT_CONTEXT(ctx);
    tridentContextPtr tmesa = TRIDENT_CONTEXT(ctx);
 
    *width  = tmesa->driDrawable->w;
@@ -111,7 +113,7 @@ void tridentDDInitDriverFuncs( GLcontext *ctx )
    ctx->Driver.CopyPixels               = _swrast_CopyPixels;
    ctx->Driver.DrawPixels               = _swrast_DrawPixels;
    ctx->Driver.ReadPixels               = _swrast_ReadPixels;
-   ctx->Driver.ResizeBuffersMESA        = _swrast_alloc_buffers;
+   ctx->Driver.ResizeBuffers            = _swrast_alloc_buffers;
 
    /* Swrast hooks for imaging extensions:
     */
