@@ -47,6 +47,7 @@ Bool I810drmInitDma(ScrnInfoPtr pScrn)
    init.ring_start = ring->mem.Start;
    init.ring_end = ring->mem.End;
    init.ring_size = ring->mem.Size;
+   init.sarea_priv_offset = sizeof(XF86DRISAREARec);
    ErrorF("I810 Dma Initialization start\n");
 
    if(ioctl(pI810->drmSubFD, DRM_IOCTL_I810_INIT, &init)) {

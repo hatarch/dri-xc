@@ -286,10 +286,7 @@ I810Sync( ScrnInfoPtr pScrn )
 #ifdef XF86DRI
    /* VT switching tries to do this.  
     */
-   if (!pI810->LockHeld) {
-      ErrorF( "I810Sync called with lock not held\n" );
-      return;
-   }
+   if (!pI810->LockHeld) return;   
 #endif
 
    /* Send a flush instruction and then wait till the ring is empty.

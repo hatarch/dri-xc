@@ -4,7 +4,7 @@
 #define _I810_DRI_
 
 #include <xf86drm.h>
-#include "i810_sarea.h"
+#include "i810_drm_public.h"
 
 #define I810_MAX_DRAWABLES 256
 
@@ -12,11 +12,16 @@ typedef struct {
    drmHandle regs;
    drmSize regsSize;
    drmAddress regsMap;
+
    drmSize backbufferSize;
    drmHandle backbuffer;
+
    drmSize depthbufferSize;
    drmHandle depthbuffer;
+
    drmHandle textures;
+   int textureSize;
+
    drmHandle agp_buffers;
    drmSize agp_buf_size;
    
@@ -37,7 +42,6 @@ typedef struct {
 
    int logTextureGranularity;
    int textureOffset;
-   int textureSize;
 
    /* For non-dma direct rendering.
     */
@@ -48,8 +52,6 @@ typedef struct {
    int irq;
 
 } I810DRIRec, *I810DRIPtr;
-
-
 
 typedef struct {
   /* Nothing here yet */

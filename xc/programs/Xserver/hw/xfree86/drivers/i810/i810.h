@@ -130,6 +130,8 @@ typedef struct {
    unsigned short IntrMask;
    unsigned short ErrorMask;
 
+   unsigned int Fence[8];
+
 } I810RegRec, *I810RegPtr;
 
 

@@ -795,7 +795,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    return TRUE;
 }
 
-static Bool
+static Bool 
 I810MapMMIO(ScrnInfoPtr pScrn)
 {
    int mmioFlags;
@@ -908,6 +908,7 @@ DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg, Bool saveFonts)
 {
    I810Ptr pI810;
    vgaHWPtr hwp;
+   int i;
 
    pI810 = I810PTR(pScrn);
    hwp = VGAHWPTR(pScrn);
@@ -946,6 +947,9 @@ DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg, Bool saveFonts)
    i810Reg->PixelPipeCfg2 = INREG8(PIXPIPE_CONFIG_2);
    i810Reg->DisplayControl = INREG8(DISPLAY_CNTL);  
    i810Reg->LMI_FIFO_Watermark = INREG(FWATER_BLC);
+
+   for (i = 0 ; i < 8 ; i++)
+      i810Reg->Fence[i] = INREG(FENCE+i*4);
 
    i810Reg->IntrHwStatMask = INREG16(HWSTAM);
    i810Reg->IntrEnabled = INREG16(IER);
@@ -1053,8 +1057,8 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
    I810Ptr pI810;
    vgaHWPtr hwp;
    unsigned char temp;
-   unsigned short stemp;
    unsigned int  itemp;
+   int i;
 
    pI810 = I810PTR(pScrn);
    hwp = VGAHWPTR(pScrn);
@@ -1196,6 +1200,11 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
 	      MM_BURST_LENGTH | MM_FIFO_WATERMARK );
    itemp |= i810Reg->LMI_FIFO_Watermark;
    OUTREG(FWATER_BLC, itemp);
+
+
+   ErrorF("Emitting FENCE regs\n");
+   for (i = 0 ; i < 8 ; i++)
+      OUTREG( FENCE+i*4, i810Reg->Fence[i] );   
 
 
    /* First disable the ring buffer (Need to wait for empty first?, if so
@@ -1344,6 +1353,7 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    I810RegPtr i810Reg = &pI810->ModeReg;
    vgaRegPtr pVga = &VGAHWPTR(pScrn)->ModeReg;
    double dclk = mode->Clock/1000.0;
+   int i;   
 
    ErrorF("I810SetMode, depth %d displayWidth %d\n", 
 	  pScrn->depth, pScrn->displayWidth);
@@ -1444,6 +1454,11 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    i810Reg->IntrMask = ~INTR_RESERVED;	/* unmask all interrupts */
 #endif
    i810Reg->ErrorMask = 0;
+
+
+   ErrorF("Setting FENCE regs to zero\n");
+   for (i = 0 ; i < 8 ; i++)
+      i810Reg->Fence[i] = 0;
     
    /* Setup the ring buffer */
    i810Reg->LprbTail = 0;
@@ -1564,13 +1579,11 @@ I810LoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 Bool
 I810AllocateFront(ScrnInfoPtr pScrn) {
    I810Ptr pI810 = I810PTR(pScrn);
-   BoxRec MemBox;
 
-   if(pI810->DoneFrontAlloc == TRUE) {
+   if(pI810->DoneFrontAlloc) 
       return TRUE;
-   }
-   
-   memset(&(pI810->FbMemBox), 0, sizeof(BoxRec));
+      
+   xf86memset(&(pI810->FbMemBox), 0, sizeof(BoxRec));
    /* Alloc FrontBuffer/Ring/Accel memory */
    pI810->FbMemBox.x1=0;
    pI810->FbMemBox.x2=pScrn->displayWidth;
@@ -1581,7 +1594,7 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
     * the screen.
     */
    if (pScrn->displayWidth < pScrn->virtualX + 64) 
-      MemBox.y2 += 64;
+      pI810->FbMemBox.y2 += 64;
 
    /* Reserve room for the framebuffer and pixcache.  Put at the top
     * of memory so we can have nice alignment for the tiled regions at
@@ -1589,7 +1602,9 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
     */
    I810AllocLow( &(pI810->FrontBuffer), 
 		 &(pI810->SysMem), 
-		 ((pI810->FbMemBox.x2 * pI810->FbMemBox.y2 * pI810->cpp) + 4095) & ~4095);
+		 ((pI810->FbMemBox.x2 * 
+		   pI810->FbMemBox.y2 * 
+		   pI810->cpp) + 4095) & ~4095);
    
    fprintf(stderr, "Framebuffer %x, size %x\n", 
 	   pI810->FrontBuffer.Start,
@@ -1599,7 +1614,7 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
 	   pScrn->displayWidth,
 	   pScrn->virtualX);
    
-   memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
+   xf86memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
    if(
 #ifdef XF86DRI
       I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 64*4096 )||
@@ -1662,9 +1677,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    pI810->directRenderingEnabled = I810DRIScreenInit(pScreen); 
 #endif
 
-
    if (!I810MapMem(pScrn)) return FALSE;
-
 
    pScrn->memPhysBase = (int)pI810->FbBase;
    pScrn->fbOffset = 0;
@@ -1678,7 +1691,6 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
    I810SaveScreen(pScreen, FALSE);
    I810AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
-
 
    switch (pScrn->bitsPerPixel) {
    case 8:
@@ -1774,6 +1786,15 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       I810AllocateFront(pScrn);
    }
    
+   ErrorF("InitFB box: %d,%d-%d,%d virt: %d,%d\n",
+	  pI810->FbMemBox.x1,
+	  pI810->FbMemBox.y1,
+	  pI810->FbMemBox.x2,
+	  pI810->FbMemBox.y2,
+	  pScrn->virtualX,
+	  pScrn->virtualY);
+
+
    if (!xf86InitFBManager(pScreen, &(pI810->FbMemBox))) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
 		 "Failed to init memory manager\n");

@@ -59,6 +59,7 @@ static char I810ReadStandardPIO(I810Ptr pI810, int addr) {
 }
 
 void I810SetPIOAccess(I810Ptr pI810) {
+   ErrorF("\n\n\n\n\n I810SetPIOAccess\n\n\n\n\n");
   pI810->writeControl=I810WriteControlPIO;
   pI810->readControl=I810ReadControlPIO;
   pI810->writeStandard=I810WriteStandardPIO;
@@ -84,6 +85,8 @@ static char I810ReadStandardMMIO(I810Ptr pI810, int addr) {
 }
 
 void I810SetMMIOAccess(I810Ptr pI810) {
+   ErrorF("\n\n\n\n\n I810SetMMIOAccess\n\n\n\n\n");
+
   pI810->writeControl=I810WriteControlMMIO;
   pI810->readControl=I810ReadControlMMIO;
   pI810->writeStandard=I810WriteStandardMMIO;
