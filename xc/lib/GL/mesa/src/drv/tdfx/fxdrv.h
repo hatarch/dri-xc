@@ -264,6 +264,32 @@ fxVertex;
       (((GLuint) (B)) << 16) | \
       (((GLuint) (A)) << 24) )
 
+/*
+ * The first two macros are to pack 8 bit color
+ * channel values into a 565 format.
+ */
+#define PACK_RGB16(R, G, B)         \
+    ((((GLuint) (R) & 0xF8) << 8) | \
+     (((GLuint) (G) & 0xFC) << 3) | \
+      (((GLuint) (B) & 0xFF)         >> 3))
+#define PACK_BGR16(R, G, B)         \
+    ((((GLuint) (B) & 0xF8) << 8) | \
+     (((GLuint) (G) & 0xFC) << 3) | \
+     (((GLuint) (R) & 0xFF) >> 3))
+/*
+ * The second two macros pack 8 bit color channel values
+ * into 1555 values.
+ */
+#define PACK_RGBA16(R, G, B, A)       \
+    (((((GLuint) (A) & 0xFF) > 0) << 15)| \
+     (((GLuint) (R)  & 0xF8)      << 7) | \
+     (((GLuint) (G)  & 0xF8)      << 2) | \
+     (((GLuint) (B)  & 0xF8)      >> 3))
+#define PACK_BGRA16(R, G, B, A) \
+    (((((GLuint) (A) & 0xFF) > 0) << 15)| \
+      (((GLuint) (B) & 0xF8)     << 7)  | \
+      (((GLuint) (G) & 0xF8)     << 2)  | \
+      (((GLuint) (R) & 0xF8)     >> 3))
 
 typedef void (*tfxRenderVBFunc) (GLcontext *);
 
@@ -416,13 +442,63 @@ struct tfxMesaVertexBuffer
 
 
 
+#if !defined(FX_PXCONV_TABULAR) \
+    && !defined(FX_PXCONV_APPROXIMATION) \
+    && !defined(FX_PXCONV_EXACT)
+#define	FX_PXCONV_TABULAR
+#endif
+/* These lookup table are used to extract RGB values in [0,255] from
+ * 16-bit pixel values.
+ *
+ * In general, we want to convert 5 or 6 bit numbers to 8
+ * bit numbers.
+ * o In the FX_PXCONV_TABULAR case, we do the numerically
+ *   correct calculation at initialization time, and store
+ *   the results in three large tables.
+ * o In the FX_PXCONV_APPROXIMATION method we approximate
+ *   the numerically correct value by using the upper bits
+ *   of the 5 or 6 bit value.  That is,
+ *      8bitvalue = 5bitvalue << 3 | (5bitvalue >> 2)
+ * o In the FX_PXCONV_EXACT method, we calculate the
+ *   exact value at runtime every time, using a floating
+ *   point calculation.
+ */
+#define FX_PXCONV_INT_FIELD(v, w, s) (((v) >> (s)) & ((1 << (w)) - 1))
+#if	defined(FX_PXCONV_TABULAR)
 /* These lookup table are used to extract RGB values in [0,255] from
  * 16-bit pixel values.
  */
-extern GLubyte FX_PixelToR[0x10000];
-extern GLubyte FX_PixelToG[0x10000];
-extern GLubyte FX_PixelToB[0x10000];
-
+extern GLubyte FX_PixelToRArray[0x10000];
+extern GLubyte FX_PixelToGArray[0x10000];
+extern GLubyte FX_PixelToBArray[0x10000];
+#define FX_PixelToB(fxMesa, v) (FX_PixelToBArray[(v)])
+#define FX_PixelToR(fxMesa, v) (FX_PixelToRArray[(v)])
+#define FX_PixelToG(fxMesa, v) (FX_PixelToGArray[(v)])
+#elif	defined(FX_PXCONV_APPROXIMATION)
+#define FX_PixelToR(fxMesa, v) \
+    ((fxMesa)->bgrOrder \
+     ? (FX_PXCONV_INT_FIELD(v, 5,  0) << 3) | FX_PXCONV_INT_FIELD(v, 3,  2) \
+     : (FX_PXCONV_INT_FIELD(v, 5, 11) << 3) | FX_PXCONV_INT_FIELD(v, 3, 13))
+#define FX_PixelToG(fxMesa, v) \
+     ((FX_PXCONV_INT_FIELD(v, 6, 5) << 2) | FX_PXCONV_INT_FIELD(v, 2, 7))
+#define FX_PixelToB(fxMesa, v) \
+    ((fxMesa)->bgrOrder \
+     ? (FX_PXCONV_INT_FIELD(v, 5, 11) << 3) | FX_PXCONV_INT_FIELD(v, 3, 13)\
+     : (FX_PXCONV_INT_FIELD(v, 5,  0) << 3) | FX_PXCONV_INT_FIELD(v, 3,  2))
+#elif	defined(FX_PXCONV_EXACT)
+#define FX_PixelToR(fxMesa, v) \
+    ((((fxMesa)->bgrOrder \
+        ? FX_PXCONV_INT_FIELD(v, 5,  0)
+        : FX_PXCONV_INT_FIELD(v, 5, 11)) * 8 * 255) / 0xF8)
+#define FX_PixelToG(fxMesa, v) \
+     ((FX_PXCONV_INT_FIELD(v, 6, 5) * 4 * 255) / 0xFC)
+#define FX_PixelToB(fxMesa, v) \
+    ((((fxMesa)->bgrOrder \
+        ? FX_PXCONV_INT_FIELD(v, 5, 11)
+        : FX_PXCONV_INT_FIELD(v, 5,  0)) * 8 * 255) / 0xF8)
+#else
+#error	Need to define pixel a conversion method.
+#endif
 
 struct tfxMesaContext
 {

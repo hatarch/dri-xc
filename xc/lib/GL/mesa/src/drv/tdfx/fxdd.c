@@ -57,13 +57,14 @@
 static const GLboolean false4[4] = { GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE };
 static const GLboolean true4[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
 
+#if	defined(FX_PXCONV_TABULAR)
 /* These lookup table are used to extract RGB values in [0,255] from
  * 16-bit pixel values.
  */
-GLubyte FX_PixelToR[0x10000];
-GLubyte FX_PixelToG[0x10000];
-GLubyte FX_PixelToB[0x10000];
-
+GLubyte FX_PixelToRArray[0x10000];
+GLubyte FX_PixelToGArray[0x10000];
+GLubyte FX_PixelToBArray[0x10000];
+#endif	/* defined(FX_PXCONV_TABULAR) */
 
 /*
  * Initialize the FX_PixelTo{RGB} arrays.
@@ -72,30 +73,36 @@ GLubyte FX_PixelToB[0x10000];
 void
 fxInitPixelTables(fxMesaContext fxMesa, GLboolean bgrOrder)
 {
-    GLuint pixel;
-
     fxMesa->bgrOrder = bgrOrder;
-    for (pixel = 0; pixel <= 0xffff; pixel++) {
-        GLuint r, g, b;
-        if (bgrOrder) {
-            r = (pixel & 0x001F) << 3;
-            g = (pixel & 0x07E0) >> 3;
-            b = (pixel & 0xF800) >> 8;
+#ifdef	FX_PXCONV_TABULAR
+   /*
+    * We add a level of braces so that we can define the
+    * variable pixel here.
+    */
+    {
+        GLuint pixel = 0;
+        for (pixel = 0; pixel <= 0xffff; pixel++) {
+            GLuint r, g, b;
+            if (bgrOrder) {
+                r = (pixel & 0x001F) << 3;
+                g = (pixel & 0x07E0) >> 3;
+                b = (pixel & 0xF800) >> 8;
+            }
+            else {
+                r = (pixel & 0xF800) >> 8;
+                g = (pixel & 0x07E0) >> 3;
+                b = (pixel & 0x001F) << 3;
+            }
+            r = r * 255 / 0xF8;     /* fill in low-order bits */
+            g = g * 255 / 0xFC;
+            b = b * 255 / 0xF8;
+            FX_PixelToRArray[pixel] = r;
+            FX_PixelToGArray[pixel] = g;
+            FX_PixelToBArray[pixel] = b;
         }
-        else {
-            r = (pixel & 0xF800) >> 8;
-            g = (pixel & 0x07E0) >> 3;
-            b = (pixel & 0x001F) << 3;
-        }
-        r = r * 255 / 0xF8;     /* fill in low-order bits */
-        g = g * 255 / 0xFC;
-        b = b * 255 / 0xF8;
-        FX_PixelToR[pixel] = r;
-        FX_PixelToG[pixel] = g;
-        FX_PixelToB[pixel] = b;
     }
+#endif	/* FX_PXCONV_TABULAR */
 }
-
 
 /**********************************************************************/
 /*****                 Miscellaneous functions                    *****/
@@ -967,18 +974,18 @@ readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
                         const GLuint pixel = ((const GLuint *) src)[col];
                         const GLint pixel0 = pixel & 0xffff;
                         const GLint pixel1 = pixel >> 16;
-                        *d++ = FX_PixelToR[pixel0];
-                        *d++ = FX_PixelToG[pixel0];
-                        *d++ = FX_PixelToB[pixel0];
-                        *d++ = FX_PixelToR[pixel1];
-                        *d++ = FX_PixelToG[pixel1];
-                        *d++ = FX_PixelToB[pixel1];
+                        *d++ = FX_PixelToR(fxMesa, pixel0);
+                        *d++ = FX_PixelToG(fxMesa, pixel0);
+                        *d++ = FX_PixelToB(fxMesa, pixel0);
+                        *d++ = FX_PixelToR(fxMesa, pixel1);
+                        *d++ = FX_PixelToG(fxMesa, pixel1);
+                        *d++ = FX_PixelToB(fxMesa, pixel1);
                     }
                     if (extraPixel) {
                         GLushort pixel = src[width - 1];
-                        *d++ = FX_PixelToR[pixel];
-                        *d++ = FX_PixelToG[pixel];
-                        *d++ = FX_PixelToB[pixel];
+                        *d++ = FX_PixelToR(fxMesa, pixel);
+                        *d++ = FX_PixelToG(fxMesa, pixel);
+                        *d++ = FX_PixelToB(fxMesa, pixel);
                     }
                     dst += dstStride;
                     src -= srcStride;
@@ -996,20 +1003,20 @@ readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
                         const GLuint pixel = ((const GLuint *) src)[col];
                         const GLint pixel0 = pixel & 0xffff;
                         const GLint pixel1 = pixel >> 16;
-                        *d++ = FX_PixelToR[pixel0];
-                        *d++ = FX_PixelToG[pixel0];
-                        *d++ = FX_PixelToB[pixel0];
+                        *d++ = FX_PixelToR(fxMesa, pixel0);
+                        *d++ = FX_PixelToG(fxMesa, pixel0);
+                        *d++ = FX_PixelToB(fxMesa, pixel0);
                         *d++ = 255;
-                        *d++ = FX_PixelToR[pixel1];
-                        *d++ = FX_PixelToG[pixel1];
-                        *d++ = FX_PixelToB[pixel1];
+                        *d++ = FX_PixelToR(fxMesa, pixel1);
+                        *d++ = FX_PixelToG(fxMesa, pixel1);
+                        *d++ = FX_PixelToB(fxMesa, pixel1);
                         *d++ = 255;
                     }
                     if (extraPixel) {
                         const GLushort pixel = src[width - 1];
-                        *d++ = FX_PixelToR[pixel];
-                        *d++ = FX_PixelToG[pixel];
-                        *d++ = FX_PixelToB[pixel];
+                        *d++ = FX_PixelToR(fxMesa, pixel);
+                        *d++ = FX_PixelToG(fxMesa, pixel);
+                        *d++ = FX_PixelToB(fxMesa, pixel);
                         *d++ = 255;
                     }
                     dst += dstStride;

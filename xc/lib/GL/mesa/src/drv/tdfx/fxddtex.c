@@ -1042,6 +1042,7 @@ fxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
 }
 
 
+#if	0
 static void
 PrintTexture(int w, int h, int c, const GLubyte * data)
 {
@@ -1057,7 +1058,7 @@ PrintTexture(int w, int h, int c, const GLubyte * data)
         printf("\n");
     }
 }
-
+#endif
 
 /*
  * Return a texture image to Mesa.  This is either to satisfy
