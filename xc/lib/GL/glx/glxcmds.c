@@ -305,6 +305,10 @@ void glXWaitGL(void)
 
 #ifdef GLX_DIRECT_RENDERING
     if (gc->isDirect) {
+/* This bit of ugliness unwraps the glFinish function */
+#ifdef glFinish
+#undef glFinish
+#endif
 	glFinish();
 	return;
     }
