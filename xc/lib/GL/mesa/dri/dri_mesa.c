@@ -47,6 +47,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* forward declarations */
 static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
+                                   GLboolean isPixmap,
 				   VisualID vid, __DRIdrawable *pdraw);
 
 static void driMesaDestroyDrawable(Display *dpy, void *drawablePrivate);
@@ -337,12 +338,21 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
     return GL_TRUE;
 }
 
-static Bool driMesaBindContext(Display *dpy, int scrn,
-			       GLXDrawable draw, GLXContext gc)
+
+/*
+ * This function takes both a read buffer and a draw buffer.
+ * This is needed for glXMakeCurrentReadSGI() or GLX 1.3's
+ * glxMakeContextCurrent() function.
+ */
+static Bool driMesaBindContext2(Display *dpy, int scrn,
+                                GLXDrawable draw, GLXDrawable read,
+                                GLXContext gc)
 {
     __DRIscreen *pDRIScreen;
     __DRIdrawable *pdraw;
     __DRIdrawablePrivate *pdp;
+    __DRIdrawable *pread;
+    __DRIdrawablePrivate *prp;
     __DRIscreenPrivate *psp;
     __DRIcontextPrivate *pcp;
     static Bool envchecked      = False;
@@ -353,7 +363,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
     ** calling driMesaBindContext.
     */
 
-    if (gc == NULL || draw == None) {
+    if (gc == NULL || draw == None || read == None) {
 	/* ERROR!!! */
 	return GL_FALSE;
     }
@@ -366,6 +376,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	return GL_FALSE;
     }
 
+    /* Find the _DRIdrawable which corresponds to the writing GLXDrawable */
     pdraw = __driMesaFindDrawable(psp->drawHash, draw);
     if (!pdraw) {
 	/* Allocate a new drawable */
@@ -376,8 +387,8 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	}
 
 	/* Create a new drawable */
-	pdraw->private = driMesaCreateDrawable(dpy, scrn, draw, gc->vid,
-					       pdraw);
+	pdraw->private = driMesaCreateDrawable(dpy, scrn, draw, GL_FALSE,
+                                               gc->vid, pdraw);
 	if (!pdraw->private) {
 	    /* ERROR!!! */
 	    Xfree(pdraw);
@@ -392,8 +403,42 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	    return GL_FALSE;
 	}
     }
+    pdp = (__DRIdrawablePrivate *) pdraw->private;
 
-    pdp = (__DRIdrawablePrivate *)pdraw->private;
+    /* Find the _DRIdrawable which corresponds to the reading GLXDrawable */
+    if (read == draw) {
+        /* read buffer == draw buffer */
+        prp = pdp;
+    }
+    else {
+        pread = __driMesaFindDrawable(psp->drawHash, read);
+        if (!pread) {
+            /* Allocate a new drawable */
+            pread = (__DRIdrawable *)Xmalloc(sizeof(__DRIdrawable));
+            if (!pread) {
+                /* ERROR!!! */
+                return GL_FALSE;
+            }
+
+            /* Create a new drawable */
+            pread->private = driMesaCreateDrawable(dpy, scrn, read, GL_FALSE,
+                                                   gc->vid, pread);
+            if (!pread->private) {
+                /* ERROR!!! */
+                Xfree(pread);
+                return GL_FALSE;
+            }
+
+            /* Add pread to drawable list */
+            if (!__driMesaAddDrawable(psp->drawHash, pread)) {
+                /* ERROR!!! */
+                (*pread->destroyDrawable)(dpy, pread->private);
+                Xfree(pread);
+                return GL_FALSE;
+            }
+        }
+        prp = (__DRIdrawablePrivate *) pread->private;
+    }
 
     /* Bind the drawable to the context */
     pcp = (__DRIcontextPrivate *)gc->driContext.private;
@@ -414,7 +459,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
     }
 
     /* Call device-specific MakeCurrent */
-    (*psp->DriverAPI.MakeCurrent)(pcp, pdp, pdp);
+    (*psp->DriverAPI.MakeCurrent)(pcp, pdp, prp);
 
     /* Check for the potential to enter an automatic full-screen mode.
        This may need to be moved up. */
@@ -487,6 +532,17 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
     return GL_TRUE;
 }
 
+
+/*
+ * Simply call bind with the same GLXDrawable for the read and draw buffers.
+ */
+static Bool driMesaBindContext(Display *dpy, int scrn,
+			       GLXDrawable draw, GLXContext gc)
+{
+    return driMesaBindContext2(dpy, scrn, draw, draw, gc);
+}
+
+
 /*****************************************************************/
 
 /*
@@ -547,7 +603,21 @@ __driMesaUpdateDrawableInfo(Display *dpy, int scrn,
 
 /*****************************************************************/
 
+/*
+ * This is called via __DRIscreenRec's createDrawable pointer.
+ * libGL doesn't use it at this time.  See comments in glxclient.h.
+ */
+static void *driMesaCreateDrawable_dummy(Display *dpy, int scrn,
+                                         GLXDrawable draw,
+                                         VisualID vid, __DRIdrawable *pdraw)
+{
+   return driMesaCreateDrawable(dpy, scrn, draw, GL_FALSE, vid, pdraw);
+}
+
+
+
 static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
+                                   GLboolean isPixmap,
 				   VisualID vid, __DRIdrawable *pdraw)
 {
     __DRIscreen *pDRIScreen;
@@ -598,14 +668,13 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
 
     __glXFormatGLModes(&modes, config);
     /* NOTE: type alias: __GLcontextModes == GLvisual */
-    /* XXX pixmap rendering not implemented yet */
-    if (1) {
-        pdp->mesaBuffer = (*psp->DriverAPI.CreateWindowBuffer)(dpy, psp,
-                                                             pdp, &modes);
+    if (isPixmap) {
+        pdp->mesaBuffer = (*psp->DriverAPI.CreatePixmapBuffer)(dpy, psp, pdp,
+                                                               &modes);
     }
     else {
-        pdp->mesaBuffer = (*psp->DriverAPI.CreatePixmapBuffer)(dpy, psp, pdp,
-                                                             &modes);
+        pdp->mesaBuffer = (*psp->DriverAPI.CreateWindowBuffer)(dpy, psp, pdp,
+                                                               &modes);
     }
 
     if (!pdp->mesaBuffer) {
@@ -615,13 +684,9 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     }
 
     pdraw->destroyDrawable = driMesaDestroyDrawable;
-#if 0
-    pdraw->swapBuffers = driMesaSwapBuffers;
-#else
     pdraw->swapBuffers = psp->DriverAPI.SwapBuffers;
-#endif
 
-    return (void *)pdp;
+    return (void *) pdp;
 }
 
 static __DRIdrawable *driMesaGetDrawable(Display *dpy, GLXDrawable draw,
@@ -943,7 +1008,7 @@ __driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 
     psc->destroyScreen  = driMesaDestroyScreen;
     psc->createContext  = driMesaCreateContext;
-    psc->createDrawable = driMesaCreateDrawable;
+    psc->createDrawable = driMesaCreateDrawable_dummy;
     psc->getDrawable    = driMesaGetDrawable;
 
     return psp;
