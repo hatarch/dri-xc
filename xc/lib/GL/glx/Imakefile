@@ -33,8 +33,6 @@ XCOMM 	glw
 
 LinkSourceFile(glapi.c, $(MESASRCDIR)/src)
 LinkSourceFile(glapi.h, $(MESASRCDIR)/src)
-LinkSourceFile(glapinoop.c, $(MESASRCDIR)/src)
-LinkSourceFile(glapinoop.h, $(MESASRCDIR)/src)
 LinkSourceFile(glapioffsets.h, $(MESASRCDIR)/src)
 LinkSourceFile(glapitable.h, $(MESASRCDIR)/src)
 LinkSourceFile(glapitemp.h, $(MESASRCDIR)/src)
@@ -53,7 +51,6 @@ LinkSourceFile(assyntax.h, $(MESASRCDIR)/src/X86)
 		g_single.c \
 		g_vendpriv.c \
 		glapi.c \
-		glapinoop.c \
 		glthread.c \
 		glxcmds.c \
 		glxext.c \
@@ -76,7 +73,6 @@ LinkSourceFile(assyntax.h, $(MESASRCDIR)/src/X86)
 		g_single.o \
 		g_vendpriv.o \
 		glapi.o \
-		glapinoop.o \
 		glthread.o \
 		glxcmds.o \
 		glxext.o \

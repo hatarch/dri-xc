@@ -138,7 +138,6 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../fog.c \
 		../../get.c \
 		../../glapi.c \
-		../../glapinoop.c \
 		../../glthread.c \
 		../../hash.c \
 		../../image.c \

@@ -53,7 +53,6 @@ MESA_INCLUDES = -I. -I.. -I../../include -I../../../include \
 		../fog.o \
 		../get.o \
 		../glapi.o \
-		../glapinoop.o \
 		../glthread.o \
 		../hash.o \
 		../hint.o \

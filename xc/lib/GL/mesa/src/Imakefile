@@ -71,8 +71,6 @@ LinkSourceFile(get.c, $(MESASRCDIR)/src)
 LinkSourceFile(get.h, $(MESASRCDIR)/src)
 LinkSourceFile(glapi.c, $(MESASRCDIR)/src)
 LinkSourceFile(glapi.h, $(MESASRCDIR)/src)
-LinkSourceFile(glapinoop.c, $(MESASRCDIR)/src)
-LinkSourceFile(glapinoop.h, $(MESASRCDIR)/src)
 LinkSourceFile(glapioffsets.h, $(MESASRCDIR)/src)
 LinkSourceFile(glapitable.h, $(MESASRCDIR)/src)
 LinkSourceFile(glapitemp.h, $(MESASRCDIR)/src)
@@ -178,7 +176,6 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		fog.c \
 		get.c \
 		glapi.c \
-		glapinoop.c \
 		glthread.c \
 		hash.c \
 		highpc.c \
@@ -241,7 +238,6 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		fog.o \
 		get.o \
 		glapi.o \
-		glapinoop.o \
 		glthread.o \
 		hash.o \
 		highpc.o \
