@@ -45,6 +45,7 @@
 
 #include "radeon_context.h"
 #include "radeon_ioctl.h"
+#include "radeon_vb.h"
 #include "radeon_vtxfmt.h"
 
 

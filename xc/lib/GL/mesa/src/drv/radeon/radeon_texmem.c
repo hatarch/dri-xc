@@ -40,6 +40,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_vb.h"
 #include "radeon_tex.h"
 
+#include "context.h"
 #include "colormac.h"
 #include "mmath.h"
 #include "macros.h"
