@@ -248,8 +248,6 @@ void driDestroyTextureObject( driTextureObject * t )
 	        (t != NULL && t->tObj != NULL) ? t->tObj->DriverData : NULL );
    }
 
-    assert( sizeof( *t ) == (8 * 4) );
-
     if ( t != NULL )
     {
 	if ( t->memBlock ) 
