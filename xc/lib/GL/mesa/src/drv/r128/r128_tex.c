@@ -549,7 +549,7 @@ static void r128DDDeleteTexture( GLcontext *ctx,
    driTextureObject * t = (driTextureObject *) tObj->DriverData;
 
    if ( t ) {
-      if ( t->bound ) {
+      if ( t->bound && rmesa ) {
 	 FLUSH_BATCH( rmesa );
       }
 
