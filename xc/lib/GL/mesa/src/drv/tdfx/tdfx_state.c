@@ -1239,7 +1239,7 @@ static void tdfxDDUpdateState( GLcontext *ctx )
    /* The choise of vertex setup function only depends on whether fog
     * and/or texturing is enabled.
     */
-   if ( ctx->NewState & (NEW_FOG | NEW_TEXTURE_ENABLE) ) {
+   if ( ctx->NewState & (NEW_FOG | NEW_TEXTURE_ENABLE | NEW_TEXTURING)) {
       tdfxDDChooseRasterSetupFunc( ctx );
    }
 
