@@ -51,7 +51,7 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
     int                   nc;
     XF86DRIClipRectPtr    c;
     int                   dst_bpp;
-    int                   swapAge;
+    CARD32                swapAge;
 
     if (r128ctx->SWonly) {
 	/* FIXME: Provide software fallback for this case?? */
@@ -111,7 +111,7 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
 	R128CCE((fw << 16) | fh);
     }
 
-    if (++swapAge < 0) swapAge = 0;
+    ++swapAge;
     R128CCE0(R128_CCE_PACKET0, R128_SWAP_AGE_REG, 0);
     R128CCE(swapAge);
     r128ctx->lastSwapAge = swapAge;

@@ -61,7 +61,6 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		r128_clear.c \
 		r128_context.c \
 		r128_dd.c \
-		r128_depth.c \
 		r128_fastpath.c \
 		r128_pipeline.c \
                 r128_screen.c \
@@ -77,7 +76,6 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		r128_clear.o \
 		r128_context.o \
 		r128_dd.o \
-		r128_depth.o \
 		r128_fastpath.o \
 		r128_pipeline.o \
                 r128_screen.o \

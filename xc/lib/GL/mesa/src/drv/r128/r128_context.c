@@ -39,7 +39,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_dd.h"
 #include "r128_state.h"
 #include "r128_span.h"
-#include "r128_depth.h"
 #include "r128_tex.h"
 #include "r128_vb.h"
 #include "r128_pipeline.h"
@@ -97,7 +96,7 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
 	r128ctx->lastTexAge[i] = -1;
     }
 
-    r128ctx->lastSwapAge      = -1;
+    r128ctx->lastSwapAge      = 0;
 
     r128ctx->useFastPath      = GL_FALSE;
 
@@ -125,9 +124,6 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
     r128DDInitDriverFuncs(glCtx);
     r128DDInitStateFuncs(glCtx);
     r128DDInitSpanFuncs(glCtx);
-#if 0
-    r128DDInitDepthFuncs(glCtx);
-#endif
     r128DDInitTextureFuncs(glCtx);
 
     glCtx->Driver.TriangleCaps = (DD_TRI_CULL

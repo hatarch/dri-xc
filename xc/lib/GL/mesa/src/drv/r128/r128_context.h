@@ -154,7 +154,7 @@ typedef struct {
 					/* Last known global tex heap ages */
     int                   lastTexAge[R128_NR_TEX_HEAPS];
 
-    int                   lastSwapAge;  /* Last known swap age */
+    CARD32                lastSwapAge;  /* Last known swap age */
 
     GLenum                FogMode;      /* Current fog equation */
 

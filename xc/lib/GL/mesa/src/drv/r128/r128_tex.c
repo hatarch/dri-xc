@@ -1563,6 +1563,12 @@ void r128UpdateTextureState(r128ContextPtr r128ctx)
     /* Clear the GL_BLEND texturing fallback */
     r128ctx->Fallback &= ~R128_FALLBACK_TEXTURE;
 
+    /* Unbind any currently bound textures */
+    if (r128ctx->CurrentTexObj[0]) r128ctx->CurrentTexObj[0]->bound = 0;
+    if (r128ctx->CurrentTexObj[1]) r128ctx->CurrentTexObj[1]->bound = 0;
+    r128ctx->CurrentTexObj[0] = NULL;
+    r128ctx->CurrentTexObj[1] = NULL;
+
     /* Update the texture unit 0/1 state */
     r128UpdateTex0State(r128ctx);
     r128UpdateTex1State(r128ctx);
@@ -1725,9 +1731,6 @@ static void r128DDTexSubImage(GLcontext *ctx, GLenum target,
 				     R128_CTX_TEX0STATE   |
 				     R128_CTX_TEX1STATE);
     }
-
-    /* Make the new texture current */
-    r128ctx->CurrentTexObj[ctx->Texture.CurrentUnit] = t;
 }
 
 /* Set the texture parameter state */
