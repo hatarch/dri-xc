@@ -28,26 +28,22 @@
 #define I810VB_INC
 
 #include "mtypes.h"
-
-#include "tnl/tnl.h"
-#include "tnl/t_context.h"
-#include "math/m_xform.h"
 #include "swrast/swrast.h"
 
-#define _I810_NEW_RASTERSETUP (_NEW_TEXTURE |			\
-			       _DD_NEW_SEPERATE_SPECULAR |	\
-			       _DD_NEW_TRI_UNFILLED |		\
-			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
-			       _NEW_FOG)
+#define _I810_NEW_VERTEX (_NEW_TEXTURE |			\
+			  _DD_NEW_SEPERATE_SPECULAR |	\
+			  _DD_NEW_TRI_UNFILLED |		\
+			  _DD_NEW_TRI_LIGHT_TWOSIDE |	\
+			  _NEW_FOG)
 
-extern void i810ValidateBuildProjVerts(GLcontext *ctx,
-				       GLuint start, GLuint count,
-				       GLuint newinputs );
 
-extern void i810PrintSetupFlags(char *msg, GLuint flags );
+extern void i810ChooseVertexState( GLcontext *ctx );
+extern void i810CheckTexSizes( GLcontext *ctx );
+extern void i810BuildVertices( GLcontext *ctx, 
+			       GLuint start, 
+			       GLuint count,
+			       GLuint newinputs );
 
-extern void i810InitVB( GLcontext *ctx );
-extern void i810FreeVB( GLcontext *ctx );
 
 extern void i810_emit_contiguous_verts( GLcontext *ctx,
 					GLuint start,
@@ -57,7 +53,10 @@ extern void i810_translate_vertex( GLcontext *ctx,
 				   const i810Vertex *src, 
 				   SWvertex *dst );
 
-extern void i810_print_vertex( GLcontext *ctx, const i810Vertex *v );
+extern void i810InitVB( GLcontext *ctx );
+extern void i810FreeVB( GLcontext *ctx );
 
+extern void i810_print_vertex( GLcontext *ctx, const i810Vertex *v );
+extern void i810PrintSetupFlags(char *msg, GLuint flags );
 
 #endif

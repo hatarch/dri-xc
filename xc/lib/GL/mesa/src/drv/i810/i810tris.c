@@ -621,35 +621,35 @@ static void i810RenderPrimitive( GLcontext *ctx, GLenum prim )
    }
 }
 
-static void i810RenderStart( GLcontext *ctx )
+static void i810PipelineStart( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLuint new_state = imesa->new_state;
 
-   if (new_state) {
-      if (imesa->new_state & _NEW_TEXTURE) {
-	 i810UpdateTextureState( ctx );
-	 if (imesa->Fallback) {
-	    _swsetup_RenderStart( ctx );
-	    return;
-	 }
-      }
+   if (imesa->new_state) {
+      if (imesa->new_state & _NEW_TEXTURE) 
+	 i810UpdateTextureState( ctx );	/* may modify imesa->new_state */
     
-      if (imesa->new_state & _I810_NEW_RASTERSETUP)
-	 ctx->Driver.BuildProjectedVertices = i810ValidateBuildProjVerts;
+      if (imesa->new_state & _I810_NEW_VERTEX)
+	 i810ChooseVertexState( ctx );
       
       if (imesa->new_state & _I810_NEW_RENDERSTATE)
 	 i810ChooseRenderState( ctx );
       
       imesa->new_state = 0;
    }
+}
+
+static void i810RenderStart( GLcontext *ctx )
+{
+   /* Check for projective textureing.  Make sure all texcoord
+    * pointers point to something.  (fix in mesa?)  
+    */
+   i810CheckTexSizes( ctx );
 
    /* If using old interp, may need to import data, etc.
     */
    if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderStart( ctx );
-
-   ASSERT(!imesa->Fallback);
 }
 
 static void i810RenderFinish( GLcontext *ctx )
@@ -744,6 +744,7 @@ void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
 	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
 	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 ctx->Driver.PipelineStart = 0;
 	 ctx->Driver.RenderStart = _swsetup_RenderStart;
 	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
 	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
@@ -758,11 +759,12 @@ void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
       imesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
+	 ctx->Driver.PipelineStart = i810PipelineStart;
 	 ctx->Driver.RenderStart = i810RenderStart;
 	 ctx->Driver.RenderPrimitive = i810RenderPrimitive;
 	 ctx->Driver.RenderFinish = i810RenderFinish;
-	 ctx->Driver.BuildProjectedVertices = i810ValidateBuildProjVerts;
-	 imesa->new_state |= _I810_NEW_RENDERSTATE;
+	 ctx->Driver.BuildProjectedVertices = i810BuildVertices;
+	 imesa->new_state |= (_I810_NEW_RENDERSTATE|_I810_NEW_VERTEX);
       }
    }
 }
@@ -782,11 +784,12 @@ void i810InitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
+   ctx->Driver.PipelineStart = i810PipelineStart;
    ctx->Driver.RenderStart = i810RenderStart;
    ctx->Driver.RenderFinish = i810RenderFinish; 
    ctx->Driver.RenderPrimitive = i810RenderPrimitive;
    ctx->Driver.ResetLineStipple = _swrast_ResetLineStipple;
    ctx->Driver.RenderInterp = _swsetup_RenderInterp;
    ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-   ctx->Driver.BuildProjectedVertices = i810ValidateBuildProjVerts;
+   ctx->Driver.BuildProjectedVertices = i810BuildVertices;
 }

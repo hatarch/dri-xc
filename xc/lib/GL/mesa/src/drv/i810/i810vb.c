@@ -32,6 +32,7 @@
 #include "mmath.h"
 
 #include "swrast_setup/swrast_setup.h"
+#include "tnl/t_context.h"
 
 #include "i810context.h"
 #include "i810vb.h"
@@ -330,25 +331,28 @@ void i810PrintSetupFlags(char *msg, GLuint flags )
 
 
 
-static void transition_to_proj_tex( GLcontext *ctx,
-				    GLuint start, 
-				    GLuint count, 
-				    GLuint newinputs )
+void i810CheckTexSizes( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-   imesa->setupindex |= I810_PTEX_BIT;
 
-   if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-      ctx->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
-      ctx->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
+   if (!setup_tab[imesa->setupindex].check_tex_sizes(ctx)) {
+      /* Invalidate stored verts
+       */
+      imesa->SetupNewInputs = ~0;
+      imesa->setupindex |= I810_PTEX_BIT;
+
+      if (!imesa->Fallback && 
+	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
+	 ctx->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
+	 ctx->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
+      }
    }
 }
 
-
-static void i810BuildProjVerts( GLcontext *ctx, 
-				GLuint start, 
-				GLuint count,
-				GLuint newinputs )
+void i810BuildVertices( GLcontext *ctx, 
+			GLuint start, 
+			GLuint count,
+			GLuint newinputs )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLubyte *v = ((GLubyte *)imesa->verts + (start<<imesa->vertex_stride_shift));
@@ -359,10 +363,6 @@ static void i810BuildProjVerts( GLcontext *ctx,
 
    if (!newinputs)
       return;
-
-   if (start == 0 && !setup_tab[imesa->setupindex].check_tex_sizes(ctx)) {
-      transition_to_proj_tex( ctx, start, count, newinputs|VERT_CLIP );
-   }
 
    if (newinputs & VERT_CLIP) {
       setup_tab[imesa->setupindex].emit( ctx, start, count, v, stride );   
@@ -395,8 +395,7 @@ static void i810BuildProjVerts( GLcontext *ctx,
    }
 }
 
-void i810ValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
-				GLuint newinputs )
+void i810ChooseVertexState( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint ind = I810_XYZW_BIT|I810_RGBA_BIT;
@@ -413,7 +412,6 @@ void i810ValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
       ind |= I810_TEX0_BIT;
    
    imesa->setupindex = ind;
-   ctx->Driver.BuildProjectedVertices = i810BuildProjVerts;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
       ctx->Driver.RenderInterp = _swsetup_RenderInterp;
@@ -429,9 +427,6 @@ void i810ValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
       imesa->vertex_size = setup_tab[ind].vertex_size;
       imesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
    }
-
-   if (count)
-      ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
 }
 
 
