@@ -38,10 +38,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-/*#include "dri_glapi.h"*/
 #include "glxclient.h"
 
-extern void glInitIndirectAPI(__GLapi *glAPI);
+extern __GLapi *__glXNewIndirectAPI(void);
 
 #endif
 #endif /* _INDIRECT_INIT_H_ */

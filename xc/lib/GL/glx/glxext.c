@@ -36,6 +36,7 @@
 #ifdef GLX_DIRECT_RENDERING
 #include "indirect_init.h"
 #include "glapi.h"
+#include <assert.h>
 #endif
 
 #ifdef DEBUG
@@ -68,8 +69,9 @@ static __GLXcontext dummyContext = {
 /*
 ** All indirect rendering contexts will share the same indirect dispatch table.
 */
-static __GLapi IndirectAPI;
+static __GLapi *IndirectAPI = NULL;
 #endif
+
 
 __GLXcontext *__glXcurrentContext = &dummyContext;
 
@@ -411,7 +413,7 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
     **Initialize the indirect GLX dispatch table.  It'll never change and
     ** can be used by all indirect contexts.
     */
-    glInitIndirectAPI(&IndirectAPI);
+    IndirectAPI = __glXNewIndirectAPI();
 #endif
 
     /* The one and only long long lock */
@@ -483,7 +485,7 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
 	Xfree((char*) private);
 	return 0;
     }
-    
+
     /*
     ** Fill in the private structure.  This is the actual structure that
     ** hangs off of the Display structure.  Our private structure is
@@ -891,7 +893,8 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
 	    __glXSetCurrentContext(gc);
 #ifdef GLX_DIRECT_RENDERING
             if (!gc->isDirect) {
-               _glapi_set_dispatch(&IndirectAPI);
+               assert(IndirectAPI);
+               _glapi_set_dispatch(IndirectAPI);
             }
 #endif
 	    gc->currentDpy = dpy;
