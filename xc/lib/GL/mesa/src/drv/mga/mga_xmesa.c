@@ -311,6 +311,29 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
       make_empty_list(&mmesa->TexObjList[i]);
    }
 
+
+   /* Set the maximum texture size small enough that we can guarentee
+    * that both texture units can bind a maximal texture and have them
+    * on the card at once.
+    */
+   { 
+      int nr = 2;
+
+      if (mgaScreen->chipset == MGA_CARD_TYPE_G200) 
+	 nr = 1;
+
+      if (mgaScreen->textureSize[0] < nr*1024*1024) {
+	 ctx->Const.MaxTextureLevels = 9;
+	 ctx->Const.MaxTextureSize = 1<<8;
+      } else if (mgaScreen->textureSize[0] < nr*4*1024*1024) {
+	 ctx->Const.MaxTextureLevels = 10;
+	 ctx->Const.MaxTextureSize = 1<<9;
+      } else {
+	 ctx->Const.MaxTextureLevels = 11;
+	 ctx->Const.MaxTextureSize = 1<<10;
+      }      
+   }
+
    mmesa->renderindex = -1;		/* impossible value */
    mmesa->new_state = ~0;
    mmesa->dirty = ~0;
@@ -334,6 +357,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
 
 
    ctx->Driver.TriangleCaps = (DD_TRI_CULL|
+/*  			       DD_LIGHTING_CULL| */
 			       DD_TRI_LIGHT_TWOSIDE|
 			       DD_TRI_STIPPLE|
 			       DD_TRI_OFFSET);
