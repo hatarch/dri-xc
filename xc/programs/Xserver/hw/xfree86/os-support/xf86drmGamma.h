@@ -6,7 +6,17 @@
  * the kernel include file as well (gamma_drm.h)
  */
 
+/* Driver specific DRM command indices
+ * NOTE: these are not OS specific, but they are driver specific
+ */
+#define DRM_GAMMA_INIT                0x00
+#define DRM_GAMMA_COPY                0x01
+
 typedef struct {
+   enum {
+      GAMMA_INIT_DMA    = 0x01,
+      GAMMA_CLEANUP_DMA = 0x02
+   } func;
    int sarea_priv_offset;
    int pcimode;
    unsigned int mmio0;
