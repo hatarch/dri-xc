@@ -50,8 +50,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  * Notes on unimplemented XAA optimizations:
  *
- *   SolidFillTrap: This will probably work if we can compute the correct
- *                  Bresenham error values.
+ *   SetClipping:   This has been removed as XAA expects 16bit registers
+ *                  for full clipping.
  *   TwoPointLine:  The Radeon supports this. Not Bresenham.
  *   DashedLine with non-power-of-two pattern length: Apparently, there is
  *                  no way to set the length of the pattern -- it is always
@@ -68,8 +68,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   ImageWrites:   Same as CPUToScreenColorExpandFill
  *
  */
-
-#define RADEON_TRAPEZOIDS 0	/* Trapezoids don't work               */
 
 				/* X and server generic header files */
 #include "Xarch.h"
@@ -227,9 +225,6 @@ void RADEONWaitForIdle(ScrnInfoPtr pScrn)
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
     int           i;
-
-    /* Reset clipping to off */
-    info->dp_gui_master_cntl &= ~RADEON_GMC_DST_CLIPPING;
 
     RADEONTRACE(("WaitForIdle (entering): %d entries, stat=0x%08x\n",
 		     INREG(RADEON_RBBM_STATUS) & RADEON_RBBM_FIFOCNT_MASK,
@@ -524,13 +519,14 @@ static void RADEONSetupForColor8x8PatternFill(ScrnInfoPtr pScrn,
 
     RADEONTRACE(("Color8x8 %d %d %d\n", trans_color, patx, paty));
     
-    RADEONWaitForFifo(pScrn, 2);
+    RADEONWaitForFifo(pScrn, 3);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				       | RADEON_GMC_BRUSH_8x8_COLOR
 				       | RADEON_GMC_SRC_DATATYPE_COLOR
-				       | RADEON_ROP[rop].rop
+				       | RADEON_ROP[rop].pattern
 				       | RADEON_DP_SRC_SOURCE_MEMORY));
     OUTREG(RADEON_DP_WRITE_MASK,      planemask);
+    OUTREG(RADEON_SRC_Y_X, (paty << 16) | patx);
     
     if (trans_color != -1) {
 				/* Set up for transparency */
@@ -552,7 +548,7 @@ static void RADEONSubsequentColor8x8PatternFillRect(ScrnInfoPtr pScrn,
 
     RADEONTRACE(("Color8x8 %d,%d %d,%d %d %d\n", patx, paty, x, y, w, h));
     RADEONWaitForFifo(pScrn, 3);
-    OUTREG(RADEON_SRC_Y_X, (paty << 16) | patx);
+    OUTREG(RADEON_BRUSH_Y_X,        (paty << 8) | patx);
     OUTREG(RADEON_DST_Y_X, (y << 16) | x);
     OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16) | w);
 }
@@ -946,11 +942,23 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     a->SubsequentImageWriteScanline    = RADEONSubsequentImageWriteScanline;
     a->ScanlineImageWriteFlags           = CPU_TRANSFER_PAD_DWORD
 		/* RADEON gets upset, when using HOST provided data
-		 * without a source rop. To show run 'xtest's PutImage */
+		 * without a source rop. To show run 'xtest's ptimg */
 					 | ROP_NEEDS_SOURCE
 					 | SCANLINE_PAD_DWORD
 					 | LEFT_EDGE_CLIPPING
 					 | LEFT_EDGE_CLIPPING_NEGATIVE_X;
+
+#if 0
+				/* Color 8x8 Pattern Fill */
+    a->SetupForColor8x8PatternFill
+	= RADEONSetupForColor8x8PatternFill;
+    a->SubsequentColor8x8PatternFillRect
+	= RADEONSubsequentColor8x8PatternFillRect;
+    a->Color8x8PatternFillFlags          = 
+					    HARDWARE_PATTERN_PROGRAMMED_ORIGIN
+					   | HARDWARE_PATTERN_SCREEN_ORIGIN
+					   | BIT_ORDER_IN_BYTE_LSBFIRST;
+#endif
 }
 
 /* Initialize XAA for supported acceleration and also initialize the
