@@ -199,6 +199,17 @@ static void mach64DDBlendEquation( GLcontext *ctx, GLenum mode )
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    FLUSH_BATCH( mmesa );
+
+   /* BlendEquation affects ColorLogicOpEnabled
+    */
+   FALLBACK( MACH64_CONTEXT(ctx), MACH64_FALLBACK_LOGICOP,
+	     (ctx->Color.ColorLogicOpEnabled &&
+	      ctx->Color.LogicOp != GL_COPY));
+
+   /* Can only do blend addition, not min, max, subtract, etc. */
+   FALLBACK( MACH64_CONTEXT(ctx), MACH64_FALLBACK_BLEND_EQ,
+	     mode != GL_FUNC_ADD_EXT);
+
    mmesa->new_state |= MACH64_NEW_ALPHA;
 }
 
@@ -676,7 +687,6 @@ static void mach64DDClearColor( GLcontext *ctx,
 
 static void mach64DDLogicOpCode( GLcontext *ctx, GLenum opcode )
 {
-#if 0
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    
    if ( ctx->Color.ColorLogicOpEnabled ) {
@@ -684,7 +694,6 @@ static void mach64DDLogicOpCode( GLcontext *ctx, GLenum opcode )
 
       FALLBACK( mmesa, MACH64_FALLBACK_LOGICOP, opcode != GL_COPY);
    }
-#endif
 }
 
 void mach64SetCliprects( mach64ContextPtr mmesa, GLenum mode )
@@ -787,9 +796,19 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    switch ( cap ) {
    case GL_ALPHA_TEST:
+      FLUSH_BATCH( mmesa );
+      mmesa->new_state |= MACH64_NEW_ALPHA;
+      break;
+
    case GL_BLEND:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_ALPHA;
+
+      /* enable(GL_BLEND) affects ColorLogicOpEnabled.
+       */
+      FALLBACK( mmesa, MACH64_FALLBACK_LOGICOP,
+		(ctx->Color.ColorLogicOpEnabled &&
+		 ctx->Color.LogicOp != GL_COPY));
       break;
 
    case GL_CULL_FACE:
@@ -812,21 +831,23 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_FOG;
       break;
-#if 0
+
    case GL_INDEX_LOGIC_OP:
    case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( mmesa );
-      if ( state && ctx->Color.LogicOp != GL_COPY ) {
-         mmesa->Fallback |= MACH64_FALLBACK_LOGICOP;
-      } else {
-         mmesa->Fallback &= ~MACH64_FALLBACK_LOGICOP;
-      }
+      FALLBACK( mmesa, MACH64_FALLBACK_LOGICOP,
+		state && ctx->Color.LogicOp != GL_COPY );
       break;
-#endif
+
    case GL_SCISSOR_TEST:
       FLUSH_BATCH( mmesa );
       mmesa->scissor = state;
       mmesa->new_state |= MACH64_NEW_CLIP;
+      break;
+
+   case GL_STENCIL_TEST:
+      FLUSH_BATCH( mmesa );
+      FALLBACK( mmesa, MACH64_FALLBACK_STENCIL, state );
       break;
 
    case GL_TEXTURE_1D:
