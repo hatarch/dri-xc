@@ -3313,12 +3313,14 @@ void __glXDispSwap_MultiTexCoord4svARB(GLbyte *pc)
 
 void __glXDispSwap_PointParameterfARB(GLbyte *pc)
 {
+	__GLX_DECLARE_SWAP_VARIABLES;
+	__GLX_SWAP_INT(pc + 0);
+	__GLX_SWAP_FLOAT(pc + 4);
 	glPointParameterfARB(
 		*(GLenum *)(pc + 0),
 		*(GLfloat *)(pc + 4)
 	);
 }
-
 
 void __glXDispSwap_PointParameterfvARB(GLbyte *pc)
 {
@@ -3347,5 +3349,18 @@ void __glXDispSwap_ActiveStencilFaceEXT(GLbyte *pc)
 
 	glActiveStencilFaceEXT(
 		*(GLenum *)(pc + 0)
+	);
+}
+
+void __glXDispSwap_WindowPos3fARB(GLbyte *pc)
+{
+	__GLX_DECLARE_SWAP_VARIABLES;
+	__GLX_SWAP_FLOAT(pc + 0);
+	__GLX_SWAP_FLOAT(pc + 4);
+	__GLX_SWAP_FLOAT(pc + 8);
+	glWindowPos3fARB(
+		*(GLfloat *)(pc + 0),
+		*(GLfloat *)(pc + 4),
+		*(GLfloat *)(pc + 8)
 	);
 }

@@ -2104,3 +2104,11 @@ void __glXDisp_ActiveStencilFaceEXT(GLbyte *pc)
 	);
 }
 
+void __glXDisp_WindowPos3fARB(GLbyte *pc)
+{
+	glWindowPos3fARB(
+		*(GLfloat *)(pc + 0),
+		*(GLfloat *)(pc + 4),
+		*(GLfloat *)(pc + 8)
+	);
+}
