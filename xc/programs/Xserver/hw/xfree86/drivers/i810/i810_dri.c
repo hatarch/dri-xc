@@ -728,7 +728,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 	      "[drm] dma control initialized, using IRQ %d\n",
 	      pI810DRI->irq);
 
-   pI810DRI=(I810DRIPtr)pI810->pDRIInfo->devPrivate;
    pI810DRI->deviceID=pI810->PciInfo->chipType;
    pI810DRI->width=pScrn->virtualX;
    pI810DRI->height=pScrn->virtualY;
