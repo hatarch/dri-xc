@@ -122,11 +122,9 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
       mmesa->dirty |= MACH64_UPLOAD_CLIPRECTS;
 
    if ( !count || !(mmesa->dirty & MACH64_UPLOAD_CLIPRECTS) ) {
-#if 1
       if ( nbox == 1 )
 	 mmesa->sarea->nbox = 0;
       else
-#endif
 	 mmesa->sarea->nbox = nbox;
 
       vertex.prim = prim;
