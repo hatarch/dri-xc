@@ -33,25 +33,27 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#ifndef _GLINT_DRI_H_
+#define _GLINT_DRI_H_
+
 #include <xf86drm.h>
 #include <xf86drmGamma.h>
 
-#ifndef DONT
 typedef struct {
 	unsigned int	GDeltaMode;
 	unsigned int	GDepthMode;
 	unsigned int	GGeometryMode;
 	unsigned int	GTransformMode;
-} drm_gamma_context_regs_t;
+} GAMMAContextRegionRec, *GAMMAContextRegionPtr;
 
-typedef struct _drm_gamma_tex_region {
+typedef struct {
 	unsigned char next, prev; /* indices to form a circular LRU  */
 	unsigned char in_use;	/* owned by a client, or free? */
 	int age;		/* tracked by clients to update local LRU's */
-} drm_gamma_tex_region_t;
+} GAMMATextureRegionRec, *GAMMATextureRegionPtr;
 
 typedef struct {
-   	drm_gamma_context_regs_t context_state;
+	GAMMAContextRegionRec context_state;
 
 	unsigned int dirty;
 
@@ -72,7 +74,7 @@ typedef struct {
 	 */
    
 #define GAMMA_NR_TEX_REGIONS 64
-	drm_gamma_tex_region_t texList[GAMMA_NR_TEX_REGIONS+1]; 
+	GAMMATextureRegionRec texList[GAMMA_NR_TEX_REGIONS+1];
 				/* Last elt is sentinal */
         int texAge;		/* last time texture was uploaded */
         int last_enqueue;	/* last time a buffer was enqueued */
@@ -82,7 +84,6 @@ typedef struct {
 
 	int vertex_prim;
 } GLINTSAREADRIRec, *GLINTSAREADRIPtr;
-#endif
 
 /* 
  * Glint specific record passed back to client driver 
@@ -118,3 +119,5 @@ do {                                                                  \
     pGlint->buf2D++ = Glint##reg##Tag;                                 \
     pGlint->buf2D++ = val;                                           \
 } while (0)
+
+#endif _GLINT_DRI_H_

@@ -1736,7 +1736,6 @@ ErrorF("0x%x\n",GLINT_READ_REG(PM3FifoControl));
     	pGlint->VGAcore = FALSE;
 
     if (pGlint->VGAcore) {
-#if 0
     	/* Initialize the card through int10 interface if needed */
     	if ( xf86LoadSubModule(pScrn, "int10")){
             	xf86Int10InfoPtr pInt;
@@ -1746,7 +1745,6 @@ ErrorF("0x%x\n",GLINT_READ_REG(PM3FifoControl));
             pInt = xf86InitInt10(pGlint->pEnt->index);
             xf86FreeInt10(pInt);
 	}
-#endif
 
     	/* The vgahw module should be loaded here when needed */
     	if (!xf86LoadSubModule(pScrn, "vgahw"))
@@ -2958,7 +2956,6 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     /* Enable the screen */
     GLINTSaveScreen(pScreen, SCREEN_SAVER_OFF);
 #endif
-
 
     /* Done */
     TRACE_EXIT("GLINTScreenInit");
