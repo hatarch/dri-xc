@@ -1407,47 +1407,32 @@ DRISwapContext(int drmFD, void *oldctx, void *newctx)
 					  newContextStore);
 }
 
-void*
+void* 
 DRIGetContextStore(DRIContextPrivPtr context)
 {
     return((void *)context->pContextStore);
 }
 
 void
-DRIPaintWindow(WindowPtr pWin, RegionPtr prgn, int what)
+DRIWindowExposures(WindowPtr pWin, RegionPtr prgn, RegionPtr bsreg)
 {
     ScreenPtr pScreen = pWin->drawable.pScreen;
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     DRIDrawablePrivPtr pDRIDrawablePriv = DRI_DRAWABLE_PRIV_FROM_WINDOW(pWin);
 
-    /* NOT_DONE: HACK until we have newly transitioned 3D->2D
-     * windows computed
-     */
-    if(what == PW_BACKGROUND) {
-	if ((pDRIPriv->pDriverInfo->bufferRequests == DRI_3D_WINDOWS_ONLY) &&
-	      (pDRIDrawablePriv)) {
+    if(pDRIDrawablePriv) {
+         (*pDRIPriv->pDriverInfo->InitBuffers)(pWin, prgn,
+                                               pDRIDrawablePriv->drawableIndex);
+    }
 
-	    (*pDRIPriv->pDriverInfo->InitBuffers)(pWin, prgn,
-				    pDRIDrawablePriv->drawableIndex);
-	}
-	else if (pDRIPriv->pDriverInfo->bufferRequests == DRI_ALL_WINDOWS) {
-	    if (pDRIDrawablePriv) {
+    pScreen->WindowExposures = pDRIPriv->wrap.WindowExposures;
 
-		(*pDRIPriv->pDriverInfo->InitBuffers)(pWin, prgn,
-					pDRIDrawablePriv->drawableIndex);
-	    }
-	    else {
+    (*pScreen->WindowExposures)(pWin, prgn, bsreg);
 
-		/* DMA flush buffers shouldn't be needed here */
+    pDRIPriv->wrap.WindowExposures = pScreen->WindowExposures;
+    pScreen->WindowExposures = DRIWindowExposures;
 
-		/* call DDX driver's DRI specific InitBuffer */
-		(*pDRIPriv->pDriverInfo->InitBuffers)(pWin, prgn,
-				pDRIPriv->pDriverInfo->ddxDrawableTableEntry);
-	    }
-	}
-
-	/* unwrap */
-	pScreen->PaintWindowBackground = pDRIPriv->wrap.PaintWindowBackground;
+}
 
 
 static int
@@ -1568,9 +1553,6 @@ static void
 DRILockTree(ScreenPtr pScreen)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
-    int returnValue;
-
-    /* Prepare to flush outstanding DMA buffers */
 
     /* Restore the last known 3D context if the X context is hidden */
     if (pDRIPriv->pDriverInfo->driverSwapMethod == DRI_HIDE_X_CONTEXT) {
