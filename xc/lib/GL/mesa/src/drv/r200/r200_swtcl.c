@@ -1114,6 +1114,10 @@ void r200InitSwtcl( GLcontext *ctx )
 void r200DestroySwtcl( GLcontext *ctx )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
+
+   if (rmesa->swtcl.indexed_verts.buf) 
+      r200ReleaseDmaRegion( rmesa, &rmesa->swtcl.indexed_verts, __FUNCTION__ );
+
    if (rmesa->swtcl.verts) {
       ALIGN_FREE(rmesa->swtcl.verts);
       rmesa->swtcl.verts = 0;
