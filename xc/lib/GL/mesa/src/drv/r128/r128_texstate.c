@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_texstate.c,v 1.1 2002/02/22 21:44:58 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_tex.c,v 1.7 2001/01/08 01:07:21 martin Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -33,17 +33,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Brian Paul <brianp@valinux.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "context.h"
+#include "macros.h"
+#include "texformat.h"
+
 #include "r128_context.h"
 #include "r128_state.h"
 #include "r128_ioctl.h"
 #include "r128_vb.h"
 #include "r128_tris.h"
 #include "r128_tex.h"
-
-#include "context.h"
-#include "macros.h"
-#include "mem.h"
-#include "texformat.h"
 
 
 static void r128SetTexImages( r128ContextPtr rmesa,
@@ -489,7 +490,7 @@ static void r128UpdateTextureUnit( GLcontext *ctx, int unit )
 
    assert(unit == 0 || unit == 1);  /* only two tex units */
 
-   if (texUnit->_ReallyEnabled & (TEXTURE0_1D | TEXTURE0_2D)) {
+   if (texUnit->_ReallyEnabled & (TEXTURE_1D_BIT | TEXTURE_2D_BIT)) {
 
       assert(t);  /* should have driver tex data by now */
 
@@ -540,8 +541,9 @@ void r128UpdateTextureState( GLcontext *ctx )
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p ) enabled=0x%x\n",
-	       __FUNCTION__, ctx, ctx->Texture._ReallyEnabled );
+      fprintf( stderr, "%s( %p ) enabled=0x%x 0x%x\n",
+	       __FUNCTION__, ctx, ctx->Texture.Unit[0]._ReallyEnabled,
+	       ctx->Texture.Unit[1]._ReallyEnabled );
    }
 
    /* Clear any texturing fallbacks */
@@ -565,8 +567,9 @@ void r128UpdateTextureState( GLcontext *ctx )
    rmesa->tmu_source[1] = 1;
    rmesa->blend_flags &= ~R128_BLEND_MULTITEX;
 
-   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
-      if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
+   if (ctx->Texture._EnabledUnits & 0x2) {
+      /* unit 1 enabled */
+      if (ctx->Texture._EnabledUnits & 0x1) {
          /* both texture 0 and 1 enabled */
 	 if ( R128_IS_PLAIN( rmesa ) )
 	    rmesa->blend_flags |= R128_BLEND_MULTITEX;
@@ -586,7 +589,7 @@ void r128UpdateTextureState( GLcontext *ctx )
          rmesa->dirty |= (R128_UPLOAD_TEX0IMAGES | R128_UPLOAD_TEX0);
       }
    }
-   else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
+   else if (ctx->Texture._EnabledUnits & 0x1) {
       /* only texture 0 enabled */
       r128UpdateTextureUnit( ctx, 0 );
       r128UpdateTextureEnv( ctx, 0 );

@@ -23,18 +23,15 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810tex.c,v 1.9 2002/10/30 12:51:33 alanh Exp $ */
 
-#include <stdlib.h>
-#include <stdio.h>
-
 #include "glheader.h"
 #include "mtypes.h"
-#include "mem.h"
+#include "imports.h"
 #include "simple_list.h"
 #include "enums.h"
 #include "texstore.h"
 #include "texformat.h"
 #include "swrast/swrast.h"
-
+#include "colormac.h"
 #include "mm.h"
 
 #include "i810screen.h"
@@ -179,7 +176,7 @@ static void i810TexParameter( GLcontext *ctx, GLenum target,
       break;
   
    case GL_TEXTURE_BORDER_COLOR:
-      i810SetTexBorderColor( t, tObj->BorderColor );
+      i810SetTexBorderColor( t, tObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:
@@ -371,7 +368,7 @@ static void i810BindTexture( GLcontext *ctx, GLenum target,
 
 	 i810SetTexWrapping( t, tObj->WrapS, tObj->WrapT );
 	 i810SetTexFilter( imesa, t, tObj->MinFilter, tObj->MagFilter, bias );
-	 i810SetTexBorderColor( t, tObj->BorderColor );
+	 i810SetTexBorderColor( t, tObj->_BorderChan );
       }
    }
 }

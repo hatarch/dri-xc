@@ -1359,6 +1359,7 @@ void MGADRICloseScreen( ScreenPtr pScreen )
    if (pMga->irq) {
       drmCtlUninstHandler(pMga->drmFD);
       pMga->irq = 0;
+      pMga->reg_ien = 0;
    }
 
    /* Cleanup DMA */

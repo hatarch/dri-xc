@@ -28,7 +28,6 @@
 #define I830TEX_INC
 
 #include "mtypes.h"
-#include "mmath.h"
 #include "mm.h"
 #include "i830_context.h"
 #include "i830_3d_reg.h"

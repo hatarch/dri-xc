@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r200/r200_screen.h,v 1.1 2002/10/30 12:51:52 alanh Exp $ */
+/* $XFree86$ */
 /*
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
@@ -37,7 +37,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <X11/Xlibint.h>
 #include "dri_util.h"
 #include "xf86drm.h"
 #include "radeon_common.h"
@@ -90,6 +89,8 @@ typedef struct {
    unsigned int agp_buffer_offset;	/* offset in card memory space */
    unsigned int agp_texture_offset;	/* offset in card memory space */
    unsigned int agp_base;
+
+   GLboolean drmSupportsCubeMaps;       /* need radeon kernel module >=1.7 */
 } r200ScreenRec, *r200ScreenPtr;
 
 #endif

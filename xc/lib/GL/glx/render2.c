@@ -35,6 +35,7 @@
 */
 
 #include "packrender.h"
+#include "size.h"
 
 /*
 ** This file contains routines that might need to be transported as

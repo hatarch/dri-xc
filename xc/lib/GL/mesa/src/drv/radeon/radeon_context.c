@@ -35,6 +35,20 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "api_arrayelt.h"
+#include "context.h"
+#include "simple_list.h"
+#include "matrix.h"
+#include "extensions.h"
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
 
 #include "radeon_context.h"
 #include "radeon_ioctl.h"
@@ -46,24 +60,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_vtxfmt.h"
 #include "radeon_maos.h"
 
-#include "swrast/swrast.h"
-#include "swrast_setup/swrast_setup.h"
-#include "array_cache/acache.h"
-
-#include "tnl/tnl.h"
-#include "tnl/t_pipeline.h"
-
-#include "api_arrayelt.h"
-#include "context.h"
-#include "simple_list.h"
-#include "mem.h"
-#include "matrix.h"
-#include "extensions.h"
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20020611"
+#define RADEON_DATE	"20021125"
 
 #ifndef RADEON_DEBUG
 int RADEON_DEBUG = (0);
@@ -179,6 +180,7 @@ static const char * const radeon_extensions[] =
     "GL_EXT_texture_env_dot3",
     "GL_EXT_texture_filter_anisotropic",
     "GL_EXT_texture_lod_bias",
+    "GL_ATI_texture_env_combine3",
     "GL_ATI_texture_mirror_once",
     "GL_IBM_texture_mirrored_repeat",
     "GL_NV_blend_square",
@@ -254,7 +256,7 @@ static void radeonInitDriverFuncs( GLcontext *ctx )
 /* Create the device specific context.
  */
 static GLboolean
-radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
+radeonCreateContext( const __GLcontextModes *glVisual,
                      __DRIcontextPrivate *driContextPriv,
                      void *sharedContextPrivate)
 {
@@ -264,7 +266,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    GLcontext *ctx, *shareCtx;
    int i;
 
-   assert(dpy);
    assert(glVisual);
    assert(driContextPriv);
    assert(radeonScreen);
@@ -279,7 +280,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       shareCtx = ((radeonContextPtr) sharedContextPrivate)->glCtx;
    else
       shareCtx = NULL;
-   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, rmesa, GL_TRUE);
+   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, (void *) rmesa, GL_TRUE);
    if (!rmesa->glCtx) {
       FREE(rmesa);
       return GL_FALSE;
@@ -287,7 +288,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    driContextPriv->driverPrivate = rmesa;
 
    /* Init radeon context data */
-   rmesa->dri.display = dpy;
    rmesa->dri.context = driContextPriv;
    rmesa->dri.screen = sPriv;
    rmesa->dri.drawable = NULL; /* Set by XMesaMakeCurrent */
@@ -361,8 +361,8 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
     * etc.
     */
    ctx->Const.MaxArrayLockSize = 
-      MIN2( ctx->Const.MaxArrayLockSize,
-  	    RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE );
+      MIN2( ctx->Const.MaxArrayLockSize, 
+ 	    RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE ); 
 
    if (getenv("LIBGL_PERFORMANCE_BOXES"))
       rmesa->boxes = 1;
@@ -382,6 +382,14 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
     */
    _tnl_destroy_pipeline( ctx );
    _tnl_install_pipeline( ctx, radeon_pipeline );
+   ctx->Driver.FlushVertices = radeonFlushVertices;
+
+   /* Try and keep materials and vertices separate:
+    */
+   _tnl_isolate_materials( ctx, GL_TRUE );
+
+
+/*     _mesa_allow_light_in_model( ctx, GL_FALSE ); */
 
    /* Try and keep materials and vertices separate:
     */
@@ -619,8 +627,7 @@ radeonInitDriver( __DRIscreenPrivate *sPriv )
  * data.
  */
 static GLboolean
-radeonCreateBuffer( Display *dpy,
-                    __DRIscreenPrivate *driScrnPriv,
+radeonCreateBuffer( __DRIscreenPrivate *driScrnPriv,
                     __DRIdrawablePrivate *driDrawPriv,
                     const __GLcontextModes *mesaVis,
                     GLboolean isPixmap )
@@ -654,10 +661,8 @@ radeonDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 
 
 static void
-radeonSwapBuffers(Display *dpy, void *drawablePrivate)
+radeonSwapBuffers( __DRIdrawablePrivate *dPriv )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
-   (void) dpy;
 
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
       radeonContextPtr rmesa;
@@ -665,7 +670,7 @@ radeonSwapBuffers(Display *dpy, void *drawablePrivate)
       rmesa = (radeonContextPtr) dPriv->driContextPriv->driverPrivate;
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
-         _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+         _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
 
          if ( rmesa->doPageFlip ) {
             radeonPageFlip( dPriv );
@@ -736,7 +741,6 @@ radeonUnbindContext( __DRIcontextPrivate *driContextPriv )
    if (RADEON_DEBUG & DEBUG_DRI)
       fprintf(stderr, "%s ctx %p\n", __FUNCTION__, rmesa->glCtx);
 
-   radeonVtxfmtUnbindContext( rmesa->glCtx );
    return GL_TRUE;
 }
 
@@ -755,12 +759,10 @@ radeonOpenCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 
 
 
-/* This function is called by libGL.so as soon as libGL.so is loaded.
- * This is where we'd register new extension functions with the dispatcher.
- */
 void
 __driRegisterExtensions( void )
 {
+   /* See r200 driver for info */
 }
 
 

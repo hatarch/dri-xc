@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r200/r200_sanity.c,v 1.1 2002/10/30 12:51:52 alanh Exp $ */
+/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2002 ATI Technologies Inc., Ontario, Canada, and
@@ -32,6 +32,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  *
  */
+
+#include "glheader.h"
+#include "imports.h"
 
 #include "r200_context.h"
 #include "r200_ioctl.h"
@@ -122,6 +125,18 @@ static struct {
    { R200_SE_VTX_STATE_CNTL, 1, "R200_SE_VTX_STATE_CNTL" }, 
    { R200_RE_POINTSIZE, 1, "R200_RE_POINTSIZE" }, 
    { R200_SE_TCL_INPUT_VTX_VECTOR_ADDR_0, 4, "R200_SE_TCL_INPUT_VTX_VECTOR_ADDR_0" },
+   { R200_PP_CUBIC_FACES_0, 1, "R200_PP_CUBIC_FACES_0" }, /* 61 */
+   { R200_PP_CUBIC_OFFSET_F1_0, 5, "R200_PP_CUBIC_OFFSET_F1_0" }, /* 62 */
+   { R200_PP_CUBIC_FACES_1, 1, "R200_PP_CUBIC_FACES_1" },
+   { R200_PP_CUBIC_OFFSET_F1_1, 5, "R200_PP_CUBIC_OFFSET_F1_1" },
+   { R200_PP_CUBIC_FACES_2, 1, "R200_PP_CUBIC_FACES_2" },
+   { R200_PP_CUBIC_OFFSET_F1_2, 5, "R200_PP_CUBIC_OFFSET_F1_2" },
+   { R200_PP_CUBIC_FACES_3, 1, "R200_PP_CUBIC_FACES_3" },
+   { R200_PP_CUBIC_OFFSET_F1_3, 5, "R200_PP_CUBIC_OFFSET_F1_3" },
+   { R200_PP_CUBIC_FACES_4, 1, "R200_PP_CUBIC_FACES_4" },
+   { R200_PP_CUBIC_OFFSET_F1_4, 5, "R200_PP_CUBIC_OFFSET_F1_4" },
+   { R200_PP_CUBIC_FACES_5, 1, "R200_PP_CUBIC_FACES_5" },
+   { R200_PP_CUBIC_OFFSET_F1_5, 5, "R200_PP_CUBIC_OFFSET_F1_5" },
 };
 
 struct reg_names {
@@ -1308,9 +1323,113 @@ int r200SanityCmdBuffer( r200ContextPtr rmesa,
    return 0;
 }
 
+static int check_in_heap( TMemBlock *p, TMemBlock *heap )
+{
+#if 1
+   return p->heap == heap;
+#else
+   while (heap && heap != p) 
+      heap = heap->next;
 
-/* Do the same job to a native command stream 
- *    -- pull apart packets after they are built.
- *    -- understand SCALAR, VECTOR stores
- *    -- understand INDIRECT registers & trace down into indirect buffers.
- */
+   return heap && heap == p;
+#endif
+}
+
+int r200ValidateTexObjs( r200ContextPtr rmesa )
+{
+   r200TexObjPtr t, next_t;
+   int i;
+
+   for ( i = 0 ; i < rmesa->texture.numHeaps ; i++ ) {
+      int nr = 0, nr2 = 0;
+      TMemBlock *heap = (TMemBlock *)rmesa->texture.heap[i];
+
+      /* Check each texture object has a MemBlock, and is linked into
+       * the correct heap.  
+       *
+       * Check the texobj base address corresponds to the MemBlock
+       * range.  Check the texobj size (recalculate???) fits within
+       * the MemBlock.
+       *
+       * Count the number of texobj's using this heap.
+       */
+      foreach_s ( t, next_t, &rmesa->texture.objects[i] ) {
+	 int ofs = rmesa->r200Screen->texOffset[i] + t->memBlock->ofs;
+
+	 if (!check_in_heap( t->memBlock, heap )) {
+	    fprintf(stderr, "memblock for texobj %p not found in heap %d\n", 
+		    t, i);
+	    return GL_FALSE;
+	 }
+
+	 if (t->tObj && (t->pp_txoffset != ofs || t->bufAddr != ofs)) {
+	    fprintf(stderr, "Offsets mismatch: %x %x %x\n",
+		    t->pp_txoffset, t->bufAddr, ofs );
+	    abort();
+	    return GL_FALSE;
+	 }
+
+	 if (t->totalSize > t->memBlock->size) {
+	    fprintf(stderr, "Memblock not large enough: %d %d\n",
+		    t->totalSize, t->memBlock->size);
+	    return GL_FALSE;
+	 }
+	    
+
+	 nr++;
+      }
+
+      /* Validate the contents of the heap:
+       *   - Ordering
+       *   - Overlaps
+       *   - Bounds
+       */
+      {
+	 TMemBlock *p = heap;
+	 int last_end = 0;
+
+	 while (p) {
+	    if (p->reserved) {
+	       fprintf(stderr, "  Block (%08x,%x), is reserved?!\n", 
+		       p->ofs, p->size);
+	       return GL_FALSE;
+	    }
+	    if (p->ofs != last_end) {
+	       fprintf(stderr, "nr2: %d last_end: %d p->ofs: %d\n",
+		       nr2, last_end, p->ofs);
+	       return GL_FALSE;
+	    }
+	    if (!p->reserved && !p->free)
+	       nr2++;
+	    last_end = p->ofs + p->size;
+	    p = p->next;
+	 }
+      }
+      
+      if (nr != nr2) {
+	 fprintf(stderr, 
+		 "Different number of texobj's (%d) and inuse memblocks (%d)\n",
+		 nr, nr2);
+	 return GL_FALSE;
+      }
+      
+      if (0) fprintf(stderr, "nr: %d\n", nr);
+   }
+
+
+   /* Check swapped texobj's have zero memblocks
+    */
+   i = 0;
+   foreach_s ( t, next_t, &rmesa->texture.swapped ) {
+      if (t->memBlock) {
+	 fprintf(stderr, "Swapped texobj %p has non-zero memblock %p\n",
+		 t, t->memBlock);
+	 return GL_FALSE;
+      }
+      i++;
+   }
+   
+   if (0) fprintf(stderr, "nr_swapped: %d\n", i);
+   
+   return GL_TRUE;
+}

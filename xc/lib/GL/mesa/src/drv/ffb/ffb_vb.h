@@ -5,7 +5,6 @@
 
 #include "mtypes.h"
 #include "macros.h"
-#include "mmath.h"
 #include "tnl/t_context.h"
 #include "swrast/swrast.h"
 

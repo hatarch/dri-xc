@@ -35,9 +35,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keithw@tungstengraphics.com>
  */
 
-#include <stdlib.h>
-#include <stdio.h>
-
 #include "glheader.h"
 #include "macros.h"
 #include "mtypes.h"

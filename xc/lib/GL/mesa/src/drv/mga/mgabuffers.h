@@ -29,7 +29,8 @@
 #ifndef MGA_BUFFERS_H
 #define MGA_BUFFERS_H
 
-void mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode );
+void mgaDDDrawBuffer(GLcontext *ctx, GLenum mode );
+void mgaDDReadBuffer(GLcontext *ctx, GLenum mode );
 
 void mgaUpdateRects( mgaContextPtr mmesa, GLuint buffers );
 

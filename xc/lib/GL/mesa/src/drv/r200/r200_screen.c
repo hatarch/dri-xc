@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r200/r200_screen.c,v 1.2 2002/12/16 16:18:54 dawes Exp $ */
+/* $XFree86$ */
 /*
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
@@ -33,14 +33,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include <dlfcn.h>
-#include <stdlib.h>
+
+#include "glheader.h"
+#include "imports.h"
+#include "context.h"
 
 #include "r200_screen.h"
 #include "r200_context.h"
 #include "r200_ioctl.h"
 
-#include "mem.h"
-#include "context.h"
 
 #if 1
 /* Including xf86PciInfo.h introduces a bunch of errors...
@@ -67,17 +68,12 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
    r200ScreenPtr r200Screen;
    RADEONDRIPtr r200DRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
 
-   /* Check the DRI version */
-   {
-      int major, minor, patch;
-      if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
-         if ( major != 4 || minor < 0 ) {
-            __driUtilMessage( "R200 DRI driver expected DRI version 4.0.x "
-			      "but got version %d.%d.%d",
-			      major, minor, patch );
-            return NULL;
-         }
-      }
+   /* Check the DRI extension version */
+   if ( sPriv->driMajor != 4 || sPriv->driMinor < 0 ) {
+       __driUtilMessage( "R200 DRI driver expected DRI version 4.0.x "
+                         "but got version %d.%d.%d",
+                         sPriv->driMajor, sPriv->driMinor, sPriv->driPatch );
+       return NULL;
    }
 
    /* Check that the DDX driver version is compatible */
@@ -100,8 +96,6 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
 
-
-
    /* Allocate the private area */
    r200Screen = (r200ScreenPtr) CALLOC( sizeof(*r200Screen) );
    if ( !r200Screen ) {
@@ -110,6 +104,11 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
 
+   /* Check if kernel module is new enough to support cube maps */
+   if (sPriv->drmMajor * 100 + sPriv->drmMinor >= 107)
+      r200Screen->drmSupportsCubeMaps = GL_TRUE;
+   else
+      r200Screen->drmSupportsCubeMaps = GL_FALSE;
 
    switch ( r200DRIPriv->deviceID ) {
    case PCI_CHIP_R200_QD:
@@ -163,9 +162,7 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 				    &gp, sizeof(gp));
 	 if (ret) {
 	    FREE( r200Screen );
-	    fprintf(stderr,
-		    "drmR200GetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n",
-		    ret);
+	    fprintf(stderr, "drmR200GetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
 	    return NULL;
 	 }
       }
@@ -313,11 +310,10 @@ r200InitDriver( __DRIscreenPrivate *sPriv )
  * data.
  */
 static GLboolean
-r200CreateBuffer( Display *dpy,
-                    __DRIscreenPrivate *driScrnPriv,
-                    __DRIdrawablePrivate *driDrawPriv,
-                    const __GLcontextModes *mesaVis,
-                    GLboolean isPixmap )
+r200CreateBuffer( __DRIscreenPrivate *driScrnPriv,
+                  __DRIdrawablePrivate *driDrawPriv,
+                  const __GLcontextModes *mesaVis,
+                  GLboolean isPixmap )
 {
    if (isPixmap) {
       return GL_FALSE; /* not implemented */
@@ -392,8 +388,10 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 }
 
 
-/* This function is called by libGL.so as soon as libGL.so is loaded.
- * This is where we'd register new extension functions with the dispatcher.
+/* This function is called by libGL.so to allow the driver to dynamically
+ * extend libGL.  We can add new GLX functions and/or new GL functions.
+ * Note that _mesa_create_context() will probably add most of the newer
+ * OpenGL extension functions into the dispatcher.
  */
 void
 __driRegisterExtensions( void )

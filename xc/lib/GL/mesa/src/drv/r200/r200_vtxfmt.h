@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r200/r200_vtxfmt.h,v 1.1 2002/10/30 12:51:53 alanh Exp $ */
+/* $XFree86$ */
 /*
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
@@ -41,9 +41,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 
-extern struct r200_vb vb;
-
-
 extern void r200VtxfmtUpdate( GLcontext *ctx );
 extern void r200VtxfmtInit( GLcontext *ctx );
 extern void r200VtxfmtInvalidate( GLcontext *ctx );
@@ -80,8 +77,8 @@ do {						\
 #define FIXUP2( CODE, OFFSET, CHECKVAL, NEWVAL )		\
 do {								\
    while (*(int *)(CODE+OFFSET) != CHECKVAL) OFFSET++;		\
-   fprintf(stderr, "%s/%d CVAL %x OFFSET %d VAL %x\n", __FUNCTION__,	\
-	   __LINE__, CHECKVAL, OFFSET, (int)(NEWVAL));			\
+   /*fprintf(stderr, "%s/%d CVAL %x OFFSET %d VAL %x\n", __FUNCTION__,*/ \
+   /*	   __LINE__, CHECKVAL, OFFSET, (int)(NEWVAL));*/		\
    *(int *)(CODE+OFFSET) = (int)(NEWVAL);				\
    OFFSET += 4;							\
 } while (0)

@@ -34,13 +34,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "context.h"
+#include "macros.h"
+#include "simple_list.h"
+
 #include "radeon_context.h"
 #include "radeon_tex.h"
-
-#include "context.h"
-#include "simple_list.h"
-#include "mem.h"
-
 
 
 /* Destroy hardware state associated with texture `t'.

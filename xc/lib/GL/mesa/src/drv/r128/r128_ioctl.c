@@ -36,7 +36,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_state.h"
 #include "r128_ioctl.h"
 
-#include "mem.h"
+#include "imports.h"
 #include "macros.h"
 
 #include "swrast/swrast.h"

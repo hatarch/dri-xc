@@ -27,8 +27,6 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgaioctl.c,v 1.16 2002/12/16 16:18:52 dawes Exp $ */
 
-#include <stdio.h>
-
 #include "mtypes.h"
 #include "macros.h"
 #include "dd.h"
@@ -43,10 +41,8 @@
 #include "mgaioctl.h"
 #include "mgatris.h"
 #include "mgabuffers.h"
-
-
-#include "xf86drm.h"
 #include "mga_common.h"
+
 
 static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 				unsigned long dest,
@@ -314,9 +310,8 @@ void mgaWaitForVBlank( mgaContextPtr mmesa )
 /*
  * Copy the back buffer to the front buffer.
  */
-void mgaSwapBuffers(Display *dpy, void *drawablePrivate)
+void mgaSwapBuffers( __DRIdrawablePrivate *dPriv )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
    mgaContextPtr mmesa;
    XF86DRIClipRectPtr pbox;
    GLint nbox;
