@@ -230,6 +230,11 @@ void XMesaDestroyBuffer(XMesaBuffer b)
 void XMesaSwapBuffers(XMesaBuffer b)
 {
   FxI32 result;
+#ifdef STATS
+  int stalls;
+  extern int texSwaps;
+  static int prevStalls=0;
+#endif
   /*
   ** NOT_DONE: This assumes buffer is currently bound to a context.
   ** This needs to be able to swap buffers when not currently bound.
@@ -239,6 +244,17 @@ void XMesaSwapBuffers(XMesaBuffer b)
   FLUSH_VB( gCCPriv->glCtx, "swap buffers" );
 
   if (gCCPriv->haveDoubleBuffer) {
+#ifdef STATS
+    stalls=grFifoGetStalls();
+    if (stalls!=prevStalls) {
+      fprintf(stderr, "%d stalls occurred\n", stalls-prevStalls);
+      prevStalls=stalls;
+    }
+    if (texSwaps) {
+      fprintf(stderr, "%d texture swaps occurred\n", texSwaps);
+      texSwaps=0;
+    }
+#endif
     FX_grDRIBufferSwap(gCCPriv->swapInterval);
     do {
       result=FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
@@ -249,13 +265,18 @@ void XMesaSwapBuffers(XMesaBuffer b)
   }
 }
 
+GLboolean XMesaUnbindContext(XMesaContext c)
+{
+  if (c && c==gCC && gCCPriv) FX_grGlideGetState((GrState*)gCCPriv->state);
+  return GL_TRUE;
+}
+
 GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 {
   __DRIdrawablePrivate *driDrawPriv;
 
   if (c) {
     if (c==gCC) return GL_TRUE;
-    if (gCCPriv) FX_grGlideGetState((GrState*)gCCPriv->state);
     gCC     = c;
     gCCPriv = (tdfxContextPrivate *)c->private;
 
@@ -323,6 +344,7 @@ XMesaWindowMoved() {
   }
 }
 
+/* This is called from within the LOCK_HARDWARE routine */
 void XMesaUpdateState(int windowMoved) {
   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
@@ -338,7 +360,7 @@ void XMesaUpdateState(int windowMoved) {
     /* FX_grConstantColorValue_NoLock(FXCOLOR4(&gCCPriv->constColor)); */
   }
   if (saPriv->texOwner!=dPriv->driContextPriv->hHWContext) {
-    fxTMRestoreTextures(gCCPriv);
+    fxTMRestoreTextures_NoLock(gCCPriv);
   }
   if (windowMoved)
     XMesaWindowMoved();

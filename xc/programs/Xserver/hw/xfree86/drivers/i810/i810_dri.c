@@ -663,19 +663,19 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 
    I810drmInitDma(pScrn);
    
-#if 0
+
    if (!(pI810DRI->drmBufs = drmMapBufs(pI810->drmSubFD))) { 
       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		 "[drm] failure mapping DMA buffers\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
-   
+
    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] buffers mapped with %p\n",
 	      pI810DRI->drmBufs);
    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
 	      pI810DRI->drmBufs->count);
-#endif
+   
    /* Okay now initialize the dma engine */
 
    if (!pI810DRI->irq) {
@@ -743,7 +743,7 @@ I810DRICloseScreen(ScreenPtr pScreen)
    I810Ptr pI810 = I810PTR(pScrn);
 
    I810drmCleanupDma(pScrn);
-
+#if 0
    if(pI810->dcacheHandle) drmAgpFree(pI810->drmSubFD, pI810->dcacheHandle);
    if(pI810->backHandle) drmAgpFree(pI810->drmSubFD, pI810->backHandle);
    if(pI810->zHandle) drmAgpFree(pI810->drmSubFD, pI810->zHandle);
@@ -758,7 +758,7 @@ I810DRICloseScreen(ScreenPtr pScreen)
    pI810->sysmemHandle = 0;
    pI810->agpAcquired = FALSE;
    pI810->dcacheHandle = 0;
-
+#endif
    
    DRICloseScreen(pScreen);
 
