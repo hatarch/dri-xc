@@ -76,12 +76,12 @@ void mouUSBRead(DevicePtr pDev,
 
 #define PRESS(b)                                                          \
     do {                                                                  \
-        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b], 0);      \
+        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b], 0, 0);   \
     } while (0)
 
 #define RELEASE(b)                                                        \
     do {                                                                  \
-        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b], 0);    \
+        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b], 0, 0); \
     } while (0)
 
     while (read(priv->fd, &raw, sizeof(raw)) > 0) {
@@ -97,7 +97,7 @@ void mouUSBRead(DevicePtr pDev,
                 else           RELEASE(raw.code & 0x0f);
             } else {
                 enqueue(pDev, raw.value ? KeyPress : KeyRelease,
-                        (raw.code & 0xff) + 8, 0);
+                        (raw.code & 0xff) + 8, 0, 0);
             }
             break;
         case EV_REL:

@@ -402,7 +402,7 @@ static void kbdUSBConvert(DevicePtr pDev,
                          & (1 << (keyCode & 7))))) return; /* Ignore */
             
             /* Do auto-repeat */
-            enqueue(pDev, KeyRelease, keyCode, keySym);
+            enqueue(pDev, KeyRelease, keyCode, keySym, priv->modState);
             type = KeyPress;
         }
         
@@ -414,7 +414,7 @@ static void kbdUSBConvert(DevicePtr pDev,
     if (checkspecial) switching = checkspecial(pDev, type, keySym,
                                                priv->modState);
     if (!switching) {
-        if (enqueue) enqueue(pDev, type, keyCode, keySym);
+        if (enqueue) enqueue(pDev, type, keyCode, keySym, priv->modState);
         kbdUSBKeyState(priv, type, keyCode); /* Update our state bitmap */
     }
 }

@@ -201,7 +201,7 @@ int main(int argc, char **argv)
                            names[i],
                            e->type,
                            e->x, e->y,
-                           e->state,
+                           e->device_state,
                            e->is_hint,
                            e->axes_count,
                            e->axis_data[0],

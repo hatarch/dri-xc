@@ -123,7 +123,7 @@ typedef void    (*dmxMotionProcPtr)(DevicePtr,
                                     int *valuators,
                                     DMXMotionType type);
 typedef void    (*dmxEnqueueProcPtr)(DevicePtr, int type, int detail,
-                                     KeySym keySym);
+                                     KeySym keySym, unsigned short state);
 typedef int     (*dmxCheckSpecialProcPtr)(DevicePtr, int type, KeySym keySym,
                                           unsigned short state);
 typedef void    (*dmxCollectEventsProcPtr)(DevicePtr,

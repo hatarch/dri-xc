@@ -419,10 +419,10 @@ void dmxConsoleCollectEvents(DevicePtr pDev,
 	    break;
         case KeyPress:
         case KeyRelease:
-            enqueue(priv->kbd, X.type, X.xkey.keycode, 0);
+            enqueue(priv->kbd, X.type, X.xkey.keycode, 0, X.xkey.state);
             break;
         default:
-            enqueue(priv->mou, X.type, X.xbutton.button, 0);
+            enqueue(priv->mou, X.type, X.xbutton.button, 0, X.xbutton.state);
 	    break;
 	}
     }

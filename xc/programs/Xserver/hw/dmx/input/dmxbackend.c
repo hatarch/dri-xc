@@ -277,10 +277,10 @@ void dmxBackendCollectEvents(DevicePtr pDev,
 
         case KeyPress:
         case KeyRelease:
-            enqueue(priv->kbd, X.type, X.xkey.keycode, 0);
+            enqueue(priv->kbd, X.type, X.xkey.keycode, 0, X.xkey.state);
             break;
 	default:
-            enqueue(priv->mou, X.type, X.xbutton.button, 0);
+            enqueue(priv->mou, X.type, X.xbutton.button, 0, X.xbutton.state);
 	    break;
 	}
     }
@@ -354,14 +354,16 @@ void dmxBackendInit(DevicePtr pDev)
         if (num)
             dmxLogInput(dmxInput, "Extended devices:\n");
         for (i = 0; i < num; i++) {
-            const char *kind = "Unknown";
+            const char *use = "Unknown";
             switch (devices[i].use) {
-            case IsXPointer:         kind = "XPointer";         break;
-            case IsXKeyboard:        kind = "XKeyboard";        break;
-            case IsXExtensionDevice: kind = "XExtensionDevice"; break;
+            case IsXPointer:         use = "XPointer";         break;
+            case IsXKeyboard:        use = "XKeyboard";        break;
+            case IsXExtensionDevice: use = "XExtensionDevice"; break;
             }
-            dmxLogInput(dmxInput, "  \"%s\": %s\n",
-                        devices[i].name ? devices[i].name : "<noname>", kind);
+            dmxLogInput(dmxInput, "  %2d %-10.10s %-16.16s\n",
+                        devices[i].id,
+                        devices[i].name ? devices[i].name : "",
+                        use);
         }
         XFreeDeviceList(devices);
     }

@@ -136,12 +136,12 @@ static void msLinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue, int buttons)
 
 #define PRESS(b)                                                          \
     do {                                                                  \
-        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b], 0);      \
+        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b], 0, 0);   \
     } while (0)
 
 #define RELEASE(b)                                                        \
     do {                                                                  \
-        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b], 0);    \
+        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b], 0, 0); \
     } while (0)
           
     if ((buttons & button1) && !(priv->buttons & button1)) PRESS(1);

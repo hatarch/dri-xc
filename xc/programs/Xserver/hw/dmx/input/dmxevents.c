@@ -69,13 +69,12 @@ static int dmxApplyFunctions(DMXInputInfo *dmxInput, DMXFunctionType f)
 static int dmxCheckFunctionKeys(DMXLocalInputInfoPtr dmxLocal,
                                 int type,
                                 int detail,
-                                KeySym keySym)
+                                KeySym keySym,
+                                unsigned short state)
 {
-    unsigned short state  = 0;
-
     if (dmxLocal->sendsCore)
         state = dmxLocalCoreKeyboard->pDevice->key->state;
-    else if (dmxLocal->pDevice->key)
+    else if (!state && dmxLocal->pDevice->key)
         state = dmxLocal->pDevice->key->state;
     
 #if DMX_EVENTS_DEBUG
@@ -111,7 +110,8 @@ static int dmxCheckFunctionKeys(DMXLocalInputInfoPtr dmxLocal,
 }
 
 #ifdef XINPUT
-static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e)
+static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e,
+                               unsigned char state)
 {
     xEvent                 xE[2];
     deviceKeyButtonPointer *xev    = (deviceKeyButtonPointer *)xE;
@@ -138,6 +138,19 @@ static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e)
                     e->u.u.type);
         return;
     }
+
+    switch (e->u.u.type) {
+        /* In ProcessOtherEvent, device_state is set from the underlying
+         * *ClassPtr. */
+    case KeyPress:
+    case KeyRelease:
+        pDevice->key->state    = state;
+        break;
+    case ButtonPress:
+    case ButtonRelease:
+        pDevice->button->state = state;
+        break;
+    }
     
     xev->type         = type;
     xev->detail       = e->u.u.detail;
@@ -149,7 +162,6 @@ static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e)
     xv->type          = DeviceValuator;
     xv->deviceid      = pDevice->id;
     xv->num_valuators = 0;
-    xv->device_state  = 0;
 
     if (pDevice->public.processInputProc)
         pDevice->public.processInputProc(&xE[0], pDevice, 2);
@@ -311,7 +323,6 @@ static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
                               | (i+6 >= numAxes ? 0 : MORE_EVENTS));
         xv->num_valuators  = numAxes;
         xv->first_valuator = 0;
-        xv->device_state   = 0;
         xv->valuator0      = v[i+0];
         xv->valuator1      = v[i+1];
         xv->valuator2      = v[i+2];
@@ -386,10 +397,18 @@ static KeySym dmxKeyCodeToKeySym(DMXLocalInputInfoPtr dmxLocal,
     return NoSymbol;
 }
 
-static KeyCode dmxKeySymToKeyCode(DMXLocalInputInfoPtr dmxLocal, KeySym keySym)
+static KeyCode dmxKeySymToKeyCode(DMXLocalInputInfoPtr dmxLocal, KeySym keySym,
+                                  int tryFirst)
 {
     KeySymsPtr pKeySyms = &dmxLocal->pDevice->key->curKeySyms;
     int        i;
+
+                                /* Optimize for similar maps */
+    if (tryFirst >= pKeySyms->minKeyCode
+        && tryFirst <= pKeySyms->maxKeyCode
+        && pKeySyms->map[(tryFirst - pKeySyms->minKeyCode)
+                         * pKeySyms->mapWidth] == keySym)
+        return tryFirst;
 
     for (i = pKeySyms->minKeyCode; i <= pKeySyms->maxKeyCode; i++) {
         if (pKeySyms->map[(i - pKeySyms->minKeyCode)
@@ -418,12 +437,13 @@ static int dmxFixup(DevicePtr pDev, int type, int detail, KeySym keySym)
     }
     if (!keySym) keySym = dmxKeyCodeToKeySym(dmxLocal, detail);
     if (keySym == NoSymbol) return detail;
-    keyCode = dmxKeySymToKeyCode(dmxLocalCoreKeyboard, keySym);
+    keyCode = dmxKeySymToKeyCode(dmxLocalCoreKeyboard, keySym, detail);
 
     return keyCode ? keyCode : detail;
 }
 
-void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym)
+void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym,
+                unsigned short state)
 {
     GETDMXLOCALFROMPDEV;
     xEvent xE;
@@ -436,8 +456,15 @@ void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym)
     switch (type) {
     case KeyPress:
     case KeyRelease:
+        if (!keySym) keySym = dmxKeyCodeToKeySym(dmxLocal, detail);
+        if (dmxCheckFunctionKeys(dmxLocal, type, detail, keySym, state))
+            return;
+        if (dmxLocal->sendsCore && dmxLocal != dmxLocalCoreKeyboard)
+            xE.u.u.detail = dmxFixup(pDev, type, detail, keySym);
+        break;
     case ButtonPress:
     case ButtonRelease:
+        detail = dmxGetButtonMapping(dmxLocal, detail);
         break;
     case MotionNotify:
         /* All MotionNotify events should be sent via dmxCoreMotion and
@@ -469,28 +496,15 @@ void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym)
     xE.u.u.detail              = detail;
     xE.u.keyButtonPointer.time = GetTimeInMillis();
 
-    if (type == ButtonPress || type == ButtonRelease)
-        xE.u.u.detail = dmxGetButtonMapping(dmxLocal, detail);
-
 #ifdef XTESTEXT1
     if (dmxXTestEvent(&xE)) return;
 #endif
 
 #ifdef XINPUT
-    if (!dmxLocal->sendsCore) {
-        dmxEnqueueExtEvent(dmxLocal, &xE);
-        return;
-    }
+    if (!dmxLocal->sendsCore) dmxEnqueueExtEvent(dmxLocal, &xE, state);
+    else
 #endif
-
-    if (dmxLocal->sendsCore && (type == KeyPress || type == KeyRelease)) {
-        if (!keySym) keySym = dmxKeyCodeToKeySym(dmxLocal, detail);
-        if (dmxCheckFunctionKeys(dmxLocal, type, detail, keySym)) return;
-        if (dmxLocal != dmxLocalCoreKeyboard)
-            xE.u.u.detail = dmxFixup(pDev, type, detail, keySym);
-    }
-
-    mieqEnqueue(&xE);
+        mieqEnqueue(&xE);
 }
 
 int dmxCheckSpecialKeys(DevicePtr pDev,

@@ -42,6 +42,7 @@
 
 #include "mipointer.h"
 #include "dmxinputinit.h"
+#include "exevents.h"
 
 int ChangeKeyboardDevice(DeviceIntPtr old_dev, DeviceIntPtr new_dev)
 {
@@ -57,6 +58,9 @@ int ChangeKeyboardDevice(DeviceIntPtr old_dev, DeviceIntPtr new_dev)
     dmxLocalNew->savedSendsCore = dmxLocalNew->sendsCore;
     dmxLocalNew->sendsCore      = 1;
     dmxLocalCorePointer         = dmxLocalNew;
+
+    _RegisterKeyboardDevice(new_dev);
+    RegisterOtherDevice(old_dev);
     
     return Success;
 #endif
