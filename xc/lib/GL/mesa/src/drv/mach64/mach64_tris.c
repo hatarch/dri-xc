@@ -75,6 +75,7 @@ static void mach64RasterPrimitive( GLcontext *ctx, GLuint hwprim );
 static void mach64RenderPrimitive( GLcontext *ctx, GLenum prim );
 
 
+/* FIXME: Remove this when native template is finished. */
 #define MACH64_PRINT_BUFFER 0
 
 /***********************************************************************
@@ -699,7 +700,8 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 				     mach64VertexPtr v0,
 				     mach64VertexPtr v1 )
 {
-#if !MACH64_NATIVE_VTXFMT
+#if MACH64_NATIVE_VTXFMT
+#else /* !MACH64_NATIVE_VTXFMT */
    GLuint vertsize = mmesa->vertex_size;
    GLint coloridx;
    float width = 1.0; /* Only support 1 pix lines now */
@@ -914,7 +916,54 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 static __inline void mach64_draw_point( mach64ContextPtr mmesa,
 				      mach64VertexPtr v0 )
 {
-#if !MACH64_NATIVE_VTXFMT
+#if MACH64_NATIVE_VTXFMT
+   GLcontext *ctx = mmesa->glCtx;
+   const GLuint vertsize = mmesa->vertex_size;
+   GLint sz = (GLint)(mmesa->glCtx->Point._Size * 2.0); /* 2 fractional bita for hardware */
+   GLfloat ooa;
+   GLuint *pxy;
+   GLuint xyold, xy;
+   const GLuint xyoffset = vertsize - 1;
+   GLint x, y;
+   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 4;
+   CARD32 *vb, *vbchk;
+
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
+      fprintf(stderr, "%s:\n", __FUNCTION__);
+      fprintf(stderr,"Vertex 1:\n");
+      mach64_print_vertex( ctx, v0 );
+   }
+  
+   pxy = &v0->ui[xyoffset];
+   xyold = *pxy;
+   xy = LE32_IN( &xyold );
+   x = (GLshort)( xy >> 16 );
+   y = (GLshort)( xy & 0xffff );
+   
+   ooa = 32.0 / (sz * sz);
+   
+   vb = (CARD32 *)mach64AllocDmaLow( mmesa, vbsiz * sizeof(CARD32) );
+   vbchk = vb + vbsiz;
+
+   LE32_OUT( pxy, (( x - sz ) << 16) | (( y - sz ) & 0xffff) );
+   COPY_VERTEX( vb, vertsize, v0, 1 );
+   LE32_OUT( pxy, (( x + sz ) << 16) | (( y - sz ) & 0xffff) );
+   COPY_VERTEX( vb, vertsize, v0, 2 );
+   LE32_OUT( pxy, (( x + sz ) << 16) | (( y + sz ) & 0xffff) );
+   COPY_VERTEX( vb, vertsize, v0, 3 );
+
+   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   LE32_OUT( vb++, *(CARD32 *)&ooa );
+
+   LE32_OUT( pxy, (( x - sz ) << 16) | (( y + sz ) & 0xffff) );
+   COPY_VERTEX( vb, vertsize, v0, 1 );
+   
+   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   LE32_OUT( vb++, *(CARD32 *)&ooa );
+
+   *pxy = xyold;
+
+#else /* !MACH64_NATIVE_VTXFMT */
    GLuint vertsize = mmesa->vertex_size; 
    GLint coloridx;
    float sz = 1.0; /* Only support 1 pix points now */
