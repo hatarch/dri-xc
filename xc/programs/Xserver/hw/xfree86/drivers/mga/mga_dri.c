@@ -55,10 +55,11 @@ Bool MgaCleanupDma(ScrnInfoPtr pScrn)
 {
    MGAPtr pMGA = MGAPTR(pScrn);
    Bool ret_val;
-   
+
    ret_val = drmMgaCleanupDma(pMGA->drmSubFD);
-   if(ret_val == FALSE) ErrorF("Mga Dma Cleanup Failed\n");
-   
+   if (ret_val == FALSE)
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Mga Dma Cleanup Failed\n");
+
    return ret_val;
 }
 
@@ -66,10 +67,11 @@ Bool MgaLockUpdate(ScrnInfoPtr pScrn, drmLockFlags flags)
 {
    MGAPtr pMGA = MGAPTR(pScrn);
    Bool ret_val;
-   
+
    ret_val = drmMgaLockUpdate(pMGA->drmSubFD, flags);
-   if(ret_val == FALSE) ErrorF("LockUpdate failed\n");
-   
+   if (ret_val == FALSE)
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "LockUpdate failed\n");
+
    return ret_val;
 }
 
@@ -98,7 +100,8 @@ Bool MgaInitDma(ScrnInfoPtr pScrn, int prim_size)
       break;
    case PCI_CHIP_MGAG200_PCI:
    default:
-      ErrorF("Direct rendering not supported on this card/chipset\n");
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                 "[drm] Direct rendering not supported on this card/chipset\n");
       return FALSE;
    }
 
@@ -116,11 +119,13 @@ Bool MgaInitDma(ScrnInfoPtr pScrn, int prim_size)
    memcpy(&init.WarpIndex, &pMGADRIServer->WarpIndex, 
 	  sizeof(drmMgaWarpIndex) * MGA_MAX_WARP_PIPES);
 
-   ErrorF("Mga Dma Initialization start\n");
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] Mga Dma Initialization start\n");
 
    ret_val = drmMgaInitDma(pMGA->drmSubFD, &init);
-   if(ret_val == FALSE) ErrorF("Mga Dma Initialization Failed\n");
-   else ErrorF("Mga Dma Initialization done\n");
+   if (ret_val == FALSE)
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "[drm] Mga Dma Initialization Failed\n");
+   else
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] Mga Dma Initialization done\n");
    return ret_val;
 }
 
@@ -217,8 +222,9 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
             }
          }
       }
-      if (i!=numConfigs) {
-         ErrorF("Incorrect initialization of visuals\n");
+      if (i != numConfigs) {
+         xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                    "[drm] Incorrect initialization of visuals\n");
          return FALSE;
       }
       break;
@@ -242,93 +248,110 @@ static unsigned int mylog2(unsigned int n)
 
 Bool MGADRIScreenInit(ScreenPtr pScreen)
 {
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  MGAPtr pMGA = MGAPTR(pScrn);
-  DRIInfoPtr pDRIInfo;
-  MGADRIPtr pMGADRI;
-  MGADRIServerPrivatePtr pMGADRIServer;
-  int bufs, size;
-  int prim_size;
-  int init_offset;
-  int i;
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   MGAPtr pMGA = MGAPTR(pScrn);
+   DRIInfoPtr pDRIInfo;
+   MGADRIPtr pMGADRI;
+   MGADRIServerPrivatePtr pMGADRIServer;
+   int bufs, size;
+   int prim_size;
+   int init_offset;
+   int i;
 
 #if XFree86LOADER
-  /* Check that the GLX, DRI, and DRM modules have been loaded by testing
-   * for canonical symbols in each module. */
-  if (!LoaderSymbol("GlxSetVisualConfigs")) return FALSE;
-  if (!LoaderSymbol("DRIScreenInit"))       return FALSE;
-  if (!LoaderSymbol("drmAvailable"))        return FALSE;
+   /* Check that the GLX, DRI, and DRM modules have been loaded by testing
+    * for canonical symbols in each module. */
+   if (!LoaderSymbol("GlxSetVisualConfigs")) return FALSE;
+   if (!LoaderSymbol("DRIScreenInit"))       return FALSE;
+   if (!LoaderSymbol("drmAvailable"))        return FALSE;
 #endif   
      
-  if((pScrn->bitsPerPixel / 8) != 2) {
-     ErrorF("Direct Rendering only supported in 16 bpp mode\n");
-     return FALSE;
-  }
+   /* Check the DRI version */
+   {
+      int major, minor, patch;
+      DRIQueryVersion(&major, &minor, &patch);
+      if (major != 2 || minor != 0 || patch < 0) {
+         xf86DrvMsg(pScreen->myNum, X_ERROR,
+                    "[drm] MGADRIScreenInit failed (DRI version = %d.%d.%d, expected 2.0.x).  Disabling DRI.\n",
+                    major, minor, patch);
+         return FALSE;
+      }
+   }
+
+   if ((pScrn->bitsPerPixel / 8) != 2) {
+      xf86DrvMsg(pScreen->myNum, X_INFO,
+                 "[drm] Direct Rendering only supported in 16 bpp mode\n");
+      return FALSE;
+   }
    
-  pDRIInfo = DRICreateInfoRec();
-  if (!pDRIInfo) return FALSE;
-  pMGA->pDRIInfo = pDRIInfo;
+   pDRIInfo = DRICreateInfoRec();
+   if (!pDRIInfo)
+      return FALSE;
+   pMGA->pDRIInfo = pDRIInfo;
 
-  pDRIInfo->drmDriverName = MGAKernelDriverName;
-  pDRIInfo->clientDriverName = MGAClientDriverName;
-  pDRIInfo->busIdString = xalloc(64);
-  sprintf(pDRIInfo->busIdString, "PCI:%d:%d:%d",
-	  ((pciConfigPtr)pMGA->PciInfo->thisCard)->busnum,
-	  ((pciConfigPtr)pMGA->PciInfo->thisCard)->devnum,
-	  ((pciConfigPtr)pMGA->PciInfo->thisCard)->funcnum);
-  pDRIInfo->ddxDriverMajorVersion = MGA_MAJOR_VERSION;
-  pDRIInfo->ddxDriverMinorVersion = MGA_MINOR_VERSION;
-  pDRIInfo->ddxDriverPatchVersion = MGA_PATCHLEVEL;
-  pDRIInfo->frameBufferPhysicalAddress = pMGA->FbAddress;
-  pDRIInfo->frameBufferSize = pMGA->FbMapSize;
-  pDRIInfo->frameBufferStride = pScrn->displayWidth*(pScrn->bitsPerPixel/8);
-  pDRIInfo->ddxDrawableTableEntry = MGA_MAX_DRAWABLES;
+   pDRIInfo->drmDriverName = MGAKernelDriverName;
+   pDRIInfo->clientDriverName = MGAClientDriverName;
+   pDRIInfo->busIdString = xalloc(64);
+   sprintf(pDRIInfo->busIdString, "PCI:%d:%d:%d",
+           ((pciConfigPtr)pMGA->PciInfo->thisCard)->busnum,
+           ((pciConfigPtr)pMGA->PciInfo->thisCard)->devnum,
+           ((pciConfigPtr)pMGA->PciInfo->thisCard)->funcnum);
+   pDRIInfo->ddxDriverMajorVersion = MGA_MAJOR_VERSION;
+   pDRIInfo->ddxDriverMinorVersion = MGA_MINOR_VERSION;
+   pDRIInfo->ddxDriverPatchVersion = MGA_PATCHLEVEL;
+   pDRIInfo->frameBufferPhysicalAddress = pMGA->FbAddress;
+   pDRIInfo->frameBufferSize = pMGA->FbMapSize;
+   pDRIInfo->frameBufferStride = pScrn->displayWidth*(pScrn->bitsPerPixel/8);
+   pDRIInfo->ddxDrawableTableEntry = MGA_MAX_DRAWABLES;
 
-  MGADRIWrapFunctions( pScreen, pDRIInfo );
+   MGADRIWrapFunctions( pScreen, pDRIInfo );
 
-  if (SAREA_MAX_DRAWABLES < MGA_MAX_DRAWABLES)
-    pDRIInfo->maxDrawableTableEntry = SAREA_MAX_DRAWABLES;
-  else
-    pDRIInfo->maxDrawableTableEntry = MGA_MAX_DRAWABLES;
+   if (SAREA_MAX_DRAWABLES < MGA_MAX_DRAWABLES)
+      pDRIInfo->maxDrawableTableEntry = SAREA_MAX_DRAWABLES;
+   else
+      pDRIInfo->maxDrawableTableEntry = MGA_MAX_DRAWABLES;
 
-  /* For now the mapping works by using a fixed size defined
-   * in the SAREA header
-   */
-  if (sizeof(XF86DRISAREARec)+sizeof(MGASAREARec)>SAREA_MAX) {
-    ErrorF("Data does not fit in SAREA\n");
-    return FALSE;
-  }
+   /* For now the mapping works by using a fixed size defined
+    * in the SAREA header
+    */
+   if (sizeof(XF86DRISAREARec)+sizeof(MGASAREARec)>SAREA_MAX) {
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "[drm] Data does not fit in SAREA\n");
+      return FALSE;
+   }
   
-  ErrorF("\n\n\nSarea %d+%d: %d\n", sizeof(XF86DRISAREARec), 
-	 sizeof(MGASAREARec), sizeof(XF86DRISAREARec) + sizeof(MGASAREARec));
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] Sarea %d+%d: %d\n",
+              sizeof(XF86DRISAREARec), sizeof(MGASAREARec),
+              sizeof(XF86DRISAREARec) + sizeof(MGASAREARec));
 
-  pDRIInfo->SAREASize = SAREA_MAX;
+   pDRIInfo->SAREASize = SAREA_MAX;
 
-  if (!(pMGADRI = (MGADRIPtr)xnfcalloc(sizeof(MGADRIRec),1))) {
-    DRIDestroyInfoRec(pMGA->pDRIInfo);
-    pMGA->pDRIInfo=0;
-    ErrorF("Failed to allocate memory for private record \n");
-    return FALSE;
-  }
-  if (!(pMGADRIServer = (MGADRIServerPrivatePtr)
+   if (!(pMGADRI = (MGADRIPtr)xnfcalloc(sizeof(MGADRIRec),1))) {
+      DRIDestroyInfoRec(pMGA->pDRIInfo);
+      pMGA->pDRIInfo=0;
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                 "[drm] Failed to allocate memory for private record\n");
+      return FALSE;
+   }
+   if (!(pMGADRIServer = (MGADRIServerPrivatePtr)
 	 xnfcalloc(sizeof(MGADRIServerPrivateRec),1))) {
-    xfree(pMGADRI);
-    DRIDestroyInfoRec(pMGA->pDRIInfo);
-    pMGA->pDRIInfo=0;
-    ErrorF("Failed to allocate memory for private record \n");
-    return FALSE;
-  }
+      xfree(pMGADRI);
+      DRIDestroyInfoRec(pMGA->pDRIInfo);
+      pMGA->pDRIInfo=0;
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                 "[drm] Failed to allocate memory for private record\n");
+      return FALSE;
+   }
 
-  pDRIInfo->devPrivate = pMGADRI;
-  pMGA->DRIServerInfo = pMGADRIServer;
-  pDRIInfo->devPrivateSize = sizeof(MGADRIRec);
-  pDRIInfo->contextSize = sizeof(MGADRIContextRec);
+   pDRIInfo->devPrivate = pMGADRI;
+   pMGA->DRIServerInfo = pMGADRIServer;
+   pDRIInfo->devPrivateSize = sizeof(MGADRIRec);
+   pDRIInfo->contextSize = sizeof(MGADRIContextRec);
 
-  pDRIInfo->CreateContext = MGACreateContext;
-  pDRIInfo->DestroyContext = MGADestroyContext;
-  pDRIInfo->SwapContext = MGADRISwapContext;
+   pDRIInfo->CreateContext = MGACreateContext;
+   pDRIInfo->DestroyContext = MGADestroyContext;
+   pDRIInfo->SwapContext = MGADRISwapContext;
   
-  switch( pScrn->bitsPerPixel ) {
+   switch( pScrn->bitsPerPixel ) {
    case 8:
        pDRIInfo->InitBuffers = Mga8DRIInitBuffers;
        pDRIInfo->MoveBuffers = Mga8DRIMoveBuffers;
@@ -341,134 +364,138 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    case 32:
        pDRIInfo->InitBuffers = Mga32DRIInitBuffers;
        pDRIInfo->MoveBuffers = Mga32DRIMoveBuffers;
-  }
+   }
    
-  pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
+   pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
 
-  if (!DRIScreenInit(pScreen, pDRIInfo, &pMGA->drmSubFD)) {
-    xfree(pMGADRIServer);
-    pMGA->DRIServerInfo = 0;
-    xfree(pDRIInfo->devPrivate);
-    pDRIInfo->devPrivate = 0;
-    DRIDestroyInfoRec(pMGA->pDRIInfo);
-    pMGA->pDRIInfo = 0;
-    ErrorF("DRIScreenInit Failed\n");
-    return FALSE;
-  }
+   if (!DRIScreenInit(pScreen, pDRIInfo, &pMGA->drmSubFD)) {
+      xfree(pMGADRIServer);
+      pMGA->DRIServerInfo = 0;
+      xfree(pDRIInfo->devPrivate);
+      pDRIInfo->devPrivate = 0;
+      DRIDestroyInfoRec(pMGA->pDRIInfo);
+      pMGA->pDRIInfo = 0;
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "[drm] DRIScreenInit Failed\n");
+      return FALSE;
+   }
 
-  /* Check the MGA DRM version */
-  {
-     drmVersionPtr version = drmGetVersion(pMGA->drmSubFD);
-     if (version) {
-        if (version->version_major != 1 ||
-            version->version_minor != 0 ||
-            version->version_patchlevel < 0) {
-           /* incompatible drm version */
-           xf86DrvMsg(pScreen->myNum, X_ERROR,
-                      "MGADRIScreenInit failed (DRM version = %d.%d.%d, expected 0.0.x).  Disabling DRI.\n",
-                      version->version_major,
-                      version->version_minor,
-                      version->version_patchlevel);
-           MGADRICloseScreen(pScreen);
-           drmFreeVersion(version);
-           return FALSE;
-        }
-        drmFreeVersion(version);
-     }
-  }
+   /* Check the MGA DRM version */
+   {
+      drmVersionPtr version = drmGetVersion(pMGA->drmSubFD);
+      if (version) {
+         if (version->version_major != 1 ||
+             version->version_minor != 0 ||
+             version->version_patchlevel < 0) {
+            /* incompatible drm version */
+            xf86DrvMsg(pScreen->myNum, X_ERROR,
+                       "[drm] MGADRIScreenInit failed (DRM version = %d.%d.%d, expected 0.0.x).  Disabling DRI.\n",
+                       version->version_major,
+                       version->version_minor,
+                       version->version_patchlevel);
+            MGADRICloseScreen(pScreen);
+            drmFreeVersion(version);
+            return FALSE;
+         }
+         drmFreeVersion(version);
+      }
+   }
 
-  pMGADRIServer->regsSize = MGAIOMAPSIZE;
-  if (drmAddMap(pMGA->drmSubFD, (drmHandle)pMGA->IOAddress, 
-		pMGADRIServer->regsSize, DRM_REGISTERS, 0, 
-		&pMGADRIServer->regs)<0) {
-    DRICloseScreen(pScreen);
-    ErrorF("drmAddMap failed Register MMIO region\n");
-    return FALSE;
-  }
-  xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
-	     pMGADRIServer->regs);
+   pMGADRIServer->regsSize = MGAIOMAPSIZE;
+   if (drmAddMap(pMGA->drmSubFD, (drmHandle)pMGA->IOAddress, 
+                 pMGADRIServer->regsSize, DRM_REGISTERS, 0, 
+                 &pMGADRIServer->regs)<0) {
+      DRICloseScreen(pScreen);
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "[drm] drmAddMap failed Register MMIO region\n");
+      return FALSE;
+   }
+   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
+              pMGADRIServer->regs);
    
-  /* Agp Support */
-  pMGADRIServer->agpAcquired = FALSE;
-  pMGADRIServer->agpHandle = 0;
-  pMGADRIServer->agpSizep = 0;
-  pMGADRIServer->agp_map = 0;
+   /* Agp Support */
+   pMGADRIServer->agpAcquired = FALSE;
+   pMGADRIServer->agpHandle = 0;
+   pMGADRIServer->agpSizep = 0;
+   pMGADRIServer->agp_map = 0;
    
-  if(drmAgpAcquire(pMGA->drmSubFD) < 0) {
-     DRICloseScreen(pScreen);
-     ErrorF("drmAgpAcquire failed\n");
-     return FALSE;
-  }
-  pMGADRIServer->agpAcquired = TRUE;
+   if (drmAgpAcquire(pMGA->drmSubFD) < 0) {
+      DRICloseScreen(pScreen);
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "[drm] drmAgpAcquire failed\n");
+      return FALSE;
+   }
+   pMGADRIServer->agpAcquired = TRUE;
 
-  pMGADRIServer->warp_ucode_size = mgaGetMicrocodeSize(pScreen);
-   if(pMGADRIServer->warp_ucode_size == 0) {
-      ErrorF("microcodeSize is zero\n");
+   pMGADRIServer->warp_ucode_size = mgaGetMicrocodeSize(pScreen);
+   if (pMGADRIServer->warp_ucode_size == 0) {
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "[drm] microcodeSize is zero\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
    
-  pMGADRIServer->agpMode = drmAgpGetMode(pMGA->drmSubFD);
-  /* Default to 1X agp mode */
-  pMGADRIServer->agpMode &= ~0x00000002;
-  if (drmAgpEnable(pMGA->drmSubFD, pMGADRIServer->agpMode) < 0) {
-    ErrorF("drmAgpEnable failed\n");
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
-  ErrorF("drmAgpEnabled succeeded\n");
+   pMGADRIServer->agpMode = drmAgpGetMode(pMGA->drmSubFD);
+   /* Default to 1X agp mode */
+   pMGADRIServer->agpMode &= ~0x00000002;
+   if (drmAgpEnable(pMGA->drmSubFD, pMGADRIServer->agpMode) < 0) {
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "[drm] drmAgpEnable failed\n");
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
+   ErrorF("[drm] drmAgpEnabled succeeded\n");
 
-  prim_size = 65536;
-  init_offset = ((prim_size + pMGADRIServer->warp_ucode_size + 
+   prim_size = 65536;
+   init_offset = ((prim_size + pMGADRIServer->warp_ucode_size + 
 		  4096 - 1) / 4096) * 4096;
    
-  pMGADRIServer->agpSizep = init_offset;
-  pMGADRI->agpSize = (drmAgpSize(pMGA->drmSubFD)) - init_offset;
+   pMGADRIServer->agpSizep = init_offset;
+   pMGADRI->agpSize = (drmAgpSize(pMGA->drmSubFD)) - init_offset;
 
-  pMGADRIServer->agpBase = (drmAddress) drmAgpBase(pMGA->drmSubFD);
-  if (drmAddMap(pMGA->drmSubFD, 0,
-		init_offset, DRM_AGP, 0, 
-		&pMGADRIServer->agp_private) < 0) {
-    DRICloseScreen(pScreen);
-    ErrorF("drmAddMap failed on AGP aperture\n");
-    return FALSE;
-  }
+   pMGADRIServer->agpBase = (drmAddress) drmAgpBase(pMGA->drmSubFD);
+   if (drmAddMap(pMGA->drmSubFD, 0,
+                 init_offset, DRM_AGP, 0, 
+                 &pMGADRIServer->agp_private) < 0) {
+      DRICloseScreen(pScreen);
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "[drm] drmAddMap failed on AGP aperture\n");
+      return FALSE;
+   }
    
-  if (drmMap(pMGA->drmSubFD, (drmHandle)pMGADRIServer->agp_private,
-	     init_offset, 
-	     (drmAddressPtr)&pMGADRIServer->agp_map) < -1) {
-    DRICloseScreen(pScreen);
-    ErrorF("drmMap failed on AGP aperture\n");
-    return FALSE;
-  }
+   if (drmMap(pMGA->drmSubFD, (drmHandle)pMGADRIServer->agp_private,
+              init_offset, 
+              (drmAddressPtr)&pMGADRIServer->agp_map) < -1) {
+      DRICloseScreen(pScreen);
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "[drm] drmMap failed on AGP aperture\n");
+      return FALSE;
+   }
    
-  /* Now allocate and bind a default of 8 megs */
-
-  drmAgpAlloc(pMGA->drmSubFD, 0x00800000, 0, 0,
-	      &pMGADRIServer->agpHandle);
+   /* Now allocate and bind a default of 8 megs */
+   drmAgpAlloc(pMGA->drmSubFD, 0x00800000, 0, 0,
+               &pMGADRIServer->agpHandle);
    
-  if(pMGADRIServer->agpHandle == 0) {
-    ErrorF("drmAgpAlloc failed\n");
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
+   if (pMGADRIServer->agpHandle == 0) {
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "[drm] drmAgpAlloc failed\n");
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
    
-  if(drmAgpBind(pMGA->drmSubFD, pMGADRIServer->agpHandle, 0) < 0) {
-    DRICloseScreen(pScreen);
-    ErrorF("drmAgpBind failed\n");
-    return FALSE;
-  }
+   if (drmAgpBind(pMGA->drmSubFD, pMGADRIServer->agpHandle, 0) < 0) {
+      DRICloseScreen(pScreen);
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "[drm] drmAgpBind failed\n");
+      return FALSE;
+   }
 
-  mgaInstallMicrocode(pScreen, prim_size);
+   mgaInstallMicrocode(pScreen, prim_size);
 
-  if(drmAddMap(pMGA->drmSubFD, (drmHandle)init_offset,
-	       pMGADRI->agpSize, DRM_AGP, 0, 
-	       &pMGADRI->agp) < 0) {
-     ErrorF("Failed to map public agp area\n");
-     DRICloseScreen(pScreen);
-     return FALSE;
-  }
-
+   if (drmAddMap(pMGA->drmSubFD, (drmHandle)init_offset,
+                 pMGADRI->agpSize, DRM_AGP, 0, 
+                 &pMGADRI->agp) < 0) {
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "[drm] Failed to map public agp area\n");
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
 
    switch(pMGA->Chipset) {
    case PCI_CHIP_MGAG400:
@@ -481,118 +508,120 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 #endif
    case PCI_CHIP_MGAG200_PCI:
    default:
-      ErrorF("Direct rendering not supported on this card/chipset\n");
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                "[drm] Direct rendering not supported on this card/chipset\n");
       return FALSE;
    }
+   
+   pMGADRI->width = pScrn->virtualX;
+   pMGADRI->height = pScrn->virtualY;
+   pMGADRI->mem = pScrn->videoRam * 1024;
+   pMGADRI->cpp = pScrn->bitsPerPixel / 8;
+   pMGADRI->frontPitch = pScrn->displayWidth * (pScrn->bitsPerPixel / 8);
 
 
-  pMGADRI->width = pScrn->virtualX;
-  pMGADRI->height = pScrn->virtualY;
-  pMGADRI->mem = pScrn->videoRam * 1024;
-  pMGADRI->cpp = pScrn->bitsPerPixel / 8;
-  pMGADRI->frontPitch = pScrn->displayWidth * (pScrn->bitsPerPixel / 8);
+   pMGADRI->frontOffset = 0; /* pMGA->YDstOrg * (pScrn->bitsPerPixel / 8) */
+   pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
+                          (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
 
 
-  pMGADRI->frontOffset = 0; /* pMGA->YDstOrg * (pScrn->bitsPerPixel / 8) */
-  pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
-			 (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
-
-
-  fprintf(stderr, "calced backoffset: 0x%x\n",
-	  pMGADRI->backOffset);
+   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] calced backoffset: 0x%x\n",
+              pMGADRI->backOffset);
 
 
 #if 0
-  size = 2 * pScrn->virtualX * pScrn->virtualY;
-  pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
-  pMGADRI->textureOffset = pMGADRI->depthOffset + size;
-  pMGADRI->textureSize = pMGA->FbUsableSize - pMGADRI->textureOffset;
+   size = 2 * pScrn->virtualX * pScrn->virtualY;
+   pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
+   pMGADRI->textureOffset = pMGADRI->depthOffset + size;
+   pMGADRI->textureSize = pMGA->FbUsableSize - pMGADRI->textureOffset;
 #else
-  size = 2 * pScrn->virtualX * pScrn->virtualY;
-  size += 4095;
-  size &= ~4095;
-  pMGADRI->depthOffset = pMGA->FbUsableSize - size;
-  pMGADRI->depthOffset &= ~4095;  
-  pMGADRI->textureOffset = pMGADRI->backOffset + size;
-  pMGADRI->textureSize = pMGADRI->depthOffset - pMGADRI->textureOffset;
+   size = 2 * pScrn->virtualX * pScrn->virtualY;
+   size += 4095;
+   size &= ~4095;
+   pMGADRI->depthOffset = pMGA->FbUsableSize - size;
+   pMGADRI->depthOffset &= ~4095;  
+   pMGADRI->textureOffset = pMGADRI->backOffset + size;
+   pMGADRI->textureSize = pMGADRI->depthOffset - pMGADRI->textureOffset;
 
-  if (pMGADRI->depthOffset < pMGADRI->textureOffset + 512*1024) {
-     ErrorF("Insufficient memory for direct rendering\n");
-     DRICloseScreen(pScreen);
-     return FALSE;
-  }     
+   if (pMGADRI->depthOffset < pMGADRI->textureOffset + 512*1024) {
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "[drm] Insufficient memory for direct rendering\n");
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
 #endif
 
-  pMGADRI->mAccess = pMGA->MAccess;
+   pMGADRI->mAccess = pMGA->MAccess;
 
-  i = mylog2(pMGADRI->textureSize / MGA_NR_TEX_REGIONS);
-  if (i < MGA_LOG_MIN_TEX_REGION_SIZE)
+   i = mylog2(pMGADRI->textureSize / MGA_NR_TEX_REGIONS);
+   if (i < MGA_LOG_MIN_TEX_REGION_SIZE)
       i = MGA_LOG_MIN_TEX_REGION_SIZE;
   
-  pMGADRI->logTextureGranularity = i;
-  pMGADRI->textureSize = (pMGADRI->textureSize >> i) << i; /* truncate */
+   pMGADRI->logTextureGranularity = i;
+   pMGADRI->textureSize = (pMGADRI->textureSize >> i) << i; /* truncate */
 
 
-  /* Calculate similar constants for AGP texture space
-   */
-  i = mylog2(pMGADRI->agpSize / MGA_NR_TEX_REGIONS);
-  if (i < MGA_LOG_MIN_TEX_REGION_SIZE)
+   /* Calculate similar constants for AGP texture space
+    */
+   i = mylog2(pMGADRI->agpSize / MGA_NR_TEX_REGIONS);
+   if (i < MGA_LOG_MIN_TEX_REGION_SIZE)
       i = MGA_LOG_MIN_TEX_REGION_SIZE;
   
-  pMGADRI->logAgpTextureGranularity = i;
-  pMGADRI->agpTextureSize = (pMGADRI->agpSize >> i) << i; 
+   pMGADRI->logAgpTextureGranularity = i;
+   pMGADRI->agpTextureSize = (pMGADRI->agpSize >> i) << i; 
 
 
-  /* Here is where we need to do initialization of the dma engine */
-  if((bufs = drmAddBufs(pMGA->drmSubFD,
-			MGA_DMA_BUF_NR,
-			MGA_DMA_BUF_SZ,
-			DRM_AGP_BUFFER,
+   /* Here is where we need to do initialization of the dma engine */
+   if ((bufs = drmAddBufs(pMGA->drmSubFD,
+                         MGA_DMA_BUF_NR,
+                         MGA_DMA_BUF_SZ,
+                         DRM_AGP_BUFFER,
 			init_offset)) <= 0) {
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	       "[drm] failure adding %d %d byte DMA buffers\n",
-	       MGA_DMA_BUF_NR,
-	       MGA_DMA_BUF_SZ);
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                 "[drm] failure adding %d %d byte DMA buffers\n",
+                 MGA_DMA_BUF_NR,
+                 MGA_DMA_BUF_SZ);
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
    
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	     "[drm] added %d %d byte DMA buffers\n",
-	     bufs, MGA_DMA_BUF_SZ);
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+              "[drm] added %d %d byte DMA buffers\n",
+              bufs, MGA_DMA_BUF_SZ);
 
 
-  if((MgaInitDma(pScrn, prim_size)) != TRUE) {
-    ErrorF("Failed to initialize dma engine\n");
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
+   if ((MgaInitDma(pScrn, prim_size)) != TRUE) {
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "[drm] Failed to initialize dma engine\n");
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
 
-  ErrorF("Initialized Dma Engine\n");
+   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Initialized Dma Engine\n");
    
-  if (!pMGADRIServer->irq) {
-    pMGADRIServer->irq = drmGetInterruptFromBusID(pMGA->drmSubFD,
-					    ((pciConfigPtr)pMGA->PciInfo
+   if (!pMGADRIServer->irq) {
+      pMGADRIServer->irq = drmGetInterruptFromBusID(pMGA->drmSubFD,
+                                            ((pciConfigPtr)pMGA->PciInfo
 					     ->thisCard)->busnum,
 					    ((pciConfigPtr)pMGA->PciInfo
 					     ->thisCard)->devnum,
 					    ((pciConfigPtr)pMGA->PciInfo
 					     ->thisCard)->funcnum);
-     drmCtlInstHandler(pMGA->drmSubFD, pMGADRIServer->irq);
-  }
+      drmCtlInstHandler(pMGA->drmSubFD, pMGADRIServer->irq);
+   }
 
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	     "[drm] dma control initialized, using IRQ %d\n",
-	     pMGADRIServer->irq);
-   
-   
-  if (!(MGAInitVisualConfigs(pScreen))) {
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+              "[drm] dma control initialized, using IRQ %d\n",
+              pMGADRIServer->irq);
 
-  return TRUE;
+
+   if (!(MGAInitVisualConfigs(pScreen))) {
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
+
+   return TRUE;
 }
 
 void

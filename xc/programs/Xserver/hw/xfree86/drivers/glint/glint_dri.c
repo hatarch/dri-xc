@@ -359,6 +359,18 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     if (!LoaderSymbol("drmAvailable"))        return FALSE;
 #endif
 
+    /* Check the DRI version */
+    {
+       int major, minor, patch;
+       DRIQueryVersion(&major, &minor, &patch);
+       if (major != 2 || minor != 0 || patch < 0) {
+          xf86DrvMsg(pScreen->myNum, X_ERROR,
+                     "GLINTDRIScreenInit failed (DRI version = %d.%d.%d, expected 2.0.x).  Disabling DRI.\n",
+                     major, minor, patch);
+          return FALSE;
+       }
+    }
+
     if (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA) return FALSE;
 
     if (pGlint->numMXDevices > 2) return FALSE;
