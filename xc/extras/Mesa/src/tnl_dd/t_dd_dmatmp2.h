@@ -183,7 +183,7 @@ static void TAG(render_line_strip_verts)( GLcontext *ctx,
 	    
 	 ALLOC_ELTS( (nr-1)*2 );
 	    
-	 for ( i = j ; i+1 < j+nr ; i+=2 ) {
+	 for ( i = j ; i+1 < j+nr ; i+=1 ) {
 	    EMIT_TWO_ELTS( 0, (i+0), (i+1) );
 	    INCR_ELTS( 2 );
 	 }
@@ -249,7 +249,7 @@ static void TAG(render_line_loop_verts)( GLcontext *ctx,
 	    nr = MIN2( currentsz, count - j );
 	    
 	    ALLOC_ELTS( (nr-1)*2 );	    
-	    for ( i = j ; i+1 < j+nr ; i+=2 ) {
+	    for ( i = j ; i+1 < j+nr ; i+=1 ) {
 	       EMIT_TWO_ELTS( 0, (i+0), (i+1) );
 	       INCR_ELTS( 2 );
 	    }
@@ -259,11 +259,11 @@ static void TAG(render_line_loop_verts)( GLcontext *ctx,
 	       NEW_BUFFER();
 	       currentsz = dmasz;
 	    }
-/* 	    else { */
-/* 	       ALLOC_ELTS( 2 ); */
-/* 	       EMIT_TWO_ELTS( 0, (j), (start) ); */
-/* 	       INCR_ELTS( 2 ); */
-/* 	    } */
+ 	    else { 
+ 	       ALLOC_ELTS( 2 ); 
+ 	       EMIT_TWO_ELTS( 0, (j), (start) ); 
+ 	       INCR_ELTS( 2 ); 
+ 	    } 
 	 }
       }
       else
@@ -287,13 +287,32 @@ static void TAG(render_line_loop_verts)( GLcontext *ctx,
 
 	 for ( ; j + 1 < count;  ) {
 	    nr = MIN2( currentsz, count - j );
-	    TAG(emit_consecutive_elts)( ctx, j, nr );
-	    currentsz = dmasz;
-	    j += nr - 1;
-	    if (j + 1 < count) 
+	    if (j + nr < count) {
+	       TAG(emit_consecutive_elts)( ctx, j, nr );
+	       currentsz = dmasz;
+	       j += nr - 1;
 	       NEW_BUFFER();
-/* 	    else */
-/* 	       TAG(emit_consecutive_elts)( ctx, start, 1 ); */
+	    }
+	    else if (nr) {
+	       ELTS_VARS;
+	       int i;
+
+	       ALLOC_ELTS( nr + 1 );
+	       for ( i = 0 ; i+1 < nr ; i+=2, j += 2 ) {
+		  EMIT_TWO_ELTS( 0, j, j+1 );
+		  INCR_ELTS( 2 );
+	       }
+	       if (i < nr) {
+		  EMIT_ELT( 0, j ); j++;
+		  INCR_ELTS( 1 );
+	       }
+	       EMIT_ELT( 0, start );
+	       INCR_ELTS( 1 );
+	       NEW_BUFFER();
+	    }
+	    else {
+	       fprintf(stderr, "warining nr==0\n");
+	    }
 	 }   
       }
    } else {
