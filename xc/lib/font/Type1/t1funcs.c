@@ -71,7 +71,7 @@
  * The Original Software is CID font code that was developed by Silicon
  * Graphics, Inc.
  */
-/* $XFree86: xc/lib/font/Type1/t1funcs.c,v 3.26 2001/12/14 19:56:44 dawes Exp $ */
+/* $XFree86: xc/lib/font/Type1/t1funcs.c,v 3.27 2002/02/18 20:51:57 herrb Exp $ */
 
 /*
 
@@ -1390,7 +1390,7 @@ it:
                        break;
                    }
                    default:
-                       abort("xiFill: unknown format");
+                       Abort("xiFill: unknown format");
                }
        }
  
