@@ -3,7 +3,7 @@ XCOMM $XConsortium: Imakefile /main/16 1996/10/27 18:07:43 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Imakefile,v 1.25 2002/10/03 21:32:21 tsi Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Imakefile,v 1.30 2003/02/23 20:26:49 tsi Exp $
 
 #include <Server.tmpl>
 
@@ -50,9 +50,10 @@ PCIDRVROBJ = linuxPci.o
 
 #elif defined(OpenBSDArchitecture) && \
 	(defined(PpcArchitecture) || \
+	defined(AlphaArchitecture) || \
 	defined(Sparc64Architecture))
 
-XCOMM OpenBSD/powerpc and OpenBSD/sparc64
+XCOMM OpenBSD/alpha, OpenBSD/powerpc and OpenBSD/sparc64
 
 PCIDRVRSRC = freebsdPci.c
 PCIDRVROBJ = freebsdPci.o
@@ -109,14 +110,14 @@ XCOMM PCIDRVROBJ = linuxPci.o
 XCOMM no PCI driver -- shouldn't get here
 #endif
 
-#if defined(sparcArchitecture)
+#if defined(SparcArchitecture)
 # if !defined(SunArchitecture)
 PCIARCHSRC = sparcPci.c
 PCIARCHOBJ = sparcPci.o
 # endif
 #elif defined(ia64Architecture)
-PCIARCHSRC = ia64Pci.c
-PCIARCHOBJ = ia64Pci.o
+PCIARCHSRC = ia64Pci.c 460gxPCI.c e8870PCI.c zx1PCI.c
+PCIARCHOBJ = ia64Pci.o 460gxPCI.o e8870PCI.o zx1PCI.o
 #endif
 
 SRCS = Pci.c $(PCIDRVRSRC) $(SBUSDRVSRC) $(PCIARCHSRC)
