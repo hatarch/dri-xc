@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "types.h"
+#include "enums.h"
 #include "pb.h"
 #include "dd.h"
 
@@ -211,6 +212,9 @@ static void i810DDDither(GLcontext *ctx, GLboolean enable)
 static GLboolean i810DDSetBuffer(GLcontext *ctx, GLenum mode )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
+
+
+   fprintf(stderr, "i810DDSetBuffer %s\n", gl_lookup_enum_by_nr( mode ));
 
    imesa->Fallback &= ~I810_FALLBACK_BUFFER;
 
@@ -847,8 +851,15 @@ void i810DDInitState( i810ContextPtr imesa )
    memset(imesa->BufferSetup, 0, sizeof(imesa->BufferSetup));
    imesa->drawOffset = i810Screen->backOffset;
    imesa->BufferSetup[I810_DESTREG_DI0] = CMD_OP_DESTBUFFER_INFO;
-   imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->backOffset | 
-					   i810Screen->auxPitchBits);
+
+   if (imesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT)
+      imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->backOffset | 
+					      i810Screen->auxPitchBits);
+   else
+      imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->fbOffset | 
+					      i810Screen->auxPitchBits);
+
+
    imesa->BufferSetup[I810_DESTREG_DV0] = GFX_OP_DESTBUFFER_VARS;
    imesa->BufferSetup[I810_DESTREG_DV1] = (DV_HORG_BIAS_OGL |
 					   DV_VORG_BIAS_OGL |
