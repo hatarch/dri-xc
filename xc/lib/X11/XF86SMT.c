@@ -147,10 +147,8 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
     
 
 				/* Switch from local transport to SMT */
-    fprintf(stderr, "Calling XF86SmtInit =================================\n");
     if (!XF86SmtInit(dpy, eventBase, errorBase,
 		     atoi(size), &grant, &buf, &server))       return False;
-    fprintf(stderr, "Calling XF86SmtOpen =================================\n");
     if (!XF86SmtOpen(dpy, buf, server))                        return False;
 
     dpy->trans_smt = 1;
@@ -194,8 +192,6 @@ Bool XF86SmtInit(Display *dpy, int eventBase, int errorBase,
 	return False;
     }
 
-    fprintf(stderr, "Calling SmtInit %d %d ==============================\n",
-	    eventBase, errorBase);
     if (_X11TransSmtInit(dpy->trans_conn, *buf, *grant_size, *server,
 			 eventBase, errorBase)) {
 	if (*buf != (void *)(-1))    shmdt(buf);
@@ -230,7 +226,6 @@ Bool XF86SmtOpen(Display *dpy, char *buf, XtransSmtSrv *server)
 	return False;
     }
 
-    fprintf(stderr, "Calling SmtOpen     =================================\n");
     if (_X11TransSmtOpen(dpy->trans_conn)) {
 	if (buf != (void *)(-1))    shmdt(buf);
 	if (server != (void *)(-1)) shmdt(server);

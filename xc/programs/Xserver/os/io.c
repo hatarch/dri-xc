@@ -185,19 +185,16 @@ OsCommPtr AvailableInput = (OsCommPtr)NULL;
         { timesThisConnection = 0; }
 
 #ifdef XF86SMT
+/* Revert to a copy buffer if the request wraps off the end of the
+   shared-memory segment, or if the request is too big to fit in the
+   segment. */
 static int RevertSmtBuffer(ConnectionInputPtr oci, int gotnow, int needed)
 {
     char *tmp;
     int  size = BUFSIZE;
     
     if (!oci || !oci->smt) return 0;
-    if (gotnow < 0 || needed < 0) {
-	FatalError("RevertSmtBuffer: gotnow = %d, needed = %d\n",
-		   gotnow, needed);
-    }
 
-				/* Request is too big, so we must revert to
-                                   non-shared buffer :( */
     if (needed > size)   size = needed;
     if (gotnow > size)   size = gotnow;
     tmp = (char *)xalloc(size);
@@ -205,19 +202,13 @@ static int RevertSmtBuffer(ConnectionInputPtr oci, int gotnow, int needed)
 	ErrorF("RevertSmtBuffer: Out of memory\n");
 	return -1;
     }
+    
     if (gotnow > 0) memmove(tmp, oci->bufptr, gotnow);
     oci->buffer       = oci->bufptr = tmp;
     oci->bufcnt       = gotnow;
     oci->lenLastReq   = 0;
     oci->size         = size;
     oci->smt          = 0;
-#if 0
-    ErrorF("Reverted, gotnow = %d, needed = %d\n", gotnow, needed);
-#endif
-
-#if XF86SMT_STATS
-    
-#endif
     
     return 0;
 }
@@ -267,7 +258,6 @@ ReadRequestFromClient(client)
     {
 #ifdef XF86SMT
 	if (AvailableInput != oc && AvailableInput->input->smt) {
-	    ErrorF("Freeing available input ******************************\n");
 	    xfree(AvailableInput->input);
 	} else
 #endif
@@ -382,9 +372,6 @@ ReadRequestFromClient(client)
 	    if (needed > oci->size) {
 #ifdef XF86SMT
 		if (oci->smt) {
-#if 0
-		    ErrorF("**********HERE %p %p\n", oci->buffer, oci->bufptr);
-#endif
 		    if (RevertSmtBuffer(oci, gotnow, needed)) {
 			YieldControlDeath();
 			return -1;
@@ -430,42 +417,20 @@ ReadRequestFromClient(client)
 #endif
 	    {
 #ifdef XF86SMT
-		if (!oci->smt && !oci->bufcnt
+		if (!oci->smt && !oci->bufcnt && !gotnow
 		    && _XSERVTransSmtClient(oc->trans_conn)) {
 				/* Switch to smt buffer */
-#if 0
-		    ErrorF("smt = %d, bufcnt = %d, buffer = %p\n",
-			   oci->smt, oci->bufcnt, oci->buffer);
-#endif
-		    if (gotnow) {
-			ErrorF("gotnow = %d while attempting to move to smt\n",
-			       gotnow);
-		    }
 		    xfree(oci->buffer);
 		    oci->buffer       = oci->bufptr = NULL;
 		    oci->smt          = 1;
 		}
 		if (oci->smt) {
-#if 0
-		    ErrorF("buffer = %p, bufptr = %p,"
-			   " bufcnt = %d, size = %d,"
-			   " gotnow = %d, needed = %d\n",
-			   oci->buffer, oci->bufptr,
-			   oci->bufcnt, oci->size, gotnow, needed);
-#endif
 		    result = _XSERVTransSmtReadPointers(oc->trans_conn,
 							gotnow,
 							&oci->buffer,
 							&oci->bufptr,
 							&oci->bufcnt,
 							&oci->size);
-#if 0
-		    ErrorF("got %d, buffer = %p, bufptr = %p,"
-			   " bufcnt = %d, size = %d,"
-			   " gotnow = %d, needed = %d\n",
-			   result, oci->buffer, oci->bufptr,
-			   oci->bufcnt, oci->size, gotnow, needed);
-#endif
 		} else {
 				/* We've reverted, so just copy as much as
                                    we actually need so that we can move
@@ -650,13 +615,10 @@ InsertFakeRequest(client, data, count)
     int fd = oc->fd;
     register int gotnow, moveup;
 
-    ErrorF("InsertFakeRequest() ************************************\n");
-
     if (AvailableInput)
     {
 #ifdef XF86SMT
 	if (AvailableInput != oc && AvailableInput->input->smt) {
-	    ErrorF("Freeing available input ******************************\n");
 	    xfree(AvailableInput->input);
 	} else
 #endif
@@ -690,7 +652,7 @@ InsertFakeRequest(client, data, count)
     gotnow = oci->bufcnt + oci->buffer - oci->bufptr;
     
 #ifdef XF86SMT
-				/* Revert to non-shared buffer :( */
+				/* Revert to non-shared buffer. */
     if (oci->smt) {
 	if (RevertSmtBuffer(oci, gotnow, gotnow + count)) return FALSE;
     }
@@ -742,7 +704,6 @@ ResetCurrentRequest(client)
 #ifdef LBX
     LbxClientPtr lbxClient = LbxClient(client);
 
-    ErrorF("ResetCurrentRequest() ************************************\n");
     if (lbxClient) {
 	LbxSetForBlock(lbxClient);
 	if (!oci) {
@@ -765,7 +726,10 @@ ResetCurrentRequest(client)
 	request = (xReq *)oci->bufptr;
 	needed = get_req_len(request, client);
 #ifdef XF86SMT
-	if (oci->smt) {		/* needed in CARD32's here */
+	if (oci->smt) {
+				/* Revert to non-shared buffer. "needed" is
+                                   in CARD32's here, so we have to shift it
+                                   to get bytes. */
 	    if (RevertSmtBuffer(oci, gotnow, needed << 2)) return;
 	    request = (xReq *)oci->bufptr;
 	}

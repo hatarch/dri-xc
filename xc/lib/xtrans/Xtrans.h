@@ -175,9 +175,14 @@ typedef	struct {
     unsigned char	addr[XTRANS_MAX_ADDR_LEN];
 } Xtransaddr;
 
+
+/* For SMT, the server maintains a flag that indicates when it is sleeping
+   (i.e., waiting in select).  The client uses this flag to avoid using the
+   non-SMT transport mechanism. */
 #ifdef XF86SMT
 typedef struct _XtransSmtSrv {
     volatile CARD32 sleeping;
+    CARD32 pad[7];
 } XtransSmtSrv;
 #endif
 
@@ -187,7 +192,6 @@ typedef int BytesReadable_t;
 #else
 typedef long BytesReadable_t;
 #endif
-
 
 #if defined(WIN32) || (defined(USG) && !defined(CRAY) && !defined(umips) && !defined(MOTOROLA) && !defined(uniosu) && !defined(__sxg__)) || defined(MINIX)
 
@@ -512,8 +516,7 @@ TRANS(SmtAvailable)(
 
 int
 TRANS(SmtKickServer)(
-    XtransConnInfo      /* ciptr */,
-    int                 /* always */
+    XtransConnInfo      /* ciptr */
 );
 #endif /* TRANS_CLIENT */
 
@@ -551,12 +554,6 @@ TRANS(SmtReadPointers)(
     char **             /* bufptr */,
     int *               /* bufcnt */,
     int *               /* size */
-);
-
-int
-TRANS(SmtSetPointers)(
-    XtransConnInfo      /* ciptr */,
-    char *              /* bufptr */
 );
 
 int

@@ -30,7 +30,7 @@
 
 #include "xf86smt.h"
 
-#define XF86SMTNAME "XFree86-SMT"
+#define XF86SMTNAME             "XFree86-SMT"
 
 #define XF86SMT_MAJOR_VERSION	1	/* current version numbers */
 #define XF86SMT_MINOR_VERSION	0
@@ -39,15 +39,16 @@
 #define XF86SMT_CLIENT_MAX      XF86SMT_DEFAULT_SIZE
 #define XF86SMT_GLOBAL_MAX      (XF86SMT_DEFAULT_SIZE * 4)
 
+
 typedef struct _XF86SmtQueryVersion {
-    CARD8	reqType;		/* always SmtReqCode */
-    CARD8	smtReqType;		/* always X_SmtQueryVersion */
+    CARD8	reqType;		/* always SmtReqCode             */
+    CARD8	smtReqType;		/* always X_XF86SmtQueryVersion  */
     CARD16	length B16;
 } xXF86SmtQueryVersionReq;
 #define sz_xXF86SmtQueryVersionReq	4
 
 typedef struct {
-    BYTE	type;			/* X_Reply */
+    BYTE	type;			/* X_Reply                       */
     BOOL	pad1;
     CARD16	sequenceNumber B16;
     CARD32	length B32;
@@ -61,39 +62,41 @@ typedef struct {
 } xXF86SmtQueryVersionReply;
 #define sz_xXF86SmtQueryVersionReply	32
 
+
 typedef struct _XF86SmtInit {
-    CARD8	reqType;		/* always SmtReqCode */
-    CARD8	smtReqType;		/* always X_SmtInit */
+    CARD8	reqType;		/* always SmtReqCode             */
+    CARD8	smtReqType;		/* always X_XF86SmtInit          */
     CARD16	length B16;
-    CARD32      size B32;	        /* requested size, in bytes */
-    CARD32      uid B32;	        /* uid of requesting process */
+    CARD32      size B32;	        /* requested size, in bytes      */
+    CARD32      uid B32;	        /* uid of requesting process     */
 } xXF86SmtInitReq;
 #define sz_xXF86SmtInitReq              12
 
 typedef struct {
-    BYTE	type;			/* X_Reply */
+    BYTE	type;			/* X_Reply                       */
     BOOL	pad1;
     CARD16	sequenceNumber B16;
     CARD32	length B32;
-    CARD32      size B32;	        /* granted size, in bytes */
-    CARD32	shmid B32;	        /* id of shared-memory segment */
-    CARD32	serverid B32;	        /* id of server's shared-memory seg. */
+    CARD32      size B32;	        /* granted size, in bytes        */
+    CARD32	shmid B32;	        /* id of shared-memory segment   */
+    CARD32	serverid B32;	        /* id of server's segment        */
     CARD32	pad3 B32;
     CARD32	pad4 B32;
     CARD32	pad5 B32;
 } xXF86SmtInitReply;
+#define sz_xXF86SmtInitReply            32
 
-#define sz_xXF86SmtOpenReply            32
+
 typedef struct _XF86SmtOpen {
-    CARD8	reqType;		/* always SmtReqCode */
-    CARD8	smtReqType;		/* always X_SmtOpen */
+    CARD8	reqType;		/* always SmtReqCode             */
+    CARD8	smtReqType;		/* always X_XF86SmtOpen          */
     CARD16	length B16;
-    CARD32      size B32;	        /* requested size, in bytes */
+    CARD32      size B32;	        /* requested size, in bytes      */
 } xXF86SmtOpenReq;
 #define sz_xXF86SmtOpenReq              8
 
 typedef struct {
-    BYTE	type;			/* X_Reply */
+    BYTE	type;			/* X_Reply                       */
     BOOL	pad1;
     CARD16	sequenceNumber B16;
     CARD32	length B32;
@@ -107,11 +110,13 @@ typedef struct {
 #define sz_xXF86SmtOpenReply            32
 
 
-				/* If you change this, visit Xtranssock.c,
+				/* If you change this, visit Xtranssmt.c,
                                    where a stub structure is used to avoid
-                                   violating X's data hiding. */
+                                   violating X's data hiding.  Also, we
+                                   assume that XF86SmtBufferEmptyEvent is
+                                   zero, again for data hiding reasons. */
 typedef struct _XF86SmtBufferEmpty {
-    BYTE        type; /* always eventBase + XF86SmtBufferEmptyEvent */
+    BYTE        type;		        /* always eventBase */
     BYTE        pad1;
     CARD16      sequenceNumber B16;
     CARD32	length B32;

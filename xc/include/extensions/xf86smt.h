@@ -23,6 +23,7 @@
  * DEALINGS IN THE SOFTWARE.
  *
  * Author: Rickard E. (Rik) Faith <faith@precisioninsight.com>
+ *
  */
 
 #ifndef _XF86SMT_H_
@@ -34,7 +35,12 @@
 #define X_XF86SmtInit                   1
 #define X_XF86SmtOpen                   2
 
-#define XF86SmtBufferEmptyEvent         0
+				/* The XF86SmtBufferEmptyEvent *MUST* be
+                                   the first event, because the Xtranssmt.c
+                                   file does not get this information and
+                                   assumes that event 0 is
+                                   XF86SmtBufferEmptyEvent. */
+#define XF86SmtBufferEmptyEvent         0 /* WARNING: MUST BE FIRST */
 #define XF86SmtNumberEvents		1
 
 #define XF86SmtClientNotLocal		0 /* Client not on local machine */

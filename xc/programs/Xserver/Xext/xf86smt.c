@@ -22,7 +22,8 @@
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
  *
- * Author: Rickard E. (Rik) Faith <faith@cs.unc.edu>
+ * Author: Rickard E. (Rik) Faith <faith@precisioninsight.com>
+ *
  */
 
 /* THIS IS NOT AN X CONSORTIUM STANDARD */
@@ -38,24 +39,14 @@
 #endif
 #define NEED_REPLIES
 #define NEED_EVENTS
-#if 0
-#include "X.h"
-#include "Xproto.h"
-#include "misc.h"
-#endif
 #include "dixstruct.h"
 #include "extnsionst.h"
-
 #define _XF86SMT_SERVER_
 #include "xf86smt.h"
 #include "xf86smtstr.h"
 #include "Xtrans.h"
 #include "osdep.h"
 #include "globals.h"
-
-#ifdef EXTMODULE
-#include "xf86_ansic.h"
-#endif
 
 typedef struct {
     int             id;
@@ -70,11 +61,6 @@ static CARD32       XF86SmtGlobalUse    = 0;
 XtransSmtSrv        *XF86SmtServerArea  = NULL;
 RESTYPE             XF86SmtSegType;
 
-#if 0
-static int          XF86SmtGeneration = 0;
-static int          XF86SmtClientPrivateIndex;
-#endif
-
 extern void XFree86SMTExtensionInit(void);
 extern void XFree86SMTWriteBufferEmptyEvent(ClientPtr client,
 					    int sequenceNumber);
@@ -85,24 +71,22 @@ static DISPATCH_PROC(ProcXF86SMTInit);
 static DISPATCH_PROC(ProcXF86SMTOpen);
 static DISPATCH_PROC(SProcXF86SMTDispatch);
 
-static void XF86SMTResetProc (ExtensionEntry *extEntry)
+/* Reset all SMT resources. */
+static void XF86SMTResetProc(ExtensionEntry *extEntry)
 {
     if (XF86SmtServerArea) {
-	if (shmctl(XF86SmtServerAreaId, IPC_RMID, NULL))
-	    ErrorF("RMID failed, errno = %d\n", errno);
-	if (shmdt(XF86SmtServerArea))
-	    ErrorF("shmdt failed, errno = %d\n", errno);
+	shmctl(XF86SmtServerAreaId, IPC_RMID, NULL);
+	shmdt(XF86SmtServerArea);
 	XF86SmtServerAreaId = -1;
 	XF86SmtServerArea   = NULL;
     }
-
-    ErrorF("******************* SMT RESET ********************\n");
 }
 
+/* Detach from our segment when the client dies.  Mark the segment as
+   destroyed again, in case a rogue client undid the mark. */
 static int XF86SMTDetachSegment(pointer value, XID shmseg)
 {
     XF86SmtResourceRec *res = value;
-    ErrorF("******************* SMT DETACH ********************\n");
 
     if (res->id != -1)                        shmctl(res->id, IPC_RMID, NULL);
     if (res->buf && res->buf != (void *)(-1)) shmdt(res->buf);
@@ -110,6 +94,7 @@ static int XF86SMTDetachSegment(pointer value, XID shmseg)
     return 0;
 }
 
+/* Initialize SMT resources. */
 void XFree86SMTExtensionInit(void)
 {
     ExtensionEntry* extEntry;
@@ -117,29 +102,31 @@ void XFree86SMTExtensionInit(void)
 
     XF86SmtServerAreaId = shmget(IPC_PRIVATE, sizeof(*XF86SmtServerArea),
 				 IPC_CREAT);
-    if (XF86SmtServerAreaId == -1) {
-	ErrorF("****************** SMT Extension Initialized **********\n");
-	return;
-    }
-    
-    if (!XF86SmtClientMin) XF86SmtClientMin = XF86SMT_CLIENT_MIN;
-    if (!XF86SmtClientMax) XF86SmtClientMax = XF86SMT_CLIENT_MAX;
-    if (!XF86SmtGlobalMax) XF86SmtGlobalMax = XF86SMT_GLOBAL_MAX;
-	
+    if (XF86SmtServerAreaId == -1) return;
+
+				/* Make world readable */
     shmctl(XF86SmtServerAreaId, IPC_STAT, &buf);
     buf.shm_perm.mode = 0644;
     shmctl(XF86SmtServerAreaId, IPC_SET, &buf);
 
+				/* Map server's area */
     XF86SmtServerArea = shmat(XF86SmtServerAreaId, 0, SHM_RND);
     if (XF86SmtServerArea == (void *)(-1)) {
-	ErrorF("****************** SMT Extension Initialized **********\n");
 	shmctl(XF86SmtServerAreaId, IPC_RMID, NULL);
 	XF86SmtServerAreaId = -1;
 	XF86SmtServerArea   = NULL;
 	return;
     }
-    
+
+				/* Set limits, if not in XF86Config */
+    if (!XF86SmtGlobalMax) XF86SmtGlobalMax = XF86SMT_GLOBAL_MAX;
+    if (!XF86SmtClientMin) XF86SmtClientMin = XF86SMT_CLIENT_MIN;
+    if (!XF86SmtClientMax) XF86SmtClientMax = XF86SMT_CLIENT_MAX;
+
+				/* Manage client's area */
     XF86SmtSegType = CreateNewResourceType(XF86SMTDetachSegment);
+
+				/* Add extension */
     if (XF86SmtSegType
 	&& (extEntry = AddExtension(XF86SMTNAME,
 				    XF86SmtNumberEvents,
@@ -150,10 +137,17 @@ void XFree86SMTExtensionInit(void)
 				    StandardMinorOpcode))) {
 	XF86SmtErrorBase = extEntry->errorBase;
 	XF86SmtEventBase = extEntry->eventBase;
-	ErrorF("****************** SMT Extension Initialized **********\n");
+	ErrorF("SMT: %dkB global; %dkB client min; %dkB client max\n",
+	       XF86SmtGlobalMax/1024,
+	       XF86SmtClientMin/1024,
+	       XF86SmtClientMax/1024);
     }
 }
 
+/* The client will sometimes set a flag requesting that an event be sent
+   when the server has read all (or part) of the buffer.  This routine
+   sends that event.  It is called in Xtranssmt.c, but is included here to
+   honor some X data-hiding conventions. */
 void XFree86SMTWriteBufferEmptyEvent(ClientPtr client, int sequenceNumber)
 {
     xXF86SmtBufferEmptyEvent ev;
@@ -165,6 +159,7 @@ void XFree86SMTWriteBufferEmptyEvent(ClientPtr client, int sequenceNumber)
     FlushClient(client, (OsCommPtr)client->osPrivate, NULL, 0);
 }
 
+/* Return version information. */
 static int ProcXF86SMTQueryVersion(ClientPtr client)
 {
     xXF86SmtQueryVersionReply rep;
@@ -180,6 +175,13 @@ static int ProcXF86SMTQueryVersion(ClientPtr client)
     return client->noClientException;
 }
 
+/* Activating SMT requires that the client:
+   1) call XF86SMTInit to initialize the shared-memory segment,
+   2) attach to the segment, and
+   3) call XF86SMTOpen to tell the server to start using SMT.
+
+   ProcXF86SMTInit performs SMT setup, but does not start using it for
+   transport. */
 static int ProcXF86SMTInit(ClientPtr client)
 {
     xXF86SmtInitReply  rep;
@@ -194,6 +196,7 @@ static int ProcXF86SMTInit(ClientPtr client)
     
     if (!(res = xalloc(sizeof(*res)))) return BadAlloc;
 
+				/* Restrict range of possible sizes */
     size = stuff->size ? stuff->size : XF86SMT_DEFAULT_SIZE;
     if (XF86SmtClientMin && size < XF86SmtClientMin) size = XF86SmtClientMin;
     if (XF86SmtClientMax && size > XF86SmtClientMax) size = XF86SmtClientMax;
@@ -207,13 +210,12 @@ static int ProcXF86SMTInit(ClientPtr client)
     rep.shmid          = shmget(IPC_PRIVATE, rep.size, IPC_CREAT);
     rep.serverid       = XF86SmtServerAreaId;
 
-    ErrorF("********** Got %d, errno = %d, size = %d\n",
-	   rep.shmid, errno, rep.size);
     if (rep.shmid == -1) {
 	xfree(res);
 	return BadAlloc;
     }
-    
+
+				/* Do resource management */
     res->id    = rep.shmid;
     res->size  = size;
     res->buf   = NULL;
@@ -222,12 +224,15 @@ static int ProcXF86SMTInit(ClientPtr client)
 
     XF86SmtGlobalUse += res->size;
 
+				/* Make client's area owned and readable
+                                   only by the client's uid */
     shmctl(rep.shmid, IPC_STAT, &buf);
     rep.size           = buf.shm_segsz;
     buf.shm_perm.uid   = stuff->uid;
     buf.shm_perm.mode  = 0600;
     shmctl(rep.shmid, IPC_SET, &buf);
 
+				/* Low-level initialization */
     if (_XSERVTransSmtInit(trans_conn, buf.shm_segsz, rep.shmid, id, client)) {
 	shmctl(rep.shmid, IPC_RMID, NULL);
 	return BadAlloc;
@@ -237,6 +242,7 @@ static int ProcXF86SMTInit(ClientPtr client)
     return client->noClientException;
 }
 
+/* ProcXF86SMTOpen completes SMT setup and starts using it for transport. */
 static int ProcXF86SMTOpen(ClientPtr client)
 {
     xXF86SmtOpenReply  rep;
@@ -263,6 +269,8 @@ static int ProcXF86SMTOpen(ClientPtr client)
     return client->noClientException;
 }
 
+/* SMT is only valid on the local machine -- fail all requests in a
+   different byte order. */
 static int SProcXF86SMTDispatch (ClientPtr client)
 {
    return XF86SmtErrorBase + XF86SmtClientNotLocal;
@@ -283,10 +291,3 @@ static int ProcXF86SMTDispatch (ClientPtr client)
 	return BadRequest;
     }
 }
-
-#ifdef EXTMODULE
-void XFree86SMTRegister()
-{
-  XSMTEventBase = &SMTEventBase; 
-}
-#endif

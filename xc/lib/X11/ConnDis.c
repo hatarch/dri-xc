@@ -280,12 +280,6 @@ _X11TransConnectDisplay (display_name, fullnamep, dpynump, screenp,
 	if( pprotocol ) Xfree(pprotocol);
 	pprotocol = copystring ("local", 5);
     }
-#ifdef XF86SMT
-    else if (strcmp (phostname, "smt") == 0) {
-	if( pprotocol ) Xfree(pprotocol);
-	pprotocol = copystring ("local", 5);
-    }
-#endif    
 #endif
 
     /*
