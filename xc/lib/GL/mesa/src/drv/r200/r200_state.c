@@ -556,7 +556,7 @@ static void r200FrontFace( GLcontext *ctx, GLenum mode )
  */
 static void r200PointSize( GLcontext *ctx, GLfloat size )
 {
-   fprintf(stderr, "%s: %f\n", __FUNCTION__, size );
+   if (0) fprintf(stderr, "%s: %f\n", __FUNCTION__, size );
 }
 
 /* =============================================================
