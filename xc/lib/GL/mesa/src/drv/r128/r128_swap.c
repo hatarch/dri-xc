@@ -47,8 +47,8 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
 {
     unsigned char        *R128MMIO = r128ctx->r128Screen->mmio;
     __DRIdrawablePrivate *dPriv    = r128ctx->driDrawable;
-    int                   nc       = dPriv->numClipRects;
-    XF86DRIClipRectPtr    c        = dPriv->pClipRects;
+    int                   nc;
+    XF86DRIClipRectPtr    c;
     int                   dst_bpp;
 
     if (r128ctx->SWonly) {
@@ -76,6 +76,11 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
     R128_FLUSH_VB(r128ctx);
 
     LOCK_HARDWARE(r128ctx);
+
+    /* Init the clip rects here in case they changed during the
+       LOCK_HARDWARE macro */
+    c  = dPriv->pClipRects;
+    nc = dPriv->numClipRects;
 
     /* Cycle through the clip rects */
     while (nc--) {

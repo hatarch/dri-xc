@@ -94,8 +94,8 @@ static void r128DDReadRGBAPixels(const GLcontext *ctx,
 #define INIT_MONO_PIXEL(p)                                                  \
     GLushort p = R128_CONTEXT(ctx)->Color;
 
-#define CLIPPIXEL(_x,_y) (_x >= minx && _x <= maxx &&                       \
-			  _y >= miny && _y <= maxy)
+#define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx &&                        \
+			  _y >= miny && _y < maxy)
 
 #define CLIPSPAN(_x,_y,_n,_x1,_n1,_i)                                       \
     if (_y < miny || _y >= maxy) _n1 = 0, _x1 = x;                          \

@@ -129,7 +129,8 @@ static void r128DDClearColor(GLcontext *ctx,
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
-    r128ctx->ClearColor = r128PackColor(32, r, g, b, a);
+    r128ctx->ClearColor = r128PackColor(r128ctx->r128Screen->depth,
+					r, g, b, a);
 }
 
 static void r128DDColor(GLcontext *ctx, 

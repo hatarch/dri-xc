@@ -48,8 +48,8 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
 {
     unsigned char        *R128MMIO = r128ctx->r128Screen->mmio;
     __DRIdrawablePrivate *dPriv    = r128ctx->driDrawable;
-    int                   nc       = dPriv->numClipRects;
-    XF86DRIClipRectPtr    c        = dPriv->pClipRects;
+    int                   nc;
+    XF86DRIClipRectPtr    c;
     int                   dst_bpp;
     CARD32                write_mask;
 
@@ -78,6 +78,11 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
     R128_FLUSH_VB(r128ctx);
 
     LOCK_HARDWARE(r128ctx);
+
+    /* Init the clip rects here in case they changed during the
+       LOCK_HARDWARE macro */
+    c  = dPriv->pClipRects;
+    nc = dPriv->numClipRects;
 
     /* Set the write mask so that we _only_ clear the Z buffer */
     R128CCE_WAIT_LOCKED(2);
@@ -156,8 +161,8 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
 {
     unsigned char        *R128MMIO = r128ctx->r128Screen->mmio;
     __DRIdrawablePrivate *dPriv    = r128ctx->driDrawable;
-    int                   nc       = dPriv->numClipRects;
-    XF86DRIClipRectPtr    c        = dPriv->pClipRects;
+    int                   nc;
+    XF86DRIClipRectPtr    c;
     int                   dst_bpp;
 
     switch (r128ctx->r128Screen->bpp) {
@@ -187,6 +192,11 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
     R128_FLUSH_VB(r128ctx);
 
     LOCK_HARDWARE(r128ctx);
+
+    /* Init the clip rects here in case they changed during the
+       LOCK_HARDWARE macro */
+    c  = dPriv->pClipRects;
+    nc = dPriv->numClipRects;
 
     /* Temporarily disable Z and stencil buffer and texture mapping modes */
     R128CCE_WAIT_LOCKED(2);

@@ -119,9 +119,10 @@ extern int   prevLockLine;
 #define BEGIN_CLIP_LOOP(CC)                                             \
     do {                                                                \
 	__DRIdrawablePrivate *_dPriv = CC->driDrawable;                 \
-	int                   _nc    = _dPriv->numClipRects;            \
+	int                   _nc;                                      \
                                                                         \
 	LOCK_HARDWARE(CC);                                              \
+	_nc = _dPriv->numClipRects;                                     \
 	while (_nc--) {                                                 \
 	    if (CC->needClip) {                                         \
 		r128SetClipRect(CC, &_dPriv->pClipRects[_nc]);          \
