@@ -89,6 +89,11 @@ static void tdfxDDInitExtensions( GLcontext *ctx )
       _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
    }
 
+#if 0
+   _mesa_enable_extension( ctx, "GL_ARB_texture_cube_map");
+   _mesa_enable_extension( ctx, "GL_NV_texture_rectangle");
+#endif
+
    if (fxMesa->haveHwStencil) {
       _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
    }
