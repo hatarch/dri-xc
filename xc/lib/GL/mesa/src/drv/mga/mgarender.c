@@ -57,8 +57,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HAVE_LINES       0
 #define HAVE_LINE_STRIPS 0
 #define HAVE_TRIANGLES   1
-#define HAVE_TRI_STRIPS  0	/* mga can, but how? */
-#define HAVE_TRI_FANS    0	/* maybe? */
+#define HAVE_TRI_STRIPS  0	/* mga can, but requires kernel changes. */
+#define HAVE_TRI_FANS    0	/* mga can, ditto (postpone for trunk merge). */
 #define HAVE_POLYGONS    0
 #define HAVE_QUADS       0
 #define HAVE_QUAD_STRIPS 0
@@ -69,7 +69,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define LOCAL_VARS mgaContextPtr mmesa = MGA_CONTEXT(ctx) 
 #define GET_CURRENT_VB_MAX_VERTS() 0 /* fix me */
-#define GET_SUBSEQUENT_VB_MAX_VERTS() MGA_BUFFER_SIZE / (mmesa->vertsize * 4);
+#define GET_SUBSEQUENT_VB_MAX_VERTS() MGA_BUFFER_SIZE / (mmesa->vertex_size * 4);
 
 #define INIT( prim ) mgaRenderRasterPrimitive( ctx, prim )
 
@@ -82,23 +82,65 @@ static void VERT_FALLBACK( GLcontext *ctx, GLuint start, GLuint count,
    MGA_CONTEXT(ctx)->setupnewinputs |= VERT_CLIP;
 }
  
+#define TAG(x) mga_##x
+#include "tnl_dd/t_dd_dmatmp.h"
 
-static void CHECK_RENDER( GLcontext *ctx, struct gl_pipeline_stage *stage )
+
+
+/**********************************************************************/
+/*                          Render pipeline stage                     */
+/**********************************************************************/
+
+
+static GLboolean mga_run_render( GLcontext *ctx,
+				  struct gl_pipeline_stage *stage )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   struct vertex_buffer *VB = &tnl->vb; 
+   GLuint i, length, flags = 0;
+
+   ctx->Driver.RenderStart( ctx );
+
+   /* Don't handle clipping or indexed vertices.
+    */
+   if (VB->ClipOrMask || mmesa->renderindex != 0 || VB->Elts) {
+      ctx->Driver.RenderFinish( ctx );
+      return GL_TRUE;
+   }
+   
+   if (ctx->Driver.BuildProjectedVertices == mgaValidateBuildProjVerts) 
+      mgaValidateBuildProjVerts( ctx, 0, 0, 0 );
+
+   mmesa->SetupNewInputs = VERT_CLIP;      
+
+   for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
+   {
+      flags = VB->Primitive[i];
+      length= VB->PrimitiveLength[i];	
+      if (length)
+	 mga_render_tab[flags & PRIM_MODE_MASK]( ctx, i, i + length, flags );
+   } 
+
+   ctx->Driver.RenderFinish( ctx );
+
+   return GL_FALSE;		/* finished the pipe */
+}
+
+
+static void mga_check_render( GLcontext *ctx, struct gl_pipeline_stage *stage )
 {
    GLuint inputs = VERT_CLIP|VERT_RGBA;
-   GLuint i;
 
    if (ctx->RenderMode == GL_RENDER) {
-      if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) {
+      if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) 
 	 inputs |= VERT_SPEC_RGB;
-      }
 
-      if (ctx->Texture._ReallyEnabled) {
-	 for (i = 0 ; i < ctx->Const.MaxTextureUnits ; i++) {
-	    if (ctx->Texture.Unit[i]._ReallyEnabled)
-	       inputs |= VERT_TEX(i);
-	 }
-      }
+      if (ctx->Texture.Unit[0]._ReallyEnabled)
+	 inputs |= VERT_TEX(0);
+
+      if (ctx->Texture.Unit[1]._ReallyEnabled)
+	 inputs |= VERT_TEX(1);
 
       if (ctx->Fog.Enabled) 
 	 inputs |= VERT_FOG_COORD;
@@ -108,7 +150,24 @@ static void CHECK_RENDER( GLcontext *ctx, struct gl_pipeline_stage *stage )
 }
 
 
-#define TAG(x) mga_##x
-#include "tnl_dd/t_dd_dmatmp.h"
+static void dtr( struct gl_pipeline_stage *stage )
+{
+   (void)stage;
+}
 
 
+const struct gl_pipeline_stage _mga_render_stage = 
+{ 
+   "mga render",
+   (_DD_NEW_SEPERATE_SPECULAR |
+    _NEW_TEXTURE|
+    _NEW_FOG|
+    _NEW_RENDERMODE),		/* re-check (new inputs) */
+   0,				/* re-run (always runs) */
+   GL_TRUE,			/* active */
+   0, 0,			/* inputs (set in check_render), outputs */
+   0, 0,			/* changed_inputs, private */
+   dtr,				/* destructor */
+   mga_check_render,		/* check - initially set to alloc data */
+   mga_run_render		/* run */
+};

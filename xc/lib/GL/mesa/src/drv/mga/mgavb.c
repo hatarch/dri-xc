@@ -40,49 +40,10 @@
 
 #include "tnl/t_context.h"
 #include "swrast_setup/swrast_setup.h"
+#include "swrast/swrast.h"
 
 #include <stdio.h>
 #include <stdlib.h>
-
-/* Can do better with integer math:
- */
-#define INTERP_UB( t, dstub, outub, inub )	\
-do {						\
-      GLfloat inf = CHAN_TO_FLOAT( inub );	\
-      GLfloat outf = CHAN_TO_FLOAT( outub );	\
-      GLfloat dstf = LINTERP( t, inf, outf );	\
-      UNCLAMPED_FLOAT_TO_CHAN( dstub, dstf );	\
-} while (0)
-
-#define INTERP_F( t, dstf, outf, inf ) dstf = LINTERP( t, inf, outf )
-
-
-#define MGA_VFMT_T0    (MGA_A|MGA_S|MGA_F)
-#define MGA_VFMT_T0T1  (MGA_A|MGA_S|MGA_F|MGA_T2)
-
-typedef void (*emit_func)( GLcontext *, GLuint, GLuint, void *, GLuint );
-
-static void copy_pv_rgba4_spec5( GLcontext *ctx, GLuint edst, GLuint esrc )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLubyte *mgaverts = (GLubyte *)mmesa->verts;
-   GLuint shift = mmesa->vertex_stride_shift;
-   mgaVertex *dst = (mgaVertex *)(mgaverts + (edst << shift));
-   mgaVertex *src = (mgaVertex *)(mgaverts + (esrc << shift));
-   dst->ui[4] = src->ui[4];
-   dst->ui[5] = src->ui[5];
-}
-
-static void copy_pv_rgba4( GLcontext *ctx, GLuint edst, GLuint esrc )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLubyte *mgaverts = (GLubyte *)mmesa->verts;
-   GLuint shift = mmesa->vertex_stride_shift;
-   mgaVertex *dst = (mgaVertex *)(mgaverts + (edst << shift));
-   mgaVertex *src = (mgaVertex *)(mgaverts + (esrc << shift));
-   dst->ui[4] = src->ui[4];
-}
-
 
 
 #define MGA_TEX1_BIT       0x1
@@ -95,149 +56,211 @@ static void copy_pv_rgba4( GLcontext *ctx, GLuint edst, GLuint esrc )
 #define MGA_MAX_SETUP      0x80
 
 static struct {
-   emit_func	        emit;
+   void                (*emit)( GLcontext *, GLuint, GLuint, void *, GLuint );
    interp_func		interp;
    copy_pv_func	        copy_pv;
    GLboolean           (*check_tex_sizes)( GLcontext *ctx );
-   GLuint               vertsize;
+   GLuint               vertex_size;
    GLuint               vertex_stride_shift;
-   GLuint               vc_format;
+   GLuint               vertex_format;
 } setup_tab[MGA_MAX_SETUP];
 
 
+#define TINY_VERTEX_FORMAT      0
+#define NOTEX_VERTEX_FORMAT     0
+#define TEX0_VERTEX_FORMAT      (MGA_A|MGA_S|MGA_F)
+#define TEX1_VERTEX_FORMAT      (MGA_A|MGA_S|MGA_F|MGA_T2)
+#define PROJ_TEX1_VERTEX_FORMAT 0
+#define TEX2_VERTEX_FORMAT      0
+#define TEX3_VERTEX_FORMAT      0
+#define PROJ_TEX3_VERTEX_FORMAT 0
+
+#define DO_XYZW (IND & MGA_XYZW_BIT)
+#define DO_RGBA (IND & MGA_RGBA_BIT)
+#define DO_SPEC (IND & MGA_SPEC_BIT)
+#define DO_FOG  (IND & MGA_FOG_BIT)
+#define DO_TEX0 (IND & MGA_TEX0_BIT)
+#define DO_TEX1 (IND & MGA_TEX1_BIT)
+#define DO_TEX2 0
+#define DO_TEX3 0
+#define DO_PTEX (IND & MGA_PTEX_BIT)
+
+			       
+#define VERTEX mgaVertex
+#define GET_VIEWPORT_MAT() 0
+#define GET_TEXSOURCE(n)  n
+#define GET_VERTEX_FORMAT() MGA_CONTEXT(ctx)->vertex_format
+#define GET_VERTEX_STORE() MGA_CONTEXT(ctx)->verts
+#define GET_VERTEX_STRIDE_SHIFT() MGA_CONTEXT(ctx)->vertex_stride_shift
+#define INVALIDATE_STORED_VERTICES() 
+
+#define HAVE_HW_VIEWPORT    0
+#define HAVE_HW_DIVIDE      0
+#define HAVE_RGBA_COLOR     0
+#define HAVE_TINY_VERTICES  0
+#define HAVE_NOTEX_VERTICES 0
+#define HAVE_TEX0_VERTICES  1
+#define HAVE_TEX1_VERTICES  1
+#define HAVE_TEX2_VERTICES  0
+#define HAVE_TEX3_VERTICES  0
+#define HAVE_PTEX_VERTICES  0
+
+#define UNVIEWPORT_VARS					\
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);		\
+   const GLfloat dx = - mmesa->drawX - SUBPIXEL_X;	\
+   const GLfloat dy = (mmesa->driDrawable->h + 		\
+		       mmesa->drawY + SUBPIXEL_Y);	\
+   const GLfloat sz = 1.0 / mmesa->depth_scale
+
+#define UNVIEWPORT_X(x)    x      + dx;
+#define UNVIEWPORT_Y(y)  - y      + dy;
+#define UNVIEWPORT_Z(z)    z * sz;
+
+#define PTEX_FALLBACK() FALLBACK(ctx, MGA_FALLBACK_TEXTURE, 1)
+
+/***********************************************************************
+ *         Generate  pv-copying and translation functions              *
+ ***********************************************************************/
+
+#define TAG(x) mga_##x
+#include "tnl_dd/t_dd_vb.c"
+
+/***********************************************************************
+ *             Generate vertex emit and interp functions               *
+ ***********************************************************************/
 
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT)
 #define TAG(x) x##_wg
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT)
 #define TAG(x) x##_wgs
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_wgt0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_wgt0t1
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
 #define TAG(x) x##_wgpt0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_wgst0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_wgst0t1
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
 #define TAG(x) x##_wgspt0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT)
 #define TAG(x) x##_wgf
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT)
 #define TAG(x) x##_wgfs
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_wgft0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_wgft0t1
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
 #define TAG(x) x##_wgfpt0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_wgfst0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_wgfst0t1
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
 #define TAG(x) x##_wgfspt0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_TEX0_BIT)
 #define TAG(x) x##_t0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_t0t1
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_FOG_BIT)
 #define TAG(x) x##_f
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_FOG_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_ft0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_FOG_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_ft0t1
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT)
 #define TAG(x) x##_g
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_SPEC_BIT)
 #define TAG(x) x##_gs
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_gt0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_gt0t1
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_gst0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_gst0t1
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_FOG_BIT)
 #define TAG(x) x##_gf
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT)
 #define TAG(x) x##_gfs
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_gft0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_gft0t1
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_gfst0
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_gfst0t1
-#include "mgavbtmp.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 
 static void init_setup_tab( void )
@@ -302,12 +325,10 @@ static void transition_to_proj_tex( GLcontext *ctx,
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mmesa->setupindex |= MGA_PTEX_BIT;
 
-   _swsetup_RenderStart( ctx );
-   ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-   ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-/*     ctx->Driver.RenderClippedLine = mgaRenderClippedLine; */
-/*     ctx->Driver.RenderClippedPolygon = mgaRenderClippedPoly; */
-   ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
+   if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
+      ctx->Driver.RenderInterp = setup_tab[mmesa->setupindex].interp;
+      ctx->Driver.RenderCopyPV = setup_tab[mmesa->setupindex].copy_pv;
+   }
 }
 
 
@@ -402,12 +423,12 @@ void mgaValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
       ctx->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
    }
 
-   if (setup_tab[ind].vc_format != mmesa->vertex_format) {
+   if (setup_tab[ind].vertex_format != mmesa->vertex_format) {
       FLUSH_BATCH(mmesa);      
       mmesa->new_state |= MGA_NEW_WARP;
       mmesa->dirty |= MGA_UPLOAD_PIPE;
-      mmesa->vertex_format = setup_tab[ind].vc_format;
-      mmesa->vertsize = setup_tab[ind].vertsize;
+      mmesa->vertex_format = setup_tab[ind].vertex_format;
+      mmesa->vertex_size = setup_tab[ind].vertex_size;
       mmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
    }
 
@@ -422,9 +443,9 @@ void mga_emit_contiguous_verts( GLcontext *ctx,
 				 GLuint count )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-   GLuint vertsize = mmesa->vertsize * 4;
-   GLuint *dest = mgaAllocDmaLow( mmesa, (count-start) * vertsize);
-   setup_tab[mmesa->setupindex].emit( ctx, start, count, dest, vertsize );
+   GLuint vertex_size = mmesa->vertex_size * 4;
+   GLuint *dest = mgaAllocDmaLow( mmesa, (count-start) * vertex_size);
+   setup_tab[mmesa->setupindex].emit( ctx, start, count, dest, vertex_size );
 }
 				   
 

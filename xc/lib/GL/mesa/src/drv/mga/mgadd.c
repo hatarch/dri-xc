@@ -110,11 +110,6 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 	 _mesa_enable_extension( ctx, "GL_MESA_experimental_agp_allocator" );
 #endif
    }
-
-   /* we don't support point parameters in hardware yet */
-   /*
-   _mesa_enable_extension( ctx, "GL_EXT_point_parameters" );
-   */
 }
 
 

@@ -40,7 +40,7 @@
 extern void mgaDDInitTriFuncs( GLcontext *ctx );
 
 extern void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode );
-#define FALLBACK( mmesa, bit, mode ) mgaFallback( mmesa->glCtx, bit, mode )
+#define FALLBACK( ctx, bit, mode ) mgaFallback( ctx, bit, mode )
 
 
 

@@ -33,12 +33,9 @@
 #include "dri_tmm.h"
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
-
 #include "mtypes.h"
-
 #include "drm.h"
 #include "mm.h"
-#include "mgavb.h"
 #include "mem.h"
 
 
@@ -74,36 +71,14 @@
 #define MGA_NEW_STENCIL 0x100
 #define MGA_NEW_CONTEXT 0x200
 
-typedef struct {
-  GLubyte	blue;
-  GLubyte       green;
-  GLubyte       red;
-  GLubyte       alpha;
-} mga_color;
-
-typedef struct {
-   GLfloat x,y,z;	        /* coordinates in screen space*/
-   GLfloat oow;			/* reciprocal homogeneous w */
-   mga_color color;		/* vertex color */
-   mga_color specular;		/* specular color, alpha is fog */
-   GLfloat tu0,tv0;		/* texture 0 */
-   GLfloat tu1,tv1;		/* texture 1 */
-} mga_vertex;
-
-/* The size of this union is no longer relevant:
+/* Use the templated vertex formats:
  */
-typedef union 
-{
-   mga_vertex v;
-   float f[16];
-   GLuint ui[16];
-   GLubyte ub4[16][4];
-} mgaVertex, *mgaVertexPtr;
-
+#define TAG(x) mga##x
+#include "tnl_dd/t_dd_vertex.h"
+#undef TAG
 
 typedef struct mga_context_t mgaContext;
 typedef struct mga_context_t *mgaContextPtr;
-
 
 typedef void (*mga_tri_func)( mgaContextPtr, mgaVertex *, mgaVertex *,
 			       mgaVertex * );
@@ -186,7 +161,7 @@ struct mga_context_t {
    char *verts;
    GLint vertex_stride_shift;
    GLuint vertex_format;		
-   GLuint vertsize;
+   GLuint vertex_size;
 
    /* Fallback rasterization functions 
     */

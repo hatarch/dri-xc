@@ -58,6 +58,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgaspan.h"
 #include "mgaioctl.h"
 #include "mgatris.h"
+#include "mgavb.h"
 #include "mgabuffers.h"
 #include "mgapixel.h"
 

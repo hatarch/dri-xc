@@ -246,7 +246,7 @@ GLboolean mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
       mmesa->dirty |= MGA_UPLOAD_CTX;
       mmesa->draw_buffer = MGA_FRONT;
       mgaXMesaSetFrontClipRects( mmesa );
-      FALLBACK( mmesa, MGA_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      FALLBACK( ctx, MGA_FALLBACK_DRAW_BUFFER, GL_FALSE );
       return GL_TRUE;
    } 
    else if (mode == GL_BACK_LEFT) 
@@ -257,12 +257,12 @@ GLboolean mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
       mmesa->draw_buffer = MGA_BACK;
       mmesa->dirty |= MGA_UPLOAD_CTX;
       mgaXMesaSetBackClipRects( mmesa );
-      FALLBACK( mmesa, MGA_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      FALLBACK( ctx, MGA_FALLBACK_DRAW_BUFFER, GL_FALSE );
       return GL_TRUE;
    }
    else 
    {
-      FALLBACK( mmesa, MGA_FALLBACK_DRAW_BUFFER, GL_TRUE );
+      FALLBACK( ctx, MGA_FALLBACK_DRAW_BUFFER, GL_TRUE );
       return GL_FALSE;
    }
 }

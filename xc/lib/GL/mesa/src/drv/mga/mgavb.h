@@ -35,6 +35,8 @@
 #define MGAVB_INC
 
 #include "mtypes.h"
+#include "mgacontext.h"
+#include "swrast/swrast.h"
 
 #define _MGA_NEW_RASTERSETUP (_NEW_TEXTURE |			\
 			       _DD_NEW_SEPERATE_SPECULAR |	\
@@ -55,5 +57,11 @@ extern void mgaFreeVB( GLcontext *ctx );
 extern void mga_emit_contiguous_verts( GLcontext *ctx,
 					GLuint start,
 					GLuint count );
+
+extern void mga_translate_vertex(GLcontext *ctx, 
+				 const mgaVertex *src, 
+				 SWvertex *dst);
+
+extern void mga_print_vertex( GLcontext *ctx, const mgaVertex *v );
 
 #endif

@@ -252,7 +252,7 @@ static void mgaDDBlendEquation(GLcontext *ctx, GLenum mode)
    /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
     * manner.  
     */
-   FALLBACK( MGA_CONTEXT(ctx), MGA_FALLBACK_LOGICOP,
+   FALLBACK( ctx, MGA_FALLBACK_LOGICOP,
 	     (ctx->Color.ColorLogicOpEnabled && 
 	      ctx->Color.LogicOp != GL_COPY));
 }
@@ -312,7 +312,7 @@ static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
 static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
 {
    FLUSH_BATCH( MGA_CONTEXT(ctx) );
-   FALLBACK( MGA_CONTEXT(ctx), MGA_FALLBACK_LOGICOP, 
+   FALLBACK( ctx, MGA_FALLBACK_LOGICOP, 
 	     (ctx->Color.ColorLogicOpEnabled && opcode != GL_COPY) );
 }
 #endif
@@ -734,7 +734,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
    }
 
    mmesa->sarea->WarpPipe = mmesa->vertex_format;
-   mmesa->sarea->vertexsize = mmesa->vertsize;
+   mmesa->sarea->vertexsize = mmesa->vertex_size;
    mmesa->sarea->dirty |= mmesa->dirty;
 
    mmesa->dirty &= (MGA_UPLOAD_CLIPRECTS|MGA_WAIT_AGE);
@@ -745,8 +745,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
  */
 static void mgaRenderMode( GLcontext *ctx, GLenum mode )
 {
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-   FALLBACK( mmesa, MGA_FALLBACK_RENDERMODE, (mode != GL_RENDER) );
+   FALLBACK( ctx, MGA_FALLBACK_RENDERMODE, (mode != GL_RENDER) );
 }
 
 
@@ -800,7 +799,7 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
       /* For some reason enable(GL_BLEND) affects ColorLogicOpEnabled.
        */
-      FALLBACK( mmesa, MGA_FALLBACK_LOGICOP,
+      FALLBACK( ctx, MGA_FALLBACK_LOGICOP,
 		(ctx->Color.ColorLogicOpEnabled && 
 		 ctx->Color.LogicOp != GL_COPY));
       break;
@@ -842,7 +841,7 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
    case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( mmesa );
 #if !defined(ACCEL_ROP)
-      FALLBACK( mmesa, MGA_FALLBACK_LOGICOP, 
+      FALLBACK( ctx, MGA_FALLBACK_LOGICOP, 
 		(state && ctx->Color.LogicOp != GL_COPY));
 #else
       mmesa->new_state |= MGA_NEW_DEPTH;
@@ -853,7 +852,7 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       if (mmesa->hw_stencil) 
 	 mmesa->new_state |= MGA_NEW_STENCIL;
       else
-	 FALLBACK( mmesa, MGA_FALLBACK_STENCIL, state );
+	 FALLBACK( ctx, MGA_FALLBACK_STENCIL, state );
    default:
       break; 
    }    

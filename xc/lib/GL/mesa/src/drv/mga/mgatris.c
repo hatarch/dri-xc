@@ -50,36 +50,21 @@ static void mgaRenderPrimitive( GLcontext *ctx, GLenum prim );
  *                 Functions to draw basic primitives                  *
  ***********************************************************************/
 
-static void mga_print_vertex( GLcontext *ctx, const mgaVertex *v )
-{
-   fprintf(stderr, "vertex at %p\n", v);
-
-   fprintf(stderr, "x %f y %f z %f oow %f\n", 
-	   v->v.x, v->v.y, v->v.z, v->v.oow);
-   fprintf(stderr, "r %d g %d b %d a %d\n", 
-	   v->v.color.red,
-	   v->v.color.green,
-	   v->v.color.blue,
-	   v->v.color.alpha);
-   
-   fprintf(stderr, "\n");
-}
-
 
 #if defined (USE_X86_ASM)
-#define EMIT_VERT( j, vb, vertsize, v )		\
+#define EMIT_VERT( j, vb, vertex_size, v )		\
    __asm__ __volatile__( "rep ; movsl"		\
 			 : "=%c" (j), "=D" (vb)	\
-			 : "0" (vertsize), 	\
+			 : "0" (vertex_size), 	\
 			   "D" ((long)vb), 	\
 			   "S" ((long)v)	\
 			 : "esi" )
 #else
-#define EMIT_VERT( j, vb, vertsize, v )		\
+#define EMIT_VERT( j, vb, vertex_size, v )		\
 do {						\
-   for ( j = 0 ; j < vertsize ; j++ )		\
+   for ( j = 0 ; j < vertex_size ; j++ )		\
       vb[j] = v->ui[j];				\
-   vb += vertsize;				\
+   vb += vertex_size;				\
 } while (0)
 #endif
 
@@ -88,14 +73,14 @@ static void __inline__ mga_draw_triangle( mgaContextPtr mmesa,
 					   mgaVertexPtr v1,
 					   mgaVertexPtr v2 )
 {
-   GLuint vertsize = mmesa->vertsize;
-   GLuint *vb = mgaAllocDmaLow( mmesa, 3 * 4 * vertsize );
+   GLuint vertex_size = mmesa->vertex_size;
+   GLuint *vb = mgaAllocDmaLow( mmesa, 3 * 4 * vertex_size );
    int j;
 
-/*     fprintf(stderr, "%s %d\n", __FUNCTION__, vertsize); */
-   EMIT_VERT( j, vb, vertsize, v0 );
-   EMIT_VERT( j, vb, vertsize, v1 );
-   EMIT_VERT( j, vb, vertsize, v2 );
+/*     fprintf(stderr, "%s %d\n", __FUNCTION__, vertex_size); */
+   EMIT_VERT( j, vb, vertex_size, v0 );
+   EMIT_VERT( j, vb, vertex_size, v1 );
+   EMIT_VERT( j, vb, vertex_size, v2 );
 }
 
 
@@ -105,17 +90,17 @@ static void __inline__ mga_draw_quad( mgaContextPtr mmesa,
 				       mgaVertexPtr v2,
 				       mgaVertexPtr v3 )
 {
-   GLuint vertsize = mmesa->vertsize;
-   GLuint *vb = mgaAllocDmaLow( mmesa, 6 * 4 * vertsize );
+   GLuint vertex_size = mmesa->vertex_size;
+   GLuint *vb = mgaAllocDmaLow( mmesa, 6 * 4 * vertex_size );
    int j;
 
 /*     fprintf(stderr, "%s %d %d %d %d\n", __FUNCTION__, v0, v1, v2, v3);  */
-   EMIT_VERT( j, vb, vertsize, v0 );
-   EMIT_VERT( j, vb, vertsize, v1 );
-   EMIT_VERT( j, vb, vertsize, v3 );
-   EMIT_VERT( j, vb, vertsize, v1 );
-   EMIT_VERT( j, vb, vertsize, v2 );
-   EMIT_VERT( j, vb, vertsize, v3 );
+   EMIT_VERT( j, vb, vertex_size, v0 );
+   EMIT_VERT( j, vb, vertex_size, v1 );
+   EMIT_VERT( j, vb, vertex_size, v3 );
+   EMIT_VERT( j, vb, vertex_size, v1 );
+   EMIT_VERT( j, vb, vertex_size, v2 );
+   EMIT_VERT( j, vb, vertex_size, v3 );
 }
 
 
@@ -123,8 +108,8 @@ static __inline__ void mga_draw_point( mgaContextPtr mmesa,
 					mgaVertexPtr tmp )
 {
    GLfloat sz = mmesa->glCtx->Point._Size * .5;
-   int vertsize = mmesa->vertsize;
-   GLuint *vb = mgaAllocDmaLow( mmesa, 6 * 4 * vertsize );
+   int vertex_size = mmesa->vertex_size;
+   GLuint *vb = mgaAllocDmaLow( mmesa, 6 * 4 * vertex_size );
    int j;
    
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
@@ -139,37 +124,37 @@ static __inline__ void mga_draw_point( mgaContextPtr mmesa,
     */
    *(float *)&vb[0] = tmp->v.x - sz;
    *(float *)&vb[1] = tmp->v.y - sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = tmp->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 
    *(float *)&vb[0] = tmp->v.x + sz;
    *(float *)&vb[1] = tmp->v.y - sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = tmp->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 
    *(float *)&vb[0] = tmp->v.x + sz;
    *(float *)&vb[1] = tmp->v.y + sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = tmp->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 
    *(float *)&vb[0] = tmp->v.x + sz;
    *(float *)&vb[1] = tmp->v.y + sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = tmp->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 
    *(float *)&vb[0] = tmp->v.x - sz;
    *(float *)&vb[1] = tmp->v.y + sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = tmp->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 
    *(float *)&vb[0] = tmp->v.x - sz;
    *(float *)&vb[1] = tmp->v.y - sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = tmp->ui[j];
 
 #if 0
@@ -183,8 +168,8 @@ static __inline__ void mga_draw_line( mgaContextPtr mmesa,
 				      mgaVertexPtr v0,
 				      mgaVertexPtr v1 )
 {
-   GLuint vertsize = mmesa->vertsize;
-   GLuint *vb = mgaAllocDmaLow( mmesa, 6 * 4 * vertsize );
+   GLuint vertex_size = mmesa->vertex_size;
+   GLuint *vb = mgaAllocDmaLow( mmesa, 6 * 4 * vertex_size );
    GLfloat dx, dy, ix, iy;
    GLfloat width = mmesa->glCtx->Line._Width;
    GLint j;
@@ -215,39 +200,39 @@ static __inline__ void mga_draw_line( mgaContextPtr mmesa,
   
    *(float *)&vb[0] = v0->v.x - ix;
    *(float *)&vb[1] = v0->v.y - iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = v0->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 
    *(float *)&vb[0] = v1->v.x + ix;
    *(float *)&vb[1] = v1->v.y + iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = v1->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 
    *(float *)&vb[0] = v0->v.x + ix;
    *(float *)&vb[1] = v0->v.y + iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = v0->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 	 
    *(float *)&vb[0] = v0->v.x - ix;
    *(float *)&vb[1] = v0->v.y - iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = v0->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 
    *(float *)&vb[0] = v1->v.x - ix;
    *(float *)&vb[1] = v1->v.y - iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = v1->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 
    *(float *)&vb[0] = v1->v.x + ix;
    *(float *)&vb[1] = v1->v.y + iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertex_size ; j++) 
       vb[j] = v1->ui[j];
-   vb += vertsize;
+   vb += vertex_size;
 
 #if 0
    v0->v.x -= LINE_X_OFFSET - TRI_X_OFFSET;
@@ -302,44 +287,10 @@ do {						\
  *              Fallback to swrast for basic primitives                *
  ***********************************************************************/
 
-/* Build an SWvertex from a hardware vertex. 
- *
- * This code is hit only when a mix of accelerated and unaccelerated
+/* This code is hit only when a mix of accelerated and unaccelerated
  * primitives are being drawn, and only for the unaccelerated
  * primitives.  
  */
-static void 
-mga_translate_vertex( GLcontext *ctx, const mgaVertex *src, SWvertex *dst)
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   dst->win[0] =   src->v.x - mmesa->drawX - SUBPIXEL_X;
-   dst->win[1] = - src->v.y + mmesa->driDrawable->h + mmesa->drawY + SUBPIXEL_Y;
-   dst->win[2] =   src->v.z / mmesa->depth_scale;
-   dst->win[3] =   src->v.oow;
-      
-   dst->color[0] = src->v.color.red;
-   dst->color[1] = src->v.color.green;
-   dst->color[2] = src->v.color.blue;
-   dst->color[3] = src->v.color.alpha;
-
-   if (mmesa->tmu_source[0] == 0) {
-      dst->texcoord[0][0] = src->v.tu0;
-      dst->texcoord[0][1] = src->v.tv0;
-      dst->texcoord[0][3] = 1.0;
-   } else {
-      dst->texcoord[1][0] = src->v.tu0;
-      dst->texcoord[1][1] = src->v.tv0;
-      dst->texcoord[1][3] = 1.0;
-   }
-
-   dst->texcoord[1][0] =  src->v.tu1;
-   dst->texcoord[1][1] =  src->v.tv1;
-   dst->texcoord[1][3] = 1.0;
-
-   dst->pointSize = ctx->Point._Size;
-}
-
 
 static void 
 mga_fallback_tri( mgaContextPtr mmesa, 
@@ -740,17 +691,17 @@ static void mgaFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 				       GLuint n )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLuint vertsize = mmesa->vertsize;
-   GLuint *vb = mgaAllocDmaLow( mmesa, (n-2) * 3 * 4 * vertsize );
+   GLuint vertex_size = mmesa->vertex_size;
+   GLuint *vb = mgaAllocDmaLow( mmesa, (n-2) * 3 * 4 * vertex_size );
    GLubyte *vertptr = (GLubyte *)mmesa->verts;			
    const GLuint vertshift = mmesa->vertex_stride_shift;       	
    const GLuint *start = (const GLuint *)VERT(elts[0]);
    int i,j;
 
    for (i = 2 ; i < n ; i++) {
-      EMIT_VERT( j, vb, vertsize, start );
-      EMIT_VERT( j, vb, vertsize, VERT(elts[i-1]) );
-      EMIT_VERT( j, vb, vertsize, VERT(elts[i]) );
+      EMIT_VERT( j, vb, vertex_size, start );
+      EMIT_VERT( j, vb, vertex_size, VERT(elts[i-1]) );
+      EMIT_VERT( j, vb, vertex_size, VERT(elts[i]) );
    }
 }
 
@@ -1016,6 +967,4 @@ void mgaDDInitTriFuncs( GLcontext *ctx )
    ctx->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
    ctx->Driver.BuildProjectedVertices   = mgaValidateBuildProjVerts;
    ctx->Driver.MultipassFunc		= NULL;
-
-   (void) mga_print_vertex;
 }

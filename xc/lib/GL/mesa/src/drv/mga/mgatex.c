@@ -37,6 +37,7 @@
 #include "mgacontext.h"
 #include "mgatex.h"
 #include "mgaregs.h"
+#include "mgatris.h"
 #include "mgaioctl.h"
 
 #include "enums.h"
@@ -321,7 +322,7 @@ static void mgaUpdateTextureEnvG200( GLcontext *ctx )
       t->Setup[MGA_TEXREG_CTL] &= ~TMC_tmodulate_enable;
       break;
    case GL_BLEND:
-      t->ctx->Fallback |= MGA_FALLBACK_TEXTURE;
+      FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
       break;
    default:
       break;
@@ -402,8 +403,10 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
       break;
 
    case GL_BLEND:
-      if (mmesa->blend_flags) 
-	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+      if (mmesa->blend_flags) {
+	 FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
+	 return;
+      }
 
       /* Do singletexture GL_BLEND with 'all ones' env-color
        * by using both texture units.  Multitexture gl_blend
@@ -450,19 +453,19 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
 
    if (enabled != TEXTURE0_2D) {
       if (enabled)
-	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+	 FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
       return;
    }
 
    if ( !tObj || tObj != ctx->Texture.Unit[source].Current2D ) {
-      mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+      FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
       return;
    }
 
    if ( !tObj->DriverData ) {
       mgaCreateTexObj( mmesa, tObj );
       if ( !tObj->DriverData ) {
-	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+	 FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
 	 return;		
       }
    }
@@ -497,7 +500,7 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
 void mgaUpdateTextureState( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   mmesa->Fallback &= ~MGA_FALLBACK_TEXTURE;
+   FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_FALSE );
 
    if (mmesa->CurrentTexObj[0]) {
       mmesa->CurrentTexObj[0]->bound = 0;
