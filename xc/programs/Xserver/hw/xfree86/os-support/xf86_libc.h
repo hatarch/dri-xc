@@ -421,6 +421,10 @@ typedef int xf86key_t;
 #define chown(a,b,c)            xf86chown(a,b,c)
 #undef geteuid
 #define geteuid                 xf86geteuid
+#undef getegid
+#define getegid                 xf86getegid
+#undef getpid
+#define getpid                  xf86getpid
 #undef mknod
 #define mknod(a,b,c)            xf86mknod(a,b,c)
 #undef sleep
