@@ -352,14 +352,16 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
     *
     * --> What about the dcache??? 
     */
-   pI810DRI->agpHandle = drmAgpAlloc(pI810->drmSubFD, pScrn->videoRam * 1024);
+   pI810DRI->agpHandle = drmAgpAlloc(pI810->drmSubFD,
+				     pScrn->videoRam * 1024,
+				     0, NULL);
    if(pI810DRI->agpHandle == 0) {
       ErrorF("drmAgpAlloc failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
 
-#if 1
+#if 0
    {
       struct {
 	 unsigned long handle;   /* From drm_agp_buffer */
@@ -517,7 +519,7 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
   pI810DRI->cpp=pI810->cpp;
 
   pI810DRI->fbOffset=0;
-  pI810DRI->fbStride=pI810->cpp*pScrn->displayWidth;
+  pI810DRI->fbStride=pI810->auxPitch;
   pI810DRI->bitsPerPixel = pScrn->bitsPerPixel;
 
 
@@ -542,15 +544,17 @@ static void I810LostContext( ScreenPtr pScreen )
   I810Ptr pI810 = I810PTR(pScrn);
   I810RingBuffer *ring = &(pI810->LpRing);
 
+  if (I810_DEBUG&DEBUG_VERBOSE_RING) 
+     ErrorF("I810LostContext, old ring (%x,%x) ", ring->head, ring->tail);
 
-  ErrorF("I810LostContext, old ring (%x,%x) ", ring->head, ring->tail);
   ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
   ring->tail = INREG(LP_RING + RING_TAIL);
   ring->space = ring->head - (ring->tail+8);
   if (ring->space < 0) 
      ring->space += ring->mem.Size;
-  ErrorF("new ring (%x,%x)\n", ring->head, ring->tail);
- 
+  
+  if (I810_DEBUG&DEBUG_VERBOSE_RING) 
+     ErrorF("new ring (%x,%x)\n", ring->head, ring->tail);
 }
 
 static void
@@ -562,14 +566,16 @@ I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
        (newContextType==DRI_2D_CONTEXT)) { /* Entering from Wakeup */
 /*      I810SwapContextPrivate(pScreen); */
 
-      ErrorF("Case 1 ");
+/*        ErrorF("Case 1 "); */
       I810LostContext(pScreen);
    }
-   if ((syncType==DRI_2D_SYNC) && (oldContextType==DRI_NO_CONTEXT) &&
+   else if ((syncType==DRI_2D_SYNC) && (oldContextType==DRI_NO_CONTEXT) &&
        (newContextType==DRI_2D_CONTEXT)) { /* Exiting from Block Handler */
-      ErrorF("Case 2 ");
+/*        ErrorF("Case 2 "); */
       I810LostContext(pScreen);
    }
+   else 
+      ErrorF("Case 3");
 }
 
 static void
@@ -578,8 +584,21 @@ I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
   ScreenPtr pScreen = pWin->drawable.pScreen;
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   I810Ptr pI810 = I810PTR(pScrn);
+  BoxPtr pbox = REGION_RECTS(prgn);
+  int nbox = REGION_NUM_RECTS(prgn);
 
-  /* TODO: It looks nicer if the buffers start out black */
+  I810SetupForSolidFill(pScrn, 0, GXcopy, -1);
+  while (nbox--) {
+    I810SelectBuffer(pScrn, I810_BACK);
+    I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
+				pbox->x2-pbox->x1, pbox->y2-pbox->y1);
+    I810SelectBuffer(pScrn, I810_DEPTH);
+    I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
+				pbox->x2-pbox->x1, pbox->y2-pbox->y1);
+    pbox++;
+  }
+  I810SelectBuffer(pScrn, I810_FRONT);
+
 
   pI810->AccelInfoRec->NeedToSync = TRUE;
 }
@@ -592,6 +611,8 @@ I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
  * KW: as SelectBuffer doesn't mean anything on i810, may have to hard
  * code the accel commands into this routine.  For the moment, do
  * nothing.
+ *
+ * KW: can you believe that this is called even when a 2d window moves?
  */
 static void
 I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
@@ -606,6 +627,7 @@ I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
   int xdir, ydir;
   int dx, dy, w, h;
   DDXPointPtr pptSrc;
+
 
   pbox = REGION_RECTS(prgnSrc);
   nbox = REGION_NUM_RECTS(prgnSrc);
@@ -692,10 +714,15 @@ I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
     xdir = 1;
   }
 
+  /* SelectBuffer isn't really a good concept for the i810.
+   */
+  I810EmitFlush(pScrn);
   I810SetupForScreenToScreenCopy(pScrn, xdir, ydir, GXcopy, -1, -1);
   while (nbox--) {
     w=pbox->x2-pbox->x1+1;
     h=pbox->y2-pbox->y1+1;
+    ErrorF( "MoveBuffers %d,%d %dx%d dx: %d dy: %d\n",
+	    pbox->x1, pbox->y1, w, h, dx, dy);
     I810SelectBuffer(pScrn, I810_BACK);
     I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
 				     pbox->x1+dx, pbox->y1+dy, w, h);
@@ -705,6 +732,7 @@ I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
     pbox++;
   }
   I810SelectBuffer(pScrn, I810_FRONT);
+  I810EmitFlush(pScrn);
 
   if (pboxNew2) {
     DEALLOCATE_LOCAL(pptNew2);

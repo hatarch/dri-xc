@@ -76,6 +76,7 @@ int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size )
 #define NAME "i810"
 
 extern int xf86open(const char *path, int flags, ...);
+extern int xf86close(int fd );
 extern int xf86ioctl(int fd, unsigned long request, pointer argp);
 extern int xf86errno;
 
@@ -163,7 +164,7 @@ void I810FreeGARTMemory( ScrnInfoPtr pScrn )
    I810Ptr pI810 = I810PTR(pScrn);
 
    if (pI810->gartfd != -1) {
-      close( pI810->gartfd );
+      xf86close( pI810->gartfd );
       pI810->gartfd = -1;
    }
 }

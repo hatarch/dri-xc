@@ -68,7 +68,7 @@ int I810_DEBUG = (0
 /*  		  | DEBUG_VERBOSE_MSG */
 /*  		  | DEBUG_NO_OUTRING */
 /*  		  | DEBUG_NO_OUTREG */
-		  | DEBUG_VERBOSE_API
+/*  		  | DEBUG_VERBOSE_API */
 		  );
 #endif
 
@@ -235,20 +235,25 @@ I810USec( void )
 
 
 void
-_I810RefreshLpRing( void )
+_I810RefreshLpRing( int needed )
 {
 	struct i810_ring_buffer *ring = &(i810glx.LpRing);
-
-	fprintf(stderr, "_I810RefreshLpRing, old ring (%x,%x) ", 
-		ring->head, ring->tail);
-
+	struct i810_ring_buffer old = i810glx.LpRing;
+	
 	ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
 	ring->tail = INREG(LP_RING + RING_TAIL);
 	ring->space = ring->head - (ring->tail+8);
 	if (ring->space < 0) 
 		ring->space += ring->mem.Size;
 	
-	fprintf(stderr, "new ring (%x,%x)\n", ring->head, ring->tail);
+	if (!needed && old.tail != ring->tail) {
+		fprintf(stderr, 
+			"_I810RefreshLpRing, "
+			"needed %d old (%x,%x) new (%x,%x)\n", 
+			needed, 
+			old.head, old.tail,
+			ring->head, ring->tail);
+	}
 }
 
 int

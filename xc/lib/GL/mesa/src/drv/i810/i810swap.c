@@ -36,25 +36,21 @@ static int i810BackToFront( i810ContextPtr imesa )
    if( nbox ) 
    {
       int i;
-      int xorg = dPriv->x;
-      int yorg = dPriv->y;
       int pitch = i810Screen->auxPitch;
       int ofs = i810Screen->backOffset; 
-      unsigned int BR13 = ((i810Screen->width * i810Screen->cpp) |
+      unsigned int BR13 = ((i810Screen->fbStride) |
 			   (0xCC << 16));
 
 
       for (i=0; i < nbox; i++, pbox++) {
-	 int x = pbox->x1 - xorg;
-	 int y = pbox->y1 - yorg;
 	 int w = pbox->x2 - pbox->x1;
 	 int h = pbox->y2 - pbox->y1;
 
-	 int start = ofs + x*i810Screen->cpp + y*pitch;
+	 int start = ofs + pbox->x1*i810Screen->cpp + pbox->y1*pitch;
 	 int dst = pbox->x1*i810Screen->cpp + pbox->y1*i810Screen->fbStride;
-
-	 fprintf(stderr, "i810BackToFront %d,%d-%dx%d to %d,%d\n",
-		 x,y,w,h,pbox->x1,pbox->y1);
+	 
+	 fprintf(stderr, "i810BackToFront %d,%d-%dx%d\n",
+		 pbox->x1,pbox->y1,w,h);
 
 	 {
 	    BEGIN_BATCH( 6 );
@@ -223,7 +219,7 @@ void i810SwapBuffers( i810ContextPtr imesa )
 
    i810SendDmaFlush();
 
-   if ( i810glx.boxes ) 
+/*     if ( i810glx.boxes )  */
       i810PerformanceBoxes( imesa );
 
    i810BackToFront( imesa );

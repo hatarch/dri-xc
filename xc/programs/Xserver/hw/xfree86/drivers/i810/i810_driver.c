@@ -255,6 +255,23 @@ static const char *driSymbols[] = {
 #endif
 
 
+static int i810_pitches[] = {
+   512,
+   1024,
+   2048,
+   4096,
+   0
+};
+
+static int i810_pitch_flags[] = {
+    0x0,
+    0x1,
+    0x2,
+    0x3,
+    0
+};
+
+
 #ifndef I810_DEBUG
 int I810_DEBUG = (0
 /*     		  | DEBUG_ALWAYS_SYNC  */
@@ -700,8 +717,9 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 
    i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
 			 pScrn->display->modes, clockRanges,
-			 0, 320, 1600,
-			 64*pScrn->bitsPerPixel, 200, 1200,
+/*  			 0, 320, 1600, 64*pScrn->bitsPerPixel,  */
+			 i810_pitches, 0, 0, 64*pScrn->bitsPerPixel,
+			 200, 1200,
 			 pScrn->display->virtualX, pScrn->display->virtualY,
 			 pI810->FbMapSize, LOOKUP_BEST_REFRESH);
 
@@ -1461,12 +1479,6 @@ I810LoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
    }
 }
 
-struct { int pitch; CARD32 bits; } i810_dest_pitch[] = {
-   { 512, 0x0 },
-   { 1024, 0x1 },
-   { 2048, 0x2 },
-   { 4096, 0x3 }
-};
 
 
 
@@ -1646,7 +1658,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
 
    if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {     
-      if (I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 4096 )) {
+      if (I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 64*4096 )) {
 
 	 if (I810_DEBUG & DEBUG_VERBOSE_MEMORY)
 	    ErrorF( "ring buffer at local %lx\n", 
@@ -1691,12 +1703,12 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       int width = MemBox.x2 * pI810->cpp;
       int i;
       
-      for (i = 0 ; i < Elements(i810_dest_pitch) ; i++) 
-	 if (width < i810_dest_pitch[i].pitch) 
+      for (i = 0 ; i < Elements(i810_pitches) ; i++) 
+	 if (width <= i810_pitches[i]) 
 	    break;
 
-      if (i < Elements(i810_dest_pitch)) {
-	 int sz = i810_dest_pitch[i].pitch * MemBox.y2;
+      if (i < Elements(i810_pitches)) {
+	 int sz = i810_pitches[i] * MemBox.y2;
 	 if (I810AllocLow( &(pI810->BackBuffer), &(pI810->SysMem), sz) &&
 	     (I810AllocLow( &(pI810->DepthBuffer), &(pI810->DcacheMem), sz) ||
 	      I810AllocLow( &(pI810->DepthBuffer), &(pI810->SysMem), sz)))
@@ -1705,8 +1717,8 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 	     */
 	    I810AllocLow( &(pI810->TexMem), &(pI810->SysMem),
 			  pI810->SysMem.Size);
-	    pI810->auxPitch = i810_dest_pitch[i].pitch;
-	    pI810->auxPitchBits = i810_dest_pitch[i].bits;
+	    pI810->auxPitch = i810_pitches[i];
+	    pI810->auxPitchBits = i810_pitch_flags[i];
 	 }
 	 else 
 	 {

@@ -507,15 +507,17 @@ static void i810DmaExecute( GLuint *code, int dwords )
 
 void i810EmitScissorValues( i810ContextPtr imesa )
 {
+   int x1 = imesa->clipMinX - imesa->driDrawable->x;
+   int y1 = imesa->clipMinY - imesa->driDrawable->y;
+   int x2 = imesa->clipMaxX - imesa->driDrawable->x;
+   int y2 = imesa->clipMaxY - imesa->driDrawable->y;
+
    if (I810_DEBUG&DEBUG_VERBOSE_API)
       fprintf(stderr, "i810EmitScissorValues %d,%d - %d,%d\n",
-	      imesa->clipMinX, imesa->clipMinY,
-	      imesa->clipMaxX, imesa->clipMaxY);
+	      x1,y1,x2,y2);
 
-   imesa->ClipSetup[I810_CLIPREG_SCI1] = (imesa->clipMinX |
-					  (imesa->clipMinY << 16));
-   imesa->ClipSetup[I810_CLIPREG_SCI2] = (imesa->clipMaxX |
-					  (imesa->clipMaxY << 16));
+   imesa->ClipSetup[I810_CLIPREG_SCI1] = (x1 | (y1 << 16));
+   imesa->ClipSetup[I810_CLIPREG_SCI2] = (x2 | (y2 << 16));
    imesa->ClipSetup[I810_CLIPREG_SC] = ( GFX_OP_SCISSOR |
 					 SC_UPDATE_SCISSOR |
 					 imesa->needClip );
@@ -544,11 +546,11 @@ static void i810DDPrintDirty( const char *msg, GLuint state )
  */
 void i810EmitHwStateLocked( i810ContextPtr imesa )
 {
-   if (I810_DEBUG&DEBUG_VERBOSE_API)
+   if (/*  (I810_DEBUG&DEBUG_VERBOSE_API) && */ imesa->dirty)
       i810DDPrintDirty( "i810EmitHwStateLocked", imesa->dirty );
 
 /*     if (imesa->dirty & I810_REFRESH_RING)  */
-      _I810RefreshLpRing();  
+      _I810RefreshLpRing(imesa->dirty);  
 
    if (imesa->dirty & I810_REQUIRE_QUIESCENT) {
       /* Sync the ringbuffer before touching texture memory after

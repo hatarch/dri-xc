@@ -354,6 +354,10 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
    x1 = x0 + dPriv->w;
    y1 = y0 + dPriv->h;
    
+   fprintf(stderr, "Emit (win moved) dpriv %d,%d %dx%d\n",
+	   dPriv->x, dPriv->y,
+	   dPriv->w, dPriv->h);
+
    if (x0 < 0) x0 = 0;
    if (y0 < 0) y0 = 0;
    if (x1 > i810Screen->width-1) x1 = i810Screen->width-1;
@@ -366,8 +370,8 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
 
    /* Real origin of the window - may be offscreen
     */
-   imesa->BufferSetup[I810_DESTREG_DR4] = ((dPriv->y<<16) | dPriv->x);
-   imesa->dirty |= I810_UPLOAD_BUFFERS;
+   imesa->BufferSetup[I810_DESTREG_DR4] = ((dPriv->y<<16) | 
+					   (((unsigned int)dPriv->x)&0xFFFF));
 
    switch (dPriv->numClipRects) {
    case 0:
@@ -376,7 +380,6 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
       imesa->clipMinY=dPriv->y;
       imesa->clipMaxY=dPriv->y+dPriv->h;
       imesa->needClip=0;
-      imesa->dirty |= I810_EMIT_CLIPRECT;
       break;
    case 1:
       imesa->clipMinX=dPriv->pClipRects[0].x1;
@@ -384,19 +387,17 @@ static void i810XMesaWindowMoved( XMesaContext xmc )
       imesa->clipMinY=dPriv->pClipRects[0].y1;
       imesa->clipMaxY=dPriv->pClipRects[0].y2;
       imesa->needClip=0;
-      imesa->dirty |= I810_EMIT_CLIPRECT;
       break;
    default:
       imesa->needClip=1;
    }
+   imesa->dirty |= (I810_UPLOAD_BUFFERS | I810_EMIT_CLIPRECT);
 }
 
 
 /* This looks buggy to me - the 'b' variable isn't used anywhere...
  * Hmm - It seems that the drawable is already hooked in to
  * driDrawablePriv.  
- *
- * But why are we doing context initialization here???
  */
 GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 {
@@ -441,11 +442,14 @@ void i810XMesaUpdateState(XMesaContext xmc, int windowMoved)
 					  sizeof(XF86DRISAREARec));
    int me = dPriv->driContextPriv->hHWContext;
 
-
-   fprintf(stderr, 
-	   "i810XMesaUpdateState: wmoved %d me: %d ring: %d ctx: %d tex: %d\n",
-	   windowMoved, me, saPriv->ringOwner, saPriv->ctxOwner, 
-	   saPriv->texOwner);
+   if (saPriv->ringOwner != me ||
+       saPriv->ctxOwner != me || 
+       saPriv->texOwner != me || 
+       windowMoved)
+      fprintf(stderr, 
+	      "i810XMesaUpdateState: wmoved %d me: %d ring: %d ctx: %d tex: %d\n",
+	      windowMoved, me, saPriv->ringOwner, saPriv->ctxOwner, 
+	      saPriv->texOwner);
 
    /* If another client has touched the ringbuffer, need to update 
     * where we think the pointers are:
@@ -464,6 +468,8 @@ void i810XMesaUpdateState(XMesaContext xmc, int windowMoved)
       i810glx.c_ctxlost++;
       imesa->reg_dirty = ~0;
       imesa->dirty |= I810_UPLOAD_CTX;
+      imesa->dirty |= I810_EMIT_CLIPRECT;
+      imesa->dirty |= I810_UPLOAD_BUFFERS;
    }
 
    /* There is no managment of sharing texture space between
@@ -480,8 +486,9 @@ void i810XMesaUpdateState(XMesaContext xmc, int windowMoved)
 
    /* If the window moved, may need to set a new cliprect now.
     */
-   if (windowMoved) 
+   if (windowMoved) {
       i810XMesaWindowMoved( xmc );
+   }
 
    saPriv->ctxOwner=me;
    saPriv->texOwner=me;

@@ -146,7 +146,7 @@ extern void i810EmitHwStateLocked( i810ContextPtr imesa );
     DEBUG_CHECK_LOCK();							\
     DRM_LIGHT_LOCK_RETURN(sPriv->fd, &sPriv->pSAREA->lock,		\
 		   dPriv->driContextPriv->hHWContext, __ret);		\
-    fprintf(stderr, "LOCK in %s\n", __FUNCTION__);	\
+    if (0) fprintf(stderr, "LOCK in %s\n", __FUNCTION__);	\
     if (__ret) __ret=1;							\
     stamp=dPriv->lastStamp;						\
     XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv);		\
@@ -162,7 +162,7 @@ extern void i810EmitHwStateLocked( i810ContextPtr imesa );
     __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
     __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
 /*      i810XMesaSetSAREA(gCC);	 */					\
-    fprintf(stderr, "UNLOCK in %s\n", __FUNCTION__);	\
+    if (0) fprintf(stderr, "UNLOCK in %s\n", __FUNCTION__);	\
     DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,				\
 	       dPriv->driContextPriv->hHWContext);			\
     DEBUG_RESET();							\

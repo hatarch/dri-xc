@@ -558,6 +558,18 @@ I810SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 }
 
 
+void 
+I810EmitFlush( ScrnInfoPtr pScrn )
+{
+   I810Ptr pI810 = I810PTR(pScrn);
+   
+   BEGIN_LP_RING(2);
+   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+   OUT_RING( 0 );
+   ADVANCE_LP_RING();
+}
+
+
 
 void 
 I810SelectBuffer(ScrnInfoPtr pScrn, int buffer)

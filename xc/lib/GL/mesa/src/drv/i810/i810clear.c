@@ -6,6 +6,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 #include "mm.h"
 #include "i810lib.h"
@@ -32,12 +33,21 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    GLushort c;
    GLuint zval;
 
+   static GLushort ccol = 0;
+
+
+   
+   if (!ccol) {
+      srand((int)getpid());
+      ccol = 1+(int) (65535.0*rand()/(RAND_MAX+1.0));
+   }
+
    i810Msg(10, "i810Clear( %i, %i, %i, %i, %i )\n",
 	   mask, x, y, width, height );
 	
    c = imesa->ClearColor;
+   c = ccol;
    zval = (GLuint) (ctx->Depth.Clear * DEPTH_SCALE);
-
 
 
    do {
@@ -73,9 +83,9 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    y = dPriv->pClipRects[_nc].y1;
 	    height = dPriv->pClipRects[_nc].y2 - y;
 	 } else {
-	    x = 0;
+	    x = dPriv->x;
 	    width = dPriv->w;
-	    y = 0;
+	    y = dPriv->y;
 	    height = dPriv->h;
 	 }
 
@@ -89,14 +99,14 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    if ( y + height > cy + cheight ) height = cy + cheight - y;
 
 	    fprintf(stderr, "clear clipped rect %d,%d %dx%d\n", 
-		    x,y,x+width,y+height);
+		    x,y,width,height);
 
 	    if (width <= 0 || height <= 0)
 	       continue;
 
 	 }
 	 else
-	    fprintf(stderr, "clear rect %d,%d %dx%d\n", x,y,x+width,y+height);
+	    fprintf(stderr, "clear rect %d,%d %dx%d\n", x,y,width,height);
 
 	    
 	 /* color buffer */

@@ -129,7 +129,7 @@ typedef struct i810_batch_buffer {
  */
 
 
-extern void _I810RefreshLpRing( void );
+extern void _I810RefreshLpRing( int needed );
 extern int _I810WaitLpRing( int n, int timeout_usec );
 extern int _I810Sync( void );
 

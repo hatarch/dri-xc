@@ -250,6 +250,8 @@ extern void I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y,
 
 extern void I810SelectBuffer(ScrnInfoPtr pScrn, int buffer);
 
+extern void I810EmitFlush(ScrnInfoPtr pScrn);
+
 
 #define minb(p) *(volatile CARD8 *)(pI810->MMIOBase + (p))
 #define moutb(p,v) *(volatile CARD8 *)(pI810->MMIOBase + (p)) = (v)
