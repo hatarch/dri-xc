@@ -37,13 +37,23 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-/* FIXME: This is endian-specific */
+#include <Xarch.h>
+
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+typedef struct {
+    GLubyte a;
+    GLubyte r;
+    GLubyte g;
+    GLubyte b;
+} r128Color;
+#else	/* little endian */
 typedef struct {
     GLubyte b;
     GLubyte g;
     GLubyte r;
     GLubyte a;
 } r128Color;
+#endif	/* X_BYTE_ORDER */
 
 /* Single texture vertex, single x86 cache line.
  *

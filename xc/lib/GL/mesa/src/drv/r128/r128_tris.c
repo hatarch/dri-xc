@@ -49,6 +49,15 @@ static struct {
     quad_func     quad;
 } rast_tab[0x10];
 
+#if X_BYTE_ORDER ==  X_BIG_ENDIAN
+#define R128_COLOR(to, from)                                                \
+do {                                                                        \
+    (to)[0] = (from)[3];                                                    \
+    (to)[1] = (from)[0];                                                    \
+    (to)[2] = (from)[1];                                                    \
+    (to)[3] = (from)[2];                                                    \
+} while (0)
+#else	/* little endian */
 #define R128_COLOR(to, from)                                                \
 do {                                                                        \
     (to)[0] = (from)[2];                                                    \
@@ -56,6 +65,7 @@ do {                                                                        \
     (to)[2] = (from)[0];                                                    \
     (to)[3] = (from)[3];                                                    \
 } while (0)
+#endif	/* X_BYTE_ORDER */
 
 #define IND (0)
 #define TAG(x) x
