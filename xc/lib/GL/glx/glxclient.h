@@ -112,7 +112,7 @@ struct __DRIdisplayRec {
     /*
     ** Opaque pointer to private per display direct rendering data.
     ** NULL if direct rendering is not supported on this display.  Never
-    ** dereference by this code.
+    ** dereferenced in libGL.
     */
     void *private;
 };
@@ -148,9 +148,15 @@ struct __DRIscreenRec {
 				  void *drawablePrivate);
 
     /*
+    ** XXX in the future, implement this:
+    void *(*createPBuffer)(Display *dpy, int scrn, GLXPbuffer pbuffer,
+			   GLXFBConfig config, __DRIdrawable *pdraw);
+    **/
+
+    /*
     ** Opaque pointer to private per screen direct rendering data.  NULL
     ** if direct rendering is not supported on this screen.  Never
-    ** dereference by this code.
+    ** dereferenced in libGL.
     */
     void *private;
 };
@@ -167,6 +173,8 @@ struct __DRIcontextRec {
 
     /*
     ** Method to bind a DRI drawable to a DRI graphics context.
+    ** XXX in the future, also pass a 'read' GLXDrawable for
+    ** glXMakeCurrentReadSGI() and GLX 1.3's glXMakeContextCurrent().
     */
     Bool (*bindContext)(Display *dpy, int scrn, GLXDrawable draw,
 			GLXContext gc);
@@ -180,16 +188,15 @@ struct __DRIcontextRec {
     /*
     ** Opaque pointer to private per context direct rendering data.
     ** NULL if direct rendering is not supported on the display or
-    ** screen used to create this context.  Never dereference by this
-    ** code.
+    ** screen used to create this context.  Never dereferenced in libGL.
     */
     void *private;
 };
 
 /*
 ** Drawable dependent methods.  This structure is initialized during the
-** (*createDrawable)() call.  These methods are not currently called
-** from GLX 1.2, but could be used in GLX 1.3.
+** (*createDrawable)() call.  createDrawable() is not called by libGL at
+** this time.  It's currently used via the dri_mesa.c glue code instead.
 */
 struct __DRIdrawableRec {
     /*
@@ -205,8 +212,7 @@ struct __DRIdrawableRec {
     /*
     ** Opaque pointer to private per drawable direct rendering data.
     ** NULL if direct rendering is not supported on the display or
-    ** screen used to create this drawable.  Never dereference by this
-    ** code.
+    ** screen used to create this drawable.  Never dereferenced in libGL.
     */
     void *private;
 };
