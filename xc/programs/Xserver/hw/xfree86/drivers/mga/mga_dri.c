@@ -108,6 +108,8 @@ Bool MgaInitDma(ScrnInfoPtr pScrn, int prim_size)
       return FALSE;
    }
 
+   ErrorF("sending chipset %d\n", init.chipset);
+
    init.frontOffset = pMGADRI->frontOffset;
    init.backOffset = pMGADRI->backOffset;
    init.depthOffset = pMGADRI->depthOffset;
@@ -527,11 +529,11 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
       drmVersionPtr version = drmGetVersion(pMGA->drmSubFD);
       if (version) {
          if (version->version_major != 2 ||
-             version->version_minor != 0 ||
+             version->version_minor != 1 ||
              version->version_patchlevel < 0) {
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
-                       "[drm] MGADRIScreenInit failed (DRM version = %d.%d.%d, expected 2.0.x).  Disabling DRI.\n",
+                       "[drm] MGADRIScreenInit failed (DRM version = %d.%d.%d, expected 2.1.x).  Disabling DRI.\n",
                        version->version_major,
                        version->version_minor,
                        version->version_patchlevel);
