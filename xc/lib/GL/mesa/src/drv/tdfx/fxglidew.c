@@ -100,6 +100,18 @@ FX_grGetInteger(fxMesaContext fxMesa, FxU32 pname)
 }
 
 
+const char *
+FX_grGetString(fxMesaContext fxMesa, FxU32 pname)
+{
+    const char *s;
+    BEGIN_BOARD_LOCK(fxMesa);
+    s = grGetString(pname);
+    END_BOARD_LOCK(fxMesa);
+    return s;
+}
+
+
+
 /* Wrapper for grColorMask() and grColorMaskExt().
  */
 void

@@ -123,10 +123,12 @@ typedef GrContext_t FX_GrContext_t;
 #define FX_ZDEPTH_MAX 0x100
 
 /*
- * Genral warper functions for Glide2/Glide3:
+ * General warper functions for Glide2/Glide3:
  */
 extern FxI32 FX_grGetInteger_NoLock(FxU32 pname);
 extern FxI32 FX_grGetInteger(fxMesaContext fxMesa, FxU32 pname);
+
+extern const char *FX_grGetString(fxMesaContext fxMesa, FxU32 pname);
 
 /*
  * Glide2 emulation on Glide3:
@@ -474,6 +476,7 @@ extern void FX_grGlideGetVersion(fxMesaContext fxMesa, char *buf);
 	  END_BOARD_LOCK();		\
 	} while (0)
 #endif
+
 /*
  * Performance statistics
  */
