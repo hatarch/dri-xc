@@ -27,6 +27,14 @@
 
 /* THIS IS NOT AN X CONSORTIUM STANDARD */
 
+#include <sys/types.h>
+#ifndef Lynx
+#include <sys/ipc.h>
+#include <sys/shm.h>
+#else
+#include <ipc.h>
+#include <shm.h>
+#endif
 #define NEED_REPLIES
 #define NEED_EVENTS
 #include "X.h"
@@ -47,38 +55,45 @@
 #endif
 
 static int XF86SmtErrorBase;
+RESTYPE    XF86SmtSegType;
 #if 0
 static int XF86SmtGeneration = 0;
 static int XF86SmtClientPrivateIndex;
 #endif
 
-static void XF86SMTResetProc(ExtensionEntry* extEntry);
 extern void XFree86SMTExtensionInit(void);
 
 static DISPATCH_PROC(ProcXF86SMTDispatch);
 static DISPATCH_PROC(ProcXF86SMTQueryVersion);
+static DISPATCH_PROC(ProcXF86SMTOpen);
 static DISPATCH_PROC(SProcXF86SMTDispatch);
+
+static void XF86SMTResetProc (ExtensionEntry *extEntry)
+{
+    ErrorF("******************* SMT RESET ********************\n");
+}
+
+static int XF86SMTDetachSegment(pointer value, XID shmseg)
+{
+}
 
 void XFree86SMTExtensionInit(void)
 {
     ExtensionEntry* extEntry;
 
-    if ((extEntry = AddExtension(XF86SMTNAME,
-				XF86SmtNumberEvents,
-				XF86SmtNumberErrors,
-				ProcXF86SMTDispatch,
-				SProcXF86SMTDispatch,
-				XF86SMTResetProc,
-				StandardMinorOpcode))) {
+    XF86SmtSegType = CreateNewResourceType(XF86SMTDetachSegment);
+    if ((XF86SmtSegType
+	 && extEntry = AddExtension(XF86SMTNAME,
+				    XF86SmtNumberEvents,
+				    XF86SmtNumberErrors,
+				    ProcXF86SMTDispatch,
+				    SProcXF86SMTDispatch,
+				    XF86SMTResetProc,
+				    StandardMinorOpcode))) {
 	XF86SmtErrorBase = extEntry->errorBase;
-	ErrorF("****************** STM Extension Initialized **********\n");
+	ErrorF("****************** SMT Extension Initialized **********\n");
     }
 }
-
-static void XF86SMTResetProc (ExtensionEntry *extEntry)
-{
-}
-
 
 static int ProcXF86SMTQueryVersion(ClientPtr client)
 {
@@ -92,9 +107,34 @@ static int ProcXF86SMTQueryVersion(ClientPtr client)
     rep.minorVersion   = XF86SMT_MINOR_VERSION;
 
     WriteToClient(client, sizeof(xXF86SmtQueryVersionReply), (char *)&rep);
-    return (client->noClientException);
+    return client->noClientException;
 }
 
+static int ProcXF86SMTOpen(ClientPtr client)
+{
+    xXF86SmtOpenReply rep;
+    struct shmid_ds   buf;
+    REQUEST(xXF86SmtOpenReq);
+
+    REQUEST_SIZE_MATCH(xXF86SmtOpenReq);
+    rep.type           = X_Reply;
+    rep.length         = 0;
+    rep.sequenceNumber = client->sequence;
+    rep.size           = stuff->size;
+    rep.shmid          = shmget(IPC_PRIVATE, rep.size, IPC_CREAT);
+
+    ErrorF("********** Got %d\n", rep.shmid);
+    if (rep.shmid == -1) return BadAlloc;
+
+    shmctl(rep.shmid, IPC_STAT, &buf);
+    rep.size           = buf.shm_segsz;
+    buf.shm_perm.uid   = stuff->uid;
+    buf.shm_perm.mode  = 0770;
+    shmctl(rep.shmid, IPC_SET, &buf);
+
+    WriteToClient(client, sizeof(xXF86SmtOpenReply), (char *)&rep);
+    return client->noClientException;
+}
 
 static int SProcXF86SMTDispatch (ClientPtr client)
 {
@@ -109,8 +149,8 @@ static int ProcXF86SMTDispatch (ClientPtr client)
 	return XF86SmtErrorBase + XF86SmtClientNotLocal;
 
     switch (stuff->data){
-    case X_XF86SmtQueryVersion:
-	return ProcXF86SMTQueryVersion(client);
+    case X_XF86SmtQueryVersion: return ProcXF86SMTQueryVersion(client);
+    case X_XF86SmtOpen:         return ProcXF86SMTOpen(client);
     default:
 	return BadRequest;
     }
