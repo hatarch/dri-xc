@@ -370,10 +370,6 @@ LinkSourceFile(zoom.h, $(MESASRCDIR)/src)
 #endif
 
 #if GlxBuiltInMesa || GlxDriverUsesMesa || !GlxUseBuiltInDRIDriver
-  MESASUBDIRS =
-#ifdef i386Architecture
-  ASMSUBDIRS = X86
-#endif
 
 #include <Library.tmpl>
 
@@ -382,19 +378,21 @@ LibraryObjectRule()
 SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
 
-#else
+#ifdef i386Architecture
+   ASMSUBDIRS = X86
 
-AllTarget($(OBJS))
-
-#endif
-
-SUBDIRS = $(MESASUBDIRS) $(ASMSUBDIRS)
-
-#if SUBDIRS
 #define IHaveSubdirs
 #define PassCDebugFlags
+
+SUBDIRS = $(ASMSUBDIRS)
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
 DependTarget()
+#endif
+
+#else
+
+AllTarget($(OBJS))
+
 #endif
