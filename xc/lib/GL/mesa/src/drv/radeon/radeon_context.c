@@ -77,9 +77,21 @@ const char __driConfigOptions[] =
 DRI_CONF_BEGIN
     DRI_CONF_SECTION_DEBUG
         DRI_CONF_DEBUG_DMA(false)
+        DRI_CONF_PERFORMANCE_BOXES(false)
+        DRI_CONF_NO_RAST(false)
     DRI_CONF_SECTION_END
     DRI_CONF_SECTION_TEXTURE
         DRI_CONF_PREFERRED_BPT(0,"0,16,32")
+    DRI_CONF_SECTION_END
+    DRI_CONF_SECTION_PERFORMANCE
+        DRI_CONF_USE_TCL(true)
+        DRI_CONF_FORCE_TCL(false)
+        DRI_CONF_USE_VTXFMT(true)
+        DRI_CONF_USE_CODEGEN(true)
+        DRI_CONF_USE_IRQS(true)
+        DRI_CONF_USE_USLEEPS(true)
+        DRI_CONF_SYNC_REFRESH(false)
+        DRI_CONF_THROTTLE_REFRESH(false)
     DRI_CONF_SECTION_END
 DRI_CONF_END;
 const GLuint driNConfigOptions = 10;
@@ -362,7 +374,7 @@ radeonCreateContext( const __GLcontextModes *glVisual,
       MIN2( ctx->Const.MaxArrayLockSize, 
  	    RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE ); 
 
-   rmesa->boxes = (getenv("LIBGL_PERFORMANCE_BOXES") != NULL);
+   rmesa->boxes = driQueryOptionb(&rmesa->optionCache, "performance_boxes");
 
    /* Initialize the software rasterizer and helper modules.
     */
@@ -414,12 +426,13 @@ radeonCreateContext( const __GLcontextModes *glVisual,
 
    rmesa->iw.irq_seq = -1;
    rmesa->irqsEmitted = 0;
-   rmesa->do_irqs = (rmesa->radeonScreen->irq && !getenv("RADEON_NO_IRQS"));
+   rmesa->do_irqs = (rmesa->radeonScreen->irq &&
+		     driQueryOptionb(&rmesa->optionCache, "use_irqs"));
 
-   rmesa->do_usleeps = !getenv("RADEON_NO_USLEEPS");
+   rmesa->do_usleeps = driQueryOptionb(&rmesa->optionCache, "use_usleeps");
 
    rmesa->vblank_flags = (rmesa->do_irqs)
-       ? driGetDefaultVBlankFlags() : VBLANK_FLAG_NO_IRQ;
+       ? driGetDefaultVBlankFlags(&rmesa->optionCache) : VBLANK_FLAG_NO_IRQ;
 
    rmesa->get_ust = (PFNGLXGETUSTPROC) glXGetProcAddress( "__glXGetUST" );
    if ( rmesa->get_ust == NULL ) {
@@ -434,24 +447,23 @@ radeonCreateContext( const __GLcontextModes *glVisual,
 				       debug_control );
 #endif
 
-   if (getenv("RADEON_NO_RAST")) {
+   if (driQueryOptionb(&rmesa->optionCache, "no_rast")) {
       fprintf(stderr, "disabling 3D acceleration\n");
       FALLBACK(rmesa, RADEON_FALLBACK_DISABLE, 1); 
-   }
-   else if (getenv("RADEON_TCL_FORCE_ENABLE")) {
+   } else if (driQueryOptionb(&rmesa->optionCache, "force_tcl")) {
       fprintf(stderr, "Enabling TCL support...  this will probably crash\n");
       fprintf(stderr, "         your card if it isn't capable of TCL!\n");
       rmesa->radeonScreen->chipset |= RADEON_CHIPSET_TCL;
-   } else if (getenv("RADEON_TCL_FORCE_DISABLE") ||
-	    rmesa->dri.drmMinor < 3 ||
-	    !(rmesa->radeonScreen->chipset & RADEON_CHIPSET_TCL)) {
+   } else if (!driQueryOptionb(&rmesa->optionCache, "use_tcl") ||
+	      rmesa->dri.drmMinor < 3 ||
+	      !(rmesa->radeonScreen->chipset & RADEON_CHIPSET_TCL)) {
       rmesa->radeonScreen->chipset &= ~RADEON_CHIPSET_TCL;
       fprintf(stderr, "disabling TCL support\n");
       TCL_FALLBACK(rmesa->glCtx, RADEON_TCL_FALLBACK_TCL_DISABLE, 1); 
    }
 
    if (rmesa->radeonScreen->chipset & RADEON_CHIPSET_TCL) {
-      if (!getenv("RADEON_NO_VTXFMT"))
+      if (driQueryOptionb(&rmesa->optionCache, "use_vtxfmt"))
 	 radeonVtxfmtInit( ctx );
 
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
@@ -496,7 +508,7 @@ void radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       }
 
       if (!rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)
-	 if (!getenv("RADEON_NO_VTXFMT"))
+	 if (driQueryOptionb(&rmesa->optionCache, "use_vtxfmt"))
 	    radeonVtxfmtDestroy( rmesa->glCtx );
 
       /* free the Mesa context */

@@ -1034,7 +1034,8 @@ void radeonVtxfmtInit( GLcontext *ctx )
    make_empty_list( &rmesa->vb.dfn_cache.MultiTexCoord1fARB );
    make_empty_list( &rmesa->vb.dfn_cache.MultiTexCoord1fvARB );
 
-   radeonInitCodegen( &rmesa->vb.codegen );
+   radeonInitCodegen( &rmesa->vb.codegen,
+		      driQueryOptionb(&rmesa->optionCache, "use_codegen") );
 }
 
 static void free_funcs( struct dynfn *l )
