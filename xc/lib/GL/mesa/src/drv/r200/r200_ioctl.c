@@ -36,6 +36,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_state.h"
 #include "r200_ioctl.h"
 #include "r200_tcl.h"
+#include "r200_sanity.h"
 
 #include "mem.h"
 #include "macros.h"
@@ -131,7 +132,7 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
       fprintf(stderr, "%s cmd_used/4: %d\n", __FUNCTION__,
 	      rmesa->store.cmd_used/4);
    
-   cmd = (drmRadeonCmdHeader *)r200AllocCmdBuf( rmesa, 4 * sizeof(*cmd),
+   cmd = (drmRadeonCmdHeader *)r200AllocCmdBuf( rmesa, 3 * sizeof(*cmd),
 						  __FUNCTION__ );
    cmd[0].i = 0;
    cmd[0].header.cmd_type = RADEON_CMD_PACKET3_CLIP;
@@ -241,12 +242,12 @@ void r200EmitAOS( r200ContextPtr rmesa,
 		    GLuint offset )
 {
    drmRadeonCmdHeader *cmd;
-   int sz = 3 + (nr/2 * 3) + (nr & 1) * 2;
+   int sz = 3 + ((nr/2)*3) + ((nr&1)*2);
    int i;
    int *tmp;
 
    if (R200_DEBUG & DEBUG_IOCTL)
-      fprintf(stderr, "%s\n", __FUNCTION__);
+      fprintf(stderr, "%s nr: %d sz %d\n", __FUNCTION__, nr, sz);
 
    cmd = (drmRadeonCmdHeader *)r200AllocCmdBuf( rmesa, sz * sizeof(int),
 						  __FUNCTION__ );
@@ -301,6 +302,20 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
 	      rmesa->dma.nr_released_bufs);
 
 
+   if (R200_DEBUG & DEBUG_SANITY) {
+      if (rmesa->state.scissor.enabled) 
+	 ret = r200SanityCmdBuffer( rmesa, 
+				    rmesa->state.scissor.numClipRects,
+				    rmesa->state.scissor.pClipRects);
+      else
+	 ret = r200SanityCmdBuffer( rmesa, 
+				    rmesa->numClipRects,
+				    rmesa->pClipRects);
+      if (!ret)
+	 goto out;
+   }
+
+
    cmd.bufsz = rmesa->store.cmd_used;
    cmd.buf = rmesa->store.cmd_buf;
 
@@ -316,6 +331,7 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
 			  DRM_RADEON_CMDBUF,
 			  &cmd, sizeof(cmd) );
 
+ out:
    rmesa->store.primnr = 0;
    rmesa->store.statenr = 0;
    rmesa->store.cmd_used = 0;
@@ -339,7 +355,7 @@ void r200FlushCmdBuf( r200ContextPtr rmesa, const char *caller )
    UNLOCK_HARDWARE( rmesa );
 
    if (ret) {
-      fprintf(stderr, "drmR200CmdBuffer: %d\n", ret);
+      fprintf(stderr, "drmRadeonCmdBuffer: %d\n", ret);
       exit(ret);
    }
 }

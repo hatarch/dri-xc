@@ -319,8 +319,9 @@ struct r200_state_atom {
 #define MTL_SPECULAR_GREEN   14
 #define MTL_SPECULAR_BLUE    15
 #define MTL_SPECULAR_ALPHA   16
-#define MTL_SHININESS        17
-#define MTL_STATE_SIZE       18
+#define MTL_CMD_1            17
+#define MTL_SHININESS        18
+#define MTL_STATE_SIZE       19
 
 #define VAP_CMD_0                   0
 #define VAP_SE_VAP_CNTL             1

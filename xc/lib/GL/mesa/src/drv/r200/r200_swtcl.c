@@ -78,7 +78,9 @@ static struct {
 } setup_tab[R200_MAX_SETUP];
 
 
-static int se_vtx_fmt_0[5] = {
+static int se_vtx_fmt_0[] = {
+   0,
+
    (R200_VTX_XY |
     R200_VTX_Z0 |
     (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT)),
@@ -108,21 +110,22 @@ static int se_vtx_fmt_0[5] = {
     (R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT))
 };
 
-static int se_vtx_fmt_1[5] = {
+static int se_vtx_fmt_1[] = {
    0,
    0,
-   ((2 <<  R200_VTX_TEX0_COMP_CNT_SHIFT)),
+   0,
+   ((2 << R200_VTX_TEX0_COMP_CNT_SHIFT)),
    ((2 << R200_VTX_TEX0_COMP_CNT_SHIFT) |
     (2 << R200_VTX_TEX1_COMP_CNT_SHIFT)),
    ((3 << R200_VTX_TEX0_COMP_CNT_SHIFT) |
     (3 << R200_VTX_TEX1_COMP_CNT_SHIFT)),
 };
 
-#define TINY_VERTEX_FORMAT	0
-#define NOTEX_VERTEX_FORMAT	1
-#define TEX0_VERTEX_FORMAT	2
-#define TEX1_VERTEX_FORMAT	3
-#define PROJ_TEX1_VERTEX_FORMAT	4
+#define TINY_VERTEX_FORMAT	1
+#define NOTEX_VERTEX_FORMAT	2
+#define TEX0_VERTEX_FORMAT	3
+#define TEX1_VERTEX_FORMAT	4
+#define PROJ_TEX1_VERTEX_FORMAT	5
 #define TEX2_VERTEX_FORMAT 0
 #define TEX3_VERTEX_FORMAT 0
 #define PROJ_TEX3_VERTEX_FORMAT 0
@@ -338,10 +341,15 @@ void r200ChooseVertexState( GLcontext *ctx )
    }
 
    if (setup_tab[ind].vertex_format != rmesa->swtcl.vertex_format) {
+      int i;
       R200_NEWPRIM(rmesa);
-      rmesa->swtcl.vertex_format = setup_tab[ind].vertex_format;
+      i = rmesa->swtcl.vertex_format = setup_tab[ind].vertex_format;
       rmesa->swtcl.vertex_size = setup_tab[ind].vertex_size;
       rmesa->swtcl.vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+
+      R200_STATECHANGE( rmesa, vtx );
+      rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = se_vtx_fmt_0[i];
+      rmesa->hw.vtx.cmd[VTX_VTXFMT_1] = se_vtx_fmt_1[i];
    }
 
    {

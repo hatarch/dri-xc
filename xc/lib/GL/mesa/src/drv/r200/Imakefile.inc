@@ -36,6 +36,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
    X_INCLUDES = -I$(XINCLUDESRC) -I$(EXTINCSRC)
 
    R200SRCS = $(MESADRVR200BUILDDIR)r200_context.c \
+		$(MESADRVR200BUILDDIR)r200_sanity.c \
 		$(MESADRVR200BUILDDIR)r200_state.c \
 		$(MESADRVR200BUILDDIR)r200_state_init.c \
 		$(MESADRVR200BUILDDIR)r200_swtcl.c \
@@ -55,6 +56,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)r200_vtxfmt_c.c
 
    R200OBJS = $(MESADRVR200BUILDDIR)r200_context.o \
+		$(MESADRVR200BUILDDIR)r200_sanity.o \
 		$(MESADRVR200BUILDDIR)r200_state.o \
 		$(MESADRVR200BUILDDIR)r200_state_init.o \
 		$(MESADRVR200BUILDDIR)r200_swtcl.o \
@@ -74,6 +76,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)r200_vtxfmt_sse.o 
 
    R200UOBJS = $(MESADRVR200BUILDDIR)unshared/r200_context.o \
+		$(MESADRVR200BUILDDIR)unshared/r200_sanity.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_ioctl.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_lock.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_maos.o \
@@ -93,6 +96,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)unshared/r200_vtxfmt_sse.o 
 
    R200DOBJS = $(MESADRVR200BUILDDIR)debugger/r200_context.o \
+		$(MESADRVR200BUILDDIR)debugger/r200_sanity.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_ioctl.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_lock.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_maos.o \
@@ -112,6 +116,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)debugger/r200_vtxfmt_sse.o 
 
    R200POBJS = $(MESADRVR200BUILDDIR)profiled/r200_context.o \
+		$(MESADRVR200BUILDDIR)profiled/r200_sanity.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_ioctl.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_lock.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_maos.o \
@@ -137,6 +142,7 @@ LinkSourceFile(r200_lock.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_maos.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_screen.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_span.c, $(MESADRVSRCDIR)/r200)
+LinkSourceFile(r200_sanity.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_state.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_state_init.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_swtcl.c, $(MESADRVSRCDIR)/r200)
