@@ -99,11 +99,6 @@ static void	GLINTLeaveVT(int scrnIndex, int flags);
 static Bool	GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen);
 static Bool	GLINTSaveScreen(ScreenPtr pScreen, int mode);
 
-/* Required if the driver supports mode switching */
-Bool	GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
-/* Required if the driver supports moving the viewport */
-void	GLINTAdjustFrame(int scrnIndex, int x, int y, int flags);
-
 /* Optional functions */
 static void	GLINTFreeScreen(int scrnIndex, int flags);
 static int	GLINTValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose,

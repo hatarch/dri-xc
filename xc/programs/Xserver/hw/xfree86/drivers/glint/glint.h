@@ -181,6 +181,10 @@ typedef struct {
 			((PCI_VENDOR_3DLABS << 16) | PCI_CHIP_GAMMA)
 
 /* Prototypes */
+/* Required if the driver supports mode switching */
+Bool	GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
+/* Required if the driver supports moving the viewport */
+void	GLINTAdjustFrame(int scrnIndex, int x, int y, int flags);
 
 void Permedia2StoreColors(ColormapPtr pmap, int ndef, xColorItem *pdefs);
 void Permedia2InstallColormap(ColormapPtr pmap);
