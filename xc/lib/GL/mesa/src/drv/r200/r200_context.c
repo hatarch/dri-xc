@@ -211,7 +211,7 @@ static const struct gl_pipeline_stage *r200_pipeline[] = {
 			
    /* Else do them here.
     */
-/*    &_r200_render_stage, */
+   &_r200_render_stage, 
    &_tnl_render_stage,		/* FALLBACK:  */
    0,
 };
