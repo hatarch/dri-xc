@@ -48,28 +48,37 @@
 #include "dmxsigio.h"
 
 #include "lnx-keyboard.h"
+#include "lnx-ms.h"
+#include "lnx-ps2.h"
 
-
-static int nButtons = 3;
-static unsigned char map[3] = {1, 2, 3};
 
 static int MouseOnOff(DeviceIntPtr pDevice, int what)
 {
-    DevicePtr pDev = &pDevice->public;
+    DevicePtr     pDev      = &pDevice->public;
+    DMXInputInfo  *dmxInput = pDev->devicePrivate;
+    unsigned char map[64];
+    int           nButtons;
+    int           fd;
 
     switch (what) {
     case DEVICE_INIT:
-	InitPointerDeviceStruct(pDev, map, nButtons, miPointerGetMotionEvents,
-				(PtrCtrlProcPtr)NoopDDA,
-				miPointerGetMotionBufferSize());
+        dmxInput->mou->init(pDev);
+        dmxInput->mou->getmap(pDev, map, &nButtons);
+        if (!InitPointerDeviceStruct(pDev, map, nButtons,
+                                     miPointerGetMotionEvents,
+                                     (PtrCtrlProcPtr)NoopDDA,
+                                     miPointerGetMotionBufferSize()))
+            return BadImplementation;
 	break;
-
     case DEVICE_ON:
+        if ((fd = dmxInput->mou->on(pDev)) >= 0)
+            dmxSigioRegister(dmxInput, fd);
 	pDev->on = TRUE;
 	break;
-
     case DEVICE_OFF:
     case DEVICE_CLOSE:
+        dmxSigioUnregister(dmxInput);
+        dmxInput->mou->off(pDev);
 	pDev->on = FALSE;
 	break;
     }
@@ -104,11 +113,13 @@ static void dmxKeyboardBellProc(int percent, DeviceIntPtr pDevice,
 
 static int dmxKeyboardOnOff(DeviceIntPtr pDevice, int what)
 {
-    DevicePtr       pDev         = &pDevice->public;
-    DMXInputInfo    *dmxInput    = pDev->devicePrivate;
-    static KeySymsRec      keysyms;
-    static CARD8           modmap[MAP_LENGTH];
+    DevicePtr       pDev      = &pDevice->public;
+    DMXInputInfo    *dmxInput = pDev->devicePrivate;
+    KeySymsRec      keysyms;
+    CARD8           modmap[MAP_LENGTH];
     int             fd;
+
+    if (!dmxInput->kbd) return BadImplementation;
 
     switch (what) {
     case DEVICE_INIT:
@@ -206,13 +217,24 @@ void dmxLocalInitInput(DMXInputInfo *dmxInput)
     dmxInput->kbd->vt_switch        = kbdLinuxVTSwitch;
     
     dmxInput->kbd->read             = kbdLinuxRead;
-    dmxInput->kbd->getmap           = kbdLinuxGetMapping;
+    dmxInput->kbd->getmap           = kbdLinuxGetMap;
     dmxInput->kbd->leds             = kbdLinuxLeds;
     dmxInput->kbd->bell             = kbdLinuxBell;
 
 
     dmxInput->mou                   = malloc(sizeof(*dmxInput->mou));
     memset(dmxInput->mou, 0, sizeof(*dmxInput->mou));
+    dmxInput->mou->private          = ps2LinuxCreatePrivate(pPointer);
+    dmxInput->mou->destroy_private  = ps2LinuxDestroyPrivate;
+    dmxInput->mou->init             = ps2LinuxInit;
+    dmxInput->mou->on               = ps2LinuxOn;
+    dmxInput->mou->off              = ps2LinuxOff;
+
+    dmxInput->mou->vt_pre_switch    = ps2LinuxVTPreSwitch;
+    dmxInput->mou->vt_post_switch   = ps2LinuxVTPostSwitch;
+
+    dmxInput->mou->read             = ps2LinuxRead;
+    dmxInput->mou->getmap           = ps2LinuxGetMap;
 
     pKeyboard->public.devicePrivate = dmxInput;
     pPointer->public.devicePrivate  = dmxInput;

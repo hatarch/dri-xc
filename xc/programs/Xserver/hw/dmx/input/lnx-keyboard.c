@@ -127,17 +127,42 @@
 #include <termios.h>
 #include <unistd.h>
 
-#include "dmx.h"
-#include "dmxlocal.h"
-#include "dmxlog.h"
-#include "lnx-keyboard.h"
-
 #include "atKeynames.h"
 #include "xf86Keymap.h"
 #include <linux/keyboard.h>
 
 #define NUM_AT2LNX (sizeof(at2lnx) / sizeof(at2lnx[0]))
 #define NUM_STATE_ENTRIES (256/32)
+
+/*****************************************************************************/
+/* Define some macros to make it easier to move this file to another
+ * part of the Xserver tree.  All calls to the dmx* layer are #defined
+ * here for the .c file.  The .h file will also have to be edited. */
+#include "dmx.h"
+#include "dmxlocal.h"
+#include "dmxlog.h"
+#include "lnx-keyboard.h"
+
+#define GETPRIV       myPrivate *priv                            \
+                      = ((DMXKeyboardInfo *)                     \
+                         ((DMXInputInfo *)                       \
+                          (pDev->devicePrivate))->kbd)->private
+
+#define LOG0(f)       dmxLog(dmxDebug,f)
+#define LOG1(f,a)     dmxLog(dmxDebug,f,a)
+#define LOG2(f,a,b)   dmxLog(dmxDebug,f,a,b)
+#define LOG3(f,a,b,c) dmxLog(dmxDebug,f,a,b,c)
+#define FATAL0(f)     dmxLog(dmxFatal,f)
+#define FATAL1(f,a)   dmxLog(dmxFatal,f,a)
+#define FATAL2(f,a,b) dmxLog(dmxFatal,f,a,b)
+#define ENQUEUEPROC   dmxEnqueueProcPtr
+#define CHECKPROC     dmxCheckSpecialProcPtr
+#define SWITCHRETPROC dmxVTSwitchReturnProcPtr
+#define MESSAGE       "\033c\n\n\nDMX taking input from this console..."
+#define FINALMESSAGE  "\033cDMX terminated."
+
+/* End of interface definitions. */
+/*****************************************************************************/
 
 typedef struct _myPrivate {
     int            fd;
@@ -152,7 +177,7 @@ typedef struct _myPrivate {
     unsigned char  prefix;
 
     int            switched;
-    void           (*switch_return)(void *);
+    SWITCHRETPROC  switch_return;
     void           *switch_return_data;
 
                                 /* For bell */
@@ -185,23 +210,6 @@ static void kbdLinuxKeyState(myPrivate *priv, xEvent *xE)
     if (xE->u.u.type == KeyPress) priv->kbdState[byte] |= bit;
     else                          priv->kbdState[byte] &= ~bit;
 }
-
-
-/* Define some macros to make it easier to move this file to another
- * part of the Xserver tree.  All calls to the dmx* layer are #defined
- * here. */
-#define GETPRIV       myPrivate *priv                            \
-                      = ((DMXKeyboardInfo *)                     \
-                         ((DMXInputInfo *)                       \
-                          (pDev->devicePrivate))->kbd)->private
-
-#define LOG0(f)       dmxLog(dmxDebug,f)
-#define LOG1(f,a)     dmxLog(dmxDebug,f,a)
-#define LOG2(f,a,b)   dmxLog(dmxDebug,f,a,b)
-#define LOG3(f,a,b,c) dmxLog(dmxDebug,f,a,b,c)
-#define FATAL0(f)     dmxLog(dmxFatal,f)
-#define FATAL1(f,a)   dmxLog(dmxFatal,f,a)
-#define FATAL2(f,a,b) dmxLog(dmxFatal,f,a,b)
 
 static KeySym linux_to_x[256] = {
 	NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
@@ -407,7 +415,7 @@ static int kbdLinuxOpenVT(int vtno)
 
     for (i = 0; vcs[i]; i++) {
         sprintf(name, vcs[i], vtno);
-        if ((fd = open(name, O_RDWR | O_NDELAY, 0)) >= 0) break;
+        if ((fd = open(name, O_RDWR | O_NONBLOCK, 0)) >= 0) break;
     }
     if (fd < 0)
         FATAL2("kbdLinuxOpenVT: Cannot open VT %d (%s)\n",
@@ -492,7 +500,7 @@ static int kbdLinuxActivate(int fd, int vtno, int setSig)
 static void kbdLinuxOpenConsole(DevicePtr pDev)
 {
     GETPRIV;
-    char *msg = "\033c\n\n\nDMX taking input from this console...";
+    char *msg = MESSAGE;
 
     LOG0("kbdLinuxOpenConsole\n");
     if (priv->fd >= 0) return;
@@ -502,18 +510,20 @@ static void kbdLinuxOpenConsole(DevicePtr pDev)
     LOG3("kbdLinuxOpenConsole: Free VT %d, fd %d, Current VT %d\n",
          priv->vtno, priv->fd, priv->vtcurrent);
     kbdLinuxActivate(priv->fd, priv->vtno, 1);
-    write(priv->fd, msg, strlen(msg));
+    if (msg) write(priv->fd, msg, strlen(msg));
 }
 
 static void kbdLinuxCloseConsole(DevicePtr pDev)
 {
     GETPRIV;
     struct vt_mode VT;
+    char           *msg = FINALMESSAGE;
 
     LOG0("kbdLinuxCloseConsole\n");
 
     if (priv->fd < 0) return;
 
+    if (msg) write(priv->fd, msg, strlen(msg));
     if (ioctl(priv->fd, VT_GETMODE, &VT) != -1) {
         VT.mode = VT_AUTO;
         ioctl(priv->fd, VT_SETMODE, &VT);
@@ -534,8 +544,9 @@ void kbdLinuxInit(DevicePtr pDev)
     
     if (priv->fd <= 0) kbdLinuxOpenConsole(pDev);
     
-    ioctl (priv->fd, KDGKBMODE, &priv->kbdtrans);
-    tcgetattr (priv->fd, &priv->kbdtty);
+    ioctl(priv->fd, KDGKBMODE, &priv->kbdtrans);
+    if (tcgetattr(priv->fd, &priv->kbdtty) < 0)
+        FATAL1("kbdLinuxInit: tcgetattr failed (%s)\n", strerror(errno));
 }
 
 static int kbdLinuxModIgnore(myPrivate *priv, xEvent *xE, KeySym keySym)
@@ -713,8 +724,8 @@ static void kbdLinuxConvert(myPrivate *priv,
 }
 
 void kbdLinuxRead(pointer p,
-                  dmxEnqueueProcPtr enqueue,
-                  dmxCheckSpecialProcPtr checkspecial,
+                  ENQUEUEPROC enqueue,
+                  CHECKPROC checkspecial,
                   pointer data)
 {
     myPrivate     *priv = p;
@@ -734,12 +745,7 @@ int kbdLinuxOn(DevicePtr pDev)
 
     LOG0("kbdLinuxOn\n");
     
-#ifdef __powerpc__
-    if (xf86Info.kbdCustomKeycodes)
-        ioctl(xf86Info.consoleFd, KDSKBMODE, K_MEDIUMRAW);
-    else
-#endif
-        ioctl(priv->fd, KDSKBMODE, K_RAW);
+    ioctl(priv->fd, KDSKBMODE, K_RAW);
 
     nTty             = priv->kbdtty;
     nTty.c_iflag     = (IGNPAR | IGNBRK) & (~PARMRK) & (~ISTRIP);
@@ -748,9 +754,10 @@ int kbdLinuxOn(DevicePtr pDev)
     nTty.c_lflag     = 0;
     nTty.c_cc[VTIME] = 0;
     nTty.c_cc[VMIN]  = 1;
-    cfsetispeed(&nTty, 9600);
-    cfsetospeed(&nTty, 9600);
-    tcsetattr(priv->fd, TCSANOW, &nTty);
+    cfsetispeed(&nTty, B9600);
+    cfsetospeed(&nTty, B9600);
+    if (tcsetattr(priv->fd, TCSANOW, &nTty) < 0)
+        FATAL1("kbdLinuxOn: tcsetattr failed (%s)\n", strerror(errno));
     return priv->fd;
 }
 
@@ -910,7 +917,7 @@ static void kbdLinuxReadKernelMapping(int fd, KeySymsPtr pKeySyms,
   }
 }
 
-void kbdLinuxGetMapping(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
+void kbdLinuxGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
 {
     GETPRIV;
     KeySym        *k;

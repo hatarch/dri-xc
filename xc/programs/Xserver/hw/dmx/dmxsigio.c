@@ -36,6 +36,7 @@
 #include "dmxsigio.h"
 #include "dmxevents.h"
 #include "dmxlocal.h"
+#include "dmxlog.h"
 #include <signal.h>
 #include <unistd.h>
 #include <sys/fcntl.h>
@@ -48,12 +49,17 @@ static void dmxSigioHandler(int sig)
     int          i;
     DMXInputInfo *dmxInput;
 
-    for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++)
-        if (dmxInput->kbd->sigioState == DMX_ACTIVESIGIO)
-            dmxInput->kbd->read(dmxInput->kbd->private,
-                                dmxEnqueueEvent,
-                                dmxCheckSpecialKeys,
-                                dmxInput);
+    for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++) {
+        if (dmxInput->sigioState == DMX_ACTIVESIGIO) {
+            if (dmxInput->kbd->read)
+                dmxInput->kbd->read(dmxInput->kbd->private,
+                                    dmxEnqueueEvent,
+                                    dmxCheckSpecialKeys,
+                                    dmxInput);
+            if (dmxInput->mou->read)
+                dmxInput->mou->read(dmxInput->mou->private, dmxEnqueueEvent);
+        }
+    }
 }
 
 void dmxSigioBlock(void)
@@ -104,20 +110,27 @@ static void dmxSigioUnhook(void)
 static void dmxSigioAdd(DMXInputInfo *dmxInput)
 {
     int flags;
-    int fd = dmxInput->kbd->sigioFd;
+    int i;
 
-    switch (dmxInput->kbd->sigioState) {
+    switch (dmxInput->sigioState) {
     case DMX_NOSIGIO:     return;
-    case DMX_USESIGIO:    dmxInput->kbd->sigioState = DMX_ACTIVESIGIO; break;
+    case DMX_USESIGIO:    dmxInput->sigioState = DMX_ACTIVESIGIO; break;
     case DMX_ACTIVESIGIO: return;
     }
 
-    fcntl(fd, F_SETOWN, getpid());
-    flags = fcntl(fd, F_GETFL);
-    flags |= O_ASYNC|O_NONBLOCK;
-    fcntl(fd, F_SETFL, flags);
+    for (i = 0; i < dmxInput->sigioFdCount; i++) {
+        if (!dmxInput->sigioAdded[i]) {
+            int fd = dmxInput->sigioFd[i];
+        
+            fcntl(fd, F_SETOWN, getpid());
+            flags = fcntl(fd, F_GETFL);
+            flags |= O_ASYNC|O_NONBLOCK;
+            fcntl(fd, F_SETFL, flags);
     
-    AddEnabledDevice(fd);
+            AddEnabledDevice(fd);
+            dmxInput->sigioAdded[i] = TRUE;
+        }
+    }
 
     if (++dmxFdCount == 1) dmxSigioHook();
 }
@@ -125,21 +138,28 @@ static void dmxSigioAdd(DMXInputInfo *dmxInput)
 static void dmxSigioRemove(DMXInputInfo *dmxInput)
 {
     int flags;
-    int fd = dmxInput->kbd->sigioFd;
-
-    switch (dmxInput->kbd->sigioState) {
+    int i;
+    
+    switch (dmxInput->sigioState) {
     case DMX_NOSIGIO:     return;
     case DMX_USESIGIO:    return;
-    case DMX_ACTIVESIGIO: dmxInput->kbd->sigioState = DMX_USESIGIO; break;
+    case DMX_ACTIVESIGIO: dmxInput->sigioState = DMX_USESIGIO; break;
     }
 
-    RemoveEnabledDevice(fd);
-    
-    flags = fcntl(fd, F_GETFL);
-    flags &= ~(O_ASYNC|O_NONBLOCK);
-    fcntl(fd, F_SETFL, flags);
+    for (i = 0; i < dmxInput->sigioFdCount; i++) {
+        if (dmxInput->sigioAdded[i]) {
+            int fd = dmxInput->sigioFd[i];
+        
+            dmxInput->sigioAdded[i] = FALSE;
+            RemoveEnabledDevice(fd);
+        
+            flags = fcntl(fd, F_GETFL);
+            flags &= ~(O_ASYNC|O_NONBLOCK);
+            fcntl(fd, F_SETFL, flags);
 
-    if (!--dmxFdCount) dmxSigioUnhook();
+            if (!--dmxFdCount) dmxSigioUnhook();
+        }
+    }
 }
 
 void dmxSigioEnableInput(void)
@@ -164,14 +184,19 @@ void dmxSigioDisableInput(void)
 
 void dmxSigioRegister(DMXInputInfo *dmxInput, int fd)
 {
-    dmxInput->kbd->sigioState = DMX_USESIGIO;
-    dmxInput->kbd->sigioFd    = fd;
+    dmxInput->sigioState = DMX_USESIGIO;
+    if (dmxInput->sigioFdCount >= DMX_MAX_SIGIO_FDS)
+        dmxLog(dmxFatal, "Too many SIGIO file descriptors (%d >= %d)\n",
+               dmxInput->sigioFdCount, DMX_MAX_SIGIO_FDS);
+    
+    dmxInput->sigioFd[dmxInput->sigioFdCount++] = fd;
     if (dmxInputEnabled) dmxSigioAdd(dmxInput);
 }
 
 void dmxSigioUnregister(DMXInputInfo *dmxInput)
 {
-    if (dmxInput->kbd->sigioState == DMX_NOSIGIO) return;
+    if (dmxInput->sigioState == DMX_NOSIGIO) return;
     dmxSigioRemove(dmxInput);
-    dmxInput->kbd->sigioState = DMX_NOSIGIO;
+    dmxInput->sigioState   = DMX_NOSIGIO;
+    dmxInput->sigioFdCount = 0;
 }

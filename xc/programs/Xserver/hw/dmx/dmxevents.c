@@ -46,11 +46,12 @@ extern char dispatchException;
 
 #define DMX_EVENT_DEBUG 0
 
-int dmxCheckSpecialKeys(DMXInputInfo * dmxInput,
+int dmxCheckSpecialKeys(pointer p,
                         xEvent *xE,
                         KeySym keySym,
                         unsigned short state)
 {
+    DMXInputInfo *dmxInput = p;
     int          vt        = 0;
     
 #if DMX_EVENT_DEBUG
@@ -108,5 +109,14 @@ void dmxEnqueueEvent(xEvent *xE)
 #if DMX_EVENT_DEBUG
     dmxLog(dmxDebug, "Enqueuing 0x%0x @ %dx%d\n", xE->u.u.detail, x, y);
 #endif
-    mieqEnqueue(xE);
+
+    switch (xE->u.u.type) {
+    case MotionNotify:
+        miPointerDeltaCursor(xE->u.keyButtonPointer.rootX,
+                             xE->u.keyButtonPointer.rootY,
+                             xE->u.keyButtonPointer.time);
+        break;
+    default:
+        mieqEnqueue(xE);
+    }
 }

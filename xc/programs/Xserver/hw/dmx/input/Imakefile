@@ -3,8 +3,8 @@ XCOMM $XFree86$
 #include <Server.tmpl>
 #include <lnxdoc.rules>
 
-SRCS =	lnx-keyboard.c
-OBJS =	lnx-keyboard.o
+SRCS =	lnx-keyboard.c lnx-ms.c lnx-ps2.c
+OBJS =	lnx-keyboard.o lnx-ms.o lnx-ps2.o
 
 INCLUDES = -I. -I.. -I$(XBUILDINCDIR) -I../../../include
 

@@ -35,12 +35,6 @@
 #ifndef _DMXLOCAL_H_
 #define _DMXLOCAL_H_
 
-typedef enum {
-    DMX_NOSIGIO = 0,
-    DMX_USESIGIO,
-    DMX_ACTIVESIGIO
-} dmxSigioState;
-
 typedef pointer (*dmxCreatePrivateProcPtr)(DeviceIntPtr);
 typedef void    (*dmxDestroyPrivateProcPtr)(pointer);
 
@@ -57,12 +51,14 @@ typedef void    (*dmxVTSwitchProcPtr)(pointer, int vt,
 typedef void    (*dmxEnqueueProcPtr)(xEvent *);
 typedef int     (*dmxCheckSpecialProcPtr)(pointer,
                                           xEvent *, KeySym, unsigned short);
-typedef void    (*dmxReadProcPtr)(pointer,
-                                  dmxEnqueueProcPtr,
-                                  dmxCheckSpecialProcPtr,
-                                  pointer);
+typedef void    (*dmxKBReadProcPtr)(pointer,
+                                    dmxEnqueueProcPtr,
+                                    dmxCheckSpecialProcPtr,
+                                    pointer);
+typedef void    (*dmxMReadProcPtr)(pointer, dmxEnqueueProcPtr);
 
-typedef void    (*dmxGetmapProcPtr)(DevicePtr, KeySymsPtr, CARD8 *);
+typedef void    (*dmxGetkbmapProcPtr)(DevicePtr, KeySymsPtr, CARD8 *);
+typedef void    (*dmxGetmmapProcPtr)(DevicePtr, unsigned char *, int *);
 typedef void    (*dmxLedsProcPtr)(DevicePtr, int leds);
 typedef void    (*dmxBellProcPtr)(DevicePtr,
                                   int volume, int pitch, int duration);
@@ -70,8 +66,6 @@ typedef void    (*dmxBellProcPtr)(DevicePtr,
     
 
 #define DMXLOCAL_COMMON                                        \
-    dmxSigioState            sigioState;                       \
-    int                      sigioFd;                          \
     pointer                  private;                          \
     dmxCreatePrivateProcPtr  create_private;                   \
     dmxDestroyPrivateProcPtr destroy_private;                  \
@@ -89,8 +83,8 @@ typedef struct _DMXKeyboardInfo {
     int                      pitch;
     int                      duration;
 
-    dmxReadProcPtr           read;
-    dmxGetmapProcPtr         getmap;
+    dmxKBReadProcPtr         read;
+    dmxGetkbmapProcPtr       getmap;
     dmxLedsProcPtr           leds;
     dmxBellProcPtr           bell;
 } DMXKeyboardInfo;
@@ -98,7 +92,8 @@ typedef struct _DMXKeyboardInfo {
 typedef struct _DMXMouseInfo {
     DMXLOCAL_COMMON;
     
-    dmxReadProcPtr           read;
+    dmxMReadProcPtr          read;
+    dmxGetmmapProcPtr        getmap;
 } DMXMouseInfo;
 
 extern void dmxLocalInitInput(DMXInputInfo *dmxInput);

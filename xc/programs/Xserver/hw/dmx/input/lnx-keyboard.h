@@ -45,7 +45,7 @@ extern void    kbdLinuxOff(DevicePtr pDev);
 extern void    kbdLinuxVTPreSwitch(pointer p);
 extern void    kbdLinuxVTPostSwitch(pointer p);
 extern void    kbdLinuxVTSwitch(pointer p, int vt,
-                                void (*switch_return)(pointer),
+                                dmxVTSwitchReturnProcPtr switch_return,
                                 pointer switch_return_data);
 
 extern void    kbdLinuxRead(pointer priv,
@@ -53,8 +53,8 @@ extern void    kbdLinuxRead(pointer priv,
                             dmxCheckSpecialProcPtr checkspecial,
                             pointer data);
 
-extern void    kbdLinuxGetMapping(DevicePtr pDev,
-                                  KeySymsPtr pKeySyms, CARD8 *pModMap);
+extern void    kbdLinuxGetMap(DevicePtr pDev,
+                              KeySymsPtr pKeySyms, CARD8 *pModMap);
 extern void    kbdLinuxLeds(DevicePtr pDev, int leds);
 extern void    kbdLinuxBell(DevicePtr pDev,
                             int volume, int pitch, int duration);
