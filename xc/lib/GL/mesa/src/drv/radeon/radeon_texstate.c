@@ -56,7 +56,6 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    GLint texelsPerDword = 0, blitWidth = 0, blitPitch = 0;
    GLint x, y, width, height;
    GLint i;
-   GLuint txalpha;
 
    /* Calculate dimensions in log domain.
     */
@@ -66,28 +65,24 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    for ( i = 1, log2Width = 0 ;  i < texImage->Width ;  i *= 2 ) {
       log2Width++;
    }
-   if ( texImage->Width > texImage->Height ) {
-      log2Size = log2Width;
-   } else {
-      log2Size = log2Height;
-   }
+   log2Size = MAX2( log2Width, log2Height );
 
    /* The Radeon has a 64-byte minimum pitch for all blits.  We
     * calculate the equivalent number of texels to simplify the
     * calculation of the texture image area.
     */
    switch ( texFormat->TexelBytes ) {
-   case 1:
-      texelsPerDword = 4;
-      blitPitch = 64;
+   case 4:
+      texelsPerDword = 1;
+      blitPitch = 16;
       break;
    case 2:
       texelsPerDword = 2;
       blitPitch = 32;
       break;
-   case 4:
-      texelsPerDword = 1;
-      blitPitch = 16;
+   case 1:
+      texelsPerDword = 4;
+      blitPitch = 64;
       break;
    }
 
@@ -96,7 +91,6 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
     * can't upload mipmaps directly and have to reference their location
     * from the aligned start of the whole image.
     */
-   blitWidth = MAX2( texImage->Width, blitPitch );
 
    /* Calculate mipmap offsets and dimensions.
     */
@@ -110,6 +104,13 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       texImage = tObj->Image[i];
       if ( !texImage )
 	 break;
+
+      blitWidth = MAX2( texImage->Width, blitPitch );
+
+      if ( 0 )
+	 fprintf( stderr, "total size=%d %d\n",
+		  totalSize,
+		  totalSize / (texImage->Width * texFormat->TexelBytes) );
 
       width = texImage->Width;
       height = texImage->Height;
@@ -125,6 +126,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 
       size = width * height * texFormat->TexelBytes;
       totalSize += size;
+      ASSERT( (totalSize & 31) == 0 );
 
       while ( width < blitWidth && height > 1 ) {
 	 width *= 2;
@@ -136,10 +138,6 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 
       t->image[i].width  = width;
       t->image[i].height = height;
-
-#if 0
-      t->image[i].dwords = size / sizeof(CARD32);
-#endif
 
       /* While blits must have a pitch of at least 64 bytes, mipmaps
        * must be aligned on a 32-byte boundary (just like each texture
@@ -155,11 +153,12 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 	 }
       }
 
-      if ( 0 )
+      if ( 0 ) {
 	 fprintf( stderr, "level=%d p=%d   %dx%d -> %dx%d at (%d,%d)\n",
 		  i, blitWidth, texImage->Width, texImage->Height,
 		  t->image[i].width, t->image[i].height,
 		  t->image[i].x, t->image[i].y );
+      }
    }
 
    log2MinSize = log2Size - i + 1;
@@ -1080,13 +1079,6 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
    /* Force any texture images to be loaded into the hardware */
    if ( t->dirty_images ) {
       radeonSetTexImages( rmesa, tObj );
-#if 0
-      if ( !t->memBlock ) {
-	 fprintf( stderr, "   failed to get memblock!\n" );
-	 rmesa->Fallback |= RADEON_FALLBACK_TEXTURE;
-	 return;
-      }
-#endif
       rmesa->dirty |= (RADEON_UPLOAD_TEX0IMAGES << unit);
    }
 

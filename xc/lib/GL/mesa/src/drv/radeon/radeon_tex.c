@@ -47,14 +47,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "texutil.h"
 
 
-/* ================================================================
- * DD interface texturing functions
- */
-
-
-
-
-
 static void radeonSetTexWrap( radeonTexObjPtr t, GLenum swrap, GLenum twrap )
 {
    t->pp_txfilter &= ~(RADEON_CLAMP_S_MASK | RADEON_CLAMP_T_MASK);
@@ -150,93 +142,6 @@ static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *tObj )
 
    return t;
 }
-
-
-
-#if 0
-
-static void radeonDDTexImage( GLcontext *ctx, GLenum target,
-			      struct gl_texture_object *tObj, GLint level,
-			      GLint internalFormat,
-			      const struct gl_texture_image *image )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t;
-
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API )
-      fprintf( stderr, "%s( %p, level %d )\n", __FUNCTION__, tObj, level );
-
-   if ( ( target != GL_TEXTURE_2D ) &&
-	( target != GL_TEXTURE_1D ) )
-      return;
-
-   if ( level >= RADEON_MAX_TEXTURE_LEVELS )
-      return;
-
-   t = (radeonTexObjPtr)tObj->DriverData;
-   if ( t ) {
-      if ( t->bound ) FLUSH_BATCH( rmesa );
-
-      /* Destroy the old texture, and upload a new one.  The actual
-       * uploading of the texture image occurs in the UploadSubImage
-       * function.
-       */
-      radeonDestroyTexObj( rmesa, t );
-      rmesa->new_state |= RADEON_NEW_TEXTURE;
-   }
-}
-
-static void radeonDDTexSubImage( GLcontext *ctx, GLenum target,
-				 struct gl_texture_object *tObj, GLint level,
-				 GLint xoffset, GLint yoffset,
-				 GLsizei width, GLsizei height,
-				 GLint internalFormat,
-				 const struct gl_texture_image *image )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t;
-
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p, level %d ) size: %d,%d of %d,%d\n",
-	       __FUNCTION__, tObj, level, width, height,
-	       image->Width, image->Height );
-   }
-
-   if ( ( target != GL_TEXTURE_2D ) &&
-	( target != GL_TEXTURE_1D ) )
-      return;
-
-   if ( level >= RADEON_MAX_TEXTURE_LEVELS )
-      return;
-
-   t = (radeonTexObjPtr)tObj->DriverData;
-   if ( t ) {
-      if ( t->bound ) FLUSH_BATCH( rmesa );
-
-#if 0
-      /* FIXME: Only upload textures if we already have space in the heap.
-       */
-      LOCK_HARDWARE( rmesa );
-      radeonUploadSubImage( rmesa, t, level,
-			    xoffset, yoffset, width, height );
-      UNLOCK_HARDWARE( rmesa );
-#else
-      radeonDestroyTexObj( rmesa, t );
-#endif
-      /* Update the context state */
-      rmesa->new_state |= RADEON_NEW_TEXTURE;
-   }
-}
-
-#endif
-
-
-
-
-
-
-
-
 
 
 /*
@@ -399,6 +304,11 @@ static GLint radeonGetTexFormat( radeonContextPtr rmesa,
    return ret;
 }
 
+
+/* ================================================================
+ * Texture image callbacks
+ */
+
 static GLboolean
 radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 		    GLenum format, GLenum type, const GLvoid *pixels,
@@ -408,7 +318,7 @@ radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 		    GLboolean *retainInternalCopy )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    const struct gl_texture_format *texFormat;
    GLuint texSize;
    GLint txformat;
@@ -488,7 +398,7 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 		    GLboolean *retainInternalCopy )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    const struct gl_texture_format *texFormat;
    GLuint texSize;
    GLint txformat;
@@ -568,7 +478,7 @@ radeonDDTexImage3D( GLcontext *ctx, GLenum target, GLint level,
 		    GLboolean *retainInternalCopy )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    const struct gl_texture_format *texFormat;
    GLuint texSize;
    GLint txformat;
@@ -624,7 +534,9 @@ radeonDDTexImage3D( GLcontext *ctx, GLenum target, GLint level,
 }
 
 
-
+/* ================================================================
+ * Texture subimage callbacks
+ */
 
 static GLboolean
 radeonDDTexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
@@ -635,6 +547,14 @@ radeonDDTexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
 		       struct gl_texture_object *texObj,
 		       struct gl_texture_image *texImage )
 {
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
+   const struct gl_texture_format *texFormat;
+
+   if ( target != GL_TEXTURE_1D )
+      return GL_FALSE;
+
+
    return GL_FALSE;
 }
 
@@ -648,8 +568,32 @@ radeonDDTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
 		       struct gl_texture_object *texObj,
 		       struct gl_texture_image *texImage )
 {
-   return GL_FALSE;
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
+   const struct gl_texture_format *texFormat;
 
+   if ( target != GL_TEXTURE_2D )
+      return GL_FALSE;
+
+   assert( t );
+
+   if ( t->bound )
+      FLUSH_BATCH( rmesa );
+
+   texFormat = texImage->TexFormat;
+
+   if ( !_mesa_convert_texsubimage2d( texFormat->IntFormat,
+				      xoffset, yoffset, width, height,
+				      texImage->Width, format, type, packing,
+				      pixels, t->image[level].data ) ) {
+      fprintf( stderr, "   *** convert failed!\n" );
+      return GL_FALSE;
+   }
+
+   t->dirty_images |= (1 << level);
+   rmesa->new_state |= RADEON_NEW_TEXTURE;
+
+   return GL_TRUE;
 }
 
 static GLboolean
@@ -662,13 +606,20 @@ radeonDDTexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
 		       struct gl_texture_object *texObj,
 		       struct gl_texture_image *texImage )
 {
-   return GL_FALSE;
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
+   const struct gl_texture_format *texFormat;
 
+   if ( target != GL_TEXTURE_3D )
+      return GL_FALSE;
+
+
+   return GL_FALSE;
 }
 
 
 /* ================================================================
- *
+ * Texture state callbacks
  */
 
 #define SCALED_FLOAT_TO_BYTE( x, scale ) \

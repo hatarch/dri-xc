@@ -299,189 +299,8 @@ void radeonAgeTextures( radeonContextPtr rmesa, int heap )
 
 
 /* ================================================================
- * Texture image conversions
+ * Texture image uploads
  */
-
-/* Convert a block of Mesa-formatted texture to an 8bpp hardware format.
- */
-static void radeonConvertTexture8bpp( CARD32 *dst,
-				      struct gl_texture_image *image,
-				      int x, int y, int width, int height,
-				      int pitch )
-{
-   CARD8 *src;
-   int i, j;
-
-   if ( width < 4 ) {
-      width = 4;
-   }
-
-#define ALIGN_DST							\
-   do {									\
-      if ( width < 32 ) {						\
-	 dst += ((32 - width) / 4);					\
-      }									\
-   } while (0)
-
-   switch ( image->Format ) {
-   case GL_INTENSITY:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 2 ; j ; j-- ) {
-	    *dst++ = src[0] | (src[1] << 8) | (src[2] << 16) | (src[3] << 24);
-	    src += 4;
-	 }
-	 ALIGN_DST;
-      }
-      break;
-
-   case GL_COLOR_INDEX:
-   default:
-      fprintf( stderr, "%s: unsupported format 0x%x\n",
-	       __FUNCTION__, image->Format );
-      break;
-   }
-}
-#undef ALIGN_DST
-
-/* Convert a block of Mesa-formatted texture to a 16bpp hardware format.
- */
-static void radeonConvertTexture16bpp( CARD32 *dst,
-				       struct gl_texture_image *image,
-				       int x, int y, int width, int height,
-				       int pitch )
-{
-   CARD8 *src;
-   int i, j;
-
-   if ( width < 2 ) {
-      width = 2;
-   }
-
-#define ALIGN_DST							\
-   do {									\
-      if ( width < 16 ) {						\
-	 dst += ((16 - width) / 2);					\
-      }									\
-   } while (0)
-
-   switch ( image->Format ) {
-   case GL_RGBA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((RADEONPACKCOLOR4444( src[0], src[1], src[2], src[3] )) |
-		      (RADEONPACKCOLOR4444( src[4], src[5], src[6], src[7] ) << 16));
-	    src += 8;
-	 }
-	 ALIGN_DST;
-      }
-      break;
-
-   case GL_RGB:
-   {
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((RADEONPACKCOLOR565( src[0], src[1], src[2] )) |
-		      (RADEONPACKCOLOR565( src[3], src[4], src[5] ) << 16));
-	    src += 6;
-	 }
-	 ALIGN_DST;
-      }
-   }
-      break;
-
-   case GL_ALPHA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((RADEONPACKCOLOR88( 0x00, src[0] )) |
-		      (RADEONPACKCOLOR88( 0x00, src[1] ) << 16));
-	    src += 2;
-	 }
-	 ALIGN_DST;
-      }
-      break;
-
-   case GL_LUMINANCE:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((RADEONPACKCOLOR88( src[0], 0xff )) |
-		      (RADEONPACKCOLOR88( src[1], 0xff ) << 16));
-	    src += 2;
-	 }
-	 ALIGN_DST;
-      }
-      break;
-
-   case GL_LUMINANCE_ALPHA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((RADEONPACKCOLOR88( src[0], src[1] )) |
-		      (RADEONPACKCOLOR88( src[2], src[3] ) << 16));
-	    src += 4;
-	 }
-	 ALIGN_DST;
-      }
-      break;
-
-   default:
-      fprintf( stderr, "%s: unsupported format 0x%x\n",
-	       __FUNCTION__, image->Format );
-      break;
-   }
-}
-#undef ALIGN_DST
-
-/* Convert a block of Mesa-formatted texture to a 32bpp hardware format.
- */
-static void radeonConvertTexture32bpp( CARD32 *dst,
-				       struct gl_texture_image *image,
-				       int x, int y, int width, int height,
-				       int pitch )
-{
-   CARD8 *src;
-   int i, j;
-
-#define ALIGN_DST							\
-   do {									\
-      if ( width < 8 ) {						\
-	 dst += (8 - width);						\
-      }									\
-   } while (0)
-
-   switch ( image->Format ) {
-   case GL_RGBA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = RADEONPACKCOLOR8888( src[0], src[1], src[2], src[3] );
-	    src += 4;
-	 }
-	 ALIGN_DST;
-      }
-      break;
-
-   case GL_RGB:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = RADEONPACKCOLOR8888( src[0], src[1], src[2], 0xff );
-	    src += 3;
-	 }
-	 ALIGN_DST;
-      }
-      break;
-
-   default:
-      fprintf( stderr, "%s: unsupported format 0x%x\n",
-	       __FUNCTION__, image->Format );
-      break;
-   }
-}
 
 /* Upload the texture image associated with texture `t' at level `level'
  * at the address relative to `start'.
@@ -538,11 +357,6 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    offset = t->bufAddr;
    pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
 
-#if ENABLE_PERF_BOXES
-   /* Bump the performace counter */
-   rmesa->c_textureBytes += (dwords << 2);
-#endif
-
    if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG ) {
       fprintf( stderr, "   upload image: %d,%d at %d,%d\n",
 	       imageWidth, imageHeight, imageX, imageY );
@@ -553,8 +367,6 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 	       (GLuint)offset, (GLuint)pitch, level, format );
    }
 
-
-
    ret = drmRadeonLoadTexture( rmesa->driFd, offset, pitch, format,
 			       imageWidth, imageHeight, &t->image[level] );
 
@@ -563,69 +375,6 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
       fprintf( stderr, "drmRadeonTextureBlit: return = %d\n", ret );
       exit( 1 );
    }
-
-
-
-
-#if 0
-   /* Subdivide the texture if required */
-   if ( dwords <= RADEON_BUFFER_MAX_DWORDS / 2 ) {
-      imageRows = imageHeight;
-      blitRows = blitHeight;
-   } else {
-      imageRows = (RADEON_BUFFER_MAX_DWORDS * texelsPerDword)/(2 * imageWidth);
-      blitRows = (RADEON_BUFFER_MAX_DWORDS * texelsPerDword) / (2 * blitWidth);
-   }
-
-   for ( remaining = imageHeight ;
-	 remaining > 0 ;
-	 remaining -= imageRows, imageY += imageRows, blitY += blitRows )
-   {
-      if ( remaining >= imageRows ) {
-	 imageHeight = imageRows;
-	 blitHeight = blitRows;
-      } else {
-	 imageHeight = remaining;
-	 blitHeight = blitRows;
-      }
-      dwords = blitWidth * blitHeight / texelsPerDword;
-
-      if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG ) {
-	 fprintf( stderr, "       blitting: %d,%d at %d,%d\n",
-		  imageWidth, imageHeight, imageX, imageY );
-	 fprintf( stderr, "                 %d,%d at %d,%d - %d dwords\n",
-		  blitWidth, blitHeight, blitX, blitY, dwords );
-      }
-
-      /* Grab the indirect buffer for the texture blit */
-      buffer = radeonGetBufferLocked( rmesa );
-
-      dst = (CARD32 *)((char *)buffer->address + RADEON_HOSTDATA_BLIT_OFFSET);
-
-      /* Actually do the texture conversion */
-      switch ( t->texelBytes ) {
-      case 1:
-	 radeonConvertTexture8bpp( dst, image,
-				   imageX, imageY, imageWidth, imageHeight,
-				   imageWidth );
-	 break;
-      case 2:
-	 radeonConvertTexture16bpp( dst, image,
-				    imageX, imageY, imageWidth, imageHeight,
-				    imageWidth );
-	 break;
-      case 4:
-	 radeonConvertTexture32bpp( dst, image,
-				    imageX, imageY, imageWidth, imageHeight,
-				    imageWidth );
-	 break;
-      }
-
-      radeonFireBlitLocked( rmesa, buffer,
-			    offset, pitch, format,
-			    blitX, blitY, blitWidth, blitHeight );
-   }
-#endif
 
    rmesa->new_state |= RADEON_NEW_CONTEXT;
    rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MASKS;

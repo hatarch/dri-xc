@@ -884,8 +884,6 @@ void radeonEmitHwStateLocked( radeonContextPtr rmesa )
    radeonTexObjPtr t0 = rmesa->CurrentTexObj[0];
    radeonTexObjPtr t1 = rmesa->CurrentTexObj[1];
 
-   rmesa->dirty = ~0;
-
    if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG ) {
       radeonDDPrintDirty( "radeonEmitHwStateLocked", rmesa->dirty );
    }

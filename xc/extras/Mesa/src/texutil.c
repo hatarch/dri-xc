@@ -58,8 +58,8 @@ struct gl_texture_convert {
 
 typedef GLboolean (*convert_func)( struct gl_texture_convert *convert );
 
-#define CONVERT_PACKING_BIT	0x1
-#define CONVERT_STRIDE_BIT	0x2
+#define CONVERT_STRIDE_BIT	0x1
+#define CONVERT_PACKING_BIT	0x2
 
 
 
