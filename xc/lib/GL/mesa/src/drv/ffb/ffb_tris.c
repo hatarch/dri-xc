@@ -68,11 +68,10 @@ static void ffb_print_vertex(const ffb_vertex *v)
 #define FFB_DUMP_VERTEX(V)	do { } while(0)
 #endif
 
-#define FFB_OFFSET_BIT  	0x01
-#define FFB_ALPHA_BIT		0x02
+#define FFB_ALPHA_BIT		0x01
+#define FFB_FLAT_BIT		0x02
 #define FFB_TRI_CULL_BIT	0x04
-#define FFB_FLAT_BIT		0x08
-#define MAX_FFB_RENDER_FUNCS	0x10
+#define MAX_FFB_RENDER_FUNCS	0x08
 
 /***********************************************************************
  *         Build low-level triangle/quad rasterize functions           *
@@ -133,6 +132,7 @@ static void init_tri_tab(void)
 static void ffb_translate_vertex(GLcontext *ctx, const ffb_vertex *src,
 				 SWvertex *dst)
 {
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	GLfloat *m = ctx->Viewport._WindowMap.m;
 	const GLfloat sx = m[0];
 	const GLfloat sy = m[5];
@@ -303,7 +303,7 @@ static void ffbRasterPrimitive(GLcontext *ctx, GLenum rprim);
  *              Build render functions from dd templates               *
  ***********************************************************************/
 
-/*#define FFB_OFFSET_BIT  	0x01*/
+#define FFB_OFFSET_BIT  	0x01
 #define FFB_TWOSIDE_BIT 	0x02
 #define FFB_UNFILLED_BIT	0x04
 #define FFB_MAX_TRIFUNC 	0x08
@@ -338,11 +338,14 @@ static struct {
 #define UNFILLED_TRI      unfilled_tri
 #define UNFILLED_QUAD     unfilled_quad
 #define DEPTH_SCALE       (fmesa->depth_scale)
-#define VERT_X(_v)        _v->x
-#define VERT_Y(_v)        _v->y
-#define VERT_Z(_v)	  _v->z
-#define AREA_IS_CCW( a )  (a < 0)
+#define VERT_X(_v)        (_v->x)
+#define VERT_Y(_v)        (_v->y)
+#define VERT_Z(_v)	  (_v->z)
+#define AREA_IS_CCW( a )  (a < fmesa->ffb_zero)
 #define GET_VERTEX(e)     (&fmesa->verts[e])
+#define INSANE_VERTICES
+#define VERT_SET_Z(v,val) ((v)->z = (val))
+#define VERT_Z_ADD(v,val) ((v)->z += (val))
 
 #define VERT_COPY_RGBA1( _v )     _v->color[0] = _v->color[1]
 #define VERT_COPY_RGBA( v0, v1 )  v0->color[0] = v1->color[0] 
@@ -486,38 +489,6 @@ static void ffb_vb_noop(GLcontext *ctx, GLuint start, GLuint count, GLuint flags
 #define TAG(x)	x##_flat_alpha_tricull
 #include "ffb_rendertmp.h"
 
-#define IND	(FFB_OFFSET_BIT)
-#define TAG(x)	x##_offset
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_FLAT_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_flat_offset
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_ALPHA_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_alpha_offset
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_flat_alpha_offset
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_tricull_offset
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_FLAT_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_flat_tricull_offset
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_ALPHA_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_alpha_tricull_offset
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_flat_alpha_tricull_offset
-#include "ffb_rendertmp.h"
-
 #undef ELT
 #define ELT(x)	elt[x]
 
@@ -553,38 +524,6 @@ static void ffb_vb_noop(GLcontext *ctx, GLuint start, GLuint count, GLuint flags
 #define TAG(x)	x##_flat_alpha_tricull_elt
 #include "ffb_rendertmp.h"
 
-#define IND	(FFB_OFFSET_BIT)
-#define TAG(x)	x##_offset_elt
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_FLAT_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_flat_offset_elt
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_ALPHA_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_alpha_offset_elt
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_flat_alpha_offset_elt
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_tricull_offset_elt
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_FLAT_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_flat_tricull_offset_elt
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_ALPHA_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_alpha_tricull_offset_elt
-#include "ffb_rendertmp.h"
-
-#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
-#define TAG(x)	x##_flat_alpha_tricull_offset_elt
-#include "ffb_rendertmp.h"
-
 static void *render_tabs[MAX_FFB_RENDER_FUNCS];
 static void *render_tabs_elt[MAX_FFB_RENDER_FUNCS];
 
@@ -601,19 +540,6 @@ static void init_render_tab(void)
 	render_tabs[FFB_ALPHA_BIT|FFB_TRI_CULL_BIT] = render_tab_alpha_tricull;
 	render_tabs[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_TRI_CULL_BIT] =
 		render_tab_flat_alpha_tricull;
-	render_tabs[FFB_OFFSET_BIT] = render_tab_offset;
-	render_tabs[FFB_FLAT_BIT|FFB_OFFSET_BIT] = render_tab_flat_offset;
-	render_tabs[FFB_ALPHA_BIT|FFB_OFFSET_BIT] = render_tab_alpha_offset;
-	render_tabs[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_OFFSET_BIT] =
-		render_tab_flat_alpha_offset;
-	render_tabs[FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
-		render_tab_tricull_offset;
-	render_tabs[FFB_FLAT_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
-		render_tab_flat_tricull_offset;
-	render_tabs[FFB_ALPHA_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
-		render_tab_alpha_tricull_offset;
-	render_tabs[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
-		render_tab_flat_alpha_tricull_offset;
 
 	render_tabs_elt[0] = render_tab_elt;
 	render_tabs_elt[FFB_FLAT_BIT] = render_tab_flat_elt;
@@ -624,26 +550,13 @@ static void init_render_tab(void)
 	render_tabs_elt[FFB_ALPHA_BIT|FFB_TRI_CULL_BIT] = render_tab_alpha_tricull_elt;
 	render_tabs_elt[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_TRI_CULL_BIT] =
 		render_tab_flat_alpha_tricull_elt;
-	render_tabs_elt[FFB_OFFSET_BIT] = render_tab_offset_elt;
-	render_tabs_elt[FFB_FLAT_BIT|FFB_OFFSET_BIT] = render_tab_flat_offset_elt;
-	render_tabs_elt[FFB_ALPHA_BIT|FFB_OFFSET_BIT] = render_tab_alpha_offset_elt;
-	render_tabs_elt[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_OFFSET_BIT] =
-		render_tab_flat_alpha_offset_elt;
-	render_tabs_elt[FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
-		render_tab_tricull_offset_elt;
-	render_tabs_elt[FFB_FLAT_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
-		render_tab_flat_tricull_offset_elt;
-	render_tabs_elt[FFB_ALPHA_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
-		render_tab_alpha_tricull_offset_elt;
-	render_tabs_elt[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
-		render_tab_flat_alpha_tricull_offset_elt;
 
 	for (i = 0; i < MAX_FFB_RENDER_FUNCS; i++) {
 		render_func *rf = render_tabs[i];
 		render_func *rfe = render_tabs_elt[i];
 
-		if (i & (FFB_OFFSET_BIT | FFB_TRI_CULL_BIT)) {
-			int from_idx = (i & ~(FFB_OFFSET_BIT | FFB_TRI_CULL_BIT));
+		if (i & FFB_TRI_CULL_BIT) {
+			int from_idx = (i & ~FFB_TRI_CULL_BIT);
 			render_func *rf_from = render_tabs[from_idx];
 			render_func *rfe_from = render_tabs_elt[from_idx];
 			int j;
@@ -666,14 +579,13 @@ static void ffbPrintRenderFlags(GLuint index, GLuint render_index)
 	fprintf(stderr,
 		"ffbChooseRenderState: "
 		"index(%s%s%s) "
-		"render_index(%s%s%s%s)\n",
+		"render_index(%s%s%s)\n",
 		((index & FFB_TWOSIDE_BIT) ? "twoside " : ""),
 		((index & FFB_OFFSET_BIT) ? "offset " : ""),
 		((index & FFB_UNFILLED_BIT) ? "unfilled " : ""),
 		((render_index & FFB_FLAT_BIT) ? "flat " : ""),
 		((render_index & FFB_ALPHA_BIT) ? "alpha " : ""),
-		((render_index & FFB_TRI_CULL_BIT) ? "tricull " : ""),
-		((render_index & FFB_OFFSET_BIT) ? "offset " : ""));
+		((render_index & FFB_TRI_CULL_BIT) ? "tricull " : ""));
 }
 #endif
 
@@ -698,7 +610,7 @@ void ffbChooseRenderState(GLcontext *ctx)
 	tnl->Driver.TriangleFunc = rast_tab[index].triangle;
 	tnl->Driver.QuadFunc = rast_tab[index].quad;
 
-	if ((index & ~FFB_OFFSET_BIT) == 0) {
+	if (index == 0) {
 		GLuint render_index = 0;
 
 		if (flags & DD_FLATSHADE)
@@ -709,9 +621,6 @@ void ffbChooseRenderState(GLcontext *ctx)
 
 		if (ctx->Polygon.CullFlag)
 			render_index |= FFB_TRI_CULL_BIT;
-
-		if (index & FFB_OFFSET_BIT)
-			render_index |= FFB_OFFSET_BIT;
 
 #ifdef FFB_RENDER_TRACE
 		ffbPrintRenderFlags(index, render_index);

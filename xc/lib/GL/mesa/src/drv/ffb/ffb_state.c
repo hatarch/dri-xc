@@ -444,7 +444,7 @@ void ffbCalcViewport(GLcontext *ctx)
 	m[MAT_SZ] =   v[MAT_SZ] * ((GLdouble)1.0 / (GLdouble)0x0fffffff);
 	m[MAT_TZ] =   v[MAT_TZ] * ((GLdouble)1.0 / (GLdouble)0x0fffffff);
 
-	fmesa->depth_scale = 1.0f / v[MAT_SZ];
+	fmesa->depth_scale = ((GLdouble)1.0 / (GLdouble)0x0fffffff);
 
 	ffbCalcViewportRegs(ctx);
 

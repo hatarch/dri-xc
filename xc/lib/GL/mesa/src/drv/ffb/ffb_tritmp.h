@@ -35,7 +35,7 @@ static void TAG(ffb_triangle)( GLcontext *ctx,
 		GLfloat c = ex*fy-ey*fx;
 
 		/* Culled... */
-		if (c * fmesa->backface_sign > 0)
+		if (c * fmesa->backface_sign > fmesa->ffb_zero)
 			return;
 	}
 #endif
@@ -146,7 +146,7 @@ static void TAG(ffb_quad)(GLcontext *ctx,
 		GLfloat c = ex*fy-ey*fx;
 
 		/* Culled... */
-		if (c * fmesa->backface_sign > 0)
+		if (c * fmesa->backface_sign > fmesa->ffb_zero)
 			return;
 	}
 #endif

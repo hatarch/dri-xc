@@ -49,7 +49,7 @@
 
 #define RESET_STIPPLE	ffb->lpat = fmesa->lpat;
 
-#if !(IND & (FFB_TRI_CULL_BIT | FFB_OFFSET_BIT))
+#if !(IND & (FFB_TRI_CULL_BIT))
 static void TAG(ffb_vb_points)(GLcontext *ctx, GLuint start, GLuint count, GLuint flags)
 {
 	GLint i;
@@ -233,10 +233,10 @@ static void TAG(ffb_vb_line_strip)(GLcontext *ctx, GLuint start, GLuint count, G
 
 	fmesa->ffbScreen->rp_active = 1;
 }
-#endif /* !(IND & (FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)) */
+#endif /* !(IND & (FFB_TRI_CULL_BIT)) */
 
 /* OK, now things start getting fun :-) */
-#if (IND & (FFB_TRI_CULL_BIT | FFB_OFFSET_BIT))
+#if (IND & (FFB_TRI_CULL_BIT))
 #define FFB_AREA_DECLARE	GLfloat cc, ex, ey, fx, fy;
 #define FFB_COMPUTE_AREA_TRI(V0, V1, V2)	\
 {	ex = (V1)->x - (V0)->x;			\
@@ -260,60 +260,16 @@ static void TAG(ffb_vb_line_strip)(GLcontext *ctx, GLuint start, GLuint count, G
 
 #if (IND & FFB_TRI_CULL_BIT)
 #define FFB_CULL_TRI(CULL_ACTION)		\
-	if (cc * fmesa->backface_sign > 0) {	\
+	if (cc * fmesa->backface_sign > fmesa->ffb_zero) {	\
 		CULL_ACTION			\
 	}
 #define FFB_CULL_QUAD(CULL_ACTION)		\
-	if (cc * fmesa->backface_sign > 0) {	\
+	if (cc * fmesa->backface_sign > fmesa->ffb_zero) {	\
 		CULL_ACTION			\
 	}
 #else
 #define FFB_CULL_TRI(CULL_ACTION)	do { } while (0)
 #define FFB_CULL_QUAD(CULL_ACTION)	do { } while (0)
-#endif
-
-#if (IND & FFB_OFFSET_BIT)
-#define FFB_DECLARE_OFFSET	GLfloat offset = 0.0;
-#define FFB_COMPUTE_OFFSET_TRI(v0, v1, v2)	\
-if (ctx->Polygon.OffsetFill) {			\
-	offset = ctx->Polygon.OffsetUnits * fmesa->depth_scale;	\
-	if (cc * cc > 1e-16) {			\
-		GLfloat ic	= 1.0 / cc;	\
-		GLfloat ez	= v0->z - v2->z;\
-		GLfloat fz	= v1->z - v2->z;\
-		GLfloat a	= ey*fz - ez*fy;\
-		GLfloat b	= ez*fx - ex*fz;\
-		GLfloat ac	= a * ic;	\
-		GLfloat bc	= b * ic;	\
-		if ( ac < 0.0f ) ac = -ac;	\
-		if ( bc < 0.0f ) bc = -bc;	\
-		offset += MAX2( ac, bc ) * ctx->Polygon.OffsetFactor; \
-	}					\
-	offset *= ctx->MRD;			\
-}
-#define FFB_COMPUTE_OFFSET_QUAD(v0, v1, v2, v3)	\
-if (ctx->Polygon.OffsetFill) {			\
-	offset = ctx->Polygon.OffsetUnits * fmesa->depth_scale;	\
-	if (cc * cc > 1e-16) {			\
-		GLfloat ic	= 1.0 / cc;	\
-		GLfloat ez	= v2->z - v0->z;\
-		GLfloat fz	= v3->z - v1->z;\
-		GLfloat a	= ey*fz - ez*fy;\
-		GLfloat b	= ez*fx - ex*fz;\
-		GLfloat ac	= a * ic;	\
-		GLfloat bc	= b * ic;	\
-		if ( ac < 0.0f ) ac = -ac;	\
-		if ( bc < 0.0f ) bc = -bc;	\
-		offset += MAX2( ac, bc ) * ctx->Polygon.OffsetFactor; \
-	}					\
-	offset *= ctx->MRD;			\
-}
-#define FFB_GET_Z_WITH_OFFSET(VTX)		FFB_GET_Z_ADD_OFFSET(VTX, offset)
-#else
-#define FFB_DECLARE_OFFSET			/**/
-#define FFB_COMPUTE_OFFSET_TRI(v0, v1, v2)	do { } while(0)
-#define FFB_COMPUTE_OFFSET_QUAD(v0, v1, v2, v3)	do { } while(0)
-#define FFB_GET_Z_WITH_OFFSET(VTX)		FFB_GET_Z(VTX)
 #endif
 
 static void TAG(ffb_vb_triangles)(GLcontext *ctx, GLuint start, GLuint count, GLuint flags)
@@ -331,28 +287,26 @@ static void TAG(ffb_vb_triangles)(GLcontext *ctx, GLuint start, GLuint count, GL
 		ffb_vertex *v1 = &fmesa->verts[ELT(i - 1)];
 		ffb_vertex *v2 = &fmesa->verts[ELT(i - 0)];
 		FFB_AREA_DECLARE
-		FFB_DECLARE_OFFSET
 
 		FFB_COMPUTE_AREA_TRI(v0, v1, v2);
 		FFB_CULL_TRI(continue;);
-		FFB_COMPUTE_OFFSET_TRI(v0, v1, v2);
 
 		FFBFifo(fmesa, (FFB_PRIM_COLOR_COST +
 				(FFB_VERTEX_COLOR_COST * 3) + 9));
 		FFB_SET_PRIM_COLOR(v2);
 
 		FFB_SET_VERTEX_COLOR(v0);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v0);
+		ffb->z   = FFB_GET_Z(v0);
 		ffb->ryf = FFB_GET_Y(v0);
 		ffb->rxf = FFB_GET_X(v0);
 
 		FFB_SET_VERTEX_COLOR(v1);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v1);
+		ffb->z   = FFB_GET_Z(v1);
 		ffb->y   = FFB_GET_Y(v1);
 		ffb->x   = FFB_GET_X(v1);
 
 		FFB_SET_VERTEX_COLOR(v2);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v2);
+		ffb->z   = FFB_GET_Z(v2);
 		ffb->y   = FFB_GET_Y(v2);
 		ffb->x   = FFB_GET_X(v2);
 	}
@@ -383,28 +337,26 @@ static void TAG(ffb_vb_tri_strip)(GLcontext *ctx, GLuint start, GLuint count, GL
 		ffb_vertex *v1 = &fmesa->verts[ELT(i - 1 - parity)];
 		ffb_vertex *v2 = &fmesa->verts[ELT(i - 0)];
 		FFB_AREA_DECLARE
-		FFB_DECLARE_OFFSET
 
 		FFB_COMPUTE_AREA_TRI(v0, v1, v2);
 		FFB_CULL_TRI(continue;);
-		FFB_COMPUTE_OFFSET_TRI(v0, v1, v2);
 
 		FFBFifo(fmesa, (FFB_PRIM_COLOR_COST +
 				(FFB_VERTEX_COLOR_COST * 3) + 9));
 		FFB_SET_PRIM_COLOR(v2);
 
 		FFB_SET_VERTEX_COLOR(v0);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v0);
+		ffb->z   = FFB_GET_Z(v0);
 		ffb->ryf = FFB_GET_Y(v0);
 		ffb->rxf = FFB_GET_X(v0);
 
 		FFB_SET_VERTEX_COLOR(v1);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v1);
+		ffb->z   = FFB_GET_Z(v1);
 		ffb->y   = FFB_GET_Y(v1);
 		ffb->x   = FFB_GET_X(v1);
 
 		FFB_SET_VERTEX_COLOR(v2);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v2);
+		ffb->z   = FFB_GET_Z(v2);
 		ffb->y   = FFB_GET_Y(v2);
 		ffb->x   = FFB_GET_X(v2);
 
@@ -418,19 +370,17 @@ static void TAG(ffb_vb_tri_strip)(GLcontext *ctx, GLuint start, GLuint count, GL
 		ffb_vertex *v1 = &fmesa->verts[ELT(i - 1 - parity)];
 		ffb_vertex *v2 = &fmesa->verts[ELT(i - 0)];
 		FFB_AREA_DECLARE
-		FFB_DECLARE_OFFSET
 		(void) v0; (void) v1;
 
 		FFB_COMPUTE_AREA_TRI(v0, v1, v2);
 		FFB_CULL_TRI(i++; parity^=1; goto something_clipped;);
-		FFB_COMPUTE_OFFSET_TRI(v0, v1, v2);
 
 		FFBFifo(fmesa, (FFB_PRIM_COLOR_COST +
 				(FFB_VERTEX_COLOR_COST * 1) + 3));
 		FFB_SET_PRIM_COLOR(v2);
 
 		FFB_SET_VERTEX_COLOR(v2);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v2);
+		ffb->z   = FFB_GET_Z(v2);
 		ffb->y   = FFB_GET_Y(v2);
 		ffb->x   = FFB_GET_X(v2);
 	}
@@ -458,28 +408,26 @@ static void TAG(ffb_vb_tri_fan)(GLcontext *ctx, GLuint start, GLuint count, GLui
 		ffb_vertex *v1 = &fmesa->verts[ELT(i - 1)];
 		ffb_vertex *v2 = &fmesa->verts[ELT(i - 0)];
 		FFB_AREA_DECLARE
-		FFB_DECLARE_OFFSET
 
 		FFB_COMPUTE_AREA_TRI(v0, v1, v2);
 		FFB_CULL_TRI(continue;);
-		FFB_COMPUTE_OFFSET_TRI(v0, v1, v2);
 
 		FFBFifo(fmesa, (FFB_PRIM_COLOR_COST +
 				(FFB_VERTEX_COLOR_COST * 3) + 9));
 		FFB_SET_PRIM_COLOR(v2);
 
 		FFB_SET_VERTEX_COLOR(v0);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v0);
+		ffb->z   = FFB_GET_Z(v0);
 		ffb->ryf = FFB_GET_Y(v0);
 		ffb->rxf = FFB_GET_X(v0);
 
 		FFB_SET_VERTEX_COLOR(v1);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v1);
+		ffb->z   = FFB_GET_Z(v1);
 		ffb->y   = FFB_GET_Y(v1);
 		ffb->x   = FFB_GET_X(v1);
 
 		FFB_SET_VERTEX_COLOR(v2);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v2);
+		ffb->z   = FFB_GET_Z(v2);
 		ffb->y   = FFB_GET_Y(v2);
 		ffb->x   = FFB_GET_X(v2);
 
@@ -492,19 +440,17 @@ static void TAG(ffb_vb_tri_fan)(GLcontext *ctx, GLuint start, GLuint count, GLui
 		ffb_vertex *v1 = &fmesa->verts[ELT(i - 1)];
 		ffb_vertex *v2 = &fmesa->verts[ELT(i - 0)];
 		FFB_AREA_DECLARE
-		FFB_DECLARE_OFFSET
 		(void) v0; (void) v1;
 
 		FFB_COMPUTE_AREA_TRI(v0, v1, v2);
 		FFB_CULL_TRI(i++; goto something_clipped;);
-		FFB_COMPUTE_OFFSET_TRI(v0, v1, v2);
 
 		FFBFifo(fmesa, (FFB_PRIM_COLOR_COST +
 				(FFB_VERTEX_COLOR_COST * 1) + 3));
 		FFB_SET_PRIM_COLOR(v2);
 
 		FFB_SET_VERTEX_COLOR(v2);
-		ffb->z    = FFB_GET_Z_WITH_OFFSET(v2);
+		ffb->z    = FFB_GET_Z(v2);
 		ffb->dmyf = FFB_GET_Y(v2);
 		ffb->dmxf = FFB_GET_X(v2);
 	}
@@ -529,28 +475,26 @@ static void TAG(ffb_vb_poly)(GLcontext *ctx, GLuint start, GLuint count, GLuint 
 		ffb_vertex *v1 = &fmesa->verts[ELT(i)];
 		ffb_vertex *v2 = &fmesa->verts[ELT(start)];
 		FFB_AREA_DECLARE
-		FFB_DECLARE_OFFSET
 
 		FFB_COMPUTE_AREA_TRI(v0, v1, v2);
 		FFB_CULL_TRI(continue;);
-		FFB_COMPUTE_OFFSET_TRI(v0, v1, v2);
 
 		FFBFifo(fmesa, (FFB_PRIM_COLOR_COST +
 				(FFB_VERTEX_COLOR_COST * 3) + 9));
 		FFB_SET_PRIM_COLOR(v2);
 
 		FFB_SET_VERTEX_COLOR(v0);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v0);
+		ffb->z   = FFB_GET_Z(v0);
 		ffb->ryf = FFB_GET_Y(v0);
 		ffb->rxf = FFB_GET_X(v0);
 
 		FFB_SET_VERTEX_COLOR(v1);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v1);
+		ffb->z   = FFB_GET_Z(v1);
 		ffb->y   = FFB_GET_Y(v1);
 		ffb->x   = FFB_GET_X(v1);
 
 		FFB_SET_VERTEX_COLOR(v2);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v2);
+		ffb->z   = FFB_GET_Z(v2);
 		ffb->y   = FFB_GET_Y(v2);
 		ffb->x   = FFB_GET_X(v2);
 	}
@@ -575,33 +519,31 @@ static void TAG(ffb_vb_quads)(GLcontext *ctx, GLuint start, GLuint count, GLuint
 		ffb_vertex *v2 = &fmesa->verts[ELT(i - 1)];
 		ffb_vertex *v3 = &fmesa->verts[ELT(i - 0)];
 		FFB_AREA_DECLARE
-		FFB_DECLARE_OFFSET
 
 		FFB_COMPUTE_AREA_QUAD(v0, v1, v2, v3);
 		FFB_CULL_QUAD(continue;);
-		FFB_COMPUTE_OFFSET_QUAD(v0, v1, v2, v3);
 
 		FFBFifo(fmesa, (FFB_PRIM_COLOR_COST +
 				(FFB_VERTEX_COLOR_COST * 4) + 12));
 		FFB_SET_PRIM_COLOR(v3);
 
 		FFB_SET_VERTEX_COLOR(v0);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v0);
-		ffb->ryf = FFB_GET_Y(v0);
-		ffb->rxf = FFB_GET_X(v0);
+		ffb->z    = FFB_GET_Z(v0);
+		ffb->ryf  = FFB_GET_Y(v0);
+		ffb->rxf  = FFB_GET_X(v0);
 
 		FFB_SET_VERTEX_COLOR(v1);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v1);
-		ffb->y   = FFB_GET_Y(v1);
-		ffb->x   = FFB_GET_X(v1);
+		ffb->z    = FFB_GET_Z(v1);
+		ffb->y    = FFB_GET_Y(v1);
+		ffb->x    = FFB_GET_X(v1);
 
 		FFB_SET_VERTEX_COLOR(v2);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v2);
-		ffb->y   = FFB_GET_Y(v2);
-		ffb->x   = FFB_GET_X(v2);
+		ffb->z    = FFB_GET_Z(v2);
+		ffb->y    = FFB_GET_Y(v2);
+		ffb->x    = FFB_GET_X(v2);
 
 		FFB_SET_VERTEX_COLOR(v3);
-		ffb->z    = FFB_GET_Z_WITH_OFFSET(v3);
+		ffb->z    = FFB_GET_Z(v3);
 		ffb->dmyf = FFB_GET_Y(v3);
 		ffb->dmxf = FFB_GET_X(v3);
 	}
@@ -627,11 +569,9 @@ static void TAG(ffb_vb_quad_strip)(GLcontext *ctx, GLuint start, GLuint count, G
 		ffb_vertex *v2 = &fmesa->verts[ELT(i - 2)];
 		ffb_vertex *v3 = &fmesa->verts[ELT(i - 0)];
 		FFB_AREA_DECLARE
-		FFB_DECLARE_OFFSET
 
 		FFB_COMPUTE_AREA_QUAD(v0, v1, v2, v3);
 		FFB_CULL_QUAD(continue;);
-		FFB_COMPUTE_OFFSET_QUAD(v0, v1, v2, v3);
 
 		FFBFifo(fmesa, (FFB_PRIM_COLOR_COST +
 				(FFB_VERTEX_COLOR_COST * 4) + 12));
@@ -639,25 +579,25 @@ static void TAG(ffb_vb_quad_strip)(GLcontext *ctx, GLuint start, GLuint count, G
 
 		FFB_DUMP_VERTEX(v0);
 		FFB_SET_VERTEX_COLOR(v0);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v0);
-		ffb->ryf = FFB_GET_Y(v0);
-		ffb->rxf = FFB_GET_X(v0);
+		ffb->z    = FFB_GET_Z(v0);
+		ffb->ryf  = FFB_GET_Y(v0);
+		ffb->rxf  = FFB_GET_X(v0);
 
 		FFB_DUMP_VERTEX(v1);
 		FFB_SET_VERTEX_COLOR(v1);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v1);
-		ffb->y   = FFB_GET_Y(v1);
-		ffb->x   = FFB_GET_X(v1);
+		ffb->z    = FFB_GET_Z(v1);
+		ffb->y    = FFB_GET_Y(v1);
+		ffb->x    = FFB_GET_X(v1);
 
 		FFB_DUMP_VERTEX(v2);
 		FFB_SET_VERTEX_COLOR(v2);
-		ffb->z   = FFB_GET_Z_WITH_OFFSET(v2);
-		ffb->y   = FFB_GET_Y(v2);
-		ffb->x   = FFB_GET_X(v2);
+		ffb->z    = FFB_GET_Z(v2);
+		ffb->y    = FFB_GET_Y(v2);
+		ffb->x    = FFB_GET_X(v2);
 
 		FFB_DUMP_VERTEX(v3);
 		FFB_SET_VERTEX_COLOR(v3);
-		ffb->z    = FFB_GET_Z_WITH_OFFSET(v3);
+		ffb->z    = FFB_GET_Z(v3);
 		ffb->dmyf = FFB_GET_Y(v3);
 		ffb->dmxf = FFB_GET_X(v3);
 	}
@@ -667,7 +607,7 @@ static void TAG(ffb_vb_quad_strip)(GLcontext *ctx, GLuint start, GLuint count, G
 
 static void (*TAG(render_tab)[GL_POLYGON + 2])(GLcontext *, GLuint, GLuint, GLuint) =
 {
-#if !(IND & (FFB_TRI_CULL_BIT | FFB_OFFSET_BIT))
+#if !(IND & (FFB_TRI_CULL_BIT))
 	TAG(ffb_vb_points),
 	TAG(ffb_vb_lines),
 	TAG(ffb_vb_line_loop),
@@ -706,7 +646,3 @@ static void (*TAG(render_tab)[GL_POLYGON + 2])(GLcontext *, GLuint, GLuint, GLui
 #undef FFB_COMPUTE_AREA_QUAD
 #undef FFB_CULL_TRI
 #undef FFB_CULL_QUAD
-#undef FFB_DECLARE_OFFSET
-#undef FFB_COMPUTE_OFFSET_TRI
-#undef FFB_COMPUTE_OFFSET_QUAD
-#undef FFB_GET_Z_WITH_OFFSET

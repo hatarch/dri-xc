@@ -43,8 +43,6 @@ typedef struct {
 
 #define FFB_GET_Z(VTX)			\
 	FFB_Z_FROM_FLOAT(VP_SZ * (VTX)->z + VP_TZ)
-#define FFB_GET_Z_ADD_OFFSET(VTX, OFF)		\
-	FFB_Z_FROM_FLOAT((VP_SZ * (VTX)->z + VP_TZ) + (OFF))
 #define FFB_GET_Y(VTX)			\
 	FFB_XY_FROM_FLOAT(VP_SY * (VTX)->y + VP_TY)
 #define FFB_GET_X(VTX)			\
@@ -140,6 +138,13 @@ typedef struct ffb_context_t {
 
 	GLfloat backface_sign;
 	GLfloat depth_scale;
+
+	GLfloat	ffb_2_30_fixed_scale;
+	GLfloat	ffb_one_over_2_30_fixed_scale;
+	GLfloat ffb_16_16_fixed_scale;
+	GLfloat ffb_one_over_16_16_fixed_scale;
+	GLfloat ffb_ubyte_color_scale;
+	GLfloat ffb_zero;
 
 	/* Immediate mode state. */
 	struct ffb_vertex_state	vtx_state;
