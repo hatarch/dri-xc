@@ -88,14 +88,15 @@ static void TAG(emit)( GLcontext *ctx,
    GLfloat (*coord)[4];
    GLuint coord_stride;
    VERTEX *v = (VERTEX *)dest;
-#if DO_XYZW
    const GLfloat *s = GET_VIEWPORT_MAT();
-#endif
 #if DO_TEX1 || DO_TEX0 || DO_XYZW
    const GLubyte *mask = VB->ClipMask;
 #endif
    int i;
 
+#if !DO_XYZW
+   (void) s; /* Quiet compiler */
+#endif
 /*     fprintf(stderr, "%s(big) importable %d %d..%d\n",  */
 /*  	   __FUNCTION__, VB->importable_data, start, end); */
 
