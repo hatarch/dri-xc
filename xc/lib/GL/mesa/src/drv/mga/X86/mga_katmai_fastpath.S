@@ -111,8 +111,6 @@ GLNAME( mga_render_vb_triangles_v8_sse ):
    MOV_L( ARG_COUNT, EDX )
    CMP_L( EDX, ECX )
    JAE( LLBL( rvbt_v8sse_done ) )
-
-   SUB_L( CONST( 6 ), EDX )
    MOV_L( EDX, COUNT )
 
    MOV_L( VERTS, ESI )
@@ -244,10 +242,6 @@ LLBL( rvbt_v8sse_loop ):
    MOV_L( EAX, ELT_J0 )				/* len=3  uops=1  port=4,5 */
 
    ADD_L( CONST( 3 ), ECX )			/* len=6  uops=1  port=0,1 */
-#if 0
-   /* Not needed, as we ask for a new pointer each time... */
-   ADD_L( CONST( 96 ), EDI )			/* len=6  uops=1  port=0,1 */
-#endif
 
    /* Check loop counter
     */
@@ -261,6 +255,18 @@ LLBL( rvbt_v8sse_loop ):
     */
 
 LLBL( rvbt_v8sse_end ):
+
+   /* Allocate new vertex space
+    * FIXME: When we optimize this code, this function call will
+    * be moved outside this tight loop...
+    */
+   MOV_L( CONST( 48 ), EAX )
+   PUSH_L( EAX )
+   MOV_L( MMESA, EDI )
+   PUSH_L( EDI )
+   CALL( mgaAllocVertexDwords )
+   MOV_L( EAX, EDI )
+   ADD_L( CONST( 8 ), ESP )
 
    /* Vertex 0
     */
