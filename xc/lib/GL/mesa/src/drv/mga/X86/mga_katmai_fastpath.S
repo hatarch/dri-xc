@@ -31,7 +31,7 @@
 
 /* Structure offsets
  */
-#define GL_CTX_DRIVER_CTX 	548
+#define GL_CTX_DRIVER_CTX 	584
 
 #define VB_GL_CTX		0
 #define VB_DRIVER_DATA		8
@@ -253,10 +253,11 @@ LLBL( rvbt_v8sse_loop ):
    CMP_L( EDX, ECX )				/* len=2  uops=1  port=0,1 */
    JB( LLBL( rvbt_v8sse_loop ) )		/* len=6  uops=1  port=1 */
 
-LLBL( rvbt_v8sse_done ):
    /*
     * Loop epilogue
     */
+
+LLBL( rvbt_v8sse_end ):
 
    /* Vertex 0
     */
@@ -329,12 +330,14 @@ LLBL( rvbt_v8sse_done ):
     * End loop epilogue
     */
 
+LLBL( rvbt_v8sse_done ):
+
    SFENCE					/* len=3  uops=1  port=4,5 */
    LEA_L( REGOFF( -60, EBP ), ESP )		/* len=3  uops=1  port=0 */
 
    POP_L( EBX )					/* len=1  uops=1  port=0,1,2 */
    POP_L( ESI )					/* len=1  uops=1  port=0,1,2 */
-   POP_L( EBX )					/* len=1  uops=1  port=0,1,2 */
+   POP_L( EDI )					/* len=1  uops=1  port=0,1,2 */
 
    MOV_L( EBP, ESP )				/* len=2  uops=1  port=0,1 */
    POP_L( EBP )					/* len=1  uops=1  port=0,1,2 */
