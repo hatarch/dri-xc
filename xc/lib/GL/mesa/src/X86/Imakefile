@@ -56,6 +56,8 @@ XCOMM We'll learn at runtime whether 3dNow, MMX, etc are really present.
       MMX_DEFS = -DUSE_MMX_ASM
 
 
+XCOMM Disabling 3DNow code for the time being
+#if 0
     3DNOW_SRCS = 3dnow.c 3dnow_norm_raw.S 3dnow_xform_masked1.S \
 		 3dnow_xform_masked2.S 3dnow_xform_masked3.S \
 		 3dnow_xform_masked4.S 3dnow_xform_raw1.S \
@@ -69,7 +71,7 @@ XCOMM We'll learn at runtime whether 3dNow, MMX, etc are really present.
 		 vertex_3dnow.o
 
     3DNOW_DEFS = -DUSE_3DNOW_ASM
-
+#endif
 
 #endif
 
