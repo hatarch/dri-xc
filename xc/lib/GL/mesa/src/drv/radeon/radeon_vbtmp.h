@@ -56,7 +56,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 if (IND & RADEON_TEX0_BIT)
 	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 + start * tc0_stride);
 	 if (IND & RADEON_TEX1_BIT) 
-	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc1 + start * tc1_stride);
+	    tc1 =  (GLfloat (*)[4])((GLubyte *)tc1 + start * tc1_stride);
 	 if (IND & RADEON_RGBA_BIT) 
 	    STRIDE_4UB(col, start * col_stride);
 	 if (IND & RADEON_SPEC_BIT) 
