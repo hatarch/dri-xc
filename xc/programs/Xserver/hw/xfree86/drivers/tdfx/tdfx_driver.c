@@ -35,10 +35,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * This server does not support these XFree 4.0 features yet
- * DDC1 & DDC2 (requires I2C)
+ * DDC2 (requires I2C)
  * shadowFb (if requested or acceleration is off)
  * Overlay planes
- * DGA
  */
 
 /*
@@ -155,10 +154,6 @@ static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 #define TDFX_PATCHLEVEL 0
 #define PCI_SUBDEVICE_ID_VOODOO3_2000 0x0036
 #define PCI_SUBDEVICE_ID_VOODOO3_3000 0x003a
-
-#ifndef PCI_CHIP_VOODOOEXP
-#define PCI_CHIP_VOODOOEXP 9
-#endif
 
 DriverRec TDFX = {
   VERSION,
@@ -499,8 +494,6 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
     /* determine memory size from strapping pins (dramInit0 and dramInit1) */
     dramInit0_strap = pTDFX->readLong(pTDFX, DRAMINIT0);
 
-    dramInit0_strap &= SST_SGRAM_TYPE | SST_SGRAM_NUM_CHIPSETS;
-
     if (pTDFX->PciInfo->chipType<=5) { /* Banshee/V3 */
       if (memType == MEM_TYPE_SDRAM) {
 	memSize = 16;
@@ -519,10 +512,12 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
 	memSize = (nChips * partSize) / 8;      /* in MBytes */
       }
     } else { /* V4, V5 */
-      nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS)==0) ? 1 : 2;
+      nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS)==0) ? 4 : 8;
       partSize=1<<((dramInit0_strap&0x38000000)>>28);
       banks=((dramInit0_strap&BIT(30))==0) ? 2 : 4;
       memSize=nChips*partSize*banks;
+      ErrorF("reg=%x nChips=%d partSize=%d banks=%d memSize=%d\n", 
+	     dramInit0_strap, nChips, partSize, banks, memSize);
     }
     TDFXTRACEREG("dramInit0 = %x dramInit1 = %x\n", dramInit0_strap, dramInit1_strap);
     TDFXTRACEREG("MemConfig %d chips %d size %d total\n", nChips, partSize, memSize);
@@ -564,7 +559,6 @@ TDFXProbeDDC(ScrnInfoPtr pScrn, int index)
  */
 static Bool
 TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
-  vgaHWPtr hwp;
   TDFXPtr pTDFX;
   ClockRangePtr clockRanges;
   int i;
@@ -673,7 +667,6 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   /* We use a programamble clock */
   pScrn->progClock = TRUE;
 
-  hwp = VGAHWPTR(pScrn);
   pTDFX->cpp = pScrn->bitsPerPixel/8;
 
   /* Process the options */
@@ -1247,7 +1240,6 @@ SetupGfxPLL(int freq) {
 static Bool
 TDFXInitVGA(ScrnInfoPtr pScrn)
 {
-  static Bool initDone=FALSE;
   TDFXPtr pTDFX;
   TDFXRegPtr tdfxReg;
 
@@ -1269,7 +1261,8 @@ TDFXInitVGA(ScrnInfoPtr pScrn)
 
   tdfxReg->vidcfg = SST_VIDEO_PROCESSOR_EN | SST_CURSOR_X11 | SST_DESKTOP_EN |
     (pTDFX->cpp-1)<<SST_DESKTOP_PIXEL_FORMAT_SHIFT;
-  tdfxReg->vidcfg |= SST_DESKTOP_CLUT_BYPASS;
+
+  /* tdfxReg->vidcfg |= SST_DESKTOP_CLUT_BYPASS; */
    
   tdfxReg->stride = pTDFX->stride;
 
@@ -1417,17 +1410,37 @@ static void
 TDFXLoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 		  short visualClass) {
   TDFXPtr pTDFX;
-  int i, index, v;
+  int i, j, index, v, repeat, max;
 
   TDFXTRACE("TDFXLoadPalette16 start\n");
   pTDFX = TDFXPTR(pScrn);
   for (i=0; i<numColors; i++) {
     index=indices[i];
     v=(colors[index/2].red<<16)|(colors[index].green<<8)|colors[index/2].blue;
-    pTDFX->writeLong(pTDFX, DACADDR, index);
-    do {
-      pTDFX->writeLong(pTDFX, DACDATA, v);
-    } while (pTDFX->readLong(pTDFX, DACDATA)!=v);
+    if (i<numColors-1) max=indices[i+1]<<2;
+    else max=256;
+    for (j=index<<2; j<max; j++) {
+      repeat=100;
+      do {
+	pTDFX->writeLong(pTDFX, DACADDR, j);
+      } while (--repeat && pTDFX->readLong(pTDFX, DACADDR)!=j);
+      if (!repeat) {
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Failed to set dac index, "
+		   "bypassing CLUT\n");
+	pTDFX->ModeReg.vidcfg |= SST_DESKTOP_CLUT_BYPASS;
+	return;
+      }
+      repeat=100;
+      do {
+	pTDFX->writeLong(pTDFX, DACDATA, v);
+      } while (--repeat && pTDFX->readLong(pTDFX, DACDATA)!=v);
+      if (!repeat) {
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Failed to set dac value, "
+		   "bypassing CLUT\n");
+	pTDFX->ModeReg.vidcfg |= SST_DESKTOP_CLUT_BYPASS;
+	return;
+      }
+    }
   }
 }
 
@@ -1435,17 +1448,33 @@ static void
 TDFXLoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 		  short visualClass) {
   TDFXPtr pTDFX;
-  int i, index, v;
+  int i, index, v, repeat;
 
   TDFXTRACE("TDFXLoadPalette24 start\n");
   pTDFX = TDFXPTR(pScrn);
   for (i=0; i<numColors; i++) {
     index=indices[i];
     v=(colors[index].red<<16)|(colors[index].green<<8)|colors[index].blue;
-    pTDFX->writeLong(pTDFX, DACADDR, index);
+    repeat=100;
+    do {
+      pTDFX->writeLong(pTDFX, DACADDR, index);
+    } while (--repeat && pTDFX->readLong(pTDFX, DACADDR)!=index);
+    if (!repeat) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Failed to set dac index, "
+		 "bypassing CLUT\n");
+      pTDFX->ModeReg.vidcfg |= SST_DESKTOP_CLUT_BYPASS;
+      return;
+    }
+    repeat=100;
     do {
       pTDFX->writeLong(pTDFX, DACDATA, v);
-    } while (pTDFX->readLong(pTDFX, DACDATA)!=v);
+    } while (--repeat && pTDFX->readLong(pTDFX, DACDATA)!=v);
+    if (!repeat) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Failed to set dac value, "
+		 "bypassing CLUT\n");
+      pTDFX->ModeReg.vidcfg |= SST_DESKTOP_CLUT_BYPASS;
+      return;
+    }
   }
 }
 

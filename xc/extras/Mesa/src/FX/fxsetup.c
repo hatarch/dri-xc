@@ -356,8 +356,8 @@ static void fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_obje
     FX_grTexClampMode_NoLock(GR_TMU1,ti->sClamp,ti->tClamp);
     FX_grTexFilterMode_NoLock(GR_TMU0,ti->minFilt,ti->maxFilt);
     FX_grTexFilterMode_NoLock(GR_TMU1,ti->minFilt,ti->maxFilt);
-    FX_grTexMipMapMode_NoLock(GR_TMU0,ti->mmMode,ti->LODblend);
-    FX_grTexMipMapMode_NoLock(GR_TMU1,ti->mmMode,ti->LODblend);
+    FX_grTexMipMapMode_NoLock(GR_TMU0,GR_MIPMAP_NEAREST,FXTRUE);
+    FX_grTexMipMapMode_NoLock(GR_TMU1,GR_MIPMAP_NEAREST,FXTRUE);
 
     FX_grTexSource_NoLock(GR_TMU0,ti->tm[FX_TMU0]->startAddr,
 			  GR_MIPMAPLEVELMASK_ODD,&(ti->info));
@@ -391,7 +391,7 @@ static void fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_obje
 }
 
 static void fxSelectSingleTMUSrc_NoLock(fxMesaContext fxMesa, GLint tmu, 
-					FxBool LODblend)
+					FxBool LODblend, FxBool negate)
 {
   if (MESA_VERBOSE&VERBOSE_DRIVER) {
     fprintf(stderr,"fxmesa: fxSelectSingleTMUSrc(%d,%d)\n",tmu,LODblend);
@@ -414,23 +414,45 @@ static void fxSelectSingleTMUSrc_NoLock(fxMesaContext fxMesa, GLint tmu,
   }
   else {
     if (tmu!=FX_TMU1) {
-      FX_grTexCombine_NoLock(GR_TMU0,
-			     GR_COMBINE_FUNCTION_LOCAL,GR_COMBINE_FACTOR_NONE,
-			     GR_COMBINE_FUNCTION_LOCAL,GR_COMBINE_FACTOR_NONE,
-			     FXFALSE,FXFALSE);
+      if (negate)
+	FX_grTexCombine_NoLock(GR_TMU0,
+			       GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL,
+			       GR_COMBINE_FACTOR_ZERO,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       FXFALSE, FXFALSE);
+      else
+	FX_grTexCombine_NoLock(GR_TMU0,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       FXFALSE,FXFALSE);
       if (fxMesa->haveTwoTMUs) {
         FX_grTexCombine_NoLock(GR_TMU1,
-                               GR_COMBINE_FUNCTION_ZERO, GR_COMBINE_FACTOR_NONE,
-                               GR_COMBINE_FUNCTION_ZERO, GR_COMBINE_FACTOR_NONE,
+                               GR_COMBINE_FUNCTION_ZERO, 
+			       GR_COMBINE_FACTOR_NONE,
+                               GR_COMBINE_FUNCTION_ZERO, 
+			       GR_COMBINE_FACTOR_NONE,
                                FXFALSE,FXFALSE);
       }
       fxMesa->tmuSrc=FX_TMU0;
     }
     else {
-      FX_grTexCombine_NoLock(GR_TMU1,
-			     GR_COMBINE_FUNCTION_LOCAL,GR_COMBINE_FACTOR_NONE,
-			     GR_COMBINE_FUNCTION_LOCAL,GR_COMBINE_FACTOR_NONE,
-			     FXFALSE,FXFALSE);
+      if (negate)
+	FX_grTexCombine_NoLock(GR_TMU1,
+			       GR_COMBINE_FUNCTION_SCALE_OTHER_MINUS_LOCAL,
+			       GR_COMBINE_FACTOR_ZERO,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       FXFALSE, FXFALSE);
+      else
+	FX_grTexCombine_NoLock(GR_TMU1,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       GR_COMBINE_FUNCTION_LOCAL,
+			       GR_COMBINE_FACTOR_NONE,
+			       FXFALSE,FXFALSE);
 
       /* GR_COMBINE_FUNCTION_SCALE_OTHER doesn't work ?!? */
 
@@ -468,8 +490,14 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
 
   if (ti->whichTMU==FX_TMU_BOTH) tmu=FX_TMU0;
   else tmu=ti->whichTMU;
-  if (fxMesa->tmuSrc!=tmu)
-    fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend);
+  if (fxMesa->tmuSrc!=tmu ||
+      (unitsmode&(FX_UM_E0_BLEND|FX_UM_E1_BLEND) !=
+      fxMesa->lastUnitsMode&(FX_UM_E0_BLEND|FX_UM_E1_BLEND))) {
+    if (unitsmode&FX_UM_E0_BLEND || unitsmode&FX_UM_E1_BLEND)
+      fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend, GL_TRUE);
+    else
+      fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend, GL_FALSE);
+  }
 
   if(textureset==0 || !fxMesa->haveTwoTMUs)
     unitsmode=fxGetTexSetConfiguration(ctx,tObj,NULL);

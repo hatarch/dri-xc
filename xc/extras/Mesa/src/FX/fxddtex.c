@@ -95,9 +95,9 @@ static void fxTexInvalidate(GLcontext *ctx, struct gl_texture_object *tObj)
   fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
   tfxTexInfo *ti;
 
-  fxTMMoveOutTM(fxMesa,tObj); /* TO DO: SLOW but easy to write */
-
   ti=fxTMGetTexInfo(tObj);
+  if (ti->isInTM)   fxTMMoveOutTM(fxMesa,tObj); /* TO DO: SLOW but easy to write */
+
   ti->validated=GL_FALSE;
   fxMesa->new_state|=FX_NEW_TEXTURING;
   ctx->Driver.RenderStart = fxSetupFXUnits;
@@ -176,10 +176,10 @@ void fxDDTexEnv(GLcontext *ctx, GLenum target, GLenum pname, const GLfloat *para
 
    /* apply any lod biasing right now */
    if (pname==GL_TEXTURE_LOD_BIAS_EXT) {
-     grTexLodBiasValue(GR_TMU0,*param);
+     FX_grTexLodBiasValue(GR_TMU0,*param);
 
      if(fxMesa->haveTwoTMUs) {
-       grTexLodBiasValue(GR_TMU1,*param);
+       FX_grTexLodBiasValue(GR_TMU1,*param);
      }
 
    }
