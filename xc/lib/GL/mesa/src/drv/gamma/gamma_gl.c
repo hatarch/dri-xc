@@ -1517,7 +1517,7 @@ void _gamma_GetPolygonStipple(GLubyte *mask)
 const GLubyte *_gamma_GetString(GLenum name)
 {
     static unsigned char vendor[] = "Precision Insight, Inc.";
-    static unsigned char renderer[] = "DRI Glint-Gamma 20000228";
+    static unsigned char renderer[] = "DRI Glint-Gamma 20000510";
     static unsigned char version[] = "1.1";
     static unsigned char ext[] = "";
 
