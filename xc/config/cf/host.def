@@ -61,7 +61,6 @@
  * Warning: trailing blanks will cause build failures.
  */
 /* #define ProjectRoot /usr/X11R6-DRI */
-#define ProjectRoot /home/XF4/xc-tcl
 
 /* Optionally turn this on to force the kernel modules to build */
 /* #define BuildXF86DRM YES */
