@@ -528,6 +528,7 @@ ATIScreenInit
 	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
 		   "Direct rendering enabled\n");
     } else {
+        /* FIXME: Release unused offscreen mem here? */
 	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
 		   "Direct rendering disabled\n");
     }

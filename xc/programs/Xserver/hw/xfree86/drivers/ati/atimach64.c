@@ -1032,7 +1032,7 @@ ATIMach64Sync
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
 #ifdef XF86DRI
-    if (pATI->directRenderingEnabled) {
+    if (pATI->directRenderingEnabled && pATI->NeedDRISync ) {
 	ATIHWPtr pATIHW = &pATI->NewHW;
 
 	if (pATI->OptionMMIOCache) {
@@ -1097,7 +1097,7 @@ ATIMach64Sync
 	    CacheRegister(CLR_CMP_MSK);
 	    CacheRegister(CLR_CMP_CNTL);
 	}
-
+	pATI->NeedDRISync = FALSE;
     }
 #endif
 

@@ -229,6 +229,7 @@ do						\
     if (_pATI->directRenderingEnabled)		\
     {						\
         DRILock(_pScrInfo->pScreen, 0);		\
+        pATI->NeedDRISync = TRUE;		\
     }						\
 } while (0)
 
@@ -248,8 +249,7 @@ do										\
     ATIPtr _pATI=ATIPTR(_pScrInfo);						\
     if (_pATI->directRenderingEnabled && _pATI->pXAAInfo)			\
     {										\
-        /*  fprintf(stderr, "ATIDRISync() in %s\n", __FUNCTION__); */		\
-        if (_pATI->pXAAInfo->NeedToSync) (*_pATI->pXAAInfo->Sync)(_pScrInfo);	\
+        if (_pATI->NeedDRISync) (*_pATI->pXAAInfo->Sync)(_pScrInfo);		\
     }										\
 } while (0)
 

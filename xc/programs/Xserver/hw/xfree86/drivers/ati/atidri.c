@@ -284,6 +284,7 @@ static void ATIEnterServer( ScreenPtr pScreen )
    /* FIXME: What else is required? ... */
    if ( pATI->directRenderingEnabled && pATI->pXAAInfo ) { 
       pATI->pXAAInfo->NeedToSync = TRUE;
+      pATI->NeedDRISync = TRUE;
    }
 
    /* FIXME: Only sync and save/restore registers when 

@@ -435,6 +435,7 @@ typedef struct _ATIRec
    __GLXvisualConfig *pVisualConfigs;
    ATIConfigPrivPtr pVisualConfigsPriv;
    ATIDRIServerInfoPtr pDRIServerInfo;
+   Bool NeedDRISync;
 
    CARD8 OptionIsPCI;        /* Force PCI mode */
    CARD8 OptionPseudoDMA;    /* Force MMIO pseudo-DMA mode */
