@@ -37,7 +37,7 @@
 
 #include "mtypes.h"
 
-extern void tdfxInitTriFuncs( GLcontext *ctx );
+extern void tdfxDDInitTriFuncs( GLcontext *ctx );
 
 
 #endif

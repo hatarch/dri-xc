@@ -1,5 +1,5 @@
-/* $XFree86$ */
-/*
+/* -*- mode: c; c-basic-offset: 3 -*-
+ *
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,52 +22,63 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- *
+ */
+/* $XFree86$ */
+
+/*
  * Original rewrite:
- *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *    Gareth Hughes <gareth@valinux.com>
- *    Brian Paul <brianp@valinux.com>
+ *	Gareth Hughes <gareth@valinux.com>
+ *	Brian Paul <brianp@valinux.com>
+ *
  */
 
 #ifndef __TDFX_TEXMAN_H__
 #define __TDFX_TEXMAN_H__
 
+
 #include "tdfx_lock.h"
 
-extern void tdfxTMInit( tdfxContextPtr tmesa );
-extern void tdfxTMClose( tdfxContextPtr tmesa );
 
-extern void tdfxTMDownloadTextureLocked( tdfxContextPtr tmesa,
-					 struct gl_texture_object *texObj );
-extern void tdfxTMReloadMipMapLevelLocked( GLcontext *ctx,
-					   struct gl_texture_object *texObj,
-					   GLint level );
-extern void tdfxTMMoveInTMLocked( tdfxContextPtr tmesa,
-				  struct gl_texture_object *texObj,
-				  FxU32 unit );
-extern void tdfxTMMoveOutTMLocked( tdfxContextPtr tmesa,
-				   struct gl_texture_object *texObj );
-extern void tdfxTMRestoreTexturesLocked( tdfxContextPtr tmesa );
+extern void tdfxTMInit( tdfxContextPtr fxMesa );
 
-extern void tdfxTMFreeTextureLocked( tdfxContextPtr tmesa,
-				     struct gl_texture_object *texObj );
+extern void tdfxTMClose( tdfxContextPtr fxMesa );
+
+extern void tdfxTMDownloadTexture(tdfxContextPtr fxMesa,
+                                  struct gl_texture_object *tObj);
+
+extern void tdfxTMReloadMipMapLevel( GLcontext *ctx,
+				     struct gl_texture_object *tObj,
+				     GLint level );
+
+extern void tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa,
+                                   struct gl_texture_object *tObj,
+                                   FxU32 targetTMU );
+
+extern void tdfxTMMoveOutTM_NoLock( tdfxContextPtr fxMesa,
+                                    struct gl_texture_object *tObj );
+
+extern void tdfxTMFreeTexture( tdfxContextPtr fxMesa,
+			       struct gl_texture_object *tObj );
+
+extern void tdfxTMRestoreTextures_NoLock( tdfxContextPtr fxMesa );
 
 
-#define tdfxTMMoveInTM( tmesa, texObj, unit )				\
-do {									\
-   LOCK( tdfxTMMoveInTMLocked( tmesa, texObj, unit ); );		\
-} while (0)
+#define tdfxTMMoveInTM( fxMesa, tObj, targetTMU )		\
+   do {								\
+      LOCK_HARDWARE( fxMesa );					\
+      tdfxTMMoveInTM_NoLock( fxMesa, tObj, targetTMU );		\
+      UNLOCK_HARDWARE( fxMesa );				\
+   } while (0)
 
-#define tdfxTMMoveOutTM( tmesa, texObj )				\
-do {									\
-   LOCK( tdfxTMMoveOutTMLocked( tmesa, texObj ); );			\
-} while (0)
+#define tdfxTMMoveOutTM( fxMesa, tObj )				\
+   do {								\
+      LOCK_HARDWARE( fxMesa );					\
+      tdfxTMMoveOutTM_NoLock( fxMesa, tObj );			\
+      UNLOCK_HARDWARE( fxMesa );				\
+   } while (0)
 
-#define tdfxTMFreeTexture( tmesa, texObj )				\
-do {									\
-   LOCK( tdfxTMFreeTextureLocked( tmesa, texObj ); );			\
-} while (0)
 
 #endif

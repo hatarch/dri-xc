@@ -1,5 +1,5 @@
-/* $XFree86$ */
-/*
+/* -*- mode: c; c-basic-offset: 3 -*-
+ *
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,12 +22,16 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- *
+ */
+/* $XFree86$ */
+
+/*
  * Original rewrite:
- *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *    Gareth Hughes <gareth@valinux.com>
+ *	Gareth Hughes <gareth@valinux.com>
+ *
  */
 
 #ifndef __DRI_GLIDE_H__
@@ -55,6 +59,5 @@ extern void grDRIImportFifo( int fifoPtr, int fifoRead );
 extern void grDRIInvalidateAll( void );
 extern void grDRIResetSAREA( void );
 extern void grDRIBufferSwap( FxU32 swapInterval );
-
 #endif
 #endif

@@ -1,5 +1,5 @@
-/* $XFree86$ */
-/*
+/* -*- mode: c; c-basic-offset: 3 -*-
+ *
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,12 +22,16 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- *
+ */
+/* $XFree86$ */
+
+/*
  * Original rewrite:
- *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *    Gareth Hughes <gareth@valinux.com>
+ *	Gareth Hughes <gareth@valinux.com>
+ *
  */
 
 #ifndef __TDFX_SCREEN_H__
@@ -36,7 +40,13 @@
 #ifdef GLX_DIRECT_RENDERING
 
 typedef struct {
-   drmRegion regs;
+   drmHandle handle;
+   drmSize size;
+   drmAddress map;
+} tdfxRegion, *tdfxRegionPtr;
+
+typedef struct {
+   tdfxRegion regs;
 
    int deviceID;
    int width;
@@ -55,7 +65,6 @@ typedef struct {
    int textureSize;
 
    __DRIscreenPrivate *driScrnPriv;
-   unsigned int sarea_priv_offset;
 } tdfxScreenPrivate;
 
 
