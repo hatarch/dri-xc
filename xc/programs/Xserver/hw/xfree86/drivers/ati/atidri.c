@@ -1335,6 +1335,10 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
 
    /* Initialize the kernel data structures */
    if ( !ATIDRIKernelInit( pScreen ) ) {
+      xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR, 
+		 "[drm] Failed to initialize the mach64.o kernel module\n");
+      xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR, 
+		 "[drm] Check the system log for more information.\n");
       ATIDRICloseScreen( pScreen );
       return FALSE;
    }
