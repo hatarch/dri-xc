@@ -63,7 +63,9 @@ static void r128UpdateAlphaMode( GLcontext *ctx )
    GLuint t = rmesa->setup.tex_cntl_c;
 
    if ( ctx->Color.AlphaEnabled ) {
-      GLubyte ref = ctx->Color.AlphaRef;
+      GLubyte ref;
+
+      CLAMPED_FLOAT_TO_UBYTE(ref, ctx->Color.AlphaRef);
 
       a &= ~(R128_ALPHA_TEST_MASK | R128_REF_ALPHA_MASK);
 
