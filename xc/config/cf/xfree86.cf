@@ -419,12 +419,20 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #  ifndef GlxBuiltInTdfx
 #    define GlxBuiltInTdfx         NO
 #  endif
+#  ifndef GlxBuiltInI810
+#    define GlxBuiltInI810         NO
+#  endif
 
-#  if GlxBuiltInTdfx
+#  ifndef GlxBuiltInMga
+#    define GlxBuiltInMga         NO
+#  endif
+
+
+#  if GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810
 #    define GlxDriverUsesMesa      YES
 #  endif
 
-#  if GlxBuiltInGamma || GlxBuiltInMesa || GlxBuiltInTdfx
+#  if GlxBuiltInGamma || GlxBuiltInMesa || GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810
 #    define GlxUseBuiltInDRIDriver YES
 #    define DRIDynLoadDefines /**/
 #  else
