@@ -265,27 +265,43 @@ void dmxConfigFreeWall(DMXConfigWallPtr p)
     dmxConfigFree(p);
 }
 
-DMXConfigValuePtr dmxConfigCreateValue(DMXConfigTokenPtr pStart,
-                                       DMXConfigStringPtr pValue,
-                                       DMXConfigTokenPtr pEnd)
+DMXConfigOptionPtr dmxConfigCreateOption(DMXConfigTokenPtr pStart,
+                                         DMXConfigStringPtr pOption,
+                                         DMXConfigTokenPtr pEnd)
 {
-    DMXConfigValuePtr value = dmxConfigAlloc(sizeof(*value));
+    int                length = 0;
+    int                offset = 0;
+    DMXConfigStringPtr p;
+    DMXConfigOptionPtr option = dmxConfigAlloc(sizeof(*option));
 
-    value->start   = pStart;
-    value->value   = pValue;
-    value->end     = pEnd;
+    for (p = option->option; p; p = p->next) {
+        if (p->string) length += strlen(p->string + 1);
+    }
 
-    value->token   = pStart ? pStart->token : 0;
-    value->string  = pValue ? pValue->string : NULL;
+    option->string = dmxConfigAlloc(length + 1);
+    
+    for (p = option->option; p; p = p->next) {
+        if (p->string) {
+            strcpy(option->string + offset, p->string);
+            offset = strlen(option->string);
+            option->string[offset++] = ' ';
+        }
+    }
+    option->string[offset] = '\0';
 
-    return value;
+    option->start  = pStart;
+    option->option = pOption;
+    option->end    = pEnd;
+
+    return option;
 }
 
-void dmxConfigFreeValue(DMXConfigValuePtr p)
+void dmxConfigFreeOption(DMXConfigOptionPtr p)
 {
     if (!p) return;
+    if (p->string) free(p->string);
     dmxConfigFreeToken(p->start);
-    dmxConfigFreeString(p->value);
+    dmxConfigFreeString(p->option);
     dmxConfigFreeToken(p->end);
     dmxConfigFree(p);
 }
@@ -294,7 +310,7 @@ DMXConfigSubPtr dmxConfigCreateSub(DMXConfigType type,
                                    DMXConfigCommentPtr comment,
                                    DMXConfigDisplayPtr display,
                                    DMXConfigWallPtr wall,
-                                   DMXConfigValuePtr value)
+                                   DMXConfigOptionPtr option)
 {
     DMXConfigSubPtr pSub = dmxConfigAlloc(sizeof(*pSub));
     pSub->type = type;
@@ -302,7 +318,7 @@ DMXConfigSubPtr dmxConfigCreateSub(DMXConfigType type,
     case dmxConfigComment: pSub->comment = comment;                     break;
     case dmxConfigDisplay: pSub->display = display;                     break;
     case dmxConfigWall:    pSub->wall    = wall;                        break;
-    case dmxConfigValue:   pSub->value   = value;                       break;
+    case dmxConfigOption:  pSub->option  = option;                      break;
     default: dmxConfigLog("Type %d not supported in subentry\n", type); break;
     }
     return pSub;
@@ -317,7 +333,7 @@ void dmxConfigFreeSub(DMXConfigSubPtr sub)
         case dmxConfigComment: dmxConfigFreeComment(pt->comment); break;
         case dmxConfigDisplay: dmxConfigFreeDisplay(pt->display); break;
         case dmxConfigWall:    dmxConfigFreeWall(pt->wall);       break;
-        case dmxConfigValue:   dmxConfigFreeValue(pt->value);     break;
+        case dmxConfigOption:  dmxConfigFreeOption(pt->option);   break;
         default:
             dmxConfigLog("Type %d not supported in subentry\n", pt->type);
             break;
@@ -341,9 +357,9 @@ DMXConfigSubPtr dmxConfigSubWall(DMXConfigWallPtr wall)
     return dmxConfigCreateSub(dmxConfigWall, NULL, NULL, wall, NULL);
 }
 
-DMXConfigSubPtr dmxConfigSubValue(DMXConfigValuePtr value)
+DMXConfigSubPtr dmxConfigSubOption(DMXConfigOptionPtr option)
 {
-    return dmxConfigCreateSub(dmxConfigValue, NULL, NULL, NULL, value);
+    return dmxConfigCreateSub(dmxConfigOption, NULL, NULL, NULL, option);
 }
 
 extern DMXConfigSubPtr dmxConfigAddSub(DMXConfigSubPtr head,

@@ -226,21 +226,23 @@ static void dmxConfigCopyFromWall(DMXConfigWallPtr w)
     }
 }
 
-static void dmxConfigCopyFromValue(DMXConfigValuePtr v)
+static void dmxConfigCopyFromOption(DMXConfigOptionPtr o)
 {
-    switch (v->token) {
-    case T_INPUTFROM: dmxConfigAddInput(v->string);            break;
-    case T_SHADOWFB:
-        if (!strcasecmp(v->string, "t")
-            || strcasecmp(v->string, "true")
-            || strcasecmp(v->string, "on")
-            || strtol(v->string, NULL, 0)) dmxShadowFB = TRUE;
-        else
-            dmxShadowFB = FALSE;
-        break;
-    default:
-        dmxLog(dmxFatal, "dmxConfigCopyFromValue: unknown value\n");
+    DMXConfigStringPtr pt;
+    int                argc   = 0;
+    char               **argv = NULL;
+
+    if (!o || !o->string) return;
+    for (pt = o->option; pt; pt = pt->next) {
+        if (pt->string) {
+            ++argc;
+            argv = realloc(argv, (argc+1) * sizeof(*argv));
+            argv[argc] = (char *)pt->string;
+        }
     }
+    argv[0] = NULL;
+    ProcessCommandLine(argc+1, argv);
+    free(argv);
 }
 
 static void dmxConfigCopyData(DMXConfigVirtualPtr v)
@@ -252,7 +254,7 @@ static void dmxConfigCopyData(DMXConfigVirtualPtr v)
         switch (sub->type) {
         case dmxConfigDisplay: dmxConfigCopyFromDisplay(sub->display); break;
         case dmxConfigWall:    dmxConfigCopyFromWall(sub->wall);       break;
-        case dmxConfigValue:   dmxConfigCopyFromValue(sub->value);     break;
+        case dmxConfigOption:  dmxConfigCopyFromOption(sub->option);   break;
         default:
             dmxLog(dmxFatal,
                    "dmxConfigCopyData: not a display, wall, or value\n");

@@ -147,11 +147,11 @@ dw-list
 
 dw-list ::= [ dw-list ] | dw
 
-dw ::= display | wall | value
+dw ::= display | wall | option
 
 display ::=
 .B display
-name [ dim ] [ offset ]
+name [ geometry ] [ origin ]
 .B ;
 
 wall ::=
@@ -159,9 +159,9 @@ wall ::=
 [ dim ] [ dim ] name-list
 .B ;
 
-value ::=
-.RB ( inputfrom | shadowfb )
-string
+option ::=
+.B option
+name-list
 .B ;
 
 name-list ::= [ name-list ] | name
@@ -172,7 +172,11 @@ dim ::= integer
 .B x
 integer
 
-offset ::=
+geometry ::= [ integer
+.B x
+integer ] [ signed-integer signed-integer ]
+
+origin ::=
 .B @
 integer
 .B x
@@ -197,6 +201,12 @@ is the dimension for tiling (e.g., 2x4 or 4x4).  The second dimension
 following
 .B wall
 is the dimension of each display in the wall (e.g., 1280x1024).
+.PP
+The
+.B option
+line can be used to specify any command-line options (e.g.,
+.BR \-inputfrom ).
+(It cannot be used to specify the name of the front-end display.)
 .SH "CONFIGURATION FILE EXAMPLES"
 Two displays being used for a desktop may be specified in any of the
 following formats:
@@ -232,9 +242,6 @@ virtual example4 {
 }
 .fi
 .RE
-.PP
-In the future, the configuration file grammar will be extended to
-provide support for all of the command-line options.
 .SH "COMMAND-LINE EXAMPLES"
 The backend machines are d0 and d1, core input is from the pointer and
 keyboard attached to d0, clients will refer to :1 when opening windows:
@@ -269,6 +276,14 @@ This example uses the configuration file shown in the previous section:
 .RS
 Xdmx :1 -inputfrom :0 +xinerama -configfile filename -config example2
 .RE
+With this configuration file line:
+.RS
+option -inputfrom :0 +xinerama;
+.RE
+the command line can be shortened to:
+.RS
+Xdmx :1 -configfile filename -config example2
+.RE
 .ig
 .SH ENVIRONMENT
 ..
@@ -284,9 +299,11 @@ David H. Dawes
 .I <dawes@xfree86.org>,
 and
 Rickard E. (Rik) Faith
-.I <faith@redhat.com>
-for Lawrence Livermore National Labs.
+.IR <faith@redhat.com> .
 .PP
 Portions of
 .I Xdmx
-are based on code from The XFree86 Project and X.Org.
+are based on code from The XFree86 Project
+.RI ( http://www.xfree86.org )
+and X.Org
+.RI ( http://www.x.org ).
