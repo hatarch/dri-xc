@@ -120,7 +120,8 @@ typedef struct {
     void        (*TransitionTo3d)(ScreenPtr pScreen);
     void        (*TransitionTo2d)(ScreenPtr pScreen);
     void	(*SetDrawableIndex)(WindowPtr pWin, CARD32 index);
-    Bool        (*FullScreen)(ScreenPtr pScreen, Bool fullscreen);
+    Bool        (*OpenFullScreen)(ScreenPtr pScreen);
+    Bool        (*CloseFullScreen)(ScreenPtr pScreen);
 
     /* wrapped functions */
     DRIWrappedFuncsRec  wrap;

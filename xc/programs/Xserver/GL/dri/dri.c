@@ -127,7 +127,7 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
                  pDRIInfo->drmDriverName);
     }
 
-    pDRIPriv = (DRIScreenPrivPtr) xalloc(sizeof(DRIScreenPrivRec));
+    pDRIPriv = (DRIScreenPrivPtr) xcalloc(1,sizeof(DRIScreenPrivRec));
     if (!pDRIPriv) {
         pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
         return FALSE;
@@ -862,6 +862,9 @@ DRIDrawablePrivDelete(pointer pResource, XID id)
 	pWin = (WindowPtr)pDrawable;
 	pDRIDrawablePriv = DRI_DRAWABLE_PRIV_FROM_WINDOW(pWin);
 
+	if (pDRIPriv->fullscreen == pDrawable)
+	    DRICloseFullScreen(pDrawable->pScreen, pDrawable);
+
 	if (pDRIDrawablePriv->drawableIndex != -1) {
 	    /* release drawable table entry */
 	    pDRIPriv->DRIDrawables[pDRIDrawablePriv->drawableIndex] = NULL;
@@ -1090,7 +1093,7 @@ DRIGetDeviceInfo(ScreenPtr pScreen,
 DRIInfoPtr
 DRICreateInfoRec(void)
 {
-    DRIInfoPtr inforec = (DRIInfoPtr)xalloc(sizeof(DRIInfoRec));
+    DRIInfoPtr inforec = (DRIInfoPtr)xcalloc(1,sizeof(DRIInfoRec));
     if (!inforec) return NULL;
 
     /* Initialize defaults */
@@ -1784,8 +1787,8 @@ DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
     pDRIPriv->fullscreen = pDrawable;
     DRIClipNotify(pWin, 0, 0);
 		  
-    if (pDRIPriv->pDriverInfo->FullScreen)
-	pDRIPriv->pDriverInfo->FullScreen(pScreen, TRUE);
+    if (pDRIPriv->pDriverInfo->OpenFullScreen)
+	pDRIPriv->pDriverInfo->OpenFullScreen(pScreen);
 
     DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] OpenFullScreen returning TRUE\n");
     return TRUE;
@@ -1802,8 +1805,8 @@ DRICloseFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
 
     DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] CloseFullScreen\n");
     
-    if (pDRIPriv->pDriverInfo->FullScreen)
-	pDRIPriv->pDriverInfo->FullScreen(pScreen, FALSE);
+    if (pDRIPriv->pDriverInfo->CloseFullScreen)
+	pDRIPriv->pDriverInfo->CloseFullScreen(pScreen);
 
     pDRIPriv->fullscreen = NULL;
     pScrn->vtSema        = TRUE;
