@@ -89,8 +89,8 @@ INPUTDIR = input
 DRIVERSDK = sdk
 #endif
 
-#if !BuildServersOnly
-XF86CFGDIR = xf86cfg
+#if !BuildServersOnly || BuildXFree86ConfigTools
+XF86CFGDIRS = xf86cfg xf86config
 #endif
 
 SUBDIRS = os-support common $(XAADIR) $(XF1BPPDIR) $(XF4BPPDIR) \
