@@ -70,13 +70,14 @@ EXTERN ( _x86_MultiTexCoord2fARB_2 );
  * the current state.  Generic x86 versions.
  */
 
-struct dynfn *r200_makeX86Vertex3f( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Vertex3f( GLcontext *ctx, const int *key )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
 
    if (R200_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x %d\n", __FUNCTION__, key, vb.vertex_size );
+      fprintf(stderr, "%s 0x%08x 0x%08x %d\n", __FUNCTION__, 
+	      key[0], key[1], vb.vertex_size );
 
    switch (vb.vertex_size) {
    case 4: {
@@ -122,13 +123,14 @@ struct dynfn *r200_makeX86Vertex3f( GLcontext *ctx, int key )
 
 
 
-struct dynfn *r200_makeX86Vertex3fv( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Vertex3fv( GLcontext *ctx, const int *key )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
 
    if (R200_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x %d\n", __FUNCTION__, key, vb.vertex_size );
+      fprintf(stderr, "%s 0x%08x 0x%08x %d\n", __FUNCTION__, 
+	      key[0], key[1], vb.vertex_size );
 
    switch (vb.vertex_size) {
    case 6: {
@@ -181,14 +183,14 @@ struct dynfn *r200_makeX86Vertex3fv( GLcontext *ctx, int key )
    return dfn;
 }
 
-struct dynfn *r200_makeX86Normal3fv( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Normal3fv( GLcontext *ctx, const int *key )
 {
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    int i = 0;
 
    if (R200_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key[0] );
 
    DFN ( _x86_Normal3fv, rmesa->vb.dfn_cache.Normal3fv );
 
@@ -199,29 +201,29 @@ struct dynfn *r200_makeX86Normal3fv( GLcontext *ctx, int key )
    return dfn;
 }
 
-struct dynfn *r200_makeX86Normal3f( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Normal3f( GLcontext *ctx, const int *key )
 {
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    if (R200_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key[0] );
 
    DFN ( _x86_Normal3f, rmesa->vb.dfn_cache.Normal3f );
    FIXUP(dfn->code, 1, 0x12345678, (int)vb.normalptr); 
    return dfn;
 }
 
-struct dynfn *r200_makeX86Color4ubv( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Color4ubv( GLcontext *ctx, const int *key )
 {
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
 
    if (R200_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key[0] );
 
-   if (key & R200_CP_VC_FRMT_PKCOLOR) {
+   if (VTX_COLOR(key[0],0) == R200_VTX_PK_RGBA) {
       DFN ( _x86_Color4ubv_ub, rmesa->vb.dfn_cache.Color4ubv);
       FIXUP(dfn->code, 5, 0x12345678, (int)vb.ubytecolorptr); 
       return dfn;
@@ -238,12 +240,12 @@ struct dynfn *r200_makeX86Color4ubv( GLcontext *ctx, int key )
    }
 }
 
-struct dynfn *r200_makeX86Color4ub( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Color4ub( GLcontext *ctx, const int *key )
 {
    if (R200_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key[0] );
 
-   if (key & R200_CP_VC_FRMT_PKCOLOR) {
+   if (VTX_COLOR(key[0],0) == R200_VTX_PK_RGBA) {
       struct dynfn *dfn = MALLOC_STRUCT( dynfn );
       r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
@@ -259,9 +261,9 @@ struct dynfn *r200_makeX86Color4ub( GLcontext *ctx, int key )
 }
 
 
-struct dynfn *r200_makeX86Color3fv( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Color3fv( GLcontext *ctx, const int *key )
 {
-   if (key & (R200_CP_VC_FRMT_PKCOLOR|R200_CP_VC_FRMT_FPALPHA))
+   if (VTX_COLOR(key[0],0) != R200_VTX_FP_RGB) 
       return 0;
    else
    {
@@ -269,7 +271,7 @@ struct dynfn *r200_makeX86Color3fv( GLcontext *ctx, int key )
       r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
       if (R200_DEBUG & DEBUG_CODEGEN)
-	 fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+	 fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key[0] );
 
       DFN ( _x86_Color3fv_3f, rmesa->vb.dfn_cache.Color3fv );
       FIXUP(dfn->code, 5, 0x0, (int)vb.floatcolorptr); 
@@ -277,9 +279,9 @@ struct dynfn *r200_makeX86Color3fv( GLcontext *ctx, int key )
    }
 }
 
-struct dynfn *r200_makeX86Color3f( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Color3f( GLcontext *ctx, const int *key )
 {
-   if (key & (R200_CP_VC_FRMT_PKCOLOR|R200_CP_VC_FRMT_FPALPHA))
+   if (VTX_COLOR(key[0],0) != R200_VTX_FP_RGB) 
       return 0;
    else
    {
@@ -287,7 +289,7 @@ struct dynfn *r200_makeX86Color3f( GLcontext *ctx, int key )
       r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
       if (R200_DEBUG & DEBUG_CODEGEN)
-	 fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+	 fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key[0] );
 
       DFN ( _x86_Color3f_3f, rmesa->vb.dfn_cache.Color3f );
       FIXUP(dfn->code, 1, 0x12345678, (int)vb.floatcolorptr); 
@@ -297,35 +299,35 @@ struct dynfn *r200_makeX86Color3f( GLcontext *ctx, int key )
 
 
 
-struct dynfn *r200_makeX86TexCoord2fv( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86TexCoord2fv( GLcontext *ctx, const int *key )
 {
 
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    if (R200_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+      fprintf(stderr, "%s 0x%08x 0x%08x\n", __FUNCTION__, key[0], key[1] );
 
    DFN ( _x86_TexCoord2fv, rmesa->vb.dfn_cache.TexCoord2fv );
    FIXUP(dfn->code, 5, 0x12345678, (int)vb.texcoordptr[0]); 
    return dfn;
 }
 
-struct dynfn *r200_makeX86TexCoord2f( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86TexCoord2f( GLcontext *ctx, const int *key )
 {
 
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    if (R200_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+      fprintf(stderr, "%s 0x%08x 0x%08x\n", __FUNCTION__, key[0], key[1] );
 
    DFN ( _x86_TexCoord2f, rmesa->vb.dfn_cache.TexCoord2f );
    FIXUP(dfn->code, 1, 0x12345678, (int)vb.texcoordptr[0]); 
    return dfn;
 }
 
-struct dynfn *r200_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86MultiTexCoord2fvARB( GLcontext *ctx, const int *key )
 {
 #if 0
    static  char temp[] = {
@@ -358,10 +360,9 @@ struct dynfn *r200_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    if (R200_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+      fprintf(stderr, "%s 0x%08x 0x%08x\n", __FUNCTION__, key[0], key[1] );
 
-   if ((key & (R200_CP_VC_FRMT_ST0|R200_CP_VC_FRMT_ST1)) ==
-      (R200_CP_VC_FRMT_ST0|R200_CP_VC_FRMT_ST1)) {
+   if (vb.texcoordptr[1] == vb.texcoordptr[0]+4) {
       DFN ( _x86_MultiTexCoord2fvARB, rmesa->vb.dfn_cache.MultiTexCoord2fvARB );
       FIXUP(dfn->code, 26, 0xdeadbeef, (int)vb.texcoordptr[0]);	
       FIXUP(dfn->code, 32, 0xdeadbeef, (int)vb.texcoordptr[0]+4);
@@ -373,7 +374,7 @@ struct dynfn *r200_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
 }
 
 struct dynfn *r200_makeX86MultiTexCoord2fARB( GLcontext *ctx, 
-						int key )
+					      const int *key )
 {
 #if 0
    static  char temp[] = {
@@ -404,10 +405,9 @@ struct dynfn *r200_makeX86MultiTexCoord2fARB( GLcontext *ctx,
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    if (R200_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+      fprintf(stderr, "%s 0x%08x 0x%08x\n", __FUNCTION__, key[0], key[1] );
 
-   if ((key & (R200_CP_VC_FRMT_ST0|R200_CP_VC_FRMT_ST1)) ==
-       (R200_CP_VC_FRMT_ST0|R200_CP_VC_FRMT_ST1)) {
+   if (vb.texcoordptr[1] == vb.texcoordptr[0]+4) {
       DFN ( _x86_MultiTexCoord2fARB, rmesa->vb.dfn_cache.MultiTexCoord2fARB );
       FIXUP(dfn->code, 25, 0xdeadbeef, (int)vb.texcoordptr[0]); 
       FIXUP(dfn->code, 31, 0xdeadbeef, (int)vb.texcoordptr[0]+4); 

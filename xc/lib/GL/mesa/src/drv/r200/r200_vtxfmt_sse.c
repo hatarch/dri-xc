@@ -45,7 +45,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 
-static struct dynfn *makeSSENormal3fv( GLcontext *ctx, int key )
+static struct dynfn *makeSSENormal3fv( GLcontext *ctx, const int *key )
 {
    /* Requires P4 (sse2?)
     */
@@ -63,7 +63,8 @@ static struct dynfn *makeSSENormal3fv( GLcontext *ctx, int key )
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    insert_at_head( &rmesa->vb.dfn_cache.Normal3fv, dfn );
-   dfn->key = key;
+   dfn->key[0] = key[0];
+   dfn->key[1] = key[1];
 
    dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
    memcpy (dfn->code, temp, sizeof(temp));

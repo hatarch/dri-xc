@@ -60,7 +60,8 @@ do {							\
    char *start = (char *)&FUNC;				\
    char *end = (char *)&FUNC##_end;			\
    insert_at_head( &CACHE, dfn );			\
-   dfn->key = key;					\
+   dfn->key[0] = key[0];					\
+   dfn->key[1] = key[1];					\
    dfn->code = ALIGN_MALLOC( end - start, 16 );		\
    memcpy (dfn->code, start, end - start);		\
 }							\
@@ -95,32 +96,32 @@ void r200InitSSECodegen( struct dfn_generators *gen );
 
 /* Defined in r200_vtxfmt_x86.c
  */
-struct dynfn *r200_makeX86Vertex2f( GLcontext *, int );
-struct dynfn *r200_makeX86Vertex2fv( GLcontext *, int );
-struct dynfn *r200_makeX86Vertex3f( GLcontext *, int );
-struct dynfn *r200_makeX86Vertex3fv( GLcontext *, int );
-struct dynfn *r200_makeX86Color4ub( GLcontext *, int );
-struct dynfn *r200_makeX86Color4ubv( GLcontext *, int );
-struct dynfn *r200_makeX86Color3ub( GLcontext *, int );
-struct dynfn *r200_makeX86Color3ubv( GLcontext *, int );
-struct dynfn *r200_makeX86Color4f( GLcontext *, int );
-struct dynfn *r200_makeX86Color4fv( GLcontext *, int );
-struct dynfn *r200_makeX86Color3f( GLcontext *, int );
-struct dynfn *r200_makeX86Color3fv( GLcontext *, int );
-struct dynfn *r200_makeX86SecondaryColor3ubEXT( GLcontext *, int );
-struct dynfn *r200_makeX86SecondaryColor3ubvEXT( GLcontext *, int );
-struct dynfn *r200_makeX86SecondaryColor3fEXT( GLcontext *, int );
-struct dynfn *r200_makeX86SecondaryColor3fvEXT( GLcontext *, int );
-struct dynfn *r200_makeX86Normal3f( GLcontext *, int );
-struct dynfn *r200_makeX86Normal3fv( GLcontext *, int );
-struct dynfn *r200_makeX86TexCoord2f( GLcontext *, int );
-struct dynfn *r200_makeX86TexCoord2fv( GLcontext *, int );
-struct dynfn *r200_makeX86TexCoord1f( GLcontext *, int );
-struct dynfn *r200_makeX86TexCoord1fv( GLcontext *, int );
-struct dynfn *r200_makeX86MultiTexCoord2fARB( GLcontext *, int );
-struct dynfn *r200_makeX86MultiTexCoord2fvARB( GLcontext *, int );
-struct dynfn *r200_makeX86MultiTexCoord1fARB( GLcontext *, int );
-struct dynfn *r200_makeX86MultiTexCoord1fvARB( GLcontext *, int );
+struct dynfn *r200_makeX86Vertex2f( GLcontext *, const int * );
+struct dynfn *r200_makeX86Vertex2fv( GLcontext *, const int * );
+struct dynfn *r200_makeX86Vertex3f( GLcontext *, const int * );
+struct dynfn *r200_makeX86Vertex3fv( GLcontext *, const int * );
+struct dynfn *r200_makeX86Color4ub( GLcontext *, const int * );
+struct dynfn *r200_makeX86Color4ubv( GLcontext *, const int * );
+struct dynfn *r200_makeX86Color3ub( GLcontext *, const int * );
+struct dynfn *r200_makeX86Color3ubv( GLcontext *, const int * );
+struct dynfn *r200_makeX86Color4f( GLcontext *, const int * );
+struct dynfn *r200_makeX86Color4fv( GLcontext *, const int * );
+struct dynfn *r200_makeX86Color3f( GLcontext *, const int * );
+struct dynfn *r200_makeX86Color3fv( GLcontext *, const int * );
+struct dynfn *r200_makeX86SecondaryColor3ubEXT( GLcontext *, const int * );
+struct dynfn *r200_makeX86SecondaryColor3ubvEXT( GLcontext *, const int * );
+struct dynfn *r200_makeX86SecondaryColor3fEXT( GLcontext *, const int * );
+struct dynfn *r200_makeX86SecondaryColor3fvEXT( GLcontext *, const int * );
+struct dynfn *r200_makeX86Normal3f( GLcontext *, const int * );
+struct dynfn *r200_makeX86Normal3fv( GLcontext *, const int * );
+struct dynfn *r200_makeX86TexCoord2f( GLcontext *, const int * );
+struct dynfn *r200_makeX86TexCoord2fv( GLcontext *, const int * );
+struct dynfn *r200_makeX86TexCoord1f( GLcontext *, const int * );
+struct dynfn *r200_makeX86TexCoord1fv( GLcontext *, const int * );
+struct dynfn *r200_makeX86MultiTexCoord2fARB( GLcontext *, const int * );
+struct dynfn *r200_makeX86MultiTexCoord2fvARB( GLcontext *, const int * );
+struct dynfn *r200_makeX86MultiTexCoord1fARB( GLcontext *, const int * );
+struct dynfn *r200_makeX86MultiTexCoord1fvARB( GLcontext *, const int * );
 
 
 #endif

@@ -450,12 +450,12 @@ static void r200_MultiTexCoord2fvARB( GLenum target, const GLfloat *v )
    dest[1] = v[1];
 }
 
-static struct dynfn *lookup( struct dynfn *l, int key )
+static struct dynfn *lookup( struct dynfn *l, const int *key )
 {
    struct dynfn *f;
 
    foreach( f, l ) {
-      if (f->key == key) 
+      if (f->key[0] == key[0] && f->key[1] == key[1]) 
 	 return f;
    }
 
@@ -465,15 +465,20 @@ static struct dynfn *lookup( struct dynfn *l, int key )
 /* Can't use the loopback template for this:
  */
 
-#define CHOOSE(FN, FNTYPE, PTR, ARGS1, ARGS2 )			\
+#define CHOOSE(FN, FNTYPE, MASK0, MASK1, ARGS1, ARGS2 )			\
 static void choose_##FN ARGS1						\
 {									\
    r200ContextPtr rmesa = R200_CONTEXT(vb.context);			\
-   struct dynfn *dfn = lookup( &rmesa->vb.dfn_cache.FN, ptr );		\
+   int key[2];								\
+   struct dynfn *dfn;							\
 									\
+   key[0] = rmesa->vb.vtxfmt_0 & MASK0;				\
+   key[1] = rmesa->vb.vtxfmt_1 & MASK1;				\
+									\
+   dfn = lookup( &rmesa->vb.dfn_cache.FN, key );			\
    if (dfn == 0)							\
-      dfn = rmesa->vb.codegen.FN( vb.context, ptr );			\
-   else if (R200_DEBUG & DEBUG_CODEGEN)				\
+      dfn = rmesa->vb.codegen.FN( vb.context, key );			\
+   else if (R200_DEBUG & DEBUG_CODEGEN)					\
       fprintf(stderr, "%s -- cached codegen\n", __FUNCTION__ );		\
 									\
    if (dfn)								\
@@ -481,7 +486,7 @@ static void choose_##FN ARGS1						\
    else {								\
       if (R200_DEBUG & DEBUG_CODEGEN)					\
 	 fprintf(stderr, "%s -- generic version\n", __FUNCTION__ );	\
-      vb.context->Exec->FN = r200_##FN;				\
+      vb.context->Exec->FN = r200_##FN;					\
    }									\
 									\
    vb.context->Driver.NeedFlush |= FLUSH_UPDATE_CURRENT;		\
@@ -497,18 +502,21 @@ static void choose_##FN ARGS1						\
  * Note:  Perform these actions even if there is a codegen or cached 
  * codegen version of the chosen function.
  */
-#define CHOOSE_COLOR(FN, FNTYPE, NR, MASK, ACTIVE, ARGS1, ARGS2 )	\
+#define CHOOSE_COLOR(FN, FNTYPE, NR, MASK0, MASK1, ARGS1, ARGS2 )	\
 static void choose_##FN ARGS1						\
 {									\
    GLcontext *ctx = vb.context;						\
    r200ContextPtr rmesa = R200_CONTEXT(vb.context);			\
-   int key = rmesa->vb.vertex_format & (MASK|ACTIVE);			\
+   int key[2];								\
    struct dynfn *dfn;							\
 									\
-   if (VTX_COLOR(rmesa->vb.vertex_format,0) == R200_VTX_PK_RGBA) { \
+   key[0] = rmesa->vb.vtxfmt_0 & MASK0;				\
+   key[1] = rmesa->vb.vtxfmt_1 & MASK1;				\
+									\
+   if (VTX_COLOR(rmesa->vb.vtxfmt_0,0) == R200_VTX_PK_RGBA) {	\
       ctx->Exec->FN = r200_##FN##_ub;					\
    }									\
-   else if (VTX_COLOR(rmesa->vb.vertex_format,0) == R200_VTX_FP_RGB) { \
+   else if (VTX_COLOR(rmesa->vb.vtxfmt_0,0) == R200_VTX_FP_RGB) {	\
 									\
       if (rmesa->vb.installed_color_3f_sz != NR) {			\
          rmesa->vb.installed_color_3f_sz = NR;				\
@@ -536,7 +544,7 @@ static void choose_##FN ARGS1						\
          fprintf(stderr, "%s -- codegen version\n", __FUNCTION__ );	\
       ctx->Exec->FN = (FNTYPE)dfn->code;				\
    }									\
-   else if (R200_DEBUG & DEBUG_CODEGEN)				\
+   else if (R200_DEBUG & DEBUG_CODEGEN)					\
          fprintf(stderr, "%s -- 'c' version\n", __FUNCTION__ );		\
 									\
    ctx->Driver.NeedFlush |= FLUSH_UPDATE_CURRENT;			\
@@ -547,29 +555,17 @@ static void choose_##FN ARGS1						\
 
 
 
-/* Shorthands
+/* VTXFMT_0
  */
-#define ACTIVE_XYZW (R200_CP_VC_FRMT_W0|R200_CP_VC_FRMT_Z)
-#define ACTIVE_NORM R200_CP_VC_FRMT_N0
-#define ACTIVE_PKCOLOR R200_CP_VC_FRMT_PKCOLOR
-#define ACTIVE_FPCOLOR R200_CP_VC_FRMT_FPCOLOR
-#define ACTIVE_FPALPHA R200_CP_VC_FRMT_FPALPHA
-#define ACTIVE_COLOR (ACTIVE_FPCOLOR|ACTIVE_PKCOLOR)
-#define ACTIVE_SPEC R200_CP_VC_FRMT_PKSPEC
-#define ACTIVE_ST0 R200_CP_VC_FRMT_ST0
-#define ACTIVE_ST1 R200_CP_VC_FRMT_ST1
-#define ACTIVE_ST_ALL (R200_CP_VC_FRMT_ST1|R200_CP_VC_FRMT_ST0)
+#define MASK_XYZW  (R200_VTX_W0|R200_VTX_Z0)
+#define MASK_NORM  (MASK_XYZW|R200_VTX_N0)
+#define MASK_COLOR (MASK_NORM |(R200_VTX_COLOR_MASK<<R200_VTX_COLOR_0_SHIFT))
+#define MASK_SPEC  (MASK_COLOR|(R200_VTX_COLOR_MASK<<R200_VTX_COLOR_1_SHIFT))
 
-/* Each codegen function should be able to be fully specified by a
- * subsetted version of rmesa->vb.vertex_format.
+/* VTXFMT_1
  */
-#define MASK_NORM    (ACTIVE_XYZW)
-#define MASK_COLOR   (MASK_NORM|ACTIVE_NORM)
-#define MASK_SPEC    (MASK_COLOR|ACTIVE_COLOR)
-#define MASK_ST0     (MASK_SPEC|ACTIVE_SPEC)
-#define MASK_ST1     (MASK_ST0|ACTIVE_ST0)
-#define MASK_ST_ALL  (MASK_ST1|ACTIVE_ST1)
-#define MASK_VERTEX  (MASK_ST_ALL|ACTIVE_FPALPHA) 
+#define MASK_ST0 (0x7 << R200_VTX_TEX0_COMP_CNT_SHIFT)
+
 
 
 typedef void (*p4f)( GLfloat, GLfloat, GLfloat, GLfloat );
@@ -585,64 +581,64 @@ typedef void (*pefv)( GLenum, const GLfloat * );
 typedef void (*pubv)( const GLubyte * );
 
 
-CHOOSE(Normal3f, p3f, MKKEY(3, FLOAT, normalptr), 
+CHOOSE(Normal3f, p3f, MASK_NORM, 0, 
        (GLfloat a,GLfloat b,GLfloat c), (a,b,c))
-CHOOSE(Normal3fv, pfv, MKKEY(3, FLOAT, normalptr),
+CHOOSE(Normal3fv, pfv, MASK_NORM, 0, 
        (const GLfloat *v), (v))
 
-CHOOSE_COLOR(Color4ub, p4ub, 4, UBYTE, ubytecolorptr,
+CHOOSE_COLOR(Color4ub, p4ub, 4, MASK_COLOR, 0,
 	(GLubyte a,GLubyte b, GLubyte c, GLubyte d), (a,b,c,d))
-CHOOSE_COLOR(Color4ubv, pubv, 4, UBYTE, ubytecolorptr, 
+CHOOSE_COLOR(Color4ubv, pubv, 4, MASK_COLOR, 0, 
 	(const GLubyte *v), (v))
-CHOOSE_COLOR(Color3ub, p3ub, 3, UBYTE, ubytecolorptr, 
+CHOOSE_COLOR(Color3ub, p3ub, 3, MASK_COLOR, 0, 
 	(GLubyte a,GLubyte b, GLubyte c), (a,b,c))
-CHOOSE_COLOR(Color3ubv, pubv, 3, UBYTE, ubytecolorptr, 
+CHOOSE_COLOR(Color3ubv, pubv, 3, MASK_COLOR, 0, 
 	(const GLubyte *v), (v))
 
-CHOOSE_COLOR(Color4f, p4f, 4, FLOAT, floatcolorptr, 
+CHOOSE_COLOR(Color4f, p4f, 4, MASK_COLOR, 0, 
 	(GLfloat a,GLfloat b, GLfloat c, GLfloat d), (a,b,c,d))
-CHOOSE_COLOR(Color4fv, pfv, 4, FLOAT, floatcolorptr, 
+CHOOSE_COLOR(Color4fv, pfv, 4, MASK_COLOR, 0, 
 	(const GLfloat *v), (v))
-CHOOSE_COLOR(Color3f, p3f, 3, FLOAT, floatcolorptr,
+CHOOSE_COLOR(Color3f, p3f, 3, MASK_COLOR, 0,
 	(GLfloat a,GLfloat b, GLfloat c), (a,b,c))
-CHOOSE_COLOR(Color3fv, pfv, 3, FLOAT, floatcolorptr,
+CHOOSE_COLOR(Color3fv, pfv, 3, MASK_COLOR, 0,
 	(const GLfloat *v), (v))
 
 
-CHOOSE(SecondaryColor3ubEXT, p3ub, MKKEY(3, UBYTE, ubytespecptr), 
+CHOOSE(SecondaryColor3ubEXT, p3ub, MASK_SPEC, 0, 
 	(GLubyte a,GLubyte b, GLubyte c), (a,b,c))
-CHOOSE(SecondaryColor3ubvEXT, pubv, MKKEY(3, UBYTE, ubytespecptr), 
+CHOOSE(SecondaryColor3ubvEXT, pubv, MASK_SPEC, 0, 
 	(const GLubyte *v), (v))
-CHOOSE(SecondaryColor3fEXT, p3f, MKKEY(3, FLOAT, ubytespecptr),
+CHOOSE(SecondaryColor3fEXT, p3f, MASK_SPEC, 0,
 	(GLfloat a,GLfloat b, GLfloat c), (a,b,c))
-CHOOSE(SecondaryColor3fvEXT, pfv, MKKEY(3, FLOAT, ubytespecptr),
+CHOOSE(SecondaryColor3fvEXT, pfv, MASK_SPEC, 0,
 	(const GLfloat *v), (v))
 
-CHOOSE(TexCoord2f, p2f, MASK_ST0, ACTIVE_ST0, 
+CHOOSE(TexCoord2f, p2f, ~0, MASK_ST0, 
        (GLfloat a,GLfloat b), (a,b))
-CHOOSE(TexCoord2fv, pfv, MASK_ST0, ACTIVE_ST0, 
+CHOOSE(TexCoord2fv, pfv, ~0, MASK_ST0, 
        (const GLfloat *v), (v))
-CHOOSE(TexCoord1f, p1f, MASK_ST0, ACTIVE_ST0, 
+CHOOSE(TexCoord1f, p1f, ~0, MASK_ST0, 
        (GLfloat a), (a))
-CHOOSE(TexCoord1fv, pfv, MASK_ST0, ACTIVE_ST0, 
+CHOOSE(TexCoord1fv, pfv, ~0, MASK_ST0, 
        (const GLfloat *v), (v))
 
-CHOOSE(MultiTexCoord2fARB, pe2f, MASK_ST_ALL, ACTIVE_ST_ALL,
+CHOOSE(MultiTexCoord2fARB, pe2f, ~0, ~0,
 	 (GLenum u,GLfloat a,GLfloat b), (u,a,b))
-CHOOSE(MultiTexCoord2fvARB, pefv, MASK_ST_ALL, ACTIVE_ST_ALL,
+CHOOSE(MultiTexCoord2fvARB, pefv, ~0, ~0,
 	(GLenum u,const GLfloat *v), (u,v))
-CHOOSE(MultiTexCoord1fARB, pe1f, MASK_ST_ALL, ACTIVE_ST_ALL,
+CHOOSE(MultiTexCoord1fARB, pe1f, ~0, ~0,
 	 (GLenum u,GLfloat a), (u,a))
-CHOOSE(MultiTexCoord1fvARB, pefv, MASK_ST_ALL, ACTIVE_ST_ALL,
+CHOOSE(MultiTexCoord1fvARB, pefv, ~0, ~0,
 	(GLenum u,const GLfloat *v), (u,v))
 
-CHOOSE(Vertex3f, p3f, MASK_VERTEX, MASK_VERTEX, 
+CHOOSE(Vertex3f, p3f, ~0, ~0, 
        (GLfloat a,GLfloat b,GLfloat c), (a,b,c))
-CHOOSE(Vertex3fv, pfv, MASK_VERTEX, MASK_VERTEX, 
+CHOOSE(Vertex3fv, pfv, ~0, ~0, 
        (const GLfloat *v), (v))
-CHOOSE(Vertex2f, p2f, MASK_VERTEX, MASK_VERTEX, 
+CHOOSE(Vertex2f, p2f, ~0, ~0, 
        (GLfloat a,GLfloat b), (a,b))
-CHOOSE(Vertex2fv, pfv, MASK_VERTEX, MASK_VERTEX, 
+CHOOSE(Vertex2fv, pfv, ~0, ~0, 
        (const GLfloat *v), (v))
 
 
@@ -680,7 +676,7 @@ void r200VtxfmtInitChoosers( GLvertexformat *vfmt )
 }
 
 
-static struct dynfn *codegen_noop( GLcontext *ctx, int key )
+static struct dynfn *codegen_noop( GLcontext *ctx, const int *key )
 {
    (void) ctx; (void) key;
    return 0;
