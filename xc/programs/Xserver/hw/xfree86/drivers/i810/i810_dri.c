@@ -358,12 +358,21 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
   pI810DRI->height=pScrn->virtualY;
   pI810DRI->mem=pScrn->videoRam*1024;
   pI810DRI->cpp=pI810->cpp;
-  pI810DRI->stride=pI810->cpp*pScrn->displayWidth;
+
+  pI810DRI->fbOffset=0;
+  pI810DRI->fbStride=pI810->cpp*pScrn->displayWidth;
+
   pI810DRI->textureOffset=pI810->TexMem.Start;
   pI810DRI->textureSize=pI810->TexMem.Size;
-  pI810DRI->fbOffset=0;
+
+  /* I810 has additional stride rules for back and depth buffers,
+   * and also for textures.  FIXME
+   */
   pI810DRI->backOffset=pI810->BackBuffer.Start;
+  pI810DRI->backStride=pI810->cpp*pScrn->displayWidth;
+
   pI810DRI->depthOffset=pI810->DepthBuffer.Start;
+  pI810DRI->depthStride=pI810->cpp*pScrn->displayWidth;
 
   return DRIFinishScreenInit(pScreen);
 }

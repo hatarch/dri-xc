@@ -14,12 +14,12 @@ typedef struct {
   int height;
   int mem;
   int cpp;
-  int stride;
-  int priv1;
-  int priv2;
   int fbOffset;
+  int fbStride;
   int backOffset;
+  int backStride;
   int depthOffset;
+  int depthStride;
   int textureOffset;
   int textureSize;
 } I810DRIRec, *I810DRIPtr;

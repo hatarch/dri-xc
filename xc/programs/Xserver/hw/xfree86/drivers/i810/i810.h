@@ -37,14 +37,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef _I810_H_
 #define _I810_H_
 
-#include "xf86PciInfo.h"
-#include "xf86Pci.h"
 
 #include "i810_reg.h"
-
-#include "xaa.h"
-#include "xf86Cursor.h"
-
 
 #ifdef XF86DRI
 #include "xf86drm.h"
@@ -187,15 +181,12 @@ typedef struct _I810Rec {
    int numVisualConfigs;
    __GLXvisualConfig* pVisualConfigs;
    I810ConfigPrivPtr pVisualConfigsPriv;
-/*     TDFXRegRec DRContextRegs; */
 #endif
 
 
 } I810Rec;
 
 typedef struct {
-/*    PROPSAREADATA; */
-  int fifoOwner;
   int CtxOwner;
   int TexOwner;
 } I810SAREAPriv;
