@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/randr/randr.c,v 1.19 2003/02/08 03:52:30 dawes Exp $
+ * $XFree86: xc/programs/Xserver/randr/randr.c,v 1.20 2003/09/03 20:30:15 dawes Exp $
  *
  * Copyright © 2000, Compaq Computer Corporation, 
  * Copyright © 2002, Hewlett Packard, Inc.
@@ -41,11 +41,18 @@
 #include "randr.h"
 #include "randrproto.h"
 #include "randrstr.h"
+#ifdef RENDER
 #include "render.h" 	/* we share subpixel order information */
 #include "picturestr.h"
+#endif
 #include "Xfuncproto.h"
 #ifdef EXTMODULE
 #include "xf86_ansic.h"
+#endif
+
+/* From render.h */
+#ifndef SubPixelUnknown
+#define SubPixelUnknown 0
 #endif
 
 #define RR_VALIDATE
@@ -322,7 +329,11 @@ TellChanged (WindowPtr pWin, pointer value)
     se.configTimestamp = pScrPriv->lastConfigTime.milliseconds;
     se.root =  pRoot->drawable.id;
     se.window = pWin->drawable.id;
+#ifdef RENDER
     se.subpixelOrder = PictureGetSubpixelOrder (pScreen);
+#else
+    se.subpixelOrder = SubPixelUnknown;
+#endif
     if (pScrPriv->size >= 0)
     {
 	pSize = &pScrPriv->pSizes[pScrPriv->size];

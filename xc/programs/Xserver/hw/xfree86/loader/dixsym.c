@@ -1,8 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.53 2003/01/26 16:40:42 eich Exp $ */
-
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.59 2003/09/09 03:20:38 dawes Exp $ */
 
 /*
- *
  * Copyright 1995-1998 by Metro Link, Inc.
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
@@ -23,6 +21,33 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
+/*
+ * Copyright (c) 1997-2003 by The XFree86 Project, Inc.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * Except as contained in this notice, the name of the copyright holder(s)
+ * and author(s) shall not be used in advertising or otherwise to promote
+ * the sale, use or other dealings in this Software without prior written
+ * authorization from the copyright holder(s) and author(s).
+ */
+
 
 #undef DBMALLOC
 #include "sym.h"
@@ -177,6 +202,8 @@ LOOKUP dixLookupTab[] = {
   SYMVAR(DPMSEnabledSwitch)
   SYMVAR(DPMSDisabledSwitch)
   SYMVAR(defaultDPMSEnabled)
+  /* bigreq */
+  SYMVAR(maxBigRequestSize)
 #ifdef XV
   /* XXX These are exported from the DDX, not DIX. */
   SYMVAR(XvScreenInitProc)
@@ -213,6 +240,10 @@ LOOKUP dixLookupTab[] = {
   SYMFUNC(AllocateWindowPrivateIndex)
   SYMFUNC(AllocateScreenPrivateIndex)
   SYMFUNC(AllocateColormapPrivateIndex)
+#ifdef PIXPRIV
+   SYMFUNC(AllocatePixmapPrivateIndex)
+   SYMFUNC(AllocatePixmapPrivate)
+#endif
   /* resource.c */
   SYMFUNC(AddResource)
   SYMFUNC(ChangeResourceValue)
@@ -279,14 +310,23 @@ LOOKUP dixLookupTab[] = {
   /*os/ */
   /* access.c */
   SYMFUNC(LocalClient)
-  /* util.c */
-  SYMFUNC(Error)
-  SYMFUNC(VErrorF)
-  SYMFUNC(ErrorF)
-  SYMFUNC(FatalError)
+  /* utils.c */
   SYMFUNC(Xstrdup)
   SYMFUNC(XNFstrdup)
   SYMVAR(Must_have_memory)
+  SYMFUNC(AdjustWaitForDelay)
+  SYMVAR(noTestExtensions)
+  SYMFUNC(GiveUp)
+  /* log.c */
+  SYMFUNC(LogVWrite)
+  SYMFUNC(LogWrite)
+  SYMFUNC(LogVMessageVerb)
+  SYMFUNC(LogMessageVerb)
+  SYMFUNC(LogMessage)
+  SYMFUNC(FatalError)
+  SYMFUNC(VErrorF)
+  SYMFUNC(ErrorF)
+  SYMFUNC(Error)
   /* xalloc.c */
   SYMFUNC(XNFalloc)
   SYMFUNC(XNFcalloc)
@@ -315,9 +355,6 @@ LOOKUP dixLookupTab[] = {
   SYMFUNC(MakeClientGrabPervious)
   SYMFUNC(MakeClientGrabImpervious)
   SYMVAR(GrabInProgress)
-  /* utils.c */
-  SYMFUNC(AdjustWaitForDelay)
-  SYMVAR(noTestExtensions)
 
   /* devices.c */
   SYMFUNC(InitPointerDeviceStruct)
@@ -358,9 +395,6 @@ LOOKUP dixLookupTab[] = {
   SYMFUNC(PictureGetSubpixelOrder)
   SYMFUNC(PictureSetSubpixelOrder)
 #endif
-
-  /* os/utils.c */
-  SYMFUNC(GiveUp)
 
   { 0, 0 },
 
