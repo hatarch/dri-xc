@@ -1049,8 +1049,8 @@ readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
                     const struct gl_pixelstore_attrib *packing,
                     GLvoid * dstImage)
 {
-    if ((format != GL_BGRA || type != GL_UNSIGNED_INT_8_8_8_8)
-     && (format != GL_BGRA || type != GL_UNSIGNED_BYTE)) {
+    if (!(format == GL_BGRA && type == GL_UNSIGNED_INT_8_8_8_8)
+     && !(format == GL_BGRA && type == GL_UNSIGNED_BYTE)) {
         return GL_FALSE;        /* format/type not optimised */
     }
 
@@ -1067,20 +1067,6 @@ readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
         const GLint scrX = winX + x;
         const GLint scrY = winY - y;
-
-        /* look for clipmasks, giveup if region obscured */
-        if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
-            int i;
-            for (i = 0; i < fxMesa->numClipRects; i++) {
-                const XF86DRIClipRectPtr rect = &fxMesa->pClipRects[i];
-                
-                if (scrY < rect->y1 || scrY+height > rect->y2) {
-                    if (scrX < rect->x1 || scrX+width > rect->x2) {
-                        return GL_FALSE;    /* src is obscured */
-                    }
-                }
-            }
-        }
 
         BEGIN_BOARD_LOCK(fxMesa);
         info.size = sizeof(info);
@@ -1129,8 +1115,8 @@ drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
                     const struct gl_pixelstore_attrib *unpack,
                     const GLvoid * pixels)
 {
-    if ((format != GL_BGRA || type != GL_UNSIGNED_INT_8_8_8_8)
-     && (format != GL_BGRA || type != GL_UNSIGNED_BYTE)) {
+    if (!(format == GL_BGRA && type == GL_UNSIGNED_INT_8_8_8_8)
+     && !(format == GL_BGRA && type == GL_UNSIGNED_BYTE)) {
         return GL_FALSE;        /* format/type not optimised */
     }
 
@@ -1139,6 +1125,14 @@ drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
     }
 
     if (ctx->Pixel.ScaleOrBiasRGBA || ctx->Pixel.MapColorFlag) {
+        return GL_FALSE;        /* can't do this */
+    }
+
+    if (ctx->Fog.Enabled || ctx->Scissor.Enabled) {
+        return GL_FALSE;        /* can't do this */
+    }
+
+    if (ctx->Stencil.Enabled || ctx->Color.AlphaEnabled) {
         return GL_FALSE;        /* can't do this */
     }
 
