@@ -154,7 +154,7 @@ static void radeonFlush( GLcontext *ctx )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    RADEON_FIREVERTICES( rmesa );
-   
+
    if ( rmesa->boxes ) {
       LOCK_HARDWARE( rmesa );
       radeonPerformanceBoxesLocked( rmesa );
@@ -196,17 +196,17 @@ static void radeonInitExtensions( GLcontext *ctx )
 extern const struct gl_pipeline_stage _radeon_render_stage;
 
 static const struct gl_pipeline_stage *radeon_pipeline[] = {
-   &_tnl_vertex_transform_stage, 
-   &_tnl_normal_transform_stage, 
-   &_tnl_lighting_stage,	
+   &_tnl_vertex_transform_stage,
+   &_tnl_normal_transform_stage,
+   &_tnl_lighting_stage,
    &_tnl_fog_coordinate_stage,
-   &_tnl_texgen_stage, 
-   &_tnl_texture_transform_stage, 
+   &_tnl_texgen_stage,
+   &_tnl_texture_transform_stage,
 				/* REMOVE: point attenuation stage */
 #if 1
    &_radeon_render_stage,	/* ADD: unclipped rastersetup-to-dma */
 #endif
-   &_tnl_render_stage,		
+   &_tnl_render_stage,
    0,
 };
 
@@ -253,7 +253,7 @@ radeonCreateContext( Display *dpy, GLvisual *glVisual,
    /* Allocate the Mesa context */
    if (sharedContextPrivate)
       shareCtx = ((radeonContextPtr) sharedContextPrivate)->glCtx;
-   else 
+   else
       shareCtx = NULL;
    rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, rmesa, GL_TRUE);
    if (!rmesa->glCtx) {
@@ -284,13 +284,13 @@ radeonCreateContext( Display *dpy, GLvisual *glVisual,
    }
    rmesa->lastTexHeap = radeonScreen->numTexHeaps;
 
-   rmesa->RenderIndex = ~0;		
+   rmesa->RenderIndex = ~0;
    rmesa->dirty = RADEON_UPLOAD_CONTEXT_ALL;
    rmesa->upload_cliprects = 1;
 
    /* KW: Set the maximum texture size small enough that we can
     * guarentee that both texture units can bind a maximal texture
-    * and have them both in on-card memory at once.  
+    * and have them both in on-card memory at once.
     */
    ctx = rmesa->glCtx;
    if ( radeonScreen->texSize[0] < 2*1024*1024 ) {
@@ -506,7 +506,7 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
 	 newRadeonCtx->dirty = RADEON_UPLOAD_CONTEXT_ALL;
 	 if (newRadeonCtx->texunit[0].texobj)
 	    newRadeonCtx->dirty |= RADEON_UPLOAD_TEX0;
-	 if (newRadeonCtx->texunit[1].texobj) 
+	 if (newRadeonCtx->texunit[1].texobj)
 	    newRadeonCtx->dirty |= RADEON_UPLOAD_TEX1;
       }
 
@@ -522,7 +522,7 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
 			   driReadPriv->mesaBuffer );
 
       if ( !newRadeonCtx->glCtx->Viewport.Width ) {
-	 _mesa_set_viewport( newRadeonCtx->glCtx, 0, 0, 
+	 _mesa_set_viewport( newRadeonCtx->glCtx, 0, 0,
 			     driDrawPriv->w, driDrawPriv->h );
       }
    } else {
@@ -546,6 +546,7 @@ radeonUnbindContext( __DRIcontextPrivate *driContextPriv )
 static GLboolean
 radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 {
+#if 0
    radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
    GLint ret;
 
@@ -564,7 +565,7 @@ radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
    UNLOCK_HARDWARE( rmesa );
 
    rmesa->doPageFlip = ( ret == 0 );
-
+#endif
    return GL_TRUE;
 }
 
@@ -573,6 +574,7 @@ radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 static GLboolean
 radeonCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
+#if 0
    radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
 
    LOCK_HARDWARE( rmesa );
@@ -586,7 +588,7 @@ radeonCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 
    rmesa->doPageFlip = GL_FALSE;
    rmesa->currentPage = 0;
-
+#endif
    return GL_TRUE;
 }
 
@@ -629,4 +631,3 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
    psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &radeonAPI);
    return (void *) psp;
 }
-
