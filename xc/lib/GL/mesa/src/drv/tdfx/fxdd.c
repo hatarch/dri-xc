@@ -53,6 +53,11 @@
 #include "extensions.h"
 #include "pb.h"
 
+
+/* These are used in calls to FX_grColorMaskv() */
+static const GLboolean false4[4] = { GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE };
+static const GLboolean true4[4] = { GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE };
+
 /* These lookup table are used to extract RGB values in [0,255] from
  * 16-bit pixel values.
  */
@@ -229,15 +234,14 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
         /* clear depth */
         FX_grDepthMask(fxMesa, FXTRUE);
         FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);
-        FX_grColorMask(fxMesa, FXFALSE, FXFALSE);
+        FX_grColorMaskv(ctx, false4);
         if (stencil_size > 0)
             FX_grBufferClearExt(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD,
                                 clearS);
         else
             FX_grBufferClear(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD);
         /* clear front */
-        FX_grColorMask(fxMesa, FXTRUE, ctx->Color.ColorMask[ACOMP]
-                       && fxMesa->haveAlphaBuffer);
+        FX_grColorMaskv(ctx, true4);
         FX_grRenderBuffer(fxMesa, GR_BUFFER_FRONTBUFFER);
         if (stencil_size > 0)
             FX_grBufferClearExt(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD,
@@ -314,17 +318,18 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
     case DD_DEPTH_BIT:
         /* just the depth buffer */
         FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);
-        FX_grColorMask(fxMesa, FXFALSE, FXFALSE);
+        FX_grColorMaskv(ctx, false4);
         FX_grDepthMask(fxMesa, FXTRUE);
         if (stencil_size > 0)
             FX_grBufferClearExt(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD,
                                 clearS);
         else
             FX_grBufferClear(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD);
-        FX_grColorMask(fxMesa, FXTRUE, ctx->Color.ColorMask[ACOMP]
-                       && fxMesa->haveAlphaBuffer);
+        FX_grColorMaskv(ctx, true4);
         if (ctx->Color.DrawDestMask & FRONT_LEFT_BIT)
             FX_grRenderBuffer(fxMesa, GR_BUFFER_FRONTBUFFER);
+        if (!ctx->Depth.Test || !ctx->Depth.Mask)
+           FX_grDepthMask(fxMesa, FXFALSE);
         break;
     default:
         /* error */
@@ -373,7 +378,7 @@ fxDDSetDrawBuffer(GLcontext * ctx, GLenum mode)
         return GL_TRUE;
     }
     else if (mode == GL_NONE) {
-        FX_grColorMask(fxMesa, FXFALSE, FXFALSE);
+        FX_grColorMaskv(ctx, false4);
         return GL_TRUE;
     }
     else {
@@ -473,12 +478,18 @@ get_occlusion_result(GLcontext *ctx)
     BEGIN_BOARD_LOCK(fxMesa);
 
     if (ctx->Depth.OcclusionTest) {
-        FxI32 zfail = FX_grGetInteger_NoLock(GR_STATS_PIXELS_DEPTHFUNC_FAIL);
-        FxI32 in = FX_grGetInteger_NoLock(GR_STATS_PIXELS_IN);
-        if (in == zfail)
-            result = GL_FALSE; /* geom was completely occluded */
-        else
-            result = GL_TRUE;  /* all or part of geom was visible */
+        if (ctx->OcclusionResult) {
+            result = GL_TRUE;  /* result of software rendering */
+        }
+        else {
+           FxI32 zfail, in;
+           zfail = FX_grGetInteger_NoLock(GR_STATS_PIXELS_DEPTHFUNC_FAIL);
+           in = FX_grGetInteger_NoLock(GR_STATS_PIXELS_IN);
+           if (in == zfail)
+               result = GL_FALSE; /* geom was completely occluded */
+           else
+               result = GL_TRUE;  /* all or part of geom was visible */
+        }
     }
     else {
         result = ctx->OcclusionResultSaved;
@@ -1335,6 +1346,7 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
         grStencilMaskPtr = dlsym(handle, "grStencilMask");
         grStencilOpPtr = dlsym(handle, "grStencilOp");
         grBufferClearExtPtr = dlsym(handle, "grBufferClearExt");
+        grColorMaskExtPtr = dlsym(handle, "grColorMaskEXT");
         /* call dlclose()? */
     }
 
@@ -1394,7 +1406,7 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
        fxMesa->unitsState.depthTestFunc = GR_CMP_LESS;
      */
 
-    FX_grColorMask(fxMesa, FXTRUE, fxMesa->haveAlphaBuffer ? FXTRUE : FXFALSE);
+    FX_grColorMaskv(fxMesa->glCtx, true4);
     if (fxMesa->glVis->DBflag) {
         fxMesa->currentFB = GR_BUFFER_BACKBUFFER;
         FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);

@@ -1417,7 +1417,7 @@ fxDDEnableStencil(GLcontext * ctx, GLboolean state)
 /************************************************************************/
 
 GLboolean
-fxDDColorMask(GLcontext * ctx,
+fxDDColorMask(GLcontext *ctx,
               GLboolean r, GLboolean g, GLboolean b, GLboolean a)
 {
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
@@ -1431,24 +1431,18 @@ fxDDColorMask(GLcontext * ctx,
 }
 
 static void
-fxSetupColorMask(GLcontext * ctx)
+fxSetupColorMask(GLcontext *ctx)
 {
-    fxMesaContext fxMesa = FX_CONTEXT(ctx);
-
     if (ctx->Color.DrawBuffer == GL_NONE) {
-        FX_grColorMask(fxMesa, FXFALSE, FXFALSE);
+        FX_grColorMask(ctx, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
     }
     else {
-        FX_grColorMask(fxMesa,
-                       ctx->Color.ColorMask[RCOMP] ||
-                       ctx->Color.ColorMask[GCOMP] ||
-                       ctx->Color.ColorMask[BCOMP],
-                       ctx->Color.ColorMask[ACOMP]
-                       && fxMesa->haveAlphaBuffer);
+        fxMesaContext fxMesa = FX_CONTEXT(ctx);
+        /* XXX need to call grRenderBuffer to work around strange mask bug */
+        FX_grRenderBuffer(fxMesa, fxMesa->currentFB);
+        FX_grColorMaskv(ctx, ctx->Color.ColorMask);
     }
 }
-
-
 
 
 /************************************************************************/

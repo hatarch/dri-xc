@@ -41,18 +41,18 @@
  */
 
 
-#include "glide.h"
-#include "fxglidew.h"
-#include "fxdrv.h"
-
 #include <stdlib.h>
 #include <string.h>
+#include "glide.h"
+#include "fxdrv.h"
+#include "fxglidew.h"
 
 
 grStencilFunc_t grStencilFuncPtr = NULL;
 grStencilMask_t grStencilMaskPtr = NULL;
 grStencilOp_t grStencilOpPtr = NULL;
 grBufferClearExt_t grBufferClearExtPtr = NULL;
+grColorMaskExt_t grColorMaskExtPtr = NULL;
 
 
 FxI32
@@ -98,6 +98,51 @@ FX_grGetInteger(fxMesaContext fxMesa, FxU32 pname)
     END_BOARD_LOCK(fxMesa);
     return result;
 }
+
+
+/* Wrapper for grColorMask() and grColorMaskExt().
+ */
+void
+FX_grColorMask(GLcontext *ctx, GLboolean r, GLboolean g,
+               GLboolean b, GLboolean a)
+{
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
+    BEGIN_BOARD_LOCK(fxMesa);
+    if (ctx->Visual->RedBits == 8) {
+        /* 32bpp mode */
+        ASSERT(grColorMaskExtPtr);
+        (*grColorMaskExtPtr)(r, g, b, a);
+    }
+    else {
+        /* 16 bpp mode */
+        /* we never have an alpha buffer */
+        grColorMask(r || g || b, GL_FALSE);
+    }
+    END_BOARD_LOCK(fxMesa);
+}
+
+
+/* As above, but pass the mask as an array
+ */
+void
+FX_grColorMaskv(GLcontext *ctx, const GLboolean rgba[4])
+{
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
+    BEGIN_BOARD_LOCK(fxMesa);
+    if (ctx->Visual->RedBits == 8) {
+        /* 32bpp mode */
+        ASSERT(grColorMaskExtPtr);
+        (*grColorMaskExtPtr)(rgba[RCOMP], rgba[GCOMP],
+                             rgba[BCOMP], rgba[ACOMP]);
+    }
+    else {
+        /* 16 bpp mode */
+        /* we never have an alpha buffer */
+        grColorMask(rgba[RCOMP] || rgba[GCOMP] || rgba[BCOMP], GL_FALSE);
+    }
+    END_BOARD_LOCK(fxMesa);
+}
+
 
 
 FxBool

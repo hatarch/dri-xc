@@ -49,6 +49,7 @@
 
 typedef struct tfxMesaContext *fxMesaContext;
 
+
 /*
  * These are glide extension definitions.  These are not
  * defined in glide.h.  They should really be defined in
@@ -67,6 +68,9 @@ grStencilOp(GrStencilOp_t stencil_fail,
 FX_ENTRY void FX_CALL
 grBufferClearExt(GrColor_t color,
                  GrAlpha_t alpha, FxU32 depth, GrStencil_t stencil);
+
+FX_ENTRY void FX_CALL
+grColorMaskExt(FxBool r, FxBool g, FxBool b, FxBool a);
 #endif
 
 
@@ -78,11 +82,13 @@ typedef void (*grStencilOp_t) (GrStencilOp_t stencil_fail,
                                GrStencilOp_t depth_pass);
 typedef void (*grBufferClearExt_t) (GrColor_t color, GrAlpha_t alpha,
                                     FxU32 depth, GrStencil_t stencil);
+typedef void (*grColorMaskExt_t) (FxBool r, FxBool g, FxBool b, FxBool a);
 
 extern grStencilFunc_t grStencilFuncPtr;
 extern grStencilMask_t grStencilMaskPtr;
 extern grStencilOp_t grStencilOpPtr;
 extern grBufferClearExt_t grBufferClearExtPtr;
+extern grColorMaskExt_t grColorMaskExtPtr;
 
 
 FX_ENTRY void FX_CALL grEnable(GrEnableMode_t mode);
@@ -683,12 +689,11 @@ extern void FX_grDrawPolygonVertexList(fxMesaContext fxMesa,
     END_BOARD_LOCK(fxMesa);		\
   } while (0)
 
-#define FX_grColorMask(fxMesa, c, a)	\
-  do {				\
-    BEGIN_BOARD_LOCK(fxMesa);		\
-    grColorMask(c, a);		\
-    END_BOARD_LOCK(fxMesa);		\
-  } while (0)
+
+extern void FX_grColorMask(GLcontext *ctx, GLboolean r, GLboolean g,
+                           GLboolean b, GLboolean a);
+
+extern void FX_grColorMaskv(GLcontext *ctx, const GLboolean rgba[4]);
 
 extern FxBool FX_grLfbLock(fxMesaContext fxMesa,
                            GrLock_t type, GrBuffer_t buffer,

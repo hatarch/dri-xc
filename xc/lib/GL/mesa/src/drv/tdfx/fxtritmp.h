@@ -112,11 +112,7 @@ static void TAG(fx_tri) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint e3,
     }
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(fxMesa,
-                       ctx->Color.ColorMask[RCOMP] ||
-                       ctx->Color.ColorMask[GCOMP] ||
-                       ctx->Color.ColorMask[BCOMP], FXFALSE);
-
+        FX_grColorMaskv(ctx, ctx->Color.ColorMask);
         FX_grDepthMask(fxMesa, FXFALSE);
         FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);
     }
@@ -129,12 +125,7 @@ static void TAG(fx_tri) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint e3,
     /* Might be quicker to do two passes, one for each buffer?
      */
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(fxMesa,
-                       ctx->Color.ColorMask[RCOMP] ||
-                       ctx->Color.ColorMask[GCOMP] ||
-                       ctx->Color.ColorMask[BCOMP],
-                       ctx->Color.ColorMask[ACOMP]
-                       && fxMesa->haveAlphaBuffer);
+        FX_grColorMaskv(ctx, ctx->Color.ColorMask);
 
         if (ctx->Depth.Mask)
             FX_grDepthMask(fxMesa, FXTRUE);
@@ -226,11 +217,7 @@ static void TAG(fx_quad) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint e3,
     }
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(fxMesa,
-                       ctx->Color.ColorMask[RCOMP] ||
-                       ctx->Color.ColorMask[GCOMP] ||
-                       ctx->Color.ColorMask[BCOMP], FXFALSE);
-
+        FX_grColorMaskv(ctx, ctx->Color.ColorMask);
         FX_grDepthMask(fxMesa, FXFALSE);
         FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);
     }
@@ -247,12 +234,7 @@ static void TAG(fx_quad) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint e3,
     /* Might be quicker to do two passes, one for each buffer?
      */
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(fxMesa,
-                       ctx->Color.ColorMask[RCOMP] ||
-                       ctx->Color.ColorMask[GCOMP] ||
-                       ctx->Color.ColorMask[BCOMP],
-                       ctx->Color.ColorMask[ACOMP]
-                       && fxMesa->haveAlphaBuffer);
+        FX_grColorMaskv(ctx, ctx->Color.ColorMask);
 
         if (ctx->Depth.Mask)
             FX_grDepthMask(fxMesa, FXTRUE);
@@ -331,10 +313,7 @@ static void TAG(fx_line) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint pv)
     }
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(fxMesa,
-                       ctx->Color.ColorMask[RCOMP] ||
-                       ctx->Color.ColorMask[GCOMP] ||
-                       ctx->Color.ColorMask[BCOMP], FXFALSE);
+        FX_grColorMaskv(ctx, ctx->Color.ColorMask);
         FX_grDepthMask(fxMesa, FXFALSE);
         FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);
     }
@@ -345,11 +324,7 @@ static void TAG(fx_line) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint pv)
         DRAW_LINE(v1, v2, w);
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(fxMesa, ctx->Color.ColorMask[RCOMP] ||
-                       ctx->Color.ColorMask[GCOMP] ||
-                       ctx->Color.ColorMask[BCOMP],
-                       ctx->Color.ColorMask[ACOMP]
-                       && fxMesa->haveAlphaBuffer);
+        FX_grColorMaskv(ctx, ctx->Color.ColorMask);
 
         if (ctx->Depth.Mask)
             FX_grDepthMask(fxMesa, FXTRUE);
@@ -413,11 +388,7 @@ static void TAG(fx_points) (GLcontext * ctx, GLuint first, GLuint last)
     (void) fxMesa;
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(fxMesa,
-                       ctx->Color.ColorMask[RCOMP] ||
-                       ctx->Color.ColorMask[GCOMP] ||
-                       ctx->Color.ColorMask[BCOMP], FXFALSE);
-
+        FX_grColorMaskv(ctx, ctx->Color.ColorMask);
         FX_grDepthMask(fxMesa, FXFALSE);
         FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);
     }
@@ -438,11 +409,7 @@ static void TAG(fx_points) (GLcontext * ctx, GLuint first, GLuint last)
     }
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(fxMesa, ctx->Color.ColorMask[RCOMP] ||
-                       ctx->Color.ColorMask[GCOMP] ||
-                       ctx->Color.ColorMask[BCOMP],
-                       ctx->Color.ColorMask[ACOMP]
-                       && fxMesa->haveAlphaBuffer);
+        FX_grColorMaskv(ctx, ctx->Color.ColorMask);
         if (ctx->Depth.Mask)
             FX_grDepthMask(fxMesa, FXTRUE);
         FX_grRenderBuffer(fxMesa, GR_BUFFER_FRONTBUFFER);
