@@ -1023,6 +1023,8 @@ static void i830SetTexEnvCombine(i830ContextPtr imesa,
    GLuint args_RGB[3];
    GLuint args_A[3];
    GLuint texel_op = GetTexelOp(unit);
+   GLuint rgb_shift = texUnit->CombineScaleShiftRGB;
+   GLuint alpha_shift = texUnit->CombineScaleShiftA;
    int i;
 
    if(I830_DEBUG&DEBUG_TEXTURE)
@@ -1038,32 +1040,34 @@ static void i830SetTexEnvCombine(i830ContextPtr imesa,
    case GL_ADD: 
       blendop = TEXBLENDOP_ADD;
       break;
-   case GL_ADD_SIGNED_ARB:
+   case GL_ADD_SIGNED:
       blendop = TEXBLENDOP_ADDSIGNED; 
       break;
-   case GL_INTERPOLATE_ARB:
+   case GL_INTERPOLATE:
       blendop = TEXBLENDOP_BLEND; 
       break;
-   case GL_SUBTRACT_ARB: 
+   case GL_SUBTRACT: 
       blendop = TEXBLENDOP_SUBTRACT;
+      break;
+   case GL_DOT3_RGB_EXT:
+   case GL_DOT3_RGBA_EXT:
+      /* The EXT version of the DOT3 extension does not support the
+       * scale factor, but the ARB version (and the version in OpenGL
+       * 1.3) does.
+       */
+      rgb_shift = 0;
+      alpha_shift = 0;
+      /* FALLTHROUGH */
+
+   case GL_DOT3_RGB:
+   case GL_DOT3_RGBA:
+      blendop = TEXBLENDOP_DOT3;
       break;
    default: 
       return;
    }
 
-   switch(texUnit->CombineScaleShiftRGB) {
-   case 0: 
-      blendop |= TEXOP_SCALE_1X;
-      break;
-   case 1: 
-      blendop |= TEXOP_SCALE_2X;
-      break;
-   case 2: 
-      blendop |= TEXOP_SCALE_4X;
-      break;
-   default: 
-      return;
-   }
+   blendop |= (rgb_shift << TEXOP_SCALE_SHIFT);
 
    switch(texUnit->CombineModeA) {
    case GL_REPLACE: 
@@ -1075,32 +1079,25 @@ static void i830SetTexEnvCombine(i830ContextPtr imesa,
    case GL_ADD: 
       ablendop = TEXBLENDOP_ADD;
       break;
-   case GL_ADD_SIGNED_ARB:
+   case GL_ADD_SIGNED:
       ablendop = TEXBLENDOP_ADDSIGNED; 
       break;
-   case GL_INTERPOLATE_ARB:
+   case GL_INTERPOLATE:
       ablendop = TEXBLENDOP_BLEND; 
       break;
-   case GL_SUBTRACT_ARB: 
+   case GL_SUBTRACT: 
       ablendop = TEXBLENDOP_SUBTRACT;
       break;
    default:
       return;
    }
 
-   switch(texUnit->CombineScaleShiftA) {
-   case 0: 
-      ablendop |= TEXOP_SCALE_1X;
-      break;
-   case 1: 
-      ablendop |= TEXOP_SCALE_2X;
-      break;
-   case 2: 
-      ablendop |= TEXOP_SCALE_4X;
-      break;
-   default: 
-      return;
+   if ( (texUnit->CombineModeRGB == GL_DOT3_RGBA_EXT)
+	|| (texUnit->CombineModeRGB == GL_DOT3_RGBA) ) {
+      ablendop = TEXBLENDOP_DOT3;
    }
+
+   ablendop |= (alpha_shift << TEXOP_SCALE_SHIFT);
 
    /* Handle RGB args */
    for(i = 0; i < 3; i++) {
@@ -1108,13 +1105,13 @@ static void i830SetTexEnvCombine(i830ContextPtr imesa,
       case GL_TEXTURE: 
 	 args_RGB[i] = texel_op;
 	 break;
-      case GL_CONSTANT_ARB:
+      case GL_CONSTANT:
 	 args_RGB[i] = TEXBLENDARG_FACTOR_N; 
 	 break;
-      case GL_PRIMARY_COLOR_ARB:
+      case GL_PRIMARY_COLOR:
 	 args_RGB[i] = TEXBLENDARG_DIFFUSE;
 	 break;
-      case GL_PREVIOUS_ARB:
+      case GL_PREVIOUS:
 	 args_RGB[i] = TEXBLENDARG_CURRENT; 
 	 break;
       default: 
@@ -1147,13 +1144,13 @@ static void i830SetTexEnvCombine(i830ContextPtr imesa,
       case GL_TEXTURE: 
 	 args_A[i] = texel_op;
 	 break;
-      case GL_CONSTANT_ARB:
+      case GL_CONSTANT:
 	 args_A[i] = TEXBLENDARG_FACTOR_N; 
 	 break;
-      case GL_PRIMARY_COLOR_ARB:
+      case GL_PRIMARY_COLOR:
 	 args_A[i] = TEXBLENDARG_DIFFUSE; 
 	 break;
-      case GL_PREVIOUS_ARB:
+      case GL_PREVIOUS:
 	 args_A[i] = TEXBLENDARG_CURRENT; 
 	 break;
       default: 
@@ -1265,7 +1262,7 @@ static void i830UpdateTexEnv( GLcontext *ctx, GLuint unit )
    if (0) fprintf(stderr, "i830UpdateTexEnv called : %s\n",
 		  _mesa_lookup_enum_by_nr(texUnit->EnvMode));
 
-   if(texUnit->EnvMode == GL_COMBINE_ARB) {
+   if(texUnit->EnvMode == GL_COMBINE) {
       i830SetTexEnvCombine(imesa,
 			   texUnit,
 			   unit);
