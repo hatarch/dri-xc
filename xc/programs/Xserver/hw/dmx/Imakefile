@@ -53,9 +53,7 @@ INCLUDES = -I. -I$(XBUILDINCDIR) -I$(FONTINCSRC) \
 	   -I../../fb -I../../miext/shadow -I../../render \
            -I$(EXTINCSRC) -I$(XINCLUDESRC) -I$(SERVERSRC)/Xext
 
-DEFINES = $(OS_DEFINES) $(EXT_DEFINES) -DDMXEXT -UMITSHM \
-	  -UXF86VIDMODE -UXFreeXDGA -UXF86MISC -UXF86DRI -UXFree86LOADER \
-	  -URENDER
+DEFINES = $(OS_DEFINES) $(EXT_DEFINES)
 
 all:: $(OBJS)
 
@@ -66,7 +64,6 @@ LinkSourceFile(stubs.c,$(SERVERSRC)/Xi)
 /* SpecialCObjectRule(Init,$(ICONFIGFILES),$(_NOOP_)) */
 
 EXTENSIONS_NOT_SUPPORTED = \
-	-UDPMSExtension \
 	-UBEZIER \
 	-UPEXEXT \
 	-UMULTIBUFFER \
@@ -80,14 +77,17 @@ EXTENSIONS_NOT_SUPPORTED = \
 	-UGLXEXT \
 	-UXF86DRI \
 	-UTOGCUP \
-	-UDPMSExtension \
 	-UDPSEXT \
-	-URANDR
+	-URANDR \
+	-URENDER
+
+EXT_DEFINES = $(EXTENSIONS_NOT_SUPPORTED) -UXFree86LOADER
 
 # MITSHM -- works but doesn't quite do what people think it should
+# DPMSExtension -- compiled in but is non-functional
 
 LinkSourceFile(miinitext.c,$(SERVERSRC)/mi)
-SpecialCObjectRule(miinitext,$(ICONFIGFILES),$(EXTENSIONS_NOT_SUPPORTED))
+SpecialCObjectRule(miinitext,$(ICONFIGFILES),$(EXT_DEFINES))
 
 NormalLibraryObjectRule()
 NormalLibraryTarget(dmx,$(OBJS))
