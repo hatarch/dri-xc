@@ -229,8 +229,14 @@ extern GLboolean r128CreateContext( Display *dpy,
                                     const __GLcontextModes *glVisual,
 				    __DRIcontextPrivate *driContextPriv,
                                     void *sharedContextPrivate );
+
 extern void r128DestroyContext( __DRIcontextPrivate * );
 
+extern GLboolean r128MakeCurrent( __DRIcontextPrivate *driContextPriv,
+                                  __DRIdrawablePrivate *driDrawPriv,
+                                  __DRIdrawablePrivate *driReadPriv );
+
+extern GLboolean r128UnbindContext( __DRIcontextPrivate *driContextPriv );
 
 /* ================================================================
  * Debugging:

@@ -55,6 +55,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "context.h"
 #include "simple_list.h"
 #include "mem.h"
+#include "matrix.h"
 
 #ifndef R128_DEBUG
 int R128_DEBUG = (0
@@ -101,7 +102,7 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    rmesa->display = dpy;
    rmesa->driContext = driContextPriv;
    rmesa->driScreen = sPriv;
-   rmesa->driDrawable = NULL; /* Set by XMesaMakeCurrent */
+   rmesa->driDrawable = NULL;
    rmesa->hHWContext = driContextPriv->hHWContext;
    rmesa->driHwLock = &sPriv->pSAREA->lock;
    rmesa->driFd = sPriv->fd;
@@ -247,3 +248,50 @@ void r128DestroyContext( __DRIcontextPrivate *driContextPriv  )
 #endif
 }
 
+
+/* Force the context `c' to be the current context and associate with it
+ * buffer `b'.
+ */
+GLboolean
+r128MakeCurrent( __DRIcontextPrivate *driContextPriv,
+                 __DRIdrawablePrivate *driDrawPriv,
+                 __DRIdrawablePrivate *driReadPriv )
+{
+   if ( driContextPriv ) {
+      GET_CURRENT_CONTEXT(ctx);
+      r128ContextPtr oldR128Ctx = ctx ? R128_CONTEXT(ctx) : NULL;
+      r128ContextPtr newR128Ctx = (r128ContextPtr) driContextPriv->driverPrivate;
+
+      if ( newR128Ctx != oldR128Ctx ) {
+	 newR128Ctx->new_state |= R128_NEW_CONTEXT;
+	 newR128Ctx->dirty = R128_UPLOAD_ALL;
+      }
+
+      newR128Ctx->driDrawable = driDrawPriv;
+
+      _mesa_make_current2( newR128Ctx->glCtx,
+                           (GLframebuffer *) driDrawPriv->driverPrivate,
+                           (GLframebuffer *) driReadPriv->driverPrivate );
+
+
+      newR128Ctx->new_state |= R128_NEW_WINDOW | R128_NEW_CLIP;
+
+      if ( !newR128Ctx->glCtx->Viewport.Width ) {
+	 _mesa_set_viewport(newR128Ctx->glCtx, 0, 0,
+                            driDrawPriv->w, driDrawPriv->h);
+      }
+   } else {
+      _mesa_make_current( 0, 0 );
+   }
+
+   return GL_TRUE;
+}
+
+
+/* Force the context `c' to be unbound from its buffer.
+ */
+GLboolean
+r128UnbindContext( __DRIcontextPrivate *driContextPriv )
+{
+   return GL_TRUE;
+}

@@ -59,8 +59,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		r128_state.c \
 		r128_tex.c \
 		r128_tris.c \
-		r128_vb.c \
-		r128_xmesa.c
+		r128_vb.c
 
      R128OBJS = r128_context.o \
 		r128_dd.o \
@@ -71,8 +70,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		r128_state.o \
 		r128_tex.o \
 		r128_tris.o \
-		r128_vb.o \
-		r128_xmesa.o
+		r128_vb.o
 
 #if !GlxUseBuiltInDRIDriver
       DRISRCS = ../../../dri/dri_mesa.c
