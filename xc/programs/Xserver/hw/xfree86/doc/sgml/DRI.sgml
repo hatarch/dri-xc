@@ -93,7 +93,17 @@
             </itemize>
             There are many configurations of 3dfx cards on the market.
             Not all have been tested.
-	  <item>Matrox G400
+          <item>Matrox:
+            <itemize>
+	      <item>Matrox G200
+	      <item>Matrox G400
+            </itemize>
+          <item>Intel i810
+            <itemize>
+              <item>i810
+              <item>i810-dc100
+              <item>i810e
+            </itemize>
 	  <item>ATI Rage 128
             <itemize>
               <item>Rage Fury AGP
@@ -112,7 +122,6 @@
       <p>
         Support for the following hardware is underway:
 	<itemize>
-          <item>Intel i810
 	  <item>3dfx Voodoo4 and Voodoo5 series
 	</itemize>
 
@@ -124,7 +133,8 @@
           <item>For the 3dfx Voodoo3 driver, Linux kernel 2.2.x (later
                 kernels will be supported in
                 the near future, and may be required for some chipsets)
-          <item>For the Matrox G400, Linux kernel 2.3.51, with AGP support
+          <item>For the Matrox G200/G400, Linux kernel 2.3.51, with AGP support
+          <item>For the Intel i810, Linux kernel 2.3.99-pre6, with AGP support
         </itemize>
       <p>
         Mesa 3.3 (beta) is included with XFree86 4.0; there is no need to
@@ -244,6 +254,16 @@
 	    Identifier  "Rage128"
 	    VendorName  "ATI"
 	    Driver      "r128"
+	EndSection
+        </verb>
+
+          Here's the Device section for an Intel i810 motherboard:
+        <verb>
+	Section "Device"
+	    Identifier  "i810"
+	    VendorName  "Intel"
+	    Driver      "i810"
+	    VideoRam    10000
 	EndSection
         </verb>
 
@@ -678,26 +698,24 @@
 
       <sect1>Intel i810
 <p>
-          Information to be added in the future.
-
-      <sect1>Matrox G400
-<p>
         <sect2>Configuration
 <p>
             Your XF86Config file's device section must specify the
-            <tt>mga</tt> device:
+            <tt>i810</tt> device, and specify a usable amount of video
+            ram to reserve.
             <verb>
         Section "Device"
-            Identifier  "G400"
-            VendorName  "Matrox"
-            Driver      "mga"
+            Identifier  "i810"
+            VendorName  "Intel"
+            Driver      "i810"
+	    VideoRam    10000
         EndSection
             </verb>
-            The Screen section should then reference the G400 mga device:
+            The Screen section should then reference the i810 device:
             <verb>
 	Section "Screen"
 	    Identifier  "Screen 1"
-	    Device      "G400"
+	    Device      "i810"
 	    Monitor     "High Res Monitor"
 	    DefaultDepth 16
 	    Subsection "Display"
@@ -708,11 +726,70 @@
         EndSection
             </verb>
           <p>
-            The kernel module for the G400 is named <tt>mga.o</tt> and
+            The kernel module for the i810 is named <tt>i810.o</tt> and
 	    should be installed in /lib/modules/KERNEL-VERSION/misc/.
             It will be automatically loaded by the Xserver if needed.
           <p>
-	    The DRI 3D driver for the G400 should be in
+	    The DRI 3D driver for the i810 should be in
+	    <tt>/usr/X11R6/lib/modules/dri/i810_dri.so</tt>.
+            This will be automatically loaded by libGL.so.
+
+        <sect2>Troubleshooting
+<p>
+          <itemize>
+            <item>
+              3D acceleration for the i810 is only available in the 16
+              bit/pixel screen mode at this time.  32bpp acceleration is
+	      not supported by this hardware.
+              Use <tt/xdpyinfo/ to verify that all your visuals are depth 16.
+              Edit your XF86Config file if needed.
+            <item>
+	      The i810 uses system ram for video and 3d graphics.  The X
+	      server will ordinarily reserve 4mb of ram for graphics,
+	      which is too little for an effective 3d setup.  To tell
+	      the driver to use a larger amount, specify a VideoRam
+	      option in the Device section of your XF86Config file.  A
+	      number between 10000 and 16384 seems adequate for most
+	      requirements.  If too little memory is available for DMA
+	      buffers, back and depth buffers and textures, direct
+	      rendering will be disabled.
+          </itemize>
+
+<p>
+
+      <sect1>Matrox G200 and G400
+<p>
+        <sect2>Configuration
+<p>
+            Your XF86Config file's device section must specify the
+            <tt>mga</tt> device:  
+            <verb>
+        Section "Device"
+            Identifier  "MGA"
+            VendorName  "Matrox"
+            Driver      "mga"
+        EndSection
+            </verb>
+            The Screen section should then reference the MGA device:
+            <verb>
+	Section "Screen"
+	    Identifier  "Screen 1"
+	    Device      "MGA"
+	    Monitor     "High Res Monitor"
+	    DefaultDepth 16
+	    Subsection "Display"
+		Depth       16
+		Modes       "1280x1024" "1024x768" "800x600" "640x480"
+		ViewPort    0 0
+	    EndSubsection
+        EndSection
+            </verb>
+          <p>
+            The kernel module for the G200/G400 is named <tt>mga.o</tt> and
+	    should be installed in /lib/modules/KERNEL-VERSION/misc/.
+            It will be automatically loaded by the Xserver if needed.
+          <p>
+	    The DRI 3D driver for the G200/G400 should be in
 	    <tt>/usr/X11R6/lib/modules/dri/mga_dri.so</tt>.
             This will be automatically loaded by libGL.so.
 
@@ -720,7 +797,7 @@
 <p>
           <itemize>
             <item>
-              3D acceleration for the G400 is only supported in the 16
+              3D acceleration for the G200 and G400 is only supported in the 16
               bit/pixel screen mode at this time.  32bpp will be supported
               in the future.
               Use <tt/xdpyinfo/ to verify that all your visuals are depth 16.
@@ -733,7 +810,12 @@
 
         <sect2>Known Problems
 <p>
-          No data at this time.
+          <itemize>
+            <item>
+	      Multitexture is currently disabled on the G400 to work
+	      around a hardware lockup bug.  This should be restored in
+	      a subsequent release.
+          </itemize>
 
 
       <sect1>ATI Rage 128

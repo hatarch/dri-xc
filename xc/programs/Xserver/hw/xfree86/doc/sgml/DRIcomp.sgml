@@ -87,10 +87,15 @@
         </itemize>
 
       <p>
-        For Matrox G400 hardware, you'll also need:
+        For Matrox G200/G400 hardware, you'll also need:
         <itemize>
-          <item>Linux kernel 2.3.51.  Other kernel versions may work but
-            this one is known to work.
+          <item>Linux kernel 2.3.51.  Older kernel versions will not work.
+        </itemize>
+
+      <p>
+        For Intel i810 hardware, you'll also need:
+        <itemize>
+          <item>Linux kernel 2.3.99-pre6.  Older kernel versions will not work.
         </itemize>
 
       <p>
@@ -298,11 +303,11 @@
             #define DefaultGcc2i386Opt -O2
             #define LibraryCDebugFlags -O2
             #define BuildServersOnly YES
-            #define XF86CardDrivers vga tdfx mga r128
+            #define XF86CardDrivers vga tdfx mga r128 i810
             #define LinuxDistribution LinuxRedHat
             #define DefaultCCOptions -ansi GccWarningOptions -pipe
             #define BuildXF86DRI YES
-            #define HasGlide3 YES
+            #define HasGlide3 YES  
             /* Optionally turn these on for debugging */
             /* #define GlxBuiltInTdfx YES */
             /* #define GlxBuiltInMga YES */
@@ -361,8 +366,9 @@
           </verb>
         <p>
           For the 3dfx Voodoo, you should see <em>tdfx.o</em>.
-          For the Matrox G400, you should see <em>mga.o</em>.
+          For the Matrox G200/G400, you should see <em>mga.o</em>.
           For the ATI Rage 128, you should see <em>r128.o</em>.
+          For the Intel i810, you should see <em>i810.o</em>.
         <p>
           If the DRI kernel module(s) failed to build you should verify
           that you're using the right version of the Linux kernel.
