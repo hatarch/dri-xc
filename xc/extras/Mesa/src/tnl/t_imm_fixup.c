@@ -368,7 +368,7 @@ static void copy_material( struct immediate *next,
 			   struct immediate *prev,
 			   GLuint dst, GLuint src )
 {
-   fprintf(stderr, "%s\n", __FUNCTION__);
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    if (next->Material == 0) {
       next->Material = (GLmaterial (*)[2]) MALLOC( sizeof(GLmaterial) *

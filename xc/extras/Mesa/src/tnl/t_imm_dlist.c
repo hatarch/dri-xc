@@ -572,7 +572,7 @@ static void loopback_compiled_cassette( GLcontext *ctx, struct immediate *IM )
    GLuint maxtex = 0;
    GLuint p, length, prim = 0;
 
-   _tnl_print_vert_flags(__FUNCTION__, orflag);
+/*     _tnl_print_vert_flags(__FUNCTION__, orflag); */
 
    if (orflag & VERT_OBJ_234)
       vertex = (void (GLAPIENTRY *)(const GLfloat *)) glVertex4fv;
