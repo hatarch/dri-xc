@@ -44,7 +44,7 @@ SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
 
 #if !GlxUseBuiltInDRIDriver
-LIBNAME = gamma.so
+LIBNAME = gamma_dri.so
 ALL_OBJS = $(OBJS)
 ALL_DEPS = DONE
 SharedDepModuleTarget($(LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
@@ -52,5 +52,3 @@ InstallDynamicModule($(LIBNAME),$(MODULEDIR),.)
 #endif
 
 DependTarget()
-
-InstallDriverSDKDynamicModule($(LIBNAME),$(DRIVERSDKMODULEDIR),.)

@@ -1,0 +1,14 @@
+
+#define DefaultCCOptions -Wall
+#define DefaultGcc2i386Opt -O2
+#define LibraryCDebugFlags -O2
+#define BuildServersOnly YES
+#define XF86CardDrivers vga tdfx
+#define LinuxDistribution LinuxRedHat
+#define DefaultCCOptions -ansi GccWarningOptions -pipe
+#define BuildXF86DRI YES
+#define GlxBuiltInTdfx YES
+/* #define DoLoadableServer NO */
+#define BuildXinerama NO
+#define SharedLibFont NO
+

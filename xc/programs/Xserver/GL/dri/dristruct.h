@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/GL/dri/dristruct.h,v 1.2 1999/06/27 14:07:39 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/GL/dri/dristruct.h,v 1.3 1999/09/25 14:36:42 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -30,7 +30,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Jens Owen <jens@precisioninsight.com>
  *
- * $PI: xc/programs/Xserver/GL/dri/dristruct.h,v 1.26 1999/06/16 20:08:35 faith Exp $
+ * $PI: xc/programs/Xserver/GL/dri/dristruct.h,v 1.28 1999/08/04 18:12:56 faith Exp $
  */
 
 #ifndef DRI_STRUCT_H
@@ -78,8 +78,7 @@ struct _DRIContextPrivRec
 typedef struct _DRIScreenPrivRec
 {
     Bool		directRenderingSupport;
-    int			drmFD;	      /* File descriptor for /dev/drm       */
-    int			drmSubFD;     /* File descriptor for /dev/drm?      */
+    int			drmFD;	      /* File descriptor for /dev/video/?   */
     drmHandle   	hSAREA;	      /* Handle to SAREA, for mapping       */
     XF86DRISAREAPtr	pSAREA;	      /* Mapped pointer to SAREA            */
     drmHandle   	hFrameBuffer; /* Handle to framebuffer, for mapping */

@@ -746,6 +746,7 @@ void glGetPolygonStipple(GLubyte *mask)
 const GLubyte *glGetString(GLenum name)
 {
     __DRI_GET_CONTEXT(gc);
+    if (!gc->glAPI.GetString) return 0;
     return (*gc->glAPI.GetString)(name);
 }
 

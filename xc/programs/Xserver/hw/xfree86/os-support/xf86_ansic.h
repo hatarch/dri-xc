@@ -248,6 +248,8 @@ extern int xf86GetErrno(void);
 extern double xf86HUGE_VAL;
 
 extern double xf86hypot(double,double);
+extern void xf86qsort(void *, xf86size_t, xf86size_t,
+		      int (*)(const void *, const void *));
 
 /* non-ANSI C functions */
 extern XF86DIR* xf86opendir(const char*);
@@ -265,6 +267,7 @@ extern int xf86chmod(const char *, xf86mode_t);
 extern int xf86chown(const char *, xf86uid_t, xf86gid_t);
 extern xf86uid_t xf86geteuid(void);
 extern int xf86mknod(const char *, xf86mode_t, xf86dev_t);
+extern int xf86mkdir(const char *, xf86mode_t);
 unsigned int xf86sleep(unsigned int seconds);
 int xf86getpagesize(void);
 
