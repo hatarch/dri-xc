@@ -40,18 +40,22 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include <stdint.h>
+#include "dri_util.h"
+#include "radeon_common.h"
+#include "texmem.h"
+
+#include "macros.h"
+#include "mtypes.h"
+#include "colormac.h"
+
 struct radeon_context;
 typedef struct radeon_context radeonContextRec;
 typedef struct radeon_context *radeonContextPtr;
 
-#include <stdint.h>
-#include "mtypes.h"
-#include "macros.h"
 #include "radeon_lock.h"
 #include "radeon_screen.h"
 #include "mm.h"
-#include "texmem.h"
-#include "colormac.h"
 
 /* Flags for software fallback cases */
 /* See correponding strings in radeon_swtcl.c */

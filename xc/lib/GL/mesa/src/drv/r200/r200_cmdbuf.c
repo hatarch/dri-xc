@@ -195,6 +195,7 @@ GLushort *r200AllocEltsOpenEnded( r200ContextPtr rmesa,
 	      cmd[1].i, primitive);
 
    assert(!rmesa->dma.flush);
+   rmesa->glCtx->Driver.NeedFlush |= FLUSH_STORED_VERTICES;
    rmesa->dma.flush = r200FlushElts;
 
    rmesa->store.elts_start = ((char *)cmd) - rmesa->store.cmd_buf;

@@ -49,7 +49,7 @@
 #include "glxextensions.h"
 #include <sys/time.h>
 
-static const char __glXGLClientExtensions[] = 
+const char __glXGLClientExtensions[] = 
 			"GL_ARB_depth_texture "
 			"GL_ARB_imaging "
 			"GL_ARB_multitexture "
@@ -1184,6 +1184,61 @@ char *__glXInternalQueryServerString( Display *dpy, int opcode,
     UnlockDisplay(dpy);
     SyncHandle();
     return buf;
+}
+
+#define SEPARATOR " "
+
+char *__glXCombineExtensionStrings( const char *cext_string, const char *sext_string )
+{
+   int clen, slen;
+   char *combo_string, *token, *s1;
+   const char *s2, *end;
+
+   /*
+   ** String can't be longer than min(cstring, sstring)
+   ** pull tokens out of shortest string
+   ** include space in combo_string for final separator and null terminator
+   */
+   if ( (clen = strlen( cext_string)) > (slen = strlen( sext_string)) ) {
+        combo_string = (char *) Xmalloc( slen + 2 );
+	s1 = (char *) Xmalloc( slen + 2 ); strcpy( s1, sext_string );
+        s2 = cext_string;
+   } else {
+        combo_string = (char *) Xmalloc( clen + 2 );
+	s1 = (char *) Xmalloc( clen + 2 ); strcpy( s1, cext_string);
+        s2 = sext_string;
+   }
+   if (!combo_string || !s1) {
+	if (combo_string) Xfree(combo_string);
+	if (s1) Xfree(s1);
+        return NULL;
+   }
+   combo_string[0] = '\0';
+
+   /* Get first extension token */
+   token = strtok( s1, SEPARATOR);
+   while ( token != NULL ) {
+
+	/*
+	** if token in second string then save it
+	** beware of extension names which are prefixes of other extension names
+	*/
+	const char *p = s2;
+	end = p + strlen(p);
+	while (p < end) {
+	    int n = strcspn(p, SEPARATOR);
+	    if ((strlen(token) == n) && (strncmp(token, p, n) == 0)) {
+		combo_string = strcat( combo_string, token);
+		combo_string = strcat( combo_string, SEPARATOR);
+	    }
+	    p += (n + 1);
+	}
+
+        /* Get next extension token */
+        token = strtok( NULL, SEPARATOR);
+   }
+   Xfree(s1);
+   return combo_string;
 }
 
 const char *GLX_PREFIX(glXQueryExtensionsString)( Display *dpy, int screen )
@@ -2783,10 +2838,6 @@ static struct name_address_pair GLX_functions[] = {
    /*** GLX_SGI_swap_control ***/
    { "glXSwapIntervalSGI", (GLvoid *) glXSwapIntervalSGI, NULL },
 
-   /*** GLX_MESA_swap_control ***/
-   { "glXSwapIntervalMESA", (GLvoid *) glXSwapIntervalMESA, NULL },
-   { "glXGetSwapIntervalMESA", (GLvoid *) glXGetSwapIntervalMESA, NULL },
-
    /*** GLX_SGI_video_sync ***/
    { "glXGetVideoSyncSGI", (GLvoid *) glXGetVideoSyncSGI, NULL },
    { "glXWaitVideoSyncSGI", (GLvoid *) glXWaitVideoSyncSGI, NULL },
@@ -2859,6 +2910,16 @@ static struct name_address_pair GLX_functions[] = {
 
    /*** GLX_MESA_set_3dfx_mode ***/
    { "glXSet3DfxModeMESA", (GLvoid *) glXSet3DfxModeMESA, NULL },
+
+   /*** GLX_MESA_swap_control ***/
+   { "glXSwapIntervalMESA", (GLvoid *) glXSwapIntervalMESA, NULL },
+   { "glXGetSwapIntervalMESA", (GLvoid *) glXGetSwapIntervalMESA, NULL },
+
+   /*** GLX_MESA_swap_frame_usage ***/
+   { "glXBeginFrameTrackingMESA", (GLvoid *) glXBeginFrameTrackingMESA, NULL },
+   { "glXEndFrameTrackingMESA", (GLvoid *) glXEndFrameTrackingMESA, NULL },
+   { "glXGetFrameUsageMESA", (GLvoid *) glXGetFrameUsageMESA, NULL },
+   { "glXQueryFrameTrackingMESA", (GLvoid *) glXQueryFrameTrackingMESA, NULL },
 
    /*** GLX_ARB_get_proc_address ***/
    { "glXGetProcAddressARB", (GLvoid *) glXGetProcAddressARB, NULL },

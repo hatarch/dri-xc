@@ -36,7 +36,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "glheader.h"
 #include "imports.h"
-#include "mmath.h"
 #include "mtypes.h"
 #include "enums.h"
 #include "colormac.h"
@@ -290,6 +289,9 @@ static GLboolean r200_run_tcl_render( GLcontext *ctx,
    if (rmesa->TclFallback)
       return GL_TRUE;	/* fallback to software t&l */
 
+   if (R200_DEBUG & DEBUG_PRIMS)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
    if (VB->Count == 0)
       return GL_FALSE;
 
@@ -340,7 +342,7 @@ static void r200_check_tcl_render( GLcontext *ctx,
       if (ctx->Light.Enabled) {
 	 inputs |= VERT_BIT_NORMAL;
 
-	 if (ctx->Light.ColorMaterialEnabled) {
+	 if (1 || ctx->Light.ColorMaterialEnabled) {
 	    inputs |= VERT_BIT_COLOR0;
 	 }
       }

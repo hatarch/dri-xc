@@ -59,7 +59,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <inttypes.h>
+#include <stdint.h>
 #include <assert.h>
 #include <stdarg.h>
 #include <unistd.h>

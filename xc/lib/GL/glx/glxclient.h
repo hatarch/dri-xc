@@ -31,7 +31,7 @@
 ** published by SGI, but has not been independently verified as being
 ** compliant with the OpenGL(R) version 1.2.1 Specification.
 */
-/* $XFree86: xc/lib/GL/glx/glxclient.h,v 1.14 2002/02/22 21:32:53 dawes Exp $ */
+/* $XFree86: xc/lib/GL/glx/glxclient.h,v 1.15 2002/10/30 12:51:26 alanh Exp $ */
 
 /*
  * Direct rendering support added by Precision Insight, Inc.
@@ -756,6 +756,11 @@ extern char *__glXInternalQueryServerString( Display *dpy, int opcode,
     int screen, int name );
 
 extern char *__glXstrdup(const char *str);
+
+
+extern const char __glXGLClientExtensions[];
+extern char *__glXCombineExtensionStrings( const char *cext_string,
+    const char *sext_string );
 
 /* Determine the internal API version */
 typedef int (* PFNGLXGETINTERNALVERSIONPROC) ( void );

@@ -460,6 +460,8 @@ void r200CopyBuffer( const __DRIdrawablePrivate *dPriv )
    }
 
    rmesa->swap_ust = ust;
+
+   sched_yield();
 }
 
 void r200PageFlip( const __DRIdrawablePrivate *dPriv )

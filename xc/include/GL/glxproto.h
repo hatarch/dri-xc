@@ -1923,4 +1923,5 @@ typedef struct {
 #define X_GLrop_ActiveStencilFaceEXT        4220
 
 
+
 #endif /* _GLX_glxproto_h_ */

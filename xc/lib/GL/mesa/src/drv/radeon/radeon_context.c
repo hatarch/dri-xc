@@ -36,10 +36,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include "glheader.h"
-#include "imports.h"
 #include "api_arrayelt.h"
 #include "context.h"
 #include "simple_list.h"
+#include "imports.h"
 #include "matrix.h"
 #include "extensions.h"
 
@@ -461,6 +461,7 @@ void radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
    assert(rmesa); /* should never be null */
    if ( rmesa ) {
       GLboolean   release_texture_heaps;
+
 
       release_texture_heaps = (rmesa->glCtx->Shared->RefCount == 1);
       _swsetup_DestroyContext( rmesa->glCtx );

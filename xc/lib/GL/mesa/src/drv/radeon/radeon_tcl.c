@@ -36,7 +36,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "glheader.h"
 #include "imports.h"
 #include "light.h"
-#include "mmath.h"
 #include "mtypes.h"
 #include "enums.h"
 
@@ -354,7 +353,7 @@ static void radeon_check_tcl_render( GLcontext *ctx,
       if (ctx->Light.Enabled) {
 	 inputs |= VERT_BIT_NORMAL;
 
-	 if (ctx->Light.ColorMaterialEnabled) {
+	 if (1 || ctx->Light.ColorMaterialEnabled) {
 	    inputs |= VERT_BIT_COLOR0;
 	 }
       }

@@ -54,6 +54,7 @@ extern int driWaitForVBlank( GLuint * vbl_seq, GLuint flags,
    do {								 	\
       if (0) fprintf(stderr, "%s: usleep for %u\n", __FUNCTION__, nr );	\
       if (1) usleep( nr );						\
+      sched_yield();							\
    } while( 0 )
 
 #endif /* DRI_VBLANK_H */

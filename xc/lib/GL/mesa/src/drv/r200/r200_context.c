@@ -40,7 +40,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "simple_list.h"
 #include "imports.h"
 #include "matrix.h"
-#include "state.h"
 #include "extensions.h"
 #include "state.h"
 
@@ -401,7 +400,7 @@ GLboolean r200CreateContext( const __GLcontextModes *glVisual,
 
    rmesa->do_usleeps = !getenv("R200_NO_USLEEPS");
 
-   rmesa->vblank_flags = (rmesa->do_irqs) 
+   rmesa->vblank_flags = (rmesa->do_irqs)
        ? driGetDefaultVBlankFlags() : VBLANK_FLAG_NO_IRQ;
 
    rmesa->prefer_agp_client_texturing = 

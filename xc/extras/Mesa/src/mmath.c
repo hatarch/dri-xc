@@ -1,4 +1,4 @@
-/* $XFree86: xc/extras/Mesa/src/mmath.c,v 1.6 2002/02/22 19:25:36 dawes Exp $ */
+
 /*
  * Mesa 3-D graphics library
  * Version:  3.5

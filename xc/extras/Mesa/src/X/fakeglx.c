@@ -1,9 +1,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  5.0
+ * Version:  5.0.1
  *
- * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -65,7 +65,7 @@
 #define SERVER_MINOR_VERSION 4
 
 /* This is appended onto the glXGetClient/ServerString version strings. */
-#define MESA_GLX_VERSION "Mesa 5.0"
+#define MESA_GLX_VERSION "Mesa 5.0.1"
 
 /* Who implemented this GLX? */
 #define VENDOR "Brian Paul"
@@ -2644,7 +2644,6 @@ Fake_glXGetAGPOffsetMESA( const GLvoid *pointer )
    (void) pointer;
    return ~0;
 }
-
 
 
 extern struct _glxapi_table *_mesa_GetGLXDispatchTable(void);
