@@ -210,6 +210,15 @@ static void flush_prims( r200ContextPtr rmesa )
       rmesa->vb.nrprims = j+1;
    }
 
+   if (rmesa->vb.vtxfmt_0 != rmesa->hw.vtx.cmd[VTX_VTXFMT_0] ||
+       rmesa->vb.vtxfmt_1 != rmesa->hw.vtx.cmd[VTX_VTXFMT_1]) { 
+      R200_STATECHANGE( rmesa, vtx ); 
+      rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = rmesa->vb.vtxfmt_0;
+      rmesa->hw.vtx.cmd[VTX_VTXFMT_1] = rmesa->vb.vtxfmt_1;
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] = rmesa->vb.vtxfmt_1;
+   } 
+
+
    for (i = 0 ; i < rmesa->vb.nrprims; i++) {
       if (R200_DEBUG & DEBUG_PRIMS)
 	 fprintf(stderr, "vtxfmt prim %d: %s %d..%d\n", i,
@@ -617,9 +626,9 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    R200_NEWPRIM(rmesa);
    rmesa->vb.vtxfmt_0 = ind0;
    rmesa->vb.vtxfmt_1 = ind1;
-   vb.vertex_size = 3;
    rmesa->vb.prim = &ctx->Driver.CurrentExecPrimitive;
 
+   vb.vertex_size = 3;
    vb.normalptr = ctx->Current.Normal;
    vb.ubytecolorptr = 0;
    vb.floatcolorptr = ctx->Current.Color;

@@ -432,7 +432,7 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       fprintf(stderr, "disabling TCL support\n");
       TCL_FALLBACK(rmesa->glCtx, R200_TCL_FALLBACK_TCL_DISABLE, 1); 
    }
-   else if (!getenv("R200_YES_VTXFMT")) {
+   else if (!getenv("R200_NO_VTXFMT")) {
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
    }
    else {

@@ -1735,15 +1735,6 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_LIGHTING:
-      R200_STATECHANGE(rmesa, tcl);
-      if (state) {
-/*  	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= R200_LIGHTING_ENABLE; */
-/*  	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= R200_TCL_COMPUTE_DIFFUSE; */
-      }
-      else {
-/*  	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_LIGHTING_ENABLE; */
-/*  	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~R200_TCL_COMPUTE_DIFFUSE; */
-      }
       r200UpdateSpecular(ctx);
       check_twoside_fallback( ctx );
       break;
