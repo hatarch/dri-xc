@@ -523,9 +523,8 @@ static void tdfxUpdateCull( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GrCullMode_t mode = GR_CULL_DISABLE;
 
-   if ( ctx->Polygon.CullFlag && 
-	ctx->PB->primitive == GL_POLYGON ) {
-
+   if ( ctx->Polygon.CullFlag &&
+        ctx->Current.Primitive >= GL_TRIANGLES ) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
 	 if ( ctx->Polygon.FrontFace == GL_CCW ) {
