@@ -82,7 +82,7 @@ static void mouUSBGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
 {
     int i;
     
-    if (nButtons) *nButtons = 3;
+    if (nButtons) *nButtons = 5;
     if (map) for (i = 0; i <= *nButtons; i++) map[i] = i;
 }
 

@@ -89,11 +89,11 @@ void usbRead(DevicePtr pDev,
         case EV_KEY:
                                 /* raw.value = 1 for first, 2 for repeat */
             if (raw.code > minButton) {
-                if (raw.value) PRESS(raw.code & 0x0f);
-                else           RELEASE(raw.code & 0x0f);
+                if (raw.value) PRESS((raw.code & 0x0f) + 1);
+                else           RELEASE((raw.code & 0x0f) + 1);
             } else {
                 enqueue(pDev, raw.value ? KeyPress : KeyRelease,
-                        (int)(raw.code & 0xff) + 8, 0, 0);
+                        (raw.code & 0xff) + 8, 0, 0);
             }
             break;
         case EV_REL:
@@ -109,10 +109,10 @@ void usbRead(DevicePtr pDev,
                 motion(pDev, 2, v, 1, 1, DMX_RELATIVE);
                 break;
             case REL_WHEEL:
-                if (raw.value > 0) {
+                if ((int)raw.value > 0) {
                     PRESS(4);
                     RELEASE(4);
-                } else if (raw.value < 0) {
+                } else if ((int)raw.value < 0) {
                     PRESS(5);
                     RELEASE(5);
                 }
