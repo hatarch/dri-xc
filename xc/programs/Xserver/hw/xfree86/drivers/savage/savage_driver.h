@@ -29,6 +29,11 @@
 
 #include "savage_regs.h"
 
+#define SAVAGE_DRIVER_NAME "savage-0-0-1-branch"
+#define SAVAGE_VERSION_MAJOR 1
+#define SAVAGE_VERSION_MINOR 0
+#define SAVAGE_VERSION_PATCH 0
+
 #define VGAIN8(addr) MMIO_IN8(psav->MapBase+0x8000, addr)
 #define VGAIN16(addr) MMIO_IN16(psav->MapBase+0x8000, addr)
 #define VGAIN(addr) MMIO_IN32(psav->MapBase+0x8000, addr)
@@ -253,6 +258,10 @@ typedef struct _Savage {
     int			textureOffset;
     int			textureSize;
     int			log2TexGran;
+  
+  /* added by Andreas Karrenbauer to make it compilable */
+  Bool noBackBuffer;
+  unsigned long MMIOAddr;
 #endif
     
     /* Support for XVideo */
@@ -323,6 +332,11 @@ unsigned short SavageGetBIOSModes(
 /* In savage_video.c */
 
 void SavageInitVideo( ScreenPtr pScreen );
+
+/* In savage_dri.c */
+void SAVAGEDRICloseScreen( ScreenPtr pScreen );
+Bool SAVAGEDRIScreenInit( ScreenPtr pScreen );
+Bool SAVAGEDRIFinishScreenInit( ScreenPtr pScreen );
 
 #endif /* SAVAGE_VGAHWMMIO_H */
 

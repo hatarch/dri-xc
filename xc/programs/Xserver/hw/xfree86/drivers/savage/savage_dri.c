@@ -31,7 +31,7 @@ in this Software without prior written authorization from the XFree86 Project.
 
 #include "savage_driver.h"
 #include "savage_dri.h"
-#include "savage_reg.h"
+#include "savage_regs.h"
 #include "savage_sarea.h"
 
 /* X and server generic header files */
@@ -41,7 +41,7 @@ in this Software without prior written authorization from the XFree86 Project.
 #include "xf86PciInfo.h"
 
 
-#include "shadow.h"
+/* FIXME: gives me conflicting types  #include "shadow.h" */
 
 /* GLX/DRI/DRM definitions */
 
@@ -72,7 +72,7 @@ static Bool SAVAGEInitVisualConfigs( ScreenPtr pScreen )
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[dri] SAVAGEInitVisualConfigs failed "
 		   "(depth %d not supported).  "
-		   "Disabling DRI.\n", psav->CurrentLayout.pixel_code);
+		   "Disabling DRI.\n", pScrn->bitsPerPixel );
 	return FALSE;
 
 #define SAVAGE_USE_ACCUM   0
@@ -458,15 +458,15 @@ static Bool SAVAGEDRIAgpInit(SavagePtr psav, ScreenPtr pScreen)
 				/* Initialize Radeon's AGP registers */
     /* Ring buffer is at AGP offset 0 */
     OUTREG(SAVAGE_AGP_BASE, psav->ringHandle);
+#endif
 
     return TRUE;
-#endif
 }
 
 /* Request memory for use in PCI space, and initialize the Savage 
  * registers to point to that memory.
  */
-static Bool SAVAGEDRIPciInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
+static Bool SAVAGEDRIPciInit(SavagePtr psav, ScreenPtr pScreen)
 {
 #if 0
     int  ret;
@@ -564,18 +564,18 @@ static Bool SAVAGEDRIPciInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[pci] Vertex/indirect buffers contents 0x%08lx\n",
 	       *(unsigned long *)psav->buf);
+#endif
 
     return TRUE;
-#endif
 }
 
 /* Add a map for the MMIO registers that will be accessed by any
  * DRI-based clients.
  */
-static Bool SAVAGEDRIMapInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
+static Bool SAVAGEDRIMapInit(SavagePtr psav, ScreenPtr pScreen)
 {
 				/* Map registers */
-    psav->registerSize = SAVAGE_MMIOSIZE;
+    psav->registerSize = SAVAGE_NEWMMIO_REGSIZE;
     if (drmAddMap(psav->drmFD, psav->MMIOAddr, psav->registerSize,
 		  DRM_REGISTERS, DRM_READ_ONLY, &psav->registerHandle) < 0) {
 	return FALSE;
@@ -587,28 +587,31 @@ static Bool SAVAGEDRIMapInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
 }
 
 /* Initialize the kernel data structures */
-static int SAVAGEDRIKernelInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
+static int SAVAGEDRIKernelInit(SavagePtr psav, ScreenPtr pScreen)
 {
     ScrnInfoPtr    pScrn = xf86Screens[pScreen->myNum];
-    int            cpp   = psav->CurrentLayout.pixel_bytes;
-    drmRadeonInit  drmInfo;
+    int            cpp   = ( pScrn->bitsPerPixel + 1 ) / 8;
+    drmSavageInit  drmInfo;
 
-    memset(&drmInfo, 0, sizeof(drmRadeonInit));
+    memset(&drmInfo, 0, sizeof(drmSavageInit));
 
+    /* FIXME: adjust this to Savage
     if (psav->ChipFamily == CHIP_FAMILY_R200)
        drmInfo.func             = DRM_SAVAGE_INIT_R200_CP;
     else
-       drmInfo.func             = DRM_SAVAGE_INIT_CP;
-
+    */
+       drmInfo.func             = DRM_SAVAGE_INIT;
+    
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
     drmInfo.is_pci              = psav->IsPCI;
-    drmInfo.cp_mode             = psav->CPMode;
+    /* FIXME: drmInfo.cp_mode             = psav->CPMode; */
     drmInfo.agp_size            = psav->agpSize*1024*1024;
-    drmInfo.ring_size           = psav->ringSize*1024*1024;
-    drmInfo.usec_timeout        = psav->CPusecTimeout;
+    /* FIXME: we do not support ringbuffer right now */
+    /* drmInfo.ring_size           = psav->ringSize*1024*1024; */
+    drmInfo.usec_timeout        = 0; /* FIXME: psav->CPusecTimeout; */
 
-    drmInfo.fb_bpp              = psav->CurrentLayout.pixel_code;
-    drmInfo.depth_bpp           = psav->CurrentLayout.pixel_code;
+    drmInfo.fb_bpp              = pScrn->bitsPerPixel;
+    drmInfo.depth_bpp           = pScrn->bitsPerPixel;
 
     drmInfo.front_offset        = psav->frontOffset;
     drmInfo.front_pitch         = psav->frontPitch * cpp;
@@ -617,29 +620,32 @@ static int SAVAGEDRIKernelInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
     drmInfo.depth_offset        = psav->depthOffset;
     drmInfo.depth_pitch         = psav->depthPitch * cpp;
 
-    drmInfo.fb_offset           = psav->LinearAddr;
+    /* FIXME: we do not support framebuffer right now */
+    /* drmInfo.fb_offset           = psav->LinearAddr; */
     drmInfo.mmio_offset         = psav->registerHandle;
-    drmInfo.ring_offset         = psav->ringHandle;
-    drmInfo.ring_rptr_offset    = psav->ringReadPtrHandle;
-    drmInfo.buffers_offset      = psav->bufHandle;
+    /* FIXME:   drmInfo.ring_offset         = psav->ringHandle; */
+    /* FIXME:   drmInfo.ring_rptr_offset    = psav->ringReadPtrHandle; */
+    /* FIXME:   drmInfo.buffers_offset      = psav->bufHandle; */
     drmInfo.agp_textures_offset = psav->agpTexHandle;
 
-    if (drmCommandWrite(psav->drmFD, DRM_SAVAGE_CP_INIT,
-			&drmInfo, sizeof(drmRadeonInit)) < 0)
+    if (drmCommandWrite(psav->drmFD, DRM_SAVAGE_INIT,
+			&drmInfo, sizeof(drmSavageInit)) < 0)
 	return FALSE;
 
     /* DRM_SAVAGE_CP_INIT does an engine reset, which resets some engine
      * registers back to their default values, so we need to restore
      * those engine register here.
      */
-    SAVAGEEngineRestore(pScrn);
+    /* FIXME:    SAVAGEEngineRestore(pScrn); */
 
     return TRUE;
 }
 
-static void SAVAGEDRIAgpHeapInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
+static void SAVAGEDRIAgpHeapInit(SavagePtr psav, ScreenPtr pScreen)
 {
-    drmRadeonMemInitHeap drmHeap;
+  /* FIXME: we do not provide a heap right now */
+#if 0
+    drmSavageMemInitHeap drmHeap;
 
     /* Start up the simple memory manager for agp space */
     if (psav->drmMinor >= 6) {
@@ -661,13 +667,16 @@ static void SAVAGEDRIAgpHeapInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
 		   "[drm] Kernel module too old (1.%d) for agp heap manager\n",
 		   psav->drmMinor);
     }
+#endif
 }
 
 /* Add a map for the vertex buffers that will be accessed by any
  * DRI-based clients.
  */
-static Bool SAVAGEDRIBufInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
+static Bool SAVAGEDRIBufInit(SavagePtr psav, ScreenPtr pScreen)
 {
+  /* FIXME: we do not support vertex buffers right now */
+#if 0
 				/* Initialize vertex buffers */
     if (psav->IsPCI) {
 #if !defined(PCIGART_ENABLED)
@@ -703,12 +712,23 @@ static Bool SAVAGEDRIBufInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[drm] Mapped %d vertex/indirect buffers\n",
 	       psav->buffers->count);
-
+#endif
     return TRUE;
 }
 
-static void SAVAGEDRIIrqInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
+/* Initialize the state of the back and depth buffers */
+static void SAVAGEDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
 {
+   /* NOOP.  There's no need for the 2d driver to be clearing buffers
+    * for the 3d client.  It knows how to do that on its own.
+    * I hope that this is also true for Savage.
+    */
+}
+
+static void SAVAGEDRIIrqInit(SavagePtr psav, ScreenPtr pScreen)
+{
+  /* FIXME: we do not support IRQ right now */
+#if 0
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
 
     if (!psav->irq) {
@@ -734,13 +754,16 @@ static void SAVAGEDRIIrqInit(SAVAGEInfoPtr psav, ScreenPtr pScreen)
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "[drm] dma control initialized, using IRQ %d\n",
 		   psav->irq);
+#endif
 }
 
 
 /* Initialize the CP state, and start the CP (if used by the X server) */
 static void SAVAGEDRICPInit(ScrnInfoPtr pScrn)
 {
-    SAVAGEInfoPtr  psav = SAVAGEPTR(pScrn);
+  /* FIXME: we do not support busmustering right now */
+#if 0
+    SavagePtr  psav = SAVPTR(pScrn);
 
 				/* Turn on bus mastering */
     psav->BusCntl &= ~SAVAGE_BUS_MASTER_DIS;
@@ -748,18 +771,141 @@ static void SAVAGEDRICPInit(ScrnInfoPtr pScrn)
 				/* Make sure the CP is on for the X server */
     SAVAGECP_START(pScrn, psav);
     SAVAGESelectBuffer(pScrn, SAVAGE_FRONT);
+#endif
 }
 
+/* Fullscreen hooks.  The DRI fullscreen mode can probably be removed as
+ * it adds little or nothing above the mechanism below (and isn't widely
+ * used).
+ */
+static Bool SAVAGEDRIOpenFullScreen(ScreenPtr pScreen)
+{
+    return TRUE;
+}
+
+static Bool SAVAGEDRICloseFullScreen(ScreenPtr pScreen)
+{
+    return TRUE;
+}
+
+/* The screen is being closed, so clean up any state and free any
+ * resources used by the DRI.
+ */
+void SAVAGEDRICloseScreen(ScreenPtr pScreen)
+{
+    ScrnInfoPtr    pScrn = xf86Screens[pScreen->myNum];
+    SavagePtr  psav  = SAVPTR(pScrn);
+    drmSavageInit  drmInfo;
+    /* FIXME: we do no support ringbuffer right now RING_LOCALS; */
+
+				/* Stop the CP */
+    /* FIXME: adjust this to savage conditions */
+#if 0
+    if (psav->directRenderingEnabled) {
+	/* If we've generated any CP commands, we must flush them to the
+	 * kernel module now.
+	 */
+	if (psav->CPInUse) {
+	    SAVAGE_FLUSH_CACHE();
+	    SAVAGE_WAIT_UNTIL_IDLE();
+	    SAVAGECPReleaseIndirect(pScrn);
+
+	    psav->CPInUse = FALSE;
+	}
+	SAVAGECP_STOP(pScrn, psav);
+    }
+#endif
+
+    /* FIXME: we do not support IRQ right now */
+#if 0
+    if (psav->irq) {
+	drmCtlUninstHandler(psav->drmFD);
+	psav->irq = 0;
+    }
+#endif
+
+    /* FIXME: we do not support vertex buffers right now */
+#if 0
+				/* De-allocate vertex buffers */
+    if (psav->buffers) {
+	drmUnmapBufs(psav->buffers);
+	psav->buffers = NULL;
+    }
+#endif
+
+				/* De-allocate all kernel resources */
+    memset(&drmInfo, 0, sizeof(drmSavageInit));
+    drmInfo.func = DRM_SAVAGE_CLEANUP_BCI;
+    drmCommandWrite(psav->drmFD, DRM_SAVAGE_INIT,
+		    &drmInfo, sizeof(drmSavageInit));
+
+				/* De-allocate all AGP resources */
+    if (psav->agpTex) {
+	drmUnmap(psav->agpTex, psav->agpTexMapSize);
+	psav->agpTex = NULL;
+    }
+    /* FIXME: we have no buffers right now */
+#if 0
+    if (psav->buf) {
+	drmUnmap(psav->buf, psav->bufMapSize);
+	psav->buf = NULL;
+    }
+#endif
+
+    /* FIXME: we do not support ringbuffer right now */
+#if 0
+    if (psav->ringReadPtr) {
+	drmUnmap(psav->ringReadPtr, psav->ringReadMapSize);
+	psav->ringReadPtr = NULL;
+    }
+    if (psav->ring) {
+	drmUnmap(psav->ring, psav->ringMapSize);
+	psav->ring = NULL;
+    }
+#endif
+
+    if (psav->agpMemHandle) {
+	drmAgpUnbind(psav->drmFD, psav->agpMemHandle);
+	drmAgpFree(psav->drmFD, psav->agpMemHandle);
+	psav->agpMemHandle = 0;
+	drmAgpRelease(psav->drmFD);
+    }
+    if (psav->pciMemHandle) {
+	drmScatterGatherFree(psav->drmFD, psav->pciMemHandle);
+	psav->pciMemHandle = 0;
+    }
+
+				/* De-allocate all DRI resources */
+    DRICloseScreen(pScreen);
+
+				/* De-allocate all DRI data structures */
+    if (psav->pDRIInfo) {
+	if (psav->pDRIInfo->devPrivate) {
+	    xfree(psav->pDRIInfo->devPrivate);
+	    psav->pDRIInfo->devPrivate = NULL;
+	}
+	DRIDestroyInfoRec(psav->pDRIInfo);
+	psav->pDRIInfo = NULL;
+    }
+    if (psav->pVisualConfigs) {
+	xfree(psav->pVisualConfigs);
+	psav->pVisualConfigs = NULL;
+    }
+    if (psav->pVisualConfigsPriv) {
+	xfree(psav->pVisualConfigsPriv);
+	psav->pVisualConfigsPriv = NULL;
+    }
+}
 
 /* Initialize the screen-specific data structures for the DRI and the
- * Radeon.  This is the main entry point to the device-specific
+ * Savage.  This is the main entry point to the device-specific
  * initialization code.  It calls device-independent DRI functions to
  * create the DRI data structures and initialize the DRI state.
  */
 Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
 {
     ScrnInfoPtr    pScrn   = xf86Screens[pScreen->myNum];
-    SAVAGEInfoPtr  psav    = SAVAGEPTR(pScrn);
+    SavagePtr  psav    = SAVPTR(pScrn);
     DRIInfoPtr     pDRIInfo;
     SAVAGEDRIPtr   pSAVAGEDRI;
     int            major, minor, patch;
@@ -790,7 +936,7 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
-    switch (psav->CurrentLayout.pixel_code) {
+    switch (pScrn->bitsPerPixel) {
     case 8:
     case 15:
     case 24:
@@ -798,7 +944,7 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[dri] SAVAGEInitVisualConfigs failed "
 		   "(depth %d not supported).  "
-		   "Disabling DRI.\n", psav->CurrentLayout.pixel_code);
+		   "Disabling DRI.\n", pScrn->bitsPerPixel);
 	return FALSE;
 
 	/* Only 16 and 32 color depths are supports currently. */
@@ -815,10 +961,13 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
     psav->pDRIInfo                       = pDRIInfo;
     pDRIInfo->drmDriverName              = SAVAGE_DRIVER_NAME;
 
+    /* FIXME: adjust this to Savage conditions
     if (psav->ChipFamily == CHIP_FAMILY_R200)
        pDRIInfo->clientDriverName        = R200_DRIVER_NAME;
     else 
-       pDRIInfo->clientDriverName        = SAVAGE_DRIVER_NAME;
+      */
+    
+    pDRIInfo->clientDriverName        = SAVAGE_DRIVER_NAME;
 
     pDRIInfo->busIdString                = xalloc(64);
     sprintf(pDRIInfo->busIdString,
@@ -829,16 +978,19 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->ddxDriverMajorVersion      = SAVAGE_VERSION_MAJOR;
     pDRIInfo->ddxDriverMinorVersion      = SAVAGE_VERSION_MINOR;
     pDRIInfo->ddxDriverPatchVersion      = SAVAGE_VERSION_PATCH;
+    /* FIXME: we do not support framebuffer right now
     pDRIInfo->frameBufferPhysicalAddress = psav->LinearAddr;
     pDRIInfo->frameBufferSize            = psav->FbMapSize;
     pDRIInfo->frameBufferStride          = (pScrn->displayWidth *
 					    psav->CurrentLayout.pixel_bytes);
+    */
+    /* FIXME: this is not used yet
     pDRIInfo->ddxDrawableTableEntry      = SAVAGE_MAX_DRAWABLES;
     pDRIInfo->maxDrawableTableEntry      = (SAREA_MAX_DRAWABLES
 					    < SAVAGE_MAX_DRAWABLES
 					    ? SAREA_MAX_DRAWABLES
 					    : SAVAGE_MAX_DRAWABLES);
-
+    */ 
 #ifdef PER_CONTEXT_SAREA
     /* This is only here for testing per-context SAREAs.  When used, the
        magic number below would be properly defined in a header file. */
@@ -876,14 +1028,14 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->DestroyContext = SAVAGEDestroyContext;
     pDRIInfo->SwapContext    = SAVAGEDRISwapContext;
     pDRIInfo->InitBuffers    = SAVAGEDRIInitBuffers;
-    pDRIInfo->MoveBuffers    = SAVAGEDRIMoveBuffers;
+    pDRIInfo->MoveBuffers    = NULL; /* FIXME: SAVAGEDRIMoveBuffers; */
     pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
     pDRIInfo->OpenFullScreen = SAVAGEDRIOpenFullScreen;
     pDRIInfo->CloseFullScreen = SAVAGEDRICloseFullScreen;
-    pDRIInfo->TransitionTo2d = SAVAGEDRITransitionTo2d;
-    pDRIInfo->TransitionTo3d = SAVAGEDRITransitionTo3d;
-    pDRIInfo->TransitionSingleToMulti3D = SAVAGEDRITransitionSingleToMulti3d;
-    pDRIInfo->TransitionMultiToSingle3D = SAVAGEDRITransitionMultiToSingle3d;
+    pDRIInfo->TransitionTo2d = NULL; /* FIXME: SAVAGEDRITransitionTo2d; */
+    pDRIInfo->TransitionTo3d = NULL; /* FIXME: SAVAGEDRITransitionTo3d; */
+    pDRIInfo->TransitionSingleToMulti3D = /* FIXME: SAVAGEDRITransitionSingleToMulti3d; */
+      pDRIInfo->TransitionMultiToSingle3D = NULL; /* FIXME: SAVAGEDRITransitionMultiToSingle3d; */
 
     pDRIInfo->createDummyCtx     = TRUE;
     pDRIInfo->createDummyCtxPriv = FALSE;
@@ -898,6 +1050,8 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
+    /* FIXME: since there is no DRM yet, we do not need any version checks */
+#if 0
     /* Check the DRM lib version.
      * drmGetLibVersion was not supported in version 1.0, so check for
      * symbol first to avoid possible crash or hang.
@@ -987,6 +1141,7 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
 	psav->drmMinor = version->version_minor;
 	drmFreeVersion(version);
     }
+#endif
 
 #if !defined(PCIGART_ENABLED)
 				/* Initialize AGP */
@@ -1048,7 +1203,7 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
 Bool SAVAGEDRIFinishScreenInit(ScreenPtr pScreen)
 {
     ScrnInfoPtr         pScrn = xf86Screens[pScreen->myNum];
-    SAVAGEInfoPtr       psav  = SAVAGEPTR(pScrn);
+    SavagePtr       psav  = SAVPTR(pScrn);
     SAVAGESAREAPrivPtr  pSAREAPriv;
     SAVAGEDRIPtr        pSAVAGEDRI;
 
@@ -1114,8 +1269,10 @@ Bool SAVAGEDRIFinishScreenInit(ScreenPtr pScreen)
     pSAVAGEDRI->registerHandle    = psav->registerHandle;
     pSAVAGEDRI->registerSize      = psav->registerSize;
 
+    /* FIXME: we do not support ringbuffer right now
     pSAVAGEDRI->statusHandle      = psav->ringReadPtrHandle;
     pSAVAGEDRI->statusSize        = psav->ringReadMapSize;
+    */
 
     pSAVAGEDRI->agpTexHandle      = psav->agpTexHandle;
     pSAVAGEDRI->agpTexMapSize     = psav->agpTexMapSize;
@@ -1129,6 +1286,8 @@ Bool SAVAGEDRIFinishScreenInit(ScreenPtr pScreen)
     pSAVAGEDRI->perctx_sarea_size = psav->perctx_sarea_size;
 #endif
 
+    /* FIXME: we do not support pageflip right now */
+#if 0
     /* Have shadow run only while there is 3d active */
     if (psav->allowPageFlip /* && psav->drmMinor >= 3 */) {
 	shadowSetup (pScreen);
@@ -1136,98 +1295,7 @@ Bool SAVAGEDRIFinishScreenInit(ScreenPtr pScreen)
     } else {
        psav->allowPageFlip = 0;
     }
+#endif
 
     return TRUE;
-}
-
-/* The screen is being closed, so clean up any state and free any
- * resources used by the DRI.
- */
-void SAVAGEDRICloseScreen(ScreenPtr pScreen)
-{
-    ScrnInfoPtr    pScrn = xf86Screens[pScreen->myNum];
-    SAVAGEInfoPtr  psav  = SAVAGEPTR(pScrn);
-    drmRadeonInit  drmInfo;
-    RING_LOCALS;
-
-				/* Stop the CP */
-    if (psav->directRenderingEnabled) {
-	/* If we've generated any CP commands, we must flush them to the
-	 * kernel module now.
-	 */
-	if (psav->CPInUse) {
-	    SAVAGE_FLUSH_CACHE();
-	    SAVAGE_WAIT_UNTIL_IDLE();
-	    SAVAGECPReleaseIndirect(pScrn);
-
-	    psav->CPInUse = FALSE;
-	}
-	SAVAGECP_STOP(pScrn, psav);
-    }
-
-    if (psav->irq) {
-	drmCtlUninstHandler(psav->drmFD);
-	psav->irq = 0;
-    }
-
-				/* De-allocate vertex buffers */
-    if (psav->buffers) {
-	drmUnmapBufs(psav->buffers);
-	psav->buffers = NULL;
-    }
-
-				/* De-allocate all kernel resources */
-    memset(&drmInfo, 0, sizeof(drmRadeonInit));
-    drmInfo.func = DRM_SAVAGE_CLEANUP_CP;
-    drmCommandWrite(psav->drmFD, DRM_SAVAGE_CP_INIT,
-		    &drmInfo, sizeof(drmRadeonInit));
-
-				/* De-allocate all AGP resources */
-    if (psav->agpTex) {
-	drmUnmap(psav->agpTex, psav->agpTexMapSize);
-	psav->agpTex = NULL;
-    }
-    if (psav->buf) {
-	drmUnmap(psav->buf, psav->bufMapSize);
-	psav->buf = NULL;
-    }
-    if (psav->ringReadPtr) {
-	drmUnmap(psav->ringReadPtr, psav->ringReadMapSize);
-	psav->ringReadPtr = NULL;
-    }
-    if (psav->ring) {
-	drmUnmap(psav->ring, psav->ringMapSize);
-	psav->ring = NULL;
-    }
-    if (psav->agpMemHandle) {
-	drmAgpUnbind(psav->drmFD, psav->agpMemHandle);
-	drmAgpFree(psav->drmFD, psav->agpMemHandle);
-	psav->agpMemHandle = 0;
-	drmAgpRelease(psav->drmFD);
-    }
-    if (psav->pciMemHandle) {
-	drmScatterGatherFree(psav->drmFD, psav->pciMemHandle);
-	psav->pciMemHandle = 0;
-    }
-
-				/* De-allocate all DRI resources */
-    DRICloseScreen(pScreen);
-
-				/* De-allocate all DRI data structures */
-    if (psav->pDRIInfo) {
-	if (psav->pDRIInfo->devPrivate) {
-	    xfree(psav->pDRIInfo->devPrivate);
-	    psav->pDRIInfo->devPrivate = NULL;
-	}
-	DRIDestroyInfoRec(psav->pDRIInfo);
-	psav->pDRIInfo = NULL;
-    }
-    if (psav->pVisualConfigs) {
-	xfree(psav->pVisualConfigs);
-	psav->pVisualConfigs = NULL;
-    }
-    if (psav->pVisualConfigsPriv) {
-	xfree(psav->pVisualConfigsPriv);
-	psav->pVisualConfigsPriv = NULL;
-    }
 }

@@ -62,7 +62,7 @@ typedef struct {
     unsigned char next, prev;	/* indices to form a circular LRU  */
     unsigned char in_use;	/* owned by a client, or free? */
     int age;			/* tracked by clients to update local LRU's */
-} radeon_tex_region_t;
+} savage_tex_region_t;
 
 /* WARNING: Do not change the SAREA structure without changing the kernel
  * as well.
