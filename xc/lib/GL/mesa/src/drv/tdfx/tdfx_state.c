@@ -408,6 +408,10 @@ static GrStencil_t convertGLStencilOp( GLenum op )
       return GR_STENCILOP_DECR_CLAMP;
    case GL_INVERT:
       return GR_STENCILOP_INVERT;
+   case GL_INCR_WRAP_EXT:
+      return GR_STENCILOP_INCR_WRAP;
+   case GL_DECR_WRAP_EXT:
+      return GR_STENCILOP_DECR_WRAP;
    default:
       gl_problem( NULL, "bad stencil op in convertGLStencilOp" );
    }

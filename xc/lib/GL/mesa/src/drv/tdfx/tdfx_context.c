@@ -60,6 +60,10 @@ static void tdfxDDInitExtensions( GLcontext *ctx )
       gl_extensions_enable( ctx, "GL_3DFX_texture_compression_FXT1" );
    }
 
+   if (fxMesa->haveHwStencil) {
+      gl_extensions_enable( ctx, "GL_EXT_stencil_wrap" );
+   }
+
    /* Example of hooking in an extension function.
     * For DRI-based drivers, also see __driRegisterExtensions in the
     * tdfx_xmesa.c file.
