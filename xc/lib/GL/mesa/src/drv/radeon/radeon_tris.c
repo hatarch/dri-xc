@@ -409,10 +409,12 @@ static void radeonChooseRenderState(GLcontext *ctx)
 /*                 Validate state at pipeline start                   */
 /**********************************************************************/
 
-static void radeonPipelineStart( GLcontext *ctx )
+static void radeonWrapRunPipeline( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
+   /* Validate state:
+    */
    if (rmesa->NewGLState) {
       if (rmesa->NewGLState & _NEW_TEXTURE)
 	 radeonUpdateTextureState( ctx );
@@ -427,6 +429,13 @@ static void radeonPipelineStart( GLcontext *ctx )
 
       rmesa->NewGLState = 0;
    }
+
+   /* Run the pipeline.
+    */ 
+   _tnl_run_pipeline( ctx );
+
+   /* Nothing left to do.
+    */
 }
 
 /**********************************************************************/
@@ -453,18 +462,8 @@ static void radeonRenderPrimitive( GLcontext *ctx, GLenum prim )
    radeonRasterPrimitive( ctx, hw );
 }
 
-
-static void radeonRenderStart( GLcontext *ctx )
-{
-   /* Check for projective texturing.  Make sure all texcoord
-    * pointers point to something.  (fix in mesa?)
-    */
-   radeonCheckTexSizes( ctx );
-}
-
 static void radeonRenderFinish( GLcontext *ctx )
 {
-   _swrast_flush( ctx );
 }
 
 static void radeonResetLineStipple( GLcontext *ctx )
@@ -514,7 +513,7 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       rmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-	 tnl->Driver.RenderStart = radeonRenderStart;
+	 tnl->Driver.RenderStart = radeonCheckTexSizes;
 	 tnl->Driver.RenderPrimitive = radeonRenderPrimitive;
 	 tnl->Driver.RenderFinish = radeonRenderFinish;
 	 tnl->Driver.BuildProjectedVertices = radeonBuildVertices;
@@ -541,8 +540,8 @@ void radeonInitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
-   tnl->Driver.PipelineStart = radeonPipelineStart;
-   tnl->Driver.RenderStart = radeonRenderStart;
+   tnl->Driver.RunPipeline = radeonWrapRunPipeline;
+   tnl->Driver.RenderStart = radeonCheckTexSizes;
    tnl->Driver.RenderFinish = radeonRenderFinish;
    tnl->Driver.RenderPrimitive = radeonRenderPrimitive;
    tnl->Driver.ResetLineStipple = radeonResetLineStipple;
