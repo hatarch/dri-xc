@@ -357,25 +357,22 @@ register_extensions(void)
 #ifdef BUILT_IN_DRI_DRIVER
    __driRegisterExtensions();
 #else
-   int displayNum = 0, screenNum = 0;
-   while (1) {
+   int displayNum;
+   for (displayNum = 0; ; displayNum++) {
       char displayName[200];
       Display *dpy;
-      snprintf(displayName, 199, ":%d.%d", displayNum, screenNum);
+      snprintf(displayName, 199, ":%d.0", displayNum);
       dpy = XOpenDisplay(displayName);
       if (dpy) {
-         get_extensions_on_display(dpy, screenNum);
+         const int numScreens = ScreenCount(dpy);
+         int screenNum;
+         for (screenNum = 0; screenNum < numScreens; screenNum++) {
+            get_extensions_on_display(dpy, screenNum);
+         }
          XCloseDisplay(dpy);
-         screenNum++;
-      }
-      else if (screenNum == 0) {
-         /* 0th screen on current server couldn't be opened - we're done */
-         break;
       }
       else {
-         /* continue with 0th screen on the next server */
-         screenNum = 0;
-         displayNum++;
+         break;
       }
    }
 #endif
