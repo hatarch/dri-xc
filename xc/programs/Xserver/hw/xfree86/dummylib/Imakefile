@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/dummylib/Imakefile,v 1.1 2000/02/13 03:06:38 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/dummylib/Imakefile,v 1.2 2000/11/16 19:45:02 eich Exp $
 
 #include <Server.tmpl>
 
@@ -25,7 +25,8 @@ SRCS = \
 	xf86opt.c \
 	xf86screens.c \
 	xf86servisinit.c \
-	xf86verbose.c
+	xf86verbose.c \
+	sigiostubs.c
 
 OBJS = \
 	fatalerror.o \
@@ -47,8 +48,10 @@ OBJS = \
 	xf86opt.o \
 	xf86screens.o \
 	xf86servisinit.o \
-	xf86verbose.o
+	xf86verbose.o \
+	sigiostubs.o
 
+LinkSourceFile(sigiostubs.c,../os-support/shared)
 NormalLibraryObjectRule()
 NormalLibraryTarget(dummy,$(OBJS))
 

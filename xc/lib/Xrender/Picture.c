@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xrender/Picture.c,v 1.2 2000/08/28 02:43:13 tsi Exp $
+ * $XFree86: xc/lib/Xrender/Picture.c,v 1.3 2000/11/20 07:13:11 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -59,6 +59,8 @@ _XRenderProcessPictureAttributes (Display		    *dpy,
 	*value++ = attributes->poly_mode;
     if (valuemask & CPDither)
 	*value++ = attributes->dither;
+    if (valuemask & CPComponentAlpha)
+	*value++ = attributes->component_alpha;
 
     req->length += (nvalues = value - values);
 
