@@ -155,11 +155,11 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   if (pScrn->bitsPerPixel != 16) return FALSE;
 
 #if XFree86LOADER
-  /* Check that the GLX, DRI, and DRM modules have been loaded by testing
-     for canonical symbols in each module. */
-  if (!LoaderSymbol("GlxSetVisualConfigs")) return FALSE;
-  if (!LoaderSymbol("DRIScreenInit"))       return FALSE;
-  if (!LoaderSymbol("drmAvailable"))        return FALSE;
+    /* Check that the GLX, DRI, and DRM modules have been loaded by testing
+       for canonical symbols in each module. */
+    if (!LoaderSymbol("GlxSetVisualConfigs")) return FALSE;
+    if (!LoaderSymbol("DRIScreenInit"))       return FALSE;
+    if (!LoaderSymbol("drmAvailable"))        return FALSE;
 #endif
 
   pDRIInfo = DRICreateInfoRec();

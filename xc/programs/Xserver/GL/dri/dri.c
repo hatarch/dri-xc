@@ -115,7 +115,7 @@ DRIScreenInit(
     fd = drmOpen(pDRIInfo->drmDriverName, NULL);
     if (fd < 0) {
         /* failed to open DRM */
-        pScreen->devPrivates[DRIScreenPrivIndex].ptr = 0;
+        pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
         return FALSE;
     }
 
@@ -128,7 +128,7 @@ DRIScreenInit(
 
     pDRIPriv = (DRIScreenPrivPtr) xalloc(sizeof(DRIScreenPrivRec));
     if (!pDRIPriv) {
-        pScreen->devPrivates[DRIScreenPrivIndex].ptr = 0;
+        pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
         return FALSE;
     }
 
