@@ -325,20 +325,30 @@ static void r200UploadAGPClientSubImage( r200ContextPtr rmesa,
 					 GLint width, GLint height )
 {
    const struct gl_texture_format *texFormat = texImage->TexFormat;
-   GLuint pitch = t->image[0].width * texFormat->TexelBytes;
+   GLuint srcPitch, dstPitch;
    int blit_format;
    int srcOffset;
 
-
+   /*
+    * XXX it appears that we always upload the full image, not a subimage.
+    * I.e. x==0, y==0, width=texWidth, height=texWidth.  If this is ever
+    * changed, the src pitch will have to change.
+    */
    switch ( texFormat->TexelBytes ) {
    case 1:
       blit_format = R200_CP_COLOR_FORMAT_CI8;
+      srcPitch = t->image[0].width * texFormat->TexelBytes;
+      dstPitch = t->image[0].width * texFormat->TexelBytes;
       break;
    case 2:
       blit_format = R200_CP_COLOR_FORMAT_RGB565;
+      srcPitch = t->image[0].width * texFormat->TexelBytes;
+      dstPitch = t->image[0].width * texFormat->TexelBytes;
       break;
    case 4:
       blit_format = R200_CP_COLOR_FORMAT_ARGB8888;
+      srcPitch = t->image[0].width * texFormat->TexelBytes;
+      dstPitch = t->image[0].width * texFormat->TexelBytes;
       break;
    default:
       return;
@@ -357,9 +367,9 @@ static void r200UploadAGPClientSubImage( r200ContextPtr rmesa,
    r200EmitWait( rmesa, RADEON_WAIT_3D );
 
    r200EmitBlit( rmesa, blit_format, 
-		 pitch,  
+		 srcPitch,  
 		 srcOffset,   
-		 t->image[0].width * texFormat->TexelBytes, /* dst pitch! */
+		 dstPitch,
 		 t->bufAddr,
 		 x, 
 		 y, 
@@ -378,7 +388,7 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
 				    GLint width, GLint height )
 {
    const struct gl_texture_format *texFormat = texImage->TexFormat;
-   int blit_format, blit_pitch, done;
+   int blit_format, dstPitch, done;
 
    switch ( texFormat->TexelBytes ) {
    case 1:
@@ -400,7 +410,7 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
     */
    width = texImage->Width;
    height = texImage->Height;
-   blit_pitch = t->pp_txpitch + 32;
+   dstPitch = t->pp_txpitch + 32;
 
    if (rmesa->prefer_agp_client_texturing && texImage->IsClientData) {
       /* In this case, could also use agp texturing.  This is
@@ -424,11 +434,13 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
    else if (texImage->IsClientData) {
       /* Data already in agp memory, with usable pitch.
        */
+      GLuint srcPitch;
+      srcPitch = texImage->RowStride * texFormat->TexelBytes;
       r200EmitBlit( rmesa, 
 		    blit_format, 
-		    texImage->RowStride * texFormat->TexelBytes, 
+		    srcPitch,
 		    r200AgpOffsetFromVirtual( rmesa, texImage->Data ),   
-		    blit_pitch, t->bufAddr,
+		    dstPitch, t->bufAddr,
 		    0, 0, 
 		    0, 0, 
 		    width, height );
@@ -438,20 +450,24 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
        */
       for (done = 0; done < height ; ) {
 	 struct r200_dma_region region;
-	 int lines = MIN2( height - done, RADEON_BUFFER_SIZE / blit_pitch );
-	 int src_pitch = texImage->RowStride * texFormat->TexelBytes;
-	 char *tex = (char *)texImage->Data + done * src_pitch;
+	 int lines = MIN2( height - done, RADEON_BUFFER_SIZE / dstPitch );
+	 int src_pitch;
+	 char *tex;
+
+         src_pitch = texImage->RowStride * texFormat->TexelBytes;
+
+	 tex = (char *)texImage->Data + done * src_pitch;
 
 	 memset(&region, 0, sizeof(region));
-	 r200AllocDmaRegion( rmesa, &region, lines * blit_pitch, 64 );
+	 r200AllocDmaRegion( rmesa, &region, lines * dstPitch, 64 );
 
 	 /* Copy texdata to dma:
 	  */
 	 if (0)
-	    fprintf(stderr, "%s: src_pitch %d blit_pitch %d\n",
-		    __FUNCTION__, src_pitch, blit_pitch);
+	    fprintf(stderr, "%s: src_pitch %d dst_pitch %d\n",
+		    __FUNCTION__, src_pitch, dstPitch);
 
-	 if (src_pitch == blit_pitch) {
+	 if (src_pitch == dstPitch) {
 	    memcpy( region.address, tex, lines * src_pitch );
 	 } 
 	 else {
@@ -459,7 +475,7 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
 	    int i;
 	    for (i = 0 ; i < lines ; i++) {
 	       memcpy( buf, tex, src_pitch );
-	       buf += blit_pitch;
+	       buf += dstPitch;
 	       tex += src_pitch;
 	    }
 	 }
@@ -470,8 +486,8 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
 	  */
 	 r200EmitBlit( rmesa, 
 		       blit_format, 
-		       blit_pitch, GET_START( &region ),   
-		       blit_pitch, t->bufAddr,
+		       dstPitch, GET_START( &region ),   
+		       dstPitch, t->bufAddr,
 		       0, 0, 
 		       0, done, 
 		       width, lines );
@@ -568,7 +584,10 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    imageHeight = texImage->Height;
 
    offset = t->bufAddr;
-   pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
+   if (texFormat->TexelBytes == 0)
+      pitch = (t->image[0].width * 1) / 64;
+   else
+      pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
 
 
    if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) )
@@ -590,13 +609,28 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
 
    t->image[hwlevel].data = texImage->Data;
 
+   /* Init the DRM_RADEON_TEXTURE command / drmRadeonTexture struct.
+   /* NOTE: we're always use a 1KB-wide blit and I8 texture format.
+    * We used to use 1, 2 and 4-byte texels and used to use the texture
+    * width to dictate the blit width - but that won't work for compressed
+    * textures. (Brian)
+    */
    tex.offset = offset;
-   tex.pitch = pitch;
-   tex.format = format;
-   tex.width = imageWidth;
-   tex.height = imageHeight;
+   tex.pitch = BLIT_WIDTH_BYTES / 64;
+   tex.format = R200_TXFORMAT_I8; /* any 1-byte texel format */
+   if (texImage->TexFormat->TexelBytes) {
+      tex.width = imageWidth * texImage->TexFormat->TexelBytes; /* in bytes */
+      tex.height = imageHeight;
+   }
+   else {
+      tex.width = imageWidth; /* compressed */
+      tex.height = imageHeight;
+      if (tex.height < 4)
+         tex.height = 4;
+   }
    tex.image = &tmp;
-
+   
+   /* copy (x,y,width,height,data) */
    memcpy( &tmp, &t->image[hwlevel], sizeof(drmRadeonTexImage) );
 
    LOCK_HARDWARE( rmesa );

@@ -1940,7 +1940,7 @@ static void upload_matrix( r200ContextPtr rmesa, GLfloat *src, int idx )
    R200_DB_STATECHANGE( rmesa, &rmesa->hw.mat[idx] );
 }
 
-static void upload_matrix_t( r200ContextPtr rmesa, GLfloat *src, int idx )
+static void upload_matrix_t( r200ContextPtr rmesa, const GLfloat *src, int idx )
 {
    float *dest = ((float *)R200_DB_STATE( mat[idx] ))+MAT_ELT_0;
    memcpy(dest, src, 16*sizeof(float));

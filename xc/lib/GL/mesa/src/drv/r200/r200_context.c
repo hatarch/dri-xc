@@ -369,6 +369,21 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       ctx->Const.MaxTextureLevels = 9; /* 256x256 */
    }
 
+#if ENABLE_HW_3D_TEXTURE
+   if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 256 * 256 * 256) {
+      ctx->Const.Max3DTextureLevels = 9; /* 256x256x256 */
+   }
+   else if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 64 * 64 * 64) {
+      ctx->Const.Max3DTextureLevels = 8; /* 128x128x128 */
+   }
+   else if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 32 * 32 * 32) {
+      ctx->Const.Max3DTextureLevels = 7; /* 64x64x64 */
+   }
+   else { /* 256KBytes */
+      ctx->Const.Max3DTextureLevels = 6; /* 32x32x32 */
+   }
+#endif
+
    ctx->Const.MaxTextureUnits = 2;
    ctx->Const.MaxTextureMaxAnisotropy = 16.0;
 

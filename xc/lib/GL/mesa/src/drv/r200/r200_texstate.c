@@ -55,12 +55,10 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 {
    r200TexObjPtr t = (r200TexObjPtr)tObj->DriverData;
    const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
-   GLint totalSize;
-   GLint texelsPerDword = 0, blitWidth = 0, blitPitch = 0;
-   GLint x, y, width, height;
+   GLint curOffset;
    GLint i;
    GLint firstLevel=0, lastLevel=0, numLevels;
-   GLint log2Width, log2Height;
+   GLint log2Width, log2Height, log2Depth;
    GLuint txformat = 0;
 
    t->pp_txfilter &= ~R200_YUV_TO_RGB;
@@ -110,43 +108,9 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 	txformat == R200_TXFORMAT_ARGB8888 ||
 	txformat == R200_TXFORMAT_ARGB4444 ||
 	txformat == R200_TXFORMAT_ARGB1555 ||
-	txformat == R200_TXFORMAT_AI88 ) {
+	txformat == R200_TXFORMAT_AI88) {
       t->pp_txformat |= R200_TXFORMAT_ALPHA_IN_MAP;
    }
-
-   /* The R200 has a 64-byte minimum pitch for all blits.  We
-    * calculate the equivalent number of texels to simplify the
-    * calculation of the texture image area.
-    */
-   switch ( baseImage->TexFormat->TexelBytes ) {
-   case 1:
-      texelsPerDword = 4;
-      blitPitch = 64;
-      break;
-   case 2:
-      texelsPerDword = 2;
-      blitPitch = 32;
-      break;
-   case 4:
-      texelsPerDword = 1;
-      blitPitch = 16;
-      break;
-   default:
-      assert(0);
-   }
-
-   /* Select the larger of the two widths for our global texture image
-    * coordinate space.  As the R200 has very strict offset rules, we
-    * can't upload mipmaps directly and have to reference their location
-    * from the aligned start of the whole image.
-    */
-   blitWidth = MAX2( baseImage->Width, blitPitch );
-
-   /* Calculate mipmap offsets and dimensions.
-    */
-   totalSize = 0;
-   x = 0;
-   y = 0;
 
    /* Compute which mipmap levels we really want to send to the hardware.
     * This depends on the base image size, GL_TEXTURE_MIN_LOD,
@@ -174,6 +138,13 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       log2Width = tObj->Image[firstLevel]->WidthLog2;
       log2Height = tObj->Image[firstLevel]->HeightLog2;
       break;
+   case GL_TEXTURE_3D:
+      firstLevel = tObj->BaseLevel;
+      lastLevel = tObj->BaseLevel;
+      log2Width = tObj->Image[firstLevel]->WidthLog2;
+      log2Height = tObj->Image[firstLevel]->HeightLog2;
+      log2Depth = tObj->Image[firstLevel]->DepthLog2;
+      break;
    case GL_TEXTURE_RECTANGLE_NV:
       firstLevel = lastLevel = 0;
       log2Width = log2Height = 1; /* ? */
@@ -200,7 +171,13 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    
    assert(numLevels <= RADEON_MAX_TEXTURE_LEVELS);
 
-   for ( i = 0 ; i < numLevels ; i++ ) {
+   /* Calculate mipmap offsets and dimensions for blitting (uploading)
+    * The idea is that we lay out the mipmap levels within a block of
+    * memory organized as a rectangle of width BLIT_WIDTH_BYTES.
+    */
+   curOffset = 0;
+
+   for (i = 0; i < numLevels; i++) {
       const struct gl_texture_image *texImage;
       GLuint size;
 
@@ -208,61 +185,45 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       if ( !texImage )
 	 break;
 
-      width = texImage->Width;
-      height = texImage->Height;
-
-      /* Texture images have a minimum pitch of 32 bytes (half of the
-       * 64-byte minimum pitch for blits).  For images that have a
-       * width smaller than this, we must pad each texture image
-       * scanline out to this amount.
-       */
-      if ( width < blitPitch / 2 ) {
-	 width = blitPitch / 2;
+      /* find image size in bytes */
+      if (texImage->IsCompressed) {
+         size = texImage->CompressedSize;
       }
-      
-      if (target == GL_TEXTURE_RECTANGLE_NV) 
-	 size = ((width*baseImage->TexFormat->TexelBytes+63)&~63) * height;
-      else
-	 size = width * height * baseImage->TexFormat->TexelBytes;
+      else {
+         int w = texImage->Width * texImage->TexFormat->TexelBytes;
+         if (w < 32)
+            w = 32;
+         size = w * texImage->Height * texImage->Depth;
+      }
+      assert(size > 0);
 
-      totalSize += size;
-
-      if (target != GL_TEXTURE_RECTANGLE_NV) {
-	 while ( width < blitWidth && height > 1 ) {
-	    width *= 2;
-	    height /= 2;
-	 }
+      if (curOffset & 0x1f) {
+         /* align to 32-byte offset */
+         curOffset = (curOffset + 0x1f) & ~0x1f;
       }
 
-      t->image[i].x = x;
-      t->image[i].y = y;
-      t->image[i].width  = width;
-      t->image[i].height = height;
+      t->image[i].x = curOffset % BLIT_WIDTH_BYTES;
+      t->image[i].y = curOffset / BLIT_WIDTH_BYTES;
+      t->image[i].width  = MIN2(size, BLIT_WIDTH_BYTES);
+      t->image[i].height = size / t->image[i].width;
 
-      /* While blits must have a pitch of at least 64 bytes, mipmaps
-       * must be aligned on a 32-byte boundary (just like each texture
-       * image scanline).
-       */
-      if ( width >= blitWidth ) {
-	 y += height;
-      } else {
-	 x += width;
-	 if ( x >= blitWidth ) {
-	    x = 0;
-	    y++;
-	 }
-      }
+      assert(size % t->image[i].width == 0);
+      assert(t->image[i].x == 0
+             || (size < BLIT_WIDTH_BYTES && t->image[i].height == 1));
 
-      if ( 0 )
-	 fprintf( stderr, "level=%d p=%d   %dx%d -> %dx%d at (%d,%d)\n",
-		  i, blitWidth, baseImage->Width, baseImage->Height,
-		  t->image[i].width, t->image[i].height,
-		  t->image[i].x, t->image[i].y );
+      curOffset += size;
+
+      if (0)
+         fprintf(stderr,
+                 "level %d: %dx%d x=%d y=%d w=%d h=%d size=%d at %d\n",
+                 i, texImage->Width, texImage->Height,
+                 t->image[i].x, t->image[i].y,
+                 t->image[i].width, t->image[i].height, size, curOffset);
    }
 
    /* Align the total size of texture memory block.
     */
-   t->totalSize = (totalSize + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
+   t->totalSize = (curOffset + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
 
    /* Hardware state:
     */
@@ -274,14 +235,23 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    t->pp_txformat |= ((log2Width << R200_TXFORMAT_WIDTH_SHIFT) |
 		      (log2Height << R200_TXFORMAT_HEIGHT_SHIFT));
 
+   t->pp_txformat_x &= ~(R200_DEPTH_LOG2_MASK | R200_TEXCOORD_MASK);
+   if (target == GL_TEXTURE_3D) {
+      t->pp_txformat_x |= (log2Depth << R200_DEPTH_LOG2_SHIFT);
+      t->pp_txformat_x |= R200_TEXCOORD_VOLUME;
+   }
+
    t->pp_txsize = (((tObj->Image[firstLevel]->Width - 1) << 0) |
-		   ((tObj->Image[firstLevel]->Height - 1) << 16));
+                   ((tObj->Image[firstLevel]->Height - 1) << 16));
 
    /* Only need to round to nearest 32 for textures, but the blitter
     * requires 64-byte aligned pitches, and we may/may not need the
-    * blitter.
+    * blitter.   NPOT only!
     */
-   t->pp_txpitch = ((tObj->Image[firstLevel]->Width * baseImage->TexFormat->TexelBytes) + 63) & ~(63);
+   if (baseImage->IsCompressed)
+      t->pp_txpitch = (tObj->Image[firstLevel]->Width + 63) & ~(63);
+   else
+      t->pp_txpitch = ((tObj->Image[firstLevel]->Width * baseImage->TexFormat->TexelBytes) + 63) & ~(63);
    t->pp_txpitch -= 32;
 
    t->dirty_state = TEX_ALL;
@@ -1107,6 +1077,10 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 			      R200_TXFORMAT_ALPHA_IN_MAP |      \
                               R200_TXFORMAT_NON_POWER2)
 
+/* XXX might be wrong */
+#define TEXOBJ_TXFORMAT_X_MASK (R200_DEPTH_LOG2_MASK |    \
+                                R200_TEXCOORD_MASK |      \
+                                R200_VOLUME_FILTER_MASK)
 
 
 static void import_tex_obj_state( r200ContextPtr rmesa,
@@ -1119,6 +1093,8 @@ static void import_tex_obj_state( r200ContextPtr rmesa,
    cmd[TEX_PP_TXFILTER] |= texobj->pp_txfilter & TEXOBJ_TXFILTER_MASK;
    cmd[TEX_PP_TXFORMAT] &= ~TEXOBJ_TXFORMAT_MASK;
    cmd[TEX_PP_TXFORMAT] |= texobj->pp_txformat & TEXOBJ_TXFORMAT_MASK;
+   cmd[TEX_PP_TXFORMAT_X] &= ~TEXOBJ_TXFORMAT_X_MASK;
+   cmd[TEX_PP_TXFORMAT_X] |= texobj->pp_txformat_x & TEXOBJ_TXFORMAT_X_MASK;
    cmd[TEX_PP_TXSIZE] = texobj->pp_txsize; /* NPOT only! */
    cmd[TEX_PP_TXPITCH] = texobj->pp_txpitch; /* NPOT only! */
    cmd[TEX_PP_TXOFFSET] = texobj->pp_txoffset;
@@ -1133,13 +1109,15 @@ static void import_tex_obj_state( r200ContextPtr rmesa,
 
 static void set_texgen_matrix( r200ContextPtr rmesa, 
 			       GLuint unit,
-			       GLfloat *s_plane,
-			       GLfloat *t_plane )
+			       const GLfloat *s_plane,
+			       const GLfloat *t_plane,
+			       const GLfloat *r_plane )
 {
    static const GLfloat scale_identity[4] = { 1,1,1,1 };
 
    if (!TEST_EQ_4V( s_plane, scale_identity) ||
-      !(TEST_EQ_4V( t_plane, scale_identity))) {
+       !TEST_EQ_4V( t_plane, scale_identity) ||
+       !TEST_EQ_4V( r_plane, scale_identity)) {
       rmesa->TexGenEnabled |= R200_TEXMAT_0_ENABLE<<unit;
       rmesa->TexGenMatrix[unit].m[0]  = s_plane[0];
       rmesa->TexGenMatrix[unit].m[4]  = s_plane[1];
@@ -1150,6 +1128,13 @@ static void set_texgen_matrix( r200ContextPtr rmesa,
       rmesa->TexGenMatrix[unit].m[5]  = t_plane[1];
       rmesa->TexGenMatrix[unit].m[9]  = t_plane[2];
       rmesa->TexGenMatrix[unit].m[13] = t_plane[3];
+
+      /* NOTE: r_plane goes in the 4th row, not 3rd! */
+      rmesa->TexGenMatrix[unit].m[3]  = r_plane[0];
+      rmesa->TexGenMatrix[unit].m[7]  = r_plane[1];
+      rmesa->TexGenMatrix[unit].m[11] = r_plane[2];
+      rmesa->TexGenMatrix[unit].m[15] = r_plane[3];
+
       rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;
    }
 }
@@ -1161,7 +1146,7 @@ static void set_texgen_matrix( r200ContextPtr rmesa,
 static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
 {  
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
    GLuint inputshift = R200_TEXGEN_0_INPUT_SHIFT + unit*4;
    GLuint tmp = rmesa->TexGenEnabled;
 
@@ -1174,7 +1159,7 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
    if (0) 
       fprintf(stderr, "%s unit %d\n", __FUNCTION__, unit);
 
-   if ((texUnit->TexGenEnabled & (S_BIT|T_BIT)) == 0) {
+   if ((texUnit->TexGenEnabled & (S_BIT|T_BIT|R_BIT)) == 0) {
       /* Disabled, no fallback:
        */
       rmesa->TexGenInputs |= 
@@ -1188,29 +1173,43 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
       fprintf(stderr, "fallback Q_BIT\n");
       return GL_FALSE;
    }
-   else if ((texUnit->TexGenEnabled & (S_BIT|T_BIT)) != (S_BIT|T_BIT) ||
-	    texUnit->GenModeS != texUnit->GenModeT) {
+   else if (texUnit->TexGenEnabled == (S_BIT|T_BIT) &&
+	    texUnit->GenModeS == texUnit->GenModeT) {
+      /* OK */
+      rmesa->TexGenEnabled |= R200_TEXGEN_TEXMAT_0_ENABLE << unit;
+      /* continue */
+   }
+   else if (texUnit->TexGenEnabled == (S_BIT|T_BIT|R_BIT) &&
+	    texUnit->GenModeS == texUnit->GenModeT &&
+            texUnit->GenModeT == texUnit->GenModeR) {
+      /* OK */
+      rmesa->TexGenEnabled |= R200_TEXGEN_TEXMAT_0_ENABLE << unit;
+      /* continue */
+   }
+   else {
       /* Mixed modes, fallback:
        */
-/*        fprintf(stderr, "fallback mixed texgen\n"); */
+      /* fprintf(stderr, "fallback mixed texgen\n"); */
       return GL_FALSE;
    }
-   else
-      rmesa->TexGenEnabled |= R200_TEXGEN_TEXMAT_0_ENABLE << unit;
+
+   rmesa->TexGenEnabled |= R200_TEXGEN_TEXMAT_0_ENABLE << unit;
 
    switch (texUnit->GenModeS) {
    case GL_OBJECT_LINEAR:
       rmesa->TexGenInputs |= R200_TEXGEN_INPUT_OBJ << inputshift;
       set_texgen_matrix( rmesa, unit, 
 			 texUnit->ObjectPlaneS,
-			 texUnit->ObjectPlaneT);
+			 texUnit->ObjectPlaneT,
+                         texUnit->ObjectPlaneR);
       break;
 
    case GL_EYE_LINEAR:
       rmesa->TexGenInputs |= R200_TEXGEN_INPUT_EYE << inputshift;
       set_texgen_matrix( rmesa, unit, 
 			 texUnit->EyePlaneS,
-			 texUnit->EyePlaneT);
+			 texUnit->EyePlaneT,
+			 texUnit->EyePlaneR);
       break;
 
    case GL_REFLECTION_MAP_NV:
@@ -1318,6 +1317,30 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
    return GL_TRUE;
 }
 
+static GLboolean enable_tex_3d( GLcontext *ctx, int unit )
+{
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   struct gl_texture_object *tObj = texUnit->_Current;
+   r200TexObjPtr t = (r200TexObjPtr) tObj->DriverData;
+
+   /* Need to load the 2d images associated with this unit.
+    */
+   if (t->pp_txformat & R200_TXFORMAT_NON_POWER2) {
+      t->pp_txformat &= ~R200_TXFORMAT_NON_POWER2;
+      t->dirty_images = ~0;
+   }
+
+   if ( t->dirty_images ) {
+      R200_FIREVERTICES( rmesa );
+      r200SetTexImages( rmesa, tObj, GL_TEXTURE_3D );
+      if ( !t->memBlock ) 
+	 return GL_FALSE;
+   }
+      
+   return GL_TRUE;
+}
+
 static GLboolean enable_tex_rect( GLcontext *ctx, int unit )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
@@ -1412,6 +1435,12 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
       return (enable_tex_2d( ctx, unit ) &&
 	      update_tex_common( ctx, unit ));
    }
+#if ENABLE_HW_3D_TEXTURE
+   else if ( texUnit->_ReallyEnabled & (TEXTURE_3D_BIT) ) {
+      return (enable_tex_3d( ctx, unit ) &&
+	      update_tex_common( ctx, unit ));
+   }
+#endif
    else if ( texUnit->_ReallyEnabled ) {
       return GL_FALSE;
    }

@@ -46,6 +46,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mtypes.h"
 #include "r200_reg.h"
 
+#define ENABLE_HW_3D_TEXTURE 0  /* XXX this is temporary! */
+
 struct r200_context;
 typedef struct r200_context r200ContextRec;
 typedef struct r200_context *r200ContextPtr;
@@ -63,6 +65,10 @@ typedef struct r200_context *r200ContextPtr;
 #define R200_FALLBACK_BLEND_EQ          0x10
 #define R200_FALLBACK_BLEND_FUNC        0x20
 #define R200_FALLBACK_DISABLE           0x40
+
+/* The blit width for texture uploads
+ */
+#define BLIT_WIDTH_BYTES 1024
 
 /* Use the templated vertex format:
  */
@@ -155,6 +161,7 @@ struct r200_tex_obj {
 
    GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
+   GLuint pp_txformat_x;
    GLuint pp_txoffset;
    GLuint pp_txsize;		        /* npot only */
    GLuint pp_txpitch;		        /* npot only */
