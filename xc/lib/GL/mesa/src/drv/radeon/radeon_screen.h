@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,93 +25,60 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _RADEON_SCREEN_H_
-#define _RADEON_SCREEN_H_
+#ifndef __RADEON_SCREEN_H__
+#define __RADEON_SCREEN_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
 #include "radeon_sarea.h"
 
 typedef struct {
-    drmHandle  handle;			/* Handle to the DRM region */
-    drmSize    size;			/* Size of the DRM region */
+   drmHandle handle;			/* Handle to the DRM region */
+   drmSize size;			/* Size of the DRM region */
+   unsigned char *map;			/* Mapping of the DRM region */
 } radeonRegionRec, *radeonRegionPtr;
 
 typedef struct {
-    /* MMIO register data */
-    radeonRegionRec     mmioRgn;
-    unsigned char      *mmio;
 
-    /* CP ring buffer data */
-    radeonRegionRec     ringRgn;
-    unsigned char      *ring;
+   GLint chipset;
+   GLint cpp;
+   GLint IsPCI;				/* Current card is a PCI card */
+   GLint AGPMode;
 
-    /* CP ring read pointer data */
-    radeonRegionRec     ringReadRgn;
+   GLuint frontOffset;
+   GLuint frontPitch;
+   GLuint backOffset;
+   GLuint backPitch;
 
-    /* CP vertex/indirect buffer data */
-    radeonRegionRec     bufRgn;
-    unsigned char      *buf;
-    int                 bufOffset;
-    int                 bufMapSize;
-    drmBufMapPtr        buffers;
-
-    /* CP AGP Texture data */
-    radeonRegionRec     agpTexRgn;
-    unsigned char      *agpTex;
-    int                 agpTexOffset;
-
-    /* Frame buffer data */
-    unsigned char      *fb;
-    unsigned long       fbOffset;
-    int                 fbStride;
-    int                 fbSize;
-
-    unsigned int	frontX, frontY;	/* Start of front buffer */
-    unsigned int	frontOffset, frontPitch;
-    unsigned int	backX, backY;	/* Start of shared back buffer */
-    unsigned int	backOffset, backPitch;
-    unsigned int	depthX, depthY;	/* Start of shared depth buffer */
-    unsigned int	depthOffset, depthPitch;
-
-    int			chipset;
-    int                 IsPCI;		/* Current card is a PCI card */
-    int                 AGPMode;
-
-    int                 CPMode;		/* CP mode that server/clients use */
-
-    /* CP ring buffer data */
-    int                 ringEntries;
-
-    volatile int       *ringReadPtr;	/* Pointer to current read addr */
-    int                *ringStartPtr;   /* Pointer to end of ring buffer */
-    int                *ringEndPtr;     /* Pointer to end of ring buffer */
-
-    /* DRI screen private data */
-    int                 deviceID;	/* PCI device ID */
-    int                 depth;		/* Depth of display (8, 15, 16, 24) */
-    int                 bpp;		/* Bit depth of disp (8, 16, 24, 32) */
-    int                 pixel_code;	/* 8, 15, 16, 24, 32 */
+   GLuint depthOffset;
+   GLuint depthPitch;
 
     /* Shared texture data */
-    int                 NRTexHeaps;
-    int                 texOffset[RADEON_NR_TEX_HEAPS];
-    int                 texSize[RADEON_NR_TEX_HEAPS];
-    int                 log2TexGran[RADEON_NR_TEX_HEAPS];
+   int numTexHeaps;
+   int texOffset[RADEON_NR_TEX_HEAPS];
+   int texSize[RADEON_NR_TEX_HEAPS];
+   int logTexGranularity[RADEON_NR_TEX_HEAPS];
 
-    __DRIscreenPrivate *driScreen;
+   radeonRegionRec mmio;
+   radeonRegionRec agpTextures;
+
+   drmBufMapPtr buffers;
+
+   __DRIscreenPrivate *driScreen;
+
 } radeonScreenRec, *radeonScreenPtr;
 
-radeonScreenPtr radeonCreateScreen(__DRIscreenPrivate *sPriv);
-void            radeonDestroyScreen(__DRIscreenPrivate *sPriv);
+extern radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv );
+extern void radeonDestroyScreen( __DRIscreenPrivate *sPriv );
 
 #endif
-#endif /* _RADEON_SCREEN_H_ */
+#endif /* __RADEON_SCREEN_H__ */

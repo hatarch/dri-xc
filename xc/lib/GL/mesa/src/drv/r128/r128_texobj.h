@@ -66,7 +66,7 @@ struct r128_tex_obj {
    GLuint		age;
    GLint		bound;		/* Texture unit currently bound to */
    GLint		heap;		/* Texture heap currently stored in */
-   r128TexImage		image[R128_TEX_MAXLEVELS]; /* Image data for all
+   r128TexImage		image[R128_MAX_TEXTURE_LEVELS]; /* Image data for all
 						      mipmap levels */
 
    GLint		totalSize;	/* Total size of the texture

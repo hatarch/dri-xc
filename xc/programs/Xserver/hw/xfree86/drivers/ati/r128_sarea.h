@@ -94,14 +94,16 @@
 /* There are 2 heaps (local/AGP).  Each region within a heap is a
  * minimum of 64k, and there are at most 64 of them per heap.
  */
-#define R128_LOCAL_TEX_HEAP		0
-#define R128_AGP_TEX_HEAP		1
+#define R128_CARD_HEAP			0
+#define R128_AGP_HEAP			1
 #define R128_NR_TEX_HEAPS		2
 #define R128_NR_TEX_REGIONS		64
 #define R128_LOG_TEX_GRANULARITY	16
 
 #define R128_NR_CONTEXT_REGS		12
-#define R128_TEX_MAXLEVELS		11
+
+#define R128_MAX_TEXTURE_LEVELS		11
+#define R128_MAX_TEXTURE_UNITS		2
 
 #endif /* __R128_SAREA_DEFINES__ */
 
@@ -146,7 +148,7 @@ typedef struct {
     unsigned int tex_cntl;
     unsigned int tex_combine_cntl;
     unsigned int tex_size_pitch;
-    unsigned int tex_offset[R128_TEX_MAXLEVELS];
+    unsigned int tex_offset[R128_MAX_TEXTURE_LEVELS];
     unsigned int tex_border_color;
 } r128_texture_regs_t;
 
@@ -161,7 +163,7 @@ typedef struct {
      * on firing a vertex buffer.
      */
     r128_context_regs_t	ContextState;
-    r128_texture_regs_t	TexState[R128_NR_TEX_HEAPS];
+    r128_texture_regs_t	TexState[R128_MAX_TEXTURE_UNITS];
     unsigned int	dirty;
     unsigned int	vertsize;
     unsigned int	vc_format;

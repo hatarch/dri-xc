@@ -895,7 +895,7 @@
 #define RADEON_STATUS                       0x0f06 /* PCI */
 #define RADEON_SUBPIC_CNTL                  0x0540 /* ? */
 #define RADEON_SUB_CLASS                    0x0f0a /* PCI */
-#define RADEON_SURFACE_DELAY                0x0b00
+#define RADEON_SURFACE_CNTL                 0x0b00
 #define RADEON_SURFACE0_INFO                0x0b0c
 #define RADEON_SURFACE0_LOWER_BOUND         0x0b04
 #define RADEON_SURFACE0_UPPER_BOUND         0x0b08
@@ -908,6 +908,18 @@
 #define RADEON_SURFACE3_INFO                0x0b3c
 #define RADEON_SURFACE3_LOWER_BOUND         0x0b34
 #define RADEON_SURFACE3_UPPER_BOUND         0x0b38
+#define RADEON_SURFACE4_INFO                0x0b4c
+#define RADEON_SURFACE4_LOWER_BOUND         0x0b44
+#define RADEON_SURFACE4_UPPER_BOUND         0x0b48
+#define RADEON_SURFACE5_INFO                0x0b5c
+#define RADEON_SURFACE5_LOWER_BOUND         0x0b54
+#define RADEON_SURFACE5_UPPER_BOUND         0x0b58
+#define RADEON_SURFACE6_INFO                0x0b6c
+#define RADEON_SURFACE6_LOWER_BOUND         0x0b64
+#define RADEON_SURFACE6_UPPER_BOUND         0x0b68
+#define RADEON_SURFACE7_INFO                0x0b7c
+#define RADEON_SURFACE7_LOWER_BOUND         0x0b74
+#define RADEON_SURFACE7_UPPER_BOUND         0x0b78
 #define RADEON_SW_SEMAPHORE                 0x013c
 
 #define RADEON_TEST_DEBUG_CNTL              0x0120
@@ -944,10 +956,12 @@
 #       define RADEON_SCISSOR_ENABLE        (1 <<  1)
 #       define RADEON_PATTERN_ENABLE        (1 <<  2)
 #       define RADEON_SHADOW_ENABLE         (1 <<  3)
+#       define RADEON_TEX_ENABLE_MASK       (0xf << 4)
 #       define RADEON_TEX_0_ENABLE          (1 <<  4)
 #       define RADEON_TEX_1_ENABLE          (1 <<  5)
 #       define RADEON_TEX_2_ENABLE          (1 <<  6)
 #       define RADEON_TEX_3_ENABLE          (1 <<  7)
+#       define RADEON_TEX_BLEND_ENABLE_MASK (0xf << 12)
 #       define RADEON_TEX_BLEND_0_ENABLE    (1 << 12)
 #       define RADEON_TEX_BLEND_1_ENABLE    (1 << 13)
 #       define RADEON_TEX_BLEND_2_ENABLE    (1 << 14)
@@ -1044,14 +1058,13 @@
 #define RADEON_PP_TXFORMAT_1                0x1c70
 #define RADEON_PP_TXFORMAT_2                0x1c88
 #       define RADEON_TXF_8BPP_I             (0  <<  0)
-#       define RADEON_TXF_16BPP_AI           (1  <<  0)
+#       define RADEON_TXF_16BPP_AI88         (1  <<  0)
 #       define RADEON_TXF_8BPP_RGB332        (2  <<  0)
 #       define RADEON_TXF_16BPP_ARGB1555     (3  <<  0)
 #       define RADEON_TXF_16BPP_RGB565       (4  <<  0)
 #       define RADEON_TXF_16BPP_ARGB4444     (5  <<  0)
 #       define RADEON_TXF_32BPP_ARGB8888     (6  <<  0)
 #       define RADEON_TXF_32BPP_RGBA8888     (7  <<  0)
-#       define RADEON_TXF_8BPP_Y             (8  <<  0)
 #       define RADEON_TXF_FORMAT_MASK        (31 <<  0)
 #       define RADEON_TXF_FORMAT_SHIFT       0
 #       define RADEON_TXF_APPLE_YUV_MODE     (1  <<  5)
@@ -1062,6 +1075,7 @@
 #       define RADEON_TXF_HEIGHT_MASK        (15 << 12)
 #       define RADEON_TXF_HEIGHT_SHIFT       12
 #       define RADEON_TXF_ST_ROUTE_STQ0      (0  << 24)
+#       define RADEON_TXF_ST_ROUTE_MASK      (3  << 24)
 #       define RADEON_TXF_ST_ROUTE_STQ1      (1  << 24)
 #       define RADEON_TXF_ST_ROUTE_STQ2      (2  << 24)
 #       define RADEON_TXF_ENDIAN_NO_SWAP     (0  << 26)
@@ -1086,6 +1100,116 @@
 #       define RADEON_TXO_MICRO_TILE_OPT     (2 << 3)
 #       define RADEON_TXO_OFFSET_MASK        0xffffffe0
 #       define RADEON_TXO_OFFSET_SHIFT       5
+#define RADEON_PP_TXCBLEND_0                0x1c60
+#define RADEON_PP_TXCBLEND_1                0x1c78
+#define RADEON_PP_TXCBLEND_2                0x1c90
+#	define RADEON_COLOR_ARG_A_MASK			(0x1f << 0)
+#	define RADEON_COLOR_ARG_A_ZERO			(0 << 0)
+#	define RADEON_COLOR_ARG_A_CURRENT_COLOR		(2 << 0)
+#	define RADEON_COLOR_ARG_A_CURRENT_ALPHA		(3 << 0)
+#	define RADEON_COLOR_ARG_A_DIFFUSE_COLOR		(4 << 0)
+#	define RADEON_COLOR_ARG_A_DIFFUSE_ALPHA		(5 << 0)
+#	define RADEON_COLOR_ARG_A_SPECULAR_COLOR	(6 << 0)
+#	define RADEON_COLOR_ARG_A_SPECULAR_ALPHA	(7 << 0)
+#	define RADEON_COLOR_ARG_A_TFACTOR_COLOR		(8 << 0)
+#	define RADEON_COLOR_ARG_A_TFACTOR_ALPHA		(9 << 0)
+#	define RADEON_COLOR_ARG_A_T0_COLOR		(10 << 0)
+#	define RADEON_COLOR_ARG_A_T0_ALPHA		(11 << 0)
+#	define RADEON_COLOR_ARG_A_T1_COLOR		(12 << 0)
+#	define RADEON_COLOR_ARG_A_T1_ALPHA		(13 << 0)
+#	define RADEON_COLOR_ARG_A_T2_COLOR		(14 << 0)
+#	define RADEON_COLOR_ARG_A_T2_ALPHA		(15 << 0)
+#	define RADEON_COLOR_ARG_A_T3_COLOR		(16 << 0)
+#	define RADEON_COLOR_ARG_A_T3_ALPHA		(17 << 0)
+#	define RADEON_COLOR_ARG_B_MASK			(0x1f << 5)
+#	define RADEON_COLOR_ARG_B_ZERO			(0 << 5)
+#	define RADEON_COLOR_ARG_B_CURRENT_COLOR		(2 << 5)
+#	define RADEON_COLOR_ARG_B_CURRENT_ALPHA		(3 << 5)
+#	define RADEON_COLOR_ARG_B_DIFFUSE_COLOR		(4 << 5)
+#	define RADEON_COLOR_ARG_B_DIFFUSE_ALPHA		(5 << 5)
+#	define RADEON_COLOR_ARG_B_SPECULAR_COLOR	(6 << 5)
+#	define RADEON_COLOR_ARG_B_SPECULAR_ALPHA	(7 << 5)
+#	define RADEON_COLOR_ARG_B_TFACTOR_COLOR		(8 << 5)
+#	define RADEON_COLOR_ARG_B_TFACTOR_ALPHA		(9 << 5)
+#	define RADEON_COLOR_ARG_B_T0_COLOR		(10 << 5)
+#	define RADEON_COLOR_ARG_B_T0_ALPHA		(11 << 5)
+#	define RADEON_COLOR_ARG_B_T1_COLOR		(12 << 5)
+#	define RADEON_COLOR_ARG_B_T1_ALPHA		(13 << 5)
+#	define RADEON_COLOR_ARG_B_T2_COLOR		(14 << 5)
+#	define RADEON_COLOR_ARG_B_T2_ALPHA		(15 << 5)
+#	define RADEON_COLOR_ARG_B_T3_COLOR		(16 << 5)
+#	define RADEON_COLOR_ARG_B_T3_ALPHA		(17 << 5)
+#	define RADEON_COLOR_ARG_C_MASK			(0x1f << 10)
+#	define RADEON_COLOR_ARG_C_ZERO			(0 << 10)
+#	define RADEON_COLOR_ARG_C_CURRENT_COLOR		(2 << 10)
+#	define RADEON_COLOR_ARG_C_CURRENT_ALPHA		(3 << 10)
+#	define RADEON_COLOR_ARG_C_DIFFUSE_COLOR		(4 << 10)
+#	define RADEON_COLOR_ARG_C_DIFFUSE_ALPHA		(5 << 10)
+#	define RADEON_COLOR_ARG_C_SPECULAR_COLOR	(6 << 10)
+#	define RADEON_COLOR_ARG_C_SPECULAR_ALPHA	(7 << 10)
+#	define RADEON_COLOR_ARG_C_TFACTOR_COLOR		(8 << 10)
+#	define RADEON_COLOR_ARG_C_TFACTOR_ALPHA		(9 << 10)
+#	define RADEON_COLOR_ARG_C_T0_COLOR		(10 << 10)
+#	define RADEON_COLOR_ARG_C_T0_ALPHA		(11 << 10)
+#	define RADEON_COLOR_ARG_C_T1_COLOR		(12 << 10)
+#	define RADEON_COLOR_ARG_C_T1_ALPHA		(13 << 10)
+#	define RADEON_COLOR_ARG_C_T2_COLOR		(14 << 10)
+#	define RADEON_COLOR_ARG_C_T2_ALPHA		(15 << 10)
+#	define RADEON_COLOR_ARG_C_T3_COLOR		(16 << 10)
+#	define RADEON_COLOR_ARG_C_T3_ALPHA		(17 << 10)
+#	define RADEON_COMP_ARG_A			(1 << 15)
+#	define RADEON_COMP_ARG_B			(1 << 16)
+#	define RADEON_COMP_ARG_C			(1 << 17)
+#	define RADEON_BLEND_CTL_MASK			(7 << 18)
+#	define RADEON_BLEND_CTL_ADD			(0 << 18)
+#	define RADEON_BLEND_CTL_SUBTRACT		(1 << 18)
+#	define RADEON_BLEND_CTL_ADDSIGNED		(2 << 18)
+#	define RADEON_BLEND_CTL_BLEND			(3 << 18)
+#	define RADEON_BLEND_CTL_DOT3			(4 << 18)
+#	define RADEON_SCALE_TX_MASK			(3 << 21)
+#	define RADEON_SCALE_1X				(0 << 21)
+#	define RADEON_SCALE_2X				(1 << 21)
+#	define RADEON_SCALE_4X				(2 << 21)
+#	define RADEON_CLAMP_TX				(1 << 23)
+#	define RADEON_T0_EQ_TCUR			(1 << 24)
+#	define RADEON_T1_EQ_TCUR			(1 << 25)
+#	define RADEON_T2_EQ_TCUR			(1 << 26)
+#	define RADEON_T3_EQ_TCUR			(1 << 27)
+#define RADEON_PP_TXABLEND_0                0x1c64
+#define RADEON_PP_TXABLEND_1                0x1c7c
+#define RADEON_PP_TXABLEND_2                0x1c94
+#	define RADEON_ALPHA_ARG_A_MASK			(0xf << 0)
+#	define RADEON_ALPHA_ARG_A_ZERO			(0 << 0)
+#	define RADEON_ALPHA_ARG_A_CURRENT_ALPHA		(1 << 0)
+#	define RADEON_ALPHA_ARG_A_DIFFUSE_ALPHA		(2 << 0)
+#	define RADEON_ALPHA_ARG_A_SPECULAR_ALPHA	(3 << 0)
+#	define RADEON_ALPHA_ARG_A_TFACTOR_ALPHA		(4 << 0)
+#	define RADEON_ALPHA_ARG_A_T0_ALPHA		(5 << 0)
+#	define RADEON_ALPHA_ARG_A_T1_ALPHA		(6 << 0)
+#	define RADEON_ALPHA_ARG_A_T2_ALPHA		(7 << 0)
+#	define RADEON_ALPHA_ARG_A_T3_ALPHA		(8 << 0)
+#	define RADEON_ALPHA_ARG_B_MASK			(0xf << 4)
+#	define RADEON_ALPHA_ARG_B_ZERO			(0 << 4)
+#	define RADEON_ALPHA_ARG_B_CURRENT_ALPHA		(1 << 4)
+#	define RADEON_ALPHA_ARG_B_DIFFUSE_ALPHA		(2 << 4)
+#	define RADEON_ALPHA_ARG_B_SPECULAR_ALPHA	(3 << 4)
+#	define RADEON_ALPHA_ARG_B_TFACTOR_ALPHA		(4 << 4)
+#	define RADEON_ALPHA_ARG_B_T0_ALPHA		(5 << 4)
+#	define RADEON_ALPHA_ARG_B_T1_ALPHA		(6 << 4)
+#	define RADEON_ALPHA_ARG_B_T2_ALPHA		(7 << 4)
+#	define RADEON_ALPHA_ARG_B_T3_ALPHA		(8 << 4)
+#	define RADEON_ALPHA_ARG_C_MASK			(0xf << 8)
+#	define RADEON_ALPHA_ARG_C_ZERO			(0 << 8)
+#	define RADEON_ALPHA_ARG_C_CURRENT_ALPHA		(1 << 8)
+#	define RADEON_ALPHA_ARG_C_DIFFUSE_ALPHA		(2 << 8)
+#	define RADEON_ALPHA_ARG_C_SPECULAR_ALPHA	(3 << 8)
+#	define RADEON_ALPHA_ARG_C_TFACTOR_ALPHA		(4 << 8)
+#	define RADEON_ALPHA_ARG_C_T0_ALPHA		(5 << 8)
+#	define RADEON_ALPHA_ARG_C_T1_ALPHA		(6 << 8)
+#	define RADEON_ALPHA_ARG_C_T2_ALPHA		(7 << 8)
+#	define RADEON_ALPHA_ARG_C_T3_ALPHA		(8 << 8)
+#	define RADEON_DOT_ALPHA_DONT_REPLICATE		(1 << 9)
+
 #define RADEON_PP_TFACTOR_0                 0x1c68
 #define RADEON_PP_TFACTOR_1                 0x1c80
 #define RADEON_PP_TFACTOR_2                 0x1c98
@@ -1164,6 +1288,7 @@
 #       define RADEON_STENCIL_MASK_SHIFT      16
 #       define RADEON_STENCIL_WRITEMASK_SHIFT 24
 #define RADEON_RB3D_ZSTENCILCNTL            0x1c2c
+#       define RADEON_DEPTH_FORMAT_MASK          (0xf << 0)
 #       define RADEON_DEPTH_FORMAT_16BIT_INT_Z   (0  <<  0)
 #       define RADEON_DEPTH_FORMAT_24BIT_INT_Z   (2  <<  0)
 #       define RADEON_DEPTH_FORMAT_24BIT_FLOAT_Z (3  <<  0)

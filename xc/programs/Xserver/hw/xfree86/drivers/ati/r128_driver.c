@@ -648,10 +648,10 @@ static Bool R128GetPLLParameters(ScrnInfoPtr pScrn)
 	INPLL(pScrn,R128_PPLL_REF_DIV) & R128_PPLL_REF_DIV_MASK;
     /* unmap it again */
     R128UnmapMMIO(pScrn);
-     
+
     Nx = (x_mpll_ref_fb_div & 0x00FF00) >> 8;
     M =  (x_mpll_ref_fb_div & 0x0000FF);
-     
+
     pll->xclk =  R128Div((2 * Nx * pll->reference_freq),
 			 (M * PostDivSet[xclk_cntl]));
 

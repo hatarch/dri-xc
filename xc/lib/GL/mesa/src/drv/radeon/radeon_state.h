@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,32 +25,31 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _RADEON_STATE_H_
-#define _RADEON_STATE_H_
+#ifndef __RADEON_STATE_H__
+#define __RADEON_STATE_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
 #include "radeon_context.h"
 
-extern void radeonDDInitState( radeonContextPtr radeon_ctx );
+extern void radeonDDInitState( radeonContextPtr rmesa );
 extern void radeonDDInitStateFuncs( GLcontext *ctx );
 
 extern void radeonDDUpdateState( GLcontext *ctx );
 extern void radeonDDUpdateHWState( GLcontext *ctx );
 
 extern void radeonUpdateWindow( GLcontext *ctx );
-extern void radeonSetClipRects( radeonContextPtr radeon_ctx,
-				XF86DRIClipRectPtr pc, int nc );
 
-extern void radeonEmitHwStateLocked( radeonContextPtr radeon_ctx );
+extern void radeonEmitHwStateLocked( radeonContextPtr rmesa );
 
 #endif
-#endif /* _RADEON_STATE_H_ */
+#endif

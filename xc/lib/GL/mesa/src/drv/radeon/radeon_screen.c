@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,11 +25,12 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
@@ -42,7 +42,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_vb.h"
 #include "radeon_pipeline.h"
 
-#include <sys/mman.h>
+#include "mem.h"
 
 #if 1
 /* Including xf86PciInfo.h introduces a bunch of errors...
@@ -54,227 +54,152 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #endif
 
 
-/* Create the device specific screen private data struct */
-radeonScreenPtr radeonCreateScreen(__DRIscreenPrivate *sPriv)
+/* Create the device specific screen private data struct.
+ */
+radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 {
-    radeonScreenPtr    radeonScreen;
-    RADEONDRIPtr       radeonDRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
-    int cpp;
+   radeonScreenPtr radeonScreen;
+   RADEONDRIPtr radeonDRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
 
-    /* Allocate the private area */
-    radeonScreen = (radeonScreenPtr)Xmalloc(sizeof(*radeonScreen));
-    if (!radeonScreen) return NULL;
+   /* Check the DRI version */
+   {
+      int major, minor, patch;
+      if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
+         if ( major != 3 || minor != 0 || patch < 0 ) {
+            char msg[128];
+            sprintf( msg, "Radeon DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch );
+            __driMesaMessage( msg );
+            return GL_FALSE;
+         }
+      }
+   }
 
-    /* This is first since which regions we map depends on whether or
-       not we are using a PCI card */
-    radeonScreen->IsPCI          = radeonDRIPriv->IsPCI;
+   /* Check that the DDX driver version is compatible */
+   if ( sPriv->ddxMajor != 4 ||
+	sPriv->ddxMinor != 0 ||
+	sPriv->ddxPatch < 0 ) {
+      char msg[128];
+      sprintf( msg, "Radeon DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
+      __driMesaMessage( msg );
+      return GL_FALSE;
+   }
 
-    radeonScreen->mmioRgn.handle = radeonDRIPriv->registerHandle;
-    radeonScreen->mmioRgn.size   = radeonDRIPriv->registerSize;
-    if (drmMap(sPriv->fd,
-	       radeonScreen->mmioRgn.handle,
-	       radeonScreen->mmioRgn.size,
-	       (drmAddressPtr)&radeonScreen->mmio)) {
-	Xfree(radeonScreen);
-	return NULL;
-    }
+   /* Check that the DRM driver version is compatible */
+   if ( sPriv->drmMajor != 1 ||
+	sPriv->drmMinor != 0 ||
+	sPriv->drmPatch < 0 ) {
+      char msg[128];
+      sprintf( msg, "Radeon DRI driver expected DRM driver version 2.1.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
+      __driMesaMessage( msg );
+      return GL_FALSE;
+   }
 
-    if (!radeonScreen->IsPCI) {
-	radeonScreen->ringRgn.handle = radeonDRIPriv->ringHandle;
-	radeonScreen->ringRgn.size   = radeonDRIPriv->ringMapSize;
-	if (drmMap(sPriv->fd,
-		   radeonScreen->ringRgn.handle,
-		   radeonScreen->ringRgn.size,
-		   (drmAddressPtr)&radeonScreen->ring)) {
-	    drmUnmap((drmAddress)radeonScreen->mmio,
-		     radeonScreen->mmioRgn.size);
-	    Xfree(radeonScreen);
-	    return NULL;
-	}
+   /* Allocate the private area */
+   radeonScreen = (radeonScreenPtr) CALLOC( sizeof(*radeonScreen) );
+   if ( !radeonScreen ) return NULL;
 
-	radeonScreen->ringReadRgn.handle = radeonDRIPriv->ringReadPtrHandle;
-	radeonScreen->ringReadRgn.size   = radeonDRIPriv->ringReadMapSize;
-	if (drmMap(sPriv->fd,
-		   radeonScreen->ringReadRgn.handle,
-		   radeonScreen->ringReadRgn.size,
-		   (drmAddressPtr)&radeonScreen->ringReadPtr)) {
-	    drmUnmap((drmAddress)radeonScreen->ring,
-		     radeonScreen->ringRgn.size);
-	    drmUnmap((drmAddress)radeonScreen->mmio,
-		     radeonScreen->mmioRgn.size);
-	    Xfree(radeonScreen);
-	    return NULL;
-	}
+   /* This is first since which regions we map depends on whether or
+    * not we are using a PCI card.
+    */
+   radeonScreen->IsPCI = radeonDRIPriv->IsPCI;
 
-	radeonScreen->bufRgn.handle = radeonDRIPriv->bufHandle;
-	radeonScreen->bufRgn.size   = radeonDRIPriv->bufMapSize;
-	if (drmMap(sPriv->fd,
-		   radeonScreen->bufRgn.handle,
-		   radeonScreen->bufRgn.size,
-		   (drmAddressPtr)&radeonScreen->buf)) {
-	    drmUnmap((drmAddress)radeonScreen->ringReadPtr,
-		     radeonScreen->ringReadRgn.size);
-	    drmUnmap((drmAddress)radeonScreen->ring,
-		     radeonScreen->ringRgn.size);
-	    drmUnmap((drmAddress)radeonScreen->mmio,
-		     radeonScreen->mmioRgn.size);
-	    Xfree(radeonScreen);
-	    return NULL;
-	}
-	radeonScreen->bufOffset     = radeonDRIPriv->bufOffset;
+   radeonScreen->mmio.handle = radeonDRIPriv->registerHandle;
+   radeonScreen->mmio.size   = radeonDRIPriv->registerSize;
+   if ( drmMap( sPriv->fd,
+		radeonScreen->mmio.handle,
+		radeonScreen->mmio.size,
+		(drmAddressPtr)&radeonScreen->mmio.map ) ) {
+      FREE( radeonScreen );
+      return NULL;
+   }
 
-	radeonScreen->agpTexRgn.handle = radeonDRIPriv->agpTexHandle;
-	radeonScreen->agpTexRgn.size   = radeonDRIPriv->agpTexMapSize;
-	if (drmMap(sPriv->fd,
-		   radeonScreen->agpTexRgn.handle,
-		   radeonScreen->agpTexRgn.size,
-		   (drmAddressPtr)&radeonScreen->agpTex)) {
-	    drmUnmap((drmAddress)radeonScreen->buf,
-		     radeonScreen->bufRgn.size);
-	    drmUnmap((drmAddress)radeonScreen->ringReadPtr,
-		     radeonScreen->ringReadRgn.size);
-	    drmUnmap((drmAddress)radeonScreen->ring,
-		     radeonScreen->ringRgn.size);
-	    drmUnmap((drmAddress)radeonScreen->mmio,
-		     radeonScreen->mmioRgn.size);
-	    Xfree(radeonScreen);
-	    return NULL;
-	}
-	radeonScreen->agpTexOffset     = radeonDRIPriv->agpTexOffset;
+   radeonScreen->buffers = drmMapBufs( sPriv->fd );
+   if ( !radeonScreen->buffers ) {
+      drmUnmap( (drmAddress)radeonScreen->mmio.map, radeonScreen->mmio.size );
+      FREE( radeonScreen );
+      return NULL;
+   }
 
-	if (!(radeonScreen->buffers = drmMapBufs(sPriv->fd))) {
-	    drmUnmap((drmAddress)radeonScreen->agpTex,
-		     radeonScreen->agpTexRgn.size);
-	    drmUnmap((drmAddress)radeonScreen->buf,
-		     radeonScreen->bufRgn.size);
-	    drmUnmap((drmAddress)radeonScreen->ringReadPtr,
-		     radeonScreen->ringReadRgn.size);
-	    drmUnmap((drmAddress)radeonScreen->ring,
-		     radeonScreen->ringRgn.size);
-	    drmUnmap((drmAddress)radeonScreen->mmio,
-		     radeonScreen->mmioRgn.size);
-	    Xfree(radeonScreen);
-	    return NULL;
-	}
-    }
+   if ( !radeonScreen->IsPCI ) {
+      radeonScreen->agpTextures.handle = radeonDRIPriv->agpTexHandle;
+      radeonScreen->agpTextures.size   = radeonDRIPriv->agpTexMapSize;
+      if ( drmMap( sPriv->fd,
+		   radeonScreen->agpTextures.handle,
+		   radeonScreen->agpTextures.size,
+		   (drmAddressPtr)&radeonScreen->agpTextures.map ) ) {
+	 drmUnmapBufs( radeonScreen->buffers );
+	 drmUnmap( (drmAddress)radeonScreen->mmio.map,
+		   radeonScreen->mmio.size );
+	 FREE( radeonScreen );
+	 return NULL;
+      }
+   }
 
-    /* Allow both AGP and PCI cards to use vertex buffers.  PCI cards use
-     * the ring walker method, ie. the vertex buffer data is actually part
-     * of the command stream.
-     */
-    radeonScreen->bufMapSize       = radeonDRIPriv->bufMapSize;
 
-    radeonScreen->deviceID         = radeonDRIPriv->deviceID;
+   switch ( radeonDRIPriv->deviceID ) {
+   case PCI_CHIP_RADEON_QD:
+   case PCI_CHIP_RADEON_QE:
+   case PCI_CHIP_RADEON_QF:
+   case PCI_CHIP_RADEON_QG:
+      radeonScreen->chipset = RADEON_CARD_TYPE_RADEON;
+      break;
+   default:
+      radeonScreen->chipset = RADEON_CARD_TYPE_RADEON;
+      break;
+   }
 
-    radeonScreen->depth            = radeonDRIPriv->depth;
-    radeonScreen->bpp              = radeonDRIPriv->bpp;
-    radeonScreen->pixel_code       = (radeonScreen->bpp != 16 ?
-				      radeonScreen->bpp :
-				      radeonScreen->depth);
+   radeonScreen->cpp = radeonDRIPriv->bpp / 8;
+   radeonScreen->AGPMode = radeonDRIPriv->AGPMode;
 
-    cpp                            = radeonScreen->bpp / 8;
+   radeonScreen->frontOffset	= radeonDRIPriv->frontOffset;
+   radeonScreen->frontPitch	= radeonDRIPriv->frontPitch;
+   radeonScreen->backOffset	= radeonDRIPriv->backOffset;
+   radeonScreen->backPitch	= radeonDRIPriv->backPitch;
+   radeonScreen->depthOffset	= radeonDRIPriv->depthOffset;
+   radeonScreen->depthPitch	= radeonDRIPriv->depthPitch;
 
-    radeonScreen->fb               = sPriv->pFB;
-    radeonScreen->fbOffset         = sPriv->fbOrigin;
-    radeonScreen->fbStride         = sPriv->fbStride;
-    radeonScreen->fbSize           = sPriv->fbSize;
+   radeonScreen->texOffset[RADEON_CARD_HEAP] = radeonDRIPriv->textureOffset;
+   radeonScreen->texSize[RADEON_CARD_HEAP] = radeonDRIPriv->textureSize;
+   radeonScreen->logTexGranularity[RADEON_CARD_HEAP] =
+      radeonDRIPriv->log2TexGran;
 
-    radeonScreen->frontX           = radeonDRIPriv->fbX;
-    radeonScreen->frontY           = radeonDRIPriv->fbY;
-    radeonScreen->frontOffset      = (radeonDRIPriv->fbY *
-				      radeonScreen->fbStride +
-				      radeonDRIPriv->fbX * cpp);
-    radeonScreen->frontPitch       = radeonScreen->fbStride / cpp;
+   if ( radeonScreen->IsPCI ) {
+      radeonScreen->numTexHeaps = RADEON_NR_TEX_HEAPS - 1;
+      radeonScreen->texOffset[RADEON_AGP_HEAP] = 0;
+      radeonScreen->texSize[RADEON_AGP_HEAP] = 0;
+      radeonScreen->logTexGranularity[RADEON_AGP_HEAP] = 0;
+   } else {
+      radeonScreen->numTexHeaps = RADEON_NR_TEX_HEAPS;
+      radeonScreen->texOffset[RADEON_AGP_HEAP] =
+	 radeonDRIPriv->agpTexOffset + RADEON_AGP_TEX_OFFSET;
+      radeonScreen->texSize[RADEON_AGP_HEAP] = radeonDRIPriv->agpTexMapSize;
+      radeonScreen->logTexGranularity[RADEON_AGP_HEAP] =
+	 radeonDRIPriv->log2AGPTexGran;
+   }
 
-    radeonScreen->backX            = radeonDRIPriv->backX;
-    radeonScreen->backY            = radeonDRIPriv->backY;
-    radeonScreen->backOffset       = (radeonDRIPriv->backY *
-				      radeonScreen->fbStride +
-				      radeonScreen->backX * cpp);
-    radeonScreen->backPitch        = radeonScreen->fbStride / cpp;
+   radeonScreen->driScreen = sPriv;
 
-    radeonScreen->depthX           = radeonDRIPriv->depthX;
-    radeonScreen->depthY           = radeonDRIPriv->depthY;
-    radeonScreen->depthOffset      = (radeonDRIPriv->depthY *
-				      radeonScreen->fbStride +
-				      radeonScreen->depthX * cpp);
-    radeonScreen->depthPitch       = radeonScreen->fbStride / cpp;
+   radeonDDSetupInit();
+   radeonDDTriangleFuncsInit();
+   radeonDDFastPathInit();
+   radeonDDEltPathInit();
 
-    radeonScreen->texOffset[RADEON_LOCAL_TEX_HEAP] =
-	(radeonDRIPriv->textureY * radeonScreen->fbStride +
-	 radeonDRIPriv->textureX * (radeonScreen->bpp/8));
-    radeonScreen->texSize[RADEON_LOCAL_TEX_HEAP] =
-	radeonDRIPriv->textureSize;
-    radeonScreen->log2TexGran[RADEON_LOCAL_TEX_HEAP] =
-	radeonDRIPriv->log2TexGran;
-
-    if (radeonScreen->IsPCI) {
-	radeonScreen->texOffset[RADEON_AGP_TEX_HEAP]   = 0;
-	radeonScreen->texSize[RADEON_AGP_TEX_HEAP]     = 0;
-	radeonScreen->log2TexGran[RADEON_AGP_TEX_HEAP] = 0;
-	radeonScreen->NRTexHeaps                       = RADEON_NR_TEX_HEAPS-1;
-    } else {
-	radeonScreen->texOffset[RADEON_AGP_TEX_HEAP]   = 0;
-	radeonScreen->texSize[RADEON_AGP_TEX_HEAP]     =
-	    radeonDRIPriv->agpTexMapSize;
-	radeonScreen->log2TexGran[RADEON_AGP_TEX_HEAP] =
-	    radeonDRIPriv->log2AGPTexGran;
-	radeonScreen->NRTexHeaps                       = RADEON_NR_TEX_HEAPS;
-    }
-
-    radeonScreen->AGPMode          = radeonDRIPriv->AGPMode;
-
-    radeonScreen->CPMode           = radeonDRIPriv->CPMode;
-
-    radeonScreen->ringEntries      = radeonDRIPriv->ringSize/sizeof(CARD32);
-    if (!radeonScreen->IsPCI) {
-	radeonScreen->ringStartPtr = (int *)radeonScreen->ring;
-	radeonScreen->ringEndPtr   = (int *)(radeonScreen->ring
-					     + radeonDRIPriv->ringSize);
-    }
-
-    radeonScreen->driScreen        = sPriv;
-
-    switch ( radeonDRIPriv->deviceID ) {
-    case PCI_CHIP_RADEON_QD:
-    case PCI_CHIP_RADEON_QE:
-    case PCI_CHIP_RADEON_QF:
-    case PCI_CHIP_RADEON_QG:
-	radeonScreen->chipset = RADEON_CARD_TYPE_RADEON;
-	break;
-    default:
-	radeonScreen->chipset = RADEON_CARD_TYPE_RADEON;
-	break;
-    }
-
-    radeonDDFastPathInit();
-    radeonDDEltPathInit();
-    radeonDDTriangleFuncsInit();
-    radeonDDSetupInit();
-
-    return radeonScreen;
+   return radeonScreen;
 }
 
-/* Destroy the device specific screen private data struct */
+/* Destroy the device specific screen private data struct.
+ */
 void radeonDestroyScreen(__DRIscreenPrivate *sPriv)
 {
-    radeonScreenPtr radeonScreen = (radeonScreenPtr)sPriv->private;
+   radeonScreenPtr radeonScreen = (radeonScreenPtr)sPriv->private;
 
-    if (!radeonScreen->IsPCI) {
-	drmUnmapBufs(radeonScreen->buffers);
+   if ( !radeonScreen->IsPCI ) {
+      drmUnmap( (drmAddress)radeonScreen->agpTextures.map,
+		radeonScreen->agpTextures.size );
+   }
+   drmUnmapBufs( radeonScreen->buffers );
+   drmUnmap( (drmAddress)radeonScreen->mmio.map, radeonScreen->mmio.size );
 
-	drmUnmap((drmAddress)radeonScreen->agpTex,
-		 radeonScreen->agpTexRgn.size);
-	drmUnmap((drmAddress)radeonScreen->buf,
-		 radeonScreen->bufRgn.size);
-	drmUnmap((drmAddress)radeonScreen->ringReadPtr,
-		 radeonScreen->ringReadRgn.size);
-	drmUnmap((drmAddress)radeonScreen->ring,
-		 radeonScreen->ringRgn.size);
-    }
-    drmUnmap((drmAddress)radeonScreen->mmio,
-	     radeonScreen->mmioRgn.size);
-
-    Xfree(radeonScreen);
-    sPriv->private = NULL;
+   FREE( radeonScreen );
+   sPriv->private = NULL;
 }

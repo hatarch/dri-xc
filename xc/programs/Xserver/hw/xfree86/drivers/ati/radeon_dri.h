@@ -1,6 +1,6 @@
 /* $XFree86$ */
 /*
- * Copyright 2000 ATI Technologies Inc., Markham, Ontario, 
+ * Copyright 2000 ATI Technologies Inc., Markham, Ontario,
  *                VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -55,35 +55,13 @@
 
 #define RADEON_CARD_TYPE_RADEON     1
 
+#define RADEON_BUFFER_ALIGN		4096
+
 #define RADEONCP_USE_RING_BUFFER(m)                                         \
 (((m) == RADEON_CSQ_PRIBM_INDDIS) ||                                        \
  ((m) == RADEON_CSQ_PRIBM_INDBM))
 
 typedef struct {
-    /* MMIO register data */
-    drmHandle     registerHandle;
-    drmSize       registerSize;
-
-    /* CP ring buffer data */
-    drmHandle     ringHandle;
-    drmSize       ringMapSize;
-    int           ringSize;
-
-    /* CP ring read pointer data */
-    drmHandle     ringReadPtrHandle;
-    drmSize       ringReadMapSize;
-
-    /* CP vertex/indirect buffer data */
-    drmHandle     bufHandle;
-    drmSize       bufMapSize;
-    int           bufOffset;
-
-    /* CP AGP Texture data */
-    drmHandle     agpTexHandle;
-    drmSize       agpTexMapSize;
-    int           log2AGPTexGran;
-    int           agpTexOffset;
-
     /* DRI screen private data */
     int           deviceID;	/* PCI device ID */
     int           width;	/* Width in pixels of display */
@@ -91,21 +69,28 @@ typedef struct {
     int           depth;	/* Depth of display (8, 15, 16, 24) */
     int           bpp;		/* Bit depth of display (8, 16, 24, 32) */
 
-    int           fbX;		/* Start of frame buffer */
-    int           fbY;
-    int           backX;	/* Start of shared back buffer */
-    int           backY;
-    int           depthX;	/* Start of shared depth buffer */
-    int           depthY;
-    int           textureX;	/* Start of texture data in frame buffer */
-    int           textureY;
-    int           textureSize;
-    int           log2TexGran;
-
     int           IsPCI;	/* Current card is a PCI card */
     int           AGPMode;
 
-    int           CPMode;	/* CP mode that server/clients use */
+    int           frontOffset;  /* Start of front buffer */
+    int           frontPitch;
+    int           backOffset;   /* Start of shared back buffer */
+    int           backPitch;
+    int           depthOffset;  /* Start of shared depth buffer */
+    int           depthPitch;
+    int           textureOffset;/* Start of texture data in frame buffer */
+    int           textureSize;
+    int           log2TexGran;
+
+    /* MMIO register data */
+    drmHandle     registerHandle;
+    drmSize       registerSize;
+
+    /* CP AGP Texture data */
+    drmHandle     agpTexHandle;
+    drmSize       agpTexMapSize;
+    int           log2AGPTexGran;
+    int           agpTexOffset;
 } RADEONDRIRec, *RADEONDRIPtr;
 
 #endif

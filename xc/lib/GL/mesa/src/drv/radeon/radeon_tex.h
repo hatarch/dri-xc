@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,66 +25,72 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _RADEON_TEX_H_
-#define _RADEON_TEX_H_
+#ifndef __RADEON_TEX_H__
+#define __RADEON_TEX_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
 extern void radeonUpdateTextureState( GLcontext *ctx );
 
-extern int radeonUploadTexImages( radeonContextPtr radeon_ctx,
-				  radeonTexObjPtr t );
+extern int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t );
 
-extern void radeonAgeTextures( radeonContextPtr radeon_ctx, int heap );
-extern void radeonDestroyTexObj( radeonContextPtr radeon_ctx,
-				 radeonTexObjPtr t );
+extern void radeonAgeTextures( radeonContextPtr rmesa, int heap );
+extern void radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t );
 
-extern void radeonPrintLocalLRU( radeonContextPtr radeon_ctx, int heap );
-extern void radeonPrintGlobalLRU( radeonContextPtr radeon_ctx, int heap );
+extern void radeonPrintLocalLRU( radeonContextPtr rmesa, int heap );
+extern void radeonPrintGlobalLRU( radeonContextPtr rmesa, int heap );
 
 extern void radeonDDInitTextureFuncs( GLcontext *ctx );
 
 
-#define RADEONPACKCOLOR332(r, g, b)                                           \
-    (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
+/* ================================================================
+ * Color conversion macros:
+ */
 
-#define RADEONPACKCOLOR1555(r, g, b, a)                                       \
-    ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) |        \
-     ((a) ? 0x8000 : 0))
+#define RADEONPACKCOLOR332( r, g, b )					\
+   (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
 
-#define RADEONPACKCOLOR565(r, g, b)                                           \
-    ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
+#define RADEONPACKCOLOR1555( r, g, b, a )				\
+   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) |	\
+    ((a) ? 0x8000 : 0))
 
-#define RADEONPACKCOLOR888(r, g, b)                                           \
-    (((r) << 16) | ((g) << 8) | (b))
+#define RADEONPACKCOLOR565( r, g, b )					\
+   ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
 
-#define RADEONPACKCOLOR8888(r, g, b, a)                                       \
-    (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
+#define RADEONPACKCOLOR88( i, a )					\
+   (((a) << 8) | (i))
 
-#define RADEONPACKCOLOR4444(r, g, b, a)                                       \
-    ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
+#define RADEONPACKCOLOR888( r, g, b )					\
+   (((r) << 16) | ((g) << 8) | (b))
 
-static __inline__ CARD32 radeonPackColor( GLuint depth,
+#define RADEONPACKCOLOR8888( r, g, b, a )				\
+   (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
+
+#define RADEONPACKCOLOR4444( r, g, b, a )				\
+   ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
+
+static __inline__ CARD32 radeonPackColor( GLuint cpp,
 					  GLubyte r, GLubyte g,
 					  GLubyte b, GLubyte a )
 {
-    switch ( depth ) {
-    case  8: return RADEONPACKCOLOR332( r, g, b );
-    case 15: return RADEONPACKCOLOR1555( r, g, b, a );
-    case 16: return RADEONPACKCOLOR565( r, g, b );
-    case 24: return RADEONPACKCOLOR888( r, g, b );
-    case 32: return RADEONPACKCOLOR8888( r, g, b, a );
-    default: return 0;
-    }
+   switch ( cpp ) {
+   case 2:
+      return RADEONPACKCOLOR565( r, g, b );
+   case 4:
+      return RADEONPACKCOLOR8888( r, g, b, a );
+   default:
+      return 0;
+   }
 }
 
 #endif
-#endif /* _RADEON_TEX_H_ */
+#endif /* __RADEON_TEX_H__ */

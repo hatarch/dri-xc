@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,20 +25,23 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _RADEON_PIPELINE_H_
-#define _RADEON_PIPELINE_H_
+#ifndef __RADEON_PIPELINE_H__
+#define __RADEON_PIPELINE_H__
+
+#ifdef GLX_DIRECT_RENDERING
 
 extern GLboolean radeonDDBuildPrecalcPipeline( GLcontext *ctx );
 extern GLuint radeonDDRegisterPipelineStages( struct gl_pipeline_stage *out,
-					      const struct gl_pipeline_stage *in,
+					    const struct gl_pipeline_stage *in,
 					      GLuint nr );
 
 extern void radeonDDFastPathInit( void );
@@ -48,4 +50,5 @@ extern void radeonDDFastPath( struct vertex_buffer *VB );
 extern void radeonDDEltPathInit( void );
 extern void radeonDDEltPath( struct vertex_buffer *VB );
 
-#endif /* _RADEON_PIPELINE_H_ */
+#endif
+#endif

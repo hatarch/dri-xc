@@ -1,4 +1,3 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_lock.h,v 1.3 2000/12/07 15:43:37 tsi Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -25,6 +24,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_lock.h,v 1.3 2000/12/07 15:43:37 tsi Exp $ */
 
 /*
  * Authors:
@@ -33,40 +33,42 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#ifndef _R128_LOCK_H_
-#define _R128_LOCK_H_
+#ifndef __R128_LOCK_H__
+#define __R128_LOCK_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
 extern void r128GetLock( r128ContextPtr r128ctx, GLuint flags );
 
+/* Turn DEBUG_LOCKING on to find locking conflicts.
+ */
+#define DEBUG_LOCKING	0
 
-/* Turn DEBUG_LOCKING on to find locking conflicts (see r128_init.h) */
-#ifdef DEBUG_LOCKING
+#if DEBUG_LOCKING
 extern char *prevLockFile;
-extern int   prevLockLine;
+extern int prevLockLine;
 
-#define DEBUG_LOCK()                                                    \
-    do {                                                                \
-	prevLockFile = (__FILE__);                                      \
-	prevLockLine = (__LINE__);                                      \
-    } while (0)
+#define DEBUG_LOCK()							\
+   do {									\
+      prevLockFile = (__FILE__);					\
+      prevLockLine = (__LINE__);					\
+   } while (0)
 
-#define DEBUG_RESET()                                                   \
-    do {                                                                \
-	prevLockFile = 0;                                               \
-	prevLockLine = 0;                                               \
-    } while (0)
+#define DEBUG_RESET()							\
+   do {									\
+      prevLockFile = 0;							\
+      prevLockLine = 0;							\
+   } while (0)
 
-#define DEBUG_CHECK_LOCK()                                              \
-    do {                                                                \
-	if (prevLockFile) {                                             \
-	    fprintf(stderr,                                             \
-		    "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n",  \
-		    prevLockFile, prevLockLine, __FILE__, __LINE__);    \
-	    exit(1);                                                    \
-	}                                                               \
-    } while (0)
+#define DEBUG_CHECK_LOCK()						\
+   do {									\
+      if ( prevLockFile ) {						\
+	 fprintf( stderr,						\
+		  "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n",	\
+		  prevLockFile, prevLockLine, __FILE__, __LINE__ );	\
+	 exit( 1 );							\
+      }									\
+   } while (0)
 
 #else
 
@@ -106,4 +108,4 @@ extern int   prevLockLine;
    } while (0)
 
 #endif
-#endif /* _R128_LOCK_H_ */
+#endif /* __R128_LOCK_H__ */

@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,16 +25,17 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _RADEON_CONTEXT_H_
-#define _RADEON_CONTEXT_H_
+#ifndef __RADEON_CONTEXT_H__
+#define __RADEON_CONTEXT_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
@@ -61,17 +61,16 @@ typedef struct radeon_context *radeonContextPtr;
 #include "radeon_screen.h"
 
 /* Flags for what context state needs to be updated */
-#define RADEON_NEW_ALPHA	0x0001
-#define RADEON_NEW_DEPTH	0x0002
-#define RADEON_NEW_FOG		0x0004
-#define RADEON_NEW_CLIP		0x0008
-#define RADEON_NEW_CULL		0x0010
-#define RADEON_NEW_MASKS	0x0020
-#define RADEON_NEW_RENDER	0x0040
-#define RADEON_NEW_WINDOW	0x0080
-#define RADEON_NEW_TEXTURE	0x0100
-#define RADEON_NEW_CONTEXT	0x0200
-#define RADEON_NEW_ALL		0x03ff
+#define RADEON_NEW_ALPHA		0x0001
+#define RADEON_NEW_DEPTH		0x0002
+#define RADEON_NEW_FOG			0x0004
+#define RADEON_NEW_CLIP			0x0008
+#define RADEON_NEW_CULL			0x0010
+#define RADEON_NEW_MASKS		0x0020
+#define RADEON_NEW_WINDOW		0x0040
+#define RADEON_NEW_TEXTURE		0x0080
+#define RADEON_NEW_CONTEXT		0x0100
+#define RADEON_NEW_ALL			0x01ff
 
 /* Flags for software fallback cases */
 #define RADEON_FALLBACK_TEXTURE		0x0001
@@ -83,8 +82,13 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_LOGICOP		0x0040
 
 /* Subpixel offsets for window coordinates: */
+#if 1
 #define SUBPIXEL_X		(-0.125F)
 #define SUBPIXEL_Y		( 0.375F)
+#else
+#define SUBPIXEL_X		(0.0F)
+#define SUBPIXEL_Y		(0.0F)
+#endif
 
 typedef void (*radeon_interp_func)( GLfloat t,
 				    GLfloat *result,
@@ -94,156 +98,147 @@ typedef void (*radeon_interp_func)( GLfloat t,
 struct radeon_elt_tab {
    void (*emit_unclipped_verts)( struct vertex_buffer *VB );
 
-   void (*build_tri_verts)( radeonContextPtr radeon_ctx,
+   void (*build_tri_verts)( radeonContextPtr rmesa,
 			    struct vertex_buffer *VB,
 			    GLfloat *O, GLuint *elt );
 
    void (*interp)( GLfloat t, GLfloat *O,
 		   const GLfloat *I, const GLfloat *J );
 
-   void (*project_and_emit_verts)( radeonContextPtr radeon_ctx,
+   void (*project_and_emit_verts)( radeonContextPtr rmesa,
 				   const GLfloat *verts,
 				   GLuint *elts,
-				   int nr );
+				   GLint nr );
 };
 
 struct radeon_context {
-   GLcontext		*glCtx;		/* Mesa context */
+   GLcontext *glCtx;			/* Mesa context */
 
-   /* Driver and hardware state management */
-   GLuint		new_state;
-   GLuint		dirty;		/* Hardware state to be updated */
+   /* Driver and hardware state management
+    */
+   GLuint new_state;
+   GLuint dirty;			/* Hardware state to be updated */
    radeon_context_regs_t setup;
 
-   GLuint		vertsize;
-   CARD32		vc_format;
-   GLfloat		depth_scale;
+   GLuint vertsize;
+   GLuint vc_format;
+   GLfloat depth_scale;
 
-   CARD32		Color;		/* Current draw color */
-   CARD32		ClearColor;	/* Color used to clear color buffer */
-   CARD32		ClearDepth;	/* Value used to clear depth buffer */
-   CARD32		ClearStencil;	/* Value used to clear stencil */
+   CARD32 Color;			/* Current draw color */
+   CARD32 ClearColor;			/* Color used to clear color buffer */
+   CARD32 ClearDepth;			/* Value used to clear depth buffer */
+   CARD32 ClearStencil;			/* Value used to clear stencil */
 
-   /* Map GL texture units onto hardware */
-   GLint		multitex;
-   GLint		tmu_source[2];
-   GLint		tex_dest[2];
-   GLuint		blend_flags;
-   GLuint		envcolor;
-   GLint		lod_bias;
+   /* Map GL texture units onto hardware
+    */
+   GLint multitex;
+   GLint tmu_source[2];
+   GLint tex_dest[2];
+   GLuint blend_flags;
+   GLuint env_color;
+   GLint lod_bias;
 
-   /* Texture object bookkeeping */
-   radeonTexObjPtr	CurrentTexObj[2];
-   radeonTexObj		TexObjList[RADEON_NR_TEX_HEAPS];
-   radeonTexObj		SwappedOut;
-   memHeap_t		*texHeap[RADEON_NR_TEX_HEAPS];
-   GLint		lastTexAge[RADEON_NR_TEX_HEAPS];
-   GLint		lastTexHeap;
+   /* Texture object bookkeeping
+    */
+   radeonTexObjPtr CurrentTexObj[RADEON_MAX_TEXTURE_UNITS];
+   radeonTexObj TexObjList[RADEON_NR_TEX_HEAPS];
+   radeonTexObj SwappedOut;
+   memHeap_t *texHeap[RADEON_NR_TEX_HEAPS];
+   GLint lastTexAge[RADEON_NR_TEX_HEAPS];
+   GLint lastTexHeap;
 
-   /* Current rendering state, fallbacks */
-   points_func		PointsFunc;
-   line_func		LineFunc;
-   triangle_func	TriangleFunc;
-   quad_func		QuadFunc;
+   /* Current rendering state, fallbacks
+    */
+   points_func   PointsFunc;
+   line_func     LineFunc;
+   triangle_func TriangleFunc;
+   quad_func     QuadFunc;
 
-   CARD32		IndirectTriangles;
-   CARD32		Fallback;
+   GLuint IndirectTriangles;
+   GLuint Fallback;
 
-   /* Fast path */
-   GLuint		useFastPath;
-   GLuint		SetupIndex;
-   GLuint		SetupDone;
-   GLuint		RenderIndex;
-   radeon_interp_func	interp;
+   /* Fast path
+    */
+   GLuint SetupIndex;
+   GLuint SetupDone;
+   GLuint RenderIndex;
+   GLuint OnFastPath;
+   radeon_interp_func interp;
+   GLfloat *tmp_matrix;
 
-   /* Vertex buffers */
-   GLuint		num_verts;
-   drmBufPtr		vert_buf;
+   /* Vertex buffers
+    */
+   drmBufPtr vert_buf;
+   GLuint vert_prim;
+   GLuint num_verts;
 
-   /* Elt path */
-   drmBufPtr		elt_buf, retained_buf;
-   GLushort		*first_elt, *next_elt;
-   GLfloat		*next_vert;
-   GLushort		next_vert_index;
-   GLushort		first_vert_index;
+   /* Elt path
+    */
+   drmBufPtr elt_buf, retained_buf;
+   GLushort *first_elt, *next_elt;
+   GLfloat *next_vert, *vert_heap;
+   GLushort next_vert_index;
+   GLushort first_vert_index;
+   GLuint elt_vertsize;
    struct radeon_elt_tab *elt_tab;
-   GLfloat		device_matrix[16];
+   GLfloat device_matrix[16];
 
-   /* Texture blit buffers */
-   drmRadeonBlitRectPtr	BlitRects;
-   drmBufPtr		*BlitBuffers;
-   GLint		numBlitBuffers;
+   /* Drawable, cliprect and scissor information */
+   GLenum DrawBuffer;			/* Optimize draw buffer update */
+   GLint drawOffset, drawPitch;
+   GLint readOffset, readPitch;
 
-   /* CP command packets */
-   CARD32		*CPbuf;		/* buffer to submit to CP */
-   GLuint		CPcount;	/* number of dwords in CPbuf */
-   GLint		CPtimeout;	/* number of times to loop
-					   before exiting */
+   GLuint numClipRects;			/* Cliprects for the draw buffer */
+   XF86DRIClipRectPtr pClipRects;
 
-   /* Visual, drawable, cliprect and scissor information */
-   GLint		BufferSize;	/* Bits in color buffer */
-   GLint		DepthSize;	/* Bits in depth buffer */
-   GLint		StencilSize;	/* Bits in stencil buffer */
-
-   GLenum		DrawBuffer;	/* Optimize draw buffer update */
-   GLint		drawOffset, drawPitch;
-   GLint		drawX, drawY;
-   GLint		readOffset, readPitch;
-   GLint		readX, readY;
-
-   GLuint		numClipRects;	/* Cliprects for the draw buffer */
-   XF86DRIClipRectPtr	pClipRects;
-
-   GLuint		scissor;
-   XF86DRIClipRectRec	ScissorRect;	/* Current software scissor */
+   GLuint scissor;
+   XF86DRIClipRectRec ScissorRect;	/* Current software scissor */
 
    /* Mirrors of some DRI state */
-   Display		*display;	/* X server display */
+   Display *display;			/* X server display */
 
    __DRIcontextPrivate	*driContext;	/* DRI context */
    __DRIscreenPrivate	*driScreen;	/* DRI screen */
    __DRIdrawablePrivate	*driDrawable;	/* DRI drawable bound to this ctx */
 
-   drmContext		hHWContext;
-   drmLock		*driHwLock;
-   int			driFd;
+   drmContext hHWContext;
+   drmLock *driHwLock;
+   int driFd;
 
-   radeonScreenPtr	radeonScreen;	/* Screen private DRI data */
-   RADEONSAREAPriv	*sarea;		/* Private SAREA data */
+   radeonScreenPtr radeonScreen;	/* Screen private DRI data */
+   RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
+
+   GLuint doPageFlip;
+   GLuint currentPage;
 
    /* Performance counters */
-   GLuint		boxes;		/* Draw performance boxes */
-   GLuint		hardwareWentIdle;
-   GLuint		c_clears;
-   GLuint		c_drawWaits;
-   GLuint		c_textureSwaps;
-   GLuint		c_textureBytes;
-   GLuint		c_vertexBuffers;
+   GLuint boxes;			/* Draw performance boxes */
+   GLuint hardwareWentIdle;
+   GLuint c_clears;
+   GLuint c_drawWaits;
+   GLuint c_textureSwaps;
+   GLuint c_textureBytes;
+   GLuint c_vertexBuffers;
 };
 
 #define RADEON_CONTEXT(ctx)		((radeonContextPtr)(ctx->DriverCtx))
 
-#define RADEON_MESACTX(radeon_ctx)	((radeon_ctx)->glCtx)
-#define RADEON_DRIDRAWABLE(radeon_ctx)	((radeon_ctx)->driDrawable)
-#define RADEON_DRISCREEN(radeon_ctx)	((radeon_ctx)->radeonScreen->driScreen)
 
-
-extern GLboolean        radeonCreateContext(Display *dpy, GLvisual *glVisual,
-					    __DRIcontextPrivate *driContextPriv);
-extern void             radeonDestroyContext(radeonContextPtr radeon_ctx);
-extern radeonContextPtr radeonMakeCurrent(radeonContextPtr oldCtx,
-					  radeonContextPtr newCtx,
-					  __DRIdrawablePrivate *dPriv);
+extern GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
+				      __DRIcontextPrivate *driContextPriv );
+extern void radeonDestroyContext( radeonContextPtr radeon_ctx );
+extern radeonContextPtr radeonMakeCurrent( radeonContextPtr oldCtx,
+					   radeonContextPtr newCtx,
+					   __DRIdrawablePrivate *dPriv );
 
 
 /* ================================================================
  * Debugging:
  */
-#define DEBUG			0
-#define DEBUG_LOCKING		0
+#define DO_DEBUG		0
 #define ENABLE_PERF_BOXES	0
 
-#if DEBUG
+#if DO_DEBUG
 extern int RADEON_DEBUG;
 #else
 #define RADEON_DEBUG		0
@@ -258,4 +253,4 @@ extern int RADEON_DEBUG;
 #define DEBUG_VERBOSE_2D	0x40
 
 #endif
-#endif /* _RADEON_CONTEXT_H_ */
+#endif /* __RADEON_CONTEXT_H__ */

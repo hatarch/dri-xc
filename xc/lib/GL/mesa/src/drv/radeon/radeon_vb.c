@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,11 +25,12 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
@@ -57,9 +57,9 @@ do {									\
 #define SPC								\
 do {									\
    GLubyte *spec = &(VB->Spec[0][i][0]);				\
-   v->v.specular.blue  = spec[2];					\
-   v->v.specular.green = spec[1];					\
    v->v.specular.red   = spec[0];					\
+   v->v.specular.green = spec[1];					\
+   v->v.specular.blue  = spec[2];					\
 } while (0)
 
 #define FOG								\
@@ -71,18 +71,15 @@ do {									\
 #define COL								\
 do {									\
    GLubyte *col = &(VB->Color[0]->data[i][0]);				\
-   v->v.color.blue  = col[2];						\
-   v->v.color.green = col[1];						\
-   v->v.color.red   = col[0];						\
-   v->v.color.alpha = col[3];						\
+   v->ui[4] = *(GLuint *)col;						\
 } while (0)
 
 #define TEX0_4								\
 do {									\
-   if (VB->TexCoordPtr[0]->size == 4) {					\
+   if ( VB->TexCoordPtr[0]->size == 4 ) {				\
       GLfloat (*tc)[4] = VB->TexCoordPtr[0]->data;			\
       v = &(RADEON_DRIVER_DATA(VB)->verts[start]);			\
-      for (i = start; i < end; i++, v++)   {				\
+      for ( i = start ; i < end ; i++, v++ )   {			\
 	 float oow = 1.0 / tc[i][3];					\
 	 v->v.rhw *= tc[i][3];						\
 	 v->v.tu0 *= oow;						\
@@ -95,10 +92,10 @@ do {									\
 
 #define TEX1_4								\
 do {									\
-   if (VB->TexCoordPtr[1]->size == 4) {					\
+   if ( VB->TexCoordPtr[1]->size == 4 ) {				\
       GLfloat (*tc)[4] = VB->TexCoordPtr[1]->data;			\
       v = &(RADEON_DRIVER_DATA(VB)->verts[start]);			\
-      for (i = start; i < end; i++, v++)   {				\
+      for ( i = start ; i < end ; i++, v++ ) {				\
 	 float oow = 1.0 / tc[i][3];					\
 	 v->v.rhw2 *= tc[i][3];						\
 	 v->v.tu1 *= oow;						\
@@ -110,10 +107,10 @@ do {									\
 #define COORD								\
 do {									\
    GLfloat *win = VB->Win.data[i];					\
-   v->v.x =                   win[0] + x_offset;			\
-   v->v.y =   radeon_height - win[1] + y_offset;			\
-   v->v.z =           scale * win[2];					\
-   v->v.rhw =     v->v.rhw2 = win[3];					\
+   v->v.x =               win[0] + xoffset;				\
+   v->v.y =             - win[1] + yoffset;				\
+   v->v.z = depth_scale * win[2];					\
+   v->v.rhw = v->v.rhw2 = win[3];					\
 } while (0)
 
 #else /* USE_RHW2 */
@@ -122,47 +119,45 @@ do {									\
 
 #define COORD								\
 do {									\
-    GLfloat *win = VB->Win.data[i];					\
-    v->v.x =                   win[0] + x_offset;			\
-    v->v.y =   radeon_height - win[1] + y_offset;			\
-    v->v.z =           scale * win[2];					\
-    v->v.rhw =                 win[3];					\
+   GLfloat *win = VB->Win.data[i];					\
+   v->v.x =               win[0] + xoffset;				\
+   v->v.y =             - win[1] + yoffset;				\
+   v->v.z = depth_scale * win[2];					\
+   v->v.rhw =             win[3];					\
 } while (0)								\
 
 #endif /* USE_RHW2 */
 
 #define NOP
 
-/* Setup the Radeon vertex buffer entries */
+
 #define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,tex1_4,spec,fog)	\
-static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
+static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
 {									\
-   radeonContextPtr      radeon_ctx = RADEON_CONTEXT(VB->ctx);		\
-   __DRIdrawablePrivate *dPriv      = radeon_ctx->driDrawable;		\
-   radeonVertexPtr       v;						\
-   GLfloat               (*tc0)[4];					\
-   GLfloat               (*tc1)[4];					\
-   GLfloat               radeon_height = dPriv->h;			\
-   GLfloat               scale = radeon_ctx->depth_scale;		\
-   GLfloat               x_offset = dPriv->x + SUBPIXEL_X;		\
-   GLfloat               y_offset = dPriv->y + SUBPIXEL_Y;		\
-   int                   i;						\
+   radeonContextPtr rmesa = RADEON_CONTEXT(VB->ctx);			\
+   __DRIdrawablePrivate *dPriv = rmesa->driDrawable;			\
+   radeonVertexPtr v;							\
+   GLfloat (*tc0)[4];							\
+   GLfloat (*tc1)[4];							\
+   const GLfloat depth_scale = rmesa->depth_scale;			\
+   const GLfloat xoffset = SUBPIXEL_X;					\
+   const GLfloat yoffset = dPriv->h + SUBPIXEL_Y;			\
+   GLint i;								\
 									\
-   (void) radeon_height; (void) radeon_ctx; (void) scale;		\
-   (void) x_offset; (void) y_offset;					\
+   (void) xoffset; (void) yoffset; (void) depth_scale;			\
 									\
-   gl_import_client_data(VB, VB->ctx->RenderFlags,			\
-			 (VB->ClipOrMask				\
-			  ? VEC_WRITABLE | VEC_GOOD_STRIDE		\
-			  : VEC_GOOD_STRIDE));				\
+   gl_import_client_data( VB, VB->ctx->RenderFlags,			\
+			  (VB->ClipOrMask				\
+			   ? VEC_WRITABLE | VEC_GOOD_STRIDE		\
+			   : VEC_GOOD_STRIDE) );			\
 									\
-   tc0 = VB->TexCoordPtr[radeon_ctx->tmu_source[0]]->data;		\
-   tc1 = VB->TexCoordPtr[radeon_ctx->tmu_source[1]]->data;		\
+   tc0 = VB->TexCoordPtr[rmesa->tmu_source[0]]->data;			\
+   tc1 = VB->TexCoordPtr[rmesa->tmu_source[1]]->data;			\
 									\
    v = &(RADEON_DRIVER_DATA(VB)->verts[start]);				\
 									\
-   if (VB->ClipOrMask == 0) {						\
-      for (i = start; i < end; i++, v++) {				\
+   if ( VB->ClipOrMask == 0 ) {						\
+      for ( i = start ; i < end ; i++, v++ ) {				\
 	 win;								\
 	 col;								\
 	 spec;								\
@@ -171,8 +166,8 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 	 tex1;								\
       }									\
    } else {								\
-      for (i = start; i < end; i++, v++) {				\
-	 if (VB->ClipMask[i] == 0) {					\
+      for ( i = start ; i < end ; i++, v++ ) {				\
+	 if ( VB->ClipMask[i] == 0 ) {					\
 	    win;							\
 	    spec;							\
 	    fog;							\
@@ -225,20 +220,23 @@ SETUPFUNC(rs_gfst0t1,	NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC, FOG)
 
 static void rs_invalid( struct vertex_buffer *VB, GLuint start, GLuint end )
 {
-   fprintf(stderr, "radeonRasterSetup(): invalid setup function\n");
+   fprintf( stderr, "radeonRasterSetup(): invalid setup function\n" );
 }
 
-typedef void (*setupFunc)(struct vertex_buffer *, GLuint, GLuint);
-static setupFunc setup_func[0x40];
+typedef void (*setupFunc)( struct vertex_buffer *, GLuint, GLuint );
+static setupFunc setup_func[RADEON_MAX_SETUPFUNC];
 
-/* Initialize the table of vertex buffer setup functions */
+
 void radeonDDSetupInit( void )
 {
-   int i;
+   GLint i;
 
-   for (i = 0; i < 0x20; i++) setup_func[i] = rs_invalid;
+   for ( i = 0 ; i < RADEON_MAX_SETUPFUNC ; i++ ) {
+      setup_func[i] = rs_invalid;
+   }
 
-   /* Functions to build vertices from scratch */
+   /* Functions to build vertices from scratch
+    */
    setup_func[RADEON_WIN_BIT|RADEON_TEX0_BIT] = rs_wt0;
    setup_func[RADEON_WIN_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT] = rs_wt0t1;
    setup_func[RADEON_WIN_BIT|RADEON_FOG_BIT|RADEON_TEX0_BIT] = rs_wft0;
@@ -256,7 +254,8 @@ void radeonDDSetupInit( void )
    setup_func[RADEON_WIN_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT] = rs_wgfst0;
    setup_func[RADEON_WIN_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT] = rs_wgfst0t1;
 
-   /* Repair functions */
+   /* Repair functions
+    */
    setup_func[RADEON_TEX0_BIT] = rs_t0;
    setup_func[RADEON_TEX0_BIT|RADEON_TEX1_BIT] = rs_t0t1;
    setup_func[RADEON_FOG_BIT] = rs_f;
@@ -276,6 +275,7 @@ void radeonDDSetupInit( void )
    setup_func[RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT] = rs_gfst0t1;
 }
 
+
 void radeonPrintSetupFlags( char *msg, GLuint flags )
 {
    fprintf( stderr, "%s: %d %s%s%s%s%s%s\n",
@@ -289,20 +289,22 @@ void radeonPrintSetupFlags( char *msg, GLuint flags )
 	    (flags & RADEON_TEX1_BIT)	? " tex-1," : "" );
 }
 
+
 /* Initialize the vertex buffer setup functions based on the current
-   rendering state */
+ * rendering state.
+ */
 void radeonDDChooseRasterSetupFunc( GLcontext *ctx )
 {
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );
-   int index = RADEON_WIN_BIT | RADEON_RGBA_BIT;
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   GLint index = RADEON_WIN_BIT | RADEON_RGBA_BIT;
 
-   radeon_ctx->vertsize = 8;
-   radeon_ctx->vc_format = RADEON_TEX0_VERTEX_FORMAT;
-   radeon_ctx->tmu_source[0] = 0;
-   radeon_ctx->tmu_source[1] = 1;
-   radeon_ctx->tex_dest[0] = RADEON_TEX0_BIT;
-   radeon_ctx->tex_dest[1] = RADEON_TEX1_BIT;
-   radeon_ctx->multitex = 0;
+   rmesa->vertsize = 8;
+   rmesa->vc_format = RADEON_TEX0_VERTEX_FORMAT;
+   rmesa->tmu_source[0] = 0;
+   rmesa->tmu_source[1] = 1;
+   rmesa->tex_dest[0] = RADEON_TEX0_BIT;
+   rmesa->tex_dest[1] = RADEON_TEX1_BIT;
+   rmesa->multitex = 0;
 
    if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
       index |= RADEON_TEX0_BIT;
@@ -310,15 +312,15 @@ void radeonDDChooseRasterSetupFunc( GLcontext *ctx )
 
    if ( ctx->Texture.ReallyEnabled & ENABLE_TEX1 ) {
       if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
-	 radeon_ctx->multitex = 1;
-	 radeon_ctx->vertsize = 10;
-	 radeon_ctx->vc_format = RADEON_TEX1_VERTEX_FORMAT;
+	 rmesa->multitex = 1;
+	 rmesa->vertsize = 10;
+	 rmesa->vc_format = RADEON_TEX1_VERTEX_FORMAT;
 	 index |= RADEON_TEX1_BIT;
       } else {
 	 /* Just a funny way of doing single texturing.
 	  */
-	 radeon_ctx->tmu_source[0] = 1;
-	 radeon_ctx->tex_dest[1] = RADEON_TEX0_BIT;
+	 rmesa->tmu_source[0] = 1;
+	 rmesa->tex_dest[1] = RADEON_TEX0_BIT;
 	 index |= RADEON_TEX0_BIT;
       }
    }
@@ -330,61 +332,64 @@ void radeonDDChooseRasterSetupFunc( GLcontext *ctx )
       index |= RADEON_FOG_BIT;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG ) {
-      fprintf( stderr, "\n" );
       radeonPrintSetupFlags( "full setup function", index );
    }
 
-   radeon_ctx->new_state |= RADEON_NEW_TEXTURE;
-   radeon_ctx->SetupIndex = index;
+   rmesa->new_state |= RADEON_NEW_TEXTURE;
+   rmesa->SetupIndex = index;
 
    ctx->Driver.RasterSetup = setup_func[index];
 }
 
-/* Check to see if any updates of the vertex buffer entries are needed */
+/* Check to see if any updates of the vertex buffer entries are needed.
+ */
 void radeonDDCheckPartialRasterSetup( GLcontext *ctx,
-				    struct gl_pipeline_stage *s )
+				      struct gl_pipeline_stage *s )
 {
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );
-   int tmp = radeon_ctx->SetupDone;
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLint tmp = rmesa->SetupDone;
 
    s->type = 0;
-   radeon_ctx->SetupDone = GL_FALSE;
+   rmesa->SetupDone = 0;
 
-   if ((ctx->Array.Summary & VERT_OBJ_ANY) == 0) return;
-   if (ctx->IndirectTriangles) return;
+   if ( (ctx->Array.Summary & VERT_OBJ_ANY) == 0 )
+      return;
 
-   radeon_ctx->SetupDone = tmp;
+   if ( ctx->IndirectTriangles )
+      return;
+
+   rmesa->SetupDone = tmp;
 }
 
-
-/* Update the vertex buffer entries, if necessary */
+/* Repair existing precalculated vertices with new data.
+ */
 void radeonDDPartialRasterSetup( struct vertex_buffer *VB )
 {
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT( VB->ctx );
-   int new = VB->pipeline->new_outputs;
-   int available = VB->pipeline->outputs;
-   int index = 0;
+   radeonContextPtr rmesa = RADEON_CONTEXT(VB->ctx);
+   GLuint new = VB->pipeline->new_outputs;
+   GLuint available = VB->pipeline->outputs;
+   GLuint index = 0;
 
-   if (new & VERT_WIN) {
+   if ( new & VERT_WIN ) {
       new = available;
       index |= RADEON_WIN_BIT | RADEON_FOG_BIT;
    }
 
-   if (new & VERT_RGBA)
+   if ( new & VERT_RGBA )
       index |= RADEON_RGBA_BIT | RADEON_SPEC_BIT;
 
-   if (new & VERT_TEX0_ANY)
+   if ( new & VERT_TEX0_ANY )
       index |= RADEON_TEX0_BIT;
 
-   if (new & VERT_TEX1_ANY)
-      index |= radeon_ctx->tex_dest[1];
+   if ( new & VERT_TEX1_ANY )
+      index |= rmesa->tex_dest[1];
 
-   if (new & VERT_FOG_COORD)
+   if ( new & VERT_FOG_COORD )
       index |= RADEON_FOG_BIT;
 
-   radeon_ctx->SetupDone &= ~index;
-   index &= radeon_ctx->SetupIndex;
-   radeon_ctx->SetupDone |= index;
+   rmesa->SetupDone &= ~index;
+   index &= rmesa->SetupIndex;
+   rmesa->SetupDone |= index;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG )
       radeonPrintSetupFlags( "partial setup function", index );
@@ -393,7 +398,6 @@ void radeonDDPartialRasterSetup( struct vertex_buffer *VB )
       setup_func[index]( VB, VB->Start, VB->Count );
 }
 
-/* Perform the raster setup for the fast path, if using CVA */
 void radeonDDDoRasterSetup( struct vertex_buffer *VB )
 {
    GLcontext *ctx = VB->ctx;
@@ -401,87 +405,85 @@ void radeonDDDoRasterSetup( struct vertex_buffer *VB )
    if ( VB->Type == VB_CVA_PRECALC ) {
       radeonDDPartialRasterSetup( VB );
    } else if ( ctx->Driver.RasterSetup ) {
-      ctx->Driver.RasterSetup( VB,
-			       VB->CopyStart,
-			       VB->Count );
+      ctx->Driver.RasterSetup( VB, VB->CopyStart, VB->Count );
    }
 }
 
-/* Resize an existing vertex buffer */
+
+/* ================================================================
+ * Hardware-format vertex buffers
+ */
+
 void radeonDDResizeVB( struct vertex_buffer *VB, GLuint size )
 {
-   radeonVertexBufferPtr radeon_vb = RADEON_DRIVER_DATA(VB);
+   radeonVertexBufferPtr rvb = RADEON_DRIVER_DATA(VB);
 
-   while ( radeon_vb->size < size )
-      radeon_vb->size *= 2;
+   while ( rvb->size < size )
+      rvb->size *= 2;
 
-   ALIGN_FREE( radeon_vb->vert_store );
-   radeon_vb->vert_store = ALIGN_MALLOC( sizeof(radeonVertex) * radeon_vb->size, 32 );
-   if ( !radeon_vb->vert_store ) {
+   ALIGN_FREE( rvb->vert_store );
+   rvb->vert_store = ALIGN_MALLOC( sizeof(radeonVertex) * rvb->size, 32 );
+   if ( !rvb->vert_store ) {
       fprintf( stderr, "Cannot allocate vertex store!  Exiting...\n" );
       exit( 1 );
    }
 
-   radeon_vb->verts = (radeonVertexPtr)radeon_vb->vert_store;
+   rvb->verts = (radeonVertexPtr)rvb->vert_store;
 
-   gl_vector1ui_free( &radeon_vb->clipped_elements );
-   gl_vector1ui_alloc( &radeon_vb->clipped_elements,
-		       VEC_WRITABLE, radeon_vb->size, 32 );
-   if ( !radeon_vb->clipped_elements.start ) {
+   gl_vector1ui_free( &rvb->clipped_elements );
+   gl_vector1ui_alloc( &rvb->clipped_elements, VEC_WRITABLE, rvb->size, 32 );
+   if ( !rvb->clipped_elements.start ) {
       fprintf( stderr, "Cannot allocate clipped elements!  Exiting...\n" );
       exit( 1 );
    }
 
    ALIGN_FREE( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)ALIGN_MALLOC( sizeof(GLubyte) * radeon_vb->size, 32 );
+   VB->ClipMask = (GLubyte *)ALIGN_MALLOC( sizeof(GLubyte) * rvb->size, 32 );
    if ( !VB->ClipMask ) {
       fprintf( stderr, "Cannot allocate clipmask!  Exiting...\n" );
       exit( 1 );
    }
 }
 
-/* Create a new device-dependent vertex buffer */
 void radeonDDRegisterVB( struct vertex_buffer *VB )
 {
-   radeonVertexBufferPtr radeon_vb;
+   radeonVertexBufferPtr rvb;
 
-   radeon_vb = (radeonVertexBufferPtr)CALLOC( sizeof(*radeon_vb) );
+   rvb = (radeonVertexBufferPtr)CALLOC( sizeof(*rvb) );
 
-   radeon_vb->size = VB->Size * 2;
-   radeon_vb->vert_store = ALIGN_MALLOC( sizeof(radeonVertex) * radeon_vb->size, 32 );
-   if ( !radeon_vb->vert_store ) {
+   rvb->size = VB->Size * 2;
+   rvb->vert_store = ALIGN_MALLOC( sizeof(radeonVertex) * rvb->size, 32 );
+   if ( !rvb->vert_store ) {
       fprintf( stderr, "Cannot allocate vertex store!  Exiting...\n" );
       exit( 1 );
    }
 
-   radeon_vb->verts = (radeonVertexPtr)radeon_vb->vert_store;
+   rvb->verts = (radeonVertexPtr)rvb->vert_store;
 
-   gl_vector1ui_alloc( &radeon_vb->clipped_elements,
-		       VEC_WRITABLE, radeon_vb->size, 32 );
-   if ( !radeon_vb->clipped_elements.start ) {
+   gl_vector1ui_alloc( &rvb->clipped_elements, VEC_WRITABLE, rvb->size, 32 );
+   if ( !rvb->clipped_elements.start ) {
       fprintf( stderr, "Cannot allocate clipped elements!  Exiting...\n" );
       exit( 1 );
    }
 
    ALIGN_FREE( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)ALIGN_MALLOC( sizeof(GLubyte) * radeon_vb->size, 32 );
+   VB->ClipMask = (GLubyte *)ALIGN_MALLOC( sizeof(GLubyte) * rvb->size, 32 );
    if ( !VB->ClipMask ) {
       fprintf( stderr, "Cannot allocate clipmask!  Exiting...\n" );
       exit( 1 );
    }
 
-   VB->driver_data = radeon_vb;
+   VB->driver_data = rvb;
 }
 
-/* Destroy a device-dependent vertex buffer */
 void radeonDDUnregisterVB( struct vertex_buffer *VB )
 {
-   radeonVertexBufferPtr radeon_vb = RADEON_DRIVER_DATA(VB);
+   radeonVertexBufferPtr rvb = RADEON_DRIVER_DATA(VB);
 
-   if ( radeon_vb ) {
-      if ( radeon_vb->vert_store ) ALIGN_FREE( radeon_vb->vert_store );
-      gl_vector1ui_free( &radeon_vb->clipped_elements );
-      FREE( radeon_vb );
+   if ( rvb ) {
+      if ( rvb->vert_store ) ALIGN_FREE( rvb->vert_store );
+      gl_vector1ui_free( &rvb->clipped_elements );
+      FREE( rvb );
       VB->driver_data = 0;
    }
 }

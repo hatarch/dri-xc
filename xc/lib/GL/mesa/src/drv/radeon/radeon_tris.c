@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,11 +25,12 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
@@ -50,26 +50,25 @@ static struct {
    quad_func		quad;
 } rast_tab[RADEON_MAX_TRIFUNC];
 
-#define RADEON_COLOR(to, from)                                             \
-do {                                                                       \
-   (to)[0] = (from)[2];                                                    \
-   (to)[1] = (from)[1];                                                    \
-   (to)[2] = (from)[0];                                                    \
-   (to)[3] = (from)[3];                                                    \
+#define RADEON_COLOR( to, from )					\
+do {									\
+   *(GLuint *)(to) = *(GLuint *)(from);					\
 } while (0)
 
-
 static void radeon_null_quad( GLcontext *ctx, GLuint v0,
-			      GLuint v1, GLuint v2, GLuint v3, GLuint pv ) {
+			      GLuint v1, GLuint v2, GLuint v3, GLuint pv )
+{
 }
 static void radeon_null_triangle( GLcontext *ctx, GLuint v0,
-				  GLuint v1, GLuint v2, GLuint pv ) {
+				  GLuint v1, GLuint v2, GLuint pv )
+{
 }
 static void radeon_null_line( GLcontext *ctx,
-			      GLuint v1, GLuint v2, GLuint pv ) {
+			      GLuint v1, GLuint v2, GLuint pv )
+{
 }
-
-static void radeon_null_points( GLcontext *ctx, GLuint first, GLuint last ) {
+static void radeon_null_points( GLcontext *ctx, GLuint first, GLuint last )
+{
 }
 
 static void radeonPrintRenderState( const char *msg, GLuint state )
@@ -116,10 +115,9 @@ static void radeonPrintRenderState( const char *msg, GLuint state )
 #include "radeon_tritmp.h"
 
 
-/* Initialize the table of points, line and triangle drawing functions */
 void radeonDDTriangleFuncsInit( void )
 {
-   int i;
+   GLint i;
 
    init();
    init_flat();
@@ -130,13 +128,12 @@ void radeonDDTriangleFuncsInit( void )
    init_twoside_offset();
    init_twoside_offset_flat();
 
-   for ( i = 0 ; i < 0x20 ; i++ ) {
-      if ( (i & (RADEON_NODRAW_BIT | RADEON_FALLBACK_BIT)) ==
-	   RADEON_NODRAW_BIT ) {
-	 rast_tab[i].points   = radeon_null_points;
-	 rast_tab[i].line     = radeon_null_line;
-	 rast_tab[i].triangle = radeon_null_triangle;
-	 rast_tab[i].quad     = radeon_null_quad;
+   for ( i = 0 ; i < RADEON_MAX_TRIFUNC ; i++ ) {
+      if ( i & RADEON_NODRAW_BIT ) {
+	 rast_tab[i].points	= radeon_null_points;
+	 rast_tab[i].line	= radeon_null_line;
+	 rast_tab[i].triangle	= radeon_null_triangle;
+	 rast_tab[i].quad	= radeon_null_quad;
       }
    }
 }
@@ -150,7 +147,7 @@ void radeonDDTriangleFuncsInit( void )
 #define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
 #define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
 #define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK)
-#define ANY_RASTER_FLAGS (/*DD_FLATSHADE |*/ DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET | DD_Z_NEVER)
+#define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET | DD_Z_NEVER)
 
 /* Setup the Point, Line, Triangle and Quad functions based on the
  * current rendering state.  Wherever possible, use the hardware to
@@ -158,12 +155,12 @@ void radeonDDTriangleFuncsInit( void )
  */
 void radeonDDChooseRenderState( GLcontext *ctx )
 {
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint flags = ctx->TriangleCaps;
-   CARD32 index = 0;
+   GLuint index = 0;
 
-   if ( radeon_ctx->Fallback ) {
-      radeon_ctx->RenderIndex = RADEON_FALLBACK_BIT;
+   if ( rmesa->Fallback ) {
+      rmesa->RenderIndex = RADEON_FALLBACK_BIT;
       return;
    }
 
@@ -174,37 +171,38 @@ void radeonDDChooseRenderState( GLcontext *ctx )
       if ( flags & DD_Z_NEVER )			index |= RADEON_NODRAW_BIT;
    }
 
-   radeon_ctx->PointsFunc = rast_tab[index].points;
-   radeon_ctx->LineFunc = rast_tab[index].line;
-   radeon_ctx->TriangleFunc = rast_tab[index].triangle;
-   radeon_ctx->QuadFunc = rast_tab[index].quad;
+   rmesa->PointsFunc = rast_tab[index].points;
+   rmesa->LineFunc = rast_tab[index].line;
+   rmesa->TriangleFunc = rast_tab[index].triangle;
+   rmesa->QuadFunc = rast_tab[index].quad;
 
-   radeon_ctx->RenderIndex = index;
-   radeon_ctx->IndirectTriangles = 0;
+   rmesa->RenderIndex = index;
+   rmesa->IndirectTriangles = 0;
 
    if ( flags & ANY_FALLBACK ) {
-      radeon_ctx->RenderIndex |= RADEON_FALLBACK_BIT;
-
       if ( flags & POINT_FALLBACK ) {
-	 radeon_ctx->PointsFunc = 0;
-	 radeon_ctx->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
+	 rmesa->RenderIndex |= RADEON_FALLBACK_BIT;
+	 rmesa->PointsFunc = 0;
+	 rmesa->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
       }
 
       if ( flags & LINE_FALLBACK ) {
-	 radeon_ctx->LineFunc = 0;
-	 radeon_ctx->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
+	 rmesa->RenderIndex |= RADEON_FALLBACK_BIT;
+	 rmesa->LineFunc = 0;
+	 rmesa->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
       }
 
       if ( flags & TRI_FALLBACK ) {
-	 radeon_ctx->TriangleFunc = 0;
-	 radeon_ctx->QuadFunc = 0;
-	 radeon_ctx->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
-					   DD_QUAD_SW_RASTERIZE);
+	 rmesa->RenderIndex |= RADEON_FALLBACK_BIT;
+	 rmesa->TriangleFunc = 0;
+	 rmesa->QuadFunc = 0;
+	 rmesa->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
+				      DD_QUAD_SW_RASTERIZE);
       }
    }
 
    if ( 0 ) {
       gl_print_tri_caps( "tricaps", ctx->TriangleCaps );
-      radeonPrintRenderState( "radeon render state", radeon_ctx->RenderIndex );
+      radeonPrintRenderState( "radeon render state", rmesa->RenderIndex );
    }
 }

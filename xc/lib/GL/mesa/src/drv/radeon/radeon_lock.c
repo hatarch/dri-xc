@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,6 +25,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
@@ -36,10 +36,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "radeon_context.h"
 #include "radeon_lock.h"
+#include "radeon_tex.h"
 
 #if DEBUG_LOCKING
 char *prevLockFile = NULL;
-int   prevLockLine = 0;
+int prevLockLine = 0;
 #endif
 
 
@@ -51,15 +52,15 @@ int   prevLockLine = 0;
  * the hardware lock when it changes the window state, this routine will
  * automatically be called after such a change.
  */
-void radeonGetLock( radeonContextPtr radeon_ctx, GLuint flags )
+void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
 {
-   __DRIdrawablePrivate *dPriv = radeon_ctx->driDrawable;
-   __DRIscreenPrivate *sPriv = radeon_ctx->driScreen;
-   RADEONSAREAPriv *sarea = radeon_ctx->sarea;
+   __DRIdrawablePrivate *dPriv = rmesa->driDrawable;
+   __DRIscreenPrivate *sPriv = rmesa->driScreen;
+   RADEONSAREAPrivPtr sarea = rmesa->sarea;
    int stamp = dPriv->lastStamp;
    int i;
 
-   drmGetLock( radeon_ctx->driFd, radeon_ctx->hHWContext, flags );
+   drmGetLock( rmesa->driFd, rmesa->hHWContext, flags );
 
    /* The window might have moved, so we might need to get new clip
     * rects.
@@ -69,26 +70,26 @@ void radeonGetLock( radeonContextPtr radeon_ctx, GLuint flags )
     * Since the hardware state depends on having the latest drawable
     * clip rects, all state checking must be done _after_ this call.
     */
-   XMESA_VALIDATE_DRAWABLE_INFO( radeon_ctx->display, sPriv, dPriv );
+   XMESA_VALIDATE_DRAWABLE_INFO( rmesa->display, sPriv, dPriv );
 
    if ( stamp != dPriv->lastStamp ) {
-      radeon_ctx->new_state |= RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
-      radeon_ctx->SetupDone = 0;
+      rmesa->new_state |= RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
+      rmesa->SetupDone = 0;
    }
 
-   radeon_ctx->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_CLIPRECTS;
+   rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_CLIPRECTS;
 
-   radeon_ctx->numClipRects = dPriv->numClipRects;
-   radeon_ctx->pClipRects = dPriv->pClipRects;
+   rmesa->numClipRects = dPriv->numClipRects;
+   rmesa->pClipRects = dPriv->pClipRects;
 
-   if ( sarea->ctxOwner != radeon_ctx->hHWContext ) {
-      sarea->ctxOwner = radeon_ctx->hHWContext;
-      radeon_ctx->dirty = RADEON_UPLOAD_ALL;
+   if ( sarea->ctxOwner != rmesa->hHWContext ) {
+      sarea->ctxOwner = rmesa->hHWContext;
+      rmesa->dirty = RADEON_UPLOAD_ALL;
    }
 
-   for ( i = 0 ; i < radeon_ctx->lastTexHeap ; i++ ) {
-      if ( sarea->texAge[i] != radeon_ctx->lastTexAge[i] ) {
-	 radeonAgeTextures( radeon_ctx, i );
+   for ( i = 0 ; i < rmesa->lastTexHeap ; i++ ) {
+      if ( sarea->texAge[i] != rmesa->lastTexAge[i] ) {
+	 radeonAgeTextures( rmesa, i );
       }
    }
 }

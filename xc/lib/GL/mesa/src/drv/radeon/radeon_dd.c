@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,11 +25,12 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
@@ -46,22 +46,24 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20001223"
+#define RADEON_DATE	"20001228"
 
 /* Return the current color buffer size */
 static void radeonDDGetBufferSize( GLcontext *ctx,
 				   GLuint *width, GLuint *height )
 {
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   *width  = radeon_ctx->driDrawable->w;
-   *height = radeon_ctx->driDrawable->h;
+   LOCK_HARDWARE( rmesa );
+   *width  = rmesa->driDrawable->w;
+   *height = rmesa->driDrawable->h;
+   UNLOCK_HARDWARE( rmesa );
 }
 
 /* Return various strings for glGetString() */
 static const GLubyte *radeonDDGetString( GLcontext *ctx, GLenum name )
 {
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    static GLubyte buffer[128];
 
    switch ( name ) {
@@ -71,12 +73,12 @@ static const GLubyte *radeonDDGetString( GLcontext *ctx, GLenum name )
    case GL_RENDERER:
       sprintf( buffer, "Mesa DRI Radeon " RADEON_DATE );
 
-      /* Append any chipset-specific information.
+      /* Append any chipset-specific information.  None yet.
        */
 
       /* Append any AGP-specific information.
        */
-      switch ( radeon_ctx->radeonScreen->AGPMode ) {
+      switch ( rmesa->radeonScreen->AGPMode ) {
       case 1:
 	 strncat( buffer, " AGP 1x", 7 );
 	 break;
@@ -119,19 +121,19 @@ static const GLubyte *radeonDDGetString( GLcontext *ctx, GLenum name )
  */
 static void radeonDDFlush( GLcontext *ctx )
 {
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   FLUSH_BATCH( radeon_ctx );
+   FLUSH_BATCH( rmesa );
 
 #if ENABLE_PERF_BOXES
-   if ( radeon_ctx->boxes ) {
-      LOCK_HARDWARE( radeon_ctx );
-      radeonPerformanceBoxesLocked( radeon_ctx );
-      UNLOCK_HARDWARE( radeon_ctx );
+   if ( rmesa->boxes ) {
+      LOCK_HARDWARE( rmesa );
+      radeonPerformanceBoxesLocked( rmesa );
+      UNLOCK_HARDWARE( rmesa );
    }
 
    /* Log the performance counters if necessary */
-   radeonPerformanceCounters( radeon_ctx );
+   radeonPerformanceCounters( rmesa );
 #endif
 }
 
@@ -140,21 +142,21 @@ static void radeonDDFlush( GLcontext *ctx )
  */
 static void radeonDDFinish( GLcontext *ctx )
 {
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
 #if ENABLE_PERF_BOXES
    /* Bump the performance counter */
-   radeon_ctx->c_drawWaits++;
+   rmesa->c_drawWaits++;
 #endif
 
    radeonDDFlush( ctx );
-   radeonWaitForIdle( radeon_ctx );
+   radeonWaitForIdle( rmesa );
 }
 
 /* Return various parameters requested by Mesa (this is deprecated) */
 static GLint radeonDDGetParameteri( const GLcontext *ctx, GLint param )
 {
-   switch (param) {
+   switch ( param ) {
    case DD_HAVE_HARDWARE_FOG:
       return 1;
    default:
@@ -165,25 +167,31 @@ static GLint radeonDDGetParameteri( const GLcontext *ctx, GLint param )
 /* Initialize the extensions supported by this driver */
 void radeonDDInitExtensions( GLcontext *ctx )
 {
-   /* FIXME: Are there other extensions to enable/disable??? */
-   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
-   gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
-   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
-   gl_extensions_disable( ctx, "ARB_imaging" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
-   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
+   gl_extensions_disable( ctx, "GL_ARB_imaging" );
+   gl_extensions_disable( ctx, "GL_ARB_texture_compression" );
+   gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
 
    if ( getenv( "LIBGL_NO_MULTITEXTURE" ) )
       gl_extensions_disable( ctx, "GL_ARB_multitexture" );
 
+   gl_extensions_disable( ctx, "GL_EXT_blend_color" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
+   gl_extensions_disable( ctx, "GL_EXT_convolution" );
+   gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
+   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
+   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
+   gl_extensions_disable( ctx, "GL_EXT_texture_env_combine" );
+   gl_extensions_disable( ctx, "GL_EXT_texture_lod_bias" );
+
+   gl_extensions_disable( ctx, "GL_HP_occlusion_test" );
+
+   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
+
    gl_extensions_disable( ctx, "GL_SGI_color_matrix" );
    gl_extensions_disable( ctx, "GL_SGI_color_table" );
    gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );
-   gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
-   gl_extensions_disable( ctx, "GL_ARB_texture_compression" );
-   gl_extensions_disable( ctx, "GL_EXT_convolution" );
 }
 
 /* Initialize the driver's misc functions */

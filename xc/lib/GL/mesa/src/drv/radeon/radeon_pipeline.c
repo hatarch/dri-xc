@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,11 +25,12 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
@@ -67,10 +67,10 @@ static struct gl_pipeline_stage radeon_fast_stage = {
  */
 GLboolean radeonDDBuildPrecalcPipeline( GLcontext *ctx )
 {
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT(ctx);
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    struct gl_pipeline *pipe = &ctx->CVA.pre;
 
-   if ( radeon_ctx->RenderIndex == 0 &&
+   if ( rmesa->RenderIndex == 0 &&
 	(ctx->Enabled & ILLEGAL_ENABLES) == 0 &&
 	(ctx->Array.Flags & (VERT_OBJ_234 |
 			     VERT_TEX0_4  |
@@ -82,15 +82,15 @@ GLboolean radeonDDBuildPrecalcPipeline( GLcontext *ctx )
       pipe->new_inputs = ctx->RenderFlags & VERT_DATA;
       pipe->ops        = pipe->stages[0]->ops;
 
-      radeon_ctx->useFastPath = GL_TRUE;
+      rmesa->OnFastPath = GL_TRUE;
       return GL_TRUE;
    }
 
-   if ( radeon_ctx->useFastPath ) {
-      radeon_ctx->useFastPath = GL_FALSE;
+   if ( rmesa->OnFastPath ) {
+      rmesa->OnFastPath = GL_FALSE;
 
-      ctx->CVA.VB->ClipOrMask   = 0;
-      ctx->CVA.VB->ClipAndMask  = CLIP_ALL_BITS;
+      ctx->CVA.VB->ClipOrMask = 0;
+      ctx->CVA.VB->ClipAndMask = CLIP_ALL_BITS;
       ctx->Array.NewArrayState |= ctx->Array.Summary;
    }
 
@@ -112,7 +112,7 @@ static void radeonDDCheckRasterSetup( GLcontext *ctx,
    d->type = PIPE_IMMEDIATE | PIPE_PRECALC;
    d->inputs = ctx->RenderFlags;
 
-   /* radeon requires an extra input:
+   /* Radeon requires an extra input:
     */
    if ( ctx->FogMode == FOG_FRAGMENT )
       d->inputs |= VERT_FOG_COORD;

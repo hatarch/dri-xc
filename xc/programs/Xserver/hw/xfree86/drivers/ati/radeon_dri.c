@@ -1,6 +1,6 @@
 /* $XFree86$ */
 /*
- * Copyright 2000 ATI Technologies Inc., Markham, Ontario, 
+ * Copyright 2000 ATI Technologies Inc., Markham, Ontario,
  *                VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -136,7 +136,11 @@ static Bool RADEONInitVisualConfigs(ScreenPtr pScreen)
 		    pConfigs[i].stencilSize    = 0;
 		pConfigs[i].auxBuffers         = 0;
 		pConfigs[i].level              = 0;
-		pConfigs[i].visualRating       = GLX_NONE_EXT;
+		if (accum || stencil) {
+		   pConfigs[i].visualRating    = GLX_SLOW_VISUAL_EXT;
+		} else {
+		   pConfigs[i].visualRating    = GLX_NONE_EXT;
+		}
 		pConfigs[i].transparentPixel   = GLX_NONE;
 		pConfigs[i].transparentRed     = 0;
 		pConfigs[i].transparentGreen   = 0;
@@ -210,7 +214,11 @@ static Bool RADEONInitVisualConfigs(ScreenPtr pScreen)
 		}
 		pConfigs[i].auxBuffers         = 0;
 		pConfigs[i].level              = 0;
-		pConfigs[i].visualRating       = GLX_NONE_EXT;
+		if (accum || stencil) {
+		   pConfigs[i].visualRating    = GLX_SLOW_VISUAL_EXT;
+		} else {
+		   pConfigs[i].visualRating    = GLX_NONE_EXT;
+		}
 		pConfigs[i].transparentPixel   = GLX_NONE;
 		pConfigs[i].transparentRed     = 0;
 		pConfigs[i].transparentGreen   = 0;
@@ -333,16 +341,12 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     pboxSave = pbox = REGION_RECTS(prgn);
     nboxSave = nbox = REGION_NUM_RECTS(prgn);
 
+    RADEONSelectBuffer(pScrn, RADEON_BACK);
     (*info->accel->SetupForSolidFill)(pScrn, 0, GXcopy, -1);
     for (; nbox; nbox--, pbox++) {
 	(*info->accel->SubsequentSolidFillRect)(pScrn,
-						pbox->x1 + info->fbX,
-						pbox->y1 + info->fbY,
-						pbox->x2 - pbox->x1,
-						pbox->y2 - pbox->y1);
-	(*info->accel->SubsequentSolidFillRect)(pScrn,
-						pbox->x1 + info->backX,
-						pbox->y1 + info->backY,
+						pbox->x1,
+						pbox->y1,
 						pbox->x2 - pbox->x1,
 						pbox->y2 - pbox->y1);
     }
@@ -350,14 +354,16 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     pbox = pboxSave;
     nbox = nboxSave;
 
+    RADEONSelectBuffer(pScrn, RADEON_DEPTH);
     (*info->accel->SetupForSolidFill)(pScrn, depth, GXcopy, -1);
     for (; nbox; nbox--, pbox++)
 	(*info->accel->SubsequentSolidFillRect)(pScrn,
-						pbox->x1 + info->depthX,
-						pbox->y1 + info->depthY,
+						pbox->x1,
+						pbox->y1,
 						pbox->x2 - pbox->x1,
 						pbox->y2 - pbox->y1);
 
+    RADEONSelectBuffer(pScrn, RADEON_FRONT);
     info->accel->NeedToSync = TRUE;
 }
 
@@ -366,9 +372,9 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
  * This routine is a modified form of XAADoBitBlt with the calls to
  * ScreenToScreenBitBlt built in. My routine has the prgnSrc as source
  * instead of destination. My origin is upside down so the ydir cases
- * are reversed. 
+ * are reversed.
  */
-static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
+static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 				 RegionPtr prgnSrc, CARD32 index)
 {
     ScreenPtr     pScreen  = pParent->drawable.pScreen;
@@ -479,7 +485,7 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 	int w     = pbox->x2 - x1 + 1;
 	int h     = pbox->y2 - y1 + 1;
 
-	if (destx < 0)                x1 -= destx, w += destx, destx = 0; 
+	if (destx < 0)                x1 -= destx, w += destx, destx = 0;
 	if (desty < 0)                y1 -= desty, h += desty, desty = 0;
 	if (destx + w > screenwidth)  w = screenwidth  - destx;
 	if (desty + h > screenheight) h = screenheight - desty;
@@ -541,6 +547,7 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 
     mode &= ~RADEON_AGP_MODE_MASK;
     switch (info->agpMode) {
+    case 4:          mode |= RADEON_AGP_4X_MODE;
     case 2:          mode |= RADEON_AGP_2X_MODE;
     case 1: default: mode |= RADEON_AGP_1X_MODE;
     }
@@ -738,7 +745,6 @@ static Bool RADEONDRIMapInit(RADEONInfoPtr info, ScreenPtr pScreen)
 /* Initialize the kernel data structures. */
 static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
-    unsigned char *RADEONMMIO = info->MMIO;
     ScrnInfoPtr   pScrn       = xf86Screens[pScreen->myNum];
     int           pitch       = pScrn->virtualX;
     int           cpp         = info->CurrentLayout.pixel_bytes;
@@ -747,7 +753,6 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
     drmInfo.is_pci              = info->IsPCI;
     drmInfo.cp_mode             = info->CPMode;
-    drmInfo.cp_secure           = info->CPSecure;
     drmInfo.agp_size            = info->agpSize*1024*1024;
     drmInfo.ring_size           = info->ringSize*1024*1024;
     drmInfo.usec_timeout        = info->CPusecTimeout;
@@ -755,35 +760,12 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     drmInfo.fb_bpp              = info->CurrentLayout.pixel_code;
     drmInfo.depth_bpp           = info->CurrentLayout.pixel_code;
 
-    drmInfo.front_offset        = (info->fbY * pitch * cpp +
-				   info->fbX * cpp);
-    drmInfo.front_pitch                = pitch;
-    drmInfo.front_x             = info->fbX;
-    drmInfo.front_y             = info->fbY;
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-               "[drm] front offset=%d pitch=%d x=%d y=%d\n",
-               drmInfo.front_offset, drmInfo.front_pitch,
-               drmInfo.front_x, drmInfo.front_y);
-
-    drmInfo.back_offset         = (info->backY * pitch * cpp +
-				   info->backX * cpp);
-    drmInfo.back_pitch          = pitch;
-    drmInfo.back_x              = info->backX;
-    drmInfo.back_y              = info->backY;
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm]  back offset=%d pitch=%d x=%d y=%d\n",
-	       drmInfo.back_offset, drmInfo.back_pitch,
-	       drmInfo.back_x, drmInfo.back_y);
-
-    drmInfo.depth_offset        = (info->depthY * pitch * cpp +
-				   info->depthX * cpp);
-    drmInfo.depth_pitch         = pitch;
-    drmInfo.depth_x             = info->depthX;
-    drmInfo.depth_y             = info->depthY;
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm] depth offset=%d pitch=%d x=%d y=%d\n",
-	       drmInfo.depth_offset, drmInfo.depth_pitch,
-	       drmInfo.depth_x, drmInfo.depth_y);
+    drmInfo.front_offset        = info->frontOffset;
+    drmInfo.front_pitch         = info->frontPitch * cpp;
+    drmInfo.back_offset         = info->backOffset;
+    drmInfo.back_pitch          = info->backPitch * cpp;
+    drmInfo.depth_offset        = info->depthOffset;
+    drmInfo.depth_pitch         = info->depthPitch * cpp;
 
     drmInfo.fb_offset           = info->LinearAddr;
     drmInfo.mmio_offset         = info->registerHandle;
@@ -791,8 +773,6 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     drmInfo.ring_rptr_offset    = info->ringReadPtrHandle;
     drmInfo.buffers_offset      = info->bufHandle;
     drmInfo.agp_textures_offset = info->agpTexHandle;
-
-    drmInfo.agp_vm_start        = INREG(RADEON_CONFIG_APER_SIZE); /* FIXME */
 
     if (drmRadeonInitCP(info->drmFD, &drmInfo) < 0) return FALSE;
 
@@ -821,12 +801,6 @@ static Bool RADEONDRIBufInit(RADEONInfoPtr info, ScreenPtr pScreen)
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[drm] Added %d %d byte vertex/indirect buffers\n",
 	       info->bufNumBufs, RADEON_BUFFER_SIZE);
-
-    if (drmMarkBufs(info->drmFD, 0.133333, 0.266666)) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[drm] Failed to mark vertex/indirect buffers list\n");
-	return FALSE;
-    }
 
     if (!(info->buffers = drmMapBufs(info->drmFD))) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
@@ -869,7 +843,7 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     RADEONDRIPtr  pRADEONDRI;
     int           major, minor, patch;
     drmVersionPtr version;
-    
+
     /* Check that the GLX, DRI, and DRM modules have been loaded by testing
      * for known symbols in each module. */
     if (!xf86LoaderCheckSymbol("GlxSetVisualConfigs")) return FALSE;
@@ -1075,24 +1049,6 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
     memset(pSAREAPriv, 0, sizeof(*pSAREAPriv));
 
     pRADEONDRI                 = (RADEONDRIPtr)info->pDRIInfo->devPrivate;
-    pRADEONDRI->registerHandle = info->registerHandle;
-    pRADEONDRI->registerSize   = info->registerSize;
-
-    pRADEONDRI->ringHandle     = info->ringHandle;
-    pRADEONDRI->ringMapSize    = info->ringMapSize;
-    pRADEONDRI->ringSize       = info->ringSize*1024*1024;
-
-    pRADEONDRI->ringReadPtrHandle = info->ringReadPtrHandle;
-    pRADEONDRI->ringReadMapSize   = info->ringReadMapSize;
-
-    pRADEONDRI->bufHandle      = info->bufHandle;
-    pRADEONDRI->bufMapSize     = info->bufMapSize;
-    pRADEONDRI->bufOffset      = info->bufStart;
-
-    pRADEONDRI->agpTexHandle   = info->agpTexHandle;
-    pRADEONDRI->agpTexMapSize  = info->agpTexMapSize;
-    pRADEONDRI->log2AGPTexGran = info->log2AGPTexGran;
-    pRADEONDRI->agpTexOffset   = info->agpTexStart;
 
     pRADEONDRI->deviceID       = info->Chipset;
     pRADEONDRI->width          = pScrn->virtualX;
@@ -1100,21 +1056,26 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
     pRADEONDRI->depth          = pScrn->depth;
     pRADEONDRI->bpp            = pScrn->bitsPerPixel;
 
-    pRADEONDRI->fbX            = info->fbX;
-    pRADEONDRI->fbY            = info->fbY;
-    pRADEONDRI->backX          = info->backX;
-    pRADEONDRI->backY          = info->backY;
-    pRADEONDRI->depthX         = info->depthX;
-    pRADEONDRI->depthY         = info->depthY;
-    pRADEONDRI->textureX       = info->textureX;
-    pRADEONDRI->textureY       = info->textureY;
-    pRADEONDRI->textureSize    = info->textureSize;
-    pRADEONDRI->log2TexGran    = info->log2TexGran;
-
     pRADEONDRI->IsPCI          = info->IsPCI;
     pRADEONDRI->AGPMode        = info->agpMode;
 
-    pRADEONDRI->CPMode         = info->CPMode;
+    pRADEONDRI->frontOffset    = info->frontOffset;
+    pRADEONDRI->frontPitch     = info->frontPitch;
+    pRADEONDRI->backOffset     = info->backOffset;
+    pRADEONDRI->backPitch      = info->backPitch;
+    pRADEONDRI->depthOffset    = info->depthOffset;
+    pRADEONDRI->depthPitch     = info->depthPitch;
+    pRADEONDRI->textureOffset  = info->textureOffset;
+    pRADEONDRI->textureSize    = info->textureSize;
+    pRADEONDRI->log2TexGran    = info->log2TexGran;
+
+    pRADEONDRI->registerHandle = info->registerHandle;
+    pRADEONDRI->registerSize   = info->registerSize;
+
+    pRADEONDRI->agpTexHandle   = info->agpTexHandle;
+    pRADEONDRI->agpTexMapSize  = info->agpTexMapSize;
+    pRADEONDRI->log2AGPTexGran = info->log2AGPTexGran;
+    pRADEONDRI->agpTexOffset   = info->agpTexStart;
 
     return TRUE;
 }

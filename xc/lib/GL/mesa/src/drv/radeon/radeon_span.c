@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,12 +25,13 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
- *   Keith Whitwell <keithw@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Keith Whitwell <keithw@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
@@ -43,36 +43,39 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define DBG 0
 
 #define LOCAL_VARS							\
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );			\
-   radeonScreenPtr radeon_scrn = radeon_ctx->radeonScreen;		\
-   __DRIdrawablePrivate *dPriv = radeon_ctx->driDrawable;		\
-   GLuint pitch = radeon_scrn->fbStride;				\
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
+   radeonScreenPtr radeonScreen = rmesa->radeonScreen;			\
+   __DRIscreenPrivate *sPriv = rmesa->driScreen;			\
+   __DRIdrawablePrivate *dPriv = rmesa->driDrawable;			\
+   GLuint pitch = radeonScreen->frontPitch * radeonScreen->cpp;		\
    GLuint height = dPriv->h;						\
-   char *buf = (char *)(radeon_scrn->fb +				\
-			radeon_ctx->drawOffset +			\
-			(dPriv->x * radeon_scrn->bpp/8) +		\
+   char *buf = (char *)(sPriv->pFB +					\
+			rmesa->drawOffset +				\
+			(dPriv->x * radeonScreen->cpp) +		\
 			(dPriv->y * pitch));				\
-   char *read_buf = (char *)(radeon_scrn->fb +				\
-			     radeon_ctx->readOffset +			\
-			     (dPriv->x * radeon_scrn->bpp/8) +		\
+   char *read_buf = (char *)(sPriv->pFB +				\
+			     rmesa->readOffset +			\
+			     (dPriv->x * radeonScreen->cpp) +		\
 			     (dPriv->y * pitch));			\
    GLushort p;								\
    (void) read_buf; (void) buf; (void) p
 
 #define LOCAL_DEPTH_VARS						\
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT(ctx);			\
-   radeonScreenPtr radeon_scrn = radeon_ctx->radeonScreen;		\
-   __DRIdrawablePrivate *dPriv = radeon_ctx->driDrawable;		\
-   GLuint pitch = radeon_scrn->fbStride;				\
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
+   radeonScreenPtr radeonScreen = rmesa->radeonScreen;			\
+   __DRIscreenPrivate *sPriv = rmesa->driScreen;			\
+   __DRIdrawablePrivate *dPriv = rmesa->driDrawable;			\
+   GLuint pitch = radeonScreen->depthPitch * radeonScreen->cpp;		\
    GLuint height = dPriv->h;						\
-   char *buf = (char *)(radeon_scrn->fb +				\
-			radeon_scrn->depthOffset +			\
-			(dPriv->x * radeon_scrn->bpp/8) +		\
+   char *buf = (char *)(sPriv->pFB +					\
+			radeonScreen->depthOffset +			\
+			(dPriv->x * radeonScreen->cpp) +		\
 			(dPriv->y * pitch));				\
    (void) buf
 
-#define INIT_MONO_PIXEL( p )						\
-   p = RADEON_CONTEXT(ctx)->Color
+#define LOCAL_STENCIL_VARS	LOCAL_DEPTH_VARS
+
+#define INIT_MONO_PIXEL( p )	p = rmesa->Color
 
 #define CLIPPIXEL( _x, _y )						\
    ((_x >= minx) && (_x < maxx) && (_y >= miny) && (_y < maxy))
@@ -88,18 +91,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
       if (_x1 + _n1 >= maxx) n1 -= (_x1 + n1 - maxx) + 1;		\
    }
 
-#define Y_FLIP( _y )	(height - _y - 1)
+#define Y_FLIP( _y )		(height - _y - 1)
 
 
 #define HW_LOCK()							\
-   radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );			\
-   FLUSH_BATCH( radeon_ctx );						\
-   LOCK_HARDWARE( radeon_ctx );						\
-   radeonWaitForIdleLocked( radeon_ctx );
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
+   FLUSH_BATCH( rmesa );						\
+   LOCK_HARDWARE( rmesa );						\
+   radeonWaitForIdleLocked( rmesa );
 
 #define HW_CLIPLOOP()							\
    do {									\
-      __DRIdrawablePrivate *dPriv = radeon_ctx->driDrawable;		\
+      __DRIdrawablePrivate *dPriv = rmesa->driDrawable;			\
       int _nc = dPriv->numClipRects;					\
 									\
       while ( _nc-- ) {							\
@@ -113,81 +116,41 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
    } while (0)
 
 #define HW_UNLOCK()							\
-   UNLOCK_HARDWARE( radeon_ctx )					\
+   UNLOCK_HARDWARE( rmesa )
 
 
 
-/* 16 bit, RGB565 color spanline and pixel functions */			\
+/* ================================================================
+ * Color buffer
+ */
+
+/* 16 bit, RGB565 color spanline and pixel functions
+ */
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLushort *)(buf + _x*2 + _y*pitch) = ((((int)r & 0xf8) << 8) |	\
 					   (((int)g & 0xfc) << 3) |	\
 					   (((int)b & 0xf8) >> 3))
 
 #define WRITE_PIXEL( _x, _y, p )					\
-    *(GLushort *)(buf + _x*2 + _y*pitch) = p
+   *(GLushort *)(buf + _x*2 + _y*pitch) = p
 
 #define READ_RGBA( rgba, _x, _y )					\
-    do {								\
-	GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);		\
-	rgba[0] = (p >> 8) & 0xf8;					\
-	rgba[1] = (p >> 3) & 0xfc;					\
-	rgba[2] = (p << 3) & 0xf8;					\
-	rgba[3] = 0xff;							\
-    } while (0)
+   do {									\
+      GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);		\
+      rgba[0] = (p >> 8) & 0xf8;					\
+      rgba[1] = (p >> 3) & 0xfc;					\
+      rgba[2] = (p << 3) & 0xf8;					\
+      rgba[3] = 0xff;							\
+      if ( rgba[0] & 0x08 ) rgba[0] |= 0x07;				\
+      if ( rgba[1] & 0x04 ) rgba[1] |= 0x03;				\
+      if ( rgba[2] & 0x08 ) rgba[2] |= 0x07;				\
+   } while (0)
 
 #define TAG(x) radeon##x##_RGB565
 #include "spantmp.h"
 
-
-
-/* 15 bit, ARGB1555 color spanline and pixel functions */
-#define WRITE_RGBA( _x, _y, r, g, b, a )				\
-   *(GLushort *)(buf + _x*2 + _y*pitch) = (((r & 0xf8) << 7) |		\
-					   ((g & 0xf8) << 2) |		\
-					   ((b & 0xf8) >> 3) |		\
-					   ((a) ? 0x8000 : 0))
-
-#define WRITE_PIXEL( _x, _y, p )					\
-    *(GLushort *)(buf + _x*2 + _y*pitch) = p
-
-#define READ_RGBA( rgba, _x, _y )					\
-    do {								\
-	GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);		\
-	rgba[0] = (p >> 7) & 0xf8;					\
-	rgba[1] = (p >> 2) & 0xf8;					\
-	rgba[2] = (p << 3) & 0xf8;					\
-	rgba[3] = (p & 0x8000) ? 0xff : 0;				\
-    } while (0)
-
-#define TAG(x) radeon##x##_ARGB1555
-#include "spantmp.h"
-
-
-
-/* 24 bit, RGB888 color spanline and pixel functions */
-#define WRITE_RGBA( _x, _y, r, g, b, a )				\
-   *(GLuint *)(buf + _x*3 + _y*pitch) = ((b << 0) |			\
-					 (g << 8) |			\
-					 (r << 16))
-
-#define WRITE_PIXEL( _x, _y, p )					\
-   *(GLuint *)(buf + _x*3 + _y*pitch) = p
-
-#define READ_RGBA( rgba, _x, _y )					\
-do {									\
-   GLuint p = *(GLuint *)(read_buf + _x*3 + _y*pitch);			\
-   rgba[0] = (p >> 16) & 0xff;						\
-   rgba[1] = (p >> 8)  & 0xff;						\
-   rgba[2] = (p >> 0)  & 0xff;						\
-   rgba[3] = 0xff;							\
-} while (0)
-
-#define TAG(x) radeon##x##_RGB888
-#include "spantmp.h"
-
-
-
-/* 32 bit, ARGB8888 color spanline and pixel functions */
+/* 32 bit, ARGB8888 color spanline and pixel functions
+ */
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLuint *)(buf + _x*4 + _y*pitch) = ((b <<  0) |			\
 					 (g <<  8) |			\
@@ -211,130 +174,122 @@ do {									\
 
 
 
-/* 16 bit depthbuffer functions */
+/* ================================================================
+ * Depth buffer
+ */
+
+/* 16-bit depth buffer functions
+ */
 #define WRITE_DEPTH( _x, _y, d )					\
-    *(GLushort *)(buf + _x*2 + _y*pitch) = d;
+   *(GLushort *)(buf + _x*2 + _y*pitch) = d;
 
 #define READ_DEPTH( d, _x, _y )						\
-    d = *(GLushort *)(buf + _x*2 + _y*pitch)
+   d = *(GLushort *)(buf + _x*2 + _y*pitch)
 
 #define TAG(x) radeon##x##_16
 #include "depthtmp.h"
 
-
-
-/* 24 bit depth, 8 bit stencil depthbuffer functions */
+/* 24 bit depth, 8 bit stencil depthbuffer functions
+ */
 #define WRITE_DEPTH( _x, _y, d )					\
 do {									\
-   GLuint _d = *(GLuint *)(buf + _x*4 + _y*pitch);			\
-   _d &= 0xff000000;							\
-   _d |= (d & 0x00ffffff);						\
-   *(GLuint *)(buf + _x*4 + _y*pitch) = _d;				\
+   GLuint tmp = *(GLuint *)(buf + _x*4 + _y*pitch);			\
+   tmp &= 0xff000000;							\
+   tmp |= ((d) & 0x00ffffff);						\
+   *(GLuint *)(buf + _x*4 + _y*pitch) = tmp;				\
 } while (0)
 
 #define READ_DEPTH( d, _x, _y )						\
-    d = *(GLuint *)(buf + _x*4 + _y*pitch) & 0x00ffffff;
+   d = *(GLuint *)(buf + _x*4 + _y*pitch) & 0x00ffffff;
 
 #define TAG(x) radeon##x##_24_8
 #include "depthtmp.h"
 
 
+/* ================================================================
+ * Stencil buffer
+ */
 
-/* 32 bit depthbuffer functions */
-#define WRITE_DEPTH( _x, _y, d )					\
-    *(GLuint *)(buf + _x*4 + _y*pitch) = d
+/* 24 bit depth, 8 bit stencil depthbuffer functions
+ */
+#define WRITE_STENCIL( _x, _y, d )					\
+do {									\
+   GLuint tmp = *(GLuint *)(buf + _x*4 + _y*pitch);			\
+   tmp &= 0x00ffffff;							\
+   tmp |= (((d) & 0xff) << 24);						\
+   *(GLuint *)(buf + _x*4 + _y*pitch) = tmp;				\
+} while (0)
 
-#define READ_DEPTH( d, _x, _y )						\
-    d = *(GLuint *)(buf + _x*4 + _y*pitch)
+#define READ_STENCIL( d, _x, _y )					\
+do {									\
+   GLuint tmp = *(GLuint *)(buf + _x*4 + _y*pitch);			\
+   tmp &= 0xff000000;							\
+   d = tmp >> 24;							\
+} while (0)
 
-#define TAG(x) radeon##x##_32
-#include "depthtmp.h"
+#define TAG(x) radeon##x##_24_8
+#include "stenciltmp.h"
 
 
 
 void radeonDDInitSpanFuncs( GLcontext *ctx )
 {
-    radeonContextPtr radeon_ctx = RADEON_CONTEXT( ctx );
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-    switch ( radeon_ctx->BufferSize ) {
-    case 8: /* Color Index mode not supported */
-	break;
+   switch ( rmesa->radeonScreen->cpp ) {
+   case 2:
+      ctx->Driver.WriteRGBASpan		= radeonWriteRGBASpan_RGB565;
+      ctx->Driver.WriteRGBSpan		= radeonWriteRGBSpan_RGB565;
+      ctx->Driver.WriteMonoRGBASpan	= radeonWriteMonoRGBASpan_RGB565;
+      ctx->Driver.WriteRGBAPixels	= radeonWriteRGBAPixels_RGB565;
+      ctx->Driver.WriteMonoRGBAPixels	= radeonWriteMonoRGBAPixels_RGB565;
+      ctx->Driver.ReadRGBASpan		= radeonReadRGBASpan_RGB565;
+      ctx->Driver.ReadRGBAPixels	= radeonReadRGBAPixels_RGB565;
+      break;
 
-    case 15:
-	ctx->Driver.WriteRGBASpan       = radeonWriteRGBASpan_ARGB1555;
-	ctx->Driver.WriteRGBSpan        = radeonWriteRGBSpan_ARGB1555;
-	ctx->Driver.WriteMonoRGBASpan   = radeonWriteMonoRGBASpan_ARGB1555;
-	ctx->Driver.WriteRGBAPixels     = radeonWriteRGBAPixels_ARGB1555;
-	ctx->Driver.WriteMonoRGBAPixels = radeonWriteMonoRGBAPixels_ARGB1555;
-	ctx->Driver.ReadRGBASpan        = radeonReadRGBASpan_ARGB1555;
-	ctx->Driver.ReadRGBAPixels      = radeonReadRGBAPixels_ARGB1555;
-	break;
+   case 4:
+      ctx->Driver.WriteRGBASpan		= radeonWriteRGBASpan_ARGB8888;
+      ctx->Driver.WriteRGBSpan		= radeonWriteRGBSpan_ARGB8888;
+      ctx->Driver.WriteMonoRGBASpan	= radeonWriteMonoRGBASpan_ARGB8888;
+      ctx->Driver.WriteRGBAPixels	= radeonWriteRGBAPixels_ARGB8888;
+      ctx->Driver.WriteMonoRGBAPixels	= radeonWriteMonoRGBAPixels_ARGB8888;
+      ctx->Driver.ReadRGBASpan		= radeonReadRGBASpan_ARGB8888;
+      ctx->Driver.ReadRGBAPixels	= radeonReadRGBAPixels_ARGB8888;
+      break;
 
-    case 16:
-	ctx->Driver.WriteRGBASpan       = radeonWriteRGBASpan_RGB565;
-	ctx->Driver.WriteRGBSpan        = radeonWriteRGBSpan_RGB565;
-	ctx->Driver.WriteMonoRGBASpan   = radeonWriteMonoRGBASpan_RGB565;
-	ctx->Driver.WriteRGBAPixels     = radeonWriteRGBAPixels_RGB565;
-	ctx->Driver.WriteMonoRGBAPixels = radeonWriteMonoRGBAPixels_RGB565;
-	ctx->Driver.ReadRGBASpan        = radeonReadRGBASpan_RGB565;
-	ctx->Driver.ReadRGBAPixels      = radeonReadRGBAPixels_RGB565;
-	break;
+   default:
+      break;
+   }
+
+   switch ( rmesa->glCtx->Visual->DepthBits ) {
+   case 16:
+      ctx->Driver.ReadDepthSpan		= radeonReadDepthSpan_16;
+      ctx->Driver.WriteDepthSpan	= radeonWriteDepthSpan_16;
+      ctx->Driver.ReadDepthPixels	= radeonReadDepthPixels_16;
+      ctx->Driver.WriteDepthPixels	= radeonWriteDepthPixels_16;
+      break;
 
     case 24:
-	ctx->Driver.WriteRGBASpan       = radeonWriteRGBASpan_RGB888;
-	ctx->Driver.WriteRGBSpan        = radeonWriteRGBSpan_RGB888;
-	ctx->Driver.WriteMonoRGBASpan   = radeonWriteMonoRGBASpan_RGB888;
-	ctx->Driver.WriteRGBAPixels     = radeonWriteRGBAPixels_RGB888;
-	ctx->Driver.WriteMonoRGBAPixels = radeonWriteMonoRGBAPixels_RGB888;
-	ctx->Driver.ReadRGBASpan        = radeonReadRGBASpan_RGB888;
-	ctx->Driver.ReadRGBAPixels      = radeonReadRGBAPixels_RGB888;
-	break;
+	ctx->Driver.ReadDepthSpan	= radeonReadDepthSpan_24_8;
+	ctx->Driver.WriteDepthSpan	= radeonWriteDepthSpan_24_8;
+	ctx->Driver.ReadDepthPixels	= radeonReadDepthPixels_24_8;
+	ctx->Driver.WriteDepthPixels	= radeonWriteDepthPixels_24_8;
 
-    case 32:
-	ctx->Driver.WriteRGBASpan       = radeonWriteRGBASpan_ARGB8888;
-	ctx->Driver.WriteRGBSpan        = radeonWriteRGBSpan_ARGB8888;
-	ctx->Driver.WriteMonoRGBASpan   = radeonWriteMonoRGBASpan_ARGB8888;
-	ctx->Driver.WriteRGBAPixels     = radeonWriteRGBAPixels_ARGB8888;
-	ctx->Driver.WriteMonoRGBAPixels = radeonWriteMonoRGBAPixels_ARGB8888;
-	ctx->Driver.ReadRGBASpan        = radeonReadRGBASpan_ARGB8888;
-	ctx->Driver.ReadRGBAPixels      = radeonReadRGBAPixels_ARGB8888;
+	ctx->Driver.ReadStencilSpan	= radeonReadStencilSpan_24_8;
+	ctx->Driver.WriteStencilSpan	= radeonWriteStencilSpan_24_8;
+	ctx->Driver.ReadStencilPixels	= radeonReadStencilPixels_24_8;
+	ctx->Driver.WriteStencilPixels	= radeonWriteStencilPixels_24_8;
 	break;
 
     default:
 	break;
     }
 
-    switch ( radeon_ctx->DepthSize ) {
-    case 16:
-	ctx->Driver.ReadDepthSpan       = radeonReadDepthSpan_16;
-	ctx->Driver.WriteDepthSpan      = radeonWriteDepthSpan_16;
-	ctx->Driver.ReadDepthPixels     = radeonReadDepthPixels_16;
-	ctx->Driver.WriteDepthPixels    = radeonWriteDepthPixels_16;
-	break;
-
-    case 24:
-	ctx->Driver.ReadDepthSpan       = radeonReadDepthSpan_24_8;
-	ctx->Driver.WriteDepthSpan      = radeonWriteDepthSpan_24_8;
-	ctx->Driver.ReadDepthPixels     = radeonReadDepthPixels_24_8;
-	ctx->Driver.WriteDepthPixels    = radeonWriteDepthPixels_24_8;
-	break;
-
-    case 32:
-	ctx->Driver.ReadDepthSpan       = radeonReadDepthSpan_32;
-	ctx->Driver.WriteDepthSpan      = radeonWriteDepthSpan_32;
-	ctx->Driver.ReadDepthPixels     = radeonReadDepthPixels_32;
-	ctx->Driver.WriteDepthPixels    = radeonWriteDepthPixels_32;
-	break;
-
-    default:
-	break;
-    }
-
-    ctx->Driver.WriteCI8Span      = NULL;
-    ctx->Driver.WriteCI32Span     = NULL;
-    ctx->Driver.WriteMonoCISpan   = NULL;
-    ctx->Driver.WriteCI32Pixels   = NULL;
-    ctx->Driver.WriteMonoCIPixels = NULL;
-    ctx->Driver.ReadCI32Span      = NULL;
-    ctx->Driver.ReadCI32Pixels    = NULL;
+    ctx->Driver.WriteCI8Span		= NULL;
+    ctx->Driver.WriteCI32Span		= NULL;
+    ctx->Driver.WriteMonoCISpan		= NULL;
+    ctx->Driver.WriteCI32Pixels		= NULL;
+    ctx->Driver.WriteMonoCIPixels	= NULL;
+    ctx->Driver.ReadCI32Span		= NULL;
+    ctx->Driver.ReadCI32Pixels		= NULL;
 }

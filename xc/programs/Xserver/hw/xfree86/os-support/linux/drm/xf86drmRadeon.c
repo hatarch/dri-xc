@@ -22,7 +22,9 @@
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
  *
- * Author: Kevin E. Martin <martin@valinux.com>
+ * Authors:
+ *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 /* $XFree86$ */
@@ -82,246 +84,267 @@ extern int xf86RemoveSIGIOHandler(int fd);
 
 int drmRadeonInitCP( int fd, drmRadeonInit *info )
 {
-    drm_radeon_init_t init;
+   drm_radeon_init_t init;
 
-    memset( &init, 0, sizeof(drm_radeon_init_t) );
+   memset( &init, 0, sizeof(drm_radeon_init_t) );
 
-    init.func			= RADEON_INIT_CP;
-    init.sarea_priv_offset	= info->sarea_priv_offset;
-    init.is_pci			= info->is_pci;
-    init.cp_mode		= info->cp_mode;
-    init.cp_secure		= info->cp_secure;
-    init.agp_size		= info->agp_size;
-    init.ring_size		= info->ring_size;
-    init.usec_timeout		= info->usec_timeout;
+   init.func			= RADEON_INIT_CP;
+   init.sarea_priv_offset	= info->sarea_priv_offset;
+   init.is_pci			= info->is_pci;
+   init.cp_mode			= info->cp_mode;
+   init.agp_size		= info->agp_size;
+   init.ring_size		= info->ring_size;
+   init.usec_timeout		= info->usec_timeout;
 
-    init.fb_bpp			= info->fb_bpp;
-    init.depth_bpp		= info->depth_bpp;
+   init.fb_bpp			= info->fb_bpp;
+   init.front_offset		= info->front_offset;
+   init.front_pitch		= info->front_pitch;
+   init.back_offset		= info->back_offset;
+   init.back_pitch		= info->back_pitch;
 
-    init.front_offset		= info->front_offset;
-    init.front_pitch		= info->front_pitch;
-    init.front_x		= info->front_x;
-    init.front_y		= info->front_y;
+   init.depth_bpp		= info->depth_bpp;
+   init.depth_offset		= info->depth_offset;
+   init.depth_pitch		= info->depth_pitch;
 
-    init.back_offset		= info->back_offset;
-    init.back_pitch		= info->back_pitch;
-    init.back_x			= info->back_x;
-    init.back_y			= info->back_y;
+   init.fb_offset		= info->fb_offset;
+   init.mmio_offset		= info->mmio_offset;
+   init.ring_offset		= info->ring_offset;
+   init.ring_rptr_offset	= info->ring_rptr_offset;
+   init.buffers_offset		= info->buffers_offset;
+   init.agp_textures_offset	= info->agp_textures_offset;
 
-    init.depth_offset		= info->depth_offset;
-    init.depth_pitch		= info->depth_pitch;
-    init.depth_x		= info->depth_x;
-    init.depth_y		= info->depth_y;
-
-    init.fb_offset		= info->fb_offset;
-    init.mmio_offset		= info->mmio_offset;
-    init.ring_offset		= info->ring_offset;
-    init.ring_rptr_offset	= info->ring_rptr_offset;
-    init.buffers_offset		= info->buffers_offset;
-    init.agp_textures_offset	= info->agp_textures_offset;
-
-    init.agp_vm_start		= info->agp_vm_start;
-
-    if ( ioctl( fd, DRM_IOCTL_RADEON_CP_INIT, &init ) ) {
-	return -errno;
-    } else {
-	return 0;
-    }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_CP_INIT, &init ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
 int drmRadeonCleanupCP( int fd )
 {
-    drm_radeon_init_t init;
+   drm_radeon_init_t init;
 
-    memset( &init, 0, sizeof(drm_radeon_init_t) );
+   memset( &init, 0, sizeof(drm_radeon_init_t) );
 
-    init.func = RADEON_CLEANUP_CP;
+   init.func = RADEON_CLEANUP_CP;
 
-    if ( ioctl( fd, DRM_IOCTL_RADEON_CP_INIT, &init ) ) {
-	return -errno;
-    } else {
-	return 0;
+   if ( ioctl( fd, DRM_IOCTL_RADEON_CP_INIT, &init ) ) {
+      return -errno;
+   } else {
+      return 0;
    }
 }
 
 int drmRadeonStartCP( int fd )
 {
-    if ( ioctl( fd, DRM_IOCTL_RADEON_CP_START, NULL ) ) {
-	return -errno;
-    } else {
-	return 0;
-    }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_CP_START, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
 int drmRadeonStopCP( int fd )
 {
-    drm_radeon_cp_stop_t stop;
-    int ret, i = 0;
+   drm_radeon_cp_stop_t stop;
+   int ret, i = 0;
 
-    stop.flush = 1;
-    stop.idle = 1;
+   stop.flush = 1;
+   stop.idle = 1;
 
-    ret = ioctl( fd, DRM_IOCTL_RADEON_CP_STOP, &stop );
+   ret = ioctl( fd, DRM_IOCTL_RADEON_CP_STOP, &stop );
 
-    if ( ret && errno != EBUSY )
-	return -errno;
+   if ( ret && errno != EBUSY )
+      return -errno;
 
-    stop.flush = 0;
+   stop.flush = 0;
 
-    do {
-	ret = ioctl( fd, DRM_IOCTL_RADEON_CP_STOP, &stop );
-    } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
+   do {
+      ret = ioctl( fd, DRM_IOCTL_RADEON_CP_STOP, &stop );
+   } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
 
-    if ( ret && errno != EBUSY )
-	return -errno;
+   if ( ret && errno != EBUSY )
+      return -errno;
 
-    stop.idle = 0;
+   stop.idle = 0;
 
-    if ( ioctl( fd, DRM_IOCTL_RADEON_CP_STOP, &stop ) ) {
-	return -errno;
-    } else {
-	return 0;
-    }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_CP_STOP, &stop ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
 int drmRadeonResetCP( int fd )
 {
-    if ( ioctl( fd, DRM_IOCTL_RADEON_CP_RESET, NULL ) ) {
-	return -errno;
-    } else {
-	return 0;
-    }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_CP_RESET, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
 int drmRadeonWaitForIdleCP( int fd )
 {
-    int ret, i = 0;
+   int ret, i = 0;
 
-    do {
-	ret = ioctl( fd, DRM_IOCTL_RADEON_CP_IDLE, NULL );
-    } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
+   do {
+      ret = ioctl( fd, DRM_IOCTL_RADEON_CP_IDLE, NULL );
+   } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
 
-    if ( ret == 0 ) {
-	return 0;
-    } else {
-	return -errno;
-    }
+   if ( ret == 0 ) {
+      return 0;
+   } else {
+      return -errno;
+   }
 }
 
 int drmRadeonEngineReset( int fd )
 {
-    if ( ioctl( fd, DRM_IOCTL_RADEON_RESET, NULL ) ) {
-	return -errno;
-    } else {
-	return 0;
-    }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_RESET, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmRadeonPageFlip( int fd, int enable )
+{
+   drm_radeon_pageflip_t p;
+
+   if ( enable ) {
+      p.func = RADEON_INIT_PAGEFLIP;
+   } else {
+      p.func = RADEON_CLEANUP_PAGEFLIP;
+   }
+
+   if ( ioctl( fd, DRM_IOCTL_RADEON_PAGEFLIP, &p ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
 int drmRadeonSwapBuffers( int fd )
 {
-    if ( ioctl( fd, DRM_IOCTL_RADEON_CP_SWAP, NULL ) ) {
-	return -errno;
-    } else {
-	return 0;
-    }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_SWAP, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
 int drmRadeonClear( int fd, unsigned int flags,
 		    int x, int y, int w, int h,
-		    unsigned int clear_color, unsigned int clear_depth,
-		    unsigned int color_mask, unsigned int depth_mask )
+		    unsigned int clear_color,
+		    unsigned int clear_depth )
 {
-    drm_radeon_clear_t clear;
+   drm_radeon_clear_t clear;
 
-    clear.flags = flags;
-    clear.x = x;
-    clear.y = y;
-    clear.w = w;
-    clear.h = h;
-    clear.clear_color = clear_color;
-    clear.clear_depth = clear_depth;
-    clear.color_mask = color_mask;
-    clear.depth_mask = depth_mask;
+   clear.flags = flags;
+   clear.x = x;
+   clear.y = y;
+   clear.w = w;
+   clear.h = h;
+   clear.clear_color = clear_color;
+   clear.clear_depth = clear_depth;
 
-    if ( ioctl( fd, DRM_IOCTL_RADEON_CP_CLEAR, &clear ) < 0 ) {
-	return -errno;
-    } else {
-	return 0;
-    }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_CLEAR, &clear ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
 int drmRadeonFlushVertexBuffer( int fd, int prim, int index,
 				int count, int discard )
 {
-    drm_radeon_vertex_t v;
+   drm_radeon_vertex_t v;
 
-    v.prim = prim;
-    v.idx = index;
-    v.count = count;
-    v.discard = discard;
+   v.prim = prim;
+   v.idx = index;
+   v.count = count;
+   v.discard = discard;
 
-    if ( ioctl( fd, DRM_IOCTL_RADEON_CP_VERTEX, &v ) < 0 ) {
-	return -errno;
-    } else {
-	return 0;
-    }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_VERTEX, &v ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
 int drmRadeonFlushIndices( int fd, int prim, int index,
 			   int start, int end, int discard )
 {
-    drm_radeon_indices_t elts;
+   drm_radeon_indices_t elts;
 
-    elts.prim = prim;
-    elts.idx = index;
-    elts.start = start;
-    elts.end = end;
-    elts.discard = discard;
+   elts.prim = prim;
+   elts.idx = index;
+   elts.start = start;
+   elts.end = end;
+   elts.discard = discard;
 
-    if ( ioctl( fd, DRM_IOCTL_RADEON_CP_INDICES, &elts ) < 0 ) {
-	return -errno;
-    } else {
-	return 0;
-    }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_INDICES, &elts ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
-int drmRadeonTextureBlit( int fd, int offset, int pitch, int format,
-			  drmRadeonBlitRectPtr rects, int count )
+int drmRadeonTextureBlit( int fd, int index,
+			  int offset, int pitch, int format,
+			  int x, int y, int width, int height )
 {
-    drm_radeon_blit_t blit;
+   drm_radeon_blit_t blit;
 
-    blit.offset = offset;
-    blit.pitch = pitch;
-    blit.format = format;
-    blit.rects = (drm_radeon_blit_rect_t *) rects;
-    blit.count = count;
+   blit.idx = index;
+   blit.offset = offset;
+   blit.pitch = pitch;
+   blit.format = format;
+   blit.x = x;
+   blit.y = y;
+   blit.width = width;
+   blit.height = height;
 
-    if ( ioctl( fd, DRM_IOCTL_RADEON_CP_BLIT, &blit ) < 0 ) {
-	return -errno;
-    } else {
-	return 0;
-    }
+   if ( ioctl( fd, DRM_IOCTL_RADEON_BLIT, &blit ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmRadeonPolygonStipple( int fd, unsigned int *mask )
+{
+   drm_radeon_stipple_t stipple;
+
+   stipple.mask = mask;
+
+   if ( ioctl( fd, DRM_IOCTL_RADEON_STIPPLE, &stipple ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
 int drmRadeonSubmitPacket( int fd, void *buffer, int *count, int flags )
 {
-    drm_radeon_packet_t packet;
-    int ret;
+   drm_radeon_packet_t packet;
+   int ret;
 
-    memset( &packet, 0, sizeof(drm_radeon_packet_t) );
+   memset( &packet, 0, sizeof(drm_radeon_packet_t) );
 
-    packet.count = *count;
-    packet.flags = flags;
+   packet.count = *count;
+   packet.flags = flags;
 
-    while (packet.count > 0) {
-	packet.buffer = (unsigned int *)buffer + (*count - packet.count);
-	ret = ioctl(fd, DRM_IOCTL_RADEON_CP_PACKET, &packet);
-	if (ret < 0 && ret != -EAGAIN) {
-	    *count = packet.count;
-	    return -errno;
-	}
-    }
+   while (packet.count > 0) {
+      packet.buffer = (unsigned int *)buffer + (*count - packet.count);
+      ret = ioctl(fd, DRM_IOCTL_RADEON_PACKET, &packet);
+      if (ret < 0 && ret != -EAGAIN) {
+	 *count = packet.count;
+	 return -errno;
+      }
+   }
 
-    *count = 0;
-    return 0;
+   *count = 0;
+   return 0;
 }

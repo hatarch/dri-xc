@@ -78,6 +78,7 @@
 #ifdef XF86DRI
 #define _XF86DRI_SERVER_
 #include "radeon_dri.h"
+#include "radeon_sarea.h"
 #endif
 
 				/* Line support */
@@ -969,22 +970,25 @@ static void RADEONCPSetupForSolidFill(ScrnInfoPtr pScrn,
     RADEONInfoPtr info  = RADEONPTR(pScrn);
     int           count;
     int           ret;
-    CARD32        packet[8];
+    CARD32        packet[10];
 
     /* FIXME: This could be cleaned up with appropriate macros */
     packet[0] = RADEON_CP_PACKET0 | (RADEON_DP_GUI_MASTER_CNTL >> 2);
     packet[1] = (info->dp_gui_master_cntl
+		 | RADEON_GMC_DST_PITCH_OFFSET_CNTL
 		 | RADEON_GMC_BRUSH_SOLID_COLOR
 		 | RADEON_GMC_SRC_DATATYPE_COLOR
 		 | RADEON_ROP[rop].pattern);
-    packet[2] = RADEON_CP_PACKET0 | (RADEON_DP_BRUSH_FRGD_CLR >> 2);
-    packet[3] = color;
-    packet[4] = RADEON_CP_PACKET0 | (RADEON_DP_WRITE_MASK >> 2);
-    packet[5] = planemask;
-    packet[6] = RADEON_CP_PACKET0 | (RADEON_DP_CNTL >> 2);
-    packet[7] = RADEON_DST_X_LEFT_TO_RIGHT | RADEON_DST_Y_TOP_TO_BOTTOM;
+    packet[2] = RADEON_CP_PACKET0 | (RADEON_DST_PITCH_OFFSET >> 2);
+    packet[3] = info->dst_pitch_offset;
+    packet[4] = RADEON_CP_PACKET0 | (RADEON_DP_BRUSH_FRGD_CLR >> 2);
+    packet[5] = color;
+    packet[6] = RADEON_CP_PACKET0 | (RADEON_DP_WRITE_MASK >> 2);
+    packet[7] = planemask;
+    packet[8] = RADEON_CP_PACKET0 | (RADEON_DP_CNTL >> 2);
+    packet[9] = RADEON_DST_X_LEFT_TO_RIGHT | RADEON_DST_Y_TOP_TO_BOTTOM;
 
-    count = 8;
+    count = 10;
 
     if ((ret = drmRadeonSubmitPacket(info->drmFD, packet, &count, 0))) {
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -1030,36 +1034,39 @@ static void RADEONCPSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
     RADEONInfoPtr info  = RADEONPTR(pScrn);
     int           count;
     int           ret;
-    CARD32        packet[12];
+    CARD32        packet[14];
 
     /* FIXME: This could be cleaned up with appropriate macros */
     info->xdir = xdir;
     info->ydir = ydir;
     packet[0] = RADEON_CP_PACKET0 | (RADEON_DP_GUI_MASTER_CNTL >> 2);
     packet[1] = (info->dp_gui_master_cntl
+		 | RADEON_GMC_DST_PITCH_OFFSET_CNTL
 		 | RADEON_GMC_BRUSH_NONE
 		 | RADEON_GMC_SRC_DATATYPE_COLOR
 		 | RADEON_ROP[rop].rop
 		 | RADEON_DP_SRC_SOURCE_MEMORY);
-    packet[2] = RADEON_CP_PACKET0 | (RADEON_DP_WRITE_MASK >> 2);
-    packet[3] = planemask;
-    packet[4] = RADEON_CP_PACKET0 | (RADEON_DP_CNTL >> 2);
-    packet[5] = ((xdir >= 0 ? RADEON_DST_X_LEFT_TO_RIGHT : 0) |
+    packet[2] = RADEON_CP_PACKET0 | (RADEON_DST_PITCH_OFFSET >> 2);
+    packet[3] = info->dst_pitch_offset;
+    packet[4] = RADEON_CP_PACKET0 | (RADEON_DP_WRITE_MASK >> 2);
+    packet[5] = planemask;
+    packet[6] = RADEON_CP_PACKET0 | (RADEON_DP_CNTL >> 2);
+    packet[7] = ((xdir >= 0 ? RADEON_DST_X_LEFT_TO_RIGHT : 0) |
 		 (ydir >= 0 ? RADEON_DST_Y_TOP_TO_BOTTOM : 0));
 
-    count = 6;
+    count = 8;
 
     if (trans_color != -1) {
 				/* Set up for transparency */
-	packet[6] = RADEON_CP_PACKET0 | (RADEON_CLR_CMP_CLR_SRC >> 2);
-	packet[7] = trans_color;
-	packet[8] = RADEON_CP_PACKET0 | (RADEON_CLR_CMP_MASK >> 2);
-	packet[9] = RADEON_CLR_CMP_MSK;
+	packet[8] = RADEON_CP_PACKET0 | (RADEON_CLR_CMP_CLR_SRC >> 2);
+	packet[9] = trans_color;
+	packet[10] = RADEON_CP_PACKET0 | (RADEON_CLR_CMP_MASK >> 2);
+	packet[11] = RADEON_CLR_CMP_MSK;
 	/* Mmmm, Seems as though the transparency compare is opposite to r128
 	 * It should only draw when source != trans_color,
 	 * this is the opposite of that. */
-	packet[10] = RADEON_CP_PACKET0 | (RADEON_CLR_CMP_CNTL >> 2);
-	packet[11] = RADEON_SRC_CMP_EQ_COLOR | RADEON_CLR_CMP_SRC_SOURCE;
+	packet[12] = RADEON_CP_PACKET0 | (RADEON_CLR_CMP_CNTL >> 2);
+	packet[13] = RADEON_SRC_CMP_EQ_COLOR | RADEON_CLR_CMP_SRC_SOURCE;
 
 	count += 6;
     }
@@ -1097,6 +1104,24 @@ static void RADEONCPSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
     if ((ret = drmRadeonSubmitPacket(info->drmFD, packet, &count, 0))) {
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		   "Submit packet failed (ret = %d)\n", ret);
+    }
+}
+
+void RADEONSelectBuffer(ScrnInfoPtr pScrn, int buffer)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+
+    switch (buffer) {
+    case RADEON_BACK:
+	info->dst_pitch_offset = info->backPitchOffset;
+	break;
+    case RADEON_DEPTH:
+	info->dst_pitch_offset = info->depthPitchOffset;
+	break;
+    default:
+    case RADEON_FRONT:
+	info->dst_pitch_offset = info->frontPitchOffset;
+	break;
     }
 }
 

@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,54 +25,62 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _RADEON_TEXOBJ_H_
-#define _RADEON_TEXOBJ_H_
+#ifndef __RADEON_TEXOBJ_H__
+#define __RADEON_TEXOBJ_H__
 
 #include "radeon_sarea.h"
 #include "mm.h"
 
-/* Individual texture image information */
+/* Handle the Radeon's tightly packed mipmaps and strict offset,
+ * pitch rules for blits by assigning each mipmap a set of
+ * coordinates that can be used for a hostdata blit.
+ */
 typedef struct {
-    GLuint offset;	/* Offset into locally shared texture space (i.e.,
-			   relative to bufAddr (below) */
-    GLuint width;	/* Width of texture image */
-    GLuint height;	/* Height of texture image */
+   GLuint x;				/* Blit coordinates */
+   GLuint y;
+   GLuint width;			/* Blit dimensions */
+   GLuint height;
+   GLuint dwords;			/* Size of image level */
 } radeonTexImage;
 
 typedef struct radeon_tex_obj radeonTexObj, *radeonTexObjPtr;
 
 /* Texture object in locally shared texture space */
 struct radeon_tex_obj {
-   radeonTexObjPtr	next, prev;
+   radeonTexObjPtr next, prev;
 
    struct gl_texture_object *tObj;	/* Mesa texture object */
 
-   PMemBlock		memBlock;	/* Memory block containing texture */
-   unsigned char	*bufAddr;	/* Offset to start of locally
+   PMemBlock memBlock;	/* Memory block containing texture */
+   CARD32 bufAddr;	/* Offset to start of locally
 					   shared texture block */
 
-   CARD32		dirty_images;	/* Flags for whether or not
+   CARD32 dirty_images;	/* Flags for whether or not
 					   images need to be uploaded to
 					   local or AGP texture space */
 
-   GLint		bound;		/* Texture unit currently bound to */
-   GLint		heap;		/* Texture heap currently stored in */
-   radeonTexImage	image[RADEON_TEX_MAXLEVELS]; /* Image data for all
+   GLint bound;		/* Texture unit currently bound to */
+   GLint heap;		/* Texture heap currently stored in */
+
+   radeonTexImage image[RADEON_MAX_TEXTURE_LEVELS]; /* Image data for all
 						      mipmap levels */
 
-   GLint		totalSize;	/* Total size of the texture
+   GLint totalSize;	/* Total size of the texture
 					   including all mipmap levels */
-   GLint		texelBytes;	/* Number of bytes per texel */
+   GLint texelBytes;	/* Number of bytes per texel */
+
+   GLboolean hasAlpha;
 
    radeon_texture_regs_t setup;		/* Setup regs for texture */
 };
 
-#endif /* _RADEON_TEXOBJ_H_ */
+#endif /* __RADEON_TEXOBJ_H__ */

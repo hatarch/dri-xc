@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,23 +25,24 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _RADEON_TRIS_H_
-#define _RADEON_TRIS_H_
+#ifndef __RADEON_TRIS_H__
+#define __RADEON_TRIS_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
 #include "radeon_vb.h"
 
-extern void radeonDDChooseRenderState(GLcontext *ctx);
-extern void radeonDDTriangleFuncsInit(void);
+extern void radeonDDChooseRenderState( GLcontext *ctx );
+extern void radeonDDTriangleFuncsInit( void );
 
 #define RADEON_ANTIALIAS_BIT	0x00	/* Ignored for now */
 #define RADEON_FLAT_BIT		0x01
@@ -52,18 +52,18 @@ extern void radeonDDTriangleFuncsInit(void);
 #define RADEON_FALLBACK_BIT	0x10
 #define RADEON_MAX_TRIFUNC	0x20
 
-/* Draw a triangle from the vertices in the vertex buffer */
-static __inline void radeon_draw_triangle( radeonContextPtr radeon_ctx,
-					   radeonVertex *v0,
-					   radeonVertex *v1,
-					   radeonVertex *v2 )
+
+static __inline void radeon_draw_triangle( radeonContextPtr rmesa,
+					   radeonVertexPtr v0,
+					   radeonVertexPtr v1,
+					   radeonVertexPtr v2 )
 {
-   int vertsize = radeon_ctx->vertsize;
-   CARD32 *vb = radeonAllocVerticesInline( radeon_ctx, 3 );
-   int j;
+   GLuint vertsize = rmesa->vertsize;
+   CARD32 *vb = radeonAllocVerticesInline( rmesa, 3 );
+   GLuint j;
 
 #if defined (USE_X86_ASM)
-   /* GTH: We can safely assume the vertex stride is some number of
+   /* GH: We can safely assume the vertex stride is some number of
     * dwords, and thus a "rep movsd" is okay.  The vb pointer is
     * automagically updated with this instruction, so we don't have
     * to manually take care of incrementing it.
@@ -94,19 +94,18 @@ static __inline void radeon_draw_triangle( radeonContextPtr radeon_ctx,
 #endif
 }
 
-/* Draw a quad from the vertices in the vertex buffer */
-static __inline void radeon_draw_quad( radeonContextPtr radeon_ctx,
-				       radeonVertex *v0,
-				       radeonVertex *v1,
-				       radeonVertex *v2,
-				       radeonVertex *v3 )
+static __inline void radeon_draw_quad( radeonContextPtr rmesa,
+				       radeonVertexPtr v0,
+				       radeonVertexPtr v1,
+				       radeonVertexPtr v2,
+				       radeonVertexPtr v3 )
 {
-   int vertsize = radeon_ctx->vertsize;
-   CARD32 *vb = radeonAllocVerticesInline( radeon_ctx, 6 );
-   int j;
+   GLuint vertsize = rmesa->vertsize;
+   CARD32 *vb = radeonAllocVerticesInline( rmesa, 6 );
+   GLuint j;
 
 #if defined (USE_X86_ASM)
-   /* GTH: We can safely assume the vertex stride is some number of
+   /* GH: We can safely assume the vertex stride is some number of
     * dwords, and thus a "rep movsd" is okay.  The vb pointer is
     * automagically updated with this instruction, so we don't have
     * to manually take care of incrementing it.
@@ -161,17 +160,16 @@ static __inline void radeon_draw_quad( radeonContextPtr radeon_ctx,
 #endif
 }
 
-/* Draw a line from the vertices in the vertex buffer */
-static __inline void radeon_draw_line( radeonContextPtr radeon_ctx,
-				       radeonVertex *tmp0,
-				       radeonVertex *tmp1,
+static __inline void radeon_draw_line( radeonContextPtr rmesa,
+				       radeonVertexPtr tmp0,
+				       radeonVertexPtr tmp1,
 				       float width )
 {
 #if 1
-   int vertsize = radeon_ctx->vertsize;
-   CARD32 *vb = radeonAllocVerticesInline( radeon_ctx, 6 );
-   float dx, dy, ix, iy;
-   int j;
+   GLuint vertsize = rmesa->vertsize;
+   CARD32 *vb = radeonAllocVerticesInline( rmesa, 6 );
+   GLfloat dx, dy, ix, iy;
+   GLuint j;
 
    dx = tmp0->v.x - tmp1->v.x;
    dy = tmp0->v.y - tmp1->v.y;
@@ -219,15 +217,13 @@ static __inline void radeon_draw_line( radeonContextPtr radeon_ctx,
    *(float *)&vb[1] = tmp1->v.y + iy;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp1->ui[j];
-
 #else
-
-   int vertsize = radeon_ctx->vertsize;
-   CARD32 *vb = radeonAllocVerticesInline( radeon_ctx, 2 );
-   int j;
+   GLuint vertsize = rmesa->vertsize;
+   CARD32 *vb = radeonAllocVerticesInline( rmesa, RADEON_LINES, 2 );
+   GLuint j;
 
 #if defined (USE_X86_ASM)
-   /* GTH: We can safely assume the vertex stride is some number of
+   /* GH: We can safely assume the vertex stride is some number of
     * dwords, and thus a "rep movsd" is okay.  The vb pointer is
     * automagically updated with this instruction, so we don't have
     * to manually take care of incrementing it.
@@ -251,14 +247,13 @@ static __inline void radeon_draw_line( radeonContextPtr radeon_ctx,
 #endif
 }
 
-/* Draw a point from the vertices in the vertex buffer */
-static __inline void radeon_draw_point( radeonContextPtr radeon_ctx,
-					radeonVertex *tmp, float sz )
+static __inline void radeon_draw_point( radeonContextPtr rmesa,
+					radeonVertexPtr tmp, float sz )
 {
 #if 1
-   int vertsize = radeon_ctx->vertsize;
-   CARD32 *vb = radeonAllocVerticesInline( radeon_ctx, 6 );
-   int j;
+   GLuint vertsize = rmesa->vertsize;
+   CARD32 *vb = radeonAllocVerticesInline( rmesa, 6 );
+   GLuint j;
 
    *(float *)&vb[0] = tmp->v.x - sz;
    *(float *)&vb[1] = tmp->v.y - sz;
@@ -294,14 +289,14 @@ static __inline void radeon_draw_point( radeonContextPtr radeon_ctx,
    *(float *)&vb[1] = tmp->v.y - sz;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp->ui[j];
+
 #else
-
-   int vertsize = radeon_ctx->vertsize;
-   CARD32 *vb = radeonAllocVerticesInline( radeon_ctx, 1 );
+   int vertsize = rmesa->vertsize;
+   CARD32 *vb = radeonAllocVerticesInline( rmesa, RADEON_3_VERTEX_POINTS, 1 );
    int j;
 
 #if defined (USE_X86_ASM)
-   /* GTH: We can safely assume the vertex stride is some number of
+   /* GH: We can safely assume the vertex stride is some number of
     * dwords, and thus a "rep movsd" is okay.  The vb pointer is
     * automagically updated with this instruction, so we don't have
     * to manually take care of incrementing it.
@@ -318,4 +313,4 @@ static __inline void radeon_draw_point( radeonContextPtr radeon_ctx,
 }
 
 #endif
-#endif /* _RADEON_TRIS_H_ */
+#endif /* __RADEON_TRIS_H__ */

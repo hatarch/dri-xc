@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,48 +25,50 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _RADEON_LOCK_H_
-#define _RADEON_LOCK_H_
+#ifndef __RADEON_LOCK_H__
+#define __RADEON_LOCK_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
 extern void radeonGetLock( radeonContextPtr radeon_ctx, GLuint flags );
 
-
 /* Turn DEBUG_LOCKING on to find locking conflicts (see radeon_init.h) */
+#define DEBUG_LOCKING	0
+
 #if DEBUG_LOCKING
 extern char *prevLockFile;
-extern int   prevLockLine;
+extern int prevLockLine;
 
-#define DEBUG_LOCK()                                                    \
-    do {                                                                \
-	prevLockFile = (__FILE__);                                      \
-	prevLockLine = (__LINE__);                                      \
-    } while (0)
+#define DEBUG_LOCK()							\
+   do {									\
+      prevLockFile = (__FILE__);					\
+      prevLockLine = (__LINE__);					\
+   } while (0)
 
-#define DEBUG_RESET()                                                   \
-    do {                                                                \
-	prevLockFile = 0;                                               \
-	prevLockLine = 0;                                               \
-    } while (0)
+#define DEBUG_RESET()							\
+   do {									\
+      prevLockFile = 0;							\
+      prevLockLine = 0;							\
+   } while (0)
 
-#define DEBUG_CHECK_LOCK()                                              \
-    do {                                                                \
-	if (prevLockFile) {                                             \
-	    fprintf(stderr,                                             \
-		    "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n",  \
-		    prevLockFile, prevLockLine, __FILE__, __LINE__);    \
-	    exit(1);                                                    \
-	}                                                               \
-    } while (0)
+#define DEBUG_CHECK_LOCK()						\
+   do {									\
+      if ( prevLockFile ) {						\
+	 fprintf( stderr,						\
+		  "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n",	\
+		  prevLockFile, prevLockLine, __FILE__, __LINE__ );	\
+	 exit( 1 );							\
+      }									\
+   } while (0)
 
 #else
 
@@ -85,26 +86,26 @@ extern int   prevLockLine;
 
 /* Lock the hardware and validate our state.
  */
-#define LOCK_HARDWARE( radeon_ctx )					\
+#define LOCK_HARDWARE( rmesa )						\
    do {									\
       char __ret = 0;							\
       DEBUG_CHECK_LOCK();						\
-      DRM_CAS( radeon_ctx->driHwLock, radeon_ctx->hHWContext,		\
-	       (DRM_LOCK_HELD | radeon_ctx->hHWContext), __ret );	\
+      DRM_CAS( rmesa->driHwLock, rmesa->hHWContext,			\
+	       (DRM_LOCK_HELD | rmesa->hHWContext), __ret );		\
       if ( __ret )							\
-	 radeonGetLock( radeon_ctx, 0 );				\
+	 radeonGetLock( rmesa, 0 );					\
       DEBUG_LOCK();							\
    } while (0)
 
 /* Unlock the hardware.
  */
-#define UNLOCK_HARDWARE( radeon_ctx )					\
+#define UNLOCK_HARDWARE( rmesa )					\
    do {									\
-      DRM_UNLOCK( radeon_ctx->driFd,					\
-		  radeon_ctx->driHwLock,				\
-		  radeon_ctx->hHWContext );				\
+      DRM_UNLOCK( rmesa->driFd,						\
+		  rmesa->driHwLock,					\
+		  rmesa->hHWContext );					\
       DEBUG_RESET();							\
    } while (0)
 
 #endif
-#endif /* _RADEON_LOCK_H_ */
+#endif /* __RADEON_LOCK_H__ */

@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,6 +25,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
@@ -45,151 +45,117 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86drm.h"
 #include "xf86drmRadeon.h"
 
-#define RADEON_DEFAULT_TOTAL_CP_TIMEOUT 1000000 /* usecs */
-
-#define RADEON_MAX_BLIT_BUFFERS	((2048 * 2048 * 4) / RADEON_BUFFER_SIZE)
+#define RADEON_BUFFER_MAX_DWORDS	(RADEON_BUFFER_SIZE / sizeof(CARD32))
 
 
-#define FLUSH_BATCH( radeon_ctx )					\
-do {									\
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_IOCTL )				\
-      fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
-   if ( radeon_ctx->vert_buf ) {					\
-      radeonFlushVertices( radeon_ctx );				\
-   } else if ( radeon_ctx->next_elt != radeon_ctx->first_elt ) {	\
-      radeonFlushElts( radeon_ctx );					\
-   }									\
-} while (0)
+extern drmBufPtr radeonGetBufferLocked( radeonContextPtr rmesa );
+extern void radeonFlushVerticesLocked( radeonContextPtr rmesa );
 
-#define radeonFlushVertices( radeon_ctx )				\
-do {									\
-   LOCK_HARDWARE( radeon_ctx );						\
-   radeonFlushVerticesLocked( radeon_ctx );				\
-   UNLOCK_HARDWARE( radeon_ctx );					\
-} while (0)
-
-
-extern drmBufPtr radeonGetBufferLocked( radeonContextPtr radeon_ctx );
-extern void radeonFlushVerticesLocked( radeonContextPtr radeon_ctx );
-
-
-#define radeonFlushElts( radeon_ctx )					\
-do {									\
-   LOCK_HARDWARE( radeon_ctx );						\
-   radeonFlushEltsLocked( radeon_ctx );					\
-   UNLOCK_HARDWARE( radeon_ctx );					\
-} while (0)
-
-extern void radeonGetEltBufLocked( radeonContextPtr radeon_ctx );
-extern void radeonFlushEltsLocked( radeonContextPtr radeon_ctx );
-extern void radeonFireEltsLocked( radeonContextPtr radeon_ctx,
-				GLuint start, GLuint end,
-				GLuint discard );
-extern void radeonReleaseBufLocked( radeonContextPtr radeon_ctx,
-				    drmBufPtr buffer );
-
+extern void radeonGetEltBufLocked( radeonContextPtr rmesa );
+extern void radeonFlushEltsLocked( radeonContextPtr rmesa );
+extern void radeonFireEltsLocked( radeonContextPtr rmesa,
+				  GLuint start, GLuint end,
+				  GLuint discard );
+extern void radeonReleaseBufLocked( radeonContextPtr rmesa, drmBufPtr buffer );
 
 /* Make this available as both a regular and an inline function.
  */
-extern CARD32 *radeonAllocVertices( radeonContextPtr radeon_ctx, int count );
+extern CARD32 *radeonAllocVertices( radeonContextPtr rmesa, GLuint count );
 
-static __inline CARD32 *radeonAllocVerticesInline( radeonContextPtr radeon_ctx,
-						   int count )
+static __inline CARD32 *radeonAllocVerticesInline( radeonContextPtr rmesa,
+						   GLuint count )
 {
-    int bytes = count * radeon_ctx->vertsize * 4;
+    int bytes = count * rmesa->vertsize * 4;
     CARD32 *head;
 
-    if ( !radeon_ctx->vert_buf ) {
-	LOCK_HARDWARE( radeon_ctx );
+    if ( !rmesa->vert_buf ) {
+	LOCK_HARDWARE( rmesa );
 
-	if ( radeon_ctx->first_elt != radeon_ctx->next_elt ) {
-	    radeonFlushEltsLocked( radeon_ctx );
+	if ( rmesa->first_elt != rmesa->next_elt ) {
+	    radeonFlushEltsLocked( rmesa );
 	}
 
-	radeon_ctx->vert_buf = radeonGetBufferLocked( radeon_ctx );
+	rmesa->vert_buf = radeonGetBufferLocked( rmesa );
 
-	UNLOCK_HARDWARE( radeon_ctx );
-    } else if ( radeon_ctx->vert_buf->used + bytes
-		> radeon_ctx->vert_buf->total ) {
-	LOCK_HARDWARE( radeon_ctx );
+	UNLOCK_HARDWARE( rmesa );
+    } else if ( rmesa->vert_buf->used + bytes > rmesa->vert_buf->total ) {
+	LOCK_HARDWARE( rmesa );
 
-	radeonFlushVerticesLocked( radeon_ctx );
-	radeon_ctx->vert_buf = radeonGetBufferLocked( radeon_ctx );
+	radeonFlushVerticesLocked( rmesa );
+	rmesa->vert_buf = radeonGetBufferLocked( rmesa );
 
-	UNLOCK_HARDWARE( radeon_ctx );
+	UNLOCK_HARDWARE( rmesa );
     }
 
-    head = (CARD32 *)((char *)radeon_ctx->vert_buf->address +
-		      radeon_ctx->vert_buf->used);
+    head = (CARD32 *)((char *)rmesa->vert_buf->address +
+		      rmesa->vert_buf->used);
 
-    radeon_ctx->num_verts += count;
-    radeon_ctx->vert_buf->used += bytes;
+    rmesa->vert_buf->used += bytes;
+    rmesa->num_verts += count;
     return head;
 }
 
+extern void radeonFireBlitLocked( radeonContextPtr rmesa,
+				  drmBufPtr buffer,
+				  GLint offset, GLint pitch, GLint format,
+				  GLint x, GLint y,
+				  GLint width, GLint height );
 
-extern void radeonGetBlitBuffersLocked( radeonContextPtr radeon_ctx,
-					GLint count );
-extern void radeonFireBlitLocked( radeonContextPtr radeon_ctx,
-				  GLint offset, GLint pitch, GLint format );
+extern void radeonSwapBuffers( radeonContextPtr rmesa );
+extern void radeonPageFlip( radeonContextPtr rmesa );
 
-extern void radeonSwapBuffers( radeonContextPtr radeon_ctx );
-
-
-#define radeonWaitForIdle( radeon_ctx )					\
-do {									\
-   LOCK_HARDWARE( radeon_ctx );						\
-   radeonWaitForIdleLocked( radeon_ctx );				\
-   UNLOCK_HARDWARE( radeon_ctx );					\
-} while (0)
-
-extern void radeonWaitForIdleLocked( radeonContextPtr radeon_ctx );
+extern void radeonWaitForIdleLocked( radeonContextPtr rmesa );
 
 
 extern void radeonDDInitIoctlFuncs( GLcontext *ctx );
 
 
-
 /* ================================================================
- * Deprecated functions:
+ * Helper macros:
  */
 
-typedef union {
-    float f;
-    int   i;
-} floatTOint;
-
-/* Insert an integer value into the CP ring buffer. */
-#define RADEONCP(v)							\
+#define FLUSH_BATCH( rmesa )						\
 do {									\
-   radeon_ctx->CPbuf[radeon_ctx->CPcount] = (v);			\
-   radeon_ctx->CPcount++;						\
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_IOCTL )				\
+      fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
+   if ( rmesa->vert_buf ) {						\
+      radeonFlushVertices( rmesa );					\
+   } else if ( rmesa->next_elt != rmesa->first_elt ) {			\
+      radeonFlushElts( rmesa );						\
+   }									\
 } while (0)
 
-/* Insert an floating point value into the CP ring buffer. */
-#define RADEONCPF(v)							\
+/* 64-bit align the next element address, and then make room for the
+ * next indexed prim packet header.
+ */
+#define ALIGN_NEXT_ELT( rmesa )						\
 do {									\
-   floatTOint fTi;							\
-   fTi.f = (v);								\
-   radeon_ctx->CPbuf[radeon_ctx->CPcount] = fTi.i;			\
-   radeon_ctx->CPcount++;						\
+   rmesa->next_elt = (GLushort *)					\
+      (((GLuint)rmesa->next_elt + 7) & ~0x7);				\
+   rmesa->next_elt = (GLushort *)					\
+      ((GLubyte *)rmesa->next_elt + RADEON_INDEX_PRIM_OFFSET);		\
 } while (0)
 
-/* Insert a type-[0123] packet header into the ring buffer */
-#define RADEONCP0(p,r,n)   RADEONCP((p) | ((n) << 16) | ((r) >> 2))
-#define RADEONCP1(p,r1,r2) RADEONCP((p) | (((r2) >> 2) << 11) | ((r1) >> 2))
-#define RADEONCP2(p)       RADEONCP((p))
-#define RADEONCP3(p,n)     RADEONCP((p) | ((n) << 16))
-
-#define RADEONCP_SUBMIT_PACKET()					\
+#define radeonFlushVertices( rmesa )					\
 do {									\
-   radeonSubmitPacketLocked( radeon_ctx, radeon_ctx->CPbuf,		\
-			     radeon_ctx->CPcount );			\
-   radeon_ctx->CPcount = 0;						\
+   LOCK_HARDWARE( rmesa );						\
+   radeonFlushVerticesLocked( rmesa );					\
+   UNLOCK_HARDWARE( rmesa );						\
 } while (0)
 
-extern void radeonSubmitPacketLocked( radeonContextPtr radeon_ctx,
-				      CARD32 *buf, GLuint count );
+#define radeonFlushElts( rmesa )					\
+do {									\
+   LOCK_HARDWARE( rmesa );						\
+   radeonFlushEltsLocked( rmesa );					\
+   UNLOCK_HARDWARE( rmesa );						\
+} while (0)
+
+#define radeonWaitForIdle( rmesa )					\
+do {									\
+   LOCK_HARDWARE( rmesa );						\
+   radeonWaitForIdleLocked( rmesa );					\
+   UNLOCK_HARDWARE( rmesa );						\
+} while (0)
 
 #endif
 #endif /* __RADEON_IOCTL_H__ */

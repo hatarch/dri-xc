@@ -1,4 +1,3 @@
-/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000 ATI Technologies Inc., Ontario, Canada, and
@@ -26,21 +25,22 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86$ */
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _RADEON_DD_H_
-#define _RADEON_DD_H_
+#ifndef __RADEON_DD_H__
+#define __RADEON_DD_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void radeonDDInitExtensions(GLcontext *ctx);
-extern void radeonDDInitDriverFuncs(GLcontext *ctx);
+extern void radeonDDInitExtensions( GLcontext *ctx );
+extern void radeonDDInitDriverFuncs( GLcontext *ctx );
 
 #endif
-#endif /* _RADEON_DD_H_ */
+#endif
