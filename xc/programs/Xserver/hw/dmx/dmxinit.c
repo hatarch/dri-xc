@@ -47,6 +47,9 @@
 #include "dmxcb.h"
 #include "dmxprop.h"
 #include "dmxstat.h"
+#ifdef RENDER
+#include "dmxpict.h"
+#endif
 
 #include "dixstruct.h"
 #include "panoramiXsrv.h"
@@ -427,6 +430,11 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
      * extension is available, it will be move there.
      */
     dmxInitFonts();
+
+#ifdef RENDER
+    /* Initialize the render extension */
+    dmxInitRender();
+#endif
 
     /* Initialized things that need timer hooks */
     dmxStatInit();

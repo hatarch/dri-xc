@@ -51,6 +51,7 @@
 #endif
 #ifdef RENDER
 #include <X11/extensions/Xrender.h>
+#undef PictFormatType
 #endif
 #undef GC
 

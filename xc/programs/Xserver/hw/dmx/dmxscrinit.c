@@ -70,6 +70,7 @@ int dmxScreenPrivateIndex;
 int dmxColormapPrivateIndex;
 #ifdef RENDER
 int dmxPictPrivateIndex;
+int dmxGlyphSetPrivateIndex;
 #endif
 
 Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
@@ -86,6 +87,11 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 	/* Allocate picture private index */
 	dmxPictPrivateIndex = AllocatePicturePrivateIndex();
 	if (dmxPictPrivateIndex == -1)
+	    return FALSE;
+
+	/* Allocate glyph set private index */
+	dmxGlyphSetPrivateIndex = AllocateGlyphSetPrivateIndex();
+	if (dmxGlyphSetPrivateIndex == -1)
 	    return FALSE;
 #endif
 
@@ -366,6 +372,14 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
     DMXScreenInfo *dmxScreen = &dmxScreens[index];
     int            timeout, interval, preferBlanking, allowExposures;
     int            i;
+
+    /* Reset the proc vectors */
+    if (index == 0) {
+#ifdef RENDER
+	dmxResetRender();
+#endif
+	dmxResetFonts();
+    }
 
     /* Restore the back end screen saver state. */
     XGetScreenSaver(dmxScreen->display, &timeout, &interval,

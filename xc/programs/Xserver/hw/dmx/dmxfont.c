@@ -43,7 +43,8 @@
 
 #define DMX_FONTPATH_DEBUG 0
 
-static int  dmxFontLastError;
+static int (*dmxSaveProcVector[256])(ClientPtr);
+static int   dmxFontLastError;
 
 static int dmxFontErrorHandler(Display *dpy, XErrorEvent *ev)
 {
@@ -90,10 +91,10 @@ static void dmxFreeFontPath(char **fp)
 
 static int dmxSetFontPath(DMXScreenInfo *dmxScreen)
 {
-    int           (*oldErrorHandler)(Display *, XErrorEvent *);
-    char          **fp;
-    int             result = Success;
-    int             npaths;
+    int  (*oldErrorHandler)(Display *, XErrorEvent *);
+    char **fp;
+    int    result = Success;
+    int    npaths;
 
     fp = dmxGetFontPath(&npaths);
     if (!fp) return BadAlloc;
@@ -120,9 +121,9 @@ static int dmxSetFontPath(DMXScreenInfo *dmxScreen)
 
 static int dmxCheckFontPath(DMXScreenInfo *dmxScreen, int *error)
 {
-    char          **oldFontPath;
-    int             nOldPaths;
-    int             result = Success;
+    char **oldFontPath;
+    int    nOldPaths;
+    int    result = Success;
 
     /* Save old font path */
     oldFontPath = XGetFontPath(dmxScreen->display, &nOldPaths);
@@ -194,11 +195,20 @@ static int dmxProcSetFontPath(ClientPtr client)
 
 void dmxInitFonts(void)
 {
-    /* FIXME: Currently we simply substitute our routine in the proc
-     * vector; however, in the extension we will need to save it at
-     * extension init and restore it at extension reset.
-     */
+    int  i;
+
+    for (i = 0; i < 256; i++)
+	dmxSaveProcVector[i] = ProcVector[i];
+
     ProcVector[X_SetFontPath] = dmxProcSetFontPath;
+}
+
+void dmxResetFonts(void)
+{
+    int  i;
+
+    for (i = 0; i < 256; i++)
+	ProcVector[i] = dmxSaveProcVector[i];
 }
 
 Bool dmxRealizeFont(ScreenPtr pScreen, FontPtr pFont)

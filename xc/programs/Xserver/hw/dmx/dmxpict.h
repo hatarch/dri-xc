@@ -41,6 +41,14 @@ typedef struct _dmxPictPriv {
 } dmxPictPrivRec, *dmxPictPrivPtr;
 
 
+typedef struct _dmxGlyphPriv {
+    GlyphSet  glyphSets[MAXSCREENS];
+} dmxGlyphPrivRec, *dmxGlyphPrivPtr;
+
+
+extern void dmxInitRender(void);
+extern void dmxResetRender(void);
+
 extern Bool dmxPictureInit(ScreenPtr pScreen,
 			   PictFormatPtr formats, int nformats);
 
@@ -75,9 +83,15 @@ extern void dmxUpdateIndexed(ScreenPtr pScreen, PictFormatPtr pFormat,
 			     int ndef, xColorItem *pdef);
 
 extern int dmxPictPrivateIndex;
+extern int dmxGlyphSetPrivateIndex;
 
 
 #define DMX_GET_PICT_PRIV(_pPict)					\
     (dmxPictPrivPtr)(_pPict)->devPrivates[dmxPictPrivateIndex].ptr
+
+#define DMX_SET_GLYPH_PRIV(_pGlyph, _pPriv)				\
+    GlyphSetSetPrivate((_pGlyph), dmxGlyphSetPrivateIndex, (_pPriv))
+#define DMX_GET_GLYPH_PRIV(_pGlyph)					\
+    (dmxGlyphPrivPtr)GlyphSetGetPrivate((_pGlyph), dmxGlyphSetPrivateIndex)
 
 #endif /* DMXPICT_H */
