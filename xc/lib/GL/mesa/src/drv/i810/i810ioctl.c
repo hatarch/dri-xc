@@ -200,11 +200,19 @@ void i810DmaFinish( i810ContextPtr imesa  )
 
 void i810RegetLockQuiescent( i810ContextPtr imesa  ) 
 {
+   /* XXX I disabled this conditional.  Doing so fixes all the readpixels
+    * problems.  The problem was that we'd sometimes read from the frame
+    * buffer (via the span functions) before rendering was completed.
+    * Taking out this conditional solves that problem.  (BrianP)
+    *
    if (imesa->sarea->last_quiescent != imesa->sarea->last_enqueue) {
+   */
       drmUnlock(imesa->driFd, imesa->hHWContext);
       i810GetLock( imesa, DRM_LOCK_QUIESCENT ); 
       imesa->sarea->last_quiescent = imesa->sarea->last_enqueue;
+   /*
    }
+   */
 }
 
 void i810WaitAgeLocked( i810ContextPtr imesa, int age  ) 
