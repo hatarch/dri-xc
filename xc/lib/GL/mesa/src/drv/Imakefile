@@ -43,7 +43,7 @@ SUBDIRS = $(DRIVER)
 
 SUBDIRS += common
 XCOMM SUBDIRS += gamma
-XCOMM SUBDIRS += mga
+SUBDIRS += mga
 SUBDIRS += i810
 XCOMM SUBDIRS += r128
 SUBDIRS += radeon
