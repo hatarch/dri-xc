@@ -801,6 +801,14 @@ tdfxDDReadDepthSpan(GLcontext * ctx,
       fprintf(stderr, "tdfxmesa: tdfxDDReadDepthSpan(...)\n");
    }
 
+   if (ctx->Visual->DepthBits == 16) {
+      /* XXX this is a hack but it fixes the problem with depth buffer
+       * span reads being shifted to the left when in 16bpp mode.
+       * Test with Mesa/demos/reflect, press 'd'.
+       */
+      x += 64;
+   }
+
    /*
     * Convert to screen coordinates.
     */
