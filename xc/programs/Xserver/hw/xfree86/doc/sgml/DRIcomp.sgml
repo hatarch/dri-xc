@@ -503,7 +503,7 @@
           <tt>/usr/src/linux-2.4.x</tt>,
           <verb>
           cd ~/DRI-CVS/build/xc/programs/Xserver/hw/xfree86/os-support/linux/drm/kernel
-          make TREE=/usr/src/linux-2.4
+          make TREE=/usr/src/linux-2.4.x/include
           </verb>
           or alternatively, edit Makefile to include this change.
         <p>
