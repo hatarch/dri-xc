@@ -327,7 +327,7 @@ static int r128WaitForFrameCompletion( r128ContextPtr rmesa )
  */
 void r128SwapBuffers( r128ContextPtr rmesa )
 {
-   GLint nbox = rmesa->numClipRects;
+   GLint nbox;
    GLint i;
    GLint ret;
 
@@ -341,6 +341,8 @@ void r128SwapBuffers( r128ContextPtr rmesa )
    FLUSH_BATCH( rmesa );
 
    LOCK_HARDWARE( rmesa );
+
+   nbox = rmesa->numClipRects;	/* must be in locked region */
 
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.

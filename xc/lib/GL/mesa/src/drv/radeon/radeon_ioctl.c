@@ -405,7 +405,7 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
  */
 void radeonSwapBuffers( radeonContextPtr rmesa )
 {
-   GLint nbox = rmesa->numClipRects;
+   GLint nbox;
    GLint i;
    GLint ret;
 
@@ -416,6 +416,8 @@ void radeonSwapBuffers( radeonContextPtr rmesa )
    FLUSH_BATCH( rmesa );
 
    LOCK_HARDWARE( rmesa );
+
+   nbox = rmesa->numClipRects;	/* must be in locked region */
 
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
