@@ -42,12 +42,6 @@ MODOBJS4 = radeon_misc.o
 
 #endif
 
-/* XXX Temporary: for now DRM for BSD/Radeon doesn't build. */
-#if !defined(LinuxArchitecture)
-#undef BuildXF86DRI
-#define BuildXF86DRI NO
-#endif
-
 #if BuildXF86DRI
 
 DRISRCS3 = r128_dri.c
