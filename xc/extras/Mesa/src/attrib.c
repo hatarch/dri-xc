@@ -213,7 +213,7 @@ _mesa_PushAttrib(GLbitfield mask)
       attr->Scissor = ctx->Scissor.Enabled;
       attr->Stencil = ctx->Stencil.Enabled;
       for (i=0; i<MAX_TEXTURE_UNITS; i++) {
-         attr->Texture[i] = ctx->Texture.Unit[i].ReallyEnabled;
+         attr->Texture[i] = ctx->Texture.Unit[i].Enabled;
          attr->TexGen[i] = ctx->Texture.Unit[i].TexGenEnabled;
       }
       newnode = new_attrib_node( GL_ENABLE_BIT );
