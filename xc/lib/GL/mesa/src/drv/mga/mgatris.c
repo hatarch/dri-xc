@@ -773,14 +773,6 @@ static void mgaRenderStart( GLcontext *ctx )
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
-   if (mmesa->new_state) {
-      mgaDDUpdateHwState( ctx );
-      if (mmesa->Fallback) {
-	 _swsetup_RenderStart( ctx );
-	 return;
-      }
-   }
-
    if (mmesa->new_gl_state) {
       if (mmesa->new_gl_state & _MGA_NEW_RASTERSETUP)
 	 ctx->Driver.BuildProjectedVertices = mgaValidateBuildProjVerts;
@@ -789,6 +781,14 @@ static void mgaRenderStart( GLcontext *ctx )
 	 mgaChooseRenderState( ctx );
       
       mmesa->new_gl_state = 0;
+   }
+
+   if (mmesa->new_state) {
+      mgaDDUpdateHwState( ctx );
+      if (mmesa->Fallback) {
+	 _swsetup_RenderStart( ctx );
+	 return;
+      }
    }
 
    /* If using old interp, may need to import data, etc.

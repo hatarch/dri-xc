@@ -389,6 +389,9 @@ void mgaValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    GLuint ind = MGA_XYZW_BIT|MGA_RGBA_BIT;
 
+   mmesa->tmu_source[0] = 0;
+   mmesa->tmu_source[1] = 1;
+
    if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) 
       ind |= MGA_SPEC_BIT;
 
@@ -397,17 +400,15 @@ void mgaValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
    
    if (ctx->Texture._ReallyEnabled & 0xf0) {
       if (ctx->Texture._ReallyEnabled & 0xf) {
-	 mmesa->tmu_source[0] = 0;
-	 mmesa->tmu_source[1] = 1;
 	 ind |= MGA_TEX1_BIT|MGA_TEX0_BIT;
       }
       else {
 	 mmesa->tmu_source[0] = 1;
+	 mmesa->tmu_source[1] = 0;
 	 ind |= MGA_TEX0_BIT;
       }
    }
    else if (ctx->Texture._ReallyEnabled & 0xf) {
-      mmesa->tmu_source[0] = 0;
       ind |= MGA_TEX0_BIT;
    }
    
