@@ -118,8 +118,6 @@ static void i830SetTexImages( i830ContextPtr imesa,
       return;
    }
 
-      fprintf(stderr, "textureFormat: %x\n", textureFormat);
-
    /* Compute which mipmap levels we really want to send to the hardware.
     * This depends on the base image size, GL_TEXTURE_MIN_LOD,
     * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
@@ -1581,14 +1579,9 @@ void i830UpdateTextureState( GLcontext *ctx )
    } else if(imesa->TexEnabledMask & I830_TEX_UNIT_ENABLED(1)) {
       pipe_num = imesa->TexBlendColorPipeNum[1];
       imesa->TexBlend[1][pipe_num] |= TEXOP_LAST_STAGE;
-      if (1) fprintf(stderr, "Unit One is last enabled\n");
    } else {
       pipe_num = imesa->TexBlendColorPipeNum[0];
       imesa->TexBlend[0][pipe_num] |= TEXOP_LAST_STAGE;
-      if (imesa->TexEnabledMask & I830_TEX_UNIT_ENABLED(0)) 
-	 fprintf(stderr, "Unit Zero is last enabled\n");
-      else
-	 fprintf(stderr, "No texunits enabled\n");
    }
 }
 

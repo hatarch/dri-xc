@@ -117,7 +117,7 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
    if (!image || !image->Data)
       return;
 
-   if (1) fprintf(stderr, "Uploading level : %d\n", level);
+   if (0) fprintf(stderr, "Uploading level : %d\n", level);
 
    switch (image->TexFormat->TexelBytes) {
    case 1:

@@ -499,7 +499,7 @@ void i830ChooseVertexState( GLcontext *ctx )
 
    imesa->SetupIndex = ind;
 
-/*    if (I830_DEBUG & (DEBUG_VERTS|DEBUG_STATE)) */
+   if (I830_DEBUG & (DEBUG_VERTS|DEBUG_STATE))
       i830PrintSetupFlags( __FUNCTION__, ind );
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
