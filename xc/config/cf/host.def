@@ -49,7 +49,9 @@
 /* #define GlxBuiltInRadeon YES */
 /* #define DoLoadableServer NO */
 
-/* Optionally turn this on to change the place where you install the build */
+/* Optionally turn this on to change the place where you install the build.
+ * Warning: trailing blanks will cause build failures.
+ */
 /* #define ProjectRoot /usr/X11R6-DRI */
 
 /* Optionally turn this on to force the kernel modules to build */
