@@ -739,7 +739,7 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
    }
 
    if ( fxMesa->dirty & TDFX_UPLOAD_COLOR_MASK ) {
-      if ( grColorMaskExtProc ) {
+      if ( grColorMaskExtProc && fxMesa->glCtx->Visual->RedBits == 8) {
 	 grColorMaskExtProc( fxMesa->Color.ColorMask[RCOMP],
 			     fxMesa->Color.ColorMask[GCOMP],
 			     fxMesa->Color.ColorMask[BCOMP],
