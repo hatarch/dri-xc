@@ -10,6 +10,11 @@ XCOMM
 #define I830Only NO
 #endif
 
+#define I830XvSupport YES
+
+#ifndef I830XvSupport
+#define I830XvSupport NO
+#endif
 
 #ifndef HaveDrmCommand
 #define HaveDrmCommand NO
@@ -32,6 +37,10 @@ DRMCOMMANDDEFINES = -DHAVE_DRM_COMMAND
 DRIDEFINES = $(GLX_DEFINES) $(DRMCOMMANDDEFINES)
 #endif
 
+#if I830XvSupport
+I830SRCS1 = i830_video.c
+I830OBJS1 = i830_video.o
+#endif
 
 #if XF86Compat42
 I830SRCS2 = i830_vbe.c
@@ -59,6 +68,9 @@ OBJS = 	i810_driver.o \
 CHIPDEFINES = -DI830_ONLY
 #endif
 
+#if I830XvSupport
+I830XVDEFINES = -DI830_XV
+#endif
 
 #if defined(XF86DriverSDK)
 INCLUDES = -I. -I../../include
@@ -125,5 +137,6 @@ InstallDriverSDKNonExecFile(i830_driver.c,$(DRIVERSDKDIR)/drivers/i810)
 InstallDriverSDKNonExecFile(i830_memory.c,$(DRIVERSDKDIR)/drivers/i810)
 InstallDriverSDKNonExecFile(i830_vbe.c,$(DRIVERSDKDIR)/drivers/i810)
 InstallDriverSDKNonExecFile(i830_vbe.h,$(DRIVERSDKDIR)/drivers/i810)
+InstallDriverSDKNonExecFile(i830_video.c,$(DRIVERSDKDIR)/drivers/i810)
 
 InstallDriverSDKObjectModule(i810,$(DRIVERSDKMODULEDIR),drivers)

@@ -175,6 +175,10 @@ typedef struct _I830Rec {
    I830MemRange Dummy;
 #endif
 
+#ifdef I830_XV
+   /* For Xvideo */
+   I830MemRange OverlayMem;
+#endif
 
 #ifdef XF86DRI
    I830MemRange BackBuffer;
@@ -228,6 +232,14 @@ typedef struct _I830Rec {
    I830WriteByteFunc writeStandard;
    I830ReadByteFunc readStandard;
 
+   Bool XvEnabled;			/* false if I830_XV not defined. */
+
+#ifdef I830_XV
+   int colorKey;
+   XF86VideoAdaptorPtr adaptor;
+   Bool overlayOn;
+#endif
+   
    Bool directRenderingDisabled;	/* DRI disabled always. */
    Bool directRenderingEnabled;		/* DRI enabled this generation. */
 
