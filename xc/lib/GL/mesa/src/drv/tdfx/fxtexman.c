@@ -133,6 +133,7 @@ fxTMNewRangeNode(fxMesaContext fxMesa, FxU32 start, FxU32 end)
     }
     result->startAddr = start;
     result->endAddr = end;
+    result->next = NULL;
     return result;
 }
 
