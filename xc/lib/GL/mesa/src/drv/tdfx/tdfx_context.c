@@ -181,7 +181,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    tdfxDDInitSpanFuncs( ctx );
 
    ctx->Driver.TriangleCaps = (DD_TRI_CULL |
-			       DD_LIGHTING_CULL |
 			       DD_TRI_LIGHT_TWOSIDE |
 			       /*DD_TRI_STIPPLE |*/
 			       DD_TRI_OFFSET);
