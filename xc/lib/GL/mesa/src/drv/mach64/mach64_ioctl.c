@@ -634,15 +634,14 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    FLUSH_BATCH( mmesa );
 
-    /* The only state change we care about here is the RGBA colormask
-     * We'll just update that state, if needed.  Clipping gets updated
-     * by the lock below.
-     */
-   if ( mmesa->new_state & MACH64_NEW_MASKS ) {
+   /* The only state changes we care about here are the RGBA colormask
+    * and scissor/clipping.  We'll just update that state, if needed.
+    */
+   if ( mmesa->new_state & (MACH64_NEW_MASKS | MACH64_NEW_CLIP) ) {
       const GLuint save_state = mmesa->new_state;
-      mmesa->new_state = MACH64_NEW_MASKS;
+      mmesa->new_state &= (MACH64_NEW_MASKS | MACH64_NEW_CLIP);
       mach64DDUpdateHWState( ctx );
-      mmesa->new_state = save_state & ~MACH64_NEW_MASKS;
+      mmesa->new_state = save_state & ~(MACH64_NEW_MASKS | MACH64_NEW_CLIP);
    }
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
