@@ -38,28 +38,35 @@
 #endif
 #define NEED_REPLIES
 #define NEED_EVENTS
+#if 0
 #include "X.h"
 #include "Xproto.h"
 #include "misc.h"
+#endif
 #include "dixstruct.h"
 #include "extnsionst.h"
-#include "colormapst.h"
-#include "cursorstr.h"
-#include "scrnintstr.h"
-#include "servermd.h"
+
 #define _XF86SMT_SERVER_
 #include "xf86smt.h"
 #include "xf86smtstr.h"
 #include "Xtrans.h"
 #include "osdep.h"
+#include "globals.h"
 
 #ifdef EXTMODULE
 #include "xf86_ansic.h"
 #endif
 
+typedef struct {
+    int             id;
+    int             size;
+    void            *buf;
+} XF86SmtResourceRec;
+
 static int          XF86SmtErrorBase;
 static int          XF86SmtEventBase;
 static int          XF86SmtServerAreaId = -1;
+static CARD32       XF86SmtGlobalUse    = 0;
 XtransSmtSrv        *XF86SmtServerArea  = NULL;
 RESTYPE             XF86SmtSegType;
 
@@ -94,10 +101,12 @@ static void XF86SMTResetProc (ExtensionEntry *extEntry)
 
 static int XF86SMTDetachSegment(pointer value, XID shmseg)
 {
-    void           *shmbuf    = (void *)value;
+    XF86SmtResourceRec *res = value;
     ErrorF("******************* SMT DETACH ********************\n");
 
-    if (shmbuf && shmbuf != (void *)(-1)) shmdt(shmbuf);
+    if (res->id != -1)                        shmctl(res->id, IPC_RMID, NULL);
+    if (res->buf && res->buf != (void *)(-1)) shmdt(res->buf);
+    XF86SmtGlobalUse -= res->size;
     return 0;
 }
 
@@ -113,6 +122,10 @@ void XFree86SMTExtensionInit(void)
 	return;
     }
     
+    if (!XF86SmtClientMin) XF86SmtClientMin = XF86SMT_CLIENT_MIN;
+    if (!XF86SmtClientMax) XF86SmtClientMax = XF86SMT_CLIENT_MAX;
+    if (!XF86SmtGlobalMax) XF86SmtGlobalMax = XF86SMT_GLOBAL_MAX;
+	
     shmctl(XF86SmtServerAreaId, IPC_STAT, &buf);
     buf.shm_perm.mode = 0644;
     shmctl(XF86SmtServerAreaId, IPC_SET, &buf);
@@ -169,22 +182,45 @@ static int ProcXF86SMTQueryVersion(ClientPtr client)
 
 static int ProcXF86SMTInit(ClientPtr client)
 {
-    xXF86SmtInitReply rep;
-    struct shmid_ds   buf;
-    XtransConnInfo    trans_conn = ((OsCommPtr)client->osPrivate)->trans_conn;
+    xXF86SmtInitReply  rep;
+    struct shmid_ds    buf;
+    XtransConnInfo     trans_conn = ((OsCommPtr)client->osPrivate)->trans_conn;
+    XF86SmtResourceRec *res;
+    XID                id;
+    int                size;
     REQUEST(xXF86SmtInitReq);
 
     REQUEST_SIZE_MATCH(xXF86SmtInitReq);
+    
+    if (!(res = xalloc(sizeof(*res)))) return BadAlloc;
+
+    size = stuff->size ? stuff->size : XF86SMT_DEFAULT_SIZE;
+    if (XF86SmtClientMin && size < XF86SmtClientMin) size = XF86SmtClientMin;
+    if (XF86SmtClientMax && size > XF86SmtClientMax) size = XF86SmtClientMax;
+    if (XF86SmtGlobalMax && XF86SmtGlobalUse + size > XF86SmtGlobalMax)
+	return XF86SmtErrorBase + XF86SmtNoMemory;
+    
     rep.type           = X_Reply;
     rep.length         = 0;
     rep.sequenceNumber = client->sequence;
-    rep.size           = stuff->size;
+    rep.size           = size;
     rep.shmid          = shmget(IPC_PRIVATE, rep.size, IPC_CREAT);
     rep.serverid       = XF86SmtServerAreaId;
 
     ErrorF("********** Got %d, errno = %d, size = %d\n",
 	   rep.shmid, errno, rep.size);
-    if (rep.shmid == -1) return BadAlloc;
+    if (rep.shmid == -1) {
+	xfree(res);
+	return BadAlloc;
+    }
+    
+    res->id    = rep.shmid;
+    res->size  = size;
+    res->buf   = NULL;
+    id         = FakeClientID(client->index);
+    AddResource(id, XF86SmtSegType, (pointer)res);
+
+    XF86SmtGlobalUse += res->size;
 
     shmctl(rep.shmid, IPC_STAT, &buf);
     rep.size           = buf.shm_segsz;
@@ -192,7 +228,7 @@ static int ProcXF86SMTInit(ClientPtr client)
     buf.shm_perm.mode  = 0600;
     shmctl(rep.shmid, IPC_SET, &buf);
 
-    if (_XSERVTransSmtInit(trans_conn, buf.shm_segsz, rep.shmid, client)) {
+    if (_XSERVTransSmtInit(trans_conn, buf.shm_segsz, rep.shmid, id, client)) {
 	shmctl(rep.shmid, IPC_RMID, NULL);
 	return BadAlloc;
     }
@@ -203,24 +239,26 @@ static int ProcXF86SMTInit(ClientPtr client)
 
 static int ProcXF86SMTOpen(ClientPtr client)
 {
-    xXF86SmtOpenReply rep;
-    XtransConnInfo    trans_conn = ((OsCommPtr)client->osPrivate)->trans_conn;
-    int               shmid      = _XSERVTransSmtGetClientId(trans_conn);
-    void              *shmbuf;
+    xXF86SmtOpenReply  rep;
+    XtransConnInfo     trans_conn = ((OsCommPtr)client->osPrivate)->trans_conn;
+    XF86SmtResourceRec *res;
+    XID                id         = _XSERVTransSmtGetClientId(trans_conn);
 
     REQUEST_SIZE_MATCH(xXF86SmtOpenReq);
     rep.type           = X_Reply;
     rep.length         = 0;
     rep.sequenceNumber = client->sequence;
 
-    shmbuf = shmat(shmid, 0, SHM_RND);
-    shmctl(shmid, IPC_RMID, NULL);
-    if (shmbuf == (void *)(-1) || _XSERVTransSmtOpen(trans_conn, shmbuf)) {
-	if (shmbuf != (void *)(-1)) shmdt(shmbuf);
+    if (!(res = LookupIDByType(id, XF86SmtSegType)))
+	return XF86SmtErrorBase + XF86SmtNoInit;
+
+    res->buf = shmat(res->id, 0, SHM_RND);
+    shmctl(res->id, IPC_RMID, NULL);
+    if (res->buf == (void *)(-1) || _XSERVTransSmtOpen(trans_conn, res->buf)) {
+	if (res->buf != (void *)(-1)) shmdt(res->buf);
 	return BadAlloc;
     }
 
-    AddResource(FakeClientID(client->index), XF86SmtSegType, (pointer)shmbuf);
     WriteToClient(client, sizeof(xXF86SmtOpenReply), (char *)&rep);
     return client->noClientException;
 }
