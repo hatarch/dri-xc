@@ -16,6 +16,9 @@ DRIVER += gamma
 #if GlxBuiltInTdfx
 DRIVER += tdfx
 #endif
+#if GlxBuiltInR128
+DRIVER += r128
+#endif
 
 SUBDIRS = $(DRIVER)
 #else
@@ -23,6 +26,7 @@ SUBDIRS += gamma
 #if HasGlide3
 SUBDIRS += tdfx
 #endif
+SUBDIRS += r128
 #endif
 
 MakeSubdirs($(SUBDIRS))
