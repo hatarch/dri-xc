@@ -24,7 +24,7 @@
  *
  * Author:
  *	Gareth Hughes <gareth@valinux.com>
- *
+ *      Leif Delgass <ldelgass@retinalburn.net>
  */
 /* $XFree86$ */
 
@@ -42,6 +42,7 @@
 typedef struct {
    unsigned int sarea_priv_offset;
    int is_pci;
+   int pseudo_dma;
 
    unsigned int fb_bpp;
    unsigned int front_offset, front_pitch;
@@ -71,5 +72,9 @@ extern int drmMach64SwapBuffers( int fd );
 
 extern int drmMach64FlushVertexBuffer( int fd, int prim, int indx,
 				       int count, int discard );
-
+#if 0
+extern int drmMach64TextureBlit( int fd, int indx,
+				 int offset, int pitch, int format,
+				 int x, int y, int width, int height );
+#endif
 #endif

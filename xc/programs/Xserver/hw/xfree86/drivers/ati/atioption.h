@@ -21,6 +21,10 @@
  * PERFORMANCE OF THIS SOFTWARE.
  */
 
+/* 
+ * DRI options added by Leif Delgass <ldelgass@retinalburn.net> 
+ */
+
 #ifndef ___ATIOPTION_H___
 #define ___ATIOPTION_H___ 1
 
@@ -43,6 +47,14 @@ typedef enum
     ATI_OPTION_LINEAR,
 
 #endif /* AVOID_CPIO */
+
+#ifdef XF86DRI
+    ATI_OPTION_IS_PCI,
+    ATI_OPTION_PSEUDO_DMA,
+    ATI_OPTION_AGP_MODE,
+    ATI_OPTION_AGP_SIZE,
+    ATI_OPTION_BUFFER_SIZE,
+#endif
 
     ATI_OPTION_MMIO_CACHE,
     ATI_OPTION_PROBE_CLOCKS,

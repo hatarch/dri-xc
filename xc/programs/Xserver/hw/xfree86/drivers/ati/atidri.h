@@ -25,11 +25,16 @@
 /*
  * Authors:
  *   Gareth Hughes <gareth@valinux.com>
- *
+ *   Leif Delgass <ldelgass@retinalburn.net>
  */
 
 #ifndef __ATI_DRI__
 #define __ATI_DRI__
+
+/* DRI driver defaults */
+#define ATI_DEFAULT_AGP_SIZE     8 /* MB (must be a power of 2 and > 4MB) */
+#define ATI_DEFAULT_AGP_MODE     1
+#define ATI_DEFAULT_BUFFER_SIZE  2 /* MB (must be page aligned) */
 
 #define ATI_AGP_MAX_MODE	2
 #define ATI_DRI_XAA_LINES	128

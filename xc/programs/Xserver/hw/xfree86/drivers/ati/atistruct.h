@@ -430,10 +430,17 @@ typedef struct _ATIRec
    int directRenderingEnabled;
    DRIInfoPtr pDRIInfo;
    int drmFD;
+   int irq;
    int numVisualConfigs;
    __GLXvisualConfig *pVisualConfigs;
    ATIConfigPrivPtr pVisualConfigsPriv;
    ATIDRIServerInfoPtr pDRIServerInfo;
+
+   CARD8 OptionIsPCI;        /* Force PCI mode */
+   CARD8 OptionPseudoDMA;    /* Force MMIO pseudo-DMA mode */
+   CARD8 OptionAGPMode;      /* AGP mode */
+   CARD8 OptionAGPSize;      /* AGP size in MB */
+   CARD8 OptionBufferSize;   /* Command/dma buffer size in MB */
 #endif
 } ATIRec;
 

@@ -25,7 +25,7 @@
 /*
  * Authors:
  *   Gareth Hughes <gareth@valinux.com>
- *
+ *   Leif Delgass <ldelgass@retinalburn.net>
  */
 
 /* Driver data structures */
@@ -418,12 +418,46 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
    int ret;
    unsigned long cntl;
    int s, l;
-   int flags;
 
-   /* FIXME: Make all of these configurable...
-    */
-   pATIDRIServer->agpSize = 8;
-   pATIDRIServer->agpMode = 1;
+   pATIDRIServer->agpSize = ATI_DEFAULT_AGP_SIZE;
+   pATIDRIServer->agpMode = ATI_DEFAULT_AGP_MODE;
+   pATIDRIServer->bufferSize = ATI_DEFAULT_BUFFER_SIZE;
+
+   if (pATI->OptionAGPMode > 0 && pATI->OptionAGPMode <= ATI_AGP_MAX_MODE) {
+      pATIDRIServer->agpMode = pATI->OptionAGPMode;
+      xf86DrvMsg( pScreen->myNum, X_CONFIG, "[agp] Using AGP %dx Mode\n", 
+		  pATIDRIServer->agpMode );
+   } else if (pATI->OptionAGPMode > 0) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] Illegal AGP Mode: %d\n", 
+		  pATI->OptionAGPMode );
+      return FALSE;
+   } else {
+      xf86DrvMsg( pScreen->myNum, X_INFO, "[agp] Using AGP %dx Mode\n", 
+		  pATIDRIServer->agpMode );
+   }
+
+   if (pATI->OptionAGPSize) {
+      switch (pATI->OptionAGPSize) {
+      case 256:
+      case 128:
+      case  64:
+      case  32:
+      case  16:
+      case   8:
+      case   4:
+	 pATIDRIServer->agpSize = pATI->OptionAGPSize;
+	 xf86DrvMsg( pScreen->myNum, X_CONFIG, "[agp] Using %d MB AGP aperture\n", 
+		     pATIDRIServer->agpSize );
+	 break;
+      default:
+	 xf86DrvMsg( pScreen->myNum, X_ERROR,
+		     "[agp] Illegal aperture size %d MB\n", pATI->OptionAGPSize );
+	 return FALSE;
+      }
+   } else {
+      xf86DrvMsg( pScreen->myNum, X_INFO, "[agp] Using %d MB AGP aperture\n", 
+		  pATIDRIServer->agpSize );
+   }
 
    if ( drmAgpAcquire( pATI->drmFD ) < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] AGP not available\n" );
@@ -472,13 +506,32 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
       return FALSE;
    }
 
+   if (pATI->OptionBufferSize) {
+      if (pATI->OptionBufferSize < 1 || pATI->OptionBufferSize > pATIDRIServer->agpSize  ) {
+	 xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] Illegal DMA buffers size: %d MB\n",
+		     pATI->OptionBufferSize );
+	 return FALSE;
+      }
+      if (pATI->OptionBufferSize > 2) {
+	 xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] Illegal DMA buffers size: %d MB\n",
+		     pATI->OptionBufferSize );
+	 xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] Clamping DMA buffers size to 2 MB\n",
+		     pATI->OptionBufferSize );
+	 pATIDRIServer->bufferSize = 2;
+      } else {
+	 pATIDRIServer->bufferSize = pATI->OptionBufferSize;
+	 xf86DrvMsg( pScreen->myNum, X_CONFIG, "[agp] Using %d MB DMA buffer size\n",
+		     pATIDRIServer->bufferSize );
+      }
+   } else {
+      xf86DrvMsg( pScreen->myNum, X_INFO, "[agp] Using %d MB DMA buffer size\n",
+		  pATIDRIServer->bufferSize );
+   }
+
    /* Reserve space for the vertex buffer */
    pATIDRIServer->bufferStart   = pATIDRIServer->agpOffset;
-   /* FIXME: Make this configurable */
-   pATIDRIServer->bufferMapSize = MACH64_BUFFER_SIZE * MACH64_BUFFER_COUNT;
-   /* bufferSize is in MB, for now it's unused but we'll calculate it anyway */
-   pATIDRIServer->bufferSize = pATIDRIServer->bufferMapSize / (1024*1024);
- 
+   pATIDRIServer->bufferMapSize = pATIDRIServer->bufferSize*1024*1024;
+    
    /* Reserve the rest for AGP textures */
    pATIDRIServer->agpTexStart = pATIDRIServer->bufferStart + pATIDRIServer->bufferMapSize;
    s = (pATIDRIServer->agpSize*1024*1024 - pATIDRIServer->agpTexStart);
@@ -512,21 +565,21 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
    if (drmAddMap(pATI->drmFD, pATIDRIServer->agpTexStart, pATIDRIServer->agpTexMapSize,
 		 DRM_AGP, 0, &pATIDRIServer->agpTexHandle) < 0) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
-		 "[agp] Could not add AGP texture map mapping\n");
+		 "[agp] Could not add AGP texture region mapping\n");
       return FALSE;
    }
    xf86DrvMsg(pScreen->myNum, X_INFO,
-	      "[agp] AGP texture map handle = 0x%08lx\n",
+	      "[agp] AGP texture region handle = 0x%08lx\n",
 	      pATIDRIServer->agpTexHandle);
 
    if (drmMap(pATI->drmFD, pATIDRIServer->agpTexHandle, pATIDRIServer->agpTexMapSize,
 	      &pATIDRIServer->agpTexMap) < 0) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
-		 "[agp] Could not map AGP texture map\n");
+		 "[agp] Could not map AGP texture region\n");
       return FALSE;
    }
    xf86DrvMsg(pScreen->myNum, X_INFO,
-	      "[agp] AGP Texture map mapped at 0x%08lx\n",
+	      "[agp] AGP Texture region mapped at 0x%08lx\n",
 	      (unsigned long)pATIDRIServer->agpTexMap);
 
    /* Initialize Mach64's AGP registers */
@@ -598,6 +651,7 @@ static Bool ATIDRIKernelInit( ScreenPtr pScreen )
 
    info.sarea_priv_offset	= sizeof(XF86DRISAREARec);
    info.is_pci			= pATIDRIServer->IsPCI;
+   info.pseudo_dma              = pATI->OptionPseudoDMA;
 
    info.fb_bpp			= pATI->bitsPerPixel;
    info.front_offset		= pATIDRIServer->frontOffset;
@@ -633,13 +687,13 @@ static Bool ATIDRIBufferInit( ScreenPtr pScreen )
    /* Initialize vertex buffers */
    if ( pATIDRIServer->IsPCI ) {
       pATIDRIServer->numBuffers = drmAddBufs( pATI->drmFD,
-					      MACH64_BUFFER_COUNT,
+					      (pATIDRIServer->bufferSize*1024*1024)/MACH64_BUFFER_SIZE,
 					      MACH64_BUFFER_SIZE,
 					      0,
 					      0 );
    } else {
       pATIDRIServer->numBuffers = drmAddBufs( pATI->drmFD,
-					      MACH64_BUFFER_COUNT,
+					      pATIDRIServer->bufferMapSize/MACH64_BUFFER_SIZE,
 					      MACH64_BUFFER_SIZE,
 					      DRM_AGP_BUFFER,
 					      pATIDRIServer->bufferStart );
@@ -833,7 +887,42 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 
    pATI->pDRIServerInfo = pATIDRIServer;
 
-   pATIDRIServer->IsPCI = pATI->BusType == ATI_BUS_PCI ? TRUE : FALSE;
+   pATIDRIServer->IsPCI = (pATI->BusType == ATI_BUS_PCI || pATI->OptionIsPCI) ? TRUE : FALSE;
+
+   if ( pATIDRIServer->IsPCI && pATI->OptionIsPCI ) {
+      if ( pATI->BusType != ATI_BUS_PCI ) {
+	 outm( AGP_BASE, 0 );
+	 outm( AGP_CNTL, 0 );
+      }
+       xf86DrvMsg(pScreen->myNum, X_CONFIG, "[dri] Forcing PCI mode\n");
+   }
+
+   /* Check buffer size option for PCI, since it won't be done in ATIDRIAgpInit */
+   if ( pATIDRIServer->IsPCI) {
+      pATIDRIServer->bufferSize = ATI_DEFAULT_BUFFER_SIZE;
+      if (pATI->OptionBufferSize) {
+      	 if (pATI->OptionBufferSize < 1) {
+	    xf86DrvMsg( pScreen->myNum, X_ERROR, "[pci] Illegal DMA buffers size: %d MB\n",
+			pATI->OptionBufferSize );
+	    ATIDRICloseScreen( pScreen );
+	    return FALSE;
+	 }
+	 if (pATI->OptionBufferSize > 2) {
+	    xf86DrvMsg( pScreen->myNum, X_WARNING, "[pci] Illegal DMA buffers size: %d MB\n",
+			pATI->OptionBufferSize );
+	    xf86DrvMsg( pScreen->myNum, X_WARNING, "[pci] Clamping DMA buffers size to 2 MB\n",
+			pATI->OptionBufferSize );
+	    pATIDRIServer->bufferSize = 2;
+	 } else {
+	    pATIDRIServer->bufferSize = pATI->OptionBufferSize;
+	    xf86DrvMsg( pScreen->myNum, X_CONFIG, "[pci] Using %d MB DMA buffer size\n",
+			pATIDRIServer->bufferSize );
+	 }
+      } else {
+	 xf86DrvMsg( pScreen->myNum, X_INFO, "[pci] Using %d MB DMA buffer size\n",
+		     pATIDRIServer->bufferSize );
+      }
+   }
 
    /* Initialize AGP */
    if ( !pATIDRIServer->IsPCI && !ATIDRIAgpInit( pScreen ) ) {
@@ -863,6 +952,17 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 
    /* Enable bus mastering in PCI config space (we need this for both PCI and AGP) */
    xf86EnablePciBusMaster(pATI->PCIInfo, TRUE);
+
+   /* Get IRQ number */
+   if (pATI->irq <= 0) {
+      pATI->irq = drmGetInterruptFromBusID(pATI->drmFD,
+					     ((pciConfigPtr)pATI->PCIInfo
+					      ->thisCard)->busnum,
+					     ((pciConfigPtr)pATI->PCIInfo
+					      ->thisCard)->devnum,
+					     ((pciConfigPtr)pATI->PCIInfo
+					      ->thisCard)->funcnum);
+   }
 
    return TRUE;
 }
@@ -897,6 +997,31 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
    if ( !ATIDRIKernelInit( pScreen ) ) {
       ATIDRICloseScreen( pScreen );
       return FALSE;
+   }
+
+   if ( !pATI->OptionPseudoDMA ) {
+      int ret;
+      if ( pATI->irq <= 0 ) {
+	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		    "[drm] couldn't find IRQ for bus id %d:%d:%d\n",
+		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->busnum,
+		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->devnum,
+		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->funcnum);
+	 DRICloseScreen(pScreen);
+	 return FALSE;
+      }
+      ret = drmCtlInstHandler(pATI->drmFD, pATI->irq);
+      if ( ret < 0 ) {
+	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		    "[drm] cannot initialize dma with IRQ %d\n",
+		    pATI->irq);
+	 DRICloseScreen(pScreen);
+	 return FALSE;
+      }
+
+      xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		 "[drm] dma control initialized, using IRQ %d\n",
+		 pATI->irq);
    }
 
    /* Initialize the DMA buffer list */
@@ -951,6 +1076,18 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
+   int ret;
+
+   /* Stop interrupt generation and handling */
+   if ( !pATI->OptionPseudoDMA ) {
+      ret = drmCtlUninstHandler(pATI->drmFD);
+      xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		    "[drm] uninstalled handler for IRQ %d\n", pATI->irq);
+      if ( ret < 0 ) {
+	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		    "[drm] error uninstalling handler for IRQ %d\n", pATI->irq);
+      }
+   }
 
    /* De-allocate DMA buffers */
    if ( pATIDRIServer->drmBuffers ) {

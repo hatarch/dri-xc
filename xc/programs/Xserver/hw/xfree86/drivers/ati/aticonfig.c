@@ -21,6 +21,10 @@
  * PERFORMANCE OF THIS SOFTWARE.
  */
 
+/* 
+ * DRI options added by Leif Delgass <ldelgass@retinalburn.net> 
+ */
+
 #include "ati.h"
 #include "atiadapter.h"
 #include "atichip.h"
@@ -99,6 +103,16 @@ ATIProcessOptions
 #   define Linear      PublicOption[ATI_OPTION_LINEAR].value.bool
 
 #endif /* AVOID_CPIO */
+
+#ifdef XF86DRI
+
+#   define IsPCI       PublicOption[ATI_OPTION_IS_PCI].value.bool
+#   define PseudoDMA   PublicOption[ATI_OPTION_PSEUDO_DMA].value.bool
+#   define AGPMode     PublicOption[ATI_OPTION_AGP_MODE].value.num
+#   define AGPSize     PublicOption[ATI_OPTION_AGP_SIZE].value.num
+#   define BufferSize  PublicOption[ATI_OPTION_BUFFER_SIZE].value.num
+
+#endif
 
 #   define CacheMMIO   PublicOption[ATI_OPTION_MMIO_CACHE].value.bool
 #   define ProbeClocks PublicOption[ATI_OPTION_PROBE_CLOCKS].value.bool
@@ -180,6 +194,14 @@ ATIProcessOptions
     pATI->OptionProbeClocks = ProbeClocks;
     pATI->OptionShadowFB = ShadowFB;
     pATI->OptionSync = Sync;
+
+#ifdef XF86DRI
+    pATI->OptionIsPCI = IsPCI;
+    pATI->OptionPseudoDMA = PseudoDMA;
+    pATI->OptionAGPMode = AGPMode;
+    pATI->OptionAGPSize = AGPSize;
+    pATI->OptionBufferSize = BufferSize;
+#endif
 
     /* Validate and set cursor options */
     pATI->Cursor = ATI_CURSOR_SOFTWARE;

@@ -21,6 +21,11 @@
  * PERFORMANCE OF THIS SOFTWARE.
  */
 
+/* 
+ * DRI options added by Leif Delgass <ldelgass@retinalburn.net> 
+ */
+
+
 #include "atioption.h"
 #include "atiutil.h"
 
@@ -72,6 +77,46 @@ const OptionInfoRec ATIPublicOptions[] =
     },
 
 #endif /* AVOID_CPIO */
+
+#ifdef XF86DRI
+
+    {
+        ATI_OPTION_IS_PCI,
+        "force_pci_mode",
+        OPTV_BOOLEAN,
+        {0, },
+        FALSE,
+    },
+    {
+        ATI_OPTION_PSEUDO_DMA,
+        "pseudo_dma_mode",
+        OPTV_BOOLEAN,
+        {0, },
+        FALSE,
+    },
+    {
+        ATI_OPTION_AGP_MODE,
+        "agp_mode",
+        OPTV_INTEGER,
+        {0, },
+        FALSE,
+    },
+    {
+        ATI_OPTION_AGP_SIZE,
+        "agp_size",
+        OPTV_INTEGER,
+        {0, },
+        FALSE,
+    },
+    {
+        ATI_OPTION_BUFFER_SIZE,
+        "buffer_size",
+        OPTV_INTEGER,
+        {0, },
+        FALSE,
+    },
+
+#endif
 
     {
         ATI_OPTION_MMIO_CACHE,

@@ -24,7 +24,7 @@
  *
  * Authors:
  *	Gareth Hughes <gareth@valinux.com>
- *
+ *      Leif Delgass <ldelgass@retinalburn.net>
  */
 /* $XFree86$ */
 
@@ -87,6 +87,7 @@ int drmMach64InitDMA( int fd, drmMach64Init *info )
 
    init.sarea_priv_offset	= info->sarea_priv_offset;
    init.is_pci			= info->is_pci;
+   init.pseudo_dma		= info->pseudo_dma;
 
    init.fb_bpp			= info->fb_bpp;
    init.front_offset		= info->front_offset;
@@ -195,4 +196,26 @@ int drmMach64FlushVertexBuffer( int fd, int prim, int index,
       return 0;
    }
 }
+#if 0
+int drmMach64TextureBlit( int fd, int index,
+			  int offset, int pitch, int format,
+			  int x, int y, int width, int height )
+{
+   drm_mach64_blit_t blit;
 
+   blit.idx = index;
+   blit.offset = offset;
+   blit.pitch = pitch;
+   blit.format = format;
+   blit.x = x;
+   blit.y = y;
+   blit.width = width;
+   blit.height = height;
+
+   if ( ioctl( fd, DRM_IOCTL_MACH64_BLIT, &blit ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+#endif
