@@ -108,6 +108,12 @@ typedef struct {
     int                 AB_FBReadMode;
     int                 AB_FBReadMode_Save;
     int                 DeltaMode;
+    int			ColorMaterialMode;
+    int			MaterialMode;
+    int			LightingMode;
+    int			Light0Mode;
+    int			Light1Mode;
+    int			ScissorMode;
     int                 Window; /* GID part probably should be in draw priv */
 
     gammaTexObj        *curTexObj;
