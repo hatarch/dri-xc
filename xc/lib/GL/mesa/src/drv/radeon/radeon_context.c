@@ -290,8 +290,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 				       radeonScreen->sarea_priv_offset);
 
 
-   fprintf(stderr, "0 rmesa %p sarea %p\n", rmesa, rmesa->sarea);
-
    for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
       make_empty_list( &rmesa->texture.objects[i] );
       rmesa->texture.heap[i] = mmInit( 0, radeonScreen->texSize[i] );
@@ -380,7 +378,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    radeonInitState( rmesa );
 
-   fprintf(stderr, "1 rmesa %p sarea %p\n", rmesa, rmesa->sarea);
    return GL_TRUE;
 }
 
@@ -533,7 +530,6 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
                    __DRIdrawablePrivate *driDrawPriv,
                    __DRIdrawablePrivate *driReadPriv )
 {
-   /*printf("Begin %s\n", __FUNCTION__);*/
    if ( driContextPriv ) {
       GET_CURRENT_CONTEXT(ctx);
       radeonContextPtr oldRadeonCtx = ctx ? RADEON_CONTEXT(ctx) : NULL;
@@ -566,7 +562,6 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
       _mesa_make_current( 0, 0 );
    }
 
-   /*printf("End %s\n", __FUNCTION__);*/
    return GL_TRUE;
 }
 
