@@ -50,8 +50,7 @@
 #include <signal.h>
 #endif
 
-#include "glide.h"
-#include "g3ext.h"
+#include "tdfx_glide.h"
 
 #include "clip.h"
 #include "context.h"

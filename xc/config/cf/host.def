@@ -19,7 +19,7 @@
 
 #define XF86CardDrivers tdfx i810 mga ati glint vga
 
-#define DriDrivers ffb TdfxDriDriver mga i810 r128 radeon gamma /* i830 sis */
+#define DriDrivers ffb tdfx mga i810 r128 radeon gamma /* i830 sis */
 
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
@@ -29,8 +29,6 @@
 #define NormalLibGlx NO
 
 #define BuildXF86DRI YES
-
-#define HasGlide3 YES
 
 /* To do profiling of the dynamically loaded 'xyz_dri.so' object, turn
  * this on.
