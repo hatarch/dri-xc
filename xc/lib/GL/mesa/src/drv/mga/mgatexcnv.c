@@ -82,7 +82,6 @@ void mgaConvertTexture( GLuint *destPtr, int texelBytes, int texelFmt,
 	 stride = (image->Width - width) * 3;
 	 for ( i = height ; i ; i-- ) {
 	    for ( j = width >> 1  ; j ; j-- ) {
-			
 	       *destPtr++ = MGAPACKCOLOR565(src[0],src[1],src[2]) |  
 		  ( MGAPACKCOLOR565(src[3],src[4],src[5]) << 16 );
 	       src += 6;

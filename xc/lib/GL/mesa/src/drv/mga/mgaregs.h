@@ -1164,6 +1164,7 @@
     #define TO_texorgacc_MASK 		0xfffffffd 	/* bit 1 */
     #define TO_texorgacc_pci 		0x0 		
     #define TO_texorgacc_agp 		0x2 		
+    #define TO_texorgoffsetsel 		0x4 		
     #define TO_texorg_MASK 		0x1f 		/* bits 5-31 */
     #define TO_texorg_SHIFT 		5 		
 

@@ -179,7 +179,6 @@ void mgaDDChooseRenderState(GLcontext *ctx)
 	}
 
 	if (flags & TRI_FALLBACK) {
-	   gl_print_tri_caps("TRI_FALLBACK", flags & TRI_FALLBACK);
 	    mmesa->renderindex |= MGA_FALLBACK_BIT;
 	    mmesa->TriangleFunc = 0;
 	    mmesa->QuadFunc = 0;

@@ -57,5 +57,6 @@ void mgaAgeTextures( mgaContextPtr mmesa, int heap );
 
 void mgaDDInitTextureFuncs( GLcontext *ctx );
 
+void mgaUpdateTexLRULocked( mgaContextPtr mmesa, mgaTextureObjectPtr t ); 
 
 #endif

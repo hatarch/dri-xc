@@ -534,6 +534,13 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
       if (sarea->texAge[i] != mmesa->texAge[i])
 	 mgaAgeTextures( mmesa, i );
 
+
+   if (mmesa->CurrentTexObj[0] && mmesa->CurrentTexObj[0]->MemBlock)
+      mgaUpdateTexLRULocked( mmesa, mmesa->CurrentTexObj[0] );
+
+   if (mmesa->CurrentTexObj[1] && mmesa->CurrentTexObj[1]->MemBlock)
+      mgaUpdateTexLRULocked( mmesa, mmesa->CurrentTexObj[1] );
+
    sarea->last_quiescent = -1;	/* just kill it for now */
 }
 

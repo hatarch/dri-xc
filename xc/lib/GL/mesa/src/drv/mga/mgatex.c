@@ -236,28 +236,48 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
     * allows the filtering mode to change without forcing another upload
     * of the images.
     */
-   if (MGA_IS_G400(mmesa))
-      LastLevel = MGA_TEX_G400_MAXLEVELS-1;
-   else
-      LastLevel = MGA_TEX_G200_MAXLEVELS-1;
+   {
+      GLuint sz = 0;
 
-   ofs = 0;
-   for ( i = 0 ; i <= LastLevel ; i++ ) {		
-      if ( !tObj->Image[i] ) {
-	 LastLevel = i - 1;
-	 break;
+      ofs = 0;
+      
+      for ( i = 0 ; i < MGA_TEX_G200_MAXLEVELS && tObj->Image[i] ; i++ ) { 
+
+	 ofs += sz;
+	 t->offsets[i] = ofs;
+	 t->dirty_images |= (1<<i);
+
+	 sz = ((MAX2( tObj->Image[i]->Width, 8 ) * 
+		MAX2( tObj->Image[i]->Height, 8 ) * 
+		t->texelBytes) + 31) & ~31;
+      }
+      
+      /* Use g400 relative addressing for remaining mipmaps...
+       * Trouble is it doesn't work for the final 1x1 texture - so
+       * it's disabled.  (Also need to fix texture upload blit) 
+       */
+      if (0 && tObj->Image[i] && MGA_IS_G400(mmesa)) 
+      {
+	 sz = (tObj->Image[i-1]->Width * 
+	       tObj->Image[i-1]->Height * 
+	       t->texelBytes);
+
+	 for ( ; i < MGA_TEX_G400_MAXLEVELS && tObj->Image[i] ; i++ ) {		
+
+	    ofs += sz;
+	    t->offsets[i] = ofs;
+	    t->dirty_images |= (1<<i);
+
+	    sz /= 4;
+	    sz = MAX2(sz, 0);
+	 }
       }
 
-      t->offsets[i] = ofs;
-      t->dirty_images |= (1<<i);
-
-      ofs += ((MAX2( tObj->Image[i]->Width, 8 ) * 
-	       MAX2( tObj->Image[i]->Height, 8 ) * 
-	       t->texelBytes) + 31) & ~31;
+      ofs += sz;
+      LastLevel = i - 1;
    }
 
    t->totalSize = ofs;
-/*     t->firstOffset =  */
    t->lastLevel = LastLevel;
    t->tObj = tObj;
    t->ctx = mmesa;
@@ -479,9 +499,6 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
       return;
    }
 
-/*     if (!tObj) tObj = ctx->Texture.Unit[0].Current; */
-/*     if (!tObj) return; */
-
    if ( !tObj->DriverData ) {
       mgaCreateTexObj( mmesa, tObj );
       if ( !tObj->DriverData ) {
@@ -497,9 +514,6 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
 
    mmesa->CurrentTexObj[unit] = t;
    t->bound |= unit+1;
-
-/*     if (t->MemBlock) */
-/*        mgaUpdateTexLRU( mmesa, t ); */
 
    t->Setup[MGA_TEXREG_CTL2] &= ~TMC_dualtex_enable; 
    if (mmesa->multitex)  
@@ -707,6 +721,7 @@ static void
 mgaDDBindTexture( GLcontext *ctx, GLenum target,
 		  struct gl_texture_object *tObj ) 
 {
+   mgaTextureObjectPtr t = (mgaTextureObjectPtr)tObj->DriverData;
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    int unit = ctx->Texture.CurrentUnit;
 
@@ -715,6 +730,13 @@ mgaDDBindTexture( GLcontext *ctx, GLenum target,
    if (mmesa->CurrentTexObj[unit]) {
       mmesa->CurrentTexObj[unit]->bound &= ~(unit+1);
       mmesa->CurrentTexObj[unit] = 0;  
+   }
+   
+   if (t && t->MemBlock) {
+      LOCK_HARDWARE(mmesa);
+      if (t->MemBlock) 
+	 mgaUpdateTexLRULocked( mmesa, t ); 
+      UNLOCK_HARDWARE(mmesa);
    }
 
    /* force the texture state to be updated 

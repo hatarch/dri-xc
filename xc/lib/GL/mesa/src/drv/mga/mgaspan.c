@@ -23,7 +23,7 @@
 			mmesa->drawOffset +		\
 			dPriv->x * mgaScreen->cpp +	\
 			dPriv->y * pitch);		\
-   GLushort p = MGA_CONTEXT( ctx )->MonoColor;		\
+   GLuint p = MGA_CONTEXT( ctx )->MonoColor;		\
    (void) read_buf; (void) buf; (void) p
    
 
@@ -76,6 +76,7 @@
   } while (0)
 
 #define HW_UNLOCK()				\
+    mgaUpdateLock( mmesa, DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH );	\
     UNLOCK_HARDWARE(mmesa);
 
 
@@ -178,7 +179,7 @@ do {								\
 }
 
 #define READ_DEPTH( d, _x, _y )		\
-   d = *(GLuint *)(buf + _x*4 + _y*pitch) >> 8;	
+   d = *(GLuint *)(buf + _x*4 + _y*pitch) & ~0xff;	
 
 
 #define TAG(x) mga##x##_24_8

@@ -1,3 +1,30 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.h,v 1.2 2000/08/25 13:42:28 dawes Exp $ */
+/**************************************************************************
+
+Copyright 2000 Compaq Computer Inc. and VA Linux, Inc.
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+on the rights to use, copy, modify, merge, publish, distribute, sub
+license, and/or sell copies of the Software, and to permit persons to whom
+the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
+ATI, PRECISION INSIGHT AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**************************************************************************/
+
 #include "enums.h"
 #include "types.h"
 #include "mgadd.h"
@@ -103,8 +130,7 @@ check_color_per_fragment_ops( const GLcontext *ctx )
 static GLboolean
 check_depth_per_fragment_ops( const GLcontext *ctx )
 {
-   return (!(ctx->RasterMask & ~(SCISSOR_BIT|WINCLIP_BIT|MULTI_DRAW_BIT)) && 
-	   ctx->Current.RasterPosValid &&
+   return (ctx->Current.RasterPosValid &&
 	   ctx->Color.ColorMask[RCOMP] == 0 &&
 	   ctx->Color.ColorMask[BCOMP] == 0 &&
 	   ctx->Color.ColorMask[GCOMP] == 0 &&
@@ -113,6 +139,8 @@ check_depth_per_fragment_ops( const GLcontext *ctx )
 	   (ctx->Pixel.ZoomY == 1.0F || ctx->Pixel.ZoomY == -1.0F));
 }
 
+/* In addition to the requirements for depth:
+ */
 static GLboolean
 check_stencil_per_fragment_ops( const GLcontext *ctx )
 {
@@ -321,6 +349,8 @@ mgaDDDrawPixels( GLcontext *ctx,
    return GL_TRUE;
 }
 
+
+
 static GLboolean 
 mgaDDReadPixels( GLcontext *ctx,  
 		 GLint x, GLint y, GLsizei width, GLsizei height,
@@ -343,17 +373,30 @@ mgaDDReadPixels( GLcontext *ctx,
    switch (format) {
    case GL_DEPTH_STENCIL_MESA:
       ok = check_depth_stencil_24_8(ctx, type, pack, pixels, size, pitch);
+      blit.planemask = ~0;
       blit.source = mmesa->mgaScreen->depthOffset;
       break;
 
    case GL_DEPTH_COMPONENT:
       ok = check_depth(ctx, type, pack, pixels, size, pitch);
+
+      /* Can't accelerate at this depth -- planemask does the wrong
+       * thing; it doesn't clear the low order bits in the
+       * destination, instead it leaves them untouched.  If you want
+       * to read depth at this depth, you need to read stencil as
+       * well.
+       */
+      if (ctx->Visual->DepthBits == 24) 
+	 return GL_FALSE;
+
+      blit.planemask = ~0;
       blit.source = mmesa->mgaScreen->depthOffset;
       break;
 
    case GL_RGB:
    case GL_BGRA:
       ok = check_color(ctx, type, format, pack, pixels, size, pitch);
+      blit.planemask = ~0;
       blit.source = (mmesa->draw_buffer == MGA_FRONT ?
 		     mmesa->mgaScreen->frontOffset :
 		     mmesa->mgaScreen->backOffset);
@@ -389,7 +432,6 @@ mgaDDReadPixels( GLcontext *ctx,
 		   DO_dstmap_sys | DO_dstacc_agp);
       blit.source_pitch = mmesa->mgaScreen->frontPitch / mmesa->mgaScreen->cpp;
       blit.dest_pitch = pitch;
-      blit.planemask = ~0;
       blit.delta_sx = 0;
       blit.delta_sy = 0;
       blit.delta_dx = -x;

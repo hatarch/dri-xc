@@ -107,7 +107,7 @@ static void mgaResetGlobalLRU( mgaContextPtr mmesa, GLuint heap )
 }
 
 
-static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t ) 
+void mgaUpdateTexLRULocked( mgaContextPtr mmesa, mgaTextureObjectPtr t ) 
 {
    int i;
    int heap = t->heap;
@@ -364,15 +364,6 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 
 
 
-
-#if 0
-static void mgaMigrateTexture( mgaContextPtr mmesa, mgaTextureObjectPtr t )
-{
-	/* NOT DONE */
-}
-#endif
-
-
 static int mgaChooseTexHeap( mgaContextPtr mmesa, mgaTextureObjectPtr t )
 {
 	return 0;
@@ -394,9 +385,7 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
       {
 	 mgaTextureObjectPtr tmp = mmesa->TexObjList[heap].prev;
 
-	 t->MemBlock = mmAllocMem( mmesa->texHeap[heap], 
-				   t->totalSize,
-				   6, 0 ); 
+	 t->MemBlock = mmAllocMem( mmesa->texHeap[heap], t->totalSize, 6, 0 ); 
 	 if (t->MemBlock)
 	    break;
 
@@ -417,18 +406,28 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
  
       ofs = t->MemBlock->ofs + mmesa->mgaScreen->textureOffset[heap];
 
-      t->Setup[MGA_TEXREG_ORG]  = ofs;
-      t->Setup[MGA_TEXREG_ORG1] = ofs + t->offsets[1];
-      t->Setup[MGA_TEXREG_ORG2] = ofs + t->offsets[2];
-      t->Setup[MGA_TEXREG_ORG3] = ofs + t->offsets[3];
-      t->Setup[MGA_TEXREG_ORG4] = ofs + t->offsets[4];
+      /* G400 texture addressing -- doesn't seem to work correctly.
+       */
+      if (t->lastLevel >= MGA_TEX_G200_MAXLEVELS) {
+	 t->Setup[MGA_TEXREG_ORG]  = ofs;
+	 t->Setup[MGA_TEXREG_ORG1] = ofs + t->offsets[1];
+	 t->Setup[MGA_TEXREG_ORG2] = ofs + t->offsets[2];
+	 t->Setup[MGA_TEXREG_ORG3] = (ofs + t->offsets[3]) | TO_texorgoffsetsel;
+	 t->Setup[MGA_TEXREG_ORG4] = t->offsets[4] - t->offsets[3];
+      } else {
+	 t->Setup[MGA_TEXREG_ORG]  = ofs;
+	 t->Setup[MGA_TEXREG_ORG1] = ofs + t->offsets[1];
+	 t->Setup[MGA_TEXREG_ORG2] = ofs + t->offsets[2];
+	 t->Setup[MGA_TEXREG_ORG3] = ofs + t->offsets[3];
+	 t->Setup[MGA_TEXREG_ORG4] = ofs + t->offsets[4];
+      }
 
       mmesa->dirty |= MGA_UPLOAD_CTX;
    }
 
    /* Let the world know we've used this memory recently.
     */
-   mgaUpdateTexLRU( mmesa, t );
+   mgaUpdateTexLRULocked( mmesa, t );
 
 	
    if (MGA_DEBUG&DEBUG_VERBOSE_LRU)
