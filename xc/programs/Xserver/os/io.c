@@ -466,10 +466,21 @@ ReadRequestFromClient(client)
 			   result, oci->buffer, oci->bufptr,
 			   oci->bufcnt, oci->size, gotnow, needed);
 #endif
-		} else
-#endif
+		} else {
+				/* We've reverted, so just copy as much as
+                                   we actually need so that we can move
+                                   back to copy-free mode as soon as
+                                   possible. */
+		    int count = oci->size - oci->bufcnt;
+		    if (count > needed - gotnow) count = needed - gotnow;
+		    result = _XSERVTransRead(oc->trans_conn,
+					     oci->buffer + oci->bufcnt,
+					     count);
+		}
+#else
 	    result = _XSERVTransRead(oc->trans_conn, oci->buffer + oci->bufcnt,
 				     oci->size - oci->bufcnt);
+#endif
 	    }
 	if (result <= 0)
 	{
@@ -615,6 +626,9 @@ ReadRequestFromClient(client)
 #if 0
     ErrorF("Returns %d (gotnow = %d, bufcnt = %d, bufptr = %p)\n",
 	   needed, gotnow, oci->bufcnt, oci->bufptr);
+#endif
+#if 0
+    if (oci->smt) _XSERVTransSmtSetPointers(oc->trans_conn, oci->bufptr);
 #endif
     return needed;
 }

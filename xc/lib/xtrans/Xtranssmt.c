@@ -33,13 +33,6 @@
 
 #include <X11/Xpoll.h>
 
-int
-TRANS(SmtClient)(XtransConnInfo ciptr)
-{
-    PRMSG (2,"SmtClient(%d)\n", ciptr->fd, 0, 0);
-    return ciptr->smt_size > 0;
-}
-
 #ifdef TRANS_CLIENT
 int
 TRANS(SmtKickServer)(XtransConnInfo ciptr, int always)
@@ -319,6 +312,13 @@ TRANS(SmtAvailable)(XtransConnInfo ciptr)
 #endif /* TRANS_CLIENT */
 
 #ifdef TRANS_SERVER
+int
+TRANS(SmtClient)(XtransConnInfo ciptr)
+{
+    PRMSG (2,"SmtClient(%d)\n", ciptr->fd, 0, 0);
+    return ciptr->smt_size > 0;
+}
+
 static int
 TRANS(SmtReadv) (XtransConnInfo ciptr, struct iovec *buf, int size)
 {
@@ -416,25 +416,36 @@ TRANS(SmtSendBufferEmptyEvent) (XtransConnInfo ciptr)
     XFree86SMTWriteBufferEmptyEvent(ciptr->smt_client, ciptr->smt_counter++);
 }
 
-#if 0
 int
-TRANS(SmtSetPointers) (XtransConnInfo ciptr,
-		       char **buffer, char *bufptr, int *size)
+TRANS(SmtSetPointers) (XtransConnInfo ciptr, char *bufptr)
 {
-    int rp;
+    int  rp    = ciptr->smt_buf->rp;
+    int  wp    = ciptr->smt_buf->wp;
+    int  avail = (rp + ciptr->smt_last - wp) % ciptr->smt_size;
 
+    PRMSG (2, "SmtSetPointers(%d,%p) rp=%d\n",
+	   ciptr->fd, bufptr, ciptr->smt_buf->rp);
+    
     if (bufptr < &ciptr->smt_buf->data[0]
 	|| bufptr > &ciptr->smt_buf->data[ciptr->smt_last]) {
 	PRMSG (1, "SmtSetPointers(%d) called with bad bufptr = %p\n",
-	       ciptr->fd, bufptr);
-	return;
+	       ciptr->fd, bufptr, 0);
+	return -1;
+    }
+
+    rp = bufptr - &ciptr->smt_buf->data[0];
+    if (rp == ciptr->smt_size) rp = 0;
+    if (ciptr->smt_buf->rp != rp) {
+	ciptr->smt_buf->rp = rp;
+	if (avail > ciptr->smt_size / 2 &&  ciptr->smt_buf->sendEvent)
+	    TRANS(SmtSendBufferEmptyEvent)(ciptr);
     }
     
-    rp = bufptr - &ciptr->smt_buf->data[0];
-    ciptr->smt_buf->rp = rp;
-    if (ciptr->smt_buf->sendEvent) TRANS(SmtSendBufferEmptyEvent)(ciptr);
+    PRMSG (2, "   rp = %d, smt_rp = %d, wp = %d\n",
+	   rp, ciptr->smt_rp, ciptr->smt_buf->wp);
+    
+    return 0;
 }
-#endif
 
 int
 TRANS(SmtReadPointers) (XtransConnInfo ciptr, int gotnow,
@@ -492,7 +503,11 @@ TRANS(SmtReadPointers) (XtransConnInfo ciptr, int gotnow,
 	*bufcnt = 0;
 	*size   = ciptr->smt_last - rp + 1;
     } else {
-	int free = *bufptr - *buffer;
+	int free  = *bufptr - *buffer;
+	int newrp = *bufptr - &ciptr->smt_buf->data[0];
+
+	if (newrp == ciptr->smt_size) newrp = 0;
+
 	if (free < 0 || free > ciptr->smt_last) {
 	    PRMSG (2, "SmtReadPointers(%d) buffer = %p, bufptr = %p\n",
 		   ciptr->fd, buffer, bufptr);
@@ -501,14 +516,15 @@ TRANS(SmtReadPointers) (XtransConnInfo ciptr, int gotnow,
 	*buffer = *bufptr;
 	*bufcnt = gotnow;
 	*size  -= free;
-	ciptr->smt_buf->rp += free;
-	if (ciptr->smt_buf->rp == ciptr->smt_size) ciptr->smt_buf->rp = 0;
-	if (ciptr->smt_buf->rp < 0 || ciptr->smt_buf->rp > rp) {
-	    PRMSG (2, "SmtReadPointers(%d) rp = %d, smt_rp = %d\n",
-		   ciptr->fd, rp, ciptr->smt_rp);
+	if (ciptr->smt_buf->rp != newrp) {
+	    ciptr->smt_buf->rp = newrp;
+	    if (ciptr->smt_buf->rp < 0 || ciptr->smt_buf->rp > rp) {
+		PRMSG (1, "SmtReadPointers(%d) rp = %d, smt_rp = %d\n",
+		       ciptr->fd, rp, ciptr->smt_rp);
+	    }
+	    if (ciptr->smt_buf->sendEvent)
+		TRANS(SmtSendBufferEmptyEvent)(ciptr);
 	}
-	if (free && ciptr->smt_buf->sendEvent)
-	    TRANS(SmtSendBufferEmptyEvent)(ciptr);
     }
 
     if (!total) {

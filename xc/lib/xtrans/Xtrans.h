@@ -474,11 +474,6 @@ TRANS(GetHostname) (
 );
 
 #ifdef XF86SMT
-int
-TRANS(SmtClient)(
-    XtransConnInfo      /* ciptr */
-);
-
 #ifdef TRANS_CLIENT
 int
 TRANS(SmtStart)(
@@ -515,6 +510,11 @@ TRANS(SmtKickServer)(
 
 #ifdef TRANS_SERVER
 int
+TRANS(SmtClient)(
+    XtransConnInfo      /* ciptr */
+);
+
+int
 TRANS(SmtStart)(
     XtransConnInfo	/* ciptr */,
     char *		/* buf */,
@@ -530,6 +530,12 @@ TRANS(SmtReadPointers)(
     char **             /* bufptr */,
     int *               /* bufcnt */,
     int *               /* size */
+);
+
+int
+TRANS(SmtSetPointers)(
+    XtransConnInfo      /* ciptr */,
+    char *              /* bufptr */
 );
 
 int
