@@ -350,10 +350,6 @@ void radeonEmitAOS( radeonContextPtr rmesa,
       }
    }
 
-/*     for (i = 0 ; i < nr; i++) */
-/*        fprintf(stderr, " comp %d buf %d\n", i,  */
-/*  	      component[i]->buf->buf->idx); */
-
    if (RADEON_DEBUG & DEBUG_VERTS) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
       for (i = 0 ; i < sz ; i++)
@@ -370,7 +366,6 @@ void radeonEmitAOS( radeonContextPtr rmesa,
 void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
 {
    int i, ret;
-
 
    if (RADEON_DEBUG & DEBUG_IOCTL) {
       fprintf(stderr, "%s from %s\n", __FUNCTION__, caller); 
@@ -515,7 +510,8 @@ void radeonAllocDmaRegion( radeonContextPtr rmesa,
 			   int bytes,
 			   int alignment )
 {
-   fprintf(stderr, "%s %d\n", __FUNCTION__, bytes);
+   if (RADEON_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "%s %d\n", __FUNCTION__, bytes);
 
    if (rmesa->dma.flush)
       rmesa->dma.flush( rmesa );
@@ -907,7 +903,7 @@ void radeonFlush( GLcontext *ctx )
 void radeonFinish( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   ctx->Driver.Flush( ctx );
+   radeonFlush( ctx );
    radeonWaitForIdle( rmesa );
 }
 

@@ -334,6 +334,9 @@ static void VFMT_FALLBACK_OUTSIDE_BEGIN_END( const char *caller )
    if (ctx->Driver.NeedFlush) 
       radeonFlushVertices( ctx, ctx->Driver.NeedFlush );
 
+   if (ctx->NewState)
+      _mesa_update_state( ctx ); /* clear state so fell_back sticks */
+
    _tnl_wakeup_exec( ctx );
 
    assert( rmesa->dma.flush == 0 );
@@ -825,7 +828,11 @@ static void radeon_End( void )
 
 /* Fallback on difficult entrypoints:
  */
-#define PRE_LOOPBACK( FUNC ) VFMT_FALLBACK( __FUNCTION__ )
+#define PRE_LOOPBACK( FUNC ) 			\
+do {						\
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);	\
+   VFMT_FALLBACK( __FUNCTION__ );		\
+} while (0)
 #define TAG(x) radeon_fallback_##x
 #include "vtxfmt_tmp.h"
 

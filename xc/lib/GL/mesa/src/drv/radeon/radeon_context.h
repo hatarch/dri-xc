@@ -511,10 +511,6 @@ struct radeon_tcl_info {
    GLint last_offset;
    GLuint hw_primitive;
 
-/*     GLuint minimal_vertex_format; */
-/*     GLuint vertex_size; */
-/*     void (*vertex_emit)( GLcontext *, GLuint, GLuint, void * ); */
-   
    struct radeon_dma_region *aos_components[8];
    GLuint nr_aos_components;
 
@@ -527,7 +523,6 @@ struct radeon_tcl_info {
    struct radeon_dma_region fog;
    struct radeon_dma_region tex[RADEON_MAX_TEXTURE_UNITS];
    struct radeon_dma_region norm;
-
 };
 
 
