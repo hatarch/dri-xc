@@ -26,6 +26,7 @@
  *	9/20/99 rewrite by John Carmack <johnc@idsoftware.com>
  *      13/1/00 port to DRI by Keith Whitwell <keithw@precisioninsight.com>
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatex.c,v 1.4 2000/06/22 16:59:24 tsi Exp $ */
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -862,6 +863,7 @@ static void mgaUpdateTextureEnvG200( GLcontext *ctx )
 		t->ctx->Fallback |= MGA_FALLBACK_TEXTURE;
 		break;
 	default:
+		break;
 	}
 }
 
@@ -979,6 +981,7 @@ static void mgaUpdateTextureStage( GLcontext *ctx, int unit )
 
 		break;
 	default:
+		break;
 	}
 }
 
@@ -1104,7 +1107,8 @@ Driver functions called directly from mesa
 /*
  * mgaTexEnv
  */      
-void mgaTexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param ) 
+void mgaTexEnv( GLcontext *ctx, GLenum target, 
+		GLenum pname, const GLfloat *param ) 
 {
 	mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 	mgaMsg( 10, "mgaTexEnv( %i )\n", pname );

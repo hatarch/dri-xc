@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgastate.c,v 1.3 2000/06/21 12:10:59 tsi Exp $ */
 
 #include <stdio.h>
 
@@ -213,6 +214,7 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
 	 a |= AC_alphasel_modulated;
 	 break;
       default:
+	 break;
       }
    }
 
@@ -248,6 +250,7 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
 	 a |= AC_atmode_noacmp; 
 	 break;
       default:
+	 break;
       }
       a |= MGA_FIELD(AC_atref,ref);
    }
@@ -283,6 +286,7 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
 	 a |= AC_src_src_alpha_sat; 
 	 break;
       default:		/* never happens */
+	 break;
       }
 
       switch (ctx->Color.BlendDstRGB) {
@@ -311,6 +315,7 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
 	    a |= AC_dst_zero;
 	 break;
       default:		/* never happens */
+	 break;
       }
    } else {
       a |= AC_src_one|AC_dst_zero;
@@ -688,7 +693,7 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 #endif
       break;
    default:
-      ; 
+      break; 
    }    
 }
 

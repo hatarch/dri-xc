@@ -24,6 +24,7 @@
  *    John Carmack <johnc@idsoftware.com>
  *    Keith Whitwell <keithw@precisioninsight.com>
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatex.h,v 1.3 2000/06/22 16:59:24 tsi Exp $ */
 
 #ifndef MGATEX_INC
 #define MGATEX_INC
@@ -70,7 +71,8 @@ void mgaUpdateTextureState( GLcontext *ctx );
 
 /* Driver functions which are called directly from mesa */
 
-void mgaTexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param );
+void mgaTexEnv( GLcontext *ctx, GLenum target, GLenum pname,
+                const GLfloat *param );
 
 void mgaTexImage( GLcontext *ctx, GLenum target,
 		  struct gl_texture_object *tObj, GLint level,

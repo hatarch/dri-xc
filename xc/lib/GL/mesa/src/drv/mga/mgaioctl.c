@@ -572,7 +572,7 @@ void mgaGetILoadBufferLocked( mgaContextPtr mmesa )
 }
 
 
- void mgaDDFlush( GLcontext *ctx )
+void mgaDDFlush( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 
