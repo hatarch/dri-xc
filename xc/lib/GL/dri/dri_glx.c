@@ -61,7 +61,12 @@ extern void *driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 #else /* BUILT_IN_DRI_DRIVER */
 
 
-#define DEFAULT_LIB_DIR "/usr/X11R6/lib/modules/dri"
+#define QUOTE(s)   #s
+
+#ifndef DEFAULT_DRIVER_DIR
+/* this should be defined in the Imakefile */
+#define DEFAULT_DRIVER_DIR /usr/X11R6/lib/modules/dri
+#endif
 
 
 static void ErrorMessage(const char *msg)
@@ -142,11 +147,11 @@ static void Find_CreateScreenFuncs(Display *dpy,
             char *libDir = NULL;
 
             if (geteuid() == getuid()) {
-               /* don't allow setuid apps to use DRI_MODULES_DIR */
-               libDir = getenv("DRI_MODULES_DIR");
+                /* don't allow setuid apps to use DRI_MODULES_DIR */
+                libDir = getenv("DRI_MODULES_DIR");
             }
             if (!libDir)
-               libDir = DEFAULT_LIB_DIR;
+                libDir = QUOTE(DEFAULT_DRIVER_DIR);
 
             sprintf(realDriverName, "%s/%s_dri.so", libDir, driverName);
             /*printf("OPEN %s\n", realDriverName);*/
