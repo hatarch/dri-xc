@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/Xrender/Imakefile,v 1.2 2000/08/26 16:37:56 keithp Exp $
+XCOMM $XFree86: xc/lib/Xrender/Imakefile,v 1.1 2000/08/26 00:38:36 keithp Exp $
 
 
 #define DoNormalLib NormalLibXrender
