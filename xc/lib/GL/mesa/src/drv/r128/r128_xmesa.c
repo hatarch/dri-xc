@@ -45,6 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* Mesa src includes */
 #include "context.h"
 #include "simple_list.h"
+#include "mmath.h"
 
 #ifndef R128_DEBUG_FLAGS
 int R128_DEBUG_FLAGS = (0
@@ -71,17 +72,6 @@ int   prevLockLine = 0;
 
 static r128ContextPtr r128Context = NULL;
 
-/* Count the number of bits set */
-static int count_bits(unsigned int n)
-{
-    int bits = 0;
-
-    while (n > 0) {
-	if (n & 1) bits++;
-	n >>= 1;
-    }
-    return bits;
-}
 
 /* Initialize the driver specific screen private data */
 GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
@@ -102,144 +92,88 @@ void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 }
 
 /* Create and initialize the Mesa and driver specific visual data */
-XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
-			      XMesaVisualInfo visinfo,
-			      GLboolean rgb_flag,
-			      GLboolean alpha_flag,
-			      GLboolean db_flag,
-			      GLboolean stereo_flag,
-			      GLboolean ximage_flag,
-			      GLint depth_size,
-			      GLint stencil_size,
-			      GLint accum_size,
-			      GLint level)
+GLvisual *XMesaCreateVisual(Display *dpy,
+			    __DRIscreenPrivate *driScrnPriv,
+			    const XVisualInfo *visinfo,
+			    const __GLXvisualConfig *config)
 {
-    XMesaVisual v;
-
-    /* Only RGB visuals are currently supported */
-    if (!rgb_flag) return NULL;
-
-    v = (XMesaVisual)Xmalloc(sizeof(*v));
-    if (!v) return NULL;
-
-    v->visinfo = (XVisualInfo *)Xmalloc(sizeof(*visinfo));
-    if(!v->visinfo) {
-	Xfree(v);
-	return NULL;
-    }
-    memcpy(v->visinfo, visinfo, sizeof(*visinfo));
-
-    v->display = display;
-    v->level = level;
-    v->gl_visual = gl_create_visual(rgb_flag, GL_FALSE, db_flag, stereo_flag,
-				    depth_size, stencil_size, accum_size, 0,
-				    count_bits(visinfo->red_mask),
-				    count_bits(visinfo->green_mask),
-				    count_bits(visinfo->blue_mask),
-				    GL_FALSE);
-    if (!v->gl_visual) {
-	Xfree(v->visinfo);
-	XFree(v);
-	return NULL;
-    }
-
-    return v;
-}
-
-/* Destroy the Mesa and driver specific visual data */
-void XMesaDestroyVisual(XMesaVisual v)
-{
-    gl_destroy_visual(v->gl_visual);
-    Xfree(v->visinfo);
-    Xfree(v);
+    /* Drivers may change the args to _mesa_create_visual() in order to
+     * setup special visuals.
+     */
+    return _mesa_create_visual(config->rgba,
+			       config->doubleBuffer,
+			       config->stereo,
+			       _mesa_bitcount(visinfo->red_mask),
+			       _mesa_bitcount(visinfo->green_mask),
+			       _mesa_bitcount(visinfo->blue_mask),
+			       config->alphaSize,
+			       0, /* index bits */
+			       config->depthSize,
+			       config->stencilSize,
+			       config->accumRedSize,
+			       config->accumGreenSize,
+			       config->accumBlueSize,
+			       config->accumAlphaSize,
+			       0 /* num samples */);
 }
 
 /* Create and initialize the Mesa and driver specific context data */
-XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
-				__DRIcontextPrivate *driContextPriv)
+GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
+			     __DRIcontextPrivate *driContextPriv)
 {
-    XMesaContext    c;
-
-    c = (XMesaContext)Xmalloc(sizeof(*c));
-    if (!c) {
-	return NULL;
-    }
-
-    /* Initialize XMesaContext */
-    c->display        = v->display;
-    c->xm_visual      = v;
-    c->xm_buffer      = NULL; /* Set by MakeCurrent */
-    c->driContextPriv = driContextPriv;
-    c->private        = (void *)r128CreateContext(v->gl_visual, c, share_list);
-    if (!c->private) {
-	Xfree(c);
-	return NULL;
-    }
-
-    return c;
+    return r128CreateContext(dpy, mesaVis, driContextPriv);
 }
 
 /* Destroy the Mesa and driver specific context data */
-void XMesaDestroyContext(XMesaContext c)
+void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
-    if (c->private == (void *)r128Context) r128Context = NULL;
-    r128DestroyContext((r128ContextPtr)c->private);
-    Xfree(c);
-}
+    r128ContextPtr r128ctx = (r128ContextPtr)driContextPriv->driverPrivate;
 
-/* Create and initialize the Mesa and driver specific window buffer data */
-XMesaBuffer XMesaCreateWindowBuffer(XMesaVisual v,
-				    XMesaWindow w,
-				    __DRIdrawablePrivate *driDrawPriv)
-{
-    XMesaBuffer xm_buf;
-
-    xm_buf = (XMesaBuffer)Xmalloc(sizeof(*xm_buf));
-    /* FIXME: Change when HW stencil support is added */
-    xm_buf->gl_buffer = gl_create_framebuffer(v->gl_visual,
-					      GL_FALSE,
-					      v->gl_visual->StencilBits > 0,
-					      v->gl_visual->AccumBits > 0,
-					      v->gl_visual->AlphaBits > 0);
-    xm_buf->driDrawPriv = driDrawPriv;
-
-    return xm_buf;
+    if (r128ctx == (void *)r128Context) r128Context = NULL;
+    r128DestroyContext(r128ctx);
 }
 
 /* Create and initialize the Mesa and driver specific pixmap buffer data */
-XMesaBuffer XMesaCreatePixmapBuffer(XMesaVisual v,
-				    XMesaPixmap p,
-				    XMesaColormap c,
-				    __DRIdrawablePrivate *driDrawPriv)
+GLframebuffer *XMesaCreateWindowBuffer(Display *dpy,
+				       __DRIscreenPrivate *driScrnPriv,
+				       __DRIdrawablePrivate *driDrawPriv,
+				       GLvisual *mesaVis)
 {
-    XMesaBuffer xm_buf;
-
-    xm_buf = (XMesaBuffer)Xmalloc(sizeof(*xm_buf));
-    /* FIXME: Change when HW stencil support is added */
-    xm_buf->gl_buffer = gl_create_framebuffer(v->gl_visual,
-					      GL_FALSE,
-					      v->gl_visual->StencilBits > 0,
-					      v->gl_visual->AccumBits > 0,
-					      v->gl_visual->AlphaBits > 0);
-    xm_buf->driDrawPriv = driDrawPriv;
-
-    return xm_buf;
+   return gl_create_framebuffer(mesaVis,
+                                GL_FALSE,  /* software depth buffer? */
+                                mesaVis->StencilBits > 0,
+                                mesaVis->AccumRedBits > 0,
+                                mesaVis->AlphaBits > 0
+                                );
 }
 
-/* Destroy the Mesa and driver specific color buffer data */
-void XMesaDestroyBuffer(XMesaBuffer b)
+/* Create and initialize the Mesa and driver specific pixmap buffer data */
+GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
+                                        __DRIscreenPrivate *driScrnPriv,
+                                        __DRIdrawablePrivate *driDrawPriv,
+                                        GLvisual *mesaVis)
 {
-    gl_destroy_framebuffer(b->gl_buffer);
-    Xfree(b);
+#if 0
+    /* Different drivers may have different combinations of hardware and
+     * software ancillary buffers.
+     */
+    return gl_create_framebuffer(mesaVis,
+				 GL_FALSE,  /* software depth buffer? */
+				 mesaVis->StencilBits > 0,
+				 mesaVis->AccumRedBits > 0,
+				 mesaVis->AlphaBits > 0);
+#else
+    return NULL;  /* not implemented yet */
+#endif
 }
 
 /* Copy the back color buffer to the front color buffer */
-void XMesaSwapBuffers(XMesaBuffer b)
+void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
 {
-    /*
-    ** FIXME: This assumes buffer is currently bound to a context.
-    ** This needs to be able to swap buffers when not currently bound.
-    */
+    /* FIXME: This assumes buffer is currently bound to a context.  This
+       needs to be able to swap buffers when not currently bound.  Also,
+       this needs to swap according to buffer, and NOT according to
+       context! */
     if (r128Context == NULL) return;
 
     /* Only swap buffers when a back buffer exists */
@@ -251,22 +185,26 @@ void XMesaSwapBuffers(XMesaBuffer b)
 
 /* Force the context `c' to be the current context and associate with it
    buffer `b' */
-GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
+GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
+			   __DRIdrawablePrivate *driDrawPriv,
+			   __DRIdrawablePrivate *driReadPriv)
 {
-    if (c) {
+    if (driContextPriv) {
+	r128ContextPtr r128ctx = (r128ContextPtr)driContextPriv->driverPrivate;
+
 	if (r128Context &&
-	    c->private == (void *)r128Context &&
-	    b->driDrawPriv == R128_DRIDRAWABLE(r128Context))
+	    r128ctx == (void *)r128Context &&
+	    driDrawPriv == R128_DRIDRAWABLE(r128Context))
 	    return GL_TRUE;
 
-	r128Context = r128MakeCurrent(r128Context, (r128ContextPtr)c->private,
-				      b->driDrawPriv);
+	r128Context = r128MakeCurrent(r128Context, r128ctx, driDrawPriv);
 
-	gl_make_current(R128_MESACTX(r128Context), b->gl_buffer);
+	gl_make_current2(R128_MESACTX(r128Context),
+			 driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);
 
 	if (!R128_MESACTX(r128Context)->Viewport.Width) {
 	    gl_Viewport(R128_MESACTX(r128Context), 0, 0,
-			b->driDrawPriv->w, b->driDrawPriv->h);
+			driDrawPriv->w, driDrawPriv->h);
 	}
     } else {
 	gl_make_current(0,0);
@@ -277,7 +215,7 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 }
 
 /* Force the context `c' to be unbound from its buffer */
-GLboolean XMesaUnbindContext(XMesaContext c)
+GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
 {
     return GL_TRUE;
 }
@@ -290,11 +228,12 @@ GLboolean XMesaUnbindContext(XMesaContext c)
    the hardware lock when it changes the window state, this routine will
    automatically be called after such a change. */
 /* NOTE: This routine is only called while holding the hardware lock. */
-void XMesaUpdateState(XMesaContext c)
+void XMesaUpdateState(__DRIcontextPrivate *driContextPriv)
 {
-    __DRIscreenPrivate   *sPriv = R128_DRISCREEN((r128ContextPtr)c->private);
-    __DRIdrawablePrivate *dPriv = R128_DRIDRAWABLE((r128ContextPtr)c->private);
-    int                   stamp = dPriv->lastStamp;
+    r128ContextPtr        r128ctx = driContextPriv->driverPrivate;
+    __DRIscreenPrivate   *sPriv   = R128_DRISCREEN(r128ctx);
+    __DRIdrawablePrivate *dPriv   = R128_DRIDRAWABLE(r128ctx);
+    int                   stamp   = dPriv->lastStamp;
 
     /* The window might have moved, so we might need to get new clip
        rects.
@@ -303,9 +242,9 @@ void XMesaUpdateState(XMesaContext c)
        to respond to the DRI protocol request for new drawable info.
        Since the hardware state depends on having the latest drawable
        clip rects, all state checking must be done _after_ this call. */
-    XMESA_VALIDATE_DRAWABLE_INFO(c->display, sPriv, dPriv);
+    XMESA_VALIDATE_DRAWABLE_INFO(r128ctx->display, sPriv, dPriv);
 
-    r128UpdateState((r128ContextPtr)c->private, (stamp != dPriv->lastStamp));
+    r128UpdateState(r128ctx, (stamp != dPriv->lastStamp));
 }
 
 /* This function is called by libGL.so as soon as libGL.so is loaded.

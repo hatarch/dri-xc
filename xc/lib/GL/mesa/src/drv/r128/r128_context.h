@@ -136,7 +136,6 @@ typedef struct {
 } r128ContextRegs;
 
 typedef struct {
-    XMesaContext          xmCtx;	/* XMesa context */
     GLcontext            *glCtx;	/* Mesa context */
     int                   dirty;	/* Hardware state to be updated */
     int                   dirty_context; /* Context state to be updated */
@@ -209,9 +208,8 @@ typedef struct {
 #define R128_DRIDRAWABLE(r128ctx) ((r128ctx)->driDrawable)
 #define R128_DRISCREEN(r128ctx)   ((r128ctx)->r128Screen->driScreen)
 
-extern r128ContextPtr r128CreateContext(GLvisual *glVisual,
-					XMesaContext c,
-					XMesaContext share_list);
+extern GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
+				   __DRIcontextPrivate *driContextPriv);
 extern void           r128DestroyContext(r128ContextPtr r128ctx);
 extern r128ContextPtr r128MakeCurrent(r128ContextPtr oldCtx,
 				      r128ContextPtr newCtx,

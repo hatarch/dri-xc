@@ -16,7 +16,6 @@ LinkSourceFile(x86.h, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(x86a.S, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(vertex.S, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(x86flatregs.m4, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(x86a.S.m4, ../../../../../extras/Mesa/src/X86)
 
 LinkSourceFile(mmx.h, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(mmx_blend.S, ../../../../../extras/Mesa/src/X86)
@@ -119,6 +118,3 @@ ObjectFromAsmSource(x86a, NullParameter)
 
 DependTarget()
 
-x86a.S: x86flatregs.m4
-x86a.S: x86a.S.m4
-	m4 $< >$@

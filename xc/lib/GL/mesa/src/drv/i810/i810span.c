@@ -90,7 +90,7 @@ do {								\
    rgba[0] = (p >> 8) & 0xf8;					\
    rgba[1] = (p >> 3) & 0xfc;					\
    rgba[2] = (p << 3) & 0xf8;					\
-   rgba[3] = 0;			/* or 255? */			\
+   rgba[3] = 255;						\
 } while(0)
 
 #define TAG(x) i810##x##_565
@@ -115,7 +115,7 @@ do {								\
    rgba[0] = (p >> 7) & 0xf8;					\
    rgba[1] = (p >> 3) & 0xf8;					\
    rgba[2] = (p << 3) & 0xf8;					\
-   rgba[3] = 0;			/* or 255? */			\
+   rgba[3] = 255;						\
 } while(0)
 
 #define TAG(x) i810##x##_555

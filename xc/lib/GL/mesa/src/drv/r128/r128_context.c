@@ -50,32 +50,22 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "simple_list.h"
 
 /* Create the device specific context */
-r128ContextPtr r128CreateContext(GLvisual *glVisual,
-				 XMesaContext c,
-				 XMesaContext share_list)
+GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
+			    __DRIcontextPrivate *driContextPriv)
 {
     r128ContextPtr  r128ctx;
     r128ScreenPtr   r128scrn;
-    GLcontext      *shareCtx, *glCtx;
+    GLcontext      *glCtx    = driContextPriv->mesaContext;
     int             i;
     char           *v;
 
     r128ctx = (r128ContextPtr)Xmalloc(sizeof(*r128ctx));
-    if (!r128ctx) return NULL;
-
-    if (share_list)
-	shareCtx = ((r128ContextPtr)(share_list->private))->glCtx;
-    else
-	shareCtx = NULL;
+    if (!r128ctx) return GL_FALSE;
 
     /* Initialize r128Context */
-    r128ctx->xmCtx         = c;
-    r128ctx->glCtx         = gl_create_context(glVisual,
-					       shareCtx,
-					       (void *)r128ctx,
-					       GL_TRUE);
-    r128ctx->display       = c->display;
-    r128ctx->driContext    = c->driContextPriv;
+    r128ctx->glCtx         = glCtx;
+    r128ctx->display       = dpy;
+    r128ctx->driContext    = driContextPriv;
     r128ctx->driDrawable   = NULL; /* Set by XMesaMakeCurrent */
 
     if (getenv("LIBGL_SOFTWARE_RENDERING"))
@@ -87,7 +77,7 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
     else
 	r128ctx->SWfallbackDisable = GL_FALSE;
     r128scrn = r128ctx->r128Screen =
-	(r128ScreenPtr)(c->driContextPriv->driScreenPriv->private);
+	(r128ScreenPtr)(driContextPriv->driScreenPriv->private);
 
     r128ctx->CurrentTexObj[0] = NULL;
     r128ctx->CurrentTexObj[1] = NULL;
@@ -126,7 +116,7 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
     if (r128ctx->CCEtimeout <= 0) r128ctx->CCEtimeout = 1;
 
     /* Initialize GLcontext */
-    glCtx = r128ctx->glCtx;
+    glCtx->DriverCtx = (void *)r128ctx;
 
     r128DDInitExtensions(glCtx);
 
@@ -160,7 +150,9 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
 
     r128DDInitState(r128ctx);
 
-    return r128ctx;
+    driContextPriv->driverPrivate = (void *)r128ctx;
+
+    return GL_TRUE;
 }
 
 /* Destroy the device specific context */

@@ -37,7 +37,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void XMesaUpdateState(XMesaContext c);
+extern void XMesaUpdateState(__DRIcontextPrivate *driContextPriv);
 extern void __driRegisterExtensions(void);
 
 #endif

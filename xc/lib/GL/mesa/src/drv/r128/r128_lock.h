@@ -92,7 +92,7 @@ extern int   prevLockLine;
 	    /* We lost the context, so we need to request the lock from \
                the kernel and update our state. */                      \
 	    drmGetLock(sPriv->fd, cPriv->hHWContext, 0);                \
-	    XMesaUpdateState(CC->xmCtx);                                \
+	    XMesaUpdateState(cPriv);                                    \
 	}                                                               \
 	DEBUG_LOCK();                                                   \
     } while (0)

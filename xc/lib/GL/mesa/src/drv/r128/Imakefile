@@ -88,7 +88,8 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../../../dri/drm/xf86drmSL.o \
 		../../../../dri/drm/xf86drmR128.o
 
-     MESASRCS = ../../accum.c \
+     MESASRCS = ../../aatriangle.c \
+		../../accum.c \
 		../../alpha.c \
 		../../alphabuf.c \
 		../../attrib.c \
@@ -118,7 +119,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../glthread.c \
 		../../hash.c \
 		../../image.c \
-		../../imaging.o \
+		../../imaging.c \
 		../../light.c \
 		../../lines.c \
 		../../logic.c \
@@ -129,6 +130,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../pb.c \
 		../../pipeline.c \
 		../../pixel.c \
+		../../pixeltex.c \
 		../../points.c \
 		../../polygon.c \
 		../../quads.c \
@@ -145,6 +147,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../texobj.c \
 		../../texstate.c \
 		../../texture.c \
+		../../texutil.c \
 		../../translate.c \
 		../../triangle.c \
 		../../varray.c \
@@ -161,7 +164,8 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../zoom.c \
 		../../X86/common_x86.c
 
-     MESAOBJS = ../../accum.o \
+     MESAOBJS = ../../aatriangle.o \
+		../../accum.o \
 		../../alpha.o \
 		../../alphabuf.o \
 		../../attrib.o \
@@ -200,6 +204,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../pb.o \
 		../../pipeline.o \
 		../../pixel.o \
+		../../pixeltex.o \
 		../../points.o \
 		../../polygon.o \
 		../../quads.o \
@@ -216,6 +221,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../texobj.o \
 		../../texstate.o \
 		../../texture.o \
+		../../texutil.o \
 		../../translate.o \
 		../../triangle.o \
 		../../varray.o \
@@ -288,6 +294,11 @@ XCOMM Disabling 3Dnow code for the time being.
 		$(COMMONSRCS) $(R128SRCS)
 	 OBJS = $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) \
 		$(COMMONOBJS) $(R128OBJS)
+
+REQUIREDLIBS += -lm
+#if !GlxBuiltInMga
+REQUIREDLIBS += -L../../../.. -lGL
+#endif
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

@@ -56,7 +56,8 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		i810pipeline.o i810span.o i810state.o i810swap.o	\
 		i810tex.o i810tris.o i810vb.o i810fastpath.o i810ioctl.o
 
-     MESASRCS = ../../accum.c \
+     MESASRCS = ../../aatriangle.c \
+		../../accum.c \
 		../../alpha.c \
 		../../alphabuf.c \
 		../../attrib.c \
@@ -86,7 +87,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../glthread.c \
 		../../hash.c \
 		../../image.c \
-		../../imaging.o \
+		../../imaging.c \
 		../../light.c \
 		../../lines.c \
 		../../logic.c \
@@ -97,6 +98,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../pb.c \
 		../../pipeline.c \
 		../../pixel.c \
+		../../pixeltex.c \
 		../../points.c \
 		../../polygon.c \
 		../../quads.c \
@@ -113,6 +115,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../texobj.c \
 		../../texstate.c \
 		../../texture.c \
+		../../texutil.c \
 		../../translate.c \
 		../../triangle.c \
 		../../varray.c \
@@ -129,7 +132,8 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../zoom.c \
 		../../X86/common_x86.c
 
-     MESAOBJS = ../../accum.o \
+     MESAOBJS = ../../aatriangle.o \
+		../../accum.o \
 		../../alpha.o \
 		../../alphabuf.o \
 		../../attrib.o \
@@ -168,6 +172,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../pb.o \
 		../../pipeline.o \
 		../../pixel.o \
+		../../pixeltex.o \
 		../../points.o \
 		../../polygon.o \
 		../../quads.o \
@@ -184,6 +189,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../texobj.o \
 		../../texstate.o \
 		../../texture.o \
+		../../texutil.o \
 		../../translate.o \
 		../../triangle.o \
 		../../varray.o \
@@ -255,6 +261,10 @@ XCOMM Disabling 3Dnow code for the time being.
 	 OBJS = $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) $(COMMONOBJS) $(I810OBJS)
 
 REQUIREDLIBS += -lm
+#if !GlxBuiltInI810
+REQUIREDLIBS += -L../../../.. -lGL
+#endif
+
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

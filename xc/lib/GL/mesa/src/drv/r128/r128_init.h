@@ -40,7 +40,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <X11/Xlibint.h>
 
 #include "types.h"
-#include "xmesaP.h"
 #include "xf86drm.h"
 #include "dri_tmm.h"
 #include "dri_mesaint.h"

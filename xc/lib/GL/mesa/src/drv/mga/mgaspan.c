@@ -92,13 +92,13 @@
 #define WRITE_PIXEL( _x, _y, p )  \
    *(GLushort *)(buf + _x*2 + _y*pitch) = p
 
-#define READ_RGBA( rgba, _x, _y )			\
-do {							\
+#define READ_RGBA( rgba, _x, _y )				\
+do {								\
    GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);	\
-   rgba[0] = (p >> 8) & 0xf8;				\
-   rgba[1] = (p >> 3) & 0xfc;				\
-   rgba[2] = (p << 3) & 0xf8;				\
-   rgba[3] = 0;			/* or 255? */		\
+   rgba[0] = (p >> 8) & 0xf8;					\
+   rgba[1] = (p >> 3) & 0xfc;					\
+   rgba[2] = (p << 3) & 0xf8;					\
+   rgba[3] = 255;						\
 } while(0)
 
 #define TAG(x) mga##x##_565
@@ -116,13 +116,13 @@ do {							\
 #define WRITE_PIXEL( _x, _y, p )  \
    *(GLushort *)(buf + _x*2 + _y*pitch)  = p
 
-#define READ_RGBA( rgba, _x, _y )			\
-do {							\
+#define READ_RGBA( rgba, _x, _y )				\
+do {								\
    GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);	\
-   rgba[0] = (p >> 7) & 0xf8;				\
-   rgba[1] = (p >> 3) & 0xf8;				\
-   rgba[2] = (p << 3) & 0xf8;				\
-   rgba[3] = 0;			/* or 255? */		\
+   rgba[0] = (p >> 7) & 0xf8;					\
+   rgba[1] = (p >> 3) & 0xf8;					\
+   rgba[2] = (p << 3) & 0xf8;					\
+   rgba[3] = 255;						\
 } while(0)
 
 #define TAG(x) mga##x##_555

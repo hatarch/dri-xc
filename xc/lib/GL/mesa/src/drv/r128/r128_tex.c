@@ -805,12 +805,19 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 
     /* Do we need to eject LRU texture objects? */
     if (!t->memBlock) {
-	while (1) {
-	    /* Allocate a memory block on a 4k boundary (1<<12 == 4096) */
-	    t->memBlock = mmAllocMem(r128ctx->texHeap[heap],
-				     t->totalSize, 12, 0);
-	    if (t->memBlock) break;
+	/* Allocate a memory block on a 4k boundary (1<<12 == 4096) */
+	t->memBlock = mmAllocMem(r128ctx->texHeap[heap], t->totalSize, 12, 0);
 
+	/* Try AGP before kicking anything out of local mem */
+	if (!t->memBlock && heap == R128_LOCAL_TEX_HEAP) {
+	    t->memBlock = mmAllocMem(r128ctx->texHeap[R128_AGP_TEX_HEAP],
+				     t->totalSize, 12, 0);
+
+	    if (t->memBlock) heap = t->heap = R128_AGP_TEX_HEAP;
+	}
+
+	/* Kick out textures until the requested texture fits */
+	while (!t->memBlock) {
 	    if (r128ctx->TexObjList[heap].prev->bound) {
 		fprintf(stderr,
 			"r128UploadTexImages: ran into bound texture\n");
@@ -836,6 +843,9 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 	    }
 
 	    r128DestroyTexObj(r128ctx, r128ctx->TexObjList[heap].prev);
+
+	    t->memBlock = mmAllocMem(r128ctx->texHeap[heap],
+				     t->totalSize, 12, 0);
 	}
 
 	/* Set the base offset of the texture image */
