@@ -69,7 +69,15 @@ COREMESABASESRCS = \
 		$(MESABUILDDIR)texstore.c \
 		$(MESABUILDDIR)texutil.c \
 		$(MESABUILDDIR)varray.c \
-		$(MESABUILDDIR)vtxfmt.c
+		$(MESABUILDDIR)vtxfmt.c \
+		$(MESABUILDDIR)vpexec.c  \
+		$(MESABUILDDIR)vpexec.h  \
+		$(MESABUILDDIR)vpparse.c  \
+		$(MESABUILDDIR)vpparse.h  \
+		$(MESABUILDDIR)vpstate.c  \
+		$(MESABUILDDIR)vpstate.h  \
+		$(MESABUILDDIR)vsnprintf.c
+
 
 COREMESASRCS = $(COREMESABASESRCS) \
 		$(MESABUILDDIR)array_cache/ac_context.c \
@@ -191,6 +199,14 @@ LinkSourceFile(texstore.c, $(MESASRCDIR)/src)
 LinkSourceFile(texutil.c, $(MESASRCDIR)/src)
 LinkSourceFile(varray.c, $(MESASRCDIR)/src)
 LinkSourceFile(vtxfmt.c, $(MESASRCDIR)/src)
+LinkSourceFile(vpexec.c, $(MESASRCDIR)/src)
+LinkSourceFile(vpexec.h, $(MESASRCDIR)/src)
+LinkSourceFile(vpparse.c, $(MESASRCDIR)/src)
+LinkSourceFile(vpparse.h, $(MESASRCDIR)/src)
+LinkSourceFile(vpstate.c, $(MESASRCDIR)/src)
+LinkSourceFile(vpstate.h, $(MESASRCDIR)/src)
+LinkSourceFile(vsnprintf.c, $(MESASRCDIR)/src)
+
 #endif
 
 #ifdef NeedAllMesaSrc
@@ -250,7 +266,12 @@ COREMESABASEOBJS = \
 		$(MESABUILDDIR)texstore.o \
 		$(MESABUILDDIR)texutil.o \
 		$(MESABUILDDIR)varray.o \
-		$(MESABUILDDIR)vtxfmt.o
+		$(MESABUILDDIR)vtxfmt.o \
+		$(MESABUILDDIR)vpexec.o  \
+		$(MESABUILDDIR)vpparse.o  \
+		$(MESABUILDDIR)vpstate.o  \
+		$(MESABUILDDIR)vsnprintf.o
+
 
 COREMESAOBJS = $(COREMESABASEOBJS) \
 		$(MESA_AC_OBJS) \
@@ -317,6 +338,10 @@ COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/texutil.o \
 		$(MESABUILDDIR)unshared/varray.o \
 		$(MESABUILDDIR)unshared/vtxfmt.o \
+		$(MESABUILDDIR)unshared/vpexec.o  \
+		$(MESABUILDDIR)unshared/vpparse.o  \
+		$(MESABUILDDIR)unshared/vpstate.o  \
+		$(MESABUILDDIR)unshared/vsnprintf.o
 #else
 COREMESABASEUOBJS = $(COREMESABASEOBJS)
 #endif
@@ -385,6 +410,10 @@ COREMESABASEDOBJS = $(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/texutil.o \
 		$(MESABUILDDIR)debugger/varray.o \
 		$(MESABUILDDIR)debugger/vtxfmt.o \
+		$(MESABUILDDIR)debugger/vpexec.o  \
+		$(MESABUILDDIR)debugger/vpparse.o  \
+		$(MESABUILDDIR)debugger/vpstate.o  \
+		$(MESABUILDDIR)debugger/vsnprintf.o
 
 COREMESADOBJS = $(COREMESABASEDOBJS) \
 		$(MESA_AC_DOBJS) \
@@ -450,6 +479,10 @@ COREMESABASEPOBJS = $(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/texutil.o \
 		$(MESABUILDDIR)profiled/varray.o \
 		$(MESABUILDDIR)profiled/vtxfmt.o \
+		$(MESABUILDDIR)profiled/vpexec.o  \
+		$(MESABUILDDIR)profiled/vpparse.o  \
+		$(MESABUILDDIR)profiled/vpstate.o  \
+		$(MESABUILDDIR)profiled/vsnprintf.o
 
 COREMESAPOBJS = $(COREMESABASEPOBJS) \
 		$(MESA_AC_POBJS) \
