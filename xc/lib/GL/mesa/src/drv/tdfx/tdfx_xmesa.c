@@ -65,7 +65,8 @@ int TDFX_DEBUG = (0
 #endif
 
 
-GLboolean XMesaInitDriver( __DRIscreenPrivate *sPriv )
+GLboolean
+XMesaInitDriver( __DRIscreenPrivate *sPriv )
 {
    int major, minor, patch;
    char msg[1024];
@@ -121,7 +122,8 @@ GLboolean XMesaInitDriver( __DRIscreenPrivate *sPriv )
 }
 
 
-void XMesaResetDriver( __DRIscreenPrivate *sPriv )
+void
+XMesaResetDriver( __DRIscreenPrivate *sPriv )
 {
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, sPriv );
@@ -131,10 +133,11 @@ void XMesaResetDriver( __DRIscreenPrivate *sPriv )
 }
 
 
-GLvisual *XMesaCreateVisual( Display * dpy,
-			     __DRIscreenPrivate *driScrnPriv,
-			     const XVisualInfo *visinfo,
-			     const __GLXvisualConfig *config )
+GLvisual *
+XMesaCreateVisual( Display * dpy,
+		   __DRIscreenPrivate *driScrnPriv,
+	           const XVisualInfo *visinfo,
+	           const __GLXvisualConfig *config )
 {
    /* Drivers may change the args to _mesa_create_visual() in order to
     * setup special visuals.
@@ -157,32 +160,38 @@ GLvisual *XMesaCreateVisual( Display * dpy,
 }
 
 
-GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
-			      __DRIcontextPrivate *driContextPriv )
+GLboolean
+XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
+		    __DRIcontextPrivate *driContextPriv )
 {
-   GLboolean b = tdfxCreateContext( dpy, mesaVis, driContextPriv );
-   tdfxContextPtr fxMesa = (tdfxContextPtr) driContextPriv->driverPrivate;
-   return b;
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
+   }
+
+   return tdfxCreateContext( dpy, mesaVis, driContextPriv );
 }
 
 
-void XMesaDestroyContext( __DRIcontextPrivate *driContextPriv )
+void
+XMesaDestroyContext( __DRIcontextPrivate *driContextPriv )
 {
-   tdfxContextPtr fxMesa = (tdfxContextPtr) driContextPriv->driverPrivate;
+   tdfxContextPtr fxMesa;
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
    }
 
+   fxMesa = (tdfxContextPtr) driContextPriv->driverPrivate;
    tdfxDestroyContext( fxMesa );
    driContextPriv->driverPrivate = NULL;
 }
 
 
-GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
-					__DRIscreenPrivate *driScrnPriv,
-					__DRIdrawablePrivate *driDrawPriv,
-					GLvisual *mesaVis )
+GLframebuffer *
+XMesaCreateWindowBuffer( Display *dpy,
+			 __DRIscreenPrivate *driScrnPriv,
+			 __DRIdrawablePrivate *driDrawPriv,
+			 GLvisual *mesaVis )
 {
    return gl_create_framebuffer( mesaVis,
 				 GL_FALSE, /* software depth buffer? */
@@ -192,10 +201,11 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 }
 
 
-GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
-					__DRIscreenPrivate *driScrnPriv,
-					__DRIdrawablePrivate *driDrawPriv,
-					GLvisual *mesaVis )
+GLframebuffer *
+XMesaCreatePixmapBuffer( Display *dpy,
+			 __DRIscreenPrivate *driScrnPriv,
+			 __DRIdrawablePrivate *driDrawPriv,
+			 GLvisual *mesaVis )
 {
 #if 0
    /* Different drivers may have different combinations of hardware and
@@ -211,8 +221,8 @@ GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
 #endif
 }
 
-
-void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
+void
+XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
 {
    GET_CURRENT_CONTEXT(ctx);
    tdfxContextPtr fxMesa = 0;
@@ -230,7 +240,6 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
    if ( ctx ) {
       __DRIdrawablePrivate *curDrawPriv;
       fxMesa = TDFX_CONTEXT(ctx);
-
       curDrawPriv = fxMesa->driContext->driDrawablePriv;
 
       if ( curDrawPriv == driDrawPriv ) {
@@ -248,7 +257,6 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
 	 grGlideSetState( (GrState *) fxMesa->Glide.State );
       }
    }
-
 
 #ifdef STATS
    {
@@ -296,13 +304,22 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
       } while ( result > fxMesa->maxPendingSwapBuffers );
    }
 #endif
+
    fxMesa->stats.swapBuffer++;
 
-   UNLOCK_HARDWARE( fxMesa );
+   if (ctx) {
+      if (ctx->DriverCtx != fxMesa) {
+         fxMesa = TDFX_CONTEXT(ctx);
+	 grSstSelect( fxMesa->Glide.Board );
+	 grGlideSetState( (GrState *) fxMesa->Glide.State );
+      }
+      UNLOCK_HARDWARE( fxMesa );
+   }
 }
 
 
-GLboolean XMesaUnbindContext( __DRIcontextPrivate *driContextPriv )
+GLboolean
+XMesaUnbindContext( __DRIcontextPrivate *driContextPriv )
 {
    GET_CURRENT_CONTEXT(ctx);
 
@@ -318,9 +335,10 @@ GLboolean XMesaUnbindContext( __DRIcontextPrivate *driContextPriv )
 }
 
 
-GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
-			    __DRIdrawablePrivate *driDrawPriv,
-			    __DRIdrawablePrivate *driReadPriv )
+GLboolean
+XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
+	          __DRIdrawablePrivate *driDrawPriv,
+	          __DRIdrawablePrivate *driReadPriv )
 {
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
@@ -373,6 +391,31 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
    return GL_TRUE;
 }
+
+
+GLboolean
+XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    fprintf(stderr,"***** XMesaOpenFullScreen *****\n");
+#if 0 /* When new glide3 calls exist */
+    return((GLboolean)grDRISetupFullScreen(GL_TRUE));
+#else
+    return GL_TRUE;
+#endif
+}
+
+
+GLboolean
+XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    fprintf(stderr,"***** XMesaCloseFullScreen *****\n");
+#if 0 /* When new glide3 calls exist */
+    return((GLboolean)grDRISetupFullScreen(GL_FALSE));
+#else
+    return GL_TRUE;
+#endif
+}
+
 
 /* Silence compiler warnings.
  */

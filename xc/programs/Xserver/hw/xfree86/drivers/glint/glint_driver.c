@@ -28,7 +28,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen, 
  * Siemens Nixdorf Informationssysteme and Appian Graphics.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.99 2000/11/14 17:32:59 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.103 2000/12/08 13:42:35 alanh Exp $ */
 
 #include "fb.h"
 #include "cfb8_32.h"
@@ -251,6 +251,9 @@ static const char *xaaSymbols[] = {
 
 static const char *fbSymbols[] = {
     "cfb8_32ScreenInit",
+#ifdef RENDER
+    "fbPictureInit",
+#endif
     "fbScreenInit",
     "fbBres",
     NULL
@@ -593,7 +596,7 @@ GLINTProbe(DriverPtr drv, int flags)
 {
     int i;
     pciVideoPtr pPci, *checkusedPci;
-    GDevPtr *devSections = NULL;
+    GDevPtr *devSections;
     int numDevSections;
     int numUsed,bus,device,func;
     char *dev;
@@ -614,7 +617,7 @@ GLINTProbe(DriverPtr drv, int flags)
   
     checkusedPci = xf86GetPciVideoInfo();
      
-    if (checkusedPci == NULL) {
+    if (checkusedPci == NULL && devSections /* for xf86DoProbe */) {
   	/*
  	 * Changed the behaviour to try probing using the FBDev support
  	 * when no PCI cards have been found. This is for systems without
@@ -681,14 +684,12 @@ GLINTProbe(DriverPtr drv, int flags)
 	
     	xfree(devSections);
 	
-    } else {
+    } else  if (checkusedPci) {
 	
 	numUsed = xf86MatchPciInstances(GLINT_NAME, 0,
 					GLINTChipsets, GLINTPciChipsets, devSections,
 					numDevSections, drv, &usedChips);
-	if (devSections)
-	    xfree(devSections);
-	devSections = NULL;
+	xfree(devSections);
 	if (numUsed <= 0)
 	    return FALSE;
 	foundScreen = TRUE;
@@ -743,7 +744,7 @@ GLINTProbe(DriverPtr drv, int flags)
 	    }
     }
 
-    if (usedChips) xfree(usedChips);
+    xfree(usedChips);
 
     TRACE_EXIT("GLINTProbe");
     return foundScreen;
@@ -2452,6 +2453,8 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			      miGetDefaultVisualMask(pScrn->depth),
 			      pScrn->rgbBits, pScrn->defaultVisual))
 	    return FALSE;
+	if (!miSetPixmapDepths())
+	    return FALSE;
     }
 
 #ifdef XF86DRI
@@ -2491,6 +2494,10 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			pScrn->virtualX, pScrn->virtualY,
 			pScrn->xDpi, pScrn->yDpi,
 			displayWidth, pScrn->bitsPerPixel);
+#ifdef RENDER
+	if (ret)
+	    fbPictureInit(pScreen, 0, 0);
+#endif
 	break;
     case 32:
 	if(pScrn->overlayFlags & OVERLAY_8_32_PLANAR)
@@ -2498,11 +2505,16 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			pScrn->virtualX, pScrn->virtualY,
 			pScrn->xDpi, pScrn->yDpi,
 			displayWidth);
-	else 
+	else {
 	    ret = fbScreenInit(pScreen, FBStart,
 			pScrn->virtualX, pScrn->virtualY,
 			pScrn->xDpi, pScrn->yDpi,
 			displayWidth, pScrn->bitsPerPixel);
+#ifdef RENDER
+	    if (ret)
+	    	fbPictureInit(pScreen, 0, 0);
+#endif
+	}
 	break;
     default:
 	xf86DrvMsg(scrnIndex, X_ERROR,
@@ -2754,7 +2766,6 @@ GLINTAdjustFrame(int scrnIndex, int x, int y, int flags)
 
     base = ((y * pScrn->displayWidth + x) >> 1) >> pGlint->BppShift;
     if (pScrn->bitsPerPixel == 24) base *= 3;
-    if (pScrn->bitsPerPixel == 32) base *= 4;
  
     switch (pGlint->Chipset)
     {

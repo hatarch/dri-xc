@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.h,v 1.2 2000/08/25 13:42:28 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.h,v 1.4 2000/12/12 17:17:06 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -28,220 +28,243 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Kevin E. Martin <martin@valinux.com>
+ *   Gareth Hughes <gareth@valinux.com>
  *
  */
 
-#ifndef _R128_CONTEXT_H_
-#define _R128_CONTEXT_H_
+#ifndef __R128_CONTEXT_H__
+#define __R128_CONTEXT_H__
 
 #ifdef GLX_DIRECT_RENDERING
+
+#include <X11/Xlibint.h>
+
+#include "dri_mesaint.h"
+#include "dri_tmm.h"
+
+#include "xf86drm.h"
+#include "xf86drmR128.h"
+
+#include "types.h"
+
+#include "r128_sarea.h"
+#include "r128_reg.h"
 
 struct r128_context;
 typedef struct r128_context r128ContextRec;
 typedef struct r128_context *r128ContextPtr;
 
+#include "r128_lock.h"
 #include "r128_texobj.h"
+#include "r128_screen.h"
 
-/* Flags for what needs to be updated before a new primitive is rendered */
-#define R128_CLEAN                  0x0000
-#define R128_REQUIRE_QUIESCENCE     0x0001
-#define R128_UPDATE_CONTEXT         0x0002
-#define R128_UPDATE_WINPOS          0x0004
-#define R128_UPDATE_TEX0IMAGES      0x0008
-#define R128_UPDATE_TEX1IMAGES      0x0010
-#define R128_UPDATE_TEXSTATE        0x0020
-#define R128_ALL_DIRTY              0xffff
+/* Flags for what context state needs to be updated:
+ */
+#define R128_NEW_ALPHA		0x0001
+#define R128_NEW_DEPTH		0x0002
+#define R128_NEW_FOG		0x0004
+#define R128_NEW_CLIP		0x0008
+#define R128_NEW_CULL		0x0010
+#define R128_NEW_MASKS		0x0020
+#define R128_NEW_RENDER_NOT	0x0040
+#define R128_NEW_WINDOW		0x0080
+#define R128_NEW_TEXTURE	0x0100
+#define R128_NEW_CONTEXT	0x0200
+#define R128_NEW_ALL		0x03ff
 
-/* Flags for what context state needs to be updated */
-#define R128_CTX_CLEAN              0x0000
-#define R128_CTX_MISC               0x0001
-#define R128_CTX_ENGINESTATE        0x0002
-#define R128_CTX_TEX0STATE          0x0004
-#define R128_CTX_TEX1STATE          0x0008
-#define R128_CTX_TEXENVSTATE        0x0010
-#define R128_CTX_FOGSTATE           0x0020
-#define R128_CTX_ZSTENSTATE         0x0080
-#define R128_CTX_SCISSORS           0x0100
-#define R128_CTX_ALPHASTATE         0x0200
-#define R128_CTX_SETUPSTATE         0x0400
-#define R128_CTX_WIN_Z_POS          0x0800
-#define R128_CTX_FLUSH_PIX_CACHE    0x1000
-#define R128_CTX_ALL_DIRTY          0xffff
+/* Flags for software fallback cases:
+ */
+#define R128_FALLBACK_TEXTURE		0x0001
+#define R128_FALLBACK_DRAW_BUFFER	0x0002
+#define R128_FALLBACK_READ_BUFFER	0x0004
+#define R128_FALLBACK_STENCIL		0x0008
+#define R128_FALLBACK_RENDER_MODE	0x0010
+#define R128_FALLBACK_MULTIDRAW		0x0020
+#define R128_FALLBACK_LOGICOP		0x0040
 
-/* Flags for software fallback cases */
-#define R128_FALLBACK_TEXTURE       0x0001
-#define R128_FALLBACK_DRAW_BUFFER   0x0002
-#define R128_FALLBACK_READ_BUFFER   0x0004
-#define R128_FALLBACK_COLORMASK     0x0008
-#define R128_FALLBACK_STIPPLE       0x0010
-#define R128_FALLBACK_SWONLY        0x0020
-#define R128_FALLBACK_RENDER_MODE   0x0040
-#define R128_FALLBACK_MULTIDRAW     0x0080
-#define R128_FALLBACK_LOGICOP       0x0100
+/* Reasons why the GL_BLEND fallback mightn't work:
+ */
+#define R128_BLEND_ENV_COLOR	0x1
+#define R128_BLEND_MULTITEX	0x2
 
-typedef void (*r128InterpFunc)( GLfloat t,
-				GLfloat *result,
-				const GLfloat *in,
-				const GLfloat *out );
+/* Subpixel offsets for window coordinates:
+ */
+#define SUBPIXEL_X		(-0.125F)
+#define SUBPIXEL_Y		( 0.375F)
 
-/* NOTE: The groups below need to be kept together so that a single
-   memcpy can be used to transfer data to the ring buffer */
-typedef struct {
-    CARD32  scale_3d_cntl;                        /* 0x1a00 */
+typedef void (*r128_interp_func)( GLfloat t,
+				  GLfloat *result,
+				  const GLfloat *in,
+				  const GLfloat *out );
 
-    CARD32  aux_sc_cntl;                          /* 0x1660 */
-    CARD32  aux1_sc_left;
-    CARD32  aux1_sc_right;
-    CARD32  aux1_sc_top;
-    CARD32  aux1_sc_bottom;
-    CARD32  aux2_sc_left;
-    CARD32  aux2_sc_right;
-    CARD32  aux2_sc_top;
-    CARD32  aux2_sc_bottom;
-    CARD32  aux3_sc_left;
-    CARD32  aux3_sc_right;
-    CARD32  aux3_sc_top;
-    CARD32  aux3_sc_bottom;                       /* 0x1690 */
+struct r128_elt_tab {
+   void (*emit_unclipped_verts)( struct vertex_buffer *VB );
 
-    CARD32  dst_pitch_offset_c;                   /* 0x1c80 */
-    CARD32  dp_gui_master_cntl;
-    CARD32  sc_top_left_c;
-    CARD32  sc_bottom_right_c;
-    CARD32  z_offset_c;
-    CARD32  z_pitch_c;
-    CARD32  z_sten_cntl_c;
-    CARD32  tex_cntl_c;
-    CARD32  misc_3d_state_cntl_reg;
-    CARD32  texture_clr_cmp_clr_c;
-    CARD32  texture_clr_cmp_msk_c;
-    CARD32  fog_color_c;
-    CARD32  prim_tex_cntl_c;
-    CARD32  prim_texture_combine_cntl_c;
-    CARD32  tex_size_pitch_c;
-    CARD32  prim_tex_offset[R128_TEX_MAXLEVELS];  /* 0x1ce4 */
+   void (*build_tri_verts)( r128ContextPtr rmesa,
+			    struct vertex_buffer *VB,
+			    GLfloat *O, GLuint *elt );
 
-    CARD32  sec_tex_cntl_c;                       /* 0x1d00 */
-    CARD32  sec_tex_combine_cntl_c;
-    CARD32  sec_tex_offset[R128_TEX_MAXLEVELS];
-    CARD32  constant_color_c;
-    CARD32  prim_texture_border_color_c;
-    CARD32  sec_texture_border_color_c;
-    CARD32  sten_ref_mask_c;
-    CARD32  plane_3d_mask_c;                      /* 0x1d44 */
+   void (*interp)( GLfloat t, GLfloat *O,
+		   const GLfloat *I, const GLfloat *J );
 
-    CARD32  setup_cntl;                           /* 0x1bc4 */
-
-    CARD32  pm4_vc_fpu_setup;                     /* 0x071c */
-
-    CARD32  window_xy_offset;                     /* 0x1bcc */
-
-    CARD32  dp_write_mask;                        /* 0x16cc */
-
-    CARD32  pc_gui_ctlstat;                       /* 0x1748 */
-} r128ContextRegs;
+   void (*project_and_emit_verts)( r128ContextPtr rmesa,
+				   const GLfloat *verts,
+				   GLuint *elts,
+				   GLuint nr );
+};
 
 struct r128_context {
-    GLcontext            *glCtx;	/* Mesa context */
-    int                   dirty;	/* Hardware state to be updated */
-    int                   dirty_context; /* Context state to be updated */
+   GLcontext *glCtx;			/* Mesa context */
 
-    int                   vertsize;	/* Size of current vertices */
-    CARD32                vc_format;	/* Format of current vertices */
-    int                   multitex;
-    GLfloat               depth_scale;
+   /* Driver and hardware state management
+    */
+   GLuint new_state;
+   GLuint dirty;			/* Hardware state to be updated */
+   r128_context_regs_t setup;
 
-    int                   SWfallbackDisable; /* Disable software fallbacks */
+   GLuint vertsize;
+   GLuint vc_format;
+   GLfloat depth_scale;
 
-    r128TexObjPtr         CurrentTexObj[2]; /* Ptr to current texture
-					       object associated with
-					       each texture unit */
-					/* List of tex swapped in per heap*/
-    r128TexObj            TexObjList[R128_NR_TEX_HEAPS];
-    r128TexObj            SwappedOut;	/* List of textures swapped out */
-    memHeap_t            *texHeap[R128_NR_TEX_HEAPS]; /* Global tex heaps */
-					/* Last known global tex heap ages */
-    int                   lastTexAge[R128_NR_TEX_HEAPS];
+   CARD32 Color;			/* Current draw color */
+   CARD32 ClearColor;			/* Color used to clear color buffer */
+   CARD32 ClearDepth;			/* Value used to clear depth buffer */
+   CARD32 ClearStencil;			/* Value used to clear stencil */
 
-    CARD32                lastSwapAge;  /* Last known swap age */
+   /* Map GL texture units onto hardware
+    */
+   GLint multitex;
+   GLint tmu_source[2];
+   GLint tex_dest[2];
+   GLuint tex_combine[2];
+   GLuint blend_flags;
+   GLuint env_color;
 
-    int                   Scissor;
-    XF86DRIClipRectRec    ScissorRect;  /* Current software scissor */
+   /* Texture object bookkeeping
+    */
+   r128TexObjPtr CurrentTexObj[2];
+   r128TexObj TexObjList[R128_NR_TEX_HEAPS];
+   r128TexObj SwappedOut;
+   memHeap_t *texHeap[R128_NR_TEX_HEAPS];
+   GLint lastTexAge[R128_NR_TEX_HEAPS];
+   GLint lastTexHeap;
 
-    int                   useFastPath;	/* Currently using Fast Path code */
-    int                   SetupIndex;	/* Raster setup function index */
-    int                   SetupDone;	/* Partial raster setup done? */
-    int                   RenderIndex;	/* Render state function index */
-    r128InterpFunc        interp;	/* Current vert interp function */
+   /* Current rendering state, fallbacks
+    */
+   points_func   PointsFunc;
+   line_func     LineFunc;
+   triangle_func TriangleFunc;
+   quad_func     QuadFunc;
 
-    drmBufPtr             vert_buf;	/* VB currently being filled */
+   GLuint IndirectTriangles;
+   GLuint Fallback;
 
-#if 0
-    drmBufPtr		  elt_buf, retained_buf, index_buf;
-    GLushort		 *first_elt, *next_elt, *last_elt;
-    GLfloat		 *next_vert, *last_vert;
-    CARD32		  next_vert_index;
-    CARD32		  first_vert_index;
-    struct r128_elt_tab	 *elt_tab;
-    GLfloat		  device_matrix[16];
-#endif
+   /* Fast path
+    */
+   GLuint SetupIndex;
+   GLuint SetupDone;
+   GLuint RenderIndex;
+   GLuint OnFastPath;
+   r128_interp_func interp;
+   GLfloat *tmp_matrix;
 
-    points_func           PointsFunc;	/* Current Points, Line, Triangle */
-    line_func             LineFunc;	/* and Quad rendering functions */
-    triangle_func         TriangleFunc;
-    quad_func             QuadFunc;
+   /* Vertex buffers
+    */
+   drmBufPtr vert_buf;
+   GLuint num_verts;
 
-    CARD32                IndirectTriangles; /* Flags for point, line,
-						tri and quad software
-						fallbacks */
-    CARD32                Fallback;     /* Need software fallback */
+   /* Elt path
+    */
+   drmBufPtr elt_buf, retained_buf;
+   GLushort *first_elt, *next_elt;
+   GLfloat *next_vert, *vert_heap;
+   GLushort next_vert_index;
+   GLushort first_vert_index;
+   GLuint elt_vertsize;
+   struct r128_elt_tab *elt_tab;
+   GLfloat device_matrix[16];
 
-    r128ContextRegs       regs;		/* Hardware state */
-    CARD32                Color;	/* Current draw color */
-    CARD32                ClearColor;	/* Color used to clear color buffer */
-    CARD32                ClearDepth;	/* Value used to clear depth buffer */
+   /* Page flipping
+    */
+   GLuint doPageFlip;
+   GLuint currentPage;
 
-    int                   drawX;	/* x-offset to current draw buffer */
-    int                   drawY;	/* y-offset to current draw buffer */
+   /* Drawable, cliprect and scissor information
+    */
+   GLenum DrawBuffer;			/* Optimize draw buffer update */
+   GLint drawOffset, drawPitch;
+   GLint readOffset, readPitch;
 
-    int                   readX;	/* x-offset to current read buffer */
-    int                   readY;	/* y-offset to current read buffer */
+   GLuint numClipRects;			/* Cliprects for the draw buffer */
+   XF86DRIClipRectPtr pClipRects;
 
-    CARD32               *CCEbuf;	/* buffer to submit to CCE */
-    int                   CCEcount;	/* number of dwords in CCEbuf */
+   GLuint scissor;
+   XF86DRIClipRectRec ScissorRect;	/* Current software scissor */
 
-    int                   CCEtimeout;   /* number of times to loop
-					   before exiting */
+   /* Mirrors of some DRI state
+    */
+   Display *display;			/* X server display */
 
-    Display              *display;	/* X server display */
+   __DRIcontextPrivate	*driContext;	/* DRI context */
+   __DRIscreenPrivate	*driScreen;	/* DRI screen */
+   __DRIdrawablePrivate	*driDrawable;	/* DRI drawable bound to this ctx */
 
-    __DRIcontextPrivate  *driContext;	/* DRI context */
-    __DRIdrawablePrivate *driDrawable;	/* DRI drawable bound to this ctx */
+   drmContext hHWContext;
+   drmLock *driHwLock;
+   int driFd;
 
-    r128ScreenPtr         r128Screen;	/* Screen private DRI data */
+   r128ScreenPtr r128Screen;		/* Screen private DRI data */
+   R128SAREAPrivPtr sarea;		/* Private SAREA data */
 
-    /* Performance counters: */
-    int                   boxes;	/* Draw performance boxes */
-    int			  hardwareWentIdle;
-    int			  c_clears;
-    int			  c_drawWaits;
-    int			  c_textureSwaps;
-    int			  c_textureBytes;
-    int			  c_vertexBuffers;
+   /* Performance counters
+    */
+   GLuint boxes;			/* Draw performance boxes */
+   GLuint hardwareWentIdle;
+   GLuint c_clears;
+   GLuint c_drawWaits;
+   GLuint c_textureSwaps;
+   GLuint c_textureBytes;
+   GLuint c_vertexBuffers;
 };
 
 #define R128_CONTEXT(ctx)		((r128ContextPtr)(ctx->DriverCtx))
 
-#define R128_MESACTX(r128ctx)		((r128ctx)->glCtx)
-#define R128_DRIDRAWABLE(r128ctx)	((r128ctx)->driDrawable)
-#define R128_DRISCREEN(r128ctx)		((r128ctx)->r128Screen->driScreen)
+#define R128_IS_PLAIN( rmesa ) \
+		(rmesa->r128Screen->chipset == R128_CARD_TYPE_R128)
+#define R128_IS_PRO( rmesa ) \
+		(rmesa->r128Screen->chipset == R128_CARD_TYPE_R128_PRO)
+#define R128_IS_MOBILITY( rmesa ) \
+		(rmesa->r128Screen->chipset == R128_CARD_TYPE_R128_MOBILITY)
 
-extern GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
-				   __DRIcontextPrivate *driContextPriv);
-extern void           r128DestroyContext(r128ContextPtr r128ctx);
-extern r128ContextPtr r128MakeCurrent(r128ContextPtr oldCtx,
-				      r128ContextPtr newCtx,
-				      __DRIdrawablePrivate *dPriv);
+
+extern GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
+				    __DRIcontextPrivate *driContextPriv );
+extern void r128DestroyContext( r128ContextPtr rmesa );
+extern r128ContextPtr r128MakeCurrent( r128ContextPtr oldCtx,
+				       r128ContextPtr newCtx,
+				       __DRIdrawablePrivate *dPriv );
+
+
+/* ================================================================
+ * Debugging:
+ */
+#define DEBUG			0
+#define ENABLE_PERF_BOXES	0
+
+#if DEBUG
+extern int R128_DEBUG;
+#else
+#define R128_DEBUG		0
+#endif
+
+#define DEBUG_ALWAYS_SYNC	0x01
+#define DEBUG_VERBOSE_API	0x02
+#define DEBUG_VERBOSE_MSG	0x04
+#define DEBUG_VERBOSE_LRU	0x08
+#define DEBUG_VERBOSE_DRI	0x10
+#define DEBUG_VERBOSE_IOCTL	0x20
+#define DEBUG_VERBOSE_2D	0x40
 
 #endif
-#endif /* _R128_CONTEXT_H_ */
+#endif /* __R128_CONTEXT_H__ */

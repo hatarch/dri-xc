@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Helper.c,v 1.103 2000/11/18 19:37:09 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Helper.c,v 1.108 2000/12/14 16:33:08 eich Exp $ */
 
 /*
  * Copyright (c) 1997-1998 by The XFree86 Project, Inc.
@@ -1455,6 +1455,9 @@ xf86MatchDevice(const char *drivername, GDevPtr **sectlist)
     confScreenPtr screensecptr;
     int i,j;
 
+    if (sectlist)
+	*sectlist = NULL;
+
     if (xf86DoProbe) return 1;
   
     if (xf86DoConfigure && xf86DoConfigurePass1) return 1;
@@ -1599,7 +1602,8 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 	}
     } else {
 	/* Find PCI devices that match the given vendor ID */
-	for (ppPci = xf86PciVideoInfo; *ppPci != NULL; ppPci++) {
+	for (ppPci = xf86PciVideoInfo; (ppPci != NULL)
+	       && (*ppPci != NULL); ppPci++) {
 	    if ((*ppPci)->vendor == vendorID) {
 		++allocatedInstances;
 		instances = xnfrealloc(instances,
@@ -1645,7 +1649,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 	for (i = 0; i < allocatedInstances; i++) {
 	    if (instances[i].foundHW) {
 		actualcards++;
-	    	pGDev = xf86AddDeviceToConfigure(driverName,
+	    	pGDev = xf86AddDeviceToConfigure(drvp->driverName,
 						 instances[i].pci, -1);
 		if (pGDev) {
 		   /*
@@ -1902,7 +1906,7 @@ xf86MatchIsaInstances(const char *driverName, SymTabPtr chipsets,
     if (xf86DoProbe || (xf86DoConfigure && xf86DoConfigurePass1)) {
 	if (FindIsaDevice &&
 	    ((foundChip = (*FindIsaDevice)(NULL)) != -1)) {
-	    xf86AddDeviceToConfigure(driverName, NULL, foundChip);
+	    xf86AddDeviceToConfigure(drvp->driverName, NULL, foundChip);
 	    return 1;
 	}
 	return 0;
@@ -2550,7 +2554,8 @@ xf86ConfigPciEntity(ScrnInfoPtr pScrn, int scrnFlag, int entityIndex,
     EntityInfoPtr pEnt = xf86GetEntityInfo(entityIndex);
     if (!pEnt) return pScrn;
 
-    if (!(pEnt->location.type == BUS_PCI)) {
+    if (!(pEnt->location.type == BUS_PCI) 
+	|| !xf86GetPciInfoForEntity(entityIndex)) {
 	xfree(pEnt);
 	return pScrn;
     }
@@ -2578,6 +2583,33 @@ xf86ConfigPciEntity(ScrnInfoPtr pScrn, int scrnFlag, int entityIndex,
     xfree(pEnt);
 
     xf86ClaimFixedResources(res,entityIndex);
+    xf86SetEntityFuncs(entityIndex,init,enter,leave,private);
+
+    return pScrn;
+}
+
+ScrnInfoPtr
+xf86ConfigFbEntity(ScrnInfoPtr pScrn, int scrnFlag, int entityIndex,
+		   EntityProc init, EntityProc enter, EntityProc leave, 
+		   pointer private)
+{
+    EntityInfoPtr pEnt = xf86GetEntityInfo(entityIndex);
+    if (!pEnt) return pScrn;
+    
+    if (!(pEnt->location.type == BUS_NONE)) {
+	xfree(pEnt);
+	return pScrn;
+    }
+
+    if (!pEnt->active) {
+	xf86ConfigFbEntityInactive(pEnt, init,  enter, leave,  private);
+	return pScrn;
+    }
+
+    if (!pScrn)
+	pScrn = xf86AllocateScreen(pEnt->driver,scrnFlag); 
+    xf86AddEntityToScreen(pScrn,entityIndex);
+
     xf86SetEntityFuncs(entityIndex,init,enter,leave,private);
 
     return pScrn;
@@ -2697,6 +2729,17 @@ xf86ConfigIsaEntityInactive(EntityInfoPtr pEnt, IsaChipsets *i_chip,
     xf86ClaimFixedResources(res,pEnt->index);
     /* shared resources are only needed when entity is active: remove */
     xf86DeallocateResourcesForEntity(pEnt->index, ResShared);
+    xf86SetEntityFuncs(pEnt->index,init,enter,leave,private);
+}
+
+void
+xf86ConfigFbEntityInactive(EntityInfoPtr pEnt, EntityProc init, 
+			   EntityProc enter, EntityProc leave, pointer private)
+{
+    ScrnInfoPtr pScrn;
+
+    if ((pScrn = xf86FindScreenForEntity(pEnt->index)))
+	xf86RemoveEntityFromScreen(pScrn,pEnt->index);
     xf86SetEntityFuncs(pEnt->index,init,enter,leave,private);
 }
 

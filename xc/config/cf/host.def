@@ -19,9 +19,9 @@
 #define HasGlide3 YES
 
 #ifdef i386Architecture
-#define MesaUse3DNow
+#define MesaUse3DNow YES
 #if HasKatmaiSupport
-/*#  define MesaUseKatmai  -don't use until illegal instruction bug is fixed */
+#  define MesaUseKatmai YES
 #endif
 #endif
 
@@ -41,6 +41,7 @@
 /* #define GlxBuiltInI810 YES */
 /* #define GlxBuiltInMga YES */
 /* #define GlxBuiltInR128 YES */
+/* #define GlxBuiltInRadeon YES */
 /* #define DoLoadableServer NO */
 
 /* Optionally turn this on to change the place where you install the build */

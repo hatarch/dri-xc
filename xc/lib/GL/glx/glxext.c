@@ -1,3 +1,5 @@
+/* $XFree86: xc/lib/GL/glx/glxext.c,v 1.9 2000/12/07 20:26:03 dawes Exp $ */
+
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -199,8 +201,7 @@ static /* const */ XExtensionHooks __glXExtensionHooks = {
     __glXErrorString,			/* error_string */
 };
 
-XExtDisplayInfo *__glXFindDisplay(Display *);
-
+static
 XEXT_GENERATE_FIND_DISPLAY(__glXFindDisplay, __glXExtensionInfo,
 			   __glXExtensionName, &__glXExtensionHooks,
 			   __GLX_NUMBER_EVENTS, NULL)
@@ -832,10 +833,13 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
     /* Unbind the old direct rendering context */
     if (oldGC->isDirect) {
 	if (oldGC->driContext.private) {
+	    int will_rebind = (gc && gc->isDirect
+			       && draw == oldGC->currentDrawable);
 	    if (!(*oldGC->driContext.unbindContext)(oldGC->currentDpy,
 						    oldGC->screen,
 						    oldGC->currentDrawable,
-						    oldGC)) {
+						    oldGC,
+						    will_rebind)) {
 		/* The make current failed.  Just return GL_FALSE. */
 		return GL_FALSE;
 	    }

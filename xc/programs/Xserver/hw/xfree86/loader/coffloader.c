@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/coffloader.c,v 1.12 2000/11/20 22:12:09 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/coffloader.c,v 1.14 2000/12/13 16:52:00 tsi Exp $ */
 
 /*
  *
@@ -47,6 +47,8 @@
 #include "loader.h"
 #include "coffloader.h"
 
+#define NO_COMPILER_H_EXTRAS
+#include "compiler.h"
 /*
 #ifndef LDTEST
 #define COFFDEBUG ErrorF

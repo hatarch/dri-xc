@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.c,v 1.2 2000/08/25 13:42:28 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.c,v 1.4 2000/12/12 17:17:06 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -28,16 +28,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Kevin E. Martin <martin@valinux.com>
+ *   Gareth Hughes <gareth@valinux.com>
  *
  */
 
 #include <stdlib.h>
 
-#include "r128_init.h"
-#include "r128_xmesa.h"
 #include "r128_context.h"
-#include "r128_cce.h"
+#include "r128_ioctl.h"
 #include "r128_dd.h"
 #include "r128_state.h"
 #include "r128_span.h"
@@ -47,181 +46,190 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "context.h"
 #include "simple_list.h"
+#include "mem.h"
 
-/* Create the device specific context */
-GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
-			    __DRIcontextPrivate *driContextPriv)
-{
-    r128ContextPtr  r128ctx;
-    r128ScreenPtr   r128scrn;
-    GLcontext      *glCtx    = driContextPriv->mesaContext;
-    int             i;
-    char           *v;
-
-    r128ctx = (r128ContextPtr)Xmalloc(sizeof(*r128ctx));
-    if (!r128ctx) return GL_FALSE;
-
-    /* Initialize r128Context */
-    r128ctx->glCtx         = glCtx;
-    r128ctx->display       = dpy;
-    r128ctx->driContext    = driContextPriv;
-    r128ctx->driDrawable   = NULL; /* Set by XMesaMakeCurrent */
-
-    r128scrn = r128ctx->r128Screen =
-	(r128ScreenPtr)(driContextPriv->driScreenPriv->private);
-
-    r128ctx->CurrentTexObj[0] = NULL;
-    r128ctx->CurrentTexObj[1] = NULL;
-    make_empty_list(&r128ctx->SwappedOut);
-    for (i = 0; i < r128scrn->NRTexHeaps; i++) {
-	make_empty_list(&r128ctx->TexObjList[i]);
-	r128ctx->texHeap[i] = mmInit(0, r128scrn->texSize[i]);
-	r128ctx->lastTexAge[i] = -1;
-    }
-
-    r128ctx->lastSwapAge      = 0;
-
-    r128ctx->useFastPath      = GL_FALSE;
-
-    r128ctx->vert_buf         = NULL;
-
-    r128ctx->CCEbuf           = (CARD32 *)malloc(sizeof(*r128ctx->CCEbuf) *
-						 r128scrn->ringEntries);
-    r128ctx->CCEcount         = 0;
-
-    if ((v = getenv("LIBGL_CCE_TIMEOUT")))
-	r128ctx->CCEtimeout   = strtoul(v, NULL, 10);
-    else
-	r128ctx->CCEtimeout   = (R128_DEFAULT_TOTAL_CCE_TIMEOUT /
-				 R128_DEFAULT_CCE_TIMEOUT);
-    if (r128ctx->CCEtimeout <= 0) r128ctx->CCEtimeout = 1;
-
-    /* Initialize GLcontext */
-    glCtx->DriverCtx = (void *)r128ctx;
-
-    r128DDInitExtensions(glCtx);
-
-    r128DDInitDriverFuncs(glCtx);
-    r128DDInitStateFuncs(glCtx);
-    r128DDInitSpanFuncs(glCtx);
-    r128DDInitTextureFuncs(glCtx);
-
-    /* Do this after initialization of r128ctx->Fallback in InitState().
-     */
-    if (getenv("LIBGL_SOFTWARE_RENDERING"))
-	r128ctx->Fallback  |= R128_FALLBACK_SWONLY;
-
-    /* KW: No vertex buffer code for PCI cards -- for now fallback to
-     * software always.
-     * GTH: There is support there, but I'm seeing strange behaviour
-     * with it enabled.  I'll leave the software fallbacks in place
-     * for now.
-     */
-    if (r128scrn->IsPCI)
-	r128ctx->Fallback  |= R128_FALLBACK_SWONLY;
-
-    if (getenv("LIBGL_NO_SOFTWARE_FALLBACKS"))
-	r128ctx->SWfallbackDisable = GL_TRUE;
-    else
-	r128ctx->SWfallbackDisable = GL_FALSE;
-
-    glCtx->Driver.TriangleCaps = (DD_TRI_CULL
-				  | DD_TRI_LIGHT_TWOSIDE
-				  | DD_TRI_OFFSET);
-
-    /* Ask Mesa to clip fog coordinates for us
-     */
-    glCtx->TriangleCaps |= DD_CLIP_FOG_COORD;
-
-    /* Reset Mesa's current 2D texture pointers to the driver's textures */
-    glCtx->Shared->DefaultD[2][0].DriverData = NULL;
-    glCtx->Shared->DefaultD[2][1].DriverData = NULL;
-
-    /* KW: Set the maximum texture size small enough that we can
-     * guarentee that both texture units can bind a maximal texture
-     * and have them both in on-card memory at once.  (Kevin or
-     * Gareth: Please check these numbers are OK)
-     */
-    if (r128scrn->texSize[0] < 2*1024*1024) {
-       glCtx->Const.MaxTextureLevels = 9;
-       glCtx->Const.MaxTextureSize = 1<<8;
-    } else if (r128scrn->texSize[0] < 8*1024*1024) {
-       glCtx->Const.MaxTextureLevels = 10;
-       glCtx->Const.MaxTextureSize = 1<<9;
-    } else {
-       glCtx->Const.MaxTextureLevels = 11;
-       glCtx->Const.MaxTextureSize = 1<<10;
-    }
-
-    glCtx->Const.MaxTextureUnits = 2;
-
-#if ENABLE_PERF_BOXES
-    if (getenv("LIBGL_PERFORMANCE_BOXES"))
-	r128ctx->boxes = 1;
-    else
-	r128ctx->boxes = 0;
+#ifndef R128_DEBUG
+int R128_DEBUG = (0
+/*		  | DEBUG_ALWAYS_SYNC */
+/*		  | DEBUG_VERBOSE_API */
+/*		  | DEBUG_VERBOSE_MSG */
+/*		  | DEBUG_VERBOSE_LRU */
+/*		  | DEBUG_VERBOSE_DRI */
+/*		  | DEBUG_VERBOSE_IOCTL */
+/*		  | DEBUG_VERBOSE_2D */
+   );
 #endif
 
-    /* If Mesa has current a vertex buffer, make sure the driver's VB
-       data is up to date */
-    if (glCtx->VB) r128DDRegisterVB(glCtx->VB);
+/* Create the device specific context.
+ */
+GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
+			     __DRIcontextPrivate *driContextPriv )
+{
+   GLcontext *ctx = driContextPriv->mesaContext;
+   __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
+   r128ContextPtr rmesa;
+   r128ScreenPtr r128scrn;
+   int i;
 
-    /* Register the fast path */
-    if (glCtx->NrPipelineStages)
-	glCtx->NrPipelineStages =
-	    r128DDRegisterPipelineStages(glCtx->PipelineStage,
-					 glCtx->PipelineStage,
-					 glCtx->NrPipelineStages);
+   rmesa = (r128ContextPtr) CALLOC( sizeof(*rmesa) );
+   if ( !rmesa ) return GL_FALSE;
 
-    r128DDInitState(r128ctx);
+   rmesa->glCtx = ctx;
+   rmesa->display = dpy;
 
-    driContextPriv->driverPrivate = (void *)r128ctx;
+   rmesa->driContext = driContextPriv;
+   rmesa->driScreen = sPriv;
+   rmesa->driDrawable = NULL; /* Set by XMesaMakeCurrent */
 
-    return GL_TRUE;
+   rmesa->hHWContext = driContextPriv->hHWContext;
+   rmesa->driHwLock = &sPriv->pSAREA->lock;
+   rmesa->driFd = sPriv->fd;
+
+   r128scrn = rmesa->r128Screen = (r128ScreenPtr)(sPriv->private);
+
+   rmesa->sarea = (R128SAREAPrivPtr)((char *)sPriv->pSAREA +
+				     sizeof(XF86DRISAREARec));
+
+   rmesa->tmp_matrix = (GLfloat *) ALIGN_MALLOC( 16 * sizeof(GLfloat), 16 );
+   if ( !rmesa->tmp_matrix ) {
+      FREE( rmesa );
+      return GL_FALSE;
+   }
+
+   rmesa->CurrentTexObj[0] = NULL;
+   rmesa->CurrentTexObj[1] = NULL;
+
+   make_empty_list( &rmesa->SwappedOut );
+
+   for ( i = 0 ; i < r128scrn->numTexHeaps ; i++ ) {
+      make_empty_list( &rmesa->TexObjList[i] );
+      rmesa->texHeap[i] = mmInit( 0, r128scrn->texSize[i] );
+      rmesa->lastTexAge[i] = -1;
+   }
+   rmesa->lastTexHeap = r128scrn->numTexHeaps;
+
+   rmesa->RenderIndex = -1;		/* Impossible value */
+   rmesa->OnFastPath = 0;
+
+   rmesa->vert_buf = NULL;
+   rmesa->num_verts = 0;
+
+   rmesa->elt_buf = NULL;
+   rmesa->retained_buf = NULL;
+   rmesa->vert_heap = r128scrn->buffers->list->address;
+
+   /* KW: Set the maximum texture size small enough that we can
+    * guarentee that both texture units can bind a maximal texture
+    * and have them both in on-card memory at once.  (Kevin or
+    * Gareth: Please check these numbers are OK)
+    */
+   if ( r128scrn->texSize[0] < 2*1024*1024 ) {
+      ctx->Const.MaxTextureLevels = 9;
+      ctx->Const.MaxTextureSize = (1 << 8);
+   } else if ( r128scrn->texSize[0] < 8*1024*1024 ) {
+      ctx->Const.MaxTextureLevels = 10;
+      ctx->Const.MaxTextureSize = (1 << 9);
+   } else {
+      ctx->Const.MaxTextureLevels = 11;
+      ctx->Const.MaxTextureSize = (1 << 10);
+   }
+
+   ctx->Const.MaxTextureUnits = 2;
+
+#if ENABLE_PERF_BOXES
+   if ( getenv( "LIBGL_PERFORMANCE_BOXES" ) ) {
+      rmesa->boxes = 1;
+   } else {
+      rmesa->boxes = 0;
+   }
+#endif
+
+   ctx->DriverCtx = (void *)rmesa;
+
+   r128DDInitExtensions( ctx );
+
+   r128DDInitDriverFuncs( ctx );
+   r128DDInitIoctlFuncs( ctx );
+   r128DDInitStateFuncs( ctx );
+   r128DDInitSpanFuncs( ctx );
+   r128DDInitTextureFuncs( ctx );
+
+   ctx->Driver.TriangleCaps = (DD_TRI_CULL |
+			       DD_TRI_LIGHT_TWOSIDE |
+			       DD_TRI_STIPPLE |
+			       DD_TRI_OFFSET);
+
+   /* Ask Mesa to clip fog coordinates for us.
+    */
+   ctx->TriangleCaps |= DD_CLIP_FOG_COORD;
+
+   if ( ctx->VB )
+      r128DDRegisterVB( ctx->VB );
+
+   if ( ctx->NrPipelineStages ) {
+      ctx->NrPipelineStages =
+	 r128DDRegisterPipelineStages( ctx->PipelineStage,
+				       ctx->PipelineStage,
+				       ctx->NrPipelineStages );
+   }
+
+   r128DDInitState( rmesa );
+
+   driContextPriv->driverPrivate = (void *)rmesa;
+
+   return GL_TRUE;
 }
 
-/* Destroy the device specific context */
-void r128DestroyContext(r128ContextPtr r128ctx)
+/* Destroy the device specific context.
+ */
+void r128DestroyContext( r128ContextPtr rmesa )
 {
-    if (r128ctx) {
-	r128TexObjPtr t, next_t;
-	int           i;
+   if ( rmesa ) {
+      r128TexObjPtr t, next_t;
+      int i;
 
-	free(r128ctx->CCEbuf);
+      for ( i = 0 ; i < rmesa->r128Screen->numTexHeaps ; i++ ) {
+	 foreach_s ( t, next_t, &rmesa->TexObjList[i] ) {
+	    r128DestroyTexObj( rmesa, t );
+	 }
+	 mmDestroy( rmesa->texHeap[i] );
+      }
 
-	for (i = 0; i < r128ctx->r128Screen->NRTexHeaps; i++) {
-	    foreach_s (t, next_t, &r128ctx->TexObjList[i])
-		r128DestroyTexObj(r128ctx, t);
-	}
+      foreach_s ( t, next_t, &rmesa->SwappedOut ) {
+	 r128DestroyTexObj( rmesa, t );
+      }
 
-	foreach_s (t, next_t, &r128ctx->SwappedOut)
-	    r128DestroyTexObj(r128ctx, t);
+      ALIGN_FREE( rmesa->tmp_matrix );
+      FREE( rmesa );
+   }
 
-	Xfree(r128ctx);
-    }
+#if 0
+   /* Use this to force shared object profiling. */
+   glx_fini_prof();
+#endif
 }
 
 /* Load the device specific context into the hardware.  The actual
-   setting of the hardware state is done in the r128UpdateHWState(). */
-r128ContextPtr r128MakeCurrent(r128ContextPtr oldCtx,
-			       r128ContextPtr newCtx,
-			       __DRIdrawablePrivate *dPriv)
+ * setting of the hardware state is done in the r128UpdateHWState().
+ */
+r128ContextPtr r128MakeCurrent( r128ContextPtr oldCtx,
+				r128ContextPtr newCtx,
+				__DRIdrawablePrivate *dPriv )
 {
-    if (oldCtx) {
-	if (!R128CCE_USE_RING_BUFFER(newCtx->r128Screen->CCEMode))
-	    newCtx->dirty         |= R128_REQUIRE_QUIESCENCE;
-	if (oldCtx != newCtx) {
-	    newCtx->dirty         |= R128_UPDATE_CONTEXT;
-	    newCtx->dirty_context |= R128_CTX_ALL_DIRTY;
-	}
-	if (oldCtx->driDrawable != dPriv)
-	    newCtx->dirty         |= R128_UPDATE_WINPOS;
-    } else {
-	newCtx->dirty             |= R128_UPDATE_CONTEXT;
-	newCtx->dirty_context     |= R128_CTX_ALL_DIRTY;
-    }
+   if ( oldCtx ) {
+      if ( oldCtx != newCtx ) {
+	 newCtx->new_state |= R128_NEW_CONTEXT;
+	 newCtx->dirty = R128_UPLOAD_ALL;
+      }
+      if ( oldCtx->driDrawable != dPriv ) {
+	 newCtx->new_state |= R128_NEW_WINDOW | R128_NEW_CLIP;
+      }
+   } else {
+      newCtx->new_state |= R128_NEW_CONTEXT;
+      newCtx->dirty = R128_UPLOAD_ALL;
+   }
 
-    newCtx->driDrawable = dPriv;
+   newCtx->driDrawable = dPriv;
 
-    return newCtx;
+   return newCtx;
 }

@@ -4,7 +4,7 @@
  * Copyright (c) 1995 Jeffrey Hsu
  */
 
-/* $XFree86: xc/util/memleak/getreti386.c,v 3.3 1999/12/27 00:56:42 robin Exp $ */
+/* $XFree86: xc/util/memleak/getreti386.c,v 3.4 2000/12/08 21:44:05 keithp Exp $ */
 
 #define get_current_fp(first_local)	((unsigned)&(first_local) + 4)
 #define prev_fp_from_fp(fp)		*((unsigned *) fp)
@@ -40,8 +40,12 @@ getStackTrace(unsigned long *results, int max)
 
 	while (ret_addr > CRT0_ADDRESS && max-- > 1) {
 	  *results++ = ret_addr;
+	  if (fp < (unsigned long) &first_local)
+	    break;
 	  fp = prev_fp_from_fp(fp);
 	  if (!fp)
+	    break;
+	  if (fp < (unsigned long) &first_local)
 	    break;
 	  ret_addr = ret_addr_from_fp(fp);
 	}

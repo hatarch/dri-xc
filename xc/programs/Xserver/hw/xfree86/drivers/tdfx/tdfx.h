@@ -5,7 +5,7 @@
 
    Copyright: 1998,1999
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.11 2000/09/26 15:57:14 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.17 2000/12/15 15:19:35 dawes Exp $ */
 
 #ifndef _TDFX_H_
 #define _TDFX_H_
@@ -36,18 +36,13 @@ struct _TDFXRec;
 typedef struct _TDFXRec *TDFXPtr;
 
 #ifdef XF86DRI
-/* I'm increasing this value to 480 so that I can use this space for a 
- * temporary video buffer. */
-#define PIXMAP_CACHE_LINES 480
-/* #define PIXMAP_CACHE_LINES 128 */
+#define PIXMAP_CACHE_LINES 750
 #else
-#define PIXMAP_CACHE_LINES 512
+#define PIXMAP_CACHE_LINES 2048
 #endif
 
-#include "tdfx_priv.h"
 
-extern Bool TDFXInitFifo(ScreenPtr pScreen);
-extern void TDFXShutdownFifo(ScreenPtr pScreen);
+#include "tdfx_priv.h"
 extern void TDFXSwapContextFifo(ScreenPtr pScreen);
 extern void TDFXLostContext(ScreenPtr pScreen);
 extern Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples);
@@ -212,6 +207,7 @@ typedef struct _TDFXRec {
    * shadow everything and make it happen automatically for every write. */
   INT32 sst2DSrcFmtShadow;
   INT32 sst2DDstFmtShadow;
+  int pixmapCacheLines;
 } TDFXRec;
 
 typedef struct {
@@ -272,6 +268,7 @@ extern void TDFXSubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y,
 					int w, int h);
 
 extern void TDFXSelectBuffer(TDFXPtr pTDFX, int which);
+
 
 #endif
 

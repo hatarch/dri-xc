@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/startx.c,v 1.4 2000/11/03 18:46:18 eich Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/startx.c,v 1.6 2000/12/06 15:35:34 eich Exp $
  */
 
 #include "config.h"
@@ -57,7 +57,11 @@ startx(void)
 	char commandline[PATH_MAX * 4];
 	int c_pos;
 	int len;
-	
+	/* 
+	 * The name of the 4.0 binary is XFree86. X might also
+	 * be the name of the 3.3 binary. Therefore don't change
+	 * name to 'X'.
+	 */
 	if (XFree86_path)
 	    c_pos = XmuSnprintf(commandline, sizeof(commandline),
 				"%s/XFree86 :8 -configure ",XFree86_path);
@@ -75,7 +79,7 @@ startx(void)
 				 " -rgbpath %s",XF86RGB_path);
 	
 	if (system(commandline) != 0) {
-	    fprintf(stderr, "Failed to run \"XFree86 -configure\".\n");
+	    fprintf(stderr, "Failed to run \"X -configure\".\n");
 	    exit(1);
 	}
 
@@ -95,6 +99,7 @@ startx(void)
     switch (xpid = fork()) {
 	case 0: {
 	    char path[PATH_MAX];
+	    /* Don't change to X! see above */
 	    if (XFree86_path)
 	        XmuSnprintf(path, sizeof(path), "%s/XFree86", XFree86_path);
 	    else

@@ -3,7 +3,7 @@ XCOMM $XConsortium: Imakefile /main/16 1996/10/28 05:13:04 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Imakefile,v 3.65 2000/11/06 22:03:28 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Imakefile,v 3.69 2000/12/18 02:43:50 dawes Exp $
 
 #include <Server.tmpl>
 #include <lnxdoc.rules>
@@ -13,14 +13,16 @@ MANSGMLDEPENDS = mdefs.ent
   INDEXLIST = README.sgml RELNOTES.sgml Status.sgml LICENSE.sgml Install.sgml \
 	      DESIGN.sgml \
 	      mouse.sgml fonts.sgml DRI.sgml DRIcomp.sgml \
-	      isc.sgml LynxOS.sgml NetBSD.sgml OpenBSD.sgml OS2note.sgml \
+	      Darwin.sgml isc.sgml LynxOS.sgml NetBSD.sgml OpenBSD.sgml \
+	      OS2note.sgml \
               apm.sgml ati.sgml chips.sgml cyrix.sgml DECtga.sgml \
-	      I128.sgml i740.sgml i810.sgml \
+	      I128.sgml i740.sgml i810.sgml newport.sgml \
 	      r128.sgml rendition.sgml s3virge.sgml SiS.sgml
 
 #ifdef DEADDOCS
 LinuxDocReadmeTarget(Bsdi)
 #endif
+LinuxDocReadmeTarget(Darwin)
 #ifdef OUTOFDATE
 LinuxDocReadmeTarget(DGUX)
 LinuxDocReadmeTarget(FreeBSD)
@@ -67,6 +69,9 @@ LinuxDocReadmeTarget(i740)
 LinuxDocReadmeTarget(i810)
 #ifdef OUTOFDATE
 LinuxDocReadmeTarget(neomagic)
+#endif
+LinuxDocReadmeTarget(newport)
+#ifdef OUTOFDATE
 LinuxDocReadmeTarget(Mach32)
 LinuxDocReadmeTarget(Mach64)
 LinuxDocReadmeTarget(MGA)
@@ -141,4 +146,7 @@ clean::
 
 
 FORMATTEDDIR = ..
+
+/* Update RELNOTES at top level */
+UpdateFormattedDoc(RELNOTES,$(TOP))
 

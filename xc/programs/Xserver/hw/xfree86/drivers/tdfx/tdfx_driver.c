@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.45 2000/11/14 13:12:21 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.47 2000/12/02 15:30:57 tsi Exp $ */
 
 /*
  * Authors:
@@ -206,6 +206,20 @@ static const char *vgahwSymbols[] = {
     0
 };
 
+static const char *ramdacSymbols[] = {
+    "xf86InitCursor",
+    "xf86CreateCursorInfoRec",
+    "xf86DestroyCursorInfoRec",
+    NULL
+};
+
+static const char *ddcSymbols[] = {
+    "xf86PrintEDID",
+    "xf86DoEDID_DDC1",
+    NULL
+};
+
+#ifdef XFree86LOADER
 static const char *fbSymbols[] = {
     "fbScreenInit",
 #ifdef RENDER
@@ -228,19 +242,6 @@ static const char *xaaSymbols[] = {
     "XAACachePlanarMonoStipple",
     "XAAScreenIndex",
     "XAAReverseBitOrder",
-    NULL
-};
-
-static const char *ramdacSymbols[] = {
-    "xf86InitCursor",
-    "xf86CreateCursorInfoRec",
-    "xf86DestroyCursorInfoRec",
-    NULL
-};
-
-static const char *ddcSymbols[] = {
-    "xf86PrintEDID",
-    "xf86DoEDID_DDC1",
     NULL
 };
 
@@ -288,8 +289,6 @@ static const char *driSymbols[] = {
 };
 
 #endif
-
-#ifdef XFree86LOADER
 
 static MODULESETUPPROTO(tdfxSetup);
 
@@ -414,7 +413,7 @@ TDFXProbeDDC(ScrnInfoPtr pScrn, int index)
 static Bool
 TDFXProbe(DriverPtr drv, int flags) {
   int i, numUsed, numDevSections, *usedChips;
-  GDevPtr *devSections = NULL;
+  GDevPtr *devSections;
   Bool foundScreen = FALSE;
 
   TDFXTRACE("TDFXProbe start\n");
@@ -437,8 +436,7 @@ TDFXProbe(DriverPtr drv, int flags) {
 				  devSections, numDevSections,
 				  drv, &usedChips);
 
-  if (devSections)
-    xfree(devSections);
+  xfree(devSections);
   if (numUsed<=0) return FALSE;
 
   if (flags & PROBE_DETECT)
@@ -1136,7 +1134,6 @@ DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TDFXRegPtr tdfxReg, Bool saveFonts)
       dummy=TDFXReadLongMMIO(pTDFX, DACADDR);
     } while (count++<100 && dummy!=i);
     tdfxReg->dactable[i]=TDFXReadLongMMIO(pTDFX, DACDATA);
-    dummy=tdfxReg->dactable[i];
   }
 }
 
@@ -1692,12 +1689,13 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   fifoSize = ((255 <= CMDFIFO_PAGES) ? 255 : CMDFIFO_PAGES) << 12;
   /* We give 4096 bytes to the cursor, fifoSize to the */
   /* FIFO, and everything to textures.                 */
-  texSize = (pTDFX->fbOffset - fifoSize - 4096 - 16*1024);
-  pTDFX->texOffset = pTDFX->fbOffset - texSize + 16*1024;
+  /* Bump everything by 64k to move it past VGA memory */
+  texSize = (pTDFX->fbOffset - fifoSize - 4096 - 64*1024);
+  pTDFX->texOffset = pTDFX->fbOffset - texSize + 64*1024;
   pTDFX->texSize = texSize;
-  pTDFX->fifoOffset = 4096+16*1024;
+  pTDFX->fifoOffset = 4096+64*1024;
   pTDFX->fifoSize = fifoSize;
-  pTDFX->cursorOffset = 0+16*1024;
+  pTDFX->cursorOffset = 0+64*1024;
 #if	0
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "Cursor Offset: [0x%08X,0x%08X)\n",
@@ -1714,7 +1712,7 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "Front Buffer Offset: [0x%08X, 0x%08X)\n",
              pTDFX->fbOffset,
-             pTDFX->fbOffset + (pScrn->virtualY+PIXMAP_CACHE_LINES)*pTDFX->stride);
+             pTDFX->fbOffset + (pScrn->virtualY+PIXMAP_CHACHE_LINES)*pTDFX->stride);
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "BackOffset: [0x%08X, 0x%08X)\n",
              pTDFX->backOffset,
@@ -1766,14 +1764,10 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   /* We initialize in the state that our FIFO is up to date */
   pTDFX->syncDone=TRUE;
-#ifdef PROP_3DFX
   if (!TDFXInitFifo(pScreen)) {
     xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Failed to initialize private\n");
     return FALSE;
   }
-#else
-  pTDFX->sync=TDFXSync;
-#endif
 
   maxy=pScrn->virtualY+PIXMAP_CACHE_LINES;
   MemBox.y1 = pScrn->virtualY;
@@ -1908,19 +1902,10 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   }
 #endif
 
-#if 0
-    /* Disable for now, not up with latest XFree release */
+
 #ifdef XvExtension
-  {
-    XF86VideoAdaptorPtr *ptr;
-    int n;
-    
-    n = xf86XVListGenericAdaptors(pScrn,&ptr);
-    if (n) {
-      xf86XVScreenInit(pScreen, ptr, n);
-    }
-  }
-#endif
+  /* Initialize Xv support */
+  TDFXInitVideo (pScreen);
 #endif
 
   pScreen->SaveScreen = TDFXSaveScreen;
@@ -1996,9 +1981,10 @@ TDFXLeaveVT(int scrnIndex, int flags) {
   TDFXRestore(pScrn);
   vgaHWLock(hwp);
   pScreen = screenInfo.screens[scrnIndex];
+  pTDFX = TDFXPTR(pScrn);
+  pTDFX->sync(pScrn);
   TDFXShutdownFifo(pScreen);
 #ifdef XF86DRI
-  pTDFX = TDFXPTR(pScrn);
   if (pTDFX->directRenderingEnabled) {
     DRILock(pScreen, 0);
     TDFXSwapContextFifo(pScreen);

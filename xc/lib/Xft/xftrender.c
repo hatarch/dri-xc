@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftrender.c,v 1.2 2000/11/29 17:40:37 dawes Exp $
+ * $XFree86: xc/lib/Xft/xftrender.c,v 1.5 2000/12/08 07:51:28 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -29,18 +29,18 @@ XftRenderString8 (Display *dpy, Picture src,
 		  XftFontStruct *font, Picture dst,
 		  int srcx, int srcy,
 		  int x, int y,
-		  unsigned char *string, int len)
+		  XftChar8 *string, int len)
 {
-    unsigned long   missing[XFT_NMISSING];
+    unsigned int    missing[XFT_NMISSING];
     int		    nmissing;
-    unsigned char   *s;
+    XftChar8	    *s;
     int		    l;
 
     s = string;
     l = len;
     nmissing = 0;
     while (l--)
-	XftGlyphCheck (dpy, font, (unsigned long) *s++, missing, &nmissing);
+	XftGlyphCheck (dpy, font, (unsigned int) *s++, missing, &nmissing);
     if (nmissing)
 	XftGlyphLoad (dpy, font, missing, nmissing);
     XRenderCompositeString8 (dpy, PictOpOver, src, dst,
@@ -53,23 +53,23 @@ XftRenderString16 (Display *dpy, Picture src,
 		   XftFontStruct *font, Picture dst,
 		   int srcx, int srcy,
 		   int x, int y,
-		   unsigned short *string, int len)
+		   XftChar16 *string, int len)
 {
-    unsigned long   missing[XFT_NMISSING];
+    unsigned int    missing[XFT_NMISSING];
     int		    nmissing;
-    unsigned short  *s;
+    XftChar16	    *s;
     int		    l;
 
     s = string;
     l = len;
     nmissing = 0;
     while (l--)
-	XftGlyphCheck (dpy, font, (unsigned long) *s++, missing, &nmissing);
+	XftGlyphCheck (dpy, font, (unsigned int) *s++, missing, &nmissing);
     if (nmissing)
 	XftGlyphLoad (dpy, font, missing, nmissing);
     XRenderCompositeString16 (dpy, PictOpOver, src, dst,
 			      font->format, font->glyphset,
-			      srcx, srcy, x, y, (unsigned short *) string, len);
+			      srcx, srcy, x, y, string, len);
 }
 
 void
@@ -77,35 +77,35 @@ XftRenderString32 (Display *dpy, Picture src,
 		   XftFontStruct *font, Picture dst,
 		   int srcx, int srcy,
 		   int x, int y,
-		   unsigned long *string, int len)
+		   unsigned int *string, int len)
 {
-    unsigned long   missing[XFT_NMISSING];
+    unsigned int    missing[XFT_NMISSING];
     int		    nmissing;
-    unsigned long   *s;
+    unsigned int    *s;
     int		    l;
 
     s = string;
     l = len;
     nmissing = 0;
     while (l--)
-	XftGlyphCheck (dpy, font, (unsigned long) *s++, missing, &nmissing);
+	XftGlyphCheck (dpy, font, (unsigned int) *s++, missing, &nmissing);
     if (nmissing)
 	XftGlyphLoad (dpy, font, missing, nmissing);
     XRenderCompositeString32 (dpy, PictOpOver, src, dst,
 			      font->format, font->glyphset,
-			      srcx, srcy, x, y, (unsigned long *) string, len);
+			      srcx, srcy, x, y, string, len);
 }
 
 void
 XftRenderExtents8 (Display	    *dpy,
 		   XftFontStruct    *font,
-		   unsigned char    *string, 
+		   XftChar8    *string, 
 		   int		    len,
 		   XGlyphInfo	    *extents)
 {
-    unsigned long   missing[XFT_NMISSING];
+    unsigned int    missing[XFT_NMISSING];
     int		    nmissing;
-    unsigned char   *s;
+    XftChar8	    *s, c;
     int		    l;
     XGlyphInfo	    *gi;
     int		    x, y;
@@ -114,11 +114,20 @@ XftRenderExtents8 (Display	    *dpy,
     l = len;
     nmissing = 0;
     while (l--)
-	XftGlyphCheck (dpy, font, (unsigned long) *s++, missing, &nmissing);
+	XftGlyphCheck (dpy, font, (unsigned int) *s++, missing, &nmissing);
     if (nmissing)
 	XftGlyphLoad (dpy, font, missing, nmissing);
     
-    if (!len)
+    gi = 0;
+    while (len)
+    {
+	c = *string++;
+	len--;
+	gi = c < font->nrealized ? font->realized[c] : 0;
+	if (gi)
+	    break;
+    }
+    if (len == 0 && !gi)
     {
 	extents->width = 0;
 	extents->height = 0;
@@ -128,14 +137,15 @@ XftRenderExtents8 (Display	    *dpy,
 	extents->xOff = 0;
 	return;
     }
-    len--;
-    gi = font->realized[*string++];
     *extents = *gi;
     x = gi->xOff;
     y = gi->yOff;
     while (len--)
     {
-	gi = font->realized[*string++];
+	c = *string++;
+	gi = c < font->nrealized ? font->realized[c] : 0;
+	if (!gi)
+	    continue;
 	if (gi->x + x < extents->x)
 	    extents->x = gi->x + x;
 	if (gi->y + y < extents->y)
@@ -154,13 +164,13 @@ XftRenderExtents8 (Display	    *dpy,
 void
 XftRenderExtents16 (Display	    *dpy,
 		    XftFontStruct   *font,
-		    unsigned short  *string, 
+		    XftChar16  *string, 
 		    int		    len,
 		    XGlyphInfo	    *extents)
 {
-    unsigned long   missing[XFT_NMISSING];
+    unsigned int    missing[XFT_NMISSING];
     int		    nmissing;
-    unsigned short  *s;
+    XftChar16	    *s, c;
     int		    l;
     XGlyphInfo	    *gi;
     int		    x, y;
@@ -169,11 +179,20 @@ XftRenderExtents16 (Display	    *dpy,
     l = len;
     nmissing = 0;
     while (l--)
-	XftGlyphCheck (dpy, font, (unsigned long) *s++, missing, &nmissing);
+	XftGlyphCheck (dpy, font, (unsigned int) *s++, missing, &nmissing);
     if (nmissing)
 	XftGlyphLoad (dpy, font, missing, nmissing);
     
-    if (!len)
+    gi = 0;
+    while (len)
+    {
+	c = *string++;
+	len--;
+	gi = c < font->nrealized ? font->realized[c] : 0;
+	if (gi)
+	    break;
+    }
+    if (len == 0 && !gi)
     {
 	extents->width = 0;
 	extents->height = 0;
@@ -183,14 +202,15 @@ XftRenderExtents16 (Display	    *dpy,
 	extents->xOff = 0;
 	return;
     }
-    len--;
-    gi = font->realized[*string++];
     *extents = *gi;
     x = gi->xOff;
     y = gi->yOff;
     while (len--)
     {
-	gi = font->realized[*string++];
+	c = *string++;
+	gi = c < font->nrealized ? font->realized[c] : 0;
+	if (!gi)
+	    continue;
 	if (gi->x + x < extents->x)
 	    extents->x = gi->x + x;
 	if (gi->y + y < extents->y)
@@ -209,13 +229,13 @@ XftRenderExtents16 (Display	    *dpy,
 void
 XftRenderExtents32 (Display	    *dpy,
 		    XftFontStruct   *font,
-		    unsigned long   *string, 
+		    unsigned int    *string, 
 		    int		    len,
 		    XGlyphInfo	    *extents)
 {
-    unsigned long   missing[XFT_NMISSING];
+    unsigned int    missing[XFT_NMISSING];
     int		    nmissing;
-    unsigned long   *s;
+    unsigned int    *s, c;
     int		    l;
     XGlyphInfo	    *gi;
     int		    x, y;
@@ -224,11 +244,20 @@ XftRenderExtents32 (Display	    *dpy,
     l = len;
     nmissing = 0;
     while (l--)
-	XftGlyphCheck (dpy, font, (unsigned long) *s++, missing, &nmissing);
+	XftGlyphCheck (dpy, font, (unsigned int) *s++, missing, &nmissing);
     if (nmissing)
 	XftGlyphLoad (dpy, font, missing, nmissing);
     
-    if (!len)
+    gi = 0;
+    while (len)
+    {
+	c = *string++;
+	len--;
+	gi = c < font->nrealized ? font->realized[c] : 0;
+	if (gi)
+	    break;
+    }
+    if (len == 0 && !gi)
     {
 	extents->width = 0;
 	extents->height = 0;
@@ -238,14 +267,15 @@ XftRenderExtents32 (Display	    *dpy,
 	extents->xOff = 0;
 	return;
     }
-    len--;
-    gi = font->realized[*string++];
     *extents = *gi;
     x = gi->xOff;
     y = gi->yOff;
     while (len--)
     {
-	gi = font->realized[*string++];
+	c = *string++;
+	gi = c < font->nrealized ? font->realized[c] : 0;
+	if (!gi)
+	    continue;
 	if (gi->x + x < extents->x)
 	    extents->x = gi->x + x;
 	if (gi->y + y < extents->y)

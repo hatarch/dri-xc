@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/Xft/Imakefile,v 1.4 2000/11/29 08:39:20 keithp Exp $
+XCOMM $XFree86: xc/lib/Xft/Imakefile,v 1.8 2000/12/15 17:12:52 keithp Exp $
 
 #define DoNormalLib NormalLibXft
 #define DoSharedLib SharedLibXft
@@ -13,8 +13,7 @@ XCOMM $XFree86: xc/lib/Xft/Imakefile,v 1.4 2000/11/29 08:39:20 keithp Exp $
 
 #include <Threads.tmpl>
 
-YFLAGS = -d -p XftConfig
-LFLAGS = -PXftConfig -s
+YFLAGS = -d
 
 #ifndef XftLibDir
 #define XftLibDir $(LIBDIR)
@@ -29,25 +28,31 @@ XFTCONFIG=$(XFTLIBDIR)/XftConfig
 TYPE1DIR=XftType1Dir
 CONFIG_DEFS=-DXFT_TYPE1_DIR=\"$(TYPE1DIR)\"
 INCLUDES=$(FREETYPE2INCLUDES)
-DEFINES=-DXFT_DEFAULT_PATH=\"$(XFTCONFIG)\" $(FREETYPE2DEFINES)
-REQUIREDLIBS=$(LDPRELIBS) $(XRENDER) $(XLIB) $(FREETYPE2LIB)
+DEFINES=-DXFT_DEFAULT_PATH=\"$(XFTCONFIG)\" $(FREETYPE2DEFINES) $(RENDERDEFINES)
+REQUIREDLIBS=$(LDPRELIBS) $(XRENDERLIB) $(XLIB) $(FREETYPE2LIB)
 
-HEADERS = Xft.h XftFreetype.h
+#ifdef Freetype2Dir
+FT_HEADERS = XftFreetype.h
+   FT_SRCS = xftdir.c xftfreetype.c xftglyphs.c xftrender.c
+   FT_OBJS = xftdir.o xftfreetype.o xftglyphs.o xftrender.o
+#endif
 
-   SRCS = xftcfg.c xftcore.c xftdbg.c xftdir.c xftdpy.c xftdraw.c \
-	  xftextent.c xftfont.c xftfreetype.c xftfs.c xftglyphs.c \
-	  xftgram.c xftinit.c xftlex.c xftmatch.c xftname.c xftpat.c \
-	  xftrender.c xftstr.c xftxlfd.c
-	  
-   OBJS = xftcfg.o xftcore.o xftdbg.o xftdir.o xftdpy.o xftdraw.o \
-	  xftextent.o xftfont.o xftfreetype.o xftfs.o xftglyphs.o \
-	  xftgram.o xftinit.o xftlex.o xftmatch.o xftname.o xftpat.o \
-	  xftrender.o xftstr.o xftxlfd.o
+HEADERS = Xft.h $(FT_HEADERS)
+
+   SRCS = xftcfg.c xftcolor.c xftcore.c xftdbg.c xftdpy.c \
+          xftdraw.c xftextent.c xftfont.c xftfs.c xftgram.c \
+          xftinit.c xftlex.c xftlist.c xftmatch.c xftname.c \
+          xftpat.c xftstr.c xftxlfd.c $(FT_SRCS)
+  
+   OBJS = xftcfg.o xftcolor.o xftcore.o xftdbg.o xftdpy.o \
+          xftdraw.o  xftextent.o xftfont.o xftfs.o xftgram.o \
+          xftinit.o xftlex.o xftlist.o xftmatch.o xftname.o \
+          xftpat.o xftstr.o xftxlfd.o $(FT_OBJS)
 
 #include <Library.tmpl>
 
-LexFile(xftlex)
-YaccFile(xftgram,$(YFLAGS))
+LexFilePrefix(xftlex,XftConfig)
+YaccFilePrefix(xftgram,$(YFLAGS),XftConfig)
 
 #if DoSharedLib && SharedDataSeparation
 SpecialCObjectRule(sharedlib,NullParameter,$(SHLIBDEF))

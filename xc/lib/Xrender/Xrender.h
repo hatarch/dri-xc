@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xrender/Xrender.h,v 1.4 2000/11/29 08:25:45 keithp Exp $
+ * $XFree86: xc/lib/Xrender/Xrender.h,v 1.7 2000/12/05 03:13:30 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -27,6 +27,10 @@
 #define _XRENDER_H_
 
 #include "render.h"
+
+#include <X11/Xfuncproto.h>
+#include <X11/Xosdefs.h>
+#include <X11/Xutil.h>
 
 typedef struct {
     short   red;
@@ -120,6 +124,8 @@ typedef struct _XGlyphInfo {
     short	    yOff;
 } XGlyphInfo;
 
+_XFUNCPROTOBEGIN
+
 Bool XRenderQueryExtension (Display *dpy, int *event_basep, int *error_basep);
 
 Status XRenderQueryVersion (Display *dpy,
@@ -134,7 +140,7 @@ XRenderFindVisualFormat (Display *dpy, Visual *visual);
 XRenderPictFormat *
 XRenderFindFormat (Display		*dpy,
 		   unsigned long	mask,
-		   XRenderPictFormat	*template,
+		   XRenderPictFormat	*templ,
 		   int			count);
     
 Picture
@@ -149,6 +155,19 @@ XRenderChangePicture (Display                   *dpy,
 		      Picture			picture,
 		      unsigned long             valuemask,
 		      XRenderPictureAttributes  *attributes);
+
+void
+XRenderSetPictureClipRectangles (Display	*dpy,
+				 Picture	picture,
+				 int		xOrigin,
+				 int		yOrigin,
+				 XRectangle	*rects,
+				 int		n);
+
+void
+XRenderSetPictureClipRegion (Display	    *dpy,
+			     Picture	    picture,
+			     Region	    r);
 
 void
 XRenderFreePicture (Display                   *dpy,
@@ -232,7 +251,7 @@ XRenderCompositeString32 (Display	    *dpy,
 			  int		    ySrc,
 			  int		    xDst,
 			  int		    yDst,
-			  unsigned long	    *string,
+			  unsigned int	    *string,
 			  int		    nchar);
 
 void
@@ -252,5 +271,7 @@ XRenderFillRectangles (Display	    *dpy,
 		       XRenderColor *color,
 		       XRectangle   *rectangles,
 		       int	    n_rects);
+
+_XFUNCPROTOEND
 
 #endif /* _XRENDER_H_ */

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/Xft.h,v 1.4 2000/11/29 08:39:20 keithp Exp $
+ * $XFree86: xc/lib/Xft/Xft.h,v 1.13 2000/12/08 07:51:26 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -28,6 +28,13 @@
 #include <X11/extensions/Xrender.h>
 #include <stdarg.h>
 
+#include <X11/Xfuncproto.h>
+#include <X11/Xosdefs.h>
+
+typedef unsigned char	XftChar8;
+typedef unsigned short	XftChar16;
+typedef unsigned int	XftChar32;
+
 #define XFT_FAMILY	    "family"	/* String */
 #define XFT_STYLE	    "style"	/* String */
 #define XFT_SLANT	    "slant"	/* Int */
@@ -50,6 +57,10 @@
 /* defaults from resources */
 #define XFT_SCALE	    "scale"	/* double */
 #define XFT_RENDER	    "render"	/* Bool */
+
+/* specific to FreeType rasterizer */
+#define XFT_CHAR_WIDTH	    "charwidth"	/* Int */
+#define XFT_CHAR_HEIGHT	    "charheight"/* Int */
 
 #define XFT_WEIGHT_LIGHT	0
 #define XFT_WEIGHT_MEDIUM	100
@@ -113,21 +124,6 @@ typedef struct _XftFontSet {
     XftPattern	**fonts;
 } XftFontSet;
 
-XftFontSet *
-XftFontSetCreate (void);
-
-void
-XftFontSetDestroy (XftFontSet *s);
-
-Bool
-XftFontSetAdd (XftFontSet *s, XftPattern *font);
-
-void
-XftPatternPrint (XftPattern *p);
-
-XftPattern *
-XftMatchFont (Display *dpy, int screen, XftPattern *pattern, XftResult *result);
-    
 typedef struct _XftFontStruct	XftFontStruct;
 
 typedef struct _XftFont {
@@ -149,21 +145,46 @@ typedef struct _XftFont {
 
 typedef struct _XftDraw XftDraw;
 
-XftFont *
-XftOpenFont (Display *dpy, XftPattern *pattern);
+typedef struct _XftColor {
+    unsigned long   pixel;
+    XRenderColor    color;
+} XftColor;
 
-XftFont *
-XftPatternOpenFont (Display *dpy, int screen, ...);
-    
+typedef struct _XftObjectSet {
+    int		nobject;
+    int		sobject;
+    const char	**objects;
+} XftObjectSet;
+
+_XFUNCPROTOBEGIN
+
+/* xftcfg.c */
 Bool
-XftDefaultSet (Display *dpy, XftPattern *defaults);
+XftConfigSubstitute (XftPattern *p);
 
-XftPattern *
-XftNameParse (const char *name);
+/* xftcolor.c */
+Bool
+XftColorAllocName (Display  *dpy,
+		   Visual   *visual,
+		   Colormap cmap,
+		   char	    *name,
+		   XftColor *result);
 
-XftFont *
-XftNameOpenFont (Display *dpy, int screen, const char *name);
+Bool
+XftColorAllocValue (Display	    *dpy,
+		    Visual	    *visual,
+		    Colormap	    cmap,
+		    XRenderColor    *color,
+		    XftColor	    *result);
 
+void
+XftColorFree (Display	*dpy,
+	      Visual	*visual,
+	      Colormap	cmap,
+	      XftColor	*color);
+
+
+/* xftcore.c */
 /* xftdbg.c */
 void
 XftValuePrint (XftValue v);
@@ -179,6 +200,15 @@ XftFontSetPrint (XftFontSet *s);
 
 /* xftdir.c */
 /* xftdpy.c */
+Bool
+XftDefaultHasRender (Display *dpy);
+    
+Bool
+XftDefaultSet (Display *dpy, XftPattern *defaults);
+
+void
+XftDefaultSubstitute (Display *dpy, int screen, XftPattern *pattern);
+    
 /* xftdraw.c */
 
 XftDraw *
@@ -187,64 +217,76 @@ XftDrawCreate (Display   *dpy,
 	       Visual    *visual,
 	       Colormap  colormap);
 
+XftDraw *
+XftDrawCreateBitmap (Display  *dpy,
+		     Pixmap   bitmap);
+
 void
-XftDrawDestroy (XftDraw		*d);
+XftDrawChange (XftDraw	*draw,
+	       Drawable	drawable);
+
+void
+XftDrawDestroy (XftDraw	*draw);
 
 void
 XftDrawString8 (XftDraw		*d,
-		XRenderColor	*color,
+		XftColor	*color,
 		XftFont		*font,
 		int		x, 
 		int		y,
-		unsigned char	*string,
+		XftChar8	*string,
 		int		len);
 
 void
 XftDrawString16 (XftDraw	*draw,
-		 XRenderColor	*color,
+		 XftColor	*color,
 		 XftFont	*font,
 		 int		x,
 		 int		y,
-		 unsigned short	*string,
+		 XftChar16	*string,
 		 int		len);
 
 void
 XftDrawString32 (XftDraw	*draw,
-		 XRenderColor	*color,
+		 XftColor	*color,
 		 XftFont	*font,
 		 int		x,
 		 int		y,
-		 unsigned long	*string,
+		 XftChar32	*string,
 		 int		len);
 void
 XftDrawRect (XftDraw	    *d,
-	     XRenderColor   *color,
+	     XftColor	    *color,
 	     int	    x, 
 	     int	    y,
 	     unsigned int   width,
 	     unsigned int   height);
 
 
+Bool
+XftDrawSetClip (XftDraw	    *d,
+		Region	    r);
+
 /* xftextent.c */
 
 void
 XftTextExtents8 (Display	*dpy,
 		 XftFont	*font,
-		 unsigned char  *string, 
+		 XftChar8	*string, 
 		 int		len,
 		 XGlyphInfo	*extents);
 
 void
 XftTextExtents16 (Display	    *dpy,
 		  XftFont	    *font,
-		  unsigned short    *string, 
+		  XftChar16	    *string, 
 		  int		    len,
 		  XGlyphInfo	    *extents);
 
 void
 XftTextExtents32 (Display	*dpy,
 		  XftFont	*font,
-		  unsigned long *string, 
+		  XftChar32	*string, 
 		  int		len,
 		  XGlyphInfo	*extents);
     
@@ -261,11 +303,81 @@ XftFontOpen (Display *dpy, int screen, ...);
 XftFont *
 XftFontOpenName (Display *dpy, int screen, const char *name);
 
+XftFont *
+XftFontOpenXlfd (Display *dpy, int screen, const char *xlfd);
+
 void
 XftFontClose (Display *dpy, XftFont *font);
 
+Bool
+XftGlyphExists (Display *dpy, XftFont *font, XftChar32 glyph);
+    
 /* xftfreetype.c */
 /* xftfs.c */
+
+XftFontSet *
+XftFontSetCreate (void);
+
+void
+XftFontSetDestroy (XftFontSet *s);
+
+Bool
+XftFontSetAdd (XftFontSet *s, XftPattern *font);
+
+/* xftglyphs.c */
+/* see XftFreetype.h */
+
+/* xftgram.y */
+
+/* xftinit.c */
+Bool
+XftInit (char *config);
+    
+/* xftlex.l */
+
+/* xftlist.c */
+XftObjectSet *
+XftObjectSetCreate (void);
+
+Bool
+XftObjectSetAdd (XftObjectSet *os, const char *object);
+
+void
+XftObjectSetDestroy (XftObjectSet *os);
+
+XftObjectSet *
+XftObjectSetVaBuild (const char *first, va_list va);
+
+XftObjectSet *
+XftObjectSetBuild (const char *first, ...);
+
+XftFontSet *
+XftListFontSets (XftFontSet	**sets,
+		 int		nsets,
+		 XftPattern	*p,
+		 XftObjectSet	*os);
+
+XftFontSet *
+XftListFontsPatternObjects (Display	    *dpy,
+			    int		    screen,
+			    XftPattern	    *pattern,
+			    XftObjectSet    *os);
+
+XftFontSet *
+XftListFonts (Display	*dpy,
+	      int	screen,
+	      ...);
+
+/* xftmatch.c */
+XftPattern *
+XftFontSetMatch (XftFontSet	**sets, 
+		 int		nsets, 
+		 XftPattern	*p, 
+		 XftResult	*result);
+
+/* xftname.c */
+XftPattern *
+XftNameParse (const char *name);
 
 /* xftpat.c */
 XftPattern *
@@ -275,7 +387,16 @@ XftPattern *
 XftPatternDuplicate (XftPattern *p);
 
 void
+XftValueDestroy (XftValue v);
+
+void
+XftValueListDestroy (XftValueList *l);
+    
+void
 XftPatternDestroy (XftPattern *p);
+
+XftPatternElt *
+XftPatternFind (XftPattern *p, const char *object, Bool insert);
 
 Bool
 XftPatternAdd (XftPattern *p, const char *object, XftValue value, Bool append);
@@ -315,5 +436,19 @@ XftPatternVaBuild (XftPattern *orig, va_list va);
     
 XftPattern *
 XftPatternBuild (XftPattern *orig, ...);
+
+/* xftrender.c */
+/* see XftFreetype.h */
+
+/* xftstr.c */
+
+/* xftxlfd.c */
+XftPattern *
+XftXlfdParse (const char *xlfd_orig, Bool ignore_scalable, Bool complete);
+    
+XFontStruct *
+XftCoreOpen (Display *dpy, XftPattern *pattern);
+
+_XFUNCPROTOEND
 
 #endif /* _XFT_H_ */

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftint.h,v 1.3 2000/11/29 08:39:23 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftint.h,v 1.15 2000/12/15 17:12:53 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -26,7 +26,11 @@
 #define _XFTINT_H_
 
 #include <X11/Xlib.h>
+#ifdef FREETYPE2
 #include "XftFreetype.h"
+#else
+#include "Xft.h"
+#endif
 
 typedef struct _XftMatcher {
     char    *object;
@@ -38,36 +42,25 @@ typedef struct _XftSymbolic {
     int		value;
 } XftSymbolic;
 
-#define CACHE_SIZE  3
-
 struct _XftDraw {
     Display	    *dpy;
     Drawable	    drawable;
-    Visual	    *visual;
+    Visual	    *visual;	/* NULL for bitmaps */
     Colormap	    colormap;
+    Region	    clip;
     Bool	    core_set;
     Bool	    render_set;
     Bool	    render_able;
     struct {
-	Picture	    pict;
-	Pixmap	    fg_pix;
-	Picture	    fg_pict;
+	Picture		pict;
+	Pixmap		fg_pix;
+	Picture		fg_pict;
 	XRenderColor	fg_color;
     } render;
     struct {
-	GC	    draw_gc;
-	union {
-	    struct {
-		unsigned long   pixel;
-		XRenderColor	color;
-		int		use;
-	    } cache[CACHE_SIZE];
-	    struct {
-		short	red_shift, red_len;
-		short	green_shift, green_len;
-		short	blue_shift, blue_len;
-	    } truecolor;
-	} u;
+	GC		draw_gc;
+	unsigned long	fg;
+	Font		font;
     } core;
 };
 
@@ -80,9 +73,6 @@ typedef struct _XftDisplayInfo {
     Bool		    hasRender;
 } XftDisplayInfo;
 
-#ifdef FREETYPE2
-extern FT_Library	_XftFTlibrary;
-#endif
 extern XftFontSet	*_XftGlobalFontSet;
 extern XftDisplayInfo	*_XftDisplayInfo;
 extern char		**XftConfigDirs;
@@ -144,6 +134,63 @@ typedef struct _XftSubst {
     XftEdit		*edit;
 } XftSubst;
 
+/*
+ * I tried this with functions that took va_list* arguments
+ * but portability concerns made me change these functions
+ * into macros (sigh).
+ */
+
+#define _XftPatternVapBuild(result, orig, va)			    \
+{								    \
+    XftPattern	*__p__ = (orig);				    \
+    const char	*__o__;						    \
+    XftValue	__v__;						    \
+								    \
+    if (!__p__)							    \
+    {								    \
+	__p__ = XftPatternCreate ();				    \
+	if (!__p__)		    				    \
+	    goto _XftPatternVapBuild_bail0;			    \
+    }				    				    \
+    for (;;)			    				    \
+    {				    				    \
+	__o__ = va_arg (va, const char *);			    \
+	if (!__o__)		    				    \
+	    break;		    				    \
+	__v__.type = va_arg (va, XftType);			    \
+	switch (__v__.type) {	    				    \
+	case XftTypeVoid:					    \
+	    goto _XftPatternVapBuild_bail1;       		    \
+	case XftTypeInteger:	    				    \
+	    __v__.u.i = va_arg (va, int);			    \
+	    break;						    \
+	case XftTypeDouble:					    \
+	    __v__.u.d = va_arg (va, double);			    \
+	    break;						    \
+	case XftTypeString:					    \
+	    __v__.u.s = va_arg (va, char *);			    \
+	    break;						    \
+	case XftTypeBool:					    \
+	    __v__.u.b = va_arg (va, Bool);			    \
+	    break;						    \
+	}							    \
+	if (!XftPatternAdd (__p__, __o__, __v__, True))		    \
+	    goto _XftPatternVapBuild_bail1;			    \
+    }								    \
+    result = __p__;						    \
+    goto _XftPatternVapBuild_return;				    \
+								    \
+_XftPatternVapBuild_bail1:					    \
+    if (!orig)							    \
+	XftPatternDestroy (__p__);				    \
+_XftPatternVapBuild_bail0:					    \
+    result = 0;							    \
+								    \
+_XftPatternVapBuild_return:					    \
+    ;								    \
+}
+
+
 /* xftcfg.c */
 Bool
 XftConfigAddDir (char *d);
@@ -152,42 +199,49 @@ Bool
 XftConfigAddEdit (XftTest *test, XftEdit *edit);
 
 Bool
-XftConfigSubstitute (XftPattern *p);
+_XftConfigCompareValue (XftValue    m,
+			XftOp	    op,
+			XftValue    v);
 
 /* xftcore.c */
 
 #define XFT_CORE_N16LOCAL	256
 
 XChar2b *
-XftCoreConvert16 (unsigned short    *string,
+XftCoreConvert16 (XftChar16	    *string,
 		  int		    len,
 		  XChar2b	    xcloc[XFT_CORE_N16LOCAL]);
 
 XChar2b *
-XftCoreConvert32 (unsigned long	    *string,
+XftCoreConvert32 (unsigned int	    *string,
 		  int		    len,
 		  XChar2b	    xcloc[XFT_CORE_N16LOCAL]);
 
 void
 XftCoreExtents8 (Display	*dpy,
 		 XFontStruct	*fs,
-		 unsigned char  *string, 
+		 XftChar8	*string, 
 		 int		len,
 		 XGlyphInfo	*extents);
 
 void
 XftCoreExtents16 (Display	    *dpy,
 		  XFontStruct	    *fs,
-		  unsigned short    *string, 
+		  XftChar16	    *string, 
 		  int		    len,
 		  XGlyphInfo	    *extents);
 
 void
 XftCoreExtents32 (Display	    *dpy,
 		  XFontStruct	    *fs,
-		  unsigned long	    *string, 
+		  unsigned int	    *string, 
 		  int		    len,
 		  XGlyphInfo	    *extents);
+
+Bool
+XftCoreGlyphExists (Display	    *dpy,
+		    XFontStruct	    *fs,
+		    unsigned int    glyph);
 
 /* xftdbg.c */
 void
@@ -210,12 +264,6 @@ Bool
 XftDirScan (XftFontSet *set, const char *dir);
 
 /* xftdpy.c */
-Bool
-XftDefaultHasRender (Display *dpy);
-
-Bool
-XftDefaultSet (Display *dpy, XftPattern *defaults);
-
 int
 XftDefaultParseBool (char *v);
 
@@ -231,55 +279,28 @@ XftDefaultGetDouble (Display *dpy, const char *object, int screen, double def);
 XftFontSet *
 XftDisplayGetFontSet (Display *dpy);
 
-void
-XftDefaultSubstitute (Display *dpy, int screen, XftPattern *pattern);
-    
 /* xftdraw.c */
 Bool
-XftDrawRenderPrepare (XftDraw	    *draw,
-		      XRenderColor  *color,
-		      XftFont	    *font);
+XftDrawRenderPrepare (XftDraw	*draw,
+		      XftColor	*color,
+		      XftFont	*font);
 
 Bool
-XftDrawCorePrepare (XftDraw	    *draw,
-		    XRenderColor    *color,
-		    XftFont	    *font);
+XftDrawCorePrepare (XftDraw	*draw,
+		    XftColor	*color,
+		    XftFont	*font);
 
 /* xftextent.c */
 /* xftfont.c */
+int
+_XftFontDebug (void);
+    
 /* xftfreetype.c */
 XftPattern *
 XftFreeTypeQuery (const char *file, int id, int *count);
 
-XftFontStruct *
-XftFreeTypeOpen (Display *dpy, XftPattern *pattern);
-
-void
-XftFreeTypeClose (Display *dpy, XftFontStruct *font);
-    
 /* xftfs.c */
-XftFontSet *
-XftFontSetCreate (void);
-
-void
-XftFontSetDestroy (XftFontSet *s);
-
-Bool
-XftFontSetAdd (XftFontSet *s, XftPattern *font);
-
 /* xftglyphs.c */
-void
-XftGlyphLoad (Display		*dpy,
-	      XftFontStruct	*font,
-	      unsigned long	*glyphs,
-	      int		nglyph);
-
-void
-XftGlyphCheck (Display		*dpy,
-	       XftFontStruct	*font,
-	       unsigned long	glyph,
-	       unsigned long	*missing,
-	       int		*nmissing);
 /* xftgram.y */
 int
 XftConfigparse (void);
@@ -330,9 +351,6 @@ XftEditDestroy (XftEdit *e);
 Bool
 XftInitFtLibrary (void);
 
-Bool
-XftInit (char *config);
-
 /* xftlex.l */
 extern int	XftConfigLineno;
 extern char	*XftConfigFile;
@@ -346,30 +364,37 @@ XftConfigLexFile(char *s);
 Bool
 XftConfigPushInput (char *s, Bool complain);
 
+/* xftlist.c */
+XftObjectSet *
+_XftObjectSetVapBuild (const char *first, va_list *vap);
+
+Bool
+XftListValueCompare (XftValue	v1,
+		     XftValue	v2);
+
+Bool
+XftListValueListCompare (XftValueList	*v1orig,
+			 XftValueList	*v2orig,
+			 XftQual	qual);
+
+Bool
+XftListMatch (XftPattern    *p,
+	      XftPattern    *font,
+	      XftQual	    qual);
+
+Bool
+XftListAppend (XftFontSet   *s,
+	       XftPattern   *font,
+	       XftObjectSet *os);
+
+
 /* xftmatch.c */
-XftPattern *
-XftFontSetMatch (XftFontSet	**sets, 
-		 int		nsets, 
-		 XftPattern	*p, 
-		 XftResult	*result);
 
 /* xftname.c */
 Bool
 XftNameConstant (char *string, int *result);
 
-XftPattern *
-XftNameParse (const char *name);
-
 /* xftpat.c */
-
-void
-XftValueDestroy (XftValue v);
-
-void
-XftValueListDestroy (XftValueList *l);
-
-XftPatternElt *
-XftPatternFind (XftPattern *p, const char *object, Bool insert);
 
 /* xftrender.c */
 
@@ -395,14 +420,11 @@ _XftSplitValue (const char *field, char *save);
 int
 _XftMatchSymbolic (XftSymbolic *s, int n, const char *name, int def);
 
+int
+_XftStrCmpIgnoreCase (const char *s1, const char *s2);
+    
 /* xftxlfd.c */
-XftPattern *
-XftXlfdParse (const char *xlfd_orig, Bool ignore_scalable);
-
 Bool
 XftCoreAddFonts (XftFontSet *set, Display *dpy, Bool ignore_scalable);
-
-XFontStruct *
-XftCoreOpen (Display *dpy, XftPattern *pattern);
 
 #endif /* _XFT_INT_H_ */

@@ -1,8 +1,8 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_tex.h,v 1.1 2000/06/17 00:03:08 martin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_tex.h,v 1.3 2000/12/12 17:17:08 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -28,55 +28,65 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <kevin@precisioninsight.com>
- *   Gareth Hughes <gareth@precisioninsight.com>
+ *   Gareth Hughes <gareth@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  */
 
-#ifndef _R128_TEX_H_
-#define _R128_TEX_H_
+#ifndef __R128_TEX_H__
+#define __R128_TEX_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void r128AgeTextures(r128ContextPtr r128ctx, int heap);
-extern int  r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t);
-extern void r128UpdateTextureState(r128ContextPtr r128ctx);
-extern void r128DestroyTexObj(r128ContextPtr r128ctx, r128TexObjPtr t);
+extern void r128UpdateTextureState( GLcontext *ctx );
 
-extern void r128DDInitTextureFuncs(GLcontext *ctx);
+extern int r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t );
 
-#define R128PACKCOLOR332(r, g, b)                                             \
-    (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
+extern void r128AgeTextures( r128ContextPtr rmesa, int heap );
+extern void r128DestroyTexObj( r128ContextPtr rmesa, r128TexObjPtr t );
 
-#define R128PACKCOLOR1555(r, g, b, a)                                         \
-    ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) |        \
-     ((a) ? 0x8000 : 0))
+extern void r128PrintLocalLRU( r128ContextPtr rmesa, int heap );
+extern void r128PrintGlobalLRU( r128ContextPtr rmesa, int heap );
 
-#define R128PACKCOLOR565(r, g, b)                                             \
-    ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
+extern void r128DDInitTextureFuncs( GLcontext *ctx );
 
-#define R128PACKCOLOR888(r, g, b)                                             \
-    (((r) << 16) | ((g) << 8) | (b))
 
-#define R128PACKCOLOR8888(r, g, b, a)                                         \
-    (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
+/* ================================================================
+ * Color conversion macros:
+ */
 
-#define R128PACKCOLOR4444(r, g, b, a)                                         \
-    ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
+#define R128PACKCOLOR332( r, g, b )					\
+   (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
 
-static __inline__ CARD32 r128PackColor(GLuint depth,
-				       GLubyte r, GLubyte g,
-				       GLubyte b, GLubyte a)
+#define R128PACKCOLOR1555( r, g, b, a )					\
+   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) |	\
+    ((a) ? 0x8000 : 0))
+
+#define R128PACKCOLOR565( r, g, b )					\
+   ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
+
+#define R128PACKCOLOR888( r, g, b )					\
+   (((r) << 16) | ((g) << 8) | (b))
+
+#define R128PACKCOLOR8888( r, g, b, a )					\
+   (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
+
+#define R128PACKCOLOR4444( r, g, b, a )					\
+   ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
+
+static __inline__ CARD32 r128PackColor( GLuint cpp,
+					GLubyte r, GLubyte g,
+					GLubyte b, GLubyte a )
 {
-    switch (depth) {
-    case  8: return R128PACKCOLOR332(r, g, b);
-    case 15: return R128PACKCOLOR1555(r, g, b, a);
-    case 16: return R128PACKCOLOR565(r, g, b);
-    case 24: return R128PACKCOLOR888(r, g, b);
-    case 32: return R128PACKCOLOR8888(r, g, b, a);
-    default: return 0;
+    switch ( cpp ) {
+    case 2:
+       return R128PACKCOLOR565( r, g, b );
+    case 4:
+       return R128PACKCOLOR8888( r, g, b, a );
+    default:
+       return 0;
     }
 }
 
 #endif
-#endif /* _R128_TEX_H_ */
+#endif /* __R128_TEX_H__ */

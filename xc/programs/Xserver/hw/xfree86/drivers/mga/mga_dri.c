@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dri.c,v 1.12 2000/11/13 23:31:39 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dri.c,v 1.14 2000/12/11 22:34:55 dawes Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -107,6 +107,8 @@ Bool MgaInitDma(ScrnInfoPtr pScrn, int prim_size)
    default:
       return FALSE;
    }
+
+   ErrorF("sending chipset %d\n", init.chipset);
 
    init.frontOffset = pMGADRI->frontOffset;
    init.backOffset = pMGADRI->backOffset;
@@ -254,9 +256,8 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
 	 pMGAConfigPtrs[i] = &pMGAConfigs[i];
 
       i = 0;
-      depth = 1;
       for (accum = 0; accum <= 1; accum++) {
-         for (stencil = 0; stencil <= 1; stencil++) { 
+         for (depth = 0; depth <= 1; depth++) { /* and stencil */
             for (db=1; db>=0; db--) {
                pConfigs[i].vid = -1;
                pConfigs[i].class = -1;
@@ -286,17 +287,14 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].doubleBuffer = FALSE;
                pConfigs[i].stereo = FALSE;
                pConfigs[i].bufferSize = 32;
-               if (depth)
-		  if (stencil) 
+               if (depth) {
 		     pConfigs[i].depthSize = 24;
-		  else
-		     pConfigs[i].depthSize = 32;
-               else 
-                  pConfigs[i].depthSize = 0;
-               if (stencil)
-                  pConfigs[i].stencilSize = 8;
-               else
-                  pConfigs[i].stencilSize = 0;
+                     pConfigs[i].stencilSize = 8;
+               }
+               else {
+                     pConfigs[i].depthSize = 0;
+                     pConfigs[i].stencilSize = 0;
+               }
                pConfigs[i].auxBuffers = 0;
                pConfigs[i].level = 0;
                if (accum)
@@ -531,11 +529,11 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
       drmVersionPtr version = drmGetVersion(pMGA->drmSubFD);
       if (version) {
          if (version->version_major != 2 ||
-             version->version_minor != 0 ||
+             version->version_minor != 1 ||
              version->version_patchlevel < 0) {
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
-                       "[drm] MGADRIScreenInit failed (DRM version = %d.%d.%d, expected 2.0.x).  Disabling DRI.\n",
+                       "[drm] MGADRIScreenInit failed (DRM version = %d.%d.%d, expected 2.1.x).  Disabling DRI.\n",
                        version->version_major,
                        version->version_minor,
                        version->version_patchlevel);

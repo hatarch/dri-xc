@@ -1,5 +1,5 @@
 /*
- * Copyright 1992-1998 by Alan Hourihane, Wigan, England.
+ * Copyright 1992-2000 by Alan Hourihane, Wigan, England.
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -21,7 +21,7 @@
  *
  * Author:  Alan Hourihane, alanh@fairlite.demon.co.uk
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_regs.h,v 1.15 2000/11/28 00:04:39 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_regs.h,v 1.18 2000/12/07 19:03:40 alanh Exp $ */
 
 #define DEBUG 1
 
@@ -84,14 +84,14 @@
 #define CursorBG4 0x4F
 #define CursorControl 0x50
 #define PCIRetry 0x55
+#define PreEndControl 0x56
+#define PreEndFetch 0x57
 #define PCIMaster 0x60
 #define Enhancement0 0x62
 #define NewEDO 0x64
 #define TVinterface 0xC0
 #define TVMode 0xC1
 #define ClockControl 0xCF
-#define PreEndControl 0x56
-#define PreEndFetch 0x57
 
 
 /* 3CE */
@@ -325,7 +325,7 @@
 #define IMAGEBUSY(b) \
 	(b = MMIO_IN32(pTrident->IOBase,IMAGE_GE_STATUS) & 0xF0000000)
 #define BLADEBUSY(b) \
-	(b = MMIO_IN32(pTrident->IOBase,BLADE_GE_STATUS) & 0xF0000000)
+	(b = MMIO_IN32(pTrident->IOBase,BLADE_GE_STATUS) & 0xFA800000)
 #define IMAGE_OUT(addr, c) \
 	MMIO_OUT32(pTrident->IOBase, addr, (c))
 #define BLADE_OUT(addr, c) \

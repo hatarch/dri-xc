@@ -26,7 +26,7 @@
  *          Dirk H. Hohndel (hohndel@suse.de),
  *          Portions: the GGI project & confidential CYRIX databooks.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cyrix/cyrix_driver.c,v 1.12 2000/10/09 23:37:13 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cyrix/cyrix_driver.c,v 1.14 2000/12/02 15:30:37 tsi Exp $ */
 
 #include "fb.h"
 #include "mibank.h"
@@ -358,11 +358,10 @@ CYRIXProbe(DriverPtr drv, int flags)
 		pScrn->EnterVT       = CYRIXEnterVT;
 		pScrn->FreeScreen    = CYRIXFreeScreen;
 		pScrn->ValidMode     = CYRIXValidMode;
-		return (TRUE);
 	    }
-	    xfree(usedChips);
       }
     }
+    xfree(usedChips);
     return (foundScreen);
 }
 

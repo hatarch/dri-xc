@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftglyphs.c,v 1.1 2000/11/29 08:39:23 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftglyphs.c,v 1.6 2000/12/15 17:12:53 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -24,9 +24,7 @@
 
 #include <stdlib.h>
 #include "xftint.h"
-#ifdef FREETYPE2
 #include <freetype/ftoutln.h>
-#endif
 
 static const int    filters[3][3] = {
     /* red */
@@ -44,15 +42,17 @@ static const int    filters[3][3] = {
 {    65538*1/13,65538*3/13,65538*9/13 },
 };
 
+#define _UntestedGlyph	((XGlyphInfo *) 1)
+
 void
 XftGlyphLoad (Display		*dpy,
 	      XftFontStruct	*font,
-	      unsigned long	*glyphs,
+	      XftChar32		*glyphs,
 	      int		nglyph)
 {
-#ifdef FREETYPE2
     FT_Error	    error;
     FT_ULong	    charcode;
+    FT_UInt	    glyphindex;
     FT_GlyphSlot    glyph;
     XGlyphInfo	    *gi;
     Glyph	    g;
@@ -83,19 +83,49 @@ XftGlyphLoad (Display		*dpy,
     while (nglyph--)
     {
 	charcode = (FT_ULong) *glyphs++;
-	error = FT_Load_Char (font->face, charcode, 0/*|FT_LOAD_NO_HINTING */);
+	gi = font->realized[charcode];
+	if (!gi)
+	    continue;
+	
+	if (font->encoded)
+	{
+	    glyphindex = FT_Get_Char_Index (font->face, charcode);
+	    if (!glyphindex)
+		continue;
+	}
+	else
+	    glyphindex = (FT_UInt) charcode;
+	error = FT_Load_Glyph (font->face, glyphindex, 0/*|FT_LOAD_NO_HINTING */);
 	if (error)
 	    continue;
 
-#define FLOOR(x)  ((x) & -64)
-#define CEIL(x)   (((x)+63) & -64)
-#define TRUNC(x)  ((x) >> 6)
+#define FLOOR(x)    ((x) & -64)
+#define CEIL(x)	    (((x)+63) & -64)
+#define TRUNC(x)    ((x) >> 6)
+#define ROUND(x)    (((x)+32) & -64)
 		
 	glyph = font->face->glyph;
 	
 	left  = FLOOR( glyph->metrics.horiBearingX );
 	right = CEIL( glyph->metrics.horiBearingX + glyph->metrics.width );
 	width = TRUNC(right - left);
+	/*
+	 * Try to keep monospace fonts ink-inside
+	 */
+	if (font->monospace)
+	{
+	    if (TRUNC(right) > font->max_advance_width)
+	    {
+		int adjust;
+
+		adjust = right - (font->max_advance_width << 6);
+		if (adjust > left)
+		    adjust = left;
+		left -= adjust;
+		right -= adjust;
+		width = font->max_advance_width;
+	    }
+	}
 
 	top    = CEIL( glyph->metrics.horiBearingY );
 	bottom = FLOOR( glyph->metrics.horiBearingY - glyph->metrics.height );
@@ -198,15 +228,14 @@ XftGlyphLoad (Display		*dpy,
 	    continue;
 	}
 	
-	gi = font->realized[charcode];
 	gi->width = width;
 	gi->height = height;
 	gi->x = -TRUNC(left);
 	gi->y = TRUNC(top);
 	if (font->monospace)
-	    gi->xOff = font->face->max_advance_width * font->size / (64 * font->face->units_per_EM);
+	    gi->xOff = font->max_advance_width;
 	else
-	    gi->xOff = ((glyph->metrics.horiAdvance + 0x20) >> 6);
+	    gi->xOff = TRUNC(ROUND(glyph->metrics.horiAdvance));
 	gi->yOff = 0;
 	g = charcode;
 
@@ -283,7 +312,6 @@ XftGlyphLoad (Display		*dpy,
 	free (bufBitmap);
     if (bufBitmapRgba != bufLocalRgba)
 	free (bufBitmapRgba);
-#endif
 }
 
 #define STEP	    256
@@ -291,11 +319,10 @@ XftGlyphLoad (Display		*dpy,
 void
 XftGlyphCheck (Display		*dpy,
 	       XftFontStruct	*font,
-	       unsigned long	glyph,
-	       unsigned long	*missing,
+	       XftChar32	glyph,
+	       XftChar32	*missing,
 	       int		*nmissing)
 {
-#ifdef FREETYPE2
     XGlyphInfo	    **realized;
     int		    nrealized;
     int		    n;
@@ -311,22 +338,37 @@ XftGlyphCheck (Display		*dpy,
 	    realized = (XGlyphInfo **) malloc (nrealized * sizeof (XGlyphInfo *));
 	if (!realized)
 	    return;
-	memset (realized + font->nrealized, 0, 
-		(nrealized - font->nrealized) *  sizeof (XGlyphInfo *));
+	for (n = font->nrealized; n < nrealized; n++)
+	    realized[n] = _UntestedGlyph;
+	
 	font->realized = realized;
 	font->nrealized = nrealized;
     }
-    if (!font->realized[glyph])
+    if (font->realized[glyph] == _UntestedGlyph)
     {
-	font->realized[glyph] = (XGlyphInfo *) malloc (sizeof (XGlyphInfo));
-	n = *nmissing;
-	missing[n++] = glyph;
-	if (n == XFT_NMISSING)
+	if (XftFreeTypeGlyphExists (dpy, font, glyph))
 	{
-	    XftGlyphLoad (dpy, font, missing, n);
-	    n = 0;
+	    font->realized[glyph] = (XGlyphInfo *) malloc (sizeof (XGlyphInfo));
+	    n = *nmissing;
+	    missing[n++] = glyph;
+	    if (n == XFT_NMISSING)
+	    {
+		XftGlyphLoad (dpy, font, missing, n);
+		n = 0;
+	    }
+	    *nmissing = n;
 	}
-	*nmissing = n;
+	else
+	    font->realized[glyph] = 0;
     }
-#endif
+}
+
+Bool
+XftFreeTypeGlyphExists (Display		*dpy,
+			XftFontStruct	*font,
+			XftChar32	glyph)
+{
+    if (font->encoded)
+	glyph = (XftChar32) FT_Get_Char_Index (font->face, (FT_ULong) glyph);
+    return glyph && glyph <= font->face->num_glyphs;
 }

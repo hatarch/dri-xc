@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftfreetype.c,v 1.1 2000/11/29 08:39:22 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftfreetype.c,v 1.5 2000/12/15 17:12:53 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -25,7 +25,8 @@
 #include <stdlib.h>
 #include "xftint.h"
 
-#ifdef FREETYPE2
+FT_Library  _XftFTlibrary;
+
 typedef struct _XftFtEncoding {
     const char	*name;
     FT_Encoding	encoding;
@@ -35,15 +36,14 @@ XftFtEncoding	xftFtEncoding[] = {
     { "iso10646-1",	    ft_encoding_unicode, },
     { "iso8859-1",	    ft_encoding_unicode, },
     { "adobe-fontspecific", ft_encoding_symbol,  },
+    { "glyphs-fontspecific",ft_encoding_none,	 },
 };
 
 #define NUM_FT_ENCODINGS    (sizeof xftFtEncoding / sizeof xftFtEncoding[0])
-#endif
 
 XftPattern *
 XftFreeTypeQuery (const char *file, int id, int *count)
 {
-#ifdef FREETYPE2
     FT_Face	face;
     XftPattern	*pat;
     int		slant;
@@ -127,6 +127,11 @@ XftFreeTypeQuery (const char *file, int id, int *count)
 	}
     }
 
+    if (!XftPatternAddString (pat, XFT_ENCODING, 
+			      "glyphs-fontspecific"))
+	goto bail1;
+	
+
     FT_Done_Face (face);
     return pat;
     
@@ -134,20 +139,20 @@ bail1:
     XftPatternDestroy (pat);
 bail0:
     FT_Done_Face (face);
-#endif
     return 0;
 }
 
 XftFontStruct *
 XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
 {
-#ifdef FREETYPE2
     char	    *file;
     int		    id;
     double	    size;
     int		    rgba;
     int		    spacing;
+    int		    char_width;
     Bool	    antialias;
+    Bool	    encoded;
     char	    *encoding_name;
     FT_Face	    face;
     XftFontStruct   *font;
@@ -192,6 +197,12 @@ XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
 	break;
     default:
 	goto bail0;
+    }
+    
+    if (XftPatternGetInteger (pattern, XFT_CHAR_WIDTH, 
+			      0, &char_width) != XftResultMatch)
+    {
+	char_width = 0;
     }
     
     if (antialias)
@@ -273,18 +284,24 @@ XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
 	    break;
 	}
     
-    for (charmap = 0; charmap < face->num_charmaps; charmap++)
-	if (face->charmaps[charmap]->encoding == encoding)
-	    break;
-    
-    if (charmap == face->num_charmaps)
-	goto bail2;
+    if (encoding == ft_encoding_none)
+	encoded = False;
+    else
+    {
+	encoded = True;
+	for (charmap = 0; charmap < face->num_charmaps; charmap++)
+	    if (face->charmaps[charmap]->encoding == encoding)
+		break;
 
-    error = FT_Set_Charmap(face,
-			   face->charmaps[charmap]);
+	if (charmap == face->num_charmaps)
+	    goto bail2;
 
-    if (error)
-	goto bail2;
+	error = FT_Set_Charmap(face,
+			       face->charmaps[charmap]);
+
+	if (error)
+	    goto bail2;
+    }
     
     height = face->height;
     ascent = face->ascender;
@@ -312,6 +329,11 @@ XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
     font->max_advance_width = face->max_advance_width * font->size / (64 * div);
     
     font->monospace = (face->face_flags & FT_FACE_FLAG_FIXED_WIDTH) != 0;
+    if (char_width)
+    {
+	font->max_advance_width = char_width;
+	font->monospace = True;
+    }
     switch (XftPatternGetInteger (pattern, XFT_SPACING, 0, &spacing)) {
     case XftResultNoMatch:
 	break;
@@ -330,6 +352,7 @@ XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
     font->nrealized = 0;
     font->rgba = rgba;
     font->antialias = antialias;
+    font->encoded = encoded;
     font->face = face;
 
     return font;
@@ -339,19 +362,16 @@ bail2:
 bail1:
     FT_Done_Face (font->face);
 bail0:
-#endif
     return 0;
 }
 
 void
 XftFreeTypeClose (Display *dpy, XftFontStruct *font)
 {
-#ifdef FREETYPE2
     XRenderFreeGlyphSet (dpy, font->glyphset);
     if (font->realized)
 	free (font->realized);
     FT_Done_Face (font->face);
-#endif
 }
 		  
 XftFontStruct *
@@ -361,3 +381,31 @@ XftFreeTypeGet (XftFont *font)
 	return 0;
     return font->u.ft.font;
 }
+
+/* #define XFT_DEBUG_FONTSET */
+
+Bool
+XftInitFtLibrary (void)
+{
+    char    **d;
+    
+    if (_XftFTlibrary)
+	return True;
+    if (FT_Init_FreeType (&_XftFTlibrary))
+	return False;
+    _XftFontSet = XftFontSetCreate ();
+    if (!_XftFontSet)
+	return False;
+    for (d = XftConfigDirs; d && *d; d++)
+    {
+#ifdef XFT_DEBUG_FONTSET
+	printf ("scan dir %s\n", *d);
+#endif
+	XftDirScan (_XftFontSet, *d);
+    }
+#ifdef XFT_DEBUG_FONTSET
+    XftPrintFontSet (_XftFontSet);
+#endif
+    return True;
+}
+

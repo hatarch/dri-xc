@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftextent.c,v 1.1 2000/11/29 08:39:22 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftextent.c,v 1.4 2000/12/15 17:12:52 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -27,7 +27,7 @@
 void
 XftTextExtents8 (Display	*dpy,
 		 XftFont	*font,
-		 unsigned char  *string, 
+		 XftChar8	*string, 
 		 int		len,
 		 XGlyphInfo	*extents)
 {
@@ -35,16 +35,18 @@ XftTextExtents8 (Display	*dpy,
     {
 	XftCoreExtents8 (dpy, font->u.core.font, string, len, extents);
     }
+#ifdef FREETYPE2
     else
     {
 	XftRenderExtents8 (dpy, font->u.ft.font, string, len, extents);
-    }	
+    }
+#endif
 }
 
 void
 XftTextExtents16 (Display	    *dpy,
 		  XftFont	    *font,
-		  unsigned short    *string, 
+		  XftChar16	    *string, 
 		  int		    len,
 		  XGlyphInfo	    *extents)
 {
@@ -52,16 +54,18 @@ XftTextExtents16 (Display	    *dpy,
     {
 	XftCoreExtents16 (dpy, font->u.core.font, string, len, extents);
     }
+#ifdef FREETYPE2
     else
     {
 	XftRenderExtents16 (dpy, font->u.ft.font, string, len, extents);
-    }	
+    }
+#endif
 }
 
 void
 XftTextExtents32 (Display	*dpy,
 		  XftFont	*font,
-		  unsigned long *string, 
+		  XftChar32	*string, 
 		  int		len,
 		  XGlyphInfo	*extents)
 {
@@ -69,8 +73,10 @@ XftTextExtents32 (Display	*dpy,
     {
 	XftCoreExtents32 (dpy, font->u.core.font, string, len, extents);
     }
+#ifdef FREETYPE2
     else
     {
 	XftRenderExtents32 (dpy, font->u.ft.font, string, len, extents);
-    }	
+    }
+#endif
 }

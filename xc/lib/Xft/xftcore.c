@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftcore.c,v 1.1 2000/11/29 08:39:21 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftcore.c,v 1.4 2000/12/08 07:51:27 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -26,9 +26,9 @@
 #include "xftint.h"
 
 XChar2b *
-XftCoreConvert16 (unsigned short    *string,
-		  int		    len,
-		  XChar2b	    xcloc[XFT_CORE_N16LOCAL])
+XftCoreConvert16 (XftChar16	*string,
+		  int		len,
+		  XChar2b	xcloc[XFT_CORE_N16LOCAL])
 {
     XChar2b *xc;
     int	    i;
@@ -46,7 +46,7 @@ XftCoreConvert16 (unsigned short    *string,
 }
 
 XChar2b *
-XftCoreConvert32 (unsigned long	    *string,
+XftCoreConvert32 (XftChar32	    *string,
 		  int		    len,
 		  XChar2b	    xcloc[XFT_CORE_N16LOCAL])
 {
@@ -68,7 +68,7 @@ XftCoreConvert32 (unsigned long	    *string,
 void
 XftCoreExtents8 (Display	*dpy,
 		 XFontStruct	*fs,
-		 unsigned char  *string, 
+		 XftChar8	*string, 
 		 int		len,
 		 XGlyphInfo	*extents)
 {
@@ -97,7 +97,7 @@ XftCoreExtents8 (Display	*dpy,
 void
 XftCoreExtents16 (Display	    *dpy,
 		  XFontStruct	    *fs,
-		  unsigned short    *string, 
+		  XftChar16	    *string, 
 		  int		    len,
 		  XGlyphInfo	    *extents)
 {
@@ -128,7 +128,7 @@ XftCoreExtents16 (Display	    *dpy,
 void
 XftCoreExtents32 (Display	    *dpy,
 		  XFontStruct	    *fs,
-		  unsigned long	    *string, 
+		  XftChar32	    *string, 
 		  int		    len,
 		  XGlyphInfo	    *extents)
 {
@@ -154,5 +154,25 @@ XftCoreExtents32 (Display	    *dpy,
     extents->height = overall.ascent + overall.descent;
     extents->xOff = overall.width;
     extents->yOff = 0;
+}
+
+Bool
+XftCoreGlyphExists (Display	    *dpy,
+		    XFontStruct	    *fs,
+		    XftChar32	    glyph)
+{
+    int		direction;
+    int		ascent, descent;
+    XCharStruct overall;
+    XChar2b	xc;
+
+    XftCoreConvert32 (&glyph, 1, &xc);
+    XTextExtents16 (fs, &xc, 1, &direction,
+		    &ascent, &descent, &overall);
+    return (overall.lbearing != 0 ||
+	    overall.rbearing != 0 ||
+	    overall.width != 0 ||
+	    overall.ascent != 0 ||
+	    overall.descent != 0);
 }
 

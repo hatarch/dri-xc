@@ -24,7 +24,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ******************************************************************/
-/* $XFree86: xc/lib/X11/lcUTF8.c,v 1.9 2000/11/28 18:49:50 dawes Exp $ */
+/* $XFree86: xc/lib/X11/lcUTF8.c,v 1.11 2000/12/07 20:26:11 dawes Exp $ */
 
 /*
  * This file contains:
@@ -198,9 +198,9 @@ typedef struct _Utf8ConvRec {
 #include "lcUniConv/tcvn.h"
 #include "lcUniConv/georgian_academy.h"
 #include "lcUniConv/georgian_ps.h"
-#include "lcUniConv/microsoft_cp1251.h"
-#include "lcUniConv/microsoft_cp1255.h"
-#include "lcUniConv/microsoft_cp1256.h"
+#include "lcUniConv/cp1251.h"
+#include "lcUniConv/cp1255.h"
+#include "lcUniConv/cp1256.h"
 #include "lcUniConv/tatar_cyr.h"
 
 typedef struct {
@@ -276,6 +276,9 @@ static Utf8ConvRec all_charsets[] = {
     { "JISX0208.1983-0", NULLQUARK,
 	jisx0208_mbtowc, jisx0208_wctomb
     },
+    { "JISX0208.1990-0", NULLQUARK,
+	jisx0208_mbtowc, jisx0208_wctomb
+    },
     { "JISX0212.1990-0", NULLQUARK,
 	jisx0212_mbtowc, jisx0212_wctomb
     },
@@ -319,13 +322,13 @@ static Utf8ConvRec all_charsets[] = {
 	iso8859_9e_mbtowc, iso8859_9e_wctomb
     },
     { "MICROSOFT-CP1251", NULLQUARK,
-	microsoft_cp1251_mbtowc, microsoft_cp1251_wctomb
+	cp1251_mbtowc, cp1251_wctomb
     },
     { "MICROSOFT-CP1255", NULLQUARK,
-	microsoft_cp1255_mbtowc, microsoft_cp1255_wctomb
+	cp1255_mbtowc, cp1255_wctomb
     },
     { "MICROSOFT-CP1256", NULLQUARK,
-	microsoft_cp1256_mbtowc, microsoft_cp1256_wctomb
+	cp1256_mbtowc, cp1256_wctomb
     },
     { "BIG5-0", NULLQUARK,
 	big5_0_mbtowc, big5_0_wctomb
@@ -380,7 +383,7 @@ cstoutf8(
     int num_args)
 {
     XlcCharSet charset;
-    char *name;
+    const char *name;
     Utf8Conv convptr;
     int i;
     unsigned char const *src;
@@ -474,10 +477,6 @@ create_tocs_conv(
     int i, j, k;
     Utf8Conv *preferred;
 
-    conv = (XlcConv) Xmalloc(sizeof(XlcConvRec));
-    if (conv == (XlcConv) NULL)
-	return (XlcConv) NULL;
-
     lazy_init_all_charsets();
 
     codeset_list = XLC_GENERIC(lcd, codeset_list);
@@ -488,11 +487,12 @@ create_tocs_conv(
 	charset_num += codeset_list[i]->num_charsets;
     if (charset_num > all_charsets_count-1)
 	charset_num = all_charsets_count-1;
-    preferred = (Utf8Conv *) Xmalloc((charset_num + 1) * sizeof(Utf8Conv));
-    if (preferred == (Utf8Conv *) NULL) {
-	Xfree((char *) conv);
+
+    conv = (XlcConv) Xmalloc(sizeof(XlcConvRec)
+			     + (charset_num + 1) * sizeof(Utf8Conv));
+    if (conv == (XlcConv) NULL)
 	return (XlcConv) NULL;
-    }
+    preferred = (Utf8Conv *) ((char *) conv + sizeof(XlcConvRec));
 
     /* Loop through all codesets mentioned in the locale. */
     charset_num = 0;
@@ -500,7 +500,7 @@ create_tocs_conv(
 	XlcCharSet *charsets = codeset_list[i]->charset_list;
 	int num_charsets = codeset_list[i]->num_charsets;
 	for (j = 0; j < num_charsets; j++) {
-	    char *name = charsets[j]->encoding_name;
+	    const char *name = charsets[j]->encoding_name;
 	    /* If it wasn't already encountered... */
 	    for (k = charset_num-1; k >= 0; k--)
 		if (!strcmp(preferred[k]->name, name))
@@ -528,6 +528,7 @@ static void
 close_tocs_converter(
     XlcConv conv)
 {
+    /* conv->state is allocated together with conv, free both at once.  */
     Xfree((char *) conv);
 }
 
@@ -914,6 +915,7 @@ open_strtoutf8(
 }
 
 /* Support for the input methods. */
+
 XPointer
 _Utf8GetConvByName(
     const char *name)
@@ -934,7 +936,7 @@ _Utf8GetConvByName(
     return (XPointer) NULL;
 }
 
-/* from XlcNUcsChar to XlcNChar  needed for input methods */
+/* from XlcNUcsChar to XlcNChar, needed for input methods */
 
 static XlcConv
 create_ucstocs_conv(
@@ -942,29 +944,27 @@ create_ucstocs_conv(
     XlcConvMethods methods)
 {
 
-    if (XLC_PUBLIC_PART(lcd)->codeset &&
-	(!_XlcCompareISOLatin1(XLC_PUBLIC_PART(lcd)->codeset, "UTF-8"))) {
+    if (XLC_PUBLIC_PART(lcd)->codeset
+	&& _XlcCompareISOLatin1(XLC_PUBLIC_PART(lcd)->codeset, "UTF-8") == 0) {
+	XlcConv conv;
+	Utf8Conv *preferred;
 
-        XlcConv conv;
-        Utf8Conv *preferred;
-        conv = (XlcConv) Xmalloc(sizeof(XlcConvRec));
-        if (conv == (XlcConv) NULL)
+	lazy_init_all_charsets();
+
+	conv = (XlcConv) Xmalloc(sizeof(XlcConvRec) + 2 * sizeof(Utf8Conv));
+	if (conv == (XlcConv) NULL)
 	    return (XlcConv) NULL;
-    
-        preferred = (Utf8Conv *) Xmalloc(sizeof(Utf8Conv) * 2);
-        if (preferred == (Utf8Conv *) NULL) {
-	    Xfree((char *) conv);
-	    return (XlcConv) NULL;
-        }
-        preferred[0] = &all_charsets[0]; /* ISO10646 */
-        preferred[1] = (Utf8Conv) NULL;
+	preferred = (Utf8Conv *) ((char *) conv + sizeof(XlcConvRec));
 
-        conv->methods = methods;
-        conv->state = (XPointer) preferred;
+	preferred[0] = &all_charsets[0]; /* ISO10646 */
+	preferred[1] = (Utf8Conv) NULL;
 
-        return conv;
+	conv->methods = methods;
+	conv->state = (XPointer) preferred;
+
+	return conv;
     } else {
-        return create_tocs_conv(lcd, methods);
+	return create_tocs_conv(lcd, methods);
     }
 }
 
@@ -1055,6 +1055,67 @@ open_ucstocs1(
     return create_ucstocs_conv(from_lcd, &methods_ucstocs1);
 }
 
+/* from XlcNUcsChar to XlcNUtf8String, needed for input methods */
+
+static int
+ucstoutf8(
+    XlcConv conv,
+    XPointer *from,
+    int *from_left,
+    XPointer *to,
+    int *to_left,
+    XPointer *args,
+    int num_args)
+{
+    const ucs4_t *src;
+    const ucs4_t *srcend;
+    unsigned char *dst;
+    unsigned char *dstend;
+    int unconv_num;
+
+    if (from == NULL || *from == NULL)
+	return 0;
+
+    src = (const ucs4_t *) *from;
+    srcend = src + *from_left;
+    dst = (unsigned char *) *to;
+    dstend = dst + *to_left;
+    unconv_num = 0;
+
+    while (src < srcend) {
+	int count = utf8_wctomb(NULL, dst, *src, dstend-dst);
+	if (count == RET_TOOSMALL)
+	    break;
+	if (count == RET_ILSEQ)
+	    unconv_num++;
+	src++;
+	dst += count;
+    }
+
+    *from = (XPointer) src;
+    *from_left = srcend - src;
+    *to = (XPointer) dst;
+    *to_left = dstend - dst;
+
+    return unconv_num;
+}
+
+static XlcConvMethodsRec methods_ucstoutf8 = {
+    close_converter,
+    ucstoutf8,
+    NULL
+};
+
+static XlcConv
+open_ucstoutf8(
+    XLCd from_lcd,
+    const char *from_type,
+    XLCd to_lcd,
+    const char *to_type)
+{
+    return create_conv(from_lcd, &methods_ucstoutf8);
+}
+
 /* Registers UTF-8 converters for a non-UTF-8 locale. */
 void
 _XlcAddUtf8Converters(
@@ -1066,6 +1127,7 @@ _XlcAddUtf8Converters(
     _XlcSetConverter(lcd, XlcNString, lcd, XlcNUtf8String, open_strtoutf8);
     _XlcSetConverter(lcd, XlcNUtf8String, lcd, XlcNString, open_utf8tostr);
     _XlcSetConverter(lcd, XlcNUcsChar,    lcd, XlcNChar, open_ucstocs1);
+    _XlcSetConverter(lcd, XlcNUcsChar,    lcd, XlcNUtf8String, open_ucstoutf8);
 }
 
 /***************************************************************************/
@@ -1333,7 +1395,7 @@ cstowcs(
     int num_args)
 {
     XlcCharSet charset;
-    char *name;
+    const char *name;
     Utf8Conv convptr;
     int i;
     unsigned char const *src;
@@ -1646,8 +1708,6 @@ open_identity(
 /* They really use converters to CharSet
  * but with different create_conv procedure. */
 
-#define BUFFSIZE 20
-
 static XlcConv
 create_tofontcs_conv(
     XLCd lcd,
@@ -1655,45 +1715,41 @@ create_tofontcs_conv(
 {
     XlcConv conv;
     int i, num, k, count;
-    char **value, buf[BUFFSIZE];
+    char **value, buf[20];
     Utf8Conv *preferred;
-
-    conv = (XlcConv) Xmalloc(sizeof(XlcConvRec));
-    if (conv == (XlcConv) NULL)
-	return (XlcConv) NULL;
 
     lazy_init_all_charsets();
 
-    for (i = 0, num= 0;; i++) {
-        sprintf(buf, "fs%d.charset.name", i);
-        _XlcGetResource(lcd, "XLC_FONTSET", buf, &value, &count);
-        if( count < 1){
-            sprintf(buf, "fs%d.charset", i);
-            _XlcGetResource(lcd, "XLC_FONTSET", buf, &value, &count);
-            if (count < 1)
-                break;
-        }
-        num += count;
+    for (i = 0, num = 0;; i++) {
+	sprintf(buf, "fs%d.charset.name", i);
+	_XlcGetResource(lcd, "XLC_FONTSET", buf, &value, &count);
+	if (count < 1) {
+	    sprintf(buf, "fs%d.charset", i);
+	    _XlcGetResource(lcd, "XLC_FONTSET", buf, &value, &count);
+	    if (count < 1)
+		break;
+	}
+	num += count;
     }
-    preferred = (Utf8Conv *) Xmalloc((num + 1) * sizeof(Utf8Conv));
-    if (preferred == (Utf8Conv *) NULL) {
-	Xfree((char *) conv);
+
+    conv = (XlcConv) Xmalloc(sizeof(XlcConvRec) + (num + 1) * sizeof(Utf8Conv));
+    if (conv == (XlcConv) NULL)
 	return (XlcConv) NULL;
-    }
+    preferred = (Utf8Conv *) ((char *) conv + sizeof(XlcConvRec));
 
     /* Loop through all fontsets mentioned in the locale. */
     for (i = 0, num = 0;; i++) {
         sprintf(buf, "fs%d.charset.name", i);
         _XlcGetResource(lcd, "XLC_FONTSET", buf, &value, &count);
-        if( count < 1){
+        if (count < 1) {
             sprintf(buf, "fs%d.charset", i);
             _XlcGetResource(lcd, "XLC_FONTSET", buf, &value, &count);
             if (count < 1)
                 break;
         }
-	while (count-- > 0){
+	while (count-- > 0) {
 	    XlcCharSet charset = _XlcGetCharSet(*value++);
-	    char *name = charset->encoding_name;
+	    const char *name = charset->encoding_name;
 	    /* If it wasn't already encountered... */
 	    for (k = num - 1; k >= 0; k--)
 		if (!strcmp(preferred[k]->name, name))

@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/screen-cfg.c,v 1.4 2000/10/20 14:59:07 alanh Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/screen-cfg.c,v 1.6 2000/12/08 21:51:06 paulo Exp $
  */
 
 #include "xf86config.h"
@@ -63,6 +63,7 @@ static char *standard_modes[] = {
     "640x480",
     "800x600",
     "1024x768",
+    "1280x960",
     "1280x1024",
     "320x200",
     "320x240",
@@ -102,8 +103,10 @@ ScreenConfig(XtPointer conf)
 	default_depth = 8;
     sel_index = unsel_index = -1;
     for (i = 0; i < computer.num_screens; i++)
-	if (computer.screens[i]->screen == screen)
+	if (computer.screens[i]->screen == screen) {
+	    SetScreenRotate(computer.screens[i]);
 	    rotate = computer.screens[i]->rotate;
+    }
     oldrotate = rotate;
 
     ndefmodes = 0;
@@ -207,7 +210,6 @@ ScreenConfig(XtPointer conf)
 		computer.screens[i]->rotate = rotate;
 
 	if (oldrotate != rotate) {
-	    XF86OptionPtr option;
 	    static char *Rotate = "Rotate";
 
 	    if (screen->scrn_option_lst != NULL)

@@ -1,5 +1,3 @@
-#ifndef _GLX_client_h_
-#define _GLX_client_h_
 
 /*
 ** License Applicability. Except to the extent portions of this file are
@@ -37,7 +35,18 @@
 ** $Date$ $Revision$
 ** $Header$
 */
+/* $XFree86: xc/lib/GL/glx/glxclient.h,v 1.11 2000/12/07 20:26:03 dawes Exp $ */
 
+/*
+ * Direct rendering support added by Precision Insight, Inc.
+ *
+ * Authors:
+ *   Kevin E. Martin <kevin@precisioninsight.com>
+ *
+ */
+
+#ifndef _GLX_client_h_
+#define _GLX_client_h_
 #define NEED_REPLIES
 #define NEED_EVENTS
 #include <X11/Xproto.h>
@@ -166,7 +175,7 @@ struct __DRIcontextRec {
     ** Method to unbind a DRI drawable to a DRI graphics context.
     */
     Bool (*unbindContext)(Display *dpy, int scrn, GLXDrawable draw,
-			  GLXContext gc);
+			  GLXContext gc, int will_rebind);
 
     /*
     ** Opaque pointer to private per context direct rendering data.

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/read.c,v 1.15 2000/11/15 00:22:27 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/read.c,v 1.17 2000/12/06 15:35:32 eich Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -200,6 +200,30 @@ xf86addListItem (GenericListPtr head, GenericListPtr new)
 		return (new);
 }
 
+/* 
+ * Test if one chained list contains the other.
+ * In this case both list have the same endpoint (provided they don't loop)
+ */
+int
+xf86itemNotSublist(GenericListPtr list_1, GenericListPtr list_2)
+{
+    GenericListPtr p = list_1;
+    GenericListPtr last_1 = NULL, last_2 = NULL;
+
+    while (p) {
+        last_1 = p;
+	p = p->next;
+    }
+    
+    p = list_2;
+    while (p) {
+      last_2 = p;
+      p = p->next;
+    }
+    
+    return (!(last_1 == last_2));
+}
+
 void
 xf86freeConfig (XF86ConfigPtr p)
 {
@@ -216,6 +240,8 @@ xf86freeConfig (XF86ConfigPtr p)
 	xf86freeScreenList (p->conf_screen_lst);
 	xf86freeLayoutList (p->conf_layout_lst);
 	xf86freeInputList (p->conf_input_lst);
+	xf86freeVendorList (p->conf_vendor_lst);
+	xf86freeDRI (p->conf_dri);
 
 	xf86conffree (p);
 }

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftfont.c,v 1.1 2000/11/29 08:39:22 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftfont.c,v 1.7 2000/12/15 17:12:53 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -24,6 +24,7 @@
 
 #include <stdlib.h>
 #include "xftint.h"
+#include <stdio.h>
 
 XftPattern *
 XftFontMatch (Display *dpy, int screen, XftPattern *pattern, XftResult *result)
@@ -77,27 +78,33 @@ XftFontMatch (Display *dpy, int screen, XftPattern *pattern, XftResult *result)
 XftFont *
 XftFontOpenPattern (Display *dpy, XftPattern *pattern)
 {
-    Bool	    core;
+    Bool	    core = True;
     XFontStruct	    *xfs = 0;
-    XftFontStruct   *fs = 0;
     XftFont	    *font;
+#ifdef FREETYPE2
+    XftFontStruct   *fs = 0;
 
     if (XftPatternGetBool (pattern, XFT_CORE, 0, &core) != XftResultMatch)
 	return 0;
     if (core)
+#endif
     {
 	xfs = XftCoreOpen (dpy, pattern);
 	if (!xfs) return 0;
     }
+#ifdef FREETYPE2
     else
     {
 	fs = XftFreeTypeOpen (dpy, pattern);
 	if (!fs) return 0;
     }
+#endif
     font = (XftFont *) malloc (sizeof (XftFont));
     font->core = core;
     font->pattern = pattern;
+#ifdef FREETYPE2
     if (core)
+#endif
     {
 	font->u.core.font = xfs;
 	font->ascent = xfs->ascent;
@@ -105,6 +112,7 @@ XftFontOpenPattern (Display *dpy, XftPattern *pattern)
 	font->height = xfs->ascent + xfs->descent;
 	font->max_advance_width = xfs->max_bounds.width;
     }
+#ifdef FREETYPE2
     else
     {
 	font->u.ft.font = fs;
@@ -113,7 +121,24 @@ XftFontOpenPattern (Display *dpy, XftPattern *pattern)
 	font->height = fs->height;
 	font->max_advance_width = fs->max_advance_width;
     }
+#endif
     return font;
+}
+
+int
+_XftFontDebug (void)
+{
+    static int	initialized;
+    static int	debug;
+
+    if (!initialized)
+    {
+	initialized = 1;
+	debug = getenv ("XFT_DEBUG") != 0;
+	if (debug)
+	    printf ("XFT_DEBUG found\n");
+    }
+    return debug;
 }
 
 XftFont *
@@ -129,15 +154,35 @@ XftFontOpen (Display *dpy, int screen, ...)
     pat = XftPatternVaBuild (0, va);
     va_end (va);
     if (!pat)
+    {
+	if (_XftFontDebug ())
+	    printf ("XftFontOpen: Invalid pattern argument\n");
 	return 0;
+    }
     match = XftFontMatch (dpy, screen, pat, &result);
+    if (_XftFontDebug ())
+    {
+	printf ("Pattern ");
+	XftPatternPrint (pat);
+	if (match)
+	{
+	    printf ("Match ");
+	    XftPatternPrint (match);
+	}
+	else
+	    printf ("No Match\n");
+    }
     XftPatternDestroy (pat);
     if (!match)
 	return 0;
     
     font = XftFontOpenPattern (dpy, match);
     if (!font)
+    {
+	if (_XftFontDebug ())
+	    printf ("No Font\n");
 	XftPatternDestroy (match);
+    }
 
     return font;
 }
@@ -151,9 +196,70 @@ XftFontOpenName (Display *dpy, int screen, const char *name)
     XftFont   *font;
 
     pat = XftNameParse (name);
+    if (_XftFontDebug ())
+    {
+	printf ("XftFontOpenName \"%s\": ", name);
+	if (pat)
+	    XftPatternPrint (pat);
+	else
+	    printf ("Invalid name\n");
+    }
+			     
     if (!pat)
 	return 0;
     match = XftFontMatch (dpy, screen, pat, &result);
+    if (_XftFontDebug ())
+    {
+	if (match)
+	{
+	    printf ("Match ");
+	    XftPatternPrint (match);
+	}
+	else
+	    printf ("No Match\n");
+    }
+    XftPatternDestroy (pat);
+    if (!match)
+	return 0;
+    
+    font = XftFontOpenPattern (dpy, match);
+    if (!font)
+	XftPatternDestroy (match);
+    
+    return font;
+}
+
+XftFont *
+XftFontOpenXlfd (Display *dpy, int screen, const char *xlfd)
+{
+    XftPattern	    *pat;
+    XftPattern	    *match;
+    XftResult	    result;
+    XftFont   *font;
+
+    pat = XftXlfdParse (xlfd, False, False);
+    if (_XftFontDebug ())
+    {
+	printf ("XftFontOpenXlfd \"%s\": ", xlfd);
+	if (pat)
+	    printf ("Invalid xlfd\n");
+	else
+	    XftPatternPrint (pat);
+    }
+			     
+    if (!pat)
+	return 0;
+    match = XftFontMatch (dpy, screen, pat, &result);
+    if (_XftFontDebug ())
+    {
+	if (match)
+	{
+	    printf ("Match ");
+	    XftPatternPrint (match);
+	}
+	else
+	    printf ("No Match\n");
+    }
     XftPatternDestroy (pat);
     if (!match)
 	return 0;
@@ -170,9 +276,24 @@ XftFontClose (Display *dpy, XftFont *font)
 {
     if (font->core)
 	XFreeFont (dpy, font->u.core.font);
+#ifdef FREETYPE2
     else
 	XftFreeTypeClose (dpy, font->u.ft.font);
+#endif
     if (font->pattern)
 	XftPatternDestroy (font->pattern);
     free (font);
+}
+
+Bool
+XftGlyphExists (Display *dpy, XftFont *font, XftChar32 glyph)
+{
+    if (font->core)
+	return XftCoreGlyphExists (dpy, font->u.core.font, glyph);
+    else
+#ifdef FREETYPE2
+	return XftFreeTypeGlyphExists (dpy, font->u.ft.font, glyph);
+#else
+	return False;
+#endif
 }
