@@ -138,8 +138,10 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 
    /* Allocate the private area */
    i810Screen = (i810ScreenPrivate *)Xmalloc(sizeof(i810ScreenPrivate));
-   if (!i810Screen)
+   if (!i810Screen) {
+      __driMesaMessage("XMesaInitDriver: alloc i810ScreenPrivate struct failed");
       return GL_FALSE;
+   }
 
    i810Screen->driScrnPriv = sPriv;
    sPriv->private = (void *)i810Screen;
@@ -166,20 +168,18 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    i810Screen->logTextureGranularity = gDRIPriv->logTextureGranularity;
 
    i810Screen->bufs = i810_create_empty_buffers();
-   if(i810Screen->bufs == NULL)
-   {
+   if (i810Screen->bufs == NULL) {
+      __driMesaMessage("XMesaInitDriver: i810_create_empty_buffers() failed");
       Xfree(i810Screen);
       return GL_FALSE;
    }
    
    /* Check if you need to create a fake buffer */
-   if(i810_check_copy(sPriv->fd) == 1)
-   {
+   if (i810_check_copy(sPriv->fd) == 1) {
       i810_malloc_proxy_buf(i810Screen->bufs);
       i810Screen->use_copy_buf = 1;
    }
-   else
-   {
+   else {
       i810Screen->use_copy_buf = 0;
    }
     
@@ -189,10 +189,10 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    if (drmMap(sPriv->fd, 
 	      i810Screen->back.handle, 
 	      i810Screen->back.size, 
-	      (drmAddress *)&i810Screen->back.map) != 0) 
-   {
+	      (drmAddress *)&i810Screen->back.map) != 0) {
       Xfree(i810Screen);
       sPriv->private = NULL;
+      __driMesaMessage("XMesaInitDriver: drmMap failed");
       return GL_FALSE;
    }
 
@@ -202,11 +202,11 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    if (drmMap(sPriv->fd, 
 	      i810Screen->depth.handle, 
 	      i810Screen->depth.size, 
-	      (drmAddress *)&i810Screen->depth.map) != 0) 
-   {
+	      (drmAddress *)&i810Screen->depth.map) != 0) {
       Xfree(i810Screen);
       drmUnmap(i810Screen->back.map, i810Screen->back.size);
       sPriv->private = NULL;
+      __driMesaMessage("XMesaInitDriver: drmMap (2) failed");
       return GL_FALSE;
    }
 
@@ -216,12 +216,12 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    if (drmMap(sPriv->fd, 
 	      i810Screen->tex.handle, 
 	      i810Screen->tex.size, 
-	      (drmAddress *)&i810Screen->tex.map) != 0) 
-   {
+	      (drmAddress *)&i810Screen->tex.map) != 0) {
       Xfree(i810Screen);
       drmUnmap(i810Screen->back.map, i810Screen->back.size);
       drmUnmap(i810Screen->depth.map, i810Screen->depth.size);
       sPriv->private = NULL;
+      __driMesaMessage("XMesaInitDriver: drmMap (3) failed");
       return GL_FALSE;
    }
 
