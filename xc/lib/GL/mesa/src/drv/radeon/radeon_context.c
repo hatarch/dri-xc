@@ -60,7 +60,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20010624"
+#define RADEON_DATE	"20020221"
 
 #ifndef RADEON_DEBUG
 int RADEON_DEBUG = (0

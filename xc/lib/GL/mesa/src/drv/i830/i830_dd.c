@@ -62,7 +62,7 @@ static const GLubyte *i830DDGetString( GLcontext *ctx, GLenum name )
    case GL_VENDOR:
       return (GLubyte *)"VA Linux Systems";
    case GL_RENDERER:
-      return (GLubyte *)"Mesa DRI I830 20001127";
+      return (GLubyte *)"Mesa DRI I830 20020221";
    default:
       return 0;
    }
