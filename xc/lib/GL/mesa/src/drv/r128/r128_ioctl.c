@@ -118,6 +118,11 @@ void r128FlushVerticesLocked( r128ContextPtr rmesa )
    if ( rmesa->dirty & ~R128_UPLOAD_CLIPRECTS )
       r128EmitHwStateLocked( rmesa );
 
+   /* If there is nothing visible, set the vertex count to 
+    * zero so nothing will be drawn */
+   if (nbox == 0)
+      count = 0;
+
    if ( nbox >= R128_NR_SAREA_CLIPRECTS )
       rmesa->dirty |= R128_UPLOAD_CLIPRECTS;
 
