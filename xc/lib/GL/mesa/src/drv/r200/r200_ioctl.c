@@ -329,7 +329,7 @@ static void r200WaitForFrameCompletion( r200ContextPtr rmesa )
       drmRadeonIrqEmit ie;
 
       /* if there was a previous frame, wait for its IRQ */
-      if (iw->irq_seq != -1 && sarea->last_frame < r200GetLastFrame( rmesa ) ) {
+      if (iw->irq_seq != -1 && r200GetLastFrame( rmesa ) < sarea->last_frame ) {
          UNLOCK_HARDWARE( rmesa ); 
          ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, iw, sizeof(*iw) );
          if ( ret ) {
@@ -645,48 +645,50 @@ void r200WaitForIdleLocked( r200ContextPtr rmesa )
     int ret, i = 0;
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
-    do {
-        do {
+
+      do {
+	 do {
             ret = drmCommandNone( fd, DRM_RADEON_CP_IDLE);
-        } while ( ret && errno == EBUSY && i++ < R200_IDLE_RETRY );
-	if (ret == -EBUSY && rmesa->do_usleeps) {
-	   UNLOCK_HARDWARE( rmesa );
-	   do_usleep(1, __FUNCTION__);
-	   LOCK_HARDWARE( rmesa );
-	}
-    } while ( ( ret == -EBUSY ) && ( to++ < R200_TIMEOUT ) );
+	 } while ( ret && errno == EBUSY && i++ < R200_IDLE_RETRY );
+	 if (ret == -EBUSY && rmesa->do_usleeps) {
+	    UNLOCK_HARDWARE( rmesa );
+	    do_usleep(1, __FUNCTION__);
+	    LOCK_HARDWARE( rmesa );
+	 }
+      } while ( ( ret == -EBUSY ) && ( to++ < R200_TIMEOUT ) );
 
-    if ( ret < 0 ) {
-	UNLOCK_HARDWARE( rmesa );
-	fprintf( stderr, "Error: R200 timed out... exiting\n" );
-	exit( -1 );
-    }
+      if ( ret < 0 ) {
+	 UNLOCK_HARDWARE( rmesa );
+	 fprintf( stderr, "Error: R200 timed out... exiting\n" );
+	 exit( -1 );
+      }
+   
 }
-
 
 static void r200WaitForIdle( r200ContextPtr rmesa )
 {
-    LOCK_HARDWARE(rmesa);
-    r200WaitForIdleLocked( rmesa );
-    UNLOCK_HARDWARE(rmesa);
+   LOCK_HARDWARE(rmesa);
+   r200WaitForIdleLocked( rmesa );
+   UNLOCK_HARDWARE(rmesa);
 }
 
 
 void r200WaitForVBlank( r200ContextPtr rmesa )
 {
-    drmVBlank vbl;
-    int ret;
+   drmVBlank vbl;
+   int ret;
 
-    assert( rmesa->r200Screen->irq );
+   assert( rmesa->r200Screen->irq );
 
-    /* Wait for at least one vertical blank since the last call */
-    vbl.type = DRM_VBLANK_ABSOLUTE;
-    vbl.sequence = rmesa->vbl_seq + 1;
+   /* Wait for at least one vertical blank since the last call */
+   vbl.type = DRM_VBLANK_ABSOLUTE;
+   vbl.sequence = rmesa->vbl_seq + 1;
 
-    if ((ret = drmWaitVBlank( rmesa->dri.fd, &vbl )) && (R200_DEBUG & DEBUG_IOCTL) )
-	fprintf(stderr, "%s: drmWaitVBlank returned %d\n", __FUNCTION__, ret);
+   if ((ret = drmWaitVBlank( rmesa->dri.fd, &vbl )) &&
+       (R200_DEBUG & DEBUG_IOCTL) )
+      fprintf(stderr, "%s: drmWaitVBlank returned %d\n", __FUNCTION__, ret);
 
-    rmesa->vbl_seq = vbl.sequence;
+   rmesa->vbl_seq = vbl.sequence;
 }
 
 
@@ -738,7 +740,7 @@ void r200Finish( GLcontext *ctx )
 	 exit(1);
       }
    }
-   else
+   else 
       r200WaitForIdle( rmesa );
 }
 
