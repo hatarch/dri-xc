@@ -48,9 +48,9 @@ SOFTWARE.
 #endif
 
 #include <stdio.h>
+#include <X.h>
 #include <X11/Xtrans.h>
 #include <X11/Xauth.h>
-#include <X.h>
 #include <Xproto.h>
 #include "misc.h"
 #include "site.h"

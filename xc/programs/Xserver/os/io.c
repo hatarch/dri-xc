@@ -54,7 +54,6 @@ SOFTWARE.
 #include <X11/Xwinsock.h>
 #endif
 #include <stdio.h>
-#include <X11/Xtrans.h>
 #ifdef X_NOT_STDC_ENV
 extern int errno;
 #endif
@@ -68,6 +67,7 @@ extern int errno;
 #endif
 #endif
 #include "X.h"
+#include <X11/Xtrans.h>
 #define NEED_REPLIES
 #include "Xproto.h"
 #include "os.h"
