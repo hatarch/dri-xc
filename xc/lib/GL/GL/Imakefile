@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/GL/Imakefile,v 1.10 2001/11/24 11:22:35 herrb Exp $
+XCOMM $XFree86: xc/lib/GL/GL/Imakefile,v 1.13 2002/02/27 21:09:32 tsi Exp $
 
 #include <Threads.tmpl>
 
@@ -15,11 +15,18 @@ XCOMM $XFree86: xc/lib/GL/GL/Imakefile,v 1.10 2001/11/24 11:22:35 herrb Exp $
 BASEREQUIREDLIBS = SharedGLReqs
 #endif
 
-#define MesaBuildDir $(GLXLIBSRC)/mesa/src/
+#include "../mesa/src/array_cache/Imakefile.inc"
+#include "../mesa/src/math/Imakefile.inc"
+#include "../mesa/src/swrast/Imakefile.inc"
+#include "../mesa/src/swrast_setup/Imakefile.inc"
+#include "../mesa/src/tnl/Imakefile.inc"
+#include "../mesa/src/tnl_dd/Imakefile.inc"
 #include "../mesa/src/Imakefile.inc"
-#define MesaX86BuildDir $(GLXLIBSRC)/mesa/src/X86/
 #ifdef i386Architecture
 #include "../mesa/src/X86/Imakefile.inc"
+#endif
+#ifdef SparcArchitecture
+#include "../mesa/src/SPARC/Imakefile.inc"
 #endif
 
 XCOMM
@@ -183,16 +190,14 @@ OTHERREQUIREDLIBS = -lglide3 -ldl
     DRVDOBJS = $(SISDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
     DRVPOBJS = $(SISPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
 
-#elif GlxBuiltInMesa
+#elif GlxBuiltInXMesa
 
-#ifndef GlxDriverUsesMesa
+#include "../mesa/src/X/Imakefile.inc"
 
-     DRVOBJS = $(MESAOBJS)
-    DRVUOBJS = $(MESAUOBJS)
-    DRVDOBJS = $(MESADOBJS)
-    DRVPOBJS = $(MESAPOBJS)
-
-#endif
+     DRVOBJS = $(MESAOBJS) $(XMESA_OBJS)
+    DRVUOBJS = $(MESAUOBJS) $(XMESA_UOBJS)
+    DRVDOBJS = $(MESADOBJS) $(XMESA_DOBJS)
+    DRVPOBJS = $(MESAPOBJS) $(XMESA_POBJS)
 
 #else
 
