@@ -139,8 +139,13 @@ int __glXCreateContext(__GLXclientState *cl, GLbyte *pc)
 	    ** NOTE: no support for sharing display lists between direct
 	    ** contexts, even if they are in the same address space.
 	    */
+#if 0
+            /* Disabling this code seems to allow shared display lists
+             * and texture objects to work.  We'll leave it disabled for now.
+             */
 	    client->errorValue = shareList;
 	    return BadMatch;
+#endif
 	} else {
 	    /*
 	    ** Create an indirect context regardless of what the client asked

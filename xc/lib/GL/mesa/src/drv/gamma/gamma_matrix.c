@@ -163,9 +163,7 @@ void gammaLoadHWMatrix(void)
 	WRITEF(gCCPriv->buf, ModelViewMatrix13, gCCPriv->ModelView[13]);
 	WRITEF(gCCPriv->buf, ModelViewMatrix14, gCCPriv->ModelView[14]);
 	WRITEF(gCCPriv->buf, ModelViewMatrix15, gCCPriv->ModelView[15]);
-	/* Fall through to load ModelViewProjectionMatrix */
 #endif
-
     case GL_PROJECTION:
 	CHECK_DMA_BUFFER(gCC, gCCPriv, 16);
 	WRITEF(gCCPriv->buf,

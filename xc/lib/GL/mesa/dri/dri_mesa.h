@@ -43,5 +43,8 @@ typedef struct __DRIvisualPrivateRec   __DRIvisualPrivate;
 typedef struct __DRIcontextPrivateRec  __DRIcontextPrivate;
 typedef struct __DRIdrawablePrivateRec __DRIdrawablePrivate;
 
+extern void __driMesaMessage(const char *msg);
+
 #endif
+
 #endif /* _DRI_MESA_H_ */

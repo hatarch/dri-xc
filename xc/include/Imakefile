@@ -69,3 +69,11 @@ InstallDriverSDKNonExecFile(Xmd.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(Xosdefs.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(Xproto.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(Xprotostr.h,$(DRIVERSDKINCLUDEDIR))
+
+
+XCOMM For the Linux/OpenGL base standard
+#if LinkGLToUsrInclude
+install::
+	$(RM) /usr/include/GL
+	$(LN) $(INCDIR)/GL /usr/include/GL
+#endif

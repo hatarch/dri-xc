@@ -6,14 +6,12 @@ XCOMM
 #define IHaveModules
 #include <Server.tmpl>
 
-#if 0
 #if BuildXF86DRI
-DRISRCS = mga_dri.c mga_warp.c mga_drm.c
-DRIOBJS = mga_dri.o mga_warp.o mga_drm.o
+DRISRCS = mga_dri.c mga_warp.c mga_wrap.c
+DRIOBJS = mga_dri.o mga_warp.o mga_wrap.o
 DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri \
-	-I$(XF86OSSRC)/linux/drm/kernel
+	-I$(XF86OSSRC)/linux/drm/kernel -I$(TOP)/include
 DRIDEFINES = $(GLX_DEFINES)
-#endif
 #endif
 
 SRCS = mga_driver.c mga_hwcurs.c /* mga_cmap.c */ mga_dac3026.c mga_dacG.c \
