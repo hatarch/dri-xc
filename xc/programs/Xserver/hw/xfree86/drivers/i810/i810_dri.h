@@ -3,8 +3,8 @@
 #ifndef _I810_DRI_
 #define _I810_DRI_
 
-#include <xf86drm.h>
-#include <xf86drmI810.h>
+#include "xf86drm.h"
+#include "i810_common.h"
 
 #define I810_MAX_DRAWABLES 256
 

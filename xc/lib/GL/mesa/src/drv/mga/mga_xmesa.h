@@ -35,7 +35,7 @@
 #include "dri_util.h"
 #include "mtypes.h"
 #include "mgaregs.h"
-#include "xf86drmMga.h"
+#include "mga_common.h"
 
 typedef struct mga_screen_private_s {
 

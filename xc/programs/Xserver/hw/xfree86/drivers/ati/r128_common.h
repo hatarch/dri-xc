@@ -1,7 +1,8 @@
-/* xf86drm.h -- OS-independent header for DRM user-level library interface
+/* r128_common.h -- common header definitions for R128 2D/3D/DRM suite
  * Created: Sun Apr  9 18:16:28 2000 by kevin@precisioninsight.com
  *
  * Copyright 1999, 2000 Precision Insight, Inc., Cedar Park, Texas.
+ * Copyright 2002 Tungsten Graphics, Inc., Cedar Park, Texas.
  * All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -27,12 +28,15 @@
  *   Gareth Hughes <gareth@valinux.com>
  *   Kevin E. Martin <martin@valinux.com>
  *
+ * Converted to common header format:
+ *   Jens Owen <jens@tungstengraphics.com>
+ *
  * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmR128.h,v 3.11 2001/04/16 15:02:13 tsi Exp $
  *
  */
 
-#ifndef _XF86DRI_R128_H_
-#define _XF86DRI_R128_H_
+#ifndef _R128_COMMON_H_
+#define _R128_COMMON_H_
 
 #include "X11/Xmd.h"
 

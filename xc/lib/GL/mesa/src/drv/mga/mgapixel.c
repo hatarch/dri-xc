@@ -38,7 +38,7 @@
 #include "mgabuffers.h"
 
 #include "xf86drm.h"
-#include "xf86drmMga.h"
+#include "mga_common.h"
 
 #include "swrast/swrast.h"
 
