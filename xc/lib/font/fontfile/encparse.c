@@ -20,7 +20,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-/* $XFree86: xc/lib/font/fontfile/encparse.c,v 1.12 1999/08/21 13:48:02 dawes Exp $ */
+/* $XFree86: xc/lib/font/fontfile/encparse.c,v 1.11 1999/05/15 12:10:09 dawes Exp $ */
 
 /* Parser for encoding files */
 
@@ -71,7 +71,7 @@ static void
 skipEndOfLine(FontFilePtr f, int c)
 {
   if(c==0)
-    c==FontFileGetc(f);
+    c=FontFileGetc(f);
   
   for(;;)
     if(c<=0 || c=='\n')

@@ -1099,7 +1099,7 @@ XawFormDoLayout(Widget w,
 	Widget nw = *childP;
 
 	if (XtIsManaged(nw)) {
-	    FormConstraints form = (FormConstraints)w->core.constraints;
+	    FormConstraints form = (FormConstraints)nw->core.constraints;
 
 	    /*
 	     * Xt Configure widget is too smart, and optimizes out

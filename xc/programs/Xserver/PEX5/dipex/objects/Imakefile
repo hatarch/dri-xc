@@ -1,6 +1,6 @@
 XCOMM
 XCOMM $XConsortium: Imakefile /main/13 1996/09/28 16:54:53 rws $
-XCOMM $XFree86: xc/programs/Xserver/PEX5/dipex/objects/Imakefile,v 3.14 1999/07/04 06:38:32 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/PEX5/dipex/objects/Imakefile,v 3.14tsi Exp $
 XCOMM
 XCOMM 
 XCOMM Copyright 1989, 1990, 1991 by Sun Microsystems, Inc. and the X Consortium
@@ -59,7 +59,7 @@ ModuleObjectRule()
 
 SubdirLibraryRule($(OBJS))
 
-NormalLibraryTarget(diobpex,$(OBJS))
+LibraryModuleTarget(diobpex,$(OBJS))
 
 LintLibraryTarget(obj,$(SRCS))
 NormalLintTarget($(SRCS))

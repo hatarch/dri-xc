@@ -120,7 +120,7 @@ CppFileTarget(libname.def,libname-def.cpp,-DLIBRARY_VERSION=rev,$(ICONFIGFILES))
                                                                         @@\
 junk.c:                                                                                 @@\
 	echo "#include <cygwin/cygwin_dll.h>"		>junk.c		@@\
-	echo "DECLARE_CYGWIN_DLL(dll_main);"		>>junk.c	@@\
+	echo "/*DECLARE_CYGWIN_DLL(dll_main);*/"		>>junk.c	@@\
 	echo "int WINAPI dll_main(HANDLE a, DWORD reason, void *q)" >>junk.c  @@\
 	echo "{ return 1; }"				>>junk.c	@@\
 Concat3(lib,libname,.dll): solist junk.o libname.def			@@\

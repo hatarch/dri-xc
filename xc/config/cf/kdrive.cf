@@ -28,6 +28,9 @@ XCOMM $XConsortium: $
 #ifndef XItsyServer
 #define XItsyServer	NO
 #endif
+#ifndef XvesaServer
+#define XvesaServer	NO
+#endif
 
 #if XItsyServer
 #include <itsy.cf>
@@ -42,6 +45,9 @@ XCOMM $XConsortium: $
 #endif
 #ifndef BuildPseudo8
 #define BuildPseudo8	NO
+#endif
+#ifndef BuildRender
+#define BuildRender	YES
 #endif
 
 /*

@@ -235,7 +235,7 @@ typedef struct	_XkbSrvLedInfo {
 
 #define XkbAX_KRGMask	 (XkbSlowKeysMask|XkbBounceKeysMask)
 #define	XkbAllFilteredEventsMask \
-			(XkbAccessXKeysMask|XkbRepeatKeysMask|XkbAX_KRGMask)
+	(XkbAccessXKeysMask|XkbRepeatKeysMask|XkbMouseKeysAccelMask|XkbAX_KRGMask)
 
 /***====================================================================***/
 

@@ -481,7 +481,10 @@ static int MakeDECnetConnection (phostname, iagent, retries,
 
 
 #ifdef UNIXCONN
+
+#ifndef __CYGWIN__ /* causes conflicts with cygwin headers */
 #include <sys/un.h>
+#endif
 
 #ifndef CSDPS_UNIX_PATH
 #ifdef hpux

@@ -2,7 +2,7 @@ XCOMM $TOG: Imakefile /main/85 1998/02/26 17:14:44 kaleb $
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/programs/Imakefile,v 3.29 2000/06/15 20:49:59 dawes Exp $
+XCOMM $XFree86: xc/programs/Imakefile,v 3.30 2000/09/18 19:03:39 mvojkovi Exp $
 #define IHaveSubdirs
 #define PassCDebugFlags CDEBUGFLAGS="$(CDEBUGFLAGS)"
 
@@ -46,6 +46,9 @@ XFINDPROXYSRCDIR = xfindproxy
 #if BuildXF86VidModeExt
     XGAMMASRCDIR = xgamma
 #endif
+#if BuildXvExt
+    XVINFOSRCDIR = xvinfo
+#endif
      XHOSTSRCDIR = xhost
 #if BuildPlugin
        XRXSRCDIR = xrx
@@ -84,8 +87,9 @@ SUBDIRS = \
 	xrefresh $(XRXSRCDIR) xset \
 	xsetroot $(XSMSRCDIR) xstdcmap xsetmode xsetpointer \
 	$(XTERMSRCDIR) $(XVIDTUNESRCDIR) xwd xwininfo xwud \
-	$(XPMCLIENTDIRS) \
-	$(XSSRCDIR) $(XASSRCDIR) $(LBXPROXYSRCDIR) $(SCRIPTSDIR)
+	$(XPMCLIENTDIRS) $(XVINFOSRCDIR) \
+	$(XSSRCDIR) $(XASSRCDIR) $(LBXPROXYSRCDIR) $(SCRIPTSDIR) \
+	glxinfo
 #endif
 
 MakeSubdirs($(SUBDIRS))
