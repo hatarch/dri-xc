@@ -625,16 +625,6 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
    case GL_TEXTURE_2D:      
       FLUSH_BATCH(imesa);
       imesa->new_state |= I810_NEW_TEXTURE;
-      imesa->dirty |= I810_UPLOAD_CTX;
-      if (ctx->Texture.CurrentUnit == 0) {
-	 imesa->Setup[I810_CTXREG_MT] &= ~MT_TEXEL0_ENABLE;
-	 if (state)
-	    imesa->Setup[I810_CTXREG_MT] |= MT_TEXEL0_ENABLE;
-      } else {
-	 imesa->Setup[I810_CTXREG_MT] &= ~MT_TEXEL1_ENABLE;
-	 if (state)
-	    imesa->Setup[I810_CTXREG_MT] |= MT_TEXEL1_ENABLE;
-      }
       break;
    case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( imesa );
