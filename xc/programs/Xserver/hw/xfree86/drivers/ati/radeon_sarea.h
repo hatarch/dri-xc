@@ -148,6 +148,8 @@ struct radeon_viewport_state {
    unsigned int se_vport_yoffset;
    unsigned int se_vport_zscale;
    unsigned int se_vport_zoffset;
+   unsigned int se_zbias_factor;
+   unsigned int se_zbias_constant;
 };
 
 struct radeon_setup_state {

@@ -1509,6 +1509,8 @@
 #define RADEON_SE_VPORT_YOFFSET             0x1da4
 #define RADEON_SE_VPORT_ZSCALE              0x1da8
 #define RADEON_SE_VPORT_ZOFFSET             0x1dac
+#define RADEON_SE_ZBIAS_FACTOR              0x1db0
+#define RADEON_SE_ZBIAS_CONSTANT            0x1db4
 
 				/* Registers for CP and Microcode Engine */
 #define RADEON_CP_ME_RAM_ADDR               0x07d4
