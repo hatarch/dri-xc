@@ -8,6 +8,7 @@ static void TAG(emit)( GLcontext *ctx,
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
    GLfloat (*tc0)[4], (*tc1)[4], *fog;
    GLubyte (*col)[4], (*spec)[4];
+   GLuint t0 = mmesa->tmu_source[0];
    GLuint tc0_stride, tc1_stride, col_stride, spec_stride, fog_stride;
    GLuint tc0_size;
    GLfloat (*proj)[4] = VB->ProjectedClipPtr->data; 
@@ -18,10 +19,10 @@ static void TAG(emit)( GLcontext *ctx,
    int i;
 
    if (IND & MGA_TEX0_BIT) {
-      tc0_stride = VB->TexCoordPtr[0]->stride;
-      tc0 = VB->TexCoordPtr[0]->data;
+      tc0_stride = VB->TexCoordPtr[t0]->stride;
+      tc0 = VB->TexCoordPtr[t0]->data;
       if (IND & MGA_PTEX_BIT)
-	 tc0_size = VB->TexCoordPtr[0]->size;
+	 tc0_size = VB->TexCoordPtr[t0]->size;
    }
 
    if (IND & MGA_TEX1_BIT) {
@@ -171,16 +172,19 @@ static GLboolean TAG(check_tex_sizes)( GLcontext *ctx )
    }
    
    if (IND & MGA_TEX0_BIT) {
+      mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+      GLuint t0 = mmesa->tmu_source[0];
+      
       struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
       if (IND & MGA_TEX1_BIT) {
 	 if (VB->TexCoordPtr[1]->size == 4) {
 	    FALLBACK( MGA_CONTEXT(ctx), MGA_FALLBACK_TEXTURE, GL_TRUE );
 	    return GL_FALSE;
 	 }
-	 if (VB->TexCoordPtr[0] == 0)
-	    VB->TexCoordPtr[0] = VB->TexCoordPtr[1];
+/*  	 if (VB->TexCoordPtr[0] == 0) */
+/*  	    VB->TexCoordPtr[0] = VB->TexCoordPtr[1]; */
       }
-      if (VB->TexCoordPtr[0]->size == 4) {
+      if (VB->TexCoordPtr[t0]->size == 4) {
 	 if (IND & MGA_TEX1_BIT) 
 	    FALLBACK( MGA_CONTEXT(ctx), MGA_FALLBACK_TEXTURE, GL_TRUE );
 	 return GL_FALSE;

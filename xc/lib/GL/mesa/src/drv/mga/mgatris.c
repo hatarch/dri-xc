@@ -180,8 +180,8 @@ static __inline__ void mga_draw_point( mgaContextPtr mmesa,
 
 
 static __inline__ void mga_draw_line( mgaContextPtr mmesa,
-				       mgaVertexPtr v0,
-				       mgaVertexPtr v1 )
+				      mgaVertexPtr v0,
+				      mgaVertexPtr v1 )
 {
    GLuint vertsize = mmesa->vertsize;
    GLuint *vb = mgaAllocDmaLow( mmesa, 6 * 4 * vertsize );
@@ -198,11 +198,20 @@ static __inline__ void mga_draw_line( mgaContextPtr mmesa,
 
    dx = v0->v.x - v1->v.x;
    dy = v0->v.y - v1->v.y;
-
+   
    ix = width * .5; iy = 0;
    if (dx * dx > dy * dy) {
       iy = ix; ix = 0;
    }
+
+/*     fprintf(stderr, "%s width %f/%f/%f min %f max %f ix %f iy %f\n",  */
+/*  	   __FUNCTION__, width,  */
+/*  	   mmesa->glCtx->Line.Width, */
+/*  	   mmesa->glCtx->Line._Width, */
+/*  	   mmesa->glCtx->Const.MinLineWidth, */
+/*  	   mmesa->glCtx->Const.MaxLineWidth, */
+/*  	   ix, iy ); */
+
   
    *(float *)&vb[0] = v0->v.x - ix;
    *(float *)&vb[1] = v0->v.y - iy;
@@ -263,8 +272,8 @@ do {						\
 #define QUAD( a, b, c, d )			\
 do {						\
    if (DO_FALLBACK) {				\
-      mmesa->draw_tri( mmesa, a, c, d );	\
-      mmesa->draw_tri( mmesa, c, b, d );	\
+      mmesa->draw_tri( mmesa, a, b, d );	\
+      mmesa->draw_tri( mmesa, b, c, d );	\
    } else {					\
       mga_draw_quad( mmesa, a, b, c, d );	\
    }						\
@@ -304,10 +313,10 @@ mga_translate_vertex( GLcontext *ctx, const mgaVertex *src, SWvertex *dst)
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   dst->win[0] = src->v.x;
-   dst->win[1] = src->v.y;
-   dst->win[2] = src->v.z;
-   dst->win[3] = src->v.oow;
+   dst->win[0] =   src->v.x - mmesa->drawX - SUBPIXEL_X;
+   dst->win[1] = - src->v.y + mmesa->driDrawable->h + mmesa->drawY + SUBPIXEL_Y;
+   dst->win[2] =   src->v.z / mmesa->depth_scale;
+   dst->win[3] =   src->v.oow;
       
    dst->color[0] = src->v.color.red;
    dst->color[1] = src->v.color.green;
@@ -421,7 +430,7 @@ static struct {
 #define VERT_X(_v) _v->v.x
 #define VERT_Y(_v) _v->v.y
 #define VERT_Z(_v) _v->v.z
-#define AREA_IS_CCW( a ) (a < 0)
+#define AREA_IS_CCW( a ) (a > 0)
 #define GET_VERTEX(e) (mmesa->verts + (e<<mmesa->vertex_stride_shift))
 #define VERT_SET_RGBA( v, c )  MGA_COLOR( v->ub4[4], c )
 #define VERT_COPY_RGBA( v0, v1 ) v0->ui[4] = v1->ui[4]
@@ -764,7 +773,8 @@ static void mgaFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 #define TRI_FALLBACK (DD_TRI_SMOOTH | DD_TRI_UNFILLED)
 #define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK| \
                             DD_TRI_STIPPLE)
-#define ANY_RASTER_FLAGS (DD_FLATSHADE|DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET)
+#define ANY_RASTER_FLAGS (DD_FLATSHADE|DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET| \
+                          DD_TRI_UNFILLED)
 
 static void mgaChooseRenderState(GLcontext *ctx)
 {
@@ -887,7 +897,8 @@ static void mgaRasterPrimitive( GLcontext *ctx, GLenum prim )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+/*     fprintf(stderr, "%s %s\n", __FUNCTION__,  */
+/*  	   gl_lookup_enum_by_nr( prim )); */
 
    FLUSH_BATCH( mmesa );
    mmesa->raster_primitive = prim;

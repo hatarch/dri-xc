@@ -559,8 +559,8 @@ void mgaUpdateCull( GLcontext *ctx )
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
       if (ctx->Polygon.FrontFace != GL_CCW)
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
-      if (mmesa->vertex_format & MGA_TEX1_BIT) 
-	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE); /* why??? */
+      if (mmesa->vertex_format & MGA_T2) 
+	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE); /* warp bug? */
    }
 
    mmesa->Setup[MGA_CTXREG_WFLAG] = mode;
@@ -762,7 +762,7 @@ static void mgaCalcViewport( GLcontext *ctx )
    /* See also mga_translate_vertex.
     */
    m[MAT_SX] =   v[MAT_SX];
-   m[MAT_TX] =   v[MAT_TX] + SUBPIXEL_X;
+   m[MAT_TX] =   v[MAT_TX] + mmesa->drawX + SUBPIXEL_X;
    m[MAT_SY] = - v[MAT_SY];
    m[MAT_TY] = - v[MAT_TY] + mmesa->driDrawable->h + mmesa->drawY + SUBPIXEL_Y;
    m[MAT_SZ] =   v[MAT_SZ] * mmesa->depth_scale;

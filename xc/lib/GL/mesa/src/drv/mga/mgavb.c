@@ -62,18 +62,6 @@ do {						\
 
 typedef void (*emit_func)( GLcontext *, GLuint, GLuint, void *, GLuint );
 
-static struct {
-   emit_func	        emit;
-   interp_func		interp;
-   copy_pv_func	        copy_pv;
-   GLboolean           (*check_tex_sizes)( GLcontext *ctx );
-   GLuint               vertsize;
-   GLuint               vertex_stride_shift;
-   GLuint               vc_format;
-} setup_tab[MGA_MAX_SETUP];
-
-
-
 static void copy_pv_rgba4_spec5( GLcontext *ctx, GLuint edst, GLuint esrc )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
@@ -94,6 +82,29 @@ static void copy_pv_rgba4( GLcontext *ctx, GLuint edst, GLuint esrc )
    mgaVertex *src = (mgaVertex *)(mgaverts + (esrc << shift));
    dst->ui[4] = src->ui[4];
 }
+
+
+
+#define MGA_TEX1_BIT       0x1
+#define MGA_TEX0_BIT       0x2	
+#define MGA_RGBA_BIT       0x4
+#define MGA_SPEC_BIT       0x8
+#define MGA_FOG_BIT	   0x10
+#define MGA_XYZW_BIT       0x20
+#define MGA_PTEX_BIT       0x40
+#define MGA_MAX_SETUP      0x80
+
+static struct {
+   emit_func	        emit;
+   interp_func		interp;
+   copy_pv_func	        copy_pv;
+   GLboolean           (*check_tex_sizes)( GLcontext *ctx );
+   GLuint               vertsize;
+   GLuint               vertex_stride_shift;
+   GLuint               vc_format;
+} setup_tab[MGA_MAX_SETUP];
+
+
 
 
 #define IND (MGA_XYZW_BIT|MGA_RGBA_BIT)
