@@ -444,6 +444,7 @@ convertPalette(FxU32 data[256], const struct gl_color_table *table)
 }
 
 
+
 void
 fxDDTexPalette(GLcontext * ctx, struct gl_texture_object *tObj)
 {
@@ -486,10 +487,10 @@ fxDDTexUseGlbPalette(GLcontext * ctx, GLboolean state)
     if (state) {
         fxMesa->haveGlobalPaletteTexture = 1;
 
-        FX_grTexDownloadTable(fxMesa, GR_TMU0, GR_TEXTABLE_PALETTE,
+        FX_grTexDownloadTable(fxMesa, GR_TMU0, GR_TEXTABLE_PALETTE_6666_EXT,
                               &(fxMesa->glbPalette));
         if (fxMesa->haveTwoTMUs)
-            FX_grTexDownloadTable(fxMesa, GR_TMU1, GR_TEXTABLE_PALETTE,
+            FX_grTexDownloadTable(fxMesa, GR_TMU1, GR_TEXTABLE_PALETTE_6666_EXT,
                                   &(fxMesa->glbPalette));
     }
     else {
@@ -1017,10 +1018,12 @@ fxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
     }
 
     if (ti->validated && ti->isInTM)
-        /* Don't use this, it's very broken.  Download whole image for now.
-           fxTMReloadSubMipMapLevel(ctx, texObj, level, yoffset, height);
-         */
+        /* Don't use this, it's very broken.  Download whole image for now.*/
+#if 0
+        fxTMReloadSubMipMapLevel(ctx, texObj, level, yoffset, height);
+#else
         fxTMReloadMipMapLevel(ctx, texObj, level);
+#endif
     else
         fxTexInvalidate(ctx, texObj);
 

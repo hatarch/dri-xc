@@ -341,9 +341,9 @@ fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
             if (MESA_VERBOSE & VERBOSE_DRIVER) {
                 fprintf(stderr, "fxmesa: uploading texture palette\n");
             }
-            FX_grTexDownloadTable_NoLock(GR_TMU0, GR_TEXTABLE_PALETTE,
+            FX_grTexDownloadTable_NoLock(GR_TMU0, GR_TEXTABLE_PALETTE_6666_EXT,
                                          &(ti->palette));
-            FX_grTexDownloadTable_NoLock(GR_TMU1, GR_TEXTABLE_PALETTE,
+            FX_grTexDownloadTable_NoLock(GR_TMU1, GR_TEXTABLE_PALETTE_6666_EXT,
                                          &(ti->palette));
         }
 
@@ -370,7 +370,7 @@ fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
             if (MESA_VERBOSE & VERBOSE_DRIVER) {
                 fprintf(stderr, "fxmesa: uploading texture palette\n");
             }
-            FX_grTexDownloadTable_NoLock(tmu, GR_TEXTABLE_PALETTE,
+            FX_grTexDownloadTable_NoLock(tmu, GR_TEXTABLE_PALETTE_6666_EXT,
                                          &(ti->palette));
         }
 
@@ -709,7 +709,7 @@ fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
             if (MESA_VERBOSE & VERBOSE_DRIVER) {
                 fprintf(stderr, "fxmesa: uploading texture palette TMU0\n");
             }
-            FX_grTexDownloadTable_NoLock(tmu0, GR_TEXTABLE_PALETTE,
+            FX_grTexDownloadTable_NoLock(tmu0, GR_TEXTABLE_PALETTE_6666_EXT,
                                          &(ti0->palette));
         }
 
@@ -717,7 +717,7 @@ fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
             if (MESA_VERBOSE & VERBOSE_DRIVER) {
                 fprintf(stderr, "fxmesa: uploading texture palette TMU1\n");
             }
-            FX_grTexDownloadTable_NoLock(tmu1, GR_TEXTABLE_PALETTE,
+            FX_grTexDownloadTable_NoLock(tmu1, GR_TEXTABLE_PALETTE_6666_EXT,
                                          &(ti1->palette));
         }
     }
