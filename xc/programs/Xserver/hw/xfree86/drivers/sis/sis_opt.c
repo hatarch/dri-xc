@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_opt.c,v 1.29 2003/08/28 13:30:21 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_opt.c,v 1.31 2003/09/04 15:32:44 twini Exp $ */
 /*
  * SiS driver option evaluation
  *
@@ -329,8 +329,13 @@ SiSOptions(ScrnInfoPtr pScrn)
     pSiS->CRT1gamma = TRUE;
     pSiS->CRT2gamma = TRUE;
     pSiS->enablesisctrl = FALSE;
-    pSiS->XvDefBri = 0;
-    pSiS->XvDefCon = 4;
+    if((pSiS->VGAEngine == SIS_300_VGA) || (pSiS->VGAEngine == SIS_315_VGA)) {
+       pSiS->XvDefBri = 10;
+       pSiS->XvDefCon = 5;
+    } else {
+       pSiS->XvDefBri = 0;
+       pSiS->XvDefCon = 4;
+    }
     pSiS->XvDefHue = 0; 
     pSiS->XvDefSat = 0;
     pSiS->XvDefDisableGfx = FALSE;
@@ -345,6 +350,8 @@ SiSOptions(ScrnInfoPtr pScrn)
     pSiS->XvChromaMax = 0x000101ff;
     pSiS->GammaBriR = pSiS->GammaBriG = pSiS->GammaBriB = 1000;
     pSiS->GammaPBriR = pSiS->GammaPBriG = pSiS->GammaPBriB = 1000;
+    pSiS->HideHWCursor = FALSE;
+    pSiS->HWCursorIsVisible = FALSE;
 #ifdef SISMERGED
     pSiS->MergedFB = FALSE;
     pSiS->CRT2Position = sisRightOf;

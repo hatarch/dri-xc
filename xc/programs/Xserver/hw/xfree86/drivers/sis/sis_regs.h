@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_regs.h,v 1.21 2003/06/10 16:44:20 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_regs.h,v 1.22 2003/09/04 15:32:44 twini Exp $ */
 /*
  * 2D Acceleration for SiS300, SiS540, SiS630, SiS730, SiS530, SiS620
  *
@@ -93,6 +93,7 @@
 #define CAPTUREOFFSET   0x00
 #define VIDEOOFFSET     0x02
 #define COLREGOFFSET    0x48
+#define PELMASKOFFSET   0x46
 
 #define SISAR       pSiS->RelIO + AROFFSET
 #define SISARR      pSiS->RelIO + ARROFFSET
@@ -113,7 +114,7 @@
 #define SISCOLDATA  pSiS->RelIO + COLREGOFFSET + 1
 #define SISCOL2IDX  SISPART5
 #define SISCOL2DATA SISPART5 + 1
-
+#define SISPEL      pSiS->RelIO + PELMASKOFFSET
 
 #define vc_index_offset    CAPTUREOFFSET  /* Video capture - unused */
 #define vc_data_offset     (CAPTUREOFFSET + 1)

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis.h,v 1.54 2003/08/29 08:50:54 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis.h,v 1.60 2003/09/09 10:29:01 twini Exp $ */
 /*
  * Main global data and definitions
  *
@@ -35,8 +35,8 @@
 #define UNLOCK_ALWAYS
 
 #define SISDRIVERVERSIONYEAR    3
-#define SISDRIVERVERSIONMONTH   8
-#define SISDRIVERVERSIONDAY     28
+#define SISDRIVERVERSIONMONTH   9
+#define SISDRIVERVERSIONDAY     9
 #define SISDRIVERREVISION       1
 
 #define SISDRIVERIVERSION (SISDRIVERVERSIONYEAR << 16) | (SISDRIVERVERSIONMONTH << 8) \
@@ -801,7 +801,7 @@ typedef struct {
     Atom		xv_QVF, xv_QVV, xv_USD, xv_SVF, xv_QDD, xv_TAF, xv_TSA, xv_TEE, xv_GSF;
     Atom		xv_TTE, xv_TCO, xv_TCC, xv_TCF, xv_TLF, xv_CMD, xv_CMDR, xv_CT1, xv_SGA;
     Atom		xv_GDV, xv_GHI, xv_OVR, xv_GBI, xv_TXS, xv_TYS, xv_CFI, xv_COC, xv_COF;
-    Atom		xv_YFI, xv_GSS, xv_BRR, xv_BRG, xv_BRB, xv_PBR, xv_PBG, xv_PBB;
+    Atom		xv_YFI, xv_GSS, xv_BRR, xv_BRG, xv_BRB, xv_PBR, xv_PBG, xv_PBB, xv_SHC;
     BOOLEAN		xv_sisdirectunlocked;
     unsigned long	xv_sd_result;
     int			CRT1isoff;
@@ -830,7 +830,6 @@ typedef struct {
     CARD32		colorKey;
     CARD32		MiscFlags;
     int			UsePanelScaler;
-    Time		AccelRenderTime;
     FBLinearPtr		AccelLinearScratch;
     void		(*AccelRenderCallback)(ScrnInfoPtr);
     float		zClearVal;
@@ -846,6 +845,8 @@ typedef struct {
     CARD32 *            CurARGBDest;
     int			GammaBriR, GammaBriG, GammaBriB;
     int			GammaPBriR, GammaPBriG, GammaPBriB;
+    Bool		HideHWCursor;  /* Custom application */
+    Bool		HWCursorIsVisible;
 #ifdef SISMERGED
     Bool		MergedFB;
     SiSScrn2Rel		CRT2Position;

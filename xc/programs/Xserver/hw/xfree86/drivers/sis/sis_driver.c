@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_driver.c,v 1.118 2003/08/28 13:21:08 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_driver.c,v 1.125 2003/09/09 13:33:50 twini Exp $ */
 /*
  * Copyright 2001, 2002, 2003 by Thomas Winischhofer, Vienna, Austria.
  *
@@ -26,7 +26,7 @@
  * Author: Thomas Winischhofer <thomas@winischhofer.net>
  *		- driver entirely rewritten, only basic structure taken from old code
  *		  (except sis_dri.c, sis_shadow.c and parts of sis_dga.c;
- *		  these were taken over)
+ *		  these were taken over; sis_dri.c was slightly adapted)
  *              - 315 series (315/550/650/651/M650/661FX/M661FX/740/741) support
  *		- Xabre series (330) support
  *              - new mode switching code for 300, 315 and 330 series
@@ -156,7 +156,8 @@ Bool           SISCycleCRT2Type(int scrnIndex, DisplayModePtr mode);
 static void SiSDumpModeInfo(ScrnInfoPtr pScrn, DisplayModePtr mode);
 #endif
 
-/* TW: New mode switching functions */
+/* Mode switching functions */
+extern int      SiSTranslateToVESA(ScrnInfoPtr pScrn, int modenumber);
 extern BOOLEAN 	SiSBIOSSetMode(SiS_Private *SiS_Pr, PSIS_HW_DEVICE_INFO HwDeviceExtension,
                                ScrnInfoPtr pScrn, DisplayModePtr mode, BOOLEAN IsCustom);
 extern BOOLEAN  SiSSetMode(SiS_Private *SiS_Pr, PSIS_HW_DEVICE_INFO HwDeviceExtension,
@@ -239,7 +240,7 @@ static SymTabRec SISChipsets[] = {
     { PCI_CHIP_SIS315H,     "SIS315H" },
     { PCI_CHIP_SIS315PRO,   "SIS315PRO" },
     { PCI_CHIP_SIS550,	    "SIS550" },
-    { PCI_CHIP_SIS650,      "SIS650/M650/651/652/M652/661FX/M661FX/740/741" },
+    { PCI_CHIP_SIS650,      "SIS650/M650/651/661FX/M661FX/740/741" },
     { PCI_CHIP_SIS330,      "SIS330(Xabre)" },
 #if 0
     { PCI_CHIP_SIS660,      "SIS660/M660/760/M760" },
@@ -327,9 +328,6 @@ static const char *ddcSymbols[] = {
     "xf86SetDDCproperties",
     "xf86InterpretEDID",
     "xf86DoEDID_DDC1",
-#ifdef SISI2C
-    "xf86DoEDID_DDC2",
-#endif
     NULL
 };
 
@@ -416,7 +414,7 @@ sisSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 {
     static Bool setupDone = FALSE;
 
-    if (!setupDone) {
+    if(!setupDone) {
         setupDone = TRUE;
         xf86AddDriver(&SIS, module, 0);
         LoaderRefSymLists(vgahwSymbols, fbSymbols, xaaSymbols,
@@ -429,7 +427,7 @@ sisSetup(pointer module, pointer opts, int *errmaj, int *errmin)
         return (pointer)TRUE;
     } 
 
-    if (errmaj) *errmaj = LDR_ONCEONLY;
+    if(errmaj) *errmaj = LDR_ONCEONLY;
     return NULL;
 }
 
@@ -462,7 +460,7 @@ SISFreeRec(ScrnInfoPtr pScrn)
     SISEntPtr pSiSEnt = NULL;
 #endif
 
-    /* TW: Just to make sure... */
+    /* Just to make sure... */
     if(!pSiS) return;
     
 #ifdef SISDUALHEAD
@@ -476,10 +474,10 @@ SISFreeRec(ScrnInfoPtr pScrn)
 #ifdef SISDUALHEAD
     if(pSiSEnt) {
       if(!pSiS->SecondHead) {
-          /* TW: Free memory only if we are first head; in case of an error
-	   *     during init of the second head, the server will continue -
-	   *     and we need the BIOS image and SiS_Private for the first
-	   *     head.
+          /* Free memory only if we are first head; in case of an error
+	   * during init of the second head, the server will continue -
+	   * and we need the BIOS image and SiS_Private for the first
+	   * head.
 	   */
 	  if(pSiSEnt->BIOS) xfree(pSiSEnt->BIOS);
           pSiSEnt->BIOS = pSiS->BIOS = NULL;
@@ -745,22 +743,6 @@ static void
 SISIdentify(int flags)
 {
     xf86PrintChipsets(SIS_NAME, "driver for SiS chipsets", SISChipsets);
-}
-
-static void
-SIS1bppColorMap(ScrnInfoPtr pScrn)
-{
-   SISPtr pSiS = SISPTR(pScrn);
-
-   outSISREG(SISCOLIDX, 0x00);
-   outSISREG(SISCOLDATA, 0x00);
-   outSISREG(SISCOLDATA, 0x00);
-   outSISREG(SISCOLDATA, 0x00);
-
-   outSISREG(SISCOLIDX, 0x3f);
-   outSISREG(SISCOLDATA, 0x3f);
-   outSISREG(SISCOLDATA, 0x3f);
-   outSISREG(SISCOLDATA, 0x3f);
 }
 
 #if 0
@@ -1059,8 +1041,8 @@ SiSSetSyncRangeFromEdid(ScrnInfoPtr pScrn, int flag)
 
    } else {  /* Vrefresh */
 
-      for (i = 0; i < 4; i++) {
-         if (ddc->det_mon[i].type == DS_RANGES) {
+      for(i = 0; i < 4; i++) {
+         if(ddc->det_mon[i].type == DS_RANGES) {
             mon->nVrefresh = 1;
             mon->vrefresh[0].lo = ddc->det_mon[i].section.ranges.min_v;
             mon->vrefresh[0].hi = ddc->det_mon[i].section.ranges.max_v;
@@ -1104,7 +1086,7 @@ SiSSetSyncRangeFromEdid(ScrnInfoPtr pScrn, int flag)
     }
 }
 
-/* TW: Some helper functions for MergedFB mode */
+/* Some helper functions for MergedFB mode */
 
 #ifdef SISMERGED
 
@@ -1143,9 +1125,9 @@ SiSStrToRanges(range *r, char *s)
      case 0:
         if(strnum == NULL) break;
         if(strnum != NULL) sscanf(strnum,"%f",&num);
-        if(gotdash)
+        if(gotdash) {
            r[rangenum - 1].hi = num;
-        else {
+        } else {
            r[rangenum].lo = num;
            r[rangenum].hi = num;
            rangenum++;
@@ -1464,88 +1446,54 @@ SiSUpdateXineramaScreenInfo(ScrnInfoPtr pScrn1)
 
     }
 
-    /* leftof
-
-        V 1:
-        CRT2: 	x = 0
-		y = 0
-		w = (maxCRT2 X)
-		h = (virtual Y)
-	CRT1:   x = (virtual X) - (maxCRT1 X)
-		y = 0
-		w = (maxCRT1 X)
-		h = (virtual Y)
-
-	V 2:
-       	CRT2: 	x = 0
-		y = 0
-		w = max CRT2 mode X
-		h = virtual Y size
-	CRT1:   x = (max) CRT2 mode X von dem Metamode, wo CRT1 mode maximal breit ist
-		y = 0
-		w = max CRT1 mode X
-		h = virtual Y size
-
-	V 3:  (current)
-	CRT1:   x = (maxCRT2 X von dem MMode, wo maxCRT1 X)
-		y = 0
-		w = (virtual X) - x
-		h = (virtual Y)
-        CRT2: 	x = 0
-		y = 0
-		w = (virtual X) - (maxCRT1 X von dem MMode, wo maxCRT2 X)
-		h = (virtual Y)
-
-    */
-
     switch(pSiS->CRT2Position) {
-    case sisLeftOf:								/* V 1 */
-       x1 = min(pSiS->maxCRT1_X2, pScrn1->virtualX - pSiS->maxCRT1_X1);		/* pScrn1->virtualX - pSiS->maxCRT1_X1; */
+    case sisLeftOf:
+       x1 = min(pSiS->maxCRT1_X2, pScrn1->virtualX - pSiS->maxCRT1_X1);
        if(x1 < 0) x1 = 0;
-       y1 = 0;									/* 0; */
-       w1 = pScrn1->virtualX - x1;						/* pSiS->maxCRT1_X1; */
-       h1 = pScrn1->virtualY;							/* pScrn1->virtualY; */
-       x2 = 0;									/* 0; */
-       y2 = 0;									/* 0; */
-       w2 = max(pSiS->maxCRT2_X2, pScrn1->virtualX - pSiS->maxCRT2_X1); 	/* pSiS->maxCRT2_X2; */
+       y1 = 0;
+       w1 = pScrn1->virtualX - x1;
+       h1 = pScrn1->virtualY;
+       x2 = 0;
+       y2 = 0;
+       w2 = max(pSiS->maxCRT2_X2, pScrn1->virtualX - pSiS->maxCRT2_X1);
        if(w2 > pScrn1->virtualX) w2 = pScrn1->virtualX;
-       h2 = pScrn1->virtualY; 							/* pScrn1->virtualY; */
+       h2 = pScrn1->virtualY;
        break;
     case sisRightOf:
-       x1 = 0;									/* 0; */
-       y1 = 0;									/* 0; */
-       w1 = max(pSiS->maxCRT1_X1, pScrn1->virtualX - pSiS->maxCRT1_X2);		/* pSiS->maxCRT1_X1; */
+       x1 = 0;
+       y1 = 0;
+       w1 = max(pSiS->maxCRT1_X1, pScrn1->virtualX - pSiS->maxCRT1_X2);
        if(w1 > pScrn1->virtualX) w1 = pScrn1->virtualX;
-       h1 = pScrn1->virtualY;							/* pScrn1->virtualY; */
-       x2 = min(pSiS->maxCRT2_X1, pScrn1->virtualX - pSiS->maxCRT2_X2);		/* pScrn1->virtualX - pSiS->maxCRT2_X2; */
+       h1 = pScrn1->virtualY;
+       x2 = min(pSiS->maxCRT2_X1, pScrn1->virtualX - pSiS->maxCRT2_X2);
        if(x2 < 0) x2 = 0;
-       y2 = 0;									/* 0; */
-       w2 = pScrn1->virtualX - x2;						/* pSiS->maxCRT2_X2; */
-       h2 = pScrn1->virtualY;							/* pScrn1->virtualY; */
+       y2 = 0;
+       w2 = pScrn1->virtualX - x2;
+       h2 = pScrn1->virtualY;
        break;
     case sisAbove:
-       x1 = 0;									/* 0; */
-       y1 = min(pSiS->maxCRT1_Y2, pScrn1->virtualY - pSiS->maxCRT1_Y1);		/* pScrn1->virtualY - pSiS->maxCRT1_Y1; */
+       x1 = 0;
+       y1 = min(pSiS->maxCRT1_Y2, pScrn1->virtualY - pSiS->maxCRT1_Y1);
        if(y1 < 0) y1 = 0;
-       w1 = pScrn1->virtualX;							/* pScrn1->virtualX; */
-       h1 = pScrn1->virtualY - y1;						/* pSiS->maxCRT1_Y1; */
-       x2 = 0;									/* 0; */
-       y2 = 0;									/* 0; */
-       w2 = pScrn1->virtualX;							/* pScrn1->virtualX; */
-       h2 = max(pSiS->maxCRT2_Y2, pScrn1->virtualY - pSiS->maxCRT2_Y1);		/* pSiS->maxCRT2_Y2; */
+       w1 = pScrn1->virtualX;
+       h1 = pScrn1->virtualY - y1;
+       x2 = 0;
+       y2 = 0;
+       w2 = pScrn1->virtualX;
+       h2 = max(pSiS->maxCRT2_Y2, pScrn1->virtualY - pSiS->maxCRT2_Y1);
        if(h2 > pScrn1->virtualY) h2 = pScrn1->virtualY;
        break;
     case sisBelow:
-       x1 = 0;									/* 0; */
-       y1 = 0;									/* 0; */
-       w1 = pScrn1->virtualX;							/* pScrn1->virtualX; */
-       h1 = max(pSiS->maxCRT1_Y1, pScrn1->virtualY - pSiS->maxCRT1_Y2);		/* pSiS->maxCRT1_Y1; */
+       x1 = 0;
+       y1 = 0;
+       w1 = pScrn1->virtualX;
+       h1 = max(pSiS->maxCRT1_Y1, pScrn1->virtualY - pSiS->maxCRT1_Y2);
        if(h1 > pScrn1->virtualY) h1 = pScrn1->virtualY;
-       x2 = 0;									/* 0; */
-       y2 = min(pSiS->maxCRT2_Y1, pScrn1->virtualY - pSiS->maxCRT2_Y2);		/* pScrn1->virtualY - pSiS->maxCRT2_Y2; */
+       x2 = 0;
+       y2 = min(pSiS->maxCRT2_Y1, pScrn1->virtualY - pSiS->maxCRT2_Y2);
        if(y2 < 0) y2 = 0;
-       w2 = pScrn1->virtualX;							/* pScrn1->virtualX; */
-       h2 = pScrn1->virtualY - y2;						/* pSiS->maxCRT2_Y2; */
+       w2 = pScrn1->virtualX;
+       h2 = pScrn1->virtualY - y2;
        break;
     default:
        xf86DrvMsg(pScrn1->scrnIndex, X_ERROR,
@@ -1862,12 +1810,14 @@ SiSXineramaExtensionInit(ScrnInfoPtr pScrn)
           return;
        }
 
+#ifdef PANORAMIX
        if(!noPanoramiXExtension) {
           xf86DrvMsg(pScrn->scrnIndex, X_INFO,
        	     "Xinerama active, not initializing SiS Pseudo-Xinerama\n");
           SiSnoPanoramiXExtension = TRUE;
           return;
        }
+#endif
 
        if(SiSnoPanoramiXExtension) {
           xf86DrvMsg(pScrn->scrnIndex, X_INFO,
@@ -1929,6 +1879,27 @@ SiSXineramaExtensionInit(ScrnInfoPtr pScrn)
 
 }
 #endif  /* End of PseudoXinerama */
+
+static void
+SiSFreeCRT2Structs(SISPtr pSiS)
+{
+    if(pSiS->CRT2pScrn) {
+       if(pSiS->CRT2pScrn->modes) {
+          while(pSiS->CRT2pScrn->modes)
+  	     xf86DeleteMode(&pSiS->CRT2pScrn->modes, pSiS->CRT2pScrn->modes);
+       }
+       if(pSiS->CRT2pScrn->monitor) {
+          if(pSiS->CRT2pScrn->monitor->Modes) {
+             while(pSiS->CRT2pScrn->monitor->Modes)
+  	        xf86DeleteMode(&pSiS->CRT2pScrn->monitor->Modes, pSiS->CRT2pScrn->monitor->Modes);
+	  }
+	  if(pSiS->CRT2pScrn->monitor->DDC) xfree(pSiS->CRT2pScrn->monitor->DDC);
+	  xfree(pSiS->CRT2pScrn->monitor);
+       }
+       xfree(pSiS->CRT2pScrn);
+       pSiS->CRT2pScrn = NULL;
+   }
+}
 
 #endif	/* End of MergedFB helpers */
 
@@ -2064,8 +2035,6 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     unsigned long int i;
     int temp;
     ClockRangePtr clockRanges;
-    char *mod = NULL;
-    const char *Sym = NULL;
     int pix24flags;
 #ifdef SISDUALHEAD
     SISEntPtr pSiSEnt = NULL;
@@ -2078,6 +2047,21 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
     vbeInfoPtr pVbe;
     VbeInfoBlock *vbe;
+
+    static const char *exceedlcdstr = "Not using mode \"%s\" (exceeds LCD panel dimension)\n";
+    static const char *nointerlacestr = "Not using mode \"%s\" (interlace not supported on CRT2)\n";
+    static const char *ddcsstr = "CRT%d DDC monitor info: ************************************\n";
+    static const char *ddcestr = "End of CRT%d DDC monitor info ******************************\n";
+    static const char *subshstr = "Substituting missing CRT%d monitor HSync data by DDC data\n";
+    static const char *subsvstr = "Substituting missing CRT%d monitor VRefresh data by DDC data\n";
+#ifdef SISMERGED
+    static const char *mergeddisstr = "MergedFB mode disabled";
+    static const char *modesforstr = "Modes for CRT%d: *********************************************\n";
+    static const char *crtsetupstr = "------------------------ CRT%d setup -------------------------\n";
+#endif
+#if defined(SISDUALHEAD) || defined(SISMERGED)
+    static const char *notsuitablestr = "Not using mode \"%s\" (not suitable for %s mode)\n";
+#endif
 
     if(flags & PROBE_DETECT) {
        if(xf86LoadSubModule(pScrn, "vbe")) {
@@ -2110,9 +2094,9 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Check the number of entities, and fail if it isn't one. */
     if(pScrn->numEntities != 1) {
-        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	    	"Number of entities is not 1\n");
-        return FALSE;
+       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	   "Number of entities is not 1\n");
+       return FALSE;
     }
 
     /* The vgahw module should be loaded here when needed */
@@ -2544,29 +2528,23 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
      * The first thing we should figure out is the depth, bpp, etc.
      * Additionally, determine the size of the HWCursor memory area.
      */
-    switch (pSiS->VGAEngine) {
+    switch(pSiS->VGAEngine) {
       case SIS_300_VGA:
         pSiS->CursorSize = 4096;
-    	pix24flags = Support32bppFb |
-	             SupportConvert24to32;
+    	pix24flags = Support32bppFb;
 	break;
       case SIS_315_VGA:
         pSiS->CursorSize = 16384;
-    	pix24flags = Support32bppFb |
-	             SupportConvert24to32;
+    	pix24flags = Support32bppFb;
 	break;
       case SIS_530_VGA:
         pSiS->CursorSize = 2048;
     	pix24flags = Support32bppFb |
-	             Support24bppFb |
-                     SupportConvert24to32 |
-		     SupportConvert32to24;
+	             Support24bppFb;
         break;
       default:
         pSiS->CursorSize = 2048;
-        pix24flags = Support24bppFb |
-	             SupportConvert32to24 |
-	             PreferConvert32to24;
+        pix24flags = Support24bppFb;
 	break;
     }
 
@@ -2579,32 +2557,32 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
      */
 
     if(xf86IsEntityShared(pScrn->entityList[0])) {
-      if(pSiSEnt->lastInstance > 0) {
-     	if(!xf86IsPrimInitDone(pScrn->entityList[0])) {
-		/* First Head (always CRT2) */
-		pSiS->SecondHead = FALSE;
-		pSiSEnt->pScrn_1 = pScrn;
-		pSiSEnt->CRT1ModeNo = pSiSEnt->CRT2ModeNo = -1;
-		pSiS->DualHeadMode = TRUE;
-		pSiSEnt->DisableDual = FALSE;
-		pSiSEnt->BIOS = NULL;
-		pSiSEnt->SiS_Pr = NULL;
-	} else {
-		/* Second Head (always CRT1) */
-		pSiS->SecondHead = TRUE;
-		pSiSEnt->pScrn_2 = pScrn;
-		pSiS->DualHeadMode = TRUE;
-	}
-      } else {
-        /* Only one screen in config file - disable dual head mode */
-        pSiS->SecondHead = FALSE;
-	pSiS->DualHeadMode = FALSE;
-	pSiSEnt->DisableDual = TRUE;
-      }
+       if(pSiSEnt->lastInstance > 0) {
+     	  if(!xf86IsPrimInitDone(pScrn->entityList[0])) {
+	     /* First Head (always CRT2) */
+	     pSiS->SecondHead = FALSE;
+	     pSiSEnt->pScrn_1 = pScrn;
+	     pSiSEnt->CRT1ModeNo = pSiSEnt->CRT2ModeNo = -1;
+	     pSiS->DualHeadMode = TRUE;
+	     pSiSEnt->DisableDual = FALSE;
+	     pSiSEnt->BIOS = NULL;
+	     pSiSEnt->SiS_Pr = NULL;
+	  } else {
+	     /* Second Head (always CRT1) */
+	     pSiS->SecondHead = TRUE;
+	     pSiSEnt->pScrn_2 = pScrn;
+	     pSiS->DualHeadMode = TRUE;
+	  }
+       } else {
+          /* Only one screen in config file - disable dual head mode */
+          pSiS->SecondHead = FALSE;
+	  pSiS->DualHeadMode = FALSE;
+	  pSiSEnt->DisableDual = TRUE;
+       }
     } else {
-        /* Entity is not shared - disable dual head mode */
-        pSiS->SecondHead = FALSE;
-	pSiS->DualHeadMode = FALSE;
+       /* Entity is not shared - disable dual head mode */
+       pSiS->SecondHead = FALSE;
+       pSiS->DualHeadMode = FALSE;
     }
 #endif
 
@@ -2619,14 +2597,14 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 #endif
     if(!pSiS->SiS_Pr) {
        if(!(pSiS->SiS_Pr = xnfcalloc(sizeof(SiS_Private), 1))) {
-           xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	    	"Could not allocate memory for SiS_Pr private\n");
+          xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	      "Could not allocate memory for SiS_Pr private\n");
 #ifdef SISDUALHEAD
-	   if(pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
+	  if(pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
 #endif
-	   if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
-	   SISFreeRec(pScrn);
-           return FALSE;
+	  if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
+	  SISFreeRec(pScrn);
+          return FALSE;
        }
 #ifdef SISDUALHEAD
        if(pSiSEnt) pSiSEnt->SiS_Pr = pSiS->SiS_Pr;
@@ -2695,48 +2673,59 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
        }
     }
 
-
     if(!xf86SetDepthBpp(pScrn, 0, 0, 0, pix24flags)) {
-        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 	    	"xf86SetDepthBpp() error\n");
 #ifdef SISDUALHEAD
-        if(pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
+       if(pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
 #endif
-	if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
-        SISFreeRec(pScrn);
-    	return FALSE;
+       if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
+       SISFreeRec(pScrn);
+       return FALSE;
     }
 
     /* Check that the returned depth is one we support */
     temp = 0;
     switch(pScrn->depth) {
-      case 8:
-      case 16:
-      case 24:
-         break;
-      case 15:
-	 if((pSiS->VGAEngine == SIS_300_VGA) ||
-	    (pSiS->VGAEngine == SIS_315_VGA))
-		temp = 1;
-         break;
-      default:
-	 temp = 1;
+       case 8:
+       case 16:
+       case 24:
+          break;
+       case 15:
+	  if((pSiS->VGAEngine == SIS_300_VGA) ||
+	     (pSiS->VGAEngine == SIS_315_VGA)) {
+	     temp = 1;
+	  }
+          break;
+       default:
+	  temp = 1;
     }
 
     if(temp) {
-        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-               "Given depth (%d) is not supported by this driver/chipset\n",
+       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+               "Given color depth (%d) is not supported by this driver/chipset\n",
                pScrn->depth);
-	if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
-	SISFreeRec(pScrn);
-        return FALSE;
+       if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
+       SISFreeRec(pScrn);
+       return FALSE;
     }
 
     xf86PrintDepthBpp(pScrn);
 
+    if( (((pSiS->VGAEngine == SIS_300_VGA) || (pSiS->VGAEngine == SIS_315_VGA)) &&
+         (pScrn->bitsPerPixel == 24)) ||
+	((pSiS->VGAEngine == SIS_OLD_VGA) && (pScrn->bitsPerPixel == 32)) ) {
+       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+            "Framebuffer bpp %d not supported on this chipset\n", pScrn->bitsPerPixel);
+       if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
+       SISFreeRec(pScrn);
+       return FALSE;
+    }
+
     /* Get the depth24 pixmap format */
-    if(pScrn->depth == 24 && pix24bpp == 0)
-        pix24bpp = xf86GetBppFromDepth(pScrn, 24);
+    if(pScrn->depth == 24 && pix24bpp == 0) {
+       pix24bpp = xf86GetBppFromDepth(pScrn, 24);
+    }
 
     /*
      * This must happen after pScrn->display has been set because
@@ -2798,19 +2787,19 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
         xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 	    	"xf86SetDefaultVisual() error\n");
 #ifdef SISDUALHEAD
-	if (pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
+	if(pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
 #endif
 	if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
         SISFreeRec(pScrn);
         return FALSE;
     } else {
         /* We don't support DirectColor at > 8bpp */
-        if (pScrn->depth > 8 && pScrn->defaultVisual != TrueColor) {
-            xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Given default visual "
-                        "(%s) is not supported at depth %d\n",
-                        xf86GetVisualName(pScrn->defaultVisual), pScrn->depth);
+        if(pScrn->depth > 8 && pScrn->defaultVisual != TrueColor) {
+            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	       	"Given default visual (%s) is not supported at depth %d\n",
+                xf86GetVisualName(pScrn->defaultVisual), pScrn->depth);
 #ifdef SISDUALHEAD
-	    if (pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
+	    if(pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
 #endif
 	    if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
 	    SISFreeRec(pScrn);
@@ -2821,12 +2810,12 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 #ifdef SISDUALHEAD
     /* Due to palette & timing problems we don't support 8bpp in DHM */
     if((pSiS->DualHeadMode) && (pScrn->bitsPerPixel == 8)) {
-    	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		"Color depth 8 not supported in Dual Head mode.\n");
-	if(pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
-	if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
-        SISFreeRec(pScrn);
-        return FALSE;
+       if(pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
+       if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
+       SISFreeRec(pScrn);
+       return FALSE;
     }
 #endif
 #ifdef SISMERGED
@@ -2834,9 +2823,9 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     if((pSiS->MergedFB) && (pScrn->bitsPerPixel == 8)) {
        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		"Color depth 8 not supported in MergedFB mode.\n");
-	if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
-        SISFreeRec(pScrn);
-        return FALSE;
+       if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
+       SISFreeRec(pScrn);
+       return FALSE;
     }
 #endif
 
@@ -2863,7 +2852,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Set the bits per RGB for 8bpp mode */
     if(pScrn->depth == 8) {
-        pScrn->rgbBits = 6;
+       pScrn->rgbBits = 6;
     }
 
     pSiS->ddc1Read = SiSddc1Read;
@@ -2884,14 +2873,14 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
     if((pSiS->VGAEngine == SIS_300_VGA) || (pSiS->VGAEngine == SIS_315_VGA)) {
 #ifdef SISDUALHEAD
-      if(pSiSEnt) {
+       if(pSiSEnt) {
           if(pSiSEnt->BIOS)  {
 	  	pSiS->BIOS = pSiSEnt->BIOS;
 		pSiS->sishw_ext.pjVirtualRomBase = pSiS->BIOS;
           }
-      }
+       }
 #endif
-      if(!pSiS->BIOS) {
+       if(!pSiS->BIOS) {
           if(!(pSiS->BIOS = xcalloc(1, BIOS_SIZE))) {
              xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
 		"Could not allocate memory for video BIOS image\n");
@@ -2960,11 +2949,10 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 			"Video BIOS version \"%7s\" found at %p\n",
 			&pSiS->BIOS[romptr], segstart);
              }
-	     
           }
-      }
-      if(pSiS->BIOS) pSiS->sishw_ext.UseROM = TRUE;
-      else           pSiS->sishw_ext.UseROM = FALSE;
+       }
+       if(pSiS->BIOS) pSiS->sishw_ext.UseROM = TRUE;
+       else           pSiS->sishw_ext.UseROM = FALSE;
     }
 
     /* Evaluate options */
@@ -3089,8 +3077,8 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     if((pSiS->VGAEngine == SIS_300_VGA) || (pSiS->VGAEngine == SIS_315_VGA)) {
        from = X_PROBED;
        if(pSiS->OptROMUsage == 0)  {
-       		pSiS->sishw_ext.UseROM = FALSE;
-		from = X_CONFIG;
+       	  pSiS->sishw_ext.UseROM = FALSE;
+	  from = X_CONFIG;
        }
        xf86DrvMsg(pScrn->scrnIndex, from, "Video ROM data usage is %s\n",
     	   pSiS->sishw_ext.UseROM ? "enabled" : "disabled");
@@ -3105,15 +3093,15 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     SiSSetup(pScrn);
 
     from = X_PROBED;
-    if (pSiS->pEnt->device->MemBase != 0) {
-        /*
-         * XXX Should check that the config file value matches one of the
-         * PCI base address values.
-         */
-        pSiS->FbAddress = pSiS->pEnt->device->MemBase;
-        from = X_CONFIG;
+    if(pSiS->pEnt->device->MemBase != 0) {
+       /*
+        * XXX Should check that the config file value matches one of the
+        * PCI base address values.
+        */
+       pSiS->FbAddress = pSiS->pEnt->device->MemBase;
+       from = X_CONFIG;
     } else {
-        pSiS->FbAddress = pSiS->PciInfo->memBase[0] & 0xFFFFFFF0;
+       pSiS->FbAddress = pSiS->PciInfo->memBase[0] & 0xFFFFFFF0;
     }
 
     pSiS->realFbAddress = pSiS->FbAddress;
@@ -3127,7 +3115,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
        xf86DrvMsg(pScrn->scrnIndex, from, "Linear framebuffer at 0x%lX\n",
            (unsigned long)pSiS->FbAddress);
 
-    if (pSiS->pEnt->device->IOBase != 0) {
+    if(pSiS->pEnt->device->IOBase != 0) {
         /*
          * XXX Should check that the config file value matches one of the
          * PCI base address values.
@@ -3199,7 +3187,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     pSiS->CurMonoSrc = NULL;
     pSiS->CurFGCol = pSiS->CurBGCol = 0;
 
-    switch (pSiS->VGAEngine) {
+    switch(pSiS->VGAEngine) {
 
       case SIS_300_VGA:
       	pSiS->TurboQueueLen = 512;
@@ -3221,7 +3209,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
       case SIS_315_VGA:
 #ifdef SISVRAMQ
-	pSiS->cmdQueueSizeMask = pSiS->cmdQueueSize - 1;	/* VRAM Command Queue is variable */
+	pSiS->cmdQueueSizeMask = pSiS->cmdQueueSize - 1;	/* VRAM Command Queue is variable (in therory) */
 	pSiS->cmdQueueOffset = (pScrn->videoRam * 1024) - pSiS->cmdQueueSize;
 	pSiS->cmdQueueLen = 0;
         pSiS->cmdQueueLenMin = 0x200;
@@ -3233,7 +3221,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
         pSiS->cursorOffset = (pSiS->cmdQueueSize / 1024);
 #else
        	if(pSiS->TurboQueue) {
-	   pSiS->availMem -= (512*1024);  			/* MMIO Command Queue is 512k */
+	   pSiS->availMem -= (512*1024);  			/* MMIO Command Queue is 512k (variable in theory) */
 	   pSiS->cursorOffset = 512;
 	}
 #endif
@@ -3261,17 +3249,17 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 	 * The TQ must be located at 32KB boundaries.
 	 */
 	if(pSiS->RealVideoRam < 3072) {
-	        if(pSiS->TurboQueue) {
-			xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-			    "Not enough video RAM for TurboQueue. TurboQueue disabled\n");
-		}
-		pSiS->TurboQueue = FALSE;
+	   if(pSiS->TurboQueue) {
+	      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		    "Not enough video RAM for TurboQueue. TurboQueue disabled\n");
+	      pSiS->TurboQueue = FALSE;
+	   }
 	}
 	pSiS->CmdQueMaxLen = 32;
      	if(pSiS->TurboQueue) {
 	              	      pSiS->availMem -= (64*1024);
 			      pSiS->CmdQueMaxLen = 900;   /* To make sure; should be 992 */
-	} else if (pSiS->HWCursor) {
+	} else if(pSiS->HWCursor) {
 	                      pSiS->availMem -= pSiS->CursorSize;
 	}
 	if(pSiS->Chipset == PCI_CHIP_SIS530) {
@@ -3304,42 +3292,42 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
      * to 8KB; this way, the address of the FB of the second
      * head is aligned to 4KB for mapping.
      */
-   if (pSiS->DualHeadMode)
-	pSiS->availMem &= 0xFFFFE000;
+   if(pSiS->DualHeadMode)
+      pSiS->availMem &= 0xFFFFE000;
 #endif
 
     /* Check MaxXFBMem setting */
 #ifdef SISDUALHEAD
     /* Since DRI is not supported in dual head mode, we
-           don't need the MaxXFBMem setting. */
+       don't need the MaxXFBMem setting. */
     if(pSiS->DualHeadMode) {
-        if(pSiS->maxxfbmem) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+       if(pSiS->maxxfbmem) {
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		"MaxXFBMem not used in Dual Head mode. Using all VideoRAM.\n");
-        }
-	pSiS->maxxfbmem = pSiS->availMem;
+       }
+       pSiS->maxxfbmem = pSiS->availMem;
     } else
 #endif
-      if(pSiS->maxxfbmem) {
-    	if(pSiS->maxxfbmem > pSiS->availMem) {
-	    if(pSiS->sisfbMem) {
-	       pSiS->maxxfbmem = pSiS->sisfbMem * 1024;
-	       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                "Invalid MaxXFBMem setting. Using sisfb heap start information\n");
-	    } else {
-	       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                "Invalid MaxXFBMem setting. Using all VideoRAM for framebuffer\n");
-	       pSiS->maxxfbmem = pSiS->availMem;
-	    }
-	} else if(pSiS->sisfbMem) {
-	   if(pSiS->maxxfbmem > pSiS->sisfbMem * 1024) {
-	       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	       "MaxXFBMem beyond sisfb heap start. Using sisfb heap start information\n");
-               pSiS->maxxfbmem = pSiS->sisfbMem * 1024;
-	   }
-	}
+       if(pSiS->maxxfbmem) {
+    	  if(pSiS->maxxfbmem > pSiS->availMem) {
+	     if(pSiS->sisfbMem) {
+	        pSiS->maxxfbmem = pSiS->sisfbMem * 1024;
+	        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+             	   	"Invalid MaxXFBMem setting. Using sisfb heap start information\n");
+	     } else {
+	        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                	"Invalid MaxXFBMem setting. Using all VideoRAM for framebuffer\n");
+	        pSiS->maxxfbmem = pSiS->availMem;
+	     }
+	  } else if(pSiS->sisfbMem) {
+	     if(pSiS->maxxfbmem > pSiS->sisfbMem * 1024) {
+	        xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	       		"MaxXFBMem beyond sisfb heap start. Using sisfb heap start information\n");
+                pSiS->maxxfbmem = pSiS->sisfbMem * 1024;
+	     }
+	  }
     } else if(pSiS->sisfbMem) {
-         pSiS->maxxfbmem = pSiS->sisfbMem * 1024;
+       pSiS->maxxfbmem = pSiS->sisfbMem * 1024;
     }
     else pSiS->maxxfbmem = pSiS->availMem;
 
@@ -3475,17 +3463,17 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Backup VB connection and CRT1 on/off register */
     if((pSiS->VGAEngine == SIS_300_VGA) || (pSiS->VGAEngine == SIS_315_VGA)) {
-    	inSISIDXREG(SISCR, 0x32, pSiS->oldCR32);
-	inSISIDXREG(SISCR, 0x17, pSiS->oldCR17);
-	inSISIDXREG(SISCR, 0x63, pSiS->oldCR63);
-	inSISIDXREG(SISSR, 0x1f, pSiS->oldSR1F);
-	pSiS->postVBCR32 = pSiS->oldCR32;
+       inSISIDXREG(SISCR, 0x32, pSiS->oldCR32);
+       inSISIDXREG(SISCR, 0x17, pSiS->oldCR17);
+       inSISIDXREG(SISCR, 0x63, pSiS->oldCR63);
+       inSISIDXREG(SISSR, 0x1f, pSiS->oldSR1F);
+       pSiS->postVBCR32 = pSiS->oldCR32;
     }
 
     if(pSiS->forceCRT1 != -1) {
-        if(pSiS->forceCRT1) pSiS->CRT1off = 0;
-	else                pSiS->CRT1off = 1;
-    } else                  pSiS->CRT1off = -1;
+       if(pSiS->forceCRT1) pSiS->CRT1off = 0;
+       else                pSiS->CRT1off = 1;
+    } else                 pSiS->CRT1off = -1;
 
     /* There are some machines out there which require a special
      * setup of the GPIO registers in order to make the Chrontel
@@ -3544,12 +3532,12 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 	      (mycustomttable[i].pcisubsyscard == pSiS->PciInfo->subsysCard) ) {
 	     footprint = TRUE;
 	     for(j=0; j<5; j++) {
-	        if(pSiS->sishw_ext.UseROM) {
-	           if(mycustomttable[i].biosFootprintAddr[j]) {
+	        if(mycustomttable[i].biosFootprintAddr[j]) {
+		   if(pSiS->sishw_ext.UseROM) {
 	              if(pSiS->BIOS[mycustomttable[i].biosFootprintAddr[j]] !=
 		      				mycustomttable[i].biosFootprintData[j])
 		         footprint = FALSE;
-		   }
+		   } else footprint = FALSE;
 	        }
 	     }
 	     if(footprint) {
@@ -3596,52 +3584,52 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
      * we use a different order on such machines (LCD->TV)
      */
     if(pSiS->ForceCRT2Type == CRT2_DEFAULT) {
-        if(pSiS->VBFlags & CRT2_VGA)
-           pSiS->ForceCRT2Type = CRT2_VGA;
-	else if((pSiS->VBFlags & CRT2_TV) && (!((pSiS->VBFlags & VB_CHRONTEL) && (pSiS->VGAEngine == SIS_300_VGA))))
-           pSiS->ForceCRT2Type = CRT2_TV;
-        else if(pSiS->VBFlags & CRT2_LCD)
-           pSiS->ForceCRT2Type = CRT2_LCD;
-	else if(pSiS->VBFlags & CRT2_TV)
-	   pSiS->ForceCRT2Type = CRT2_TV;
+       if(pSiS->VBFlags & CRT2_VGA)
+          pSiS->ForceCRT2Type = CRT2_VGA;
+       else if((pSiS->VBFlags & CRT2_TV) && (!((pSiS->VBFlags & VB_CHRONTEL) && (pSiS->VGAEngine == SIS_300_VGA))))
+          pSiS->ForceCRT2Type = CRT2_TV;
+       else if(pSiS->VBFlags & CRT2_LCD)
+          pSiS->ForceCRT2Type = CRT2_LCD;
+       else if(pSiS->VBFlags & CRT2_TV)
+	  pSiS->ForceCRT2Type = CRT2_TV;
     }
 
     switch(pSiS->ForceCRT2Type) {
-      case CRT2_TV:
-        pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_LCD | CRT2_VGA);
-        if(pSiS->VBFlags & VB_VIDEOBRIDGE)
-            pSiS->VBFlags = pSiS->VBFlags | CRT2_TV;
-        else
-            pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_TV);
-        break;
-      case CRT2_LCD:
-        pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_TV | CRT2_VGA);
-        if((pSiS->VBFlags & VB_VIDEOBRIDGE) && (pSiS->VBLCDFlags))
-            pSiS->VBFlags = pSiS->VBFlags | CRT2_LCD;
-        else {
-            pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_LCD);
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+       case CRT2_TV:
+          pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_LCD | CRT2_VGA);
+          if(pSiS->VBFlags & VB_VIDEOBRIDGE)
+             pSiS->VBFlags = pSiS->VBFlags | CRT2_TV;
+          else
+             pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_TV);
+          break;
+       case CRT2_LCD:
+          pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_TV | CRT2_VGA);
+          if((pSiS->VBFlags & VB_VIDEOBRIDGE) && (pSiS->VBLCDFlags))
+             pSiS->VBFlags = pSiS->VBFlags | CRT2_LCD;
+          else {
+             pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_LCD);
+	     xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 	    	"Can't force CRT2 to LCD, no panel detected\n");
-	}
-        break;
-      case CRT2_VGA:
-        if(pSiS->VBFlags & VB_LVDS) {
-	   xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	      "LVDS does not support secondary VGA\n");
-	   break;
-	} else if(pSiS->VBFlags & (VB_301LV|VB_302LV)) {
-	   xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	      "SiS30xLV bridge does not support secondary VGA\n");
-	   break;
-	}
-        pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_TV | CRT2_LCD);
-        if(pSiS->VBFlags & VB_VIDEOBRIDGE)
-            pSiS->VBFlags = pSiS->VBFlags | CRT2_VGA;
-        else
-            pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_VGA);
-        break;
-      default:
-        pSiS->VBFlags &= ~(CRT2_TV | CRT2_LCD | CRT2_VGA);
+	  }
+          break;
+       case CRT2_VGA:
+          if(pSiS->VBFlags & VB_LVDS) {
+	     xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	         "LVDS does not support secondary VGA\n");
+	     break;
+	  } else if(pSiS->VBFlags & (VB_301LV|VB_302LV)) {
+	     xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	         "SiS30xLV bridge does not support secondary VGA\n");
+	     break;
+	  }
+          pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_TV | CRT2_LCD);
+          if(pSiS->VBFlags & VB_VIDEOBRIDGE)
+             pSiS->VBFlags = pSiS->VBFlags | CRT2_VGA;
+          else
+             pSiS->VBFlags = pSiS->VBFlags & ~(CRT2_VGA);
+          break;
+       default:
+          pSiS->VBFlags &= ~(CRT2_TV | CRT2_LCD | CRT2_VGA);
     }
     
     if((pSiS->VGAEngine == SIS_300_VGA) || (pSiS->VGAEngine == SIS_315_VGA)) {
@@ -3655,10 +3643,10 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Eventually overrule TV Type (SVIDEO, COMPOSITE, SCART) */
     if(pSiS->ForceTVType != -1) {
-        if(pSiS->VBFlags & VB_SISBRIDGE) {
-    	   pSiS->VBFlags &= ~(TV_INTERFACE);
-	   pSiS->VBFlags |= pSiS->ForceTVType;
-	}
+       if(pSiS->VBFlags & VB_SISBRIDGE) {
+    	  pSiS->VBFlags &= ~(TV_INTERFACE);
+	  pSiS->VBFlags |= pSiS->ForceTVType;
+       }
     }
 
     /* Handle ForceCRT1 option */
@@ -3752,42 +3740,41 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Handle TVStandard option */
     if(pSiS->NonDefaultPAL != -1) {
-        if( (!(pSiS->VBFlags & VB_SISBRIDGE)) &&
-	    (!((pSiS->VBFlags & VB_CHRONTEL)) && (pSiS->ChrontelType == CHRONTEL_701x)) ) {
-	   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+       if( (!(pSiS->VBFlags & VB_SISBRIDGE)) &&
+	   (!((pSiS->VBFlags & VB_CHRONTEL)) && (pSiS->ChrontelType == CHRONTEL_701x)) ) {
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	   	"PALM and PALN only supported on Chrontel 701x and SiS30x/B/LV\n");
- 	   pSiS->NonDefaultPAL = -1;
-	   pSiS->VBFlags &= ~(TV_PALN | TV_PALM);
-	   pSiS->SiS_SD_Flags &= ~SiS_SD_SUPPORTPALMN;
-	}
+ 	  pSiS->NonDefaultPAL = -1;
+	  pSiS->VBFlags &= ~(TV_PALN | TV_PALM);
+	  pSiS->SiS_SD_Flags &= ~SiS_SD_SUPPORTPALMN;
+       }
     }
     if(pSiS->NonDefaultPAL != -1) {
-        if((pSiS->Chipset == PCI_CHIP_SIS300) || (pSiS->Chipset == PCI_CHIP_SIS540)) {
-	   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+       if((pSiS->Chipset == PCI_CHIP_SIS300) || (pSiS->Chipset == PCI_CHIP_SIS540)) {
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	   	"PALM and PALN not supported on SiS300 and SiS540\n");
-	   pSiS->NonDefaultPAL = -1;
-	   pSiS->VBFlags &= ~(TV_PALN | TV_PALM);
-	   pSiS->SiS_SD_Flags &= ~SiS_SD_SUPPORTPALMN;
-	}
+	  pSiS->NonDefaultPAL = -1;
+	  pSiS->VBFlags &= ~(TV_PALN | TV_PALM);
+	  pSiS->SiS_SD_Flags &= ~SiS_SD_SUPPORTPALMN;
+       }
     }
     if(pSiS->OptTVStand != -1) {
-        if((pSiS->VGAEngine == SIS_300_VGA) || (pSiS->VGAEngine == SIS_315_VGA)) {
-	   if(!(pSiS->Flags & (TV_CHSCART | TV_CHHDTV))) {
-    	      pSiS->VBFlags &= ~(TV_PAL | TV_NTSC | TV_PALN | TV_PALM);
-    	      if(pSiS->OptTVStand) pSiS->VBFlags |= TV_PAL;
-	      else                 pSiS->VBFlags |= TV_NTSC;
-              if(pSiS->NonDefaultPAL == 1)  pSiS->VBFlags |= TV_PALM;
-	      else if(!pSiS->NonDefaultPAL) pSiS->VBFlags |= TV_PALN;
-	   } else {
-	      pSiS->OptTVStand = pSiS->NonDefaultPAL = -1;
-	      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	   	"Option TVStandard ignored for SCART and 480i HDTV\n");
-	   }
-
-	} else if(pSiS->Chipset == PCI_CHIP_SIS6326) {
-	   pSiS->SiS6326Flags &= ~SIS6326_TVPAL;
-	   if(pSiS->OptTVStand) pSiS->SiS6326Flags |= SIS6326_TVPAL;
-	}
+       if((pSiS->VGAEngine == SIS_300_VGA) || (pSiS->VGAEngine == SIS_315_VGA)) {
+	  if(!(pSiS->Flags & (TV_CHSCART | TV_CHHDTV))) {
+    	     pSiS->VBFlags &= ~(TV_PAL | TV_NTSC | TV_PALN | TV_PALM);
+    	     if(pSiS->OptTVStand) pSiS->VBFlags |= TV_PAL;
+	     else                 pSiS->VBFlags |= TV_NTSC;
+             if(pSiS->NonDefaultPAL == 1)  pSiS->VBFlags |= TV_PALM;
+	     else if(!pSiS->NonDefaultPAL) pSiS->VBFlags |= TV_PALN;
+	  } else {
+	     pSiS->OptTVStand = pSiS->NonDefaultPAL = -1;
+	     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	    	 "Option TVStandard ignored for SCART and 480i HDTV\n");
+	  }
+       } else if(pSiS->Chipset == PCI_CHIP_SIS6326) {
+	  pSiS->SiS6326Flags &= ~SIS6326_TVPAL;
+	  if(pSiS->OptTVStand) pSiS->SiS6326Flags |= SIS6326_TVPAL;
+       }
     }
 
     /* SCART only supported for PAL */
@@ -3818,21 +3805,21 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Do some checks */
     if(pSiS->OptTVOver != -1) {
-        if(pSiS->VBFlags & VB_CHRONTEL) {
-	   pSiS->UseCHOverScan = pSiS->OptTVOver;
-	} else {
-	   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+       if(pSiS->VBFlags & VB_CHRONTEL) {
+	  pSiS->UseCHOverScan = pSiS->OptTVOver;
+       } else {
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	    	"CHTVOverscan only supported on CHRONTEL 70xx\n");
-           pSiS->UseCHOverScan = -1;
-	}
+          pSiS->UseCHOverScan = -1;
+       }
     } else pSiS->UseCHOverScan = -1;
 
     if(pSiS->sistvedgeenhance != -1) {
-        if(!(pSiS->VBFlags & VB_301)) {
-	   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+       if(!(pSiS->VBFlags & VB_301)) {
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	       "SISTVEdgeEnhance only supported on SiS301\n");
-	   pSiS->sistvedgeenhance = -1;
-	}
+	  pSiS->sistvedgeenhance = -1;
+       }
     }
 
     /* Do some MergedFB mode initialisation */
@@ -3841,7 +3828,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
        pSiS->CRT2pScrn = xalloc(sizeof(ScrnInfoRec));
        if(!pSiS->CRT2pScrn) {
           xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	  	"Failed to allocate memory for merged pScrn, MergedFB mode is disabled\n");
+	  	"Failed to allocate memory for merged pScrn, %s\n", mergeddisstr);
 	  pSiS->MergedFB = FALSE;
        } else {
           memcpy(pSiS->CRT2pScrn, pScrn, sizeof(ScrnInfoRec));
@@ -3874,7 +3861,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 #ifdef SISMERGED
 	     if(pSiS->MergedFB) {
 	     	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		    "CRT1 not detected or forced off. MergedFB mode disabled.\n");
+		    "CRT1 not detected or forced off. %s.\n", mergeddisstr);
 		if(pSiS->CRT2pScrn) xfree(pSiS->CRT2pScrn);
 		pSiS->CRT2pScrn = NULL;
 		pSiS->MergedFB = FALSE;
@@ -3891,7 +3878,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 		    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 			"VESA option not used in Dual Head mode. VESA disabled.\n");
 		}
-		if (pSiSEnt) pSiSEnt->DisableDual = FALSE;
+		if(pSiSEnt) pSiSEnt->DisableDual = FALSE;
 		pSiS->VESA = 0;
 	     } else
 #endif
@@ -3923,8 +3910,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 #ifdef SISMERGED
 	     if(pSiS->MergedFB) {
 	     	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		    "No CRT2 output selected or no bridge detected. "
-		    "MergedFB mode disabled.\n");
+		    "No CRT2 output selected or no bridge detected. %s.", mergeddisstr);
 		if(pSiS->CRT2pScrn) xfree(pSiS->CRT2pScrn);
 		pSiS->CRT2pScrn = NULL;
 		pSiS->MergedFB = FALSE;
@@ -3933,13 +3919,12 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
              pSiS->VBFlags |= (VB_DISPMODE_SINGLE | DISPTYPE_CRT1);
     }
 
-    if( (pSiS->VGAEngine == SIS_315_VGA) ||
-        (pSiS->VGAEngine == SIS_300_VGA) ) {
-       if ( (!pSiS->NoXvideo) &&
-         (!pSiS->hasTwoOverlays) ) {
-	       xf86DrvMsg(pScrn->scrnIndex, from,
-	  		"Using Xv overlay by default on CRT%d\n",
-			pSiS->XvOnCRT2 ? 2 : 1);
+    if((pSiS->VGAEngine == SIS_315_VGA) ||
+       (pSiS->VGAEngine == SIS_300_VGA) ) {
+       if((!pSiS->NoXvideo) && (!pSiS->hasTwoOverlays)) {
+	  xf86DrvMsg(pScrn->scrnIndex, from,
+	      "Using Xv overlay by default on CRT%d\n",
+	      pSiS->XvOnCRT2 ? 2 : 1);
        }
     }
 
@@ -4149,15 +4134,13 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
           xf86LoaderReqSymLists(ddcSymbols, NULL);
 	  if((pMonitor = SiSDoPrivateDDC(pScrn))) {
 	     didddc2 = TRUE;
-	     xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
-	   	"CRT%d DDC monitor info: ************************************\n",
+	     xf86DrvMsg(pScrn->scrnIndex, X_PROBED, ddcsstr,
 #ifdef SISDUALHEAD
 		pSiS->DualHeadMode ? (pSiS->SecondHead ? 1 : 2) :
 #endif
 		   (pSiS->CRT1off ? 2 : 1));
 	     xf86PrintEDID(pMonitor);
-	     xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
-	   	"End of CRT%d DDC monitor info ******************************\n",
+	     xf86DrvMsg(pScrn->scrnIndex, X_PROBED, ddcestr,
 #ifdef SISDUALHEAD
 		pSiS->DualHeadMode ? (pSiS->SecondHead ? 1 : 2) :
 #endif
@@ -4252,11 +4235,9 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 	    	SiSStrToRanges(pSiS->CRT2pScrn->monitor->vrefresh, pSiS->CRT2VRefresh);
           }
 	  if((pMonitor = SiSInternalDDC(pSiS->CRT2pScrn, 1))) {
-	     xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
-	   	"CRT2 DDC monitor info: ************************************\n");
+	     xf86DrvMsg(pScrn->scrnIndex, X_PROBED, ddcsstr, 2);
 	     xf86PrintEDID(pMonitor);
-	     xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
-	   	"End of CRT2 DDC monitor info ******************************\n");
+	     xf86DrvMsg(pScrn->scrnIndex, X_PROBED, ddcestr, 2);
 	     xf86SetDDCproperties(pSiS->CRT2pScrn, pMonitor);
 	     pSiS->CRT2pScrn->monitor->DDC = pMonitor;
           } else {
@@ -4265,7 +4246,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 	  }
        } else {
           xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	  	"Failed to allocate memory for CRT2 monitor, MergedFB mode disabled.\n");
+	  	"Failed to allocate memory for CRT2 monitor, %s.\n", mergeddisstr);
 	  if(pSiS->CRT2pScrn) xfree(pSiS->CRT2pScrn);
     	  pSiS->CRT2pScrn = NULL;
 	  pSiS->MergedFB = FALSE;
@@ -4278,15 +4259,11 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
      */
     if(pScrn->monitor->DDC) {
        if(pScrn->monitor->nHsync <= 0) {
-         xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	 	"Substituting missing CRT%d monitor HSync data by DDC data\n",
-		pSiS->CRT1off ? 2 : 1);
+         xf86DrvMsg(pScrn->scrnIndex, X_INFO, subshstr,	pSiS->CRT1off ? 2 : 1);
          SiSSetSyncRangeFromEdid(pScrn, 1);
        }
        if(pScrn->monitor->nVrefresh <= 0) {
-         xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	 	"Substituting missing CRT%d monitor VRefresh data by DDC data\n",
-		pSiS->CRT1off ? 2 : 1);
+         xf86DrvMsg(pScrn->scrnIndex, X_INFO, subsvstr, pSiS->CRT1off ? 2 : 1);
          SiSSetSyncRangeFromEdid(pScrn, 0);
        }
     }
@@ -4295,19 +4272,16 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     if(pSiS->MergedFB) {
        if(pSiS->CRT2pScrn->monitor->DDC) {
           if(pSiS->CRT2pScrn->monitor->nHsync <= 0) {
-             xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	 	"Substituting missing CRT2 monitor HSync data by DDC data\n");
+             xf86DrvMsg(pScrn->scrnIndex, X_INFO, subshstr, 2);
              SiSSetSyncRangeFromEdid(pSiS->CRT2pScrn, 1);
           }
           if(pSiS->CRT2pScrn->monitor->nVrefresh <= 0) {
-             xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	 	"Substituting missing CRT2 monitor VRefresh data by DDC data\n");
+             xf86DrvMsg(pScrn->scrnIndex, X_INFO, subsvstr, 2);
              SiSSetSyncRangeFromEdid(pSiS->CRT2pScrn, 0);
           }
        }
 
-       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-           "------------------------ CRT1 setup -------------------------\n");
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO, crtsetupstr, 1);
     }
 #endif
     /* end of DDC */
@@ -4584,24 +4558,20 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 		           (strcmp(p->name, "512x384") == 0) ||
 		           (strcmp(p->name, "640x400") == 0) ) )  {
 	    	        p->status = MODE_BAD;
-		        xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-			   "Not using mode \"%s\" (not suitable for dual head mode)\n",
-			   p->name);
+		        xf86DrvMsg(pScrn->scrnIndex, X_INFO, notsuitablestr, p->name, "dual head");
 		     }
 		     if(p->Flags & V_INTERLACE) {
 		        p->status = MODE_BAD;
-			xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-			    "Not using mode \"%s\" (interlace not supported on CRT2)\n",
-			    p->name);
+			xf86DrvMsg(pScrn->scrnIndex, X_INFO, nointerlacestr, p->name);
 		     }
 	             if((pSiS->VBFlags & CRT2_LCD) && (pSiS->SiS_Pr->SiS_CustomT != CUT_PANEL848)) {
 		        if((p->HDisplay > pSiS->LCDwidth) || (p->VDisplay > pSiS->LCDheight)) {
 		            p->status = MODE_PANEL;
-		            xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-			        "Not using mode \"%s\" (exceeds LCD panel dimension)\n", p->name);
+		            xf86DrvMsg(pScrn->scrnIndex, X_INFO, exceedlcdstr, p->name);
 	                }
 		     }
 	          }
+
 		  /* Search for the highest clock on first head in order to calculate
 		   * max clock for second head (CRT1)
 		   */
@@ -4619,14 +4589,12 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 	                if((pSiS->VBFlags & CRT2_LCD) && (pSiS->SiS_Pr->SiS_CustomT != CUT_PANEL848)) {
 		           if((p->HDisplay > pSiS->LCDwidth) || (p->VDisplay > pSiS->LCDheight)) {
 		              p->status = MODE_PANEL;
-		              xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-			          "Not using mode \"%s\" (exceeds LCD panel dimension)\n", p->name);
+		              xf86DrvMsg(pScrn->scrnIndex, X_INFO, exceedlcdstr, p->name);
 	                   }
 			}
 			if(p->Flags & V_INTERLACE) {
 			   p->status = MODE_BAD;
-			   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-			       "Not using mode \"%s\" (interlace not supported on CRT2)\n", p->name);
+			   xf86DrvMsg(pScrn->scrnIndex, X_INFO, nointerlacestr, p->name);
 		        }
 #ifdef SISMERGED
 	             }
@@ -4664,8 +4632,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
 #ifdef SISMERGED
     if(pSiS->MergedFB) {
-       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-       	   "Modes for CRT1: *********************************************\n");
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO, modesforstr, 1);
     }
 #endif
 
@@ -4678,8 +4645,8 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
        BOOLEAN includelcdmodes   = TRUE;
        BOOLEAN isfordvi          = FALSE;
 
-       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-           "------------------------ CRT2 setup -------------------------\n");
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO, crtsetupstr, 2);
+
        clockRanges->next = NULL;
        clockRanges->minClock = pSiS->MinClock;
        clockRanges->maxClock = SiSMemBandWidth(pSiS->CRT2pScrn, TRUE);
@@ -4708,15 +4675,8 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
        if(!SiSMakeOwnModeList(pSiS->CRT2pScrn, acceptcustommodes, includelcdmodes, isfordvi, &pSiS->HaveCustomModes2)) {
 
 	  xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	   	"Building list of built-in modes for CRT2 failed, MergedFB mode disabled\n");
-          if(pSiS->CRT2pScrn) {
-	     if(pSiS->CRT2pScrn->monitor) {
-	        if(pSiS->CRT2pScrn->monitor->DDC) xfree(pSiS->CRT2pScrn->monitor->DDC);
-	        xfree(pSiS->CRT2pScrn->monitor);
-             }
-             xfree(pSiS->CRT2pScrn);
-	  }
-    	  pSiS->CRT2pScrn = NULL;
+	   	"Building list of built-in modes for CRT2 failed, %s\n", mergeddisstr);
+	  SiSFreeCRT2Structs(pSiS);
 	  pSiS->MergedFB = FALSE;
 
        } else {
@@ -4742,23 +4702,8 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
        if(i == -1) {
           xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	      "xf86ValidateModes() error, MergedFB mode disabled.\n");
- 	  if(pSiS->CRT2pScrn) {
-	     if(pSiS->CRT2pScrn->modes) {
-	        while(pSiS->CRT2pScrn->modes)
-		   xf86DeleteMode(&pSiS->CRT2pScrn->modes, pSiS->CRT2pScrn->modes);
-	     }
-	     if(pSiS->CRT2pScrn->monitor) {
-	        if(pSiS->CRT2pScrn->monitor->Modes) {
-	           while(pSiS->CRT2pScrn->monitor->Modes)
-		      xf86DeleteMode(&pSiS->CRT2pScrn->monitor->Modes, pSiS->CRT2pScrn->monitor->Modes);
-	        }
-		if(pSiS->CRT2pScrn->monitor->DDC) xfree(pSiS->CRT2pScrn->monitor->DDC);
-	        xfree(pSiS->CRT2pScrn->monitor);
-	     }
-             xfree(pSiS->CRT2pScrn);
-	  }
-    	  pSiS->CRT2pScrn = NULL;
+	      "xf86ValidateModes() error, %s.\n", mergeddisstr);
+	  SiSFreeCRT2Structs(pSiS);
           pSiS->MergedFB = FALSE;
        }
 
@@ -4776,15 +4721,12 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 		   (strcmp(p->name, "512x384") == 0) ||
 		   (strcmp(p->name, "640x400") == 0) ) )  {
 	    	p->status = MODE_BAD;
-		xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		    "Not using mode \"%s\" (not suitable for MergedFB mode)\n",
-		    p->name);
+		xf86DrvMsg(pScrn->scrnIndex, X_INFO, notsuitablestr, p->name, "MergedFB");
 	     }
 	     if((pSiS->VBFlags & CRT2_LCD) && (pSiS->SiS_Pr->SiS_CustomT != CUT_PANEL848)) {
 		if((p->HDisplay > pSiS->LCDwidth) || (p->VDisplay > pSiS->LCDheight)) {
 		   p->status = MODE_PANEL;
-		   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		       "Not using mode \"%s\" (exceeds LCD panel dimension)\n", p->name);
+		   xf86DrvMsg(pScrn->scrnIndex, X_INFO, exceedlcdstr, p->name);
 	        }
 	     }
 	  } while (p != NULL && p != first);
@@ -4793,27 +4735,10 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
        xf86PruneDriverModes(pSiS->CRT2pScrn);
 
        if(i == 0 || pSiS->CRT2pScrn->modes == NULL) {
-
           xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	      "No valid modes found for CRT2; MergedFB mode disabled\n");
-	  if(pSiS->CRT2pScrn) {
-	     if(pSiS->CRT2pScrn->modes) {
-	        while(pSiS->CRT2pScrn->modes)
-		   xf86DeleteMode(&pSiS->CRT2pScrn->modes, pSiS->CRT2pScrn->modes);
-	     }
-	     if(pSiS->CRT2pScrn->monitor) {
-	        if(pSiS->CRT2pScrn->monitor->Modes) {
-	           while(pSiS->CRT2pScrn->monitor->Modes)
-		      xf86DeleteMode(&pSiS->CRT2pScrn->monitor->Modes, pSiS->CRT2pScrn->monitor->Modes);
-	        }
-		if(pSiS->CRT2pScrn->monitor->DDC) xfree(pSiS->CRT2pScrn->monitor->DDC);
-	        xfree(pSiS->CRT2pScrn->monitor);
-	     }
-             xfree(pSiS->CRT2pScrn);
-	  }
-    	  pSiS->CRT2pScrn = NULL;
+	      "No valid modes found for CRT2; %s\n", mergeddisstr);
+	  SiSFreeCRT2Structs(pSiS);
 	  pSiS->MergedFB = FALSE;
-
        }
 
     }
@@ -4822,8 +4747,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 
        xf86SetCrtcForModes(pSiS->CRT2pScrn, INTERLACE_HALVE_V);
 
-       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-           "Modes for CRT2: *********************************************\n");
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO, modesforstr, 2);
 
        xf86PrintModes(pSiS->CRT2pScrn);
 
@@ -4839,22 +4763,8 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
        if(!pScrn->modes) {
 
 	  xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	      "Failed to parse MetaModes or no modes found. MergedFB mode disabled.\n");
-	  if(pSiS->CRT2pScrn) {
-	     if(pSiS->CRT2pScrn->modes) {
-	        while(pSiS->CRT2pScrn->modes)
-		   xf86DeleteMode(&pSiS->CRT2pScrn->modes, pSiS->CRT2pScrn->modes);
-	     }
-	     if(pSiS->CRT2pScrn->monitor) {
-	        if(pSiS->CRT2pScrn->monitor->Modes) {
-	           while(pSiS->CRT2pScrn->monitor->Modes)
-		      xf86DeleteMode(&pSiS->CRT2pScrn->monitor->Modes, pSiS->CRT2pScrn->monitor->Modes);
-	        }
-		if(pSiS->CRT2pScrn->monitor->DDC) xfree(pSiS->CRT2pScrn->monitor->DDC);
-	        xfree(pSiS->CRT2pScrn->monitor);
-	     }
-             xfree(pSiS->CRT2pScrn);
-	  }
+	      "Failed to parse MetaModes or no modes found. %s.\n", mergeddisstr);
+	  SiSFreeCRT2Structs(pSiS);
 	  pScrn->modes = pSiS->CRT1Modes;
 	  pSiS->CRT1Modes = NULL;
 	  pSiS->MergedFB = FALSE;
@@ -4881,27 +4791,27 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     }
 #endif
 
-    /* Load bpp-specific modules */
+    /* Load fb module */
     switch(pScrn->bitsPerPixel) {
-      case 1:
-        mod = "xf1bpp";
-        Sym = "xf1bppScreenInit";
-        break;
-      case 4:
-        mod = "xf4bpp";
-        Sym = "xf4bppScreenInit";
-        break;
       case 8:
       case 16:
       case 24:
       case 32:
-        mod = "fb";
+	if(!xf86LoadSubModule(pScrn, "fb")) {
+           xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	    	"Failed to load fb module");
+#ifdef SISDUALHEAD
+	   if(pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
+#endif
+	   if(pSiS->pInt) xf86FreeInt10(pSiS->pInt);
+	   sisRestoreExtRegisterLock(pSiS,srlockReg,crlockReg);
+           SISFreeRec(pScrn);
+           return FALSE;
+        }
 	break;
-    }
-
-    if(mod && xf86LoadSubModule(pScrn, mod) == NULL) {
+      default:
         xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	    	"Could not load %s module", mod);
+	    	"Unsupported framebuffer bpp (%d)\n", pScrn->bitsPerPixel);
 #ifdef SISDUALHEAD
 	if(pSiSEnt) pSiSEnt->ErrorAfterFirst = TRUE;
 #endif
@@ -4910,14 +4820,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
         SISFreeRec(pScrn);
         return FALSE;
     }
-
-    if(mod) {
-	if(Sym) {
-	    xf86LoaderReqSymbols(Sym, NULL);
-	} else {
-	    xf86LoaderReqSymLists(fbSymbols, NULL);
-	}
-    }
+    xf86LoaderReqSymLists(fbSymbols, NULL);
 
     /* Load XAA if needed */
     if(!pSiS->NoAccel) {
@@ -5001,7 +4904,9 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     if(pSiS->DualHeadMode) {
     	pSiS->SiS_SD_Flags |= SiS_SD_ISDUALHEAD;
 	if(pSiS->SecondHead)      pSiS->SiS_SD_Flags |= SiS_SD_ISDHSECONDHEAD;
+#ifdef PANORAMIX
 	if(!noPanoramiXExtension) pSiS->SiS_SD_Flags |= SiS_SD_ISDHXINERAMA;
+#endif
     }
 #endif
 #ifdef SISMERGED
@@ -5149,10 +5054,10 @@ SISUnmapMem(ScrnInfoPtr pScrn)
  * assumes memory as mapped
  */
 #ifdef SISDUALHEAD
-    if (pSiS->DualHeadMode) {
-        if (pSiSEnt->MapCountIOBase) {
+    if(pSiS->DualHeadMode) {
+        if(pSiSEnt->MapCountIOBase) {
 	    pSiSEnt->MapCountIOBase--;
-	    if ((pSiSEnt->MapCountIOBase == 0) || (pSiSEnt->forceUnmapIOBase)) {
+	    if((pSiSEnt->MapCountIOBase == 0) || (pSiSEnt->forceUnmapIOBase)) {
 	    	xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pSiSEnt->IOBase, 0x10000);
 	    	pSiSEnt->IOBase = NULL;
 		pSiSEnt->MapCountIOBase = 0;
@@ -5161,9 +5066,9 @@ SISUnmapMem(ScrnInfoPtr pScrn)
 	    pSiS->IOBase = NULL;
 	}
 #ifdef __alpha__
-	if (pSiSEnt->MapCountIOBaseDense) {
+	if(pSiSEnt->MapCountIOBaseDense) {
 	    pSiSEnt->MapCountIOBaseDense--;
-	    if ((pSiSEnt->MapCountIOBaseDense == 0) || (pSiSEnt->forceUnmapIOBaseDense)) {
+	    if((pSiSEnt->MapCountIOBaseDense == 0) || (pSiSEnt->forceUnmapIOBaseDense)) {
 	    	xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pSiSEnt->IOBaseDense, 0x10000);
 	    	pSiSEnt->IOBaseDense = NULL;
 		pSiSEnt->MapCountIOBaseDense = 0;
@@ -5172,9 +5077,9 @@ SISUnmapMem(ScrnInfoPtr pScrn)
 	    pSiS->IOBaseDense = NULL;
 	}
 #endif /* __alpha__ */
-	if (pSiSEnt->MapCountFbBase) {
+	if(pSiSEnt->MapCountFbBase) {
 	    pSiSEnt->MapCountFbBase--;
-	    if ((pSiSEnt->MapCountFbBase == 0) || (pSiSEnt->forceUnmapFbBase)) {
+	    if((pSiSEnt->MapCountFbBase == 0) || (pSiSEnt->forceUnmapFbBase)) {
 	    	xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pSiSEnt->FbBase, pSiS->FbMapSize);
 	    	pSiSEnt->FbBase = NULL;
 		pSiSEnt->MapCountFbBase = 0;
@@ -5291,12 +5196,12 @@ SiS_SaveFonts(ScrnInfoPtr pScrn)
     pointer vgaIOBase = VGAHWPTR(pScrn)->Base;
 #endif
 
-    if (pSiS->fonts != NULL)
+    if(pSiS->fonts != NULL)
 	return;
 
     /* If in graphics mode, don't save anything */
     attr10 = SiS_ReadAttr(pSiS, 0x10);
-    if (attr10 & 0x01)
+    if(attr10 & 0x01)
 	return;
 
     pSiS->fonts = xalloc(16384);
@@ -5361,11 +5266,11 @@ SiS_RestoreFonts(ScrnInfoPtr pScrn)
     pointer vgaIOBase = VGAHWPTR(pScrn)->Base;
 #endif
 
-    if (pSiS->fonts == NULL)
+    if(pSiS->fonts == NULL)
 	return;
 
 #if 0
-    if (pVesa->mapPhys == 0xa0000 && pVesa->curBank != 0)
+    if(pVesa->mapPhys == 0xa0000 && pVesa->curBank != 0)
 	VESABankSwitch(pScrn->pScreen, 0);
 #endif
 
@@ -5389,7 +5294,7 @@ SiS_RestoreFonts(ScrnInfoPtr pScrn)
     outSISIDXREG(SISSR, 0x00, 0x03);
 
     SiS_WriteAttr(pSiS, 0x10, 0x01);	  /* graphics mode */
-    if (pScrn->depth == 4) {
+    if(pScrn->depth == 4) {
         outSISIDXREG(SISGR, 0x03, 0x00);  /* don't rotate, write unmodified */
 	outSISIDXREG(SISGR, 0x08, 0xFF);  /* write all bits in a byte */
 	outSISIDXREG(SISGR, 0x01, 0x00);  /* all planes come from CPU */
@@ -5436,15 +5341,15 @@ SISVESASaveRestore(ScrnInfoPtr pScrn, vbeSaveRestoreFunction function)
     pSiS = SISPTR(pScrn);
 
     /* Query amount of memory to save state */
-    if (function == MODE_QUERY ||
+    if(function == MODE_QUERY ||
 	(function == MODE_SAVE && pSiS->state == NULL)) {
 
 	/* Make sure we save at least this information in case of failure */
 	(void)VBEGetVBEMode(pSiS->pVbe, &pSiS->stateMode);
 	SiS_SaveFonts(pScrn);
 
-        if (pSiS->vesamajor > 1) {
-	    if (!VBESaveRestore(pSiS->pVbe,function,(pointer)&pSiS->state,
+        if(pSiS->vesamajor > 1) {
+	    if(!VBESaveRestore(pSiS->pVbe,function,(pointer)&pSiS->state,
 				&pSiS->stateSize,&pSiS->statePage))
 	        return;
 
@@ -5452,25 +5357,25 @@ SISVESASaveRestore(ScrnInfoPtr pScrn, vbeSaveRestoreFunction function)
     }
 
     /* Save/Restore Super VGA state */
-    if (function != MODE_QUERY) {
+    if(function != MODE_QUERY) {
         Bool retval = TRUE;
 
-	if (pSiS->vesamajor > 1) {
-	    if (function == MODE_RESTORE)
+	if(pSiS->vesamajor > 1) {
+	    if(function == MODE_RESTORE)
 		memcpy(pSiS->state, pSiS->pstate, pSiS->stateSize);
 
-	    if ((retval = VBESaveRestore(pSiS->pVbe,function,
+	    if((retval = VBESaveRestore(pSiS->pVbe,function,
 					 (pointer)&pSiS->state,
 					 &pSiS->stateSize,&pSiS->statePage))
 		&& function == MODE_SAVE) {
 	        /* don't rely on the memory not being touched */
-	        if (pSiS->pstate == NULL)
+	        if(pSiS->pstate == NULL)
 		    pSiS->pstate = xalloc(pSiS->stateSize);
 		memcpy(pSiS->pstate, pSiS->state, pSiS->stateSize);
 	    }
 	}
 
-	if (function == MODE_RESTORE) {
+	if(function == MODE_RESTORE) {
 	    VBESetVBEMode(pSiS->pVbe, pSiS->stateMode, NULL);
 	    SiS_RestoreFonts(pScrn);
 	}
@@ -5567,7 +5472,7 @@ SISModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 		if(!(pSiS->SecondHead)) {
 			/* Head 1 (master) is always CRT2 */
 			SiSPreSetMode(pScrn, mode);
-			if (!SiSBIOSSetModeCRT2(pSiS->SiS_Pr, &pSiS->sishw_ext, pScrn, mode, pSiS->IsCustom)) {
+			if(!SiSBIOSSetModeCRT2(pSiS->SiS_Pr, &pSiS->sishw_ext, pScrn, mode, pSiS->IsCustom)) {
 				xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 	    				"SiSBIOSSetModeCRT2() failed\n");
 				return FALSE;
@@ -5579,7 +5484,7 @@ SISModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 		} else {
 			/* Head 2 (slave) is always CRT1 */
 			SiSPreSetMode(pScrn, mode);
-			if (!SiSBIOSSetModeCRT1(pSiS->SiS_Pr, &pSiS->sishw_ext, pScrn, mode, pSiS->IsCustom)) {
+			if(!SiSBIOSSetModeCRT1(pSiS->SiS_Pr, &pSiS->sishw_ext, pScrn, mode, pSiS->IsCustom)) {
 				xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 	    				"SiSBIOSSetModeCRT1() failed\n");
 				return FALSE;
@@ -5706,7 +5611,7 @@ SiSSetVESAMode(ScrnInfoPtr pScrn, DisplayModePtr pMode)
 
     pSiS = SISPTR(pScrn);
 
-    if (!(mode = SiSCalcVESAModeIndex(pScrn, pMode))) return FALSE;
+    if(!(mode = SiSCalcVESAModeIndex(pScrn, pMode))) return FALSE;
 
     mode |= 1 << 15;	/* Don't clear framebuffer */
     mode |= 1 << 14;   	/* Use linear adressing */
@@ -5871,16 +5776,23 @@ SISRestore(ScrnInfoPtr pScrn)
 	         "Restoring by setting old mode 0x%02x\n", pSiS->OldMode);
 		 
            if(((pSiS->OldMode <= 0x13) || (!pSiS->sisfbfound)) && (pSiS->pVbe)) {
-              if(VBESetVBEMode(pSiS->pVbe, pSiS->OldMode, NULL) == TRUE) {
-	         SISSpecialRestore(pScrn);
-		 SiS_GetSetModeID(pScrn,pSiS->OldMode);
-	      	 vesasuccess = TRUE;
+	      int vmode = SiSTranslateToVESA(pScrn, pSiS->OldMode);
+	      if(vmode > 0) {
+	         if(vmode > 0x13) vmode |= ((1 << 15) | (1 << 14));
+                 if(VBESetVBEMode(pSiS->pVbe, vmode, NULL) == TRUE) {
+	            SISSpecialRestore(pScrn);
+		    SiS_GetSetModeID(pScrn,pSiS->OldMode);
+	      	    vesasuccess = TRUE;
+	         } else {
+	            xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+		 	"VBE failed to restore mode 0x%x\n", pSiS->OldMode);
+	         }
 	      } else {
 	         xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
-		 	"VBE failed to restore mode 0x%x\n", pSiS->OldMode);
+		 	"Can't identify VESA mode number for mode 0x%x\n", pSiS->OldMode);
 	      }
-           }		 
-		 
+           }
+
 	   if(vesasuccess == FALSE) {
 
 	      int backupscaler = pSiS->SiS_Pr->UsePanelScaler;
@@ -5917,6 +5829,12 @@ SISRestore(ScrnInfoPtr pScrn)
 	      pSiS->SiS_Pr->SiS_CustomT = backupspecialtiming;
 
 	   }
+
+	   /* Restore CRT1 status */
+	   if(pSiS->VGAEngine == SIS_315_VGA) {
+              outSISIDXREG(SISCR, 0x63, pSiS->oldCR63);
+           }
+           outSISIDXREG(SISSR, 0x1f, pSiS->oldSR1F);
 
 #ifdef SISVRAMQ
 	   /* Restore queue mode registers on 315/330 series */
@@ -6149,7 +6067,6 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     vgaHWPtr hwp;
     SISPtr pSiS;
     int ret;
-    int init_picture = 0;
     VisualPtr visual;
     unsigned long OnScreenSize;
     int height, width, displayWidth;
@@ -6410,38 +6327,27 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
      * Call the framebuffer layer's ScreenInit function, and fill in other
      * pScreen fields.
      */
-
     switch(pScrn->bitsPerPixel) {
-      case 1:
-        ret = xf1bppScreenInit(pScreen, FBStart, width,
-                        height, pScrn->xDpi, pScrn->yDpi,
-                        displayWidth);
-        break;
-      case 4:
-        ret = xf4bppScreenInit(pScreen, FBStart, width,
-                        height, pScrn->xDpi, pScrn->yDpi,
-                        displayWidth);
-        break;
+      case 24:
+        if((pSiS->VGAEngine == SIS_300_VGA) || (pSiS->VGAEngine == SIS_315_VGA)) {
+	   ret = FALSE;
+	   break;
+        }
       case 8:
       case 16:
-      case 24:
       case 32:
         ret = fbScreenInit(pScreen, FBStart, width,
                         height, pScrn->xDpi, pScrn->yDpi,
                         displayWidth, pScrn->bitsPerPixel);
-
-	init_picture = 1;
         break;
       default:
-        xf86DrvMsg(scrnIndex, X_ERROR,
-               "Internal error: invalid bpp (%d) in SISScrnInit\n",
-               pScrn->bitsPerPixel);
-            ret = FALSE;
+        ret = FALSE;
         break;
     }
     if(!ret) {
-        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	    	"xf1bpp/xf4bpp/fbScreenInit() failed\n");
+        xf86DrvMsg(scrnIndex, X_ERROR,
+               "Unsupported bpp (%d) or fbScreenInit() failed\n",
+               pScrn->bitsPerPixel);
   	SISSaveScreen(pScreen, SCREEN_SAVER_OFF);
         return FALSE;
     }
@@ -6450,7 +6356,7 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
         /* Fixup RGB ordering */
         visual = pScreen->visuals + pScreen->numVisuals;
         while (--visual >= pScreen->visuals) {
-            if ((visual->class | DynamicClass) == DirectColor) {
+            if((visual->class | DynamicClass) == DirectColor) {
                 visual->offsetRed = pScrn->offset.red;
                 visual->offsetGreen = pScrn->offset.green;
                 visual->offsetBlue = pScrn->offset.blue;
@@ -6459,12 +6365,10 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
                 visual->blueMask = pScrn->mask.blue;
             }
         }
-    } else if(pScrn->depth == 1) {
-        SIS1bppColorMap(pScrn);
     }
 
     /* Initialize RENDER ext; must be after RGB ordering fixed */
-    if(init_picture)  fbPictureInit(pScreen, 0, 0);
+    fbPictureInit(pScreen, 0, 0);
 
     /* hardware cursor needs to wrap this layer    <-- TW: what does that mean? */
     if(!pSiS->ShadowFB)  SISDGAInit(pScreen);
@@ -6552,8 +6456,8 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 #if (XF86_VERSION_CURRENT >= XF86_VERSION_NUMERIC(4,3,99,0,0)) || (defined(XvExtension))
     if(!pSiS->NoXvideo) {
-        if ( (pSiS->VGAEngine == SIS_300_VGA) ||
-	     (pSiS->VGAEngine == SIS_315_VGA) ) {
+        if( (pSiS->VGAEngine == SIS_300_VGA) ||
+	    (pSiS->VGAEngine == SIS_315_VGA) ) {
 #ifdef SISDUALHEAD
               if(pSiS->DualHeadMode) {
 		 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
@@ -6595,7 +6499,7 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
             int n;
 
             n = xf86XVListGenericAdaptors(pScrn, &ptr);
-            if (n) {
+            if(n) {
                 xf86XVScreenInit(pScreen, ptr, n);
                 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Using generic Xv\n" );
             }
@@ -7497,42 +7401,6 @@ SISCloseScreen(int scrnIndex, ScreenPtr pScreen)
     }
 #endif
 
-#ifdef SISMERGED
-    if(pSiS->MergedFB) {
-       if(pScrn->modes) {
-          pScrn->currentMode = pScrn->modes;
-          do {
-            DisplayModePtr p = pScrn->currentMode->next;
-            if(pScrn->currentMode->Private)
-                xfree(pScrn->currentMode->Private);
-            xfree(pScrn->currentMode);
-            pScrn->currentMode = p;
-          } while(pScrn->currentMode != pScrn->modes);
-       }
-       pScrn->currentMode = pSiS->CRT1CurrentMode;
-       pScrn->modes = pSiS->CRT1Modes;
-       pSiS->CRT1CurrentMode = NULL;
-       pSiS->CRT1Modes = NULL;
-
-       if(pSiS->CRT2pScrn) {
-          if(pSiS->CRT2pScrn->modes) {
-             while(pSiS->CRT2pScrn->modes)
-                xf86DeleteMode(&pSiS->CRT2pScrn->modes, pSiS->CRT2pScrn->modes);
-          }
-          if(pSiS->CRT2pScrn->monitor) {
-	     if(pSiS->CRT2pScrn->monitor->Modes) {
-	        while(pSiS->CRT2pScrn->monitor->Modes)
-		   xf86DeleteMode(&pSiS->CRT2pScrn->monitor->Modes, pSiS->CRT2pScrn->monitor->Modes);
-	     }
-	     if(pSiS->CRT2pScrn->monitor->DDC) xfree(pSiS->CRT2pScrn->monitor->DDC);
-             xfree(pSiS->CRT2pScrn->monitor);
-	  }
-          xfree(pSiS->CRT2pScrn);
-          pSiS->CRT2pScrn = NULL;
-       }
-    }
-#endif
-
     if(pSiS->pInt) {
        xf86FreeInt10(pSiS->pInt);
        pSiS->pInt = NULL;
@@ -7579,6 +7447,7 @@ SISCloseScreen(int scrnIndex, ScreenPtr pScreen)
     pScreen->BlockHandler = pSiS->BlockHandler;
 
     pScreen->CloseScreen = pSiS->CloseScreen;
+
     return(*pScreen->CloseScreen)(scrnIndex, pScreen);
 }
 
@@ -7589,8 +7458,10 @@ SISCloseScreen(int scrnIndex, ScreenPtr pScreen)
 static void
 SISFreeScreen(int scrnIndex, int flags)
 {
-    if(xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
+    if(xf86LoaderCheckSymbol("vgaHWFreeHWRec")) {
        vgaHWFreeHWRec(xf86Screens[scrnIndex]);
+    }
+
     SISFreeRec(xf86Screens[scrnIndex]);
 }
 
@@ -7734,7 +7605,7 @@ SISSaveScreenDH(ScreenPtr pScreen, int mode)
     if((pScrn != NULL) && pScrn->vtSema) {
 
     	SISPtr pSiS = SISPTR(pScrn);
-	if (pSiS->SecondHead) {
+	if(pSiS->SecondHead) {
 
 	    /* Slave head is always CRT1 */
 	    return vgaHWSaveScreen(pScreen, mode);
@@ -7765,7 +7636,7 @@ SISSaveScreenDH(ScreenPtr pScreen, int mode)
 		   if(!pSiS->BlankCRT2) {
 		        inSISIDXREG(SISSR, 0x11, pSiS->LCDon);
 		   }
-		   if (!xf86IsUnblank(mode)) {
+		   if(!xf86IsUnblank(mode)) {
     			pSiS->BlankCRT2 = TRUE;
 			outSISIDXREG(SISSR, 0x11, pSiS->LCDon | 0x08);
 		   } else {
@@ -7849,7 +7720,7 @@ SISModifyModeInfo(DisplayModePtr mode)
         mode->CrtcVBlankEnd--;
 }
 
-/* Enable the TurboQueue (For 300 and 315/330 series only) */
+/* Enable the Turboqueue/Commandqueue (For 300 and 315/330 series only) */
 void
 SiSEnableTurboQueue(ScrnInfoPtr pScrn)
 {
@@ -7859,7 +7730,7 @@ SiSEnableTurboQueue(ScrnInfoPtr pScrn)
 
     switch (pSiS->VGAEngine) {
 	case SIS_300_VGA:
-	   if ((!pSiS->NoAccel) && (pSiS->TurboQueue)) {
+	   if((!pSiS->NoAccel) && (pSiS->TurboQueue)) {
 	        /* TQ size is always 512k */
            	temp = (pScrn->videoRam/64) - 8;
            	SR26 = temp & 0xFF;
@@ -7873,7 +7744,7 @@ SiSEnableTurboQueue(ScrnInfoPtr pScrn)
 
 	case SIS_315_VGA:
 	   if(!pSiS->NoAccel) {
-	      /* On 315 series, there are three queue modes available
+	      /* On 315/330 series, there are three queue modes available
 	       * which are chosen by setting bits 7:5 in SR26:
 	       * 1. MMIO queue mode (bit 5, 0x20). The hardware will keep
 	       *    track of the queue, the FIFO, command parsing and so
@@ -7882,7 +7753,7 @@ SiSEnableTurboQueue(ScrnInfoPtr pScrn)
 	       *    have to do queue management himself. 
 	       * 3. AGP queue mode (bit 7, 0x80). Works as 2., but keeps the
 	       *    queue in AGP memory space.
-	       * We go MMIO or VRAM here.
+	       * We go VRAM or MMIO here.
 	       * SR26 bit 4 is called "Bypass H/W queue".
 	       * SR26 bit 1 is called "Enable Command Queue Auto Correction"
 	       * SR26 bit 0 resets the queue
@@ -7940,7 +7811,7 @@ SiSEnableTurboQueue(ScrnInfoPtr pScrn)
               pSiS->cmdQueueBase = (unsigned long *)temp;
     	      outSISIDXREG(SISCR, 0x55, tempCR55);
 #else
-	      /* We use MMIO Cmd Queue, not VRAM or AGP */
+	      /* For MMIO */
 	      /* Set Command Queue Threshold to max value 11111b */
 	      outSISIDXREG(SISSR, 0x27, 0x1F);
 	      /* Syncronous reset for Command Queue */
@@ -10496,7 +10367,7 @@ SiSBuildVesaModeList(ScrnInfoPtr pScrn, vbeInfoPtr pVbe, VbeInfoBlock *vbe)
 	int id = vbe->VideoModePtr[i++];
 	int bpp;
 
-	if ((mode = VBEGetModeInfo(pVbe, id)) == NULL)
+	if((mode = VBEGetModeInfo(pVbe, id)) == NULL)
 	    continue;
 
 	bpp = mode->BitsPerPixel;
@@ -10678,11 +10549,11 @@ SiS_CalcModeIndex(ScrnInfoPtr pScrn, DisplayModePtr mode, BOOLEAN havecustommode
      case 1280:
           if(mode->VDisplay == 960) {
              ModeIndex = ModeIndex_1280x960[i];
-	  } else if (mode->VDisplay == 1024) {
+	  } else if(mode->VDisplay == 1024) {
 	     ModeIndex = ModeIndex_1280x1024[i];
-	  } else if (mode->VDisplay == 720) {
+	  } else if(mode->VDisplay == 720) {
 	        ModeIndex = ModeIndex_1280x720[i];
-	  } else if (mode->VDisplay == 768) {
+	  } else if(mode->VDisplay == 768) {
 	     if(pSiS->VGAEngine == SIS_300_VGA) {
 	        ModeIndex = ModeIndex_300_1280x768[i];
 	     } else {
@@ -11155,13 +11026,13 @@ SiS_CheckCalcModeIndex(ScrnInfoPtr pScrn, DisplayModePtr mode, unsigned long VBF
 		}
 		break;
 	case 1280:
-		if (mode->VDisplay == 1024) {
+		if(mode->VDisplay == 1024) {
 		   ModeIndex = ModeIndex_1280x1024[i];
-		} else if (mode->VDisplay == 720) {
+		} else if(mode->VDisplay == 720) {
 		   ModeIndex = ModeIndex_1280x720[i];
-		} else if (mode->VDisplay == 960) {
+		} else if(mode->VDisplay == 960) {
 		   ModeIndex = ModeIndex_1280x960[i];
-		} else if (mode->VDisplay == 768) {
+		} else if(mode->VDisplay == 768) {
 		   if(pSiS->VGAEngine == SIS_300_VGA) {
 		      ModeIndex = ModeIndex_300_1280x768[i];
 		   } else {
@@ -11270,8 +11141,8 @@ SISSearchCRT1Rate(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
    irefresh = SiSCalcVRate(mode);
    if(!irefresh) {
-        if(xres == 800 || xres == 1024 || xres == 1280) return 0x02;
-   	else return 0x01;
+      if(xres == 800 || xres == 1024 || xres == 1280) return 0x02;
+      else return 0x01;
    }
    
    /* SiS730 has troubles on CRT2 if CRT1 is at 32bpp */
@@ -11346,11 +11217,9 @@ SISWaitRetraceCRT1(ScrnInfoPtr pScrn)
 
    inSISIDXREG(SISCR,0x17,temp);
    if(!(temp & 0x80)) return;
-   
-   if(pSiS->VGAEngine == SIS_315_VGA) {
-      inSISIDXREG(SISSR,0x1f,temp);
-      if(temp & 0xc0) return;
-   }
+
+   inSISIDXREG(SISSR,0x1f,temp);
+   if(temp & 0xc0) return;
 
    watchdog = 65536;
    while((!(inSISREG(SISINPSTAT) & 0x08)) && --watchdog);
@@ -11442,7 +11311,7 @@ SiS_GetSetBIOSScratch(ScrnInfoPtr pScrn, USHORT offset, unsigned char value)
     ret = *(base + offset);
 
     /* value != 0xff means: set register */
-    if (value != 0xff)
+    if(value != 0xff)
 	*(base + offset) = value;
 
     xf86UnMapVidMem(pScrn->scrnIndex, base, 0x2000);

@@ -1,11 +1,11 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_video.c,v 1.24 2003/08/28 13:21:09 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_video.c,v 1.27 2003/09/04 15:32:45 twini Exp $ */
 /*
  * Xv driver for SiS 300, 315 and 330 series.
  *
- * Copyright 2002,2003 by Thomas Winischhofer, Vienna, Austria.
+ * Copyright 2002, 2003 by Thomas Winischhofer, Vienna, Austria.
  * All Rights Reserved.
  *
- * Formerly and in basic structure based on the mga Xv driver by Mark Vojkovich
+ * Basic structure based on the mga Xv driver by Mark Vojkovich
  * and i810 Xv driver by Jonathan Bian <jonathan.bian@intel.com>.
  *
  * Formerly based on a mostly non-working fragment for the 630 by
@@ -45,7 +45,7 @@
  *  SiS650/740: Full register range, one overlay (used for both CRT1 and CRT2 alt.)
  *  SiSM650/651: Full register range, two overlays (one used for CRT1, one for CRT2)
  *  SiS330: Full register range, one overlay (used for both CRT1 and CRT2 alt.)
- *  SiS660: Full register range, two overlays (one used for CRT1, one for CRT2)
+ *  SiS660: ? Full register range, two overlays (one used for CRT1, one for CRT2) ?
  *
  * Help for reading the code:
  * 315/550/650/740/M650/651/330/660 = SIS_315_VGA
@@ -150,14 +150,14 @@ extern BOOLEAN  SiSBridgeIsInSlaveMode(ScrnInfoPtr pScrn);
 #define HEADOFFSET (pSiS->dhmOffset)
 #endif
 
-/* TW: Note on "MIRROR":
- *     When using VESA on machines with an enabled video bridge, this means
- *     a real mirror. CRT1 and CRT2 have the exact same resolution and
- *     refresh rate. The same applies to modes which require the bridge to
- *     operate in slave mode.
- *     When not using VESA and the bridge is not in slave mode otherwise,
- *     CRT1 and CRT2 have the same resolution but possibly a different
- *     refresh rate.
+/* Note on "MIRROR":
+ * When using VESA on machines with an enabled video bridge, this means
+ * a real mirror. CRT1 and CRT2 have the exact same resolution and
+ * refresh rate. The same applies to modes which require the bridge to
+ * operate in slave mode.
+ * When not using VESA and the bridge is not in slave mode otherwise,
+ * CRT1 and CRT2 have the same resolution but possibly a different
+ * refresh rate.
  */
 
 /****************************************************************************
@@ -362,10 +362,11 @@ static char sisxvsdstorebrib[] 				= "XV_SD_STOREDGAMMABRIB";
 static char sisxvsdstorepbrir[] 			= "XV_SD_STOREDGAMMAPBRIR";
 static char sisxvsdstorepbrig[] 			= "XV_SD_STOREDGAMMAPBRIG";
 static char sisxvsdstorepbrib[] 			= "XV_SD_STOREDGAMMAPBRIB";
+static char sisxvsdhidehwcursor[] 			= "XV_SD_HIDEHWCURSOR";
 
 #ifndef SIS_CP
 #define NUM_ATTRIBUTES_300 50
-#define NUM_ATTRIBUTES_315 52
+#define NUM_ATTRIBUTES_315 53
 #endif
 
 static XF86AttributeRec SISAttributes_300[NUM_ATTRIBUTES_300] =
@@ -479,6 +480,7 @@ static XF86AttributeRec SISAttributes_315[NUM_ATTRIBUTES_315] =
    {XvSettable | XvGettable, 100, 10000,       sisxvsdstorepbrir},
    {XvSettable | XvGettable, 100, 10000,       sisxvsdstorepbrig},
    {XvSettable | XvGettable, 100, 10000,       sisxvsdstorepbrib},
+   {XvSettable | XvGettable, 0, 1,             sisxvsdhidehwcursor},
 #ifdef SIS_CP
    SIS_CP_VIDEO_ATTRIBUTES
 #endif
@@ -656,7 +658,7 @@ typedef struct {
 #endif
 
 #if 0
-    /* TW: The following are not used yet */
+    /* The following are not used yet */
     CARD16  SubPictHUSF;        /* Subpicture scaling */
     CARD16  SubpictVUSF;
     CARD8   SubpictIntBit;
@@ -805,9 +807,9 @@ SISResetVideo(ScrnInfoPtr pScrn)
 #ifdef UNLOCK_ALWAYS
     sisSaveUnlockExtRegisterLock(pSiS, NULL, NULL);
 #endif
-    if (getvideoreg (pSiS, Index_VI_Passwd) != 0xa1) {
+    if(getvideoreg (pSiS, Index_VI_Passwd) != 0xa1) {
         setvideoreg (pSiS, Index_VI_Passwd, 0x86);
-        if (getvideoreg (pSiS, Index_VI_Passwd) != 0xa1)
+        if(getvideoreg (pSiS, Index_VI_Passwd) != 0xa1)
             xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
                        "Xv: Video password could not unlock registers\n");
     }
@@ -857,7 +859,7 @@ SISResetVideo(ScrnInfoPtr pScrn)
     }
 
     /* Initialize second overlay (CRT2) ---- only for 300, 630/730, 550, M650/651/652/653, 660 */
-    if (pPriv->hasTwoOverlays) {
+    if(pPriv->hasTwoOverlays) {
 
         if(pSiS->VGAEngine == SIS_300_VGA) {
     	   /* Write-enable video registers */
@@ -920,12 +922,12 @@ SISResetVideo(ScrnInfoPtr pScrn)
     }
 }
 
-/* TW: Set display mode (single CRT1/CRT2, mirror).
- *     MIRROR mode is only available on chipsets with two overlays.
- *     On the other chipsets, if only CRT1 or only CRT2 are used,
- *     the correct display CRT is chosen automatically. If both
- *     CRT1 and CRT2 are connected, the user can choose between CRT1 and
- *     CRT2 by using the option XvOnCRT2.
+/* Set display mode (single CRT1/CRT2, mirror).
+ * MIRROR mode is only available on chipsets with two overlays.
+ * On the other chipsets, if only CRT1 or only CRT2 are used,
+ * the correct display CRT is chosen automatically. If both
+ * CRT1 and CRT2 are connected, the user can choose between CRT1 and
+ * CRT2 by using the option XvOnCRT2.
  */
 static void
 set_dispmode(ScrnInfoPtr pScrn, SISPortPrivPtr pPriv)
@@ -973,7 +975,7 @@ set_disptype_regs(ScrnInfoPtr pScrn, SISPortPrivPtr pPriv)
     if(pPriv->dualHeadMode) crtnum = pSiSEnt->curxvcrtnum;
 #endif 
 
-    /* TW:
+    /*
      *     SR06[7:6]
      *	      Bit 7: Enable overlay 2 on CRT2
      *	      Bit 6: Enable overlay 1 on CRT2
@@ -1241,6 +1243,7 @@ SISSetupImageVideo(ScreenPtr pScreen)
     pSiS->xv_PBR	      = MAKE_ATOM(sisxvsdstorepbrir);
     pSiS->xv_PBG	      = MAKE_ATOM(sisxvsdstorepbrig);
     pSiS->xv_PBB	      = MAKE_ATOM(sisxvsdstorepbrib);
+    pSiS->xv_SHC	      = MAKE_ATOM(sisxvsdhidehwcursor);
 #ifdef SIS_CP
     SIS_CP_VIDEO_ATOMS
 #endif
@@ -1249,7 +1252,7 @@ SISSetupImageVideo(ScreenPtr pScreen)
     pSiS->xv_sd_result = 0;
 
     /* 300 series require double words for addresses and pitches,
-     * 315 series require word.
+     * 315/330 series require word.
      */
     switch (pSiS->VGAEngine) {
     case SIS_315_VGA:
@@ -1582,6 +1585,21 @@ SISSetPortAttribute(ScrnInfoPtr pScrn, Atom attribute,
      if(pSiS->xv_sisdirectunlocked) {
         pSiS->GammaPBriB = value;
      }
+  } else if(attribute == pSiS->xv_SHC) {
+     if(pSiS->xv_sisdirectunlocked) {
+        Bool VisibleBackup = pSiS->HWCursorIsVisible;
+        pSiS->HideHWCursor = value ? TRUE : FALSE;
+	if(pSiS->CursorInfoPtr) {
+	   if(VisibleBackup) {
+	      if(value) {
+	         (pSiS->CursorInfoPtr->HideCursor)(pScrn);
+	      } else {
+	         (pSiS->CursorInfoPtr->ShowCursor)(pScrn);
+	      }
+	   }
+	   pSiS->HWCursorIsVisible = VisibleBackup;
+	}
+     }
 #ifdef SIS_CP
   SIS_CP_VIDEO_SETATTRIBUTE
 #endif
@@ -1634,9 +1652,9 @@ SISGetPortAttribute(
   } else if(attribute == pSiS->xvDisableGfxLR) {
      *value = (pPriv->disablegfxlr) ? 1 : 0;
   } else if(attribute == pSiS->xvTVXPosition) {
-     *value = SiS_GetTVxposoffset(pScrn); /* pPriv->tvxpos; */
+     *value = SiS_GetTVxposoffset(pScrn);
   } else if(attribute == pSiS->xvTVYPosition) {
-     *value = SiS_GetTVyposoffset(pScrn); /* pPriv->tvypos; */
+     *value = SiS_GetTVyposoffset(pScrn);
   } else if(attribute == pSiS->xvDisableColorkey) {
      *value = (pSiS->disablecolorkeycurrent) ? 1 : 0;
   } else if(attribute == pSiS->xvUseChromakey) {
@@ -1729,6 +1747,8 @@ SISGetPortAttribute(
      *value = pSiS->GammaPBriG;
   } else if(attribute == pSiS->xv_PBB) {
      *value = pSiS->GammaPBriB;
+  } else if(attribute == pSiS->xv_SHC) {
+     *value = pSiS->HideHWCursor ? 1 : 0;
 #ifdef SIS_CP
   SIS_CP_VIDEO_GETATTRIBUTE
 #endif
@@ -1832,15 +1852,15 @@ calc_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
   	if(pSiS->VBFlags & (VB_LVDS | VB_30xBDH)) {
 	   if(pSiS->MiscFlags & MISC_PANELLINKSCALER) {
    	      dstH = (dstH * LCDheight) / pOverlay->SCREENheight;
-	      if (pPriv->displayMode == DISPMODE_MIRROR) flag = 1;
+	      if(pPriv->displayMode == DISPMODE_MIRROR) flag = 1;
 	   }
         }
      }
   }
 
-  /* TW: For double scan modes, we need to double the height
-   *     On 315 and 550 (?), we need to double the width as well.
-   *     Interlace mode vice versa.
+  /* For double scan modes, we need to double the height
+   * On 315 and 550 (?), we need to double the width as well.
+   * Interlace mode vice versa.
    */
   if(modeflags & V_DBLSCAN) {
 	   	dstH = origdstH << 1;
@@ -1861,11 +1881,11 @@ calc_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
 #endif
 
   if(dstW < OVERLAY_MIN_WIDTH) dstW = OVERLAY_MIN_WIDTH;
-  if (dstW == srcW) {
+  if(dstW == srcW) {
         pOverlay->HUSF   = 0x00;
         pOverlay->IntBit = 0x05;
 	pOverlay->wHPre  = 0;
-  } else if (dstW > srcW) {
+  } else if(dstW > srcW) {
         dstW += 2;
         pOverlay->HUSF   = (srcW << 16) / dstW;
         pOverlay->IntBit = 0x04;
@@ -1873,9 +1893,9 @@ calc_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
   } else {
         int tmpW = dstW;
 
-	/* TW: It seems, the hardware can't scale below factor .125 (=1/8) if the
-	       pitch isn't a multiple of 256.
-	       TODO: Test this on the 315 series!
+	/* It seems, the hardware can't scale below factor .125 (=1/8) if the
+	   pitch isn't a multiple of 256.
+	   TODO: Test this on the 315 series!
 	 */
 	if((srcPitch % 256) || (srcPitch < 256)) {
 	   if(((dstW * 1000) / srcW) < 125) dstW = tmpW = ((srcW * 125) / 1000) + 1;
@@ -1889,17 +1909,17 @@ calc_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
         }
         pOverlay->wHPre = (CARD8)(I - 1);
         dstW <<= (I - 1);
-        if ((srcW % dstW))
+        if((srcW % dstW))
             pOverlay->HUSF = ((srcW - dstW) << 16) / dstW;
         else
             pOverlay->HUSF = 0x00;
   }
 
   if(dstH < OVERLAY_MIN_HEIGHT) dstH = OVERLAY_MIN_HEIGHT;
-  if (dstH == srcH) {
+  if(dstH == srcH) {
         pOverlay->VUSF   = 0x00;
         pOverlay->IntBit |= 0x0A;
-  } else if (dstH > srcH) {
+  } else if(dstH > srcH) {
         dstH += 0x02;
         pOverlay->VUSF = (srcH << 16) / dstH;
         pOverlay->IntBit |= 0x08;
@@ -1909,25 +1929,25 @@ calc_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
         I = realI = srcH / dstH;
         pOverlay->IntBit |= 0x02;
 
-        if (I < 2) {
+        if(I < 2) {
             pOverlay->VUSF = ((srcH - dstH) << 16) / dstH;
 	    /* TW: Needed for LCD-scaling modes */
 	    if((flag) && (mult = (srcH / origdstH)) >= 2)
 	    		pOverlay->pitch /= mult;
         } else {
 #if 0
-            if (((pOverlay->bobEnable & 0x08) == 0x00) &&
+            if(((pOverlay->bobEnable & 0x08) == 0x00) &&
                 (((srcPitch * I)>>2) > 0xFFF)){
                 pOverlay->bobEnable |= 0x08;
                 srcPitch >>= 1;
             }
 #endif
-            if (((srcPitch * I)>>2) > 0xFFF) {
+            if(((srcPitch * I)>>2) > 0xFFF) {
                 I = (0xFFF*2/srcPitch);
                 pOverlay->VUSF = 0xFFFF;
             } else {
                 dstH = I * dstH;
-                if (srcH % dstH)
+                if(srcH % dstH)
                     pOverlay->VUSF = ((srcH - dstH) << 16) / dstH;
                 else
                     pOverlay->VUSF = 0x00;
@@ -1956,7 +1976,7 @@ calc_scale_factor_2(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
   int origdstH = dstH;
   int modeflags = pOverlay->currentmode2->Flags;
 
-  /* TW: Stretch image due to panel link scaling */
+  /* Stretch image due to panel link scaling */
   if(pSiS->VBFlags & CRT2_LCD) {
      if(pSiS->VBFlags & (VB_LVDS | VB_30xBDH)) {
 	if(pSiS->MiscFlags & MISC_PANELLINKSCALER) {
@@ -1965,9 +1985,9 @@ calc_scale_factor_2(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
 	}
      }
   }
-  /* TW: For double scan modes, we need to double the height
-   *     On 315 and 550 (?), we need to double the width as well.
-   *     Interlace mode vice versa.
+  /* For double scan modes, we need to double the height
+   * On 315 and 550 (?), we need to double the width as well.
+   * Interlace mode vice versa.
    */
   if(modeflags & V_DBLSCAN) {
 	   	dstH = origdstH << 1;
@@ -1988,11 +2008,11 @@ calc_scale_factor_2(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
 #endif
 
   if(dstW < OVERLAY_MIN_WIDTH) dstW = OVERLAY_MIN_WIDTH;
-  if (dstW == srcW) {
+  if(dstW == srcW) {
         pOverlay->HUSF2   = 0x00;
         pOverlay->IntBit2 = 0x05;
 	pOverlay->wHPre2  = 0;
-  } else if (dstW > srcW) {
+  } else if(dstW > srcW) {
         dstW += 2;
         pOverlay->HUSF2   = (srcW << 16) / dstW;
         pOverlay->IntBit2 = 0x04;
@@ -2000,9 +2020,9 @@ calc_scale_factor_2(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
   } else {
         int tmpW = dstW;
 
-	/* TW: It seems, the hardware can't scale below factor .125 (=1/8) if the
-	       pitch isn't a multiple of 256.
-	       TODO: Test this on the 315 series!
+	/* It seems, the hardware can't scale below factor .125 (=1/8) if the
+	   pitch isn't a multiple of 256.
+	   TODO: Test this on the 315 series!
 	 */
 	if((srcPitch % 256) || (srcPitch < 256)) {
 	   if(((dstW * 1000) / srcW) < 125) dstW = tmpW = ((srcW * 125) / 1000) + 1;
@@ -2016,7 +2036,7 @@ calc_scale_factor_2(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
         }
         pOverlay->wHPre2 = (CARD8)(I - 1);
         dstW <<= (I - 1);
-        if ((srcW % dstW))
+        if((srcW % dstW))
             pOverlay->HUSF2 = ((srcW - dstW) << 16) / dstW;
         else
             pOverlay->HUSF2 = 0x00;
@@ -2038,23 +2058,23 @@ calc_scale_factor_2(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
 
         if(I < 2) {
             pOverlay->VUSF2 = ((srcH - dstH) << 16) / dstH;
-	    /* TW: Needed for LCD-scaling modes */
+	    /* Needed for LCD-scaling modes */
 	    if(flag && ((mult = (srcH / origdstH)) >= 2))
 	       pOverlay->pitch2 /= mult;
         } else {
 #if 0
-            if (((pOverlay->bobEnable & 0x08) == 0x00) &&
+            if(((pOverlay->bobEnable & 0x08) == 0x00) &&
                 (((srcPitch * I)>>2) > 0xFFF)){
                 pOverlay->bobEnable |= 0x08;
                 srcPitch >>= 1;
             }
 #endif
-            if (((srcPitch * I)>>2) > 0xFFF) {
+            if(((srcPitch * I)>>2) > 0xFFF) {
                 I = (0xFFF*2/srcPitch);
                 pOverlay->VUSF2 = 0xFFFF;
             } else {
                 dstH = I * dstH;
-                if (srcH % dstH)
+                if(srcH % dstH)
                     pOverlay->VUSF2 = ((srcH - dstH) << 16) / dstH;
                 else
                     pOverlay->VUSF2 = 0x00;
@@ -2073,7 +2093,7 @@ calc_line_buf_size(CARD32 srcW, CARD8 wHPre, CARD32 pixelFormat)
     CARD32 I;
     CARD32 line = srcW;
 
-    if ( (pixelFormat == PIXEL_FMT_YV12) ||
+    if( (pixelFormat == PIXEL_FMT_YV12) ||
          (pixelFormat == PIXEL_FMT_I420) ||
 	 (pixelFormat == PIXEL_FMT_NV12) ||
 	 (pixelFormat == PIXEL_FMT_NV21) )
@@ -2082,19 +2102,19 @@ calc_line_buf_size(CARD32 srcW, CARD8 wHPre, CARD32 pixelFormat)
         switch (preHIDF)
         {
             case 3 :
-                if ((line & 0xffffff00) == line)
+                if((line & 0xffffff00) == line)
                    I = (line >> 8);
                 else
                    I = (line >> 8) + 1;
                 return((CARD8)(I * 32 - 1));
             case 4 :
-                if ((line & 0xfffffe00) == line)
+                if((line & 0xfffffe00) == line)
                    I = (line >> 9);
                 else
                    I = (line >> 9) + 1;
                 return((CARD8)(I * 64 - 1));
             case 5 :
-                if ((line & 0xfffffc00) == line)
+                if((line & 0xfffffc00) == line)
                    I = (line >> 10);
                 else
                    I = (line >> 10) + 1;
@@ -2102,14 +2122,14 @@ calc_line_buf_size(CARD32 srcW, CARD8 wHPre, CARD32 pixelFormat)
             case 6 :
                 return((CARD8)(255));
             default :
-                if ((line & 0xffffff80) == line)
+                if((line & 0xffffff80) == line)
                    I = (line >> 7);
                 else
                    I = (line >> 7) + 1;
                 return((CARD8)(I * 16 - 1));
         }
     } else { /* YUV2, UYVY */
-        if ((line & 0xffffff8) == line)
+        if((line & 0xffffff8) == line)
             I = (line >> 3);
         else
             I = (line >> 3) + 1;
@@ -2393,7 +2413,7 @@ set_brightness(SISPtr pSiS, CARD8 brightness)
 static __inline void
 set_contrast(SISPtr pSiS, CARD8 contrast)
 {
-    setvideoregmask(pSiS, Index_VI_Contrast_Enh_Ctrl, contrast, 0x07);
+    setvideoregmask(pSiS, Index_VI_Contrast_Enh_Ctrl, contrast ^ 0x07, 0x07);
 }
 
 /* 315 series and later only */
@@ -2486,12 +2506,12 @@ set_overlay(SISPtr pSiS, SISOverlayPtr pOverlay, SISPortPrivPtr pPriv, int index
         right = screenX;
     }
 
-    /* TW: DoubleScan modes require Y coordinates * 2 */
+    /* DoubleScan modes require Y coordinates * 2 */
     if(modeflags & V_DBLSCAN) {
     	 top <<= 1;
 	 bottom <<= 1;
     }
-    /* TW: Interlace modes require Y coordinates / 2 */
+    /* Interlace modes require Y coordinates / 2 */
     if(modeflags & V_INTERLACE) {
     	 top >>= 1;
 	 bottom >>= 1;
@@ -2517,7 +2537,7 @@ set_overlay(SISPtr pSiS, SISOverlayPtr pOverlay, SISPortPrivPtr pPriv, int index
     	while (pOverlay->VBlankActiveFunc(pSiS) && --watchdog);
 	watchdog = WATCHDOG_DELAY;
 	while ((!pOverlay->VBlankActiveFunc(pSiS)) && --watchdog);
-	if (!watchdog) xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+	if(!watchdog) xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
 			"Xv: Waiting for vertical retrace timed-out\n");
     }
 
@@ -2528,7 +2548,7 @@ set_overlay(SISPtr pSiS, SISOverlayPtr pOverlay, SISPortPrivPtr pPriv, int index
     setvideoreg(pSiS, Index_VI_Control_Misc1, data | 0x20);
 
     /* Is this required? (seems so) */
-    if (pSiS->Chipset == SIS_315_VGA)
+    if(pSiS->Chipset == SIS_315_VGA)
     	setvideoregmask(pSiS, Index_VI_Control_Misc3, 0x00, (1 << index));
 
     /* Set Y buf pitch */
@@ -2548,16 +2568,16 @@ set_overlay(SISPtr pSiS, SISOverlayPtr pOverlay, SISPortPrivPtr pPriv, int index
     setvideoreg(pSiS, Index_VI_Disp_Y_Buf_Start_High,   (CARD8)(PSY >> 16));
 
     /* set 315 series overflow bits for Y plane */
-    if (pSiS->VGAEngine == SIS_315_VGA) {
+    if(pSiS->VGAEngine == SIS_315_VGA) {
         setvideoreg(pSiS, Index_VI_Disp_Y_Buf_Pitch_High, (CARD8)(pitch >> 12));
     	setvideoreg(pSiS, Index_VI_Y_Buf_Start_Over, ((CARD8)(PSY >> 24) & 0x03));
     }
 
     /* Set U/V data if using planar formats */
-    if ( (pOverlay->pixelFormat == PIXEL_FMT_YV12) ||
-    	 (pOverlay->pixelFormat == PIXEL_FMT_I420) ||
-	 (pOverlay->pixelFormat == PIXEL_FMT_NV12) ||
-	 (pOverlay->pixelFormat == PIXEL_FMT_NV21) )  {
+    if( (pOverlay->pixelFormat == PIXEL_FMT_YV12) ||
+    	(pOverlay->pixelFormat == PIXEL_FMT_I420) ||
+	(pOverlay->pixelFormat == PIXEL_FMT_NV12) ||
+	(pOverlay->pixelFormat == PIXEL_FMT_NV21) )  {
 
         CARD32  PSU=0, PSV=0, uvpitch = pitch;
 
@@ -2588,7 +2608,7 @@ set_overlay(SISPtr pSiS, SISOverlayPtr pOverlay, SISPortPrivPtr pPriv, int index
         setvideoreg (pSiS, Index_VI_V_Buf_Start_High,  (CARD8)(PSV >> 16));
 
 	/* 315 series overflow bits */
-	if (pSiS->VGAEngine == SIS_315_VGA) {
+	if(pSiS->VGAEngine == SIS_315_VGA) {
 	   setvideoreg (pSiS, Index_VI_Disp_UV_Buf_Pitch_High, (CARD8)(uvpitch >> 12));
 	   setvideoreg (pSiS, Index_VI_U_Buf_Start_Over, ((CARD8)(PSU >> 24) & 0x03));
 	   setvideoreg (pSiS, Index_VI_V_Buf_Start_Over, ((CARD8)(PSV >> 24) & 0x03));
@@ -2633,7 +2653,7 @@ set_overlay(SISPtr pSiS, SISOverlayPtr pOverlay, SISPortPrivPtr pPriv, int index
     setvideoregmask(pSiS, Index_VI_Control_Misc1, 0x00, 0x20);
 }
 
-/* TW: Overlay MUST NOT be switched off while beam is over it */
+/* Overlay MUST NOT be switched off while beam is over it */
 static void
 close_overlay(SISPtr pSiS, SISPortPrivPtr pPriv)
 {
@@ -2762,10 +2782,10 @@ SISDisplayVideo(ScrnInfoPtr pScrn, SISPortPrivPtr pPriv)
    }
 #endif
    
-   /* TW: setup dispmode (MIRROR, SINGLEx) */
+   /* setup dispmode (MIRROR, SINGLEx) */
    set_dispmode(pScrn, pPriv);
-   
-   /* TW: Check if overlay is supported with current mode */
+
+   /* Check if overlay is supported with current mode */
    if(pPriv->displayMode & (DISPMODE_SINGLE1 | DISPMODE_MIRROR)) {
       if(!(pSiS->MiscFlags & MISC_CRT1OVERLAY)) {
          if(pPriv->overlayStatus) {
@@ -3147,7 +3167,7 @@ SISDisplayVideo(ScrnInfoPtr pScrn, SISPortPrivPtr pPriv)
 #endif
    }
 
-   /* TW: set display mode SR06,32 (CRT1, CRT2 or mirror) */
+   /* set display mode SR06,32 (CRT1, CRT2 or mirror) */
    set_disptype_regs(pScrn, pPriv);
 
    /* set (not only calc) merge line buffer */
@@ -3179,7 +3199,7 @@ SISDisplayVideo(ScrnInfoPtr pScrn, SISPortPrivPtr pPriv)
       set_line_buf_size_2(&overlay);
 #endif
 
-   /* TW: Do the following in a loop for CRT1 and CRT2 ----------------- */
+   /* Do the following in a loop for CRT1 and CRT2 ----------------- */
 MIRROR:
 
    /* calculate (not set!) scale factor */
@@ -3321,7 +3341,7 @@ SISAllocateOverlayMemory(
         new_linear = xf86AllocateOffscreenLinear(pScreen, size, 8,
                                                  NULL, NULL, NULL);
    }
-   if (!new_linear)
+   if(!new_linear)
         xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	           "Xv: Failed to allocate %dK of video memory\n", size/1024);
 #ifdef TWDEBUG
@@ -3411,7 +3431,7 @@ SISPutImage(
    pPriv->id = id;
    pPriv->height = height;
 
-   /* TW: Pixel formats:
+   /* Pixel formats:
       1. YU12:  3 planes:       H    V
                Y sample period  1    1   (8 bit per pixel)
 	       V sample period  2    2	 (8 bit per pixel, subsampled)
@@ -3645,7 +3665,7 @@ SISVideoTimerCallback(ScrnInfoPtr pScrn, Time now)
    }
 }
 
-/* TW: Offscreen surface stuff */
+/* Offscreen surface stuff */
 
 static int
 SISAllocSurface (
@@ -3923,19 +3943,19 @@ set_alpha(SISPtr pSiS, CARD8 alpha)
     setvideoregmask(pSiS, Index_VI_Key_Overlay_OP, ((alpha & 0x0f) << 4), 0xf0);
 }
 
-/* TW: Set SubPicture Start Address (yet unused) */
+/* Set SubPicture Start Address (yet unused) */
 static void
 set_subpict_start_offset(SISPtr pSiS, SISOverlayPtr pOverlay, int index)
 {
     CARD32 temp;
     CARD8  data;
 
-    temp = pOverlay->SubPictAddr >> 4; /* TW: 630 <-> 315 shiftValue? */
+    temp = pOverlay->SubPictAddr >> 4; /* 630 <-> 315 shiftValue? */
 
     setvideoreg(pSiS,Index_VI_SubPict_Buf_Start_Low, temp & 0xFF);
     setvideoreg(pSiS,Index_VI_SubPict_Buf_Start_Middle, (temp>>8) & 0xFF);
     setvideoreg(pSiS,Index_VI_SubPict_Buf_Start_High, (temp>>16) & 0x3F);
-    if (pSiS->VGAEngine == SIS_315_VGA) {
+    if(pSiS->VGAEngine == SIS_315_VGA) {
        setvideoreg(pSiS,Index_VI_SubPict_Start_Over, (temp>>22) & 0x01);
        /* Submit SubPict offset ? */
        /* data=getvideoreg(pSiS,Index_VI_Control_Misc3); */
@@ -3943,17 +3963,17 @@ set_subpict_start_offset(SISPtr pSiS, SISOverlayPtr pOverlay, int index)
     }
 }
 
-/* TW: Set SubPicture Pitch (yet unused) */
+/* Set SubPicture Pitch (yet unused) */
 static void
 set_subpict_pitch(SISPtr pSiS, SISOverlayPtr pOverlay, int index)
 {
     CARD32 temp;
     CARD8  data;
 
-    temp = pOverlay->SubPictPitch >> 4; /* TW: 630 <-> 315 shiftValue? */
+    temp = pOverlay->SubPictPitch >> 4; /* 630 <-> 315 shiftValue? */
 
     setvideoreg(pSiS,Index_VI_SubPict_Buf_Pitch, temp & 0xFF);
-    if (pSiS->VGAEngine == SIS_315_VGA) {
+    if(pSiS->VGAEngine == SIS_315_VGA) {
        setvideoreg(pSiS,Index_VI_SubPict_Buf_Pitch_High, (temp>>8) & 0xFF);
        /* Submit SubPict pitch ? */
        /* data=getvideoreg(pSiS,Index_VI_Control_Misc3); */
@@ -3961,7 +3981,7 @@ set_subpict_pitch(SISPtr pSiS, SISOverlayPtr pOverlay, int index)
     }
 }
 
-/* TW: Calculate and set SubPicture scaling (untested, unused yet) */
+/* Calculate and set SubPicture scaling (untested, unused yet) */
 static void
 set_subpict_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
                          SISPortPrivPtr pPriv, int index, int iscrt2)
@@ -3978,19 +3998,19 @@ set_subpict_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
   int srcPitch = pOverlay->SubPictOrigPitch;
   int origdstH = dstH;
 
-  /* TW: Stretch image due to idiotic LCD "auto"-scaling */
+  /* Stretch image due to idiotic LCD "auto"-scaling */
   /* INCOMPLETE and INCORRECT - See set_scale_factor() */
-  if ( (pPriv->bridgeIsSlave) && (pSiS->VBFlags & CRT2_LCD) ) {
+  if( (pPriv->bridgeIsSlave) && (pSiS->VBFlags & CRT2_LCD) ) {
   	dstH = (dstH * LCDheight) / pOverlay->SCREENheight;
-  } else if ((index) && (pSiS->VBFlags & CRT2_LCD)) {
+  } else if((index) && (pSiS->VBFlags & CRT2_LCD)) {
    	dstH = (dstH * LCDheight) / pOverlay->SCREENheight;
-	if (pPriv->displayMode == DISPMODE_MIRROR) flag = 1;
+	if(pPriv->displayMode == DISPMODE_MIRROR) flag = 1;
   }
 
-  if (dstW == srcW) {
+  if(dstW == srcW) {
         pOverlay->SubPictHUSF   = 0x00;
         pOverlay->SubPictIntBit = 0x01;
-  } else if (dstW > srcW) {
+  } else if(dstW > srcW) {
         pOverlay->SubPictHUSF   = (srcW << 16) / dstW;
         pOverlay->SubPictIntBit = 0x00;
   } else {
@@ -4003,7 +4023,7 @@ set_subpict_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
         }
         pOverlay->SubPictwHPre = (CARD8)(I - 1);
         dstW <<= (I - 1);
-        if ((srcW % dstW))
+        if((srcW % dstW))
             pOverlay->SubPictHUSF = ((srcW - dstW) << 16) / dstW;
         else
             pOverlay->SubPictHUSF = 0x00;
@@ -4011,10 +4031,10 @@ set_subpict_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
 	pOverlay->SubPictIntBit = 0x01;
   }
 
-  if (dstH == srcH) {
+  if(dstH == srcH) {
         pOverlay->SubPictVUSF   = 0x00;
         pOverlay->SubPictIntBit |= 0x02;
-  } else if (dstH > srcH) {
+  } else if(dstH > srcH) {
         dstH += 0x02;
         pOverlay->SubPictVUSF = (srcH << 16) / dstH;
      /* pOverlay->SubPictIntBit |= 0x00; */
@@ -4024,18 +4044,18 @@ set_subpict_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
         I = realI = srcH / dstH;
         pOverlay->SubPictIntBit |= 0x02;
 
-        if (I < 2) {
+        if(I < 2) {
             pOverlay->SubPictVUSF = ((srcH - dstH) << 16) / dstH;
 	    /* TW: Needed for LCD-scaling modes */
-	    if ((flag) && (mult = (srcH / origdstH)) >= 2)
+	    if((flag) && (mult = (srcH / origdstH)) >= 2)
 	    		pOverlay->SubPictPitch /= mult;
         } else {
-            if (((srcPitch * I)>>2) > 0xFFF) {
+            if(((srcPitch * I)>>2) > 0xFFF) {
                 I = (0xFFF*2/srcPitch);
                 pOverlay->SubPictVUSF = 0xFFFF;
             } else {
                 dstH = I * dstH;
-                if (srcH % dstH)
+                if(srcH % dstH)
                     pOverlay->SubPictVUSF = ((srcH - dstH) << 16) / dstH;
                 else
                     pOverlay->SubPictVUSF = 0x00;
@@ -4055,7 +4075,7 @@ set_subpict_scale_factor(SISOverlayPtr pOverlay, ScrnInfoPtr pScrn,
 				(pOverlay->SubPictwHPre), 0x7f);
 }
 
-/* TW: Set SubPicture Preset (yet unused) */
+/* Set SubPicture Preset (yet unused) */
 static void
 set_subpict_preset(SISPtr pSiS, SISOverlayPtr pOverlay)
 {
@@ -4067,7 +4087,7 @@ set_subpict_preset(SISPtr pSiS, SISOverlayPtr pOverlay)
     setvideoreg(pSiS,Index_VI_SubPict_Buf_Preset_Low, temp & 0xFF);
     setvideoreg(pSiS,Index_VI_SubPict_Buf_Preset_Middle, (temp>>8) & 0xFF);
     data = getvideoreg(pSiS,Index_VI_SubPict_Buf_Start_High);
-    if (temp > 0xFFFF)
+    if(temp > 0xFFFF)
     	data |= 0x40;
     else
     	data &= ~0x40;
@@ -4082,7 +4102,7 @@ enable_subpict_overlay(SISPtr pSiS, Bool enable)
 		0x40);
 }
 
-/* TW: Set overlay for subpicture */
+/* Set overlay for subpicture */
 static void
 set_subpict_overlay(SISPtr pSiS, SISOverlayPtr pOverlay, SISPortPrivPtr pPriv, int index)
 {
@@ -4096,7 +4116,7 @@ set_subpict_overlay(SISPtr pSiS, SISOverlayPtr pOverlay, SISPortPrivPtr pPriv, i
 }
 
 
-/* TW: Set MPEG Field Preset (yet unused) */
+/* Set MPEG Field Preset (yet unused) */
 static void
 set_mpegfield_preset(SISPtr pSiS, SISOverlayPtr pOverlay)
 {

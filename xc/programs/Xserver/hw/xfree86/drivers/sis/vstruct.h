@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/vstruct.h,v 1.13 2003/08/26 14:29:36 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/vstruct.h,v 1.14 2003/09/04 15:32:45 twini Exp $ */
 /*
  * General structure definitions for universal mode switching modules
  *
@@ -223,6 +223,8 @@ typedef UCHAR DRAM4Type[4];
 #define CUT_PANEL848    6
 #define CUT_CLEVO1024   7
 #define CUT_CLEVO10242  8
+#define CUT_CLEVO1400   9
+#define CUT_CLEVO14002 10
 
 typedef struct _SiS_Private
 {
