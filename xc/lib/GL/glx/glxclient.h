@@ -570,7 +570,8 @@ extern void __glXRegisterExtensions(void);
 /* Functions for extending the GLX API: */
 extern void *__glXRegisterGLXFunction(const char *funcName, void *funcAddr);
 extern void __glXRegisterGLXExtensionString(const char *extName);
-
+typedef void * (* PFNGLXREGISTERGLXFUNCTIONPROC) ( const char * funcName,
+						   void * funcAdd );
 
 /************************************************************************/
 
@@ -680,6 +681,8 @@ extern void _XSend(Display*, const void*, long);
 
 extern char *__glXstrdup(const char *str);
 
+/* Determine the internal API version */
+typedef int (* PFNGLXGETINTERNALVERSIONPROC) ( void );
 extern int __glXGetInternalVersion(void);
 
 extern Bool __glXWindowExists(Display *dpy, GLXDrawable draw);

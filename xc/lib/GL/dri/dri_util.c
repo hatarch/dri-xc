@@ -1116,4 +1116,42 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 }
 
 
+/**
+ * Compare the current GLX API version with a driver supplied required version.
+ * 
+ * The minimum required version is compared with the API version exported by
+ * the \c __glXGetInternalVersion function (in libGL.so).
+ * 
+ * \param   required_version Minimum required internal GLX API version.
+ * \return  A tri-value return, as from strcmp is returned.  A value less
+ *          than, equal to, or greater than zero will be returned if the
+ *          internal GLX API version is less than, equal to, or greater
+ *          than \c required_version.
+ *
+ * \sa __glXGetInternalVersion, strcmp
+*/
+int driCompareGLXAPIVersion( GLuint required_version )
+{
+   static GLuint  api_ver = 0;
+
+
+   if ( api_ver == 0 ) {
+      PFNGLXGETINTERNALVERSIONPROC get_ver;
+
+      get_ver = (PFNGLXGETINTERNALVERSIONPROC)
+	  glXGetProcAddress( "__glXGetInternalVersion" );
+      api_ver = ( get_ver != NULL ) ? get_ver() : 1;
+   }
+
+
+   if ( api_ver > required_version ) {
+      return 1;
+   }
+   else if ( api_ver == required_version ) {
+      return 0;
+   }
+
+   return -1;
+}
+
 #endif
