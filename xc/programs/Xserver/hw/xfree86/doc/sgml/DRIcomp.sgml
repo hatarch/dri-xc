@@ -245,7 +245,7 @@
             To enable this optimization edit your xc/config/host.def file
             and add the line:
 
-            #define DefaultCCOptions -ansi GccWarningOptions -pipe -mcpu=ev6
+            #define DefaultGcc2AxpOpt -O2 -mcpu=ev6 
 
             Additional speed improvements to 3D rendering can be achieved
             by installing Compaq's Math Libraries (CPML) which can be 
