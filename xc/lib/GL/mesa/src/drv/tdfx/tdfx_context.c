@@ -521,18 +521,20 @@ GLboolean tdfxInitGlide(tdfxContextPtr tmesa)
       return GL_FALSE;
    }
 
-   libHandle = dlopen(libName, 0);
+   libHandle = dlopen(libName, RTLD_NOW);
    if (!libHandle) {
       /* The device-specific Glide library filename didn't work, try the
        * old, generic libglide3.so library.
        */
-      libHandle = dlopen(defaultGlide, 0); 
+      libHandle = dlopen(defaultGlide, RTLD_NOW); 
       if (!libHandle) {
          char err[1000];
          sprintf(err,
             "can't find Glide library, dlopen(%s) and dlopen(%s) both failed.",
             libName, defaultGlide);
          __driMesaMessage(err);
+	 sprintf(err, "dlerror() message: %s", dlerror());
+	 __driMesaMessage(err);
          return GL_FALSE;
       }
       libName = defaultGlide;
