@@ -28,7 +28,7 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 
    if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
       fprintf(stderr, "DRM_IOCTL_MGA_ILOAD idx %d dst %x length %d\n",
-	      buf->idx, dest, length);
+	      buf->idx, (int) dest, length);
 
    ret = drmMGATextureLoad( mmesa->driFd, buf->idx, dest, length );
    if ( ret < 0 ) {
@@ -156,8 +156,9 @@ drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 
 
 
-GLbitfield mgaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
-		       GLint cx, GLint cy, GLint cw, GLint ch )
+static GLbitfield
+mgaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
+            GLint cx, GLint cy, GLint cw, GLint ch )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
@@ -290,7 +291,7 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
    int nbox;
    int ret;
    int i;
-   int tmp;
+   int tmp = 0;
    GLuint last_frame, last_wrap;
 
    FLUSH_BATCH( mmesa );
