@@ -28,9 +28,12 @@
 #include "gamma_context.h"
 #include "gamma_macros.h"
 #include "macros.h"
-#define DONT
 #include "glint_dri.h"
 #include "colormac.h"
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+#include "tnl/tnl.h"
 
 #define ENABLELIGHTING 0
 
@@ -1415,9 +1418,11 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	col = gammaPackColor(4, c[0], c[1], c[2], 0);
 	gmesa->dirty &= ~GAMMA_UPLOAD_FOG;
 	CHECK_DMA_BUFFER(gmesa, 5);
+#if 0
 	WRITE(gmesa->buf, FogMode, gmesa->FogMode);
 	WRITE(gmesa->buf, FogColor, col);
 	WRITEF(gmesa->buf, FStart, gmesa->glCtx->Fog.Start);
+#endif
 	WRITEF(gmesa->buf, FogEnd, gmesa->glCtx->Fog.End);
 	WRITEF(gmesa->buf, FogDensity, gmesa->glCtx->Fog.Density);
 	WRITEF(gmesa->buf, FogScale, 

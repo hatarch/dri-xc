@@ -52,7 +52,6 @@ static void gammaDDGetBufferSize( GLcontext *ctx,
  */
 static const GLubyte *gammaDDGetString( GLcontext *ctx, GLenum name )
 {
-   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    static char buffer[128];
 
    switch ( name ) {
@@ -119,8 +118,6 @@ static void gammaDDFlush( GLcontext *ctx )
  */
 static void gammaDDFinish( GLcontext *ctx )
 {
-   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
-
 #if ENABLE_PERF_BOXES
    /* Bump the performance counter */
    gmesa->c_drawWaits++;

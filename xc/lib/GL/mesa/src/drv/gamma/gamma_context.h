@@ -23,6 +23,9 @@
  *
  */
 
+#ifndef _GAMMA_CONTEXT_H_
+#define _GAMMA_CONTEXT_H_
+
 #include "dri_mesa.h"
 
 #include "gamma_regs.h"
@@ -178,6 +181,9 @@ void gammaResetGlobalLRU( gammaContextPtr gmesa );
 void gammaTexturesGone( gammaContextPtr gmesa, 
 		       GLuint start, GLuint end, 
 		       GLuint in_use ); 
+
+void gammaUpdateWindow( GLcontext *ctx );
+void gammaUpdateViewportOffset( GLcontext *ctx );
 
 void gammaPrintLocalLRU( gammaContextPtr gmesa );
 void gammaPrintGlobalLRU( gammaContextPtr gmesa );
@@ -403,3 +409,5 @@ static __inline__ CARD32 gammaPackColor( GLuint cpp,
 }
 
 #define GAMMA_CONTEXT(ctx)		((gammaContextPtr)(ctx->DriverCtx))
+
+#endif _GAMMA_CONTEXT_H_

@@ -26,10 +26,16 @@
  */
 
 #include "gamma_context.h"
+#include "gamma_vb.h"
 #include "context.h"
 #include "mmath.h"
-#define DONT
+#include "matrix.h"
 #include "glint_dri.h"
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "tnl/tnl.h"
+#include "array_cache/acache.h"
 
 static GLboolean 
 gammaInitDriver(__DRIscreenPrivate *sPriv)

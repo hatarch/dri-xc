@@ -25,7 +25,6 @@
 
 #include "gamma_context.h"
 #include "gamma_vb.h"
-#define DONT
 #include "glint_dri.h"
 
 #include "mem.h"

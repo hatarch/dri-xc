@@ -118,9 +118,6 @@ static void gammaTexParameter( GLcontext *ctx, GLenum target,
    if (!t)
       return;
 
-   if ( target != GL_TEXTURE_2D )
-      return;
-
    /* Can't do the update now as we don't know whether to flush
     * vertices or not.  Setting gmesa->new_state means that
     * gammaUpdateTextureState() will be called before any triangles are
@@ -214,7 +211,6 @@ static void gammaTexEnv( GLcontext *ctx, GLenum target,
    }
 } 
 
-#if 0
 static void gammaTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			    GLint internalFormat,
 			    GLint width, GLint border,
@@ -226,8 +222,11 @@ static void gammaTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 {
    gammaTextureObjectPtr t = (gammaTextureObjectPtr) texObj->DriverData;
    if (t) {
-      gammaSwapOutTexObj( gmesa, t );
+      gammaSwapOutTexObj( GAMMA_CONTEXT(ctx), t );
    }
+   _mesa_store_teximage1d( ctx, target, level, internalFormat,
+			   width, border, format, type,
+			   pixels, pack, texObj, texImage );
 }
 
 static void gammaTexSubImage1D( GLcontext *ctx, 
@@ -241,9 +240,14 @@ static void gammaTexSubImage1D( GLcontext *ctx,
 			       struct gl_texture_object *texObj,
 			       struct gl_texture_image *texImage )
 {
+   gammaTextureObjectPtr t = (gammaTextureObjectPtr) texObj->DriverData;
+   if (t) {
+      gammaSwapOutTexObj( GAMMA_CONTEXT(ctx), t );
+   }
+   _mesa_store_texsubimage1d(ctx, target, level, xoffset, width, 
+			     format, type, pixels, pack, texObj,
+			     texImage);
 }
-#endif
-
 
 static void gammaTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			    GLint internalFormat,
@@ -280,14 +284,12 @@ static void gammaTexSubImage2D( GLcontext *ctx,
    _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width, 
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
-
 }
 
 
 static void gammaBindTexture( GLcontext *ctx, GLenum target,
 			     struct gl_texture_object *tObj )
 {
-   if (target == GL_TEXTURE_2D) {
       gammaContextPtr gmesa = GAMMA_CONTEXT( ctx );
       gammaTextureObjectPtr t = (gammaTextureObjectPtr) tObj->DriverData;
 
@@ -306,9 +308,14 @@ static void gammaBindTexture( GLcontext *ctx, GLenum target,
          t->TextureColorMode = TextureColorModeEnable;
          t->TextureFilterMode = TextureFilterModeEnable;
 
-         /* We only do 2D textures (for now) */
-         t->TextureAddressMode |= TAM_TexMapType_2D;
-         t->TextureReadMode |= TRM_TexMapType_2D;
+         if (target == GL_TEXTURE_2D) {
+            t->TextureAddressMode |= TAM_TexMapType_2D;
+            t->TextureReadMode |= TRM_TexMapType_2D;
+         } else
+         if (target == GL_TEXTURE_1D) {
+            t->TextureAddressMode |= TAM_TexMapType_1D;
+            t->TextureReadMode |= TRM_TexMapType_1D;
+         }
 
          t->TextureColorMode = TextureColorModeEnable;
 
@@ -331,7 +338,6 @@ static void gammaBindTexture( GLcontext *ctx, GLenum target,
 	 gammaSetTexFilter( gmesa, t, tObj->MinFilter, tObj->MagFilter, bias );
 	 gammaSetTexBorderColor( gmesa, t, tObj->BorderColor );
       }
-   }
 }
 
 
@@ -357,14 +363,42 @@ static GLboolean gammaIsTextureResident( GLcontext *ctx,
    return t && t->MemBlock;
 }
 
+static void gammaInitTextureObjects( GLcontext *ctx )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   struct gl_texture_object *texObj;
+   GLuint tmp = ctx->Texture.CurrentUnit;
+
+   ctx->Texture.CurrentUnit = 0;
+
+   texObj = ctx->Texture.Unit[0].Current1D;
+   gammaBindTexture( ctx, GL_TEXTURE_1D, texObj );
+
+   texObj = ctx->Texture.Unit[0].Current2D;
+   gammaBindTexture( ctx, GL_TEXTURE_2D, texObj );
+
+#if 0
+   ctx->Texture.CurrentUnit = 1;
+
+   texObj = ctx->Texture.Unit[1].Current1D;
+   gammaBindTexture( ctx, GL_TEXTURE_1D, texObj );
+
+   texObj = ctx->Texture.Unit[1].Current2D;
+   gammaBindTexture( ctx, GL_TEXTURE_2D, texObj );
+#endif
+
+   ctx->Texture.CurrentUnit = tmp;
+}
+
+
 void gammaDDInitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv = gammaTexEnv;
    ctx->Driver.ChooseTextureFormat = _mesa_choose_tex_format;
-   ctx->Driver.TexImage1D = _mesa_store_teximage1d;
+   ctx->Driver.TexImage1D = gammaTexImage1D;
    ctx->Driver.TexImage2D = gammaTexImage2D;
    ctx->Driver.TexImage3D = _mesa_store_teximage3d;
-   ctx->Driver.TexSubImage1D = _mesa_store_texsubimage1d;
+   ctx->Driver.TexSubImage1D = gammaTexSubImage1D;
    ctx->Driver.TexSubImage2D = gammaTexSubImage2D;
    ctx->Driver.TexSubImage3D = _mesa_store_texsubimage3d;
    ctx->Driver.CopyTexImage1D = _swrast_copy_teximage1d;
@@ -379,14 +413,5 @@ void gammaDDInitTextureFuncs( GLcontext *ctx )
    ctx->Driver.IsTextureResident = gammaIsTextureResident;
    ctx->Driver.TestProxyTexImage = _mesa_test_proxy_teximage;
 
-   {
-      GLuint tmp = ctx->Texture.CurrentUnit;
-      ctx->Texture.CurrentUnit = 0;
-      gammaBindTexture( ctx, GL_TEXTURE_2D, ctx->Texture.Unit[0].Current2D);
-#if 0
-      ctx->Texture.CurrentUnit = 1;
-      gammaBindTexture( ctx, GL_TEXTURE_2D, ctx->Texture.Unit[1].Current2D);
-#endif
-      ctx->Texture.CurrentUnit = tmp;
-   }
+   gammaInitTextureObjects( ctx );
 }

@@ -294,16 +294,16 @@ static struct {
  ***********************************************************************/
 
 static const GLuint hw_prim[GL_POLYGON+1] = {
-   PR_LINES,
-   PR_LINES,
-   PR_LINES,
-   PR_LINES,
-   PR_TRIANGLES,
-   PR_TRIANGLES,
-   PR_TRIANGLES,
-   PR_TRIANGLES,
-   PR_TRIANGLES,
-   PR_TRIANGLES
+   B_PrimType_Points,
+   B_PrimType_Lines,
+   B_PrimType_Lines,
+   B_PrimType_Lines,
+   B_PrimType_Triangles,
+   B_PrimType_Triangles,
+   B_PrimType_Triangles,
+   B_PrimType_Triangles,
+   B_PrimType_Triangles,
+   B_PrimType_Triangles
 };
 
 #define RASTERIZE(x) if (gmesa->hw_primitive != hw_prim[x]) \
@@ -499,12 +499,8 @@ static void gammaChooseRenderState(GLcontext *ctx)
 static void gammaRasterPrimitive( GLcontext *ctx, GLuint hwprim )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
-   if (gmesa->hw_primitive != hwprim) {
-#if 0
-      GAMMA_STATECHANGE( gmesa, 0 );
-#endif
+   if (gmesa->hw_primitive != hwprim)
       gmesa->hw_primitive = hwprim;
-   }
 }
 
 static void gammaRenderPrimitive( GLcontext *ctx, GLenum prim )
@@ -542,7 +538,7 @@ static void gammaRenderStart( GLcontext *ctx )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
 
-   /* Check for projective textureing.  Make sure all texcoord
+   /* Check for projective texturing.  Make sure all texcoord
     * pointers point to something.  (fix in mesa?)  
     */
    gammaCheckTexSizes( ctx );
@@ -557,8 +553,6 @@ static void gammaRenderFinish( GLcontext *ctx )
 {
    _swrast_flush( ctx );
 }
-
-
 
 /**********************************************************************/
 /*           Transition to/from hardware rasterization.               */

@@ -172,7 +172,17 @@ static void gamma_emit( GLcontext *ctx, GLuint start, GLuint end)
 
 #define HAVE_ELTS        0
 
-#define VERT_FALLBACK
+static void VERT_FALLBACK( GLcontext *ctx,
+			   GLuint start,
+			   GLuint count,
+			   GLuint flags )
+{
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   tnl->Driver.RenderPrimitive( ctx, flags & PRIM_MODE_MASK );
+   tnl->Driver.BuildProjectedVertices( ctx, start, count, ~0 );
+   tnl->Driver.RenderTabVerts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
+   GAMMA_CONTEXT(ctx)->SetupNewInputs = VERT_CLIP;
+}
 
 static const GLuint hw_prim[GL_POLYGON+1] = {
    B_PrimType_Points,

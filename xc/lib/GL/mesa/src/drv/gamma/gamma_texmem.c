@@ -72,7 +72,6 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
    const struct gl_texture_image *image = t->image[level].image;
    int i,j;
    int l2d;
-   int offset = 0;
    int words, depthLog2;
 
    /* fprintf(stderr, "%s\n", __FUNCTION__);  */
