@@ -27,7 +27,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen and
  * Siemens Nixdorf Informationssysteme
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm2v_dac.c,v 1.12 1999/07/04 06:39:02 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm2v_dac.c,v 1.13 2000/05/10 18:55:30 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -203,15 +203,13 @@ Permedia2VInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	pReg->DacRegs[PM2VDACRDPixelSize] = 0x00;
 	pReg->DacRegs[PM2VDACRDColorFormat] = 0x2E;
     	break;
-    case 15:
-        pReg->DacRegs[PM2VDACRDMiscControl] |= 0x08; 
-	pReg->DacRegs[PM2VDACRDPixelSize] = 0x01;
-	pReg->DacRegs[PM2VDACRDColorFormat] = 0x61;
-    	break;
     case 16:
         pReg->DacRegs[PM2VDACRDMiscControl] |= 0x08; 
 	pReg->DacRegs[PM2VDACRDPixelSize] = 0x01;
-	pReg->DacRegs[PM2VDACRDColorFormat] = 0x70;
+	if (pScrn->depth == 15)
+	    pReg->DacRegs[PM2VDACRDColorFormat] = 0x61;
+	else
+	    pReg->DacRegs[PM2VDACRDColorFormat] = 0x70;
     	break;
     case 24:
         pReg->DacRegs[PM2VDACRDMiscControl] |= 0x08; 

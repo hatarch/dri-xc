@@ -39,8 +39,6 @@
 #ifndef	PSW_H
 #define	PSW_H
 
-extern char *currentPSWName; /* valid between DEFINEPS and ENDPS */
-
 /* C types */
 
 #define T_BOOLEAN	   101
@@ -80,5 +78,15 @@ extern char *currentPSWName; /* valid between DEFINEPS and ENDPS */
    T_USEROBJECT is used for userobjects
 
 */
+
+/* psw.c */
+extern char *psw_malloc(int);
+extern char *psw_calloc(int, int);
+
+/* pswstring.c */
+extern int PSWStringLength(char *);
+extern int PSWHexStringLength(char *);
+extern void PSWOutputStringChars(char *);
+extern void PSWOutputHexStringChars(char *);
 
 #endif /* PSW_H */

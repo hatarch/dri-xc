@@ -1,11 +1,11 @@
-XCOMM $XFree86: xc/lib/Xss/Imakefile,v 3.1 1998/12/20 11:57:06 dawes Exp $
+XCOMM $XFree86: xc/lib/Xss/Imakefile,v 3.2 2000/06/15 20:49:58 dawes Exp $
 #define DoNormalLib NormalLibXss
 #define DoSharedLib SharedLibXss
 #define DoExtraLib SharedLibXss
 #define DoDebugLib DebugLibXss
 #define DoProfileLib ProfileLibXss
 #define LibName Xss
-#define SoRev SOSSREV
+#define SoRev SOXSSREV
 #define LibHeaders NO
 
 #include <Threads.tmpl>

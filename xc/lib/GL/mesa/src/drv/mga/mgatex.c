@@ -33,7 +33,6 @@
 
 #include "mm.h"
 #include "mgalib.h"
-#include "mgadma.h"
 #include "mgatex.h"
 #include "mgalog.h"
 #include "mgaregs.h"

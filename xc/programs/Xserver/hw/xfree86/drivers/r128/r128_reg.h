@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_reg.h,v 1.6 2000/02/23 04:47:19 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_reg.h,v 1.11 2000/07/01 01:40:46 martin Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -46,50 +46,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define _R128_REG_H_
 #include <compiler.h>
 
-#if defined(__powerpc__)
-
-static inline void regw(volatile unsigned long base_addr, unsigned long regindex, unsigned long regdata)
-{
- asm volatile ("stwbrx %1,%2,%3; eieio"
-          : "=m" (*(volatile unsigned *)(base_addr+regindex))
-          : "r" (regdata), "b" (regindex), "r" (base_addr));
-}
-
-static inline void regw16(volatile unsigned long base_addr, unsigned long regindex, unsigned short regdata)
-{
-  asm volatile ("sthbrx %0,%1,%2; eieio": : "r"(regdata), "b"(regindex), "r"(base_addr));
-}
-
-static inline unsigned long regr(volatile unsigned long base_addr, unsigned long regindex)
-{
-  register unsigned long val;
-  asm volatile ("lwbrx %0,%1,%2; eieio"
-           : "=r"(val)
-           : "b"(regindex), "r"(base_addr),
-             "m" (*(volatile unsigned *)(base_addr+regindex)));
-  return(val);
-}
-
-static inline unsigned short regr16(volatile unsigned long base_addr, unsigned long regindex)
-{
-  register unsigned short val;
-  asm volatile ("lhbrx %0,%1,%2; eieio": "=r"(val):"b"(regindex), "r"(base_addr));
-  return(val);
-}
-
-				/* Memory mapped register access macros */
-#define INREG(addr)         regr(((unsigned long)R128MMIO),(addr))
-#define INREG8(addr)        *(volatile CARD8  *)(R128MMIO + (addr))
-#define INREG16(addr)       regr16(((unsigned long)R128MMIO), (addr))
-#define OUTREG(addr, val)   regw(((unsigned long)R128MMIO), (addr), (val))
-#define OUTREG8(addr, val)  *(volatile CARD8  *)(R128MMIO + (addr)) = (val)
-#define OUTREG16(addr, val) regw16(((unsigned long)R128MMIO), (addr), (val))
-#define ADDRREG(addr)       ((volatile CARD32 *)(R128MMIO + (addr)))
-
-#define R128MMIO_VARS()                                                     \
-    unsigned char *R128MMIO   = R128PTR(pScrn)->MMIO
-
-#else
 				/* Memory mapped register access macros */
 #define INREG8(addr)        MMIO_IN8(R128MMIO, addr)
 #define INREG16(addr)       MMIO_IN16(R128MMIO, addr)
@@ -103,7 +59,6 @@ static inline unsigned short regr16(volatile unsigned long base_addr, unsigned l
 #define R128MMIO_VARS()                                                     \
     unsigned char *R128MMIO   = R128PTR(pScrn)->MMIO
 
-#endif
 
 #define OUTREGP(addr, val, mask)   \
     do {                           \
@@ -154,6 +109,17 @@ static inline unsigned short regr16(volatile unsigned long base_addr, unsigned l
     } while (0)
 
 #define INPAL_NEXT() INREG(R128_PALETTE_DATA)
+
+#define PAL_SELECT(idx)                                                   \
+    do {                                                                  \
+        if (idx) {                                                        \
+            OUTREG(R128_DAC_CNTL, INREG(R128_DAC_CNTL) |                  \
+                   R128_DAC_PALETTE_ACC_CTL);                             \
+        } else {                                                          \
+            OUTREG(R128_DAC_CNTL, INREG(R128_DAC_CNTL) &                  \
+                   ~R128_DAC_PALETTE_ACC_CTL);                            \
+        }                                                                 \
+    } while (0)
 
 #define R128_ADAPTER_ID                   0x0f2c /* PCI */
 #define R128_AGP_APER_OFFSET              0x0178
@@ -409,6 +375,7 @@ static inline unsigned short regr16(volatile unsigned long base_addr, unsigned l
 #       define R128_DAC_RANGE_CNTL        (3 <<  0)
 #       define R128_DAC_BLANKING          (1 <<  2)
 #       define R128_DAC_CRT_SEL_CRTC2     (1 <<  4)
+#       define R128_DAC_PALETTE_ACC_CTL   (1 <<  5)
 #       define R128_DAC_8BIT_EN           (1 <<  8)
 #       define R128_DAC_VGA_ADR_EN        (1 << 13)
 #       define R128_DAC_MASK_ALL          (0xff << 24)
@@ -876,6 +843,7 @@ static inline unsigned short regr16(volatile unsigned long base_addr, unsigned l
 #       define R128_FPU_COLOR_FLAT        (1 <<  5)
 #       define R128_FPU_COLOR_GOURAUD     (2 <<  5)
 #       define R128_FPU_COLOR_GOURAUD2    (3 <<  5)
+#       define R128_FPU_COLOR_MASK        (3 <<  5)
 #       define R128_FPU_SUB_PIX_2BITS     (0 <<  7)
 #       define R128_FPU_SUB_PIX_4BITS     (1 <<  7)
 #       define R128_FPU_MODE_2D           (0 <<  8)

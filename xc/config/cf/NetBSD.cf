@@ -2,7 +2,7 @@ XCOMM platform:  $XConsortium: NetBSD.cf /main/16 1996/10/31 14:47:14 kaleb $
 
 
 
-XCOMM platform:  $XFree86: xc/config/cf/NetBSD.cf,v 3.80 2000/02/29 03:08:55 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/NetBSD.cf,v 3.83 2000/06/14 00:16:02 dawes Exp $
 
 
 #ifndef OSName
@@ -133,14 +133,14 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
  *
  * Disabled for NetBSD/vax until I figure out the scheme. --CS 
  */
-#if ((OSMajorVersion > 0) && \
-     !defined(AlphaArchitecture) && !defined(MipsArchitecture)) || \
-    UseElfFormat
-#if !defined(Arm32Architecture) && !defined(VaxArchitecture)
+#if (OSMajorVersion > 0) && defined(i386Architecture)
 #  ifndef DoLoadableServer
 #  define DoLoadableServer	YES
 #  endif
-#endif
+#else
+#  ifndef DoLoadableServer
+#  define DoLoadableServer	NO
+#  endif
 #endif
 
 #if UseElfFormat
@@ -190,16 +190,20 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #  endif
 # endif
 #else
-# if defined(AlphaArchitecture)
-#  define ServerExtraDefines GccGasOption -D_XSERVER64
+# if defined(SparcArchitecture)
+#  define ServerExtraDefines XFree86ServerDefines
 # else
-#  ifdef Arm32Architecture
-#   define ServerExtraDefines GccGasOption XFree86ServerDefines
-#   ifndef XFree86ConsoleDefines
-#    define XFree86ConsoleDefines -DPCCONS_SUPPORT
-#   endif
+#  if defined(AlphaArchitecture)
+#   define ServerExtraDefines GccGasOption -D_XSERVER64
 #  else
-#  define ServerExtraDefines GccGasOption
+#   ifdef Arm32Architecture
+#    define ServerExtraDefines GccGasOption XFree86ServerDefines
+#    ifndef XFree86ConsoleDefines
+#     define XFree86ConsoleDefines -DPCCONS_SUPPORT
+#    endif
+#   else
+#   define ServerExtraDefines GccGasOption
+#  endif
 # endif
 #endif
 #endif
@@ -307,7 +311,8 @@ dirs:	.EXEC								@@\
 #define FileManSuffix	5
 #define ManSourcePath	$(MANPATH)/cat
 
-#define InstallManPageLong(file,destdir,dest)                           @@\
+#define InstallManPageLongBase(file,destdir,dest)			@@\
+									@@\
 all:: file.0								@@\
 									@@\
 file.0:: file.man							@@\
@@ -328,8 +333,15 @@ install.man::                                                           @@\
 clean::									@@\
 	RemoveFile(file.0)
 
+#define InstallManPageLong(file,destdir,dest)				@@\
+BuildInstallHtmlManPage(file,dest,$(MANSUFFIX))				@@\
+									@@\
+InstallManPageLongBase(file,destdir,dest)
+
 #define InstallGenManPageLong(file,destdir,dest,suffix)			@@\
-	InstallManPageLong(file,destdir,dest)
+BuildInstallHtmlManPage(file,dest,suffix)				@@\
+									@@\
+InstallManPageLongBase(file,destdir,dest)
 
 #define InstallMultipleMan(list,dest)                                   @@\
 install.man:: 								@@\
@@ -358,7 +370,7 @@ install.man:: 								@@\
 	  $(RM) $$i.0 ); \						@@\
 	done
 
-#define InstallManPageAliases(file,destdir,aliases)                     @@\
+#define InstallManPageAliasesBase(file,destdir,aliases)			@@\
 install.man:: 								@@\
 	@case '${MFLAGS}' in *[i]*) set +e;; esac; \                    @@\
 	for i in aliases; do \                                          @@\
@@ -368,8 +380,15 @@ install.man:: 								@@\
 		); \							@@\
 	done
 
+#define InstallManPageAliases(file,destdir,aliases)			@@\
+InstallHtmlManPageAliases(file,aliases,$(MANSUFFIX))			@@\
+									@@\
+InstallManPageAliasesBase(file,destdir,aliases)
+
 #define InstallGenManPageAliases(file,destdir,suffix,aliases)		@@\
-	InstallManPageAliases(file,destdir,aliases)
+InstallHtmlManPageAliases(file,aliases,suffix)				@@\
+									@@\
+InstallManPageAliasesBase(file,destdir,aliases)
 
 /*
  * Shared libraries supported starting in 1.0 on a.out platforms,
@@ -431,6 +450,10 @@ install.man:: 								@@\
 #ifndef UseRgbTxt
 #define UseRgbTxt	YES
 #endif
+#define BuildXF86VidModeExt	NO
+#define BuildXF86DGA		NO
+#define BuildXInputExt		NO
+#include <xfree86.cf>
 #endif
 
 /*
@@ -449,6 +472,8 @@ sed 's/\.[0-9]*$$//'`
  */
 #ifdef AlphaArchitecture
 #define	BuildServer	NO
+/* Build the shared XDM greeter on Alph if it supports shared libs */
+#define SharedLibXdmGreet HasSharedLibraries
 #endif
 
 /*
@@ -456,4 +481,8 @@ sed 's/\.[0-9]*$$//'`
  */
 #ifdef VaxArchitecture
 #define BuildServer	NO
+#endif
+
+#ifndef SharedLibXdmGreet
+#define SharedLibXdmGreet NO
 #endif

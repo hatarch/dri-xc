@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/Xext/xf86miscproc.h,v 1.1 1999/07/10 12:17:15 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/xf86miscproc.h,v 1.2 2000/04/17 16:29:48 eich Exp $ */
 
 /* Prototypes for Pointer/Keyboard functions that the DDX must provide */
 
@@ -31,7 +31,8 @@ typedef enum {
     MISC_RET_BADBAUDRATE,
     MISC_RET_BADFLAGS,
     MISC_RET_BADCOMBO,
-    MISC_RET_BADKBDTYPE
+    MISC_RET_BADKBDTYPE,
+    MISC_RET_NOMODULE
 } MiscExtReturn;
 
 typedef enum {

@@ -39,8 +39,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "r128_vb.h"
 
-extern void r128ChooseRenderState(GLcontext *ctx);
-extern void r128TriangleFuncsInit(void);
+extern void r128DDChooseRenderState(GLcontext *ctx);
+extern void r128DDTriangleFuncsInit(void);
 
 #define R128_FLAT_BIT        0x01
 #define R128_OFFSET_BIT      0x02

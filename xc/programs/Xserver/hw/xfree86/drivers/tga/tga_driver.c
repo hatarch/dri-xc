@@ -22,9 +22,8 @@
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  *           Matthew Grossman, <mattg@oz.net> - acceleration and misc fixes
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_driver.c,v 1.42 2000/03/06 22:59:32 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_driver.c,v 1.45 2000/06/21 17:28:15 dawes Exp $ */
 
-/*  #include "compiler.h" */
 /* everybody includes these */
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -375,19 +374,15 @@ TGAProbe(DriverPtr drv, int flags)
     if (flags & PROBE_DETECT)
 	foundScreen = TRUE;
     else for (i = 0; i < numUsed; i++) {
-	pEnt = xf86GetEntityInfo(usedChips[i]);
-
 	/*
 	 * Check that nothing else has claimed the slots.
 	 */
-	if(pEnt->active) {
-	    ScrnInfoPtr pScrn;
+	ScrnInfoPtr pScrn = NULL;
 	    
-	    /* Allocate a ScrnInfoRec and claim the slot */
-	    pScrn = xf86AllocateScreen(drv, 0);
-
-	    pPci = xf86GetPciInfoForEntity(pEnt->index);
-	    
+	/* Allocate a ScrnInfoRec and claim the slot */
+	if ((pScrn = xf86ConfigPciEntity(pScrn, 0, pEnt->index,
+					       TGAPciChipsets, NULL, NULL,
+					       NULL, NULL, NULL))) {
 	    /* Fill in what we can of the ScrnInfoRec */
 	    pScrn->driverVersion = VERSION;
 	    pScrn->driverName	 = TGA_DRIVER_NAME;
@@ -401,15 +396,9 @@ TGAProbe(DriverPtr drv, int flags)
 	    pScrn->LeaveVT	 = TGALeaveVT;
 	    pScrn->FreeScreen	 = TGAFreeScreen;
 	    pScrn->ValidMode	 = TGAValidMode;
-/*  	    pScrn->device	 = usedDevs[i]; */
-	    xf86ConfigActivePciEntity(pScrn, pEnt->index, TGAPciChipsets, NULL,
-				      NULL, NULL, NULL, NULL);
 	    foundScreen = TRUE;
 	}
-	xfree(pEnt);
     }
-/*      xfree(usedDevs); */
-/*      xfree(usedPci); */
     return foundScreen;
 }
 
@@ -872,7 +861,7 @@ TGAPreInit(ScrnInfoPtr pScrn, int flags)
      * Setup the ClockRanges, which describe what clock ranges are available,
      * and what sort of modes they can be used for.
      */
-    clockRanges = xnfalloc(sizeof(ClockRange));
+    clockRanges = xnfcalloc(sizeof(ClockRange), 1);
     clockRanges->next = NULL;
     clockRanges->minClock = pTga->MinClock;
     clockRanges->maxClock = pTga->MaxClock;

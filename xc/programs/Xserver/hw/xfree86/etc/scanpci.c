@@ -21,7 +21,7 @@
  * OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/etc/scanpci.c,v 3.76 2000/02/13 07:39:01 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/etc/scanpci.c,v 3.80 2000/06/20 19:38:04 eich Exp $ */
 
 #include "X.h"
 #include "os.h"
@@ -116,10 +116,11 @@ pciVendorDevFuncInfo vendorDeviceFuncInfo[] = {
 void
 usage(void)
 {
-    printf("Usage: scanpci [-v12fV]\n");
+    printf("Usage: scanpci [-v12OfV]\n");
     printf("           -v print config space\n");
     printf("           -1 config type 1\n");
     printf("           -2 config type 2\n");
+    printf("           -O use OS config support\n");    
     printf("           -f force config type\n");
     printf("           -V set message verbosity level\n");
 }
@@ -135,7 +136,7 @@ main(int argc, char *argv[])
     
     xf86Info.pciFlags = PCIProbe1;
 
-    while ((c = getopt(argc, argv, "?v12fV:")) != -1) 
+    while ((c = getopt(argc, argv, "?v12OfV:")) != -1) 
 	switch(c) {
 	case 'v':
 	    Verbose = 1;
@@ -145,6 +146,9 @@ main(int argc, char *argv[])
 	    break;
 	case '2':
 	    xf86Info.pciFlags = PCIProbe2;
+	    break;
+	case 'O':
+	    xf86Info.pciFlags = PCIOsConfig;
 	    break;
 	case 'f':
 	    force = 1;
@@ -190,39 +194,38 @@ void
 identify_card(pciConfigPtr pcr, int verbose)
 {
 
-    int i = 0; 
+    int i, j; 
     int foundit = 0;
+    int foundvendor = 0;
 
     SymTabRec *pvnd;
     pciVendorDeviceInfo *pvd;
     pciVendorDevFuncInfo *vdf = vendorDeviceFuncInfo;
-    pciVendorCardInfo *dummy;
+    pciVendorCardInfo *pvc;
     
-    xf86SetupScanPci(&pvnd,&pvd,&dummy);
+    xf86SetupScanPci(&pvnd,&pvd,&pvc);
     
     printf("\npci bus 0x%x cardnum 0x%02x function 0x%04x: vendor 0x%04x device 0x%04x\n",
 	   pcr->busnum, pcr->devnum, pcr->funcnum,
 	   pcr->pci_vendor, pcr->pci_device);
     
-    while (pvnd[i].name != (char *)NULL)
-	if (pvnd[i++].token == pcr->pci_vendor)
-	    printf(" %s ", pvnd[i-1].name);
+    for (i = 0;  pvnd[i].name;  i++) {
+	if (pvnd[i].token == pcr->pci_vendor) {
+	    printf(" %s ", pvnd[i].name);
+	    break;
+	}
+    }
 
-    i = 0;
-    
-    while (pvd[i].VendorID) {
-	int j = 0;
-	while (pvd[i].Device[j].DeviceName != (char *)NULL) {
+    for (i = 0; pvd[i].VendorID && pvd[i].VendorID != pcr->pci_vendor; i++)
+	;
+    if (pvd[i].VendorID) {
+	for (j = 0;  pvd[i].Device[j].DeviceName;  j++) {
 	    if (pvd[i].Device[j].DeviceID == pcr->pci_device) {
 		printf("%s", pvd[i].Device[j].DeviceName);
 		foundit = 1;
 		break;
 	    }
-	    j++;
 	}
-	if (foundit)
-	    break;
-	i++;
     }
 
     if (!foundit)
@@ -230,26 +233,56 @@ identify_card(pciConfigPtr pcr, int verbose)
     else {
 	printf("\n");
 	if (verbose) {
-	    while(vdf[i].Vendor) {
+	    for (i = 0;  vdf[i].Vendor;  i++) {
 		if (vdf[i].Vendor == pcr->pci_vendor) {
-		    int j = 0;
-		    while(vdf[i].Device[j].DeviceID) {
+		    for (j = 0;  vdf[i].Device[j].DeviceID;  j++) {
 			if (vdf[i].Device[j].DeviceID == pcr->pci_device) {
 			    vdf[i].Device[j].func(pcr);
 			    return;
 			}
-			j++;
 		    }
 		    break;
 		}
-		i++;
 	    }
 	}
     }
 
-    if (verbose) {
-	printf(" CardVendor 0x%04x card 0x%04x\n",
+    if (verbose && !(pcr->pci_header_type & 0x7f) &&
+	(pcr->pci_subsys_vendor != 0 || pcr->pci_subsys_card != 0)) {
+        foundit = 0;
+        foundvendor = 0;
+	printf(" CardVendor 0x%04x card 0x%04x",
 	       pcr->pci_subsys_vendor, pcr->pci_subsys_card);
+	for (i = 0;  pvnd[i].name;  i++) {
+	    if (pvnd[i].token == pcr->pci_subsys_vendor) {
+	        printf(" (%s", pvnd[i].name);
+		foundvendor = 1;
+	        break;
+	    }
+        }
+
+        for (i = 0; pvc[i].VendorID && pvc[i].VendorID != pcr->pci_subsys_vendor; i++)
+	    ;
+        if (pvc[i].VendorID) {
+	    for (j = 0;  pvc[i].Device[j].CardName;  j++) {
+	        if (pvc[i].Device[j].SubsystemID == pcr->pci_subsys_card) {
+		    printf(" %s)", pvc[i].Device[j].CardName);
+		    foundit = 1;
+		    break;
+	        }
+	    }
+        }
+        if (!foundit) {
+	    if (!foundvendor)
+		printf(" (");
+	    else
+		printf(", ");
+	    printf("Card unknown)");
+	}
+	printf("\n");
+    }
+
+    if (verbose) {
 	if (pcr->pci_status_command)
 	    printf("  STATUS    0x%04x  COMMAND 0x%04x\n",
 		   pcr->pci_status, pcr->pci_command);
@@ -283,41 +316,53 @@ print_default_class(pciConfigPtr pcr)
 	       pcr->pci_bist, pcr->pci_header_type, pcr->pci_latency_timer,
 	       pcr->pci_cache_line_size);
     if (pcr->pci_base0)
-	printf("  BASE0     0x%08x  addr 0x%08x  %s\n",
+	printf("  BASE0     0x%08x  addr 0x%08x  %s%s%s\n",
 	      (int)pcr->pci_base0,(int)(pcr->pci_base0
 					& (pcr->pci_base0 & 0x1 ?
 					   0xFFFFFFFC : 0xFFFFFFF0)), 
-	       pcr->pci_base0 & 0x1 ? "I/O" : "MEM");
+	       pcr->pci_base0 & 0x1 ? "I/O" : "MEM",
+	       ((pcr->pci_base0 & 0x9) == 0x8) ? " PREFETCHABLE" :"",
+	       ((pcr->pci_base0 & 0x7) == 0x4) ? " 64BIT" : "");
     if (pcr->pci_base1)
-	printf("  BASE1     0x%08x  addr 0x%08x  %s\n",
+	printf("  BASE1     0x%08x  addr 0x%08x  %s%s%s\n",
 	       (int)pcr->pci_base1, (int)(pcr->pci_base1
 					  & (pcr->pci_base1 & 0x1 ?
 					     0xFFFFFFFC : 0xFFFFFFF0)), 
-	       pcr->pci_base1 & 0x1 ? "I/O" : "MEM");
+	       pcr->pci_base1 & 0x1 ? "I/O" : "MEM",
+	       ((pcr->pci_base1 & 0x9) == 0x8) ? " PREFETCHABLE" :"",
+	       ((pcr->pci_base1 & 0x7) == 0x4) ? " 64BIT" : "");
     if (pcr->pci_base2)
-	printf("  BASE2     0x%08x  addr 0x%08x  %s\n",
+	printf("  BASE2     0x%08x  addr 0x%08x  %s%s%s\n",
 	       (int)pcr->pci_base2, (int)(pcr->pci_base2
 					  & (pcr->pci_base2 & 0x1 ?
 					     0xFFFFFFFC : 0xFFFFFFF0)), 
-	       pcr->pci_base2 & 0x1 ? "I/O" : "MEM");
+	       pcr->pci_base2 & 0x1 ? "I/O" : "MEM",
+	       ((pcr->pci_base2 & 0x9) == 0x8) ? " PREFETCHABLE" :"",
+	       ((pcr->pci_base2 & 0x7) == 0x4) ? " 64BIT" : "");
     if (pcr->pci_base3)
-	printf("  BASE3     0x%08x  addr 0x%08x  %s\n",
+	printf("  BASE3     0x%08x  addr 0x%08x  %s%s%s\n",
 	       (int)pcr->pci_base3, (int)(pcr->pci_base3
 					  & (pcr->pci_base3 & 0x1 ?
 					     0xFFFFFFFC : 0xFFFFFFF0)), 
-	       pcr->pci_base3 & 0x1 ? "I/O" : "MEM");
+	       pcr->pci_base3 & 0x1 ? "I/O" : "MEM",
+	       ((pcr->pci_base3 & 0x9) == 0x8) ? " PREFETCHABLE" :"",
+	       ((pcr->pci_base3 & 0x7) == 0x4) ? " 64BIT" : "");
     if (pcr->pci_base4)
-	printf("  BASE4     0x%08x  addr 0x%08x  %s\n",
+	printf("  BASE4     0x%08x  addr 0x%08x  %s%s%s\n",
 	       (int)pcr->pci_base4, (int)(pcr->pci_base4
 					  & (pcr->pci_base4 & 0x1 ?
 					   0xFFFFFFFC : 0xFFFFFFF0)), 
-	       pcr->pci_base4 & 0x1 ? "I/O" : "MEM");
+	       pcr->pci_base4 & 0x1 ? "I/O" : "MEM",
+	       ((pcr->pci_base4 & 0x9) == 0x8) ? " PREFETCHABLE" :"",
+	       ((pcr->pci_base4 & 0x7) == 0x4) ? " 64BIT" : "");
     if (pcr->pci_base5)
-	printf("  BASE5     0x%08x  addr 0x%08x  %s\n",
+	printf("  BASE5     0x%08x  addr 0x%08x  %s%s%s\n",
 	       (int)pcr->pci_base5, (int)(pcr->pci_base5
 					  & (pcr->pci_base5 & 0x1 ?
 					     0xFFFFFFFC : 0xFFFFFFF0)), 
-	       pcr->pci_base5 & 0x1 ? "I/O" : "MEM");
+	       pcr->pci_base5 & 0x1 ? "I/O" : "MEM",
+	       ((pcr->pci_base5 & 0x9) == 0x8) ? " PREFETCHABLE" :"",
+	       ((pcr->pci_base5 & 0x7) == 0x4) ? " 64BIT" : "");
     if (pcr->pci_baserom)
 	printf("  BASEROM   0x%08x  addr 0x%08x  %sdecode-enabled\n",
 	       (int)pcr->pci_baserom, (int)(pcr->pci_baserom & 0xFFFF8000),
@@ -379,6 +424,8 @@ print_mach64(pciConfigPtr pcr)
 {
     CARD32 sparse_io = 0;
 
+    printf(" CardVendor 0x%04x card 0x%04x\n",
+	pcr->pci_subsys_vendor, pcr->pci_subsys_card);
     if (pcr->pci_status_command)
         printf("  STATUS    0x%04x  COMMAND 0x%04x\n",
             pcr->pci_status, pcr->pci_command);
@@ -430,6 +477,8 @@ print_mach64(pciConfigPtr pcr)
 void
 print_i128(pciConfigPtr pcr)
 {
+    printf(" CardVendor 0x%04x card 0x%04x\n",
+	pcr->pci_subsys_vendor, pcr->pci_subsys_card);
     if (pcr->pci_status_command)
         printf("  STATUS    0x%04x  COMMAND 0x%04x\n",
             pcr->pci_status, pcr->pci_command);

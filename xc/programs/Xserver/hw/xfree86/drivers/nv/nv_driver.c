@@ -24,7 +24,7 @@
 /* Hacked together from mga driver and 3.3.4 NVIDIA driver by Jarno Paananen
    <jpaana@s2.org> */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.40 2000/03/05 23:47:51 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.44 2000/06/21 17:28:12 dawes Exp $ */
 
 #include "nv_include.h"
 
@@ -457,27 +457,28 @@ NVProbe(DriverPtr drv, int flags)
     if (flags & PROBE_DETECT)
 	foundScreen = TRUE;
     else for (i = 0; i < numUsed; i++) {
-        ScrnInfoPtr pScrn;
+        ScrnInfoPtr pScrn = NULL;
         
         /* Allocate a ScrnInfoRec and claim the slot */
-        pScrn = xf86AllocateScreen(drv, 0);
+        if ((pScrn = xf86ConfigPciEntity(pScrn, 0,usedChips[i],
+					       NVPciChipsets, NULL, NULL, NULL,
+					       NULL, NULL))) {
         
-        /* Fill in what we can of the ScrnInfoRec */
-        pScrn->driverVersion    = VERSION;
-        pScrn->driverName       = NV_DRIVER_NAME;
-        pScrn->name             = NV_NAME;
-        pScrn->Probe            = NVProbe;
-        pScrn->PreInit          = NVPreInit;
-        pScrn->ScreenInit       = NVScreenInit;
-        pScrn->SwitchMode       = NVSwitchMode;
-        pScrn->AdjustFrame      = NVAdjustFrame;
-        pScrn->EnterVT          = NVEnterVT;
-        pScrn->LeaveVT          = NVLeaveVT;
-        pScrn->FreeScreen       = NVFreeScreen;
-        pScrn->ValidMode        = NVValidMode;
-        foundScreen = TRUE;
-        xf86ConfigActivePciEntity(pScrn, usedChips[i], NVPciChipsets, NULL,
-                                  NULL, NULL, NULL, NULL);
+	    /* Fill in what we can of the ScrnInfoRec */
+	    pScrn->driverVersion    = VERSION;
+	    pScrn->driverName       = NV_DRIVER_NAME;
+	    pScrn->name             = NV_NAME;
+	    pScrn->Probe            = NVProbe;
+	    pScrn->PreInit          = NVPreInit;
+	    pScrn->ScreenInit       = NVScreenInit;
+	    pScrn->SwitchMode       = NVSwitchMode;
+	    pScrn->AdjustFrame      = NVAdjustFrame;
+	    pScrn->EnterVT          = NVEnterVT;
+	    pScrn->LeaveVT          = NVLeaveVT;
+	    pScrn->FreeScreen       = NVFreeScreen;
+	    pScrn->ValidMode        = NVValidMode;
+	    foundScreen = TRUE;
+	}    
     }
     xfree(usedChips);
     return foundScreen;
@@ -729,18 +730,6 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     if (pScrn->numEntities != 1)
 	return FALSE;
 
-    /* The vgahw module should be loaded here when needed */
-    if (!xf86LoadSubModule(pScrn, "vgahw"))
-	return FALSE;
-
-    xf86LoaderReqSymLists(vgahwSymbols, NULL);
-
-    /*
-     * Allocate a vgaHWRec
-     */
-    if (!vgaHWGetHWRec(pScrn))
-	return FALSE;
-
     /* Allocate the NVRec driverPrivate */
     if (!NVGetRec(pScrn)) {
 	return FALSE;
@@ -891,6 +880,18 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     bytesPerPixel = pScrn->bitsPerPixel / 8;
+
+    /* The vgahw module should be loaded here when needed */
+    if (!xf86LoadSubModule(pScrn, "vgahw"))
+	return FALSE;
+
+    xf86LoaderReqSymLists(vgahwSymbols, NULL);
+
+    /*
+     * Allocate a vgaHWRec
+     */
+    if (!vgaHWGetHWRec(pScrn))
+	return FALSE;
 
     /* We use a programamble clock */
     pScrn->progClock = TRUE;
@@ -1150,7 +1151,7 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     pNv->MinClock = 12000;
     pNv->MaxClock = pNv->riva.MaxVClockFreqKHz;
 
-    clockRanges = xnfalloc(sizeof(ClockRange));
+    clockRanges = xnfcalloc(sizeof(ClockRange), 1);
     clockRanges->next = NULL;
     clockRanges->minClock = pNv->MinClock;
     clockRanges->maxClock = pNv->MaxClock;
@@ -1659,7 +1660,6 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	   switch(pScrn->bitsPerPixel) {
                case 8:	refreshArea = NVRefreshArea8;	break;
                case 16:	refreshArea = NVRefreshArea16;	break;
-               case 24:	refreshArea = NVRefreshArea24;	break;
                case 32:	refreshArea = NVRefreshArea32;	break;
 	   }
 	}

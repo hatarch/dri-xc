@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Configure.c,v 3.27 2000/03/04 03:58:05 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Configure.c,v 3.39 2000/06/23 11:01:51 alanh Exp $ */
 /*
  * Copyright 2000 by Alan Hourihane, Sychdyn, North Wales.
  *
@@ -41,10 +41,18 @@
 #include "Configint.h"
 #include "vbe.h"
 #include "xf86DDC.h"
+#ifdef __sparc__
+#include "xf86Bus.h"
+#include "xf86Sbus.h"
+#endif
+#include "globals.h"
 
 typedef struct _DevToConfig {
     GDevRec GDev;
     pciVideoPtr pVideo;
+#ifdef __sparc__
+    sbusDevicePtr sVideo;
+#endif
     int iDriver;
 } DevToConfigRec, *DevToConfigPtr;
 
@@ -55,10 +63,22 @@ xf86MonPtr ConfiguredMonitor;
 Bool xf86DoConfigurePass1 = TRUE;
 Bool foundMouse = FALSE;
 
+#ifndef __EMX__
+static char *DFLT_MOUSE_DEV = "/dev/mouse";
+static char *DFLT_MOUSE_PROTO = "auto";
+#else
+#define DFLT_MOUSE_DEV "mouse$"
+#define DFLT_MOUSE_PROTO "OS2Mouse"
+#endif
+
 static void
 GetPciCard(int vendor, int chipType, int *vendor1, int *vendor2, int *card)
 {
     int k, j;
+   
+    *vendor1 = 0;
+    *vendor2 = 0;
+    *card = 0;
 
     k = 0;
     while (xf86PCIVendorNameInfo[k].token) {
@@ -92,21 +112,26 @@ GetPciCard(int vendor, int chipType, int *vendor1, int *vendor2, int *card)
  * the caller fill in the rest and/or change it as it sees fit.
  */
 GDevPtr
-xf86AddDeviceToConfigure(const char *driver, pciVideoPtr pVideo, int chipset)
+xf86AddBusDeviceToConfigure(const char *driver, BusType bus, void *busData, int chipset)
 {
-    int busType, i, j;
+    int i, j;
+    pciVideoPtr pVideo = NULL;
 
     if (xf86DoProbe || !xf86DoConfigure || !xf86DoConfigurePass1)
 	return NULL;
 
     /* Check for duplicates */
-    if (pVideo) {
+    switch (bus) {
+    case BUS_PCI:
+	pVideo = (pciVideoPtr) busData;
 	for (i = 0;  i < nDevToConfig;  i++)
-	    if ((DevToConfig[i].pVideo->bus == pVideo->bus) &&
+	    if (DevToConfig[i].pVideo &&
+		(DevToConfig[i].pVideo->bus == pVideo->bus) &&
 		(DevToConfig[i].pVideo->device == pVideo->device) &&
 		(DevToConfig[i].pVideo->func == pVideo->func))
 		return NULL;
-    } else {
+	break;
+    case BUS_ISA:
 	/*
 	 * This needs to be revisited as it doesn't allow for non-PCI
 	 * multihead.
@@ -116,6 +141,17 @@ xf86AddDeviceToConfigure(const char *driver, pciVideoPtr pVideo, int chipset)
 	for (i = 0;  i < nDevToConfig;  i++)
 	    if (!DevToConfig[i].pVideo)
 		return NULL;
+	break;
+#ifdef __sparc__
+    case BUS_SBUS:
+	for (i = 0;  i < nDevToConfig;  i++)
+	    if (DevToConfig[i].sVideo &&
+		DevToConfig[i].sVideo->fbNum == ((sbusDevicePtr) busData)->fbNum)
+		return NULL;
+	break;
+#endif
+    default:
+	return NULL;
     }
 
     /* Allocate new structure occurrence */
@@ -129,17 +165,22 @@ xf86AddDeviceToConfigure(const char *driver, pciVideoPtr pVideo, int chipset)
     NewDevice.GDev.chipID = NewDevice.GDev.chipRev = NewDevice.GDev.irq = -1;
 
     NewDevice.iDriver = CurrentDriver;
-    NewDevice.pVideo = pVideo;
 
     /* Fill in what we know, converting the driver name to lower case */
     NewDevice.GDev.driver = xnfalloc(strlen(driver) + 1);
     for (j = 0;  (NewDevice.GDev.driver[j] = tolower(driver[j]));  j++);
 
-    if (pVideo) {
+    switch (bus) {
+    case BUS_PCI: {
 	int vendor1, vendor2, card;
 
+	NewDevice.pVideo = pVideo;
 	GetPciCard(pVideo->vendor, pVideo->chipType,
 	    &vendor1, &vendor2, &card);
+
+	if (vendor1 == 0 || (vendor2 == 0 && card == 0)) {
+   	    FatalError("\nXFree86 has found a valid card configuration.\nUnfortunately the appropriate data has not been added to xf86PciInfo.h.\nPlease forward 'scanpci -v' output to XFree86 support team.");
+	}
 
 #	define VendorName xf86PCIVendorNameInfo[vendor1].name
 #	define CardName   xf86PCIVendorInfo[vendor2].Device[card].DeviceName
@@ -161,24 +202,57 @@ xf86AddDeviceToConfigure(const char *driver, pciVideoPtr pVideo, int chipset)
 #	undef VendorName
 #	undef CardName
 
-	busType = BUS_PCI;
 	if (chipset < 0)
 	    chipset = (pVideo->vendor << 16) || pVideo->chipType;
-    } else {
+	}
+	break;
+    case BUS_ISA:
 	NewDevice.GDev.identifier = "ISA Adapter";
 	NewDevice.GDev.busID = "ISA";
-	busType = BUS_ISA;
+	break;
+#ifdef __sparc__
+    case BUS_SBUS: {
+	char *promPath = NULL;
+	NewDevice.sVideo = (sbusDevicePtr) busData;
+	NewDevice.GDev.identifier = NewDevice.sVideo->descr;
+	if (sparcPromInit() >= 0) {
+	    promPath = sparcPromNode2Pathname(&NewDevice.sVideo->node);
+	    sparcPromClose();
+	}
+	if (promPath) {
+	    NewDevice.GDev.busID = xnfalloc(strlen(promPath) + 6);
+	    sprintf(NewDevice.GDev.busID, "SBUS:%s", promPath);
+	    xfree(promPath);
+	} else {
+	    NewDevice.GDev.busID = xnfalloc(12);
+	    sprintf(NewDevice.GDev.busID, "SBUS:fb%d", NewDevice.sVideo->fbNum);
+	}
+	}
+	break;
+#endif
+    default:
+	break;
     }
 
     /* Get driver's available options */
     if (xf86DriverList[CurrentDriver]->AvailableOptions)
 	NewDevice.GDev.options =
 	    (*xf86DriverList[CurrentDriver]->AvailableOptions)(chipset,
-							       busType);
+							       bus);
 
     return &NewDevice.GDev;
 
 #   undef NewDevice
+}
+
+/*
+ * Backwards compatibility
+ */
+GDevPtr
+xf86AddDeviceToConfigure(const char *driver, pciVideoPtr pVideo, int chipset)
+{
+    return xf86AddBusDeviceToConfigure(driver, pVideo ? BUS_PCI : BUS_ISA,
+				       pVideo, chipset);
 }
 
 static XF86ConfInputPtr
@@ -194,8 +268,18 @@ configureInputSection (void)
     /* Crude mechanism to auto-detect mouse (os dependent) */
     { 
 	int fd;
+#ifdef linux
+	int len;
+	char path[32];
 
-	fd = open("/dev/mouse", 0);
+	if ((len = readlink(DFLT_MOUSE_DEV, path, sizeof(path) - 1)) > 0) {
+	    path[len] = '\0';
+	    if (strstr(path, "psaux") != NULL)
+		DFLT_MOUSE_PROTO = "PS/2";
+	}
+#endif
+
+	fd = open(DFLT_MOUSE_DEV, 0);
 	if (fd != -1) {
 	    foundMouse = TRUE;
 	    close(fd);
@@ -207,11 +291,10 @@ configureInputSection (void)
     mouse->inp_identifier = "Mouse0";
     mouse->inp_driver = "mouse";
     mouse->inp_option_lst = 
-			addNewOption(mouse->inp_option_lst, "Protocol", "auto");
+		addNewOption(mouse->inp_option_lst, "Protocol", DFLT_MOUSE_PROTO);
     mouse->inp_option_lst = 
-		addNewOption(mouse->inp_option_lst, "Device", "/dev/mouse");
+		addNewOption(mouse->inp_option_lst, "Device", DFLT_MOUSE_DEV);
     ptr = (XF86ConfInputPtr)addListItem((glp)ptr, (glp)mouse);
-
     return ptr;
 }
 
@@ -245,7 +328,8 @@ configureScreenSection (int screennum)
     sprintf(ptr->scrn_identifier, "Screen%d", screennum);
     ptr->scrn_monitor_str = xf86confmalloc(19);
     sprintf(ptr->scrn_monitor_str, "Monitor%d", screennum);
-    ptr->scrn_device_str = strdup(DevToConfig[screennum].GDev.identifier);
+    ptr->scrn_device_str = xf86confmalloc(16);
+    sprintf(ptr->scrn_device_str, "Card%d", screennum);
 
     for (i=0; i<6; i++)
     {
@@ -264,13 +348,16 @@ configureScreenSection (int screennum)
 static XF86ConfDevicePtr
 configureDeviceSection (int screennum)
 {
+    char identifier[16];
     OptionInfoPtr p;
     int i = 0;
     Bool foundFBDEV = FALSE;
     parsePrologue (XF86ConfDevicePtr, XF86ConfDeviceRec)
 
     /* Move device info to parser structure */
-    ptr->dev_identifier = DevToConfig[screennum].GDev.identifier;
+    sprintf(identifier, "Card%d", screennum);
+    ptr->dev_identifier = strdup(identifier);
+/*    ptr->dev_identifier = DevToConfig[screennum].GDev.identifier;*/
     ptr->dev_vendor = DevToConfig[screennum].GDev.vendor;
     ptr->dev_board = DevToConfig[screennum].GDev.board;
     ptr->dev_chipset = DevToConfig[screennum].GDev.chipset;
@@ -377,11 +464,18 @@ configureLayoutSection (void)
 	aptr->list.next = NULL;
 	aptr->adj_x = 0;
 	aptr->adj_y = 0;
-	aptr->adj_refscreen = 0;
-	aptr->adj_scrnum = 0;
+	aptr->adj_scrnum = scrnum;
 	aptr->adj_screen_str = xnfalloc(18);
 	sprintf(aptr->adj_screen_str, "Screen%d", scrnum);
-	aptr->adj_where = CONF_ADJ_ABSOLUTE;
+	if (scrnum == 0) {
+	    aptr->adj_where = CONF_ADJ_ABSOLUTE;
+	    aptr->adj_refscreen = NULL;
+	}
+	else {
+	    aptr->adj_where = CONF_ADJ_RIGHTOF;
+	    aptr->adj_refscreen = xnfalloc(18);
+	    sprintf(aptr->adj_refscreen, "Screen%d", scrnum - 1);
+	}
     	ptr->lay_adjacency_lst =
 	    (XF86ConfAdjacencyPtr)addListItem((glp)ptr->lay_adjacency_lst,
 					      (glp)aptr);
@@ -454,6 +548,15 @@ configureFilesSection (void)
 {
     parsePrologue (XF86ConfFilesPtr, XF86ConfFilesRec)
 
+#ifdef XFree86LOADER
+   if (xf86ModulePath && xf86ModPathFrom == X_CMDLINE)
+       ptr->file_modulepath = strdup(xf86ModulePath);
+#endif
+   if (xf86fpFlag && defaultFontPath)
+       ptr->file_fontpath = strdup(defaultFontPath);
+   if (xf86coFlag && rgbPath)
+       ptr->file_rgbpath = strdup(rgbPath);
+   
     return ptr;
 }
 
@@ -587,13 +690,16 @@ DoConfigure()
     xf86config->conf_videoadaptor_lst = configureVideoAdaptorSection();
     xf86config->conf_modes_lst = configureModesSection();
     xf86config->conf_vendor_lst = configureVendorSection();
-    xf86config->conf_dri = configureDRISection();
+/*    xf86config->conf_dri = configureDRISection();*/
     xf86config->conf_input_lst = configureInputSection();
     xf86config->conf_layout_lst = configureLayoutSection();
 
     if (!(home = getenv("HOME")))
     	home = "/";
     {
+#ifdef __EMX__
+#define PATH_MAX 2048
+#endif
     	char homebuf[PATH_MAX];
     	/* getenv might return R/O memory, as with OS/2 */
     	strncpy(homebuf,home,PATH_MAX-1);
@@ -620,12 +726,21 @@ DoConfigure()
 
     xf86DoConfigurePass1 = FALSE;
 
+    i = -1;
     for (screennum = 0;  screennum < nDevToConfig;  screennum++) {
+        if (i == DevToConfig[screennum].iDriver) continue;
+
 	i = DevToConfig[screennum].iDriver;
 
 	(*xf86DriverList[i]->Probe)(xf86DriverList[i], 0);
 
 	xf86SetPciVideo(NULL,NONE);
+    }
+
+    if (nDevToConfig != xf86NumScreens) {
+	ErrorF("Number of created screens does not match number of detected"
+	       " devices.\n  Configuration failed.\n");
+	goto bail;
     }
 
     xf86PostProbe();
@@ -667,10 +782,12 @@ DoConfigure()
 	ErrorF("\nXFree86 is not able to detect your mouse.\n"
 		"Edit the file and correct the Device.\n");
     } else {
-	ErrorF("\nXFree86 detected your mouse at device /dev/mouse.\n"
+#ifndef __EMX__ /* OS/2 definitely has a mouse */
+	ErrorF("\nXFree86 detected your mouse at device %s.\n"
 		"Please check your config if the mouse is still not\n"
 		"operational, as by default XFree86 tries to autodetect\n"
-		"the protocol.\n");
+		"the protocol.\n",DFLT_MOUSE_DEV);
+#endif
     }
 
     if (xf86NumScreens > 1) {

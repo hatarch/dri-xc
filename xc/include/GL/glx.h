@@ -1,6 +1,7 @@
 #ifndef __GLX_glx_h__
 #define __GLX_glx_h__
 
+/* $XFree86: xc/include/GL/glx.h,v 1.7 2000/06/30 18:27:00 dawes Exp $ */
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -37,7 +38,6 @@
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
-#include <X11/Xmd.h>
 #include <GL/gl.h>
 #include <GL/glxtokens.h>
 

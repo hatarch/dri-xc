@@ -23,22 +23,15 @@
  *           Dirk Hohndel, <hohndel@suse.de>
  *	     Stefan Dirsch, <sndirsch@suse.de>
  *	     Michel Dänzer, <michdaen@iiic.ethz.ch>
+ *	     Sven Luther, <luther@dpt-info.u-strasbg.fr>
  *
- * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen and
- * Siemens Nixdorf Informationssysteme
+ * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen, 
+ * Siemens Nixdorf Informationssysteme and Appian Graphics.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.71 2000/03/07 01:37:47 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.89 2000/06/22 10:40:48 alanh Exp $ */
 
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
-#include "cfb24_32.h"
+#include "fb.h"
 #include "cfb8_32.h"
-#include "xf1bpp.h"
-#include "xf4bpp.h"
 #include "micmap.h"
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -53,6 +46,7 @@
 #include "xf86RAC.h"
 #include "xf86Resources.h"
 #include "xf86int10.h"
+#include "vbe.h"
 
 #include "compiler.h"
 #include "mipointer.h"
@@ -94,7 +88,6 @@ static Bool	GLINTPreInit(ScrnInfoPtr pScrn, int flags);
 static Bool	GLINTScreenInit(int Index, ScreenPtr pScreen, int argc,
 			      char **argv);
 static Bool	GLINTEnterVT(int scrnIndex, int flags);
-static Bool	GLINTEnterVTFBDev(int scrnIndex, int flags);
 static void	GLINTLeaveVT(int scrnIndex, int flags);
 static Bool	GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen);
 static Bool	GLINTSaveScreen(ScreenPtr pScreen, int mode);
@@ -140,26 +133,36 @@ DriverRec GLINT = {
 };
 
 static SymTabRec GLINTChipsets[] = {
+    { PCI_VENDOR_3DLABS_CHIP_GAMMA,		"gamma" },
     { PCI_VENDOR_TI_CHIP_PERMEDIA2,		"ti_pm2" },
     { PCI_VENDOR_TI_CHIP_PERMEDIA,		"ti_pm" },
+    { PCI_VENDOR_3DLABS_CHIP_PERMEDIA3,		"pm3" },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V,	"pm2v" },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA2,		"pm2" },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA,		"pm" },
+    { PCI_VENDOR_3DLABS_CHIP_300SX,		"300sx" },
     { PCI_VENDOR_3DLABS_CHIP_500TX,		"500tx" },
     { PCI_VENDOR_3DLABS_CHIP_MX,		"mx" },
-    { PCI_VENDOR_3DLABS_CHIP_GAMMA,		"gamma" },
+/*
+    { PCI_VENDOR_3DLABS_CHIP_DELTA,		"delta" },
+*/
     { -1,					NULL }
 };
 
 static PciChipsets GLINTPciChipsets[] = {
+    { PCI_VENDOR_3DLABS_CHIP_GAMMA,	 PCI_VENDOR_3DLABS_CHIP_GAMMA,	    NULL },
     { PCI_VENDOR_TI_CHIP_PERMEDIA2,	 PCI_VENDOR_TI_CHIP_PERMEDIA2,	    RES_SHARED_VGA },
     { PCI_VENDOR_TI_CHIP_PERMEDIA,	 PCI_VENDOR_TI_CHIP_PERMEDIA,	    NULL },
+    { PCI_VENDOR_3DLABS_CHIP_PERMEDIA3, PCI_VENDOR_3DLABS_CHIP_PERMEDIA3, RES_SHARED_VGA },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V, PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V, RES_SHARED_VGA },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA2,	 PCI_VENDOR_3DLABS_CHIP_PERMEDIA2,  RES_SHARED_VGA },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA,	 PCI_VENDOR_3DLABS_CHIP_PERMEDIA,   NULL },
+    { PCI_VENDOR_3DLABS_CHIP_300SX,	 PCI_VENDOR_3DLABS_CHIP_300SX,	    NULL },
     { PCI_VENDOR_3DLABS_CHIP_500TX,	 PCI_VENDOR_3DLABS_CHIP_500TX,	    NULL },
     { PCI_VENDOR_3DLABS_CHIP_MX,	 PCI_VENDOR_3DLABS_CHIP_MX,	    NULL },
-    { PCI_VENDOR_3DLABS_CHIP_GAMMA,	 PCI_VENDOR_3DLABS_CHIP_GAMMA,	    NULL },
+/*
+    { PCI_VENDOR_3DLABS_CHIP_DELTA,	 PCI_VENDOR_3DLABS_CHIP_DELTA,	    NULL },
+*/
     { -1,				 -1,				    RES_UNDEFINED }
 };
 
@@ -194,7 +197,7 @@ static OptionInfoRec GLINTOptions[] = {
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
-static RamDacSupportedInfoRec PermediaRamdacs[] = {
+static RamDacSupportedInfoRec IBMRamdacs[] = {
     { IBM526DB_RAMDAC },
     { IBM526_RAMDAC },
     { -1 }
@@ -207,8 +210,9 @@ static RamDacSupportedInfoRec TXMXRamdacs[] = {
     { -1 }
 };
 
-static RamDacSupportedInfoRec GMX2000Ramdacs[] = {
+static RamDacSupportedInfoRec TIRamdacs[] = {
     { TI3030_RAMDAC },
+    { TI3026_RAMDAC },
     { -1 }
 };
 
@@ -250,20 +254,9 @@ static const char *xaaSymbols[] = {
 };
 
 static const char *fbSymbols[] = {
-    "xf1bppScreenInit",
-    "xf4bppScreenInit",
-    "cfbScreenInit",
-    "cfb16ScreenInit",
-    "cfb24ScreenInit",
-    "cfb24_32ScreenInit",
-    "cfb32ScreenInit",
     "cfb8_32ScreenInit",
-    "cfbGCPrivateIndex",
-    "cfb16GCPrivateIndex",
-    "cfb32GCPrivateIndex",
-    "cfbBresS",
-    "cfb16BresS",
-    "cfb32BresS",
+    "fbScreenInit",
+    "fbBres",
     NULL
 };
 
@@ -290,9 +283,17 @@ static const char *shadowSymbols[] = {
     NULL
 };
 
+static const char *vbeSymbols[] = {
+    "VBEInit",
+    "vbeDoEDID",
+    NULL
+};
+
 static const char *fbdevHWSymbols[] = {
 	"fbdevHWInit",
+	"fbdevHWFreeRec",
 	"fbdevHWProbe",
+	"fbdevHWFreeRec",
 	"fbdevHWGetName",
 	"fbdevHWUseBuildinMode",
 
@@ -335,6 +336,8 @@ static const char *drmSymbols[] = {
     "drmMapBufs",
     "drmMarkBufs",
     "drmUnmapBufs",
+    "drmFreeVersion",
+    "drmGetVersion",
     NULL
 };
 
@@ -347,6 +350,7 @@ static const char *driSymbols[] = {
     "DRIScreenInit",
     "DRIDestroyInfoRec",
     "DRICreateInfoRec",
+    "DRIQueryVersion",
     "GlxSetVisualConfigs",
     NULL
 };
@@ -383,6 +387,7 @@ glintSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	LoaderRefSymLists(vgahwSymbols, fbSymbols, ddcSymbols, i2cSymbols,
 			  xaaSymbols, xf8_32bppSymbols,
 			  shadowSymbols, fbdevHWSymbols, int10Symbols,
+			  vbeSymbols,
 #ifdef XF86DRI
 			  drmSymbols, driSymbols,
 #endif
@@ -442,7 +447,7 @@ static int partprod500TX[] = {
 int partprodPermedia[] = {
 	-1,
 	PARTPROD(0,0,1), PARTPROD(0,1,1), PARTPROD(1,1,1), PARTPROD(1,1,2),
-	PARTPROD(1,2,2), PARTPROD(1,2,2), PARTPROD(1,2,3), PARTPROD(2,2,3),
+	PARTPROD(1,2,2), PARTPROD(2,2,2), PARTPROD(1,2,3), PARTPROD(2,2,3),
 	PARTPROD(1,3,3), PARTPROD(2,3,3), PARTPROD(1,2,4), PARTPROD(3,3,3),
 	PARTPROD(1,3,4), PARTPROD(2,3,4),              -1, PARTPROD(3,3,4), 
 	PARTPROD(1,4,4), PARTPROD(2,4,4),              -1, PARTPROD(3,4,4), 
@@ -484,6 +489,7 @@ GLINTDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
     int videocontrol = 0, vtgpolarity = 0;
     
     if((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_500TX) ||
+       (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_300SX) ||
        (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_MX) ||
        (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA)) {
 	vtgpolarity = GLINT_READ_REG(VTGPolarity) & 0xFFFFFFF0;
@@ -517,6 +523,7 @@ GLINTDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
     }
 
     if((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_500TX) ||
+       (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_300SX) ||
        (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_MX) ||
        (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA)) {
     	GLINT_SLOW_WRITE_REG(vtgpolarity, VTGPolarity);
@@ -571,144 +578,115 @@ GLINTAvailableOptions(int chipid, int busid)
     return GLINTOptions;
 }
 
+void
+GLINTProbeDDC(ScrnInfoPtr pScrn, int index)
+{
+    vbeInfoPtr pVbe;
+#ifdef XFree86LOADER
+    if (xf86LoadSubModule(pScrn, "vbe"))
+#endif
+    {
+	pVbe =  VBEInit(NULL,index);
+	vbeDoEDID(pVbe, NULL);
+    }
+}
+
 /* Mandatory */
 static Bool
 GLINTProbe(DriverPtr drv, int flags)
 {
     int i;
-    ScrnInfoPtr pScrn0;
     pciVideoPtr pPci, *checkusedPci;
-    PCITAG deltatag = 0, chiptag = 0;
     GDevPtr *devSections = NULL;
     int numDevSections;
     int numUsed,bus,device,func;
     char *dev;
     int *usedChips = NULL;
     Bool foundScreen = FALSE;
-    unsigned long glintbase = 0, glintbase3 = 0, deltabase = 0;
-    unsigned long *delta_pci_base = 0 ;
+    char *name;   
 
+    /* 
     TRACE_ENTER("GLINTProbe");
+    */
+    TRACE_EXIT("GLINTProbe (Enter)");
 
-    /*
-     * The aim here is to find all cards that this driver can handle,
-     * and for the ones not already claimed by another driver, claim the
-     * slot, and allocate a ScrnInfoRec.
-     *
-     * This should be a minimal probe, and it should under no circumstances
-     * change the state of the hardware.  Because a device is found, don't
-     * assume that it will be used.  Don't do any initialisations other than
-     * the required ScrnInfoRec initialisations.  Don't allocate any new
-     * data structures.
-     */
-
-    /*
-     * Next we check, if there has been a chipset override in the config file.
-     * For this we must find out if there is an active device section which
-     * is relevant, i.e., which has no driver specified or has THIS driver
-     * specified.
-     */
-
+  
     if ((numDevSections = xf86MatchDevice(GLINT_DRIVER_NAME,
-					  &devSections)) <= 0) {
-	/*
-	 * There's no matching device section in the config file, so quit
-	 * now.
-	 */
-	return FALSE;
+  					  &devSections)) <= 0) {
+  	return FALSE;
     }
-
-    /*
-     * We need to probe the hardware first.  We then need to see how this
-     * fits in with what is given in the config file, and allow the config
-     * file info to override any contradictions.
-     */
-
-    /*
-     * All of the cards this driver supports are PCI, so the "probing" just
-     * amounts to checking the PCI data that the server has already collected.
-     */
+  
     checkusedPci = xf86GetPciVideoInfo();
-
+     
     if (checkusedPci == NULL) {
-	/*
-	 * Changed the behaviour to try probing using the FBDev support when no PCI cards have
-	 * been found. This is for systems without (proper) PCI support. (Michel)
-	 */
-
-    	pScrn0 = xf86AllocateScreen(drv, 0);
+  	/*
+ 	 * Changed the behaviour to try probing using the FBDev support
+ 	 * when no PCI cards have been found. This is for systems without
+ 	 * (proper) PCI support. (Michel)
+  	 */
+ 	if (!xf86LoadDrvSubModule(drv, "fbdevhw"))
+	    return FALSE;
 	
-    	pScrn0->name = GLINT_NAME;
-
-    	if (xf86LoadSubModule(pScrn0, "fbdevhw")) {
-	    xf86LoaderReqSymLists(fbdevHWSymbols, NULL);
-	
-	    for (i = 0; i < numDevSections; i++) {
-		dev = xf86FindOptionValue(devSections[i]->options,"fbdev");
-		if (devSections[i]->busID) {
-		    xf86ParsePciBusString(devSections[i]->busID,&bus,&device,&func);
-		    if (!xf86CheckPciSlot(bus,device,func))
-			continue;
-		}
-		if (fbdevHWProbe(NULL,dev)) {
-		    ScrnInfoPtr pScrn;
-		    fbdevHWInit(pScrn0, NULL, dev);
-			
-				/* Check for pm2fb */
-		    if (strcmp(fbdevHWGetName(pScrn0),"Permedia2")) continue;
-
-		    if (flags & PROBE_DETECT) {
-			xf86AddDeviceToConfigure(GLINT_NAME, NULL, -1);
-			return TRUE;
-		    }
-
-		    foundScreen = FBDevProbed = TRUE;
-		    pScrn = xf86AllocateScreen(drv, 0);
-		    xf86LoadSubModule(pScrn, "fbdevhw");
-		    xf86LoaderReqSymLists(fbdevHWSymbols, NULL);
-
-		    xf86DrvMsg(pScrn0->scrnIndex, X_INFO,
-			       "%s successfully probed\n", dev ? dev : "default framebuffer device");
-		    if (devSections[i]->busID) {
-			/* XXX what about when there's no busID set? */
-			int entity;
-
-			xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-				   "claimed PCI slot %d:%d:%d\n",bus,device,func);
-			entity = xf86ClaimPciSlot(bus,device,func,drv,
-						  0,devSections[i],
-						  TRUE);
-			xf86ConfigActivePciEntity(pScrn,entity,
-						  NULL,RES_SHARED_VGA,
-						  NULL,NULL,NULL,NULL);
-		    } else {
-			/* XXX This is a quick hack */
-			int entity;
-
-			entity = xf86ClaimIsaSlot(drv, 0,
-						  devSections[i], TRUE);
-			xf86ConfigActiveIsaEntity(pScrn,entity,
-						  NULL,RES_SHARED_VGA,
-						  NULL,NULL,NULL,NULL);
-		    }
-		    /* Fill in what we can of the ScrnInfoRec */
-		    pScrn->driverVersion = GLINT_VERSION;
-		    pScrn->driverName	 = GLINT_DRIVER_NAME;
+ 	xf86LoaderReqSymLists(fbdevHWSymbols, NULL);
+  	
+ 	for (i = 0; i < numDevSections; i++) {
+ 	    dev = xf86FindOptionValue(devSections[i]->options,"fbdev");
+ 	    if (devSections[i]->busID) {
+ 		xf86ParsePciBusString(devSections[i]->busID,&bus,&device,&func);
+ 		if (!xf86CheckPciSlot(bus,device,func))
+ 		    continue;
+ 	    }
+ 	    if (fbdevHWProbe(NULL,dev,&name)) {
+ 		ScrnInfoPtr pScrn;
+ 		
+  				/* Check for pm2fb */
+ 		if (strcmp(name,"Permedia2")) continue;
+ 		foundScreen = TRUE;
+ 		pScrn = NULL;
+ 		
+ 		if (devSections[i]->busID) {
+ 		    /* XXX what about when there's no busID set? */
+ 		    int entity;
+ 		    entity = xf86ClaimPciSlot(bus,device,func,drv,
+ 					      0,devSections[i],
+ 					      TRUE);
+ 		    pScrn = xf86ConfigPciEntity(pScrn,0,entity,
+ 						      NULL,RES_SHARED_VGA,
+ 						      NULL,NULL,NULL,NULL);
+ 		    if (pScrn)
+  			xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+  				   "claimed PCI slot %d:%d:%d\n",bus,device,func);
+ 		} else {
+ 		    /* XXX This is a quick hack */
+ 		    int entity;
+ 		    
+ 		    entity = xf86ClaimIsaSlot(drv, 0,
+ 					      devSections[i], TRUE);
+ 		    pScrn = xf86ConfigIsaEntity(pScrn,0,entity,
+ 					      NULL,RES_SHARED_VGA,
+ 					      NULL,NULL,NULL,NULL);
+ 		}
+ 		if (pScrn) {
+  		    /* Fill in what we can of the ScrnInfoRec */
+ 		    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+ 			       "%s successfully probed\n", dev ? dev : "default framebuffer device");
+  		    pScrn->driverVersion = GLINT_VERSION;
+  		    pScrn->driverName	 = GLINT_DRIVER_NAME;
 		    pScrn->name		 = GLINT_NAME;
 		    pScrn->Probe	 = GLINTProbe;
 		    pScrn->PreInit	 = GLINTPreInit;
 		    pScrn->ScreenInit	 = GLINTScreenInit;
 		    pScrn->SwitchMode	 = GLINTSwitchMode;
 		    pScrn->FreeScreen	 = GLINTFreeScreen;
+		    pScrn->EnterVT	 = GLINTEnterVT;
 		}
 	    }
-    	}
+	}
 	
-    	xf86DeleteScreen(pScrn0->scrnIndex,0);
     	xfree(devSections);
 	
     } else {
-
+	
 	numUsed = xf86MatchPciInstances(GLINT_NAME, 0,
 					GLINTChipsets, GLINTPciChipsets, devSections,
 					numDevSections, drv, &usedChips);
@@ -720,168 +698,54 @@ GLINTProbe(DriverPtr drv, int flags)
 	foundScreen = TRUE;
 
 	if (!(flags & PROBE_DETECT))
-	for (i = 0; i < numUsed; i++) {
-	    ScrnInfoPtr pScrn;
+	    for (i = 0; i < numUsed; i++) {
+		ScrnInfoPtr pScrn = NULL;
 	
-	    /* Allocate a ScrnInfoRec and claim the slot */
-	    pScrn = xf86AllocateScreen(drv, 0);
-	    ErrorF("used chips: %i\n",usedChips[i]);
+		/* Allocate a ScrnInfoRec and claim the slot */
+		if ((pScrn = xf86ConfigPciEntity(pScrn, 0, usedChips[i],
+					       GLINTPciChipsets, NULL,
+					       NULL, NULL, NULL, NULL))) {
 
-	    xf86ConfigActivePciEntity(pScrn, usedChips[i], GLINTPciChipsets, NULL,
-				      NULL, NULL, NULL, NULL);
+		    pPci = xf86GetPciInfoForEntity(usedChips[i]);
 
-	    pPci = xf86GetPciInfoForEntity(usedChips[i]);
-	    glintbase = pPci->memBase[0];
-	    chiptag = pciTag(pPci->bus, pPci->device, pPci->func);
-	
-	    /* Need to claim Glint Delta for PERMEDIA & 500TX */
-	    /* and for the moment we claim all other chips on the same */
-	    /* bus/device number */
-	    if ( (pPci->chipType == PCI_CHIP_500TX) ||
-		 (pPci->chipType == PCI_CHIP_MX) ||
-		 (pPci->chipType == PCI_CHIP_GAMMA) ||
-		 (pPci->chipType == PCI_CHIP_PERMEDIA) ) {
-
-		while (*checkusedPci != NULL) {
-		    int gIndex;
-		    /* make sure we claim all but our source device */
-		    if ((pPci->bus == (*checkusedPci)->bus && 
-			 pPci->device == (*checkusedPci)->device) &&
-			pPci->func != (*checkusedPci)->func) {
+		 
+		    /* Only claim other chips when GAMMA is used */
+		    if (pPci->chipType == PCI_CHIP_GAMMA) {
+		      while (*checkusedPci != NULL) {
+	    	        int eIndex;
+	    	    	/* make sure we claim all but our source device */
+	    	    	if ((pPci->bus ==    (*checkusedPci)->bus && 
+	          	     pPci->device == (*checkusedPci)->device) &&
+	         	     pPci->func !=   (*checkusedPci)->func) {
 		    
-			/* Find that Delta chip, and give us the tag value */
-			if ( (((*checkusedPci)->vendor == PCI_VENDOR_TI) || 
-			      ((*checkusedPci)->vendor == PCI_VENDOR_3DLABS)) &&
-			     (((*checkusedPci)->chipType == PCI_CHIP_DELTA) ||
-			      ((*checkusedPci)->chipType == PCI_CHIP_MX)) ) {
-			    if ((*checkusedPci)->chipType == PCI_CHIP_DELTA) {
-				deltabase = (*checkusedPci)->memBase[0];
-				delta_pci_base = &((*checkusedPci)->memBase[0]);
-				deltatag = pciTag((*checkusedPci)->bus, 
-						  (*checkusedPci)->device, 
-						  (*checkusedPci)->func);
-			    }
-
-			    gIndex = xf86ClaimPciSlot((*checkusedPci)->bus, 
-						      (*checkusedPci)->device, 
-						      (*checkusedPci)->func, drv,
-						      (*checkusedPci)->chipType,
-						      NULL, TRUE);
-
-			    if (gIndex == -1) {
-				/* This can't happen */
-				FatalError("someone claimed the free slot!\n");
-			    }
-			    xf86ConfigActivePciEntity(pScrn, gIndex,
-						      NULL, NULL, NULL, NULL,
-						      NULL, NULL);
-			} else {
-			    int eIndex;
-
 			    /* Claim other entities on the same card */
 			    eIndex = xf86ClaimPciSlot((*checkusedPci)->bus, 
-						      (*checkusedPci)->device, 
-						      (*checkusedPci)->func,
-						      drv, -1 /* XXX */,
-						      NULL, FALSE);
-
+						  (*checkusedPci)->device, 
+						  (*checkusedPci)->func,
+						  drv, -1 /* XXX */,
+						  NULL, FALSE);
 			    if (eIndex == -1) {
-				/* This can't happen */
-				FatalError("someone claimed the free slot!\n");
+		    	    	/* This can't happen */
+		    	    	FatalError("someone claimed the free slot!\n");
 			    }
-			}
+			    xf86AddEntityToScreen(pScrn,eIndex);
+	    	    	} 
+	    	    	checkusedPci++;
+		      }
 		    }
-		    checkusedPci++;
+
+		    /* Fill in what we can of the ScrnInfoRec */
+		    pScrn->driverVersion	= GLINT_VERSION;
+		    pScrn->driverName		= GLINT_DRIVER_NAME;
+		    pScrn->name			= GLINT_NAME;
+		    pScrn->Probe	 	= GLINTProbe;
+		    pScrn->PreInit	 	= GLINTPreInit;
+		    pScrn->ScreenInit		= GLINTScreenInit;
+		    pScrn->SwitchMode		= GLINTSwitchMode;
+		    pScrn->FreeScreen		= GLINTFreeScreen;
+		    pScrn->EnterVT		= GLINTEnterVT;
 		}
 	    }
-	    /* Fill in what we can of the ScrnInfoRec */
-	    pScrn->driverVersion = GLINT_VERSION;
-	    pScrn->driverName	 = GLINT_DRIVER_NAME;
-	    pScrn->name		 = GLINT_NAME;
-	    pScrn->Probe	 = GLINTProbe;
-	    pScrn->PreInit	 = GLINTPreInit;
-	    pScrn->ScreenInit	 = GLINTScreenInit;
-	    pScrn->SwitchMode	 = GLINTSwitchMode;
-	    pScrn->FreeScreen	 = GLINTFreeScreen;
-
-/* XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX */
-/* NEED TO MOVE THIS OUT OF THE PROBE CODE */
-/* XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX */
-	  {
-	    int temp;
-	    int bugbase = 0;
-	    /*
-	     * due to a few bugs in the GLINT Delta we might have to
-	     * relocate the base address of config region of the Delta, if
-	     * bit 17 of the base addresses of config region of the Delta
-	     * and the 500TX or 300SX are different
-	     * We only handle config type 1 at this point
-	     */
-	    if (deltatag && chiptag) {
-		if ((deltabase & 0x20000) ^ (glintbase & 0x20000)) {
-		    /*
-		     * if the base addresses are different at bit 17,
-		     * we have to remap the base0 for the delta;
-		     * as wrong as this looks, we can use the base3 of the
-		     * 300SX/500TX for this. The delta is working as a bridge
-		     * here and gives its own addresses preference. And we
-		     * don't need to access base3, as this one is the bytw
-		     * swapped local buffer which we don't need.
-		     * Using base3 we know that the space is
-		     * a) large enough
-		     * b) free (well, almost)
-		     *
-		     * to be able to do that we need to enable IO
-		     */
-		    if (pPci->chipType == PCI_CHIP_PERMEDIA) {
-			glintbase3 = pciReadLong(chiptag, 0x20); /* base4 */
-		    } else {
-			glintbase3 = pciReadLong(chiptag, 0x1c); /* base3 */
-		    }
-		    if ((glintbase & 0x20000) ^ (glintbase3 & 0x20000)) {
-			/*
-			 * oops, still different; we know that base3 is at least
-			 * 16 MB, so we just take 128k offset into it
-			 */
-	    	    	glintbase3 += 0x20000;
-		    }
-		    /*
-		     * and now for the magic.
-		     * read old value
-		     * write fffffffff
-		     * read value
-		     * write new value
-		     */
-		    bugbase = pciReadLong(deltatag, 0x10);
-		    pciWriteLong(deltatag, 0x10, 0xffffffff);
-		    temp = pciReadLong(deltatag, 0x10);
-		    pciWriteLong(deltatag, 0x10, glintbase3);
-		    
-		    /* Update PCI tables */
-		    *delta_pci_base = glintbase3;
-		    
-		    /*
-		     * additionally, sometimes we see the baserom which might
-		     * confuse the chip, so let's make sure that is disabled
-		     */
-		    temp = pciReadLong(chiptag, 0x30);
-		    pciWriteLong(chiptag, 0x30, 0xffffffff);
-		    temp = pciReadLong(chiptag, 0x30);
-		    pciWriteLong(chiptag, 0x30, 0);
-		}
-	    }
-	    if (bugbase)
-		xf86DrvMsg(-1, X_INFO, 
-			   "Glint Delta BUG, fixing.....old = 0x%x, new = 0x%x\n", 
-			   bugbase, glintbase3);
-	  }
-
-	  /*
-	   * ok, now let's forget about the Delta, in case we found one
-	   */
-	  deltatag = deltabase = 0;
-	}
-
     }
 
     if (usedChips) xfree(usedChips);
@@ -907,12 +771,14 @@ GetAccelPitchValues(ScrnInfoPtr pScrn)
     switch (pGlint->Chipset) {
     case PCI_VENDOR_TI_CHIP_PERMEDIA2:
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
 	linep = &partprodPermedia[0];
 	break;
     case PCI_VENDOR_3DLABS_CHIP_500TX:
+    case PCI_VENDOR_3DLABS_CHIP_300SX:
     case PCI_VENDOR_3DLABS_CHIP_MX:
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
 	linep = &partprod500TX[0];
@@ -936,6 +802,69 @@ GetAccelPitchValues(ScrnInfoPtr pScrn)
     return linePitches;
 }
 
+static void
+GLINTProbeTIramdac(ScrnInfoPtr pScrn)
+{
+    GLINTPtr pGlint;
+    CARD32 temp = 0;
+    pGlint = GLINTPTR(pScrn);
+    if (pGlint->numMXDevices == 2) {
+	pGlint->RamDacRec = RamDacCreateInfoRec();
+	pGlint->RamDacRec->ReadDAC = DUALglintInTIIndReg;
+	pGlint->RamDacRec->WriteDAC = DUALglintOutTIIndReg;
+	pGlint->RamDacRec->ReadAddress = DUALglintTIReadAddress;
+	pGlint->RamDacRec->WriteAddress = DUALglintTIWriteAddress;
+	pGlint->RamDacRec->ReadData = DUALglintTIReadData;
+	pGlint->RamDacRec->WriteData = DUALglintTIWriteData;
+	pGlint->RamDacRec->LoadPalette = TIramdacLoadPalette;
+    } else {
+	pGlint->RamDacRec = RamDacCreateInfoRec();
+	pGlint->RamDacRec->ReadDAC = glintInTIIndReg;
+	pGlint->RamDacRec->WriteDAC = glintOutTIIndReg;
+	pGlint->RamDacRec->ReadAddress = glintTIReadAddress;
+	pGlint->RamDacRec->WriteAddress = glintTIWriteAddress;
+	pGlint->RamDacRec->ReadData = glintTIReadData;
+	pGlint->RamDacRec->WriteData = glintTIWriteData;
+	pGlint->RamDacRec->LoadPalette = TIramdacLoadPalette;
+    }
+    if(!RamDacInit(pScrn, pGlint->RamDacRec)) {
+	RamDacDestroyInfoRec(pGlint->RamDacRec);
+	return;
+    }
+    GLINTMapMem(pScrn);
+    if (pGlint->numMXDevices == 2) {
+    	temp = GLINT_READ_REG(GCSRAperture);
+    	GLINT_SLOW_WRITE_REG(GCSRSecondaryGLINTMapEn, GCSRAperture);
+    }
+    pGlint->RamDac = TIramdacProbe(pScrn, TIRamdacs);
+    if (pGlint->numMXDevices == 2) {
+    	GLINT_SLOW_WRITE_REG(temp, GCSRAperture);
+    }
+    GLINTUnmapMem(pScrn);
+}
+
+static void
+GLINTProbeIBMramdac(ScrnInfoPtr pScrn)
+{
+    GLINTPtr pGlint;
+    pGlint = GLINTPTR(pScrn);
+    pGlint->RamDacRec = RamDacCreateInfoRec();
+    pGlint->RamDacRec->ReadDAC = glintInIBMRGBIndReg;
+    pGlint->RamDacRec->WriteDAC = glintOutIBMRGBIndReg;
+    pGlint->RamDacRec->ReadAddress = glintIBMReadAddress;
+    pGlint->RamDacRec->WriteAddress = glintIBMWriteAddress;
+    pGlint->RamDacRec->ReadData = glintIBMReadData;
+    pGlint->RamDacRec->WriteData = glintIBMWriteData;
+    pGlint->RamDacRec->LoadPalette = NULL;
+    if(!RamDacInit(pScrn, pGlint->RamDacRec)) {
+	RamDacDestroyInfoRec(pGlint->RamDacRec);
+	return;
+    }
+    GLINTMapMem(pScrn);
+    pGlint->RamDac = IBMramdacProbe(pScrn, IBMRamdacs);
+    GLINTUnmapMem(pScrn);
+}
+
 /* Mandatory */
 static Bool
 GLINTPreInit(ScrnInfoPtr pScrn, int flags)
@@ -950,8 +879,6 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     ClockRangePtr clockRanges;
     char *mod = NULL;
     const char *s;
-
-    if (flags & PROBE_DETECT) return FALSE;
 
     TRACE_ENTER("GLINTPreInit");
 
@@ -972,13 +899,6 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     if (pScrn->numEntities < 1)
 	return FALSE;
 
-    /* The ramdac module should be loaded here when needed */
-    if (!xf86LoadSubModule(pScrn, "ramdac"))
-	return FALSE;
-
-    /* Set pScrn->monitor */
-    pScrn->monitor = pScrn->confScreen->monitor;
-
     /* Allocate the GLINTRec driverPrivate */
     if (!GLINTGetRec(pScrn)) {
 	return FALSE;
@@ -987,21 +907,26 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Get the entities, and make sure they are PCI. */
     pGlint->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
+
+    if (flags & PROBE_DETECT) {
+	GLINTProbeDDC(pScrn, pGlint->pEnt->index);
+	return TRUE;
+    }
+
     if (pGlint->pEnt->location.type == BUS_PCI)
     {
-    /* Initialize the card through int10 interface if needed */
-    if ( xf86LoadSubModule(pScrn, "int10")){
-        xf86Int10InfoPtr pInt;
+    	/* Initialize the card through int10 interface if needed */
+    	if ( xf86LoadSubModule(pScrn, "int10")){
+            xf86Int10InfoPtr pInt;
 
-        xf86LoaderReqSymLists(int10Symbols, NULL);
-
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
-        pInt = xf86InitInt10(pGlint->pEnt->index);
-        xf86FreeInt10(pInt);
-    }
+            xf86LoaderReqSymLists(int10Symbols, NULL);
+            xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
+            pInt = xf86InitInt10(pGlint->pEnt->index);
+            xf86FreeInt10(pInt);
+    	}
     
-    pGlint->PciInfo = xf86GetPciInfoForEntity(pGlint->pEnt->index);
-    pGlint->PciTag = pciTag(pGlint->PciInfo->bus, pGlint->PciInfo->device,
+        pGlint->PciInfo = xf86GetPciInfoForEntity(pGlint->pEnt->index);
+        pGlint->PciTag = pciTag(pGlint->PciInfo->bus, pGlint->PciInfo->device,
 			    pGlint->PciInfo->func);
     }
 
@@ -1012,20 +937,14 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	for (i = 1; i < pScrn->numEntities; i++) {
 	    pEnt = xf86GetEntityInfo(pScrn->entityList[i]);
 	    pPci = xf86GetPciInfoForEntity(pEnt->index);
-	    if (pPci->chipType == PCI_CHIP_DELTA
-	       ) {
-		pGlint->pEntGeometry = pEnt;
-		pGlint->PciInfoGeometry = pPci;
-    		pGlint->PciTagGeometry = pciTag(pPci->bus, pPci->device,
-						pPci->func);
-	    } else if (pPci->chipType == PCI_CHIP_MX) {
+	    if (pPci->chipType == PCI_CHIP_MX) {
 		if (pGlint->numMXDevices >= GLINT_MAX_MX_DEVICES) {
 		    xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
-			"%d MX chips supported, additional MX device ignored\n",
-			GLINT_MAX_MX_DEVICES);
+			"%d MX chips unsupported, aborting. (Max - 2)\n",
+			pGlint->numMXDevices);
+		    return FALSE;
 		} else {
 		    LinearFramebuffer = pPci->memBase[2];
-		    pGlint->pEntMX[pGlint->numMXDevices] = pEnt;
 		    pGlint->MXPciInfo[pGlint->numMXDevices] = pPci;
 		    pGlint->numMXDevices++;
 		}
@@ -1046,6 +965,8 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     pScrn->racMemFlags = RAC_FB | RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
     pScrn->racIoFlags = RAC_FB | RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
 
+    /* Set pScrn->monitor */
+    pScrn->monitor = pScrn->confScreen->monitor;
     /*
      * The first thing we should figure out is the depth, bpp, etc.
      * Our default depth is 8, so pass it to the helper function.
@@ -1069,8 +990,6 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     }
     /* Check that the returned depth is one we support */
     switch (pScrn->depth) {
-    case 1:
-    case 4:
     case 8:
     case 15:
     case 16:
@@ -1196,7 +1115,6 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
         from = X_CONFIG;
 	
 	pScrn->AdjustFrame	= fbdevHWAdjustFrame;
-	pScrn->EnterVT		= GLINTEnterVTFBDev;
 	pScrn->LeaveVT		= fbdevHWLeaveVT;
 	pScrn->ValidMode	= fbdevHWValidMode;
 	
@@ -1206,7 +1124,6 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
         from = X_PROBED;
 	
 	pScrn->AdjustFrame	= GLINTAdjustFrame;
-	pScrn->EnterVT		= GLINTEnterVT;
 	pScrn->LeaveVT		= GLINTLeaveVT;
 	pScrn->ValidMode	= GLINTValidMode;
 
@@ -1296,6 +1213,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     xf86DrvMsg(pScrn->scrnIndex, from, "Chipset: \"%s\"\n", pScrn->chipset);
 
     if ((pGlint->Chipset == PCI_VENDOR_TI_CHIP_PERMEDIA2) ||
+	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) ||
 	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V) ||
 	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2)) {
     	if (xf86ReturnOptValBool(GLINTOptions, OPTION_BLOCK_WRITE, FALSE)) {
@@ -1329,12 +1247,12 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	       (unsigned long)pGlint->FbAddress);
 
     /* Trap GAMMA & DELTA specification, with no linear address */
-    /* Find the first TX/MX chip and use that address */
+    /* Find the first SX/TX/MX chip and use that address */
     if (pGlint->FbAddress == 0) {
 	if (LinearFramebuffer) {
 	    pGlint->FbAddress = LinearFramebuffer;
 	    xf86DrvMsg(pScrn->scrnIndex, X_PROBED, 
-			"FrameBuffer used from first TX/MX chip at 0x%x\n", 
+			"FrameBuffer used from first SX/TX/MX chip at 0x%x\n", 
 				LinearFramebuffer);
 	} else {
 	    xf86DrvMsg(pScrn->scrnIndex, X_PROBED, 	
@@ -1351,10 +1269,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	pGlint->IOAddress = pGlint->pEnt->device->IOBase;
 	from = X_CONFIG;
     } else {
-	if (pGlint->PciTagGeometry)
-	    pGlint->IOAddress = pGlint->PciInfoGeometry->memBase[0] &0xFFFFC000;
-	else
-	    pGlint->IOAddress = pGlint->PciInfo->memBase[0] & 0xFFFFC000;
+	pGlint->IOAddress = pGlint->PciInfo->memBase[0] & 0xFFFFC000;
     }
 #if X_BYTE_ORDER == X_BIG_ENDIAN
     pGlint->IOAddress += 0x10000;
@@ -1363,35 +1278,17 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     xf86DrvMsg(pScrn->scrnIndex, from, "MMIO registers at 0x%lX\n",
 	       (unsigned long)pGlint->IOAddress);
 
-    if (pGlint->SecondaryAddress)
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
-	  "Secondary MMIO registers at 0x%lX\n", pGlint->SecondaryAddress);
-
     pGlint->irq = pGlint->pEnt->device->irq;
 
-    /* Register the PCI-assigned resources. */
-    if (pGlint->numMXDevices == 0) {
-        if (xf86RegisterResources(pGlint->pEnt->index, NULL, ResExclusive)) {
+    /* Register all entities */
+    for (i = 1; i < pScrn->numEntities; i++) {
+	EntityInfoPtr pEnt;
+	pEnt = xf86GetEntityInfo(pScrn->entityList[i]);
+        if (xf86RegisterResources(pEnt->index, NULL, ResExclusive)) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		   "xf86RegisterResources() found resource conflicts\n");
 	    return FALSE;
         }
-    } else {
-        for (i = 0; i < pGlint->numMXDevices; i++) {
-	    if (xf86RegisterResources(pGlint->pEntMX[i]->index, NULL,
-				  ResExclusive)) {
-	        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "xf86RegisterResources() found resource conflicts\n");
-	        return FALSE;
-	    }
-        }
-    }
-    if (pGlint->pEntGeometry) {
-	if (xf86RegisterResources(pGlint->pEntGeometry->index, NULL, ResExclusive)) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "xf86RegisterResources() found resource conflicts\n");
-	    return FALSE;
-	}
     }
     }
 
@@ -1403,11 +1300,22 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     	if (pGlint->pEnt->device->videoRam != 0) {
 		pScrn->videoRam = pGlint->pEnt->device->videoRam;
 		from = X_CONFIG;
+        } else if (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) {
+		/* Need to initialize the memory timings of the second head
+		 * of the Appian Jeronimo 2000 board here.
+		 * Check this routine in pm3_dac.c if you have another board
+		 * than a J2000, as memory timings will surely change.
+		*/
+        	GLINTMapMem(pScrn);
+		Permedia3PreInit(pScrn, pGlint);
+        	GLINTUnmapMem(pScrn);
+		pScrn->videoRam = Permedia3MemorySizeDetect(pScrn);
     	} else {
 		pGlint->FbMapSize = 0; /* Need to set FbMapSize for MMIO access */
 		/* Need to access MMIO to determine videoRam */
         	GLINTMapMem(pScrn);
 		if( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_500TX) ||
+	    	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_300SX) ||
 	    	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_MX) ||
 	    	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) )
 	    	pScrn->videoRam = 1024 * (1 << ((GLINT_READ_REG(FBMemoryCtl) & 
@@ -1421,11 +1329,21 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     	pScrn->videoRam = fbdevHWGetVidmem(pScrn)/1024;
     }
 
+    pGlint->FbMapSize = pScrn->videoRam * 1024;
+
+    /* We should move this out somewhere ! */
     if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
 	     (pGlint->numMXDevices == 2) ) {
-	unsigned int chipconfig;
+	CARD32 chipconfig;
+	CARD32 temp;
+
 	GLINTMapMem(pScrn);
 
+#if 0
+	/* We shouldn't really do this yet, we haven't saved the
+	 * state of the chip.
+	 * Best of all put a timer in to reset the engine if it
+	 * doesn't respond - but later */
 	/*
 	 * This is needed before the first GLINT_SLOW_WRITE_REG --
 	 * otherwise the server will hang if it was left in a bad state.
@@ -1434,9 +1352,12 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	while (GLINT_READ_REG(ResetStatus) & 0x80000000) {
 	    xf86DrvMsg(pScrn->scrnIndex, from, "Resetting Core\n");
 	}
+#endif
 	    
+	temp = GLINT_READ_REG(GCSRAperture);
 	GLINT_SLOW_WRITE_REG(GCSRSecondaryGLINTMapEn, GCSRAperture);
 
+#if 0
 	xf86DrvMsg(pScrn->scrnIndex, from,
 		   "InFIFOSpace = %d, %d (after reset)\n",
 		   GLINT_READ_REG(InFIFOSpace),
@@ -1463,36 +1384,36 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 		   "OutFIFOSWords = %d, %d (after drain)\n",
 		   GLINT_READ_REG(OutFIFOWords),
 		   GLINT_SECONDARY_READ_REG(OutFIFOWords));
+#endif
 	
 	chipconfig = GLINT_READ_REG(GChipConfig);
+
+	GLINT_SLOW_WRITE_REG(GCSRSecondaryGLINTMapEn, GCSRAperture);
+
 	GLINTUnmapMem(pScrn);
 	
 	switch (chipconfig & GChipMultiGLINTApMask) {
 	case GChipMultiGLINTAp_0M:
-	    pGlint->MultiGLINTApSize = 0;
+	    pGlint->FbMapSize = 0;
 	    break;
 	case GChipMultiGLINTAp_16M:
-	    pGlint->MultiGLINTApSize = 16 * 1024 * 1024;
+	    pGlint->FbMapSize = 16 * 1024 * 1024;
 	    break;
 	case GChipMultiGLINTAp_32M:
-	    pGlint->MultiGLINTApSize = 32 * 1024 * 1024;
+	    pGlint->FbMapSize = 32 * 1024 * 1024;
 	    break;
 	case GChipMultiGLINTAp_64M:
-	    pGlint->MultiGLINTApSize = 64 * 1024 * 1024;
+	    pGlint->FbMapSize = 64 * 1024 * 1024;
 	    break;
 	}
+    }
 
-	pGlint->FbMapSize = pGlint->MultiGLINTApSize;
-	pGlint->MXFbSize = pScrn->videoRam * 1024;
-	/* we have twice the memory w/ two MX chips */
-	xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
-		   pScrn->videoRam * 2);
-    }
-    else {
-	pGlint->FbMapSize = pScrn->videoRam * 1024;
-	xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
-		   pScrn->videoRam);
-    }
+    xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
+		   pGlint->FbMapSize / 1024);
+
+    /* The ramdac module should be loaded here when needed */
+    if (!xf86LoadSubModule(pScrn, "ramdac"))
+	return FALSE;
 
     /* Let's check what type of DAC we have and reject if necessary */
     switch (pGlint->Chipset) {
@@ -1514,6 +1435,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 		return FALSE;
 	    }
 	    break;
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 	    maxheight = 2048;
 	    maxwidth = 2048;
@@ -1535,115 +1457,58 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
 	    maxheight = 1024;
 	    maxwidth = 1536;
-	    pGlint->RefClock = 14318;
 	    pGlint->VGAcore = TRUE; /* chip has a vga core */
-	    pGlint->RamDacRec = RamDacCreateInfoRec();
-	    pGlint->RamDacRec->ReadDAC = glintInIBMRGBIndReg;
-	    pGlint->RamDacRec->WriteDAC = glintOutIBMRGBIndReg;
-	    pGlint->RamDacRec->ReadAddress = glintIBMReadAddress;
-	    pGlint->RamDacRec->WriteAddress = glintIBMWriteAddress;
-	    pGlint->RamDacRec->ReadData = glintIBMReadData;
-	    pGlint->RamDacRec->WriteData = glintIBMWriteData;
-	    if(!RamDacInit(pScrn, pGlint->RamDacRec)) {
-		RamDacDestroyInfoRec(pGlint->RamDacRec);
+	    GLINTProbeIBMramdac(pScrn);
+	    if (pGlint->RamDac == NULL) return FALSE;
+	    if (pGlint->RamDac->RamDacType != (IBM526DB_RAMDAC) ||
+		pGlint->RamDac->RamDacType != (IBM526_RAMDAC))
 		return FALSE;
-	    }
-            GLINTMapMem(pScrn);
-	    pGlint->RamDac = IBMramdacProbe(pScrn, PermediaRamdacs);
-            GLINTUnmapMem(pScrn);
-	    if (pGlint->RamDac == NULL)
-		return FALSE;
+	    pGlint->RefClock = 14318;
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_500TX:
+	case PCI_VENDOR_3DLABS_CHIP_300SX:
 	case PCI_VENDOR_3DLABS_CHIP_MX:
-	    if (pScrn->bitsPerPixel == 24) {
-		xf86DrvMsg(pScrn->scrnIndex, from, 
-			"-depth 24 -pixmap24 not supported by this chip.\n");
-		return FALSE;
-	    }
-	    maxheight = 4096;
-	    maxwidth = 4096;
-	    pGlint->RamDacRec = RamDacCreateInfoRec();
-	    pGlint->RamDacRec->ReadDAC = glintInIBMRGBIndReg;
-	    pGlint->RamDacRec->WriteDAC = glintOutIBMRGBIndReg;
-	    pGlint->RamDacRec->ReadAddress = glintIBMReadAddress;
-	    pGlint->RamDacRec->WriteAddress = glintIBMWriteAddress;
-	    pGlint->RamDacRec->ReadData = glintIBMReadData;
-	    pGlint->RamDacRec->WriteData = glintIBMWriteData;
-	    if(!RamDacInit(pScrn, pGlint->RamDacRec)) {
-		RamDacDestroyInfoRec(pGlint->RamDacRec);
-		return FALSE;
-	    }
-            GLINTMapMem(pScrn);
-	    pGlint->RamDac = IBMramdacProbe(pScrn, TXMXRamdacs);
-            GLINTUnmapMem(pScrn);
-	    if (pGlint->RamDac->RamDacType == (IBM640_RAMDAC))
-		pGlint->RefClock = 28322;
-	    else
-	    if (pGlint->RamDac->RamDacType == (IBM526DB_RAMDAC) ||
-		pGlint->RamDac->RamDacType == (IBM526_RAMDAC))
-		pGlint->RefClock = 40000;
-	    else {
-    		xf86DrvMsg(pScrn->scrnIndex, X_DEFAULT, "Undefined RefClock\n");
-		return FALSE;
-	    }
-	    if (pGlint->RamDac == NULL)
-		return FALSE;
-	    break;
 	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
-	    if (pScrn->bitsPerPixel == 24) {
-		xf86DrvMsg(pScrn->scrnIndex, from, 
-			"-depth 24 -pixmap24 not supported by this chip.\n");
-		return FALSE;
-	    }
-    	    if (pGlint->UsePCIRetry) {
+    	    if ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) && 
+		 pGlint->UsePCIRetry) {
 		xf86DrvMsg(pScrn->scrnIndex, from, 
 				"GAMMA in use - PCI retries disabled\n");
 		pGlint->UsePCIRetry = FALSE;
 	    }
+	    if (pScrn->bitsPerPixel == 24) {
+		xf86DrvMsg(pScrn->scrnIndex, from, 
+			"-depth 24 -pixmap24 not supported by this chip.\n");
+		return FALSE;
+	    }
 	    maxheight = 4096;
 	    maxwidth = 4096;
-	    pGlint->RefClock = 14318;
-	    pGlint->RamDacRec = RamDacCreateInfoRec();
-	    pGlint->RamDacRec->ReadDAC = glintInTIIndReg;
-	    pGlint->RamDacRec->WriteDAC = glintOutTIIndReg;
-	    pGlint->RamDacRec->ReadAddress = glintTIReadAddress;
-	    pGlint->RamDacRec->WriteAddress = glintTIWriteAddress;
-	    pGlint->RamDacRec->ReadData = glintTIReadData;
-	    pGlint->RamDacRec->WriteData = glintTIWriteData;
-	    if(!RamDacInit(pScrn, pGlint->RamDacRec)) {
-		RamDacDestroyInfoRec(pGlint->RamDacRec);
-		return FALSE;
-	    }
-	    GLINTMapMem(pScrn);
-	    pGlint->RamDac = TIramdacProbe(pScrn, GMX2000Ramdacs);
-	    GLINTUnmapMem(pScrn);
+	    /* Test for an TI ramdac */
 	    if (!pGlint->RamDac) {
-	    pGlint->RamDacRec = RamDacCreateInfoRec();
-	    pGlint->RamDacRec->ReadDAC = glintInIBMRGBIndReg;
-	    pGlint->RamDacRec->WriteDAC = glintOutIBMRGBIndReg;
-	    pGlint->RamDacRec->ReadAddress = glintIBMReadAddress;
-	    pGlint->RamDacRec->WriteAddress = glintIBMWriteAddress;
-	    pGlint->RamDacRec->ReadData = glintIBMReadData;
-	    pGlint->RamDacRec->WriteData = glintIBMWriteData;
-	    if(!RamDacInit(pScrn, pGlint->RamDacRec)) {
-		RamDacDestroyInfoRec(pGlint->RamDacRec);
+	    	GLINTProbeTIramdac(pScrn);
+		if (pGlint->RamDac)
+	             if ( (pGlint->RamDac->RamDacType == (TI3026_RAMDAC)) ||
+	         	  (pGlint->RamDac->RamDacType == (TI3030_RAMDAC)) )
+		    	pGlint->RefClock = 14318;
+	    }
+	    /* Test for an IBM ramdac */
+	    if (!pGlint->RamDac) {
+	    	GLINTProbeIBMramdac(pScrn);
+		if (pGlint->RamDac) {
+	    	    if (pGlint->RamDac->RamDacType == (IBM640_RAMDAC))
+		    	pGlint->RefClock = 28322;
+	    	    else
+	    	    if (pGlint->RamDac->RamDacType == (IBM526DB_RAMDAC) ||
+		    	pGlint->RamDac->RamDacType == (IBM526_RAMDAC))
+		    	pGlint->RefClock = 40000;
+	    	    else {
+    		    	xf86DrvMsg(pScrn->scrnIndex, X_DEFAULT, 
+							"Undefined RefClock\n");
+		        return FALSE;
+	    	    }
+		}
+	    }
+	    if (!pGlint->RamDac)
 		return FALSE;
-	    }
-            GLINTMapMem(pScrn);
-	    pGlint->RamDac = IBMramdacProbe(pScrn, TXMXRamdacs);
-            GLINTUnmapMem(pScrn);
-	    if (pGlint->RamDac->RamDacType == (IBM640_RAMDAC))
-		pGlint->RefClock = 28322;
-	    else
-	    if (pGlint->RamDac->RamDacType == (IBM526DB_RAMDAC) ||
-		pGlint->RamDac->RamDacType == (IBM526_RAMDAC))
-		pGlint->RefClock = 40000;
-	    else {
-    		xf86DrvMsg(pScrn->scrnIndex, X_DEFAULT, "Undefined RefClock\n");
-		return FALSE;
-	    }
-	    }
 	    break;
     }
 
@@ -1696,14 +1561,13 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	from = X_CONFIG;
     } else {
 	if((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_500TX)||
+	   (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_300SX) ||
 	   (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_MX) ||
 	   (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) )
 		pGlint->MaxClock = 220000;
 	if ( (pGlint->Chipset == PCI_VENDOR_TI_CHIP_PERMEDIA) ||
 	     (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA) ) {
 		switch (pScrn->bitsPerPixel) {
-		    case 1:
-		    case 4:
 		    case 8:
 			pGlint->MaxClock = 200000;
 			break;
@@ -1722,8 +1586,6 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	     (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2) ||
 	     (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V) ) {
 		switch (pScrn->bitsPerPixel) {
-		    case 1:
-		    case 4:
 		    case 8:
 			pGlint->MaxClock = 230000;
 			break;
@@ -1738,6 +1600,24 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 			break;
 		}
 	}
+	if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) ) {
+		switch (pScrn->bitsPerPixel) {
+		    case 8:
+			pGlint->MaxClock = 300000;
+			break;
+		    case 16:
+			pGlint->MaxClock = 300000;
+			break;
+		    case 24:
+			/* Not sure about the 24 & 32 bpp clocks, ... */
+			pGlint->MaxClock = 150000;
+			break;
+		    case 32:
+			/* Not sure about the 24 & 32 bpp clocks, ... */
+			pGlint->MaxClock = 150000;
+			break;
+		}
+	}
     }
     xf86DrvMsg(pScrn->scrnIndex, from, "Max pixel clock is %d MHz\n",
 	       pGlint->MaxClock / 1000);
@@ -1746,7 +1626,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
      * Setup the ClockRanges, which describe what clock ranges are available,
      * and what sort of modes they can be used for.
      */
-    clockRanges = xnfalloc(sizeof(ClockRange));
+    clockRanges = xnfcalloc(sizeof(ClockRange), 1);
     clockRanges->next = NULL;
     clockRanges->minClock = pGlint->MinClock;
     clockRanges->maxClock = pGlint->MaxClock;
@@ -1808,34 +1688,29 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 
     if (pGlint->FBDev) {
 	/* shift horizontal timings for 64bit VRAM's or 32bit SGRAMs */
-	int logbytesperaccess = 2;
-	
 	switch (pScrn->bitsPerPixel) {
 	case 8:
-		pGlint->BppShift = logbytesperaccess;
+		pGlint->BppShift = 2;
 		break;
 	case 16:
 		if (pGlint->DoubleBuffer) {
-	    		pGlint->BppShift = logbytesperaccess-2;
+	    		pGlint->BppShift = 0;
 		} else {
-	    		pGlint->BppShift = logbytesperaccess-1;
+	    		pGlint->BppShift = 1;
 		}
 		break;
 	case 24:
-		pGlint->BppShift = logbytesperaccess;
+		pGlint->BppShift = 2;
 		break;
 	case 32:
-		pGlint->BppShift = logbytesperaccess-2;
+		pGlint->BppShift = 0;
 		break;
 	}
 
 	pScrn->displayWidth = pScrn->virtualX;
 
-	
 	/* Ensure vsync and hsync are high when using HW cursor */
-	
 	if (pGlint->HWCursor) {
-
 		DisplayModePtr mode, first = mode = pScrn->modes;
 		
 		do {	/* We know there is at least the built-in mode */
@@ -1851,10 +1726,11 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Only allow a single mode for MX and TX chipsets */
     if ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_500TX) ||
+        (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_300SX) ||
         (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_MX) ||
         (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_WARNING, 
-	    "GLINT TX/MX chipsets only support one modeline, using first.\n");
+	    "GLINT SX/TX/MX chipsets only support one modeline, using first\n");
 	pScrn->modes->next = NULL;
 	pScrn->virtualX = pScrn->modes->HDisplay;
 	pScrn->virtualY = pScrn->modes->VDisplay;
@@ -1866,7 +1742,6 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	        i = partprod500TX[pScrn->displayWidth >> 5];
 	    } while (i == -1);
 	}
-	pGlint->realMXWidth = pScrn->displayWidth;
     }
 
     switch (pGlint->Chipset)
@@ -1874,6 +1749,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     case PCI_VENDOR_TI_CHIP_PERMEDIA2:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
 	pGlint->pprod = partprodPermedia[pScrn->displayWidth >> 5];
@@ -1881,10 +1757,96 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	break;
     case PCI_VENDOR_3DLABS_CHIP_500TX:
     case PCI_VENDOR_3DLABS_CHIP_MX:
+    case PCI_VENDOR_3DLABS_CHIP_300SX:
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
 	pGlint->pprod = partprod500TX[pScrn->displayWidth >> 5];
 	pGlint->bppalign = 0;
 	break;
+    }
+
+    if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
+         (pGlint->numMXDevices == 2) ) {
+	int bytesPerPixel, realMXWidthBytes, inputXSpanBytes;
+	CARD32 postMultiply, productEnable, use16xProduct, inputXSpan;
+	CARD32 binaryEval, glintApSize;
+
+	/* setup multi glint framebuffer aperture */
+	bytesPerPixel = (pScrn->bitsPerPixel >> 3);
+	realMXWidthBytes = pScrn->displayWidth * bytesPerPixel;
+
+	/* compute Input X Span field */
+	binaryEval = ((realMXWidthBytes << 1) - 1);
+	if (binaryEval & (8 << 10)) {      /* 8K */
+	    inputXSpan = 3;
+	    inputXSpanBytes = 8 * 1024;
+	}
+	else if (binaryEval & (4 << 10)) { /* 4K */
+	    inputXSpan = 2;
+	    inputXSpanBytes = 4 * 1024;
+	}
+	else if (binaryEval & (2 << 10)) { /* 2K */
+	    inputXSpan = 1;
+	    inputXSpanBytes = 2 * 1024;
+	}
+	else {                             /* 1K */
+	    inputXSpan = 0;
+	    inputXSpanBytes = 1024;
+	}
+
+	/* compute post multiply */
+	binaryEval = realMXWidthBytes >> 3;
+	postMultiply = 0;
+	while ((postMultiply < 5) && !(binaryEval & 1)) {
+	    postMultiply++;
+	    binaryEval >>= 1;
+	}
+	postMultiply <<= 7;
+
+	/* compute product enable fields */
+	if (binaryEval & ~0x1f) {		/* too big */
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "GLINTModeInit: width (%d) too big\n",
+		       pScrn->displayWidth);
+	    return FALSE;
+	}
+	if ((binaryEval & 0x12) == 0x12) {	/* clash between x2 and x16 */
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "GLINTModeInit: width (%d) is mult 18, not supported\n",
+		       pScrn->displayWidth);
+	    return FALSE;
+	}
+	if (binaryEval & 0x10) {
+	    productEnable = (((binaryEval & 0xf) | 0x2) << 3);
+	    use16xProduct = (1 << 2);
+	}
+	else {
+	    productEnable = ((binaryEval & 0xf) << 3);
+	    use16xProduct = 0;
+	}
+
+	/* compute GLINT Aperture Size field */
+	binaryEval = ((pScrn->videoRam << 11) - 1);
+	if (binaryEval & (32 << 20)) {      /* 32M */
+	    glintApSize = 3 << 10;
+	}
+	else if (binaryEval & (16 << 20)) { /* 16M */
+	    glintApSize = 2 << 10;
+	}
+	else if (binaryEval & (8 << 20)) {  /*  8M */
+	    glintApSize = 1 << 10;
+	}
+	else {                              /*  4M */
+	    glintApSize = 0 << 10;
+	}
+
+	pGlint->realMXWidth = ( glintApSize      | 
+                  	  	postMultiply     | 
+                  		productEnable    | 
+                  		use16xProduct    | 
+                  		inputXSpan       );
+
+	/* set the MULTI width for software rendering */
+	pScrn->displayWidth = inputXSpanBytes / bytesPerPixel;
     }
 
     /* Set the current mode to the first in the list */
@@ -1900,24 +1862,20 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Load bpp-specific modules */
     switch (pScrn->bitsPerPixel) {
-    case 1:
-    case 4:
     case 8:
     case 16:
-	mod = "fb";
-	break;
     case 24:
-	if (pix24bpp == 24)
-	    mod = "fb";
-	else
-	    mod = "xf24_32bpp";
+	mod = "fb";
 	break;
     case 32:
 	if (pScrn->overlayFlags & OVERLAY_8_32_PLANAR) {
-	    mod = "xf8_32bpp";
-	} else {
+	    if (xf86LoadSubModule(pScrn, "xf8_32bpp") == NULL) {
+		GLINTFreeRec(pScrn);
+		return FALSE;
+	    } else
+		xf86LoaderReqSymLists(xf8_32bppSymbols,NULL);
+	} else
 	    mod = "fb";
-	}
 	break;
     }
     if (mod && xf86LoadSubModule(pScrn, mod) == NULL) {
@@ -1951,6 +1909,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     /* Load I2C if needed */
     if ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2) ||
 	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V) ||
+	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) ||
 	(pGlint->Chipset == PCI_VENDOR_TI_CHIP_PERMEDIA2)) {
 	if (xf86LoadSubModule(pScrn, "i2c")) {
 	    I2CBusPtr pBus;
@@ -2023,27 +1982,10 @@ GLINTMapMem(ScrnInfoPtr pScrn)
      * Map IO registers to virtual address space
      * We always map VGA IO registers - even if we don't need them
      */ 
-    if (pGlint->PciTagGeometry) {
-	pGlint->IOBase = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_MMIO_32BIT, 
-		pGlint->PciTagGeometry, pGlint->IOAddress, 0x20000);
-	pGlint->IOBaseVGA = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_MMIO, 
-		pGlint->PciTagGeometry, pGlint->IOAddress + GLINT_VGA_MMIO_OFF,
-	        0x2000);
-    } else {
-	pGlint->IOBase = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_MMIO_32BIT, 
+    pGlint->IOBase = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_MMIO_32BIT, 
 	       pGlint->PciTag, pGlint->IOAddress, 0x20000);
-	pGlint->IOBaseVGA = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_MMIO, 
+    pGlint->IOBaseVGA = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_MMIO, 
 	       pGlint->PciTag, pGlint->IOAddress + GLINT_VGA_MMIO_OFF, 0x2000);
-    }
-    if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
-	     (pGlint->numMXDevices == 2) ) {
-	pGlint->SecondaryAddress = pGlint->IOAddress;
-	pGlint->SecondaryBase = pGlint->IOBase+0x10000;
-    }
-    else {
-	pGlint->SecondaryAddress = pGlint->IOAddress;
-	pGlint->SecondaryBase = pGlint->IOBase;
-    }
 
     if (pGlint->IOBase == NULL)
 	return FALSE;
@@ -2057,55 +1999,8 @@ GLINTMapMem(ScrnInfoPtr pScrn)
 	    return FALSE;
     }
 
-  /* Due to bugs in the Glint Delta/Permedia/500TX chips we need to do this */
-  /* Bizarre, but it works. */
-  if ((pGlint->Chipset != PCI_VENDOR_TI_CHIP_PERMEDIA2) &&
-      (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_PERMEDIA2) &&
-      (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V)) {
-   if (pGlint->PciTag) {
-    unsigned long temp, temp2;
-    
-    /*
-     * and now for the magic.
-     * read old value
-     * write fffffffff
-     * read value
-     * write old value
-     */
-    if (pGlint->PciTagGeometry) {
-	temp = pciReadLong(pGlint->PciTagGeometry, 0x10);
-	pciWriteLong(pGlint->PciTagGeometry, 0x10, 0xffffffff);
-	temp2 = pciReadLong(pGlint->PciTagGeometry, 0x10);
-	pciWriteLong(pGlint->PciTagGeometry, 0x10, temp & 0xfffffff0);
-    }
-    
-    temp = pciReadLong(pGlint->PciTag, 0x10);
-    pciWriteLong(pGlint->PciTag, 0x10, 0xffffffff);
-    temp2 = pciReadLong(pGlint->PciTag, 0x10);
-    pciWriteLong(pGlint->PciTag, 0x10, temp);
-    
-    temp = pciReadLong(pGlint->PciTag, 0x14);
-    pciWriteLong(pGlint->PciTag, 0x14, 0xffffffff);
-    temp2 = pciReadLong(pGlint->PciTag, 0x14);
-    pciWriteLong(pGlint->PciTag, 0x14, temp);
-    
-    temp = pciReadLong(pGlint->PciTag, 0x18);
-    pciWriteLong(pGlint->PciTag, 0x18, 0xffffffff);
-    temp2 = pciReadLong(pGlint->PciTag, 0x18);
-    pciWriteLong(pGlint->PciTag, 0x18, temp);
-    
-    temp = pciReadLong(pGlint->PciTag, 0x1c);
-    pciWriteLong(pGlint->PciTag, 0x1c, 0xffffffff);
-    temp2 = pciReadLong(pGlint->PciTag, 0x1c);
-    pciWriteLong(pGlint->PciTag, 0x1c, temp);
-   
-    temp = pciReadLong(pGlint->PciTag, 0x20);
-    pciWriteLong(pGlint->PciTag, 0x20, 0xffffffff);
-    temp2 = pciReadLong(pGlint->PciTag, 0x20);
-    pciWriteLong(pGlint->PciTag, 0x20, temp);
-   }
-  }
-  return TRUE;
+    TRACE_EXIT("GLINTMapMem");
+    return TRUE;
 }
 
 
@@ -2184,12 +2079,16 @@ GLINTSave(ScrnInfoPtr pScrn)
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 	Permedia2VSave(pScrn, glintReg);
 	break;
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+	Permedia3Save(pScrn, glintReg);
+	break;
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
 	PermediaSave(pScrn, glintReg);
 	(*pGlint->RamDac->Save)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_500TX:
+    case PCI_VENDOR_3DLABS_CHIP_300SX:
     case PCI_VENDOR_3DLABS_CHIP_MX:
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
 	if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
@@ -2220,9 +2119,6 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     GLINTRegPtr glintReg;
     RamDacHWRecPtr pRAMDAC = RAMDACHWPTR(pScrn);
     RamDacRegRecPtr RAMDACreg;
-    int bytesPerPixel, realMXWidthBytes, inputXSpanBytes;
-    CARD32 glintApSize, postMultiply, productEnable, use16xProduct, inputXSpan;
-    CARD32 binaryEval, value;
 
     if (pGlint->VGAcore) {
     	vgaHWPtr hwp = VGAHWPTR(pScrn);
@@ -2243,11 +2139,15 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 	ret = Permedia2VInit(pScrn, mode);
 	break;
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+	ret = Permedia3Init(pScrn, mode);
+	break;
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
 	ret = PermediaInit(pScrn, mode);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_500TX:
+    case PCI_VENDOR_3DLABS_CHIP_300SX:
     case PCI_VENDOR_3DLABS_CHIP_MX:
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
 	if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
@@ -2282,12 +2182,16 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 	Permedia2VRestore(pScrn, glintReg);
 	break;
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+	Permedia3Restore(pScrn, glintReg);
+	break;
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
 	PermediaRestore(pScrn, glintReg);
 	(*pGlint->RamDac->Restore)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_500TX:
+    case PCI_VENDOR_3DLABS_CHIP_300SX:
     case PCI_VENDOR_3DLABS_CHIP_MX:
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
 	if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
@@ -2299,105 +2203,6 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	}
 	(*pGlint->RamDac->Restore)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	break;
-    }
-
-    if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
-         (pGlint->numMXDevices == 2) ) {
-
-	/* setup multi glint framebuffer aperture */
-
-	bytesPerPixel = (pScrn->bitsPerPixel >> 3);
-	realMXWidthBytes = pGlint->realMXWidth * bytesPerPixel;
-
-	/* compute Input X Span field */
-	binaryEval = ((realMXWidthBytes << 1) - 1);
-	if (binaryEval & (8 << 10)) {      /* 8K */
-	    inputXSpan = 3;
-	    inputXSpanBytes = 8 * 1024;
-	}
-	else if (binaryEval & (4 << 10)) { /* 4K */
-	    inputXSpan = 2;
-	    inputXSpanBytes = 4 * 1024;
-	}
-	else if (binaryEval & (2 << 10)) { /* 2K */
-	    inputXSpan = 1;
-	    inputXSpanBytes = 2 * 1024;
-	}
-	else {                             /* 1K */
-	    inputXSpan = 0;
-	    inputXSpanBytes = 1024;
-	}
-
-	/* set the MULTI width for software rendering */
-	pScrn->displayWidth = inputXSpanBytes / bytesPerPixel;
-
-	/* compute post multiply */
-	binaryEval = (realMXWidthBytes >> 3);
-	postMultiply = 0;
-	while ((postMultiply < 5) && !(binaryEval & 1)) {
-	    postMultiply++;
-	    binaryEval >>= 1;
-	}
-	postMultiply <<= 7;
-
-	/* compute product enable fields */
-	if (binaryEval & ~0x1f) {		/* too big */
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "GLINTModeInit: width (%d) too big\n",
-		       pScrn->displayWidth);
-	    return FALSE;
-	}
-	if ((binaryEval & 0x12) == 0x12) {	/* clash between x2 and x16 */
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "GLINTModeInit: width (%d) is mult 18, not supported\n",
-		       pScrn->displayWidth);
-	    return FALSE;
-	}
-	if (binaryEval & 0x10) {
-	    productEnable = (((binaryEval & 0xf) | 0x2) << 3);
-	    use16xProduct = (1 << 2);
-	}
-	else {
-	    productEnable = ((binaryEval & 0xf) << 3);
-	    use16xProduct = 0;
-	}
-
-	/* compute GLINT Aperture Size field */
-	binaryEval = ((pGlint->MXFbSize << 1) - 1);
-	if (binaryEval & (32 << 20)) {      /* 32M */
-	    glintApSize = 3 << 10;
-	}
-	else if (binaryEval & (16 << 20)) { /* 16M */
-	    glintApSize = 2 << 10;
-	}
-	else if (binaryEval & (8 << 20)) {  /*  8M */
-	    glintApSize = 1 << 10;
-	}
-	else {                              /*  4M */
-	    glintApSize = 0 << 10;
-	}
-
-	/* 
-	 * Setup HW 
-	 * 
-	 * Note: The order of discovery for the MX devices is dependent
-         * on which way the resource allocation code decides to scan the
-         * bus.  This setup assumes the first MX found owns the even
-         * scanlines.  Should the implementation change an scan the bus
-	 * in the opposite direction, then simple invert the indices for
-	 * MXPciInfo below.  If this is setup wrong, the bug will appear
-	 * as incorrect scanline interleaving when software rendering.
-         */
-	value = ( glintApSize      | 
-                  postMultiply     | 
-                  productEnable    | 
-                  use16xProduct    | 
-                  inputXSpan       );
-	GLINT_SLOW_WRITE_REG(value, GMultGLINTAperture);
-	value = pGlint->MXPciInfo[0]->memBase[2] & 0xFF800000;
-	GLINT_SLOW_WRITE_REG(value, GMultGLINT1);
-	value = pGlint->MXPciInfo[1]->memBase[2] & 0xFF800000;
-	GLINT_SLOW_WRITE_REG(value, GMultGLINT2);
     }
 
     if (pGlint->VGAcore) {
@@ -2434,12 +2239,15 @@ GLINTRestore(ScrnInfoPtr pScrn)
     switch (pGlint->Chipset) {
     case PCI_VENDOR_TI_CHIP_PERMEDIA2:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
-	Permedia2VideoReset(pScrn);
+	Permedia2VideoLeaveVT(pScrn);
 	Permedia2Restore(pScrn, glintReg);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
-	Permedia2VideoReset(pScrn);
+	Permedia2VideoLeaveVT(pScrn);
 	Permedia2VRestore(pScrn, glintReg);
+	break;
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+	Permedia3Restore(pScrn, glintReg);
 	break;
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
@@ -2447,6 +2255,7 @@ GLINTRestore(ScrnInfoPtr pScrn)
 	(*pGlint->RamDac->Restore)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_500TX:
+    case PCI_VENDOR_3DLABS_CHIP_300SX:
     case PCI_VENDOR_3DLABS_CHIP_MX:
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
 	if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
@@ -2501,7 +2310,10 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     	    if (!vgaHWMapMem(pScrn))
 	   	 return FALSE;
 	}
-    	vgaHWSetMmioFuncs(hwp, pGlint->IOBaseVGA, 0);
+	/* Timing problem with PM3 & PM2V chips dont like being blasted */
+        if ((pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) && 
+            (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V))
+    	    vgaHWSetMmioFuncs(hwp, pGlint->IOBaseVGA, 0);
     	vgaHWGetIOBase(hwp);
     }
 
@@ -2580,8 +2392,8 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 #ifdef XF86DRI
     /*
-     * Setup DRI after visuals have been established, but before cfbScreenInit
-     * is called.   cfbScreenInit will eventually call into the drivers
+     * Setup DRI after visuals have been established, but before fbScreenInit
+     * is called. fbScreenInit will eventually call into the drivers
      * InitGLXVisuals call back.
      */
     if (!pGlint->NoAccel && pGlint->HWCursor) {
@@ -2608,26 +2420,13 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 
     switch (pScrn->bitsPerPixel) {
-    case 1:
-    case 4:
     case 8:
     case 16:
+    case 24:
 	ret = fbScreenInit(pScreen, FBStart,
 			pScrn->virtualX, pScrn->virtualY,
 			pScrn->xDpi, pScrn->yDpi,
 			displayWidth, pScrn->bitsPerPixel);
-	break;
-    case 24:
-	if (pix24bpp == 24)
-	    ret = fbScreenInit(pScreen, FBStart,
-			pScrn->virtualX, pScrn->virtualY,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth, pScrn->bitsPerPixel);
-	else
-	    ret = cfb24_32ScreenInit(pScreen, FBStart,
-			pScrn->virtualX, pScrn->virtualY,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
 	break;
     case 32:
 	if(pScrn->overlayFlags & OVERLAY_8_32_PLANAR)
@@ -2679,6 +2478,9 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 	    Permedia2AccelInit(pScreen);
 	    break;
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+	    Permedia3AccelInit(pScreen);
+	    break;
 	case PCI_VENDOR_TI_CHIP_PERMEDIA:
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
 	    PermediaAccelInit(pScreen);
@@ -2694,6 +2496,9 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		TXAccelInit(pScreen);
 	    }
 	    break;
+	case PCI_VENDOR_3DLABS_CHIP_300SX:
+	    SXAccelInit(pScreen);
+	    break;
         }
     }
 
@@ -2705,6 +2510,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     /* Initialise cursor functions */
     if (pGlint->HWCursor) {
+	/* Handle VGA chipsets first */
 	if ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2) || 
 	    (pGlint->Chipset == PCI_VENDOR_TI_CHIP_PERMEDIA2))
 	    Permedia2HWCursorInit(pScreen);
@@ -2712,15 +2518,17 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	if (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V)
 	    Permedia2vHWCursorInit(pScreen);
 	else
-	if ( ((pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_PERMEDIA2) &&
-	      (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V) &&
-	      (pGlint->Chipset != PCI_VENDOR_TI_CHIP_PERMEDIA2)) &&
-	     ((pGlint->RamDac->RamDacType == (IBM526DB_RAMDAC)) ||
+	if (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3)
+	    Permedia3HWCursorInit(pScreen);
+	else
+	/* If we get here pGlint->Ramdac should have been set */
+	if ( ((pGlint->RamDac->RamDacType == (IBM526DB_RAMDAC)) ||
 	      (pGlint->RamDac->RamDacType == (IBM526_RAMDAC)) ||
 	      (pGlint->RamDac->RamDacType == (IBM640_RAMDAC))) )
 	    		glintIBMHWCursorInit(pScreen);
 	else
-	if (pGlint->RamDac->RamDacType == (TI3030_RAMDAC))
+	if ( (pGlint->RamDac->RamDacType == (TI3030_RAMDAC)) ||
+	     (pGlint->RamDac->RamDacType == (TI3026_RAMDAC)) )
 	    		glintTIHWCursorInit(pScreen);
     }
 
@@ -2729,6 +2537,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	return FALSE;
 
     if ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V) ||
+	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) || 
 	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2) || 
 	(pGlint->Chipset == PCI_VENDOR_TI_CHIP_PERMEDIA2)) {
     	if (!xf86HandleColormaps(pScreen, 256, pScrn->rgbBits,
@@ -2822,27 +2631,31 @@ GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 	Bool ret = fbdevHWSwitchMode(scrnIndex, mode, flags);
 
 	if (!pGlint->NoAccel) {
-    		switch (pGlint->Chipset) {
-    			case PCI_VENDOR_TI_CHIP_PERMEDIA2:
-    			case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
-    			case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
-				Permedia2InitializeEngine(pScrn);
-				break;
-    			case PCI_VENDOR_TI_CHIP_PERMEDIA:
-    			case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
-				PermediaInitializeEngine(pScrn);
-				break;
-    			case PCI_VENDOR_3DLABS_CHIP_500TX:
-    			case PCI_VENDOR_3DLABS_CHIP_MX:
-    			case PCI_VENDOR_3DLABS_CHIP_GAMMA:
-				if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
-	     			(pGlint->numMXDevices == 2) ) {
-	    				DualMXInitializeEngine(pScrn);
-				} else {
-	    				TXInitializeEngine(pScrn);
-				}
-				break;
-    			}
+    	    switch (pGlint->Chipset) {
+    		case PCI_VENDOR_TI_CHIP_PERMEDIA2:
+    		case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
+    		case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
+			Permedia2InitializeEngine(pScrn);
+			break;
+    		case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+			Permedia3InitializeEngine(pScrn);
+			break;
+    		case PCI_VENDOR_TI_CHIP_PERMEDIA:
+    		case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
+			PermediaInitializeEngine(pScrn);
+			break;
+    		case PCI_VENDOR_3DLABS_CHIP_500TX:
+    		case PCI_VENDOR_3DLABS_CHIP_300SX:
+    		case PCI_VENDOR_3DLABS_CHIP_MX:
+    		case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+			if ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
+	     		    (pGlint->numMXDevices == 2)) {
+	    			DualMXInitializeEngine(pScrn);
+			} else {
+	    			TXInitializeEngine(pScrn);
+			}
+			break;
+    	    }
 	}
 
 	return ret;
@@ -2887,6 +2700,7 @@ GLINTAdjustFrame(int scrnIndex, int x, int y, int flags)
     case PCI_VENDOR_TI_CHIP_PERMEDIA2:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
 	GLINT_SLOW_WRITE_REG(base, PMScreenBase);
 	break;
     }
@@ -2905,22 +2719,23 @@ static Bool
 GLINTEnterVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
-
-    /* Should we re-save the text mode on each VT enter? */
-    if (!GLINTModeInit(pScrn, pScrn->currentMode))
-	return FALSE;
-
-    return TRUE;
-}
-
-static Bool
-GLINTEnterVTFBDev(int scrnIndex, int flags)
-{
-    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     GLINTPtr pGlint = GLINTPTR(pScrn);
 
-    TRACE_ENTER("GLINTEnterVTFBDev");
-    fbdevHWEnterVT(scrnIndex, flags);
+    TRACE_ENTER("GLINTEnterVT");
+
+    if (pGlint->FBDev)
+    	fbdevHWEnterVT(scrnIndex, flags);
+    else
+    	/* Should we re-save the text mode on each VT enter? */
+    	if (!GLINTModeInit(pScrn, pScrn->currentMode))
+		return FALSE;
+
+    switch (pGlint->Chipset) {
+    case PCI_VENDOR_TI_CHIP_PERMEDIA2:
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
+	Permedia2VideoEnterVT(pScrn);
+    }
 
     if (!pGlint->NoAccel) {
     	switch (pGlint->Chipset) {
@@ -2929,11 +2744,15 @@ GLINTEnterVTFBDev(int scrnIndex, int flags)
     	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 		Permedia2InitializeEngine(pScrn);
 		break;
+    	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+		Permedia3InitializeEngine(pScrn);
+		break;
     	case PCI_VENDOR_TI_CHIP_PERMEDIA:
     	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
 		PermediaInitializeEngine(pScrn);
 		break;
     	case PCI_VENDOR_3DLABS_CHIP_500TX:
+    	case PCI_VENDOR_3DLABS_CHIP_300SX:
     	case PCI_VENDOR_3DLABS_CHIP_MX:
     	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
 		if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
@@ -3000,7 +2819,7 @@ GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen)
         case PCI_VENDOR_TI_CHIP_PERMEDIA2:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
-	    Permedia2VideoUninit(xf86Screens[scrnIndex]);
+	    Permedia2VideoUninit(pScrn);
     }
 
     if (pScrn->vtSema) {
@@ -3021,6 +2840,8 @@ GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen)
 	xf86DestroyCursorInfoRec(pGlint->CursorInfoRec);
     if (pGlint->ShadowPtr)
 	xfree(pGlint->ShadowPtr);
+    if (pGlint->DGAModes)
+	xfree(pGlint->DGAModes);
     pScrn->vtSema = FALSE;
     
     if (xf86IsPc98())
@@ -3042,7 +2863,7 @@ GLINTFreeScreen(int scrnIndex, int flags)
     GLINTPtr pGlint = GLINTPTR(pScrn);
 
     TRACE_ENTER("GLINTFreeScreen");
-    if (pGlint->FBDev && xf86LoaderCheckSymbol("fbdevHWFreeRec"))
+    if ((pGlint->FBDev || FBDevProbed) && xf86LoaderCheckSymbol("fbdevHWFreeRec"))
 	fbdevHWFreeRec(xf86Screens[scrnIndex]);
     if (pGlint->VGAcore && xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
     	vgaHWFreeHWRec(xf86Screens[scrnIndex]);
@@ -3070,6 +2891,7 @@ GLINTValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
 	 * side appears if not aligned properly */
         switch (pGlint->Chipset) {
         case PCI_VENDOR_TI_CHIP_PERMEDIA2:
+        case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
           if (mode->HDisplay % 8) {
@@ -3124,15 +2946,17 @@ GLINTSaveScreen(ScreenPtr pScreen, int mode)
     switch (pGlint->Chipset) {
     case PCI_VENDOR_TI_CHIP_PERMEDIA2:
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
 	temp = GLINT_READ_REG(PMVideoControl);
 	if (unblank) temp |= 1;
 	else	     temp &= 0xFFFFFFFE;
-	GLINT_WRITE_REG(temp, PMVideoControl);
+	GLINT_SLOW_WRITE_REG(temp, PMVideoControl);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_500TX:
+    case PCI_VENDOR_3DLABS_CHIP_300SX:
     case PCI_VENDOR_3DLABS_CHIP_MX:
 	break;
     }

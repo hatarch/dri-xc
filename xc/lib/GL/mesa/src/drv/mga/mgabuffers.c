@@ -46,7 +46,6 @@ static void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa )
    mmesa->drawX = driDrawable->x;
    mmesa->drawY = driDrawable->y;
 
-   mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
    mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->drawOffset;
    mmesa->dirty |= MGA_UPLOAD_CTX;
    mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
@@ -70,7 +69,6 @@ static void mgaXMesaSetBackClipRects( mgaContextPtr mmesa )
       mmesa->drawY = driDrawable->backY;
    }
 
-   mmesa->drawOffset = mmesa->mgaScreen->backOffset;
    mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->drawOffset;
 
    mmesa->dirty |= MGA_UPLOAD_CTX;
@@ -270,6 +268,7 @@ GLboolean mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
    if (mode == GL_FRONT_LEFT) 
    {
       mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
+      mmesa->readOffset = mmesa->mgaScreen->frontOffset;
       mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->mgaScreen->frontOffset;
       mmesa->dirty |= MGA_UPLOAD_CTX;
       mmesa->draw_buffer = MGA_FRONT;
@@ -279,6 +278,7 @@ GLboolean mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
    else if (mode == GL_BACK_LEFT) 
    {
       mmesa->drawOffset = mmesa->mgaScreen->backOffset;
+      mmesa->readOffset = mmesa->mgaScreen->backOffset;
       mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->mgaScreen->backOffset;
       mmesa->draw_buffer = MGA_BACK;
       mmesa->dirty |= MGA_UPLOAD_CTX;
@@ -292,7 +292,8 @@ GLboolean mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
    }
 }
 
-GLboolean mgaDDSetReadBuffer(GLcontext *ctx, GLenum mode )
+void mgaDDSetReadBuffer(GLcontext *ctx, GLframebuffer *buffer,
+			GLenum mode )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
@@ -300,16 +301,10 @@ GLboolean mgaDDSetReadBuffer(GLcontext *ctx, GLenum mode )
    {
       mmesa->readOffset = mmesa->mgaScreen->frontOffset;
       mmesa->read_buffer = MGA_FRONT;
-      return GL_TRUE;
    } 
-   else if (mode == GL_BACK_LEFT) 
+   else 
    {
       mmesa->readOffset = mmesa->mgaScreen->backOffset;
       mmesa->read_buffer = MGA_BACK;
-      return GL_TRUE;
-   }
-   else 
-   {
-      return GL_FALSE;
    }
 }

@@ -13,7 +13,7 @@
  * express or implied warranty.
  */
 
-/* $XFree86: xc/programs/Xserver/hw/sun/sun.h,v 3.7 1998/06/27 12:53:52 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/sun/sun.h,v 3.9 2000/05/17 19:52:21 dawes Exp $ */
 
 #ifndef _SUN_H_ 
 #define _SUN_H_
@@ -53,7 +53,7 @@ extern char *getenv();
 
 #include <fcntl.h>
 
-#ifndef __bsdi_
+#ifndef __bsdi__
 # ifndef CSRG_BASED
 #  ifndef i386
 #   include <poll.h>
@@ -67,6 +67,7 @@ extern char *getenv();
 
 #include <errno.h>
 #include <memory.h>
+#include <signal.h>
 
 #ifdef X_NOT_STDC_ENV
 extern int errno;

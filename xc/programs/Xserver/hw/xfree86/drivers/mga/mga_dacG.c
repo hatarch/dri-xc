@@ -2,7 +2,7 @@
  * MGA-1064, MGA-G100, MGA-G200, MGA-G400 RAMDAC driver
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dacG.c,v 1.33 1999/12/03 04:03:52 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dacG.c,v 1.36 2000/06/17 00:03:19 martin Exp $ */
 
 /*
  * This is a first cut at a non-accelerated version to work with the
@@ -46,6 +46,8 @@
 #define OPTION1_MASK	0xFFFFFEFF
 #define OPTION2_MASK	0xFFFFFFFF
 #define OPTION3_MASK	0xFFFFFFFF
+
+#define OPTION1_MASK_PRIMARY	0xFFFC0FF
 
 /*
  * Read/write to the DAC via MMIO 
@@ -364,6 +366,8 @@ MGAGInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 			pReg->Option = 0x50044120;
 		   } 
 		}
+		if(pMga->HasSDRAM)
+		   pReg->Option &= ~(1 << 14);
 		pReg->Option2 = 0x01003000;
 		break;
 	case PCI_CHIP_MGAG200:
@@ -473,12 +477,6 @@ MGAGInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 		pReg->ExtVga[3]	= (((1 << BppShift) * 3) - 1) | 0x80;
 	else
 		pReg->ExtVga[3]	= ((1 << BppShift) - 1) | 0x80;
-
-#if 0
-	/* Set viddelay (CRTCEXT3 Bits 3-4). */
-	pReg->ExtVga[3] |= (pScrn->videoRam == 8192 ? 0x10
-			     : pScrn->videoRam == 2048 ? 0x08 : 0x00);
-#endif
 
 	pReg->ExtVga[4]	= 0;
 		
@@ -593,10 +591,10 @@ MGAGRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, MGARegPtr mgaReg,
 	       Bool restoreFonts)
 {
 	int i;
+	CARD32 optionMask;
 	MGAPtr pMga = MGAPTR(pScrn);
 
 	CHECK_DMA_QUIESCENT( pMga, pScrn );
-
 	/*
 	 * Code is needed to get things back to bank zero.
 	 */
@@ -617,8 +615,12 @@ MGAGRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, MGARegPtr mgaReg,
 	    outMGAdac(i, mgaReg->DacRegs[i]);
 	}
 
+	/* Do not set the memory config for primary cards as it
+	   should be correct already */
+	optionMask = (pMga->Primary) ? OPTION1_MASK_PRIMARY : OPTION1_MASK; 
+
 	/* restore pci_option register */
-	pciSetBitsLong(pMga->PciTag, PCI_OPTION_REG, OPTION1_MASK,
+	pciSetBitsLong(pMga->PciTag, PCI_OPTION_REG, optionMask,
 		       mgaReg->Option);
 	if (pMga->Chipset != PCI_CHIP_MGA1064)
 		pciSetBitsLong(pMga->PciTag, PCI_MGA_OPTION2, OPTION2_MASK,
@@ -673,7 +675,7 @@ MGAGSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, MGARegPtr mgaReg,
 {
 	int i;
 	MGAPtr pMga = MGAPTR(pScrn);
-	
+
 	CHECK_DMA_QUIESCENT( pMga, pScrn );
 
 	/* Allocate the DacRegs space if not done already */

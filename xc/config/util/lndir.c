@@ -22,7 +22,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
-/* $XFree86: xc/config/util/lndir.c,v 3.9 1999/10/19 16:32:37 tsi Exp $ */
+/* $XFree86: xc/config/util/lndir.c,v 3.10 2000/04/17 16:29:45 eich Exp $ */
 
 /* From the original /bin/sh script:
 
@@ -199,7 +199,8 @@ dodir (char *fn,		/* name of "from" directory, either absolute or
     }
 
     p = buf + strlen (buf);
-    *p++ = '/';
+    if (*(p - 1) != '/')
+	*p++ = '/';
     n_dirs = fs->st_nlink;
     while ((dp = readdir (df))) {
 	if (dp->d_name[strlen(dp->d_name) - 1] == '~')

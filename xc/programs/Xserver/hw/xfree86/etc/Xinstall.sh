@@ -1,12 +1,13 @@
 #!/bin/sh
 
 #
-# $XFree86: xc/programs/Xserver/hw/xfree86/etc/Xinstall.sh,v 1.7 2000/02/29 18:01:20 dawes Exp $
+# $XFree86: xc/programs/Xserver/hw/xfree86/etc/Xinstall.sh,v 1.13 2000/06/30 21:44:37 dawes Exp $
 #
 # Copyright © 2000 by Precision Insight, Inc.
+# Copyright © 2000 by VA Linux Systems, Inc.
 # Portions Copyright © 1996-2000 by The XFree86 Project, Inc.
 #
-# This script should be used to install XFree86 4.0.
+# This script should be used to install XFree86 4.0.1.
 #
 # Parts of this script are based on the old preinst.sh and postinst.sh
 # scripts.
@@ -16,7 +17,7 @@
 # Authors:	David Dawes <dawes@xfree86.org>
 #
 
-VERSION=4.0
+VERSION=4.0.1
 
 RUNDIR=/usr/X11R6
 ETCDIR=/etc/X11
@@ -39,6 +40,12 @@ OLDDIRS=" \
 	$RUNDIR/lib/X11/xkb/compiled \
 	"
 
+OLDMODULES=" \
+	xie.so \
+	pex5.so \
+	glx.so \
+	"
+
 BASEDIST=" \
 	Xbin.tgz \
 	Xlib.tgz \
@@ -50,7 +57,7 @@ BASEDIST=" \
 
 ETCDIST="Xetc.tgz"
 
-VARDIST="Xvar.tgz"
+VARDIST=""
 
 SERVDIST=" \
 	Xxserv.tgz \
@@ -84,6 +91,8 @@ ETCLINKS=" \
 	xsm \
 	xserver \
 	"
+
+XKBDIR="/etc/X11/xkb"
 
 FONTDIRS=" \
 	local \
@@ -235,7 +244,11 @@ GetOsInfo()
 			;;
 		*)
 			L="-L"
+			;;
 		esac
+		;;
+	SunOS)
+		L="-h"				# /bin/sh built-in doesn't do -L
 		;;
 	OS-with-no-symlinks)	# Need to set this correctly
 		L="-b"
@@ -417,6 +430,16 @@ FindDistName()
 				;;
 			esac
 			;;
+		mips)
+			case "$OsLibcMajor.$OsLibcMinor" in
+			6.0)
+				DistName="Linux-mips-glibc20"
+				;;
+			*)	
+				Message="No Linux/Mips binaries for this libc version"
+				;;
+			esac
+			;;
 		*)
 			Message="No Linux binaries available for this architecture"
 			;;
@@ -557,16 +580,20 @@ fi
 
 GetOsInfo
 
-# Make OS-specific adjustments to the distribution file lists
+# Make OS-specific adjustments
 
 case "$OsName" in
+FreeBSD|NetBSD|OpenBSD)
+	VARDIST="Xvar.tgz"
+	XKBDIR="/var/db/xkb"
+	;;
 Interactive)	# Need the correct name for this
-	VARDIST=""
 	EXTRADIST="Xbin1.tgz"
 	EXTRAOPTDIST="Xxdm.tgz"
 	;;
-LynxOS)
-	VARDIST=""
+Linux)
+	VARDIST="Xvar.tgz"
+	XKBDIR="/var/state/xkb"
 	;;
 esac
 
@@ -677,6 +704,8 @@ if [ X"$NEEDSOMETHING" != X ]; then
 	exit 1
 fi
 
+echo ""
+
 # Link extract to gnu-tar so it can also be used as a regular tar
 rm -f gnu-tar
 ln extract gnu-tar
@@ -737,6 +766,10 @@ if [ X"$OLDDIRS" != X ]; then
 	echo ""
 fi
 
+if [ ! -d $RUNDIR/lib/X11/xkb ]; then
+	echo "Creating $RUNDIR/lib/X11/xkb"
+	mkdir $RUNDIR/lib/X11/xkb
+fi
 # Check for config file directories that may need to be moved.
 
 EtcToMove=
@@ -768,7 +801,7 @@ if [ X"$EtcToMove" != X ]; then
 		;;
 	esac
 	echo ""
-	if [ X"NoSymlinks" != XYES ]; then
+	if [ X"$NoSymLinks" != XYES ]; then
 		for i in $EtcToMove; do
 			echo "Moving $RUNDIR/lib/X11/$i to $ETCDIR/$i ..."
 			if [ ! -d $ETCDIR/$i ]; then
@@ -823,8 +856,20 @@ for i in $ETCLINKS; do
 			$TAR -C $RUNDIR/lib/X11/$i -v -x -p -U -f -
 	fi
 done
+if [ X"$XKBDIR" != X ]; then
+	rm -fr $RUNDIR/lib/X11/xkb/compiled
+	if [ X"$NoSymLinks" = XYES ]; then
+		XKBDIR=$RUNDIR/lib/X11/xkb/compiled
+	fi
+	if [ -d .etctmp/xkb ]; then
+		mkdir $XKBDIR
+		$TAR -C .etctmp/xkb -c -f - . | \
+			$TAR -C $XKBDIR -v -x -p -U -f -
+	fi
+fi
 rm -fr .etctmp
 
+echo ""
 echo "Installing the mandatory parts of the binary distribution"
 echo ""
 for i in $BASEDIST $SERVDIST; do
@@ -832,6 +877,11 @@ for i in $BASEDIST $SERVDIST; do
 done
 if [ X"$VARDIST" != X ]; then
 	(cd $VARDIR; $EXTRACT $WDIR/$VARDIST)
+fi
+
+if [ X"$XKBDIR" != X -a X"$XKBDIR" != X"$RUNDIR/lib/X11/xkb/compiled" ]; then
+	rm -fr $RUNDIR/lib/X11/xkb/compiled
+	ln -s $XKBDIR $RUNDIR/lib/X11/xkb/compiled
 fi
 
 echo "Checking for optional components to install ..."
@@ -969,6 +1019,67 @@ if [ -d $TINFODIR ]; then
 	esac
 fi
 
+if [ -f $RUNDIR/lib/libGL.so ]; then
+	existing=""
+	if [ -f /usr/lib/libGL.so ]; then
+		existing="$existing /usr/lib/libGL.so"
+	fi
+	if [ -f /usr/lib/libGL.so.1 ]; then
+		existing="$existing /usr/lib/libGL.so.1"
+	fi
+	if [ -d /usr/include/GL ]; then
+		existing="$existing /usr/include/GL"
+	fi
+	echo ""
+	echo "On some platforms (e.g., Linux), the OpenGL standard requires"
+	echo "that the GL shared library and header files be visible from the"
+	echo "standard system lib and include directories (/usr/lib and"
+	echo "/usr/include).  This can be done by installing links in those"
+	echo "directories to the files that have been installed under $RUNDIR."
+	echo ""
+	echo "NOTE: installing these links will overwrite existing files or"
+	echo "links."
+	if [ X"$existing" != X ]; then
+		echo ""
+		echo "The follwing links/files/directories already exist:"
+		echo ""
+		ls -ld $existing
+	fi
+	echo ""
+	Echo "Do you wish to have the (new) links installed (y/n)? [n] "
+	read response
+	case "$response" in
+	[yY]*)
+		rm -f /usr/lib/libGL.so
+		if [ ! -f /usr/lib/libGL.so ]; then
+			echo "Creating link from $RUNDIR/lib/libGL.so to /usr/lib/libGL.so"
+			ln -s $RUNDIR/lib/libGL.so /usr/lib/libGL.so
+		else
+			echo "Could not remove existing /usr/lib/libGL.so, so the new"
+			echo "link has not been created."
+		fi
+		rm -f /usr/lib/libGL.so.1
+		if [ ! -f /usr/lib/libGL.so.1 ]; then
+			echo "Creating link from $RUNDIR/lib/libGL.so.1 to /usr/lib/libGL.so.1"
+			ln -s $RUNDIR/lib/libGL.so.1 /usr/lib/libGL.so.1
+		else
+			echo "Could not remove existing /usr/lib/libGL.so.1, so the new"
+			echo "link has not been created."
+		fi
+		if [ -d $RUNDIR/include/GL ]; then
+			rm -f /usr/include/GL
+			if [ ! -d /usr/include/GL ]; then
+				echo "Creating link from $RUNDIR/include/GL to /usr/include/GL"
+				ln -s $RUNDIR/include/GL /usr/include/GL
+			else
+				echo "Could not remove existing /usr/include/GL, so the new"
+				echo "link has not been created."
+			fi
+		fi
+		;;
+	esac
+fi
+
 if [ -f $RUNDIR/bin/rstartd ]; then
 	echo ""
 	echo "If you are going to use rstart and $RUNDIR/bin isn't in the"
@@ -984,6 +1095,60 @@ if [ -f $RUNDIR/bin/rstartd ]; then
 		ln -s $RUNDIR/bin/rstartd /usr/bin/rstartd
 		;;
 	esac
+fi
+
+# Finally, check for old 3.3.x modules that will conflict with 4.x
+if [ -d $RUNDIR/lib/modules ]; then
+	for i in $OLDMODULES; do
+		if [ -f $RUNDIR/lib/modules/$i ]; then
+			ModList="$ModList $i"
+		fi
+	done
+	if [ X"$ModList" != X ]; then
+		echo ""
+		echo "The following 3.3.x X server modules were found in"
+		echo "$RUNDIR/lib/modules, and they may cause problems when running"
+		echo "$VERSION:"
+		echo ""
+		echo "  $ModList"
+		echo ""
+		echo "Do you want them moved to $RUNDIR/lib/modules/old?"
+		echo "Note: that if you want to use them with 3.3.x again, you'll"
+		Echo "need to move them back manually. (y/n) [n] "
+		read response
+		case "$response" in
+		[yY]*)
+			if [ ! -d $RUNDIR/lib/modules/old ]; then
+				echo ""
+				echo "Creating $RUNDIR/lib/modules/old"
+				mkdir $RUNDIR/lib/modules/old
+			else
+				echo ""
+			fi
+			if [ -d $RUNDIR/lib/modules/old ]; then
+				for i in $ModList; do
+					echo "Moving $i to $RUNDIR/lib/modules/old"
+					mv $RUNDIR/lib/modules/$i $RUNDIR/lib/modules/old/$i
+				done
+			else
+				echo "Failed to create directory $RUNDIR/lib/modules/old"
+			fi
+			;;
+		*)
+			echo ""
+			echo "Make sure that you rename, move or delete the old modules"
+			echo "before running $VERSION."
+		esac
+	fi
+	# Some distributions have old codeconv modules
+	if [ -d $RUNDIR/lib/modules/codeconv ]; then
+		if [ -f $RUNDIR/lib/modules/codeconv/ISO8859_1.so ]; then
+			echo ""
+			echo "Warning: it looks like there are some old *.so modules"
+			echo "in $RUNDIR/lib/modules/codeconv.  You may need to rename,"
+			echo "move or delete them if you use the xtt font module."
+		fi
+	fi
 fi
 
 echo ""

@@ -33,7 +33,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include "r128_init.h"
-#include "r128_mesa.h"
 #include "r128_xmesa.h"
 #include "r128_context.h"
 #include "r128_lock.h"
@@ -91,7 +90,7 @@ do {                                                                        \
 #include "r128_tritmp.h"
 
 /* Initialize the table of points, line and triangle drawing functions */
-void r128TriangleFuncsInit(void)
+void r128DDTriangleFuncsInit(void)
 {
     init();
     init_flat();
@@ -114,7 +113,7 @@ void r128TriangleFuncsInit(void)
 /* Setup the Point, Line, Triangle and Quad functions based on the
    current rendering state.  Wherever possible, use the hardware to
    render the primitive.  Otherwise, fallback to software rendering. */
-void r128ChooseRenderState(GLcontext *ctx)
+void r128DDChooseRenderState(GLcontext *ctx)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
     GLuint         flags   = ctx->TriangleCaps;
@@ -128,9 +127,9 @@ void r128ChooseRenderState(GLcontext *ctx)
     if (flags & (DD_FLATSHADE|DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET)) {
 	if (flags & DD_FLATSHADE)               index |= R128_FLAT_BIT;
 	if (flags & DD_TRI_LIGHT_TWOSIDE)       index |= R128_TWOSIDE_BIT;
-	if (flags & DD_TRI_OFFSET)              index |= R128_OFFSET_BIT; 
+	if (flags & DD_TRI_OFFSET)              index |= R128_OFFSET_BIT;
     }
-	
+
     r128ctx->PointsFunc = rast_tab[index].points;
     r128ctx->LineFunc = rast_tab[index].line;
     r128ctx->TriangleFunc = rast_tab[index].tri;
@@ -146,7 +145,7 @@ void r128ChooseRenderState(GLcontext *ctx)
 	    r128ctx->PointsFunc = 0;
 	    r128ctx->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
 	}
-	    
+
 	if (flags & LINE_FALLBACK) {
 	    r128ctx->LineFunc = 0;
 	    r128ctx->IndirectTriangles |= DD_LINE_SW_RASTERIZE;

@@ -1,5 +1,5 @@
 XCOMM $XConsortium: Imakefile /main/16 1996/11/13 14:43:28 lehors $
-XCOMM $XFree86: xc/config/util/Imakefile,v 3.23 1999/12/30 03:56:16 robin Exp $
+XCOMM $XFree86: xc/config/util/Imakefile,v 3.28 2000/03/31 20:13:12 dawes Exp $
 
 #if UseCCMakeDepend
 MDEP_PROG = makedepend
@@ -18,12 +18,16 @@ GCCMDEP_PROG = gccmakedep
 LNDIR_PROG = ProgramTargetName(lndir)
 #endif
 
+#if BuildRman
+RMAN_PROG = ProgramTargetName(rman)
+#endif
+
 #ifdef QNX4Architecture
 QNXCopyInstaller($(PROJECTROOT)/bin/install.qnx,./install.sh)
 #endif
 
 PROGRAMS = xmkmf $(MDEP_PROG) $(GCCMDEP_PROG) mergelib $(LNDIR_PROG) \
-	   ProgramTargetName(revpath) \
+	   $(RMAN_PROG) ProgramTargetName(revpath) \
 	   ProgramTargetName(makestrs) $(EXPORTLISTGEN) $(CMKDIRHIER)
 DEPLIBS =
 #ifndef Win32Architecture
@@ -83,6 +87,18 @@ SimpleProgramTarget_1(makestrs)
 AllTarget(ProgramTargetName(revpath))
 SimpleProgramTarget_4(revpath)
 
+#if BuildRman
+VOLLIST="1:2:3:4:5:6:7:8:9:o:l:n:p"
+MANTITLEPRINTF="%s(%s) manual page"
+MANREFPRINTF="%s.%s.html"
+RMANVERSION="3.0.8+XFree86"
+AllTarget(ProgramTargetName(rman))
+SimpleProgramTarget_5(rman)
+SpecialCObjectRule(rman,NullParameter,-DVOLLIST='$(VOLLIST)' -DMANTITLEPRINTF='$(MANTITLEPRINTF)' -DMANREFPRINTF='$(MANREFPRINTF)' -DPOLYGLOTMANVERSION='$(RMANVERSION)' -DXFree86)
+LinkSourceFile(rman.c,$(TOP)/extras/rman)
+LinkFile(rman.man,$(TOP)/extras/rman/rman.1)
+#endif
+
 InstallManPage(xmkmf,$(MANDIR))
 
 #if defined(OS2Architecture)
@@ -106,6 +122,7 @@ InstallDriverSDKNamedProg(gccmakedep,gccmakedep,$(DRIVERSDKDIR)/config/util)
 InstallNamedProg(mergelib,mergelib,$(BINDIR))
 InstallNamedProg(makeg.sh,makeg,$(BINDIR))
 InstallManPage(makeg,$(MANDIR))
+InstallNamedProg(mkhtmlindex.sh,mkhtmlindex,$(BINDIR))
 #endif
 InstallManPage(mkdirhier,$(MANDIR))
 #if UseCCMakeDepend

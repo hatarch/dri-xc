@@ -1,5 +1,5 @@
 /*
- * Id: kmode.c,v 1.2 1999/12/21 03:50:49 keithp Exp $
+ * $XFree86: xc/programs/Xserver/hw/kdrive/kmode.c,v 1.5 2000/05/24 23:57:56 keithp Exp $
  *
  * Copyright 1999 SuSE, Inc.
  *
@@ -56,8 +56,8 @@ const KdMonitorTiming  kdMonitorTimings[] = {
 		    1,	    20,	    24,	    KdSyncNegative, /* 72.809 */
     },
     {	640,	480,	60,	25175,			    /* VESA */
-		    8,	    40,	    144,    KdSyncNegative, /* 31.469 */
-		    2,	    25,	    29,	    KdSyncNegative, /* 59.940 */
+		   16,	    48,	    160,    KdSyncNegative, /* 31.469 */
+		   10,	    33,	    45,	    KdSyncNegative, /* 59.940 */
     },
     
     /* 800x600 modes */
@@ -295,10 +295,12 @@ KdTuneMode (KdScreenInfo    *screen,
 	/*
 	 * Fix requested depth and geometry until it works
 	 */
-	if (screen->depth > 16)
-	    screen->depth = 16;
-	else if (screen->depth > 8)
-	    screen->depth = 8;
+	if (screen->fb[1].depth)
+	    screen->fb[1].depth = 0;
+	else if (screen->fb[0].depth > 16)
+	    screen->fb[0].depth = 16;
+	else if (screen->fb[0].depth > 8)
+	    screen->fb[0].depth = 8;
 	else 
 	{
 	    t = kdFindPrevSize (KdFindMode (screen, supported));

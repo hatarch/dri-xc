@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.19 2000/03/07 16:13:36 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.22 2000/06/19 15:00:58 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -216,15 +216,15 @@ ATIVGAProbe
      * need to unlock them.
      */
     ATISetVGAIOBase(pVGA, inb(R_GENMO));
-    (void) inb(GENS1(pVGA->CPIO_VGABase));
+    (void)inb(GENS1(pVGA->CPIO_VGABase));
     IOValue1 = inb(ATTRX);
-    (void) inb(GENS1(pVGA->CPIO_VGABase));
+    (void)inb(GENS1(pVGA->CPIO_VGABase));
     IOValue2 = GetReg(ATTRX, 0x14U | 0x20U);
     outb(ATTRX, IOValue2 ^ 0x0FU);
     IOValue3 = GetReg(ATTRX, 0x14U | 0x20U);
     outb(ATTRX, IOValue2);
     outb(ATTRX, IOValue1);
-    (void) inb(GENS1(pVGA->CPIO_VGABase));
+    (void)inb(GENS1(pVGA->CPIO_VGABase));
     if (IOValue3 == (IOValue2 ^ 0x0FU))
     {
         /* VGA device detected */
@@ -848,7 +848,7 @@ ATIProbe
             return FALSE;
 
         ATIGDevs = (ATIGDevPtr)xnfcalloc(nGDev, SizeOf(ATIGDev));
-        memset(fChipsets, FALSE, SizeOf(fChipsets));
+        (void)memset(fChipsets, FALSE, SizeOf(fChipsets));
 
         for (i = 0, pATIGDev = ATIGDevs;  i < nGDev;  i++)
         {
@@ -965,7 +965,7 @@ ATIProbe
                      PCI_CMD_IO_ENABLE) ? 0 : Allowed);
 
     /* Generate ProbeFlags array from list of registered PCI I/O bases */
-    memset(ProbeFlags, Allowed | DoProbe, SizeOf(ProbeFlags));
+    (void)memset(ProbeFlags, Allowed | DoProbe, SizeOf(ProbeFlags));
     for (i = 0;  i < nPCIPort;  i++)
     {
         CARD32 Base = PCIPorts[i].Base;
@@ -1089,21 +1089,20 @@ ATIProbe
          * this is verbiage to deal with potential situations that are very
          * unlikely to occur in practice.
          *
-         * First, look for non-ATI shareable VGA's.  For now, these must have
-         * been previously initialised by their BIOS.
+         * First, look for non-ATI shareable VGA's.  For now, these must the
+         * primary device.
          */
         if (ATICheckSparseIOBases(ProbeFlags, ATTRX, 16, TRUE) == DoProbe)
         {
             for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
             {
                 if ((pVideo->vendor == PCI_VENDOR_ATI) ||
-                    !(((pciConfigPtr)(pVideo->thisCard))->pci_command &
-                      PCI_CMD_IO_ENABLE) ||
-                    (pVideo->interface != 0) ||
-                    (((pVideo->class != PCI_CLASS_PREHISTORIC) ||
-                      (pVideo->subclass != PCI_SUBCLASS_PREHISTORIC_VGA)) &&
-                     ((pVideo->class != PCI_CLASS_DISPLAY) ||
-                      (pVideo->subclass != PCI_SUBCLASS_DISPLAY_VGA))))
+                    !xf86IsPrimaryPci(pVideo))
+                    continue;
+
+                if (!xf86CheckPciSlot(pVideo->bus,
+                                      pVideo->device,
+                                      pVideo->func))
                     continue;
 
                 xf86SetPciVideo(pVideo, IO);
@@ -1169,6 +1168,11 @@ ATIProbe
                     break;
 
                 default:        /* Must be DoProbe */
+                    if (!xf86CheckPciSlot(pVideo->bus,
+                                          pVideo->device,
+                                          pVideo->func))
+                        continue;
+
                     xf86SetPciVideo(pVideo, IO);
 
                     if (!(pATI = ATI8514Probe(pVideo)))
@@ -1252,6 +1256,11 @@ ATIProbe
                     break;
 
                 default:    /* Must be DoProbe */
+                    if (!xf86CheckPciSlot(pVideo->bus,
+                                          pVideo->device,
+                                          pVideo->func))
+                        continue;
+
                     xf86SetPciVideo(pVideo, IO);
 
                     pATI = ATIMach64Probe(Mach64SparseIOBases[j], SPARSE_IO,
@@ -1297,6 +1306,9 @@ ATIProbe
                 if (pATI->CPIOBase == pVideo->ioBase[1])
                     goto SetPCIInfo;
             }
+
+            if (!xf86CheckPciSlot(pVideo->bus, pVideo->device, pVideo->func))
+                continue;
 
             /* Probe for it */
             xf86SetPciVideo(pVideo, IO);
@@ -1533,6 +1545,30 @@ NoVGAWonder:;
     }
 
     /*
+     * Re-order list of detected devices so that the primary device is before
+     * any other PCI device.
+     */
+    for (i = 0;  i < nATIPtr;  i++)
+    {
+        if (!ATIPtrs[i]->PCIInfo)
+            continue;
+
+        for (j = i;  j < nATIPtr;  j++)
+        {
+            pATI = ATIPtrs[j];
+            if (!xf86IsPrimaryPci(pATI->PCIInfo))
+                continue;
+
+            for (;  j > i;  j--)
+                ATIPtrs[j] = ATIPtrs[j - 1];
+            ATIPtrs[j] = pATI;
+            break;
+        }
+
+        break;
+    }
+
+    /*
      * Assign detected devices to XF86Config Device sections.  This is done by
      * comparing certain Device section specifications against the
      * corresponding adapter information.  Begin with those specifications that
@@ -1624,9 +1660,35 @@ NoVGAWonder:;
                 {
                     if (pATI->Adapter != ATI_ADAPTER_MACH64)
                         continue;
-                    if ((pGDev->chipRev >= 0) &&
-                        (pATI->Chip != ATI_CHIP_Mach64))
-                        continue;
+
+                    if (pATI->Chip != ATI_CHIP_Mach64)
+                    {
+                        if (pATI->ChipRev == pATI->ChipRevision)
+                            continue;
+
+                        /*
+                         * There are two foundry codes for UMC.  Some adapters
+                         * will advertise one in CONFIG_CHIP_ID and the other
+                         * in PCI configuration space.  For matching purposes,
+                         * make both codes compare equal.
+                         */
+#                       define UMC_IGNORE (ATI_FOUNDRY_UMC ^ ATI_FOUNDRY_UMCA)
+#                       define UMC_NOCARE \
+                            GetBits(SetBits(UMC_IGNORE, CFG_CHIP_FOUNDRY), \
+                                CFG_CHIP_REV)
+
+                        if ((pATI->ChipRev ^ pGDev->chipRev) & ~UMC_NOCARE)
+                            continue;
+
+                        if ((pATI->ChipFoundry != ATI_FOUNDRY_UMC) &&
+                            (pATI->ChipFoundry != ATI_FOUNDRY_UMCA))
+                            continue;
+
+                        k = GetBits(pGDev->chipRev,
+                            GetBits(CFG_CHIP_FOUNDRY, CFG_CHIP_REV));
+                        if ((k != ATI_FOUNDRY_UMC) && (k != ATI_FOUNDRY_UMCA))
+                            continue;
+                    }
                 }
             }
 

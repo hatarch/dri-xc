@@ -1,8 +1,8 @@
-                       Information for Rendition Users
+               Information for Rendition (Micron) Verité Users
 
                           The XFree86 Project Inc.
 
-                              12 December 1999
+         9 June 2000, last update by Dejan Ilic <dejan.ilic@home.se>
 
 1.  Supported hardware
 
@@ -35,6 +35,11 @@ itations on V2x00 chipsets.
 If you have problems with hardware cursor use the "sw_cursor" option to
 revert back to software cursor.
 
+This is essentially a port of XFree86 3.3.x driver to the new XFree86 4.0
+API, and thus we have put most of effort in making a working driver with the
+most basic features. Support for multi-head support and acceleration are next
+on the list of features to be included.
+
 4.  Features
 
    o Hardware acceleration
@@ -54,10 +59,10 @@ revert back to software cursor.
 
 5.  XF86Config Option
 
-      Option "sw_cursor"
+      Option "SW_Cursor"
             Disables use of the hardware cursor.
 
-      Option "overclock_mem"
+      Option "Overclock_Mem"
             Run the memory at a higher clock. Useful on some cards with dis-
             play glitches at higher resolutions. But adds the risk to damage
             the hardware. Use with caution.
@@ -70,8 +75,8 @@ revert back to software cursor.
 
       Option "FramebufferWC"
             If writecombine is disabled in BIOS, and you add this option in
-            in configuration file, then the driver will try to request write-
-            combined access to the framebuffer. This can drastically increase
+            configuration file, then the driver will try to request writecom-
+            bined access to the framebuffer. This can drastically increase
             the performance on unaccelerated server. Requires that
             "MTRR"-support is compiled into the OS-kernel.
 
@@ -101,19 +106,19 @@ revert back to software cursor.
             "ShadowFB" and automatically enable it. It also disables the
             acceleration.  The option is not activated by default.
 
-6.  News in this release
+6.  News in this release (XFree86 4.1)
 
-   o Acceleration! Disabled for the moment.
+   o DirectColor support
+
+   o SilkenMouse support
 
 7.  Major changes in this release
 
-   o ShadowFB support added
-
-   o To be determined before final release.
+   o Gamma works now for >8bpp
 
 8.  Bugfixes
 
-   o 8bpp finally works correctly again
+   o Only some code cleanup done. No real bugfixes.
 
 9.  Known problems in current driver
 
@@ -129,13 +134,15 @@ revert back to software cursor.
      around. V2x00 does not exhibit this problem. Probably a bug in the
      driver rather than a limitation of the chip.
 
+   o Depth 15 & 16 has problems with colors when DirectColor is used.
+
 10.  Work in progress (not finished in time for release)
 
    o Acceleration is disabled for the moment. If you want to play with it
      enable the "USE_ACCEL" define in rendition.c file! Beware as it has sev-
      eral bugs left to clear out before if is stable for general use.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/rendition.sgml,v 1.8 2000/03/01 23:54:34 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/rendition.sgml,v 1.12 2000/06/17 02:30:33 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.rendition,v 1.9 2000/03/04 00:51:33 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.rendition,v 1.11 2000/06/17 17:44:22 dawes Exp $

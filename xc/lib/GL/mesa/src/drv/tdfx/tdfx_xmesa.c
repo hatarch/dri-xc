@@ -360,14 +360,22 @@ void XMesaWindowMoved(void)
 }
 
 /* This is called from within the LOCK_HARDWARE routine */
-void XMesaUpdateState(int windowMoved)
+void XMesaUpdateState()
 {
   __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;
   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
   tdfxContextPrivate *gCCPriv = (tdfxContextPrivate *) gCC->driverPrivate;
   TDFXSAREAPriv *saPriv=(TDFXSAREAPriv*)(((char*)sPriv->pSAREA)+sizeof(XF86DRISAREARec));
   int stamp;
+  char ret;
 
+  DEBUG_CHECK_LOCK();
+  DRM_CAS(&sPriv->pSAREA->lock, dPriv->driContextPriv->hHWContext,
+	  DRM_LOCK_HELD|dPriv->driContextPriv->hHWContext, ret);
+  if (!ret) {
+    DEBUG_LOCK();
+    return;
+  }
   drmGetLock(sPriv->fd, dPriv->driContextPriv->hHWContext, 0);
   stamp=dPriv->lastStamp;
   XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv);
@@ -391,6 +399,7 @@ void XMesaUpdateState(int windowMoved)
   }
   if (*dPriv->pStamp!=stamp)
     XMesaWindowMoved();
+  DEBUG_LOCK();
 }
 
 void XMesaSetSAREA(void)

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/ix86Pci.c,v 1.7 1999/07/04 06:39:14 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/ix86Pci.c,v 1.8 2000/06/09 07:53:25 eich Exp $ */
 /*
  * ix86Pci.c - x86 PCI driver
  *
@@ -430,6 +430,8 @@ void ix86PciSelectCfgmech(void)
       ix86Pci0.funcs.pciSetBitsLong = ix86PciSetBitsLongCFG2;
       return;
 
+    case PCIOsConfig:
+	return;
     }
 
     /* No PCI found */

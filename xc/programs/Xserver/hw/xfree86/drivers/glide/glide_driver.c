@@ -45,7 +45,7 @@
    * Support static loading.  
 */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide_driver.c,v 1.12 2000/03/01 16:01:08 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide_driver.c,v 1.15 2000/06/21 17:28:06 dawes Exp $ */
 
 #include "xaa.h"
 #include "xf86Cursor.h"
@@ -408,38 +408,40 @@ GLIDEProbe(DriverPtr drv, int flags)
       {
         int entity;
         /* Match */
-        /* Allocate a ScrnInfoRec and claim the slot */
-        pScrn = xf86AllocateScreen(drv, 0);
-        
-        /* I'm not going to "claim" the glide device since no other driver than this can drive it */
-        /* (A glide device is not a PCI device) */
-        /* XXX Need to see how this fits in with the new RAC */
-
-        /* Fill in what we can of the ScrnInfoRec */
-        pScrn->driverVersion = VERSION;
-        pScrn->driverName    = GLIDE_DRIVER_NAME;
-        pScrn->name	     = GLIDE_NAME;
-        pScrn->Probe	     = GLIDEProbe;
-        pScrn->PreInit	     = GLIDEPreInit;
-        pScrn->ScreenInit    = GLIDEScreenInit;
-        pScrn->EnterVT	     = GLIDEEnterVT;
-        pScrn->LeaveVT	     = GLIDELeaveVT;
-        pScrn->FreeScreen    = GLIDEFreeScreen;
-        pScrn->driverPrivate = (void*)sst;
-        /*
-         * XXX This is a hack because don't have the PCI info.  Set it as
-         * an ISA entity with no resources.
-         */
         entity = xf86ClaimIsaSlot(drv, 0, dev, TRUE);
-        xf86ConfigActiveIsaEntity(pScrn, entity, NULL, NULL, NULL, NULL, NULL,
-                                  NULL);
-        foundScreen = TRUE;
+        pScrn = NULL;
+
+        /* Allocate a ScrnInfoRec and claim the slot */
+        if ((pScrn = xf86ConfigIsaEntity(pScrn, 0, entity, NULL, NULL,
+					       NULL, NULL, NULL, NULL))) {
+	    
+	    /* I'm not going to "claim" the glide device since no other driver than this can drive it */
+	    /* (A glide device is not a PCI device) */
+	    /* XXX Need to see how this fits in with the new RAC */
+	    
+	    /* Fill in what we can of the ScrnInfoRec */
+	    pScrn->driverVersion = VERSION;
+	    pScrn->driverName    = GLIDE_DRIVER_NAME;
+	    pScrn->name          = GLIDE_NAME;
+	    pScrn->Probe	 = GLIDEProbe;
+	    pScrn->PreInit	 = GLIDEPreInit;
+	    pScrn->ScreenInit    = GLIDEScreenInit;
+	    pScrn->EnterVT	 = GLIDEEnterVT;
+	    pScrn->LeaveVT	 = GLIDELeaveVT;
+	    pScrn->FreeScreen    = GLIDEFreeScreen;
+	    pScrn->driverPrivate = (void*)sst;
+	    /*
+	     * XXX This is a hack because don't have the PCI info.  Set it as
+	     * an ISA entity with no resources.
+	     */
+	    foundScreen = TRUE;
+	}
         break;
       }
     }
   }
 
-cleanup:
+ cleanup:
   if (devList) xfree(devList);
   return foundScreen;
 }
@@ -574,7 +576,7 @@ GLIDEPreInit(ScrnInfoPtr pScrn, int flags)
 
   /* Set up clock ranges so that the xf86ValidateModes() function will not fail a mode because of the clock
      requirement (because we don't use the clock value anyway) */
-  clockRanges = xnfalloc(sizeof(ClockRange));
+  clockRanges = xnfcalloc(sizeof(ClockRange), 1);
   clockRanges->next = NULL;
   clockRanges->minClock = 10000;
   clockRanges->maxClock = 300000;
@@ -1012,7 +1014,7 @@ GLIDERestore(ScrnInfoPtr pScrn, Bool Closing)
 
 
 #define GLIDE_FIND_FUNC(x) \
-  p##x = (p##x##_t)LoaderSymbol(#x); \
+  p##x = (p##x##_t)xf86LoaderCheckSymbol(#x); \
   if (!p##x) \
   { \
     xf86Msg(X_ERROR, "Could not find " #x "() in libglide2x.so.\n"); \

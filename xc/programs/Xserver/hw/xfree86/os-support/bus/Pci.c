@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.24 2000/02/08 13:13:28 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.32 2000/06/20 19:40:31 eich Exp $ */
 /*
  * Pci.c - New server PCI access functions
  *
@@ -206,8 +206,9 @@ pciBusFuncs_t pciNOOPFuncs = {
 	pciAddrNOOP
 };
 		
-pciBusInfo_t  *pciBusInfo[MAX_PCI_BUSES];
+pciBusInfo_t  *pciBusInfo[MAX_PCI_BUSES] = { NULL, };
 int            pciNumBuses = 0;     /* Actual number of PCI buses */
+static Bool    inProbe = FALSE;
 
 static pciConfigPtr pci_devp[MAX_PCI_DEVICES + 1] = {NULL, };
 #ifdef INCLUDE_LOCKPCI
@@ -240,7 +241,13 @@ pciInit()
 		xf86Verbose = DEBUGPCI;
 #endif
 
-	ARCH_PCI_INIT();	
+	ARCH_PCI_INIT();
+	if (!pciNumBuses)
+#if defined(ARCH_PCI_OS_INIT)
+	    ARCH_PCI_OS_INIT();
+#else
+	    xf86Msg(X_ERROR,"No OS PCI support available\n");
+#endif
 }
 
   
@@ -282,7 +289,7 @@ ErrorF("pciReadLong(0x%lx, %d)\n", tag, offset);
   if (!pciInitialized)
     pciInit();
 
-  if (bus < pciNumBuses && pciBusInfo[bus] &&
+  if ((bus < pciNumBuses || inProbe) &&  pciBusInfo[bus] &&
 	pciBusInfo[bus]->funcs.pciReadLong) {
     CARD32 rv = (*pciBusInfo[bus]->funcs.pciReadLong)(tag, offset);
 
@@ -618,6 +625,7 @@ pciGenFindNext(void)
 {
   unsigned long devid, tmp;
   unsigned char base_class, sub_class, sec_bus, pri_bus;
+  Bool speculativeProbe = FALSE;
   
 #ifdef DEBUGPCI
 ErrorF("pciGenFindNext\n");
@@ -679,7 +687,13 @@ ErrorF("pciGenFindNext: next bus\n");
 		    /*
 		     * No more devices for this bus. Next bus please
 		     */
-		    if (++pciBusNum >= pciNumBuses) {
+     if (speculativeProbe) {
+	 xfree(pciBusInfo[pciBusNum]);
+	 pciBusInfo[pciBusNum] = NULL;
+     }
+     
+	 
+     if (++pciBusNum >= MAX_PCI_BUSES) {
 #ifdef DEBUGPCI
 ErrorF("pciGenFindNext: out of buses\n");
 #endif
@@ -694,8 +708,12 @@ ErrorF("pciGenFindNext: out of buses\n");
 #ifdef DEBUGPCI
 ErrorF("pciGenFindNext: pciBusInfo[%d] = 0x%lx\n", pciBusNum, pciBusInfo[pciBusNum]);
 #endif
-    if (!pciBusInfo[pciBusNum])
-	    continue;	    /* Bus not defined, next please */
+ if (!pciBusInfo[pciBusNum]) {
+     pciBusInfo[pciBusNum] = xnfalloc(sizeof(pciBusInfo_t));
+     *pciBusInfo[pciBusNum] = *pciBusInfo[0];
+     
+     speculativeProbe = TRUE;
+ }
     
     /*
      * At this point, pciBusNum, pciDevNum, and pciFuncNum have been
@@ -706,13 +724,20 @@ ErrorF("pciGenFindNext: pciBusInfo[%d] = 0x%lx\n", pciBusNum, pciBusInfo[pciBusN
 ErrorF("pciGenFindNext: [%d, %d, %d]\n", pciBusNum, pciDevNum, pciFuncNum);
 #endif
     pciDeviceTag = PCI_MAKE_TAG(pciBusNum, pciDevNum, pciFuncNum);
+    inProbe = TRUE;
     devid = pciReadLong(pciDeviceTag, 0);
+    inProbe = FALSE;
 #ifdef DEBUGPCI
 ErrorF("pciGenFindNext: pciDeviceTag = 0x%lx, devid = 0x%lx\n", pciDeviceTag, devid);
 #endif
     if (devid == 0xffffffff)
 	    continue; /* Nobody home.  Next device please */
 
+    if (speculativeProbe && (pciNumBuses <= pciBusNum))
+	pciNumBuses = pciBusNum + 1;
+    
+    speculativeProbe = FALSE;
+    
     /*
      * Before checking for a specific devid, look for enabled
      * PCI to PCI bridge devices.  If one is found, create and
@@ -722,7 +747,8 @@ ErrorF("pciGenFindNext: pciDeviceTag = 0x%lx, devid = 0x%lx\n", pciDeviceTag, de
     tmp = pciReadLong(pciDeviceTag, PCI_CLASS_REG);
     base_class = PCI_CLASS_EXTRACT(tmp);
     sub_class = PCI_SUBCLASS_EXTRACT(tmp); 
-    if (base_class == PCI_CLASS_BRIDGE && sub_class == PCI_SUBCLASS_BRIDGE_PCI) {
+    if (base_class == PCI_CLASS_BRIDGE)
+	if (sub_class == PCI_SUBCLASS_BRIDGE_PCI) {
 	    tmp = pciReadLong(pciDeviceTag, PCI_PCI_BRIDGE_BUS_REG);
 	    sec_bus = PCI_SECONDARY_BUS_EXTRACT(tmp);
 	    pri_bus = PCI_PRIMARY_BUS_EXTRACT(tmp);
@@ -1113,7 +1139,7 @@ xf86ReadPciBIOS(unsigned long Offset, PCITAG Tag, int basereg,
 #elif defined(__sparc__)
 
 pointer
-xf86MapPciMem(int ScreenNum, int Flags, PCITAG Tag, pointer Base,
+xf86MapPciMem(int ScreenNum, int Flags, PCITAG Tag, unsigned long Base,
 		unsigned long Size)
 {
     FatalError("xf86MapPciMem: Unsupported on SPARC\n");

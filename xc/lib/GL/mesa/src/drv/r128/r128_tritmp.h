@@ -55,7 +55,7 @@ static __inline void TAG(triangle)(GLcontext *ctx,
     GLfloat offset;
 #endif
 
-#if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
+#if (IND & R128_TWOSIDE_BIT)
     int c[3];
 
     c[0] = c[1] = c[2] = *(int *)&r128verts[pv].vert1.dif_argb;
@@ -113,7 +113,7 @@ static __inline void TAG(triangle)(GLcontext *ctx,
        for (i = 0 ; i < vertsize ; i++)
 	  vb[i] = v[j]->ui[i];
 
-#if (IND & (R128_FLAT_BIT|R128_TWOSIDE_BIT))
+#if (IND & R128_TWOSIDE_BIT)
        vb[4] = c[j];		/* color is the fifth element... */
 #endif
 #if (IND & R128_OFFSET_BIT)
@@ -133,7 +133,7 @@ static void TAG(quad)(GLcontext *ctx,
 
 
 /* Draw a single line.  Note that the device-dependent vertex data
- *   might need to be changed based on the render state.  
+ *   might need to be changed based on the render state.
  *
  * Polygon offset for GL_LINE triangles is dependent on a harness in
  * core mesa setting up LineZoffset on a per-triangle basis.
@@ -170,7 +170,7 @@ static void TAG(line)(GLcontext *ctx,
       }
 
       if (IND & R128_OFFSET_BIT) {
-	 GLfloat offset = ctx->LineZoffset * r128ctx->depth_scale; 
+	 GLfloat offset = ctx->LineZoffset * r128ctx->depth_scale;
 	 tmp0.vert1.z += offset;
 	 tmp1.vert1.z += offset;
       }

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_storm.c,v 1.64 2000/02/12 20:45:24 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_storm.c,v 1.69 2000/06/29 20:56:59 mvojkovi Exp $ */
 
 
 /* All drivers should typically include these */
@@ -140,11 +140,8 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
     XAAInfoRecPtr infoPtr;
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     MGAPtr pMga = MGAPTR(pScrn);
-    int maxFastBlitMem;
+    int maxFastBlitMem, maxlines;
     BoxRec AvailFBArea;
-#ifdef XF86DRI
-    RegionRec MemRegion;
-#endif
 
     pMga->AccelInfoRec = infoPtr = XAACreateInfoRec();
     if(!infoPtr) return FALSE;
@@ -380,25 +377,31 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
 	pMga->MaxFastBlitY = maxFastBlitMem / (pScrn->displayWidth * PSZ / 8);
     }
 
+    maxlines = (min(pMga->FbUsableSize, 16*1024*1024)) / 
+	               (pScrn->displayWidth * PSZ / 8);
+
+#ifdef XF86DRI
+    if (pMga->directRenderingEnabled) {
+	if(maxlines > (pMga->numXAALines + pScrn->virtualY)) 
+	     maxlines = pMga->numXAALines + pScrn->virtualY;
+   	 
+	if(maxlines < (pMga->numXAALines + pScrn->virtualY)) 
+	     pMga->numXAALines = maxlines - pScrn->virtualY;
+	
+	/* not like the 3D will even work when there's not
+           even enough memory for a tiny pixmap cache */
+    }
+   
+#endif
 
     AvailFBArea.x1 = 0;
     AvailFBArea.x2 = pScrn->displayWidth;
-
-#ifndef XF86DRI
     AvailFBArea.y1 = 0;
-    AvailFBArea.y2 = (min(pMga->FbUsableSize, 16*1024*1024)) / 
-			(pScrn->displayWidth * PSZ / 8);
-   
+    AvailFBArea.y2 = maxlines;
     xf86InitFBManager(pScreen, &AvailFBArea); 
-#else
-    AvailFBArea.y1 = pScrn->virtualY;
-    AvailFBArea.y2 = pScrn->virtualY+128;
-   
-    REGION_INIT(pScreen, &MemRegion, &AvailFBArea, 1);
-    xf86InitFBManagerRegion(pScreen, &MemRegion);
-    REGION_UNINIT(pScreen, &MemRegion);
-#endif
-   
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Using %d lines for offscreen "
+		   "memory.\n",
+		   maxlines - pScrn->virtualY);
 
     return(XAAInit(pScreen, infoPtr));
 }
@@ -456,7 +459,7 @@ MGAStormSync(ScrnInfoPtr pScrn)
     MGAPtr pMga = MGAPTR(pScrn);
 
     CHECK_DMA_QUIESCENT(pMga, pScrn);
-    
+   
     while(MGAISBUSY());
     /* flush cache before a read (mga-1064g 5.1.6) */
     OUTREG8(MGAREG_CRTC_INDEX, 0); 
@@ -482,8 +485,9 @@ void MGAStormEngineInit(ScrnInfoPtr pScrn)
     case 8:
         break;
     case 16:
-	/* set 16 bpp, turn off dithering, turn on 5:5:5 pixels */
-        maccess |= 1 + (1 << 30) + (1 << 31);
+        maccess |= 1;
+	if(pLayout->depth == 15)
+	   maccess |= (1 << 31);
         break;
     case 24:
         maccess |= 3;
@@ -588,7 +592,6 @@ MGANAME(SetupForScreenToScreenCopy)(
 			MGADWG_BITBLT | MGADWG_BFCOL;
 
     CHECK_DMA_QUIESCENT(pMga, pScrn);
-
 
     pMga->AccelInfoRec->SubsequentScreenToScreenCopy = 
 		MGANAME(SubsequentScreenToScreenCopy);
@@ -824,7 +827,7 @@ MGANAME(SubsequentSolidFillTrap)(ScrnInfoPtr pScrn, int y, int h,
     int ar2 = sdxl? dxL : -dxL;
     int sdxr = (dxR < 0);
     int ar5 = sdxr? dxR : -dxR;
-    
+
     WAITFIFO(11);
     OUTREG(MGAREG_DWGCTL, 
 		pMga->FilledRectCMD & ~(MGADWG_ARZERO | MGADWG_SGNZERO));
@@ -950,7 +953,7 @@ MGANAME(SubsequentMono8x8PatternFillRect)(
     int x, int y, int w, int h )
 {
     MGAPtr pMga = MGAPTR(pScrn);
-    
+
     WAITFIFO(3);
     OUTREG(MGAREG_SHIFT, (paty << 4) | patx);
     OUTREG(MGAREG_FXBNDRY, ((x + w) << 16) | (x & 0xffff));
@@ -966,6 +969,7 @@ MGANAME(SubsequentMono8x8PatternFillRect_Additional)(
     int x, int y, int w, int h )
 {
     MGAPtr pMga = MGAPTR(pScrn);
+
     WAITFIFO(2);
     OUTREG(MGAREG_FXBNDRY, ((x + w) << 16) | (x & 0xffff));
     OUTREG(MGAREG_YDSTLEN + MGAREG_EXEC, (y << 16) | h);
@@ -1016,10 +1020,9 @@ MGANAME(SetupForCPUToScreenColorExpandFill)(
 	unsigned int planemask )
 {
     MGAPtr pMga = MGAPTR(pScrn);
-
     CARD32 mgaCMD = MGADWG_ILOAD | MGADWG_LINEAR | MGADWG_SGNZERO | 
 			MGADWG_SHIFTZERO | MGADWG_BMONOLEF;
-        
+
     CHECK_DMA_QUIESCENT(pMga, pScrn);
 
     if(bg == -1) {
@@ -1236,7 +1239,7 @@ MGANAME(SetupForPlanarScreenToScreenColorExpandFill)(
     MGAPtr pMga = MGAPTR(pScrn);
     CARD32 mgaCMD = pMga->AtypeNoBLK[rop] | MGADWG_BITBLT | 
 				MGADWG_SGNZERO | MGADWG_BPLAN;
-        
+
     CHECK_DMA_QUIESCENT(pMga, pScrn);
 
     if(bg == -1) {
@@ -1291,7 +1294,7 @@ MGANAME(SetupForScreenToScreenColorExpandFill)(
     CARD32 mgaCMD = MGADWG_BITBLT | MGADWG_SGNZERO | MGADWG_SHIFTZERO;
 
     CHECK_DMA_QUIESCENT(pMga, pScrn);
-        
+
     if(bg == -1) {
 #if PSZ == 24
     	if(!RGBEQUAL(fg))
@@ -1641,7 +1644,6 @@ MGAFillSolidSpansDMA(
     CARD32 *base = (CARD32*)pMga->ILOADBase;
 
     CHECK_DMA_QUIESCENT(pMga, pScrn);
-
     SET_SYNC_FLAG(infoRec);
     
     if(infoRec->ClipBox) {
@@ -1753,7 +1755,6 @@ void MGANonTEGlyphRenderer(
     unsigned char *src;
 
     CHECK_DMA_QUIESCENT(pMga, pScrn);
-
     (*infoRec->SetupForCPUToScreenColorExpandFill)(
 					pScrn, fg, -1, rop, planemask);
     WAITFIFO(1);
@@ -2022,7 +2023,7 @@ MGATEGlyphRenderer(
 
     CHECK_DMA_QUIESCENT(pMga, pScrn);
 
-    (*infoRec->SetupForCPUToScreenColorExpandFill)(
+   (*infoRec->SetupForCPUToScreenColorExpandFill)(
 				pScrn, fg, bg, rop, planemask);
 
     w += skipleft;
@@ -2055,27 +2056,27 @@ MGATEGlyphRenderer(
 void
 MGANAME(DRIInitBuffers)(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 {
-  ScreenPtr pScreen = pWin->drawable.pScreen;
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  MGAPtr pMGA = MGAPTR(pScrn);
-  BoxPtr pbox = REGION_RECTS(prgn);
-  int nbox  = REGION_NUM_RECTS(prgn);
+    ScreenPtr pScreen = pWin->drawable.pScreen;
+    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+    MGAPtr pMGA = MGAPTR(pScrn);
+    BoxPtr pbox = REGION_RECTS(prgn);
+    int nbox  = REGION_NUM_RECTS(prgn);
 
-  CHECK_DMA_QUIESCENT(MGAPTR(pScrn), pScrn);
+    CHECK_DMA_QUIESCENT(MGAPTR(pScrn), pScrn);
 
-  MGANAME(SetupForSolidFill)(pScrn, 0, GXcopy, -1);
-  while (nbox--) {
-    MGASelectBuffer(pScrn, MGA_BACK);
-    MGANAME(SubsequentSolidFillRect)(pScrn, pbox->x1, pbox->y1,
-				     pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-    MGASelectBuffer(pScrn, MGA_DEPTH);
-    MGANAME(SubsequentSolidFillRect)(pScrn, pbox->x1, pbox->y1,
-				     pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-    pbox++;
-  }
-  MGASelectBuffer(pScrn, MGA_FRONT);
+    MGANAME(SetupForSolidFill)(pScrn, 0, GXcopy, -1);
+    while (nbox--) {
+        MGASelectBuffer(pScrn, MGA_BACK);
+        MGANAME(SubsequentSolidFillRect)(pScrn, pbox->x1, pbox->y1,
+					 pbox->x2-pbox->x1, pbox->y2-pbox->y1);
+        MGASelectBuffer(pScrn, MGA_DEPTH);
+        MGANAME(SubsequentSolidFillRect)(pScrn, pbox->x1, pbox->y1,
+					 pbox->x2-pbox->x1, pbox->y2-pbox->y1);
+        pbox++;
+    }
+    MGASelectBuffer(pScrn, MGA_FRONT);
 
-  pMGA->AccelInfoRec->NeedToSync = TRUE;
+    pMGA->AccelInfoRec->NeedToSync = TRUE;
 }
 
 /*
@@ -2089,140 +2090,142 @@ void
 MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg, 
 		   RegionPtr prgnSrc, CARD32 index)
 {
-  ScreenPtr pScreen = pParent->drawable.pScreen;
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  MGAPtr pMGA = MGAPTR(pScrn);
-  int nbox;
-  BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
-  DDXPointPtr pptTmp, pptNew1, pptNew2;
-  int xdir, ydir;
-  int dx, dy;
-  DDXPointPtr pptSrc;
+    ScreenPtr pScreen = pParent->drawable.pScreen;
+    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+    MGAPtr pMGA = MGAPTR(pScrn);
+    int nbox;
+    BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
+    DDXPointPtr pptTmp, pptNew1, pptNew2;
+    int xdir, ydir;
+    int dx, dy;
+    DDXPointPtr pptSrc;
+    int screenwidth = pScrn->virtualX;
+    int screenheight = pScrn->virtualY;
 
-  int screenwidth = pScrn->virtualX;
-  int screenheight = pScrn->virtualY;
+    CHECK_DMA_QUIESCENT(MGAPTR(pScrn), pScrn);
 
-  CHECK_DMA_QUIESCENT(MGAPTR(pScrn), pScrn);
+    pbox = REGION_RECTS(prgnSrc);
+    nbox = REGION_NUM_RECTS(prgnSrc);
+    pboxNew1 = 0;
+    pptNew1 = 0;
+    pboxNew2 = 0;
+    pboxNew2 = 0;
+    pptSrc = &ptOldOrg;
 
-  pbox = REGION_RECTS(prgnSrc);
-  nbox = REGION_NUM_RECTS(prgnSrc);
-  pboxNew1 = 0;
-  pptNew1 = 0;
-  pboxNew2 = 0;
-  pboxNew2 = 0;
-  pptSrc = &ptOldOrg;
+    dx = pParent->drawable.x - ptOldOrg.x;
+    dy = pParent->drawable.y - ptOldOrg.y;
 
-  dx = pParent->drawable.x - ptOldOrg.x;
-  dy = pParent->drawable.y - ptOldOrg.y;
+    /* If the copy will overlap in Y, reverse the order */
+    if (dy>0) {
+        ydir = -1;
 
-  /* If the copy will overlap in Y, reverse the order */
-  if (dy>0) {
-    ydir = -1;
-
-    if (nbox>1) {
-      /* Keep ordering in each band, reverse order of bands */
-      pboxNew1 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
-      if (!pboxNew1) return;
-      pptNew1 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
-      if (!pptNew1) {
-	DEALLOCATE_LOCAL(pboxNew1);
-	return;
-      }
-      pboxBase = pboxNext = pbox+nbox-1;
-      while (pboxBase >= pbox) {
-	while ((pboxNext >= pbox) && (pboxBase->y1 == pboxNext->y1))
-	  pboxNext--;
-	pboxTmp = pboxNext+1;
-	pptTmp = pptSrc + (pboxTmp - pbox);
-	while (pboxTmp <= pboxBase) {
-	  *pboxNew1++ = *pboxTmp++;
-	  *pptNew1++ = *pptTmp++;
+        if (nbox>1) {
+	    /* Keep ordering in each band, reverse order of bands */
+	    pboxNew1 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
+	    if (!pboxNew1) return;
+	    pptNew1 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
+	    if (!pptNew1) {
+	        DEALLOCATE_LOCAL(pboxNew1);
+	        return;
+	    }
+	    pboxBase = pboxNext = pbox+nbox-1;
+	    while (pboxBase >= pbox) {
+	        while ((pboxNext >= pbox) && (pboxBase->y1 == pboxNext->y1))
+		  pboxNext--;
+	        pboxTmp = pboxNext+1;
+	        pptTmp = pptSrc + (pboxTmp - pbox);
+	        while (pboxTmp <= pboxBase) {
+		    *pboxNew1++ = *pboxTmp++;
+		    *pptNew1++ = *pptTmp++;
+		}
+	        pboxBase = pboxNext;
+	    }
+	    pboxNew1 -= nbox;
+	    pbox = pboxNew1;
+	    pptNew1 -= nbox;
+	    pptSrc = pptNew1;
 	}
-	pboxBase = pboxNext;
-      }
-      pboxNew1 -= nbox;
-      pbox = pboxNew1;
-      pptNew1 -= nbox;
-      pptSrc = pptNew1;
+    } else {
+        /* No changes required */
+        ydir = 1;
     }
-  } else {
-    /* No changes required */
-    ydir = 1;
-  }
 
-  /* If the regions will overlap in X, reverse the order */
-  if (dx>0) {
-    xdir = -1;
+    /* If the regions will overlap in X, reverse the order */
+    if (dx>0) {
+        xdir = -1;
 
-    if (nbox > 1) {
-      /*reverse orderof rects in each band */
-      pboxNew2 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
-      pptNew2 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
-      if (!pboxNew2 || !pptNew2) {
-	if (pptNew2) DEALLOCATE_LOCAL(pptNew2);
-	if (pboxNew2) DEALLOCATE_LOCAL(pboxNew2);
-	if (pboxNew1) {
-	  DEALLOCATE_LOCAL(pptNew1);
-	  DEALLOCATE_LOCAL(pboxNew1);
+        if (nbox > 1) {
+	    /*reverse orderof rects in each band */
+	    pboxNew2 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
+	    pptNew2 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
+	    if (!pboxNew2 || !pptNew2) {
+	        if (pptNew2) DEALLOCATE_LOCAL(pptNew2);
+	        if (pboxNew2) DEALLOCATE_LOCAL(pboxNew2);
+	        if (pboxNew1) {
+		    DEALLOCATE_LOCAL(pptNew1);
+		    DEALLOCATE_LOCAL(pboxNew1);
+		}
+	       return;
+	    }
+	    pboxBase = pboxNext = pbox;
+	    while (pboxBase < pbox+nbox) {
+	        while ((pboxNext < pbox+nbox) && 
+		       (pboxNext->y1 == pboxBase->y1))
+		  pboxNext++;
+	        pboxTmp = pboxNext;
+	        pptTmp = pptSrc + (pboxTmp - pbox);
+	        while (pboxTmp != pboxBase) {
+		    *pboxNew2++ = *--pboxTmp;
+		    *pptNew2++ = *--pptTmp;
+		}
+	        pboxBase = pboxNext;
+	    }
+	    pboxNew2 -= nbox;
+	    pbox = pboxNew2;
+	    pptNew2 -= nbox;
+	    pptSrc = pptNew2;
 	}
-	return;
-      }
-      pboxBase = pboxNext = pbox;
-      while (pboxBase < pbox+nbox) {
-	while ((pboxNext < pbox+nbox) && (pboxNext->y1 == pboxBase->y1))
-	  pboxNext++;
-	pboxTmp = pboxNext;
-	pptTmp = pptSrc + (pboxTmp - pbox);
-	while (pboxTmp != pboxBase) {
-	  *pboxNew2++ = *--pboxTmp;
-	  *pptNew2++ = *--pptTmp;
-	}
-	pboxBase = pboxNext;
-      }
-      pboxNew2 -= nbox;
-      pbox = pboxNew2;
-      pptNew2 -= nbox;
-      pptSrc = pptNew2;
+    } else {
+        /* No changes are needed */
+        xdir = 1;
     }
-  } else {
-    /* No changes are needed */
-    xdir = 1;
-  }
   
-  MGANAME(SetupForScreenToScreenCopy)(pScrn, xdir, ydir, GXcopy, -1, -1);
-  for ( ; nbox-- ; pbox++) 
-  {
-      int x1 = pbox->x1;
-      int y1 = pbox->y1;
-      int destx = x1 + dx;
-      int desty = y1 + dy;
-      int w = pbox->x2 - x1 + 1;
-      int h = pbox->y2 - y1 + 1;
-      
-      if ( destx < 0 ) x1 -= destx, w += destx, destx = 0; 
-      if ( desty < 0 ) y1 -= desty, h += desty, desty = 0;
-      if ( destx + w > screenwidth ) w = screenwidth - destx;
-      if ( desty + h > screenheight ) h = screenheight - desty;
-      if ( w <= 0 ) continue;
-      if ( h <= 0 ) continue;
-      
-    MGASelectBuffer(pScrn, MGA_BACK);
-    MGANAME(SubsequentScreenToScreenCopy)(pScrn, x1,y1, destx,desty, w, h);
-    MGASelectBuffer(pScrn, MGA_DEPTH);
-    MGANAME(SubsequentScreenToScreenCopy)(pScrn, x1,y1, destx,desty, w, h);
-  }
-  MGASelectBuffer(pScrn, MGA_FRONT);
+    MGANAME(SetupForScreenToScreenCopy)(pScrn, xdir, ydir, GXcopy, -1, -1);
+    for ( ; nbox-- ; pbox++) 
+     {
+	 int x1 = pbox->x1;
+	 int y1 = pbox->y1;
+	 int destx = x1 + dx;
+	 int desty = y1 + dy;
+	 int w = pbox->x2 - x1 + 1;
+	 int h = pbox->y2 - y1 + 1;
 
-  if (pboxNew2) {
-    DEALLOCATE_LOCAL(pptNew2);
-    DEALLOCATE_LOCAL(pboxNew2);
-  }
-  if (pboxNew1) {
-    DEALLOCATE_LOCAL(pptNew1);
-    DEALLOCATE_LOCAL(pboxNew1);
-  }
+	 if ( destx < 0 ) x1 -= destx, w += destx, destx = 0; 
+	 if ( desty < 0 ) y1 -= desty, h += desty, desty = 0;
+	 if ( destx + w > screenwidth ) w = screenwidth - destx;
+	 if ( desty + h > screenheight ) h = screenheight - desty;
+	 if ( w <= 0 ) continue;
+	 if ( h <= 0 ) continue;
 
-  pMGA->AccelInfoRec->NeedToSync = TRUE;
+	 MGASelectBuffer(pScrn, MGA_BACK);
+	 MGANAME(SubsequentScreenToScreenCopy)(pScrn, x1, y1, 
+					       destx,desty, w, h);
+	 MGASelectBuffer(pScrn, MGA_DEPTH);
+	 MGANAME(SubsequentScreenToScreenCopy)(pScrn, x1,y1, 
+					       destx,desty, w, h);
+     }
+    MGASelectBuffer(pScrn, MGA_FRONT);
+
+    if (pboxNew2) {
+        DEALLOCATE_LOCAL(pptNew2);
+        DEALLOCATE_LOCAL(pboxNew2);
+    }
+    if (pboxNew1) {
+        DEALLOCATE_LOCAL(pptNew1);
+        DEALLOCATE_LOCAL(pboxNew1);
+    }
+
+    pMGA->AccelInfoRec->NeedToSync = TRUE;
 }
 	   
 #endif /* XF86DRI */

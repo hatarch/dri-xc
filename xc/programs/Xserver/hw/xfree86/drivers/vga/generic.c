@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vga/generic.c,v 1.42 2000/03/06 23:54:16 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vga/generic.c,v 1.44 2000/04/27 16:26:49 eich Exp $ */
 /*
  * Copyright (C) 1998 The XFree86 Project, Inc.  All Rights Reserved.
  *
@@ -104,11 +104,13 @@ DriverRec VGA =
 };
 
 typedef enum {
-    OPTION_SHADOW_FB
+    OPTION_SHADOW_FB,
+    OPTION_VGA_CLOCKS
 } GenericOpts;
 
 static OptionInfoRec GenericOptions[] = {
     { OPTION_SHADOW_FB,         "ShadowFB",     OPTV_BOOLEAN,   {0}, FALSE },
+    { OPTION_VGA_CLOCKS,        "VGAClocks",    OPTV_BOOLEAN,   {0}, FALSE },
     { -1,                       NULL,           OPTV_NONE,      {0}, FALSE }
 };
 
@@ -232,7 +234,6 @@ static Bool
 GenericProbe(DriverPtr drv, int flags)
 {
     Bool foundScreen = FALSE;
-    pciVideoPtr pPci;
     int numDevSections, numUsed;
     GDevPtr *devSections = NULL;
     int *usedChips;
@@ -254,12 +255,49 @@ GenericProbe(DriverPtr drv, int flags)
 					devSections,numDevSections,
 					drv, &usedChips);
 	if (numUsed > 0) {
-	  if (flags & PROBE_DETECT)
-	    foundScreen = TRUE;
-	  else {
-	    for (i = 0; i < numUsed; i++) {
-		/* Allocate a ScrnInfoRec  */
-		ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
+	    if (flags & PROBE_DETECT)
+		foundScreen = TRUE;
+	    else {
+		for (i = 0; i < numUsed; i++) {
+		    ScrnInfoPtr pScrn = NULL;
+		    /* Allocate a ScrnInfoRec  */
+		    if ((pScrn = xf86ConfigPciEntity(pScrn,0,usedChips[i],
+							   GenericPCIchipsets,NULL,
+							   NULL,NULL,NULL,NULL))){
+			pScrn->driverVersion = VGA_VERSION_CURRENT;
+			pScrn->driverName    = VGA_DRIVER_NAME;
+			pScrn->name          = VGA_NAME;
+			pScrn->Probe         = GenericProbe;
+			pScrn->PreInit       = GenericPreInit;
+			pScrn->ScreenInit    = GenericScreenInit;
+			pScrn->SwitchMode    = GenericSwitchMode;
+			pScrn->AdjustFrame   = GenericAdjustFrame;
+			pScrn->EnterVT       = GenericEnterVT;
+			pScrn->LeaveVT       = GenericLeaveVT;
+			pScrn->FreeScreen    = GenericFreeScreen;
+			pScrn->ValidMode     = GenericValidMode;
+			foundScreen = TRUE;
+		    }
+		    xfree(usedChips);
+		}
+	    }
+	}
+    }
+    
+    /* Isa Bus */
+    numUsed = xf86MatchIsaInstances(VGA_NAME,GenericChipsets,
+				     GenericISAchipsets,drv,
+				     VGAFindIsaDevice,devSections,
+				     numDevSections,&usedChips);
+    if(numUsed > 0) {
+	if (flags & PROBE_DETECT)
+	    return TRUE;
+	for (i = 0; i < numUsed; i++) {
+	    ScrnInfoPtr pScrn = NULL;
+	    if ((pScrn = xf86ConfigIsaEntity(pScrn,0,usedChips[i],
+						   GenericISAchipsets,NULL,
+						   NULL,NULL,NULL,NULL))) {
+	    
 		pScrn->driverVersion = VGA_VERSION_CURRENT;
 		pScrn->driverName    = VGA_DRIVER_NAME;
 		pScrn->name          = VGA_NAME;
@@ -273,43 +311,11 @@ GenericProbe(DriverPtr drv, int flags)
 		pScrn->FreeScreen    = GenericFreeScreen;
 		pScrn->ValidMode     = GenericValidMode;
 		foundScreen = TRUE;
-		xf86ConfigActivePciEntity(pScrn,usedChips[i],GenericPCIchipsets,
-					  NULL,NULL,NULL,NULL,NULL);
 	    }
-	  }
-	  xfree(usedChips);
+	    xfree(usedChips);
 	}
     }
 
-    /* Isa Bus */
-    numUsed = xf86MatchIsaInstances(VGA_NAME,GenericChipsets,
-				     GenericISAchipsets,drv,
-				     VGAFindIsaDevice,devSections,
-				     numDevSections,&usedChips);
-    if (numUsed > 0) {
-	if (flags & PROBE_DETECT)
-	    foundScreen = TRUE;
-	else for (i = 0; i < numUsed; i++) {
-	    ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
-	    
-	    pScrn->driverVersion = VGA_VERSION_CURRENT;
-	    pScrn->driverName    = VGA_DRIVER_NAME;
-	    pScrn->name          = VGA_NAME;
-	    pScrn->Probe         = GenericProbe;
-	    pScrn->PreInit       = GenericPreInit;
-	    pScrn->ScreenInit    = GenericScreenInit;
-	    pScrn->SwitchMode    = GenericSwitchMode;
-	    pScrn->AdjustFrame   = GenericAdjustFrame;
-	    pScrn->EnterVT       = GenericEnterVT;
-	    pScrn->LeaveVT       = GenericLeaveVT;
-	    pScrn->FreeScreen    = GenericFreeScreen;
-	    pScrn->ValidMode     = GenericValidMode;
-	    foundScreen = TRUE;
-	    xf86ConfigActiveIsaEntity(pScrn,usedChips[i],GenericISAchipsets,
-				      NULL,NULL,NULL,NULL,NULL);
-	}
-	xfree(usedChips);
-    }
     if (devSections)
 	xfree(devSections);
     return foundScreen;
@@ -594,8 +600,11 @@ GenericPreInit(ScrnInfoPtr pScreenInfo, int flags)
         for (i = 0;  i < pScreenInfo->numClocks;  i++)
             pScreenInfo->clock[i] = pEnt->device->clock[i];
         From = X_CONFIG;
-    }
-    else
+    } else  if (xf86ReturnOptValBool(GenericOptions,OPTION_VGA_CLOCKS,FALSE)) {
+        pScreenInfo->numClocks = 2;
+        pScreenInfo->clock[0] = 25175;
+        pScreenInfo->clock[1] = 28322;
+    } else
     {
         xf86GetClocks(pScreenInfo, 4, GenericClockSelect, GenericProtect,
             GenericBlankScreen, VGAHW_GET_IOBASE() + 0x0A, 0x08, 1, 28322);

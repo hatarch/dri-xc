@@ -9,7 +9,7 @@
 <date>3 March 2000
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Status.sgml,v 1.15 2000/03/03 21:28:10 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Status.sgml,v 1.17 2000/06/19 15:00:54 tsi Exp $
 </ident>
 
 <abstract>
@@ -133,15 +133,16 @@ dependencies/limitations, other architectures known to work on
 	
 <tag>&relvers;:</tag>
 	Accelerated support is provided for the Rage 128 chips by the
-	"r128" driver.  Unaccelerated support is provided for all of the
-	others except the Mach8 and some early Mach32 chips by the "ati"
-	driver.
+	"r128" driver.  Accelerated support is provided for the Mach64
+	Rage variants by the "ati" driver.  Unaccelerated support is
+	provided for all of the others except the Mach8 and some early
+	Mach32 chips by the "ati" driver.
 
 <tag>Summary:</tag>
 	All chips supported in &legacyvers; are supported in &relvers;
 	except for Mach8 and some old Mach32 chips.  The support in
 	&relvers; is, however, unaccelerated for all chips except the
-	Rage 128.
+	Mach64, Rage and Rage 128 variants.
 
 </descrip>
 
@@ -428,13 +429,13 @@ dependencies/limitations, other architectures known to work on
 <descrip>
 <tag>&legacyvers;:</tag>
 	Support (accelerated) for the NV1, Riva 128, 128ZX, TNT, TNT2
-	(Ultra, Vanta, M64), GeForce (DDR) and Quadro is provided by
+	(Ultra, Vanta, M64), GeForce (DDR, 256) and Quadro is provided by
 	the XF86_SVGA server and the nv driver.
 
 <tag>&relvers;:</tag>
 	Support (accelerated) for the Riva 128, 128ZX, TNT, TNT2 (Ultra,
-	Vanta, M64), GeForce (DDR) and Quadro is provided by the XF86_SVGA
-	server and the nv driver.
+	Vanta, M64), GeForce (DDR, 256) and Quadro is provided by
+	the nv driver.
 
 <tag>Summary:</tag>
 	All chipsets supported in &legacyvers; except the NV1 are also
@@ -592,7 +593,8 @@ dependencies/limitations, other architectures known to work on
 	has not been ported.
 
 <tag>Summary:</tag>
-	No SMI chips are supported in &relvers;.
+	No SMI chips are supported in &relvers;, but the fbdev driver is
+	reported to work on Linux.
 
 </descrip>
 

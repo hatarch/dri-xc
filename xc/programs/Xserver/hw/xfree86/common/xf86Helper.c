@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Helper.c,v 1.83 2000/03/06 19:07:15 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Helper.c,v 1.94 2000/06/20 05:08:44 dawes Exp $ */
 
 /*
  * Copyright (c) 1997-1998 by The XFree86 Project, Inc.
@@ -27,6 +27,8 @@
 #include "xf86Xinput.h"
 #include "xf86InPriv.h"
 #include "mivalidate.h"
+#include "xf86RAC.h"
+#include "xf86Bus.h"
 
 /* For xf86GetClocks */
 #if defined(CSRG_BASED) || defined(MACH386)
@@ -62,11 +64,13 @@ xf86AddDriver(DriverPtr driver, pointer module, int flags)
 void
 xf86DeleteDriver(int drvIndex)
 {
-    if (xf86DriverList[drvIndex] && xf86DriverList[drvIndex]->module)
-	UnloadModule(xf86DriverList[drvIndex]->module);
-    xf86DriverList[drvIndex] = NULL;
+    if (xf86DriverList[drvIndex]
+	&& (!xf86DriverHasEntities(xf86DriverList[drvIndex]))) {
+	if (xf86DriverList[drvIndex]->module)
+	    UnloadModule(xf86DriverList[drvIndex]->module);
+	xf86DriverList[drvIndex] = NULL;
+    }
 }
-
 
 /* Add a pointer to a new InputDriverRec to xf86InputDriverList */
 
@@ -1448,6 +1452,7 @@ xf86MatchDevice(const char *drivername, GDevPtr **driversectlist)
     static char *     drivernames[MAXDRIVERS];
     static GDevPtr *  devices[MAXDRIVERS];
     static int	      count[MAXDRIVERS];
+    GDevPtr           gdp;
     confScreenPtr screensecptr;
     int i,j;
 
@@ -1522,6 +1527,22 @@ xf86MatchDevice(const char *drivername, GDevPtr **driversectlist)
             devices[i][count[i]++] = screensecptr->device;
         }
     }
+
+    /* Then handle the inactive devices */
+    j = 0;
+    while (xf86ConfigLayout.inactives[j].identifier) {
+	gdp = &xf86ConfigLayout.inactives[j];
+	if (gdp->driver && !gdp->claimed &&
+	    !xf86NameCmp(gdp->driver,drivername)) {
+	    /* we have a matching driver that wasn't claimed yet */
+	    gdp->claimed = TRUE;
+	    devices[i] =
+		xnfrealloc(devices[i], (count[i] + 2) * sizeof(GDevPtr));
+	    devices[i][count[i]++] = gdp;
+	}
+	j++;
+    }
+    
 #if 0
     /*
      * XXX The parser won't let devices with no Driver name through, so
@@ -1565,7 +1586,8 @@ struct Inst {
     GDevPtr		dev;
     Bool		foundHW;  /* PCIid in list of supported chipsets */
     Bool		claimed;  /* BusID matches with a device section */
-    int             chip;
+    int 		chip;
+    int 		screen;
 };
 
 int
@@ -1583,6 +1605,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 	Bool		foundHW;  /* PCIid in list of supported chipsets */
 	Bool		claimed;  /* BusID matches with a device section */
         int             chip;
+        int		screen;
     } *instances = NULL;
     int numClaimedInstances = 0;
     int allocatedInstances = 0;
@@ -1608,6 +1631,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 	            instances[allocatedInstances - 1].claimed = FALSE;
 	            instances[allocatedInstances - 1].foundHW = TRUE;
 		    instances[allocatedInstances - 1].chip = id->numChipset;
+		    instances[allocatedInstances - 1].screen = 0;
 		    numFound++;
 	        }
 	    }
@@ -1624,6 +1648,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 		    instances[allocatedInstances - 1].claimed = FALSE;
 		    instances[allocatedInstances - 1].foundHW = TRUE;
 		    instances[allocatedInstances - 1].chip = id->numChipset;
+		    instances[allocatedInstances - 1].screen = 0;
 		    numFound++;
 		}
 	    }
@@ -1639,6 +1664,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 		instances[allocatedInstances - 1].dev = NULL;
 		instances[allocatedInstances - 1].claimed = FALSE;
 		instances[allocatedInstances - 1].foundHW = FALSE;
+	        instances[allocatedInstances - 1].screen = 0;
 
 		/* Check if the chip type is listed in the chipsets table */
 		for (id = PCIchipsets; id->PCIid != -1; id++) {
@@ -1693,6 +1719,36 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
     ErrorF("%s instances found: %d\n", driverName, allocatedInstances);
 #endif
 
+   /*
+    * Check for devices that need duplicated instances.  This is required
+    * when there is more than one screen per entity.
+    *
+    * XXX This currently doesn't work for cases where the BusID isn't
+    * specified explicitly in the config file.
+    */
+
+    for (j = 0; j < numDevs; j++) {
+        if (devList[j]->screen > 0 && devList[j]->busID 
+	    && *devList[j]->busID) {
+	    for (i = 0; i < allocatedInstances; i++) {
+	        pPci = instances[i].pci;
+	        if (xf86ComparePciBusString(devList[j]->busID, pPci->bus,
+					    pPci->device,
+					    pPci->func)) {
+		    allocatedInstances++;
+		    instances = xnfrealloc(instances,
+					   allocatedInstances * 
+					   sizeof(struct Inst));
+		    instances[allocatedInstances - 1] = instances[i];
+		    instances[allocatedInstances - 1].screen =
+		      				devList[j]->screen;
+		    numFound++;
+		    break;
+		}
+	    }
+	}
+    }
+
     for (i = 0; i < allocatedInstances; i++) {
 	pPci = instances[i].pci;
 	devBus = NULL;
@@ -1701,13 +1757,15 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 	    if (devList[j]->busID && *devList[j]->busID) {
 		if (xf86ComparePciBusString(devList[j]->busID, pPci->bus,
 					   pPci->device,
-					   pPci->func)) {
+					   pPci->func) &&
+		    devList[j]->screen == instances[i].screen) {
+		   
 		    if (devBus)
-			xf86MsgVerb(X_WARNING,0,
+                        xf86MsgVerb(X_WARNING,0,
 			    "%s: More than one matching Device section for "
-			    "instance (BusID: %s) found: %s\n",
-			    driverName,devList[j]->identifier,
-			    devList[j]->busID);
+			    "instances\n\t(BusID: %s) found: %s\n",
+			    driverName, devList[j]->busID,
+			    devList[j]->identifier);
 		    else
 			devBus = devList[j];
 		} 
@@ -1831,7 +1889,18 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 	if (!instances[i].claimed)
 	    continue;
 	pPci = instances[i].pci;
-	if (!xf86CheckPciSlot(pPci->bus, pPci->device, pPci->func))
+
+
+        /*
+	 * Allow the same entity to be used more than once for devices with
+	 * multiple screens per entity.  This assumes implicitly that there
+	 * will be a screen == 0 instance.
+	 *
+	 * XXX Need to make sure that two different drivers don't claim
+	 * the same screen > 0 instance.
+	 */
+        if (instances[i].screen == 0 &&
+	    !xf86CheckPciSlot(pPci->bus, pPci->device, pPci->func))
 	    continue;
 
 #ifdef DEBUG
@@ -1847,6 +1916,20 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 			       pPci->func,drvp,	instances[i].chip,
 			       instances[i].dev,instances[i].dev->active ?
 			       TRUE : FALSE);
+        if (retEntities[numFound - 1] == -1 && instances[i].screen > 0) {
+	    for (j = 0; j < xf86NumEntities; j++) {
+	        EntityPtr pEnt = xf86Entities[j];
+	        if (pEnt->busType != BUS_PCI)
+		    continue;
+	        if (pEnt->pciBusId.bus == pPci->bus &&
+		    pEnt->pciBusId.device == pPci->device &&
+		    pEnt->pciBusId.func == pPci->func) {
+		    retEntities[numFound - 1] = j;
+		    xf86AddDevToEntity(j, instances[i].dev);
+		    break;
+		}
+	    }
+	}
     }
     xfree(instances);
     if (numFound > 0) {
@@ -2208,6 +2291,22 @@ xf86IsPc98()
 #endif
 }
 
+pointer
+xf86LoadDrvSubModule(DriverPtr drv, const char *name)
+{
+#ifdef XFree86LOADER
+    pointer ret;
+    int errmaj = 0, errmin = 0;
+
+    ret = LoadSubModule(drv->module, name, NULL, NULL, NULL, NULL,
+			&errmaj, &errmin);
+    if (!ret)
+	LoaderErrorMsg(NULL, name, errmaj, errmin);
+    return ret;
+#else
+    return (pointer)1;
+#endif
+}
 
 pointer
 xf86LoadSubModule(ScrnInfoPtr pScrn, const char *name)
@@ -2223,6 +2322,18 @@ xf86LoadSubModule(ScrnInfoPtr pScrn, const char *name)
     return ret;
 #else
     return (pointer)1;
+#endif
+}
+
+void
+xf86UnloadSubModule(pointer mod)
+{
+    /*
+     * This is disabled for now.  The loader isn't smart enough yet to undo
+     * relocations.
+     */
+#if defined(XFree86LOADER) && 0
+    UnloadSubModule(mod);
 #endif
 }
 
@@ -2323,14 +2434,18 @@ static OptionInfoRec BSOptions[] = {
    { -1,                   NULL,           OPTV_NONE,    {0}, FALSE }
 };
 
+#define nBSOptions (sizeof(BSOptions) / sizeof(BSOptions[0]))
+
 void 
 xf86SetBackingStore(ScreenPtr pScreen)
 {
     Bool useBS = FALSE;
     MessageType from = X_DEFAULT;
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+    OptionInfoRec options[nBSOptions];
 
-    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, BSOptions);
+    (void)memcpy(options, BSOptions, sizeof(BSOptions));
+    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, options);
 
     /* check for commandline option here */
     if (xf86bsEnableFlag) {
@@ -2340,7 +2455,7 @@ xf86SetBackingStore(ScreenPtr pScreen)
 	from = X_CMDLINE;
 	useBS = FALSE;
     } else {
-	if (xf86GetOptValBool(BSOptions, OPTION_BACKING_STORE, &useBS))
+	if (xf86GetOptValBool(options, OPTION_BACKING_STORE, &useBS))
 	    from = X_CONFIG;
     }
     pScreen->backingStoreSupport = useBS ? Always : NotUseful;
@@ -2359,21 +2474,32 @@ static OptionInfoRec SMOptions[] = {
    { -1,                   NULL,           OPTV_NONE,    {0}, FALSE }
 };
 
+#define nSMOptions (sizeof(SMOptions) / sizeof(SMOptions[0]))
+
 void 
 xf86SetSilkenMouse (ScreenPtr pScreen)
 {
     Bool useSM = TRUE;
     MessageType from = X_DEFAULT;
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+    OptionInfoRec options[nSMOptions];
 
-    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, SMOptions);
-
+    (void)memcpy(options, SMOptions, sizeof(SMOptions));
+    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, options);
+    
     /* check for commandline option here */
-    if (xf86silkenMouseDisableFlag) {
-	from = X_CMDLINE;
+    /* disable if screen shares resources */
+    if (((pScrn->racMemFlags & RAC_CURSOR) && 
+	 !xf86NoSharedResources(pScrn->scrnIndex,MEM)) ||
+	((pScrn->racIoFlags & RAC_CURSOR) && 
+	 !xf86NoSharedResources(pScrn->scrnIndex,IO))) {
+	useSM = FALSE;
+	from = X_PROBED;
+    } else if (xf86silkenMouseDisableFlag) {
+        from = X_CMDLINE;
 	useSM = FALSE;
     } else {
-	if (xf86GetOptValBool(SMOptions, OPTION_SILKEN_MOUSE, &useSM))
+	if (xf86GetOptValBool(options, OPTION_SILKEN_MOUSE, &useSM))
 	    from = X_CONFIG;
     }
     /*
@@ -2420,24 +2546,32 @@ xf86FindXvOptions(int scrnIndex, int adaptor_index, char *port_name,
 
 /* new RAC */
 /*
- * xf86ConfigActiveIsa/PciEntity() -- These helper functions assign an
+ * xf86ConfigIsa/PciEntity() -- These helper functions assign an
  * active entity to a screen, registers its fixed resources, assign
  * special enter/leave functions and their private scratch area to
  * this entity, take the dog for a walk...
  */
-Bool
-xf86ConfigActiveIsaEntity(ScrnInfoPtr pScrn, int entityIndex,
+ScrnInfoPtr
+xf86ConfigIsaEntity(ScrnInfoPtr pScrn, int scrnFlag, int entityIndex,
 			  IsaChipsets *i_chip, resList res, EntityProc init,
 			  EntityProc enter, EntityProc leave, pointer private)
 {
     IsaChipsets *i_id;
     EntityInfoPtr pEnt = xf86GetEntityInfo(entityIndex);
     
-    if (!pEnt->active || !(pEnt->location.type == BUS_ISA)) {
+    if (!(pEnt->location.type == BUS_ISA)) {
 	xfree(pEnt);
-	return FALSE;
+	return pScrn;
     }
-    
+
+    if (!pEnt->active) {
+	xf86ConfigIsaEntityInactive(pEnt, i_chip, res, init,  enter,
+				    leave,  private);
+	return pScrn;
+    }
+
+    if (!pScrn)
+	pScrn = xf86AllocateScreen(pEnt->driver,scrnFlag); 
     xf86AddEntityToScreen(pScrn,entityIndex);
 
     if (i_chip) {
@@ -2448,26 +2582,38 @@ xf86ConfigActiveIsaEntity(ScrnInfoPtr pScrn, int entityIndex,
     }
     xfree(pEnt);
     xf86ClaimFixedResources(res,entityIndex);
-    if (!xf86SetEntityFuncs(entityIndex,init,enter,leave,private)) 
-	return FALSE;
+    xf86SetEntityFuncs(entityIndex,init,enter,leave,private);
 
-    return TRUE;
+    return pScrn;
 }
 
-Bool
-xf86ConfigActivePciEntity(ScrnInfoPtr pScrn, int entityIndex,
+ScrnInfoPtr
+xf86ConfigPciEntity(ScrnInfoPtr pScrn, int scrnFlag, int entityIndex,
 			  PciChipsets *p_chip, resList res, EntityProc init,
 			  EntityProc enter, EntityProc leave, pointer private)
 {
     PciChipsets *p_id;
     EntityInfoPtr pEnt = xf86GetEntityInfo(entityIndex);
 
-    if (!pEnt->active || !(pEnt->location.type == BUS_PCI)) {
+    if (!(pEnt->location.type == BUS_PCI)) {
 	xfree(pEnt);
-	return FALSE;
+	return pScrn;
+    }
+    if (!pEnt->active) {
+	xf86ConfigPciEntityInactive(pEnt, p_chip, res, init,  enter,
+				    leave,  private);
+	return pScrn;
+    }
+
+    if (!pScrn)
+	pScrn = xf86AllocateScreen(pEnt->driver,scrnFlag);
+    if (xf86IsEntitySharable(entityIndex)) {
+        xf86SetEntityShared(entityIndex);
     }
     xf86AddEntityToScreen(pScrn,entityIndex);
-    
+    if (xf86IsEntityShared(entityIndex)) {
+        return pScrn;
+    }
     if (p_chip) {
 	for (p_id = p_chip; p_id->numChipset != -1; p_id++) {
 	    if (pEnt->chipset == p_id->numChipset) break;
@@ -2477,9 +2623,72 @@ xf86ConfigActivePciEntity(ScrnInfoPtr pScrn, int entityIndex,
     xfree(pEnt);
 
     xf86ClaimFixedResources(res,entityIndex);
-    if (!xf86SetEntityFuncs(entityIndex,init,enter,leave,private))
-	return FALSE;
+    xf86SetEntityFuncs(entityIndex,init,enter,leave,private);
 
+    return pScrn;
+}
+
+/*
+ *
+ *  OBSOLETE ! xf86ConfigActiveIsaEntity() and xf86ConfigActivePciEntity()
+ *             are obsolete functions. They the are likely to be removed
+ *             Don't use!
+ */
+Bool
+xf86ConfigActiveIsaEntity(ScrnInfoPtr pScrn, int entityIndex,
+                          IsaChipsets *i_chip, resList res, EntityProc init,
+                          EntityProc enter, EntityProc leave, pointer private)
+{
+    IsaChipsets *i_id;
+    EntityInfoPtr pEnt = xf86GetEntityInfo(entityIndex);
+ 
+    if (!pEnt->active || !(pEnt->location.type == BUS_ISA)) {
+        xfree(pEnt);
+        return FALSE;
+    }
+ 
+    xf86AddEntityToScreen(pScrn,entityIndex);
+ 
+    if (i_chip) {
+        for (i_id = i_chip; i_id->numChipset != -1; i_id++) {
+            if (pEnt->chipset == i_id->numChipset) break;
+        }
+        xf86ClaimFixedResources(i_id->resList,entityIndex);
+    }
+    xfree(pEnt);
+    xf86ClaimFixedResources(res,entityIndex);
+    if (!xf86SetEntityFuncs(entityIndex,init,enter,leave,private))
+        return FALSE;
+ 
+    return TRUE;
+}
+ 
+Bool
+xf86ConfigActivePciEntity(ScrnInfoPtr pScrn, int entityIndex,
+                          PciChipsets *p_chip, resList res, EntityProc init,
+                          EntityProc enter, EntityProc leave, pointer private)
+{
+    PciChipsets *p_id;
+    EntityInfoPtr pEnt = xf86GetEntityInfo(entityIndex);
+ 
+    if (!pEnt->active || !(pEnt->location.type == BUS_PCI)) {
+        xfree(pEnt);
+        return FALSE;
+    }
+    xf86AddEntityToScreen(pScrn,entityIndex);
+ 
+    if (p_chip) {
+        for (p_id = p_chip; p_id->numChipset != -1; p_id++) {
+            if (pEnt->chipset == p_id->numChipset) break;
+        }
+        xf86ClaimFixedResources(p_id->resList,entityIndex);
+    }
+    xfree(pEnt);
+ 
+    xf86ClaimFixedResources(res,entityIndex);
+    if (!xf86SetEntityFuncs(entityIndex,init,enter,leave,private))
+        return FALSE;
+ 
     return TRUE;
 }
 

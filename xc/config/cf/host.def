@@ -2,7 +2,7 @@
 #define DefaultGcc2i386Opt -g -O2
 #define LibraryCDebugFlags -g -O2
 #define BuildServersOnly YES
-#define XF86CardDrivers vga tdfx i810 mga r128 glint
+#define XF86CardDrivers tdfx
 #define LinuxDistribution LinuxRedHat
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \

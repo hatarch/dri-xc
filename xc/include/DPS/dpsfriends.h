@@ -35,6 +35,7 @@
  * 
  * Author:  Adobe Systems Incorporated
  */
+/* $XFree86: xc/include/DPS/dpsfriends.h,v 1.3 2000/06/07 22:02:56 tsi Exp $ */
 
 #ifndef	DPSFRIENDS_H
 #define	DPSFRIENDS_H
@@ -130,31 +131,33 @@ typedef enum {
   dps_tInt,	dps_tUInt,
   dps_tLong,	dps_tULong } DPSDefinedType;
   
+struct _t_DPSContextRec;
+
   /* Enumerates the C data types that can be used to describe wrap
      parameters. */
 
-typedef void (*DPSContextProc)(/*
+typedef void (*DPSContextProc)(
 			       struct _t_DPSContextRec *ctxt
-*/);
+);
 
-typedef void (*DPSContextBufProc)(/*
+typedef void (*DPSContextBufProc)(
 				  struct _t_DPSContextRec *ctxt, char *buf,
 				  unsigned int count
-*/);
+);
 
-typedef void (*DPSContextTypedArrayProc)(/*
+typedef void (*DPSContextTypedArrayProc)(
 					 struct _t_DPSContextRec *ctxt,
 					 DPSDefinedType type,
 					 char *array, unsigned int length
-*/);
+);
 
-typedef void (*DPSWriteNumStringProc)(/*
-				         struct _t_DPSContextRec ctxt,
+typedef void (*DPSWriteNumStringProc)(
+				         struct _t_DPSContextRec *ctxt,
 					 DPSDefinedType type,
 					 const void *array,
 					 unsigned int count,
 					 int scale
-*/);
+);
 
 typedef struct {
   DPSContextBufProc BinObjSeqWrite;
@@ -227,9 +230,11 @@ typedef struct {
 
   /* The DPSProcsRec may be extended to include system-specific items */
 
-typedef void (*DPSSpaceProc)(/*
+struct _t_DPSSpaceRec;
+
+typedef void (*DPSSpaceProc)(
 			     struct _t_DPSSpaceRec *space
-*/);
+);
 
 typedef struct {
   DPSSpaceProc DestroySpace;
@@ -270,14 +275,16 @@ typedef struct _t_DPSContextExtensionRec {
   struct _t_DPSContextExtensionRec *next;
 } DPSContextExtensionRec;
 
+struct _t_DPSContextRec;
+
 typedef struct _t_DPSContextRec {
   char *priv;
   DPSSpace space;
   DPSProgramEncoding programEncoding;
   DPSNameEncoding nameEncoding;
   DPSProcs procs;
-  void (*textProc)();
-  void (*errorProc)();
+  void (*textProc)(struct _t_DPSContextRec *, char *, long unsigned);
+  void (*errorProc)(struct _t_DPSContextRec *, int, long unsigned, long unsigned);
   DPSResults resultTable;
   unsigned int resultTableLength;
   struct _t_DPSContextRec *chainParent, *chainChild;
@@ -390,25 +397,6 @@ typedef struct {
 
 /*=== PROCEDURES ===*/
 
-#ifdef _NO_PROTO
-
-extern void DPSAwaitReturnValues();
-extern void DPSUpdateNameMap();
-extern void DPSBinObjSeqWrite();
-extern DPSContext DPSPrivCurrentContext();
-extern void DPSWriteStringChars();
-extern void DPSWriteNumString();
-extern void DPSWriteTypedObjectArray();
-extern void DPSSetResultTable();
-extern void DPSMapNames();
-extern char *DPSNameFromIndex();
-extern DPSContextExtensionRec *DPSGetContextExtensionRec();
-extern void DPSAddContextExtensionRec();
-extern DPSContextExtensionRec *DPSRemoveContextExtensionRec();
-extern int DPSGenerateExtensionRecID();
-
-#else /* _NO_PROTO */
-
 #if defined(__cplusplus) || defined(c_plusplus)
 extern "C" {
 #endif
@@ -419,7 +407,7 @@ extern void DPSUpdateNameMap(DPSContext ctxt);
   
 extern void DPSBinObjSeqWrite(DPSContext ctxt, char *buf, unsigned int count);
   
-extern DPSContext DPSPrivCurrentContext();
+extern DPSContext DPSPrivCurrentContext(void);
     
 extern void DPSWriteStringChars(DPSContext ctxt, char *buf,
 				unsigned int count);
@@ -472,14 +460,12 @@ extern DPSContextExtensionRec *DPSRemoveContextExtensionRec(DPSContext ctxt,
 
   /* This procedure removes a context extension record */
 
-extern int DPSGenerateExtensionRecID();
+extern int DPSGenerateExtensionRecID(void);
 
   /* This procedure generates a unique extension record id. */
 
 #if defined(__cplusplus) || defined(c_plusplus)
 }
 #endif
-
-#endif /* _NO_PROTO */
 
 #endif /* DPSFRIENDS_H */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Layout.c,v 1.11 2000/01/26 02:00:51 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Layout.c,v 1.12 2000/04/04 22:36:54 dawes Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -85,7 +85,7 @@ parseLayoutSection (void)
 			{
 				XF86ConfInactivePtr iptr;
 
-				iptr = xf86confmalloc (sizeof (XF86ConfInactiveRec));
+				iptr = xf86confcalloc (1, sizeof (XF86ConfInactiveRec));
 				iptr->list.next = NULL;
 				if (xf86GetToken (NULL) != STRING)
 					Error (INACTIVE_MSG, NULL);
@@ -98,7 +98,7 @@ parseLayoutSection (void)
 			{
 				XF86ConfAdjacencyPtr aptr;
 
-				aptr = xf86confmalloc (sizeof (XF86ConfAdjacencyRec));
+				aptr = xf86confcalloc (1, sizeof (XF86ConfAdjacencyRec));
 				aptr->list.next = NULL;
 				aptr->adj_scrnum = -1;
 				aptr->adj_where = CONF_ADJ_OBSOLETE;
@@ -205,7 +205,7 @@ parseLayoutSection (void)
 			{
 				XF86ConfInputrefPtr iptr;
 
-				iptr = xf86confmalloc (sizeof (XF86ConfInputrefRec));
+				iptr = xf86confcalloc (1, sizeof (XF86ConfInputrefRec));
 				iptr->list.next = NULL;
 				iptr->iref_option_lst = NULL;
 				if (xf86GetToken (NULL) != STRING)

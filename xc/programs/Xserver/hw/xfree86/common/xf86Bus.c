@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.c,v 1.44 2000/03/05 23:47:44 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.c,v 1.52 2000/06/30 17:15:10 dawes Exp $ */
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
  */
@@ -29,6 +29,7 @@
 /* Entity data */
 EntityPtr *xf86Entities = NULL;	/* Bus slots claimed by drivers */
 int xf86NumEntities = 0;
+static int xf86EntityPrivateCount = 0;
 BusAccPtr xf86BusAccInfo = NULL;
 
 xf86AccessRec AccessNULL = {NULL,NULL,NULL};
@@ -76,13 +77,16 @@ static void notifyStateChange(xf86NotifyState state);
 /*
  * Call the bus probes relevant to the architecture.
  *
- * The only one available so far is for PCI
+ * The only one available so far is for PCI and SBUS.
  */
 
 void
 xf86BusProbe(void)
 {
     xf86PciProbe();
+#ifdef __sparc__
+    xf86SbusProbe();
+#endif
 }
 
 /*
@@ -113,6 +117,8 @@ StringToBusType(const char* busID, const char **retID)
 	ret = BUS_PCI; 
     if (!xf86NameCmp(p, "isa"))
 	ret = BUS_ISA;
+    if (!xf86NameCmp(p, "sbus"))
+	ret = BUS_SBUS;
     if (ret != BUS_NONE)
 	if (retID)
 	    *retID = busID + strlen(p) + 1;
@@ -164,6 +170,8 @@ xf86AllocateEntity(void)
     xf86Entities = xnfrealloc(xf86Entities,
 			      sizeof(EntityPtr) * xf86NumEntities);
     xf86Entities[xf86NumEntities - 1] = xnfcalloc(1,sizeof(EntityRec));
+    xf86Entities[xf86NumEntities - 1]->entityPrivates =
+               xnfcalloc(sizeof(DevUnion) * xf86EntityPrivateCount, 1);
     return (xf86NumEntities - 1);
 }
 
@@ -240,12 +248,24 @@ xf86SetEntityFuncs(int entityIndex, EntityProc init, EntityProc enter,
     return TRUE;
 }
 
+Bool
+xf86DriverHasEntities(DriverPtr drvp)
+{
+    int i;
+    for (i = 0; i < xf86NumEntities; i++) {
+	if (xf86Entities[i]->driver == drvp) 
+	    return TRUE;
+    }
+    return FALSE;
+}
+
 void
 xf86AddEntityToScreen(ScrnInfoPtr pScrn, int entityIndex)
 {
     if (entityIndex == -1)
 	return;
-    if (xf86Entities[entityIndex]->inUse)
+    if (xf86Entities[entityIndex]->inUse &&
+	!(xf86Entities[entityIndex]->entityProp & IS_SHARED_ACCEL))
 	FatalError("Requested Entity already in use!\n");
 
     pScrn->numEntities++;
@@ -255,8 +275,31 @@ xf86AddEntityToScreen(ScrnInfoPtr pScrn, int entityIndex)
     xf86Entities[entityIndex]->access->next = pScrn->access;
     pScrn->access = xf86Entities[entityIndex]->access;
     xf86Entities[entityIndex]->inUse = TRUE;
+    pScrn->entityInstanceList = xnfrealloc(pScrn->entityInstanceList,
+				    pScrn->numEntities * sizeof(int));
+    pScrn->entityInstanceList[pScrn->numEntities - 1] = 0;
 }
 
+void
+xf86SetEntityInstanceForScreen(ScrnInfoPtr pScrn, int entityIndex, int instance)
+{
+    int i;
+
+    if (entityIndex == -1 || entityIndex >= xf86NumEntities)
+	return;
+
+    for (i = 0; i < pScrn->numEntities; i++) {
+	if (pScrn->entityList[i] == entityIndex) {
+	    pScrn->entityInstanceList[i] = instance;
+	    break;
+	}
+    }
+}
+
+/*
+ * XXX  This needs to be updated for the case where a single entity may have
+ * instances associated with more than one screen.
+ */
 ScrnInfoPtr
 xf86FindScreenForEntity(int entityIndex)
 {
@@ -328,6 +371,8 @@ xf86ClearEntityListForScreen(int scrnIndex)
 	xf86DeallocateResourcesForEntity(i, ResShared);
     }
     xfree(xf86Screens[scrnIndex]->entityList);
+    if (xf86Screens[scrnIndex]->entityInstanceList)
+       xfree(xf86Screens[scrnIndex]->entityInstanceList);
     if (xf86Screens[scrnIndex]->CurrentAccess->pIoAccess
 	== (EntityAccessPtr) xf86Screens[scrnIndex]->access)
 	xf86Screens[scrnIndex]->CurrentAccess->pIoAccess = NULL;
@@ -335,6 +380,7 @@ xf86ClearEntityListForScreen(int scrnIndex)
 	== (EntityAccessPtr) xf86Screens[scrnIndex]->access)
 	xf86Screens[scrnIndex]->CurrentAccess->pMemAccess = NULL;
     xf86Screens[scrnIndex]->entityList = NULL;
+    xf86Screens[scrnIndex]->entityInstanceList = NULL;
 }
 
 void
@@ -356,6 +402,25 @@ xf86DeallocateResourcesForEntity(int entityIndex, long type)
 }
 
 /*
+ * Add an extra device section (GDevPtr) to an entity.
+ */
+
+void
+xf86AddDevToEntity(int entityIndex, GDevPtr dev)
+{
+    EntityPtr pEnt;
+    
+    if (entityIndex >= xf86NumEntities)
+	return;
+    
+    pEnt = xf86Entities[entityIndex];
+    pEnt->numInstances++;
+    pEnt->devices = xnfrealloc(pEnt->devices,
+				pEnt->numInstances * sizeof(GDevPtr));
+    pEnt->devices[pEnt->numInstances - 1] = dev;
+}
+
+/*
  * xf86GetEntityInfo() -- This function hands information from the
  * EntityRec struct to the drivers. The EntityRec structure itself
  * remains invisible to the driver.
@@ -364,6 +429,7 @@ EntityInfoPtr
 xf86GetEntityInfo(int entityIndex)
 {
     EntityInfoPtr pEnt;
+    int i;
     
     if (entityIndex >= xf86NumEntities)
 	return NULL;
@@ -374,9 +440,44 @@ xf86GetEntityInfo(int entityIndex)
     pEnt->active = xf86Entities[entityIndex]->active;
     pEnt->chipset = xf86Entities[entityIndex]->chipset;
     pEnt->resources = xf86Entities[entityIndex]->resources;
-    pEnt->device = xf86Entities[entityIndex]->device;
+    pEnt->driver = xf86Entities[entityIndex]->driver;
+    if (xf86Entities[entityIndex]->devices[0]) {
+	for (i = 0; i < xf86Entities[entityIndex]->numInstances; i++)
+	    if (xf86Entities[entityIndex]->devices[i]->screen == 0)
+	        break;
+	pEnt->device = xf86Entities[entityIndex]->devices[i];
+    } else
+	pEnt->device = NULL;
     
     return pEnt;
+}
+
+int
+xf86GetNumEntityInstances(int entityIndex)
+{
+    if (entityIndex >= xf86NumEntities)
+	return -1;
+    
+    return xf86Entities[entityIndex]->numInstances;
+}
+
+GDevPtr
+xf86GetDevFromEntity(int entityIndex, int instance)
+{
+    int i;
+  
+    /* We might not use AddDevtoEntity */
+    if (!xf86Entities[entityIndex]->devices[0])
+	return NULL;
+
+    if (entityIndex >= xf86NumEntities ||
+	instance >= xf86Entities[entityIndex]->numInstances)
+	return NULL;
+    
+    for (i = 0; i < xf86Entities[entityIndex]->numInstances; i++)
+	if (xf86Entities[entityIndex]->devices[i]->screen == instance)
+	    break;
+    return xf86Entities[entityIndex]->devices[i];
 }
 
 /*
@@ -723,8 +824,8 @@ xf86SetCurrentAccess(Bool Enable, ScrnInfoPtr pScrn)
 }
 
 void
-xf86SetAccessFuncs(EntityInfoPtr pEnt, xf86AccessPtr p_io, xf86AccessPtr p_mem,
-		   xf86AccessPtr p_io_mem, xf86AccessPtr *ppAccessOld)
+xf86SetAccessFuncs(EntityInfoPtr pEnt, xf86SetAccessFuncPtr funcs,
+		   xf86SetAccessFuncPtr oldFuncs)
 {
     AccessFuncPtr rac;
 
@@ -733,16 +834,16 @@ xf86SetAccessFuncs(EntityInfoPtr pEnt, xf86AccessPtr p_io, xf86AccessPtr p_mem,
 
     rac = xf86Entities[pEnt->index]->rac;
 
-    if (p_mem == p_io_mem && p_mem && p_io)
+    if (funcs->mem == funcs->io_mem && funcs->mem && funcs->io)
 	xf86Entities[pEnt->index]->entityProp |= NO_SEPARATE_MEM_FROM_IO;
-    if (p_io == p_io_mem && p_mem && p_io)
+    if (funcs->io == funcs->io_mem && funcs->mem && funcs->io)
 	xf86Entities[pEnt->index]->entityProp |= NO_SEPARATE_IO_FROM_MEM;
     
-    rac->mem_new = p_mem;
-    rac->io_new = p_io;
-    rac->io_mem_new = p_io_mem;
+    rac->mem_new = funcs->mem;
+    rac->io_new = funcs->io;
+    rac->io_mem_new = funcs->io_mem;
     
-    rac->old = ppAccessOld;
+    rac->old = oldFuncs;
 }
 
 /*
@@ -971,7 +1072,8 @@ needCheck(resPtr pRes, long type, int entityIndex, xf86State state)
  * function call.
  */
 static memType
-checkConflict(resRange *rgp, resPtr pRes, int entityIndex, xf86State state)
+checkConflict(resRange *rgp, resPtr pRes, int entityIndex,
+	      xf86State state, Bool ignoreIdentical)
 {
     memType ret;
     
@@ -987,9 +1089,12 @@ checkConflict(resRange *rgp, resPtr pRes, int entityIndex, xf86State state)
 			rgp->rEnd,rgp->rBegin);
 		return 0;
 	    }
-	    if ((ret = checkConflictBlock(rgp, pRes)))
-		return ret;
-	    break;
+	    if ((ret = checkConflictBlock(rgp, pRes))) {
+		if (!ignoreIdentical || (rgp->rBegin != pRes->block_begin)
+		    || (rgp->rEnd != pRes->block_end))
+		    return ret;
+	    }
+    break;
 	case ResSparse:
 	    if ((rgp->rBase & rgp->rMask) != rgp->rBase) {
 		xf86Msg(X_ERROR,"sparse io range (base: 0x%lx  mask: 0x%lx)"
@@ -997,8 +1102,11 @@ checkConflict(resRange *rgp, resPtr pRes, int entityIndex, xf86State state)
 			rgp->rBase, rgp->rMask);
 		return 0;
 	    }
-	    if ((ret = checkConflictSparse(rgp, pRes)))
-		return ret;
+	    if ((ret = checkConflictSparse(rgp, pRes))) {
+		if (!ignoreIdentical || (rgp->rBase != pRes->sparse_base)
+		    || (rgp->rMask != pRes->sparse_mask))
+		    return ret;
+	    }
 	    break;
 	}
 	pRes = pRes->next;
@@ -1012,7 +1120,7 @@ checkConflict(resRange *rgp, resPtr pRes, int entityIndex, xf86State state)
 memType
 ChkConflict(resRange *rgp, resPtr res, xf86State state)
 {
-    return checkConflict(rgp, res, -2, state);
+    return checkConflict(rgp, res, -2, state,FALSE);
 }
 
 /*
@@ -1023,7 +1131,7 @@ ChkConflict(resRange *rgp, resPtr res, xf86State state)
 memType
 xf86ChkConflict(resRange *rgp, int entityIndex)
 {
-    return checkConflict(rgp, Acc, entityIndex, SETUP);
+    return checkConflict(rgp, Acc, entityIndex, SETUP,FALSE);
 }
 
 /*
@@ -1184,6 +1292,22 @@ xf86PrintResList(int verb, resPtr list)
 		    xf86ErrorFVerb(verb, "t");
 		if (list->res_type & ResBios)
 		    xf86ErrorFVerb(verb, "(B)");
+		if (list->res_type & ResBus)
+		    xf86ErrorFVerb(verb, "(b)");
+		if (list->res_type & ResOprMask) {
+		    switch (list->res_type & ResOprMask) {
+		    case ResUnusedOpr:
+			s = "(OprU)";
+			break;
+		    case ResDisableOpr:
+			s = "(OprD)";
+			break;
+		    default:
+			s = "(Opr?)";
+			break;
+		    }
+		    xf86ErrorFVerb(verb, "%s", s);
+		}
 		xf86ErrorFVerb(verb, "\n");
 		i++;
 	    }
@@ -1517,6 +1641,7 @@ xf86GetResourcesImplicitly(int entityIndex)
     switch (xf86Entities[entityIndex]->bus.type) {
     case BUS_ISA:
     case BUS_NONE:
+    case BUS_SBUS:
 	return NULL;
     case BUS_PCI:
 	return GetImplicitPciResources(entityIndex);
@@ -1548,6 +1673,7 @@ convertRange2Host(int entityIndex, resRange *pRange)
  * If list is NULL it tries to obtain resources implicitly. Function
  * returns a resPtr listing all resources not successfully registered.
  */
+
 resPtr
 xf86RegisterResources(int entityIndex, resList list, int access)
 {
@@ -1570,7 +1696,7 @@ xf86RegisterResources(int entityIndex, resList list, int access)
 	    range.type = (range.type & ~ResAccMask) | (access & ResAccMask);
 	}
  	range.type &= ~ResEstimated;	/* Not allowed for drivers */
-	if(xf86ChkConflict(&range,entityIndex)) 
+	if (checkConflict(&range, Acc, entityIndex, SETUP,TRUE)) 
 	    res = xf86AddResToList(res,&range,entityIndex);
 	else {
 	    Acc = xf86AddResToList(Acc,&range,entityIndex);
@@ -1755,6 +1881,7 @@ busTypeSpecific(EntityPtr pEnt, xf86State state, xf86AccessPtr *acc_mem,
     
     switch (pEnt->bus.type) {
     case BUS_ISA:
+    case BUS_SBUS:
 	    *acc_mem = *acc_io = *acc_mem_io = &AccessNULL;
 	    break;
 	break;
@@ -1830,48 +1957,47 @@ setAccess(EntityPtr pEnt, xf86State state)
     switch(pEnt->access->rt) {
     case IO:
 	pEnt->access->pAccess = acc_io;
-	if (org_io) {
-	    /* does the driver want the old access func? */
-	    if (pEnt->rac->old) {
-		/* give it to the driver, leave state disabled */
-		(*pEnt->rac->old) = org_io;
-	    } else if (org_io->AccessEnable) {
-		/* driver doesn't want it - enable generic access */
-		org_io->AccessEnable(org_io->arg);
-	    }
-	}
 	break;
     case MEM:
 	pEnt->access->pAccess = acc_mem;
-	if (org_mem) {
-	    /* does the driver want the old access func? */
-	    if (pEnt->rac->old) {
-		/* give it to the driver, leave state disabled */
-		(*pEnt->rac->old) = org_mem;
-	    } else if (org_mem->AccessEnable) {
-		/* driver doesn't want it - enable generic access */
-		org_mem->AccessEnable(org_mem->arg);
-	    }
-	}
 	break;
     case MEM_IO:
 	pEnt->access->pAccess = acc_mem_io;
-	if (org_mem_io) {
-	    /* does the driver want the old access func? */
-	    if (pEnt->rac->old) {
-		/* give it to the driver, leave state disabled */
-		(*pEnt->rac->old) = org_mem_io;
-	    } else if (org_mem_io->AccessEnable) {
-		/* driver doesn't want it - enable generic access */
-		org_mem_io->AccessEnable(org_mem_io->arg);
-	    }
-	}
 	break;
     default: /* no conflicts at all */
 	pEnt->access->pAccess =  NULL; /* remove from RAC */
-	if (pEnt->rac && pEnt->rac->old)
-	    (*pEnt->rac->old) = NULL;
 	break;
+    }
+
+    if (org_io) {
+	/* does the driver want the old access func? */
+	if (pEnt->rac->old) {
+	    /* give it to the driver, leave state disabled */
+	    pEnt->rac->old->io = org_io;
+	} else if (org_io->AccessEnable) {
+	    /* driver doesn't want it - enable generic access */
+	    org_io->AccessEnable(org_io->arg);
+	}
+    }
+    if (org_mem_io) {
+	/* does the driver want the old access func? */
+	if (pEnt->rac->old) {
+	    /* give it to the driver, leave state disabled */
+	    pEnt->rac->old->io_mem = org_mem_io;
+	} else if (org_mem_io->AccessEnable) {
+	    /* driver doesn't want it - enable generic access */
+	    org_mem_io->AccessEnable(org_mem_io->arg);
+	}
+    }
+    if (org_mem) {
+	/* does the driver want the old access func? */
+	if (pEnt->rac->old) {
+	    /* give it to the driver, leave state disabled */
+	    pEnt->rac->old->mem = org_mem;
+	} else if (org_mem->AccessEnable) {
+	    /* driver doesn't want it - enable generic access */
+	    org_mem->AccessEnable(org_mem->arg);
+	}
     }
 
     if (!(prop & NEED_MEM_SHARED)){
@@ -2115,7 +2241,8 @@ xf86ClaimFixedResources(resList list, int entityIndex)
 	    } else {
  		range.type |= ResEstimated;
  		if (!xf86ChkConflict(&range, entityIndex) &&
- 		    !checkConflict(&range, AccReducers, entityIndex, SETUP)) {
+ 		    !checkConflict(&range, AccReducers, entityIndex,
+				   SETUP, FALSE)) {
  		    range.type &= ~(ResEstimated | ResBios);
  		    AccReducers =
  			xf86AddResToList(AccReducers, &range, entityIndex);
@@ -2192,7 +2319,7 @@ checkRoutingForScreens(xf86State state)
 	    while (pAcc) {
 		if (pAcc->entityIndex == entityIndex)
 		    if (checkConflict(&pAcc->val,pResVGA,
-				      entityIndex,state)) {
+				      entityIndex,state,FALSE)) {
 			if (vga && vga != pEnt->busAcc) {
 			    xf86Msg(X_ERROR, "Screen %i needs vga routed to"
 				    "different buses - deleting\n",i);
@@ -2241,7 +2368,7 @@ xf86PostProbe(void)
 	xf86Entities[i]->resources = NULL;
 	resp_x = NULL;
 	while (resp) {
-	    if (! (val = checkConflict(&resp->val,acc,i,SETUP)))  {
+	    if (! (val = checkConflict(&resp->val,acc,i,SETUP,FALSE)))  {
  	        resp->res_type &= ~(ResBios); /* just used for chkConflict() */
 		tmp = resp_x;
 		resp_x = resp;
@@ -2250,7 +2377,7 @@ xf86PostProbe(void)
 #ifdef REDUCER
 	    } else {
 		resp->res_type |= ResEstimated;
- 		if (!checkConflict(&resp->val, acc, i, SETUP)) {
+ 		if (!checkConflict(&resp->val, acc, i, SETUP, FALSE)) {
  		    resp->res_type &= ~(ResEstimated | ResBios);
  		    tmp = AccReducers;
  		    AccReducers = resp;
@@ -2303,7 +2430,7 @@ checkRequiredResources(int entityIndex)
 	    range = pAcc->val;
 	    /*  ResAny to find conflicts with anything. */
 	    range.type = (range.type & ~ResAccMask) | ResAny | ResBios;
-	    if (checkConflict(&range,Acc,entityIndex,OPERATING))
+	    if (checkConflict(&range,Acc,entityIndex,OPERATING,FALSE))
 		switch (pAcc->res_type & ResPhysMask) {
 		case ResMem:
 		    pEnt->entityProp |= NEED_MEM_SHARED;
@@ -2434,15 +2561,11 @@ xf86PostScreenInit(void)
 	    flags = 0;
 	    if (needRACforMem) {
 		flags |= xf86Screens[i]->racMemFlags;
-#ifdef DEBUG
-		ErrorF("Screen %d is using RAC for mem\n", i);
-#endif
+		xf86ErrorFVerb(3, "Screen %d is using RAC for mem\n", i);
 	    }
 	    if (needRACforIo) {
 		flags |= xf86Screens[i]->racIoFlags;
-#ifdef DEBUG
-		ErrorF("Screen %d is using RAC for io\n", i);
-#endif
+		xf86ErrorFVerb(3, "Screen %d is using RAC for io\n", i);
 	    }
 	    
 #ifdef XFree86LOADER
@@ -2802,7 +2925,7 @@ xf86FindPrimaryDevice()
 static void
 CheckGenericGA()
 {
-#if !defined(__sparc__) && !defined(__powerpc__) /* FIXME ?? */
+#if !defined(__sparc__) && !defined(__powerpc__) && !defined(__mips__) /* FIXME ?? */
     CARD16 GenericIOBase = VGAHW_GET_IOBASE();
     CARD8 CurrentValue, TestValue;
 
@@ -2824,7 +2947,7 @@ CheckGenericGA()
 }
 
 Bool
-xf86NoSharedMem(int screenIndex)
+xf86NoSharedResources(int screenIndex,resType res)
 {
     int j;
     
@@ -2832,9 +2955,25 @@ xf86NoSharedMem(int screenIndex)
 	return TRUE;
 
     for (j = 0; j < xf86Screens[screenIndex]->numEntities; j++) {
+      switch (res) {
+      case IO:
+	if ( xf86Entities[xf86Screens[screenIndex]->entityList[j]]->entityProp
+	     & NEED_IO_SHARED)
+	  return FALSE;
+	break;
+      case MEM:
 	if ( xf86Entities[xf86Screens[screenIndex]->entityList[j]]->entityProp
 	     & NEED_MEM_SHARED)
-	    return FALSE;
+	  return FALSE;
+	break;
+      case MEM_IO:
+	if ( xf86Entities[xf86Screens[screenIndex]->entityList[j]]->entityProp
+	     & NEED_SHARED)
+	  return FALSE;
+	break;
+      case NONE:
+	break;
+      }
     }
     return TRUE;
 }
@@ -2904,3 +3043,122 @@ xf86QueueAsyncEvent(void (*func)(pointer),pointer arg)
     return TRUE;
 }
 #endif
+
+/* Multihead accel sharing accessor functions and entity Private handling */
+
+int
+xf86GetLastScrnFlag(int entityIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        return(xf86Entities[entityIndex]->lastScrnFlag);
+    } else {
+        return -1;
+    }
+}
+
+void
+xf86SetLastScrnFlag(int entityIndex, int scrnIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        xf86Entities[entityIndex]->lastScrnFlag = scrnIndex;
+    }
+}
+
+Bool
+xf86IsEntityShared(int entityIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        if(xf86Entities[entityIndex]->entityProp & IS_SHARED_ACCEL) {
+	    return TRUE;
+	}
+    }
+    return FALSE;
+}
+
+void
+xf86SetEntityShared(int entityIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        xf86Entities[entityIndex]->entityProp |= IS_SHARED_ACCEL;
+    }
+}
+
+Bool
+xf86IsEntitySharable(int entityIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        if(xf86Entities[entityIndex]->entityProp & ACCEL_IS_SHARABLE) {
+	    return TRUE;
+	}
+    }
+    return FALSE;
+}
+
+void
+xf86SetEntitySharable(int entityIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        xf86Entities[entityIndex]->entityProp |= ACCEL_IS_SHARABLE;
+    }
+}
+
+Bool
+xf86IsPrimInitDone(int entityIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        if(xf86Entities[entityIndex]->entityProp & SA_PRIM_INIT_DONE) {
+	    return TRUE;
+	}
+    }
+    return FALSE;
+}
+
+void
+xf86SetPrimInitDone(int entityIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        xf86Entities[entityIndex]->entityProp |= SA_PRIM_INIT_DONE;
+    }
+}
+
+void
+xf86ClearPrimInitDone(int entityIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        xf86Entities[entityIndex]->entityProp &= ~SA_PRIM_INIT_DONE;
+    }
+}
+
+
+/*
+ * Allocate a private in the entities.
+ */
+
+int
+xf86AllocateEntityPrivateIndex(void)
+{
+    int idx, i;
+    EntityPtr pEnt;
+    DevUnion *nprivs;
+
+    idx = xf86EntityPrivateCount++;
+    for (i = 0; i < xf86NumEntities; i++) {
+	pEnt = xf86Entities[i];
+	nprivs = xnfrealloc(pEnt->entityPrivates,
+			    xf86EntityPrivateCount * sizeof(DevUnion));
+	/* Zero the new private */
+	bzero(&nprivs[idx], sizeof(DevUnion));
+	pEnt->entityPrivates = nprivs;
+    }
+    return idx;
+}
+
+DevUnion *
+xf86GetEntityPrivate(int entityIndex, int privIndex)
+{
+    if (entityIndex >= xf86NumEntities || privIndex >= xf86EntityPrivateCount)
+	return NULL;
+
+    return &(xf86Entities[entityIndex]->entityPrivates[privIndex]);
+}
+

@@ -24,8 +24,7 @@ document as well.
   2.8  Image Writes
     2.8.1 The Direct Method
     2.8.2 The Indirect Method
-  2.9  Image Reads
-  2.10 Clipping
+  2.9 Clipping
 3)  The Pixmap Cache
 4)  Offscreen Pixmaps
 
@@ -651,8 +650,7 @@ void SubsequentDashedBresenhamLine(ScrnInfoPtr pScrn,
       are expected to require three times the amount of bits to be
       transferred so that 24bpp grayscale colors can be used with color
       expansion in 8bpp coprocessor mode. Each bit is expanded to 3
-      bits when writing the monochrome data. When definining this
-      flag, also define RGB_EQUAL.  
+      bits when writing the monochrome data.
 
 
  2.5.1 The Direct Method 
@@ -1331,12 +1329,7 @@ void SubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
     manipulate these buffers and then send the data to the accelerator.
 
 
-2.9  Image Reads
-
-	/* More to come */
-
-
-2.10 Clipping
+2.9 Clipping
 
     XAA supports hardware clipping rectangles.  To use clipping
     in this way it is expected that the graphics accelerator can
@@ -1435,4 +1428,4 @@ void DisableClipping (ScrnInfoPtr pScrn)
      pixmap with a particular dimension is allowed, then your driver will be
      expected to render primitives as large as that pixmap.  
 
-$XFree86: xc/programs/Xserver/hw/xfree86/xaa/XAA.HOWTO,v 1.10 1999/03/07 11:40:45 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/xaa/XAA.HOWTO,v 1.12 2000/04/12 14:44:42 tsi Exp $

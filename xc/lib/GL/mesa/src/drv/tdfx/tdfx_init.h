@@ -101,7 +101,7 @@ extern GLboolean tdfxInitHW(__DRIdrawablePrivate *driDrawPrivate,
                             tdfxContextPrivate *cPriv);
 
 extern void XMesaWindowMoved(void);
-extern void XMesaUpdateState(int windowMoved);
+extern void XMesaUpdateState();
 extern void XMesaSetSAREA(void);
 
 /* This is the private interface between Glide and DRI */
@@ -163,46 +163,13 @@ extern int prevLockLine;
                 if (__ret) drmGetLock(fd,context,0);                   \
         } while(0)
 
-#if 0
-/* Lock the hardware using the global current context */
-#define LOCK_HARDWARE() \
-  do { \
-    char __ret=0; \
-    __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv; \
-    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv; \
-    DEBUG_CHECK_LOCK(); \
-    DRM_CAS(&sPriv->pSAREA->lock, dPriv->driContextPriv->hHWContext, \
-	    DRM_LOCK_HELD|dPriv->driContextPriv->hHWContext, __ret); \
-    if (__ret) { \
-        int stamp; \
-	drmGetLock(sPriv->fd, dPriv->driContextPriv->hHWContext, 0); \
-        stamp=dPriv->lastStamp; \
-        XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv); \
-        if (*(dPriv->pStamp)!=stamp) XMesaUpdateState(GL_TRUE); \
-	else XMesaUpdateState(GL_FALSE); \
-    } \
-    DEBUG_LOCK(); \
-  } while (0)
-#else
-#define LOCK_HARDWARE() \
-  do { \
-    char __ret=0; \
-    __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv; \
-    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv; \
-    DEBUG_CHECK_LOCK(); \
-    DRM_CAS(&sPriv->pSAREA->lock, dPriv->driContextPriv->hHWContext, \
-	    DRM_LOCK_HELD|dPriv->driContextPriv->hHWContext, __ret); \
-    if (__ret) XMesaUpdateState(GL_FALSE); \
-    DEBUG_LOCK(); \
-  } while (0)
-#endif
+#define LOCK_HARDWARE() XMesaUpdateState()
 
 /* Unlock the hardware using the global current context */
 #define UNLOCK_HARDWARE() \
   do { \
     __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv; \
     __DRIscreenPrivate *sPriv = dPriv->driScreenPriv; \
-    /* XMesaSetSAREA(); */ \
     DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,  \
 	       dPriv->driContextPriv->hHWContext); \
     DEBUG_RESET(); \

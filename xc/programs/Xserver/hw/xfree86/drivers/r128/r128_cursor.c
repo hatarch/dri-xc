@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_cursor.c,v 1.6 2000/03/06 22:59:26 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_cursor.c,v 1.9 2000/06/17 00:27:32 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -141,7 +141,7 @@ static void R128LoadCursorImage(ScrnInfoPtr pScrn, unsigned char *image)
     OUTREG(R128_CRTC_GEN_CNTL, save & ~R128_CRTC_CUR_EN);
  
 #if X_BYTE_ORDER == X_BIG_ENDIAN
-    switch(info->pixel_bytes) {
+    switch(info->CurrentLayout.pixel_bytes) {
     case 4:
     case 3:
 	for (y = 0; y < 64; y++) {
@@ -274,7 +274,7 @@ Bool R128CursorInit(ScreenPtr pScreen)
     } else {
 	info->cursor_start    = R128_ALIGN((fbarea->box.x1
 					    + width * fbarea->box.y1)
-					   * info->pixel_bytes, 16);
+					   * info->CurrentLayout.pixel_bytes, 16);
 	info->cursor_end      = info->cursor_start + size;
     }
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprint.c,v 1.11 2000/03/07 16:13:35 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprint.c,v 1.13 2000/06/19 15:00:58 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -35,7 +35,6 @@
 void
 ATIPrintBIOS
 (
-    ATIPtr             pATI,
     const CARD8        *BIOS,
     const unsigned int Start,
     const unsigned int End
@@ -48,9 +47,9 @@ ATIPrintBIOS
     if (xf86GetVerbosity() <= 4)
         return;
 
-    memset(Printable, 0, SizeOf(Printable));
+    (void)memset(Printable, 0, SizeOf(Printable));
 
-    xf86ErrorFVerb(5, "\n BIOS data at 0x%08X:", Start + pATI->BIOSBase);
+    xf86ErrorFVerb(5, "\n BIOS data at offset 0x%08X:", Start);
 
     for (;  Index < ((End + (16U - 1U)) & ~(16U - 1U));  Index++)
     {
@@ -61,7 +60,7 @@ ATIPrintBIOS
                 if (Printable[0])
                     xf86ErrorFVerb(5, "  |%s|", Printable);
                 Char = Printable;
-                xf86ErrorFVerb(5, "\n 0x%08X: ", Index + pATI->BIOSBase);
+                xf86ErrorFVerb(5, "\n 0x%08X: ", Index);
             }
             xf86ErrorFVerb(5, " ");
         }
