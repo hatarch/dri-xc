@@ -102,6 +102,21 @@ typedef void (*mga_interp_func)( GLfloat t,
 #define MGA_BLEND_ENV_COLOR 0x1
 #define MGA_BLEND_MULTITEX  0x2
 
+struct mga_elt_tab {
+   void (*emit_unclipped_verts)( struct vertex_buffer *VB );
+
+   void (*build_tri_verts)( mgaContextPtr mmesa, 
+			    struct vertex_buffer *VB, 
+			    GLfloat *O, GLuint *elt );
+
+   void (*interp)( GLfloat t, GLfloat *O, 
+		   const GLfloat *I, const GLfloat *J );
+
+   void (*project_and_emit_verts)( mgaContextPtr mmesa,
+				   const GLfloat *verts,
+				   GLuint *elts,
+				   int nr );
+};
 
 struct mga_context_t {
 
@@ -209,6 +224,17 @@ struct mga_context_t {
    __DRIscreenPrivate *driScreen;
    mgaScreenPrivate *mgaScreen; 
    drm_mga_sarea_t *sarea;
+
+
+   /* New setupdma path
+    */
+   drmBufPtr elt_buf, retained_buf;
+   GLuint *first_elt, *next_elt;
+   GLfloat *next_vert;
+   GLuint next_vert_phys;
+   GLuint first_vert_phys;
+   struct mga_elt_tab *elt_tab;
+   GLfloat device_matrix[16];
 };
 
 

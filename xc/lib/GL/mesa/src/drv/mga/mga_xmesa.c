@@ -115,17 +115,12 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreenPrivate *mgaScreen;
    MGADRIPtr         serverInfo = (MGADRIPtr)sPriv->pDevPriv;
 
-
-   fprintf(stderr, "XMesaInitDriver\n");
-
    /* Allocate the private area */
    mgaScreen = (mgaScreenPrivate *)Xmalloc(sizeof(mgaScreenPrivate));
    if (!mgaScreen) return GL_FALSE;
 
    mgaScreen->sPriv = sPriv;
    sPriv->private = (void *)mgaScreen;
-
-   fprintf(stderr, "serverInfo->chipset: %d\n", serverInfo->chipset);
 
    if (serverInfo->chipset != MGA_CARD_TYPE_G200 &&
        serverInfo->chipset != MGA_CARD_TYPE_G400)
@@ -144,27 +139,21 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->depthPitch  =  serverInfo->depthPitch;
 
 
-   mgaScreen->agp_tex.handle = serverInfo->agp;
-   mgaScreen->agp_tex.size = serverInfo->agpSize;
+   mgaScreen->agp.handle = serverInfo->agp;
+   mgaScreen->agp.size = serverInfo->agpSize;
 
    if (drmMap(sPriv->fd, 
-	      mgaScreen->agp_tex.handle, 
-	      mgaScreen->agp_tex.size, 
-	      (drmAddress *)&mgaScreen->agp_tex.map) != 0) 
+	      mgaScreen->agp.handle, 
+	      mgaScreen->agp.size, 
+	      (drmAddress *)&mgaScreen->agp.map) != 0) 
    {
       Xfree(mgaScreen);
       return GL_FALSE;
    }
 
-
-
    mgaScreen->textureOffset[MGA_CARD_HEAP] = serverInfo->textureOffset;
-   mgaScreen->textureOffset[MGA_AGP_HEAP] = (mgaScreen->agp_tex.handle |
+   mgaScreen->textureOffset[MGA_AGP_HEAP] = (serverInfo->agpTextureOffset |
 					     PDEA_pagpxfer_enable | 1);
-
-   fprintf(stderr, "CARD texture size %x, granul %d --> %x\n", 
-	   serverInfo->textureSize, serverInfo->logTextureGranularity,
-	   1<<serverInfo->logTextureGranularity);
 
    mgaScreen->textureSize[MGA_CARD_HEAP] = serverInfo->textureSize;
    mgaScreen->textureSize[MGA_AGP_HEAP] = serverInfo->agpTextureSize;
@@ -175,20 +164,18 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
       serverInfo->logAgpTextureGranularity;
 
    mgaScreen->texVirtual[MGA_CARD_HEAP] = (mgaScreen->sPriv->pFB + 
-					   mgaScreen->textureOffset[0]);
-   mgaScreen->texVirtual[MGA_AGP_HEAP] = mgaScreen->agp_tex.map;
+					   serverInfo->textureOffset);
+   mgaScreen->texVirtual[MGA_AGP_HEAP] = (mgaScreen->agp.map + 
+					  serverInfo->agpTextureOffset);
 
    mgaScreen->mAccess = serverInfo->mAccess;
 
 
-   fprintf(stderr, "\n\n\nbackOffset: %x pitch %x\n", 
-	   mgaScreen->backOffset,
-	   mgaScreen->backPitch);
+   /* For calculating setupdma addresses.
+    */
+   mgaScreen->dmaOffset = serverInfo->agpBufferOffset;   
 
-   
    mgaScreen->Attrib = MGA_PF_565;
-
-
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
 
 
@@ -197,6 +184,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    memset(&mgaglx, 0, sizeof(mgaglx));
 
    mgaDDFastPathInit();
+   mgaDDEltPathInit();
    mgaDDTrifuncInit();
    mgaDDSetupInit();
 
@@ -225,8 +213,6 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 			      GLint level)
 {
    XMesaVisual v;
-
-   fprintf(stderr, "XMesaCreateVisual\n");
 
    /* Only RGB visuals are supported on the MGA boards */
    if (!rgb_flag) return 0;
@@ -277,8 +263,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    drm_mga_sarea_t *saPriv=(drm_mga_sarea_t*)(((char*)sPriv->pSAREA)+
 					      sizeof(XF86DRISAREARec));
    GLcontext *shareCtx = 0;
-
-   fprintf(stderr, "XMesaCreateContext\n");
 
 
    c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));

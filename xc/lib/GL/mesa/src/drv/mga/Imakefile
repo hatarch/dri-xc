@@ -55,13 +55,13 @@ MESA_INCLUDES = -I. -I.. -I../../include
 
 
       MGASRCS = mgaclear.c mgacnvtex.c mgadd.c \
-		mgafastpath.c					\
+		mgafastpath.c mgaeltpath.c \
 		mgapipeline.c	\
 		mgaspan.c mgastate.c mgatex.c		\
 		mgatris.c mgavb.c mgaioctl.c mga_xmesa.c mgabuffers.c
 
       MGAOBJS = mgaclear.o mgacnvtex.o mgadd.o \
-		mgafastpath.o					\
+		mgafastpath.o mgaeltpath.o \
 		mgapipeline.o	\
 		mgaspan.o mgastate.o mgatex.o		\
 		mgatris.o mgavb.o mgaioctl.o mga_xmesa.o mgabuffers.o

@@ -71,6 +71,8 @@ typedef struct {
    int depthPitch;
    int depthCpp;
 
+   int dmaOffset;		
+
    int textureOffset[MGA_NR_TEX_HEAPS];
    int textureSize[MGA_NR_TEX_HEAPS];
    int logTextureGranularity[MGA_NR_TEX_HEAPS];
@@ -80,7 +82,9 @@ typedef struct {
    __DRIscreenPrivate *sPriv;
    drmBufMapPtr  bufs;
 
-   mgaRegion agp_tex;
+   /* Maps the dma buffers as well as textures ? 
+    */
+   mgaRegion agp;
 
 } mgaScreenPrivate;
 
