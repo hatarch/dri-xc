@@ -578,13 +578,9 @@ static void radeonBindTexture( GLcontext *ctx, GLenum target,
    }
 
    if ( target == GL_TEXTURE_2D || target == GL_TEXTURE_1D ) {
-      driTextureObject * t;
-
       if ( texObj->DriverData == NULL ) {
 	 radeonAllocTexObj( texObj );
       }
-
-      t = texObj->DriverData;
    }
 }
 
@@ -606,32 +602,6 @@ static void radeonDeleteTexture( GLcontext *ctx,
 
       driDestroyTextureObject( t );
    }
-}
-
-static void radeonInitTextureObjects( GLcontext *ctx )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct gl_texture_object *texObj;
-   GLuint tmp = ctx->Texture.CurrentUnit;
-   unsigned   i;
-
-
-   for ( i = 0 ; i < ctx->Const.MaxTextureUnits ; i++ ) {
-      ctx->Texture.CurrentUnit = i;
-
-      texObj = ctx->Texture.Unit[i].Current1D;
-      radeonBindTexture( ctx, GL_TEXTURE_1D, texObj );
-      move_to_tail( &rmesa->swapped,
-		    (driTextureObject *)texObj->DriverData );
-
-
-      texObj = ctx->Texture.Unit[i].Current2D;
-      radeonBindTexture( ctx, GL_TEXTURE_2D, texObj );
-      move_to_tail( &rmesa->swapped,
-		    (driTextureObject *)texObj->DriverData );
-   }
-
-   ctx->Texture.CurrentUnit = tmp;
 }
 
 /* Need:  
@@ -657,6 +627,9 @@ static void radeonTexGen( GLcontext *ctx,
 
 void radeonInitTextureFuncs( GLcontext *ctx )
 {
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+
    ctx->Driver.ChooseTextureFormat	= radeonChooseTextureFormat;
    ctx->Driver.TexImage1D		= radeonTexImage1D;
    ctx->Driver.TexImage2D		= radeonTexImage2D;
@@ -683,5 +656,7 @@ void radeonInitTextureFuncs( GLcontext *ctx )
    ctx->Driver.TexParameter		= radeonTexParameter;
    ctx->Driver.TexGen                   = radeonTexGen;
 
-   radeonInitTextureObjects( ctx );
+   driInitTextureObjects( ctx, & rmesa->swapped,
+			  DRI_TEXMGR_DO_TEXTURE_1D
+			  | DRI_TEXMGR_DO_TEXTURE_2D );
 }

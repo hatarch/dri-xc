@@ -315,31 +315,30 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 	    & rmesa->swapped,
 	    sizeof( radeonTexObj ),
 	    (destroy_texture_object_t *) radeonDestroyTexObj );
+
+      driSetTextureSwapCounterLocation( rmesa->texture_heaps[i],
+					& rmesa->c_textureSwaps );
    }
 
    rmesa->swtcl.RenderIndex = ~0;
    rmesa->lost_context = 1;
 
-   /* KW: Set the maximum texture size small enough that we can
-    * guarentee that both texture units can bind a maximal texture
-    * and have them both in on-card memory at once.
-    * Test for 2 textures * 4 bytes/texel * size * size.
+   /* Set the maximum texture size small enough that we can guarentee that
+    * all texture units can bind a maximal texture and have them both in
+    * texturable memory at once.
     */
-   ctx = rmesa->glCtx;
-   if (radeonScreen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 2048 * 2048) {
-      ctx->Const.MaxTextureLevels = 12; /* 2048x2048 */
-   }
-   else if (radeonScreen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 1024 * 1024) {
-      ctx->Const.MaxTextureLevels = 11; /* 1024x1024 */
-   }
-   else if (radeonScreen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 512 * 512) {
-      ctx->Const.MaxTextureLevels = 10; /* 512x512 */
-   }
-   else {
-      ctx->Const.MaxTextureLevels = 9; /* 256x256 */
-   }
 
+   ctx = rmesa->glCtx;
    ctx->Const.MaxTextureUnits = 2;
+
+   ctx->Const.MaxTextureLevels = driCalculateMaxTextureLevels( rmesa->texture_heaps,
+				       rmesa->nr_heaps,
+				       ctx->Const.MaxTextureUnits,
+				       4,
+				       11, /* max texture size is 2048x2048 */
+				       12,
+				       GL_FALSE );
+
    ctx->Const.MaxTextureMaxAnisotropy = 16.0;
 
    /* No wide points.

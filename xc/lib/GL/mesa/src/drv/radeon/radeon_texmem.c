@@ -66,9 +66,6 @@ radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
 	unsigned   i;
 
 
-	/* Bump the performace counter */
-	rmesa->c_textureSwaps++;
-
 	for ( i = 0 ; i < rmesa->glCtx->Const.MaxTextureUnits ; i++ )
 	{
 	    if ( t == rmesa->state.texture.unit[i].texobj ) {
