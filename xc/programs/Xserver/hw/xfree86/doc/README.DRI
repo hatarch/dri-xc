@@ -59,6 +59,8 @@ The build environment for both of these new architectures have a pre-build
 environment that will correctly build the DRI drivers and Mesa meaning no
 extra configuration is necessary to build the DRI for these architectures.
 
+3.1.1    Alpha Features
+
 On newer Alpha processors, it should be noted that a sigificant performance
 increase can be seen with the addition of the -mcpu= command that should be
 passed to GCC upon compilation. Dependent of the architecture of the 
@@ -70,10 +72,24 @@ file that should reside in the xc/config directory, add the line.
 
 #define DefaultCCOptions -ansi GccWarningOptions -pipe -mcpu=ev6
 
+Additional speed improvements to 3D rendering can be achieved by installing
+Compaq's Math Libraries (CPML) which can be obtained from the following URL.
+
+http://www.support.compaq.com/alpha-tools/software/index.html
+
+Once installed, you can set this option in your host.def to build against
+the CPML libraries.
+
+#define UseCompaqMathLibrary YES
+
+
 3.2    Graphics Hardware
 
 XFree86 4.0 (or later versions) includes 3D acceleration for the following
 graphics hardware:
+
+NOTE: This is a complete list of graphics hardware supported. It may not
+be supported on your platform.
 
    o 3dfx:
 
@@ -129,6 +145,14 @@ graphics hardware:
      not yet supported.
 
    o 3Dlabs Oxygen GMX 2000 (MX/Gamma based)
+
+   o SiS 530 (and maybe others) 
+
+     This work was donated by Silicon Integrated Systems Corp (SiS).
+
+   o Sun SPARC Creator 3D (and maybe others)
+ 
+     This work was completed by RedHat.
 
 Support for other hardware is underway.
 
