@@ -334,13 +334,13 @@ i810MakeCurrent(__DRIcontextPrivate *driContextPriv,
    if (driContextPriv) {
       i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
 
-      _mesa_make_current2(imesa->glCtx,
-                          (GLframebuffer *) driDrawPriv->driverPrivate,
-                          (GLframebuffer *) driReadPriv->driverPrivate);
-
       /* Shouldn't the readbuffer be stored also?
        */
       imesa->driDrawable = driDrawPriv;
+
+      _mesa_make_current2(imesa->glCtx,
+                          (GLframebuffer *) driDrawPriv->driverPrivate,
+                          (GLframebuffer *) driReadPriv->driverPrivate);
 
       /* Are these necessary?
        */

@@ -363,11 +363,12 @@ GLboolean i830MakeCurrent(__DRIcontextPrivate *driContextPriv,
    if (driContextPriv) {
       i830ContextPtr imesa = (i830ContextPtr) driContextPriv->driverPrivate;
 
+      /* Shouldn't the readbuffer be stored also? */
+      imesa->driDrawable = driDrawPriv;
+
       _mesa_make_current2(imesa->glCtx,
 			  (GLframebuffer *) driDrawPriv->driverPrivate,
 			  (GLframebuffer *) driReadPriv->driverPrivate);
-      /* Shouldn't the readbuffer be stored also? */
-      imesa->driDrawable = driDrawPriv;
 
       /* Are these necessary? */
       i830XMesaWindowMoved( imesa );
