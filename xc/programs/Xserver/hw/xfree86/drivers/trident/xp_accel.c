@@ -41,7 +41,6 @@
 #include "xaarop.h"
 
 static void XPSync(ScrnInfoPtr pScrn);
-#if 0
 static void XPSetupForDashedLine(ScrnInfoPtr pScrn, int fg, int bg, 
 				int rop, unsigned int planemask, int length,
     				unsigned char *pattern);
@@ -53,7 +52,6 @@ static void XPSetupForSolidLine(ScrnInfoPtr pScrn, int color,
 static void XPSubsequentSolidBresenhamLine(ScrnInfoPtr pScrn,
         			int x, int y, int dmaj, int dmin, int e, 
 				int len, int octant);
-#endif
 static void XPSubsequentSolidHorVertLine(ScrnInfoPtr pScrn, int x, int y,
     				int len, int dir);
 static void XPSetupForFillRectSolid(ScrnInfoPtr pScrn, int color,
@@ -73,7 +71,6 @@ static void XPSetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
 static void XPSubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn, 
 				int patternx, int patterny, int x, int y, 
 				int w, int h);
-#if 0
 static void XPSetupForScanlineCPUToScreenColorExpandFill(
 				ScrnInfoPtr pScrn,
 				int fg, int bg, int rop, 
@@ -82,36 +79,46 @@ static void XPSubsequentScanlineCPUToScreenColorExpandFill(
 				ScrnInfoPtr pScrn, int x,
 				int y, int w, int h, int skipleft);
 static void XPSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno);
-#endif
+static void XPSetClippingRectangle(ScrnInfoPtr pScrn, int x1, int y1, 
+				int x2, int y2);
+static void XPDisableClipping(ScrnInfoPtr pScrn);
 
 static void
 XPInitializeAccelerator(ScrnInfoPtr pScrn)
 {
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
-    int shift;
+    CARD32 ctrl;
+    CARD32 cmdlist;
 
-    /* This forces updating the clipper */
-    pTrident->Clipping = TRUE;
-
-    CHECKCLIPPING;
+    XP_SRCCLIP_XY(0,0);
+    XP_DSTCLIP_XY(2047,2047);
 
     BLADE_XP_OPERMODE(pTrident->EngineOperation);
     pTrident->EngineOperation |= 0x40;
     switch (pScrn->bitsPerPixel) {
 	case 8:
-	default:		/* Muffle compiler */
-		shift = 18;
+		pTrident->BppShift = 18;
 		break;
 	case 16:
-		shift = 19;
+		pTrident->BppShift = 19;
 		break;
 	case 32:
-		shift = 20;
+		pTrident->BppShift = 20;
 		break;
     }
-    MMIO_OUT32(pTrident->IOBase, 0x2154, (pScrn->displayWidth) << shift);
-    MMIO_OUT32(pTrident->IOBase, 0x2150, (pScrn->displayWidth) << shift);
+    MMIO_OUT32(pTrident->IOBase, 0x2154, (pScrn->displayWidth) << pTrident->BppShift);
+    MMIO_OUT32(pTrident->IOBase, 0x2150, (pScrn->displayWidth) << pTrident->BppShift);
     MMIO_OUT8(pTrident->IOBase, 0x2126, 3);
+
+    /* Command List */
+    MMIO_OUT32(pTrident->IOBase, 0x2F00, ((pScrn->videoRam - 1024 - 4) * 1024) >> 4);
+    MMIO_OUT32(pTrident->IOBase, 0x2F04, ((1024 * 1024) >> 4) - 1);
+    MMIO_OUT32(pTrident->IOBase, 0x2F08, ((1024 * 1024) >> 5) | 0x880000);
+
+    cmdlist = MMIO_IN32(pTrident->IOBase, 0x2C04);
+    MMIO_OUT32(pTrident->IOBase, 0x2C04, cmdlist | 0<<22);
+
+    pTrident->PatternLocation = pScrn->displayWidth*pScrn->bitsPerPixel/8;
 }
 
 Bool
@@ -125,8 +132,10 @@ XPAccelInit(ScreenPtr pScreen)
     AvailFBArea.x1 = 0;
     AvailFBArea.y1 = 0;
     AvailFBArea.x2 = pScrn->displayWidth;
-    AvailFBArea.y2 = (pTrident->FbMapSize - 4096) / (pScrn->displayWidth *
+    AvailFBArea.y2 = (pTrident->FbMapSize - 4096 - (1024*1024)) / (pScrn->displayWidth *
 					    pScrn->bitsPerPixel / 8);
+
+    AvailFBArea.y2 -= pScrn->virtualY * 2;
 
     if (AvailFBArea.y2 > 2047) AvailFBArea.y2 = 2047;
 
@@ -147,7 +156,16 @@ XPAccelInit(ScreenPtr pScreen)
 
     infoPtr->Sync = XPSync;
 
-#if 0 /* TO DO for the XP */
+#if 0
+    infoPtr->SetClippingRectangle = XPSetClippingRectangle;
+    infoPtr->DisableClipping = XPDisableClipping;
+    infoPtr->ClippingFlags = 0;
+    infoPtr->ClippingFlags = HARDWARE_CLIP_SOLID_FILL |
+			     HARDWARE_CLIP_SCREEN_TO_SCREEN_COPY |
+			     HARDWARE_CLIP_MONO_8x8_FILL;
+#endif
+
+#if 0
     infoPtr->SolidLineFlags = NO_PLANEMASK;
     infoPtr->SetupForSolidLine = XPSetupForSolidLine;
     infoPtr->SolidBresenhamLineErrorTermBits = 12;
@@ -184,8 +202,9 @@ XPAccelInit(ScreenPtr pScreen)
     infoPtr->SubsequentMono8x8PatternFillRect = 
 				XPSubsequentMono8x8PatternFillRect;
 
-#if 0 /* Needs fixing */
+#if 0 /* Not convinced this works 100% yet */
     infoPtr->ScanlineCPUToScreenColorExpandFillFlags = NO_PLANEMASK |
+					NO_TRANSPARENCY |
 					BIT_ORDER_IN_BYTE_MSBFIRST;
 
     pTrident->XAAScanlineColorExpandBuffers[0] =
@@ -268,6 +287,9 @@ XPSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
     int dst = 0;
 
+    MMIO_OUT32(pTrident->IOBase, 0x2154, (pScrn->displayWidth) << pTrident->BppShift);
+    MMIO_OUT32(pTrident->IOBase, 0x2150, (pScrn->displayWidth) << pTrident->BppShift);
+
     pTrident->BltScanDirection = 0;
     if (xdir < 0) pTrident->BltScanDirection |= XNEG;
     if (ydir < 0) pTrident->BltScanDirection |= YNEG;
@@ -303,7 +325,6 @@ XPSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
     XPClearSync(pScrn);
 }
 
-#if 0
 static void
 XPSetupForSolidLine(ScrnInfoPtr pScrn, int color,
 					 int rop, unsigned int planemask)
@@ -337,7 +358,6 @@ XPSubsequentSolidBresenhamLine( ScrnInfoPtr pScrn,
     TGUI_COMMAND(GE_BRESLINE);
     XPSync(pScrn);
 }
-#endif
 
 static void 
 XPSubsequentSolidHorVertLine(
@@ -359,7 +379,6 @@ XPSubsequentSolidHorVertLine(
     XPSync(pScrn);
 }
 
-#if 0
 void
 XPSetupForDashedLine(
     ScrnInfoPtr pScrn, 
@@ -403,6 +422,7 @@ XPSetupForDashedLine(
     pTrident->LinePattern = NiceDashPattern;
 }
 
+
 void
 XPSubsequentDashedBresenhamLine(ScrnInfoPtr pScrn,
         int x, int y, int dmaj, int dmin, int e, int len, int octant, int phase)
@@ -423,7 +443,6 @@ XPSubsequentDashedBresenhamLine(ScrnInfoPtr pScrn,
     TGUI_COMMAND(GE_BRESLINE);
     XPSync(pScrn);
 }
-#endif
 
 static void
 XPSetupForFillRectSolid(ScrnInfoPtr pScrn, int color, 
@@ -431,6 +450,8 @@ XPSetupForFillRectSolid(ScrnInfoPtr pScrn, int color,
 {
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
 
+    MMIO_OUT32(pTrident->IOBase, 0x2154, (pScrn->displayWidth) << pTrident->BppShift);
+    MMIO_OUT32(pTrident->IOBase, 0x2150, (pScrn->displayWidth) << pTrident->BppShift);
     REPLICATE(color);
     TGUI_FMIX(XAAPatternROP[rop]);
     MMIO_OUT32(pTrident->IOBase, 0x2158, color);
@@ -448,7 +469,6 @@ XPSubsequentFillRectSolid(ScrnInfoPtr pScrn, int x, int y, int w, int h)
     XPSync(pScrn);
 }
 
-#if 0
 static void MoveDWORDS(
    register CARD32* dest,
    register CARD32* src,
@@ -476,9 +496,7 @@ static void MoveDWORDS(
      dest += 1;
      src += 1;
 }
-#endif
 
-#if 0
 static void MoveDWORDS_FixedBase(
    register CARD32* dest,
    register CARD32* src,
@@ -500,7 +518,6 @@ static void MoveDWORDS_FixedBase(
      if(dwords == 2) return;
      *dest = *(src + 2);
 }
-#endif
 
 
 static void 
@@ -512,6 +529,8 @@ XPSetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
     int drawflag = 0;
 
+    MMIO_OUT32(pTrident->IOBase, 0x2154, (pScrn->displayWidth) << pTrident->BppShift);
+    MMIO_OUT32(pTrident->IOBase, 0x2150, (pScrn->displayWidth) << pTrident->BppShift);
     REPLICATE(fg);
     MMIO_OUT32(pTrident->IOBase, 0x2158, fg);
 
@@ -544,7 +563,6 @@ XPSubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn,
     XPSync(pScrn);
 }
 
-#if 0
 static void
 XPSetupForScanlineCPUToScreenColorExpandFill(
 	ScrnInfoPtr pScrn,
@@ -555,12 +573,16 @@ XPSetupForScanlineCPUToScreenColorExpandFill(
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
 
     TGUI_FMIX(XAACopyROP[rop]);
+
+    MMIO_OUT32(pTrident->IOBase, 0x2154, (pScrn->displayWidth) << pTrident->BppShift);
+    MMIO_OUT32(pTrident->IOBase, 0x2150, (pScrn->displayWidth) << pTrident->BppShift);
     if (bg == -1) {
-    TGUI_DRAWFLAG(SRCMONO | 1<<12);
+    	TGUI_DRAWFLAG(SRCMONO | 1<<22 | 1<<12);
     	REPLICATE(fg);
 	TGUI_FCOLOUR(fg);
+	TGUI_BCOLOUR(~fg);
     } else { 
-    TGUI_DRAWFLAG(SRCMONO);
+    	TGUI_DRAWFLAG(SRCMONO | 1<<22);
     	REPLICATE(fg);
     	REPLICATE(bg);
 	TGUI_FCOLOUR(fg);
@@ -577,9 +599,12 @@ XPSubsequentScanlineCPUToScreenColorExpandFill(
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
     pTrident->dwords = (w + 31) >> 5;
     pTrident->h = h;
+    pTrident->y = y;
+    pTrident->x = x;
+    pTrident->w = w;
 
-    XP_DEST_XY(x,y);
-    XP_DIM_XY(w>>1,h);
+    XP_DEST_XY(x,pTrident->y++);
+    XP_DIM_XY(w,1);
     TGUI_COMMAND(GE_BLT);
 }
 
@@ -598,4 +623,3 @@ XPSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     if (pTrident->h)
     	XPSync(pScrn);
 }
-#endif

@@ -39,6 +39,20 @@
 #include "xf86xv.h"
 #include "xf86Pci.h"
 #include "vbe.h"
+#ifdef XF86DRI
+#include "xf86drm.h"
+#include "sarea.h"
+#define _XF86DRI_SERVER_
+#include "xf86dri.h"
+#include "dri.h"
+#include "GL/glxint.h"
+#include "trident_dri.h"
+#include "trident_dripriv.h"
+#endif
+
+#define TRIDENT_MAJOR_VERSION 1
+#define TRIDENT_MINOR_VERSION 0
+#define TRIDENT_PATCHLEVEL 0
 
 typedef struct {
 	unsigned char tridentRegs3x4[0x100];
@@ -163,6 +177,15 @@ typedef struct {
     int			brightness;
     double		gamma;
     int			FPDelay;	/* just for debugging - will go away */
+#ifdef XF86DRI
+  Bool directRenderingEnabled;
+  DRIInfoPtr pDRIInfo;
+  int drmSubFD;
+  int numVisualConfigs;
+  __GLXvisualConfig* pVisualConfigs;
+  TRIDENTConfigPrivPtr pVisualConfigsPriv;
+  TRIDENTRegRec DRContextRegs;
+#endif
 } TRIDENTRec, *TRIDENTPtr;
 
 typedef struct {

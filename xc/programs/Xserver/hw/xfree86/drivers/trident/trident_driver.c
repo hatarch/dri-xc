@@ -113,9 +113,6 @@ static int pix24bpp = 0;
 #define VERSION 4000
 #define TRIDENT_NAME "TRIDENT"
 #define TRIDENT_DRIVER_NAME "trident"
-#define TRIDENT_MAJOR_VERSION 1
-#define TRIDENT_MINOR_VERSION 0
-#define TRIDENT_PATCHLEVEL 0
 
 /* 
  * This contains the functions needed by the server after loading the driver
@@ -2841,6 +2838,8 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	FBStart = pTrident->FbBase;
     }
 
+    pTrident->directRenderingEnabled = TRIDENTDRIScreenInit(pScreen);
+
     /*
      * Call the framebuffer layer's ScreenInit function, and fill in other
      * pScreen fields.
@@ -3015,6 +3014,9 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     xf86DPMSInit(pScreen, (DPMSSetProcPtr)TRIDENTDisplayPowerManagementSet, 0);
 
+    if (pTrident->directRenderingEnabled)
+	pTrident->directRenderingEnabled = TRIDENTDRIFinishScreenInit(pScreen);
+
     pScrn->memPhysBase = pTrident->FbAddress;
     pScrn->fbOffset = 0;
 
@@ -3121,6 +3123,9 @@ TRIDENTEnterVT(int scrnIndex, int flags)
     if (pTrident->InitializeAccelerator)
         pTrident->InitializeAccelerator(pScrn);
 
+    if (pTrident->directRenderingEnabled)
+	DRIUnlock(pScrn->pScreen);
+
     return TRUE;
 }
 
@@ -3139,6 +3144,9 @@ TRIDENTLeaveVT(int scrnIndex, int flags)
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
     vgaHWPtr hwp = VGAHWPTR(pScrn);
+
+    if (pTrident->directRenderingEnabled)
+	DRILock(pScrn->pScreen, 0);
 
     TRIDENTRestore(pScrn);
     vgaHWLock(hwp);
