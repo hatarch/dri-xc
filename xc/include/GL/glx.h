@@ -108,6 +108,10 @@ extern int glXQueryContext (Display *dpy, GLXContext ctx, int attribute, int *va
 extern void glXSelectEvent (Display *dpy, GLXDrawable draw, unsigned long event_mask);
 extern void glXGetSelectedEvent (Display *dpy, GLXDrawable draw, unsigned long *event_mask);
 
+/* GLX 1.4 and later */
+extern void (*glXGetProcAddress(const GLubyte *procname))();
+
+
 #ifndef GLX_GLXEXT_LEGACY
 
 #include <GL/glxext.h>
