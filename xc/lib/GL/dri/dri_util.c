@@ -241,6 +241,7 @@ static Bool __driWindowExists(Display *dpy, GLXDrawable draw)
     XWindowAttributes xwa;
     int (*oldXErrorHandler)(Display *, XErrorEvent *);
 
+    XSync(dpy, GL_FALSE);
     __driWindowExistsFlag = GL_TRUE;
     oldXErrorHandler = XSetErrorHandler(__driWindowExistsErrorHandler);
     XGetWindowAttributes(dpy, draw, &xwa); /* dummy request */
@@ -258,7 +259,7 @@ static void __driGarbageCollectDrawables(void *drawHash)
 	do {
 	    __DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *)pdraw->private;
 	    dpy = pdp->driScreenPriv->display;
-	    XSync(dpy, GL_FALSE);
+            /* XXX someday, use libGL's __glXWindowExists() function */
 	    if (!__driWindowExists(dpy, draw)) {
 		/* Destroy the local drawable data in the hash table, if the
 		   drawable no longer exists in the Xserver */
