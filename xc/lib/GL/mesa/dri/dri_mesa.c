@@ -182,6 +182,11 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
 	return GL_FALSE;
     }
 
+    if (psp->fullscreen) {
+	XF86DRICloseFullScreen(dpy, scrn, draw);
+	psp->fullscreen = NULL;
+    }
+
     /* Unbind Mesa's drawable from Mesa's context */
     (*psp->MesaAPI.UnbindContext)(pcp);
 
@@ -278,8 +283,10 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
     /*
     ** Now that we have a context associated with this drawable, we can
     ** initialize the drawable information if has not been done before.
+    ** Also, since we need it when LIBGL_DRI_FULLSCREEN, pick up any changes
+    ** that are outstanding.
     */
-    if (!pdp->pStamp) {
+    if (!pdp->pStamp || *pdp->pStamp != pdp->lastStamp) {
 	DRM_SPINLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
 	driMesaUpdateDrawableInfo(dpy, scrn, pdp);
 	DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
@@ -287,6 +294,48 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 
     /* Call device-specific MakeCurrent */
     (*psp->MesaAPI.MakeCurrent)(pcp, pdp, pdp);
+
+    /* Check for the potential to enter an automatic full-screen mode.
+       This may need to be moved up. */
+    if (getenv("LIBGL_DRI_FULLSCREEN") && pdp->numClipRects == 1) {
+	/* If there is valid information in the SAREA, we can use it to
+	avoid a protocol request.  The only time when the SAREA
+	information won't be valid will be initially, so in the worst
+	case, we'll make one protocol request that we could have
+	avoided. */
+	int try = 1;
+	int clw = pdp->pClipRects[0].x2 - pdp->pClipRects[0].x1;
+	int clh = pdp->pClipRects[0].y2 - pdp->pClipRects[0].y1;
+
+	if (pdp->x != pdp->pClipRects[0].x1
+	    || pdp->y != pdp->pClipRects[0].y1
+	    || pdp->w != clw
+	    || pdp->h != clh) try = 0;
+
+	if (try && psp->pSAREA->frame.width && psp->pSAREA->frame.height) {
+	    if (pdp->x != psp->pSAREA->frame.x
+		|| pdp->y != psp->pSAREA->frame.y
+		|| pdp->w != psp->pSAREA->frame.width
+		|| pdp->h != psp->pSAREA->frame.height) try = 0;
+	}
+
+	if (try) {
+	    printf("PDP: (%d,%d) (%d,%d) %d try=%d\n",
+		   pdp->x, pdp->y, pdp->w, pdp->h, pdp->numClipRects, try);
+	    printf("CLIPRECT: (%d,%d) (%d,%d)\n",
+		   pdp->pClipRects[0].x1,
+		   pdp->pClipRects[0].y1,
+		   pdp->pClipRects[0].x2,
+		   pdp->pClipRects[0].y2);
+	    printf("SAREA: (%d,%d) (%d,%d)\n",
+		   psp->pSAREA->frame.x,
+		   psp->pSAREA->frame.y,
+		   psp->pSAREA->frame.width,
+		   psp->pSAREA->frame.height);
+	    if (XF86DRIOpenFullScreen(dpy, scrn, draw))
+		psp->fullscreen = pdp;
+	}
+    }
 
     return GL_TRUE;
 }
