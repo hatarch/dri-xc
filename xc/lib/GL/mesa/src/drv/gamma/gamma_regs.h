@@ -30,7 +30,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *
- * $PI: xc/lib/GL/mesa/src/drv/gamma/gamma_regs.h,v 1.6 1999/05/18 06:43:46 martin Exp $
  */
 
 #ifndef _GAMMA_REGS_H_

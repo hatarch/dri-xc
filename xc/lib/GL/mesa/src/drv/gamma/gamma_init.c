@@ -30,7 +30,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *
- * $PI: xc/lib/GL/mesa/src/drv/gamma/gamma_init.c,v 1.4 1999/04/19 06:38:49 martin Exp $
  */
 
 #ifdef GLX_DIRECT_RENDERING

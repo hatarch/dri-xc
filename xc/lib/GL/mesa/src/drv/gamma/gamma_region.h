@@ -31,7 +31,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Rik Faith <faith@precisioninsight.com>
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *
- * $PI: xc/lib/GL/mesa/src/drv/gamma/gamma_region.h,v 1.1 1999/04/05 05:24:36 martin Exp $
  */
 
 #ifndef _GAMMA_REGION_H_
