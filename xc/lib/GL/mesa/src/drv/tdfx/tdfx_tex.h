@@ -59,11 +59,6 @@ tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
                int *i_sscale, int *i_tscale,
                int *wscale, int *hscale);
 
-extern void
-tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
-                 GLint *glFormat, MesaIntTexFormat *mesaFormat,
-                 GLint *texelSize, GLboolean allow32bpp);
-
 extern GLboolean
 tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
                  GLenum format, GLenum type, const GLvoid * pixels,

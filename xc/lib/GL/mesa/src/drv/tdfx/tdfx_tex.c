@@ -115,10 +115,8 @@ tdfxTexInvalidate(GLcontext * ctx, struct gl_texture_object *tObj)
 void
 tdfxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
 {
-    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
     tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
     GLint minl, maxl;
-    const GLboolean allow32bpt = (ctx->Visual->RedBits >= 8);
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxTexValidate(...) Start\n");
@@ -152,10 +150,6 @@ tdfxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
     else
         FX_smallLodLog2(ti->info) = FX_largeLodLog2(ti->info);
 
-    /* XXX this shouldn't really be needed. */
-    tdfxTexGetFormat(tObj->Image[minl]->IntFormat, &(ti->info.format),
-                     &(ti->baseLevelInternalFormat), NULL, NULL, allow32bpt);
-
     ti->validated = GL_TRUE;
 
     ti->info.data = NULL;
@@ -173,7 +167,7 @@ fxAllocTexObjData(tdfxContextPtr fxMesa)
     int i;
 
     if (!(ti = CALLOC(sizeof(tdfxTexInfo)))) {
-        gl_problem(NULL, "fx Driver: out of memory !\n");
+        gl_problem(NULL, "tdfx driver: out of memory");
         return NULL;
     }
 
@@ -691,18 +685,20 @@ tdfxTexGetInfo(const GLcontext *ctx, int w, int h,
         *i_tscale = it;
 }
 
+
 /*
  * Given an OpenGL internal texture format, return the corresponding
- * Glide internal texture format and base texture format.
+ * Glide internal texture format and MesaIntTexFormat.
  * If allow32bpp is true, we'll return 32-bit texel formats when
  * appropriate.
  */
-void
-tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
-                 GLint *glFormat, MesaIntTexFormat *mesaFormat,
-                 GLint *texelSize, GLboolean allow32bpp)
+static void
+tdfxTexGetFormat(GLenum intFormatHint, GLboolean allow32bpp,
+                 GrTextureFormat_t *glideFormat,
+                 MesaIntTexFormat *mesaFormat,
+                 GLint *texelSize)
 {
-    switch (glformat) {
+    switch (intFormatHint) {
     case 1:
     case GL_LUMINANCE:
     case GL_LUMINANCE4:
@@ -711,8 +707,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_LUMINANCE16:
         if (glideFormat)
             *glideFormat = GR_TEXFMT_INTENSITY_8;
-        if (glFormat)
-            *glFormat = GL_LUMINANCE;
         if (mesaFormat)
             *mesaFormat = MESA_L8;
         if (texelSize)
@@ -728,8 +722,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_LUMINANCE16_ALPHA16:
         if (glideFormat)
             *glideFormat = GR_TEXFMT_ALPHA_INTENSITY_88;
-        if (glFormat)
-            *glFormat = GL_LUMINANCE_ALPHA;
         if (mesaFormat)
             *mesaFormat = MESA_A8_L8;
         if (texelSize)
@@ -742,8 +734,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_INTENSITY16:
         if (glideFormat)
             *glideFormat = GR_TEXFMT_ALPHA_8;
-        if (glFormat)
-            *glFormat = GL_INTENSITY;
         if (mesaFormat)
             *mesaFormat = MESA_I8;
         if (texelSize)
@@ -756,8 +746,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_ALPHA16:
         if (glideFormat)
             *glideFormat = GR_TEXFMT_ALPHA_8;
-        if (glFormat)
-            *glFormat = GL_ALPHA;
         if (mesaFormat)
             *mesaFormat = MESA_A8;
         if (texelSize)
@@ -768,8 +756,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_RGB5:
         if (glideFormat)
             *glideFormat = GR_TEXFMT_RGB_565;
-        if (glFormat)
-            *glFormat = GL_RGB;
         if (mesaFormat)
             *mesaFormat = MESA_R5_G6_B5;
         if (texelSize)
@@ -784,8 +770,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
         if (allow32bpp) {
             if (glideFormat)
                 *glideFormat = GR_TEXFMT_ARGB_8888;
-            if (glFormat)
-                *glFormat = GL_RGB;
             if (mesaFormat)
                 *mesaFormat = MESA_FF_R8_G8_B8;
             if (texelSize)
@@ -794,8 +778,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
         else {
             if (glideFormat)
                 *glideFormat = GR_TEXFMT_RGB_565;
-            if (glFormat)
-                *glFormat = GL_RGB;
             if (mesaFormat)
                 *mesaFormat = MESA_R5_G6_B5;
             if (texelSize)
@@ -806,8 +788,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_RGBA4:
         if (glideFormat)
             *glideFormat = GR_TEXFMT_ARGB_4444;
-        if (glFormat)
-            *glFormat = GL_RGBA;
         if (mesaFormat)
             *mesaFormat = MESA_A4_R4_G4_B4;
         if (texelSize)
@@ -822,8 +802,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
         if (allow32bpp) {
             if (glideFormat)
                 *glideFormat = GR_TEXFMT_ARGB_8888;
-            if (glFormat)
-                *glFormat = GL_RGBA;
             if (mesaFormat)
                 *mesaFormat = MESA_A8_R8_G8_B8;
             if (texelSize)
@@ -832,8 +810,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
         else {
             if (glideFormat)
                 *glideFormat = GR_TEXFMT_ARGB_4444;
-            if (glFormat)
-                *glFormat = GL_RGBA;
             if (mesaFormat)
                 *mesaFormat = MESA_A4_R4_G4_B4;
             if (texelSize)
@@ -843,8 +819,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_RGB5_A1:
         if (glideFormat)
             *glideFormat = GR_TEXFMT_ARGB_1555;
-        if (glFormat)
-            *glFormat = GL_RGBA;
         if (mesaFormat)
             *mesaFormat = MESA_A1_R5_G5_B5;
         if (texelSize)
@@ -859,8 +833,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_COLOR_INDEX16_EXT:
         if (glideFormat)
             *glideFormat = GR_TEXFMT_P_8;
-        if (glFormat)
-            *glFormat = GL_RGBA;  /* XXX why is this RGBA? */
         if (mesaFormat)
             *mesaFormat = MESA_C8;
         if (texelSize)
@@ -869,8 +841,6 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_COMPRESSED_RGB_FXT1_3DFX:
         if (glideFormat)
             *glideFormat = GR_TEXFMT_ARGB_CMP_FXT1;
-        if (glFormat)
-            *glFormat = GL_COMPRESSED_RGB_FXT1_3DFX;
         if (mesaFormat)
             *mesaFormat = MESA_A8_R8_G8_B8;
         if (texelSize)
@@ -879,15 +849,13 @@ tdfxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_COMPRESSED_RGBA_FXT1_3DFX:
         if (glideFormat)
             *glideFormat = GR_TEXFMT_ARGB_CMP_FXT1;
-        if (glFormat)
-            *glFormat = GL_COMPRESSED_RGBA_FXT1_3DFX;
         if (mesaFormat)
             *mesaFormat = MESA_A8_R8_G8_B8;
         if (texelSize)
             *texelSize = 4;
         break;
     default:
-        gl_problem(NULL, "bad texture format in fxTexGetFormat()\n");
+        gl_problem(NULL, "bad texture format in fxTexGetFormat()");
         break;
     }
 }
@@ -946,8 +914,8 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
      * texel format, and texelSize (bytes) given the user's internal
      * texture format hint.
      */
-    tdfxTexGetFormat(texImage->IntFormat, &gldformat, NULL, &intFormat,
-                     &texelSize, allow32bpt);
+    tdfxTexGetFormat(texImage->IntFormat, allow32bpt,
+                     &gldformat, &intFormat, &texelSize);
 
     /* Determine width and height scale factors for texture.
      * Remember, Glide is limited to 8:1 aspect ratios.
@@ -1013,6 +981,7 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
         mml->width = dstWidth;
         mml->height = dstHeight;
         mml->dataSize = texsize;
+        ti->info.format = gldformat;
         tdfxTexInvalidate(ctx, texObj);
     } else {
        /*
@@ -1320,8 +1289,8 @@ tdfxDDCompressedTexImage2D( GLcontext *ctx, GLenum target,
      * texel format, and texelSize (bytes) given the user's internal
      * texture format hint.
      */
-    tdfxTexGetFormat(texImage->IntFormat, &gldformat, NULL, &intFormat,
-                     &texelSize, allow32bpt);
+    tdfxTexGetFormat(texImage->IntFormat, allow32bpt,
+                     &gldformat, &intFormat, &texelSize);
 
     /* Determine width and height scale factors for texture.
      * Remember, Glide is limited to 8:1 aspect ratios.

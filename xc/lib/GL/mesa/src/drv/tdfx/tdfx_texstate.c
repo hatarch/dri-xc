@@ -1778,8 +1778,10 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
       else
          swapTMU = GL_FALSE;
       if (!SetupDoubleTexEnvVoodoo3(ctx, swapTMU,
-                  ctx->Texture.Unit[0].EnvMode, ti0->baseLevelInternalFormat,
-                  ctx->Texture.Unit[1].EnvMode, ti1->baseLevelInternalFormat)) {
+                                    ctx->Texture.Unit[0].EnvMode,
+                                    tObj0->Image[tObj0->BaseLevel]->Format,
+                                    ctx->Texture.Unit[1].EnvMode,
+                                    tObj1->Image[tObj1->BaseLevel]->Format)) {
          fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
       }
    }

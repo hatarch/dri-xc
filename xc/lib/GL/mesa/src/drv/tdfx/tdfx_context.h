@@ -304,7 +304,6 @@ typedef struct tdfxTexInfo_t
    tdfxMemRange *tm[TDFX_NUM_TMU];
 
    GLint minLevel, maxLevel;
-   GLint baseLevelInternalFormat;
 
    GrTexInfo info;
 
