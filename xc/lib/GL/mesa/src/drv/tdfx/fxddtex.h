@@ -61,7 +61,14 @@ extern void fxDDGetCompressedTexImage( GLcontext *ctx, GLenum target,
                                        struct gl_texture_image *texImage );
 extern GLint fxDDSpecificCompressedTexFormat(GLcontext *ctx,
                                              GLint      internalFormat,
-                                             GLint      numDimensions);
+                                             GLint      numDimensions,
+                                             GLint     *levelp,
+                                             GLsizei   *widthp,
+                                             GLsizei   *heightp,
+                                             GLsizei   *depthp,
+                                             GLint     *borderp,
+                                             GLenum    *formatp,
+                                             GLenum    *typep);
 extern GLint fxDDBaseCompressedTexFormat(GLcontext *ctx,
                                          GLint      internalFormat);
 
@@ -101,4 +108,15 @@ extern GLsizei fxDDCompressedImageSize(GLcontext *ctx,
                                        GLuint height,
                                        GLuint depth);
                                       
+/*
+ * This is not in glext.h, since this is not an EXT or ARB
+ * extension.  It probably shouldn't be here exactly, but
+ * there's not an obvious good place for it.
+ */
+#ifndef GL_S3_s3tc
+#define GL_RGB_S3TC                       0x83A0
+#define GL_RGB4_S3TC                      0x83A1
+#define GL_RGBA_S3TC                      0x83A2
+#define GL_RGBA4_S3TC                     0x83A3
+#endif
 #endif

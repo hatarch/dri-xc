@@ -1604,7 +1604,14 @@ fxDDGetCompressedTexImage( GLcontext *ctx, GLenum target,
 GLint
 fxDDSpecificCompressedTexFormat(GLcontext *ctx,
                                 GLint      internalFormat,
-                                GLint      numDimensions)
+                                GLint      numDimensions,
+                                GLint     *levelp,
+                                GLsizei   *widthp,
+                                GLsizei   *heightp,
+                                GLsizei   *depthp,
+                                GLint     *borderp,
+                                GLenum    *formatp,
+                                GLenum    *typep)
 {
     if (numDimensions != 2) {
         return internalFormat;
@@ -1621,6 +1628,35 @@ fxDDSpecificCompressedTexFormat(GLcontext *ctx,
         return(internalFormat);
     }
     switch (internalFormat) {
+   /*
+    * GL_S3_s3tc uses negative level values.
+    */
+    case GL_RGB_S3TC:
+    case GL_RGB4_S3TC:
+        {
+            GLint level;
+            if (levelp) {
+                level = *levelp;
+                if (level < 0) {
+                    level = -level;
+                    *levelp = level;
+                }
+            }
+        }
+        return GL_COMPRESSED_RGB_FXT1_3DFX;
+    case GL_RGBA_S3TC:
+    case GL_RGBA4_S3TC:
+        {
+            GLint level;
+            if (levelp) {
+                level = *levelp;
+                if (level < 0) {
+                    level = -level;
+                    *levelp = level;
+                }
+            }
+        }
+        return GL_COMPRESSED_RGBA_FXT1_3DFX;
     case GL_COMPRESSED_RGB_ARB:
         return GL_COMPRESSED_RGB_FXT1_3DFX;
     case GL_COMPRESSED_RGBA_ARB:
