@@ -645,43 +645,38 @@ static Bool ATIDRIKernelInit( ATIPtr pATI, ScreenPtr pScreen )
    }
 }
 
-/* Add a map for the vertex buffers that will be accessed by any
+/* Add a map for the DMA buffers that will be accessed by any
  * DRI-based clients.
  */
-static Bool ATIDRIBufInit( ATIPtr pATI, ScreenPtr pScreen )
+static Bool ATIDRIBufferInit( ATIPtr pATI, ScreenPtr pScreen )
 {
-#if 0
-				/* Initialize vertex buffers */
-   if ((info->vbNumBufs = drmAddBufs(info->drmFD,
-				     info->vbMapSize / info->vbBufSize,
-				     info->vbBufSize,
-				     DRM_AGP_BUFFER,
-				     info->vbStart)) <= 0) {
-      xf86DrvMsg(pScreen->myNum, X_ERROR,
-		 "[drm] Could not create vertex buffers list\n");
-      return FALSE;
-   }
-   xf86DrvMsg(pScreen->myNum, X_INFO,
-	      "[drm] Added %d %d byte vertex buffers\n",
-	      info->vbNumBufs, info->vbBufSize);
+   ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
 
-   if (drmMarkBufs(info->drmFD, 0.133333, 0.266666)) {
-      xf86DrvMsg(pScreen->myNum, X_ERROR,
-		 "[drm] Failed to mark vertex buffers list\n");
-      return FALSE;
-   }
+   pATIDRIServer->numBuffers = drmAddBufs( pATI->drmFD,
+					   MACH64_BUFFER_COUNT,
+					   MACH64_BUFFER_SIZE,
+					   0,
+					   0 );
+    if ( pATIDRIServer->numBuffers <= 0 ) {
+	xf86DrvMsg( pScreen->myNum, X_ERROR,
+		    "[drm] Could not create DMA buffers list\n" );
+	return FALSE;
+    }
+    xf86DrvMsg( pScreen->myNum, X_INFO,
+		"[drm] Added %d %d byte DMA buffers\n",
+		pATIDRIServer->numBuffers, MACH64_BUFFER_SIZE );
 
-   if (!(info->vbBufs = drmMapBufs(info->drmFD))) {
-      xf86DrvMsg(pScreen->myNum, X_ERROR,
-		 "[drm] Failed to map vertex buffers list\n");
-      return FALSE;
-   }
-   xf86DrvMsg(pScreen->myNum, X_INFO,
-	      "[drm] Mapped %d vertex buffers\n",
-	      info->vbBufs->count);
-#endif
+    pATIDRIServer->drmBuffers = drmMapBufs( pATI->drmFD );
+    if ( !pATIDRIServer->drmBuffers ) {
+	xf86DrvMsg( pScreen->myNum, X_ERROR,
+		    "[drm] Failed to map DMA buffers list\n" );
+	return FALSE;
+    }
+    xf86DrvMsg( pScreen->myNum, X_INFO,
+		"[drm] Mapped %d DMA buffers\n",
+		pATIDRIServer->drmBuffers->count );
 
-   return TRUE;
+    return TRUE;
 }
 
 /* Initialize the screen-specific data structures for the DRI and the
@@ -842,16 +837,12 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
       drmFreeVersion( version );
    }
 
-   /* FIXME: Fill this in...
-    */
    pATI->pDRIServerInfo = pATIDRIServer;
 
-
-    if ( !ATIDRIMapInit( pATI, pScreen ) ) {
-	ATIDRICloseScreen( pScreen );
-	return FALSE;
-    }
-
+   if ( !ATIDRIMapInit( pATI, pScreen ) ) {
+      ATIDRICloseScreen( pScreen );
+      return FALSE;
+   }
 
    if ( !ATIInitVisualConfigs( pScreen ) ) {
       ATIDRICloseScreen( pScreen );
@@ -895,6 +886,12 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
       return FALSE;
    }
 
+   /* Initialize the DMA buffer list */
+   if ( !ATIDRIBufferInit( pATI, pScreen ) ) {
+      ATIDRICloseScreen( pScreen );
+      return FALSE;
+   }
+
    pSAREAPriv = (ATISAREAPrivPtr) DRIGetSAREAPrivate( pScreen );
    memset( pSAREAPriv, 0, sizeof(*pSAREAPriv) );
 
@@ -929,12 +926,16 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
 {
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIPtr pATI = ATIPTR(pScreenInfo);
+   ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
+
+   /* De-allocate DMA buffers */
+   if ( pATIDRIServer->drmBuffers ) {
+      drmUnmapBufs( pATIDRIServer->drmBuffers );
+      pATIDRIServer->drmBuffers = NULL;
+   }
 
    /* De-allocate all kernel resources */
    drmMach64CleanupDMA( pATI->drmFD );
-
-   /* FIXME: Fill this in...
-    */
 
    /* De-allocate all DRI resources */
    DRICloseScreen( pScreen );

@@ -130,6 +130,14 @@ mach64ScreenPrivate *mach64CreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
 
+   mach64Screen->buffers = drmMapBufs( sPriv->fd );
+   if ( !mach64Screen->buffers ) {
+      drmUnmap( (drmAddress)mach64Screen->mmio.map,
+		mach64Screen->mmio.size );
+      Xfree( mach64Screen );
+      return NULL;
+   }
+
 #if 0
    mach64DDFastPathInit();
    mach64DDTriangleFuncsInit();
@@ -145,6 +153,7 @@ void mach64DestroyScreen( __DRIscreenPrivate *sPriv )
 {
    mach64ScreenPrivate *mach64Screen = (mach64ScreenPrivate *) sPriv->private;
 
+   drmUnmapBufs( mach64Screen->buffers );
    drmUnmap( (drmAddress)mach64Screen->mmio.map, mach64Screen->mmio.size );
 
    Xfree( mach64Screen );

@@ -56,6 +56,11 @@
 #define MACH64_BACK			0x2
 #define MACH64_DEPTH			0x4
 
+/* DMA buffer size
+ */
+#define MACH64_BUFFER_SIZE		65536
+#define MACH64_BUFFER_COUNT		32
+
 /* Keep these small for testing.
  */
 #define MACH64_NR_SAREA_CLIPRECTS	8

@@ -63,11 +63,11 @@ typedef struct {
    int logTextureGranularity[MACH64_NR_TEX_HEAPS];
 
    mach64RegionRec mmio;
-   mach64RegionRec buffers;
    mach64RegionRec agpTextures;
 
+   drmBufMapPtr buffers;
+
    __DRIscreenPrivate *sPriv;
-   drmBufMapPtr bufs;
 
 } mach64ScreenPrivate;
 

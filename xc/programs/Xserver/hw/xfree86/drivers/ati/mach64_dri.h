@@ -42,6 +42,9 @@ typedef struct {
    drmHandle regsHandle;
    drmSize regsSize;
 
+   drmBufMapPtr drmBuffers;
+   int numBuffers;
+
    int frontOffset;
    int frontPitch;
    int backOffset;
