@@ -1123,7 +1123,10 @@ static void tdfxDDUpdateState( GLcontext *ctx )
       fprintf( stderr, "fallback %x indirect %x\n",
 	       fxMesa->Fallback, fxMesa->IndirectTriangles );
 
-   if ( !fxMesa->Fallback ) {
+   if ( fxMesa->Fallback ) {
+      ctx->IndirectTriangles |= ctx->TriangleCaps;
+   }
+   else {
       ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
       ctx->IndirectTriangles |= fxMesa->IndirectTriangles;
 
