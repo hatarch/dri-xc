@@ -103,339 +103,254 @@ static void mach64SetTexBorderColor( mach64TextureObjectPtr t, GLubyte c[4] )
 
 
 static mach64TextureObjectPtr
-mach64CreateTexObj( mach64ContextPtr mmesa, struct gl_texture_object *tObj )
+mach64AllocTexObj( struct gl_texture_object *texObj )
 {
    mach64TextureObjectPtr t;
-   struct gl_texture_image *image;
-   GLint size;
-   GLint i;
 
-   image = tObj->Image[0];
-   if ( !image )
-      return NULL;
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_API )
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, texObj );
 
-   t = (mach64TextureObjectPtr)CALLOC( sizeof(*t) );
+   t = (mach64TextureObjectPtr) CALLOC_STRUCT( mach64_texture_object );
    if ( !t )
       return NULL;
 
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_API )
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, tObj );
+   /* Initialize non-image-dependent parts of the state:
+    */
+   t->tObj = texObj;
 
-   switch ( image->Format ) {
-   case GL_RGBA:
-   case GL_ALPHA:
-   case GL_LUMINANCE_ALPHA:
-   case GL_INTENSITY:
-      if ( mmesa->mach64Screen->cpp == 4 ) {
-	 t->texelBytes = 4;
-	 t->textureFormat = MACH64_DATATYPE_ARGB8888;
-      } else {
-	 t->texelBytes = 2;
-	 t->textureFormat = MACH64_DATATYPE_ARGB4444;
-      }
-      break;
-
-   case GL_RGB:
-      if ( mmesa->mach64Screen->cpp == 4 ) {
-	 t->texelBytes = 4;
-	 t->textureFormat = MACH64_DATATYPE_ARGB8888;
-      } else {
-	 t->texelBytes = 2;
-	 t->textureFormat = MACH64_DATATYPE_RGB565;
-      }
-      break;
-
-   case GL_LUMINANCE:
-      if ( mmesa->mach64Screen->cpp == 4 ) {
-	 t->texelBytes = 4;
-	 t->textureFormat = MACH64_DATATYPE_ARGB8888;
-      } else {
-	 t->texelBytes = 2;
-	 /* Use this to get true greys */
-	 t->textureFormat = MACH64_DATATYPE_ARGB1555;
-      }
-      break;
-
-   case GL_COLOR_INDEX:
-      t->texelBytes = 1;
-      t->textureFormat = MACH64_DATATYPE_CI8;
-      break;
-
-   default:
-      fprintf( stderr, "%s: bad image->Format\n", __FUNCTION__ );
-      FREE( t );
-      return NULL;
-   }
-
-   t->tObj = tObj;
-
-   t->memBlock = NULL;
    t->offset = 0;
 
-   size = image->Width * image->Height * t->texelBytes;
-   size = (size + 31) & ~31;
-   t->size = size;
-
    t->dirty = 1;
-   t->age = 0;
-
-   t->bound = 0;
-   t->heap = 0;
-
-   /* Calculate dimensions in log domain
-    */
-   for ( i = 1, t->widthLog2 = 0 ; i < image->Width ; i *= 2 ) {
-      t->widthLog2++;
-   }
-   for ( i = 1, t->heightLog2 = 0 ; i < image->Height ; i *= 2 ) {
-      t->heightLog2++;
-   }
-   if ( t->widthLog2 >= t->heightLog2 ) {
-      t->maxLog2 = t->widthLog2;
-   } else {
-      t->maxLog2 = t->heightLog2;
-   }
-
-   if ( ( image->Format == GL_RGBA ) ||
-	( image->Format == GL_ALPHA ) ||
-	( image->Format == GL_LUMINANCE_ALPHA ) ) {
-      t->hasAlpha = 1;
-   } else {
-      t->hasAlpha = 0;
-   }
-
-#if 0
-   t->size = totalSize;
-   t->internFormat = image->IntFormat;
-#endif
-
-   mach64SetTexWrap( t, tObj->WrapS, tObj->WrapT );
-   mach64SetTexFilter( t, tObj->MinFilter, tObj->MagFilter );
-
-   tObj->DriverData = t;
 
    make_empty_list( t );
+
+   mach64SetTexWrap( t, texObj->WrapS, texObj->WrapT );
+   /*mach64SetTexMaxAnisotropy( t, texObj->MaxAnisotropy );*/
+   mach64SetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
+   mach64SetTexBorderColor( t, texObj->BorderColor );
 
    return t;
 }
 
 
-/* Convert a block of Mesa-formatted texture to an 8bpp hardware format */
-static void mach64ConvertTexture8bpp( CARD32 *dst,
-				      struct gl_texture_image *image,
-				      int x, int y, int width, int height,
-				      int pitch )
+/* Called by the _mesa_store_teximage[123]d() functions. */
+static const struct gl_texture_format *
+mach64ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
+			   GLenum format, GLenum type )
 {
-   CARD8 *src;
-   int i, j;
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   (void) format;
+   (void) type;
 
-   switch ( image->Format ) {
-   case GL_RGB:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width >> 2 ; j ; j-- ) {
-	    *dst++= ((MACH64PACKCOLOR332( src[0], src[1], src[2] )) |
-		     (MACH64PACKCOLOR332( src[3], src[4], src[5] ) << 8) |
-		     (MACH64PACKCOLOR332( src[6], src[7], src[8] ) << 16) |
-		     (MACH64PACKCOLOR332( src[9], src[10], src[11] ) << 24));
-	    src += 12;
-	 }
-      }
-      break;
-
+   switch ( internalFormat ) {
    case GL_ALPHA:
+   case GL_ALPHA4:
+   case GL_ALPHA8:
+   case GL_ALPHA12:
+   case GL_ALPHA16:
+   case 2:
+   case GL_LUMINANCE_ALPHA:
+   case GL_LUMINANCE4_ALPHA4:
+   case GL_LUMINANCE6_ALPHA2:
+   case GL_LUMINANCE8_ALPHA8:
+   case GL_LUMINANCE12_ALPHA4:
+   case GL_LUMINANCE12_ALPHA12:
+   case GL_LUMINANCE16_ALPHA16:
+   case 4:
+   case GL_RGBA:
+   case GL_RGBA2:
+   case GL_RGB5_A1:
+   case GL_RGBA8:
+   case GL_RGB10_A2:
+   case GL_RGBA12:
+   case GL_RGBA16:
+      if (mmesa->mach64Screen->cpp == 4)
+         return &_mesa_texformat_argb8888;
+      else
+         return &_mesa_texformat_argb4444;
+   case GL_RGBA4:
+         return &_mesa_texformat_argb4444;
+
+   case 3:
+   case GL_RGB:
+   case GL_R3_G3_B2:
+   case GL_RGB4:
+   case GL_RGB5:
+   case GL_RGB8:
+   case GL_RGB10:
+   case GL_RGB12:
+   case GL_RGB16:
+      if (mmesa->mach64Screen->cpp == 4)
+         return &_mesa_texformat_argb8888;
+      else
+         return &_mesa_texformat_rgb565;
+
+   case 1:
    case GL_LUMINANCE:
+   case GL_LUMINANCE4:
+   case GL_LUMINANCE8:
+   case GL_LUMINANCE12:
+   case GL_LUMINANCE16:
+      if (mmesa->mach64Screen->cpp == 4)
+         return &_mesa_texformat_argb8888; /* inefficient but accurate */
+      else
+         return &_mesa_texformat_rgb565;
+
+   case GL_INTENSITY4:
+      return &_mesa_texformat_argb4444;
    case GL_INTENSITY:
+   case GL_INTENSITY8:
+   case GL_INTENSITY12:
+   case GL_INTENSITY16:
+      if (mmesa->mach64Screen->cpp == 4)
+         return &_mesa_texformat_argb8888; /* inefficient but accurate */
+      else
+         return &_mesa_texformat_argb4444;
+
    case GL_COLOR_INDEX:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 2 ; j ; j-- ) {
-	    *dst++ = src[0] | (src[1] << 8) | (src[2] << 16) | (src[3] << 24);
-	    src += 4;
-	 }
-      }
-      break;
+   case GL_COLOR_INDEX1_EXT:
+   case GL_COLOR_INDEX2_EXT:
+   case GL_COLOR_INDEX4_EXT:
+   case GL_COLOR_INDEX8_EXT:
+   case GL_COLOR_INDEX12_EXT:
+   case GL_COLOR_INDEX16_EXT:
+      return &_mesa_texformat_ci8;
 
    default:
-      fprintf( stderr, "%s: unsupported format 0x%x\n",
-	       __FUNCTION__, image->Format );
-      break;
+      _mesa_problem( ctx, "unexpected format in mach64ChooseTextureFormat" );
+      return NULL;
    }
 }
 
-/* Convert a block of Mesa-formatted texture to a 16bpp hardware format */
-static void mach64ConvertTexture16bpp( CARD32 *dst,
-				       struct gl_texture_image *image,
-				       int x, int y, int width, int height,
-				       int pitch )
+static void mach64TexImage1D( GLcontext *ctx, GLenum target, GLint level,
+			    GLint internalFormat,
+			    GLint width, GLint border,
+			    GLenum format, GLenum type, const GLvoid *pixels,
+			    const struct gl_pixelstore_attrib *packing,
+			    struct gl_texture_object *texObj,
+			    struct gl_texture_image *texImage )
 {
-   CARD8 *src;
-   int i, j;
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   mach64TextureObjectPtr t = (mach64TextureObjectPtr) texObj->DriverData;
 
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s: %d,%d at %d,%d\n",
-	       __FUNCTION__, width, height, x, y );
+   if ( t ) {
+      mach64SwapOutTexObj( mmesa, t );
+   }
+   else {
+      t = mach64AllocTexObj(texObj);
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage1D");
+         return;
+      }
+      texObj->DriverData = t;
    }
 
+   /* Note, this will call mach64ChooseTextureFormat */
+   _mesa_store_teximage1d( ctx, target, level, internalFormat,
+			   width, border, format, type,
+			   pixels, packing, texObj, texImage );
 
-   switch ( image->Format ) {
-   case GL_RGB:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((MACH64PACKCOLOR565( src[0], src[1], src[2] )) |
-		      (MACH64PACKCOLOR565( src[3], src[4], src[5] ) << 16));
-	    src += 6;
-	 }
-      }
-      break;
-
-   case GL_RGBA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((MACH64PACKCOLOR4444( src[0], src[1], src[2], src[3] )) |
-		      (MACH64PACKCOLOR4444( src[4], src[5], src[6], src[7] ) << 16));
-	    src += 8;
-	 }
-      }
-      break;
-
-   case GL_ALPHA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((MACH64PACKCOLOR4444( 0xff, 0xff, 0xff, src[0] )) |
-		      (MACH64PACKCOLOR4444( 0xff, 0xff, 0xff, src[1] ) << 16));
-	    src += 2;
-	 }
-      }
-      break;
-
-   case GL_LUMINANCE:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((MACH64PACKCOLOR1555( src[0], src[0], src[0], 0xff )) |
-		      (MACH64PACKCOLOR1555( src[1], src[1], src[1], 0xff ) << 16));
-	    src += 2;
-	 }
-      }
-      break;
-
-   case GL_LUMINANCE_ALPHA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((MACH64PACKCOLOR4444( src[0], src[0], src[0], src[1] )) |
-		      (MACH64PACKCOLOR4444( src[2], src[2], src[2], src[3] ) << 16));
-	    src += 4;
-	 }
-      }
-      break;
-
-   case GL_INTENSITY:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((MACH64PACKCOLOR4444( src[0], src[0], src[0], src[0] )) |
-		      (MACH64PACKCOLOR4444( src[1], src[1], src[1], src[1] ) << 16));
-	    src += 2;
-	 }
-      }
-      break;
-
-   default:
-      fprintf( stderr, "%s: unsupported format 0x%x\n",
-	       __FUNCTION__, image->Format );
-      break;
-   }
+   mmesa->new_state |= MACH64_NEW_TEXTURE;
 }
 
-/* Convert a block of Mesa-formatted texture to a 32bpp hardware format */
-static void mach64ConvertTexture32bpp( CARD32 *dst,
-				       struct gl_texture_image *image,
-				       int x, int y, int width, int height,
-				       int pitch )
+static void mach64TexSubImage1D( GLcontext *ctx,
+				 GLenum target,
+				 GLint level,
+				 GLint xoffset,
+				 GLsizei width,
+				 GLenum format, GLenum type,
+				 const GLvoid *pixels,
+				 const struct gl_pixelstore_attrib *packing,
+				 struct gl_texture_object *texObj,
+				 struct gl_texture_image *texImage )
 {
-   CARD8 *src;
-   int i, j;
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   mach64TextureObjectPtr t = (mach64TextureObjectPtr) texObj->DriverData;
 
-   switch ( image->Format ) {
-   case GL_RGB:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = MACH64PACKCOLOR8888( src[0], src[1], src[2], 0xff );
-	    src += 3;
-	 }
-      }
-      break;
-
-   case GL_RGBA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = MACH64PACKCOLOR8888( src[0], src[1], src[2], src[3] );
-	    src += 4;
-	 }
-      }
-      break;
-
-   case GL_ALPHA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = MACH64PACKCOLOR8888( 0xff, 0xff, 0xff, src[0] );
-	    src += 1;
-	 }
-      }
-      break;
-
-   case GL_LUMINANCE:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = MACH64PACKCOLOR8888( src[0], src[0], src[0], 0xff );
-	    src += 1;
-	 }
-      }
-      break;
-
-   case GL_LUMINANCE_ALPHA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = MACH64PACKCOLOR8888( src[0], src[0], src[0], src[1] );
-	    src += 2;
-	 }
-      }
-      break;
-
-   case GL_INTENSITY:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = MACH64PACKCOLOR8888( src[0], src[0], src[0], src[0] );
-	    src += 1;
-	 }
-      }
-      break;
-
-   default:
-      fprintf( stderr, "%s: unsupported format 0x%x\n",
-	       __FUNCTION__, image->Format );
-      break;
+   assert( t ); /* this _should_ be true */
+   if ( t ) {
+      mach64SwapOutTexObj( MACH64_CONTEXT(ctx), t );
    }
+   else {
+      t = mach64AllocTexObj(texObj);
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexSubImage1D");
+         return;
+      }
+      texObj->DriverData = t;
+   }
+
+   _mesa_store_texsubimage1d(ctx, target, level, xoffset, width,
+			     format, type, pixels, packing, texObj,
+			     texImage);
+
+   mmesa->new_state |= MACH64_NEW_TEXTURE;
 }
 
+static void mach64TexImage2D( GLcontext *ctx, GLenum target, GLint level,
+			      GLint internalFormat,
+			      GLint width, GLint height, GLint border,
+			      GLenum format, GLenum type, const GLvoid *pixels,
+			      const struct gl_pixelstore_attrib *packing,
+			      struct gl_texture_object *texObj,
+			      struct gl_texture_image *texImage )
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   mach64TextureObjectPtr t = (mach64TextureObjectPtr) texObj->DriverData;
 
+   if ( t ) {
+      mach64SwapOutTexObj( mmesa, t );
+   }
+   else {
+      t = mach64AllocTexObj(texObj);
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
+         return;
+      }
+      texObj->DriverData = t;
+   }
 
-/* ================================================================
- * Texture unit state
- */
+   /* Note, this will call mach64ChooseTextureFormat */
+   _mesa_store_teximage2d( ctx, target, level, internalFormat,
+			   width, height, border, format, type, pixels,
+			   &ctx->Unpack, texObj, texImage );
 
+   mmesa->new_state |= MACH64_NEW_TEXTURE;
+}
 
+static void mach64TexSubImage2D( GLcontext *ctx,
+				 GLenum target,
+				 GLint level,
+				 GLint xoffset, GLint yoffset,
+				 GLsizei width, GLsizei height,
+				 GLenum format, GLenum type,
+				 const GLvoid *pixels,
+				 const struct gl_pixelstore_attrib *packing,
+				 struct gl_texture_object *texObj,
+				 struct gl_texture_image *texImage )
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   mach64TextureObjectPtr t = (mach64TextureObjectPtr) texObj->DriverData;
+
+   assert( t ); /* this _should_ be true */
+   if ( t ) {
+      mach64SwapOutTexObj( MACH64_CONTEXT(ctx), t );
+   }
+   else {
+      t = mach64AllocTexObj(texObj);
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexSubImage2D");
+         return;
+      }
+      texObj->DriverData = t;
+   }
+
+   _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width,
+			     height, format, type, pixels, packing, texObj,
+			     texImage);
+
+   mmesa->new_state |= MACH64_NEW_TEXTURE;
+}
 
 /* Due to the way we must program texture state into the Rage Pro,
  * we must leave these calculations to the absolute last minute.
@@ -475,7 +390,7 @@ static void mach64DDTexEnv( GLcontext *ctx, GLenum target,
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s )\n",
-	       __FUNCTION__, gl_lookup_enum_by_nr( pname ) );
+	       __FUNCTION__, _mesa_lookup_enum_by_nr( pname ) );
    }
 
    switch ( pname ) {
@@ -513,72 +428,6 @@ static void mach64DDTexEnv( GLcontext *ctx, GLenum target,
    }
 }
 
-static void mach64DDTexImage( GLcontext *ctx, GLenum target,
-			      struct gl_texture_object *tObj, GLint level,
-			      GLint internalFormat,
-			      const struct gl_texture_image *image )
-{
-   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   mach64TextureObjectPtr t;
-
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_API )
-      fprintf( stderr, "%s( %p, level %d )\n", __FUNCTION__, tObj, level );
-
-   if ( ( target != GL_TEXTURE_2D ) && ( target != GL_TEXTURE_1D ) ) return;
-   if ( level >= MACH64_TEX_MAXLEVELS ) return;
-
-   t = (mach64TextureObjectPtr)tObj->DriverData;
-   if ( t ) {
-      if ( t->bound ) FLUSH_BATCH( mmesa );
-
-      /* Destroy the old texture, and upload a new one.  The actual
-       * uploading of the texture image occurs in the UploadSubImage
-       * function.
-       */
-      mach64DestroyTexObj( mmesa, t );
-      mmesa->new_state |= MACH64_NEW_TEXTURE;
-   }
-}
-
-static void mach64DDTexSubImage( GLcontext *ctx, GLenum target,
-				 struct gl_texture_object *tObj, GLint level,
-				 GLint xoffset, GLint yoffset,
-				 GLsizei width, GLsizei height,
-				 GLint internalFormat,
-				 const struct gl_texture_image *image )
-{
-   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   mach64TextureObjectPtr t;
-
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p, level %d ) size: %d,%d of %d,%d\n",
-	       __FUNCTION__, tObj, level, width, height,
-	       image->Width, image->Height );
-   }
-
-   if ( level >= MACH64_TEX_MAXLEVELS ) {
-      return;
-   }
-   if ( ( target != GL_TEXTURE_2D ) &&
-	( target != GL_TEXTURE_1D ) ) {
-      return;
-   }
-
-   t = (mach64TextureObjectPtr)tObj->DriverData;
-   if ( t ) {
-      if ( t->bound ) FLUSH_BATCH( mmesa );
-
-      LOCK_HARDWARE( mmesa );
-      mach64UploadSubImage( mmesa, t, level,
-			    xoffset, yoffset, width, height );
-      UNLOCK_HARDWARE( mmesa );
-
-      mmesa->setup.tex_cntl |= MACH64_TEX_CACHE_FLUSH;
-
-      mmesa->new_state |= MACH64_NEW_TEXTURE;
-   }
-}
-
 static void mach64DDTexParameter( GLcontext *ctx, GLenum target,
 				  struct gl_texture_object *tObj,
 				  GLenum pname, const GLfloat *params )
@@ -588,7 +437,7 @@ static void mach64DDTexParameter( GLcontext *ctx, GLenum target,
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s )\n",
-	       __FUNCTION__, gl_lookup_enum_by_nr( pname ) );
+	       __FUNCTION__, _mesa_lookup_enum_by_nr( pname ) );
    }
 
    if ( !t || !t->bound ) {

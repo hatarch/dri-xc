@@ -312,6 +312,214 @@ void mach64AgeTextures( mach64ContextPtr mmesa, int heap )
 }
 
 
+/* Convert a block of Mesa-formatted texture to an 8bpp hardware format */
+static void mach64ConvertTexture8bpp( CARD32 *dst,
+				      struct gl_texture_image *image,
+				      int x, int y, int width, int height,
+				      int pitch )
+{
+   CARD8 *src;
+   int i, j;
+
+   switch ( image->Format ) {
+   case GL_RGB:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
+	 for ( j = width >> 2 ; j ; j-- ) {
+	    *dst++= ((MACH64PACKCOLOR332( src[0], src[1], src[2] )) |
+		     (MACH64PACKCOLOR332( src[3], src[4], src[5] ) << 8) |
+		     (MACH64PACKCOLOR332( src[6], src[7], src[8] ) << 16) |
+		     (MACH64PACKCOLOR332( src[9], src[10], src[11] ) << 24));
+	    src += 12;
+	 }
+      }
+      break;
+
+   case GL_ALPHA:
+   case GL_LUMINANCE:
+   case GL_INTENSITY:
+   case GL_COLOR_INDEX:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	 for ( j = width >> 2 ; j ; j-- ) {
+	    *dst++ = src[0] | (src[1] << 8) | (src[2] << 16) | (src[3] << 24);
+	    src += 4;
+	 }
+      }
+      break;
+
+   default:
+      fprintf( stderr, "%s: unsupported format 0x%x\n",
+	       __FUNCTION__, image->Format );
+      break;
+   }
+}
+
+/* Convert a block of Mesa-formatted texture to a 16bpp hardware format */
+static void mach64ConvertTexture16bpp( CARD32 *dst,
+				       struct gl_texture_image *image,
+				       int x, int y, int width, int height,
+				       int pitch )
+{
+   CARD8 *src;
+   int i, j;
+
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s: %d,%d at %d,%d\n",
+	       __FUNCTION__, width, height, x, y );
+   }
+
+
+   switch ( image->Format ) {
+   case GL_RGB:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
+	 for ( j = width >> 1 ; j ; j-- ) {
+	    *dst++ = ((MACH64PACKCOLOR565( src[0], src[1], src[2] )) |
+		      (MACH64PACKCOLOR565( src[3], src[4], src[5] ) << 16));
+	    src += 6;
+	 }
+      }
+      break;
+
+   case GL_RGBA:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
+	 for ( j = width >> 1 ; j ; j-- ) {
+	    *dst++ = ((MACH64PACKCOLOR4444( src[0], src[1], src[2], src[3] )) |
+		      (MACH64PACKCOLOR4444( src[4], src[5], src[6], src[7] ) << 16));
+	    src += 8;
+	 }
+      }
+      break;
+
+   case GL_ALPHA:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	 for ( j = width >> 1 ; j ; j-- ) {
+	    *dst++ = ((MACH64PACKCOLOR4444( 0xff, 0xff, 0xff, src[0] )) |
+		      (MACH64PACKCOLOR4444( 0xff, 0xff, 0xff, src[1] ) << 16));
+	    src += 2;
+	 }
+      }
+      break;
+
+   case GL_LUMINANCE:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	 for ( j = width >> 1 ; j ; j-- ) {
+	    *dst++ = ((MACH64PACKCOLOR1555( src[0], src[0], src[0], 0xff )) |
+		      (MACH64PACKCOLOR1555( src[1], src[1], src[1], 0xff ) << 16));
+	    src += 2;
+	 }
+      }
+      break;
+
+   case GL_LUMINANCE_ALPHA:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
+	 for ( j = width >> 1 ; j ; j-- ) {
+	    *dst++ = ((MACH64PACKCOLOR4444( src[0], src[0], src[0], src[1] )) |
+		      (MACH64PACKCOLOR4444( src[2], src[2], src[2], src[3] ) << 16));
+	    src += 4;
+	 }
+      }
+      break;
+
+   case GL_INTENSITY:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	 for ( j = width >> 1 ; j ; j-- ) {
+	    *dst++ = ((MACH64PACKCOLOR4444( src[0], src[0], src[0], src[0] )) |
+		      (MACH64PACKCOLOR4444( src[1], src[1], src[1], src[1] ) << 16));
+	    src += 2;
+	 }
+      }
+      break;
+
+   default:
+      fprintf( stderr, "%s: unsupported format 0x%x\n",
+	       __FUNCTION__, image->Format );
+      break;
+   }
+}
+
+/* Convert a block of Mesa-formatted texture to a 32bpp hardware format */
+static void mach64ConvertTexture32bpp( CARD32 *dst,
+				       struct gl_texture_image *image,
+				       int x, int y, int width, int height,
+				       int pitch )
+{
+   CARD8 *src;
+   int i, j;
+
+   switch ( image->Format ) {
+   case GL_RGB:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
+	 for ( j = width ; j ; j-- ) {
+	    *dst++ = MACH64PACKCOLOR8888( src[0], src[1], src[2], 0xff );
+	    src += 3;
+	 }
+      }
+      break;
+
+   case GL_RGBA:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
+	 for ( j = width ; j ; j-- ) {
+	    *dst++ = MACH64PACKCOLOR8888( src[0], src[1], src[2], src[3] );
+	    src += 4;
+	 }
+      }
+      break;
+
+   case GL_ALPHA:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	 for ( j = width ; j ; j-- ) {
+	    *dst++ = MACH64PACKCOLOR8888( 0xff, 0xff, 0xff, src[0] );
+	    src += 1;
+	 }
+      }
+      break;
+
+   case GL_LUMINANCE:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	 for ( j = width ; j ; j-- ) {
+	    *dst++ = MACH64PACKCOLOR8888( src[0], src[0], src[0], 0xff );
+	    src += 1;
+	 }
+      }
+      break;
+
+   case GL_LUMINANCE_ALPHA:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
+	 for ( j = width ; j ; j-- ) {
+	    *dst++ = MACH64PACKCOLOR8888( src[0], src[0], src[0], src[1] );
+	    src += 2;
+	 }
+      }
+      break;
+
+   case GL_INTENSITY:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
+	 for ( j = width ; j ; j-- ) {
+	    *dst++ = MACH64PACKCOLOR8888( src[0], src[0], src[0], src[0] );
+	    src += 1;
+	 }
+      }
+      break;
+
+   default:
+      fprintf( stderr, "%s: unsupported format 0x%x\n",
+	       __FUNCTION__, image->Format );
+      break;
+   }
+}
 /* Upload the texture image associated with texture `t' at level `level'
  * at the address relative to `start'.
  */
