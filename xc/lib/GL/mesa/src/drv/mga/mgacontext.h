@@ -30,7 +30,6 @@
 #define MGALIB_INC
 
 #include <X11/Xlibint.h>
-#include "dri_tmm.h"
 #include "dri_mesa.h"
 #include "mtypes.h"
 #include "drm.h"

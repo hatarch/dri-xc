@@ -40,7 +40,6 @@
 #ifdef GLX_DIRECT_RENDERING
 
 #include <sys/time.h>
-#include "dri_tmm.h"
 #include "dri_mesa.h"
 #ifdef XFree86Server
 #include "GL/xf86glx.h"

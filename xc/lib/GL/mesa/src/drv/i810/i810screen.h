@@ -35,7 +35,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define _I810_INIT_H_
 
 #include <sys/time.h>
-#include "dri_tmm.h"
 #include "dri_mesa.h"
 
 typedef struct {

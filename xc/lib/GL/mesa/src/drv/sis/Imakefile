@@ -95,11 +95,9 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		$(DEBUG_OBJ) \
 		$(STEREO_OBJ)
 
-      DRISRCS = ../../../dri/dri_mesa.c \
-		../../../../dri/dri_tmm.c
+      DRISRCS = ../../../dri/dri_mesa.c
 
-      DRIOBJS = ../../../dri/dri_mesa.o \
-		../../../../dri/dri_tmm.o
+      DRIOBJS = ../../../dri/dri_mesa.o
 
       DRMSRCS = ../../../../dri/drm/xf86drm.c \
 		../../../../dri/drm/xf86drmHash.c \
