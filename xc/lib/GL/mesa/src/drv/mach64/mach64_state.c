@@ -811,9 +811,14 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 	 FLUSH_BATCH( mmesa );
 
 	 if ( ctx->Color.DitherFlag ) {
-	    s |=  MACH64_DITHER_EN;
+	    /* Dithering causes problems w/ 24bpp depth */
+	    if ( mmesa->mach64Screen->cpp == 4)
+	       s |=  MACH64_ROUND_EN;
+	    else
+	       s |=  MACH64_DITHER_EN;
 	 } else {
 	    s &= ~MACH64_DITHER_EN;
+	    s &= ~MACH64_ROUND_EN;
 	 }
 
 	 if ( mmesa->setup.scale_3d_cntl != s ) {
@@ -1080,12 +1085,6 @@ void mach64DDInitState( mach64ContextPtr mmesa )
 				 MACH64_SCALE_DITHER_2D_TABLE |
 				 /*MACH64_DITHER_INIT_CURRENT |*/
 				 MACH64_DITHER_INIT_RESET |
-				 /* GL spec says dithering initially enabled */
-				 MACH64_DITHER_EN |
-				 /* GL spec says rgba mode should truncate
-				  * only color index mode uses rounding 
-				  */
-				 /*MACH64_ROUND_EN |*/
 				 MACH64_SCALE_3D_FCN_SHADE |
 				 MACH64_ALPHA_FOG_DIS |
 				 MACH64_ALPHA_BLEND_SRC_ONE |
@@ -1094,6 +1093,14 @@ void mach64DDInitState( mach64ContextPtr mmesa )
 				 MACH64_MIP_MAP_DISABLE |
 				 MACH64_BILINEAR_TEX_EN |
 				 MACH64_TEX_BLEND_FCN_LINEAR);
+
+   /* GL spec says dithering initially enabled, but dithering causes
+    * problems w/ 24bpp depth
+    */
+   if ( mmesa->mach64Screen->cpp == 4 )
+      mmesa->setup.scale_3d_cntl |= MACH64_ROUND_EN;
+   else
+      mmesa->setup.scale_3d_cntl |= MACH64_DITHER_EN;
 
    mmesa->setup.sc_left_right = 0x1fff0000;
    mmesa->setup.sc_top_bottom = 0x3fff0000;
