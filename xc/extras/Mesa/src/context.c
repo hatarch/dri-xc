@@ -48,7 +48,9 @@
 #include "texstate.h"
 #include "mtypes.h"
 #include "varray.h"
+#if FEATURE_NV_vertex_program
 #include "vpstate.h"
+#endif
 #include "vtxfmt.h"
 #include "math/m_translate.h"
 #include "math/m_matrix.h"
