@@ -18,6 +18,9 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #if defined(LinuxArchitecture)
 OS_SUBDIR = linux
 #endif
+#if defined(FreeBSDArchitecture)
+OS_SUBDIR = bsd
+#endif
 
 LinkSourceFile(xf86drm.c,$(XF86OSSRC)/$(OS_SUBDIR)/drm)
 LinkSourceFile(xf86drmHash.c,$(XF86OSSRC)/$(OS_SUBDIR)/drm)
