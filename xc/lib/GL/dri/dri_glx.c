@@ -255,6 +255,8 @@ static __DRIdriver *OpenDriver(const char *driverName)
          Drivers = driver;
          return driver;
       }
+      else
+	 ErrorMessageF("dlopen %s failed\n", realDriverName);
    }
 
    ErrorMessageF("unable to find driver: %s_dri.so\n", driverName);
