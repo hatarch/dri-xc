@@ -47,25 +47,11 @@ typedef struct {
    drmSize agpSize;
    int agpMode;
 
-#if 0
-   /* DMA ring buffer data */
-   unsigned long     ringStart;        /* Offset into AGP space */
-   drmHandle         ringHandle;       /* Handle from drmAddMap */
-   drmSize           ringMapSize;      /* Size of map */
-   int               ringSize;         /* Size of ring (in MB) */
-   unsigned char     *ring;            /* Map */
-   int               ringSizeLog2QW;
-
-   unsigned long     ringReadOffset;   /* Offset into AGP space */
-   drmHandle         ringReadPtrHandle; /* Handle from drmAddMap */
-   drmSize           ringReadMapSize;  /* Size of map */
-   unsigned char     *ringReadPtr;     /* Map */
-#endif
-
    /* vertex buffer data */
    unsigned long     bufferStart;      /* Offset into AGP space */
    drmHandle         bufferHandle;     /* Handle from drmAddMap */
-   drmSize           bufferSize;       /* Size of map */
+   drmSize           bufferMapSize;    /* Size of map */
+   int               bufferSize;       /* Size of buffers (in MB) */
    drmAddress        bufferMap;        /* Map */
 
    drmBufMapPtr      drmBuffers;       /* Buffer map */

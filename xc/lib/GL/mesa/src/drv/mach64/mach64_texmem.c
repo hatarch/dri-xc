@@ -467,9 +467,9 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
        memcpy(dst, src, bytes);
      }
 #if 0
-     mach64FireBlitLocked( rmesa, buffer,
-			  offset, pitch, format,
-			  x, y, width, height );
+     mach64FireBlitLocked( mmesa, buffer,
+			   offset, pitch, format,
+			   x, y, width, height );
 #endif
    }
 
@@ -497,7 +497,8 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
 
    /* Choose the heap appropriately */
    heap = t->heap = MACH64_CARD_HEAP;
-   if ( /*!mmesa->mach64Screen->IsPCI &&*/
+
+   if ( !mmesa->mach64Screen->IsPCI &&
 	t->size > mmesa->mach64Screen->texSize[heap] ) {
       heap = t->heap = MACH64_AGP_HEAP;
    }
@@ -524,12 +525,12 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
 	    return;
 	 }
 	 if ( mmesa->TexObjList[heap].prev == &mmesa->TexObjList[heap] ) {
-	    if ( 0 /*mmesa->mach64Screen->IsPCI*/ ) {
+	    if ( mmesa->mach64Screen->IsPCI ) {
 	       fprintf( stderr, "mach64UploadTexImages: upload texture "
 			"failure on local texture heaps, sz=%d\n",
 			t->size );
 	       return;
-	    } else if ( 0 /*heap == MACH64_CARD_HEAP*/ ) {
+	    } else if ( heap == MACH64_CARD_HEAP ) {
 	       heap = t->heap = MACH64_AGP_HEAP;
 	       continue;
 	    } else {
