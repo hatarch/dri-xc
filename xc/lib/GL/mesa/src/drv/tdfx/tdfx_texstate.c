@@ -318,7 +318,7 @@ static void SetupSingleTexEnvVoodoo3(GLcontext *ctx, int unit,
       alphaComb.Factor = GR_COMBINE_FACTOR_LOCAL;
       alphaComb.Local = locala;
       alphaComb.Other = GR_COMBINE_OTHER_TEXTURE;
-      alphaComb.Invert =FXFALSE;
+      alphaComb.Invert = FXFALSE;
       if (baseFormat == GL_ALPHA) {
          colorComb.Function = GR_COMBINE_FUNCTION_LOCAL;
          colorComb.Factor = GR_COMBINE_FACTOR_NONE;
@@ -336,8 +336,50 @@ static void SetupSingleTexEnvVoodoo3(GLcontext *ctx, int unit,
       break;
 
    case GL_BLEND:
-      /* XXX can't do this.  Gareth, how do we go to software path? */
-      /* FALL-THROUGH break;*/
+      /*
+       * XXX we can't do real GL_BLEND mode.  These settings assume that
+       * the TexEnv color is black and incoming fragment color is white.
+       */
+      if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
+         /* Av = Af */
+         alphaComb.Function = GR_COMBINE_FUNCTION_LOCAL;
+         alphaComb.Factor = GR_COMBINE_FACTOR_NONE;
+         alphaComb.Local = locala;
+         alphaComb.Other = GR_COMBINE_OTHER_NONE;
+         alphaComb.Invert = FXFALSE;
+      }
+      else if (baseFormat == GL_INTENSITY) {
+         /* Av = Af * (1 - It) + Ac * It */
+         /* XXX this is wrong */
+         alphaComb.Function = GR_COMBINE_FUNCTION_LOCAL;
+         alphaComb.Factor = GR_COMBINE_FACTOR_NONE;
+         alphaComb.Local = locala;
+         alphaComb.Other = GR_COMBINE_OTHER_NONE;
+         alphaComb.Invert = FXFALSE;
+      }
+      else {
+         /* Av = Af * At */
+         alphaComb.Function = GR_COMBINE_FUNCTION_SCALE_OTHER;
+         alphaComb.Factor = GR_COMBINE_FACTOR_LOCAL;
+         alphaComb.Local = locala;
+         alphaComb.Other = GR_COMBINE_OTHER_TEXTURE;
+         alphaComb.Invert = FXFALSE;
+      }
+      if (baseFormat == GL_ALPHA) {
+         colorComb.Function = GR_COMBINE_FUNCTION_LOCAL;
+         colorComb.Factor = GR_COMBINE_FACTOR_NONE;
+         colorComb.Local = localc;
+         colorComb.Other = GR_COMBINE_OTHER_NONE;
+         colorComb.Invert = FXFALSE;
+      }
+      else {
+         colorComb.Function = GR_COMBINE_FUNCTION_SCALE_OTHER;
+         colorComb.Factor = GR_COMBINE_FACTOR_ONE;
+         colorComb.Local = localc;
+         colorComb.Other = GR_COMBINE_OTHER_TEXTURE;
+         colorComb.Invert = FXTRUE;
+      }
+      break;
 
    case GL_REPLACE:
       if ((baseFormat == GL_RGB) || (baseFormat == GL_LUMINANCE)) {
@@ -595,7 +637,7 @@ static void SetupDoubleTexEnvVoodoo3(GLcontext *ctx, GLboolean swapTMU,
          fxMesa->AlphaCombine.Factor = GR_COMBINE_FACTOR_NONE;
          fxMesa->AlphaCombine.Local = locala;
          fxMesa->AlphaCombine.Other = GR_COMBINE_OTHER_NONE;
-         fxMesa->AlphaCombine.Invert =  FXFALSE;
+         fxMesa->AlphaCombine.Invert = FXFALSE;
       }
       else {
          fxMesa->AlphaCombine.Function = GR_COMBINE_FUNCTION_SCALE_OTHER;
