@@ -51,6 +51,7 @@ typedef struct {
 
    unsigned int fb_offset;
    unsigned int mmio_offset;
+   unsigned int buffers_offset;
 } drmMach64Init;
 
 extern int drmMach64InitDMA( int fd, drmMach64Init *info );

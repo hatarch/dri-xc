@@ -147,7 +147,11 @@ ATIMach64PreInit
 #ifndef AVOID_CPIO
 
     if (pATI->UseSmallApertures)
+#if 0
         pATIHW->config_cntl |= CFG_MEM_VGA_AP_EN;
+#else
+        pATIHW->config_cntl &= ~CFG_MEM_VGA_AP_EN;
+#endif
     else
 
 #endif /* AVOID_CPIO */

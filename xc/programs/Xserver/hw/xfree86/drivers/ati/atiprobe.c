@@ -540,7 +540,9 @@ ATIDetectMach64
         (GEN_OVR_OUTPUT_EN | GEN_OVR_POLARITY | GEN_CUR_EN | GEN_BLOCK_WR_EN);
     outr(GEN_TEST_CNTL, IOValue | GEN_GUI_EN);
     outr(GEN_TEST_CNTL, IOValue);
+#if 0
     outr(GEN_TEST_CNTL, IOValue | GEN_GUI_EN);
+#endif
 
     /* See if a Mach64 answers */
     IOValue = inr(SCRATCH_REG0);

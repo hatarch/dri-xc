@@ -64,8 +64,8 @@
 
 /* DMA buffer size
  */
-#define MACH64_BUFFER_SIZE		4096
-#define MACH64_BUFFER_COUNT		256
+#define MACH64_BUFFER_SIZE		16384
+#define MACH64_BUFFER_COUNT		128
 
 /* Keep these small for testing.
  */

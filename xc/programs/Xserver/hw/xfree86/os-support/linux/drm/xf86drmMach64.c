@@ -102,6 +102,7 @@ int drmMach64InitDMA( int fd, drmMach64Init *info )
 
    init.fb_offset	= info->fb_offset;
    init.mmio_offset	= info->mmio_offset;
+   init.buffers_offset	= info->buffers_offset;
 
    if ( ioctl( fd, DRM_IOCTL_MACH64_INIT, &init ) ) {
       return -errno;

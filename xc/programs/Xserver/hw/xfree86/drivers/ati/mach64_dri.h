@@ -42,6 +42,14 @@ typedef struct {
    drmHandle regsHandle;
    drmSize regsSize;
 
+   drmHandle agpHandle;
+   drmSize agpSize;
+   int agpMode;
+
+   drmHandle bufferHandle;
+   drmSize bufferSize;
+   drmAddress bufferMap;
+
    drmBufMapPtr drmBuffers;
    int numBuffers;
 

@@ -132,11 +132,11 @@ mach64ScreenPrivate *mach64CreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
 
+   mach64DDSetupInit();
+   mach64DDTriangleFuncsInit();
 #if 0
    mach64DDFastPathInit();
 #endif
-   mach64DDTriangleFuncsInit();
-   mach64DDSetupInit();
 
    return mach64Screen;
 }
