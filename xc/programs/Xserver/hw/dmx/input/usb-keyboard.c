@@ -286,16 +286,19 @@ void kbdUSBDestroyPrivate(pointer priv)
 
 void kbdUSBCtrl(DevicePtr pDev, KeybdCtrl *ctrl)
 {
-#if 0
     GETPRIV;
-    struct time_val    tv;
+    struct timeval     tv;
     struct input_event event;
+    int                i;
 
     gettimeofday(&tv, NULL);
-    event.time.tv_sec  = tv.tv_sec;
-    event.time.tv_usec = tv.tv_usec;
-    event.type         = EV_LED;
-#endif
+    for (i = 0; i < 3; i++) {
+        event.time.tv_sec  = tv.tv_sec;
+        event.time.tv_usec = tv.tv_usec;
+        event.type         = EV_LED;
+        event.code         = i;
+        event.value        = !!(ctrl->leds & (1 << i));
+    }
 }
 
 Bool kbdUSBLegalModifier(unsigned int key, DevicePtr pDev)
@@ -345,7 +348,8 @@ void kbdUSBInit(DevicePtr pDev)
 #endif
                 }
             }
-            if (test_bit(EV_KEY) && test_bit(EV_LED)) break;
+            if (test_bit(EV_KEY) && test_bit(EV_LED) && !test_bit(EV_ABS))
+                break;
             close(priv->fd);
             priv->fd = -1;
         }
