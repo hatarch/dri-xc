@@ -65,7 +65,7 @@ mgaSetTexImages( mgaContextPtr mmesa,
     GLint totalSize;
     GLint width, height;
     GLint i;
-    GLint lastLevel;
+    GLint firstLevel, lastLevel, numLevels;
     GLint log2Width, log2Height;
     GLuint txformat = 0;
     GLint ofs;
@@ -95,7 +95,29 @@ mgaSetTexImages( mgaContextPtr mmesa,
 
     txformat = TMC_tformat[ baseImage->TexFormat->MesaFormat ];
 
-#endif
+#endif /* MGA_USE_TABLE_FOR_FORMAT */
+
+   /* Compute which mipmap levels we really want to send to the hardware.
+    * This depends on the base image size, GL_TEXTURE_MIN_LOD,
+    * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
+    * Yes, this looks overly complicated, but it's all needed.
+    */
+
+   firstLevel = tObj->BaseLevel + (GLint)(tObj->MinLod + 0.5);
+   firstLevel = MAX2(firstLevel, tObj->BaseLevel);
+   lastLevel = tObj->BaseLevel + (GLint)(tObj->MaxLod + 0.5);
+   lastLevel = MAX2(lastLevel, tObj->BaseLevel);
+   lastLevel = MIN2(lastLevel, tObj->BaseLevel + baseImage->MaxLog2);
+   lastLevel = MIN2(lastLevel, tObj->MaxLevel);
+   lastLevel = MAX2(firstLevel, lastLevel); /* need at least one level */
+   log2Width = tObj->Image[firstLevel]->WidthLog2;
+   log2Height = tObj->Image[firstLevel]->HeightLog2;
+   width = tObj->Image[firstLevel]->Width;
+   height = tObj->Image[firstLevel]->Height;
+
+   numLevels = MIN2( lastLevel - firstLevel + 1,
+                     MGA_IS_G200(mmesa) ? G200_TEX_MAXLEVELS : G400_TEX_MAXLEVELS);
+
 
    /* We are going to upload all levels that are present, even if
     * later levels wouldn't be used by the current filtering mode.  This
@@ -103,16 +125,13 @@ mgaSetTexImages( mgaContextPtr mmesa,
     * of the images.
     */
 
-   lastLevel = ((MGA_IS_G200(mmesa)) ? G200_TEX_MAXLEVELS : G400_TEX_MAXLEVELS) 
-       - 1;
-
    totalSize = 0;
-   for ( i = 0 ; i <= lastLevel ; i++ ) {
-      const struct gl_texture_image *texImage;
+   for ( i = 0 ; i < numLevels ; i++ ) {
+      const struct gl_texture_image * const texImage = tObj->Image[i];
 
-      texImage = tObj->Image[i];
-      if ( texImage == NULL ) {
-	 lastLevel = i - 1;
+      if ( (texImage == NULL)
+	   || ((i != 0)
+	       && ((texImage->Width < 8) || (texImage->Height < 8))) ) {
 	 break;
       }
 
@@ -120,43 +139,45 @@ mgaSetTexImages( mgaContextPtr mmesa,
       t->base.dirty_images[0] |= (1<<i);
 
       totalSize += ((MAX2( texImage->Width, 8 ) *
-		     MAX2( texImage->Height, 8 ) *
-		     baseImage->TexFormat->TexelBytes) + 31) & ~31;
+                     MAX2( texImage->Height, 8 ) *
+                     baseImage->TexFormat->TexelBytes) + 31) & ~31;
    }
 
-   t->base.totalSize = totalSize;
+   numLevels = i;
+   lastLevel = firstLevel + numLevels - 1;
+
+   /* save these values */
+   t->firstLevel = firstLevel;
    t->lastLevel = lastLevel;
 
+   t->base.totalSize = totalSize;
 
    /* setup hardware register values */
    t->setup.texctl &= (TMC_tformat_MASK & TMC_tpitch_MASK 
 		       & TMC_tpitchext_MASK);
    t->setup.texctl |= txformat;
 
-   if ( baseImage->WidthLog2 >= 3 )
-      t->setup.texctl |= ((baseImage->WidthLog2 - 3) << TMC_tpitch_SHIFT);
-   else
-      t->setup.texctl |= (TMC_tpitchlin_enable |
-			  (baseImage->Width << TMC_tpitchext_SHIFT));
+
+   /* Set the texture width.  In order to support non-power of 2 textures and
+    * textures larger than 1024 texels wide, "linear" pitch must be used.  For
+    * the linear pitch, if the width is 2048, a value of zero is used.
+    */
+
+   t->setup.texctl |= TMC_tpitchlin_enable;
+   t->setup.texctl |= (baseImage->Width & (2048 - 1)) << TMC_tpitchext_SHIFT;
+
 
    /* G400 specifies the number of mip levels in a strange way.  Since there
     * are up to 12 levels, it requires 4 bits.  Three of the bits are at the
     * high end of TEXFILTER.  The other bit is in the middle.  Weird.
     */
-   /* FIXME: Is this correct for G200?
-    */
-   t->setup.texfilter &= TF_mapnb_MASK & ~(1U << 18) & ~(0x1ff00);
-   t->setup.texfilter |= ((lastLevel & 0x01e) << (TF_mapnb_SHIFT - 1));
-   t->setup.texfilter |= ((lastLevel & 0x001) << 18);
+
+   t->setup.texfilter &= TF_mapnb_MASK & TF_mapnbhigh_MASK & TF_reserved_MASK;
+   t->setup.texfilter |= (((numLevels-1) & 0x07) << (TF_mapnb_SHIFT));
+   t->setup.texfilter |= (((numLevels-1) & 0x08) << (TF_mapnbhigh_SHIFT - 3));
 
    /* warp texture registers */
    ofs = MGA_IS_G200(mmesa) ? 28 : 11;
-
-   width = baseImage->Width;
-   height = baseImage->Height;
-
-   log2Width = baseImage->WidthLog2;
-   log2Height = baseImage->HeightLog2;
 
    t->setup.texwidth = (MGA_FIELD(TW_twmask, width - 1) |
 			MGA_FIELD(TW_rfw, (10 - log2Width - 8) & 63 ) |
