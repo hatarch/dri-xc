@@ -406,23 +406,28 @@ struct dynfn *radeon_makeX86Color4ubv( struct _vb *vb, int key )
    } 
    else {
       static  char temp[] = {
+	 0x53,					/* push   %ebx */
 	 0xba, 0x00, 0x00, 0x00, 0x00,       	/* mov    $0x0,%edx */
 	 0x31, 0xc0,                    	/* xor    %eax,%eax */
 	 0x31, 0xc9,                    	/* xor    %ecx,%ecx */
-	 0x8a, 0x44, 0x24, 0x04,          	/* mov    0x4(%esp,1),%al */
-	 0x8a, 0x4c, 0x24, 0x08,          	/* mov    0x8(%esp,1),%cl */
+	 0x8b, 0x5c, 0x24, 0x08,		/* mov	  0x8(%esp,1), %ebx */
+	 0x8b, 0x1b,				/* mov    (%ebx), %ebx */
+	 0x88, 0xd8,				/* mov    %bl, %al */
+	 0x88, 0xf9, 	         		/* mov    %bh, %cl */
 	 0x8b, 0x04, 0x82,              	/* mov    (%edx,%eax,4),%eax */
 	 0x8b, 0x0c, 0x8a,              	/* mov    (%edx,%ecx,4),%ecx */
 	 0xa3, 0xaf, 0xbe, 0xad, 0xde,       	/* mov    %eax,0xdeadbeaf */
 	 0x89, 0x0d, 0xaf, 0xbe, 0xad, 0xde,   	/* mov    %ecx,0xdeadbeaf */
 	 0x31, 0xc0,                    	/* xor    %eax,%eax */
 	 0x31, 0xc9,                    	/* xor    %ecx,%ecx */
-	 0x8a, 0x44, 0x24, 0x0c,          	/* mov    0xc(%esp,1),%al */
-	 0x8a, 0x4c, 0x24, 0x10,          	/* mov    0x10(%esp,1),%cl */
+	 0xc1, 0xeb, 0x10,			/* shr    $0x10, %ebx */
+	 0x88, 0xd8,				/* mov    %bl, %al */
+	 0x88, 0xf9, 	         		/* mov    %bh, %cl */
 	 0x8b, 0x04, 0x82,               	/* mov    (%edx,%eax,4),%eax */
 	 0x8b, 0x0c, 0x8a,               	/* mov    (%edx,%ecx,4),%ecx */
 	 0xa3, 0xaf, 0xbe, 0xad, 0xde,       	/* mov    %eax,0xdeadbeaf */
 	 0x89, 0x0d, 0xaf, 0xbe, 0xad, 0xde,   	/* mov    %ecx,0xdeadbeaf */
+	 0x5b,                      		/* pop    %ebx */
 	 0xc3,                          	/* ret     */
       };
 
@@ -432,9 +437,9 @@ struct dynfn *radeon_makeX86Color4ubv( struct _vb *vb, int key )
       memcpy (dfn->code, temp, sizeof(temp));
       FIXUP2(dfn->code, i, 0x00000000, (int)_mesa_ubyte_to_float_color_tab); 
       FIXUP2(dfn->code, i, 0xdeadbeaf, (int)vb->floatcolorptr); 
-      FIXUP2(dfn->code, i, 0xdeadbeaf, (int)(vb->floatcolorptr+4)); 
-      FIXUP2(dfn->code, i, 0xdeadbeaf, (int)(vb->floatcolorptr+8)); 
-      FIXUP2(dfn->code, i, 0xdeadbeaf, (int)(vb->floatcolorptr+12)); 
+      FIXUP2(dfn->code, i, 0xdeadbeaf, (int)vb->floatcolorptr+4); 
+      FIXUP2(dfn->code, i, 0xdeadbeaf, (int)vb->floatcolorptr+8); 
+      FIXUP2(dfn->code, i, 0xdeadbeaf, (int)vb->floatcolorptr+12); 
       disassem(__FUNCTION__, dfn->code, sizeof(temp));
       return dfn;
    }
