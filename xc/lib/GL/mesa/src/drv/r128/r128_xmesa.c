@@ -83,7 +83,7 @@ GLboolean XMesaInitDriver( __DRIscreenPrivate *sPriv )
    if ( sPriv->drmMajor != 2 ||
 	sPriv->drmMinor < 2 ) {
       char msg[1000];
-      sprintf( msg, "R128 DRI driver expected DRM driver version 3.0 or greater but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
+      sprintf( msg, "R128 DRI driver expected DRM driver version 2.2 or greater but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
       __driMesaMessage( msg );
       return GL_FALSE;
    }
