@@ -249,6 +249,16 @@ int drmRadeonClear( int fd, unsigned int flags,
    clear.clear_color = clear_color;
    clear.clear_depth = clear_depth;
 
+   /* We can remove this when we do real depth clears, instead of
+    * rendering a rectangle into the depth buffer.  This prevents
+    * floating point calculations being done in the kernel.
+    */
+   clear.rect.f[CLEAR_X1] = (float)x;
+   clear.rect.f[CLEAR_Y1] = (float)y;
+   clear.rect.f[CLEAR_X2] = (float)x + w;
+   clear.rect.f[CLEAR_Y2] = (float)y + h;
+   clear.rect.f[CLEAR_DEPTH] = (float)clear_depth;
+
    if ( ioctl( fd, DRM_IOCTL_RADEON_CLEAR, &clear ) < 0 ) {
       return -errno;
    } else {
