@@ -806,6 +806,13 @@ int __glXGetVisualConfigs(__GLXclientState *cl, GLbyte *pc)
 	buf[p++] = pGlxVisual->transparentAlpha;
 	buf[p++] = GLX_TRANSPARENT_INDEX_VALUE_EXT;
 	buf[p++] = pGlxVisual->transparentIndex;
+       /*
+        * 3Dfx Multisample extensions.
+        */
+        buf[p++] = GLX_SAMPLE_BUFFERS_3DFX;
+        buf[p++] = pGlxVisual->multisampleBuffers;
+        buf[p++] = GLX_SAMPLES_3DFX;
+        buf[p++] = pGlxVisual->multisampleSamples;
 
 	WriteToClient(client, __GLX_SIZE_CARD32 * __GLX_TOTAL_CONFIG, 
 		(char *)buf);

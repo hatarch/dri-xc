@@ -138,6 +138,22 @@ typedef struct TextureData_t {
   struct TextureData_t *next;
 } TextureData;
 
+/*
+ * This is the number of registers we need to save
+ * when entering and restore when exiting Full Screen Mode.
+ *
+ * It should be the sum of the sizes of the tables
+ * FullScreenSaved3DRegs and FullScreenSavedBaseRegs.
+ */
+#if	1
+#define TDFX_FULLSCREEN_SAVED_BASE_STATE_SIZE	7
+#define TDFX_FULLSCREEN_SAVED_3D_STATE_SIZE	12
+#else
+#define TDFX_FULLSCREEN_SAVED_BASE_STATE_SIZE	50
+#define TDFX_FULLSCREEN_SAVED_3D_STATE_SIZE	225
+#endif
+typedef unsigned long int TDFXRegValue;
+
 typedef enum {
     SLIAA_Plain,
     SLIAA_SLITwoChips,
@@ -183,6 +199,7 @@ typedef struct _TDFXRec {
   BoxRec prevBlitDest;
   TDFXRegRec SavedReg;
   TDFXRegRec ModeReg;
+  TDFXRegRec PrevTDFXReg;  /* tdfx regs prior to going into SLI */
   XAAInfoRecPtr AccelInfoRec;
   xf86CursorInfoPtr CursorInfoRec;
   CloseScreenProcPtr CloseScreen;
@@ -248,6 +265,12 @@ typedef struct _TDFXRec {
    * shadow everything and make it happen automatically for every write. */
   INT32 sst2DSrcFmtShadow;
   INT32 sst2DDstFmtShadow;
+ /*
+  * This holds register values we save and restore when we
+  * go into and out of Full Screen mode.
+  */
+  TDFXRegValue FullScreenSavedBaseState[MAX_CHIPS][TDFX_FULLSCREEN_SAVED_BASE_STATE_SIZE];
+  TDFXRegValue FullScreenSaved3DState[MAX_CHIPS][TDFX_FULLSCREEN_SAVED_3D_STATE_SIZE];
 } TDFXRec;
   
 typedef struct {
@@ -272,6 +295,19 @@ typedef struct {
 #ifndef PCI_CHIP_VOODOO5
 #define PCI_CHIP_VOODOO5 9
 #endif
+
+/*
+ * Defining this symbol causes some register debugging
+ * routines to be defined.  See tdfx_io.c.
+ */
+#define TDFX_REGISTER_DEBUG
+
+#ifdef	TDFX_REGISTER_DEBUG
+extern void TDFXDumpRegisters(ScrnInfoPtr pScrn, int which, Bool partial);
+#define TDFX_BASE_REGDUMP	0x00000001
+#define TDFX_3D_REGDUMP		0x00000002
+#define TDFX_BOTH_REGDUMP	(TDFX_3D_REGDUMP|TDFX_BASE_REGDUMP)
+#endif	/* defined(TDFX_REGISTER_DEBUG) */
 
 extern Bool TDFXAccelInit(ScreenPtr pScreen);
 extern Bool TDFXCursorInit(ScreenPtr pScreen);
@@ -308,7 +344,6 @@ extern void TDFXSubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y,
 					int w, int h);
 
 extern void TDFXSelectBuffer(TDFXPtr pTDFX, int which);
-
 #endif
 
 

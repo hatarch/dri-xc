@@ -724,6 +724,12 @@ int glXGetConfig(Display *dpy, XVisualInfo *vis, int attribute,
 	      case GLX_VISUAL_CAVEAT_EXT:
 		*value_return = pConfig->visualRating;
 		return Success;
+              case GLX_SAMPLE_BUFFERS_3DFX:
+                *value_return = pConfig->multisampleBuffers;
+                return Success;
+              case GLX_SAMPLES_3DFX:
+                *value_return = pConfig->multisampleSamples;
+                return Success;
 	      default:
 		return GLX_BAD_ATTRIBUTE;
 	    }
@@ -807,6 +813,16 @@ static int StencilScore(int minStencil, int stencil)
     return minStencil - stencil;
 }
 
+static int MultisampleSamplesScore(int minSamples, int nsamples)
+{
+    return(minSamples - nsamples);
+}
+
+static int MultisampleBuffersScore(int minBuffers, int nBuffers)
+{
+    return(minBuffers - nBuffers);
+}
+
 /* "Logical" xor - like && or ||; would be ^^ */
 #define __GLX_XOR(a,b) (((a) && !(b)) || (!(a) && (b)))
 
@@ -866,6 +882,11 @@ XVisualInfo *glXChooseVisual(Display *dpy, int screen, int *attribList)
     /* for visual_rating extension */
     int visualRating = 0; 
     int visualRatingValue = GLX_NONE_EXT; 
+   /*
+    * For 3Dfx multisample extension.
+    */
+    int multisampleSamplesValue = 0;
+    int multisampleBuffersValue = 0;
 
     /*
     ** Get a list of all visuals, return if list is empty
@@ -963,6 +984,12 @@ XVisualInfo *glXChooseVisual(Display *dpy, int screen, int *attribList)
 	    visualRating = 1;
 	    visualRatingValue = *attribList++;
 	    break;
+        case GLX_SAMPLE_BUFFERS_3DFX:
+            multisampleBuffersValue = *attribList++;
+            break;
+        case GLX_SAMPLES_3DFX:
+            multisampleSamplesValue = *attribList++;
+            break;
 	  default:
 	    XFree((char *)visualList);
 	    return None;
@@ -1118,6 +1145,30 @@ XVisualInfo *glXChooseVisual(Display *dpy, int screen, int *attribList)
 	else
 	    score += StencilScore(stencilSize, val);
 
+       /*
+        * Eliminate this visual if a multisample
+        * buffer is requested, but this visual ain't
+        * got one.  Prefer smaller numbers to larger
+        * numbers, though more than 1 is undefined.
+        */
+        __GLX_GCONF(GLX_SAMPLE_BUFFERS_3DFX);
+        if (val < multisampleBuffersValue) {
+            continue;
+        } else {
+            score += MultisampleBuffersScore(multisampleBuffersValue,
+                                             val);
+        }
+       /*
+        * Now, eliminate this visual if it doesn't have
+        * enough samples, or we already have a better one.
+        */
+        __GLX_GCONF(GLX_SAMPLES_3DFX);
+        if (val < multisampleSamplesValue) {
+            continue;
+        } else {
+            score += MultisampleSamplesScore(multisampleSamplesValue,
+                                      val);
+        }
 	/*
 	** The visual_rating extension indicates that a NONE visual
 	** is always returned in preference to a SLOW one.

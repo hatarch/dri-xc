@@ -204,6 +204,17 @@ XMesaDestroyContext(__DRIcontextPrivate * driContextPriv)
 {
     fxMesaContext fxMesa = (fxMesaContext) driContextPriv->driverPrivate;
     if (fxMesa) {
+        if (fxMesa->glCtx->Shared->RefCount == 1) {
+           /* This share group is about to go away, free our private
+            * texture object data.
+            */
+            struct gl_texture_object *tObj;
+            tObj = fxMesa->glCtx->Shared->TexObjectList;
+            while (tObj) {
+                fxTMFreeTexture(fxMesa, tObj);
+                tObj = tObj->Next;
+            }
+        }
         XFree(fxMesa);
         driContextPriv->driverPrivate = NULL;
     }
@@ -347,16 +358,14 @@ GLboolean
 XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     fprintf(stderr,"***** XMesaOpenFullScreen *****\n");
-    grDRISetupFullScreen(GL_TRUE);
-    return GL_TRUE;
+    return((GLboolean)grDRISetupFullScreen(GL_TRUE));
 }
 
 GLboolean
 XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     fprintf(stderr,"***** XMesaCloseFullScreen *****\n");
-    grDRISetupFullScreen(GL_FALSE);
-    return GL_TRUE;
+    return((GLboolean)grDRISetupFullScreen(GL_FALSE));
 }
 
 

@@ -696,9 +696,10 @@ TDFXDRIOpenFullScreen(ScreenPtr pScreen)
   xf86DrvMsg(pScreen->myNum, X_INFO, "OpenFullScreen\n");
   pScrn = xf86Screens[pScreen->myNum];
   pTDFX=TDFXPTR(pScrn);
-  if (pTDFX->numChips>1) {
-    TDFXSetupSLI(pScrn);
-  }
+#ifdef	TDFX_REGISTER_DEBUG
+  TDFXDumpRegisters(pScrn, TDFX_BOTH_REGDUMP, 1);
+#endif	/* TDFX_REGISTER_DEBUG */
+  TDFXSetupSLI(pScrn);
   return TRUE;
 }
 
@@ -710,5 +711,8 @@ TDFXDRICloseFullScreen(ScreenPtr pScreen)
   xf86DrvMsg(pScreen->myNum, X_INFO, "CloseFullScreen\n");
   pScrn = xf86Screens[pScreen->myNum];
   TDFXDisableSLI(pScrn);
+#ifdef	TDFX_REGISTER_DEBUG
+  TDFXDumpRegisters(pScrn, TDFX_BOTH_REGDUMP, 1);
+#endif	/* TDFX_REGISTER_DEBUG */
   return TRUE;
 }

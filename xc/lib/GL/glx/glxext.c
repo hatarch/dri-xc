@@ -425,6 +425,12 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 		  case GLX_TRANSPARENT_ALPHA_VALUE_EXT:
 		    config->transparentAlpha = *bp++;    
 		    break;
+                case GLX_SAMPLE_BUFFERS_3DFX:
+                    config->multisampleBuffers = *bp++;
+                    break;
+                case GLX_SAMPLES_3DFX:
+                    config->multisampleSamples = *bp++;
+                    break;
 		}
 	    }
 	}

@@ -309,8 +309,8 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
     /*
     ** Now that we have a context associated with this drawable, we can
     ** initialize the drawable information if has not been done before.
-    ** Also, since we need it when LIBGL_DRI_FULLSCREEN, pick up any changes
-    ** that are outstanding.
+    ** Also, since we need it when LIBGL_DRI_AUTOFULLSCREEN, pick up
+    ** any changes that are outstanding.
     */
     if (!pdp->pStamp || *pdp->pStamp != pdp->lastStamp) {
 	DRM_SPINLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
@@ -337,6 +337,10 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	int clw = pdp->pClipRects[0].x2 - pdp->pClipRects[0].x1;
 	int clh = pdp->pClipRects[0].y2 - pdp->pClipRects[0].y1;
 
+#if	0
+       /*
+        * 3Dfx WORKHERE.
+        */
 	fprintf(stderr,
 		"********************************************\n"
 		"********************************************\n"
@@ -359,8 +363,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 		psp->pSAREA->frame.height,
 		pdp->x, pdp->y, pdp->w, pdp->h,
 		psp->fullscreen, pdp, psp->pSAREA->frame.fullscreen);
-
-
+#endif
 	if (pdp->x != pdp->pClipRects[0].x1
 	    || pdp->y != pdp->pClipRects[0].y1
 	    || pdp->w != clw
@@ -651,8 +654,8 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
 	    }
 	}
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
-        gl_destroy_context(pcp->mesaContext);
 	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp);
+        gl_destroy_context(pcp->mesaContext);
 	Xfree(pcp);
     }
 }

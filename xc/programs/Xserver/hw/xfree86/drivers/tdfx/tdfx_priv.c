@@ -72,6 +72,41 @@ void InstallFifo(ScrnInfoPtr pScrn)
     TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0x20<<5)|0x8);
   TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASESIZE0, ((pTDFX->fifoSize>>12)-1) | 
 		    SST_EN_CMDFIFO);
+#if	1
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "Fifo Registers from 0x%08x (screen %d):\n",
+             pTDFX, pScrn->scrnIndex);
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "    SST_FIFO_BASEADDR0: 0x%08x\n",
+             TDFXReadLongMMIO(pTDFX, SST_FIFO_BASEADDR0));
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "    SST_FIFO_BUMP0: 0x%08x\n",
+             TDFXReadLongMMIO(pTDFX, SST_FIFO_BUMP0));
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "    SST_FIFO_RDPTRL0: 0x%08x\n",
+             TDFXReadLongMMIO(pTDFX, SST_FIFO_RDPTRL0));
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "    SST_FIFO_RDPTRH0: 0x%08x\n",
+             TDFXReadLongMMIO(pTDFX, SST_FIFO_RDPTRH0));
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "    SST_FIFO_AMIN0: 0x%08x\n",
+             TDFXReadLongMMIO(pTDFX, SST_FIFO_AMIN0));
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "    SST_FIFO_AMAX0: 0x%08x\n",
+             TDFXReadLongMMIO(pTDFX, SST_FIFO_AMAX0));
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "    SST_FIFO_DEPTH0: 0x%08x\n",
+             TDFXReadLongMMIO(pTDFX, SST_FIFO_DEPTH0));
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "    SST_FIFO_HOLECNT0: 0x%08x\n",
+             TDFXReadLongMMIO(pTDFX, SST_FIFO_HOLECNT0));
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "    SST_FIFO_FIFOTHRESH: 0x%08x\n",
+             TDFXReadLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH));
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "    SST_FIFO_BASESIZE0: 0x%08x\n",
+             TDFXReadLongMMIO(pTDFX, SST_FIFO_BASESIZE0));
+#endif
   /* Set the internal state */
   pTDFX->fifoRead = pTDFX->fifoBase;
   pTDFX->fifoPtr = pTDFX->fifoBase;
@@ -210,6 +245,7 @@ void TDFXSwapContextFifo(ScreenPtr pScreen)
   TDFXPtr pTDFX;
   int i, dummy, readPos;
   TDFXSAREAPriv *sPriv;
+  int ctr;
 
   pScrn = xf86Screens[pScreen->myNum];
   pTDFX=TDFXPTR(pScrn);

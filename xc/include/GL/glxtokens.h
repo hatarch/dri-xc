@@ -184,6 +184,8 @@ extern "C" {
 #define GLX_TRANSPARENT_GREEN_VALUE_EXT 0x26	/* visual_info extension */
 #define GLX_TRANSPARENT_BLUE_VALUE_EXT	0x27	/* visual_info extension */
 #define GLX_TRANSPARENT_ALPHA_VALUE_EXT 0x28	/* visual_info extension */
+#define GLX_SAMPLE_BUFFERS_3DFX		0x8050  /* multisample extension */
+#define GLX_SAMPLES_3DFX                0x8051  /* multisample extension */
 
 /* Property values for visual_type */
 #define GLX_TRUE_COLOR_EXT	0x8002

@@ -45,12 +45,17 @@ struct __GLXvisualConfigRec {
 				/*    colors are floats scaled to ints */
     int transparentRed, transparentGreen, transparentBlue, transparentAlpha;
     int transparentIndex;
+   /*
+    * These are for the 3Dfx multisample extension.
+    */
+    int multisampleBuffers;
+    int multisampleSamples;
 };
 
 #define __GLX_MIN_CONFIG_PROPS	18
 #define __GLX_MAX_CONFIG_PROPS	500
 
-#define __GLX_EXT_CONFIG_PROPS 	7
+#define __GLX_EXT_CONFIG_PROPS 	9
 
 /*
 ** Since we send all non-core visual properties as token, value pairs,

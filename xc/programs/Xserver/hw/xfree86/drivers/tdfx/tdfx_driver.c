@@ -280,7 +280,6 @@ static const char *driSymbols[] = {
     "GlxSetVisualConfigs",
     NULL
 };
-
 #endif
 
 static MODULESETUPPROTO(tdfxSetup);
@@ -1384,6 +1383,7 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TDFXRegPtr tdfxReg,
   vgaHWProtect(pScrn, FALSE);
 
   vgaHWCopyReg(&pTDFX->prevMode, vgaReg);
+  memcpy(&pTDFX->PrevTDFXReg, tdfxReg, sizeof(TDFXRegRec));
   pTDFX->sync(pScrn);
 }
 
@@ -2188,6 +2188,11 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   pTDFX->maxClip=((pScrn->virtualX+1)&0xFFF) | (((maxy+1)&0xFFF)<<16);
 
   TDFXSave(pScrn);
+  /*
+   * Initialize ModeReg (the regs we're about to initialize)
+   * with values set by the BIOS
+   */
+  memcpy(&pTDFX->ModeReg, &pTDFX->SavedReg, sizeof(TDFXRegRec));
   if (!TDFXModeInit(pScrn, pScrn->currentMode)) return FALSE;
 
   TDFXSetLFBConfig(pTDFX);
