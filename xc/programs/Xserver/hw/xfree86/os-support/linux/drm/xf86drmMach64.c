@@ -124,6 +124,39 @@ int drmMach64CleanupDMA( int fd )
    }
 }
 
+int drmMach64WaitForIdle( int fd )
+{
+   int ret, i = 0;
+
+   do {
+      ret = ioctl( fd, DRM_IOCTL_MACH64_IDLE, NULL );
+   } while ( ret && errno == EBUSY && i++ < MACH64_IDLE_RETRY );
+
+   if ( ret == 0 ) {
+      return 0;
+   } else {
+      return -errno;
+   }
+}
+
+int drmMach64EngineReset( int fd )
+{
+   if ( ioctl( fd, DRM_IOCTL_MACH64_RESET, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmMach64SwapBuffers( int fd )
+{
+   if ( ioctl( fd, DRM_IOCTL_MACH64_SWAP, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
 int drmMach64Clear( int fd, unsigned int flags,
 		    int x, int y, int w, int h,
 		    unsigned int clear_color, unsigned int clear_depth )
@@ -145,26 +178,20 @@ int drmMach64Clear( int fd, unsigned int flags,
    }
 }
 
-int drmMach64SwapBuffers( int fd )
+int drmMach64FlushVertexBuffer( int fd, int prim, int index,
+			        int count, int discard )
 {
-   if ( ioctl( fd, DRM_IOCTL_MACH64_SWAP, NULL ) ) {
+   drm_mach64_vertex_t v;
+
+   v.prim = prim;
+   v.idx = index;
+   v.count = count;
+   v.discard = discard;
+
+   if ( ioctl( fd, DRM_IOCTL_MACH64_VERTEX, &v ) < 0 ) {
       return -errno;
    } else {
       return 0;
    }
 }
 
-int drmMach64WaitForIdle( int fd )
-{
-   int ret, i = 0;
-
-   do {
-      ret = ioctl( fd, DRM_IOCTL_MACH64_IDLE, NULL );
-   } while ( ret && errno == EBUSY && i++ < MACH64_IDLE_RETRY );
-
-   if ( ret == 0 ) {
-      return 0;
-   } else {
-      return -errno;
-   }
-}
