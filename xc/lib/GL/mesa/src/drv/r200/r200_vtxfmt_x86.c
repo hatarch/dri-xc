@@ -34,7 +34,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "glheader.h"
 #include "imports.h"
-#include "mmath.h" 
 #include "simple_list.h" 
 #include "r200_vtxfmt.h"
 

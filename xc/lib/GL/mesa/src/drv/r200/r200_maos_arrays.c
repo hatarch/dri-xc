@@ -36,7 +36,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mtypes.h"
 #include "colormac.h"
 #include "imports.h"
-#include "mmath.h"
 #include "macros.h"
 
 #include "swrast_setup/swrast_setup.h"

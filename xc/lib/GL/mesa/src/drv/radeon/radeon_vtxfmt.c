@@ -1,4 +1,4 @@
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_vtxfmt.c,v 1.5 2002/12/16 16:18:59 dawes Exp $ */
 /**************************************************************************
 
 Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
@@ -37,7 +37,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "api_noop.h"
 #include "api_arrayelt.h"
 #include "context.h"
-#include "mmath.h"
 #include "mtypes.h"
 #include "enums.h"
 #include "glapi.h"
@@ -675,7 +674,6 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
       UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->blue,  ctx->Current.Attrib[VERT_ATTRIB_COLOR1][2] );
    }
 
-
    if (ind & RADEON_CP_VC_FRMT_ST0) {
       vb.texcoordptr[0] = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 2;
@@ -703,6 +701,9 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    return GL_TRUE;
 }
 
+void radeonVtxfmtInvalidate( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
 
 void radeonVtxfmtInvalidate( GLcontext *ctx )
 {

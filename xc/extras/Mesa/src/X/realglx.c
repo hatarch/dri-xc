@@ -178,9 +178,11 @@ _real_GetGLXDispatchTable(void)
    glx.GetAGPOffsetMESA = _real_glXGetAGPOffsetMESA;
 
    /*** GLX_ARB_render_texture ***/
+#if 0
    glx.BindTexImageARB = _real_glXBindTexImageARB;
    glx.ReleaseTexImageARB = _real_glXReleaseTexImageARB;
    glx.DrawableAttribARB = _real_glXDrawableAttribARB;
+#endif
 
    return &glx;
 }

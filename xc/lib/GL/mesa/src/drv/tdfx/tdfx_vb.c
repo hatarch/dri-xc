@@ -29,7 +29,6 @@
 #include "imports.h"
 #include "macros.h"
 #include "colormac.h"
-#include "mmath.h"
 
 #include "math/m_translate.h"
 #include "swrast_setup/swrast_setup.h"

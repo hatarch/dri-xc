@@ -30,7 +30,6 @@
 
 #include "glheader.h"
 #include "imports.h"
-#include "mmath.h"
 #include "api_arrayelt.h"
 
 #include "swrast/swrast.h"

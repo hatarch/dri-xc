@@ -2,6 +2,7 @@
 
 #include "gamma_context.h"
 #include "gamma_lock.h"
+#include "colormac.h"
 
 #include "swrast/swrast.h"
 

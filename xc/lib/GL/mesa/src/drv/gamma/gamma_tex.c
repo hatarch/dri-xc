@@ -14,7 +14,7 @@
 
 #include "mm.h"
 #include "gamma_context.h"
-#include "mmath.h"
+#include "colormac.h"
 
 
 /*

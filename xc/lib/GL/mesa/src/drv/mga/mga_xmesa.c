@@ -32,7 +32,6 @@
 #include "mga_xmesa.h"
 #include "context.h"
 #include "matrix.h"
-#include "mmath.h"
 #include "simple_list.h"
 #include "imports.h"
 

@@ -1030,10 +1030,6 @@ static void tdfxDDDrawBuffer( GLcontext *ctx, GLenum mode )
       FX_grColorMaskv( ctx, false4 );
       FALLBACK( fxMesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
       break;
-=======
-      break;
-
->>>>>>> 1.1.1.6
    default:
       FALLBACK( fxMesa, TDFX_FALLBACK_DRAW_BUFFER, GL_TRUE );
       break;

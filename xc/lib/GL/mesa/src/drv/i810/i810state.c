@@ -7,6 +7,7 @@
 #include "macros.h"
 #include "enums.h"
 #include "dd.h"
+#include "colormac.h"
 
 #include "mm.h"
 

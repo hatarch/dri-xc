@@ -292,6 +292,7 @@ __DRIdriver *driGetDriver(Display *dpy, int scrNum)
 {
    char *driverName;
    if (GetDriverName(dpy, scrNum, &driverName)) {
+      __DRIdriver *ret;
       ret = OpenDriver(driverName);
       if (driverName)
      	 Xfree(driverName);

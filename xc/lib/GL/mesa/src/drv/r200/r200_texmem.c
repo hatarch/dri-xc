@@ -40,7 +40,6 @@ SOFTWARE.
 #include "imports.h"
 #include "context.h"
 #include "colormac.h"
-#include "mmath.h"
 #include "macros.h"
 #include "simple_list.h"
 #include "radeon_reg.h" /* gets definition for usleep */

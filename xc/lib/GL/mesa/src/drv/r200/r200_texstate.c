@@ -36,7 +36,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "imports.h"
 #include "context.h"
 #include "macros.h"
-#include "mmath.h"
 #include "texformat.h"
 #include "enums.h"
 
