@@ -751,7 +751,7 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
             if (glFormat)
                 *glFormat = GL_RGB;
             if (mesaFormat)
-                *mesaFormat = MESA_A8_R8_G8_B8;
+                *mesaFormat = MESA_FF_R8_G8_B8;
             if (texelSize)
                 *texelSize = 4;
         }
@@ -1079,9 +1079,9 @@ fxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
     fxTexGetInfo(ctx, texImage->Width, texImage->Height, NULL, NULL,
                  NULL, NULL, NULL, NULL, &wscale, &hscale);
 
-   /*
-    * Must have an existing texture image!
-    */
+    /*
+     * Must have an existing texture image!
+     */
     assert(mml->data);
 
     switch (mml->glideFormat) {
@@ -1134,10 +1134,10 @@ fxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
                                            format, type, pixels, packing);
         break;
     case GR_TEXFMT_ARGB_CMP_FXT1:
-       /*
-        * There are some special legality constraints for compressed
-        * textures.
-        */
+        /*
+         * There are some special legality constraints for compressed
+         * textures.
+         */
         if ((xoffset != texImage->Border)
             || (yoffset != texImage->Border)) {
             gl_error( ctx,
@@ -1152,10 +1152,10 @@ fxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
                       "glTexSubImage2D(image size)" );
             return GL_FALSE;
         }
-       /*
-        * The width and height have to be multiples of
-        * 8 and 4 respectively.
-        */
+        /*
+         * The width and height have to be multiples of
+         * 8 and 4 respectively.
+         */
         width  = (mml->width  + 0x7) &~ 0x7;
         height = (mml->height + 0x3) &~ 0x3;
         /*
@@ -1163,9 +1163,9 @@ fxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
          */
         uncompressedSize = mml->width * mml->height * 4;
         uncompressedImage = (void *)MALLOC(uncompressedSize);
-       /*
-        * Convert the data.
-        */
+        /*
+         * Convert the data.
+         */
         dstStride = mml->width * 4;
         result = _mesa_convert_texsubimage(MESA_A8_R8_G8_B8, xoffset, yoffset,
                                            mml->width, mml->height, uncompressedImage,
@@ -1176,9 +1176,9 @@ fxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
             FREE(uncompressedImage);
             return GL_FALSE;
         }
-       /*
-        * Now that we have converted the data, then compress it.
-        */
+        /*
+         * Now that we have converted the data, then compress it.
+         */
         (*txErrorSetCallbackPtr)(fxTexusError, &oldErrorCallback);
         (*txImgQuantizePtr)((char *)mml->data,
                             (char *)uncompressedImage,
@@ -1189,18 +1189,28 @@ fxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
         (*txErrorSetCallbackPtr)(oldErrorCallback, NULL);
         result = TexusFatalError;
         TexusFatalError = TexusError = FXFALSE;
-       /*
-        * We don't need this any more.
-        */
+        /*
+         * We don't need this any more.
+         */
         FREE(uncompressedImage);
         break;
     case GR_TEXFMT_ARGB_8888:
-        dstStride = mml->width * 4;
-        result = _mesa_convert_texsubimage(MESA_A8_R8_G8_B8, xoffset, yoffset,
-                                           mml->width, mml->height, mml->data,
-                                           dstStride, width, height,
-                                           texImage->Width, texImage->Height,
-                                           format, type, pixels, packing);
+        {
+            MesaIntTexFormat intFormat;
+            if (texImage->Format == GL_RGB) {
+                /* An RGB image padded out to 4 bytes/texel */
+                intFormat = MESA_FF_R8_G8_B8;
+            }
+            else {
+                intFormat = MESA_A8_R8_G8_B8;
+            }
+            dstStride = mml->width * 4;
+            result = _mesa_convert_texsubimage(intFormat, xoffset, yoffset,
+                                            mml->width, mml->height, mml->data,
+                                            dstStride, width, height,
+                                            texImage->Width, texImage->Height,
+                                            format, type, pixels, packing);
+        }
         break;
     case GR_TEXFMT_ARGB_1555:
         dstStride = mml->width * 2;
