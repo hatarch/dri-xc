@@ -771,16 +771,16 @@ static void tdfxDDLogicOp( GLcontext *ctx, GLenum opcode )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
-   if (ctx->Color.ColorLogicOpEnabled) 
+   if (ctx->Color.ColorLogicOpEnabled)
    {
       FLUSH_BATCH( fxMesa );
-   
+
       if (opcode == GL_COPY)
 	 fxMesa->Fallback &= ~TDFX_FALLBACK_LOGICOP;
       else
 	 fxMesa->Fallback |= TDFX_FALLBACK_LOGICOP;
    }
-   else 
+   else
       fxMesa->Fallback &= ~TDFX_FALLBACK_LOGICOP;
 }
 
@@ -981,7 +981,7 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       fxMesa->new_state |= TDFX_NEW_FOG;
       break;
 
-   case GL_INDEX_LOGIC_OP:
+   case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( fxMesa );
       if ( state && ctx->Color.LogicOp != GL_COPY ) {
          fxMesa->Fallback |= TDFX_FALLBACK_LOGICOP;
