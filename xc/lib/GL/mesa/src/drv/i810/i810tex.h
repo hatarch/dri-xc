@@ -33,7 +33,7 @@
 #include "i810_3d_reg.h"
 
 
-#define I810_TEX_MAXLEVELS 10
+#define I810_TEX_MAXLEVELS 11
 
 
 
