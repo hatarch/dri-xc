@@ -644,9 +644,12 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
  *
  * The mga supports a subset of possible 4x4 stipples natively, GL
  * wants 32x32.  Fortunately stipple is usually a repeating pattern.
+ *
+ * Note: the fully opaque pattern (0xffff) has been disabled in order
+ * to work around a conformance issue.
  */
 static int mgaStipples[16] = {
-   0xffff,
+   0xffff1,  /* See above note */
    0xa5a5,
    0x5a5a,
    0xa0a0,
