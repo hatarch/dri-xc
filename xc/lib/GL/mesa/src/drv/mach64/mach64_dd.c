@@ -121,17 +121,16 @@ static void mach64DDFlush( GLcontext *ctx )
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    LOCK_HARDWARE( mmesa );
-   FINISH_DMA_LOCKED( mmesa );
+   FLUSH_DMA_LOCKED( mmesa );
    UNLOCK_HARDWARE( mmesa );
 
 #if ENABLE_PERF_BOXES
    if ( mmesa->boxes ) {
       LOCK_HARDWARE( mmesa );
       mach64PerformanceBoxesLocked( mmesa );
-      mach64WaitForIdleLocked( mmesa );
       UNLOCK_HARDWARE( mmesa );
    }
-   
+
    /* Log the performance counters if necessary */
    mach64PerformanceCounters( mmesa );
 #endif

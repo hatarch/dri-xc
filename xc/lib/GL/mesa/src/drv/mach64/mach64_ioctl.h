@@ -126,6 +126,16 @@ do {									\
    mach64WaitForIdleLocked( mmesa );					\
 } while (0)
 
+#define FLUSH_DMA_LOCKED( mmesa )					\
+do {									\
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL )				\
+      fprintf( stderr, "DMA_QUIESCENT_LOCKED in %s\n", __FUNCTION__ );	\
+   if ( mmesa->vert_buf ) {						\
+      mach64FlushVerticesLocked( mmesa );				\
+   }									\
+   mach64FlushDMALocked( mmesa );					\
+} while (0)
+
 #define mach64FlushVertices( mmesa )					\
 do {									\
    LOCK_HARDWARE( mmesa );						\
