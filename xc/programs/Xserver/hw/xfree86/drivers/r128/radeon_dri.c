@@ -88,13 +88,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_reg.h"
 
 #if 0
-#define RADEON_WATERMARK_L      16
-#define RADEON_WATERMARK_M       8
-#define RADEON_WATERMARK_N       8
-#define RADEON_WATERMARK_K     128
-#endif
-
-#if 0
 static int CPFifoSlots = 0;
 
 #define RADEONCCEWaitForFifo(pScrn, entries)                                 \
@@ -851,15 +844,6 @@ static void RADEONDRICPInitRingBuffer(ScrnInfoPtr pScrn)
     OUTREG(RADEON_CP_RB_CNTL, info->ringSizeLog2QW);
 
 #if 0
-				/* Set watermark control */
-    OUTREG(RADEON_PM4_BUFFER_WM_CNTL,
-	   ((RADEON_WATERMARK_L/4) << RADEON_WMA_SHIFT)
-	   | ((RADEON_WATERMARK_M/4) << RADEON_WMB_SHIFT)
-	   | ((RADEON_WATERMARK_N/4) << RADEON_WMC_SHIFT)
-	   | ((RADEON_WATERMARK_K/64) << RADEON_WB_WM_SHIFT));
-#endif
-
-#if 0
     addr = INREG(RADEON_PM4_BUFFER_ADDR);/* Force read.  Why?  Because it's
                                            in the examples... */
 #endif
@@ -879,7 +863,6 @@ static void RADEONDRICPInitRingBuffer(ScrnInfoPtr pScrn)
 /* Initialize the kernel data structures. */
 static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
-#if 0
     drmRadeonInit drmInfo;
 
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
@@ -899,7 +882,6 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     drmInfo.mmio_offset         = info->registerHandle;
 
     if (drmRadeonInitCP(info->drmFD, &drmInfo) < 0) return FALSE;
-#endif
 
     return TRUE;
 }
@@ -1520,10 +1502,8 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
 	info->vbBufs = NULL;
     }
 
-#if 0
 				/* De-allocate all kernel resources */
     drmRadeonCleanupCP(info->drmFD);
-#endif
 
 				/* De-allocate all AGP resources */
     if (info->agpTex) {

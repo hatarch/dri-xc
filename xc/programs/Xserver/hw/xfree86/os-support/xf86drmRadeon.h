@@ -40,9 +40,9 @@
 typedef struct _drmRadeonInit {
     int sarea_priv_offset;
     int is_pci;
-    int cce_mode;
-    int cce_fifo_size;
-    int cce_secure;
+    int cp_mode;
+    int cp_fifo_size;
+    int cp_secure;
     int ring_size;
     int usec_timeout;
 
@@ -56,9 +56,9 @@ typedef struct _drmRadeonInit {
 } drmRadeonInit;
 
 typedef enum {
-    DRM_RADEON_PRIM_NONE		= 0x0001,
-    DRM_RADEON_PRIM_POINT		= 0x0002,
-    DRM_RADEON_PRIM_LINE		= 0x0004,
+    DRM_RADEON_PRIM_NONE	= 0x0001,
+    DRM_RADEON_PRIM_POINT	= 0x0002,
+    DRM_RADEON_PRIM_LINE	= 0x0004,
     DRM_RADEON_PRIM_POLY_LINE	= 0x0008,
     DRM_RADEON_PRIM_TRI_LIST	= 0x0010,
     DRM_RADEON_PRIM_TRI_FAN	= 0x0020,
@@ -67,8 +67,8 @@ typedef enum {
 } drmRadeonPrimType;
 
 
-extern int drmRadeonInitCCE(int fd, drmRadeonInit *info);
-extern int drmRadeonCleanupCCE(int fd);
+extern int drmRadeonInitCP(int fd, drmRadeonInit *info);
+extern int drmRadeonCleanupCP(int fd);
 extern int drmRadeonEngineReset(int fd);
 extern int drmRadeonEngineFlush(int fd);
 extern int drmRadeonWaitForIdle(int fd);
