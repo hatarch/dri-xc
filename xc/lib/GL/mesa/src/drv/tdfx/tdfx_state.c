@@ -690,7 +690,9 @@ void tdfxUpdateCull( GLcontext *ctx )
       fprintf( stderr, "%s()\n", __FUNCTION__ );
    }
 
-   if ( ctx->Polygon.CullFlag && fxMesa->raster_primitive == GL_TRIANGLES) {
+   /* XXX it seems that raster_primitive is never set/changed */
+   if ( ctx->Polygon.CullFlag
+        /*&& fxMesa->raster_primitive == GL_TRIANGLES*/) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
 	 if ( ctx->Polygon.FrontFace == GL_CCW ) {
@@ -713,6 +715,9 @@ void tdfxUpdateCull( GLcontext *ctx )
 	 mode = GR_CULL_DISABLE;
 	 break;
       }
+   }
+   else {
+      mode = GR_CULL_DISABLE;
    }
 
    if ( fxMesa->CullMode != mode ) {

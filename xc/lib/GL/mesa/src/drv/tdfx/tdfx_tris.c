@@ -1105,6 +1105,15 @@ static void tdfxPipelineStart( GLcontext *ctx )
       
       fxMesa->new_gl_state = 0;
    }
+
+   /* XXX is this OK here?  Without it, vertex format changes aren't
+    * uploaded soon enough.
+    */
+   if (fxMesa->dirty) {
+      LOCK_HARDWARE( fxMesa );
+      tdfxEmitHwStateLocked( fxMesa );
+      UNLOCK_HARDWARE( fxMesa );
+   }
 }
 
 
