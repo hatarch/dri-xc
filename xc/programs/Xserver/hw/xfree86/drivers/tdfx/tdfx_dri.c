@@ -726,9 +726,14 @@ TDFXDRITransitionTo3d(ScreenPtr pScreen)
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   FBAreaPtr pArea;
 
-  if(pTDFX->videoScratch) {
-	xf86FreeOffscreenLinear(pTDFX->videoScratch);
-	pTDFX->videoScratch = NULL;
+  if(pTDFX->overlayBuffer) {
+	xf86FreeOffscreenLinear(pTDFX->overlayBuffer);
+	pTDFX->overlayBuffer = NULL;
+  }
+
+  if(pTDFX->textureBuffer) {
+	xf86FreeOffscreenArea(pTDFX->textureBuffer);
+	pTDFX->textureBuffer = NULL;
   }
 
   xf86PurgeUnlockedOffscreenAreas(pScreen);

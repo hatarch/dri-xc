@@ -205,10 +205,14 @@ typedef struct _TDFXRec {
   int pixmapCacheLinesMax;
   FBAreaPtr reservedArea;
   Bool ShowCache;
-  FBLinearPtr videoScratch;
+  Bool OverlayXvideo;
+  Bool TextureXvideo;
   int videoKey;
   void (*VideoTimerCallback)(ScrnInfoPtr, Time);
-  XF86VideoAdaptorPtr adaptor;
+  FBLinearPtr overlayBuffer;
+  FBAreaPtr textureBuffer;
+  XF86VideoAdaptorPtr overlayAdaptor;
+  XF86VideoAdaptorPtr textureAdaptor;
   ScreenBlockHandlerProcPtr BlockHandler;
 } TDFXRec;
 
@@ -218,6 +222,15 @@ typedef struct {
   int CtxOwner;
   int TexOwner;
 } TDFXSAREAPriv;
+
+typedef struct {
+   RegionRec     clip;
+   CARD32        colorKey;
+   int           filterQuality;
+   CARD32        videoStatus;
+   Time          offTime;
+   Time          freeTime;
+} TDFXPortPrivRec, *TDFXPortPrivPtr;
 
 #define TDFXPTR(p) ((TDFXPtr)((p)->driverPrivate))
 
@@ -273,5 +286,3 @@ extern void TDFXSelectBuffer(TDFXPtr pTDFX, int which);
 
 
 #endif
-
-

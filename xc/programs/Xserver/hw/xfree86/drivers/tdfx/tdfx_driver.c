@@ -183,7 +183,9 @@ typedef enum {
   OPTION_USE_PIO,
   OPTION_SHOWCACHE,
   OPTION_VIDEO_KEY,
-  OPTION_NO_SLI
+  OPTION_NO_SLI,
+  OPTION_OVERLAY_XV,
+  OPTION_TEXTURE_XV
 } TDFXOpts;
 
 static OptionInfoRec TDFXOptions[] = {
@@ -193,6 +195,8 @@ static OptionInfoRec TDFXOptions[] = {
   { OPTION_SHOWCACHE, "ShowCache", OPTV_BOOLEAN, {0}, FALSE},
   { OPTION_VIDEO_KEY, "VideoKey", OPTV_INTEGER, {0}, FALSE},
   { OPTION_NO_SLI, "NoSLI", OPTV_BOOLEAN, {0}, FALSE},
+  { OPTION_OVERLAY_XV, "OverlayXvideo", OPTV_BOOLEAN, {1}, TRUE},
+  { OPTION_TEXTURE_XV, "TextureXvideo", OPTV_BOOLEAN, {1}, TRUE},
   { -1, NULL, OPTV_NONE, {0}, FALSE}
 };
 
@@ -956,10 +960,22 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     }
   }
 
-  if (xf86GetOptValBool(TDFXOptions, OPTION_SHOWCACHE, &(pTDFX->ShowCache))) {
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShowCache %s\n", pTDFX->ShowCache ? "enabled" : "disabled");
+  if (!xf86GetOptValBool(TDFXOptions, OPTION_SHOWCACHE, &(pTDFX->ShowCache))) {
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShowCache %s\n", pTDFX->ShowCache ? "Enabled" : "Disabled");
   } else {
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShowCache disabled (default)\n");
+    pTDFX->ShowCache = FALSE;
+  }
+
+  if (xf86GetOptValBool(TDFXOptions, OPTION_OVERLAY_XV, &(pTDFX->OverlayXvideo))) {
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Overlay Xvideo Adaptor %s\n", pTDFX->OverlayXvideo ? "Enabled" : "Disabled");
+  } else {
+    pTDFX->OverlayXvideo = TRUE;
+  }
+
+  if (xf86GetOptValBool(TDFXOptions, OPTION_TEXTURE_XV, &(pTDFX->TextureXvideo))) {
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Texture Xvideo Adaptor %s\n", pTDFX->TextureXvideo ? "Enabled" : "Disabled");
+  } else {
+    pTDFX->TextureXvideo = TRUE;
   }
 
   if (xf86GetOptValInteger(TDFXOptions, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
@@ -1459,6 +1475,7 @@ TDFXModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
   int hd, hbs, hss, hse, hbe, ht, hskew;
   Bool dbl;
 
+  hd = hbs = hss = hse = hbe = ht = hskew = 0;
   hwp = VGAHWPTR(pScrn);
   pTDFX = TDFXPTR(pScrn);
 
@@ -2078,10 +2095,16 @@ TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen)
     xfree(pTDFX->scanlineColorExpandBuffers[1]);
   pTDFX->scanlineColorExpandBuffers[1]=0;
 
-  if (pTDFX->adaptor) {
-    xfree(pTDFX->adaptor->pPortPrivates[0].ptr);
-    xf86XVFreeVideoAdaptorRec(pTDFX->adaptor);
-    pTDFX->adaptor = NULL;
+  if (pTDFX->overlayAdaptor) {
+    xfree(pTDFX->overlayAdaptor->pPortPrivates[0].ptr);
+    xf86XVFreeVideoAdaptorRec(pTDFX->overlayAdaptor);
+    pTDFX->overlayAdaptor = NULL;
+  }
+  
+  if (pTDFX->textureAdaptor) {
+    xfree(pTDFX->textureAdaptor->pPortPrivates[0].ptr); /* FIXME: use loop */
+    xf86XVFreeVideoAdaptorRec(pTDFX->textureAdaptor);
+    pTDFX->textureAdaptor = NULL;
   }
   
   pScrn->vtSema=FALSE;
