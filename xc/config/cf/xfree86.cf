@@ -308,7 +308,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #  define XF86CardDrivers	mga glint nv tga s3 s3virge sis rendition \
 				neomagic i740 tdfx savage \
 				cirrus vmware tseng trident chips apm \
-				GlideDriver fbdev i128 \
+				GlideDriver fbdev i128 geode \
 				ati AgpGartDrivers DevelDrivers ark cyrix \
 				siliconmotion \
 				vesa vga XF86OSCardDrivers XF86ExtraCardDrivers
