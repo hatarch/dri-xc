@@ -97,6 +97,8 @@ static unsigned int mgaG400InstallMicrocode(MGAPtr pMGA, int agp_offset)
       pMGADRIServer->WarpIndex[where].installed = 1; \
       pMGADRIServer->WarpIndex[where].phys_addr = pcbase; \
       pMGADRIServer->WarpIndex[where].size = sizeof(WARP_G400_ ## which); \
+      fprintf(stderr, "installing pipe %x at virtual %p phys %lx\n", \
+	      where, vcbase, pcbase); \
       memcpy(vcbase, WARP_G400_ ## which, sizeof(WARP_G400_ ## which)); \
       pcbase += (sizeof(WARP_G400_ ## which) / 256 + 1) * 256; \
       vcbase += (sizeof(WARP_G400_ ## which) / 256 + 1) * 256; \

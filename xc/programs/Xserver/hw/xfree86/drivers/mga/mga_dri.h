@@ -5,7 +5,8 @@
 
 #include <xf86drm.h>
 #include "mga_drm_public.h"
-#include <dristruct.h>
+/*  #include <dristruct.h> */
+
 typedef struct _mga_dri_server_private {
    int reserved_map_agpstart;
    int reserved_map_idx;
@@ -30,19 +31,35 @@ typedef struct _mga_dri_server_private {
 } MGADRIServerPrivate, *MGADRIServerPrivatePtr;
 
 typedef struct {
-  int deviceID;
-  int width;
-  int height;
-  int mem;
-  int cpp;
-  int stride;
-  int fbOffset;
-  int backOffset;
-  int depthOffset;
-  int textureOffset;
-  int textureSize;
-  drmHandle agp;
-  drmSize agpSize;
+   int chipset;
+   int width;
+   int height;
+   int mem;
+   int cpp;
+   int frontOffset;
+   int frontPitch;
+
+   int backOffset;
+   int backPitch;
+
+   int depthOffset;
+   int depthPitch;
+
+   int textureOffset;
+   int textureSize;
+
+   int logTextureGranularity;
+
+   /* Redundant?
+    */
+   unsigned int frontOrg;
+   unsigned int backOrg;
+   unsigned int depthOrg;
+
+   unsigned int mAccess;
+
+   drmHandle agp;
+   drmSize agpSize;
 } MGADRIRec, *MGADRIPtr;
 
 

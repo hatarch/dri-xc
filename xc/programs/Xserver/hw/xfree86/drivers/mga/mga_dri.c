@@ -224,7 +224,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   DRIInfoPtr pDRIInfo;
   MGADRIPtr pMGADRI;
   MGADRIServerPrivatePtr pMGADRIServer;
-  int bufs;
+  int bufs, size;
    int prim_size;
    int init_offset;
 
@@ -351,7 +351,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 		  4096 - 1) / 4096) * 4096;
    
   pMGADRIServer->agpSizep = drmAgpSize(pMGA->drmSubFD);
-  pMGADRIServer->agpBase = drmAgpBase(pMGA->drmSubFD);
+  pMGADRIServer->agpBase = (drmAddress) drmAgpBase(pMGA->drmSubFD);
   if (drmAddMap(pMGA->drmSubFD, (drmHandle)pMGADRIServer->agpBase,
 		init_offset, DRM_AGP, 0, 
 		&pMGADRIServer->agp_private) < 0) {
@@ -396,6 +396,43 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
      return FALSE;
   }
    ErrorF("Mapped public agp area\n");
+
+
+   switch(pMGA->Chipset) {
+   case PCI_CHIP_MGAG400:
+      pMGADRI->chipset = MGA_CARD_TYPE_G400;
+      break;
+   case PCI_CHIP_MGAG200:
+      pMGADRI->chipset = MGA_CARD_TYPE_G200;
+      break;
+   case PCI_CHIP_MGAG200_PCI:
+   default:
+      ErrorF("Direct rendering not supported on this card/chipset\n");
+      return FALSE;
+   }
+
+
+  pMGADRI->width = pScrn->virtualX;
+  pMGADRI->height = pScrn->virtualY;
+  pMGADRI->mem = pScrn->videoRam * 1024;
+  pMGADRI->cpp = pScrn->bitsPerPixel / 8;
+  pMGADRI->frontPitch = pScrn->displayWidth * (pScrn->bitsPerPixel / 8);
+  pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
+			 (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
+
+  size = 2 * pScrn->virtualX * pScrn->virtualY;
+  pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
+  pMGADRI->textureOffset = pMGADRI->depthOffset + size;
+  /*
+   * The rest of the framebuffer is for textures except for the
+   * memory for the hardware cursor. 
+   */
+  pMGADRI->textureSize = pMGA->FbUsableSize - pMGADRI->textureOffset;
+  pMGADRI->frontOffset = pMGA->YDstOrg * (pScrn->bitsPerPixel / 8);
+  pMGADRI->mAccess = pMGA->MAccess;
+
+
+
   /* Here is where we need to do initialization of the dma engine */
    
   pMGADRIServer->agpMode = drmAgpGetMode(pMGA->drmSubFD);
@@ -408,21 +445,21 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   }
    ErrorF("drmAgpEnabled succeeded\n");
      if((bufs = drmAddBufs(pMGA->drmSubFD,
-			/*63*/ 15,
-			/* 65536 */ 524288,
+			MGA_DMA_BUF_NR,
+			MGA_DMA_BUF_SZ,
 			DRM_AGP_BUFFER,
 			init_offset)) <= 0) {
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	       "[drm] failure adding %d %d byte DMA buffers\n",
-	       /* 63 */ 15,
-	       /* 65536 */ 524288);
+	       MGA_DMA_BUF_NR,
+	       MGA_DMA_BUF_SZ);
     DRICloseScreen(pScreen);
     return FALSE;
   }
    
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	     "[drm] added %d %d byte DMA buffers\n",
-	     bufs, /* 65536 */ 524288);
+	     bufs, MGA_DMA_BUF_SZ);
 
 
   if((mgadrmInitDma(pScrn, prim_size)) != TRUE) {
@@ -537,30 +574,8 @@ MGADRIFinishScreenInit(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMGA = MGAPTR(pScrn);
-  MGADRIPtr pMGADRI;
-  int size;
 
   pMGA->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
-  /* pMGA->pDRIInfo->driverSwapMethod = DRI_SERVER_SWAP; */
-
-  pMGADRI = (MGADRIPtr)pMGA->pDRIInfo->devPrivate;
-  pMGADRI->deviceID = pMGA->PciInfo->chipType;
-  pMGADRI->width = pScrn->virtualX;
-  pMGADRI->height = pScrn->virtualY;
-  pMGADRI->mem = pScrn->videoRam * 1024;
-  pMGADRI->cpp = pScrn->bitsPerPixel / 8;
-  pMGADRI->stride = pScrn->displayWidth * (pScrn->bitsPerPixel / 8);
-  pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
-			 (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
-  size = 2 * pScrn->virtualX * pScrn->virtualY;
-  pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
-  pMGADRI->textureOffset = pMGADRI->depthOffset + size;
-  /*
-   * The rest of the framebuffer is for textures except for the
-   * memory for the hardware cursor. 
-   */
-  pMGADRI->textureSize = pMGA->FbUsableSize - pMGADRI->textureOffset;
-  pMGADRI->fbOffset = pMGA->YDstOrg * (pScrn->bitsPerPixel / 8);
 
   return DRIFinishScreenInit(pScreen);
 }
@@ -598,7 +613,7 @@ void MGALostContext(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMga = MGAPTR(pScrn);
-  MGAFBLayout *pLayout = &pMga->CurrentLayout;
+/*    MGAFBLayout *pLayout = &pMga->CurrentLayout; */
 
   ErrorF("Syncing : lost\n");
   MGABUSYWAIT();

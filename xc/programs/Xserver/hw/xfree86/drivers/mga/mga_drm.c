@@ -66,23 +66,16 @@ int mgadrmInitDma(ScrnInfoPtr pScrn, int prim_size)
       return FALSE;
    }
 
-   init.fbOffset = pMGADRI->fbOffset;
+   init.frontOffset = pMGADRI->frontOffset;
    init.backOffset = pMGADRI->backOffset;
    init.depthOffset = pMGADRI->depthOffset;
    init.textureOffset = pMGADRI->textureOffset;
    init.textureSize = pMGADRI->textureSize;
    init.cpp = pMGADRI->cpp;
-   init.stride = pMGADRI->stride;
+   init.stride = pMGADRI->frontPitch;
 
-   init.frontOrg = pMGA->DstOrg;
-   init.backOrg = pMGADRI->backOffset; /*  */
-   init.depthOrg = pMGADRI->textureOffset;
    init.mAccess = pMGA->MAccess;
-
-   if (pMGA->HasSDRAM) 
-      init.sgram = 0;
-   else 
-      init.sgram = 1;
+   init.sgram = !pMGA->HasSDRAM; 
 
    memcpy(&init.WarpIndex, &pMGADRIServer->WarpIndex, 
 	  sizeof(mgaWarpIndex) * MGA_MAX_WARP_PIPES);
