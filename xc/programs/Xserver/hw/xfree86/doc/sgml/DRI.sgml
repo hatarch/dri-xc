@@ -131,16 +131,15 @@
             </itemize>
 	  <item>ATI Rage 128, supported on Intel x86 and AMD:
             <itemize>
-              <item>Rage Fury AGP
-              <item>Rage Magnum AGP
-              <item>XPERT 2000 AGP
-              <item>XPERT 128 AGP
-	      <item>XPERT 99 AGP
-	      <item>All-in-Wonder 128 AGP
+              <item>Rage Fury
+              <item>Rage Magnum
+              <item>XPERT 2000
+              <item>XPERT 128
+	      <item>XPERT 99
+	      <item>All-in-Wonder 128
             </itemize>
-	    The PCI versions of these cards also have minimal support.
-	    Note that there are Rage 128 Pro boards on the market but they're
-            not yet supported.
+	    Note that both PCI and AGP versions of Rage 128 based cards
+	    are supported at this time.
 	  <item>ATI Radeon, supported on Intel x86 and AMD:
             <itemize>
               <item>Radeon SDR AGP
