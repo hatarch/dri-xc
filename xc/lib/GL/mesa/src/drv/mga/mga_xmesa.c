@@ -165,7 +165,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 
    mgaScreen->Attrib = MGA_PF_565;
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
-   printf("fd = %d  mgaScreen->bufs = %p\n", sPriv->fd, mgaScreen->bufs);
    if (!mgaScreen->bufs) {
       drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);
       XFree(mgaScreen);
