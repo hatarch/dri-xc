@@ -1775,6 +1775,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       }
    }
 
+#ifdef XF86DRI
    if (pI810->LpRing.mem.Start == 0) {
       pI810->directRenderingEnabled = 0;
       I810DRICloseScreen(pScreen);
@@ -1786,6 +1787,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
        */
       pI810->directRenderingEnabled = I810DRIFinishScreenInit(pScreen);
    }
+#endif
 
    if (pI810->directRenderingEnabled) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Enabled\n");
@@ -1920,7 +1922,7 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
     * I810ScreenInit() -- the question is will we always be able to
     * get it back...
     */
-   I810FreeGARTMemory();
+   I810FreeGARTMemory( pScrn );
 #else
     if (pI810->directRenderingEnabled) {
 	I810DRICloseScreen(pScreen);

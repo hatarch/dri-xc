@@ -311,10 +311,6 @@ I810Sync( ScrnInfoPtr pScrn )
       ErrorF("\n\n\nLOCK NOT HELD\n\n\n");
       return;   
    }
-
-
-/*     if (pI810->directRenderingEnabled)  */
-/*        DRIUnlockLockQueiscent( pScrn->pScreen ); */
 #endif
 
    /* Send a flush instruction and then wait till the ring is empty.
