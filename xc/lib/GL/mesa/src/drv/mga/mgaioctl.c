@@ -342,7 +342,8 @@ void mgaSwapBuffers( __DRIdrawablePrivate *dPriv )
    LOCK_HARDWARE( mmesa );
    mgaWaitForFrameCompletion( mmesa );
    UNLOCK_HARDWARE( mmesa );
-   driWaitForVBlank( & mmesa->vbl_seq, mmesa->vblank_flags, & missed_target );
+   driWaitForVBlank( dPriv, & mmesa->vbl_seq, mmesa->vblank_flags,
+		     & missed_target );
    if ( missed_target ) {
       mmesa->swap_missed_count++;
       (void) (*mmesa->get_ust)( & mmesa->swap_missed_ust );

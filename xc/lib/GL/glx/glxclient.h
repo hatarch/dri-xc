@@ -199,14 +199,6 @@ struct __DRIcontextRec {
     ** screen used to create this context.  Never dereferenced in libGL.
     */
     void *private;
-
-    /*
-    ** Used by drivers that implement the GLX_SGI_swap_control or
-    ** GLX_MESA_swap_control extension.
-    ** 
-    ** Added with internal API version "20030317".
-    */
-    unsigned swap_interval;
 };
 
 /*
@@ -286,6 +278,14 @@ struct __DRIdrawableRec {
     int (*queryFrameTracking)(Display *dpy, void *drawablePrivate,
 			      int64_t * sbc, int64_t * missedFrames,
 			      float * lastMissedUsage, float * usage );
+
+    /*
+    ** Used by drivers that implement the GLX_SGI_swap_control or
+    ** GLX_MESA_swap_control extension.
+    ** 
+    ** Added with internal API version "20030317".
+    */
+    unsigned swap_interval;
 };
 
 

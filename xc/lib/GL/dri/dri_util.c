@@ -74,6 +74,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 /* forward declarations */
+static int driQueryFrameTracking( Display * dpy, void * priv,
+    int64_t * sbc, int64_t * missedFrames, float * lastMissedUsage,
+    float * usage );
+
 static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
                                GLboolean isPixmap,
                                VisualID vid, __DRIdrawable *pdraw);
@@ -755,6 +759,7 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     }
 
     pdp->draw = draw;
+    pdp->pdraw = pdraw;
     pdp->refcount = 0;
     pdp->pStamp = NULL;
     pdp->lastStamp = 0;
@@ -799,6 +804,11 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
         pdraw->waitForSBC = driWaitForSBC;
         pdraw->waitForMSC = driWaitForMSC;
         pdraw->swapBuffersMSC = driSwapBuffersMSC;
+        pdraw->frameTracking = NULL;
+        pdraw->queryFrameTracking = driQueryFrameTracking;
+
+        pdraw->swap_interval = (getenv( "LIBGL_THROTTLE_REFRESH" ) == NULL)
+	    ? 0 : 1;
     }
 
     pdp->swapBuffers = psp->DriverAPI.SwapBuffers;
@@ -1238,6 +1248,36 @@ int driCompareGLXAPIVersion( GLuint required_version )
    return -1;
 }
 
+
+static int
+driQueryFrameTracking( Display * dpy, void * priv,
+		       int64_t * sbc, int64_t * missedFrames,
+		       float * lastMissedUsage, float * usage )
+{
+   static PFNGLXGETUSTPROC   get_ust;
+   __DRIswapInfo   sInfo;
+   int             status;
+   int64_t         ust;
+   __DRIdrawablePrivate * dpriv = (__DRIdrawablePrivate *) priv;
+
+   if ( get_ust == NULL ) {
+      get_ust = (PFNGLXGETUSTPROC) glXGetProcAddress( "__glXGetUST" );
+   }
+
+   status = dpriv->driScreenPriv->DriverAPI.GetSwapInfo( dpriv, & sInfo );
+   if ( status == 0 ) {
+      *sbc = sInfo.swap_count;
+      *missedFrames = sInfo.swap_missed_count;
+      *lastMissedUsage = sInfo.swap_missed_usage;
+
+      (*get_ust)( & ust );
+      *usage = driCalculateSwapUsage( dpriv, sInfo.swap_ust, ust );
+   }
+
+   return status;
+}
+
+
 /**
  * Calculate amount of swap interval used between GLX buffer swaps.
  * 
@@ -1268,13 +1308,12 @@ driCalculateSwapUsage( __DRIdrawablePrivate *dPriv, int64_t last_swap_ust,
 		       int64_t current_ust )
 {
    static PFNGLXGETMSCRATEOMLPROC get_msc_rate = NULL;
-   __GLXcontext *gc = __glXGetCurrentContext();
    int32_t   n;
    int32_t   d;
    int       interval;
    float     usage = 1.0;
 
-   
+
    /* FIXME: Instead of caching the function, would it be possible to
     * FIXME: cache the sync rate?
     */
@@ -1285,24 +1324,26 @@ driCalculateSwapUsage( __DRIdrawablePrivate *dPriv, int64_t last_swap_ust,
    
    if ( (get_msc_rate != NULL)
 	&& get_msc_rate( dPriv->display, dPriv->draw, &n, &d ) ) {
-      interval = (gc->driContext.swap_interval != 0)
-	  ? gc->driContext.swap_interval : 1;
+      interval = (dPriv->pdraw->swap_interval != 0)
+	  ? dPriv->pdraw->swap_interval : 1;
 
 
       /* We want to calculate
-       * (current_UST - last_swap_UST) / (interval * ms_per_refresh).  We get
+       * (current_UST - last_swap_UST) / (interval * us_per_refresh).  We get
        * current_UST by calling __glXGetUST.  last_swap_UST is stored in
        * dPriv->swap_ust.  interval has already been calculated.
        *
-       * The only tricky part is ms_per_refresh.  ms_per_refresh is
-       * 1000 / MSC_rate.  We know the MSC_rate is n / d.  We can flip it
-       * around and say ms_per_refresh = 1000 * d / n.  Since this goes in
+       * The only tricky part is us_per_refresh.  us_per_refresh is
+       * 1000000 / MSC_rate.  We know the MSC_rate is n / d.  We can flip it
+       * around and say us_per_refresh = 1000000 * d / n.  Since this goes in
        * the denominator of the final calculation, we calculate
-       * (interval * 1000 * d) and move n into the numerator.
+       * (interval * 1000000 * d) and move n into the numerator.
        */
 
-      usage = (current_ust - last_swap_ust) * n;
-      usage /= (1000 * interval * d);
+      usage = (current_ust - last_swap_ust);
+      usage *= n;
+      usage /= (interval * d);
+      usage /= 1000000.0;
    }
    
    return usage;

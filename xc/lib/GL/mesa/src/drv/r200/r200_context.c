@@ -409,6 +409,9 @@ GLboolean r200CreateContext( const __GLcontextModes *glVisual,
       rmesa->get_ust = get_ust_nop;
    }
 
+   (*rmesa->get_ust)( & rmesa->swap_ust );
+
+
 #if DO_DEBUG
    R200_DEBUG  = driParseDebugString( getenv( "R200_DEBUG" ),
 				      debug_control );

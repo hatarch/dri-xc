@@ -103,6 +103,46 @@ const char __glXGLClientExtensions[] =
 static const char __glXGLXClientVendorName[] = "SGI";
 static const char __glXGLXClientVersion[] = "1.2";
 
+/****************************************************************************/
+/**
+ * Get the write __DRIdrawable bound to the specificed GLXContext
+ * 
+ * \param gc  The context whose write drawable is to be retrieved.
+ * \returns  A pointer to the context's __DRIdrawable on success, or NULL if
+ *           the context is not a direct-rendering context or has no drawable
+ *           bound.
+ */
+
+static __DRIdrawable *
+GetDRIDrawable( GLXContext gc )
+{
+#ifdef GLX_DIRECT_RENDERING
+    __DRIdrawable *pdraw = NULL;
+
+    if ((gc != NULL) && gc->isDirect) {
+	__GLXdisplayPrivate *priv = __glXInitialize(gc->currentDpy);
+	if (priv->driDisplay.private) {
+	    __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
+
+	    if (psc && psc->driScreen.private) {
+		/*
+		** getDrawable returning NULL implies that the drawable is
+		** not bound to a direct rendering context.
+		*/
+		pdraw = (*psc->driScreen.getDrawable)(gc->currentDpy,
+						      gc->currentDrawable,
+						      psc->driScreen.private);
+	    }
+	}
+    }
+
+    return pdraw;
+#else
+    return NULL;
+#endif
+}
+
+
 static
 GLXContext AllocateGLXContext( Display *dpy )
 {
@@ -225,12 +265,6 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 		    gc->screen = vis->screen;
 		    gc->vid = vis->visualid;
 		    gc->fbconfigID = None;
-		    if ( getenv("LIBGL_THROTTLE_REFRESH") == NULL ) {
-		        gc->driContext.swap_interval = 0;
-		    }
-		    else {
-		        gc->driContext.swap_interval = 1;
-		    }
 		}
 	    }
 	}
@@ -1612,12 +1646,6 @@ GLXContext GLX_PREFIX(glXCreateNewContext)(Display *dpy, GLXFBConfig config, int
 		gc->screen = fbconfig->screen;
 		gc->vid = fbconfig->vid;
 		gc->fbconfigID = fbconfig->fbconfigID;
-		if ( getenv("LIBGL_THROTTLE_REFRESH") == NULL ) {
-		    gc->driContext.swap_interval = 0;
-		}
-		else {
-		    gc->driContext.swap_interval = 1;
-		}
 	    }
 	}
     }
@@ -1844,36 +1872,35 @@ int GLX_PREFIX(glXSwapIntervalSGI)(int interval)
    }
 
 #ifdef GLX_DIRECT_RENDERING
-   if ( gc->isDirect ) {
-      if ( __glXExtensionBitIsEnabled( SGI_swap_control_bit ) ) {
-	 gc->driContext.swap_interval = interval;
-      }
-   }
-   else {
-#endif
-      dpy = gc->currentDpy;
-      opcode = __glXSetupForCommand(dpy);
-      if (!opcode) {
+   if ( gc->isDirect && __glXExtensionBitIsEnabled( SGI_swap_control_bit ) ) {
+      __DRIdrawable *pdraw = GetDRIDrawable( gc );
+
+      if ( pdraw != NULL ) {
+	 pdraw->swap_interval = interval;
 	 return 0;
       }
-
-      /* Send the glXSwapIntervalSGI request */
-      LockDisplay(dpy);
-      GetReqExtra(GLXVendorPrivate,sizeof(CARD32),req);
-      req->reqType = opcode;
-      req->glxCode = X_GLXVendorPrivate;
-      req->vendorCode = X_GLXvop_SwapIntervalSGI;
-      req->contextTag = gc->currentContextTag;
-
-      interval_ptr = (CARD32 *) req + 1;
-      *interval_ptr = interval;
-
-      UnlockDisplay(dpy);
-      SyncHandle();
-      XFlush(dpy);
-#ifdef GLX_DIRECT_RENDERING
    }
 #endif
+   dpy = gc->currentDpy;
+   opcode = __glXSetupForCommand(dpy);
+   if (!opcode) {
+      return 0;
+   }
+
+   /* Send the glXSwapIntervalSGI request */
+   LockDisplay(dpy);
+   GetReqExtra(GLXVendorPrivate,sizeof(CARD32),req);
+   req->reqType = opcode;
+   req->glxCode = X_GLXVendorPrivate;
+   req->vendorCode = X_GLXvop_SwapIntervalSGI;
+   req->contextTag = gc->currentContextTag;
+
+   interval_ptr = (CARD32 *) req + 1;
+   *interval_ptr = interval;
+
+   UnlockDisplay(dpy);
+   SyncHandle();
+   XFlush(dpy);
 
    return 0;
 }
@@ -1884,9 +1911,11 @@ int GLX_PREFIX(glXSwapIntervalSGI)(int interval)
 */
 GLint GLX_PREFIX(glXSwapIntervalMESA)(unsigned interval)
 {
-    GLXContext gc = __glXGetCurrentContext();
+#ifdef GLX_DIRECT_RENDERING
+   GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw = GetDRIDrawable( gc );
 
-   if ( gc == NULL ) {
+   if ( pdraw == NULL ) {
       return GLX_BAD_CONTEXT;
    }
    
@@ -1894,38 +1923,30 @@ GLint GLX_PREFIX(glXSwapIntervalMESA)(unsigned interval)
       return GLX_BAD_VALUE;
    }
 
-#ifdef GLX_DIRECT_RENDERING
-   if ( gc->isDirect ) {
-      if ( __glXExtensionBitIsEnabled( MESA_swap_control_bit ) ) {
-	 gc->driContext.swap_interval = interval;
-      }
+   if ( __glXExtensionBitIsEnabled( MESA_swap_control_bit ) ) {
+      pdraw->swap_interval = interval;
+      return 0;
    }
 #else
    (void) interval;
 #endif
 
-   return 0;
+   return GLX_BAD_CONTEXT;
 }
  
 GLint GLX_PREFIX(glXGetSwapIntervalMESA)( void )
 {
-    GLXContext gc = __glXGetCurrentContext();
-
-   if ( gc != NULL ) {
 #ifdef GLX_DIRECT_RENDERING
-      if ( gc->isDirect ) {
-	 if ( __glXExtensionBitIsEnabled( MESA_swap_control_bit ) ) {
-	    return gc->driContext.swap_interval;
-	 }
-      }
-#else
-      /* FIXME: What to do here?  What does this return for indirect 
-       * FIXME: contexts?
-       */
-#endif
-   }
+   GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw = GetDRIDrawable( gc );
 
-    return 0;
+
+   if ( pdraw && __glXExtensionBitIsEnabled( MESA_swap_control_bit ) ) {
+      return pdraw->swap_interval;
+   }
+#endif
+
+   return 0;
 }
 
 
@@ -2005,30 +2026,16 @@ GLint GLX_PREFIX(glXGetFrameUsageMESA)(Display *dpy, GLXDrawable drawable,
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
     GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw;
-   __GLXdisplayPrivate *priv;
+   __DRIdrawable *pdraw = GetDRIDrawable( gc );
 
-   if ( (gc != NULL) && __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
-      priv = __glXInitialize(gc->currentDpy);
-      if (priv->driDisplay.private) {
-	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	 if (psc && psc->driScreen.private) {
-	    /*
-	    ** getDrawable returning NULL implies that the drawable is
-	    ** not bound to a direct rendering context.
-	    */
-	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
-						  psc->driScreen.private);
-	    if (pdraw && pdraw->queryFrameTracking) {
-	       int64_t sbc, missedFrames;
-	       float   lastMissedUsage;
+   if ( (pdraw != NULL ) && (pdraw->queryFrameTracking != NULL)
+	&& __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
+      int64_t sbc, missedFrames;
+      float   lastMissedUsage;
 
-	       status = pdraw->queryFrameTracking( dpy, pdraw->private,
-						   &sbc, &missedFrames,
-						   &lastMissedUsage, usage );
-	    }
-	 }
-      }
+      status = pdraw->queryFrameTracking( dpy, pdraw->private, &sbc,
+					  &missedFrames, &lastMissedUsage,
+					  usage );
    }
 #else
    (void) dpy;
@@ -2046,29 +2053,15 @@ GLint GLX_PREFIX(glXQueryFrameTrackingMESA)(Display *dpy, GLXDrawable drawable,
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
     GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw;
-   __GLXdisplayPrivate *priv;
+   __DRIdrawable *pdraw = GetDRIDrawable( gc );
 
-   if ( (gc != NULL) && __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
-      priv = __glXInitialize(gc->currentDpy);
-      if (priv->driDisplay.private) {
-	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	 if (psc && psc->driScreen.private) {
-	    /*
-	    ** getDrawable returning NULL implies that the drawable is
-	    ** not bound to a direct rendering context.
-	    */
-	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
-						  psc->driScreen.private);
-	    if (pdraw && pdraw->queryFrameTracking) {
-	       float   usage;
+   if ( (pdraw != NULL ) && (pdraw->queryFrameTracking != NULL)
+	&& __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
+      float   usage;
 
-	       status = pdraw->queryFrameTracking( dpy, pdraw->private,
-						   sbc, missedFrames,
-						   lastMissedUsage, & usage );
-	    }
-	 }
-      }
+      status = pdraw->queryFrameTracking( dpy, pdraw->private, sbc,
+					  missedFrames, lastMissedUsage,
+					  & usage );
    }
 #else
    (void) dpy;
@@ -2119,43 +2112,25 @@ int GLX_PREFIX(glXWaitVideoSyncSGI)(int divisor, int remainder, unsigned int *co
 {
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw = GetDRIDrawable( gc );
 
    if ( divisor <= 0 || remainder < 0 )
      return GLX_BAD_VALUE;
 
-   if ( (gc != NULL) && gc->isDirect
-	&& __glXExtensionBitIsEnabled( SGI_video_sync_bit ) ) {
-      __GLXdisplayPrivate *priv = __glXInitialize(gc->currentDpy);
-      if (priv->driDisplay.private) {
-	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	 int       ret;
-	 int64_t   msc;
-	 int64_t   sbc;
+   if (pdraw && pdraw->waitForMSC 
+       && __glXExtensionBitIsEnabled( SGI_video_sync_bit )) {
+      int       ret;
+      int64_t   msc;
+      int64_t   sbc;
 
-	 if (psc && psc->driScreen.private) {
-	    __DRIdrawable *pdraw;
-
-	     /*
-	     ** getDrawable returning NULL implies that the drawable is
-	     ** not bound to a direct rendering context.
-	     */
-	    pdraw = (*psc->driScreen.getDrawable)(gc->currentDpy,
-						  gc->currentDrawable,
-						  psc->driScreen.private);
-	    if (pdraw
-		&& pdraw->waitForMSC
-		&& __glXExtensionBitIsEnabled( SGI_video_sync_bit )) {
-	       ret = (*pdraw->waitForMSC)( gc->currentDpy, pdraw->private,
-					   0, divisor, remainder,
-					   & msc, & sbc );
-	       *count = (unsigned) msc;
-	       return (ret == 0) ? 0 : GLX_BAD_CONTEXT;
-	    }
-	 }
-      }
+      ret = (*pdraw->waitForMSC)( gc->currentDpy, pdraw->private,
+				  0, divisor, remainder,
+				  & msc, & sbc );
+      *count = (unsigned) msc;
+      return (ret == 0) ? 0 : GLX_BAD_CONTEXT;
    }
 #else
-    (void) count;
+   (void) count;
 #endif
    return GLX_BAD_CONTEXT;
 }
@@ -2269,12 +2244,6 @@ GLXContext GLX_PREFIX(glXCreateContextWithConfigSGIX)(Display *dpy, GLXFBConfigS
 		    gc->isDirect = GL_TRUE;
 		    gc->screen = fbconfig->screen;
 		    gc->vid = fbconfig->vid;
-		    if ( getenv("LIBGL_THROTTLE_REFRESH") == NULL ) {
-			gc->driContext.swap_interval = 0;
-		    }
-		    else {
-			gc->driContext.swap_interval = 1;
-		    }
 		}
 	    }
 	}
@@ -2628,9 +2597,8 @@ int64_t GLX_PREFIX(glXSwapBuffersMscOML)(Display *dpy, GLXDrawable drawable,
 					 int64_t divisor, int64_t remainder)
 {
 #ifdef GLX_DIRECT_RENDERING
-    GLXContext gc = __glXGetCurrentContext();
-    __GLXdisplayPrivate *priv;
-    __DRIdrawable *pdraw;
+   GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw = GetDRIDrawable( gc );
 
    /* The OML_sync_control spec says these should "generate a GLX_BAD_VALUE
     * error", but it also says "It [glXSwapBuffersMscOML] will return a value
@@ -2642,24 +2610,10 @@ int64_t GLX_PREFIX(glXSwapBuffersMscOML)(Display *dpy, GLXDrawable drawable,
    if ( divisor > 0 && remainder >= divisor )
       return -1;
 
-    priv = __glXInitialize(dpy);
-    if (priv->driDisplay.private) {
-	__GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	if (psc && psc->driScreen.private) {
-	    /*
-	    ** getDrawable returning NULL implies that the drawable is
-	    ** not bound to a direct rendering context.
-	    */
-	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
-						  psc->driScreen.private);
-	    if (pdraw
-		&& __glXExtensionBitIsEnabled( OML_sync_control_bit )) {
-	       return (*pdraw->swapBuffersMSC)(dpy, pdraw->private,
-					       target_msc, 
-					       divisor, remainder);
-	    }
-	}
-    }
+   if (pdraw && __glXExtensionBitIsEnabled( OML_sync_control_bit )) {
+      return (*pdraw->swapBuffersMSC)(dpy, pdraw->private, target_msc,
+				      divisor, remainder);
+   }
 #else
    (void) dpy;
    (void) drawable;
@@ -2677,9 +2631,8 @@ Bool GLX_PREFIX(glXWaitForMscOML)(Display * dpy, GLXDrawable drawable,
 				  int64_t *ust, int64_t *msc, int64_t *sbc)
 {
 #ifdef GLX_DIRECT_RENDERING
-    GLXContext gc = __glXGetCurrentContext();
-    __GLXdisplayPrivate *priv;
-    __DRIdrawable *pdraw;
+   GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw = GetDRIDrawable( gc );
    int  ret;
 
    /* The OML_sync_control spec says these should "generate a GLX_BAD_VALUE
@@ -2690,27 +2643,16 @@ Bool GLX_PREFIX(glXWaitForMscOML)(Display * dpy, GLXDrawable drawable,
    if ( divisor > 0 && remainder >= divisor )
       return False;
 
-    priv = __glXInitialize(dpy);
-    if (priv->driDisplay.private) {
-	__GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	if (psc && psc->driScreen.private) {
-	    /*
-	    ** getDrawable returning NULL implies that the drawable is
-	    ** not bound to a direct rendering context.
-	    */
-	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
-						  psc->driScreen.private);
-	    if (pdraw
-		&& __glXExtensionBitIsEnabled( OML_sync_control_bit )) {
-	       ret = (*pdraw->waitForMSC)(dpy, pdraw->private,
-					  target_msc, divisor, remainder,
-					  msc, sbc);
-	       if ( ret == 0 ) {
-		  return (__glXGetUST( ust ) == 0);
-	       }
-	    }
-	}
-    }
+   if ( (pdraw != NULL) && (pdraw->waitForMSC != NULL)
+	&& __glXExtensionBitIsEnabled( OML_sync_control_bit )) {
+      ret = (*pdraw->waitForMSC)( dpy, pdraw->private, target_msc,
+				  divisor, remainder, msc, sbc );
+
+      /* __glXGetUST returns zero on success and non-zero on failure.
+       * This function returns True on success and False on failure.
+       */
+      return ( (ret == 0) && (__glXGetUST( ust ) == 0) );
+   }
 #else
    (void) dpy;
    (void) drawable;
@@ -2730,9 +2672,8 @@ Bool GLX_PREFIX(glXWaitForSbcOML)(Display * dpy, GLXDrawable drawable,
 				  int64_t *ust, int64_t *msc, int64_t *sbc )
 {
 #ifdef GLX_DIRECT_RENDERING
-    GLXContext gc = __glXGetCurrentContext();
-    __GLXdisplayPrivate *priv;
-    __DRIdrawable *pdraw;
+   GLXContext gc = __glXGetCurrentContext();
+   __DRIdrawable *pdraw = GetDRIDrawable( gc );
    int  ret;
 
    /* The OML_sync_control spec says this should "generate a GLX_BAD_VALUE
@@ -2741,26 +2682,15 @@ Bool GLX_PREFIX(glXWaitForSbcOML)(Display * dpy, GLXDrawable drawable,
    if ( target_sbc < 0 )
       return False;
 
-    priv = __glXInitialize(dpy);
-    if (priv->driDisplay.private) {
-	__GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	if (psc && psc->driScreen.private) {
-	    /*
-	    ** getDrawable returning NULL implies that the drawable is
-	    ** not bound to a direct rendering context.
-	    */
-	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
-						  psc->driScreen.private);
-	    if (pdraw
-		&& __glXExtensionBitIsEnabled( OML_sync_control_bit )) {
-	       ret = (*pdraw->waitForSBC)(dpy, pdraw->private,
-					  target_sbc, msc, sbc);
-	       if ( ret == 0 ) {
-		  return (__glXGetUST( ust ) == 0);
-	       }
-	    }
-	}
-    }
+   if ( (pdraw != NULL) && (pdraw->waitForSBC != NULL)
+	&& __glXExtensionBitIsEnabled( OML_sync_control_bit )) {
+      ret = (*pdraw->waitForSBC)( dpy, pdraw->private, target_sbc, msc, sbc );
+
+      /* __glXGetUST returns zero on success and non-zero on failure.
+       * This function returns True on success and False on failure.
+       */
+      return( (ret == 0) && (__glXGetUST( ust ) == 0) );
+   }
 #else
    (void) dpy;
    (void) drawable;

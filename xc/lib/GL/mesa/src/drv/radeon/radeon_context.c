@@ -408,6 +408,9 @@ radeonCreateContext( const __GLcontextModes *glVisual,
       rmesa->get_ust = get_ust_nop;
    }
 
+   (*rmesa->get_ust)( & rmesa->swap_ust );
+
+
 #if DO_DEBUG
    RADEON_DEBUG = driParseDebugString( getenv( "RADEON_DEBUG" ),
 				       debug_control );

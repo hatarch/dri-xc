@@ -390,6 +390,7 @@ __driRegisterExtensions( void )
 	 glx_enable_extension( "GLX_SGI_swap_control", GL_FALSE );
 	 glx_enable_extension( "GLX_SGI_video_sync", GL_FALSE );
 	 glx_enable_extension( "GLX_MESA_swap_control", GL_FALSE );
+	 glx_enable_extension( "GLX_MESA_swap_frame_usage", GL_FALSE );
 
 
 	 /* Get pointers to libGL's __glXRegisterGLXFunction

@@ -195,6 +195,7 @@ struct __DRIdrawablePrivateRec {
     ** X's drawable ID associated with this private drawable.
     */
     GLXDrawable draw;
+    __DRIdrawable *pdraw;
 
     /*
     ** Reference count for number of context's currently bound to this

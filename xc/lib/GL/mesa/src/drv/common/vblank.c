@@ -247,12 +247,10 @@ static int do_wait( drmVBlank * vbl, GLuint * vbl_seq, int fd )
  */
 
 int
-driWaitForVBlank( GLuint * vbl_seq, GLuint flags, 
-		  GLboolean * missed_deadline )
+driWaitForVBlank( const  __DRIdrawablePrivate *priv, GLuint * vbl_seq,
+		  GLuint flags, GLboolean * missed_deadline )
 {
    drmVBlank vbl;
-   __GLXcontext *gc = __glXGetCurrentContext();
-   __DRIcontextPrivate *priv = gc->driContext.private;
    unsigned   original_seq;
    unsigned   deadline;
    unsigned   interval;
@@ -287,7 +285,7 @@ driWaitForVBlank( GLuint * vbl_seq, GLuint flags,
    vbl.request.type = DRM_VBLANK_ABSOLUTE;
 
    if ( (flags & VBLANK_FLAG_INTERVAL) != 0 ) {
-      interval = gc->driContext.swap_interval;
+      interval = priv->pdraw->swap_interval;
    }
    else if ( (flags & VBLANK_FLAG_THROTTLE) != 0 ) {
       interval = 1;
