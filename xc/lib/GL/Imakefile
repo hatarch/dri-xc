@@ -4,12 +4,7 @@ XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.16 2000/03/02 16:07:30 martin Exp $
 
 #define IHaveSubdirs
 
-#ifdef AlphaArchitecture
-XCOMM Ensure floating point precision, we do get FP exceptions without this.
-#define PassCDebugFlags CDEBUGFLAGS="$(CDEBUGFLAGS) -mieee"
-#else
 #define PassCDebugFlags
-#endif
 
 #define DoNormalLib NormalLibGlx
 #define DoSharedLib SharedLibGlx
@@ -24,12 +19,15 @@ XCOMM Ensure floating point precision, we do get FP exceptions without this.
 REQUIREDLIBS = SharedGLReqs
 #endif
 
-#if 0
-      LOWSRC = lowpc.c
-      LOWOBJ = lowpc.o
+XCOMM
+XCOMM Not related to ProfileLibGlx - I dont know how that works.  KW.
+XCOMM
+#ifdef GlxSoProf
+      PROFSRC = lowpc.c highpc.c
+      PROFOBJ = lowpc.o highpc.o
 
-       HISRC = highpc.c
-       HIOBJ = highpc.o
+SubdirLibraryRule($(PROFOBJ))
+NormalLintTarget($(PROFSRC))
 #endif
 
      GLXOBJS = glx/?*.o
@@ -236,15 +234,11 @@ DependSubdirs($(SUBDIRS) $(OTHERSUBDIRS))
 #ifdef OS2Architecture
         OBJS = $(LIBNAME).a
 #else
-        OBJS = $(LOWOBJ) $(GLXOBJS) $(DRIOBJS) $(DRVOBJS) $(HIOBJ)
+        OBJS = $(GLXOBJS) $(DRIOBJS) $(DRVOBJS) 
 #endif
 
 #if HasSharedLibraries
-#if 1
        UOBJS = $(GLXUOBJS) $(DRIUOBJS) $(DRVUOBJS)
-#else
-       UOBJS = $(OBJS)
-#endif
 #else
        UOBJS = $(OBJS)
 #endif
@@ -252,11 +246,6 @@ DependSubdirs($(SUBDIRS) $(OTHERSUBDIRS))
        DOBJS = $(GLXDOBJS) $(DRIDOBJS) $(DRVDOBJS)
        POBJS = $(GLXPOBJS) $(DRIPOBJS) $(DRVPOBJS)
        DONES = $(GLXDONES) $(DRIDONES) $(DRVDONES)
-
-#if 0
-SubdirLibraryRule(highpc.o lowpc.o)
-NormalLintTarget(highpc.c lowpc.c)
-#endif
 
 #if LocalThreads
   THREADOBJS = $(THREADS_LIBS)
@@ -277,9 +266,9 @@ InstallSharedLibrary($(LIBNAME),$(SOREV),$(SHLIBDIR))
 #if LinkGLToUsrLib && AlternateUsrLibDir
 install::
 	$(RM) $(DESTDIR)$(SYSTEMUSRLIBDIR)/lib$(LIBNAME).so
-	$(LN) $(SHLIBDIR)/lib$(LIBNAME).so $(DESTDIR)$(SYSTEMUSRLIBDIR)/lib$(LIBNAME).so
+	$(LN) $(SHLIBDIR)/lib$(LIBNAME).so $(DESTDIR)$(SYSTEMUSRLIBDIR)/lib$(LIBNAME).so || true
 	$(RM) $(DESTDIR)$(SYSTEMUSRLIBDIR)/lib$(LIBNAME).so.1
-	$(LN) $(SHLIBDIR)/lib$(LIBNAME).so.1 $(DESTDIR)$(SYSTEMUSRLIBDIR)/lib$(LIBNAME).so.1
+	$(LN) $(SHLIBDIR)/lib$(LIBNAME).so.1 $(DESTDIR)$(SYSTEMUSRLIBDIR)/lib$(LIBNAME).so.1 || true
 #endif
 #endif
 #if DebugLibGlx
