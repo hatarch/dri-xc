@@ -25,6 +25,12 @@ be used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from the XFree86 Project.
 */
 
+/*
+ * Authors:
+ *   José Fonseca <jrfonseca@tungstengraphics.com>
+ *   Andreas Karrenbauer <A.Karrenbauer@gmx.de>
+ *
+ */
 
 
 /* Driver data structures */
@@ -206,7 +212,7 @@ static Bool SAVAGEInitVisualConfigs( ScreenPtr pScreen )
 		    pConfigs[i].accumBlueSize  = 0;
 		    pConfigs[i].accumAlphaSize = 0;
 		}
-		pConfigs[i].doubleBuffer       = !psav->noBackBuffer;
+		pConfigs[i].doubleBuffer       = TRUE;
 		pConfigs[i].stereo             = FALSE;
 		pConfigs[i].bufferSize         = 24;
 		if (stencil) {
@@ -586,7 +592,7 @@ static Bool SAVAGEDRIMapInit(SavagePtr psav, ScreenPtr pScreen)
 				/* Map bci region */
     /* FIXME: lookup BCI region size */
     psav->bciSize = SAVAGE_NEWMMIO_REGSIZE;
-    if (drmAddMap(psav->drmFD, psav->BciBase, psav->bciSize,
+    if (drmAddMap(psav->drmFD, psav->bciBase, psav->bciSize,
 		  DRM_REGISTERS, DRM_READ_ONLY, &psav->bciHandle) < 0) {
 	return FALSE;
     }
@@ -605,12 +611,12 @@ static int SAVAGEDRIKernelInit(SavagePtr psav, ScreenPtr pScreen)
 
     memset(&drmInfo, 0, sizeof(drmSavageInit));
 
-    drmInfo.func                = DRM_SAVAGE_INIT;
+    drmInfo.func                = DRM_SAVAGE_INIT_BCI;
     
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
     drmInfo.is_pci              = psav->IsPCI;
     drmInfo.agp_size            = psav->agpSize*1024*1024;
-    drmInfo.usec_timeout        = 0; /* FIXME: psav->CPusecTimeout; */
+    drmInfo.usec_timeout        = psav->BCIusecTimeout;
 
     drmInfo.fb_bpp              = pScrn->bitsPerPixel;
     drmInfo.depth_bpp           = pScrn->bitsPerPixel;
@@ -821,10 +827,6 @@ void SAVAGEDRICloseScreen(ScreenPtr pScreen)
 	psav->agpMemHandle = 0;
 	drmAgpRelease(psav->drmFD);
     }
-    if (psav->pciMemHandle) {
-	drmScatterGatherFree(psav->drmFD, psav->pciMemHandle);
-	psav->pciMemHandle = 0;
-    }
 
 				/* De-allocate all DRI resources */
     DRICloseScreen(pScreen);
@@ -927,13 +929,12 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->frameBufferSize            = psav->videoRambytes;
     pDRIInfo->frameBufferStride          = (pScrn->displayWidth *
 					    ( pScrn->bitsPerPixel + 1 ) / 8);
-    /* FIXME: this is not used yet
     pDRIInfo->ddxDrawableTableEntry      = SAVAGE_MAX_DRAWABLES;
     pDRIInfo->maxDrawableTableEntry      = (SAREA_MAX_DRAWABLES
 					    < SAVAGE_MAX_DRAWABLES
 					    ? SAREA_MAX_DRAWABLES
 					    : SAVAGE_MAX_DRAWABLES);
-    */ 
+    
 #ifdef PER_CONTEXT_SAREA
     /* This is only here for testing per-context SAREAs.  When used, the
        magic number below would be properly defined in a header file. */
@@ -993,7 +994,7 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
-    /* FIXME: since there is no DRM yet, we do not need any version checks */
+    /* FIXME: since there is only one version yet, we do not need any version checks */
 #if 0
     /* Check the DRM lib version.
      * drmGetLibVersion was not supported in version 1.0, so check for

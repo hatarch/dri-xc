@@ -29,7 +29,7 @@
 
 #include "savage_regs.h"
 
-#define SAVAGE_DRIVER_NAME "savage-0-0-1-branch"
+#define SAVAGE_DRIVER_NAME "savage"
 #define SAVAGE_VERSION_MAJOR 1
 #define SAVAGE_VERSION_MINOR 0
 #define SAVAGE_VERSION_PATCH 0
@@ -221,7 +221,10 @@ typedef struct _Savage {
     drmSize		registerSize;
     drmHandle		registerHandle;
 
-    drmSize		bciHandle;
+    drmSize		bciSize;
+    drmHandle		bciHandle;
+
+    int			BCIusecTimeout;   /* BCI timeout in usecs */
 
     Bool		IsPCI;            /* Current card is a PCI card */
 

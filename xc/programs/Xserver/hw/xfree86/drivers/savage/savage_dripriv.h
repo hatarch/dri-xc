@@ -7,6 +7,8 @@
 #include "xf86drm.h"
 #include "savage_common.h"
 
+#define SAVAGE_MAX_DRAWABLES 256
+
 extern void GlxSetVisualConfigs(
     int nconfigs,
     __GLXvisualConfig *configs,

@@ -26,7 +26,11 @@
 #include "savage_driver.h"
 #include "savage_bci.h"
 
-
+#ifdef XF86DRI
+#define _XF86DRI_SERVER_
+#include "savage_dri.h"
+#include "savage_sarea.h"
+#endif
 
 
 /*
@@ -2257,6 +2261,10 @@ static Bool SavageScreenInit(int scrnIndex, ScreenPtr pScreen,
     }
     psav->ShadowCounter = 0;
 
+#if XF86DRI
+    psav->directRenderingEnabled = FALSE;
+#endif
+
     SavageSave(pScrn);
 
     vgaHWBlankScreen(pScrn, TRUE);
@@ -2302,6 +2310,15 @@ static Bool SavageScreenInit(int scrnIndex, ScreenPtr pScreen,
 	}
     }
 
+#if XF86DRI
+    if ( psav->directRenderingEnabled ) 
+	psav->directRenderingEnabled = SAVAGEDRIFinishScreenInit( pScreen );
+    if ( psav->directRenderingEnabled )
+	xf86DrvMsg( pScrn->scrnIndex, X_INFO, "Direct Rendering enabled!\n" );
+    else 
+	xf86DrvMsg( pScrn->scrnIndex, X_INFO, "Direct Rendering disabled!\n" );	
+#endif
+    
     /* must be after RGB ordering fixed */
     fbPictureInit (pScreen, 0, 0);
 

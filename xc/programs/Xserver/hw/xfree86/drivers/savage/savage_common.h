@@ -64,7 +64,7 @@ typedef struct {
 typedef struct {
    int flush;
    int idle;
-} drmSavageCPStop;
+} drmSavageBCIStop;
 
 typedef struct {
    int idx;
