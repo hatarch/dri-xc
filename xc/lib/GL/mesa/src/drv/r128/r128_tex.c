@@ -178,7 +178,6 @@ r128ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case 4:
    case GL_RGBA:
    case GL_RGBA2:
-   case GL_RGBA4:
    case GL_RGB5_A1:
    case GL_RGBA8:
    case GL_RGB10_A2:
@@ -187,6 +186,8 @@ r128ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
       if (rmesa->r128Screen->cpp == 4)
          return &_mesa_texformat_argb8888;
       else
+         return &_mesa_texformat_argb4444;
+   case GL_RGBA4:
          return &_mesa_texformat_argb4444;
 
    case 3:
@@ -209,13 +210,21 @@ r128ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case GL_LUMINANCE8:
    case GL_LUMINANCE12:
    case GL_LUMINANCE16:
-   case GL_INTENSITY:
+      if (rmesa->r128Screen->cpp == 4)
+         return &_mesa_texformat_argb8888; /* inefficient but accurate */
+      else
+         return &_mesa_texformat_rgb565;
+
    case GL_INTENSITY4:
+      return &_mesa_texformat_argb4444;
+   case GL_INTENSITY:
    case GL_INTENSITY8:
    case GL_INTENSITY12:
    case GL_INTENSITY16:
-      /*return &_mesa_texformat_rgb332;*/
-      return &_mesa_texformat_rgb565;
+      if (rmesa->r128Screen->cpp == 4)
+         return &_mesa_texformat_argb8888; /* inefficient but accurate */
+      else
+         return &_mesa_texformat_argb4444;
 
    case GL_COLOR_INDEX:
    case GL_COLOR_INDEX1_EXT:
