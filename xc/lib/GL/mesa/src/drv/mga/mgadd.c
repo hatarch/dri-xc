@@ -58,8 +58,8 @@ static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
    case GL_VENDOR:
       return (GLubyte *) "Precision Insight, Inc.";
    case GL_RENDERER:
-      if (MGA_IS_G200(mmesa)) return (GLubyte *) "Mesa DRI G200 20000510";
-      if (MGA_IS_G400(mmesa)) return (GLubyte *) "Mesa DRI G400 20000510";
+      if (MGA_IS_G200(mmesa)) return (GLubyte *) "Mesa DRI G200 20010323";
+      if (MGA_IS_G400(mmesa)) return (GLubyte *) "Mesa DRI G400 20010323";
       return (GLubyte *) "Mesa DRI MGA 20000510";
    default:
       return 0;

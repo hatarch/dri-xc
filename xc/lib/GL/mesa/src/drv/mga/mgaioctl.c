@@ -76,9 +76,10 @@ int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags )
       else return -1;
    }
    
-   if(flags & DRM_LOCK_QUIESCENT)
+   if(flags & DRM_LOCK_QUIESCENT) {
      mmesa->sarea->last_quiescent = mmesa->sarea->last_enqueue;
- 
+   }
+
    return 0;
 }
 
@@ -272,13 +273,11 @@ static void mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 /*
  * Copy the back buffer to the front buffer. 
- * XXX fix this to swap according to the buffer, not the context!
  */
 void mgaSwapBuffers(Display *dpy, void *drawablePrivate)
 {
-   GET_CURRENT_CONTEXT(ctx);
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+   mgaContextPtr mmesa;
    XF86DRIClipRectPtr pbox;
    int nbox;
    drm_mga_swap_t swap;
@@ -286,6 +285,11 @@ void mgaSwapBuffers(Display *dpy, void *drawablePrivate)
    int i;
    int tmp;
 
+   assert(dPriv);
+   assert(dPriv->driContextPriv);
+   assert(dPriv->driContextPriv->driverPrivate);
+
+   mmesa = (mgaContextPtr) dPriv->driContextPriv->driverPrivate;
 
    FLUSH_BATCH( mmesa );
 

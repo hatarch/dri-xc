@@ -413,8 +413,6 @@ mgaDestroyContext(__DRIcontextPrivate *driContextPriv)
 
       mgaFreeVB( mmesa->glCtx );
 
-
-
       /* free the Mesa context */
       mmesa->glCtx->DriverCtx = NULL;
       _mesa_destroy_context(mmesa->glCtx);
@@ -548,7 +546,7 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
 
 
 
-static struct __DriverAPIRec mgaAPI = {
+static const struct __DriverAPIRec mgaAPI = {
    mgaInitDriver,
    mgaDestroyScreen,
    mgaCreateContext,
