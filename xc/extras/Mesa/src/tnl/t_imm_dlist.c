@@ -229,7 +229,7 @@ static void fixup_compiled_primitives( GLcontext *ctx, struct immediate *IM )
        * set copystart because it might skip materials?
        */
       ASSERT(IM->Start == IM->CopyStart);
-      if (i > IM->CopyStart) {
+      if (i > IM->CopyStart || !(IM->Flag[IM->Start] & VERT_BEGIN)) {
 	 IM->Primitive[IM->CopyStart] = GL_POLYGON+1;
 	 IM->PrimitiveLength[IM->CopyStart] = i - IM->CopyStart;
 	 if (IM->Flag[i] & VERT_END_VB) {
@@ -568,6 +568,8 @@ static void loopback_compiled_cassette( GLcontext *ctx, struct immediate *IM )
    GLuint j;
    void (GLAPIENTRY *vertex)( const GLfloat * );
    void (GLAPIENTRY *texcoordfv[MAX_TEXTURE_UNITS])( GLenum, const GLfloat * );
+   static void (GLAPIENTRY *fogcoordfEXT)( const GLfloat ) = 0;
+   static void (GLAPIENTRY *secondarycolor3fvEXT)( const GLfloat * ) = 0;
    GLuint maxtex = 0;
    GLuint p, length, prim = 0;
    
@@ -590,6 +592,14 @@ static void loopback_compiled_cassette( GLcontext *ctx, struct immediate *IM )
       }      
    }
 
+   if (orflag & (VERT_FOG_COORD|VERT_SPEC_RGB)) {
+      if (fogcoordfEXT == 0) 
+	 fogcoordfEXT = _glapi_get_proc_address( "glFogCoordfEXT" );
+      if (secondarycolor3fvEXT == 0) 
+	 secondarycolor3fvEXT = 
+	    _glapi_get_proc_address( "glSecondaryColor3fvEXT" );
+   }
+	 
    for (p = IM->Start ; !(prim & PRIM_LAST) ; p += length)
    {
       prim = IM->Primitive[p];
@@ -620,10 +630,10 @@ static void loopback_compiled_cassette( GLcontext *ctx, struct immediate *IM )
 	 }
 
 	 if (flags[i] & VERT_SPEC_RGB)
-	    glSecondaryColor3fvEXT( IM->SecondaryColor[i] );
+	    secondarycolor3fvEXT( IM->SecondaryColor[i] );
 
 	 if (flags[i] & VERT_FOG_COORD)
-	    glFogCoordfEXT( IM->FogCoord[i] );
+	    fogcoordfEXT( IM->FogCoord[i] );
 
 	 if (flags[i] & VERT_INDEX)
 	    glIndexi( IM->Index[i] );
