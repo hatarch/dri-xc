@@ -52,19 +52,13 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 
    if ( flags & TDFX_FRONT ) {
 
-
-
    }
 
    if ( flags & TDFX_BACK ) {
 
-
-
    }
 
    if ( flags & TDFX_DEPTH ) {
-
-
 
    }
 
@@ -90,14 +84,15 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 	 grDisable( GR_STENCIL_MODE_EXT );
       }
 
-
-
-
    }
-
    UNLOCK_HARDWARE( fxMesa );
 
 #else
+
+   /* Need this check to respond to glScissor and clipping updates */
+   if (fxMesa->new_state & TDFX_NEW_CLIP) {
+      tdfxDDUpdateHwState(ctx);
+   }
 
    /* we can't clear accum buffers */
    mask &= ~(DD_ACCUM_BIT);
@@ -125,6 +120,7 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
        * in the HW, even if the stencil test is not enabled
        * in the OGL state.
        */
+      LOCK_HARDWARE(fxMesa);
       if (mask & DD_STENCIL_BIT) {
 	 FX_grStencilMask_NoLock(ctx->Stencil.WriteMask);
 	 /* set stencil ref value = desired clear value */
@@ -136,6 +132,7 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
       else {
 	 FX_grDisable_NoLock(GR_STENCIL_MODE_EXT);
       }
+      UNLOCK_HARDWARE(fxMesa);
    }
 
    /*
@@ -280,6 +277,7 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
    END_CLIP_LOOP(fxMesa);
 
    if (fxMesa->haveHwStencil) {
+      LOCK_HARDWARE(fxMesa);
       if (ctx->Stencil.Enabled) {
 	 /* restore stencil state to as it was before the clear */
          grEnable(GR_STENCIL_MODE_EXT);
@@ -294,6 +292,7 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
       else {
 	 grDisable(GR_STENCIL_MODE_EXT);
       }
+      UNLOCK_HARDWARE(fxMesa);
    }
 
 #endif
