@@ -1155,12 +1155,14 @@ static void tdfxDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
       fxMesa->dirty &= ~TDFX_UPLOAD_CULL;
    }
 
+#if defined(__linux__) || defined(__FreeBSD__)
    tdfxUpdateStipple(ctx);
    if ( fxMesa->dirty & TDFX_UPLOAD_STIPPLE ) {
       fxMesa->Glide.grStipplePattern ( fxMesa->Stipple.Pattern );
       fxMesa->Glide.grStippleMode ( fxMesa->Stipple.Mode );
       fxMesa->dirty &= ~TDFX_UPLOAD_STIPPLE;
    }
+#endif /* __linux__ || __FreeBSD__ */
 }
 
 

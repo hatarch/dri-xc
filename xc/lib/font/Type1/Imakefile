@@ -71,6 +71,7 @@ OBJS =          \
        $(CIDOBJS)      \
        t1unicode.o
 
+#if BuildFontLib
 #define DoNormalLib NormalLibFont
 #define DoSharedLib SharedLibFont
 #define DoDebugLib DebugLibFont
@@ -80,6 +81,7 @@ LibraryObjectRule()
 
 SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
+#endif
 
 #if BuildServer && DoLoadableServer
 MakeSubdirs($(SUBDIRS))

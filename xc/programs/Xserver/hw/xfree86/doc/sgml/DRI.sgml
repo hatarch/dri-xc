@@ -67,7 +67,7 @@
         includes XFree86 4.0 or that you're an experienced Linux developer
         who has compiled the DRI for himself.
         DRI download, compilation and installation instructions can be found
-        at <htmlurl url="http://dri.sourceforge.net/DRIcompile.html"
+        at <htmlurl url="http://dri.sourceforge.net/doc/DRIcompile.html"
            name="http://dri.sourceforge.net/DRIcompile.html">
       <p>
         Edits, corrections and updates to this document may be mailed
@@ -1205,7 +1205,8 @@
           The following OpenGL features are implemented in software and
           will be slow:
           <itemize>
-            <item>Stencil buffer and accumulation buffer operations
+            <item>accumulation buffer operations
+            <item>stencil, when using a 16bpp screen
             <item>Blend subtract, min/max and logic op blend modes
             <item>GL_SEPARATE_SPECULAR_COLOR lighting mode
             <item>glDrawBuffer(GL_FRONT_AND_BACK)

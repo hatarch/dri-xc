@@ -72,7 +72,7 @@ typedef void (*InitExtension)(INITARGS);
 #include "loaderProcs.h"
 #endif
 
-#include "Xlib.h"
+#include <X11/Xlib.h>
 #ifdef MITSHM
 #include "shmstr.h"
 #endif

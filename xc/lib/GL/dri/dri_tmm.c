@@ -39,7 +39,7 @@
  */
 
 #include <unistd.h>
-#include <Xlibint.h>
+#include <X11/Xlibint.h>
 #include "xf86drm.h"
 
 #include "dri_tmm.h"
