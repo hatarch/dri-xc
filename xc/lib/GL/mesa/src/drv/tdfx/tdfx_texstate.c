@@ -912,6 +912,31 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
       SetupTexEnvNapalm(ctx, unit, GL_TRUE, ctx->Texture.Unit[unit].EnvMode,
                         tObj->Image[tObj->BaseLevel]->Format,
                         &fxMesa->TexEnv[unit]);
+      /* Setup other texture unit to be a no-op */
+      /* XXX more work here? */
+      if (unit == 0) {
+         struct tdfx_texenv *env = &fxMesa->TexEnv[1];
+         env->Color.SourceA = GR_CMBX_ZERO;
+         env->Color.ModeA = GR_FUNC_MODE_ZERO;
+         env->Color.SourceB = GR_CMBX_ZERO;
+         env->Color.ModeB = GR_FUNC_MODE_ZERO;
+         env->Color.SourceC = GR_CMBX_ZERO;
+         env->Color.InvertC = FXFALSE;
+         env->Color.SourceD = GR_CMBX_ZERO;
+         env->Color.InvertD = FXFALSE;
+         env->Color.Shift = 0;
+         env->Color.Invert = FXFALSE;
+         env->Alpha.SourceA = GR_CMBX_ITALPHA;
+         env->Alpha.ModeA = GR_FUNC_MODE_ZERO;
+         env->Alpha.SourceB = GR_CMBX_ITALPHA;
+         env->Alpha.ModeB = GR_FUNC_MODE_ZERO;
+         env->Alpha.SourceC = GR_CMBX_ZERO;
+         env->Alpha.InvertC = FXFALSE;
+         env->Alpha.SourceD = GR_CMBX_ZERO;
+         env->Alpha.InvertD = FXFALSE;
+         env->Alpha.Shift = 0;
+         env->Alpha.Invert = FXFALSE;
+      }
    }
    else {
       /* Voodoo3 */
@@ -1128,10 +1153,12 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
        * order compared to OpenGL.
        */
       SetupTexEnvNapalm(ctx, 1, GL_TRUE, ctx->Texture.Unit[0].EnvMode,
-                        ti0->baseLevelInternalFormat,
+                        tObj0->Image[tObj0->BaseLevel]->Format,
+                        /*ti0->baseLevelInternalFormat,*/
                         &fxMesa->TexEnv[1]);
       SetupTexEnvNapalm(ctx, 0, GL_FALSE, ctx->Texture.Unit[1].EnvMode,
-                        ti1->baseLevelInternalFormat,
+                        tObj1->Image[tObj1->BaseLevel]->Format,
+                        /*ti1->baseLevelInternalFormat,*/
                         &fxMesa->TexEnv[0]);
    }
    else {
@@ -1198,7 +1225,7 @@ tdfxUpdateTextureState( GLcontext *ctx )
          fxMesa->ColorCombineExt.InvertD = FXFALSE;
          fxMesa->ColorCombineExt.Shift = 0;
          fxMesa->ColorCombineExt.Invert = FXFALSE;
-         fxMesa->AlphaCombineExt.SourceA = GR_CMBX_ITRGB;
+         fxMesa->AlphaCombineExt.SourceA = GR_CMBX_ITALPHA;
          fxMesa->AlphaCombineExt.ModeA = GR_FUNC_MODE_X;
          fxMesa->AlphaCombineExt.SourceB = GR_CMBX_ZERO;
          fxMesa->AlphaCombineExt.ModeB = GR_FUNC_MODE_ZERO;

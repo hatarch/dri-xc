@@ -1795,17 +1795,32 @@ void tdfxInitState( tdfxContextPtr fxMesa )
    fxMesa->ColorCombine.Local		= GR_COMBINE_LOCAL_ITERATED;
    fxMesa->ColorCombine.Other		= GR_COMBINE_OTHER_NONE;
    fxMesa->ColorCombine.Invert		= FXFALSE;
-
    fxMesa->AlphaCombine.Function	= GR_COMBINE_FUNCTION_LOCAL;
    fxMesa->AlphaCombine.Factor		= GR_COMBINE_FACTOR_NONE;
    fxMesa->AlphaCombine.Local		= GR_COMBINE_LOCAL_ITERATED;
    fxMesa->AlphaCombine.Other		= GR_COMBINE_OTHER_NONE;
    fxMesa->AlphaCombine.Invert		= FXFALSE;
 
-   fxMesa->ColorCombineExt.SourceA	= 0;
-   /* XXX more */
-   fxMesa->AlphaCombineExt.SourceA	= 0;
-   /* XXX more */
+   fxMesa->ColorCombineExt.SourceA	= GR_CMBX_ITRGB;
+   fxMesa->ColorCombineExt.ModeA	= GR_FUNC_MODE_X;
+   fxMesa->ColorCombineExt.SourceB	= GR_CMBX_ZERO;
+   fxMesa->ColorCombineExt.ModeB	= GR_FUNC_MODE_ZERO;
+   fxMesa->ColorCombineExt.SourceC	= GR_CMBX_ZERO;
+   fxMesa->ColorCombineExt.InvertC	= FXTRUE;
+   fxMesa->ColorCombineExt.SourceD	= GR_CMBX_ZERO;
+   fxMesa->ColorCombineExt.InvertD	= FXFALSE;
+   fxMesa->ColorCombineExt.Shift	= 0;
+   fxMesa->ColorCombineExt.Invert	= FXFALSE;
+   fxMesa->AlphaCombineExt.SourceA	= GR_CMBX_ITALPHA;
+   fxMesa->AlphaCombineExt.ModeA	= GR_FUNC_MODE_X;
+   fxMesa->AlphaCombineExt.SourceB	= GR_CMBX_ZERO;
+   fxMesa->AlphaCombineExt.ModeB	= GR_FUNC_MODE_ZERO;
+   fxMesa->AlphaCombineExt.SourceC	= GR_CMBX_ZERO;
+   fxMesa->AlphaCombineExt.InvertC	= FXTRUE;
+   fxMesa->AlphaCombineExt.SourceD	= GR_CMBX_ZERO;
+   fxMesa->AlphaCombineExt.InvertD	= FXFALSE;
+   fxMesa->AlphaCombineExt.Shift	= 0;
+   fxMesa->AlphaCombineExt.Invert	= FXFALSE;
 
    fxMesa->sScale0 = fxMesa->tScale0 = 1.0;
    fxMesa->sScale1 = fxMesa->tScale1 = 1.0;

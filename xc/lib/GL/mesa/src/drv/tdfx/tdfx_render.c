@@ -353,21 +353,9 @@ void tdfxFlushVertices( tdfxContextPtr fxMesa, int prim )
 
 static void uploadTextureEnv( tdfxContextPtr fxMesa )
 {
-   GLcontext *ctx = fxMesa->glCtx;
-
-   if (ctx->Texture.ReallyEnabled == 0) {
-      /* disable texture */
-
-   }
-   else if (TDFX_IS_VOODOO5(fxMesa)) {
+   if (TDFX_IS_VOODOO5(fxMesa)) {
       int unit;
-      for (unit = 0; unit < 1; unit++) { /* XXX FIX */
-         struct gl_texture_object *tObj = ctx->Texture.Unit[unit].CurrentD[2];
-         tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
-
-         assert(ti->isInTM);
-         assert(ti->validated);
-
+      for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
          (*grTexColorCombineExtProc)(TDFX_TMU0 + unit,
                                      fxMesa->TexEnv[unit].Color.SourceA,
                                      fxMesa->TexEnv[unit].Color.ModeA,
@@ -377,7 +365,8 @@ static void uploadTextureEnv( tdfxContextPtr fxMesa )
                                      fxMesa->TexEnv[unit].Color.InvertC,
                                      fxMesa->TexEnv[unit].Color.SourceD,
                                      fxMesa->TexEnv[unit].Color.InvertD,
-                                     0, fxMesa->TexEnv[unit].Color.Invert);
+                                     fxMesa->TexEnv[unit].Color.Shift,
+                                     fxMesa->TexEnv[unit].Color.Invert);
          (*grTexAlphaCombineExtProc)(TDFX_TMU0 + unit,
                                      fxMesa->TexEnv[unit].Alpha.SourceA,
                                      fxMesa->TexEnv[unit].Alpha.ModeA,
@@ -387,22 +376,17 @@ static void uploadTextureEnv( tdfxContextPtr fxMesa )
                                      fxMesa->TexEnv[unit].Alpha.InvertC,
                                      fxMesa->TexEnv[unit].Alpha.SourceD,
                                      fxMesa->TexEnv[unit].Alpha.InvertD,
-                                     0, fxMesa->TexEnv[unit].Alpha.Invert);
+                                     fxMesa->TexEnv[unit].Alpha.Shift,
+                                     fxMesa->TexEnv[unit].Alpha.Invert);
+         (*grConstantColorValueExtProc)(TDFX_TMU0 + unit,
+                                        fxMesa->TexEnv[unit].EnvColor);
       }
-
-      (*grConstantColorValueExtProc)(unit, fxMesa->TexEnv[unit].EnvColor);
    }
    else {
       /* Voodoo3 */
       int unit;
       for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
-         struct gl_texture_object *tObj = ctx->Texture.Unit[unit].CurrentD[2];
-         tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
          struct tdfx_texcombine *comb = &fxMesa->TexCombine[unit];
-
-         assert(ti->isInTM);
-         assert(ti->validated);
-
          FX_grTexCombine_NoLock(TDFX_TMU0 + unit,
                                 comb->FunctionRGB,
                                 comb->FactorRGB,
@@ -433,6 +417,7 @@ static void uploadTextureSource( tdfxContextPtr fxMesa )
    int unit;
    for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
       const struct tdfx_texsource *src = &fxMesa->TexSource[unit];
+      /*printf("source %d @ %d\n", unit, src->StartAddress);*/
       if (src->Info) {
          FX_grTexSource_NoLock(GR_TMU0 + unit,
                                src->StartAddress,
@@ -445,6 +430,8 @@ static void uploadTextureSource( tdfxContextPtr fxMesa )
 
 void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
 {
+   /*printf("\nDIRTY = 0x%x\n", fxMesa->dirty);*/
+
    if ( !fxMesa->dirty )
       return;
 
@@ -500,7 +487,6 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       fxMesa->dirty &= ~TDFX_UPLOAD_RENDER_BUFFER;
    }
 
-#if 0
    if ( fxMesa->dirty & TDFX_UPLOAD_ALPHA_TEST ) {
       grAlphaTestFunction( fxMesa->Color.AlphaFunc );
       fxMesa->dirty &= ~TDFX_UPLOAD_ALPHA_TEST;
@@ -509,7 +495,6 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       grAlphaTestReferenceValue( fxMesa->Color.AlphaRef );
       fxMesa->dirty &= ~TDFX_UPLOAD_ALPHA_REF;
    }
-#endif
    if ( fxMesa->dirty & TDFX_UPLOAD_BLEND_FUNC ) {
       grAlphaBlendFunction( fxMesa->Color.BlendSrcRGB,
 			    fxMesa->Color.BlendDstRGB,
@@ -609,6 +594,8 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       }
       fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PALETTE;
    }
+
+   fxMesa->dirty = 0;
 }
 
 
