@@ -38,79 +38,67 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMACH64BUILDDIR)mach64_dd.c \
 		$(MESADRVMACH64BUILDDIR)mach64_ioctl.c \
 		$(MESADRVMACH64BUILDDIR)mach64_lock.c \
-		$(MESADRVMACH64BUILDDIR)mach64_pipeline.c \
                 $(MESADRVMACH64BUILDDIR)mach64_screen.c \
 		$(MESADRVMACH64BUILDDIR)mach64_span.c \
 		$(MESADRVMACH64BUILDDIR)mach64_state.c \
 		$(MESADRVMACH64BUILDDIR)mach64_tex.c \
 		$(MESADRVMACH64BUILDDIR)mach64_tris.c \
-		$(MESADRVMACH64BUILDDIR)mach64_vb.c \
-		$(MESADRVMACH64BUILDDIR)mach64_xmesa.c
+		$(MESADRVMACH64BUILDDIR)mach64_vb.c
 
      MACH64OBJS = $(MESADRVMACH64BUILDDIR)mach64_context.o \
 		$(MESADRVMACH64BUILDDIR)mach64_dd.o \
 		$(MESADRVMACH64BUILDDIR)mach64_ioctl.o \
 		$(MESADRVMACH64BUILDDIR)mach64_lock.o \
-		$(MESADRVMACH64BUILDDIR)mach64_pipeline.o \
                 $(MESADRVMACH64BUILDDIR)mach64_screen.o \
 		$(MESADRVMACH64BUILDDIR)mach64_span.o \
 		$(MESADRVMACH64BUILDDIR)mach64_state.o \
 		$(MESADRVMACH64BUILDDIR)mach64_tex.o \
 		$(MESADRVMACH64BUILDDIR)mach64_tris.o \
-		$(MESADRVMACH64BUILDDIR)mach64_vb.o \
-		$(MESADRVMACH64BUILDDIR)mach64_xmesa.o
+		$(MESADRVMACH64BUILDDIR)mach64_vb.o
 
      MACH64UOBJS = $(MESADRVMACH64BUILDDIR)unshared/mach64_context.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_dd.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_ioctl.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_lock.o \
-		$(MESADRVMACH64BUILDDIR)unshared/mach64_pipeline.o \
                 $(MESADRVMACH64BUILDDIR)unshared/mach64_screen.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_span.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_state.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_tex.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_tris.o \
-		$(MESADRVMACH64BUILDDIR)unshared/mach64_vb.o \
-		$(MESADRVMACH64BUILDDIR)unshared/mach64_xmesa.o
+		$(MESADRVMACH64BUILDDIR)unshared/mach64_vb.o
 
      MACH64DOBJS = $(MESADRVMACH64BUILDDIR)debugger/mach64_context.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_dd.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_ioctl.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_lock.o \
-		$(MESADRVMACH64BUILDDIR)debugger/mach64_pipeline.o \
                 $(MESADRVMACH64BUILDDIR)debugger/mach64_screen.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_span.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_state.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_tex.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_tris.o \
-		$(MESADRVMACH64BUILDDIR)debugger/mach64_vb.o \
-		$(MESADRVMACH64BUILDDIR)debugger/mach64_xmesa.o
+		$(MESADRVMACH64BUILDDIR)debugger/mach64_vb.o
 
      MACH64POBJS = $(MESADRVMACH64BUILDDIR)profiled/mach64_context.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_dd.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_ioctl.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_lock.o \
-		$(MESADRVMACH64BUILDDIR)profiled/mach64_pipeline.o \
                 $(MESADRVMACH64BUILDDIR)profiled/mach64_screen.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_span.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_state.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_tex.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_tris.o \
-		$(MESADRVMACH64BUILDDIR)profiled/mach64_vb.o \
-		$(MESADRVMACH64BUILDDIR)profiled/mach64_xmesa.o
+		$(MESADRVMACH64BUILDDIR)profiled/mach64_vb.o
 
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(mach64_context.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_dd.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_ioctl.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_lock.c, $(MESADRVSRCDIR)/mach64)
-LinkSourceFile(mach64_pipeline.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_screen.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_span.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_state.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_tex.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_tris.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_vb.c, $(MESADRVSRCDIR)/mach64)
-LinkSourceFile(mach64_xmesa.c, $(MESADRVSRCDIR)/mach64)
 #endif
 

@@ -31,10 +31,11 @@
 
 #include "mach64_context.h"
 #include "mach64_ioctl.h"
-#include "mach64_span.h"
 #include "mach64_state.h"
+#include "mach64_span.h"
+#include "mach64_tex.h"
 
-#include "pb.h"
+#include "swrast/s_pb.h"	/* for PB_SIZE */
 
 #define DBG 0
 
@@ -68,8 +69,6 @@
 			dPriv->y * pitch)
 
 #define LOCAL_STENCIL_VARS	LOCAL_DEPTH_VARS
-
-#define INIT_MONO_PIXEL( p )	p = mmesa->Color
 
 #define CLIPPIXEL( _x, _y )						\
    ((_x >= minx) && (_x < maxx) && (_y >= miny) && (_y < maxy))
@@ -114,7 +113,16 @@
 
 
 
-/* 16 bit, RGB565 color spanline and pixel functions */			\
+/* ================================================================
+ * Color buffer
+ */
+
+/* 16 bit, RGB565 color spanline and pixel functions
+ */
+#undef INIT_MONO_PIXEL
+#define INIT_MONO_PIXEL(p, color) \
+  p = MACH64PACKCOLOR565( color[0], color[1], color[2] )
+
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLushort *)(buf + _x*2 + _y*pitch) = ((((int)r & 0xf8) << 8) |	\
 					   (((int)g & 0xfc) << 3) |	\
@@ -137,7 +145,12 @@
 
 
 
-/* 32 bit, ARGB8888 color spanline and pixel functions */
+/* 32 bit, ARGB8888 color spanline and pixel functions
+ */
+#undef INIT_MONO_PIXEL
+#define INIT_MONO_PIXEL(p, color) \
+  p = MACH64PACKCOLOR8888( color[0], color[1], color[2], color[3] )
+
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLuint *)(buf + _x*4 + _y*pitch) = ((b <<  0) |			\
 					 (g <<  8) |			\
@@ -160,6 +173,10 @@ do {									\
 #include "spantmp.h"
 
 
+
+/* ================================================================
+ * Depth buffer
+ */
 
 /* 16 bit depthbuffer functions.
  */
@@ -217,31 +234,55 @@ do {									\
 #include "stenciltmp.h"
 
 
+   
+static void mach64DDSetReadBuffer( GLcontext *ctx,
+				   GLframebuffer *colorBuffer,
+				   GLenum mode )
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+
+   switch ( mode ) {
+   case GL_FRONT_LEFT:
+      mmesa->readOffset = mmesa->mach64Screen->frontOffset;
+      mmesa->readPitch  = mmesa->mach64Screen->frontPitch;
+      break;
+   case GL_BACK_LEFT:
+      mmesa->readOffset = mmesa->mach64Screen->backOffset;
+      mmesa->readPitch  = mmesa->mach64Screen->backPitch;
+      break;
+   default:
+      break;
+   }
+}
 
 
 void mach64DDInitSpanFuncs( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
+
+   swdd->SetReadBuffer = mach64DDSetReadBuffer;
+
 
    switch ( mmesa->mach64Screen->cpp ) {
    case 2:
-      ctx->Driver.WriteRGBASpan		= mach64WriteRGBASpan_RGB565;
-      ctx->Driver.WriteRGBSpan		= mach64WriteRGBSpan_RGB565;
-      ctx->Driver.WriteMonoRGBASpan	= mach64WriteMonoRGBASpan_RGB565;
-      ctx->Driver.WriteRGBAPixels	= mach64WriteRGBAPixels_RGB565;
-      ctx->Driver.WriteMonoRGBAPixels	= mach64WriteMonoRGBAPixels_RGB565;
-      ctx->Driver.ReadRGBASpan		= mach64ReadRGBASpan_RGB565;
-      ctx->Driver.ReadRGBAPixels	= mach64ReadRGBAPixels_RGB565;
+      swdd->WriteRGBASpan	= mach64WriteRGBASpan_RGB565;
+      swdd->WriteRGBSpan	= mach64WriteRGBSpan_RGB565;
+      swdd->WriteMonoRGBASpan	= mach64WriteMonoRGBASpan_RGB565;
+      swdd->WriteRGBAPixels	= mach64WriteRGBAPixels_RGB565;
+      swdd->WriteMonoRGBAPixels	= mach64WriteMonoRGBAPixels_RGB565;
+      swdd->ReadRGBASpan	= mach64ReadRGBASpan_RGB565;
+      swdd->ReadRGBAPixels	= mach64ReadRGBAPixels_RGB565;
       break;
 
    case 4:
-      ctx->Driver.WriteRGBASpan		= mach64WriteRGBASpan_ARGB8888;
-      ctx->Driver.WriteRGBSpan		= mach64WriteRGBSpan_ARGB8888;
-      ctx->Driver.WriteMonoRGBASpan	= mach64WriteMonoRGBASpan_ARGB8888;
-      ctx->Driver.WriteRGBAPixels	= mach64WriteRGBAPixels_ARGB8888;
-      ctx->Driver.WriteMonoRGBAPixels	= mach64WriteMonoRGBAPixels_ARGB8888;
-      ctx->Driver.ReadRGBASpan		= mach64ReadRGBASpan_ARGB8888;
-      ctx->Driver.ReadRGBAPixels	= mach64ReadRGBAPixels_ARGB8888;
+      swdd->WriteRGBASpan	= mach64WriteRGBASpan_ARGB8888;
+      swdd->WriteRGBSpan	= mach64WriteRGBSpan_ARGB8888;
+      swdd->WriteMonoRGBASpan	= mach64WriteMonoRGBASpan_ARGB8888;
+      swdd->WriteRGBAPixels	= mach64WriteRGBAPixels_ARGB8888;
+      swdd->WriteMonoRGBAPixels	= mach64WriteMonoRGBAPixels_ARGB8888;
+      swdd->ReadRGBASpan	= mach64ReadRGBASpan_ARGB8888;
+      swdd->ReadRGBAPixels	= mach64ReadRGBAPixels_ARGB8888;
 
       break;
 
@@ -249,49 +290,49 @@ void mach64DDInitSpanFuncs( GLcontext *ctx )
       break;
    }
 
-   switch ( mmesa->glCtx->Visual->DepthBits ) {
+   switch ( mmesa->glCtx->Visual.depthBits ) {
    case 16:
-      ctx->Driver.ReadDepthSpan		= mach64ReadDepthSpan_16;
-      ctx->Driver.WriteDepthSpan	= mach64WriteDepthSpan_16;
-      ctx->Driver.ReadDepthPixels	= mach64ReadDepthPixels_16;
-      ctx->Driver.WriteDepthPixels	= mach64WriteDepthPixels_16;
+      swdd->ReadDepthSpan	= mach64ReadDepthSpan_16;
+      swdd->WriteDepthSpan	= mach64WriteDepthSpan_16;
+      swdd->ReadDepthPixels	= mach64ReadDepthPixels_16;
+      swdd->WriteDepthPixels	= mach64WriteDepthPixels_16;
       break;
 
    case 24:
-      ctx->Driver.ReadDepthSpan		= mach64ReadDepthSpan_24_8;
-      ctx->Driver.WriteDepthSpan	= mach64WriteDepthSpan_24_8;
-      ctx->Driver.ReadDepthPixels	= mach64ReadDepthPixels_24_8;
-      ctx->Driver.WriteDepthPixels	= mach64WriteDepthPixels_24_8;
+      swdd->ReadDepthSpan	= mach64ReadDepthSpan_24_8;
+      swdd->WriteDepthSpan	= mach64WriteDepthSpan_24_8;
+      swdd->ReadDepthPixels	= mach64ReadDepthPixels_24_8;
+      swdd->WriteDepthPixels	= mach64WriteDepthPixels_24_8;
       break;
 
    case 32:
-      ctx->Driver.ReadDepthSpan		= mach64ReadDepthSpan_32;
-      ctx->Driver.WriteDepthSpan	= mach64WriteDepthSpan_32;
-      ctx->Driver.ReadDepthPixels	= mach64ReadDepthPixels_32;
-      ctx->Driver.WriteDepthPixels	= mach64WriteDepthPixels_32;
+      swdd->ReadDepthSpan	= mach64ReadDepthSpan_32;
+      swdd->WriteDepthSpan	= mach64WriteDepthSpan_32;
+      swdd->ReadDepthPixels	= mach64ReadDepthPixels_32;
+      swdd->WriteDepthPixels	= mach64WriteDepthPixels_32;
       break;
 
    default:
       break;
    }
 
-   switch ( mmesa->glCtx->Visual->StencilBits ) {
+   switch ( mmesa->glCtx->Visual.stencilBits ) {
    case 8:
-      ctx->Driver.ReadStencilSpan	= mach64ReadStencilSpan_24_8;
-      ctx->Driver.WriteStencilSpan	= mach64WriteStencilSpan_24_8;
-      ctx->Driver.ReadStencilPixels	= mach64ReadStencilPixels_24_8;
-      ctx->Driver.WriteStencilPixels	= mach64WriteStencilPixels_24_8;
+      swdd->ReadStencilSpan	= mach64ReadStencilSpan_24_8;
+      swdd->WriteStencilSpan	= mach64WriteStencilSpan_24_8;
+      swdd->ReadStencilPixels	= mach64ReadStencilPixels_24_8;
+      swdd->WriteStencilPixels	= mach64WriteStencilPixels_24_8;
       break;
 
    default:
       break;
    }
 
-   ctx->Driver.WriteCI8Span		= NULL;
-   ctx->Driver.WriteCI32Span		= NULL;
-   ctx->Driver.WriteMonoCISpan		= NULL;
-   ctx->Driver.WriteCI32Pixels		= NULL;
-   ctx->Driver.WriteMonoCIPixels	= NULL;
-   ctx->Driver.ReadCI32Span		= NULL;
-   ctx->Driver.ReadCI32Pixels		= NULL;
+   swdd->WriteCI8Span		= NULL;
+   swdd->WriteCI32Span		= NULL;
+   swdd->WriteMonoCISpan	= NULL;
+   swdd->WriteCI32Pixels	= NULL;
+   swdd->WriteMonoCIPixels	= NULL;
+   swdd->ReadCI32Span		= NULL;
+   swdd->ReadCI32Pixels		= NULL;
 }

@@ -30,15 +30,20 @@
  */
 
 #include "mach64_context.h"
-#include "mach64_ioctl.h"
-#include "mach64_pipeline.h"
 #include "mach64_state.h"
+#include "mach64_ioctl.h"
 #include "mach64_tris.h"
 #include "mach64_vb.h"
 
 #include "mmath.h"
-#include "pb.h"
 #include "enums.h"
+
+#include "swrast/swrast.h"
+#include "array_cache/acache.h"
+#include "tnl/tnl.h"
+#include "swrast_setup/swrast_setup.h"
+
+#include "tnl/t_pipeline.h"
 
 
 /* =============================================================
@@ -89,6 +94,8 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
       a &= ~MACH64_ALPHA_TEST_EN;
    }
 
+   FALLBACK( mmesa, MACH64_FALLBACK_BLEND_FUNC, GL_FALSE );
+
    if ( ctx->Color.BlendEnabled ) {
       s &= ~(MACH64_ALPHA_BLEND_SRC_MASK |
 	     MACH64_ALPHA_BLEND_DST_MASK |
@@ -123,6 +130,8 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
 	 s |= (MACH64_ALPHA_BLEND_SRC_SRCALPHA |
 	       MACH64_ALPHA_BLEND_SAT);
 	 break;
+      default:
+         FALLBACK( mmesa, MACH64_FALLBACK_BLEND_FUNC, GL_TRUE );
       }
 
       switch ( ctx->Color.BlendDstRGB ) {
@@ -150,6 +159,8 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
       case GL_ONE_MINUS_DST_ALPHA:
 	 s |= MACH64_ALPHA_BLEND_DST_INVDSTALPHA;
 	 break;
+      default:
+         FALLBACK( mmesa, MACH64_FALLBACK_BLEND_FUNC, GL_TRUE );
       }
 
       s &= ~MACH64_ALPHA_FOG_EN_FOG; /* Can't fog and blend at the same time */
@@ -168,7 +179,7 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
    }
 }
 
-static void mach64DDAlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref )
+static void mach64DDAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
@@ -305,7 +316,7 @@ static void mach64UpdateFogAttrib( GLcontext *ctx )
    if ( ctx->Color.BlendEnabled )
       return;
 
-   if ( ctx->FogMode == FOG_FRAGMENT ) {
+   if ( ctx->Fog.Enabled ) {
       s |= MACH64_ALPHA_FOG_EN_FOG;
       s &= ~(MACH64_ALPHA_BLEND_SRC_MASK |
 	     MACH64_ALPHA_BLEND_DST_MASK |
@@ -326,7 +337,11 @@ static void mach64UpdateFogAttrib( GLcontext *ctx )
       s &= ~MACH64_ALPHA_FOG_EN_FOG;
    }
 
-   FLOAT_RGBA_TO_UBYTE_RGBA( c, ctx->Fog.Color );
+   c[0] = FLOAT_TO_UBYTE( ctx->Fog.Color[0] );
+   c[1] = FLOAT_TO_UBYTE( ctx->Fog.Color[1] );
+   c[2] = FLOAT_TO_UBYTE( ctx->Fog.Color[2] );
+   c[3] = FLOAT_TO_UBYTE( ctx->Fog.Color[3] );
+
    col = mach64PackColor( 4, c[0], c[1], c[2], c[3] );
 
    if ( mmesa->setup.dp_fog_clr != col ) {
@@ -514,17 +529,14 @@ static void mach64UpdateMasks( GLcontext *ctx )
 
 }
 
-static GLboolean mach64DDColorMask( GLcontext *ctx,
-				    GLboolean r, GLboolean g,
-				    GLboolean b, GLboolean a )
+static void mach64DDColorMask( GLcontext *ctx,
+			       GLboolean r, GLboolean g,
+			       GLboolean b, GLboolean a )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    FLUSH_BATCH( mmesa );
    mmesa->new_state |= MACH64_NEW_MASKS;
-
-   return GL_FALSE; /* This forces the software paths to do colormasking. */
-                    /* This function will return void when we use Mesa 3.5 */
 }
 
 
@@ -620,21 +632,13 @@ static void mach64DDShadeModel( GLcontext *ctx, GLenum mode )
  */
 
 static void mach64DDClearColor( GLcontext *ctx,
-				GLubyte r, GLubyte g, GLubyte b, GLubyte a )
+				const GLchan color[4] )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    mmesa->ClearColor = mach64PackColor( mmesa->mach64Screen->cpp,
-					r, g, b, a );
-}
-
-static void mach64DDColor( GLcontext *ctx,
-			   GLubyte r, GLubyte g, GLubyte b, GLubyte a )
-{
-   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-
-   mmesa->Color = mach64PackColor( mmesa->mach64Screen->cpp,
-				   r, g, b, a );
+					color[0], color[1], 
+					color[2], color[3] );
 }
 
 static void mach64DDLogicOpCode( GLcontext *ctx, GLenum opcode )
@@ -658,11 +662,6 @@ static GLboolean mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    int found = GL_TRUE;
-
-   if ( 0 ) {
-      fprintf( stderr, "%s: mode=%s\n",
-	       __FUNCTION__, gl_lookup_enum_by_nr( mode ) );
-   }
 
    FLUSH_BATCH( mmesa );
 
@@ -693,29 +692,6 @@ static GLboolean mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
    return found;
 }
 
-static void mach64DDSetReadBuffer( GLcontext *ctx,
-				   GLframebuffer *colorBuffer,
-				   GLenum mode )
-{
-   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-
-   /* mmesa->Fallback &= ~MACH64_FALLBACK_READ_BUFFER; */
-
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
-      mmesa->readOffset = mmesa->mach64Screen->frontOffset;
-      mmesa->readPitch  = mmesa->mach64Screen->frontPitch;
-      break;
-   case GL_BACK_LEFT:
-      mmesa->readOffset = mmesa->mach64Screen->backOffset;
-      mmesa->readPitch  = mmesa->mach64Screen->backPitch;
-      break;
-   default:
-      /* mmesa->Fallback |= MACH64_FALLBACK_READ_BUFFER; */
-      break;
-   }
-}
-
 
 /* =============================================================
  * State enable/disable
@@ -727,7 +703,7 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s = %s )\n",
-	       __FUNCTION__, gl_lookup_enum_by_nr( cap ),
+	       __FUNCTION__, _mesa_lookup_enum_by_nr( cap ),
 	       state ? "GL_TRUE" : "GL_FALSE" );
    }
 
@@ -852,7 +828,7 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
       mach64EmitTexStateLocked( mmesa, t0, t1 );
    }
 
-   sarea->vertsize = mmesa->vertsize;
+   sarea->vertsize = mmesa->vert_size;
 
    /* Turn off the texture cache flushing.
     */
@@ -928,81 +904,14 @@ void mach64DDUpdateHWState( GLcontext *ctx )
    }
 }
 
-/* This is called when Mesa switches between rendering triangle
- * primitives (such as GL_POLYGON, GL_QUADS, GL_TRIANGLE_STRIP, etc),
- * and lines, points and bitmaps.
- *
- * As the mach64 uses triangles to render lines and points, it is
- * necessary to turn off hardware culling when rendering these
- * primitives.
- */
-static void mach64DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
+
+static void mach64DDInvalidateState( GLcontext *ctx, GLuint new_state )
 {
-#if 0
-   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   CARD32 f = mmesa->setup.pm4_vc_fpu_setup;
-
-   f |= MACH64_BACKFACE_SOLID | MACH64_FRONTFACE_SOLID;
-
-   if ( ctx->Polygon.CullFlag && ctx->PB->primitive == GL_POLYGON ) {
-      switch ( ctx->Polygon.CullFaceMode ) {
-      case GL_FRONT:
-	 f &= ~MACH64_FRONTFACE_SOLID;
-	 break;
-      case GL_BACK:
-	 f &= ~MACH64_BACKFACE_SOLID;
-	 break;
-      case GL_FRONT_AND_BACK:
-	 f &= ~(MACH64_BACKFACE_SOLID |
-		MACH64_FRONTFACE_SOLID);
-	 break;
-      }
-   }
-
-   if ( mmesa->setup.pm4_vc_fpu_setup != f ) {
-      FLUSH_BATCH( mmesa );
-      mmesa->setup.pm4_vc_fpu_setup = f;
-
-      /* NOTE: Only upload the setup state, everything else has been
-       * uploaded by the usual means already.
-       */
-      mmesa->dirty |= MACH64_UPLOAD_SETUP;
-   }
-#endif
-}
-
-
-#define INTERESTED (~(NEW_MODELVIEW |		\
-		      NEW_PROJECTION |		\
-		      NEW_TEXTURE_MATRIX |	\
-		      NEW_USER_CLIP |		\
-		      NEW_CLIENT_STATE))
-
-void mach64DDUpdateState( GLcontext *ctx )
-{
-   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-
-   if ( ctx->NewState & INTERESTED ) {
-      mach64DDChooseRenderState( ctx );
-      mach64DDChooseRasterSetupFunc( ctx );
-   }
-
-   /* Need to do this here to detect texture fallbacks before
-    * setting triangle functions.
-    */
-   if ( mmesa->new_state & MACH64_NEW_TEXTURE ) {
-      mach64DDUpdateHWState( ctx );
-   }
-
-   if ( !mmesa->Fallback ) {
-      ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
-      ctx->IndirectTriangles |= mmesa->IndirectTriangles;
-
-      ctx->Driver.PointsFunc     = mmesa->PointsFunc;
-      ctx->Driver.LineFunc       = mmesa->LineFunc;
-      ctx->Driver.TriangleFunc   = mmesa->TriangleFunc;
-      ctx->Driver.QuadFunc       = mmesa->QuadFunc;
-   }
+   _swrast_InvalidateState( ctx, new_state );
+   _swsetup_InvalidateState( ctx, new_state );
+   _ac_InvalidateState( ctx, new_state );
+   _tnl_InvalidateState( ctx, new_state );
+   MACH64_CONTEXT(ctx)->NewGLState |= new_state;
 }
 
 
@@ -1030,16 +939,9 @@ void mach64DDInitState( mach64ContextPtr mmesa )
    mmesa->ClearColor = 0x00000000;
    mmesa->ClearDepth = 0x0000ffff;
 
-   mmesa->RenderIndex	= MACH64_FALLBACK_BIT;
-   mmesa->PointsFunc	= NULL;
-   mmesa->LineFunc	= NULL;
-   mmesa->TriangleFunc	= NULL;
-   mmesa->QuadFunc	= NULL;
-
-   mmesa->IndirectTriangles = 0;
    mmesa->Fallback = 0;
 
-   if ( mmesa->glCtx->Visual->DBflag ) {
+   if ( mmesa->glCtx->Visual.doubleBufferMode ) {
       mmesa->DrawBuffer = GL_BACK_LEFT;
       mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->backOffset;
       mmesa->drawPitch  = mmesa->readPitch  = mmesa->mach64Screen->backPitch;
@@ -1129,32 +1031,14 @@ void mach64DDInitState( mach64ContextPtr mmesa )
 /* Initialize the driver's state functions */
 void mach64DDInitStateFuncs( GLcontext *ctx )
 {
-   ctx->Driver.UpdateState		= mach64DDUpdateState;
+   ctx->Driver.UpdateState		= mach64DDInvalidateState;
 
    ctx->Driver.ClearIndex		= NULL;
    ctx->Driver.ClearColor		= mach64DDClearColor;
-   ctx->Driver.Index			= NULL;
-   ctx->Driver.Color			= mach64DDColor;
    ctx->Driver.SetDrawBuffer		= mach64DDSetDrawBuffer;
-   ctx->Driver.SetReadBuffer		= mach64DDSetReadBuffer;
 
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= mach64DDColorMask;
-   ctx->Driver.LogicOp			= NULL;
-   ctx->Driver.Dither			= NULL;
-
-   ctx->Driver.NearFar			= NULL;
-
-   ctx->Driver.RenderStart		= mach64DDUpdateHWState;
-   ctx->Driver.RenderFinish		= NULL;
-   ctx->Driver.RasterSetup		= NULL;
-
-   ctx->Driver.RenderVBClippedTab	= NULL;
-   ctx->Driver.RenderVBCulledTab	= NULL;
-   ctx->Driver.RenderVBRawTab		= NULL;
-
-   ctx->Driver.ReducedPrimitiveChange	= mach64DDReducedPrimitiveChange;
-   ctx->Driver.MultipassFunc		= NULL;
 
    ctx->Driver.AlphaFunc		= mach64DDAlphaFunc;
    ctx->Driver.BlendEquation		= mach64DDBlendEquation;
@@ -1165,7 +1049,6 @@ void mach64DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.FrontFace		= mach64DDFrontFace;
    ctx->Driver.DepthFunc		= mach64DDDepthFunc;
    ctx->Driver.DepthMask		= mach64DDDepthMask;
-   ctx->Driver.DepthRange		= NULL;
    ctx->Driver.Enable			= mach64DDEnable;
    ctx->Driver.Fogfv			= mach64DDFogfv;
    ctx->Driver.Hint			= NULL;
@@ -1174,11 +1057,30 @@ void mach64DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.LogicOpcode		= mach64DDLogicOpCode;
    ctx->Driver.PolygonMode		= NULL;
    ctx->Driver.PolygonStipple		= NULL;
+   ctx->Driver.RenderMode		= NULL;
    ctx->Driver.Scissor			= mach64DDScissor;
    ctx->Driver.ShadeModel		= mach64DDShadeModel;
    ctx->Driver.ClearStencil		= NULL;
    ctx->Driver.StencilFunc		= NULL;
    ctx->Driver.StencilMask		= NULL;
    ctx->Driver.StencilOp		= NULL;
+   
+   ctx->Driver.DepthRange		= NULL;
    ctx->Driver.Viewport			= NULL;
+   
+   /* Pixel path fallbacks.
+    */
+   ctx->Driver.Accum = _swrast_Accum;
+   ctx->Driver.Bitmap = _swrast_Bitmap;
+   ctx->Driver.CopyPixels = _swrast_CopyPixels;
+   ctx->Driver.DrawPixels = _swrast_DrawPixels;
+   ctx->Driver.ReadPixels = _swrast_ReadPixels;
+   ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
+
+   /* Swrast hooks for imaging extensions:
+    */
+   ctx->Driver.CopyColorTable = _swrast_CopyColorTable;
+   ctx->Driver.CopyColorSubTable = _swrast_CopyColorSubTable;
+   ctx->Driver.CopyConvolutionFilter1D = _swrast_CopyConvolutionFilter1D;
+   ctx->Driver.CopyConvolutionFilter2D = _swrast_CopyConvolutionFilter2D;
 }

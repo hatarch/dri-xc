@@ -77,6 +77,9 @@ typedef struct mach64_context *mach64ContextPtr;
 #define MACH64_FALLBACK_RENDER_MODE	0x0010
 #define MACH64_FALLBACK_MULTIDRAW	0x0020
 #define MACH64_FALLBACK_LOGICOP		0x0040
+#define MACH64_FALLBACK_SEP_SPECULAR	0x0080
+#define MACH64_FALLBACK_BLEND_EQ	0x0100
+#define MACH64_FALLBACK_BLEND_FUNC	0x0200
 
 /* Use the templated vertex format:
  */
@@ -156,8 +159,10 @@ struct mach64_context {
    GLuint dirty;			/* Hardware state to be updated */
    mach64_context_regs_t setup;
 
-   GLuint vertsize;
+   GLuint NewGLState;
+   GLuint Fallback;
    GLfloat depth_scale;
+   GLuint vert_size;
 
    CARD32 Color;			/* Current draw color */
    CARD32 ClearColor;			/* Color used to clear color buffer */
