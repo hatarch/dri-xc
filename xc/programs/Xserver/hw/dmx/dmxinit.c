@@ -336,8 +336,7 @@ static void dmxCheckForWM(DMXScreenInfo *dmxScreen)
 	  (xwa.all_event_masks & SubstructureNotifyMask)));
 }
 
-static void dmxDisplayInit(ScreenInfo *pScreenInfo, DMXScreenInfo *dmxScreen,
-		    int argc, char *charv[])
+static void dmxDisplayInit(ScreenInfo *pScreenInfo, DMXScreenInfo *dmxScreen)
 {
     dmxOpenDisplay(dmxScreen);
     dmxSetErrorHandler(dmxScreen);
@@ -395,7 +394,7 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 
     /* Open each display and gather information about it. */
     for (i = 0; i < dmxNumScreens; i++)
-	dmxDisplayInit(pScreenInfo, &dmxScreens[i], argc, argv);
+        dmxDisplayInit(pScreenInfo, &dmxScreens[i]);
 
     /* Register a Xinerama callback which will run from within
      * PanoramiXCreateConnectionBlock.  We can use the callback to
