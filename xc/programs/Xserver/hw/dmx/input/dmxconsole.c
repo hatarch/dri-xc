@@ -137,6 +137,7 @@ static void dmxConsoleEnter(myPrivate *priv)
     XKeyboardState   ks;
     int              i;
 
+    ++priv->entered;
     XGetKeyboardControl(priv->display, &ks);
     priv->oldkctrl.click              = ks.key_click_percent;
     priv->oldkctrl.bell               = ks.bell_percent;
@@ -152,11 +153,13 @@ static void dmxConsoleEnter(myPrivate *priv)
 
 static void dmxConsoleLeave(myPrivate *priv)
 {
+    if (!priv->entered) return;
     dmxCommonKbdSetCtrl(priv->display,
                         priv->conkctrlset ? &priv->conkctrl : NULL,
                         &priv->oldkctrl);
     priv->conkctrl    = priv->oldkctrl;
     priv->conkctrlset = 1;
+    priv->entered     = 0;
 }
 
 static void dmxConsoleDrawFineCursor(myPrivate *priv)
@@ -410,11 +413,9 @@ void dmxConsoleCollectEvents(DevicePtr pDev,
 	    XChangeWindowAttributes(dsp, win, CWOverrideRedirect, &attribs);
 	    break;
         case LeaveNotify:
-            priv->entered = 0;
             dmxConsoleLeave(priv);
             break;
         case EnterNotify:
-            priv->entered = 1;
             dmxConsoleEnter(priv);
             if (raising) {
                 raising = 0;
@@ -474,6 +475,7 @@ void dmxConsoleCollectEvents(DevicePtr pDev,
 static void dmxCloseConsole(myPrivate *priv)
 {
     dmxLogInput(priv->dmxInput, "Closing\n");
+    dmxConsoleLeave(priv);
     if (priv->display) {
         XFreeGC(priv->display, priv->gc);
         XFreeGC(priv->display, priv->gcRev);
