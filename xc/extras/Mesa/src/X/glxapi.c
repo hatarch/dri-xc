@@ -478,7 +478,7 @@ void glXDestroyWindow(Display *dpy, GLXWindow window)
 GLXDrawable glXGetCurrentReadDrawable(void)
 {
    __GLXcontext *gc = (__GLXcontext *) glXGetCurrentContext();
-   return gc ? gc->currentReadable : 0;
+   return gc ? gc->currentDrawable : 0;
 }
 #endif
 

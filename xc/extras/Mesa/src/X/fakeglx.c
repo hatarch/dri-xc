@@ -1233,7 +1233,6 @@ Fake_glXMakeContextCurrent( Display *dpy, GLXDrawable draw,
       if (XMesaMakeCurrent2(xmctx, drawBuffer, readBuffer)) {
          ((__GLXcontext *) ctx)->currentDpy = dpy;
          ((__GLXcontext *) ctx)->currentDrawable = draw;
-         ((__GLXcontext *) ctx)->currentReadable = read;
 #ifdef GLX_BUILT_IN_XMESA
          printf("Set fake context ctx %p\n", ctx);
          __glXSetCurrentContext(ctx);
