@@ -6,7 +6,7 @@
 //
 //  Created by Andreas Monitzer on January 6, 2001.
 //
-/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/Xserver.m,v 1.7 2001/04/05 06:08:46 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/Xserver.m,v 1.14 2001/04/25 02:23:47 torrey Exp $ */
 
 #import "Xserver.h"
 #import "Preferences.h"
@@ -23,6 +23,9 @@
 extern int argcGlobal;
 extern char **argvGlobal;
 extern char **envpGlobal;
+extern int main(int argc, char *argv[], char *envp[]);
+extern void HideMenuBar(void);
+extern void ShowMenuBar(void);
 
 @implementation Xserver
 
@@ -30,39 +33,52 @@ extern char **envpGlobal;
     self=[super init];
 
     serverLock = [[NSLock alloc] init];
+    clientTask = nil;
     serverVisible = NO;
     appQuitting = NO;
     mouseState = 0;
     eventWriteFD = quartzEventWriteFD;
 
+    // set up a port to safely send messages to main thread from server thread
+    signalPort = [[NSPort port] retain];
+    signalMessage = [[NSPortMessage alloc] initWithSendPort:signalPort receivePort:signalPort components:nil];
+
+    // set up receiving end
+    [signalPort setDelegate:self];
+    [[NSRunLoop currentRunLoop] addPort:signalPort forMode:NSDefaultRunLoopMode];
+    [[NSRunLoop currentRunLoop] addPort:signalPort forMode:NSModalPanelRunLoopMode];
+
     return self;
 }
 
-- (BOOL)applicationShouldTerminate:(NSApplication *)sender {
-    int but;
-
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
+    // Quit if the X server is not running
     if ([serverLock tryLock])
-        return YES;
-    if (serverVisible)
+        return NSTerminateNow;
+
+    if ([clientTask isRunning] || !quartzStartClients) {
+        int but;
+
         [self hide];
+        but = NSRunAlertPanel(NSLocalizedString(@"Quit X server?",@""),
+                              NSLocalizedString(@"Quitting the X server will terminate any running X Window programs.",@""),
+                              NSLocalizedString(@"Quit",@""),
+                              NSLocalizedString(@"Cancel",@""),
+                              nil);
 
-    but = NSRunAlertPanel(NSLocalizedString(@"Quit X server?",@""),
-                          NSLocalizedString(@"Quitting the X server will terminate any running X Window programs.",@""),
-                          NSLocalizedString(@"Quit",@""),
-                          NSLocalizedString(@"Cancel",@""),
-                          nil);
-
-    switch (but) {
-        case NSAlertDefaultReturn:		// quit
-            appQuitting = YES;
-            [self kill];
-            // Try to wait until the X server shuts down
-            [serverLock lockBeforeDate:[NSDate dateWithTimeIntervalSinceNow:10]];
-            return YES;
-        case NSAlertAlternateReturn:		// cancel
-            break;
+        switch (but) {
+            case NSAlertDefaultReturn:		// quit
+                break;
+            case NSAlertAlternateReturn:	// cancel
+                return NSTerminateCancel;
+        }
     }
-    return NO;
+
+    appQuitting = YES;
+    [self killServer];
+
+    // Wait until the X server shuts down
+    return NSTerminateLater;
 }
 
 // returns YES when event was handled
@@ -75,10 +91,10 @@ extern char **envpGlobal;
         [self toggle];
         return YES;
     }
-    
+
     if(!serverVisible)
         return NO;
-    
+
     [self getNXMouse:&ev];
     ev.type=[anEvent type];
     ev.flags=[anEvent modifierFlags];
@@ -89,13 +105,14 @@ extern char **envpGlobal;
             break;
         case NSLeftMouseDragged:
         case NSRightMouseDragged:
+        case 27:			// undocumented high button MouseDragged event
             ev.type=NSMouseMoved;
             break;
         case NSSystemDefined:
             if(([anEvent subtype]==7) && ([anEvent data1] & 1))
-                return YES; // skip mouse button 1 events
+                return NO; // skip mouse button 1 events
             if(mouseState==[anEvent data2])
-                return YES; // ignore double events
+                return NO; // ignore double events
             ev.data.compound.subType=[anEvent subtype];
             ev.data.compound.misc.L[0]=[anEvent data1];
             ev.data.compound.misc.L[1]=mouseState=[anEvent data2];
@@ -112,7 +129,7 @@ extern char **envpGlobal;
             ev.data.key.keyCode = [anEvent keyCode];
             break;
         default:
-            return YES;
+            return NO;
     }
 
     [self sendNXEvent:&ev];
@@ -137,18 +154,64 @@ extern char **envpGlobal;
     // Start the X server thread
     [NSThread detachNewThreadSelector:@selector(run) toTarget:self withObject:nil];
 
+    // If we are going to display a splash screen, hide the X11 screen immediately
+    if ([Preferences startupHelp])
+        [self sendShowHide:NO];
+
     // Start the X clients if started from GUI
-    if (quartzStartClients)
-        [NSThread detachNewThreadSelector:@selector(startClients) toTarget:self withObject:nil];
+    if (quartzStartClients) {
+        char *home;
+        char xinitrcbuf[PATH_MAX];
+        NSString *path = [NSString stringWithCString:XPATH(xinit)];
+        NSString *server = [NSString stringWithCString:XPATH(XDarwinStartup)];
+        NSString *client;
+        BOOL hasClient = YES;
+        NSArray *args;
+
+        // Register to receive notification when the client task finishes
+        [[NSNotificationCenter defaultCenter] addObserver:self 
+                selector:@selector(clientTaskDone:) 
+                name:NSTaskDidTerminateNotification 
+                object:nil];
+
+        // Change to user's home directory (so xterms etc. start there)
+        home = getenv("HOME");
+        if (home)
+            chdir(home);
+        else
+            home = "";
+
+        // Add X binary directory to path
+        [Xserver append:@":" toEnv:@"PATH"];
+        [Xserver append:@XSTRPATH(XBINDIR) toEnv:@"PATH"];
+
+        // Find the client init file to use
+        snprintf(xinitrcbuf, PATH_MAX, "%s/.xinitrc", home);
+        if (access(xinitrcbuf, F_OK)) {
+            snprintf(xinitrcbuf, PATH_MAX, XSTRPATH(XINITDIR) "/xinitrc");
+            if (access(xinitrcbuf, F_OK)) {
+                hasClient = NO;
+            }
+        }
+        if (hasClient) {
+            client = [NSString stringWithCString:xinitrcbuf];
+            args = [NSArray arrayWithObjects:client, @"--", server, @"-idle", nil];
+        } else {
+            args = [NSArray arrayWithObjects:@"--", server, @"-idle", nil];
+        }
+
+        // Launch a new task to run start X clients
+        clientTask = [NSTask launchedTaskWithLaunchPath:path arguments:args];
+    }
 
     // Make sure the menu bar gets drawn
     [NSApp setWindowsNeedUpdate:YES];
 
     // Display the help splash screen or show the X server
     if ([Preferences startupHelp]) {
-        [self sendShowHide:NO];
         [helpWindow makeKeyAndOrderFront:self];
     } else {
+        ShowMenuBar();
         [self closeHelpAndShow:self];
     }
 }
@@ -162,24 +225,7 @@ extern char **envpGlobal;
     serverVisible = NO;
     [serverLock unlock];
     [pool release];
-    if (!appQuitting)
-        [NSApp terminate:nil];	// quit if we aren't already
-}
-
-// Start the X clients in a separate thread
-- (void)startClients {
-    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-    char *home;
-
-    // Change to user's home directory (so xterms etc. start there)
-    home = getenv("HOME");
-    if (home) chdir(home);
-
-    [Xserver append:@":" toEnv:@"PATH"];
-    [Xserver append:@XSTRPATH(XBINDIR) toEnv:@"PATH"];
-    system(XPATH(startx -- -idle &));
-    // FIXME: quit when startx dies
-    [pool release];
+    [signalMessage sendBeforeDate:[NSDate distantPast]];
 }
 
 // Close the help splash screen and show the X server
@@ -188,7 +234,10 @@ extern char **envpGlobal;
 
     helpVal = [startupHelpButton intValue];
     [Preferences setStartupHelp:helpVal];
+    [Preferences saveToDisk];
+
     [helpWindow close];
+
     serverVisible = YES;
     [self sendShowHide:YES];
     [NSApp activateIgnoringOtherApps:YES];
@@ -216,8 +265,8 @@ extern char **envpGlobal;
     }
 }
 
-// Kill the Xserver process
-- (void)kill {
+// Kill the Xserver thread
+- (void)killServer {
     NXEvent ev;
 
     if (serverVisible)
@@ -239,6 +288,7 @@ extern char **envpGlobal;
     if (show) {
         ev.data.compound.subType = kXDarwinShow;
         [self sendNXEvent:&ev];
+        HideMenuBar();
 
         // inform the X server of the current modifier state
         ev.flags = [[NSApp currentEvent] modifierFlags];
@@ -253,6 +303,7 @@ extern char **envpGlobal;
 
         ev.data.compound.subType = kXDarwinHide;
         [self sendNXEvent:&ev];
+        ShowMenuBar();
     }
 
     serverVisible = show;
@@ -281,10 +332,38 @@ extern char **envpGlobal;
 - (void)sendNXEvent:(NXEvent*)ev {
     if (write(eventWriteFD, ev, sizeof(*ev)) == sizeof(*ev))
         return;
-    ErrorF("Bad write to event pipe.\n");
+    NSLog(@"Bad write to event pipe.");
     // FIXME: handle bad writes better?
 }
 
+// Handle message that X server thread is finished
+- (void)handlePortMessage:(NSPortMessage *)portMessage {
+    if (appQuitting) {
+        // If we quit before the clients start, they may sit and wait
+        // for the X server to start. Kill them instead.
+        if ([clientTask isRunning])
+            [clientTask terminate];
+        [NSApp replyToApplicationShouldTerminate:YES];
+    } else {
+        [NSApp terminate:nil];	// quit if we aren't already
+    }
+}
+
+// Quit the X server when the X client task finishes
+- (void)clientTaskDone:(NSNotification *)aNotification {
+    // Make sure it was the client task that finished
+    if (![clientTask isRunning]) {
+        int status = [[aNotification object] terminationStatus];
+
+        if (status != 0)
+            NSLog(@"X client task terminated abnormally.");
+
+        if (!appQuitting)
+            [NSApp terminate:nil];	// quit if we aren't already
+    }
+}
+
+// Called when the user clicks the application icon, but not when Cmd-Tab is used
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)theApplication hasVisibleWindows:(BOOL)flag {
     [self show];
     return NO;

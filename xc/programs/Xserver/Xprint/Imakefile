@@ -3,7 +3,7 @@ XCOMM $Xorg: Imakefile,v 1.3 2000/08/17 19:48:04 cpqbld Exp $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/Xprint/Imakefile,v 1.15 2001/01/17 22:36:28 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/Xprint/Imakefile,v 1.16 2001/04/20 15:51:16 tsi Exp $
 
 #include <Server.tmpl>
 
@@ -69,7 +69,6 @@ PSDIR = ps
 PSDEF = -DXPPSDDX
 #endif
 
-OS_DEFINES = ServerOSDefines 
 #if HasMkstemp
 MKTMP_DEFINES = -DHAS_MKSTEMP
 #endif
