@@ -12,6 +12,7 @@
 
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
+#include "xf86xv.h"
 #include "tdfxdefs.h"
 
 #ifdef XF86DRI
@@ -34,13 +35,6 @@
 
 struct _TDFXRec;
 typedef struct _TDFXRec *TDFXPtr;
-
-#ifdef XF86DRI
-#define PIXMAP_CACHE_LINES 750
-#else
-#define PIXMAP_CACHE_LINES 2048
-#endif
-
 
 #include "tdfx_priv.h"
 extern void TDFXSwapContextFifo(ScreenPtr pScreen);
@@ -207,7 +201,15 @@ typedef struct _TDFXRec {
    * shadow everything and make it happen automatically for every write. */
   INT32 sst2DSrcFmtShadow;
   INT32 sst2DDstFmtShadow;
-  int pixmapCacheLines;
+  int pixmapCacheLinesMin;
+  int pixmapCacheLinesMax;
+  FBAreaPtr reservedArea;
+  Bool ShowCache;
+  FBLinearPtr videoScratch;
+  int videoKey;
+  void (*VideoTimerCallback)(ScrnInfoPtr, Time);
+  XF86VideoAdaptorPtr adaptor;
+  ScreenBlockHandlerProcPtr BlockHandler;
 } TDFXRec;
 
 typedef struct {

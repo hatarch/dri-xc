@@ -89,6 +89,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tdfx.h"
 
 #include "miscstruct.h"
+#include "dixstruct.h"
 
 #include "xf86xv.h"
 #include "Xv.h"
@@ -135,6 +136,8 @@ static void TDFXFreeScreen(int scrnIndex, int flags);
 static int TDFXValidMode(int scrnIndex, DisplayModePtr mode, Bool
 		       verbose, int flags);
 
+static void TDFXBlockHandler(int, pointer, pointer, pointer);
+
 #ifdef DPMSExtension
 /* Switch to various Display Power Management System levels */
 static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn, 
@@ -178,6 +181,8 @@ typedef enum {
   OPTION_NOACCEL,
   OPTION_SW_CURSOR,
   OPTION_USE_PIO,
+  OPTION_SHOWCACHE,
+  OPTION_VIDEO_KEY,
   OPTION_NO_SLI
 } TDFXOpts;
 
@@ -185,6 +190,8 @@ static OptionInfoRec TDFXOptions[] = {
   { OPTION_NOACCEL, "NoAccel", OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_SW_CURSOR, "SWcursor", OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_USE_PIO, "UsePIO", OPTV_BOOLEAN, {0}, FALSE},
+  { OPTION_SHOWCACHE, "ShowCache", OPTV_BOOLEAN, {0}, FALSE},
+  { OPTION_VIDEO_KEY, "VideoKey", OPTV_INTEGER, {0}, FALSE},
   { OPTION_NO_SLI, "NoSLI", OPTV_BOOLEAN, {0}, FALSE},
   { -1, NULL, OPTV_NONE, {0}, FALSE}
 };
@@ -399,7 +406,7 @@ TDFXProbeDDC(ScrnInfoPtr pScrn, int index)
 #endif
     {
 	pVbe =  VBEInit(NULL,index);
-	vbeDoEDID(pVbe, NULL);
+	ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
     }
 }
 
@@ -947,6 +954,17 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
       TDFXFreeRec(pScrn);
       return FALSE;
     }
+  }
+
+  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_SHOWCACHE, FALSE)) {
+    pTDFX->ShowCache = TRUE;
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShowCache enabled\n");
+  }
+
+  if (!xf86GetOptValInteger(TDFXOptions, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n", pTDFX->videoKey);
+  } else {
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key default 0x%x\n", pTDFX->videoKey = 0x1E);
   }
 
   if (!xf86ReturnOptValBool(TDFXOptions, OPTION_SW_CURSOR, FALSE)) {
@@ -1635,11 +1653,8 @@ calcBufferSize(int xres, int yres, Bool tiled, int cpp)
 } /* calcBufferSize */
 
 static void allocateMemory(ScrnInfoPtr pScrn) {
-  TDFXPtr pTDFX;
-  int memRemaining, cursorSize, fifoSize, screenSizeInTiles;
-
-  pTDFX = TDFXPTR(pScrn);
-  pTDFX->stride = pScrn->displayWidth*pTDFX->cpp;
+  TDFXPtr pTDFX = TDFXPTR(pScrn);
+  int memRemaining, fbSize, cursorSize, fifoSize, screenSizeInTiles;
 
   if (pTDFX->cpp!=3) {
     screenSizeInTiles=calcBufferSize(pScrn->virtualX, pScrn->virtualY,
@@ -1678,14 +1693,11 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
 #endif
       pTDFX->backOffset -= (0x1 << 12);
   }
-  /* Now, place the front buffer, forcing   */
-  /* it to be on a page boundary too, just  */
-  /* for giggles.                           */
-  pTDFX->fbOffset = (pTDFX->backOffset - (pScrn->virtualY+PIXMAP_CACHE_LINES)*pTDFX->stride) &~ 0xFFF;
   /* Give the cmd fifo at least             */
   /* CMDFIFO_PAGES pages, but no more than  */
   /* 255.                                   */
   fifoSize = ((255 <= CMDFIFO_PAGES) ? 255 : CMDFIFO_PAGES) << 12;
+  fbSize = (pScrn->virtualY + pTDFX->pixmapCacheLinesMin) * pTDFX->stride;
   cursorSize = 4096;
   /* We give 4096 bytes to the cursor, fifoSize to the */
   /* FIFO, and everything to textures.                 */
@@ -1693,8 +1705,21 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   pTDFX->cursorOffset = 64*1024;
   pTDFX->fifoOffset = pTDFX->cursorOffset + cursorSize;
   pTDFX->fifoSize = fifoSize;
-  pTDFX->texOffset = pTDFX->fifoOffset + fifoSize;
-  pTDFX->texSize = pTDFX->fbOffset - pTDFX->fifoOffset - fifoSize;
+  /* Now, place the front buffer, forcing   */
+  /* it to be on a page boundary too, just  */
+  /* for giggles.                           */
+  pTDFX->fbOffset = (pTDFX->fifoOffset + pTDFX->fifoSize) &~ 0xFFF;
+  pTDFX->texOffset = pTDFX->fbOffset + fbSize;
+  pTDFX->texSize = pTDFX->backOffset - pTDFX->texOffset;
+
+  if (pTDFX->texSize <= 0) {
+    pTDFX->backOffset = -1;
+    pTDFX->depthOffset = -1;
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "No Texture Memory available, disabling DRI\n");
+  } else {
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Texture Memory %0.02f MB\n", pTDFX->texSize / 1024.0 / 1024.0);
+  }
+
 #if	1
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "Cursor Offset: [0x%08X,0x%08X)\n",
@@ -1705,13 +1730,13 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
              pTDFX->fifoOffset,
              pTDFX->fifoOffset + pTDFX->fifoSize);
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+             "Front Buffer Offset: [0x%08X, 0x%08X)\n",
+             pTDFX->fbOffset,
+             pTDFX->fbOffset + fbSize);
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "Texture Offset: [0x%08X, 0x%08X)\n",
              pTDFX->texOffset,
              pTDFX->texOffset + pTDFX->texSize);
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-             "Front Buffer Offset: [0x%08X, 0x%08X)\n",
-             pTDFX->fbOffset,
-             pTDFX->fbOffset + (pScrn->virtualY+PIXMAP_CACHE_LINES)*pTDFX->stride);
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "BackOffset: [0x%08X, 0x%08X)\n",
              pTDFX->backOffset,
@@ -1721,8 +1746,6 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
              pTDFX->depthOffset,
              pTDFX->depthOffset + screenSizeInTiles);
 #endif	/* 0/1 */
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Textures Memory %0.02f MB\n",
-	     (float)pTDFX->texSize/1024.0/1024.0);
 }
 
 static Bool
@@ -1733,7 +1756,6 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   VisualPtr visual;
   int maxy;
   BoxRec MemBox;
-  RegionRec MemRegion;
 
   TDFXTRACE("TDFXScreenInit start\n");
   pScrn = xf86Screens[pScreen->myNum];
@@ -1746,6 +1768,10 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   if (!pTDFX->usePIO) TDFXSetMMIOAccess(pTDFX);
   vgaHWGetIOBase(hwp);
   if (!vgaHWMapMem(pScrn)) return FALSE;
+
+  /* we want at least enough pixmap cache to do DVD */
+  pTDFX->stride = pScrn->displayWidth*pTDFX->cpp;
+  pTDFX->pixmapCacheLinesMin = ((720*480*2) + pTDFX->stride - 1) / pTDFX->stride;
 
   allocateMemory(pScrn);
 
@@ -1768,13 +1794,30 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     return FALSE;
   }
 
-  maxy=pScrn->virtualY+PIXMAP_CACHE_LINES;
-  MemBox.y1 = pScrn->virtualY;
-  MemBox.x1 = 0;
-  MemBox.x2 = pScrn->displayWidth;
-  MemBox.y2 = maxy;
+  pTDFX->pixmapCacheLinesMax = (pTDFX->backOffset - pTDFX->fbOffset) / pTDFX->stride;
+  if(pTDFX->ChipType < PCI_CHIP_VOODOO5) {
+    if (pTDFX->pixmapCacheLinesMax > 2048)
+      pTDFX->pixmapCacheLinesMax = 2048;
+  } else {
+    if (pTDFX->pixmapCacheLinesMax > 4095)
+      pTDFX->pixmapCacheLinesMax = 4095;
+  }
 
-  pTDFX->maxClip=((pScrn->virtualX+1)&0xFFF) | (((maxy+1)&0xFFF)<<16);
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+    "%d pixmap cache lines for 2D/video when 3D inactive\n",
+    pTDFX->pixmapCacheLinesMax);
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+    "%d pixmap cache lines for 2D/video when 3D active\n",
+    pTDFX->pixmapCacheLinesMin);
+
+  /* region the whole memory (framebuffer+pixmapcache) and let 
+   * xf86InitFBManager do the visible region subtraction
+   */
+  MemBox.x1 = 0;
+  MemBox.y1 = 0;
+  MemBox.x2 = pScrn->displayWidth;
+  MemBox.y2 = pTDFX->pixmapCacheLinesMax;
+  pTDFX->maxClip = (MemBox.x2) | (MemBox.y2 << 16);
 
   TDFXSave(pScrn);
   if (!TDFXModeInit(pScrn, pScrn->currentMode)) return FALSE;
@@ -1796,8 +1839,11 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    * is called.   fbScreenInit will eventually call into the drivers
    * InitGLXVisuals call back.
    */
-  if (!pTDFX->NoAccel)
-    pTDFX->directRenderingEnabled = TDFXDRIScreenInit(pScreen);
+  if (!pTDFX->NoAccel) {
+    if ((pTDFX->backOffset != -1) && (pTDFX->depthOffset != -1)) {
+      pTDFX->directRenderingEnabled = TDFXDRIScreenInit(pScreen);
+    }
+  }
 #endif
 
   switch (pScrn->bitsPerPixel) {
@@ -1839,13 +1885,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   TDFXDGAInit(pScreen);
 
-  REGION_INIT(pScreen, &MemRegion, &MemBox, 1);
-  if (!xf86InitFBManagerRegion(pScreen, &MemRegion)) {
-    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Failed to init memory manager\n");
-    REGION_UNINIT(pScreen, &MemRegion);
-    return FALSE;
-  }
-  REGION_UNINIT(pScreen, &MemRegion);
+  xf86InitFBManager(pScreen, &MemBox);
 
   if (!pTDFX->NoAccel) {
     if (!TDFXAccelInit(pScreen)) {
@@ -1911,6 +1951,9 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   pTDFX->CloseScreen = pScreen->CloseScreen;
   pScreen->CloseScreen = TDFXCloseScreen;
 
+  pTDFX->BlockHandler = pScreen->BlockHandler;
+  pScreen->BlockHandler = TDFXBlockHandler;
+
   if (serverGeneration == 1)
     xf86ShowUnusedOptions(pScrn->scrnIndex, pScrn->options);
 
@@ -1935,6 +1978,10 @@ TDFXAdjustFrame(int scrnIndex, int x, int y, int flags) {
   TDFXTRACE("TDFXAdjustFrame start\n");
   pScrn = xf86Screens[scrnIndex];
   pTDFX = TDFXPTR(pScrn);
+
+  if (pTDFX->ShowCache && y && pScrn->vtSema)
+    y += pScrn->virtualY - 1;
+
   tdfxReg = &pTDFX->ModeReg;
   tdfxReg->startaddr = pTDFX->fbOffset+y*pTDFX->stride+(x*pTDFX->cpp);
   TDFXTRACE("TDFXAdjustFrame to x=%d y=%d offset=%d\n", x, y, tdfxReg->startaddr);
@@ -2029,9 +2076,16 @@ TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen)
   if (pTDFX->scanlineColorExpandBuffers[1])
     xfree(pTDFX->scanlineColorExpandBuffers[1]);
   pTDFX->scanlineColorExpandBuffers[1]=0;
+
+  if (pTDFX->adaptor) {
+    xfree(pTDFX->adaptor->pPortPrivates[0].ptr);
+    xf86XVFreeVideoAdaptorRec(pTDFX->adaptor);
+    pTDFX->adaptor = NULL;
+  }
   
   pScrn->vtSema=FALSE;
 
+  pScreen->BlockHandler = pTDFX->BlockHandler;
   pScreen->CloseScreen = pTDFX->CloseScreen;
   return (*pScreen->CloseScreen)(scrnIndex, pScreen);
 }
@@ -2077,7 +2131,7 @@ TDFXBlankScreen(ScrnInfoPtr pScrn, Bool unblank)
     scrn |= 0x20;                     /* blank screen */
   }
 
-  vgaHWSeqReset(hwp, TRUE); 
+  vgaHWSeqReset(hwp, TRUE);
   hwp->writeSeq(hwp, 0x01, scrn);     /* change mode */
   vgaHWSeqReset(hwp, FALSE);
 }
@@ -2100,6 +2154,22 @@ TDFXSaveScreen(ScreenPtr pScreen, int mode)
   }
   return TRUE;
 }                                                                             
+
+static void
+TDFXBlockHandler(int i, pointer blockData, pointer pTimeout, pointer pReadmask)
+{
+    ScreenPtr   pScreen = screenInfo.screens[i];
+    ScrnInfoPtr pScrn   = xf86Screens[i];
+    TDFXPtr     pTDFX   = TDFXPTR(pScrn);
+
+    pScreen->BlockHandler = pTDFX->BlockHandler;
+    (*pScreen->BlockHandler) (i, blockData, pTimeout, pReadmask);
+    pScreen->BlockHandler = TDFXBlockHandler;
+
+    if(pTDFX->VideoTimerCallback) {
+        (*pTDFX->VideoTimerCallback)(pScrn, currentTime.milliseconds);
+    }
+}
 
 #ifdef DPMSExtension
 static void
