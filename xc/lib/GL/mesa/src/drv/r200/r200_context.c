@@ -171,6 +171,7 @@ static void r200InitExtensions( GLcontext *ctx, r200ScreenPtr r200Screen )
    _mesa_enable_extension( ctx, "GL_ARB_texture_mirrored_repeat" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_border_clamp" );
 
+   _mesa_enable_extension( ctx, "GL_ATI_texture_env_combine3" );
    _mesa_enable_extension( ctx, "GL_ATI_texture_mirror_once" );
 
    _mesa_enable_extension( ctx, "GL_EXT_blend_logic_op" );
