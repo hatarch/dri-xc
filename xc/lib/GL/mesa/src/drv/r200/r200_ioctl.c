@@ -44,10 +44,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "context.h"
 #include "swrast/swrast.h"
 
+#include <unistd.h>	/* for usleep */
+
 #define R200_TIMEOUT             512
 #define R200_IDLE_RETRY           16
 
-#undef usleep
 
 static void do_usleep( int nr, const char *caller )
 {

@@ -51,7 +51,7 @@ SOFTWARE.
 #include "enums.h"
 #include "mem.h"
 
-
+#include <unistd.h>	/* for usleep */
 
 /* Destroy hardware state associated with texture `t'.
  */
