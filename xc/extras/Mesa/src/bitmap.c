@@ -36,6 +36,7 @@
 #include "macros.h"
 #include "pb.h"
 #include "pixel.h"
+#include "state.h"
 #include "types.h"
 #include "vbrender.h"
 #endif

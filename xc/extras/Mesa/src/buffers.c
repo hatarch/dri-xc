@@ -31,15 +31,15 @@
 #include "glheader.h"
 #include "accum.h"
 #include "alphabuf.h"
+#include "buffers.h"
 #include "context.h"
 #include "depth.h"
 #include "enums.h"
-#include "extensions.h"
-#include "glmisc.h"
 #include "macros.h"
 #include "masking.h"
 #include "mem.h"
 #include "stencil.h"
+#include "state.h"
 #include "types.h"
 #endif
 
@@ -292,8 +292,8 @@ _mesa_Clear( GLbitfield mask )
       /* do software clearing here */
       if (newMask) {
          if (newMask & ctx->Color.DrawDestMask)   clear_color_buffers( ctx );
-         if (newMask & GL_DEPTH_BUFFER_BIT)    gl_clear_depth_buffer( ctx );
-         if (newMask & GL_ACCUM_BUFFER_BIT)    gl_clear_accum_buffer( ctx );
+         if (newMask & GL_DEPTH_BUFFER_BIT)    _mesa_clear_depth_buffer( ctx );
+         if (newMask & GL_ACCUM_BUFFER_BIT)    _mesa_clear_accum_buffer( ctx );
          if (newMask & GL_STENCIL_BUFFER_BIT)  gl_clear_stencil_buffer( ctx );
       }
 
@@ -310,170 +310,6 @@ _mesa_Clear( GLbitfield mask )
    }
 }
 
-
-
-void
-_mesa_Finish( void )
-{
-   GET_CURRENT_CONTEXT(ctx);
-   /* Don't compile into display list */
-   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glFinish");
-   if (ctx->Driver.Finish) {
-      (*ctx->Driver.Finish)( ctx );
-   }
-}
-
-
-
-void
-_mesa_Flush( void )
-{
-   GET_CURRENT_CONTEXT(ctx);
-   /* Don't compile into display list */
-   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glFlush");
-   if (ctx->Driver.Flush) {
-      (*ctx->Driver.Flush)( ctx );
-   }
-}
-
-
-void
-_mesa_Hint( GLenum target, GLenum mode )
-{
-   GET_CURRENT_CONTEXT(ctx);
-   (void) _mesa_try_Hint( ctx, target, mode );
-}
-
-
-GLboolean
-_mesa_try_Hint( GLcontext *ctx, GLenum target, GLenum mode )
-{
-   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH_WITH_RETVAL(ctx, "glHint", GL_FALSE);
-
-   if (MESA_VERBOSE & VERBOSE_API)
-      fprintf(stderr, "glHint %s %d\n", gl_lookup_enum_by_nr(target), mode);
-
-   switch (target) {
-   case GL_FOG_HINT:
-      ctx->Hint.Fog = mode;
-      break;
-   case GL_LINE_SMOOTH_HINT:
-      ctx->Hint.LineSmooth = mode;
-      break;
-   case GL_PERSPECTIVE_CORRECTION_HINT:
-      ctx->Hint.PerspectiveCorrection = mode;
-      break;
-   case GL_POINT_SMOOTH_HINT:
-      ctx->Hint.PointSmooth = mode;
-      break;
-   case GL_POLYGON_SMOOTH_HINT:
-      ctx->Hint.PolygonSmooth = mode;
-      break;
-   case GL_PREFER_DOUBLEBUFFER_HINT_PGI:
-   case GL_STRICT_DEPTHFUNC_HINT_PGI:
-      break;
-   case GL_STRICT_LIGHTING_HINT_PGI:
-      ctx->Hint.StrictLighting = mode;
-      break;
-   case GL_STRICT_SCISSOR_HINT_PGI:
-   case GL_FULL_STIPPLE_HINT_PGI:
-   case GL_NATIVE_GRAPHICS_BEGIN_HINT_PGI:
-   case GL_NATIVE_GRAPHICS_END_HINT_PGI:
-   case GL_CONSERVE_MEMORY_HINT_PGI:
-   case GL_RECLAIM_MEMORY_HINT_PGI:
-      break;
-   case GL_ALWAYS_FAST_HINT_PGI:
-      if (mode) {
-	 ctx->Hint.AllowDrawWin = GL_TRUE;
-	 ctx->Hint.AllowDrawSpn = GL_FALSE;
-	 ctx->Hint.AllowDrawMem = GL_FALSE;
-      } else {
-	 ctx->Hint.AllowDrawWin = GL_TRUE;
-	 ctx->Hint.AllowDrawSpn = GL_TRUE;
-	 ctx->Hint.AllowDrawMem = GL_TRUE;
-      } 
-      break;
-   case GL_ALWAYS_SOFT_HINT_PGI:
-      ctx->Hint.AllowDrawWin = GL_TRUE;
-      ctx->Hint.AllowDrawSpn = GL_TRUE;
-      ctx->Hint.AllowDrawMem = GL_TRUE;
-      break;
-   case GL_ALLOW_DRAW_OBJ_HINT_PGI:
-      break;
-   case GL_ALLOW_DRAW_WIN_HINT_PGI:
-      ctx->Hint.AllowDrawWin = mode;
-      break;
-   case GL_ALLOW_DRAW_SPN_HINT_PGI:
-      ctx->Hint.AllowDrawSpn = mode;
-      break;
-   case GL_ALLOW_DRAW_MEM_HINT_PGI:
-      ctx->Hint.AllowDrawMem = mode;
-      break;
-   case GL_CLIP_NEAR_HINT_PGI:
-   case GL_CLIP_FAR_HINT_PGI:
-   case GL_WIDE_LINE_HINT_PGI:
-   case GL_BACK_NORMALS_HINT_PGI:
-   case GL_NATIVE_GRAPHICS_HANDLE_PGI:
-      break;
-
-      /* GL_EXT_clip_volume_hint */
-   case GL_CLIP_VOLUME_CLIPPING_HINT_EXT:
-      ctx->Hint.ClipVolumeClipping = mode;
-      break;
-
-   default:
-      gl_error( ctx, GL_INVALID_ENUM, "glHint(target)" );
-      return GL_FALSE;
-   }
-   ctx->NewState |= NEW_ALL;   /* just to be safe */
-
-   if (ctx->Driver.Hint) {
-      (*ctx->Driver.Hint)( ctx, target, mode );
-   }
-   
-   return GL_TRUE;
-}
-
-
-void
-_mesa_HintPGI( GLenum target, GLint mode )
-{
-   GET_CURRENT_CONTEXT(ctx);
-   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glHintPGI");
-
-   if (MESA_VERBOSE & VERBOSE_API)
-      fprintf(stderr, "glHintPGI %s %d\n", gl_lookup_enum_by_nr(target), mode);
-
-   switch (target) {
-      case GL_PREFER_DOUBLEBUFFER_HINT_PGI:
-      case GL_STRICT_DEPTHFUNC_HINT_PGI:
-      case GL_STRICT_LIGHTING_HINT_PGI:
-      case GL_STRICT_SCISSOR_HINT_PGI:
-      case GL_FULL_STIPPLE_HINT_PGI:
-      case GL_NATIVE_GRAPHICS_BEGIN_HINT_PGI:
-      case GL_NATIVE_GRAPHICS_END_HINT_PGI:
-      case GL_CONSERVE_MEMORY_HINT_PGI:
-      case GL_RECLAIM_MEMORY_HINT_PGI:
-      case GL_ALWAYS_FAST_HINT_PGI:
-      case GL_ALWAYS_SOFT_HINT_PGI:
-      case GL_ALLOW_DRAW_OBJ_HINT_PGI:
-      case GL_ALLOW_DRAW_WIN_HINT_PGI:
-      case GL_ALLOW_DRAW_SPN_HINT_PGI:
-      case GL_ALLOW_DRAW_MEM_HINT_PGI:
-      case GL_CLIP_NEAR_HINT_PGI:
-      case GL_CLIP_FAR_HINT_PGI:
-      case GL_WIDE_LINE_HINT_PGI:
-      case GL_BACK_NORMALS_HINT_PGI:
-      case GL_NATIVE_GRAPHICS_HANDLE_PGI:
-         (void) _mesa_try_Hint(ctx, target, (GLenum) mode);
-         break;
-      default:
-         gl_error( ctx, GL_INVALID_ENUM, "glHintPGI(target)" );
-         return;
-   }
-}
-
-   
 
 void
 _mesa_DrawBuffer( GLenum mode )
@@ -682,4 +518,47 @@ _mesa_ReadBuffer( GLenum mode )
 
    ctx->Pixel.ReadBuffer = mode;
    ctx->NewState |= NEW_RASTER_OPS;
+}
+
+
+/*
+ * GL_MESA_resize_buffers extension
+ */
+void
+_mesa_ResizeBuffersMESA( void )
+{
+   GLcontext *ctx = gl_get_current_context();
+
+   GLuint buf_width, buf_height;
+
+   if (MESA_VERBOSE & VERBOSE_API)
+      fprintf(stderr, "glResizeBuffersMESA\n");
+
+   /* ask device driver for size of output buffer */
+   (*ctx->Driver.GetBufferSize)( ctx, &buf_width, &buf_height );
+
+   /* see if size of device driver's color buffer (window) has changed */
+   if (ctx->DrawBuffer->Width == (GLint) buf_width &&
+       ctx->DrawBuffer->Height == (GLint) buf_height)
+      return;
+
+   ctx->NewState |= NEW_RASTER_OPS;  /* to update scissor / window bounds */
+
+   /* save buffer size */
+   ctx->DrawBuffer->Width = buf_width;
+   ctx->DrawBuffer->Height = buf_height;
+
+   /* Reallocate other buffers if needed. */
+   if (ctx->DrawBuffer->UseSoftwareDepthBuffer) {
+      _mesa_alloc_depth_buffer( ctx );
+   }
+   if (ctx->DrawBuffer->UseSoftwareStencilBuffer) {
+      gl_alloc_stencil_buffer( ctx );
+   }
+   if (ctx->DrawBuffer->UseSoftwareAccumBuffer) {
+      _mesa_alloc_accum_buffer( ctx );
+   }
+   if (ctx->Visual->SoftwareAlpha) {
+      gl_alloc_alpha_buffers( ctx );
+   }
 }

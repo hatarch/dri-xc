@@ -4,7 +4,7 @@
  * Mesa 3-D graphics library
  * Version:  3.3
  * 
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -37,6 +37,7 @@
 #include "mmath.h"
 #include "pixel.h"
 #include "span.h"
+#include "state.h"
 #include "stencil.h"
 #include "types.h"
 #include "zoom.h"
@@ -704,7 +705,7 @@ _mesa_DrawPixels( GLsizei width, GLsizei height,
             if (ctx->Visual->RGBAflag)
                draw_rgba_pixels(ctx, x,y, width, height, format, type, pixels);
             else
-               draw_rgba_pixels(ctx, x,y, width, height, format, type, pixels);
+               draw_index_pixels(ctx, x, y, width, height, type, pixels);
 	    break;
 	 case GL_RED:
 	 case GL_GREEN:

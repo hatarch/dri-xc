@@ -36,6 +36,7 @@
 #include "context.h"
 #include "drawpix.h"
 #include "mem.h"
+#include "state.h"
 #include "types.h"
 #include "xmesaP.h"
 

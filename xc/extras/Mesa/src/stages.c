@@ -744,7 +744,7 @@ CONST struct gl_pipeline_stage gl_default_pipeline[] = {
      0, 0,
      DYN_STATE,
      check_fog,
-     gl_fog_vertices },
+     _mesa_fog_vertices },
 
    { "texture gen/transform 0",
      PIPE_OP_TEX0,

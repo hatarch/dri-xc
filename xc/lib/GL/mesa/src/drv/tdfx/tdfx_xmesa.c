@@ -389,4 +389,20 @@ void XMesaSetSAREA() {
   /* fprintf(stderr, "Out FifoPtr=%d FifoRead=%d\n", saPriv->fifoPtr, saPriv->fifoRead); */
 }
 
+
+extern void _register_gl_extensions(void); /* silence compiler warning */
+
+void _register_gl_extensions(void)
+{
+   /* Here is where the 3Dfx driver would register new extensions
+    * with libGL.so.
+    * This function is called as soon as the driver object is dlopened.
+    */
+#if 0
+   /* really, the return code should be checked */
+   _glapi_add_entrypoint("glFooBarEXT", _gloffset_FooBarEXT);
+#endif
+}
+
+
 #endif

@@ -112,6 +112,7 @@ extern "C" {
 #define GLX_EXT_import_context  1
 #define GLX_EXT_visual_info     1
 #define GLX_EXT_visual_rating   1
+#define GLX_ARB_get_proc_address 1
 
 #ifdef __cplusplus
 }
