@@ -56,7 +56,7 @@ DMXScreenInfo  *dmxScreens;
 int             dmxNumInputs;
 DMXInputInfo   *dmxInputs;
 
-int             dmxShadowFB = TRUE;
+int             dmxShadowFB = FALSE;
 
 XErrorEvent     dmxLastErrorEvent;
 Bool            dmxErrorOccurred = FALSE;
@@ -461,7 +461,13 @@ int ddxProcessArgument(int argc, char *argv[], int i)
         return 2;
 #endif
     } else if (!strcmp(argv[i], "-noshadowfb")) {
+        dmxLog(dmxWarning,
+               "-noshadowfb has been deprecated "
+	       "since it is now the default\n");
 	dmxShadowFB = FALSE;
+	return 1;
+    } else if (!strcmp(argv[i], "-shadowfb")) {
+	dmxShadowFB = TRUE;
 	return 1;
     } else if (!strcmp(argv[i], "-configfile")) {
         if (++i < argc) dmxConfigReadFile(argv[i], 0);
@@ -478,7 +484,7 @@ void ddxUseMsg(void)
     ErrorF("\n\nDevice Dependent Usage:\n");
     ErrorF("-display string      Specify the back-end display(s)\n");
     ErrorF("-inputfrom string    Specify input source\n");
-    ErrorF("-noshadowfb          Disable shadow frame buffer\n");
+    ErrorF("-shadowfb            Enable shadow frame buffer\n");
     ErrorF("-configfile file     Read from a configuration file\n");
     ErrorF("-config config       Select a specific configuration\n");
     ErrorF("\n");

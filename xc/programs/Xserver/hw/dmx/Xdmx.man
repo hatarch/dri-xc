@@ -92,8 +92,14 @@ will switch to another VC in local (raw) mode.
 .RE
 .sp
 .TP 8
+.BI "-shadowfb"
+This option turns on (legacy) support for the shadow frame buffer.
+.sp
+.TP 8
 .BI "-noshadowfb"
 This option turns off (legacy) support for the shadow frame buffer.
+Note that this option has been deprecated and will be removed in the
+next release.
 .sp
 .TP 8
 .BI "-configfile " filename
@@ -253,11 +259,6 @@ local machine and the Ctrl-Alt-F* sequence will be available to change
 to another VC (possibly back to another X session running on the local
 machine).  Using Ctrl-Alt-Backspace on the blank VC will terminate the
 Xdmx session and return to the original VC.
-.PP
-In all cases, include
-.B -noshadowfb
-to use the new output system that does not make use of the shadow
-buffer.
 .PP
 This example uses the configuration file shown in the previous section:
 .RS
