@@ -24,7 +24,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_io.c,v 1.5 2000/06/17 00:03:25 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_io.c,v 1.6 2000/08/25 16:25:36 tsi Exp $ */
 
 /*
  * Authors:
@@ -71,8 +71,8 @@ static int TDFXReadLongPIO(TDFXPtr pTDFX, int addr) {
 }
 
 void TDFXSetPIOAccess(TDFXPtr pTDFX) {
-  if (!pTDFX->PIOBase)
-    ErrorF("Can not set PIO Access before PIOBase\n");
+  if (!pTDFX->PIOBase[0])
+    ErrorF("Can not set PIO Access before PIOBase[0]\n");
   pTDFX->writeControl=TDFXWriteControlPIO;
   pTDFX->readControl=TDFXReadControlPIO;
   pTDFX->writeLong=TDFXWriteLongPIO;
@@ -108,8 +108,8 @@ int TDFXReadLongMMIO(TDFXPtr pTDFX, int addr) {
 }
 
 void TDFXSetMMIOAccess(TDFXPtr pTDFX) {
-  if (!pTDFX->MMIOBase)
-    ErrorF("Can not set MMIO access before MMIOBase\n");
+  if (!pTDFX->MMIOBase[0])
+    ErrorF("Can not set MMIO access before MMIOBase[0]\n");
   pTDFX->writeControl=TDFXWriteControlMMIO;
   pTDFX->readControl=TDFXReadControlMMIO;
   pTDFX->writeLong=TDFXWriteLongMMIO;

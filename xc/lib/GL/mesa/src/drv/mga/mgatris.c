@@ -23,6 +23,7 @@
  *
  *    Wittawat Yamwong <Wittawat.Yamwong@stud.uni-hannover.de>
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatris.c,v 1.4 2000/08/28 02:43:12 tsi Exp $ */
 
 #include <stdio.h>
 #include <math.h>
@@ -69,7 +70,6 @@ static triangle_func tri_tab[0x10];
 static quad_func     quad_tab[0x10];  
 static line_func     line_tab[0x10];  
 static points_func   points_tab[0x10];
-
 
 #define IND (0)
 #define TAG(x) x
@@ -197,8 +197,3 @@ void mgaDDChooseRenderState(GLcontext *ctx)
 	}
     }
 }
-
-
-
-
-

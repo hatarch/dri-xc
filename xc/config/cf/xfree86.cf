@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.308 2000/08/11 19:10:36 dawes Exp $
+XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.314 2000/09/20 02:03:46 keithp Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -14,6 +14,10 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 
 #ifndef XFree86Devel
 # define XFree86Devel		YES
+#endif
+
+#ifndef BuildDebug
+# define BuildDebug 		YES
 #endif
 
 /*
@@ -149,11 +153,7 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #  define XF86AFB		YES
 # endif
 
-/*
- * XXX Should change this to allow such drivers to be built without agpgart
- * support (when it is useful to do so).
- */
-# if HasAgpGart
+# if HasAgpGart || XFree86Devel
 #  define AgpGartDrivers	i810
 # else
 #  define AgpGartDrivers	/**/
@@ -462,6 +462,11 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 # endif
 #endif
 
+#if BuildDebug
+# define DebugDefines -DBUILDDEBUG
+#else
+# define DebugDefines /**/
+#endif
 
 /*
  * Fbdev module defines.  They are set to indicate the fb types supported
@@ -611,7 +616,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define GlxCoreLibDefines /**/
 #  endif
 
-#  if defined(SparcArchitecture)
+#  if defined(SparcArchitecture)  || defined(ia64Architecture)
 #    define GlxArchDefines -D__GLX_ALIGN64
 #  else
 #    if defined(AlphaArchitecture)
@@ -701,6 +706,11 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 /* Build Xinerama (aka panoramiX) extension */
 #ifndef BuildXinerama
 # define BuildXinerama		YES
+#endif
+
+/* Build Render extension */
+#ifndef BuildRender
+# define BuildRender		YES
 #endif
 
 #if 0
@@ -987,6 +997,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 				VidModeExtensionDefines \
 				ServerSnprintfDefines \
 				SmartScheduleDefines \
+				DebugDefines \
 				-DX_BYTE_ORDER=ByteOrder
 #endif
 

@@ -43,7 +43,7 @@
  *		Fixed 32bpp hires 8MB horizontal line glitch at middle right
  */
  
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_driver.c,v 1.165 2000/07/11 01:46:36 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_driver.c,v 1.167 2000/09/20 00:09:22 keithp Exp $ */
 
 /*
  * This is a first cut at a non-accelerated version to work with the
@@ -81,7 +81,7 @@
 
 #include "fb.h"
 #include "cfb8_32.h"
-
+#include "dixstruct.h"
 
 #include "mga_reg.h"
 #include "mga.h"
@@ -96,6 +96,10 @@
 #include "dri.h"
 #endif
 
+
+#ifdef RENDER
+#include "picturestr.h"
+#endif
 
 /*
  * Forward definitions for the functions that make up the driver.
@@ -138,6 +142,7 @@ static void	MGASave(ScrnInfoPtr pScrn);
 static void	MGARestore(ScrnInfoPtr pScrn);
 static Bool	MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 void		MGAAdjustFrameCrtc2(int scrnIndex, int x, int y, int flags);
+static void 	MGABlockHandler(int, pointer, pointer, pointer);
 
 static int MGAEntityIndex = -1;
 
@@ -452,12 +457,6 @@ mgaSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 
 
 #endif /* XFree86LOADER */
-
-/*
- * This is intentionally screen-independent.  It indicates the binding
- * choice made in the first PreInit.
- */
-static int pix24bpp = 0;
 
 /* 
  * ramdac info structure initialization
@@ -1090,7 +1089,7 @@ VgaIOEnable(void *arg)
 }
 #endif /* DISABLE_VGA_IO */
 
-void
+static void
 MGAProbeDDC(ScrnInfoPtr pScrn, int index)
 {
     vbeInfoPtr pVbe;
@@ -1320,10 +1319,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     }
     xf86PrintDepthBpp(pScrn);
 
-    /* Get the depth24 pixmap format */
-    if (pScrn->depth == 24 && pix24bpp == 0)
-	pix24bpp = xf86GetBppFromDepth(pScrn, 24);
-
     /*
      * This must happen after pScrn->display has been set because
      * xf86SetWeight references it.
@@ -1339,11 +1334,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
             ;
         }
     }
-
-#if 0
-    if (!xf86SetDefaultVisual(pScrn, -1))
-	return FALSE;
-#endif
 
     bytesPerPixel = pScrn->bitsPerPixel / 8;
 
@@ -2202,6 +2192,10 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	    return FALSE;
 	}
 	reqSym = "fbScreenInit";
+	xf86LoaderReqSymbols("fbScreenInit", NULL);
+#ifdef RENDER
+	xf86LoaderReqSymbols("fbPictureInit", NULL);
+#endif
     }
     xf86LoaderReqSymbols(reqSym, NULL);
 
@@ -2783,6 +2777,8 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			      miGetDefaultVisualMask(pScrn->depth),
 			      pScrn->rgbBits, pScrn->defaultVisual))
 	    return FALSE;
+	if (!miSetPixmapDepths ())
+	    return FALSE;
     }
 
 
@@ -2836,6 +2832,10 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	ret = fbScreenInit(pScreen, FBStart, width, height,
 			   pScrn->xDpi, pScrn->yDpi,
 			   displayWidth, pScrn->bitsPerPixel);
+#ifdef RENDER
+	if (ret)
+	    fbPictureInit (pScreen, 0, 0);
+#endif
     }
 
     if (!ret)
@@ -2858,6 +2858,9 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 
     xf86SetBlackWhitePixels(pScreen);
+
+    pMga->BlockHandler = pScreen->BlockHandler;
+    pScreen->BlockHandler = MGABlockHandler;
 
     if(!pMga->ShadowFB) /* hardware cursor needs to wrap this layer */
 	MGADGAInit(pScreen);
@@ -3386,6 +3389,31 @@ MGADisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
 	OUTREG8(0x1FDF, crtcext1);
 }
 #endif
+
+
+static void
+MGABlockHandler (
+    int i,
+    pointer     blockData,
+    pointer     pTimeout,
+    pointer     pReadmask
+){
+    ScreenPtr      pScreen = screenInfo.screens[i];
+    ScrnInfoPtr    pScrn = xf86Screens[i];
+    MGAPtr         pMga = MGAPTR(pScrn);
+
+    if(pMga->PaletteLoadCallback) 
+	(*pMga->PaletteLoadCallback)(pScrn);
+
+    pScreen->BlockHandler = pMga->BlockHandler;
+    (*pScreen->BlockHandler) (i, blockData, pTimeout, pReadmask);
+    pScreen->BlockHandler = MGABlockHandler;
+
+    if(pMga->VideoTimerCallback) {
+	UpdateCurrentTime();
+	(*pMga->VideoTimerCallback)(pScrn, currentTime.milliseconds);
+    }
+}
 
 #if defined (DEBUG)
 /*

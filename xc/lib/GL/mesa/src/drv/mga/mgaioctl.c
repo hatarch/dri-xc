@@ -1,5 +1,6 @@
-#include <stdio.h>
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgaioctl.c,v 1.5 2000/08/28 02:43:12 tsi Exp $ */
 
+#include <stdio.h>
 
 #include "types.h"
 #include "pb.h"
@@ -164,7 +165,6 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    clear.clear_color = mmesa->ClearColor;
    clear.clear_depth = 0;
    clear.clear_depth_mask = 0;
-
 
    FLUSH_BATCH( mmesa );
 	
