@@ -416,7 +416,8 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r200InitState( rmesa );
    r200InitSwtcl( ctx );
 
-   rmesa->do_irqs = (rmesa->dri.drmMinor >= 6 && 
+   rmesa->do_irqs = (0 &&
+		     rmesa->dri.drmMinor >= 6 && 
 		     !getenv("R200_NO_IRQS") &&
 		     rmesa->r200Screen->irq_active);
 
