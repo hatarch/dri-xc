@@ -1,5 +1,6 @@
 /* $XFree86$ */
-/*
+/**************************************************************************
+
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
 The Weather Channel (TM) funded Tungsten Graphics to develop the
@@ -25,7 +26,8 @@ IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*/
+
+**************************************************************************/
 
 /*
  * Authors:
@@ -97,7 +99,7 @@ static void r200AlphaFunc( GLcontext *ctx, GLenum func, GLfloat ref )
       pp_misc |= R200_ALPHA_TEST_PASS;
       break;
    }
-   
+
    rmesa->hw.ctx.cmd[CTX_PP_MISC] = pp_misc;
 }
 
@@ -107,24 +109,24 @@ static void r200BlendEquation( GLcontext *ctx, GLenum mode )
    GLuint b = rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] & ~R200_COMB_FCN_MASK;
 
    switch ( mode ) {
-   case GL_FUNC_ADD_EXT:
+   case GL_FUNC_ADD:
    case GL_LOGIC_OP:
       b |= R200_COMB_FCN_ADD_CLAMP;
       break;
 
-   case GL_FUNC_SUBTRACT_EXT:
+   case GL_FUNC_SUBTRACT:
       b |= R200_COMB_FCN_SUB_CLAMP;
       break;
 
-   case GL_FUNC_REVERSE_SUBTRACT_EXT:
+   case GL_FUNC_REVERSE_SUBTRACT:
       b |= R200_COMB_FCN_RSUB_CLAMP;
       break;
 
-   case GL_MIN_EXT:
+   case GL_MIN:
       b |= R200_COMB_FCN_MIN;
       break;
 
-   case GL_MAX_EXT:
+   case GL_MAX:
       b |= R200_COMB_FCN_MAX;
       break;
 
@@ -159,6 +161,12 @@ static void r200BlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
       break;
    case GL_ONE_MINUS_DST_COLOR:
       b |= R200_SRC_BLEND_GL_ONE_MINUS_DST_COLOR;
+      break;
+   case GL_SRC_COLOR:
+      b |= R200_SRC_BLEND_GL_SRC_COLOR;
+      break;
+   case GL_ONE_MINUS_SRC_COLOR:
+      b |= R200_SRC_BLEND_GL_ONE_MINUS_SRC_COLOR;
       break;
    case GL_SRC_ALPHA:
       b |= R200_SRC_BLEND_GL_SRC_ALPHA;
@@ -210,6 +218,12 @@ static void r200BlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    case GL_ONE_MINUS_SRC_ALPHA:
       b |= R200_DST_BLEND_GL_ONE_MINUS_SRC_ALPHA;
       break;
+   case GL_DST_COLOR:
+      b |= R200_DST_BLEND_GL_DST_COLOR;
+      break;
+   case GL_ONE_MINUS_DST_COLOR:
+      b |= R200_DST_BLEND_GL_ONE_MINUS_DST_COLOR;
+      break;
    case GL_DST_ALPHA:
       b |= R200_DST_BLEND_GL_DST_ALPHA;
       break;
@@ -251,7 +265,7 @@ static void r200BlendFuncSeparate( GLcontext *ctx,
 static void r200DepthFunc( GLcontext *ctx, GLenum func )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   
+
    R200_STATECHANGE( rmesa, ctx );
    rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~R200_Z_TEST_MASK;
 
@@ -706,6 +720,7 @@ static void r200UpdateSpecular( GLcontext *ctx )
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] &= ~R200_OUTPUT_COLOR_0;
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] &= ~R200_OUTPUT_COLOR_1;
    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_LIGHTING_ENABLE;
+
    p &= ~R200_SPECULAR_ENABLE;
 
    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_DIFFUSE_SPECULAR_COMBINE;
@@ -739,9 +754,9 @@ static void r200UpdateSpecular( GLcontext *ctx )
    }
 
    if (ctx->Fog.Enabled) {
-       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
-	  ((R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
-       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
+	 ((R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
    }
 
    if ( rmesa->hw.ctx.cmd[CTX_PP_CNTL] != p ) {
@@ -1002,7 +1017,6 @@ static void update_light( GLcontext *ctx )
    }
 
 
-/*     R200_STATECHANGE( rmesa, glt ); */
 
    if (ctx->Light.Enabled) {
       GLint p;

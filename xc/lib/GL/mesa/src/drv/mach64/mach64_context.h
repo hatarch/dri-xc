@@ -44,6 +44,8 @@
 
 #include "mach64_reg.h"
 
+#include "texmem.h"
+
 struct mach64_context;
 typedef struct mach64_context mach64ContextRec;
 typedef struct mach64_context *mach64ContextPtr;
@@ -133,7 +135,7 @@ typedef union mach64_vertex_t mach64Vertex, *mach64VertexPtr;
 #include "tnl_dd/t_dd_vertex.h"
 #undef TAG
 
-#endif
+#endif /* MACH64_NATIVE_VTXFMT */
 
 /* Subpixel offsets for window coordinates:
  * These are enough to fix most glean tests except polygonOffset.
@@ -156,7 +158,31 @@ typedef void (*mach64_line_func)( mach64ContextPtr,
 typedef void (*mach64_point_func)( mach64ContextPtr,
 				     mach64Vertex * );
 
+#if TEXMEM
+struct mach64_texture_object {
+   driTextureObject   base;
 
+   GLuint offset;
+
+   GLuint dirty;
+   GLuint age;
+
+   GLint widthLog2;
+   GLint heightLog2;
+   GLint maxLog2;
+
+   GLint hasAlpha;
+   GLint textureFormat;
+
+   /* Have to keep these separate due to how they are programmed.
+    * FIXME: Why don't we just use the tObj values?
+    */
+   GLboolean BilinearMin;
+   GLboolean BilinearMag;
+   GLboolean ClampS;
+   GLboolean ClampT;
+};
+#else
 struct mach64_texture_object {
    struct mach64_texture_object *next;
    struct mach64_texture_object *prev;
@@ -187,6 +213,7 @@ struct mach64_texture_object {
    GLboolean ClampS;
    GLboolean ClampT;
 };
+#endif
 
 typedef struct mach64_texture_object mach64TexObj, *mach64TexObjPtr;
 
@@ -231,11 +258,17 @@ struct mach64_context {
    /* Texture object bookkeeping
     */
    mach64TexObjPtr CurrentTexObj[2];
+#if TEXMEM
+   unsigned nr_heaps;
+   driTexHeap * texture_heaps[ R128_NR_TEX_HEAPS ];
+   driTextureObject swapped;
+#else
    mach64TexObj TexObjList[MACH64_NR_TEX_HEAPS];
    mach64TexObj SwappedOut;
    memHeap_t *texHeap[MACH64_NR_TEX_HEAPS];
-   GLint lastTexAge[MACH64_NR_TEX_HEAPS];
+   GLuint lastTexAge[MACH64_NR_TEX_HEAPS];
    GLint firstTexHeap, lastTexHeap;
+#endif
 
    /* Fallback rasterization functions
     */
@@ -301,6 +334,8 @@ struct mach64_context {
    /* VBI
     */
    GLuint vbl_seq;
+   GLuint vblank_flags;
+   GLuint do_irqs;
 };
 
 #define MACH64_CONTEXT(ctx)		((mach64ContextPtr)(ctx->DriverCtx))

@@ -148,7 +148,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].doubleBuffer	= FALSE;
 	       }
                pConfigs[i].stereo		= FALSE;
-               pConfigs[i].bufferSize		= 20;
+               pConfigs[i].bufferSize		= 16;
                if ( depth ) {
                   pConfigs[i].depthSize		= 16;
                } else {
@@ -162,11 +162,11 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                pConfigs[i].auxBuffers		= 0;
                pConfigs[i].level		= 0;
                if ( accum || stencil ) {
-                  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+                  pConfigs[i].visualRating	= GLX_SLOW_CONFIG;
                } else {
-                  pConfigs[i].visualRating	= GLX_NONE_EXT;
+                  pConfigs[i].visualRating	= GLX_NONE;
 	       }
-               pConfigs[i].transparentPixel	= 0;
+               pConfigs[i].transparentPixel	= GLX_NONE;
                pConfigs[i].transparentRed	= 0;
                pConfigs[i].transparentGreen	= 0;
                pConfigs[i].transparentBlue	= 0;
@@ -230,7 +230,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].accumRedSize	= 16;
                   pConfigs[i].accumGreenSize	= 16;
                   pConfigs[i].accumBlueSize	= 16;
-                  pConfigs[i].accumAlphaSize	= 0;
+                  pConfigs[i].accumAlphaSize	= 16;
                } else {
                   pConfigs[i].accumRedSize	= 0;
                   pConfigs[i].accumGreenSize	= 0;
@@ -243,7 +243,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].doubleBuffer	= FALSE;
 	       }
                pConfigs[i].stereo		= FALSE;
-               pConfigs[i].bufferSize		= 24;
+               pConfigs[i].bufferSize		= 32;
                if ( depth ) {
 		     pConfigs[i].depthSize	= 16;
                      pConfigs[i].stencilSize	= 8;
@@ -255,11 +255,11 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                pConfigs[i].auxBuffers		= 0;
                pConfigs[i].level		= 0;
                if ( accum ) {
-                  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+                  pConfigs[i].visualRating	= GLX_SLOW_CONFIG;
                } else {
-                  pConfigs[i].visualRating	= GLX_NONE_EXT;
+                  pConfigs[i].visualRating	= GLX_NONE;
 	       }
-               pConfigs[i].transparentPixel	= 0;
+               pConfigs[i].transparentPixel	= GLX_NONE;
                pConfigs[i].transparentRed	= 0;
                pConfigs[i].transparentGreen	= 0;
                pConfigs[i].transparentBlue	= 0;
@@ -413,6 +413,7 @@ static Bool GLINTDRIKernelInit( ScreenPtr pScreen )
    init.mmio1 = pGlintDRI->registers1.handle;
    init.mmio2 = pGlintDRI->registers2.handle;
    init.mmio3 = pGlintDRI->registers3.handle;
+   init.num_rast = pGlint->numMultiDevices;
 
    if (!pGlint->PCIMode) {
        init.pcimode = 0;

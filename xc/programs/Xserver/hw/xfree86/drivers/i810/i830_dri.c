@@ -249,7 +249,7 @@ I830InitVisualConfigs(ScreenPtr pScreen)
 		  pConfigs[i].accumRedSize = 16;
 		  pConfigs[i].accumGreenSize = 16;
 		  pConfigs[i].accumBlueSize = 16;
-		  pConfigs[i].accumAlphaSize = 16;
+		  pConfigs[i].accumAlphaSize = 0;
 	       } else {
 		  pConfigs[i].accumRedSize = 0;
 		  pConfigs[i].accumGreenSize = 0;
@@ -270,10 +270,10 @@ I830InitVisualConfigs(ScreenPtr pScreen)
 	       pConfigs[i].auxBuffers = 0;
 	       pConfigs[i].level = 0;
 	       if (stencil || accum)
-		  pConfigs[i].visualRating = GLX_SLOW_VISUAL_EXT;
+		  pConfigs[i].visualRating = GLX_SLOW_CONFIG;
 	       else
-		  pConfigs[i].visualRating = GLX_NONE_EXT;
-	       pConfigs[i].transparentPixel = 0;
+		  pConfigs[i].visualRating = GLX_NONE;
+	       pConfigs[i].transparentPixel = GLX_NONE;
 	       pConfigs[i].transparentRed = 0;
 	       pConfigs[i].transparentGreen = 0;
 	       pConfigs[i].transparentBlue = 0;
@@ -333,7 +333,7 @@ I830InitVisualConfigs(ScreenPtr pScreen)
 		  pConfigs[i].accumRedSize = 16;
 		  pConfigs[i].accumGreenSize = 16;
 		  pConfigs[i].accumBlueSize = 16;
-		  pConfigs[i].accumAlphaSize = 0;
+		  pConfigs[i].accumAlphaSize = 16;
 	       } else {
 		  pConfigs[i].accumRedSize = 0;
 		  pConfigs[i].accumGreenSize = 0;
@@ -357,11 +357,11 @@ I830InitVisualConfigs(ScreenPtr pScreen)
 	       pConfigs[i].auxBuffers = 0;
 	       pConfigs[i].level = 0;
 	       if (accum) {
-		  pConfigs[i].visualRating = GLX_SLOW_VISUAL_EXT;
+		  pConfigs[i].visualRating = GLX_SLOW_CONFIG;
 	       } else {
-		  pConfigs[i].visualRating = GLX_NONE_EXT;
+		  pConfigs[i].visualRating = GLX_NONE;
 	       }
-	       pConfigs[i].transparentPixel = 0;
+	       pConfigs[i].transparentPixel = GLX_NONE;
 	       pConfigs[i].transparentRed = 0;
 	       pConfigs[i].transparentGreen = 0;
 	       pConfigs[i].transparentBlue = 0;

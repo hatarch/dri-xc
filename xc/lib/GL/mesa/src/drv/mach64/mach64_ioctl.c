@@ -39,6 +39,8 @@
 
 #include "swrast/swrast.h"
 
+#include "vblank.h"
+
 #define MACH64_TIMEOUT        10 /* the DRM already has a timeout, so keep this small */
 
 
@@ -116,7 +118,7 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
    if ( !nbox )
       count = 0;
 
-   if ( nbox >= MACH64_NR_SAREA_CLIPRECTS )
+   if ( nbox > MACH64_NR_SAREA_CLIPRECTS )
       mmesa->dirty |= MACH64_UPLOAD_CLIPRECTS;
 
    if ( !count || !(mmesa->dirty & MACH64_UPLOAD_CLIPRECTS) ) {
@@ -260,40 +262,6 @@ static int mach64WaitForFrameCompletion( mach64ContextPtr mmesa )
    return wait;
 }
 
-static void mach64WaitForVBlank( mach64ContextPtr mmesa )
-{
-    drmVBlank vbl;
-    int ret;
-
-    if ( !mmesa->mach64Screen->irq )
-	return;
-
-    if ( getenv("LIBGL_SYNC_REFRESH") ) {
-	/* Wait until the next vertical blank */
-	vbl.request.type = DRM_VBLANK_RELATIVE;
-	vbl.request.sequence = 1;
-    } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
-	/* Wait for at least one vertical blank since the last call */
-	vbl.request.type = DRM_VBLANK_ABSOLUTE;
-	vbl.request.sequence = mmesa->vbl_seq + 1;
-    } else {
-	return;
-    }
-
-    UNLOCK_HARDWARE( mmesa );
-
-    if ((ret = drmWaitVBlank( mmesa->driFd, &vbl ))) {
-	fprintf(stderr, "%s: drmWaitVBlank returned %d, IRQs don't seem to be"
-		" working correctly.\nTry running with LIBGL_THROTTLE_REFRESH"
-		" and LIBL_SYNC_REFRESH unset.\n", __FUNCTION__, ret);
-	exit(1);
-    }
-
-    mmesa->vbl_seq = vbl.reply.sequence;
-
-    LOCK_HARDWARE( mmesa );
-}
-
 /* Copy the back color buffer to the front color buffer.
  */
 void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
@@ -301,6 +269,7 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
    mach64ContextPtr mmesa;
    GLint nbox, i, ret;
    XF86DRIClipRectPtr pbox;
+   GLboolean missed_target;
 
    assert(dPriv);
    assert(dPriv->driContextPriv);
@@ -335,7 +304,9 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
    }
 #endif
 
-   mach64WaitForVBlank( mmesa );
+   UNLOCK_HARDWARE( mmesa );
+   driWaitForVBlank( &mmesa->vbl_seq, mmesa->vblank_flags, &missed_target );
+   LOCK_HARDWARE( mmesa );
 
    /* use front buffer cliprects */
    nbox = dPriv->numClipRects;
@@ -739,7 +710,7 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    cx += mmesa->drawX;
    cy  = mmesa->drawY + dPriv->h - cy - ch;
 
-   /* HACK!!!
+   /* HACK?
     */
    if ( mmesa->dirty & ~MACH64_UPLOAD_CLIPRECTS ) {
       mach64EmitHwStateLocked( mmesa );

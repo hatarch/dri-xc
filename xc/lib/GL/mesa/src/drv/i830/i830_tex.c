@@ -283,7 +283,12 @@ static void i830TexEnv( GLcontext *ctx, GLenum target,
    case GL_TEXTURE_LOD_BIAS_EXT:
       {
          struct gl_texture_object *tObj = ctx->Texture.Unit[unit]._Current;
-         i830TextureObjectPtr t = (i830TextureObjectPtr) tObj->DriverData;
+         i830TextureObjectPtr t;
+	 if (!tObj) return;
+
+	 t = (i830TextureObjectPtr) tObj->DriverData;
+	 if (!t) return;
+
 	 i830ComputeLodBias(imesa, t, *param);
 	 /* Do a state change */
 	 if (t == imesa->CurrentTexObj[unit]) {

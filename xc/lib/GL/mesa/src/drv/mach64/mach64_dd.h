@@ -33,7 +33,6 @@
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void mach64DDInitExtensions( GLcontext *ctx );
 extern void mach64DDInitDriverFuncs( GLcontext *ctx );
 
 #endif

@@ -28,8 +28,10 @@
  *   Leif Delgass <ldelgass@retinalburn.net>
  */
 
-#ifndef __ATI_DRI__
-#define __ATI_DRI__
+#ifndef __ATIDRI_H__
+#define __ATIDRI_H__ 1
+
+#include "atiproto.h"
 
 /* DRI driver defaults */
 #define ATI_DEFAULT_AGP_SIZE     8 /* MB (must be a power of 2 and > 4MB) */
@@ -38,8 +40,8 @@
 
 #define ATI_AGP_MAX_MODE	 2
 
-extern Bool ATIDRIScreenInit( ScreenPtr pScreen );
-extern Bool ATIDRIFinishScreenInit( ScreenPtr pScreen );
-extern void ATIDRICloseScreen( ScreenPtr pScreen );
+extern Bool ATIDRIScreenInit       FunctionPrototype((ScreenPtr));
+extern Bool ATIDRIFinishScreenInit FunctionPrototype((ScreenPtr));
+extern void ATIDRICloseScreen      FunctionPrototype((ScreenPtr));
 
-#endif
+#endif /* __ATIDRI_H__ */

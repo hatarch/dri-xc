@@ -29,7 +29,7 @@
  */
 
 #ifndef __MACH64_COMMON_H__
-#define __MACH64_COMMON_H__
+#define __MACH64_COMMON_H__ 1
 
 /* WARNING: If you change any of these defines, make sure to change
  * the kernel include file as well (mach64_drm.h)
@@ -128,4 +128,4 @@ typedef struct {
    int *value;
 } drmMach64GetParam;
 
-#endif
+#endif /* __MACH64_COMMON_H__ */

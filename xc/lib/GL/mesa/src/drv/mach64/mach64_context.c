@@ -51,20 +51,34 @@
 #include "mach64_tris.h"
 #include "mach64_vb.h"
 
+#include "utils.h"
+#include "vblank.h"
 
 #ifndef MACH64_DEBUG
-int MACH64_DEBUG = (0
-/*		    | DEBUG_ALWAYS_SYNC */
-/*        	    | DEBUG_VERBOSE_API */
-/*  		    | DEBUG_VERBOSE_MSG */
-/*  		    | DEBUG_VERBOSE_LRU */
-/*  		    | DEBUG_VERBOSE_DRI */
-/*		    | DEBUG_VERBOSE_IOCTL */
-/*  		    | DEBUG_VERBOSE_PRIMS */
-/*  		    | DEBUG_VERBOSE_COUNT */
-/*  		    | DEBUG_NOWAIT */
-   );
+int MACH64_DEBUG = (0);
 #endif
+
+static const struct dri_debug_control debug_control[] =
+{
+    { "sync",   DEBUG_ALWAYS_SYNC },
+    { "api",    DEBUG_VERBOSE_API },
+    { "msg",    DEBUG_VERBOSE_MSG },
+    { "lru",    DEBUG_VERBOSE_LRU },
+    { "dri",    DEBUG_VERBOSE_DRI },
+    { "ioctl",  DEBUG_VERBOSE_IOCTL },
+    { "prims",  DEBUG_VERBOSE_PRIMS },
+    { "count",  DEBUG_VERBOSE_COUNT },
+    { "nowait", DEBUG_NOWAIT },
+    { NULL,    0 }
+};
+
+static const char * const card_extensions[] =
+{
+   "GL_ARB_multitexture",
+   "GL_SGIS_generate_mipmap",
+   NULL
+};
+
 
 /* Create the device specific context.
   */
@@ -76,45 +90,11 @@ GLboolean mach64CreateContext( const __GLcontextModes *glVisual,
    __DRIscreenPrivate *driScreen = driContextPriv->driScreenPriv;
    mach64ContextPtr mmesa;
    mach64ScreenPtr mach64Screen;
-   const char *debug;
    int i, heap;
 
-   MACH64_DEBUG = 0;
-
-   if ( (debug = getenv("DRI_MACH64_DEBUG")) ) {
-      if (strstr(debug, "all")) {
-	 MACH64_DEBUG = (0
-			 | DEBUG_ALWAYS_SYNC
-			 | DEBUG_VERBOSE_API
-			 | DEBUG_VERBOSE_MSG
-			 | DEBUG_VERBOSE_LRU
-			 | DEBUG_VERBOSE_DRI
-			 | DEBUG_VERBOSE_IOCTL
-			 | DEBUG_VERBOSE_PRIMS
-			 | DEBUG_VERBOSE_COUNT
-			 | DEBUG_NOWAIT
-			 );
-      } else {
-	 if (strstr(debug, "sync"))
-	    MACH64_DEBUG |= DEBUG_ALWAYS_SYNC;
-	 if (strstr(debug, "api"))
-	    MACH64_DEBUG |= DEBUG_VERBOSE_API;
-	 if (strstr(debug, "msg"))
-	    MACH64_DEBUG |= DEBUG_VERBOSE_MSG;
-	 if (strstr(debug, "lru"))
-	    MACH64_DEBUG |= DEBUG_VERBOSE_LRU;
-	 if (strstr(debug, "dri"))
-	    MACH64_DEBUG |= DEBUG_VERBOSE_DRI;
-	 if (strstr(debug, "ioctl"))
-	    MACH64_DEBUG |= DEBUG_VERBOSE_IOCTL;
-	 if (strstr(debug, "prims"))
-	    MACH64_DEBUG |= DEBUG_VERBOSE_PRIMS;
-	 if (strstr(debug, "count"))
-	    MACH64_DEBUG |= DEBUG_VERBOSE_COUNT;
-	 if (strstr(debug, "nowait"))
-	    MACH64_DEBUG |= DEBUG_NOWAIT;
-      }
-   }
+#if DO_DEBUG
+   MACH64_DEBUG = driParseDebugString(getenv("DRI_MACH64_DEBUG"), debug_control);
+#endif
 
    /* Allocate the mach64 context */
    mmesa = (mach64ContextPtr) CALLOC( sizeof(*mmesa) );
@@ -185,11 +165,7 @@ GLboolean mach64CreateContext( const __GLcontextModes *glVisual,
    ctx->Const.MaxTextureUnits = 2;
 
 #if ENABLE_PERF_BOXES
-   if ( getenv( "LIBGL_PERFORMANCE_BOXES" ) ) {
-      mmesa->boxes = 1;
-   } else {
-      mmesa->boxes = 0;
-   }
+   mmesa->boxes = ( getenv( "LIBGL_PERFORMANCE_BOXES" ) != NULL );
 #endif
 
    /* Allocate the vertex buffer
@@ -217,15 +193,20 @@ GLboolean mach64CreateContext( const __GLcontextModes *glVisual,
    _swrast_allow_pixel_fog( ctx, GL_FALSE );
    _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
+   driInitExtensions( ctx, card_extensions, GL_TRUE );
    mach64InitVB( ctx );
    mach64InitTriFuncs( ctx );
-   mach64DDInitExtensions( ctx );
    mach64DDInitDriverFuncs( ctx );
    mach64DDInitIoctlFuncs( ctx );
    mach64DDInitStateFuncs( ctx );
    mach64DDInitSpanFuncs( ctx );
    mach64DDInitTextureFuncs( ctx );
    mach64DDInitState( mmesa );
+
+   mmesa->do_irqs = (mmesa->mach64Screen->irq && !getenv("MACH64_NO_IRQS"));
+
+   mmesa->vblank_flags = (mmesa->do_irqs)
+      ? driGetDefaultVBlankFlags() : VBLANK_FLAG_NO_IRQ;
 
    driContextPriv->driverPrivate = (void *)mmesa;
 

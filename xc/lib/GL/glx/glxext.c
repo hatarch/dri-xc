@@ -145,6 +145,8 @@ int __glXDebug = 0;
 */
 int __glXCloseDisplay(Display *dpy, XExtCodes *codes);
 
+static GLboolean FillInVisuals( __GLXscreenConfigs * psc );
+
 /************************************************************************/
 
 /* Extension required boiler plate */
@@ -222,6 +224,13 @@ static void FreeScreenConfigs(__GLXdisplayPrivate *priv)
 	    Xfree((char*) psc->configs);
 	    if(psc->effectiveGLXexts)
 		Xfree(psc->effectiveGLXexts);
+
+	    if ( psc->old_configs != NULL ) {
+		Xfree( psc->old_configs );
+		psc->old_configs = NULL;
+		psc->numOldConfigs = 0;
+	    }
+
 	    psc->configs = 0;	/* NOTE: just for paranoia */
 	}
 
@@ -305,6 +314,295 @@ static Bool QueryVersion(Display *dpy, int opcode, int *major, int *minor)
     return GL_TRUE;
 }
 
+
+static GLboolean
+FillInVisuals( __GLXscreenConfigs * psc )
+{
+    int glx_visual_count;
+    int i;
+
+
+    glx_visual_count = 0;
+    for ( i = 0 ; i < psc->numConfigs ; i++ ) {
+	if ( (psc->configs[i].vid != GLX_DONT_CARE)
+	     && (psc->configs[i].sampleBuffers == 0)
+	     && (psc->configs[i].samples == 0)
+	     && (psc->configs[i].drawableType == GLX_WINDOW_BIT)
+	     && ((psc->configs[i].xRenderable == GL_TRUE)
+		 || (psc->configs[i].xRenderable == GLX_DONT_CARE)) ) {
+	    glx_visual_count++;
+	}
+    }
+
+    psc->old_configs = (__GLXvisualConfig *)
+	Xmalloc( sizeof( __GLXvisualConfig ) * glx_visual_count );
+    if ( psc->old_configs == NULL ) {
+	return GL_FALSE;
+    }
+
+    glx_visual_count = 0;
+    for ( i = 0 ; i < psc->numConfigs ; i++ ) {
+	if ( (psc->configs[i].vid != GLX_DONT_CARE)
+	     && (psc->configs[i].sampleBuffers == 0)
+	     && (psc->configs[i].samples == 0)
+	     && (psc->configs[i].drawableType == GLX_WINDOW_BIT)
+	     && ((psc->configs[i].xRenderable == GL_TRUE)
+		 || (psc->configs[i].xRenderable == GLX_DONT_CARE)) ) {
+	    (void) memcpy( & psc->old_configs[glx_visual_count],
+			   & psc->configs[i],
+			   sizeof( __GLXvisualConfig ) );
+	    glx_visual_count++;
+	}
+    }
+
+    psc->numOldConfigs = glx_visual_count;
+    return GL_TRUE;
+}
+
+
+void 
+__glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count, 
+				     const INT32 *bp, Bool tagged_only,
+				     Bool two_part_tags )
+{
+    int i;
+
+    if (!tagged_only) {
+	/* Copy in the first set of properties */
+	config->vid = *bp++;
+	config->class = *bp++;
+	config->rgba = *bp++;
+
+	config->redSize = *bp++;
+	config->greenSize = *bp++;
+	config->blueSize = *bp++;
+	config->alphaSize = *bp++;
+	config->accumRedSize = *bp++;
+	config->accumGreenSize = *bp++;
+	config->accumBlueSize = *bp++;
+	config->accumAlphaSize = *bp++;
+
+	config->doubleBuffer = *bp++;
+	config->stereo = *bp++;
+
+	config->bufferSize = *bp++;
+	config->depthSize = *bp++;
+	config->stencilSize = *bp++;
+	config->auxBuffers = *bp++;
+	config->level = *bp++;
+
+	count -= __GLX_MIN_CONFIG_PROPS;
+    }
+    else {
+	config->vid = (XID) GLX_DONT_CARE;
+	config->class = GLX_DONT_CARE;
+	config->rgba = GL_TRUE;
+
+	config->redSize = 0;
+	config->greenSize = 0;
+	config->blueSize = 0;
+	config->alphaSize = 0;
+	config->accumRedSize = 0;
+	config->accumGreenSize = 0;
+	config->accumBlueSize = 0;
+	config->accumAlphaSize = 0;
+
+	config->doubleBuffer = GLX_DONT_CARE;
+	config->stereo = GL_FALSE;
+
+	config->bufferSize = 0;
+	config->depthSize = 0;
+	config->stencilSize = 0;
+	config->auxBuffers = 0;
+	config->level = 0;
+    }
+
+    /*
+    ** Additional properties may be in a list at the end
+    ** of the reply.  They are in pairs of property type
+    ** and property value.
+    */
+    config->visualRating = GLX_NONE;
+    config->visualSelectGroup = 0;
+    config->transparentPixel = GLX_NONE;
+    config->transparentRed = GLX_DONT_CARE;
+    config->transparentGreen = GLX_DONT_CARE;
+    config->transparentBlue = GLX_DONT_CARE;
+    config->transparentAlpha = GLX_DONT_CARE;
+    config->transparentIndex = GLX_DONT_CARE;
+
+    config->drawableType = GLX_WINDOW_BIT;
+    config->renderType = (config->rgba) ? GLX_RGBA_BIT : GLX_COLOR_INDEX_BIT;
+    config->xRenderable = GLX_DONT_CARE;
+    config->fbconfigID = (GLXFBConfigID)(GLX_DONT_CARE);
+
+    config->maxPbufferWidth = 0;
+    config->maxPbufferHeight = 0;
+    config->maxPbufferPixels = 0;
+    config->optimalPbufferWidth = 0;
+    config->optimalPbufferHeight = 0;
+
+    config->sampleBuffers = 0;
+    config->samples = 0;
+    config->swapMethod = GLX_SWAP_UNDEFINED_OML;
+
+    for (i = 0; i < count; i += 2 ) {
+	switch(*bp++) {
+	  case GLX_RGBA:
+	    if ( two_part_tags ) {
+		config->rgba = *bp++;
+	    }
+	    else {
+		config->rgba = 1;
+	    }
+	    config->renderType = (config->rgba) ? GLX_RGBA_BIT : GLX_COLOR_INDEX_BIT;
+	    break;
+	  case GLX_BUFFER_SIZE:
+	    config->bufferSize = *bp++;
+	    break;
+	  case GLX_LEVEL:
+	    config->level = *bp++;
+	    break;
+	  case GLX_DOUBLEBUFFER:
+	    if ( two_part_tags ) {
+		config->doubleBuffer = *bp++;
+	    }
+	    else {
+		config->doubleBuffer = 1;
+	    }
+	    break;
+	  case GLX_STEREO:
+	    if ( two_part_tags ) {
+		config->stereo = *bp++;
+	    }
+	    else {
+		config->stereo = 1;
+	    }
+	    break;
+	  case GLX_AUX_BUFFERS:
+	    config->auxBuffers = *bp++;
+	    break;
+	  case GLX_RED_SIZE:
+	    config->redSize = *bp++;
+	    break;
+	  case GLX_GREEN_SIZE:
+	    config->greenSize = *bp++;
+	    break;
+	  case GLX_BLUE_SIZE:
+	    config->blueSize = *bp++;
+	    break;
+	  case GLX_ALPHA_SIZE:
+	    config->alphaSize = *bp++;
+	    break;
+	  case GLX_DEPTH_SIZE:
+	    config->depthSize = *bp++;
+	    break;
+	  case GLX_STENCIL_SIZE:
+	    config->stencilSize = *bp++;
+	    break;
+	  case GLX_ACCUM_RED_SIZE:
+	    config->accumRedSize = *bp++;
+	    break;
+	  case GLX_ACCUM_GREEN_SIZE:
+	    config->accumGreenSize = *bp++;
+	    break;
+	  case GLX_ACCUM_BLUE_SIZE:
+	    config->accumBlueSize = *bp++;
+	    break;
+	  case GLX_ACCUM_ALPHA_SIZE:
+	    config->accumAlphaSize = *bp++;
+	    break;
+	  case GLX_VISUAL_CAVEAT_EXT:
+	    config->visualRating = *bp++;    
+	    break;
+	  case GLX_X_VISUAL_TYPE: {
+		switch ( *bp ) {
+		  case GLX_TRUE_COLOR:
+		    config->class = TrueColor;   break;
+		  case GLX_DIRECT_COLOR:
+		    config->class = DirectColor; break;
+		  case GLX_PSEUDO_COLOR:
+		    config->class = PseudoColor; break;
+		  case GLX_STATIC_COLOR:
+		    config->class = StaticColor; break;
+		  case GLX_GRAY_SCALE:
+		    config->class = GrayScale;   break;
+		  case GLX_STATIC_GRAY:
+		    config->class = StaticGray;  break;
+		}
+
+		bp++;
+		break;
+	    }
+	  case GLX_TRANSPARENT_TYPE:
+	    config->transparentPixel = *bp++;    
+	    break;
+	  case GLX_TRANSPARENT_INDEX_VALUE:
+	    config->transparentIndex = *bp++;    
+	    break;
+	  case GLX_TRANSPARENT_RED_VALUE:
+	    config->transparentRed = *bp++;    
+	    break;
+	  case GLX_TRANSPARENT_GREEN_VALUE:
+	    config->transparentGreen = *bp++;    
+	    break;
+	  case GLX_TRANSPARENT_BLUE_VALUE:
+	    config->transparentBlue = *bp++;    
+	    break;
+	  case GLX_TRANSPARENT_ALPHA_VALUE:
+	    config->transparentAlpha = *bp++;    
+	    break;
+	  case GLX_VISUAL_ID:
+	    config->vid = *bp++;
+	    break;
+	  case GLX_DRAWABLE_TYPE:
+	    config->drawableType = *bp++;
+	    break;
+	  case GLX_RENDER_TYPE:
+	    config->renderType = *bp++;
+	    break;
+	  case GLX_X_RENDERABLE:
+	    config->xRenderable = *bp++;
+	    break;
+	  case GLX_FBCONFIG_ID:
+	    config->fbconfigID = *bp++;
+	    break;
+	  case GLX_MAX_PBUFFER_WIDTH:
+	    config->maxPbufferWidth = *bp++;
+	    break;
+	  case GLX_MAX_PBUFFER_HEIGHT:
+	    config->maxPbufferHeight = *bp++;
+	    break;
+	  case GLX_MAX_PBUFFER_PIXELS:
+	    config->maxPbufferPixels = *bp++;
+	    break;
+	  case GLX_OPTIMAL_PBUFFER_WIDTH_SGIX:
+	    config->optimalPbufferWidth = *bp++;
+	    break;
+	  case GLX_OPTIMAL_PBUFFER_HEIGHT_SGIX:
+	    config->optimalPbufferHeight = *bp++;
+	    break;
+	  case GLX_VISUAL_SELECT_GROUP_SGIX:
+	    config->visualSelectGroup = *bp++;
+	    break;
+	  case GLX_SWAP_METHOD_OML:
+	    config->swapMethod = *bp++;
+	    break;
+	  case GLX_SAMPLE_BUFFERS_SGIS:
+	    config->sampleBuffers = *bp++;
+	    break;
+	  case GLX_SAMPLES_SGIS:
+	    config->samples = *bp++;
+	    break;
+	  case None:
+	    return;
+	  default:
+	    break;
+	}
+    }
+}
+
+
 /*
 ** Allocate the memory for the per screen configs for each screen.
 ** If that works then fetch the per screen configs data.
@@ -312,11 +610,16 @@ static Bool QueryVersion(Display *dpy, int opcode, int *major, int *minor)
 static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 {
     xGLXGetVisualConfigsReq *req;
+    xGLXGetFBConfigsReq *fb_req;
+    xGLXVendorPrivateReq *vpreq;
+    xGLXGetFBConfigsSGIXReq *sgi_req;
     xGLXGetVisualConfigsReply reply;
     __GLXscreenConfigs *psc;
-    __GLXvisualConfig *config;
-    GLint i, j, k, nprops, screens;
+    __GLXFBConfig *config;
+    GLint i, j, nprops, screens;
     INT32 buf[__GLX_TOTAL_CONFIG], *props;
+    unsigned supported_request = 0;
+    unsigned prop_size;
 
     /*
     ** First allocate memory for the array of per screen configs.
@@ -329,31 +632,90 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
     memset(psc, 0, screens * sizeof(__GLXscreenConfigs));
     priv->screenConfigs = psc;
     
+    priv->serverGLXversion = __glXInternalQueryServerString(dpy,
+	priv->majorOpcode, 0, GLX_VERSION);
+    if ( priv->serverGLXversion == NULL ) {
+	FreeScreenConfigs(priv);
+	return GL_FALSE;
+    }
+
+    if ( atof( priv->serverGLXversion ) >= 1.3 ) {
+	supported_request = 1;
+    }
+
     /*
     ** Now fetch each screens configs structures.  If a screen supports
     ** GL (by returning a numVisuals > 0) then allocate memory for our
     ** config structure and then fill it in.
     */
     for (i = 0; i < screens; i++, psc++) {
-	/* Send the glXGetVisualConfigs request */
-	LockDisplay(dpy);
-	GetReq(GLXGetVisualConfigs,req);
-	req->reqType = priv->majorOpcode;
-	req->glxCode = X_GLXGetVisualConfigs;
-	req->screen = i;
-	if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
-	    /* Something is busted. Punt. */
-	    UnlockDisplay(dpy);
-	    SyncHandle();
-	    FreeScreenConfigs(priv);
-	    return GL_FALSE;
+	if ( supported_request != 1 ) {
+	    psc->serverGLXexts = __glXInternalQueryServerString(dpy,
+		priv->majorOpcode, i, GLX_EXTENSIONS);
+	    if ( strstr( psc->serverGLXexts, "GLX_SGIX_fbconfig" ) != NULL ) {
+		supported_request = 2;
+	    }
+	    else {
+		supported_request = 3;
+	    }
 	}
+
+
+	LockDisplay(dpy);
+	switch( supported_request ) {
+	    case 1:
+	    GetReq(GLXGetFBConfigs,fb_req);
+	    fb_req->reqType = priv->majorOpcode;
+	    fb_req->glxCode = X_GLXGetFBConfigs;
+	    fb_req->screen = i;
+	    if (_XReply(dpy, (xReply*) &reply, 0, False)) {
+		/* Something is busted. Punt. */
+		UnlockDisplay(dpy);
+	        FreeScreenConfigs(priv);
+		return GL_FALSE;
+	    }
+	    break;
+	    
+	    case 2:
+	    GetReqExtra(GLXVendorPrivate,
+			sz_xGLXGetFBConfigsSGIXReq-sz_xGLXVendorPrivateReq,vpreq);
+	    sgi_req = (xGLXGetFBConfigsSGIXReq *) vpreq;
+	    sgi_req->reqType = priv->majorOpcode;
+	    sgi_req->glxCode = X_GLXVendorPrivateWithReply;
+	    sgi_req->vendorCode = X_GLXvop_GetFBConfigsSGIX;
+	    sgi_req->screen = i;
+	    if (_XReply(dpy, (xReply*) &reply, 0, False)) {
+		/* Something is busted. Punt. */
+		UnlockDisplay(dpy);
+		FreeScreenConfigs(priv);
+		return GL_FALSE;
+	    }
+	    break;
+
+	    case 3:
+	    GetReq(GLXGetVisualConfigs,req);
+	    req->reqType = priv->majorOpcode;
+	    req->glxCode = X_GLXGetVisualConfigs;
+	    req->screen = i;
+	    if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
+		/* Something is busted. Punt. */
+		UnlockDisplay(dpy);
+		FreeScreenConfigs(priv);
+		return GL_FALSE;
+	    }
+	    break;
+ 	}
+
+	UnlockDisplay(dpy);
 	if (!reply.numVisuals) {
 	    /* This screen does not support GL rendering */
 	    UnlockDisplay(dpy);
 	    continue;
 	}
 
+	/* FIXME: Is the __GLX_MIN_CONFIG_PROPS test correct for
+	 * FIXME: FBconfigs? 
+	 */
 	/* Check number of properties */
 	nprops = reply.numProps;
 	if ((nprops < __GLX_MIN_CONFIG_PROPS) ||
@@ -366,8 +728,8 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	}
 
 	/* Allocate memory for our config structure */
-	psc->configs = (__GLXvisualConfig*)
-	    Xmalloc(reply.numVisuals * sizeof(__GLXvisualConfig));
+	psc->configs = (__GLXFBConfig*)
+	    Xmalloc(reply.numVisuals * sizeof(__GLXFBConfig));
 	psc->numConfigs = reply.numVisuals;
 	if (!psc->configs) {
 	    UnlockDisplay(dpy);
@@ -375,76 +737,27 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	    FreeScreenConfigs(priv);
 	    return GL_FALSE;
 	}
+
 	/* Allocate memory for the properties, if needed */
-	if (nprops <= __GLX_MIN_CONFIG_PROPS) {
-	    props = buf;
-	} else {
-	    props = (INT32 *) Xmalloc(nprops * __GLX_SIZE_INT32);
-	} 
+	prop_size = (supported_request == 3)
+	    ? nprops * __GLX_SIZE_INT32
+	    : nprops * __GLX_SIZE_INT32 * 2;
+
+	if (prop_size <= sizeof(buf)) {
+ 	    props = buf;
+ 	} else {
+	    props = (INT32 *) Xmalloc(prop_size);
+ 	} 
 
 	/* Read each config structure and convert it into our format */
 	config = psc->configs;
 	for (j = 0; j < reply.numVisuals; j++, config++) {
-	    INT32 *bp = props;
+	    _XRead(dpy, (char *)props, prop_size);
 
-	    _XRead(dpy, (char *)bp, nprops * __GLX_SIZE_INT32);
-
-	    /* Copy in the first set of properties */
-	    config->vid = *bp++;
-	    config->class = *bp++;
-	    config->rgba = *bp++;
-
-	    config->redSize = *bp++;
-	    config->greenSize = *bp++;
-	    config->blueSize = *bp++;
-	    config->alphaSize = *bp++;
-	    config->accumRedSize = *bp++;
-	    config->accumGreenSize = *bp++;
-	    config->accumBlueSize = *bp++;
-	    config->accumAlphaSize = *bp++;
-
-	    config->doubleBuffer = *bp++;
-	    config->stereo = *bp++;
-
-	    config->bufferSize = *bp++;
-	    config->depthSize = *bp++;
-	    config->stencilSize = *bp++;
-	    config->auxBuffers = *bp++;
-	    config->level = *bp++;
-
-	    /*
-	    ** Additional properties may be in a list at the end
-	    ** of the reply.  They are in pairs of property type
-	    ** and property value.
-	    */
-	    config->visualRating = GLX_NONE_EXT;
-	    config->transparentPixel = GL_FALSE;
-
-	    for (k = __GLX_MIN_CONFIG_PROPS; k < nprops; k+=2) {
-		switch(*bp++) {
-		  case GLX_VISUAL_CAVEAT_EXT:
-		    config->visualRating = *bp++;    
-		    break;
-		  case GLX_TRANSPARENT_TYPE_EXT:
-		    config->transparentPixel = *bp++;    
-		    break;
-		  case GLX_TRANSPARENT_INDEX_VALUE_EXT:
-		    config->transparentIndex = *bp++;    
-		    break;
-		  case GLX_TRANSPARENT_RED_VALUE_EXT:
-		    config->transparentRed = *bp++;    
-		    break;
-		  case GLX_TRANSPARENT_GREEN_VALUE_EXT:
-		    config->transparentGreen = *bp++;    
-		    break;
-		  case GLX_TRANSPARENT_BLUE_VALUE_EXT:
-		    config->transparentBlue = *bp++;    
-		    break;
-		  case GLX_TRANSPARENT_ALPHA_VALUE_EXT:
-		    config->transparentAlpha = *bp++;    
-		    break;
-		}
-	    }
+	    __glXInitializeVisualConfigFromTags( config, nprops, props,
+						 (supported_request != 3),
+						 GL_TRUE );
+	    config->screen = i;
 	}
 	if (props != buf) {
 	    Xfree((char *)props);
@@ -461,10 +774,17 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	    if (driver && driver->registerExtensionsFunc)
 		(*driver->registerExtensionsFunc)();
 	    /* screen initialization (bootstrap the driver) */
+
+	    if ( (psc->old_configs == NULL)
+		 && !FillInVisuals(psc) ) {
+		FreeScreenConfigs(priv);
+		return GL_FALSE;
+	    }
+			
 	    psc->driScreen.private =
 		(*(priv->driDisplay.createScreen[i]))(dpy, i, &psc->driScreen,
-						 psc->numConfigs,
-						 psc->configs);
+						 psc->numOldConfigs,
+						 psc->old_configs);
 	}
 #endif
     }

@@ -29,13 +29,13 @@
  */
 
 #ifndef __MACH64_SAREA_H__
-#define __MACH64_SAREA_H__
+#define __MACH64_SAREA_H__ 1
 
 /* WARNING: If you change any of these defines, make sure to change the
  * defines in the kernel file (mach64_drm.h)
  */
 #ifndef __MACH64_SAREA_DEFINES__
-#define __MACH64_SAREA_DEFINES__
+#define __MACH64_SAREA_DEFINES__ 1
 
 /* What needs to be changed for the current vertex buffer?
  * GH: We're going to be pedantic about this.  We want the card to do as
@@ -121,12 +121,6 @@ typedef struct {
 } mach64_context_regs_t;
 
 typedef struct {
-   unsigned char next, prev;	/* indices to form a circular LRU  */
-   unsigned char in_use;	/* owned by a client, or free? */
-   int age;			/* tracked by clients to update local LRU's */
-} mach64_tex_region_t;
-
-typedef struct {
    /* The channel for communication of state information to the kernel
     * on firing a vertex buffer.
     */
@@ -157,8 +151,8 @@ typedef struct {
     * no need to choose whether to kick out your own texture or someone
     * else's - simply eject them all in LRU order.
     */
-   mach64_tex_region_t texList[MACH64_NR_TEX_HEAPS][MACH64_NR_TEX_REGIONS+1];
-   int texAge[MACH64_NR_TEX_HEAPS];
+   drmTextureRegion texList[MACH64_NR_TEX_HEAPS][MACH64_NR_TEX_REGIONS+1];
+   unsigned int texAge[MACH64_NR_TEX_HEAPS];
 
    int ctxOwner;     /* last context to upload state */
 } ATISAREAPrivRec, *ATISAREAPrivPtr;

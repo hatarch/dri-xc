@@ -470,7 +470,7 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.vpt.cmd[VPT_SE_VPORT_ZSCALE]  = 0x00000000;
    rmesa->hw.vpt.cmd[VPT_SE_VPORT_ZOFFSET] = 0x00000000;
 
-   for (i = 0; i < 2; i++) { /* 2 texture units for now */
+   for ( i = 0 ; i < ctx->Const.MaxTextureUnits ; i++ ) {
       rmesa->hw.tex[i].cmd[TEX_PP_TXFILTER] = R200_BORDER_MODE_OGL;
       rmesa->hw.tex[i].cmd[TEX_PP_TXFORMAT] = 
          ((i << R200_TXFORMAT_ST_ROUTE_SHIFT) |  /* <-- note i */

@@ -2918,7 +2918,11 @@ static void R128InitCommonRegisters(R128SavePtr save, R128InfoPtr info)
     save->subpic_cntl        = 0;
     save->viph_control       = 0;
     save->i2c_cntl_1         = 0;
+#ifdef XF86DRI
+    save->gen_int_cntl       = info->gen_int_cntl;
+#else
     save->gen_int_cntl       = 0;
+#endif
     save->cap0_trig_cntl     = 0;
     save->cap1_trig_cntl     = 0;
     save->bus_cntl           = info->BusCntl;

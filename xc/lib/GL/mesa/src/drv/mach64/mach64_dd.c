@@ -36,12 +36,9 @@
 #include "mach64_dd.h"
 
 #include "context.h"
-#include "extensions.h"
-#if defined(USE_X86_ASM)
-#include "X86/common_x86_asm.h"
-#endif
+#include "utils.h"
 
-#define MACH64_DATE	"20030211"
+#define DRIVER_DATE	"20030502"
 
 /* Return the current color buffer size.
  */
@@ -63,49 +60,19 @@ static const GLubyte *mach64DDGetString( GLcontext *ctx, GLenum name )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    static GLubyte buffer[128];
+   unsigned   offset;
+   const char * card_name = "Mach64 [Rage Pro]";
+   GLuint agp_mode = mmesa->mach64Screen->IsPCI ? 0 :
+      mmesa->mach64Screen->AGPMode;
 
    switch ( name ) {
    case GL_VENDOR:
       return (GLubyte*)"Gareth Hughes, Leif Delgass, José Fonseca";
 
    case GL_RENDERER:
-      sprintf( (char*)buffer, "Mesa DRI Mach64 " MACH64_DATE " [Rage Pro]" );
-
-      /* Append any AGP-specific information.
-       */
-      if (!mmesa->mach64Screen->IsPCI) {
-	 switch (mmesa->mach64Screen->AGPMode) {
-	 case 1:
-	    strncat( buffer, " AGP 1x", 7 );
-	    break;
-	 case 2:
-	    strncat( buffer, " AGP 2x", 7 );
-	    break;
-	 }
-      }
-
-      /* Append any CPU-specific information.
-       */
-#ifdef USE_X86_ASM
-      if ( _mesa_x86_cpu_features ) {
-	 strncat( buffer, " x86", 4 );
-      }
-#ifdef USE_MMX_ASM
-      if ( cpu_has_mmx ) {
-	 strncat( buffer, "/MMX", 4 );
-      }
-#endif
-#ifdef USE_3DNOW_ASM
-      if ( cpu_has_3dnow ) {
-	 strncat( buffer, "/3DNow!", 7 );
-      }
-#endif
-#ifdef USE_SSE_ASM
-      if ( cpu_has_xmm ) {
-	 strncat( buffer, "/SSE", 4 );
-      }
-#endif
-#endif
+ 
+      offset = driGetRendererString( buffer, card_name, DRIVER_DATE,
+				     agp_mode );
       return (GLubyte *)buffer;
 
    default:
@@ -152,30 +119,6 @@ static void mach64DDFinish( GLcontext *ctx )
 
    mach64DDFlush( ctx );
    mach64WaitForIdle( mmesa );
-}
-
-/* Initialize the extensions supported by this driver.
- */
-void mach64DDInitExtensions( GLcontext *ctx )
-{
-   _mesa_enable_imaging_extensions( ctx );
-
-   /* Required for OpenGL 1.3 */
-   _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
-
-   if ( getenv("DRI_MACH64_OGL13") ) {
-      /* Extensions required for OpenGL 1.3, but implemented in software, if at all */
-      _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );      /* Fallback */
-      _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );      /* Fallback */
-      _mesa_enable_extension( ctx, "GL_ARB_multisample" );          /* No-op    */
-      _mesa_enable_extension( ctx, "GL_ARB_texture_border_clamp" ); /* Fallback */
-      _mesa_enable_extension( ctx, "GL_ARB_texture_compression" );  /* No-op    */
-      _mesa_enable_extension( ctx, "GL_ARB_texture_cube_map" );     /* Fallback */
-      _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );  /* Fallback */
-      _mesa_enable_extension( ctx, "GL_ARB_texture_env_combine" );  /* Fallback */
-      _mesa_enable_extension( ctx, "GL_EXT_texture_env_dot3" );     /* Fallback */
-      _mesa_enable_extension( ctx, "GL_ARB_texture_env_dot3" );     /* Fallback */
-   }
 }
 
 /* Initialize the driver's misc functions.

@@ -61,7 +61,7 @@ void mach64DestroyTexObj( mach64ContextPtr mmesa, mach64TexObjPtr t )
    if ( t->tObj && t->memBlock && mmesa ) {
       /* not a placeholder, so release from global LRU if necessary */
       int heap = t->heap;
-      mach64_tex_region_t *list = mmesa->sarea->texList[heap];
+      drmTextureRegion *list = mmesa->sarea->texList[heap];
       int log2sz = mmesa->mach64Screen->logTexGranularity[heap];
       int start = t->memBlock->ofs >> log2sz;
       int end = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;
@@ -115,7 +115,7 @@ void mach64SwapOutTexObj( mach64ContextPtr mmesa,
    if ( t->tObj && t->memBlock && mmesa ) {
       /* not a placeholder, so release from global LRU if necessary */
       int heap = t->heap;
-      mach64_tex_region_t *list = mmesa->sarea->texList[heap];
+      drmTextureRegion *list = mmesa->sarea->texList[heap];
       int log2sz = mmesa->mach64Screen->logTexGranularity[heap];
       int start = t->memBlock->ofs >> log2sz;
       int end = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;
@@ -175,7 +175,7 @@ void mach64PrintLocalLRU( mach64ContextPtr mmesa, int heap )
 
 void mach64PrintGlobalLRU( mach64ContextPtr mmesa, int heap )
 {
-   mach64_tex_region_t *list = mmesa->sarea->texList[heap];
+   drmTextureRegion *list = mmesa->sarea->texList[heap];
    int i, j;
 
    fprintf( stderr, "\nGlobal LRU, heap %d list %p:\n", heap, list );
@@ -203,7 +203,7 @@ void mach64PrintGlobalLRU( mach64ContextPtr mmesa, int heap )
 /* NOTE: This function is only called while holding the hardware lock */
 static void mach64ResetGlobalLRU( mach64ContextPtr mmesa, int heap )
 {
-   mach64_tex_region_t *list = mmesa->sarea->texList[heap];
+   drmTextureRegion *list = mmesa->sarea->texList[heap];
    int sz = 1 << mmesa->mach64Screen->logTexGranularity[heap];
    int i;
 
@@ -235,7 +235,7 @@ void mach64UpdateTexLRU( mach64ContextPtr mmesa,
 			 mach64TexObjPtr t )
 {
    int heap = t->heap;
-   mach64_tex_region_t *list = mmesa->sarea->texList[heap];
+   drmTextureRegion *list = mmesa->sarea->texList[heap];
    int log2sz = mmesa->mach64Screen->logTexGranularity[heap];
    int start = t->memBlock->ofs >> log2sz;
    int end = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;

@@ -1,5 +1,6 @@
 /* $XFree86$ */
-/*
+/**************************************************************************
+
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
 The Weather Channel (TM) funded Tungsten Graphics to develop the
@@ -25,7 +26,8 @@ IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*/
+
+**************************************************************************/
 
 /*
  * Authors:
@@ -276,7 +278,7 @@ static void r200SetVertexFormat( GLcontext *ctx, GLuint ind )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
 
    rmesa->swtcl.SetupIndex = ind;
-      
+
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
       tnl->Driver.Render.Interp = r200_interp_extras;
       tnl->Driver.Render.CopyPV = r200_copy_pv_extras;
@@ -860,6 +862,7 @@ static struct {
 
 #define RASTERIZE(x) r200RasterPrimitive( ctx, reduced_hw_prim[x] )
 #define RENDER_PRIMITIVE rmesa->swtcl.render_primitive
+#undef TAG
 #define TAG(x) x
 #include "tnl_dd/t_dd_unfilled.h"
 #undef IND

@@ -37,6 +37,10 @@
 #include "context.h"
 #include "imports.h"
 
+#include "utils.h"
+
+#include "glxextensions.h"
+
 /* Create the device specific screen private data struct.
  */
 static mach64ScreenRec *
@@ -47,7 +51,10 @@ mach64CreateScreen( __DRIscreenPrivate *driScreen )
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_DRI ) 
       fprintf( stderr, "mach64CreateScreen\n" );
-   
+
+   if ( ! driCheckDriDdxDrmVersions( driScreen, "Mach64", 4, 0, 6, 4, 1, 0 ) )
+      return NULL;
+
    /* Allocate the private area */
    mach64Screen = (mach64ScreenRec *) CALLOC( sizeof(*mach64Screen) );
    if ( !mach64Screen ) return NULL;
@@ -247,28 +254,6 @@ mach64InitDriver( __DRIscreenPrivate *driScreen )
 {
    driScreen->private = (void *) mach64CreateScreen( driScreen );
 
-   /* Check the DRI externsion version */
-   if ( driScreen->driMajor != 4 || driScreen->driMinor < 0 ) {
-      __driUtilMessage( "ATI DRI driver expected DRI version 4.0.x "
-                        "but got version %d.%d.%d",
-                        driScreen->driMajor, driScreen->driMinor, driScreen->driPatch );
-      return GL_FALSE;
-   }
-
-   /* Check that the DDX driver version is compatible */
-   if ( driScreen->ddxMajor != 6 ||
-	driScreen->ddxMinor < 4 ) {
-      __driUtilMessage( "ATI DRI driver expected DDX driver version 6.4.x but got version %d.%d.%d", driScreen->ddxMajor, driScreen->ddxMinor, driScreen->ddxPatch );
-      return GL_FALSE;
-   }
-
-   /* Check that the DRM driver version is compatible */
-   if ( driScreen->drmMajor != 1 ||
-	driScreen->drmMinor < 0 ) {
-      __driUtilMessage( "ATI DRI driver expected DRM driver version 1.0.x but got version %d.%d.%d", driScreen->drmMajor, driScreen->drmMinor, driScreen->drmPatch );
-      return GL_FALSE;
-   }
-
    if ( !driScreen->private ) {
       mach64DestroyScreen( driScreen );
       return GL_FALSE;
@@ -278,9 +263,22 @@ mach64InitDriver( __DRIscreenPrivate *driScreen )
 }
 
 
+/* This function is called by libGL.so as soon as libGL.so is loaded.
+ * This is where we register new extension functions with the dispatcher.
+ */
 void __driRegisterExtensions( void )
 {
-   /* See r200 driver for info */
+   PFNGLXENABLEEXTENSIONPROC glx_enable_extension;
+
+   if ( driCompareGLXAPIVersion( 20030317 ) >= 0 ) {
+      glx_enable_extension = (PFNGLXENABLEEXTENSIONPROC)
+	  glXGetProcAddress( "__glXEnableExtension" );
+
+      if ( glx_enable_extension != NULL ) {
+	 glx_enable_extension( "GLX_SGI_swap_control", GL_FALSE );
+	 glx_enable_extension( "GLX_MESA_swap_control", GL_FALSE );
+      }
+   }
 }
 
 

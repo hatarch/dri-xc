@@ -28,8 +28,8 @@
  *   Leif Delgass <ldelgass@retinalburn.net>
  */
 
-#ifndef __MACH64_DRI__
-#define __MACH64_DRI__
+#ifndef __MACH64_DRI_H__
+#define __MACH64_DRI_H__ 1
 
 #include "xf86drm.h"
 #include "mach64_common.h"
@@ -124,4 +124,4 @@ typedef struct {
    int logAgpTextureGranularity;
 } ATIDRIRec, *ATIDRIPtr;
 
-#endif
+#endif /* __MACH64_DRI_H__ */

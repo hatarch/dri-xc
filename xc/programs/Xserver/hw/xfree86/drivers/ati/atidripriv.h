@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_dripriv.h,v 1.1 2000/11/02 16:55:34 tsi Exp $ */
+/* $XFree86$ */ /* -*- mode: c; c-basic-offset: 3 -*- */
 /*
  * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
@@ -31,20 +31,18 @@
 /*
  * Authors:
  *   Gareth Hughes <gareth@valinux.com>
- *
+ *   Leif Delgass <ldelgass@retinalburn.net>
  */
 
-#ifndef __ATI_DRIPRIV_H__
-#define __ATI_DRIPRIV_H__
+#ifndef __ATIDRIPRIV_H__
+#define __ATIDRIPRIV_H__ 1
 
 #include "GL/glxint.h"
 #include "GL/glxtokens.h"
 
-#define ATI_MAX_DRAWABLES	256
+#include "atiproto.h"
 
-extern void GlxSetVisualConfigs( int nconfigs,
-				 __GLXvisualConfig *configs,
-				 void **configprivs );
+#define ATI_MAX_DRAWABLES	256
 
 typedef struct {
     /* Nothing here yet */
@@ -56,4 +54,6 @@ typedef struct {
     int dummy;
 } ATIDRIContextRec, *ATIDRIContextPtr;
 
-#endif
+extern void GlxSetVisualConfigs FunctionPrototype((int, __GLXvisualConfig *, void **));
+
+#endif /* __ATIDRIPRIV_H__ */

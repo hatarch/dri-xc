@@ -486,6 +486,9 @@ __GLapi *__glXNewIndirectAPI(void)
     glAPI->MultTransposeMatrixdARB = __indirect_glMultTransposeMatrixdARB;
     glAPI->MultTransposeMatrixfARB = __indirect_glMultTransposeMatrixfARB;
 
+    /* ARB 5. GL_ARB_multisample */
+    glAPI->SampleCoverageARB = __indirect_glSampleCoverageARB;
+
     /* ARB 14. GL_ARB_point_parameters */
     glAPI->PointParameterfEXT = __indirect_glPointParameterfARB;
     glAPI->PointParameterfvEXT = __indirect_glPointParameterfvARB;
@@ -508,6 +511,10 @@ __GLapi *__glXNewIndirectAPI(void)
     glAPI->WindowPos3fvMESA = __indirect_glWindowPos3fvARB;
     glAPI->WindowPos3ivMESA = __indirect_glWindowPos3ivARB;
     glAPI->WindowPos3svMESA = __indirect_glWindowPos3svARB;
+
+    /* 25. GL_SGIS_multisample */
+    glAPI->SampleMaskSGIS = __indirect_glSampleMaskSGIS;
+    glAPI->SamplePatternSGIS = __indirect_glSamplePatternSGIS;
 
     /* 268. GL_EXT_stencil_two_side */
     glAPI->ActiveStencilFaceEXT = __indirect_glActiveStencilFaceEXT;
