@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_driver.c,v 1.81 2002/01/14 18:02:58 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_driver.c,v 1.80 2002/01/04 21:22:34 tsi Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -56,6 +56,10 @@ in this Software without prior written authorization from the XFree86 Project.
 #define DPMS_SERVER
 #include "extensions/dpms.h"
 
+#ifdef XF86DRI
+#include "dri.h"
+#endif
+
 /*
  * Internals
  */
@@ -110,16 +114,6 @@ static void S3VProbeDDC(ScrnInfoPtr pScrn, int index);
  */
 static int pix24bpp = 0;
  
-#define S3VIRGE_NAME "S3VIRGE"
-#define S3VIRGE_DRIVER_NAME "s3virge"
-#define S3VIRGE_VERSION_NAME "1.8.3"
-#define S3VIRGE_VERSION_MAJOR   1
-#define S3VIRGE_VERSION_MINOR   8
-#define S3VIRGE_PATCHLEVEL      3
-#define S3VIRGE_DRIVER_VERSION ((S3VIRGE_VERSION_MAJOR << 24) | \
-				(S3VIRGE_VERSION_MINOR << 16) | \
-				S3VIRGE_PATCHLEVEL)
-
 /* 
  * This contains the functions needed by the server after loading the
  * driver module.  It must be supplied, and gets added the driver list by
@@ -209,7 +203,10 @@ typedef enum {
    OPTION_ROTATE,
    OPTION_FB_DRAW,
    OPTION_MX_CR3A_FIX,
-   OPTION_XVIDEO
+   OPTION_XVIDEO,
+   OPTION_DRI,
+   OPTION_DRI_BACKBUFFER,
+   OPTION_DRI_TEXBUFFER
 } S3VOpts;
 
 static const OptionInfoRec S3VOptions[] =
@@ -217,33 +214,35 @@ static const OptionInfoRec S3VOptions[] =
   /*    int token, const char* name, OptionValueType type,
 	ValueUnion value, Bool found.
   */
-   { OPTION_SLOW_EDODRAM, 	"slow_edodram",	OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_SLOW_DRAM, 		"slow_dram",	OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_FAST_DRAM, 		"fast_dram",	OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_FPM_VRAM, 		"fpm_vram",	OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_PCI_BURST, 		"pci_burst",	OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_FIFO_CONSERV, 	"fifo_conservative", OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_FIFO_MODERATE, 	"fifo_moderate", OPTV_BOOLEAN, 	{0}, FALSE },
-   { OPTION_FIFO_AGGRESSIVE, 	"fifo_aggressive", OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_PCI_RETRY, 		"pci_retry",	OPTV_BOOLEAN,	{0}, FALSE  },
-   { OPTION_NOACCEL, 		"NoAccel",	OPTV_BOOLEAN,	{0}, FALSE  },
-   { OPTION_EARLY_RAS_PRECHARGE, "early_ras_precharge",	OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_SLOW_EDODRAM, 	"slow_edodram",		OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_SLOW_DRAM, 		"slow_dram",		OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_FAST_DRAM, 		"fast_dram",		OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_FPM_VRAM, 		"fpm_vram",			OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_PCI_BURST, 		"pci_burst",		OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_FIFO_CONSERV, 	"fifo_conservative", OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_FIFO_MODERATE, 	"fifo_moderate", 	OPTV_BOOLEAN, 	{0}, FALSE },
+   { OPTION_FIFO_AGGRESSIVE, "fifo_aggressive", OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_PCI_RETRY, 		"pci_retry",		OPTV_BOOLEAN,	{0}, FALSE  },
+   { OPTION_NOACCEL, 		"NoAccel",			OPTV_BOOLEAN,	{0}, FALSE  },
+   { OPTION_EARLY_RAS_PRECHARGE, "early_ras_precharge", OPTV_BOOLEAN, {0}, FALSE },
    { OPTION_LATE_RAS_PRECHARGE, "late_ras_precharge", OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_LCD_CENTER, 	"lcd_center", 	OPTV_BOOLEAN, 	{0}, FALSE },
-   { OPTION_LCDCLOCK, 		"set_lcdclk", 	OPTV_INTEGER, 	{0}, FALSE },
-   { OPTION_MCLK, 		"set_mclk", 	OPTV_FREQ, 	{0}, FALSE },
-   { OPTION_REFCLK, 		"set_refclk", 	OPTV_FREQ, 	{0}, FALSE },
-   { OPTION_SHOWCACHE,		"show_cache",   OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_HWCURSOR,		"HWCursor",     OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_SWCURSOR,		"SWCursor",     OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_SHADOW_FB,          "ShadowFB",	OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_ROTATE, 	        "Rotate",	OPTV_ANYSTR,	{0}, FALSE },
-   { OPTION_FB_DRAW,            "UseFB",	OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_MX_CR3A_FIX,        "mxcr3afix",	OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_XVIDEO,             "XVideo",	OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_LCD_CENTER,		"lcd_center", 		OPTV_BOOLEAN, 	{0}, FALSE },
+   { OPTION_LCDCLOCK,		"set_lcdclk", 		OPTV_INTEGER, 	{0}, FALSE },
+   { OPTION_MCLK,			"set_mclk", 		OPTV_FREQ,		{0}, FALSE },
+   { OPTION_REFCLK, 		"set_refclk", 		OPTV_FREQ, 		{0}, FALSE },
+   { OPTION_SHOWCACHE,		"show_cache",   	OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_HWCURSOR,		"HWCursor",     	OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_SWCURSOR,		"SWCursor",     	OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_SHADOW_FB,		"ShadowFB",			OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_ROTATE,			"Rotate",			OPTV_ANYSTR,	{0}, FALSE },
+   { OPTION_FB_DRAW,		"UseFB",			OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_MX_CR3A_FIX,	"mxcr3afix",		OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_XVIDEO,			"XVideo",			OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_DRI,			"DRI",          	OPTV_BOOLEAN,  	{0}, FALSE },
+   { OPTION_DRI_BACKBUFFER,	"backbuffer_size",	OPTV_INTEGER,	{0}, FALSE },
+   { OPTION_DRI_TEXBUFFER,	"texbuffer_size",	OPTV_INTEGER,   {0}, FALSE },
    {-1, NULL, OPTV_NONE,	{0}, FALSE}
 };
-
 
 /*
  * Lists of symbols that may/may not be required by this driver.
@@ -350,6 +349,46 @@ static const char *cfbSymbols[] = {
     NULL
 };
 
+#ifdef XF86DRI
+static const char *drmSymbols[] = {
+   "drmAddBufs",
+   "drmAddMap",
+/*
+ * "drmAgpAcquire",
+ * "drmAgpAlloc",
+ * "drmAgpBind",
+ * "drmAgpEnable",
+ * "drmAgpFree",
+ * "drmAgpRelease",
+ *                   */
+   "drmCtlInstHandler",
+   "drmGetInterruptFromBusID",
+   "drmFreeVersion",
+   "drmGetVersion",
+   "drmMapBufs",
+   "drmUnmapBufs",
+   "drmS3VCleanupDma",
+   "drmS3VInitDma",
+   "drmS3VTest", /* FIXME */
+   NULL
+};
+
+static const char *driSymbols[] = {
+   "DRICloseScreen",
+   "DRICreateInfoRec",
+   "DRIDestroyInfoRec",
+   "DRIFinishScreenInit",
+   "DRIGetDrawableIndex",
+   "DRIGetSAREAPrivate", /* FIXME */
+   "DRILock",
+   "DRIQueryVersion",
+   "DRIScreenInit",
+   "DRIUnlock",
+   "GlxSetVisualConfigs",
+   NULL
+};
+#endif
+
 #ifdef XFree86LOADER
 
 static MODULESETUPPROTO(s3virgeSetup);
@@ -367,6 +406,17 @@ static XF86ModuleVersionInfo S3VVersRec =
     MOD_CLASS_VIDEODRV,
     {0, 0, 0, 0}
 };
+
+/* Compute log base 2 of val. */
+int S3VMinBits(int val)
+{
+   int bits;
+
+   if (!val) return 1;
+      for (bits = 0; val; val >>= 1, ++bits);
+      
+   return bits;
+}
 
 
 /*
@@ -397,7 +447,11 @@ s3virgeSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols,
 			  ramdacSymbols, ddcSymbols, i2cSymbols,
 			  int10Symbols, vbeSymbols, shadowSymbols, 
-			  fbSymbols, NULL);
+			  fbSymbols,
+#ifdef XF86DRI
+                          drmSymbols, driSymbols,
+#endif
+			  NULL);
 			  
 	/*
 	 * The return value must be non-NULL on success even though there
@@ -683,6 +737,7 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
 	return FALSE;
     }
     ps3v = S3VPTR(pScrn);
+    ps3v->cpp = pScrn->bitsPerPixel/8;
 
     /* Collect all of the relevant option flags (fill in pScrn->options) */
     xf86CollectOptions(pScrn, NULL);
@@ -1572,7 +1627,78 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
 	break;
       }
 
-    return TRUE;
+/* DRI Memory manager setup */
+#ifdef XF86DRI
+
+   if (!xf86GetOptValInteger(ps3v->Options,
+      OPTION_DRI_BACKBUFFER, &ps3v->bufferSize)
+      || !xf86GetOptValInteger(ps3v->Options,
+      OPTION_DRI_TEXBUFFER, &ps3v->texSize)) {
+
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+         "*** using default video mem config\n");
+
+      /* hard coded for optimal performance at 16 bit */
+      if (ps3v->videoRamKbytes == 2048) {
+         ps3v->texSize = 248 * 1024;
+         ps3v->bufferSize = 512 * 400 * 2;
+      }
+      else if (ps3v->videoRamKbytes == 4096) {
+         ps3v->texSize = 640 * 1024; /* a bit more than 2 tex 256*256*32 */
+         ps3v->bufferSize = 800 * 600 * 2; /* 1 back + 1 depth */
+         /* bufferSize = 640 * 480 * 2;*/ /* 1 back + 1 depth + 1 lightmap */
+      }
+   } else {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+         "*** using XF86Config video mem config\n");
+   }
+
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+      "ps3v->videoRambytes =%i\n", ps3v->videoRambytes);
+
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+      "ps3v->bufferSize = %i\n", ps3v->bufferSize);
+
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+      "ps3v->texSize = %i\n", ps3v->texSize);
+
+      /* Reserve space for hw cursor */
+   ps3v->FBCursorOffset = ps3v->videoRambytes - 1024;
+   /* FIXME: alignment */
+
+      /* Reserve space for textures */
+   ps3v->texOffset = ((ps3v->FBCursorOffset - ps3v->texSize)
+                     + S3V_BUFFER_ALIGN) & ~(CARD32)S3V_BUFFER_ALIGN;
+
+      /* Reserve space for the shared depth buffer */
+   ps3v->depthOffset = ((ps3v->texOffset - ps3v->bufferSize)
+                       + S3V_BUFFER_ALIGN) & ~(CARD32)S3V_BUFFER_ALIGN;
+   ps3v->depthPitch = pScrn->displayWidth * ps3v->cpp;
+
+      /* Reserve space for the shared back buffer */
+   ps3v->backOffset = ((ps3v->depthOffset - ps3v->bufferSize)
+                      + S3V_BUFFER_ALIGN) & ~(CARD32)S3V_BUFFER_ALIGN;
+   ps3v->backPitch = pScrn->displayWidth * ps3v->cpp;
+   
+   ps3v->frontOffset = 0;
+   ps3v->frontPitch = pScrn->displayWidth * ps3v->cpp;
+
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+      "Reserved back buffer at offset 0x%x\n", ps3v->backOffset);
+      
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+      "Reserved depth buffer at offset 0x%x\n", ps3v->depthOffset);
+      
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+      "Reserved %d kb for textures at offset 0x%x\n",
+      ps3v->texSize/1024, ps3v->texOffset);
+
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+      "Reserved hw cursor at offset 0x%x\n", ps3v->FBCursorOffset);
+
+#endif
+
+   return TRUE;
 }
 
 
@@ -1592,9 +1718,23 @@ S3VEnterVT(int scrnIndex, int flags)
 /*      ScreenPtr pScreen = xf86Screens[scrnIndex]->pScreen; */
     /*vgaHWPtr hwp = VGAHWPTR(pScrn);*/
 
+#ifdef XF86DRI
+    S3VPtr ps3v = S3VPTR(pScrn);
+#endif
+
     PVERB5("	S3VEnterVT\n");
     /*vgaHWUnlockMMIO(hwp);*/
-    				/* Enable MMIO and map memory */
+
+#ifdef XF86DRI
+    if (ps3v->directRenderingEnabled) {
+        if (DEBUG_VERBOSE_DRI)
+            ErrorF("calling dri unlock\n");
+        DRIUnlock( screenInfo.screens[scrnIndex] );
+        ps3v->LockHeld = 0;
+    }
+#endif
+
+/* Enable MMIO and map memory */
 #ifdef unmap_always
     S3VMapMem(pScrn);
 #endif
@@ -2413,6 +2553,7 @@ S3VMapMem(ScrnInfoPtr pScrn)
   
   pScrn->memPhysBase = ps3v->PciInfo->memBase[0];
   pScrn->fbOffset = 0;
+  ps3v->FBOffset = pScrn->fbOffset;
 
   				/* Set up offset to hwcursor memory area */
   				/* It's a 1K chunk at the end of the frame buffer */
@@ -2482,6 +2623,7 @@ S3VScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 {
   ScrnInfoPtr pScrn;
   S3VPtr ps3v;
+  MessageType driFrom = X_DEFAULT;
   int ret;
   
   PVERB5("	S3VScreenInit\n");
@@ -2544,13 +2686,67 @@ S3VScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    return FALSE;
   }
 
+#ifdef XF86DRI
+/*
+ * Setup DRI after visuals have been established, but before cfbScreenInit
+ * is called.   cfbScreenInit will eventually call into the drivers
+ * InitGLXVisuals call back.
+ */
+
+  if (!xf86ReturnOptValBool(ps3v->Options, OPTION_DRI, TRUE)) {
+    xf86DrvMsg(scrnIndex, X_INFO, "UUUUAAAARRRRGGGGHHHH!!!\n");
+    ps3v->directRenderingEnabled = FALSE;
+    driFrom = X_CONFIG;
+  } else {
+    ps3v->directRenderingEnabled = S3VDRIScreenInit(pScreen);
+  }
+#else
+  ps3v->directRenderingEnabled = FALSE;
+#endif
+
   ret = S3VInternalScreenInit(scrnIndex, pScreen);
 
   if (!ret)
     return FALSE;
-      
+
+#ifdef USE_FB
+  fbPictureInit (pScreen, 0, 0);
+#endif
+
   xf86SetBlackWhitePixels(pScreen);
-	 
+
+/* Memory manager setup */
+#ifdef XF86DRI
+  if (ps3v->directRenderingEnabled) {
+
+  /* allocate DRI framebuf mem */
+     BoxRec MemBox;
+     int width_bytes = (pScrn->displayWidth * ps3v->cpp);
+     int total;
+     int scanlines;
+
+     xf86DrvMsg(scrnIndex, X_INFO,
+        "ps3v->videoRamKbytes = %i\n", ps3v->videoRamKbytes);
+
+     /* we can share back & depth buffers mem with 2d gfx, not tex mem */
+     total = ps3v->videoRambytes - ps3v->texSize;
+     scanlines = ps3v->videoRambytes / width_bytes;
+
+     if (scanlines > 2047) scanlines = 2047;
+
+     xf86DrvMsg(scrnIndex, X_INFO,
+        "Memory manager: ps3v->backOffset = %i; width_bytes = %i;"
+		"scanlines = %i\n", ps3v->backOffset, width_bytes, scanlines);
+
+     MemBox.x1 = 0;
+     MemBox.y1 = 0;
+     MemBox.x2 = pScrn->displayWidth;
+     MemBox.y2 = scanlines;
+
+     /* FIXME: not using xf86AllocateOffscreenArea. Am I wrong? */
+  }
+#endif
+
   if (pScrn->bitsPerPixel > 8) {
     	VisualPtr visual;
 					/* Fixup RGB ordering */
@@ -2567,10 +2763,6 @@ S3VScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	}
   }
 
-  /* must be after RGB ordering fixed */
-  if (ps3v->UseFB)
-    fbPictureInit (pScreen, 0, 0);
-    
   	      				/* Initialize acceleration layer */
   if (!ps3v->NoAccel) {
     if(pScrn->bitsPerPixel == 32) {
@@ -2663,7 +2855,22 @@ S3VScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #else
     S3VInitVideo(pScreen);
 #endif
- 
+
+#ifdef XF86DRI
+  if (ps3v->directRenderingEnabled) {
+  /* Now that mi, cfb, drm and others have done their thing,
+   * complete the DRI setup.
+   */
+    ps3v->directRenderingEnabled = S3VDRIFinishScreenInit(pScreen);
+  }
+#endif
+
+  if (ps3v->directRenderingEnabled) {
+    xf86DrvMsg(pScrn->scrnIndex, driFrom, "Direct rendering enabled\n");
+  } else {
+    xf86DrvMsg(pScrn->scrnIndex, driFrom, "Direct rendering disabled\n");
+  }
+  
     /* Report any unused options (only for the first generation) */
   if (serverGeneration == 1) {
     xf86ShowUnusedOptions(pScrn->scrnIndex, pScrn->options);
@@ -2848,6 +3055,13 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
    if(!vgaHWInit (pScrn, mode))
       return FALSE;
+
+#ifdef XF86DRI
+   if (ps3v->directRenderingEnabled) {
+      DRILock(screenInfo.screens[pScrn->scrnIndex], 0);
+      ps3v->LockHeld = 1;
+   }
+#endif
       
    /* Now we fill in the rest of the stuff we need for the virge */
    /* Start with MMIO, linear addr. regs */
@@ -3090,7 +3304,9 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	   sr8 = VGAIN8(0x3c5);
 	   VGAOUT8(0x3c5, 0x06);
 	   VGAOUT8(0x3c4, 0x31);
+	   ps3v->panelWasOn = FALSE;
 	   if (VGAIN8(0x3c5) & 0x10) { /* LCD on */
+	     ps3v->panelWasOn = TRUE;
 	     if (!ps3v->LCDClk) {  /* entered only once for first mode */
 	       int h_lcd, v_lcd;
 	       VGAOUT8(0x3c4, 0x61);
@@ -3470,6 +3686,13 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
    					/* Adjust the viewport */
    S3VAdjustFrame(pScrn->scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
+#ifdef XF86DRI
+   if (ps3v->directRenderingEnabled) {
+      DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+      ps3v->LockHeld = 0;
+   }
+#endif
+
    return TRUE;
 }
 
@@ -3498,6 +3721,13 @@ S3VCloseScreen(int scrnIndex, ScreenPtr pScreen)
       vgaHWLock(hwp);
       S3VUnmapMem(pScrn);
   }
+
+#ifdef XF86DRI
+   if (ps3v->directRenderingEnabled) {
+      S3VDRICloseScreen(pScreen);
+      ps3v->directRenderingEnabled=FALSE;
+   }
+#endif
 
   if (ps3v->AccelInfoRec)
     XAADestroyInfoRec(ps3v->AccelInfoRec);
@@ -3886,7 +4116,8 @@ S3VDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
 			     int flags)
 {
   S3VPtr ps3v;
-  unsigned char sr8 = 0x0, srd = 0x0;
+  unsigned char sr8 = 0x0, srd = 0x0, srd_in, sr31 = 0x0;
+  char modestr[][40] = { "On","Standby","Suspend","Off" };
 
   ps3v = S3VPTR(pScrn);
   
@@ -3897,16 +4128,37 @@ S3VDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
   sr8 |= 0x6;
   VGAOUT8(0x3c5, sr8);
 
+  /* Read LCD panel state */
+  if (S3_ViRGE_MX_SERIES(ps3v->Chipset))
+    {
+      VGAOUT8(0x3c4, 0x31);
+      sr31 = VGAIN8(0x3c5);
+      if (sr31 & 0x10) 
+	{
+	  /* LCD on */
+	  ps3v->ModeReg.dpms_SR31_save = sr31;
+	  sr31 &= ~0x10;
+	}
+    }
+
   /* load SRD */
   VGAOUT8(0x3c4, 0x0d);
   srd = VGAIN8(0x3c5);
   
+  srd_in = srd;
+
   srd &= 0x03; /* clear the sync control bits of srd */
-  
+
   switch (PowerManagementMode) {
   case DPMSModeOn:
     /* Screen: On; HSync: On, VSync: On */
+    /* no srd change */
+
+    /* MX panel - On */
+    if( ps3v->panelWasOn )
+      sr31 = ps3v->ModeReg.dpms_SR31_save;
     break;
+
   case DPMSModeStandby:
     /* Screen: Off; HSync: Off, VSync: On */
     srd |= 0x10;
@@ -3926,6 +4178,18 @@ S3VDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
 
   VGAOUT8(0x3c4, 0x0d);
   VGAOUT8(0x3c5, srd);
+
+  /* Set LCD panel state */
+  if (S3_ViRGE_MX_SERIES(ps3v->Chipset))
+    {
+      VGAOUT8(0x3c4, 0x31);
+      VGAOUT8(0x3c5, sr31);
+    }
+
+  /* kjb cep */
+  xf86ErrorFVerb(/*VERBLEV*/ 1, "Power Manag: set:%s srd: %x,%x\n", 
+		 modestr[PowerManagementMode], srd_in, srd);
+  
 
   return;
 }

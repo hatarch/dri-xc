@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v.h,v 1.29 2001/11/21 22:43:00 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v.h,v 1.28 2001/10/28 03:33:46 tsi Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -85,6 +85,31 @@ in this Software without prior written authorization from the XFree86 Project.
 #include "Xv.h"
 #include "fourcc.h"
 
+/* DRI */
+
+#ifdef XF86DRI
+#include "xf86drm.h"
+#include "sarea.h"
+#define _XF86DRI_SERVER_
+#include "xf86dri.h"
+#include "dri.h"
+#include "GL/glxint.h"
+#include "s3v_dri.h"
+#endif
+
+/* we need this in s3v_dri.c too, so I moved it to s3v.h - max */
+#define S3VIRGE_NAME "S3VIRGE"
+#define S3VIRGE_DRIVER_NAME "s3virge"
+#define S3VIRGE_VERSION_NAME "2.0.0"
+#define S3VIRGE_VERSION_MAJOR   2
+#define S3VIRGE_VERSION_MINOR   0
+#define S3VIRGE_PATCHLEVEL      0
+#define S3VIRGE_DRIVER_VERSION ((S3VIRGE_VERSION_MAJOR << 24) | \
+                (S3VIRGE_VERSION_MINOR << 16) | \
+                S3VIRGE_PATCHLEVEL)
+
+#define S3V_BUFFER_ALIGN 0x00000fff /* or 0x000003ff */
+
 #ifndef _S3V_VGAHWMMIO_H
 #define _S3V_VGAHWMMIO_H
 
@@ -132,7 +157,7 @@ void S3VGEReset(ScrnInfoPtr pScrn, int from_timeout, int line, char *file);
 typedef struct {      
    unsigned char SR08, SR0A, SR0F;
    unsigned char SR10, SR11, SR12, SR13, SR15, SR18; /* SR9-SR1C, ext seq. */
-   unsigned char SR29;
+   unsigned char SR29, dpms_SR31_save;
    unsigned char SR54, SR55, SR56, SR57;
    unsigned char Clock;
    unsigned char s3DacRegs[0x101];
@@ -203,7 +228,7 @@ typedef struct tagS3VRec {
   Bool 		STREAMSRunning;
   /* Compatibility variables */
   int 		vgaCRIndex, vgaCRReg;
-  int 		Width, Bpp,Bpl, ScissB;   
+  int 		Width, Bpp,Bpl, ScissB, cpp;   
   /* XAA */
   unsigned 		PlaneMask;
   int 		bltbug_width1, bltbug_width2;
@@ -224,6 +249,9 @@ typedef struct tagS3VRec {
   unsigned char *	FBStart;
   /* Cursor storage location */
   CARD32			FBCursorOffset;
+  /* For S3VSelectBuffer */
+    CARD32                        FBOffset;
+    
   /* Saved CR53 value */
   unsigned char	EnableMmioCR53;
   /* Extended reg unlock storage */
@@ -246,6 +274,8 @@ typedef struct tagS3VRec {
   int			LCDClk;
   /* MX reference clock scale		*/
   double refclk_fact;
+  /* LCD panel on flag */
+  Bool                  panelWasOn;
   /* Limit the number of errors	*/
   /* printed using a counter 	*/
   int			GEResetCnt;
@@ -318,14 +348,105 @@ typedef struct tagS3VRec {
 
     /* Used by ViRGE driver, but generic -end- */
   
-  
+    /* DRI */
+
+   Bool directRenderingEnabled; /* false if XF86DRI not defined. */
+
+#ifdef XF86DRI
+   int                LockHeld;
+   DRIInfoPtr         pDRIInfo;
+   int                drmFD;
+   int                numVisualConfigs;
+   __GLXvisualConfig* pVisualConfigs;
+   S3VConfigPrivPtr   pVisualConfigsPriv;
+   
+   int                irq;
+
+   drmSize            registerSize;     /* == S3V_MMIO_REGSIZE */
+   drmHandle          registerHandle;   
+   
+   drmSize            pciSize;
+   drmHandle          pciMemHandle;
+   
+   drmSize            frontSize;    /* == videoRambytes */
+   drmHandle          frontHandle;
+   unsigned long      frontOffset;  /* == fbOffset */
+   int                frontPitch;
+   unsigned char      *front;
+
+   unsigned int       bufferSize; /* size of depth/back buffer */
+
+   drmSize            backSize;
+   drmHandle          backHandle;
+   unsigned long      backOffset;
+   int                backPitch;
+   unsigned char      *back;
+
+   drmSize            depthSize;
+   drmHandle          depthHandle;
+   unsigned long      depthOffset;
+   int                depthPitch;
+   unsigned char      *depth;
+
+   drmSize            texSize;
+   drmHandle          texHandle;
+   unsigned long      texOffset;
+   int                texPitch;
+   unsigned char      *tex;
+
+   drmSize            dmaBufSize;               /* Size of buffers (in bytes) */
+   drmHandle          dmaBufHandle;             /* Handle from drmAddMap */
+   unsigned long      dmaBufOffset;             /* Offset/Start */
+   int                dmaBufPitch;              /* Pitch */
+   unsigned char      *dmaBuf;                  /* Map */
+   int                bufNumBufs;               /* Number of buffers */
+   drmBufMapPtr       buffers;                  /* Buffer map */
+
+/* do we need the following? */
+   unsigned long      frontMapStart;
+   unsigned long      backMapStart;
+   unsigned long      depthMapStart;
+   unsigned long      texMapStart;
+   unsigned long      bufMapStart;
+
+/* DRI private */
+   int                fbX;
+   int                fbY;
+   int                backX;
+   int                backY;
+   int                depthX;
+   int                depthY;
+
+   int                log2TexGran;
+
+#endif
+
 } S3VRec, *S3VPtr;
 
+/* Linear region allocated in framebuffer.
+ */
+typedef struct {
+    unsigned long Start;
+    unsigned long End;
+    unsigned long Size;
+} S3VMemRange;
+
+/*
+#define S3V_FRONT 0
+#define S3V_BACK  1
+#define S3V_DEPTH 2
+*/
+
+extern Bool S3VDRIScreenInit(ScreenPtr pScreen);
+extern void S3VDRICloseScreen(ScreenPtr pScreen);
+extern Bool S3VDRIFinishScreenInit(ScreenPtr pScreen);
+extern Bool S3VInitDma(ScrnInfoPtr pScrn);
+extern Bool S3VCleanupDma(ScrnInfoPtr pScrn);
 
 #define S3VPTR(p) ((S3VPtr)((p)->driverPrivate))
       
-
 /* #define S3V_DEBUG */
+#define DEBUG_VERBOSE_DRI 0
 		 
 #ifdef S3V_DEBUG
 #define PVERB5(arg) ErrorF(arg)
@@ -398,6 +519,7 @@ extern void S3VCommonCalcClock(long freq, int min_m, int min_n1, int max_n1,
 /* s3v_accel.c */
 extern Bool S3VAccelInit(ScreenPtr pScreen);
 extern Bool S3VAccelInit32(ScreenPtr pScreen);
+extern void S3VSelectBuffer(ScrnInfoPtr pScrn, int buffer);
 void S3VAccelSync(ScrnInfoPtr);
 void S3VWaitFifoGX2(S3VPtr ps3v, int slots );
 void S3VWaitFifoMain(S3VPtr ps3v, int slots );
@@ -410,6 +532,7 @@ extern Bool S3VHWCursorInit(ScreenPtr pScreen);
 /* s3v_driver.c */
 void S3VAdjustFrame(int scrnIndex, int x, int y, int flags);
 Bool S3VSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
+int S3VMinBits(int val);
 
 /* s3v_dga.c */
 Bool S3VDGAInit(ScreenPtr pScreen);
