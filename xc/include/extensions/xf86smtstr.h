@@ -74,7 +74,7 @@ typedef struct {
     CARD32	length B32;
     CARD32      size B32;	        /* granted size, in bytes */
     CARD32	shmid B32;	        /* id of shared-memory segment */
-    CARD32	pad2 B32;
+    CARD32	serverid B32;	        /* id of server's shared-memory seg. */
     CARD32	pad3 B32;
     CARD32	pad4 B32;
     CARD32	pad5 B32;

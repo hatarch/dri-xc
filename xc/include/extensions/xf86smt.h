@@ -72,7 +72,8 @@ Bool XF86SmtOpen(
     Display*		/* dpy */,
     int                 /* request_size */,
     int*                /* grant_size */,
-    char**              /* buf */
+    char**              /* buf */,
+    XtransSmtSrv**      /* server */
 #endif
 );
 
