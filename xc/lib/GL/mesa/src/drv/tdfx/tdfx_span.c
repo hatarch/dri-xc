@@ -42,7 +42,7 @@
       _n1 = _n;								\
       _x1 = _x;								\
       if ( _x1 < minx ) _i += (minx-_x1), n1 -= (minx-_x1), _x1 = minx; \
-      if ( _x1 + _n1 >= maxx ) n1 -= (_x1 + n1 - maxx) + 1;		\
+      if ( _x1 + _n1 >= maxx ) n1 -= (_x1 + n1 - maxx);		        \
    }
 
 #define Y_FLIP(_y)		(height - _y - 1)
