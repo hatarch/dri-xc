@@ -813,11 +813,11 @@ void mgaRasterPrimitive( GLcontext *ctx, GLenum prim, GLuint hwprim )
 
    if (ctx->Polygon.StippleFlag && mmesa->haveHwStipple)
    {
-      mmesa->dirty |= MGA_UPLOAD_CTX;
+      mmesa->dirty |= MGA_UPLOAD_CONTEXT;
       if (mmesa->raster_primitive == GL_TRIANGLES)
-	 mmesa->Setup[MGA_CTXREG_DWGCTL] |= mmesa->poly_stipple;
+	 mmesa->setup.dwgctl |= mmesa->poly_stipple;
       else
-	 mmesa->Setup[MGA_CTXREG_DWGCTL] &= ~(0xf<<20);
+	 mmesa->setup.dwgctl &= ~(0xf<<20);
    }
 }
 

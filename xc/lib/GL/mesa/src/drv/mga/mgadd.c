@@ -43,7 +43,11 @@
 #include "mgavb.h"
 #include "mga_xmesa.h"
 #include "extensions.h"
+#if defined(USE_X86_ASM)
+#include "X86/common_x86_asm.h"
+#endif
 
+#define MGA_DATE	"20010526"
 
 
 /***************************************
@@ -82,7 +86,7 @@ static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
       /* Append any CPU-specific information.
        */
 #ifdef USE_X86_ASM
-      if ( gl_x86_cpu_features ) {
+      if ( _mesa_x86_cpu_features ) {
 	 strncat( buffer, " x86", 4 );
       }
 #endif

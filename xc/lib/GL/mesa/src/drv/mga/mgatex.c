@@ -34,6 +34,7 @@
 #include "mgacontext.h"
 #include "mgatex.h"
 #include "mgaregs.h"
+#include "mgatris.h"
 #include "mgaioctl.h"
 
 #include "enums.h"
@@ -162,9 +163,9 @@ static GLint mgaChooseTexFormat( mgaContextPtr mmesa,
       fprintf( stderr, "internal=%s format=%s type=%s\n",
 	       texImage->IntFormat == 3 ? "GL_RGB (3)" :
 	       texImage->IntFormat == 4 ? "GL_RGBA (4)" :
-	       gl_lookup_enum_by_nr( texImage->IntFormat ),
-	       gl_lookup_enum_by_nr( format ),
-	       gl_lookup_enum_by_nr( type ) );
+	       _mesa_lookup_enum_by_nr( texImage->IntFormat ),
+	       _mesa_lookup_enum_by_nr( format ),
+	       _mesa_lookup_enum_by_nr( type ) );
 
 #define SET_FORMAT( r, gl )						\
    do {									\

@@ -458,7 +458,7 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
 	    a |= AC_src_zero;
 	 break;
       case GL_SRC_ALPHA_SATURATE:
-         if (ctx->Visual->alphaBits > 0)
+         if (ctx->Visual.alphaBits > 0)
             a |= AC_src_src_alpha_sat;
          else
             a |= AC_src_zero;
@@ -561,7 +561,9 @@ static void mgaDDClearColor(GLcontext *ctx,
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   mmesa->ClearColor = mgaPackColor( mmesa->mgaScreen->cpp, r, g, b, a );
+   mmesa->ClearColor = mgaPackColor( mmesa->mgaScreen->cpp,
+				     color[0], color[1], 
+				     color[2], color[3]);
 }
 
 
@@ -627,7 +629,7 @@ static void mgaDDColorMask(GLcontext *ctx,
    if (mgaScreen->cpp == 2)
       mask = mask | (mask << 16);
 
-   if (mmesa->Setup[MGA_CTXREG_PLNWT] != mask) {
+   if (mmesa->setup.plnwt != mask) {
       MGA_STATECHANGE( mmesa, MGA_UPLOAD_CONTEXT );
       mmesa->setup.plnwt = mask;      
    }
@@ -767,7 +769,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
    }
 
    if (mmesa->dirty & MGA_UPLOAD_PIPE) {
-      mmesa->sarea->wacceptseq = mmesa->hw_primitive;
+/*        mmesa->sarea->wacceptseq = mmesa->hw_primitive; */
       mmesa->sarea->WarpPipe = mmesa->vertex_format;
       mmesa->sarea->vertsize = mmesa->vertex_size;
    }
@@ -779,7 +781,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
    /* This is a bit of a hack but seems to be the best place to ensure
     * that separate specular is disabled when not needed.
     */
-   if (mmesa->glCtx->Texture.ReallyEnabled == 0 ||
+   if (mmesa->glCtx->Texture._ReallyEnabled == 0 ||
        !mmesa->glCtx->Light.Enabled ||
        mmesa->glCtx->Light.Model.ColorControl == GL_SINGLE_COLOR) {
       sarea->TexState[0].texctl2 &= ~TMC_specen_enable;
@@ -917,14 +919,12 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
 static void mgaDDPrintState( const char *msg, GLuint state )
 {
-   fprintf(stderr, "%s (0x%x): %s%s%s%s%s%s%s%s\n",
+   fprintf(stderr, "%s (0x%x): %s%s%s%s%s%s\n",
 	   msg,
 	   state,
 	   (state & MGA_NEW_DEPTH)   ? "depth, " : "",
 	   (state & MGA_NEW_ALPHA)   ? "alpha, " : "",
-	   (state & MGA_NEW_FOG)     ? "fog, " : "",
 	   (state & MGA_NEW_CLIP)    ? "clip, " : "",
-	   (state & MGA_NEW_MASK)    ? "colormask, " : "",
 	   (state & MGA_NEW_CULL)    ? "cull, " : "",
 	   (state & MGA_NEW_TEXTURE) ? "texture, " : "",
 	   (state & MGA_NEW_CONTEXT) ? "context, " : "");

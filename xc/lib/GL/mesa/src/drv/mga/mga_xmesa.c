@@ -401,8 +401,8 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
       break;
    };
 
-   mmesa->canDoStipple = GL_FALSE;
-   mmesa->renderindex = -1;		/* impossible value */
+   mmesa->haveHwStipple = GL_FALSE;
+   mmesa->RenderIndex = -1;		/* impossible value */
    mmesa->new_state = ~0;
    mmesa->dirty = ~0;
    mmesa->vertex_format = 0;   
@@ -493,8 +493,8 @@ mgaCreateBuffer( Display *dpy,
       return GL_FALSE; /* not implemented */
    }
    else {
-      GLboolean swStencil = (mesaVis->StencilBits > 0 && 
-			     mesaVis->DepthBits != 24);
+      GLboolean swStencil = (mesaVis->stencilBits > 0 && 
+			     mesaVis->depthBits != 24);
 
       driDrawPriv->driverPrivate = (void *) 
          _mesa_create_framebuffer(mesaVis,

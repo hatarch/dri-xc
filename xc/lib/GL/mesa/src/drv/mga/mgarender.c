@@ -116,7 +116,7 @@ static void VERT_FALLBACK( GLcontext *ctx, GLuint start, GLuint count,
 #define GET_CURRENT_VB_MAX_VERTS() \
    0 /* fix me */
 #define GET_SUBSEQUENT_VB_MAX_VERTS() \
-   MGA_DMA_BUF_SZ / (mmesa->vertex_size * 4)
+   MGA_BUFFER_SIZE / (mmesa->vertex_size * 4)
 #define EMIT_VERTS( ctx, j, nr ) \
    mga_emit_contiguous_verts(ctx, j, (j)+(nr))
 
@@ -141,7 +141,7 @@ static GLboolean mga_run_render( GLcontext *ctx,
 
    /* Don't handle clipping or indexed vertices or vertex manipulations.
     */
-   if (VB->ClipOrMask || mmesa->renderindex != 0 || VB->Elts) {
+   if (VB->ClipOrMask || mmesa->RenderIndex != 0 || VB->Elts) {
       return GL_TRUE;
    }
    

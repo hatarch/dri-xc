@@ -31,6 +31,7 @@
 #include "mgabuffers.h"
 #include "mgastate.h"
 #include "mgaioctl.h"
+#include "mgatris.h"
 
 static void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa )
 {
@@ -133,7 +134,7 @@ static void mgaUpdateRectsFromSarea( mgaContextPtr mmesa )
 }
 #endif
 
-
+#if 0
 static void printSareaRects( mgaContextPtr mmesa )
 {
    __DRIscreenPrivate *driScreen = mmesa->driScreen;
@@ -200,6 +201,7 @@ static void printMmesaRects( mgaContextPtr mmesa )
 	   driDrawable->index,
 	   driScreen->pSAREA->drawableTable[driDrawable->index].stamp);
 }
+#endif
 
 
 

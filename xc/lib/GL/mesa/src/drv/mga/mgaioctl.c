@@ -141,7 +141,7 @@ drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 
 
 
-static GLbitfield
+static void
 mgaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
             GLint cx, GLint cy, GLint cw, GLint ch )
 {
@@ -522,36 +522,6 @@ void mgaFlushVertices( mgaContextPtr mmesa )
 }
 
 
-
-GLuint *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords )
-{
-   int bytes = dwords * 4;
-   GLuint *head;
-
-   if (!mmesa->vertex_dma_buffer) {
-      LOCK_HARDWARE( mmesa );
-
-      if (mmesa->first_elt != mmesa->next_elt)
-	 mgaFlushEltsLocked(mmesa);
-
-      mmesa->vertex_dma_buffer = mga_get_buffer_ioctl( mmesa );
-      UNLOCK_HARDWARE( mmesa );
-   } else if (mmesa->vertex_dma_buffer->used + bytes >
-	      mmesa->vertex_dma_buffer->total) {
-      LOCK_HARDWARE( mmesa );
-      mgaFlushVerticesLocked( mmesa );
-      mmesa->vertex_dma_buffer = mga_get_buffer_ioctl( mmesa );
-      UNLOCK_HARDWARE( mmesa );
-   }
-
-   head = (GLuint *)((char *)mmesa->vertex_dma_buffer->address +
-		      mmesa->vertex_dma_buffer->used);
-
-   mmesa->vertex_dma_buffer->used += bytes;
-   return head;
-}
-
-
 void mgaFireILoadLocked( mgaContextPtr mmesa,
 			 GLuint offset, GLuint length )
 {
@@ -613,7 +583,7 @@ void mgaReleaseBufLocked( mgaContextPtr mmesa, drmBufPtr buffer )
 
 void mgaDDInitIoctlFuncs( GLcontext *ctx )
 {
-   ctx->Driver.Clear = mgaClear;
+   ctx->Driver.Clear = mgaDDClear;
    ctx->Driver.Flush = mgaDDFlush;
    ctx->Driver.Finish = mgaDDFinish;
 }
