@@ -1611,7 +1611,7 @@ xf86sqrt(double x)
 	return(sqrt(x));
 }
 
-double
+float
 xf86strtof(const char *s, char **end)
 {
 	return strtof(s,end);
