@@ -58,6 +58,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 static char GLINTKernelDriverName[] = "gamma";
 static char GLINTClientDriverName[] = "gamma";
 
+static void GLINTDestroyContext(ScreenPtr pScreen, drmContext hwContext,
+                                DRIContextType contextStore);
+
 static int 
 GLINTDRIControlInitSingleMX(int drmSubFD, int irq)
 {
@@ -415,8 +418,9 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->contextSize    = sizeof(GLINTDRIContextRec);
 
     /* setup call backs */
-    pDRIInfo->CreateContext = GLINTCreateContext;
-    pDRIInfo->SwapContext   = GLINTDRISwapContext;
+    pDRIInfo->CreateContext  = GLINTCreateContext;
+    pDRIInfo->DestroyContext = GLINTDestroyContext;
+    pDRIInfo->SwapContext    = GLINTDRISwapContext;
     pDRIInfo->InitBuffers    = GLINTDRIInitBuffers;
     pDRIInfo->MoveBuffers    = GLINTDRIMoveBuffers;
     pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
@@ -656,6 +660,13 @@ GLINTCreateContext(ScreenPtr pScreen,
 	return FALSE;
 
     return TRUE;
+}
+
+static void
+GLINTDestroyContext(ScreenPtr pScreen,
+                    drmContext hwContext,
+                    DRIContextType contextStore)
+{
 }
 
 Bool
