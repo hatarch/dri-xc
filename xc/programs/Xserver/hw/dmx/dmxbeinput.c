@@ -45,6 +45,7 @@
 #include "scrnintstr.h"
 
 #include "dmx.h"
+#include "dmxlog.h"
 #include "dmxinput.h"
 #include "dmxbeinput.h"
 #include "dmxbepointer.h"
@@ -52,62 +53,55 @@
 
 #include "XInput.h"
 
-static long backEndEventMask = 0;
-static CARD32 lastEventTime = 0;
-
-static int lastX = -1, lastY = -1;
-
-static Bool
-dmxEventPredicate(Display *display, XEvent *event, char *args) {
+static Bool dmxEventPredicate(Display *display, XEvent *event, char *args) {
     return TRUE;
 }
 
-static void
-dmxCollectEvents(void)
+static void dmxCollectEvents(DMXInputInfo *dmxInput)
 {
     XEvent X;
     xEvent x;
-    int curX, curY;
+    int    curX, curY;
 
-    if (lastX < 0 || lastY < 0) {
-	lastX = dmxInputRec.dmxScreen->width / 2;
-	lastY = dmxInputRec.dmxScreen->height / 2;
+    if (dmxInput->lastX < 0 || dmxInput->lastY < 0) {
+	dmxInput->lastX = dmxInput->width / 2;
+	dmxInput->lastY = dmxInput->height / 2;
     }
-    while (XCheckIfEvent(dmxInputRec.display, &X, dmxEventPredicate, NULL)) {
+    while (XCheckIfEvent(dmxInput->display, &X, dmxEventPredicate, NULL)) {
 	switch (X.type) {
 	case KeyPress:
 	    x.u.u.type = KeyPress;
 	    x.u.u.detail = X.xkey.keycode;
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 	    mieqEnqueue(&x);
 	    break;
 
 	case KeyRelease:
 	    x.u.u.type = KeyRelease;
 	    x.u.u.detail = X.xkey.keycode;
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 	    mieqEnqueue(&x);
 	    break;
 
 	case ButtonPress:
 	    x.u.u.type = ButtonPress;
 	    x.u.u.detail = X.xbutton.button;
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 	    mieqEnqueue(&x);
 	    break;
       
 	case ButtonRelease:
 	    x.u.u.type = ButtonRelease;
 	    x.u.u.detail = X.xbutton.button;
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 	    mieqEnqueue(&x);
 	    break;
       
 	case MotionNotify:
 	    x.u.u.type = MotionNotify;
 	    miPointerPosition(&curX, &curY);
-	    x.u.keyButtonPointer.rootX = curX + (X.xmotion.x - lastX);
-	    x.u.keyButtonPointer.rootY = curY + (X.xmotion.y - lastY);
+	    x.u.keyButtonPointer.rootX = curX + (X.xmotion.x-dmxInput->lastX);
+	    x.u.keyButtonPointer.rootY = curY + (X.xmotion.y-dmxInput->lastY);
 #if DEBUG
 	    dmxLog(dmxDebug,
                    "dmxCollectEvents: cursor position is (%4d, %3d)\n",
@@ -118,9 +112,9 @@ dmxCollectEvents(void)
 		   lastX, lastY, X.xmotion.x, X.xmotion.y,
 		   x.u.keyButtonPointer.rootX, x.u.keyButtonPointer.rootY);
 #endif
-	    lastX = X.xmotion.x;
-	    lastY = X.xmotion.y;
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    dmxInput->lastX = X.xmotion.x;
+	    dmxInput->lastY = X.xmotion.y;
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 	    
 	    mieqEnqueue(&x);
 	    miPointerAbsoluteCursor(x.u.keyButtonPointer.rootX,
@@ -136,59 +130,120 @@ dmxCollectEvents(void)
 #endif
 
 	default:
-            dmxLog(dmxWarning, "Unhandled event: %d\n", X.type);
+            dmxLog(dmxWarning, "Unhandled event (%d): %s\n",
+                   X.type, dmxEventName(X.type));
 	    break;
 	}
 	
     }
 }
 
-static void
-dmxBlockHandler(pointer blockData, OSTimePtr pTimeout, pointer pReadMask)
+static void dmxBlockHandler(pointer blockData, OSTimePtr pTimeout,
+                            pointer pReadMask)
 {
 }
 
-static void
-dmxWakeupHandler(pointer blockData, int result, pointer pReadMask)
+static void dmxWakeupHandler(pointer blockData, int result, pointer pReadMask)
 {
-    dmxCollectEvents();
+    DMXInputInfo *dmxInput = blockData;
+    
+    dmxCollectEvents(dmxInput);
 }
 
-static void
-dmxBackEndProcessInputEvents(void)
+static void dmxBackEndProcessInputEvents(DMXInputInfo *dmxInput)
 {
     mieqProcessInputEvents();
     miPointerUpdate();
-    if ((lastX != dmxInputRec.dmxScreen->width / 2) ||
-	(lastY != dmxInputRec.dmxScreen->height / 2)) {
-	lastX = dmxInputRec.dmxScreen->width / 2;
-	lastY = dmxInputRec.dmxScreen->height / 2;
-	XWarpPointer(dmxInputRec.display,
-		     dmxInputRec.window,
-		     dmxInputRec.window,
-		     0, 0, 0, 0, lastX, lastY);
+    if ((dmxInput->lastX != dmxInput->width / 2)
+        || (dmxInput->lastY != dmxInput->height / 2)) {
+	dmxInput->lastX = dmxInput->width / 2;
+	dmxInput->lastY = dmxInput->height / 2;
+	XWarpPointer(dmxInput->display, dmxInput->window, dmxInput->window,
+		     0, 0, 0, 0, dmxInput->lastX, dmxInput->lastY);
     }
 }
 
-void
-dmxBackEndInitInput(int argc, char **argv)
+/* dmxBackEndInitDisplay initializes a display for input that is not
+ * used as an output display. This function should fill in the same
+ * information as does dmxBackEndInitFromScreen. */
+
+static void dmxBackEndInitDisplay(DMXInputInfo *dmxInput)
+{
+    XWindowAttributes attribs;
+    
+    if (!(dmxInput->display = XOpenDisplay(dmxInput->name)))
+        dmxLog(dmxFatal,
+               "dmxBackEndInitDisplay: Unable to open display %s\n",
+               dmxInput->name);
+    
+    XGetWindowAttributes(dmxInput->display,
+                         DefaultRootWindow(dmxInput->display), &attribs);
+
+                                /* FIXME: this doesn't work -- open a
+                                 * window instead. */
+    dmxInput->window        = DefaultRootWindow(dmxInput->display);
+    dmxInput->width         = attribs.width;
+    dmxInput->height        = attribs.height;
+    dmxInput->dmxScreen     = NULL;
+    dmxInput->dmxConsole    = NULL;
+    dmxLogInput(dmxInput, "Using %dx%d display %s for input\n",
+                dmxInput->width, dmxInput->height, dmxInput->name);
+    dmxLog(dmxWarning,
+           "Using non-backend X server for input is currently unsupported\n");
+}
+
+/* dmxBackEndInitFromScreen copies information from an already
+ * initialized display (i.e., one of the backend displays).  This
+ * function should fill in the same information as does
+ * dmxBackEndInitDisplay. */
+
+static void dmxBackEndInitFromScreen(DMXInputInfo *dmxInput,
+                                     DMXScreenInfo *dmxScreen)
+{
+    dmxInput->display            = dmxScreen->display;
+    dmxInput->window             = dmxScreen->window;
+    dmxInput->width              = dmxScreen->width;
+    dmxInput->height             = dmxScreen->height;
+    dmxInput->dmxScreen          = dmxScreen;
+    dmxInput->dmxConsole         = NULL;
+}
+
+void dmxBackEndInitInput(DMXInputInfo *dmxInput)
 {
     DeviceIntPtr      pKeyboard, pPointer;
     XExtensionVersion *ext;
     XDeviceInfo       *devices;
+    DMXScreenInfo     *dmxScreen;
     int               num;
     int               i;
 
-    dmxLog(dmxDebug, "dmxBackEndInitInput\n");
-    dmxLogArgs(dmxDebug, argc, argv);
+    /* Fill in dmxInput either from an existing display or by opening a
+     * new display. */
+    for (i = 0,dmxScreen = &dmxScreens[0]; i<dmxNumScreens; i++,dmxScreen++) {
+        if (!strcmp(dmxInput->name, dmxScreen->name)) {
+            dmxBackEndInitFromScreen(dmxInput, dmxScreen);
+            break;
+        }
+    }
+    if (i >= dmxNumScreens) dmxBackEndInitDisplay(dmxInput);
+    
+    /* Finish dmxInput initialization using computed values or constants. */
+    dmxInput->initPointerX       = dmxInput->width / 2;
+    dmxInput->initPointerY       = dmxInput->height / 2;
+    dmxInput->pEventMask         = &dmxInput->eventMask;
+    dmxInput->processInputEvents = dmxBackEndProcessInputEvents;
+    dmxInput->eventMask          = 0;
+    dmxInput->lastX              = -1;
+    dmxInput->lastY              = -1;
 
-    ext = XGetExtensionVersion(dmxScreens[dmxInputScreen].display, INAME);
+    /* Print out information about the XInput Extension. */
+    ext = XGetExtensionVersion(dmxInput->display, INAME);
     if (ext && ext != (XExtensionVersion *)NoSuchExtension) {
-        dmxLogInput(&dmxScreens[dmxInputScreen], "%s version %d.%d\n",
+        dmxLogInput(dmxInput, "%s version %d.%d\n",
                     INAME, ext->major_version, ext->minor_version);
-        devices = XListInputDevices(dmxScreens[dmxInputScreen].display, &num);
+        devices = XListInputDevices(dmxInput->display, &num);
         if (num)
-            dmxLogInput(&dmxScreens[dmxInputScreen], "Extended devices:\n");
+            dmxLogInput(dmxInput, "Extended devices:\n");
         for (i = 0; i < num; i++) {
             const char *kind = "Unknown";
             switch (devices[i].use) {
@@ -196,27 +251,27 @@ dmxBackEndInitInput(int argc, char **argv)
             case IsXKeyboard:        kind = "XKeybaord";        break;
             case IsXExtensionDevice: kind = "XExtensionDevice"; break;
             }
-            dmxLogInput(&dmxScreens[dmxInputScreen], "  \"%s\": %s\n",
+            dmxLogInput(dmxInput, "  \"%s\": %s\n",
                         devices[i].name ? devices[i].name : "<noname>", kind);
         }
         XFreeDeviceList(devices);
     }
 
+    /* Register devices. */
     pPointer = AddInputDevice(dmxPointerProc, TRUE);
     pKeyboard = AddInputDevice(dmxKeyboardProc, TRUE);
     RegisterPointerDevice(pPointer);
     RegisterKeyboardDevice(pKeyboard);
     miRegisterPointerDevice(screenInfo.screens[0], pPointer);
     mieqInit(&pKeyboard->public, &pPointer->public);
-    dmxInputRec.display = dmxScreens[dmxInputScreen].display;
-    dmxInputRec.window = dmxScreens[dmxInputScreen].window;
-    dmxInputRec.pEventMask = &backEndEventMask;
-    dmxInputRec.processInputEvents = dmxBackEndProcessInputEvents;
-    dmxInputRec.dmxScreen = &dmxScreens[dmxInputScreen];
-    dmxInputRec.initPointerX = dmxScreens[dmxInputScreen].width / 2;
-    dmxInputRec.initPointerY = dmxScreens[dmxInputScreen].height / 2;
-    AddEnabledDevice(XConnectionNumber(dmxInputRec.display));
-    RegisterBlockAndWakeupHandlers(dmxBlockHandler, dmxWakeupHandler, NULL);
 
+    pKeyboard->public.devicePrivate = dmxInput;
+    pPointer->public.devicePrivate  = dmxInput;
+
+    AddEnabledDevice(XConnectionNumber(dmxInput->display));
+    RegisterBlockAndWakeupHandlers(dmxBlockHandler, dmxWakeupHandler,
+                                   dmxInput);
+
+    dmxLogInput(dmxInput, "Keyboard: %s; Pointer: %s\n",
+                pKeyboard->name, pPointer->name);
 }
-

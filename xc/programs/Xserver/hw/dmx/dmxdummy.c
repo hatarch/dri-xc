@@ -30,6 +30,7 @@
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
@@ -43,6 +44,7 @@
 #include "scrnintstr.h"
 
 #include "dmx.h"
+#include "dmxlog.h"
 #include "dmxinput.h"
 #include "dmxdummy.h"
 
@@ -64,10 +66,9 @@ static KeySymsRec keysyms = {
 /* XXX Does this need to be initialised? */
 static CARD8 modmap[MAP_LENGTH];
 
-static int
-MouseOnOff(DeviceIntPtr pDevice, int what)
+static int MouseOnOff(DeviceIntPtr pDevice, int what)
 {
-    DevicePtr pDev = (DevicePtr)pDevice;
+    DevicePtr pDev = &pDevice->public;
 
     switch (what) {
     case DEVICE_INIT:
@@ -89,10 +90,9 @@ MouseOnOff(DeviceIntPtr pDevice, int what)
 }
 
 
-static int
-KeyboardOnOff(DeviceIntPtr pDevice, int what)
+static int KeyboardOnOff(DeviceIntPtr pDevice, int what)
 {
-    DevicePtr pDev = (DevicePtr)pDevice;
+    DevicePtr pDev = &pDevice->public;
 
     switch (what) {
     case DEVICE_INIT:
@@ -113,13 +113,11 @@ KeyboardOnOff(DeviceIntPtr pDevice, int what)
     return Success;
 }
 
-static void
-dmxDummyProcessInputEvents(void)
+static void dmxDummyProcessInputEvents(DMXInputInfo *dmxInput)
 {
 }
 
-void
-dmxDummyInitInput(int argc, char **argv)
+void dmxDummyInitInput(DMXInputInfo *dmxInput)
 {
     DeviceIntPtr pKeyboard, pPointer;
 
@@ -129,8 +127,12 @@ dmxDummyInitInput(int argc, char **argv)
     RegisterKeyboardDevice(pKeyboard);
     miRegisterPointerDevice(screenInfo.screens[0], pPointer);
     mieqInit(&pKeyboard->public, &pPointer->public);
-    bzero(&dmxInputRec, sizeof(dmxInputRec));
-    dmxInputRec.processInputEvents = dmxDummyProcessInputEvents;
+
+    pKeyboard->public.devicePrivate = dmxInput;
+    pPointer->public.devicePrivate  = dmxInput;
+
+    dmxInput->processInputEvents = dmxDummyProcessInputEvents;
+
+    dmxLogInput(dmxInput, "Keyboard: %s; Pointer: %s\n",
+                pKeyboard->name, pPointer->name);
 }
-
-

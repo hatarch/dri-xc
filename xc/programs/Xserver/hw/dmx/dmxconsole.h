@@ -30,11 +30,15 @@
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
-extern Display *dmxConsoleDisplay;
-extern Bool dmxOpenConsole(const char *name);
-extern void dmxConsoleInitInput(int argc, char **argv);
-extern void dmxCloseConsoleDisplay(void);
+#ifndef _DMXCONSOLE_H_
+#define _DMXCONSOLE_H_
 
+extern Bool dmxOpenConsole(DMXConsoleInfo *dmxConsole);
+extern void dmxConsoleInitInput(DMXInputInfo *dmxInput);
+extern void dmxCloseConsole(DMXConsoleInfo *dmxConsole);
+
+#endif

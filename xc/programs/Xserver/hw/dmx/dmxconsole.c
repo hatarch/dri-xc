@@ -30,6 +30,7 @@
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
@@ -43,6 +44,7 @@
 #include "mi.h"
 
 #include "dmx.h"
+#include "dmxlog.h"
 #include "dmxinput.h"
 #include "dmxconsole.h"
 #include "dmxbepointer.h"
@@ -58,44 +60,28 @@
 #define CONSOLE_SCREEN_BG_COLOR "white"
 #define CONSOLE_SCREEN_FG_COLOR "black"
 
-Window dmxConsoleWindow;
-XlibGC dmxConsoleGC;
-
-static long consoleEventMask = 0;
-static double xScale = 1.0;
-static double yScale = 1.0;
-static int dmxWidth = 0;
-static int dmxHeight = 0;
-
-static void dmxConsoleWakeupHandler(pointer, int, pointer);
-static Bool dmxCloseConsole(int i, ScreenPtr pScreen);
-
-#ifdef CROSS_SCREENS_HERE
-static int lastScreen = -1;
-#endif
-
-static CARD32 lastEventTime = 0;
-
-static CloseScreenProcPtr closeScreen = NULL;
-
-static void
-DrawConsole(void)
+static void dmxDrawConsole(DMXConsoleInfo *dmxConsole)
 {
-    int i;
+    Display       *dsp   = dmxConsole->display;
+    Window        win    = dmxConsole->window;
+    XlibGC        gc     = dmxConsole->gc;
+    double        xScale = dmxConsole->xScale;
+    double        yScale = dmxConsole->yScale;
+    int           i;
     unsigned long mask;
-    XGCValues gcvals;
+    XGCValues     gcvals;
     unsigned long savedPixel;
 
-    XClearWindow(dmxConsoleDisplay, dmxConsoleWindow);
+    XClearWindow(dsp, win);
 
     /* Draw screen backgrounds. */
     mask = GCForeground | GCBackground;
-    XGetGCValues(dmxConsoleDisplay, dmxConsoleGC, mask, &gcvals);
+    XGetGCValues(dsp, gc, mask, &gcvals);
     savedPixel = gcvals.foreground;
     gcvals.foreground = gcvals.background;
-    XChangeGC(dmxConsoleDisplay, dmxConsoleGC, GCForeground, &gcvals);
+    XChangeGC(dsp, gc, GCForeground, &gcvals);
     for (i = 0; i < dmxNumScreens; i++) {
-	XFillRectangle(dmxConsoleDisplay, dmxConsoleWindow, dmxConsoleGC,
+	XFillRectangle(dsp, win, gc,
 		       (int)(xScale * dixScreenOrigins[i].x),
 		       (int)(yScale * dixScreenOrigins[i].y),
 		       (int)(xScale * screenInfo.screens[i]->width),
@@ -104,169 +90,24 @@ DrawConsole(void)
 
     /* Draw screen outlines. */
     gcvals.foreground = savedPixel;
-    XChangeGC(dmxConsoleDisplay, dmxConsoleGC, GCForeground, &gcvals);
+    XChangeGC(dsp, gc, GCForeground, &gcvals);
     for (i = 0; i < dmxNumScreens; i++) {
-	XDrawRectangle(dmxConsoleDisplay, dmxConsoleWindow, dmxConsoleGC,
+	XDrawRectangle(dsp, win, gc,
 		       (int)(xScale * dixScreenOrigins[i].x),
 		       (int)(yScale * dixScreenOrigins[i].y),
 		       (int)(xScale * screenInfo.screens[i]->width),
 		       (int)(yScale * screenInfo.screens[i]->height));
     }
-    XSync(dmxConsoleDisplay, False);
+    XSync(dsp, False);
 }
 
-Bool
-dmxOpenConsole(const char *name)
-{
-    int screen;
-    int consWidth, consHeight;
-    int i;
-    unsigned long mask;
-    XSetWindowAttributes attribs;
-    XGCValues gcvals;
-    XColor color;
-
-    if (!(dmxConsoleDisplay = XOpenDisplay(name))) {
-	ErrorF("dmxOpenConsole: Warning: cannot open console display \"%s\"\n",
-		name);
-	return FALSE;
-    }
-
-    screen = DefaultScreen(dmxConsoleDisplay);
-    consWidth = DisplayWidth(dmxConsoleDisplay, screen) *
-			CONSOLE_NUM / CONSOLE_DEN;
-    consHeight = DisplayHeight(dmxConsoleDisplay, screen) *
-			CONSOLE_NUM / CONSOLE_DEN;
-
-    for (i = 0; i < dmxNumScreens; i++) {
-	if (dixScreenOrigins[i].x + screenInfo.screens[i]->width > dmxWidth)
-	    dmxWidth = dixScreenOrigins[i].x + screenInfo.screens[i]->width;
-	if (dixScreenOrigins[i].y + screenInfo.screens[i]->height > dmxHeight)
-	    dmxHeight = dixScreenOrigins[i].y + screenInfo.screens[i]->height;
-    }
-
-    if ((double)consWidth / (double)dmxWidth <
-	(double)consHeight / (double)dmxHeight)
-	xScale = yScale = (double)consWidth / (double)dmxWidth;
-    else
-	xScale = yScale = (double)consHeight / (double)dmxHeight;
-
-    consWidth = (int)(xScale * dmxWidth);
-    consHeight = (int)(yScale * dmxHeight);
-
-    mask = CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect;
-    attribs.colormap = DefaultColormap(dmxConsoleDisplay, screen);
-    if (XParseColor(dmxConsoleDisplay, attribs.colormap,
-		    CONSOLE_BG_COLOR, &color) &&
-	XAllocColor(dmxConsoleDisplay, attribs.colormap, &color)) {
-	attribs.background_pixel = color.pixel;
-    } else 
-	attribs.background_pixel = WhitePixel(dmxConsoleDisplay, screen);
-    attribs.event_mask = (ButtonPressMask |
-			  ButtonReleaseMask |
-			  PointerMotionMask |
-			  EnterWindowMask |
-			  LeaveWindowMask |
-			  KeyPressMask |
-			  KeyReleaseMask |
-			  FocusChangeMask |
-			  ExposureMask |
-			  ResizeRedirectMask);
-    attribs.override_redirect = FALSE;
-
-    dmxConsoleWindow = XCreateWindow(dmxConsoleDisplay,
-				     DefaultRootWindow(dmxConsoleDisplay),
-				     0, 0, consWidth, consHeight,
-				     0,
-				     DefaultDepth(dmxConsoleDisplay, screen),
-				     InputOutput,
-				     DefaultVisual(dmxConsoleDisplay, screen),
-				     mask, &attribs);
-
-    XStoreName(dmxConsoleDisplay, dmxConsoleWindow, DMX_CONSOLE_NAME);
-
-    /* XXX Set a cursor for the window. */
-
-    /* Map the window. */
-    XMapWindow(dmxConsoleDisplay, dmxConsoleWindow);
-
-    /* Create GC */
-    mask = (GCFunction | GCPlaneMask | GCClipMask | GCForeground |
-	    GCBackground | GCLineWidth | GCLineStyle | GCCapStyle |
-	    GCFillStyle);
-    gcvals.function = GXcopy;
-    gcvals.plane_mask = AllPlanes;
-    gcvals.clip_mask = None;
-    if (XParseColor(dmxConsoleDisplay, attribs.colormap,
-		    CONSOLE_SCREEN_FG_COLOR, &color) &&
-	XAllocColor(dmxConsoleDisplay, attribs.colormap, &color)) {
-	gcvals.foreground = color.pixel;
-    } else
-	gcvals.foreground = BlackPixel(dmxConsoleDisplay, screen);
-    if (XParseColor(dmxConsoleDisplay, attribs.colormap,
-		    CONSOLE_SCREEN_BG_COLOR, &color) &&
-	XAllocColor(dmxConsoleDisplay, attribs.colormap, &color)) {
-	gcvals.background = color.pixel;
-    } else
-	gcvals.background = WhitePixel(dmxConsoleDisplay, screen);
-    gcvals.line_width = 0;
-    gcvals.line_style = LineSolid;
-    gcvals.cap_style = CapNotLast;
-    gcvals.fill_style = FillSolid;
-
-    dmxConsoleGC = XCreateGC(dmxConsoleDisplay, dmxConsoleWindow,
-			     mask, &gcvals);
-
-    DrawConsole();
-    consoleEventMask = ExposureMask | ResizeRedirectMask;
-    AddEnabledDevice(XConnectionNumber(dmxConsoleDisplay));
-    /* A handler to check events. */
-    RegisterBlockAndWakeupHandlers((BlockHandlerProcPtr)NoopDDA,
-				   dmxConsoleWakeupHandler, NULL);
-
-    /* Wrap screen 0's CloseScreen */
-    closeScreen = screenInfo.screens[0]->CloseScreen;
-    screenInfo.screens[0]->CloseScreen = dmxCloseConsole;
-    
-    return TRUE;
-}
-
-static void
-dmxConsoleProcessInputEvents(void)
-{
-    mieqProcessInputEvents();
-    miPointerUpdate();
-}
-
-void
-dmxConsoleInitInput(int argc, char **argv)
-{
-    DeviceIntPtr pKeyboard, pPointer;
-
-    pPointer = AddInputDevice(dmxPointerProc, TRUE);
-    pKeyboard = AddInputDevice(dmxKeyboardProc, TRUE);
-    RegisterPointerDevice(pPointer);
-    RegisterKeyboardDevice(pKeyboard);
-    miRegisterPointerDevice(screenInfo.screens[0], pPointer);
-    mieqInit(&pKeyboard->public, &pPointer->public);
-    dmxInputRec.display = dmxConsoleDisplay;
-    dmxInputRec.window = dmxConsoleWindow;
-    dmxInputRec.pEventMask = &consoleEventMask;
-    dmxInputRec.processInputEvents = dmxConsoleProcessInputEvents;
-    dmxInputRec.dmxScreen = NULL;
-    dmxInputRec.initPointerX = (int)(xScale * dmxScreens[0].width / 2);
-    dmxInputRec.initPointerY = (int)(yScale * dmxScreens[0].height / 2);
-    consoleEventMask |= (EnterWindowMask | LeaveWindowMask);
-}
-
-static int
-FindPointerScreen(int x, int y)
+static int dmxFindPointerScreen(DMXConsoleInfo *dmxConsole, int x, int y)
 {
     int i;
     int x1, y1;
 
-    x1 = (int)(x / xScale);
-    y1 = (int)(y / yScale);
+    x1 = (int)(x / dmxConsole->xScale);
+    y1 = (int)(y / dmxConsole->yScale);
 
     for (i = 0; i < dmxNumScreens; i++) {
 	if ((x1 >= dixScreenOrigins[i].x) &&
@@ -278,37 +119,35 @@ FindPointerScreen(int x, int y)
     return -1;
 }
     
-static void
-CollectCursorEvents(void)
+static void dmxCollectCursorEvents(DMXConsoleInfo *dmxConsole)
 {
-    XEvent X;
-    xEvent x;
-    int screen;
+    Display              *dsp   = dmxConsole->display;
+    Window               win    = dmxConsole->window;
+    int                  width  = dmxConsole->width;
+    int                  height = dmxConsole->height;
+    XEvent               X;
+    xEvent               x;
+    int                  screen;
     XSetWindowAttributes attribs;
 
-    while (XCheckWindowEvent(dmxConsoleDisplay, dmxConsoleWindow,
-			     consoleEventMask, &X)) {
+    while (XCheckWindowEvent(dsp, win, dmxConsole->eventMask, &X)) {
 #if DEBUG > 2
 	ErrorF("Console event type %d\n", X.type);
 #endif
 	switch(X.type) {
 	case Expose:
-	    if (X.xexpose.count == 0) {
-		DrawConsole();
-	    }
+	    if (X.xexpose.count == 0) dmxDrawConsole(dmxConsole);
 	    break;
 	case ResizeRequest:
-	    xScale = (double)X.xresizerequest.width / (double)dmxWidth;
-	    yScale = (double)X.xresizerequest.height / (double)dmxHeight;
+	    dmxConsole->xScale = (double)X.xresizerequest.width / width;
+	    dmxConsole->yScale = (double)X.xresizerequest.height / height;
 	    attribs.override_redirect = True;
-	    XChangeWindowAttributes(dmxConsoleDisplay, dmxConsoleWindow,
-				    CWOverrideRedirect, &attribs);
-	    XResizeWindow(dmxConsoleDisplay, dmxConsoleWindow,
-			  X.xresizerequest.width, X.xresizerequest.height);
-	    DrawConsole();
+	    XChangeWindowAttributes(dsp, win, CWOverrideRedirect, &attribs);
+	    XResizeWindow(dsp, win,
+                          X.xresizerequest.width, X.xresizerequest.height);
+	    dmxDrawConsole(dmxConsole);
 	    attribs.override_redirect = False;
-	    XChangeWindowAttributes(dmxConsoleDisplay, dmxConsoleWindow,
-				    CWOverrideRedirect, &attribs);
+	    XChangeWindowAttributes(dsp, win, CWOverrideRedirect, &attribs);
 	    break;
 	case EnterNotify:
 	case LeaveNotify:
@@ -317,35 +156,36 @@ CollectCursorEvents(void)
 	case KeyPress:
 	    x.u.u.type = KeyPress;
 	    x.u.u.detail = X.xkey.keycode;
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 	    mieqEnqueue(&x);
 	    break;
 
 	case KeyRelease:
 	    x.u.u.type = KeyRelease;
 	    x.u.u.detail = X.xkey.keycode;
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 	    mieqEnqueue(&x);
 	    break;
 
 	case ButtonPress:
 	    x.u.u.type = ButtonPress;
 	    x.u.u.detail = X.xbutton.button;
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 	    mieqEnqueue(&x);
 	    break;
       
 	case ButtonRelease:
 	    x.u.u.type = ButtonRelease;
 	    x.u.u.detail = X.xbutton.button;
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 	    mieqEnqueue(&x);
 	    break;
       
 	case MotionNotify:
 #ifdef CROSS_SCREENS_HERE
 	    x.u.u.type = MotionNotify;
-	    screen = FindPointerScreen(X.xmotion.x, X.xmotion.y);
+	    screen = dmxFindPointerScreen(dmxConsole,
+                                          X.xmotion.x, X.xmotion.y);
 	    if (screen == -1) {
 		lastScreen = -1;
 		break;
@@ -360,7 +200,7 @@ CollectCursorEvents(void)
 		   X.xmotion.x, X.xmotion.y,
 		   x.u.keyButtonPointer.rootX, x.u.keyButtonPointer.rootY);
 #endif
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 
 	    if (screen != lastScreen) {
 		/*
@@ -391,7 +231,8 @@ CollectCursorEvents(void)
 	    }
 #else
 	    /* This checks if the pointer is in a "dead" area. */
-	    screen = FindPointerScreen(X.xmotion.x, X.xmotion.y);
+	    screen = dmxFindPointerScreen(dmxConsole,
+                                          X.xmotion.x, X.xmotion.y);
 	    if (screen == -1) {
 		break;
 	    }
@@ -405,17 +246,19 @@ CollectCursorEvents(void)
 	     */
 	    screen = miPointerCurrentScreen()->myNum;
 	    x.u.u.type = MotionNotify;
-	    x.u.keyButtonPointer.rootX = (int)(X.xmotion.x / xScale) -
-						dixScreenOrigins[screen].x;
-	    x.u.keyButtonPointer.rootY = (int)(X.xmotion.y / yScale) -
-						dixScreenOrigins[screen].y;
+	    x.u.keyButtonPointer.rootX = ((int)(X.xmotion.x
+                                                / dmxConsole->xScale)
+                                          - dixScreenOrigins[screen].x);
+	    x.u.keyButtonPointer.rootY = ((int)(X.xmotion.y
+                                                / dmxConsole->yScale)
+                                          - dixScreenOrigins[screen].y);
 #if DEBUG > 1
 	    ErrorF("CollectCursorEvents: cons X, Y is (%4d, %3d), "
 		   "FE X, Y is (%4d, %3d)\n",
 		   X.xmotion.x, X.xmotion.y,
 		   x.u.keyButtonPointer.rootX, x.u.keyButtonPointer.rootY);
 #endif
-	    x.u.keyButtonPointer.time = lastEventTime = GetTimeInMillis();
+	    x.u.keyButtonPointer.time = GetTimeInMillis();
 
 	    mieqEnqueue(&x);
 	    miPointerAbsoluteCursor(x.u.keyButtonPointer.rootX,
@@ -431,24 +274,189 @@ CollectCursorEvents(void)
     }
 }
 
-
-void
-dmxConsoleWakeupHandler(pointer blockData, int result, pointer pReadMask)
+static void dmxConsoleWakeupHandler(pointer blockData, int result,
+                                    pointer pReadMask)
 {
-    CollectCursorEvents();
+    DMXConsoleInfo *dmxConsole = blockData;
+    
+    dmxCollectCursorEvents(dmxConsole);
 }
 
-void
-dmxCloseConsoleDisplay()
+void dmxCloseConsole(DMXConsoleInfo *dmxConsole)
 {
-    XCloseDisplay(dmxConsoleDisplay);
+    if (dmxConsole->display) XCloseDisplay(dmxConsole->display);
+    dmxConsole->display = NULL;
 }
 
-static Bool
-dmxCloseConsole(int index, ScreenPtr pScreen)
+static Bool dmxCloseConsoleScreen(int index, ScreenPtr pScreen)
 {
-    pScreen->CloseScreen = closeScreen;
-    dmxCloseConsoleDisplay();
+    DMXConsoleInfo *dmxConsole = &dmxConsoles[0]; /* FIXME: use devprivate */
+    
+    pScreen->CloseScreen = dmxConsole->CloseScreen;
+    dmxCloseConsole(dmxConsole);
     return pScreen->CloseScreen(index, pScreen);
 }
 
+Bool dmxOpenConsole(DMXConsoleInfo *dmxConsole)
+{
+    Display              *dsp;
+    Window               win;
+    int                  screen;
+    int                  consWidth, consHeight;
+    int                  i;
+    unsigned long        mask;
+    XSetWindowAttributes attribs;
+    XGCValues            gcvals;
+    XColor               color;
+
+    if (!(dsp = dmxConsole->display = XOpenDisplay(dmxConsole->name))) {
+        dmxLog(dmxWarning, "dmxOpenConsole: cannot open console display %s\n",
+               dmxConsole->name);
+	return FALSE;
+    }
+
+    /* Set up defaults */
+    dmxConsole->xScale     = 1.0;
+    dmxConsole->yScale     = 1.0;
+    dmxConsole->lastScreen = -1;
+
+    screen     = DefaultScreen(dsp);
+    consWidth  = DisplayWidth(dsp, screen) * CONSOLE_NUM / CONSOLE_DEN;
+    consHeight = DisplayHeight(dsp, screen) * CONSOLE_NUM / CONSOLE_DEN;
+
+    for (i = 0; i < dmxNumScreens; i++) {
+	if (dixScreenOrigins[i].x + screenInfo.screens[i]->width
+            > dmxConsole->width)
+	    dmxConsole->width = (dixScreenOrigins[i].x
+                                    + screenInfo.screens[i]->width);
+        
+	if (dixScreenOrigins[i].y + screenInfo.screens[i]->height
+            > dmxConsole->height)
+	    dmxConsole->height = (dixScreenOrigins[i].y
+                                  + screenInfo.screens[i]->height);
+    }
+
+    if ((double)consWidth / (double)dmxConsole->width <
+	(double)consHeight / (double)dmxConsole->height)
+	dmxConsole->xScale
+            = dmxConsole->yScale
+            = (double)consWidth / (double)dmxConsole->width;
+    else
+	dmxConsole->xScale
+            = dmxConsole->yScale
+            = (double)consHeight / (double)dmxConsole->height;
+
+    consWidth = (int)(dmxConsole->xScale * dmxConsole->width);
+    consHeight = (int)(dmxConsole->yScale * dmxConsole->height);
+
+    mask = CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect;
+    attribs.colormap = DefaultColormap(dsp, screen);
+    if (XParseColor(dsp, attribs.colormap, CONSOLE_BG_COLOR, &color)
+        && XAllocColor(dsp, attribs.colormap, &color)) {
+	attribs.background_pixel = color.pixel;
+    } else 
+	attribs.background_pixel = WhitePixel(dsp, screen);
+    attribs.event_mask = (ButtonPressMask |
+			  ButtonReleaseMask |
+			  PointerMotionMask |
+			  EnterWindowMask |
+			  LeaveWindowMask |
+			  KeyPressMask |
+			  KeyReleaseMask |
+			  FocusChangeMask |
+			  ExposureMask |
+			  ResizeRedirectMask);
+    attribs.override_redirect = FALSE;
+
+    win = dmxConsole->window = XCreateWindow(dsp,
+                                             DefaultRootWindow(dsp),
+                                             0, 0, consWidth, consHeight,
+                                             0,
+                                             DefaultDepth(dsp, screen),
+                                             InputOutput,
+                                             DefaultVisual(dsp, screen),
+                                             mask, &attribs);
+
+    XStoreName(dsp, win, DMX_CONSOLE_NAME);
+
+    /* XXX Set a cursor for the window. */
+
+    /* Map the window. */
+    XMapWindow(dsp, win);
+
+    /* Create GC */
+    mask = (GCFunction | GCPlaneMask | GCClipMask | GCForeground |
+	    GCBackground | GCLineWidth | GCLineStyle | GCCapStyle |
+	    GCFillStyle);
+    gcvals.function = GXcopy;
+    gcvals.plane_mask = AllPlanes;
+    gcvals.clip_mask = None;
+    if (XParseColor(dsp, attribs.colormap, CONSOLE_SCREEN_FG_COLOR, &color)
+        && XAllocColor(dsp, attribs.colormap, &color)) {
+	gcvals.foreground = color.pixel;
+    } else
+	gcvals.foreground = BlackPixel(dsp, screen);
+    if (XParseColor(dsp, attribs.colormap, CONSOLE_SCREEN_BG_COLOR, &color)
+        && XAllocColor(dsp, attribs.colormap, &color)) {
+	gcvals.background = color.pixel;
+    } else
+	gcvals.background = WhitePixel(dsp, screen);
+    gcvals.line_width = 0;
+    gcvals.line_style = LineSolid;
+    gcvals.cap_style = CapNotLast;
+    gcvals.fill_style = FillSolid;
+
+    dmxConsole->gc = XCreateGC(dsp, win, mask, &gcvals);
+
+    dmxDrawConsole(dmxConsole);
+    dmxConsole->eventMask = ExposureMask | ResizeRedirectMask;
+    AddEnabledDevice(XConnectionNumber(dsp));
+    /* A handler to check events. */
+    RegisterBlockAndWakeupHandlers((BlockHandlerProcPtr)NoopDDA,
+				   dmxConsoleWakeupHandler, dmxConsole);
+
+    /* Wrap screen 0's CloseScreen */
+    dmxConsole->CloseScreen = screenInfo.screens[0]->CloseScreen;
+    screenInfo.screens[0]->CloseScreen = dmxCloseConsoleScreen;
+    
+    return TRUE;
+}
+
+static void dmxConsoleProcessInputEvents(DMXInputInfo *dmxInput)
+{
+    mieqProcessInputEvents();
+    miPointerUpdate();
+}
+
+/* dmxConsoleInitInput initilized input from the console.  Checking for
+ * dmxNumConsoles is done in InitOutput. */
+void dmxConsoleInitInput(DMXInputInfo *dmxInput)
+{
+    DMXConsoleInfo *dmxConsole = &dmxConsoles[0]; /* FIXME */
+    DeviceIntPtr   pKeyboard, pPointer;
+    
+    pPointer = AddInputDevice(dmxPointerProc, TRUE);
+    pKeyboard = AddInputDevice(dmxKeyboardProc, TRUE);
+    RegisterPointerDevice(pPointer);
+    RegisterKeyboardDevice(pKeyboard);
+    miRegisterPointerDevice(screenInfo.screens[0], pPointer);
+    mieqInit(&pKeyboard->public, &pPointer->public);
+
+    pKeyboard->public.devicePrivate = dmxInput;
+    pPointer->public.devicePrivate  = dmxInput;
+
+    dmxInput->display            = dmxConsole->display;
+    dmxInput->window             = dmxConsole->window;
+    dmxInput->pEventMask         = &dmxConsole->eventMask;
+    dmxInput->processInputEvents = dmxConsoleProcessInputEvents;
+    dmxInput->dmxScreen          = NULL;
+    dmxInput->dmxConsole         = dmxConsole;
+    dmxInput->initPointerX       = (int)(dmxConsole->xScale
+                                         * dmxScreens[0].width / 2);
+    dmxInput->initPointerY       = (int)(dmxConsole->yScale
+                                         * dmxScreens[0].width / 2);
+    dmxConsole->eventMask       |= (EnterWindowMask | LeaveWindowMask);
+
+    dmxLogInput(dmxInput, "Keyboard: %s; Pointer: %s\n",
+                pKeyboard->name, pPointer->name);
+}

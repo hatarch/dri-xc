@@ -33,5 +33,9 @@
  *
  */
 
-extern void dmxDummyInitInput(int argc, char **argv);
+#ifndef _DMXDUMMY_H_
+#define _DMXDUMMY_H_
 
+extern void dmxDummyInitInput(DMXInputInfo *dmxInput);
+
+#endif

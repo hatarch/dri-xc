@@ -43,6 +43,7 @@ is" without express or implied warranty.
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
@@ -56,6 +57,7 @@ is" without express or implied warranty.
 #include "Xproto.h"
 #include "screenint.h"
 #include "input.h"
+#include "inputstr.h"
 #include "misc.h"
 #include "scrnintstr.h"
 #include "servermd.h"
@@ -66,24 +68,28 @@ is" without express or implied warranty.
 #include "dmxbepointer.h"
 
 
-void
-dmxChangePointerControl(DeviceIntPtr pDev, PtrCtrl *ctrl)
+static void dmxChangePointerControl(DeviceIntPtr pDev, PtrCtrl *ctrl)
 {
-    XChangePointerControl(dmxInputRec.display, True, True, 
+    DMXInputInfo *dmxInput = pDev->public.devicePrivate;
+    Display      *dsp      = dmxInput->display;
+    
+    XChangePointerControl(dsp, True, True, 
 			  ctrl->num, ctrl->den, ctrl->threshold); 
 }
 
-int
-dmxPointerProc(DeviceIntPtr pDevice, int onoff)
+int dmxPointerProc(DeviceIntPtr pDevice, int onoff)
 {
-    CARD8 map[MAXBUTTONS];
-    int nmap;
-    int i;
-    DevicePtr pDev = (DevicePtr)pDevice;
+    DMXInputInfo  *dmxInput = pDevice->public.devicePrivate;
+    Display       *dsp      = dmxInput->display;
+    Window        win       = dmxInput->window;
+    DevicePtr     pDev      = &pDevice->public;
+    CARD8         map[MAXBUTTONS];
+    int           nmap;
+    int           i;
 
     switch (onoff) {
-    case DEVICE_INIT: 
-	nmap = XGetPointerMapping(dmxInputRec.display, map, MAXBUTTONS);
+    case DEVICE_INIT:
+	nmap = XGetPointerMapping(dsp, map, MAXBUTTONS);
 	for (i = 0; i <= nmap; i++)
 	    map[i] = i; /* buttons are already mapped */
 	InitPointerDeviceStruct(pDev, map, nmap,
@@ -93,22 +99,18 @@ dmxPointerProc(DeviceIntPtr pDevice, int onoff)
 	break;
     case DEVICE_ON: 
 	pDev->on = TRUE;
-	*dmxInputRec.pEventMask |= DMX_POINTER_EVENT_MASK;
-	XWarpPointer(dmxInputRec.display,
-		     dmxInputRec.window,
-		     dmxInputRec.window,
+	*dmxInput->pEventMask |= DMX_POINTER_EVENT_MASK;
+	XWarpPointer(dsp, win, win,
                      0, 0, 0, 0,
-		     dmxInputRec.initPointerX,
-		     dmxInputRec.initPointerY);
-	XSelectInput(dmxInputRec.display, dmxInputRec.window,
-		     *dmxInputRec.pEventMask);
+		     dmxInput->initPointerX,
+		     dmxInput->initPointerY);
+	XSelectInput(dsp, win, *dmxInput->pEventMask);
 	break;
     case DEVICE_OFF: 
     case DEVICE_CLOSE: 
 	pDev->on = FALSE;
-	*dmxInputRec.pEventMask &= ~DMX_POINTER_EVENT_MASK;
-	XSelectInput(dmxInputRec.display, dmxInputRec.window,
-		     *dmxInputRec.pEventMask);
+	*dmxInput->pEventMask &= ~DMX_POINTER_EVENT_MASK;
+	XSelectInput(dsp, win, *dmxInput->pEventMask);
 	break;
     }
     return Success;

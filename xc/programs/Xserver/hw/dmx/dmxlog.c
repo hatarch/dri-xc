@@ -33,6 +33,7 @@
  */
 
 #include "dmx.h"
+#include "dmxlog.h"
 
 /* This isn't declared in any header files.  It should probably be in
  * Xserver/include/os.h  */
@@ -64,8 +65,8 @@ void dmxCloseLogFile(void)
 }
 #endif
 
-static void dmxHeader(dmxLogLevel logLevel, DMXScreenInfo *dmxScreen,
-                      const char *note)
+static void dmxHeader(dmxLogLevel logLevel, DMXInputInfo *dmxInput,
+                      DMXScreenInfo *dmxScreen)
 {
     const char *type = "??";
 
@@ -77,9 +78,16 @@ static void dmxHeader(dmxLogLevel logLevel, DMXScreenInfo *dmxScreen,
     case dmxFatal:   type = "Fatal Error"; break;
     }
 
-    if (dmxScreen && note) {
-        ErrorF("(%s) dmx[%s%d/%s]: ", type,
-               note, dmxScreen->index, dmxScreen->name);
+    if (dmxInput && dmxScreen) {
+        ErrorF("(%s) dmx[i%d/%s;o%d/%s]: ", type,
+               dmxInput->index, dmxInput->name,
+               dmxScreen->index, dmxScreen->name);
+    } else if (dmxScreen) {
+        ErrorF("(%s) dmx[o%d/%s]: ", type,
+               dmxScreen->index, dmxScreen->name);
+    } else if (dmxInput) {
+        ErrorF("(%s) dmx[i%d/%s]: ", type,
+               dmxInput->index, dmxInput->name);
     } else {
         ErrorF("(%s) dmx: ", type);
     }
@@ -107,17 +115,17 @@ void dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...)
 {
     va_list args;
 
-    dmxHeader(dmxInfo, dmxScreen, "o");
+    dmxHeader(dmxInfo, NULL, dmxScreen);
     va_start(args, format);
     dmxMessage(dmxInfo, format, args);
     va_end(args);
 }
 
-void dmxLogInput(DMXScreenInfo *dmxScreen, const char *format, ...)
+void dmxLogInput(DMXInputInfo *dmxInput, const char *format, ...)
 {
     va_list args;
 
-    dmxHeader(dmxInfo, dmxScreen, "i");
+    dmxHeader(dmxInfo, dmxInput, NULL);
     va_start(args, format);
     dmxMessage(dmxInfo, format, args);
     va_end(args);
@@ -166,5 +174,45 @@ void dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi, int defaultVisual)
                vi->colormap_size,
                vi->red_mask, vi->green_mask, vi->blue_mask,
                defaultVisual ? " *" : "");
+    }
+}
+
+const char *dmxEventName(int type)
+{
+    switch (type) {
+    case KeyPress:         return "KeyPress"; 
+    case KeyRelease:       return "KeyRelease";
+    case ButtonPress:      return "ButtonPress";
+    case ButtonRelease:    return "ButtonRelease";
+    case MotionNotify:     return "MotionNotify";
+    case EnterNotify:      return "EnterNotify";
+    case LeaveNotify:      return "LeaveNotify";
+    case FocusIn:          return "FocusIn";
+    case FocusOut:         return "FocusOut";
+    case KeymapNotify:     return "KeymapNotify";
+    case Expose:           return "Expose";
+    case GraphicsExpose:   return "GraphicsExpose";
+    case NoExpose:         return "NoExpose";
+    case VisibilityNotify: return "VisibilityNotify";
+    case CreateNotify:     return "CreateNotify";
+    case DestroyNotify:    return "DestroyNotify";
+    case UnmapNotify:      return "UnmapNotify";
+    case MapNotify:        return "MapNotify";
+    case MapRequest:       return "MapRequest";
+    case ReparentNotify:   return "ReparentNotify";
+    case ConfigureNotify:  return "ConfigureNotify";
+    case ConfigureRequest: return "ConfigureRequest";
+    case GravityNotify:    return "GravityNotify";
+    case ResizeRequest:    return "ResizeRequest";
+    case CirculateNotify:  return "CirculateNotify";
+    case CirculateRequest: return "CirculateRequest";
+    case PropertyNotify:   return "PropertyNotify";
+    case SelectionClear:   return "SelectionClear";
+    case SelectionRequest: return "SelectionRequest";
+    case SelectionNotify:  return "SelectionNotify";
+    case ColormapNotify:   return "ColormapNotify";
+    case ClientMessage:    return "ClientMessage";
+    case MappingNotify:    return "MappingNotify";
+    default:               return "<unknown>";
     }
 }

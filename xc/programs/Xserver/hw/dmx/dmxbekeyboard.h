@@ -43,6 +43,7 @@ is" without express or implied warranty.
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
@@ -52,8 +53,6 @@ is" without express or implied warranty.
 #define DMX_KEYBOARD_EVENT_MASK \
         (KeyPressMask | KeyReleaseMask | KeymapStateMask)
 
-void dmxBell(int volume, DeviceIntPtr pDev, pointer ctrl, int cls);
-void dmxChangeKeyboardControl(DeviceIntPtr pDev, KeybdCtrl *ctrl);
-int dmxKeyboardProc(DeviceIntPtr pDevice, int onoff);
+extern int dmxKeyboardProc(DeviceIntPtr pDevice, int onoff);
 
 #endif /* _DMXBEKEYBOARD_H */

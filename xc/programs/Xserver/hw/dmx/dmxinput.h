@@ -30,21 +30,11 @@
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
-typedef void (*InitInputProc)(int argc, char **argv);
-typedef void (*ProcessInputEventsProc)(void);
+#ifndef _DMXINPUT_H_
+#define _DMXINPUT_H_
 
-typedef struct {
-    Display                 *display;
-    Window                   window;
-    long                    *pEventMask;
-    ProcessInputEventsProc   processInputEvents;
-    DMXScreenInfo           *dmxScreen;
-    int                      initPointerX;
-    int                      initPointerY;
-} InputRec, *InputPtr;
-
-extern InputRec dmxInputRec;
-
+#endif

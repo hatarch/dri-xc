@@ -51,10 +51,10 @@ typedef enum {
 } PositionType;
 
 typedef struct _DMXScreenInfo {
-    char    *name;
-
-    int      index;
-    Display *display;
+    const char *name;           /* Name from command line or config file */
+    int        index;           /* Index into dmxScreens global          */
+    
+    Display    *display;
 
     Window   window;
     int      width;
@@ -95,37 +95,50 @@ typedef struct _DMXScreenInfo {
     CloseScreenProcPtr CloseScreen;
 } DMXScreenInfo;
 
-typedef enum {
-    InputFromDummy = 0,
-    InputFromBackEnd,
-    InputFromConsole,
-    InputFromFrontEnd
-} InputSourceType;
+typedef struct _DMXConsoleInfo {
+    const char *name;           /* Name from command line or config file */
+    int        index;           /* Index into dmxScreens global          */
 
-typedef enum {
-    dmxDebug,
-    dmxInfo,
-    dmxWarning,
-    dmxError,
-    dmxFatal
-} dmxLogLevel;
+    Display    *display;
+    Window     window;
+    XlibGC     gc;
+    long       eventMask;
 
-extern dmxLogLevel dmxSetLogLevel(dmxLogLevel newLevel);
-extern dmxLogLevel dmxGetLogLevel(void);
-extern void dmxLog(dmxLogLevel logLevel, const char *format, ...);
-extern void dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...);
-extern void dmxLogInput(DMXScreenInfo *dmxScreen, const char *format, ...);
-extern void dmxLogArgs(dmxLogLevel logLevel, int argc, char **argv);
-extern void dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi,
-                         int defaultVisual);
-void dmxLogAdditional(DMXScreenInfo *dmxScreen, const char *format, ...);
+    int        width;
+    int        height;
+    double     xScale;
+    double     yScale;
+    int        lastScreen;
+    
+    CloseScreenProcPtr CloseScreen;
+} DMXConsoleInfo;
 
+struct _DMXInputInfo;
+typedef void (*ProcessInputEventsProc)(struct _DMXInputInfo *);
+
+typedef struct _DMXInputInfo {
+    const char             *name; /* Name from command line or config file */
+    int                    index; /* Index into dmxScreens global          */
+
+    Display                *display;
+    Window                 window;
+    int                    width;
+    int                    height;
+    long                   *pEventMask;
+    long                   eventMask;
+    ProcessInputEventsProc processInputEvents;
+    DMXScreenInfo          *dmxScreen;
+    DMXConsoleInfo         *dmxConsole;
+    int                    initPointerX;
+    int                    initPointerY;
+    int                    lastX;
+    int                    lastY;
+} DMXInputInfo;
+
+/* Global variables available to all Xserver/hw/dmx routines. */
 extern int             dmxNumScreens;
 extern DMXScreenInfo   *dmxScreens;
-
-extern int             dmxEventMask;
-extern int             dmxInputScreen;
-extern InputSourceType dmxInputSource;
-
-#define DEFAULT_INPUT_SOURCE InputFromBackEnd
-
+extern int             dmxNumInputs;
+extern DMXInputInfo    *dmxInputs;
+extern int             dmxNumConsoles;
+extern DMXConsoleInfo  *dmxConsoles;

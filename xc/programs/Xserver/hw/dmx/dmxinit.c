@@ -39,30 +39,108 @@
 #include "globals.h"
 
 #include "dmx.h"
+#include "dmxlog.h"
 #include "dmxinput.h"
 #include "dmxscrinit.h"
 #include "dmxcursor.h"
 #include "dmxconsole.h"
+#include "dmxpriv.h"
 
 #include "dixstruct.h"
 #include "panoramiXsrv.h"
 
+/* Global variables available to all Xserver/hw/dmx routines. */
 int             dmxNumScreens;
 DMXScreenInfo   *dmxScreens;
 
-char            **dmxDisplays      = NULL;
-int             dmxNumDisplays     = 0;
+int             dmxNumInputs;
+DMXInputInfo    *dmxInputs;
 
-Display         *dmxConsoleDisplay = NULL;
-InputSourceType dmxInputSource     = DEFAULT_INPUT_SOURCE;
-int             dmxInputScreen     = 0;
-InputRec        dmxInputRec;
+int             dmxNumConsoles;
+DMXConsoleInfo  *dmxConsoles;
 
-static char     *consoleName       = NULL;
-static char     *inputName         = NULL;
-
+/* Access to the X server's connection block -- used to determine which
+ * visuals Xinerama ultimately decided to export. */
 extern char     *ConnectionInfo;
 extern int      connBlockScreenStart;
+
+/* dmxAddInputName adds a display name to the dmxScreens
+ * structure. Note: can't use xalloc/xfree here because OsInit() hasn't
+ * been called yet.  Use malloc/free instead. */
+
+static void dmxAddDisplayName(const char *name)
+{
+    DMXScreenInfo *dmxScreen;
+    
+    if (!(dmxScreens = realloc(dmxScreens,
+                               (dmxNumScreens+1) * sizeof(*dmxScreens))))
+        dmxLog(dmxFatal,
+               "dmxAddDisplayName: realloc failed for screen %d (%s)\n",
+               dmxNumScreens, name);
+    
+    dmxScreen = &dmxScreens[dmxNumScreens];
+    memset(dmxScreen, 0, sizeof(*dmxScreen));
+    dmxScreen->name  = name;
+    dmxScreen->index = dmxNumScreens;
+    ++dmxNumScreens;
+}
+
+/* dmxAddInputName adds a display name to the dmxInputs structure. Note:
+ * can't use xalloc/xfree here because OsInit() hasn't been called yet.
+ * Use malloc/free instead. Note also that some names are special:
+ * "dummy", "console". */
+
+static void dmxAddInputName(const char *name)
+{
+    DMXInputInfo *dmxInput;
+
+    if (!(dmxInputs = realloc(dmxInputs,
+                              (dmxNumInputs+1) * sizeof(*dmxInputs))))
+        dmxLog(dmxFatal,
+               "dmxAddInputName: realloc failed for input %d (%s)\n",
+               dmxNumInputs, name);
+
+    dmxInput = &dmxInputs[dmxNumInputs];
+    memset(dmxInput, 0, sizeof(*dmxInput));
+    dmxInput->name  = name;
+    dmxInput->index = dmxNumInputs;
+    ++dmxNumInputs;
+}
+
+/* dmxAddConsoleName adds a display name to the dmxConsoles
+ * structure. Note: can't use xalloc/xfree here because OsInit() hasn't
+ * been called yet.  Use malloc/free instead. Note also that only one
+ * console is supported at this time, and some code will assume that
+ * dmxConsoles[0] is the only console. */
+
+static void dmxAddConsoleName(const char *name)
+{
+    DMXConsoleInfo *dmxConsole;
+
+    if (dmxNumConsoles)
+        dmxLog(dmxFatal,
+               "dmxAddConsoleName: only one console supported at this time\n");
+
+    if (!(dmxConsoles = realloc(dmxConsoles,
+                                (dmxNumConsoles+1) * sizeof(*dmxConsoles))))
+        dmxLog(dmxFatal,
+               "dmxAddConsoleName: realloc failed for input %d (%s)\n",
+               dmxNumConsoles, name);
+
+    dmxConsole = &dmxConsoles[dmxNumConsoles];
+    memset(dmxConsole, 0, sizeof(*dmxConsole));
+    dmxConsole->name  = name;
+    dmxConsole->index = dmxNumConsoles;
+    ++dmxNumConsoles;
+}
+
+static void dmxOpenDisplay(DMXScreenInfo *dmxScreen)
+{
+    if (!(dmxScreen->display = XOpenDisplay(dmxScreen->name)))
+	dmxLog(dmxFatal,
+               "dmxOpenDisplay: Unable to open display %s\n",
+               dmxScreen->name);
+}
 
 static void dmxPrintScreenInfo(DMXScreenInfo *dmxScreen)
 {
@@ -147,12 +225,10 @@ static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
                                         * depth 8.
                                         * More work needs to be done
                                         * here. */
-    switch (dmxScreen->depth) {
-    case 4:  dmxScreen->bpp = 8;                break; /* FIXME? */
-    case 15: dmxScreen->bpp = 16;               break;
-    case 24: dmxScreen->bpp = 32;               break;
-    default: dmxScreen->bpp = dmxScreen->depth; break;
-    }
+
+    if (dmxScreen->depth <= 8)       dmxScreen->bpp = 8;
+    else if (dmxScreen->depth <= 16) dmxScreen->bpp = 16;
+    else                             dmxScreen->bpp = 32;
 
     dmxPrintScreenInfo(dmxScreen);
     dmxLogOutput(dmxScreen, "Using %dx%d at depth=%d, bpp=%d\n",
@@ -254,25 +330,11 @@ static Bool dmxSetPixmapFormats(ScreenInfo *pScreenInfo,
 static void dmxDisplayInit(ScreenInfo *pScreenInfo, DMXScreenInfo *dmxScreen,
 		    int argc, char *charv[])
 {
-    dmxScreen->display = XOpenDisplay(dmxScreen->name);
-
-    if (!dmxScreen->display)
-	dmxLog(dmxFatal,
-               "Unable to open display \"%s\".\n",
-               XDisplayName(dmxScreen->name));
-
+    dmxOpenDisplay(dmxScreen);
     dmxGetScreenAttribs(dmxScreen);
     dmxGetVisualInfo(dmxScreen);
     dmxGetColormaps(dmxScreen);
     dmxGetPixmapFormats(dmxScreen);
-}
-
-static void dmxDisplayClose(DMXScreenInfo *dmxScreen)
-{
-    if (!dmxScreen->display)
-	return;
-
-    XCloseDisplay(dmxScreen->display);
 }
 
 static void dmxConnectionBlockCallback(void)
@@ -311,33 +373,27 @@ static void dmxConnectionBlockCallback(void)
 
 void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 {
-    int i;
+    int                  i;
+    static unsigned long dmxGeneration = 0;
 
-    /* Parse config file to determine the screens to which we need to
-       connect.  Next, connect to each of them in sequence.  Until then,
-       we will simply connect to the default display (of which there is
-       only one, of course). */
-
-    /* dmxDisplays and dmxNumDisplays will be initialised if one or more
-       -display command line options were specified.  Otherwise, assume
-       just one display -- the default display. */
-    
-    if (dmxNumDisplays == 0) {
-	dmxNumDisplays = 1;
-	dmxDisplays = malloc(sizeof(char *));
-	if (!dmxDisplays) 
-            dmxLog(dmxFatal, "InitOutput: malloc failed\n");
-	dmxDisplays[0] = NULL;
+    /* Allocate private indices. */
+    if (dmxGeneration != serverGeneration) {
+        dmxAllocateScreenPrivIndex();
+        dmxGeneration = serverGeneration;
+        dmxLog(dmxInfo, "Generation %lu\n", dmxGeneration);
     }
 
-    dmxNumScreens = dmxNumDisplays;
-    dmxScreens = xnfalloc(dmxNumDisplays * sizeof(*dmxScreens));
+    /* ddxProcessArgument has been called at this point, so dmxScreens
+     * has been initialized with names and index data.  If there were no
+     * -display command lines, then use the default display. */
 
-    for (i = 0; i < dmxNumScreens; i++) {
-	dmxScreens[i].index = i;
-	dmxScreens[i].name = dmxDisplays[i];
+    if (dmxNumScreens == 0) dmxAddDisplayName("default"); /* FIXME --
+                                                           * unimplemented */
+
+    /* Open each display and gather information about it. */
+
+    for (i = 0; i < dmxNumScreens; i++)
 	dmxDisplayInit(pScreenInfo, &dmxScreens[i], argc, argv);
-    }
 
     /* Register a Xinerama callback which will run from within
      * PanoramiXCreateConnection Block.  We can use the callback to
@@ -345,24 +401,23 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
      * determined by PanoramiXConsolidate. */
     XineramaRegisterConnectionBlockCallback(dmxConnectionBlockCallback);
 
-
     /* Since we only have a single screen thus far, we only need to set
-       the pixmap formats to match that screen. */
+       the pixmap formats to match that screen.  FIXME: this isn't true.*/
     if (!dmxSetPixmapFormats(pScreenInfo, &dmxScreens[0]))
 	return;
 
-    /*
-     * XXX Might want to install a signal handler to allow cleaning up after
-     * unexpected signals.  The DIX/OS layer already handles SIGINT and
-     * SIGTERM, so everything is OK for expected signals.
+    /* FIXME: Might want to install a signal handler to allow cleaning
+     * up after unexpected signals.  The DIX/OS layer already handles
+     * SIGINT and SIGTERM, so everything is OK for expected signals.
      */
 
-    for (i = 0; i < dmxNumScreens; i++)
-	AddScreen(dmxScreenInit, argc, argv);
+    for (i = 0; i < dmxNumScreens; i++) AddScreen(dmxScreenInit, argc, argv);
 
-    /*
-     * Position the screen origins.  Assume for now that they are in a single
-     * row with the lowest number screen at the left.
+                                /* FIXME: add a function to parse this
+                                 * information from a commandline/config
+                                 * file. */
+    /* Position the screen origins.  Assume for now that they are in a
+     * single row with the lowest number screen at the left.
      */
     dmxScreens[0].where = PosAbsolute;
     dmxScreens[0].whereX = 0;
@@ -372,39 +427,33 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 	dmxScreens[i].whereRefScreen = i - 1;
     }
     dmxInitOrigins();
-    if (consoleName && dmxOpenConsole(consoleName)) {
-	/* Default to taking input from the console when it's enabled. */
-	dmxInputSource = InputFromConsole;
+
+
+    /* Create reasonable defaults when some command-line parameters are
+     * not specified. */
+
+    if (dmxNumConsoles) {       /* If console, use that as default input. */
+        if (dmxOpenConsole(&dmxConsoles[0])) {
+            if (!dmxNumInputs) dmxAddInputName("console");
+        } else {                /* If error, don't use console. */
+            free(dmxConsoles);
+            dmxConsoles = NULL;
+            dmxNumConsoles = 0;
+        }
     }
 
-    /*
-     * Override the defaults for the input source if inputName is set.
-     */
-    if (inputName) {
-	Bool match = FALSE;
+    for (i = 0; i < dmxNumInputs; i++) {
+                                /* If no console, can't take input from it. */
+        if (!strcmp(dmxInputs[i].name, "console") && !dmxNumConsoles)
+            dmxLog(dmxFatal,
+                   "Cannot take input from console without using -console\n");
+    }
 
-	if (consoleName &&
-	    (!strcmp(inputName, "console") ||
-	     !strcmp(inputName, consoleName))) {
-	    dmxInputSource = InputFromConsole;
-	    match = TRUE;
-	} else if (!strcmp(inputName, "dummy")) {
-	    dmxInputSource = InputFromDummy;
-	    match = TRUE;
-	} else {
-	    for (i = 0; i < dmxNumScreens; i++) {
-		if (!strcmp(inputName, dmxScreens[i].name)) {
-		    dmxInputSource = InputFromBackEnd;
-		    dmxInputScreen = i;
-		    match = TRUE;
-		    break;
-		}
-	    }
-	}
-	if (!match) {
-	    dmxLog(dmxWarning, "Can't find a matching input source \"%s\"\n",
-		   inputName);
-	}
+                                /* If no input, use first backend
+                                 * display or dummy. */
+    if (!dmxNumInputs) {
+        if (dmxNumScreens) dmxAddInputName(dmxScreens[0].name);
+        else               dmxAddInputName("dummy");
     }
 }
 
@@ -412,8 +461,28 @@ void AbortDDX(void)
 {
     int i;
 
-    for (i = 0; i < dmxNumScreens; i++)
-	dmxDisplayClose(&dmxScreens[i]);
+    for (i=0; i < dmxNumScreens; i++) {
+        DMXScreenInfo *dmxScreen = &dmxScreens[i];
+        
+        if (dmxScreen->display) XCloseDisplay(dmxScreen->display);
+        dmxScreen->display = NULL;
+    }
+    
+    for (i = 0; i < dmxNumInputs; i++) {
+        DMXInputInfo *dmxInput = &dmxInputs[i];
+        
+        if (!dmxInput->dmxScreen
+            && !dmxInput->dmxConsole
+            && dmxInput->display) XCloseDisplay(dmxInput->display);
+        dmxInput->display = NULL;
+    }
+
+    for (i = 0; i < dmxNumConsoles; i++) {
+        DMXConsoleInfo *dmxConsole = &dmxConsoles[i];
+
+        if (dmxConsole->display) XCloseDisplay(dmxConsole->display);
+        dmxConsole->display = NULL;
+    }
 }
 
 void ddxGiveUp(void)
@@ -432,33 +501,17 @@ void OsVendorFatalError(void)
 }
 
 /* Process our command line arguments. */
-int
-ddxProcessArgument(int argc, char *argv[], int i)
+int ddxProcessArgument(int argc, char *argv[], int i)
 {
-    /*
-     * Note: can't use xalloc/xfree here because OsInit() hasn't been called
-     * yet.  Use malloc/free instead.
-     */
-
     if (!strcmp(argv[i], "-display")) {
-	if (++i < argc) {
-	    dmxNumDisplays++;
-	    dmxDisplays = realloc(dmxDisplays, dmxNumDisplays * sizeof(char *));
-	    if (!dmxDisplays)
-		dmxLog(dmxFatal, "ddxProcessArgument: realloc failed\n");
-	    dmxDisplays[dmxNumDisplays - 1] = argv[i];
-	    return 2;
-	}
-    } else if (!strcmp(argv[i], "-console")) {
-	if (++i < argc) {
-	    consoleName = argv[i];
-	    return 2;
-	}
+	if (++i < argc) dmxAddDisplayName(argv[i]);
+        return 2;
     } else if (!strcmp(argv[i], "-inputfrom")) {
-	if (++i < argc) {
-	    inputName = argv[i];
-	    return 2;
-	}
+	if (++i < argc) dmxAddInputName(argv[i]);
+        return 2;
+    } else if (!strcmp(argv[i], "-console")) {
+	if (++i < argc) dmxAddConsoleName(argv[i]);
+        return 2;
     }
     return 0;
 }
@@ -472,11 +525,10 @@ void ddxUseMsg(void)
     ErrorF("\n");
 }
 
-CARD32
-GetTimeInMillis()
+CARD32 GetTimeInMillis(void)
 {
     struct timeval  tp;
 
     gettimeofday(&tp, 0);
-    return(tp.tv_sec * 1000) + (tp.tv_usec / 1000);
+    return tp.tv_sec * 1000 + tp.tv_usec / 1000;
 }

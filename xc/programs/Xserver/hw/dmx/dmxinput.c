@@ -30,6 +30,7 @@
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
@@ -37,41 +38,41 @@
 #include "input.h"
 
 #include "dmx.h"
+#include "dmxlog.h"
 #include "dmxinput.h"
 #include "dmxdummy.h"
 #include "dmxbeinput.h"
 #include "dmxconsole.h"
 
-Bool
-LegalModifier(unsigned int key, DevicePtr pDev)
+Bool LegalModifier(unsigned int key, DevicePtr pDev)
 {
     return TRUE;
 }
 
-void
-InitInput(int argc, char **argv)
+void InitInput(int argc, char **argv)
 {
-    switch (dmxInputSource) {
-    case InputFromDummy:
-	dmxDummyInitInput(argc, argv);
-	break;
-    case InputFromBackEnd:
-	dmxBackEndInitInput(argc, argv);
-	break;
-    case InputFromConsole:
-	dmxConsoleInitInput(argc, argv);
-	break;
-    case InputFromFrontEnd:
-	dmxLog(dmxFatal, "InitInput: InputFromFrontEnd not implemented\n");
-	break;
+    int          i;
+    DMXInputInfo *dmxInput;
+
+    if (!dmxNumInputs)
+        dmxLog(dmxFatal, "InitInput: no inputs specified\n");
+    
+    for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++) {
+        dmxLogInput(dmxInput, "\n");
+        if (!strcmp(dmxInput->name, "console")) dmxConsoleInitInput(dmxInput);
+        else if (!strcmp(dmxInput->name, "dummy")) dmxDummyInitInput(dmxInput);
+        else dmxBackEndInitInput(dmxInput);
     }
 }
 
-void
-ProcessInputEvents()
+void ProcessInputEvents()
 {
-    if (dmxInputRec.processInputEvents)
-	dmxInputRec.processInputEvents();
+    int          i;
+    DMXInputInfo *dmxInput;
+
+                                /* FIXME: if possible, don't poll every
+                                 * input */
+    for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++)
+        if (dmxInput->processInputEvents)
+            dmxInput->processInputEvents(dmxInput);
 }
-
-

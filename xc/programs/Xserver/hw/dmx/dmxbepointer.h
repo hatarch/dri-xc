@@ -43,6 +43,7 @@ is" without express or implied warranty.
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
@@ -54,7 +55,6 @@ is" without express or implied warranty.
 #define DMX_POINTER_EVENT_MASK \
         (ButtonPressMask | ButtonReleaseMask | PointerMotionMask)
 
-void dmxChangePointerControl(DeviceIntPtr pDev, PtrCtrl *ctrl);
 int dmxPointerProc(DeviceIntPtr pDevice, int onoff);
 
 #endif /* _DMXBEPOINTER_H */

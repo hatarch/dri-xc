@@ -43,6 +43,7 @@ is" without express or implied warranty.
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
@@ -63,6 +64,7 @@ is" without express or implied warranty.
 #include "servermd.h"
 
 #include "dmx.h"
+#include "dmxlog.h"
 #include "dmxinput.h"
 #include "dmxbekeyboard.h"
 
@@ -98,14 +100,15 @@ is" without express or implied warranty.
 extern Bool noXkbExtension;
 #endif
 
-void 
-dmxBell(int volume, DeviceIntPtr pDev, pointer ctrl, int cls)
+static void dmxBell(int volume, DeviceIntPtr pDev, pointer ctrl, int cls)
 {
-    XBell(dmxInputRec.display, volume);
+    DMXInputInfo *dmxInput = pDev->public.devicePrivate;
+    Display      *dsp     = dmxInput->display;
+
+    XBell(dsp, volume);
 }
 
-void
-dmxChangeKeyboardControl(DeviceIntPtr pDev, KeybdCtrl *ctrl)
+static void dmxChangeKeyboardControl(DeviceIntPtr pDev, KeybdCtrl *ctrl)
 {
 #if 0
   unsigned long value_mask;
@@ -142,29 +145,30 @@ dmxChangeKeyboardControl(DeviceIntPtr pDev, KeybdCtrl *ctrl)
 #endif
 }
 
-int
-dmxKeyboardProc(DeviceIntPtr pDevice, int onoff)
+int dmxKeyboardProc(DeviceIntPtr pDevice, int onoff)
 {
+    DMXInputInfo    *dmxInput = pDevice->public.devicePrivate;
+    Display         *dsp      = dmxInput->display;
+    Window          win       = dmxInput->window;
+    DevicePtr       pDev      = &pDevice->public;
     XModifierKeymap *modifier_keymap;
-    KeySym *keymap;
-    int mapWidth;
-    int min_keycode, max_keycode;
-    KeySymsRec keySyms;
-    CARD8 modmap[MAP_LENGTH];
-    int i, j;
-    XKeyboardState values;
-    DevicePtr pDev = (DevicePtr)pDevice;
+    KeySym          *keymap;
+    int             mapWidth;
+    int             min_keycode, max_keycode;
+    KeySymsRec      keySyms;
+    CARD8           modmap[MAP_LENGTH];
+    int             i, j;
+    XKeyboardState  values;
 
     switch (onoff) {
     case DEVICE_INIT: 
-	modifier_keymap =
-		XGetModifierMapping(dmxInputRec.display);
-	XDisplayKeycodes(dmxInputRec.display, &min_keycode, &max_keycode);
+	modifier_keymap = XGetModifierMapping(dsp);
+	XDisplayKeycodes(dsp, &min_keycode, &max_keycode);
 #ifdef _XSERVER64
 	{
 	    KeySym64 *keymap64;
 	    int i, len;
-	    keymap64 = XGetKeyboardMapping(dmxInputRec.display,
+	    keymap64 = XGetKeyboardMapping(dsp,
 					   min_keycode,
 					   max_keycode - min_keycode + 1,
 					   &mapWidth);
@@ -175,7 +179,7 @@ dmxKeyboardProc(DeviceIntPtr pDevice, int onoff)
 	    XFree(keymap64);
 	}
 #else
-	keymap = XGetKeyboardMapping(dmxInputRec.display,
+	keymap = XGetKeyboardMapping(dsp,
 				     min_keycode,
 				     max_keycode - min_keycode + 1,
 				     &mapWidth);
@@ -201,7 +205,7 @@ dmxKeyboardProc(DeviceIntPtr pDevice, int onoff)
 	if (1 || noXkbExtension) {
 XkbError:
 #endif
-	    XGetKeyboardControl(dmxInputRec.display, &values);
+	    XGetKeyboardControl(dsp, &values);
 
 	    memmove((char *) defaultKeyboardControl.autoRepeats,
 		    (char *) values.auto_repeats, sizeof(values.auto_repeats));
@@ -219,20 +223,19 @@ XkbError:
 	    XkbDescPtr xkb;
 	    int op, event, error, major, minor;
 
-	    if (XkbQueryExtension(dmxInputRec.display,
+	    if (XkbQueryExtension(dsp,
 				  &op, &event, &error, &major, &minor) == 0) {
 		dmxLog(dmxError,
                        "Unable to initialize XKEYBOARD extension.\n");
 		goto XkbError;
             }
-	    xkb = XkbGetKeyboard(dmxInputRec.display,
-			XkbGBN_AllComponentsMask, XkbUseCoreKbd);
+	    xkb = XkbGetKeyboard(dsp,
+                                 XkbGBN_AllComponentsMask, XkbUseCoreKbd);
 	    if (xkb == NULL || xkb->geom == NULL) {
 		dmxLog(dmxError, "Couldn't get keyboard.\n");
 		goto XkbError;
 	    }
-	    XkbGetControls(dmxInputRec.display,
-			   XkbAllControlsMask, xkb);
+	    XkbGetControls(dsp, XkbAllControlsMask, xkb);
 
 	    memset(&names, 0, sizeof(XkbComponentNamesRec));
 	    rules = XKB_DFLT_RULES_FILE;
@@ -269,8 +272,9 @@ XkbError:
 	    }
 
 	    XkbSetRulesDflts(rules, model, layout, variants, options);
-	    XkbInitKeyboardDeviceStruct((pointer)pDev, &names, &keySyms, modmap,
-					dmxBell, dmxChangeKeyboardControl);
+	    XkbInitKeyboardDeviceStruct((pointer)pDev, &names, &keySyms,
+                                        modmap, dmxBell,
+                                        dmxChangeKeyboardControl);
 	    XkbDDXChangeControls((pointer)pDev, xkb->ctrls, xkb->ctrls);
 	    XkbFreeKeyboard(xkb, 0, False);
 	}
@@ -283,16 +287,14 @@ XkbError:
 	break;
     case DEVICE_ON: 
 	pDev->on = TRUE;
-	*dmxInputRec.pEventMask |= DMX_KEYBOARD_EVENT_MASK;
-	XSelectInput(dmxInputRec.display, dmxInputRec.window,
-		     *dmxInputRec.pEventMask);
+	*dmxInput->pEventMask |= DMX_KEYBOARD_EVENT_MASK;
+	XSelectInput(dsp, win, *dmxInput->pEventMask);
 	break;
     case DEVICE_OFF: 
     case DEVICE_CLOSE: 
 	pDev->on = FALSE;
-	*dmxInputRec.pEventMask &= ~DMX_KEYBOARD_EVENT_MASK;
-	XSelectInput(dmxInputRec.display, dmxInputRec.window,
-		     *dmxInputRec.pEventMask);
+	*dmxInput->pEventMask &= ~DMX_KEYBOARD_EVENT_MASK;
+	XSelectInput(dsp, win, *dmxInput->pEventMask);
 	break;
     }
     return Success;

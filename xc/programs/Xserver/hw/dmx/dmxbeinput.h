@@ -30,8 +30,13 @@
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
-extern void dmxBackEndInitInput(int argc, char **argv);
+#ifndef _DMXBEINPUT_H_
+#define _DMXBEINPUT_H_
 
+extern void dmxBackEndInitInput(DMXInputInfo *dmxInput);
+
+#endif
