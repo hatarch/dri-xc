@@ -123,7 +123,7 @@ tdfx_translate_vertex( GLcontext *ctx, const tdfxVertex *src, SWvertex *dst)
 
    if (fxMesa->vertexFormat == TDFX_LAYOUT_TINY) {
       dst->win[0] = src->tv.x - fxMesa->x_offset;
-      dst->win[1] = fxMesa->screen_height - fxMesa->y_offset - src->tv.y;
+      dst->win[1] = src->tv.y - (fxMesa->screen_height - fxMesa->height - fxMesa->y_offset);
       dst->win[2] = src->tv.z;
       dst->win[3] = 1.0;
 
@@ -963,18 +963,18 @@ static void tdfxChooseRenderState(GLcontext *ctx)
 		   DD_TRI_STIPPLE|
 		   DD_TRI_UNFILLED))
       {
-	 if (flags & POINT_FALLBACK) 
+	 if (flags & POINT_FALLBACK)
 	    fxMesa->draw_point = tdfx_fallback_point;
-	 
-	 if (flags & LINE_FALLBACK) 
+
+	 if (flags & LINE_FALLBACK)
 	    fxMesa->draw_line = tdfx_fallback_line;
-	 
-	 if (flags & TRI_FALLBACK) 
+
+	 if (flags & TRI_FALLBACK)
 	    fxMesa->draw_triangle = tdfx_fallback_tri;
-	 
+
 	 if ((flags & DD_TRI_STIPPLE) && !fxMesa->haveHwStipple)
 	    fxMesa->draw_triangle = tdfx_fallback_tri;
-      
+
 	 index |= TDFX_FALLBACK_BIT;
       }
    }
@@ -986,7 +986,7 @@ static void tdfxChooseRenderState(GLcontext *ctx)
       tnl->Driver.LineFunc = rast_tab[index].line;
       tnl->Driver.TriangleFunc = rast_tab[index].triangle;
       tnl->Driver.QuadFunc = rast_tab[index].quad;
-         
+
       if (index == 0) {
 	 tnl->Driver.RenderTabVerts = tdfx_render_tab_verts;
 	 tnl->Driver.RenderTabElts = tdfx_render_tab_elts;
