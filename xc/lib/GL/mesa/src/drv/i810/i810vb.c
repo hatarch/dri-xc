@@ -28,12 +28,9 @@
 #include "i810vb.h"
 #include "i810log.h"
 #include "i810dma.h"
-#include "xsmesaP.h"
-#include "xsmesa.h"
 
 #include "stages.h"
 
-#include "os.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -104,15 +101,15 @@
 #define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,spec,fog)		\
 static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 {									\
-   i810ContextPtr imesa = I810_CONTEXT( ctx );                          \
+   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;  \
+   i810ContextPtr imesa = I810_CONTEXT( VB->ctx );                      \
    i810VertexPtr v;							\
    GLfloat (*tc0)[4];							\
    GLfloat (*tc1)[4];							\
-   GLfloat i810height = i810DB->Height;					\
+   GLfloat i810height = dPriv->h;					\
    int i;								\
-   (void) i810height;	                				\
+   (void) i810height; (void) imesa;           				\
 									\
-   CHECK_CONTEXT( return; );						\
 									\
    gl_import_client_data( VB, VB->ctx->RenderFlags,			\
 			  (VB->ClipOrMask				\
@@ -240,7 +237,7 @@ void i810PrintSetupFlags(char *msg, GLuint flags )
 {
    fprintf(stderr, "%s: %d %s%s%s%s%s%s%s\n",
 	   msg,
-	   flags,
+	   (int)flags,
 	   (flags & I810_WIN_BIT)      ? " xyzw," : "", 
 	   (flags & I810_RGBA_BIT)     ? " rgba," : "",
 	   (flags & I810_SPEC_BIT)     ? " spec," : "",
@@ -312,6 +309,7 @@ void i810DDCheckPartialRasterSetup( GLcontext *ctx,
  */
 void i810DDPartialRasterSetup( struct vertex_buffer *VB )
 {
+   i810ContextPtr imesa = I810_CONTEXT( VB->ctx );
    GLuint new = VB->pipeline->new_outputs;
    GLuint available = VB->pipeline->outputs;
    GLuint ind = 0;
@@ -366,28 +364,37 @@ void i810DDResizeVB( struct vertex_buffer *VB, GLuint size )
 
    free( mvb->vert_store );
    mvb->vert_store = malloc( sizeof(i810Vertex) * mvb->size + 31);
-   if (!mvb->vert_store) 
-      FatalError("i810-glx: out of memory !\n");
+   if (!mvb->vert_store) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
 
    mvb->verts = (i810VertexPtr)(((unsigned long)mvb->vert_store + 31) & ~31);
 
    gl_vector1ui_free( &mvb->clipped_elements );
    gl_vector1ui_alloc( &mvb->clipped_elements, VEC_WRITABLE, mvb->size, 32 );   
-   if (!mvb->clipped_elements.start) 
-      FatalError("i810-glx: out of memory !\n");
+   if (!mvb->clipped_elements.start) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
 
    free( VB->ClipMask );
    VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
-   if (!VB->ClipMask) 
-      FatalError("i810-glx: out of memory !\n");
+   if (!VB->ClipMask) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
+
 
    if (VB->Type == VB_IMMEDIATE) {
       free( mvb->primitive );
       free( mvb->next_primitive );
       mvb->primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
       mvb->next_primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
-      if (!mvb->primitive || !mvb->next_primitive)
-	 FatalError("i810-glx: out of memory!");
+      if (!mvb->primitive || !mvb->next_primitive) {
+	 fprintf(stderr, "i810-glx: out of memory !\n");
+	 exit(1);
+      }
    }
 }
 
@@ -398,31 +405,37 @@ void i810DDRegisterVB( struct vertex_buffer *VB )
 
    mvb = (i810VertexBufferPtr)calloc( 1, sizeof(*mvb) );
 
-   /* This looks like it allocates a lot of memory, but it basically
-    * just sets an upper limit on how much can be used - nothing like
-    * this amount will ever be turned into 'real' memory.
-    */
-   mvb->size = VB->Size * 5;
+   mvb->size = VB->Size * 1;
    mvb->vert_store = malloc( sizeof(i810Vertex) * mvb->size + 31);
-   if (!mvb->vert_store) 
-      FatalError("i810-glx: out of memory !\n");
+   if (!mvb->vert_store) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
    
    mvb->verts = (i810VertexPtr)(((unsigned long)mvb->vert_store + 31) & ~31);
 
-   gl_vector1ui_alloc( &mvb->clipped_elements, VEC_WRITABLE, mvb->size, 32 );
-   if (!mvb->clipped_elements.start) 
-      FatalError("i810-glx: out of memory !\n");
+   if (0) {
+      gl_vector1ui_alloc( &mvb->clipped_elements, VEC_WRITABLE, mvb->size, 32 );
+      if (!mvb->clipped_elements.start) {
+	 fprintf(stderr, "i810-glx: out of memory !\n");
+	 exit(1);
+      }
+      
+      free( VB->ClipMask );
+      VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
+      if (!VB->ClipMask) {
+	 fprintf(stderr, "i810-glx: out of memory !\n");
+	 exit(1);
+      }
 
-   free( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
-   if (!VB->ClipMask) 
-      FatalError("i810-glx: out of memory !\n");
+      mvb->primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
+      mvb->next_primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
+      if (!mvb->primitive || !mvb->next_primitive) {
+	 fprintf(stderr, "i810-glx: out of memory !\n");
+	 exit(1);
+      }
+   }
 
-   mvb->primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
-   mvb->next_primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
-   if (!mvb->primitive || !mvb->next_primitive)
-      FatalError("i810-glx: out of memory!");
-   
    VB->driver_data = mvb;
 }
 

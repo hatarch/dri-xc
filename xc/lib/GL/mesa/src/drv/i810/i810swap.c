@@ -1,4 +1,18 @@
 
+
+#include "types.h"
+#include "vbrender.h"
+#include "i810log.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "mm.h"
+#include "i810lib.h"
+#include "i810dd.h"
+#include "i810state.h"
+#include "i810swap.h"
+
 /*
  * i810BackToFront
  *
@@ -10,38 +24,23 @@
  * drawable -- front buffer 
  * buf      -- back buffer
  */
-int i810BackToFront(DrawablePtr drawable, 
-		    struct i810_dest_buffer *buf) 
+static int i810BackToFront( void ) 
 {
-   RegionPtr		prgnClip;
-   BoxPtr		pbox;
-   int 			i,nbox;
-   int 			ofs, xorg, yorg, pitch;
+   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
+   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
+   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
 
-   if ( !xf86VTSema ) {
-      i810Error("BackToFront(): !xf86VTSema\n");
-      return BadMatch;	/* Is this really an error? */
-   }
+   XF86DRIClipRectPtr pbox = dPriv->pClipRects;
+   int nbox = dPriv->numClipRects;
 
-   if ( drawable->width != buf->Width || 
-	drawable->height != buf->Height || 
-	drawable->type != DRAWABLE_WINDOW ) {
-      i810Error("BackToFront(): bad drawable\n");
-      return BadMatch;
-   }
-
-   prgnClip = &((WindowPtr)drawable)->clipList;
-   pbox = REGION_RECTS(prgnClip);
-   nbox = REGION_NUM_RECTS(prgnClip);
-   if( !nbox ) return Success;
-
-   xorg = drawable->x;
-   yorg = drawable->y;
-   pitch = buf->Pitch;
-   ofs = buf->MemBlock->ofs; 
-
+   if( nbox ) 
    {
-      unsigned int BR13 = ((vga256InfoRec.displayWidth * vgaBytesPerPixel) |
+      int i;
+      int xorg = dPriv->x;
+      int yorg = dPriv->y;
+      int pitch = i810Screen->backStride;
+      int ofs = i810Screen->backOffset; 
+      unsigned int BR13 = ((i810Screen->width * i810Screen->cpp) |
 			   (0xCC << 16));
 
 
@@ -51,16 +50,15 @@ int i810BackToFront(DrawablePtr drawable,
 	 int w = pbox->x2 - pbox->x1;
 	 int h = pbox->y2 - pbox->y1;
 
-	 int start = ofs + x*vgaBytesPerPixel + y*pitch;
-	 int dst = ((pbox->x1 + pbox->y1 * vga256InfoRec.displayWidth) * 
-		    vgaBytesPerPixel);
+	 int start = ofs + x*i810Screen->cpp + y*pitch;
+	 int dst = pbox->x1*i810Screen->cpp + pbox->y1*i810Screen->fbStride;
 
 	 {
 	    BEGIN_BATCH( 6 );
 	    OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_SRC_COPY_BLT | 0x4 );
 	    OUT_BATCH( BR13 );	/* dest pitch, rop */
 
-	    OUT_BATCH( (h << 16) | (w * vgaBytesPerPixel));
+	    OUT_BATCH( (h << 16) | (w * i810Screen->cpp));
 	    OUT_BATCH( dst );
 
 	    OUT_BATCH( pitch );	/* src pitch */
@@ -79,30 +77,64 @@ int i810BackToFront(DrawablePtr drawable,
  * Add hardware commands to draw a filled box for the
  * debugging display.
  */
-static void ClearBox( int x, int y, int w, int h, int r, int g, int b ) 
+static void ClearBox( int cx, int cy, int cwidth, int cheight, 
+		      int r, int g, int b ) 
 {
-   int start = (i810DB->MemBlock->ofs + 
-		y * i810DB->Pitch + 
-		x * vgaBytesPerPixel);
+   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
+   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
+   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
 
-   BEGIN_BATCH(6);
+   int _nc = dPriv->numClipRects;
+      
+   while (_nc--) {
+      GLint x, y, width, height;
+
+      if (i810Ctx->needClip) {
+	 x = dPriv->pClipRects[_nc].x1;
+	 y = dPriv->pClipRects[_nc].y1;
+	 width = dPriv->pClipRects[_nc].x2 - x;
+	 height = dPriv->pClipRects[_nc].y2 - y;
+
+	 if ( x < cx ) width -= cx - x, x = cx;
+	 if ( y < cy ) height -= cy - y, y = cy;	 
+	 if ( x + width > cx + cwidth ) width = cx + cwidth - x;
+	 if ( y + height > cy + cheight ) height = cy + cheight - y;
+
+	 if (width <= 0 || height <= 0)
+	    continue;
+
+      } else {
+	 x = cx;
+	 width = cwidth;
+	 y = cy;
+	 height = cheight;
+      }
+
+      {
+	 int start = (i810Screen->backOffset + 
+		      y * i810Screen->backStride + 
+		      x * i810Screen->cpp);
+
+	 BEGIN_BATCH(6);
    
-   OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
-   OUT_BATCH( BR13_SOLID_PATTERN | 
-	      (0xF0 << 16) |
-	      i810DB->Pitch );
-   OUT_BATCH( (h << 16) | (w * vgaBytesPerPixel));
-   OUT_BATCH( start );
-   OUT_BATCH( i810PackColor( i810DB->Format, r, g, b, 0 ) );
-   OUT_BATCH( 0 );
+	 OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
+	 OUT_BATCH( BR13_SOLID_PATTERN | 
+		    (0xF0 << 16) |
+		    i810Screen->backStride );
+	 OUT_BATCH( (height << 16) | (width * i810Screen->cpp));
+	 OUT_BATCH( start );
+	 OUT_BATCH( i810PackColor( i810Screen->fbFormat, r, g, b, 0 ) );
+	 OUT_BATCH( 0 );
 
-   if (0) 
-      fprintf(stderr, "box %d,%x %dx%d col %x (%d,%d,%d)\n", x,y,w,h,
-	      i810PackColor( i810DB->Format, r, g, b, 0 ), r, g, b);
-
-   ADVANCE_BATCH();
-
-   
+	 if (0) 
+	    fprintf(stderr, "box %d,%x %dx%d col %x (%d,%d,%d)\n", 
+		    (int)x,(int)y, (int)width,(int)height,
+		    (int)i810PackColor( i810Screen->fbFormat, r, g, b, 0 ), 
+		    (int)r, (int)g, (int)b);
+	 
+	 ADVANCE_BATCH();
+      }
+   }
 }
 
 
@@ -111,23 +143,16 @@ static void ClearBox( int x, int y, int w, int h, int r, int g, int b )
  * Draw some small boxesin the corner of the buffer
  * based on some performance information
  */
-void i810PerformanceBoxes( int is_direct ) {
-   int		w, t;
+static void i810PerformanceBoxes( void ) {
 	
    if ( !i810glx.boxes ) 
       return;
 
 
-   /* draw a box to show we are active, so if it is't seen
-      it means that it is completely software based rendering  */
-   /* draw a purple box if we are direct rendering */
-   if ( is_direct ) {			/* purple = direct (client dma) rendering */
-      ClearBox( 4, 4, 8, 8, 255, 0, 255 );
-   } else if ( i810glx.dmaDriver ) {	/* white = server dma rendering */
-      ClearBox( 4, 4, 8, 8, 255, 255, 255 );
-   } else {				/* grey = servery PDMA */
-      ClearBox( 4, 4, 8, 8, 128, 128, 128 );
-   }
+   /* draw a box to show we are active, so if it is't seen it means
+      that it is completely software based.  Purple is traditional for
+      direct rendering */
+   ClearBox( 4, 4, 8, 8, 255, 0, 255 );
 	
    /* draw a red box if we had to wait for drawing to complete 
       (software render or texture swap) */
@@ -136,7 +161,9 @@ void i810PerformanceBoxes( int is_direct ) {
       i810glx.c_drawWaits = 0;
    }
 	
-   /* draw a blue box if the register protection signal was hit */
+   /* draw a blue box if the register protection signal was hit 
+    * (if context was lost, maybe?)
+    */
    if ( i810glx.c_signals ) {
       ClearBox( 28, 4, 8, 8, 0, 0, 255 );
       i810glx.c_signals = 0;
@@ -156,12 +183,14 @@ void i810PerformanceBoxes( int is_direct ) {
    }
    i810glx.hardwareWentIdle = 0;
 	
+#if 0
    /* show buffer utilization */
    if ( i810glx.c_dmaFlush > 1 ) {
       /* draw a solid bar if we flushed more than one buffer */
       ClearBox( 4, 16, 252, 4, 255, 32, 32 );
    } else {
-      /* draw bars to represent the utilization of primary and secondary buffers */
+      /* draw bars to represent the utilization of primary and
+         secondary buffers */
       ClearBox( 4, 16, 252, 4, 32, 32, 32 );
       t = i810glx.dma_buffer->mem.Size;
       w = 252 * i810glx.dma_buffer->head / t;
@@ -170,8 +199,11 @@ void i810PerformanceBoxes( int is_direct ) {
       }
       ClearBox( 4, 16, w, 4, 196, 128, 128 );
    }
+#endif
+
    i810glx.c_dmaFlush = 0;
 }
+
 
 static void i810SendDmaFlush( void )
 {
@@ -181,73 +213,19 @@ static void i810SendDmaFlush( void )
    ADVANCE_BATCH();
 }
 
-
-/*
- * Copy the back buffer to the front buffer.  If there's no back buffer
- * this is a no-op.  Only called in indirect contexts.
- */
-static void i810ServerSwapBuffers( XSMesaBuffer b )
+void i810SwapBuffers( i810ContextPtr imesa )
 {
-   /* make sure mesa gives us everything */
-   if (i810Ctx && i810Ctx->gl_ctx)
-      glFlush();
+   i810SendDmaFlush();
 
-   if ( !b->db_state ) {
-      /* not double buffered, so do nothing */
-   } else {
-      ValidateGC(b->frontbuffer, b->cleargc);
-      if ( b->backimage ) {
+   /* diagnostic drawing tools */
+   i810PerformanceBoxes();
 
-	 struct i810_dest_buffer *buf = 
-	    (struct i810_dest_buffer *)b->backimage->devPriv;
+   /* hardware accelerated back to front blit */	
+   i810BackToFront();
 
-	 if ( buf && buf->Drawable ) {
-
-	    /* flush the last primitive */
-	    i810FinishPrimitive();
-
-	    /* Drop a flush op into the dma stream */
-	    i810SendDmaFlush();
-
-	    /* diagnostic drawing tools */
-	    i810PerformanceBoxes( 0 );
-
-	    /* hardware accelerated back to front blit */	
-	    i810BackToFront( (DrawablePtr)b->frontbuffer,buf );
-
-	    /* make sure all dma is going to get executed if
-	     * everything has gone well, this will be the only flush
-	     * each frame 
-	     */
-	    i810DmaFlush();
-
-	 } else {
-	    /* Use backimage's dimension (not buffer's) */
-	    (*b->cleargc->ops->PutImage)((DrawablePtr)b->frontbuffer,
-					 b->cleargc,
-					 b->frontbuffer->depth,
-					 0, 0,
-					 b->backimage->width, 
-					 b->backimage->height,
-					 0, ZPixmap, b->backimage->data);
-	 }
-      } else {
-	 /* Copy pixmap to window on server */
-	 (*b->cleargc->ops->CopyArea)((DrawablePtr)b->backpixmap,
-				      b->frontbuffer,
-				      b->cleargc,
-				      0, 0, b->width, b->height,
-				      0, 0);
-      }
-   }
-  
-   /* report performance counters */
-   i810Msg(10, "swapBuffers: c_triangles:%i  c_lines:%i c_points:%i c_setup:%i c_textures:%i\n", 
-	   i810glx.c_triangles, i810glx.c_lines, i810glx.c_points, i810glx.c_setupPointers,
-	   i810glx.c_textureSwaps );
-   i810glx.c_triangles = 0;
-   i810glx.c_lines = 0;
-   i810glx.c_points = 0;
-   i810glx.c_setupPointers = 0;
-   i810Msg(10, "---------------------------------------------------------\n" );
+   /* make sure all dma is going to get executed if
+    * everything has gone well, this will be the only flush
+    * each frame 
+    */
+   i810DmaFlush();
 }

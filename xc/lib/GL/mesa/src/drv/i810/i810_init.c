@@ -47,35 +47,34 @@ char *prevLockFile=0;
 int prevLockLine=0;
 #endif
 
-static void performMagic(__DRIscreenPrivate *driScrnPriv)
-{
-    i810ScreenPrivate *gPriv = (i810ScreenPrivate *)driScrnPriv->private;
-    I810DRIPtr         gDRIPriv = (I810DRIPtr)driScrnPriv->pDevPriv;
-
-    gPriv->regs.handle=gDRIPriv->regs;
-    gPriv->regs.size=gDRIPriv->regsSize;
-    gPriv->deviceID=gDRIPriv->deviceID;
-    gPriv->width=gDRIPriv->width;
-    gPriv->height=gDRIPriv->height;
-    gPriv->mem=gDRIPriv->mem;
-    gPriv->cpp=gDRIPriv->cpp;
-    gPriv->stride=gDRIPriv->stride;
-    gPriv->fbOffset=gDRIPriv->fbOffset;
-    gPriv->backOffset=gDRIPriv->backOffset;
-    gPriv->depthOffset=gDRIPriv->depthOffset;
-    gPriv->textureOffset=gDRIPriv->textureOffset;
-    gPriv->textureSize=gDRIPriv->textureSize;
-}
 
 GLboolean i810MapAllRegions(__DRIscreenPrivate *driScrnPriv)
 {
-    i810ScreenPrivate *gPriv = (i810ScreenPrivate *)driScrnPriv->private;
-    
-    /* First, pick apart pDevPriv & friends */
-    performMagic(driScrnPriv);
+    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)driScrnPriv->private;
+    I810DRIPtr         gDRIPriv = (I810DRIPtr)driScrnPriv->pDevPriv;
 
-    if (drmMap(driScrnPriv->fd, gPriv->regs.handle, gPriv->regs.size, 
-	       &gPriv->regs.map)) {
+    i810Screen->regs.handle=gDRIPriv->regs;
+    i810Screen->regs.size=gDRIPriv->regsSize;
+    i810Screen->deviceID=gDRIPriv->deviceID;
+    i810Screen->width=gDRIPriv->width;
+    i810Screen->height=gDRIPriv->height;
+    i810Screen->mem=gDRIPriv->mem;
+    i810Screen->cpp=gDRIPriv->cpp;
+
+    i810Screen->fbStride=gDRIPriv->fbStride;
+    i810Screen->fbOffset=gDRIPriv->fbOffset;
+
+    i810Screen->backOffset=gDRIPriv->backOffset;
+    i810Screen->backStride=gDRIPriv->backStride;
+
+    i810Screen->depthOffset=gDRIPriv->depthOffset;
+    i810Screen->depthStride=gDRIPriv->depthStride;
+
+    i810Screen->textureOffset=gDRIPriv->textureOffset;
+    i810Screen->textureSize=gDRIPriv->textureSize;
+    
+    if (drmMap(driScrnPriv->fd, i810Screen->regs.handle, i810Screen->regs.size, 
+	       &i810Screen->regs.map)) {
       return GL_FALSE;
     }
 
@@ -84,16 +83,10 @@ GLboolean i810MapAllRegions(__DRIscreenPrivate *driScrnPriv)
 
 void i810UnmapAllRegions(__DRIscreenPrivate *driScrnPriv)
 {
-    i810ScreenPrivate *gPriv = (i810ScreenPrivate *)driScrnPriv->private;
+    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)driScrnPriv->private;
 
-    drmUnmap(gPriv->regs.map, gPriv->regs.size);
+    drmUnmap(i810Screen->regs.map, i810Screen->regs.size);
 }
 
-/*
- * Shutdown hardware - nothing to do...
- */
-void i810CloseHardware(void)
-{
-}
 
 #endif

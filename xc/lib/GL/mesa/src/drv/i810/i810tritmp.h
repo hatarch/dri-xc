@@ -1,6 +1,6 @@
 
-static inline void TAG(triangle)( GLcontext *ctx, GLuint e0,
-				  GLuint e1, GLuint e2, GLuint pv )
+static __inline__ void TAG(triangle)( GLcontext *ctx, GLuint e0,
+				      GLuint e1, GLuint e2, GLuint pv )
 {
    struct vertex_buffer *VB = ctx->VB;
    i810VertexPtr i810VB = I810_DRIVER_DATA(VB)->verts;
@@ -189,7 +189,7 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 #endif
 
 
-static void TAG(init)()
+static void TAG(init)( void )
 {
    tri_tab[IND] = TAG(triangle);
    quad_tab[IND] = TAG(quad);

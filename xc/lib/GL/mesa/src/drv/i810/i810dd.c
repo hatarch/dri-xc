@@ -30,10 +30,8 @@
 
 #include "mm.h"
 #include "i810lib.h"
-#include "i810glx.h"
 #include "i810clear.h"
 #include "i810dd.h"
-#include "i810direct.h"
 #include "i810depth.h"
 #include "i810log.h"
 #include "i810state.h"
@@ -54,15 +52,25 @@ extern int xf86VTSema;
  ***************************************/
 
 
-const GLubyte *i810DDGetString( GLcontext *ctx, GLenum name )
+static const GLubyte *i810DDGetString( GLcontext *ctx, GLenum name )
 {
    switch (name) {
    case GL_VENDOR:
       return "Keith Whitwell, Precision Insight Inc.";
    case GL_RENDERER:
-      return "GLX-I810";
+      return "DRI-I810";
    default:
       return 0;
+   }
+}
+
+static GLint i810GetParameteri(const GLcontext *ctx, GLint param)
+{
+   switch (param) {
+   case DD_HAVE_HARDWARE_FOG:  
+      return 1;
+   default:
+      return 0; 
    }
 }
 
@@ -92,71 +100,11 @@ void i810DDExtensionsInit( GLcontext *ctx )
 }
 
 
-static GLint i810GetParameteri(const GLcontext *ctx, GLint param)
+void i810DDInitDriverFuncs( GLcontext *ctx )
 {
-   switch (param) {
-   case DD_HAVE_HARDWARE_FOG:  
-      return 1;
-   default:
-      return 0; 
-   }
-}
-
-
-GLboolean i810IsTextureResident( GLcontext *ctx, struct gl_texture_object *t )
-{
-   i810TextureObjectPtr mt = (i810TextureObjectPtr)t->DriverData;
-   return mt && mt->MemBlock;
-}
-
-
-
-
-void i810_setup_DD_pointers( GLcontext *ctx )
-{
-   i810DDInitStatePointers(ctx);
-   
    ctx->Driver.GetString = i810DDGetString;
-   ctx->Driver.UpdateState = i810DDUpdateState;
+   ctx->Driver.GetParameteri = i810GetParameteri;
    ctx->Driver.RegisterVB = i810DDRegisterVB;
    ctx->Driver.UnregisterVB = i810DDUnregisterVB;
    ctx->Driver.Clear = i810Clear;
-   ctx->Driver.GetParameteri = i810GetParameteri;
-   ctx->Driver.TexEnv = i810TexEnv;
-   ctx->Driver.TexImage = i810TexImage;
-   ctx->Driver.TexSubImage = i810TexSubImage;
-   ctx->Driver.BindTexture = i810BindTexture;
-   ctx->Driver.DeleteTexture = i810DeleteTexture;
-   ctx->Driver.TexParameter = i810TexParameter;
-   ctx->Driver.UpdateTexturePalette = i810UpdateTexturePalette;
-   ctx->Driver.IsTextureResident = i810IsTextureResident;
-
-   ctx->Driver.TriangleCaps = (DD_TRI_CULL|
-			       DD_TRI_LIGHT_TWOSIDE|
-			       DD_TRI_OFFSET);
-
-   i810DDInitSpans( ctx );
-
-   ctx->Driver.ReadDepthSpanFloat = i810_read_depth_span_float;
-   ctx->Driver.ReadDepthSpanInt = i810_read_depth_span_int;
-   if (ctx->Depth.Test) {
-      switch (ctx->Depth.Func) {
-      case GL_LESS:
-	 ctx->Driver.DepthTestSpan = i810_depth_test_span_less;
-	 ctx->Driver.DepthTestPixels = i810_depth_test_pixels_less;
-	 break;
-      case GL_GREATER:
-	 ctx->Driver.DepthTestSpan = i810_depth_test_span_greater;
-	 ctx->Driver.DepthTestPixels = i810_depth_test_pixels_greater;
-	 break;
-      default:
-	 ctx->Driver.DepthTestSpan = i810_depth_test_span_generic;
-	 ctx->Driver.DepthTestPixels = i810_depth_test_pixels_generic;
-	 break;
-      }
-   }
-
-   /* Also do the normal GL state-change checks.
-    */
-   i810DDUpdateState( ctx );
 }

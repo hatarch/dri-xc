@@ -35,14 +35,24 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 #include <X11/Xlibint.h>
-#include <glide.h>
+#include <stdio.h>
+
 #include "i810_init.h"
 #include "context.h"
 #include "vbxform.h"
 #include "matrix.h"
+#include "simple_list.h"
+
+#include "i810dd.h"
+#include "i810state.h"
+#include "i810tex.h"
+#include "i810span.h"
+#include "i810depth.h"
+#include "i810tris.h"
+#include "i810swap.h"
 
 XMesaContext        gCC     = 0;
-i810ContextPtr     *i810Ctx = 0;
+i810ContextPtr      i810Ctx = 0;
 
 static int count_bits(unsigned int n)
 {
@@ -170,71 +180,125 @@ void XMesaDestroyVisual(XMesaVisual v)
 XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 				__DRIcontextPrivate *driContextPriv)
 {
+   GLcontext *ctx;
    XMesaContext c;
-   i810ContextPtr cPriv;
+   i810ContextPtr imesa;
    __DRIscreenPrivate *driScrnPriv = driContextPriv->driScreenPriv;
    i810ScreenPrivate *sPriv = (i810ScreenPrivate *)driScrnPriv->private;
-   I810SAREAPriv *saPriv;
-   GLcontext *shareCtx;
-/*     int **fifoPtr; */
+   GLcontext *shareCtx = 0;
+   static int onetimeinit = 1;
 
    c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
-   if (!c) return 0;
+   if (!c) {
+      return 0;
+   }
+
+   imesa = (i810ContextPtr)Xmalloc(sizeof(i810Context));
+   if (!imesa) {
+      Xfree(c);
+      return 0;
+   }
 
    c->driContextPriv = driContextPriv;
    c->xm_visual = v;
    c->xm_buffer = 0; /* Set by MakeCurrent */
    c->display = v->display;
-
-   cPriv = (i810ContextPtr)Xmalloc(sizeof(i810Context));
-   if (!cPriv) {
-      Xfree(c);
-      return NULL;
-   }
-
-   cPriv->hHWContext = driContextPriv->hHWContext;
-   cPriv->i810ScrnPriv = sPriv;
-   c->private = (void *)cPriv;
-
-   cPriv->glVis=v->gl_visual;
-   cPriv->glBuffer=gl_create_framebuffer(v->gl_visual);
-   cPriv->screen_width=sPriv->width;
-   cPriv->screen_height=sPriv->height;
-
-   cPriv->new_state = ~0;
+   c->private = (void *)imesa;
 
    if (share_list)
       shareCtx=((i810ContextPtr)(share_list->private))->glCtx;
-   else
-      shareCtx=0;
-   cPriv->glCtx=gl_create_context(v->gl_visual, shareCtx, (void*)cPriv, GL_TRUE);
-   cPriv->initDone=GL_FALSE;
 
-   saPriv=(I810SAREAPriv*)((void*)driScrnPriv->pSAREA+sizeof(XF86DRISAREARec));
+   ctx = imesa->glCtx = gl_create_context(v->gl_visual, shareCtx, 
+					  (void*)imesa, GL_TRUE);
+
+   /* Dri stuff
+    */
+   imesa->hHWContext = driContextPriv->hHWContext;
+   imesa->i810ScrnPriv = sPriv;
+   imesa->glBuffer=gl_create_framebuffer(v->gl_visual);
+
+/*     imesa->glVis=v->gl_visual; */
+/*     imesa->screen_width=sPriv->width; */
+/*     imesa->screen_height=sPriv->height; */
+/*     imesa->haveAlphaBuffer=GL_FALSE;  */
+/*     imesa->haveZBuffer=GL_TRUE; */
 
 
-   fprintf(stderr, "would call grDRIOpen here\n");
+   imesa->haveDoubleBuffer=GL_TRUE; /* Bogus??? */
+   imesa->needClip=1;
+
+   /* Utah stuff
+    */
+   imesa->renderindex = -1;		/* impossible value */
+   imesa->new_state = ~0;
+   imesa->reg_dirty = ~0;
+
+   make_empty_list(&imesa->SwappedOut);
+   make_empty_list(&imesa->TexObjList);
+   
+   imesa->TextureMode = ctx->Texture.Unit[0].EnvMode;
+   imesa->CurrentTex0Obj = 0;
+   imesa->CurrentTex1Obj = 0;
+   
+   i810DDExtensionsInit( ctx );
+
+   i810DDInitStateFuncs( ctx );
+   i810DDInitTextureFuncs( ctx );
+   i810DDInitSpanFuncs( ctx );
+   i810DDInitDepthFuncs( ctx );
+   i810DDInitDriverFuncs( ctx );
 
 
-/*
-  grDRIOpen(driScrnPriv->pFB, sPriv->regs.map, sPriv->deviceID, 
-  sPriv->width, sPriv->height, sPriv->mem, sPriv->cpp, sPriv->stride,
-  sPriv->fifoOffset, sPriv->fifoSize, sPriv->fbOffset,
-  sPriv->backOffset, sPriv->depthOffset, sPriv->textureOffset, 
-  sPriv->textureSize, &saPriv->fifoPtr, &saPriv->fifoRead);
-*/
+   ctx->Driver.TriangleCaps = (DD_TRI_CULL|
+			       DD_TRI_LIGHT_TWOSIDE|
+			       DD_TRI_OFFSET);
+
+   /* Ask mesa to clip fog coordinates for us.
+    */
+   ctx->TriangleCaps |= DD_CLIP_FOG_COORD;
+
+   ctx->Shared->DefaultD[2][0].DriverData = 0;
+   ctx->Shared->DefaultD[2][1].DriverData = 0;
+
+   if (ctx->VB) 
+      i810DDRegisterVB( ctx->VB );
+
+   if (ctx->NrPipelineStages)
+      ctx->NrPipelineStages =
+	 i810DDRegisterPipelineStages(ctx->PipelineStage,
+				      ctx->PipelineStage,
+				      ctx->NrPipelineStages);
+
+   i810DDInitState( imesa );
+
+   if (onetimeinit) {
+      i810DDTrifuncInit();
+      i810DDSetupInit();
+      onetimeinit = 0;
+   }
 
    return c;
 }
 
 void XMesaDestroyContext(XMesaContext c)
 {
-   i810ContextPtr cPriv;
+   i810ContextPtr imesa = (i810ContextPtr) c->private;
 
-   cPriv=(i810ContextPtr)c->private;
-   if (cPriv) {
-      gl_destroy_context(cPriv->glCtx);
-      gl_destroy_framebuffer(cPriv->glBuffer);
+   if (imesa) {
+      i810TextureObjectPtr next_t, t;
+
+      gl_destroy_context(imesa->glCtx);
+      gl_destroy_framebuffer(imesa->glBuffer);
+
+      foreach_s (t, next_t, &(imesa->TexObjList))
+	 i810DestroyTexObj(imesa, t);
+
+      foreach_s (t, next_t, &(imesa->SwappedOut))
+	 i810DestroyTexObj(imesa, t);
+
+      Xfree(imesa);
+
+      c->private = 0;
    }
 }
 
@@ -257,54 +321,90 @@ void XMesaDestroyBuffer(XMesaBuffer b)
 
 void XMesaSwapBuffers(XMesaBuffer b)
 {
-   FxI32 result;
-   XMesaContext *xmc = b->xm_context;
-   i810ContextPtr imesa;
-   
-   if (!xmc || !xmc->private) return;
-
-   imesa = (i810ContextPtr) xmc->private;
-
-   fprintf(stderr, "imesa %x i810Ctx %x\n", imesa, i810Ctx );
+   XMesaContext xmc = b->xm_context;
+   i810ContextPtr imesa = (i810ContextPtr) xmc->private;
 
    FLUSH_VB( imesa->glCtx, "swap buffers" );
 
    if (imesa->haveDoubleBuffer) {
-      i810BackToFront(imesa);
-      i810Ctx->stats.swapBuffer++;
+      i810SwapBuffers(imesa);
    } else {
       fprintf(stderr, "No double buffer\n");
    }
 }
 
-/* This looks buggy to me:
+
+static void i810XMesaWindowMoved( XMesaContext xmc ) 
+{
+   i810ContextPtr imesa = (i810ContextPtr) xmc->private;
+   __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
+   GLcontext *ctx=imesa->glCtx;
+
+/*     imesa->numClipRects=dPriv->numClipRects; */
+/*     imesa->pClipRects=dPriv->pClipRects; */
+/*     if (dPriv->x!=imesa->x_offset || dPriv->y!=imesa->y_offset || */
+/*         dPriv->w!=imesa->width || dPriv->h!=imesa->height) { */
+/*        imesa->x_offset=dPriv->x; */
+/*        imesa->y_offset=dPriv->y; */
+/*        imesa->width=dPriv->w; */
+/*        imesa->height=dPriv->h; */
+/*        imesa->y_delta=imesa->screen_height-imesa->y_offset-imesa->height; */
+/*     } */
+
+   switch (dPriv->numClipRects) {
+   case 0:
+      imesa->clipMinX=dPriv->x;
+      imesa->clipMaxX=dPriv->x+dPriv->w;
+      imesa->clipMinY=dPriv->y;
+      imesa->clipMaxY=dPriv->y+dPriv->h;
+      i810EmitScissorValues(ctx);
+      imesa->needClip=0;
+      break;
+   case 1:
+      imesa->clipMinX=dPriv->pClipRects[0].x1;
+      imesa->clipMaxX=dPriv->pClipRects[0].x2;
+      imesa->clipMinY=dPriv->pClipRects[0].y1;
+      imesa->clipMaxY=dPriv->pClipRects[0].y2;
+      i810EmitScissorValues(ctx);
+      imesa->needClip=0;
+      break;
+   default:
+      imesa->needClip=1;
+   }
+}
+
+
+/* This looks buggy to me - the 'b' variable isn't used anywhere...
+ * Hmm - It seems that the drawable is already hooked in to
+ * driDrawablePriv.  
+ *
+ * But why are we doing context initialization here???
  */
 GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 {
-   __DRIdrawablePrivate *driDrawPriv;
+
+   if (c==gCC) return GL_TRUE;
 
    if (c) {
-      if (c==gCC) return GL_TRUE;
+      __DRIdrawablePrivate *dPriv = c->driContextPriv->driDrawablePriv;
       gCC     = c;
       i810Ctx = (i810ContextPtr)c->private;
 
       fprintf(stderr, "Make current\n");
-      driDrawPriv = c->driContextPriv->driDrawablePriv;
-      if (!i810Ctx->initDone) {
-	 i810Ctx->width=driDrawPriv->w;
-	 i810Ctx->height=driDrawPriv->h;
-	 if (!i810InitHW(c)) return GL_FALSE;
-	 /* Zap the width to force XMesaWindowMoved to execute */
-	 i810Ctx->width=0;
-      }
-      FX_grSstSelect(i810Ctx->board);
-      XMesaWindowMoved();
 
-      FX_grGlideSetState((GrState*)i810Ctx->state);
+      i810XMesaWindowMoved( gCC );
       gl_make_current(i810Ctx->glCtx, i810Ctx->glBuffer);
-      fxSetupDDPointers(i810Ctx->glCtx);
+
+/*        FX_grGlideSetState((GrState*)i810Ctx->state); */
+/*        fxSetupDDPointers(i810Ctx->glCtx); */
+
+      i810Ctx->new_state |= I810_NEW_CONTEXT;
+      i810Ctx->reg_dirty = ~0;
+
       if (!i810Ctx->glCtx->Viewport.Width)
-	 gl_Viewport(i810Ctx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h);
+	 gl_Viewport(i810Ctx->glCtx, 0, 0, dPriv->w, dPriv->h);
+
+
    } else {
       gl_make_current(0,0);
       gCC     = NULL;
@@ -313,79 +413,45 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
    return GL_TRUE;
 }
 
-void i810XMesaWindowMoved( XMesaContext xmc ) 
-{
-   i810ContextPtr imesa = (i810ContextPtr) xmc->private;
+
+void i810XMesaUpdateState(XMesaContext xmc, int windowMoved) {
+   i810ContextPtr imesa = (i810ContextPtr)xmc->private;
    __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-   GLcontext *ctx=imesa->glCtx;
+   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
+   I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+
+					  sizeof(XF86DRISAREARec));
 
-/*     grDRIPosition(dPriv->x, dPriv->y, dPriv->w, dPriv->h, */
-/*  		 dPriv->numClipRects, dPriv->pClipRects); */
-
-
-   imesa->numClipRects=dPriv->numClipRects;
-   imesa->pClipRects=dPriv->pClipRects;
-   if (dPriv->x!=imesa->x_offset || dPriv->y!=imesa->y_offset ||
-       dPriv->w!=imesa->width || dPriv->h!=imesa->height) {
-      imesa->x_offset=dPriv->x;
-      imesa->y_offset=dPriv->y;
-      imesa->width=dPriv->w;
-      imesa->height=dPriv->h;
-      imesa->y_delta=imesa->screen_height-imesa->y_offset-imesa->height;
+   if (saPriv->ctxOwner!=dPriv->driContextPriv->hHWContext) {
+      imesa->reg_dirty = ~0;
+      imesa->new_state |= I810_NEW_CONTEXT;	
    }
-   switch (dPriv->numClipRects) {
-   case 0:
-      imesa->clipMinX=dPriv->x;
-      imesa->clipMaxX=dPriv->x+dPriv->w;
-      imesa->clipMinY=dPriv->y;
-      imesa->clipMaxY=dPriv->y+dPriv->h;
-      fxSetScissorValues(ctx);
-      imesa->needClip=0;
-      break;
-   case 1:
-      imesa->clipMinX=dPriv->pClipRects[0].x1;
-      imesa->clipMaxX=dPriv->pClipRects[0].x2;
-      imesa->clipMinY=dPriv->pClipRects[0].y1;
-      imesa->clipMaxY=dPriv->pClipRects[0].y2;
-      fxSetScissorValues(ctx);
-      imesa->needClip=0;
-      break;
-   default:
-      imesa->needClip=1;
+
+   if (saPriv->texOwner!=dPriv->driContextPriv->hHWContext) {
+      /* There is no managment of sharing texture space between
+       * contexts - if there are two contexts, they kick each others
+       * textures out as they become resident.
+       */
+      i810TexturesGone(imesa);
+      imesa->new_state |= I810_NEW_TEXTURE;
    }
+
+   if (windowMoved)
+      i810XMesaWindowMoved( xmc );
+
+   if (imesa->new_state)
+      i810DDUpdateHwState( imesa->glCtx );
 }
 
-void i810XMesaUpdateState(XMesaContext *xmc, int windowMoved) {
-  __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-  __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-  I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+sizeof(XF86DRISAREARec));
 
-  /* fprintf(stderr, "In FifoPtr=%d FifoRead=%d\n", saPriv->fifoPtr, saPriv->fifoRead); */
-  if (saPriv->fifoOwner!=dPriv->driContextPriv->hHWContext) {
-    grDRIImportFifo(saPriv->fifoPtr, saPriv->fifoRead);
-  }
-  if (saPriv->ctxOwner!=dPriv->driContextPriv->hHWContext) {
-    grDRIInvalidateAll();
-    /* This shouldn't be needed if the state is reset by Glide */
-    /* FX_grConstantColorValue_NoLock(FXCOLOR4(&i810Ctx->constColor)); */
-  }
-  if (saPriv->texOwner!=dPriv->driContextPriv->hHWContext) {
-    fxTMRestoreTextures(i810Ctx);
-  }
-  if (windowMoved)
-    XMesaWindowMoved( xmc );
-}
 
-void i810XMesaSetSAREA( XMesaContext *xmc ) {
-  __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
-  __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-  I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+sizeof(XF86DRISAREARec));
+void i810XMesaSetSAREA( XMesaContext xmc ) {
+   __DRIdrawablePrivate *dPriv = xmc->driContextPriv->driDrawablePriv;
+   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
+   I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+
+					  sizeof(XF86DRISAREARec));
 
-  saPriv->fifoOwner=dPriv->driContextPriv->hHWContext;
-  saPriv->ctxOwner=dPriv->driContextPriv->hHWContext;
-  saPriv->texOwner=dPriv->driContextPriv->hHWContext;
-  grDRIResetSAREA();
-  /* fprintf(stderr, "Out FifoPtr=%d FifoRead=%d\n", saPriv->fifoPtr, saPriv->fifoRead); */
+   saPriv->ctxOwner=dPriv->driContextPriv->hHWContext;
+   saPriv->texOwner=dPriv->driContextPriv->hHWContext;
 }
 
 #endif

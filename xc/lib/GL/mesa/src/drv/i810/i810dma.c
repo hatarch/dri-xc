@@ -42,14 +42,9 @@
 #include "i810lib.h"
 #include "i810log.h"
 #include "i810tris.h"
-#include "i810direct.h"
 #include "i810state.h"
 
 #include "pb.h"
-
-/* X server include:
- */
-#include "i810.h"
 
 
 
@@ -76,6 +71,7 @@ int I810_DEBUG = (0
 #endif
 
 
+#if 0
 
 static void delay( void ) {
 }
@@ -111,6 +107,7 @@ int i810WaitForDmaCompletion( void )
 	return 1;
 }
 
+#endif
 
 
 /*
@@ -136,8 +133,10 @@ void i810DmaResetBuffer( void ) {
 /*
  * i810FlushRealDma
  */
-void i810FlushRealDma( void ) {
+static void i810FlushRealDma( void ) {
 
+
+#if 0
 	GLuint start;
 
 	if (MESA_VERBOSE&VERBOSE_DRIVER)
@@ -184,6 +183,9 @@ void i810FlushRealDma( void ) {
 			  INST_FLUSH_MAP_CACHE );
 		OUT_RING( 0 );
 	}
+
+#endif
+
 }
 
 /*
@@ -197,7 +199,7 @@ void i810ServerDmaFlush( int wait ) {
 
 	if (I810_DEBUG)
 		fprintf(stderr, 
-			"i810ServerDmaFlush, buffer %d, head %x space %x\n",
+			"i810ServerDmaFlush, buffer %ld, head %x space %x\n",
 			i810ActiveDmaBuffer, 
 			i810glx.dma_buffer->head,
 			i810glx.dma_buffer->space);
@@ -219,7 +221,7 @@ void i810ServerDmaFlush( int wait ) {
 
 	/* collect timing information if we are going syncronously */
 	if ( i810glx.dmaDriver != 3 ) {
- 		start = i810_usec();
+ 		start = usec();
  	} else {
  		start = end = 0;
  	}
@@ -232,7 +234,7 @@ void i810ServerDmaFlush( int wait ) {
 	}
 
  	if ( i810glx.dmaDriver != 3 ) {
-		end = i810_usec();
+		end = usec();
 	}
 
 	i810Msg(10, "flushmode %i, buffer %i: prim dwords:%i usec:%i\n", 
@@ -253,7 +255,6 @@ void i810ServerDmaFlush( int wait ) {
  * i810DmaFlush
  */
 void i810DmaFlush( void ) {
-	i810FinishPrimitive();
 	i810glx.dma_buffer->texture_age = ++i810glx.current_texture_age;
 
 	if ( i810Ctx && i810Ctx->CurrentTex0Obj ) 
@@ -270,7 +271,6 @@ void i810DmaFlush( void ) {
  * i810DmaFinish
  */
 void i810DmaFinish( void ) {
-	i810FinishPrimitive();
 	i810ServerDmaFlush( 1 );
 
 	i810glx.dma_buffer_age = ++i810glx.current_texture_age;
@@ -321,8 +321,10 @@ void i810DmaOverflow( int newDwords ) {
 
 	i810glx.c_overflows++;
 
-	if ( newDwords > i810glx.dma_buffer->space ) 
- 		FatalError("i810DmaOverflow > maxPrimaryDwords");
+	if ( newDwords > i810glx.dma_buffer->space ) {
+ 		i810Error("i810DmaOverflow > maxPrimaryDwords");
+		exit(1);
+	}
 }
 
 
@@ -351,8 +353,10 @@ void i810DmaExecute( GLuint *code, int dwords )
 	int i;
 	BEGIN_BATCH(dwords);
 
-	if (dwords & 1) 
-		FatalError( "Misaligned buffer in i810DmaExecute\n" );
+	if (dwords & 1) {
+		i810Error( "Misaligned buffer in i810DmaExecute\n" );
+		exit(1);
+	}
 
 	for ( i = 0 ; i < dwords ; i++ )
 		OUT_BATCH( code[i] );

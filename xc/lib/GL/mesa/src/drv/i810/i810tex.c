@@ -22,7 +22,6 @@
  *
  */
 
-#include "xsmesaP.h"
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -194,7 +193,6 @@ i810TextureObjectPtr i810CreateTexObj(i810ContextPtr ctx,
    case GL_COLOR_INDEX:
       textureFormat = MI1_FMT_8CI | MI1_PF_8CI_ARGB4444;
       t->texelBytes = 1;
-      t->UsePalette = 1;
       break;
    default:
       i810Error( "i810CreateTexObj: bad image->Format\n" );
@@ -305,7 +303,7 @@ static void i810SwapOutOldestTexObj( i810ContextPtr ctx )
    i810TextureObjectPtr t = ctx->TexObjList.prev;
 
    fprintf(stderr, "swap out oldest, age %d, dma age %d\n",
-	   t->age, i810glx.dma_buffer_age);
+	   (int) t->age, (int) i810glx.dma_buffer_age);
 
    if (t->age > i810glx.dma_buffer_age)
       i810WaitDrawingEngine();	
@@ -361,7 +359,7 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
     * normal textured triangles.
     */
    if (image->Border != 0) 
-      i810Error("Not supported texture border %d.\n",image->Border);
+      i810Error("Not supported texture border %d.\n", (int) image->Border);
 
    switch (t->image[level].internalFormat) {
    case GL_RGB:
@@ -440,6 +438,8 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
    }
    break;
 
+   /* TODO: Translate color indices *now*:
+    */
    case GL_COLOR_INDEX:
       {
 	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[level].offset);
@@ -452,14 +452,12 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
 	       src += 1;
 	    }
 	 }
-
-	 t->UsePalette = I810_USE_PALETTE;
       }
    break;
       
    default:
-      i810Error("Not supported texture format %d\n",image->Format);
-      FatalError("bummer");
+      i810Error("Not supported texture format %d\n",(int)image->Format);
+      exit(1);
       return -1;
    }
 
@@ -563,20 +561,6 @@ static void i810UpdateTex0State( GLcontext *ctx )
    move_to_head(&imesa->TexObjList, t);
 
    imesa->CurrentTex0Obj = t;
-
-   if (0)
-      if (t->UsePalette == I810_USE_PALETTE) {      
-	 if (ctx->Texture.SharedPalette) {
-	    if (imesa->GlobalPaletteUpdated)
-	       i810LoadTexturePalette(imesa->GlobalPalette,0,256);
-	    imesa->GlobalPaletteUpdated = 0;
-	 }
-	 else {
-	    i810LoadTexturePalette(t->Palette,0,256);
-	    imesa->GlobalPaletteUpdated = 1;
-	 }
-      }		      
-
 
    if (t->reg_dirty) 
       i810DmaExecute(t->Setup,I810_TEX_SETUP_SIZE);
@@ -730,7 +714,8 @@ static void i810UpdateTex0State( GLcontext *ctx )
       break;
 
    default:
-      FatalError("unkown tex env mode");
+      fprintf(stderr, "unkown tex env mode");
+      exit(1);
       break;			
    }
 
@@ -805,20 +790,6 @@ static void i810UpdateTex1State( GLcontext *ctx )
    t->age = ++i810glx.current_texture_age;
    move_to_head(&imesa->TexObjList, t);
    imesa->CurrentTex1Obj = t;
-
-   if (0)
-      if (t->UsePalette == I810_USE_PALETTE) {      
-	 if (ctx->Texture.SharedPalette) {
-	    if (imesa->GlobalPaletteUpdated)
-	       i810LoadTexturePalette(imesa->GlobalPalette,0,256);
-	    imesa->GlobalPaletteUpdated = 0;
-	 }
-	 else {
-	    i810LoadTexturePalette(t->Palette,0,256);
-	    imesa->GlobalPaletteUpdated = 1;
-	 }
-      }		      
-
 
    if (t->reg_dirty) 
       i810DmaExecute(t->Setup,I810_TEX_SETUP_SIZE);
@@ -980,7 +951,8 @@ static void i810UpdateTex1State( GLcontext *ctx )
       break;
 
    default:
-      FatalError("unkown tex 1 env mode");
+      fprintf(stderr, "unkown tex 1 env mode\n");
+      exit(1);
       break;			
    }
 
@@ -1001,7 +973,7 @@ void i810UpdateTextureState( GLcontext *ctx )
  * Driver functions
  *****************************************/
 
-void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param )
+static void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
 
@@ -1026,18 +998,16 @@ void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param )
    } 
 }
 
-void i810TexImage( GLcontext *ctx, 
-		   GLenum target,
-		   struct gl_texture_object *tObj, 
-		   GLint level,
-		   GLint internalFormat,
-		   const struct gl_texture_image *image )
+static void i810TexImage( GLcontext *ctx, 
+			  GLenum target,
+			  struct gl_texture_object *tObj, 
+			  GLint level,
+			  GLint internalFormat,
+			  const struct gl_texture_image *image )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    i810TextureObjectPtr t;
 
-   CHECK_CONTEXT( return; );
-  
    i810Msg(10,"i810TexImage(%d): level %d internalFormat %x\n", 
 	   tObj->Name, level, internalFormat);
 
@@ -1056,12 +1026,12 @@ void i810TexImage( GLcontext *ctx,
    }
 }
 
-void i810TexSubImage( GLcontext *ctx, GLenum target,
-		      struct gl_texture_object *tObj, GLint level,
-		      GLint xoffset, GLint yoffset,
-		      GLsizei width, GLsizei height,
-		      GLint internalFormat,
-		      const struct gl_texture_image *image ) 
+static void i810TexSubImage( GLcontext *ctx, GLenum target,
+			     struct gl_texture_object *tObj, GLint level,
+			     GLint xoffset, GLint yoffset,
+			     GLsizei width, GLsizei height,
+			     GLint internalFormat,
+			     const struct gl_texture_image *image ) 
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    i810TextureObjectPtr t;
@@ -1069,8 +1039,6 @@ void i810TexSubImage( GLcontext *ctx, GLenum target,
    i810Msg(10,"  Size: %d,%d of %d,%d; Level %d\n",
 	   width, height, image->Width,image->Height,
 	   level);
-
-   CHECK_CONTEXT( return; );
 
    if ( target != GL_TEXTURE_2D ) 
       return;
@@ -1084,9 +1052,9 @@ void i810TexSubImage( GLcontext *ctx, GLenum target,
    }
 }
 
-void i810TexParameter( GLcontext *ctx, GLenum target,
-		      struct gl_texture_object *tObj,
-		      GLenum pname, const GLfloat *params )
+static void i810TexParameter( GLcontext *ctx, GLenum target,
+			      struct gl_texture_object *tObj,
+			      GLenum pname, const GLfloat *params )
 {
    i810TextureObjectPtr t = (i810TextureObjectPtr) tObj->DriverData;
    i810ContextPtr imesa = I810_CONTEXT( ctx );
@@ -1115,8 +1083,8 @@ void i810TexParameter( GLcontext *ctx, GLenum target,
    imesa->new_state |= I810_NEW_TEXTURE;
 }
 
-void i810BindTexture( GLcontext *ctx, GLenum target,
-		     struct gl_texture_object *tObj )
+static void i810BindTexture( GLcontext *ctx, GLenum target,
+			     struct gl_texture_object *tObj )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
 
@@ -1126,7 +1094,7 @@ void i810BindTexture( GLcontext *ctx, GLenum target,
    imesa->new_state |= I810_NEW_TEXTURE;
 }
 
-void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
+static void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
 {
    i810TextureObjectPtr t = (i810TextureObjectPtr)tObj->DriverData;
    i810ContextPtr imesa = I810_CONTEXT( ctx );
@@ -1135,59 +1103,22 @@ void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
    tObj->DriverData=0;
 }
 
-void i810UpdateTexturePalette( GLcontext *ctx, struct gl_texture_object *tObj )
+
+static GLboolean i810IsTextureResident( GLcontext *ctx, 
+					struct gl_texture_object *t )
 {
-   i810ContextPtr imesa = I810_CONTEXT( ctx );
-   i810TextureObjectPtr t;
-   GLushort *dst;
-   GLubyte *src;
-   int i, size, next;
-   GLenum format;
+   i810TextureObjectPtr mt = (i810TextureObjectPtr)t->DriverData;
+   return mt && mt->MemBlock;
+}
 
-
-   return;
-
-
-   if (tObj) 
-   {
-      i810Msg(8,"i810UpdateTexturePalette(): size %d\n", tObj->PaletteSize);
-      t = (i810TextureObjectPtr) tObj->DriverData;;
-      if (!t) return;
-      size = tObj->PaletteSize;
-      format = tObj->PaletteFormat;
-      dst = t->Palette;
-      src = (GLubyte *) tObj->Palette;
-   }
-   else
-   {
-      /* shared palette */
-      imesa->GlobalPaletteUpdated = 1;
-      size = ctx->Texture.PaletteSize;
-      format = ctx->Texture.PaletteFormat;
-      dst = imesa->GlobalPalette;
-      src = (GLubyte *) ctx->Texture.Palette;
-    
-      i810Msg(8, "i810UpdateTexturePalette(): size %d intFormat %x format %x\n",
-	      size, ctx->Texture.PaletteIntFormat, ctx->Texture.PaletteFormat);
-   }
-
-   if (size > 256) {
-      i810Error("i810UpdateTexturePalette(): palette > 256 entries!\n");
-      return;
-   }
-
-   switch (format)
-   { 
-   case GL_RGB: next = 3; break;
-   case GL_RGBA:next = 4; break;
-   default : 
-      i810Error("i810UpdateTexturePalette(): unsupported palette format %x\n");
-      next = 4;
-   }
-
-   for (i=0; i < size; i++) {
-      *dst = I810PACKCOLOR565(src[RCOMP],src[GCOMP],src[BCOMP]);
-      dst++;
-      src += next;
-   }  
+void i810DDInitTextureFuncs( GLcontext *ctx )
+{
+   ctx->Driver.TexEnv = i810TexEnv;
+   ctx->Driver.TexImage = i810TexImage;
+   ctx->Driver.TexSubImage = i810TexSubImage;
+   ctx->Driver.BindTexture = i810BindTexture;
+   ctx->Driver.DeleteTexture = i810DeleteTexture;
+   ctx->Driver.TexParameter = i810TexParameter;
+   ctx->Driver.UpdateTexturePalette = 0;
+   ctx->Driver.IsTextureResident = i810IsTextureResident;
 }

@@ -1,16 +1,12 @@
 
 #include <stdio.h>
 
-#include "xsmesaP.h"
-
 #include "types.h"
 #include "pb.h"
 #include "dd.h"
 
-#include "glx_log.h"
 #include "mm.h"
 #include "i810lib.h"
-#include "i810glx.h"
 #include "i810dd.h"
 #include "i810context.h"
 #include "i810state.h"
@@ -55,8 +51,8 @@ static void i810DDBlendEquation(GLcontext *ctx, GLenum mode)
 {
    if (mode != GL_FUNC_ADD_EXT) {
       ctx->Color.BlendEquation = GL_FUNC_ADD_EXT;
-      FatalError("Unsupported blend equation");
-      gl_error( ctx, GL_INVALID_OPERATION, "glBlendEquation (disabled)");
+      i810Error("Unsupported blend equation");
+      exit(1);
    }
 }
 
@@ -80,7 +76,8 @@ static void i810DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
       a |= SDM_SRC_SRC_ALPHA;	/* use GFXRENDERSTATE_COLOR_FACTOR ??? */
       break;
    default: 
-      FatalError("unknown blend source func");
+      i810Error("unknown blend source func");
+      exit(1);
       return;
    }
 
@@ -94,7 +91,8 @@ static void i810DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
    case GL_DST_ALPHA:           a |= SDM_DST_ONE; break;
    case GL_ONE_MINUS_DST_ALPHA: a |= SDM_DST_ZERO; break;
    default: 
-      FatalError("unknown blend dst func");
+      i810Error( "unknown blend dst func");
+      exit(1);
       return;      
    }  
 
@@ -185,19 +183,20 @@ static void i810DDDepthMask(GLcontext *ctx, GLboolean flag)
 
 static void i810DDScissor( GLcontext *ctx, GLint x, GLint y, 
 			  GLsizei w, GLsizei h )
-{
+{ 
+   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    int x1,x2,y1,y2;
 
    x1 = ctx->Scissor.X;
    x2 = ctx->Scissor.X + ctx->Scissor.Width - 1;
-   y1 = i810DB->Height - ctx->Scissor.Y - ctx->Scissor.Height;
-   y2 = i810DB->Height - ctx->Scissor.Y - 1;
+   y1 = dPriv->h - ctx->Scissor.Y - ctx->Scissor.Height;
+   y2 = dPriv->h - ctx->Scissor.Y - 1;
   
    if (x1 < 0) x1 = 0;
    if (y1 < 0) y1 = 0;
-   if (x2 >= i810DB->Width) x2 = i810DB->Width-1;
-   if (y2 >= i810DB->Height) y2 = i810DB->Height-1;
+   if (x2 >= dPriv->w) x2 = dPriv->w-1;
+   if (y2 >= dPriv->h) y2 = dPriv->h-1;
 
    if (x1 > x2 || y1 > y2) {
       x1 = 0; x2 = 0;
@@ -211,6 +210,8 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
    imesa->Setup[I810_CTXREG_SCI2] = (y2<<16)|x2;
 
 
+   /* Need to intersect with cliprects???
+    */
    imesa->reg_dirty |= ((1<<I810_CTXREG_SCI0) |
 			  (1<<I810_CTXREG_SCI1) |
 			  (1<<I810_CTXREG_SCI2));
@@ -295,7 +296,7 @@ static void i810DDLightModelfv(GLcontext *ctx, GLenum pname,
  * Fog
  */
 
-void i810DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
+static void i810DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
@@ -417,7 +418,7 @@ void i810DDPrintState( const char *msg, GLuint state )
 {
    fprintf(stderr, "%s (0x%x): %s\n",
 	   msg,
-	   state,
+	   (unsigned int) state,
 	   (state & I810_NEW_TEXTURE) ? "texture, " : "");
 }
 
@@ -431,32 +432,11 @@ void i810DDUpdateHwState( GLcontext *ctx )
    imesa->new_state = 0;
 
    if (imesa->reg_dirty) {
-      i810FinishPrimitive();
       i810UpdateRegs( ctx, imesa->reg_dirty );
    }
 }
 
 
-
-void i810DDInitStatePointers(GLcontext *ctx)
-{
-   ctx->Driver.Enable = i810DDEnable;
-   ctx->Driver.LightModelfv = i810DDLightModelfv;
-   ctx->Driver.AlphaFunc = i810DDAlphaFunc;
-   ctx->Driver.BlendEquation = i810DDBlendEquation;
-   ctx->Driver.BlendFunc = i810DDBlendFunc;
-   ctx->Driver.BlendFuncSeparate = i810DDBlendFuncSeparate;
-   ctx->Driver.DepthFunc = i810DDDepthFunc;
-   ctx->Driver.DepthMask = i810DDDepthMask;
-   ctx->Driver.Fogfv = i810DDFogfv;
-   ctx->Driver.Scissor = i810DDScissor;
-   ctx->Driver.CullFace = i810DDCullFaceFrontFace;
-   ctx->Driver.FrontFace = i810DDCullFaceFrontFace;
-   ctx->Driver.ColorMask = i810DDColorMask;
-   ctx->Driver.ReducedPrimitiveChange = i810DDReducedPrimitiveChange;
-   ctx->Driver.RenderStart = i810DDUpdateHwState; 
-   ctx->Driver.RenderFinish = 0; 
-}
 
 
 void i810DDInitState( i810ContextPtr imesa )
@@ -673,7 +653,6 @@ void i810DDUpdateState( GLcontext *ctx )
    i810ContextPtr imesa = I810_CONTEXT( ctx );
 
    if (ctx->NewState & INTERESTED) {
-      i810FinishPrimitive();
       i810DDChooseRenderState(ctx);  
       i810ChooseRasterSetupFunc(ctx);
    }
@@ -685,3 +664,26 @@ void i810DDUpdateState( GLcontext *ctx )
    ctx->Driver.TriangleFunc=imesa->TriangleFunc;
    ctx->Driver.QuadFunc=imesa->QuadFunc;
 }
+
+
+void i810DDInitStateFuncs(GLcontext *ctx)
+{
+   ctx->Driver.UpdateState = i810DDUpdateState;
+   ctx->Driver.Enable = i810DDEnable;
+   ctx->Driver.LightModelfv = i810DDLightModelfv;
+   ctx->Driver.AlphaFunc = i810DDAlphaFunc;
+   ctx->Driver.BlendEquation = i810DDBlendEquation;
+   ctx->Driver.BlendFunc = i810DDBlendFunc;
+   ctx->Driver.BlendFuncSeparate = i810DDBlendFuncSeparate;
+   ctx->Driver.DepthFunc = i810DDDepthFunc;
+   ctx->Driver.DepthMask = i810DDDepthMask;
+   ctx->Driver.Fogfv = i810DDFogfv;
+   ctx->Driver.Scissor = i810DDScissor;
+   ctx->Driver.CullFace = i810DDCullFaceFrontFace;
+   ctx->Driver.FrontFace = i810DDCullFaceFrontFace;
+   ctx->Driver.ColorMask = i810DDColorMask;
+   ctx->Driver.ReducedPrimitiveChange = i810DDReducedPrimitiveChange;
+   ctx->Driver.RenderStart = i810DDUpdateHwState; 
+   ctx->Driver.RenderFinish = 0; 
+}
+

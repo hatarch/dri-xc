@@ -26,7 +26,8 @@
 #ifndef I810VB_INC
 #define I810VB_INC
 
-#include "mesaglx/vb.h"
+#include "vb.h"
+#include "types.h"
 
 /* 
  *  color type for the vertex data
@@ -79,7 +80,7 @@ struct i810_vertex_buffer_t {
 typedef struct i810_vertex_buffer_t *i810VertexBufferPtr;
 
 
-#define I810_CONTEXT(ctx)    ((i810ContextPtr)(((XSMesaContext)(ctx)->DriverCtx)->hw_ctx))
+#define I810_CONTEXT(ctx)    ((i810ContextPtr)(ctx->DriverCtx))
 #define I810_DRIVER_DATA(vb) ((i810VertexBufferPtr)((vb)->driver_data))
 
 
@@ -97,7 +98,7 @@ extern void i810PrintSetupFlags(char *msg, GLuint flags );
 extern void i810DDDoRasterSetup( struct vertex_buffer *VB );
 extern void i810DDPartialRasterSetup( struct vertex_buffer *VB );
 extern void i810DDCheckPartialRasterSetup( GLcontext *ctx, 
-					  struct gl_pipeline_stage *d );
+					   struct gl_pipeline_stage *d );
 
 extern void i810DDViewport( GLcontext *ctx, 
 			   GLint x, GLint y, 

@@ -24,9 +24,7 @@
 #ifndef I810DMA_H
 #define I810DMA_H
 
-#include "i810common.h"
 #include "i810lib.h"
-#include "i810.h"
 #include "mm.h"
 
 /* the main initialization of the entire i810 hardware driver */
@@ -54,6 +52,11 @@ is safe to read or write for software rendering */
 int i810WaitDrawingEngine( void );
 
 
+typedef struct {
+   unsigned long Start;
+   unsigned long End;
+   unsigned long Size;
+} I810MemRange;
 
 
 
@@ -77,7 +80,7 @@ typedef struct {
    if (I810_DEBUG & DEBUG_VERBOSE_RING)					\
       fprintf(stderr,							\
       "BEGIN_BATCH(%d) in %s\n"						\
-      "(spc left %d/%d, head %x vstart %x start %x)\n",			\
+      "(spc left %d/%ld, head %x vstart %p start %lx)\n",			\
       n, __FUNCTION__, i810glx.dma_buffer->space,			\
       i810glx.dma_buffer->mem.Size - i810glx.dma_buffer->head,		\
       i810glx.dma_buffer->head,						\
@@ -92,7 +95,7 @@ typedef struct {
 #define OUT_BATCH(val) {					\
    *(volatile unsigned int *)(virt + outbatch) = val;		\
    if (I810_DEBUG & DEBUG_VERBOSE_RING)				\
-      fprintf(stderr, "OUT_BATCH %x: %x\n", outbatch/4, val);	\
+      fprintf(stderr, "OUT_BATCH %x: %x\n", outbatch/4, (int)(val));	\
    outbatch += 4;						\
 }
    

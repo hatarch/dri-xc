@@ -26,15 +26,22 @@
 #ifndef I810CONTEXT_INC
 #define I810CONTEXT_INC
 
+typedef struct i810_context_t i810Context;
+typedef struct i810_context_t *i810ContextPtr;
 
-#include "mesaglx/types.h"
+#include <X11/Xlibint.h>
+#include "dri_tmm.h"
+#include "dri_mesaint.h"
+#include "dri_mesa.h"
+#include "xmesaP.h"
 
-#include "i810common.h"
+#include "types.h"
+#include "i810_init.h"
+
 #include "i810buf.h"
 #include "i810tex.h"
 #include "i810vb.h"
 
-#include "xsmesaP.h"
 
 /* Hmmm */
 #define FALLBACK_TEXTURE   1
@@ -50,7 +57,7 @@ struct i810_context_t {
    GLint refcount;
 
    struct i810_dest_buffer *DB;
-   GLcontext *gl_ctx;
+   GLcontext *glCtx;
 
    i810TextureObjectPtr CurrentTex0Obj;
    i810TextureObjectPtr CurrentTex1Obj;
@@ -59,19 +66,10 @@ struct i810_context_t {
 
    int TextureMode;
 
-   /* flags 
-    */
-   int GlobalPaletteUpdated:1; 
-
-
    /* Hardware state
     */
    GLuint Setup[I810_CTX_SETUP_SIZE];
    
-
-   /* Context hardware state mirrors.
-    */
-   GLushort GlobalPalette[256];
 
    /* Support for CVA and the fast paths.
     */
@@ -97,17 +95,22 @@ struct i810_context_t {
     */
    GLuint LcsCullMode;
 
-   /* For mono span and pixel funcs.
+   /* Funny mesa mirrors
     */
-   GLushort CurrentColor;
+   GLushort MonoColor;
+   GLushort ClearColor;
 
    /* DRI stuff
     */
+   GLframebuffer *glBuffer;
+
    GLuint needClip;
    GLuint clipMinX;
    GLuint clipMaxX;
    GLuint clipMinY;
    GLuint clipMaxY;
+
+   GLboolean haveDoubleBuffer;
    
 
    drmContext hHWContext;
@@ -116,13 +119,26 @@ struct i810_context_t {
    i810ScreenPrivate *i810ScrnPriv; 
 };
 
-typedef struct i810_context_t i810Context;
-typedef struct i810_context_t *i810ContextPtr;
+
+/* To remove all debugging, make sure I810_DEBUG is defined as a
+ * preprocessor symbol, and equal to zero.  
+ */
+/*  #define I810_DEBUG 0    */
+#ifndef I810_DEBUG
+/*  #warning "Debugging enabled - expect reduced performance" */
+extern int I810_DEBUG;
+#endif
+
+#define DEBUG_VERBOSE_ACCEL  0x1
+#define DEBUG_VERBOSE_SYNC   0x2
+#define DEBUG_VERBOSE_VGA    0x4
+#define DEBUG_VERBOSE_RING   0x8
+#define DEBUG_VERBOSE_OUTREG 0x10
+#define DEBUG_VERBOSE_MEMORY 0x20
+#define DEBUG_ALWAYS_SYNC    0x40
+#define DEBUG_VERBOSE_MSG    0x80
 
 
-i810ContextPtr i810CreateContext(GLcontext *ctx); /* Do I need visual info? */
-int i810DestroyContext(i810ContextPtr ctx);
-int i810BindBuffer(i810ContextPtr ctx, struct i810_dest_buffer *buf);
 
 extern GLuint i810DDRegisterPipelineStages( struct gl_pipeline_stage *out,
 					   const struct gl_pipeline_stage *in,

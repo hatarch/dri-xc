@@ -26,13 +26,12 @@
 #ifndef I810TIS_INC
 #define I810TIS_INC
 
-#include "mesaglx/types.h"
+#include "types.h"
 
+extern void i810PrintRenderState( const char *msg, GLuint state );
 extern void i810DDChooseRenderState(GLcontext *ctx);
-extern void i810DDTrifuncInit();
+extern void i810DDTrifuncInit( void );
 
-/*  extern void i810FinishPrimitive( void ); */
-extern void i810NaughtyFinishPrimitive( void );
 extern GLuint *i810AllocPrimitiveVerts( int dwords );
 
 
@@ -60,12 +59,12 @@ extern GLuint *i810AllocPrimitiveVerts( int dwords );
 #define I810_POINT_PARAM_BIT 0x80	/* not needed? */
 
 
+#define FINISH_PRIM()
 
 
-
-static inline void i810_draw_triangle( i810_vertex *v0, 
-				       i810_vertex *v1, 
-				       i810_vertex *v2 )
+static void __inline__ i810_draw_triangle( i810_vertex *v0, 
+					   i810_vertex *v1, 
+					   i810_vertex *v2 )
 {
 
 #if 0
@@ -121,7 +120,7 @@ static inline void i810_draw_triangle( i810_vertex *v0,
 /* These can go soon, but for the meantime we're using triangles for 
  * everything.
  */
-static inline void i810_draw_point( i810_vertex *tmp, float sz )
+static __inline__ void i810_draw_point( i810_vertex *tmp, float sz )
 {
    i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts(6*10);
 
@@ -153,9 +152,9 @@ static inline void i810_draw_point( i810_vertex *tmp, float sz )
 }
 
 
-static inline void i810_draw_line( i810_vertex *tmp0, 
-				   i810_vertex *tmp1,
-				   float width )
+static __inline__ void i810_draw_line( i810_vertex *tmp0, 
+				       i810_vertex *tmp1,
+				       float width )
 {
    i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( 6 * 10 );
    float dx, dy, ix, iy;

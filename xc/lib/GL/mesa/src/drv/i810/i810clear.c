@@ -1,12 +1,8 @@
 
 
-#include "xsmesaP.h"
-#include "mesaglx/types.h"
+#include "types.h"
 #include "vbrender.h"
-#include "glx_log.h"
-
-#include "vga.h"
-#include "vgaPCI.h"
+#include "i810log.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +10,6 @@
 #include "mm.h"
 #include "i810lib.h"
 #include "i810dd.h"
-#include "i810glx.h"
 #include "i810clear.h"
 #include "i810state.h"
 #include "i810tris.h"
@@ -31,49 +26,18 @@
 
 
 GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
-		     GLint x, GLint y, GLint width, GLint height ) 
+		      GLint cx, GLint cy, GLint cwidth, GLint cheight ) 
 {
-   XSMesaContext xsmesa = (XSMesaContext) ctx->DriverCtx;
-   GLubyte	*c;
-   GLuint	zval;
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   GLushort c;
+   GLuint zval;
 
    i810Msg(10, "i810Clear( %i, %i, %i, %i, %i )\n",
 	   mask, x, y, width, height );
 	
-   CHECK_CONTEXT( return mask; );
-
-   if (all == GL_TRUE) {
-      x = 0;
-      y = 0;
-      width = i810DB->Width;
-      height = i810DB->Height;
-   }
-
-   if ( y + height > i810DB->Height ) {
-      height = i810DB->Height - y;
-   }
-   if ( x + width > i810DB->Width ) {
-      width = i810DB->Width - x;
-   }
-   if ( x < 0 ) {
-      width += x;
-      x = 0;
-   }
-   if ( y < 0 ) {
-      height += y;
-      y = 0;
-   }
-   if ( x >= i810DB->Width || y >= i810DB->Height || width < 1 || height < 1 ) {
-      return 0;
-   }
-
-   /* flip top to bottom */
-   y = i810DB->Height-y-height;
-   c = xsmesa->clearcolor;
+   c = imesa->ClearColor;
    zval = (GLuint) (ctx->Depth.Clear * DEPTH_SCALE);
 
-   i810FinishPrimitive();
-
    if (1)
    {
       BEGIN_BATCH(2);   
@@ -82,54 +46,99 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       ADVANCE_BATCH();      
    }
 
-   /* color buffer */
-   if (mask & GL_COLOR_BUFFER_BIT) 
-   {
-      int start = (i810DB->MemBlock->ofs +  
-		   y * i810DB->Pitch + 
-		   x * vgaBytesPerPixel);
 
-      BEGIN_BATCH(6);
-   
-      OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
-      OUT_BATCH( BR13_SOLID_PATTERN | 
-		 (0xF0 << 16) |
-		 i810DB->Pitch );
-      OUT_BATCH( (height << 16) | (width * vgaBytesPerPixel));
-      OUT_BATCH( start );
-      OUT_BATCH( i810PackColor( i810DB->Format, c[0], c[1], c[2], c[3] ) );
-      OUT_BATCH( 0 );
-
-      ADVANCE_BATCH();
+   do {
+      __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
+      __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
+      i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
+      int _nc = dPriv->numClipRects;
       
-      mask &= ~GL_COLOR_BUFFER_BIT;
-   }
+      /* The cliprects have window origin or screen origin???
+      cx += dPriv->x;
+      cy += dPriv->y;
+       */
 
-   /* depth buffer */
-   if ( (mask & GL_DEPTH_BUFFER_BIT) && 
-	i810DB->ZBuffer && 
-	ctx->Depth.Mask ) 
-   {
-      int start = (i810DB->ZBuffer->MemBlock->ofs + 
-		   y * i810DB->ZBuffer->Pitch + 
-		   x * 2);
-
-      BEGIN_BATCH(6);
+      /* flip top to bottom */
+      cy = dPriv->h-cy-cheight;
    
-      OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
-      OUT_BATCH( BR13_SOLID_PATTERN | 
-		 (0xF0 << 16) |
-		 i810DB->ZBuffer->Pitch );
-      OUT_BATCH( (height << 16) | (width * 2));
-      OUT_BATCH( start );
-      OUT_BATCH( zval );
-      OUT_BATCH( 0 );
+      
+/*        LOCK_HARDWARE(); */
+      while (_nc--) {	 
+	 GLint x, y, width, height;
 
-      ADVANCE_BATCH();   
+	 if (i810Ctx->needClip) {
+	    x = dPriv->pClipRects[_nc].x1;
+	    width = dPriv->pClipRects[_nc].x2 - x;
+	    y = dPriv->pClipRects[_nc].y1;
+	    height = dPriv->pClipRects[_nc].y2;
+	 } else {
+	    x = 0;
+	    width = dPriv->w;
+	    y = 0;
+	    height = dPriv->h;
+	 }
 
-      mask &= ~GL_DEPTH_BUFFER_BIT;
-   }
+	 /* Need to intersect cliprect with rectangle supplied by
+	  * calling function.
+	  */
+	 if (!all) {
+	    if ( x < cx ) width -= cx - x, x = cx; 
+	    if ( y < cy ) height -= cy - y, y = cy;
+	    if ( x + width > cx + cwidth ) width = cx + cwidth - x;
+	    if ( y + height > cy + cheight ) height = cy + cheight - y;
 
+	    if (width <= 0 || height <= 0)
+	       continue;
+	 }
+	    
+	 /* color buffer */
+	 if (mask & GL_COLOR_BUFFER_BIT) 
+	 {
+	    int start = (i810Screen->backOffset +  
+			 y * i810Screen->backStride + 
+			 x * i810Screen->cpp);
+	    
+	    BEGIN_BATCH(6);
+	    
+	    OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
+	    OUT_BATCH( BR13_SOLID_PATTERN | 
+		       (0xF0 << 16) |
+		       i810Screen->backStride );
+	    OUT_BATCH( (height << 16) | (width * i810Screen->cpp));
+	    OUT_BATCH( start );
+	    OUT_BATCH( c );
+	    OUT_BATCH( 0 );
+
+	    ADVANCE_BATCH();
+	 }
+
+	 /* depth buffer */
+	 if ( (mask & GL_DEPTH_BUFFER_BIT) && ctx->Depth.Mask ) 
+	 {
+	    int start = (i810Screen->depthOffset + 
+			 y * i810Screen->depthStride + 
+			 x * i810Screen->depthCpp);
+	    
+	    BEGIN_BATCH(6);
+   
+	    OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
+	    OUT_BATCH( BR13_SOLID_PATTERN | 
+		       (0xF0 << 16) |
+		       i810Screen->depthStride );
+	    OUT_BATCH( (height << 16) | (width * 2));
+	    OUT_BATCH( start );
+	    OUT_BATCH( zval );
+	    OUT_BATCH( 0 );
+
+	    ADVANCE_BATCH();   
+	    
+	 }
+      }
+
+/*        UNLOCK_HARDWARE(); */
+
+   } while (0);
+      
    if (1)
    {
       BEGIN_BATCH(2);   
@@ -138,6 +147,11 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       ADVANCE_BATCH();      
    }
 
+   mask &= ~GL_COLOR_BUFFER_BIT;
+
+   if (ctx->Depth.Mask)
+      mask &= ~GL_DEPTH_BUFFER_BIT;
+	    
    return mask;
 }
 

@@ -28,16 +28,11 @@
 
 #include <stdio.h>
 
-#include "i810common.h"
 #include "i810buf.h"
 #include "i810context.h"
 #include "mm.h"
 #include "i810log.h"
 #include "i810dma.h"
-
-#ifndef MESA31
-#error "The I810 driver now requires Mesa 3.1 or higher"
-#endif
 
 
 typedef struct {
@@ -93,12 +88,7 @@ typedef struct {
 
 extern i810Glx_t	i810glx;
 
-int	i810_usec( void );
-void i810LibInit();
-void i810SoftReset();
-
 int i810MakeCurrent(i810ContextPtr ctx, struct i810_dest_buffer *buf);
-void i810LoadTexturePalette(unsigned short *pal, int start, int len);
 
 #define I810PACKCOLOR1555(r,g,b,a) \
   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) | \

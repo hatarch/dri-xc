@@ -34,7 +34,6 @@
 #include "i810tris.h"
 #include "i810vb.h"
 #include "i810log.h"
-#include "xsmesaP.h"
 
 
 static void i810_null_quad( GLcontext *ctx, GLuint v0,
@@ -73,7 +72,7 @@ static points_func   points_tab[0x20];
 void i810PrintRenderState( const char *msg, GLuint state )
 {
    fprintf(stderr, "%s: (%x) %s%s%s%s%s%s\n",
-	   msg, state,
+	   msg, (int) state,
 	   (state & I810_FLAT_BIT)       ? "flat, "       : "",
 	   (state & I810_OFFSET_BIT)     ? "offset, "     : "",
 	   (state & I810_TWOSIDE_BIT)    ? "twoside, "    : "",

@@ -27,7 +27,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Daryll Strauss <daryll@precisioninsight.com>
+ *   Keith Whitwell <keithw@precisioninsight.com>
+ *   Daryll Strauss <daryll@precisioninsight.com> (Origninal tdfx driver).
  *
  * $PI: $
  */
@@ -38,7 +39,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 #include <sys/time.h>
-#include <glide.h>
 #include "dri_tmm.h"
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
@@ -52,25 +52,34 @@ typedef struct {
 } i810Region, *i810RegionPtr;
 
 typedef struct {
-  i810Region regs;
-  int deviceID;
-  int width;
-  int height;
-  int mem;
-  int cpp;
-  int stride;
-  int fbOffset;
-  int backOffset;
-  int depthOffset;
-  int textureOffset;
-  int textureSize;
-  __DRIscreenPrivate *driScrnPriv;
+   i810Region regs;
+
+   int deviceID;
+   int width;
+   int height;
+   int mem;
+
+   int cpp;			/* for front and back buffers */
+
+   int fbFormat;
+
+   int fbOffset;
+   int fbStride;
+   int backOffset;
+   int backStride;
+
+   int depthOffset;
+   int depthStride;
+   int depthCpp;
+
+   int textureOffset;
+   int textureSize;
+
+   __DRIscreenPrivate *driScrnPriv;
+
 } i810ScreenPrivate;
 
 typedef struct {
-  volatile int *fifoPtr;
-  volatile int *fifoRead;
-  volatile int fifoOwner;
   volatile int ctxOwner;
   volatile int texOwner;
 } I810SAREAPriv;
@@ -84,11 +93,10 @@ extern GLboolean i810MapAllRegions(__DRIscreenPrivate *driScrnPriv);
 extern void i810UnmapAllRegions(__DRIscreenPrivate *driScrnPriv);
 extern GLboolean i810InitHW(XMesaContext c);
 
-extern void XMesaWindowMoved(XMesaContext *c);
-extern void XMesaUpdateState(XMesaContext *c, int windowMoved);
-extern void XMesaSetSAREA(XMesaContext *c);
+extern void i810XMesaUpdateState(XMesaContext c, int windowMoved);
+extern void i810XMesaSetSAREA(XMesaContext c);
 
-extern XMesaContext gCC;
+extern XMesaContext gCC;	
 extern i810ContextPtr i810Ctx;
 
 /* 
@@ -123,9 +131,6 @@ extern int prevLockLine;
 #define DEBUG_CHECK_LOCK()    
 #endif
 
-/* !!! We may want to separate locks from locks with validation.
-   This could be used to improve performance for those things
-   commands that do not do any drawing !!! */
 
 #define DRM_LIGHT_LOCK_RETURN(fd,lock,context,__ret)                   \
 	do {                                                           \
@@ -134,36 +139,38 @@ extern int prevLockLine;
         } while(0)
 
 /* Lock the hardware using the global current context */
-#define LOCK_HARDWARE() \
-  do { \
-    int stamp; \
-    char __ret=0; \
-    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv; \
-    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv; \
-    DEBUG_CHECK_LOCK(); \
-    DRM_LIGHT_LOCK_RETURN(sPriv->fd, &sPriv->pSAREA->lock, \
-		   dPriv->driContextPriv->hHWContext, __ret); \
-    if (__ret) __ret=1; \
-    stamp=dPriv->lastStamp; \
-    XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv); \
-    if (*(dPriv->pStamp)!=stamp) __ret=2; \
-    if (__ret) XMesaUpdateState(gCC, __ret==2); \
-    DEBUG_LOCK(); \
+#define LOCK_HARDWARE()							\
+  do {									\
+    int stamp;								\
+    char __ret=0;							\
+    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
+    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
+    DEBUG_CHECK_LOCK();							\
+    DRM_LIGHT_LOCK_RETURN(sPriv->fd, &sPriv->pSAREA->lock,		\
+		   dPriv->driContextPriv->hHWContext, __ret);		\
+    if (__ret) __ret=1;							\
+    stamp=dPriv->lastStamp;						\
+    XMESA_VALIDATE_DRAWABLE_INFO(gCC->display, sPriv, dPriv);		\
+    if (*(dPriv->pStamp)!=stamp) __ret=2;				\
+    if (__ret) i810XMesaUpdateState(gCC, __ret==2);			\
+    DEBUG_LOCK();							\
   } while (0)
 
 /* Unlock the hardware using the global current context */
-#define UNLOCK_HARDWARE() \
-  do { \
-    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv; \
-    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv; \
-    XMesaSetSAREA(gCC); \
-    DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,  \
-	       dPriv->driContextPriv->hHWContext); \
-    DEBUG_RESET(); \
+#define UNLOCK_HARDWARE()						\
+  do {									\
+    __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	\
+    __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			\
+    i810XMesaSetSAREA(gCC);						\
+    DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock,				\
+	       dPriv->driContextPriv->hHWContext);			\
+    DEBUG_RESET();							\
   } while (0)
 
 #define BEGIN_BOARD_LOCK() LOCK_HARDWARE()
 #define END_BOARD_LOCK() UNLOCK_HARDWARE()
+
+extern void i810EmitScissorValues( GLcontext *ctx );
 
 /*
   This pair of macros makes a loop over the drawing operations
@@ -174,19 +181,19 @@ extern int prevLockLine;
   do {				\
     __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv; \
     int _nc = dPriv->numClipRects; \
-    LOCK_HARDWARE(); \
+    /*  LOCK_HARDWARE(); */ \
     while (_nc--) { \
       if (i810Ctx->needClip) { \
         i810Ctx->clipMinX=dPriv->pClipRects[_nc].x1; \
         i810Ctx->clipMaxX=dPriv->pClipRects[_nc].x2; \
         i810Ctx->clipMinY=dPriv->pClipRects[_nc].y1; \
         i810Ctx->clipMaxY=dPriv->pClipRects[_nc].y2; \
-        i810SetScissorValues(i810Ctx->glCtx); \
+        i810EmitScissorValues(i810Ctx->glCtx); \
       }
 
 #define END_CLIP_LOOP() \
     } \
-    UNLOCK_HARDWARE(); \
+    /*  UNLOCK_HARDWARE(); */ \
   } while (0)
 
 #endif
