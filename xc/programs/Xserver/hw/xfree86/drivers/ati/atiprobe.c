@@ -1732,6 +1732,8 @@ ATIProbe
                     case ATI_CHIP_RADEONVE:
                     case ATI_CHIP_RADEONMOBILITY6:
                     case ATI_CHIP_RADEONMOBILITY7:
+                    case ATI_CHIP_R200:
+                    case ATI_CHIP_RV200:
                         DoRadeon = TRUE;
                         continue;
 

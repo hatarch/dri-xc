@@ -1199,10 +1199,15 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
             /*VE or M6 has secondary CRTC*/
             info->HasCRTC2 = TRUE;  
             break;
-   	case PCI_CHIP_RADEON_LW:  
-            /* M7 */
+	case PCI_CHIP_R200_QL:
+            /*R200 has secondary CRTC*/
+            info->HasCRTC2 = TRUE;
+            info->IsR200 = TRUE;
+            break;
+   	case PCI_CHIP_RV200_QW:   /* RV200 desktop */
+   	case PCI_CHIP_RADEON_LW:  /* M7 */
             info->HasCRTC2 = TRUE;  
-            info->IsM7 = TRUE;
+            info->IsRV200 = TRUE;
             break;
         default: 
             info->HasCRTC2 = FALSE;  
@@ -1325,11 +1330,11 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
 #if 0
 	case PCI_CHIP_RADEON_XX: info->IsPCI = TRUE;  break;
 #endif
-    case PCI_CHIP_RADEON_QY:
-    case PCI_CHIP_RADEON_QZ:
-    case PCI_CHIP_RADEON_LW:
-    case PCI_CHIP_RADEON_LY:
-    case PCI_CHIP_RADEON_LZ:
+	case PCI_CHIP_RADEON_QY:
+	case PCI_CHIP_RADEON_QZ:
+	case PCI_CHIP_RADEON_LW:
+	case PCI_CHIP_RADEON_LY:
+	case PCI_CHIP_RADEON_LZ:
 	case PCI_CHIP_RADEON_QD:
 	case PCI_CHIP_RADEON_QE:
 	case PCI_CHIP_RADEON_QF:
@@ -3810,17 +3815,14 @@ static Bool RADEONInitCrtc2Registers(ScrnInfoPtr pScrn, RADEONSavePtr save,
 			     ? RADEON_CRTC2_INTERLACE_EN
 			     : 0));
 
-    if(!info->IsM7)
+    if(info->IsR200)
+        save->disp_output_cntl = 
+            ((info->SavedReg.disp_output_cntl & ~RADEON_DISP_DAC_SOURCE_MASK)
+            | RADEON_DISP_DAC_SOURCE_CRTC2);
+    else
         save->dac2_cntl = info->SavedReg.dac2_cntl 
                       /*| RADEON_DAC2_DAC2_CLK_SEL*/
                       | RADEON_DAC2_DAC_CLK_SEL;
-    else
-	{
-        save->disp_output_cntl = 
-            ((info->SavedReg.disp_output_cntl &
-	      (CARD32)~RADEON_DISP_DAC_SOURCE_MASK)
-            | RADEON_DISP_DAC_SOURCE_CRTC2);
-    }
 
     save->crtc2_h_total_disp = ((((mode->CrtcHTotal / 8) - 1) & 0x3ff)
 	   | ((((mode->CrtcHDisplay / 8) - 1) & 0x1ff) << 16));

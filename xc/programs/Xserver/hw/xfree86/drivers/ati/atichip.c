@@ -88,7 +88,8 @@ const char *ATIChipNames[] =
     "ATI Radeon VE",
     "ATI Radeon Mobility M6",
     "ATI Radeon Mobility M7",
-    "ATI R200",
+    "ATI Radeon 8500",
+    "ATI Radeon 7500",
     "ATI Rage HDTV"
 };
 
@@ -608,6 +609,12 @@ ATIChipID
 
         case OldChipID('L', 'W'):  case NewChipID('L', 'W'):
             return ATI_CHIP_RADEONMOBILITY7;	
+
+        case OldChipID('Q', 'L'):  case NewChipID('Q', 'L'):
+            return ATI_CHIP_R200;
+	
+        case OldChipID('Q', 'W'):  case NewChipID('Q', 'W'):
+            return ATI_CHIP_RV200;
 
         case OldChipID('H', 'D'):  case NewChipID('H', 'D'):
             return ATI_CHIP_HDTV;

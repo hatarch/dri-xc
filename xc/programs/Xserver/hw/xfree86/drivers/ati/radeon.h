@@ -265,7 +265,8 @@ typedef struct {
     RADEONDDCType     DDCType;
     RADEONConnectorType ConnectorType;
     BOOL              HasCRTC2;     /* VE/M6/M7 */
-    BOOL              IsM7;         /* M7 chip */
+    BOOL              IsR200;       /* R200 chip */
+    BOOL              IsRV200;      /* RV200 chip */
     BOOL              IsSecondary;  /* second Screen */
     BOOL              UseCRT;       /* force use CRT port as primary */
     BOOL              IsM6;         /* M6 card, for some workarounds */
