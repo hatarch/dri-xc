@@ -118,6 +118,8 @@
 #define TDFX_UPLOAD_TEXTURE_SOURCE	0x00200000
 #define TDFX_UPLOAD_TEXTURE_PALETTE	0x00400000
 
+#define TDFX_UPLOAD_STENCIL		0x00800000
+
 
 /* Flags for software fallback cases
  */

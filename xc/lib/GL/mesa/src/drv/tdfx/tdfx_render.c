@@ -16,7 +16,7 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
    const FxU32 clearD = (FxU32) (ctx->Depth.Clear * fxMesa->Depth.Clear);
    const FxU32 clearS = (FxU32) (ctx->Stencil.Clear);
    GLbitfield softwareMask = mask & (DD_ACCUM_BIT);
-   GLuint stencil_size =
+   const GLuint stencil_size =
       fxMesa->haveHwStencil ? fxMesa->glVis->StencilBits : 0;
 
 #if 0
@@ -152,10 +152,11 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 	 /* back buffer & depth */
 	 FX_grDepthMask_NoLock(FXTRUE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
-	 if (stencil_size > 0)
+	 if (stencil_size > 0) {
             FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
 				       fxMesa->Color.ClearAlpha,
 				       clearD, clearS);
+         }
 	 else
             FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
 				    fxMesa->Color.ClearAlpha, clearD);
@@ -278,24 +279,22 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
    }
    END_CLIP_LOOP(fxMesa);
 
-#if 0
    if (fxMesa->haveHwStencil) {
       if (ctx->Stencil.Enabled) {
 	 /* restore stencil state to as it was before the clear */
-	 GrStencil_t sfail = tdfxConvertGLStencilOp(ctx->Stencil.FailFunc);
-	 GrStencil_t zfail = tdfxConvertGLStencilOp(ctx->Stencil.ZFailFunc);
-	 GrStencil_t zpass = tdfxConvertGLStencilOp(ctx->Stencil.ZPassFunc);
-	 FX_grStencilOp_NoLock(sfail, zfail, zpass);
-	 FX_grStencilMask_NoLock(ctx->Stencil.WriteMask);
-	 FX_grStencilFunc_NoLock(ctx->Stencil.Function - GL_NEVER,
-				 ctx->Stencil.Ref, ctx->Stencil.ValueMask);
-	 FX_grEnable_NoLock(GR_STENCIL_MODE_EXT);
+         grEnable(GR_STENCIL_MODE_EXT);
+         FX_grStencilOp_NoLock(fxMesa->Stencil.FailFunc,
+                               fxMesa->Stencil.ZFailFunc,
+                               fxMesa->Stencil.ZPassFunc);
+         FX_grStencilFunc_NoLock(fxMesa->Stencil.Function,
+                                 fxMesa->Stencil.RefValue,
+                                 fxMesa->Stencil.ValueMask);
+         FX_grStencilMask_NoLock(fxMesa->Stencil.WriteMask);
       }
       else {
-	 FX_grDisable_NoLock(GR_STENCIL_MODE_EXT);
+	 grDisable(GR_STENCIL_MODE_EXT);
       }
    }
-#endif
 
 #endif
    return softwareMask;
@@ -561,6 +560,23 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
    if ( fxMesa->dirty & TDFX_UPLOAD_CONSTANT_COLOR ) {
       grConstantColorValue( fxMesa->Color.MonoColor );
       fxMesa->dirty &= ~TDFX_UPLOAD_CONSTANT_COLOR;
+   }
+
+   if ( fxMesa->dirty & TDFX_UPLOAD_STENCIL ) {
+      if (fxMesa->glCtx->Stencil.Enabled) {
+         grEnable(GR_STENCIL_MODE_EXT);
+         FX_grStencilOp_NoLock(fxMesa->Stencil.FailFunc,
+                               fxMesa->Stencil.ZFailFunc,
+                               fxMesa->Stencil.ZPassFunc);
+         FX_grStencilFunc_NoLock(fxMesa->Stencil.Function,
+                                 fxMesa->Stencil.RefValue,
+                                 fxMesa->Stencil.ValueMask);
+         FX_grStencilMask_NoLock(fxMesa->Stencil.WriteMask);
+      }
+      else {
+         grDisable(GR_STENCIL_MODE_EXT);
+      }
+      fxMesa->dirty &= ~TDFX_UPLOAD_STENCIL;
    }
 
    if ( fxMesa->dirty & TDFX_UPLOAD_VERTEX_LAYOUT ) {

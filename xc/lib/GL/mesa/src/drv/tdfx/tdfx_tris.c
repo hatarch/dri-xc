@@ -112,7 +112,7 @@ void tdfxDDTriangleFuncsInit( void )
 /* FIXME: Only enable software fallback for stencil in 16 bpp mode after
  * we have hardware stencil support.
  */
-#define ALL_FALLBACK	(DD_MULTIDRAW | DD_SELECT | DD_FEEDBACK | DD_STENCIL)
+#define ALL_FALLBACK	(DD_MULTIDRAW | DD_SELECT | DD_FEEDBACK)
 #define POINT_FALLBACK	(ALL_FALLBACK | DD_POINT_SMOOTH)
 #define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
 #define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
@@ -127,6 +127,7 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    GLuint flags = ctx->TriangleCaps;
    CARD32 index = 0;
+   const GLuint stencilBit = fxMesa->haveHwStencil ? 0 : DD_STENCIL;
 
    if ( fxMesa->Fallback ) {
       fxMesa->RenderIndex = TDFX_FALLBACK_BIT;
@@ -149,20 +150,20 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
    fxMesa->RenderIndex = index;
    fxMesa->IndirectTriangles = 0;
 
-   if ( flags & ANY_FALLBACK ) {
+   if ( flags & (ANY_FALLBACK | stencilBit) ) {
       fxMesa->RenderIndex |= TDFX_FALLBACK_BIT;
 
-      if ( flags & POINT_FALLBACK ) {
+      if ( flags & (POINT_FALLBACK | stencilBit) ) {
 	 fxMesa->PointsFunc = 0;
 	 fxMesa->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
       }
 
-      if ( flags & LINE_FALLBACK ) {
+      if ( flags & (LINE_FALLBACK | stencilBit) ) {
 	 fxMesa->LineFunc = 0;
 	 fxMesa->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
       }
 
-      if ( flags & TRI_FALLBACK ) {
+      if ( flags & (TRI_FALLBACK | stencilBit) ) {
 	 fxMesa->TriangleFunc = 0;
 	 fxMesa->QuadFunc = 0;
 	 fxMesa->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |

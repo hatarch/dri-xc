@@ -298,14 +298,19 @@ static void tdfxUpdateZMode( GLcontext *ctx )
       }
 
       mode = GR_DEPTHBUFFER_ZBUFFER;
-   } else {
-      mode = GR_DEPTHBUFFER_ZBUFFER;
-      func = GR_CMP_ALWAYS;
+
+      if ( ctx->Depth.Mask ) {
+         mask = FXTRUE;
+      }
+      else {
+         mask = FXFALSE;
+      }
    }
-   if ( ctx->Depth.Mask ) {
-      mask = FXTRUE;
-   } else {
-      mask = FXFALSE;
+   else {
+      /* depth testing disabled */
+      mode = GR_DEPTHBUFFER_ZBUFFER;
+      func = GR_CMP_ALWAYS;  /* fragments always pass */
+      mask = FXFALSE;        /* zbuffer is not touched */
    }
 
    if ( fxMesa->Depth.Mode != mode ) {
@@ -370,7 +375,7 @@ static void tdfxDDClearDepth( GLcontext *ctx, GLclampd d )
 
 /* Evaluate all stencil state and make the Glide calls.
  */
-static GrStencil_t tdfxConvertGLStencilOp( GLenum op )
+static GrStencil_t convertGLStencilOp( GLenum op )
 {
    switch ( op ) {
    case GL_KEEP:
@@ -386,9 +391,28 @@ static GrStencil_t tdfxConvertGLStencilOp( GLenum op )
    case GL_INVERT:
       return GR_STENCILOP_INVERT;
    default:
-      gl_problem( NULL, "bad stencil op in tdfxConvertGLStencilOp" );
+      gl_problem( NULL, "bad stencil op in convertGLStencilOp" );
    }
    return GR_STENCILOP_KEEP;   /* never get, silence compiler warning */
+}
+
+
+static void tdfxUpdateStencil( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   if (fxMesa->haveHwStencil) {
+      if (ctx->Stencil.Enabled) {
+         fxMesa->Stencil.Function = ctx->Stencil.Function - GL_NEVER;
+         fxMesa->Stencil.RefValue = ctx->Stencil.Ref;
+         fxMesa->Stencil.ValueMask = ctx->Stencil.ValueMask;
+         fxMesa->Stencil.WriteMask = ctx->Stencil.WriteMask;
+         fxMesa->Stencil.FailFunc = convertGLStencilOp(ctx->Stencil.FailFunc);
+         fxMesa->Stencil.ZFailFunc =convertGLStencilOp(ctx->Stencil.ZFailFunc);
+         fxMesa->Stencil.ZPassFunc =convertGLStencilOp(ctx->Stencil.ZPassFunc);
+         fxMesa->Stencil.Clear = 0; /* XXX fix this */
+      }
+      fxMesa->dirty |= TDFX_UPLOAD_STENCIL;
+   }
 }
 
 
@@ -642,6 +666,18 @@ static void tdfxDDShadeModel( GLcontext *ctx, GLenum mode )
 
 
 /* =============================================================
+ * Scissor
+ */
+
+static void
+tdfxDDScissor(GLcontext * ctx, GLint x, GLint y, GLsizei w, GLsizei h)
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   FLUSH_BATCH( fxMesa );
+   fxMesa->new_state |= TDFX_NEW_CLIP;
+}
+
+/* =============================================================
  * Viewport
  */
 
@@ -666,7 +702,6 @@ static void tdfxDDNearFar( GLcontext *ctx, GLfloat nearVal, GLfloat farVal )
    FLUSH_BATCH( fxMesa );
    fxMesa->new_state |= TDFX_NEW_VIEWPORT;
 }
-
 
 
 /* =============================================================
@@ -874,70 +909,6 @@ void tdfxEmitScissorLocked( tdfxContextPtr fxMesa )
  */
 
 #if 0
-
-
-
-static void tdfxSetupScissor( GLcontext *ctx )
-{
-   tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
-
-   if ( !fxMesa->needClip ) {
-      LOCK_HARDWARE( fxMesa );
-      tdfxEmitScissorLocked( fxMesa );
-      UNLOCK_HARDWARE( fxMesa );
-   }
-}
-
-void tdfxDDScissor(GLcontext * ctx, GLint x, GLint y, GLsizei w, GLsizei h)
-{
-   FX_CONTEXT(ctx)->new_state |= FX_NEW_SCISSOR;
-   ctx->Driver.RenderStart = fxSetupFXUnits;
-}
-
-
-
-
-
-/*
- * This function is called just before any rendering is done.
- * It will validate the stencil parameters.
- */
-static void
-fxSetupStencilTest(GLcontext * ctx)
-{
-   tdfxContextPtr fxMesa = FX_CONTEXT(ctx);
-   if (fxMesa->haveHwStencil) {
-      if (ctx->Stencil.Enabled) {
-	 GrStencil_t sfail = fxConvertGLStencilOp(ctx->Stencil.FailFunc);
-	 GrStencil_t zfail = fxConvertGLStencilOp(ctx->Stencil.ZFailFunc);
-	 GrStencil_t zpass = fxConvertGLStencilOp(ctx->Stencil.ZPassFunc);
-	 FX_grStencilOp(fxMesa, sfail, zfail, zpass);
-	 FX_grStencilFunc(fxMesa, ctx->Stencil.Function - GL_NEVER,
-			  ctx->Stencil.Ref, ctx->Stencil.ValueMask);
-	 FX_grStencilMask(fxMesa, ctx->Stencil.WriteMask);
-	 FX_grEnable(fxMesa, GR_STENCIL_MODE_EXT);
-      }
-      else {
-	 FX_grDisable(fxMesa, GR_STENCIL_MODE_EXT);
-      }
-   }
-}
-
-
-/*
- * Set the state so that stencil is either enabled or disabled.
- * This is called from Mesa only.  Glide is invoked at
- * setup time, not now.
- */
-static void
-fxDDEnableStencil(GLcontext * ctx, GLboolean state)
-{
-   tdfxContextPtr fxMesa = FX_CONTEXT(ctx);
-   (void) state;
-   fxMesa->new_state |= FX_NEW_STENCIL;
-   ctx->Driver.RenderStart = fxSetupFXUnits;
-}
-
 
 /************************************************************************/
 /**************************** Color Mask SetUp **************************/
@@ -1669,6 +1640,9 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
 	 tdfxUpdateWindow( ctx );
 #endif
 
+      if ( new_state & TDFX_NEW_STENCIL )
+         tdfxUpdateStencil( ctx );
+
       if ( new_state & TDFX_NEW_TEXTURE )
 	 tdfxUpdateTextureState( ctx );
 
@@ -1947,10 +1921,6 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
 
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= tdfxDDColorMask;
-#if 0
-   ctx->Driver.LogicOp			= NULL;
-   ctx->Driver.Dither			= tdfxDDDither;
-#endif
 
    ctx->Driver.NearFar			= tdfxDDNearFar;
 
@@ -1987,8 +1957,8 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.LogicOpcode		= tdfxDDLogicOpCode;
    ctx->Driver.PolygonMode		= NULL;
    ctx->Driver.PolygonStipple		= tdfxDDPolygonStipple;
-   ctx->Driver.Scissor			= tdfxDDScissor;
 #endif
+   ctx->Driver.Scissor			= tdfxDDScissor;
    ctx->Driver.ShadeModel		= tdfxDDShadeModel;
 
    ctx->Driver.BindTexture		= tdfxDDBindTexture;

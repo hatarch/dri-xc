@@ -337,7 +337,7 @@ static void SetupSingleTexEnvVoodoo3(GLcontext *ctx, int unit,
 
    case GL_BLEND:
       /* XXX can't do this.  Gareth, how do we go to software path? */
-      break;
+      /* FALL-THROUGH break;*/
 
    case GL_REPLACE:
       if ((baseFormat == GL_RGB) || (baseFormat == GL_LUMINANCE)) {
