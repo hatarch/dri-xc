@@ -37,7 +37,7 @@ static void TDFXSendNOPPrivate3D(TDFXPtr pTDFX)
   WRITE_FIFO(pTDFX, SST_2D_COMMAND, SST_2D_NOP|SST_2D_GO);
 }  
 
-static void TDFXSendNOPPrivate(TDFXPtr pTDFX)
+void TDFXSendNOPPrivate(TDFXPtr pTDFX)
 {
   TDFXSendNOPPrivate2D(pTDFX);
   TDFXSendNOPPrivate3D(pTDFX);
