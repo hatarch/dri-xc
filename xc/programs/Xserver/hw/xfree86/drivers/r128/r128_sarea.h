@@ -71,7 +71,16 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* Vertex/indirect buffer size
  */
+#if 1
 #define R128_BUFFER_SIZE		16384
+#else
+#define R128_BUFFER_SIZE		(128 * 1024)
+#endif
+
+/* Byte offsets for indirect buffer data
+ */
+#define R128_INDEX_PRIM_OFFSET		20
+#define R128_HOSTDATA_BLIT_OFFSET	32
 
 /* Keep these small for testing.
  */

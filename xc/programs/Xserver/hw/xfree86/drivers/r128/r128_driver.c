@@ -1405,6 +1405,14 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 			   info->bufSize);
 		return FALSE;
 	    }
+	    if (info->bufSize > 2) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Illegal vertex/indirect buffers size: %d MB\n",
+			   info->bufSize);
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Clamping vertex/indirect buffers size to 2 MB\n");
+		info->bufSize = 2;
+	    }
 	}
 
 	if (info->ringSize + info->bufSize + info->agpTexSize >

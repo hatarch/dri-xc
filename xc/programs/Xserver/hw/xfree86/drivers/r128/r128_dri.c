@@ -282,6 +282,31 @@ static void R128DestroyContext(ScreenPtr pScreen, drmContext hwContext,
     /* Nothing yet */
 }
 
+
+static const char *print_error_code( int retcode )
+{
+    switch ( retcode ) {
+    case -xf86_UNKNOWN:
+	return "UNKNOWN";
+    case -xf86_EACCES:
+	return "EACCES";
+    case -xf86_EAGAIN:
+	return "EAGAIN";
+    case -xf86_EBUSY:
+	return "EBUSY";
+    case -xf86_EFAULT:
+	return "EFAULT";
+    case -xf86_EINTR:
+	return "EINTR";
+    case -xf86_EINVAL:
+	return "EINVAL";
+    case -xf86_ENOMEM:
+	return "ENOMEM";
+    default:
+	return "Unknown";
+    }
+}
+
 /* Called when the X server is woken up to allow the last client's
    context to be saved and the X server's context to be loaded.  This is
    not necessary for the Rage 128 since the client detects when it's
@@ -300,7 +325,8 @@ static void R128EnterServer(ScreenPtr pScreen)
 	int ret = drmR128StopCCE(info->drmFD);
 	if (ret) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "%s: CCE stop %d\n", __FUNCTION__, ret);
+		       "%s: CCE stop %d = %s\n",
+		       __FUNCTION__, ret, print_error_code(ret));
 	}
 
 	/* Restore all hardware scissors */
@@ -334,7 +360,8 @@ static void R128LeaveServer(ScreenPtr pScreen)
 	int ret = drmR128StartCCE(info->drmFD);
 	if (ret) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "%s: CCE start %d\n", __FUNCTION__, ret);
+		       "%s: CCE start %d = %s\n",
+		       __FUNCTION__, ret, print_error_code(ret));
 	}
 
 	/* Save all hardware scissors */
@@ -910,13 +937,13 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     /* Check the r128 DRM version */
     version = drmGetVersion(pR128->drmFD);
     if (version) {
-	if (version->version_major != 1 ||
-	    version->version_minor != 1 ||
+	if (version->version_major != 2 ||
+	    version->version_minor != 0 ||
 	    version->version_patchlevel < 0) {
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                        "R128DRIScreenInit failed "
-		       "(DRM version = %d.%d.%d, expected 1.1.x).  "
+		       "(DRM version = %d.%d.%d, expected 2.0.x).  "
 		       "Disabling DRI.\n",
                        version->version_major,
                        version->version_minor,
