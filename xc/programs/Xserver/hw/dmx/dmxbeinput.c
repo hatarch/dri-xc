@@ -179,8 +179,8 @@ dmxBackEndInitInput(int argc, char **argv)
     int               num;
     int               i;
 
-    dmxLog(dmxInfo, "dmxBackEndInitInput\n");
-    dmxLogArgs(dmxInfo, argc, argv);
+    dmxLog(dmxDebug, "dmxBackEndInitInput\n");
+    dmxLogArgs(dmxDebug, argc, argv);
 
     ext = XGetExtensionVersion(dmxScreens[dmxInputScreen].display, INAME);
     if (ext && ext != (XExtensionVersion *)NoSuchExtension) {

@@ -40,8 +40,7 @@ extern void VFatalError(const char *msg, va_list args);
 
 static dmxLogLevel dmxCurrentLogLevel = dmxDebug;
 
-dmxLogLevel
-dmxSetLogLevel(dmxLogLevel newLevel)
+dmxLogLevel dmxSetLogLevel(dmxLogLevel newLevel)
 {
     dmxLogLevel oldLevel = dmxCurrentLogLevel;
     if (newLevel < dmxDebug) newLevel = dmxDebug;
@@ -50,26 +49,23 @@ dmxSetLogLevel(dmxLogLevel newLevel)
     return oldLevel;
 }
 
-dmxLogLevel
-dmxGetLogLevel(void)
+dmxLogLevel dmxGetLogLevel(void)
 {
     return dmxCurrentLogLevel;
 }
 
 #if 0
-void
-dmxOpenLogFile(const char *filename)
+void dmxOpenLogFile(const char *filename)
 {
 }
 
-void
-dmxCloseLogFile(void)
+void dmxCloseLogFile(void)
 {
 }
 #endif
 
-static void
-dmxHeader(dmxLogLevel logLevel, DMXScreenInfo *dmxScreen, const char *note)
+static void dmxHeader(dmxLogLevel logLevel, DMXScreenInfo *dmxScreen,
+                      const char *note)
 {
     const char *type = "??";
 
@@ -89,8 +85,7 @@ dmxHeader(dmxLogLevel logLevel, DMXScreenInfo *dmxScreen, const char *note)
     }
 }
 
-static void
-dmxMessage(dmxLogLevel logLevel, const char *format, va_list args)
+static void dmxMessage(dmxLogLevel logLevel, const char *format, va_list args)
 {
     if (logLevel == dmxFatal || logLevel >= dmxCurrentLogLevel) {
         if (logLevel == dmxFatal) VFatalError(format, args);
@@ -98,8 +93,7 @@ dmxMessage(dmxLogLevel logLevel, const char *format, va_list args)
     }
 }
 
-void
-dmxLog(dmxLogLevel logLevel, const char *format, ...)
+void dmxLog(dmxLogLevel logLevel, const char *format, ...)
 {
     va_list args;
     
@@ -109,8 +103,7 @@ dmxLog(dmxLogLevel logLevel, const char *format, ...)
     va_end(args);
 }
 
-void
-dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...)
+void dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...)
 {
     va_list args;
 
@@ -120,8 +113,7 @@ dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...)
     va_end(args);
 }
 
-void
-dmxLogInput(DMXScreenInfo *dmxScreen, const char *format, ...)
+void dmxLogInput(DMXScreenInfo *dmxScreen, const char *format, ...)
 {
     va_list args;
 
@@ -131,16 +123,23 @@ dmxLogInput(DMXScreenInfo *dmxScreen, const char *format, ...)
     va_end(args);
 }
 
-void
-dmxLogArgs(dmxLogLevel logLevel, int argc, char **argv)
+void dmxLogAdditional(DMXScreenInfo *dmxScreen, const char *format, ...)
+{
+    va_list args;
+
+    va_start(args, format);
+    dmxMessage(dmxInfo, format, args);
+    va_end(args);
+}
+
+void dmxLogArgs(dmxLogLevel logLevel, int argc, char **argv)
 {
     int i;
     for (i = 0; i < argc; i++)
         dmxLog(logLevel, "   Arg[%d] = \"%s\"\n", i, argv[i]);
 }
 
-void
-dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi, int defaultVisual)
+void dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi, int defaultVisual)
 {
     const char  *class = "Unknown";
 

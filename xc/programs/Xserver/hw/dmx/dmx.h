@@ -117,6 +117,7 @@ extern void dmxLogInput(DMXScreenInfo *dmxScreen, const char *format, ...);
 extern void dmxLogArgs(dmxLogLevel logLevel, int argc, char **argv);
 extern void dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi,
                          int defaultVisual);
+void dmxLogAdditional(DMXScreenInfo *dmxScreen, const char *format, ...);
 
 extern int             dmxNumScreens;
 extern DMXScreenInfo   *dmxScreens;

@@ -67,13 +67,68 @@ extern int      connBlockScreenStart;
 static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
 {
     XWindowAttributes attribs;
+    int               ndepths = 0, *depths = NULL;
+    int               i;
+    Display           *dpy   = dmxScreen->display;
+    Screen            *s     = DefaultScreenOfDisplay(dpy);
+    int               scr    = DefaultScreen(dpy);
 
-    XGetWindowAttributes(dmxScreen->display,
-			 DefaultRootWindow(dmxScreen->display),
-			 &attribs);
+    XGetWindowAttributes(dpy, DefaultRootWindow(dpy), &attribs);
+    if (!(depths = XListDepths(dpy, scr, &ndepths))) ndepths = 0;
     
-    dmxLogOutput(dmxScreen, "%dx%d depth=%d\n",
-                 attribs.width, attribs.height, attribs.depth);
+    dmxLogOutput(dmxScreen, "name of display: %s\n", DisplayString(dpy));
+    dmxLogOutput(dmxScreen, "version number:  %d.%d\n",
+                 ProtocolVersion(dpy), ProtocolRevision(dpy));
+    dmxLogOutput(dmxScreen, "vendor string:   %s\n", ServerVendor(dpy));
+    if (!strstr(ServerVendor(dpy), "XFree86")) {
+        dmxLogOutput(dmxScreen, "vendor release:  %d\n", VendorRelease(dpy));
+    } else {
+                                /* This code based on xdpyinfo.c */
+    	int v = VendorRelease(dpy);
+        int major = -1, minor = -1, patch = -1, subpatch = -1;
+
+        if (v < 336)
+            major = v / 100, minor = (v / 10) % 10, patch = v % 10;
+        else if (v < 3900) {
+            major = v / 1000;
+            minor = (v / 100) % 10;
+            if (((v / 10) % 10) || (v % 10)) {
+                patch = (v / 10) % 10;
+                if (v % 10) subpatch = v % 10;
+            }
+        } else if (v < 40000000) {
+            major = v / 1000;
+            minor = (v / 10) % 10;
+            if (v % 10) patch = v % 10;
+	} else {
+            major = v / 10000000;
+            minor = (v / 100000) % 100;
+            patch = (v / 1000) % 100;
+            if (v % 1000) subpatch = v % 1000;
+	}
+        dmxLogOutput(dmxScreen, "vendor release:  %d (XFree86 version: %d.%d",
+                     v, major, minor);
+        if (patch > 0)    dmxLogAdditional(dmxScreen, ".%d", patch);
+        if (subpatch > 0) dmxLogAdditional(dmxScreen, ".%d", subpatch);
+        dmxLogAdditional(dmxScreen, ")\n");
+    }
+
+    
+    dmxLogOutput(dmxScreen, "dimensions:      %dx%d pixels\n", 
+                 attribs.width, attribs.height);
+    dmxLogOutput(dmxScreen, "%d depths on screen %d: ", ndepths, scr);
+    for (i = 0; i < ndepths; i++)
+        dmxLogAdditional(dmxScreen, "%c%d", i ? ',' : ' ', depths[i]);
+    dmxLogAdditional(dmxScreen, "\n");
+    dmxLogOutput(dmxScreen, "depth of root window:  %d plane%s (%d)\n",
+                 attribs.depth, attribs.depth == 1 ? "" : "s",
+                 DisplayPlanes(dmxScreen->display, scr));
+    dmxLogOutput(dmxScreen, "number of colormaps:   %d min, %d max\n",
+                 MinCmapsOfScreen(s), MaxCmapsOfScreen(s));
+    dmxLogOutput(dmxScreen, "options: backing-store %s, save-unders %s\n",
+                 (DoesBackingStore (s) == NotUseful) ? "no" :
+                 ((DoesBackingStore (s) == Always) ? "yes" : "when mapped"),
+                 DoesSaveUnders (s) ? "yes" : "no");
     
     dmxScreen->width = attribs.width;
     dmxScreen->height = attribs.height;
