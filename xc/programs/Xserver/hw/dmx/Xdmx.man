@@ -104,14 +104,14 @@ next release.
 .TP 8
 .BI "-nomulticursor"
 This option turns off support for displaying multiple cursors on
-overlapped backend displays.  This option is available for testing and
+overlapped back-end displays.  This option is available for testing and
 benchmarking purposes.
 .sp
 .TP 8
 .BI "-fontpath"
 This option sets the
 .I Xdmx
-server's default font path.  This option can be specified mutiple times
+server's default font path.  This option can be specified multiple times
 to accommodate multiple font paths.  See the
 .B "FONT PATHS"
 section below for very important information regarding setting the
@@ -134,7 +134,27 @@ keyword in the configuration file.
 .sp
 .TP 8
 .BI "-stat " "interval screens"
-This option enables the display of performance statistics.
+This option enables the display of performance statistics.  The interval
+is in seconds.  The screens is a count of the number of back-end screens
+for which data is printed each interval.  Specifying 0 for screens will
+display data for all screens.
+.sp
+For each screen, the following information is printed: the screen
+number, an absolute count of the number of XSync() calls made
+(SyncCount), the rate of these calls during the previous interval
+(Sync/s), the average round-trip time (in microseconds) of the last 10
+XSync() calls (avSync), the maximum round-trip time (in microseconds) of
+the last 10 XSync calls (mxSync), the average number of XSync() requests
+that were pending but not yet processed for each of the last 10
+processed XSync() calls, the maximum number of XSync() requests that
+were pending but not yet processed for each of the last 10 processed
+XSync() calls, and a histogram showing the distribution of the times of
+all of the XSync() calls that were made during the previous interval.
+.sp
+(The length of the moving average and the number and value of histogram
+bins are configurable at compile time in the
+.B dmxstat.h
+header file.)
 .sp
 .TP 8
 .BI "-syncbatch " interval
@@ -142,7 +162,7 @@ This option sets the
 .I interval
 in milliseconds for XSync() batching.  An
 .I interval
-of 0 will disable XSync() batching.  The default
+less than or equal to 0 will disable XSync() batching.  The default
 .I interval
 is 100 ms.
 .sp
@@ -291,7 +311,7 @@ virtual example4 {
 .SH "FONT PATHS"
 The font path used by the
 .I Xdmx
-front-end server will be propogated to each back-end server,which
+front-end server will be propagated to each back-end server,which
 requires that each back-end server have access to the exact same font
 paths as the front-end server.  This can be most easily handled by
 either using a font server (e.g., xfs) or by remotely mounting the font
@@ -322,15 +342,16 @@ will initialize the front-end
 server and each of the back-end servers to use the font server on d0.
 .PP
 Some fonts might not be supported by either the front-end or the
-back-end servers.  For exmaple, let's assume the front-end
+back-end servers.  For example, let's assume the front-end
 .I Xdmx
 server includes support Type1 fonts, but one of the back-end servers
 does not.  Let's also assume that the default font path for
 .I Xdmx
 includes Type1 fonts in its font path.  Then, when
 .I Xdmx
-intializes the default font path to load the default font, the font path
-that includes Type1 fonts (along with the other default font paths that are used by the
+initializes the default font path to load the default font, the font
+path that includes Type1 fonts (along with the other default font paths
+that are used by the
 .I Xdmx
 server) is sent to the back-end server that cannot handle Type1 fonts.
 That back-end server then rejects the font path and sends an error back
@@ -350,7 +371,7 @@ The
 .I "-fontpath"
 option can also be added to the configuration file as described above.
 .SH "COMMAND-LINE EXAMPLES"
-The backend machines are d0 and d1, core input is from the pointer and
+The back-end machines are d0 and d1, core input is from the pointer and
 keyboard attached to d0, clients will refer to :1 when opening windows:
 .RS 8
 Xdmx :1 -display d0:0 -display d1:0 +xinerama
