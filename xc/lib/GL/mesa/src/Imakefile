@@ -364,9 +364,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 #endif
 
 #if GlxBuiltInMesa || GlxDriverUsesMesa || !GlxUseBuiltInDRIDriver
-# We have to go into X to make the xmesaP.h symbolic link
-  MESASUBDIRS = X
-
+  MESASUBDIRS =
   ASMSUBDIRS = X86
 
 #include <Library.tmpl>
@@ -384,14 +382,4 @@ SUBDIRS = $(MESASUBDIRS) $(ASMSUBDIRS) drv
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
-
-XCOMM #if !GlxUseBuiltInDRIDriver && !GlxDriverUsesMesa
-#if 0
-LIBNAME = mesa_dri.so
-ALL_OBJS = $(CORE_OBJS) X/?*.o X86/?*.o
-ALL_DEPS = $(SUBDIRS) DONE X/DONE X86/DONE
-SharedDepModuleTarget($(LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
-InstallDynamicModule($(LIBNAME),$(MODULEDIR)/dri,.)
-#endif
-
 DependTarget()

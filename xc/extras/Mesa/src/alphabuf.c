@@ -60,7 +60,7 @@ alloc_alpha_buffers( GLcontext *ctx, GLframebuffer *buf )
 {
    GLint bytes = buf->Width * buf->Height * sizeof(GLubyte);
 
-   ASSERT(ctx->Visual->SoftwareAlpha);
+   ASSERT(ctx->DrawBuffer->UseSoftwareAlphaBuffer);
 
    if (buf->FrontLeftAlpha) {
       FREE( buf->FrontLeftAlpha );
@@ -141,7 +141,7 @@ _mesa_clear_alpha_buffers( GLcontext *ctx )
    const GLubyte aclear = (GLint) (ctx->Color.ClearColor[3] * 255.0F);
    GLuint bufferBit;
 
-   ASSERT(ctx->Visual->SoftwareAlpha);
+   ASSERT(ctx->DrawBuffer->UseSoftwareAlphaBuffer);
    ASSERT(ctx->Color.ColorMask[ACOMP]);
 
    /* loop over four possible alpha buffers */
