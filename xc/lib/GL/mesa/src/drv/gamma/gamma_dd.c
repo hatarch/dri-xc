@@ -29,7 +29,7 @@
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
-
+#include "context.h"
 #include "swrast/swrast.h"
 
 #define GAMMA_DATE	"20010624"
@@ -37,9 +37,10 @@
 
 /* Return the width and height of the current color buffer.
  */
-static void gammaDDGetBufferSize( GLcontext *ctx,
+static void gammaDDGetBufferSize( GLframebuffer *buffer,
 				 GLuint *width, GLuint *height )
 {
+   GET_CURRENT_CONTEXT(ctx);
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
    GAMMAHW_LOCK( gmesa );
@@ -103,6 +104,7 @@ void gammaDDInitExtensions( GLcontext *ctx )
 void gammaDDInitDriverFuncs( GLcontext *ctx )
 {
    ctx->Driver.GetBufferSize		= gammaDDGetBufferSize;
+   ctx->Driver.ResizeBuffers            = _swrast_alloc_buffers;
    ctx->Driver.GetString		= gammaDDGetString;
 
    ctx->Driver.Error			= NULL;
@@ -114,7 +116,6 @@ void gammaDDInitDriverFuncs( GLcontext *ctx )
    ctx->Driver.CopyPixels               = _swrast_CopyPixels;
    ctx->Driver.DrawPixels               = _swrast_DrawPixels;
    ctx->Driver.ReadPixels               = _swrast_ReadPixels;
-   ctx->Driver.ResizeBuffersMESA        = _swrast_alloc_buffers;
 
    /* Swrast hooks for imaging extensions:
     */
