@@ -232,7 +232,7 @@ typedef struct
     GrTmuVertex tmuvtx[GLIDE_NUM_TMU];
     GLfloat z;                    /* Z is ignored */
 }
-GrVertex;
+GrVertex_12;
 
 /* optimised vertex, packed argb, single texture, 8 dwords = 1 cacheline */
 typedef struct
@@ -243,7 +243,20 @@ typedef struct
     FxU32 argb;                   /* R, G, B, A [0..255.0] */
     GrTmuVertex tmuvtx;           /* only 1 TMU used to keep vertex size down */
 }
-GrVertex_Fast;
+GrVertex_8;
+
+/* vertex structure, padded to 16 dwords */
+typedef union
+{
+    GrVertex_8    v_8;
+    GrVertex_12   v_12;
+    GLfloat       f[16];
+    GLuint        u[16];
+}
+GrVertex_t;
+
+/* keep the compiler happy for now */
+typedef GrVertex_12 GrVertex;
 
 /* following offsets work for both vertex layouts */
 #define GR_VERTEX_X_OFFSET              0
