@@ -106,7 +106,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
 
-   if ( sPriv->drmMinor < RADEON_DRM_CURRENT ||
+   if ( sPriv->drmMinor < 3 ||
         getenv("RADEON_COMPAT")) {
 	   fprintf( stderr, "Radeon DRI driver:\n\t"
 		    "Compatibility mode for DRM driver version %d.%d.%d\n\t"
@@ -171,25 +171,21 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
       }
    }
 
-
+   radeonScreen->chipset = 0;
    switch ( radeonDRIPriv->deviceID ) {
+   default:
+      fprintf(stderr, "unknown chip id, assuming full radeon support\n");
    case PCI_CHIP_RADEON_QD:
    case PCI_CHIP_RADEON_QE:
    case PCI_CHIP_RADEON_QF:
    case PCI_CHIP_RADEON_QG:
-   case PCI_CHIP_RADEON_QY:
-   case PCI_CHIP_RADEON_QZ:
    case PCI_CHIP_RV200_QW:
    case PCI_CHIP_RADEON_LW:
-      radeonScreen->chipset = RADEON_CHIPSET_RADEON;
-      break;
+      radeonScreen->chipset |= RADEON_CHIPSET_TCL;
+   case PCI_CHIP_RADEON_QY:
+   case PCI_CHIP_RADEON_QZ:
    case PCI_CHIP_RADEON_LY:
    case PCI_CHIP_RADEON_LZ:
-      radeonScreen->chipset = RADEON_CHIPSET_MOBILITY;
-      break;
-   default:
-      fprintf(stderr, "unknown chip id, assuming full radeon support\n");
-      radeonScreen->chipset = RADEON_CHIPSET_RADEON;
       break;
    }
 
