@@ -2282,11 +2282,8 @@ void radeonInitState( radeonContextPtr rmesa )
 				     RADEON_ANTI_ALIAS_NONE);
 
    rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = (RADEON_PLANE_MASK_ENABLE |
-				       color_fmt);
-
-   if (getenv("RADEON_Z16"))
-      rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |= (1<<15);
-      
+				       color_fmt |
+				       (1<<15));
 
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = (rmesa->state.color.drawOffset &
 					      RADEON_COLOROFFSET_MASK);
