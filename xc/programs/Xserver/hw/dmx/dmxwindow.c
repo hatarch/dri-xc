@@ -147,8 +147,7 @@ static Window dmxCreateNonRootWindow(WindowPtr pWindow)
 
     /* Add in default attributes */
     if (pWindow->drawable.class != InputOnly) {
-	mask |= CWEventMask | CWBackingStore;
-	attribs.event_mask = ExposureMask;
+	mask |= CWBackingStore;
 	attribs.backing_store = NotUseful;
 
 	if (!(mask & CWColormap) && pWinPriv->cmap) {
