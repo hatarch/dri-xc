@@ -622,6 +622,7 @@ TDFXNonTEGlyphRenderer(ScrnInfoPtr pScrn, int x, int y, int n,
     int w = glyph->end - glyph->start;
     int *glyph_data = (int*)glyph->bits;
 
+    if (!glyph->srcwidth) continue;
     ndwords = (glyph->srcwidth+3)>>2;
     ndwords *= glyph->height;
 
