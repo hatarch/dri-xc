@@ -1412,6 +1412,20 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
 	info->ChipFamily = CHIP_FAMILY_M9;
 	break;
 
+    case PCI_CHIP_RV280_5960:
+    case PCI_CHIP_RV280_5961:
+    case PCI_CHIP_RV280_5962:
+    case PCI_CHIP_RV280_5963:
+	info->ChipFamily = CHIP_FAMILY_RV280;
+	break;
+
+    case PCI_CHIP_RV280_5968:
+    case PCI_CHIP_RV280_5969:
+    case PCI_CHIP_RV280_596A:
+    case PCI_CHIP_RV280_596B:
+	info->ChipFamily = CHIP_FAMILY_RV280;
+	break;
+
     case PCI_CHIP_R300_AD:
     case PCI_CHIP_R300_AE:
     case PCI_CHIP_R300_AF:
@@ -3027,7 +3041,7 @@ static Bool RADEONAgp30Active(ScrnInfoPtr pScrn)
         return TRUE;
     }
     
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "[agp] Using AGP v2.0\n", status);
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "[agp] Using AGP v2.0\n");
 
     return FALSE;
 }

@@ -1015,9 +1015,10 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
 
     memset(&drmInfo, 0, sizeof(drmRadeonInit));
 
-    if ( (info->ChipFamily == CHIP_FAMILY_R200) ||
+    if ((info->ChipFamily == CHIP_FAMILY_R200) ||
 		 (info->ChipFamily == CHIP_FAMILY_RV250) ||
-		 (info->ChipFamily == CHIP_FAMILY_M9) )
+		 (info->ChipFamily == CHIP_FAMILY_M9) ||
+	         (info->ChipFamily == CHIP_FAMILY_RV280))
        drmInfo.func             = DRM_RADEON_INIT_R200_CP;
     else
        drmInfo.func             = DRM_RADEON_INIT_CP;
@@ -1236,7 +1237,8 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     if (info->ChipFamily == CHIP_FAMILY_R200)
        pDRIInfo->clientDriverName        = R200_DRIVER_NAME;
 	else if ((info->ChipFamily == CHIP_FAMILY_RV250) ||
-			 (info->ChipFamily == CHIP_FAMILY_M9))
+		 (info->ChipFamily == CHIP_FAMILY_M9)||
+		 (info->ChipFamily == CHIP_FAMILY_RV280))
        pDRIInfo->clientDriverName        = RV250_DRIVER_NAME;
     else 
        pDRIInfo->clientDriverName        = RADEON_DRIVER_NAME;
