@@ -116,12 +116,12 @@ static __inline__ void i810_draw_point( i810ContextPtr imesa,
    
    /* Draw a point as a horizontal line.
     */
-   *(float *)&vb[0] = tmp->v.x - sz;
+   *(float *)&vb[0] = tmp->v.x - sz + 0.125;
    for (j = 1 ; j < vertsize ; j++)
       vb[j] = tmp->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x + sz;
+   *(float *)&vb[0] = tmp->v.x + sz + 0.125;
    for (j = 1 ; j < vertsize ; j++)
       vb[j] = tmp->ui[j];
    vb += vertsize;
