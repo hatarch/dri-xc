@@ -375,8 +375,10 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    _math_matrix_ctr( &rmesa->TexGenMatrix[0] );
    _math_matrix_ctr( &rmesa->TexGenMatrix[1] );
+   _math_matrix_ctr( &rmesa->tmpmat );
    _math_matrix_set_identity( &rmesa->TexGenMatrix[0] );
    _math_matrix_set_identity( &rmesa->TexGenMatrix[1] );
+   _math_matrix_set_identity( &rmesa->tmpmat );
 
    radeonInitVB( ctx );
    radeonInitExtensions( ctx );
