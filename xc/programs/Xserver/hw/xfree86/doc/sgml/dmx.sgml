@@ -3,9 +3,8 @@
 
     <!-- Title information -->
       <title>Distributed multihead X design
-      <author>Kevin E. Martin and David H. Dawes, <htmlurl
-      url="http://www.valinux.com/" name="VA Linux Systems, Inc.">
-      <date>26 November 2001 (created 25 July 2001)
+      <author>Kevin E. Martin and David H. Dawes
+      <date>28 November 2001 (created 25 July 2001)
       <abstract>
         This document covers the motivation, background, design and
         implementation of the distributed multihead X (DMX) system.  It
@@ -109,7 +108,7 @@ using, it calls AddInputDevice():
 
 <descrip>
 <tag/AddInputDevice()/ This DIX function allocates the device structure,
-registers a callback function (which handles device init, close, on, and
+registers a callback function (which handles device init, close, on and
 off), and returns the input handle, which can be treated as opaque.  It
 is called once for each input device.
 </descrip>
@@ -125,8 +124,8 @@ called directly after InitInput() (see below).
 <descrip>
 <tag/Register{Pointer,Keyboard}Device()/ These DIX functions take a
 handle returned from AddInputDevice() and initialize the core input
-device fields in inputInfo, and input processing and grab functions for
-each core input device.
+device fields in inputInfo, and initialize the input processing and grab
+functions for each core input device.
 </descrip>
 
 <p>The core pointer device is then registered with the miPointer code
@@ -207,8 +206,9 @@ DEVICE_ON:
     global list of enabled devices.
 </descrip>
 
-<p>Verify that a valid core keyboard and pointer has been
-initialized and enabled.  Return failure if either are missing.
+<p>InitAndStartDevices() then verifies that a valid core keyboard and
+pointer has been initialized and enabled.  It returns failure if either
+are missing.
 
 <sect2>devReadInput()
 
@@ -227,8 +227,8 @@ handling).
 <p>Events are queued by calling mieqEnqueue():
 
 <descrip>
-<tag/mieqEnqueue()/ This is an MI function that is used to add input
-events to the event queue.  It is simply passed the event to be queued.
+<tag/mieqEnqueue()/ This MI function is used to add input events to the
+event queue.  It is simply passed the event to be queued.
 </descrip>
 
 <p>The cursor position should be updated when motion events are
@@ -332,7 +332,7 @@ server.
 from the X server's main() function.  InitOutput()'s main purpose is to
 initialize each screen and fill in the global screenInfo structure for
 each screen.  It is passed three arguments: a pointer to the screenInfo
-struct, which is is to initialize, and argc and argv from main(), which
+struct, which it is to initialize, and argc and argv from main(), which
 can be used to determine additional configuration information.
 
 <p>The primary tasks for this function are outlined below:
@@ -403,8 +403,6 @@ certain screen initialization functions.  They are described below:
 calls another layer's ScreenInit() function (e.g., miScreenInit() or
 fbScreenInit()) to initialize the fallbacks that the DDX driver does not
 specifically handle.
-<!-- FIXME - we call fbScreenInit now; perhaps this section should be
-re-written when this is final. -->
 
 <p>After calling another layer's ScreenInit() function, any
 screen-specific functions either wrap or replace the other layer's
@@ -416,14 +414,14 @@ area.  Common functions to wrap are CloseScreen() and SaveScreen().
 screen's backing storage functions, which are used to save areas of
 windows that are currently covered by other windows.
 
-<tag/miDCInitialize()/ This MI function is initializes the MI cursor
+<tag/miDCInitialize()/ This MI function initializes the MI cursor
 display structures and function pointers.  If a hardware cursor is used,
 the DDX layer's ScreenInit() function will wrap additional screen and
 the MI cursor display function pointers.
 </descrip>
 
 <p>Another common task for ScreenInit() function is to initialize the
-output device's state.  For example, in the XFree86 X server, the
+output device state.  For example, in the XFree86 X server, the
 ScreenInit() function saves the original state of the video card and
 then initializes the video mode of the graphics device.
 
@@ -448,14 +446,14 @@ linearly mapped frame buffer.
 <p>To take advantage of special hardware on the graphics device,
 specific GCOps functions can be replaced by device specific code.
 However, many times the graphics devices can handle only a subset of the
-possible states of the GC, so during graphics context validation, the
-appropriate routines are selected based on the state and the
-capabilities of the hardware.  For example, some graphics hardware can
-accelerate single pixel width lines with certain dash patterns.  Thus,
-for dash patterns that are not supported by hardware or for width 2 or
-greater lines, the default routine is chosen during GC validation.
+possible states of the GC, so during graphics context validation,
+appropriate routines are selected based on the state and capabilities of
+the hardware.  For example, some graphics hardware can accelerate single
+pixel width lines with certain dash patterns.  Thus, for dash patterns
+that are not supported by hardware or for width 2 or greater lines, the
+default routine is chosen during GC validation.
 
-<p>Also note that some pointers to functions that draw to the screen are
+<p>Note that some pointers to functions that draw to the screen are
 stored in the Screen structure.  They include GetImage(), GetSpans(),
 PaintWindowBackground(), PaintWindowBorder(), CopyWindow() and
 RestoreAreas().
@@ -743,14 +741,15 @@ devices (i.e., the keyboard and mouse).  The simple back-end rendering
 service was implemented using the shadow framebuffer support currently
 available in the XFree86 environment.
 
-<p>Using this bootstrapping framework, each developer can now work on
-each of the tasks listed above independently as follows: the framework
-will be extended to handle arbitrary back-end server configurations; the
-back-end rendering services will be transitioned to the more efficient
-Xnest-style implementation; and, an input device framework to handle
-various input devices via the input extension will be developed.
+<p>Using this bootstrapping framework, each developer has been able to
+work on each of the tasks listed above independently as follows: the
+framework will be extended to handle arbitrary back-end server
+configurations; the back-end rendering services will be transitioned to
+the more efficient Xnest-style implementation; and, an input device
+framework to handle various input devices via the input extension will
+be developed.
 
-<p>Status: The boot strap code is complete.  <!-- November 2001 -->
+<p>Status: The boot strap code is complete.  <!-- August 2001 -->
 
 
 <sect1>Input device handling
@@ -1112,20 +1111,18 @@ Chromium/WireGL.
               When dummy input is selected, dmxInputSource is
               initialized to <tt/InputFromDummy/.
             <p>
-              Since the bootstrap code currently using dummy input
-              devices, no wakeup handler to deliver synchronous input
-              events is registered at this time.
-            <p>
-              The processInputEvents fields of dmxInputRec is
-              initialized with dmxDummyProcessInputEvents().
+              When using dummy input devices, no wakeup handler to
+              deliver synchronous input events is registered.  The
+              processInputEvents fields of dmxInputRec is initialized
+              with dmxDummyProcessInputEvents().
 
           <sect3>dmxBackEndInitInput()
               <!-- dmx/dmxbeinput.c -->
             <p>
               When a back-end server is specified on the command-line
               using the <tt/-inputfrom/ option, the keyboard and mouse
-              from that back-end server is handled by input devices that
-              retransmit core intput events from a single back-end
+              from that back-end server are handled by input devices
+              that retransmit core intput events from a single back-end
               server.  This configuration would typically be used for a
               desktop, where one of the back-end servers is running on
               the user's main computer (i.e., the one connected to the
@@ -1135,24 +1132,25 @@ Chromium/WireGL.
             <p>
               A DMX input device structure (dmxInputRec) is initialized
               with pointers and parameters for the back-end server.
-              These include the display, window, initial pointer
+              These include the display, window, and initial pointer
               position.  The processInputEvents field is set to
               dmxBackEndProcessInputEvents().
             <p>
               The file descriptor for the connection to the back end X
               server is registered with AddEnabledDevice().  The
               input-related file descriptors are often registered later
-              when the devices are turned on.  In this case they're
+              when the devices are turned on.  In this case they are
               registered here because input for both pointer and
-              keyboard arrives over the connection to the back-end and
-              it is easier to turn the input devices on/off by changing
-              the event mask.  dmxBlockHandler() and dmxWakeupHandler()
-              are registered as block and wakeup handlers.  The block
-              handler does nothing, but is registered here because block
-              and wakeup handlers must be registered as pairs, and
-              because it might be needed later.
+              keyboard arrives over the same connection to the back-end
+              and it is simple to turn the input devices on/off by
+              changing the event mask.  dmxBlockHandler() and
+              dmxWakeupHandler() are registered as block and wakeup
+              handlers.  The block handler does nothing, but is
+              registered here because block and wakeup handlers must be
+              registered as pairs, and because it might be needed later.
 
           <sect3>dmxConsoleInitInput()
+              <!-- dmx/dmxconsole.c -->
             <p>
               If a console has been specified with the <tt/-console/
               option (the console window will currently display the
@@ -1384,16 +1382,16 @@ Chromium/WireGL.
             its origin set to (0,&nbsp;0), and each other screen is
             positioned to the right of the preceding screen, with the
             top edges aligned.  Configuration options will be added
-            later to allow the screen layout to be
-            customized. dmxInitOrigins() is called to calculate the DIX
-            global array dixScreenOrigins&lsqb;&rsqb;, and to initialize
-            other information used internally to determine how the
+            later to allow the screen layout to be customized.
+            dmxInitOrigins() is called to calculate the DIX global array
+            dixScreenOrigins&lsqb;&rsqb;, and to initialize other
+            information used internally to determine how the
             pointer/cursor moves between multiple screens. The
             dixScreenOrigins&lsqb;&rsqb; array is used both in our DDX
             code, and in the DIX Xinerama code.
           <p>
             Currently, no signal handlers are installed to clean up
-            after unexpected signals.  However, the DIX/OS layer hangles
+            after unexpected signals.  However, the DIX/OS layer handles
             SIGINT and SIGTERM.
 
         <sect2>dmxScreenInit()
@@ -1511,6 +1509,56 @@ Chromium/WireGL.
           front-end server and duplicate the state in each back-end
           server.  During the development cycle, other alternatives and
           optimizations will be investigated.
+
+      <sect1>DMX extension
+	<p>
+	  The DMX extension will provide DMX-aware X clients with the
+	  screen information (clipping rectangle for each screen
+	  relative to the virtual screen) and window information (window
+	  IDs for each back-end window that corresponds to each DMX
+	  window).  Allowing clients to access this information will
+	  permit them to directly render to those windows.
+
+      <sect1>GLX support
+	<p>
+	  The utility of the software rendered OpenGL support for
+	  non-local back-end servers is questionable.  On modern
+	  graphics accelerators, it is likely that the back-end servers
+	  will have hardware accelerated OpenGL support.  In general,
+	  OpenGL/GLX support is best left to another approach (e.g.,
+	  Chromium); however, it might prove useful to support pushing a
+	  subset of primitives to the back-end servers, so that they can
+	  handle the rendering directly.  We will investigate this
+	  possibility.  These will include only those primitives that
+	  are output only, as there are a number of issues with the
+	  other primitives.  These other primitives will be left
+	  unsupported and will either return errors or be turned into
+	  no-ops.  If useful, then the software rendered OpenGL in the
+	  front-end server will not be implemented.
+
+      <sect1>Output scaling
+	<p>
+	  With very large tiled displays, it might be difficult to read
+	  the information on the standard X desktop.  In particular, the
+	  cursor can be easily lost and fonts could be difficult to
+	  read.  Automatic primitive scaling might be very useful.  We
+	  will investigate the possibility of scaling the cursor and
+	  providing a set of alternate pre-scaled fonts to replace the
+	  standard fonts that many applications use (e.g., fixed).
+	  Other options for automatic scaling will also be investigated.
+
+      <sect1>Per-screen colormaps
+	<p>
+	  Each screen in the set of back-end X servers should be able to
+	  be adjusted via the configuration utility.  This support is
+	  required to allow the back-end screens to be calibrated via
+	  custom gamma tables.  On 24-bit systems that support a
+	  DirectColor visual, this type of correction can be
+	  accommodated.  One possible implementation would be to
+	  advertise to X client of the DMX server a TrueColor visual
+	  while using DirectColor visuals on the back-end servers to
+	  implement this type of color correction.  Other options will
+	  be investigated.
 
   </article>
   
