@@ -9,6 +9,8 @@ extern void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim );
 
 extern void mgaInitState( mgaContextPtr mmesa );
 
+extern void mgaUpdateClipping(const GLcontext *ctx);
+
 
 
 #endif

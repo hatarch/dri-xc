@@ -61,7 +61,7 @@ static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    switch (name) {
    case GL_VENDOR:
-      return "Keith Whitwell, Precision Insight";
+      return "Precision Insight";
    case GL_RENDERER:
       if (MGA_IS_G200(mmesa)) return "DRI-MGA-G200";
       if (MGA_IS_G400(mmesa)) return "DRI-MGA-G400";

@@ -29,6 +29,14 @@ MESA_INCLUDES = -I. -I.. -I../../include
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES) 
 
+#if 0
+	LOSRC = ../../../../lowpc.c
+	LOOBJ = ../../../../lowpc.o
+
+	HISRC = ../../../../highpc.c
+	HIOBJ = ../../../../highpc.o
+#endif
+
       DRISRCS = ../../../dri/dri_mesa.c \
 		../../../../dri/dri_tmm.c
 
@@ -253,8 +261,8 @@ XCOMM Disabling 3Dnow code for the time being.
       COMMONSRCS = ../common/mm.c ../common/hwlog.c
       COMMONOBJS = ../common/mm.o ../common/hwlog.o
 
-	 SRCS = $(DRISRCS) $(DRMSRCS) $(MESASRCS) $(ASMSRCS) $(COMMONSRCS) $(MGASRCS) 
-	 OBJS = $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) $(COMMONOBJS) $(MGAOBJS)
+	 SRCS = $(LOWSRC) $(DRISRCS) $(DRMSRCS) $(MESASRCS) $(ASMSRCS) $(COMMONSRCS) $(MGASRCS) $(HISRC)
+	 OBJS = $(LOWOBJ) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) $(COMMONOBJS) $(MGAOBJS) $(HIOBJ)
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

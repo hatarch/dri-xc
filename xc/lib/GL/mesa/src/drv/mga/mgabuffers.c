@@ -35,6 +35,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <stdio.h>
 #include "mgalib.h"
 #include "mgabuffers.h"
+#include "mgastate.h"
 
 static void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa )
 {
@@ -72,9 +73,6 @@ static void mgaXMesaSetBackClipRects( mgaContextPtr mmesa )
    mmesa->drawOffset = mmesa->mgaScreen->backOffset;
    mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->drawOffset;
 
-/*     mmesa->drawOffset = mmesa->mgaScreen->frontOffset; */
-/*     mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->drawOffset; */
-
    mmesa->dirty |= MGA_UPLOAD_CTX;
    mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 }
@@ -102,9 +100,6 @@ static void mgaUpdateRectsFromSarea( mgaContextPtr mmesa )
       top = sarea->exported_nback;
       for (i = 0 ; i < top ; i++)
 	 boxes[i] = *(XF86DRIClipRectPtr)&(sarea->exported_boxes[i]);
-
-      if (sarea->exported_nback != 1)
-	 fprintf(stderr, "nback: %d\n", sarea->exported_nback);
    }
 
 
@@ -124,8 +119,6 @@ static void mgaUpdateRectsFromSarea( mgaContextPtr mmesa )
       for ( ; i < top ; i++)
 	 boxes[i-start] = *(XF86DRIClipRectPtr)&(sarea->exported_boxes[i]);
 
-      if (sarea->exported_nfront != 1)
-	 fprintf(stderr, "nfront: %d\n", sarea->exported_nfront);
    } 
 
 
@@ -220,8 +213,6 @@ void mgaUpdateRects( mgaContextPtr mmesa, GLuint buffers )
    __DRIdrawablePrivate *driDrawable = mmesa->driDrawable;
    drm_mga_sarea_t *sarea = mmesa->sarea;
 
-/*     fprintf(stderr, "\n\nmgaUpdateRects\n"); */
-
    /* The MGA X driver will try to push one set of cliprects (back or
     * front, the last active) for one drawable (the last used) into
     * the sarea.  See if that window was ours, else retrieve both back
@@ -259,6 +250,9 @@ void mgaUpdateRects( mgaContextPtr mmesa, GLuint buffers )
    sarea->req_drawable = driDrawable->draw;
    sarea->req_draw_buffer = mmesa->draw_buffer;
 
+   
+   mgaUpdateClipping( mmesa->glCtx );
+   
    mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 }
 

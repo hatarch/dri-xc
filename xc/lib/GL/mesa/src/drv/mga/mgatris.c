@@ -141,7 +141,7 @@ void mgaDDTrifuncInit()
 void mgaDDChooseRenderState( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLuint flags = ctx->TriangleCaps;
+   GLuint flags = ctx->IndirectTriangles;
 
    if (mmesa->Fallback)
       return;

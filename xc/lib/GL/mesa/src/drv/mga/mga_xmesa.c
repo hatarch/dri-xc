@@ -69,6 +69,7 @@ int MGA_DEBUG = (0
 /*   		  | DEBUG_VERBOSE_LRU */
 /*  		  | DEBUG_VERBOSE_DRI */
 /*  		  | DEBUG_VERBOSE_IOCTL */
+/*   		  | DEBUG_VERBOSE_2D */
 		  );
 #endif
 
@@ -360,6 +361,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 
    ctx->Driver.TriangleCaps = (DD_TRI_CULL|
 			       DD_TRI_LIGHT_TWOSIDE|
+			       DD_TRI_STIPPLE|
 			       DD_TRI_OFFSET);
 
    /* Ask mesa to clip fog coordinates for us.
@@ -491,13 +493,14 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
       mgaUpdateRects( mmesa, (MGA_FRONT|MGA_BACK) );
    }
 
-   mmesa->dirty |= MGA_UPLOAD_CTX;
+   mmesa->dirty |= MGA_UPLOAD_CTX | MGA_UPLOAD_CLIPRECTS;
+
+    mmesa->sarea->dirty |= MGA_UPLOAD_CTX; 
 
    if (sarea->ctxOwner != me) {
-      sarea->ctxOwner=me;
       mmesa->dirty |= (MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0 | 
-		       MGA_UPLOAD_TEX1 | MGA_UPLOAD_PIPE | 
-		       MGA_UPLOAD_CLIPRECTS);
+		       MGA_UPLOAD_TEX1 | MGA_UPLOAD_PIPE);
+      sarea->ctxOwner=me;
    }
 
    for (i = 0 ; i < mmesa->lastTexHeap ; i++)

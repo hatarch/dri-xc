@@ -95,6 +95,14 @@ typedef void (*mga_interp_func)( GLfloat t,
 #define MGA_PF_8888  (10 << 4)
 #define MGA_PF_HASALPHA (8 << 4)
 
+
+
+/* Reasons why the GL_BLEND fallback mightn't work:
+ */
+#define MGA_BLEND_ENV_COLOR 0x1
+#define MGA_BLEND_MULTITEX  0x2
+
+
 struct mga_context_t {
 
    GLcontext *glCtx;
@@ -134,6 +142,12 @@ struct mga_context_t {
    mga_interp_func interp;
 
 
+   /* Support for limited GL_BLEND fallback
+    */
+   unsigned int blend_flags;
+   unsigned int envcolor;
+
+
    /* Shortcircuit some state changes 
     */
    points_func   PointsFunc;
@@ -151,6 +165,7 @@ struct mga_context_t {
    GLuint        vertsize;
    GLushort      MonoColor;
    GLushort      ClearColor;
+   GLuint        poly_stipple;
 
    
    /* Dma buffers
@@ -243,7 +258,7 @@ extern mgaGlx_t	mgaglx;
   ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
 
 
-/*  #define MGA_DEBUG 0    */
+#define MGA_DEBUG 0   
 #ifndef MGA_DEBUG
 extern int MGA_DEBUG;
 #endif

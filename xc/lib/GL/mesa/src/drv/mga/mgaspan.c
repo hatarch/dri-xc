@@ -40,8 +40,8 @@
 
 #define INIT_MONO_PIXEL(p) 
 
-#define CLIPPIXEL(_x,_y) (_x >= minx && _x <= maxx && \
-			  _y >= miny && _y <= maxy)
+#define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx && \
+			  _y >= miny && _y < maxy)
 
 
 #define CLIPSPAN(_x,_y,_n,_x1,_n1,_i)				\
@@ -50,7 +50,7 @@
             _n1 = _n;						\
 	    _x1 = _x;						\
 	    if (_x1 < minx) _i += (minx - _x1), _x1 = minx;	\
-	    if (_x1 + _n1 > maxx) n1 -= (_x1 + n1 - maxx);	\
+	    if (_x1 + _n1 >= maxx) n1 -= (_x1 + n1 - maxx) + 1;	\
          }
 
 
@@ -83,7 +83,7 @@
 
 /* 16 bit, 565 rgb color spanline and pixel functions
  */
-#define Y_FLIP(_y) (height - _y)
+#define Y_FLIP(_y) (height - _y - 1)
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLushort *)(buf + _x*2 + _y*pitch)  = ( (((int)r & 0xf8) << 8) |	\
 		                             (((int)g & 0xfc) << 3) |	\
