@@ -138,7 +138,7 @@ FxI32 tdfxGlideGetInteger( FxU32 pname )
       grGet( grname, 4, &result );
       return result;
    }
-   case TDFX_ZDEPTH_MAX: {
+   case FX_ZDEPTH_MAX: {
       FxI32 zvals[2];
       grGet( GR_ZDEPTH_MIN_MAX, 8, zvals );
       return zvals[0];
