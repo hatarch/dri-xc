@@ -209,6 +209,8 @@ struct i830_context_t
    int lastIrqAge;
    int lastIrqSeq;
    int irqsEmitted;
+
+   int lastIdleAge;
    
    GLboolean scissor;
    XF86DRIClipRectRec draw_rect;

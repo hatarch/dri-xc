@@ -622,15 +622,20 @@ void i830WaitAgeLocked( i830ContextPtr imesa, int age, GLboolean unlock )
 
 void i830WaitForIdleLocked( i830ContextPtr imesa )
 {   
-   /* Use an irq to wait for dma idle (hopefully the bulk of the
-    * waiting):
-    */
-   i830WaitAgeLocked( imesa, GET_ENQUEUE_AGE(imesa), GL_FALSE );
+   if (GET_ENQUEUE_AGE(imesa) > imesa->lastIdleAge) {
+      imesa->lastIdleAge = GET_ENQUEUE_AGE(imesa);
 
-   /* Flush pixel caches, etc
-    */
-   drmCommandNone(imesa->driFd, DRM_I830_FLUSH); 
+      /* Use an irq to wait for dma idle (hopefully the bulk of the
+       * waiting):
+       */
+      i830WaitAgeLocked( imesa, GET_ENQUEUE_AGE(imesa), GL_FALSE );
+      
+      /* Flush pixel caches, etc
+       */
+      drmCommandNone(imesa->driFd, DRM_I830_FLUSH); 
+   }      
 }
+
 
 
 /*
