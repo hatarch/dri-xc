@@ -10,11 +10,11 @@
  * the rights to use, copy, modify, merge, publish, distribute, sublicense,
  * and/or sell copies of the Software, and to permit persons to whom the
  * Software is furnished to do so, subject to the following conditions:
- * 
+ *
  * The above copyright notice and this permission notice (including the next
  * paragraph) shall be included in all copies or substantial portions of the
  * Software.
- * 
+ *
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
  * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
@@ -22,11 +22,11 @@
  * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
- * 
+ *
  * Author: Kevin E. Martin <kevin@precisioninsight.com>
  *
  * $XFree86$
- * 
+ *
  */
 
 #ifndef _XF86DRI_R128_H_
@@ -70,8 +70,8 @@ extern int drmR128InitCCE(int fd, drmR128Init *info);
 extern int drmR128CleanupCCE(int fd);
 extern int drmR128EngineReset(int fd);
 extern int drmR128EngineFlush(int fd);
-extern int drmR128CCEWaitForIdle(int fd);
-extern int drmR128SubmitPackets(int fd, CARD32 *buffer, int *count, int flags);
+extern int drmR128WaitForIdle(int fd);
+extern int drmR128SubmitPacket(int fd, CARD32 *buffer, int *count, int flags);
 extern int drmR128GetVertexBuffers(int fd, int count, int *indices,
 				   int *sizes);
 extern int drmR128FlushVertexBuffers(int fd, int count, int *indices,

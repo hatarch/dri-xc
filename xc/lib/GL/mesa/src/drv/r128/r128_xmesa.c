@@ -49,19 +49,17 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifndef R128_DEBUG_FLAGS
 int R128_DEBUG_FLAGS = (0
-#if 0
-			| DEBUG_ALWAYS_SYNC
-			| DEBUG_VERBOSE_CCE
-			| DEBUG_VERBOSE_OUTREG
-			| DEBUG_VERBOSE_MSG
-			| DEBUG_NO_OUTRING
-			| DEBUG_NO_OUTREG
-			| DEBUG_VERBOSE_API
-			| DEBUG_VERBOSE_2D
-			| DEBUG_VERBOSE_DRI
-			| DEBUG_VALIDATE_RING
-			| DEBUG_VERBOSE_IOCTL
-#endif
+/*			| DEBUG_ALWAYS_SYNC */
+/*			| DEBUG_VERBOSE_CCE */
+/*			| DEBUG_VERBOSE_OUTREG */
+/*			| DEBUG_VERBOSE_MSG */
+/*			| DEBUG_NO_OUTRING */
+/*			| DEBUG_NO_OUTREG */
+/*			| DEBUG_VERBOSE_API */
+/*			| DEBUG_VERBOSE_2D */
+/*			| DEBUG_VERBOSE_DRI */
+/*			| DEBUG_VALIDATE_RING */
+/*			| DEBUG_VERBOSE_IOCTL */
     );
 #endif
 
@@ -77,7 +75,10 @@ static r128ContextPtr r128Context = NULL;
 GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
     sPriv->private = (void *)r128CreateScreen(sPriv);
-    if (!sPriv->private) return GL_FALSE;
+    if (!sPriv->private) {
+	r128DestroyScreen(sPriv);
+	return GL_FALSE;
+    }
 
     return GL_TRUE;
 }

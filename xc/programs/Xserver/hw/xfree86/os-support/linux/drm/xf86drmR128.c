@@ -10,11 +10,11 @@
  * the rights to use, copy, modify, merge, publish, distribute, sublicense,
  * and/or sell copies of the Software, and to permit persons to whom the
  * Software is furnished to do so, subject to the following conditions:
- * 
+ *
  * The above copyright notice and this permission notice (including the next
  * paragraph) shall be included in all copies or substantial portions of the
  * Software.
- * 
+ *
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
  * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
@@ -22,11 +22,11 @@
  * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
- * 
+ *
  * Author: Kevin E. Martin <kevin@precisioninsight.com>
- * 
+ *
  * $XFree86$
- * 
+ *
  */
 
 #ifdef XFree86Server
@@ -79,7 +79,7 @@ extern int xf86RemoveSIGIOHandler(int fd);
 int drmR128InitCCE(int fd, drmR128Init *info)
 {
     drm_r128_init_t init;
-   
+
     memset(&init, 0, sizeof(drm_r128_init_t));
 
     init.func                = R128_INIT_CCE;
@@ -131,14 +131,14 @@ int drmR128EngineFlush(int fd)
     return 0;
 }
 
-int drmR128CCEWaitForIdle(int fd)
+int drmR128WaitForIdle(int fd)
 {
-    if (ioctl(fd, DRM_IOCTL_R128_CCEIDL, NULL)) return -errno;
+    if (ioctl(fd, DRM_IOCTL_R128_IDLE, NULL)) return -errno;
 
     return 0;
 }
 
-int drmR128SubmitPackets(int fd, CARD32 *buffer, int *count, int flags)
+int drmR128SubmitPacket(int fd, CARD32 *buffer, int *count, int flags)
 {
     drm_r128_packet_t packet;
     int               ret;

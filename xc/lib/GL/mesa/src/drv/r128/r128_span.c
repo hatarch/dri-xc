@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -95,7 +95,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HW_LOCK()                                                             \
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);                               \
     LOCK_HARDWARE(r128ctx);                                                   \
-    R128CCE_WAIT_FOR_IDLE(r128ctx);
+    r128WaitForIdleLocked(r128ctx);
 
 #define HW_CLIPLOOP()                                                         \
     do {                                                                      \
@@ -166,10 +166,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 16 bit depthbuffer functions */
 #define WRITE_DEPTH(_x, _y, d)                                                \
-    *(GLdepth *)(buf + _x*2 + _y*pitch) = d
+    *(GLushort *)(buf + _x*2 + _y*pitch) = d;
 
 #define READ_DEPTH(d, _x, _y)                                                 \
-    d = *(GLdepth *)(buf + _x*2 + _y*pitch)
+    d = *(GLushort *)(buf + _x*2 + _y*pitch)
 
 #define TAG(x) r128##x##_16
 #include "depthtmp.h"
@@ -201,10 +201,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 24 bit depthbuffer functions */
 #define WRITE_DEPTH(_x, _y, d)                                                \
-    *(GLdepth *)(buf + _x*3 + _y*pitch) = d
+    *(GLuint *)(buf + _x*3 + _y*pitch) = d
 
 #define READ_DEPTH(d, _x, _y)                                                 \
-    d = *(GLdepth *)(buf + _x*3 + _y*pitch)
+    d = *(GLuint *)(buf + _x*3 + _y*pitch)
 
 #define TAG(x) r128##x##_24
 #include "depthtmp.h"
@@ -237,10 +237,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 32 bit depthbuffer functions */
 #define WRITE_DEPTH(_x, _y, d)                                                \
-    *(GLdepth *)(buf + _x*4 + _y*pitch) = d
+    *(GLuint *)(buf + _x*4 + _y*pitch) = d
 
 #define READ_DEPTH(d, _x, _y)                                                 \
-    d = *(GLdepth *)(buf + _x*4 + _y*pitch)
+    d = *(GLuint *)(buf + _x*4 + _y*pitch)
 
 #define TAG(x) r128##x##_32
 #include "depthtmp.h"

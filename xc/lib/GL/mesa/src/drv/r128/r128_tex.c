@@ -318,7 +318,7 @@ static void r128TexturesGone(r128ContextPtr r128ctx, int heap,
 			     int offset, int size, int in_use)
 {
     r128TexObjPtr t, tmp;
-   
+
     foreach_s (t, tmp, &r128ctx->TexObjList[heap]) {
 	if (t->memBlock->ofs >= offset + size ||
 	    t->memBlock->ofs + t->memBlock->size <= offset)
@@ -701,11 +701,12 @@ static void r128UploadSubImage(r128ContextPtr r128ctx,
 		(int)offset, pitch, dwords, level, format);
     }
 
+#define R128_MAX_BLIT_DWORDS 8192
     /* Subdivide the texture if required */
-    if (dwords < R128_CCE_PACKET_MAX_DWORDS) {
+    if (dwords < R128_MAX_BLIT_DWORDS) {
 	rows = height;
     } else {
-	rows = (R128_CCE_PACKET_MAX_DWORDS * texelsPerDword) / (2 * width);
+	rows = (R128_MAX_BLIT_DWORDS * texelsPerDword) / (2 * width);
     }
 
     /* Flush the pixel cache, and mark the contents as Read Invalid */
@@ -713,7 +714,7 @@ static void r128UploadSubImage(r128ContextPtr r128ctx,
     R128CCE(r128ctx->regs.pc_gui_ctlstat |
 	    R128_PC_RI_GUI               |
 	    R128_PC_FLUSH_GUI);
-    R128CCE_SUBMIT_PACKETS();
+    R128CCE_SUBMIT_PACKET();
 
     /* Build the CCE host data blit header */
     R128CCE3(R128_CCE_PACKET3_CNTL_HOSTDATA_BLT, 0);
@@ -775,10 +776,10 @@ static void r128UploadSubImage(r128ContextPtr r128ctx,
 	R128CCE(r128ctx->regs.pc_gui_ctlstat | R128_PC_FLUSH_GUI);
 
 	/* Save the partial blit header */
-	R128CCE_SUBMIT_PACKETS();
+	R128CCE_SUBMIT_PACKET();
 	r128ctx->CCEcount = 5;
     }
-    
+
     /* Clean up CCE ring buffer */
     r128ctx->CCEcount = 0;
 }
@@ -886,7 +887,7 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 		    r128ctx->regs.sec_tex_offset[i] = (CARD32)t->bufAddr;
 	    } else {
 		for (i = maxLevel; i >= minLevel; i--)
-		    r128ctx->regs.sec_tex_offset[i] = 
+		    r128ctx->regs.sec_tex_offset[i] =
 			t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
 	    }
 	    /* Fix AGP texture offsets */
@@ -957,6 +958,8 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
 	r128ctx->regs.tex_cntl_c &= ~R128_TEXMAP_ENABLE;
 	return;
     }
+
+    r128ctx->regs.scale_3d_cntl &= ~R128_TEX_CACHE_SPLIT;
 
     /* If this is the first time the texture has been used, then create
        a new texture object for it. */
@@ -1243,7 +1246,7 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
 	int minLevel = ((t->regs.size_pitch & R128_TEX_MIN_SIZE_MASK) >>
 			R128_TEX_MIN_SIZE_SHIFT);
 	for (i = maxLevel; i >= minLevel; i--)
-	    r128ctx->regs.prim_tex_offset[i] = 
+	    r128ctx->regs.prim_tex_offset[i] =
 		t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
     }
     /* Fix AGP texture offsets */
@@ -1279,6 +1282,9 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
 	r128ctx->regs.tex_cntl_c &= ~R128_SEC_TEXMAP_ENABLE;
 	return;
     }
+
+    /* If te1 is enabled, split the texel cache */
+    r128ctx->regs.scale_3d_cntl |= R128_TEX_CACHE_SPLIT;
 
     /* If this is the first time the texture has been used, then create
        a new texture object for it. */
@@ -1557,7 +1563,7 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
 	int minLevel = ((t->regs.size_pitch & R128_TEX_MIN_SIZE_MASK) >>
 			R128_TEX_MIN_SIZE_SHIFT);
 	for (i = maxLevel; i >= minLevel; i--)
-	    r128ctx->regs.sec_tex_offset[i] = 
+	    r128ctx->regs.sec_tex_offset[i] =
 		t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
     }
     /* Fix AGP texture offsets */
@@ -1583,6 +1589,9 @@ void r128UpdateTextureState(r128ContextPtr r128ctx)
     if (r128ctx->CurrentTexObj[1]) r128ctx->CurrentTexObj[1]->bound = 0;
     r128ctx->CurrentTexObj[0] = NULL;
     r128ctx->CurrentTexObj[1] = NULL;
+
+    if (r128ctx->glCtx->Enabled & (TEXTURE0_3D|TEXTURE1_3D))
+       r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
 
     /* Update the texture unit 0/1 state */
     r128UpdateTex0State(r128ctx);
@@ -1658,13 +1667,13 @@ static void r128DDTexEnv(GLcontext *ctx, GLenum target, GLenum pname,
     struct gl_texture_unit *texUnit;
     GLubyte                 c[4];
     CARD32                  col;
-    
+
     /* FIXME: Add texture LOD bias extension */
 
     switch (pname) {
     case GL_TEXTURE_ENV_MODE:
 	/* TexEnv modes are handled in UpdateTextureState */
-	R128CCE_FLUSH_VB_LOCK(r128ctx);
+	r128FlushVertices(r128ctx);
 	r128ctx->dirty |= R128_UPDATE_TEXSTATE;
 	break;
     case GL_TEXTURE_ENV_COLOR:
@@ -1672,7 +1681,7 @@ static void r128DDTexEnv(GLcontext *ctx, GLenum target, GLenum pname,
 	FLOAT_RGBA_TO_UBYTE_RGBA(texUnit->EnvColor, c);
 	col = r128PackColor(32, c[0], c[1], c[2], c[3]);
 	if (r128ctx->regs.constant_color_c != col) {
-	    R128CCE_FLUSH_VB_LOCK(r128ctx);
+	    r128FlushVertices(r128ctx);
 	    r128ctx->regs.constant_color_c = col;
 
 	    /* FIXME: Load into hardware now??? */
@@ -1702,7 +1711,7 @@ static void r128DDTexImage(GLcontext *ctx, GLenum target,
 
     t = (r128TexObjPtr)tObj->DriverData;
     if (t) {
-	if (t->bound) R128CCE_FLUSH_VB_LOCK(r128ctx);
+	if (t->bound) r128FlushVertices(r128ctx);
 
 	/* Destroy the old texture, and upload a new one.  The actual
            uploading of the texture image occurs in the UploadSubImage
@@ -1733,7 +1742,7 @@ static void r128DDTexSubImage(GLcontext *ctx, GLenum target,
 
     t = (r128TexObjPtr)tObj->DriverData;
     if (t) {
-	if (t->bound) R128CCE_FLUSH_VB_LOCK(r128ctx);
+	if (t->bound) r128FlushVertices(r128ctx);
 
 	LOCK_HARDWARE(r128ctx);
 	r128UploadSubImage(r128ctx, t, level,
@@ -1765,18 +1774,18 @@ static void r128DDTexParameter(GLcontext *ctx, GLenum target,
     switch (pname) {
     case GL_TEXTURE_MIN_FILTER:
     case GL_TEXTURE_MAG_FILTER:
-	if (t->bound) R128CCE_FLUSH_VB_LOCK(r128ctx);
+	if (t->bound) r128FlushVertices(r128ctx);
 	r128SetTexFilter(t, tObj->MinFilter, tObj->MagFilter);
 	break;
 
     case GL_TEXTURE_WRAP_S:
     case GL_TEXTURE_WRAP_T:
-	if (t->bound) R128CCE_FLUSH_VB_LOCK(r128ctx);
+	if (t->bound) r128FlushVertices(r128ctx);
 	r128SetTexWrap(t, tObj->WrapS, tObj->WrapT);
 	break;
-  
+
     case GL_TEXTURE_BORDER_COLOR:
-	if (t->bound) R128CCE_FLUSH_VB_LOCK(r128ctx);
+	if (t->bound) r128FlushVertices(r128ctx);
 	r128SetTexBorderColor(t, tObj->BorderColor);
 	break;
 
@@ -1793,7 +1802,7 @@ static void r128DDBindTexture(GLcontext *ctx, GLenum target,
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
-    R128CCE_FLUSH_VB_LOCK(r128ctx);
+    r128FlushVertices(r128ctx);
 
     /* Unbind the old texture */
     if (r128ctx->CurrentTexObj[ctx->Texture.CurrentUnit]) {
@@ -1814,7 +1823,7 @@ static void r128DDDeleteTexture(GLcontext *ctx,
 
     if (t) {
 	if (t->bound) {
-	    R128CCE_FLUSH_VB_LOCK(r128ctx);
+	    r128FlushVertices(r128ctx);
 
 	    r128ctx->CurrentTexObj[t->bound-1] = 0;
 	    r128ctx->dirty |= R128_UPDATE_TEXSTATE;
@@ -1827,7 +1836,7 @@ static void r128DDDeleteTexture(GLcontext *ctx,
 
 /* Determine if a texture is currently residing in either AGP/local
    texture memory */
-static GLboolean r128DDIsTextureResident(GLcontext *ctx, 
+static GLboolean r128DDIsTextureResident(GLcontext *ctx,
 					 struct gl_texture_object *tObj)
 {
     r128TexObjPtr t = (r128TexObjPtr)tObj->DriverData;

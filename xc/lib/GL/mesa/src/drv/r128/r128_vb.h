@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -37,8 +37,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#define USE_RHW2 0
-
 /* FIXME: This is endian-specific */
 typedef struct {
     GLubyte b;
@@ -47,6 +45,37 @@ typedef struct {
     GLubyte a;
 } r128Color;
 
+/* Single texture vertex, single x86 cache line.
+ *
+ * GTH: This is in use now.
+ */
+typedef struct {
+    GLfloat   x, y, z;		/* Coordinates in screen space */
+    GLfloat   rhw;		/* Reciprocal homogeneous w */
+    r128Color dif_argb;		/* Diffuse color */
+    r128Color spec_frgb;	/* Specular color (alpha is fog) */
+    GLfloat   tu0, tv0;		/* Texture 0 coordinates */
+} r128_vertex1;
+
+/* The only vertex format in current use, but unsatisfactory for two
+ * reasons:
+ *       - Not possible to implement fully conformant rendering
+ *         with this format (projective multitexturing),
+ *       - Performance is lower with this vertex for single-texture
+ *         geometry, as the vertex is unnecessarily larger than
+ *         a cacheline.
+ *
+ * Switching to single-texture vertices can be accomplished in state
+ * management, and is relatively trivial.  Switching to the rhw2
+ * format is data-dependent (are there any glTexCoord4f's in the
+ * current buffer).  One option is to switch between single-texture
+ * and rhw2 vertex formats only on the standard path.
+ *
+ * The fastpath never requires the rhw2 format, as it already makes
+ * the data-dependent checks.
+ *
+ * GTH: This is fixed.
+ */
 typedef struct {
     GLfloat   x, y, z;		/* Coordinates in screen space */
     GLfloat   rhw;		/* Reciprocal homogeneous w */
@@ -54,14 +83,38 @@ typedef struct {
     r128Color spec_frgb;	/* Specular color (alpha is fog) */
     GLfloat   tu0, tv0;		/* Texture 0 coordinates */
     GLfloat   tu1, tv1;		/* Texture 1 coordinates */
-#if USE_RHW2
-    GLfloat   rhw2;		/* Reciprocal homogeneous w */
-#endif
-} r128_vertex;
+} r128_vertex2;
 
-#if USE_RHW2
+/* Need to be slightly clever about flushing vertex buffers in order
+ * to use rhw2 only on demand.
+ *
+ * GTH: This can be used now.
+ */
+typedef struct {
+    GLfloat   x, y, z;		/* Coordinates in screen space */
+    GLfloat   rhw;		/* Reciprocal homogeneous w */
+    r128Color dif_argb;		/* Diffuse color */
+    r128Color spec_frgb;	/* Specular color (alpha is fog) */
+    GLfloat   tu0, tv0;		/* Texture 0 coordinates */
+    GLfloat   tu1, tv1;		/* Texture 1 coordinates */
+    GLfloat   rhw2;		/* Reciprocal homogeneous w2 */
+} r128_vertex2_rhw2;
+
 /* Format of vertices in r128_vertex struct */
-#define R128_FULL_VERTEX_FORMAT                                            \
+#define R128_TEX0_VERTEX_FORMAT                                            \
+    R128_CCE_VC_FRMT_RHW          |                                        \
+    R128_CCE_VC_FRMT_DIFFUSE_ARGB |                                        \
+    R128_CCE_VC_FRMT_SPEC_FRGB    |                                        \
+    R128_CCE_VC_FRMT_S_T
+
+#define R128_TEX1_VERTEX_FORMAT                                            \
+    R128_CCE_VC_FRMT_RHW          |                                        \
+    R128_CCE_VC_FRMT_DIFFUSE_ARGB |                                        \
+    R128_CCE_VC_FRMT_SPEC_FRGB    |                                        \
+    R128_CCE_VC_FRMT_S_T          |                                        \
+    R128_CCE_VC_FRMT_S2_T2
+
+#define R128_PROJ_TEX1_VERTEX_FORMAT                                       \
     R128_CCE_VC_FRMT_RHW          |                                        \
     R128_CCE_VC_FRMT_DIFFUSE_ARGB |                                        \
     R128_CCE_VC_FRMT_SPEC_FRGB    |                                        \
@@ -69,53 +122,18 @@ typedef struct {
     R128_CCE_VC_FRMT_S2_T2        |                                        \
     R128_CCE_VC_FRMT_RHW2
 
-/* Send a single vertex to the ring buffer */
-#define R128CCE_SEND_VERTEX(v)                                              \
-    do {                                                                    \
-	R128CCEF((v)->x);                                                   \
-	R128CCEF((v)->y);                                                   \
-	R128CCEF((v)->z);                                                   \
-	R128CCEF((v)->rhw);                                                 \
-	R128CCE(*(int *)&(v)->dif_argb);                                    \
-	R128CCE(*(int *)&(v)->spec_frgb);                                   \
-	R128CCEF((v)->tu0);                                                 \
-	R128CCEF((v)->tv0);                                                 \
-	R128CCEF((v)->tu1);                                                 \
-	R128CCEF((v)->tv1);                                                 \
-	R128CCEF((v)->rhw2);                                                \
-    } while (0)
-
-#else /* !USE_RHW2 */
-
-/* Format of vertices in r128_vertex struct */
-#define R128_FULL_VERTEX_FORMAT                                            \
-    R128_CCE_VC_FRMT_RHW          |                                        \
-    R128_CCE_VC_FRMT_DIFFUSE_ARGB |                                        \
-    R128_CCE_VC_FRMT_SPEC_FRGB    |                                        \
-    R128_CCE_VC_FRMT_S_T          |                                        \
-    R128_CCE_VC_FRMT_S2_T2
-
-/* Send a single vertex to the ring buffer */
-#define R128CCE_SEND_VERTEX(v)                                              \
-    do {                                                                    \
-	R128CCEF((v)->x);                                                   \
-	R128CCEF((v)->y);                                                   \
-	R128CCEF((v)->z);                                                   \
-	R128CCEF((v)->rhw);                                                 \
-	R128CCE(*(int *)&(v)->dif_argb);                                    \
-	R128CCE(*(int *)&(v)->spec_frgb);                                   \
-	R128CCEF((v)->tu0);                                                 \
-	R128CCEF((v)->tv0);                                                 \
-	R128CCEF((v)->tu1);                                                 \
-	R128CCEF((v)->tv1);                                                 \
-    } while (0)
-#endif
 
 /* FIXME: We currently only have assembly for 16-stride vertices */
-typedef union {
-    r128_vertex v;
-    float       f[16];
-} r128Vertex, *r128VertexPtr;
+union r128_vertex_t {
+    r128_vertex1	vert1;
+    r128_vertex2	vert2;
+    r128_vertex2_rhw2	vert3;
+    float		f[16];
+    CARD32		ui[16];
+};
+
+typedef union r128_vertex_t r128Vertex;
+typedef union r128_vertex_t *r128VertexPtr;
 
 /* Vertex buffer for use when on the fast path */
 typedef struct {
@@ -129,12 +147,10 @@ typedef struct {
 #define R128_DRIVER_DATA(vb) ((r128VertexBufferPtr)((vb)->driver_data))
 
 #define R128_SPEC_BIT       0x01
-#define R128_FOG_BIT        0x02
-#define R128_ALPHA_BIT      0x04 /* GL_BLEND, not used */
-#define R128_TEX1_BIT       0x08
-#define R128_TEX0_BIT       0x10        
-#define R128_RGBA_BIT       0x20
-#define R128_WIN_BIT        0x40
+#define R128_TEX1_BIT       0x02
+#define R128_TEX0_BIT       0x04
+#define R128_RGBA_BIT       0x08
+#define R128_WIN_BIT        0x10
 
 extern void         r128SetupInit(void);
 extern void         r128ChooseRasterSetupFunc(GLcontext *ctx);

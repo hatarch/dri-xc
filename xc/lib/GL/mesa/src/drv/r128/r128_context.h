@@ -37,9 +37,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+struct r128_context;
+typedef struct r128_context r128ContextRec;
+typedef struct r128_context *r128ContextPtr;
+
 #include "r128_texobj.h"
 #include "r128_fastpath.h"
-#include "r128_ccevb.h"
 
 /* Flags for what needs to be updated before a new primitive is rendered */
 #define R128_CLEAN                  0x0000
@@ -74,6 +77,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_FALLBACK_READ_BUFFER   0x0004
 #define R128_FALLBACK_COLORMASK     0x0008
 #define R128_FALLBACK_STIPPLE       0x0010
+#define R128_FALLBACK_SWONLY        0x0020
+#define R128_FALLBACK_RENDER_MODE   0x0040
+#define R128_FALLBACK_MULTIDRAW     0x0080
 
 /* NOTE: The groups below need to be kept together so that a single
    memcpy can be used to transfer data to the ring buffer */
@@ -135,12 +141,16 @@ typedef struct {
     CARD32  pc_gui_ctlstat;                       /* 0x1748 */
 } r128ContextRegs;
 
-typedef struct {
+struct r128_context {
     GLcontext            *glCtx;	/* Mesa context */
     int                   dirty;	/* Hardware state to be updated */
     int                   dirty_context; /* Context state to be updated */
 
-    int                   SWonly;	/* Force software-only rendering */
+    int                   vertsize;	/* Size of current vertices */
+    CARD32                vc_format;	/* Format of current vertices */
+    int                   multitex;
+    GLfloat               depth_scale;
+
     int                   SWfallbackDisable; /* Disable software fallbacks */
 
     r128TexObjPtr         CurrentTexObj[2]; /* Ptr to current texture
@@ -166,8 +176,15 @@ typedef struct {
     int                   RenderIndex;	/* Render state function index */
     r128InterpFunc        interp;	/* Current vert interp function */
 
-    r128CCEVertBuf        vb;		/* VB currently being filled */
-    int                   disableVB;    /* Disable the use of vertex buffers */
+    drmBufPtr             vert_buf;	/* VB currently being filled */
+
+    drmBufPtr		  elt_buf, retained_buf;
+    GLushort		 *first_elt, *next_elt, *last_elt;
+    GLfloat		 *next_vert, *last_vert;
+    CARD32		  next_vert_index;
+    CARD32		  first_vert_index;
+    struct r128_elt_tab	 *elt_tab;
+    GLfloat		  device_matrix[16];
 
     points_func           PointsFunc;	/* Current Points, Line, Triangle */
     line_func             LineFunc;	/* and Quad rendering functions */
@@ -202,7 +219,7 @@ typedef struct {
     __DRIdrawablePrivate *driDrawable;	/* DRI drawable bound to this ctx */
 
     r128ScreenPtr         r128Screen;	/* Screen private DRI data */
-} r128ContextRec, *r128ContextPtr;
+};
 
 #define R128_MESACTX(r128ctx)     ((r128ctx)->glCtx)
 #define R128_DRIDRAWABLE(r128ctx) ((r128ctx)->driDrawable)
