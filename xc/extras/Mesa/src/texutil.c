@@ -553,7 +553,7 @@ static convert_func gl_convert_tab[] = {
  * packing->_SomeBoolean and updated when the values change, to avoid
  * testing every time...
  */
-static GLboolean
+static INLINE GLboolean
 convert_needs_packing( const struct gl_pixelstore_attrib *packing,
 		       GLenum format, GLenum type )
 {
