@@ -734,6 +734,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
               "[drm] added %d %d byte DMA buffers\n",
               bufs, MGA_DMA_BUF_SZ);
 
+   xf86EnableBusMaster(pMGA->PciTag);
 
    if ((MgaInitDma(pScrn, prim_size)) != TRUE) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
