@@ -388,7 +388,7 @@ do {									\
 #endif
 #define INCR_ELTS( nr ) dest += nr
 #define RELEASE_ELT_VERTS() \
-  radeonReleaseDmaRegion( rmesa, &rmesa->dma.indexed_verts )
+  radeonReleaseDmaRegion( rmesa, &rmesa->dma.indexed_verts, __FUNCTION__ )
 
 
 #define TAG(x) tcl_##x

@@ -264,15 +264,19 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    rmesa->dri.hwLock = &sPriv->pSAREA->lock;
    rmesa->dri.fd = sPriv->fd;
 
+   /* If we don't have 1.3, fallback to the 1.1 interfaces.
+    */
+   if (getenv("RADEON_COMPAT") || sPriv->drmMinor < 3) 
+      rmesa->dri.drmMinor = 1;
+   else
+      rmesa->dri.drmMinor = sPriv->drmMinor;
+
    rmesa->radeonScreen = radeonScreen;
    rmesa->sarea = (RADEONSAREAPrivPtr)((GLubyte *)sPriv->pSAREA +
 				       radeonScreen->sarea_priv_offset);
 
 
    rmesa->dma.area_start = rmesa->radeonScreen->buffers->list[0].address;
-
-
-   fprintf(stderr, "0 rmesa %p sarea %p\n", rmesa, rmesa->sarea);
 
    for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
       make_empty_list( &rmesa->texture.objects[i] );
@@ -402,6 +406,9 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    if (getenv("RADEON_DEBUG_CODEGEN"))
       RADEON_DEBUG |= DEBUG_CODEGEN;
 
+   if (getenv("RADEON_DEBUG_VERBOSE"))
+      RADEON_DEBUG |= DEBUG_VERBOSE;
+
    if (getenv("RADEON_DEBUG"))
    {
       const char *debug = getenv("RADEON_DEBUG");
@@ -428,13 +435,17 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
       if (strstr(debug, "vfmt")) 
          RADEON_DEBUG |= DEBUG_VFMT;
+
+      if (strstr(debug, "verb")) 
+         RADEON_DEBUG |= DEBUG_VERBOSE;
    }
 
 
 #endif
 
    if (getenv("RADEON_NO_TCL") || 
-       rmesa->radeonScreen->chipset == RADEON_CHIPSET_MOBILITY) {
+       rmesa->radeonScreen->chipset == RADEON_CHIPSET_MOBILITY ||
+       rmesa->dri.drmMinor < 3) {
       fprintf(stderr, "disabling TCL support\n");
       TCL_FALLBACK(rmesa->glCtx, RADEON_TCL_FALLBACK_TCL_DISABLE, 1); 
    }

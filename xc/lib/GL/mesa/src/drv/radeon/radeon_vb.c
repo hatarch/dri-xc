@@ -134,15 +134,12 @@ static struct {
 #define GET_UBYTE_SPEC_COLOR_STORE() &RADEON_CONTEXT(ctx)->UbyteSecondaryColor
 
 #define HAVE_HW_VIEWPORT    1
-#if 0
 /* Tiny vertices don't seem to work atm - haven't looked into why.
  */
 #define HAVE_HW_DIVIDE      (IND & ~(RADEON_XYZW_BIT|RADEON_RGBA_BIT))
 #define HAVE_TINY_VERTICES  1
-#else
-#define HAVE_HW_DIVIDE      1
-#define HAVE_TINY_VERTICES  0
-#endif
+/*  #define HAVE_HW_DIVIDE 1 */
+/*  #define HAVE_TINY_VERTICES 0 */
 #define HAVE_RGBA_COLOR     1
 #define HAVE_NOTEX_VERTICES 1
 #define HAVE_TEX0_VERTICES  1
@@ -486,8 +483,8 @@ void radeonChooseVertexState( GLcontext *ctx )
       if ( se_coord_fmt != rmesa->hw.set.cmd[SET_SE_COORDFMT] ) {
 	 RADEON_STATECHANGE( rmesa, set );
 	 rmesa->hw.set.cmd[SET_SE_COORDFMT] = se_coord_fmt;
-	 _tnl_need_projected_coords( ctx, needproj );
       }
+      _tnl_need_projected_coords( ctx, needproj );
    }
 }
 

@@ -63,7 +63,8 @@ extern void radeonAllocDmaRegion( radeonContextPtr rmesa,
 				  int bytes, int alignment );
 
 extern void radeonReleaseDmaRegion( radeonContextPtr rmesa,
-				    struct radeon_dma_region *region );
+				    struct radeon_dma_region *region,
+				    const char *caller );
 
 extern void radeonCopyBuffer( const __DRIdrawablePrivate *drawable );
 extern void radeonPageFlip( const __DRIdrawablePrivate *drawable );
@@ -71,6 +72,7 @@ extern void radeonFlush( GLcontext *ctx );
 extern void radeonFinish( GLcontext *ctx );
 extern void radeonWaitForIdleLocked( radeonContextPtr rmesa );
 extern void radeonInitIoctlFuncs( GLcontext *ctx );
+extern void radeonFlushCmdBuf_compat( radeonContextPtr rmesa );
 
 
 /* ================================================================

@@ -57,8 +57,10 @@ static void print_state_atom( struct radeon_state_atom *state )
    int i;
 
    fprintf(stderr, "emit %s/%d\n", state->name, state->cmd_size);
-   for (i = 0 ; i < state->cmd_size ; i++) 
-      fprintf(stderr, "\t%s[%d]: %x\n", state->name, i, state->cmd[i]);
+
+   if (RADEON_DEBUG & DEBUG_VERBOSE) 
+      for (i = 0 ; i < state->cmd_size ; i++) 
+	 fprintf(stderr, "\t%s[%d]: %x\n", state->name, i, state->cmd[i]);
 }
 
 static void emit_state( radeonContextPtr rmesa )
@@ -73,43 +75,10 @@ static void emit_state( radeonContextPtr rmesa )
    if (rmesa->lost_context) {
       if (RADEON_DEBUG & (DEBUG_STATE|DEBUG_PRIMS|DEBUG_IOCTL))
 	 fprintf(stderr, "%s - lost context\n", __FUNCTION__); 
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ctx) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.set) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lin) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.msk) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.vpt) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.msc) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.tex[0]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.tex[1]) );
-      move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.zbs) );
-      if (!(rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)) {
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mtl) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.tcl) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[0]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[1]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[2]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[3]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.mat[4]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.eye) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.e2c) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.fog) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.glt) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.grd) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[0]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[1]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[2]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[3]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[4]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[5]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[6]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lit[7]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[0]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[1]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[2]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[3]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[4]) );
-	 move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[5]) );
-      }
+
+      foreach_s( state, tmp, &(rmesa->hw.clean) ) 
+	 move_to_tail(&(rmesa->hw.dirty), state );
+
       rmesa->lost_context = 0;
    }
 
@@ -117,8 +86,16 @@ static void emit_state( radeonContextPtr rmesa )
     */
    if (rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE) {
       foreach_s( state, tmp, &(rmesa->hw.dirty) ) 
-	 if (state->is_tcl) 
-	    move_to_head( &(rmesa->hw.clean), state );
+	 if (state->is_tcl) {
+	    remove_from_list( state );
+	    make_empty_list( state );
+	 }
+
+      if (rmesa->dri.drmMinor == 1) {
+	 state = &rmesa->hw.zbs;
+	 remove_from_list( state );
+	 make_empty_list( state );
+      }
    }
 
 
@@ -135,9 +112,9 @@ static void emit_state( radeonContextPtr rmesa )
 	 memcpy( dest, state->cmd, state->cmd_size * 4);
 	 dest += state->cmd_size * 4;
 	 move_to_head( &(rmesa->hw.clean), state );
-	 if (RADEON_DEBUG & DEBUG_STATE)
-	    fprintf(stderr, "emit %s/%d\n", state->name, state->cmd_size); 
-      }      
+	 if (RADEON_DEBUG & DEBUG_STATE) 
+	    print_state_atom( state );
+      }
    }
 }
 
@@ -203,6 +180,9 @@ void radeonEmitCurrentPrim( radeonContextPtr rmesa, const char *caller )
       for (i = prim->start ; i < rmesa->vertex_size*4*3 ; i += 4, head += 4)
 	 fprintf(stderr, "\t%d: %x\n", i, *(int *)head);
    }
+
+   if ( rmesa->dri.drmMinor < 3 ) 
+      radeonRefillCurrentDmaRegion( rmesa );
 }
 
 
@@ -220,6 +200,8 @@ void radeonEmitArrayPrim( radeonContextPtr rmesa,
    char *dest;
    drmRadeonCmdHeader *cmd;
    drmRadeonTclPrim *prim;
+
+   assert ( rmesa->dri.drmMinor >= 3 ); 
    
    RADEON_NEWPRIM(rmesa);
    emit_state( rmesa );
@@ -252,6 +234,7 @@ void radeonEmitArrayPrim( radeonContextPtr rmesa,
 	      ? ((prim->finish-prim->start-20)/2)
 	      : prim->numverts);
 
+
 }
 
 /* Note: does not emit any commands to avoid recursion on
@@ -262,29 +245,33 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
    if (RADEON_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s from %s\n", __FUNCTION__, caller); 
 
-   LOCK_HARDWARE( rmesa );
+   if (rmesa->dri.drmMinor < 3) {
+      radeonFlushCmdBuf_compat( rmesa );
+   }
+   else {
+      LOCK_HARDWARE( rmesa );
 
-   if (rmesa->state.scissor.enabled) 
-      drmRadeonCmdBuffer( rmesa->dri.fd, 
-			  rmesa->store.cmd_used,
-			  rmesa->store.cmd_buf,
-			  rmesa->state.scissor.numClipRects,
-			  (drmClipRectPtr) rmesa->state.scissor.pClipRects);
-   else
-      drmRadeonCmdBuffer( rmesa->dri.fd, 
-			  rmesa->store.cmd_used,
-			  rmesa->store.cmd_buf,
-			  rmesa->numClipRects,
-			  (drmClipRectPtr) rmesa->pClipRects);
+      if (rmesa->state.scissor.enabled) 
+	 drmRadeonCmdBuffer( rmesa->dri.fd, 
+			     rmesa->store.cmd_used,
+			     rmesa->store.cmd_buf,
+			     rmesa->state.scissor.numClipRects,
+			     (drmClipRectPtr) rmesa->state.scissor.pClipRects);
+      else
+	 drmRadeonCmdBuffer( rmesa->dri.fd, 
+			     rmesa->store.cmd_used,
+			     rmesa->store.cmd_buf,
+			     rmesa->numClipRects,
+			     (drmClipRectPtr) rmesa->pClipRects);
 
+      UNLOCK_HARDWARE( rmesa );
+   }
 
    rmesa->store.primnr = 0;
    rmesa->store.statenr = 0;
    rmesa->store.cmd_used = 0;
    rmesa->dma.nr_released_bufs = 0;
    rmesa->lost_context = 1;	
-
-   UNLOCK_HARDWARE( rmesa );
 }
 
 
@@ -305,11 +292,14 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
    if (RADEON_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s\n", __FUNCTION__);  
 
-   if (rmesa->dma.low != rmesa->dma.last_prim)
+   if (rmesa->dma.low != rmesa->dma.last_prim) {
       radeonEmitCurrentPrim( rmesa, __FUNCTION__ );
+      if (rmesa->dri.drmMinor < 3)
+	 return;
+   }
 
    if (rmesa->dma.current.buf)
-      radeonReleaseDmaRegion( rmesa, &rmesa->dma.current );
+      radeonReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
 
    if (rmesa->dma.nr_released_bufs > 4)
       radeonFlushCmdBuf( rmesa, __FUNCTION__ );
@@ -325,7 +315,7 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
    dma.request_sizes = &size;
    dma.granted_count = 0;
 
-   LOCK_HARDWARE(rmesa);
+   LOCK_HARDWARE(rmesa);	/* no need to validate */
    ret = drmDMA( fd, &dma );
     
    if ( ret != 0 ) {
@@ -352,10 +342,11 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
 }
 
 void radeonReleaseDmaRegion( radeonContextPtr rmesa,
-			     struct radeon_dma_region *region )
+			     struct radeon_dma_region *region,
+			     const char *caller )
 {
    if (RADEON_DEBUG & DEBUG_IOCTL)
-      fprintf(stderr, "%s\n", __FUNCTION__); 
+      fprintf(stderr, "%s from %s\n", __FUNCTION__, caller); 
 
    if (rmesa->dma.low != rmesa->dma.last_prim)
       radeonEmitCurrentPrim( rmesa, __FUNCTION__ );
@@ -390,7 +381,7 @@ void radeonAllocDmaRegion( radeonContextPtr rmesa,
       radeonEmitCurrentPrim( rmesa, __FUNCTION__ );
 
    if (region->buf)
-      radeonReleaseDmaRegion( rmesa, region );
+      radeonReleaseDmaRegion( rmesa, region, __FUNCTION__ );
 
    alignment--;
    rmesa->dma.low = (rmesa->dma.low + alignment) & ~alignment;
@@ -407,6 +398,9 @@ void radeonAllocDmaRegion( radeonContextPtr rmesa,
    rmesa->dma.low += bytes;
    rmesa->dma.low = (rmesa->dma.low + 0x7) & ~0x7;  
    rmesa->dma.last_prim = rmesa->dma.low;
+
+   if ( rmesa->dri.drmMinor < 3 ) 
+      radeonRefillCurrentDmaRegion( rmesa );
 }
 
 

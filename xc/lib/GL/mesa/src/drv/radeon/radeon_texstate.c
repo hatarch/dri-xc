@@ -1242,6 +1242,8 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
       if ( t->dirty_images ) {
 	 RADEON_FIREVERTICES( rmesa );
 	 radeonSetTexImages( rmesa, tObj );
+	 /* Fallback if we can't upload:
+	  */
 	 if ( !t->memBlock ) 
 	    return GL_FALSE;
       }
@@ -1293,6 +1295,8 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
       }
    }
    else if ( texUnit->_ReallyEnabled ) {
+      /* 3d textures, etc:
+       */
       return GL_FALSE;
    }
    else if (rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (RADEON_TEX_0_ENABLE<<unit)) {

@@ -36,6 +36,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "glheader.h"
 #include "context.h"
+#include "enums.h"
 #include "macros.h"
 #include "mem.h"
 #include "mtypes.h"
@@ -155,7 +156,7 @@ static void ELT_FALLBACK( GLcontext *ctx,
 #endif
 #define INCR_ELTS( nr ) dest += nr
 #define RELEASE_ELT_VERTS() \
-  radeonReleaseDmaRegion( rmesa, &rmesa->dma.indexed_verts )
+  radeonReleaseDmaRegion( rmesa, &rmesa->dma.indexed_verts, __FUNCTION__ )
 #define EMIT_VERTS( ctx, j, nr ) \
   radeon_emit_contiguous_verts(ctx, j, (j)+(nr))
 #define EMIT_INDEXED_VERTS( ctx, start, count ) \
@@ -187,6 +188,15 @@ static GLboolean do_render( GLcontext *ctx,
        rmesa->RenderIndex != 0 ||    /* No per-vertex manipulations */
        ctx->Line.StippleFlag)        /* GH: THIS IS A HACK!!! */
       return GL_TRUE;		
+
+    if (rmesa->dri.drmMinor < 3) {
+      /* drm 1.1 doesn't support vertex primitives starting in the
+       * middle of a buffer.  It doesn't support sane indexed vertices
+       * either.  drm 1.2 fixes both of these problems, but we don't have a
+       * compatibility layer to that version yet.  
+       */
+      return GL_TRUE;
+   }
 		
    if (VB->Elts) {
 #if HAVE_ELTS
@@ -207,7 +217,7 @@ static GLboolean do_render( GLcontext *ctx,
       length = VB->PrimitiveLength[i];
 
       if (RADEON_DEBUG & DEBUG_PRIMS)
-	 fprintf(stderr, "OLD prim %s %d..%d\n", 
+	 fprintf(stderr, "radeon_render.c: prim %s %d..%d\n", 
 		 _mesa_lookup_enum_by_nr(flags & PRIM_MODE_MASK), 
 		 i, i+length);
 

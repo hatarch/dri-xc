@@ -414,11 +414,6 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 	       t->image[level].data );
       exit( 1 );
    }
-
-   /* Cope with kernel corruption of hw state on this ioctl:
-    */
-   RADEON_STATECHANGE( rmesa, ctx );
-   RADEON_STATECHANGE( rmesa, msk );
 }
 
 /* Upload the texture images associated with texture `t'.  This might

@@ -180,11 +180,11 @@ struct radeon_texture_state {
 
 struct radeon_state_atom {
    struct radeon_state_atom *next, *prev;
-   const char *name;		/* for debug */
-   int cmd_size;		/* size in bytes */
-   int is_tcl;			/*  */
-   int *cmd;			/* one or more cmd's */
-   int *lastcmd;			/* one or more cmd's */
+   const char *name;		         /* for debug */
+   int cmd_size;		         /* size in bytes */
+   GLuint is_tcl;
+   int *cmd;			         /* one or more cmd's */
+   int *lastcmd;			 /* one or more cmd's */
 };
    
 
@@ -496,6 +496,7 @@ struct radeon_dri_mirror {
    drmContext hwContext;
    drmLock *hwLock;
    int fd;
+   int drmMinor;
 };
 
 
@@ -589,7 +590,7 @@ struct radeon_context {
 
    radeonScreenPtr radeonScreen;	/* Screen private DRI data */
    RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
-
+ 
    /* Performance counters
     */
    GLuint boxes;			/* Draw performance boxes */
@@ -630,14 +631,15 @@ extern int RADEON_DEBUG;
 #define RADEON_DEBUG		0
 #endif
 
-#define DEBUG_TEXTURE	0x01
-#define DEBUG_STATE	0x02
-#define DEBUG_IOCTL	0x04
-#define DEBUG_PRIMS	0x08
-#define DEBUG_VERTS	0x10
-#define DEBUG_FALLBACKS	0x20
-#define DEBUG_VFMT	0x40
-#define DEBUG_CODEGEN	0x80
+#define DEBUG_TEXTURE	0x001
+#define DEBUG_STATE	0x002
+#define DEBUG_IOCTL	0x004
+#define DEBUG_PRIMS	0x008
+#define DEBUG_VERTS	0x010
+#define DEBUG_FALLBACKS	0x020
+#define DEBUG_VFMT	0x040
+#define DEBUG_CODEGEN	0x080
+#define DEBUG_VERBOSE	0x100
 
 #endif
 #endif /* __RADEON_CONTEXT_H__ */
