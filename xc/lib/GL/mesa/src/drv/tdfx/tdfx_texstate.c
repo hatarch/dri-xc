@@ -941,7 +941,7 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
    else {
       /* Voodoo3 */
       SetupSingleTexEnvVoodoo3(ctx, tmu, ctx->Texture.Unit[unit].EnvMode,
-                               ti->baseLevelInternalFormat);
+                               tObj->Image[tObj->BaseLevel]->Format);
    }
 }
 
