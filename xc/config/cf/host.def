@@ -82,6 +82,10 @@
 #define BuildPexExt NO
 #define XprtServer NO
 #define SharedLibFont NO
-#define XInputDrivers /* */
+#define XInputDrivers mouse
+#if DoLoadableServer
+#undef XF1Bpp
+#undef XF4Bpp
 #define XF1Bpp NO
 #define XF4Bpp NO
+#endif
