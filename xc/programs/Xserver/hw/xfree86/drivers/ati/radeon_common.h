@@ -355,6 +355,7 @@ typedef struct {
 #define RADEON_CMD_PACKET3     5 /* emit hw packet */
 #define RADEON_CMD_PACKET3_CLIP 6 /* emit hw packet wrapped in cliprects */
 #define RADEON_CMD_SCALARS2     7 /* R200 stopgap */
+#define RADEON_CMD_WAIT         8 /* synchronization */
 
 typedef union {
 	int i;
@@ -373,8 +374,14 @@ typedef union {
 	struct { 
 	   unsigned char cmd_type, buf_idx, pad0, pad1; 
 	} dma;
+	struct { 
+	   unsigned char cmd_type, flags, pad0, pad1; 
+	} wait;
 } drmRadeonCmdHeader;
 
+
+#define RADEON_WAIT_2D  0x1
+#define RADEON_WAIT_3D  0x2
 
 
 typedef struct drm_radeon_getparam {
