@@ -32,22 +32,13 @@
 #include "tnl/tnl.h"
 #include "tnl/t_context.h"
 #include "math/m_xform.h"
-
-#define I810_TEX1_BIT       0x1
-#define I810_TEX0_BIT       0x2	
-#define I810_RGBA_BIT       0x4
-#define I810_SPEC_BIT       0x8
-#define I810_FOG_BIT	    0x10
-#define I810_WIN_BIT        0x20
-#define I810_PTEX_BIT       0x40
-#define I810_MAX_SETUP      0x80
+#include "swrast/swrast.h"
 
 #define _I810_NEW_RASTERSETUP (_NEW_TEXTURE |			\
 			       _DD_NEW_SEPERATE_SPECULAR |	\
 			       _DD_NEW_TRI_UNFILLED |		\
 			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
 			       _NEW_FOG)
-
 
 extern void i810ValidateBuildProjVerts(GLcontext *ctx,
 				       GLuint start, GLuint count,
@@ -58,9 +49,15 @@ extern void i810PrintSetupFlags(char *msg, GLuint flags );
 extern void i810InitVB( GLcontext *ctx );
 extern void i810FreeVB( GLcontext *ctx );
 
-
 extern void i810_emit_contiguous_verts( GLcontext *ctx,
 					GLuint start,
 					GLuint count );
+
+extern void i810_translate_vertex( GLcontext *ctx, 
+				   const i810Vertex *src, 
+				   SWvertex *dst );
+
+extern void i810_print_vertex( GLcontext *ctx, const i810Vertex *v );
+
 
 #endif

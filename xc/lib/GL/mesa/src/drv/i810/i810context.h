@@ -41,7 +41,6 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
 #include "i810screen.h"
 #include "i810tex.h"
-#include "i810vb.h"
 
 
 /* Reasons to disable hardware rasterization. 
@@ -50,7 +49,6 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 #define I810_FALLBACK_DRAW_BUFFER    0x2
 #define I810_FALLBACK_READ_BUFFER    0x4
 #define I810_FALLBACK_COLORMASK      0x8  
-#define I810_FALLBACK_STIPPLE        0x10  
 #define I810_FALLBACK_SPECULAR       0x20 
 #define I810_FALLBACK_LOGICOP        0x40
 #define I810_FALLBACK_RENDERMODE     0x80
@@ -72,48 +70,11 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
 #define I810_UPLOAD_TEX(i) (I810_UPLOAD_TEX0<<(i))
 
-typedef struct {
-  GLubyte	blue;
-  GLubyte       green;
-  GLubyte       red;
-  GLubyte       alpha;
-} i810_color;
-
-
-typedef struct {
-   GLfloat x,y,z;	        /* coordinates in screen space*/
-   GLfloat oow;			/* reciprocal homogeneous w */
-   i810_color color;		/* vertex color */
-   i810_color specular;		/* specular color, alpha is fog */
-   GLfloat tu0,tv0;		/* texture 0 */
-   GLfloat tu1,tv1;		/* texture 1 */
-} i810_vertex;
-
-typedef struct {
-   GLfloat x,y,z;	        /* coordinates in screen space*/
-   i810_color color;		/* vertex color */
-} i810_tiny_vertex;
-
-typedef struct {
-   GLfloat x,y,z,w;	        /* coordinates in screen space*/
-   GLfloat tu0,tv0;		/* texture 0 */
-   GLfloat tu1,tv1;		/* texture 1 */
-} i810_tiny_tex_vertex;
-
-
-/* The size of this union is no longer relevant:
+/* Use the templated vertex formats:
  */
-typedef union 
-{
-   i810_vertex v;
-   i810_tiny_vertex tv;
-   i810_tiny_tex_vertex cv;
-   float f[16];
-   GLuint ui[16];
-   GLubyte ub4[16][4];
-} i810Vertex, *i810VertexPtr;
-
-
+#define TAG(x) i810##x
+#include "tnl_dd/t_dd_vertex.h"
+#undef TAG
 
 typedef void (*i810_tri_func)( i810ContextPtr, i810Vertex *, i810Vertex *,
 			       i810Vertex * );
@@ -145,7 +106,7 @@ struct i810_context_t {
    GLenum render_primitive;
    GLenum reduced_primitive;
    GLuint hw_primitive;
-   i810Vertex *verts;
+   char *verts;
 
    drmBufPtr  vertex_buffer;
    char *vertex_addr;
@@ -175,7 +136,7 @@ struct i810_context_t {
    GLuint dirty;		/* I810_UPLOAD_* */
    GLuint Setup[I810_CTX_SETUP_SIZE];
    GLuint BufferSetup[I810_DEST_SETUP_SIZE];
-   int vertsize;
+   int vertex_size;
    int vertex_stride_shift;
    GLint lastStamp;
    GLboolean stipple_in_hw;
@@ -270,7 +231,8 @@ extern void i810EmitScissorValues( i810ContextPtr imesa, int box_nr, int emit );
 extern void i810EmitDrawingRectangle( i810ContextPtr imesa );
 extern void i810XMesaSetBackClipRects( i810ContextPtr imesa );
 extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
-extern void i810_print_vertex( GLcontext *ctx, const i810Vertex *v );
 
+#define SUBPIXEL_X -.5
+#define SUBPIXEL_Y -.5
 
 #endif

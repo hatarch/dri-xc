@@ -52,12 +52,52 @@
 #include "i810tris.h"
 #include "i810state.h"
 #include "i810vb.h"
+#include "i810ioctl.h"
 				  
-/**********************************************************************/
-/*                  Render whole begin/end objects                    */
-/**********************************************************************/
+/*
+ * Render unclipped vertex buffers by emitting vertices directly to
+ * dma buffers.  Use strip/fan hardware primitives where possible.
+ * Try to simulate missing primitives with indexed vertices.
+ */
+#define HAVE_POINTS      0
+#define HAVE_LINES       1
+#define HAVE_LINE_STRIPS 1
+#define HAVE_TRIANGLES   1
+#define HAVE_TRI_STRIPS  1	
+#define HAVE_TRI_STRIP_1 0	/* has it, template can't use it yet */
+#define HAVE_TRI_FANS    1	
+#define HAVE_POLYGONS    1
+#define HAVE_QUADS       0
+#define HAVE_QUAD_STRIPS 0
+
+#define HAVE_ELTS        0
 
 
+static GLuint hw_prim[GL_POLYGON+1] = {
+   0,
+   PR_LINES,
+   PR_LINESTRIP,
+   0,
+   PR_TRIANGLES,
+   PR_TRISTRIP_0,
+   PR_TRIFAN,
+   0,
+   0,
+   PR_POLYGON
+};
+
+static const GLenum reduced_prim[GL_POLYGON+1] = {
+   GL_POINTS,
+   GL_LINES,
+   GL_LINES,
+   GL_LINES,
+   GL_TRIANGLES,
+   GL_TRIANGLES,
+   GL_TRIANGLES,
+   GL_TRIANGLES,
+   GL_TRIANGLES,
+   GL_TRIANGLES
+};
 
 static __inline void emit_verts( GLcontext *ctx, GLuint j, GLuint nr )
 {
@@ -67,10 +107,10 @@ static __inline void emit_verts( GLcontext *ctx, GLuint j, GLuint nr )
 
 /* Fallback to normal rendering.
  */
-static void dma_render_fallback( GLcontext *ctx,
-				 GLuint start,
-				 GLuint count,
-				 GLuint flags )
+static void VERT_FALLBACK( GLcontext *ctx,
+			   GLuint start,
+			   GLuint count,
+			   GLuint flags )
 {
    ctx->Driver.RenderPrimitive( ctx, flags & PRIM_MODE_MASK );
    ctx->Driver.BuildProjectedVertices( ctx, start, count, ~0 );
@@ -78,281 +118,32 @@ static void dma_render_fallback( GLcontext *ctx,
    I810_CONTEXT(ctx)->SetupNewInputs = VERT_CLIP;
 }
 
-static void dma_render_noop( GLcontext *ctx,
-			     GLuint start,
-			     GLuint count,
-			     GLuint flags )
-{
-}
 
 
-static void dma_render_lines( GLcontext *ctx,
-			      GLuint start,
-			      GLuint count,
-			      GLuint flags )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   int dmasz = I810_DMA_BUF_SZ-8 / (imesa->vertsize * 4);
-   int currentsz = (((int)imesa->vertex_high - (int)imesa->vertex_low - 8) / 
-		    (imesa->vertsize * 4));
-   GLuint j, nr;
-
-   i810RasterPrimitive( ctx, GL_LINES, PR_LINES);
-   
-   /* Emit whole number of lines in total and in each buffer:
-    */
-   count -= (count-start) & 1;
-   currentsz -= currentsz & 1;
-   dmasz -= dmasz & 1;
-
-   if (currentsz < 8)
-      currentsz = dmasz;
-
-   for (j = start; j < count; j += nr ) {
-      nr = MIN2( currentsz, count - j );
-      emit_verts( ctx, j, nr );
-      currentsz = dmasz;
-   }
-}
+#define LOCAL_VARS i810ContextPtr imesa = I810_CONTEXT(ctx) 
+#define ELTS_VARS  
+#define INIT( prim ) do {						\
+   I810_STATECHANGE(imesa, 0);						\
+   i810RasterPrimitive( ctx, reduced_prim[prim], hw_prim[prim] );	\
+} while (0)
+#define NEW_PRIMITIVE()  I810_STATECHANGE( imesa, 0 )
+#define FIRE_VERTICES()  I810_FIREVERTICES( imesa )
+#define GET_CURRENT_VB_MAX_VERTS() \
+  ((imesa->vertex_high - imesa->vertex_low) / (imesa->vertex_size * 4))
+#define GET_SUBSEQUENT_VB_MAX_VERTS() \
+  I810_DMA_BUF_SZ / (imesa->vertex_size * 4)
 
 
-static void dma_render_line_strip( GLcontext *ctx,
-				   GLuint start,
-				   GLuint count,
-				   GLuint flags )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-
-   int dmasz = (I810_DMA_BUF_SZ-8) / (imesa->vertsize * 4);
-   int currentsz = (((int)imesa->vertex_high - (int)imesa->vertex_low - 8) / 
-		    (imesa->vertsize * 4));
-   GLuint j, nr;
-
-   i810RasterPrimitive( ctx, GL_LINES, PR_LINESTRIP);
-   I810_STATECHANGE(imesa, 0);
-
-   if (currentsz < 8)
-      currentsz = dmasz;
-
-   for (j = start; j < count - 1; j += nr - 1 ) {
-      nr = MIN2( currentsz, count - j );
-      emit_verts( ctx, j, nr );
-      currentsz = dmasz;
-   }
-}
+#define EMIT_VERTS( ctx, j, nr ) \
+  i810_emit_contiguous_verts(ctx, j, (j)+(nr))
 
 
-static void dma_render_line_loop( GLcontext *ctx,
-				  GLuint start,
-				  GLuint count,
-				  GLuint flags )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   int dmasz = (I810_DMA_BUF_SZ-8) / (imesa->vertsize * 4);
-   int currentsz = (((int)imesa->vertex_high - (int)imesa->vertex_low - 8) / 
-		    (imesa->vertsize * 4));
-   GLuint j, nr;
-
-   i810RasterPrimitive( ctx, GL_LINES, PR_LINESTRIP);
-   I810_STATECHANGE(imesa, 0);
-
-   if (flags & PRIM_BEGIN) 
-      j = start;
-   else
-      j = start + 1;
-
-   if (currentsz < 8)
-      currentsz = dmasz;
-
-   for ( ; j < count - 1; j += nr - 1 ) {
-      nr = MIN2( currentsz, count - j );
-      emit_verts( ctx, j, nr );
-      currentsz = dmasz;
-   }
-      
-   if (flags & PRIM_END) 
-      emit_verts( ctx, start, 1 );
-}
-
-
-/* For verts, we still eliminate the copy from main memory to dma
- * buffers.  For elts, this is probably no better (worse?) than the
- * standard path.
- */
-static void dma_render_triangles( GLcontext *ctx,
-				  GLuint start,
-				  GLuint count,
-				  GLuint flags )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   int dmasz = ((I810_DMA_BUF_SZ-8) / (imesa->vertsize * 12)) * 3;
-   int currentsz = (((int)imesa->vertex_high - (int)imesa->vertex_low - 8) / 
-		    (imesa->vertsize * 12)) * 3;
-   GLuint j, nr;
-
-   i810RasterPrimitive( ctx, GL_TRIANGLES, PR_TRIANGLES);
-   
-   /* Emit whole number of tris in total.  dmasz is already a multiple
-    * of 3.
-    */
-   count -= (count-start)%3;
-
-   if (currentsz < 8)
-      currentsz = dmasz;
-
-   for (j = start; j < count; j += nr) {
-      nr = MIN2( currentsz, count - j );
-      emit_verts( ctx, j, nr );
-      currentsz = dmasz;
-   }
-}
-
-
-
-static void dma_render_tri_strip( GLcontext *ctx,
-				  GLuint start,
-				  GLuint count,
-				  GLuint flags )
-{
-   GLuint j, nr;
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   int dmasz = (I810_DMA_BUF_SZ-8) / (imesa->vertsize * 4);
-   int currentsz = (((int)imesa->vertex_high - (int)imesa->vertex_low - 8) / 
-		    (imesa->vertsize * 4));
-
-   if (flags & PRIM_PARITY)
-      i810RasterPrimitive( ctx, GL_TRIANGLES, PR_TRISTRIP_1);
-   else 
-      i810RasterPrimitive( ctx, GL_TRIANGLES, PR_TRISTRIP_0);
-   I810_STATECHANGE(imesa, 0);
-
-   /* Keep the same winding over multiple buffers:
-    */
-   dmasz -= (dmasz & 1);
-   currentsz -= (currentsz & 1);
-
-   if (currentsz < 8)
-      currentsz = dmasz;
-
-   for (j = start ; j < count - 2; j += nr - 2 ) {
-      nr = MIN2( currentsz, count - j );
-      emit_verts( ctx, j, nr );
-      currentsz = dmasz;
-   }
-}
-
-static void dma_render_tri_fan( GLcontext *ctx,
-				GLuint start,
-				GLuint count,
-				GLuint flags )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLuint j, nr;
-   int dmasz = (I810_DMA_BUF_SZ-8) / (imesa->vertsize * 4);
-   int currentsz = (((int)imesa->vertex_high - (int)imesa->vertex_low - 8) / 
-		    (imesa->vertsize * 4));
-
-   i810RasterPrimitive( ctx, GL_TRIANGLES, PR_TRIFAN);
-   I810_STATECHANGE(imesa, 0);
-
-   if (currentsz < 8)
-      currentsz = dmasz;
-
-   for (j = start + 1 ; j < count - 1; j += nr - 1 ) {
-      nr = MIN2( currentsz, count - j + 1 );
-      emit_verts( ctx, start, 1 );
-      emit_verts( ctx, j, nr - 1 );
-      currentsz = dmasz;
-   }
-}
-
-
-static void dma_render_poly( GLcontext *ctx,
-			     GLuint start,
-			     GLuint count,
-			     GLuint flags )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLuint j, nr;
-   int dmasz = (I810_DMA_BUF_SZ-8) / (imesa->vertsize * 4);
-   int currentsz = (((int)imesa->vertex_high - (int)imesa->vertex_low - 8) / 
-		    (imesa->vertsize * 4));
-
-   i810RasterPrimitive( ctx, GL_TRIANGLES, PR_POLYGON);
-   I810_STATECHANGE(imesa, 0);
-
-   if (currentsz < 8)
-      currentsz = dmasz;
-
-   for (j = start + 1 ; j < count - 1 ; j += nr - 1 ) {
-      nr = MIN2( currentsz, count - j + 1 );
-      emit_verts( ctx, start, 1 );
-      emit_verts( ctx, j, nr - 1 );
-      currentsz = dmasz;
-   }
-}
-
-static void dma_render_quad_strip( GLcontext *ctx,
-				   GLuint start,
-				   GLuint count,
-				   GLuint flags )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLuint j, nr;
-   int dmasz = (I810_DMA_BUF_SZ-8) / (imesa->vertsize * 4);
-   int currentsz = (((int)imesa->vertex_high - (int)imesa->vertex_low - 8) / 
-		    (imesa->vertsize * 4));
-
-   if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      dma_render_fallback( ctx, start, count, flags );
-      return;
-   } 
-
-   i810RasterPrimitive( ctx, GL_TRIANGLES, PR_TRISTRIP_0 );
-   I810_STATECHANGE(imesa, 0);
-
-   /* Emit whole number of quads in total, and in each buffer.
-    */
-   dmasz -= dmasz & 1;
-   currentsz -= currentsz & 1;
-   count -= (count-start) & 1;
-   
-   if (currentsz < 8)
-      currentsz = dmasz;
-
-   for (j = start; j < count - 3; j += nr - 2 ) {
-      nr = MIN2( currentsz, count - j );
-      emit_verts( ctx, j, nr );
-      currentsz = dmasz;
-   }
-}
-
-
-static void (*dma_render_tab[GL_POLYGON+2])(GLcontext *,
-					    GLuint,
-					    GLuint,
-					    GLuint) = 
-{
-   dma_render_fallback,
-   dma_render_lines,
-   dma_render_line_loop,
-   dma_render_line_strip,
-   dma_render_triangles,
-   dma_render_tri_strip,
-   dma_render_tri_fan,
-   dma_render_fallback,
-   dma_render_quad_strip,
-   dma_render_poly,
-   dma_render_noop,
-};
-
-
-
-
+#define TAG(x) i810_##x
+#include "tnl_dd/t_dd_dmatmp.h"
 
 
 /**********************************************************************/
-/*                  Render whole vertex buffers                       */
+/*                          Render pipeline stage                     */
 /**********************************************************************/
 
 
@@ -366,8 +157,7 @@ static GLboolean i810_run_render( GLcontext *ctx,
 
    ctx->Driver.RenderStart( ctx );
 
-   /* Don't handle clipping yet.
-    * No reason to do this for elts.
+   /* Don't handle clipping or indexed vertices.
     */
    if (VB->ClipOrMask || imesa->renderindex != 0 || VB->Elts) {
       ctx->Driver.RenderFinish( ctx );
@@ -383,12 +173,9 @@ static GLboolean i810_run_render( GLcontext *ctx,
    {
       flags = VB->Primitive[i];
       length= VB->PrimitiveLength[i];	
-      ASSERT(length || (flags & PRIM_LAST));
-      ASSERT((flags & PRIM_MODE_MASK) <= GL_POLYGON+1);
-/*  	 fprintf(stderr, "Render %s %d..%d\n", */
-/*  		 _mesa_prim_name[flags&PRIM_MODE_MASK], i, i+length); */
       if (length)
-	 dma_render_tab[flags & PRIM_MODE_MASK]( ctx, i, i + length, flags );
+	 i810_render_tab_verts[flags & PRIM_MODE_MASK]( ctx, i, i + length, 
+							flags );
    } 
 
    ctx->Driver.RenderFinish( ctx );
@@ -397,26 +184,19 @@ static GLboolean i810_run_render( GLcontext *ctx,
 }
 
 
-/**********************************************************************/
-/*                          Render pipeline stage                     */
-/**********************************************************************/
-
 static void i810_check_render( GLcontext *ctx, struct gl_pipeline_stage *stage )
 {
    GLuint inputs = VERT_CLIP|VERT_RGBA;
-   GLuint i;
 
    if (ctx->RenderMode == GL_RENDER) {
-      if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) {
+      if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) 
 	 inputs |= VERT_SPEC_RGB;
-      }
 
-      if (ctx->Texture._ReallyEnabled) {
-	 for (i = 0 ; i < ctx->Const.MaxTextureUnits ; i++) {
-	    if (ctx->Texture.Unit[i]._ReallyEnabled)
-	       inputs |= VERT_TEX(i);
-	 }
-      }
+      if (ctx->Texture.Unit[0]._ReallyEnabled)
+	 inputs |= VERT_TEX(0);
+
+      if (ctx->Texture.Unit[1]._ReallyEnabled)
+	 inputs |= VERT_TEX(1);
 
       if (ctx->Fog.Enabled) 
 	 inputs |= VERT_FOG_COORD;

@@ -337,13 +337,23 @@ static GLboolean i810IsTextureResident( GLcontext *ctx,
 void i810InitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv = i810TexEnv;
+   ctx->Driver.TexImage1D = _mesa_store_teximage1d;
    ctx->Driver.TexImage2D = i810TexImage2D;
+   ctx->Driver.TexImage3D = _mesa_store_teximage3d;
+   ctx->Driver.TexSubImage1D = _mesa_store_texsubimage1d;
    ctx->Driver.TexSubImage2D = i810TexSubImage2D;
+   ctx->Driver.TexSubImage3D = _mesa_store_texsubimage3d;
+   ctx->Driver.CopyTexImage1D = _mesa_copy_teximage1d;
+   ctx->Driver.CopyTexImage2D = _mesa_copy_teximage2d;
+   ctx->Driver.CopyTexSubImage1D = _mesa_copy_texsubimage1d;
+   ctx->Driver.CopyTexSubImage2D = _mesa_copy_texsubimage2d;
+   ctx->Driver.CopyTexSubImage3D = _mesa_copy_texsubimage3d;
    ctx->Driver.BindTexture = i810BindTexture;
    ctx->Driver.DeleteTexture = i810DeleteTexture;
    ctx->Driver.TexParameter = i810TexParameter;
    ctx->Driver.UpdateTexturePalette = 0;
    ctx->Driver.IsTextureResident = i810IsTextureResident;
+   ctx->Driver.TestProxyTexImage = _mesa_test_proxy_teximage;
 
    {
       GLuint tmp = ctx->Texture.CurrentUnit;

@@ -28,35 +28,9 @@
 #define I810TRIS_INC
 
 #include "mtypes.h"
-#include "i810ioctl.h"
-#include "i810vb.h"
 
-extern void i810TrifuncInit( void );
 extern void i810PrintRenderState( const char *msg, GLuint state );
-extern void i810ChooseRenderState( GLcontext *ctx );
-extern void i810RenderStart( GLcontext *ctx );
-extern void i810RenderFinish( GLcontext *ctx );
-extern void i810RenderPrimitive( GLcontext *ctx, GLenum prim );
-extern void i810RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj );
-extern void i810RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
-				   GLuint n );
-
-
-#define I810_UNFILLED_BIT    0x1
-#define I810_OFFSET_BIT	     0x2
-#define I810_TWOSIDE_BIT     0x4
-#define I810_FALLBACK_BIT    0x8
-#define I810_MAX_TRIFUNC     0x10
-
-
-
-#define _I810_NEW_RENDERSTATE (_DD_NEW_LINE_STIPPLE |		\
-			       _DD_NEW_TRI_UNFILLED |		\
-			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
-			       _DD_NEW_TRI_OFFSET |		\
-			       _DD_NEW_TRI_STIPPLE |		\
-			       _NEW_POLYGONSTIPPLE)
-
-
+extern void i810InitTriFuncs( GLcontext *ctx );
+extern void i810RasterPrimitive( GLcontext *ctx, GLenum rprim, GLuint hwprim );
 
 #endif

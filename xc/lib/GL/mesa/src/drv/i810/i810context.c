@@ -53,6 +53,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810tex.h"
 #include "i810span.h"
 #include "i810tris.h"
+#include "i810vb.h"
 #include "i810ioctl.h"
 
 
@@ -122,12 +123,6 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
    drm_i810_sarea_t *saPriv = 
       (drm_i810_sarea_t *)(((char*)sPriv->pSAREA) + sizeof(XF86DRISAREARec));
-   static int firsttime = 1;
-
-   if (firsttime) {
-      i810TrifuncInit();
-      firsttime = 0;
-   }
 
    imesa = (i810ContextPtr)Xcalloc(sizeof(i810Context), 1);
    if (!imesa) {
@@ -215,6 +210,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    i810InitExtensions( ctx );
    i810InitStateFuncs( ctx );
    i810InitTextureFuncs( ctx );
+   i810InitTriFuncs( ctx );
    i810InitSpanFuncs( ctx );
    i810InitIoctlFuncs( ctx );
    i810InitVB( ctx );

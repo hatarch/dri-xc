@@ -5,8 +5,6 @@
 
 extern void i810InitState( GLcontext *ctx );
 extern void i810InitStateFuncs( GLcontext *ctx );
-extern void i810RenderPrimitive( GLcontext *ctx, GLenum prim );
-extern void i810RasterPrimitive( GLcontext *ctx, GLenum rprim, GLuint hwprim );
 extern void i810PrintDirty( const char *msg, GLuint state );
 
 extern void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode );

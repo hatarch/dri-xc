@@ -379,8 +379,8 @@ static void i810PointSize( GLcontext *ctx, GLfloat sz )
  */
 
 static void i810ColorMask(GLcontext *ctx, 
-			    GLboolean r, GLboolean g, 
-			    GLboolean b, GLboolean a )
+			  GLboolean r, GLboolean g, 
+			  GLboolean b, GLboolean a )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint tmp = 0;
@@ -412,7 +412,8 @@ static void i810LightModelfv(GLcontext *ctx, GLenum pname,
    {            
       i810ContextPtr imesa = I810_CONTEXT( ctx );
       FALLBACK( imesa, I810_FALLBACK_SPECULAR, 
-		(ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR));
+		(ctx->Light.Enabled &&
+		 ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR));
    }
 }
 
@@ -586,67 +587,6 @@ static void i810Enable(GLcontext *ctx, GLenum cap, GLboolean state)
 
 
 
-/* System to flush dma and emit state changes based on the rasterized
- * primitive.
- */
-void i810RasterPrimitive( GLcontext *ctx, 
-			  GLenum rprim,
-			  GLuint hwprim )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLuint st1 = imesa->Setup[I810_CTXREG_ST1];
-   GLuint aa = imesa->Setup[I810_CTXREG_AA];
-   GLuint lcs = imesa->Setup[I810_CTXREG_LCS];
-
-   st1 &= ~ST1_ENABLE;
-   aa &= ~AA_ENABLE;
-
-   switch (rprim) {
-   case GL_TRIANGLES:
-      if (ctx->Polygon.StippleFlag)
-	 st1 |= ST1_ENABLE;
-      if (ctx->Polygon.SmoothFlag)
-	 aa |= AA_ENABLE;
-      break;
-   case GL_LINES:
-      lcs &= ~(LCS_LINEWIDTH_3_0|LCS_LINEWIDTH_0_5);
-      lcs |= imesa->LcsLineWidth;
-      if (ctx->Line.SmoothFlag) {
-	 aa |= AA_ENABLE;  
-	 lcs |= LCS_LINEWIDTH_0_5;
-      }
-      break;
-   case GL_POINTS:
-      lcs &= ~(LCS_LINEWIDTH_3_0|LCS_LINEWIDTH_0_5);
-      lcs |= imesa->LcsPointSize;
-      if (ctx->Point.SmoothFlag) {
-	 aa |= AA_ENABLE;      
-	 lcs |= LCS_LINEWIDTH_0_5;
-      }
-      break;
-   default:
-      return;
-   }
-
-   imesa->reduced_primitive = rprim;
-
-   if (st1 != imesa->Setup[I810_CTXREG_ST1] ||
-       aa != imesa->Setup[I810_CTXREG_AA] ||
-       lcs != imesa->Setup[I810_CTXREG_LCS])
-   {
-      I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
-      imesa->hw_primitive = hwprim;
-      imesa->Setup[I810_CTXREG_LCS] = lcs;
-      imesa->Setup[I810_CTXREG_ST1] = st1;
-      imesa->Setup[I810_CTXREG_AA] = aa;
-   }
-   else if (hwprim != imesa->hw_primitive) {
-      I810_STATECHANGE(imesa, 0);
-      imesa->hw_primitive = hwprim;
-   }
-}
-
-
 
 /* =============================================================
  */
@@ -707,14 +647,15 @@ static void i810CalcViewport( GLcontext *ctx )
    const GLfloat *v = ctx->Viewport._WindowMap.m;
    GLfloat *m = imesa->ViewportMatrix.m;
 
-   /* See also i810_translate_vertex.
+   /* See also i810_translate_vertex.  SUBPIXEL adjustments can be done
+    * via state vars, too.
     */
    m[MAT_SX] =   v[MAT_SX];
-   m[MAT_TX] =   v[MAT_TX] - .5;
+   m[MAT_TX] =   v[MAT_TX] + SUBPIXEL_X;
    m[MAT_SY] = - v[MAT_SY];
-   m[MAT_TY] = - v[MAT_TY] + imesa->driDrawable->h - .5;
-   m[MAT_SZ] =   v[MAT_SZ] * (1.0 / 0x10000);
-   m[MAT_TZ] =   v[MAT_TZ] * (1.0 / 0x10000);
+   m[MAT_TY] = - v[MAT_TY] + imesa->driDrawable->h + SUBPIXEL_Y;
+   m[MAT_SZ] =   v[MAT_SZ] * (1.0 / 0xffff);
+   m[MAT_TZ] =   v[MAT_TZ] * (1.0 / 0xffff);
 }
 
 static void i810Viewport( GLcontext *ctx, 
@@ -994,64 +935,12 @@ static void i810InvalidateState( GLcontext *ctx, GLuint new_state )
    I810_CONTEXT(ctx)->new_state |= new_state;
 }
 
-/* Handle rasterization fallbacks
- */
-void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
-{
-   GLcontext *ctx = imesa->glCtx;
-   GLuint oldfallback = imesa->Fallback;
-
-/*     fprintf(stderr, "%s old %x bit %x mode %d\n", __FUNCTION__, */
-/*  	   imesa->Fallback, bit, mode ); */
-
-   if (mode) {
-      imesa->Fallback |= bit;
-      if (oldfallback == 0) {
-	 I810_FIREVERTICES(imesa);
-/*  	 fprintf(stderr, "transition to swrast\n"); */
-	 ctx->Driver.PointsFunc = _swsetup_Points;
-	 ctx->Driver.LineFunc = _swsetup_Line;
-	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
-	 ctx->Driver.QuadFunc = _swsetup_Quad;
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-	 ctx->Driver.RenderStart = _swsetup_RenderStart;
-	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
-	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
-	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
-	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
-	 imesa->renderindex = ~0;
-      }
-   }
-   else {
-      imesa->Fallback &= ~bit;
-      if (oldfallback == bit) {
-	 _swrast_flush( ctx );
-/*  	 fprintf(stderr, "transition back to hwrast\n"); */
-	 ctx->Driver.RenderStart = i810RenderStart;
-	 ctx->Driver.RenderPrimitive = i810RenderPrimitive;
-	 ctx->Driver.RenderFinish = i810RenderFinish;
-	 ctx->Driver.BuildProjectedVertices = i810ValidateBuildProjVerts;
-	 imesa->new_state |= _I810_NEW_RENDERSTATE;
-      }
-   }
-}
 
 void i810InitStateFuncs(GLcontext *ctx)
 {
    /* Callbacks for internal Mesa events.
     */
    ctx->Driver.UpdateState = i810InvalidateState;
-   ctx->Driver.RenderStart = i810RenderStart;
-   ctx->Driver.RenderFinish = i810RenderFinish; 
-   ctx->Driver.RenderPrimitive = i810RenderPrimitive;
-   ctx->Driver.ResetLineStipple = _swrast_ResetLineStipple;
-   ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-   ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-   ctx->Driver.BuildProjectedVertices = i810ValidateBuildProjVerts;
 
    /* API callbacks
     */
@@ -1093,5 +982,4 @@ void i810InitStateFuncs(GLcontext *ctx)
    ctx->Driver.DrawPixels = _swrast_DrawPixels;
    ctx->Driver.ReadPixels = _swrast_ReadPixels;
    ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
-
 }
