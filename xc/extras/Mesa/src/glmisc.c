@@ -395,6 +395,9 @@ void gl_DrawBuffer( GLcontext *ctx, GLenum mode )
    if (MESA_VERBOSE & VERBOSE_API)
       fprintf(stderr, "glDrawBuffer %s\n", gl_lookup_enum_by_nr(mode));
 
+   if (ctx->Color.DrawBuffer == mode)
+      return;
+
    switch (mode) {
       case GL_AUX0:
       case GL_AUX1:
