@@ -63,6 +63,8 @@ typedef struct _DMXScreenInfo {
     Display      *display;
 
     Window        window;
+    int           x;
+    int           y;
     int           width;
     int           height;
     int           depth;

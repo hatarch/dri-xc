@@ -215,8 +215,8 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     dmxScreen->window =
 	XCreateWindow(dmxScreen->display, 
 		      DefaultRootWindow(dmxScreen->display),
-		      0,
-		      0,
+		      dmxScreen->x,
+		      dmxScreen->y,
 		      dmxScreen->width,
 		      dmxScreen->height,
 		      0,
