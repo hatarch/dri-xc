@@ -135,9 +135,6 @@ static Bool TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen);
 /* Change screensaver state */
 static Bool TDFXSaveScreen(ScreenPtr pScreen, Bool unblank);
 
-/* Allow mode switching */
-Bool TDFXSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
-
 /* Cleanup server private data */
 static void TDFXFreeScreen(int scrnIndex, int flags);
 
@@ -280,6 +277,7 @@ static const char *driSymbols[] = {
     "GlxSetVisualConfigs",
     NULL
 };
+
 #endif
 
 #ifdef XFree86LOADER
@@ -555,6 +553,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   pTDFX = TDFXPTR(pScrn);
 
   pTDFX->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
+
   if (pTDFX->pEnt->location.type != BUS_PCI) return FALSE;
 
   if (xf86LoadSubModule(pScrn, "int10")) {
@@ -715,15 +714,12 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
     from = X_CONFIG;
   }
 
-  xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
-	     pScrn->videoRam);
-  pTDFX->FbMapSize = pScrn->videoRam*1024;
+  /* Multiple by two because tiled access requires more address space */
+  pTDFX->FbMapSize = pScrn->videoRam*1024*2;
+  xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte Mapping %d kByte\n",
+	     pScrn->videoRam, pTDFX->FbMapSize/1024);
 
-  /*
-   * If the driver can do gamma correction, it should call xf86SetGamma()
-   * here.
-   */
-  
+  /* Since we can do gamma correction, we call xf86SetGamma */
   {
     Gamma zeros = {0.0, 0.0, 0.0};
     
@@ -1387,6 +1383,129 @@ TDFXLoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
   }
 }
 
+#define TILE_WIDTH 128
+#define TILE_HEIGHT 32
+
+static int
+calcBufferStride(int xres, Bool tiled)
+{
+  int strideInTiles;
+
+  if (tiled == TRUE) {
+    /* Calculate tile width stuff */
+    strideInTiles = (xres << 1) >> 7;
+    if ((xres << 1) & (TILE_WIDTH - 1))
+      strideInTiles++;
+    
+    return (strideInTiles * TILE_WIDTH);
+
+  } else {
+    return (xres << 1);
+  }
+} /* calcBufferStride */
+
+static int
+calcBufferHeightInTiles(int yres)
+{
+  int heightInTiles;            /* Height of buffer in tiles */
+
+
+  /* Calculate tile height stuff */
+  heightInTiles = yres >> 5;
+  
+  if (yres & (TILE_HEIGHT - 1))
+    heightInTiles++;
+
+  return heightInTiles;
+
+} /* calcBufferHeightInTiles */
+
+static int
+calcBufferSizeInTiles(int xres, int yres) {
+  int bufSizeInTiles;           /* Size of buffer in tiles */
+
+  bufSizeInTiles =
+    calcBufferHeightInTiles(yres) * (calcBufferStride(xres, TRUE) >> 7);
+
+  return bufSizeInTiles;
+
+} /* calcBufferSizeInTiles */
+
+static int
+calcBufferSize(int xres, int yres, Bool tiled)
+{
+  int stride, height, bufSize;
+
+  if (tiled) {
+    stride = calcBufferStride(xres, tiled);
+    height = TILE_HEIGHT * calcBufferHeightInTiles(yres);
+  } else {
+    stride = xres << 1;
+    height = yres;
+  }
+
+  bufSize = stride * height;
+  
+  return bufSize;
+
+} /* calcBufferSize */
+
+static void allocateMemory(ScrnInfoPtr pScrn) {
+  TDFXPtr pTDFX;
+  int memRemaining, texSize, fifoSize, screenSizeInTiles;
+
+  pTDFX = TDFXPTR(pScrn);
+  pTDFX->stride = pScrn->displayWidth*pTDFX->cpp;
+
+  /* Layout the memory.  Start with all the ram */
+  memRemaining=pScrn->videoRam<<10;
+  /* Remove the cursor space */
+  memRemaining-=4096;
+  /* Remove the main screen and offscreen pixmaps */
+  memRemaining-=pTDFX->stride*(pScrn->virtualY+128);
+  /* Remove one scanline for page alignment */
+  memRemaining-=4095;
+  /* Remove the back and Z buffers */
+  screenSizeInTiles=calcBufferSize(pScrn->virtualX, pScrn->virtualY, TRUE);
+  memRemaining-=screenSizeInTiles*2;
+
+  /* Give all the rest to textures, rounded down to a page */
+  texSize=memRemaining&~0xFFF;
+
+  /* Make sure fifo has CMDFIFO_PAGES<fifoSize<255 pages */
+  if (memRemaining-texSize<CMDFIFO_PAGES<<12)
+    texSize=(memRemaining-(CMDFIFO_PAGES<<12))&~0xFFF;
+  /* Fifo uses the remaining space up to 255 pages */
+  fifoSize = (memRemaining-texSize)&~0xFFF;
+  if (fifoSize>255<<12) fifoSize=255<<12;
+
+  /* Assign the variables */
+  /* Cursor */
+  pTDFX->cursorOffset=0; /* Size 1024 bytes */
+
+  /* Point the fifo at the first page */
+  pTDFX->fifoOffset = 4096;
+  pTDFX->fifoSize = fifoSize;
+
+  /* Textures */
+  pTDFX->texOffset = pTDFX->fifoOffset+fifoSize;
+  pTDFX->texSize = texSize;
+
+  /* Frame buffer */
+  pTDFX->fbOffset=pTDFX->texOffset+pTDFX->texSize;
+
+  /* Back buffer */
+  pTDFX->backOffset=pTDFX->fbOffset+(pScrn->virtualY+128)*pTDFX->stride;
+  /* Round off to a page */
+  pTDFX->backOffset=(pTDFX->backOffset+4095)&~0xFFF;
+
+  /* Depth buffer */
+  pTDFX->depthOffset=pTDFX->backOffset+screenSizeInTiles;
+
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Textures Memory %0.02f MB\n",
+	     (float)texSize/1024.0/1024.0);
+}
+
 static Bool
 TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   ScrnInfoPtr pScrn;
@@ -1403,8 +1522,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   hwp = VGAHWPTR(pScrn);
 
   if (!TDFXMapMem(pScrn)) return FALSE;
-  pScrn->memPhysBase = (int)pTDFX->FbBase;
-  pTDFX->lowMemLoc=0;
+  pScrn->memPhysBase = (int)pTDFX->LinearAddr;
 
   if (!pTDFX->usePIO) {
     TDFXSetMMIOAccess(pTDFX);
@@ -1414,9 +1532,8 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     vgaHWGetIOBase(hwp);
   }
   if (!vgaHWMapMem(pScrn)) return FALSE;
-  pTDFX->stride = pScrn->displayWidth*pTDFX->cpp;
 
-  TDFXCursorGrabMemory(pScreen);
+  allocateMemory(pScrn);
 
 #ifdef PROP_3DFX
   if (!TDFXInitPrivate(pScreen)) {
@@ -1427,15 +1544,12 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   pTDFX->sync=TDFXSync;
 #endif
 
-  pTDFX->lowMemLoc=((pTDFX->lowMemLoc+pTDFX->stride-1)/pTDFX->stride)*pTDFX->stride; 
-  pTDFX->fbOffset=pTDFX->lowMemLoc;
   maxy=pScrn->virtualY+128;
   MemBox.y1 = pScrn->virtualY;
   MemBox.x1 = 0;
   MemBox.x2 = pScrn->displayWidth;
   MemBox.y2 = maxy;
 
-  pTDFX->lowMemLoc += maxy*pTDFX->stride;
   pTDFX->maxClip=((pScrn->virtualX+1)&0xFFF) | (((maxy+1)&0xFFF)<<16);
 
   TDFXSave(pScrn);
@@ -1646,8 +1760,8 @@ static void
 TDFXLeaveVT(int scrnIndex, int flags) {
   ScrnInfoPtr pScrn;
   vgaHWPtr hwp;
-#ifdef XF86DRI
   ScreenPtr pScreen;
+#ifdef XF86DRI
   TDFXPtr pTDFX;
 #endif
 
@@ -1656,10 +1770,10 @@ TDFXLeaveVT(int scrnIndex, int flags) {
   hwp=VGAHWPTR(pScrn);
   TDFXRestore(pScrn);
   vgaHWLock(hwp);
+  pScreen = screenInfo.screens[scrnIndex];
 #ifdef XF86DRI
   pTDFX = TDFXPTR(pScrn);
   if (pTDFX->directRenderingEnabled) {
-    pScreen = screenInfo.screens[scrnIndex];
     DRILock(pScreen);
   }
 #endif

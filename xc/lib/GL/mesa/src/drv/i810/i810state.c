@@ -211,7 +211,7 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
    imesa->Setup[I810_CTXREG_SCI2] = (y2<<16)|x2;
 
 
-   i810Ctx->reg_dirty |= ((1<<I810_CTXREG_SCI0) |
+   imesa->reg_dirty |= ((1<<I810_CTXREG_SCI0) |
 			  (1<<I810_CTXREG_SCI1) |
 			  (1<<I810_CTXREG_SCI2));
 }
@@ -670,6 +670,8 @@ void i810DDInitState( i810ContextPtr imesa )
 
 void i810DDUpdateState( GLcontext *ctx )
 {
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+
    if (ctx->NewState & INTERESTED) {
       i810FinishPrimitive();
       i810DDChooseRenderState(ctx);  
@@ -678,8 +680,8 @@ void i810DDUpdateState( GLcontext *ctx )
    
    /* TODO: stop mesa from clobbering these.
     */
-   ctx->Driver.PointsFunc=i810Ctx->PointsFunc;
-   ctx->Driver.LineFunc=i810Ctx->LineFunc;
-   ctx->Driver.TriangleFunc=i810Ctx->TriangleFunc;
-   ctx->Driver.QuadFunc=i810Ctx->QuadFunc;
+   ctx->Driver.PointsFunc=imesa->PointsFunc;
+   ctx->Driver.LineFunc=imesa->LineFunc;
+   ctx->Driver.TriangleFunc=imesa->TriangleFunc;
+   ctx->Driver.QuadFunc=imesa->QuadFunc;
 }

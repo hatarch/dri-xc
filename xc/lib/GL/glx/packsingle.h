@@ -48,7 +48,10 @@
     xGLXSingleReq *req
 
 #define __GLX_SINGLE_LOAD_VARIABLES() \
-    pc = gc->pc
+    pc = gc->pc;           \
+    (void) pixelHeaderPC;  \
+    (void) compsize;       \
+    (void) cmdlen
 
 /* Start a single command */
 #define __GLX_SINGLE_BEGIN(opcode,bytes)	   \

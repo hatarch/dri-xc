@@ -1,4 +1,3 @@
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -180,8 +179,8 @@
  */
 #if CLIP_HACK
    {
-      GLint w = ctx->Buffer->Width;
-      GLint h = ctx->Buffer->Height;
+      GLint w = ctx->DrawBuffer->Width;
+      GLint h = ctx->DrawBuffer->Height;
       if ((x0==w) | (x1==w)) {
          if ((x0==w) & (x1==w))
            return;
@@ -253,7 +252,7 @@
       ystep = -1;
 #endif
 #if INTERP_Z
-      zPtrYstep = -ctx->Buffer->Width * ((GLint)sizeof(GLdepth));
+      zPtrYstep = -ctx->DrawBuffer->Width * ((GLint)sizeof(GLdepth));
 #endif
 #ifdef PIXEL_ADDRESS
       pixelYstep = BYTES_PER_ROW;
@@ -264,7 +263,7 @@
       ystep = 1;
 #endif
 #if INTERP_Z
-      zPtrYstep = ctx->Buffer->Width * ((GLint)sizeof(GLdepth));
+      zPtrYstep = ctx->DrawBuffer->Width * ((GLint)sizeof(GLdepth));
 #endif
 #ifdef PIXEL_ADDRESS
       pixelYstep = -(BYTES_PER_ROW);

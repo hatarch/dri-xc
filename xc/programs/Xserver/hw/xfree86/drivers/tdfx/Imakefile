@@ -14,6 +14,7 @@ DRISRCS = tdfx_dri.c
 DRIOBJS = tdfx_dri.o
 DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri
 DRIDEFINES = $(GLX_DEFINES)
+#endif
 
 #
 # Uncomment these only if you have the proprietary sources
@@ -21,7 +22,6 @@ DRIDEFINES = $(GLX_DEFINES)
 PRIVSRCS = tdfx_priv.c
 PRIVOBJS = tdfx_priv.o
 PRIVDEFINES = -DPROP_3DFX
-#endif
 
 SRCS = tdfx_driver.c tdfx_io.c tdfx_hwcurs.c tdfx_accel.c \
 	tdfx_dga.c $(DRISRCS) $(PRIVSRCS)

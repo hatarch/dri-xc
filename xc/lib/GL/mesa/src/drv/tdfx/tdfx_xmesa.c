@@ -172,7 +172,13 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
   c->private = (void *)cPriv;
 
   cPriv->glVis=v->gl_visual;
-  cPriv->glBuffer=gl_create_framebuffer(v->gl_visual);
+  cPriv->glBuffer=gl_create_framebuffer(v->gl_visual,
+                                        GL_FALSE,  /* software depth buffer? */
+                                        v->gl_visual->StencilBits > 0,
+                                        v->gl_visual->AccumBits > 0,
+                                        v->gl_visual->AlphaBits > 0
+                                        );
+
   cPriv->screen_width=sPriv->width;
   cPriv->screen_height=sPriv->height;
 
@@ -204,6 +210,10 @@ void XMesaDestroyContext(XMesaContext c)
     gl_destroy_context(cPriv->glCtx);
     gl_destroy_framebuffer(cPriv->glBuffer);
   }
+  if (c==gCC) {
+    gCC=0;
+    gCCPriv=0;
+  }
 }
 
 XMesaBuffer XMesaCreateWindowBuffer(XMesaVisual v, XMesaWindow w,
@@ -225,6 +235,11 @@ void XMesaDestroyBuffer(XMesaBuffer b)
 void XMesaSwapBuffers(XMesaBuffer b)
 {
   FxI32 result;
+#ifdef STATS
+  int stalls;
+  extern int texSwaps;
+  static int prevStalls=0;
+#endif
   /*
   ** NOT_DONE: This assumes buffer is currently bound to a context.
   ** This needs to be able to swap buffers when not currently bound.
@@ -234,6 +249,17 @@ void XMesaSwapBuffers(XMesaBuffer b)
   FLUSH_VB( gCCPriv->glCtx, "swap buffers" );
 
   if (gCCPriv->haveDoubleBuffer) {
+#ifdef STATS
+    stalls=grFifoGetStalls();
+    if (stalls!=prevStalls) {
+      fprintf(stderr, "%d stalls occurred\n", stalls-prevStalls);
+      prevStalls=stalls;
+    }
+    if (texSwaps) {
+      fprintf(stderr, "%d texture swaps occurred\n", texSwaps);
+      texSwaps=0;
+    }
+#endif
     FX_grDRIBufferSwap(gCCPriv->swapInterval);
     do {
       result=FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
@@ -244,29 +270,33 @@ void XMesaSwapBuffers(XMesaBuffer b)
   }
 }
 
+GLboolean XMesaUnbindContext(XMesaContext c)
+{
+  if (c && c==gCC && gCCPriv) FX_grGlideGetState((GrState*)gCCPriv->state);
+  return GL_TRUE;
+}
+
 GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 {
   __DRIdrawablePrivate *driDrawPriv;
 
   if (c) {
     if (c==gCC) return GL_TRUE;
-    if (gCCPriv) FX_grGlideGetState((GrState*)gCCPriv->state);
     gCC     = c;
     gCCPriv = (tdfxContextPrivate *)c->private;
 
-    fprintf(stderr, "Make current\n");
     driDrawPriv = gCC->driContextPriv->driDrawablePriv;
     if (!gCCPriv->initDone) {
-      gCCPriv->width=driDrawPriv->w;
-      gCCPriv->height=driDrawPriv->h;
       if (!tdfxInitHW(c)) return GL_FALSE;
-      /* Zap the width to force XMesaWindowMoved to execute */
       gCCPriv->width=0;
+      XMesaWindowMoved();
+      FX_grGlideGetState((GrState*)gCCPriv->state);
+    } else {
+      FX_grSstSelect(gCCPriv->board);
+      FX_grGlideSetState((GrState*)gCCPriv->state);
+      XMesaWindowMoved();
     }
-    FX_grSstSelect(gCCPriv->board);
-    XMesaWindowMoved();
 
-    FX_grGlideSetState((GrState*)gCCPriv->state);
     gl_make_current(gCCPriv->glCtx, gCCPriv->glBuffer);
     fxSetupDDPointers(gCCPriv->glCtx);
     if (!gCCPriv->glCtx->Viewport.Width)
@@ -319,6 +349,7 @@ XMesaWindowMoved() {
   }
 }
 
+/* This is called from within the LOCK_HARDWARE routine */
 void XMesaUpdateState(int windowMoved) {
   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
@@ -329,12 +360,18 @@ void XMesaUpdateState(int windowMoved) {
     grDRIImportFifo(saPriv->fifoPtr, saPriv->fifoRead);
   }
   if (saPriv->ctxOwner!=dPriv->driContextPriv->hHWContext) {
-    grDRIInvalidateAll();
-    /* This shouldn't be needed if the state is reset by Glide */
-    /* FX_grConstantColorValue_NoLock(FXCOLOR4(&gCCPriv->constColor)); */
+    /* This sequence looks a little odd. Glide mirrors the state, and
+       when you get the state you are forcing the mirror to be up to
+       date, and then getting a copy from the mirror. You can then force
+       that state onto the hardware when you set the state. */
+    void *state;
+    state=malloc(FX_grGetInteger_NoLock(FX_GLIDE_STATE_SIZE));
+    FX_grGlideGetState_NoLock(state);
+    FX_grGlideSetState_NoLock(state);
+    free(state);
   }
   if (saPriv->texOwner!=dPriv->driContextPriv->hHWContext) {
-    fxTMRestoreTextures(gCCPriv);
+    fxTMRestoreTextures_NoLock(gCCPriv);
   }
   if (windowMoved)
     XMesaWindowMoved();
@@ -351,5 +388,21 @@ void XMesaSetSAREA() {
   grDRIResetSAREA();
   /* fprintf(stderr, "Out FifoPtr=%d FifoRead=%d\n", saPriv->fifoPtr, saPriv->fifoRead); */
 }
+
+
+extern void _register_gl_extensions(void); /* silence compiler warning */
+
+void _register_gl_extensions(void)
+{
+   /* Here is where the 3Dfx driver would register new extensions
+    * with libGL.so.
+    * This function is called as soon as the driver object is dlopened.
+    */
+#if 0
+   /* really, the return code should be checked */
+   _glapi_add_entrypoint("glFooBarEXT", _gloffset_FooBarEXT);
+#endif
+}
+
 
 #endif

@@ -23,7 +23,6 @@
 ** $SGI$
 */
 
-#define NEED_GL_FUNCS_WRAPPED
 #include "glxclient.h"
 
 /*
@@ -53,7 +52,10 @@
 
 #define __GLX_LOAD_VARIABLES()	   \
     gc = __glXGetCurrentContext(); \
-    pc = gc->pc
+    pc = gc->pc;                   \
+    (void) pixelHeaderPC;          \
+    (void) compsize;               \
+    (void) cmdlen
 
 /*
 ** Variable sized command support macro.  This macro is used by calls

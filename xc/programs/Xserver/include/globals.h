@@ -40,8 +40,8 @@ extern Bool DPMSDisabledSwitch;
 extern Bool DPMSCapableFlag;
 #endif
 
-#ifdef PANORAMIX
 extern Bool noPanoramiXExtension;
+#ifdef PANORAMIX
 extern Bool PanoramiXMapped;
 extern Bool PanoramiXVisibilityNotifySent;
 extern Bool PanoramiXWindowExposureSent;

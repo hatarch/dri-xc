@@ -56,7 +56,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
   case 32:
     break;
   case 16:
-    numConfigs = 4;
+    numConfigs = 2;
 
     if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
 						   numConfigs))) {
@@ -76,29 +76,24 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
     for (i=0; i<numConfigs; i++) 
       pTDFXConfigPtrs[i] = &pTDFXConfigs[i];
 
-    /* config 0: db=FALSE, depth=0
-       config 1: db=FALSE, depth=16
-       config 2: db=TRUE, depth=0;
-       config 3: db=TRUE, depth=16
-    */
     pConfigs[0].vid = -1;
     pConfigs[0].class = -1;
     pConfigs[0].rgba = TRUE;
-    pConfigs[0].redSize = 8;
-    pConfigs[0].greenSize = 8;
-    pConfigs[0].blueSize = 8;
-    pConfigs[0].redMask =   0x00FF0000;
-    pConfigs[0].greenMask = 0x0000FF00;
-    pConfigs[0].blueMask =  0x000000FF;
+    pConfigs[0].redSize = 5;
+    pConfigs[0].greenSize = 6;
+    pConfigs[0].blueSize = 5;
+    pConfigs[0].redMask = 0x0000F800;
+    pConfigs[0].greenMask = 0x000007E0;
+    pConfigs[0].blueMask = 0x0000001F;
     pConfigs[0].alphaMask = 0;
     pConfigs[0].accumRedSize = 0;
     pConfigs[0].accumGreenSize = 0;
     pConfigs[0].accumBlueSize = 0;
     pConfigs[0].accumAlphaSize = 0;
-    pConfigs[0].doubleBuffer = FALSE;
+    pConfigs[0].doubleBuffer = TRUE;
     pConfigs[0].stereo = FALSE;
     pConfigs[0].bufferSize = 16;
-    pConfigs[0].depthSize = 0;
+    pConfigs[0].depthSize = 16;
     pConfigs[0].stencilSize = 0;
     pConfigs[0].auxBuffers = 0;
     pConfigs[0].level = 0;
@@ -113,12 +108,12 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
     pConfigs[1].vid = -1;
     pConfigs[1].class = -1;
     pConfigs[1].rgba = TRUE;
-    pConfigs[1].redSize = 8;
-    pConfigs[1].greenSize = 8;
-    pConfigs[1].blueSize = 8;
-    pConfigs[1].redMask = 0x00FF0000;
-    pConfigs[1].greenMask = 0x0000FF00;
-    pConfigs[1].blueMask = 0x000000FF;
+    pConfigs[1].redSize = 5;
+    pConfigs[1].greenSize = 6;
+    pConfigs[1].blueSize = 5;
+    pConfigs[1].redMask = 0x0000F800;
+    pConfigs[1].greenMask = 0x000007E0;
+    pConfigs[1].blueMask = 0x0000001F;
     pConfigs[1].alphaMask = 0;
     pConfigs[1].accumRedSize = 0;
     pConfigs[1].accumGreenSize = 0;
@@ -139,63 +134,6 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
     pConfigs[1].transparentAlpha = 0;
     pConfigs[1].transparentIndex = 0;
 
-    pConfigs[2].vid = -1;
-    pConfigs[2].class = -1;
-    pConfigs[2].rgba = TRUE;
-    pConfigs[2].redSize = 8;
-    pConfigs[2].greenSize = 8;
-    pConfigs[2].blueSize = 8;
-    pConfigs[2].redMask = 0x00FF0000;
-    pConfigs[2].greenMask = 0x0000FF00;
-    pConfigs[2].blueMask = 0x000000FF;
-    pConfigs[2].alphaMask = 0;
-    pConfigs[2].accumRedSize = 0;
-    pConfigs[2].accumGreenSize = 0;
-    pConfigs[2].accumBlueSize = 0;
-    pConfigs[2].accumAlphaSize = 0;
-    pConfigs[2].doubleBuffer = TRUE;
-    pConfigs[2].stereo = FALSE;
-    pConfigs[2].bufferSize = 16;
-    pConfigs[2].depthSize = 0;
-    pConfigs[2].stencilSize = 0;
-    pConfigs[2].auxBuffers = 0;
-    pConfigs[2].level = 0;
-    pConfigs[2].visualRating = 0;
-    pConfigs[2].transparentPixel = 0;
-    pConfigs[2].transparentRed = 0;
-    pConfigs[2].transparentGreen = 0;
-    pConfigs[2].transparentBlue = 0;
-    pConfigs[2].transparentAlpha = 0;
-    pConfigs[2].transparentIndex = 0;
-
-    pConfigs[3].vid = -1;
-    pConfigs[3].class = -1;
-    pConfigs[3].rgba = TRUE;
-    pConfigs[3].redSize = 8;
-    pConfigs[3].greenSize = 8;
-    pConfigs[3].blueSize = 8;
-    pConfigs[3].redMask = 0x00FF0000;
-    pConfigs[3].greenMask = 0x0000FF00;
-    pConfigs[3].blueMask = 0x000000FF;
-    pConfigs[3].alphaMask = 0;
-    pConfigs[3].accumRedSize = 0;
-    pConfigs[3].accumGreenSize = 0;
-    pConfigs[3].accumBlueSize = 0;
-    pConfigs[3].accumAlphaSize = 0;
-    pConfigs[3].doubleBuffer = TRUE;
-    pConfigs[3].stereo = FALSE;
-    pConfigs[3].bufferSize = 16;
-    pConfigs[3].depthSize = 16;
-    pConfigs[3].stencilSize = 0;
-    pConfigs[3].auxBuffers = 0;
-    pConfigs[3].level = 0;
-    pConfigs[3].visualRating = 0;
-    pConfigs[3].transparentPixel = 0;
-    pConfigs[3].transparentRed = 0;
-    pConfigs[3].transparentGreen = 0;
-    pConfigs[3].transparentBlue = 0;
-    pConfigs[3].transparentAlpha = 0;
-    pConfigs[3].transparentIndex = 0;
     break;
   }
   pTDFX->numVisualConfigs = numConfigs;
@@ -211,6 +149,14 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   DRIInfoPtr pDRIInfo;
   TDFXDRIPtr pTDFXDRI;
+
+#if XFree86LOADER
+    /* Check that the GLX, DRI, and DRM modules have been loaded by testing
+       for canonical symbols in each module. */
+    if (!LoaderSymbol("GlxSetVisualConfigs")) return FALSE;
+    if (!LoaderSymbol("DRIScreenInit"))       return FALSE;
+    if (!LoaderSymbol("drmAvailable"))        return FALSE;
+#endif
 
   pDRIInfo = DRICreateInfoRec();
   if (!pDRIInfo) return FALSE;
@@ -281,14 +227,14 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pTDFXDRI->regsSize=TDFXIOMAPSIZE;
   if (drmAddMap(pTDFX->drmSubFD, (drmHandle)pTDFX->MMIOAddr, 
 		pTDFXDRI->regsSize, DRM_REGISTERS, 0, &pTDFXDRI->regs)<0) {
-    DRICloseScreen(pScreen);
+    TDFXDRICloseScreen(pScreen);
     return FALSE;
   }
   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
 	       pTDFXDRI->regs);
 
   if (!(TDFXInitVisualConfigs(pScreen))) {
-    DRICloseScreen(pScreen);
+    TDFXDRICloseScreen(pScreen);
     return FALSE;
   }
   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
@@ -344,10 +290,8 @@ TDFXDRIFinishScreenInit(ScreenPtr pScreen)
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   TDFXDRIPtr pTDFXDRI;
-  int size;
 
   pTDFX->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
-  /* pTDFX->pDRIInfo->driverSwapMethod = DRI_SERVER_SWAP; */
 
   pTDFXDRI=(TDFXDRIPtr)pTDFX->pDRIInfo->devPrivate;
   pTDFXDRI->deviceID=pTDFX->PciInfo->chipType;
@@ -356,16 +300,13 @@ TDFXDRIFinishScreenInit(ScreenPtr pScreen)
   pTDFXDRI->mem=pScrn->videoRam*1024;
   pTDFXDRI->cpp=pTDFX->cpp;
   pTDFXDRI->stride=pTDFX->stride;
-#ifdef PROP_3DFX
-  TDFXFillPrivateDRI(pTDFX, pTDFXDRI);
-#endif
+  pTDFXDRI->fifoOffset=pTDFX->fifoOffset;
+  pTDFXDRI->fifoSize=pTDFX->fifoSize;
   pTDFXDRI->textureOffset=pTDFX->texOffset;
   pTDFXDRI->textureSize=pTDFX->texSize;
   pTDFXDRI->fbOffset=pTDFX->fbOffset;
-  pTDFXDRI->backOffset=pTDFX->backOffset=(pTDFX->lowMemLoc+4095)&~0xFFF;
-  size=2*pScrn->virtualX*pScrn->virtualY;
-  pTDFXDRI->depthOffset=pTDFX->depthOffset=(pTDFXDRI->backOffset+size+4095)&~0xFFF;
-
+  pTDFXDRI->backOffset=pTDFX->backOffset;
+  pTDFXDRI->depthOffset=pTDFX->depthOffset;
   return DRIFinishScreenInit(pScreen);
 }
 
@@ -429,7 +370,7 @@ TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
   BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
   DDXPointPtr pptTmp, pptNew1, pptNew2;
   int xdir, ydir;
-  int dx, dy, w, h;
+  int dx, dy, x, y, w, h;
   DDXPointPtr pptSrc;
 
   pbox = REGION_RECTS(prgnSrc);
@@ -521,12 +462,32 @@ TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
   while (nbox--) {
     w=pbox->x2-pbox->x1+1;
     h=pbox->y2-pbox->y1+1;
+
+    /* Unlike XAA, we don't get handed clipped values */
+    if (pbox->x1+dx<0) {
+      x=-dx;
+      w-=x-pbox->x1;
+    } else {
+      if (pbox->x1+dx+w>pScrn->virtualX) {
+        x=pScrn->virtualX-dx-w-1;
+        w-=pbox->x1-x;
+      } else x=pbox->x1;
+    }
+    if (pbox->y1+dy<0) {
+      y=-dy;
+      h-=y-pbox->y1;
+    } else {
+      if (pbox->y1+dy+h>pScrn->virtualY) {
+        y=pScrn->virtualY-dy-h-1;
+        h-=pbox->y1-y;
+      } else y=pbox->y1;
+    }
+    if (w<0 || h<0 || x>pScrn->virtualX || y>pScrn->virtualY) continue;
+
     TDFXSelectBuffer(pTDFX, TDFX_BACK);
-    TDFXSubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
-				     pbox->x1+dx, pbox->y1+dy, w, h);
+    TDFXSubsequentScreenToScreenCopy(pScrn, x, y, x+dx, y+dy, w, h);
     TDFXSelectBuffer(pTDFX, TDFX_DEPTH);
-    TDFXSubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
-				     pbox->x1+dx, pbox->y1+dy, w, h);
+    TDFXSubsequentScreenToScreenCopy(pScrn, x, y, x+dx, y+dy, w, h);
     pbox++;
   }
   TDFXSelectBuffer(pTDFX, TDFX_FRONT);

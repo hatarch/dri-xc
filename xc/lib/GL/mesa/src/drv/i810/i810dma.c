@@ -57,7 +57,6 @@
  * loaded on the client.
  */
 void i810ServerDmaFlush( int wait );
-void (*i810DoDmaFlush)( int ) = i810ServerDmaFlush;
 GLuint i810ActiveDmaBuffer = 0;	
 
 
@@ -81,63 +80,6 @@ int I810_DEBUG = (0
 static void delay( void ) {
 }
 
-
-/* Duplicates code in i810_accel.c, but which was declared static...
- */
-void I810WaitLpRing( int n )
-{
-	int j = 0;
-
-	if (I810_DEBUG & DEBUG_VERBOSE_RING)
-		fprintf(stderr, "I810WaitLpRing %d\n", n);
-
-	while (I810LpRing.space < n) 
-	{
-		I810LpRing.head = INREG(I810LpRing.base_reg + RING_HEAD);
-		I810LpRing.head &= HEAD_ADDR;
-
-		I810LpRing.space = I810LpRing.head - (I810LpRing.tail + 8);
-		if (I810LpRing.space < 0) 
-			I810LpRing.space += I810LpRing.mem.Size;
-		
-		if (++j > 500) {
-			int i;
-			for (i = 0 ; i<10000 ; i++)
-				delay();
-		}
-		
-		if (j > 5000) {
-			I810PrintErrorState(); 
-			fprintf(stderr, "space: %d wanted %d\n", 
-				I810LpRing.space, n );
-
-			I810FrameBufferLocked = 0;
-			FatalError("lockup in i810dma.c\n"); 
-		}
-	}
-}
-
-
-/* Duplicates code in i810_accel.c, but which was declared static...
- */
-void I810Sync( void ) 
-{
-	if (I810_DEBUG)
-		fprintf(stderr, "I810Sync\n");
-
-	if (I810LpRing.head == I810LpRing.tail && I810LpRing.space) 
-		return;
-
-	{
-		BEGIN_LP_RING(2);   
-		OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
-		OUT_RING( 0 );		/* pad to quadword */
-		ADVANCE_LP_RING();
-	}
-		
-	I810WaitLpRing( I810LpRing.mem.Size - 8 );	
-	I810LpRing.space = I810LpRing.mem.Size - 8;			
-}
 
 
 int i810WaitForDmaCompletion( void ) 
@@ -169,37 +111,6 @@ int i810WaitForDmaCompletion( void )
 	return 1;
 }
 
-int i810WaitForDmaBuffer( int buffer_id ) 
-{
-	int start, end;
-
-	if (I810LpRing.head == I810LpRing.tail && I810LpRing.space) 
-		return 0;
-
-	start = i810_usec();
-	I810LpRing.head = INREG(I810LpRing.base_reg + RING_HEAD);
-	end = i810_usec();
-
-	if (start + 100 < end)
-		fprintf(stderr, "INREG in WaitForDma: %d usec\n", end - start);
-
-	I810LpRing.head &= HEAD_ADDR;
-	I810LpRing.space = I810LpRing.head - (I810LpRing.tail + 8);
-	if (I810LpRing.space < 0) 
-		I810LpRing.space += I810LpRing.mem.Size;
-
-	if (I810LpRing.head == I810LpRing.tail) 
-		return 0;
-
-	start = i810_usec();
-  	I810Sync(); 
-	end = i810_usec();
-
-	if (start + 200 < end)
-		fprintf(stderr, "Sync in WaitForDma: %d usec\n", end - start);
-
-	return 1;
-}
 
 
 /*
@@ -217,16 +128,6 @@ void i810DmaResetBuffer( void ) {
 
 	if (i810glx.dma_buffer_age < i810glx.dma_buffer->texture_age) 
 		i810glx.dma_buffer_age = i810glx.dma_buffer->texture_age; 
-
-
-	/* This is required because each dma buffer is finished by a
-	 * return to 2d state, as expected by the X server.  Could
-	 * alternately do the stuff to make the fallback inside the
-	 * signal handler, but this way is nicer if we ever support
-	 * multiple direct clients.
-	 */
-/*  	if (i810Ctx)  */
-/*  		i810Ctx->new_state |= I810_NEW_CONTEXT; */
 }
 
 
@@ -270,11 +171,6 @@ void i810FlushRealDma( void ) {
 		GLuint end = MIN2(start + MAX_BATCH, i810glx.dma_buffer->head);
 		
 		BEGIN_LP_RING(4);
-
-/*  		if (I810_DEBUG & DEBUG_VERBOSE_RING) */
-if (0)
-			fprintf(stderr, "Fire: start: %x end: %x\n", start,end);
-
 		OUT_RING( CMD_OP_BATCH_BUFFER );
 		OUT_RING( (ofs + start) | BB1_PROTECTED );
 		OUT_RING( (ofs + end) - 4 );
@@ -366,7 +262,7 @@ void i810DmaFlush( void ) {
 	if ( i810Ctx && i810Ctx->CurrentTex1Obj ) 
 		i810Ctx->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
 		
-	i810DoDmaFlush( 0 );
+	i810ServerDmaFlush( 0 );
 }
 
 
@@ -375,7 +271,7 @@ void i810DmaFlush( void ) {
  */
 void i810DmaFinish( void ) {
 	i810FinishPrimitive();
-	i810DoDmaFlush( 1 );
+	i810ServerDmaFlush( 1 );
 
 	i810glx.dma_buffer_age = ++i810glx.current_texture_age;
   
@@ -422,14 +318,6 @@ void i810DmaOverflow( int newDwords ) {
 	/* flush all the current commands so we will have another
            empty buffer */
 	i810DmaFlush();
-
-	/* Overflow can happen anywhere, so normal update mechanisms
-	 * aren't sufficient.
-	if (i810Ctx) {
-		i810Ctx->new_state |= I810_NEW_CONTEXT;
-		i810DDUpdateHwState( i810Ctx->gl_ctx );
-	}
-	 */
 
 	i810glx.c_overflows++;
 
