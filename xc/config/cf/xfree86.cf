@@ -658,7 +658,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define GlxCoreLibDefines /**/
 #  endif
 
-#  if defined(SparcArchitecture) || defined(AlphaArchitecture)
+#  if defined(SparcArchitecture)
 #    define GlxArchDefines -D__GLX_ALIGN64
 #  else
 #    define GlxArchDefines /**/
