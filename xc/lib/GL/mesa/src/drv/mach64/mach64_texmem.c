@@ -62,7 +62,7 @@ void mach64DestroyTexObj( mach64ContextPtr mmesa, mach64TexObjPtr t )
 
    if ( t->tObj )
       t->tObj->DriverData = NULL;
-   if ( t->bound )
+   if ( t->bound && mmesa )
       mmesa->CurrentTexObj[t->bound-1] = NULL;
 
    remove_from_list( t );

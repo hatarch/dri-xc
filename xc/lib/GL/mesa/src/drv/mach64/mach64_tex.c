@@ -518,7 +518,7 @@ static void mach64DDDeleteTexture( GLcontext *ctx,
    mach64TexObjPtr t = (mach64TexObjPtr)tObj->DriverData;
 
    if ( t ) {
-      if ( t->bound ) {
+      if ( t->bound && mmesa ) {
 	 FLUSH_BATCH( mmesa );
 
 	 mmesa->CurrentTexObj[t->bound-1] = 0;
