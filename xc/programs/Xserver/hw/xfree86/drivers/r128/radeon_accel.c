@@ -409,67 +409,6 @@ static void RADEONSubsequentDashedTwoPointLine(ScrnInfoPtr pScrn,
     OUTREG(RADEON_DST_LINE_END,     (y2 << 16) | x2);
 }
 
-#if RADEON_TRAPEZOIDS
-				/* This doesn't work.  Except in the
-                                   lower-left quadrant, all of the pixel
-                                   errors appear to be because eL and eR
-                                   are not correct.  Drawing from right to
-                                   left doesn't help.  Be aware that the
-                                   non-_SUB registers set the sub-pixel
-                                   values to 0.5 (0x08), which isn't what
-                                   XAA wants. */
-/* Subsequent XAA SolidFillTrap.  XAA always passes data that assumes we
-   fill from top to bottom, so dyL and dyR are always non-negative. */
-static void RADEONSubsequentSolidFillTrap(ScrnInfoPtr pScrn, int y, int h, 
-					  int left, int dxL, int dyL, int eL,
-					  int right, int dxR, int dyR, int eR)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-    int           flags       = 0;
-    int           Lymajor     = 0;
-    int           Rymajor     = 0;
-    int           origdxL     = dxL;
-    int           origdxR     = dxR;
-
-    RADEONTRACE(("Trap %d %d; L %d %d %d %d; R %d %d %d %d\n",
-		 y, h,
-		 left, dxL, dyL, eL,
-		 right, dxR, dyR, eR));
-
-    if (dxL < 0)    dxL = -dxL; else flags |= (1 << 0) /* | (1 << 8) */;
-    if (dxR < 0)    dxR = -dxR; else flags |= (1 << 6);
-
-    RADEONWaitForFifo(pScrn, 11);
-
-#if 1
-    OUTREG(RADEON_DP_CNTL,            flags | (1 << 1) | (1 << 7));
-    OUTREG(RADEON_DST_Y_SUB,          ((y) << 4) | 0x0 );
-    OUTREG(RADEON_DST_X_SUB,          ((left) << 4)|0x0);
-    OUTREG(RADEON_TRAIL_BRES_ERR,     eR-dxR);
-    OUTREG(RADEON_TRAIL_BRES_INC,     dxR);
-    OUTREG(RADEON_TRAIL_BRES_DEC,     -dyR);
-    OUTREG(RADEON_TRAIL_X_SUB,        ((right) << 4) | 0x0);
-    OUTREG(RADEON_LEAD_BRES_ERR,      eL-dxL);
-    OUTREG(RADEON_LEAD_BRES_INC,      dxL);
-    OUTREG(RADEON_LEAD_BRES_DEC,      -dyL);
-    OUTREG(RADEON_LEAD_BRES_LNTH_SUB, ((h) << 4) | 0x00);
-#else
-    OUTREG(RADEON_DP_CNTL,            flags | (1 << 1) );
-    OUTREG(RADEON_DST_Y_SUB,          (y << 4));
-    OUTREG(RADEON_DST_X_SUB,          (right << 4));
-    OUTREG(RADEON_TRAIL_BRES_ERR,     eL);
-    OUTREG(RADEON_TRAIL_BRES_INC,     dxL);
-    OUTREG(RADEON_TRAIL_BRES_DEC,     -dyL);
-    OUTREG(RADEON_TRAIL_X_SUB,        (left << 4) | 0);
-    OUTREG(RADEON_LEAD_BRES_ERR,      eR);
-    OUTREG(RADEON_LEAD_BRES_INC,      dxR);
-    OUTREG(RADEON_LEAD_BRES_DEC,      -dyR);
-    OUTREG(RADEON_LEAD_BRES_LNTH_SUB, h << 4);
-#endif
-}
-#endif
-
 /* Setup for XAA screen-to-screen copy.
 
    Tests: xtest CH06/fllrctngl (also tests transparency).
