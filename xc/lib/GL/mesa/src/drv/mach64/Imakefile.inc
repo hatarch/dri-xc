@@ -42,6 +42,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMACH64BUILDDIR)mach64_span.c \
 		$(MESADRVMACH64BUILDDIR)mach64_state.c \
 		$(MESADRVMACH64BUILDDIR)mach64_tex.c \
+		$(MESADRVMACH64BUILDDIR)mach64_texmem.c \
+		$(MESADRVMACH64BUILDDIR)mach64_texstate.c \
 		$(MESADRVMACH64BUILDDIR)mach64_tris.c \
 		$(MESADRVMACH64BUILDDIR)mach64_vb.c
 
@@ -53,6 +55,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMACH64BUILDDIR)mach64_span.o \
 		$(MESADRVMACH64BUILDDIR)mach64_state.o \
 		$(MESADRVMACH64BUILDDIR)mach64_tex.o \
+		$(MESADRVMACH64BUILDDIR)mach64_texmem.o \
+		$(MESADRVMACH64BUILDDIR)mach64_texstate.o \
 		$(MESADRVMACH64BUILDDIR)mach64_tris.o \
 		$(MESADRVMACH64BUILDDIR)mach64_vb.o
 
@@ -64,6 +68,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_span.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_state.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_tex.o \
+		$(MESADRVMACH64BUILDDIR)unshared/mach64_texmem.o \
+		$(MESADRVMACH64BUILDDIR)unshared/mach64_texstate.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_tris.o \
 		$(MESADRVMACH64BUILDDIR)unshared/mach64_vb.o
 
@@ -75,6 +81,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_span.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_state.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_tex.o \
+		$(MESADRVMACH64BUILDDIR)debugger/mach64_texmem.o \
+		$(MESADRVMACH64BUILDDIR)debugger/mach64_texstate.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_tris.o \
 		$(MESADRVMACH64BUILDDIR)debugger/mach64_vb.o
 
@@ -86,6 +94,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_span.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_state.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_tex.o \
+		$(MESADRVMACH64BUILDDIR)profiled/mach64_texmem.o \
+		$(MESADRVMACH64BUILDDIR)profiled/mach64_texstate.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_tris.o \
 		$(MESADRVMACH64BUILDDIR)profiled/mach64_vb.o
 
@@ -98,6 +108,8 @@ LinkSourceFile(mach64_screen.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_span.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_state.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_tex.c, $(MESADRVSRCDIR)/mach64)
+LinkSourceFile(mach64_texmem.c, $(MESADRVSRCDIR)/mach64)
+LinkSourceFile(mach64_texstate.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_tris.c, $(MESADRVSRCDIR)/mach64)
 LinkSourceFile(mach64_vb.c, $(MESADRVSRCDIR)/mach64)
 #endif

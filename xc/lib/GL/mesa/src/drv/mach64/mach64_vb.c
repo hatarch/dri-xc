@@ -29,13 +29,21 @@
  *
  */
 
-#include "mach64_context.h"
-#include "mach64_ioctl.h"
-#include "mach64_state.h"
-#include "mach64_vb.h"
-
+#include "glheader.h"
+#include "mtypes.h"
 #include "mem.h"
-#include "stages.h"
+#include "macros.h"
+#include "colormac.h"
+#include "mmath.h"
+
+#include "swrast_setup/swrast_setup.h"
+#include "tnl/t_context.h"
+
+#include "mach64_context.h"
+#include "mach64_vb.h"
+#include "mach64_ioctl.h"
+#include "mach64_tris.h"
+#include "mach64_state.h"
 
 #ifndef MACH64_PREMULT_TEXCOORDS
 #define TEX0								\
