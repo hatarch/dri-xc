@@ -92,12 +92,14 @@ void r128DrawLine(r128ContextPtr r128ctx,
 		  r128_vertex *tmp0, r128_vertex *tmp1,
 		  float width)
 {
+    /* FIXME */
 }
 
 /* Draw a point from the vertices in the vertex buffer */
 void r128DrawPoint(r128ContextPtr r128ctx,
-		   r128_vertex *tmp, float sz)
+		   r128_vertex *tmp, float size)
 {
+    /* FIXME */
 }
 
 #define R128_COLOR(to, from)                                                \
@@ -176,6 +178,7 @@ void r128ChooseRenderState(GLcontext *ctx)
     /* FIXME: Only triangles are currently supported in hardware */
     if (!r128ctx->SWfallbackDisable) {
 	/* Force SW rendering of points and lines */
+	/* NOTE: This will disable the fast path code */
 	flags |= DD_POINT_SMOOTH | DD_LINE_SMOOTH;
     }
 #endif

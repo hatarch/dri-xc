@@ -170,9 +170,7 @@ static GLboolean r128DDSetDrawBuffer(GLcontext *ctx, GLenum mode)
     x += r128ctx->drawX;
     y += r128ctx->drawY;
 
-#if FLUSH_VB_ON_STATE_CHANGE
     R128_FLUSH_VB(r128ctx);
-#endif
     r128ctx->regs.window_xy_offset = ((y << R128_WINDOW_Y_SHIFT) |
 				      (x << R128_WINDOW_X_SHIFT));
 
@@ -248,9 +246,7 @@ static void r128DDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
     }
 
     if (r128ctx->regs.misc_3d_state_cntl_reg != a) {
-#if FLUSH_VB_ON_STATE_CHANGE
 	R128_FLUSH_VB(r128ctx);
-#endif
 	r128ctx->regs.misc_3d_state_cntl_reg = a;
 
 	/* FIXME: Load into hardware now??? */
@@ -339,9 +335,7 @@ static void r128DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
     }
 
     if (r128ctx->regs.misc_3d_state_cntl_reg != b) {
-#if FLUSH_VB_ON_STATE_CHANGE
 	R128_FLUSH_VB(r128ctx);
-#endif
 	r128ctx->regs.misc_3d_state_cntl_reg = b;
 
 	/* FIXME: Load into hardware now??? */
@@ -391,9 +385,7 @@ static void r128DDCullFace(GLcontext *ctx, GLenum mode)
     }
 
     if (r128ctx->regs.pm4_vc_fpu_setup != f) {
-#if FLUSH_VB_ON_STATE_CHANGE
 	R128_FLUSH_VB(r128ctx);
-#endif
 	r128ctx->regs.pm4_vc_fpu_setup = f;
 
 	/* FIXME: Load into hardware now??? */
@@ -416,9 +408,7 @@ static void r128DDFrontFace(GLcontext *ctx, GLenum mode)
     }
 
     if (r128ctx->regs.pm4_vc_fpu_setup != f) {
-#if FLUSH_VB_ON_STATE_CHANGE
 	R128_FLUSH_VB(r128ctx);
-#endif
 	r128ctx->regs.pm4_vc_fpu_setup = f;
 
 	/* FIXME: Load into hardware now??? */
@@ -447,9 +437,7 @@ static void r128DDDepthFunc(GLcontext *ctx, GLenum func)
     }
 
     if (r128ctx->regs.z_sten_cntl_c != z) {
-#if FLUSH_VB_ON_STATE_CHANGE
 	R128_FLUSH_VB(r128ctx);
-#endif
 	r128ctx->regs.z_sten_cntl_c = z;
 
 	/* FIXME: Load into hardware now??? */
@@ -467,9 +455,7 @@ static void r128DDDepthMask(GLcontext *ctx, GLboolean flag)
     else      t &= ~R128_Z_WRITE_ENABLE;
 
     if (r128ctx->regs.tex_cntl_c != t) {
-#if FLUSH_VB_ON_STATE_CHANGE
 	R128_FLUSH_VB(r128ctx);
-#endif
 	r128ctx->regs.tex_cntl_c = t;
 
 	/* FIXME: Load into hardware now??? */
@@ -573,31 +559,14 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
     case GL_POLYGON_OFFSET_POINT:
     case GL_POLYGON_OFFSET_LINE:
     case GL_POLYGON_OFFSET_FILL:
-#if 0
-	/* FIXME: Are there others in Mesa 3.3 that we need to add? */
     case GL_RESCALE_NORMAL_EXT:
-#endif
     case GL_SCISSOR_TEST:
-#if 0
-	/* FIXME: Are there others in Mesa 3.3 that we need to add? */
     case GL_SHARED_TEXTURE_PALETTE_EXT:
-#endif
     case GL_STENCIL_TEST:
     case GL_TEXTURE_1D: return;
 
     case GL_TEXTURE_2D:
-	switch (ctx->Texture.CurrentUnit) {
-	case 0:
-	    if (state) t |=  R128_TEXMAP_ENABLE;
-	    else       t &= ~R128_TEXMAP_ENABLE;
-	    break;
-	case 1:
-	    if (state) t |=  R128_SEC_TEXMAP_ENABLE;
-	    else       t &= ~R128_SEC_TEXMAP_ENABLE;
-	    break;
-	default:
-	    return;
-	}
+	/* This is handled in r128UpdateTex[01]State() */
 	r128ctx->dirty |= R128_UPDATE_TEXSTATE;
 	break;
 
@@ -619,9 +588,7 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
     }
 
     if (r128ctx->regs.tex_cntl_c != t) {
-#if FLUSH_VB_ON_STATE_CHANGE
 	R128_FLUSH_VB(r128ctx);
-#endif
 	r128ctx->regs.tex_cntl_c = t;
 
 	/* FIXME: Load into hardware now??? */
@@ -629,9 +596,7 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	r128ctx->dirty_context |= R128_CTX_ENGINESTATE;
     }
     if (r128ctx->regs.pm4_vc_fpu_setup != f) {
-#if FLUSH_VB_ON_STATE_CHANGE
 	R128_FLUSH_VB(r128ctx);
-#endif
 	r128ctx->regs.pm4_vc_fpu_setup = f;
 
 	/* FIXME: Load into hardware now??? */
@@ -787,6 +752,7 @@ void r128DDInitState(r128ContextPtr r128ctx)
 	R128_DITHER_INIT_RESET          |
 	R128_SCALE_3D_TEXMAP_SHADE      |
 	R128_SCALE_PIX_REPLICATE        |
+     /* R128_TEX_CACHE_SPLIT            | */
 	R128_ALPHA_COMB_ADD_CLAMP       |
 	R128_FOG_TABLE                  |
 	R128_ALPHA_BLEND_SRC_ONE        |
@@ -963,16 +929,9 @@ static void r128LoadContext(r128ContextPtr r128ctx)
 
 #if 1
     /* FIXME: Is this _really_ needed? */
-    if (r128ctx->dirty_context) R128CCEWaitForIdle(r128ctx->r128Screen);
-#endif
-
-#if !FLUSH_VB_ON_STATE_CHANGE
-    /* FIXME: It might make sense to do this here instead of flushing
-       immediately in each state setting routine. */
-    /* FIXME: Is this _really_ necessary?  It slows down rendering, and
-       it seems like state changes shouldn't take effect until after the
-       VB has completed rendering. */
-    if (r128ctx->dirty_context) R128_FLUSH_VB(r128ctx);
+    if (r128ctx->dirty_context) 
+	if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
+	    R128CCEWaitForIdle(r128ctx->r128Screen);
 #endif
 
     if (r128ctx->dirty_context & R128_CTX_MISC) {
@@ -1164,7 +1123,7 @@ static void r128UpdateHWStateLocked(r128ContextPtr r128ctx)
     r128ScreenPtr r128Screen = r128ctx->r128Screen;
 
     if (r128ctx->dirty & R128_REQUIRE_QUIESCENCE)
-	R128WaitForIdle(r128Screen);
+	R128CCEWaitForIdle(r128Screen);
 
     /* Update any state that might have changed recently */
 
@@ -1201,54 +1160,15 @@ void r128UpdateHWState(r128ContextPtr r128ctx)
 /* NOTE: This function is only called while holding the hardware lock */
 void r128UpdateState(r128ContextPtr r128ctx, int winMoved)
 {
-    if (r128ctx->SAREA->ctxOwner != r128ctx->driContext->hHWContext) {
-	r128ctx->SAREA->ctxOwner = r128ctx->driContext->hHWContext;
+    R128SAREAPrivPtr sarea = r128ctx->r128Screen->SAREA;
+    int              i;
+
+    if (sarea->ctxOwner != r128ctx->driContext->hHWContext) {
+	sarea->ctxOwner = r128ctx->driContext->hHWContext;
 	r128ctx->dirty |= R128_ALL_DIRTY;
     }
 
-    if (r128ctx->SAREA->texAge != r128ctx->lastTexAge) {
-#if USE_AGP_TEXTURES
-	int sz = 1 << r128ctx->r128Screen->log2AGPTexGran;
-#else
-	int sz = 1 << r128ctx->r128Screen->log2TexGran;
-#endif
-	int nr = 0;
-	int idx;
-
-	for (idx = r128ctx->SAREA->texList[R128_NR_TEX_REGIONS].prev;
-	     idx != R128_NR_TEX_REGIONS && nr < R128_NR_TEX_REGIONS;
-	     idx = r128ctx->SAREA->texList[idx].prev, nr++) {
-
-	    /* If switching texturing schemes, then the SAREA might not
-               have been properly cleared, so we need to reset the
-               global texture LRU. */
-#if USE_AGP_TEXTURES
-	    if (idx * sz > r128ctx->r128Screen->agpTexSize) {
-#else
-	    if (idx * sz > r128ctx->r128Screen->textureSize) {
-#endif
-		nr = R128_NR_TEX_REGIONS;
-		break;
-	    }
-
-	    if (r128ctx->SAREA->texList[idx].age > r128ctx->lastTexAge)
-		r128TexturesGone(r128ctx, idx * sz, sz,
-				 r128ctx->SAREA->texList[idx].in_use);
-	}
-
-	if (nr == R128_NR_TEX_REGIONS) {
-#if USE_AGP_TEXTURES
-	    r128TexturesGone(r128ctx, 0, r128ctx->r128Screen->agpTexSize, 0);
-#else
-	    r128TexturesGone(r128ctx, 0, r128ctx->r128Screen->textureSize, 0);
-#endif
-	    r128ResetGlobalLRU(r128ctx);
-	}
-
-	r128ctx->dirty |= R128_UPDATE_TEX0IMAGES;
-	r128ctx->dirty |= R128_UPDATE_TEX1IMAGES;
-	r128ctx->lastTexAge = r128ctx->SAREA->texAge;
-    }
+    for (i = 0; i < R128_NR_TEX_HEAPS; i++) r128AgeTextures(r128ctx, i);
 
     if (winMoved) { /* FIXME??: handle window moves */
 	r128ctx->dirty |= R128_UPDATE_WINPOS;

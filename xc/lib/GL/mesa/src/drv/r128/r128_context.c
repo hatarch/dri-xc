@@ -53,7 +53,9 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
 				 XMesaContext share_list)
 {
     r128ContextPtr  r128ctx;
+    r128ScreenPtr   r128scrn;
     GLcontext      *shareCtx, *glCtx;
+    int             i;
 
     r128ctx = (r128ContextPtr)Xmalloc(sizeof(*r128ctx));
     if (!r128ctx) return NULL;
@@ -83,22 +85,17 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
 	r128ctx->SWfallbackDisable = GL_TRUE;
     else
 	r128ctx->SWfallbackDisable = GL_FALSE;
-    r128ctx->r128Screen    =
+    r128scrn = r128ctx->r128Screen =
 	(r128ScreenPtr)(c->driContextPriv->driScreenPriv->private);
-    r128ctx->SAREA         =
-	(R128SAREAPrivPtr)((char *)c->driContextPriv->driScreenPriv->pSAREA +
-			   sizeof(XF86DRISAREARec));
 
     r128ctx->CurrentTexObj[0] = NULL;
     r128ctx->CurrentTexObj[1] = NULL;
-    make_empty_list(&r128ctx->TexObjList);
     make_empty_list(&r128ctx->SwappedOut);
-#if USE_AGP_TEXTURES
-    r128ctx->texHeap          = mmInit(0, r128ctx->r128Screen->agpTexSize);
-#else
-    r128ctx->texHeap          = mmInit(0, r128ctx->r128Screen->textureSize);
-#endif
-    r128ctx->lastTexAge       = -1;
+    for (i = 0; i < R128_NR_TEX_HEAPS; i++) {
+	make_empty_list(&r128ctx->TexObjList[i]);
+	r128ctx->texHeap[i] = mmInit(0, r128scrn->texSize[i]);
+	r128ctx->lastTexAge[i] = -1;
+    }
 
     r128ctx->useFastPath      = GL_FALSE;
 
@@ -148,9 +145,12 @@ void r128DestroyContext(r128ContextPtr r128ctx)
 {
     if (r128ctx) {
 	r128TexObjPtr t, next_t;
+	int           i;
 
-	foreach_s (t, next_t, &r128ctx->TexObjList)
-	    r128DestroyTexObj(r128ctx, t);
+	for (i = 0; i < R128_NR_TEX_HEAPS; i++) {
+	    foreach_s (t, next_t, &r128ctx->TexObjList[i])
+		r128DestroyTexObj(r128ctx, t);
+	}
 
 	foreach_s (t, next_t, &r128ctx->SwappedOut)
 	    r128DestroyTexObj(r128ctx, t);

@@ -123,17 +123,42 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
     unsigned char *R128MMIO = info->MMIO;
     int            i;
 
-    R128CCEWaitForFifoFunction(pScrn, info->CCEFifoSize);
+    if (!info->CCEInUse || info->CCEMode == R128_PM4_NONPM4) return;
 
-    for (;;) {
-	for (i = 0; i < R128_TIMEOUT; i++) {
-	    if (!(INREG(R128_PM4_STAT)
-		  & (R128_PM4_BUSY | R128_PM4_GUI_ACTIVE))) {
-		R128EngineFlush(pScrn);
-		return;
+    if (R128CCE_USE_RING_BUFFER(info->CCEMode)) {
+	volatile CARD32 *r128RingReadPtr =
+	    (volatile CARD32 *)(info->AGP + info->ringReadOffset);
+	R128SAREAPrivPtr pSAREAPriv;
+
+	OUTREGP(R128_PM4_BUFFER_DL_WPTR,
+		R128_PM4_BUFFER_DL_DONE, ~R128_PM4_BUFFER_DL_DONE);
+
+	pSAREAPriv = (R128SAREAPrivPtr)DRIGetSAREAPrivate(pScrn->pScreen);
+
+	for (;;) {
+	    for (i = 0; i < R128_TIMEOUT; i++) {
+		if (*r128RingReadPtr == pSAREAPriv->ringWrite) {
+		    int pm4stat = INREG(R128_PM4_STAT);
+		    if ((pm4stat & R128_PM4_FIFOCNT_MASK) == info->CCEFifoSize
+			&& !(pm4stat & (R128_PM4_BUSY | R128_PM4_GUI_ACTIVE)))
+			return;
+		}
 	    }
+	    R128EngineReset(pScrn);
 	}
-	R128EngineReset(pScrn);
+    } else {
+	R128CCEWaitForFifoFunction(pScrn, info->CCEFifoSize);
+
+	for (;;) {
+	    for (i = 0; i < R128_TIMEOUT; i++) {
+		if (!(INREG(R128_PM4_STAT)
+		      & (R128_PM4_BUSY | R128_PM4_GUI_ACTIVE))) {
+		    R128EngineFlush(pScrn);
+		    return;
+		}
+	    }
+	    R128EngineReset(pScrn);
+	}
     }
 }
 
@@ -147,7 +172,7 @@ void R128CCEStart(ScrnInfoPtr pScrn)
     if (info->CCEInUse || info->CCEMode == R128_PM4_NONPM4) return;
 
     R128WaitForIdle(pScrn);
-    OUTREG(R128_PM4_BUFFER_CNTL, info->CCEMode);
+    OUTREG(R128_PM4_BUFFER_CNTL, info->CCEMode | info->ringSizeLog2QW);
     (void)INREG(R128_PM4_BUFFER_ADDR); /* as per the sample code */
     OUTREG(R128_PM4_MICRO_CNTL, R128_PM4_MICRO_FREERUN);
     info->CCEInUse = TRUE;
@@ -164,12 +189,6 @@ void R128CCEStop(ScrnInfoPtr pScrn)
     if (!info->CCEInUse || info->CCEMode == R128_PM4_NONPM4) return;
 
     R128CCEWaitForIdle(pScrn);
-#if 0
-    /* FIXME: This is needed when we use the ring buffer to flush any
-       unfinished commands */
-    OUTREGP(R128_PM4_BUFFER_DL_WPTR,
-	    R128_PM4_BUFFER_DL_DONE, ~R128_PM4_BUFFER_DL_DONE);
-#endif
     OUTREG(R128_PM4_MICRO_CNTL, 0);
     OUTREG(R128_PM4_BUFFER_CNTL, R128_PM4_NONPM4);
     info->CCEInUse = FALSE;
@@ -612,7 +631,7 @@ static void R128DRICCEInit(ScrnInfoPtr pScrn)
 				/* Initialize the CCE ring buffer data */
     info->ringStart      = 0;
     info->ringSize       = RING_SIZE;
-    info->ringWrite      = 0;
+    info->ringSizeLog2QW = R128MinBits(info->ringSize/8) - 1;
     info->ringReadOffset = info->ringStart + info->ringSize + 4096;
 
 				/* Reserve space for the vertex buffer */
@@ -670,7 +689,7 @@ void R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn)
     OUTREG(R128_PM4_BUFFER_DL_WPTR, 0);
     OUTREG(R128_PM4_BUFFER_DL_RPTR, 0);
 
-#if 1
+#if 0
     OUTREG(R128_PM4_BUFFER_DL_RPTR_ADDR, 0x00000000);
 #else
 				/* DL_RPTR_ADDR is a physical address.
@@ -876,7 +895,6 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
 
     pR128DRI->ringStart      = pR128->ringStart;
     pR128DRI->ringSize       = pR128->ringSize;
-    pR128DRI->ringWrite      = pR128->ringWrite;
     pR128DRI->ringReadOffset = pR128->ringReadOffset;
 
     pR128DRI->vbStart        = pR128->vbStart;

@@ -35,8 +35,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef _R128_SAREA_H_
 #define _R128_SAREA_H_
 
-/* Each region is a minimum of 64k, and there are at most 128 of them */
-#define R128_NR_TEX_REGIONS      128
+/* There are 2 heaps (local/AGP).  Each region within a heap is a
+   minimum of 64k, and there are at most 64 of them per heap. */
+#define R128_LOCAL_TEX_HEAP       0
+#define R128_AGP_TEX_HEAP         1
+#define R128_NR_TEX_HEAPS         2
+#define R128_NR_TEX_REGIONS      64
 #define R128_LOG_TEX_GRANULARITY 16
 
 typedef struct {
@@ -60,10 +64,14 @@ typedef struct {
      * no need to choose whether to kick out your own texture or someone
      * else's - simply eject them all in LRU order.
      */
-    R128TexRegion texList[R128_NR_TEX_REGIONS+1]; /* Last elt is sentinal */
-    int           texAge;       /* last time texture was uploaded */
+				/* Last elt is sentinal */
+    R128TexRegion texList[R128_NR_TEX_HEAPS][R128_NR_TEX_REGIONS+1];
+				/* last time texture was uploaded */
+    int           texAge[R128_NR_TEX_HEAPS];
 
     int           ctxOwner;     /* last context to upload state */
+
+    int           ringWrite;    /* current ring buffer write index */
 } R128SAREAPriv, *R128SAREAPrivPtr;
 
 #endif

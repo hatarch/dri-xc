@@ -229,7 +229,7 @@ typedef struct {
 				/* CCE ring buffer data */
     unsigned long     ringStart;
     int               ringSize;
-    int               ringWrite;
+    int               ringSizeLog2QW;
     unsigned long     ringReadOffset;
 
 				/* CCE vertex buffer data */

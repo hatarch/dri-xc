@@ -57,7 +57,7 @@ extern void r128DrawLine(r128ContextPtr r128ctx,
 			 r128_vertex *tmp0, r128_vertex *tmp1,
 			 float width);
 extern void r128DrawPoint(r128ContextPtr r128ctx,
-			  r128_vertex *tmp, float sz);
+			  r128_vertex *tmp, float size);
 
 extern void r128ChooseRenderState(GLcontext *ctx);
 extern void r128TriangleFuncsInit(void);

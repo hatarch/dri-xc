@@ -112,7 +112,7 @@ static void r128DDReadRGBAPixels(const GLcontext *ctx,
 	int _nc = dPriv->numClipRects;                                      \
                                                                             \
 	LOCK_HARDWARE(r128ctx);                                             \
-	R128WaitForIdle(r128scrn);                                          \
+	R128CCEWaitForIdle(r128scrn);                                       \
 	while (_nc--) {                                                     \
 	    int minx = dPriv->pClipRects[_nc].x1 - dPriv->x;                \
 	    int miny = dPriv->pClipRects[_nc].y1 - dPriv->y;                \

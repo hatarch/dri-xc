@@ -41,7 +41,7 @@ typedef struct {
     int start; /* in bytes from the beginning of AGP memory */
     int count; /* in vertices */
     int size;  /* in vertices */
-    int done;  /* VB has been sent to ring (FIXME) */
+    int done;  /* VB has been sent to ring */
 } r128CCEVertBuf, *r128CCEVertBufPtr;
 
 #endif

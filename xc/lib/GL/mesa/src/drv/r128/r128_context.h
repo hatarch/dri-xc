@@ -37,7 +37,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include "r128_sarea.h"
 #include "r128_texobj.h"
 #include "r128_fastpath.h"
 #include "r128_ccevb.h"
@@ -137,10 +136,12 @@ typedef struct {
     r128TexObjPtr         CurrentTexObj[2]; /* Ptr to current texture
 					       object associated with
 					       each texture unit */
-    r128TexObj            TexObjList;	/* List of textures swapped in */
+					/* List of tex swapped in per heap*/
+    r128TexObj            TexObjList[R128_NR_TEX_HEAPS];
     r128TexObj            SwappedOut;	/* List of textures swapped out */
-    memHeap_t            *texHeap;	/* Global heap of textures */
-    int                   lastTexAge;	/* Last known global texture age */
+    memHeap_t            *texHeap[R128_NR_TEX_HEAPS]; /* Global tex heaps */
+					/* Last known global tex heap ages */
+    int                   lastTexAge[R128_NR_TEX_HEAPS];
 
     int                   useFastPath;	/* Currently using Fast Path code */
     int                   SetupIndex;	/* Raster setup function index */
@@ -170,8 +171,6 @@ typedef struct {
 
     int                   readX;	/* x-offset to current read buffer */
     int                   readY;	/* y-offset to current read buffer */
-
-    R128SAREAPrivPtr      SAREA;	/* Pointer to SAREA private data */
 
     Display              *display;	/* X server display */
 

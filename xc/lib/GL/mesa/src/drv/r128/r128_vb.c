@@ -520,8 +520,11 @@ void r128CCEFlushVB(r128ContextPtr r128ctx)
 	!r128ctx->vb->count ||
 	r128ctx->vb->done) return;
 
+#if 1
     /* Make sure vertices are in memory, and not stuck in the WC cache */
-    R128FlushWCMemory();
+    if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
+	R128FlushWCMemory();
+#endif
 
     /* FIXME: The textures referenced in this VB cannot be removed until
        after this buffer has been processed.  ATI suggests loading new
@@ -538,7 +541,8 @@ void r128CCEFlushVB(r128ContextPtr r128ctx)
 
 #if 1
     /* FIXME: Is this _really_ needed? */
-    R128CCEWaitForIdle(r128ctx->r128Screen);
+    if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
+	R128CCEWaitForIdle(r128ctx->r128Screen);
 #endif
 
     BEGIN_CLIP_LOOP(r128ctx);

@@ -295,7 +295,7 @@ static void TAG(points)(GLcontext *ctx,
     r128ContextPtr        r128ctx   = R128_CONTEXT(ctx);
     struct vertex_buffer *VB        = ctx->VB;
     r128VertexPtr         r128verts = R128_DRIVER_DATA(VB)->verts;
-    GLfloat               sz        = ctx->Point.Size * 0.5;
+    GLfloat               size      = ctx->Point.Size * 0.5;
     int                   i;
 
     BEGIN_CLIP_LOOP(r128ctx);
@@ -303,7 +303,7 @@ static void TAG(points)(GLcontext *ctx,
     for(i = first; i <= last; i++) {
 	if(VB->ClipMask[i] == 0) {
             r128_vertex *tmp = &r128verts[i].v;
-            r128DrawPoint(r128ctx, tmp, sz);
+            r128DrawPoint(r128ctx, tmp, size);
 	}
     }
 

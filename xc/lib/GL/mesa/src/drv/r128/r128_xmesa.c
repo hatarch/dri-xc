@@ -65,8 +65,6 @@ static int count_bits(unsigned int n)
     return bits;
 }
 
-/* FIXME: */
-
 /* Initialize the driver specific screen private data */
 GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
@@ -97,7 +95,7 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 {
     XMesaVisual v;
 
-    /* FIXME: Only RGB visuals are currently supported */
+    /* Only RGB visuals are currently supported */
     if (!rgb_flag) return NULL;
 
     v = (XMesaVisual)Xmalloc(sizeof(*v));

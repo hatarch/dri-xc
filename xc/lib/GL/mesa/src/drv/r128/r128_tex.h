@@ -37,9 +37,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void r128ResetGlobalLRU(r128ContextPtr r128ctx);
-extern void r128TexturesGone(r128ContextPtr r128ctx,
-			     int offset, int size, int in_use);
+extern void r128AgeTextures(r128ContextPtr r128ctx, int heap);
 extern int  r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t);
 extern void r128UpdateTextureState(r128ContextPtr r128ctx);
 extern void r128DestroyTexObj(r128ContextPtr r128ctx, r128TexObjPtr t);

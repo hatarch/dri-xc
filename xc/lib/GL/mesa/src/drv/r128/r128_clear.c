@@ -185,9 +185,6 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
     cx += dPriv->x;
     cy  = dPriv->y + dPriv->h - cy - ch;
 
-    /* FIXME: use R128_GMC_DST_PITCH_OFFSET_CNTL to set to the back
-       buffer when we should be draing to the back buffer? */
-
     /* Flush any outstanding vertex buffers */
     R128_FLUSH_VB(r128ctx);
 

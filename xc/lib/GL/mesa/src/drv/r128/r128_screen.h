@@ -37,6 +37,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include "r128_sarea.h"
+
 typedef struct {
     drmHandle  handle;			/* Handle to the DRM region */
     drmSize    size;			/* Size of the DRM region */
@@ -68,11 +70,13 @@ typedef struct {
     /* CCE ring buffer data */
     unsigned long       ringStart;
     int                 ringSize;
-					/* FIXME: These should be in the
-                                           SAREA so that they can be
-                                           shared with other clients. */
+    int                 ringEntries;
+
+    volatile int       *ringReadPtr;	/* Pointer to current read addr */
+    int                *ringStartPtr;   /* Pointer to end of ring buffer */
+    int                *ringEndPtr;     /* Pointer to end of ring buffer */
     int                *ringWritePtr;	/* Pointer to current write addr */
-    int                *ringReadPtr;	/* Pointer to current read addr */
+    int                 ringWrapped;    /* Flag for the ring wrapping */
 
     /* CCE vertex buffer data */
     unsigned long       vbStart;
@@ -84,8 +88,6 @@ typedef struct {
 
     /* CCE AGP Texture data */
     unsigned long       agpTexStart;
-    int                 agpTexSize;
-    int                 log2AGPTexGran;
 
     /* DRI screen private data */
     int                 deviceID;	/* PCI device ID */
@@ -100,10 +102,11 @@ typedef struct {
     int                 backY;
     int                 depthX;		/* Start of shared depth buffer */
     int                 depthY;
-    int                 textureX;	/* Start of textures in frame buffer */
-    int                 textureY;
-    int                 textureSize;
-    int                 log2TexGran;
+
+    /* Shared texture data */
+    int                 texOffset[R128_NR_TEX_HEAPS];
+    int                 texSize[R128_NR_TEX_HEAPS];
+    int                 log2TexGran[R128_NR_TEX_HEAPS];
 
     int                 MMIOFifoSlots;	/* Free slots in the FIFO (64 max) */
     int                 CCEFifoSlots;	/* Free slots in the CCE FIFO */
@@ -111,6 +114,7 @@ typedef struct {
     int                 CCEFifoAddr;    /* MMIO offset to write next CCE
 					   value (only used when CCE is
 					   in PIO mode). */
+    R128SAREAPrivPtr    SAREA;		/* Pointer to SAREA private data */
 
     __DRIscreenPrivate *driScreen;
 } r128ScreenRec, *r128ScreenPtr;

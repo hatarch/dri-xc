@@ -34,9 +34,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "r128_init.h"
 #include "r128_mesa.h"
-#include "r128_state.h"
+#include "r128_xmesa.h"
+#include "r128_context.h"
+#include "r128_lock.h"
 #include "r128_reg.h"
 #include "r128_cce.h"
+
+#if TURN_RING_DRAWING_OFF
+int savedringwrite = 0;
+#endif
 
 /* FIXME: Requires access to secure registers */
 static int INPLL(r128ScreenPtr pScrn, int addr)
@@ -52,7 +58,7 @@ void R128EngineFlush(r128ScreenPtr pScrn)
 {
     unsigned char *R128MMIO = pScrn->mmio;
     int           i;
-    
+
     OUTREGP(R128_PC_NGUI_CTLSTAT, R128_PC_FLUSH_ALL, ~R128_PC_FLUSH_ALL);
     for (i = 0; i < R128_TIMEOUT; i++) {
 	if (!(INREG(R128_PC_NGUI_CTLSTAT) & R128_PC_BUSY)) break;
@@ -67,6 +73,22 @@ void R128EngineReset(r128ScreenPtr pScrn)
     CARD32        mclk_cntl;
     CARD32        gen_reset_cntl;
 	
+#if 1
+    R128_DEBUG(("GUI_STAT           = 0x%08x\n",
+		(unsigned int)INREG(R128_GUI_STAT)));
+    R128_DEBUG(("PM4_STAT           = 0x%08x\n",
+		(unsigned int)INREG(R128_PM4_STAT)));
+    R128_DEBUG(("PM4_BUFFER_DL_WPTR = 0x%08x\n",
+		(unsigned int)INREG(R128_PM4_BUFFER_DL_WPTR)));
+    R128_DEBUG(("PM4_BUFFER_DL_RPTR = 0x%08x\n",
+		(unsigned int)INREG(R128_PM4_BUFFER_DL_RPTR)));
+    R128_DEBUG(("ringWrite          = 0x%08x\n", pScrn->SAREA->ringWrite));
+    R128_DEBUG(("*ringReadPtr       = 0x%08x\n", *pScrn->ringReadPtr));
+    R128_DEBUG(("ringWritePtr       = 0x%08x\n", (int)pScrn->ringWritePtr));
+    R128_DEBUG(("curWritePtr        = 0x%08x\n",
+		pScrn->ringWritePtr - pScrn->ringStartPtr));
+#endif
+		
     R128EngineFlush(pScrn);
     
     clock_cntl_index = INREG(R128_CLOCK_CNTL_INDEX);
@@ -84,6 +106,14 @@ void R128EngineReset(r128ScreenPtr pScrn)
     OUTPLL(R128_MCLK_CNTL,        mclk_cntl);
     OUTREG(R128_CLOCK_CNTL_INDEX, clock_cntl_index);
     OUTREG(R128_GEN_RESET_CNTL,   gen_reset_cntl);
+
+    /* Reset the ring buffer status */
+    OUTREG(R128_PM4_BUFFER_DL_WPTR, 0);
+    OUTREG(R128_PM4_BUFFER_DL_RPTR, 0);
+    pScrn->SAREA->ringWrite = 0;
+    *pScrn->ringReadPtr = 0;
+    fprintf(stderr, "Error: Rage 128 timed out... exiting\n");
+    exit(-1);
 }
 
 /* The FIFO has 64 slots.  This routines waits until at least `entries'
@@ -153,19 +183,38 @@ void R128CCEWaitForIdle(r128ScreenPtr pScrn)
     unsigned char *R128MMIO = pScrn->mmio;
     int           i;
 
-    R128CCEWaitForFifoFunction(pScrn, pScrn->CCEFifoSize);
+    if (R128CCE_USE_RING_BUFFER(pScrn->CCEMode)) {
+	OUTREGP(R128_PM4_BUFFER_DL_WPTR,
+		R128_PM4_BUFFER_DL_DONE, ~R128_PM4_BUFFER_DL_DONE);
 
-    for (;;) {
-	for (i = 0; i < R128_TIMEOUT; i++) {
-	    if (!(INREG(R128_PM4_STAT)
-		  & (R128_PM4_BUSY | R128_PM4_GUI_ACTIVE))) {
-		R128EngineFlush(pScrn);
-		return;
+	for (;;) {
+	    for (i = 0; i < R128_TIMEOUT; i++) {
+		if (*pScrn->ringReadPtr == pScrn->SAREA->ringWrite) {
+		    int pm4stat = INREG(R128_PM4_STAT);
+		    if ((pm4stat & R128_PM4_FIFOCNT_MASK) == pScrn->CCEFifoSize
+			&& !(pm4stat & (R128_PM4_BUSY | R128_PM4_GUI_ACTIVE)))
+			return;
+		}
 	    }
+	    R128_DEBUG(("Reseting Engine: PM4_STAT = 0x%08x\n",
+			(unsigned int)INREG(R128_PM4_STAT)));
+	    R128EngineReset(pScrn);
 	}
-	R128_DEBUG(("Reseting Engine: PM4_STAT = 0x%08x\n",
-		    (unsigned int)INREG(R128_PM4_STAT)));
-	R128EngineReset(pScrn);
+    } else {
+	R128CCEWaitForFifoFunction(pScrn, pScrn->CCEFifoSize);
+
+	for (;;) {
+	    for (i = 0; i < R128_TIMEOUT; i++) {
+		if (!(INREG(R128_PM4_STAT)
+		      & (R128_PM4_BUSY | R128_PM4_GUI_ACTIVE))) {
+		    R128EngineFlush(pScrn);
+		    return;
+		}
+	    }
+	    R128_DEBUG(("Reseting Engine: PM4_STAT = 0x%08x\n",
+			(unsigned int)INREG(R128_PM4_STAT)));
+	    R128EngineReset(pScrn);
+	}
     }
 }
 

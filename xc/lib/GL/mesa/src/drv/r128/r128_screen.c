@@ -91,18 +91,17 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
     r128Screen->backY          = r128DRIPriv->backY;
     r128Screen->depthX         = r128DRIPriv->depthX;
     r128Screen->depthY         = r128DRIPriv->depthY;
-    r128Screen->textureX       = r128DRIPriv->textureX;
-    r128Screen->textureY       = r128DRIPriv->textureY;
-    r128Screen->textureSize    = r128DRIPriv->textureSize;
-    r128Screen->log2TexGran    = r128DRIPriv->log2TexGran;
 
-#if 0
-    /* FIXME: For testing only */
-    r128Screen->textureX       = 0;
-    r128Screen->textureY       = 8192;
-    r128Screen->textureSize    = 4*1024*1024;
-    r128Screen->log2TexGran    = 15;
-#endif
+    r128Screen->texOffset[R128_LOCAL_TEX_HEAP]   = (r128DRIPriv->textureY *
+						    r128Screen->fbStride +
+						    r128DRIPriv->textureX *
+						    (r128Screen->bpp/8));
+    r128Screen->texSize[R128_LOCAL_TEX_HEAP]     = r128DRIPriv->textureSize;
+    r128Screen->log2TexGran[R128_LOCAL_TEX_HEAP] = r128DRIPriv->log2TexGran;
+
+    r128Screen->texOffset[R128_AGP_TEX_HEAP]     = r128DRIPriv->agpTexStart;
+    r128Screen->texSize[R128_AGP_TEX_HEAP]       = r128DRIPriv->agpTexSize;
+    r128Screen->log2TexGran[R128_AGP_TEX_HEAP]   = r128DRIPriv->log2AGPTexGran;
 
 #if 1
     /* FIXME: For testing only */
@@ -119,9 +118,16 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 
     r128Screen->ringStart      = r128DRIPriv->ringStart;
     r128Screen->ringSize       = r128DRIPriv->ringSize;
-    r128Screen->ringWritePtr   = &r128DRIPriv->ringWrite;
+    r128Screen->ringEntries    = r128DRIPriv->ringSize/sizeof(CARD32);
     r128Screen->ringReadPtr    = (int *)(r128Screen->agp
 					 + r128DRIPriv->ringReadOffset);
+    r128Screen->ringStartPtr   = (int *)(r128Screen->agp
+					 + r128DRIPriv->ringStart);
+    r128Screen->ringEndPtr     = (int *)(r128Screen->agp
+					 + r128DRIPriv->ringStart
+					 + r128DRIPriv->ringSize);
+    r128Screen->ringWritePtr   = (int *)-1;
+    r128Screen->ringWrapped    = GL_FALSE;
 
     r128Screen->vbStart        = r128DRIPriv->vbStart;
     r128Screen->vbSize         = r128DRIPriv->vbSize;
@@ -129,14 +135,13 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
     r128Screen->indStart        = r128DRIPriv->indStart;
     r128Screen->indSize         = r128DRIPriv->indSize;
 
-    r128Screen->agpTexStart    = r128DRIPriv->agpTexStart;
-    r128Screen->agpTexSize     = r128DRIPriv->agpTexSize;
-    r128Screen->log2AGPTexGran = r128DRIPriv->log2AGPTexGran;
-
     r128Screen->MMIOFifoSlots  = 0;
     r128Screen->CCEFifoSlots   = 0;
 
     r128Screen->CCEFifoAddr    = R128_PM4_FIFO_DATA_EVEN;
+
+    r128Screen->SAREA          = (R128SAREAPrivPtr)((char *)sPriv->pSAREA +
+						    sizeof(XF86DRISAREARec));
 
     r128Screen->driScreen      = sPriv;
 

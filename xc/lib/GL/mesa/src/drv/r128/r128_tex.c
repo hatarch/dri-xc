@@ -137,6 +137,7 @@ static r128TexObjPtr r128CreateTexObj(r128ContextPtr r128ctx,
 
     t->dirty_images = 0;
     t->bound        = 0;
+    t->heap         = 0; /* This is set in r128UploadTexImages */
     t->tObj         = tObj;
 
     t->memBlock     = NULL;
@@ -211,16 +212,157 @@ static void r128SwapOutTexObj(r128ContextPtr r128ctx, r128TexObjPtr t)
     move_to_tail(&r128ctx->SwappedOut, t);
 }
 
+/* Reset the global texture LRU */
+/* NOTE: This function is only called while holding the hardware lock */
+static void r128ResetGlobalLRU(r128ContextPtr r128ctx, int heap)
+{
+    R128TexRegion *list   = r128ctx->r128Screen->SAREA->texList[heap];
+    int            log2sz = 1 << r128ctx->r128Screen->log2TexGran[heap];
+    int            i;
+
+    /*
+     * (Re)initialize the global circular LRU list.  The last element in
+     * the array (R128_NR_TEX_REGIONS) is the sentinal.  Keeping it at
+     * the end of the array allows it to be addressed rationally when
+     * looking up objects at a particular location in texture memory.
+     */
+
+    for (i = 0; (i+1) * log2sz <= r128ctx->r128Screen->texSize[heap]; i++) {
+	list[i].prev = i-1;
+	list[i].next = i+1;
+	list[i].age = 0;
+    }
+
+    i--;
+    list[0].prev = R128_NR_TEX_REGIONS;
+    list[i].prev = i-1;
+    list[i].next = R128_NR_TEX_REGIONS;
+    list[R128_NR_TEX_REGIONS].prev = i;
+    list[R128_NR_TEX_REGIONS].next = 0;
+    r128ctx->r128Screen->SAREA->texAge[heap] = 0;
+}
+
+/* Update the local and glock texture LRUs */
+/* NOTE: This function is only called while holding the hardware lock */
+static void r128UpdateTexLRU(r128ContextPtr r128ctx, r128TexObjPtr t)
+{
+    int   heap   = t->heap;
+    R128TexRegion *list = r128ctx->r128Screen->SAREA->texList[heap];
+    int   log2sz = r128ctx->r128Screen->log2TexGran[heap];
+
+    int   start  = t->memBlock->ofs >> log2sz;
+    int   end    = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;
+    int   i;
+
+    r128ctx->lastTexAge[heap] = ++r128ctx->r128Screen->SAREA->texAge[heap];
+
+    /* Update our local LRU */
+    move_to_head(&r128ctx->TexObjList[heap], t);
+
+    /* Update the global LRU */
+    for (i = start ; i <= end ; i++) {
+	list[i].in_use = 1;
+	list[i].age = r128ctx->lastTexAge[heap];
+
+	/* remove_from_list(i) */
+	list[(CARD32)list[i].next].prev = list[i].prev;
+	list[(CARD32)list[i].prev].next = list[i].next;
+
+	/* insert_at_head(list, i) */
+	list[i].prev = R128_NR_TEX_REGIONS;
+	list[i].next = list[R128_NR_TEX_REGIONS].next;
+	list[(CARD32)list[R128_NR_TEX_REGIONS].next].prev = i;
+	list[R128_NR_TEX_REGIONS].next = i;
+    }
+}
+
+/* Update our notion of what textures have been changed since we last
+   held the lock.  This pertains to both our local textures and the
+   textures belonging to other clients.  Keep track of other client's
+   textures by pushing a placeholder texture onto the LRU list -- these
+   are denoted by (tObj == NULL). */
+/* NOTE: This function is only called while holding the hardware lock */
+static void r128TexturesGone(r128ContextPtr r128ctx, int heap,
+			     int offset, int size, int in_use)
+{
+    r128TexObjPtr t, tmp;
+   
+    foreach_s (t, tmp, &r128ctx->TexObjList[heap]) {
+	if (t->memBlock->ofs >= offset + size ||
+	    t->memBlock->ofs + t->memBlock->size <= offset)
+	    continue;
+
+	/* It overlaps - kick it out.  Need to hold onto the currently
+	   bound objects, however. */
+	if (t->bound) r128SwapOutTexObj(r128ctx, t);
+	else          r128DestroyTexObj(r128ctx, t);
+    }
+
+    if (in_use) {
+	t = (r128TexObjPtr) calloc(1,sizeof(*t));
+	if (!t) return;
+
+	t->memBlock = mmAllocMem(r128ctx->texHeap[heap], size, 0, offset);
+	insert_at_head(&r128ctx->TexObjList[heap], t);
+    }
+}
+
+/* Update our client's shared texture state.  If another client has
+   modified a region in which we have textures, then we need to figure
+   out which of our textures has been removed, and update our global
+   LRU. */
+void r128AgeTextures(r128ContextPtr r128ctx, int heap)
+{
+    R128SAREAPrivPtr sarea = r128ctx->r128Screen->SAREA;
+
+    if (sarea->texAge[heap] != r128ctx->lastTexAge[heap]) {
+	int log2sz = 1 << r128ctx->r128Screen->log2TexGran[heap];
+	int nr     = 0;
+	int idx;
+
+	for (idx = sarea->texList[heap][R128_NR_TEX_REGIONS].prev;
+	     idx != R128_NR_TEX_REGIONS && nr < R128_NR_TEX_REGIONS;
+	     idx = sarea->texList[heap][idx].prev, nr++) {
+
+	    /* If switching texturing schemes, then the SAREA might not
+               have been properly cleared, so we need to reset the
+               global texture LRU. */
+	    if (idx * log2sz > r128ctx->r128Screen->texSize[heap]) {
+		nr = R128_NR_TEX_REGIONS;
+		break;
+	    }
+
+	    if (sarea->texList[heap][idx].age > r128ctx->lastTexAge[heap])
+		r128TexturesGone(r128ctx, heap, idx * log2sz, log2sz,
+				 sarea->texList[heap][idx].in_use);
+	}
+
+	if (nr == R128_NR_TEX_REGIONS) {
+	    r128TexturesGone(r128ctx, heap,
+			     0, r128ctx->r128Screen->texSize[heap], 0);
+	    r128ResetGlobalLRU(r128ctx, heap);
+	}
+
+	r128ctx->dirty |= R128_UPDATE_TEX0IMAGES;
+	r128ctx->dirty |= R128_UPDATE_TEX1IMAGES;
+	r128ctx->lastTexAge[heap] = sarea->texAge[heap];
+    }
+}
+
 /* Upload the texture image associated with texture `t' at level `level'
    at the address relative to `start'. */
 /* NOTE: This function is only called while holding the hardware lock */
-static void r128UploadTexLevel(r128TexObjPtr t, int level, int start)
+static void r128UploadTexLevel(r128ContextPtr r128ctx,
+			       r128TexObjPtr t, int level)
 {
     struct gl_texture_image *image;
-    int                      i, j, width;
+    int                      start, i, j, width;
 
     if (level < 0 || level > R128_TEX_MAXLEVELS) return;
     if (!(image = t->tObj->Image[level]))        return;
+
+    if (t->heap == R128_AGP_TEX_HEAP) start = (int)r128ctx->r128Screen->agp;
+    else                              start = (int)r128ctx->r128Screen->fb;
 
     width = t->image[level].width;
 
@@ -334,112 +476,6 @@ static void r128UploadTexLevel(r128TexObjPtr t, int level, int start)
     }
 }
 
-/* Reset the global texture LRU */
-/* NOTE: This function is only called while holding the hardware lock */
-void r128ResetGlobalLRU(r128ContextPtr r128ctx)
-{
-    R128TexRegion *list = r128ctx->SAREA->texList;
-#if USE_AGP_TEXTURES
-    int            sz   = 1 << r128ctx->r128Screen->log2AGPTexGran;
-#else
-    int            sz   = 1 << r128ctx->r128Screen->log2TexGran;
-#endif
-    int            i;
-
-    /*
-     * (Re)initialize the global circular LRU list.  The last element in
-     * the array (R128_NR_TEX_REGIONS) is the sentinal.  Keeping it at
-     * the end of the array allows it to be addressed rationally when
-     * looking up objects at a particular location in texture memory.
-     */
-
-#if USE_AGP_TEXTURES
-    for (i = 0; (i+1) * sz <= r128ctx->r128Screen->agpTexSize; i++) {
-#else
-    for (i = 0; (i+1) * sz <= r128ctx->r128Screen->textureSize; i++) {
-#endif
-	list[i].prev = i-1;
-	list[i].next = i+1;
-	list[i].age = 0;
-    }
-
-    i--;
-    list[0].prev = R128_NR_TEX_REGIONS;
-    list[i].prev = i-1;
-    list[i].next = R128_NR_TEX_REGIONS;
-    list[R128_NR_TEX_REGIONS].prev = i;
-    list[R128_NR_TEX_REGIONS].next = 0;
-    r128ctx->SAREA->texAge = 0;
-}
-
-/* Update the local and glock texture LRUs */
-/* NOTE: This function is only called while holding the hardware lock */
-static void r128UpdateTexLRU(r128ContextPtr r128ctx, r128TexObjPtr t)
-{
-    R128TexRegion *list = r128ctx->SAREA->texList;
-#if USE_AGP_TEXTURES
-    int   log2sz = r128ctx->r128Screen->log2AGPTexGran;
-#else
-    int   log2sz = r128ctx->r128Screen->log2TexGran;
-#endif
-
-    int   start  = t->memBlock->ofs >> log2sz;
-    int   end    = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;
-    int   i;
-
-    r128ctx->lastTexAge = ++r128ctx->SAREA->texAge;
-
-    /* Update our local LRU */
-    move_to_head(&r128ctx->TexObjList, t);
-
-    /* Update the global LRU */
-    for (i = start ; i <= end ; i++) {
-	list[i].in_use = 1;
-	list[i].age = r128ctx->lastTexAge;
-
-	/* remove_from_list(i) */
-	list[(CARD32)list[i].next].prev = list[i].prev;
-	list[(CARD32)list[i].prev].next = list[i].next;
-
-	/* insert_at_head(list, i) */
-	list[i].prev = R128_NR_TEX_REGIONS;
-	list[i].next = list[R128_NR_TEX_REGIONS].next;
-	list[(CARD32)list[R128_NR_TEX_REGIONS].next].prev = i;
-	list[R128_NR_TEX_REGIONS].next = i;
-    }
-}
-
-/* Update our notion of what textures have been changed since we last
-   held the lock.  This pertains to both our local textures and the
-   textures belonging to other clients.  Keep track of other client's
-   textures by pushing a placeholder texture onto the LRU list -- these
-   are denoted by (tObj == NULL). */
-/* NOTE: This function is only called while holding the hardware lock */
-void r128TexturesGone(r128ContextPtr r128ctx,
-		      int offset, int size, int in_use)
-{
-    r128TexObjPtr t, tmp;
-   
-    foreach_s (t, tmp, &r128ctx->TexObjList) {
-	if (t->memBlock->ofs >= offset + size ||
-	    t->memBlock->ofs + t->memBlock->size <= offset)
-	    continue;
-
-	/* It overlaps - kick it out.  Need to hold onto the currently
-	   bound objects, however. */
-	if (t->bound) r128SwapOutTexObj(r128ctx, t);
-	else          r128DestroyTexObj(r128ctx, t);
-    }
-
-    if (in_use) {
-	t = (r128TexObjPtr) calloc(1,sizeof(*t));
-	if (!t) return;
-
-	t->memBlock = mmAllocMem(r128ctx->texHeap, size, 0, offset);
-	insert_at_head(&r128ctx->TexObjList, t);
-    }
-}
-
 /* Upload the texture images associated with texture `t'.  This might
    require removing our own and/or other client's texture objects to
    make room for these images. */
@@ -449,40 +485,42 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
     int i;
     int minLevel;
     int maxLevel;
+    int heap;
 
     if (!t) return 0;
+
+    /* FIXME: Choose the heap appropriately */
+#if 1
+    heap = t->heap = R128_LOCAL_TEX_HEAP;
+#else
+    heap = t->heap = R128_AGP_TEX_HEAP;
+#endif
 
     /* Do we need to eject LRU texture objects? */
     if (!t->memBlock) {
 	while (1) {
 	    /* Allocate a memory block on a 4k boundary (1<<12 == 4096) */
-	    t->memBlock = mmAllocMem(r128ctx->texHeap, t->totalSize, 12, 0);
+	    t->memBlock = mmAllocMem(r128ctx->texHeap[heap],
+				     t->totalSize, 12, 0);
 	    if (t->memBlock) break;
 
-	    if (r128ctx->TexObjList.prev->bound) {
+	    if (r128ctx->TexObjList[heap].prev->bound) {
 		fprintf(stderr,
 			"r128UploadTexImages: ran into bound texture\n");
 		return -1;
 	    }
-	    if (r128ctx->TexObjList.prev == &(r128ctx->TexObjList)) {
+	    if (r128ctx->TexObjList[heap].prev ==
+		&(r128ctx->TexObjList[heap])) {
 		fprintf(stderr,
 			"r128UploadTexImages: upload texture failure, sz=%d\n",
 			t->totalSize);
 		return -1;
 	    }
 
-	    r128DestroyTexObj(r128ctx, r128ctx->TexObjList.prev);
+	    r128DestroyTexObj(r128ctx, r128ctx->TexObjList[heap].prev);
 	}
 
-	/* FIXME: Allow both local and AGP textures to co-exist. */
-#if USE_AGP_TEXTURES
-	t->bufAddr = (unsigned char *)r128ctx->r128Screen->agpTexStart;
-#else
-	t->bufAddr = (unsigned char *)(r128ctx->r128Screen->textureY *
-				       r128ctx->r128Screen->fbStride +
-				       r128ctx->r128Screen->textureX *
-				       (r128ctx->r128Screen->bpp/8));
-#endif
+	t->bufAddr = (unsigned char *)r128ctx->r128Screen->texOffset[heap];
 	t->bufAddr += t->memBlock->ofs;
 
 	maxLevel = ((t->regs.size_pitch & R128_TEX_SIZE_MASK) >>
@@ -501,10 +539,9 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 		    r128ctx->regs.prim_tex_offset[i] =
 			t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
 	    }
-#if USE_AGP_TEXTURES
-	    for (i = 0; i < R128_TEX_MAXLEVELS; i++)
-		r128ctx->regs.prim_tex_offset[i] |= 0x02000000;
-#endif
+	    if (heap == R128_AGP_TEX_HEAP)
+		for (i = 0; i < R128_TEX_MAXLEVELS; i++)
+		    r128ctx->regs.prim_tex_offset[i] |= 0x02000000;
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_TEX0STATE;
 	    break;
@@ -517,10 +554,9 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 		    r128ctx->regs.sec_tex_offset[i] = 
 			t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
 	    }
-#if USE_AGP_TEXTURES
-	    for (i = 0; i < R128_TEX_MAXLEVELS; i++)
-		r128ctx->regs.sec_tex_offset[i] |= 0x02000000;
-#endif
+	    if (heap == R128_AGP_TEX_HEAP)
+		for (i = 0; i < R128_TEX_MAXLEVELS; i++)
+		    r128ctx->regs.sec_tex_offset[i] |= 0x02000000;
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_TEX1STATE;
 	    break;
@@ -533,7 +569,8 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
     r128UpdateTexLRU(r128ctx, t);
 
     /* Wait for texturing to complete */
-    R128CCEWaitForIdle(r128ctx->r128Screen);
+    if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))
+	R128CCEWaitForIdle(r128ctx->r128Screen);
 
     /* Upload any images that are new */
     if (t->dirty_images) {
@@ -544,11 +581,7 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 
 	for (i = 0; i <= num_levels; i++)
 	    if (t->dirty_images & (1<<i)) {
-#if USE_AGP_TEXTURES
-		r128UploadTexLevel(t, i, (int)r128ctx->r128Screen->agp);
-#else
-		r128UploadTexLevel(t, i, (int)r128ctx->r128Screen->fb);
-#endif
+		r128UploadTexLevel(r128ctx, t, i);
 	    }
 
 	r128ctx->regs.tex_cntl_c |= R128_TEX_CACHE_FLUSH;
@@ -579,7 +612,15 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
     if (!(tObj = ctx->Texture.Unit[0].Current))   return;
     if (tObj != ctx->Texture.Unit[0].CurrentD[2]) return;
     if (!tObj->Complete)                          return;
-    if (!(ctx->Texture.Enabled & 0x0f))           return;
+
+    /* If neither tex0 nor tex1 is enabled, then disable tex0.  However,
+       if tex1 is enabled but tex0 is disabled, then we need to enable
+       tex0 and have it to copy the input (see how tex_combine_cntl is
+       setup below). */
+    if (!(ctx->Texture.Enabled & 0xff)) {
+	r128ctx->regs.tex_cntl_c &= ~R128_TEXMAP_ENABLE;
+	return;
+    }
 
     /* If this is the first time the texture has been used, then create
        a new texture object for it. */
@@ -712,6 +753,18 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
 	return;
     }
 
+    /* If tex0 is disabled, then make sure it just copies the input */
+    if (!(ctx->Texture.Enabled & 0x0f))
+	tex_combine_cntl = (R128_COMB_COPY_INP           |
+			    R128_COLOR_FACTOR_TEX        |
+			    R128_INPUT_FACTOR_INT_COLOR  |
+			    R128_COMB_ALPHA_COPY_INP     |
+			    R128_ALPHA_FACTOR_TEX_ALPHA  |
+			    R128_INP_FACTOR_A_INT_ALPHA);
+
+    /* Enable tex0 */
+    r128ctx->regs.tex_cntl_c |= R128_TEXMAP_ENABLE;
+
     tex_size_pitch  = r128ctx->regs.tex_size_pitch_c;
     tex_size_pitch &= ~R128_TEX_SIZE_PITCH_MASK;
     tex_size_pitch |= t->regs.size_pitch << R128_TEX_SIZE_PITCH_SHIFT;
@@ -721,6 +774,7 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
     r128ctx->regs.prim_texture_combine_cntl_c = tex_combine_cntl;
     r128ctx->regs.tex_size_pitch_c            = tex_size_pitch;
     r128ctx->regs.prim_texture_border_color_c = t->regs.border_color;
+
     if (t->regs.tex_cntl & R128_MIP_MAP_DISABLE) {
 	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 	    r128ctx->regs.prim_tex_offset[i] = (CARD32)t->bufAddr;
@@ -733,14 +787,13 @@ static void r128UpdateTex0State(r128ContextPtr r128ctx)
 	    r128ctx->regs.prim_tex_offset[i] = 
 		t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
     }
-#if USE_AGP_TEXTURES
-    for (i = 0; i < R128_TEX_MAXLEVELS; i++)
-	r128ctx->regs.prim_tex_offset[i] |= 0x02000000;
-#endif
+    if (t->heap == R128_AGP_TEX_HEAP)
+	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
+	    r128ctx->regs.prim_tex_offset[i] |= 0x02000000;
 
     /* Force loading the new state into the hardware */
     r128ctx->dirty         |= R128_UPDATE_CONTEXT;
-    r128ctx->dirty_context |= R128_CTX_TEX0STATE;
+    r128ctx->dirty_context |= R128_CTX_TEX0STATE | R128_CTX_ENGINESTATE;
 }
 
 /* Update the hardware state for texture unit 1 */
@@ -758,7 +811,12 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
     if (!(tObj = ctx->Texture.Unit[1].Current))   return;
     if (tObj != ctx->Texture.Unit[1].CurrentD[2]) return;
     if (!tObj->Complete)                          return;
-    if (!(ctx->Texture.Enabled & 0xf0))           return;
+
+    /* If tex1 is not enabled, then disable it */
+    if (!(ctx->Texture.Enabled & 0xf0)) {
+	r128ctx->regs.tex_cntl_c &= ~R128_SEC_TEXMAP_ENABLE;
+	return;
+    }
 
     /* If this is the first time the texture has been used, then create
        a new texture object for it. */
@@ -776,9 +834,8 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
     if (t->memBlock) r128UpdateTexLRU(r128ctx, t);
 
     /* Set the texture environment state */
-    /* FIXME: This only works for GL_RBG and GL_RGBA right now */
+    /* FIXME: This only works for GL_RGB and GL_RGBA right now */
     /* FIXME: Handle GL_ALPHA, GL_LIMINANCE{_ALPHA} and GL_INTENSITY */
-    /* FIXME: Handle when no Tex0: i.e., !(ctx->Texture.Enabled & 0x0f) */
     switch (ctx->Texture.Unit[1].EnvMode) {
     case GL_REPLACE:
 	switch (tObj->Image[0]->Format) {
@@ -892,6 +949,9 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
 	return;
     }
 
+    /* Enable tex1 */
+    r128ctx->regs.tex_cntl_c |= R128_SEC_TEXMAP_ENABLE;
+
     tex_size_pitch  = r128ctx->regs.tex_size_pitch_c;
     tex_size_pitch &= ~R128_SEC_TEX_SIZE_PITCH_MASK;
     tex_size_pitch |= t->regs.size_pitch << R128_SEC_TEX_SIZE_PITCH_SHIFT;
@@ -903,6 +963,7 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
     r128ctx->regs.sec_tex_combine_cntl_c      = tex_combine_cntl;
     r128ctx->regs.tex_size_pitch_c            = tex_size_pitch;
     r128ctx->regs.sec_texture_border_color_c  = t->regs.border_color;
+
     if (t->regs.tex_cntl & R128_MIP_MAP_DISABLE) {
 	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
 	    r128ctx->regs.sec_tex_offset[i] = (CARD32)t->bufAddr;
@@ -915,14 +976,13 @@ static void r128UpdateTex1State(r128ContextPtr r128ctx)
 	    r128ctx->regs.sec_tex_offset[i] = 
 		t->image[maxLevel-i].offset + (CARD32)t->bufAddr;
     }
-#if USE_AGP_TEXTURES
-    for (i = 0; i < R128_TEX_MAXLEVELS; i++)
-	r128ctx->regs.sec_tex_offset[i] |= 0x02000000;
-#endif
+    if (t->heap == R128_AGP_TEX_HEAP)
+	for (i = 0; i < R128_TEX_MAXLEVELS; i++)
+	    r128ctx->regs.sec_tex_offset[i] |= 0x02000000;
 
     /* Force loading the new state into the hardware */
     r128ctx->dirty         |= R128_UPDATE_CONTEXT;
-    r128ctx->dirty_context |= R128_CTX_TEX1STATE;
+    r128ctx->dirty_context |= R128_CTX_TEX1STATE | R128_CTX_ENGINESTATE;
 }
 
 /* Update the hardware texture state */

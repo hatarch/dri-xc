@@ -41,6 +41,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* The CCE will default to the following mode: */
 #define R128_CCE_MODE R128_PM4_64PIO_64VCBM_64INDBM
 
+#define R128CCE_USE_RING_BUFFER(m)                                        \
+(((m) == R128_PM4_192BM) ||                                               \
+ ((m) == R128_PM4_128BM_64INDBM) ||                                       \
+ ((m) == R128_PM4_64BM_128INDBM) ||                                       \
+ ((m) == R128_PM4_64BM_64VCBM_64INDBM))
+
 typedef struct {
     /* FIXME: There needs to be two register regions.  One to allow
        read-only access to the block of non-FIFO'd GUI registers
@@ -79,7 +85,6 @@ typedef struct {
     /* CCE ring buffer data */
     unsigned long ringStart;
     int           ringSize;
-    int           ringWrite;
     unsigned long ringReadOffset;
 
     /* CCE vertex buffer data */
