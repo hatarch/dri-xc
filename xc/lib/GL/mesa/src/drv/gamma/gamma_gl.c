@@ -1836,9 +1836,6 @@ void _gamma_LightModelfv(GLenum pname, const GLfloat *params)
     DEBUG_GLCMDS(("LightModelfv: %04x %f\n",
 		  (int)pname, *params));
 
-    gCCPriv->LightingMode &= ~LightingModeTwoSides;
-    gCCPriv->MaterialMode &= ~MaterialModeTwoSides;
-
     switch (pname) {
     case GL_LIGHT_MODEL_AMBIENT:
 	CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
