@@ -3396,3 +3396,67 @@ void glMultiTexCoord4svARB(GLenum target, const GLshort *v)
 	__GLX_END(16);
 }
 
+void glLoadTransposeMatrixfARB(const GLfloat *m)
+{
+	__GLX_DECLARE_VARIABLES();
+        GLfloat t[16];
+        int i, j;
+        for (i = 0; i < 4; i++) {
+            for (j = 0; j < 4; j++) {
+                t[i*4+j] = m[j*4+i];
+             }
+         }
+	__GLX_LOAD_VARIABLES();
+	__GLX_BEGIN(X_GLrop_LoadMatrixf,68);
+	__GLX_PUT_FLOAT_ARRAY(4,t,16);
+	__GLX_END(68);
+}
+
+void glMultTransposeMatrixfARB(const GLfloat *m)
+{
+	__GLX_DECLARE_VARIABLES();
+        GLfloat t[16];
+        int i, j;
+        for (i = 0; i < 4; i++) {
+            for (j = 0; j < 4; j++) {
+                t[i*4+j] = m[j*4+i];
+             }
+         }
+	__GLX_LOAD_VARIABLES();
+	__GLX_BEGIN(X_GLrop_MultMatrixf,68);
+	__GLX_PUT_FLOAT_ARRAY(4,t,16);
+	__GLX_END(68);
+}
+
+void glLoadTransposeMatrixdARB(const GLdouble *m)
+{
+	__GLX_DECLARE_VARIABLES();
+        GLdouble t[16];
+        int i, j;
+        for (i = 0; i < 4; i++) {
+            for (j = 0; j < 4; j++) {
+                t[i*4+j] = m[j*4+i];
+             }
+         }
+	__GLX_LOAD_VARIABLES();
+	__GLX_BEGIN(X_GLrop_LoadMatrixd,132);
+	__GLX_PUT_DOUBLE_ARRAY(4,t,16);
+	__GLX_END(132);
+}
+
+void glMultTransposeMatrixdARB(const GLdouble *m)
+{
+	__GLX_DECLARE_VARIABLES();
+        GLdouble t[16];
+        int i, j;
+        for (i = 0; i < 4; i++) {
+            for (j = 0; j < 4; j++) {
+                t[i*4+j] = m[j*4+i];
+             }
+         }
+	__GLX_LOAD_VARIABLES();
+	__GLX_BEGIN(X_GLrop_MultMatrixd,132);
+	__GLX_PUT_DOUBLE_ARRAY(4,t,16);
+	__GLX_END(132);
+}
+

@@ -26,6 +26,7 @@
 
 #define RADEON_NAME          "RADEON"
 #define RADEON_DRIVER_NAME   "radeon"
+#define R200_DRIVER_NAME     "r200"
 
 #define RADEON_VERSION_NAME  "4.0.1"
 

@@ -229,7 +229,7 @@ Bool RADEONDGAInit(ScreenPtr pScreen)
     info->DGAFuncs.BlitTransRect         = NULL;
 
     if (info->accel) {
-	info->DGAFuncs.Sync              = RADEONWaitForIdle;
+	info->DGAFuncs.Sync              = info->accel->Sync;
 	if (info->accel->SetupForSolidFill &&
 	    info->accel->SubsequentSolidFillRect)
 	    info->DGAFuncs.FillRect      = RADEON_FillRect;

@@ -44,7 +44,7 @@ GLbitfield sis_Clear (GLcontext * ctx, GLbitfield mask, GLboolean all,
 GLboolean sis_SetDrawBuffer (GLcontext * ctx, GLenum mode);
 void sis_SetReadBuffer (GLcontext *ctx, GLframebuffer *colorBuffer,
                         GLenum buffer);
-void sis_GetBufferSize (GLcontext * ctx, GLuint * width, GLuint * height);
+void sis_GetBufferSize (GLframebuffer * buffer, GLuint * width, GLuint * height);
 const char *sis_ExtensionString (GLcontext * ctx);
 const GLubyte *sis_GetString (GLcontext * ctx, GLenum name);
 void sis_Finish (GLcontext * ctx);
