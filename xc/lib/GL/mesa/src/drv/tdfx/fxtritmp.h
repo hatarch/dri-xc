@@ -252,42 +252,46 @@ static void TAG(fx_quad) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint e3,
     }
 }
 
-#define DRAW_LINE(tmp0, tmp1, width)		\
-  do {						\
-    const float xoff = 0.125, yoff = 0.125;	\
-    GrVertex verts[4];				\
-    float dx, dy, wx, wy;		\
-					\
-    dx = tmp0->x - tmp1->x;		\
-    dy = tmp0->y - tmp1->y;		\
-					\
-    if (dx * dx > dy * dy) {		\
-      wx = 0;				\
-      wy = width;			\
-    } else {				\
-      wx = width;			\
-      wy = 0;				\
-    }					\
-					\
-   verts[0] = *tmp0;			\
-   verts[1] = *tmp0;			\
-   verts[2] = *tmp1;			\
-   verts[3] = *tmp1;			\
-					\
-   verts[0].x = tmp0->x - wx + xoff;	\
-   verts[0].y = tmp0->y - wy + yoff;	\
-					\
-   verts[1].x = tmp0->x + wx + xoff;	\
-   verts[1].y = tmp0->y + wy + yoff;	\
-					\
-   verts[2].x = tmp1->x + wx + xoff;	\
-   verts[2].y = tmp1->y + wy + yoff;	\
-					\
-   verts[3].x = tmp1->x - wx + xoff;	\
-   verts[3].y = tmp1->y - wy + yoff;	\
-	 				\
-   FX_grDrawPolygonVertexList(fxMesa, 4, verts); \
-  } while (0)
+#define DRAW_LINE(fxMesa, tmp0, tmp1, width)		\
+  if (width <= 1.0) {					\
+    FX_grDrawLine(fxMesa, tmp0, tmp1);			\
+  }							\
+  else {						\
+    GrVertex verts[4];					\
+    float dx, dy, ix, iy;				\
+							\
+    dx = tmp0->x - tmp1->x;				\
+    dy = tmp0->y - tmp1->y;				\
+							\
+    if (dx * dx > dy * dy) {				\
+      iy = width * .5;					\
+      ix = 0;						\
+    }							\
+    else {						\
+      iy = 0;						\
+      ix = width * .5;					\
+    }							\
+							\
+    verts[0] = *tmp0;					\
+    verts[1] = *tmp0;					\
+    verts[2] = *tmp1;					\
+    verts[3] = *tmp1;					\
+							\
+    verts[0].x = tmp0->x - ix;				\
+    verts[0].y = tmp0->y - iy;				\
+							\
+    verts[1].x = tmp0->x + ix;				\
+    verts[1].y = tmp0->y + iy;				\
+							\
+    verts[2].x = tmp1->x + ix;				\
+    verts[2].y = tmp1->y + iy;				\
+							\
+    verts[3].x = tmp1->x - ix;				\
+    verts[3].y = tmp1->y - iy;				\
+							\
+    FX_grDrawPolygonVertexList(fxMesa, 4, verts);	\
+  }
+
 
 #if (IND & FX_OFFSET) == 0
 static void TAG(fx_line) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint pv)
@@ -321,7 +325,7 @@ static void TAG(fx_line) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint pv)
     if (IND & FX_ANTIALIAS)
         FX_grAADrawLine(fxMesa, v1, v2);
     else
-        DRAW_LINE(v1, v2, w);
+        DRAW_LINE(fxMesa, v1, v2, w);
 
     if (IND & FX_FRONT_BACK) {
         FX_grColorMaskv(ctx, ctx->Color.ColorMask);
@@ -334,7 +338,7 @@ static void TAG(fx_line) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint pv)
         if (IND & FX_ANTIALIAS)
             FX_grAADrawLine(fxMesa, v1, v2);
         else
-            DRAW_LINE(v1, v2, w);
+            DRAW_LINE(fxMesa, v1, v2, w);
     }
 }
 #endif
