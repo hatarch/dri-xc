@@ -179,7 +179,7 @@
 #define _FIXUP_POST					\
    if (hs != fxMesa->stw_hint_state) {			\
       fxMesa->stw_hint_state = hs;			\
-      FX_grHints(GR_HINT_STWHINT, hs);			\
+      FX_grHints(fxMesa, GR_HINT_STWHINT, hs);			\
    }
 
 

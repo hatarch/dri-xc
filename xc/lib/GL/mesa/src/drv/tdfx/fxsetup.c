@@ -43,13 +43,6 @@
 
 /* fxsetup.c - 3Dfx VooDoo rendering mode setup functions */
 
-
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-#if defined(FX)
-
 #include "fxdrv.h"
 #include "enums.h"
 
@@ -597,9 +590,10 @@ fxSetupTextureSingleTMU_NoLock(GLcontext * ctx, GLuint textureset)
 static void
 fxSetupTextureSingleTMU(GLcontext * ctx, GLuint textureset)
 {
-    BEGIN_BOARD_LOCK();
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+    BEGIN_BOARD_LOCK(fxMesa);
     fxSetupTextureSingleTMU_NoLock(ctx, textureset);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
 }
 
 /************************* Double Texture Set ***************************/
@@ -1088,9 +1082,10 @@ fxSetupTexture_NoLock(GLcontext * ctx)
 static void
 fxSetupTexture(GLcontext * ctx)
 {
-    BEGIN_BOARD_LOCK();
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
+    BEGIN_BOARD_LOCK(fxMesa);
     fxSetupTexture_NoLock(ctx);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
 }
 
 /************************************************************************/
@@ -1297,11 +1292,11 @@ fxSetupAlphaTest(GLcontext * ctx)
     tfxUnitsState *us = &fxMesa->unitsState;
 
     if (us->alphaTestEnabled) {
-        FX_grAlphaTestFunction(us->alphaTestFunc);
-        FX_grAlphaTestReferenceValue(us->alphaTestRefValue);
+        FX_grAlphaTestFunction(fxMesa, us->alphaTestFunc);
+        FX_grAlphaTestReferenceValue(fxMesa, us->alphaTestRefValue);
     }
     else
-        FX_grAlphaTestFunction(GR_CMP_ALWAYS);
+        FX_grAlphaTestFunction(fxMesa, GR_CMP_ALWAYS);
 }
 
 
@@ -1311,6 +1306,7 @@ fxSetupAlphaTest(GLcontext * ctx)
 static void
 fxSetupDepthTest(GLcontext * ctx)
 {
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     if (ctx->Depth.Test) {
         GrCmpFnc_t dfunc;
         switch (ctx->Depth.Func) {
@@ -1342,13 +1338,13 @@ fxSetupDepthTest(GLcontext * ctx)
             gl_problem(ctx, "bad depth mode in fxSetupDepthTest");
             dfunc = GR_CMP_ALWAYS;
         }
-        FX_grDepthBufferFunction(dfunc);
-        FX_grDepthMask(ctx->Depth.Mask);
+        FX_grDepthBufferFunction(fxMesa, dfunc);
+        FX_grDepthMask(fxMesa, ctx->Depth.Mask);
     }
     else {
         /* depth test always passes, don't update Z buffer */
-        FX_grDepthBufferFunction(GR_CMP_ALWAYS);
-        FX_grDepthMask(FXFALSE);
+        FX_grDepthBufferFunction(fxMesa, GR_CMP_ALWAYS);
+        FX_grDepthMask(fxMesa, FXFALSE);
     }
 }
 
@@ -1391,14 +1387,14 @@ fxSetupStencilTest(GLcontext * ctx)
             GrStencil_t sfail = fxConvertGLStencilOp(ctx->Stencil.FailFunc);
             GrStencil_t zfail = fxConvertGLStencilOp(ctx->Stencil.ZFailFunc);
             GrStencil_t zpass = fxConvertGLStencilOp(ctx->Stencil.ZPassFunc);
-            FX_grStencilOp(sfail, zfail, zpass);
-            FX_grStencilFunc(ctx->Stencil.Function - GL_NEVER,
+            FX_grStencilOp(fxMesa, sfail, zfail, zpass);
+            FX_grStencilFunc(fxMesa, ctx->Stencil.Function - GL_NEVER,
                              ctx->Stencil.Ref, ctx->Stencil.ValueMask);
-            FX_grStencilMask(ctx->Stencil.WriteMask);
-            FX_grEnable(GR_STENCIL_MODE_EXT);
+            FX_grStencilMask(fxMesa, ctx->Stencil.WriteMask);
+            FX_grEnable(fxMesa, GR_STENCIL_MODE_EXT);
         }
         else {
-            FX_grDisable(GR_STENCIL_MODE_EXT);
+            FX_grDisable(fxMesa, GR_STENCIL_MODE_EXT);
         }
     }
 }
@@ -1443,10 +1439,11 @@ fxSetupColorMask(GLcontext * ctx)
     fxMesaContext fxMesa = FX_CONTEXT(ctx);
 
     if (ctx->Color.DrawBuffer == GL_NONE) {
-        FX_grColorMask(FXFALSE, FXFALSE);
+        FX_grColorMask(fxMesa, FXFALSE, FXFALSE);
     }
     else {
-        FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
+        FX_grColorMask(fxMesa,
+                       ctx->Color.ColorMask[RCOMP] ||
                        ctx->Color.ColorMask[GCOMP] ||
                        ctx->Color.ColorMask[BCOMP],
                        ctx->Color.ColorMask[ACOMP]
@@ -1467,8 +1464,8 @@ fxSetupColorMask(GLcontext * ctx)
 static void
 fxSetupFog(GLcontext * ctx)
 {
+   fxMesaContext fxMesa = FX_CONTEXT(ctx);
     if (ctx->Fog.Enabled && ctx->FogMode == FOG_FRAGMENT) {
-        fxMesaContext fxMesa = FX_CONTEXT(ctx);
 
         /* update fog color */
         GLubyte col[4];
@@ -1476,7 +1473,7 @@ fxSetupFog(GLcontext * ctx)
         col[1] = (unsigned int) (255 * ctx->Fog.Color[1]);
         col[2] = (unsigned int) (255 * ctx->Fog.Color[2]);
         col[3] = (unsigned int) (255 * ctx->Fog.Color[3]);
-        FX_grFogColorValue(FXCOLOR4(col));
+        FX_grFogColorValue(fxMesa, FXCOLOR4(col));
 
         if (fxMesa->fogTableMode != ctx->Fog.Mode ||
             fxMesa->fogDensity != ctx->Fog.Density ||
@@ -1503,11 +1500,11 @@ fxSetupFog(GLcontext * ctx)
             fxMesa->fogEnd = ctx->Fog.End;
         }
 
-        FX_grFogTable(fxMesa->fogTable);
-        FX_grFogMode(GR_FOG_WITH_TABLE);
+        FX_grFogTable(fxMesa, fxMesa->fogTable);
+        FX_grFogMode(fxMesa, GR_FOG_WITH_TABLE);
     }
     else {
-        FX_grFogMode(GR_FOG_DISABLE);
+        FX_grFogMode(fxMesa, GR_FOG_DISABLE);
     }
 }
 
@@ -1564,9 +1561,9 @@ fxSetupScissor(GLcontext * ctx)
 {
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     if (!fxMesa->needClip) {
-        BEGIN_BOARD_LOCK();
+        BEGIN_BOARD_LOCK(fxMesa);
         fxSetScissorValues(ctx);
-        END_BOARD_LOCK();
+        END_BOARD_LOCK(fxMesa);
     }
 }
 
@@ -1602,6 +1599,7 @@ fxDDFrontFace(GLcontext * ctx, GLenum mode)
 static void
 fxSetupCull(GLcontext * ctx)
 {
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
     if (ctx->Polygon.CullFlag) {
         switch (ctx->Polygon.CullFaceMode) {
         case GL_BACK:
@@ -1623,9 +1621,10 @@ fxSetupCull(GLcontext * ctx)
             break;
         }
     }
-    else
+    else {
         FX_CONTEXT(ctx)->cullMode = GR_CULL_DISABLE;
-    FX_grCullMode(FX_CONTEXT(ctx)->cullMode);
+    }
+    FX_grCullMode(fxMesa, FX_CONTEXT(ctx)->cullMode);
 }
 
 
@@ -1664,9 +1663,9 @@ fxDDEnable(GLcontext * ctx, GLenum cap, GLboolean state)
         break;
     case GL_DITHER:
         if (state)
-            FX_grDitherMode(GR_DITHER_4x4);
+            FX_grDitherMode(fxMesa, GR_DITHER_4x4);
         else
-            FX_grDitherMode(GR_DITHER_DISABLE);
+            FX_grDitherMode(fxMesa, GR_DITHER_DISABLE);
         break;
     case GL_SCISSOR_TEST:
         fxMesa->new_state |= FX_NEW_SCISSOR;
@@ -1801,12 +1800,12 @@ fxMultipassTexture(struct vertex_buffer *VB, GLuint pass)
                 break;
             default:
                 /*fxDDDepthFunc( ctx, GL_EQUAL ); */
-                FX_grDepthBufferFunction(GR_CMP_EQUAL);
+                FX_grDepthBufferFunction(fxMesa, GR_CMP_EQUAL);
                 break;
             }
 
             /*fxDDDepthMask( ctx, GL_FALSE ); */
-            FX_grDepthMask(FXFALSE);
+            FX_grDepthMask(fxMesa, FXFALSE);
         }
         fxDDEnableStencil(ctx, GL_FALSE);
         if (ctx->Texture.Unit[1].EnvMode == GL_MODULATE) {
@@ -1911,18 +1910,3 @@ fxSetupFXUnits(GLcontext * ctx)
 /*       ctx->Driver.RenderStart = 0; */
     }
 }
-
-#else
-
-
-/*
- * Need this to provide at least one external definition.
- */
-
-int
-gl_fx_dummy_function_setup(void)
-{
-    return 0;
-}
-
-#endif /* FX */

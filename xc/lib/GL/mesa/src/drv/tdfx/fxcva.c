@@ -43,13 +43,6 @@
 
 /* fxcva.c - the CVA related code */
 
-
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-#if defined(FX)
-
 #include "fxdrv.h"
 #include "mmath.h"
 #include "vbindirect.h"
@@ -97,9 +90,11 @@ fxRenderClippedTriangle2(struct vertex_buffer *VB,
     fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
     GLubyte *clipmask = VB->ClipMask;
     GLubyte mask = clipmask[v1] | clipmask[v2] | clipmask[v3];
+    GLcontext *ctx = VB->ctx;
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
 
     if (!mask) {
-        FX_grDrawTriangle((GrVertex *) gWin[v1].f,
+        FX_grDrawTriangle(fxMesa, (GrVertex *) gWin[v1].f,
                           (GrVertex *) gWin[v2].f, (GrVertex *) gWin[v3].f);
     }
     else if (!(clipmask[v1] & clipmask[v2] & clipmask[v3] & CLIP_ALL_BITS)) {
@@ -111,7 +106,8 @@ fxRenderClippedTriangle2(struct vertex_buffer *VB,
         if (n >= 3) {
             GLuint i, j0 = vlist[0];
             for (i = 2; i < n; i++) {
-                FX_grDrawTriangle((GrVertex *) gWin[j0].f,
+                FX_grDrawTriangle(fxMesa,
+                                  (GrVertex *) gWin[j0].f,
                                   (GrVertex *) gWin[vlist[i - 1]].f,
                                   (GrVertex *) gWin[vlist[i]].f);
             }
@@ -171,10 +167,10 @@ static mergefunc merge_and_render_tab[2][MAX_MERGABLE][PRIM_CULLED + 1];
 #define INIT_TMU1 (void) cva_tex1; (void) tmu1_stride; (void) tmu1_sz;
 
 
-#define DRAW_POINT FX_grDrawPoint( (GrVertex *)v )
-#define DRAW_LINE FX_grDrawLine( (GrVertex *)v, (GrVertex *)prev_v )
-#define DRAW_TRI FX_grDrawTriangle( (GrVertex *)gWin[l[0]].f, (GrVertex *)gWin[l[1]].f, (GrVertex *)v )
-#define DRAW_TRI2 FX_grDrawTriangle( vl[0], vl[1], vl[2] )
+#define DRAW_POINT FX_grDrawPoint( fxMesa, (GrVertex *)v )
+#define DRAW_LINE FX_grDrawLine( fxMesa, (GrVertex *)v, (GrVertex *)prev_v )
+#define DRAW_TRI FX_grDrawTriangle( fxMesa, (GrVertex *)gWin[l[0]].f, (GrVertex *)gWin[l[1]].f, (GrVertex *)v )
+#define DRAW_TRI2 FX_grDrawTriangle( fxMesa, vl[0], vl[1], vl[2] )
 #define CLIP_LINE fxRenderClippedLine( cvaVB, e, prev )
 #define CLIP_OR_DRAW_TRI fxRenderClippedTriangle2( cvaVB, l[0], l[1], e )
 #define DIRECT 1
@@ -490,21 +486,3 @@ fxDDMergeAndRender(struct vertex_buffer *VB)
 
     ctx->VB = saved_vb;
 }
-
-
-
-#else
-
-
-/*
- * Need this to provide at least one external definition.
- */
-
-int
-gl_fx_dummy_function_cva(void)
-{
-    return 0;
-}
-
-
-#endif /* FX */

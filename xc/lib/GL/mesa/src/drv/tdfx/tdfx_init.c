@@ -97,6 +97,9 @@ tdfxUnmapAllRegions(__DRIscreenPrivate * driScrnPriv)
 void
 fxCloseHardware(void)
 {
+    GET_CURRENT_CONTEXT(ctx);
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
+
     if (getenv("MESA_FX_INFO")) {
         GrSstPerfStats_t st;
 
@@ -117,7 +120,7 @@ fxCloseHardware(void)
                 "  # pixels drawn (including buffer clears and LFB writes): %u\n",
                 (unsigned) st.pixelsOut);
     }
-    FX_grGlideShutdown();
+    FX_grGlideShutdown(fxMesa);
 }
 
 #endif

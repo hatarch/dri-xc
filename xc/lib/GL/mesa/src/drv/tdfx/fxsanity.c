@@ -61,7 +61,8 @@
 #undef grDrawTriangle
 
 void
-fx_sanity_triangle(GrVertex * v1, GrVertex * v2, GrVertex * v3)
+fx_sanity_triangle(fxMesaContext fxMesa,
+                   GrVertex * v1, GrVertex * v2, GrVertex * v3)
 {
     GLuint rv = 1, print = 0;
 
@@ -108,7 +109,7 @@ fx_sanity_triangle(GrVertex * v1, GrVertex * v2, GrVertex * v3)
     }
 
     if (1)
-        FX_grDrawTriangle(v1, v2, v3);
+        FX_grDrawTriangle(fxMesa, v1, v2, v3);
     else
         fprintf(stderr, "\n\n\n");
 }

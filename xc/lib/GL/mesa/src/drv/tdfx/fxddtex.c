@@ -41,12 +41,6 @@
  */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-#if defined(FX)
-
 #include "fxdrv.h"
 #include "image.h"
 #include "texutil.h"
@@ -471,10 +465,10 @@ fxDDTexUseGlbPalette(GLcontext * ctx, GLboolean state)
     if (state) {
         fxMesa->haveGlobalPaletteTexture = 1;
 
-        FX_grTexDownloadTable(GR_TMU0, GR_TEXTABLE_PALETTE,
+        FX_grTexDownloadTable(fxMesa, GR_TMU0, GR_TEXTABLE_PALETTE,
                               &(fxMesa->glbPalette));
         if (fxMesa->haveTwoTMUs)
-            FX_grTexDownloadTable(GR_TMU1, GR_TEXTABLE_PALETTE,
+            FX_grTexDownloadTable(fxMesa, GR_TMU1, GR_TEXTABLE_PALETTE,
                                   &(fxMesa->glbPalette));
     }
     else {
@@ -1116,19 +1110,3 @@ fxDDGetTexImage(GLcontext * ctx, GLenum target, GLint level,
         return NULL;
     }
 }
-
-
-#else
-
-
-/*
- * Need this to provide at least one external definition.
- */
-
-int
-gl_fx_dummy_function_ddtex(void)
-{
-    return 0;
-}
-
-#endif /* FX */

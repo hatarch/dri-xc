@@ -101,7 +101,7 @@ static void TAG(fx_tri) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint e3,
             /* Probably a lot quicker just to nudge the z values and put
              * them back afterwards.
              */
-            FX_grDepthBiasLevel((int) offset);
+            FX_grDepthBiasLevel(fxMesa, (int) offset);
         }
     }
     else if (IND & FX_FLAT) {
@@ -112,37 +112,39 @@ static void TAG(fx_tri) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint e3,
     }
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
+        FX_grColorMask(fxMesa,
+                       ctx->Color.ColorMask[RCOMP] ||
                        ctx->Color.ColorMask[GCOMP] ||
                        ctx->Color.ColorMask[BCOMP], FXFALSE);
 
-        FX_grDepthMask(FXFALSE);
-        FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
+        FX_grDepthMask(fxMesa, FXFALSE);
+        FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);
     }
 
     if (IND & FX_ANTIALIAS)
-        FX_grAADrawTriangle(v1, v2, v3, FXTRUE, FXTRUE, FXTRUE);
+        FX_grAADrawTriangle(fxMesa, v1, v2, v3, FXTRUE, FXTRUE, FXTRUE);
     else
-        FX_grDrawTriangle(v1, v2, v3);
+        FX_grDrawTriangle(fxMesa, v1, v2, v3);
 
     /* Might be quicker to do two passes, one for each buffer?
      */
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
+        FX_grColorMask(fxMesa,
+                       ctx->Color.ColorMask[RCOMP] ||
                        ctx->Color.ColorMask[GCOMP] ||
                        ctx->Color.ColorMask[BCOMP],
                        ctx->Color.ColorMask[ACOMP]
                        && fxMesa->haveAlphaBuffer);
 
         if (ctx->Depth.Mask)
-            FX_grDepthMask(FXTRUE);
+            FX_grDepthMask(fxMesa, FXTRUE);
 
-        FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
+        FX_grRenderBuffer(fxMesa, GR_BUFFER_FRONTBUFFER);
 
         if (IND & FX_ANTIALIAS)
-            FX_grAADrawTriangle(v1, v2, v3, FXTRUE, FXTRUE, FXTRUE);
+            FX_grAADrawTriangle(fxMesa, v1, v2, v3, FXTRUE, FXTRUE, FXTRUE);
         else
-            FX_grDrawTriangle(v1, v2, v3);
+            FX_grDrawTriangle(fxMesa, v1, v2, v3);
     }
 }
 
@@ -212,7 +214,7 @@ static void TAG(fx_quad) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint e3,
             /* Probably a lot quicker just to nudge the z values and put
              * them back afterwards.
              */
-            FX_grDepthBiasLevel((int) offset);
+            FX_grDepthBiasLevel(fxMesa, (int) offset);
         }
     }
     else if (IND & FX_FLAT) {
@@ -224,44 +226,46 @@ static void TAG(fx_quad) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint e3,
     }
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
+        FX_grColorMask(fxMesa,
+                       ctx->Color.ColorMask[RCOMP] ||
                        ctx->Color.ColorMask[GCOMP] ||
                        ctx->Color.ColorMask[BCOMP], FXFALSE);
 
-        FX_grDepthMask(FXFALSE);
-        FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
+        FX_grDepthMask(fxMesa, FXFALSE);
+        FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);
     }
 
     if (IND & FX_ANTIALIAS) {
-        FX_grAADrawTriangle(v1, v2, v4, FXTRUE, FXTRUE, FXTRUE);
-        FX_grAADrawTriangle(v2, v3, v4, FXTRUE, FXTRUE, FXTRUE);
+        FX_grAADrawTriangle(fxMesa, v1, v2, v4, FXTRUE, FXTRUE, FXTRUE);
+        FX_grAADrawTriangle(fxMesa, v2, v3, v4, FXTRUE, FXTRUE, FXTRUE);
     }
     else {
-        FX_grDrawTriangle(v1, v2, v4);
-        FX_grDrawTriangle(v2, v3, v4);
+        FX_grDrawTriangle(fxMesa, v1, v2, v4);
+        FX_grDrawTriangle(fxMesa, v2, v3, v4);
     }
 
     /* Might be quicker to do two passes, one for each buffer?
      */
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
+        FX_grColorMask(fxMesa,
+                       ctx->Color.ColorMask[RCOMP] ||
                        ctx->Color.ColorMask[GCOMP] ||
                        ctx->Color.ColorMask[BCOMP],
                        ctx->Color.ColorMask[ACOMP]
                        && fxMesa->haveAlphaBuffer);
 
         if (ctx->Depth.Mask)
-            FX_grDepthMask(FXTRUE);
+            FX_grDepthMask(fxMesa, FXTRUE);
 
-        FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
+        FX_grRenderBuffer(fxMesa, GR_BUFFER_FRONTBUFFER);
 
         if (IND & FX_ANTIALIAS) {
-            FX_grAADrawTriangle(v1, v2, v4, FXTRUE, FXTRUE, FXTRUE);
-            FX_grAADrawTriangle(v2, v3, v4, FXTRUE, FXTRUE, FXTRUE);
+            FX_grAADrawTriangle(fxMesa, v1, v2, v4, FXTRUE, FXTRUE, FXTRUE);
+            FX_grAADrawTriangle(fxMesa, v2, v3, v4, FXTRUE, FXTRUE, FXTRUE);
         }
         else {
-            FX_grDrawTriangle(v1, v2, v4);
-            FX_grDrawTriangle(v2, v3, v4);
+            FX_grDrawTriangle(fxMesa, v1, v2, v4);
+            FX_grDrawTriangle(fxMesa, v2, v3, v4);
         }
     }
 }
@@ -300,7 +304,7 @@ static void TAG(fx_quad) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint e3,
    verts[3].x = tmp1->x - wx + xoff;	\
    verts[3].y = tmp1->y - wy + yoff;	\
 	 				\
-   FX_grDrawPolygonVertexList(4, verts); \
+   FX_grDrawPolygonVertexList(fxMesa, 4, verts); \
   } while (0)
 
 #if (IND & FX_OFFSET) == 0
@@ -327,32 +331,33 @@ static void TAG(fx_line) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint pv)
     }
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
+        FX_grColorMask(fxMesa,
+                       ctx->Color.ColorMask[RCOMP] ||
                        ctx->Color.ColorMask[GCOMP] ||
                        ctx->Color.ColorMask[BCOMP], FXFALSE);
-        FX_grDepthMask(FXFALSE);
-        FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
+        FX_grDepthMask(fxMesa, FXFALSE);
+        FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);
     }
 
     if (IND & FX_ANTIALIAS)
-        FX_grAADrawLine(v1, v2);
+        FX_grAADrawLine(fxMesa, v1, v2);
     else
         DRAW_LINE(v1, v2, w);
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
+        FX_grColorMask(fxMesa, ctx->Color.ColorMask[RCOMP] ||
                        ctx->Color.ColorMask[GCOMP] ||
                        ctx->Color.ColorMask[BCOMP],
                        ctx->Color.ColorMask[ACOMP]
                        && fxMesa->haveAlphaBuffer);
 
         if (ctx->Depth.Mask)
-            FX_grDepthMask(FXTRUE);
+            FX_grDepthMask(fxMesa, FXTRUE);
 
-        FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
+        FX_grRenderBuffer(fxMesa, GR_BUFFER_FRONTBUFFER);
 
         if (IND & FX_ANTIALIAS)
-            FX_grAADrawLine(v1, v2);
+            FX_grAADrawLine(fxMesa, v1, v2);
         else
             DRAW_LINE(v1, v2, w);
     }
@@ -392,7 +397,7 @@ static void TAG(fx_line) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint pv)
     verts[2].x = verts[1].x = tmp->x - sz;	\
     verts[2].y = verts[3].y = tmp->y - sz;	\
 						\
-    FX_grDrawPolygonVertexList(4, verts);	\
+    FX_grDrawPolygonVertexList(fxMesa, 4, verts);	\
   } while (0)
 
 static void TAG(fx_points) (GLcontext * ctx, GLuint first, GLuint last)
@@ -408,12 +413,13 @@ static void TAG(fx_points) (GLcontext * ctx, GLuint first, GLuint last)
     (void) fxMesa;
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
+        FX_grColorMask(fxMesa,
+                       ctx->Color.ColorMask[RCOMP] ||
                        ctx->Color.ColorMask[GCOMP] ||
                        ctx->Color.ColorMask[BCOMP], FXFALSE);
 
-        FX_grDepthMask(FXFALSE);
-        FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
+        FX_grDepthMask(fxMesa, FXFALSE);
+        FX_grRenderBuffer(fxMesa, GR_BUFFER_BACKBUFFER);
     }
 
     if (!VB->ClipOrMask) {
@@ -432,14 +438,14 @@ static void TAG(fx_points) (GLcontext * ctx, GLuint first, GLuint last)
     }
 
     if (IND & FX_FRONT_BACK) {
-        FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
+        FX_grColorMask(fxMesa, ctx->Color.ColorMask[RCOMP] ||
                        ctx->Color.ColorMask[GCOMP] ||
                        ctx->Color.ColorMask[BCOMP],
                        ctx->Color.ColorMask[ACOMP]
                        && fxMesa->haveAlphaBuffer);
         if (ctx->Depth.Mask)
-            FX_grDepthMask(FXTRUE);
-        FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
+            FX_grDepthMask(fxMesa, FXTRUE);
+        FX_grRenderBuffer(fxMesa, GR_BUFFER_FRONTBUFFER);
 
 
         if (!VB->ClipOrMask) {

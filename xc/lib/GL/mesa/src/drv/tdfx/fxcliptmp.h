@@ -93,7 +93,7 @@
 #define VARS V4
 #define SETUP S4
 
-#define DRAW_LINE(tmp0, tmp1, width)	\
+#define DRAW_LINE(fxMesa, tmp0, tmp1, width)	\
   do {					\
     GrVertex verts[4];			\
     float dx, dy, ix, iy;		\
@@ -126,7 +126,7 @@
    verts[3].x = tmp1->x - ix;		\
    verts[3].y = tmp1->y - iy;		\
 	 				\
-   FX_grDrawPolygonVertexList(4, verts); \
+   FX_grDrawPolygonVertexList(fxMesa, 4, verts); \
   } while (0)
 
 static void TAG(fx_tri_view_clip) (struct vertex_buffer * VB,
@@ -181,7 +181,7 @@ static void TAG(fx_tri_view_clip) (struct vertex_buffer * VB,
         v3 = verts[2];
 
         for (i = 2; i < n; v2 = v3, v3 = verts[++i])
-            FX_grDrawTriangle(v, v2, v3);
+            FX_grDrawTriangle(fxMesa, v, v2, v3);
     }
 }
 
@@ -247,7 +247,7 @@ static void TAG(fx_tri_clip_stride) (struct vertex_buffer * VB,
         v3 = verts[2];
 
         for (i = 2; i < n; v2 = v3, v3 = verts[++i])
-            FX_grDrawTriangle(v, v2, v3);
+            FX_grDrawTriangle(fxMesa, v, v2, v3);
     }
 }
 
@@ -307,7 +307,7 @@ static void TAG(fx_line_clip) (struct vertex_buffer * VB,
         data = vlist[1];
         SETUP;
 
-        DRAW_LINE(gWin, v, w);
+        DRAW_LINE(fxMesa, gWin, v, w);
     }
 }
 

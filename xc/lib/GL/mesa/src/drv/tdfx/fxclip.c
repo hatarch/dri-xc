@@ -41,12 +41,6 @@
  */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-#if defined(FX)
-
 #include "fxdrv.h"
 #include "mmath.h"
 #include "macros.h"
@@ -539,16 +533,3 @@ fxDDClipInit()
     fxLineClipTab[SETUP_RGBA | SETUP_TMU0 | SETUP_TMU1] =
         fx_line_clip_RGBA_TMU0_TMU1;
 }
-
-#else
-
-/*
- * Need this to provide at least one external definition.
- */
-int
-gl_fxclip_dummy(void)
-{
-    return 0;
-}
-
-#endif

@@ -41,11 +41,6 @@
  */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-#if defined(FX) && defined(FX_GLIDE3)
-
 #include "fxdrv.h"
 #include "vbcull.h"
 
@@ -54,17 +49,19 @@
 #define STRIP1(u,v)		((u0 == v0) && (u2 == v1))
 
 #define LOCAL_VARS		fxVertex* gWin = FX_DRIVER_DATA(VB)->verts;	\
-				GrVertex** sb = FX_DRIVER_DATA(VB)->strips_b;
+				GrVertex** sb = FX_DRIVER_DATA(VB)->strips_b;\
+                                fxMesaContext fxMesa = FX_CONTEXT(VB->ctx);
+
 
 #define STRIPSLOCAL_VAR		int sc	       = 0;
 
 #define INIT(a)
 
-#define SENDTRI(u0,u1,u2)	FX_grDrawTriangle((GrVertex*)&(gWin[u0].f),(GrVertex*)&(gWin[u1].f),(GrVertex*)&(gWin[u2].f))
+#define SENDTRI(u0,u1,u2)	FX_grDrawTriangle(fxMesa, (GrVertex*)&(gWin[u0].f),(GrVertex*)&(gWin[u1].f),(GrVertex*)&(gWin[u2].f))
 #define FLUSHTRI()              /* No-Op */
 #define STARTSTRIPS(u0,u1,u2)	{ sb[sc++] = (GrVertex*)&(gWin[u0].f); sb[sc++] = (GrVertex*)&(gWin[u1].f); sb[sc++] = (GrVertex*)&(gWin[u2].f); }
 #define SENDSTRIPS(v2)		{ sb[sc++] = (GrVertex*)&(gWin[v2].f); }
-#define FLUSHSTRIPS()		FX_grDrawVertexArray(GR_TRIANGLE_STRIP,sc,sb)
+#define FLUSHSTRIPS()		FX_grDrawVertexArray(fxMesa, GR_TRIANGLE_STRIP,sc,sb)
 
 #define CLIPPED(a,b,c)		0
 #define CULLED(a,b,c)		0
@@ -89,11 +86,11 @@
 
 #define INIT(a)
 
-#define SENDTRI(u0,u1,u2)	FX_grDrawTriangle((GrVertex*)&(gWin[u0].f),(GrVertex*)&(gWin[u1].f),(GrVertex*)&(gWin[u2].f))
+#define SENDTRI(u0,u1,u2)	FX_grDrawTriangle(fxMesa, (GrVertex*)&(gWin[u0].f),(GrVertex*)&(gWin[u1].f),(GrVertex*)&(gWin[u2].f))
 #define FLUSHTRI()              /* No-Op */
 #define STARTSTRIPS(u0,u1,u2)	{ sb[sc++] = (GrVertex*)&(gWin[u0].f); sb[sc++] = (GrVertex*)&(gWin[u1].f); sb[sc++] = (GrVertex*)&(gWin[u2].f); }
 #define SENDSTRIPS(v2)		{ sb[sc++] = (GrVertex*)&(gWin[v2].f); }
-#define FLUSHSTRIPS()		FX_grDrawVertexArray(GR_TRIANGLE_STRIP,sc,sb)
+#define FLUSHSTRIPS()		FX_grDrawVertexArray(fxMesa, GR_TRIANGLE_STRIP,sc,sb)
 
 #define CLIPPED(u0,u1,u2)	(clipmask[u0] | clipmask[u1] | clipmask[u2])
 #define CULLED(u0,u1,u2)	(clipmask[u0] & clipmask[u1] & clipmask[u2])
@@ -122,11 +119,11 @@
 
 #define INIT(a)
 
-#define SENDTRI(u0,u1,u2)	FX_grDrawTriangle((GrVertex*)&(gWin[u0].f),(GrVertex*)&(gWin[u1].f),(GrVertex*)&(gWin[u2].f))
+#define SENDTRI(u0,u1,u2)	FX_grDrawTriangle(fxMesa, (GrVertex*)&(gWin[u0].f),(GrVertex*)&(gWin[u1].f),(GrVertex*)&(gWin[u2].f))
 #define FLUSHTRI()              /* No-Op */
 #define STARTSTRIPS(u0,u1,u2)	{ sb[sc++] = (GrVertex*)&(gWin[u0].f); sb[sc++] = (GrVertex*)&(gWin[u1].f); sb[sc++] = (GrVertex*)&(gWin[u2].f); }
 #define SENDSTRIPS(v2)		{ sb[sc++] = (GrVertex*)&(gWin[v2].f); }
-#define FLUSHSTRIPS()		FX_grDrawVertexArray(GR_TRIANGLE_STRIP,sc,sb)
+#define FLUSHSTRIPS()		FX_grDrawVertexArray(fxMesa, GR_TRIANGLE_STRIP,sc,sb)
 
 #define CLIPPED(u0,u1,u2)	(clipmask[u0] | clipmask[u1] | clipmask[u2])
 #define CULLED(u0,u1,u2)	(clipmask[u0] & clipmask[u1] & clipmask[u2] & CLIP_ALL_BITS)
@@ -161,6 +158,3 @@ fxDDRenderInitGlide3(GLcontext * ctx)
         render_vb_triangles_smooth_indirect_sd_fx_clipped;
 #endif
 }
-
-
-#endif /* defined(FX) && FX_GLIDE3 */

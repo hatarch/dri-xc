@@ -143,8 +143,8 @@ fxTMUInit(fxMesaContext fxMesa, int tmu)
     MemRange *tmn, *last;
     FxU32 start, end, blockstart, blockend;
 
-    start = FX_grTexMinAddress(tmu);
-    end = FX_grTexMaxAddress(tmu);
+    start = FX_grTexMinAddress(fxMesa, tmu);
+    end = FX_grTexMaxAddress(fxMesa, tmu);
 
     if (fxMesa->verbose) {
         fprintf(stderr, "Voodoo %s configuration:",
@@ -480,9 +480,9 @@ void
 fxTMMoveInTM(fxMesaContext fxMesa, struct gl_texture_object *tObj,
              GLint where)
 {
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     fxTMMoveInTM_NoLock(fxMesa, tObj, where);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
 }
 
 
@@ -515,7 +515,7 @@ fxTMReloadMipMapLevel(fxMesaContext fxMesa, struct gl_texture_object *tObj,
     switch (tmu) {
     case FX_TMU0:
     case FX_TMU1:
-        FX_grTexDownloadMipMapLevel(tmu,
+        FX_grTexDownloadMipMapLevel(fxMesa, tmu,
                                     ti->tm[tmu]->startAddr,
                                     FX_valueToLod(FX_lodToValue(lodlevel)),
                                     FX_largeLodLog2(ti->info),
@@ -525,7 +525,7 @@ fxTMReloadMipMapLevel(fxMesaContext fxMesa, struct gl_texture_object *tObj,
                                     ti->mipmapLevel[level].data);
         break;
     case FX_TMU_SPLIT:
-        FX_grTexDownloadMipMapLevel(GR_TMU0,
+        FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU0,
                                     ti->tm[GR_TMU0]->startAddr,
                                     FX_valueToLod(FX_lodToValue(lodlevel)),
                                     FX_largeLodLog2(ti->info),
@@ -534,7 +534,7 @@ fxTMReloadMipMapLevel(fxMesaContext fxMesa, struct gl_texture_object *tObj,
                                     GR_MIPMAPLEVELMASK_ODD,
                                     ti->mipmapLevel[level].data);
 
-        FX_grTexDownloadMipMapLevel(GR_TMU1,
+        FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU1,
                                     ti->tm[GR_TMU1]->startAddr,
                                     FX_valueToLod(FX_lodToValue(lodlevel)),
                                     FX_largeLodLog2(ti->info),
@@ -544,7 +544,7 @@ fxTMReloadMipMapLevel(fxMesaContext fxMesa, struct gl_texture_object *tObj,
                                     ti->mipmapLevel[level].data);
         break;
     case FX_TMU_BOTH:
-        FX_grTexDownloadMipMapLevel(GR_TMU0,
+        FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU0,
                                     ti->tm[GR_TMU0]->startAddr,
                                     FX_valueToLod(FX_lodToValue(lodlevel)),
                                     FX_largeLodLog2(ti->info),
@@ -553,7 +553,7 @@ fxTMReloadMipMapLevel(fxMesaContext fxMesa, struct gl_texture_object *tObj,
                                     GR_MIPMAPLEVELMASK_BOTH,
                                     ti->mipmapLevel[level].data);
 
-        FX_grTexDownloadMipMapLevel(GR_TMU1,
+        FX_grTexDownloadMipMapLevel(fxMesa, GR_TMU1,
                                     ti->tm[GR_TMU1]->startAddr,
                                     FX_valueToLod(FX_lodToValue(lodlevel)),
                                     FX_largeLodLog2(ti->info),
@@ -602,7 +602,7 @@ fxTMReloadSubMipMapLevel(fxMesaContext fxMesa,
     switch (tmu) {
     case FX_TMU0:
     case FX_TMU1:
-        FX_grTexDownloadMipMapLevelPartial(tmu,
+        FX_grTexDownloadMipMapLevelPartial(fxMesa, tmu,
                                            ti->tm[tmu]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
@@ -613,7 +613,7 @@ fxTMReloadSubMipMapLevel(fxMesaContext fxMesa,
                                            yoffset, yoffset + height - 1);
         break;
     case FX_TMU_SPLIT:
-        FX_grTexDownloadMipMapLevelPartial(GR_TMU0,
+        FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU0,
                                            ti->tm[FX_TMU0]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
@@ -623,7 +623,7 @@ fxTMReloadSubMipMapLevel(fxMesaContext fxMesa,
                                            GR_MIPMAPLEVELMASK_ODD, data,
                                            yoffset, yoffset + height - 1);
 
-        FX_grTexDownloadMipMapLevelPartial(GR_TMU1,
+        FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU1,
                                            ti->tm[FX_TMU1]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
@@ -634,7 +634,7 @@ fxTMReloadSubMipMapLevel(fxMesaContext fxMesa,
                                            yoffset, yoffset + height - 1);
         break;
     case FX_TMU_BOTH:
-        FX_grTexDownloadMipMapLevelPartial(GR_TMU0,
+        FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU0,
                                            ti->tm[FX_TMU0]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),
@@ -644,7 +644,7 @@ fxTMReloadSubMipMapLevel(fxMesaContext fxMesa,
                                            GR_MIPMAPLEVELMASK_BOTH, data,
                                            yoffset, yoffset + height - 1);
 
-        FX_grTexDownloadMipMapLevelPartial(GR_TMU1,
+        FX_grTexDownloadMipMapLevelPartial(fxMesa, GR_TMU1,
                                            ti->tm[FX_TMU1]->startAddr,
                                            FX_valueToLod(FX_lodToValue
                                                          (lodlevel) + level),

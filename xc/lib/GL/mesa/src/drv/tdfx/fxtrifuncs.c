@@ -44,12 +44,6 @@
 /* fxtris.c - 3Dfx VooDoo triangle functions */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-#if defined(FX)
-
 #include "fxdrv.h"
 #include "../mmath.h"
 
@@ -272,7 +266,7 @@ fxDDChooseRenderState(GLcontext * ctx)
 
     if (flags) {
         if (fxMesa->render_index & FX_OFFSET)
-            FX_grDepthBiasLevel(0);
+            FX_grDepthBiasLevel(fxMesa, 0);
 
         if (flags & (DD_SELECT | DD_FEEDBACK)) {
             fxMesa->PointsFunc = 0;
@@ -349,7 +343,7 @@ fxDDChooseRenderState(GLcontext * ctx)
     }
     else if (fxMesa->render_index) {
         if (fxMesa->render_index & FX_OFFSET)
-            FX_grDepthBiasLevel(0);
+            FX_grDepthBiasLevel(fxMesa, 0);
 
         fxMesa->render_index = 0;
         fxMesa->PointsFunc = points_tab[0];
@@ -361,19 +355,3 @@ fxDDChooseRenderState(GLcontext * ctx)
     if (MESA_VERBOSE & (VERBOSE_STATE | VERBOSE_DRIVER))
         fxPrintRenderState("fxmesa: Render state", fxMesa->render_index);
 }
-
-#else
-
-
-/*
- * Need this to provide at least one external definition.
- */
-
-extern int gl_fx_dummy_function_tris(void);
-int
-gl_fx_dummy_function_tris(void)
-{
-    return 0;
-}
-
-#endif /* FX */

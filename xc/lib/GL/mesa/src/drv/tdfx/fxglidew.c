@@ -63,28 +63,6 @@ grBufferClearExt_t grBufferClearExtPtr = NULL;
 FxI32
 FX_grGetInteger_NoLock(FxU32 pname)
 {
-#if !defined(FX_GLIDE3)
-    switch (pname) {
-    case FX_FOG_TABLE_ENTRIES:
-        return GR_FOG_TABLE_SIZE;
-    case FX_GLIDE_STATE_SIZE:
-        return sizeof(GrState);
-    case FX_LFB_PIXEL_PIPE:
-        return FXFALSE;
-    case FX_PENDING_BUFFERSWAPS:
-        return grBufferNumPending();
-    case FX_TEXTURE_ALIGN:
-        /* This is a guess from reading the glide3 docs */
-        return 8;
-    case FX_ZDEPTH_MAX:
-        return 0xFFFF;
-    default:
-        if (MESA_VERBOSE & VERBOSE_DRIVER) {
-            fprintf(stderr, "Wrong parameter in FX_grGetInteger!\n");
-        }
-        return -1;
-    }
-#else
     FxU32 grname;
     FxI32 result;
 
@@ -96,9 +74,9 @@ FX_grGetInteger_NoLock(FxU32 pname)
     case FX_TEXTURE_ALIGN:
         grname = pname;
         break;
-    case FX_ZDEPTH_MAX:{
-            int zvals[2];
-
+    case FX_ZDEPTH_MAX:
+        {
+            FxI32 zvals[2];
             grGet(GR_ZDEPTH_MIN_MAX, 8, zvals);
             return zvals[0];
         }
@@ -111,90 +89,64 @@ FX_grGetInteger_NoLock(FxU32 pname)
 
     grGet(grname, 4, &result);
     return result;
-#endif
 }
 
 FxI32
-FX_grGetInteger(FxU32 pname)
+FX_grGetInteger(fxMesaContext fxMesa, FxU32 pname)
 {
     int result;
 
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     result = FX_grGetInteger_NoLock(pname);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return result;
 }
 
 
 FxBool
-FX_grLfbLock(GrLock_t type, GrBuffer_t buffer,
+FX_grLfbLock(fxMesaContext fxMesa, GrLock_t type, GrBuffer_t buffer,
              GrLfbWriteMode_t writeMode, GrOriginLocation_t origin,
              FxBool pixelPipeline, GrLfbInfo_t * info)
 {
     FxBool result;
 
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     result = grLfbLock(type, buffer, writeMode, origin, pixelPipeline, info);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return result;
 }
 
 FxU32
-FX_grTexTextureMemRequired(FxU32 evenOdd, GrTexInfo * info)
+FX_grTexTextureMemRequired(fxMesaContext fxMesa, FxU32 evenOdd, GrTexInfo * info)
 {
     FxU32 result;
 
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     result = grTexTextureMemRequired(evenOdd, info);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return result;
 }
 
 FxU32
-FX_grTexMinAddress(GrChipID_t tmu)
+FX_grTexMinAddress(fxMesaContext fxMesa, GrChipID_t tmu)
 {
     FxU32 result;
 
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     result = grTexMinAddress(tmu);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return result;
 }
 
 extern FxU32
-FX_grTexMaxAddress(GrChipID_t tmu)
+FX_grTexMaxAddress(fxMesaContext fxMesa, GrChipID_t tmu)
 {
     FxU32 result;
 
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     result = grTexMaxAddress(tmu);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return result;
-}
-
-FxBool
-FX_grSstControl(FxU32 code)
-{
-#if defined(FX_GLIDE3)
-    /* The glide 3 sources call for grEnable/grDisable to be called in exchange
-     * for grSstControl. */
-    switch (code) {
-    case GR_CONTROL_ACTIVATE:
-        grEnable(GR_PASSTHRU);
-        break;
-    case GR_CONTROL_DEACTIVATE:
-        grDisable(GR_PASSTHRU);
-        break;
-    }
-    /* Appearently GR_CONTROL_RESIZE can be ignored. */
-    return 1;                   /* OK? */
-#else
-    FxU32 result;
-    BEGIN_BOARD_LOCK();
-    result = grSstControl(code);
-    END_BOARD_LOCK();
-    return result;
-#endif
 }
 
 
@@ -208,57 +160,32 @@ FX_grGammaCorrectionValue(float val)
 }
 
 int
-FX_getFogTableSize(void)
+FX_getFogTableSize(fxMesaContext fxMesa)
 {
     int result;
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     grGet(GR_FOG_TABLE_ENTRIES, sizeof(int), (void *) &result);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return result;
 }
 
 int
-FX_getGrStateSize(void)
+FX_getGrStateSize(fxMesaContext fxMesa)
 {
     int result;
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     grGet(GR_GLIDE_STATE_SIZE, sizeof(int), (void *) &result);
-    END_BOARD_LOCK();
-
+    END_BOARD_LOCK(fxMesa);
     return result;
-
 }
 
-int
-FX_grSstScreenWidth()
-{
-    FxI32 result[4];
-
-    BEGIN_BOARD_LOCK();
-    grGet(GR_VIEWPORT, sizeof(FxI32) * 4, result);
-    END_BOARD_LOCK();
-
-    return result[2];
-}
-
-int
-FX_grSstScreenHeight()
-{
-    FxI32 result[4];
-
-    BEGIN_BOARD_LOCK();
-    grGet(GR_VIEWPORT, sizeof(FxI32) * 4, result);
-    END_BOARD_LOCK();
-
-    return result[3];
-}
 
 void
-FX_grGlideGetVersion(char *buf)
+FX_grGlideGetVersion(fxMesaContext fxMesa, char *buf)
 {
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     strcpy(buf, grGetString(GR_VERSION));
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
 }
 
 void
@@ -278,35 +205,35 @@ FX_grSstPerfStats(GrSstPerfStats_t * st)
 }
 
 void
-FX_grAADrawLine(GrVertex * a, GrVertex * b)
+FX_grAADrawLine(fxMesaContext fxMesa, GrVertex * a, GrVertex * b)
 {
     /* ToDo */
-    BEGIN_CLIP_LOOP();
+    BEGIN_CLIP_LOOP(fxMesa);
     grDrawLine(a, b);
-    END_CLIP_LOOP();
+    END_CLIP_LOOP(fxMesa);
 }
 
 void
-FX_grAADrawPoint(GrVertex * a)
+FX_grAADrawPoint(fxMesaContext fxMesa, GrVertex * a)
 {
-    BEGIN_CLIP_LOOP();
+    BEGIN_CLIP_LOOP(fxMesa);
     grDrawPoint(a);
-    END_CLIP_LOOP();
+    END_CLIP_LOOP(fxMesa);
 }
 
 void
-FX_grDrawPolygonVertexList(int n, GrVertex * verts)
+FX_grDrawPolygonVertexList(fxMesaContext fxMesa, int n, GrVertex * verts)
 {
-    BEGIN_CLIP_LOOP();
+    BEGIN_CLIP_LOOP(fxMesa);
     grDrawVertexArrayContiguous(GR_POLYGON, n, verts, sizeof(GrVertex));
-    END_CLIP_LOOP();
+    END_CLIP_LOOP(fxMesa);
 }
 
 #if FX_USE_PARGB
 void
 FX_setupGrVertexLayout(void)
 {
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     grReset(GR_VERTEX_PARAMETER);
 
     grCoordinateSpace(GR_WINDOW_COORDS);
@@ -323,13 +250,13 @@ FX_setupGrVertexLayout(void)
                    GR_PARAM_DISABLE);
     grVertexLayout(GR_PARAM_Q1, GR_VERTEX_OOW_TMU1_OFFSET << 2,
                    GR_PARAM_DISABLE);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
 }
 #else /* FX_USE_PARGB */
 void
-FX_setupGrVertexLayout(void)
+FX_setupGrVertexLayout(fxMesaContext fxMesa)
 {
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     grReset(GR_VERTEX_PARAMETER);
 
     grCoordinateSpace(GR_WINDOW_COORDS);
@@ -346,7 +273,7 @@ FX_setupGrVertexLayout(void)
                    GR_PARAM_DISABLE);
     grVertexLayout(GR_PARAM_Q1, GR_VERTEX_OOW_TMU1_OFFSET << 2,
                    GR_PARAM_DISABLE);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
 }
 #endif
 
@@ -382,20 +309,20 @@ FX_grHints_NoLock(GrHint_t hintType, FxU32 hintMask)
 }
 
 void
-FX_grHints(GrHint_t hintType, FxU32 hintMask)
+FX_grHints(fxMesaContext fxMesa, GrHint_t hintType, FxU32 hintMask)
 {
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     FX_grHints_NoLock(hintType, hintMask);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
 }
 
 int
-FX_grSstQueryHardware(GrHwConfiguration * config)
+FX_grSstQueryHardware(fxMesaContext fxMesa, GrHwConfiguration * config)
 {
     int i, j;
     int numFB;
 
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     grGet(GR_NUM_BOARDS, 4, (void *) &(config->num_sst));
     if (config->num_sst == 0)
         return 0;
@@ -423,7 +350,7 @@ FX_grSstQueryHardware(GrHwConfiguration * config)
                 tmuConfig[j].tmuRam /= 1024 * 1024;
         }
     }
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return 1;
 }
 
@@ -433,9 +360,9 @@ int
 FX_grSstScreenWidth()
 {
     int i;
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     i = grSstScreenWidth();
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return i;
 }
 
@@ -443,9 +370,9 @@ int
 FX_grSstScreenHeight()
 {
     int i;
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     i = grSstScreenHeight();
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return i;
 }
 
@@ -453,9 +380,9 @@ int
 FX_grSstQueryHardware(GrHwConfiguration * c)
 {
     int i;
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     i = grSstQueryHardware(c);
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return i;
 }
 
@@ -464,7 +391,8 @@ FX_grSstQueryHardware(GrHwConfiguration * c)
 
 /* It appears to me that this function is needed either way. */
 FX_GrContext_t
-FX_grSstWinOpen(FxU32 hWnd,
+FX_grSstWinOpen(fxMesaContext fxMesa,
+                FxU32 hWnd,
                 GrScreenResolution_t screen_resolution,
                 GrScreenRefresh_t refresh_rate,
                 GrColorFormat_t color_format,
@@ -472,7 +400,7 @@ FX_grSstWinOpen(FxU32 hWnd,
                 int nColBuffers, int nAuxBuffers)
 {
     FX_GrContext_t i;
-    BEGIN_BOARD_LOCK();
+    BEGIN_BOARD_LOCK(fxMesa);
     i = grSstWinOpen(hWnd,
                      screen_resolution,
                      refresh_rate,
@@ -492,7 +420,7 @@ FX_grSstWinOpen(FxU32 hWnd,
        nAuxBuffers,
        i);
      */
-    END_BOARD_LOCK();
+    END_BOARD_LOCK(fxMesa);
     return i;
 }
 
