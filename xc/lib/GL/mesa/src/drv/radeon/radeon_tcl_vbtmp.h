@@ -370,3 +370,4 @@ static void TAG(init)( void )
 
 #undef IND
 #undef TAG
+#undef IDX
