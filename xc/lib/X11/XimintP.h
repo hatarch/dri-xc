@@ -35,6 +35,7 @@ PERFORMANCE OF THIS SOFTWARE.
                                  miyamoto@jrd.dec.com
 
 ******************************************************************/
+/* $XFree86: xc/lib/X11/XimintP.h,v 1.3 2000/06/14 18:20:33 dawes Exp $ */
 
 #ifndef _XIMINTP_H
 #define _XIMINTP_H
@@ -101,6 +102,13 @@ typedef Bool (*XimTransCallDispatcher)(
  * private part of IM
  */
 typedef struct _XimProtoPrivateRec {
+    XlcConv			 ctom_conv;
+    XlcConv			 ctow_conv;
+    XlcConv			 cstomb_conv;
+    XlcConv			 cstowc_conv;
+    XlcCharSet			 keyboard_charset;
+    unsigned long		 locale_code;
+
     Window			 im_window;
     XIMID			 imid;
     CARD16			 unused;
@@ -125,9 +133,6 @@ typedef struct _XimProtoPrivateRec {
     CARD16			 protocol_minor_version;
     XrmQuark			*saved_imvalues;
     int				 num_saved_imvalues;
-
-    XlcConv			 ctom_conv;
-    XlcConv			 ctow_conv;
 
     /*
      * transport specific

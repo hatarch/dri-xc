@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/Xext/xf86bigfont.c,v 1.5 2000/02/29 03:09:07 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/xf86bigfont.c,v 1.9 2000/06/22 16:59:25 tsi Exp $ */
 /*
  * BIGFONT extension for sharing font metrics between clients (if possible)
  * and for transmitting font metrics to clients in a compressed form.
@@ -37,9 +37,6 @@
 
 #include <sys/types.h>
 #ifdef HAS_SHM
-#ifdef CSRG_BASED
-#include <sys/param.h>
-#endif
 #if defined(linux) && !defined(__GNU_LIBRARY__)
 /* Linux libc4 and libc5 only (because glibc doesn't include kernel headers):
    Linux 2.0.x and 2.2.x define SHMLBA as PAGE_SIZE, but forget to define
@@ -57,6 +54,7 @@
 #include <sys/shm.h>
 #include <sys/stat.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include <time.h>
 #include <errno.h>
 #endif
@@ -165,7 +163,15 @@ XFree86BigfontExtensionInit()
 
 	FontShmdescIndex = AllocateFontPrivateIndex();
 
+#if !defined(CSRG_BASED)
 	pagesize = SHMLBA;
+#else
+# ifdef _SC_PAGESIZE
+	pagesize = sysconf(_SC_PAGESIZE);
+# else
+	pagesize = getpagesize();
+# endif
+#endif
 #endif
     }
 }
@@ -203,6 +209,15 @@ shmalloc(
     if (pagesize == 0)
 	return (ShmDescPtr) NULL;
 #endif
+
+    /* On some older Linux systems, the number of shared memory segments
+       system-wide is 127. In Linux 2.4, it is 4095.
+       Therefore there is a tradeoff to be made between allocating a
+       shared memory segment on one hand, and allocating memory and piping
+       the glyph metrics on the other hand. If the glyph metrics size is
+       small, we prefer the traditional way. */
+    if (size < 3500)
+	return (ShmDescPtr) NULL;
 
     pDesc = (ShmDescRec *) xalloc(sizeof(ShmDescRec));
     if (!pDesc)
@@ -318,7 +333,11 @@ ProcXF86BigfontQueryVersion(
     reply.minorVersion = XF86BIGFONT_MINOR_VERSION;
     reply.uid = geteuid();
     reply.gid = getegid();
+#ifdef HAS_SHM
     reply.signature = signature;
+#else
+    reply.signature = 0; /* This is redundant. Avoids uninitialized memory. */
+#endif
     reply.capabilities =
 #ifdef HAS_SHM
 	(LocalClient(client) && !client->swapped ? XF86Bigfont_CAP_LocalShm : 0)

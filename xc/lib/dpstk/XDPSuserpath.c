@@ -35,10 +35,11 @@
  * 
  * Author:  Adobe Systems Incorporated
  */
+/* $XFree86: xc/lib/dpstk/XDPSuserpath.c,v 1.2 2000/06/07 22:03:01 tsi Exp $ */
 
 #include <DPS/dpsXclient.h>
 #include <DPS/dpsops.h>
-#include "DPS/dpsXuserpath.h"
+#include <DPS/dpsXuserpath.h>
 
 typedef struct _t_NumStrHeader {
     unsigned char type;
