@@ -50,7 +50,9 @@
 #ifndef _RADEON_MACROS_H_
 #define _RADEON_MACROS_H_
 
+#ifdef XFree86Module
 #include "xf86_ansic.h"
+#endif
 #include "compiler.h"
 
 				/* Memory mapped register access macros */
