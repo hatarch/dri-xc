@@ -86,6 +86,7 @@ r128CreateScreen( __DRIscreenPrivate *sPriv )
 				    &gp, sizeof(gp));
       if (ret) {
          fprintf(stderr, "drmR128GetParam (R128_PARAM_IRQ_NR): %d\n", ret);
+         FREE( r128Screen );
          return NULL;
       }
    }
