@@ -233,19 +233,25 @@ do {								\
 
 
 
+/*
+ * This function is called to specify which buffer to read and write
+ * for software rasterization (swrast) fallbacks.  This doesn't necessarily
+ * correspond to glDrawBuffer() or glReadBuffer() calls.
+ */
 static void mgaDDSetBuffer(GLcontext *ctx, GLframebuffer *buffer, GLenum mode)
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
    if (mode == GL_FRONT_LEFT) 
    {
+      mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
       mmesa->readOffset = mmesa->mgaScreen->frontOffset;
-      mmesa->read_buffer = MGA_FRONT;
    } 
    else 
    {
+      /* mode == GL_BACK_LEFT */
+      mmesa->drawOffset = mmesa->mgaScreen->backOffset;
       mmesa->readOffset = mmesa->mgaScreen->backOffset;
-      mmesa->read_buffer = MGA_BACK;
    }
 }
 
