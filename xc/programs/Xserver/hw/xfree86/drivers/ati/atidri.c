@@ -65,7 +65,7 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
    __GLXvisualConfig *pConfigs = NULL;
    ATIConfigPrivPtr pATIConfigs = NULL;
    ATIConfigPrivPtr *pATIConfigPtrs = NULL;
-   int i, accum, stencil;
+   int i, accum, stencil, db;
 
    switch ( pATI->bitsPerPixel ) {
    case 8:  /* 8bpp mode is not support */
@@ -91,6 +91,7 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
       numConfigs = 1;
       if ( ATI_USE_ACCUM )   numConfigs *= 2;
       if ( ATI_USE_STENCIL ) numConfigs *= 2;
+      numConfigs *= 2; /* single- and double-buffered */
 
       pConfigs = (__GLXvisualConfig*)
 	 xnfcalloc( sizeof(__GLXvisualConfig), numConfigs );
@@ -112,55 +113,57 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
       }
 
       i = 0;
-      for ( accum = 0 ; accum <= ATI_USE_ACCUM ; accum++ ) {
-	 for ( stencil = 0 ; stencil <= ATI_USE_STENCIL ; stencil++ ) {
-	    pATIConfigPtrs[i] = &pATIConfigs[i];
+      for (db = 0; db <= 1; db++) {
+	 for ( accum = 0 ; accum <= ATI_USE_ACCUM ; accum++ ) {
+	    for ( stencil = 0 ; stencil <= ATI_USE_STENCIL ; stencil++ ) {
+	       pATIConfigPtrs[i] = &pATIConfigs[i];
 
-	    pConfigs[i].vid			= -1;
-	    pConfigs[i].class			= -1;
-	    pConfigs[i].rgba			= TRUE;
-	    pConfigs[i].redSize			= 5;
-	    pConfigs[i].greenSize		= 6;
-	    pConfigs[i].blueSize		= 5;
-	    pConfigs[i].alphaSize		= 0;
-	    pConfigs[i].redMask			= 0x0000F800;
-	    pConfigs[i].greenMask		= 0x000007E0;
-	    pConfigs[i].blueMask		= 0x0000001F;
-	    pConfigs[i].alphaMask		= 0x00000000;
-	    if ( accum ) {	/* Simulated in software */
-	       pConfigs[i].accumRedSize		= 16;
-	       pConfigs[i].accumGreenSize	= 16;
-	       pConfigs[i].accumBlueSize	= 16;
-	       pConfigs[i].accumAlphaSize	= 0;
-	    } else {
-	       pConfigs[i].accumRedSize	        = 0;
-	       pConfigs[i].accumGreenSize	= 0;
-	       pConfigs[i].accumBlueSize	= 0;
-	       pConfigs[i].accumAlphaSize	= 0;
+	       pConfigs[i].vid			= -1;
+	       pConfigs[i].class		= -1;
+	       pConfigs[i].rgba			= TRUE;
+	       pConfigs[i].redSize		= 5;
+	       pConfigs[i].greenSize		= 6;
+	       pConfigs[i].blueSize		= 5;
+	       pConfigs[i].alphaSize		= 0;
+	       pConfigs[i].redMask		= 0x0000F800;
+	       pConfigs[i].greenMask		= 0x000007E0;
+	       pConfigs[i].blueMask		= 0x0000001F;
+	       pConfigs[i].alphaMask		= 0x00000000;
+	       if ( accum ) {	/* Simulated in software */
+		  pConfigs[i].accumRedSize	= 16;
+		  pConfigs[i].accumGreenSize	= 16;
+		  pConfigs[i].accumBlueSize	= 16;
+		  pConfigs[i].accumAlphaSize	= 0;
+	       } else {
+		  pConfigs[i].accumRedSize	= 0;
+		  pConfigs[i].accumGreenSize	= 0;
+		  pConfigs[i].accumBlueSize	= 0;
+		  pConfigs[i].accumAlphaSize	= 0;
+	       }
+	       pConfigs[i].doubleBuffer		= db ? TRUE : FALSE;
+	       pConfigs[i].stereo		= FALSE;
+	       pConfigs[i].bufferSize		= 16;
+	       pConfigs[i].depthSize		= 16;
+	       if ( stencil ) {	/* Simulated in software */
+		  pConfigs[i].stencilSize	= 8;
+	       } else {
+		  pConfigs[i].stencilSize	= 0;
+	       }
+	       pConfigs[i].auxBuffers		= 0;
+	       pConfigs[i].level		= 0;
+	       if ( accum || stencil ) {
+		  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+	       } else {
+		  pConfigs[i].visualRating	= GLX_NONE_EXT;
+	       }
+	       pConfigs[i].transparentPixel	= GLX_NONE;
+	       pConfigs[i].transparentRed	= 0;
+	       pConfigs[i].transparentGreen	= 0;
+	       pConfigs[i].transparentBlue	= 0;
+	       pConfigs[i].transparentAlpha	= 0;
+	       pConfigs[i].transparentIndex	= 0;
+	       i++;
 	    }
-	    pConfigs[i].doubleBuffer		= TRUE;
-	    pConfigs[i].stereo			= FALSE;
-	    pConfigs[i].bufferSize		= 16;
-	    pConfigs[i].depthSize		= 16;
-	    if ( stencil ) {	/* Simulated in software */
-	       pConfigs[i].stencilSize		= 8;
-	    } else {
-	       pConfigs[i].stencilSize		= 0;
-	    }
-	    pConfigs[i].auxBuffers		= 0;
-	    pConfigs[i].level			= 0;
-	    if ( accum || stencil ) {
-	       pConfigs[i].visualRating		= GLX_SLOW_VISUAL_EXT;
-	    } else {
-	       pConfigs[i].visualRating		= GLX_NONE_EXT;
-	    }
-	    pConfigs[i].transparentPixel	= GLX_NONE;
-	    pConfigs[i].transparentRed		= 0;
-	    pConfigs[i].transparentGreen	= 0;
-	    pConfigs[i].transparentBlue	        = 0;
-	    pConfigs[i].transparentAlpha	= 0;
-	    pConfigs[i].transparentIndex	= 0;
-	    i++;
 	 }
       }
       break;
@@ -169,6 +172,7 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
       numConfigs = 1;
       if ( ATI_USE_ACCUM )   numConfigs *= 2;
       if ( ATI_USE_STENCIL ) numConfigs *= 2;
+      numConfigs *= 2; /* single- and double-buffered */
 
       pConfigs = (__GLXvisualConfig*)
 	 xnfcalloc( sizeof(__GLXvisualConfig), numConfigs );
@@ -190,56 +194,58 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
       }
 
       i = 0;
-      for ( accum = 0 ; accum <= ATI_USE_ACCUM ; accum++ ) {
-	 for ( stencil = 0 ; stencil <= ATI_USE_STENCIL ; stencil++ ) {
-	    pATIConfigPtrs[i] = &pATIConfigs[i];
+      for (db = 0; db <= 1; db++) {
+	 for ( accum = 0 ; accum <= ATI_USE_ACCUM ; accum++ ) {
+	    for ( stencil = 0 ; stencil <= ATI_USE_STENCIL ; stencil++ ) {
+	       pATIConfigPtrs[i] = &pATIConfigs[i];
 
-	    pConfigs[i].vid			= -1;
-	    pConfigs[i].class			= -1;
-	    pConfigs[i].rgba			= TRUE;
-	    pConfigs[i].redSize			= 8;
-	    pConfigs[i].greenSize		= 8;
-	    pConfigs[i].blueSize		= 8;
-	    pConfigs[i].alphaSize		= 0;
-	    pConfigs[i].redMask			= 0x00FF0000;
-	    pConfigs[i].greenMask		= 0x0000FF00;
-	    pConfigs[i].blueMask		= 0x000000FF;
-	    pConfigs[i].alphaMask		= 0x00000000;
-	    if ( accum ) {	/* Simulated in software */
-	       pConfigs[i].accumRedSize		= 16;
-	       pConfigs[i].accumGreenSize	= 16;
-	       pConfigs[i].accumBlueSize	= 16;
-	       pConfigs[i].accumAlphaSize	= 0;
-	    } else {
-	       pConfigs[i].accumRedSize		= 0;
-	       pConfigs[i].accumGreenSize	= 0;
-	       pConfigs[i].accumBlueSize	= 0;
-	       pConfigs[i].accumAlphaSize	= 0;
+	       pConfigs[i].vid			= -1;
+	       pConfigs[i].class		= -1;
+	       pConfigs[i].rgba			= TRUE;
+	       pConfigs[i].redSize		= 8;
+	       pConfigs[i].greenSize		= 8;
+	       pConfigs[i].blueSize		= 8;
+	       pConfigs[i].alphaSize		= 0;
+	       pConfigs[i].redMask		= 0x00FF0000;
+	       pConfigs[i].greenMask		= 0x0000FF00;
+	       pConfigs[i].blueMask		= 0x000000FF;
+	       pConfigs[i].alphaMask		= 0x00000000;
+	       if ( accum ) {	/* Simulated in software */
+		  pConfigs[i].accumRedSize	= 16;
+		  pConfigs[i].accumGreenSize	= 16;
+		  pConfigs[i].accumBlueSize	= 16;
+		  pConfigs[i].accumAlphaSize	= 0;
+	       } else {
+		  pConfigs[i].accumRedSize	= 0;
+		  pConfigs[i].accumGreenSize	= 0;
+		  pConfigs[i].accumBlueSize	= 0;
+		  pConfigs[i].accumAlphaSize	= 0;
+	       }
+	       pConfigs[i].doubleBuffer		= db ? TRUE : FALSE;
+	       pConfigs[i].stereo		= FALSE;
+	       pConfigs[i].bufferSize		= 24;
+	       if ( stencil ) {	/* Simulated in software */
+		  pConfigs[i].depthSize		= 16;
+		  pConfigs[i].stencilSize	= 8;
+	       } else {
+		  pConfigs[i].depthSize		= 16;
+		  pConfigs[i].stencilSize	= 0;
 	    }
-	    pConfigs[i].doubleBuffer		= TRUE;
-	    pConfigs[i].stereo			= FALSE;
-	    pConfigs[i].bufferSize		= 24;
-	    if ( stencil ) {	/* Simulated in software */
-	       pConfigs[i].depthSize		= 16;
-	       pConfigs[i].stencilSize		= 8;
-	    } else {
-	       pConfigs[i].depthSize		= 16;
-	       pConfigs[i].stencilSize		= 0;
+	       pConfigs[i].auxBuffers		= 0;
+	       pConfigs[i].level		= 0;
+	       if ( accum || stencil ) {
+		  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+	       } else {
+		  pConfigs[i].visualRating	= GLX_NONE_EXT;
 	    }
-	    pConfigs[i].auxBuffers		= 0;
-	    pConfigs[i].level			= 0;
-	    if ( accum || stencil ) {
-	       pConfigs[i].visualRating		= GLX_SLOW_VISUAL_EXT;
-	    } else {
-	       pConfigs[i].visualRating		= GLX_NONE_EXT;
+	       pConfigs[i].transparentPixel	= GLX_NONE;
+	       pConfigs[i].transparentRed	= 0;
+	       pConfigs[i].transparentGreen	= 0;
+	       pConfigs[i].transparentBlue	= 0;
+	       pConfigs[i].transparentAlpha	= 0;
+	       pConfigs[i].transparentIndex	= 0;
+	       i++;
 	    }
-	    pConfigs[i].transparentPixel	= GLX_NONE;
-	    pConfigs[i].transparentRed		= 0;
-	    pConfigs[i].transparentGreen	= 0;
-	    pConfigs[i].transparentBlue		= 0;
-	    pConfigs[i].transparentAlpha	= 0;
-	    pConfigs[i].transparentIndex	= 0;
-	    i++;
 	 }
       }
       break;
@@ -1253,9 +1259,6 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 
    xf86DrvMsg( pScreenInfo->scrnIndex, X_INFO,
 	       "[dri] Block 0 base at 0x%08lx\n", pATI->Block0Base );
-
-   /* Enable bus mastering in PCI config space (we need this for both PCI and AGP) */
-   xf86EnablePciBusMaster(pATI->PCIInfo, TRUE);
 
    return TRUE;
 }
