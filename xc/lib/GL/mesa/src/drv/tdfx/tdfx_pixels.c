@@ -31,21 +31,6 @@ inClipRects(tdfxContextPtr fxMesa, int px, int py)
     return GL_FALSE;
 }
 
-/* XXX: could this be any worse? need a better algorithm */
-/* test if rectangle of pixels (px,py) (px+width,py+height) is visible */
-static GLboolean
-inClipRects_Region(tdfxContextPtr fxMesa, int x, int y, int width, int height)
-{
-    int i, j;
-    for (i = x; i < x+width; i++)
-        for (j = y; j > y-height; j--)
-            if (!inClipRects(fxMesa, i, j))
-                return GL_FALSE;
-    return GL_TRUE;
-}
-
-#if 0
-/* XXX: doesn't work because horizontal strips of cliprects overlap */
 /* test if rectangle of pixels (px,py) (px+width,py+height) is visible */
 static GLboolean
 inClipRects_Region(tdfxContextPtr fxMesa, int x, int y, int width, int height)
@@ -63,17 +48,17 @@ inClipRects_Region(tdfxContextPtr fxMesa, int x, int y, int width, int height)
         /* algorithm requires x1 < x2 and y1 < y2 */
         if ((fxMesa->pClipRects[i].x1 < fxMesa->pClipRects[i].x2)) {
             xmin = fxMesa->pClipRects[i].x1;
-            xmax = fxMesa->pClipRects[i].x2;
+            xmax = fxMesa->pClipRects[i].x2-1;
         } else {
             xmin = fxMesa->pClipRects[i].x2;
-            xmax = fxMesa->pClipRects[i].x1;
+            xmax = fxMesa->pClipRects[i].x1-1;
         }
         if ((fxMesa->pClipRects[i].y1 < fxMesa->pClipRects[i].y2)) {
             ymin = fxMesa->pClipRects[i].y1;
-            ymax = fxMesa->pClipRects[i].y2;
+            ymax = fxMesa->pClipRects[i].y2-1;
         } else {
             ymin = fxMesa->pClipRects[i].y2;
-            ymax = fxMesa->pClipRects[i].y1;
+            ymax = fxMesa->pClipRects[i].y1-1;
         }
 
         /* reject trivial cases */
@@ -90,9 +75,9 @@ inClipRects_Region(tdfxContextPtr fxMesa, int x, int y, int width, int height)
         
         pixelsleft -= (xmax-xmin+1) * (ymax-ymin+1);
     }
+
     return pixelsleft == 0;
 }
-#endif
 
 #if 0
 GLboolean
