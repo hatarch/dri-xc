@@ -65,11 +65,8 @@ static void i810AlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
 
 static void i810BlendEquation(GLcontext *ctx, GLenum mode) 
 {
-   if (mode != GL_FUNC_ADD_EXT) {
-      ctx->Color.BlendEquation = GL_FUNC_ADD_EXT;
-      if (0) fprintf(stderr, "Unsupported blend equation: %s\n", 
-		     _mesa_lookup_enum_by_nr(mode));
-   }
+   /* Can only do GL_ADD equation in hardware */
+   FALLBACK( I810_CONTEXT(ctx), I810_FALLBACK_BLEND, mode != GL_FUNC_ADD_EXT);
 
    /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
     * manner.  
@@ -83,6 +80,7 @@ static void i810BlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint a = SDM_UPDATE_SRC_BLEND | SDM_UPDATE_DST_BLEND;
+   GLboolean fallback = GL_FALSE;
 
    switch (ctx->Color.BlendSrcRGB) {
    case GL_ZERO:                a |= SDM_SRC_ZERO; break;
@@ -94,7 +92,14 @@ static void i810BlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
    case GL_DST_ALPHA:           a |= SDM_SRC_ONE; break;
    case GL_ONE_MINUS_DST_ALPHA: a |= SDM_SRC_ZERO; break;
    case GL_SRC_ALPHA_SATURATE:  a |= SDM_SRC_SRC_ALPHA; break;
-   default: return;
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+      fallback = GL_TRUE;
+      break;
+   default:
+      return;
    }
 
    switch (ctx->Color.BlendDstRGB) {
@@ -106,12 +111,22 @@ static void i810BlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
    case GL_ONE_MINUS_SRC_COLOR: a |= SDM_DST_INV_SRC_COLOR; break;
    case GL_DST_ALPHA:           a |= SDM_DST_ONE; break;
    case GL_ONE_MINUS_DST_ALPHA: a |= SDM_DST_ZERO; break;
-   default: return;      
-   }  
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+      fallback = GL_TRUE;
+      break;
+   default:
+      return;      
+   }
 
-   I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
-   imesa->Setup[I810_CTXREG_SDM] &= ~(SDM_SRC_MASK|SDM_DST_MASK);
-   imesa->Setup[I810_CTXREG_SDM] |= a;
+   FALLBACK( imesa, I810_FALLBACK_BLEND, fallback);
+   if (!fallback) {
+      I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
+      imesa->Setup[I810_CTXREG_SDM] &= ~(SDM_SRC_MASK|SDM_DST_MASK);
+      imesa->Setup[I810_CTXREG_SDM] |= a;
+   }
 }
 
 

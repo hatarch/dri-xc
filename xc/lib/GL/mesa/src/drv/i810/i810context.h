@@ -53,6 +53,7 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 #define I810_FALLBACK_LOGICOP        0x40
 #define I810_FALLBACK_RENDERMODE     0x80
 #define I810_FALLBACK_STENCIL        0x100
+#define I810_FALLBACK_BLEND          0x200
 
 
 #ifndef PCI_CHIP_I810				 

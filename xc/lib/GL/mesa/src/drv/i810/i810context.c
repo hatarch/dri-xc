@@ -93,9 +93,11 @@ static void i810BufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
 
 static void i810InitExtensions( GLcontext *ctx )
 {
+   _mesa_enable_extension( ctx, "GL_ARB_imaging" );
    _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
+   _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
 }
 
 extern const struct gl_pipeline_stage _i810_render_stage;
