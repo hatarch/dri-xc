@@ -206,6 +206,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_BRUSH_SCALE                  0x1470
 #define R128_BRUSH_Y_X                    0x1474
 #define R128_BUS_CNTL                     0x0030
+#       define R128_BUS_MASTER_DIS        (1 << 6)
 #define R128_BUS_CNTL1                    0x0034
 
 #define R128_CACHE_CNTL                   0x1724
@@ -644,6 +645,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_PM4_BUFFER_OFFSET            0x0700
 #define R128_PM4_BUFFER_CNTL              0x0704
 #       define R128_PM4_NONPM4            (0 << 28)
+#       define R128_PM4_192_DWORD_CCE_PIO (1 << 28)
 #       define R128_PM4_192_DWORD_CCE_BM  (2 << 28)
 #define R128_PM4_BUFFER_WM_CNTL           0x0708
 #       define R128_WMA_SHIFT                  0

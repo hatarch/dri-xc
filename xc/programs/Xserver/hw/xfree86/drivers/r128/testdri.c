@@ -391,20 +391,17 @@ static void R128MicroInit(R128ClientPtr cr)
     volatile unsigned long addr;
 
     R128TRACE(("R128MicroInit\n"));
+    OUTREGP(R128_BUS_CNTL, 0, ~R128_BUS_MASTER_DIS);
 				/* The manual (p. 2) says this address is
-                                   in VM space.  I hope that means
-                                   "virtual" with respect to the AGP
-                                   aperture. */
+                                   in "VM space".  This means it's an
+                                   offset from the start of AGP space. */
     OUTREG(R128_PM4_BUFFER_OFFSET,       cr->agpStart);	/* address */
     OUTREG(R128_PM4_BUFFER_DL_WPTR,      0); /* index */
     OUTREG(R128_PM4_BUFFER_DL_RPTR,      0); /* index */
-				/* It seems like DL_RPTR_ADDR should be an
-                                   address that is not in the ring buffer?
-                                   This should probably be in the SAREA,
-                                   and we should pass a physical address
-                                   here. */
+				/* DL_RPTR_ADDR is a physical address.
+                                   This should probably be in the SAREA. */
     *(volatile long unsigned *)(cr->AGP + cr->agpStart + 8192) = 0;
-    OUTREG(R128_PM4_BUFFER_DL_RPTR_ADDR, cr->agpStart+8192);	/* address */
+    OUTREG(R128_PM4_BUFFER_DL_RPTR_ADDR, 0xe4000000+cr->agpStart+8192);	/* address */
 
 				/* Set watermark control */
     OUTREG(R128_PM4_BUFFER_WM_CNTL,
@@ -413,9 +410,11 @@ static void R128MicroInit(R128ClientPtr cr)
 	   | ((R128_WATERMARK_N/4) << R128_WMC_SHIFT)
 	   | ((R128_WATERMARK_K/64) << R128_WB_WM_SHIFT));
 
+#if 0
     addr = INREG(R128_PM4_BUFFER_ADDR);	/* Force read.  Why?  Because it's
-                                           in the manual... */
+                                           in the examples... */
     R128TRACE(("    BUFFER_ADDR = 0x%08lx\n", addr));
+#endif
     
     R128CCEWaitForIdle(cr);
     R128TRACE(("    Idle\n"));
@@ -557,6 +556,8 @@ static void do_prim(R128ClientPtr cr, int loops, int wait, int method,
 	    if (rect_x+rect_w > width)  rect_w = width  - rect_x;
 	    if (rect_y+rect_h > height) rect_y = height - rect_y;
 	    color = (random() / (double)RAND_MAX) * 16777216;
+
+	    printf("Color = 0x%08x\n", color);
 		
 	    switch (method) {
 	    case 0:
@@ -583,7 +584,8 @@ static void do_prim(R128ClientPtr cr, int loops, int wait, int method,
 		*area++ = color;
 		*area++ = rect_x | (rect_y << 16);
 		*area++ = (rect_x + rect_w) | ((rect_y + rect_h) << 16);
-		cr->written += 5 * 4; /* in bytes */
+		*area++ = R128_CCE_PACKET2;
+		cr->written += 6 * 4; /* in bytes */
 		OUTREG(R128_PM4_BUFFER_DL_WPTR, cr->written / 4);
 
 		OUTREGP(R128_PM4_BUFFER_DL_WPTR,
@@ -618,10 +620,13 @@ static void do_prim(R128ClientPtr cr, int loops, int wait, int method,
 				   INREG(R128_PM4_BUFFER_DL_WPTR) & 0xffff));
 		    }
 		}
+#if 0
 				/* Bah, that's not working.  try PIO */
 		{
 		    unsigned long *pt = (long unsigned *)cr->AGP;
 		    
+		    OUTREG(R128_PM4_BUFFER_CNTL,
+			   R128Lg(cr->ringSize/8) | R128_PM4_192_DWORD_CCE_PIO);
 		    OUTREG(R128_PM4_FIFO_DATA_EVEN, *pt++);
 		    OUTREG(R128_PM4_FIFO_DATA_ODD,  *pt++);
 		    OUTREG(R128_PM4_FIFO_DATA_EVEN, *pt++);
@@ -629,6 +634,7 @@ static void do_prim(R128ClientPtr cr, int loops, int wait, int method,
 		    OUTREG(R128_PM4_FIFO_DATA_EVEN, *pt++);
 		    OUTREG(R128_PM4_FIFO_DATA_ODD,  R128_CCE_PACKET2);
 		}
+#endif
 		R128MicroStopBM(cr);
 		DRM_UNLOCK(cr->fd, cr->SAREA, cr->hHWContext);
 		break;
