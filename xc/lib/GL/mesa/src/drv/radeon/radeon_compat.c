@@ -234,6 +234,7 @@ static void radeonCompatEmitPrimitiveLocked( radeonContextPtr rmesa,
    for ( i = 0 ; i < nbox ; ) {
       int nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, nbox );
       XF86DRIClipRectPtr b = rmesa->sarea->boxes;
+      drmRadeonVertex vtx;
       
       rmesa->sarea->dirty |= RADEON_UPLOAD_CLIPRECTS;
       rmesa->sarea->nbox = nr - i;
@@ -251,11 +252,14 @@ static void radeonCompatEmitPrimitiveLocked( radeonContextPtr rmesa,
 		 nr == nbox,
 		 rmesa->sarea->nbox );
 
-      drmRadeonFlushVertexBuffer( rmesa->dri.fd,
-				  hw_primitive, 
-				  rmesa->dma.current.buf->buf->idx, 
-				  nverts, 
-				  nr == nbox );
+      vtx.prim = hw_primitive;
+      vtx.idx = rmesa->dma.current.buf->buf->idx;
+      vtx.count = nverts;
+      vtx.discard = (nr == nbox);      
+
+      drmCommandWrite( rmesa->dri.fd, 
+		       DRM_RADEON_VERTEX,
+		       &vtx, sizeof(vtx));
    }
 }
 

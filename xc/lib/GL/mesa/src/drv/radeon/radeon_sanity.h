@@ -3,6 +3,6 @@
 
 extern int radeonSanityCmdBuffer( radeonContextPtr rmesa,
 				  int nbox,
-				  drmClipRectPtr boxes );
+				  XF86DRIClipRectRec *boxes );
 
 #endif

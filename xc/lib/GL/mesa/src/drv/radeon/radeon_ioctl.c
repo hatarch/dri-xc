@@ -360,6 +360,7 @@ static int radeonFlushCmdBufLocked( radeonContextPtr rmesa,
 				    const char * caller )
 {
    int ret, i;
+   drmRadeonCmdBuffer cmd;
 
    if (RADEON_DEBUG & DEBUG_IOCTL) {
       fprintf(stderr, "%s from %s\n", __FUNCTION__, caller); 
@@ -379,27 +380,27 @@ static int radeonFlushCmdBufLocked( radeonContextPtr rmesa,
       if (rmesa->state.scissor.enabled) 
 	 ret = radeonSanityCmdBuffer( rmesa, 
 				      rmesa->state.scissor.numClipRects,
-				      (drmClipRectPtr)
 				      rmesa->state.scissor.pClipRects);
       else
 	 ret = radeonSanityCmdBuffer( rmesa, 
 				      rmesa->numClipRects,
-				      (drmClipRectPtr) rmesa->pClipRects);
+				      rmesa->pClipRects);
    }
 
-   if (rmesa->state.scissor.enabled) 
-      ret = drmRadeonCmdBuffer( rmesa->dri.fd, 
-				rmesa->store.cmd_used,
-				rmesa->store.cmd_buf,
-				rmesa->state.scissor.numClipRects,
-				(drmClipRectPtr)
-				rmesa->state.scissor.pClipRects);
-   else
-      ret = drmRadeonCmdBuffer( rmesa->dri.fd, 
-				rmesa->store.cmd_used,
-				rmesa->store.cmd_buf,
-				rmesa->numClipRects,
-				(drmClipRectPtr) rmesa->pClipRects);
+   cmd.bufsz = rmesa->store.cmd_used;
+   cmd.buf = rmesa->store.cmd_buf;
+
+   if (rmesa->state.scissor.enabled) {
+      cmd.nbox = rmesa->state.scissor.numClipRects;
+      cmd.boxes = (drmClipRect *)rmesa->state.scissor.pClipRects;
+   } else {
+      cmd.nbox = rmesa->numClipRects;
+      cmd.boxes = (drmClipRect *)rmesa->pClipRects;
+   }
+
+   ret = drmCommandWrite( rmesa->dri.fd,
+			  DRM_RADEON_CMDBUF,
+			  &cmd, sizeof(cmd) );
 
    rmesa->store.primnr = 0;
    rmesa->store.statenr = 0;
@@ -851,7 +852,7 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       clear.flags       = flags;
       clear.clear_color = rmesa->state.color.clear;
       clear.clear_depth = rmesa->state.depth.clear;
-      clear.color_mask  = rmesa->state.hw.mask.rb3d_planemask;
+      clear.color_mask  = rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK];
       clear.depth_mask  = rmesa->state.stencil.clear;
       clear.depth_boxes = depth_boxes;
 
@@ -884,7 +885,7 @@ void radeonWaitForIdleLocked( radeonContextPtr rmesa )
 {
     int fd = rmesa->dri.fd;
     int to = 0;
-    int ret, i;
+    int ret, i = 0;
 
     rmesa->c_drawWaits++;
 
@@ -920,9 +921,14 @@ static void radeonWaitForIdle( radeonContextPtr rmesa )
 void radeonGetAllParams( radeonContextPtr rmesa )
 {
    int ret;
-   ret = drmRadeonGetParam( rmesa->dri.fd,
-			    RADEON_PARAM_AGP_BUFFER_OFFSET, 
-			    &rmesa->dri.agp_buffer_offset );
+   drmRadeonGetParam gp;
+
+   gp.param = RADEON_PARAM_AGP_BUFFER_OFFSET;
+   gp.value = &rmesa->dri.agp_buffer_offset;
+
+   ret = drmCommandWriteRead( rmesa->dri.fd,
+			      DRM_RADEON_GETPARAM,
+			      &gp, sizeof(gp));
    if (ret) {
       fprintf(stderr, "drmRadeonGetParam: %d\n", ret);
       exit(1);

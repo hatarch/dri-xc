@@ -50,33 +50,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #endif
 
 
-typedef union {
-	int i;
-	struct { 
-		char cmd_type, pad0, pad1, pad2;
-	} header;
-	struct { 
-		char cmd_type, packet_id, pad0, pad1;
-	} packet;
-	struct { 
-		char cmd_type, offset, stride, count; 
-	} scalars;
-	struct { 
-		char cmd_type, offset, stride, count; 
-	} vectors;
-	struct { 
-		char cmd_type, buf_idx, pad0, pad1; 
-	} dma;
-} drm_radeon_cmd_header_t;
-
-typedef struct drm_radeon_cmd_buffer {
-	int bufsz;
-	char *buf;
-	int nbox;
-	drmClipRectPtr boxes;
-} drm_radeon_cmd_buffer_t;
-
-
 /* New (1.3) state mechanism.  3 commands (packet, scalar, vector) in
  * 1.3 cmdbuffers allow all previous state to be updated as well as
  * the tcl scalar and vector areas.  
@@ -411,8 +384,8 @@ static int print_reg_assignment( struct reg *reg, int data )
 }
 
 static int radeon_emit_packets( 
-   drm_radeon_cmd_header_t header,
-   drm_radeon_cmd_buffer_t *cmdbuf )
+   drmRadeonCmdHeader header,
+   drmRadeonCmdBuffer *cmdbuf )
 {
    int id = (int)header.packet.packet_id;
    int sz = packet[id].len;
@@ -441,8 +414,8 @@ static int radeon_emit_packets(
 
 
 static int radeon_emit_scalars( 
-   drm_radeon_cmd_header_t header,
-   drm_radeon_cmd_buffer_t *cmdbuf )
+   drmRadeonCmdHeader header,
+   drmRadeonCmdBuffer *cmdbuf )
 {
    int sz = header.scalars.count;
    int *data = (int *)cmdbuf->buf;
@@ -476,8 +449,8 @@ static int radeon_emit_scalars(
  * Check: table start, end, nr, etc.
  */
 static int radeon_emit_vectors( 
-   drm_radeon_cmd_header_t header,
-   drm_radeon_cmd_buffer_t *cmdbuf )
+   drmRadeonCmdHeader header,
+   drmRadeonCmdBuffer *cmdbuf )
 {
    int sz = header.vectors.count;
    int *data = (int *)cmdbuf->buf;
@@ -637,7 +610,7 @@ static int print_prim_and_flags( int prim )
 
 /* build in knowledge about each packet type
  */
-static int radeon_emit_packet3( drm_radeon_cmd_buffer_t *cmdbuf )
+static int radeon_emit_packet3( drmRadeonCmdBuffer *cmdbuf )
 {
    int cmdsz;
    int *cmd = (int *)cmdbuf->buf;
@@ -798,9 +771,9 @@ static int radeon_emit_packet3( drm_radeon_cmd_buffer_t *cmdbuf )
 
 /* Check cliprects for bounds, then pass on to above:
  */
-static int radeon_emit_packet3_cliprect( drm_radeon_cmd_buffer_t *cmdbuf )
+static int radeon_emit_packet3_cliprect( drmRadeonCmdBuffer *cmdbuf )
 {   
-   drmClipRectPtr boxes = cmdbuf->boxes;
+   XF86DRIClipRectRec *boxes = (XF86DRIClipRectRec *)cmdbuf->boxes;
    int i = 0;
 
    if (NORMAL) {
@@ -822,11 +795,11 @@ static int radeon_emit_packet3_cliprect( drm_radeon_cmd_buffer_t *cmdbuf )
 
 int radeonSanityCmdBuffer( radeonContextPtr rmesa,
 			   int nbox,
-			   drmClipRectPtr boxes )
+			   XF86DRIClipRectRec *boxes )
 {
    int idx;
-   drm_radeon_cmd_buffer_t cmdbuf;
-   drm_radeon_cmd_header_t header;
+   drmRadeonCmdBuffer cmdbuf;
+   drmRadeonCmdHeader header;
    static int inited = 0;
 
    if (!inited) {
@@ -836,7 +809,7 @@ int radeonSanityCmdBuffer( radeonContextPtr rmesa,
 
    cmdbuf.buf = rmesa->store.cmd_buf;
    cmdbuf.bufsz = rmesa->store.cmd_used;
-   cmdbuf.boxes = boxes;
+   cmdbuf.boxes = (drmClipRect *)boxes;
    cmdbuf.nbox = nbox;
 
    while ( cmdbuf.bufsz >= sizeof(header) ) {
