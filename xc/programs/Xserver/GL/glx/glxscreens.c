@@ -50,12 +50,16 @@
 static char GLServerExtensions[] = 
 			"GL_ARB_imaging "
 			"GL_ARB_multitexture "
+			"GL_ARB_texture_cube_map "
 			"GL_ARB_texture_env_add "
 			"GL_EXT_abgr "
 			"GL_EXT_blend_color "
 			"GL_EXT_blend_minmax "
 			"GL_EXT_blend_subtract "
 			"GL_EXT_texture_env_add "
+			"GL_EXT_texture_env_combine "
+			"GL_EXT_texture_env_dot3 "
+			"GL_EXT_texture_lod_bias "
 			;
 
 /*
