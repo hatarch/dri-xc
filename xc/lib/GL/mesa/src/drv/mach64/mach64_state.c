@@ -56,6 +56,7 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    GLuint a = mmesa->setup.alpha_tst_cntl;
    GLuint s = mmesa->setup.scale_3d_cntl;
+   GLuint m = mmesa->setup.dp_write_mask;
 
    if ( ctx->Color.AlphaEnabled ) {
       GLubyte ref = ctx->Color.AlphaRef;
@@ -164,6 +165,7 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
          FALLBACK( mmesa, MACH64_FALLBACK_BLEND_FUNC, GL_TRUE );
       }
 
+      m = 0xffffffff; /* Can't color mask and blend at the same time */
       s &= ~MACH64_ALPHA_FOG_EN_FOG; /* Can't fog and blend at the same time */
       s |=  MACH64_ALPHA_FOG_EN_ALPHA;
    } else {
@@ -177,6 +179,10 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
    if ( mmesa->setup.scale_3d_cntl != s ) {
       mmesa->setup.scale_3d_cntl = s;
       mmesa->dirty |= MACH64_UPLOAD_SCALE_3D_CNTL;
+   }
+   if ( mmesa->setup.dp_write_mask != m ) {
+      mmesa->setup.dp_write_mask = m;
+      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_DP_WRITE_MASK;
    }
 }
 
@@ -502,18 +508,20 @@ static void mach64DDFrontFace( GLcontext *ctx, GLenum mode )
 static void mach64UpdateMasks( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   GLuint mask = 0xffffffff;
 
+   /* mach64 can't color mask with alpha blending enabled */
    if ( !ctx->Color.BlendEnabled ) {
-      GLuint mask = mach64PackColor( mmesa->mach64Screen->cpp,
-				  ctx->Color.ColorMask[RCOMP],
-				  ctx->Color.ColorMask[GCOMP],
-				  ctx->Color.ColorMask[BCOMP],
-				  ctx->Color.ColorMask[ACOMP] );
+      mask = mach64PackColor( mmesa->mach64Screen->cpp,
+			      ctx->Color.ColorMask[RCOMP],
+			      ctx->Color.ColorMask[GCOMP],
+			      ctx->Color.ColorMask[BCOMP],
+			      ctx->Color.ColorMask[ACOMP] );
+   }
 
-      if ( mmesa->setup.dp_write_mask != mask ) {
-	 mmesa->setup.dp_write_mask = mask;
-	 mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_DP_WRITE_MASK;
-      }
+   if ( mmesa->setup.dp_write_mask != mask ) {
+      mmesa->setup.dp_write_mask = mask;
+      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_DP_WRITE_MASK;
    }
 }
 
