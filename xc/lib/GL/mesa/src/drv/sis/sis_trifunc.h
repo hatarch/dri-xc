@@ -39,10 +39,10 @@ SIS_TAG (sis_tri) (GLcontext * ctx, GLuint v0, GLuint v1, GLuint v2,
 		   GLuint pv)
 {
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  sisContextPtr smesa = SIS_CONTEXT(ctx);
 
   struct vertex_buffer *VB = ctx->VB;
-  float *MMIOBase = (float *) GET_IOBase (hwcx);
+  float *MMIOBase = (float *) GET_IOBase (smesa);
 
   STEREO_SAMPLE(v0);
   
@@ -55,19 +55,19 @@ SIS_TAG (sis_tri) (GLcontext * ctx, GLuint v0, GLuint v1, GLuint v2,
        * not move it to UpdateState because maybe optimization can be done
        * according to FAN and STRIP
        */
-      hwcx->dwPrimitiveSet &= ~0x07001f07;
-      hwcx->dwPrimitiveSet |=
+      smesa->dwPrimitiveSet &= ~0x07001f07;
+      smesa->dwPrimitiveSet |=
 	(OP_3D_FIRE_TSARGBc | SHADE_GOURAUD | OP_3D_TRIANGLE_DRAW);      
     }
   else
     {
-      hwcx->dwPrimitiveSet &= ~0x07001f07;
-      hwcx->dwPrimitiveSet |=
+      smesa->dwPrimitiveSet &= ~0x07001f07;
+      smesa->dwPrimitiveSet |=
 	(OP_3D_FIRE_TSARGBc | SHADE_FLAT_VertexC | OP_3D_TRIANGLE_DRAW);
     }
 
   {
-    ((DWORD *) MMIOBase)[REG_3D_PrimitiveSet / 4] = hwcx->dwPrimitiveSet;
+    ((GLint *) MMIOBase)[REG_3D_PrimitiveSet / 4] = smesa->dwPrimitiveSet;
   }
   
 #define LAST_VERTEX 0
@@ -80,7 +80,7 @@ SIS_TAG (sis_tri) (GLcontext * ctx, GLuint v0, GLuint v1, GLuint v2,
 
   /* debug
   mEndPrimitive ();
-  WaitEngIdle(hwcx); 
+  WaitEngIdle(smesa); 
   d2f_once (ctx);
   */
 }
@@ -90,17 +90,17 @@ SIS_TAG (sis_agp_tri) (GLcontext * ctx, GLuint v0, GLuint v1,
 		       GLuint v2, GLuint pv)
 {
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  sisContextPtr smesa = SIS_CONTEXT(ctx);
 
   struct vertex_buffer *VB = ctx->VB;
 
-  DWORD dcSARGB;
+  GLint dcSARGB;
 
   STEREO_SAMPLE(v0);
 
   /* delete if VB size <= AGP_ALLOC_SIZE */
 #if 0
-  if ((DWORD) AGP_CurrentPtr - (DWORD) AGP_StartPtr >= (AGP_ALLOC_SIZE - 0x10))
+  if ((GLint) AGP_CurrentPtr - (GLint) AGP_StartPtr >= (AGP_ALLOC_SIZE - 0x10))
     {
       sis_FlushAGP (ctx);
       sis_StartAGP (ctx);

@@ -35,7 +35,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define SIS_TRI_FUNC 0
 
 #define SIS_MMIO_WRITE_VERTEX(v, i) \
-  if(SIS_STEREO && hwcx->stereoEnabled) \
+  if(SIS_STEREO && smesa->stereoEnabled) \
   { \
     MMIOBase[(REG_3D_TSXa+(i)*0x30)/4] = VB->Win.data[v][0] - 0.5 + STEREO_OFFSET(v); \
     MMIOBase[(REG_3D_TSYa+(i)*0x30)/4] = Y_FLIP (VB->Win.data[v][1]) + 0.5; \
@@ -103,29 +103,29 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 \
   if (SIS_STATES & (SIS_SMOOTH)) \
     { \
-      DWORD dcSARGB; \
+      GLint dcSARGB; \
 \
       RGBA8ConvertToBGRA8 (&dcSARGB, VB->ColorPtr->data[v]); \
 \
-      ((DWORD *) MMIOBase)[(REG_3D_TSARGBa+(i)*0x30)/4] = dcSARGB; \
+      ((GLint *) MMIOBase)[(REG_3D_TSARGBa+(i)*0x30)/4] = dcSARGB; \
     } \
   else if(LAST_VERTEX) \
     { \
-      DWORD dcSARGB; \
+      GLint dcSARGB; \
 \
       RGBA8ConvertToBGRA8 (&dcSARGB, VB->ColorPtr->data[pv]); \
 \
-      ((DWORD *) MMIOBase)[(REG_3D_TSARGBa+(i)*0x30)/4] = dcSARGB; \
+      ((GLint *) MMIOBase)[(REG_3D_TSARGBa+(i)*0x30)/4] = dcSARGB; \
     } \
 
 static void
 SIS_TAG (sis_line) (GLcontext * ctx, GLuint vert0, GLuint vert1, GLuint pv)
 {
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  sisContextPtr smesa = SIS_CONTEXT(ctx);
 
   struct vertex_buffer *VB = ctx->VB;
-  float *MMIOBase = (float *) GET_IOBase (hwcx);
+  float *MMIOBase = (float *) GET_IOBase (smesa);
 
   STEREO_SAMPLE(vert0);
 
@@ -133,19 +133,19 @@ SIS_TAG (sis_line) (GLcontext * ctx, GLuint vert0, GLuint vert1, GLuint pv)
 
   if (SIS_STATES & (SIS_SMOOTH))
     {
-      hwcx->dwPrimitiveSet &= ~0x07001f07;
-      hwcx->dwPrimitiveSet |= 
+      smesa->dwPrimitiveSet &= ~0x07001f07;
+      smesa->dwPrimitiveSet |= 
         (OP_3D_FIRE_TSARGBb | SHADE_GOURAUD | OP_3D_LINE_DRAW);
 
-      ((DWORD *) MMIOBase)[REG_3D_PrimitiveSet / 4] = hwcx->dwPrimitiveSet;
+      ((GLint *) MMIOBase)[REG_3D_PrimitiveSet / 4] = smesa->dwPrimitiveSet;
     }
   else
     {
-      hwcx->dwPrimitiveSet &= ~0x07001f07;
-      hwcx->dwPrimitiveSet |= 
+      smesa->dwPrimitiveSet &= ~0x07001f07;
+      smesa->dwPrimitiveSet |= 
         (OP_3D_FIRE_TSARGBb | SHADE_FLAT_VertexB | OP_3D_LINE_DRAW);
 
-      ((DWORD *) MMIOBase)[REG_3D_PrimitiveSet / 4] = hwcx->dwPrimitiveSet;
+      ((GLint *) MMIOBase)[REG_3D_PrimitiveSet / 4] = smesa->dwPrimitiveSet;
     }
 
 #define LAST_VERTEX 0
@@ -157,14 +157,14 @@ SIS_TAG (sis_line) (GLcontext * ctx, GLuint vert0, GLuint vert1, GLuint pv)
 
   /* debug
   mEndPrimitive ();
-  WaitEngIdle(hwcx);  
+  WaitEngIdle(smesa);  
   d2f_once (ctx);
   */
 }
 
 #define SIS_AGP_WRITE_VERTEX(v) \
 do{ \
-if(SIS_STEREO && hwcx->stereoEnabled) \
+if(SIS_STEREO && smesa->stereoEnabled) \
 { \
   AGP_CurrentPtr[0] = VB->Win.data[v][0] - 0.5 + STEREO_OFFSET(v); \
 } \
@@ -201,16 +201,16 @@ if (SIS_STATES & (SIS_USE_W)) \
 if (SIS_STATES & (SIS_SMOOTH)) \
 { \
   RGBA8ConvertToBGRA8 (&dcSARGB, VB->ColorPtr->data[v]); \
-  ((DWORD *)AGP_CurrentPtr)[0] = dcSARGB; \
+  ((GLint *)AGP_CurrentPtr)[0] = dcSARGB; \
 } \
 else if(FIRST_VERTEX) \
 { \
   RGBA8ConvertToBGRA8 (&dcSARGB, VB->ColorPtr->data[pv]); \
-  ((DWORD *)AGP_CurrentPtr)[0] = dcSARGB; \
+  ((GLint *)AGP_CurrentPtr)[0] = dcSARGB; \
 } \
 else \
 { \
-  ((DWORD *)AGP_CurrentPtr)[0] = dcSARGB; \
+  ((GLint *)AGP_CurrentPtr)[0] = dcSARGB; \
 } \
 AGP_CurrentPtr+=1; \
 \
@@ -250,16 +250,16 @@ SIS_TAG (sis_agp_line) (GLcontext * ctx, GLuint vert0, GLuint vert1,
 			GLuint pv)
 {
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  sisContextPtr smesa = SIS_CONTEXT(ctx);
 
   struct vertex_buffer *VB = ctx->VB;
 
-  DWORD dcSARGB;
+  GLint dcSARGB;
 
   STEREO_SAMPLE(vert0);
 
 #if 0
-  if ((DWORD) AGP_CurrentPtr - (DWORD) AGP_StartPtr >= (AGP_ALLOC_SIZE - 0x10))
+  if ((GLint) AGP_CurrentPtr - (GLint) AGP_StartPtr >= (AGP_ALLOC_SIZE - 0x10))
     {
       sis_FlushAGP (ctx);
       sis_StartAGP (ctx);

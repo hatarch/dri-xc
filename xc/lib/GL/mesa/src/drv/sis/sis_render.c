@@ -32,8 +32,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include "sis_ctx.h"
-#include "sis_mesa.h"
+#include "sis_context.h"
 
 #define SIS_SMOOTH 0x1
 #define SIS_USE_W 0x2
@@ -46,14 +45,13 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define SIS_DEPTH_SCALE 1.0
 
 /* 
- * TODO: assert(hwcx->AGPCmdBufSize % AGP_ALLOC_SIZE == 0) 
+ * TODO: assert(smesa->AGPCmdBufSize % AGP_ALLOC_SIZE == 0) 
  *       depends on VB_SIZE is better
  */
 #define AGP_ALLOC_SIZE 0x10000
 /* #define AGP_ALLOC_SIZE (VB_SIZE/3*4 * 9) */
-static DWORD AGP_EngineOffset;
-static DWORD *AGP_StartPtr;
-/* export to sis_fastpath.c */
+static GLint AGP_EngineOffset;
+static GLint *AGP_StartPtr;
 float *AGP_CurrentPtr;
 
 #define SIS_TAG(x) x##_flat
@@ -179,7 +177,7 @@ static void
 sis_line_clip (GLcontext * ctx, GLuint vert0, GLuint vert1, GLuint pv)
 {
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  sisContextPtr smesa = SIS_CONTEXT(ctx);
 
   BoxPtr pExtents;
   int count;
@@ -190,7 +188,7 @@ sis_line_clip (GLcontext * ctx, GLuint vert0, GLuint vert1, GLuint pv)
 
   while (count--)
     {
-      DWORD clipTopBottom, clipLeftRight;
+      GLint clipTopBottom, clipLeftRight;
 
       clipTopBottom = ((pExtents->y1 - y) << 13) | (pExtents->y2 - y - 1);
       clipLeftRight = ((pExtents->x1 - x) << 13) | (pExtents->x2 - x - 1);
@@ -200,12 +198,12 @@ sis_line_clip (GLcontext * ctx, GLuint vert0, GLuint vert1, GLuint pv)
       MMIO (REG_3D_ClipTopBottom, clipTopBottom);
       MMIO (REG_3D_ClipLeftRight, clipLeftRight);
 
-      (hwcx->LineFunc) (ctx, vert0, vert1, pv);
+      (smesa->LineFunc) (ctx, vert0, vert1, pv);
       mEndPrimitive ();
 
       pExtents++;
     }
-  hwcx->GlobalFlag |= GFLAG_CLIPPING;
+  smesa->GlobalFlag |= GFLAG_CLIPPING;
 }
 
 static triangle_func sis_fill_triangle_func[32] = {
@@ -254,7 +252,7 @@ static triangle_func sis_agp_fill_triangle_func[32] = {
 #define USE_FLAT 0x0001000
 #define USE_SMOOTH 0x0004000
 
-static DWORD AGPParsingValues[32] = {
+static GLint AGPParsingValues[32] = {
   (4 << 28) | USE_XYZ | USE_RGB | USE_FLAT,
   (4 << 28) | USE_XYZ | USE_RGB | USE_SMOOTH,
   (5 << 28) | USE_XYZ | USE_W | USE_RGB | USE_FLAT,
@@ -277,7 +275,7 @@ static void
 sis_tri_clip (GLcontext * ctx, GLuint v0, GLuint v1, GLuint v2, GLuint pv)
 {
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  sisContextPtr smesa = SIS_CONTEXT(ctx);
 
   BoxPtr pExtents;
   int count;
@@ -288,7 +286,7 @@ sis_tri_clip (GLcontext * ctx, GLuint v0, GLuint v1, GLuint v2, GLuint pv)
 
   while (count--)
     {
-      DWORD clipTopBottom, clipLeftRight;
+      GLint clipTopBottom, clipLeftRight;
 
       clipTopBottom = ((pExtents->y1 - y) << 13) | (pExtents->y2 - y - 1);
       clipLeftRight = ((pExtents->x1 - x) << 13) | (pExtents->x2 - x - 1);
@@ -298,32 +296,32 @@ sis_tri_clip (GLcontext * ctx, GLuint v0, GLuint v1, GLuint v2, GLuint pv)
       MMIO (REG_3D_ClipTopBottom, clipTopBottom);
       MMIO (REG_3D_ClipLeftRight, clipLeftRight);
 
-      (hwcx->TriangleFunc) (ctx, v0, v1, v2, pv);
+      (smesa->TriangleFunc) (ctx, v0, v1, v2, pv);
       mEndPrimitive ();
 
       pExtents++;
     }
-  hwcx->GlobalFlag |= GFLAG_CLIPPING;
+  smesa->GlobalFlag |= GFLAG_CLIPPING;
 }
 
 void
 sis_set_render_func (GLcontext * ctx)
 {
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  sisContextPtr smesa = SIS_CONTEXT(ctx);
 
   GLuint caps = ctx->TriangleCaps;
   int line_index = 0;
   int tri_index = 0;
 
-  if(hwcx->swForceRender){
+  if(smesa->swForceRender){
     ctx->Driver.LineFunc = NULL;
     ctx->Driver.TriangleFunc = NULL;    
     return;
   }
       
   ctx->IndirectTriangles &= ~(DD_LINE_SW_RASTERIZE | DD_TRI_SW_RASTERIZE);
-  hwcx->swRenderFlag &= ~(SIS_SW_POINT | SIS_SW_LINE | SIS_SW_TRIANGLE);
+  smesa->swRenderFlag &= ~(SIS_SW_POINT | SIS_SW_LINE | SIS_SW_TRIANGLE);
 
 /* 
  * TODO: Mesa 3.3 will set ctx->TriangleCaps to DD_SELECT
@@ -339,18 +337,18 @@ sis_set_render_func (GLcontext * ctx)
 #endif
 
   /* always set */
-  hwcx->swRenderFlag |= SIS_SW_POINT;
+  smesa->swRenderFlag |= SIS_SW_POINT;
 
   if ((caps & DD_LINE_STIPPLE) || (caps & DD_LINE_WIDTH))
     {
       line_index |= SIS_FALLBACK;
-      hwcx->swRenderFlag |= SIS_SW_LINE;
+      smesa->swRenderFlag |= SIS_SW_LINE;
     }
 
   if ((caps & DD_TRI_STIPPLE))
     {
       tri_index |= SIS_FALLBACK;
-      hwcx->swRenderFlag |= SIS_SW_TRIANGLE;
+      smesa->swRenderFlag |= SIS_SW_TRIANGLE;
     }
 
   if (ctx->Light.ShadeModel == GL_SMOOTH)
@@ -383,27 +381,27 @@ sis_set_render_func (GLcontext * ctx)
     }
 
   /* TODO, use Pick */
-  hwcx->UseAGPCmdMode = GL_FALSE;
+  smesa->UseAGPCmdMode = GL_FALSE;
 
   if (line_index & SIS_FALLBACK)
     {
       ctx->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
-      hwcx->LineFunc = NULL;
+      smesa->LineFunc = NULL;
     }
   else
     {
       if ((ctx->Color.DriverDrawBuffer == GL_FRONT_LEFT) &&
 	  sis_is_window (xmesa))
 	{
-	  hwcx->LineFunc = sis_draw_line_func[line_index];
+	  smesa->LineFunc = sis_draw_line_func[line_index];
 	  ctx->Driver.LineFunc = sis_line_clip;
 	}
       else
 	{
-	  if (hwcx->AGPCmdModeEnabled)
+	  if (smesa->AGPCmdModeEnabled)
 	    {
 	      ctx->Driver.LineFunc = sis_agp_draw_line_func[line_index];
-	      hwcx->UseAGPCmdMode = GL_TRUE;
+	      smesa->UseAGPCmdMode = GL_TRUE;
 	    }
 	  else
 	    {
@@ -415,22 +413,22 @@ sis_set_render_func (GLcontext * ctx)
   if (tri_index & SIS_FALLBACK)
     {
       ctx->IndirectTriangles |= DD_TRI_SW_RASTERIZE;
-      hwcx->TriangleFunc = NULL;
+      smesa->TriangleFunc = NULL;
     }
   else
     {
       if ((ctx->Color.DriverDrawBuffer == GL_FRONT_LEFT) &&
 	  sis_is_window (xmesa))
 	{
-	  hwcx->TriangleFunc = sis_fill_triangle_func[tri_index];
+	  smesa->TriangleFunc = sis_fill_triangle_func[tri_index];
 	  ctx->Driver.TriangleFunc = sis_tri_clip;
 	}
       else
 	{
-	  if (hwcx->AGPCmdModeEnabled)
+	  if (smesa->AGPCmdModeEnabled)
 	    {
 	      ctx->Driver.TriangleFunc = sis_agp_fill_triangle_func[tri_index];
-	      hwcx->UseAGPCmdMode = GL_TRUE;
+	      smesa->UseAGPCmdMode = GL_TRUE;
 	    }
 	  else
 	    {
@@ -438,89 +436,17 @@ sis_set_render_func (GLcontext * ctx)
 	    }
 	}
     }
-	
-  /* fast path */
-  if(!(ctx->TriangleCaps & (DD_TRI_UNFILLED | DD_TRI_LIGHT_TWOSIDE)) &&
-     (ctx->Driver.TriangleFunc == sis_agp_tri_smooth_w_t2) &&
-     (ctx->Color.DriverDrawBuffer == GL_BACK_LEFT)){
-    hwcx->useFastPath = GL_TRUE;
-  }
-  else{
-    hwcx->useFastPath = GL_FALSE;
-  }
 	   	       
   /* TODO: AGP and MMIO use different sis_set_render_state */
-  hwcx->AGPParseSet &= ~0xffff7000;
-  hwcx->AGPParseSet |= AGPParsingValues[line_index & ~SIS_FALLBACK];
+  smesa->AGPParseSet &= ~0xffff7000;
+  smesa->AGPParseSet |= AGPParsingValues[line_index & ~SIS_FALLBACK];
 
   /* Debug, test sw-render
   ctx->Driver.LineFunc = NULL;
   ctx->Driver.TriangleFunc = NULL;  
-  hwcx->swRenderFlag = ~0x0;  
+  smesa->swRenderFlag = ~0x0;  
   ctx->Visual->DepthMax = (sizeof(GLdepth)==2)?0xffff:0xffffffff;
   ctx->Visual->DepthMaxF = (double)(sizeof(GLdepth)==2)?0xffff:0xffffffff;
   */
 }
 
-void
-sis_StartAGP (GLcontext * ctx)
-{
-  XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
-
-  DWORD start, end;
-
-  start = *(hwcx->pAGPCmdBufNext);
-  end = start + AGP_ALLOC_SIZE;
-  if (end >= hwcx->AGPCmdBufSize)
-    {
-      start = 0;
-      end = AGP_ALLOC_SIZE;
-    }
-
-  /*
-   * TODO: use AGP_EngineOffset to get a safe value and not query current
-   * postion processed every time
-   * ?? use < instead of <=
-   */
-  do
-    {
-      AGP_EngineOffset =
-	*(DWORD volatile *) (GET_IOBase (hwcx) + REG_3D_AGPCmBase) -
-	(DWORD) hwcx->AGPCmdBufAddr;
-    }
-  while ((AGP_EngineOffset <= end) && (AGP_EngineOffset >= start)
-	 && ((*(GET_IOBase (hwcx) + 0x8243) & 0xe0) != 0xe0));
-
-  AGP_StartPtr = (DWORD *) (start + hwcx->AGPCmdBufBase);
-  AGP_CurrentPtr = (float *) AGP_StartPtr;
-}
-
-void
-sis_FlushAGP (GLcontext * ctx)
-{
-  XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
-
-  /* TODO: wait queue length */
-
-  if((DWORD *)AGP_CurrentPtr == AGP_StartPtr)
-    {
-      return;
-    }
-
-  mWait3DCmdQueue (5);
-  mEndPrimitive ();
-  MMIO (REG_3D_AGPCmBase, ((DWORD) AGP_StartPtr - (DWORD) hwcx->AGPCmdBufBase)
-	+ (DWORD) hwcx->AGPCmdBufAddr);
-  MMIO (REG_3D_AGPTtDwNum,
-	(((DWORD) AGP_CurrentPtr - (DWORD) AGP_StartPtr) >> 2) | 0x50000000);
-  MMIO (REG_3D_ParsingSet, hwcx->AGPParseSet);
-
-  MMIO (REG_3D_AGPCmFire, (DWORD) (-1));
-  mEndPrimitive ();
-
-  *(hwcx->pAGPCmdBufNext) =
-    (DWORD) AGP_CurrentPtr - (DWORD) hwcx->AGPCmdBufBase;
-  *(hwcx->pAGPCmdBufNext) = (*(hwcx->pAGPCmdBufNext) + 0xf) & ~0xf;
-}

@@ -40,8 +40,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <fcntl.h>
 #include <assert.h>
 
-#include "sis_ctx.h"
-#include "sis_mesa.h"
+#include "sis_context.h"
 
 /* for SiS 300/630/540 */
 #define MMIOLength (0x8FFF-0x8800+1)
@@ -53,7 +52,7 @@ char *IOBase4Debug = 0;
 char *prevLockFile = NULL;
 int prevLockLine = 0;
 
-DWORD _empty[0x10000];
+GLint _empty[0x10000];
 
 void
 dump_agp (void *addr, int dword_count)
@@ -81,14 +80,14 @@ void
 d2f_once (GLcontext * ctx)
 {
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
-  __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
+  sisContextPtr smesa = SIS_CONTEXT(ctx);
 
   static int serialNumber = -1;
 
-  if (serialNumber == hwcx->serialNumber)
+  if (serialNumber == smesa->serialNumber)
     return;
   else
-    serialNumber = hwcx->serialNumber;
+    serialNumber = smesa->serialNumber;
 
   d2f();
 }

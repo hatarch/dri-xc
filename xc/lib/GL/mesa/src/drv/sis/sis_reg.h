@@ -28,8 +28,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *    Sung-Ching Lin <sclin@sis.com.tw>
- *
+ *   Sung-Ching Lin <sclin@sis.com.tw>
+ *   Eric Anholt <anholt@FreeBSD.org>
  */
 
 #ifndef _sis_reg_h_
@@ -38,6 +38,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Define All the Register Address of 6327
  */
+
+#define REG_QueueLen			0x8240
+ 
 #define REG_3D_TSFSa                    0x8800
 #define REG_3D_TSZa                     0x8804
 #define REG_3D_TSXa                     0x8808
@@ -384,6 +387,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define X_REG_3D_TexturePalette                 1520
 
+/*
+ * REG_QueueLen -- (8240h-8243h)
+ */
+#define MASK_QueueLen				0xffff
 
 /*
  * REG_3D_ParsingSet -- Define Parsing Mask (89F4h-89F7h)
@@ -500,6 +507,15 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define MASK_ZBufferInSystem            0x00080000
 #define MASK_ZBufferFormat              0x01F00000
 
+#define SiS_Z_COMP_NEVER		0x00000000
+#define SiS_Z_COMP_S_LT_B		0x00010000
+#define SiS_Z_COMP_S_EQ_B		0x00020000
+#define SiS_Z_COMP_S_LE_B		0x00030000
+#define SiS_Z_COMP_S_GT_B		0x00040000
+#define SiS_Z_COMP_S_NE_B		0x00050000
+#define SiS_Z_COMP_S_GE_B		0x00060000
+#define SiS_Z_COMP_ALWAYS		0x00070000
+
 /*
  * REG_3D_ZBias -- Define Z Buffer Setting Mask (8A0Ch-8A0Fh)
  */
@@ -524,6 +540,15 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define MASK_AlphaBufferInSystem        0x08000000
 #define MASK_AlphaBufferFormat          0x30000000
 
+#define SiS_ALPHA_NEVER			0x00000000
+#define SiS_ALPHA_LESS			0x01000000
+#define SiS_ALPHA_EQUAL			0x02000000
+#define SiS_ALPHA_LEQUAL		0x03000000
+#define SiS_ALPHA_GREATER		0x04000000
+#define SiS_ALPHA_NOTEQUAL		0x05000000
+#define SiS_ALPHA_GEQUAL		0x06000000
+#define SiS_ALPHA_ALWAYS		0x07000000
+
 /*
  * REG_3D_AlphaAddress -- Define Alpha Buffer Base Address(8A1Ch-8A1Fh)
  */
@@ -539,6 +564,24 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define MASK_DstBufferInSystem          0x00800000
 #define MASK_Dst7BitFormat              0x007F0000
 #define MASK_ROP2                       0x0F000000
+
+/* Logic Op */
+#define LOP_CLEAR			0x00000000
+#define LOP_NOR				0x01000000
+#define LOP_AND_INVERTED		0x02000000
+#define LOP_COPY_INVERTED		0x03000000
+#define LOP_AND_REVERSE			0x04000000
+#define LOP_INVERT			0x05000000
+#define LOP_XOR				0x06000000
+#define LOP_NAND			0x07000000
+#define LOP_AND				0x08000000
+#define LOP_EQUIV			0x09000000
+#define LOP_NOOP			0x0a000000
+#define LOP_OR_INVERTED			0x0b000000
+#define LOP_COPY			0x0c000000
+#define LOP_OR_REVERSE			0x0d000000
+#define LOP_OR				0x0e000000
+#define LOP_SET				0x0f000000
 
 /*
  * REG_3D_DstAlphaWriteMask -- Define Destination/Alpha  Buffer Write Mask (8A24h-8A27h)
@@ -565,22 +608,195 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define MASK_FogMode                    0x07000000
 #define MASK_FogZLookup		        0x08000000
 
+#define FOGMODE_CHEAP			0x04000000
+#define FOGMODE_LINEAR			0x05000000
+#define FOGMODE_EXP			0x06000000
+#define FOGMODE_EXP2			0x07000000
+
 /*
  * REG_3D_FogStartEnd -- Define Fog Start End Setting (8A34h-8A37h)
  */
-#define MASK_FogFarDistance                             0x0007FFFF
+#define MASK_FogFarDistance		0x0007FFFF
 
 /*
  * REG_3D_FogStartEnd -- Define Fog End Setting (8A38h-8A3Bh)
  */
-#define MASK_FogInvFarDistance          0x0007FFFF
+#define MASK_FogInvFarDistance		0x0007FFFF
+
+/*
+ * REG_3D_StencilSet -- Define stencil test (8A44h-8A47h)
+ */
+#define MASK_StencilValueMask		0x000000ff
+#define MASK_StencilRefMask		0x0000ff00
+#define MASK_StencilTestMode		0x07000000
+
+#define SiS_STENCIL_NEVER		0x00000000
+#define SiS_STENCIL_LESS		0x01000000
+#define SiS_STENCIL_EQUAL		0x02000000
+#define SiS_STENCIL_LEQUAL		0x03000000
+#define SiS_STENCIL_GREATER		0x04000000
+#define SiS_STENCIL_NOTEQUAL		0x05000000
+#define SiS_STENCIL_GEQUAL		0x06000000
+#define SiS_STENCIL_ALWAYS		0x07000000
+
+/*
+ * REG_3D_StencilSet2 -- Define stencil test (8A4h-8A47h)
+ */
+#define MASK_StencilBufferPitch         0x00000FFF
+#define MASK_StencilZPassOp             0x00007000
+#define MASK_StencilZFailOp             0x00070000
+#define MASK_StencilFailOp              0x00700000
+#define MASK_StencilWriteMask           0xFF000000
+
+#define SiS_SFAIL_KEEP			0x00000000
+#define SiS_SFAIL_ZERO			0x00100000
+#define SiS_SFAIL_REPLACE		0x00200000
+#define SiS_SFAIL_INVERT		0x00500000
+#define SiS_SFAIL_INCR			0x00600000
+#define SiS_SFAIL_DECR			0x00700000
+
+#define SiS_SPASS_ZFAIL_KEEP		0x00000000
+#define SiS_SPASS_ZFAIL_ZERO		0x00010000
+#define SiS_SPASS_ZFAIL_REPLACE		0x00020000
+#define SiS_SPASS_ZFAIL_INVERT		0x00050000
+#define SiS_SPASS_ZFAIL_INCR		0x00060000
+#define SiS_SPASS_ZFAIL_DECR		0x00070000
+
+#define SiS_SPASS_ZPASS_KEEP		0x00000000
+#define SiS_SPASS_ZPASS_ZERO		0x00001000
+#define SiS_SPASS_ZPASS_REPLACE		0x00002000
+#define SiS_SPASS_ZPASS_INVERT		0x00005000
+#define SiS_SPASS_ZPASS_INCR		0x00006000
+#define SiS_SPASS_ZPASS_DECR		0x00007000
+
+
+/*
+ * REG_3D_DstBlendMode (8A50h-8A53h)
+ */
+#define MASK_SrcBlendMode		0x0000000F
+#define MASK_DstBlendMode		0x000000F0
+
+#define SiS_D_ZERO			0x00000000
+#define SiS_D_ONE			0x00000010
+#define SiS_D_SRC_COLOR			0x00000020
+#define SiS_D_ONE_MINUS_SRC_COLOR	0x00000030
+#define SiS_D_SRC_ALPHA			0x00000040
+#define SiS_D_ONE_MINUS_SRC_ALPHA	0x00000050
+#define SiS_D_DST_ALPHA			0x00000060
+#define SiS_D_ONE_MINUS_DST_ALPHA	0x00000070
+
+#define SiS_S_ZERO			0x00000000
+#define SiS_S_ONE			0x00000001
+#define SiS_S_SRC_ALPHA			0x00000004
+#define SiS_S_ONE_MINUS_SRC_ALPHA	0x00000005
+#define SiS_S_DST_ALPHA			0x00000006
+#define SiS_S_ONE_MINUS_DST_ALPHA	0x00000007
+#define SiS_S_DST_COLOR			0x00000008
+#define SiS_S_ONE_MINUS_DST_COLOR	0x00000009
+#define SiS_S_SRC_ALPHA_SATURATE	0x0000000a
+
+/*
+ * REG_3D_TextureColorBlendSet0 (8B40h-8B43h)
+ * REG_3D_TextureColorBlendSet1 (8B40h-8B43h)
+ */
+
+#define A_REPLACE_RGB_STAGE0		0xa1485000
+#define A_REPLACE_A_STAGE0		0xc3230000
+#define L_REPLACE__RGB_STAGE0		0xc1485000
+#define L_REPLACE__A_STAGE0		0x63230000
+#define LA_REPLACE__RGB_STAGE0		0xc1485000
+#define LA_REPLACE__A_STAGE0		0xc3230000
+#define I_REPLACE__RGB_STAGE0		0xc1485000
+#define I_REPLACE__A_STAGE0		0xc3230000
+#define RGB_REPLACE__RGB_STAGE0		0xc1485000
+#define RGB_REPLACE__A_STAGE0		0x63230000
+#define RGBA_REPLACE__RGB_STAGE0	0xc1485000
+#define RGBA_REPLACE__A_STAGE0		0xc3230000
+
+#define A_MODULATE_RGB_STAGE0		0xa1485000
+#define A_MODULATE_A_STAGE0		0x63c30000
+#define L_MODULATE__RGB_STAGE0		0xa1705000
+#define L_MODULATE__A_STAGE0		0x63230000
+#define LA_MODULATE__RGB_STAGE0		0xa1705000
+#define LA_MODULATE__A_STAGE0		0x63c30000
+#define I_MODULATE__RGB_STAGE0		0xa1705000
+#define I_MODULATE__A_STAGE0		0x63c30000
+#define RGB_MODULATE__RGB_STAGE0	0xa1705000
+#define RGB_MODULATE__A_STAGE0		0x63230000
+#define RGBA_MODULATE__RGB_STAGE0	0xa1705000
+#define RGBA_MODULATE__A_STAGE0		0x63c30000
+
+#define RGB_DECAL__RGB_STAGE0		0xc1485000
+#define RGB_DECAL__A_STAGE0		0x63230000
+#define RGBA_DECAL__RGB_STAGE0		0xc534c001
+#define RGBA_DECAL__A_STAGE0		0x63230000
+
+#define A_BLEND_RGB_STAGE0		0xa1485000
+#define A_BLEND_A_STAGE0		0x63c30000
+#define L_BLEND__RGB_STAGE0		0x4530c001
+#define L_BLEND__A_STAGE0		0x63230000
+#define LA_BLEND__RGB_STAGE0		0x4530c001
+#define LA_BLEND__A_STAGE0		0x63c30000
+#define I_BLEND__RGB_STAGE0		0x4530c001
+#define I_BLEND__A_STAGE0		0x46c60001
+#define RGB_BLEND__RGB_STAGE0		0x4530c001
+#define RGB_BLEND__A_STAGE0		0x63230000
+#define RGBA_BLEND__RGB_STAGE0		0x4530c001
+#define RGBA_BLEND__A_STAGE0		0x63c30000
+
+#define RGB_STAGE1			0xa1485000
+#define A_STAGE1			0xa3230000
+
+#define A_REPLACE_RGB_STAGE1		0xa1485000
+#define A_REPLACE_A_STAGE1		0xe3230000
+#define L_REPLACE__RGB_STAGE1		0xe1485000
+#define L_REPLACE__A_STAGE1		0xa3230000
+#define LA_REPLACE__RGB_STAGE1		0xe1485000
+#define LA_REPLACE__A_STAGE1		0xe3230000
+#define I_REPLACE__RGB_STAGE1		0xe1485000
+#define I_REPLACE__A_STAGE1		0xe3230000
+#define RGB_REPLACE__RGB_STAGE1		0xe1485000
+#define RGB_REPLACE__A_STAGE1		0xa3230000
+#define RGBA_REPLACE__RGB_STAGE1	0xe1485000
+#define RGBA_REPLACE__A_STAGE1		0xe3230000
+
+#define A_MODULATE_RGB_STAGE1		0xa1485000
+#define A_MODULATE_A_STAGE1		0xa3e30000
+#define L_MODULATE__RGB_STAGE1		0xa1785000
+#define L_MODULATE__A_STAGE1		0xa3230000
+#define LA_MODULATE__RGB_STAGE1		0xa1785000
+#define LA_MODULATE__A_STAGE1		0xa3e30000
+#define I_MODULATE__RGB_STAGE1		0xa1785000
+#define I_MODULATE__A_STAGE1		0xa3e30000
+#define RGB_MODULATE__RGB_STAGE1	0xa1785000
+#define RGB_MODULATE__A_STAGE1		0xa3230000
+#define RGBA_MODULATE__RGB_STAGE1	0xa1785000
+#define RGBA_MODULATE__A_STAGE1		0xa3e30000
+
+#define RGB_DECAL__RGB_STAGE1		0xe1485000
+#define RGB_DECAL__A_STAGE1		0xa3230000
+#define RGBA_DECAL__RGB_STAGE1		0xe5394001
+#define RGBA_DECAL__A_STAGE1		0xa3230000
+
+#define A_BLEND_RGB_STAGE1		0xa1485000
+#define A_BLEND_A_STAGE1		0xa3e30000
+#define L_BLEND__RGB_STAGE1		0x45394001
+#define L_BLEND__A_STAGE1		0xa3230000
+#define LA_BLEND__RGB_STAGE1		0x45394001
+#define LA_BLEND__A_STAGE1		0xa3e30000
+#define I_BLEND__RGB_STAGE1		0x45394001
+#define I_BLEND__A_STAGE1		0x4aea0001
+#define RGB_BLEND__RGB_STAGE1		0x45394001
+#define RGB_BLEND__A_STAGE1		0xa3230000
+#define RGBA_BLEND__RGB_STAGE1		0x45394001
+#define RGBA_BLEND__A_STAGE1		0xa3e30000
+
 
 #define MASK_FogDensity                 0x0003FFFF
 #define MASK_FogFactor                  0xFF000000
 
 #define MASK_StencilMaskValue           0x000000FF
 #define MASK_StencilReferenceValue      0x0000FF00
-#define MASK_StencilTestMode            0x07000000
 #define MASK_StencilBufferInSystem      0x08000000
 #define MASK_StencilFormat              0x30000000
 
@@ -596,8 +812,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define MASK_StencilFailOp_REPLACE      0x00200000
 #define MASK_StencilAddress             0xFFFFFFFF
 
-#define MASK_SrcBlendMode                       0x0000000F
-#define MASK_DstBlendMode                       0x000000F0
 #define MASK_DSTBLEND_ZERO                      0x00000000
 #define MASK_DSTBLEND_ONE                       0x00000010
 #define MASK_DSTBLEND_SRC_COLOR                 0x00000020
@@ -709,19 +923,19 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define OP_3D_FIRE_TFIRE                0x00000000
 #define OP_3D_FIRE_TSARGBa              0x00000100
-#define OP_3D_FIRE_TSWa                0x00000200
+#define OP_3D_FIRE_TSWa			0x00000200
 #define OP_3D_FIRE_TSVAa                0x00000300
 #define OP_3D_FIRE_TSVBa                0x00000400
 #define OP_3D_FIRE_TSVCa                0x00000500
 
 #define OP_3D_FIRE_TSARGBb              0x00000900
-#define OP_3D_FIRE_TSWb                0x00000a00
+#define OP_3D_FIRE_TSWb			0x00000a00
 #define OP_3D_FIRE_TSVAb                0x00000b00
 #define OP_3D_FIRE_TSVBb                0x00000c00
 #define OP_3D_FIRE_TSVCb                0x00000d00
 
 #define OP_3D_FIRE_TSARGBc              0x00001100
-#define OP_3D_FIRE_TSWc                0x00001200
+#define OP_3D_FIRE_TSWc			0x00001200
 #define OP_3D_FIRE_TSVAc                0x00001300
 #define OP_3D_FIRE_TSVBc                0x00001400
 #define OP_3D_FIRE_TSVCc                0x00001500
@@ -735,6 +949,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define OP_3D_TextureBumpFromA          0x00000000
 #define OP_3D_TextureBumpFromB          0x00010000
 #define OP_3D_TextureBumpFromC          0x00020000
+
+#define OP_3D_CullDirection_CCW		0x08000000
 
 #define SHADE_FLAT_VertexA              0x01000000
 #define SHADE_FLAT_VertexB              0x02000000
@@ -863,120 +1079,25 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define TEXEL_LUV655                    0x02800000
 #define TEXEL_LUV888                    0x03000000
 
-#define FOGMODE_CHEAP                  0x04000000
-#define FOGMODE_LINEAR                  0x05000000
-#define FOGMODE_EXP                     0x06000000
-#define FOGMODE_EXP2                    0x07000000
+#define Z_16				0x00000000
+#define S_1_Z_15			0x00400000
+#define Z_32				0x00800000
+#define S_1_Z_31			0x00c00000
+#define S_2_Z_30			0x00d00000
+#define S_4_Z_28			0x00e00000
+#define S_8_Z_24			0x00f00000
 
-#define Z_16												0x00000000
-#define S_1_Z_15										0x00400000
-#define Z_32												0x00800000
-#define S_1_Z_31										0x00c00000
-#define S_2_Z_30										0x00d00000
-#define S_4_Z_28										0x00e00000
-#define S_8_Z_24										0x00f00000
+#define S_1				0x00000000
+#define S_2				0x10000000
+#define S_4				0x20000000
+#define S_8				0x30000000
 
-#define S_1													0x00000000
-#define S_2													0x10000000
-#define S_4													0x20000000
-#define S_8													0x30000000
+#define TEXTURE_FILTER_NEAREST			0x00000000
+#define TEXTURE_FILTER_LINEAR			0x00004000
+#define TEXTURE_FILTER_NEAREST_MIP_NEAREST	0x00008000
+#define TEXTURE_FILTER_NEAREST_MIP_LINEAR	0x00010000
+#define TEXTURE_FILTER_LINEAR_MIP_NEAREST	0x0000c000
+#define TEXTURE_FILTER_LINEAR_MIP_LINEAR	0x00014000
 
-#define TEXTURE_FILTER_NEAREST									0x00000000
-#define TEXTURE_FILTER_LINEAR										0x00004000
-#define TEXTURE_FILTER_NEAREST_MIP_NEAREST		0x00008000
-#define TEXTURE_FILTER_NEAREST_MIP_LINEAR			0x00010000
-#define TEXTURE_FILTER_LINEAR_MIP_NEAREST			0x0000c000
-#define TEXTURE_FILTER_LINEAR_MIP_LINEAR				0x00014000
-
-#define A_REPLACE_RGB_STAGE0						0xa1485000
-#define A_REPLACE_A_STAGE0								0xc3230000
-#define L_REPLACE__RGB_STAGE0						0xc1485000
-#define L_REPLACE__A_STAGE0								0x63230000
-#define LA_REPLACE__RGB_STAGE0					0xc1485000
-#define LA_REPLACE__A_STAGE0						0xc3230000
-#define I_REPLACE__RGB_STAGE0						0xc1485000
-#define I_REPLACE__A_STAGE0								0xc3230000
-#define RGB_REPLACE__RGB_STAGE0					0xc1485000
-#define RGB_REPLACE__A_STAGE0						0x63230000
-#define RGBA_REPLACE__RGB_STAGE0			0xc1485000
-#define RGBA_REPLACE__A_STAGE0					0xc3230000
-
-#define A_MODULATE_RGB_STAGE0					0xa1485000
-#define A_MODULATE_A_STAGE0							0x63c30000
-#define L_MODULATE__RGB_STAGE0					0xa1705000
-#define L_MODULATE__A_STAGE0						0x63230000
-#define LA_MODULATE__RGB_STAGE0				0xa1705000
-#define LA_MODULATE__A_STAGE0					0x63c30000
-#define I_MODULATE__RGB_STAGE0					0xa1705000
-#define I_MODULATE__A_STAGE0						0x63c30000
-#define RGB_MODULATE__RGB_STAGE0			0xa1705000
-#define RGB_MODULATE__A_STAGE0					0x63230000
-#define RGBA_MODULATE__RGB_STAGE0		0xa1705000
-#define RGBA_MODULATE__A_STAGE0				0x63c30000
-
-#define RGB_DECAL__RGB_STAGE0			0xc1485000
-#define RGB_DECAL__A_STAGE0					0x63230000
-#define RGBA_DECAL__RGB_STAGE0			0xc534c001
-#define RGBA_DECAL__A_STAGE0				0x63230000
-
-#define A_BLEND_RGB_STAGE0					0xa1485000
-#define A_BLEND_A_STAGE0						0x63c30000
-#define L_BLEND__RGB_STAGE0					0x4530c001
-#define L_BLEND__A_STAGE0						0x63230000
-#define LA_BLEND__RGB_STAGE0			0x4530c001
-#define LA_BLEND__A_STAGE0					0x63c30000
-#define I_BLEND__RGB_STAGE0					0x4530c001
-#define I_BLEND__A_STAGE0						0x46c60001
-#define RGB_BLEND__RGB_STAGE0			0x4530c001
-#define RGB_BLEND__A_STAGE0					0x63230000
-#define RGBA_BLEND__RGB_STAGE0		0x4530c001
-#define RGBA_BLEND__A_STAGE0			0x63c30000
-
-#define RGB_STAGE1										0xa1485000
-#define A_STAGE1											0xa3230000
-
-#define A_REPLACE_RGB_STAGE1				0xa1485000
-#define A_REPLACE_A_STAGE1						0xe3230000
-#define L_REPLACE__RGB_STAGE1			0xe1485000
-#define L_REPLACE__A_STAGE1					0xa3230000
-#define LA_REPLACE__RGB_STAGE1			0xe1485000
-#define LA_REPLACE__A_STAGE1				0xe3230000
-#define I_REPLACE__RGB_STAGE1				0xe1485000
-#define I_REPLACE__A_STAGE1					0xe3230000
-#define RGB_REPLACE__RGB_STAGE1			0xe1485000
-#define RGB_REPLACE__A_STAGE1				0xa3230000
-#define RGBA_REPLACE__RGB_STAGE1		0xe1485000
-#define RGBA_REPLACE__A_STAGE1				0xe3230000
-
-#define A_MODULATE_RGB_STAGE1		0xa1485000
-#define A_MODULATE_A_STAGE1				0xa3e30000
-#define L_MODULATE__RGB_STAGE1		0xa1785000
-#define L_MODULATE__A_STAGE1				0xa3230000
-#define LA_MODULATE__RGB_STAGE1			0xa1785000
-#define LA_MODULATE__A_STAGE1				0xa3e30000
-#define I_MODULATE__RGB_STAGE1				0xa1785000
-#define I_MODULATE__A_STAGE1					0xa3e30000
-#define RGB_MODULATE__RGB_STAGE1		0xa1785000
-#define RGB_MODULATE__A_STAGE1				0xa3230000
-#define RGBA_MODULATE__RGB_STAGE1	0xa1785000
-#define RGBA_MODULATE__A_STAGE1			0xa3e30000
-
-#define RGB_DECAL__RGB_STAGE1		0xe1485000
-#define RGB_DECAL__A_STAGE1					0xa3230000
-#define RGBA_DECAL__RGB_STAGE1			0xe5394001
-#define RGBA_DECAL__A_STAGE1			0xa3230000
-
-#define A_BLEND_RGB_STAGE1				0xa1485000
-#define A_BLEND_A_STAGE1					0xa3e30000
-#define L_BLEND__RGB_STAGE1				0x45394001
-#define L_BLEND__A_STAGE1					0xa3230000
-#define LA_BLEND__RGB_STAGE1		0x45394001
-#define LA_BLEND__A_STAGE1				0xa3e30000
-#define I_BLEND__RGB_STAGE1				0x45394001
-#define I_BLEND__A_STAGE1						0x4aea0001
-#define RGB_BLEND__RGB_STAGE1			0x45394001
-#define RGB_BLEND__A_STAGE1					0xa3230000
-#define RGBA_BLEND__RGB_STAGE1		0x45394001
-#define RGBA_BLEND__A_STAGE1			0xa3e30000
 
 #endif
