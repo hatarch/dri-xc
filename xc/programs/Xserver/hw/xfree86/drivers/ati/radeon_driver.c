@@ -1864,6 +1864,7 @@ static Bool RADEONPreInitCursor(ScrnInfoPtr pScrn)
 /* This is called by RADEONPreInit to initialize hardware acceleration. */
 static Bool RADEONPreInitAccel(ScrnInfoPtr pScrn)
 {
+#ifdef XFree86LOADER
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
     if (!xf86ReturnOptValBool(info->Options, OPTION_NOACCEL, FALSE)) {
@@ -1886,6 +1887,8 @@ static Bool RADEONPreInitAccel(ScrnInfoPtr pScrn)
 	}
 	xf86LoaderReqSymLists(xaaSymbols, NULL);
     }
+#endif
+
     return TRUE;
 }
 
