@@ -93,41 +93,47 @@
 #define VARS V4
 #define SETUP S4
 
-#define DRAW_LINE(fxMesa, tmp0, tmp1, width)	\
-  do {					\
-    GrVertex verts[4];			\
-    float dx, dy, ix, iy;		\
-					\
-    dx = tmp0->x - tmp1->x;		\
-    dy = tmp0->y - tmp1->y;		\
-					\
-    if (dx * dx > dy * dy) {		\
-      iy = width * .5;			\
-      ix = 0;				\
-    } else {				\
-      iy = 0;				\
-      ix = width * .5;			\
-    }					\
-					\
-   verts[0] = *tmp0;			\
-   verts[1] = *tmp0;			\
-   verts[2] = *tmp1;			\
-   verts[3] = *tmp1;			\
-					\
-   verts[0].x = tmp0->x - ix;		\
-   verts[0].y = tmp0->y - iy;		\
-					\
-   verts[1].x = tmp0->x + ix;		\
-   verts[1].y = tmp0->y + iy;		\
-					\
-   verts[2].x = tmp1->x + ix;		\
-   verts[2].y = tmp1->y + iy;		\
-					\
-   verts[3].x = tmp1->x - ix;		\
-   verts[3].y = tmp1->y - iy;		\
-	 				\
-   FX_grDrawPolygonVertexList(fxMesa, 4, verts); \
-  } while (0)
+#define DRAW_LINE(fxMesa, tmp0, tmp1, width)		\
+  if (width <= 1.0) {					\
+    FX_grDrawLine(fxMesa, tmp0, tmp1);			\
+  }							\
+  else {						\
+    GrVertex verts[4];					\
+    float dx, dy, ix, iy;				\
+							\
+    dx = tmp0->x - tmp1->x;				\
+    dy = tmp0->y - tmp1->y;				\
+							\
+    if (dx * dx > dy * dy) {				\
+      iy = width * .5;					\
+      ix = 0;						\
+    }							\
+    else {						\
+      iy = 0;						\
+      ix = width * .5;					\
+    }							\
+							\
+    verts[0] = *tmp0;					\
+    verts[1] = *tmp0;					\
+    verts[2] = *tmp1;					\
+    verts[3] = *tmp1;					\
+							\
+    verts[0].x = tmp0->x - ix;				\
+    verts[0].y = tmp0->y - iy;				\
+							\
+    verts[1].x = tmp0->x + ix;				\
+    verts[1].y = tmp0->y + iy;				\
+							\
+    verts[2].x = tmp1->x + ix;				\
+    verts[2].y = tmp1->y + iy;				\
+							\
+    verts[3].x = tmp1->x - ix;				\
+    verts[3].y = tmp1->y - iy;				\
+							\
+    FX_grDrawPolygonVertexList(fxMesa, 4, verts);	\
+  }
+
+
 
 static void TAG(fx_tri_view_clip) (struct vertex_buffer * VB,
                                    GLuint v[], GLubyte mask)
