@@ -9,7 +9,7 @@ Matthieu Herrb
 <Date>Last modified on: 20 February 2000
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OpenBSD.sgml,v 1.7 2000/02/21 18:05:47 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OpenBSD.sgml,v 1.10 2000/03/03 21:28:10 dawes Exp $
 </ident>
 
 <toc>
@@ -27,13 +27,13 @@ See the <htmlurl url="COPYRIGHT.html" name="Copyright Notice">.
 
 The sources for XFree86 &relvers; are available by anonymous ftp from:
 
-<htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/snapshots/&relvers;"
-url="ftp://ftp.XFree86.org/pub/XFree86/snapshots">
+<htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/&relvers;"
+url="ftp://ftp.XFree86.org/pub/XFree86/&relvers;">
 
 Binaries for OpenBSD/i386 2.6 and later are available from:
 
-<htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/snapshots/&relvers;/binaries/OpenBSD"
-url="ftp://ftp.XFree86.org/pub/XFree86/snapshots/&relvers;/binaries/OpenBSD">
+<htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/&relvers;/binaries/OpenBSD"
+url="ftp://ftp.XFree86.org/pub/XFree86/&relvers;/binaries/OpenBSD">
 
 A list of mirror sites is provided by
 <htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/MIRRORS"
@@ -48,14 +48,23 @@ XFree86 also builds on other OpenBSD architectures. See section
 <sect>Bug Reports for This Document
 
 <p>
-Send email to <em/herrb@xfree86.org/ (Matthieu Herrb) or
-<em/XFree86@XFree86.org/ if you have comments or suggestions about
+Send email to <email>herrb@xfree86.org</email> (Matthieu Herrb) or
+<email>XFree86@XFree86.org</email> if you have comments or suggestions about
 this file and we'll revise it.
 
-<sect>New OS dependant features
+<sect>New OS dependent features
 <p>
 See the <htmlurl url="RELNOTES.html" name="Release Notes"> for
 non-OS dependent new features in XFree86 &relvers;.
+
+<sect1>New OS dependent features in 4.0
+<p>
+<itemize>
+<item>Multi-thread safe libraries are built by default on OpenBSD 2.6
+      and later,
+<item>Preliminary APM support.
+</itemize>
+
 <sect1>New OS dependent features in 3.9.18
 <p>
 <itemize>
@@ -75,8 +84,8 @@ post 2.6 OpenBSD-current for PS/2 mices.
 <sect>Installing the Binaries
 
 <p>
-Refer to section 5 of the <htmlurl url="RELNOTES.html" name="Release
-Notes">  for detailed installation instructions.
+Refer to the <htmlurl url="Install.html" name="Installation Document">
+for detailed installation instructions.
 
 <sect>Configuring X for Your Hardware
 <p>
@@ -242,8 +251,10 @@ changes to the <tt/xf86site.def/, type ``<tt>./mkmf</tt>'' and
 ``<tt/make/'' to link the server.  See <tt>/usr/X11R6/lib/Server/README</tt>
 for more info.
 
+<!-- out of date
 See <htmlurl url="INSTALL.html" name="INSTALL"> for instructions on
 unbundling and building the source distribution.
+-->
 
 You should configure the distribution by editing
 <tt>xc/config/cf/host.def</tt>  before compiling.  To compile the

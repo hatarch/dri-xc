@@ -25,13 +25,12 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.21 2000/02/21 19:23:09 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.30 2000/03/06 23:54:13 dawes Exp $ */
 
 /*
  * Authors:
  *   Daryll Strauss <daryll@precisioninsight.com>
  *
- * $PI$
  */
 
 /*
@@ -50,7 +49,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86_OSproc.h"
 #include "xf86Resources.h"
 #include "xf86RAC.h"
-#include "xf86int10.h"
+#include "vbe.h"
 #include "xf86cmap.h"
 
 /* If the driver uses port I/O directly, it needs: */
@@ -157,6 +156,10 @@ static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 #define PCI_SUBDEVICE_ID_VOODOO3_2000 0x0036
 #define PCI_SUBDEVICE_ID_VOODOO3_3000 0x003a
 
+#ifndef PCI_CHIP_VOODOOEXP
+#define PCI_CHIP_VOODOOEXP 9
+#endif
+
 DriverRec TDFX = {
   VERSION,
   TDFX_DRIVER_NAME,
@@ -173,12 +176,14 @@ DriverRec TDFX = {
 static SymTabRec TDFXChipsets[] = {
   { PCI_CHIP_BANSHEE, "3dfx Banshee"},
   { PCI_CHIP_VOODOO3, "3dfx Voodoo3"},
+  { PCI_CHIP_VOODOOEXP, "3dfx VoodooExp"},
   { -1, NULL }
 };
 
 static PciChipsets TDFXPciChipsets[] = {
   { PCI_CHIP_BANSHEE, PCI_CHIP_BANSHEE, RES_SHARED_VGA },
   { PCI_CHIP_VOODOO3, PCI_CHIP_VOODOO3, RES_SHARED_VGA },
+  { PCI_CHIP_VOODOOEXP, PCI_CHIP_VOODOOEXP, RES_SHARED_VGA },
   { -1, -1, RES_UNDEFINED }
 };
 
@@ -246,6 +251,18 @@ static const char *ramdacSymbols[] = {
     "xf86InitCursor",
     "xf86CreateCursorInfoRec",
     "xf86DestroyCursorInfoRec",
+    NULL
+};
+
+static const char *ddcSymbols[] = {
+    "xf86PrintEDID",
+    "xf86DoEDID_DDC1",
+    NULL
+};
+
+static const char *vbeSymbols[] = {
+    "VBEInit",
+    "vbeDoEDID",
     NULL
 };
 
@@ -323,7 +340,7 @@ tdfxSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 * might refer to.
 	 */
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols, 
-			  xf8_32bppSymbols, ramdacSymbols,
+			  xf8_32bppSymbols, ramdacSymbols, vbeSymbols,
 #ifdef XF86DRI
 			  drmSymbols, driSymbols,
 #endif
@@ -415,9 +432,8 @@ TDFXProbe(DriverPtr drv, int flags) {
   if (numUsed<=0) return FALSE;
 
   if (flags & PROBE_DETECT)
-    return TRUE;
-
-  for (i=0; i<numUsed; i++) {
+    foundScreen = TRUE;
+  else for (i=0; i<numUsed; i++) {
     ScrnInfoPtr pScrn;
 
     /* Allocate new ScrnInfoRec and claim the slot */
@@ -457,6 +473,7 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
     CARD32 
       partSize,                 /* size of SGRAM chips in Mbits */
       nChips,                   /* # chips of SDRAM/SGRAM */
+      banks,			/* Number of banks of chips */
       dramInit0_strap,    
       dramInit1_strap,    
       dramInit1,
@@ -484,21 +501,28 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
 
     dramInit0_strap &= SST_SGRAM_TYPE | SST_SGRAM_NUM_CHIPSETS;
 
-    if ( memType == MEM_TYPE_SDRAM ) {
-      memSize = 16;
-    } else {
-      nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS) == 0) ? 4 : 8;
-    
-      if ( (dramInit0_strap & SST_SGRAM_TYPE) == SST_SGRAM_TYPE_8MBIT )  {
-	partSize = 8;
-      } else if ( (dramInit0_strap & SST_SGRAM_TYPE) == SST_SGRAM_TYPE_16MBIT) {
-	partSize = 16;
+    if (pTDFX->PciInfo->chipType<=5) { /* Banshee/V3 */
+      if (memType == MEM_TYPE_SDRAM) {
+	memSize = 16;
       } else {
-	ErrorF("Invalid sgram type = 0x%x",
-	       (dramInit0_strap & SST_SGRAM_TYPE) << SST_SGRAM_TYPE_SHIFT );
-	return 0;
+	nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS) == 0) ? 4 : 8;
+    
+	if ( (dramInit0_strap & SST_SGRAM_TYPE) == SST_SGRAM_TYPE_8MBIT )  {
+	  partSize = 8;
+	} else if ( (dramInit0_strap & SST_SGRAM_TYPE) == SST_SGRAM_TYPE_16MBIT) {
+	  partSize = 16;
+	} else {
+	  ErrorF("Invalid sgram type = 0x%x",
+		 (dramInit0_strap & SST_SGRAM_TYPE) << SST_SGRAM_TYPE_SHIFT );
+	  return 0;
+	}
+	memSize = (nChips * partSize) / 8;      /* in MBytes */
       }
-      memSize = (nChips * partSize) / 8;      /* in MBytes */
+    } else { /* V4, V5 */
+      nChips = ((dramInit0_strap & SST_SGRAM_NUM_CHIPSETS)==0) ? 1 : 2;
+      partSize=1<<((dramInit0_strap&0x38000000)>>28);
+      banks=((dramInit0_strap&BIT(30))==0) ? 2 : 4;
+      memSize=nChips*partSize*banks;
     }
     TDFXTRACEREG("dramInit0 = %x dramInit1 = %x\n", dramInit0_strap, dramInit1_strap);
     TDFXTRACEREG("MemConfig %d chips %d size %d total\n", nChips, partSize, memSize);
@@ -517,6 +541,19 @@ TDFXCountRam(ScrnInfoPtr pScrn) {
   /* return # of KBytes of board memory */
   return memSize*1024;
 }
+
+extern xf86MonPtr ConfiguredMonitor;
+
+void
+TDFXProbeDDC(ScrnInfoPtr pScrn, int index)
+{
+    vbeInfoPtr pVbe;
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+        pVbe = VBEInit(NULL,index);
+        ConfiguredMonitor = vbeDoEDID(pVbe);
+    }
+}
+
 
 /*
  * TDFXPreInit --
@@ -539,14 +576,6 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   TDFXTRACE("TDFXPreInit start\n");
   if (pScrn->numEntities != 1) return FALSE;
 
-  /* The vgahw module should be loaded here when needed */
-  if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
-
-  xf86LoaderReqSymLists(vgahwSymbols, NULL);
-
-  /* Allocate a vgaHWRec */
-  if (!vgaHWGetHWRec(pScrn)) return FALSE;
-
   /* Allocate driverPrivate */
   if (!TDFXGetRec(pScrn)) {
     return FALSE;
@@ -554,6 +583,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
 
   pTDFX = TDFXPTR(pScrn);
 
+  pTDFX->initDone=FALSE;
   pTDFX->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
 
   if (pTDFX->pEnt->location.type != BUS_PCI) return FALSE;
@@ -587,6 +617,11 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   else
     pScrn->racMemFlags = RAC_FB | RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
 
+  if (flags & PROBE_DETECT) {
+    TDFXProbeDDC(pScrn, pTDFX->pEnt->index);
+    return FALSE;
+  }
+  
   /* Set pScrn->monitor */
   pScrn->monitor = pScrn->confScreen->monitor;
 
@@ -626,6 +661,14 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
       return FALSE;
     }
   }
+
+  /* The vgahw module should be loaded here when needed */
+  if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
+
+  xf86LoaderReqSymLists(vgahwSymbols, NULL);
+
+  /* Allocate a vgaHWRec */
+  if (!vgaHWGetHWRec(pScrn)) return FALSE;
 
   /* We use a programamble clock */
   pScrn->progClock = TRUE;
@@ -767,6 +810,9 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
 	break;
       }
       break;
+    case PCI_CHIP_VOODOOEXP:
+      pTDFX->MaxClock = 350000;
+      break;
     }
   }
   clockRanges = xnfalloc(sizeof(ClockRange));
@@ -774,8 +820,8 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   clockRanges->minClock= 12000; /* !!! What's the min clock? !!! */
   clockRanges->maxClock=pTDFX->MaxClock;
   clockRanges->clockIndex = -1;
-  clockRanges->interlaceAllowed = TRUE;
-  clockRanges->doubleScanAllowed = FALSE;
+  clockRanges->interlaceAllowed = FALSE;
+  clockRanges->doubleScanAllowed = TRUE;
 
   i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
 			pScrn->display->modes, clockRanges,
@@ -844,6 +890,22 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
     xf86LoaderReqSymLists(ramdacSymbols, NULL);
   }
 
+  /* Load DDC if needed */
+  /* This gives us DDC1 - we should be able to get DDC2B using i2c */
+  if (!xf86LoadSubModule(pScrn, "ddc")) {
+    TDFXFreeRec(pScrn);
+    return FALSE;
+  }
+  xf86LoaderReqSymLists(ddcSymbols, NULL);
+
+  /* Initialize DDC1 if possible */
+  if (xf86LoadSubModule(pScrn, "vbe")) {
+      xf86MonPtr pMon;
+      pMon = vbeDoEDID(VBEInit(NULL,pTDFX->pEnt->index));
+      xf86SetDDCproperties(pScrn,xf86PrintEDID(pMon));
+  }
+
+  
   /*  We wont be using the VGA access after the probe */
   if (!xf86ReturnOptValBool(TDFXOptions, OPTION_USE_PIO, FALSE)) {
     resRange vgaio[] = { {ResShrIoBlock,0x3B0,0x3BB},
@@ -1074,12 +1136,20 @@ TDFXRestore(ScrnInfoPtr pScrn) {
 #define REFFREQ 14318.18
 
 static int
-CalcPLL(int freq, int *f_out) {
+CalcPLL(int freq, int *f_out, int isBanshee) {
   int m, n, k, best_m, best_n, best_k, f_cur, best_error;
+  int minm, maxm;
 
   TDFXTRACE("CalcPLL start\n");
   best_error=freq;
   best_n=best_m=best_k=0;
+  if (isBanshee) {
+    minm=24;
+    maxm=24;
+  } else {
+    minm=1;
+    maxm=64;
+  }
   for (n=1; n<256; n++) {
     f_cur=REFFREQ*(n+2);
     if (f_cur<freq) {
@@ -1092,7 +1162,7 @@ CalcPLL(int freq, int *f_out) {
 	continue;
       }
     }
-    for (m=1; m<64; m++) {
+    for (m=minm; m<maxm; m++) {
       for (k=0; k<4; k++) {
 	f_cur=REFFREQ*(n+2)/(m+2)/(1<<k);
 	if (abs(f_cur-freq)<best_error) {
@@ -1131,7 +1201,7 @@ SetupVidPLL(ScrnInfoPtr pScrn, DisplayModePtr mode) {
     tdfxReg->dacmode|=SST_DAC_MODE_2X;
     tdfxReg->vidcfg|=SST_VIDEO_2X_MODE_EN;
   }
-  tdfxReg->vidpll=CalcPLL(freq, &f_out);
+  tdfxReg->vidpll=CalcPLL(freq, &f_out, 0);
   TDFXTRACEREG("Vid PLL freq=%d f_out=%d reg=%x\n", freq, f_out, 
      tdfxReg->vidpll);
   return TRUE;
@@ -1163,7 +1233,10 @@ SetupGfxPLL(int freq) {
   TDFXTRACE("SetupGfxPLL start\n");
   pTDFX=TDFXPTR();
   tdfxReg=(vgaTDFXPtr)vgaNewVideoState;
-  tdfxReg->gfxpll=CalcPLL(freq, &f_out);
+  if (pTDFX->PciInfo->chipType==PCI_CHIP_BANSHEE)
+    tdfxReg->gfxpll=CalcPLL(freq, &f_out, 1);
+  else
+    tdfxReg->gfxpll=CalcPLL(freq, &f_out, 0);
   pTDFX->writeLong(pTDFX, PLLCTRL2, tdfxReg->gfxpll);
   TDFXTRACEREG("Gfx PLL freq=%d f_out=%d reg=%x\n", freq, f_out, 
      tdfxReg->gfxpll);
@@ -1179,9 +1252,9 @@ TDFXInitVGA(ScrnInfoPtr pScrn)
   TDFXRegPtr tdfxReg;
 
   TDFXTRACE("TDFXInitVGA start\n");
-  if (initDone) return TRUE;
-  initDone=TRUE;
   pTDFX=TDFXPTR(pScrn);
+  if (pTDFX->initDone) return TRUE;
+  pTDFX->initDone=TRUE;
   tdfxReg = &pTDFX->ModeReg;
   tdfxReg->vgainit0 = 0;
   tdfxReg->vgainit0 |= SST_VGA0_EXTENSIONS;
@@ -1196,8 +1269,8 @@ TDFXInitVGA(ScrnInfoPtr pScrn)
 
   tdfxReg->vidcfg = SST_VIDEO_PROCESSOR_EN | SST_CURSOR_X11 | SST_DESKTOP_EN |
     (pTDFX->cpp-1)<<SST_DESKTOP_PIXEL_FORMAT_SHIFT;
-  if (pTDFX->cpp!=1) tdfxReg->vidcfg |= SST_DESKTOP_CLUT_BYPASS;
-
+  tdfxReg->vidcfg |= SST_DESKTOP_CLUT_BYPASS;
+   
   tdfxReg->stride = pTDFX->stride;
 
   tdfxReg->clip0min = tdfxReg->clip1min = 0;
@@ -1344,30 +1417,17 @@ static void
 TDFXLoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 		  short visualClass) {
   TDFXPtr pTDFX;
-  vgaHWPtr hwp;
-  int i, index;
-  unsigned char r, g, b;
+  int i, index, v;
 
   TDFXTRACE("TDFXLoadPalette16 start\n");
   pTDFX = TDFXPTR(pScrn);
-  hwp = VGAHWPTR(pScrn);
   for (i=0; i<numColors; i++) {
-    index=indices[i/2];
-    r=colors[index].red;
-    b=colors[index].blue;
     index=indices[i];
-    g=colors[index].green;
-    hwp->writeDacWriteAddr(hwp, index<<2);
-    hwp->writeDacData(hwp, r);
-    hwp->writeDacData(hwp, g);
-    hwp->writeDacData(hwp, b);
-    i++;
-    index=indices[i];
-    g=colors[index].green;
-    hwp->writeDacWriteAddr(hwp, index<<2);
-    hwp->writeDacData(hwp, r);
-    hwp->writeDacData(hwp, g);
-    hwp->writeDacData(hwp, b);
+    v=(colors[index/2].red<<16)|(colors[index].green<<8)|colors[index/2].blue;
+    pTDFX->writeLong(pTDFX, DACADDR, index);
+    do {
+      pTDFX->writeLong(pTDFX, DACDATA, v);
+    } while (pTDFX->readLong(pTDFX, DACDATA)!=v);
   }
 }
 
@@ -1375,23 +1435,17 @@ static void
 TDFXLoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 		  short visualClass) {
   TDFXPtr pTDFX;
-  vgaHWPtr hwp;
-  int i, index;
-  unsigned char r, g, b;
+  int i, index, v;
 
   TDFXTRACE("TDFXLoadPalette24 start\n");
   pTDFX = TDFXPTR(pScrn);
-  hwp = VGAHWPTR(pScrn);
   for (i=0; i<numColors; i++) {
     index=indices[i];
-    r=colors[index].red;
-    b=colors[index].blue;
-    index=indices[i];
-    g=colors[index].green;
-    hwp->writeDacWriteAddr(hwp, index);
-    hwp->writeDacData(hwp, r);
-    hwp->writeDacData(hwp, g);
-    hwp->writeDacData(hwp, b);
+    v=(colors[index].red<<16)|(colors[index].green<<8)|colors[index].blue;
+    pTDFX->writeLong(pTDFX, DACADDR, index);
+    do {
+      pTDFX->writeLong(pTDFX, DACDATA, v);
+    } while (pTDFX->readLong(pTDFX, DACDATA)!=v);
   }
 }
 
@@ -1706,7 +1760,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     XF86VideoAdaptorPtr *ptr;
     int n;
     
-    n = xf86XVListGenericAdaptors(&ptr);
+    n = xf86XVListGenericAdaptors(pScrn,&ptr);
     if (n) {
       xf86XVScreenInit(pScreen, ptr, n);
     }

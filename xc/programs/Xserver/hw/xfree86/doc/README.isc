@@ -2,7 +2,7 @@
 
                               Michael Rohleder
 
-                                06 March 1999
+                                05 March 2000
 
 1.  X11R6/XFree86 on Interactive Unix
 
@@ -26,6 +26,11 @@ There is currently no support for shared Libraries so it will be filespace
 consuming if you want to build X11-clients with X11R6. Best you mix X11R6
 Server with X11R5 and X11R4 clients. And only compile clients who need the
 new facilities provided in the X11R6 Libraries against them.
+
+     Please note:
+            XFree86 Version 4.0 will be the last version which is known
+            to compile on Interactive Unix.
+            I've only tested this version on Interactive Unix, Version 4.1mu.
 
 2.  Things needed for compiling the sources
 
@@ -312,105 +317,53 @@ Please add the following at the bottom of math.h, before the last #endif
                        3Dlabs GLINT Permedia rev 1
                        3Dlabs GLINT Delta rev 1
 
-6.  XKeyboard Extension
-
-   o Sample Setup ...
-
-     Here is a sample XKeyboard Definition to include inside the Keyboard
-     Section of your XF86Config File.
-
-              Xkbkeycodes "xfree86"
-          /*    XkbSymbols  "us(pc101)+de_nodead"  */
-          /*    This has changed between 3.1.2E and 3.1.2F */
-          /*    it is now:                                 */
-              XkbSymbols  "us(pc102)+de(nodeadkeys)"
-              XkbTypes    "default"
-              XkbCompat   "default"
-              XkbGeometry "pc"
-
-     or you could use this one with the new Options:
-
-             XkbRules        "xfree86"
-             XkbModel        "pc102"
-             XkbLayout       "de"
-             XkbVariant      "nodeadkeys"
-
-7.  Multibuffer Extension
+6.  Multibuffer Extension
 
 This is an obsolete Extension. Anyway, if you want to include this Extension
 inside your build, you have to add: #define BuildMultibuffer        YES
 inside xf86site.def Please note, this Extension should be disabled when
 building the Loader Server.
 
-8.  Default Definitions
+7.  Default Definitions
 
 These are default options defined inside isc.cf.  You can redefine them
 inside host.def.
 
-     /* Disable the use of /var/X11 */
-     #ifndef HasVarDirectory
-     #define HasVarDirectory       NO
-     #endif
+Here is a sample host.def (the one I use for XFree86 4.0):
 
-     /* Use mmap Driver                                                   */
-     #ifndef HasSVR3mmapDrv
-     # define HasSVR3mmapDrv       YES
-     #endif
+     /* Disable the use of /var/X11  and /etc/X11 */
+     #define HasVarDirectory         NO
+     #define UseEtcX11               NO
 
      /* Use inline Math from linux ;-) package inline-math-2.6.tar.gz */
      /* should be available on your favorite linux ftp                */
-     #ifndef UseInlineMath
      # define UseInlineMath        YES
-     #endif
 
      /* Use cbrt from liboptm.a (Interactive icc Compiler) */
-     #ifndef HasCbrt
      # define HasCbrt         YES
-     #endif
 
      /* Use GNUs MallocLibrary (and the Location for the Lib)             */
-     #ifndef UseGnuMalloc
      # define UseGnuMalloc         YES
-     #endif
-
-     /* Install Zlib Headers - used in lib/zlib/Imakefile */
-     #ifndef OsNeedZlibHeaders
-     # define OsNeedZlibHeaders    YES
-     #endif
 
      /* Expand Manual Pages (needs S5L)                                   */
-     #ifndef ExpandManNames
      # define ExpandManNames       YES
-     #endif
 
      /* if you have groff or the TextProcessingWorkbench - don't preformat*/
-     #ifndef FormattedManPages
      # define FormattedManPages      NO
-     #endif
-
-     #ifndef HasSgmlFmt  /* HasLinuxDoc */
-     # define HasSgmlFmt             YES
-     #endif
 
      /* XF86Setup Util */
-     #ifndef HasTk
-     #define HasTk            YES
-     #define HasTcl           YES
-     #endif
+     # define HasTk           YES
+     # define HasTcl               YES
 
-     #ifndef HasPosixRegex         /* Need extra/regex since 3.9Ns */
-     #define HasPosixRegex         NO
-     #endif
+     /* use doctools */
+     # define HasSgmlFmt             YES
+     # define BuildAllDocs            YES
+     # define BuildLinuxDocText       NO
+     # define BuildLinuxDocPS         NO
 
-     #ifndef DoLoadableServer
-     #define DoLoadableServer        YES
-     #endif
+     #define GlxBuiltInMesa         YES
 
-     #ifndef CpuOption
-     #define CpuOption   -mpentium
-     #endif
-
-9.  Installation
+8.  Installation
 
 After your make World BOOTSTRAPCFLAGS="... succeed,
 
@@ -424,10 +377,6 @@ another filesystem.
 
 to install the compressed nroff versions of the manual pages into
 /usr/X11R6/man. This directory will be generated if it doesn't exist.
-
-     make install.linkkit
-
-to install the server binary LinkKit into /usr/X11R6/lib/Server.
 
             You should tune the Kernel using the command-file
 
@@ -468,25 +417,12 @@ You also should increase MAXUMEM to its maximum, else programs may die with:
 
 You could do this automatically with menu entry no. 5.
 
-10.  Using ...
+9.  Using ...
 
    o Xprt:
 
      The new Xprint Server is configured to use lpr as its print helper so
      you have to install and configure lpr to use Xprt.
-
-   o Keyboard:
-
-     You don't need any modmap-File to get your keyboard working with any
-     iso-8859-1 Font. Simply enable
-
-        o LeftAlt  Meta
-
-        o RightAlt ModeShift
-
-        o RightCtl Compose
-
-     in your XF86Config - Section "Keyboard"
 
    o xpcterm:
 
@@ -544,13 +480,13 @@ You could do this automatically with menu entry no. 5.
           This message either isn't critical. Interactive doesn't support
           this kind of connection.
 
-11.  Acknowledgements
+10.  Acknowledgements
 
 All thanks should go to the members of the XFree86 Team for their great work
 and the X Consortium for their Public Release of X11R6, as to all who con-
 tribute to this excellent piece of free software.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/isc.sgml,v 3.22 1999/08/28 10:43:33 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/isc.sgml,v 3.24 2000/03/06 22:59:25 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.isc,v 3.34 2000/02/21 22:44:40 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.isc,v 3.37 2000/03/07 14:55:09 dawes Exp $

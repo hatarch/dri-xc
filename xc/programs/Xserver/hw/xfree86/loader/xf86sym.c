@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.131 2000/02/21 19:23:14 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.134 2000/03/01 16:01:30 tsi Exp $ */
 
 /*
  *
@@ -52,6 +52,9 @@
 #include "xf86_ansic.h"
 #include "xisb.h"
 #include "xf86Priv.h"
+#include "vbe.h"
+
+extern xf86MonPtr ConfiguredMonitor;
 
 /* XXX Should get all of these from elsewhere */
 #if defined (PowerMAX_OS)
@@ -284,6 +287,9 @@ LOOKUP xfree86LookupTab[] = {
 #ifdef async
    SYMFUNC(xf86QueueAsyncEvent)
 #endif
+
+   /* xf86Configure.c */
+   SYMFUNC(xf86AddDeviceToConfigure)
 	   
    /* xf86Cursor.c  XXX not all of these should be exported */
    SYMFUNC(xf86LockZoom)
@@ -472,8 +478,9 @@ LOOKUP xfree86LookupTab[] = {
 
    /* xf86xv.c */
    SYMFUNC(xf86XVScreenInit)
-   SYMFUNC(xf86XVRegisterGenericAdaptor)
+   SYMFUNC(xf86XVRegisterGenericAdaptorDriver)
    SYMFUNC(xf86XVListGenericAdaptors)
+   SYMFUNC(xf86XVRegisterOffscreenImages)
 
    /* xf86VidMode.c */
    SYMFUNC(VidModeExtensionInit)
@@ -930,6 +937,9 @@ LOOKUP xfree86LookupTab[] = {
 
    /* Globals from xf86Globals.c and xf86Priv.h */
    SYMVAR(xf86ConfigDRI)
+
+   /* Globals from xf86Configure.c */
+   SYMVAR(ConfiguredMonitor)
 
    /* Pci.c */
    SYMVAR(pciNumBuses)

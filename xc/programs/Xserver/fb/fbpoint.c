@@ -1,5 +1,5 @@
 /*
- * $Id$
+ * Id: fbpoint.c,v 1.1 1999/11/02 03:54:45 keithp Exp $
  *
  * Copyright © 1998 Keith Packard
  *
@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbpoint.c,v 1.4 2000/02/14 19:20:30 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbpoint.c,v 1.6 2000/03/01 00:25:15 dawes Exp $ */
 
 #include "fb.h"
 
@@ -139,16 +139,13 @@ fbPolyPoint (DrawablePtr    pDrawable,
     xor = pPriv->xor;
     dots = fbDots;
 #ifndef FBNOPIXADDR
-    if (and == 0)
-    {
-	switch (dstBpp) {
-	case 8:	    dots = fbDots8; break;
-	case 16:    dots = fbDots16; break;
+    switch (dstBpp) {
+    case 8:	dots = fbDots8; break;
+    case 16:    dots = fbDots16; break;
 #ifdef FB_24BIT
-	case 24:    dots = fbDots24; break;
+    case 24:    dots = fbDots24; break;
 #endif
-	case 32:    dots = fbDots32; break;
-	}
+    case 32:    dots = fbDots32; break;
     }
 #endif
     for (nBox = REGION_NUM_RECTS (pClip), pBox = REGION_RECTS (pClip);

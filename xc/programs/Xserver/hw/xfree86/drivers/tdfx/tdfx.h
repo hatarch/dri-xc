@@ -142,6 +142,7 @@ typedef struct _TDFXRec {
   Bool NoAccel;
   DGAModePtr DGAModes;
   Bool DGAactive;
+  Bool initDone;
   int DGAViewportStatus;
   int cursorOffset;
   int fbOffset;

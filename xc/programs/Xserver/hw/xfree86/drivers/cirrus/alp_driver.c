@@ -9,7 +9,7 @@
  *    Guy DESBIEF
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp_driver.c,v 1.6 2000/02/21 19:22:59 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp_driver.c,v 1.8 2000/02/27 02:45:26 alanh Exp $ */
 
 /* Everything using inb/outb, etc needs "compiler.h" */
 #include "compiler.h"
@@ -511,6 +511,8 @@ AlpPreInit(ScrnInfoPtr pScrn, int flags)
 	ClockRangePtr clockRanges;
 	char *mod = NULL;
 	char *s;
+
+	if (flags & PROBE_DETECT) return FALSE;
 	
 #ifdef ALP_DEBUG
 	ErrorF("AlpPreInit\n");
@@ -1627,7 +1629,7 @@ AlpScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		XF86VideoAdaptorPtr *ptr;
 		int n;
 
-		n = xf86XVListGenericAdaptors(&ptr);
+		n = xf86XVListGenericAdaptors(pScrn,&ptr);
 		if (n)
 			xf86XVScreenInit(pScreen, ptr, n);
 	}

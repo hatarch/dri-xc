@@ -17,12 +17,8 @@
 
 #include "GL/glxtokens.h"
 
-#include "i810.h"
 #include "i810_dri.h"
-
-#include "xf86drm.h"
-#include "dristruct.h"
-
+#include "i810.h"
 
 static char I810KernelDriverName[] = "i810";
 static char I810ClientDriverName[] = "i810";
@@ -393,8 +389,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 		 "Couldn't find depth/back buffer pitch");
       DRICloseScreen(pScreen);
       return FALSE;
-   }
-   else {
+   } else {
       back_size = i810_pitches[pitch_idx] * pScrn->virtualY;
       ErrorF("back_size: %d\n", back_size);
       /* Round to 4k */
@@ -654,7 +649,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    
    I810AllocLow( &(pI810->TexMem), &(pI810->SysMem),
 		 pI810DRI->textureSize);
-
    
    ErrorF("Texture map : %lx\n", pI810->TexMem.Start);
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->TexMem.Start,

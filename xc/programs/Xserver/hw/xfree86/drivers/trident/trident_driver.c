@@ -28,7 +28,7 @@
  *	    Massimiliano Ghilardi, max@Linuz.sns.it, some fixes to the
  *				   clockchip programming code.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.85 2000/02/21 19:23:10 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.90 2000/03/06 23:54:13 dawes Exp $ */
 
 #include "cfb24_32.h"
 
@@ -46,7 +46,7 @@
 #include "xf86cmap.h"
 #include "vgaHW.h"
 #include "xf86RAC.h"
-#include "xf86int10.h"
+#include "vbe.h"
 
 #include "mipointer.h"
 
@@ -431,6 +431,12 @@ static const char *shadowSymbols[] = {
     NULL
 };
 
+static const char *vbeSymbols[] = {
+    "VBEInit",
+    "vbeDoEDID",
+    NULL
+};
+
 #ifdef XFree86LOADER
 
 static MODULESETUPPROTO(tridentSetup);
@@ -459,7 +465,7 @@ tridentSetup(pointer module, pointer opts, int *errmaj, int *errmin)
     if (!setupDone) {
 	setupDone = TRUE;
 	xf86AddDriver(&TRIDENT, module, 0);
-	LoaderRefSymLists(vgahwSymbols, fbSymbols, i2cSymbols,
+	LoaderRefSymLists(vgahwSymbols, fbSymbols, i2cSymbols, vbeSymbols,
 			  xaaSymbols, shadowSymbols, NULL);
 	return (pointer)TRUE;
     } 
@@ -769,8 +775,6 @@ TRIDENTProbe(DriverPtr drv, int flags)
     int numUsed;
     Bool foundScreen = FALSE;
 
-    if (flags & PROBE_DETECTFBDEV) return FALSE;
-
     if ((numDevSections = xf86MatchDevice(TRIDENT_DRIVER_NAME,
 					  &devSections)) <= 0) {
 	/*
@@ -800,12 +804,10 @@ TRIDENTProbe(DriverPtr drv, int flags)
 		   TRIDENTChipsets, TRIDENTPciChipsets, devSections,
 		   numDevSections, drv, &usedChips);
 
-        if (numUsed > 0 && (flags & PROBE_DETECTPCI))
-	    return TRUE;
-        if (numUsed <= 0 && (flags & PROBE_DETECTPCI))
-	    return FALSE;
-
-    	for (i = 0; i < numUsed; i++) {
+	if (numUsed > 0) {
+	  if (flags & PROBE_DETECT)
+	    foundScreen = TRUE;
+    	  else for (i = 0; i < numUsed; i++) {
 	    ScrnInfoPtr pScrn;
 
 	    /* Allocate a ScrnInfoRec and claim the slot */
@@ -827,6 +829,8 @@ TRIDENTProbe(DriverPtr drv, int flags)
 	    foundScreen = TRUE;
 	    xf86ConfigActivePciEntity(pScrn, usedChips[i], TRIDENTPciChipsets,
 				  NULL, NULL, NULL, NULL, NULL);
+	  }
+	  xfree(usedChips);
     	}
     }
 
@@ -836,11 +840,9 @@ TRIDENTProbe(DriverPtr drv, int flags)
 				     drv,TridentFindIsaDevice,devSections,
 				     numDevSections,&usedChips);
     if (numUsed > 0) {
-
-        if (flags & PROBE_DETECTISA)
-	    return TRUE;
-
-	for (i = 0; i < numUsed; i++) {
+	if (flags & PROBE_DETECT)
+	    foundScreen = TRUE;
+	else for (i = 0; i < numUsed; i++) {
 	    ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
 	    
 	    pScrn->driverVersion = VERSION;
@@ -859,12 +861,10 @@ TRIDENTProbe(DriverPtr drv, int flags)
 	    xf86ConfigActiveIsaEntity(pScrn,usedChips[i],TRIDENTISAchipsets,
 				      NULL,NULL,NULL,NULL,NULL);
 	}
+	xfree(usedChips);
     }
     if (devSections)
 	xfree(devSections);
-    devSections = NULL;
-    xfree(usedChips);
-    usedChips = NULL;
     return foundScreen;
 }
 	
@@ -929,6 +929,18 @@ TRIDENTRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox)
     }
 } 
 
+extern xf86MonPtr ConfiguredMonitor;
+
+void
+TRIDENTProbeDDC(ScrnInfoPtr pScrn, int index)
+{
+    vbeInfoPtr pVbe;
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+	pVbe = VBEInit(NULL,index);
+	ConfiguredMonitor = vbeDoEDID(pVbe);
+    }
+}
+
 /* Mandatory */
 static Bool
 TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
@@ -946,6 +958,39 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     ClockRangePtr clockRanges;
     char *mod = NULL;
     const char *Sym = "";
+
+    /* Allocate the TRIDENTRec driverPrivate */
+    if (!TRIDENTGetRec(pScrn)) {
+	return FALSE;
+    }
+    pTrident = TRIDENTPTR(pScrn);
+    pTrident->pScrn = pScrn;
+
+    if (pScrn->numEntities > 1)
+	return FALSE;
+    /* This is the general case */
+    for (i = 0; i<pScrn->numEntities; i++) {
+	pTrident->pEnt = xf86GetEntityInfo(pScrn->entityList[i]);
+	if (pTrident->pEnt->resources) return FALSE;
+	pTrident->Chipset = pTrident->pEnt->chipset;
+	pScrn->chipset = (char *)xf86TokenToString(TRIDENTChipsets,
+						   pTrident->pEnt->chipset);
+	/* This driver can handle ISA and PCI buses */
+	if (pTrident->pEnt->location.type == BUS_PCI) {
+	    pTrident->PciInfo = xf86GetPciInfoForEntity(pTrident->pEnt->index);
+	    pTrident->PciTag = pciTag(pTrident->PciInfo->bus, 
+				  pTrident->PciInfo->device,
+				  pTrident->PciInfo->func);
+    	    pTrident->Linear = TRUE;
+	} else {
+    	    pTrident->Linear = FALSE;
+	}
+    }
+
+    if (flags & PROBE_DETECT) {
+	TRIDENTProbeDDC(pScrn, pTrident->pEnt->index);
+	return TRUE;
+    }
 
     /* Set pScrn->monitor */
     pScrn->monitor = pScrn->confScreen->monitor;
@@ -997,34 +1042,6 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 
     vgaHWGetIOBase(VGAHWPTR(pScrn));
     vgaIOBase = VGAHWPTR(pScrn)->IOBase;
-
-    /* Allocate the TRIDENTRec driverPrivate */
-    if (!TRIDENTGetRec(pScrn)) {
-	return FALSE;
-    }
-    pTrident = TRIDENTPTR(pScrn);
-    pTrident->pScrn = pScrn;
-
-    if (pScrn->numEntities > 1)
-	return FALSE;
-    /* This is the general case */
-    for (i = 0; i<pScrn->numEntities; i++) {
-	pTrident->pEnt = xf86GetEntityInfo(pScrn->entityList[i]);
-	if (pTrident->pEnt->resources) return FALSE;
-	pTrident->Chipset = pTrident->pEnt->chipset;
-	pScrn->chipset = (char *)xf86TokenToString(TRIDENTChipsets,
-						   pTrident->pEnt->chipset);
-	/* This driver can handle ISA and PCI buses */
-	if (pTrident->pEnt->location.type == BUS_PCI) {
-	    pTrident->PciInfo = xf86GetPciInfoForEntity(pTrident->pEnt->index);
-	    pTrident->PciTag = pciTag(pTrident->PciInfo->bus, 
-				  pTrident->PciInfo->device,
-				  pTrident->PciInfo->func);
-    	    pTrident->Linear = TRUE;
-	} else {
-    	    pTrident->Linear = FALSE;
-	}
-    }
 
     if (xf86LoadSubModule(pScrn, "int10")) {
 	xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Initializing int10\n");
@@ -1873,8 +1890,13 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Initialize DDC1 if possible */
     if (IsPrimaryCard) {
-       if (pTrident->ddc1Read) 
-	    xf86PrintEDID(xf86DoEDID_DDC1(pScrn->scrnIndex,vgaHWddc1SetSpeed,pTrident->ddc1Read ) );
+       if (pTrident->ddc1Read) {
+    	   if (xf86LoadSubModule(pScrn, "vbe")) {
+		xf86MonPtr pMon;
+		pMon = vbeDoEDID(VBEInit(NULL,pTrident->pEnt->index));
+	   	xf86SetDDCproperties(pScrn,xf86PrintEDID(pMon));
+	   }
+       }
     }
 
     if (IsPciCard && UseMMIO) {
@@ -2330,7 +2352,7 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	XF86VideoAdaptorPtr *ptr;
 	int n;
 	
-	n = xf86XVListGenericAdaptors(&ptr);
+	n = xf86XVListGenericAdaptors(pScrn,&ptr);
 	if (n) {
 	    xf86XVScreenInit(pScreen, ptr, n);
 	}

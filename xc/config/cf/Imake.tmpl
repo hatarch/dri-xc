@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.65 2000/01/31 19:33:18 dawes Exp $
+XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.70 2000/03/07 14:31:34 dawes Exp $
 XCOMM ----------------------------------------------------------------------
 
 /*
@@ -131,6 +131,12 @@ XCOMM the platform-specific parameters - edit site.def to change
 #endif
 #ifndef HasGnuMake
 #define HasGnuMake		NO
+#endif
+/*
+ * The following fixes a glitch with GNU make -j
+ */
+#ifndef ForceServerRemake
+#define ForceServerRemake	HasGnuMake
 #endif
 #ifndef HasBsdMake
 #define HasBsdMake		NO
@@ -295,6 +301,8 @@ XCOMM the platform-specific parameters - edit site.def to change
 #define ByteOrder		X_BIG_ENDIAN
 #elif defined(i386Architecture)
 #define ByteOrder		X_LITTLE_ENDIAN
+#elif defined(ia64Architecture)
+#define ByteOrder		X_LITTLE_ENDIAN
 #elif defined(SparcArchitecture)
 #define ByteOrder		X_BIG_ENDIAN
 #elif defined(AlphaArchitecture)
@@ -331,7 +339,7 @@ XCOMM the platform-specific parameters - edit site.def to change
 #define HasKrb5			NO      /* if you have Kerberos V5 */
 #endif
 #ifndef HasLatex
-#define HasLatex		YES
+#define HasLatex		NO
 #endif
 #ifndef HasShm
 #if SystemV || SystemV4
@@ -407,17 +415,28 @@ NCURSESLIBDIR = NCursesLibDir
 #ifdef NCursesIncDir
 NCURSESINCDIR = NCursesIncDir
 #endif
-#ifndef HasGlide
-#define HasGlide NO
+#ifndef HasGlide2
+#define HasGlide2 NO
 #endif
-#ifndef GlideIncDir
-#if HasGlide
-#define GlideIncDir /usr/include/glide
+#ifndef Glide2IncDir
+#if HasGlide2
+#define Glide2IncDir /usr/include/glide
 #else
-#define GlideIncDir
+#define Glide2IncDir
 #endif
 #endif
-GLIDEINCDIR = GlideIncDir
+GLIDE2INCDIR = Glide2IncDir
+#ifndef HasGlide3
+#define HasGlide3 NO
+#endif
+#ifndef Glide3IncDir
+#if HasGlide3
+#define Glide3IncDir /usr/include/glide3
+#else
+#define Glide3IncDir
+#endif
+#endif
+GLIDE3INCDIR = Glide3IncDir
 #ifndef HasTk
 #define HasTk NO
 #endif
@@ -610,7 +629,7 @@ TCLIBDIR = TclLibDir
 #define DriverManDefs -D__drivermansuffix__=$(DRIVERMANSUFFIX)
 #endif
 #ifndef ExtraManDefs
-#define ExtraManDefs /**/
+#define ExtraManDefs -D__projectroot__=$(PROJECTROOT)
 #endif
 
 #ifndef LogDirectory

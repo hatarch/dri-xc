@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.55 2000/02/21 18:05:44 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.58 2000/03/05 16:59:10 dawes Exp $ */
 /*
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -362,6 +362,34 @@ static __inline__ void stw_u(unsigned long r5, unsigned short * r11)
 #else  /*  ECOFF gas 2.6 doesn't know "wmb" :-(  */
 #define write_mem_barrier()  mem_barrier()
 #endif
+
+
+#elif defined(linux) && defined(__ia64__) 
+#define inline __inline__
+ 
+#include <stdlib.h>
+#include <asm/types.h>
+#include <asm/system.h>
+#include <sys/io.h>
+#include <asm/unaligned.h>
+  
+#define ldq_u(p)        __uldq(p)
+#define ldl_u(p)        __uldl(p)
+#define ldw_u(p)        __uldw(p) 
+#define stq_u(v,p)      __ustq(v,p)
+#define stl_u(v,p)      __ustl(v,p)
+#define stw_u(v,p)      __ustw(v,p)
+  
+#define mem_barrier()        __asm__ __volatile__ ("mf" ::: "memory")
+#define write_mem_barrier()  __asm__ __volatile__ ("mf" ::: "memory")
+
+#undef outb
+#undef outw
+#undef outl
+ 
+#define outb(a,b)	_outb(b,a)
+#define outw(a,b)	_outw(b,a)
+#define outl(a,b)	_outl(b,a) 
 
 #elif (defined(linux) || defined(Lynx)) && defined(__sparc__)
 

@@ -1,5 +1,4 @@
 
-#define ProjectRoot /home/keithw/XF40
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
 #define BuildServersOnly YES
@@ -8,14 +7,14 @@
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
                           -Wnested-externs
-#define DefaultCCOptions -ansi GccWarningOptions -pipe -O0 -g
+#define DefaultCCOptions -ansi GccWarningOptions -pipe -g
 #define NormalLibGlx NO
 
 #define BuildXF86DRI YES
 #define GlxBuiltInI810 NO
 #define GlxBuiltInMga NO
 #define GlxBuiltInTdfx NO
-#define DoLoadableServer NO 
+#define DoLoadableServer YES 
 #define BuildXinerama NO
 #define SharedLibFont NO
 

@@ -1,3 +1,4 @@
+
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -29,7 +30,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Keith Whitwell <keithw@precisioninsight.com>
  *
- * $PI$
  */
 
 
@@ -89,26 +89,40 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    int pages = pScrn->videoRam / 4; 
    I810Ptr pI810 = I810PTR(pScrn);
    long tom = 0;
+   int gartfd = -1;
 
-   pI810->gartfd = xf86open("/dev/agpgart", O_RDWR, 0);
+   gartfd = xf86open("/dev/agpgart", O_RDWR, 0);
 
-   if (pI810->gartfd == -1) {	
+   if (gartfd == -1) {	
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "unable to open /dev/agpgart\n");
       return FALSE;
    }
 
-   if (xf86ioctl(pI810->gartfd, AGPIOC_ACQUIRE, 0) != 0) {
+   if (xf86ioctl(gartfd, AGPIOC_ACQUIRE, 0) != 0) {
+      if(pI810->agpAcquired2d == TRUE) {
+	 xf86close(gartfd);
+	 return TRUE;
+      }
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "AGPIOC_ACQUIRE failed\n"); 
       return FALSE;
    }
 
+   /* This allows the 2d only Xserver to regen */
+   pI810->agpAcquired2d = TRUE;
+   pI810->gartfd = gartfd;
+   
    if (xf86ioctl(pI810->gartfd, AGPIOC_INFO, &agpinf) != 0) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		 "error doing xf86ioctl(AGPIOC_INFO)\n");
       return FALSE;
    }
-
-
+   
+   if (agpinf.version.major != 0 ||
+      agpinf.version.minor != 99) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		 "Agp kernel driver version not correct\n");
+      return FALSE;
+   }
    
 
    /* Treat the gart like video memory - we assume we own all that is

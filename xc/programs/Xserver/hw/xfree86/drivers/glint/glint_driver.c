@@ -27,8 +27,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen and
  * Siemens Nixdorf Informationssysteme
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.66 2000/02/21 19:23:01 dawes Exp $ */
-/* $PI: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.37 1999/07/02 18:38:31 faith Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.71 2000/03/07 01:37:47 dawes Exp $ */
 
 #define PSZ 8
 #include "cfb.h"
@@ -122,7 +121,7 @@ static Bool	GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
  * choice made in the first PreInit.
  */
 static int pix24bpp = 0;
-static Bool FBDev = FALSE;
+static Bool FBDevProbed = FALSE;
  
 #define VERSION 4000
 #define GLINT_NAME "GLINT"
@@ -204,7 +203,6 @@ static OptionInfoRec GLINTOptions[] = {
     { OPTION_OVERLAY,		"Overlay",	OPTV_ANYSTR,	{0}, FALSE },
     { OPTION_SHADOW_FB,		"ShadowFB",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_FBDEV,		"UseFBDev",	OPTV_BOOLEAN,	{0}, FALSE },
-    { OPTION_NOWRITEBITMAP,	"NoWriteBitmap",OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -623,9 +621,6 @@ GLINTProbe(DriverPtr drv, int flags)
      * specified.
      */
 
-    if (flags & PROBE_DETECTISA) return FALSE;
-    if (flags & PROBE_DETECTFBDEV) return FALSE;  /* SEE BELOW */
-
     if ((numDevSections = xf86MatchDevice(GLINT_DRIVER_NAME,
 					  &devSections)) <= 0) {
 	/*
@@ -674,12 +669,12 @@ GLINTProbe(DriverPtr drv, int flags)
 				/* Check for pm2fb */
 		    if (strcmp(fbdevHWGetName(pScrn0),"Permedia2")) continue;
 
-#if 0 /* Need to find better way of detecting FBDEV */
-      /* Probably to use BUSID FBDEV */
-		    if (flags & PROBE_DETECTFBDEV)
+		    if (flags & PROBE_DETECT) {
+			xf86AddDeviceToConfigure(GLINT_NAME, NULL, -1);
 			return TRUE;
-#endif
-		    foundScreen = FBDev = TRUE;
+		    }
+
+		    foundScreen = FBDevProbed = TRUE;
 		    pScrn = xf86AllocateScreen(drv, 0);
 		    xf86LoadSubModule(pScrn, "fbdevhw");
 		    xf86LoaderReqSymLists(fbdevHWSymbols, NULL);
@@ -734,10 +729,9 @@ GLINTProbe(DriverPtr drv, int flags)
 	devSections = NULL;
 	if (numUsed <= 0)
 	    return FALSE;
-	if (flags & PROBE_DETECTPCI)
-	    return TRUE;
 	foundScreen = TRUE;
 
+	if (!(flags & PROBE_DETECT))
 	for (i = 0; i < numUsed; i++) {
 	    ScrnInfoPtr pScrn;
 	
@@ -969,6 +963,8 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     char *mod = NULL;
     const char *s;
 
+    if (flags & PROBE_DETECT) return FALSE;
+
     TRACE_ENTER("GLINTPreInit");
 
     /*
@@ -1000,8 +996,6 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	return FALSE;
     }
     pGlint = GLINTPTR(pScrn);
-    /* If the FBDev stuff was needed for probing, keep using it until the options are checked */
-    pGlint->FBDev = FBDev;
 
     /* Get the entities, and make sure they are PCI. */
     pGlint->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
@@ -1069,7 +1063,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
      * Our default depth is 8, so pass it to the helper function.
      * We support both 24bpp and 32bpp layouts, so indicate that.
      */
-    if (pGlint->FBDev) {
+    if (FBDevProbed) {
 	int default_depth;
 	
 	if (!fbdevHWInit(pScrn,NULL,xf86FindOptionValue(pGlint->pEnt->device->options,"fbdev"))) {
@@ -1193,14 +1187,23 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, 
 		"Using \"Shadow Framebuffer\" - acceleration disabled\n");
     }
-    if (xf86ReturnOptValBool(GLINTOptions, OPTION_NOWRITEBITMAP, FALSE)) {
-	pGlint->WriteBitmap = FALSE;
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, 
-		"WriteBitmap() replacement disabled\n");
-    } else pGlint->WriteBitmap = TRUE;
 
     /* Check whether to use the FBDev stuff and fill in the rest of pScrn */
     if (xf86ReturnOptValBool(GLINTOptions, OPTION_FBDEV, FALSE)) {
+    	if (!FBDevProbed && !xf86LoadSubModule(pScrn, "fbdevhw"))
+    	{
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "couldn't load fbdevHW module!\n");	
+		return FALSE;
+	}
+
+	xf86LoaderReqSymLists(fbdevHWSymbols, NULL);
+
+	if (!fbdevHWInit(pScrn,NULL,xf86FindOptionValue(pGlint->pEnt->device->options,"fbdev")))
+	{
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "fbdevHWInit failed!\n");
+		return FALSE;
+	}
+
 	pGlint->FBDev = TRUE;
         from = X_CONFIG;
 	
@@ -1254,8 +1257,8 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
      * Set the Chipset and ChipRev, allowing config file entries to
      * override.
      */
-    if (pGlint->FBDev) {	/* pm2fb AFAIK only supports the Permedia2 */
-    	pScrn->chipset = "pm2";
+    if (FBDevProbed) {	/* pm2fb so far only supports the Permedia2 */
+    	pScrn->chipset = "ti_pm2";
         pGlint->Chipset = xf86StringToToken(GLINTChipsets, pScrn->chipset);
 	from = X_PROBED;
     } else {
@@ -1322,7 +1325,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     	}
     }
 
-    if (!pGlint->FBDev) {
+    if (!FBDevProbed) {
     if (pGlint->pEnt->device->MemBase != 0) {
 	/*
          * XXX Should check that the config file value matches one of the
@@ -1365,6 +1368,9 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	else
 	    pGlint->IOAddress = pGlint->PciInfo->memBase[0] & 0xFFFFC000;
     }
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    pGlint->IOAddress += 0x10000;
+#endif
 
     xf86DrvMsg(pScrn->scrnIndex, from, "MMIO registers at 0x%lX\n",
 	       (unsigned long)pGlint->IOAddress);
@@ -1405,7 +1411,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     pGlint->HwBpp = pScrn->bitsPerPixel;
 
     pGlint->FbBase = NULL;
-    if (!pGlint->FBDev) {
+    if (!FBDevProbed) {
     	if (pGlint->pEnt->device->videoRam != 0) {
 		pScrn->videoRam = pGlint->pEnt->device->videoRam;
 		from = X_CONFIG;
@@ -1653,7 +1659,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	    break;
     }
 
-    if (pGlint->FBDev)
+    if (pGlint->FBDev || FBDevProbed)
     	pGlint->VGAcore = FALSE;
 
     if (pGlint->VGAcore) {
@@ -1842,13 +1848,13 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	
 	if (pGlint->HWCursor) {
 
-		DisplayModePtr mode = pScrn->modes;
-
-		while (mode) {
+		DisplayModePtr mode, first = mode = pScrn->modes;
+		
+		do {	/* We know there is at least the built-in mode */
 			mode->Flags |= V_PHSYNC | V_PVSYNC;
-			if (mode->next != mode) mode = mode->next;
-			else mode = NULL;
-		}
+			mode->Flags &= ~V_NHSYNC | ~V_NVSYNC;
+			mode = mode->next;
+		} while (mode != NULL && mode != first);
 	}
     }
 

@@ -3,7 +3,7 @@ XCOMM $XConsortium: Imakefile /main/16 1996/10/27 18:07:43 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Imakefile,v 1.8 2000/02/12 20:45:42 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Imakefile,v 1.10 2000/03/07 13:59:06 dawes Exp $
 
 #include <Server.tmpl>
 
@@ -42,7 +42,7 @@ XCOMM generic FreeBSD PCI driver (using /dev/pci)
 PCIDRVRSRC = freebsdPci.c
 PCIDRVROBJ = freebsdPci.o
 
-#elif defined(i386Architecture)
+#elif defined(i386Architecture) || defined(ia64Architecture)
 
 XCOMM ix86 PCI driver
 
@@ -68,7 +68,7 @@ SubdirLibraryRule($(OBJS))
  * egcs 1.1.2 as provided with some Linux distributions has an optimisation
  * bug that results in bad code for this file.
  */
-#if defined(Egcs112Bug)
+#if Egcs112Bug
 SpecialCObjectRule(Pci,NullParameter,-O0)
 #endif
 

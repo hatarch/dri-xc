@@ -30,15 +30,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Keith Whitwell <keithw@precisioninsight.com>
  *
- * $PI$
  */
 
-#include <math.h>
-#include <stdio.h>
-#include <sys/mman.h>
-#include <sys/time.h>
-#include <signal.h>
-
+#include "xf86_ansic.h"
 #include "xf86.h"
 
 #include "i810.h"
@@ -308,7 +302,6 @@ I810Sync( ScrnInfoPtr pScrn )
    /* VT switching tries to do this.  
     */
    if (!pI810->LockHeld) {
-      ErrorF("\n\n\nLOCK NOT HELD\n\n\n");
       return;   
    }
 #endif

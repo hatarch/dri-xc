@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.54 2000/02/14 06:27:23 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.57 2000/02/27 02:50:47 mvojkovi Exp $ */
 /*
  * MGA Millennium (MGA2064W) functions
  *
@@ -198,6 +198,7 @@ typedef struct {
     I2CBusPtr		I2C;
     Bool		FBDev;
     int			colorKey;
+    int			videoKey;
     int			fifoCount;
     int			Rotate;
     MGAFBLayout		CurrentLayout;
@@ -216,8 +217,6 @@ typedef struct {
    Bool have_quiescense;
 #endif
 
-    Bool		timerIsOn;
-    Time		offTime;
     XF86VideoAdaptorPtr adaptor;
 } MGARec, *MGAPtr;
 

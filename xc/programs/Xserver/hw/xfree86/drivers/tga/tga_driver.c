@@ -22,7 +22,7 @@
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  *           Matthew Grossman, <mattg@oz.net> - acceleration and misc fixes
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_driver.c,v 1.38 2000/02/15 18:01:16 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_driver.c,v 1.42 2000/03/06 22:59:32 dawes Exp $ */
 
 /*  #include "compiler.h" */
 /* everybody includes these */
@@ -167,7 +167,8 @@ typedef enum {
     OPTION_RGB_BITS,
     OPTION_NOACCEL,
     OPTION_SYNC_ON_GREEN,
-    OPTION_DAC_6_BIT
+    OPTION_DAC_6_BIT,
+    OPTION_NOXAAPOLYSEGMENT
 } TGAOpts;
 
 static OptionInfoRec TGAOptions[] = {
@@ -177,7 +178,8 @@ static OptionInfoRec TGAOptions[] = {
     { OPTION_RGB_BITS,		"RGBbits",	OPTV_INTEGER,	{0}, FALSE },
     { OPTION_NOACCEL,		"NoAccel",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_SYNC_ON_GREEN,     "SyncOnGreen",  OPTV_BOOLEAN,   {0}, FALSE },
-    { OPTION_DAC_6_BIT,          "Dac6Bit",      OPTV_BOOLEAN,   {0}, FALSE },
+    { OPTION_DAC_6_BIT,         "Dac6Bit",      OPTV_BOOLEAN,   {0}, FALSE },
+    { OPTION_NOXAAPOLYSEGMENT,  "NoXaaPolySegment",OPTV_BOOLEAN,{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -314,8 +316,6 @@ TGAProbe(DriverPtr drv, int flags)
     Bool foundScreen = FALSE;
     EntityInfoPtr pEnt;
 
-    if (flags & PROBE_DETECTISA) return FALSE;
-    if (flags & PROBE_DETECTFBDEV) return FALSE;
     /*
      * The aim here is to find all cards that this driver can handle,
      * and for the ones not already claimed by another driver, claim the
@@ -372,10 +372,9 @@ TGAProbe(DriverPtr drv, int flags)
     if (numUsed <= 0)
 	return FALSE;
 
-    if (flags & PROBE_DETECTPCI)
-	return TRUE;
-
-    for (i = 0; i < numUsed; i++) {
+    if (flags & PROBE_DETECT)
+	foundScreen = TRUE;
+    else for (i = 0; i < numUsed; i++) {
 	pEnt = xf86GetEntityInfo(usedChips[i]);
 
 	/*
@@ -457,6 +456,8 @@ TGAPreInit(ScrnInfoPtr pScrn, int flags)
     ClockRangePtr clockRanges;
     char *mod = NULL;
     pointer Base;
+
+    if (flags & PROBE_DETECT) return FALSE;
 
     /*
      * Note: This function is only called once at server startup, and
@@ -577,6 +578,11 @@ TGAPreInit(ScrnInfoPtr pScrn, int flags)
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "6 bit DAC enabled\n");
     }
     
+    if(xf86ReturnOptValBool(TGAOptions, OPTION_NOXAAPOLYSEGMENT, FALSE)) {
+	pTga->NoXaaPolySegment = TRUE;
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "XAA PolySegment() disabled\n");
+    }
+
     /* end option processing */
     
     /*
@@ -1278,7 +1284,7 @@ TGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
       pScrn->memPhysBase = pTga->FbAddress;
       pScrn->fbOffset = 0;
 
-      n = xf86XVListGenericAdaptors(&ptr);
+      n = xf86XVListGenericAdaptors(pScrn,&ptr);
 
       if(n) {
 	xf86XVScreenInit(pScreen, ptr, n);

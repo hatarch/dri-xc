@@ -1,23 +1,23 @@
-                    Driver Status for XFree86[tm] 3.9.18
+                      Driver Status for XFree86[tm] 4.0
 
                           The XFree86 Project, Inc
 
-                              12 February 2000
+                                3 March 2000
 
                                   Abstract
 
      This document provides information about the status of the driver
-     and hardware support in XFree86 3.9.18 compared with that in
-     XFree86 3.3.6.  Please send updates for this document to
+     and hardware support in XFree86 4.0 compared with that in XFree86
+     3.3.6.  Please send updates for this document to
      <fixes@xfree86.org>
 
 1.  Introduction
 
 This document contains one section per vendor (organised alphabetically) for
-each chipset family that is supported in XFree86 3.3.6 or XFree86 3.9.18.  It
+each chipset family that is supported in XFree86 3.3.6 or XFree86 4.0.  It
 includes information about the status of the drivers and the hardware they
 support, including a comparison of the level of support between versions
-3.3.6 and 3.9.18.
+3.3.6 and 4.0.
 
 NOTE: Status information needs to be checked carefully and expanded where
 possible.  E.g., include information about acceleration, multi-head, known
@@ -31,7 +31,7 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             Support is provided by the XF86_SVGA server with the tdfx
             driver).
 
-      3.9.18:
+      4.0:
             Support for Voodoo 1 and Voodoo 2 via glide on platforms where
             glide is available (Linux and FreeBSD(?)).  Support is provided
             by the "glide" driver (requires Glide 2x).
@@ -40,7 +40,7 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             Support is provided by the "tdfx" driver.
 
       Summary:
-            All hardware supported in 3.3.6 is also supported in 3.9.18.
+            All hardware supported in 3.3.6 is also supported in 4.0.
 
 3.  3Dlabs
 
@@ -50,13 +50,13 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             ramdacs), Permedia with IBM RGB526 ramdac, Permedia 2, 2a, 2v.
             Support is provided by the XF86_3DLabs server.
 
-      3.9.18:
+      4.0:
             Support (including acceleration) for Permedia, Permedia 2, 2v
             (and 2a??) GLINT 500TX, GLINT MX, GLINT Gamma, and Glint Delta
             coproc.  Support is provided by the "glint" driver.
 
       Summary:
-            All hardware supported in 3.3.6 is also supported in 3.9.18.
+            All hardware supported in 3.3.6 is also supported in 4.0.
 
 4.  Alliance
 
@@ -64,15 +64,14 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             Support (including acceleration) for the AT24, AP6422, AT3D.
             Support is provided by the XF86_SVGA server with the apm driver.
 
-      3.9.18:
+      4.0:
             Support (including acceleration?) for the AT24, AT25 and AT3D.
             This support is provided by the "apm" driver.  This driver cur-
-            rently has only incomplete support for the AP6422.  NEED TO CHECK
-            IF THESE CARDS WILL WORK WITH fbdev.
+            rently has only incomplete support for the AP6422.
 
       Summary:
-            The AP6422 is supported in 3.3.6 but not fully in 3.9.18.  The
-            AT25 is supported in 3.9.18 but not in 3.3.6.
+            The AP6422 is supported in 3.3.6 but not fully in 4.0.  The AT25
+            is supported in 4.0 but not in 3.3.6.
 
 5.  ARK Logic
 
@@ -81,13 +80,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             and ARK2000MT.  Support is provided by the XF86_SVGA server with
             the ark driver.
 
-      3.9.18:
+      4.0:
             No native support for these chipsets, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No ARK Logic chips are supported in 3.9.18.
+            No ARK Logic chips are supported in 4.0.
 
 6.  ATI
 
@@ -105,16 +103,16 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             driver.  Accelerated support is provided for the Rage 128 chips
             by the XF86_SVGA server with the r128 driver.
 
-      3.9.18:
+      4.0:
             Accelerated support is provided for the Rage 128 chips by the
             "r128" driver.  Unaccelerated support is provided for all of the
             others except the Mach8 and some early Mach32 chips by the "ati"
             driver.
 
       Summary:
-            All chips supported in 3.3.6 are supported in 3.9.18 except for
-            Mach8 and some old Mach32 chips.  The support in 3.9.18 is, how-
-            ever, unaccelerated for all chips except the Rage 128.
+            All chips supported in 3.3.6 are supported in 4.0 except for
+            Mach8 and some old Mach32 chips.  The support in 4.0 is, however,
+            unaccelerated for all chips except the Rage 128.
 
 7.  Avance Logic
 
@@ -126,13 +124,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             don't have any recent test reports, and these drivers have no
             maintainer.
 
-      3.9.18:
+      4.0:
             No native support for these chipsets, because the old drivers
-            have not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK
-            WITH fbdev.
+            have not been ported.
 
       Summary:
-            No Avance Logic chips are supported in 3.9.18.
+            No Avance Logic chips are supported in 4.0.
 
 8.  Chips and Technologies
 
@@ -142,13 +139,13 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             64300.  This support is provided by the XF86_SVGA server with the
             chips driver.
 
-      3.9.18:
+      4.0:
             Support (accelerated) for the 65520, 65525, 65530, 65535, 65540,
             65545, 65546, 65548, 65550, 65554, 65555, 68554, 69000, 64200 and
             64300.  This support is provided by the "chips" driver.
 
       Summary:
-            All chips supported in 3.3.6 are also supported in 3.9.18.
+            All chips supported in 3.3.6 are also supported in 4.0.
 
 9.  Cirrus Logic
 
@@ -160,16 +157,15 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             7541, 7542, 7543, 7548, 7555 and 7556 is provided by the
             XF86_SVGA server with the cirrus driver.
 
-      3.9.18:
+      4.0:
             Support (accelerated) for the Alpine (5430, 5434, 5436, 5446,
             5480), and Laguna (5462, 5464, 5465) chips is provided by the
-            "cirrus" driver.  NEED TO CHECK IF THE OTHERS WILL WORK WITH
-            fbdev.
+            "cirrus" driver.
 
       Summary:
-            The following chips are supported in 3.3.6 but not in 3.9.18:
-            6410, 6412, 6420, 6440, 5420, 5422, 5424, 5426, 5428, 5429, 6205,
-            6215, 6225, 6235, 7541, 7542, 7543, 7548, 7555 and 7556.
+            The following chips are supported in 3.3.6 but not in 4.0: 6410,
+            6412, 6420, 6440, 5420, 5422, 5424, 5426, 5428, 5429, 6205, 6215,
+            6225, 6235, 7541, 7542, 7543, 7548, 7555 and 7556.
 
 10.  Compaq/Digital
 
@@ -183,7 +179,7 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             24 plane 3D chips (on Alpha platforms) is provided by the
             XF86_TGA server.
 
-      3.9.18:
+      4.0:
             No support for the Compaq AVGA (driver hasn't been ported).
 
             Support (accelerated) for the DEC 21030 TGA 8 plane, 24 plane and
@@ -191,8 +187,8 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             the "tga" driver.
 
       Summary:
-            No Compaq AVGA support in 3.9.18.  DEC TGA support is equivalent
-            in both versions.
+            No Compaq AVGA support in 4.0.  DEC TGA support is equivalent in
+            both versions.
 
 11.  Cyrix
 
@@ -200,13 +196,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             Support (accelerated) for the Cyrix MediaGX is provided by the
             XF86_SVGA server with the cyrix driver.
 
-      3.9.18:
+      4.0:
             A preliminary port of the driver is available, but it isn't ready
-            for widespread use.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            for widespread use.
 
       Summary:
-            No Cyrix chips are well-supported in 3.9.18.
+            No Cyrix chips are well-supported in 4.0.
 
 12.  Epson
 
@@ -214,13 +209,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             Support (accelerated) for the Epson SPC8110 is provided by the
             XF86_SVGA server with the spc8100 driver.
 
-      3.9.18:
+      4.0:
             No native support for this chipset, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No Epson chips are supported in 3.9.18.
+            No Epson chips are supported in 4.0.
 
 13.  Genoa
 
@@ -230,13 +224,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             because we don't have any recent test reports, and this driver
             has no maintainer.
 
-      3.9.18:
+      4.0:
             No native support for this chipset, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No Genoa chips are supported in 3.9.18.
+            No Genoa chips are supported in 4.0.
 
 14.  IBM
 
@@ -251,7 +244,7 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             Support for the IBM XGA-2 chip is provided by the XF86_AGX
             server.
 
-      3.9.18:
+      4.0:
             Support for the standard IBM VGA chip (and compatibles) is pro-
             vided by the "vga" driver.
 
@@ -260,7 +253,7 @@ architectures known to work on (e.g., Alpha, PPC), etc.
 
       Summary:
             The standard VGA core is supported in both versions, but there is
-            no support for the 8514/A or XGA-2 in 3.9.18.
+            no support for the 8514/A or XGA-2 in 4.0.
 
 15.  IIT
 
@@ -268,13 +261,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             Support (accelerated) for the AGX-016, AGX-015 and AGX-014 is
             provided by the XF86_AGX server..
 
-      3.9.18:
+      4.0:
             No native support for these chipsets, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No IIT chips are supported in 3.9.18.
+            No IIT chips are supported in 4.0.
 
 16.  Intel
 
@@ -285,14 +277,15 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             Linux, and requires the agpgart.o kernel module in order to use
             modes that require more than 1MB of video memory.
 
-      3.9.18:
+      4.0:
             Support (accelerated) for the Intel i740 is provided by the
-            "i740" driver.  The i810 driver has not yet been ported and/or
-            contributed.
+            "i740" driver, and support for the Intel i810 is provided by the
+            "i810" driver.  The "i810" driver is currently Linux-only, and
+            requires the agpgart.o kernel module.
 
       Summary:
-            The i740 is supported in both version, but the i810 is not sup-
-            ported in 3.9.18 or on non-Linux/x86 platforms.
+            The i740 and i810 are supported in both versions, but the i810 is
+            only supported on Linux/x86 platforms at present.
 
 17.  Matrox
 
@@ -301,13 +294,13 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             (Mystique), MGA2164W (Millennium II) (PCI and AGP), G100, G200
             and G400 is provided by the XF86_SVGA server with the mga driver.
 
-      3.9.18:
+      4.0:
             Support (accelerated) for the MGA2064W (Millennium I), MGA1064SG
             (Mystique), MGA2164W (Millennium II) (PCI and AGP), G100, G200
             and G400 is provided by the "mga" driver.
 
       Summary:
-            All chips supported in 3.3.6 are also supported in 3.9.18.
+            All chips supported in 3.3.6 are also supported in 4.0.
 
 18.  MX (???)
 
@@ -317,13 +310,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             is unknown because we don't have any recent test reports, and
             this driver has no maintainer.
 
-      3.9.18:
+      4.0:
             No native support for this chipset, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No MX (???) chips are supported in 3.9.18.
+            No MX (???) chips are supported in 4.0.
 
 19.  NCR
 
@@ -332,13 +324,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             XF86_SVGA server and the ncr77c22 driver.  The status of this
             support is unknown because we don't have any recent test reports.
 
-      3.9.18:
+      4.0:
             No native support for this chipset, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No NCR chips are supported in 3.9.18.
+            No NCR chips are supported in 4.0.
 
 20.  NeoMagic
 
@@ -347,13 +338,13 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             NM2097, NM2160 and NM2200 chipsets is provided by the XF86_SVGA
             server with the neo driver.
 
-      3.9.18:
+      4.0:
             Support (accelerated) for the NeoMagic NM2070, NM2090, NM2093,
             NM2097, NM2160 and NM2200 chipsets is provided by the "neomagic"
             driver.
 
       Summary:
-            All chips supported in 3.3.6 are also supported in 3.9.18.
+            All chips supported in 3.3.6 are also supported in 4.0.
 
 21.  NVIDIA
 
@@ -362,14 +353,14 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             (Ultra, Vanta, M64), GeForce (DDR) and Quadro is provided by the
             XF86_SVGA server and the nv driver.
 
-      3.9.18:
+      4.0:
             Support (accelerated) for the Riva 128, 128ZX, TNT, TNT2 (Ultra,
             Vanta, M64), GeForce (DDR) and Quadro is provided by the
             XF86_SVGA server and the nv driver.
 
       Summary:
             All chipsets supported in 3.3.6 except the NV1 are also supported
-            in 3.9.18.
+            in 4.0.
 
 22.  Number Nine
 
@@ -377,13 +368,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             Support (accelerated) for the Imagine 128, Ticket 2 Ride, Revolu-
             tion 3D and Revolution IV is provided by the XF86_I128 server.
 
-      3.9.18:
+      4.0:
             No native support for these chipsets, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No Number Nine chips are supported in 3.9.18.
+            No Number Nine chips are supported in 4.0.
 
 23.  Oak Technologies Inc
 
@@ -392,13 +382,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             acceleration) is provided by the XF86_SVGA server and the oak
             driver.
 
-      3.9.18:
+      4.0:
             No native support for these chipsets, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No Oak chips are supported in 3.9.18.
+            No Oak chips are supported in 4.0.
 
 24.  Paradise/Western Digital
 
@@ -409,13 +398,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             port for some of these chipsets is uncertain because we don't
             have any recent test reports, and this driver has no maintainer.
 
-      3.9.18:
+      4.0:
             No native support for these chipsets, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No Paradise/Western Digital chips are supported in 3.9.18.
+            No Paradise/Western Digital chips are supported in 4.0.
 
 25.  RealTek
 
@@ -425,13 +413,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             unknown because we don't have any recent test reports, and this
             driver has no maintainer.
 
-      3.9.18:
+      4.0:
             No native support for these chipsets, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No RealTek chips are supported in 3.9.18.
+            No RealTek chips are supported in 4.0.
 
 26.  Rendition/Micron
 
@@ -439,12 +426,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             Support for the Verite 1000, 2100 and 2200 is provided by the
             XF86_SVGA server with the rendition driver.
 
-      3.9.18:
+      4.0:
             Support for the Verite 1000, 2100 and 2200 is provided by the
             "rendition" driver.
 
       Summary:
-            All chips supported in 3.3.6 are also supported in 3.9.18.
+            All chips supported in 3.3.6 are also supported in 4.0.
 
 27.  S3
 
@@ -462,15 +449,15 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             by the XF86_SVGA server with the s3_savage driver (CHECK: is this
             support Linux-only?).
 
-      3.9.18:
+      4.0:
             Support (accelerated) for the ViRGE, ViRGE/VX, ViRGE/DX,
             ViRGE/GX, ViRGE/GX2, ViRGE/MX, ViRGE/MX+, Trio3D and Trio3D/2X is
             provided by the "s3virge" driver.  Support for the other S3
             chipsets has not yet been ported.
 
       Summary:
-            Only the ViRGE and Trio3D chipsets are supported in 3.9.18.  All
-            of the other chipsets are only supported in 3.3.6.
+            Only the ViRGE and Trio3D chipsets are supported in 4.0.  All of
+            the other chipsets are only supported in 3.3.6.
 
 28.  Silicon Integrated Systems (SiS)
 
@@ -479,16 +466,15 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             86C225, 5597, 5598, 6326, 530, 620, 300, 630 and 540 is provided
             by the XF86_SVGA server with the sis driver.
 
-      3.9.18:
+      4.0:
             Support (accelerated) for the SiS
              530, 620, 6326 is provided by the "sis" driver.  The 630, 300,
             and 540 are also supported, but this code is new and there are
             some problems with it in this version.
 
       Summary:
-            Support for the older (CHECK: are they all older than the sup-
-            ported chips?) chips: 86C201, 86C202 and 620, is only available
-            in 3.3.6.
+            Support for the 86C201, 86C202, 86C215, 86C225, 5597 and 5598 is
+            currently only available in 3.3.6.
 
 29.  Silicon Motion, Inc
 
@@ -497,12 +483,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             LynxEM+ and Lynx3DM chips is provided by the XF86_SVGA server
             with the smi driver.
 
-      3.9.18:
+      4.0:
             No native support for these chipsets, because the driver has not
-            been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
+            been ported.
 
       Summary:
-            No SMI chips are supported in 3.9.18.
+            No SMI chips are supported in 4.0.
 
 30.  Trident Microsystems
 
@@ -517,18 +503,17 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             CyberBlade/DSTN/i7 and CyberBlade/i1 is provided by the XF86_SVGA
             server with the tvga8900 driver.
 
-      3.9.18:
+      4.0:
             Support (accelerated where the chip supports it) for the
             TVGA8900D, TGUI9420DGi, TGUI9440AGi, TGUI9660, TGUI9680, ProVidia
             9682, ProVidia 9685, Cyber9320, Cyber9382, Cyber9385, Cyber9388,
             Cyber9397, Cyber9520, Cyber9397/DVD, Cyber9525/DVD, 3DImage975,
             3DImage875, Blade3D, CyberBlade/i7, CyberBlade/DSTN/i7 and
-            CyberBlade/i1 is provided by the "trident" driver.  NEED TO CHECK
-            IF THE OTHERS WILL WORK WITH fbdev.
+            CyberBlade/i1 is provided by the "trident" driver.
 
       Summary:
             The following (older) chipsets that are supported in 3.3.6 are
-            not supported in 3.9.18: TVGA8200LX, TVGA8800CS, TVGA8900B,
+            not supported in 4.0: TVGA8200LX, TVGA8800CS, TVGA8900B,
             TVGA8900C, TVGA8900CL, TVGA9000, TVGA9000i, TVGA9100B,
             TVGA9200CXr, TGUI9400CXi, TGUI9420, TGUI9430DGi.
 
@@ -542,14 +527,14 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             driver.  Support (accelerated) for the ET4000/W32 series and the
             ET6000 is also provided by the deprecated XF86_W32 server.
 
-      3.9.18:
+      4.0:
             Support for the ET4000AX, and accelerated support for the
             ET4000/W32, ET4000/W32i, ET4000/W32p, ET6000 and ET6100 is pro-
             vided by the "tseng" driver.
 
       Summary:
-            All cards supported by 3.3.6 are also supported by 3.9.18 except
-            for the old ET3000.
+            All cards supported by 3.3.6 are also supported by 4.0 except for
+            the old ET3000.
 
 32.  Video 7
 
@@ -559,13 +544,12 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             unknown because we don't have any recent test reports, and this
             driver has no maintainer.
 
-      3.9.18:
+      4.0:
             No native support for these chipsets, because the old driver has
-            not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK WITH
-            fbdev.
+            not been ported.
 
       Summary:
-            No Video 7 chips are supported in 3.9.18.
+            No Video 7 chips are supported in 4.0.
 
 33.  Weitek
 
@@ -574,15 +558,14 @@ architectures known to work on (e.g., Alpha, PPC), etc.
             server and accelerated support for the P9100 is provided by the
             XF86_SVGA server with the p9x00 driver.
 
-      3.9.18:
+      4.0:
             No native support for these chipsets, because the old drivers
-            have not been ported.  NEED TO CHECK IF THESE CARDS WILL WORK
-            WITH fbdev.
+            have not been ported.
 
       Summary:
-            No Weitek chips are supported in 3.9.18.
+            No Weitek chips are supported in 4.0.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Status.sgml,v 1.13 2000/02/21 22:29:08 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Status.sgml,v 1.15 2000/03/03 21:28:10 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/Status,v 1.8 2000/02/21 22:44:46 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/Status,v 1.11 2000/03/04 00:51:35 dawes Exp $

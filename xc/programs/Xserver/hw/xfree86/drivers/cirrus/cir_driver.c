@@ -9,7 +9,7 @@
  *	Guy DESBIEF
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/cir_driver.c,v 1.51 2000/02/18 12:19:57 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/cir_driver.c,v 1.54 2000/03/08 21:21:29 dawes Exp $ */
 
 /* All drivers should typically include these */
 #include "xf86.h"
@@ -180,13 +180,32 @@ CIRAvailableOptions(int chipid, int busid)
 	int vendor = (chipid & 0xffff0000) >> 16;
 	int chip = chipid & 0xffff;
 
+#if 0
 	if (chip == PCI_CHIP_GD5462 ||
 	    chip == PCI_CHIP_GD5464 ||
 	    chip == PCI_CHIP_GD5464BD ||
 	    chip == PCI_CHIP_GD5465) 
-		return LgAvailableOptions(chipid);
-	else
-		return AlpAvailableOptions(chipid);
+	    if (!lg_loaded) {
+	        if(!xf86LoadSubModule(pScrn, "cirrus_laguna")) {
+		    return NULL;
+		}
+		xf86LoaderReqSymLists(lgSymbols, NULL);
+		lg_loaded = TRUE;
+	    }
+	    return LgAvailableOptions(chipid);
+	} else {
+	    if (!alp_loaded) {
+	        if (!xf86LoadSubModule(pScrn, "cirrus_alpine")) {
+		    return NULL;
+		}
+		xf86LoaderReqSymLists(alpSymbols, NULL);
+		alp_loaded = TRUE;
+	    }
+	    return AlpAvailableOptions(chipid);
+	}
+#else
+	return NULL;
+#endif
 }
 
 /* Mandatory */
@@ -222,8 +241,6 @@ CIRProbe(DriverPtr drv, int flags)
 	 * fits in with what is given in the config file, and allow the config
 	 * file info to override any contradictions.
 	 */
-	if (flags & PROBE_DETECTISA) return FALSE; 
-	if (flags & PROBE_DETECTFBDEV) return FALSE;
 
 	/*
 	 * All of the cards this driver supports are PCI, so the "probing" just
@@ -246,10 +263,9 @@ CIRProbe(DriverPtr drv, int flags)
 	devSections = NULL;
 	if (numUsed <= 0)
 		return FALSE;
-	if (flags & PROBE_DETECTPCI)
-		return TRUE;
-
-	for (i = 0; i < numUsed; i++) {
+	if (flags & PROBE_DETECT)
+		foundScreen = TRUE;
+	else for (i = 0; i < numUsed; i++) {
 		ScrnInfoPtr pScrn;
 
 		/* Allocate a ScrnInfoRec and claim the slot */
@@ -279,7 +295,7 @@ CIRProbe(DriverPtr drv, int flags)
 			xf86LoaderReqSymLists(lgSymbols, NULL);
 			lg_loaded = TRUE;
 		    }
-			subProbe = LgProbe;
+		    subProbe = LgProbe;
 		} else {
 		    if (!alp_loaded) {
 		        if (!xf86LoadSubModule(pScrn, "cirrus_alpine")) {
@@ -289,7 +305,7 @@ CIRProbe(DriverPtr drv, int flags)
 			xf86LoaderReqSymLists(alpSymbols, NULL);
 			alp_loaded = TRUE;
 		    }
-			subProbe = AlpProbe;
+		    subProbe = AlpProbe;
 		}
 		if (subProbe(usedChips[i], pScrn))
 			foundScreen = TRUE;

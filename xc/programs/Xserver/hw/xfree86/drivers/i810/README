@@ -1,5 +1,5 @@
 		      Information for i810 Users
-		      i810 Driver Version 1.0.0
+		      i810 Driver Version 2.0.0
 
 
 1. Supported Hardware
@@ -26,13 +26,15 @@
    * Hardware acceleration is not possible in 32 bit per pixel depth, 
      and this mode is not supported by this driver.
    * Interlace modes cannot be supported.
-   * Normal use requires agpgart.o module, distributed with the server.
+   * Normal use requires the agpgart.o module, included in linux kernels 
+     2.3.42 and higher.
 
 
 4. Reported Working Video Cards
 
    * Intel evaluation hardware - i810, i810-dc100 and i810e.
-
+   * Tyan Tomcat Motherboard.
+   * HappyPC set-top box.
 
 5. Configuration
 
@@ -71,6 +73,7 @@
 
    - No 3d support in this release.
    - No 32bpp support in this driver.
+   - Running Two Xservers on different VT's is not supported at this time.
 
 8. Author
 

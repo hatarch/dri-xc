@@ -25,13 +25,12 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i740/i740_driver.c,v 1.3 1999/09/27 06:29:51 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.7 2000/03/02 16:07:50 martin Exp $ */
 
 /*
  * Authors:
  *   Keith Whitwell <keithw@precisioninsight.com>
  *
- * $PI$
  */
 
 /*
@@ -537,12 +536,6 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 
    hwp = VGAHWPTR(pScrn);
    pI810->cpp = pScrn->bitsPerPixel/8;
-
-   ErrorF( "Depth %d BitsPerPixel %d cpp %d\n",
-	   pScrn->depth, 
-	   pScrn->bitsPerPixel,
-	   pI810->cpp);
-
 
    /* Process the options */
    xf86CollectOptions(pScrn, NULL);
@@ -1568,7 +1561,6 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
    
    xf86memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
    if(I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 16*4096 )) {
-
 	 if (I810_DEBUG & DEBUG_VERBOSE_MEMORY)
 	    ErrorF( "ring buffer at local %lx\n", 
 		    pI810->LpRing.mem.Start);
@@ -1630,8 +1622,16 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     * InitGLXVisuals call back.
     */
    
-
-   pI810->directRenderingEnabled = I810DRIScreenInit(pScreen); 
+   if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {
+      pI810->directRenderingEnabled = I810DRIScreenInit(pScreen); 
+   } else {
+      pI810->directRenderingEnabled = FALSE;
+   }
+   
+#else
+   if (!I810AllocateGARTMemory( pScrn )) 
+     return FALSE;
+   I810AllocateFront(pScrn);
 #endif
 
    if (!I810MapMem(pScrn)) return FALSE;
@@ -1731,17 +1731,21 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       XF86VideoAdaptorPtr *ptr;
       int n;
     
-      n = xf86XVListGenericAdaptors(&ptr);
+      n = xf86XVListGenericAdaptors(pScrn, &ptr);
       if (n) {
 	 xf86XVScreenInit(pScreen, ptr, n);
       }
    }
 #endif
    
+#ifdef XF86DRI
    if (!pI810->directRenderingEnabled) {
       pI810->DoneFrontAlloc = FALSE;
+      if (!I810AllocateGARTMemory( pScrn )) 
+	 return FALSE;
       I810AllocateFront(pScrn);
    }
+#endif
    
    ErrorF("InitFB box: %d,%d-%d,%d virt: %d,%d\n",
 	  pI810->FbMemBox.x1,
@@ -1788,13 +1792,17 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       pI810->directRenderingEnabled = I810DRIFinishScreenInit(pScreen);
    }
 #endif
-
+   
    if (pI810->directRenderingEnabled) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Enabled\n");
    } else {
-      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Disabled\n");
-      if (!I810AllocateGARTMemory( pScrn )) 
-	 return FALSE;	 
+      if(pI810->agpAcquired2d == TRUE) {
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Disabled\n");
+      }
+      else {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Failed\n");
+	 return FALSE;
+      }
    }
 
    pScreen->SaveScreen = I810SaveScreen;
@@ -1917,13 +1925,7 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
    XAAInfoRecPtr infoPtr = pI810->AccelInfoRec;
 
    
-#ifndef XF86DRI
-   /* Need to free this here as we are now allocating it in
-    * I810ScreenInit() -- the question is will we always be able to
-    * get it back...
-    */
-   I810FreeGARTMemory( pScrn );
-#else
+#ifdef XF86DRI
     if (pI810->directRenderingEnabled) {
 	I810DRICloseScreen(pScreen);
 	pI810->directRenderingEnabled=FALSE;

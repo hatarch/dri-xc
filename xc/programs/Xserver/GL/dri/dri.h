@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/GL/dri/dri.h,v 1.7 2000/02/14 06:27:13 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/GL/dri/dri.h,v 1.9 2000/03/04 01:53:02 martin Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -223,15 +223,15 @@ void DRIBlockHandler(
     OSTimePtr pTimeout,
     pointer pReadmask);
 void DRIDoWakeupHandler(
-     int screenNum,
-     pointer wakeupData,
-     unsigned long result,
-     pointer pReadmask);
+    int screenNum,
+    pointer wakeupData,
+    unsigned long result,
+    pointer pReadmask);
 void DRIDoBlockHandler(
-     int screenNum,
-     pointer blockData,
-     pointer pTimeout,
-     pointer pReadmask);
+    int screenNum,
+    pointer blockData,
+    pointer pTimeout,
+    pointer pReadmask);
 void DRISwapContext(
     int drmFD,
     void *oldctx,
