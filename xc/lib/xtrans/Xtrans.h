@@ -473,16 +473,25 @@ TRANS(GetHostname) (
     int 	/* maxlen */
 );
 
+#if defined(WIN32) && (defined(TCPCONN) || defined(DNETCONN))
+int TRANS(WSAStartup)();
+#endif
+
 #ifdef XF86SMT
 #ifdef TRANS_CLIENT
 int
-TRANS(SmtStart)(
+TRANS(SmtInit)(
     XtransConnInfo	/* ciptr */,
     char *		/* buf */,
     int			/* size */,
     XtransSmtSrv *      /* server */,
     int                 /* eventBase */,
     int                 /* errorBase */
+);
+
+int
+TRANS(SmtOpen)(
+    XtransConnInfo	/* ciptr */
 );
 
 int
@@ -510,16 +519,32 @@ TRANS(SmtKickServer)(
 
 #ifdef TRANS_SERVER
 int
+TRANS(SmtInit)(
+    XtransConnInfo	/* ciptr */,
+    int			/* size */,
+    int                 /* id */,
+    void *              /* client */
+);
+
+int
+TRANS(SmtOpen)(
+    XtransConnInfo	/* ciptr */,
+    char *		/* buf */
+);
+
+int
 TRANS(SmtClient)(
     XtransConnInfo      /* ciptr */
 );
 
 int
-TRANS(SmtStart)(
-    XtransConnInfo	/* ciptr */,
-    char *		/* buf */,
-    int			/* size */,
-    void *              /* client */
+TRANS(SmtGetClientId)(
+    XtransConnInfo      /* ciptr */
+);
+
+char *
+TRANS(SmtGetClientBuf)(
+    XtransConnInfo      /* ciptr */
 );
 
 int
@@ -548,9 +573,5 @@ TRANS(SmtSelect)(
 );
 #endif /* TRANS_SERVER */
 #endif /* XF86SMT */
-
-#if defined(WIN32) && (defined(TCPCONN) || defined(DNETCONN))
-int TRANS(WSAStartup)();
-#endif
 
 #endif /* _XTRANS_H_ */

@@ -74,6 +74,7 @@ extern void XFree86SMTWriteBufferEmptyEvent(ClientPtr client,
 
 static DISPATCH_PROC(ProcXF86SMTDispatch);
 static DISPATCH_PROC(ProcXF86SMTQueryVersion);
+static DISPATCH_PROC(ProcXF86SMTInit);
 static DISPATCH_PROC(ProcXF86SMTOpen);
 static DISPATCH_PROC(SProcXF86SMTDispatch);
 
@@ -93,7 +94,10 @@ static void XF86SMTResetProc (ExtensionEntry *extEntry)
 
 static int XF86SMTDetachSegment(pointer value, XID shmseg)
 {
+    void           *shmbuf    = (void *)value;
     ErrorF("******************* SMT DETACH ********************\n");
+
+    if (shmbuf && shmbuf != (void *)(-1)) shmdt(shmbuf);
     return 0;
 }
 
@@ -110,7 +114,7 @@ void XFree86SMTExtensionInit(void)
     }
     
     shmctl(XF86SmtServerAreaId, IPC_STAT, &buf);
-    buf.shm_perm.mode = 0755;
+    buf.shm_perm.mode = 0644;
     shmctl(XF86SmtServerAreaId, IPC_SET, &buf);
 
     XF86SmtServerArea = shmat(XF86SmtServerAreaId, 0, SHM_RND);
@@ -163,14 +167,14 @@ static int ProcXF86SMTQueryVersion(ClientPtr client)
     return client->noClientException;
 }
 
-static int ProcXF86SMTOpen(ClientPtr client)
+static int ProcXF86SMTInit(ClientPtr client)
 {
-    xXF86SmtOpenReply rep;
+    xXF86SmtInitReply rep;
     struct shmid_ds   buf;
-    void              *shmbuf;
-    REQUEST(xXF86SmtOpenReq);
+    XtransConnInfo    trans_conn = ((OsCommPtr)client->osPrivate)->trans_conn;
+    REQUEST(xXF86SmtInitReq);
 
-    REQUEST_SIZE_MATCH(xXF86SmtOpenReq);
+    REQUEST_SIZE_MATCH(xXF86SmtInitReq);
     rep.type           = X_Reply;
     rep.length         = 0;
     rep.sequenceNumber = client->sequence;
@@ -185,18 +189,38 @@ static int ProcXF86SMTOpen(ClientPtr client)
     shmctl(rep.shmid, IPC_STAT, &buf);
     rep.size           = buf.shm_segsz;
     buf.shm_perm.uid   = stuff->uid;
-    buf.shm_perm.mode  = 0700;
+    buf.shm_perm.mode  = 0600;
     shmctl(rep.shmid, IPC_SET, &buf);
 
-    shmbuf = shmat(rep.shmid, 0, SHM_RND);
-    if (shmbuf == (void *)(-1)
-	|| _XSERVTransSmtStart(((OsCommPtr)client->osPrivate)->trans_conn,
-			       shmbuf, buf.shm_segsz, client)) {
-	ErrorF("SmtStart FAILED!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n");
+    if (_XSERVTransSmtInit(trans_conn, buf.shm_segsz, rep.shmid, client)) {
 	shmctl(rep.shmid, IPC_RMID, NULL);
+	return BadAlloc;
+    }
+    
+    WriteToClient(client, sizeof(xXF86SmtInitReply), (char *)&rep);
+    return client->noClientException;
+}
+
+static int ProcXF86SMTOpen(ClientPtr client)
+{
+    xXF86SmtOpenReply rep;
+    XtransConnInfo    trans_conn = ((OsCommPtr)client->osPrivate)->trans_conn;
+    int               shmid      = _XSERVTransSmtGetClientId(trans_conn);
+    void              *shmbuf;
+
+    REQUEST_SIZE_MATCH(xXF86SmtOpenReq);
+    rep.type           = X_Reply;
+    rep.length         = 0;
+    rep.sequenceNumber = client->sequence;
+
+    shmbuf = shmat(shmid, 0, SHM_RND);
+    shmctl(shmid, IPC_RMID, NULL);
+    if (shmbuf == (void *)(-1) || _XSERVTransSmtOpen(trans_conn, shmbuf)) {
 	if (shmbuf != (void *)(-1)) shmdt(shmbuf);
 	return BadAlloc;
     }
+
+    AddResource(FakeClientID(client->index), XF86SmtSegType, (pointer)shmbuf);
     WriteToClient(client, sizeof(xXF86SmtOpenReply), (char *)&rep);
     return client->noClientException;
 }
@@ -215,6 +239,7 @@ static int ProcXF86SMTDispatch (ClientPtr client)
 
     switch (stuff->data){
     case X_XF86SmtQueryVersion: return ProcXF86SMTQueryVersion(client);
+    case X_XF86SmtInit:         return ProcXF86SMTInit(client);
     case X_XF86SmtOpen:         return ProcXF86SMTOpen(client);
     default:
 	return BadRequest;

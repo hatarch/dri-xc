@@ -202,6 +202,31 @@ TRANS(SmtWrite) (XtransConnInfo ciptr, char *buf, int size)
     return TRANS(SmtWriteTotal) (ciptr, orig, total);
 }
 
+int
+TRANS(SmtInit) (XtransConnInfo ciptr, char *buf, int size,
+		XtransSmtSrv *server, int eventBase, int errorBase)
+{
+    PRMSG (2,"SmtInit(%d,%p,%d)\n", ciptr->fd, buf, size);
+    
+    if (!TRANS(IsLocal)) return -1;
+    
+    ciptr->smt_buf            = (struct _XtransSmtBuf *)buf;
+    ciptr->smt_buf->wp        = 0;
+    ciptr->smt_buf->sendEvent = 0;
+    ciptr->smt_server         = server;
+    ciptr->smt_size           = size - 128; /* FIXME!!!!!!! */
+    ciptr->smt_last           = ciptr->smt_size - 1;
+    ciptr->smt_eventBase      = eventBase;
+    ciptr->smt_errorBase      = errorBase;
+
+#if XF86SMT_STATS
+    ciptr->smt_stats_possible_kicks = 0;
+    ciptr->smt_stats_actual_kicks   = 0;
+    ciptr->smt_stats_event_requests = 0;
+#endif
+    return 0;
+}
+
 static int
 TRANS(SmtClose) (XtransConnInfo ciptr)
 {
@@ -211,7 +236,6 @@ TRANS(SmtClose) (XtransConnInfo ciptr)
     xfree(ciptr->transptr);
     ciptr->transptr = ciptr->smt_orig;
     ciptr->smt_orig = NULL;
-				/* FIXME: detach segment here */
     ciptr->smt_buf  = NULL;
     ciptr->smt_size = 0;
 
@@ -231,10 +255,9 @@ TRANS(SmtClose) (XtransConnInfo ciptr)
 }
 
 int
-TRANS(SmtStart) (XtransConnInfo ciptr, char *buf, int size,
-		 XtransSmtSrv *server, int eventBase, int errorBase)
+TRANS(SmtOpen) (XtransConnInfo ciptr)
 {
-    PRMSG (2,"SmtStart(%d,%p,%d)\n", ciptr->fd, buf, size);
+    PRMSG (2,"SmtOpen(%d)\n", ciptr->fd, 0, 0);
     
     if (!TRANS(IsLocal)) return -1;
     
@@ -250,20 +273,6 @@ TRANS(SmtStart) (XtransConnInfo ciptr, char *buf, int size,
     ciptr->transptr->Write    = TRANS(SmtWrite);
     ciptr->transptr->Writev   = TRANS(SmtWritev);
     
-    ciptr->smt_buf            = (struct _XtransSmtBuf *)buf;
-    ciptr->smt_buf->wp        = 0;
-    ciptr->smt_buf->sendEvent = 0;
-    ciptr->smt_server         = server;
-    ciptr->smt_size           = size - 128; /* FIXME!!!!!!! */
-    ciptr->smt_last           = ciptr->smt_size - 1;
-    ciptr->smt_eventBase      = eventBase;
-    ciptr->smt_errorBase      = errorBase;
-
-#if XF86SMT_STATS
-    ciptr->smt_stats_possible_kicks = 0;
-    ciptr->smt_stats_actual_kicks   = 0;
-    ciptr->smt_stats_event_requests = 0;
-#endif
     return 0;
 }
 
@@ -316,7 +325,7 @@ int
 TRANS(SmtClient)(XtransConnInfo ciptr)
 {
     PRMSG (2,"SmtClient(%d)\n", ciptr->fd, 0, 0);
-    return ciptr->smt_size > 0;
+    return ciptr->smt_buf != NULL;
 }
 
 static int
@@ -678,36 +687,12 @@ TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
     return total;
 }
 
-static int
-TRANS(SmtClose) (XtransConnInfo ciptr)
-{
-    PRMSG (1,"SmtClose(%d)\n", ciptr->fd, 0, 0);
-    
-    FD_CLR(ciptr->fd, &SmtClientsPending);
-
-    xfree(ciptr->transptr);
-    ciptr->transptr            = ciptr->smt_orig;
-    ciptr->smt_orig            = NULL;
-    ciptr->smt_buf             = NULL;
-    ciptr->smt_size            = 0;
-    SmtClient[ciptr->smt_slot] = NULL;
-
-#if XF86SMT_STATS
-    fprintf(stderr,
-	    "XF86SMT Stats:\n"
-	    "        Events sent= %lu\n",
-	    ciptr->smt_stats_events_sent);
-#endif    
-    
-    return ciptr->transptr->Close ? ciptr->transptr->Close(ciptr) : 0;
-}
-
 int
-TRANS(SmtStart) (XtransConnInfo ciptr, char *buf, int size, void *client)
+TRANS(SmtInit) (XtransConnInfo ciptr, int size, int id, void *client)
 {
     int                i;
     
-    PRMSG (1,"SmtStart(%d,%p,%d)\n", ciptr->fd, buf, size);
+    PRMSG (1,"SmtInit(%d,%d,%p)\n", ciptr->fd, size, client);
     
     if (!TRANS(IsLocal)) return -1;
     
@@ -719,21 +704,7 @@ TRANS(SmtStart) (XtransConnInfo ciptr, char *buf, int size, void *client)
     ciptr->smt_slot = i;
     if (i + 1 > SmtClientCount) SmtClientCount = i + 1;
 
-    ciptr->smt_orig             = ciptr->transptr;
-    ciptr->transptr             = xalloc(sizeof(*ciptr->transptr));
-    if (!ciptr->transptr) {
-	ciptr->transptr            = ciptr->smt_orig;
-	ciptr->smt_orig            = NULL;
-	SmtClient[ciptr->smt_slot] = NULL;
-	return -1;
-    }
-    memcpy(ciptr->transptr, ciptr->smt_orig, sizeof(*ciptr->transptr));
-    ciptr->transptr->Close      = TRANS(SmtClose);
-    ciptr->transptr->Read       = TRANS(SmtRead);
-    ciptr->transptr->Readv      = TRANS(SmtReadv);
-    
-    ciptr->smt_buf              = (struct _XtransSmtBuf *)buf;
-    ciptr->smt_buf->rp          = 0;
+    ciptr->smt_id               = id;
     ciptr->smt_server           = XF86SmtServerArea;
     ciptr->smt_server->sleeping = 0;
     ciptr->smt_pending          = 0;
@@ -755,4 +726,68 @@ TRANS(SmtStart) (XtransConnInfo ciptr, char *buf, int size, void *client)
 
     return 0;
 }
+
+static int
+TRANS(SmtClose) (XtransConnInfo ciptr)
+{
+    PRMSG (1,"SmtClose(%d)\n", ciptr->fd, 0, 0);
+    
+    FD_CLR(ciptr->fd, &SmtClientsPending);
+
+    xfree(ciptr->transptr);
+    ciptr->transptr            = ciptr->smt_orig;
+    ciptr->smt_orig            = NULL;
+    ciptr->smt_buf             = NULL;
+    ciptr->smt_id              = -1;
+    ciptr->smt_size            = 0;
+    SmtClient[ciptr->smt_slot] = NULL;
+
+#if XF86SMT_STATS
+    fprintf(stderr,
+	    "XF86SMT Stats:\n"
+	    "        Events sent= %lu\n",
+	    ciptr->smt_stats_events_sent);
+#endif    
+    
+    return ciptr->transptr->Close ? ciptr->transptr->Close(ciptr) : 0;
+}
+
+int
+TRANS(SmtOpen) (XtransConnInfo ciptr, char *buf)
+{
+    PRMSG (1,"SmtStart(%d,%p)\n", ciptr->fd, buf, 0);
+    
+    if (!TRANS(IsLocal)) return -1;
+    
+    ciptr->smt_orig             = ciptr->transptr;
+    ciptr->transptr             = xalloc(sizeof(*ciptr->transptr));
+    if (!ciptr->transptr) {
+	ciptr->transptr            = ciptr->smt_orig;
+	ciptr->smt_orig            = NULL;
+	SmtClient[ciptr->smt_slot] = NULL;
+	return -1;
+    }
+    memcpy(ciptr->transptr, ciptr->smt_orig, sizeof(*ciptr->transptr));
+    ciptr->transptr->Close      = TRANS(SmtClose);
+    ciptr->transptr->Read       = TRANS(SmtRead);
+    ciptr->transptr->Readv      = TRANS(SmtReadv);
+    
+    ciptr->smt_buf              = (struct _XtransSmtBuf *)buf;
+    ciptr->smt_buf->rp          = 0;
+
+    return 0;
+}
+
+int
+TRANS(SmtGetClientId) (XtransConnInfo ciptr)
+{
+    return ciptr->smt_id;
+}
+
+char *
+TRANS(SmtGetClientBuf) (XtransConnInfo ciptr)
+{
+    return (char *)ciptr->smt_buf;
+}
+
 #endif /* TRANS_SERVER */

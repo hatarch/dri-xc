@@ -31,7 +31,8 @@
 #include <X11/Xfuncproto.h>
 
 #define X_XF86SmtQueryVersion		0
-#define X_XF86SmtOpen                   1
+#define X_XF86SmtInit                   1
+#define X_XF86SmtOpen                   2
 
 #define XF86SmtBufferEmptyEvent         0
 #define XF86SmtNumberEvents		1
@@ -67,13 +68,23 @@ Bool XF86SmtUseExtension(
 #endif
 );
 
-Bool XF86SmtOpen(
+Bool XF86SmtInit(
 #if NeedFunctionPrototypes
     Display*		/* dpy */,
+    int                 /* eventBase */,
+    int                 /* errorBase */,
     int                 /* request_size */,
     int*                /* grant_size */,
     char**              /* buf */,
     XtransSmtSrv**      /* server */
+#endif
+);
+
+Bool XF86SmtOpen(
+#if NeedFunctionPrototypes
+    Display*		/* dpy */,
+    char*               /* buf */,
+    XtransSmtSrv*       /* server */
 #endif
 );
 

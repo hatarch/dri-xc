@@ -69,7 +69,7 @@ from The Open Group.
  */
 
 #ifndef __EMX__
-#  define XTRANSDEBUG 1
+#  define XTRANSDEBUG 2
 #else
 #define XTRANSDEBUG 1
 #endif
@@ -194,7 +194,7 @@ extern int  errno;		/* Internal system error number. */
 #endif
 
 #ifdef XF86SMT
-struct _XtransSmtBuf {
+struct _XtransSmtBuf {		/* FIXME -- pad this */
     volatile CARD32 rp;		/* read pointer */
     volatile CARD32 wp;		/* write pointer */
     volatile CARD32 sendEvent;	/* request for server to send event */
@@ -235,7 +235,8 @@ struct _XtransConnInfo {
     int                  smt_sendEvent;
     int                  smt_counter; /* FIXME: just for debugging */
     int                  smt_rp; /* server-side notion of read pointer */
-    int                  smt_slot;
+    int                  smt_slot; /* FIXME?  needed? */
+    int                  smt_id; /* id of client shared-memory buffer */
 #if XF86SMT_STATS
     unsigned long        smt_stats_events_sent;
 #endif /* XF86SMT_STATS */

@@ -50,8 +50,8 @@
 #include "extutil.h"
 
 static XExtensionInfo _xf86smt_info_data;
-static XExtensionInfo *xf86smt_info = &_xf86smt_info_data;
-static char *xf86smt_extension_name = XF86SMTNAME;
+static XExtensionInfo *xf86smt_info           = &_xf86smt_info_data;
+static char           *xf86smt_extension_name = XF86SMTNAME;
 
 #define XF86SmtCheckExtension(dpy,i,val) \
   XextCheckExtension (dpy, i, xf86smt_extension_name, val)
@@ -60,7 +60,8 @@ static char *xf86smt_extension_name = XF86SMTNAME;
 
 				/* Private Utility Routines */
 
-static int close_display(Display *, XExtCodes *);
+static XEXT_GENERATE_CLOSE_DISPLAY(close_display, xf86smt_info)
+
 static /* const */ XExtensionHooks xf86smt_extension_hooks = {
     NULL,				/* create_gc */
     NULL,				/* copy_gc */
@@ -75,13 +76,10 @@ static /* const */ XExtensionHooks xf86smt_extension_hooks = {
     NULL,				/* error_string */
 };
 
-static XEXT_GENERATE_FIND_DISPLAY (find_display, xf86smt_info, 
-				   xf86smt_extension_name, 
-				   &xf86smt_extension_hooks, 
-				   0, NULL)
-
-static XEXT_GENERATE_CLOSE_DISPLAY (close_display, xf86smt_info)
-
+static XEXT_GENERATE_FIND_DISPLAY(find_display, xf86smt_info, 
+				  xf86smt_extension_name, 
+				  &xf86smt_extension_hooks, 
+				  0, NULL)
 
 
 				/* Public XFree86-SMT Extension Routines */
@@ -124,7 +122,7 @@ Bool XF86SmtQueryVersion(Display *dpy, int *majorVersion, int *minorVersion)
     return True;
 }
 
-#include <stdio.h>
+#include <stdio.h>		/* FIXME */
 
 Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
 {
@@ -136,7 +134,6 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
     XtransSmtSrv *server;
     int          eventBase;
     int          errorBase;
-    char         *clientBuf;
 				/* Determine if SMT is requested */
     if (!(size = getenv("XF86SMT")))                           return False;
 
@@ -150,21 +147,11 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
     
 
 				/* Switch from local transport to SMT */
+    fprintf(stderr, "Calling XF86SmtInit =================================\n");
+    if (!XF86SmtInit(dpy, eventBase, errorBase,
+		     atoi(size), &grant, &buf, &server))       return False;
     fprintf(stderr, "Calling XF86SmtOpen =================================\n");
-    if (!XF86SmtOpen(dpy, atoi(size), &grant, &buf, &server))  return False;
-    fprintf(stderr, "Calling SmtStart %d %d ==============================\n",
-	    eventBase, errorBase);
-    if (_X11TransSmtStart(dpy->trans_conn, buf, grant, server,
-			  eventBase, errorBase))               return False;
-    fprintf(stderr, "Finished calling SmtStart   =========================\n");
-
-#if 0
-				/* Get a bigger buffer, if possible */
-    if ((clientBuf = Xcalloc(1, BUFSIZE * 4))) {
-	dpy->buffer = dpy->bufptr = clientBuf;
-	dpy->bufmax = clientBuf + BUFSIZE * 4;
-    }
-#endif
+    if (!XF86SmtOpen(dpy, buf, server))                        return False;
 
     dpy->trans_smt = 1;
     if (majorVersion) *majorVersion = majorV;
@@ -173,19 +160,20 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
     return True;
 }
 
-Bool XF86SmtOpen(Display *dpy, int request_size, int *grant_size, char **buf,
+Bool XF86SmtInit(Display *dpy, int eventBase, int errorBase,
+		 int request_size, int *grant_size, char **buf,
 		 XtransSmtSrv **server)
 {
     XExtDisplayInfo   *info = find_display(dpy);
-    xXF86SmtOpenReply rep;
-    xXF86SmtOpenReq   *req;
+    xXF86SmtInitReply rep;
+    xXF86SmtInitReq   *req;
 
     XF86SmtCheckExtension(dpy, info, False);
     LockDisplay(dpy);
 
-    GetReq(XF86SmtOpen, req);
+    GetReq(XF86SmtInit, req);
     req->reqType    = info->codes->major_opcode;
-    req->smtReqType = X_XF86SmtOpen;
+    req->smtReqType = X_XF86SmtInit;
     req->size       = request_size ? request_size : XF86SMT_DEFAULT_SIZE;
     req->uid        = getuid();
     if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) {
@@ -197,21 +185,61 @@ Bool XF86SmtOpen(Display *dpy, int request_size, int *grant_size, char **buf,
     *buf        = shmat(rep.shmid, NULL, SHM_RND);
     *grant_size = rep.size;
     *server     = shmat(rep.serverid, NULL, SHM_RND | SHM_RDONLY);
-#if 0
-				/* FIXME: put this in after server-side
-                                   resource tracking is working. */
-    shmctl(rep.shmid, IPC_RMID, NULL);
-#endif
-
-    UnlockDisplay(dpy);
-    SyncHandle();
 
     if (*buf == (void *)(-1) || *server == (void *)(-1)) {
 	if (*buf != (void *)(-1))    shmdt(buf);
 	if (*server != (void *)(-1)) shmdt(server);
+	UnlockDisplay(dpy);
+	SyncHandle();
 	return False;
     }
+
+    fprintf(stderr, "Calling SmtInit %d %d ==============================\n",
+	    eventBase, errorBase);
+    if (_X11TransSmtInit(dpy->trans_conn, *buf, *grant_size, *server,
+			 eventBase, errorBase)) {
+	if (*buf != (void *)(-1))    shmdt(buf);
+	if (*server != (void *)(-1)) shmdt(server);
+	UnlockDisplay(dpy);
+	SyncHandle();
+	return False;
+    }
+
+    UnlockDisplay(dpy);
+    SyncHandle();
     return True;
 }
 
+Bool XF86SmtOpen(Display *dpy, char *buf, XtransSmtSrv *server)
+{
+    XExtDisplayInfo   *info = find_display(dpy);
+    xXF86SmtOpenReply rep;
+    xXF86SmtOpenReq   *req;
 
+    XF86SmtCheckExtension(dpy, info, False);
+    LockDisplay(dpy);
+
+    GetReq(XF86SmtOpen, req);
+    req->reqType    = info->codes->major_opcode;
+    req->smtReqType = X_XF86SmtOpen;
+    if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) {
+	if (buf != (void *)(-1))    shmdt(buf);
+	if (server != (void *)(-1)) shmdt(server);
+	UnlockDisplay(dpy);
+	SyncHandle();
+	return False;
+    }
+
+    fprintf(stderr, "Calling SmtOpen     =================================\n");
+    if (_X11TransSmtOpen(dpy->trans_conn)) {
+	if (buf != (void *)(-1))    shmdt(buf);
+	if (server != (void *)(-1)) shmdt(server);
+	UnlockDisplay(dpy);
+	SyncHandle();
+	return False;
+    }
+
+    UnlockDisplay(dpy);
+    SyncHandle();
+    return True;
+}
