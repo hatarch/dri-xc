@@ -206,6 +206,9 @@ struct i830_context_t
    int perf_boxes;
 
    int do_irqs;
+   int lastIrqAge;
+   int lastIrqSeq;
+   int irqsEmitted;
    
    GLboolean scissor;
    XF86DRIClipRectRec draw_rect;
@@ -251,15 +254,6 @@ do {									\
    DRM_UNLOCK(imesa->driFd, imesa->driHwLock, imesa->hHWContext);	\
 } while (0)
 
-  /* This is the wrong way to do it, I'm sure.  Otherwise the drm
-   * bitches that I've already got the heavyweight lock.  At worst,
-   * this is 3 ioctls.  The best solution probably only gets me down 
-   * to 2 ioctls in the worst case.
-   */
-#define LOCK_HARDWARE_QUIESCENT( imesa ) do {		 \
-   LOCK_HARDWARE( imesa );        	   		 \
-   i830RegetLockQuiescent( imesa );     		 \
-} while(0)
 
 
 

@@ -48,6 +48,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "context.h"
 #include "dd.h"
 #include "swrast/swrast.h"
+#include "vblank.h"
 
 #include "mm.h"
 
@@ -83,7 +84,7 @@ static drmBufPtr i830_get_buffer_ioctl( i830ContextPtr imesa )
 
       if (++i > 1000) {
 	 imesa->sarea->perf_boxes |= I830_BOX_WAIT;
-	 retcode = drmCommandNone(imesa->driFd, DRM_I830_FLUSH);
+	 i830WaitAgeLocked( imesa, GET_ENQUEUE_AGE(imesa), GL_TRUE );
 	 i = 0;
       }
    }
@@ -536,6 +537,113 @@ static void i830Clear(GLcontext *ctx, GLbitfield mask, GLboolean all,
 }
 
 
+static int i830EmitIrqLocked( i830ContextPtr imesa )
+{
+   drmI830IrqEmit ie;
+   int ret, seq;
+      
+   ie.irq_seq = &seq;
+	 
+   ret = drmCommandWriteRead( imesa->driFd, DRM_I830_IRQ_EMIT, 
+			      &ie, sizeof(ie) );
+   if ( ret ) {
+      fprintf( stderr, "%s: drmI830IrqEmit: %d\n", __FUNCTION__, ret );
+      exit(1);
+   }
+   
+   if (0) fprintf(stderr, "%s -->  %d\n", __FUNCTION__, seq );
+
+   return seq;
+}
+
+static void i830WaitIrq( i830ContextPtr imesa, int seq )
+{
+   drmI830IrqWait iw;
+   int ret;
+      
+   if (0) fprintf(stderr, "%s %d\n", __FUNCTION__, seq );
+
+   iw.irq_seq = seq;
+	 
+   ret = drmCommandWrite( imesa->driFd, DRM_I830_IRQ_WAIT, &iw, sizeof(iw) );
+   if ( ret ) {
+      fprintf( stderr, "%s: drmI830IrqWait: %d\n", __FUNCTION__, ret );
+      exit(1);
+   }
+}
+
+
+void i830WaitAgeLocked( i830ContextPtr imesa, int age, GLboolean unlock )
+{
+   int i = 0;
+
+   drmCommandNone(imesa->driFd, DRM_I830_GETAGE);
+
+   while (GET_DISPATCH_AGE(imesa) < age) {
+      if (imesa->do_irqs) {
+	 int seq;
+
+	 if (0) fprintf(stderr, "last %d %d // %d\n", imesa->irqsEmitted, 
+		    imesa->lastIrqAge, age);
+
+	 if (imesa->irqsEmitted && imesa->lastIrqAge >= age) {
+	    seq = imesa->lastIrqSeq;
+	    imesa->irqsEmitted = 10;
+	 }
+	 else {
+	    seq = i830EmitIrqLocked( imesa );
+	    imesa->irqsEmitted = 10;
+	 }
+	 
+	 if (unlock) UNLOCK_HARDWARE( imesa ); 
+	 i830WaitIrq(imesa, seq );
+	 if (unlock) LOCK_HARDWARE( imesa ); 
+
+      }
+      else if (++i > 1000) {
+	 if (unlock) UNLOCK_HARDWARE( imesa ); 
+	 DO_USLEEP(1);
+	 if (unlock) LOCK_HARDWARE( imesa ); 
+      }
+
+      drmCommandNone(imesa->driFd, DRM_I830_GETAGE);
+   }
+
+   /* This looks odd, but if you think about it you'll see why it's
+    * different to just '--imesa->irqsEmitted' or doing the decrement
+    * in the body:
+    */
+   if (imesa->do_irqs && imesa->irqsEmitted && --imesa->irqsEmitted) {
+      imesa->lastIrqSeq = i830EmitIrqLocked( imesa );
+      imesa->lastIrqAge = GET_ENQUEUE_AGE(imesa);
+      if (0) fprintf(stderr, "--- %d\n", imesa->lastIrqAge);
+   }
+}
+
+void i830WaitForIdleLocked( i830ContextPtr imesa )
+{   
+   /* Use an irq to wait for dma idle (hopefully the bulk of the
+    * waiting):
+    */
+   i830WaitAgeLocked( imesa, GET_ENQUEUE_AGE(imesa), GL_FALSE );
+
+   /* Flush pixel caches, etc
+    */
+   drmCommandNone(imesa->driFd, DRM_I830_FLUSH); 
+}
+
+
+/*
+ */
+static void i830WaitForFrameCompletionLocked( i830ContextPtr imesa )
+{
+   GLint tmp = imesa->lastSwap;
+   imesa->lastSwap = GET_ENQUEUE_AGE(imesa);
+   i830WaitAgeLocked( imesa, tmp, GL_TRUE );
+   if (0) fprintf(stderr, ">>> %d\n", imesa->lastSwap);
+}
+
+
 
 /*
  * Copy the back buffer to the front buffer. 
@@ -544,7 +652,7 @@ void i830CopyBuffer( const __DRIdrawablePrivate *dPriv )
 {
    i830ContextPtr imesa;
    XF86DRIClipRectPtr pbox;
-   int nbox, i, tmp;
+   int nbox, i;
 
    assert(dPriv);
    assert(dPriv->driContextPriv);
@@ -554,6 +662,11 @@ void i830CopyBuffer( const __DRIdrawablePrivate *dPriv )
 
    I830_FIREVERTICES( imesa );
    LOCK_HARDWARE( imesa );
+
+   /* Throttle the frame rate -- only allow one pending swap buffers
+    * request at a time.
+    */
+   i830WaitForFrameCompletionLocked( imesa );
 
    imesa->sarea->perf_boxes |= imesa->perf_boxes;
    imesa->perf_boxes = 0;
@@ -573,16 +686,7 @@ void i830CopyBuffer( const __DRIdrawablePrivate *dPriv )
       drmCommandNone(imesa->driFd, DRM_I830_SWAP);
    }
 
-   tmp = GET_ENQUEUE_AGE(imesa);
    UNLOCK_HARDWARE( imesa );
-
-   /* multiarb will suck the life out of the server without this throttle:
-    */
-   if (GET_DISPATCH_AGE(imesa) < imesa->lastSwap) {
-      i830WaitAge(imesa, imesa->lastSwap);
-   }
-
-   imesa->lastSwap = tmp;
    imesa->upload_cliprects = GL_TRUE;
 }
 
@@ -641,68 +745,11 @@ void i830PageFlip( const __DRIdrawablePrivate *dPriv )
 void i830DmaFinish( i830ContextPtr imesa  )
 {
    I830_FIREVERTICES( imesa );
-   LOCK_HARDWARE_QUIESCENT( imesa );
+   LOCK_HARDWARE( imesa );
+   i830WaitForIdleLocked( imesa );
    UNLOCK_HARDWARE( imesa );
 }
 
-void i830RegetLockQuiescent( i830ContextPtr imesa )
-{
-   drmUnlock(imesa->driFd, imesa->hHWContext);
-   i830GetLock( imesa, DRM_LOCK_QUIESCENT );
-}
-
-void i830WaitAgeLocked( i830ContextPtr imesa, int age )
-{
-   int i = 0;
-   while (++i < 5000) {
-      drmCommandNone(imesa->driFd, DRM_I830_GETAGE);
-      if (GET_DISPATCH_AGE(imesa) >= age) return;
-      imesa->sarea->perf_boxes |= I830_BOX_WAIT;
-      UNLOCK_HARDWARE( imesa );
-      if (I830_DEBUG & DEBUG_SLEEP) fprintf(stderr, ".");
-      usleep(1);
-      LOCK_HARDWARE( imesa );
-   }
-   /* If that didn't work, just do a flush:
-    */
-   drmCommandNone(imesa->driFd, DRM_I830_FLUSH); 
-}
-
-void i830WaitAge( i830ContextPtr imesa, int age  ) 
-{
-   int i = 0;
-   if (GET_DISPATCH_AGE(imesa) >= age) return;
-
-   while (1) {
-      drmCommandNone(imesa->driFd, DRM_I830_GETAGE);
-      if (GET_DISPATCH_AGE(imesa) >= age) return;
-      imesa->perf_boxes |= I830_BOX_WAIT;
-
-      if (imesa->do_irqs) {
-	 drmI830IrqEmit ie;
-	 drmI830IrqWait iw;
-	 int ret;
-      
-	 ie.irq_seq = &iw.irq_seq;
-	 
-	 LOCK_HARDWARE( imesa ); 
-	 ret = drmCommandWriteRead( imesa->driFd, DRM_I830_IRQ_EMIT, &ie, sizeof(ie) );
-	 if ( ret ) {
-	    fprintf( stderr, "%s: drmI830IrqEmit: %d\n", __FUNCTION__, ret );
-	    exit(1);
-	 }
-	 UNLOCK_HARDWARE(imesa);
-	 
-	 ret = drmCommandWrite( imesa->driFd, DRM_I830_IRQ_WAIT, &iw, sizeof(iw) );
-	 if ( ret ) {
-	    fprintf( stderr, "%s: drmI830IrqWait: %d\n", __FUNCTION__, ret );
-	    exit(1);
-	 }
-      } else {
-	 if (++i > 5000) usleep(1); 
-      }
-   }
-}
 
 static void age_imesa( i830ContextPtr imesa, int age )
 {
@@ -883,11 +930,6 @@ void i830EmitBlitLocked( i830ContextPtr imesa,
       UNLOCK_HARDWARE(imesa);
       exit(1);
    }
-}
-
-void i830WaitForIdleLocked( i830ContextPtr imesa )
-{
-   drmCommandNone(imesa->driFd, DRM_I830_FLUSH); 
 }
 
 

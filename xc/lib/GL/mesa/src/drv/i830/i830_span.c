@@ -287,7 +287,7 @@ void i830SpanRenderStart( GLcontext *ctx )
    i830ContextPtr imesa = I830_CONTEXT(ctx);
    I830_FIREVERTICES(imesa);
    LOCK_HARDWARE(imesa);
-   i830RegetLockQuiescent( imesa );
+   i830WaitForIdleLocked(imesa);
 }
 
 void i830SpanRenderFinish( GLcontext *ctx )

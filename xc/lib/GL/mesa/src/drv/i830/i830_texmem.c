@@ -252,7 +252,7 @@ int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
       driUpdateTextureLRU( (driTextureObject *) t );
 
       if (imesa->dirtyAge >= GET_DISPATCH_AGE(imesa))
-	 i830WaitAgeLocked( imesa, imesa->dirtyAge );
+	 i830WaitAgeLocked( imesa, imesa->dirtyAge, GL_FALSE );
 
       /* Upload any images that are new */
       if (t->base.dirty_images[0]) {
