@@ -36,8 +36,8 @@
 
 
 /*
- * Allocate a new texture object and add it to the linked list of texture
- * objects.  If name>0 then also insert the new texture object into the hash
+ * Allocate a new texture object and put it into the hash table.
+ * If name>0 then also insert the new texture object into the hash
  * table.
  * Input:  shared - the shared GL state structure to contain the texture object
  *         name - integer name for the texture object
@@ -523,16 +523,17 @@ _mesa_GenTextures( GLsizei n, GLuint *texName )
 
    first = _mesa_HashFindFreeKeyBlock(ctx->Shared->TexObjects, n);
 
-   /* Return the texture names */
-   for (i=0;i<n;i++) {
-      texName[i] = first + i;
-   }
-
-   /* Allocate new, empty texture objects */
+   /* Allocate new, empty texture objects and return the IDs */
    for (i=0;i<n;i++) {
       GLuint name = first + i;
       GLenum target = 0;
-      (void) _mesa_alloc_texture_object( ctx->Shared, name, target);
+      struct gl_texture_object *texObj;
+      texObj = _mesa_alloc_texture_object( ctx->Shared, name, target);
+      if (!texObj) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glGenTextures");
+         break;
+      }
+      texName[i] = name;
    }
 
    _glthread_UNLOCK_MUTEX(GenTexturesLock);

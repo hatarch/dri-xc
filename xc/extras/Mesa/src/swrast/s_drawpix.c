@@ -1,9 +1,8 @@
-
 /*
  * Mesa 3-D graphics library
- * Version:  5.0
+ * Version:  5.0.2
  *
- * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -685,19 +684,14 @@ draw_depth_pixels( GLcontext *ctx, GLint x, GLint y,
                span.array->z[i] = (GLdepth) (fspan[i] * zs + 0.5F);
             }
          }
-         if (ctx->Visual.rgbMode) {
-            if (zoom) {
-               _mesa_write_zoomed_rgba_span(ctx, &span,
-                                 (const GLchan (*)[4]) span.array->rgba, desty);
-            }
-            else
-               _mesa_write_rgba_span(ctx, &span);
+         if (zoom) {
+            _mesa_write_zoomed_depth_span(ctx, &span, desty);
+         }
+         else if (ctx->Visual.rgbMode) {
+            _mesa_write_rgba_span(ctx, &span);
          }
          else {
-            if (zoom)
-               _mesa_write_zoomed_index_span(ctx, &span, desty);
-            else
-               _mesa_write_index_span(ctx, &span);
+            _mesa_write_index_span(ctx, &span);
          }
       }
    }
