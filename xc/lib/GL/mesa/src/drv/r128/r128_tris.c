@@ -172,6 +172,13 @@ void r128ChooseRenderState(GLcontext *ctx)
 	r128ctx->IndirectTriangles = 0;
     }
 
+#if 1
+    /* FIXME: Only triangles are currently supported in hardware */
+    if (!r128ctx->SWfallbackDisable) {
+	/* Force SW rendering of points and lines */
+	flags |= DD_POINT_SMOOTH | DD_LINE_SMOOTH;
+    }
+#endif
     if (flags) {
 	CARD32 index    = 0;
 	CARD32 shared   = 0;
@@ -208,13 +215,8 @@ void r128ChooseRenderState(GLcontext *ctx)
 	/* Setup TriangleFunc and QuadFunc */
 	index = shared;
 	if (flags & DD_TRI_SMOOTH)              index  |= fallback;
-#if 1
-	if (flags & DD_TRI_OFFSET)              index  |= fallback;
-	if (flags & DD_TRI_LIGHT_TWOSIDE)       index  |= fallback;
-#else
 	if (flags & DD_TRI_OFFSET)              index  |= R128_OFFSET_BIT;
 	if (flags & DD_TRI_LIGHT_TWOSIDE)       index  |= R128_TWOSIDE_BIT;
-#endif
 	if (flags & DD_TRI_UNFILLED)            index  |= fallback;
 	if (flags & DD_TRI_STIPPLE)             index  |= fallback;
 

@@ -352,13 +352,22 @@ static void R128DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 /* Initialize the state of the back and depth buffers. */
 static void R128DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 {
-#if 0
+#if 1
     /* FIXME: This routine needs to have acceleration turned on */
     ScreenPtr   pScreen = pWin->drawable.pScreen;
     ScrnInfoPtr pScrn   = xf86Screens[pScreen->myNum];
     R128InfoPtr pR128   = R128PTR(pScrn);
     BoxPtr      pbox;
     int         nbox;
+    int         depth;
+
+    switch (pScrn->bitsPerPixel) {
+    case  8: depth = 0x000000ff; break;
+    case 16: depth = 0x0000ffff; break;
+    case 24: depth = 0x00ffffff; break;
+    case 32: depth = 0xffffffff; break;
+    default: depth = 0x00000000; break;
+    }
 
     /* FIXME: Copy XAAPaintWindow() and use REGION_TRANSLATE() */
     /* FIXME: Only initialize the back and depth buffers for contexts
@@ -370,16 +379,24 @@ static void R128DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     (*pR128->accel->SetupForSolidFill)(pScrn, 0, GXcopy, -1);
     for (; nbox; nbox--, pbox++) {
 	(*pR128->accel->SubsequentSolidFillRect)(pScrn,
+						 pbox->x1 + pR128->fbX,
+						 pbox->y1 + pR128->fbY,
+						 pbox->x2 - pbox->x1,
+						 pbox->y2 - pbox->y1);
+	(*pR128->accel->SubsequentSolidFillRect)(pScrn,
 						 pbox->x1 + pR128->backX,
 						 pbox->y1 + pR128->backY,
 						 pbox->x2 - pbox->x1,
 						 pbox->y2 - pbox->y1);
+    }
+
+    (*pR128->accel->SetupForSolidFill)(pScrn, depth, GXcopy, -1);
+    for (; nbox; nbox--, pbox++)
 	(*pR128->accel->SubsequentSolidFillRect)(pScrn,
 						 pbox->x1 + pR128->depthX,
 						 pbox->y1 + pR128->depthY,
 						 pbox->x2 - pbox->x1,
 						 pbox->y2 - pbox->y1);
-    }
 
     pR128->accel->NeedToSync = TRUE;
 #endif
