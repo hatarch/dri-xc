@@ -174,6 +174,7 @@ typedef struct _Savage {
     unsigned char*	BciMem;
     unsigned char*	MapBaseDense;
     unsigned char*	FBBase;
+    unsigned char*	ApertureMap;
     unsigned char*	FBStart;
     CARD32 volatile *	ShadowVirtual;
 
@@ -205,6 +206,10 @@ typedef struct _Savage {
     Bool		CrtOnly;
     Bool		TvOn;
     Bool		PAL;
+    Bool		SAA7111;	/* program SAA7111 or not?? */
+    Bool		v4l_videoin;	/* v4l video in or user mode way---add by peterzhu*/
+    int			v4l_devnum;	/* v4l device number, 0,1,2....*/
+    Bool		double_buffer;  /* whether Video in is double buffer*/
     Bool		ForceInit;
     int			iDevInfo;
     int			iDevInfoPrim;

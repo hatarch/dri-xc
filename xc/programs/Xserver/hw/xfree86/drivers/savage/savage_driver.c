@@ -195,6 +195,11 @@ typedef enum {
     ,OPTION_TV_ON
     ,OPTION_TV_PAL
     ,OPTION_FORCE_INIT
+    ,OPTION_SAA7111
+    ,OPTION_V4l_VIDEOIN
+    ,OPTION_V4l_DEVNUM
+    ,OPTION_DOUBLE_BUFFER
+    ,OPTION_DISABLE_TILE
 } SavageOpts;
 
 
@@ -212,6 +217,12 @@ static const OptionInfoRec SavageOptions[] =
     { OPTION_TV_ON,     "TvOn",         OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_TV_PAL,    "PAL",          OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_FORCE_INIT,"ForceInit",    OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_SAA7111,	"SAA7111",	OPTV_BOOLEAN, {0}, FALSE  },
+    /* add by peterzhu*/
+    { OPTION_V4l_VIDEOIN, 	"V4lVideoIn", 	OPTV_BOOLEAN, 	{0}, FALSE  },
+    { OPTION_V4l_DEVNUM, 	"V4lDevNum", 	OPTV_INTEGER, 	{0}, FALSE  },
+    { OPTION_DOUBLE_BUFFER,	"Double Buffer",OPTV_BOOLEAN,   {0}, FALSE  },
+    { OPTION_DISABLE_TILE,	"DisableTile",  OPTV_BOOLEAN,   {0}, FALSE  },
     { -1,		NULL,		OPTV_NONE,    {0}, FALSE }
 };
 
@@ -996,6 +1007,33 @@ static Bool SavagePreInit(ScrnInfoPtr pScrn, int flags)
 	xf86DrvMsg( pScrn->scrnIndex, X_CONFIG,
 		    "TV enabled in %s format\n",
 		    psav->PAL ? "PAL" : "NTSC" );
+
+    if (xf86GetOptValBool( psav->Options, OPTION_SAA7111, &psav->SAA7111)) {
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                   "Option: Enable SAA7111 and Program It\n");
+    }
+    
+    if (xf86GetOptValBool( psav->Options, OPTION_V4l_VIDEOIN, &psav->v4l_videoin)) {
+        xf86DrvMsg( pScrn->scrnIndex, X_CONFIG,
+                    "Option: Enable v4l video in and Program It\n" );
+    }
+    psav->v4l_devnum = 0;
+    if (xf86GetOptValInteger( psav->Options, OPTION_V4l_DEVNUM,&psav->v4l_devnum)) {
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                   "Option: V4l device number current used is %d\n", psav->v4l_devnum);
+    }
+    	
+    if (xf86GetOptValBool( psav->Options, OPTION_DOUBLE_BUFFER,&psav->double_buffer)) {
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                   "Option: Enable Double buffer and Program it \n");
+    }
+
+    /* we can use Option "DisableTile TRUE" to disable tile mode */
+    psav->bDisableTile = FALSE;
+    if (xf86GetOptValBool( psav->Options, OPTION_DISABLE_TILE,&psav->bDisableTile)) {
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+                   "Option: %s Tile Mode and Programe it \n",(psav->bDisableTile?"Disable":"Enable"));
+    }
 
     psav->ForceInit = 0;
     if( xf86GetOptValBool( psav->Options, OPTION_FORCE_INIT, &psav->ForceInit))
@@ -2267,6 +2305,28 @@ static Bool SavageMapFB(ScrnInfoPtr pScrn)
 	}
 	psav->FBStart = psav->FBBase;
     }
+
+    if (psav->Chipset == S3_SUPERSAVAGE)
+        /* paramount aperture 0 is pci base 2 */
+        psav->ApertureBase =  psav->PciInfo->memBase[2];
+    else
+        psav->ApertureBase = psav->FrameBufferBase + 0x02000000;
+        
+    psav->ApertureMap = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_FRAMEBUFFER,
+                                      psav->PciTag, psav->ApertureBase,
+                                      0x01000000 * 5);
+    if (!psav->ApertureMap) {
+        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                   "Internal error: could not map aperture\n");
+        return FALSE;
+    }
+    else
+    {
+        xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                   "map aperture:%p\n",psav->ApertureMap);
+
+    }
+
     pScrn->memPhysBase = psav->PciInfo->memBase[0];
     pScrn->fbOffset = 0;
 
@@ -2299,6 +2359,12 @@ static void SavageUnmapMem(ScrnInfoPtr pScrn, int All)
 	xf86UnMapVidMem(pScrn->scrnIndex, (pointer)psav->FBBase,
 			psav->videoRambytes);
 	psav->FBBase = 0;
+    }
+
+    if (psav->ApertureMap) {
+        xf86UnMapVidMem(pScrn->scrnIndex, (pointer)psav->ApertureMap,
+                        0x01000000 * 5 );
+        psav->ApertureMap = NULL;
     }
 
 #if 0
