@@ -1690,16 +1690,26 @@ fxSetScissorValues(GLcontext * ctx)
         xmax = fxMesa->width;
         ymax = fxMesa->height;
     }
+    /* translate to screen coords */
     xmin += fxMesa->x_offset;
     xmax += fxMesa->x_offset;
     ymin += fxMesa->y_delta;
     ymax += fxMesa->y_delta;
+
+    /* intersect scissor region with first clip rect */
     if (xmin < fxMesa->clipMinX)
         xmin = fxMesa->clipMinX;
+    else if (xmin > fxMesa->clipMaxX)
+        xmin = fxMesa->clipMaxX;
+
     if (xmax > fxMesa->clipMaxX)
         xmax = fxMesa->clipMaxX;
+
     if (ymin < fxMesa->screen_height - fxMesa->clipMaxY)
         ymin = fxMesa->screen_height - fxMesa->clipMaxY;
+    else if (ymin > fxMesa->screen_height - fxMesa->clipMinY)
+        ymin = fxMesa->screen_height - fxMesa->clipMinY;
+
     if (ymax > fxMesa->screen_height - fxMesa->clipMinY)
         ymax = fxMesa->screen_height - fxMesa->clipMinY;
 
