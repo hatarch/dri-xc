@@ -33,8 +33,6 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 #include <X11/Xlibint.h>
 
 #include "mtypes.h"
-#include "drm.h"
-#include "i810_drm.h"
 #include "mm.h"
 
 #include "i810screen.h"
@@ -171,8 +169,8 @@ struct i810_context_t {
    int dirtyAge;
 
    GLboolean scissor;
-   drm_clip_rect_t draw_rect;
-   drm_clip_rect_t scissor_rect;
+   XF86DRIClipRectRec draw_rect;
+   XF86DRIClipRectRec scissor_rect;
 
    drmContext hHWContext;
    drmLock *driHwLock;
@@ -182,7 +180,7 @@ struct i810_context_t {
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;
    i810ScreenPrivate *i810Screen; 
-   drm_i810_sarea_t *sarea;
+   I810SAREAPtr sarea;
 };
 
 

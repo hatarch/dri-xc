@@ -57,6 +57,14 @@ typedef struct {
 /* WARNING: Do not change the SAREA structure without changing the kernel
  * as well */
 
+#define I810_UPLOAD_TEX0IMAGE  0x1 /* handled clientside */
+#define I810_UPLOAD_TEX1IMAGE  0x2 /* handled clientside */
+#define I810_UPLOAD_CTX        0x4
+#define I810_UPLOAD_BUFFERS    0x8
+#define I810_UPLOAD_TEX0       0x10
+#define I810_UPLOAD_TEX1       0x20
+#define I810_UPLOAD_CLIPRECTS  0x40
+
 typedef struct {
    unsigned char next, prev; /* indices to form a circular LRU  */
    unsigned char in_use;   /* owned by a client, or free? */
@@ -64,6 +72,11 @@ typedef struct {
 } I810TexRegionRec, *I810TexRegionPtr;
 
 typedef struct {
+   unsigned int ContextState[I810_CTX_SETUP_SIZE];
+   unsigned int BufferState[I810_DEST_SETUP_SIZE];
+   unsigned int TexState[2][I810_TEX_SETUP_SIZE];
+   unsigned int dirty;
+
    unsigned int nbox;
    XF86DRIClipRectRec boxes[I810_NR_SAREA_CLIPRECTS];
    
@@ -91,6 +104,9 @@ typedef struct {
    int last_quiescent;     /*  */
    
    int ctxOwner;           /* last context to upload state */
+
+   int vertex_prim;
+
 } I810SAREARec, *I810SAREAPtr;
 
 typedef struct {
