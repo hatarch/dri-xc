@@ -1,14 +1,25 @@
+/* Build with DRI? */
+#define BuildGlxExt                 NO
+#define BuildXF86DRI                NO
+#define DoLoadableServer            NO
+#define BuildXF86DRM                NO
+#define GlxBuiltInTdfx             YES
 
-#define DefaultCCOptions -Wall
-#define DefaultGcc2i386Opt -O2
-#define LibraryCDebugFlags -O2
-#define BuildServersOnly YES
-#define XF86CardDrivers vga tdfx
-#define LinuxDistribution LinuxRedHat
-#define DefaultCCOptions -ansi GccWarningOptions -pipe
-#define BuildXF86DRI YES
-#define GlxBuiltInTdfx YES
-/* #define DoLoadableServer NO */
-#define BuildXinerama NO
-#define SharedLibFont NO
+/* Build regular server only */
+#define BuildServersOnly           YES
+#define BuildXinerama               NO
+#define SharedLibFont               NO
+#define XprtServer                  NO
+#define XVirtualFramebufferServer   NO
+#define XnestServer                 NO
 
+/* Build only some drivers */
+#define XF86CardDrivers             r128 tdfx
+
+/* Build debuggable server */
+#define DefaultGcc2i386Opt -O -pipe -g
+/* #define DefaultGcc2i386Opt -O2 */
+
+/* Include Shared Memory Transport */
+#define BuildXF86SmtExt YES
+#define BuildXF86SmtLibrary YES
