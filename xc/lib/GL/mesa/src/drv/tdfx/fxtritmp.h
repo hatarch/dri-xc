@@ -342,47 +342,37 @@ static void TAG(fx_line) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint pv)
 
 #if (IND & FX_OFFSET) == 0
 
-#if IND & FX_FLAT
-# if IND & FX_ANTIALIAS
-#if FX_USE_PARGB
-#  define FLAT_COLOR(x,y) GET_PA(gWin[i].f) = y[3];
-#else
-#  define FLAT_COLOR(x,y) gWin[i].f[ACOORD] = y[3]; \
-                          FX_VB_COLOR(x, y)
-#endif
-# else
-#  define FLAT_COLOR(x,y) FX_VB_COLOR(x, y)
-# endif
-#else
-#define FLAT_COLOR(x,y)
-#endif
+/*
+ * Draw large points (size > 1) with a polygon.
+ */
+#define DRAW_POINT(i, radius, color)				\
+    do {							\
+	GrVertex verts[4], *tmp;				\
+	tmp = (GrVertex *) gWin[i].f;				\
+	tmp->r = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[0]);	\
+	tmp->g = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[1]);	\
+	tmp->b = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[2]);	\
+	tmp->a = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[3]);	\
+	verts[0] = *tmp;					\
+	verts[1] = *tmp;					\
+	verts[2] = *tmp;					\
+	verts[3] = *tmp;					\
+	verts[0].x = verts[3].x = tmp->x + radius;		\
+	verts[0].y = verts[1].y = tmp->y + radius;		\
+	verts[2].x = verts[1].x = tmp->x - radius;		\
+	verts[2].y = verts[3].y = tmp->y - radius;		\
+	FX_grDrawPolygonVertexList(fxMesa, 4, verts);		\
+    } while (0)
 
-
-#define DRAW_POINT(i, sz)			\
-  do {						\
-    GrVertex verts[4], *tmp;			\
-						\
-    tmp = (GrVertex*)gWin[i].f;			\
-    verts[0] = *tmp;				\
-    verts[1] = *tmp;				\
-    verts[2] = *tmp;				\
-    verts[3] = *tmp;				\
-    verts[0].x = verts[3].x = tmp->x + sz;	\
-    verts[0].y = verts[1].y = tmp->y + sz;	\
-    verts[2].x = verts[1].x = tmp->x - sz;	\
-    verts[2].y = verts[3].y = tmp->y - sz;	\
-						\
-    FX_grDrawPolygonVertexList(fxMesa, 4, verts);	\
-  } while (0)
 
 static void TAG(fx_points) (GLcontext * ctx, GLuint first, GLuint last)
 {
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
-    struct vertex_buffer *VB = ctx->VB;
-    fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
-    GLubyte(*color)[4] = VB->ColorPtr->data;
+    const struct vertex_buffer *VB = ctx->VB;
+    const fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
+    GLubyte (*color)[4] = VB->ColorPtr->data;
     GLuint i;
-    GLfloat sz = ctx->Point.Size * .5;
+    const GLfloat radius = ctx->Point.Size * .5;
 
     (void) color;
     (void) fxMesa;
@@ -395,15 +385,13 @@ static void TAG(fx_points) (GLcontext * ctx, GLuint first, GLuint last)
 
     if (!VB->ClipOrMask) {
         for (i = first; i <= last; i++) {
-            FLAT_COLOR(fxMesa, color[i]);
-            DRAW_POINT(i, sz);
+            DRAW_POINT(i, radius, color[i]);
         }
     }
     else {
         for (i = first; i <= last; i++) {
             if (VB->ClipMask[i] == 0) {
-                FLAT_COLOR(fxMesa, color[i]);
-                DRAW_POINT(i, sz);
+                DRAW_POINT(i, radius, color[i]);
             }
         }
     }
@@ -414,18 +402,15 @@ static void TAG(fx_points) (GLcontext * ctx, GLuint first, GLuint last)
             FX_grDepthMask(fxMesa, FXTRUE);
         FX_grRenderBuffer(fxMesa, GR_BUFFER_FRONTBUFFER);
 
-
         if (!VB->ClipOrMask) {
             for (i = first; i <= last; i++) {
-                FLAT_COLOR(fxMesa, color[i]);
-                DRAW_POINT(i, sz);
+                DRAW_POINT(i, radius, color[i]);
             }
         }
         else {
             for (i = first; i <= last; i++) {
                 if (VB->ClipMask[i] == 0) {
-                    FLAT_COLOR(fxMesa, color[i]);
-                    DRAW_POINT(i, sz);
+                    DRAW_POINT(i, radius, color[i]);
                 }
             }
         }
