@@ -556,6 +556,7 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 	return NULL;
     }
 
+    psp->display = dpy;
     psp->myNum = scrn;
 
     if (!XF86DRIOpenConnection(dpy, scrn, &hSAREA, &BusID)) {

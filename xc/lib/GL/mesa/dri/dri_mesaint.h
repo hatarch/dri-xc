@@ -176,6 +176,11 @@ struct __DRIvisualPrivateRec {
 
 struct __DRIscreenPrivateRec {
     /*
+    ** Display for this screen
+    */
+    Display *display;
+
+    /*
     ** Current screen's number
     */
     int myNum;
