@@ -681,7 +681,7 @@ texels_this_map_size( int base_size_log2, unsigned dimensions, unsigned faces )
 
 
 struct maps_per_heap {
-   unsigned  c[8];
+   unsigned  c[32];
 };
 
 static void
@@ -692,6 +692,7 @@ fill_in_maximums( driTexHeap * const * heaps, unsigned nr_heaps,
 {
     unsigned   heap;
     unsigned   log2_size;
+    unsigned   mask;
 
 
     /* Determine how many textures of each size can be stored in each
@@ -700,10 +701,12 @@ fill_in_maximums( driTexHeap * const * heaps, unsigned nr_heaps,
 
     for ( heap = 0 ; heap < nr_heaps ; heap++ )
     {
+	mask = (1U << heaps[ heap ]->logGranularity) - 1;
+
 	if ( 0 ) {
-	    fprintf( stderr, "[%s:%d] heap[%u] = %u bytes\n",
+	    fprintf( stderr, "[%s:%d] heap[%u] = %u bytes, mask = 0x%08x\n",
 		     __FILE__, __LINE__,
-		     heap, heaps[ heap ]->size );
+		     heap, heaps[ heap ]->size, mask );
 	}
 
 	for ( log2_size = max_size ; log2_size > 0 ; log2_size-- )
@@ -719,15 +722,26 @@ fill_in_maximums( driTexHeap * const * heaps, unsigned nr_heaps,
 		- texels_this_map_size( log2_size - mipmaps_at_once,
 					dimensions, faces );
 	    total *= max_bytes_per_texel;
-
+	    total = (total + mask) & ~mask;
 
 	    /* The number of textures of a given size that will fit in a heap
 	     * is equal to the size of the heap divided by the size of the
 	     * texture.
 	     */
 
-	    max_textures[ heap ].c[ log2_size ] = 
+	    max_textures[ heap ].c[ log2_size ] =
 		heaps[ heap ]->size / total;
+
+	    if ( 0 ) {
+		fprintf( stderr, "[%s:%d] max_textures[%u].c[%02u] "
+			 "= 0x%08x / 0x%08x "
+			 "= %u (%u)\n",
+			 __FILE__, __LINE__,
+			 heap, log2_size,
+			 heaps[ heap ]->size, total,
+			 heaps[ heap ]->size / total,
+			 max_textures[ heap ].c[ log2_size ] );
+	    }
 	}
     }
 }
@@ -757,6 +771,13 @@ get_max_size( unsigned nr_heaps,
 	for ( heap = 0 ; heap < nr_heaps ; heap++ )
 	{
 	    total += max_textures[ heap ].c[ log2_size ];
+
+	    if ( 0 ) {
+		fprintf( stderr, "[%s:%d] max_textures[%u].c[%02u] = %u, "
+			 "total = %u\n", __FILE__, __LINE__, heap, log2_size,
+			 max_textures[ heap ].c[ log2_size ], total );
+	    }
+
 	    if ( (max_textures[ heap ].c[ log2_size ] >= texture_units)
 		 || (!all_textures_one_heap && (total >= texture_units)) )
 	    {
@@ -822,7 +843,7 @@ driCalculateMaxTextureLevels( driTexHeap * const * heaps,
 			      unsigned mipmaps_at_once,
 			      int all_textures_one_heap )
 {
-    struct maps_per_heap  max_textures[32];
+    struct maps_per_heap  max_textures[8];
     unsigned         i;
     const unsigned   dimensions[4] = { 2, 3, 2, 2 };
     const unsigned   faces[4]      = { 1, 1, 6, 1 };
