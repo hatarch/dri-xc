@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/SPARC/Imakefile.inc,v 1.1 2002/02/22 21:32:56 dawes Exp $
+XCOMM $XFree86$
 
 #ifndef MesaSPARCBuildDir
 #define MesaSPARCBuildDir $(GLXLIBSRC)/mesa/src/SPARC/

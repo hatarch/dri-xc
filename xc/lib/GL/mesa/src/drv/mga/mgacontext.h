@@ -32,7 +32,7 @@
 #include <X11/Xlibint.h>
 #include "dri_util.h"
 #include "mtypes.h"
-#include "drm.h"
+#include "xf86drm.h"
 #include "mm.h"
 #include "mem.h"
 #include "mga_sarea.h"

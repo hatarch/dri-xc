@@ -1,24 +1,12 @@
-XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/swrast/Imakefile,v 1.5 2002/06/02 01:21:15 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/swrast/Imakefile,v 1.3 2002/02/28 17:52:18 dawes Exp $
 
-#if DoLoadableServer
-#if !BuildModuleInSubdir
 #define IHaveModules
-#elif !defined(IHaveModules)
-#define IHaveSubdirs
-SUBDIRS = module
-#endif
-#endif
-
 #include <Server.tmpl>
 
 #define NeedAllMesaSrc
 #define NeedToLinkMesaSrc
 #define MesaSwrastBuildDir /**/
-#if !BuildModuleInSubdir || !defined(IHaveModules)
 #include "../../../../../../lib/GL/mesa/src/swrast/Imakefile.inc"
-#else
-#include "../../../../../../../lib/GL/mesa/src/swrast/Imakefile.inc"
-#endif
 
 
          SRCS = $(MESA_SWRAST_SRCS)
@@ -29,13 +17,13 @@ SUBDIRS = module
 		-I$(MESASRCDIR)/src/swrast_setup \
 		-I$(MESASRCDIR)/include \
                 -I$(SERVERSRC)/include -I$(XINCLUDESRC) \
-                -I$(SERVERSRC)/GL/include -I$(SERVERSRC)/GL/glx \
+                -I../../../include -I../../../glx \
                 -I$(LIBSRC)/GL/include \
                 -I$(XF86SRC) -I$(INCLUDESRC)
 
       DEFINES = $(GLX_DEFINES) /*-DUSE_X86_ASM*/ /*-DUSE_SPARC_ASM*/
 
-#ifdef IHaveModules
+#if DoLoadableServer
 ModuleObjectRule()
 #else
 NormalLibraryObjectRule()
@@ -47,9 +35,3 @@ LintLibraryTarget(dri,$(SRCS))
 NormalLintTarget($(SRCS))
 
 DependTarget()
-
-#ifdef IHaveSubdirs
-MakeSubdirs($(SUBDIRS))
-DependSubdirs($(SUBDIRS))
-#endif
-

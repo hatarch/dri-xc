@@ -134,7 +134,7 @@ static void mgaUpdateRectsFromSarea( mgaContextPtr mmesa )
 }
 #endif
 
-#if 0
+#if 1
 static void printSareaRects( mgaContextPtr mmesa )
 {
    __DRIscreenPrivate *driScreen = mmesa->driScreen;
@@ -220,9 +220,8 @@ void mgaUpdateRects( mgaContextPtr mmesa, GLuint buffers )
    else
       mgaXMesaSetBackClipRects( mmesa );
 
-#if 0
-   printMmesaRects(mmesa); 
-#endif
+   if (0)
+      printMmesaRects(mmesa); 
 
    sarea->req_drawable = driDrawable->draw;
    sarea->req_draw_buffer = mmesa->draw_buffer;

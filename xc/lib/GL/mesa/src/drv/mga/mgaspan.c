@@ -33,8 +33,6 @@
 #include "mgaioctl.h"
 #include "swrast/swrast.h"
 
-#include "xf86drmMga.h"
-
 #define DBG 0
 
 

@@ -1,5 +1,3 @@
-/* $Id$ */
-
 /*
  * Mesa 3-D graphics library
  * Version:  3.5
@@ -221,20 +219,20 @@ static void TAG(emit)( GLcontext *ctx,
 	    norm =  (GLuint (*)[3])((GLubyte *)norm +  norm_stride);
 	 }
 	 if (DO_RGBA) {
-	    v[0].ui = *(GLuint *)&col[0];
+	    v[0].ui = LE32_TO_CPU(*(GLuint *)&col[0]);
 	    STRIDE_4UB(col, col_stride);
 	    if (TCL_DEBUG) fprintf(stderr, "%x ", v[0].ui);
 	    v++;
 	 }
 	 if (DO_SPEC || DO_FOG) {
 	    if (DO_SPEC) {
-	       v[0].ub[0] = spec[0][0];
-	       v[0].ub[1] = spec[0][1];
-	       v[0].ub[2] = spec[0][2];
+	       v[0].specular.red   = spec[0][0];
+	       v[0].specular.green = spec[0][1];
+	       v[0].specular.blue  = spec[0][2];
 	       STRIDE_4UB(spec, spec_stride);
 	    }
 	    if (DO_FOG) {
-	       v[0].ub[3] = fog[0] * 255.0;
+	       v[0].specular.alpha = fog[0] * 255.0;
 	       STRIDE_F(fog, fog_stride);
 	    }
 	    if (TCL_DEBUG) fprintf(stderr, "%x ", v[0].ui);
@@ -298,17 +296,17 @@ static void TAG(emit)( GLcontext *ctx,
 	    v += 3;
 	 }
 	 if (DO_RGBA) {
-	    v[0].ui = *(GLuint *)&col[i];
+	    v[0].ui = LE32_TO_CPU(*(GLuint *)&col[i]);
 	    v++;
 	 }
 	 if (DO_SPEC || DO_FOG) {
 	    if (DO_SPEC) {
-	       v[0].ub[0] = spec[i][0];
-	       v[0].ub[1] = spec[i][1];
-	       v[0].ub[2] = spec[i][2];
+	       v[0].specular.red   = spec[i][0];
+	       v[0].specular.green = spec[i][1];
+	       v[0].specular.blue  = spec[i][2];
 	    }
 	    if (DO_FOG) {
-	       v[0].ub[3] = fog[i] * 255.0;
+	       v[0].specular.alpha = fog[i] * 255.0;
 	    }
 	    v++;
 	 }

@@ -569,7 +569,7 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #endif
 
 /*
- * A hack to work around an optimization problem with gcc 2.95.2
+ * A hack to work around an optimization problem with gcc 2.95.2 - 2.95.4
  */
 #if OSMajorVersion == 4
 #define GccOptBug295
