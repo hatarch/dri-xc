@@ -101,35 +101,37 @@ static inline void TAG(triangle)( GLcontext *ctx, GLuint e0,
    }
 #endif
    
-   {
-      i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( 3 * 10 );
-      wv[0] = *v0;
+   BEGIN_CLIP_LOOP()
+      {
+	 i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( 3 * 10 );
+	 wv[0] = *v0;
 #if (IND & (I810_FLAT_BIT|I810_TWOSIDE_BIT))
-      *((int *)(&wv[0].color)) = c0;
+	 *((int *)(&wv[0].color)) = c0;
 #endif
 #if (IND & I810_OFFSET_BIT)
-      wv[0].z = v0->z + offset;
+	 wv[0].z = v0->z + offset;
 #endif
 
 
-      wv[1] = *v1;
+	 wv[1] = *v1;
 #if (IND & (I810_FLAT_BIT|I810_TWOSIDE_BIT))
-      *((int *)(&wv[1].color)) = c1;
+	 *((int *)(&wv[1].color)) = c1;
 #endif
 #if (IND & I810_OFFSET_BIT)
-      wv[1].z = v1->z + offset;
+	 wv[1].z = v1->z + offset;
 #endif
 
-      wv[2] = *v2;
+	 wv[2] = *v2;
 #if (IND & (I810_FLAT_BIT|I810_TWOSIDE_BIT))
-      *((int *)(&wv[2].color)) = c2;
+	 *((int *)(&wv[2].color)) = c2;
 #endif
 #if (IND & I810_OFFSET_BIT)
-      wv[2].z = v2->z + offset;
+	 wv[2].z = v2->z + offset;
 #endif
 
-      FINISH_PRIM();
-   }
+	 FINISH_PRIM();
+      }
+   END_CLIP_LOOP();
 }
 
 
@@ -157,7 +159,9 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
 	 *(int *)&i810VB[pv].v.v.color;
    }
 
-   i810_draw_line( &tmp0, &tmp1, width );
+   BEGIN_CLIP_LOOP()
+      i810_draw_line( &tmp0, &tmp1, width );
+   END_CLIP_LOOP();
 }
 
 
@@ -175,7 +179,9 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    for(i=first;i<=last;i++) {
       if(VB->ClipMask[i]==0) {
 	 i810_vertex *tmp = &i810VB[i].v.v;
-	 i810_draw_point( tmp, sz );
+	 BEGIN_CLIP_LOOP()
+	    i810_draw_point( tmp, sz );
+	 END_CLIP_LOOP();
       }
    }
 }

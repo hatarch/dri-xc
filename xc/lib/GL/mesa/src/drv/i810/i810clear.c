@@ -28,9 +28,6 @@
  * If all==GL_TRUE, clear whole buffer, else just clear region defined
  * by x,y,width,height
  */
-#define I810_CLEAR_COLOR 1
-#define I810_CLEAR_Z     2
-#define I810_CLEAR_ALL   I810_CLEAR_COLOR|I810_CLEAR_Z
 
 
 GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
@@ -100,7 +97,7 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 		 i810DB->Pitch );
       OUT_BATCH( (height << 16) | (width * vgaBytesPerPixel));
       OUT_BATCH( start );
-      OUT_BATCH( i810PackColor( c[0], c[1], c[2], c[3] ) );
+      OUT_BATCH( i810PackColor( i810DB->Format, c[0], c[1], c[2], c[3] ) );
       OUT_BATCH( 0 );
 
       ADVANCE_BATCH();

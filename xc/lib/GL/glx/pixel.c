@@ -421,7 +421,7 @@ void __glEmptyImage(__GLXcontext *gc, GLint width, GLint height, GLenum format,
     GLint skipPixels = gc->state.storePack.skipPixels;
     GLint skipRows = gc->state.storePack.skipRows;
     GLint components, elementSize, rowSize, padding, groupsPerRow, groupSize;
-    GLint elementsPerRow, sourceRowSize, sourcePadding, i, j, k;
+    GLint elementsPerRow, sourceRowSize, sourcePadding, i;
     GLubyte *start, *iter;
 
     if (type == GL_BITMAP) {

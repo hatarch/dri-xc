@@ -9,6 +9,7 @@ LinkSourceFile(xmesa2.c,../../../../../../extras/Mesa/src/X)
 LinkSourceFile(xmesa3.c,../../../../../../extras/Mesa/src/X)
 LinkSourceFile(xmesa4.c,../../../../../../extras/Mesa/src/X)
 LinkSourceFile(xmesaP.h,../../../../../../extras/Mesa/src/X)
+LinkSourceFile(glxheader.h,../../../../../../extras/Mesa/src/X)
 
 LinkSourceFile(compsize.c,../../../../../../lib/GL/glx)
 LinkSourceFile(size.h,../../../../../../lib/GL/glx)

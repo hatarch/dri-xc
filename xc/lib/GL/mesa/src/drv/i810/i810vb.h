@@ -1,4 +1,3 @@
-/* $Id$ */
 /*
  * GLX Hardware Device Driver for Intel i810
  * Copyright (C) 1999 Keith Whitwell
@@ -78,6 +77,7 @@ struct i810_vertex_buffer_t {
 };
    
 typedef struct i810_vertex_buffer_t *i810VertexBufferPtr;
+
 
 #define I810_CONTEXT(ctx)    ((i810ContextPtr)(((XSMesaContext)(ctx)->DriverCtx)->hw_ctx))
 #define I810_DRIVER_DATA(vb) ((i810VertexBufferPtr)((vb)->driver_data))

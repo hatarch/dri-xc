@@ -41,76 +41,117 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86Priv.h"
 #include "xf86_OSlib.h"
 
+/*  #include "xf86_ansic.h" */
+
 #include "i810.h"
 #include "i810_reg.h"
 
-#include <agpgart.h>
+#include <linux/agpgart.h>
+
+int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size )
+{
+   if (size > pool->Size) return 0;
+
+   pool->Size -= size;
+   result->Size = size;
+   result->Start = pool->Start;
+   result->End = pool->Start += size;
+   return 1;
+}
+
+
+int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size )
+{
+   if (size > pool->Size) return 0;
+
+   pool->Size -= size;
+   result->Size = size;
+   result->End = pool->End;
+   result->Start = pool->End -= size;
+   return 1;
+}
 
 
 #define XCONFIG_PROBED "()"
 #define NAME "i810"
 
+extern int xf86open(const char *path, int flags, ...);
+extern int xf86ioctl(int fd, unsigned long request, pointer argp);
+extern int xf86errno;
+
 
 int I810AllocateGARTMemory( ScrnInfoPtr pScrn ) 
 {
-   struct stat sb;
-   struct gart_info gartinf;
-   int size = 4 * 1024 * 1024;
-   int i, pages = size / 4096; 
+   struct _agp_info agpinf;
+   struct _agp_bind bind;
+   struct _agp_allocate alloc;
+   int pages = pScrn->videoRam / 4; 
    I810Ptr pI810 = I810PTR(pScrn);
 
-   if (stat("/dev/agpgart", &sb) != 0) {
-      ErrorF("%s %s: Stat failed on /dev/agpgart: %s\n", 
-	     XCONFIG_PROBED, NAME, 
-	     sys_errlist[errno]);
-      return FALSE;
-   }
-
-   pI810->gartfd = open("/dev/agpgart", O_RDWR);
+   pI810->gartfd = xf86open("/dev/agpgart", O_RDWR, 0);
 
    if (pI810->gartfd == -1) {	
-      ErrorF("%s %s: unable to open /dev/agpgart: %s\n", 
-	     XCONFIG_PROBED, NAME, 
-	     sys_errlist[errno]);
+      ErrorF("%s %s: unable to open /dev/agpgart\n", 
+	     XCONFIG_PROBED, NAME);
       return FALSE;
    }
 
-   if (ioctl(pI810->gartfd, GARTIOCINFO, &gartinf) != 0) {
-      ErrorF("%s %s: error doing ioctl(GARTIOCINFO): %s\n", 
-	     XCONFIG_PROBED, NAME, 
-	     sys_errlist[errno]);
+   if (xf86ioctl(pI810->gartfd, AGPIOC_ACQUIRE, 0) != 0) {
+      ErrorF("%s %s: AGPIOC_ACQUIRE failed\n", 
+	     XCONFIG_PROBED, NAME);
       return FALSE;
    }
+
+   if (xf86ioctl(pI810->gartfd, AGPIOC_INFO, &agpinf) != 0) {
+      ErrorF("%s %s: error doing xf86ioctl(GARTIOCINFO)\n", 
+	     XCONFIG_PROBED, NAME);
+      return FALSE;
+   }
+
 
    /* Dcache - half the speed of normal ram, so not really useful for
-    * a 2d server.  Don't bother reporting its presence.  
+    * a 2d server.  Don't bother reporting its presence.  This is
+    * mapped in addition to the requested amount of system ram.
     */
-   if (gartinf.num_dcache_slots) {
+#if 0
+   if () {
       pI810->DcacheMem.Start = gartinf.num_of_slots * 4096;
       pI810->DcacheMem.Size = gartinf.num_dcache_slots * 4096;
       pI810->DcacheMem.End = pI810->DcacheMem.Start + pI810->DcacheMem.Size;
-   }
+   } 
+#endif
    
 
    /* Treat the gart like video memory - we assume we own all that is
     * there, so ignore EBUSY errors.  Don't try to remove it on
-    * failure, either.
+    * failure, either, as other X server may be using it.
     */
-   for (i = 0; i < pages; i++) 
-      if (ioctl(pI810->gartfd, GARTIOCINSERT, &i) != 0) {
-	 if (errno != EBUSY) 
-	 {	
-	    perror("gart insert");
-	    ErrorF("%s %s: GART: allocation of %d pages failed at page %d\n", 
-		   XCONFIG_PROBED, NAME, pages, i);
-	    return FALSE;
-	 }	
-      } 
+   alloc.pg_count = pages;
+   alloc.type = 0;
+
+   ErrorF("Calling AGPIOC_ALLOCATE, pages: %d\n", pages);
+
+   if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) != 0) {
+      ErrorF("%s %s: GART: allocation of %d pages failed\n", 
+	     XCONFIG_PROBED, NAME, pages);
+      return FALSE;
+   }	
+
+   bind.pg_start = 0;
+   bind.key = alloc.key;
+
+   if (xf86ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
+      ErrorF("%s %s: GART: allocation of %d pages failed\n", 
+	     XCONFIG_PROBED, NAME, pages);
+      return FALSE;
+   }	
+
 
    pI810->SysMem.Start = 0;
    pI810->SysMem.Size = pages * 4096;
    pI810->SysMem.End = pages * 4096;
-   pScrn->videoRam = pages * 4;
+
+   pI810->SavedSysMem = pI810->SysMem;
 
    return TRUE;
 }
@@ -128,69 +169,13 @@ void I810FreeGARTMemory( ScrnInfoPtr pScrn )
 }
 
 
-
+/* Need to add this to new agpgart as a device-specific xf86ioctl, or
+ * perhaps a special ioctl to alloc a page *and* return a physical
+ * address in system ram.
+ */
 unsigned long I810LocalToPhysical( ScrnInfoPtr pScrn, unsigned long local )
 {
-   I810Ptr pI810 = I810PTR(pScrn);
-   struct gart_pge_info gart_pg_inf;
-
-   gart_pg_inf.index = (local + 4095) / 4096;
-
-   if (ioctl(pI810->gartfd, GARTIOCPGINFO, &gart_pg_inf) != 0) {
-      ErrorF("%s %s: error doing ioctl(GARTIOCINFO, %x): %s\n", 
-	     XCONFIG_PROBED, NAME, gart_pg_inf.index,
-	     sys_errlist[errno]);
-      return 0;
-   }
-
-   fprintf(stderr, "local: 0x%lx physical 0x%lx\n", local, 
-	   gart_pg_inf.physical + (local & 4095));
-
-   return gart_pg_inf.physical + (local & 4095);
+   return 0;			/* no hardware cursor */
 }
-
-/* Tortured process to get aligned, contiguous memory ranges out of
- * XF4.0's allocrator.
- */
-int I810AllocAligned( ScreenPtr pScreen, I810MemRange *mem,
-		      int size, int alignment )
-{
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  I810Ptr pI810 = I810PTR(pScrn);
-  int width = pScrn->displayWidth * pI810->cpp;
-  int alloc_sz = size + alignment;
-  unsigned int raw;
-
-  if (alloc_sz < width)
-     mem->Fbarea = xf86AllocateOffscreenArea(pScreen, 
-					     alloc_sz, 
-					     1,
-					     0,0,0,0);
-  else
-     mem->Fbarea = xf86AllocateOffscreenArea(pScreen, 
-					     pScrn->displayWidth,
-					     alloc_sz/width+1,
-					     0,0,0,0);
-  if (mem->Fbarea == NULL)
-     return 0;
-
-  raw = mem->Start = ((mem->Fbarea->box.x1 + 
-		 pScrn->displayWidth * mem->Fbarea->box.y1) * 
-		pI810->cpp);
-  mem->Start = (mem->Start + (alignment-1)) & ~(alignment-1);
-  mem->Size = size;
-  mem->End = mem->Start + size;
-
-  
-  fprintf(stderr, "alloc aligned( 0x%x 0x%x ) --> 0x%lx (raw 0x%x)\n",
-	  size, alignment, mem->Start, raw );
-
-  return mem->Start;
-}
-
-
-
-
-
 
 

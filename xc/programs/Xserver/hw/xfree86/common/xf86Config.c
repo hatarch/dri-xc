@@ -29,6 +29,8 @@
 extern DeviceAssocRec mouse_assoc;
 #endif
 
+extern Bool noPanoramiXExtension;
+
 #ifdef XKB
 #define XKB_IN_SERVER
 #include "XKBsrv.h"
