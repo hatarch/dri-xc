@@ -58,6 +58,19 @@
 #include "vblank.h"
 #include "glxextensions.h"
 
+/* MGA configuration
+ */
+#include "xmlpool.h"
+
+const char __driConfigOptions[] =
+DRI_CONF_BEGIN
+    DRI_CONF_SECTION_PERFORMANCE
+        DRI_CONF_SYNC_REFRESH(false)
+        DRI_CONF_THROTTLE_REFRESH(false)
+    DRI_CONF_SECTION_END
+DRI_CONF_END;
+const GLuint __driNConfigOptions = 2;
+
 #ifndef MGA_DEBUG
 int MGA_DEBUG = 0;
 #endif
@@ -217,6 +230,9 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    }
    mgaScreen->sarea_priv_offset = serverInfo->sarea_priv_offset;
 
+   /* parse information in __driConfigOptions */
+   driParseOptionInfo (&mgaScreen->optionCache);
+
    return GL_TRUE;
 }
 
@@ -230,6 +246,10 @@ mgaDestroyScreen(__DRIscreenPrivate *sPriv)
       fprintf(stderr, "mgaDestroyScreen\n");
 
    /*drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);*/
+
+   /* free all option information */
+   driDestroyOptionInfo (&mgaScreen->optionCache);
+
    Xfree(mgaScreen);
    sPriv->private = NULL;
 }
@@ -347,6 +367,10 @@ mgaCreateContext( const __GLcontextModes *mesaVis,
    mmesa->driScreen = sPriv;
    mmesa->sarea = (void *)saPriv;
    mmesa->glBuffer = NULL;
+
+   /* Parse configuration files */
+   driParseConfigFiles (&mmesa->optionCache, &mgaScreen->optionCache,
+                        sPriv->myNum, "mga");
 
    (void) memset( mmesa->texture_heaps, 0, sizeof( mmesa->texture_heaps ) );
    make_empty_list( & mmesa->swapped );
@@ -482,7 +506,7 @@ mgaCreateContext( const __GLcontextModes *mesaVis,
 
    mmesa->vblank_flags = ((mmesa->mgaScreen->irq == 0) 
 			  || !mmesa->mgaScreen->linecomp_sane)
-       ? VBLANK_FLAG_NO_IRQ : driGetDefaultVBlankFlags();
+       ? VBLANK_FLAG_NO_IRQ : driGetDefaultVBlankFlags(&mmesa->optionCache);
 
    mmesa->get_ust = (PFNGLXGETUSTPROC) glXGetProcAddress( "__glXGetUST" );
    if ( mmesa->get_ust == NULL ) {
@@ -533,6 +557,9 @@ mgaDestroyContext(__DRIcontextPrivate *driContextPriv)
 	    mmesa->texture_heaps[ i ] = NULL;
          }
       }
+
+      /* free the option cache */
+      driDestroyOptionCache (&mmesa->optionCache);
 
       FREE(mmesa);
    }
