@@ -2940,6 +2940,8 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	if (info->DRIReinit)
 	    xf86DrvMsg(scrnIndex, X_CONFIG, "Will re-initialize the DRI on VT "
 					    "switches\n");
+
+	info->numClientContexts = 0;
     }
 #endif
 
@@ -4522,10 +4524,10 @@ void RADEONLeaveVT(int scrnIndex, int flags)
     RADEONTRACE(("RADEONLeaveVT\n"));
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
+	DRILock(pScrn->pScreen, 0);
 #ifdef RADEON_DRI_REINIT
-	if (!info->DRIReinit || info->have3DWindows) {
+	if (!info->DRIReinit || info->numClientContexts) {
 #endif
-	    DRILock(pScrn->pScreen, 0);
 	    RADEONCP_STOP(pScrn, info);
 #ifdef RADEON_DRI_REINIT
 	} else {
