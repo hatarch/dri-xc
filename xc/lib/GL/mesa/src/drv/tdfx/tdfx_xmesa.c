@@ -27,8 +27,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Daryll Strauss <daryll@precisioninsight.com>
- *   Brian E. Paul <brian@precisioninsight.com>
+ *   Daryll Strauss <daryll@valinux.com>
+ *   Brian E. Paul <brianp@valinux.com>
  */
 
 #ifdef GLX_DIRECT_RENDERING
@@ -238,56 +238,30 @@ XMesaCreatePixmapBuffer(Display * dpy,
 }
 
 
-_glthread_DECLARE_STATIC_MUTEX(SwapBuffersLock);
-
-
 void
 XMesaSwapBuffers(__DRIdrawablePrivate * driDrawPriv)
 {
-#ifdef STATS
-    int stalls;
-    static int prevStalls = 0;
-#endif
     GET_CURRENT_CONTEXT(ctx);
     fxMesaContext fxMesa = 0;
 
-    if (!ctx->Visual->DBflag)
+    if (!driDrawPriv->mesaBuffer->Visual->DBflag)
        return; /* can't swap a single-buffered window */
-
-    _glthread_LOCK_MUTEX(SwapBuffersLock);
 
     /* If the current context's drawable matches the given drawable
      * we have to do a glFinish (per the GLX spec).
      */
     if (ctx) {
         __DRIdrawablePrivate *curDrawPriv;
-        unsigned long id = _glthread_GetID();
-
         fxMesa = FX_CONTEXT(ctx);
         curDrawPriv = fxMesa->driContextPriv->driDrawablePriv;
-
-#if 0
-        printf("  tdfx SwapBuffers %p  Cur- id %d  drawPriv %p  ctx %p\n",
-               driDrawPriv, (int) id, curDrawPriv, fxMesa->driContextPriv);
-
-        printf("  check fxMesa = %p   ==   driverPrivate = %p\n",
-               fxMesa, driDrawPriv->driContextPriv->driverPrivate);
-#endif
-
         if (curDrawPriv == driDrawPriv) {
-#if 0
-            printf("      current window\n");
-#endif
+            /* swapping window bound to current context, flush first */
             FLUSH_VB(ctx, "swap buffers");
             BEGIN_BOARD_LOCK(fxMesa);
         }
         else {
             /* make fxMesa context current */
-#if 0
-            printf("      non-current window!\n");
-#endif
             grGlideGetState((GrState *) fxMesa->state);
-
             fxMesa = (fxMesaContext) driDrawPriv->driContextPriv->driverPrivate;
             BEGIN_BOARD_LOCK(fxMesa);
             grSstSelect(fxMesa->board);
@@ -297,18 +271,25 @@ XMesaSwapBuffers(__DRIdrawablePrivate * driDrawPriv)
 
 
 #ifdef STATS
-    stalls = grFifoGetStalls();
-    if (stalls != prevStalls) {
-        fprintf(stderr, "%d stalls occurred\n", stalls - prevStalls);
-        prevStalls = stalls;
-    }
-    if (texSwaps) {
-        fprintf(stderr, "%d texture swaps occurred\n", texSwaps);
-        texSwaps = 0;
+    {
+        int stalls;
+        static int prevStalls = 0;
+        stalls = grFifoGetStalls();
+        if (stalls != prevStalls) {
+            fprintf(stderr, "%d stalls occurred\n", stalls - prevStalls);
+            prevStalls = stalls;
+        }
+        if (texSwaps) {
+            fprintf(stderr, "%d texture swaps occurred\n", texSwaps);
+            texSwaps = 0;
+        }
     }
 #endif
 
 
+    /* XXX prototype grDRISwapClipRects() function may not be
+     * needed after all
+     */
 #if 0
     FX_grDRIBufferSwap(fxMesa, fxMesa->swapInterval);
 #elif 1
@@ -334,17 +315,12 @@ XMesaSwapBuffers(__DRIdrawablePrivate * driDrawPriv)
     if (ctx) {
         if (ctx->DriverCtx != fxMesa) {
             /* restore original context */
-#if 0
-           printf("restore state\n");
-#endif
            fxMesa = FX_CONTEXT(ctx);
            grSstSelect(fxMesa->board);
            grGlideSetState((GrState *) fxMesa->state);
         }
         END_BOARD_LOCK(fxMesa);
     }
-
-   _glthread_UNLOCK_MUTEX(SwapBuffersLock);
 }
 
 
@@ -411,12 +387,6 @@ XMesaMakeCurrent(__DRIcontextPrivate * driContextPriv,
                  __DRIdrawablePrivate * driDrawPriv,
                  __DRIdrawablePrivate * driReadPriv)
 {
-   unsigned long id = _glthread_GetID();
-#if 0
-   printf("  tdfxMakeCurrent cp = %p  dp = %p  id = %d\n",
-          driContextPriv, driDrawPriv, (int) id);
-#endif
-
     if (driContextPriv) {
         fxMesaContext fxMesa;
 
