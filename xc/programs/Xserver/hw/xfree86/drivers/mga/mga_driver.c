@@ -15,8 +15,8 @@
  * to be based on Radoslaw's original source
  *
  * Contributors:
- *		Andrew Vanderstock, Melbourne, Australia
- *			vanderaj@mail2.svhm.org.au
+ *		Andrew van der Stock
+ *			ajv@greebo.net
  *		additions, corrections, cleanups
  *
  *		Dirk Hohndel
@@ -43,7 +43,7 @@
  *		Fixed 32bpp hires 8MB horizontal line glitch at middle right
  */
  
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_driver.c,v 1.114 1999/08/28 14:32:47 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_driver.c,v 1.125 1999/11/22 18:44:18 mvojkovi Exp $ */
 
 /*
  * This is a first cut at a non-accelerated version to work with the
@@ -105,6 +105,10 @@
 #include "xf86xv.h"
 #include "Xv.h"
 
+#ifdef XF86DRI 
+#include "dri.h"
+#endif
+
 
 /*
  * Forward definitions for the functions that make up the driver.
@@ -162,7 +166,10 @@ static Bool	MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 
 DriverRec MGA = {
     VERSION,
+    MGA_DRIVER_NAME,
+#if 0
     "accelerated driver for Matrox Millennium and Mystique cards",
+#endif
     MGAIdentify,
     MGAProbe,
     NULL,
@@ -287,6 +294,38 @@ static const char *ramdacSymbols[] = {
     NULL
 };
 
+#ifdef XF86DRI 
+static const char *drmSymbols[] = {
+    "drmAddBufs",
+    "drmAddMap",
+    "drmAvailable",
+    "drmCtlAddCommand",
+    "drmCtlInstHandler",
+    "drmGetInterruptFromBusID",
+    "drmMapBufs",
+    "drmMarkBufs",
+    "drmUnmapBufs",
+    NULL
+};
+
+static const char *driSymbols[] = {
+    "DRIGetDrawableIndex",
+    "DRIFinishScreenInit",
+    "DRIDestroyInfoRec",
+    "DRICloseScreen",
+    "DRIDestroyInfoRec",
+    "DRIScreenInit",
+    "DRIDestroyInfoRec",
+    "DRICreateInfoRec",
+    "DRILock",
+    "DRIUnlock",
+    "DRIGetSAREAPrivate",
+    "DRIGetContext",
+    "GlxSetVisualConfigs",
+    NULL
+};
+#endif
+
 #define MGAuseI2C 1
 
 static const char *ddcSymbols[] = {
@@ -381,7 +420,12 @@ mgaSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols, 
 			  xf8_32bppSymbols, ramdacSymbols,
 			  ddcSymbols, i2cSymbols, shadowSymbols,
-			  fbdevHWSymbols, NULL);
+			  fbdevHWSymbols,
+#ifdef XF86DRI 
+			  drmSymbols, driSymbols,
+#endif
+			  
+			  NULL);
 
 	/*
 	 * The return value must be non-NULL on success even though there
@@ -453,7 +497,7 @@ static Bool
 MGAProbe(DriverPtr drv, int flags)
 {
     int i;
-    GDevPtr *devSections;
+    GDevPtr *devSections = NULL;
     int *usedChips;
     int numDevSections;
     int numUsed;
@@ -509,10 +553,14 @@ MGAProbe(DriverPtr drv, int flags)
 			MGAChipsets, MGAPciChipsets, devSections,
 			numDevSections, drv, &usedChips);
     /* Free it since we don't need that list after this */
-    xfree(devSections);
+    if (devSections)
+	xfree(devSections);
     devSections = NULL;
     if (numUsed <= 0)
 	return FALSE;
+
+    if (flags & PROBE_DETECT)
+	return TRUE;
 
     for (i = 0; i < numUsed; i++) {
 	ScrnInfoPtr pScrn;
@@ -733,6 +781,9 @@ MGASoftReset(ScrnInfoPtr pScrn)
 	OUTREG(MGAREG_MACCESS, 1<<15);
 	usleep(10);
 
+#if 0
+	/* This will hang if the PLLs aren't on */
+
 	/* wait until drawing engine is ready */
 	while ( MGAISBUSY() )
 	    usleep(1000);
@@ -742,6 +793,7 @@ MGASoftReset(ScrnInfoPtr pScrn)
 	WAITFIFO(i);
 	while ( i-- )
 	    OUTREG(MGAREG_SHIFT, 0);
+#endif
 
 	MGAUnmapMem(pScrn);
 }
@@ -754,41 +806,98 @@ MGASoftReset(ScrnInfoPtr pScrn)
 static int
 MGACountRam(ScrnInfoPtr pScrn)
 {
-	MGAPtr pMga = MGAPTR(pScrn);
+    MGAPtr pMga = MGAPTR(pScrn);
+    int ProbeSize = 8192;
+    int SizeFound = 2048;
+    CARD32 biosInfo = 0;
 
-	if (pMga->FbAddress)
-	{
-		volatile unsigned char* base;
-		unsigned char tmp, tmp3, tmp5;
-	
-		pMga->FbMapSize = 8192 * 1024;
-		MGAMapMem(pScrn);
-		base = pMga->FbBase;
-	
-		/* turn MGA mode on - enable linear frame buffer (CRTCEXT3) */
-		OUTREG8(0x1FDE, 3);
-		tmp = INREG8(0x1FDF);
-		OUTREG8(0x1FDF, tmp | 0x80);
-	
-		/* write, read and compare method */
-		base[0x500000] = 0x55;
-		base[0x300000] = 0x33;
-		base[0x100000] = 0x11;
-		tmp5 = base[0x500000];
-		tmp3 = base[0x300000];
+#if 0
+    /* This isn't correct. It looks like this can have arbitrary
+	data for the memconfig even when the bios has initialized
+	it.  At least, my cards don't advertise the documented 
+	values (my 8 and 16 Meg G200s have the same values) */
+    if(pMga->Primary) /* can only trust this for primary cards */
+	biosInfo = pciReadLong(pMga->PciTag, PCI_OPTION_REG);
+#endif
 
-		/* restore CRTCEXT3 state */
-		OUTREG8(0x1FDE, 3);
-		OUTREG8(0x1FDF, tmp);
-	
-		MGAUnmapMem(pScrn);
-	
-		if(tmp5 == 0x55)
-			return 8192;
-		if(tmp3 == 0x33)
-			return 4096;
+    switch(pMga->Chipset) {
+    case PCI_CHIP_MGA2164:
+    case PCI_CHIP_MGA2164_AGP:
+	xf86DrvMsg(pScrn->scrnIndex, X_WARNING, 
+		"Unable to probe memory amount due to hardware bug.  "
+		"Assuming 4096 KB\n");
+	return 4096;
+    case PCI_CHIP_MGAG400:
+	if(biosInfo) {
+	    switch((biosInfo >> 10) & 0x07) {
+	    case 0:
+		return (biosInfo & (1 << 14)) ? 32768 : 16384;
+	    case 1:
+	    case 2:	    
+		return 16384;
+	    case 3:	    
+	    case 5:	    
+		return 65536;
+	    case 4:	   
+		return 32768;
+	    }
 	}
-	return 2048;
+	ProbeSize = 32768;
+	break;
+    case PCI_CHIP_MGAG200:
+    case PCI_CHIP_MGAG200_PCI:
+	if(biosInfo) {
+	    switch((biosInfo >> 11) & 0x03) {
+	    case 0:
+		return 8192;
+	    default:
+		return 16384;
+	    }
+	}
+	ProbeSize = 16384;
+	break;
+    case PCI_CHIP_MGAG100:
+	if(biosInfo) /* I'm not sure if the docs are correct */
+	    return (biosInfo & (1 << 12)) ? 16384 : 8192;
+    case PCI_CHIP_MGA1064:
+    case PCI_CHIP_MGA2064:
+	ProbeSize = 8192;
+        break;
+    default:
+        break;
+    }
+
+    if (pMga->FbAddress) {
+	volatile unsigned char* base;
+	unsigned char tmp;
+	int i;
+	
+	pMga->FbMapSize = ProbeSize * 1024;
+	MGAMapMem(pScrn);
+	base = pMga->FbBase;
+
+	/* turn MGA mode on - enable linear frame buffer (CRTCEXT3) */
+	OUTREG8(0x1FDE, 3);
+	tmp = INREG8(0x1FDF);
+	OUTREG8(0x1FDF, tmp | 0x80);
+	
+	/* write, read and compare method */
+	for(i = ProbeSize; i > 2048; i -= 2048) {
+	    base[(i * 1024) - 1] = 0xAA;
+	    OUTREG8(MGAREG_CRTC_INDEX, 0);  /* flush the cache */
+	    if(base[(i * 1024) - 1] == 0xAA) {
+		SizeFound = i;
+		break;
+	    }
+	}
+	
+	/* restore CRTCEXT3 state */
+	OUTREG8(0x1FDE, 3);
+	OUTREG8(0x1FDF, tmp);
+	
+	MGAUnmapMem(pScrn);
+   }
+   return SizeFound;
 }
 
 /*
@@ -878,7 +987,7 @@ MGAdoDDC(ScrnInfoPtr pScrn)
   /* Initialize I2C bus - used by DDC if available */
   if (pMga->i2cInit) {
     pMga->i2cInit(pScrn);
-ErrorF("I2C initialized on %p\n",pMga->I2C);
+    ErrorF("I2C initialized on %p\n",pMga->I2C);
   }
   /* Read and output monitor info using DDC2 over I2C bus */
   if (pMga->I2C) {
@@ -907,6 +1016,8 @@ ErrorF("I2C initialized on %p\n",pMga->I2C);
   if (xf86IsPrimaryPci(pMga->PciInfo) && !pMga->FBDev) {
     vgaHWUnmapMem(pScrn);
   }
+
+  xf86SetDDCproperties(pScrn, MonInfo);
 
   return MonInfo;
 }
@@ -1120,17 +1231,8 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
         }
     }
 
-    if (!xf86SetDefaultVisual(pScrn, -1)) {
+    if (!xf86SetDefaultVisual(pScrn, -1))
 	return FALSE;
-    } else {
-	/* We don't currently support DirectColor at > 8bpp */
-	if (pScrn->depth > 8 && pScrn->defaultVisual != TrueColor) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Given default visual"
-		       " (%s) is not supported at depth %d\n",
-		       xf86GetVisualName(pScrn->defaultVisual), pScrn->depth);
-	    return FALSE;
-	}
-    }
 
     bytesPerPixel = pScrn->bitsPerPixel / 8;
 
@@ -1318,12 +1420,21 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 
     xf86DrvMsg(pScrn->scrnIndex, from, "Chipset: \"%s\"\n", pScrn->chipset);
 
-    if ((pMga->PciInfo->subsysCard == PCI_CARD_MILL_G200_SD) ||
+    if(pMga->HasSDRAM) { /* don't bother checking */ }
+    else if ((pMga->PciInfo->subsysCard == PCI_CARD_MILL_G200_SD) ||
 	(pMga->PciInfo->subsysCard == PCI_CARD_MARV_G200_SD) ||
 	(pMga->PciInfo->subsysCard == PCI_CARD_MYST_G200_SD) ||
 	(pMga->PciInfo->subsysCard == PCI_CARD_PROD_G100_SD)) {
         pMga->HasSDRAM = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "Has SDRAM\n");
+    } 
+    else if (pMga->Primary && (pMga->Chipset != PCI_CHIP_MGA2064) && 
+		(pMga->Chipset != PCI_CHIP_MGA2164) &&
+		(pMga->Chipset != PCI_CHIP_MGA2164_AGP)) {	
+	if(!(pciReadLong(pMga->PciTag, PCI_OPTION_REG) & (1 << 14))) {
+	    pMga->HasSDRAM = TRUE;
+	    xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "Has SDRAM\n");
+	}
     }
 
     switch (pMga->Chipset) {
@@ -1464,28 +1575,21 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     /*
      * Reset card if it isn't primary one
      */
-    if (!pMga->Primary && !pMga->FBDev)
+    if ( (!pMga->Primary && !pMga->FBDev) || xf86IsPc98() )
         MGASoftReset(pScrn);
+
     /*
      * If the user has specified the amount of memory in the XF86Config
      * file, we respect that setting.
      */
+    from = X_PROBED;
     if (pMga->pEnt->device->videoRam != 0) {
 	pScrn->videoRam = pMga->pEnt->device->videoRam;
 	from = X_CONFIG;
-    } else if((pMga->Chipset == PCI_CHIP_MGA2164) ||
-	(pMga->Chipset == PCI_CHIP_MGA2164_AGP)){
-	pScrn->videoRam = 4096;
-	from = X_DEFAULT;
-	xf86DrvMsg(pScrn->scrnIndex, X_WARNING, 
-	 "Skipping memory probe due to hardware bug.  Assuming 4096 kBytes\n");
+    } else if (pMga->FBDev) {
+	pScrn->videoRam = fbdevHWGetVidmem(pScrn)/1024;
     } else {
-	if (pMga->FBDev) {
-	    pScrn->videoRam = fbdevHWGetVidmem(pScrn)/1024;
-	} else {
-	    pScrn->videoRam = MGACountRam(pScrn);
-	}
-	from = X_PROBED;
+	pScrn->videoRam = MGACountRam(pScrn);
     }
     xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
                pScrn->videoRam);
@@ -1847,6 +1951,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     pMga->CurrentLayout.weight.green = pScrn->weight.green;
     pMga->CurrentLayout.weight.blue = pScrn->weight.blue;
     pMga->CurrentLayout.Overlay8Plus24 = pMga->Overlay8Plus24;
+    pMga->CurrentLayout.mode = pScrn->currentMode;
 
     return TRUE;
 }
@@ -1860,37 +1965,22 @@ static Bool
 MGAMapMem(ScrnInfoPtr pScrn)
 {
     MGAPtr pMga;
-    int mmioFlags;
 
     pMga = MGAPTR(pScrn);
 
     /*
      * Map IO registers to virtual address space
      */ 
-#if !defined(__alpha__)
-    mmioFlags = VIDMEM_MMIO | VIDMEM_READSIDEEFFECT;
-#else
     /*
      * For Alpha, we need to map SPARSE memory, since we need
-     * byte/short access.
+     * byte/short access.  This is taken care of automatically by the
+     * os-support layer.
      */
-    mmioFlags = VIDMEM_MMIO | VIDMEM_READSIDEEFFECT | VIDMEM_SPARSE;
-#endif
-    pMga->IOBase = xf86MapPciMem(pScrn->scrnIndex, mmioFlags, pMga->PciTag,
-				 pMga->IOAddress, 0x4000);
+    pMga->IOBase = xf86MapPciMem(pScrn->scrnIndex,
+				 VIDMEM_MMIO | VIDMEM_READSIDEEFFECT,
+				 pMga->PciTag, pMga->IOAddress, 0x4000);
     if (pMga->IOBase == NULL)
 	return FALSE;
-
-#ifdef __alpha__
-    /*
-     * for Alpha, we need to map DENSE memory as well, for
-     * setting CPUToScreenColorExpandBase.
-     */
-    pMga->IOBaseDense = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_MMIO,
-				      pMga->PciTag, pMga->IOAddress, 0x4000);
-    if (pMga->IOBaseDense == NULL)
-	return FALSE;
-#endif /* __alpha__ */
 
     pMga->FbBase = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_FRAMEBUFFER,
 				 pMga->PciTag, pMga->FbAddress,
@@ -1905,7 +1995,8 @@ MGAMapMem(ScrnInfoPtr pScrn)
 	DWORD access on DWORD boundaries to this window */
     if (pMga->ILOADAddress) {
 	pMga->ILOADBase = xf86MapPciMem(pScrn->scrnIndex,
-				VIDMEM_MMIO | VIDMEM_READSIDEEFFECT, 
+				VIDMEM_MMIO | VIDMEM_MMIO_32BIT |
+				    VIDMEM_READSIDEEFFECT, 
 				pMga->PciTag, pMga->ILOADAddress, 0x800000);
     } else
 	pMga->ILOADBase = NULL;
@@ -1960,11 +2051,6 @@ MGAUnmapMem(ScrnInfoPtr pScrn)
      */ 
     xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pMga->IOBase, 0x4000);
     pMga->IOBase = NULL;
-
-#ifdef __alpha__
-    xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pMga->IOBaseDense, 0x4000);
-    pMga->IOBaseDense = NULL;
-#endif /* __alpha__ */
 
     xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pMga->FbBase, pMga->FbMapSize);
     pMga->FbBase = NULL;
@@ -2039,8 +2125,20 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     vgaReg = &hwp->ModeReg;
     mgaReg = &pMga->ModeReg;
 
+#ifdef XF86DRI
+   if (pMGA->directRenderingEnabled) {
+       DRILock(screenInfo.screens[pScrn->scrnIndex]);
+       /* TDFXSwapContextPrivate(screenInfo.screens[pScrn->scrnIndex]); */
+   }
+#endif
+     
     (*pMga->Restore)(pScrn, vgaReg, mgaReg, FALSE);
 
+#ifdef XF86DRI
+   if (pMGA->directRenderingEnabled)
+     DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+#endif
+     
     MGAStormSync(pScrn);
     MGAStormEngineInit(pScrn);
     vgaHWProtect(pScrn, FALSE);
@@ -2051,6 +2149,8 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	else
 	    outb(0xfac, 0x02);
     }
+
+    pMga->CurrentLayout.mode = mode;
 
     return TRUE;
 }
@@ -2203,6 +2303,18 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	FBStart = pMga->FbStart;
     }
 
+#ifdef XF86DRI
+     /*
+      * Setup DRI after visuals have been established, but before cfbScreenInit
+      * is called.   cfbScreenInit will eventually call into the drivers
+      * InitGLXVisuals call back.
+      */
+     pMGA->directRenderingEnabled = MGADRIScreenInit(pScreen);
+     /* Force the initialization of the context */
+     /* TDFXLostContext(pScreen); */
+#endif
+     
+   
     switch (pScrn->bitsPerPixel) {
     case 8:
 	ret = cfbScreenInit(pScreen, FBStart,
@@ -2276,6 +2388,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     miInitializeBackingStore(pScreen);
     xf86SetBackingStore(pScreen);
+    xf86SetSilkenMouse(pScreen);
 
     /* Initialize software cursor.  
 	Must precede creation of the default colormap */
@@ -2326,7 +2439,22 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #ifdef DPMSExtension
     xf86DPMSInit(pScreen, MGADisplayPowerManagementSet, 0);
 #endif
-
+   
+#ifdef XF86DRI
+   if (pMGA->directRenderingEnabled) {
+      /* Now that mi, cfb, drm and others have done their thing, 
+       * complete the DRI setup.
+       */
+       pMGA->directRenderingEnabled = MGADRIFinishScreenInit(pScreen);
+   }
+   if (pMGA->directRenderingEnabled) {
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering enabled\n");
+       /* TDFXSetLFBConfig(pTDFX); */
+   } else {
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering disabled\n");
+   }
+#endif
+     
     pScrn->memPhysBase = pMga->FbAddress;
     pScrn->fbOffset = pMga->YDstOrg * (pScrn->bitsPerPixel / 8);
 
@@ -2384,14 +2512,8 @@ MGAAdjustFrame(int scrnIndex, int x, int y, int flags)
     pLayout = &pMga->CurrentLayout;
 
 
-    if(pMga->ShowCache && y && pScrn->vtSema) {
-	int lastline = pMga->FbUsableSize / 
-		(pScrn->displayWidth * pScrn->bitsPerPixel/8);
-
-	lastline -= pScrn->currentMode->VDisplay;
+    if(pMga->ShowCache && y && pScrn->vtSema)
 	y += pScrn->virtualY - 1;
-        if(y > lastline) y = lastline;
-    }
 
     Base = (y * pLayout->displayWidth + x + pMga->YDstOrg) >>
 		(3 - pMga->BppShifts[(pLayout->bitsPerPixel >> 3) - 1]);
@@ -2430,7 +2552,17 @@ static Bool
 MGAEnterVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+#ifdef XF86DRI 
+    ScreenPtr pScreen;
+    MGAPtr pMGA;
 
+    pMGA = MGAPTR(pScrn);
+    if (pMGA->directRenderingEnabled) {
+        pScreen = screenInfo.screens[scrnIndex];
+        DRIUnlock(pScreen);
+    }
+#endif
+     
     if (!MGAModeInit(pScrn, pScrn->currentMode))
 	return FALSE;
     MGAAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
@@ -2441,6 +2573,16 @@ static Bool
 MGAEnterVTFBDev(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+#ifdef XF86DRI 
+    ScreenPtr pScreen;
+    MGAPtr pMGA;
+
+    pMGA = MGAPTR(pScrn);
+    if (pMGA->directRenderingEnabled) {
+        pScreen = screenInfo.screens[scrnIndex];
+        DRIUnlock(pScreen);
+    }
+#endif
 
     fbdevHWEnterVT(scrnIndex,flags);
     MGAStormSync(pScrn);
@@ -2461,12 +2603,24 @@ MGALeaveVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     vgaHWPtr hwp = VGAHWPTR(pScrn);
+#ifdef XF86DRI
+    ScreenPtr pScreen;
+    MGAPtr pMGA;
+#endif
 
     MGARestore(pScrn);
     vgaHWLock(hwp);
 
     if (xf86IsPc98())
 	outb(0xfac, 0x00);
+#ifdef XF86DRI
+    pMGA = MGAPTR(pScrn);
+    if (pMGA->directRenderingEnabled) {
+        pScreen = screenInfo.screens[scrnIndex];
+        DRILock(pScreen);
+    }
+#endif
+     
 }
 
 
@@ -2496,6 +2650,13 @@ MGACloseScreen(int scrnIndex, ScreenPtr pScreen)
 	    vgaHWUnmapMem(pScrn);
 	}
     }
+#ifdef XF86DRI 
+   if (pMGA->directRenderingEnabled) {
+       MGADRICloseScreen(pScreen);
+       pMGA->directRenderingEnabled=FALSE;
+   }
+#endif
+     
     if (pMga->AccelInfoRec)
 	XAADestroyInfoRec(pMga->AccelInfoRec);
     if (pMga->CursorInfoRec)
