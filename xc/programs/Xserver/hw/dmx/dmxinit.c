@@ -465,14 +465,16 @@ void ddxUseMsg(void)
     ErrorF("-inputfrom string    specify input source\n");
     ErrorF("-noshadowfb          Disable shadow frame buffer\n");
     ErrorF("\n");
-    ErrorF("If the -inputfrom string matches a -display string, then input\n"
-           "is taken from that backend display.\n\n");
-    ErrorF("Otherwise, if the -inputfrom string specifies another X display,\n"
-           "then a console window will be created on that display.\n\n");
-    ErrorF("-inputfrom dummy specifies no input.\n");
-    ErrorF("-inputfrom local specifies the use of a raw keyboard and mouse:\n"
-           "  -inputfrom local,kbd,ps2 will use a ps2 mouse\n"
-           "  -inputfrom local,kbd,ms  will use a serial mouse\n");
+    ErrorF("    If the -inputfrom string matches a -display string, then\n"
+           "    input is taken from that backend display.\n\n");
+    ErrorF("    Otherwise, if the -inputfrom string specifies another X\n"
+           "    display, then a console window will be created on that\n"
+           "    display.\n\n");
+    ErrorF("    -inputfrom dummy specifies no input.\n");
+    ErrorF("    -inputfrom local specifies the use of a raw keyboard and\n"
+           "    mouse:\n"
+           "        -inputfrom local,kbd,ps2 will use a ps2 mouse\n"
+           "        -inputfrom local,kbd,ms  will use a serial mouse\n");
 }
 
 CARD32 GetTimeInMillis(void)
