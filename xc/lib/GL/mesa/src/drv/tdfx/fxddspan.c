@@ -953,13 +953,11 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             const GLuint *src32 = (const GLuint *) info.lfbPtr
                 + (winY - y) * srcStride + (winX + x);
             GLuint i;
-	    GLuint *color = (GLuint*)rgba;
-	    MEMCPY(color, src32, n * 4);
+	    MEMCPY(rgba, src32, n * 4);
             for (i = 0; i < n; i++) {
-                const GLuint p = *color;
-                *color++ = ((p & 0x00ff0000) >> 16) |
-                            (p & 0xff00ff00)        |
-                           ((p & 0x000000ff) << 16);
+		rgba[i][0] ^= rgba[i][2];
+		rgba[i][2] ^= rgba[i][0];
+		rgba[i][0] ^= rgba[i][2];
             }
         }
         else {
@@ -968,13 +966,11 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             const GLuint *src32 = (const GLuint *) info.lfbPtr
                 + (winY - y) * srcStride + (winX + x);
             GLuint i;
-	    GLuint *color = (GLuint*)rgba;
-	    MEMCPY(color, src32, n * 4);
+	    MEMCPY(rgba, src32, n * 4);
             for (i = 0; i < n; i++) {
-                const GLuint p = *color;
-                *color++ = ((p & 0x00ff0000) >> 16) |
-                            (p & 0xff00ff00)        |
-                           ((p & 0x000000ff) << 16);
+		rgba[i][0] ^= rgba[i][2];
+		rgba[i][2] ^= rgba[i][0];
+		rgba[i][0] ^= rgba[i][2];
             }
         }
         grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
