@@ -218,8 +218,32 @@ typedef struct {
     unsigned long     agpOffset;
     drmHandle         agpHandle;        /* Handle from drmAddMap   */
     unsigned char     *AGP;	        /* Map */
+
+    int               CCEMode;
+    int               CCEFifoSize;
+
+    unsigned long     ringStart;
+    int               ringSize;
+    int               ringWrite;
+    unsigned long     ringReadOffset;
+
+    unsigned long     backOffset;
+    unsigned long     depthOffset;
+    unsigned long     textureOffset;
+    int               textureSize;
 #endif
 } R128InfoRec, *R128InfoPtr;
+
+#define R128WaitForFifo(pScrn, entries)                                      \
+do {                                                                         \
+    if (info->fifo_slots < entries) R128WaitForFifoFunction(pScrn, entries); \
+    info->fifo_slots -= entries;                                             \
+} while (0)
+
+extern void        R128WaitForFifoFunction(ScrnInfoPtr pScrn, int entries);
+extern void        R128WaitForIdle(ScrnInfoPtr pScrn);
+extern void        R128EngineReset(ScrnInfoPtr pScrn);
+extern void        R128EngineFlush(ScrnInfoPtr pScrn);
 
 extern int         INPLL(ScrnInfoPtr pScrn, int addr);
 extern void        R128WaitForVerticalSync(ScrnInfoPtr pScrn);
@@ -231,6 +255,7 @@ extern Bool        R128CursorInit(ScreenPtr pScreen);
 extern Bool        R128DRIScreenInit(ScreenPtr pScreen);
 extern void        R128DRICloseScreen(ScreenPtr pScreen);
 extern Bool        R128DRIFinishScreenInit(ScreenPtr pScreen);
+extern void        R128DRICCEInit(ScrnInfoPtr pScrn);
 extern void        R128LostContext(ScreenPtr pScreen);
 extern void        R128SwapContextPrivate(ScreenPtr pScreen);
 #endif

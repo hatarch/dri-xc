@@ -40,12 +40,29 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 typedef struct {
-				/* FIXME: this has been kludged up just
-                                   enough to do an AGP test case... */
     drmHandle     registerHandle;
     drmSize       registerSize;
     drmHandle     agpHandle;
     drmSize       agpSize;
+
+    int           deviceID;
+    int           width;
+    int           height;
+    int           depth;
+    int           bpp;
+
+    unsigned long backOffset;
+    unsigned long depthOffset;
+    unsigned long textureOffset;
+    int           textureSize;
+
+    int           CCEMode;
+    int           CCEFifoSize;
+
+    unsigned long ringStart;
+    int           ringSize;
+    int           ringWrite;
+    unsigned long ringReadOffset;
 } R128DRIRec, *R128DRIPtr;
 
 #endif

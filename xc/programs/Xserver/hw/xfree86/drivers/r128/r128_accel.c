@@ -134,7 +134,7 @@ static struct {
 };
 
 /* Flush all dirty data in the Pixel Cache to memory. */
-static void R128EngineFlush(ScrnInfoPtr pScrn)
+void R128EngineFlush(ScrnInfoPtr pScrn)
 {
     unsigned char *R128MMIO = R128PTR(pScrn)->MMIO;
     int           i;
@@ -146,7 +146,7 @@ static void R128EngineFlush(ScrnInfoPtr pScrn)
 }
 
 /* Reset graphics card to known state. */
-static void R128EngineReset(ScrnInfoPtr pScrn)
+void R128EngineReset(ScrnInfoPtr pScrn)
 {
     unsigned char *R128MMIO = R128PTR(pScrn)->MMIO;
     CARD32        clock_cntl_index;
@@ -172,15 +172,9 @@ static void R128EngineReset(ScrnInfoPtr pScrn)
     OUTREG(R128_GEN_RESET_CNTL,   gen_reset_cntl);
 }
 
-#define R128WaitForFifo(pScrn, entries)                                      \
-do {                                                                         \
-    if (info->fifo_slots < entries) R128WaitForFifoFunction(pScrn, entries); \
-    info->fifo_slots -= entries;                                             \
-} while (0)
-
 /* The FIFO has 64 slots.  This routines waits until at least `entries' of
    these slots are empty. */
-static void R128WaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
+void R128WaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
 {
     R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
@@ -204,7 +198,7 @@ static void R128WaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
 /* Wait for the graphics engine to be completely idle: the FIFO has
    drained, the Pixel Cache is flushed, and the engine is idle.  This is a
    standard "sync" function that will make the hardware "quiescent". */
-static void R128WaitForIdle(ScrnInfoPtr pScrn)
+void R128WaitForIdle(ScrnInfoPtr pScrn)
 {
     unsigned char *R128MMIO = R128PTR(pScrn)->MMIO;
     int           i;
@@ -1069,5 +1063,10 @@ Bool R128AccelInit(ScreenPtr pScreen)
 #endif
     
     R128EngineInit(pScrn);
+
+#ifdef XF86DRI
+    R128DRICCEInit(pScrn);
+#endif
+
     return XAAInit(pScreen, a);
 }

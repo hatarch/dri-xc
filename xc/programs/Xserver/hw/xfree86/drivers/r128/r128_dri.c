@@ -87,6 +87,54 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128.h"
 #include "r128_reg.h"
 
+#define R128_WATERMARK_L      16
+#define R128_WATERMARK_M       8
+#define R128_WATERMARK_N       8
+#define R128_WATERMARK_K     128
+
+static int CCEFifoSlots = 0;
+
+#define R128CCEWaitForFifo(pScrn, entries)                                   \
+do {                                                                         \
+    if (CCEFifoSlots < entries) R128WaitForFifoFunction(pScrn, entries);     \
+    CCEFifoSlots -= entries;                                                 \
+} while (0)
+
+static void R128CCEWaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
+{
+    R128InfoPtr    info     = R128PTR(pScrn);
+    unsigned char *R128MMIO = info->MMIO;
+    int            i;
+
+    for (;;) {
+	for (i = 0; i < R128_TIMEOUT; i++) {
+	    CCEFifoSlots = INREG(R128_PM4_STAT) & R128_PM4_FIFOCNT_MASK;
+	    if (CCEFifoSlots >= entries) return;
+	}
+	R128EngineReset(pScrn);
+    }
+}
+
+static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
+{
+    R128InfoPtr    info     = R128PTR(pScrn);
+    unsigned char *R128MMIO = info->MMIO;
+    int            i;
+
+    R128CCEWaitForFifoFunction(pScrn, info->CCEFifoSize);
+
+    for (;;) {
+	for (i = 0; i < R128_TIMEOUT; i++) {
+	    if (!(INREG(R128_PM4_STAT)
+		  & (R128_PM4_BUSY | R128_PM4_GUI_ACTIVE))) {
+		R128EngineFlush(pScrn);
+		return;
+	    }
+	}
+	R128EngineReset(pScrn);
+    }
+}
+
 				/* FIXME: this routine is from tdfx */
 static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 {
@@ -187,6 +235,14 @@ void R128LostContext(ScreenPtr pScreen)
 
 void R128SwapContextPrivate(ScreenPtr pScreen)
 {
+    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+    unsigned char *R128MMIO = R128PTR(pScrn)->MMIO;
+
+    R128CCEWaitForIdle(pScrn);
+    OUTREGP(R128_PM4_BUFFER_DL_WPTR,
+	    R128_PM4_BUFFER_DL_DONE, ~R128_PM4_BUFFER_DL_DONE);
+    OUTREG(R128_PM4_MICRO_CNTL, 0);
+    OUTREG(R128_PM4_BUFFER_CNTL, R128_PM4_NONPM4);
 }
 
 static void R128DRISwapContext(ScreenPtr pScreen, DRISyncType syncType, 
@@ -244,7 +300,7 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
 	return FALSE;
     }
 
-    pR128->agpSize = 16 * 1024;	/* FIXME -- arbitrary */
+    pR128->agpSize = 4 * 1024 * 1024;	/* FIXME -- arbitrary */
     if ((ret = drmAgpAlloc(pR128->drmFD,
 			   pR128->agpSize, &pR128->agpMemHandle)) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Out of memory (%d)\n", ret);
@@ -300,6 +356,109 @@ static Bool R128DRIMapInit(R128InfoPtr pR128, ScreenPtr pScreen)
     return TRUE;
 }
 
+static void R128DRILoadMicrocode(ScrnInfoPtr pScrn)
+{
+    unsigned char *R128MMIO = R128PTR(pScrn)->MMIO;
+    int            i;
+    unsigned long  R128Microcode[] = {
+	/* Tedz Special Microcode */
+    0, 276838400, 0, 268449792, 2, 142, 2, 145, 0, 1076765731, 0, 1617039951,
+    0, 774592877, 0, 1987540286, 0, 2307490946U, 0, 599558925, 0, 589505315, 0,
+    596487092, 0, 589505315, 1, 11544576, 1, 206848, 1, 311296, 1, 198656, 2,
+    912273422, 11, 262144, 0, 0, 1, 33559837, 1, 7438, 1, 14809, 1, 6615, 12,
+    28, 1, 6614, 12, 28, 2, 23, 11, 18874368, 0, 16790922, 1, 409600, 9, 30, 1,
+    147854772, 16, 420483072, 3, 8192, 0, 10240, 1, 198656, 1, 15630, 1, 51200,
+    10, 34858, 9, 42, 1, 33559823, 2, 10276, 1, 15717, 1, 15718, 2, 43, 1,
+    15936948, 1, 570480831, 1, 14715071, 12, 322123831, 1, 33953125, 12, 55, 1,
+    33559908, 1, 15718, 2, 46, 4, 2099258, 1, 526336, 1, 442623, 4, 4194365, 1,
+    509952, 1, 459007, 3, 0, 12, 92, 2, 46, 12, 176, 1, 15734, 1, 206848, 1,
+    18432, 1, 133120, 1, 100670734, 1, 149504, 1, 165888, 1, 15975928, 1,
+    1048576, 6, 3145806, 1, 15715, 16, 2150645232U, 2, 268449859, 2, 10307, 12,
+    176, 1, 15734, 1, 15735, 1, 15630, 1, 15631, 1, 5253120, 6, 3145810, 16,
+    2150645232U, 1, 15864, 2, 82, 1, 343310, 1, 1064207, 2, 3145813, 1, 15728,
+    1, 7817, 1, 15729, 3, 15730, 12, 92, 2, 98, 1, 16168, 1, 16167, 1, 16002,
+    1, 16008, 1, 15974, 1, 15975, 1, 15990, 1, 15976, 1, 15977, 1, 15980, 0,
+    15981, 1, 10240, 1, 5253120, 1, 15720, 1, 198656, 6, 110, 1, 180224, 1,
+    103824738, 2, 112, 2, 3145839, 0, 536885440, 1, 114880, 14, 125, 12,
+    206975, 1, 33559995, 12, 198784, 0, 33570236, 1, 15803, 0, 15804, 3,
+    294912, 1, 294912, 3, 442370, 1, 11544576, 0, 811612160, 1, 12593152, 1,
+    11536384, 1, 14024704, 7, 310382726, 0, 10240, 1, 14796, 1, 14797, 1,
+    14793, 1, 14794, 0, 14795, 1, 268679168, 1, 9437184, 1, 268449792, 1,
+    198656, 1, 9452827, 1, 1075854602, 1, 1075854603, 1, 557056, 1, 114880, 14,
+    159, 12, 198784, 1, 1109409213, 12, 198783, 1, 1107312059, 12, 198784, 1,
+    1109409212, 2, 162, 1, 1075854781, 1, 1073757627, 1, 1075854780, 1, 540672,
+    1, 10485760, 6, 3145894, 16, 274741248, 9, 168, 3, 4194304, 3, 4209949, 0,
+    0, 0, 256, 14, 174, 1, 114857, 1, 33560007, 12, 176, 0, 10240, 1, 114858,
+    1, 33560018, 1, 114857, 3, 33560007, 1, 16008, 1, 114874, 1, 33560360, 1,
+    114875, 1, 33560154, 0, 15963, 0, 256, 0, 4096, 1, 409611, 9, 188, 0,
+    10240, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0
+    };
+
+    R128WaitForIdle(pScrn);
+
+    OUTREG(R128_PM4_MICROCODE_ADDR, 0);
+    for (i = 0; i < 256; i += 1) {
+        OUTREG(R128_PM4_MICROCODE_DATAH, R128Microcode[i*2]);
+        OUTREG(R128_PM4_MICROCODE_DATAL, R128Microcode[i*2 + 1]);
+    }
+}
+
+void R128DRICCEInit(ScrnInfoPtr pScrn)
+{
+    R128InfoPtr    info     = R128PTR(pScrn);
+    unsigned char *R128MMIO = info->MMIO;
+    unsigned long  addr;
+
+				/* Initialize the CCE ring buffer */
+    info->ringStart      = 0;
+    info->ringSize       = 8192; /* FIXME */
+    info->ringWrite      = 0;
+    info->ringReadOffset = 8192; /* FIXME */
+
+    info->CCEMode        = R128_PM4_192_DWORD_CCE_PIO; /* FIXME */
+    info->CCEFifoSize    = 192; /* FIXME */
+
+				/* The manual (p. 2) says this address is
+                                   in "VM space".  This means it's an
+                                   offset from the start of AGP space. */
+    OUTREG(R128_PM4_BUFFER_OFFSET, info->ringStart | 0x02000000);
+
+    OUTREG(R128_PM4_BUFFER_DL_WPTR, 0);
+    OUTREG(R128_PM4_BUFFER_DL_RPTR, 0);
+
+				/* DL_RPTR_ADDR is a physical address.
+                                   This should probably be in the SAREA. */
+    *(volatile long unsigned *)(info->AGP + info->ringReadOffset) = 0;
+    OUTREG(R128_PM4_BUFFER_DL_RPTR_ADDR, (info->agpHandle
+					  + info->ringReadOffset));
+
+				/* Set watermark control */
+    OUTREG(R128_PM4_BUFFER_WM_CNTL,
+	   ((R128_WATERMARK_L/4) << R128_WMA_SHIFT)
+	   | ((R128_WATERMARK_M/4) << R128_WMB_SHIFT)
+	   | ((R128_WATERMARK_N/4) << R128_WMC_SHIFT)
+	   | ((R128_WATERMARK_K/64) << R128_WB_WM_SHIFT));
+
+#if 1
+    addr = INREG(R128_PM4_BUFFER_ADDR);	/* Force read.  Why?  Because it's
+                                           in the examples... */
+#endif
+    
+    R128CCEWaitForIdle(pScrn);
+
+				/* Turn on bus mastering */
+    OUTREGP(R128_BUS_CNTL, 0, ~R128_BUS_MASTER_DIS);
+
+				/* Make sure the CCE is off for the X server */
+    OUTREG(R128_PM4_MICRO_CNTL, 0);
+    OUTREG(R128_PM4_BUFFER_CNTL, R128_PM4_NONPM4);
+}
+
 Bool R128DRIScreenInit(ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
@@ -323,7 +482,8 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->ddxDriverPatchVersion      = R128_VERSION_PATCH;
     pDRIInfo->frameBufferPhysicalAddress = pR128->LinearAddr;
     pDRIInfo->frameBufferSize            = pR128->FbMapSize;
-    pDRIInfo->frameBufferStride          = pR128->pitch; /* FIXME? */
+    pDRIInfo->frameBufferStride          = (pScrn->displayWidth/8
+					    * pR128->pixel_bytes);
     pDRIInfo->ddxDrawableTableEntry      = R128_MAX_DRAWABLES;
     pDRIInfo->maxDrawableTableEntry      = (SAREA_MAX_DRAWABLES
 					    < R128_MAX_DRAWABLES
@@ -394,6 +554,17 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Visual configs initialized\n" );
+
+				/* Load the CCE Microcode */
+    R128DRILoadMicrocode(pScrn);
+    
+				/* Reset the Graphics Engine */
+    R128EngineReset(pScrn);
+    
+#if 0 /* This is done in R128AccelInit() */
+				/* Initialize CCE */
+    R128DRICCEInit(pScrn);
+#endif
     
     return TRUE;
 }
@@ -451,6 +622,25 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->agpHandle      = pR128->agpHandle;
     pR128DRI->agpSize        = pR128->agpSize;
     
+    pR128DRI->deviceID       = pR128->Chipset;
+    pR128DRI->width          = pScrn->virtualX;
+    pR128DRI->height         = pScrn->virtualY;
+    pR128DRI->depth          = pScrn->depth;
+    pR128DRI->bpp            = pScrn->bitsPerPixel;
+
+    pR128DRI->backOffset     = pR128->backOffset;
+    pR128DRI->depthOffset    = pR128->depthOffset;
+    pR128DRI->textureOffset  = pR128->textureOffset;
+    pR128DRI->textureSize    = pR128->textureSize;
+
+    pR128DRI->CCEMode        = pR128->CCEMode;
+    pR128DRI->CCEFifoSize    = pR128->CCEFifoSize;
+
+    pR128DRI->ringStart      = pR128->ringStart;
+    pR128DRI->ringSize       = pR128->ringSize;
+    pR128DRI->ringWrite      = pR128->ringWrite;
+    pR128DRI->ringReadOffset = pR128->ringReadOffset;
+
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "0x%08lx %d\n",
 	       pR128DRI->registerHandle, pR128DRI->registerSize);
     return DRIFinishScreenInit(pScreen);
