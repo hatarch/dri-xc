@@ -21,30 +21,21 @@
 #include <sys/ioctl.h>
 
 static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
-				int x1, int y1, int x2, int y2, 
-				unsigned long dest, unsigned int maccess)
+				unsigned long dest, 
+				int length)
 {
-#if 0
    int retcode;
    drm_mga_iload_t iload;
    drmBufPtr buf = mmesa->iload_buffer;
    
    iload.idx = buf->idx;
    iload.destOrg = dest;	
-   iload.mAccess = maccess;
-   iload.pitch = x2 - x1;
-   iload.texture.x1 = x1;
-   iload.texture.y1 = y1;
-   iload.texture.x2 = x2;
-   iload.texture.y2 = y2;
+   iload.length = length;
+/*   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL) */
+         fprintf(stderr, "Fred\n");
 
-   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-      fprintf(stderr, "DRM_IOCTL_MGA_ILOAD idx %d dst %x maccess %x %d,%d-%d,%d\n",
-	   iload.idx, iload.destOrg, iload.mAccess, 
-	   iload.texture.x1,
-	   iload.texture.y1,
-	   iload.texture.x2,
-	   iload.texture.y2);
+      fprintf(stderr, "DRM_IOCTL_MGA_ILOAD idx %d dst %x length %d\n",
+	   iload.idx, iload.destOrg, iload.length);
 	   
    
    if ((retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_ILOAD, &iload))) {
@@ -53,9 +44,9 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
    }
 
    mmesa->iload_buffer = 0;
-   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
+/*   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL) */
       fprintf(stderr, "finished iload dma put\n");
-#endif
+
 }
 
 int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags )
@@ -531,22 +522,19 @@ mgaUI32 *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords )
 
 
 void mgaFireILoadLocked( mgaContextPtr mmesa, 
-			 GLuint x, GLuint y, GLuint width, GLuint height, 
-			 GLuint offset, GLuint maccess )
+			 GLuint offset, GLuint length )
 {
    if (!mmesa->iload_buffer) {
       fprintf(stderr, "mgaFireILoad: no buffer\n");
       return;
    }
 
-   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
       fprintf(stderr, 
-	      "mgaFireILoad idx %d: %d,%d %dx%d ofs 0x%x maccess 0x%x\n",
-	      mmesa->iload_buffer->idx, 
-	      (int)x, (int)y, (int)width, (int)height, 
-	      (int)offset, (int)maccess );
+	      "mgaFireILoad idx %d ofs 0x%x length %d\n",
+	      mmesa->iload_buffer->idx,
+	      (int)offset, (int)length );
 
-   mga_iload_dma_ioctl( mmesa, x, y, x+width, y+height, offset, maccess );
+   mga_iload_dma_ioctl( mmesa, offset, length );
 }
 
 void mgaGetILoadBufferLocked( mgaContextPtr mmesa )
@@ -572,8 +560,9 @@ static void mgaDDFlush( GLcontext *ctx )
     * has actually been sent and processed by the hardware.
     */
    if (GET_DISPATCH_AGE( mmesa ) < mmesa->sarea->last_enqueue) {
-      
+      LOCK_HARDWARE( mmesa );
       mgaUpdateLock( mmesa, DRM_LOCK_FLUSH );
+      UNLOCK_HARDWARE( mmesa );
    }
 }
 
