@@ -102,6 +102,12 @@ static void MGANAME(SetupForDashedLine)(ScrnInfoPtr pScrn, int fg, int bg,
 static void MGANAME(SubsequentDashedTwoPointLine)(ScrnInfoPtr pScrn,
 				int x1, int y1, int x2, int y2, 
 				int flags, int phase);
+void MGANAME(RestoreAccelState)(ScrnInfoPtr pScrn);
+#if PSZ == 8
+void Mga16RestoreAccelState(ScrnInfoPtr pScrn);
+void Mga24RestoreAccelState(ScrnInfoPtr pScrn);
+void Mga32RestoreAccelState(ScrnInfoPtr pScrn);
+#endif
 
 #ifdef XF86DRI
 void MGANAME(DRIInitBuffers)(WindowPtr pWin, 
@@ -127,7 +133,6 @@ extern void MGAValidatePolyArc(GCPtr, unsigned long, DrawablePtr);
 extern void MGAValidatePolyPoint(GCPtr, unsigned long, DrawablePtr);
 extern void MGAFillCacheBltRects(ScrnInfoPtr, int, unsigned int, int, BoxPtr,
 				int, int, XAACacheInfoPtr);
-extern void MGARestoreAccelState(ScrnInfoPtr pScrn);
 
 Bool
 MGANAME(AccelInit)(ScreenPtr pScreen) 
@@ -406,7 +411,7 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
 		shared_accel = TRUE;
 	}
 	if(shared_accel == TRUE)
-	    infoPtr->RestoreAccelState = MGARestoreAccelState;
+	    infoPtr->RestoreAccelState = MGANAME(RestoreAccelState);
     }
 
     return(XAAInit(pScreen, infoPtr));
@@ -417,6 +422,38 @@ MGANAME(InitSolidFillRectFuncs)(MGAPtr pMga)
 {
     pMga->SetupForSolidFill = MGANAME(SetupForSolidFill);
     pMga->SubsequentSolidFillRect = MGANAME(SubsequentSolidFillRect);
+}
+
+/* Support for multiscreen */
+void 
+MGANAME(RestoreAccelState)(ScrnInfoPtr pScrn)
+{
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGAFBLayout *pLayout = &pMga->CurrentLayout;
+   CARD32 tmp;
+
+   MGAStormSync(pScrn);
+   WAITFIFO(12);
+   pMga->SrcOrg = 0;
+   OUTREG(MGAREG_MACCESS, pMga->MAccess);
+   OUTREG(MGAREG_PITCH, pLayout->displayWidth);
+   OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
+   tmp = pMga->PlaneMask;
+   pMga->PlaneMask = ~tmp;
+   SET_PLANEMASK(tmp);
+   tmp = pMga->BgColor;
+   pMga->BgColor = ~tmp;
+   SET_BACKGROUND(tmp);
+   tmp = pMga->FgColor;
+   pMga->FgColor = ~tmp;
+   SET_FOREGROUND(tmp);
+   OUTREG(MGAREG_SRCORG, pMga->realSrcOrg);
+   OUTREG(MGAREG_DSTORG, pMga->DstOrg);
+   OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
+   OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
+   OUTREG(MGAREG_YTOP, 0x00000000);    /* minPixelPointer */
+   OUTREG(MGAREG_YBOT, 0x007FFFFF);    /* maxPixelPointer */   
+   pMga->AccelFlags &= ~CLIPPER_ON;
 }
 
 #if PSZ == 8
@@ -497,20 +534,24 @@ MGAStormEngineInit(ScrnInfoPtr pScrn)
     switch( pLayout->bitsPerPixel )
     {
     case 8:
+	pMga->RestoreAccelState = Mga8RestoreAccelState;
         break;
     case 16:
         maccess |= 1;
 	if(pLayout->depth == 15)
 	   maccess |= (1 << 31);
 	Mga16InitSolidFillRectFuncs(pMga);
+	pMga->RestoreAccelState = Mga16RestoreAccelState;
         break;
     case 24:
         maccess |= 3;
 	Mga24InitSolidFillRectFuncs(pMga);
+	pMga->RestoreAccelState = Mga24RestoreAccelState;
         break;
     case 32:
         maccess |= 2;
 	Mga32InitSolidFillRectFuncs(pMga);
+	pMga->RestoreAccelState = Mga32RestoreAccelState;
         break;
     }
     
@@ -555,7 +596,6 @@ MGAStormEngineInit(ScrnInfoPtr pScrn)
     }
     xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
 
-    pMga->RestoreAccelState = MGARestoreAccelState;
 }
 
 void MGASetClippingRectangle(
@@ -584,31 +624,6 @@ void MGADisableClipping(ScrnInfoPtr pScrn)
     OUTREG(MGAREG_YTOP, 0x00000000);        /* minPixelPointer */ 
     OUTREG(MGAREG_YBOT, 0x007FFFFF);        /* maxPixelPointer */ 
     pMga->AccelFlags &= ~CLIPPER_ON;
-}
-
-/* Support for multiscreen */
-void 
-MGARestoreAccelState(ScrnInfoPtr pScrn)
-{
-   MGAPtr pMga = MGAPTR(pScrn);
-   MGAFBLayout *pLayout = &pMga->CurrentLayout;
-
-   MGAStormSync(pScrn);
-   WAITFIFO(12);
-   pMga->SrcOrg = 0;
-   OUTREG(MGAREG_MACCESS, pMga->MAccess);
-   OUTREG(MGAREG_PITCH, pLayout->displayWidth);
-   OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
-   OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
-   OUTREG(MGAREG_BCOL, pMga->BgColor);
-   OUTREG(MGAREG_FCOL, pMga->FgColor);
-   OUTREG(MGAREG_SRCORG, pMga->realSrcOrg);
-   OUTREG(MGAREG_DSTORG, pMga->DstOrg);
-   OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
-   OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
-   OUTREG(MGAREG_YTOP, 0x00000000);    /* minPixelPointer */
-   OUTREG(MGAREG_YBOT, 0x007FFFFF);    /* maxPixelPointer */   
-   pMga->AccelFlags &= ~CLIPPER_ON;
 }
 
 #endif

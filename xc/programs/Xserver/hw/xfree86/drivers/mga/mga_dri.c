@@ -851,7 +851,7 @@ mgaGetQuiescence_shared( ScrnInfoPtr pScrn )
    
    if (pMgaEnt->directRenderingEnabled) {
       MgaLockUpdate(pMgaEnt->pScrn_1, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH));
-      MGARestoreAccelState(pScrn);
+      pMga->RestoreAccelState(pScrn);
       xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
    }
 }

@@ -79,24 +79,7 @@
 #include "xf86RAC.h"
 #include "vbe.h"
 
-/* The G400 second head has some problems when fb is used. */
-#define USE_CFB
-
-#ifdef USE_CFB
-/*
- * If using cfb, cfb.h is required.  Select the others for the bpp values
- * the driver supports.
- */
-#define PSZ 8	/* needed for cfb.h */
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
-#include "cfb24_32.h"
-#else
 #include "fb.h"
-#endif
 #include "cfb8_32.h"
 
 
@@ -273,23 +256,14 @@ static const char *vgahwSymbols[] = {
 };
 
 static const char *cfbSymbols[] = {
-#ifdef USE_CFB
-    "cfbScreenInit",
-    "cfb16ScreenInit",
-    "cfb24ScreenInit",
-    "cfb32ScreenInit",
-    "cfb24_32ScreenInit",
-#endif
     "cfb8_32ScreenInit",
     NULL
 };
 
-#ifndef USE_CFB
 static const char *fbSymbols[] = {
     "fbScreenInit",
     NULL
 };
-#endif
 
 static const char *xf8_32bppSymbols[] = {
     "xf86Overlay8Plus32Init",
@@ -458,9 +432,7 @@ mgaSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 			  xf8_32bppSymbols, ramdacSymbols,
 			  ddcSymbols, i2cSymbols, shadowSymbols,
 			  fbdevHWSymbols, vbeSymbols,
-#ifndef USE_CFB
 			  fbSymbols,
-#endif
 #ifdef XF86DRI 
 			  drmSymbols, driSymbols,
 #endif
@@ -1138,9 +1110,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     double real;
     int bytesPerPixel;
     ClockRangePtr clockRanges;
-#ifdef USE_CFB
-    char *mod = NULL;
-#endif
     const char *reqSym = NULL;
     const char *s;
     int flags24;
@@ -2220,43 +2189,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
      */
 
 
-#ifdef USE_CFB
-    /* Load bpp-specific modules */
-    switch (pScrn->bitsPerPixel) {
-    case 8:
-	mod = "cfb";
-	reqSym = "cfbScreenInit";
-	break;
-    case 16:
-	mod = "cfb16";
-	reqSym = "cfb16ScreenInit";
-	break;
-    case 24:
-	if (pix24bpp == 24) {
-	    mod = "cfb24";
-	    reqSym = "cfb24ScreenInit";
-	} else {
-	    mod = "xf24_32bpp";
-	    reqSym = "cfb24_32ScreenInit";
-	}
-	break;
-    case 32:
-	if (pMga->Overlay8Plus24) {
-	    mod = "xf8_32bpp";
-	    reqSym = "cfb8_32ScreenInit";
-	    xf86LoaderReqSymLists(xf8_32bppSymbols, NULL);
-	} else {
-	    mod = "cfb32";
-	    reqSym = "cfb32ScreenInit";
-	    
-	}
-	break;
-    }
-    if (mod && xf86LoadSubModule(pScrn, mod) == NULL) {
-	MGAFreeRec(pScrn);
-	return FALSE;
-    }
-#else
     /* Load the required framebuffer */
     if (pMga->Overlay8Plus24) {
 	if (!xf86LoadSubModule(pScrn, "xf8_32bpp")) {
@@ -2271,7 +2203,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	}
 	reqSym = "fbScreenInit";
     }
-#endif
     xf86LoaderReqSymbols(reqSym, NULL);
 
 
@@ -2896,52 +2827,6 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #endif
      
    
-#ifdef USE_CFB
-    switch (pScrn->bitsPerPixel) {
-    case 8:
-	ret = cfbScreenInit(pScreen, FBStart,
-			width, height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
-    case 16:
-	ret = cfb16ScreenInit(pScreen, FBStart,
-			width, height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
-    case 24:
-	if (pix24bpp == 24)
-	    ret = cfb24ScreenInit(pScreen, FBStart,
-			width, height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	else
-	    ret = cfb24_32ScreenInit(pScreen, FBStart,
-			width, height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
-    case 32:
-	if(pMga->Overlay8Plus24)
-	    ret = cfb8_32ScreenInit(pScreen, FBStart,
-			width, height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	else 
-	    ret = cfb32ScreenInit(pScreen, FBStart,
-			width, height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
-    default:
-	xf86DrvMsg(scrnIndex, X_ERROR,
-		   "Internal error: invalid bpp (%d) in MGAScreenInit\n",
-		   pScrn->bitsPerPixel);
-	ret = FALSE;
-	break;
-    }
-#else
     if (pMga->Overlay8Plus24) {
 	ret = cfb8_32ScreenInit(pScreen, FBStart,
 			width, height,
@@ -2952,7 +2837,6 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			   pScrn->xDpi, pScrn->yDpi,
 			   displayWidth, pScrn->bitsPerPixel);
     }
-#endif
 
     if (!ret)
 	return FALSE;

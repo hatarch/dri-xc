@@ -88,6 +88,7 @@ static void MGABlockHandler(int screenNum,
 {
    ScreenPtr pScreen = screenInfo.screens[screenNum];
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   MGAPtr pMga = MGAPTR(pScrn);
    /*DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);*/
    MGASAREAPtr sa = (MGASAREAPtr)DRIGetSAREAPrivate( pScreen );
 
@@ -183,7 +184,7 @@ static void MGABlockHandler(int screenNum,
  finished:
    if (xf86IsEntityShared(pScrn->entityList[0])) {
       /* Restore to first screen */
-      MGARestoreAccelState(pScrn);
+      pMga->RestoreAccelState(pScrn);
       xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
    }
 
