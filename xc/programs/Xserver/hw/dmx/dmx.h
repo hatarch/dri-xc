@@ -125,7 +125,9 @@ typedef struct _DMXScreenInfo {
     /* Original screen saver timeout */
     int           savedTimeout;
 
+    /* XSync and statistics */
     DMXStatInfo   *stat;
+    Bool          needsSync;
 
     CloseScreenProcPtr             CloseScreen;
     SaveScreenProcPtr              SaveScreen;
@@ -171,7 +173,6 @@ extern DMXScreenInfo   *dmxScreens;
 extern int              dmxShadowFB;
 extern XErrorEvent      dmxLastErrorEvent;
 extern Bool             dmxErrorOccurred;
-extern void             dmxSync(DMXScreenInfo *dmxScreen);
 
 #define DMX_WRAP(_entry, _newfunc, _saved, _actual)			\
 do {									\

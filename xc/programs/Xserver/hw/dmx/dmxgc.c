@@ -33,6 +33,7 @@
  */
 
 #include "dmx.h"
+#include "dmxsync.h"
 #include "dmxgc.h"
 #include "dmxgcops.h"
 #include "dmxpixmap.h"
@@ -229,7 +230,7 @@ void dmxChangeGC(GCPtr pGC, unsigned long mask)
 
     if (mask) {
 	XChangeGC(dmxScreen->display, pGCPriv->gc, mask, &v);
-	dmxSync(dmxScreen);
+	dmxSync(dmxScreen, False);
     }
 
     DMX_GC_FUNC_EPILOGUE(pGC);

@@ -37,8 +37,10 @@
 
 #define DMX_STAT_LENGTH     10  /* number of events for moving average */
 #define DMX_STAT_INTERVAL 1000  /* msec between printouts */
-#define DMX_STAT_BINS        7  /* number of bins */
+#define DMX_STAT_BINS        6  /* number of bins */
+#define DMX_STAT_BIN0      100  /* us for bin[0] */
 
+extern int         dmxStatInterval; /* Only for dmxstat.c and dmxsync.c */
 extern void        dmxStatActivate(const char *interval, const char *displays);
 extern DMXStatInfo *dmxStatAlloc(void);
 extern void        dmxStatFree(DMXStatInfo *);

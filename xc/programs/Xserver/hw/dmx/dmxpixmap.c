@@ -33,6 +33,7 @@
  */
 
 #include "dmx.h"
+#include "dmxsync.h"
 #include "dmxpixmap.h"
 
 #include "pixmapstr.h"
@@ -92,7 +93,7 @@ PixmapPtr dmxCreatePixmap(ScreenPtr pScreen, int width, int height, int depth)
 	pPixPriv->pixmap = XCreatePixmap(dmxScreen->display,
 					 dmxScreen->window,
 					 width, height, depth);
-	dmxSync(dmxScreen);
+	dmxSync(dmxScreen, False);
     } else {
 	pPixPriv->pixmap = (Pixmap)0;
     }
@@ -120,7 +121,7 @@ Bool dmxDestroyPixmap(PixmapPtr pPixmap)
 	return TRUE;
     if (pPixPriv->pixmap) {
 	XFreePixmap(dmxScreen->display, pPixPriv->pixmap);
-	dmxSync(dmxScreen);
+	dmxSync(dmxScreen, False);
     }
     xfree(pPixmap);
 
@@ -185,6 +186,6 @@ RegionPtr dmxBitmapToRegion(PixmapPtr pPixmap)
 
     REGION_VALIDATE(pScreen, pReg, &overlap);
 
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
     return(pReg);
 }

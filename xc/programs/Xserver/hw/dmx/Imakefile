@@ -22,6 +22,7 @@ SRCS =	dmxinit.c \
 	dmxcb.c \
 	dmxprop.c \
 	dmxstat.c \
+	dmxsync.c \
 	stubs.c \
 	miinitext.c
 
@@ -42,6 +43,7 @@ OBJS =	dmxinit.o \
 	dmxcb.o \
 	dmxprop.o \
 	dmxstat.o \
+	dmxsync.o \
 	stubs.o \
 	miinitext.o
 

@@ -32,7 +32,6 @@
  *
  */
 
-#include <sys/time.h>
 #include "dmx.h"
 #include "dmxstat.h"
 #include "dmxlog.h"
@@ -48,9 +47,9 @@ struct _DMXStatInfo {
     unsigned long bins[DMX_STAT_BINS];
 };
 
-static OsTimerPtr dmxStatTimer;
-static int        dmxStatInterval;
+       int        dmxStatInterval;
 static int        dmxStatDisplays;
+static OsTimerPtr dmxStatTimer;
 
 /* This is only useful for intervals < about 4 sec */
 static unsigned long usec(struct timeval *stop, struct timeval *start)
@@ -103,7 +102,7 @@ void dmxStatSync(DMXScreenInfo *dmxScreen,
     if (stat->count != DMX_STAT_LENGTH) ++stat->count;
     if (++stat->pos >= DMX_STAT_LENGTH) stat->pos = 0;
     stat->usec[stat->pos] = elapsed;
-    for (i = 0, thresh = 10; i < DMX_STAT_BINS-1; i++) {
+    for (i = 0, thresh = DMX_STAT_BIN0; i < DMX_STAT_BINS-1; i++) {
         if (elapsed < thresh) {
             ++stat->bins[i];
             break;
@@ -111,12 +110,6 @@ void dmxStatSync(DMXScreenInfo *dmxScreen,
         thresh *= 10;
     }
     if (i == DMX_STAT_BINS-1) ++stat->bins[i];
-#if 0
-    if (stat->syncCount < 20) {
-        dmxLog(dmxDebug, "%lu count=%d pos=%d elapsed=%lu bin=%d\n",
-               stat->syncCount, stat->count, stat->pos, elapsed, i);
-    }
-#endif
 }
 
 static CARD32 dmxStatCallback(OsTimerPtr timer, CARD32 time, pointer arg)
@@ -132,8 +125,8 @@ static CARD32 dmxStatCallback(OsTimerPtr timer, CARD32 time, pointer arg)
 
     if (!header++ || !(header % 10)) {
         dmxLog(dmxDebug,
-               "Scr SyncCount    Sync/s   us/Sync | "
-               "  <10us  <100us    <1ms   <10ms  <100ms     <1s     >1s\n");
+               " S SyncCount  Sync/s us/Sync | "
+               "<.1ms  <1ms <10ms  <.1s   <1s   >1s\n");
     }
 
     if (dmxStatDisplays && dmxStatDisplays < limit) limit = dmxStatDisplays;
@@ -143,13 +136,13 @@ static CARD32 dmxStatCallback(OsTimerPtr timer, CARD32 time, pointer arg)
         
         if (!stat) continue;
 
-        dmxLog(dmxDebug, "%3d %9lu %9lu %9lu |",
+        dmxLog(dmxDebug, "%2d %9lu %7lu %7lu |",
                i,
                stat->syncCount,
                (stat->syncCount - stat->oldSyncCount) * 1000 / dmxStatInterval,
                avg(stat));
         for (j = 0; j < DMX_STAT_BINS; j++)
-            dmxLogCont(dmxDebug, " %7lu", stat->bins[j]);
+            dmxLogCont(dmxDebug, " %5lu", stat->bins[j]);
         dmxLogCont(dmxDebug, "\n");
 
                                 /* Reset/clear */
@@ -164,18 +157,4 @@ void dmxStatInit(void)
     if (dmxStatInterval)
         dmxStatTimer = TimerSet(NULL, 0,
                                 dmxStatInterval, dmxStatCallback, NULL);
-}
-
-void dmxSync(DMXScreenInfo *dmxScreen)
-{
-    if (!dmxStatInterval) {
-        XSync(dmxScreen->display, False);
-    } else {
-        struct timeval start, stop;
-        
-        gettimeofday(&start, 0);
-        XSync(dmxScreen->display, False);
-        gettimeofday(&stop, 0);
-        dmxStatSync(dmxScreen, &stop, &start);
-    }
 }

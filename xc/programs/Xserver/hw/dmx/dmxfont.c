@@ -33,6 +33,7 @@
  */
 
 #include "dmx.h"
+#include "dmxsync.h"
 #include "dmxfont.h"
 #include "dmxlog.h"
 
@@ -100,7 +101,7 @@ static int dmxSetFontPath(DMXScreenInfo *dmxScreen)
     dmxFontLastError = 0;
     oldErrorHandler = XSetErrorHandler(dmxFontErrorHandler);
     XSetFontPath(dmxScreen->display, fp, npaths);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
     XSetErrorHandler(oldErrorHandler);
 
     if (dmxFontLastError) {
@@ -131,7 +132,7 @@ static int dmxCheckFontPath(DMXScreenInfo *dmxScreen, int *error)
     /* Restore old font path */
     XSetFontPath(dmxScreen->display, oldFontPath, nOldPaths);
     XFreeFontPath(oldFontPath);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 
     return result;
 }
@@ -271,7 +272,7 @@ Bool dmxRealizeFont(ScreenPtr pScreen, FontPtr pFont)
     /* Restore old font path */
     XSetFontPath(dmxScreen->display, oldFontPath, nOldPaths);
     XFreeFontPath(oldFontPath);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 
     if (!pFontPriv->font[pScreen->myNum]) return FALSE;
 

@@ -35,6 +35,7 @@
  */
 
 #include "dmx.h"
+#include "dmxsync.h"
 #include "dmxcursor.h"
 #include "dmxlog.h"
 #include "dmxprop.h"
@@ -510,7 +511,7 @@ static Bool _dmxRealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
     XFreePixmap(dmxScreen->display, msk);
     XFreeGC(dmxScreen->display, gc);
 
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
     return TRUE;
 }
 

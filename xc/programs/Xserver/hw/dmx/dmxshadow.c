@@ -34,6 +34,7 @@
  */
 
 #include "dmx.h"
+#include "dmxsync.h"
 #include "dmxshadow.h"
 
 void dmxShadowUpdateProc(ScreenPtr pScreen, shadowBufPtr pBuf)
@@ -56,5 +57,5 @@ void dmxShadowUpdateProc(ScreenPtr pScreen, shadowBufPtr pBuf)
 	pbox++;
     }
 
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }

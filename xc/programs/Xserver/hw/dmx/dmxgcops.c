@@ -33,6 +33,7 @@
  */
 
 #include "dmx.h"
+#include "dmxsync.h"
 #include "dmxgc.h"
 #include "dmxgcops.h"
 #include "dmxwindow.h"
@@ -92,7 +93,7 @@ void dmxPutImage(DrawablePtr pDrawable, GCPtr pGC,
 	XPutImage(dmxScreen->display, draw, pGCPriv->gc,
 		  img, 0, 0, x, y, w, h);
 	XFree(img);
-	dmxSync(dmxScreen);
+	dmxSync(dmxScreen, False);
     } else {
 	/* Error -- this should not happen! */
     }
@@ -159,7 +160,7 @@ RegionPtr dmxCopyArea(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
 
     XCopyArea(dmxScreen->display, srcDraw, dstDraw, pGCPriv->gc,
 	      srcx, srcy, w, h, dstx, dsty);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 
     return dmxHandleBltExposures(pGC);
 }
@@ -177,7 +178,7 @@ RegionPtr dmxCopyPlane(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
 
     XCopyPlane(dmxScreen->display, srcDraw, dstDraw, pGCPriv->gc,
 	       srcx, srcy, width, height, dstx, dsty, bitPlane);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 
     return dmxHandleBltExposures(pGC);
 }
@@ -193,7 +194,7 @@ void dmxPolyPoint(DrawablePtr pDrawable, GCPtr pGC,
 
     XDrawPoints(dmxScreen->display, draw, pGCPriv->gc,
 		(XPoint *)pptInit, npt, mode);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxPolylines(DrawablePtr pDrawable, GCPtr pGC,
@@ -207,7 +208,7 @@ void dmxPolylines(DrawablePtr pDrawable, GCPtr pGC,
 
     XDrawLines(dmxScreen->display, draw, pGCPriv->gc,
 	       (XPoint *)pptInit, npt, mode);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxPolySegment(DrawablePtr pDrawable, GCPtr pGC,
@@ -221,7 +222,7 @@ void dmxPolySegment(DrawablePtr pDrawable, GCPtr pGC,
 
     XDrawSegments(dmxScreen->display, draw, pGCPriv->gc,
 		  (XSegment *)pSegs, nseg);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxPolyRectangle(DrawablePtr pDrawable, GCPtr pGC,
@@ -236,7 +237,7 @@ void dmxPolyRectangle(DrawablePtr pDrawable, GCPtr pGC,
     XDrawRectangles(dmxScreen->display, draw, pGCPriv->gc,
 		    (XRectangle *)pRects, nrects);
 
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxPolyArc(DrawablePtr pDrawable, GCPtr pGC,
@@ -250,7 +251,7 @@ void dmxPolyArc(DrawablePtr pDrawable, GCPtr pGC,
 
     XDrawArcs(dmxScreen->display, draw, pGCPriv->gc,
 	      (XArc *)parcs, narcs);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxFillPolygon(DrawablePtr pDrawable, GCPtr pGC,
@@ -264,7 +265,7 @@ void dmxFillPolygon(DrawablePtr pDrawable, GCPtr pGC,
 
     XFillPolygon(dmxScreen->display, draw, pGCPriv->gc,
 		 (XPoint *)pPts, count, shape, mode);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxPolyFillRect(DrawablePtr pDrawable, GCPtr pGC,
@@ -278,7 +279,7 @@ void dmxPolyFillRect(DrawablePtr pDrawable, GCPtr pGC,
 
     XFillRectangles(dmxScreen->display, draw, pGCPriv->gc,
 		    (XRectangle *)prectInit, nrectFill);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxPolyFillArc(DrawablePtr pDrawable, GCPtr pGC,
@@ -292,7 +293,7 @@ void dmxPolyFillArc(DrawablePtr pDrawable, GCPtr pGC,
 
     XFillArcs(dmxScreen->display, draw, pGCPriv->gc,
 	      (XArc *)parcs, narcs);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 int dmxPolyText8(DrawablePtr pDrawable, GCPtr pGC,
@@ -317,7 +318,7 @@ int dmxPolyText8(DrawablePtr pDrawable, GCPtr pGC,
     if (n != 0) {
 	XDrawString(dmxScreen->display, draw, pGCPriv->gc,
 		    x, y, chars, count);
-	dmxSync(dmxScreen);
+	dmxSync(dmxScreen, False);
     }
 
     return x+w;
@@ -346,7 +347,7 @@ int dmxPolyText16(DrawablePtr pDrawable, GCPtr pGC,
     if (n != 0) {
 	XDrawString16(dmxScreen->display, draw, pGCPriv->gc,
 		      x, y, (XChar2b *)chars, count);
-	dmxSync(dmxScreen);
+	dmxSync(dmxScreen, False);
     }
 
     return x+w;
@@ -363,7 +364,7 @@ void dmxImageText8(DrawablePtr pDrawable, GCPtr pGC,
 
     XDrawImageString(dmxScreen->display, draw, pGCPriv->gc,
 		     x, y, chars, count);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxImageText16(DrawablePtr pDrawable, GCPtr pGC,
@@ -377,7 +378,7 @@ void dmxImageText16(DrawablePtr pDrawable, GCPtr pGC,
 
     XDrawImageString16(dmxScreen->display, draw, pGCPriv->gc,
 		       x, y, (XChar2b *)chars, count);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxImageGlyphBlt(DrawablePtr pDrawable, GCPtr pGC,
@@ -436,7 +437,7 @@ void dmxGetImage(DrawablePtr pDrawable, int sx, int sy, int w, int h,
 	memmove(pdstLine, img->data, len);
 	XDestroyImage(img);
     }
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxGetSpans(DrawablePtr pDrawable, int wMax,

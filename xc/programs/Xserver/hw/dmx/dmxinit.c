@@ -39,6 +39,7 @@
 #include "globals.h"
 
 #include "dmx.h"
+#include "dmxsync.h"
 #include "dmxlog.h"
 #include "dmxinput.h"
 #include "dmxscrinit.h"
@@ -412,7 +413,9 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
      */
     dmxInitFonts();
 
+    /* Initialized things that need timer hooks */
     dmxStatInit();
+    dmxSyncInit();
 
     dmxLog(dmxInfo, "Shadow framebuffer support %s\n",
 	   dmxShadowFB ? "enabled" : "disabled");
@@ -495,6 +498,9 @@ int ddxProcessArgument(int argc, char *argv[], int i)
     } else if (!strcmp(argv[i], "-stat")) {
         if ((i += 2) < argc) dmxStatActivate(argv[i-1], argv[i]);
         return 3;
+    } else if (!strcmp(argv[i], "-syncbatch")) {
+        if (++i < argc) dmxSyncActivate(argv[i]);
+        return 3;
     }
     return 0;
 }
@@ -509,7 +515,8 @@ void ddxUseMsg(void)
     ErrorF("-config config       Select a specific configuration\n");
     ErrorF("-nomulticursor       Turn of multiple cursor support\n");
     ErrorF("-fontpath            Sets the default font path\n");
-    ErrorF("-stat int scrns      Print out performance statistics\n");
+    ErrorF("-stat inter scrns    Print out performance statistics\n");
+    ErrorF("-syncbatch inter     Set interval for XSync batching\n");
     ErrorF("\n");
     ErrorF("    If the -inputfrom string matches a -display string, then\n"
            "    input is taken from that backend display.\n\n");

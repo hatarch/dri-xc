@@ -50,6 +50,7 @@
 #include "dmxcommon.h"
 #include "dmxcursor.h"
 #include "dmxprop.h"
+#include "dmxsync.h"
 
 #include "globals.h"
 
@@ -180,7 +181,7 @@ void dmxBackendUpdatePosition(pointer private, int x, int y)
             priv->lastY = priv->height / 2;
             XWarpPointer(priv->display, None, priv->window,
                          0, 0, 0, 0, priv->lastX, priv->lastY);
-            dmxSync(dmxScreen);
+            dmxSync(dmxScreen, True);
         }
     }
 }
@@ -265,7 +266,7 @@ void dmxBackendProcessInput(pointer private)
 	priv->lastY = priv->height / 2;
         XWarpPointer(priv->display, None, priv->window,
                      0, 0, 0, 0, priv->lastX, priv->lastY);
-        dmxSync(&dmxScreens[priv->screen]);
+        dmxSync(&dmxScreens[priv->screen], True);
     }
 }
 

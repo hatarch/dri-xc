@@ -33,6 +33,7 @@
  */
 
 #include "dmx.h"
+#include "dmxsync.h"
 #include "dmxcmap.h"
 #include "dmxvisual.h"
 
@@ -126,7 +127,7 @@ void dmxInstallColormap(ColormapPtr pColormap)
     DMX_WRAP(InstallColormap, dmxInstallColormap, dmxScreen, pScreen);
 
     XInstallColormap(dmxScreen->display, pCmapPriv->cmap);
-    dmxSync(dmxScreen);
+    dmxSync(dmxScreen, False);
 }
 
 void dmxStoreColors(ColormapPtr pColormap, int ndef, xColorItem *pdef)
@@ -138,7 +139,7 @@ void dmxStoreColors(ColormapPtr pColormap, int ndef, xColorItem *pdef)
     if (pColormap->pVisual->class & DynamicClass) {
 	XStoreColors(dmxScreen->display, pCmapPriv->cmap,
 		     (XColor *)pdef, ndef);
-	dmxSync(dmxScreen);
+	dmxSync(dmxScreen, False);
     }
 
     DMX_UNWRAP(StoreColors, dmxScreen, pScreen);
