@@ -326,9 +326,8 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    struct gl_texture_image *texImage;
    const struct gl_texture_format *texFormat;
    GLint texelsPerDword = 0;
-   GLint imageX, imageY, imageWidth, imageHeight;
-   GLint blitX, blitY, blitWidth, blitHeight;
    GLuint format, pitch, offset;
+   GLint imageWidth, imageHeight;
    GLint ret;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_TEXTURE ) {
@@ -336,12 +335,13 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    }
 
    /* Ensure we have a valid texture to upload */
+   level += t->firstLevel;
    if ( ( level < 0 ) || ( level >= RADEON_MAX_TEXTURE_LEVELS ) ) {
       _mesa_problem(NULL, "bad texture level in radeonUploadSubimage");
       return;
    }
 
-   texImage = t->tObj->Image[level + t->firstLevel];
+   texImage = t->tObj->Image[level];
    if ( !texImage ) {
       if ( RADEON_DEBUG & DEBUG_VERBOSE_TEXTURE )
 	 fprintf( stderr, __FUNCTION__ ": texImage %d is NULL!\n", level );
@@ -369,15 +369,8 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 
    format = t->pp_txformat & RADEON_TXFORMAT_FORMAT_MASK;
 
-   imageX = 0;
-   imageY = 0;
    imageWidth = texImage->Width;
    imageHeight = texImage->Height;
-
-   blitX = t->image[level].x;
-   blitY = t->image[level].y;
-   blitWidth = t->image[level].width;
-   blitHeight = t->image[level].height;
 
    offset = t->bufAddr;
    pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
@@ -388,6 +381,12 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 #endif
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG ) {
+      GLint imageX = 0;
+      GLint imageY = 0;
+      GLint blitX = t->image[level].x;
+      GLint blitY = t->image[level].y;
+      GLint blitWidth = t->image[level].width;
+      GLint blitHeight = t->image[level].height;
       fprintf( stderr, "   upload image: %d,%d at %d,%d\n",
 	       imageWidth, imageHeight, imageX, imageY );
       fprintf( stderr, "   upload  blit: %d,%d at %d,%d\n",
@@ -397,6 +396,7 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 	       (GLuint)offset, (GLuint)pitch, level, format );
    }
 
+   t->image[level].data = texImage->Data;
    ret = drmRadeonLoadTexture( rmesa->dri.fd, offset, pitch, format,
 			       imageWidth, imageHeight, &t->image[level] );
 
