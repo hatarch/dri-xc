@@ -280,7 +280,6 @@ static void i830SetBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
       imesa->readMap = imesa->i830Screen->back.map;
    } else {
       ASSERT(0);
-      break;
    }
 }
 

@@ -907,6 +907,9 @@ static void i830RenderMode( GLcontext *ctx, GLenum mode )
 }
 
 static void i830DrawBuffer(GLcontext *ctx, GLenum mode )
+{
+   i830ContextPtr imesa = I830_CONTEXT(ctx);
+
    /*
     * _DrawDestMask is easier to cope with than <mode>.
     */

@@ -577,6 +577,7 @@ void i830CopyBuffer( const __DRIdrawablePrivate *dPriv )
  */
 void i830PageFlip( const __DRIdrawablePrivate *dPriv )
 {
+#if 0
    i830ContextPtr imesa;
    int tmp, ret;
 
@@ -619,6 +620,7 @@ void i830PageFlip( const __DRIdrawablePrivate *dPriv )
    i830SetDrawBuffer( imesa->glCtx, imesa->glCtx->Color.DriverDrawBuffer );
    imesa->upload_cliprects = GL_TRUE;
    imesa->lastSwap = tmp;
+#endif
 }
 
 /* This waits for *everybody* to finish rendering -- overkill.

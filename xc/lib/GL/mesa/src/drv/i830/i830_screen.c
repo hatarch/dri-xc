@@ -260,6 +260,21 @@ static GLboolean i830InitDriver(__DRIscreenPrivate *sPriv)
       }
    }
 
+#if 0
+   if (sPriv->drmMinor >= 3) {
+      int ret;
+      drmI830SetParam sp;
+
+      sp.param = I830_SETPARAM_PERF_BOXES;
+      sp.value = (getenv("I830_DO_BOXES") != 0);
+
+      ret = drmCommandWrite( sPriv->fd, DRM_I830_SETPARAM,
+			     &sp, sizeof(sp));
+      if (ret) 
+	 fprintf(stderr, "Couldn't set perfboxes: %d\n", ret);
+   }
+#endif
+
    return GL_TRUE;
 }
 		
