@@ -175,20 +175,22 @@ int driWaitForMSC32( __DRIdrawablePrivate *priv,
 /****************************************************************************/
 /**
  * Gets a set of default vertical-blank-wait flags based on the internal GLX
- * API version and several environment variables.
+ * API version and several configuration options.
  */
 
-GLuint driGetDefaultVBlankFlags( void )
+GLuint driGetDefaultVBlankFlags( const driOptionCache *optionCache )
 {
    GLuint  flags = 0;
 
 
    flags |= (driCompareGLXAPIVersion( 20030317 ) >= 0) 
        ? VBLANK_FLAG_INTERVAL : 0;
-   flags |= (getenv("LIBGL_SYNC_REFRESH") != NULL)
-       ? VBLANK_FLAG_SYNC : 0;
-   flags |= (getenv("LIBGL_THROTTLE_REFRESH") != NULL)
-       ? VBLANK_FLAG_THROTTLE : 0;
+   if ( driCheckOption( optionCache, "sync_refresh", DRI_BOOL ) )
+      flags |= driQueryOptionb( optionCache, "sync_refresh" )
+	 ? VBLANK_FLAG_SYNC : 0;
+   if ( driCheckOption( optionCache, "throttle_refresh", DRI_BOOL ) )
+      flags |= driQueryOptionb( optionCache, "throttle_refresh" )
+	 ? VBLANK_FLAG_THROTTLE : 0;
 
    return flags;
 }
