@@ -1,5 +1,5 @@
 XCOMM platform:  $TOG: linux.cf /main/47 1998/04/17 11:32:51 mgreess
-XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.115 2000/02/21 18:05:31 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.119 2000/03/03 01:11:05 mvojkovi Exp $
 
 #ifndef LinuxElfDefault
 #define LinuxElfDefault		YES
@@ -119,11 +119,13 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 				LinuxAdditionalIncludes LinuxGnuSourceDefines \
 				LinuxLocaleDefines
 #define XawI18nDefines		-DHAS_WCHAR_H -DHAS_WCTYPE_H -DNO_WIDEC_H
+#ifndef ia64Architecture
 #define HasPosixThreads		YES
 #define ThreadedX		YES
 #define HasThreadSafeAPI	YES
 #define ThreadsLibraries	-lpthread
 #define SystemMTDefines		-D_REENTRANT
+#endif /* ia64Architecture */
 #ifndef HasLibCrypt
 #define HasLibCrypt		YES
 #endif
@@ -159,6 +161,9 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #ifndef XF86INT10_BUILD
 # ifdef i386Architecture
 #  define XF86INT10_BUILD X86VM
+# elif defined(ia64Architecture)
+#  define UseX86Emu NO
+#  define XF86INT10_BUILD XF86INT10_STUB
 # elif defined(X86EMU_LIBPATH)
 #  define XF86INT10_BUILD X86EMU_GENERIC
 # endif
@@ -266,7 +271,6 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 
 #define AvoidNullMakeCommand	YES
 #define DebuggableLibraries	YES
-#define StripInstalledPrograms	YES
 #define CompressAllFonts	YES
 #define Malloc0ReturnsNull	YES
 #define NeedConstPrototypes	YES
@@ -326,6 +330,14 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define LdCmd			/usr/alpha-linuxecoff/bin/ld -m alpha
 #define AsmDefines		-DUSE_GAS -U__ELF__
 #endif /* AlphaArchitecture */
+#ifdef ia64Architecture
+#define CcCmd                 gcc
+#define CplusplusCmd          g++ 
+#define AsCmd                 as
+#define LdCmd                 ld
+#define AsmDefines            -DUSE_GAS -U__ELF__
+#define HasSharedLibraries    NO
+#endif /* ia64Architecture */
 #ifdef i386Architecture
 #define CcCmd			gcc -b i486-linuxaout
 #define CplusplusCmd		g++ -b i486-linuxaout
@@ -350,6 +362,14 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define AsmDefines		-D__ELF__
 #define CplusplusCmd		c++ -b alpha-linux
 #endif /* AlphaArchitecture */
+#ifdef ia64Architecture
+#define CcCmd                 gcc
+#define CplusplusCmd          g++ 
+#define AsCmd                 as
+#define LdCmd                 ld
+#define AsmDefines            -D__ELF__
+#define HasSharedLibraries    NO
+#endif /* ia64Architecture */
 #ifdef i386Architecture
 #define CcCmd			gcc -b i486-linux
 #define AsCmd			/usr/i486-linux/bin/as
@@ -415,6 +435,13 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define ServerOSDefines		XFree86ServerOSDefines -DDDXTIME -DPART_NET
 #define ServerExtraDefines	-DGCCUSESGAS XFree86ServerDefines -D_XSERVER64
 #endif /* AlphaArchitecture */
+
+#ifdef ia64Architecture
+#define OptimizedCDebugFlags  -O2
+#define LinuxMachineDefines   -D__ia64__
+#define ServerOSDefines       XFree86ServerOSDefines -DDDXTIME -DPART_NET
+#define ServerExtraDefines    -DGCCUSESGAS XFree86ServerDefines -D_XSERVER64
+#endif /* ia64Architecture */
 
 #ifdef Mc68020Architecture
 #define OptimizedCDebugFlags	-O2

@@ -25,13 +25,12 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i740/i740_driver.c,v 1.3 1999/09/27 06:29:51 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.7 2000/03/02 16:07:50 martin Exp $ */
 
 /*
  * Authors:
  *   Keith Whitwell <keithw@precisioninsight.com>
  *
- * $PI$
  */
 
 /*
@@ -1724,7 +1723,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       XF86VideoAdaptorPtr *ptr;
       int n;
     
-      n = xf86XVListGenericAdaptors(&ptr);
+      n = xf86XVListGenericAdaptors(pScrn, &ptr);
       if (n) {
 	 xf86XVScreenInit(pScreen, ptr, n);
       }

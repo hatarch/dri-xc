@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_driver.c,v 1.18 2000/02/21 19:23:07 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_driver.c,v 1.26 2000/03/06 23:17:44 martin Exp $ */
 /**************************************************************************
 
 Copyright 1999 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -52,7 +52,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   overlay planes
  *   DGA
  *
- * $PI$
  */
 
 
@@ -104,6 +103,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 				/* DDC support */
 #include "xf86DDC.h"
+
+				/* VESA support */
+#include "vbe.h"
 
 				/* Driver data structures */
 #include "r128.h"
@@ -235,6 +237,12 @@ static const char *fbdevHWSymbols[] = {
     NULL
 };
 
+static const char *vbeSymbols[] = {
+    "VBEInit",
+    "vbeDoEDID",
+    NULL
+};
+
 #if 0
 				/* Not used until DDC is supported. */
 static const char *ddcSymbols[] = {
@@ -340,6 +348,7 @@ static pointer R128Setup(pointer module, pointer opts, int *errmaj,
                           xf8_32bppSymbols,
 			  ramdacSymbols,
 			  fbdevHWSymbols,
+			  vbeSymbols,
                           0 /* ddcsymbols */,
 			  0 /* i2csymbols */,
 			  0 /* shadowSymbols */,
@@ -624,9 +633,6 @@ static Bool R128Probe(DriverPtr drv, int flags)
     Bool          foundScreen = FALSE;
     int           i;
 
-    if (flags & PROBE_DETECTISA) return FALSE;
-    if (flags & PROBE_DETECTFBDEV) return FALSE;
-
     if ((numDevSections = xf86MatchDevice(R128_NAME, &devSections)) <= 0)
 	return FALSE;
 
@@ -643,10 +649,9 @@ static Bool R128Probe(DriverPtr drv, int flags)
 
     if (numUsed<=0) return FALSE;
 
-    if (flags & PROBE_DETECTPCI)
-    	return TRUE;
-
-    for (i = 0; i < numUsed; i++) {
+    if (flags & PROBE_DETECT)
+    	foundScreen = TRUE;
+    else for (i = 0; i < numUsed; i++) {
 	pEnt = xf86GetEntityInfo(usedChips[i]);
 
 	if (pEnt->active) {
@@ -1048,6 +1053,18 @@ static Bool R128PreInitInt10(ScrnInfoPtr pScrn)
     return TRUE;
 }
 
+extern xf86MonPtr ConfiguredMonitor;
+
+static void
+R128ProbeDDC(ScrnInfoPtr pScrn, int index)
+{
+    vbeInfoPtr pVbe;
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+	pVbe = VBEInit(NULL,index);
+	ConfiguredMonitor = vbeDoEDID(pVbe);
+    }
+}
+
 /* R128PreInit is called once at server startup. */
 static Bool R128PreInit(ScrnInfoPtr pScrn, int flags)
 {
@@ -1056,18 +1073,24 @@ static Bool R128PreInit(ScrnInfoPtr pScrn, int flags)
     R128TRACE(("R128PreInit\n"));
     if (pScrn->numEntities != 1) return FALSE;
 
-    if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
-    xf86LoaderReqSymLists(vgahwSymbols, NULL);
-    if (!vgaHWGetHWRec(pScrn)) return FALSE;
-    if (!R128GetRec(pScrn)) {
-	vgaHWFreeHWRec(pScrn);
-	return FALSE;
-    }
+    if (!R128GetRec(pScrn)) return FALSE;
 
     info               = R128PTR(pScrn);
 
     info->pEnt         = xf86GetEntityInfo(pScrn->entityList[0]);
     if (info->pEnt->location.type != BUS_PCI) goto fail;
+
+    if (flags & PROBE_DETECT) {
+	R128ProbeDDC(pScrn, info->pEnt->index);
+	return TRUE;
+    }
+
+    if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
+    xf86LoaderReqSymLists(vgahwSymbols, NULL);
+    if (!vgaHWGetHWRec(pScrn)) {
+	R128FreeRec(pScrn);
+	return FALSE;
+    }
 
     info->PciInfo      = xf86GetPciInfoForEntity(info->pEnt->index);
     info->PciTag       = pciTag(info->PciInfo->bus,
@@ -1414,7 +1437,7 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
 	XF86VideoAdaptorPtr *ptr;
 	int                 n;
 
-	if ((n = xf86XVListGenericAdaptors(&ptr)))
+	if ((n = xf86XVListGenericAdaptors(pScrn, &ptr)))
 	    xf86XVScreenInit(pScreen, ptr, n);
     }
 #endif

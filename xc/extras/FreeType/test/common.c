@@ -23,9 +23,9 @@
 
 #ifndef lint
 #ifdef __GNUC__
-  static char  rcsid[] __attribute__ ((unused)) = "$Id$";
+  static char  rcsid[] __attribute__ ((unused)) = "Id: common.c,v 1.14 1999/08/13 12:54:34 werner Exp $";
 #else
-  static char  rcsid[] = "$Id$";
+  static char  rcsid[] = "Id: common.c,v 1.14 1999/08/13 12:54:34 werner Exp $";
 #endif
 #endif
 
