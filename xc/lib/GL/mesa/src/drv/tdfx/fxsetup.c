@@ -1702,6 +1702,13 @@ fxSetScissorValues(GLcontext * ctx)
         ymin = fxMesa->screen_height - fxMesa->clipMaxY;
     if (ymax > fxMesa->screen_height - fxMesa->clipMinY)
         ymax = fxMesa->screen_height - fxMesa->clipMinY;
+
+    /* prevent wrap-around problems */
+    if (xmax < xmin)
+       xmax = xmin;
+    if (ymax < ymin)
+       ymax = ymin;
+
     FX_grClipWindow_NoLock(xmin, ymin, xmax, ymax);
 }
 
