@@ -140,6 +140,7 @@
 #define TDFX_Q_OFFSET		12
 #define TDFX_ARGB_OFFSET	16
 #define TDFX_PAD_OFFSET		20
+#define TDFX_FOG_OFFSET         20 /* experimental */
 #define TDFX_ST0_OFFSET		24
 #define TDFX_ST1_OFFSET		32
 #define TDFX_Q0_OFFSET		40
@@ -692,7 +693,7 @@ extern GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
    (((b) << 16) | ((g) << 8) | (r))
 
 #define TDFXPACKCOLOR8888( r, g, b, a )					   \
-   (((a) << 24) | ((b) << 16) | ((g) << 8) | (r))
+   (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
 
 #define TDFXPACKCOLOR4444( r, g, b, a )					   \
    ((((a) & 0xf0) << 8) | (((b) & 0xf0) << 4) | ((g) & 0xf0) | ((r) >> 4))
