@@ -96,7 +96,7 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
    int count = mmesa->num_verts;
    int prim = mmesa->hw_primitive;
    int fd = mmesa->driScreen->fd;
-   int i;
+   int i, ret;
 
    mmesa->num_verts = 0;
    mmesa->vert_buf = NULL;
@@ -153,7 +153,12 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
       mach64EmitHwStateLocked( mmesa );
    }
 
-   drmMach64FlushVertexBuffer( fd, prim, buffer->idx, buffer->used, 1 );
+   ret = drmMach64FlushVertexBuffer( fd, prim, buffer->idx, buffer->used, 1 );
+   if ( ret ) {
+      UNLOCK_HARDWARE( mmesa );
+      fprintf( stderr, "Error flushing vertex buffer: return = %d\n", ret );
+      exit( -1 );
+   }
 #endif
 
    mmesa->dirty &= ~MACH64_UPLOAD_CLIPRECTS;
@@ -167,6 +172,19 @@ void mach64FireBlitLocked( mach64ContextPtr mmesa, drmBufPtr buffer,
 			   GLint offset, GLint pitch, GLint format,
 			   GLint x, GLint y, GLint width, GLint height )
 {
+#if 0
+   GLint ret;
+
+   ret = drmMach64TextureBlit( mmesa->driFd, buffer->idx,
+			       offset, pitch, format,
+			       x, y, width, height );
+
+   if ( ret ) {
+      UNLOCK_HARDWARE( mmesa );
+      fprintf( stderr, "drmMach64TextureBlit: return = %d\n", ret );
+      exit( 1 );
+   }
+#endif
 }
 
 
