@@ -76,7 +76,42 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    __DRIscreenPrivate *driScreen = driContextPriv->driScreenPriv;
    mach64ContextPtr mmesa;
    mach64ScreenPtr mach64Screen;
+   const char *debug;
    int i;
+
+   MACH64_DEBUG = 0;
+
+   if ( (debug = getenv("DRI_MACH64_DEBUG")) ) {
+      if (strstr(debug, "all")) {
+	 MACH64_DEBUG = (0
+			 | DEBUG_ALWAYS_SYNC
+			 | DEBUG_VERBOSE_API
+			 | DEBUG_VERBOSE_MSG
+			 | DEBUG_VERBOSE_LRU
+			 | DEBUG_VERBOSE_DRI
+			 | DEBUG_VERBOSE_IOCTL
+			 | DEBUG_VERBOSE_2D 
+			 | DEBUG_VERBOSE_PRIMS
+			 );
+      } else {
+	 if (strstr(debug, "sync"))
+	    MACH64_DEBUG |= DEBUG_ALWAYS_SYNC;
+	 if (strstr(debug, "api"))
+	    MACH64_DEBUG |= DEBUG_VERBOSE_API;
+	 if (strstr(debug, "msg"))
+	    MACH64_DEBUG |= DEBUG_VERBOSE_MSG;
+	 if (strstr(debug, "lru"))
+	    MACH64_DEBUG |= DEBUG_VERBOSE_LRU;
+	 if (strstr(debug, "dri"))
+	    MACH64_DEBUG |= DEBUG_VERBOSE_DRI;
+	 if (strstr(debug, "ioctl"))
+	    MACH64_DEBUG |= DEBUG_VERBOSE_IOCTL;
+	 if (strstr(debug, "2d"))
+	    MACH64_DEBUG |= DEBUG_VERBOSE_2D;
+	 if (strstr(debug, "prims"))
+	    MACH64_DEBUG |= DEBUG_VERBOSE_PRIMS;
+      }
+   }
 
    /* Allocate the mach64 context */
    mmesa = (mach64ContextPtr) CALLOC( sizeof(*mmesa) );
