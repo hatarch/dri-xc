@@ -36,6 +36,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_mesa.h"
 #include "r128_state.h"
 #include "r128_vb.h"
+#include "r128_cce.h"
 #include "r128_tris.h"
 #include "r128_fastpath.h"
 
@@ -102,7 +103,7 @@ do {                                                                      \
     const GLfloat   psize   = ctx->Point.Size;                            \
     (void) lwidth; (void)psize; (void) vert;
 
-#define TAG(x) x##_r128_smooth_indirect
+#define TAG(x) r128_##x##_smooth_indirect
 #include "render_tmp.h"
 
 
@@ -354,7 +355,7 @@ do {                                                                      \
   CLIP_TRIANGLE(elt[i2], elt[i1], elt[i0]);                               \
 } while (0)
 
-#define TAG(x) r128_clip_##x##_elt
+#define TAG(x) r128_##x##_clip_elt
 #include "render_tmp.h"
 
 
@@ -407,7 +408,7 @@ static void r128RenderElementsDirect(struct vertex_buffer *VB)
     r128ContextPtr       r128ctx = R128_CONTEXT(ctx);
     GLenum               prim    = ctx->CVA.elt_mode;
     GLuint               nr      = VB->EltPtr->count;
-    render_func          func    = render_tab_r128_smooth_indirect[prim];
+    render_func          func    = r128_render_tab_smooth_indirect[prim];
     GLuint               p       = 0;
 
     if (r128ctx->dirty) r128UpdateHWState(r128ctx);
@@ -468,8 +469,8 @@ static r128FastPathTable r128FastTab[0x80];
 /* Initialize the table of fast path support functions */
 void r128FastPathInit(void)
 {
-   r128_clip_render_init_elt();
-   render_init_r128_smooth_indirect();
+   r128_render_init_clip_elt();
+   r128_render_init_smooth_indirect();
 
    r128_init_fastpath(&r128FastTab[0]);
    r128_init_fastpath_RGBA(&r128FastTab[R128_RGBA_BIT]);
@@ -504,7 +505,7 @@ void r128FastPath(struct vertex_buffer *VB)
 
     if (VB->ClipOrMask) {
 	if (!VB->ClipAndMask) {
-	    render_func *clip = r128_clip_render_tab_elt;
+	    render_func *clip = r128_render_tab_clip_elt;
 
 	    r128ctx->interp = tab->interp;
 	    clip[prim](VB, 0, VB->EltPtr->count, 0); /* build new elts */

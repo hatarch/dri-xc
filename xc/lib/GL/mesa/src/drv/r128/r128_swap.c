@@ -43,10 +43,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_vb.h"
 #include "r128_swap.h"
 
-static void delay(void) {
-   /* stop the compiler from optimizing our spin loop away */
-}
-
 /* Copy the back color buffer to the front color buffer */
 void r128SwapBuffers(r128ContextPtr r128ctx)
 {
@@ -56,7 +52,6 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
     XF86DRIClipRectPtr    c;
     int                   dst_bpp;
     CARD32                swapAge;
-    int                   i, to = 0;
 
     switch (r128ctx->r128Screen->bpp) {
     case 8:
@@ -81,12 +76,12 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
     r128FlushVerticesLocked(r128ctx);
 
     /* Throttle the frame rate -- only allow one pending swap buffers
-       request at a time */
-    while ((r128ctx->lastSwapAge > (swapAge = INREG(R128_SWAP_AGE_REG))) &&
-	   (to++ < r128ctx->CCEtimeout)) {
-	/* Don't just sit here hammering the register */
-	for (i = 0; i < 1000; i++) delay();
-    }
+     * request at a time.
+     * GTH: We probably don't want a timeout here, as we can wait as
+     * long as we want for a frame to complete.  If it never does, then
+     * the card has locked.
+     */
+    while (r128ctx->lastSwapAge > (swapAge = INREG(R128_SWAP_AGE_REG)));
 
     /* Init the clip rects here in case they changed during the
        LOCK_HARDWARE macro */
