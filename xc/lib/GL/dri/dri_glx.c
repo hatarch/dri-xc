@@ -283,7 +283,7 @@ get_extensions_on_display(Display *dpy, int scrNum)
    }
 
    b = XF86DRIQueryDirectRenderingCapable(dpy, scrNum, &b2);
-   if (!b) {
+   if (!b || !b2) {
       if (verbose)
          fprintf(stderr, "XF86DRIQueryDirectRenderingCapable failed\n");
       return;
@@ -349,7 +349,7 @@ get_extensions_on_display(Display *dpy, int scrNum)
 ** driver register its GL extension functions.
 */
 static void
-#if defined(__GNUC__) && defined(__linux__)
+#if defined(__GNUC__)
 __attribute__ ((constructor))
 #endif
 register_extensions(void)
@@ -380,6 +380,5 @@ register_extensions(void)
    }
 #endif
 }
-
 
 #endif /* GLX_DIRECT_RENDERING */
