@@ -640,6 +640,24 @@ TDFXVgaSaveFonts(ScrnInfoPtr pScrn, vgaRegPtr vgaReg)
 }
 
 #ifdef	TDFX_REGISTER_DEBUG
+/*
+ * How to print details of a register.
+ * 1.) Add an array tdfxFieldDescr which has
+ *     a.) One element for each field, and
+ *     b.) A final element with zero width.
+ * 2.) Put the address of this array in the tdfxRegisterDescr
+ *     table below.
+ * If a register is not described this we, we just print
+ * its value as a hex number.
+ *
+ * You could print a register two ways, by describing it
+ * in two different ways, viz:
+ *    tdfxFieldDescr someReg[] = {
+ *        {0,  32, "Register value in hex"},
+ *        {0, -32, "Register value in IEEE floating point"},
+ *        {0,   0, (char *)0},
+ *    };
+ */
 typedef struct _tdfxFieldDescr {
     int           shift;
    /*
