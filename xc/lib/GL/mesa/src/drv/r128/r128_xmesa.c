@@ -267,6 +267,7 @@ void __driRegisterExtensions( void )
 GLboolean
 XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 {
+#if 0
    r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
    GLint ret;
 
@@ -285,6 +286,7 @@ XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
    UNLOCK_HARDWARE( rmesa );
 
    rmesa->doPageFlip = ( ret == 0 );
+#endif
 
    return GL_TRUE;
 }
@@ -296,6 +298,7 @@ XMesaCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
    r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
 
+#if 0
    LOCK_HARDWARE( rmesa );
    r128WaitForIdleLocked( rmesa );
 
@@ -307,6 +310,7 @@ XMesaCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 
    rmesa->doPageFlip = GL_FALSE;
    rmesa->currentPage = 0;
+#endif
 
    return GL_TRUE;
 }
