@@ -140,11 +140,11 @@ LinkSourceFile(swrast.h, $(MESASRCDIR)/src/swrast)
 
 #if DoLoadableServer
 ModuleObjectRule()
-SubdirLibraryRule($(OBJS))
 #else
-NormalLibraryTarget(GLcoreSwrast,$(OBJS))
 NormalLibraryObjectRule()
 #endif
+
+SubdirLibraryRule($(OBJS))
 
 LintLibraryTarget(dri,$(SRCS))
 NormalLintTarget($(SRCS))

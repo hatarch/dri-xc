@@ -28,11 +28,11 @@ LinkSourceFile(swrast_setup.h, $(MESASRCDIR)/src/swrast_setup)
 
 #if DoLoadableServer
 ModuleObjectRule()
-SubdirLibraryRule($(OBJS))
 #else
-NormalLibraryTarget(GLcoreSSetup,$(OBJS))
 NormalLibraryObjectRule()
 #endif
+
+SubdirLibraryRule($(OBJS))
 
 LintLibraryTarget(dri,$(SRCS))
 NormalLintTarget($(SRCS))

@@ -66,11 +66,11 @@ LinkSourceFile(mathmod.h, $(MESASRCDIR)/src/math)
 
 #if DoLoadableServer
 ModuleObjectRule()
-SubdirLibraryRule($(OBJS))
 #else
-NormalLibraryTarget(GLcoreMath,$(OBJS))
 NormalLibraryObjectRule()
 #endif
+
+SubdirLibraryRule($(OBJS))
 
 LintLibraryTarget(dri,$(SRCS))
 NormalLintTarget($(SRCS))

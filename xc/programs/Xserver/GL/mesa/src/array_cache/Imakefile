@@ -24,11 +24,11 @@ LinkSourceFile(acache.h, $(MESASRCDIR)/src/array_cache)
 
 #if DoLoadableServer
 ModuleObjectRule()
-SubdirLibraryRule($(OBJS))
 #else
-NormalLibraryTarget(GLcoreACache,$(OBJS))
 NormalLibraryObjectRule()
 #endif
+
+SubdirLibraryRule($(OBJS))
 
 LintLibraryTarget(dri,$(SRCS))
 NormalLintTarget($(SRCS))
