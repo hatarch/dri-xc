@@ -124,6 +124,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    i810Screen->auxPitchBits = gDRIPriv->auxPitchBits;
    i810Screen->textureOffset=gDRIPriv->textureOffset;
    i810Screen->textureSize=gDRIPriv->textureSize;
+   i810Screen->logTextureGranularity = gDRIPriv->logTextureGranularity;
     
    if (drmMap(sPriv->fd, 
 	      i810Screen->regs.handle, 
@@ -144,7 +145,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    i810glx.LpRing.virtual_start = sPriv->pFB + i810glx.LpRing.mem.Start;
    i810glx.LpRing.tail_mask = i810glx.LpRing.mem.Size - 1;
    i810glx.MMIOBase = i810Screen->regs.map;
-   i810glx.texHeap = mmInit( 0, i810Screen->textureSize );
    i810glx.texVirtual = sPriv->pFB + i810Screen->textureOffset;
 
    
@@ -235,6 +235,9 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    i810ContextPtr imesa;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
+   I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+
+					  sizeof(XF86DRISAREARec));
+
    GLcontext *shareCtx = 0;
 
    c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
@@ -269,9 +272,14 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 
    imesa->i810Screen = i810Screen;
    imesa->driScreen = sPriv;
+   imesa->sarea = saPriv;
+
    imesa->glBuffer = gl_create_framebuffer(v->gl_visual);
 
    imesa->needClip=1;
+
+   imesa->texHeap = mmInit( 0, i810Screen->textureSize );
+
 
    /* Utah stuff
     */
@@ -279,8 +287,8 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    imesa->new_state = ~0;
    imesa->dirty = ~0;
 
-   make_empty_list(&imesa->SwappedOut);
    make_empty_list(&imesa->TexObjList);
+   make_empty_list(&imesa->SwappedOut);
    
    imesa->TextureMode = ctx->Texture.Unit[0].EnvMode;
    imesa->CurrentTexObj[0] = 0;
@@ -412,16 +420,18 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 
    if (dPriv->numAuxClipRects == 0) 
    {
-      fprintf(stderr, "FRONT_CLIPRECTS, %d rects\n", 
-	      dPriv->numClipRects);
+      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+	 fprintf(stderr, "FRONT_CLIPRECTS, %d rects\n", 
+		 dPriv->numClipRects);
 
       imesa->numClipRects = dPriv->numClipRects;
       imesa->pClipRects = dPriv->pClipRects;
       imesa->drawX = dPriv->x;
       imesa->drawY = dPriv->y;
    } else {
-      fprintf(stderr, "AUX_RECTS, %d rects\n", 
-	      dPriv->numAuxClipRects);
+      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+	 fprintf(stderr, "AUX_RECTS, %d rects\n", 
+		 dPriv->numAuxClipRects);
 
       imesa->numClipRects = dPriv->numAuxClipRects;
       imesa->pClipRects = dPriv->pAuxClipRects;
@@ -433,13 +443,14 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
    i810EmitDrawingRectangle( imesa );
    i810InitClipRects( imesa );
 
-   for (i = 0 ; i < imesa->numClipRects ; i++) 
-      fprintf(stderr, "cliprect %d: %d,%d - %d,%d\n",
-	      i,
-	      imesa->pClipRects[i].x1,
-	      imesa->pClipRects[i].y1,
-	      imesa->pClipRects[i].x2,
-	      imesa->pClipRects[i].y2);
+   if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+      for (i = 0 ; i < imesa->numClipRects ; i++) 
+	 fprintf(stderr, "cliprect %d: %d,%d - %d,%d\n",
+		 i,
+		 imesa->pClipRects[i].x1,
+		 imesa->pClipRects[i].y1,
+		 imesa->pClipRects[i].x2,
+		 imesa->pClipRects[i].y2);
 }
 
 
@@ -495,32 +506,26 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 void i810XMesaUpdateState( i810ContextPtr imesa ) 
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
-   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-   I810SAREAPriv *saPriv=(I810SAREAPriv*)(((char*)sPriv->pSAREA)+
-					  sizeof(XF86DRISAREARec));
+   __DRIscreenPrivate *sPriv = imesa->driScreen;
+   I810SAREAPriv *sarea = imesa->sarea;
+
    int me = dPriv->driContextPriv->hHWContext;
    int stamp=dPriv->lastStamp; 
 
-   if (I810_DEBUG & DEBUG_VERBOSE_API)
-      fprintf(stderr, ".");
+
+   /* If the window moved, may need to set a new cliprect now.
+    *
+    * NOTE: This releases and regains the hw lock, so all state
+    * checking must be done *after* this call:
+    */
+   XMESA_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);		
 
    i810glx.LpRing.synced = 0;
-
-   if (I810_DEBUG & DEBUG_VERBOSE_API)
-      if (saPriv->ringOwner != me ||
-	  saPriv->ctxOwner != me || 
-	  saPriv->texOwner != me || 
-	  dPriv->lastStamp != stamp)       
-	 fprintf(stderr, 
-		 "i810XMesaUpdateState: wmoved %d me: %d ring: %d ctx: %d tex: %d\n",
-		 dPriv->lastStamp != stamp, 
-		 me, saPriv->ringOwner, saPriv->ctxOwner, 
-		 saPriv->texOwner);
 
    /* If another client has touched the ringbuffer, need to update 
     * where we think the pointers are:
     */
-   if (saPriv->ringOwner != me) {
+   if (sarea->ringOwner != me) {
       i810glx.c_ringlost++;
       imesa->dirty |= I810_REFRESH_RING;
    }
@@ -530,38 +535,60 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
     * accelerated commands, so the DRI locking in the X server is even
     * more broken than usual.
     */
-   if (saPriv->ctxOwner != me) {
+   if (sarea->ctxOwner != me) {
       i810glx.c_ctxlost++;
       imesa->dirty |= I810_UPLOAD_CTX;
       imesa->dirty |= I810_EMIT_CLIPRECT;
       imesa->dirty |= I810_UPLOAD_BUFFERS;
    }
 
-   /* There is no managment of sharing texture space between
-    * contexts - if there are two contexts, they kick each others
-    * textures out as they become resident.
+   /* Shared texture managment - if another client has played with
+    * texture space, figure out which if any of our textures have been
+    * ejected, and update our global LRU.
     */
-   if (saPriv->texOwner != me) {
-      i810glx.c_texlost++;
-      i810TexturesGone(imesa);
+   if (sarea->texAge != imesa->texAge) {
+      int sz = 1 << (imesa->i810Screen->logTextureGranularity);
+      int idx, nr = 0;
 
-      imesa->dirty |= (I810_UPLOAD_TEX0IMAGE |
-		       I810_UPLOAD_TEX1IMAGE);
+      if (I810_DEBUG & DEBUG_VERBOSE_LRU) {
+	 fprintf(stderr, "sarea texAge %d my texAge %d\n", sarea->texAge,
+		 imesa->texAge);
+	 i810PrintGlobalLRU( imesa );
+      }
+
+      /* Have to go right round from the back to ensure stuff ends up
+       * LRU in our local list...
+       */
+      for (idx = sarea->texList[I810_NR_TEX_REGIONS].prev ; 
+	   idx != I810_NR_TEX_REGIONS && nr < I810_NR_TEX_REGIONS ; 
+	   idx = sarea->texList[idx].prev, nr++)
+      {
+	 if (sarea->texList[idx].age > imesa->texAge)
+	    i810TexturesGone(imesa, idx * sz, sz, sarea->texList[idx].in_use);
+      }
+
+      if (nr == I810_NR_TEX_REGIONS) 
+	 exit(1);
+
+      if (I810_DEBUG & DEBUG_VERBOSE_LRU) {
+	 fprintf(stderr, "After:\n");
+	 i810PrintGlobalLRU( imesa );
+	 i810PrintLocalLRU( imesa );
+      }
+
+      imesa->texAge = sarea->texAge;
+      imesa->dirty |= I810_UPLOAD_TEX0IMAGE | I810_UPLOAD_TEX1IMAGE;
    }
 
-   /* If the window moved, may need to set a new cliprect now.
-    */
-   XMESA_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);		
    
    if (dPriv->lastStamp != stamp)
       i810XMesaWindowMoved( imesa );
 
-   saPriv->ctxOwner=me;
-   saPriv->texOwner=me;
-   saPriv->ringOwner=me;
+   sarea->ctxOwner=me;
+   sarea->ringOwner=me;
 
 
-   _I810RefreshLpRing(imesa->dirty);  
+   _I810RefreshLpRing(imesa, 0);  
 
    if (imesa->dirty) 
        i810EmitHwStateLocked( imesa );  

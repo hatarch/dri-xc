@@ -10,6 +10,7 @@
 #include "mm.h"
 #include "i810lib.h"
 #include "i810dd.h"
+#include "i810dma.h"
 #include "i810state.h"
 #include "i810swap.h"
 #include "i810dma.h"
@@ -59,7 +60,7 @@ static int i810BackToFront( i810ContextPtr imesa )
 		    pbox->x1,pbox->y1,w,h);
 
 	 {
-	    BEGIN_BATCH( 6 );
+	    BEGIN_BATCH( imesa, 6 );
 	    OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_SRC_COPY_BLT | 0x4 );
 	    OUT_BATCH( BR13 );	/* dest pitch, rop */
 
@@ -123,7 +124,7 @@ static void ClearBox( i810ContextPtr imesa,
 		      y1 * i810Screen->auxPitch + 
 		      x1 * i810Screen->cpp);
 
-	 BEGIN_BATCH(6);
+	 BEGIN_BATCH( imesa, 6 );
    
 	 OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
 	 OUT_BATCH( BR13_SOLID_PATTERN | 
@@ -214,9 +215,9 @@ static void i810PerformanceBoxes( i810ContextPtr imesa ) {
 }
 
 
-static void i810SendDmaFlush( void )
+static void i810SendDmaFlush( i810ContextPtr imesa )
 {
-   BEGIN_BATCH(2);
+   BEGIN_BATCH( imesa, 2 );
    OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
    OUT_BATCH( 0 );
    ADVANCE_BATCH();
@@ -227,10 +228,32 @@ void i810SwapBuffers( i810ContextPtr imesa )
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       fprintf(stderr, "i810SwapBuffers()\n");
 
-   LOCK_HARDWARE(imesa);
-   i810SendDmaFlush();
+   LOCK_HARDWARE( imesa );
+   i810SendDmaFlush( imesa );
    if ( i810glx.boxes )  
       i810PerformanceBoxes( imesa );
    i810BackToFront( imesa );
-   UNLOCK_HARDWARE(imesa);
+
+   /* Check if we are emitting thousands of tiny frames, and if so
+    * throttle them.  Would be better to simply go to sleep until
+    * our stuff had cleared, rather than polling.  A dma solution
+    * should provide for this.
+    */   
+   if (imesa->lastSwap >= imesa->sarea->lastWrap &&
+       imesa->lastSwap >= imesa->sarea->lastSync) {
+
+      if (I810_DEBUG & DEBUG_VERBOSE_API)
+	 fprintf(stderr, ".");
+
+      _I810Sync( imesa );
+   }
+
+   imesa->lastSwap = imesa->sarea->lastSync;
+   if (imesa->sarea->lastWrap > imesa->lastSwap) 
+      imesa->lastSwap = imesa->sarea->lastWrap;
+      
+   
+   UNLOCK_HARDWARE( imesa );
+
+/*     XSync(imesa->display, 0); */
 }

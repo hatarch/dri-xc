@@ -37,6 +37,20 @@
 
 #define I810_TEX_MAXLEVELS 10
 
+
+
+/* For shared texture space managment, these texture objects may also
+ * be used as proxies for regions of texture memory containing other
+ * client's textures.  Such proxy textures (not to be confused with GL
+ * proxy textures) are subject to the same LRU aging we use for our
+ * own private textures, and thus we have a mechanism where we can
+ * fairly decide between kicking out our own textures and those of
+ * other clients.
+ *
+ * Non-local texture objects have a valid MemBlock to describe the
+ * region managed by the other client, and can be identified by
+ * 't->globj == 0' 
+ */
 struct i810_texture_object_t {
    struct i810_texture_object_t *next, *prev;
 
@@ -48,8 +62,7 @@ struct i810_texture_object_t {
    int texelBytes;
    int totalSize;
 
-   PMemBlock MemBlock;
-   
+   PMemBlock MemBlock;   
    char *BufAddr;
 
    GLuint min_level;
@@ -65,8 +78,7 @@ struct i810_texture_object_t {
 
    /* Support for multitexture.
     */
-   GLuint current_unit;		
-   
+   GLuint current_unit;   
    GLuint Setup[I810_TEX_SETUP_SIZE];
 };		
 
@@ -77,17 +89,18 @@ struct i810_texture_object_t {
 
 typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
-i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
-				      struct gl_texture_object *tObj);
-
 void i810UpdateTextureState( GLcontext *ctx );
 void i810DDInitTextureFuncs( GLcontext *ctx );
 
-int i810DestroyTexObj( i810ContextPtr imesa, i810TextureObjectPtr t);
+void i810DestroyTexObj( i810ContextPtr imesa, i810TextureObjectPtr t);
 int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t );
+void i810TexturesGone( i810ContextPtr imesa, 
+		       GLuint start, GLuint end, 
+		       GLuint in_use ); 
 
-
-void i810TexturesGone( i810ContextPtr imesa );
+void i810PrintLocalLRU( i810ContextPtr imesa );
+void i810PrintGlobalLRU( i810ContextPtr imesa );
+int i810CheckGlobalLRU( i810ContextPtr imesa );
 
 
 #endif

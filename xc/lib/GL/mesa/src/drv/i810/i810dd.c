@@ -117,12 +117,12 @@ void i810DDExtensionsInit( GLcontext *ctx )
 
 static void i810DDFlush( GLcontext *ctx )
 {
-   i810DmaFlush();
+   i810DmaFlush( I810_CONTEXT(ctx) );
 }
 
 static void i810DDFinish( GLcontext *ctx )
 {
-   i810DmaFinish();
+   i810DmaFinish( I810_CONTEXT(ctx) );
 }
 
 

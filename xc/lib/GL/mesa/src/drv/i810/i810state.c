@@ -474,7 +474,8 @@ void i810DDUpdateHwState( GLcontext *ctx )
  * -- In dma mode, probably won't be used because state updates will have
  *    to be done via the kernel for security...
  */
-static void i810DmaExecute( GLuint *code, int dwords, const char *where ) 
+static void i810DmaExecute( i810ContextPtr imesa,
+			    GLuint *code, int dwords, const char *where ) 
 {	
    if (I810_DEBUG & DEBUG_VERBOSE_RING)
       fprintf(stderr, "i810DmaExecute (%s)\n", where);
@@ -486,7 +487,7 @@ static void i810DmaExecute( GLuint *code, int dwords, const char *where )
 
    {
       int i;
-      BEGIN_BATCH(dwords);
+      BEGIN_BATCH( imesa, dwords);
 
       for ( i = 0 ; i < dwords ; i++ ) {
 	 if (0) fprintf(stderr, "%d: %x\n", i, code[i]);
@@ -506,7 +507,7 @@ void i810EmitScissorValues( i810ContextPtr imesa, int nr, int emit )
    int x2 = imesa->pClipRects[nr].x2 - imesa->drawX;
    int y2 = imesa->pClipRects[nr].y2 - imesa->drawY;
 
-/*     if (I810_DEBUG&DEBUG_VERBOSE_API) */
+   if (I810_DEBUG&DEBUG_VERBOSE_DRI)
       fprintf(stderr, "i810EmitScissorValues %d,%d - %d,%d\n",
 	      x1,y1,x2,y2);
 
@@ -517,7 +518,8 @@ void i810EmitScissorValues( i810ContextPtr imesa, int nr, int emit )
 					 SC_ENABLE );
 
    if (emit)
-      i810DmaExecute( imesa->ClipSetup, I810_CLIP_SETUP_SIZE, "cliprect" );
+      i810DmaExecute( imesa, 
+		      imesa->ClipSetup, I810_CLIP_SETUP_SIZE, "cliprect" );
 }
 
 void i810EmitDrawingRectangle( i810ContextPtr imesa )
@@ -578,9 +580,9 @@ void i810EmitHwStateLocked( i810ContextPtr imesa )
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       i810DDPrintDirty( "i810EmitHwStateLocked", imesa->dirty );
 
-   if (imesa->dirty & I810_REQUIRE_QUIESCENT) 
-      i810glx.c_drawWaits += _I810Sync();
-
+   if (imesa->dirty & I810_REQUIRE_QUIESCENT) {
+      i810glx.c_drawWaits += _I810Sync( imesa );
+   }
 
    /* TODO: Refine mechanism to be equivalent to UploadSubImage
     */
@@ -591,22 +593,24 @@ void i810EmitHwStateLocked( i810ContextPtr imesa )
       i810UploadTexImages(imesa, imesa->CurrentTexObj[1]);
   
    if ((imesa->dirty & I810_UPLOAD_CTX)) {
-      i810DmaExecute(imesa->Setup, I810_CTX_SETUP_SIZE, "context" );
+      i810DmaExecute( imesa, imesa->Setup, I810_CTX_SETUP_SIZE, "context" );
 
       if (imesa->CurrentTexObj[0])
-	 i810DmaExecute(imesa->CurrentTexObj[0]->Setup,
-			I810_TEX_SETUP_SIZE, "tex-0");
+	 i810DmaExecute( imesa, imesa->CurrentTexObj[0]->Setup,
+			 I810_TEX_SETUP_SIZE, "tex-0");
 
       if (imesa->CurrentTexObj[1]) 
-	 i810DmaExecute(imesa->CurrentTexObj[1]->Setup,
-			I810_TEX_SETUP_SIZE, "tex-1");
+	 i810DmaExecute( imesa, imesa->CurrentTexObj[1]->Setup,
+			 I810_TEX_SETUP_SIZE, "tex-1");
    }
 
    if (imesa->dirty & I810_UPLOAD_BUFFERS) 
-      i810DmaExecute( imesa->BufferSetup, I810_DEST_SETUP_SIZE, "buffers" );
+      i810DmaExecute( imesa, imesa->BufferSetup, 
+		      I810_DEST_SETUP_SIZE, "buffers" );
    
    if (imesa->dirty & I810_EMIT_CLIPRECT)
-      i810DmaExecute( imesa->ClipSetup, I810_CLIP_SETUP_SIZE, "cliprect" );
+      i810DmaExecute( imesa, imesa->ClipSetup, 
+		      I810_CLIP_SETUP_SIZE, "cliprect" );
 
    imesa->dirty = 0;
 }

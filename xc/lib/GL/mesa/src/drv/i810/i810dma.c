@@ -63,6 +63,7 @@ int I810_DEBUG = (0
 /*  		  | DEBUG_NO_OUTREG */
 /*  		  | DEBUG_VERBOSE_API */
 /*  		  | DEBUG_VERBOSE_2D */
+/*  		  | DEBUG_VERBOSE_DRI */
 		  | DEBUG_VALIDATE_RING
 		  );
 #endif
@@ -93,7 +94,7 @@ void i810DmaResetBuffer( void ) {
 /*
  * i810DmaFlush
  */
-void i810DmaFlush( void ) {
+void i810DmaFlush( i810ContextPtr imesa ) {
 #if 0
 	i810glx.dma_buffer->texture_age = ++i810glx.current_texture_age;
 
@@ -113,7 +114,7 @@ void i810DmaFlush( void ) {
 /*
  * i810DmaFinish
  */
-void i810DmaFinish( void ) {
+void i810DmaFinish( i810ContextPtr imesa ) {
 #if 0
 	i810ServerDmaFlush( 1 );
 
@@ -125,7 +126,7 @@ void i810DmaFinish( void ) {
 	if ( i810Ctx && i810Ctx->CurrentTexObj[1] ) 
 		i810Ctx->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
 #else
-	_I810Sync();
+	_I810Sync( imesa );
 #endif
 }
 
@@ -230,19 +231,23 @@ I810USec( void )
 
 
 void
-_I810RefreshLpRing( int needed )
+_I810RefreshLpRing( i810ContextPtr imesa, int update )
 {
 	struct i810_ring_buffer *ring = &(i810glx.LpRing);
 	
 	ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
 	ring->tail = INREG(LP_RING + RING_TAIL);
 	ring->space = ring->head - (ring->tail+8);
-	if (ring->space < 0) 
+
+	if (ring->space < 0) {
 		ring->space += ring->mem.Size;
+		if (update)
+			imesa->sarea->lastWrap = ++imesa->sarea->ringAge;
+	}
 }	
 
 int
-_I810WaitLpRing( int n, int timeout_usec )
+_I810WaitLpRing( i810ContextPtr imesa, int n, int timeout_usec )
 {
 	struct i810_ring_buffer *ring = &(i810glx.LpRing);
 	int iters = 0;
@@ -250,7 +255,7 @@ _I810WaitLpRing( int n, int timeout_usec )
 	int curTime = 0;
    
 	if (timeout_usec == 0)
-		timeout_usec = 3000000;
+		timeout_usec = 15000000;
 
 	if (I810_DEBUG & DEBUG_VERBOSE_API)
 		fprintf(stderr, "I810WaitLpRing %d\n", n);
@@ -262,8 +267,10 @@ _I810WaitLpRing( int n, int timeout_usec )
 		ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
 		ring->space = ring->head - (ring->tail+8);
 
-		if (ring->space < 0) 
+		if (ring->space < 0) {
+			imesa->sarea->lastWrap = ++imesa->sarea->ringAge;
 			ring->space += ring->mem.Size;
+		}
       
 		iters++;
 		curTime = I810USec();
@@ -285,23 +292,29 @@ _I810WaitLpRing( int n, int timeout_usec )
 }
 
 int
-_I810Sync( void ) 
+_I810Sync( i810ContextPtr imesa ) 
 {
-   if (I810_DEBUG & DEBUG_VERBOSE_API)
-      fprintf(stderr, "I810Sync\n");
+	int rv;
+
+	if (I810_DEBUG & DEBUG_VERBOSE_API)
+		fprintf(stderr, "I810Sync\n");
    
-   /* Send a flush instruction and then wait till the ring is empty.
-    * This is stronger than waiting for the blitter to finish as it also
-    * flushes the internal graphics caches.
-    */
-   {
-      BEGIN_LP_RING(2);   
-      OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
-      OUT_RING( 0 );		/* pad to quadword */
-      ADVANCE_LP_RING();
-   }
+	/* Send a flush instruction and then wait till the ring is empty.
+	 * This is stronger than waiting for the blitter to finish as it also
+	 * flushes the internal graphics caches.
+	 */
+	{
+		BEGIN_LP_RING( imesa, 2 );   
+		OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+		OUT_RING( 0 );		/* pad to quadword */
+		ADVANCE_LP_RING();
+	}
 
-   i810glx.LpRing.synced = 1;
 
-   return _I810WaitLpRing( i810glx.LpRing.mem.Size - 8, 0 );	
+	i810glx.LpRing.synced = 1;	/* ?? */
+
+	rv =  _I810WaitLpRing( imesa, i810glx.LpRing.mem.Size - 8, 0 );	
+	imesa->sarea->lastSync = ++imesa->sarea->ringAge;
+
+	return rv;
 }

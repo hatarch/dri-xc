@@ -39,7 +39,7 @@
     __DRIdrawablePrivate *dPriv = imesa->driDrawable;		\
     int _nc = dPriv->numClipRects;				\
     LOCK_HARDWARE(imesa);						\
-    if (!i810glx.LpRing.synced) _I810Sync();			\
+    if (!i810glx.LpRing.synced) _I810Sync( imesa );			\
     while (_nc--) {						\
        int minx = dPriv->pClipRects[_nc].x1 - dPriv->x;		\
        int miny = dPriv->pClipRects[_nc].y1 - dPriv->y; 	\

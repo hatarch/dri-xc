@@ -37,6 +37,7 @@ typedef struct i810_context_t *i810ContextPtr;
 
 #include "types.h"
 #include "i810_init.h"
+#include "i810_sarea.h"
 
 #include "i810tex.h"
 #include "i810vb.h"
@@ -78,7 +79,8 @@ struct i810_context_t {
 
    i810TextureObjectPtr CurrentTexObj[2];
 
-   struct i810_texture_object_t TexObjList, SwappedOut;
+   struct i810_texture_object_t TexObjList;
+   struct i810_texture_object_t SwappedOut; 
 
    int TextureMode;
 
@@ -109,7 +111,8 @@ struct i810_context_t {
 
    /* Manage hardware state */
    GLuint dirty;
-   
+   memHeap_t *texHeap;
+
    /* One of the few bits of hardware state that can't be calculated
     * completely on the fly:
     */
@@ -136,6 +139,9 @@ struct i810_context_t {
    XF86DRIClipRectPtr pClipRects;
 
 
+   int lastSwap;
+   int texAge;
+
    XF86DRIClipRectRec draw_rect;
 
    drmContext hHWContext;
@@ -146,6 +152,7 @@ struct i810_context_t {
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;
    i810ScreenPrivate *i810Screen; 
+   I810SAREAPriv *sarea;
 };
 
 
@@ -167,6 +174,8 @@ extern int I810_DEBUG;
 #define DEBUG_NO_OUTREG      0x200
 #define DEBUG_VERBOSE_API    0x400
 #define DEBUG_VALIDATE_RING  0x800
+#define DEBUG_VERBOSE_LRU    0x1000
+#define DEBUG_VERBOSE_DRI    0x2000
 
 
 

@@ -33,7 +33,7 @@ extern void i810PrintRenderState( const char *msg, GLuint state );
 extern void i810DDChooseRenderState(GLcontext *ctx);
 extern void i810DDTrifuncInit( void );
 
-extern GLuint *i810AllocPrimitiveVerts( int dwords );
+extern GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords );
 
 
 
@@ -61,11 +61,12 @@ extern GLuint *i810AllocPrimitiveVerts( int dwords );
 
 
 
-static void __inline__ i810_draw_triangle( i810_vertex *v0, 
+static void __inline__ i810_draw_triangle( i810ContextPtr imesa,
+					   i810_vertex *v0, 
 					   i810_vertex *v1, 
 					   i810_vertex *v2 )
 {
-   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( 3 * 10 );
+   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( imesa, 30 );
    wv[0] = *v0;
    wv[1] = *v1;
    wv[2] = *v2;
@@ -78,9 +79,10 @@ static void __inline__ i810_draw_triangle( i810_vertex *v0,
 /* These can go soon, but for the meantime we're using triangles for 
  * everything.
  */
-static __inline__ void i810_draw_point( i810_vertex *tmp, float sz )
+static __inline__ void i810_draw_point( i810ContextPtr imesa,
+					i810_vertex *tmp, float sz )
 {
-   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts(6*10);
+   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( imesa, 6*10 );
 
    wv[0] = *tmp;
    wv[0].x = tmp->x - sz;
@@ -110,11 +112,12 @@ static __inline__ void i810_draw_point( i810_vertex *tmp, float sz )
 }
 
 
-static __inline__ void i810_draw_line( i810_vertex *tmp0, 
+static __inline__ void i810_draw_line( i810ContextPtr imesa, 
+				       i810_vertex *tmp0, 
 				       i810_vertex *tmp1,
 				       float width )
 {
-   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( 6 * 10 );
+   i810_vertex *wv = (i810_vertex *)i810AllocPrimitiveVerts( imesa, 6 * 10 );
    float dx, dy, ix, iy;
 
    dx = tmp0->x - tmp1->x;

@@ -64,7 +64,7 @@ static void i810_clear_depthbuffer( GLcontext *ctx,
 		      y * i810Screen->auxPitch + 
 		      x * 2);
 	    
-	 BEGIN_BATCH(6);
+	 BEGIN_BATCH(imesa, 6);
    
 	 OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
 	 OUT_BATCH( BR13_SOLID_PATTERN | 
@@ -126,7 +126,7 @@ static void i810_clear_colorbuffer( GLcontext *ctx,
 		      y * i810Screen->auxPitch + 
 		      x * i810Screen->cpp);
 	    
-	 BEGIN_BATCH(6);
+	 BEGIN_BATCH( imesa, 6 );
 	    
 	 OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
 	 OUT_BATCH( BR13_SOLID_PATTERN | 
@@ -164,7 +164,7 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    LOCK_HARDWARE(imesa);
 
    {
-      BEGIN_BATCH(2);   
+      BEGIN_BATCH( imesa, 2 );   
       OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
       OUT_BATCH( 0 );
       ADVANCE_BATCH();      
@@ -181,7 +181,7 @@ GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }      
 
    {
-      BEGIN_BATCH(2);   
+      BEGIN_BATCH( imesa, 2 );   
       OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
       OUT_BATCH( 0 );
       ADVANCE_BATCH();      

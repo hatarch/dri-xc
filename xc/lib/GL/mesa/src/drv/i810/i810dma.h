@@ -31,7 +31,7 @@
 is on its way to the card, and will eventually complete with no more
 intervention.
 */
-void i810DmaFlush(void);
+void i810DmaFlush( i810ContextPtr imesa );
 
 /* the overflow function is called when a block can't be allocated
 in the current dma buffer.  It flushes the current buffer and
@@ -42,7 +42,7 @@ void i810DmaOverflow(int newDwords);
 been consumed by the card.  Note that there may still be a couple primitives
 that have not yet been executed out of the internal FIFO, so this does not
 guarantee that the drawing engine is idle. */
-void i810DmaFinish( void );
+void i810DmaFinish( i810ContextPtr imesa );
 
 
 
@@ -68,7 +68,7 @@ typedef struct i810_batch_buffer {
 #define I810_USE_BATCH 0
 #if I810_USE_BATCH
 
-#define BEGIN_BATCH(n)							\
+#define BEGIN_BATCH( imesa, n )						\
    unsigned int outbatch;						\
    volatile char *virt;							\
    if (I810_DEBUG & DEBUG_VERBOSE_RING)					\
@@ -126,9 +126,9 @@ typedef struct i810_batch_buffer {
  */
 
 
-extern void _I810RefreshLpRing( int needed );
-extern int _I810WaitLpRing( int n, int timeout_usec );
-extern int _I810Sync( void );
+extern void _I810RefreshLpRing( i810ContextPtr imesa, int update );
+extern int _I810WaitLpRing( i810ContextPtr imesa, int n, int timeout_usec );
+extern int _I810Sync( i810ContextPtr imesa );
 
 
 #define OUT_RING(n) {					\
@@ -146,11 +146,11 @@ extern int _I810Sync( void );
     OUTREG(LP_RING + RING_TAIL, outring);	\
 }
 
-#define BEGIN_LP_RING(n)						\
+#define BEGIN_LP_RING(imesa, n)						\
    unsigned int outring, ringmask;					\
    volatile char *virt;							\
-   if ((I810_DEBUG&DEBUG_ALWAYS_SYNC) && n>2) _I810Sync();		\
-   if (i810glx.LpRing.space < n*4) _I810WaitLpRing( n*4, 0);		\
+   if ((I810_DEBUG&DEBUG_ALWAYS_SYNC) && n>2) _I810Sync( imesa );	\
+   if (i810glx.LpRing.space < n*4) _I810WaitLpRing( imesa, n*4, 0);	\
    i810glx.LpRing.space -= n*4;						\
    if (I810_DEBUG & DEBUG_VERBOSE_RING) 				\
       fprintf(stderr, "BEGIN_LP_RING %d in %s\n", n, __FUNCTION__);	\
@@ -186,7 +186,7 @@ extern void i810FinishPrim( void );
 
 /* Need some work to be able to do primitives this way.
  */
-#define BEGIN_BATCH(n) BEGIN_LP_RING(n)
+#define BEGIN_BATCH(imesa, n) BEGIN_LP_RING(imesa, n)
 #define ADVANCE_BATCH() ADVANCE_LP_RING()
 #define OUT_BATCH(val) OUT_RING(val)
 #define FINISH_PRIM() OUTREG(LP_RING + RING_TAIL, i810glx.LpRing.tail)

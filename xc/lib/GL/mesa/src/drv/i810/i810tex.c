@@ -155,8 +155,8 @@ static void ReplicateMesaTexState(i810TextureObjectPtr t,
    i810SetTexBorderColor(t,mesatex->BorderColor);
 }
 
-i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
-				      struct gl_texture_object *tObj)
+static i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
+					     struct gl_texture_object *tObj)
 {
    i810TextureObjectPtr t;
    GLuint height, width, pitch, i, textureFormat, log_pitch;
@@ -271,95 +271,45 @@ i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
 
    ReplicateMesaTexState(t,tObj);
    tObj->DriverData = t;
-   insert_at_head(&imesa->SwappedOut, t);
    imesa->dirty |= I810_UPLOAD_CTX;
+   make_empty_list( t );
    return t;
 }
 
-int i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
+void i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 {
-   if (t) {
+   if (!t) return;
 
-      /* This is sad - need to sync *in case* we upload a texture
-       * to this newly free memory...
-       */
-      if (t->MemBlock) {
-	 imesa->dirty |= I810_REQUIRE_QUIESCENT;
-	 mmFreeMem(t->MemBlock);
-	 t->MemBlock = 0;      
-      }
-
-      remove_from_list(t);
-      free(t);
+   /* This is sad - need to sync *in case* we upload a texture
+    * to this newly free memory...
+    */
+   if (t->MemBlock) {
+      imesa->dirty |= I810_REQUIRE_QUIESCENT;
+      mmFreeMem(t->MemBlock);
+      t->MemBlock = 0;      
    }
-   return 0;
+
+   if (t->globj)
+      t->globj->DriverData = 0;
+
+   remove_from_list(t);
+   free(t);
 }
 
 
-
-/* Card memory management
- */
-static void i810SwapOutOldestTexObj( i810ContextPtr imesa )
+static void i810SwapOutTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 {
-   i810TextureObjectPtr t = imesa->TexObjList.prev;
+   if (t->MemBlock) {
+      imesa->dirty |= I810_REQUIRE_QUIESCENT;
+      mmFreeMem(t->MemBlock);
+      t->MemBlock = 0;      
+   }
 
-   if (I810_DEBUG & DEBUG_VERBOSE_API)
-      fprintf(stderr, "swap out oldest, age %d, dma age %d\n",
-	   (int) t->age, (int) i810glx.dma_buffer_age);
-
-   /* Will need to sync when we actually upload this.
-    */
-   imesa->dirty |= I810_REQUIRE_QUIESCENT;
-
-   mmFreeMem( t->MemBlock );
-   t->MemBlock = 0;      
    t->dirty_images = ~0;
-   move_to_tail(&imesa->SwappedOut, t);
+   move_to_tail(&(imesa->SwappedOut), t);
 }
 
-/* Just allocates the memory - doesn't do the upload.
- */
-static int i810SwapInTexObj( i810ContextPtr imesa, i810TextureObjectPtr t)
-{
-   i810Msg(10,"  Swapping in texture.\n");
-   i810glx.c_textureSwaps++;
 
-   /* Try to allocate textureHeap memory, swapping out stuff until we
-    * can.
-    */
-   while (1)
-   {
-      t->MemBlock = mmAllocMem( i810glx.texHeap, t->totalSize, 12, 0 );
-
-      if (t->MemBlock)
-	 break;
-
-      if (is_empty_list(&imesa->TexObjList)) {
-	 fprintf(stderr, "Failed to allocate texture mem, sz %d\n",
-		 t->totalSize);
-	 return -1;
-      }
-
-      i810SwapOutOldestTexObj( imesa );
-   }
- 
-   t->Setup[I810_TEXREG_MI3] = (imesa->i810Screen->textureOffset +
-				t->MemBlock->ofs);
-   t->BufAddr = i810glx.texVirtual + t->MemBlock->ofs;
-
-   imesa->dirty |= I810_UPLOAD_CTX;
-
-   if (I810_DEBUG & DEBUG_VERBOSE_API)
-      fprintf(stderr, 
-	      "i810SwapInTexObj, textureOffset %x textureVirtual %p ofs %x\n",
-	      imesa->i810Screen->textureOffset, 
-	      i810glx.texVirtual,
-	      t->MemBlock->ofs);
-
-   /* Moved to active texture list in calling function.
-    */
-   return 0;
-}
 
 /* Upload an image from mesa's internal copy.
  */
@@ -368,7 +318,7 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
    const struct gl_texture_image *image = t->image[level].image;
    int i,j;
 
-   if (I810_DEBUG & DEBUG_VERBOSE_API)
+   if (I810_DEBUG & DEBUG_VERBOSE_LRU)
       fprintf(stderr, "i810UploadTexLevel %d, BufAddr %p offset %x\n",
 	      level, t->BufAddr, t->image[level].offset);
 
@@ -485,19 +435,163 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
 }
 
 
-/* Just pushes it into texture memory - no state updates to our
- * data structures.  This is called with the lock held.
+int i810CheckGlobalLRU( i810ContextPtr imesa )
+{
+   int i, j;
+   i810TexRegion *list = imesa->sarea->texList;
+
+   for (i = 0, j = I810_NR_TEX_REGIONS ; i < I810_NR_TEX_REGIONS ; i++) {
+      j = list[j].next;
+      if (j == I810_NR_TEX_REGIONS) break;
+   }
+   
+   return (j == I810_NR_TEX_REGIONS);
+}
+
+void i810PrintLocalLRU( i810ContextPtr imesa ) 
+{
+   i810TextureObjectPtr t;
+   int sz = 1 << (imesa->i810Screen->logTextureGranularity);
+
+   foreach( t, &imesa->TexObjList ) {
+      if (!t->globj)
+	 fprintf(stderr, "Placeholder %d at %x sz %x\n", 
+		 t->MemBlock->ofs / sz,
+		 t->MemBlock->ofs,
+		 t->MemBlock->size);      
+   }
+}
+
+void i810PrintGlobalLRU( i810ContextPtr imesa )
+{
+   int i, j;
+   i810TexRegion *list = imesa->sarea->texList;
+
+   for (i = 0, j = I810_NR_TEX_REGIONS ; i < I810_NR_TEX_REGIONS ; i++) {
+      fprintf(stderr, "list[%d] age %d next %d prev %d\n",
+	      j, list[j].age, list[j].next, list[j].prev);
+      j = list[j].next;
+      if (j == I810_NR_TEX_REGIONS) break;
+   }
+   
+   if (j != I810_NR_TEX_REGIONS)
+      fprintf(stderr, "Loop detected in global LRU\n");
+}
+
+static void i810UpdateTexLRU( i810ContextPtr imesa, i810TextureObjectPtr t ) 
+{
+   int i;
+   int logsz = imesa->i810Screen->logTextureGranularity;
+   int start = t->MemBlock->ofs >> logsz;
+   int end = (t->MemBlock->ofs + t->MemBlock->size - 1) >> logsz;
+   i810TexRegion *list = imesa->sarea->texList;
+   
+   imesa->texAge = ++imesa->sarea->texAge;
+
+
+   if (I810_DEBUG & DEBUG_VERBOSE_LRU)
+      fprintf(stderr, "move tex to head mem: (%x .. %x) blocks: (%d .. %d)\n", 
+	      t->MemBlock->ofs,
+	      t->MemBlock->ofs + t->MemBlock->size,
+	      start, end);
+
+   if (start < 0 ||  end > (imesa->i810Screen->textureSize >> logsz)) {
+      fprintf(stderr, "sanity failure! start %d end %d sz %d",
+	      start, end, imesa->i810Screen->textureSize >> logsz);
+      fprintf(stderr, "t %p globj %p ofs 0x%x size 0x%x\n",
+	      t, t->globj, t->MemBlock->ofs, t->MemBlock->size);
+      return;
+   }
+      
+
+   /* Update our local LRU
+    */
+   move_to_head( &(imesa->TexObjList), t );
+
+
+   /* Update the global LRU
+    */
+   for (i = start ; i <= end ; i++) {
+      
+      list[i].in_use = 1;
+      list[i].age = imesa->texAge;
+
+      if (I810_DEBUG & DEBUG_VERBOSE_LRU)
+	 fprintf(stderr, "move to head %d (next %d prev %d)\n", 
+		 i, list[i].next, list[i].prev);
+
+      /* remove_from_list(i)
+       */
+      list[(unsigned)list[i].next].prev = list[i].prev;
+      list[(unsigned)list[i].prev].next = list[i].next;
+      
+      /* insert_at_head(list, i)
+       */
+      list[i].prev = I810_NR_TEX_REGIONS;
+      list[i].next = list[I810_NR_TEX_REGIONS].next;
+      list[(unsigned)list[I810_NR_TEX_REGIONS].next].prev = i;
+      list[I810_NR_TEX_REGIONS].next = i;
+
+      if (!i810CheckGlobalLRU( imesa )) {
+	 i810PrintGlobalLRU( imesa );
+	 exit(1);
+      }
+   }
+}
+
+
+
+
+/* This is called with the lock held.  May have to eject our own and/or
+ * other client's texture objects to make room for the upload.
  */
 int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
 {
    int i;
+   int ofs;
    i810glx.c_textureSwaps++;
 
-   for (i = t->min_level ; i <= t->max_level ; i++)
-      if (t->dirty_images & (1<<i)) {
-	 if (i810UploadTexLevel( t, i ) != 0)
+   /* Do we need to eject LRU texture objects?
+    */
+   if (!t->MemBlock) {
+      while (1)
+      {
+	 t->MemBlock = mmAllocMem( imesa->texHeap, t->totalSize, 12, 0 ); 
+	 if (t->MemBlock)
+	    break;
+
+	 if (imesa->TexObjList.prev == &(imesa->TexObjList)) {
+	    fprintf(stderr, "Failed to upload texture, sz %d\n", t->totalSize);
 	    return -1;
+	 }
+
+	 i810DestroyTexObj( imesa, imesa->TexObjList.prev );
       }
+ 
+      ofs = t->MemBlock->ofs;
+      t->Setup[I810_TEXREG_MI3] = imesa->i810Screen->textureOffset + ofs;
+      t->BufAddr = i810glx.texVirtual + ofs;
+      imesa->dirty |= I810_UPLOAD_CTX;
+   }
+
+   /* Let the world know we've used this memory recently.
+    */
+   i810UpdateTexLRU( imesa, t );
+
+
+   if (t->dirty_images) {
+/*        _I810Sync( imesa ); */
+
+      if (I810_DEBUG & DEBUG_VERBOSE_LRU)
+	 fprintf(stderr, "*");
+
+      for (i = t->min_level ; i <= t->max_level ; i++)
+	 if (t->dirty_images & (1<<i)) {
+	    if (i810UploadTexLevel( t, i ) != 0)
+	       return -1;
+	 }
+   }
+
 
    t->dirty_images = 0;
    return 0;
@@ -568,16 +662,8 @@ static void i810UpdateTex0State( GLcontext *ctx )
    if (t->current_unit != 0)
       i810TexSetUnit( t, 0 );
     
-   /* Finds room for it, doesn't actually upload:
-    */
-   if (!t->MemBlock)
-      i810SwapInTexObj( imesa, t );
-
    if (t->dirty_images) 
       imesa->dirty |= I810_UPLOAD_TEX0IMAGE;
-
-   t->age = ++i810glx.current_texture_age;
-   move_to_head(&imesa->TexObjList, t);
 
    imesa->CurrentTexObj[0] = t;
   
@@ -791,17 +877,9 @@ static void i810UpdateTex1State( GLcontext *ctx )
    if (t->current_unit != 1)
       i810TexSetUnit( t, 1 );
 
-   /* Finds room for it, doesn't actually upload:
-    */
-   if (!t->MemBlock)
-      i810SwapInTexObj( imesa, t );
-
    if (t->dirty_images) 
       imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
 
-
-   t->age = ++i810glx.current_texture_age;
-   move_to_head(&imesa->TexObjList, t);
    imesa->CurrentTexObj[1] = t;
 
 
@@ -978,21 +1056,86 @@ void i810UpdateTextureState( GLcontext *ctx )
 }
 
 
-
-/* When they go, they're gone.  This will restore the textures which
- * would are about to be used and emits our texture state.
- *
- * This is called with the lock held, and only occurs in drawing
- * routines - ie. after we have done our client-level state updates.
+#if 0
+/* If our shared texture memory managment goes screwy, invalidate
+ * all textures and start from scratch.
  */
-void i810TexturesGone( i810ContextPtr imesa ) 
+static void i810InvalidateTexHeap( i810ContextPtr imesa ) 
 {
-   i810TextureObjectPtr t;
+}
+#endif
+
+
+
+/* Called for every shared texture region which has increased in age
+ * since we last held the lock.
+ *
+ * Figures out which of our textures have been ejected by other clients,
+ * and pushes a placeholder texture onto the LRU list to represent 
+ * the other client's textures.  
+ */
+void i810TexturesGone( i810ContextPtr imesa,
+		       GLuint offset, 
+		       GLuint size,
+		       GLuint in_use ) 
+{
+   i810TextureObjectPtr t, tmp;
    
-   foreach ( t, &imesa->TexObjList ) 
-      t->dirty_images = ~0;
+   foreach_s ( t, tmp, &imesa->TexObjList ) {
+
+      if (t->MemBlock->ofs >= offset + size ||
+	  t->MemBlock->ofs + t->MemBlock->size <= offset)
+	 continue;
+
+      if (I810_DEBUG & DEBUG_VERBOSE_LRU)
+	 fprintf(stderr, "Ejecting %s at %x sz %x\n", 
+		 t->globj ? "texture" : "placeholder",
+		 t->MemBlock->ofs,
+		 t->MemBlock->size);
+
+      /* It overlaps - kick it off.  Need to hold onto the currently bound
+       * objects, however.
+       */
+      if (t == imesa->CurrentTexObj[0]) 
+      {
+	 imesa->dirty |= I810_UPLOAD_TEX0IMAGE;
+	 i810SwapOutTexObj( imesa, t );
+      } 
+      else if (t == imesa->CurrentTexObj[1]) 
+      {
+	 imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
+	 i810SwapOutTexObj( imesa, t );
+      }
+      else
+	 i810DestroyTexObj( imesa, t );
+   }
+
    
-   imesa->dirty |= (I810_UPLOAD_TEX1IMAGE|I810_UPLOAD_TEX0IMAGE);
+   if (in_use) {
+      t = (i810TextureObjectPtr) calloc(1,sizeof(*t));
+      if (!t) return;
+
+      t->MemBlock = mmAllocMem( imesa->texHeap, size, 0, offset);
+      
+      if (!t->MemBlock) {
+	 fprintf(stderr, "mmAlloc( ofs 0x%x sz 0x%x ) failed in i810TexturesGone\n", offset, size);
+	 mmDumpMemInfo( imesa->texHeap );
+	 free(t);
+	 return;
+      }
+      
+      if (t->MemBlock->ofs != offset ||
+	  t->MemBlock->size != size) {
+	 fprintf(stderr, "mmAlloc( ofs %x sz %x ) returns sz %x ofs %x\n",
+		 offset, size, t->MemBlock->ofs, t->MemBlock->size );
+	 free(t);
+	 return;
+      }
+
+      insert_at_head( &imesa->TexObjList, t );
+   }
+
+/*     imesa->dirty |= (I810_UPLOAD_TEX1IMAGE|I810_UPLOAD_TEX0IMAGE); */
 }
 
 

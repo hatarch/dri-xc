@@ -161,7 +161,7 @@ void i810DDTrifuncInit()
  */
 #if I810_USE_BATCH
 
-GLuint *i810AllocPrimitiveVerts( int dwords ) 
+GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords ) 
 {
    GLuint orig_dwords = dwords;
 
@@ -198,7 +198,7 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
 
 /* Hardware lock is held.
  */
-GLuint *i810AllocPrimitiveVerts( int dwords ) 
+GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords ) 
 {
    GLuint orig_dwords = dwords;
    
@@ -207,7 +207,7 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
 
    while (1)
    {
-      BEGIN_LP_RING( dwords );
+      BEGIN_LP_RING( imesa, dwords );
 
       if (outring + dwords * 4 != ((outring + dwords * 4) & ringmask)) 
       {

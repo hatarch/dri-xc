@@ -84,7 +84,6 @@ typedef struct {
 				   waitfordmacompletion ever exited
 				   without having to wait */
 
-   memHeap_t *texHeap;
    unsigned char *texVirtual;
 
    
