@@ -41,16 +41,16 @@
 
 #define LOCAL_VARS							\
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);			\
-   mach64ScreenPrivate *mach64Screen = mmesa->mach64Screen;		\
-   __DRIscreenPrivate *sPriv = mmesa->driScreen;			\
+   mach64ScreenRec *mach64Screen = mmesa->mach64Screen;		\
+   __DRIscreenPrivate *driScreen = mmesa->driScreen;			\
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;			\
    GLuint pitch = mmesa->drawPitch * mach64Screen->cpp;			\
    GLuint height = dPriv->h;						\
-   char *buf = (char *)(sPriv->pFB +					\
+   char *buf = (char *)(driScreen->pFB +					\
 			mmesa->drawOffset +				\
 			(dPriv->x * mach64Screen->cpp) +		\
 			(dPriv->y * pitch));				\
-   char *read_buf = (char *)(sPriv->pFB +				\
+   char *read_buf = (char *)(driScreen->pFB +				\
 			     mmesa->readOffset +			\
 			     (dPriv->x * mach64Screen->cpp) +		\
 			     (dPriv->y * pitch));			\
@@ -58,12 +58,12 @@
    (void) read_buf; (void) buf; (void) p
 
 #define LOCAL_DEPTH_VARS						\
-   mach64ScreenPrivate *mach64Screen = mmesa->mach64Screen;		\
+   mach64ScreenRec *mach64Screen = mmesa->mach64Screen;		\
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;			\
-   __DRIscreenPrivate *sPriv = mmesa->driScreen;			\
+   __DRIscreenPrivate *driScreen = mmesa->driScreen;			\
    GLuint pitch = mach64Screen->depthPitch * 2;				\
    GLuint height = dPriv->h;						\
-   char *buf = (char *)(sPriv->pFB +					\
+   char *buf = (char *)(driScreen->pFB +					\
 			mach64Screen->depthOffset +			\
 			dPriv->x * 2 +					\
 			dPriv->y * pitch)

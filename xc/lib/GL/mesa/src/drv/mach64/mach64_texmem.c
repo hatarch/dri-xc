@@ -47,7 +47,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* Destroy hardware state associated with texture `t'.
  */
-void mach64DestroyTexObj( mach64ContextPtr mmesa, mach64TextureObjectPtr t )
+void mach64DestroyTexObj( mach64ContextPtr mmesa, mach64TexObjPtr t )
 {
 #if ENABLE_PERF_BOXES
    /* Bump the performace counter */
@@ -72,7 +72,7 @@ void mach64DestroyTexObj( mach64ContextPtr mmesa, mach64TextureObjectPtr t )
 /* Keep track of swapped out texture objects.
  */
 void mach64SwapOutTexObj( mach64ContextPtr mmesa,
-			  mach64TextureObjectPtr t )
+			  mach64TexObjPtr t )
 {
 #if ENABLE_PERF_BOXES
    /* Bump the performace counter */
@@ -91,8 +91,8 @@ void mach64SwapOutTexObj( mach64ContextPtr mmesa,
  */
 void mach64PrintLocalLRU( mach64ContextPtr mmesa, int heap )
 {
-   mach64TextureObjectPtr t;
-   int sz = 1 << (mmesa->mach64Screen->logTextureGranularity[heap]);
+   mach64TexObjPtr t;
+   int sz = 1 << (mmesa->mach64Screen->logTexGranularity[heap]);
 
    fprintf( stderr, "\nLocal LRU, heap %d:\n", heap );
 
@@ -144,7 +144,7 @@ void mach64PrintGlobalLRU( mach64ContextPtr mmesa, int heap )
 static void mach64ResetGlobalLRU( mach64ContextPtr mmesa, int heap )
 {
    mach64_tex_region_t *list = mmesa->sarea->texList[heap];
-   int sz = 1 << mmesa->mach64Screen->logTextureGranularity[heap];
+   int sz = 1 << mmesa->mach64Screen->logTexGranularity[heap];
    int i;
 
    /* (Re)initialize the global circular LRU list.  The last element in
@@ -152,7 +152,7 @@ static void mach64ResetGlobalLRU( mach64ContextPtr mmesa, int heap )
     * the end of the array allows it to be addressed rationally when
     * looking up objects at a particular location in texture memory.
     */
-   for ( i = 0 ; (i+1) * sz <= mmesa->mach64Screen->textureSize[heap] ; i++ ) {
+   for ( i = 0 ; (i+1) * sz <= mmesa->mach64Screen->texSize[heap] ; i++ ) {
       list[i].prev = i-1;
       list[i].next = i+1;
       list[i].age = 0;
@@ -171,11 +171,11 @@ static void mach64ResetGlobalLRU( mach64ContextPtr mmesa, int heap )
  */
 /* NOTE: This function is only called while holding the hardware lock */
 void mach64UpdateTexLRU( mach64ContextPtr mmesa,
-			 mach64TextureObjectPtr t )
+			 mach64TexObjPtr t )
 {
    int heap = t->heap;
    mach64_tex_region_t *list = mmesa->sarea->texList[heap];
-   int log2sz = mmesa->mach64Screen->logTextureGranularity[heap];
+   int log2sz = mmesa->mach64Screen->logTexGranularity[heap];
    int start = t->memBlock->ofs >> log2sz;
    int end = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;
    int i;
@@ -222,7 +222,7 @@ void mach64UpdateTexLRU( mach64ContextPtr mmesa,
 static void mach64TexturesGone( mach64ContextPtr mmesa, int heap,
 				int offset, int size, int in_use )
 {
-   mach64TextureObjectPtr t, tmp;
+   mach64TexObjPtr t, tmp;
 
    foreach_s ( t, tmp, &mmesa->TexObjList[heap] ) {
       if ( t->memBlock->ofs >= offset + size ||
@@ -240,7 +240,7 @@ static void mach64TexturesGone( mach64ContextPtr mmesa, int heap,
    }
 
    if ( in_use ) {
-      t = (mach64TextureObjectPtr) CALLOC( sizeof(*t) );
+      t = (mach64TexObjPtr) CALLOC( sizeof(*t) );
       if (!t) return;
 
       t->memBlock = mmAllocMem( mmesa->texHeap[heap], size, 0, offset );
@@ -264,7 +264,7 @@ void mach64AgeTextures( mach64ContextPtr mmesa, int heap )
    ATISAREAPrivPtr sarea = mmesa->sarea;
 
    if ( sarea->texAge[heap] != mmesa->texAge[heap] ) {
-      int sz = 1 << mmesa->mach64Screen->logTextureGranularity[heap];
+      int sz = 1 << mmesa->mach64Screen->logTexGranularity[heap];
       int nr = 0;
       int idx;
 
@@ -278,7 +278,7 @@ void mach64AgeTextures( mach64ContextPtr mmesa, int heap )
 	 /* If switching texturing schemes, then the SAREA might not
 	    have been properly cleared, so we need to reset the
 	    global texture LRU. */
-	 if ( idx * sz > mmesa->mach64Screen->textureSize[heap] ) {
+	 if ( idx * sz > mmesa->mach64Screen->texSize[heap] ) {
 	    nr = MACH64_NR_TEX_REGIONS;
 	    break;
 	 }
@@ -295,7 +295,7 @@ void mach64AgeTextures( mach64ContextPtr mmesa, int heap )
        */
       if ( nr == MACH64_NR_TEX_REGIONS ) {
 	 mach64TexturesGone( mmesa, heap, 0,
-			     mmesa->mach64Screen->textureSize[heap], 0 );
+			     mmesa->mach64Screen->texSize[heap], 0 );
 	 mach64ResetGlobalLRU( mmesa, heap );
       }
 
@@ -524,11 +524,11 @@ static void mach64ConvertTexture32bpp( CARD32 *dst,
  * at the address relative to `start'.
  */
 static void mach64UploadSubImage( mach64ContextPtr mmesa,
-				  mach64TextureObjectPtr t, int level,
+				  mach64TexObjPtr t, int level,
 				  int x, int y, int width, int height )
 {
-   mach64ScreenPrivate *mach64Screen = mmesa->mach64Screen;
-   __DRIscreenPrivate *sPriv = mmesa->driScreen;
+   mach64ScreenRec *mach64Screen = mmesa->mach64Screen;
+   __DRIscreenPrivate *driScreen = mmesa->driScreen;
    struct gl_texture_image *image;
    int dwordShift = 0;
    int format, dwords;
@@ -561,7 +561,7 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
       mmDumpMemInfo( mmesa->texHeap[0] );
    }
 
-   dst = (CARD32 *)((char *)sPriv->pFB + t->offset);
+   dst = (CARD32 *)((char *)driScreen->pFB + t->offset);
 
    /* Actually do the texture conversion */
    switch ( t->texelBytes ) {
@@ -596,7 +596,7 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
  * require removing our own and/or other client's texture objects to
  * make room for these images.
  */
-GLint mach64UploadTexImage( mach64ContextPtr mmesa, mach64TextureObjectPtr t )
+GLint mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
 {
    GLint heap;
 
@@ -610,7 +610,7 @@ GLint mach64UploadTexImage( mach64ContextPtr mmesa, mach64TextureObjectPtr t )
    /* Choose the heap appropriately */
    heap = t->heap = MACH64_CARD_HEAP;
    if ( /*!mmesa->mach64Screen->IsPCI &&*/
-	t->size > mmesa->mach64Screen->textureSize[heap] ) {
+	t->size > mmesa->mach64Screen->texSize[heap] ) {
       heap = t->heap = MACH64_AGP_HEAP;
    }
 
@@ -659,7 +659,7 @@ GLint mach64UploadTexImage( mach64ContextPtr mmesa, mach64TextureObjectPtr t )
       }
 
       /* Set the base offset of the texture image */
-      t->offset = mmesa->mach64Screen->textureOffset[heap] + t->memBlock->ofs;
+      t->offset = mmesa->mach64Screen->texOffset[heap] + t->memBlock->ofs;
 
       /* Force loading the new state into the hardware */
       mmesa->dirty |= (MACH64_UPLOAD_SCALE_3D_CNTL |

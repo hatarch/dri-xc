@@ -37,7 +37,7 @@
 typedef struct {
    drmHandle handle;			/* Handle to the DRM region */
    drmSize size;			/* Size of the DRM region */
-   unsigned char *map;			/* Mapping of the DRM region */
+   drmAddress *map;			/* Mapping of the DRM region */
 } mach64RegionRec, *mach64RegionPtr;
 
 typedef struct {
@@ -55,21 +55,22 @@ typedef struct {
    unsigned int	depthOffset;
    unsigned int depthPitch;
 
-   int agpMode;
+   int AGPMode;
 
-   int numTextureHeaps;
-   int textureOffset[MACH64_NR_TEX_HEAPS];
-   int textureSize[MACH64_NR_TEX_HEAPS];
-   int logTextureGranularity[MACH64_NR_TEX_HEAPS];
+   /* Shared Texture data */
+   int numTexHeaps;
+   int texOffset[MACH64_NR_TEX_HEAPS];
+   int texSize[MACH64_NR_TEX_HEAPS];
+   int logTexGranularity[MACH64_NR_TEX_HEAPS];
 
    mach64RegionRec mmio;
    mach64RegionRec agpTextures;
 
    drmBufMapPtr buffers;
 
-   __DRIscreenPrivate *sPriv;
+   __DRIscreenPrivate *driScreen;
 
-} mach64ScreenPrivate;
+} mach64ScreenRec, *mach64ScreenPtr;
 
 #endif
 #endif /* __MACH64_SCREEN_H__ */

@@ -34,6 +34,7 @@
 #include "mach64_ioctl.h"
 #include "mach64_tris.h"
 #include "mach64_vb.h"
+#include "mach64_tex.h"
 
 #include "mmath.h"
 #include "enums.h"
@@ -644,16 +645,12 @@ static void mach64DDClearColor( GLcontext *ctx,
 static void mach64DDLogicOpCode( GLcontext *ctx, GLenum opcode )
 {
 #if 0
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   
    if ( ctx->Color.ColorLogicOpEnabled ) {
-      mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-
       FLUSH_BATCH( mmesa );
 
-      if ( opcode == GL_COPY ) {
-         mmesa->Fallback &= ~MACH64_FALLBACK_LOGICOP;
-      } else {
-         mmesa->Fallback |= MACH64_FALLBACK_LOGICOP;
-      }
+      FALLBACK( rmesa, MACH64_FALLBACK_LOGICOP, opcode != GL_COPY);
    }
 #endif
 }
@@ -805,18 +802,18 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
 {
    ATISAREAPrivPtr sarea = mmesa->sarea;
    mach64_context_regs_t *regs = &(mmesa->setup);
-   mach64TextureObjectPtr t0 = mmesa->CurrentTexObj[0];
-   mach64TextureObjectPtr t1 = mmesa->CurrentTexObj[1];
+   mach64TexObjPtr t0 = mmesa->CurrentTexObj[0];
+   mach64TexObjPtr t1 = mmesa->CurrentTexObj[1];
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
       mach64DDPrintDirty( "mach64EmitHwStateLocked", mmesa->dirty );
    }
 
    if ( mmesa->dirty & MACH64_UPLOAD_TEX0IMAGE ) {
-      if ( t0 ) mach64UploadTexImage( mmesa, t0 );
+      if ( t0 ) mach64UploadTexImages( mmesa, t0 );
    }
    if ( mmesa->dirty & MACH64_UPLOAD_TEX1IMAGE ) {
-      if ( t1 ) mach64UploadTexImage( mmesa, t1 );
+      if ( t1 ) mach64UploadTexImages( mmesa, t1 );
    }
 
    if ( mmesa->dirty & (MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_MISC) ) {
@@ -1028,7 +1025,8 @@ void mach64DDInitState( mach64ContextPtr mmesa )
    mmesa->new_state = MACH64_NEW_ALL;
 }
 
-/* Initialize the driver's state functions */
+/* Initialize the driver's state functions.
+  */
 void mach64DDInitStateFuncs( GLcontext *ctx )
 {
    ctx->Driver.UpdateState		= mach64DDInvalidateState;
@@ -1039,7 +1037,6 @@ void mach64DDInitStateFuncs( GLcontext *ctx )
 
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= mach64DDColorMask;
-
    ctx->Driver.AlphaFunc		= mach64DDAlphaFunc;
    ctx->Driver.BlendEquation		= mach64DDBlendEquation;
    ctx->Driver.BlendFunc		= mach64DDBlendFunc;

@@ -41,21 +41,21 @@
 
 /* Create the device specific screen private data struct.
  */
-static mach64ScreenPrivate *
-mach64CreateScreen( __DRIscreenPrivate *sPriv )
+static mach64ScreenRec *
+mach64CreateScreen( __DRIscreenPrivate *driScreen )
 {
-   mach64ScreenPrivate *mach64Screen;
-   ATIDRIPtr serverInfo = (ATIDRIPtr)sPriv->pDevPriv;
+   mach64ScreenRec *mach64Screen;
+   ATIDRIPtr serverInfo = (ATIDRIPtr)driScreen->pDevPriv;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_DRI ) 
       fprintf( stderr, "mach64CreateScreen\n" );
 
    /* Allocate the private area */
-   mach64Screen = (mach64ScreenPrivate *) CALLOC( sizeof(*mach64Screen) );
+   mach64Screen = (mach64ScreenRec *) CALLOC( sizeof(*mach64Screen) );
    if ( !mach64Screen ) return NULL;
    
-   mach64Screen->sPriv = sPriv;
-   sPriv->private = (void *)mach64Screen;
+   mach64Screen->driScreen = driScreen;
+   driScreen->private = (void *)mach64Screen;
 
    mach64Screen->chipset	= serverInfo->chipset;
    mach64Screen->width		= serverInfo->width;
@@ -70,33 +70,33 @@ mach64CreateScreen( __DRIscreenPrivate *sPriv )
    mach64Screen->depthOffset	= serverInfo->depthOffset;
    mach64Screen->depthPitch	= serverInfo->depthPitch;
 
-   mach64Screen->textureOffset[MACH64_CARD_HEAP] = serverInfo->textureOffset;
-   mach64Screen->textureSize[MACH64_CARD_HEAP] = serverInfo->textureSize;
-   mach64Screen->logTextureGranularity[MACH64_CARD_HEAP] =
+   mach64Screen->texOffset[MACH64_CARD_HEAP] = serverInfo->textureOffset;
+   mach64Screen->texSize[MACH64_CARD_HEAP] = serverInfo->textureSize;
+   mach64Screen->logTexGranularity[MACH64_CARD_HEAP] =
       serverInfo->logTextureGranularity;
 
 #if 0
    if ( 1 ) {
-      mach64Screen->textureOffset[MACH64_AGP_HEAP] = 0;
-      mach64Screen->textureSize[MACH64_AGP_HEAP] = 0;
-      mach64Screen->logTextureGranularity[MACH64_AGP_HEAP] = 0;
-      mach64Screen->numTextureHeaps = MACH64_NR_TEX_HEAPS - 1;
+      mach64Screen->texOffset[MACH64_AGP_HEAP] = 0;
+      mach64Screen->texSize[MACH64_AGP_HEAP] = 0;
+      mach64Screen->logTexGranularity[MACH64_AGP_HEAP] = 0;
+      mach64Screen->numTexHeaps = MACH64_NR_TEX_HEAPS - 1;
    }
 #endif
-   mach64Screen->numTextureHeaps = 1;
+   mach64Screen->numTexHeaps = 1;
 
    mach64Screen->mmio.handle = serverInfo->regs;
    mach64Screen->mmio.size   = serverInfo->regsSize;
-   if ( drmMap( sPriv->fd,
+   if ( drmMap( driScreen->fd,
 		mach64Screen->mmio.handle,
 		mach64Screen->mmio.size,
 		(drmAddressPtr)&mach64Screen->mmio.map ) != 0 ) {
       FREE( mach64Screen );
-      sPriv->private = NULL;
+      driScreen->private = NULL;
       return NULL;
    }
 
-   mach64Screen->buffers = drmMapBufs( sPriv->fd );
+   mach64Screen->buffers = drmMapBufs( driScreen->fd );
    if ( !mach64Screen->buffers ) {
       drmUnmap( (drmAddress)mach64Screen->mmio.map,
 		mach64Screen->mmio.size );
@@ -110,9 +110,9 @@ mach64CreateScreen( __DRIscreenPrivate *sPriv )
 /* Destroy the device specific screen private data struct.
  */
 static void
-mach64DestroyScreen( __DRIscreenPrivate *sPriv )
+mach64DestroyScreen( __DRIscreenPrivate *driScreen )
 {
-   mach64ScreenPrivate *mach64Screen = (mach64ScreenPrivate *) sPriv->private;
+   mach64ScreenRec *mach64Screen = (mach64ScreenRec *) driScreen->private;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_DRI ) 
       fprintf( stderr, "mach64DestroyScreen\n" );
@@ -120,8 +120,8 @@ mach64DestroyScreen( __DRIscreenPrivate *sPriv )
    drmUnmapBufs( mach64Screen->buffers );
    drmUnmap( (drmAddress)mach64Screen->mmio.map, mach64Screen->mmio.size );
 
-   Xfree( mach64Screen );
-   sPriv->private = NULL;
+   FREE( mach64Screen );
+   driScreen->private = NULL;
 }
 
 /* Initialize the fullscreen mode.
@@ -200,14 +200,14 @@ mach64SwapBuffers(Display *dpy, void *drawablePrivate)
 /* Initialize the driver specific screen private data.
  */
 static GLboolean
-mach64InitDriver( __DRIscreenPrivate *sPriv )
+mach64InitDriver( __DRIscreenPrivate *driScreen )
 {
-   sPriv->private = (void *) mach64CreateScreen( sPriv );
+   driScreen->private = (void *) mach64CreateScreen( driScreen );
 
    /* Check the DRI version */
    {
       int major, minor, patch;
-      if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
+      if ( XF86DRIQueryVersion( driScreen->display, &major, &minor, &patch ) ) {
          if ( major != 4 || minor < 0 ) {
             __driUtilMessage( "ATI DRI driver expected DRI version 4.0.x but got version %d.%d.%d", major, minor, patch );
             return GL_FALSE;
@@ -216,21 +216,21 @@ mach64InitDriver( __DRIscreenPrivate *sPriv )
    }
 
    /* Check that the DDX driver version is compatible */
-   if ( sPriv->ddxMajor != 4 ||
-	sPriv->ddxMinor < 0 ) {
-      __driUtilMessage( "ATI DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
+   if ( driScreen->ddxMajor != 4 ||
+	driScreen->ddxMinor < 0 ) {
+      __driUtilMessage( "ATI DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", driScreen->ddxMajor, driScreen->ddxMinor, driScreen->ddxPatch );
       return GL_FALSE;
    }
 
    /* Check that the DRM driver version is compatible */
-   if ( sPriv->drmMajor != 2 ||
-	sPriv->drmMinor < 2 ) {
-      __driUtilMessage( "ATI DRI driver expected DRM driver version 2.2.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
+   if ( driScreen->drmMajor != 2 ||
+	driScreen->drmMinor < 2 ) {
+      __driUtilMessage( "ATI DRI driver expected DRM driver version 2.2.x but got version %d.%d.%d", driScreen->drmMajor, driScreen->drmMinor, driScreen->drmPatch );
       return GL_FALSE;
    }
 
-   if ( !sPriv->private ) {
-      mach64DestroyScreen( sPriv );
+   if ( !driScreen->private ) {
+      mach64DestroyScreen( driScreen );
       return GL_FALSE;
    }
 

@@ -147,7 +147,7 @@ struct mach64_texture_object {
    GLboolean ClampT;
 };
 
-typedef struct mach64_texture_object *mach64TextureObjectPtr;
+typedef struct mach64_texture_object mach64TexObj, *mach64TexObjPtr;
 
 
 struct mach64_context {
@@ -176,11 +176,11 @@ struct mach64_context {
 
    /* Texture object bookkeeping
     */
-   GLint lastTexHeap;
-   struct mach64_texture_object *CurrentTexObj[2];
-   struct mach64_texture_object SwappedOut;
-   struct mach64_texture_object TexObjList[MACH64_NR_TEX_HEAPS];
+   mach64TexObjPtr CurrentTexObj[2];
+   mach64TexObj TexObjList[MACH64_NR_TEX_HEAPS];
+   mach64TexObj SwappedOut;
    memHeap_t *texHeap[MACH64_NR_TEX_HEAPS];
+   GLint lastTexHeap;
 
    /* Fallback rasterization functions
     */
@@ -225,7 +225,7 @@ struct mach64_context {
    drmLock *driHwLock;
    int driFd;
 
-   mach64ScreenPrivate *mach64Screen;	/* Screen private DRI data */
+   mach64ScreenPtr mach64Screen;	/* Screen private DRI data */
    ATISAREAPrivPtr sarea;		/* Private SAREA data */
 
    /* Texture aging and DMA based aging.
@@ -260,43 +260,6 @@ extern GLboolean mach64MakeCurrent( __DRIcontextPrivate *driContextPriv,
                                     __DRIdrawablePrivate *driReadPriv );
 
 extern GLboolean mach64UnbindContext( __DRIcontextPrivate *driContextPriv );
-
-/* ================================================================
- * Color support:
- */
-
-#define MACH64PACKCOLOR332(r, g, b)					\
-   (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
-
-#define MACH64PACKCOLOR1555(r, g, b, a)					\
-   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) |	\
-    ((a) ? 0x8000 : 0))
-
-#define MACH64PACKCOLOR565(r, g, b)					\
-   ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
-
-#define MACH64PACKCOLOR888(r, g, b)					\
-   (((r) << 16) | ((g) << 8) | (b))
-
-#define MACH64PACKCOLOR8888(r, g, b, a)					\
-   (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
-
-#define MACH64PACKCOLOR4444(r, g, b, a)					\
-   ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
-
-static __inline__ GLuint mach64PackColor( GLuint cpp,
-					  GLubyte r, GLubyte g,
-					  GLubyte b, GLubyte a )
-{
-   switch ( cpp ) {
-   case 2:
-      return MACH64PACKCOLOR565( r, g, b );
-   case 4:
-      return MACH64PACKCOLOR8888( r, g, b, a );
-   default:
-      return 0;
-   }
-}
 
 
 /* ================================================================

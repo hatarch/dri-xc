@@ -46,7 +46,7 @@
 #include "mem.h"
 
 
-static void mach64SetTexWrap( mach64TextureObjectPtr t,
+static void mach64SetTexWrap( mach64TexObjPtr t,
 			      GLenum swrap, GLenum twrap )
 {
    switch ( swrap ) {
@@ -70,7 +70,7 @@ static void mach64SetTexWrap( mach64TextureObjectPtr t,
    }
 }
 
-static void mach64SetTexFilter( mach64TextureObjectPtr t,
+static void mach64SetTexFilter( mach64TexObjPtr t,
 				GLenum minf, GLenum magf )
 {
    switch ( minf ) {
@@ -96,7 +96,7 @@ static void mach64SetTexFilter( mach64TextureObjectPtr t,
    }
 }
 
-static void mach64SetTexBorderColor( mach64TextureObjectPtr t, GLubyte c[4] )
+static void mach64SetTexBorderColor( mach64TexObjPtr t, GLubyte c[4] )
 {
 #if 0
    GLuint border = mach64PackColor( 4, c[0], c[1], c[2], c[3] );
@@ -104,15 +104,15 @@ static void mach64SetTexBorderColor( mach64TextureObjectPtr t, GLubyte c[4] )
 }
 
 
-static mach64TextureObjectPtr
+static mach64TexObjPtr
 mach64AllocTexObj( struct gl_texture_object *texObj )
 {
-   mach64TextureObjectPtr t;
+   mach64TexObjPtr t;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API )
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, texObj );
 
-   t = (mach64TextureObjectPtr) CALLOC_STRUCT( mach64_texture_object );
+   t = (mach64TexObjPtr) CALLOC_STRUCT( mach64_texture_object );
    if ( !t )
       return NULL;
 
@@ -233,7 +233,7 @@ static void mach64TexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			    struct gl_texture_image *texImage )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   mach64TextureObjectPtr t = (mach64TextureObjectPtr) texObj->DriverData;
+   mach64TexObjPtr t = (mach64TexObjPtr) texObj->DriverData;
 
    if ( t ) {
       mach64SwapOutTexObj( mmesa, t );
@@ -267,7 +267,7 @@ static void mach64TexSubImage1D( GLcontext *ctx,
 				 struct gl_texture_image *texImage )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   mach64TextureObjectPtr t = (mach64TextureObjectPtr) texObj->DriverData;
+   mach64TexObjPtr t = (mach64TexObjPtr) texObj->DriverData;
 
    assert( t ); /* this _should_ be true */
    if ( t ) {
@@ -298,7 +298,7 @@ static void mach64TexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			      struct gl_texture_image *texImage )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   mach64TextureObjectPtr t = (mach64TextureObjectPtr) texObj->DriverData;
+   mach64TexObjPtr t = (mach64TexObjPtr) texObj->DriverData;
 
    if ( t ) {
       mach64SwapOutTexObj( mmesa, t );
@@ -332,7 +332,7 @@ static void mach64TexSubImage2D( GLcontext *ctx,
 				 struct gl_texture_image *texImage )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   mach64TextureObjectPtr t = (mach64TextureObjectPtr) texObj->DriverData;
+   mach64TexObjPtr t = (mach64TexObjPtr) texObj->DriverData;
 
    assert( t ); /* this _should_ be true */
    if ( t ) {
@@ -358,8 +358,8 @@ static void mach64TexSubImage2D( GLcontext *ctx,
  * we must leave these calculations to the absolute last minute.
  */
 void mach64EmitTexStateLocked( mach64ContextPtr mmesa,
-			       mach64TextureObjectPtr t0,
-			       mach64TextureObjectPtr t1 )
+			       mach64TexObjPtr t0,
+			       mach64TexObjPtr t1 )
 {
    ATISAREAPrivPtr sarea = mmesa->sarea;
    mach64_context_regs_t *regs = &(mmesa->setup);
@@ -440,7 +440,7 @@ static void mach64DDTexParameter( GLcontext *ctx, GLenum target,
 				  GLenum pname, const GLfloat *params )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   mach64TextureObjectPtr t = (mach64TextureObjectPtr)tObj->DriverData;
+   mach64TexObjPtr t = (mach64TexObjPtr)tObj->DriverData;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s )\n",
@@ -505,7 +505,7 @@ static void mach64DDDeleteTexture( GLcontext *ctx,
 				   struct gl_texture_object *tObj )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   mach64TextureObjectPtr t = (mach64TextureObjectPtr)tObj->DriverData;
+   mach64TexObjPtr t = (mach64TexObjPtr)tObj->DriverData;
 
    if ( t ) {
       if ( t->bound ) {
@@ -525,7 +525,7 @@ static void mach64DDDeleteTexture( GLcontext *ctx,
 static GLboolean mach64DDIsTextureResident( GLcontext *ctx,
 					    struct gl_texture_object *tObj )
 {
-   mach64TextureObjectPtr t = (mach64TextureObjectPtr)tObj->DriverData;
+   mach64TexObjPtr t = (mach64TexObjPtr)tObj->DriverData;
 
    return ( t && t->memBlock );
 }

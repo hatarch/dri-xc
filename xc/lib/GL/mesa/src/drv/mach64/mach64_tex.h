@@ -37,26 +37,64 @@
 extern void mach64UpdateTextureState( GLcontext *ctx );
 
 extern void mach64SwapOutTexObj( mach64ContextPtr mach64ctx,
-				 mach64TextureObjectPtr t );
+				 mach64TexObjPtr t );
 
-extern int mach64UploadTexImage( mach64ContextPtr mach64ctx,
-				 mach64TextureObjectPtr t );
+extern int mach64UploadTexImages( mach64ContextPtr mach64ctx,
+				  mach64TexObjPtr t );
 
 extern void mach64AgeTextures( mach64ContextPtr mach64ctx, int heap );
 extern void mach64DestroyTexObj( mach64ContextPtr mach64ctx,
-				 mach64TextureObjectPtr t );
+				 mach64TexObjPtr t );
 
 extern void mach64UpdateTexLRU( mach64ContextPtr mach64ctx,
-				mach64TextureObjectPtr t );
+				mach64TexObjPtr t );
 
 extern void mach64PrintLocalLRU( mach64ContextPtr mach64ctx, int heap );
 extern void mach64PrintGlobalLRU( mach64ContextPtr mach64ctx, int heap );
 
 extern void mach64EmitTexStateLocked( mach64ContextPtr mmesa,
-				      mach64TextureObjectPtr t0,
-				      mach64TextureObjectPtr t1 );
+				      mach64TexObjPtr t0,
+				      mach64TexObjPtr t1 );
 
 extern void mach64DDInitTextureFuncs( GLcontext *ctx );
+
+
+/* ================================================================
+ * Color conversion macros:
+ */
+
+#define MACH64PACKCOLOR332(r, g, b)					\
+   (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
+
+#define MACH64PACKCOLOR1555(r, g, b, a)					\
+   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) |	\
+    ((a) ? 0x8000 : 0))
+
+#define MACH64PACKCOLOR565(r, g, b)					\
+   ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
+
+#define MACH64PACKCOLOR888(r, g, b)					\
+   (((r) << 16) | ((g) << 8) | (b))
+
+#define MACH64PACKCOLOR8888(r, g, b, a)					\
+   (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
+
+#define MACH64PACKCOLOR4444(r, g, b, a)					\
+   ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
+
+static __inline__ GLuint mach64PackColor( GLuint cpp,
+					  GLubyte r, GLubyte g,
+					  GLubyte b, GLubyte a )
+{
+   switch ( cpp ) {
+   case 2:
+      return MACH64PACKCOLOR565( r, g, b );
+   case 4:
+      return MACH64PACKCOLOR8888( r, g, b, a );
+   default:
+      return 0;
+   }
+}
 
 #endif
 #endif

@@ -71,9 +71,9 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
                                void *sharedContextPrivate )
 {
    GLcontext *ctx, *shareCtx;
-   __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
+   __DRIscreenPrivate *driScreen = driContextPriv->driScreenPriv;
    mach64ContextPtr mmesa;
-   mach64ScreenPrivate *mach64Screen = (mach64ScreenPrivate *)sPriv->private;
+   mach64ScreenPtr mach64Screen;
    int i;
 
    /* Allocate the mach64 context */
@@ -96,31 +96,34 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    mmesa->display = dpy;
    mmesa->driContext = driContextPriv;
-   mmesa->driScreen = sPriv;
+   mmesa->driScreen = driScreen;
    mmesa->driDrawable = NULL;
    mmesa->hHWContext = driContextPriv->hHWContext;
-   mmesa->driHwLock = &sPriv->pSAREA->lock;
-   mmesa->driFd = sPriv->fd;
+   mmesa->driHwLock = &driScreen->pSAREA->lock;
+   mmesa->driFd = driScreen->fd;
 
-   mmesa->mach64Screen = mach64Screen;
+   mach64Screen = mmesa->mach64Screen = (mach64ScreenPtr)driScreen->private;
 
-   mmesa->sarea = (ATISAREAPrivPtr)((char *)sPriv->pSAREA +
+   mmesa->sarea = (ATISAREAPrivPtr)((char *)driScreen->pSAREA +
 				    sizeof(XF86DRISAREARec));
 
    mmesa->CurrentTexObj[0] = NULL;
    mmesa->CurrentTexObj[1] = NULL;
    
    make_empty_list( &mmesa->SwappedOut );
-   for ( i = 0 ; i < mach64Screen->numTextureHeaps ; i++ ) {
+   for ( i = 0 ; i < mach64Screen->numTexHeaps ; i++ ) {
       make_empty_list( &mmesa->TexObjList[i] );
-      mmesa->texHeap[i] = mmInit( 0, mach64Screen->textureSize[i] );
+      mmesa->texHeap[i] = mmInit( 0, mach64Screen->texSize[i] );
       mmesa->texAge[i] = -1;
    }
-   mmesa->lastTexHeap = mach64Screen->numTextureHeaps;
+   mmesa->lastTexHeap = mach64Screen->numTexHeaps;
 
    mmesa->RenderIndex = -1;		/* Impossible value */
    mmesa->new_state = MACH64_NEW_ALL;
    mmesa->dirty = MACH64_UPLOAD_ALL;
+
+   ctx->Const.MaxTextureLevels = 1;
+   ctx->Const.MaxTextureUnits = 2;
 
    /* Initialize the software rasterizer and helper modules.
     */
@@ -139,21 +142,14 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    _swrast_allow_pixel_fog( ctx, GL_FALSE );
    _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
+   mach64InitVB( ctx );
+   mach64InitTriFuncs( ctx );
    mach64DDInitExtensions( ctx );
    mach64DDInitDriverFuncs( ctx );
    mach64DDInitIoctlFuncs( ctx );
    mach64DDInitStateFuncs( ctx );
    mach64DDInitSpanFuncs( ctx );
    mach64DDInitTextureFuncs( ctx );
-
-   /* Reset Mesa's current 2D texture pointers to the driver's textures
-    */
-/*   ctx->Shared->DefaultD[2][0].DriverData = NULL; */
-/*   ctx->Shared->DefaultD[2][1].DriverData = NULL; */
-
-   ctx->Const.MaxTextureLevels = 1;
-   ctx->Const.MaxTextureUnits = 2;
-
    mach64DDInitState( mmesa );
 
    driContextPriv->driverPrivate = (void *)mmesa;
@@ -169,6 +165,25 @@ void mach64DestroyContext( __DRIcontextPrivate *driContextPriv  )
 
    assert(mmesa);  /* should never be null */
    if ( mmesa ) {
+      if (mmesa->glCtx->Shared->RefCount == 1) {
+         /* This share group is about to go away, free our private
+          * texture object data.
+          */
+         mach64TexObjPtr t, next_t;
+         int i;
+
+         for ( i = 0 ; i < mmesa->mach64Screen->numTexHeaps ; i++ ) {
+            foreach_s ( t, next_t, &mmesa->TexObjList[i] ) {
+               mach64DestroyTexObj( mmesa, t );
+            }
+            mmDestroy( mmesa->texHeap[i] );
+         }
+
+         foreach_s ( t, next_t, &mmesa->SwappedOut ) {
+            mach64DestroyTexObj( mmesa, t );
+         }
+      }
+
       _swsetup_DestroyContext( mmesa->glCtx );
       _tnl_DestroyContext( mmesa->glCtx );
       _ac_DestroyContext( mmesa->glCtx );
@@ -182,4 +197,51 @@ void mach64DestroyContext( __DRIcontextPrivate *driContextPriv  )
 
       FREE( mmesa );
    }
+}
+
+/* Force the context `c' to be the current context and associate with it
+ * buffer `b'.
+ */
+GLboolean
+mach64MakeCurrent( __DRIcontextPrivate *driContextPriv,
+                 __DRIdrawablePrivate *driDrawPriv,
+                 __DRIdrawablePrivate *driReadPriv )
+{
+   if ( driContextPriv ) {
+      GET_CURRENT_CONTEXT(ctx);
+      mach64ContextPtr oldMach64Ctx = ctx ? MACH64_CONTEXT(ctx) : NULL;
+      mach64ContextPtr newMach64Ctx = (mach64ContextPtr) driContextPriv->driverPrivate;
+
+      if ( newMach64Ctx != oldMach64Ctx ) {
+	 newMach64Ctx->new_state |= MACH64_NEW_CONTEXT;
+	 newMach64Ctx->dirty = MACH64_UPLOAD_ALL;
+      }
+
+      newMach64Ctx->driDrawable = driDrawPriv;
+
+      _mesa_make_current2( newMach64Ctx->glCtx,
+                           (GLframebuffer *) driDrawPriv->driverPrivate,
+                           (GLframebuffer *) driReadPriv->driverPrivate );
+
+
+      newMach64Ctx->new_state |= MACH64_NEW_WINDOW | MACH64_NEW_CLIP;
+
+      if ( !newMach64Ctx->glCtx->Viewport.Width ) {
+	 _mesa_set_viewport(newMach64Ctx->glCtx, 0, 0,
+                            driDrawPriv->w, driDrawPriv->h);
+      }
+   } else {
+      _mesa_make_current( 0, 0 );
+   }
+
+   return GL_TRUE;
+}
+
+
+/* Force the context `c' to be unbound from its buffer.
+ */
+GLboolean
+mach64UnbindContext( __DRIcontextPrivate *driContextPriv )
+{
+   return GL_TRUE;
 }

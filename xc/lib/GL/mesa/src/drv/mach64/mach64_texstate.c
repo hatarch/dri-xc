@@ -160,7 +160,7 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
    int source = mmesa->tmu_source[unit];
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
    const struct gl_texture_object *tObj = ctx->Texture.Unit[source]._Current;
-   mach64TextureObjectPtr t = tObj->DriverData;
+   mach64TexObjPtr t = tObj->DriverData;
    GLuint d = mmesa->setup.dp_pix_width;
    GLuint s = mmesa->setup.scale_3d_cntl;
 
