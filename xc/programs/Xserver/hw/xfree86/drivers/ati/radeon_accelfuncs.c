@@ -583,14 +583,18 @@ FUNC_NAME(RADEONSetupForMono8x8PatternFill)(ScrnInfoPtr pScrn,
 					    unsigned int planemask)
 {
     RADEONInfoPtr  info = RADEONPTR(pScrn);
-    unsigned char pattern[8];
+    unsigned char  pattern[8];
     ACCEL_PREAMBLE();
 
     /* Take care of endianness */
-    pattern[0] = patternx & 0xff;               pattern[1] = (patternx & 0xff00) >> 8;
-    pattern[2] = (patternx & 0xff0000) >> 16;   pattern[3] = (patternx & 0xff000000) >> 24;
-    pattern[4] = patterny & 0xff;               pattern[5] = (patterny & 0xff00) >> 8;
-    pattern[6] = (patterny & 0xff0000) >> 16;   pattern[7] = (patterny & 0xff000000) >> 24;
+    pattern[0] = (patternx & 0x000000ff);
+    pattern[1] = (patternx & 0x0000ff00) >> 8;
+    pattern[2] = (patternx & 0x00ff0000) >> 16;
+    pattern[3] = (patternx & 0xff000000) >> 24;
+    pattern[4] = (patterny & 0x000000ff);
+    pattern[5] = (patterny & 0x0000ff00) >> 8;
+    pattern[6] = (patterny & 0x00ff0000) >> 16;
+    pattern[7] = (patterny & 0xff000000) >> 24;
 
     /* Save for later clipping */
     info->dp_gui_master_cntl_clip = (info->dp_gui_master_cntl

@@ -413,6 +413,7 @@ typedef struct {
     drmHandle         pciMemHandle;
     unsigned char     *PCI;             /* Map */
 
+    Bool              depthMoves;       /* Enable depth moves -- slow! */
     Bool              allowPageFlip;    /* Enable 3d page flipping */
     Bool              have3DWindows;    /* Are there any 3d clients? */
     int               drmMinor;
@@ -510,6 +511,9 @@ typedef struct {
     int               irq;
     CARD32            gen_int_cntl;
 
+#ifdef PER_CONTEXT_SAREA
+    int               perctx_sarea_size;
+#endif
 #endif
 
 				/* XVideo */
@@ -594,7 +598,7 @@ do {									\
 #define RADEONCP_RESET(pScrn, info)					\
 do {									\
     if (RADEONCP_USE_RING_BUFFER(info->CPMode)) {			\
-        int _ret = drmCommandNone(info->drmFD, DRM_RADEON_CP_RESET);	\
+	int _ret = drmCommandNone(info->drmFD, DRM_RADEON_CP_RESET);	\
 	if (_ret) {							\
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,			\
 		       "%s: CP reset %d\n", __FUNCTION__, _ret);	\

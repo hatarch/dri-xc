@@ -1100,12 +1100,6 @@ do {									\
 #       define RADEON_WAIT_3D_IDLECLEAN     (1 << 17)
 #       define RADEON_WAIT_HOST_IDLECLEAN   (1 << 18)
 
-#define RADEON_RBBM_GUICNTL                 0x172c
-#	define RADEON_HOST_DATA_SWAP_NONE   (0 << 0)
-#	define RADEON_HOST_DATA_SWAP_16BIT  (1 << 0)
-#	define RADEON_HOST_DATA_SWAP_32BIT  (2 << 0)
-#	define RADEON_HOST_DATA_SWAP_HDW    (3 << 0)
-
 #define RADEON_X_MPLL_REF_FB_DIV            0x000a /* PLL */
 #define RADEON_XCLK_CNTL                    0x000d /* PLL */
 #define RADEON_XDLL_CNTL                    0x000c /* PLL */
@@ -1638,6 +1632,25 @@ do {									\
 #       define RADEON_TEX1_W_ROUTING_USE_W0      (0 << 26)
 #       define RADEON_TEX1_W_ROUTING_USE_Q1      (1 << 26)
 #define RADEON_SE_LINE_WIDTH                0x1db8
+#define RADEON_SE_TCL_LIGHT_MODEL_CTL       0x226c
+#       define RADEON_LIGHTING_ENABLE              (1 << 0)
+#       define RADEON_LIGHT_IN_MODELSPACE          (1 << 1)
+#       define RADEON_LOCAL_VIEWER                 (1 << 2)
+#       define RADEON_NORMALIZE_NORMALS            (1 << 3)
+#       define RADEON_RESCALE_NORMALS              (1 << 4)
+#       define RADEON_SPECULAR_LIGHTS              (1 << 5)
+#       define RADEON_DIFFUSE_SPECULAR_COMBINE     (1 << 6)
+#       define RADEON_LIGHT_ALPHA                  (1 << 7)
+#       define RADEON_LOCAL_LIGHT_VEC_GL           (1 << 8)
+#       define RADEON_LIGHT_NO_NORMAL_AMBIENT_ONLY (1 << 9)
+#       define RADEON_LM_SOURCE_STATE_PREMULT      0
+#       define RADEON_LM_SOURCE_STATE_MULT         1
+#       define RADEON_LM_SOURCE_VERTEX_DIFFUSE     2
+#       define RADEON_LM_SOURCE_VERTEX_SPECULAR    3
+#       define RADEON_EMISSIVE_SOURCE_SHIFT        16
+#       define RADEON_AMBIENT_SOURCE_SHIFT         18
+#       define RADEON_DIFFUSE_SOURCE_SHIFT         20
+#       define RADEON_SPECULAR_SOURCE_SHIFT        22
 #define RADEON_SE_TCL_MATERIAL_AMBIENT_RED     0x2220
 #define RADEON_SE_TCL_MATERIAL_AMBIENT_GREEN   0x2224
 #define RADEON_SE_TCL_MATERIAL_AMBIENT_BLUE    0x2228
@@ -1654,184 +1667,158 @@ do {									\
 #define RADEON_SE_TCL_MATERIAL_SPECULAR_GREEN  0x2244
 #define RADEON_SE_TCL_MATERIAL_SPECULAR_BLUE   0x2248
 #define RADEON_SE_TCL_MATERIAL_SPECULAR_ALPHA  0x224c
-#define RADEON_SE_TCL_SHININESS             0x2250
+#define RADEON_SE_TCL_MATRIX_SELECT_0       0x225c
+#       define RADEON_MODELVIEW_0_SHIFT        0
+#       define RADEON_MODELVIEW_1_SHIFT        4
+#       define RADEON_MODELVIEW_2_SHIFT        8
+#       define RADEON_MODELVIEW_3_SHIFT        12
+#       define RADEON_IT_MODELVIEW_0_SHIFT     16
+#       define RADEON_IT_MODELVIEW_1_SHIFT     20
+#       define RADEON_IT_MODELVIEW_2_SHIFT     24
+#       define RADEON_IT_MODELVIEW_3_SHIFT     28
+#define RADEON_SE_TCL_MATRIX_SELECT_1       0x2260
+#       define RADEON_MODELPROJECT_0_SHIFT     0
+#       define RADEON_MODELPROJECT_1_SHIFT     4
+#       define RADEON_MODELPROJECT_2_SHIFT     8
+#       define RADEON_MODELPROJECT_3_SHIFT     12
+#       define RADEON_TEXMAT_0_SHIFT           16
+#       define RADEON_TEXMAT_1_SHIFT           20
+#       define RADEON_TEXMAT_2_SHIFT           24
+#       define RADEON_TEXMAT_3_SHIFT           28
+
 
 #define RADEON_SE_TCL_OUTPUT_VTX_FMT        0x2254
-#define     RADEON_TCL_VTX_W0                     (1<<0)
-#define     RADEON_TCL_VTX_FP_DIFFUSE             (1<<1)
-#define     RADEON_TCL_VTX_FP_ALPHA               (1<<2)
-#define     RADEON_TCL_VTX_PK_DIFFUSE             (1<<3)
-#define     RADEON_TCL_VTX_FP_SPEC                (1<<4)
-#define     RADEON_TCL_VTX_FP_FOG                 (1<<5)
-#define     RADEON_TCL_VTX_PK_SPEC                (1<<6)
-#define     RADEON_TCL_VTX_ST0                    (1<<7)
-#define     RADEON_TCL_VTX_ST1                    (1<<8)
-#define     RADEON_TCL_VTX_Q1                     (1<<9)
-#define     RADEON_TCL_VTX_ST2                    (1<<10)
-#define     RADEON_TCL_VTX_Q2                     (1<<11)
-#define     RADEON_TCL_VTX_ST3                    (1<<12)
-#define     RADEON_TCL_VTX_Q3                     (1<<13)
-#define     RADEON_TCL_VTX_Q0                     (1<<14)
-#define     RADEON_TCL_VTX_WEIGHT_COUNT_SHIFT     (15)
-#define     RADEON_TCL_VTX_NORM0                  (1<<18)
-#define     RADEON_TCL_VTX_XY1                    (1<<27)
-#define     RADEON_TCL_VTX_Z1                     (1<<28)
-#define     RADEON_TCL_VTX_W1                     (1<<29)
-#define     RADEON_TCL_VTX_NORM1                  (1<<30)
-#define     RADEON_TCL_VTX_Z0                     (1<<31)
-
+#       define RADEON_TCL_VTX_W0                 (1 <<  0)
+#       define RADEON_TCL_VTX_FP_DIFFUSE         (1 <<  1)
+#       define RADEON_TCL_VTX_FP_ALPHA           (1 <<  2)
+#       define RADEON_TCL_VTX_PK_DIFFUSE         (1 <<  3)
+#       define RADEON_TCL_VTX_FP_SPEC            (1 <<  4)
+#       define RADEON_TCL_VTX_FP_FOG             (1 <<  5)
+#       define RADEON_TCL_VTX_PK_SPEC            (1 <<  6)
+#       define RADEON_TCL_VTX_ST0                (1 <<  7)
+#       define RADEON_TCL_VTX_ST1                (1 <<  8)
+#       define RADEON_TCL_VTX_Q1                 (1 <<  9)
+#       define RADEON_TCL_VTX_ST2                (1 << 10)
+#       define RADEON_TCL_VTX_Q2                 (1 << 11)
+#       define RADEON_TCL_VTX_ST3                (1 << 12)
+#       define RADEON_TCL_VTX_Q3                 (1 << 13)
+#       define RADEON_TCL_VTX_Q0                 (1 << 14)
+#       define RADEON_TCL_VTX_WEIGHT_COUNT_SHIFT 15
+#       define RADEON_TCL_VTX_NORM0              (1 << 18)
+#       define RADEON_TCL_VTX_XY1                (1 << 27)
+#       define RADEON_TCL_VTX_Z1                 (1 << 28)
+#       define RADEON_TCL_VTX_W1                 (1 << 29)
+#       define RADEON_TCL_VTX_NORM1              (1 << 30)
+#       define RADEON_TCL_VTX_Z0                 (1 << 31)
 
 #define RADEON_SE_TCL_OUTPUT_VTX_SEL        0x2258
-#define     RADEON_TCL_COMPUTE_XYZW              (1<<0)
-#define     RADEON_TCL_COMPUTE_DIFFUSE           (1<<1)
-#define     RADEON_TCL_COMPUTE_SPECULAR          (1<<2)
-#define     RADEON_TCL_FORCE_NAN_IF_COLOR_NAN    (1<<3)
-#define     RADEON_TCL_FORCE_INORDER_PROC        (1<<4)
-#define     RADEON_TCL_TEX_INPUT_TEX_0           (0)
-#define     RADEON_TCL_TEX_INPUT_TEX_1           (1)
-#define     RADEON_TCL_TEX_INPUT_TEX_2           (2)
-#define     RADEON_TCL_TEX_INPUT_TEX_3           (3)
-#define     RADEON_TCL_TEX_COMPUTED_TEX_0        (8)
-#define     RADEON_TCL_TEX_COMPUTED_TEX_1        (9)
-#define     RADEON_TCL_TEX_COMPUTED_TEX_2        (10)
-#define     RADEON_TCL_TEX_COMPUTED_TEX_3        (11)
-#define     RADEON_TCL_TEX_0_OUTPUT_SHIFT        (16)
-#define     RADEON_TCL_TEX_1_OUTPUT_SHIFT        (20)
-#define     RADEON_TCL_TEX_2_OUTPUT_SHIFT        (24)
-#define     RADEON_TCL_TEX_3_OUTPUT_SHIFT        (28)
-
-#define RADEON_SE_TCL_MATRIX_SELECT_0       0x225c
-#define       RADEON_MODELVIEW_0_SHIFT           (0)
-#define       RADEON_MODELVIEW_1_SHIFT           (4)
-#define       RADEON_MODELVIEW_2_SHIFT           (8)
-#define       RADEON_MODELVIEW_3_SHIFT           (12)
-#define       RADEON_IT_MODELVIEW_0_SHIFT        (16)
-#define       RADEON_IT_MODELVIEW_1_SHIFT        (20)
-#define       RADEON_IT_MODELVIEW_2_SHIFT        (24)
-#define       RADEON_IT_MODELVIEW_3_SHIFT        (28)
-
-#define RADEON_SE_TCL_MATRIX_SELECT_1       0x2260
-#define       RADEON_MODELPROJECT_0_SHIFT           (0)
-#define       RADEON_MODELPROJECT_1_SHIFT           (4)
-#define       RADEON_MODELPROJECT_2_SHIFT           (8)
-#define       RADEON_MODELPROJECT_3_SHIFT           (12)
-#define       RADEON_TEXMAT_0_SHIFT                 (16)
-#define       RADEON_TEXMAT_1_SHIFT                 (20)
-#define       RADEON_TEXMAT_2_SHIFT                 (24)
-#define       RADEON_TEXMAT_3_SHIFT                 (28)
-
-#define RADEON_SE_TCL_UCP_VERT_BLEND_CTL    0x2264
-#define       RADEON_UCP_IN_CLIP_SPACE              (1<<0)
-#define       RADEON_UCP_IN_MODEL_SPACE             (1<<1)
-#define       RADEON_UCP_ENABLE_0                   (1<<2)
-#define       RADEON_UCP_ENABLE_1                   (1<<3)
-#define       RADEON_UCP_ENABLE_2                   (1<<4)
-#define       RADEON_UCP_ENABLE_3                   (1<<5)
-#define       RADEON_UCP_ENABLE_4                   (1<<6)
-#define       RADEON_UCP_ENABLE_5                   (1<<7)
-#define       RADEON_TCL_FOG_MASK                   (3<<8)
-#define       RADEON_TCL_FOG_DISABLE                (0<<8)
-#define       RADEON_TCL_FOG_EXP                    (1<<8)
-#define       RADEON_TCL_FOG_EXP2                   (2<<8)
-#define       RADEON_TCL_FOG_LINEAR                 (3<<8)
-#define       RADEON_RNG_BASED_FOG                  (1<<10)
-#define       RADEON_LIGHT_TWOSIDE                  (1<<11)
-#define       RADEON_BLEND_OP_COUNT_MASK            (7<<12)
-#define       RADEON_BLEND_OP_COUNT_SHIFT           (12)
-#define       RADEON_POSITION_BLEND_OP_ENABLE       (1<<16)
-#define       RADEON_NORMAL_BLEND_OP_ENABLE         (1<<17)
-#define       RADEON_VERTEX_BLEND_SRC_0_PRIMARY     (1<<18)
-#define       RADEON_VERTEX_BLEND_SRC_0_SECONDARY   (1<<18)
-#define       RADEON_VERTEX_BLEND_SRC_1_PRIMARY     (1<<19)
-#define       RADEON_VERTEX_BLEND_SRC_1_SECONDARY   (1<<19)
-#define       RADEON_VERTEX_BLEND_SRC_2_PRIMARY     (1<<20)
-#define       RADEON_VERTEX_BLEND_SRC_2_SECONDARY   (1<<20)
-#define       RADEON_VERTEX_BLEND_SRC_3_PRIMARY     (1<<21)
-#define       RADEON_VERTEX_BLEND_SRC_3_SECONDARY   (1<<21)
-#define       RADEON_VERTEX_BLEND_WGT_MINUS_ONE     (1<<22)
-#define       RADEON_CULL_FRONT_IS_CW               (0<<28)
-#define       RADEON_CULL_FRONT_IS_CCW              (1<<28)
-#define       RADEON_CULL_FRONT                     (1<<29)
-#define       RADEON_CULL_BACK                      (1<<30)
-#define       RADEON_FORCE_W_TO_ONE                 (1<<31)
-
-#define RADEON_SE_TCL_TEXTURE_PROC_CTL      0x2268
-#define       RADEON_TEXGEN_TEXMAT_0_ENABLE         (1<<0)
-#define       RADEON_TEXGEN_TEXMAT_1_ENABLE         (1<<1)
-#define       RADEON_TEXGEN_TEXMAT_2_ENABLE         (1<<2)
-#define       RADEON_TEXGEN_TEXMAT_3_ENABLE         (1<<3)
-#define       RADEON_TEXMAT_0_ENABLE                (1<<4)
-#define       RADEON_TEXMAT_1_ENABLE                (1<<5)
-#define       RADEON_TEXMAT_2_ENABLE                (1<<6)
-#define       RADEON_TEXMAT_3_ENABLE                (1<<7)
-#define       RADEON_TEXGEN_INPUT_MASK           (0xf)
-#define       RADEON_TEXGEN_INPUT_TEXCOORD_0     (0)
-#define       RADEON_TEXGEN_INPUT_TEXCOORD_1     (1)
-#define       RADEON_TEXGEN_INPUT_TEXCOORD_2     (2)
-#define       RADEON_TEXGEN_INPUT_TEXCOORD_3     (3)
-#define       RADEON_TEXGEN_INPUT_OBJ            (4)
-#define       RADEON_TEXGEN_INPUT_EYE            (5)
-#define       RADEON_TEXGEN_INPUT_EYE_NORMAL     (6)
-#define       RADEON_TEXGEN_INPUT_EYE_REFLECT    (7)
-#define       RADEON_TEXGEN_INPUT_EYE_NORMALIZED (8)
-#define       RADEON_TEXGEN_0_INPUT_SHIFT        (16)
-#define       RADEON_TEXGEN_1_INPUT_SHIFT        (20)
-#define       RADEON_TEXGEN_2_INPUT_SHIFT        (24)
-#define       RADEON_TEXGEN_3_INPUT_SHIFT        (28)
-
-
-#define RADEON_SE_TCL_LIGHT_MODEL_CTL       0x226c
-#define       RADEON_LIGHTING_ENABLE                (1<<0)
-#define       RADEON_LIGHT_IN_MODELSPACE            (1<<1)
-#define       RADEON_LOCAL_VIEWER                   (1<<2)
-#define       RADEON_NORMALIZE_NORMALS              (1<<3)
-#define       RADEON_RESCALE_NORMALS                (1<<4)
-#define       RADEON_SPECULAR_LIGHTS                (1<<5)
-#define       RADEON_DIFFUSE_SPECULAR_COMBINE       (1<<6)
-#define       RADEON_LIGHT_ALPHA                    (1<<7)
-#define       RADEON_LOCAL_LIGHT_VEC_GL             (1<<8)
-#define       RADEON_LIGHT_NO_NORMAL_AMBIENT_ONLY   (1<<9)
-#define       RADEON_LM_SOURCE_STATE_PREMULT        (0)
-#define       RADEON_LM_SOURCE_STATE_MULT           (1)
-#define       RADEON_LM_SOURCE_VERTEX_DIFFUSE       (2)
-#define       RADEON_LM_SOURCE_VERTEX_SPECULAR      (3)
-#define       RADEON_EMISSIVE_SOURCE_SHIFT         (16)
-#define       RADEON_AMBIENT_SOURCE_SHIFT          (18)
-#define       RADEON_DIFFUSE_SOURCE_SHIFT          (20)
-#define       RADEON_SPECULAR_SOURCE_SHIFT         (22)
-
+#       define RADEON_TCL_COMPUTE_XYZW           (1 << 0)
+#       define RADEON_TCL_COMPUTE_DIFFUSE        (1 << 1)
+#       define RADEON_TCL_COMPUTE_SPECULAR       (1 << 2)
+#       define RADEON_TCL_FORCE_NAN_IF_COLOR_NAN (1 << 3)
+#       define RADEON_TCL_FORCE_INORDER_PROC     (1 << 4)
+#       define RADEON_TCL_TEX_INPUT_TEX_0        0
+#       define RADEON_TCL_TEX_INPUT_TEX_1        1
+#       define RADEON_TCL_TEX_INPUT_TEX_2        2
+#       define RADEON_TCL_TEX_INPUT_TEX_3        3
+#       define RADEON_TCL_TEX_COMPUTED_TEX_0     8
+#       define RADEON_TCL_TEX_COMPUTED_TEX_1     9
+#       define RADEON_TCL_TEX_COMPUTED_TEX_2     10
+#       define RADEON_TCL_TEX_COMPUTED_TEX_3     11
+#       define RADEON_TCL_TEX_0_OUTPUT_SHIFT     16
+#       define RADEON_TCL_TEX_1_OUTPUT_SHIFT     20
+#       define RADEON_TCL_TEX_2_OUTPUT_SHIFT     24
+#       define RADEON_TCL_TEX_3_OUTPUT_SHIFT     28
 
 #define RADEON_SE_TCL_PER_LIGHT_CTL_0       0x2270
-#define       RADEON_LIGHT_0_SHIFT                   (0)
-#define       RADEON_LIGHT_1_SHIFT                   (16)
+#       define RADEON_LIGHT_0_ENABLE               (1 <<  0)
+#       define RADEON_LIGHT_0_ENABLE_AMBIENT       (1 <<  1)
+#       define RADEON_LIGHT_0_ENABLE_SPECULAR      (1 <<  2)
+#       define RADEON_LIGHT_0_IS_LOCAL             (1 <<  3)
+#       define RADEON_LIGHT_0_IS_SPOT              (1 <<  4)
+#       define RADEON_LIGHT_0_DUAL_CONE            (1 <<  5)
+#       define RADEON_LIGHT_0_ENABLE_RANGE_ATTEN   (1 <<  6)
+#       define RADEON_LIGHT_0_CONSTANT_RANGE_ATTEN (1 <<  7)
+#       define RADEON_LIGHT_0_SHIFT                0
+#       define RADEON_LIGHT_1_ENABLE               (1 << 16)
+#       define RADEON_LIGHT_1_ENABLE_AMBIENT       (1 << 17)
+#       define RADEON_LIGHT_1_ENABLE_SPECULAR      (1 << 18)
+#       define RADEON_LIGHT_1_IS_LOCAL             (1 << 19)
+#       define RADEON_LIGHT_1_IS_SPOT              (1 << 20)
+#       define RADEON_LIGHT_1_DUAL_CONE            (1 << 21)
+#       define RADEON_LIGHT_1_ENABLE_RANGE_ATTEN   (1 << 22)
+#       define RADEON_LIGHT_1_CONSTANT_RANGE_ATTEN (1 << 23)
+#       define RADEON_LIGHT_1_SHIFT                16
 #define RADEON_SE_TCL_PER_LIGHT_CTL_1       0x2274
-#define       RADEON_LIGHT_2_SHIFT                   (0)
-#define       RADEON_LIGHT_3_SHIFT                   (16)
+#       define RADEON_LIGHT_2_SHIFT            0
+#       define RADEON_LIGHT_3_SHIFT            16
 #define RADEON_SE_TCL_PER_LIGHT_CTL_2       0x2278
-#define       RADEON_LIGHT_4_SHIFT                   (0)
-#define       RADEON_LIGHT_5_SHIFT                   (16)
+#       define RADEON_LIGHT_4_SHIFT            0
+#       define RADEON_LIGHT_5_SHIFT            16
 #define RADEON_SE_TCL_PER_LIGHT_CTL_3       0x227c
-#define       RADEON_LIGHT_6_SHIFT                   (0)
-#define       RADEON_LIGHT_7_SHIFT                   (16)
+#       define RADEON_LIGHT_6_SHIFT            0
+#       define RADEON_LIGHT_7_SHIFT            16
 
-#define       RADEON_LIGHT_0_ENABLE                    (1<<0)
-#define       RADEON_LIGHT_0_ENABLE_AMBIENT            (1<<1)
-#define       RADEON_LIGHT_0_ENABLE_SPECULAR           (1<<2)
-#define       RADEON_LIGHT_0_IS_LOCAL                  (1<<3)
-#define       RADEON_LIGHT_0_IS_SPOT                   (1<<4)
-#define       RADEON_LIGHT_0_DUAL_CONE                 (1<<5)
-#define       RADEON_LIGHT_0_ENABLE_RANGE_ATTEN        (1<<6)
-#define       RADEON_LIGHT_0_CONSTANT_RANGE_ATTEN      (1<<7)
+#define RADEON_SE_TCL_SHININESS             0x2250
 
-#define       RADEON_LIGHT_1_ENABLE                    (1<<16)
-#define       RADEON_LIGHT_1_ENABLE_AMBIENT            (1<<17)
-#define       RADEON_LIGHT_1_ENABLE_SPECULAR           (1<<18)
-#define       RADEON_LIGHT_1_IS_LOCAL                  (1<<19)
-#define       RADEON_LIGHT_1_IS_SPOT                   (1<<20)
-#define       RADEON_LIGHT_1_DUAL_CONE                 (1<<21)
-#define       RADEON_LIGHT_1_ENABLE_RANGE_ATTEN        (1<<22)
-#define       RADEON_LIGHT_1_CONSTANT_RANGE_ATTEN      (1<<23)
+#define RADEON_SE_TCL_TEXTURE_PROC_CTL      0x2268
+#       define RADEON_TEXGEN_TEXMAT_0_ENABLE      (1 << 0)
+#       define RADEON_TEXGEN_TEXMAT_1_ENABLE      (1 << 1)
+#       define RADEON_TEXGEN_TEXMAT_2_ENABLE      (1 << 2)
+#       define RADEON_TEXGEN_TEXMAT_3_ENABLE      (1 << 3)
+#       define RADEON_TEXMAT_0_ENABLE             (1 << 4)
+#       define RADEON_TEXMAT_1_ENABLE             (1 << 5)
+#       define RADEON_TEXMAT_2_ENABLE             (1 << 6)
+#       define RADEON_TEXMAT_3_ENABLE             (1 << 7)
+#       define RADEON_TEXGEN_INPUT_MASK           0xf
+#       define RADEON_TEXGEN_INPUT_TEXCOORD_0     0
+#       define RADEON_TEXGEN_INPUT_TEXCOORD_1     1
+#       define RADEON_TEXGEN_INPUT_TEXCOORD_2     2
+#       define RADEON_TEXGEN_INPUT_TEXCOORD_3     3
+#       define RADEON_TEXGEN_INPUT_OBJ            4
+#       define RADEON_TEXGEN_INPUT_EYE            5
+#       define RADEON_TEXGEN_INPUT_EYE_NORMAL     6
+#       define RADEON_TEXGEN_INPUT_EYE_REFLECT    7
+#       define RADEON_TEXGEN_INPUT_EYE_NORMALIZED 8
+#       define RADEON_TEXGEN_0_INPUT_SHIFT        16
+#       define RADEON_TEXGEN_1_INPUT_SHIFT        20
+#       define RADEON_TEXGEN_2_INPUT_SHIFT        24
+#       define RADEON_TEXGEN_3_INPUT_SHIFT        28
 
+#define RADEON_SE_TCL_UCP_VERT_BLEND_CTL    0x2264
+#       define RADEON_UCP_IN_CLIP_SPACE            (1 <<  0)
+#       define RADEON_UCP_IN_MODEL_SPACE           (1 <<  1)
+#       define RADEON_UCP_ENABLE_0                 (1 <<  2)
+#       define RADEON_UCP_ENABLE_1                 (1 <<  3)
+#       define RADEON_UCP_ENABLE_2                 (1 <<  4)
+#       define RADEON_UCP_ENABLE_3                 (1 <<  5)
+#       define RADEON_UCP_ENABLE_4                 (1 <<  6)
+#       define RADEON_UCP_ENABLE_5                 (1 <<  7)
+#       define RADEON_TCL_FOG_MASK                 (3 <<  8)
+#       define RADEON_TCL_FOG_DISABLE              (0 <<  8)
+#       define RADEON_TCL_FOG_EXP                  (1 <<  8)
+#       define RADEON_TCL_FOG_EXP2                 (2 <<  8)
+#       define RADEON_TCL_FOG_LINEAR               (3 <<  8)
+#       define RADEON_RNG_BASED_FOG                (1 << 10)
+#       define RADEON_LIGHT_TWOSIDE                (1 << 11)
+#       define RADEON_BLEND_OP_COUNT_MASK          (7 << 12)
+#       define RADEON_BLEND_OP_COUNT_SHIFT         12
+#       define RADEON_POSITION_BLEND_OP_ENABLE     (1 << 16)
+#       define RADEON_NORMAL_BLEND_OP_ENABLE       (1 << 17)
+#       define RADEON_VERTEX_BLEND_SRC_0_PRIMARY   (1 << 18)
+#       define RADEON_VERTEX_BLEND_SRC_0_SECONDARY (1 << 18)
+#       define RADEON_VERTEX_BLEND_SRC_1_PRIMARY   (1 << 19)
+#       define RADEON_VERTEX_BLEND_SRC_1_SECONDARY (1 << 19)
+#       define RADEON_VERTEX_BLEND_SRC_2_PRIMARY   (1 << 20)
+#       define RADEON_VERTEX_BLEND_SRC_2_SECONDARY (1 << 20)
+#       define RADEON_VERTEX_BLEND_SRC_3_PRIMARY   (1 << 21)
+#       define RADEON_VERTEX_BLEND_SRC_3_SECONDARY (1 << 21)
+#       define RADEON_VERTEX_BLEND_WGT_MINUS_ONE   (1 << 22)
+#       define RADEON_CULL_FRONT_IS_CW             (0 << 28)
+#       define RADEON_CULL_FRONT_IS_CCW            (1 << 28)
+#       define RADEON_CULL_FRONT                   (1 << 29)
+#       define RADEON_CULL_BACK                    (1 << 30)
+#       define RADEON_FORCE_W_TO_ONE               (1 << 31)
 
 #define RADEON_SE_VPORT_XSCALE              0x1d98
 #define RADEON_SE_VPORT_XOFFSET             0x1d9c
@@ -1860,29 +1847,29 @@ do {									\
 #define RADEON_CP_IB_BUFSZ                  0x073c
 
 #define RADEON_CP_CSQ_CNTL                  0x0740
-#       define RADEON_CSQ_CNT_PRIMARY_MASK  (0xff << 0)
-#       define RADEON_CSQ_PRIDIS_INDDIS     (0    << 28)
-#       define RADEON_CSQ_PRIPIO_INDDIS     (1    << 28)
-#       define RADEON_CSQ_PRIBM_INDDIS      (2    << 28)
-#       define RADEON_CSQ_PRIPIO_INDBM      (3    << 28)
-#       define RADEON_CSQ_PRIBM_INDBM       (4    << 28)
-#       define RADEON_CSQ_PRIPIO_INDPIO     (15   << 28)
+#       define RADEON_CSQ_CNT_PRIMARY_MASK     (0xff << 0)
+#       define RADEON_CSQ_PRIDIS_INDDIS        (0    << 28)
+#       define RADEON_CSQ_PRIPIO_INDDIS        (1    << 28)
+#       define RADEON_CSQ_PRIBM_INDDIS         (2    << 28)
+#       define RADEON_CSQ_PRIPIO_INDBM         (3    << 28)
+#       define RADEON_CSQ_PRIBM_INDBM          (4    << 28)
+#       define RADEON_CSQ_PRIPIO_INDPIO        (15   << 28)
 #define RADEON_CP_CSQ_STAT                  0x07f8
-#       define RADEON_CSQ_RPTR_PRIMARY_MASK  (0xff <<  0)
-#       define RADEON_CSQ_WPTR_PRIMARY_MASK  (0xff <<  8)
-#       define RADEON_CSQ_RPTR_INDIRECT_MASK (0xff << 16)
-#       define RADEON_CSQ_WPTR_INDIRECT_MASK (0xff << 24)
+#       define RADEON_CSQ_RPTR_PRIMARY_MASK    (0xff <<  0)
+#       define RADEON_CSQ_WPTR_PRIMARY_MASK    (0xff <<  8)
+#       define RADEON_CSQ_RPTR_INDIRECT_MASK   (0xff << 16)
+#       define RADEON_CSQ_WPTR_INDIRECT_MASK   (0xff << 24)
 #define RADEON_CP_CSQ_ADDR                  0x07f0
 #define RADEON_CP_CSQ_DATA                  0x07f4
 #define RADEON_CP_CSQ_APER_PRIMARY          0x1000
 #define RADEON_CP_CSQ_APER_INDIRECT         0x1300
 
 #define RADEON_CP_RB_WPTR_DELAY             0x0718
-#       define RADEON_PRE_WRITE_TIMER_SHIFT 0
-#       define RADEON_PRE_WRITE_LIMIT_SHIFT 23
+#       define RADEON_PRE_WRITE_TIMER_SHIFT    0
+#       define RADEON_PRE_WRITE_LIMIT_SHIFT    23
 
 #define RADEON_AIC_CNTL                     0x01d0
-#       define RADEON_PCIGART_TRANSLATE_EN  (1 << 0)
+#       define RADEON_PCIGART_TRANSLATE_EN     (1 << 0)
 
 
 
@@ -1978,22 +1965,22 @@ do {									\
 #define RADEON_CP_VC_CNTL_TCL_ENABLE                0x00000200
 #define RADEON_CP_VC_CNTL_NUM_SHIFT                 16
 
-#define RADEON_VS_MATRIX_0_ADDR        0
-#define RADEON_VS_MATRIX_1_ADDR        4
-#define RADEON_VS_MATRIX_2_ADDR        8
-#define RADEON_VS_MATRIX_3_ADDR        12
-#define RADEON_VS_MATRIX_4_ADDR        16
-#define RADEON_VS_MATRIX_5_ADDR        20
-#define RADEON_VS_MATRIX_6_ADDR        24
-#define RADEON_VS_MATRIX_7_ADDR        28
-#define RADEON_VS_MATRIX_8_ADDR        32
-#define RADEON_VS_MATRIX_9_ADDR        36
-#define RADEON_VS_MATRIX_10_ADDR       40
-#define RADEON_VS_MATRIX_11_ADDR       44
-#define RADEON_VS_MATRIX_12_ADDR       48
-#define RADEON_VS_MATRIX_13_ADDR       52
-#define RADEON_VS_MATRIX_14_ADDR       56
-#define RADEON_VS_MATRIX_15_ADDR       60
+#define RADEON_VS_MATRIX_0_ADDR                   0
+#define RADEON_VS_MATRIX_1_ADDR                   4
+#define RADEON_VS_MATRIX_2_ADDR                   8
+#define RADEON_VS_MATRIX_3_ADDR                  12
+#define RADEON_VS_MATRIX_4_ADDR                  16
+#define RADEON_VS_MATRIX_5_ADDR                  20
+#define RADEON_VS_MATRIX_6_ADDR                  24
+#define RADEON_VS_MATRIX_7_ADDR                  28
+#define RADEON_VS_MATRIX_8_ADDR                  32
+#define RADEON_VS_MATRIX_9_ADDR                  36
+#define RADEON_VS_MATRIX_10_ADDR                 40
+#define RADEON_VS_MATRIX_11_ADDR                 44
+#define RADEON_VS_MATRIX_12_ADDR                 48
+#define RADEON_VS_MATRIX_13_ADDR                 52
+#define RADEON_VS_MATRIX_14_ADDR                 56
+#define RADEON_VS_MATRIX_15_ADDR                 60
 #define RADEON_VS_LIGHT_AMBIENT_ADDR             64
 #define RADEON_VS_LIGHT_DIFFUSE_ADDR             72
 #define RADEON_VS_LIGHT_SPECULAR_ADDR            80

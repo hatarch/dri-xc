@@ -387,7 +387,7 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 #undef OUT_ACCEL_REG
 #undef FINISH_ACCEL
 
-#if XF86DRI
+#ifdef XF86DRI
 
 #define ACCEL_CP
 #define ACCEL_PREAMBLE()						\
@@ -408,42 +408,42 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 /* Stop the CP */
 int RADEONCPStop(ScrnInfoPtr pScrn, RADEONInfoPtr info)
 {
-    drmRadeonCPStop stop;
-    int ret, i;
+    drmRadeonCPStop  stop;
+    int              ret, i;
 
     stop.flush = 1;
-    stop.idle = 1;
+    stop.idle  = 1;
 
     ret = drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP, &stop, 
-                         sizeof(drmRadeonCPStop));
+			  sizeof(drmRadeonCPStop));
 
-    if ( ret == 0 ) {
-        return 0;
-    } else if ( errno != EBUSY ) {
-        return -errno;
+    if (ret == 0) {
+	return 0;
+    } else if (errno != EBUSY) {
+	return -errno;
     }
 
     stop.flush = 0;
  
     i = 0;
     do {
-        ret = drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP, &stop, 
-                              sizeof(drmRadeonCPStop));
-    } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
+	ret = drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP, &stop, 
+			      sizeof(drmRadeonCPStop));
+    } while (ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY);
 
-    if ( ret == 0 ) {
-        return 0;
-    } else if ( errno != EBUSY ) {
-        return -errno;
+    if (ret == 0) {
+	return 0;
+    } else if (errno != EBUSY) {
+	return -errno;
     }
 
     stop.idle = 0;
 
     if (drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP,
-                        &stop, sizeof(drmRadeonCPStop))) {
-        return -errno;
+			&stop, sizeof(drmRadeonCPStop))) {
+	return -errno;
     } else {
-        return 0;
+	return 0;
     }
 }
 
@@ -514,10 +514,10 @@ drmBufPtr RADEONCPGetBuffer(ScrnInfoPtr pScrn)
 /* Flush the indirect buffer to the kernel for submission to the card */
 void RADEONCPFlushIndirect(ScrnInfoPtr pScrn, int discard)
 {
-    RADEONInfoPtr  info   = RADEONPTR(pScrn);
-    drmBufPtr      buffer = info->indirectBuffer;
-    int            start  = info->indirectStart;
-    drmRadeonIndirect indirect;
+    RADEONInfoPtr      info   = RADEONPTR(pScrn);
+    drmBufPtr          buffer = info->indirectBuffer;
+    int                start  = info->indirectStart;
+    drmRadeonIndirect  indirect;
 
     if (!buffer) return;
     if (start == buffer->used && !discard) return;
@@ -527,13 +527,13 @@ void RADEONCPFlushIndirect(ScrnInfoPtr pScrn, int discard)
 		   buffer->idx);
     }
 
-    indirect.idx = buffer->idx;
-    indirect.start = start;
-    indirect.end = buffer->used;
+    indirect.idx     = buffer->idx;
+    indirect.start   = start;
+    indirect.end     = buffer->used;
     indirect.discard = discard;
 
-    drmCommandWriteRead( info->drmFD, DRM_RADEON_INDIRECT,
-	&indirect, sizeof(drmRadeonIndirect) );
+    drmCommandWriteRead(info->drmFD, DRM_RADEON_INDIRECT,
+			&indirect, sizeof(drmRadeonIndirect));
 
     if (discard) {
 	info->indirectBuffer = RADEONCPGetBuffer(pScrn);
@@ -551,10 +551,10 @@ void RADEONCPFlushIndirect(ScrnInfoPtr pScrn, int discard)
 /* Flush and release the indirect buffer */
 void RADEONCPReleaseIndirect(ScrnInfoPtr pScrn)
 {
-    RADEONInfoPtr  info   = RADEONPTR(pScrn);
-    drmBufPtr      buffer = info->indirectBuffer;
-    int            start  = info->indirectStart;
-    drmRadeonIndirect indirect;
+    RADEONInfoPtr      info   = RADEONPTR(pScrn);
+    drmBufPtr          buffer = info->indirectBuffer;
+    int                start  = info->indirectStart;
+    drmRadeonIndirect  indirect;
 
     info->indirectBuffer = NULL;
     info->indirectStart  = 0;
@@ -566,13 +566,13 @@ void RADEONCPReleaseIndirect(ScrnInfoPtr pScrn)
 		   buffer->idx);
     }
 
-    indirect.idx = buffer->idx;
-    indirect.start = start;
-    indirect.end = buffer->used;
+    indirect.idx     = buffer->idx;
+    indirect.start   = start;
+    indirect.end     = buffer->used;
     indirect.discard = 1;
 
-    drmCommandWriteRead( info->drmFD, DRM_RADEON_INDIRECT,
-	&indirect, sizeof(drmRadeonIndirect) );
+    drmCommandWriteRead(info->drmFD, DRM_RADEON_INDIRECT,
+			&indirect, sizeof(drmRadeonIndirect));
 }
 #endif
 

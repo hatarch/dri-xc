@@ -229,7 +229,7 @@ typedef struct {
     int texAge[RADEON_NR_TEX_HEAPS];
 
     int ctxOwner;		/* last context to upload state */
-    int pfAllowPageFlip;        /* set by the 2d driver, read by the client */
+    int pfAllowPageFlip;	/* set by the 2d driver, read by the client */
     int pfCurrentPage;		/* set by kernel, read by others */
 } RADEONSAREAPriv, *RADEONSAREAPrivPtr;
 
