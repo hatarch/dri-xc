@@ -222,7 +222,7 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
                                 clearS);
         else
             FX_grBufferClear(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD);
-        if (!ctx->Depth.Mask) {
+        if (!ctx->Depth.Mask || !ctx->Depth.Test) {
             FX_grDepthMask(fxMesa, FXFALSE);
         }
         break;
@@ -248,6 +248,9 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
                                 clearS);
         else
             FX_grBufferClear(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD);
+        if (!ctx->Depth.Mask || !ctx->Depth.Test) {
+            FX_grDepthMask(fxMesa, FXFALSE);
+        }
         break;
     case DD_BACK_LEFT_BIT:
         /* back buffer only */
@@ -258,7 +261,7 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
                                 clearS);
         else
             FX_grBufferClear(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD);
-        if (ctx->Depth.Mask) {
+        if (ctx->Depth.Mask && ctx->Depth.Test) {
             FX_grDepthMask(fxMesa, FXTRUE);
         }
         break;
@@ -271,7 +274,7 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
                                 clearS);
         else
             FX_grBufferClear(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD);
-        if (ctx->Depth.Mask) {
+        if (ctx->Depth.Mask && ctx->Depth.Test) {
             FX_grDepthMask(fxMesa, FXTRUE);
         }
         break;
@@ -290,7 +293,7 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
                                 clearS);
         else
             FX_grBufferClear(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD);
-        if (ctx->Depth.Mask) {
+        if (ctx->Depth.Mask && ctx->Depth.Test) {
             FX_grDepthMask(fxMesa, FXTRUE);
         }
         break;
@@ -311,7 +314,7 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
                                 clearS);
         else
             FX_grBufferClear(fxMesa, fxMesa->clearC, fxMesa->clearA, clearD);
-        if (!ctx->Depth.Mask) {
+        if (!ctx->Depth.Mask || !ctx->Depth.Mask) {
             FX_grDepthMask(fxMesa, FXFALSE);
         }
         break;
