@@ -118,7 +118,7 @@ XCOMM nothing
     DRVPOBJS = $(TDFXPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(TDFXDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-REQUIREDLIBS += -lglide3x
+REQUIREDLIBS += -lglide3x -ldl
 
   GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src
 
