@@ -285,6 +285,8 @@ typedef struct {
 
     Bool              IsPCI;            /* Current card is a PCI card */
 
+    Bool              depthMoves;       /* Enable depth moves -- slow! */
+
     drmSize           agpSize;
     drmHandle         agpMemHandle;     /* Handle from drmAgpAlloc */
     unsigned long     agpOffset;

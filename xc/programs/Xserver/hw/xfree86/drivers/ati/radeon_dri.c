@@ -313,7 +313,6 @@ static void RADEONDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
     }
 }
 
-#if 0
 /* The Radeon has depth tiling on all the time, so we have to convert
  * the x,y coordinates into the memory bus address (mba) in the same
  * manner as the engine.  In each case, the linear block address (ba)
@@ -418,7 +417,6 @@ static void RADEONScreenToScreenCopyDepth(ScrnInfoPtr pScrn,
     default: break;
     }
 }
-#endif
 
 /* Initialize the state of the back and depth buffers. */
 static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
@@ -621,13 +619,12 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 						     destx, desty,
 						     w, h);
 	RADEONSelectBuffer(pScrn, RADEON_DEPTH);
-#if 0
-	/* FIXME: This is disabled because it is much too slow */
-	RADEONScreenToScreenCopyDepth(pScrn,
-				      x1, y1,
-				      destx, desty,
-				      w, h);
-#endif
+
+	if (info->depthMoves)
+	    RADEONScreenToScreenCopyDepth(pScrn,
+					  x1, y1,
+					  destx, desty,
+					  w, h);
     }
 
     RADEONSelectBuffer(pScrn, RADEON_FRONT);
