@@ -271,7 +271,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 
      MMX_OBJS = ../../X86/mmx_blend.o
 
-#ifdef MesaUse3DNow
+#if MesaUse3DNow
    3DNOW_SRCS = ../../X86/3dnow.c \
 		../../X86/3dnow_norm_raw.S \
 		../../X86/3dnow_vertex.S \
@@ -297,7 +297,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../X86/3dnow_xform_raw4.o
 #endif
 
-#ifdef MesaUseKatmai
+#if MesaUseKatmai
   KATMAI_SRCS = ../../X86/katmai.c \
 		../../X86/katmai_norm_raw.S \
 		../../X86/katmai_vertex.S \
