@@ -203,12 +203,8 @@ static void gammaTexEnv( GLcontext *ctx, GLenum target,
       {
          struct gl_texture_object *tObj = ctx->Texture.Unit[unit]._Current;
          gammaTextureObjectPtr t = (gammaTextureObjectPtr) tObj->DriverData;
-<<<<<<< gamma_tex.c
          (void) t;
 	 /* XXX Looks like there's something missing here */
-=======
-	 /* XXX Looks like there's something missing here */
->>>>>>> 1.4
       }
 #endif
       break;
