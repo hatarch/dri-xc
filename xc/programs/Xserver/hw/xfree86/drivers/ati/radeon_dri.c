@@ -52,7 +52,7 @@
 #include "sarea.h"
 #include "radeon_sarea.h"
 
-#if defined(__alpha__)
+#if defined(__alpha__) || defined(__powerpc__)
 # define PCIGART_ENABLED
 #else
 # undef PCIGART_ENABLED
@@ -1470,11 +1470,21 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     version = drmGetVersion(info->drmFD);
     if (version) {
 	if (version->version_major != 1 ||
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
 	    version->version_minor < 1) {
+#else
+	    version->version_minor < 2 ||
+	    (version->version_minor == 2 && version->version_patchlevel == 0)) {
+#endif
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                 "[dri] RADEONDRIScreenInit failed because of a version mismatch.\n"
-		"[dri] radeon.o kernel module version is %d.%d.%d but version 1.1.x is needed.\n"
+		"[dri] radeon.o kernel module version is %d.%d.%d "
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
+		"but version 1.1.x is needed.\n"
+#else
+		"but version 1.2.x (x > 0) is needed.\n"
+#endif
 		"[dri] Disabling DRI.\n",
                 version->version_major,
                 version->version_minor,

@@ -32,17 +32,31 @@ typedef struct {
 
 #ifdef COLOR_IS_RGBA
 typedef struct {
+#ifdef __BIG_ENDIAN
+   GLubyte alpha;
+   GLubyte blue;
+   GLubyte green;
+   GLubyte red;
+#else
    GLubyte red;
    GLubyte green;
    GLubyte blue;
    GLubyte alpha;
+#endif
 } TAG(_color_t);
 #else
 typedef struct {
+#ifdef __BIG_ENDIAN
+   GLubyte alpha;
+   GLubyte red;
+   GLubyte green;
+   GLubyte blue;
+#else
    GLubyte blue;
    GLubyte green;
    GLubyte red;
    GLubyte alpha;
+#endif
 } TAG(_color_t);
 #endif
 

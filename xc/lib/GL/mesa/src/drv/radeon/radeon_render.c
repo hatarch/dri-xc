@@ -149,9 +149,7 @@ static void ELT_FALLBACK( GLcontext *ctx,
 } while (0)
 
 #define EMIT_ELT(offset, x) (dest)[offset] = (GLushort) (x)
-#if defined(__i386__)
 #define EMIT_TWO_ELTS(offset, x, y)  *(GLuint *)(dest+offset) = ((y)<<16)|(x);
-#endif
 #define INCR_ELTS( nr ) dest += nr
 #define RELEASE_ELT_VERTS() radeonReleaseRetainedBuffer( rmesa )
 #define EMIT_VERTS( ctx, j, nr ) \

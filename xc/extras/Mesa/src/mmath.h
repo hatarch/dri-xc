@@ -138,7 +138,7 @@ __inline END_FAST_MATH(unsigned short x)
 /* The mac float really is a float, with the same precision as a
  * single precision 387 float.
  */
-#if defined(macintosh)
+#if defined(macintosh) || defined(__powerpc__)
 #define HAVE_FAST_MATH
 #endif
 
@@ -198,7 +198,7 @@ do {						\
 #endif
 
 
-#if defined(__i386__) || defined(__sparc__) || defined(__s390x__) || \
+#if defined(__i386__) || defined(__sparc__) || defined(__s390x__) || defined(__powerpc__) || \
     ( defined(__alpha__) && ( defined( __IEEE_FLOAT ) || !defined( VMS ) ) )
 #define USE_IEEE
 #endif
