@@ -919,8 +919,9 @@ DRIGetDrawableInfo(
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     DRIDrawablePrivPtr	pDRIDrawablePriv, pOldDrawPriv;
     WindowPtr		pWin, pOldWin;
-    int			i, oldestIndex = 0;
-    unsigned int	oldestStamp;
+    int			i;
+
+    printf("maxDrawableTableEntry = %d\n", pDRIPriv->pDriverInfo->maxDrawableTableEntry);
 
     if (pDrawable->type == DRAWABLE_WINDOW) {
 	pWin = (WindowPtr)pDrawable;
@@ -944,7 +945,8 @@ DRIGetDrawableInfo(
 
 		/* Search table for oldest entry */
 		if (i == pDRIPriv->pDriverInfo->maxDrawableTableEntry) {
-		    oldestStamp = ~0;
+                    unsigned int oldestStamp = ~0;
+                    int oldestIndex = 0;
 		    i = pDRIPriv->pDriverInfo->maxDrawableTableEntry;
 		    while (i--) {
 			if (pDRIPriv->pSAREA->drawableTable[i].stamp < 
@@ -962,10 +964,10 @@ DRIGetDrawableInfo(
 		    pOldDrawPriv->drawableIndex = -1;
 
 		    /* claim drawable table entry */
-		    pDRIPriv->DRIDrawables[i] = pDrawable;
+		    pDRIPriv->DRIDrawables[oldestIndex] = pDrawable;
 
 		    /* validate SAREA entry */
-		    pDRIPriv->pSAREA->drawableTable[i].stamp = 
+		    pDRIPriv->pSAREA->drawableTable[oldestIndex].stamp = 
 					DRIDrawableValidationStamp++;
 
 		    /* check for stamp wrap around */
@@ -1641,6 +1643,7 @@ DRIGetDrawableStamp(
 }
 
 
+extern void DRIPrintDrawableLock(ScreenPtr pScreen, char *msg); /*XXX public?*/
 void DRIPrintDrawableLock(ScreenPtr pScreen, char *msg)
 {
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
