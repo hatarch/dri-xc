@@ -509,33 +509,52 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
          }
       }
       else if ( format == GL_RGBA ) {
-#if 0
-         if (unit == 0) {
-            /* this doesn't work */
-            *reg = (TD0_color_arg2_diffuse |
-                    TD0_color_alpha_currtex |
-                    TD0_color_alpha2inv_enable |
-                    TD0_color_arg2mul_alpha2 |
-                    TD0_color_arg1mul_alpha1 |
-                    TD0_color_blend_enable |
-                    TD0_color_arg1add_mulout |
-                    TD0_color_arg2add_mulout |
-                    TD0_color_add_add |
-                    TD0_color_sel_mul |
-                    TD0_alpha_arg2_diffuse |
-                    TD0_alpha_sel_arg2 );
-         }
-         else {
-            *reg = (TD0_color_arg2_prevstage |
-                    TD0_color_alpha_currtex |
-                    TD0_color_alpha2inv_enable |
-                    TD0_color_arg2mul_alpha2 |
-                    TD0_color_arg1mul_alpha1 |
-                    TD0_color_add_add |
-                    TD0_color_sel_add |
-                    TD0_alpha_arg2_prevstage |
-                    TD0_alpha_sel_arg2 );
-         }
+#if 1
+            if(unit == 0)
+            {
+               if(mmesa->tmu_source[0] == 0)
+               {
+                 *reg = ( TD0_color_arg2_diffuse                     |
+                          TD0_color_alpha_currtex                    |
+                          TD0_color_alpha1inv_enable                 |
+                          TD0_color_arg1mul_alpha1                   |
+                          TD0_color_blend_enable                     |
+                          TD0_color_add_add                          |
+                          TD0_color_arg1add_mulout                   |
+                          TD0_color_arg2add_mulout                   |
+                          TD0_color_sel_addout                       |
+                          TD0_alpha_arg2_diffuse                     |
+                          TD0_alpha_sel_arg2                         );
+	       }else {
+                 *reg = ( TD0_color_arg2_diffuse  |
+                          TD0_color_sel_arg2 |
+                          TD0_alpha_arg2_diffuse |
+                          TD0_alpha_sel_arg2 );
+               }
+            }
+            else {
+              if(mmesa->tmu_source[1] == 1)
+              {
+                  *reg = ( TD0_color_arg2_prevstage                   |
+                           TD0_color_alpha_currtex                    |
+                           TD0_color_alpha1inv_enable                 |
+                           TD0_color_arg2mul_alpha2                   |
+                           TD0_color_blend_enable                     |
+                           TD0_color_add_add                          |
+                           TD0_color_arg1add_mulout                   |
+                           TD0_color_arg2add_mulout                   |
+                           TD0_color_sel_addout                       |
+                           TD0_alpha_arg2_prevstage                   |
+                           TD0_alpha_sel_arg2                         );
+              }else {
+                  *reg = ( TD0_color_arg2_prevstage |
+                           TD0_color_sel_arg2       |
+                           TD0_alpha_arg2_prevstage |
+                           TD0_alpha_sel_arg2 );
+              }
+           }
+																																																											   
+																																																										      
 #else
          /* s/w fallback, pretty sure we can't do in h/w */
 	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;

@@ -273,8 +273,8 @@ void mgaChooseRasterSetupFunc(GLcontext *ctx)
       if (ctx->Texture.Unit[0].EnvMode == GL_REPLACE)
 	 funcindex &= ~MGA_RGBA_BIT;
       */
-      if (ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
-	  mmesa->envcolor)
+      if ((ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
+	  mmesa->envcolor) || ctx->Texture.Unit[0].EnvMode == GL_DECAL)
       {
 	 mmesa->multitex = 1;
 	 mmesa->vertsize = 10;
@@ -289,6 +289,7 @@ void mgaChooseRasterSetupFunc(GLcontext *ctx)
       if (ctx->Texture.ReallyEnabled & 0xf) {
 	 mmesa->multitex = 1;
 	 mmesa->vertsize = 10;
+	 mmesa->tmu_source[1] = 1;
 	 mmesa->blend_flags |= MGA_BLEND_MULTITEX;
 	 funcindex |= MGA_TEX1_BIT;
       } else {
@@ -297,8 +298,8 @@ void mgaChooseRasterSetupFunc(GLcontext *ctx)
 	 mmesa->tmu_source[0] = 1;
 	 mmesa->tex_dest[1] = MGA_TEX0_BIT;
 
-	 if (ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
-	     mmesa->envcolor)
+	 if ((ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
+	     mmesa->envcolor) || ctx->Texture.Unit[0].EnvMode == GL_DECAL)
 	 {
 	    mmesa->multitex = 1;
 	    mmesa->vertsize = 10;
