@@ -220,27 +220,48 @@ static void radeonSetTexWrap( radeonTexObjPtr t, GLenum swrap, GLenum twrap )
 
 static void radeonSetTexFilter( radeonTexObjPtr t, GLenum minf, GLenum magf )
 {
+   GLfloat maxAnisotropy = t->tObj->MaxAnisotropy;	/* THIS IS A HACK! */
+
    t->pp_txfilter &= ~(RADEON_MIN_FILTER_MASK | RADEON_MAG_FILTER_MASK);
 
-   switch ( minf ) {
-   case GL_NEAREST:
-      t->pp_txfilter |= RADEON_MIN_FILTER_NEAREST;
-      break;
-   case GL_LINEAR:
-      t->pp_txfilter |= RADEON_MIN_FILTER_LINEAR;
-      break;
-   case GL_NEAREST_MIPMAP_NEAREST:
-      t->pp_txfilter |= RADEON_MIN_FILTER_NEAREST_MIP_NEAREST;
-      break;
-   case GL_LINEAR_MIPMAP_NEAREST:
-      t->pp_txfilter |= RADEON_MIN_FILTER_LINEAR_MIP_NEAREST;
-      break;
-   case GL_NEAREST_MIPMAP_LINEAR:
-      t->pp_txfilter |= RADEON_MIN_FILTER_NEAREST_MIP_LINEAR;
-      break;
-   case GL_LINEAR_MIPMAP_LINEAR:
-      t->pp_txfilter |= RADEON_MIN_FILTER_LINEAR_MIP_LINEAR;
-      break;
+   if ( maxAnisotropy == 1.0 ) {
+      switch ( minf ) {
+      case GL_NEAREST:
+	 t->pp_txfilter |= RADEON_MIN_FILTER_NEAREST;
+	 break;
+      case GL_LINEAR:
+	 t->pp_txfilter |= RADEON_MIN_FILTER_LINEAR;
+	 break;
+      case GL_NEAREST_MIPMAP_NEAREST:
+	 t->pp_txfilter |= RADEON_MIN_FILTER_NEAREST_MIP_NEAREST;
+	 break;
+      case GL_LINEAR_MIPMAP_NEAREST:
+	 t->pp_txfilter |= RADEON_MIN_FILTER_LINEAR_MIP_NEAREST;
+	 break;
+      case GL_NEAREST_MIPMAP_LINEAR:
+	 t->pp_txfilter |= RADEON_MIN_FILTER_NEAREST_MIP_LINEAR;
+	 break;
+      case GL_LINEAR_MIPMAP_LINEAR:
+	 t->pp_txfilter |= RADEON_MIN_FILTER_LINEAR_MIP_LINEAR;
+	 break;
+      }
+   } else {
+      switch ( minf ) {
+      case GL_NEAREST:
+	 t->pp_txfilter |= RADEON_MIN_FILTER_ANISO_NEAREST;
+	 break;
+      case GL_LINEAR:
+	 t->pp_txfilter |= RADEON_MIN_FILTER_ANISO_LINEAR;
+	 break;
+      case GL_NEAREST_MIPMAP_NEAREST:
+      case GL_LINEAR_MIPMAP_NEAREST:
+	 t->pp_txfilter |= RADEON_MIN_FILTER_ANISO_NEAREST_MIP_NEAREST;
+	 break;
+      case GL_NEAREST_MIPMAP_LINEAR:
+      case GL_LINEAR_MIPMAP_LINEAR:
+	 t->pp_txfilter |= RADEON_MIN_FILTER_ANISO_NEAREST_MIP_LINEAR;
+	 break;
+      }
    }
 
    switch ( magf ) {
@@ -250,6 +271,23 @@ static void radeonSetTexFilter( radeonTexObjPtr t, GLenum minf, GLenum magf )
    case GL_LINEAR:
       t->pp_txfilter |= RADEON_MAG_FILTER_LINEAR;
       break;
+   }
+}
+
+static void radeonSetTexMaxAnisotropy( radeonTexObjPtr t, GLfloat max )
+{
+   t->pp_txfilter &= ~RADEON_MAX_ANISO_MASK;
+
+   if ( max == 1.0 ) {
+      t->pp_txfilter |= RADEON_MAX_ANISO_1_TO_1;
+   } else if ( max <= 2.0 ) {
+      t->pp_txfilter |= RADEON_MAX_ANISO_2_TO_1;
+   } else if ( max <= 4.0 ) {
+      t->pp_txfilter |= RADEON_MAX_ANISO_4_TO_1;
+   } else if ( max <= 8.0 ) {
+      t->pp_txfilter |= RADEON_MAX_ANISO_8_TO_1;
+   } else {
+      t->pp_txfilter |= RADEON_MAX_ANISO_16_TO_1;
    }
 }
 
@@ -284,6 +322,10 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
       radeonSetTexBorderColor( t, tObj->BorderColor );
       break;
 
+   case GL_TEXTURE_MAX_ANISOTROPY_EXT:
+      radeonSetTexMaxAnisotropy( t, tObj->MaxAnisotropy );
+      break;
+
    default:
       return;
    }
@@ -314,6 +356,7 @@ static void radeonBindTexture( GLcontext *ctx, GLenum target,
 	 make_empty_list( t );
 	 radeonSetTexWrap( t, tObj->WrapS, tObj->WrapT );
 	 radeonSetTexFilter( t, tObj->MinFilter, tObj->MagFilter );
+	 radeonSetTexMaxAnisotropy( t, tObj->MaxAnisotropy );
 	 radeonSetTexBorderColor( t, tObj->BorderColor );
       }
    }

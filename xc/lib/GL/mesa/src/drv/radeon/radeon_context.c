@@ -200,6 +200,7 @@ static void radeonInitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_dot3" );
+   _mesa_enable_extension( ctx, "GL_EXT_texture_filter_anisotropic" );
 }
 
 extern const struct gl_pipeline_stage _radeon_render_stage;
@@ -315,6 +316,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    /* FIXME: Support all available texture units... */
    ctx->Const.MaxTextureUnits = 2;
+   ctx->Const.MaxTextureMaxAnisotropy = 16.0;
 
    /* No wide points.
     */
