@@ -1158,6 +1158,11 @@ void radeonInitSwtcl( GLcontext *ctx )
 void radeonDestroySwtcl( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   if (rmesa->swtcl.indexed_verts.buf) 
+      radeonReleaseDmaRegion( rmesa, &rmesa->swtcl.indexed_verts, 
+			      __FUNCTION__ );
+
    if (rmesa->swtcl.verts) {
       ALIGN_FREE(rmesa->swtcl.verts);
       rmesa->swtcl.verts = 0;
