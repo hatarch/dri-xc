@@ -381,6 +381,9 @@ static void uploadTextureEnv( tdfxContextPtr fxMesa )
          FX_grTexClampMode_NoLock(tmu, ti->sClamp, ti->tClamp);
          FX_grTexFilterMode_NoLock(tmu, ti->minFilt, ti->maxFilt);
          FX_grTexMipMapMode_NoLock(tmu, ti->mmMode, FXFALSE);
+
+         if (grConstantColorValueExtProc)
+            (*grConstantColorValueExtProc)(unit, fxMesa->TexEnv[unit].EnvColor);
       }
    }
 
@@ -463,6 +466,11 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
    if ( fxMesa->dirty & TDFX_UPLOAD_CULL ) {
       grCullMode( fxMesa->CullMode );
       fxMesa->dirty &= ~TDFX_UPLOAD_CULL;
+   }
+
+   if ( fxMesa->dirty & TDFX_UPLOAD_CLIP ) {
+      tdfxEmitScissorLocked( fxMesa );
+      fxMesa->dirty &= ~TDFX_UPLOAD_CLIP;
    }
 
    if ( fxMesa->dirty & TDFX_UPLOAD_COLOR_MASK ) {

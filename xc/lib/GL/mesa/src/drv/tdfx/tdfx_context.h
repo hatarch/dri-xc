@@ -357,12 +357,46 @@ struct tdfxSharedState {
  * when absolutely necessary.
  */
 
+/* for Voodoo3/Banshee */
 struct tdfx_combine {
    GrCombineFunction_t Function;	/* Combine function */
    GrCombineFactor_t Factor;		/* Combine scale factor */
    GrCombineLocal_t Local;		/* Local combine source */
    GrCombineOther_t Other;		/* Other combine source */
    FxBool Invert;			/* Combine result inversion flag */
+};
+
+/* for Napalm tex combiners */
+struct tdfx_color_texenv {
+   GrTCCUColor_t SourceA;
+   GrCombineMode_t ModeA;
+   GrTCCUColor_t SourceB;
+   GrCombineMode_t ModeB;
+   GrTCCUColor_t SourceC;
+   FxBool InvertC;
+   GrTCCUColor_t SourceD;
+   FxBool InvertD;
+   FxU32 Shift;
+   FxBool Invert;
+};
+
+struct tdfx_alpha_texenv {
+   GrTACUColor_t SourceA;
+   GrCombineMode_t ModeA;
+   GrTACUColor_t SourceB;
+   GrCombineMode_t ModeB;
+   GrTACUColor_t SourceC;
+   FxBool InvertC;
+   GrTCCUColor_t SourceD;
+   FxBool InvertD;
+   FxU32 Shift;
+   FxBool Invert;
+};
+
+struct tdfx_texenv {
+   struct tdfx_alpha_texenv Alpha;
+   struct tdfx_color_texenv Color;
+   GrColor_t EnvColor[4];
 };
 
 struct tdfx_color {
@@ -464,7 +498,7 @@ struct tdfx_context {
     */
    struct tdfx_combine	ColorCombine;
    struct tdfx_combine	AlphaCombine;
-   struct tdfx_combine	TexCombine[TDFX_NUM_TMU];
+   struct tdfx_texenv	TexEnv[TDFX_NUM_TMU]; /* Napalm only */
 
    GrBuffer_t		DrawBuffer;	/* Current draw buffer */
    GrBuffer_t		ReadBuffer;	/* Current read buffer */

@@ -249,7 +249,7 @@ tdfxDDBindTexture(GLcontext * ctx, GLenum target,
     fxMesa->texBindNumber++;
     ti->lastTimeUsed = fxMesa->texBindNumber;
 
-    fxMesa->new_state |= TDFX_NEW_ALPHA;
+    fxMesa->new_state |= (TDFX_NEW_ALPHA | TDFX_NEW_TEXTURE);
 }
 
 void

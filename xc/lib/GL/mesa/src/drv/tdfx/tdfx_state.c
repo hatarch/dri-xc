@@ -485,6 +485,12 @@ static void tdfxDDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
  * Clipping
  */
 
+static void tdfxUpdateClipping( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   fxMesa->dirty |= TDFX_UPLOAD_CLIP;
+}
+
 
 
 /* =============================================================
@@ -664,6 +670,434 @@ static void tdfxDDNearFar( GLcontext *ctx, GLfloat nearVal, GLfloat farVal )
  * Texture
  */
 
+static void
+SetupTexEnvNapalm(GLcontext *ctx, FxU32 unit, GLboolean useIteratedRGBA,
+                  GLenum envMode, GLenum baseFormat,
+                  struct tdfx_texenv *env)
+{
+    GrTCCUColor_t incomingRGB, incomingAlpha;
+
+    if (useIteratedRGBA) {
+        incomingRGB = GR_CMBX_ITRGB;
+        incomingAlpha = GR_CMBX_ITALPHA;
+    }
+    else {
+        incomingRGB = GR_CMBX_OTHER_TEXTURE_RGB;
+        incomingAlpha = GR_CMBX_OTHER_TEXTURE_ALPHA;
+    }
+
+    /* invariant: */
+    env->Color.Shift = 0;
+    env->Color.Invert = FXFALSE;
+    env->Alpha.Shift = 0;
+    env->Alpha.Invert = FXFALSE;
+
+    switch (envMode) {
+    case GL_REPLACE:
+        /* -- Setup RGB combiner */
+        if (baseFormat == GL_ALPHA) {
+            /* Rv = Rf */
+            env->Color.SourceA = incomingRGB;
+        }
+        else {
+            /* Rv = Rt */
+            env->Color.SourceA = GR_CMBX_LOCAL_TEXTURE_RGB;
+        }
+        env->Color.ModeA =  GR_FUNC_MODE_X;
+        env->Color.SourceB = GR_CMBX_ZERO;
+        env->Color.ModeB = GR_FUNC_MODE_ZERO;
+        env->Color.SourceC = GR_CMBX_ZERO;
+        env->Color.InvertC = FXTRUE;
+        env->Color.SourceD = GR_CMBX_ZERO;
+        env->Color.InvertD = FXFALSE;
+        /* -- Setup Alpha combiner */
+        if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
+            /* Av = Af */
+           env->Alpha.SourceC = GR_CMBX_ZERO;
+        }
+        else {
+            /* Av = At */
+           env->Alpha.SourceC = GR_CMBX_LOCAL_TEXTURE_ALPHA;
+        }
+        env->Alpha.SourceA = GR_CMBX_ITALPHA;
+        env->Alpha.ModeA = GR_FUNC_MODE_ZERO;
+        env->Alpha.SourceB = GR_CMBX_ITALPHA;
+        env->Alpha.ModeB = GR_FUNC_MODE_ZERO;
+        env->Alpha.InvertC = FXFALSE;
+        env->Alpha.SourceD = incomingAlpha;
+        env->Alpha.InvertC = FXFALSE;
+        break;
+
+    case GL_MODULATE:
+        /* -- Setup RGB combiner */
+        if (baseFormat == GL_ALPHA) {
+            /* Rv = Rf */
+           env->Color.SourceC = GR_CMBX_ZERO;
+           env->Color.InvertC = FXTRUE;
+        }
+        else {
+            /* Result = Frag * Tex */
+           env->Color.SourceC = GR_CMBX_LOCAL_TEXTURE_RGB;
+           env->Color.InvertC = FXFALSE;
+        }
+        env->Color.SourceA = incomingRGB;
+        env->Color.ModeA = GR_FUNC_MODE_X;
+        env->Color.SourceB = GR_CMBX_ZERO;
+        env->Color.ModeB = GR_FUNC_MODE_ZERO;
+        env->Color.SourceD = GR_CMBX_ZERO;
+        env->Color.InvertD = FXFALSE;
+        /* -- Setup Alpha combiner */
+        if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
+            /* Av = Af */
+           env->Alpha.SourceA = incomingAlpha;
+           env->Alpha.SourceC = GR_CMBX_ZERO;
+           env->Alpha.InvertC = FXTRUE;
+        }
+        else {
+            /* Av = Af * At */
+           env->Alpha.SourceA = GR_CMBX_LOCAL_TEXTURE_ALPHA;
+           env->Alpha.SourceC = incomingAlpha;
+           env->Alpha.InvertC = FXFALSE;
+        }
+        env->Alpha.ModeA = GR_FUNC_MODE_X;
+        env->Alpha.SourceB = GR_CMBX_ITALPHA;
+        env->Alpha.ModeB = GR_FUNC_MODE_ZERO;
+        env->Alpha.SourceD = GR_CMBX_ZERO;
+        env->Alpha.InvertD = FXFALSE;
+        break;
+
+    case GL_DECAL:
+        /* -- Setup RGB combiner */
+        if (baseFormat == GL_RGB) {
+            /* Rv = Rt */
+           env->Color.SourceB = GR_CMBX_ZERO;
+           env->Color.ModeB = GR_FUNC_MODE_X;
+           env->Color.SourceC = GR_CMBX_ZERO;
+           env->Color.InvertC = FXTRUE;
+           env->Color.SourceD = GR_CMBX_ZERO;
+           env->Color.InvertD = FXFALSE;
+        }
+        else {
+            /* Rv = Rf * (1 - At) + Rt * At */
+           env->Color.SourceB = incomingRGB;
+           env->Color.ModeB = GR_FUNC_MODE_NEGATIVE_X;
+           env->Color.SourceC = GR_CMBX_LOCAL_TEXTURE_ALPHA;
+           env->Color.InvertC = FXFALSE;
+           env->Color.SourceD = GR_CMBX_B;
+           env->Color.InvertD = FXFALSE;
+        }
+        env->Color.SourceA = GR_CMBX_LOCAL_TEXTURE_RGB;
+        env->Color.ModeA = GR_FUNC_MODE_X;
+        /* -- Setup Alpha combiner */
+        /* Av = Af */
+        env->Alpha.SourceA = incomingAlpha;
+        env->Alpha.ModeA = GR_FUNC_MODE_X;
+        env->Alpha.SourceB = GR_CMBX_ITALPHA;
+        env->Alpha.ModeB = GR_FUNC_MODE_ZERO;
+        env->Alpha.SourceC = GR_CMBX_ZERO;
+        env->Alpha.InvertC = FXTRUE;
+        env->Alpha.SourceD = GR_CMBX_ZERO;
+        env->Alpha.InvertD = FXFALSE;
+        break;
+
+    case GL_BLEND:
+        /* -- Setup RGB combiner */
+        if (baseFormat == GL_ALPHA) {
+            /* Rv = Rf */
+            env->Color.SourceA = incomingRGB;
+            env->Color.ModeA = GR_FUNC_MODE_X;
+            env->Color.SourceB = GR_CMBX_ZERO;
+            env->Color.ModeB = GR_FUNC_MODE_ZERO;
+            env->Color.SourceC = GR_CMBX_ZERO;
+            env->Color.InvertC = FXTRUE;
+            env->Color.SourceD = GR_CMBX_ZERO;
+            env->Color.InvertD = FXFALSE;
+        }
+        else {
+            /* Rv = Rf * (1 - Rt) + Rc * Rt */
+            env->Color.SourceA = GR_CMBX_TMU_CCOLOR;
+            env->Color.ModeA = GR_FUNC_MODE_X;
+            env->Color.SourceB = incomingRGB;
+            env->Color.ModeB = GR_FUNC_MODE_NEGATIVE_X;
+            env->Color.SourceC = GR_CMBX_LOCAL_TEXTURE_RGB;
+            env->Color.InvertC = FXFALSE;
+            env->Color.SourceD = GR_CMBX_B;
+            env->Color.InvertD = FXFALSE;
+        }
+        /* -- Setup Alpha combiner */
+        if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
+            /* Av = Af */
+            env->Alpha.SourceA = incomingAlpha;
+            env->Alpha.ModeA = GR_FUNC_MODE_X;
+            env->Alpha.SourceB = GR_CMBX_ZERO;
+            env->Alpha.ModeB = GR_FUNC_MODE_ZERO;
+            env->Alpha.SourceC = GR_CMBX_ZERO;
+            env->Alpha.InvertC = FXTRUE;
+            env->Alpha.SourceD = GR_CMBX_ZERO;
+            env->Alpha.InvertD = FXFALSE;
+        }
+        else if (baseFormat == GL_INTENSITY) {
+            /* Av = Af * (1 - It) + Ac * It */
+            env->Alpha.SourceA = GR_CMBX_TMU_CALPHA;
+            env->Alpha.ModeA = GR_FUNC_MODE_X;
+            env->Alpha.SourceB = incomingAlpha;
+            env->Alpha.ModeB = GR_FUNC_MODE_NEGATIVE_X;
+            env->Alpha.SourceC = GR_CMBX_LOCAL_TEXTURE_ALPHA;
+            env->Alpha.InvertC = FXFALSE;
+            env->Alpha.SourceD = GR_CMBX_B;
+            env->Alpha.InvertD = FXFALSE;
+        }
+        else {
+            /* Av = Af * At */
+            env->Alpha.SourceA = GR_CMBX_LOCAL_TEXTURE_ALPHA;
+            env->Alpha.ModeA = GR_FUNC_MODE_X;
+            env->Alpha.SourceB = GR_CMBX_ITALPHA;
+            env->Alpha.ModeB = GR_FUNC_MODE_ZERO;
+            env->Alpha.SourceC = incomingAlpha;
+            env->Alpha.InvertC = FXFALSE;
+            env->Alpha.SourceD = GR_CMBX_ZERO;
+            env->Alpha.InvertD = FXFALSE;
+        }
+        /* Also have to set up the tex env constant color */
+        {
+            env->EnvColor[0] = ctx->Texture.Unit[unit].EnvColor[0] * 255.0F;
+            env->EnvColor[1] = ctx->Texture.Unit[unit].EnvColor[1] * 255.0F;
+            env->EnvColor[2] = ctx->Texture.Unit[unit].EnvColor[2] * 255.0F;
+            env->EnvColor[3] = ctx->Texture.Unit[unit].EnvColor[3] * 255.0F;
+        }
+        break;
+    case GL_ADD:
+        /* -- Setup RGB combiner */
+        if (baseFormat == GL_ALPHA) {
+            /* Rv = Rf */
+           env->Color.SourceB = GR_CMBX_ZERO;
+           env->Color.ModeB = GR_FUNC_MODE_ZERO;
+        }
+        else {
+            /* Rv = Rf + Tt */
+           env->Color.SourceB = GR_CMBX_LOCAL_TEXTURE_RGB;
+           env->Color.ModeB = GR_FUNC_MODE_X;
+        }
+        env->Color.SourceA = incomingRGB;
+        env->Color.ModeA = GR_FUNC_MODE_X;
+        env->Color.SourceC = GR_CMBX_ZERO;
+        env->Color.InvertC = FXTRUE;
+        env->Color.SourceD = GR_CMBX_ZERO;
+        env->Color.InvertD = FXFALSE;
+        /* -- Setup Alpha combiner */
+        if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
+            /* Av = Af */
+           env->Alpha.SourceA = incomingAlpha;
+           env->Alpha.SourceB = GR_CMBX_ITALPHA;
+           env->Alpha.ModeB = GR_FUNC_MODE_ZERO;
+           env->Alpha.SourceC = GR_CMBX_ZERO;
+           env->Alpha.InvertC = FXTRUE;
+
+        }
+        else if (baseFormat == GL_INTENSITY) {
+            /* Av = Af + It */
+           env->Alpha.SourceA = incomingAlpha;
+           env->Alpha.SourceB = GR_CMBX_LOCAL_TEXTURE_ALPHA;
+           env->Alpha.ModeB = GR_FUNC_MODE_X;
+           env->Alpha.SourceC = GR_CMBX_ZERO;
+           env->Alpha.InvertC = FXTRUE;
+        }
+        else {
+            /* Av = Af * At */
+           env->Alpha.SourceA = GR_CMBX_LOCAL_TEXTURE_ALPHA;
+           env->Alpha.SourceB = GR_CMBX_ITALPHA;
+           env->Alpha.ModeB = GR_FUNC_MODE_ZERO;
+           env->Alpha.SourceC = incomingAlpha;
+           env->Alpha.InvertC = FXFALSE;
+        }
+        env->Alpha.ModeA = GR_FUNC_MODE_X;
+        env->Alpha.SourceD = GR_CMBX_ZERO;
+        env->Alpha.InvertD = FXFALSE;
+        break;
+
+    case GL_COMBINE_EXT:
+        /* XXX to do someday */
+
+    default:
+        gl_problem(ctx, "Bad baseFormat in SetupTexEnvNapalm");
+    }
+
+#if 00
+    /* setup Color and Alpha combine always the same */
+    (*grColorCombineExtPtr)(GR_CMBX_TEXTURE_RGB, GR_FUNC_MODE_X, 
+                            GR_CMBX_ZERO, GR_FUNC_MODE_X, 
+                            GR_CMBX_ZERO, FXTRUE,
+                            GR_CMBX_ZERO, FXFALSE,
+                            0, FXFALSE);
+    (*grAlphaCombineExtPtr)(GR_CMBX_TEXTURE_ALPHA, GR_FUNC_MODE_X, 
+                            GR_CMBX_ZERO, GR_FUNC_MODE_X, 
+                            GR_CMBX_ZERO, FXTRUE,
+                            GR_CMBX_ZERO, FXFALSE,
+                            0, FXFALSE);
+#endif
+}
+
+
+static void SetupSingleTexEnvVoodoo3(GLcontext *ctx, int unit)
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   struct gl_texture_object *tObj = ctx->Texture.Unit[unit].CurrentD[2];
+   const GLenum baseFormat = tObj->Image[tObj->BaseLevel]->Format;
+   GrCombineLocal_t localc, locala;
+   struct tdfx_combine alphaComb, colorComb;
+
+   if (1 /*iteratedRGBA*/)
+      localc = locala = GR_COMBINE_LOCAL_ITERATED;
+   else
+      localc = locala = GR_COMBINE_LOCAL_CONSTANT;
+
+   switch (ctx->Texture.Unit[unit].EnvMode) {
+   case GL_DECAL:
+      alphaComb.Function = GR_COMBINE_FUNCTION_LOCAL;
+      alphaComb.Factor = GR_COMBINE_FACTOR_NONE;
+      alphaComb.Local = locala;
+      alphaComb.Other = GR_COMBINE_OTHER_NONE;
+      alphaComb.Invert = FXFALSE;
+      colorComb.Function = GR_COMBINE_FUNCTION_BLEND;
+      colorComb.Factor = GR_COMBINE_FACTOR_TEXTURE_ALPHA;
+      colorComb.Local = localc;
+      colorComb.Other = GR_COMBINE_OTHER_TEXTURE;
+      colorComb.Invert = FXFALSE;
+      break;
+   case GL_MODULATE:
+      alphaComb.Function = GR_COMBINE_FUNCTION_SCALE_OTHER;
+      alphaComb.Factor = GR_COMBINE_FACTOR_LOCAL;
+      alphaComb.Local = locala;
+      alphaComb.Other = GR_COMBINE_OTHER_TEXTURE;
+      alphaComb.Invert =FXFALSE;
+      if (baseFormat == GL_ALPHA) {
+         colorComb.Function = GR_COMBINE_FUNCTION_LOCAL;
+         colorComb.Factor = GR_COMBINE_FACTOR_NONE;
+         colorComb.Local = localc;
+         colorComb.Other = GR_COMBINE_OTHER_NONE;
+         colorComb.Invert = FXFALSE;
+      }
+      else {
+         colorComb.Function = GR_COMBINE_FUNCTION_SCALE_OTHER;
+         colorComb.Factor = GR_COMBINE_FACTOR_LOCAL;
+         colorComb.Local = localc;
+         colorComb.Other = GR_COMBINE_OTHER_TEXTURE;
+         colorComb.Invert = FXFALSE;
+      }
+      break;
+
+    case GL_BLEND:
+       /* XXX can't do this.  Gareth, how do we go to software path? */
+        break;
+
+    case GL_REPLACE:
+       if ((baseFormat == GL_RGB) || (baseFormat == GL_LUMINANCE)) {
+          alphaComb.Function = GR_COMBINE_FUNCTION_LOCAL;
+          alphaComb.Factor = GR_COMBINE_FACTOR_NONE;
+          alphaComb.Local = locala;
+          alphaComb.Other = GR_COMBINE_OTHER_NONE;
+          alphaComb.Invert = FXFALSE;
+       }
+       else {
+          alphaComb.Function = GR_COMBINE_FUNCTION_SCALE_OTHER;
+          alphaComb.Factor = GR_COMBINE_FACTOR_ONE;
+          alphaComb.Local = locala;
+          alphaComb.Other = GR_COMBINE_OTHER_TEXTURE;
+          alphaComb.Invert = FXFALSE;
+       }
+       if (baseFormat == GL_ALPHA) {
+          colorComb.Function = GR_COMBINE_FUNCTION_LOCAL;
+          colorComb.Factor = GR_COMBINE_FACTOR_NONE;
+          colorComb.Local = localc;
+          colorComb.Other = GR_COMBINE_OTHER_NONE;
+          colorComb.Invert = FXFALSE;
+       }
+       else {
+          colorComb.Function = GR_COMBINE_FUNCTION_SCALE_OTHER;
+          colorComb.Factor = GR_COMBINE_FACTOR_ONE;
+          colorComb.Local = localc;
+          colorComb.Other = GR_COMBINE_OTHER_TEXTURE;
+          colorComb.Invert = FXFALSE;
+       }
+       break;
+
+   case GL_ADD:
+      if (baseFormat == GL_ALPHA ||
+          baseFormat == GL_LUMINANCE_ALPHA ||
+          baseFormat == GL_RGBA) {
+         /* product of texel and fragment alpha */
+         alphaComb.Function = GR_COMBINE_FUNCTION_SCALE_OTHER;
+         alphaComb.Factor = GR_COMBINE_FACTOR_LOCAL;
+         alphaComb.Local = locala;
+         alphaComb.Other = GR_COMBINE_OTHER_TEXTURE;
+         alphaComb.Invert = FXFALSE;
+      }
+      else if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
+         /* fragment alpha is unchanged */
+         alphaComb.Function = GR_COMBINE_FUNCTION_LOCAL;
+         alphaComb.Factor = GR_COMBINE_FACTOR_NONE;
+         alphaComb.Local = locala;
+         alphaComb.Other = GR_COMBINE_OTHER_NONE;
+         alphaComb.Invert = FXFALSE;
+      }
+      else {
+         ASSERT(baseFormat == GL_INTENSITY);
+         /* sum of texel and fragment alpha */
+         alphaComb.Function = GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
+         alphaComb.Factor = GR_COMBINE_FACTOR_ONE;
+         alphaComb.Local = locala;
+         alphaComb.Other = GR_COMBINE_OTHER_TEXTURE;
+         alphaComb.Invert = FXFALSE;
+      }
+      if (baseFormat == GL_ALPHA) {
+         /* rgb unchanged */
+         colorComb.Function = GR_COMBINE_FUNCTION_LOCAL;
+         colorComb.Factor = GR_COMBINE_FACTOR_NONE;
+         colorComb.Local = localc;
+         colorComb.Other = GR_COMBINE_OTHER_NONE;
+         colorComb.Invert = FXFALSE;
+      }
+      else {
+         /* sum of texel and fragment rgb */
+         colorComb.Function = GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
+         colorComb.Factor = GR_COMBINE_FACTOR_ONE;
+         colorComb.Local = localc;
+         colorComb.Other = GR_COMBINE_OTHER_TEXTURE;
+         colorComb.Invert = FXFALSE;
+      }
+      break;
+
+   default:
+      printf("unexpected env\n");
+   }
+
+   if (colorComb.Function != fxMesa->ColorCombine.Function ||
+       colorComb.Factor != fxMesa->ColorCombine.Factor ||
+       colorComb.Local != fxMesa->ColorCombine.Local ||
+       colorComb.Other != fxMesa->ColorCombine.Other ||
+       colorComb.Invert != fxMesa->ColorCombine.Invert) {
+      fxMesa->ColorCombine = colorComb;
+      fxMesa->dirty |= TDFX_UPLOAD_COLOR_COMBINE;
+   }
+
+   if (alphaComb.Function != fxMesa->AlphaCombine.Function ||
+       alphaComb.Factor != fxMesa->AlphaCombine.Factor ||
+       alphaComb.Local != fxMesa->AlphaCombine.Local ||
+       alphaComb.Other != fxMesa->AlphaCombine.Other ||
+       alphaComb.Invert != fxMesa->AlphaCombine.Invert) {
+      fxMesa->AlphaCombine = alphaComb;
+      fxMesa->dirty |= TDFX_UPLOAD_ALPHA_COMBINE;
+   }
+}
+
+
+static void SetupDoubleTexEnvVoodoo3(GLcontext *ctx)
+{
+
+
+}
+
+
 static void tdfxUpdateTextureState( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
@@ -675,71 +1109,48 @@ static void tdfxUpdateTextureState( GLcontext *ctx )
    if (ctx->Texture.ReallyEnabled == TEXTURE0_2D ||
        ctx->Texture.ReallyEnabled == TEXTURE1_2D ||
        ctx->Texture.ReallyEnabled == (TEXTURE0_2D | TEXTURE1_2D)) {
-      GLint u;
-      GrCombineLocal_t localc, locala;
-
-      if (1 /*iteratedRGBA*/)
-         localc = locala = GR_COMBINE_LOCAL_ITERATED;
-      else
-         localc = locala = GR_COMBINE_LOCAL_CONSTANT;
-
-
-      for (u = 0; u < ctx->Const.MaxTextureUnits; u++) {
-         if (ctx->Texture.Unit[u].ReallyEnabled) {
-            struct gl_texture_object *tObj = ctx->Texture.Unit[u].CurrentD[2];
-            tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
-            GLenum baseFormat;
-
-            if (!ti->isInTM) {
+      if (0/*TDFX_IS_VOODOO5(fxMesa)*/) {
+         /* No real special cases - yeah! */
+         GLint u;
+         for (u = 0; u < ctx->Const.MaxTextureUnits; u++) {
+            if (ctx->Texture.Unit[u].ReallyEnabled) {
+               struct gl_texture_object *tObj = ctx->Texture.Unit[u].CurrentD[2];
+               const tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
                if (!ti->validated)
                   tdfxTexValidate(ctx, tObj);
-               tdfxTMMoveInTM(fxMesa, tObj, TDFX_TMU0);
-            }
-
-            baseFormat = tObj->Image[tObj->BaseLevel]->Format;
-
-            switch (ctx->Texture.Unit[u].EnvMode) {
-            case GL_DECAL:
-               fxMesa->AlphaCombine.Function = GR_COMBINE_FUNCTION_LOCAL;
-               fxMesa->AlphaCombine.Factor = GR_COMBINE_FACTOR_NONE;
-               fxMesa->AlphaCombine.Local = locala;
-               fxMesa->AlphaCombine.Other = GR_COMBINE_OTHER_NONE;
-               fxMesa->AlphaCombine.Invert = FXFALSE;
-               fxMesa->ColorCombine.Function = GR_COMBINE_FUNCTION_BLEND;
-               fxMesa->ColorCombine.Factor = GR_COMBINE_FACTOR_TEXTURE_ALPHA;
-               fxMesa->ColorCombine.Local = localc;
-               fxMesa->ColorCombine.Other = GR_COMBINE_OTHER_TEXTURE;
-               fxMesa->ColorCombine.Invert = FXFALSE;
-               break;
-            case GL_MODULATE:
-               fxMesa->AlphaCombine.Function = GR_COMBINE_FUNCTION_SCALE_OTHER;
-               fxMesa->AlphaCombine.Factor = GR_COMBINE_FACTOR_LOCAL;
-               fxMesa->AlphaCombine.Local = locala;
-               fxMesa->AlphaCombine.Other = GR_COMBINE_OTHER_TEXTURE;
-               fxMesa->AlphaCombine.Invert =FXFALSE;
-               if (baseFormat == GL_ALPHA) {
-                  fxMesa->ColorCombine.Function = GR_COMBINE_FUNCTION_LOCAL,
-                  fxMesa->ColorCombine.Factor = GR_COMBINE_FACTOR_NONE,
-                  fxMesa->ColorCombine.Local = localc;
-                  fxMesa->ColorCombine.Other = GR_COMBINE_OTHER_NONE;
-                  fxMesa->ColorCombine.Invert = FXFALSE;
-               }
-               else {
-                  fxMesa->ColorCombine.Function = GR_COMBINE_FUNCTION_SCALE_OTHER,
-                  fxMesa->ColorCombine.Factor = GR_COMBINE_FACTOR_LOCAL,
-                  fxMesa->ColorCombine.Local = localc;
-                  fxMesa->ColorCombine.Other = GR_COMBINE_OTHER_TEXTURE;
-                  fxMesa->ColorCombine.Invert = FXFALSE;
-               }
-               break;
-            default:
-               printf("unexpected env\n");
+               if (!ti->isInTM)
+                  tdfxTMMoveInTM(fxMesa, tObj, TDFX_TMU0); /* XXX UMA */
+               SetupTexEnvNapalm(ctx, u, u==0, ctx->Texture.Unit[u].EnvMode,
+                                 tObj->Image[tObj->BaseLevel]->Format,
+                                 &fxMesa->TexEnv[u]);
             }
          }
       }
-
-      fxMesa->dirty |= TDFX_UPLOAD_COLOR_COMBINE;
-      fxMesa->dirty |= TDFX_UPLOAD_ALPHA_COMBINE;
+      else {
+         /* Voodoo5, Banshee - lots of special cases */
+         if (ctx->Texture.ReallyEnabled == TEXTURE0_2D) {
+            struct gl_texture_object *tObj = ctx->Texture.Unit[0].CurrentD[2];
+            const tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
+            if (!ti->validated)
+               tdfxTexValidate(ctx, tObj);
+            if (!ti->isInTM)
+               tdfxTMMoveInTM(fxMesa, tObj, TDFX_TMU0); /* XXX UMA */
+            SetupSingleTexEnvVoodoo3(ctx, 0);
+         }
+         else if (ctx->Texture.ReallyEnabled == TEXTURE1_2D) {
+            struct gl_texture_object *tObj = ctx->Texture.Unit[1].CurrentD[2];
+            const tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
+            if (!ti->validated)
+               tdfxTexValidate(ctx, tObj);
+            if (!ti->isInTM)
+               tdfxTMMoveInTM(fxMesa, tObj, TDFX_TMU1); /* XXX UMA */
+            SetupSingleTexEnvVoodoo3(ctx, 1);
+         }
+         else {
+            assert(ctx->Texture.ReallyEnabled == (TEXTURE0_2D | TEXTURE1_2D));
+            SetupDoubleTexEnvVoodoo3(ctx);
+         }
+      }
 
       /* setup color/alpha combine params */
       fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
@@ -1793,10 +2204,8 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
       if ( new_state & TDFX_NEW_FOG )
 	 tdfxUpdateFogAttrib( ctx );
 
-#if 0
       if ( new_state & TDFX_NEW_CLIP )
 	 tdfxUpdateClipping( ctx );
-#endif
 
       if ( new_state & TDFX_NEW_CULL )
 	 tdfxUpdateCull( ctx );
@@ -1842,7 +2251,7 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
 void tdfxUpdateWindowLocked( tdfxContextPtr fxMesa )
 {
    __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;
-   GLcontext *ctx = fxMesa->glCtx;
+   /*GLcontext *ctx = fxMesa->glCtx;*/
 
    grDRIPosition( dPriv->x, dPriv->y, dPriv->w, dPriv->h,
 		  dPriv->numClipRects, dPriv->pClipRects );
@@ -1945,6 +2354,7 @@ void tdfxInitState( tdfxContextPtr fxMesa )
    fxMesa->AlphaCombine.Other		= GR_COMBINE_OTHER_NONE;
    fxMesa->AlphaCombine.Invert		= FXFALSE;
 
+#if 00
    for ( i = 0 ; i < TDFX_NUM_TMU ; i++ ) {
       fxMesa->TexCombine[i].Function	= GR_COMBINE_FUNCTION_LOCAL;
       fxMesa->TexCombine[i].Factor	= GR_COMBINE_FACTOR_NONE;
@@ -1952,6 +2362,7 @@ void tdfxInitState( tdfxContextPtr fxMesa )
       fxMesa->TexCombine[i].Other	= GR_COMBINE_OTHER_NONE;
       fxMesa->TexCombine[i].Invert	= FXFALSE;
    }
+#endif
 
    if ( ctx->Color.DriverDrawBuffer == GL_BACK_LEFT ) {
       fxMesa->DrawBuffer		= GR_BUFFER_BACKBUFFER;
