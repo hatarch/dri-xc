@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/OS_Linux.c,v 3.14 2000/08/01 23:38:47 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/OS_Linux.c,v 3.15 2000/09/19 12:46:12 eich Exp $ */
 /*
  * (c) Copyright 1993,1994 by Orest Zborowski <orestz@eskimo.com>
  *
@@ -201,7 +201,11 @@ Byte *MapMem(address, size)
 	}
 #endif
 	
-	if ((fd = open("/dev/mem", O_RDWR)) < 0)
+#if defined(__ia64__)
+	if ((fd = open("/dev/mem", O_RDWR | O_SYNC)) < 0) 
+#else
+	    if ((fd = open("/dev/mem", O_RDWR)) < 0) 
+#endif
 	{
 		fprintf(stderr, "%s: Failed to open /dev/mem\n", MyName);
 		return((Byte *)0);

@@ -2,7 +2,7 @@
 /* lib/font/fontfile/gunzip.c
    written by Mark Eichin <eichin@kitten.gen.ma.us> September 1996.
    intended for inclusion in X11 public releases. */
-/* $XFree86: xc/lib/font/fontfile/gunzip.c,v 1.3 1999/07/17 05:30:42 dawes Exp $ */
+/* $XFree86: xc/lib/font/fontfile/gunzip.c,v 1.4 2000/09/19 12:46:08 eich Exp $ */
 
 #include "fontmisc.h"
 #include <bufio.h>
@@ -102,7 +102,8 @@ BufZipFileFill (BufFilePtr f)
   case Z_STREAM_END:
   case Z_DATA_ERROR:
   case Z_ERRNO:
-    return BUFFILEEOF;
+      f->left = 0;
+      return BUFFILEEOF;
   default:
     return BUFFILEEOF;
   }

@@ -668,6 +668,7 @@ static void RADEONSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     }
 }
 
+#if RADEON_IMAGEWRITE
 /* Setup for XAA indirect image write. */
 static void RADEONSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
 					     int rop,
@@ -780,6 +781,7 @@ static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 	}
     }
 }
+#endif
 
 /* Initialize the acceleration hardware. */
 void RADEONEngineInit(ScrnInfoPtr pScrn)

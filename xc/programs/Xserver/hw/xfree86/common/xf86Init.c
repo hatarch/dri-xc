@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.164 2000/08/04 16:13:24 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.166 2000/09/20 22:04:11 keithp Exp $ */
 
 /*
  * Copyright 1991-1999 by The XFree86 Project, Inc.
@@ -90,9 +90,16 @@ static PixmapFormatRec formats[MAXFORMATS] = {
 	{ 8,	8,	BITMAP_SCANLINE_PAD },
 	{ 15,	16,	BITMAP_SCANLINE_PAD },
 	{ 16,	16,	BITMAP_SCANLINE_PAD },
-	{ 24,	32,	BITMAP_SCANLINE_PAD }
+	{ 24,	32,	BITMAP_SCANLINE_PAD },
+#ifdef RENDER
+	{ 32,	32,	BITMAP_SCANLINE_PAD },
+#endif
 };
+#ifdef RENDER
+static int numFormats = 7;
+#else
 static int numFormats = 6;
+#endif
 static Bool formatsDone = FALSE;
 
 InputDriverRec xf86KEYBOARD = {

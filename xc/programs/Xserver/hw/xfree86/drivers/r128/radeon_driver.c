@@ -237,10 +237,7 @@ RADEONRAMRec RADEONRAM[] = {	/* Memory Specifications
 
 extern const char *vgahwSymbols[];
 extern const char *fbdevHWSymbols[];
-#if 0
 extern const char *ddcSymbols[];
-extern const char *i2cSymbols[];
-#endif
 
 /* Allocate our private RADEONInfoRec. */
 static Bool RADEONGetRec(ScrnInfoPtr pScrn)
@@ -971,33 +968,19 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
 
 static Bool RADEONPreInitDDC(ScrnInfoPtr pScrn)
 {
-				/* FIXME: DDC support goes here. */
-#if 0
-				/* Using the GPIO_MONID register for DDC2
-                                   does not appear to work as expected.
-                                   Hence, the implementation of DDC is
-                                   deferred. */
     RADEONInfoPtr info = RADEONPTR(pScrn);
-    Bool          ret  = TRUE;
-
+    vbeInfoPtr pVbe;
+  
     if (!xf86LoadSubModule(pScrn, "ddc")) return FALSE;
     xf86LoaderReqSymLists(ddcSymbols, NULL);
-    if (!xf86LoadSubModule(pScrn, "i2c")) return FALSE;
-    xf86LoaderReqSymLists(i2cSymbols, NULL);
-
-    RADEONMapMMIO(pScrn);
-    if (!RADEONI2CInit(pScrn)) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "I2C initialization failed\n");
-	ret = FALSE;
-    } else {
-	xf86SetDDCProperties(pScrn,xf86PrintEDID(
-	    xf86DoEDID_DDC2(pScrn->scrnIndex, info->i2c)));
-    }
-    RADEONUnmapMMIO(pScrn);
-    return ret;
-#else
-    return TRUE;
-#endif
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+ 	pVbe = VBEInit(NULL,info->pEnt->index);
+ 	if (!pVbe) return FALSE;
+  	
+ 	xf86SetDDCproperties(pScrn,xf86PrintEDID(vbeDoEDID(pVbe,NULL)));
+  	return TRUE;
+    } else
+ 	return FALSE;
 }
 
 /* This is called by RADEONPreInit to initialize gamma correction. */

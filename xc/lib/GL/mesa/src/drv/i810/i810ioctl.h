@@ -1,3 +1,5 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810ioctl.h,v 1.4 2000/08/28 02:43:11 tsi Exp $ */
+
 #ifndef MGA_IOCTL_H
 #define MGA_IOCTL_H
 

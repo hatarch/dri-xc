@@ -215,7 +215,6 @@ typedef struct {
 
     Bool              PaletteSavedOnVT; /* Palette saved on last VT switch   */
 
-    I2CBusPtr         i2c;
     XAAInfoRecPtr     accel;
     Bool              accelOn;
     xf86CursorInfoPtr cursor;

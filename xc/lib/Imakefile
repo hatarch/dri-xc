@@ -1,5 +1,5 @@
 XCOMM $TOG: Imakefile /main/39 1997/02/26 18:09:44 kaleb $
-XCOMM $XFree86: xc/lib/Imakefile,v 3.38 2000/08/09 03:10:59 tsi Exp $
+XCOMM $XFree86: xc/lib/Imakefile,v 3.39 2000/08/26 16:15:51 keithp Exp $
 #define IHaveSubdirs
 #define PassCDebugFlags
 
@@ -71,6 +71,10 @@ DPSTKLIBDIR = dpstk
 PSRESLIBDIR = psres
 #endif
 
+#if BuildRenderLibrary
+RENDERLIBDIR = Xrender
+#endif
+
 XF86EXTLIBS = $(XF86MISCLIBDIR) $(XF86VMLIBDIR) \
 		$(XF86DGALIBDIR) $(XF86RUSHLIBDIR)
 
@@ -103,7 +107,7 @@ LINTSUBDIRS = Xau Xdmcp $(THRSTUBLIBDIR) X11 oldX ICE SM Xext Xt \
 	     PEX5 $(XKBLIBDIR) $(XKBUILIBDIR) $(LBXUTILDIR) $(XALIBDIR) \
 	     Xp $(XVLIBDIR) $(GLXLIBDIR) $(DPSLIBDIR) \
 	     $(DPSTKLIBDIR) $(PSRESLIBDIR) $(XINERAMADIR) \
-	     $(ZLIBDIR) $(REGEXDIR)
+	     $(ZLIBDIR) $(REGEXDIR) $(RENDERLIBDIR)
 #else
 #if XnestServer || BuildGLXLibrary
 XEXTDIR = Xext
@@ -111,7 +115,7 @@ XEXTDIR = Xext
 
 LINTSUBDIRS = Xau Xdmcp X11 $(XINERAMADIR) $(XEXTDIR) $(XKBLIBDIR) \
 	      $(XKBUILIBDIR) $(LBXUTILDIR) $(XF86EXTLIBS) $(XVLIBDIR) \
-	      $(GLXLIBDIR) $(ZLIBDIR) $(REGEXDIR)
+	      $(GLXLIBDIR) $(ZLIBDIR) $(REGEXDIR) $(RENDERLIBDIR)
 #endif
 
 SUBDIRS = $(BERKDIR) xtrans $(LINTSUBDIRS) $(FONTSUBDIR) $(FONTCACHELIBDIR)

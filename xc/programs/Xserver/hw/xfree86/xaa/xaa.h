@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaa.h,v 1.30 2000/06/20 05:08:49 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaa.h,v 1.31 2000/09/20 02:05:41 keithp Exp $ */
 
 #ifndef _XAA_H
 #define _XAA_H
@@ -1232,6 +1232,9 @@ typedef struct _XAAInfoRec {
    BackingStoreSaveAreasProcPtr SaveAreas;
    BackingStoreRestoreAreasProcPtr RestoreAreas;
 
+   unsigned int offscreenDepths;
+   Bool offscreenDepthsInitialized;
+    
 } XAAInfoRec, *XAAInfoRecPtr;
 
 

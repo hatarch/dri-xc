@@ -42,7 +42,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
-/* $XFree86: xc/programs/Xserver/PEX5/ddpex/mi/include/miStruct.h,v 1.3 1998/10/04 09:34:07 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/PEX5/ddpex/mi/include/miStruct.h,v 1.4 2000/08/31 19:03:55 tsi Exp $ */
 
 #ifndef MISTRUCT_H
 #define MISTRUCT_H
@@ -59,8 +59,9 @@ typedef struct {
 	/* concatenate imp. dep. data definitions here */
 	/* sample server definitions are listed later in this file */
 	
-	/* do the following to pad to 64 bit alignment for alpha */
-#if defined(__alpha) || defined(__alpha__)
+	/* do the following to pad to 64 bit alignment for alpha and ia64 */
+#if defined(__alpha) || defined(__alpha__) || \
+    defined(ia64) || defined(__ia64__)
 	ddUSHORT		unused0;
 	ddUSHORT		unused1;
 #endif

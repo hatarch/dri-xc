@@ -81,7 +81,7 @@
 
 #include "fb.h"
 #include "cfb8_32.h"
-
+#include "dixstruct.h"
 
 #include "mga_reg.h"
 #include "mga.h"
@@ -96,6 +96,10 @@
 #include "dri.h"
 #endif
 
+
+#ifdef RENDER
+#include "picturestr.h"
+#endif
 
 /*
  * Forward definitions for the functions that make up the driver.
@@ -138,6 +142,7 @@ static void	MGASave(ScrnInfoPtr pScrn);
 static void	MGARestore(ScrnInfoPtr pScrn);
 static Bool	MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 void		MGAAdjustFrameCrtc2(int scrnIndex, int x, int y, int flags);
+static void 	MGABlockHandler(int, pointer, pointer, pointer);
 
 static int MGAEntityIndex = -1;
 
@@ -205,7 +210,9 @@ typedef enum {
     OPTION_ROTATE,
     OPTION_TEXTURED_VIDEO,
     OPTION_XAALINES,
-    OPTION_CRTC2HALF
+    OPTION_CRTC2HALF,
+    OPTION_AGP_MODE_2X,
+    OPTION_AGP_MODE_4X
 } MGAOpts;
 
 static OptionInfoRec MGAOptions[] = {
@@ -227,6 +234,8 @@ static OptionInfoRec MGAOptions[] = {
     { OPTION_TEXTURED_VIDEO,	"TexturedVideo",OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_XAALINES,		"XAALines",	OPTV_INTEGER,	{0}, FALSE },
     { OPTION_CRTC2HALF,		"Crtc2Half",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_AGP_MODE_2X,	"AGPMode2x",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_AGP_MODE_4X,	"AGPMode4x",	OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -452,12 +461,6 @@ mgaSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 
 
 #endif /* XFree86LOADER */
-
-/*
- * This is intentionally screen-independent.  It indicates the binding
- * choice made in the first PreInit.
- */
-static int pix24bpp = 0;
 
 /* 
  * ramdac info structure initialization
@@ -1090,7 +1093,7 @@ VgaIOEnable(void *arg)
 }
 #endif /* DISABLE_VGA_IO */
 
-void
+static void
 MGAProbeDDC(ScrnInfoPtr pScrn, int index)
 {
     vbeInfoPtr pVbe;
@@ -1320,10 +1323,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     }
     xf86PrintDepthBpp(pScrn);
 
-    /* Get the depth24 pixmap format */
-    if (pScrn->depth == 24 && pix24bpp == 0)
-	pix24bpp = xf86GetBppFromDepth(pScrn, 24);
-
     /*
      * This must happen after pScrn->display has been set because
      * xf86SetWeight references it.
@@ -1339,11 +1338,6 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
             ;
         }
     }
-
-#if 0
-    if (!xf86SetDefaultVisual(pScrn, -1))
-	return FALSE;
-#endif
 
     bytesPerPixel = pScrn->bitsPerPixel / 8;
 
@@ -1426,6 +1420,29 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
                    "will be limited to %d lines if the DRI is enabled.\n",
 		   pMga->numXAALines);
     }
+
+#ifdef XF86DRI
+    {
+        Bool temp;
+
+        from = X_DEFAULT;
+
+        pMga->agp_mode = 1;
+        if (xf86GetOptValBool(MGAOptions, OPTION_AGP_MODE_2X,
+			      &temp)) {
+	    pMga->agp_mode = 2;
+	    from = X_CONFIG;
+	}
+
+        if (xf86GetOptValBool(MGAOptions, OPTION_AGP_MODE_4X,
+			      &temp)) {
+	    pMga->agp_mode = 4;
+	    from = X_CONFIG;
+	}
+        xf86DrvMsg(pScrn->scrnIndex, from, "Using AGP Mode %dx\n",
+		   pMga->agp_mode);
+    }
+#endif
 
     from = X_DEFAULT;
 
@@ -2202,6 +2219,10 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	    return FALSE;
 	}
 	reqSym = "fbScreenInit";
+	xf86LoaderReqSymbols("fbScreenInit", NULL);
+#ifdef RENDER
+	xf86LoaderReqSymbols("fbPictureInit", NULL);
+#endif
     }
     xf86LoaderReqSymbols(reqSym, NULL);
 
@@ -2783,6 +2804,8 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			      miGetDefaultVisualMask(pScrn->depth),
 			      pScrn->rgbBits, pScrn->defaultVisual))
 	    return FALSE;
+	if (!miSetPixmapDepths ())
+	    return FALSE;
     }
 
 
@@ -2836,6 +2859,10 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	ret = fbScreenInit(pScreen, FBStart, width, height,
 			   pScrn->xDpi, pScrn->yDpi,
 			   displayWidth, pScrn->bitsPerPixel);
+#ifdef RENDER
+	if (ret)
+	    fbPictureInit (pScreen, 0, 0);
+#endif
     }
 
     if (!ret)
@@ -2858,6 +2885,9 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 
     xf86SetBlackWhitePixels(pScreen);
+
+    pMga->BlockHandler = pScreen->BlockHandler;
+    pScreen->BlockHandler = MGABlockHandler;
 
     if(!pMga->ShadowFB) /* hardware cursor needs to wrap this layer */
 	MGADGAInit(pScreen);
@@ -3386,6 +3416,31 @@ MGADisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
 	OUTREG8(0x1FDF, crtcext1);
 }
 #endif
+
+
+static void
+MGABlockHandler (
+    int i,
+    pointer     blockData,
+    pointer     pTimeout,
+    pointer     pReadmask
+){
+    ScreenPtr      pScreen = screenInfo.screens[i];
+    ScrnInfoPtr    pScrn = xf86Screens[i];
+    MGAPtr         pMga = MGAPTR(pScrn);
+
+    if(pMga->PaletteLoadCallback) 
+	(*pMga->PaletteLoadCallback)(pScrn);
+
+    pScreen->BlockHandler = pMga->BlockHandler;
+    (*pScreen->BlockHandler) (i, blockData, pTimeout, pReadmask);
+    pScreen->BlockHandler = MGABlockHandler;
+
+    if(pMga->VideoTimerCallback) {
+	UpdateCurrentTime();
+	(*pMga->VideoTimerCallback)(pScrn, currentTime.milliseconds);
+    }
+}
 
 #if defined (DEBUG)
 /*

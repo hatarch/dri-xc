@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/GL/glx/Imakefile,v 1.7 2000/02/23 04:46:53 martin Exp $
+XCOMM $XFree86: xc/programs/Xserver/GL/glx/Imakefile,v 1.8 2000/08/24 22:20:09 tsi Exp $
 
 #define IHaveModules
 #include <Server.tmpl>
@@ -43,7 +43,7 @@ ModuleObjectRule()
 NormalLibraryObjectRule()
 #endif
 SubdirLibraryRule($(OBJS))
-NormalLibraryTarget(glx,$(OBJS))
+LibraryModuleTarget(glx,$(OBJS))
 
 LintLibraryTarget(glx,$(SRCS))
 NormalLintTarget($(SRCS))

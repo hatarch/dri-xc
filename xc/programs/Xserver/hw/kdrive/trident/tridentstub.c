@@ -22,7 +22,7 @@
  *
  * Author:  Keith Packard, SuSE, Inc.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/trident/tridentstub.c,v 1.3 2000/02/23 20:30:11 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/trident/tridentstub.c,v 1.4 2000/08/29 17:20:15 keithp Exp $ */
 
 #include "trident.h"
 
@@ -50,5 +50,11 @@ InitInput (int argc, char **argv)
 int
 ddxProcessArgument (int argc, char **argv, int i)
 {
-    return KdProcessArgument (argc, argv, i);
+    int	ret;
+    
+#ifdef VESA
+    if (!(ret = vesaProcessArgument (argc, argv, i)))
+#endif
+	ret = KdProcessArgument(argc, argv, i);
+    return ret;
 }

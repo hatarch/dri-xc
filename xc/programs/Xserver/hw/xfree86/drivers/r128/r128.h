@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128.h,v 1.11 2000/08/04 16:13:32 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128.h,v 1.12 2000/09/13 15:47:32 martin Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -179,7 +179,6 @@ typedef struct {
 
     unsigned char     *MMIO;	  /* Map of MMIO region                      */
     unsigned char     *FB;	  /* Map of frame buffer                     */
-    CARD8             *VBIOS;     /* Video BIOS pointer                      */
 
     CARD32            MemCntl;
     CARD32            BusCntl;
@@ -188,6 +187,7 @@ typedef struct {
     
     Bool              HasPanelRegs; /* Current chip can connect to a FP      */
     Bool              CRTOnly;      /* Only use External CRT instead of FP   */
+    CARD8             *VBIOS;       /* Video BIOS for mode validation on FPs */
     int               FPBIOSstart;  /* Start of the flat panel info          */
 
 				/* Computed values for FPs */
@@ -204,7 +204,6 @@ typedef struct {
 
     Bool              PaletteSavedOnVT; /* Palette saved on last VT switch   */
 
-    I2CBusPtr         i2c;
     XAAInfoRecPtr     accel;
     Bool              accelOn;
     xf86CursorInfoPtr cursor;

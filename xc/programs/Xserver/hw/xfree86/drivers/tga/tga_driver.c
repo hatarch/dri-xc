@@ -22,7 +22,7 @@
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  *           Matthew Grossman, <mattg@oz.net> - acceleration and misc fixes
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_driver.c,v 1.45 2000/06/21 17:28:15 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_driver.c,v 1.46 2000/09/19 12:46:18 eich Exp $ */
 
 /* everybody includes these */
 #include "xf86.h"
@@ -1373,8 +1373,11 @@ TGACloseScreen(int scrnIndex, ScreenPtr pScreen)
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     TGAPtr pTga = TGAPTR(pScrn);
 
+    if (pScrn->vtSema) {
     TGARestore(pScrn);
     memset(pTga->FbBase, 0, pScrn->videoRam * 1024);
+    }
+    
     TGAUnmapMem(pScrn);
     if(pTga->AccelInfoRec)
 	XAADestroyInfoRec(pTga->AccelInfoRec);

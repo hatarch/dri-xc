@@ -132,6 +132,19 @@ static void __driMesaRemoveDrawable(__DRIdrawable *pdraw)
     }
 }
 
+static __DRIdrawable *__driMesaFindUnboundDrawable(void)
+{
+    GLXDrawable draw;
+    __DRIdrawable *pdraw;
+
+    while (drmHashFirst(drawHash, &draw, (void **)&pdraw)) {
+	__DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *)pdraw->private;
+	if (!pdp->refcount)
+	    return pdraw;
+    }
+    return NULL;
+}
+
 /*****************************************************************/
 
 static void driMesaInitAPI(__MesaAPI *MesaAPI)
@@ -204,8 +217,8 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
 	*/
 
 	/* Delete drawable if no longer referenced by any contexts */
-	(*pdraw->destroyDrawable)(dpy, pdraw->private);
 	__driMesaRemoveDrawable(pdraw);
+	(*pdraw->destroyDrawable)(dpy, pdraw->private);
 	Xfree(pdraw);
 #endif
     }
@@ -539,11 +552,14 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
                    reference this drawable, so we can destroy the
                    drawable and remove it from the hash table */
 		pdraw = __driMesaFindDrawable(pdp->draw);
-		(*pdraw->destroyDrawable)(dpy, pdraw->private);
 		__driMesaRemoveDrawable(pdraw);
+		(*pdraw->destroyDrawable)(dpy, pdraw->private);
 		Xfree(pdraw);
 	    }
 	}
+	while ((pdraw = __driMesaFindUnboundDrawable()) != NULL)
+	    __driMesaRemoveDrawable(pdraw);
+
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
 	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp);
         gl_destroy_context(pcp->mesaContext);

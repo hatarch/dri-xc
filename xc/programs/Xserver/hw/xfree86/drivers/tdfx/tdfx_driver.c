@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.39 2000/06/23 23:43:45 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.42 2000/09/20 00:09:30 keithp Exp $ */
 
 /*
  * Authors:
@@ -95,6 +95,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef XF86DRI
 #include "dri.h"
+#endif
+
+#ifdef RENDER
+#include "picturestr.h"
 #endif
 
 /* Required Functions: */
@@ -205,6 +209,9 @@ static const char *vgahwSymbols[] = {
 
 static const char *fbSymbols[] = {
     "fbScreenInit",
+#ifdef RENDER
+    "fbPictureInit",
+#endif
     NULL
 };
 
@@ -804,7 +811,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     }
   }
   xf86DrvMsg(pScrn->scrnIndex, from, "MMIO registers at addr 0x%lX\n",
-	     (unsigned long)pTDFX->MMIOAddr);
+	     (unsigned long)pTDFX->MMIOAddr[0]);
 
   if (match->ioBase[2]) {
     pTDFX->PIOBase[0] = match->ioBase[2]&0xFFFFFFFC;
@@ -927,6 +934,9 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     return FALSE;
   }
   xf86LoaderReqSymbols("fbScreenInit", NULL);
+#ifdef RENDER
+  xf86LoaderReqSymbols("fbPictureInit", NULL);
+#endif
 
   if (!xf86ReturnOptValBool(TDFXOptions, OPTION_NOACCEL, FALSE)) {
     if (!xf86LoadSubModule(pScrn, "xaa")) {
@@ -1752,6 +1762,8 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 			pScrn->rgbBits, pScrn->defaultVisual))
     return FALSE;
 
+  miSetPixmapDepths ();
+    
 #ifdef XF86DRI
   /*
    * Setup DRI after visuals have been established, but before fbScreenInit
@@ -1774,6 +1786,9 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 		       pScrn->xDpi, pScrn->yDpi,
 		       pScrn->displayWidth, pScrn->bitsPerPixel))
       return FALSE;
+#ifdef RENDER
+    fbPictureInit (pScreen, 0, 0);
+#endif
     break;
   default:
     xf86DrvMsg(scrnIndex, X_ERROR,
@@ -1977,10 +1992,13 @@ TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen)
   TDFXShutdownPrivate(pScreen);
 #endif
 
-  TDFXRestore(pScrn);
-  vgaHWLock(hwp);
-  TDFXUnmapMem(pScrn);
-  vgaHWUnmapMem(pScrn);
+  if (pScrn->vtSema) {
+      TDFXRestore(pScrn);
+      vgaHWLock(hwp);
+      TDFXUnmapMem(pScrn);
+      vgaHWUnmapMem(pScrn);
+  }
+  
   if (pTDFX->AccelInfoRec) XAADestroyInfoRec(pTDFX->AccelInfoRec);
   pTDFX->AccelInfoRec=0;
   if (pTDFX->DGAModes) xfree(pTDFX->DGAModes);

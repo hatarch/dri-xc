@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PciInfo.h,v 1.67 2000/08/11 21:12:48 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PciInfo.h,v 1.72 2000/09/13 15:47:31 martin Exp $ */
 /*
  * PCI Probe
  *
@@ -86,7 +86,6 @@
 #define PCI_VENDOR_PICOP	0x1066
 #define PCI_VENDOR_MYLEX	0x1069
 #define PCI_VENDOR_APPLE	0x106B
-/* Yahama is a guess based on chipset */
 #define PCI_VENDOR_YAMAHA	0x1073
 #define PCI_VENDOR_NEXGEN	0x1074
 #define PCI_VENDOR_QLOGIC	0x1077
@@ -98,6 +97,7 @@
 #define PCI_VENDOR_SUN		0x108E
 #define PCI_VENDOR_DIAMOND	0x1092
 #define PCI_VENDOR_CMD		0x1095
+#define PCI_VENDOR_APPIAN	0x1097
 #define PCI_VENDOR_VISION	0x1098
 #define PCI_VENDOR_BROOKTREE	0x109E
 #define PCI_VENDOR_SIERRA	0x10A8
@@ -478,7 +478,7 @@
 #define PCI_CHIP_QUADRO2MXR     0x0113
 #define PCI_CHIP_GEFORCE2GTS    0x0150
 #define PCI_CHIP_GEFORCE2GTS_1  0x0151
-#define PCI_CHIP_GEFORCE2GTS_2  0x0152
+#define PCI_CHIP_GEFORCE2ULTRA  0x0152
 #define PCI_CHIP_QUADRO2PRO     0x0153
 
 /* NVIDIA & SGS */
@@ -556,6 +556,7 @@
 #define PCI_CHIP_NM2097	        0x0083
 #define PCI_CHIP_NM2160		0x0004
 #define PCI_CHIP_NM2200		0x0005
+#define PCI_CHIP_NM2230		0x0025
 #define PCI_CHIP_NM2360		0x0006
 #define PCI_CHIP_NM2380		0x0016
 
@@ -636,6 +637,7 @@ static SymTabRec xf86PCIVendorNameInfoData[] = {
     {PCI_VENDOR_SUN, "Sun"},
     {PCI_VENDOR_DIAMOND, "Diamond"},
     {PCI_VENDOR_CMD, "CMD"},
+    {PCI_VENDOR_APPIAN, "Appian Graphics"},
     {PCI_VENDOR_VISION, "Vision"},
     {PCI_VENDOR_BROOKTREE,	"BrookTree"},
     {PCI_VENDOR_SIERRA, "Sierra"},
@@ -982,6 +984,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_TI_PERMEDIA2,	"Permedia 2",0},
 				{PCI_CHIP_PCI_1130,	"PCI 1130",0},
 				{PCI_CHIP_PCI_1131,	"PCI 1131",0},
+				{0x8019,		"TSB12LV23 IEEE1394/FireWire",0},
 				{0x0000,		NULL,0}}},
 #ifdef VENDOR_INCLUDE_NONVIDEO
 	{PCI_VENDOR_SONY, {
@@ -1036,6 +1039,9 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
                                 {0x0001,		"Bandit",0 },
 				{0x0002,		"Grand Central",0 },
 				{0x000E,		"Hydra",0 },
+				{0x0019,		"Keylargo USB",0 },
+				{0x0020,		"Uni-North AGP",0 },
+				{0x0022,		"Keylargo I/O",0 },
 				{0x0000,		NULL,0}}},
 #ifdef INCLUDE_EMPTY_LISTS
     {PCI_VENDOR_NEXGEN, {
@@ -1088,6 +1094,11 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{0x0646,		"646",0 },
 				{0x0670,		"670",0 },
 				{0x0000,		NULL,0}}},
+#endif
+    {PCI_VENDOR_APPIAN, {
+                                {0x3D32,		"Jeronimo 2000 AGP",0 },
+				{0x0000,		NULL,0}}},
+#ifdef VENDOR_INCLUDE_NONVIDEO
     {PCI_VENDOR_VISION, {
                                 {0x0001,		"QD 8500",0 },
 				{0x0002,		"QD 8580",0 },
@@ -1156,6 +1167,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_NM2093,	"NM2093",0},
 				{PCI_CHIP_NM2160,	"NM2160",0},
 				{PCI_CHIP_NM2200,	"NM2200",0},
+				{PCI_CHIP_NM2230,	"NM2230 MagicMedia 256AV+",0},
 				{PCI_CHIP_NM2360,	"NM2360",0},
 				{PCI_CHIP_NM2380,	"NM2380",0},
 #ifdef VENDOR_INCLUDE_NONVIDEO
@@ -1189,7 +1201,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_QUADRO2MXR,	"GeForce2 MXR",0},
 				{PCI_CHIP_GEFORCE2GTS,	"GeForce2 GTS",0},
 				{PCI_CHIP_GEFORCE2GTS_1,"GeForce2 GTS (rev 1)",0},
-				{PCI_CHIP_GEFORCE2GTS_2,"GeForce2 GTS (rev 2)",0},
+				{PCI_CHIP_GEFORCE2ULTRA,"GeForce2 ultra",0},
 				{PCI_CHIP_QUADRO2PRO,	"Quadro 2 Pro",0},
 				{0x0000,		NULL,0}}},
 #ifdef VENDOR_INCLUDE_NONVIDEO

@@ -122,21 +122,12 @@ const char *fbdevHWSymbols[] = {
     NULL
 };
 
-#if 0
-				/* Not used until DDC is supported. */
 const char *ddcSymbols[] = {
     "xf86PrintEDID",
     "xf86DoEDID_DDC1",
     "xf86DoEDID_DDC2",
     NULL
 };
-
-const char *i2cSymbols[] = {
-    "xf86CreateI2CBusRec",
-    "xf86I2CBusInit",
-    NULL
-};
-#endif
 
 #ifdef XFree86LOADER
 #ifdef USE_FB
