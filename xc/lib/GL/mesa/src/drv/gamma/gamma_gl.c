@@ -655,7 +655,7 @@ void _gamma_Color3bv(const GLbyte *v)
     p[1] = BYTE_TO_FLOAT(v[1]);
     p[2] = BYTE_TO_FLOAT(v[2]);
 
-    _gamma_Color3fv(p);
+    _gamma_Color3f(p[0],p[1],p[2]);
 }
 
 void _gamma_Color3d(GLdouble red, GLdouble green, GLdouble blue)
@@ -715,7 +715,7 @@ void _gamma_Color3iv(const GLint *v)
     p[1] = INT_TO_FLOAT(v[1]);
     p[2] = INT_TO_FLOAT(v[2]);
 
-    _gamma_Color3fv(p);
+    _gamma_Color3f(p[0],p[1],p[2]);
 }
 
 void _gamma_Color3s(GLshort red, GLshort green, GLshort blue)
@@ -741,7 +741,7 @@ void _gamma_Color3sv(const GLshort *v)
     p[1] = SHORT_TO_FLOAT(v[1]);
     p[2] = SHORT_TO_FLOAT(v[2]);
 
-    _gamma_Color3fv(p);
+    _gamma_Color3f(p[0],p[1],p[2]);
 }
 
 void _gamma_Color3ub(GLubyte red, GLubyte green, GLubyte blue)
@@ -793,7 +793,7 @@ void _gamma_Color3uiv(const GLuint *v)
     p[1] = UINT_TO_FLOAT(v[1]);
     p[2] = UINT_TO_FLOAT(v[2]);
 
-    _gamma_Color3fv(p);
+    _gamma_Color3f(p[0],p[1],p[2]);
 }
 
 void _gamma_Color3us(GLushort red, GLushort green, GLushort blue)
@@ -819,7 +819,7 @@ void _gamma_Color3usv(const GLushort *v)
     p[1] = USHORT_TO_FLOAT(v[1]);
     p[2] = USHORT_TO_FLOAT(v[2]);
 
-    _gamma_Color3fv(p);
+    _gamma_Color3f(p[0],p[1],p[2]);
 }
 
 void _gamma_Color4b(GLbyte red, GLbyte green, GLbyte blue, GLbyte alpha)
@@ -847,7 +847,7 @@ void _gamma_Color4bv(const GLbyte *v)
     p[2] = BYTE_TO_FLOAT(v[2]);
     p[3] = BYTE_TO_FLOAT(v[3]);
 
-    _gamma_Color4fv(p);
+    _gamma_Color4f(p[0],p[1],p[2],p[3]);
 }
 
 void _gamma_Color4d(GLdouble red, GLdouble green, GLdouble blue, GLdouble alpha)
@@ -913,7 +913,7 @@ void _gamma_Color4iv(const GLint *v)
     p[2] = INT_TO_FLOAT(v[2]);
     p[3] = INT_TO_FLOAT(v[3]);
 
-    _gamma_Color4fv(p);
+    _gamma_Color4f(p[0],p[1],p[2],p[3]);
 }
 
 void _gamma_Color4s(GLshort red, GLshort green, GLshort blue, GLshort alpha)
@@ -941,7 +941,7 @@ void _gamma_Color4sv(const GLshort *v)
     p[2] = SHORT_TO_FLOAT(v[2]);
     p[3] = SHORT_TO_FLOAT(v[3]);
 
-    _gamma_Color4fv(p);
+    _gamma_Color4f(p[0],p[1],p[2],p[3]);
 }
 
 void _gamma_Color4ub(GLubyte red, GLubyte green, GLubyte blue, GLubyte alpha)
@@ -997,7 +997,7 @@ void _gamma_Color4uiv(const GLuint *v)
     p[2] = UINT_TO_FLOAT(v[2]);
     p[3] = UINT_TO_FLOAT(v[3]);
 
-    _gamma_Color4fv(p);
+    _gamma_Color4f(p[0],p[1],p[2],p[3]);
 }
 
 void _gamma_Color4us(GLushort red, GLushort green, GLushort blue, GLushort alpha)
@@ -1025,7 +1025,7 @@ void _gamma_Color4usv(const GLushort *v)
     p[2] = USHORT_TO_FLOAT(v[2]);
     p[3] = USHORT_TO_FLOAT(v[3]);
 
-    _gamma_Color4fv(p);
+    _gamma_Color4f(p[0],p[1],p[2],p[3]);
 }
 
 void _gamma_ColorMask(GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha)
@@ -4164,7 +4164,7 @@ void _gamma_Vertex2dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Vertex2dv: %f %f\n", v[0], v[1]));
 
-    _gamma_Vertex2fv((GLfloat*)v);
+    _gamma_Vertex2f((GLfloat)v[0],(GLfloat)v[1]);
 }
 
 void _gamma_Vertex2f(GLfloat x, GLfloat y)
@@ -4180,57 +4180,35 @@ void _gamma_Vertex2fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Vertex2fv: %f %f\n", v[0], v[1]));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
-    WRITEF(gCCPriv->buf, Vy,  v[1]);
-    WRITEF(gCCPriv->buf, Vx2, v[0]);
+    _gamma_Vertex2f(v[0],v[1]);
 }
 
 void _gamma_Vertex2i(GLint x, GLint y)
 {
-    GLfloat a,b;
-
     DEBUG_GLCMDS(("Vertex2i: %d %d\n", (int)x, (int)y));
 
-    a = INT_TO_FLOAT(x);
-    b = INT_TO_FLOAT(y);
-
-    _gamma_Vertex2f(a,b);
+    _gamma_Vertex2f((GLfloat)x,(GLfloat)y);
 }
 
 void _gamma_Vertex2iv(const GLint *v)
 {
-    GLfloat p[2];
-
     DEBUG_GLCMDS(("Vertex2iv: %d %d\n", (int)v[0], (int)v[1]));
 
-    p[0] = INT_TO_FLOAT(v[0]);
-    p[1] = INT_TO_FLOAT(v[1]);
-    
-    _gamma_Vertex2fv(p);
+    _gamma_Vertex2f((GLfloat)v[0],(GLfloat)v[1]);
 }
 
 void _gamma_Vertex2s(GLshort x, GLshort y)
 {
-    GLfloat a,b;
-
     DEBUG_GLCMDS(("Vertex2s: %d %d\n", x, y));
 
-    a = SHORT_TO_FLOAT(x);
-    b = SHORT_TO_FLOAT(y);
-
-    _gamma_Vertex2f(a,b);
+    _gamma_Vertex2f((GLfloat)x,(GLfloat)y);
 }
 
 void _gamma_Vertex2sv(const GLshort *v)
 {
-    GLfloat p[2];
-
     DEBUG_GLCMDS(("Vertex2sv: %d %d\n", v[0], v[1]));
 
-    p[0] = SHORT_TO_FLOAT(v[0]);
-    p[1] = SHORT_TO_FLOAT(v[1]);
-
-    _gamma_Vertex2fv(p);
+    _gamma_Vertex2f((GLfloat)v[0],(GLfloat)v[1]);
 }
 
 void _gamma_Vertex3d(GLdouble x, GLdouble y, GLdouble z)
@@ -4244,7 +4222,7 @@ void _gamma_Vertex3dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Vertex2fv: %f %f %f\n", v[0], v[1], v[2]));
 
-    _gamma_Vertex3fv((GLfloat*)v);
+    _gamma_Vertex3f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2]);
 }
 
 void _gamma_Vertex3f(GLfloat x, GLfloat y, GLfloat z)
@@ -4261,62 +4239,35 @@ void _gamma_Vertex3fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Vertex3fv: %f %f %f\n", v[0], v[1], v[2]));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Vz,  v[2]);
-    WRITEF(gCCPriv->buf, Vy,  v[1]);
-    WRITEF(gCCPriv->buf, Vx3, v[0]);
+    _gamma_Vertex3f(v[0],v[1],v[2]);
 }
 
 void _gamma_Vertex3i(GLint x, GLint y, GLint z)
 {
-    GLfloat a,b,c;
-
     DEBUG_GLCMDS(("Vertex3i: %d %d %d\n", (int)x, (int)y, (int)z));
 
-    a = INT_TO_FLOAT(x);
-    b = INT_TO_FLOAT(y);
-    c = INT_TO_FLOAT(z);
-
-    _gamma_Vertex3f(a,b,c);
+    _gamma_Vertex3f((GLfloat)x,(GLfloat)y,(GLfloat)z);
 }
 
 void _gamma_Vertex3iv(const GLint *v)
 {
-    GLfloat p[3];
-
     DEBUG_GLCMDS(("Vertex3iv: %d %d %d\n", (int)v[0], (int)v[1], (int)v[2]));
 
-    p[0] = INT_TO_FLOAT(v[0]);
-    p[1] = INT_TO_FLOAT(v[1]);
-    p[2] = INT_TO_FLOAT(v[2]);
-
-    _gamma_Vertex3fv(p);
+    _gamma_Vertex3f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2]);
 }
 
 void _gamma_Vertex3s(GLshort x, GLshort y, GLshort z)
 {
-    GLfloat a,b,c;
-
     DEBUG_GLCMDS(("Vertex3s: %d %d %d\n", x, y, z));
 
-    a = SHORT_TO_FLOAT(x);
-    b = SHORT_TO_FLOAT(y);
-    c = SHORT_TO_FLOAT(z);
-
-    _gamma_Vertex3f(a,b,c);
+    _gamma_Vertex3f((GLfloat)x,(GLfloat)y,(GLfloat)z);
 }
 
 void _gamma_Vertex3sv(const GLshort *v)
 {
-    GLfloat p[3];
-
     DEBUG_GLCMDS(("Vertex3sv: %d %d %d\n", v[0], v[1], v[2]));
 
-    p[0] = SHORT_TO_FLOAT(v[0]);
-    p[1] = SHORT_TO_FLOAT(v[1]);
-    p[2] = SHORT_TO_FLOAT(v[2]);
-
-    _gamma_Vertex3fv(p);
+    _gamma_Vertex3f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2]);
 }
 
 void _gamma_Vertex4d(GLdouble x, GLdouble y, GLdouble z, GLdouble w)
@@ -4330,7 +4281,7 @@ void _gamma_Vertex4dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Vertex4dv: %f %f %f %f\n", v[0], v[1], v[2], v[3]));
 
-    _gamma_Vertex4fv((GLfloat*)v);
+    _gamma_Vertex4f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2],(GLfloat)v[3]);
 }
 
 void _gamma_Vertex4f(GLfloat x, GLfloat y, GLfloat z, GLfloat w)
@@ -4348,68 +4299,36 @@ void _gamma_Vertex4fv(const GLfloat *v)
 {
     DEBUG_GLCMDS(("Vertex4fv: %f %f %f %f\n", v[0], v[1], v[2], v[3]));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
-    WRITEF(gCCPriv->buf, Vw,  v[3]);
-    WRITEF(gCCPriv->buf, Vz,  v[2]);
-    WRITEF(gCCPriv->buf, Vy,  v[1]);
-    WRITEF(gCCPriv->buf, Vx4, v[0]);
+    _gamma_Vertex4f(v[0],v[1],v[2],v[3]);
 }
 
 void _gamma_Vertex4i(GLint x, GLint y, GLint z, GLint w)
 {
-    GLfloat a,b,c,d;
-
     DEBUG_GLCMDS(("Vertex4i: %d %d %d %d\n", (int)x, (int)y, (int)z, (int)w));
 
-    a = INT_TO_FLOAT(x);
-    b = INT_TO_FLOAT(y);
-    c = INT_TO_FLOAT(z);
-    d = INT_TO_FLOAT(w);
-
-    _gamma_Vertex4f(a,b,c,d);
+    _gamma_Vertex4f((GLfloat)x,(GLfloat)y,(GLfloat)z,(GLfloat)w);
 }
 
 void _gamma_Vertex4iv(const GLint *v)
 {
-    GLfloat p[4];
-
     DEBUG_GLCMDS(("Vertex4iv: %d %d %d %d\n",
 		  (int)v[0], (int)v[1], (int)v[2], (int)v[3]));
 
-    p[0] = INT_TO_FLOAT(v[0]);
-    p[1] = INT_TO_FLOAT(v[1]);
-    p[2] = INT_TO_FLOAT(v[2]);
-    p[3] = INT_TO_FLOAT(v[3]);
-
-    _gamma_Vertex4fv(p);
+    _gamma_Vertex4f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2],(GLfloat)v[3]);
 }
 
 void _gamma_Vertex4s(GLshort x, GLshort y, GLshort z, GLshort w)
 {
-    GLfloat a,b,c,d;
-
     DEBUG_GLCMDS(("Vertex4s: %d %d %d %d\n", x, y, z, w));
 
-    a = SHORT_TO_FLOAT(x);
-    b = SHORT_TO_FLOAT(y);
-    c = SHORT_TO_FLOAT(z);
-    d = SHORT_TO_FLOAT(w);
-
-    _gamma_Vertex4f(a,b,c,d);
+    _gamma_Vertex4f((GLfloat)x,(GLfloat)y,(GLfloat)z,(GLfloat)w);
 }
 
 void _gamma_Vertex4sv(const GLshort *v)
 {
-    GLfloat p[4];
-
     DEBUG_GLCMDS(("Vertex4sv: %d %d %d %d\n", v[0], v[1], v[2], v[3]));
 
-    p[0] = SHORT_TO_FLOAT(v[0]);
-    p[1] = SHORT_TO_FLOAT(v[1]);
-    p[2] = SHORT_TO_FLOAT(v[2]);
-    p[3] = SHORT_TO_FLOAT(v[3]);
- 
-    _gamma_Vertex4fv(p);
+    _gamma_Vertex4f((GLfloat)v[0],(GLfloat)v[1],(GLfloat)v[2],(GLfloat)v[3]);
 }
 
 void _gamma_VertexPointer(GLint size, GLenum type, GLsizei stride, const GLvoid *pointer)
