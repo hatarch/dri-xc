@@ -51,17 +51,14 @@ extern Bool dmxChangeWindowAttributes(WindowPtr pWindow, unsigned long mask);
 extern Bool dmxRealizeWindow(WindowPtr pWindow);
 extern Bool dmxUnrealizeWindow(WindowPtr pWindow);
 extern void dmxRestackWindow(WindowPtr pWindow, WindowPtr pOldNextSib);
-/* ValidateTree ??? */
-/* PostValidateTree ??? */
 extern void dmxWindowExposures(WindowPtr pWindow, RegionPtr prgn,
 			       RegionPtr other_exposed);
 extern void dmxPaintWindowBackground(WindowPtr pWindow, RegionPtr pRegion,
 				     int what);
 extern void dmxPaintWindowBorder(WindowPtr pWindow, RegionPtr pRegion,
 				 int what);
-extern void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc);
-/* ClearToBackground ??? */
-/* ClipNotify ??? */
+extern void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg,
+			  RegionPtr prgnSrc);
 
 extern void dmxResizeWindow(WindowPtr pWindow, int x, int y,
 			    unsigned int w, unsigned int h, WindowPtr pSib);
