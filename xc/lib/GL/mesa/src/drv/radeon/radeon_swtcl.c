@@ -1141,7 +1141,7 @@ void radeonFlushVertices( GLcontext *ctx, GLuint flags )
    _tnl_flush_vertices( ctx, flags );
 
    if (flags & FLUSH_STORED_VERTICES) 
-      RADEON_FIREVERTICES( RADEON_CONTEXT( ctx ) );
+      RADEON_NEWPRIM( RADEON_CONTEXT( ctx ) );
 }
 
 /**********************************************************************/
