@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Privstr.h,v 1.17 1999/09/04 13:04:35 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Privstr.h,v 1.18 2000/02/08 13:13:06 eich Exp $ */
 
 /*
  * Copyright (c) 1997,1998 by The XFree86 Project, Inc.
@@ -121,6 +121,8 @@ typedef struct {
 #if defined(i386) || defined(__i386__)
     Bool		pc98;
 #endif
+    Bool                pmFlag;
+    int                 estimateSizesAggressively;
 } xf86InfoRec, *xf86InfoPtr;
 
 #ifdef DPMSExtension

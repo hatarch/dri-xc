@@ -21,7 +21,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
-/* $XFree86: xc/include/extensions/Xvproto.h,v 1.4 1999/12/11 19:28:48 mvojkovi Exp $ */
+/* $XFree86: xc/include/extensions/Xvproto.h,v 1.5 2000/01/25 00:08:07 mvojkovi Exp $ */
 
 #ifndef XVPROTO_H
 #define XVPROTO_H
@@ -56,6 +56,11 @@ SOFTWARE.
 #define XvPortID CARD32
 #define XvEncodingID CARD32
 #define ShmSeg CARD32
+#define VisualID CARD32
+#define Drawable CARD32
+#define GContext CARD32
+#define Time CARD32
+#define Atom CARD32
 
 /* Structures */
 
@@ -588,6 +593,11 @@ typedef struct {
 #undef XvPortID
 #undef XvEncodingID
 #undef ShmSeg
+#undef VisualID
+#undef Drawable
+#undef GContext
+#undef Time
+#undef Atom
 
 #endif /* XVPROTO_H */
 

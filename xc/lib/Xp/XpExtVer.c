@@ -34,6 +34,7 @@
  **
  ******************************************************************************
  *****************************************************************************/
+/* $XFree86: xc/lib/Xp/XpExtVer.c,v 1.2 2000/01/25 18:37:32 dawes Exp $ */
 
 #define NEED_REPLIES
 
@@ -70,7 +71,6 @@ XpQueryVersion (
 {
     xPrintQueryVersionReq     *req;
     xPrintQueryVersionReply   rep;
-    XExtensionVersion         *ext;
     XExtDisplayInfo *info = (XExtDisplayInfo *) xp_find_display (dpy);
 
     /*

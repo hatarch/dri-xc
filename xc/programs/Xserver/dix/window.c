@@ -66,7 +66,7 @@ SOFTWARE.
 *                                                               *
 *****************************************************************/
 
-/* $XFree86: xc/programs/Xserver/dix/window.c,v 3.16 1999/11/19 13:53:38 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/dix/window.c,v 3.21 2000/02/21 01:16:28 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "scrnintstr.h"
@@ -203,33 +203,6 @@ PrintWindowTree()
 	p1 = pWin->firstChild;
 	PrintChildren(p1, 4);
     }
-}
-#endif
-
-#ifdef PANORAMIX
-Bool
-PanoramiXWindowOffScreen(pWin,w, h)
-    register WindowPtr pWin;
-    unsigned short w, h;
-{
-    int  Scr;
-   
-    Scr = (pWin->drawable.pScreen)->myNum;
-
-    if ((pWin->drawable.x  < 0) && 
-	((pWin->drawable.x + w) < 0))
-       return TRUE;
-    if ((pWin->drawable.x > panoramiXdataPtr[Scr].width) &&
-	((pWin->drawable.x + w) > panoramiXdataPtr[Scr].width))
-       return TRUE;
-    if ((pWin->drawable.y < 0) && 
-	((pWin->drawable.y + h) < 0))
-       return TRUE;
-    if ((pWin->drawable.y > panoramiXdataPtr[Scr].height) && 
-	((pWin->drawable.y + h) > panoramiXdataPtr[Scr].height) )
-       return TRUE;
-
-   return FALSE;
 }
 #endif
 
@@ -581,44 +554,6 @@ ClippedRegionFromBox(pWin, Rgn, x, y, w, h)
     REGION_INTERSECT(pScreen, Rgn, Rgn, &pWin->winSize);
 }
 
-/* Set the region to the intersection of the rectangle and the
- * PanoramiX window size.  The window is typically the parent of the
- * window from which the region came.
- */
-
-#ifdef PANORAMIX
-void
-PanoramiXClippedRegion(pWin, Rgn, x, y, w, h)
-    register WindowPtr pWin;
-    RegionPtr Rgn;
-    register int x, y;
-    int w, h;
-{
-    register ScreenPtr pScreen = pWin->drawable.pScreen;
-    BoxRec box;
-
-    box = *(REGION_EXTENTS(pScreen, &PanoramiXScreenRegion[pScreen->myNum]));
-
-    /* we do these calculations to avoid overflows */
-    if (x > box.x1)
-	box.x1 = x;
-    if (y > box.y1)
-	box.y1 = y;
-    x += w;
-    if (x < box.x2)
-	box.x2 = x;
-    y += h;
-    if (y < box.y2)
-	box.y2 = y;
-    if (box.x1 > box.x2)
-	box.x2 = box.x1;
-    if (box.y1 > box.y2)
-	box.y2 = box.y1;
-    REGION_RESET(pScreen, Rgn, &box);
-    REGION_INTERSECT(pScreen, Rgn, Rgn, &PanoramiXScreenRegion[pScreen->myNum]);
-}
-#endif
-
 WindowPtr
 RealChildHead(pWin)
     register WindowPtr pWin;
@@ -880,7 +815,6 @@ CreateWindow(wid, pParent, x, y, w, h, bw, class, vmask, vlist,
 	event.u.createNotify.override = pWin->overrideRedirect;
 	DeliverEvents(pParent, &event, 1, NullWindow);		
     }
-
     return pWin;
 }
 
@@ -1457,7 +1391,7 @@ ChangeWindowAttributes(pWin, vmask, vlist, client)
 		    if (pChild->optional->colormap == cmap)
 			CheckWindowOptionalNeed (pChild);
 		}
-
+	
 		xE.u.u.type = ColormapNotify;
 		xE.u.colormap.window = pWin->drawable.id;
 		xE.u.colormap.colormap = cmap;
@@ -1640,6 +1574,8 @@ MoveWindowInStack(pWin, pNextSib)
 
     if (pWin->nextSib != pNextSib)
     {
+	WindowPtr pOldNextSib = pWin->nextSib;
+
 	if (!pNextSib)	      /* move to bottom */
 	{
 	    if (pParent->firstChild == pWin)
@@ -1696,6 +1632,8 @@ MoveWindowInStack(pWin, pNextSib)
 		     pFirstChange = pFirstChange->nextSib;
 	    }
 	}
+	if(pWin->drawable.pScreen->RestackWindow)
+	    (*pWin->drawable.pScreen->RestackWindow)(pWin, pOldNextSib);
     }
 
     return( pFirstChange );
@@ -1879,6 +1817,7 @@ ResizeChildrenWinSize(pWin, dx, dy, dw, dh)
 	SetWinSize (pSib);
 	SetBorderSize (pSib);
 	(*pScreen->PositionWindow)(pSib, pSib->drawable.x, pSib->drawable.y);
+
 	if ( (pChild = pSib->firstChild) )
 	{
 	    while (1)
@@ -2449,6 +2388,12 @@ ConfigureWindow(pWin, mask, vlist, client)
 	    event.u.u.detail = Above;
 	event.u.configureRequest.x = x;
 	event.u.configureRequest.y = y;
+#ifdef PANORAMIX
+	if(!noPanoramiXExtension && (!pParent || !pParent->parent)) {
+            event.u.configureRequest.x += panoramiXdataPtr[0].x;
+            event.u.configureRequest.y += panoramiXdataPtr[0].y;
+	}
+#endif
 	event.u.configureRequest.width = w;
 	event.u.configureRequest.height = h;
 	event.u.configureRequest.borderWidth = bw;
@@ -2526,29 +2471,17 @@ ActuallyDoSomething:
 	    event.u.configureNotify.aboveSibling = None;
 	event.u.configureNotify.x = x;
 	event.u.configureNotify.y = y;
+#ifdef PANORAMIX
+	if(!noPanoramiXExtension && (!pParent || !pParent->parent)) {
+	    event.u.configureNotify.x += panoramiXdataPtr[0].x;
+            event.u.configureNotify.y += panoramiXdataPtr[0].y;
+	}
+#endif
 	event.u.configureNotify.width = w;
 	event.u.configureNotify.height = h;
 	event.u.configureNotify.borderWidth = bw;
 	event.u.configureNotify.override = pWin->overrideRedirect;
-#ifdef PANORAMIX
-        /* In the case where a window is split between one
-           or more screen, a ConfigureNotify event will be written
-           to the client describing the section of the window
-           which is changed per screen. This causes a failure
-           in the vsw test  CH03/mvrszwdw because the test is
-           not properly written and expects 1 event and fails
-           when it reads more than 1 event when the window is 
-           split. The server is in fact doing the expected and 
-           correct behavior. -mad 10/11/96                    
-	 */
-	if (!noPanoramiXExtension) {
-	   if (!PanoramiXWindowOffScreen(pWin, w, h)) 
-	      DeliverEvents(pWin, &event, 1, NullWindow);
-	}else
-	   DeliverEvents(pWin, &event, 1, NullWindow);
-#else
 	DeliverEvents(pWin, &event, 1, NullWindow);
-#endif
     }
     if (mask & CWBorderWidth)
     {
@@ -2577,7 +2510,6 @@ ActuallyDoSomething:
 
     if (action != RESTACK_WIN)
 	CheckCursorConfinement(pWin);
-
     return(Success);
 #undef RESTACK_WIN
 #undef MOVE_WIN
@@ -2703,6 +2635,12 @@ ReparentWindow(pWin, pParent, x, y, client)
     event.u.reparent.parent = pParent->drawable.id;
     event.u.reparent.x = x;
     event.u.reparent.y = y;
+#ifdef PANORAMIX
+    if(!noPanoramiXExtension && !pParent->parent) {
+	event.u.reparent.x += panoramiXdataPtr[0].x;
+	event.u.reparent.y += panoramiXdataPtr[0].y;
+    }
+#endif
     event.u.reparent.override = pWin->overrideRedirect;
     DeliverEvents(pWin, &event, 1, pParent);
 
@@ -3081,6 +3019,15 @@ UnrealizeTree(pWin, fromConfigure)
 	{
 	    pChild->realized = FALSE;
 	    pChild->visibility = VisibilityNotViewable;
+#ifdef PANORAMIX
+	    if(!noPanoramiXExtension && !pChild->drawable.pScreen->myNum) {
+		PanoramiXRes *win;
+		win = (PanoramiXRes*)LookupIDByType(pChild->drawable.id,
+							XRT_WINDOW);
+		if(win)
+		   win->u.win.visibility = VisibilityNotViewable;
+	    } 
+#endif
 	    (* Unrealize)(pChild);
 	    DeleteWindowFromAnyEvents(pChild, FALSE);
 	    if (pChild->viewable)
@@ -3349,7 +3296,6 @@ NotClippedByChildren(pWin)
     return(pReg);
 }
 
-
 void
 SendVisibilityNotify(pWin)
     WindowPtr pWin;
@@ -3360,61 +3306,49 @@ SendVisibilityNotify(pWin)
 #ifdef PANORAMIX
     /* This is not quite correct yet, but it's close */
     if(!noPanoramiXExtension) {
-	PanoramiXWindow *pPanoramiXWin = PanoramiXWinRoot;
+	PanoramiXRes *win;
 	WindowPtr pWin2;
 	int i, Scrnum;
 
 	Scrnum = pWin->drawable.pScreen->myNum;
 	
-	PANORAMIXFIND_ID_BY_SCRNUM(pPanoramiXWin, pWin->drawable.id, Scrnum);
-	
-	if(!pPanoramiXWin || 
-	   (pPanoramiXWin->u.win.visibility == pWin->visibility))
-		return;
+	win = PanoramiXFindIDByScrnum(XRT_WINDOW, pWin->drawable.id, Scrnum);
 
-	switch(pWin->visibility) {
+	if(!win || (win->u.win.visibility == visibility))
+	    return;
+
+	switch(visibility) {
 	case VisibilityUnobscured:
 	    for(i = 0; i < PanoramiXNumScreens; i++) {
 		if(i == Scrnum) continue;
 
-		pWin2 = (WindowPtr)LookupIDByType(pPanoramiXWin->info[i].id, 
-	       						RT_WINDOW);
+		pWin2 = (WindowPtr)LookupIDByType(win->info[i].id, RT_WINDOW);
+
+		if(pWin2->visibility == VisibilityPartiallyObscured)
+		    return;
 
 		if(!i) pWin = pWin2;
-		
-		if(pWin2->visibility == VisibilityUnobscured)
-		    return;
 	    }
 	    break;
 	case VisibilityPartiallyObscured:
-	    for(i = 0; i < PanoramiXNumScreens; i++) {
-		if(i == Scrnum) continue;
-
-		pWin2 = (WindowPtr)LookupIDByType(pPanoramiXWin->info[i].id, 
-	       						RT_WINDOW);
-		
-		if(!i) pWin = pWin2;
-
-		if(pWin2->visibility == VisibilityUnobscured)
-		    return;
-	    }
+	    if(Scrnum)
+	       pWin = (WindowPtr)LookupIDByType(win->info[0].id, RT_WINDOW);
 	    break;
 	case VisibilityFullyObscured:
 	    for(i = 0; i < PanoramiXNumScreens; i++) {
 		if(i == Scrnum) continue;
 
-		pWin2 = (WindowPtr)LookupIDByType(pPanoramiXWin->info[i].id, 
-	       						RT_WINDOW);
+		pWin2 = (WindowPtr)LookupIDByType(win->info[i].id, RT_WINDOW);
 		
-		if(!i) pWin = pWin2;
-
 		if(pWin2->visibility != VisibilityFullyObscured)
 		    return;
+
+		if(!i) pWin = pWin2;
 	    }
 	    break;
 	}
 	
-	pPanoramiXWin->u.win.visibility = visibility;
+	win->u.win.visibility = visibility;
     }
 #endif
 

@@ -5,7 +5,7 @@ XCOMM	Each alias name is described within one line.
 XCOMM	The first word is the alias name (simplified locale name)
 XCOMM	the second word is full locale name.
 XCOMM
-XCOMM	$XFree86: xc/nls/locale.alias,v 1.16 1999/08/22 08:58:59 dawes Exp $
+XCOMM	$XFree86: xc/nls/locale.alias,v 1.21 2000/02/13 06:15:29 dawes Exp $
 XCOMM
 #ifdef R63_COMPAT
 XCOMM These entries are in the old format (no ':')
@@ -106,8 +106,10 @@ en_US.88591					en_US.ISO8859-1
 en_US.88591.en					en_US.ISO8859-1
 en_US.iso88591					en_US.ISO8859-1
 en_US.ISO_8859-1				en_US.ISO8859-1
+#if defined(SVR4) && defined(sun)
 en_US.UTF-8					en_US.utf
 en_US.utf8					en_US.utf
+#endif
 eo						eo_XX.ISO8859-3
 eo_XX						eo_XX.ISO8859-3
 eo_XX.ISO8859-3					eo_XX.ISO8859-3
@@ -129,6 +131,7 @@ es_ES.88591					es_ES.ISO8859-1
 es_ES.88591.en					es_ES.ISO8859-1
 es_ES.iso88591					es_ES.ISO8859-1
 es_ES.ISO_8859-1				es_ES.ISO8859-1
+es_ES.iso885915				es_ES.ISO8859-15
 es_GT						es_GT.ISO8859-1
 es_GT.iso88591					es_GT.ISO8859-1
 es_MX						es_MX.ISO8859-1
@@ -157,8 +160,8 @@ es_VE.iso885915					es_VE.ISO8859-15
 XCOMM Sun Solaris 2.6 has erroneously specified Estonian as a Latin-1
 XCOMM language; however this is clearly incorrect according to ISO8859.
 #endif
-et						et_EE.ISO8859-4
-et_EE						et_EE.ISO8859-4
+et						et_EE.ISO8859-15
+et_EE						et_EE.ISO8859-15
 et_EE.iso88594					et_EE.ISO8859-4
 et_EE.iso885915					et_EE.ISO8859-15
 eu						eu_ES.ISO8859-1
@@ -215,6 +218,11 @@ gl						gl_ES.ISO8859-1
 gl_ES						gl_ES.ISO8859-1
 gl_ES.iso88591					gl_ES.ISO8859-1
 gl_ES.iso885915					gl_ES.ISO8859-15
+gv						gv_GB.ISO8859-1
+gv_GB						gv_GB.ISO8859-1
+gv_GB.iso88591					gv_GB.ISO8859-1
+gv_GB.iso885914					gv_GB.ISO8859-14
+gv_GB.iso885915					gv_GB.ISO8859-15
 he						he_IL.ISO8859-8
 he_IL						he_IL.ISO8859-8
 he_IL.iso88598					he_IL.ISO8859-8
@@ -275,6 +283,7 @@ ja_JP.eucjp					ja_JP.eucJP
 Jp_JP						ja_JP.eucJP
 ja_JP.AJEC					ja_JP.eucJP
 ja_JP.EUC					ja_JP.eucJP
+ja_JP.EUC_JP					ja_JP.eucJP
 ja_JP.ISO-2022-JP				ja_JP.JIS7
 ja_JP.JIS					ja_JP.JIS7
 ja_JP.jis7					ja_JP.JIS7
@@ -294,6 +303,11 @@ ko_KR						ko_KR.eucKR
 ko_KR.EUC					ko_KR.eucKR
 ko_KR.euc					ko_KR.eucKR
 ko_KR.euckr					ko_KR.eucKR
+kw						kw_GB.ISO8859-1
+kw_GB						kw_GB.ISO8859-1
+kw_GB.iso88591					kw_GB.ISO8859-1
+kw_GB.iso885914					kw_GB.ISO8859-14
+kw_GB.iso885915					kw_GB.ISO8859-15
 lo						lo_LA.MULELAO-1
 lo_LA						lo_LA.MULELAO-1
 lo_LA.cp1133					lo_LA.IBM-CP1133
@@ -480,8 +494,10 @@ turkish.iso88599				tr_TR.ISO8859-9
 univ.utf8					en_US.utf
 XCOMM Digital Unix utf
 universal.utf8@ucs4				en_US.utf
+#if defined(SVR4) && defined(sun)
 XCOMM Solaris 2.6
 en_US.UTF-8					en_US.utf
+#endif
 XCOMM Solaris and SunOS have iso_8859_1 LC_CTYPES to augment LANG=C
 iso_8859_1					en_US.ISO8859-1
 XCOMM Other miscellaneous locale names
@@ -592,8 +608,10 @@ en_US.88591:					en_US.ISO8859-1
 en_US.88591.en:					en_US.ISO8859-1
 en_US.iso88591:					en_US.ISO8859-1
 en_US.ISO_8859-1:				en_US.ISO8859-1
+#if defined(SVR4) && defined(sun)
 en_US.UTF-8:					en_US.utf
 en_US.utf8:					en_US.utf
+#endif
 eo:						eo_XX.ISO8859-3
 eo_XX:						eo_XX.ISO8859-3
 eo_XX.ISO8859-3:				eo_XX.ISO8859-3
@@ -643,8 +661,13 @@ es_VE.iso885915:				es_VE.ISO8859-15
 XCOMM Sun Solaris 2.6 has erroneously specified Estonian as a Latin-1
 XCOMM language; however this is clearly incorrect according to ISO8859.
 #endif
-et:						et_EE.ISO8859-4
-et_EE:						et_EE.ISO8859-4
+XCOMM According to Estonian local standards, ISO8859-4 is not recommended
+XCOMM charset. The older EVS8:1993 standard specifies slightly modified
+XCOMM (icelandic letters are replaced with scaron and zcaron) ISO8859-1
+XCOMM as a base charset. The newer (but not yet official as of january 2000)
+XCOMM EVS8:1999 defines ISO8859-15 to be the base charset.
+et:						et_EE.ISO8859-15
+et_EE:						et_EE.ISO8859-15
 et_EE.iso88594:					et_EE.ISO8859-4
 et_EE.iso885915:				et_EE.ISO8859-15
 eu:						eu_ES.ISO8859-1
@@ -761,6 +784,7 @@ ja_JP.eucjp:					ja_JP.eucJP
 Jp_JP:						ja_JP.eucJP
 ja_JP.AJEC:					ja_JP.eucJP
 ja_JP.EUC:					ja_JP.eucJP
+ja_JP.EUC-JP:					ja_JP.eucJP
 ja_JP.ISO-2022-JP:				ja_JP.JIS7
 ja_JP.JIS:					ja_JP.JIS7
 ja_JP.jis7:					ja_JP.JIS7
@@ -966,8 +990,10 @@ turkish.iso88599:				tr_TR.ISO8859-9
 univ.utf8:					en_US.utf
 XCOMM Digital Unix utf
 universal.utf8@ucs4:				en_US.utf
+#if defined(SVR4) && defined(sun)
 XCOMM Solaris 2.6
 en_US.UTF-8:					en_US.utf
+#endif
 XCOMM Solaris and SunOS have iso_8859_1 LC_CTYPES to augment LANG=C
 iso_8859_1:					en_US.ISO8859-1
 #ifdef WIN32

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.6 1999/09/25 14:37:26 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.10 2000/02/14 20:31:19 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -57,8 +57,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 static char GLINTKernelDriverName[] = "gamma";
 static char GLINTClientDriverName[] = "gamma";
-
-#define USE_LEGACY_DMA 1
 
 static int 
 GLINTDRIControlInitSingleMX(int drmSubFD, int irq)
@@ -1150,8 +1148,8 @@ dumpIndex,readValue);
 	    readValue = GLINT_READ_REG(OutputFIFO);
 
 	    GLINT_SLOW_WRITE_REG(1<<10, FilterMode);
-            if (pGlint->numMXDevices > 1)
-	    	GLINT_SLOW_WRITE_REG((1<<pGlint->numMXDevices)-1,BroadcastMask);
+            if (pGlint->numMXDevices == 2)
+	    	GLINT_SLOW_WRITE_REG(3,BroadcastMask);
 	}
     }
 

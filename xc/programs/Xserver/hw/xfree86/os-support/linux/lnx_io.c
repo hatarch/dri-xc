@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_io.c,v 3.12 1999/12/15 02:08:01 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_io.c,v 3.15 2000/02/12 20:45:43 dawes Exp $ */
 /*
  * Copyright 1992 by Orest Zborowski <obz@Kodak.com>
  * Copyright 1993 by David Dawes <dawes@xfree86.org>
@@ -174,8 +174,10 @@ char rad;
   if(KIOCSRATE_ioctl_ok(rate, delay))	/* sparc? */
     return;
 
+  if (xf86IsPc98())
+    return;
 
-
+#if defined(__alpha__) || defined (__i386__) /* only these arches have an ISA bus */
   /* The ioport way */
 
   for (i = 0; i < RATE_COUNT; i++)
@@ -192,7 +194,6 @@ char rad;
       break;
     }
 
-
   while ((inb(0x64) & 2) == 2); /* wait */
   outb(0x60, 0xf3);             /* set typematic rate */
   while ((inb(0x64) & 2) == 2); /* wait */
@@ -200,6 +201,7 @@ char rad;
   outb(0x60, value);
 
   return;
+#endif /* __alpha__ || __i386__ */
 }
 
 static int kbdtrans;

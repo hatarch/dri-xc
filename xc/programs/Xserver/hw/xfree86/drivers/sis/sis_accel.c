@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_accel.c,v 1.13 1999/10/13 04:21:30 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_accel.c,v 1.15 2000/02/18 12:19:59 tsi Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -51,24 +51,18 @@ static void SiSSetClippingRectangle ( ScrnInfoPtr pScrn,
 
 static void SiSDisableClipping (ScrnInfoPtr pScrn);
 
- 
 static void SiSSetupForSolidLine(ScrnInfoPtr pScrn, 
 				int color, int rop, unsigned int planemask);
-#ifdef USEHWLINES                                                               
-/* SiS accelerated lines are not correct for X */                            
+
 static void SiSSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
         int x1, int y1, int x2, int y2, int flags);
-#endif
+
 static void SiSSubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
         int x, int y, int len, int dir);
 
 
-static void SiSInitializeAccelerator(ScrnInfoPtr pScrn)
-{
-    SISPtr pSiS = SISPTR(pScrn);
-}
-
-Bool SiSAccelInit(ScreenPtr pScreen)
+Bool
+SiSAccelInit(ScreenPtr pScreen)
 {
     XAAInfoRecPtr infoPtr;
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
@@ -76,10 +70,8 @@ Bool SiSAccelInit(ScreenPtr pScreen)
     BoxRec AvailFBArea;
     int offset;
 
-    pSiS->AccelInfoRec = infoPtr = XAACreateInfoRec();
+    pSiS->AccelInfoPtr = infoPtr = XAACreateInfoRec();
     if (!infoPtr) return FALSE;
-
-    SiSInitializeAccelerator(pScrn);
 
     infoPtr->Flags = PIXMAP_CACHE |
 		     OFFSCREEN_PIXMAPS |
@@ -102,9 +94,7 @@ Bool SiSAccelInit(ScreenPtr pScreen)
 					BIT_ORDER_IN_BYTE_MSBFIRST;
 
 	infoPtr->SetupForSolidLine = SiSSetupForSolidLine;
-#ifdef USEHWLINES
 	infoPtr->SubsequentSolidTwoPointLine = SiSSubsequentSolidTwoPointLine;
-#endif
 	infoPtr->SubsequentSolidHorVertLine = SiSSubsequentSolidHorVertLine;
     }
 
@@ -426,7 +416,7 @@ static void SiSSetupForSolidLine(ScrnInfoPtr pScrn,
     sisSETROP(XAACopyROP[rop]); 	/* dst */
 }
 
-#ifdef USEHWLINES                                                               
+
 static void SiSSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
         	int x1, int y1, int x2, int y2, int flags)
 
@@ -460,7 +450,7 @@ static void SiSSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
     sisSETCMD(op);
 /*    SiSSync(pScrn);*/
 }
-#endif
+
 
 static void SiSSubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
                                 int x, int y, int len, int dir)

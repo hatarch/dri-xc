@@ -3,7 +3,7 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Frederic Loyer <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>
  */
@@ -34,7 +34,12 @@
 #include "kpathsea/kpathsea.h"
 #endif
 
-extern char *kpathsea_version_string;
+#ifdef KPSEDLL
+/* this is kpathsea 3.3 and newer */
+extern KPSEDLL char *kpathsea_version_string;
+#else
+extern DllImport char *kpathsea_version_string;
+#endif
 
 /*
  *   Initialize kpathsea library; arguments are the full name of the
@@ -343,6 +348,113 @@ TeX_search_ttf_file(char **name)
   }
 
   return real_name;
+}
+
+
+/**************************
+ * MiKTeX library support *
+ **************************/
+
+#elif defined(MIKTEX)
+
+#include "miktex.h"
+
+void
+TeX_search_init(char *exec_name,
+                char *program_identifier,
+                char *env_identifier)
+{
+  /* empty */
+}
+
+
+char *
+TeX_search_version(void)
+{
+  char buf[200];
+
+
+  strcpy(buf, "MiKTeX ");
+  miktex_get_miktex_version_string_ex(buf + 7, sizeof (buf) - 7);
+
+  return buf;
+}
+
+
+char *
+TeX_search_tfm(char **name)
+{
+  char result[_MAX_PATH];
+
+
+  if (!miktex_find_tfm_file(*name, result))
+    return 0;
+
+  return strdup(result);
+}
+
+
+char *
+TeX_search_encoding_file(char **name)
+{
+  char result[_MAX_PATH];
+
+
+  if (!miktex_find_enc_file(*name, result))
+    return 0;
+
+  return strdup(result);
+}
+
+
+char *
+TeX_search_replacement_file(char **name)
+{
+  char result[_MAX_PATH];
+
+
+  handle_extension(name, ".rpl");
+  if (!miktex_find_input_file("ttf2tfm", *name, result))
+    return 0;
+
+  return strdup(result);
+}
+
+
+char *
+TeX_search_sfd_file(char **name)
+{
+  char result[_MAX_PATH];
+
+
+  handle_extension(name, ".sfd");
+  if (!miktex_find_input_file("ttf2tfm", *name, result))
+    return 0;
+  return strdup(result);
+}
+
+
+char *
+TeX_search_config_file(char **name)
+{
+  char result[_MAX_PATH];
+
+
+  if (!miktex_find_input_file("ttf2tfm", *name, result))
+    return 0;
+  return strdup(result);
+}
+
+
+char *
+TeX_search_ttf_file(char **name)
+{
+  char result[_MAX_PATH];
+
+
+  if (!miktex_find_ttf_file(*name, result))
+    return 0;
+  return strdup(result);
 }
 
 

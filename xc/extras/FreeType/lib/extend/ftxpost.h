@@ -4,7 +4,7 @@
  *
  *    post table support API extension
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -86,9 +86,13 @@ extern "C" {
   typedef struct TT_Post_  TT_Post;
 
 
+  EXPORT_DEF
   TT_Error TT_Init_Post_Extension( TT_Engine  engine );
+
+  EXPORT_DEF
   TT_Error TT_Load_PS_Names( TT_Face   face,
                              TT_Post*  post );
+  EXPORT_DEF
   TT_Error TT_Get_PS_Name( TT_Face      face,
                            TT_UShort    index,
                            TT_String**  PSname );

@@ -3,7 +3,7 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Frederic Loyer <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>
  */
@@ -19,7 +19,7 @@
 
 int transform(int x, int y, float ef, float sl);
 
-int buildtfm(Font *fnt, int only_range);
+int buildtfm(Font *fnt);
 void writetfm(Font *fnt);
 
 #endif /* TFMAUX_H */

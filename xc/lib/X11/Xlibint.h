@@ -23,7 +23,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
-/* $XFree86: xc/lib/X11/Xlibint.h,v 3.13 1999/05/09 10:50:26 dawes Exp $ */
+/* $XFree86: xc/lib/X11/Xlibint.h,v 3.15 2000/02/08 17:18:43 dawes Exp $ */
 
 #ifndef _XLIBINT_H_
 #define _XLIBINT_H_ 1
@@ -893,7 +893,7 @@ typedef void (*BeforeFlushType)(
 #if NeedFunctionPrototypes
     Display*	/* display */,
     XExtCodes*	/* codes */,
-    char*	/* data */,
+    _Xconst char* /* data */,
     long	/* len */
 #endif
 );
@@ -1073,6 +1073,12 @@ extern void _XDeq(
     Display*	/* dpy */,
     _XQEvent*	/* prev */,
     _XQEvent*	/* qelt */
+#endif
+);
+
+extern int _XFreeExtData(
+#if NeedFunctionPrototypes
+    XExtData*	/* extension */
 #endif
 );
 
@@ -1320,14 +1326,14 @@ extern void (*XESetBeforeFlush(
 #if NeedNestedPrototypes
 	       Display*			/* display */,
 	       XExtCodes*		/* codes */,
-	       char*			/* data */,
+	       _Xconst char*		/* data */,
 	       long			/* len */
 #endif
             )		/* proc */   
 #endif
 ))(
 #if NeedNestedPrototypes
-    Display*, XExtCodes*, char*, long
+    Display*, XExtCodes*, _Xconst char*, long
 #endif
 );
 

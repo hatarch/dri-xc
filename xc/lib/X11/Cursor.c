@@ -20,10 +20,11 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
+/* $XFree86: xc/lib/X11/Cursor.c,v 1.2 2000/01/29 18:58:09 dawes Exp $ */
 
 #include "Xlibint.h"
-static XColor foreground = { 0,    0,     0,     0  };  /* black */
-static XColor background = { 0, 65535, 65535, 65535 };  /* white */
+static XColor _Xconst foreground = { 0,    0,     0,     0  };  /* black */
+static XColor _Xconst background = { 0, 65535, 65535, 65535 };  /* white */
 
 Cursor XCreateFontCursor(dpy, which)
 	Display *dpy;

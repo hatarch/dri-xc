@@ -4,7 +4,7 @@
  *
  *    Generic object cache
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -244,8 +244,10 @@
  *
  *  Output :   Error code.
  *
- *  Note:  This function is thread-safe, each cache list is protected
+ *  Notes: This function is thread-safe, each cache list is protected
  *         through the cache's mutex, if there is one...
+ *
+ *         *new_object will be set to NULL in case of failure.
  *
  ******************************************************************/
 
@@ -316,9 +318,10 @@
     UNLOCK();
 
     *new_object = current->data;
-    error = TT_Err_Ok;
+    return TT_Err_Ok;
 
   Exit:
+    *new_object = NULL;
     return  error;
 
   Memory_Fail:
@@ -355,7 +358,7 @@
     TT_Error       error;
     PList_Element  element;
     PList_Element  prev;
-    PFinaliser     finalise;
+    PFinalizer     finalize;
     Long           limit;
     Bool           destroy;
 
@@ -397,19 +400,19 @@
     }
     else
     {
-      /* Finalise the object before adding it to the   */
+      /* Finalize the object before adding it to the   */
       /* idle list.  Return the error if any is found. */
 
-      finalise = cache->clazz->finalise;
-      if ( finalise )
+      finalize = cache->clazz->finalize;
+      if ( finalize )
       {
-        error = finalise( element->data );
+        error = finalize( element->data );
         if ( error )
           goto Exit;
 
-        /* Note: a failure at finalise time is a severe bug in     */
+        /* Note: a failure at finalize time is a severe bug in     */
         /*       the engine, which is why we allow ourselves to    */
-        /*       lose the object in this case.  A finaliser should */
+        /*       lose the object in this case.  A finalizer should */
         /*       have its own error codes to spot this kind of     */
         /*       problems easily.                                  */
       }

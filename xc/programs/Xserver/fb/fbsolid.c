@@ -21,7 +21,9 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbsolid.c,v 1.1 1999/11/19 13:53:46 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbsolid.c,v 1.5 2000/02/14 19:20:31 dawes Exp $ */
+
+#define FbSelectPart(xor,o,t)    xor
 
 #include "fb.h"
 
@@ -39,6 +41,7 @@ fbSolid (FbBits	    *dst,
 {
     FbBits  startmask, endmask;
     int	    n, nmiddle;
+    int	    startbyte, endbyte;
 
 #ifdef FB_24BIT
     if (bpp == 24 && (!FbCheck24Pix(and) || !FbCheck24Pix(xor)))
@@ -50,7 +53,8 @@ fbSolid (FbBits	    *dst,
 	
     dst += dstX >> FB_SHIFT;
     dstX &= FB_MASK;
-    FbMaskBits (dstX, width, startmask, nmiddle, endmask);
+    FbMaskBitsBytes(dstX, width, and == 0, startmask, startbyte, 
+		    nmiddle, endmask, endbyte);
     if (startmask)
 	dstStride--;
     dstStride -= nmiddle;
@@ -58,7 +62,7 @@ fbSolid (FbBits	    *dst,
     {
 	if (startmask)
 	{
-	    *dst = FbDoMaskRRop(*dst, and, xor, startmask);
+	    FbDoLeftMaskByteRRop(dst,startbyte,startmask,and,xor);
 	    dst++;
 	}
 	n = nmiddle;
@@ -72,7 +76,7 @@ fbSolid (FbBits	    *dst,
 		dst++;
 	    }
 	if (endmask)
-	    *dst = FbDoMaskRRop (*dst, and, xor, endmask);
+	    FbDoRightMaskByteRRop(dst,endbyte,endmask,and,xor);
 	dst += dstStride;
     }
 }
@@ -90,12 +94,11 @@ fbSolid24 (FbBits   *dst,
 	   FbBits   xor)
 {
     FbBits  startmask, endmask;
-    FbBits  bits;
     FbBits  xor0, xor1, xor2;
     FbBits  and0, and1, and2;
     FbBits  xorS, andS, xorE, andE;
     int	    n, nmiddle;
-    int	    rotS, rotE, rot;
+    int	    rotS, rot;
 
     dst += dstX >> FB_SHIFT;
     dstX &= FB_MASK;

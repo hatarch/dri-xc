@@ -4,7 +4,7 @@
  *
  *    TrueType Open GSUB table support
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -32,11 +32,31 @@ extern "C" {
 
 /* Lookup types for glyph substitution */
 
-#define LOOKUP_SINGLE     1
-#define LOOKUP_MULTIPLE   2
-#define LOOKUP_ALTERNATE  3
-#define LOOKUP_LIGATURE   4
-#define LOOKUP_CONTEXT    5
+#define GSUB_LOOKUP_SINGLE     1
+#define GSUB_LOOKUP_MULTIPLE   2
+#define GSUB_LOOKUP_ALTERNATE  3
+#define GSUB_LOOKUP_LIGATURE   4
+#define GSUB_LOOKUP_CONTEXT    5
+#define GSUB_LOOKUP_CHAIN      6
+
+
+/* Use this if a feature applies to all glyphs */
+
+#define ALL_GLYPHS  0xFFFF
+
+
+  /* A pointer to a function which selects the alternate glyph.  `pos' is
+     the position of the glyph with index `glyphID', `num_alternates'
+     gives the number of alternates in the `alternates' array.  `data'
+     points to the user-defined structure specified during a call to
+     TT_GSUB_Register_Alternate_Function().  The function must return an
+     index into the `alternates' array.                                   */
+
+  typedef TT_UShort  (*TTO_AltFunction)(TT_ULong    pos,
+                                        TT_UShort   glyphID,
+                                        TT_UShort   num_alternates,
+                                        TT_UShort*  alternates,
+                                        void*       data );
 
 
   struct  TTO_GSUBHeader_
@@ -49,12 +69,20 @@ extern "C" {
     TTO_ScriptList   ScriptList;
     TTO_FeatureList  FeatureList;
     TTO_LookupList   LookupList;
+
+    TTO_GDEFHeader*  gdef;
+
+    /* the next two fields are used for an alternate substitution callback
+       function to select the proper alternate glyph.                      */
+
+    TTO_AltFunction  alt;
+    void*            data;
   };
 
   typedef struct TTO_GSUBHeader_  TTO_GSUBHeader;
 
 
-  /* Lookup type 1 */
+  /* LookupType 1 */
 
   struct  TTO_SingleSubstFormat1_
   {
@@ -90,7 +118,7 @@ extern "C" {
   typedef struct TTO_SingleSubst_  TTO_SingleSubst;
 
 
-  /* Lookup type 2 */
+  /* LookupType 2 */
 
   struct  TTO_Sequence_
   {
@@ -114,7 +142,7 @@ extern "C" {
   typedef struct TTO_MultipleSubst_  TTO_MultipleSubst;
 
 
-  /* Lookup type 3 */
+  /* LookupType 3 */
 
   struct  TTO_AlternateSet_
   {
@@ -138,7 +166,7 @@ extern "C" {
   typedef struct TTO_AlternateSubst_  TTO_AlternateSubst;
 
 
-  /* Lookup type 4 */
+  /* LookupType 4 */
 
   struct  TTO_Ligature_
   {
@@ -171,7 +199,7 @@ extern "C" {
   typedef struct TTO_LigatureSubst_  TTO_LigatureSubst;
 
 
-  /* Lookup type 5 */
+  /* needed by both lookup type 5 and 6 */
 
   struct  TTO_SubstLookupRecord_
   {
@@ -183,13 +211,17 @@ extern "C" {
   typedef struct TTO_SubstLookupRecord_  TTO_SubstLookupRecord;
 
 
+  /* LookupType 5 */
+
   struct  TTO_SubRule_
   {
     TT_UShort               GlyphCount; /* total number of input glyphs */
-    TT_UShort               SubstCount; /* number of SubstLookupRecords */
+    TT_UShort               SubstCount; /* number of SubstLookupRecord
+                                           tables                       */
     TT_UShort*              Input;      /* array of input glyph IDs     */
     TTO_SubstLookupRecord*  SubstLookupRecord;
-                                        /* array of SubstLookupRecords  */
+                                        /* array of SubstLookupRecord
+                                           tables                       */
   };
 
   typedef struct TTO_SubRule_  TTO_SubRule;
@@ -217,10 +249,12 @@ extern "C" {
   struct  TTO_SubClassRule_
   {
     TT_UShort               GlyphCount; /* total number of context classes */
-    TT_UShort               SubstCount; /* number of SubstLookupRecords    */
+    TT_UShort               SubstCount; /* number of SubstLookupRecord
+                                           tables                          */
     TT_UShort*              Class;      /* array of classes                */
     TTO_SubstLookupRecord*  SubstLookupRecord;
-                                        /* array of substitution lookups   */
+                                        /* array of SubstLookupRecord
+                                           tables                          */
   };
 
   typedef struct TTO_SubClassRule_  TTO_SubClassRule;
@@ -236,8 +270,14 @@ extern "C" {
   typedef struct TTO_SubClassSet_  TTO_SubClassSet;
 
 
+  /* The `MaxContextLength' field is not defined in the TTO specification
+     but simplifies the implementation of this format.  It holds the
+     maximal context length used in the context rules.                    */
+
   struct  TTO_ContextSubstFormat2_
   {
+    TT_UShort            MaxContextLength;
+                                        /* maximal context length       */
     TTO_Coverage         Coverage;      /* Coverage table               */
     TTO_ClassDefinition  ClassDef;      /* ClassDef table               */
     TT_UShort            SubClassSetCount;
@@ -275,13 +315,163 @@ extern "C" {
   typedef struct TTO_ContextSubst_  TTO_ContextSubst;
 
 
+  /* LookupType 6 */
+
+  struct  TTO_ChainSubRule_
+  {
+    TT_UShort               BacktrackGlyphCount;
+                                        /* total number of backtrack glyphs */
+    TT_UShort*              Backtrack;  /* array of backtrack glyph IDs     */
+    TT_UShort               InputGlyphCount;
+                                        /* total number of input glyphs     */
+    TT_UShort*              Input;      /* array of input glyph IDs         */
+    TT_UShort               LookaheadGlyphCount;
+                                        /* total number of lookahead glyphs */
+    TT_UShort*              Lookahead;  /* array of lookahead glyph IDs     */
+    TT_UShort               SubstCount; /* number of SubstLookupRecords     */
+    TTO_SubstLookupRecord*  SubstLookupRecord;
+                                        /* array of SubstLookupRecords      */
+  };
+
+  typedef struct TTO_ChainSubRule_  TTO_ChainSubRule;
+
+
+  struct  TTO_ChainSubRuleSet_
+  {
+    TT_UShort          ChainSubRuleCount;
+                                        /* number of ChainSubRule tables */
+    TTO_ChainSubRule*  ChainSubRule;    /* array of ChainSubRule tables  */
+  };
+
+  typedef struct TTO_ChainSubRuleSet_  TTO_ChainSubRuleSet;
+
+
+  struct  TTO_ChainContextSubstFormat1_
+  {
+    TTO_Coverage          Coverage;     /* Coverage table                   */
+    TT_UShort             ChainSubRuleSetCount;
+                                        /* number of ChainSubRuleSet tables */
+    TTO_ChainSubRuleSet*  ChainSubRuleSet;
+                                        /* array of ChainSubRuleSet tables  */
+  };
+
+  typedef struct TTO_ChainContextSubstFormat1_  TTO_ChainContextSubstFormat1;
+
+
+  struct  TTO_ChainSubClassRule_
+  {
+    TT_UShort               BacktrackGlyphCount;
+                                        /* total number of backtrack
+                                           classes                         */
+    TT_UShort*              Backtrack;  /* array of backtrack classes      */
+    TT_UShort               InputGlyphCount;
+                                        /* total number of context classes */
+    TT_UShort*              Input;      /* array of context classes        */
+    TT_UShort               LookaheadGlyphCount;
+                                        /* total number of lookahead
+                                           classes                         */
+    TT_UShort*              Lookahead;  /* array of lookahead classes      */
+    TT_UShort               SubstCount; /* number of SubstLookupRecords    */
+    TTO_SubstLookupRecord*  SubstLookupRecord;
+                                        /* array of substitution lookups   */
+  };
+
+  typedef struct TTO_ChainSubClassRule_  TTO_ChainSubClassRule;
+
+
+  struct  TTO_ChainSubClassSet_
+  {
+    TT_UShort               ChainSubClassRuleCount;
+                                        /* number of ChainSubClassRule
+                                           tables                      */
+    TTO_ChainSubClassRule*  ChainSubClassRule;
+                                        /* array of ChainSubClassRule
+                                           tables                      */
+  };
+
+  typedef struct TTO_ChainSubClassSet_  TTO_ChainSubClassSet;
+
+
+  /* The `MaxXXXLength' fields are not defined in the TTO specification
+     but simplifies the implementation of this format.  It holds the
+     maximal context length used in the specific context rules.         */
+
+  struct  TTO_ChainContextSubstFormat2_
+  {
+    TTO_Coverage           Coverage;    /* Coverage table             */
+
+    TT_UShort              MaxBacktrackLength;
+                                        /* maximal backtrack length   */
+    TTO_ClassDefinition    BacktrackClassDef;
+                                        /* BacktrackClassDef table    */
+    TT_UShort              MaxInputLength;
+                                        /* maximal input length       */
+    TTO_ClassDefinition    InputClassDef;
+                                        /* InputClassDef table        */
+    TT_UShort              MaxLookaheadLength;
+                                        /* maximal lookahead length   */
+    TTO_ClassDefinition    LookaheadClassDef;
+                                        /* LookaheadClassDef table    */
+
+    TT_UShort              ChainSubClassSetCount;
+                                        /* number of ChainSubClassSet
+                                           tables                     */
+    TTO_ChainSubClassSet*  ChainSubClassSet;
+                                        /* array of ChainSubClassSet
+                                           tables                     */
+  };
+
+  typedef struct TTO_ChainContextSubstFormat2_  TTO_ChainContextSubstFormat2;
+
+
+  struct  TTO_ChainContextSubstFormat3_
+  {
+    TT_UShort               BacktrackGlyphCount;
+                                        /* number of backtrack glyphs    */
+    TTO_Coverage*           BacktrackCoverage;
+                                        /* array of backtrack Coverage
+                                           tables                        */
+    TT_UShort               InputGlyphCount;
+                                        /* number of input glyphs        */
+    TTO_Coverage*           InputCoverage;
+                                        /* array of input coverage
+                                           tables                        */
+    TT_UShort               LookaheadGlyphCount;
+                                        /* number of lookahead glyphs    */
+    TTO_Coverage*           LookaheadCoverage;
+                                        /* array of lookahead coverage
+                                           tables                        */
+    TT_UShort               SubstCount; /* number of SubstLookupRecords  */
+    TTO_SubstLookupRecord*  SubstLookupRecord;
+                                        /* array of substitution lookups */
+  };
+
+  typedef struct TTO_ChainContextSubstFormat3_  TTO_ChainContextSubstFormat3;
+
+
+  struct  TTO_ChainContextSubst_
+  {
+    TT_UShort  SubstFormat;             /* 1, 2, or 3 */
+
+    union
+    {
+      TTO_ChainContextSubstFormat1  ccsf1;
+      TTO_ChainContextSubstFormat2  ccsf2;
+      TTO_ChainContextSubstFormat3  ccsf3;
+    } ccsf;
+  };
+
+  typedef struct TTO_ChainContextSubst_  TTO_ChainContextSubst;
+
+
   union  TTO_GSUB_SubTable_
   {
-    TTO_SingleSubst     single;
-    TTO_MultipleSubst   multiple;
-    TTO_AlternateSubst  alternate;
-    TTO_LigatureSubst   ligature;
-    TTO_ContextSubst    context;
+    TTO_SingleSubst        single;
+    TTO_MultipleSubst      multiple;
+    TTO_AlternateSubst     alternate;
+    TTO_LigatureSubst      ligature;
+    TTO_ContextSubst       context;
+    TTO_ChainContextSubst  chain;
   };
 
   typedef union TTO_GSUB_SubTable_  TTO_GSUB_SubTable;
@@ -289,64 +479,97 @@ extern "C" {
 
   /* A simple string object.  It can both `send' and `receive' data.
      In case of sending, `length' and `pos' will be used.  In case of
-     receiving, `pos' points to the latest glyph, and `allocated'
+     receiving, `pos' points to the first free slot, and `allocated'
      specifies the amount of allocated memory (and the `length' field
-     will be ignored).  The routine Add_String() will increase the
+     will be ignored).  The routine TT_Add_String() will increase the
      amount of memory if necessary.  After end of receive, `length'
-     will be set to the value of `pos', and `pos' will be set to zero.
+     should be set to the value of `pos', and `pos' will be set to zero.
 
-     As a consequence, NEVER modify any elements of the structure!
-     You should rather copy its contents if necessary.
+     `properties' (which is treated as a bit field) gives the glyph's
+     properties: If a certain bit is set for a glyph, the feature which
+     has the same bit set in its property value is applied.
 
-     Add_String() will also handle allocation; you should use free()
-     in case you want to destroy this object.                          */
+     NEVER modify any elements of the structure!  You should rather copy
+     its contents if necessary.
 
-  struct  TTO_String_
+     TT_Add_String() will also handle allocation; you should use
+     free() in case you want to destroy the arrays in the object. */
+
+  struct  TTO_GSUB_String_
   {
     TT_ULong    length;
     TT_ULong    pos;
     TT_ULong    allocated;
     TT_UShort*  string;
+    TT_UShort*  properties;
   };
 
-  typedef struct TTO_String_  TTO_String;
+  typedef struct TTO_GSUB_String_  TTO_GSUB_String;
 
 
   /* finally, the GSUB API */
 
+  EXPORT_DEF
   TT_Error  TT_Init_GSUB_Extension( TT_Engine  engine );
-  TT_Error  TT_Load_GSUB_Table( TT_Face          face,
-                                TTO_GSUBHeader*  gsub );
 
+  EXPORT_DEF
+  TT_Error  TT_Load_GSUB_Table( TT_Face          face,
+                                TTO_GSUBHeader*  gsub,
+                                TTO_GDEFHeader*  gdef );
+
+  EXPORT_DEF
   TT_Error  TT_GSUB_Select_Script( TTO_GSUBHeader*  gsub,
                                    TT_ULong         script_tag,
                                    TT_UShort*       script_index );
+  EXPORT_DEF
   TT_Error  TT_GSUB_Select_Language( TTO_GSUBHeader*  gsub,
                                      TT_ULong         language_tag,
                                      TT_UShort        script_index,
-                                     TT_UShort*       language_index );
+                                     TT_UShort*       language_index,
+                                     TT_UShort*       req_feature_index );
+  EXPORT_DEF
   TT_Error  TT_GSUB_Select_Feature( TTO_GSUBHeader*  gsub,
                                     TT_ULong         feature_tag,
                                     TT_UShort        script_index,
                                     TT_UShort        language_index,
                                     TT_UShort*       feature_index );
 
+  EXPORT_DEF
   TT_Error  TT_GSUB_Query_Scripts( TTO_GSUBHeader*  gsub,
                                    TT_ULong**       script_tag_list );
+  EXPORT_DEF
   TT_Error  TT_GSUB_Query_Languages( TTO_GSUBHeader*  gsub,
                                      TT_UShort        script_index,
                                      TT_ULong**       language_tag_list );
+  EXPORT_DEF
   TT_Error  TT_GSUB_Query_Features( TTO_GSUBHeader*  gsub,
                                     TT_UShort        script_index,
                                     TT_UShort        language_index,
                                     TT_ULong**       feature_tag_list );
 
-  TT_Error  TT_GSUB_Apply( TTO_GSUBHeader*  gsub,
-                           TT_UShort        script_index,
-                           TT_UShort        language_index,
-                           TT_UShort        feature_index,
-                           TTO_String*      in,
-                           TTO_String*      out );
+  EXPORT_DEF
+  TT_Error  TT_GSUB_Add_Feature( TTO_GSUBHeader*  gsub,
+                                 TT_UShort        feature_index,
+                                 TT_UShort        property );
+  EXPORT_DEF
+  TT_Error  TT_GSUB_Clear_Features( TTO_GSUBHeader*  gsub );
+
+  EXPORT_DEF
+  TT_Error  TT_GSUB_Register_Alternate_Function( TTO_GSUBHeader*  gsub,
+                                                 TTO_AltFunction  alt,
+                                                 void*            data );
+
+  EXPORT_DEF
+  TT_Error  TT_GSUB_Apply_String( TTO_GSUBHeader*   gsub,
+                                  TTO_GSUB_String*  in,
+                                  TTO_GSUB_String*  out );
+
+  EXPORT_DEF
+  TT_Error  TT_GSUB_Add_String( TTO_GSUB_String*  in,
+                                TT_UShort         num_in,
+                                TTO_GSUB_String*  out,
+                                TT_UShort         num_out,
+                                TT_UShort*        data );
 
 #ifdef __cplusplus
 }

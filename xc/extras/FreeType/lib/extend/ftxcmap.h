@@ -4,7 +4,7 @@
  *
  *    API extension for iterating over Cmaps
  *
- *  Copyright 1996-1998 by Juliusz Chroboczek,
+ *  Copyright 1996-1999 by Juliusz Chroboczek,
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -29,12 +29,14 @@ extern "C" {
   /* in the "id" field, while the function returns the first valid  */
   /* character code in the Cmap.  It returns -1 in case of failure. */
 
+  EXPORT_DEF
   TT_Long  TT_CharMap_First( TT_CharMap  charMap,
                              TT_UShort*  id );
 
 
   /* Find the next entry of Cmap.  Same return conventions. */
 
+  EXPORT_DEF
   TT_Long  TT_CharMap_Next( TT_CharMap  charMap,
                             TT_UShort   startId,
                             TT_UShort*  id );
@@ -43,8 +45,9 @@ extern "C" {
   /* in the "id" field, while the function returns the last valid  */
   /* character code in the Cmap.  It returns -1 in case of failure. */
 
+  EXPORT_DEF
   TT_Long  TT_CharMap_Last( TT_CharMap  charMap,
-                             TT_UShort*  id );
+                            TT_UShort*  id );
 
 
 #ifdef __cplusplus
@@ -52,3 +55,6 @@ extern "C" {
 #endif
 
 #endif /* FTXCMAP_H */
+
+
+/* END */

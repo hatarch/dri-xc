@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.54 1999/11/19 13:53:21 hohndel Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.59 2000/02/18 16:23:07 dawes Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -151,6 +151,12 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.54 1999/11/19 13:53:21 hohndel Exp $
 #ifndef BuildDPMS
 #define BuildDPMS		YES
 #endif
+#ifndef BuildFontCache
+#define BuildFontCache		YES
+#endif
+#ifndef BuildFontCacheLib
+#define BuildFontCacheLib	BuildFontCache
+#endif
 #ifndef BuildLowMem
 #define BuildLowMem		NO
 #endif
@@ -282,6 +288,18 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.54 1999/11/19 13:53:21 hohndel Exp $
 #endif
 #ifndef BuildXF86RushLibrary
 #define BuildXF86RushLibrary	BuildXF86RushExt
+#endif
+#ifndef BuildDPSLibraries
+#define BuildDPSLibraries	YES
+#endif
+#ifndef BuildDPSLibrary
+#define BuildDPSLibrary		BuildDPSLibraries
+#endif
+#ifndef BuildDPSTkLibrary
+#define BuildDPSTkLibrary	BuildDPSLibraries
+#endif
+#ifndef BuildPSResLibrary
+#define BuildPSResLibrary	BuildDPSLibraries
 #endif
 
 #ifndef BuildMiscDocs
@@ -701,6 +719,14 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #endif
 #endif
 
+#ifndef FontCacheExtentionDefines
+#if BuildFontCache
+#define FontCacheExtensionDefines	-DFONTCACHE
+#else
+#define FontCacheExtensionDefines	/**/
+#endif
+#endif
+
 #ifndef SitePervasiveExtensionDefines
 #define SitePervasiveExtensionDefines /**/
 #endif
@@ -722,7 +748,7 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 	PexDefines ShmDefines XieDefines BigReqDefines VidModeExtensionDefines \
 	XF86MiscExtensionDefines DBEDefines DPMSDefines EVIDefines \
 	ScreenSaverExtensionDefines XvExtensionDefines XantiExtensionDefines \
-	GlxDefines SiteExtensionDefines
+	GlxDefines FontCacheExtensionDefines SiteExtensionDefines
 #endif
 #define ExtensionDefines BaseExtensionDefines ExtensionOSDefines
 #endif /* ExtensionDefines */
@@ -806,7 +832,11 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #define HasBlindFaithInUnicode YES
 #endif
 #ifndef XTrueTypeCConvModule  
+#if DoLoadableServer
 #define XTrueTypeCConvModule YES
+#else
+#define XTrueTypeCConvModule NO
+#endif
 #endif
 #ifndef XTrueTypeUseOptEncodings  
 #define XTrueTypeUseOptEncodings YES
@@ -816,6 +846,12 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #endif
 #ifndef XTrueTypeInstallCConvHeaders
 #define XTrueTypeInstallCConvHeaders YES
+#endif
+#ifndef XTrueTypeCConvModuleDir
+#define XTrueTypeCConvModuleDir $(USRLIBDIR)/modules
+#endif
+#ifndef XTrueTypeCConvModuleSubDir
+#define XTrueTypeCConvModuleSubDir codeconv
 #endif
 #ifndef XTrueTypeDebugXTT
 #define XTrueTypeDebugXTT NO
@@ -896,6 +932,13 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #ifndef ModuleDir
 #define ModuleDir $(USRLIBDIR)/modules
 #endif
+#ifndef LibexecDir
+#ifdef ProjectRoot
+#define LibexecDir Concat(ProjectRoot,/libexec)
+#else
+#define LibexecDir /usr/X11/libexec
+#endif
+#endif
 #ifndef ConfigDir
 #define ConfigDir $(LIBDIR)/config
 #endif
@@ -961,6 +1004,9 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #endif
 #ifndef VarDirectory
 #define VarDirectory /var/X11
+#endif
+#ifndef EtcX11Directory
+#define EtcX11Directory /etc/X11
 #endif
 #ifndef InstallSecurityConfig
 #define InstallSecurityConfig YES	/* Install sample security policy */
@@ -1052,11 +1098,20 @@ XCOMM X Window System make variables; these need to be coordinated with rules
            INCDIR = $(INCROOT)		/* header files */
            ADMDIR = AdmDir		/* server log files */
            LIBDIR = LibDir		/* rgb, XErrorDB, etc. */
+       LIBEXECDIR = LibexecDir
         MODULEDIR = ModuleDir
    TOP_X_INCLUDES = TopXInclude
 
 #ifdef VarDirectory
            VARDIR = VarDirectory
+#endif
+#ifdef EtcX11Directory
+        ETCX11DIR = EtcX11Directory
+#endif
+#if UseEtcX11
+          CONFDIR = $(ETCX11DIR)
+#elif HasVarDirectory
+          CONFDIR = $(VARDIR)
 #endif
            DOCDIR = DocDir
        DOCHTMLDIR = DocHtmlDir
@@ -1283,6 +1338,51 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #endif
 #endif
 
+#if BuildDPSLibrary
+#ifndef SharedLibDps
+#define SharedLibDps		HasSharedLibraries
+#endif
+#ifndef NormalLibDps
+#define NormalLibDps		YES
+#endif
+#ifndef DebugLibDps
+#define DebugLibDps		NO
+#endif
+#ifndef ProfileLibDps
+#define ProfileLibDps		NO
+#endif
+#endif
+
+#if BuildDPSTkLibrary
+#ifndef SharedLibDpsTk
+#define SharedLibDpsTk		HasSharedLibraries
+#endif
+#ifndef NormalLibDpsTk
+#define NormalLibDpsTk		YES
+#endif
+#ifndef DebugLibDpsTk
+#define DebugLibDpsTk		NO
+#endif
+#ifndef ProfileLibDpsTk
+#define ProfileLibDpsTk		NO
+#endif
+#endif
+
+#if BuildPSResLibrary
+#ifndef SharedLibPSRes
+#define SharedLibPSRes		HasSharedLibraries
+#endif
+#ifndef NormalLibPSRes
+#define NormalLibPSRes		YES
+#endif
+#ifndef DebugLibPSRes
+#define DebugLibPSRes		NO
+#endif
+#ifndef ProfileLibPSRes
+#define ProfileLibPSRes		NO
+#endif
+#endif
+
 #if BuildXantiLibrary
 #ifndef SharedLibXanti
 #define SharedLibXanti		NO
@@ -1413,6 +1513,42 @@ ProjectUnsharedLibReferences(XV,Xv,$(XVLIBSRC),XBuildLibDir)
 #endif
 #endif
 
+#if BuildDPSLibrary
+    DPSLIBSRC = $(LIBSRC)/dps
+#if SharedLibDps
+#ifndef SharedDpsRev
+#define SharedDpsRev 1.0
+#endif
+SharedLibReferences(DPS,dps,$(DPSLIBSRC),SODPSREV,SharedDpsRev)
+#else
+ProjectUnsharedLibReferences(DPS,dps,$(DPSLIBSRC),XBuildLibDir)
+#endif
+#endif
+
+#if BuildDPSTkLibrary
+    DPSTKLIBSRC = $(LIBSRC)/dpstk
+#if SharedLibDpsTk
+#ifndef SharedDpsTkRev
+#define SharedDpsTkRev 1.0
+#endif
+SharedLibReferences(DPSTK,dpstk,$(DPSTKLIBSRC),SODPSTKREV,SharedDpsTkRev)
+#else
+ProjectUnsharedLibReferences(DPSTK,dpstk,$(DPSTKLIBSRC),XBuildLibDir)
+#endif
+#endif
+
+#if BuildPSResLibrary
+    PSRESLIBSRC = $(LIBSRC)/psres
+#if SharedLibPSRes
+#ifndef SharedPSResRev
+#define SharedPSResRev 1.0
+#endif
+SharedLibReferences(PSRES,psres,$(PSRESLIBSRC),SOPSRESREV,SharedPSResRev)
+#else
+ProjectUnsharedLibReferences(PSRES,psres,$(PSRESLIBSRC),XBuildLibDir)
+#endif
+#endif
+
 #if BuildXantiLibrary
     XANTILIBSRC = $(LIBSRC)/Xanti
 #if SharedLibXanti
@@ -1438,6 +1574,30 @@ ProjectUnsharedLibReferences(GLX,GL,$(GLXLIBSRC),XBuildLibDir)
 #endif
 
 
+
+#if BuildFontCacheLib
+# ifndef SharedLibXfontcache
+#  define SharedLibXfontcache	NO
+# endif
+# ifndef NormalLibXfontcache
+#  define NormalLibXfontcache	YES
+# endif
+# ifndef DebugLibXfontcache
+#  define DebugLibXfontcache	NO
+# endif
+# ifndef ProfileLibXfontcache
+#  define ProfileLibXfontcache	NO
+# endif
+    XFONTCACHELIBSRC = $(LIBSRC)/Xfontcache
+#if SharedLibXfontcache
+#ifndef SharedXfontcacheRev
+#define SharedXfontcacheRev 1.2
+#endif
+SharedLibReferences(XFONTCACHE,Xfontcache,$(XFONTCACHELIBSRC),SOXFONTCACHEREV,SharedXfontcacheRev)
+#else
+ProjectUnsharedLibReferences(XFONTCACHE,Xfontcache,$(XFONTCACHELIBSRC),XBuildLibDir)
+#endif
+#endif
 
 #ifndef SharedLibXau
 #define SharedLibXau NO		/* don't need shared form */
@@ -1498,7 +1658,7 @@ ProjectUnsharedLibReferences(XDMCP,Xdmcp,$(XDMCPLIBSRC),XBuildLibDir)
            XMUSRC = $(LIBSRC)/Xmu
 #if SharedLibXmu
 #ifndef SharedXmuRev
-#define SharedXmuRev 6.0
+#define SharedXmuRev 6.1
 #endif
 SharedDSLibReferences(XMU,Xmu,$(XMUSRC),SOXMUREV,SharedXmuRev)
 #else
@@ -1856,11 +2016,13 @@ ProjectUnsharedLibReferences(FS,FS,$(FSLIBSRC),XBuildLibDir)
          FONTLIBSRC = $(LIBSRC)/font
 #if SharedLibFont
 #ifndef SharedFontRev
-#define SharedFontRev 1.0
+#define SharedFontRev 1.3
 #endif
-SharedLibReferences(XFONT,Xfont,$(FONTLIBSRC),SOFONTREV,SharedFontRev)
+SharedFontLibReferences()
+XCOMM SharedLibReferences(XFONT,Xfont,$(FONTLIBSRC),SOFONTREV,SharedFontRev)
 #else
-ProjectUnsharedLibReferences(XFONT,Xfont,$(FONTLIBSRC),XBuildLibDir)
+ProjectUnsharedFontLibReferences()
+XCOMM ProjectUnsharedLibReferences(XFONT,Xfont,$(FONTLIBSRC),XBuildLibDir)
 #endif
 
      FONTSTUBLIBSRC = $(FONTLIBSRC)/stubs
@@ -1991,11 +2153,11 @@ ProjectUnsharedLibReferences(XKBUI,xkbui,$(XKBUILIBSRC),XBuildLibDir)
 #ifndef InstallAppDefaultsLong
 #if InstallAppDefFiles
 #define InstallAppDefaultsLong(file,class)				@@\
-LinkVarDirectory(app-defaults,.,app-defaults,.)				@@\
+LinkConfDirectory(app-defaults,.,app-defaults,.)			@@\
 InstallNamedTarget(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class)
 #else
 #define InstallAppDefaultsLong(file,class)				@@\
-LinkVarDirectory(app-defaults,.,app-defaults,.)				@@\
+LinkConfDirectory(app-defaults,.,app-defaults,.)			@@\
 InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class)
 #endif /* InstallAppDefFiles */
 #endif /* InstallAppDefaultsLong */

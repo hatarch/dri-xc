@@ -534,4 +534,4 @@ known whether the clockprobing will work. Some XGA-1 chips may support 16bpp.
      $XConsortium: agx.sgml /main/9 1996/10/19 18:03:50 kaleb $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.agx,v 3.39 1999/04/15 03:34:58 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.agx,v 3.40 2000/02/21 22:44:34 dawes Exp $

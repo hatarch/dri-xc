@@ -3,13 +3,13 @@ ttfbanner -- make posters using a TrueType font
 Installation
 ************
 
-Just compile the file `ttfbanner.c' and link it with FreeType.
-FreeType can be found in
+Say
 
-  <URL:http://www.freetype.org/>
+  ./configure
+  make
+  make install
 
-A sample Makefile is provided.
-
+It is assumed that you've built the FreeType library before.
 
 Usage
 *****

@@ -3,7 +3,7 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Frederic Loyer <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>
  */
@@ -23,6 +23,13 @@
 #define PI 3.14159265358979323846264338327
 
 
+struct sf            /* we need this for subfont ligatures */
+{
+  long sf_code;
+  int position;
+};
+
+
 static long nextd;   /* smallest value that will give a different mincover */
 
 
@@ -38,6 +45,16 @@ static long *header, *charinfo,
 static int source[257];     /* utility variables for sorting tfm arrays */
 static int unsort[257];
 
+
+/*
+ *   A simple function for sorting sf_array (in inverse order)
+ */
+
+static int
+compare_sf(const void *a, const void *b)
+{
+  return (int)(((struct sf *)b)->sf_code - ((struct sf *)a)->sf_code);
+}
 
 
 /*
@@ -261,14 +278,66 @@ transform(register int x, register int y,
 
 
 int
-buildtfm(Font *fnt, int range_only)
+buildtfm(Font *fnt)
 {
   register int i, j;
   register ttfinfo *ti;
+  int byte1, old_byte1, byte2;
   long cksum;
   double Slant;
   char buffer[256];
+  struct sf sf_array[256];
 
+
+  if (fnt->subfont_ligs)
+  {
+    for (i = 0; i < 256; i++)
+    {
+      ti = fnt->inencptrs[i];
+      if (ti)
+      {
+        sf_array[i].sf_code = ti->charcode;
+        sf_array[i].position = i;
+      }
+      else
+      {
+        sf_array[i].sf_code = -1;
+        sf_array[i].position = -1;
+      }
+    }
+    /* we sort the subfont character codes before we build a ligkern list */
+    qsort(sf_array, 256, sizeof (struct sf), compare_sf);
+
+    /* we need to create dummy characters for the ligatures in case the
+       character slots of the affected codes are unused */
+    i = 0;
+    while (i < 256 && sf_array[i].sf_code > -1)
+    {
+      byte1 = sf_array[i].sf_code >> 8;
+      byte2 = sf_array[i].sf_code & 0xFF;
+      if (!fnt->inencptrs[byte1])
+      {
+        ti = newchar(fnt);
+        ti->llx = ti->lly = 0;
+        ti->urx = ti->ury = 0;
+        ti->width = 0;
+        fnt->inencptrs[byte1] = ti;
+        ti->incode = byte1;
+        ti->adobename = ".dummy";
+      }
+      if (!fnt->inencptrs[byte2])
+      {
+        ti = newchar(fnt);
+        ti->llx = ti->lly = 0;
+        ti->urx = ti->ury = 0;
+        ti->width = 0;
+        fnt->inencptrs[byte2] = ti;
+        ti->incode = byte2;
+        ti->adobename = ".dummy";
+      }
+      i++;
+    }
+  }
 
   for (i = 0; i <= 0xFF && fnt->inencptrs[i] == NULL; i++)
     ;
@@ -279,7 +348,7 @@ buildtfm(Font *fnt, int range_only)
 
   if (ec < bc)
   {
-    if (range_only)
+    if (fnt->sfdname)
       return 0;
     else
       oops("No TTF characters.");
@@ -295,6 +364,7 @@ buildtfm(Font *fnt, int range_only)
 
   /* 4 bytes are left free for the unused FACE value */
 
+  buffer[0] = '\0';
   strncat(buffer, "Created by `", 12);
   strncat(buffer, fnt->titlebuf, 255 - 12 - 1);
   strncat(buffer, "'", 1);
@@ -394,17 +464,46 @@ buildtfm(Font *fnt, int range_only)
 
   for (i = bc; i <= ec; i++)
     if (NULL != (ti = fnt->inencptrs[i]))
-      charinfo[i - bc] = ((long)(ti->wptr)<<24) +
-                         ((long)(ti->hptr)<<20) +
-                         ((long)(ti->dptr)<<16) +
-                         ((long)(ti->iptr)<<10);
+      charinfo[i - bc] = ((long)(ti->wptr) << 24) +
+                         ((long)(ti->hptr) << 20) +
+                         ((long)(ti->dptr) << 16) +
+                         ((long)(ti->iptr) << 10);
     else
       charinfo[i - bc] = 0;
 
   ligkern = italic + ni;
-  nl = 0;               /* ligatures and kerns omitted from raw TeX font */
+  nl = 0;
+
+  if (fnt->subfont_ligs)
+  {
+    /* Now we build the ligature list.  The ligature consisting of character
+       code byte1 + byte2 should yield the actual character.  The fonts of
+       the HLaTeX package for Korean use this mechanism. */
+
+    old_byte1 = -1;
+    while (nl < 256 && sf_array[nl].sf_code > -1)
+    {
+      byte1 = sf_array[nl].sf_code >> 8;
+      byte2 = sf_array[nl].sf_code & 0xFF;
+      if (byte1 != old_byte1)
+      {
+        charinfo[byte1 - bc] += 0x100L +    /* set the lig tag */
+                                nl;         /* set the position in array */
+        if (old_byte1 > -1)
+          ligkern[nl - 1] |= 0x80000000L;   /* set the STOP byte in previous
+                                               ligkern command */
+      }
+
+      ligkern[nl] = ((long)byte2 << 16) +
+                    (long)sf_array[nl].position;
+      old_byte1 = byte1;
+      nl++;
+    }
+    ligkern[nl - 1] |= 0x80000000L;
+  }
+
   kerns = ligkern + nl;
-  nk = 0;
+  nk = 0;               /* kerns are omitted from raw TeX font */
 
   Slant = fnt->slant - fnt->efactor * tan(fnt->italicangle * (PI / 180.0));
 

@@ -4,7 +4,7 @@
  *
  *    post table support API extension body
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -249,8 +249,10 @@
     {
       post25->offset[n] = GET_Char();
 
-      if ( n + post25->offset[n] > num ||
-           n + post25->offset[n] < 0 )
+      /* We add 128 to the tests to avoid problems with negative */
+      /* values for comparison.                                  */
+      if ( n + ( post25->offset[n] + 128 ) > num + 128 ||
+           n + ( post25->offset[n] + 128 ) < 128 )
       {
         FORGET_Frame();
         error = TT_Err_Invalid_Post_Table;
@@ -337,6 +339,7 @@
   }
 
 
+  EXPORT_FUNC
   TT_Error  TT_Init_Post_Extension( TT_Engine  engine )
   {
     PEngine_Instance  _engine = HANDLE_Engine( engine );
@@ -366,12 +369,14 @@
  *
  ******************************************************************/
 
+  EXPORT_FUNC
   TT_Error  TT_Load_PS_Names( TT_Face   face,
-                              TT_Post*  post )
+                              TT_Post*  ppost )
   {
     PFace      faze = HANDLE_Face( face );
     TT_Error   error;
     TT_Stream  stream;
+    TT_Post*   post;
 
 
     if ( !faze )
@@ -420,7 +425,11 @@
     }
 
     if ( !error )
+    {
       post->loaded = TRUE;
+      *ppost = *post;
+    }
+
 
   Fail:
     DONE_Stream( stream );
@@ -446,6 +455,7 @@
  *
  ******************************************************************/
 
+  EXPORT_FUNC
   TT_Error  TT_Get_PS_Name( TT_Face      face,
                             TT_UShort    index,
                             TT_String**  PSname )

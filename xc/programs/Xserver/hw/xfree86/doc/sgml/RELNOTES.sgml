@@ -6,10 +6,10 @@
 
 <title>Release Notes for XFree86&trade; &relvers;
 <author>The XFree86 Project, Inc
-<date>31 August 1999
+<date>21 February 2000
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.21 2000/01/03 15:19:08 robin Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.29 2000/02/21 22:29:07 dawes Exp $
 </ident>
 
 <abstract>
@@ -29,6 +29,48 @@ listed here.  For detailed information, refer to the <tt>CHANGELOG</tt>
 file in the <tt>xc/programs/Xserver/hw/xfree86</tt> directory in the
 source tree.  The sections that follow this one have details of features
 that are new to the pre-4.0 snapshot series.
+
+<itemize>
+  <item>The NVIDIA (nv) driver now uses MMIO for VGA port access and has
+	DDC support.
+
+  <item>The 8+24 support used by the Matrox (mga) and 3Dlabs (glint)
+	drivers is now a non-destructive overlay.
+
+  <item>The Xinerama extension has been completely rewritten for improved
+	performance and correctness.
+
+  <item>The server can now load/initialise extension modules that it
+	doesn't have built-in knowledge of.
+
+  <item>More PS/2 mice (Microsoft IntelliMouse Explorer, Genius NetScroll
+	Mouse Optical, IBM ScrollPoint) and serial PnP mice (A4 Tech 4D/4D+,
+	MouseSystems SmartScroll, Logitech Cordless MouseMan Wheel, 8D 
+	Scroll mouse) are recognized and supported.  USB mice support is
+	also available in FreeBSD and OpenBSD.
+
+  <item>A DPS extension for XFree86 is currently under development.  The DPS
+	client library is now part of the XFree86 source tree; the extension
+	code itself, however, cannot be integrated for licensing reasons and
+	is distributed separately.  For more information, please consult
+	the
+	<url name="DPS site at SourceForge" url="http://dps.sourceforge.net">.
+
+  <item>The "apm" driver (Alliance Pro Motion) has been updated.  Support
+	for the AT24 has been added in this release, and acceleration has
+	been improved.  Further details can be found in the
+	<ref id="apm" name="APM section"> below.
+
+  <item>Preliminary support has been added to the X server for the extended
+	keys on some "Internet" keyboards.
+
+  <item>A new X server extension has been added for optimising access to
+	metric data for large fonts.
+
+</itemize>
+
+<sect>Summary of new features in 3.9.17 compared with 3.9.16.
+<p>
 
 <itemize>
   <item>The 3dfx driver is now supported by the DRI.
@@ -647,10 +689,12 @@ XFree86 &relvers; includes the following drivers:
    <tabrow><tt>ati</tt><colsep>ATI</tabrow>
    <tabrow><tt>chips</tt><colsep>Chips &amp; Technologies</tabrow>
    <tabrow><tt>cirrus</tt><colsep>Cirrus Logic</tabrow>
+   <tabrow><tt>cyrix</tt> (*)<colsep>Cyrix MediaGX</tabrow>
    <tabrow><tt>fbdev</tt><colsep>Linux fbdev</tabrow>
    <tabrow><tt>glide</tt><colsep>Glide2x (3Dfx)</tabrow>
    <tabrow><tt>glint</tt><colsep>3Dlabs</tabrow>
    <tabrow><tt>i740</tt><colsep>Intel i740</tabrow>
+   <tabrow><tt>i810</tt><colsep>Intel i810</tabrow>
    <tabrow><tt>mga</tt><colsep>Matrox</tabrow>
    <tabrow><tt>neomagic</tt><colsep>NeoMagic</tabrow>
    <tabrow><tt>nv</tt><colsep>NVIDIA</tabrow>
@@ -666,14 +710,34 @@ XFree86 &relvers; includes the following drivers:
 </tabular>
 </table>
 
+Drivers marked with (*) are present in a preliminary form in this release,
+but are not complete and/or stable yet.
+
 <sect2>APM <label id="apm">
 <p>
 
-The driver apm is for Alliance AT3D/AT25 based boards.  The driver is
-still in development. I hope to be able to correct the errors I find.
-The Rush extension should be ready for the next snapshot; I can do better
-memory management, but I'll need time. If someone can help me, feel free
-to drop an email to <email>grenie@lami.univ-evry.fr</email>
+It's the driver for Alliance AT3D/AT25 and AT24 chips. There is a rather
+complete support for the functions with acceleration at 8,15,16,24 and 32 bits
+(limited by the chip at 24bpp). There is preliminary, still buggy, support
+for the AP6422 chip, which is still supported in 3.3.x servers. The Xv driver
+is almost ok. The Rush extension for glide2x works, with some additions,
+including overlay of the result. DGA and DGA2 have been tested ok.
+
+Main useful options:
+<descrip>
+<tag>SetMclk</tag>
+	to set the memory clock (default should be OK).
+<tag>SWCursor</tag>
+	to force the software cursor.
+<tag>HWCursor</tag>
+	to force the hardware cursor.
+<tag>NoAccel</tag>
+	to disable (XAA) acceleration.
+<tag>ShadowFB</tag>
+	to enable shadow framebuffer operation (the rendering is done in
+	system memory and then copied to the framebuffer, useful when
+	acceleration is disabled).
+</descrip>
 
 <sect2>Chips &amp; Technologies
 <p>
@@ -772,8 +836,8 @@ Xinerama or multihead mode.
 mode).
 
 Further information about this driver can be found in the 'glide' driver
-manpage for XFree86. You will not get this driver running before
-reading this manpage.
+man page for XFree86. You will not get this driver running before
+reading this man page.
 
 For Voodoo Banshee and Voodoo 3 boards or later: Please use the tdfx
 driver which talks directly to the hardware and is much faster.
@@ -937,6 +1001,39 @@ New Features:
 	for feature comparison by returning the patch number (e.g., 111) in
 	the secondary DA response.
 
+  <item>Modify treatment of <tt>XK_Delete</tt> keysym so it transmits
+	parameterized VT220-style "<tt>&lt;esc&gt;[3~</tt>" if modifiers
+	(shift, control alt) are given.
+
+  <item>Add ``cacheDoublesize'' resource to limit the caching of font
+	information for double-sized characters, to accommodate X terminals
+	with limited font memory.
+
+  <item>Add ``metaSendsEscape'' resource, with corresponding control sequence
+	and menu entry.  Like ``eightBitInput'', this causes xterm to send ESC
+	prefixing the given key, but applies to all keys and is independent
+	of the 8-bit/7-bit terminal setting.
+
+  <item>Implement an 88-color model for systems where 256-colors cannot be
+	allocated.
+
+  <item>Add support for DEC Locator control sequences for xterm.  This allows
+	the xterm mouse to be used with applications that use the DEC Locator
+	sequences, such as VAX Tpu, or SMG$ based applications.
+
+  <item>Implement <tt>-hold</tt> option, allowing users to retain the window
+	after a shell has exited.
+
+  <item>Add an application resource, ``messages'' (and a corresponding
+	<tt>-</tt>/<tt>+mesg</tt> option) which controls the initial
+	permission on the terminal.
+
+  <item>Implement UTF-8 translation for Media Copy (print) operations.
+
+  <item>Implement vt320 control sequences for Print Composed Main Display and
+	for Print All Pages.  The latter directs xterm to print the current
+	screen as well as the scrollback buffer.
+
 </itemize>
 
 Bug fixes/improvements:
@@ -965,6 +1062,76 @@ Bug fixes/improvements:
 
   <item>Add test/demo scripts for double size characters, font switching,
 	screen resizing and colors.
+
+  <item>Amend treatment of ALT key so that if ALT is used as a modifier in
+	key translations, then no parameter will be sent in escape sequences
+	for Sun/PC function keys.
+
+  <item>Improved the ptyInitialErase logic to make it work better with
+	a terminfo library.
+
+  <item>Modify treatment of line-drawing characters in UTF-8 mode so that
+	Unicode values are used rather than characters 1-31 for storing the
+	translated characters.
+
+  <item>Modify translation of UTF-8 sequences to reject ``overly long''
+	variations.
+
+  <item>Correct a case where colors were not rendered properly.  This
+	happened when an application inserted several lines, then changed
+	colors.  If this was done all in one write, then there would be no
+	intervening refresh, and the new color was applied to the pending
+	scrolling operation which was awaiting the next refresh.
+
+  <item>Corrected misspelled resource name in command-line option for HP
+	function keys.
+
+  <item>Change label on ``Sun/PC Keyboard'' popup menu entry to ``VT220
+	Keyboard'', since the checked state corresponds to VT220 rather than
+	Sun/PC.
+
+  <item>Two corrections to simulation of bold font via overstriking:
+
+	<itemize>
+
+	  <item>use clipping to avoid leaving trash at end of the text, and
+
+	  <item>add brackets so wide-character logic does not fall-through
+		into the overstriking logic.
+
+	</itemize>
+
+  <item>Modify checks for repeat-character control sequence to test the
+	character class against xterm's state table, rather than the
+	<tt>isprint()</tt> macro.
+
+  <item>Modify terminfo entry for ``xterm-xfree86'' to reflect modifiers for
+	shift and control.
+
+  <item>Add several entries to termcap file to make it have the same set
+	of aliases as the terminfo file.
+
+  <item>Scale the color values used for xterm-256color terminfo entry to
+	0..1000, as expected by ncurses.
+
+  <item>Change xterm-r6 terminfo definitions for F1-F4 to match program.
+
+  <item>Remove obsolete documentation about modifiers which can be returned
+	in mouse tracking mode, and modify logic to ignore modifiers other
+	than the existing ones, e.g., NumLock.
+
+  <item>Use free bit from obsolete shift-modifier coding of mouse tracking
+	button events to encode buttons 4 and 5, e.g., for a wheel mouse.
+	Move the suggested wheel-mouse button translations into charproc.c to
+	simplify customization.
+
+  <item>Modify warning if change-ownership of PTY fails; some
+	configurations may not happen to have old-style PTY's.
+
+  <item>Add more information, i.e., with strerror for some system calls in
+	the main program which may fail due to insufficient permissions.
+
+  <item>Various improvements to configure script, e.g., tests for utmp.
 
 </itemize>
 
@@ -1061,6 +1228,14 @@ encoding.  This layer is used by the Type1 and Speedo backends and the
 `xfsft' version of the TrueType backend.  The `X-TrueType' version of
 the TrueType backend uses a different re-encoding method based on loadable
 encoding modules.
+
+<sect1>Large font optimisation
+<p>
+
+The glyph metrics array, which all the X clients using a particular font
+have access to, is now placed in shared memory, so as to reduce redundant
+memory consumption.  For non-local clients, the glyph metrics array is
+trasmitted in a compressed format.
 
 <sect1>Unicode support
 <p>

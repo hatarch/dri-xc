@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/rendition.c,v 1.14 1999/12/30 03:38:35 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/rendition.c,v 1.24 2000/02/21 19:23:07 dawes Exp $ */
 /*
  * Copyright (C) 1998 The XFree86 Project, Inc.  All Rights Reserved.
  *
@@ -79,6 +79,7 @@
  * local function prototypes
  */
 
+static OptionInfoPtr renditionAvailableOptions(int, int);
 static void       renditionIdentify(int);
 static Bool       renditionProbe(DriverPtr, int);
 static Bool       renditionPreInit(ScrnInfoPtr, int);
@@ -101,11 +102,21 @@ static unsigned int renditionDDC1Read (ScrnInfoPtr pScreenInfo);
  * global data
  */
 
+OptionInfoRec renditionOptions[]={
+    { OPTION_FBWC,      "FramebufferWC", OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_SW_CURSOR, "SW_Cursor", OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_NOACCEL,   "NoAccel",  OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_OVERCLOCK_MEM,"Overclock_Mem",  OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_NO_DDC,    "NoDDC",    OPTV_BOOLEAN, {0}, FALSE },    
+    { -1,                NULL,      OPTV_NONE,    {0}, FALSE }
+};
+
 DriverRec RENDITION={
     RENDITION_VERSION_CURRENT,
     "rendition driver",
     renditionIdentify,
     renditionProbe,
+    renditionAvailableOptions,
     NULL,
     0
 };
@@ -127,15 +138,6 @@ static const char *vgahwSymbols[]={
     "vgaHWDPMSSet",
     "vgaHWBlankScreen",
     "vgaHWHandleColormaps",
-    NULL
-};
-
-static const char *fbSymbols[]={
-    "xf1bppScreenInit",
-    "xf4bppScreenInit",
-    "cfbScreenInit",
-    "cfb16ScreenInit",
-    "cfb32ScreenInit",
     NULL
 };
 
@@ -171,6 +173,15 @@ static const char *ddcSymbols[] = {
 
 static const char *int10Symbols[] = {
     "xf86InitInt10",
+    NULL
+};
+
+static const char *fbSymbols[]={
+    "xf1bppScreenInit",
+    "xf4bppScreenInit",
+    "cfbScreenInit",
+    "cfb16ScreenInit",
+    "cfb32ScreenInit",
     NULL
 };
 
@@ -220,15 +231,6 @@ renditionSetup(pointer Module, pointer Options, int *ErrorMajor,
 #endif
 
 
-OptionInfoRec renditionOptions[]={
-    { OPTION_FBWC,      "FramebufferWC", OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_SW_CURSOR, "SW_Cursor", OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_NOACCEL,   "NoAccel",  OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_OVERCLOCK_MEM,"Overclock_Mem",  OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_NO_DDC,    "NoDDC",    OPTV_BOOLEAN, {0}, FALSE },    
-    { -1,                NULL,      OPTV_NONE,    {0}, FALSE }
-};
-
 enum renditionTypes {
     CHIP_RENDITION_V1000,
     CHIP_RENDITION_V2x00
@@ -250,6 +252,13 @@ static PciChipsets renditionPCIchipsets[] = {
 /*
  * functions
  */
+
+static
+OptionInfoPtr
+renditionAvailableOptions(int chipid, int busid)
+{
+    return renditionOptions;
+}
 
 static void
 renditionIdentify(int flags)
@@ -274,6 +283,9 @@ renditionProbe(DriverPtr drv, int flags)
     int *usedChips;
     int c;
 
+    if (flags & PROBE_DETECTISA) return FALSE;
+    if (flags & PROBE_DETECTFBDEV) return FALSE;
+
     /* Find the config file Device sections that match this
      * driver, and return if there are none. */
     if ((numDevSections=xf86MatchDevice(RENDITION_NAME, &devSections)) <= 0)
@@ -284,6 +296,10 @@ renditionProbe(DriverPtr drv, int flags)
         numUsed=xf86MatchPciInstances(RENDITION_NAME, PCI_VENDOR_RENDITION,
                     renditionChipsets, renditionPCIchipsets, 
                     devSections, numDevSections, drv, &usedChips);
+
+	if (numUsed > 0 && (flags & PROBE_DETECTPCI))
+	    return TRUE;
+
         for (c=0; c<numUsed; c++) {
             ScrnInfoPtr pScrn;
             /* Allocate a ScrnInfoRec and claim the slot */
@@ -340,18 +356,18 @@ renditionClockSelect(ScrnInfoPtr pScreenInfo, int ClockNumber)
 static renditionPtr
 renditionGetRec(ScrnInfoPtr pScreenInfo)
 {
-#if DEBUG
+#ifdef DEBUG
     ErrorF("GetRec ...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
     if (!pScreenInfo->driverPrivate)
         pScreenInfo->driverPrivate=xcalloc(sizeof(renditionRec), 1);
 
     /* perhaps some initialization? <ml> */
 
-#if DEBUG
+#ifdef DEBUG
     ErrorF("GetRec ...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
     return (renditionPtr)pScreenInfo->driverPrivate;
 }
@@ -360,18 +376,19 @@ renditionGetRec(ScrnInfoPtr pScreenInfo)
 static void
 renditionFreeRec(ScrnInfoPtr pScreenInfo)
 {
-#if DEBUG
+#ifdef DEBUG
     ErrorF("FreeRec...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 
-    vgaHWFreeHWRec(pScreenInfo);
+    if (xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
+	vgaHWFreeHWRec(pScreenInfo);
     xfree(pScreenInfo->driverPrivate);
     pScreenInfo->driverPrivate=NULL;
 
-#if DEBUG
+#ifdef DEBUG
     ErrorF("FreeRec OK...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 }
 
@@ -379,43 +396,43 @@ renditionFreeRec(ScrnInfoPtr pScreenInfo)
 static void
 renditionProtect(ScrnInfoPtr pScreenInfo, Bool On)
 {
-#if DEBUG
+#ifdef DEBUG
     ErrorF("Protect...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 
     vgaHWProtect(pScreenInfo, On);
 
-#if DEBUG
+#ifdef DEBUG
     ErrorF("Protect OK...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 }
 
 
 static Bool
-renditionSaveScreen(ScreenPtr pScreen, Bool Unblank)
+renditionSaveScreen(ScreenPtr pScreen, int mode)
 {
-#if DEBUG
+#ifdef DEBUG
     ErrorF("Savescreen...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 
-    return vgaHWSaveScreen(pScreen, Unblank);
+    return vgaHWSaveScreen(pScreen, mode);
 }
 
 static void
 renditionBlankScreen(ScrnInfoPtr pScreenInfo, Bool Unblank)
 {
-#if DEBUG
+#ifdef DEBUG
     ErrorF("Blankscreen...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 
     vgaHWBlankScreen(pScreenInfo, Unblank);
-#if DEBUG
+#ifdef DEBUG
     ErrorF("Blankscreen OK...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 }
 
@@ -757,7 +774,7 @@ renditionPreInit(ScrnInfoPtr pScreenInfo, int flags)
 
 #if USE_ACCEL
     ErrorF("PreInit OK...!!!!\n");
-    xf86sleep(2);
+    sleep(2);
 #endif
 
     return TRUE;        /* Tada! */
@@ -770,13 +787,13 @@ renditionSave(ScrnInfoPtr pScreenInfo)
 {
 #if USE_ACCEL
     ErrorF("Save...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
     vgaHWSave(pScreenInfo, &VGAHWPTR(pScreenInfo)->SavedReg,VGA_SR_ALL);
 	
 #if USE_ACCEL
     ErrorF("Save OK...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 }
 
@@ -785,9 +802,9 @@ renditionSave(ScrnInfoPtr pScreenInfo)
 static void
 renditionRestore(ScrnInfoPtr pScreenInfo)
 {
-#if DEBUG
+#ifdef DEBUG
     ErrorF("Restore...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 
     vgaHWProtect(pScreenInfo, TRUE);
@@ -796,9 +813,9 @@ renditionRestore(ScrnInfoPtr pScreenInfo)
 
     v_setmode(pScreenInfo, &RENDITIONPTR(pScreenInfo)->mode);
 
-#if DEBUG
+#ifdef DEBUG
     ErrorF("Restore OK...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 }
 
@@ -813,7 +830,7 @@ renditionSetMode(ScrnInfoPtr pScreenInfo, DisplayModePtr pMode)
 #ifdef DEBUG
     ErrorF("RENDITION: renditionSetMode() called\n");
     ErrorF("Setmode...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 
     pvgaHW = VGAHWPTR(pScreenInfo);
@@ -890,9 +907,9 @@ renditionSetMode(ScrnInfoPtr pScreenInfo, DisplayModePtr pMode)
 
     v_setmode(pScreenInfo,&RENDITIONPTR(pScreenInfo)->mode);
 
-#if DEBUG
+#ifdef DEBUG
     ErrorF("Setmode OK...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
     return TRUE;
 }
@@ -907,7 +924,7 @@ renditionEnterGraphics(ScreenPtr pScreen, ScrnInfoPtr pScreenInfo)
     ErrorF("RENDITION: renditionEnterGraphics() called\n");
 
     ErrorF("Entergraphics...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 
     /* Map VGA aperture */
@@ -925,14 +942,14 @@ renditionEnterGraphics(ScreenPtr pScreen, ScrnInfoPtr pScreenInfo)
 
     /* Possibly blank the screen */
     if (pScreen)
-        renditionSaveScreen(pScreen, FALSE);
+        renditionSaveScreen(pScreen, SCREEN_SAVER_ON);
 
     (*pScreenInfo->AdjustFrame)(pScreenInfo->scrnIndex,
         pScreenInfo->frameX0, pScreenInfo->frameY0, 0);
 
 #ifdef DEBUG
     ErrorF("Entergraphics OK...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 
     return TRUE;
@@ -946,16 +963,16 @@ renditionLeaveGraphics(ScrnInfoPtr pScreenInfo)
     ErrorF("RENDITION: renditionLeaveGraphics() called\n");
 
     ErrorF("Leavegraphics..!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 
     renditionRestore(pScreenInfo);
     vgaHWLock(VGAHWPTR(pScreenInfo));
 
     v_textmode(&RENDITIONPTR(pScreenInfo)->board);
-#if DEBUG
+#ifdef DEBUG
     ErrorF("Leavegraphics OK...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 }
 
@@ -971,7 +988,7 @@ renditionCloseScreen(int scrnIndex, ScreenPtr pScreen)
 #ifdef DEBUG
     ErrorF("RENDITION: renditionCloseScreen() called\n");
 
-    xf86sleep(1);
+    sleep(1);
 #endif
 
     if (prenditionPriv->board.hwcursor_used)
@@ -989,9 +1006,9 @@ renditionCloseScreen(int scrnIndex, ScreenPtr pScreen)
     renditionLeaveGraphics(pScreenInfo);
     pScreenInfo->vtSema = FALSE;
 
-#if DEBUG
+#ifdef DEBUG
     ErrorF("Closescreen OK...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
     return Closed;
 }
@@ -1024,7 +1041,7 @@ renditionScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 #ifdef DEBUG
     ErrorF("RENDITION: renditionScreenInit() called\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
 
     /* Get driver private */
@@ -1173,9 +1190,9 @@ renditionScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (serverGeneration == 1)
       xf86ShowUnusedOptions(pScreenInfo->scrnIndex, pScreenInfo->options);
 
-#if DEBUG
+#ifdef DEBUG
     ErrorF("ScreenInit OK...!!!!\n");
-    xf86sleep(1);
+    sleep(1);
 #endif
     return Inited;
 }

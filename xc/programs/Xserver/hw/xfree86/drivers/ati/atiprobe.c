@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.14 1999/10/15 15:45:55 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.17 2000/02/18 12:19:32 tsi Exp $ */
 /*
- * Copyright 1997 through 1999 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
+ * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -831,7 +831,15 @@ ATIProbe
         ATIPtrs = (ATIPtr *)xnfrealloc(ATIPtrs, SizeOf(ATIPtr) * nATIPtr); \
         ATIPtrs[nATIPtr - 1] = (_p);                                       \
         (_p)->iEntity = -2;                                                \
-    } while(0)
+    } while (0)
+
+    /*
+     * This driver doesn't invoke, nor depend on, any support for fbdev.  Also,
+     * temporarily disable -configure support until it gets fixed to not depend
+     * on optional driver behaviour.
+     */
+    if (flags & (PROBE_DETECTFBDEV | PROBE_DETECTPCI | PROBE_DETECTISA))
+        return FALSE;
 
     if (!(flags & PROBE_DETECT))
     {
@@ -839,7 +847,7 @@ ATIProbe
          * Get a list of XF86Config device sections whose "Driver" is either
          * not specified, or specified as this driver.  From this list,
          * eliminate those device sections that specify a "Chipset" or a
-         * "ChipID" not recognized by the driver.  Those device sections that
+         * "ChipID" not recognised by the driver.  Those device sections that
          * specify a "ChipRev" without a "ChipID" are also weeded out.
          */
         if ((nGDev = xf86MatchDevice(ATI_NAME, &GDevs)) <= 0)
@@ -1068,15 +1076,7 @@ ATIProbe
             /* For now, ignore Rage128's */
             Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
             if (Chip > ATI_CHIP_Mach64)
-            {
-                xf86Msg(X_WARNING,
-                        ATI_NAME ":  PCI/AGP ATI Rage 128 detected in slot"
-                        " %d:%d:%d is not yet supported\n by this driver.  Use"
-                        " separate (upcoming) driver from Precision Insight"
-                        " Inc\n instead.\n",
-                        pVideo->bus, pVideo->device, pVideo->func);
                 continue;
-            }
 
             pATI = ATIMach64Probe(pVideo->ioBase[1], BLOCK_IO,
                 pVideo->chipType, Chip);
@@ -1096,7 +1096,7 @@ ATIProbe
          * unlikely to occur in practice.
          *
          * First, look for non-ATI shareable VGA's.  For now, these must have
-         * been previously initialized by their BIOS.
+         * been previously initialised by their BIOS.
          */
         if (ATICheckSparseIOBases(ProbeFlags, ATTRX, 16, TRUE) == DoProbe)
         {
@@ -1602,7 +1602,7 @@ NoVGAWonder:;
              * for Mach32's.  ChipID is optional for for Mach32's, and both
              * specifications are optional for Mach64's.  Lastly, allow both
              * specifications to override their detected value in the case of
-             * Mach64 adapters whose ChipID is unrecognized.
+             * Mach64 adapters whose ChipID is unrecognised.
              */
             if (pGDev->chipID >= 0)
             {

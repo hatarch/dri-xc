@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Monitor.c,v 1.11 1999/11/02 16:16:44 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Monitor.c,v 1.12 2000/01/26 02:00:51 alanh Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -37,6 +37,7 @@ extern LexRec val;
 
 static xf86ConfigSymTabRec MonitorTab[] =
 {
+	{COMMENT, "###"},
 	{ENDSECTION, "endsection"},
 	{IDENTIFIER, "identifier"},
 	{VENDOR, "vendorname"},
@@ -375,6 +376,11 @@ parseMonitorSection (void)
 	{
 		switch (token)
 		{
+		case COMMENT:
+			if (xf86GetToken (NULL) != STRING)
+				Error (QUOTE_MSG, "###");
+			ptr->mon_comment = val.str;
+			break;
 		case IDENTIFIER:
 			if (xf86GetToken (NULL) != STRING)
 				Error (QUOTE_MSG, "Identifier");
@@ -628,6 +634,8 @@ printMonitorSection (FILE * cf, XF86ConfMonitorPtr ptr)
 	while (ptr)
 	{
 		fprintf (cf, "Section \"Monitor\"\n");
+		if (ptr->mon_comment)
+			fprintf (cf, "\t###          \"%s\"\n", ptr->mon_comment);
 		if (ptr->mon_identifier)
 			fprintf (cf, "\tIdentifier   \"%s\"\n", ptr->mon_identifier);
 		if (ptr->mon_vendor)

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v.h,v 1.18 1999/12/14 02:52:47 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v.h,v 1.20 2000/02/08 17:19:14 dawes Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -74,6 +74,8 @@ in this Software without prior written authorization from the XFree86 Project.
 #include "xf86cmap.h"
 #include "xf86i2c.h"
 
+#include "vbe.h"
+
 #ifndef _S3V_VGAHWMMIO_H
 #define _S3V_VGAHWMMIO_H
 
@@ -119,7 +121,7 @@ void S3VGEReset(ScrnInfoPtr pScrn, int from_timeout, int line, char *file);
 /* Driver data structure; this should contain all needed info for a mode */
 /* used to be in s3v_driver.h for pre 4.0 */
 typedef struct {      
-   unsigned char SR8;
+   unsigned char SR08, SR0A, SR0F;
    unsigned char SR10, SR11, SR12, SR13, SR15, SR18; /* SR9-SR1C, ext seq. */
    unsigned char SR29;
    unsigned char SR54, SR55, SR56, SR57;
@@ -226,6 +228,7 @@ typedef struct {
   Bool 		fifo_aggressive;
   /* Set memory options */
   Bool 		slow_edodram;
+  Bool 		slow_dram;
   Bool 		fast_dram;
   Bool 		fpm_vram;
   /* Disable Acceleration */
@@ -263,8 +266,14 @@ typedef struct {
   Bool			DGAactive;
   int			DGAViewportStatus;
   I2CBusPtr             I2C;
-    
-  /* Used by ViRGE driver, but generic -end- */
+    vbeInfoPtr          pVbe;
+    Bool         shadowFB;
+    int rotate;
+    unsigned char * ShadowPtr;
+    int ShadowPitch;
+    void	(*PointerMoved)(int index, int x, int y);
+
+    /* Used by ViRGE driver, but generic -end- */
   
   
 } S3VRec, *S3VPtr;
@@ -354,6 +363,15 @@ Bool S3VSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 
 /* s3v_dga.c */
 Bool S3VDGAInit(ScreenPtr pScreen);
+
+/* in s3v_shadow.c */
+void s3vPointerMoved(int index, int x, int y);
+void s3vRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+void s3vRefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+void s3vRefreshArea16(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+void s3vRefreshArea24(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+void s3vRefreshArea32(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
+
 
 #endif  /*_S3V_H*/
 

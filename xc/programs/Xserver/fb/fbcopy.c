@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbcopy.c,v 1.1 1999/11/19 13:53:42 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbcopy.c,v 1.3 2000/02/14 19:20:28 dawes Exp $ */
 
 #include "fb.h"
 
@@ -384,8 +384,6 @@ fbDoCopy (DrawablePtr	pSrcDrawable,
 
     RegionPtr prgnExposed = NULL;
     RegionRec rgnDst;
-    register BoxPtr pbox;
-    int i;
     register int dx;
     register int dy;
     xRectangle origSource;
@@ -424,7 +422,13 @@ fbDoCopy (DrawablePtr	pSrcDrawable,
     {
 	if (pGC->subWindowMode == IncludeInferiors)
 	{
-	    if (!((WindowPtr) pSrcDrawable)->parent)
+	    /*
+	     * XFree86 DDX empties the border clip when the
+	     * VT is inactive
+	     */
+	    if (!((WindowPtr) pSrcDrawable)->parent &&
+		REGION_NOTEMPTY (pSrcDrawable->pScreen,
+				 &((WindowPtr) pSrcDrawable)->borderClip))
 	    {
 		/*
 		 * special case bitblt from root window in
@@ -577,7 +581,6 @@ fbDoCopy (DrawablePtr	pSrcDrawable,
 					(int)origSource.height,
 					origDest.x, origDest.y, 
 					(unsigned long) bitPlane);
-bail:
     REGION_UNINIT(pGC->pScreen, &rgnDst);
     if (freeSrcClip)
 	REGION_DESTROY(pGC->pScreen, prgnSrcClip);

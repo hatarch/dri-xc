@@ -34,6 +34,7 @@
  **
  ******************************************************************************
  *****************************************************************************/
+/* $XFree86: xc/lib/Xp/XpScreens.c,v 1.2 2000/01/25 18:37:34 dawes Exp $ */
 
 #define NEED_REPLIES
 
@@ -59,7 +60,6 @@ XpQueryScreens (
     Screen *checkScr;
     int    i,j;
 
-    XExtensionVersion *ext;
     XExtDisplayInfo *info = (XExtDisplayInfo *) xp_find_display (dpy);
 
 

@@ -6,7 +6,7 @@
 %
 % VPS is a commonly used program to write Vietnamese.
 %
-% This file has been tested with the font vpsdlac.ttfm using the cmap (3,0)
+% This file has been tested with the font vpsdlac.ttf using cmap (3,0)
 
 .c0x0002 Adotbelow
 .c0x0003 Acircumflexdotbelow

@@ -3,7 +3,7 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Frederic Loyer <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>
  */
@@ -16,7 +16,7 @@
 void TTFopen(char *filename, Font *fnt, int new_dpi, int new_ptsize, 
              Boolean quiet);
 
-Boolean TTFprocess(long Code, byte **bitmap,
+Boolean TTFprocess(Font *fnt, long Code, byte **bitmap,
                    int *width, int *height, int *hoff, int *voff,
                    Boolean hinting, Boolean quiet);
 

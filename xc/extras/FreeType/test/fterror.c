@@ -41,7 +41,8 @@
 #endif /* HAVE_LIBINTL_H */
 
 
-  int  main( void )
+  int
+  main( void )
   {
     int    i;
 #ifdef HAVE_LIBINTL_H
@@ -56,7 +57,7 @@
 #if 0
     printf( "domain: %s\n", domain = textdomain( "" ) );
 #endif
-    printf( gettext("Start of fterror.\n" ) );
+    printf( gettext( "Start of fterror.\n" ) );
 
     for ( i = 0; i < 10; i++ )
       printf( "Code: %i, %s\n", i, TT_ErrToString18( i ) );

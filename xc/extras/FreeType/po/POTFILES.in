@@ -6,3 +6,5 @@ lib/extend/ftxerr18.c
 test/fterror.c
 test/ftdump.c
 test/ftlint.c
+test/ftmetric.c
+test/ftsbit.c

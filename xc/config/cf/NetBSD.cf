@@ -2,7 +2,7 @@ XCOMM platform:  $XConsortium: NetBSD.cf /main/16 1996/10/31 14:47:14 kaleb $
 
 
 
-XCOMM platform:  $XFree86: xc/config/cf/NetBSD.cf,v 3.76 1999/12/14 02:40:07 robin Exp $
+XCOMM platform:  $XFree86: xc/config/cf/NetBSD.cf,v 3.79 2000/02/21 18:05:30 dawes Exp $
 
 
 #ifndef OSName
@@ -68,6 +68,10 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #define HasMkstemp		YES
 #endif
 #define HasUsableFileMmap	YES
+
+#define HasVarRun		YES
+#define HasVarDb		YES
+
 /*
  * Compiler Features
  */
@@ -266,7 +270,7 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
  */
 #if defined(i386Architecture)
 # ifndef HasNetBSDApertureDriver
-#  define HasNetBSDApertureDriver	YES
+#  define HasNetBSDApertureDriver	NO
    /* Where the aperture driver is installed */
 #  ifndef NetBSDApertureDir
 #   define NetBSDApertureDir		/usr/local/aperture
@@ -333,8 +337,8 @@ install.man:: 								@@\
 	MakeDir($(DESTDIR)dest)						@@\
 	case '${MFLAGS}' in *[i]*) set +e;; esac; \			@@\
 	for i in list; do \                                             @@\
-	  (set -x; \							@@\
-	   MNAME=`echo $$i | cut -f1 -d.`; \				@@\
+	  (MNAME=`echo $$i | cut -f1 -d.`; \				@@\
+	  set -x; \							@@\
 	  cat $$i | $(NEQN) | $(TBL) | $(NROFF) $(MANMACROS) \		@@\
 		| $(COL) > $${MNAME}.0; \				@@\
 	  $(INSTALL) -c $(INSTMANFLAGS) $${MNAME}.0 \			@@\

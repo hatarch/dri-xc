@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.58 1999/12/03 19:17:36 eich Exp $ 
+ * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.65 2000/02/21 19:23:12 dawes Exp $ 
  *
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -67,6 +67,7 @@
  */
 
 /* Mandatory functions */
+static OptionInfoPtr TsengAvailableOptions(int chipid, int busid);
 static void TsengIdentify(int flags);
 static Bool TsengProbe(DriverPtr drv, int flags);
 static Bool TsengPreInit(ScrnInfoPtr pScrn, int flags);
@@ -75,7 +76,7 @@ static Bool TsengScreenInit(int Index, ScreenPtr pScreen, int argc,
 static Bool TsengEnterVT(int scrnIndex, int flags);
 static void TsengLeaveVT(int scrnIndex, int flags);
 static Bool TsengCloseScreen(int scrnIndex, ScreenPtr pScreen);
-static Bool TsengSaveScreen(ScreenPtr pScreen, Bool unblank);
+static Bool TsengSaveScreen(ScreenPtr pScreen, int mode);
 
 /* Required if the driver supports mode switching */
 static Bool TsengSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
@@ -132,6 +133,7 @@ DriverRec TSENG =
 #endif
     TsengIdentify,
     TsengProbe,
+    TsengAvailableOptions,
     NULL,
     0
 };
@@ -340,6 +342,13 @@ TsengPCI2Type(ScrnInfoPtr pScrn, int ChipID)
     return TRUE;
 }
 
+static 
+OptionInfoPtr
+TsengAvailableOptions(int chipid, int busid)
+{
+    return TsengOptions;
+}
+
 static void
 TsengIdentify(int flags)
 {
@@ -456,11 +465,12 @@ TsengProbe(DriverPtr drv, int flags)
     GDevPtr *devSections = NULL;
     int numDevSections;
     int numUsed;
-    int *usedChips;
+    int *usedChips = NULL;
     Bool foundScreen = FALSE;
     
     
     PDEBUG("	TsengProbe\n");
+    if (flags & PROBE_DETECTFBDEV) return FALSE;
     /*
      * The aim here is to find all cards that this driver can handle,
      * and for the ones not already claimed by another driver, claim the
@@ -502,19 +512,19 @@ TsengProbe(DriverPtr drv, int flags)
 					TsengChipsets, TsengPciChipsets, 
 					devSections,numDevSections, drv,
 					&usedChips);
-	if (numUsed > 0) {
-	    if (flags & PROBE_DETECT)
+	if ((numUsed > 0) && (flags & PROBE_DETECTPCI))
 		return TRUE;
-	    for (i = 0; i < numUsed; i++) {
+	if ((numUsed <= 0) && (flags & PROBE_DETECTPCI))
+		return FALSE;
+	for (i = 0; i < numUsed; i++) {
 		/* Allocate a ScrnInfoRec  */
 		ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
 		TsengAssignFPtr(pScrn);
 		xf86ConfigActivePciEntity(pScrn,usedChips[i],TsengPciChipsets,
 					  NULL,NULL,NULL,NULL,NULL);
 		foundScreen = TRUE;
-	    }
-	    xfree(usedChips);
 	}
+	xfree(usedChips);
     }
     
     /* Check for non-PCI cards */
@@ -522,7 +532,7 @@ TsengProbe(DriverPtr drv, int flags)
 			TsengIsaChipsets,drv, TsengFindIsaDevice, devSections,
 			numDevSections, &usedChips);
     if (numUsed > 0)  {
-	if (flags & PROBE_DETECT)
+	if (flags & PROBE_DETECTISA)
 	    return TRUE;
 	for (i = 0; i < numUsed; i++) {
 	    ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
@@ -1956,7 +1966,7 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     TsengModeInit(pScrn, pScrn->currentMode);
 
     /* Darken the screen for aesthetic reasons and set the viewport */
-    TsengSaveScreen(pScreen, FALSE);
+    TsengSaveScreen(pScreen, SCREEN_SAVER_ON);
 
     TsengAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
     /* XXX Fill the screen with black */
@@ -2231,12 +2241,15 @@ TsengCloseScreen(int scrnIndex, ScreenPtr pScreen)
  */
 
 static Bool
-TsengSaveScreen(ScreenPtr pScreen, Bool unblank)
+TsengSaveScreen(ScreenPtr pScreen, int mode)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     TsengPtr pTseng = TsengPTR(pScrn);
+    Bool unblank;
 
     PDEBUG("	TsengSaveScreen\n");
+
+    unblank = xf86IsUnblank(mode);
 
     if (Is_ET6K) {
 	return vgaHWSaveScreen(pScreen, unblank);
@@ -2307,7 +2320,8 @@ static void
 TsengFreeScreen(int scrnIndex, int flags)
 {
     PDEBUG("	TsengFreeScreen\n");
-    vgaHWFreeHWRec(xf86Screens[scrnIndex]);
+    if (xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
+	vgaHWFreeHWRec(xf86Screens[scrnIndex]);
     TsengFreeRec(xf86Screens[scrnIndex]);
 }
 

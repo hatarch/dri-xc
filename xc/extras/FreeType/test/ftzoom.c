@@ -2,17 +2,16 @@
 /*                                                                          */
 /*  The FreeType project - a free and portable quality TrueType renderer.   */
 /*                                                                          */
-/*  Copyright 1996-1998 by                                                  */
+/*  Copyright 1996-1999 by                                                  */
 /*  D. Turner, R.Wilhelm, and W. Lemberg                                    */
 /*                                                                          */
 /*  ftzoom : A simple glyph viewer.  Now supports graylevel rendering       */
 /*           with the '-g' option.                                          */
 /*                                                                          */
-/*           use -p <platformID> together with -e <encodingID> to select    */
-/*           a cmap;                                                        */
+/*           Use `-p <platformID>' together with `-e <encodingID>' to       */
+/*           select a cmap.                                                 */
 /*                                                                          */
-/*                                                                          */
-/*  Keys :                                                                  */
+/*  Keys:                                                                   */
 /*                                                                          */
 /*  x :   fine counter_clockwise rotation                                   */
 /*  c :   fine clockwise rotation                                           */
@@ -48,41 +47,43 @@
 /*          debug the current engine.  In no way does it show the final     */
 /*          high-level interface that client applications will use.         */
 /*                                                                          */
-/*  NOTE 2: The 'post' engine is used to display the PS glyph names.        */
+/*  NOTE 2: The `post' engine is used to display the PS glyph names.        */
 /*          Use the `-n' switch if you don't want that.                     */
 /*                                                                          */
 /****************************************************************************/
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <math.h>
 
-#include "freetype.h"
 #include "common.h"  /* for Panic() only */
+#include "freetype.h"
 #include "ftxpost.h"
 
-#include "gmain.h"
-#include "gevents.h"
 #include "gdriver.h"
+#include "gevents.h"
+#include "gmain.h"
+
+#ifdef DEBUG_LEVEL_TRACE
+#include "ttdebug.h"
+#endif
 
 
 #define  Pi         3.1415926535
 
-#define  MAXPTSIZE  500                 /* dtp */
+#define  MAXPTSIZE  5000                /* dtp */
 
   char  Header[128];
 
   TT_Engine    engine;
   TT_Face      face;
   TT_Instance  instance;
-  TT_Glyph     org_glyph;   /* original glyph */
-  TT_Glyph     glyph;       /* rotated glyph  */
+  TT_Glyph     glyph;
   TT_CharMap   char_map;
 
   TT_Glyph_Metrics     metrics;
-  TT_Outline           org_outline;  /* original glyph outline */
-  TT_Outline           outline;      /* rotated glyph oultine  */
+  TT_Outline           outline;
   TT_Face_Properties   properties;
   TT_Instance_Metrics  imetrics;
 
@@ -106,22 +107,27 @@
 
   TT_Raster_Map  Bit;
 
-  int            Fail;
-  int            Num;
-  int            Code;
-  unsigned char  autorun;
+  int  Fail;
+  int  Num;
+  int  Code;
 
-  int            gray_render = 0;
-  int            hinted = 1;
-  int            use_cmap = 0;
-  int            zoom_factor = 1;
-  int            grid = 0;
-  int            use_post = 1;
+  int  gray_render = 0;
+  int  hinted      = 1;
+  int  use_cmap    = 0;
+  int  zoom_factor = 1;
+  int  grid        = 0;
+  int  use_post    = 1;
+
+  char  palette[5] = { 0, 1, 2, 3, 4 };
 
 
-  static void  ClearData( void );
-
-  char          palette[5] = { 0, 1, 2, 3, 4 };
+  static void  ClearData( void )
+  {
+    if ( gray_render )
+      memset( Bit.bitmap, gray_palette[0], Bit.size );
+    else
+      memset( Bit.bitmap, 0, Bit.size );
+  }
 
 
   void  Init_Raster_Area( void )
@@ -149,21 +155,12 @@
   }
 
 
-  static void  ClearData( void )
-  {
-    if ( gray_render )
-      memset( Bit.bitmap, gray_palette[0], Bit.size );
-    else
-      memset( Bit.bitmap, 0, Bit.size );
-  }
-
-
   static TT_Error  Reset_PtSize( int  pointSize )
   {
     TT_Error  error;
 
 
-    if ( (error = TT_Set_Instance_CharSize( instance, pointSize*64 )) )
+    if ( (error = TT_Set_Instance_PointSize( instance, pointSize )) )
     {
       RestoreScreen();
       printf( "Error = 0x%x.\n", (int)error );
@@ -182,29 +179,8 @@
   }
 
 
-  static void Copy_Outline( TT_Outline*  from,
-                            TT_Outline*  to )
-  {
-    int  n;
-
-
-    to->points   = from->points;
-    to->contours = from->contours;
-
-    n = 2 * from->n_points * sizeof ( TT_F26Dot6 );
-
-    memcpy( to->points, from->points, n );
-    memcpy( to->flags,  from->flags,  from->n_points * sizeof(char) );
-
-    n = from->n_contours * sizeof ( short );
-    memcpy( to->contours, from->contours, n );
-  }
-
-
   static TT_Error  Reset_Rotation( int  rotation )
   {
-    Copy_Outline( &org_outline, &outline );
-
     if ( rotation )
     {
       float  angle;
@@ -214,9 +190,9 @@
 
       angle = rotation * Pi / 512;
 
-      matrix.xx = (TT_Fixed) (cos( angle ) * (1<<16));
-      matrix.xy = (TT_Fixed) (sin( angle ) * (1<<16));
-      matrix.yx = - matrix.xy;
+      matrix.xx = (TT_Fixed)(cos( angle ) * (1L<<16));
+      matrix.xy = (TT_Fixed)(sin( angle ) * (1L<<16));
+      matrix.yx = -matrix.xy;
       matrix.yy = matrix.xx;
 
       apply_matrix = 1;
@@ -226,7 +202,7 @@
 
     if ( zoom_factor != 1 )
     {
-      zoom_matrix.xx = zoom_matrix.yy = zoom_factor * (1<<16);
+      zoom_matrix.xx = zoom_matrix.yy = zoom_factor * (1L<<16);
       zoom_matrix.xy = zoom_matrix.yx = 0;
     }
 
@@ -251,12 +227,12 @@
     if ( apply_matrix || zoom_factor != 1 )
     {
       TT_Get_Glyph_Outline( glyph, &outline );
-      TT_Translate_Outline( &outline, -xcenter*64, -ycenter*64 );
+      TT_Translate_Outline( &outline, -xcenter*64L, -ycenter*64L );
       if ( apply_matrix )
         TT_Transform_Outline( &outline, &matrix );
       if ( zoom_factor != 1 )
         TT_Transform_Outline( &outline, &zoom_matrix );
-      TT_Translate_Outline( &outline, xcenter*64, ycenter*64 );
+      TT_Translate_Outline( &outline, xcenter*64L, ycenter*64L );
     }
 
     return error;
@@ -266,9 +242,9 @@
   static TT_Error  ConvertRaster( void )
   {
     if ( gray_render )
-      return TT_Get_Glyph_Pixmap( glyph, &Bit, xoffset*64, yoffset*64 );
+      return TT_Get_Glyph_Pixmap( glyph, &Bit, xoffset*64L, yoffset*64L );
     else
-      return TT_Get_Glyph_Bitmap( glyph, &Bit, xoffset*64, yoffset*64 );
+      return TT_Get_Glyph_Bitmap( glyph, &Bit, xoffset*64L, yoffset*64L );
   }
 
 
@@ -278,7 +254,7 @@
     int   x, y, shift, toggle;
 
 
-    bmap = (char *) Bit.bitmap;
+    bmap = (char *)Bit.bitmap;
 
     for ( y = 0; y < Bit.rows; ++y )
     {
@@ -411,7 +387,7 @@
     printf( "Usage: %s [options below] fontname[.ttf|.ttc]\n", execname );
     printf( "\n" );
     printf( "  -g       gray-level rendering (default: none)\n" );
-    printf( "  -r R     use resolution R dpi (default: 96 dpi)\n" );
+    printf( "  -r R     use resolution R dpi (default: 96)\n" );
     printf( "  -z Z     Z:1 magnification (default: 1:1)\n" );
     printf( "  -p id    platform id (default: none)\n" );
     printf( "  -e id    encoding id (default: none)\n" );
@@ -427,21 +403,30 @@
 
   int  main( int  argc, char**  argv )
   {
-    int         i, xpos, ypos;
-    int         platform = -1, encoding = -1;
-    char        filename[128 + 4];
-    char        alt_filename[128 + 4];
-    char*       execname;
-    int         option;
-    int         res = 96;
-    TT_Error    error;
-    TT_Post     post;
+    int       i;
+    int       platform = -1, encoding = -1;
+    char      filename[128 + 4];
+    char      alt_filename[128 + 4];
+    char*     execname;
+    int       option;
+    int       res = 96;
+    TT_Error  error;
+    TT_Post   post;
 
-    TEvent      event;
+    TEvent    event;
 
 
     execname    = argv[0];
     gray_render = 0;
+
+
+#ifdef DEBUG_LEVEL_TRACE
+
+    set_tt_trace_levels( trace_raster, 7 );
+    set_tt_trace_levels( trace_gload, 7 );
+
+#endif
+
 
     while ( 1 )
     {
@@ -556,10 +541,6 @@
 
     /* create glyph */
 
-    error = TT_New_Glyph( face, &org_glyph );
-    if ( error )
-      Panic( "Could not create glyph container.\n" );
-
     error = TT_New_Glyph( face, &glyph );
     if ( error )
       Panic( "Could not create glyph container.\n" );
@@ -619,15 +600,12 @@
       if ( error )
         Panic( "Cannot load cmap, error = 0x%x.\n", error );
 
-      num_glyphs = 1 << 16;
+      num_glyphs = (1L << 16) - 1;
     }
 
-    Code     = 0;
-    Num      = 0;
-    autorun  = 0;
-    Fail     = 0;
-    xpos     = 0;
-    ypos     = 0;
+    Code = 0;
+    Num  = 0;
+    Fail = 0;
 
     for ( ;; )
     {
@@ -678,38 +656,15 @@
 
 #ifndef X11
 #ifndef OS2
-      Print_XY( 20, 0, Header );
+      Print_XY( 0, 0, Header );
 #endif
 #endif
 
-#if 0
-      if ( autorun )
-      {
-        xpos += cur_AdvanceWidth;
-        if ( xpos + cur_AdvanceWidth > 640 )
-        {
-          xpos = 0;
-          ypos += ( cur_Ascent - cur_Descent ) / 64;
-          /* is == TRUETYPE DEFINED Precision */
-        }
-
-        Num = autorun++;
-        if( !autorun )
-        {
-          xpos = 0;
-          ypos += ( cur_Ascent - cur_Descent ) / 64;
-          /* is == TRUETYPE DEFINED Precision */
-        }
-      }
-      else
-#endif
-      {
-        Get_Event( &event );
-        if ( !Process_Event( &event ) ) goto Fin;
-      }
+      Get_Event( &event );
+      if ( !Process_Event( &event ) ) goto End;
     }
 
-  Fin:
+  End:
 
     RestoreScreen();
 

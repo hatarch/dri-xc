@@ -28,17 +28,12 @@
  *	    Massimiliano Ghilardi, max@Linuz.sns.it, some fixes to the
  *				   clockchip programming code.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.71 1999/11/16 03:28:01 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.85 2000/02/21 19:23:10 dawes Exp $ */
 
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
 #include "cfb24_32.h"
-#include "xf1bpp.h"
-#include "xf4bpp.h"
+
+#include "fb.h"
+
 #include "mibank.h"
 #include "micmap.h"
 #include "xf86.h"
@@ -51,9 +46,7 @@
 #include "xf86cmap.h"
 #include "vgaHW.h"
 #include "xf86RAC.h"
-#ifdef linux
 #include "xf86int10.h"
-#endif
 
 #include "mipointer.h"
 
@@ -77,6 +70,7 @@
 #include "xf86xv.h"
 #endif
 
+static OptionInfoPtr TRIDENTAvailableOptions(int chipid, int busid);
 static void	TRIDENTIdentify(int flags);
 static Bool	TRIDENTProbe(DriverPtr drv, int flags);
 static Bool	TRIDENTPreInit(ScrnInfoPtr pScrn, int flags);
@@ -85,7 +79,7 @@ static Bool	TRIDENTScreenInit(int Index, ScreenPtr pScreen, int argc,
 static Bool	TRIDENTEnterVT(int scrnIndex, int flags);
 static void	TRIDENTLeaveVT(int scrnIndex, int flags);
 static Bool	TRIDENTCloseScreen(int scrnIndex, ScreenPtr pScreen);
-static Bool	TRIDENTSaveScreen(ScreenPtr pScreen, Bool unblank);
+static Bool	TRIDENTSaveScreen(ScreenPtr pScreen, int mode);
 
 /* Optional functions */
 static void	TRIDENTFreeScreen(int scrnIndex, int flags);
@@ -130,6 +124,7 @@ DriverRec TRIDENT = {
 #endif
     TRIDENTIdentify,
     TRIDENTProbe,
+    TRIDENTAvailableOptions,
     NULL,
     0
 };
@@ -142,6 +137,7 @@ static SymTabRec TRIDENTChipsets[] = {
     { CYBER9397DVD,		"cyber9397dvd" },
     { CYBER9520,		"cyber9520" },
     { CYBER9525DVD,		"cyber9525dvd" },
+    { CYBER9540,		"cyber9540" },
     { TGUI9420DGi,		"tgui9420dgi" },
     { TGUI9440AGi,		"tgui9440agi" },
     { TGUI9660,			"tgui9660" },
@@ -171,6 +167,7 @@ static PciChipsets TRIDENTPciChipsets[] = {
     { CYBER9397DVD,	PCI_CHIP_939A,	RES_SHARED_VGA },
     { CYBER9520,	PCI_CHIP_9520,	RES_SHARED_VGA },
     { CYBER9525DVD,	PCI_CHIP_9525,	RES_SHARED_VGA },
+    { CYBER9540,	PCI_CHIP_9540,	RES_SHARED_VGA },
     { TGUI9420DGi,	PCI_CHIP_9420,	RES_SHARED_VGA },
     { TGUI9440AGi,	PCI_CHIP_9440,	RES_SHARED_VGA },
     { TGUI9660,		PCI_CHIP_9660,	RES_SHARED_VGA },
@@ -278,6 +275,7 @@ static int ClockLimit[] = {
 	230000,
 	230000,
 	230000,
+	230000,
 };
 
 static int ClockLimit16bpp[] = {
@@ -305,6 +303,7 @@ static int ClockLimit16bpp[] = {
 	135000,
 	170000,
 	170000,
+	230000,
 	230000,
 	230000,
 	230000,
@@ -344,6 +343,7 @@ static int ClockLimit24bpp[] = {
 	115000,
 	115000,
 	115000,
+	115000,
 };
 
 static int ClockLimit32bpp[] = {
@@ -371,6 +371,7 @@ static int ClockLimit32bpp[] = {
 	70000,
 	85000,
 	85000,
+	115000,
 	115000,
 	115000,
 	115000,
@@ -408,12 +409,7 @@ static const char *vgahwSymbols[] = {
 };
 
 static const char *fbSymbols[] = {
-    "xf1bppScreenInit",
-    "xf4bppScreenInit",
-    "cfbScreenInit",
-    "cfb16ScreenInit",
-    "cfb24ScreenInit",
-    "cfb32ScreenInit",
+    "fbScreenInit",
     "cfb24_32ScreenInit",
     NULL
 };
@@ -543,6 +539,13 @@ TRIDENTDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode, int
     OUTW(0x3C4, (temp<<8) | 0x0E);
 }
 #endif
+
+static 
+OptionInfoPtr
+TRIDENTAvailableOptions(int chipid, int busid)
+{
+    return TRIDENTOptions;
+}
 
 /* Mandatory */
 static void
@@ -766,27 +769,7 @@ TRIDENTProbe(DriverPtr drv, int flags)
     int numUsed;
     Bool foundScreen = FALSE;
 
-    /*
-     * The aim here is to find all cards that this driver can handle,
-     * and for the ones not already claimed by another driver, claim the
-     * slot, and allocate a ScrnInfoRec.
-     *
-     * This should be a minimal probe, and it should under no circumstances
-     * change the state of the hardware.  Because a device is found, don't
-     * assume that it will be used.  Don't do any initialisations other than
-     * the required ScrnInfoRec initialisations.  Don't allocate any new
-     * data structures.
-     *
-     * Since this test version still uses vgaHW, we'll only actually claim
-     * one for now, and just print a message about the others.
-     */
-
-    /*
-     * Next we check, if there has been a chipset override in the config file.
-     * For this we must find out if there is an active device section which
-     * is relevant, i.e., which has no driver specified or has THIS driver
-     * specified.
-     */
+    if (flags & PROBE_DETECTFBDEV) return FALSE;
 
     if ((numDevSections = xf86MatchDevice(TRIDENT_DRIVER_NAME,
 					  &devSections)) <= 0) {
@@ -817,8 +800,10 @@ TRIDENTProbe(DriverPtr drv, int flags)
 		   TRIDENTChipsets, TRIDENTPciChipsets, devSections,
 		   numDevSections, drv, &usedChips);
 
-        if (numUsed > 0 && (flags & PROBE_DETECT))
+        if (numUsed > 0 && (flags & PROBE_DETECTPCI))
 	    return TRUE;
+        if (numUsed <= 0 && (flags & PROBE_DETECTPCI))
+	    return FALSE;
 
     	for (i = 0; i < numUsed; i++) {
 	    ScrnInfoPtr pScrn;
@@ -852,7 +837,7 @@ TRIDENTProbe(DriverPtr drv, int flags)
 				     numDevSections,&usedChips);
     if (numUsed > 0) {
 
-        if (flags & PROBE_DETECT)
+        if (flags & PROBE_DETECTISA)
 	    return TRUE;
 
 	for (i = 0; i < numUsed; i++) {
@@ -1041,13 +1026,10 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	}
     }
 
-
-#ifdef linux
     if (xf86LoadSubModule(pScrn, "int10")) {
 	xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Initializing int10\n");
 	pTrident->Int10 = xf86InitInt10(pTrident->pEnt->index);
     }
-#endif
 
     xf86SetOperatingState(RES_SHARED_VGA, pTrident->pEnt->index, ResUnusedOpr);
 
@@ -1105,7 +1087,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, TRIDENTOptions);
 
     /* Set the bits per RGB for 8bpp mode */
-    if (pScrn->depth == 8) {
+    if (pScrn->depth <= 8) {
 	/* XXX This is here just to test options. */
 	/* Default to 8 */
 	pScrn->rgbBits = 6;
@@ -1143,7 +1125,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	pTrident->NoMMIO = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "MMIO Disabled\n");
     }
-    pTrident->MUXThreshold = 100000; /* 100MHz */
+    pTrident->MUXThreshold = 80000; /* 100MHz */
     if (xf86GetOptValInteger(TRIDENTOptions, OPTION_MUX_THRESHOLD, 
 						&pTrident->MUXThreshold)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "MUX Threshold set to %d\n",
@@ -1185,7 +1167,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    pTrident->FbAddress = pTrident->pEnt->device->MemBase;
 	    from = X_CONFIG;
     	} else {
-    	    if (IsPciCard && UseMMIO)
+    	    if (IsPciCard)
 	    	pTrident->FbAddress = pTrident->PciInfo->memBase[0]& 0xFFFFFFF0;
 	    else
 	    	pTrident->FbAddress = 0xA0000;
@@ -1385,6 +1367,51 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 		    break;
 	    }
 	    break;
+	case CYBER9388:
+    	    pTrident->ddc1Read = Tridentddc1Read;
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x04)
+		ramtype = "EDO Ram";
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x08)
+		ramtype = "SDRAM";
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x0C) {
+		pTrident->HasSGRAM = TRUE;
+		ramtype = "SGRAM";
+	    }
+	    pTrident->IsCyber = TRUE;
+	    Support24bpp = TRUE;
+	    chipset = "Cyber 9388";
+	    pTrident->NewClockCode = TRUE;
+	    break;
+	case CYBER9397:
+    	    pTrident->ddc1Read = Tridentddc1Read;
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x04)
+		ramtype = "EDO Ram";
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x08)
+		ramtype = "SDRAM";
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x0C) {
+		pTrident->HasSGRAM = TRUE;
+		ramtype = "SGRAM";
+	    }
+	    pTrident->IsCyber = TRUE;
+	    Support24bpp = TRUE;
+	    chipset = "Cyber 9397";
+	    pTrident->NewClockCode = TRUE;
+	    break;
+	case CYBER9397DVD:
+    	    pTrident->ddc1Read = Tridentddc1Read;
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x04)
+		ramtype = "EDO Ram";
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x08)
+		ramtype = "SDRAM";
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x0C) {
+		pTrident->HasSGRAM = TRUE;
+		ramtype = "SGRAM";
+	    }
+	    pTrident->IsCyber = TRUE;
+	    Support24bpp = TRUE;
+	    chipset = "Cyber 9397/DVD";
+	    pTrident->NewClockCode = TRUE;
+	    break;
 	case CYBER9520:
     	    pTrident->ddc1Read = Tridentddc1Read;
     	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x04)
@@ -1413,6 +1440,21 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    pTrident->IsCyber = TRUE;
 	    Support24bpp = TRUE;
 	    chipset = "Cyber 9525/DVD";
+	    pTrident->NewClockCode = TRUE;
+	    break;
+	case CYBER9540:
+    	    pTrident->ddc1Read = Tridentddc1Read;
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x04)
+		ramtype = "EDO Ram";
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x08)
+		ramtype = "SDRAM";
+    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x0C) {
+		pTrident->HasSGRAM = TRUE;
+		ramtype = "SGRAM";
+	    }
+	    pTrident->IsCyber = TRUE;
+	    Support24bpp = TRUE;
+	    chipset = "Cyber 9540";
 	    pTrident->NewClockCode = TRUE;
 	    break;
 	case IMAGE975:
@@ -1729,31 +1771,22 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     /* Load bpp-specific modules */
     switch (pScrn->bitsPerPixel) {
     case 1:
-	pTrident->EngineOperation |= 0x00;
-	mod = "xf1bpp";
-	Sym = "xf1bppScreenInit";
-	break;
     case 4:
-	pTrident->EngineOperation |= 0x00;
-	mod = "xf4bpp";
-	Sym = "xf4bppScreenInit";
-	break;
     case 8:
 	pTrident->EngineOperation |= 0x00;
-	mod = "cfb";
-	Sym = "cfbScreenInit";
-	break;
+	mod = "fb";
+	Sym = "fbScreenInit";
 	break;
     case 16:
 	pTrident->EngineOperation |= 0x01;
-	mod = "cfb16";
-	Sym = "cfb16ScreenInit";
+	mod = "fb";
+	Sym = "fbScreenInit";
 	break;
     case 24:
 	pTrident->EngineOperation |= 0x03;
 	if (pix24bpp == 24) {
-	    mod = "cfb24";
-	    Sym = "cfb24ScreenInit";
+	    mod = "fb";
+	    Sym = "fbScreenInit";
 	} else {
 	    mod = "xf24_32bpp";
 	    Sym = "cfb24_32ScreenInit";
@@ -1761,8 +1794,8 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	break;
     case 32:
 	pTrident->EngineOperation |= 0x02;
-	mod = "cfb32";
-	Sym = "cfb32ScreenInit";
+	mod = "fb";
+	Sym = "fbScreenInit";
 	break;
     }
 
@@ -1838,11 +1871,11 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     }
     xf86LoaderReqSymLists(ddcSymbols, NULL);
 
-#if 0
     /* Initialize DDC1 if possible */
-    if (pTrident->ddc1Read) 
-	xf86PrintEDID(xf86DoEDID_DDC1(pScrn->scrnIndex,vgaHWddc1SetSpeed,pTrident->ddc1Read ) );
-#endif
+    if (IsPrimaryCard) {
+       if (pTrident->ddc1Read) 
+	    xf86PrintEDID(xf86DoEDID_DDC1(pScrn->scrnIndex,vgaHWddc1SetSpeed,pTrident->ddc1Read ) );
+    }
 
     if (IsPciCard && UseMMIO) {
         TRIDENTDisableMMIO(pScrn);
@@ -1978,6 +2011,7 @@ TRIDENTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	case CYBERBLADEI1:
 	case CYBER9520:
 	case CYBER9525DVD:
+	case CYBER9540:
 	case CYBER9397:
 	case CYBER9397DVD:
 	    /* Get ready for MUX mode */
@@ -2107,7 +2141,7 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	return FALSE;
 
     /* Darken the screen for aesthetic reasons and set the viewport */
-    TRIDENTSaveScreen(pScreen, FALSE);
+    TRIDENTSaveScreen(pScreen, SCREEN_SAVER_ON);
     TRIDENTAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
     /*
@@ -2164,37 +2198,21 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     switch (pScrn->bitsPerPixel) {
     case 1:
-	ret = xf1bppScreenInit(pScreen, FBStart, pScrn->virtualX,
-			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-			pScrn->displayWidth);
-	break;
     case 4:
-	ret = xf4bppScreenInit(pScreen, FBStart, pScrn->virtualX,
-			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-			pScrn->displayWidth);
-	break;
     case 8:
-	ret = cfbScreenInit(pScreen, FBStart, pScrn->virtualX,
-			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-			pScrn->displayWidth);
-	break;
     case 16:
-	ret = cfb16ScreenInit(pScreen, FBStart, pScrn->virtualX,
+    case 32:
+	ret = fbScreenInit(pScreen, FBStart, pScrn->virtualX,
 			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-			pScrn->displayWidth);
+			pScrn->displayWidth, pScrn->bitsPerPixel);
 	break;
     case 24:
 	if (pix24bpp == 24)
-	    ret = cfb24ScreenInit(pScreen, FBStart, pScrn->virtualX,
+	    ret = fbScreenInit(pScreen, FBStart, pScrn->virtualX,
 			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-			pScrn->displayWidth);
+			pScrn->displayWidth, pScrn->bitsPerPixel);
 	else
 	    ret = cfb24_32ScreenInit(pScreen, FBStart, pScrn->virtualX,
-			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-			pScrn->displayWidth);
-	break;
-    case 32:
-	ret = cfb32ScreenInit(pScreen, FBStart, pScrn->virtualX,
 			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
 			pScrn->displayWidth);
 	break;
@@ -2479,7 +2497,8 @@ TRIDENTCloseScreen(int scrnIndex, ScreenPtr pScreen)
 static void
 TRIDENTFreeScreen(int scrnIndex, int flags)
 {
-    vgaHWFreeHWRec(xf86Screens[scrnIndex]);
+    if (xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
+	vgaHWFreeHWRec(xf86Screens[scrnIndex]);
     TRIDENTFreeRec(xf86Screens[scrnIndex]);
 }
 
@@ -2497,9 +2516,9 @@ TRIDENTValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
 
 /* Mandatory */
 static Bool
-TRIDENTSaveScreen(ScreenPtr pScreen, Bool unblank)
+TRIDENTSaveScreen(ScreenPtr pScreen, int mode)
 {
-    return vgaHWSaveScreen(pScreen, unblank);
+    return vgaHWSaveScreen(pScreen, mode);
 }
 
 static void

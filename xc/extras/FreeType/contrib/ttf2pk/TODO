@@ -1,8 +1,12 @@
-. rotated glyphs (useful for vertical writing of Chinese and Japanese).
+. multiple configuration files similar to newer versions of gsftopk(k).
 
 . support for different horizontal and vertical resolutions.
 
 . character composition via the vpl file.
+
+. using GSUB for accessing small caps (if available).
+
+. enabling -v and -V at the same time.
 
 . Omega support
 

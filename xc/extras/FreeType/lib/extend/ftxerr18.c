@@ -1,7 +1,7 @@
 /****************************************************************************/
 /*                                                                          */
 /*  Erwin Dieterich,  15. 10. 1997                                          */
-/*                  - 06. 07. 1998                                          */
+/*                  - 15. 08. 1999                                          */
 /*                                                                          */
 /*  TT_ErrToString: translate error codes to character strings              */
 /*                                                                          */
@@ -16,11 +16,12 @@
 /*                                                                          */
 /****************************************************************************/
 
-#include "ft_conf.h"
+#include "ttconfig.h"
 
 #include "ftxerr18.h"
 #include "ftxkern.h"
 #include "ftxpost.h"
+#include "ftxopen.h"
 
 #ifdef HAVE_LOCALE_H
 #include <locale.h>
@@ -28,18 +29,20 @@
 
 #ifdef HAVE_LIBINTL_H
 #include <libintl.h>
+#undef  _
 #define _( String ) dgettext( "freetype",  String ) 
 #else
 #define _( String ) ( String )
 #endif
 
 
+EXPORT_FUNC
 TT_String*  TT_ErrToString18( TT_Error  error )
 {
 
   switch ( error )
   {
-    /* ----- high-level API error codes -----*/
+    /* ----- high-level API error codes ----- */
   case TT_Err_Ok:
     return _( "Successful function call, no error." );
 
@@ -68,6 +71,10 @@ TT_String*  TT_ErrToString18( TT_Error  error )
     return _( "Invalid horizontal metrics (hmtx table broken)." );
   case TT_Err_Invalid_CharMap_Format:
     return _( "Invalid charmap format." );
+  case TT_Err_Invalid_PPem:
+    return _( "Invalid ppem value." );
+  case TT_Err_Invalid_Vert_Metrics:
+    return _( "Invalid vertical metrics (vmtx table broken)." );
 
   case TT_Err_Invalid_File_Format:
     return _( "Invalid file format." );
@@ -75,7 +82,7 @@ TT_String*  TT_ErrToString18( TT_Error  error )
   case TT_Err_Invalid_Engine:
     return _( "Invalid engine." );
   case TT_Err_Too_Many_Extensions:
-    return _( "Too many extensions (max: 8)." );
+    return _( "Too many extensions." );
   case TT_Err_Extensions_Unsupported:
     return _( "Extensions unsupported." );
   case TT_Err_Invalid_Extension_Id:
@@ -102,14 +109,16 @@ TT_String*  TT_ErrToString18( TT_Error  error )
     return _( "OS/2 table missing." );
   case TT_Err_Post_Table_Missing:
     return _( "PostScript (post) table missing." );
+  case TT_Err_Glyf_Table_Missing:
+    return _( "Glyph (glyf) table missing." );
 
 
-  /* ----- memory component error codes -----*/
+  /* ----- memory component error codes ----- */
   case TT_Err_Out_Of_Memory:
     return _( "Out of memory." );
 
 
-  /* ----- file component error codes -----*/
+  /* ----- file component error codes ----- */
   case TT_Err_Invalid_File_Offset:
     return _( "Invalid file offset." );
   case TT_Err_Invalid_File_Read:
@@ -118,7 +127,7 @@ TT_String*  TT_ErrToString18( TT_Error  error )
     return _( "Invalid frame access." );
 
 
-  /* ----- glyph loader error codes -----*/
+  /* ----- glyph loader error codes ----- */
   case TT_Err_Too_Many_Points:
     return _( "Too many points." );
   case TT_Err_Too_Many_Contours:
@@ -129,7 +138,7 @@ TT_String*  TT_ErrToString18( TT_Error  error )
     return _( "Too many instructions." );
 
 
-  /* ----- byte-code interpreter error codes -----*/
+  /* ----- byte-code interpreter error codes ----- */
   case TT_Err_Invalid_Opcode:
     return _( "Invalid opcode." );
   case TT_Err_Too_Few_Arguments:
@@ -168,7 +177,7 @@ TT_String*  TT_ErrToString18( TT_Error  error )
     return _( "Endless loop encountered while executing instructions." );
 
 
-  /* ----- internal failure error codes -----*/
+  /* ----- internal failure error codes ----- */
   case TT_Err_Nested_Frame_Access:
     return _( "Nested frame access." );
   case TT_Err_Invalid_Cache_List:
@@ -179,7 +188,7 @@ TT_String*  TT_ErrToString18( TT_Error  error )
     return _( "Unlisted object." );
 
 
-  /* ----- scan-line converter error codes -----*/
+  /* ----- scan-line converter error codes ----- */
   case TT_Err_Raster_Pool_Overflow:
     return _( "Raster pool overflow." );
   case TT_Err_Raster_Negative_Height:
@@ -190,7 +199,7 @@ TT_String*  TT_ErrToString18( TT_Error  error )
     return _( "Raster not initialized." );
 
 
-  /* ----- engine extensions error codes -----*/
+  /* ----- engine extensions error codes ----- */
   case TT_Err_Invalid_Kerning_Table_Format:
     return _( "Invalid kerning (kern) table format." );
   case TT_Err_Invalid_Kerning_Table:
@@ -200,10 +209,30 @@ TT_String*  TT_ErrToString18( TT_Error  error )
   case TT_Err_Invalid_Post_Table:
     return _( "Invalid PostScript (post) table." );
 
+
+  /* ----- TrueType Open extension error codes ----- */
+
+  case TTO_Err_Invalid_SubTable_Format:
+    return _( "Invalid TrueType Open subtable format." );
+  case TTO_Err_Invalid_SubTable:
+    return _( "Invalid TrueType Open subtable." );
+  case TTO_Err_Not_Covered:
+    return _( "Glyph(s) not covered by lookup." );
+  case TTO_Err_Too_Many_Nested_Contexts:
+    return _( "Too many nested context substitutions." );
+  case TTO_Err_Invalid_GSUB_SubTable_Format:
+    return _( "Invalid glyph substitution (GSUB) table format." );
+  case TTO_Err_Invalid_GSUB_SubTable:
+    return _( "Invalid glyph substitution (GSUB) table." );
+  case TTO_Err_Invalid_GPOS_SubTable_Format:
+    return _( "Invalid glyph positioning (GPOS) table format." );
+  case TTO_Err_Invalid_GPOS_SubTable:
+    return _( "Invalid glyph positioning (GPOS) table." );
+
+
   default:
     ;
   }
-
 
   return _( "Invalid Error Number." );
 }

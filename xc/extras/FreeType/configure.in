@@ -15,7 +15,7 @@ dnl FreeType version
 freetype_version='1.2.0'
 
 dnl libttf.so version
-version_info='3:0:1'
+version_info='4:0:2'
 
 AC_ARG_ENABLE(nls,
               [  --disable-nls           don't use NLS],
@@ -168,7 +168,6 @@ AC_CHECK_HEADERS(stdlib.h fcntl.h unistd.h)
 
 dnl Checks for typedefs, structures, and compiler characteristics.
 AC_C_CONST
-AC_C_BIGENDIAN
 AC_CHECK_SIZEOF(int)
 AC_CHECK_SIZEOF(long)
 

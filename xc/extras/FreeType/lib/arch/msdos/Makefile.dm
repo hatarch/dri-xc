@@ -25,8 +25,10 @@ CC = gcc
 CFLAGS = -Wall -O2 -g -ansi -pedantic -I$(ARCH) -I. -Iextend
 # CFLAGS = -Wall -ansi -O2 -s -I$(ARCH) -I. -Iextend
 
-SRC_X = extend/ftxgasp.c extend/ftxkern.c extend/ftxpost.c \
-        extend/ftxcmap.c extend/ftxwidth.c
+SRC_X = extend/ftxgasp.c extend/ftxkern.c  extend/ftxpost.c \
+        extend/ftxcmap.c extend/ftxwidth.c extend/ftxsbit.c \
+        extend/ftxgsub.c extend/ftxgpos.c  extend/ftxopen.c \
+        extend/ftxgdef.c extend/ftxerr18.c
 OBJS_X = $(SRC_X:.c=.o)
 
 SRC_M = ttapi.c ttcache.c ttcalc.c ttcmap.c ttdebug.c \
@@ -63,7 +65,7 @@ clean:
 -[
 	del *.o
 	del extend\*.o
-	del arch\msdos\*.o
+	del $(ARCH)\*.o
 ]
 
 distclean: clean

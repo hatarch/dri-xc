@@ -1,38 +1,44 @@
 
-NOTE: This list is far from being complete.  Please mail, if you want
-      to be included.
+NOTE: This list  is far from being complete.  Please  send a mail if
+      you want to be included.
 
 
-David TURNER (turner@enst.fr)
+David TURNER (david.turner@freetype.org)
 
   Main engine design and coding.  Pascal source maintainer.
 
 
-Robert WILHELM (robert@physiol.med.tu-muenchen.de)
+Robert WILHELM (robert.wilhelm@freetype.org)
 
-  Web, FTP and CVS wizard & administrator.  C source maintainer.
+  Web,  FTP and CVS  wizard &  administrator.  C  source maintainer.
   Incredible bug and spell fixer!
 
 
-Werner LEMBERG (wl@gnu.org)
+Werner LEMBERG (werner.lemberg@freetype.org)
 
   Internationalization and CJK guru.  ttf2pk author.
 
 
+Antoine LECA (antoine.leca@renault.fr)
+
+  16bit support for various compilersamd platforms.
+
+
 Mark LEISHER (mleisher@crl.nmsu.edu)
 
-  Internationalization.  X11 font server prototype author.
-  ttf2bdf author.
+  Internationalization.  X11 font  server prototype author.  ttf2bdf
+  author.
 
 
-Pavel KANKOVSKY (peak@kerberos.troja.mff.cuni.cz)
+Pavel KANKOVSKY (peak@argo.troja.mff.cuni.cz)
 
-  Logo, Internationalization, humor, and remarkable bug hunter!
+  Old  logo,  internationalization,   on-line   demo,   humor,   and
+  remarkable bug hunter!
 
 
 Erwin DIETERICH (erwin.dieterich.ed@bayer-ag.de)
 
-  *real* internationalization :-) Author of the ftxerr18 and gettext
+  *Real* internationalization :-) Author of the ftxerr18 and gettext
   support.
 
 
@@ -40,7 +46,49 @@ Michal NECASEK (mike@mendelu.cz)
 
   Author and maintainer of the OS/2 font driver based on FreeType.
 
-.....
+
+Munagala V. S. RAMANATH, CurveSoft, Inc. (ram@curvesoft.com)
+
+  Contributor of many bug fixes and code improvements.
 
 
-and the many that I'm forgetting there and deserve at least one line :-)
+Williss, Dave (dwilliss@tnt.microimages.com)
+
+  GSUB support.  Author of the Mac port.
+
+
+Yamano-uchi, Hidetoshi
+
+  embedded bitmap support
+
+
+
+The  following people have  also contributed  to the  development of
+FreeType:
+
+  Beebe, Nelson H. F.: Tested FreeType on many platforms.
+  Benett, Kendall
+  Choi, Junho
+  Chong, Chin Soon
+  Chroboczek, Juliusz: Author of the xfsft Truetype font server.
+  Cohen, Marc L.
+  Davis, Jack
+  Demaille, Akim
+  Ellis, Duane
+  Feinberg, Matthew
+  Furr, Anthony
+  Hoo, Dave: 16bit support
+  Jamme, Thibault
+  Lewis, Kevin
+  Long, Jeff
+  Marukawa, Kazushi
+  Nijtmans, Jan
+  Olson, Eric
+  Paterson-Jones, Roland
+  Pommnitz, Joerg
+  Quigley, Ian
+  Steger, Helmut
+  Taggart, Scott
+
+
+--- end of credits ---

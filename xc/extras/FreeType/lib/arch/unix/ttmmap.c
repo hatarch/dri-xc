@@ -4,7 +4,7 @@
  *
  *    Memory-Mapped file component ( replaces ttfile.c ).
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg
  *
  *  This file is part of the FreeType project, and may only be used
@@ -65,10 +65,10 @@
   /* this component to enable them.                         */
 
 #ifdef DEBUG_FILE
-#define CHECK_FRAME( frame, n )                        \
-  do {                                                 \
-    if ( frame.cursor+n > frame.address + frame.size ) \
-      Panic( "Frame boundary error!\n" );              \
+#define CHECK_FRAME( frame, n )                          \
+  do {                                                   \
+    if ( frame.cursor + n > frame.address + frame.size ) \
+      Panic( "Frame boundary error!\n" );                \
   } while ( 0 )
 #else
 #define CHECK_FRAME( frame, n ) \

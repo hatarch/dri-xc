@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbtile.c,v 1.1 1999/11/19 13:53:47 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbtile.c,v 1.3 2000/02/12 03:39:43 dawes Exp $ */
 
 #include "fb.h"
 
@@ -52,10 +52,12 @@ fbEvenTile (FbBits	*dst,
     int	    n, nmiddle;
     int	    tileX, tileY;
     int	    rot;
+    int	    startbyte, endbyte;
 
     dst += dstX >> FB_SHIFT;
     dstX &= FB_MASK;
-    FbMaskBits(dstX, width, startmask, nmiddle, endmask);
+    FbMaskBitsBytes(dstX, width, FbDestInvarientRop(alu, pm),
+		    startmask, startbyte, nmiddle, endmask, endbyte);
     if (startmask)
 	dstStride--;
     dstStride -= nmiddle;
@@ -83,7 +85,7 @@ fbEvenTile (FbBits	*dst,
 	
 	if (startmask)
 	{
-	    *dst = FbDoMaskRRop(*dst, and, xor, startmask);
+	    FbDoLeftMaskByteRRop(dst, startbyte, startmask, and, xor);
 	    dst++;
 	}
 	n = nmiddle;
@@ -97,7 +99,7 @@ fbEvenTile (FbBits	*dst,
 		dst++;
 	    }
 	if (endmask)
-	    *dst = FbDoMaskRRop (*dst, and, xor, endmask);
+	    FbDoRightMaskByteRRop(dst, endbyte, endmask, and, xor);
 	dst += dstStride;
     }
 }

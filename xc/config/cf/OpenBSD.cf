@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/OpenBSD.cf,v 3.24 1999/11/19 13:53:21 hohndel Exp $
+XCOMM platform:  $XFree86: xc/config/cf/OpenBSD.cf,v 3.27 2000/02/11 18:06:37 dawes Exp $
 XCOMM
 XCOMM $OpenBSD: OpenBSD.cf,v 1.33 1998/09/27 04:52:48 rahnds Exp $
 XCOMM
@@ -43,6 +43,9 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 
 #define HasNCurses		YES
 #define NCursesLibName		-lcurses
+
+#define HasVarRun		YES
+#define HasVarDb		YES
 
 /*
  * Compiler Features
@@ -211,8 +214,8 @@ install.man:: 								@@\
 	MakeDir($(DESTDIR)dest)						@@\
 	case '${MFLAGS}' in *[i]*) set +e;; esac; \			@@\
 	for i in list; do \                                             @@\
-	  (set -x; \							@@\
-	   MNAME=`echo $$i | cut -f1 -d.`; \				@@\
+	  (MNAME=`echo $$i | cut -f1 -d.`; \				@@\
+	  set -x; \							@@\
 	  cat $$i | $(NEQN) | $(TBL) | $(NROFF) $(MANMACROS) \		@@\
 		| $(COL) > $${MNAME}.0; \				@@\
 	  $(INSTALL) -c $(INSTMANFLAGS) $${MNAME}.0 \			@@\
@@ -331,6 +334,19 @@ install:: fonts.alias							@@\
 #else
 #define HasMTRRSupport		NO
 #endif
+#endif
+
+/* Support for USB Mices */
+#if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion >= 6)
+#define UsbMouseSupport		YES
+#endif
+
+/*
+ * A hack to work around an optimisation problem with the compiler on
+ * OpenBSD 2.6-current in late 1999/early 2000.
+ */
+#if OSMajorVersion == 2 && OSMinorVersion == 6 
+#define FreeBSDGccOptBug
 #endif
 
 # include <xfree86.cf>

@@ -22,6 +22,8 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
+/* $XFree86: xc/lib/X11/XKBBind.c,v 3.11 2000/01/21 18:41:48 dawes Exp $ */
+
 	/* the new monsters ate the old ones */
 
 #define NEED_EVENTS
@@ -895,7 +897,8 @@ XLookupString (event, buffer, nbytes, keysym, status)
 
     rtrnLen = XkbTranslateKeySym(dpy,keysym,new_mods,buffer,nbytes,NULL);
     if ((event->state&ControlMask)&&(nbytes>0)&&
-			((rtrnLen==0)||((rtrnLen==1)&&(buffer[0]>=' ')))&&
+			((rtrnLen==0)||
+                        ((rtrnLen==1)&&((unsigned char) buffer[0]>=' ')))&&
 			(XkbGroupForCoreState(event->state)!=XkbGroup1Index)&&
 			(dpy->xkb_info->xlib_ctrls&XkbLC_ControlFallback)) {
 	XKeyEvent	tmp_ev;

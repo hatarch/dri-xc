@@ -28,11 +28,12 @@ usage()
 int 
 main(int argc, char **argv)
 {
+  int getopt(int argc, char * const argv[], const char *optstring);
   extern char *optarg;
   extern int optind;
   int c;
 
-  unsigned short *unicodeString;
+  unsigned short *unicodeString=NULL;
   enum {L1, L2, UTF8} encoding=L1;
   double pointsize=14.0;
   int xr=72, yr=72;
@@ -49,7 +50,7 @@ main(int argc, char **argv)
       else if(!strcmp(optarg, "UTF8"))
         encoding=UTF8;
       else {
-        fprintf(stderr, "Unknown encoding %s; defaulting to L1\n");
+        fprintf(stderr, "Unknown encoding %s; defaulting to L1\n", optarg);
         encoding=L1;
       }
       break;
@@ -73,14 +74,16 @@ main(int argc, char **argv)
   if(argc-optind!=2)
     usage();
 
-  if(encoding==L1)
-    unicodeString=l1toUnicode(argv[optind+1]);
-  else if(encoding==L2)
-    unicodeString=l2toUnicode(argv[optind+1]);
-  else if(encoding==UTF8)
-    unicodeString=UTF8toUnicode(argv[optind+1]);
-  else
-    Error("This cannot happen");
+  switch (encoding)
+  {
+    case L1: unicodeString=l1toUnicode(argv[optind+1]);
+      break;
+    case L2: unicodeString=l2toUnicode(argv[optind+1]);
+      break;
+    case UTF8: unicodeString=UTF8toUnicode(argv[optind+1]);
+      break;
+    default: Error("This cannot happen");
+  }
 
   raster=makeBitmap(unicodeString, argv[optind],
                     pointsize, xr, yr);
@@ -93,7 +96,7 @@ TT_Raster_Map *
 makeBitmap(unsigned short *unicodeString,
            char *ttf, double charsize, int xr, int yr)
 {
-  int error;
+  TT_Error error;
   TT_Engine engine;
   TT_Face face;
   TT_Instance instance;
@@ -103,25 +106,25 @@ makeBitmap(unsigned short *unicodeString,
   TT_CharMap cmap;
 
   long xMin, xMax, yMin, yMax;
-  int xpos, ypos, xoffset, yoffset;
+  int xpos, xoffset, yoffset;
   unsigned short *p;
   int first;
   short index;
 
-  if(error=TT_Init_FreeType(&engine))
+  if((error=TT_Init_FreeType(&engine)))
     FTError("Coudn't initialise FreeType engine", error);
-  if(error=TT_Open_Face(engine, ttf, &face))
+  if((error=TT_Open_Face(engine, ttf, &face)))
     FTError("Coudn't open font file", error);
-  if(error=TT_New_Instance(face, &instance))
+  if((error=TT_New_Instance(face, &instance)))
     FTError("Couldn't create new instance", error);
-  if(error=TT_Set_Instance_Resolutions(instance, xr, yr))
+  if((error=TT_Set_Instance_Resolutions(instance, xr, yr)))
     FTError("Couldn't set resolutions", error);
-  if(error=TT_Set_Instance_CharSize(instance, (TT_F26Dot6)(charsize*64.0)))
+  if((error=TT_Set_Instance_CharSize(instance, (TT_F26Dot6)(charsize*64.0))))
     FTError("Coudn't set point size", error);
-  if(error=TT_New_Glyph(face, &glyph))
+  if((error=TT_New_Glyph(face, &glyph)))
     FTError("Coudn't create glyph", error);
   
-  if(error=find_unicode_cmap(face, &cmap))
+  if((error=find_unicode_cmap(face, &cmap)))
     Error("Couldn't find suitable Cmap");
 
   /* Compute size */
@@ -129,9 +132,9 @@ makeBitmap(unsigned short *unicodeString,
   xMax=yMax= -100000l;
   for(p=unicodeString, first=1, xpos=0; (*p)!=0xFFFF; p++, first=0) {
     index=TT_Char_Index(cmap, *p);
-    if(error=TT_Load_Glyph(instance, glyph, index, TTLOAD_DEFAULT))
+    if((error=TT_Load_Glyph(instance, glyph, index, TTLOAD_DEFAULT)))
       FTError("Couldn't load glyph", error);
-    if(error=TT_Get_Glyph_Metrics(glyph, &metrics))
+    if((error=TT_Get_Glyph_Metrics(glyph, &metrics)))
       FTError("Couldn't get glyph metrics", error);
     
     if(first)
@@ -159,12 +162,12 @@ makeBitmap(unsigned short *unicodeString,
 
   for(p=unicodeString, xpos=xoffset; *p!=0xFFFF; p++) {
     index=TT_Char_Index(cmap, *p);
-    if(error=TT_Load_Glyph(instance, glyph, index, TTLOAD_DEFAULT))
+    if((error=TT_Load_Glyph(instance, glyph, index, TTLOAD_DEFAULT)))
       FTError("Couldn't load glyph", error);
-    if(error=TT_Get_Glyph_Metrics(glyph, &metrics))
+    if((error=TT_Get_Glyph_Metrics(glyph, &metrics)))
       FTError("Couldn't get glyph metrics", error);
 
-    if(error=TT_Get_Glyph_Bitmap(glyph, raster, xpos*64, yoffset*64))
+    if((error=TT_Get_Glyph_Bitmap(glyph, raster, xpos*64, yoffset*64)))
       FTError("Couldn't typeset glyph", error);
     xpos+=(metrics.advance+32)/64;
   }
@@ -181,7 +184,7 @@ find_unicode_cmap(TT_Face face, TT_CharMap *cmap)
   n=TT_Get_CharMap_Count(face);
   for(i=0; i<n; i++) {
     if(!TT_Get_CharMap_ID(face, i, &p, &e))
-      if(p==3 && e==1 || p==0 || p==2 && e==1)
+      if( (p==3 && e==1) || p==0 || (p==2 && e==1) )
         if(!TT_Get_CharMap(face, i, cmap))
           return 0;
   }
@@ -304,7 +307,7 @@ UTF8toUnicode(char *string)
 void 
 FTError(char *string, TT_Error error)
 {
-  fprintf(stderr, "FreeType error: %s: %d\n", string, error);
+  fprintf(stderr, "FreeType error: %s: 0x%04lx\n", string, error);
   exit(2);
 }
 

@@ -3,7 +3,7 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Frederic Loyer <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>
  */
@@ -171,6 +171,8 @@ struct _Font
 
   Boolean sawligkern;               /* there were LIGKERN lines in the
                                        output encoding file */
+  Boolean subfont_ligs;             /* ligatures 1st byte/2nd byte in
+                                       subfonts wanted */
 
   ttfinfo *charlist;                /* a linked list of all valid chars */
 
@@ -196,11 +198,6 @@ struct _Font
   float italicangle;
   char fixedpitch;
 
-  unsigned long fontindex;          /* font number in TTC */
-
-  unsigned short pid;               /* the TTF platform ID */
-  unsigned short eid;               /* the TTF encoding ID */
-
   short xheight;                    /* xheight for TeX */
   short fontspace;                  /* font space for TeX */
 
@@ -208,20 +205,26 @@ struct _Font
    *   These values can be specified on the command line.
    */
 
+  unsigned short pid;               /* the TTF platform ID */
+  unsigned short eid;               /* the TTF encoding ID */
   float efactor;                    /* to extend the glyphs horizontally */
   float slant;                      /* to slant the font */
+  unsigned long fontindex;          /* font number in TTC */
   float capheight;                  /* the height of small caps glyphs */
   PSstate PSnames;                  /* we use the PS names in the TTF */
+  Boolean rotate;                   /* we rotate the glyphs by 90 degrees */
+  float y_offset;                   /* y offset for rotated glyphs */
 
   /*
-   *   The command line parameter strings.
+   *   The command line parameter strings needed for ttf2pk.
    */
 
+  char *pidparam;
+  char *eidparam;
   char *efactorparam;
   char *slantparam;
   char *fontindexparam;
-  char *pidparam;
-  char *eidparam;
+  char *y_offsetparam;
 };
 typedef struct _Font Font;
 

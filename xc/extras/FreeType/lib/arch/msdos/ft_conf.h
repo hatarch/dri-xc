@@ -17,10 +17,6 @@
 /* Define if you have the <stdlib.h> header file.  */
 #define HAVE_STDLIB_H
 
-/* Define if your processor stores words with the most significant
-   byte first (like Motorola and SPARC, unlike Intel and VAX).  */
-#undef WORDS_BIGENDIAN
-
 /* Define if you have the getpagesize function.  */
 #undef HAVE_GETPAGESIZE
 
@@ -37,11 +33,38 @@
 #define HAVE_FCNTL_H
 
 /* Define if you have the <unistd.h> header file.  */
+#if defined( __EMX__ ) || defined( __DJGPP__ ) || defined( __GO32__ )
+/* some compilers are known to have <unistd.h>;       */
+/* add yours if needed, and report to us the update.  */
 #define HAVE_UNISTD_H
+#else
+/* most MS-DOS compilers lack <unistd.h> */
+#undef  HAVE_UNISTD_H
+#endif
 
 /* Define if you need <conio.h> for console I/O functions.  */
 #ifdef __EMX__
 #define HAVE_CONIO_H
+#endif
+
+/* Define if you have the <locale.h> header file.  */
+#undef HAVE_LOCALE_H
+
+/* Define if you have the <libintl.h> header file.  */
+#undef HAVE_LIBINTL_H
+
+/* Define if you have the libintl library.  */
+#undef HAVE_LIBINTL
+
+/* DJGPP v.2 may feature the GNU gettext package, with some subtleties. */
+/* The macro HAVE_GETTEXT has to be set in the makefile.                */
+#ifdef HAVE_GETTEXT
+#define HAVE_LOCALE_H
+#define HAVE_LIBINTL_H
+#define HAVE_LIBINTL
+#define LOCALEDIR  "/usr/djgpp/share/locale"
+/* Due to a name conflict, gettext is renamed gettext__ in DJGPP */
+#define gettext( str )  gettext__( str )
 #endif
 
 /* command.com can't pipe stderr into a file; any message would be */
@@ -50,8 +73,16 @@
 
 #define Print( format, ap )  vfprintf( stdout, (format), (ap) )
 
-/* The number of bytes in a int. - for 32-bits DOS compilers only !! */
+/* The number of bytes in a int. We use the ANSI header file limits.h */
+/* for determining it since there is no easy way to guess.            */
+#include <limits.h>
+#if   UINT_MAX == 0xFFFF
+#define SIZEOF_INT  2
+#elif UINT_MAX == 0xFFFFFFFF
 #define SIZEOF_INT  4
+#else
+#error "Unsupported number of bytes in `int' type!"
+#endif
 
 /* The number of bytes in a long.  */
 #define SIZEOF_LONG 4
@@ -92,6 +123,18 @@
 
 
 /*************************************************************************/
+/* Define this if you want to completely disable the use of the bytecode */
+/* interpreter.  Doing so will produce a much smaller library, but the   */
+/* quality of the rendered glyphs will enormously suffer from this.      */
+/*                                                                       */
+/* This switch was introduced due to the Apple patents issue which       */
+/* emerged recently on the FreeType lists.  We still do not have Apple's */
+/* opinion on the subject and will change this as soon as we have.       */
+
+#undef   TT_CONFIG_OPTION_NO_INTERPRETER
+
+
+/*************************************************************************/
 /* Define this if you want to use a big 'switch' statement within the    */
 /* bytecode interpreter. Because some non-optimizing compilers are not   */
 /* able to produce jump tables from such statements, undefining this     */
@@ -103,10 +146,33 @@
 
 
 /*************************************************************************/
+/* Define this if you want to build a 'static' version of the TrueType   */
+/* bytecode interpreter. This will produce much bigger code, which       */
+/* _may_ be faster on some architectures..                               */
+/*                                                                       */
+/* Do NOT DEFINE THIS is you build a thread-safe version of the engine   */
+/*                                                                       */
+#undef TT_CONFIG_OPTION_STATIC_INTERPRETER
+
+
+/*************************************************************************/
+/* Define this if you want to build a 'static' version of the scan-line  */
+/* converter (the component which in charge of converting outlines into  */
+/* bitmaps). This will produce a bigger object file for "ttraster.c",    */
+/* which _may_ be faster on some architectures..                         */
+/*                                                                       */
+/* Do NOT DEFINE THIS is you build a thread-safe version of the engine   */
+/*                                                                       */
+#undef  TT_CONFIG_OPTION_STATIC_RASTER
+
+
+
+/*************************************************************************/
 /* Define TT_CONFIG_THREAD_SAFE if you want to build a thread-safe       */
 /* version of the library.                                               */
 
 #undef  TT_CONFIG_OPTION_THREAD_SAFE
+
 
 /**********************************************************************/
 /*                                                                    */
@@ -184,4 +250,4 @@
 #endif /* FT_CONF_H */
 
 
-/* End of ft_conf.h */
+/* END */

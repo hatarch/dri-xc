@@ -5,7 +5,7 @@
  *  This is the driver for windowed display under X11, used by the
  *  graphics utility of the FreeType test suite.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -16,19 +16,20 @@
  *
  ******************************************************************/
 
-#include "gdriver.h"
-#include "gmain.h"
-#include "gevents.h"
-
-#include "freetype.h"
-#include "common.h"     /* for Panic() */
-
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/cursorfont.h>
+
+#include "common.h"     /* for Panic() */
+#include "freetype.h"
+
+#include "gdriver.h"
+#include "gevents.h"
+#include "gmain.h"
+
 
   /* Translator added to ease changes to control keys */
 

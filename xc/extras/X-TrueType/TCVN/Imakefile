@@ -4,6 +4,6 @@
 SRCS = TCVNtoUCS2.c main.c
 OBJS = TCVNtoUCS2.o main.o
 
-#include <xttmod.rules>
+#include <xttMod.tmpl>
 
 /* end of file */

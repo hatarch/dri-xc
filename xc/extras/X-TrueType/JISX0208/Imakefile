@@ -4,6 +4,6 @@
 SRCS = JISX0208toUCS2.c main.c
 OBJS = JISX0208toUCS2.o main.o
 
-#include <xttmod.rules>
+#include <xttMod.tmpl>
 
 /* end of file */

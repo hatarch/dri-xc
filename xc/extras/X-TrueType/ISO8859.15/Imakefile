@@ -4,6 +4,6 @@
 SRCS = main.c
 OBJS = main.o
 
-#include <xttmod.rules>
+#include <xttMod.tmpl>
 
 /* end of file */

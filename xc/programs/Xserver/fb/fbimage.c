@@ -21,9 +21,13 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbimage.c,v 1.1 1999/11/19 13:53:44 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbimage.c,v 1.4 2000/02/14 19:20:29 dawes Exp $ */
 
 #include "fb.h"
+#ifdef XFree86LOADER
+#include "xf86.h"
+#include "xf86_ansic.h"
+#endif
 
 
 void
@@ -112,9 +116,6 @@ fbPutZImage (DrawablePtr	pDrawable,
     int		nbox;
     BoxPtr	pbox;
     int		x1, y1, x2, y2;
-    FbBits	fgand, fgxor, bgand, bgxor;
-    FbStip	*d;
-    FbStride	ds;
 
     fbGetStipDrawable (pDrawable, dst, dstStride, dstBpp);
 
@@ -275,6 +276,13 @@ fbGetImage (DrawablePtr	    pDrawable,
     int		    srcBpp;
     FbStip	    *dst;
     FbStride	    dstStride;
+    
+    /*
+     * XFree86 DDX empties the root borderClip when the VT is
+     * switched away; this checks for that case
+     */
+    if (!fbDrawableEnabled(pDrawable))
+	return;
     
     fbGetDrawable (pDrawable, src, srcStride, srcBpp);
     

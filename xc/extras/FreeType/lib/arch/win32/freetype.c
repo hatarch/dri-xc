@@ -3,12 +3,14 @@
 /* single object library component for Win32 */
 #define TT_MAKE_OPTION_SINGLE_OBJECT
 
-/* Note, you should define the EXPORT macro here if you want  */
-/* to build a Win32 DLL. If undefined, the macro is defined   */
-/* as "" (i.e. void) by default. See 'freetype.h' for details */
+/* Note, you should define the EXPORT_DEF and EXPORT_FUNC macros  */
+/* here if you want to build a Win32 DLL. If undefined, the       */
+/* macros default to "extern"/"" (nothing), which is suitable     */
+/* for static libraries. See `ttconfig.h' for details.            */
 
-/* The macro is placed before each high-level API function        */
-/* declaration. You can then use it to take any compiler-specific */
+/* The macro EXPORT_DEF is placed before each high-level API      */
+/* function declaration, and EXPORT_FUNC before each definition   */
+/* (body). You can then use it to take any compiler-specific      */
 /* pragma for DLL-exported symbols                                */
 
 /* first include common core components */
@@ -36,4 +38,5 @@
 #include "ttextend.c"
 #endif
 
-/* end of freetype.c */
+
+/* END */

@@ -25,7 +25,7 @@ dealings in this Software without prior written authorization from
 Pascal Haible.
 */
 
-/* $XFree86: xc/programs/Xserver/os/xalloc.c,v 3.23 1999/10/15 15:45:56 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/os/xalloc.c,v 3.24 2000/02/08 13:13:35 eich Exp $ */
 
 /* Only used if INTERNAL_MALLOC is defined
  * - otherwise xalloc() in utils.c is used
@@ -566,9 +566,11 @@ Xrealloc (pointer ptr, unsigned long amount)
 		return NULL;
 	    }
 #ifdef FATALERRORS
+	    XfreeTrap();
 		FatalError("Xalloc error: header corrupt in Xrealloc() :-(\n");
 #else
 		ErrorF("Xalloc error: header corrupt in Xrealloc() :-(\n");
+		XfreeTrap();
 #endif
 		LOG_REALLOC("Xalloc error: header corrupt in Xrealloc() :-(",
 			ptr, amount, 0);
@@ -637,9 +639,11 @@ Xfree(pointer ptr)
 	    return;
 	}
 #ifdef FATALERRORS
+	XfreeTrap();
 	FatalError("Xalloc error: Header corrupt in Xfree() :-(\n");
 #else
 	ErrorF("Xalloc error: Header corrupt in Xfree() :-(\n");
+	XfreeTrap();
 #endif
 	LOG_FREE("Xalloc error:  Header corrupt in Xfree() :-(", ptr);
 	return;
@@ -656,9 +660,11 @@ Xfree(pointer ptr)
 	if (MAGIC2 != *(unsigned long *)((char *)ptr + size)) {
 		/* Diagnostic */
 #ifdef FATALERRORS
+	    	XfreeTrap();
 		FatalError("Xalloc error: Tail corrupt in Xfree() for small block (adr=0x%x, val=0x%x)\n",(char *)ptr + size,*(unsigned long *)((char *)ptr + size));
 #else
 		ErrorF("Xalloc error: Tail corrupt in Xfree() for small block (adr=0x%x, val=0x%x)\n",(char *)ptr + size,*(unsigned long *)((char *)ptr + size));
+		XfreeTrap();
 #endif
 		LOG_FREE("Xalloc error: Tail corrupt in Xfree() for small block", ptr);
 		return;
@@ -687,9 +693,11 @@ Xfree(pointer ptr)
 	if (MAGIC2 != ((unsigned long *)((char *)ptr + size))[0]) {
 		/* Diagnostic */
 #ifdef FATALERRORS
+	    XfreeTrap();
 		FatalError("Xalloc error: Tail corrupt in Xfree() for big block (adr=0x%x, val=0x%x)\n",(char *)ptr+size,((unsigned long *)((char *)ptr + size))[0]);
 #else
 		ErrorF("Xalloc error: Tail corrupt in Xfree() for big block (adr=0x%x, val=0x%x)\n",(char *)ptr+size,((unsigned long *)((char *)ptr + size))[0]);
+		XfreeTrap();
 #endif
 		LOG_FREE("Xalloc error: Tail corrupt in Xfree() for big block", ptr);
 		return;
@@ -711,9 +719,11 @@ Xfree(pointer ptr)
 	if (MAGIC2 != *(unsigned long *)((char *)ptr + size)) {
 		/* Diagnostic */
 #ifdef FATALERRORS
+	    XfreeTrap();
 		FatalError("Xalloc error: Tail corrupt in Xfree() for medium block (adr=0x%x, val=0x%x)\n",(char *)ptr + size,*(unsigned long *)((char *)ptr + size));
 #else
 		ErrorF("Xalloc error: Tail corrupt in Xfree() for medium block (adr=0x%x, val=0x%x)\n",(char *)ptr + size,*(unsigned long *)((char *)ptr + size));
+		XfreeTrap();
 #endif
 		LOG_FREE("Xalloc error: Tail corrupt in Xfree() for medium block", ptr);
 		return;

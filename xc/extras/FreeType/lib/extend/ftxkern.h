@@ -4,7 +4,7 @@
  *
  *    High-Level API Kerning extension
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -31,7 +31,7 @@ extern "C" {
 
   /* The kerning support in FreeType is minimal.  This means that  */
   /* we do not try to interpret the kerning data in any way to     */
-  /* 'cook' it for a user application.  This API lets you access   */
+  /* `cook' it for a user application.  This API lets you access   */
   /* directly the kerning tables found in the TrueType file; it's  */
   /* up to the client application to apply its own processing on   */
   /* these.                                                        */
@@ -53,7 +53,7 @@ extern "C" {
   /********** structures definitions ******************************/
 
   /* Remember that all types and function are accessible by client */
-  /* applications in this section, and thus should have the 'TT_'  */
+  /* applications in this section, and thus should have the `TT_'  */
   /* prefix.                                                       */
 
   /* format 0 kerning pair */
@@ -70,7 +70,7 @@ extern "C" {
 
   /* format 0 kerning subtable */
 
-  struct TT_Kern_0_
+  struct  TT_Kern_0_
   {
     TT_UShort  nPairs;          /* number of kerning pairs */
 
@@ -78,7 +78,7 @@ extern "C" {
     TT_UShort  entrySelector;   /* for table searchs.                      */
     TT_UShort  rangeShift;
 
-    TT_Kern_0_Pair*  pairs;     /* a table of nPairs 'pairs' */
+    TT_Kern_0_Pair*  pairs;     /* a table of nPairs `pairs' */
   };
 
   typedef struct TT_Kern_0_  TT_Kern_0;
@@ -91,7 +91,7 @@ extern "C" {
     TT_UShort   firstGlyph;   /* first glyph in range                    */
     TT_UShort   nGlyphs;      /* number of glyphs in range               */
     TT_UShort*  classes;      /* a table giving for each ranged glyph    */
-                              /* it's class offset in the subtable pairs */
+                              /* its class offset in the subtable pairs  */
                               /* two-dimensional array                   */
   };
 
@@ -148,8 +148,8 @@ extern "C" {
   /***************** high-level API extension **************************/
 
   /* Initialize Kerning extension, must be called after                 */
-  /* TT_Init_FreeType(). There is no need for a finaliser               */
-
+  /* TT_Init_FreeType(). There is no need for a finalizer               */
+  EXPORT_DEF
   TT_Error  TT_Init_Kerning_Extension( TT_Engine  engine );
 
   /* Note on the implemented mechanism:                                 */
@@ -160,12 +160,14 @@ extern "C" {
   /* most applications.                                                 */
 
   /* Queries a pointer to the kerning directory for the face object     */
+  EXPORT_DEF
   TT_Error  TT_Get_Kerning_Directory( TT_Face      face,
                                       TT_Kerning*  directory );
 
-  /* Load the kerning table number 'kern_index' in the kerning          */
-  /* directory.  The table will stay in memory until the 'face'         */
+  /* Load the kerning table number `kern_index' in the kerning          */
+  /* directory.  The table will stay in memory until the `face'         */
   /* face is destroyed.                                                 */
+  EXPORT_DEF
   TT_Error  TT_Load_Kerning_Table( TT_Face    face,
                                    TT_UShort  kern_index );
 

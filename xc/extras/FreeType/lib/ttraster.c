@@ -4,7 +4,7 @@
  *
  *  The FreeType glyph rasterizer (body).
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -42,6 +42,7 @@
 #include "ttdebug.h"
 #include "tttypes.h"
 #include "ttengine.h"
+#include "ttcalc.h"      /* for TT_MulDiv only */
 
 #include "ttmemory.h"    /* only used to allocate memory on engine init */
 
@@ -66,26 +67,17 @@
 #define Raster_Err_Gray_Unsupported  TT_Err_Raster_Gray_Unsupported
 
 
-/* RELEASE NOTE :                                                         */
-/*                                                                        */
-/* The 'SECURE_COMPUTATIONS' macro has disappeared to define the          */
-/* FMulDiv macro. It was used to grab the macro definition located in     */
-/* 'ttcalc.h' which, long times ago, used to be a simple call to the      */
-/* MulDiv function.                                                       */
-/*                                                                        */
-/* However, we are now certain that in a 'FMulDiv(a,b,c)' call, the       */
-/* value of 'b' is always less or equal then 64 or 1024, depending on     */
-/* precision. This means that the result of the product 'a*b' will fit    */
-/* in 32-bits under the condition ( abs(a) < (1<<25) ) for the small      */
-/* precision mode, and ( abs(a) < (1<<21) ) for the large precision one.  */
-/*                                                                        */
-/* In other words, it will be always the case, unless you want to         */
-/* generate bitmaps that are several millions pixels wide !!              */
+/* FMulDiv means "Fast MulDiv", it is uses in case where 'b' is typically */
+/* a small value and the result of (a*b) is known to fit in 32 bits.      */
+#define FMulDiv( a, b, c )  ( (a) * (b) / (c) )
+
+/* On the other hand, SMulDiv is for "Slow MulDiv", and is used typically */
+/* for clipping computations.  It simply uses the TT_MulDiv() function    */
+/* defined in "ttcalc.h"                                                  */
 /*                                                                        */
 /* So, the following definition fits the bill nicely, and we don't need   */
-/* to use the one in 'ttcalc' anymore, even for 16-bit systems..          */
-
-#define FMulDiv( a, b, c )  ( (a) * (b) / (c) )
+/* to use the one in 'ttcalc' anymore, even for 16-bit systems...         */
+#define SMulDiv   TT_MulDiv
 
 
 /* Define DEBUG_RASTER if you want to generate a debug version of the  */
@@ -147,8 +139,8 @@
     PProfile    link;        /* link to next profile - various purpose   */
     PStorage    offset;      /* start of profile's data in render pool   */
     Int         flow;        /* Profile orientation: Asc/Descending      */
-    UShort      height;      /* profile's height in scanlines            */
-    UShort      start;       /* profile's starting scanline              */
+    Long        height;      /* profile's height in scanlines            */
+    Long        start;       /* profile's starting scanline              */
 
     UShort      countL;      /* number of lines to step before this      */
                              /* profile becomes drawable                 */
@@ -177,7 +169,8 @@
   typedef struct TBand_  TBand;
 
 
-#define AlignProfileSize  ( (sizeof ( TProfile ) + 7) / 4)
+#define AlignProfileSize \
+          (( sizeof(TProfile)+sizeof(long)-1 ) / sizeof(long))
 
 
   /* Left fill bitmask */
@@ -325,10 +318,9 @@
   };
 
 
-#ifdef TT_STATIC_RASTER
+#ifdef TT_CONFIG_OPTION_STATIC_RASTER
 
   static TRaster_Instance  cur_ras;
-
 #define ras  cur_ras
 
 #else
@@ -599,7 +591,7 @@
       }
       ras.maxBuff--;
       ras.numTurns++;
-      ras.sizeBuff[-ras.numTurns ] = y;
+      ras.sizeBuff[-ras.numTurns] = y;
     }
 
     return SUCCESS;
@@ -765,7 +757,9 @@
 
     if ( y1 < miny )
     {
-      x1 += FMulDiv( Dx, miny - y1, Dy );
+      /* Take care : miny-y1 can be a very large value, we use     */
+      /*             a slow MulDiv function to avoid clipping bugs */
+      x1 += SMulDiv( Dx, miny - y1, Dy );
       e1  = TRUNC( miny );
       f1  = 0;
     }
@@ -1635,15 +1629,15 @@
     if ( x2-x1-ras.precision <= ras.precision_jitter )
       e2 = e1;
     else
-      e2 = TRUNC( FLOOR  ( x2 ) );
+      e2 = TRUNC( FLOOR( x2 ) );
 
     if ( e2 >= 0 && e1 < ras.bWidth )
     {
       if ( e1 < 0 )           e1 = 0;
       if ( e2 >= ras.bWidth ) e2 = ras.bWidth-1;
 
-      c1 = e1 >> 3;
-      c2 = e2 >> 3;
+      c1 = (Short)(e1 >> 3);
+      c2 = (Short)(e2 >> 3);
 
       f1 = e1 & 7;
       f2 = e2 & 7;
@@ -1674,8 +1668,8 @@
                                              PProfile    left,
                                              PProfile    right )
   {
-    Long    e1, e2;
-    UShort  c1, f1;
+    Long   e1, e2;
+    Short  c1, f1;
 
 
     /* Drop-out control */
@@ -1739,7 +1733,7 @@
 
           e1 = TRUNC( e1 );
 
-          c1 = e1 >> 3;
+          c1 = (Short)(e1 >> 3);
           f1 = e1 &  7;
 
           if ( e1 >= 0 && e1 < ras.bWidth &&
@@ -1765,7 +1759,7 @@
 
     if ( e1 >= 0 && e1 < ras.bWidth )
     {
-      c1 = e1 >> 3;
+      c1 = (Short)(e1 >> 3);
       f1 = e1 & 7;
 
       if ( ras.gray_min_x > c1 ) ras.gray_min_x = c1;
@@ -2120,7 +2114,7 @@
       else
         color = ras.grays[1];
 
-      e1 = TRUNC(e1) / 2;
+      e1 = TRUNC( e1 ) / 2;
       if ( e1 < ras.target.rows )
       {
         if ( ras.target.flow == TT_Flow_Down )
@@ -2169,8 +2163,8 @@
     /* first, compute min and max Y */
 
     P     = ras.fProfile;
-    max_Y = TRUNC( ras.minY );
-    min_Y = TRUNC( ras.maxY );
+    max_Y = (short)TRUNC( ras.minY );
+    min_Y = (short)TRUNC( ras.maxY );
 
     while ( P )
     {
@@ -2247,7 +2241,7 @@
       Sort( &draw_left );
       Sort( &draw_right );
 
-      y_change = ras.sizeBuff[-ras.numTurns--];
+      y_change = (Short)ras.sizeBuff[-ras.numTurns--];
       y_height = y_change - y;
 
       while ( y < y_change )
@@ -2363,7 +2357,7 @@ Scan_DropOuts :
 
     while ( P_Left )
     {
-      if (P_Left->countL)
+      if ( P_Left->countL )
       {
         P_Left->countL = 0;
         /* dropouts--;    -- this is useful when debugging only */
@@ -2472,8 +2466,8 @@ Scan_DropOuts :
     TT_Error  error;
 
 
-	if ( glyph->n_points == 0 || glyph->n_contours <= 0 )
-	  return TT_Err_Ok;
+    if ( glyph->n_points == 0 || glyph->n_contours <= 0 )
+      return TT_Err_Ok;
 
     if ( !ras.buff )
     {
@@ -2568,8 +2562,8 @@ Scan_DropOuts :
       return ras.error;
     }
 
-	if ( glyph->n_points == 0 || glyph->n_contours <= 0 )
-	  return TT_Err_Ok;
+    if ( glyph->n_points == 0 || glyph->n_contours <= 0 )
+      return TT_Err_Ok;
 
     if ( glyph->n_points < glyph->contours[glyph->n_contours - 1] )
     {
@@ -2669,7 +2663,7 @@ Scan_DropOuts :
     FREE( ras->buff );
     FREE( ras->gray_lines );
 
-#ifndef TT_STATIC_RASTER
+#ifndef TT_CONFIG_OPTION_STATIC_RASTER
     FREE( engine->raster_component );
 #endif
 
@@ -2687,7 +2681,7 @@ Scan_DropOuts :
     TRaster_Instance*  ras;
 
 
-#ifdef TT_STATIC_RASTER
+#ifdef TT_CONFIG_OPTION_STATIC_RASTER
     ras = engine->raster_component = &cur_ras;
 #else
     if ( ALLOC( engine->raster_component, sizeof ( TRaster_Instance ) ) )
@@ -2700,7 +2694,7 @@ Scan_DropOuts :
          ALLOC( ras->gray_lines, RASTER_GRAY_LINES ) )
        return error;
 
-    ras->sizeBuff   = ras->buff + ( RASTER_RENDER_POOL/4 );
+    ras->sizeBuff   = ras->buff + ( RASTER_RENDER_POOL/sizeof(long) );
     ras->gray_width = RASTER_GRAY_LINES/2;
 
     /* Initialization of Count_Table */

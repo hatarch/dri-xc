@@ -4,6 +4,6 @@
 SRCS = KOI8_RtoUCS2.c KOI8_UNItoUCS2.c main.c
 OBJS = KOI8_RtoUCS2.o KOI8_UNItoUCS2.o main.o
 
-#include <xttmod.rules>
+#include <xttMod.tmpl>
 
 /* end of file */

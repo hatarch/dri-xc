@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/misym.c,v 1.25 1999/12/28 13:47:43 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/misym.c,v 1.29 2000/02/11 06:34:45 mvojkovi Exp $ */
 
 /*
  *
@@ -35,7 +35,9 @@
 #include "mizerarc.h"
 #include "mifillarc.h"
 #include "micmap.h"
+#include "mioverlay.h"
 #ifdef PANORAMIX
+#include "resource.h"
 #include "panoramiX.h"
 #endif
 
@@ -143,12 +145,20 @@ LOOKUP miLookupTab[] = {
    SYMFUNC(miCreateDefColormap)
    SYMFUNC(miClearVisualTypes)
    SYMFUNC(miSetVisualTypes)
+   SYMFUNC(miSetVisualTypesAndMasks)
    SYMFUNC(miGetDefaultVisualMask)
    SYMFUNC(miInitVisuals)
    SYMFUNC(miWindowExposures)
    SYMFUNC(miSegregateChildren)
    SYMFUNC(miClipNotify)
    SYMFUNC(miHookInitVisuals)
+   SYMFUNC(miPointerGetMotionEvents)
+   SYMFUNC(miPointerGetMotionBufferSize)
+   SYMFUNC(miOverlayCopyUnderlay)
+   SYMFUNC(miOverlaySetTransFunction)
+   SYMFUNC(miOverlayCollectUnderlayRegions)
+   SYMFUNC(miInitOverlay)
+   SYMFUNC(miOverlayComputeCompositeClip)
    SYMVAR(miZeroLineScreenIndex)
    SYMVAR(miSpritePointerFuncs)
    SYMVAR(miPointerScreenIndex)

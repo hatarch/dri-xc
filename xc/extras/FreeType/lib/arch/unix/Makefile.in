@@ -48,15 +48,25 @@ EXTSRC = $(FTEXTDIR)/ftxkern.c  \
          $(FTEXTDIR)/ftxgasp.c  \
          $(FTEXTDIR)/ftxpost.c  \
          $(FTEXTDIR)/ftxcmap.c  \
+         $(FTEXTDIR)/ftxsbit.c  \
          $(FTEXTDIR)/ftxwidth.c \
-         $(FTEXTDIR)/ftxerr18.c
+         $(FTEXTDIR)/ftxerr18.c \
+         $(FTEXTDIR)/ftxgsub.c  \
+         $(FTEXTDIR)/ftxgpos.c  \
+         $(FTEXTDIR)/ftxgdef.c  \
+         $(FTEXTDIR)/ftxopen.c
 
-EXTOBJ = ftxkern.lo \
-         ftxgasp.lo \
-         ftxpost.lo \
-         ftxcmap.lo \
+EXTOBJ = ftxkern.lo  \
+         ftxgasp.lo  \
+         ftxpost.lo  \
+         ftxcmap.lo  \
+         ftxsbit.lo  \
          ftxwidth.lo \
-         ftxerr18.lo
+         ftxerr18.lo \
+         ftxgsub.lo  \
+         ftxgpos.lo  \
+         ftxgdef.lo  \
+         ftxopen.lo
 
 # all engine sources
 SRC_M = $(srcdir)/ttapi.c     \
@@ -75,27 +85,21 @@ SRC_M = $(srcdir)/ttapi.c     \
         $(srcdir)/$(MUTEXSRC)
 SRC_S = $(srcdir)/$(ARCH)/freetype.c
 
-# all header files with path for installation
-FULLHEADERS = $(srcdir)/freetype.h   \
-              $(srcdir)/fterrid.h    \
-              $(srcdir)/ftnameid.h   \
-              $(FTEXTDIR)/ftxkern.h  \
-              $(FTEXTDIR)/ftxgasp.h  \
-              $(FTEXTDIR)/ftxcmap.h  \
-              $(FTEXTDIR)/ftxpost.h  \
-              $(FTEXTDIR)/ftxwidth.h \
-              $(FTEXTDIR)/ftxerr18.h
-
-# all header files without path uninstallation
-HEADERS = freetype.h \
-          fterrid.h  \
-          ftnameid.h \
-          ftxkern.h  \
-          ftxgasp.h  \
-          ftxcmap.h  \
-          ftxpost.h  \
-          ftxwidth.h \
-          ftxerr18.h
+# all header files
+HEADERS = $(srcdir)/freetype.h   \
+          $(srcdir)/fterrid.h    \
+          $(srcdir)/ftnameid.h   \
+          $(FTEXTDIR)/ftxkern.h  \
+          $(FTEXTDIR)/ftxgasp.h  \
+          $(FTEXTDIR)/ftxcmap.h  \
+          $(FTEXTDIR)/ftxsbit.h  \
+          $(FTEXTDIR)/ftxpost.h  \
+          $(FTEXTDIR)/ftxwidth.h \
+          $(FTEXTDIR)/ftxerr18.h \
+          $(FTEXTDIR)/ftxgsub.h  \
+          $(FTEXTDIR)/ftxgpos.h  \
+          $(FTEXTDIR)/ftxgdef.h  \
+          $(FTEXTDIR)/ftxopen.h
 
 # all engine objects
 OBJ_M = ttapi.lo    \
@@ -161,6 +165,9 @@ ftxpost.lo: $(FTEXTDIR)/ftxpost.c
 ftxcmap.lo: $(FTEXTDIR)/ftxcmap.c
 	$(LIBTOOL) --mode=compile $(CC) -c $(FT_CFLAGS) $(FTEXTDIR)/ftxcmap.c
 
+ftxsbit.lo: $(FTEXTDIR)/ftxsbit.c
+	$(LIBTOOL) --mode=compile $(CC) -c $(FT_CFLAGS) $(FTEXTDIR)/ftxsbit.c
+
 ftxwidth.lo: $(FTEXTDIR)/ftxwidth.c
 	$(LIBTOOL) --mode=compile $(CC) -c $(FT_CFLAGS) $(FTEXTDIR)/ftxwidth.c
 
@@ -168,6 +175,18 @@ ftxerr18.lo: $(FTEXTDIR)/ftxerr18.c
 	$(LIBTOOL) --mode=compile $(CC) -c $(FT_CFLAGS) \
                                   -DLOCALEDIR='"$(LOCALEDIR)"' \
                                   $(FTEXTDIR)/ftxerr18.c
+
+ftxgsub.lo: $(FTEXTDIR)/ftxgsub.c
+	$(LIBTOOL) --mode=compile $(CC) -c $(FT_CFLAGS) $(FTEXTDIR)/ftxgsub.c
+
+ftxgpos.lo: $(FTEXTDIR)/ftxgpos.c
+	$(LIBTOOL) --mode=compile $(CC) -c $(FT_CFLAGS) $(FTEXTDIR)/ftxgpos.c
+
+ftxgdef.lo: $(FTEXTDIR)/ftxgdef.c
+	$(LIBTOOL) --mode=compile $(CC) -c $(FT_CFLAGS) $(FTEXTDIR)/ftxgdef.c
+
+ftxopen.lo: $(FTEXTDIR)/ftxopen.c
+	$(LIBTOOL) --mode=compile $(CC) -c $(FT_CFLAGS) $(FTEXTDIR)/ftxopen.c
 
 freetype.lo: $(SRC_S) $(SRC_M)
 	$(LIBTOOL) --mode=compile $(CC) -c $(FT_CFLAGS) \
@@ -181,17 +200,16 @@ libttf.la: $(LIB_FILES)
                                -version-info $(version_info) $(FT_LIBS)
 
 install: libttf.la
-	$(MKINSTALLDIRS) $(libdir) $(includedir)
+	$(MKINSTALLDIRS) $(libdir) $(includedir)/freetype
 	$(LIBTOOL) --mode=install $(INSTALL) libttf.la $(libdir)
-	-for P in $(FULLHEADERS) ; do \
-          $(INSTALL_DATA) $$P $(includedir) ; \
+	-for P in $(HEADERS) ; do \
+          $(INSTALL_DATA) $$P $(includedir)/freetype ; \
         done
 
 uninstall: 
 	-$(LIBTOOL) --mode=uninstall $(RM) $(libdir)/libttf.la
-	-for P in $(HEADERS) ; do \
-          $(RMF) $(includedir)/$$P ; \
-        done
+	-$(RMF) $(includedir)/freetype/*
+	-$(RMDIR) $(includedir)/freetype
 
 clean:
 	-$(RMF) $(OBJ_S) $(OBJ_M) *.o

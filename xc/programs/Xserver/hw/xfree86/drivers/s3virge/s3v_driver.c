@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_driver.c,v 1.40 1999/12/14 02:52:47 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_driver.c,v 1.49 2000/02/15 18:01:13 dawes Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -29,7 +29,14 @@ in this Software without prior written authorization from the XFree86 Project.
 #include "xf86RAC.h"
 
 #include "xf86DDC.h"
+#if 0
 #include "xf86int10.h"
+#endif
+#include "vbe.h"
+
+/* Needed by the Shadow Framebuffer */
+#include "shadowfb.h"
+
 /*
  * s3v_driver.c
  * Port to 4.0 design level
@@ -69,6 +76,7 @@ static void S3VDisableMmio(ScrnInfoPtr pScrn);
  */
 
 /* Mandatory functions */
+static OptionInfoPtr S3VAvailableOptions(int chipid, int busid);
 static void S3VIdentify(int flags);
 static Bool S3VProbe(DriverPtr drv, int flags);
 static Bool S3VPreInit(ScrnInfoPtr pScrn, int flags);
@@ -90,7 +98,7 @@ static Bool S3VMapMem(ScrnInfoPtr pScrn);
 static void S3VUnmapMem(ScrnInfoPtr pScrn);
 static Bool S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static Bool S3VCloseScreen(int scrnIndex, ScreenPtr pScreen);
-static Bool S3VSaveScreen(ScreenPtr pScreen, Bool unblank);
+static Bool S3VSaveScreen(ScreenPtr pScreen, int mode);
 static void S3VInitSTREAMS(ScrnInfoPtr pScrn, unsigned int *streams, DisplayModePtr mode);
 /* s3v.h - static void S3VAdjustFrame(int scrnIndex, int x, int y, int flags); */
 /* s3v.h - static Bool S3VSwitchMode(int scrnIndex, DisplayModePtr mode, int flags); */
@@ -113,9 +121,9 @@ static int pix24bpp = 0;
 
 #define S3VIRGE_NAME "S3VIRGE"
 #define S3VIRGE_DRIVER_NAME "s3virge"
-#define S3VIRGE_VERSION_NAME "0.10.0"
+#define S3VIRGE_VERSION_NAME "0.11.0"
 #define S3VIRGE_VERSION_MAJOR   0
-#define S3VIRGE_VERSION_MINOR   10
+#define S3VIRGE_VERSION_MINOR   11
 #define S3VIRGE_PATCHLEVEL      0
 #define S3VIRGE_DRIVER_VERSION ((S3VIRGE_VERSION_MAJOR << 24) | \
 				(S3VIRGE_VERSION_MINOR << 16) | \
@@ -138,6 +146,7 @@ DriverRec S3VIRGE =
 #endif
     S3VIdentify,
     S3VProbe,
+    S3VAvailableOptions,
     NULL,
     0
 };
@@ -156,7 +165,7 @@ static SymTabRec S3VChipsets[] = {
   { PCI_CHIP_VIRGE_DXGX,	"virge gx" },
   { PCI_CHIP_VIRGE_DXGX,	"86C375" },
   { PCI_CHIP_VIRGE_DXGX,	"86C385" },
-  					/* GX2 (86C357) */
+                                        /* GX2 (86C357) */
   { PCI_CHIP_VIRGE_GX2,		"virge gx2" },
   { PCI_CHIP_VIRGE_GX2,		"86C357" },
   					/* MX (86C260) */
@@ -165,6 +174,13 @@ static SymTabRec S3VChipsets[] = {
   					/* MX+ (86C280) */
   { PCI_CHIP_VIRGE_MXP,		"virge mx+" },
   { PCI_CHIP_VIRGE_MXP,		"86C280" },
+  					/* Trio3D (86C365) */
+  { PCI_CHIP_Trio3D,		"trio 3d" },
+  { PCI_CHIP_Trio3D,		"86C365" },
+  					/* Trio3D/2x (86C362/86C368) */
+  { PCI_CHIP_Trio3D_2X,		"trio 3d/2x" },
+  { PCI_CHIP_Trio3D_2X,		"86C362" },
+  { PCI_CHIP_Trio3D_2X,		"86C368" },
   {-1,			NULL }
 };
 
@@ -176,11 +192,14 @@ static PciChipsets S3VPciChipsets[] = {
   { PCI_CHIP_VIRGE_GX2,  PCI_CHIP_VIRGE_GX2,  	RES_SHARED_VGA },
   { PCI_CHIP_VIRGE_MX,   PCI_CHIP_VIRGE_MX,   	RES_SHARED_VGA },
   { PCI_CHIP_VIRGE_MXP,  PCI_CHIP_VIRGE_MXP,  	RES_SHARED_VGA },
+  { PCI_CHIP_Trio3D,     PCI_CHIP_Trio3D,  	RES_SHARED_VGA },
+  { PCI_CHIP_Trio3D_2X,  PCI_CHIP_Trio3D_2X,  	RES_SHARED_VGA },
   { -1,                       -1,   		RES_UNDEFINED }
 };
 
 typedef enum {		    
    OPTION_SLOW_EDODRAM, 	
+   OPTION_SLOW_DRAM,
    OPTION_FAST_DRAM, 		
    OPTION_FPM_VRAM, 		
    OPTION_PCI_BURST, 	
@@ -197,15 +216,16 @@ typedef enum {
    OPTION_REFCLK,
    OPTION_SHOWCACHE,
    OPTION_SWCURSOR,
-   OPTION_HWCURSOR
+   OPTION_HWCURSOR,
+   OPTION_SHADOW_FB,
+   OPTION_ROTATE
 } S3VOpts;
 
 static OptionInfoRec S3VOptions[] =
 {  
    { OPTION_SLOW_EDODRAM, 	"slow_edodram",	OPTV_BOOLEAN,	{0}, FALSE },
- /* not yet ...
+   { OPTION_SLOW_DRAM, 		"slow_dram",	OPTV_BOOLEAN,	{0}, FALSE },
    { OPTION_FAST_DRAM, 		"fast_dram",	OPTV_BOOLEAN,	{0}, FALSE },
-  */ 
    { OPTION_FPM_VRAM, 		"fpm_vram",	OPTV_BOOLEAN,	{0}, FALSE },
    { OPTION_PCI_BURST, 		"pci_burst",	OPTV_BOOLEAN,	{0}, FALSE },
    { OPTION_FIFO_CONSERV, 	"fifo_conservative", OPTV_BOOLEAN, {0}, FALSE },
@@ -222,6 +242,8 @@ static OptionInfoRec S3VOptions[] =
    { OPTION_SHOWCACHE,		"show_cache",   OPTV_BOOLEAN,	{0}, FALSE },
    { OPTION_HWCURSOR,		"HWCursor",     OPTV_BOOLEAN,	{0}, FALSE },
    { OPTION_SWCURSOR,		"SWCursor",     OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_SHADOW_FB,          "ShadowFB",	OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_ROTATE, 	        "Rotate",	OPTV_ANYSTR,	{0}, FALSE },
    {-1, NULL, OPTV_NONE,	{0}, FALSE}
 };
 
@@ -288,17 +310,39 @@ static const char *i2cSymbols[] = {
     NULL
 };
 
+static const char *shadowSymbols[] = {
+    "ShadowFBInit",
+    NULL
+};
+
+static const char *int10Symbols[] = {
+    "xf86InitInt10",
+    "xf86FreeInt10",
+    NULL
+};
+
+static const char *vbeSymbols[] = {
+    "VBEInit",
+    "vbeDoEDID",
+    "vbeFree",
+    NULL
+};
 
 #ifdef XFree86LOADER
 
 static const char *cfbSymbols[] = {
+#if 1
     "cfbScreenInit",
     "cfb16ScreenInit",
     "cfb24ScreenInit",
     "cfb24_32ScreenInit",
     "cfb32ScreenInit",
+    "cfb16BresS",
+    "cfb24BresS",
+#endif
     NULL
 };
+
 
 static MODULESETUPPROTO(s3virgeSetup);
 
@@ -343,7 +387,8 @@ s3virgeSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 * might refer to.
 	 */
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols,
-			  ramdacSymbols, NULL);
+			  ramdacSymbols, ddcSymbols, i2cSymbols,
+			  int10Symbols, vbeSymbols, shadowSymbols, NULL);
 			  
 	/*
 	 * The return value must be non-NULL on success even though there
@@ -386,13 +431,15 @@ static unsigned char *find_bios_string(int BIOSbase, char *match1, char *match2)
       l2 = 0;
 
    for (i=0; i<BIOS_BSIZE-l1; i++)
-      if (bios[i] == match1[0] && !memcmp(&bios[i],match1,l1))
+       if (bios[i] == match1[0] && !memcmp(&bios[i],match1,l1)) {
 	 if (match2 == NULL) 
 	    return &bios[i+l1];
 	 else
 	    for(j=i+l1; (j<BIOS_BSIZE-l2) && bios[j]; j++) 
 	       if (bios[j] == match2[0] && !memcmp(&bios[j],match2,l2))
-		  return &bios[j+l2];
+		   return &bios[j+l2];
+       }
+   
    return NULL;
 }
 
@@ -425,6 +472,13 @@ S3VFreeRec(ScrnInfoPtr pScrn)
     pScrn->driverPrivate = NULL;
 }
 
+static 
+OptionInfoPtr
+S3VAvailableOptions(int chipid, int busid)
+{
+    return S3VOptions;
+}
+
 static void
 S3VIdentify(int flags)
 {
@@ -446,6 +500,9 @@ S3VProbe(DriverPtr drv, int flags)
     Bool foundScreen = FALSE;
     
     PVERB5("	S3VProbe begin\n");
+
+    if (flags & PROBE_DETECTISA) return FALSE;
+    if (flags & PROBE_DETECTFBDEV) return FALSE;
     
     if ((numDevSections = xf86MatchDevice(S3VIRGE_DRIVER_NAME,
 					  &devSections)) <= 0) {
@@ -462,6 +519,7 @@ S3VProbe(DriverPtr drv, int flags)
     numUsed = xf86MatchPciInstances(S3VIRGE_NAME, PCI_S3_VENDOR_ID,
 				    S3VChipsets, S3VPciChipsets, devSections,
 				    numDevSections, drv, &usedChips);
+    
     /* Free it since we don't need that list after this */
     if (devSections)
 	xfree(devSections);
@@ -469,7 +527,7 @@ S3VProbe(DriverPtr drv, int flags)
     if (numUsed <= 0)
 	return FALSE;
 
-    if (flags & PROBE_DETECT)
+    if (flags & PROBE_DETECTPCI)
 	return TRUE;
 
     for (i = 0; i < numUsed; i++) {
@@ -512,8 +570,9 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
     ClockRangePtr clockRanges;
     char *mod = NULL;
     const char *reqSym = NULL;
-
-    unsigned char config1, config2, m, n, n1, n2, cr66;
+    char *s;
+    
+    unsigned char config1, config2, m, n, n1, n2, cr66 = 0;
     int mclk;
     
     vgaHWPtr hwp;
@@ -521,7 +580,6 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
     
     PVERB5("	S3VPreInit 1\n");
     	      
-  
     /*
      * Note: This function is only called once at server startup, and
      * not at the start of each server generation.  This means that
@@ -675,6 +733,12 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
     } else
    	ps3v->slow_edodram = FALSE;
 
+    if (xf86IsOptionSet(S3VOptions, OPTION_SLOW_DRAM)) {
+	ps3v->slow_dram = TRUE;
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Option: slow_dram set\n");
+    } else
+   	ps3v->slow_dram = FALSE;
+
     if (xf86IsOptionSet(S3VOptions, OPTION_FAST_DRAM)) {
 	ps3v->fast_dram = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Option: fast_dram set\n");
@@ -754,7 +818,43 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
     }
     xf86DrvMsg(pScrn->scrnIndex, from, "Using %s Cursor\n",
 		ps3v->hwcursor ? "HW" : "SW");
-	
+
+    if (xf86GetOptValBool(S3VOptions, OPTION_SHADOW_FB,&ps3v->shadowFB))
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShadowFB %s.\n",
+		   ps3v->shadowFB ? "enabled" : "disabled");
+
+    if ((s = xf86GetOptValString(S3VOptions, OPTION_ROTATE))) {
+	if(!xf86NameCmp(s, "CW")) {
+	    /* accel is disabled below for shadowFB */
+	    ps3v->shadowFB = TRUE;
+	    ps3v->rotate = 1;
+	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, 
+		       "Rotating screen clockwise - acceleration disabled\n");
+	} else if(!xf86NameCmp(s, "CCW")) {
+	    ps3v->shadowFB = TRUE;
+	    ps3v->rotate = -1;
+	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,  "Rotating screen"
+		       "counter clockwise - acceleration disabled\n");
+	} else {
+	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "\"%s\" is not a valid"
+		       "value for Option \"Rotate\"\n", s);
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		       "Valid options are \"CW\" or \"CCW\"\n");
+	}
+    }
+    
+    if (ps3v->shadowFB && !ps3v->NoAccel) {
+	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+		   "HW acceleration not supported with \"shadowFB\".\n");
+	ps3v->NoAccel = TRUE;
+    }
+
+    if (ps3v->rotate && ps3v->hwcursor) {
+	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+		   "HW cursor not supported with \"rotate\".\n");
+	ps3v->hwcursor = FALSE;
+    }
+    
     /* Find the PCI slot for this screen */
     /*
      * XXX Ignoring the Type list for now.  It might be needed when
@@ -772,9 +872,11 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
 	S3VFreeRec(pScrn);
 	return FALSE;
     }
-#if 1
+
+#if 0
     if (xf86LoadSubModule(pScrn, "int10")) {
  	xf86Int10InfoPtr pInt;
+ 	xf86LoaderReqSymLists(int10Symbols, NULL);
 #if 1
 	xf86DrvMsg(pScrn->scrnIndex,X_INFO,"initializing int10\n");
 	pInt = xf86InitInt10(pEnt->index);
@@ -782,6 +884,11 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
 #endif
     }
 #endif
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+	xf86LoaderReqSymLists(vbeSymbols, NULL);
+	ps3v->pVbe =  VBEInit(NULL,pEnt->index);
+    }
+
     ps3v->PciInfo = xf86GetPciInfoForEntity(pEnt->index);
     xf86RegisterResources(pEnt->index,NULL,ResNone);
     xf86SetOperatingState(RES_SHARED_VGA, pEnt->index, ResUnusedOpr);
@@ -862,20 +969,29 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
    config2 = VGAIN8(vgaCRReg);          /* get amount of off-screen ram   */
 
    if (xf86LoadSubModule(pScrn, "ddc")) {
+       xf86MonPtr pMon = NULL;
+       
        xf86LoaderReqSymLists(ddcSymbols, NULL);
-       if (!S3Vddc1(pScrn->scrnIndex)) {
+       if ((ps3v->pVbe) 
+	   && ((pMon = xf86PrintEDID(vbeDoEDID(ps3v->pVbe))) != NULL))
+	   xf86SetDDCproperties(pScrn,pMon);
+       else if (!S3Vddc1(pScrn->scrnIndex)) {
 	   if ( xf86LoadSubModule(pScrn, "i2c") ) {
 	       xf86LoaderReqSymLists(i2cSymbols,NULL);
 	       if (S3V_I2CInit(pScrn)) {
 		   CARD32 tmp = (INREG(DDC_REG));
 		   OUTREG(DDC_REG,(tmp | 0x13));
-		   xf86PrintEDID(xf86DoEDID_DDC2(pScrn->scrnIndex,ps3v->I2C));
+		   xf86SetDDCproperties(pScrn,xf86PrintEDID(
+		       xf86DoEDID_DDC2(pScrn->scrnIndex,ps3v->I2C)));
 		   OUTREG(DDC_REG,tmp);
 	       }
 	   }
        }
    }
-
+   if (ps3v->pVbe)
+       vbeFree(ps3v->pVbe);
+   
+   
    /*
     * If the driver can do gamma correction, it should call xf86SetGamma()
     * here. (from MGA, no ViRGE gamma support yet, but needed for 
@@ -917,6 +1033,33 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
             break;
          }
          ps3v->videoRamKbytes -= ps3v->MemOffScreen;
+      }
+      else if (S3_TRIO_3D_2X_SERIES(ps3v->Chipset)) {
+         switch((config1 & 0xE0) >> 5) {
+         case 0:
+            ps3v->videoRamKbytes = 8 * 1024;
+            break;
+         case 1:    /* 32 bit interface -- yuck */
+	   xf86ErrorFVerb(VERBLEV, 
+			  "	found 32 bit interface for video memory -- yuck:(\n");
+         case 2:
+            ps3v->videoRamKbytes = 4 * 1024;
+            break;
+         case 6:
+            ps3v->videoRamKbytes = 2 * 1024;
+            break;
+         }
+      }
+      else if (S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+        switch((config1 & 0xE0) >> 5) {
+        case 0:
+        case 2:
+           ps3v->videoRamKbytes = 4 * 1024;
+           break;
+        case 4:
+           ps3v->videoRamKbytes = 2 * 1024;
+           break;
+        }
       }
       else if (S3_ViRGE_GX2_SERIES(ps3v->Chipset) || S3_ViRGE_MX_SERIES(ps3v->Chipset)) {
 	  switch((config1 & 0xC0) >> 6) {
@@ -1014,6 +1157,12 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
       if (pScrn->clock[2] <= 0) pScrn->clock[2] = 100000;
       if (pScrn->clock[3] <= 0) pScrn->clock[3] = 100000;
    }
+   else if(S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+      if (pScrn->clock[0] <= 0) pScrn->clock[0] = 230000;
+      if (pScrn->clock[1] <= 0) pScrn->clock[1] = 230000;
+      if (pScrn->clock[2] <= 0) pScrn->clock[2] = 135000;
+      if (pScrn->clock[3] <= 0) pScrn->clock[3] = 135000;
+   }
    else {
       if (pScrn->clock[0] <= 0) pScrn->clock[0] = 135000;
       if (pScrn->clock[1] <= 0) pScrn->clock[1] =  95000;
@@ -1034,13 +1183,13 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
 /*cep*/
 #if 0
    if (xf86Verbosity()) {
-      ErrorF("%s %s: Ramdac speed: %d MHz",
+      xf86ErrorFVerb(VERBLEV, "%s %s: Ramdac speed: %d MHz",
 	     OFLG_ISSET(XCONFIG_DACSPEED, &vga256InfoRec.xconfigFlag) ?
 	     XCONFIG_GIVEN : XCONFIG_PROBED, vga256InfoRec.name,
 	     pScrn->clock[0] / 1000);
       if (ps3v->dacSpeedBpp != pScrn->clock[0])
-	 ErrorF("  (%d MHz for %d bpp)",ps3v->dacSpeedBpp / 1000, pScrn->bitsPerPixel);
-      ErrorF("\n");
+	 xf86ErrorFVerb(VERBLEV, "  (%d MHz for %d bpp)",ps3v->dacSpeedBpp / 1000, pScrn->bitsPerPixel);
+      xf86ErrorFVerb(VERBLEV, "\n");
    }
 #endif
 
@@ -1134,23 +1283,6 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
    }
 
    S3VUnmapMem(pScrn);
-
-   /* Set scale factors for mode timings */
-
-   if (ps3v->Chipset == S3_ViRGE_VX || S3_ViRGE_GX2_SERIES(ps3v->Chipset) || 
-       S3_ViRGE_MX_SERIES(ps3v->Chipset)){
-      ps3v->HorizScaleFactor = 1;
-      }
-   else if (pScrn->bitsPerPixel == 8){
-      ps3v->HorizScaleFactor = 1;
-      }
-   else if (pScrn->bitsPerPixel == 16){
-      ps3v->HorizScaleFactor = 2;
-      }
-   else {     
-      ps3v->HorizScaleFactor = 1;
-      }
-
 
    /* And finally set various possible option flags */
 
@@ -1349,7 +1481,15 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
 	}
 	xf86LoaderReqSymLists(ramdacSymbols, NULL);
     }
-    
+
+    if (ps3v->shadowFB) {
+	if (!xf86LoadSubModule(pScrn, "shadowfb")) {
+	    S3VFreeRec(pScrn);
+	    return FALSE;
+	}
+	xf86LoaderReqSymLists(shadowSymbols, NULL);
+    }
+   
     return TRUE;
 }
 
@@ -1478,7 +1618,7 @@ S3VSave (ScrnInfoPtr pScrn)
 
    /* First unlock extended sequencer regs */
    VGAOUT8(0x3c4, 0x08);
-   save->SR8 = VGAIN8(0x3c5);
+   save->SR08 = VGAIN8(0x3c5);
    VGAOUT8(0x3c5, 0x06); 
 
    /* Now we save all the s3 extended regs we need */
@@ -1490,8 +1630,10 @@ S3VSave (ScrnInfoPtr pScrn)
    save->CR36 = VGAIN8(vgaCRReg);
    VGAOUT8(vgaCRIndex, 0x3a);             
    save->CR3A = VGAIN8(vgaCRReg);
-   VGAOUT8(vgaCRIndex, 0x40);
-   save->CR40 = VGAIN8(vgaCRReg);
+   if (!S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+     VGAOUT8(vgaCRIndex, 0x40);
+     save->CR40 = VGAIN8(vgaCRReg);
+   }
    if (S3_ViRGE_MX_SERIES(ps3v->Chipset)) {
      VGAOUT8(vgaCRIndex, 0x41);
      save->CR41 = VGAIN8(vgaCRReg);
@@ -1581,6 +1723,12 @@ S3VSave (ScrnInfoPtr pScrn)
    save->SR15 = VGAIN8(0x3c5);
    VGAOUT8(0x3c4, 0x18);
    save->SR18 = VGAIN8(0x3c5);
+   if (S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+     VGAOUT8(0x3c4, 0x0a);
+     save->SR0A = VGAIN8(0x3c5);
+     VGAOUT8(0x3c4, 0x0F);
+     save->SR0F = VGAIN8(0x3c5);
+   }
 
    VGAOUT8(vgaCRIndex, 0x66);
    cr66 = VGAIN8(vgaCRReg);
@@ -1603,7 +1751,8 @@ S3VSave (ScrnInfoPtr pScrn)
 
    if (xf86GetVerbosity() > 1) {
       /* Debug */
-      ErrorF("MMPR regs: %08x %08x %08x %08x\n",
+      xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, VERBLEV,
+         "MMPR regs: %08x %08x %08x %08x\n",
 	     INREG(FIFO_CONTROL_REG), 
 	     INREG(MIU_CONTROL_REG), 
 	     INREG(STREAMS_TIMEOUT_REG), 
@@ -1756,8 +1905,10 @@ S3VWriteMode (ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr, S3VRegPtr restore)
    /* Other mode timing and extended regs */
    VGAOUT8(vgaCRIndex, 0x34);             
    VGAOUT8(vgaCRReg, restore->CR34);
-   VGAOUT8(vgaCRIndex, 0x40);             
-   VGAOUT8(vgaCRReg, restore->CR40);
+   if (!S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+     VGAOUT8(vgaCRIndex, 0x40);             
+     VGAOUT8(vgaCRReg, restore->CR40);
+   }
    if (S3_ViRGE_MX_SERIES(ps3v->Chipset)) {
      VGAOUT8(vgaCRIndex, 0x41);
      VGAOUT8(vgaCRReg, restore->CR41);
@@ -1838,9 +1989,15 @@ S3VWriteMode (ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr, S3VRegPtr restore)
    VGAOUT8(0x3c5, tmp | 0x23);
    VGAOUT8(0x3c5, tmp | 0x03);
    VGAOUT8(0x3c5, restore->SR15);
+   if (S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+     VGAOUT8(0x3c4, 0x0a);
+     VGAOUT8(0x3c5, restore->SR0A);
+     VGAOUT8(0x3c4, 0x0f);
+     VGAOUT8(0x3c5, restore->SR0F);
+   }
 
    VGAOUT8(0x3c4, 0x08);
-   VGAOUT8(0x3c5, restore->SR8); 
+   VGAOUT8(0x3c5, restore->SR08); 
 
 
    /* Now write out CR67 in full, possibly starting STREAMS */
@@ -1910,7 +2067,8 @@ S3VWriteMode (ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr, S3VRegPtr restore)
    VGAOUT8(vgaCRReg, cr3a);
 
    if (xf86GetVerbosity() > 1) {
-      ErrorF("\n\nViRGE driver: done restoring mode, dumping CR registers:\n\n");
+      xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, VERBLEV, 
+         "ViRGE driver: done restoring mode, dumping CR registers:\n");
       S3VPrintRegs(pScrn);
    }
    
@@ -2133,6 +2291,7 @@ S3VScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
   ScrnInfoPtr pScrn;
   S3VPtr ps3v;
   int ret;
+  
   PVERB5("	S3VScreenInit\n");
                                         /* First get the ScrnInfoRec */
   pScrn = xf86Screens[pScreen->myNum];
@@ -2150,8 +2309,6 @@ S3VScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     					/* Initialise the first mode */
   if (!S3VModeInit(pScrn, pScrn->currentMode))
     return FALSE;
-   					/* Adjust the viewport */
-  S3VAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
     
     /*
      * The next step is to setup the screen's visuals, and initialise the
@@ -2239,7 +2396,27 @@ S3VScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		"Hardware cursor initialization failed\n");
 		}
   }
-   
+
+  if (ps3v->shadowFB) {
+      RefreshAreaFuncPtr refreshArea = s3vRefreshArea;
+      
+      if(ps3v->rotate) {
+	  if (!ps3v->PointerMoved) {
+	      ps3v->PointerMoved = pScrn->PointerMoved;
+	      pScrn->PointerMoved = s3vPointerMoved;
+	  }
+	  
+	  switch(pScrn->bitsPerPixel) {
+	  case 8:	refreshArea = s3vRefreshArea8;	break;
+	  case 16:	refreshArea = s3vRefreshArea16;	break;
+	  case 24:	refreshArea = s3vRefreshArea24;	break;
+	  case 32:	refreshArea = s3vRefreshArea32;	break;
+	  }
+      }
+      
+      ShadowFBInit(pScreen, refreshArea);
+  }
+
     					/* Initialise default colourmap */
   if (!miCreateDefColormap(pScreen))
     return FALSE;
@@ -2300,10 +2477,32 @@ S3VInternalScreenInit( int scrnIndex, ScreenPtr pScreen)
   int ret = TRUE;
   ScrnInfoPtr pScrn;
   S3VPtr ps3v;
+  int width, height, displayWidth;
+  unsigned char* FBStart;
+
   					/* First get the ScrnInfoRec */
   pScrn = xf86Screens[pScreen->myNum];
 
   ps3v = S3VPTR(pScrn);
+
+  displayWidth = pScrn->displayWidth;
+  if (ps3v->rotate) {
+      height = pScrn->virtualX;
+      width = pScrn->virtualY;
+  } else {
+      width = pScrn->virtualX;
+      height = pScrn->virtualY;
+  }
+  
+  if(ps3v->shadowFB) {
+      ps3v->ShadowPitch = BitmapBytePad(pScrn->bitsPerPixel * width);
+      ps3v->ShadowPtr = xalloc(ps3v->ShadowPitch * height);
+      displayWidth = ps3v->ShadowPitch / (pScrn->bitsPerPixel >> 3);
+      FBStart = ps3v->ShadowPtr;
+  } else {
+      ps3v->ShadowPtr = NULL;
+      FBStart = ps3v->FBStart;
+  }
   
     /*
      * Call the framebuffer layer's ScreenInit function, and fill in other
@@ -2312,35 +2511,35 @@ S3VInternalScreenInit( int scrnIndex, ScreenPtr pScreen)
 
   switch (pScrn->bitsPerPixel) {
     case 8:
-	ret = cfbScreenInit(pScreen, ps3v->FBStart,
-			pScrn->virtualX, pScrn->virtualY,
-			pScrn->xDpi, pScrn->yDpi,
-			pScrn->displayWidth);
+	ret = cfbScreenInit(pScreen, FBStart,
+			    width,height,
+			    pScrn->xDpi, pScrn->yDpi,
+			    displayWidth);
 	break;
     case 16:
-	ret = cfb16ScreenInit(pScreen, ps3v->FBStart,
-			pScrn->virtualX, pScrn->virtualY,
-			pScrn->xDpi, pScrn->yDpi,
-			pScrn->displayWidth);
+	ret = cfb16ScreenInit(pScreen, FBStart,
+			      width,height,
+			      pScrn->xDpi, pScrn->yDpi,
+			      displayWidth);
 	break;
     case 24:
 	  if (pix24bpp ==24) {
-	    ret = cfb24ScreenInit(pScreen, ps3v->FBStart,
-			pScrn->virtualX, pScrn->virtualY,
-			pScrn->xDpi, pScrn->yDpi,
-			pScrn->displayWidth);
+	    ret = cfb24ScreenInit(pScreen, FBStart,
+			    width,height,
+				  pScrn->xDpi, pScrn->yDpi,
+				  displayWidth);
 	  } else {
-	    ret = cfb24_32ScreenInit(pScreen, ps3v->FBStart,
-			pScrn->virtualX, pScrn->virtualY,
-			pScrn->xDpi, pScrn->yDpi,
-			pScrn->displayWidth);
+	    ret = cfb24_32ScreenInit(pScreen, FBStart,
+				     width,height,
+				     pScrn->xDpi, pScrn->yDpi,
+				     displayWidth);
 	  	}
 	break;
     case 32:
-	ret = cfb32ScreenInit(pScreen, ps3v->FBStart,
-			pScrn->virtualX, pScrn->virtualY,
-			pScrn->xDpi, pScrn->yDpi,
-			pScrn->displayWidth);
+	ret = cfb32ScreenInit(pScreen, FBStart,
+			      width,height,
+			      pScrn->xDpi, pScrn->yDpi,
+			      displayWidth);
 	break;
     default:
 	xf86DrvMsg(scrnIndex, X_ERROR,
@@ -2386,6 +2585,26 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
     PVERB5("	S3VModeInit\n");   
 
+    /* Set scale factors for mode timings */
+
+    if (ps3v->Chipset == S3_ViRGE_VX || S3_ViRGE_GX2_SERIES(ps3v->Chipset) || 
+	S3_ViRGE_MX_SERIES(ps3v->Chipset)) {
+      ps3v->HorizScaleFactor = 1;
+    }
+    else if (pScrn->bitsPerPixel == 8) {
+      ps3v->HorizScaleFactor = 1;
+    }
+    else if (pScrn->bitsPerPixel == 16) {
+      if (S3_TRIO_3D_SERIES(ps3v->Chipset) && mode->Clock > 115000)
+	ps3v->HorizScaleFactor = 1;
+      else
+	ps3v->HorizScaleFactor = 2;
+    }
+    else {
+      ps3v->HorizScaleFactor = 1;
+    }
+
+
    /* First we adjust the horizontal timings if needed */
 
    if(ps3v->HorizScaleFactor != 1)
@@ -2415,8 +2634,12 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
    new->CR55 = VGAIN8(vgaCRReg);
    if (ps3v->hwcursor) 
      new->CR55 |= 0x10;  /* Enables X11 hw cursor mode */
-   new->CR53 = 0x08;     /* Enables MMIO */
-   new->CR31 = 0x8c;     /* Dis. 64k window, en. ENH maps */    
+   if (S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+     new->CR31 = 0x0c;               /* [trio3d] page 54 */
+   } else {
+     new->CR53 = 0x08;     /* Enables MMIO */
+     new->CR31 = 0x8c;     /* Dis. 64k window, en. ENH maps */    
+   }
 
    /* Enables S3D graphic engine and PCI disconnects */
    if(ps3v->Chipset == S3_ViRGE_VX){
@@ -2435,8 +2658,14 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
    if(pScrn->videoRam == 2048){   
       new->CR58 |= 0x02 | 0x10; 
       }
+   else if (pScrn->videoRam == 1024) {
+      new->CR58 |= 0x01 | 0x10; 
+   }
    else {
-      new->CR58 |= 0x03 | 0x10; /* 4MB window on virge, 8MB on VX */
+     if (S3_TRIO_3D_2X_SERIES(ps3v->Chipset) && pScrn->videoRam == 8192)
+       new->CR58 |= 0x07 | 0x10; /* 8MB window on Trio3D/2X */
+     else
+       new->CR58 |= 0x03 | 0x10; /* 4MB window on virge, 8MB on VX */
       } 
    if(ps3v->Chipset == S3_ViRGE_VX)
       new->CR58 |= 0x40;
@@ -2452,7 +2681,24 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
    dclk = mode->Clock;
    new->CR67 = 0x00;             /* Defaults */
-   new->SR15 = 0x03 | 0x80; 
+
+   if (!S3_TRIO_3D_SERIES(ps3v->Chipset)) 
+     new->SR15 = 0x03 | 0x80; 
+   else {
+     VGAOUT8(0x3c4, 0x15);
+     new->SR15 = VGAIN8(0x3c5);
+     VGAOUT8(0x3c4, 0x0a);
+     new->SR0A = VGAIN8(0x3c5);
+     if (ps3v->slow_dram) {
+       new->SR15 = 0x03;  /* 3 CYC MWR */
+       new->SR0A &= 0x7F;
+     } else if (ps3v->fast_dram) {
+       new->SR15 = 0x03 | 0x80; /* 2 CYC MWR */
+       new->SR0A |= 0x80;
+     } else { /* keep BIOS init defaults */
+       new->SR15 = (new->SR15 & 0x80) | 0x03;
+     }
+   }
    new->SR18 = 0x00;
    new->CR43 = 0x00;
    new->CR45 = 0x00;
@@ -2460,8 +2706,10 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
    new->CR65 = 0x00;		/* CR65_2 must be zero, doc seems to be wrong */
    new->CR54 = 0x00;
    
-   VGAOUT8(vgaCRIndex, 0x40);
-   new->CR40 = VGAIN8(vgaCRReg) & ~0x01;
+   if (!S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+     VGAOUT8(vgaCRIndex, 0x40);
+     new->CR40 = VGAIN8(vgaCRReg) & ~0x01;
+   }
 
    if (S3_ViRGE_MX_SERIES(ps3v->Chipset)) {
      /* fix problems with APM suspend/resume trashing CR90/91 */
@@ -2625,6 +2873,51 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
          new->SR12 = (ndiv & 0x1f) | ((ndiv & 0x60) << 1);
        }
    }
+   else if(S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+      new->SR0F = 0x00;
+      if (pScrn->bitsPerPixel == 8) {
+         if(dclk > 115000) {                     /* We need pixmux */
+            new->CR67 = 0x10;
+            new->SR15 |= 0x10;                   /* Set DCLK/2 bit */
+            new->SR18 = 0x80;                   /* Enable pixmux */
+        }
+      }
+      else if ((pScrn->bitsPerPixel == 16) && (pScrn->weight.green == 5)) {
+        if(dclk > 115000) {
+           new->CR67 = 0x20;
+           new->SR15 |= 0x10;
+           new->SR18 = 0x80;
+	   new->SR0F = 0x10;
+        } else {
+           new->CR67 = 0x30;                       /* 15bpp */
+        }
+      }
+      else if (pScrn->bitsPerPixel == 16) {
+        if(dclk > 115000) {
+            new->CR67 = 0x40;
+            new->SR15 |= 0x10;
+            new->SR18 = 0x80;
+	    new->SR0F = 0x10;
+        } else {
+           new->CR67 = 0x50;
+        }
+      }
+      else if (pScrn->bitsPerPixel == 24) {
+         new->CR67 = 0xd0 | 0x0c;
+	 ps3v->NeedSTREAMS = TRUE;
+         S3VInitSTREAMS(pScrn, new->STREAMS, mode);
+         new->MMPR0 = 0xc000;            /* Adjust FIFO slots */
+      }
+      else if (pScrn->bitsPerPixel == 32) {
+         new->CR67 = 0xd0 | 0x0c;
+	 ps3v->NeedSTREAMS = TRUE;
+         S3VInitSTREAMS(pScrn, new->STREAMS, mode);
+         new->MMPR0 = 0x10000;            /* Still more FIFO slots */
+	 new->SR0F = 0x10;
+      }
+      S3VCommonCalcClock(dclk, 1, 1, 31, 0, 4,
+                     230000, 460000, &new->SR13, &new->SR12);
+   }
    else {           /* Is this correct for DX/GX as well? */
       if (pScrn->bitsPerPixel == 8) {
          if(dclk > 80000) {                     /* We need pixmux */
@@ -2727,11 +3020,11 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
 
    new->CR33 = 0x20;
-   if (ps3v->Chipset == S3_ViRGE_DXGX) {
+   if (ps3v->Chipset == S3_ViRGE_DXGX || S3_TRIO_3D_SERIES(ps3v->Chipset)) {
       new->CR86 = 0x80;  /* disable DAC power saving to avoid bright left edge */
    }
    if (ps3v->Chipset == S3_ViRGE_DXGX || S3_ViRGE_GX2_SERIES(ps3v->Chipset) ||
-       S3_ViRGE_MX_SERIES(ps3v->Chipset)) {
+       S3_ViRGE_MX_SERIES(ps3v->Chipset) || S3_TRIO_3D_SERIES(ps3v->Chipset)) {
       int dbytes = pScrn->displayWidth * ((pScrn->bitsPerPixel+7)/8);
       new->CR91 =   (dbytes + 7) / 8;
       new->CR90 = (((dbytes + 7) / 8) >> 8) | 0x80;
@@ -2836,8 +3129,10 @@ S3VModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 					/* to hardware, start STREAMS if    */
 					/* needed, etc.		    	    */
    S3VWriteMode( pScrn, vganew, new );
+   					/* Adjust the viewport */
+   S3VAdjustFrame(pScrn->scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
-  return TRUE;
+   return TRUE;
 }
 
 
@@ -2884,9 +3179,9 @@ S3VCloseScreen(int scrnIndex, ScreenPtr pScreen)
 
 /* Mandatory */
 static Bool
-S3VSaveScreen(ScreenPtr pScreen, Bool unblank)
+S3VSaveScreen(ScreenPtr pScreen, int mode)
 {
-  return vgaHWSaveScreen(pScreen, unblank);
+  return vgaHWSaveScreen(pScreen, mode);
 }
 
 
@@ -2899,7 +3194,6 @@ S3VSaveScreen(ScreenPtr pScreen, Bool unblank)
 static void
 S3VInitSTREAMS(ScrnInfoPtr pScrn, unsigned int *streams, DisplayModePtr mode)
 {
-  
    if ( pScrn->bitsPerPixel == 24 ) {
                          /* data format 8.8.8 (24 bpp) */
       streams[0] = 0x06000000;
@@ -2994,6 +3288,9 @@ S3VAdjustFrame(int scrnIndex, int x, int y, int flags)
 		* (pScrn->bitsPerPixel / 8)) >> 2;
       if (pScrn->bitsPerPixel == 24) 
 	Base = Base+2 - (Base+2) % 3;
+      if (pScrn->bitsPerPixel == 16)
+	if (S3_TRIO_3D_SERIES(ps3v->Chipset) && pScrn->modes->Clock > 115000)
+	  Base &= ~1;
 
       /* Now program the start address registers */
       VGAOUT16(vgaCRIndex, (Base & 0x00FF00) | 0x0C);
@@ -3071,7 +3368,12 @@ S3VEnableMmio(ScrnInfoPtr pScrn)
    * (EE 05/04/99)
    */
   vgaHWSetStdFuncs(hwp);
-  
+  /*
+   * any access to the legacy VGA ports is done here.
+   * If legacy VGA is inaccessable the MMIO base _has_
+   * to be set correctly already and MMIO _has_ to be
+   * enabled.
+   */
   val = inb(0x3C3);               /*@@@EE*/
   outb(0x3C3,val | 0x01);
   /*
@@ -3102,6 +3404,11 @@ S3VEnableMmio(ScrnInfoPtr pScrn)
 				/* enabled, then it stays enabled. */
   outb(vgaCRReg, (ps3v->EnableMmioCR53 | 0x08) );
   outb(VGA_MISC_OUT_W,val);
+  if (S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+    outb(vgaCRIndex, 0x40);
+    val = inb(vgaCRReg);
+    outb(vgaCRReg, val | 1);  
+  }
   return;
 }
 
@@ -3125,6 +3432,12 @@ S3VDisableMmio(ScrnInfoPtr pScrn)
   outb(vgaCRIndex, 0x53);
 				/* Restore register's original state */
   outb(vgaCRReg,ps3v->EnableMmioCR53 );
+  if (S3_TRIO_3D_SERIES(ps3v->Chipset)) {
+    unsigned char val;
+    outb(vgaCRIndex, 0x40);
+    val = inb(vgaCRReg);
+    outb(vgaCRReg, val | 1);  
+  }
   return;
 }
 
@@ -3146,54 +3459,56 @@ S3VPrintRegs(ScrnInfoPtr pScrn)
        
 /* All registers */
 /* New formatted registers, matches s3rc (sort of) */
-    ErrorF("Misc Out[3CC]\n  ");
-    ErrorF("%02x\n",VGAIN8(0x3cc));
+    xf86DrvMsgVerb( pScrn->scrnIndex, X_INFO, VERBLEV, "START register dump ------------------\n");
+    xf86ErrorFVerb(VERBLEV, "Misc Out[3CC]\n  ");
+    xf86ErrorFVerb(VERBLEV, "%02x\n",VGAIN8(0x3cc));
 
-    ErrorF("\nCR[00-2f]\n  ");
+    xf86ErrorFVerb(VERBLEV, "\nCR[00-2f]\n  ");
     for(tmp1=0x0;tmp1<=0x2f;tmp1++){
 	VGAOUT8(vgaCRIndex, tmp1);
-	ErrorF("%02x ",VGAIN8(vgaCRReg));
-	if((tmp1 & 0x3) == 0x3) ErrorF(" ");
-	if((tmp1 & 0xf) == 0xf) ErrorF("\n  ");
+	xf86ErrorFVerb(VERBLEV, "%02x ",VGAIN8(vgaCRReg));
+	if((tmp1 & 0x3) == 0x3) xf86ErrorFVerb(VERBLEV, " ");
+	if((tmp1 & 0xf) == 0xf) xf86ErrorFVerb(VERBLEV, "\n  ");
     }
     
-    ErrorF("\nSR[00-27]\n  ");
+    xf86ErrorFVerb(VERBLEV, "\nSR[00-27]\n  ");
     for(tmp1=0x0;tmp1<=0x27;tmp1++){
 	VGAOUT8(0x3c4, tmp1);
-	ErrorF("%02x ",VGAIN8(0x3c5));
-	if((tmp1 & 0x3) == 0x3) ErrorF(" ");
-	if((tmp1 & 0xf) == 0xf) ErrorF("\n  ");
+	xf86ErrorFVerb(VERBLEV, "%02x ",VGAIN8(0x3c5));
+	if((tmp1 & 0x3) == 0x3) xf86ErrorFVerb(VERBLEV, " ");
+	if((tmp1 & 0xf) == 0xf) xf86ErrorFVerb(VERBLEV, "\n  ");
     }
-    ErrorF("\n"); /* odd hex number of digits... */
+    xf86ErrorFVerb(VERBLEV, "\n"); /* odd hex number of digits... */
 
-    ErrorF("\nGr Cont GR[00-0f]\n  ");
+    xf86ErrorFVerb(VERBLEV, "\nGr Cont GR[00-0f]\n  ");
     for(tmp1=0x0;tmp1<=0x0f;tmp1++){
 	VGAOUT8(0x3ce, tmp1);
-	ErrorF("%02x ",VGAIN8(0x3cf));
-	if((tmp1 & 0x3) == 0x3) ErrorF(" ");
-	if((tmp1 & 0xf) == 0xf) ErrorF("\n  ");
+	xf86ErrorFVerb(VERBLEV, "%02x ",VGAIN8(0x3cf));
+	if((tmp1 & 0x3) == 0x3) xf86ErrorFVerb(VERBLEV, " ");
+	if((tmp1 & 0xf) == 0xf) xf86ErrorFVerb(VERBLEV, "\n  ");
     }
 
-    ErrorF("\nAtt Cont AR[00-1f]\n  ");
+    xf86ErrorFVerb(VERBLEV, "\nAtt Cont AR[00-1f]\n  ");
     VGAIN8(vgaIR); /* preset AR flip-flop by reading 3DA, ignore return value */
     tmp2=VGAIN8(0x3c0) & 0x20;
     for(tmp1=0x0;tmp1<=0x1f;tmp1++){
     VGAIN8(vgaIR); /* preset AR flip-flop by reading 3DA, ignore return value */
 	VGAOUT8(0x3c0, (tmp1 & ~0x20) | tmp2);
-	ErrorF("%02x ",VGAIN8(0x3c1));
-	if((tmp1 & 0x3) == 0x3) ErrorF(" ");
-	if((tmp1 & 0xf) == 0xf) ErrorF("\n  ");
+	xf86ErrorFVerb(VERBLEV, "%02x ",VGAIN8(0x3c1));
+	if((tmp1 & 0x3) == 0x3) xf86ErrorFVerb(VERBLEV, " ");
+	if((tmp1 & 0xf) == 0xf) xf86ErrorFVerb(VERBLEV, "\n  ");
     }
 
-    ErrorF("\nCR[30-6f]\n  ");
+    xf86ErrorFVerb(VERBLEV, "\nCR[30-6f]\n  ");
     for(tmp1=0x30;tmp1<=0x6f;tmp1++){
 	VGAOUT8(vgaCRIndex, tmp1);
-	ErrorF("%02x ",VGAIN8(vgaCRReg));
-	if((tmp1 & 0x3) == 0x3) ErrorF(" ");
-	if((tmp1 & 0xf) == 0xf) ErrorF("\n  ");
+	xf86ErrorFVerb(VERBLEV, "%02x ",VGAIN8(vgaCRReg));
+	if((tmp1 & 0x3) == 0x3) xf86ErrorFVerb(VERBLEV, " ");
+	if((tmp1 & 0xf) == 0xf) xf86ErrorFVerb(VERBLEV, "\n  ");
     }
     
-    ErrorF("\n\n");
+    xf86ErrorFVerb(VERBLEV, "\n");
+    xf86DrvMsgVerb( pScrn->scrnIndex, X_INFO, VERBLEV, "END register dump --------------------\n");
 }
 
 /* this is just a debugger hook */
@@ -3252,7 +3567,7 @@ S3VDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
     srd |= 0x50;
     break;
   default:
-    ErrorF("Invalid PowerManagementMode %d passed to S3VDisplayPowerManagementSet\n", PowerManagementMode);
+    xf86ErrorFVerb(VERBLEV, "Invalid PowerManagementMode %d passed to S3VDisplayPowerManagementSet\n", PowerManagementMode);
     break;
   }
 
@@ -3280,17 +3595,20 @@ S3Vddc1Read(ScrnInfoPtr pScrn)
 static Bool
 S3Vddc1(int scrnIndex)
 {
-    S3VPtr ps3v = S3VPTR(xf86Screens[scrnIndex]);
+    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+    S3VPtr ps3v = S3VPTR(pScrn);
     CARD32 tmp;
     Bool success = FALSE;
+    xf86MonPtr pMon;
     
     /* initialize chipset */
     tmp = INREG(DDC_REG);
     OUTREG(DDC_REG,(tmp | 0x12));
     
-    if (xf86PrintEDID(
-	xf86DoEDID_DDC1(scrnIndex,vgaHWddc1SetSpeed,S3Vddc1Read)))
+    if ((pMon = xf86PrintEDID(
+	xf86DoEDID_DDC1(scrnIndex,vgaHWddc1SetSpeed,S3Vddc1Read))) != NULL)
 	success = TRUE;
+    xf86SetDDCproperties(pScrn,pMon);
 
     /* undo initialization */
     OUTREG(DDC_REG,(tmp));

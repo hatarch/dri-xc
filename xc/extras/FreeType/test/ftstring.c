@@ -2,7 +2,7 @@
 /*                                                                          */
 /*  The FreeType project -- a free and portable quality TrueType renderer.  */
 /*                                                                          */
-/*  Copyright 1996-1998 by                                                  */
+/*  Copyright 1996-1999 by                                                  */
 /*  D. Turner, R.Wilhelm, and W. Lemberg                                    */
 /*                                                                          */
 /*  ftstring: Making string text from individual glyph information.         */
@@ -28,13 +28,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "freetype.h"
 #include "common.h"  /* for Panic() and Message() only */
+#include "display.h"
+#include "freetype.h"
 
-#include "gmain.h"
 #include "gevents.h"
 #include "gdriver.h"
-#include "display.h"
+#include "gmain.h"
 
 #define  Pi         3.1415926535
 
@@ -126,7 +126,7 @@
     TT_Error  error;
 
 
-    if ( (error = TT_Set_Instance_CharSize( instance, pointSize*64 )) )
+    if ( (error = TT_Set_Instance_PointSize( instance, pointSize )) )
     {
       RestoreScreen();
       printf( "error = 0x%x\n", (int)error );
@@ -183,7 +183,7 @@
         if ( minx > z )
           minx = z;
 
-        z = x + metrics.bbox.yMax;
+        z = x + metrics.bbox.xMax;
         if ( maxx < z )
           maxx = z;
 
@@ -279,7 +279,7 @@
              execname );
     printf( "\n" );
     printf( "  -g     gray-level rendering (default: none)\n" );
-    printf( "  -r R   use resolution R dpi (default: 96 dpi)\n" );
+    printf( "  -r R   use resolution R dpi (default: 96)\n" );
     printf( "\n" );
 
     exit( EXIT_FAILURE );

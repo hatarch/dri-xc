@@ -4,7 +4,7 @@
  *
  *    TrueType Glyph Loader.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -19,6 +19,7 @@
 #define TTGLOAD_H
 
 #include "ttconfig.h"
+#include "tttypes.h"
 #include "ttobjs.h"
 
 #ifdef __cplusplus

@@ -4,6 +4,6 @@
 SRCS = VISCIItoUCS2.c main.c
 OBJS = VISCIItoUCS2.o main.o
 
-#include <xttmod.rules>
+#include <xttMod.tmpl>
 
 /* end of file */

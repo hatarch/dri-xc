@@ -28,9 +28,20 @@ from The Open Group.
  * Modifier: Takanori Tateno   FUJITSU LIMITED
  *
  */
+/* $XFree86: xc/lib/X11/lcDynamic.c,v 1.2 2000/02/12 02:54:11 dawes Exp $ */
+
+/*
+ * A dynamically loaded locale.
+ * Supports: All locale names.
+ * How: Loads $(XLOCALEDIR)/xi18n.so and forwards the request to that library.
+ * Platforms: Only those defining USE_DYNAMIC_LOADER (none known).
+ */
+
 #ifdef USE_DYNAMIC_LOADER
 #include <stdio.h>
 #include <string.h>
+#include <dlfcn.h>
+
 #include "Xlibint.h"
 
 #ifndef XLOCALEDIR
@@ -38,15 +49,6 @@ from The Open Group.
 #endif
 
 #define LCLIBNAME    "xi18n.so"
-
-extern void *dlopen();
-extern void *dlsym();
-extern int dlclose();
-extern char *dlerror();
-
-#define LAZY       1
-#define NOW        2
-#define GLOBAL     0x100
 
 XLCd
 _XlcDynamicLoader(name)

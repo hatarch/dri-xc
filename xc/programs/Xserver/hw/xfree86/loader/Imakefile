@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/loader/Imakefile,v 1.19 1999/12/28 13:47:43 robin Exp $ */
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/loader/Imakefile,v 1.21 2000/02/13 06:15:40 dawes Exp $ */
 
 
 
@@ -34,7 +34,7 @@ MODULEDEFINES = -DDEFAULT_MODULE_PATH=\"$(MODULEDIR)\"
 		-I$(SERVERSRC)/dbe -I$(SERVERSRC)/Xext \
 		-I$(SERVERSRC)/mfb -I$(SERVERSRC)/mi -I$(SERVERSRC)/include \
 		-I$(SERVERSRC)/os -I$(XINCLUDESRC) -I$(FONTINCSRC) \
-		-I$(FONTLIBSRC)/include -I$(EXTINCSRC)
+		-I$(FONTLIBSRC)/include -I$(FONTLIBSRC)/fontcache -I$(EXTINCSRC)
 
 #ifdef OS2Architecture
 SRCS1 = os2funcs.c
@@ -42,11 +42,11 @@ OBJS1 = os2funcs.o
 #endif
 
 SRCS = aoutloader.c coffloader.c $(DLSRC) elfloader.c hash.c loader.c \
-	loadmod.c loadfont.c os.c dixsym.c misym.c xf86sym.c fontsym.c \
-	extsym.c $(SRCS1)
+	loadmod.c loadfont.c loadext.c os.c dixsym.c misym.c xf86sym.c \
+	fontsym.c extsym.c $(SRCS1)
 OBJS = aoutloader.o coffloader.o $(DLOBJ) elfloader.o hash.o loader.o \
-	loadmod.o loadfont.o os.o dixsym.o misym.o xf86sym.o fontsym.o \
-	extsym.o $(OBJS1)
+	loadmod.o loadfont.o loadext.o os.o dixsym.o misym.o xf86sym.o \
+	fontsym.o extsym.o $(OBJS1)
 
 NormalAsmObjectRule()
 

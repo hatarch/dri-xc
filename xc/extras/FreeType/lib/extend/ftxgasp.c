@@ -4,7 +4,7 @@
  *
  *    Gasp table support API extension body
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -27,6 +27,7 @@
 #include "tttables.h"
 
 
+  EXPORT_FUNC
   TT_Error  TT_Get_Face_Gasp_Flags( TT_Face    face,
                                     TT_UShort  point_size,
                                     TT_Bool*   grid_fit,

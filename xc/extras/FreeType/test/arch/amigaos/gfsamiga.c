@@ -5,7 +5,7 @@
  *  This is the driver for fullscreen Amiga display, used by the
  *  graphics utility of the FreeType test suite.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -18,8 +18,8 @@
 
 /* standard includes */
 
-#include <stdlib.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 /* AmigaOS includes */
 
@@ -47,8 +47,8 @@
 /* FreeType includes */
 
 #include "gdriver.h"
-#include "gmain.h"
 #include "gevents.h"
+#include "gmain.h"
 
 /* some screen definitions */
 

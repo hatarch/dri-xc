@@ -4,7 +4,7 @@
  *
  *    Glyph Widths (and Heights) fast retrieval extension
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -87,7 +87,11 @@
 
     Bool      zero_loaded = 0;
 
+#ifndef TT_HUGE_PTR
     PStorage  locations;
+#else
+    Storage TT_HUGE_PTR * locations;
+#endif
     TT_BBox   bbox;
 
 
@@ -96,14 +100,14 @@
 
     if ( last_glyph >= faze->numGlyphs ||
          first_glyph > last_glyph      )
-      return TT_Err_Bad_Argument;
+      return TT_Err_Invalid_Argument;
 
     /* find "glyf" table */
     table = TT_LookUp_Table( faze, TTAG_glyf );
     if ( table < 0 )
     {
       PERROR(( "ERROR: there is no glyph table in this font file!\n" ));
-      return TT_Err_Table_Missing;
+      return TT_Err_Glyf_Table_Missing;
     }
     glyf_offset = faze->dirTables[table].Offset;
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86pciBus.h,v 3.2 1999/12/06 03:52:41 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86pciBus.h,v 3.4 2000/02/12 23:59:10 eich Exp $ */
 
 #ifndef _XF86_PCI_BUS_H
 #define _XF86_PCI_BUS_H
@@ -12,10 +12,15 @@ typedef struct {
 } pciSave, *pciSavePtr;
 
 typedef void (*SetBitsProcPtr)(PCITAG, int, CARD32, CARD32);
+typedef void (*WriteProcPtr)(PCITAG, int, CARD32);
 
 typedef struct {
     PCITAG tag;
+#ifdef notanymore
     SetBitsProcPtr func;
+#endif
+    WriteProcPtr func;
+    CARD32 ctrl;
 } pciArg;
 
 typedef struct pci_io {
@@ -51,6 +56,8 @@ void PciBusStateEnter(void);
 void PciStateLeave(void);
 void PciBusStateLeave(void);
 resPtr ResourceBrokerInitPci(resPtr *osRes);
+void pciConvertRange2Host(int entityIndex, resRange *pRange);
+void isaConvertRange2Host(resRange *pRange);
 
 extern pciAccPtr * xf86PciAccInfo;
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.c,v 1.33 1999/12/27 00:39:52 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.c,v 1.36 2000/02/21 19:23:15 dawes Exp $ */
 
 /*
  *
@@ -621,12 +621,15 @@ vgaHWBlankScreen(ScrnInfoPtr pScrn, Bool on)
  */
 
 Bool
-vgaHWSaveScreen(ScreenPtr pScreen, Bool on)
+vgaHWSaveScreen(ScreenPtr pScreen, int mode)
 {
    ScrnInfoPtr pScrn = NULL;
+   Bool on;
 
    if (pScreen != NULL)
       pScrn = xf86Screens[pScreen->myNum];
+
+   on = xf86IsUnblank(mode);
 
    if (on)
       SetTimeSinceLastInputEvent();
@@ -1655,6 +1658,9 @@ vgaHWFreeHWRec(ScrnInfoPtr scrp)
     if (vgaHWPrivateIndex >= 0) {
 	vgaHWPtr hwp = VGAHWPTR(scrp);
 
+	if (!hwp)
+	    return;
+
 	xfree(hwp->FontInfo1);
 	xfree(hwp->FontInfo2);
 	xfree(hwp->TextInfo);
@@ -1892,3 +1898,4 @@ vgaHWddc1SetSpeed(ScrnInfoPtr pScrn, xf86ddcSpeed speed)
 	break;
     }
 }
+

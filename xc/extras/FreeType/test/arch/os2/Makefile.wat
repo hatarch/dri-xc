@@ -35,19 +35,16 @@ GPMDRIVER = $(ARCH)\gpm_os2.obj
 GPMDRIVER_SRC = $(ARCH)\gpm_os2.c
 GPMDRIVER_DEF = $(ARCH)\gpm_os2.def
 
-DISPLAYSRC = display.c
-
-SRC = gmain.c display.c &
+SRC = gmain.c display.c blitter.c &
       fttimer.c ftview.c ftlint.c ftzoom.c ftdump.c ftstring.c &
+      ftstrpnm.c ftsbit.c ftmetric.c ftstrtto.c &
       $(GPMDRIVER_SRC) $(GFSDRIVER_SRC)
 
-GFSOBJ = gmain.obj $(GFSDRIVER)
-GPMOBJ = gmain.obj $(GPMDRIVER)
+GFSOBJ = gmain.obj $(GFSDRIVER) blitter.obj display.obj
+GPMOBJ = gmain.obj $(GPMDRIVER) blitter.obj display.obj
 
 PM = $(LIBFILE) $(GPMOBJ) common.obj
 FS = $(LIBFILE) $(GFSOBJ) common.obj
-
-DISP = display.obj
 
 
 # graphics utility and test driver
@@ -57,7 +54,11 @@ EXEFILES = ftview.exe ftviewfs.exe &
            ftlint.exe &
            ftdump.exe &
            ftstring.exe ftstrfs.exe &
-           ftzoom.exe ftzoomfs.exe
+           ftzoom.exe ftzoomfs.exe &
+           ftstrpnm.exe &
+           ftsbit.exe &
+           ftmetric.exe &
+           ftstrtto.exe ftstrtfs.exe
 
 
 all: freetype $(EXEFILES)
@@ -95,19 +96,19 @@ ftzoom.exe : ftzoom.obj $(LIBFILE) $(PM) $(GPMDRIVER_DEF)
   $(CC) $(CCFLAGS) -l=os2v2_pm $(PM) $[*.c /fe=$[*.exe
 
 ftzoomfs.exe : ftzoom.obj $(LIBFILE) $(FS)
-  $(CC) $(CCFLAGS) $(FS) $[@ /fe=$^*.exe
+  $(CC) $(CCFLAGS) $(FS) $[@ /fe=ftzoomfs.exe
 
-ftview.exe : ftview.obj $(LIBFILE) $(PM) $(DISP) $(GPMDRIVER_DEF)
-  $(CC) $(CCFLAGS) -l=os2v2_pm $(PM) $(DISP) $[*.c /fe=$[*.exe
+ftview.exe : ftview.obj $(LIBFILE) $(PM) $(GPMDRIVER_DEF)
+  $(CC) $(CCFLAGS) -l=os2v2_pm $(PM) $[*.c /fe=$[*.exe
 
-ftviewfs.exe : ftview.obj $(LIBFILE) $(FS) $(DISP)
-  $(CC) $(CCFLAGS) $(FS) $(DISP) $[*.c /fe=ftviewfs.exe
+ftviewfs.exe : ftview.obj $(LIBFILE) $(FS)
+  $(CC) $(CCFLAGS) $(FS) $[*.c /fe=ftviewfs.exe
 
 ftstring.exe : ftstring.obj $(LIBFILE) $(PM) $(GPMDRIVER_DEF)
-  $(CC) $(CCFLAGS) -l=os2v2_pm $(PM) $(DISP) $[*.c /fe=$[*.exe 
+  $(CC) $(CCFLAGS) -l=os2v2_pm $(PM) $[*.c /fe=$[*.exe 
 
-ftstrfs.exe : ftstring.obj $(LIBFILE) $(FS) $(DISP)
-  $(CC) $(CCFLAGS) $(FS) $(DISP) $[*.c /fe=ftstrfs.exe
+ftstrfs.exe : ftstring.obj $(LIBFILE) $(FS)
+  $(CC) $(CCFLAGS) $(FS) $[*.c /fe=ftstrfs.exe
 
 fttimer.exe: fttimer.obj $(LIBFILE) $(PM) $(GPMDRIVER_DEF)
   $(CC) $(CCFLAGS) -l=os2v2_pm $(PM) $[*.c /fe=$[*.exe
@@ -120,6 +121,22 @@ ftlint.exe: ftlint.obj $(LIBFILE)
 
 ftdump.exe: ftdump.obj $(LIBFILE)
   $(CC) $(CCFLAGS) $(LIBFILE) common.obj $[*.c /fe=$[*.exe
+
+ftstrpnm.exe: ftstrpnm.obj $(LIBFILE)
+  $(CC) $(CCFLAGS) $(LIBFILE) common.obj $[*.c /fe=$[*.exe
+
+ftsbit.exe: ftsbit.obj $(LIBFILE)
+  $(CC) $(CCFLAGS) $(LIBFILE) common.obj $[*.c /fe=$[*.exe
+
+ftmetric.exe: ftmetric.obj $(LIBFILE)
+  $(CC) $(CCFLAGS) $(LIBFILE) common.obj $[*.c /fe=$[*.exe
+
+ftstrtto.exe : ftstrtto.obj arabic.obj $(LIBFILE) $(PM) $(GPMDRIVER_DEF)
+  $(CC) $(CCFLAGS) -l=os2v2_pm $(PM) $[*.c /fe=$[*.exe 
+
+ftstrtfs.exe : ftstrtto.obj arabic.obj $(LIBFILE) $(FS)
+  $(CC) $(CCFLAGS) $(FS) $[*.c /fe=ftstrtfs.exe
+
 
 clean: .symbolic
   @-erase *.obj

@@ -23,7 +23,7 @@
  * SOFTWARE.
  *
 */
-/* $XFree86: xc/lib/X11/lcFile.c,v 3.17 1999/05/09 10:50:39 dawes Exp $ */
+/* $XFree86: xc/lib/X11/lcFile.c,v 3.18 2000/01/29 18:58:17 dawes Exp $ */
 
 #include <stdio.h>
 #include <ctype.h>
@@ -312,7 +312,7 @@ _XlcResolveLocaleName(lc_name, pub)
     char *dst;
     int i, n, sinamelen;
     char *args[NUM_LOCALEDIR];
-    static char locale_alias[] = LOCALE_ALIAS;
+    static const char locale_alias[] = LOCALE_ALIAS;
     char *tmp_siname;
 
     xlocaledir (dir, PATH_MAX);

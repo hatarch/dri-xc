@@ -17,15 +17,18 @@ ttf2tfm and  ttf2pk), and  the second  maps from the  raw TeX  font to
 another  (virtual)  TeX  font   providing  all  kerning  and  ligature
 information needed by TeX.
 
-We somethimes refer to this first map as the `input' or `raw' map, and
+We sometimes refer to this first  map as the `input' or `raw' map, and
 to the second as the `output' or `virtual' map.
 
 This two  stage mapping  has the  advantage that one  raw font  can be
 accessed with various TeX encodings  (e.g. T1 and OT1) via the virtual
 font mechanism, and just one PK file is necessary.
 
-For CJK fonts, a different mechanism is provided (see section "Subfont
-definition files" below).
+For CJK fonts, a different mechanism is provided (see section `Subfont
+definition   files'   below).    Additionally,  rotated   glyphs   for
+pseudo-vertical writing  are supported -- if  possible, vertical glyph
+presentation forms are used from the font's GSUB table.
+
 
 
 ttf2tfm
@@ -40,6 +43,8 @@ Options (default values are given in brackets):
 -c REAL             use REAL for height of small caps made with -V [0.8]
 -e REAL             widen (extend) characters by a factor of REAL [1.0]
 -E INT              select INT as the TTF encoding ID [1]
+-f INT              select INT as the font index in a TTC [0]
+-l                  create 1st/2nd byte ligatures in subfonts
 -n                  use PS names of TrueType font
 -N                  use only PS names and no cmap
 -O                  use octal for all character codes in the vpl file
@@ -54,6 +59,8 @@ Options (default values are given in brackets):
 -u                  output only characters from encodings, nothing extra
 -v FILE[.vpl]       make a VPL file for conversion to VF
 -V SCFILE[.vpl]     like -v, but synthesize smallcaps as lowercase
+-x                  rotate subfont glyphs by 90 degrees
+-y REAL             move rotated glyphs down by a factor of REAL [0.25]
 --help              print this message and exit
 --version           print version number and exit
 
@@ -66,8 +73,8 @@ concentrate on the differences between afm2tfm and ttf2tfm.
 cmaps
 -----
 
-Contrary  to Type  1  PostScript fonts  (but  similar to  the new  CID
-PostScript font format), most TrueType fonts have more than one native
+Contrary to Type 1 PostScript  fonts (but similar to the new CID-keyed
+PostScript  fonts), most  TrueType  fonts have  more  than one  native
 mapping table, also called `cmap', which maps the (internal) TTF glyph
 indices to the (external) TTF  character codes.  Common examples are a
 mapping table to Unicode  encoded character positions and the standard
@@ -180,13 +187,13 @@ You must  specify the encoding vectors  from the TrueType  font to the
 raw TeX font and from the raw TeX font to the virtual TeX font exactly
 as  with afm2tfm,  but  you  have more  possibilities  to address  the
 character  codes.  [With `encoding  vector' a  mapping table  with 256
-entries  in  form of  a  PostScript vector  ist  meant;  see the  file
-T1-WGL4.enc of this  package for an example.]  With  afm2tfm, you must
+entries  in  form  of a  PostScript  vector  is  meant; see  the  file
+`T1-WGL4.enc' of this package for an example.]  With afm2tfm, you must
 access each glyph with its  Adobe glyph name, e.g.  `/quotedsingle' or
 `/Acircumflex'.  This has been extended with ttf2tfm; now you can (and
 sometimes must)  access the code  points and/or glyphs  directly using
-the  following syntax  for the  specifying the  character  position in
-decimal,   octal,  or  hexadecimal   notation:  `/.c<decimal-number>',
+the following syntax for specifying the character position in decimal,
+octal,     or     hexadecimal     notation:     `/.c<decimal-number>',
 `/.c0<octal-number>',   or   `/.c0x<hexadecimal-number>'.    Examples:
 `/.c72', `/.c0646', `/.c0x48'.  To  access a glyph index directly, use
 the  character `g'  instead of  `c' in  the just  introduced notation.
@@ -207,9 +214,9 @@ should have `.rpl' as extension, using the `-R' option.  The syntax is
 simple:  Each  line  contains  a  pair  `old-glyphname  new-glyphname'
 separated by  whitespace (without  the quotation marks).   The percent
 sign starts a  line comment; you can continue a  line with a backslash
-as the last  character.  An example for a  replacement file is VPS.rpl
-(to be used in conjunction  with ET5.enc for Vietnamese) which is part
-of this package.
+as the last character.  An example for a replacement file is `VPS.rpl'
+(to be  used in  conjunction with `ET5.enc'  for Vietnamese)  which is
+part of this package.
 
 The `-r' and `-R' switches are  ignored for subfonts or if no encoding
 tables are specified.  For ttf2pk, the corresponding option to `-R' is
@@ -217,18 +224,18 @@ tables are specified.  For ttf2pk, the corresponding option to `-R' is
 old_glyphname=newglyphname in ttfonts.map.
 
 For pid/eid pairs  (1,0) and (3,1), both ttf2tfm  and ttf2pk recognize
-built-in default Adobe glyph names; the former follows the names given
-in Appendix  E of  the book `Inside  Macintosh', volume 6,  the latter
-uses the  names given in  the TrueType Specification (WGL4,  a Unicode
-subset).  Note that Adobe glyph  names are not unique and do sometimes
-differ: e.g. many PS fonts have  the glyph `mu', whereas this glyph is
-called `mu1' in the WGL4 character set to distinguish it from the real
-Greek letter mu.  You can find those mapping tables in the source code
-file ttfenc.c.
+built-in default Adobe glyph names;  the former pair follows the names
+given  in Appendix E  of the  book `Inside  Macintosh', volume  6, the
+latter uses  the names  given in the  TrueType Specification  (WGL4, a
+Unicode subset).   Note that Adobe glyph  names are not  unique and do
+sometimes differ:  E.g., many  PS fonts have  the glyph  `mu', whereas
+this glyph is called `mu1' in the WGL4 character set to distinguish it
+from the real  Greek letter mu.  You can find  those mapping tables in
+the source code file `ttfenc.c'.
 
 On the other hand, the switches `-n' and `-N' make ttf2tfm read in and
 use the  PostScript names in the  TrueType font itself  (stored in the
-`post' table) instead of the default Adobe glyph names.
+font's `post' table) instead of the default Adobe glyph names.
 
 If you  don't select an  input encoding, the  first 256 glyphs  of the
 TrueType font with  a valid entry in the selected  cmap will be mapped
@@ -272,6 +279,31 @@ and the following newline character will be removed.
 
 ttf2tfm  returns  0 on  success  and 1  on  error;  warning and  error
 messages are written to standard error.
+
+
+other options
+-------------
+
+You can select  the font in a TrueType  font collection (which usually
+has  the  extension  `.ttc')  with  `-f';  the  default  value,  zero,
+specifies  the first  font.  For  fonts not  being a  collection, this
+parameter is ignored.
+
+The  option `-l' makes  ttf2tfm create  ligatures in  subfonts between
+first and second bytes of  all the original character codes.  Example:
+Character code  0xABCD maps to  character position 123 in  subfont 45.
+Then a ligature in subfont  45 between position 0xAB and 0xCD pointing
+to character  123 will  be produced.  The  fonts of the  Korean HLaTeX
+package use this feature.
+
+To produce  glyphs rotated by 90 degrees  counter-clockwise, use `-x'.
+If the  font contains  a GSUB table  (with feature `vert')  to specify
+vertical glyph  presentation forms, both  ttf2pk and ttf2tfm  will use
+it.  This  will work  only in subfont  mode.  The y-offset  of rotated
+glyphs can be specified with  the `-y' option; its parameter gives the
+fractional amount of shifting downwards  (the unit is one EM).  If not
+specified, a value of 0.25 (em) is used.
+
 
 
 ttf2pk
@@ -338,6 +370,8 @@ corresponding ttfonts.map entries:
         -n        PS=Yes
         -N        PS=Only
         -R        Replacement
+        -x        Rotate=Yes
+        -y        Y-Offset
 
 Single replacement glyph  names given to ttf2tfm with  the `-r' switch
 are directly specified with old-glyphname=new-glyphname.  For subfonts
@@ -359,10 +393,9 @@ line is found,  otherwise the programs exits with  error code 2.  Thus
 you  can use  any character  invalid in  a TeX  font name  to  start a
 comment line.
 
-In both ttfonts.map  and encoding files, you can use  `\' as the final
-character of  a line to  indicate that the  input is continued  on the
-next line.  The backslash and  the following newline character will be
-removed.
+In both ttfonts.map and encoding files, use `\' as the final character
+of a  line to indicate that the  input is continued on  the next line.
+The backslash and the following newline character will be removed.
 
 ttf2pk will abort if it can't  find and read the TeX font metrics file
 of the given TeX font name.
@@ -411,7 +444,7 @@ Example:
 
   assigns to  the code  positions 10,  11, 12, and  13 of  the subfont
   having the  infix `03' the  character codes 0x2349,  0x2345, 0x2346,
-  and 0x2347 respectively.
+  and 0x2347, respectively.
 
 The SFD files  in the distribution are customized  for the CJK package
 for LaTeX.
@@ -448,11 +481,13 @@ Example:
 Some notes on file searching
 ============================
 
-Both ttf2pk  and ttf2tfm use  either the kpathsea or  emtexdir library
-for searching  files (the latter  will work only on  operating systems
-which have an MS-DOSish background, i.e. MS-DOS, OS/2, Windows).
+Both ttf2pk and  ttf2tfm use either the kpathsea,  emtexdir, or MiKTeX
+library  for searching  files (emtexdir  will work  only  on operating
+systems  which  have  an  MS-DOSish background,  i.e.   MS-DOS,  OS/2,
+Windows; MiKTeX is specific to MS Windows).
 
-During compilation, you have to define HAVE_KPATHSEA or HAVE_EMTEXDIR.
+During compilation, you have to define HAVE_KPATHSEA, HAVE_EMTEXDIR,
+or MIKTEX to activate the specific file search code.
 
 As  a last  resort, both  programs can  be compiled  without  a search
 library; the searched  files must be then in  the current directory or
@@ -464,7 +499,7 @@ kpathsea
 --------
 
 Please note  that older  versions of kpathsea  (<3.2) have  no special
-means to seach  for TrueType fonts and related files,  thus we use the
+means to search for TrueType fonts  and related files, thus we use the
 paths for PostScript related stuff.  The actual version of kpathsea is
 displayed  on screen if  you call  either ttf2pk  or ttf2tfm  with the
 `--version' command line switch.
@@ -516,6 +551,27 @@ The default TDS location for the files in the data subdirectory is
 or set the variable TTF2PKINPUTS to $TEXMF/ttf2tfm  for newer kpathsea
 versions)
 
+Here  is the  proper command  to find  out to  which value  a kpathsea
+variable is set (we use  `TTFONTS' as an example).  This is especially
+useful if  a variable  isn't set in  texmf.cnf or in  the environment,
+thus  pointing to  the  default  value which  is  hard-coded into  the
+kpathsea library.
+
+  % kpsewhich --progname=ttf2tfm --expand-var='$TTFONTS'
+
+We  select the  program  name also  since  it is  possible to  specify
+variables  which are searched  only for  a certain  program --  in our
+example it would be `TTFONTS.ttf2tfm'.
+
+A similar but not identical method is to say
+
+  % kpsewhich --progname=ttf2tfm --show-path='truetype fonts'
+
+[A  full list of  format types  can be  obtained by  saying `kpsewhich
+--help' on the command line  prompt.]  This is exactly the how ttf2tfm
+(and ttf2pk) search for files;  the disadvantage is that all variables
+are expanded which can cause very long string.
+
 
 emtexdir
 --------
@@ -542,6 +598,115 @@ searched.  Example:
   TTFONTS=c:\fonts\truetype!!;d:\myfonts\truetype!
 
 Constructions like `c:\fonts!!\truetype' aren't possible.
+
+
+MiKTeX
+------
+
+Both  ttf2tfm  and ttf2pk  have  been  fully  integrated into  MiKTeX.
+Please refer to  the documentation of MiKTeX for  more details on file
+searching.
+
+
+
+A full example
+==============
+
+Here an example how to handle the font `verdana.ttf' and its variants.
+
+
+1. Construct the font name
+--------------------------
+
+  [This is  the most complicated part --  in case you are  too lazy to
+  construct font names compliant  to TeX's `fontname' scheme, just use
+  your own names.]
+
+  Using the `ftdump' utility (which  is part of FreeType) you can find
+  out the  PostScript name of the  specific TTF which  is probably the
+  best  choice  to adapt  TrueType  fonts  to the  PostScript-oriented
+  `fontname' scheme.
+
+  In our example, the PostScript name is `Verdana'.
+
+  `fontname' uses the scheme
+
+    S TT W [V...] [N] [E] [DD]
+
+  as documented in `fontname.texi' resp. `fontname.dvi'.  Now you have
+  to check the various mapping files:
+
+     S: supplier.map: `j'  for `Microsoft'
+    TT: typeface.map: `vn' for `Verdana'
+     W: weight.map:   `r'  for `Regular Roman',
+                      `b'  for `bold'
+     V,
+     N: variant.map:  `8r' for the raw base font
+                      `8t' for the virtual font
+                           (i.e., LaTeX's T1 encoding)
+                      [additionally an inserted `c' for small caps,
+                       `o' for slanted (`oblique'), or `i' for italic
+                       fonts]
+
+  Here the standard combinations:
+
+    `jvnr8r' for the default base font.
+      `jvnr8t'  for the virtual default font.
+      `jvnrc8t' for the virtual font with small caps. [As you can see,
+                no additional raw font is needed.]
+    `jvnro8r' for the slanted base font.
+      `jvnro8t' for the virtual slanted font.
+
+  The corresponding variants are:
+
+    bold:            verdanab.ttf -> jvnb{8r,8t}
+      small caps:                    jvnbc8t
+      slanted:                       jvnbo{8r,8t}
+    italic:          verdanai.ttf -> jvni{8r,8t}
+    bold and italic: verdanaz.ttf -> jvnbi{8r,8t}
+
+
+2. Font definition files
+------------------------
+
+  The FD file should be called  `t1jvn.fd' (as you can see, this is T1
+  encoding).  It  is very  similar to `t1ptm.fd',  part of  the PSNFSS
+  package (which  can be  found in almost  all TeX  distributions).  A
+  `verdana.sty' file can also be modeled after `times.sty'.
+
+
+3. Calling ttf2tfm
+------------------
+
+  To make the  example simpler, we use `T1-WGL4.enc'  for both the raw
+  and  the  virtual encoding.   This  should  be  sufficient for  most
+  TrueType  fonts mapped to  T1 encoding.   Other packages  may define
+  other encodings  (e.g. the `t2' package available  from CTAN defines
+  mapping files for Cyrillic encodings) -- it may also be necessary to
+  use the `-n' or `-N' switch together with replacement glyph names to
+  access all glyph names in the TrueType font.
+
+  To create `jvnr8r' and `jvnr8t', just call
+
+    ttf2tfm verdana -T T1-WGL4 -v jvnr8t jvnr8r
+    vptovf jvnr8t
+
+  For `jvnrc8t', do
+
+    ttf2tfm verdana -T T1-WGL4 -V jvnrc8t jvnr8r
+    vptovf jvnrc8t
+
+  Note  that almost  always some  warnings will  appear  about missing
+  glyphs.
+
+  The last line  written to stdout by ttf2tfm is  a suitable entry for
+  ttfonts.map --  since ttf2pk doesn't care about  virtual fonts, both
+  calls below produce the same.
+
+  Now  just  repeat this  procedure.   For  slanted  fonts you  should
+  additionally use the switch `-s 0.176' (of course you can change the
+  slanting amount to make it fit your needs).
+
 
 
 Problems

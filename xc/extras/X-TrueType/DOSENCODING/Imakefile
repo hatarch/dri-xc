@@ -4,6 +4,6 @@
 SRCS = DOSENCODINGtoUCS2.c main.c
 OBJS = DOSENCODINGtoUCS2.o main.o
 
-#include <xttmod.rules>
+#include <xttMod.tmpl>
 
 /* end of file */

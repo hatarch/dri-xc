@@ -7,7 +7,7 @@
 
 1.  Introduction
 
-With the release of XFree86 version 3.9.16, the Chips and Technologies driver
+With the release of XFree86 version 3.9.18, the Chips and Technologies driver
 has been extensively rewritten and contains many new features.  This driver
 must be considered work in progress, and those users wanting stability are
 encouraged to use the older XFree86 3.3.x versions. However this version of
@@ -788,7 +788,7 @@ cause damage.
 
                         startx -- -depth 24 -fbbpp 32   8-8-8 RGB truecolor
 
-            however as XFree86 version 3.9.16 allows 32bpp pixmaps to be used
+            however as XFree86 version 3.9.18 allows 32bpp pixmaps to be used
             with framebuffers operating in 24bpp, this mode of operating will
             cost performance for no gain in functionality.
 
@@ -861,4 +861,4 @@ bugs and extensively testing this server.
      Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/chips.sgml,v 3.29 1999/08/28 11:18:16 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.chips,v 3.27 1999/08/28 11:22:55 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.chips,v 3.28 2000/02/21 22:44:37 dawes Exp $

@@ -1,5 +1,5 @@
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86DoScanPci.c,v 1.6 1999/06/20 05:23:29 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86DoScanPci.c,v 1.10 2000/02/21 20:34:30 dawes Exp $ */
 /*
  * finish setting up the server
  * call the functions from the scanpci module
@@ -19,19 +19,19 @@
 #include "xf86.h"
 #include "xf86Priv.h"
 #include "xf86Pci.h"
-#define DECLARE_CARD_DATASTRUCTURES TRUE
+#define DECLARE_CARD_DATASTRUCTURES
 #include "xf86PciInfo.h"
+#include "xf86ScanPci.h"
 
-static void (*xf86ScanPciFunc)(int);
-
-void xf86DisplayPCICardInfo(int);
 
 void DoScanPci(int argc, char **argv, int i)
 {
   int j,skip,globalVerbose,scanpciVerbose;
+  void (*xf86ScanPciFunc)(int);
+  void (*DataSetupFunc)(SymTabPtr *, pciVendorDeviceInfo **,
+			pciVendorCardInfo **);
 #ifdef XFree86LOADER
   int errmaj, errmin;
-  char *name;
 #endif
 
   /*
@@ -71,36 +71,24 @@ void DoScanPci(int argc, char **argv, int i)
   /* Tell the loader the default module search path */
   LoaderSetPath(xf86ModulePath);
 
-
-  /* Normalise the module name */
-  name = xf86NormalizeName("scanpci");
-
-  if (!LoadModule(name, NULL, NULL, NULL, NULL, NULL,
+  if (!LoadModule("scanpci", NULL, NULL, NULL, NULL, NULL,
                   &errmaj, &errmin)) {
-    LoaderErrorMsg(NULL, name, errmaj, errmin);
+    LoaderErrorMsg(NULL, "scanpci", errmaj, errmin);
     exit(1);
   }
   if (LoaderCheckUnresolved(LD_RESOLV_IFDONE)) {
       /* For now, just a warning */
       xf86Msg(X_WARNING, "Some symbols could not be resolved!\n");
   }
-  xf86ScanPciFunc = (void (*)(int))LoaderSymbol("xf86DisplayPCICardInfo");
-  /*
-   * we need to get the pointer to the pci data structures initialized
-   */
-  xf86PCIVendorInfo = 
-    (pciVendorDeviceInfo*)LoaderSymbol("xf86PCIVendorInfoData");
-  xf86PCIVendorNameInfo = 
-    (SymTabPtr)LoaderSymbol("xf86PCIVendorNameInfoData");
-  xf86PCICardInfo = 
-    (pciVendorCardInfo*)LoaderSymbol("xf86PCICardInfoData");
+  xf86ScanPciFunc = LoaderSymbol("xf86DisplayPCICardInfo");
+  DataSetupFunc = LoaderSymbol("xf86SetupScanPci");
 #else
   xf86ScanPciFunc = xf86DisplayPCICardInfo;
-  xf86PCIVendorNameInfo = xf86PCIVendorNameInfoData;
-  xf86PCIVendorInfo = xf86PCIVendorInfoData;
-  xf86PCICardInfo = xf86PCICardInfoData;
+  DataSetupFunc = xf86SetupScanPci;
 #endif
 
+  (*DataSetupFunc)(&xf86PCIVendorNameInfo, &xf86PCIVendorInfo,
+		    &xf86PCICardInfo);
   (*xf86ScanPciFunc)(scanpciVerbose);
 
   /*

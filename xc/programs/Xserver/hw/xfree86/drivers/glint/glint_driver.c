@@ -27,7 +27,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen and
  * Siemens Nixdorf Informationssysteme
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.53 1999/12/08 06:10:09 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.66 2000/02/21 19:23:01 dawes Exp $ */
 /* $PI: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.37 1999/07/02 18:38:31 faith Exp $ */
 
 #define PSZ 8
@@ -55,6 +55,7 @@
 #include "xf86Resources.h"
 #include "xf86int10.h"
 
+#include "compiler.h"
 #include "mipointer.h"
 
 #include "mibstore.h"
@@ -87,6 +88,7 @@
 # define TRACE(str)
 #endif
 
+static OptionInfoPtr	GLINTAvailableOptions(int chipid, int busid);
 static void	GLINTIdentify(int flags);
 static Bool	GLINTProbe(DriverPtr drv, int flags);
 static Bool	GLINTPreInit(ScrnInfoPtr pScrn, int flags);
@@ -96,7 +98,7 @@ static Bool	GLINTEnterVT(int scrnIndex, int flags);
 static Bool	GLINTEnterVTFBDev(int scrnIndex, int flags);
 static void	GLINTLeaveVT(int scrnIndex, int flags);
 static Bool	GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen);
-static Bool	GLINTSaveScreen(ScreenPtr pScreen, Bool unblank);
+static Bool	GLINTSaveScreen(ScreenPtr pScreen, int mode);
 
 /* Required if the driver supports mode switching */
 static Bool	GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
@@ -145,6 +147,7 @@ DriverRec GLINT = {
 #endif
     GLINTIdentify,
     GLINTProbe,
+    GLINTAvailableOptions,
     NULL,
     0
 };
@@ -322,13 +325,18 @@ static const char *fbdevHWSymbols[] = {
 	"fbdevHWRestore",
 	"fbdevHWModeInit",
 	"fbdevHWSave",
-
 	"fbdevHWUnmapMMIO",
 	"fbdevHWUnmapVidmem",
 	"fbdevHWMapMMIO",
 	"fbdevHWMapVidmem",
 	
 	NULL
+};
+
+static const char *int10Symbols[] = {
+    "xf86FreeInt10",
+    "xf86InitInt10",
+    NULL
 };
 
 #ifdef XF86DRI
@@ -388,7 +396,7 @@ glintSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	xf86AddDriver(&GLINT, module, 0);
 	LoaderRefSymLists(vgahwSymbols, fbSymbols, ddcSymbols, i2cSymbols,
 			  xaaSymbols, xf8_32bppSymbols,
-			  shadowSymbols, fbdevHWSymbols,
+			  shadowSymbols, fbdevHWSymbols, int10Symbols,
 #ifdef XF86DRI
 			  drmSymbols, driSymbols,
 #endif
@@ -570,6 +578,12 @@ GLINTIdentify(int flags)
     xf86PrintChipsets(GLINT_NAME, "driver for 3Dlabs chipsets", GLINTChipsets);
 }
 
+static
+OptionInfoPtr
+GLINTAvailableOptions(int chipid, int busid)
+{
+    return GLINTOptions;
+}
 
 /* Mandatory */
 static Bool
@@ -608,6 +622,9 @@ GLINTProbe(DriverPtr drv, int flags)
      * is relevant, i.e., which has no driver specified or has THIS driver
      * specified.
      */
+
+    if (flags & PROBE_DETECTISA) return FALSE;
+    if (flags & PROBE_DETECTFBDEV) return FALSE;  /* SEE BELOW */
 
     if ((numDevSections = xf86MatchDevice(GLINT_DRIVER_NAME,
 					  &devSections)) <= 0) {
@@ -657,8 +674,11 @@ GLINTProbe(DriverPtr drv, int flags)
 				/* Check for pm2fb */
 		    if (strcmp(fbdevHWGetName(pScrn0),"Permedia2")) continue;
 
-		    if (flags & PROBE_DETECT)
+#if 0 /* Need to find better way of detecting FBDEV */
+      /* Probably to use BUSID FBDEV */
+		    if (flags & PROBE_DETECTFBDEV)
 			return TRUE;
+#endif
 		    foundScreen = FBDev = TRUE;
 		    pScrn = xf86AllocateScreen(drv, 0);
 		    xf86LoadSubModule(pScrn, "fbdevhw");
@@ -714,7 +734,7 @@ GLINTProbe(DriverPtr drv, int flags)
 	devSections = NULL;
 	if (numUsed <= 0)
 	    return FALSE;
-	if (flags & PROBE_DETECT)
+	if (flags & PROBE_DETECTPCI)
 	    return TRUE;
 	foundScreen = TRUE;
 
@@ -802,12 +822,10 @@ GLINTProbe(DriverPtr drv, int flags)
 	    pScrn->SwitchMode	 = GLINTSwitchMode;
 	    pScrn->FreeScreen	 = GLINTFreeScreen;
 
-	}
-
 /* XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX */
 /* NEED TO MOVE THIS OUT OF THE PROBE CODE */
 /* XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX */
-	{
+	  {
 	    int temp;
 	    int bugbase = 0;
 	    /*
@@ -874,12 +892,14 @@ GLINTProbe(DriverPtr drv, int flags)
 		xf86DrvMsg(-1, X_INFO, 
 			   "Glint Delta BUG, fixing.....old = 0x%x, new = 0x%x\n", 
 			   bugbase, glintbase3);
+	  }
+
+	  /*
+	   * ok, now let's forget about the Delta, in case we found one
+	   */
+	  deltatag = deltabase = 0;
 	}
 
-	/*
-	 * ok, now let's forget about the Delta, in case we found one
-	 */
-	deltatag = deltabase = 0;
     }
 
     if (usedChips) xfree(usedChips);
@@ -991,6 +1011,8 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     if ( xf86LoadSubModule(pScrn, "int10")){
         xf86Int10InfoPtr pInt;
 
+        xf86LoaderReqSymLists(int10Symbols, NULL);
+
         xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
         pInt = xf86InitInt10(pGlint->pEnt->index);
         xf86FreeInt10(pInt);
@@ -1056,10 +1078,10 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	}
 	default_depth = fbdevHWGetDepth(pScrn);
 	if (!xf86SetDepthBpp(pScrn, default_depth, default_depth, default_depth,
-			     /*Support24bppFb |*/ Support32bppFb))
+			     Support24bppFb | Support32bppFb))
 		return FALSE;
     } else {
-	if (!xf86SetDepthBpp(pScrn, 8, 0, 0, /*Support24bppFb |*/ Support32bppFb 
+	if (!xf86SetDepthBpp(pScrn, 8, 0, 0, Support24bppFb | Support32bppFb 
 	 	/*| SupportConvert32to24 | PreferConvert32to24*/))
 		return FALSE;
     }
@@ -1082,6 +1104,10 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     xf86PrintDepthBpp(pScrn);
+
+    /* Get the depth24 pixmap format */
+    if (pScrn->depth == 24 && pix24bpp == 0)
+	pix24bpp = xf86GetBppFromDepth(pScrn, 24);
 
     /*
      * This must happen after pScrn->display has been set because
@@ -1174,9 +1200,9 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     } else pGlint->WriteBitmap = TRUE;
 
     /* Check whether to use the FBDev stuff and fill in the rest of pScrn */
-    from = X_CONFIG;
     if (xf86ReturnOptValBool(GLINTOptions, OPTION_FBDEV, FALSE)) {
 	pGlint->FBDev = TRUE;
+        from = X_CONFIG;
 	
 	pScrn->AdjustFrame	= fbdevHWAdjustFrame;
 	pScrn->EnterVT		= GLINTEnterVTFBDev;
@@ -1186,6 +1212,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     } else {
     	/* Only use FBDev if requested */
 	pGlint->FBDev = FALSE;
+        from = X_PROBED;
 	
 	pScrn->AdjustFrame	= GLINTAdjustFrame;
 	pScrn->EnterVT		= GLINTEnterVT;
@@ -1349,21 +1376,24 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     pGlint->irq = pGlint->pEnt->device->irq;
 
     /* Register the PCI-assigned resources. */
-    if (xf86RegisterResources(pGlint->pEnt->index, NULL, ResExclusive)) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+    if (pGlint->numMXDevices == 0) {
+        if (xf86RegisterResources(pGlint->pEnt->index, NULL, ResExclusive)) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		   "xf86RegisterResources() found resource conflicts\n");
-	return FALSE;
+	    return FALSE;
+        }
+    } else {
+        for (i = 0; i < pGlint->numMXDevices; i++) {
+	    if (xf86RegisterResources(pGlint->pEntMX[i]->index, NULL,
+				  ResExclusive)) {
+	        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "xf86RegisterResources() found resource conflicts\n");
+	        return FALSE;
+	    }
+        }
     }
     if (pGlint->pEntGeometry) {
 	if (xf86RegisterResources(pGlint->pEntGeometry->index, NULL, ResExclusive)) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "xf86RegisterResources() found resource conflicts\n");
-	    return FALSE;
-	}
-    }
-    for (i = 0; i < pGlint->numMXDevices; i++) {
-	if (xf86RegisterResources(pGlint->pEntMX[i]->index, NULL,
-				  ResExclusive)) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		       "xf86RegisterResources() found resource conflicts\n");
 	    return FALSE;
@@ -1532,6 +1562,11 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_500TX:
 	case PCI_VENDOR_3DLABS_CHIP_MX:
+	    if (pScrn->bitsPerPixel == 24) {
+		xf86DrvMsg(pScrn->scrnIndex, from, 
+			"-depth 24 -pixmap24 not supported by this chip.\n");
+		return FALSE;
+	    }
 	    maxheight = 4096;
 	    maxwidth = 4096;
 	    pGlint->RamDacRec = RamDacCreateInfoRec();
@@ -1562,6 +1597,16 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 		return FALSE;
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+	    if (pScrn->bitsPerPixel == 24) {
+		xf86DrvMsg(pScrn->scrnIndex, from, 
+			"-depth 24 -pixmap24 not supported by this chip.\n");
+		return FALSE;
+	    }
+    	    if (pGlint->UsePCIRetry) {
+		xf86DrvMsg(pScrn->scrnIndex, from, 
+				"GAMMA in use - PCI retries disabled\n");
+		pGlint->UsePCIRetry = FALSE;
+	    }
 	    maxheight = 4096;
 	    maxwidth = 4096;
 	    pGlint->RefClock = 14318;
@@ -1791,6 +1836,20 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	}
 
 	pScrn->displayWidth = pScrn->virtualX;
+
+	
+	/* Ensure vsync and hsync are high when using HW cursor */
+	
+	if (pGlint->HWCursor) {
+
+		DisplayModePtr mode = pScrn->modes;
+
+		while (mode) {
+			mode->Flags |= V_PHSYNC | V_PVSYNC;
+			if (mode->next != mode) mode = mode->next;
+			else mode = NULL;
+		}
+	}
     }
 
     /* Prune the modes marked as invalid */
@@ -1848,20 +1907,14 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     /* Load bpp-specific modules */
     switch (pScrn->bitsPerPixel) {
     case 1:
-	mod = "xf1bpp";
-	break;
     case 4:
-	mod = "xf4bpp";
-	break;
     case 8:
-	mod = "cfb";
-	break;
     case 16:
-	mod = "cfb16";
+	mod = "fb";
 	break;
     case 24:
 	if (pix24bpp == 24)
-	    mod = "cfb24";
+	    mod = "fb";
 	else
 	    mod = "xf24_32bpp";
 	break;
@@ -1869,7 +1922,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	if (pScrn->overlayFlags & OVERLAY_8_32_PLANAR) {
 	    mod = "xf8_32bpp";
 	} else {
-	    mod = "cfb32";
+	    mod = "fb";
 	}
 	break;
     }
@@ -2357,6 +2410,9 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     	vgaHWProtect(pScrn, FALSE);
     }
 
+    if (xf86IsPc98())
+       outb(0xfac, 0x01);
+
     return TRUE;
 }
 
@@ -2476,7 +2532,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	if (!pMon)
 	    /* Try DDC1 */;
 	    
-	xf86PrintEDID(pMon);
+	xf86SetDDCproperties(pScrn,xf86PrintEDID(pMon));
     }
     /* Initialise the first mode */
     if ( (!pGlint->FBDev) && !(GLINTModeInit(pScrn, pScrn->currentMode))) {
@@ -2486,7 +2542,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }   
 
     /* Darken the screen for aesthetic reasons and set the viewport */
-    GLINTSaveScreen(pScreen, FALSE);
+    GLINTSaveScreen(pScreen, SCREEN_SAVER_ON);
     GLINTAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
     /*
@@ -2559,35 +2615,20 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     switch (pScrn->bitsPerPixel) {
     case 1:
-	ret = xf1bppScreenInit(pScreen, FBStart,
-			pScrn->virtualX, pScrn->virtualY,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
     case 4:
-	ret = xf4bppScreenInit(pScreen, FBStart,
-			pScrn->virtualX, pScrn->virtualY,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
     case 8:
-	ret = cfbScreenInit(pScreen, FBStart,
-			pScrn->virtualX, pScrn->virtualY,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
     case 16:
-	ret = cfb16ScreenInit(pScreen, FBStart,
+	ret = fbScreenInit(pScreen, FBStart,
 			pScrn->virtualX, pScrn->virtualY,
 			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
+			displayWidth, pScrn->bitsPerPixel);
 	break;
     case 24:
 	if (pix24bpp == 24)
-	    ret = cfb24ScreenInit(pScreen, FBStart,
+	    ret = fbScreenInit(pScreen, FBStart,
 			pScrn->virtualX, pScrn->virtualY,
 			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
+			displayWidth, pScrn->bitsPerPixel);
 	else
 	    ret = cfb24_32ScreenInit(pScreen, FBStart,
 			pScrn->virtualX, pScrn->virtualY,
@@ -2601,10 +2642,10 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			pScrn->xDpi, pScrn->yDpi,
 			displayWidth);
 	else 
-	    ret = cfb32ScreenInit(pScreen, FBStart,
+	    ret = fbScreenInit(pScreen, FBStart,
 			pScrn->virtualX, pScrn->virtualY,
 			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
+			displayWidth, pScrn->bitsPerPixel);
 	break;
     default:
 	xf86DrvMsg(scrnIndex, X_ERROR,
@@ -2762,7 +2803,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 #if 0
     /* Enable the screen */
-    GLINTSaveScreen(pScreen, TRUE);
+    GLINTSaveScreen(pScreen, SCREEN_SAVER_OFF);
 #endif
 
     /* Done */
@@ -2931,6 +2972,10 @@ GLINTLeaveVT(int scrnIndex, int flags)
     GLINTRestore(pScrn);
     if (pGlint->VGAcore)
     	vgaHWLock(VGAHWPTR(pScrn));
+
+    if (xf86IsPc98())
+       outb(0xfac, 0x00);
+
     TRACE_EXIT("GLINTLeaveVT");
 }
 
@@ -2981,6 +3026,9 @@ GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen)
 	xfree(pGlint->ShadowPtr);
     pScrn->vtSema = FALSE;
     
+    if (xf86IsPc98())
+       outb(0xfac, 0x00);
+
     pScreen->CloseScreen = pGlint->CloseScreen;
     TRACE_EXIT("GLINTCloseScreen");
     return (*pScreen->CloseScreen)(scrnIndex, pScreen);
@@ -2997,11 +3045,11 @@ GLINTFreeScreen(int scrnIndex, int flags)
     GLINTPtr pGlint = GLINTPTR(pScrn);
 
     TRACE_ENTER("GLINTFreeScreen");
-    if (pGlint->FBDev)
+    if (pGlint->FBDev && xf86LoaderCheckSymbol("fbdevHWFreeRec"))
 	fbdevHWFreeRec(xf86Screens[scrnIndex]);
-    if (pGlint->VGAcore)
+    if (pGlint->VGAcore && xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
     	vgaHWFreeHWRec(xf86Screens[scrnIndex]);
-    if (pGlint->RamDacRec)
+    if (pGlint->RamDacRec && xf86LoaderCheckSymbol("RamDacFreeRec"))
     	RamDacFreeRec(xf86Screens[scrnIndex]);
     GLINTFreeRec(xf86Screens[scrnIndex]);
     TRACE_EXIT("GLINTFreeScreen");
@@ -3065,13 +3113,17 @@ GLINTValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
 
 /* Mandatory */
 static Bool
-GLINTSaveScreen(ScreenPtr pScreen, Bool unblank)
+GLINTSaveScreen(ScreenPtr pScreen, int mode)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     GLINTPtr pGlint = GLINTPTR(pScrn);
     CARD32 temp;
+    Bool unblank;
 
     TRACE_ENTER("GLINTSaveScreen");
+
+    unblank = xf86IsUnblank(mode);
+
     switch (pGlint->Chipset) {
     case PCI_VENDOR_TI_CHIP_PERMEDIA2:
     case PCI_VENDOR_TI_CHIP_PERMEDIA:

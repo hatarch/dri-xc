@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/PCI.h,v 3.34 1999/11/19 13:54:14 hohndel Exp $ */ 
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/PCI.h,v 3.35 2000/02/12 20:45:13 dawes Exp $ */ 
 /*
  * PCI Probe
  *
@@ -305,6 +305,9 @@ extern struct pci_config_reg *pci_devp[];
 #define PCI_CHIP_SIS6326	0x6326
 #define PCI_CHIP_SIS530		0x6306
 #define PCI_CHIP_SIS620		0x6306
+#define PCI_CHIP_SIS300		0x0300
+#define PCI_CHIP_SIS630		0x6300
+#define PCI_CHIP_SIS540		0x5300
 
 /* SGS */
 #define PCI_CHIP_STG2000        0x0008

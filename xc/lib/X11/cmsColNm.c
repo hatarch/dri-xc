@@ -31,7 +31,7 @@
  *
  *
  */
-/* $XFree86: xc/lib/X11/cmsColNm.c,v 3.5 1999/05/09 10:50:28 dawes Exp $ */
+/* $XFree86: xc/lib/X11/cmsColNm.c,v 3.6 2000/01/29 18:58:14 dawes Exp $ */
 
 #include "Xlibint.h"
 #include "Xcmsint.h"
@@ -98,8 +98,8 @@ void _XcmsCopyISOLatin1Lowered();
  *      LOCAL TYPEDEFS
  */
 typedef struct _XcmsPair {
-    char *first;
-    char *second;
+    const char *first;
+    const char *second;
     int flag;
 } XcmsPair;
 
@@ -110,7 +110,7 @@ static int XcmsColorDbState = XcmsDbInitNone;
 static int nEntries;
 static char *strings;
 static XcmsPair *pairs;
-static char whitePtStr[] = "WhitePoint";
+static const char whitePtStr[] = "WhitePoint";
 
 
 /************************************************************************
@@ -128,7 +128,7 @@ static char whitePtStr[] = "WhitePoint";
 static XcmsColorSpace *
 _XcmsColorSpaceOfString(ccc, color_string)
     XcmsCCC ccc;
-    char *color_string;
+    const char *color_string;
 /*
  *	DESCRIPTION
  *		Returns a pointer to the color space structure
@@ -196,7 +196,7 @@ _XcmsColorSpaceOfString(ccc, color_string)
 static int
 _XcmsParseColorString(ccc, color_string, pColor)
     XcmsCCC ccc;
-    char *color_string;
+    const char *color_string;
     XcmsColor *pColor;
 /*
  *	DESCRIPTION
@@ -390,7 +390,7 @@ field2(pBuf, delim, p1, p2)
 static Status
 _XcmsLookupColorName(ccc, name, pColor)
     XcmsCCC ccc;
-    char **name;
+    const char **name;
     XcmsColor *pColor;
 /*
  *	DESCRIPTION
@@ -412,7 +412,7 @@ _XcmsLookupColorName(ccc, name, pColor)
     char		*name_lowered;
     register int	i, j, left, right;
     int			len;
-    char		*tmpName;
+    const char		*tmpName;
     XcmsPair		*pair;
 
     /*
@@ -791,7 +791,8 @@ LoadColornameDB()
  */
 void
 _XcmsCopyISOLatin1Lowered(dst, src)
-    char *dst, *src;
+    char *dst;
+    const char *src;
 /*
  *	DESCRIPTION
  *		ISO Latin-1 case conversion routine
@@ -806,9 +807,10 @@ _XcmsCopyISOLatin1Lowered(dst, src)
  *
  */
 {
-    register unsigned char *dest, *source;
+    register unsigned char *dest;
+    register const unsigned char *source;
 
-    for (dest = (unsigned char *)dst, source = (unsigned char *)src;
+    for (dest = (unsigned char *)dst, source = (const unsigned char *)src;
 	 *source;
 	 source++, dest++)
     {
@@ -835,14 +837,14 @@ _XcmsCopyISOLatin1Lowered(dst, src)
 Status
 _XcmsResolveColorString (
     XcmsCCC ccc,
-    _Xconst char **color_string,
+    const char **color_string,
     XcmsColor *pColor_exact_return,
     XcmsColorFormat result_format)
 #else
 Status
 _XcmsResolveColorString(ccc, color_string, pColor_exact_return, result_format)
     XcmsCCC ccc;
-    char **color_string;
+    const char **color_string;
     XcmsColor *pColor_exact_return;
     XcmsColorFormat result_format;
 #endif
@@ -873,7 +875,7 @@ _XcmsResolveColorString(ccc, color_string, pColor_exact_return, result_format)
 				/*    the screen's white point */
     XcmsColor *pClientWhitePt;
     int retval;
-    char *strptr = whitePtStr;
+    const char *strptr = whitePtStr;
 
 /*
  * 0. Check for invalid arguments.

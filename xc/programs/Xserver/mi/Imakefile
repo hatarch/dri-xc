@@ -1,5 +1,5 @@
 XCOMM $XConsortium: Imakefile /main/44 1996/12/02 10:22:16 lehors $
-XCOMM $XFree86: xc/programs/Xserver/mi/Imakefile,v 3.28 1999/12/30 03:56:18 robin Exp $
+XCOMM $XFree86: xc/programs/Xserver/mi/Imakefile,v 3.29 2000/02/11 06:31:48 mvojkovi Exp $
 #include <Server.tmpl>
 
 #if ! HasCbrt
@@ -23,7 +23,7 @@ SRCS =  $(CBRT_SRC) mivaltree.c mipolyseg.c mipolyrect.c \
 	miexpose.c miglblt.c mizerline.c mizerclip.c mifpolycon.c \
 	midash.c mibstore.c mibank.c $(MIINITEXTSRC) mieq.c \
 	mipointer.c misprite.c midispcur.c miscrinit.c miclipn.c migc.c \
-	micmap.c
+	micmap.c mioverlay.c
 
 OBJS =	$(CBRT_OBJ) mivaltree.o mipolyseg.o mipolyrect.o \
 	mipoly.o mipolycon.o mipolygen.o mipolyutil.o \
@@ -34,7 +34,7 @@ OBJS =	$(CBRT_OBJ) mivaltree.o mipolyseg.o mipolyrect.o \
 	miexpose.o miglblt.o mizerline.o mizerclip.o mifpolycon.o \
 	midash.o mibstore.o mibank.o $(MIINITEXTOBJ) mieq.o \
 	mipointer.o misprite.o midispcur.o miscrinit.o miclipn.o migc.o \
-	micmap.o
+	micmap.o mioverlay.o
 
 #ifdef XFree86Version
 /* 

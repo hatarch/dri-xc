@@ -3,17 +3,19 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Frederic Loyer <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>
  */
 
+#include <math.h>
 #include <string.h>
 #include <stdlib.h>
 
 #include "freetype.h"
 #include "extend/ftxkern.h"     /* we are in the FreeType package tree */
 #include "extend/ftxpost.h"
+#include "extend/ftxopen.h"
 
 #include "ttf2tfm.h"
 #include "newobj.h"
@@ -31,6 +33,16 @@
 #define Microsoft_platform 3
 #define Microsoft_Unicode_encoding 1
 
+#define SCRIPT_kana MAKE_TT_TAG('k', 'a', 'n', 'a')
+#define SCRIPT_hani MAKE_TT_TAG('h', 'a', 'n', 'i')
+#define SCRIPT_hang MAKE_TT_TAG('h', 'a', 'n', 'g')
+
+#define LANGUAGE_JAN MAKE_TT_TAG('J', 'A', 'N', ' ')
+#define LANGUAGE_CHN MAKE_TT_TAG('C', 'H', 'N', ' ')
+#define LANGUAGE_KOR MAKE_TT_TAG('K', 'O', 'R', ' ')
+
+#define FEATURE_vert MAKE_TT_TAG('v', 'e', 'r', 't')
+
 
 extern char progname[];
 
@@ -42,13 +54,19 @@ TT_Instance instance;
 TT_Glyph    glyph;
 TT_Outline  outline;
 TT_CharMap  char_map;
+TT_Matrix   matrix1, matrix2;
 
-TT_Glyph_Metrics    metrics;
-TT_Face_Properties  properties;
-TT_BBox             bbox;
+TT_Big_Glyph_Metrics metrics;
+TT_Face_Properties   properties;
+TT_BBox              bbox;
 
 TT_Kerning directory;
 TT_Post    post;
+
+TTO_GSUBHeader  gsub_;
+TTO_GSUBHeader  *gsub;
+
+Boolean has_gsub;
 
 
 
@@ -73,11 +91,11 @@ readttf_kern(Font *fnt)
     if ((error = TT_Load_Kerning_Table(face, i)))
       oops("Cannot load kerning table (error code = 0x%x).", error);
 
-    switch (directory.tables->format)
+    switch (directory.tables[i].format)
     {
     case 0:
-      pairs0 = directory.tables->t.kern0.pairs;
-      for (j = 0; j < directory.tables->t.kern0.nPairs; j++, pairs0++)
+      pairs0 = directory.tables[i].t.kern0.pairs;
+      for (j = 0; j < directory.tables[i].t.kern0.nPairs; j++, pairs0++)
       {
         ti = findglyph(pairs0->left, fnt->charlist);
         if (ti == NULL)
@@ -92,7 +110,7 @@ readttf_kern(Font *fnt)
           ti->kerns = nk;
         }
       }
-      break;
+      return;   /* we stop after the first format 0 kerning table */
 
     default:
       break;
@@ -115,6 +133,12 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
   int index_array[257];
 
   static Boolean initialized = False;
+
+  TT_UShort in_string[2];
+  TTO_GSUB_String in, out;
+
+  TT_UShort script_index, language_index, feature_index;
+  TT_UShort req_feature_index = 0xFFFF;
 
 
   /*
@@ -148,6 +172,10 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
       if ((error = TT_Init_Post_Extension(engine)))
         oops("Cannot initialize PS name support (error code = 0x%x).", error);
 
+    if (fnt->rotate)
+      if ((error = TT_Init_GSUB_Extension(engine)))
+        oops("Cannot initialize GSUB support (error code = 0x%x).", error);
+
     /*
      *   Load face.
      */
@@ -171,7 +199,7 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
 
     if (fnt->fontindex != 0)
     {
-      if(properties.num_Faces == 1)
+      if (properties.num_Faces == 1)
       {
         warning("This isn't a TrueType collection.\n"
                 "Parameter `-f' is ignored.");
@@ -202,6 +230,25 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
 
     if ((error = TT_Set_Instance_CharSize(instance, 10 * 64)))
       oops("Cannot set character size (error code = 0x%x).", error);
+
+    matrix1.xx = (TT_Fixed)(floor(fnt->efactor * 1024) * (1L<<16)/1024);
+    matrix1.xy = (TT_Fixed)(floor(fnt->slant * 1024) * (1L<<16)/1024);
+    matrix1.yx = (TT_Fixed)0;
+    matrix1.yy = (TT_Fixed)(1L<<16);
+
+    if (fnt->rotate)
+    {
+      matrix2.xx = 0;
+      matrix2.yx = 1L << 16;
+      matrix2.xy = -matrix2.yx;
+      matrix2.yy = matrix2.xx;
+    }
+
+    if ((error = TT_Set_Instance_Transform_Flags(
+                   instance,
+                   fnt->rotate ? 1 : 0,
+                   fnt->efactor != 1.0 ? 1 : 0)))
+      oops("Cannot set transform flags (error code = 0x%x).", error);
 
     /*
      *   Create glyph container.
@@ -258,6 +305,135 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
       set_encoding_scheme(encMac, fnt);
     else
       set_encoding_scheme(encFontSpecific, fnt);
+
+    if (fnt->rotate)
+    {
+      gsub = &gsub_;
+
+      error = TT_Load_GSUB_Table(face, gsub, NULL);
+      if (!error)
+        has_gsub = True;
+      else if (error != TT_Err_Table_Missing)
+        warning("Cannot load GSUB table (error code = 0x%x).", error);
+      else
+        warning("No GSUB data available "
+                "for vertical glyph presentation forms.");
+
+      /* we check for the `vert' feature in Chinese, Japanese, and Korean */
+
+      error = TT_GSUB_Select_Script(gsub,
+                                    SCRIPT_kana,
+                                    &script_index);
+      if (error)
+        goto check_hani;
+      error = TT_GSUB_Select_Feature(gsub,
+                                     FEATURE_vert,
+                                     script_index,
+                                     0xFFFF,
+                                     &feature_index);
+      if (error)
+      {
+        error = TT_GSUB_Select_Language(gsub,
+                                        LANGUAGE_JAN,
+                                        script_index,
+                                        &language_index,
+                                        &req_feature_index);
+        if (error)
+          goto check_hani;
+        error = TT_GSUB_Select_Feature(gsub,
+                                       FEATURE_vert,
+                                       script_index,
+                                       language_index,
+                                       &feature_index);
+        if (error)
+          goto check_hani;
+        else
+          goto Done;
+      }
+      else
+        goto Done;
+
+    check_hani:
+      error = TT_GSUB_Select_Script(gsub,
+                                    SCRIPT_hani,
+                                    &script_index);
+      if (error)
+        goto check_hang;
+      error = TT_GSUB_Select_Feature(gsub,
+                                     FEATURE_vert,
+                                     script_index,
+                                     0xFFFF,
+                                     &feature_index);
+      if (error)
+      {
+        error = TT_GSUB_Select_Language(gsub,
+                                        LANGUAGE_CHN,
+                                        script_index,
+                                        &language_index,
+                                        &req_feature_index);
+        if (error)
+          goto check_hang;
+        error = TT_GSUB_Select_Feature(gsub,
+                                       FEATURE_vert,
+                                       script_index,
+                                       language_index,
+                                       &feature_index);
+        if (error)
+          goto check_hang;
+        else
+          goto Done;
+      }
+      else
+        goto Done;
+
+    check_hang:
+      error = TT_GSUB_Select_Script(gsub,
+                                    SCRIPT_hang,
+                                    &script_index);
+      if (error)
+        goto Done;
+      error = TT_GSUB_Select_Feature(gsub,
+                                     FEATURE_vert,
+                                     script_index,
+                                     0xFFFF,
+                                     &feature_index);
+      if (error)
+      {
+        error = TT_GSUB_Select_Language(gsub,
+                                        LANGUAGE_KOR,
+                                        script_index,
+                                        &language_index,
+                                        &req_feature_index);
+        if (error)
+          goto Done;
+        error = TT_GSUB_Select_Feature(gsub,
+                                       FEATURE_vert,
+                                       script_index,
+                                       language_index,
+                                       &feature_index);
+      }
+
+    Done:
+      if (error)
+      {
+        warning("There is no data for vertical typesetting in GSUB table.");
+        has_gsub = False;
+      }
+
+      if (req_feature_index != 0xFFFF)
+        TT_GSUB_Add_Feature(gsub, req_feature_index, ALL_GLYPHS);
+      TT_GSUB_Add_Feature(gsub, feature_index, ALL_GLYPHS);
+
+      in.length = 1;
+      in.pos = 0;
+      in.string = in_string;
+      in.properties = NULL;
+
+      out.pos = 0;
+      out.allocated = 0;
+      out.string = NULL;
+      out.properties = NULL;
+    }
 
     initialized = True;
   }
@@ -317,7 +493,20 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
         index = k;
 
       Num = TT_Char_Index(char_map, index);
-          
+
+      /* now we try to get a vertical glyph form */
+
+      if (has_gsub)
+      {
+        in_string[0] = Num;
+        error = TT_GSUB_Apply_String(gsub, &in, &out);
+        if (error && error != TTO_Err_Not_Covered)
+          warning("Cannot get the vertical glyph form for glyph index %d.",
+                  Num);
+        else
+          Num = out.string[0];
+      }
+
       if (Num < 0)
         oops("Failure on cmap mapping from %s.", fnt->ttfname);
       if (Num == 0)
@@ -334,9 +523,16 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
 
     error = TT_Load_Glyph(instance, glyph, Num, 0);
     if (!error)
-      error = TT_Get_Glyph_Metrics(glyph, &metrics);
+      error = TT_Get_Glyph_Big_Metrics(glyph, &metrics);
     if (!error)
       error = TT_Get_Glyph_Outline(glyph, &outline);
+    if (!error)
+    {
+      if (fnt->efactor != 1.0 || fnt->slant != 0.0 )
+        TT_Transform_Outline(&outline, &matrix1);
+      if (fnt->rotate)
+        TT_Transform_Outline(&outline, &matrix2);
+    }
     if (!error)
       error = TT_Get_Outline_BBox(&outline, &bbox); /* we need the non-
                                                        grid-fitted bbox */
@@ -362,10 +558,23 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
       ti->adobename = an;
       ti->llx = bbox.xMin * 1000 / fnt->units_per_em;
       ti->lly = bbox.yMin * 1000 / fnt->units_per_em;
-      ti->llx = transform(ti->llx, ti->lly, fnt->efactor, fnt->slant);
       ti->urx = bbox.xMax * 1000 / fnt->units_per_em;
       ti->ury = bbox.yMax * 1000 / fnt->units_per_em;
-      ti->urx = transform(ti->urx, ti->ury, fnt->efactor, fnt->slant);
+
+      /*
+       *   We must now shift the rotated character both horizontally
+       *   and vertically.  The vertical amount is 25% by default.
+       */
+
+      if (fnt->rotate)
+      {
+        ti->llx += (metrics.vertBearingY - bbox.xMin) *
+                     1000 / fnt->units_per_em;
+        ti->lly -= 1000 * fnt->y_offset;
+        ti->urx += (metrics.vertBearingY - bbox.xMin) *
+                     1000 / fnt->units_per_em;
+        ti->ury -= 1000 * fnt->y_offset;
+      }
 
       /*
        *   We need to avoid negative heights or depths.  They break accents
@@ -376,8 +585,11 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
         ti->lly = 0;
       if (ti->ury < 0)
         ti->ury = 0;
-      ti->width = transform(metrics.advance * 1000 / fnt->units_per_em, 0,
-                            fnt->efactor, fnt->slant);
+      if (fnt->rotate)
+        ti->width = metrics.vertAdvance * 1000 / fnt->units_per_em;
+      else
+        ti->width = transform(metrics.horiAdvance * 1000 / fnt->units_per_em,
+                              0, fnt->efactor, fnt->slant);
 
       if (!quiet)
         printf("%5ld  %04lx  %-25s %5d  % 5d,% 5d -- % 5d,% 5d\n",
@@ -393,7 +605,6 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
       j++;
     }
   }
-
 
   /*
    *   Now we load glyphs without a cmap entry, provided some slots are
@@ -412,9 +623,9 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
       {
         error = TT_Load_Glyph(instance, glyph, i, 0);
         if (!error)
-          error = TT_Get_Glyph_Metrics(glyph, &metrics);
+          error = TT_Get_Glyph_Big_Metrics(glyph, &metrics);
         if (!error)
-        error = TT_Get_Glyph_Outline(glyph, &outline);
+          error = TT_Get_Glyph_Outline(glyph, &outline);
         if (!error)
           error = TT_Get_Outline_BBox(&outline, &bbox);
         if (!error)
@@ -427,17 +638,15 @@ readttf(Font *fnt, Boolean quiet, Boolean only_range)
           ti->adobename = an;
           ti->llx = bbox.xMin * 1000 / fnt->units_per_em;
           ti->lly = bbox.yMin * 1000 / fnt->units_per_em;
-          ti->llx = transform(ti->llx, ti->lly, fnt->efactor, fnt->slant);
           ti->urx = bbox.xMax * 1000 / fnt->units_per_em;
           ti->ury = bbox.yMax * 1000 / fnt->units_per_em;
-          ti->urx = transform(ti->urx, ti->ury, fnt->efactor, fnt->slant);
 
           if (ti->lly > 0)
             ti->lly = 0;
           if (ti->ury < 0)
             ti->ury = 0;
-          ti->width = transform(metrics.advance * 1000 / fnt->units_per_em, 0,
-                                fnt->efactor, fnt->slant);
+          ti->width = transform(metrics.horiAdvance*1000 / fnt->units_per_em,
+                                0, fnt->efactor, fnt->slant);
 
           if (!quiet)
             printf("%5d        %-25s %5d  % 5d,% 5d -- % 5d,% 5d\n",

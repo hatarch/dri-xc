@@ -34,6 +34,7 @@
  **
  ******************************************************************************
  *****************************************************************************/
+/* $XFree86: xc/lib/Xp/XpGetData.c,v 1.2 2000/01/25 18:37:33 dawes Exp $ */
 
 #define NEED_REPLIES
 
@@ -168,7 +169,6 @@ XpGetDocumentData (
 )
 {
     xPrintGetDocumentDataReq *req;
-    XExtensionVersion *ext;
     XExtDisplayInfo *info = (XExtDisplayInfo *) xp_find_display (dpy);
     _XAsyncHandler *async;
     _XpState *async_state;
