@@ -69,7 +69,9 @@ void tdfxGetLock( tdfxContextPtr fxMesa )
 	 * that state onto the hardware when you set the state.
 	 */
         void *state;
-        state = malloc( FX_grGetInteger_NoLock( fxMesa, FX_GLIDE_STATE_SIZE ) );
+        FxI32 stateSize;
+        fxMesa->Glide.grGet(GR_GLIDE_STATE_SIZE, 4, &stateSize);
+        state = malloc(stateSize);
         fxMesa->Glide.grGlideGetState( state );
         fxMesa->Glide.grGlideSetState( state );
         free( state );

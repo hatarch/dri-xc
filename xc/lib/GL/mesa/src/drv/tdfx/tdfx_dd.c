@@ -37,6 +37,7 @@
 
 #include "tdfx_context.h"
 #include "tdfx_dd.h"
+#include "tdfx_lock.h"
 #include "tdfx_vb.h"
 #include "tdfx_pixels.h"
 
@@ -135,8 +136,8 @@ static GLboolean get_occlusion_result( GLcontext *ctx )
       }
       else {
 	 FxI32 zfail, in;
-	 zfail = FX_grGetInteger_NoLock(fxMesa, GR_STATS_PIXELS_DEPTHFUNC_FAIL);
-	 in = FX_grGetInteger_NoLock(fxMesa, GR_STATS_PIXELS_IN);
+         fxMesa->Glide.grGet(GR_STATS_PIXELS_DEPTHFUNC_FAIL, 4, &zfail);
+         fxMesa->Glide.grGet(GR_STATS_PIXELS_IN, 4, &in);
 	 if (in == zfail)
 	    result = GL_FALSE; /* geom was completely occluded */
 	 else
@@ -247,4 +248,47 @@ void tdfxDDInitDriverFuncs( GLcontext *ctx )
    ctx->Driver.GetFloatv		= tdfxDDGetFloatv;
    ctx->Driver.GetIntegerv		= tdfxDDGetIntegerv;
    ctx->Driver.GetPointerv		= NULL;
+}
+
+
+/*
+ * These are here for lack of a better place.
+ */
+
+void
+FX_grColorMaskv(GLcontext *ctx, const GLboolean rgba[4])
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   LOCK_HARDWARE(fxMesa);
+   if (ctx->Visual.redBits == 8) {
+      /* 32bpp mode */
+      ASSERT( fxMesa->Glide.grColorMaskExt );
+      fxMesa->Glide.grColorMaskExt(rgba[RCOMP], rgba[GCOMP],
+                                   rgba[BCOMP], rgba[ACOMP]);
+   }
+   else {
+      /* 16 bpp mode */
+      /* we never have an alpha buffer */
+      fxMesa->Glide.grColorMask(rgba[RCOMP] || rgba[GCOMP] || rgba[BCOMP],
+                                GL_FALSE);
+   }
+   UNLOCK_HARDWARE(fxMesa);
+}
+
+void
+FX_grColorMaskv_NoLock(GLcontext *ctx, const GLboolean rgba[4])
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   if (ctx->Visual.redBits == 8) {
+      /* 32bpp mode */
+      ASSERT( fxMesa->Glide.grColorMaskExt );
+      fxMesa->Glide.grColorMaskExt(rgba[RCOMP], rgba[GCOMP],
+                                   rgba[BCOMP], rgba[ACOMP]);
+   }
+   else {
+      /* 16 bpp mode */
+      /* we never have an alpha buffer */
+      fxMesa->Glide.grColorMask(rgba[RCOMP] || rgba[GCOMP] || rgba[BCOMP],
+                                GL_FALSE);
+   }
 }

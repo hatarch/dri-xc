@@ -49,17 +49,18 @@
 #if defined(__linux__)
 #include <signal.h>
 #endif
+
+#include <glide.h>
+#include <g3ext.h>
+
 #include "clip.h"
 #include "context.h"
-
 #include "macros.h"
 #include "matrix.h"
 #include "mem.h"
 #include "mtypes.h"
 
-#include "tdfx_wrapper.h"
 #include "tdfx_screen.h"
-#include "tdfx_lock.h"
 
 
 
@@ -246,6 +247,10 @@
  */
 extern const GLboolean false4[4];
 extern const GLboolean true4[4];
+
+
+typedef struct tdfx_context tdfxContextRec;
+typedef struct tdfx_context *tdfxContextPtr;
 
 
 typedef struct {
@@ -956,6 +961,12 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
 extern GLboolean
 tdfxInitGlide( tdfxContextPtr tmesa );
+
+extern void
+FX_grColorMaskv(GLcontext *ctx, const GLboolean rgba[4]);
+
+extern void
+FX_grColorMaskv_NoLock(GLcontext *ctx, const GLboolean rgba[4]);
 
 
 /* Color packing utilities

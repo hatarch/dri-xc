@@ -38,6 +38,7 @@
 
 #include "tdfx_dri.h"
 #include "tdfx_context.h"
+#include "tdfx_lock.h"
 #include "tdfx_vb.h"
 #include "tdfx_tris.h"
 
@@ -96,10 +97,6 @@ tdfxCreateScreen( __DRIscreenPrivate *sPriv )
 		fxScreen->regs.size, &fxScreen->regs.map ) ) {
       return GL_FALSE;
    }
-
-   /**
-   tdfxDDGlideExtensionsInit();
-   **/
 
    return GL_TRUE;
 }
@@ -242,7 +239,7 @@ tdfxSwapBuffers(Display *dpy, void *drawablePrivate)
 	 LOCK_HARDWARE( fxMesa );
 	 fxMesa->Glide.grSstSelect( fxMesa->Glide.Board );
          printf("SwapBuf SetState 1\n");
-	 fxMesa->Glide.grGlideSetState( (GrState *) fxMesa->Glide.State );
+	 fxMesa->Glide.grGlideSetState(fxMesa->Glide.State );
       }
    }
 
@@ -289,7 +286,8 @@ tdfxSwapBuffers(Display *dpy, void *drawablePrivate)
    {
       FxI32 result;
       do {
-	 result = FX_grGetInteger( FX_PENDING_BUFFERSWAPS );
+         FxI32 result;
+         fxMesa->Glide.grGet(GR_PENDING_BUFFERSWAPS, 4, &result);
       } while ( result > fxMesa->maxPendingSwapBuffers );
    }
 #endif
@@ -301,7 +299,7 @@ tdfxSwapBuffers(Display *dpy, void *drawablePrivate)
          fxMesa = TDFX_CONTEXT(ctx);
 	 fxMesa->Glide.grSstSelect( fxMesa->Glide.Board );
          printf("SwapBuf SetState 2\n");
-	 fxMesa->Glide.grGlideSetState( (GrState *) fxMesa->Glide.State );
+	 fxMesa->Glide.grGlideSetState(fxMesa->Glide.State );
       }
       UNLOCK_HARDWARE( fxMesa );
    }

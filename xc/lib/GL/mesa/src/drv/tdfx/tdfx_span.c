@@ -37,6 +37,7 @@
  */
 
 #include "tdfx_context.h"
+#include "tdfx_lock.h"
 #include "tdfx_span.h"
 #include "tdfx_render.h"
 #include "swrast/swrast.h"

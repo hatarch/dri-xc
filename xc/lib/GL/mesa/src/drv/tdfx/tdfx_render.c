@@ -410,7 +410,7 @@ static void tdfxDDFlush( GLcontext *ctx )
 }
 
 
-
+#if 0
 static const char *texSource(int k)
 {
    switch (k) {
@@ -454,7 +454,9 @@ static const char *texSource(int k)
          return "";
    }
 }
+#endif
 
+#if 0
 static const char *texMode(int k)
 {
    switch (k) {
@@ -472,11 +474,14 @@ static const char *texMode(int k)
          return "";
    }
 }
+#endif
 
+#if 0
 static const char *texInvert(int k)
 {
    return k ? "FXTRUE" : "FXFALSE";
 }
+#endif
 
 static void uploadTextureEnv( tdfxContextPtr fxMesa )
 {
