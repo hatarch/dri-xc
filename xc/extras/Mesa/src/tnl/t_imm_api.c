@@ -147,6 +147,7 @@ _tnl_save_Begin( GLenum mode )
    ctx->Driver.NeedFlush |= FLUSH_STORED_VERTICES;
    IM->BeginState = state;
 
+#if 0
    if (ctx->ExecuteFlag) {
       if (ctx->Driver.CurrentExecPrimitive != PRIM_OUTSIDE_BEGIN_END) {
 	 _mesa_error( ctx, GL_INVALID_OPERATION, "_tnl_Begin" );
@@ -154,7 +155,7 @@ _tnl_save_Begin( GLenum mode )
       else 
 	 ctx->Driver.CurrentExecPrimitive = mode;
    }
-
+#endif
 
    /* Update save_primitive now.
     */
@@ -346,7 +347,8 @@ _tnl_end( GLcontext *ctx )
 
    IM->BeginState = state;
 
-   if (ctx->ExecuteFlag) {
+/*     if (ctx->ExecuteFlag) { */
+   if (!ctx->CompileFlag) {
       if (ctx->Driver.CurrentExecPrimitive == PRIM_OUTSIDE_BEGIN_END) 
 	 _mesa_error( ctx, GL_INVALID_OPERATION, "_tnl_End" );
       else
