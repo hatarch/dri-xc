@@ -35,6 +35,7 @@ INCLUDES = -I. -I$(FONTINCSRC) -I../include -I$(SERVERSRC)/include \
 SRCS = ftfuncs.c ftenc.c ftutil.c freetype.c ftxcmap.c
 OBJS = ftfuncs.o ftenc.o ftutil.o freetype.o ftxcmap.o
 
+#if BuildFontLib
 #define DoNormalLib NormalLibFont
 #define DoSharedLib SharedLibFont
 #define DoDebugLib DebugLibFont
@@ -47,6 +48,7 @@ NormalLintTarget($(SRCS))
 
 LinkSourceFile(freetype.c,$(FTSOURCEDIR)/lib/arch/unix)
 LinkSourceFile(ftxcmap.c,$(FTSOURCEDIR)/lib/extend)
+#endif
 
 #if BuildServer && DoLoadableServer
 MakeSubdirs($(SUBDIRS))

@@ -116,8 +116,6 @@ static void R128Restore(ScrnInfoPtr pScrn);
 static Bool R128ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static void R128DisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					  int PowerManagementMode, int flags);
-static Bool R128EnterVTFBDev(int scrnIndex, int flags);
-static void R128LeaveVTFBDev(int scrnIndex, int flags);
 
 typedef enum {
   OPTION_NOACCEL,
@@ -133,7 +131,6 @@ typedef enum {
   OPTION_AGP_SIZE,
   OPTION_RING_SIZE,
   OPTION_BUFFER_SIZE,
-  OPTION_USE_CCE_2D,
 #endif
 #if USE_CRT_ONLY
   /* FIXME: Disable CRTOnly until it is tested */
@@ -162,7 +159,6 @@ const OptionInfoRec R128Options[] = {
   { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
   { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
   { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
-  { OPTION_USE_CCE_2D,   "UseCCEfor2D",      OPTV_BOOLEAN, {0}, FALSE },
 #endif
   { OPTION_DISPLAY,      "Display",          OPTV_STRING,  {0}, FALSE },
   { OPTION_PANEL_WIDTH,  "PanelWidth",       OPTV_INTEGER, {0}, FALSE },
@@ -278,12 +274,14 @@ static const char *drmSymbols[] = {
     "drmGetVersion",
     "drmMap",
     "drmMapBufs",
+    "drmDMA",
     "drmR128CleanupCCE",
     "drmR128InitCCE",
     "drmR128ResetCCE",
     "drmR128StartCCE",
     "drmR128StopCCE",
     "drmR128WaitForIdleCCE",
+    "drmR128FlushIndirectBuffer",
     "drmScatterGatherAlloc",
     "drmScatterGatherFree",
     "drmUnmap",
@@ -1221,13 +1219,6 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	info->CCEMode = R128_DEFAULT_CCE_BM_MODE;
     }
 
-    if (xf86ReturnOptValBool(info->Options, OPTION_USE_CCE_2D, FALSE)) {
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Using CCE for 2D\n");
-	info->CCE2D = TRUE;
-    } else {
-	info->CCE2D = FALSE;
-    }
-
     if (xf86ReturnOptValBool(info->Options, OPTION_NO_SECURITY, FALSE)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "WARNING!!!  CCE Security checks disabled!!! **********\n");
@@ -1436,8 +1427,6 @@ Bool R128PreInit(ScrnInfoPtr pScrn, int flags)
 	if (!fbdevHWInit(pScrn, info->PciInfo, NULL)) return FALSE;
 	pScrn->SwitchMode    = fbdevHWSwitchMode;
 	pScrn->AdjustFrame   = fbdevHWAdjustFrame;
-	pScrn->EnterVT       = R128EnterVTFBDev;
-	pScrn->LeaveVT       = R128LeaveVTFBDev;
 	pScrn->ValidMode     = fbdevHWValidMode;
     }
 
@@ -1551,6 +1540,11 @@ R128BlockHandler(int i, pointer blockData, pointer pTimeout, pointer pReadmask)
     ScreenPtr   pScreen = screenInfo.screens[i];
     ScrnInfoPtr pScrn   = xf86Screens[i];
     R128InfoPtr info    = R128PTR(pScrn);
+
+#ifdef XF86DRI
+    if (info->directRenderingEnabled)
+        FLUSH_RING();
+#endif
 
     pScreen->BlockHandler = info->BlockHandler;
     (*pScreen->BlockHandler) (i, blockData, pTimeout, pReadmask);
@@ -2931,18 +2925,22 @@ Bool R128EnterVT(int scrnIndex, int flags)
     R128InfoPtr info  = R128PTR(pScrn);
 
     R128TRACE(("R128EnterVT\n"));
+    if (info->FBDev) {
+        if (!fbdevHWEnterVT(scrnIndex,flags)) return FALSE;
+    } else
+        if (!R128ModeInit(pScrn, pScrn->currentMode)) return FALSE;
+    if (info->accelOn)
+	R128EngineInit(pScrn);
+
 #ifdef XF86DRI
-    if (R128PTR(pScrn)->directRenderingEnabled) {
+    if (info->directRenderingEnabled) {
 	R128CCE_START(pScrn, info);
 	DRIUnlock(pScrn->pScreen);
     }
 #endif
-    if (!R128ModeInit(pScrn, pScrn->currentMode)) return FALSE;
-    if (info->accelOn)
-	R128EngineInit(pScrn);
 
     info->PaletteSavedOnVT = FALSE;
-    R128AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
+    pScrn->AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
     return TRUE;
 }
@@ -2964,29 +2962,12 @@ void R128LeaveVT(int scrnIndex, int flags)
 #endif
     R128SavePalette(pScrn, save);
     info->PaletteSavedOnVT = TRUE;
-    R128Restore(pScrn);
+    if (info->FBDev)
+        fbdevHWLeaveVT(scrnIndex,flags);
+    else
+        R128Restore(pScrn);
 }
 
-static Bool
-R128EnterVTFBDev(int scrnIndex, int flags)
-{
-    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
-    R128InfoPtr info = R128PTR(pScrn);
-    R128SavePtr restore = &info->SavedReg;
-    fbdevHWEnterVT(scrnIndex,flags);
-    R128RestorePalette(pScrn,restore);
-    R128EngineInit(pScrn);
-    return TRUE;
-}
-
-static void R128LeaveVTFBDev(int scrnIndex, int flags)
-{
-    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
-    R128InfoPtr info = R128PTR(pScrn);
-    R128SavePtr save = &info->SavedReg;
-    R128SavePalette(pScrn,save);
-    fbdevHWLeaveVT(scrnIndex,flags);
-}
 
 /* Called at the end of each server generation.  Restore the original text
    mode, unmap video memory, and unwrap and call the saved CloseScreen

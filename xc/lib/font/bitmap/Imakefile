@@ -45,6 +45,7 @@ PCFDEFS=-DPCFFORMAT
 		   bitmapfunc.o $(PCFOBJS) $(SNFOBJS) \
 		   fontink.o
 
+#if BuildFontLib
 #define DoNormalLib NormalLibFont
 #define DoSharedLib SharedLibFont
 #define DoDebugLib DebugLibFont
@@ -57,6 +58,7 @@ SpecialCLibObjectRule(bitscale,$(ICONFIGFILES),$(GZIP_DEFS))
 
 SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
+#endif
 
 #if BuildServer && DoLoadableServer
 MakeSubdirs($(SUBDIRS))
