@@ -110,11 +110,12 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
    unsigned vbsiz = 
 	 ((
+	    1 +
 	    (vertsize > 6 ? 2 : 0) +
 	    (vertsize > 4 ? 2 : 0) +
 	    3 +
-	    (mmesa->multitex ? 3 : 0)
-	 ) * 4 + 2)*2;
+	    (mmesa->multitex ? 4 : 0)
+	 ) * 4 + 4);
    CARD32 *vb;
    unsigned vbidx = 0;
 
@@ -155,61 +156,104 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
 
    coloridx = (vertsize > 4) ? 4: 3;
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_1_S; vb[vbidx++] = v0->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_1_T; vb[vbidx++] = v0->ui[7];
+      vb[vbidx++] = v0->ui[6]; /* MACH64_VERTEX_1_S */
+      vb[vbidx++] = v0->ui[7]; /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_1_W; vb[vbidx++] = v0->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_1_SPEC_ARGB; vb[vbidx++] = v0->ui[5];
+      vb[vbidx++] = v0->ui[3]; /* MACH64_VERTEX_1_W */
+      vb[vbidx++] = v0->ui[5]; /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_1_Z; vb[vbidx++] = ((GLint)(v0->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_1_ARGB; vb[vbidx++] = v0->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_1_X_Y; vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff);
+   vb[vbidx++] = ((GLint)(v0->v.z) << 15);         /* MACH64_VERTEX_1_Z */
+   vb[vbidx++] = v0->ui[coloridx];                 /* MACH64_VERTEX_1_ARGB */
+   vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff); /* MACH64_VERTEX_1_X_Y */
 
    if (mmesa->multitex) {
-      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_S; vb[vbidx++] = v0->ui[8];
-      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_T; vb[vbidx++] = v0->ui[9];
-      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_W; vb[vbidx++] = v0->ui[3];
+      /* setup for 3 sequential reg writes */
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_1_SECONDARY_S);
+      vb[vbidx++] = v0->ui[8]; /* MACH64_VERTEX_1_SECONDARY_S */
+      vb[vbidx++] = v0->ui[9]; /* MACH64_VERTEX_1_SECONDARY_T */
+      vb[vbidx++] = v0->ui[3]; /* MACH64_VERTEX_1_SECONDARY_W */
    }
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_2_S; vb[vbidx++] = v1->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_2_T; vb[vbidx++] = v1->ui[7];
+      vb[vbidx++] = v1->ui[6]; /* MACH64_VERTEX_2_S */
+      vb[vbidx++] = v1->ui[7]; /* MACH64_VERTEX_2_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_2_W; vb[vbidx++] = v1->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_2_SPEC_ARGB; vb[vbidx++] = v1->ui[5];
+      vb[vbidx++] = v1->ui[3]; /* MACH64_VERTEX_2_W */
+      vb[vbidx++] = v1->ui[5]; /* MACH64_VERTEX_2_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_2_Z; vb[vbidx++] = ((GLint)(v1->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_2_ARGB; vb[vbidx++] = v1->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_2_X_Y; vb[vbidx++] = (xx[1] << 16) | (yy[1] & 0xffff);
+   vb[vbidx++] = ((GLint)(v1->v.z) << 15);         /* MACH64_VERTEX_2_Z */
+   vb[vbidx++] = v1->ui[coloridx];                 /* MACH64_VERTEX_2_ARGB */
+   vb[vbidx++] = (xx[1] << 16) | (yy[1] & 0xffff); /* MACH64_VERTEX_2_X_Y */
 
    if (mmesa->multitex) {
-      vb[vbidx++] = MACH64_VERTEX_2_SECONDARY_S; vb[vbidx++] = v1->ui[8];
-      vb[vbidx++] = MACH64_VERTEX_2_SECONDARY_T; vb[vbidx++] = v1->ui[9];
-      vb[vbidx++] = MACH64_VERTEX_2_SECONDARY_W; vb[vbidx++] = v1->ui[3];
+      /* setup for 3 sequential reg writes */
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_2_SECONDARY_S);
+      vb[vbidx++] = v1->ui[8]; /* MACH64_VERTEX_2_SECONDARY_S */
+      vb[vbidx++] = v1->ui[9]; /* MACH64_VERTEX_2_SECONDARY_T */
+      vb[vbidx++] = v1->ui[3]; /* MACH64_VERTEX_2_SECONDARY_W */
    }
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_3_S; vb[vbidx++] = v3->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_3_T; vb[vbidx++] = v3->ui[7];
+      vb[vbidx++] = v3->ui[6]; /* MACH64_VERTEX_3_S */
+      vb[vbidx++] = v3->ui[7]; /* MACH64_VERTEX_3_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_3_W; vb[vbidx++] = v3->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_3_SPEC_ARGB; vb[vbidx++] = v3->ui[5];
+      vb[vbidx++] = v3->ui[3]; /* MACH64_VERTEX_3_W */
+      vb[vbidx++] = v3->ui[5]; /* MACH64_VERTEX_3_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_3_Z; vb[vbidx++] = ((GLint)(v3->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_3_ARGB; vb[vbidx++] = v3->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_3_X_Y; vb[vbidx++] = (xx[2] << 16) | (yy[2] & 0xffff);
+   vb[vbidx++] = ((GLint)(v3->v.z) << 15);         /* MACH64_VERTEX_3_Z */
+   vb[vbidx++] = v3->ui[coloridx];                 /* MACH64_VERTEX_3_ARGB */
+   vb[vbidx++] = (xx[2] << 16) | (yy[2] & 0xffff); /* MACH64_VERTEX_3_X_Y */
 
    if (mmesa->multitex) {
-      vb[vbidx++] = MACH64_VERTEX_3_SECONDARY_S; vb[vbidx++] = v3->ui[8];
-      vb[vbidx++] = MACH64_VERTEX_3_SECONDARY_T; vb[vbidx++] = v3->ui[9];
-      vb[vbidx++] = MACH64_VERTEX_3_SECONDARY_W; vb[vbidx++] = v3->ui[3];
+      /* setup for 3 sequential reg writes */
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_3_SECONDARY_S);
+      vb[vbidx++] = v3->ui[8]; /* MACH64_VERTEX_3_SECONDARY_S */
+      vb[vbidx++] = v3->ui[9]; /* MACH64_VERTEX_3_SECONDARY_T */
+      vb[vbidx++] = v3->ui[3]; /* MACH64_VERTEX_3_SECONDARY_W */
    }
 
-   vb[vbidx++] = MACH64_ONE_OVER_AREA_UC; vb[vbidx++] = *(GLuint *)&ooa;
+   vb[vbidx++] = ADRINDEX(MACH64_ONE_OVER_AREA_UC);
+   vb[vbidx++] = *(GLuint *)&ooa;
 
    xx[0] = (GLint)(v2->v.x * 4);
    yy[0] = (GLint)(v2->v.y * 4);
@@ -218,30 +262,43 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
 			(yy[0] - yy[2]) * (xx[1] - xx[2]));
    ooa = 1.0 / ooa;
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_1_S; vb[vbidx++] = v2->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_1_T; vb[vbidx++] = v2->ui[7];
+      vb[vbidx++] = v2->ui[6]; /* MACH64_VERTEX_1_S */
+      vb[vbidx++] = v2->ui[7]; /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_1_W; vb[vbidx++] = v2->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_1_SPEC_ARGB; vb[vbidx++] = v2->ui[5];
+      vb[vbidx++] = v2->ui[3]; /* MACH64_VERTEX_1_W */
+      vb[vbidx++] = v2->ui[5]; /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_1_Z; vb[vbidx++] = ((GLint)(v2->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_1_ARGB; vb[vbidx++] = v2->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_1_X_Y; vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff);
+   vb[vbidx++] = ((GLint)(v2->v.z) << 15);         /* MACH64_VERTEX_1_Z */
+   vb[vbidx++] = v2->ui[coloridx];                 /* MACH64_VERTEX_1_ARGB */
+   vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff); /* MACH64_VERTEX_1_X_Y */
 
    if (mmesa->multitex) {
-      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_S; vb[vbidx++] = v2->ui[8];
-      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_T; vb[vbidx++] = v2->ui[9];
-      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_W; vb[vbidx++] = v2->ui[3];
+      /* setup for 3 sequential reg writes */
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_1_SECONDARY_S);
+      vb[vbidx++] = v2->ui[8]; /* MACH64_VERTEX_1_SECONDARY_S */
+      vb[vbidx++] = v2->ui[9]; /* MACH64_VERTEX_1_SECONDARY_T */
+      vb[vbidx++] = v2->ui[3]; /* MACH64_VERTEX_1_SECONDARY_W */
    }
 
-   vb[vbidx++] = MACH64_ONE_OVER_AREA_UC; vb[vbidx++] = *(GLuint *)&ooa;
+   vb[vbidx++] = ADRINDEX(MACH64_ONE_OVER_AREA_UC);
+   vb[vbidx++] = *(GLuint *)&ooa;
 
-   if (vbidx != vbsiz) {
-      fprintf(stderr, "Different vb size: %u %u\n", vbidx, vbsiz);
-      exit(-1);
-   }
+   assert(vbsiz == vbidx);
+
 }
 
 static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
@@ -255,11 +312,12 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
    unsigned vbsiz = 
 	 ((
+	    1 +
 	    (vertsize > 6 ? 2 : 0) +
 	    (vertsize > 4 ? 2 : 0) +
 	    3 +
-	    (mmesa->multitex ? 3 : 0)
-	 ) * 3 + 1)*2;
+	    (mmesa->multitex ? 4 : 0)
+	 ) * 3 + 2);
    CARD32 *vb;
    unsigned vbidx = 0;
 
@@ -298,66 +356,107 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
 
    coloridx = (vertsize > 4) ? 4: 3;
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_1_S; vb[vbidx++] = v0->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_1_T; vb[vbidx++] = v0->ui[7];
+      vb[vbidx++] = v0->ui[6]; /* MACH64_VERTEX_1_S */
+      vb[vbidx++] = v0->ui[7]; /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_1_W; vb[vbidx++] = v0->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_1_SPEC_ARGB; vb[vbidx++] = v0->ui[5];
+      vb[vbidx++] = v0->ui[3]; /* MACH64_VERTEX_1_W */
+      vb[vbidx++] = v0->ui[5]; /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_1_Z; vb[vbidx++] = ((GLint)(v0->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_1_ARGB; vb[vbidx++] = v0->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_1_X_Y; vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff);
+   vb[vbidx++] = ((GLint)(v0->v.z) << 15);         /* MACH64_VERTEX_1_Z */
+   vb[vbidx++] = v0->ui[coloridx];                 /* MACH64_VERTEX_1_ARGB */
+   vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff); /* MACH64_VERTEX_1_X_Y */
 
    if (mmesa->multitex) {
-      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_S; vb[vbidx++] = v0->ui[8];
-      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_T; vb[vbidx++] = v0->ui[9];
-      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_W; vb[vbidx++] = v0->ui[3];
+      /* setup for 3 sequential reg writes */
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_1_SECONDARY_S);
+      vb[vbidx++] = v0->ui[8]; /* MACH64_VERTEX_1_SECONDARY_S */
+      vb[vbidx++] = v0->ui[9]; /* MACH64_VERTEX_1_SECONDARY_T */
+      vb[vbidx++] = v0->ui[3]; /* MACH64_VERTEX_1_SECONDARY_W */
    }
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_2_S; vb[vbidx++] = v1->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_2_T; vb[vbidx++] = v1->ui[7];
+      vb[vbidx++] = v1->ui[6]; /* MACH64_VERTEX_2_S */
+      vb[vbidx++] = v1->ui[7]; /* MACH64_VERTEX_2_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_2_W; vb[vbidx++] = v1->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_2_SPEC_ARGB; vb[vbidx++] = v1->ui[5];
+      vb[vbidx++] = v1->ui[3]; /* MACH64_VERTEX_2_W */
+      vb[vbidx++] = v1->ui[5]; /* MACH64_VERTEX_2_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_2_Z; vb[vbidx++] = ((GLint)(v1->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_2_ARGB; vb[vbidx++] = v1->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_2_X_Y; vb[vbidx++] = (xx[1] << 16) | (yy[1] & 0xffff);
+   vb[vbidx++] = ((GLint)(v1->v.z) << 15);         /* MACH64_VERTEX_2_Z */
+   vb[vbidx++] = v1->ui[coloridx];                 /* MACH64_VERTEX_2_ARGB */
+   vb[vbidx++] = (xx[1] << 16) | (yy[1] & 0xffff); /* MACH64_VERTEX_2_X_Y */
 
    if (mmesa->multitex) {
-      vb[vbidx++] = MACH64_VERTEX_2_SECONDARY_S; vb[vbidx++] = v1->ui[8];
-      vb[vbidx++] = MACH64_VERTEX_2_SECONDARY_T; vb[vbidx++] = v1->ui[9];
-      vb[vbidx++] = MACH64_VERTEX_2_SECONDARY_W; vb[vbidx++] = v1->ui[3];
+      /* setup for 3 sequential reg writes */
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_2_SECONDARY_S);
+      vb[vbidx++] = v1->ui[8]; /* MACH64_VERTEX_2_SECONDARY_S */
+      vb[vbidx++] = v1->ui[9]; /* MACH64_VERTEX_2_SECONDARY_T */
+      vb[vbidx++] = v1->ui[3]; /* MACH64_VERTEX_2_SECONDARY_W */
    }
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_3_S; vb[vbidx++] = v2->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_3_T; vb[vbidx++] = v2->ui[7];
+      vb[vbidx++] = v2->ui[6]; /* MACH64_VERTEX_3_S */
+      vb[vbidx++] = v2->ui[7]; /* MACH64_VERTEX_3_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_3_W; vb[vbidx++] = v2->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_3_SPEC_ARGB; vb[vbidx++] = v2->ui[5];
+      vb[vbidx++] = v2->ui[3]; /* MACH64_VERTEX_3_W */
+      vb[vbidx++] = v2->ui[5]; /* MACH64_VERTEX_3_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_3_Z; vb[vbidx++] = ((GLint)(v2->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_3_ARGB; vb[vbidx++] = v2->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_3_X_Y; vb[vbidx++] = (xx[2] << 16) | (yy[2] & 0xffff);
+   vb[vbidx++] = ((GLint)(v2->v.z) << 15);         /* MACH64_VERTEX_3_Z */
+   vb[vbidx++] = v2->ui[coloridx];                 /* MACH64_VERTEX_3_ARGB */
+   vb[vbidx++] = (xx[2] << 16) | (yy[2] & 0xffff); /* MACH64_VERTEX_3_X_Y */
 
    if (mmesa->multitex) {
-      vb[vbidx++] = MACH64_VERTEX_3_SECONDARY_S; vb[vbidx++] = v2->ui[8];
-      vb[vbidx++] = MACH64_VERTEX_3_SECONDARY_T; vb[vbidx++] = v2->ui[9];
-      vb[vbidx++] = MACH64_VERTEX_3_SECONDARY_W; vb[vbidx++] = v2->ui[3];
+      /* setup for 3 sequential reg writes */
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_3_SECONDARY_S);
+      vb[vbidx++] = v2->ui[8]; /* MACH64_VERTEX_3_SECONDARY_S */
+      vb[vbidx++] = v2->ui[9]; /* MACH64_VERTEX_3_SECONDARY_T */
+      vb[vbidx++] = v2->ui[3]; /* MACH64_VERTEX_3_SECONDARY_W */
    }
 
-   vb[vbidx++] = MACH64_ONE_OVER_AREA_UC; vb[vbidx++] = *(GLuint *)&ooa;
+   vb[vbidx++] = ADRINDEX(MACH64_ONE_OVER_AREA_UC);
+   vb[vbidx++] = *(GLuint *)&ooa;
 
-   if (vbidx != vbsiz) {
-      fprintf(stderr, "Different vb size: %u %u\n", vbidx, vbsiz);
-      exit(-1);
-   }
+   assert(vbsiz == vbidx);
+
 }
 
 static __inline void mach64_draw_line( mach64ContextPtr mmesa,
@@ -371,11 +470,12 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
    unsigned vbsiz = 
 	 ((
+	    1 +
 	    (vertsize > 6 ? 2 : 0) +
 	    (vertsize > 4 ? 2 : 0) +
 	    3 +
-	    (mmesa->multitex ? 3 : 0)
-	 ) * 4 + 2)*2;
+	    (mmesa->multitex ? 4 : 0)
+	 ) * 4 + 4);
    CARD32 *vb;
    unsigned vbidx = 0;
 
@@ -449,43 +549,80 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 
    coloridx = (vertsize > 4) ? 4: 3;
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_1_S; vb[vbidx++] = v0->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_1_T; vb[vbidx++] = v0->ui[7];
+      vb[vbidx++] = v0->ui[6]; /* MACH64_VERTEX_1_S */
+      vb[vbidx++] = v0->ui[7]; /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_1_W; vb[vbidx++] = v0->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_1_SPEC_ARGB; vb[vbidx++] = v0->ui[5];
+      vb[vbidx++] = v0->ui[3]; /* MACH64_VERTEX_1_W */
+      vb[vbidx++] = v0->ui[5]; /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_1_Z; vb[vbidx++] = ((GLint)(v0->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_1_ARGB; vb[vbidx++] = v0->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_1_X_Y; vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff);
+   vb[vbidx++] = ((GLint)(v0->v.z) << 15);         /* MACH64_VERTEX_1_Z */
+   vb[vbidx++] = v0->ui[coloridx];                 /* MACH64_VERTEX_1_ARGB */
+   vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff); /* MACH64_VERTEX_1_X_Y */
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_2_S; vb[vbidx++] = v1->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_2_T; vb[vbidx++] = v1->ui[7];
+      vb[vbidx++] = v1->ui[6]; /* MACH64_VERTEX_2_S */
+      vb[vbidx++] = v1->ui[7]; /* MACH64_VERTEX_2_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_2_W; vb[vbidx++] = v1->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_2_SPEC_ARGB; vb[vbidx++] = v1->ui[5];
+      vb[vbidx++] = v1->ui[3]; /* MACH64_VERTEX_2_W */
+      vb[vbidx++] = v1->ui[5]; /* MACH64_VERTEX_2_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_2_Z; vb[vbidx++] = ((GLint)(v1->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_2_ARGB; vb[vbidx++] = v1->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_2_X_Y; vb[vbidx++] = (xx[1] << 16) | (yy[1] & 0xffff);
+   vb[vbidx++] = ((GLint)(v1->v.z) << 15);         /* MACH64_VERTEX_2_Z */
+   vb[vbidx++] = v1->ui[coloridx];                 /* MACH64_VERTEX_2_ARGB */
+   vb[vbidx++] = (xx[1] << 16) | (yy[1] & 0xffff); /* MACH64_VERTEX_2_X_Y */
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_3_S; vb[vbidx++] = v0->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_3_T; vb[vbidx++] = v0->ui[7];
+      vb[vbidx++] = v0->ui[6]; /* MACH64_VERTEX_3_S */
+      vb[vbidx++] = v0->ui[7]; /* MACH64_VERTEX_3_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_3_W; vb[vbidx++] = v0->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_3_SPEC_ARGB; vb[vbidx++] = v0->ui[5];
+      vb[vbidx++] = v0->ui[3]; /* MACH64_VERTEX_3_W */
+      vb[vbidx++] = v0->ui[5]; /* MACH64_VERTEX_3_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_3_Z; vb[vbidx++] = ((GLint)(v0->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_3_ARGB; vb[vbidx++] = v0->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_3_X_Y; vb[vbidx++] = (xx[2] << 16) | (yy[2] & 0xffff);
+   vb[vbidx++] = ((GLint)(v0->v.z) << 15);         /* MACH64_VERTEX_3_Z */
+   vb[vbidx++] = v0->ui[coloridx];                 /* MACH64_VERTEX_3_ARGB */
+   vb[vbidx++] = (xx[2] << 16) | (yy[2] & 0xffff); /* MACH64_VERTEX_3_X_Y */
 
-   vb[vbidx++] = MACH64_ONE_OVER_AREA_UC; vb[vbidx++] = *(GLuint *)&ooa;
+   vb[vbidx++] = ADRINDEX(MACH64_ONE_OVER_AREA_UC);
+   vb[vbidx++] = *(GLuint *)&ooa;
 
    xx[0] = (GLint)((x1 + ix) * 4);
    yy[0] = (GLint)((y1 + iy) * 4);
@@ -494,24 +631,35 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 			(yy[0] - yy[2]) * (xx[1] - xx[2]));
    ooa = 1.0 / ooa;
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_1_S; vb[vbidx++] = v1->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_1_T; vb[vbidx++] = v1->ui[7];
+      vb[vbidx++] = v1->ui[6]; /* MACH64_VERTEX_1_S */
+      vb[vbidx++] = v1->ui[7]; /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_1_W; vb[vbidx++] = v1->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_1_SPEC_ARGB; vb[vbidx++] = v1->ui[5];
+      vb[vbidx++] = v1->ui[3]; /* MACH64_VERTEX_1_W */
+      vb[vbidx++] = v1->ui[5]; /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_1_Z; vb[vbidx++] = ((GLint)(v1->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_1_ARGB; vb[vbidx++] = v1->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_1_X_Y; vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff);
+   vb[vbidx++] = ((GLint)(v1->v.z) << 15);         /* MACH64_VERTEX_1_Z */
+   vb[vbidx++] = v1->ui[coloridx];                 /* MACH64_VERTEX_1_ARGB */
+   vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff); /* MACH64_VERTEX_1_X_Y */
 
-   vb[vbidx++] = MACH64_ONE_OVER_AREA_UC; vb[vbidx++] = *(GLuint *)&ooa;
+   vb[vbidx++] = ADRINDEX(MACH64_ONE_OVER_AREA_UC);
+   vb[vbidx++] = *(GLuint *)&ooa;
 
-   if (vbidx != vbsiz) {
-      fprintf(stderr, "Different vb size: %u %u\n", vbidx, vbsiz);
-      exit(-1);
-   }
+   assert(vbsiz == vbidx);
+
 }
 
 static __inline void mach64_draw_point( mach64ContextPtr mmesa,
@@ -524,11 +672,12 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
    unsigned vbsiz = 
 	 ((
+	    1 +
 	    (vertsize > 6 ? 2 : 0) +
 	    (vertsize > 4 ? 2 : 0) +
 	    3 +
-	    (mmesa->multitex ? 3 : 0)
-	 ) * 4 + 2)*2;
+	    (mmesa->multitex ? 4 : 0)
+	 ) * 4 + 4);
    CARD32 *vb;
    unsigned vbidx = 0;
    
@@ -563,43 +712,80 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
 
    coloridx = (vertsize > 4) ? 4: 3;
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_1_S; vb[vbidx++] = v0->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_1_T; vb[vbidx++] = v0->ui[7];
+      vb[vbidx++] = v0->ui[6]; /* MACH64_VERTEX_1_S */
+      vb[vbidx++] = v0->ui[7]; /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_1_W; vb[vbidx++] = v0->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_1_SPEC_ARGB; vb[vbidx++] = v0->ui[5];
+      vb[vbidx++] = v0->ui[3]; /* MACH64_VERTEX_1_W */
+      vb[vbidx++] = v0->ui[5]; /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_1_Z; vb[vbidx++] = ((GLint)(v0->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_1_ARGB; vb[vbidx++] = v0->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_1_X_Y; vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff);
+   vb[vbidx++] = ((GLint)(v0->v.z) << 15);         /* MACH64_VERTEX_1_Z */
+   vb[vbidx++] = v0->ui[coloridx];                 /* MACH64_VERTEX_1_ARGB */
+   vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff); /* MACH64_VERTEX_1_X_Y */
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_2_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_2_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_2_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_2_S; vb[vbidx++] = v0->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_2_T; vb[vbidx++] = v0->ui[7];
+      vb[vbidx++] = v0->ui[6]; /* MACH64_VERTEX_2_S */
+      vb[vbidx++] = v0->ui[7]; /* MACH64_VERTEX_2_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_2_W; vb[vbidx++] = v0->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_2_SPEC_ARGB; vb[vbidx++] = v0->ui[5];
+      vb[vbidx++] = v0->ui[3]; /* MACH64_VERTEX_2_W */
+      vb[vbidx++] = v0->ui[5]; /* MACH64_VERTEX_2_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_2_Z; vb[vbidx++] = ((GLint)(v0->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_2_ARGB; vb[vbidx++] = v0->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_2_X_Y; vb[vbidx++] = (xx[1] << 16) | (yy[1] & 0xffff);
+   vb[vbidx++] = ((GLint)(v0->v.z) << 15);         /* MACH64_VERTEX_2_Z */
+   vb[vbidx++] = v0->ui[coloridx];                 /* MACH64_VERTEX_2_ARGB */
+   vb[vbidx++] = (xx[1] << 16) | (yy[1] & 0xffff); /* MACH64_VERTEX_2_X_Y */
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_3_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_3_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_3_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_3_S; vb[vbidx++] = v0->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_3_T; vb[vbidx++] = v0->ui[7];
+      vb[vbidx++] = v0->ui[6]; /* MACH64_VERTEX_3_S */
+      vb[vbidx++] = v0->ui[7]; /* MACH64_VERTEX_3_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_3_W; vb[vbidx++] = v0->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_3_SPEC_ARGB; vb[vbidx++] = v0->ui[5];
+      vb[vbidx++] = v0->ui[3]; /* MACH64_VERTEX_3_W */
+      vb[vbidx++] = v0->ui[5]; /* MACH64_VERTEX_3_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_3_Z; vb[vbidx++] = ((GLint)(v0->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_3_ARGB; vb[vbidx++] = v0->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_3_X_Y; vb[vbidx++] = (xx[2] << 16) | (yy[2] & 0xffff);
+   vb[vbidx++] = ((GLint)(v0->v.z) << 15);         /* MACH64_VERTEX_3_Z */
+   vb[vbidx++] = v0->ui[coloridx];                 /* MACH64_VERTEX_3_ARGB */
+   vb[vbidx++] = (xx[2] << 16) | (yy[2] & 0xffff); /* MACH64_VERTEX_3_X_Y */
 
-   vb[vbidx++] = MACH64_ONE_OVER_AREA_UC; vb[vbidx++] = *(GLuint *)&ooa;
+   vb[vbidx++] = ADRINDEX(MACH64_ONE_OVER_AREA_UC);
+   vb[vbidx++] = *(GLuint *)&ooa;
 
    xx[0] = (GLint)((v0->v.x + sz) * 4);
    yy[0] = (GLint)((v0->v.y + sz) * 4);
@@ -608,24 +794,35 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
 			(yy[0] - yy[2]) * (xx[1] - xx[2]));
    ooa = 1.0 / ooa;
 
+   /* setup for 3,5, or 7 sequential reg writes based on vertex format */
+   switch (vertsize) {
+   case 6:
+      vb[vbidx++] = (4 << 16) | ADRINDEX(MACH64_VERTEX_1_W);
+      break;
+   case 4:
+      vb[vbidx++] = (2 << 16) | ADRINDEX(MACH64_VERTEX_1_Z);
+      break;
+   default: /* vertsize >= 8 */
+      vb[vbidx++] = (6 << 16) | ADRINDEX(MACH64_VERTEX_1_S);
+      break;
+   }
    if (vertsize > 6) {
-      vb[vbidx++] = MACH64_VERTEX_1_S; vb[vbidx++] = v0->ui[6];
-      vb[vbidx++] = MACH64_VERTEX_1_T; vb[vbidx++] = v0->ui[7];
+      vb[vbidx++] = v0->ui[6]; /* MACH64_VERTEX_1_S */
+      vb[vbidx++] = v0->ui[7]; /* MACH64_VERTEX_1_T */
    }
    if (vertsize > 4) {
-      vb[vbidx++] = MACH64_VERTEX_1_W; vb[vbidx++] = v0->ui[3];
-      vb[vbidx++] = MACH64_VERTEX_1_SPEC_ARGB; vb[vbidx++] = v0->ui[5];
+      vb[vbidx++] = v0->ui[3]; /* MACH64_VERTEX_1_W */
+      vb[vbidx++] = v0->ui[5]; /* MACH64_VERTEX_1_SPEC_ARGB */
    }
-   vb[vbidx++] = MACH64_VERTEX_1_Z; vb[vbidx++] = ((GLint)(v0->v.z) << 15);
-   vb[vbidx++] = MACH64_VERTEX_1_ARGB; vb[vbidx++] = v0->ui[coloridx];
-   vb[vbidx++] = MACH64_VERTEX_1_X_Y; vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff);
+   vb[vbidx++] = ((GLint)(v0->v.z) << 15);         /* MACH64_VERTEX_1_Z */
+   vb[vbidx++] = v0->ui[coloridx];                 /* MACH64_VERTEX_1_ARGB */
+   vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff); /* MACH64_VERTEX_1_X_Y */
 
-   vb[vbidx++] = MACH64_ONE_OVER_AREA_UC; vb[vbidx++] = *(GLuint *)&ooa;
+   vb[vbidx++] = ADRINDEX(MACH64_ONE_OVER_AREA_UC);
+   vb[vbidx++] = *(GLuint *)&ooa;
 
-   if (vbidx != vbsiz) {
-      fprintf(stderr, "Different vb size: %u %u\n", vbidx, vbsiz);
-      exit(-1);
-   }
+   assert(vbsiz == vbidx);
+
 }
 
 /***********************************************************************
