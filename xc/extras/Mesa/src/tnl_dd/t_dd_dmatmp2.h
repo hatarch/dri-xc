@@ -307,8 +307,9 @@ static void TAG(render_triangles_verts)( GLcontext *ctx,
 
    count -= (count-start)%3;
 
-   if (start+2 >= count) 
+   if (start+2 >= count) {
       return;
+   }
 
    /* need a PREFER_DISCREET_ELT_PRIM here too..
     */
@@ -624,7 +625,7 @@ static void TAG(render_points_elts)( GLcontext *ctx,
    LOCAL_VARS;
    int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
    int currentsz;
-   GLuint *elts = TNL_CONTEXT(ctx)->vb.Elts;
+   GLuint *elts = GET_ELTS();
    GLuint j, nr;
 
    ELT_INIT( GL_POINTS, HW_POINTS );
@@ -651,7 +652,7 @@ static void TAG(render_lines_elts)( GLcontext *ctx,
    LOCAL_VARS;
    int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
    int currentsz;
-   GLuint *elts = TNL_CONTEXT(ctx)->vb.Elts;
+   GLuint *elts = GET_ELTS();
    GLuint j, nr;
 
    if (start+1 >= count)
@@ -694,7 +695,7 @@ static void TAG(render_line_strip_elts)( GLcontext *ctx,
    LOCAL_VARS;
    int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
    int currentsz;
-   GLuint *elts = TNL_CONTEXT(ctx)->vb.Elts;
+   GLuint *elts = GET_ELTS();
    GLuint j, nr;
 
    if (start+1 >= count)
@@ -726,7 +727,7 @@ static void TAG(render_line_loop_elts)( GLcontext *ctx,
    LOCAL_VARS;
    int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
    int currentsz;
-   GLuint *elts = TNL_CONTEXT(ctx)->vb.Elts;
+   GLuint *elts = GET_ELTS();
    GLuint j, nr;
 
    if (flags & PRIM_BEGIN)
@@ -780,7 +781,7 @@ static void TAG(render_triangles_elts)( GLcontext *ctx,
 					GLuint flags )
 {
    LOCAL_VARS;
-   GLuint *elts = TNL_CONTEXT(ctx)->vb.Elts;
+   GLuint *elts = GET_ELTS();
    int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS()/3*3;
    int currentsz;
    GLuint j, nr;
@@ -818,7 +819,7 @@ static void TAG(render_tri_strip_elts)( GLcontext *ctx,
 {
    LOCAL_VARS;
    GLuint j, nr;
-   GLuint *elts = TNL_CONTEXT(ctx)->vb.Elts;
+   GLuint *elts = GET_ELTS();
    int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
    int currentsz;
 
@@ -857,7 +858,7 @@ static void TAG(render_tri_fan_elts)( GLcontext *ctx,
 				      GLuint flags )
 {
    LOCAL_VARS;
-   GLuint *elts = TNL_CONTEXT(ctx)->vb.Elts;
+   GLuint *elts = GET_ELTS();
    GLuint j, nr;
    int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
    int currentsz;
@@ -889,7 +890,7 @@ static void TAG(render_poly_elts)( GLcontext *ctx,
 				   GLuint flags )
 {
    LOCAL_VARS;
-   GLuint *elts = TNL_CONTEXT(ctx)->vb.Elts;
+   GLuint *elts = GET_ELTS();
    GLuint j, nr;
    int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
    int currentsz;
@@ -926,7 +927,7 @@ static void TAG(render_quad_strip_elts)( GLcontext *ctx,
    }
    else {
       LOCAL_VARS;
-      GLuint *elts = TNL_CONTEXT(ctx)->vb.Elts;
+      GLuint *elts = GET_ELTS();
       int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
       int currentsz;
       GLuint j, nr;
@@ -998,7 +999,7 @@ static void TAG(render_quads_elts)( GLcontext *ctx,
    if (HAVE_QUADS && 0) {
    } else {
       LOCAL_VARS;
-      GLuint *elts = TNL_CONTEXT(ctx)->vb.Elts;
+      GLuint *elts = GET_ELTS();
       int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
       int currentsz;
       GLuint j, nr;

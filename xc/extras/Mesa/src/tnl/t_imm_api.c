@@ -115,7 +115,6 @@ _tnl_save_Begin( GLenum mode )
       _tnl_flush_immediate( IM );
       IM = TNL_CURRENT_IM(ctx);
       IM->BeginState = IM->SavedBeginState;
-/*        fprintf(stderr, "%s: %x\n", __FUNCTION__, IM->BeginState); */
       IM->SavedBeginState = 0;
    }
 
@@ -134,9 +133,6 @@ _tnl_save_Begin( GLenum mode )
       IM->PrimitiveLength[IM->LastPrimitive] = count - IM->LastPrimitive;
       IM->LastPrimitive = count;
 
-/*        fprintf(stderr, "%s: set IM->Primitive[%d]: %x\n", __FUNCTION__,  */
-/*  	      count, IM->Primitive[count]); */
-
       /* Not quite right.  Need to use the fallback '_aa_ArrayElement'
        * when not known to be inside begin/end and arrays are
        * unlocked.  
@@ -148,7 +144,6 @@ _tnl_save_Begin( GLenum mode )
 
    ctx->Driver.NeedFlush |= FLUSH_STORED_VERTICES;
    IM->BeginState = state;
-/*     fprintf(stderr, "%s: after: %x\n", __FUNCTION__, IM->BeginState); */
 
    if (ctx->ExecuteFlag) {
       if (ctx->Driver.CurrentExecPrimitive != PRIM_OUTSIDE_BEGIN_END) {
@@ -328,18 +323,6 @@ _tnl_end( GLcontext *ctx )
    assert( ctx->Driver.NeedFlush & FLUSH_STORED_VERTICES );
 
    state |= inflags << 2;	/* errors */
-   
-/*     fprintf(stderr, "%s (IM %d): before %x after %x\n", __FUNCTION__,  */
-/*  	   IM->id, */
-/*  	   IM->BeginState, state); */
-
-
-/*     fprintf(stderr, "%s (IM %d): execprim %x saveprim %x flush %x\n", */
-/*  	   __FUNCTION__,  */
-/*  	   IM->id, */
-/*  	   ctx->Driver.CurrentExecPrimitive, */
-/*  	   ctx->Driver.CurrentSavePrimitive, */
-/*  	   ctx->Driver.NeedFlush ); */
 
    if (inflags != (VERT_BEGIN_0|VERT_BEGIN_1))
    {
@@ -355,9 +338,6 @@ _tnl_end( GLcontext *ctx )
 						      */
       IM->LastPrimitive = count;
 
-/*        fprintf(stderr, "%s: set IM(%d)->Primitive[%d]: %x\n", */
-/*  	      __FUNCTION__, IM->id, count, PRIM_OUTSIDE_BEGIN_END); */
-
       if (IM->FlushElt == FLUSH_ELT_EAGER) {
 	 _tnl_translate_array_elts( ctx, IM, last, count );
       }
@@ -365,12 +345,11 @@ _tnl_end( GLcontext *ctx )
 
    IM->BeginState = state;
 
-   if (!ctx->CompileFlag) {
-      ctx->Driver.CurrentExecPrimitive = PRIM_OUTSIDE_BEGIN_END;
-      if (IM->BeginState) {
+   if (ctx->ExecuteFlag) {
+      if (ctx->Driver.CurrentExecPrimitive == PRIM_OUTSIDE_BEGIN_END) 
 	 _mesa_error( ctx, GL_INVALID_OPERATION, "_tnl_End" );
-	 IM->BeginState = 0;
-      }
+      else
+	 ctx->Driver.CurrentExecPrimitive = PRIM_OUTSIDE_BEGIN_END;
    }
 
    /* You can set this flag to get the old 'flush_vb on glEnd()'
