@@ -419,23 +419,23 @@ static void r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
-      flags |= DRM_R128_FRONT;
+      flags |= DRM_R128_FRONT_BUFFER;
       mask &= ~DD_FRONT_LEFT_BIT;
    }
 
    if ( mask & DD_BACK_LEFT_BIT ) {
-      flags |= DRM_R128_BACK;
+      flags |= DRM_R128_BACK_BUFFER;
       mask &= ~DD_BACK_LEFT_BIT;
    }
 
    if ( ( mask & DD_DEPTH_BIT ) && ctx->Depth.Mask ) {
-      flags |= DRM_R128_DEPTH;
+      flags |= DRM_R128_DEPTH_BUFFER;
       mask &= ~DD_DEPTH_BIT;
    }
 #if 0
    /* FIXME: Add stencil support */
    if ( mask & DD_STENCIL_BIT ) {
-      flags |= DRM_R128_DEPTH;
+      flags |= DRM_R128_DEPTH_BUFFER;
       mask &= ~DD_STENCIL_BIT;
    }
 #endif
