@@ -81,7 +81,7 @@ static ELT_TYPE *TAG(emit_elts)( GLcontext *ctx,
       dest += 2;
    }
    if (i < nr) {
-      dest[0] = elts[0];
+      EMIT_ELT( dest, 0, elts[0] );
       dest += 1;
    }
    
@@ -100,7 +100,7 @@ static ELT_TYPE *TAG(emit_consecutive_elts)( GLcontext *ctx,
       dest += 2;
    }
    if (i < nr) {
-      dest[0] = start;
+      EMIT_ELT( dest, 0, start );
       dest += 1;
    }
 
