@@ -1,5 +1,4 @@
-/* $Id$ */
-
+/* $XFree86$ */ /* -*- mode: c; c-basic-offset: 3 -*- */
 /*
  * Mesa 3-D graphics library
  * Version:  3.5
@@ -25,6 +24,10 @@
  *
  * Authors:
  *    Keith Whitwell <keithw@valinux.com>
+ *
+ * Modified for mach64 by:
+ *    Leif Delgass <ldelgass@retinalburn.net>
+ *    José Fonseca <j_r_fonseca@yahoo.co.uk>
  */
 
 

@@ -25,7 +25,7 @@
 /*
  * Authors:
  *   Gareth Hughes <gareth@valinux.com>
- *
+ *   Leif Delgass <ldelgass@retinalburn.net>
  */
 
 #ifndef __MACH64_DRI__

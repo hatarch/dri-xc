@@ -1,5 +1,4 @@
-/* $Id$ */
-
+/* $XFree86$ */ /* -*- mode: c; c-basic-offset: 3 -*- */
 /*
  * Mesa 3-D graphics library
  * Version:  3.5
@@ -29,6 +28,7 @@
  * Adapted to Mach64 by:
  *    José Fonseca <j_r_fonseca@yahoo.co.uk>
  */
+
 #include "math/m_translate.h"
 
 #ifndef LOCALVARS
@@ -41,7 +41,6 @@ void TAG(translate_vertex)(GLcontext *ctx,
 {
    LOCALVARS
    GLuint format = GET_VERTEX_FORMAT();
-   GLfloat *s = ctx->Viewport._WindowMap.m;
    UNVIEWPORT_VARS;
    CARD32 *p = (CARD32 *)src + 10 - mmesa->vertex_size;
 

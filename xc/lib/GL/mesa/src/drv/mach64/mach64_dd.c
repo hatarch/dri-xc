@@ -1,5 +1,5 @@
-/* -*- mode: c; c-basic-offset: 3 -*-
- *
+/* $XFree86$ */ /* -*- mode: c; c-basic-offset: 3 -*- */
+/*
  * Copyright 2000 Gareth Hughes
  * All Rights Reserved.
  *
@@ -21,12 +21,12 @@
  * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86$ */
 
 /*
  * Authors:
  *	Gareth Hughes <gareth@valinux.com>
- *
+ *	Leif Delgass <ldelgass@retinalburn.net>
+ *	José Fonseca <j_r_fonseca@yahoo.co.uk>
  */
 
 #include "mach64_context.h"
@@ -66,7 +66,7 @@ static const GLubyte *mach64DDGetString( GLcontext *ctx, GLenum name )
 
    switch ( name ) {
    case GL_VENDOR:
-      return (GLubyte*)"Gareth Hughes";
+      return (GLubyte*)"Gareth Hughes, Leif Delgass, José Fonseca";
 
    case GL_RENDERER:
       sprintf( (char*)buffer, "Mesa DRI Mach64 " MACH64_DATE " [Rage Pro]" );

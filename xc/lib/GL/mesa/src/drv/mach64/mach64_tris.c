@@ -1,5 +1,5 @@
-/* -*- mode: c; c-basic-offset: 3 -*-
- *
+/* $XFree86$ */ /* -*- mode: c; c-basic-offset: 3 -*- */
+/*
  * Copyright 2000 Gareth Hughes
  * All Rights Reserved.
  *
@@ -21,12 +21,12 @@
  * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86$ */
 
 /*
  * Authors:
  *	Gareth Hughes <gareth@valinux.com>
- *
+ *	Leif Delgass <ldelgass@retinalburn.net>
+ *	José Fonseca <j_r_fonseca@yahoo.co.uk>
  */
 
 #include "glheader.h"
@@ -71,22 +71,22 @@ static void mach64RenderPrimitive( GLcontext *ctx, GLenum prim );
  ***********************************************************************/
 
 #if defined(USE_X86_ASM)
-#define DO_COPY_VERTEX( vb, vertsize, v, n, m )				\
-do {									\
-   register const CARD32 *__p __asm__( "esi" ) = (CARD32 *)v + 10 - vertsize;		\
-   register int __s __asm__( "ecx" ) = vertsize;			\
-   if ( vertsize > 7 ) {						\
-      *vb++ = (2 << 16) | ADRINDEX( MACH64_VERTEX_##n##_SECONDARY_S );	\
-      __asm__ __volatile__( "movsl ; movsl ; movsl"			\
-			    : "=D" (vb), "=S" (__p)			\
-			    : "0" (vb), "1" (__p) );			\
-      __s -= 3;								\
-   }									\
-   *vb++ = ((__s - 1 + m) << 16) |					\
-   	   (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (__s - 1) );	\
-   __asm__ __volatile__( "rep ; movsl"					\
-			 : "=%c" (__s), "=D" (vb), "=S" (__p)		\
-			 : "0" (__s), "1" (vb), "2" (__p) );		\
+#define DO_COPY_VERTEX( vb, vertsize, v, n, m )					\
+do {										\
+   register const CARD32 *__p __asm__( "esi" ) = (CARD32 *)v + 10 - vertsize;	\
+   register int __s __asm__( "ecx" ) = vertsize;				\
+   if ( vertsize > 7 ) {							\
+      *vb++ = (2 << 16) | ADRINDEX( MACH64_VERTEX_##n##_SECONDARY_S );		\
+      __asm__ __volatile__( "movsl ; movsl ; movsl"				\
+			    : "=D" (vb), "=S" (__p)				\
+			    : "0" (vb), "1" (__p) );				\
+      __s -= 3;									\
+   }										\
+   *vb++ = ((__s - 1 + m) << 16) |						\
+   	   (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (__s - 1) );			\
+   __asm__ __volatile__( "rep ; movsl"						\
+			 : "=%c" (__s), "=D" (vb), "=S" (__p)			\
+			 : "0" (__s), "1" (vb), "2" (__p) );			\
 } while (0)
 #else
 #define DO_COPY_VERTEX( vb, vertsize, v, n, m )				\
@@ -416,9 +416,6 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
       fprintf(stderr, "\n");
    }
 #endif
-#endif
-#if 0
-   exit(0);
 #endif
 }
 
