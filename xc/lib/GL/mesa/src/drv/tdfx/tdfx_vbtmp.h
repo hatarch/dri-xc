@@ -290,7 +290,7 @@ static void TAG(interp)( GLcontext *ctx,
    tdfxVertex *dst = (tdfxVertex *) (tdfxverts + (edst << shift));
    const tdfxVertex *out = (const tdfxVertex *) (tdfxverts + (eout << shift));
    const tdfxVertex *in = (const tdfxVertex *) (tdfxverts + (ein << shift));
-   const GLfloat wout = (out->v.rhw == 0.0F) ? 1.0F : (1.0F / out->v.rhw);
+   const GLfloat wout = 1.0F / out->v.rhw;
    const GLfloat win = 1.0F / in->v.rhw;
 
    dst->v.x   = s[0]  * dstclip[0] * oow + s[12];	
