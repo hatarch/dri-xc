@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/hash.c,v 1.13 2000/09/26 15:57:18 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/hash.c,v 1.17 2001/02/17 11:36:52 herrb Exp $ */
 
 /*
  *
@@ -137,48 +137,78 @@ LOOKUP	*list ;
 {
     LOOKUP	*l = list;
     itemPtr	i;
-    char		*modname;
+    char	*modname;
+    char	**exports = NULL;
+    char	**e;
+    int		found = 0;
 
     if (!list)
 	return;
-    /* Visit every symbol in the lookup table,
-     * and add it to the given namespace.
+
+    /*
+     * First look for a symbol called <name>ExportedSymbols.  If it exists,
+     * only export the symbols that are listed in that array.  Otherwise
+     * export all of the external symbols.
      */
-    while ( l->symName ) {
-	i = xf86loadermalloc( sizeof( itemRec )) ;
-	i->name = l->symName ;
-	if( strcmp(i->name,"ModuleInit") == 0
-#if defined(__powerpc__) && defined(Lynx)
-	  || strcmp(i->name,".ModuleInit") == 0
-#endif
-	  )
-	{
-		char *origname=i->name;
-		/*
-		 * special handling for symbol name "ModuleInit"
-		 */
-		modname = _LoaderHandleToCanonicalName(handle);
-		if (modname) 
-		{
-			i->name = xf86loadermalloc(strlen(modname) +
-						strlen(origname) + 1);
-			if( i->name )
-			    {
-				/* XXX Is this right for PPC? */
-				strcpy(i->name,modname);
-				strcat(i->name,origname);
-			    }
-		}
+    modname = _LoaderHandleToCanonicalName(handle);
+    if (modname) {
+	char *exportname;
+
+	exportname = xf86loadermalloc(strlen("ExportedSymbols") +
+					strlen(modname) + 1);
+	if (exportname) {
+	    sprintf(exportname, "%sExportedSymbols", modname);
+	    while (l->symName) {
+		if (strcmp(l->symName, exportname) == 0) {
+		    exports = (char **)l->offset;
 #ifdef DEBUG
-		ErrorF("Add module init function %s at %lx\n",i->name, l->offset);
+		    ErrorF("LoaderAddSymbols: %s: %s found\n", modname,
+			   exportname);
 #endif
+		    break;
+		}
+		l++;
+	    }
 	}
-	i->address = (char *) l->offset ;
-	i->handle = handle ;
-	i->module = module ;
-	LoaderHashAdd( i );
+    }
+
+    /*
+     * Visit every symbol in the lookup table,
+     * and add it to the given namespace if appropriate based on the
+     * presence and content of an export list.
+     */
+    l = list;
+    while ( l->symName ) {
+	/* XXX This might be slow if lots of symbols are exported. */
+	if (exports) {
+	    found = 0;
+	    for (e = exports; *e != NULL; e++) {
+		if (strcmp(l->symName, *e) == 0) {
+		    found = 1;
+		    break;
+		}
+	    }
+	} else {
+	    found = 1;
+	}
+#ifdef DEBUG
+	ErrorF("LoaderAddSymbols: modname: Symbol \"%s\" %sexported\n",
+		l->symName, found ? "" : "NOT");
+#endif
+	if (found) {
+	    i = xf86loadermalloc( sizeof( itemRec )) ;
+	    i->name = l->symName ;
+	    i->address = (char *) l->offset ;
+	    i->handle = handle ;
+	    i->module = module ;
+	    LoaderHashAdd( i );
+	}
 	l ++ ;
     }
+    /*
+     * XXX It might be useful to check for exported symbols that weren't
+     * actually present in the module, and print a warning for them.
+     */
 }
 
 itemPtr

@@ -1,5 +1,5 @@
 /*
- * $TOG: mieq.c /main/9 1998/02/09 14:46:43 kaleb $
+ * $Xorg: mieq.c,v 1.3 2000/08/17 19:53:37 cpqbld Exp $
  *
 Copyright 1990, 1998  The Open Group
 

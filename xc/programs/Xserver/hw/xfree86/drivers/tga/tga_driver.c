@@ -22,7 +22,7 @@
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  *           Matthew Grossman, <mattg@oz.net> - acceleration and misc fixes
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_driver.c,v 1.49 2000/12/02 15:30:57 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_driver.c,v 1.52 2001/02/15 11:03:58 alanh Exp $ */
 
 /* everybody includes these */
 #include "xf86.h"
@@ -67,16 +67,12 @@
 #include "BT.h"
 #include "tga.h"
 
-#ifdef XFreeXDGA
 #define _XF86DGA_SERVER_
 #include "extensions/xf86dgastr.h"
-#endif
 
-#ifdef DPMSExtension
 #include "globals.h"
 #define DPMS_SERVER
 #include "extensions/dpms.h"
-#endif
 
 #ifdef XvExtension
 #include "xf86xv.h"
@@ -113,11 +109,9 @@ static Bool	TGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 
 static void     TGARestoreHWCursor(ScrnInfoPtr pScrn);
 
-#ifdef DPMSExtension
 static void TGADisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					 int PowerManagementMode,
 					 int flags);
-#endif
 
 void TGASync(ScrnInfoPtr pScrn);
 
@@ -139,9 +133,6 @@ void TGASync(ScrnInfoPtr pScrn);
 DriverRec TGA = {
     VERSION,
     TGA_DRIVER_NAME,
-#if 0
-    "accelerated driver for Digital chipsets",
-#endif
     TGAIdentify,
     TGAProbe,
     TGAAvailableOptions,
@@ -954,6 +945,15 @@ TGAPreInit(ScrnInfoPtr pScrn, int flags)
     /* Set the current mode to the first in the list */
     pScrn->currentMode = pScrn->modes;
 
+    /*
+     This is a bit of a hack; we seem to have to init
+     the TGA2 chipset knowing what the mode is, so we
+     do this now as soon as we know it...
+    */
+    if (pTga->Chipset == PCI_CHIP_TGA2) {
+      TGA2SetupMode(pScrn);
+    }
+
     /* Print the list of modes being used */
     xf86PrintModes(pScrn);
 
@@ -1367,10 +1367,8 @@ TGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     pScreen->CloseScreen = TGACloseScreen;
     pScreen->SaveScreen = TGASaveScreen;
 
-#ifdef DPMSExtension
     if(xf86DPMSInit(pScreen, TGADisplayPowerManagementSet, 0) == FALSE)
       ErrorF("DPMS initialization failed!\n");
-#endif /* DPMSExtension */
 
 #ifdef XvExtension
     {
@@ -1556,7 +1554,6 @@ TGASaveScreen(ScreenPtr pScreen, int mode)
  *
  * Sets VESA Display Power Management Signaling (DPMS) Mode.
  */
-#ifdef DPMSExtension
 static void
 TGADisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
 			     int flags)
@@ -1590,8 +1587,6 @@ TGADisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
   TGA_WRITE_REG(valid_reg, TGA_VALID_REG);
   return;
 }
-
-#endif /* DPMSExtension */
 
 static void
 TGARestoreHWCursor(ScrnInfoPtr pScrn)

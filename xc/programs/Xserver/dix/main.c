@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/dix/main.c,v 3.31 2000/11/30 23:30:02 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/dix/main.c,v 3.33 2001/02/16 13:24:07 eich Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
@@ -41,6 +41,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
+/* $Xorg: main.c,v 1.3 2000/08/17 19:48:18 cpqbld Exp $ */
 
 /* The panoramix components contained the following notice */
 /****************************************************************
@@ -123,6 +124,7 @@ extern int screenPrivateCount;
 
 extern void InitProcVectors();
 extern void InitEvents();
+extern void CloseDownEvents(void);
 extern void DefineInitialRootWindow();
 extern Bool CreateGCperDepthArray();
 
@@ -464,9 +466,13 @@ main(argc, argv, envp)
 	    FreeScreen(screenInfo.screens[i]);
 	    screenInfo.numScreens = i;
 	}
+  	CloseDownEvents();
 	xfree(WindowTable);
+	WindowTable = NULL;
 	FreeFonts ();
+
 	xfree(serverClient->devPrivates);
+	serverClient->devPrivates = NULL;
 
 	if (dispatchException & DE_TERMINATE)
 	{
@@ -477,6 +483,7 @@ main(argc, argv, envp)
 	}
 
 	xfree(ConnectionInfo);
+	ConnectionInfo = NULL;
     }
     return(0);
 }

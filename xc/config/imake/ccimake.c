@@ -1,4 +1,4 @@
-/* $TOG: ccimake.c /main/16 1998/02/06 11:02:20 kaleb $ */
+/* $Xorg: ccimake.c,v 1.3 2000/08/17 19:41:50 cpqbld Exp $ */
 /*
 
 Copyright (c) 1993, 1994, 1998  The Open Group

@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.46 2000/12/06 18:08:54 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.50 2001/02/15 17:44:24 eich Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -87,8 +87,11 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 /* Needed for Device Data Channel (DDC) support */
 #include "xf86DDC.h"
 
-#ifdef RENDER
 #include "picturestr.h"
+
+#ifdef XvExtension
+#include "xf86xv.h"
+#include "Xv.h"
 #endif
 
 /*
@@ -99,14 +102,12 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #include "neo_macros.h"
 
 /* These need to be checked */
-#ifdef XFreeXDGA 
 #include "X.h"
 #include "Xproto.h"
 #include "scrnintstr.h"
 #include "servermd.h"
 #define _XF86DGA_SERVER_
 #include "extensions/xf86dgastr.h"
-#endif
 
 /* Mandatory functions */
 static OptionInfoPtr	NEOAvailableOptions(int chipid, int busid);
@@ -202,9 +203,6 @@ static biosMode bios24[] = {
 DriverRec NEOMAGIC = {
     VERSION,
     NEO_DRIVER_NAME,
-#if 0
-    "Driver for the Neomagic chipsets",
-#endif
     NEOIdentify,
     NEOProbe,
     NEOAvailableOptions,
@@ -835,7 +833,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	maxClock   = 110000;
 	CursorMem  = 1024;
 	CursorOff  = 0x1000;
-	linearSize = 4096;
+	linearSize = 8192;
 	maxWidth   = 1280;
 	maxHeight  = 1024;  /* ???? */
 	break;
@@ -1139,7 +1137,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	nPtr->NeoCursorMem = CursorMem;
     else
 	nPtr->NeoCursorMem = 0;
-    apertureSize = nPtr->NeoFbMapSize - nPtr->NeoCursorMem;
+    apertureSize = (pScrn->videoRam * 1024) - nPtr->NeoCursorMem;
     /*
      * For external displays, limit the width to 1024 pixels or less.
      */
@@ -1186,10 +1184,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	RETURN;
     }
 
-    xf86LoaderReqSymbols("fbScreenInit", NULL);
-#ifdef RENDER
-    xf86LoaderReqSymbols("fbPictureInit", NULL);
-#endif
+    xf86LoaderReqSymbols("fbScreenInit", "fbPictureInit", NULL);
 
     if (!nPtr->noLinear) {
 	if (!xf86LoadSubModule(pScrn, "xaa")) 
@@ -1366,12 +1361,10 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			    width, height,
 			    pScrn->xDpi, pScrn->yDpi,
 			    displayWidth, pScrn->bitsPerPixel);
-#ifdef RENDER
-	if (ret) 
-	    fbPictureInit (pScreen, 0, 0);
-#endif
     if (!ret)
 	return FALSE;
+
+    fbPictureInit(pScreen, 0, 0);
 
     if (pScrn->depth > 8) {
         /* Fixup RGB ordering */
@@ -1557,11 +1550,25 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     pScreen->SaveScreen = vgaHWSaveScreen;
 
-#ifdef DPMSExtension
     /* Setup DPMS mode */
     if (nPtr->NeoChipset != NM2070)
 	xf86DPMSInit(pScreen, (DPMSSetProcPtr)NeoDisplayPowerManagementSet,
 		     0);
+
+    if (!nPtr->noLinear) {
+        pScrn->memPhysBase = (unsigned long)nPtr->NeoFbBase;
+	pScrn->fbOffset = 0;
+    }
+
+#ifdef XvExtension
+    {
+        XF86VideoAdaptorPtr *ptr;
+	int n;
+	
+	n = xf86XVListGenericAdaptors(pScrn,&ptr);
+	if (n)
+	    xf86XVScreenInit(pScreen, ptr, n);
+    }
 #endif
 
     /* Wrap the current CloseScreen function */
@@ -2119,7 +2126,11 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
 	break;
     }
     VGAwGR(0x90,temp);
-    
+    /*
+     * In some rare cases a lockup might occur if we don't delay
+     * here. (Reported by Miles Lane)
+     */
+    xf86UDelay(200000);
     /*
      * Disable horizontal and vertical graphics and text expansions so
      * that vgaHWRestore works properly.
@@ -2137,7 +2148,8 @@ neoRestore(ScrnInfoPtr pScrn, vgaRegPtr VgaReg, NeoRegPtr restore,
     /*
      * This function handles restoring the generic VGA registers.  */
     vgaHWRestore(pScrn, VgaReg,
-		 VGA_SR_MODE | (restoreFonts ? VGA_SR_FONTS : 0));
+		 VGA_SR_MODE | VGA_SR_CMAP 
+		 | (restoreFonts ? VGA_SR_FONTS : 0));
 
     VGAwGR(0x0E, restore->ExtCRTDispAddr);
     VGAwGR(0x0F, restore->ExtCRTOffset);
@@ -2588,7 +2600,6 @@ neoCalcVCLK(ScrnInfoPtr pScrn, long freq)
  *
  * Sets VESA Display Power Management Signaling (DPMS) Mode.
  */
-#ifdef DPMSExtension
 static void
 NeoDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
 			     int flags)
@@ -2646,7 +2657,6 @@ NeoDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
     LogicPowerMgmt |= VGArGR(0x01) & ~0xF0;
     VGAwGR(0x01,LogicPowerMgmt);
 }
-#endif
 
 static unsigned int
 neo_ddc1Read(ScrnInfoPtr pScrn)

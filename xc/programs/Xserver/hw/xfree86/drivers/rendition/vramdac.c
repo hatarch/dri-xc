@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vramdac.c,v 1.11 2000/06/13 02:28:33 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vramdac.c,v 1.12 2001/02/15 17:50:34 eich Exp $ */
 /*
  * includes
  */
@@ -427,7 +427,7 @@ verite_setpalette(ScrnInfoPtr pScreenInfo, int numColors, int *indices,
 #ifdef DEBUG
     ErrorF ("Rendition: Debug verite_setpalette called\n");
 #endif
-
+    return;
     while (1) {
         crtc_status=verite_in32(iob+CRTCSTATUS);
         if (crtc_status & CRTCSTATUS_VERT_SYNC) 

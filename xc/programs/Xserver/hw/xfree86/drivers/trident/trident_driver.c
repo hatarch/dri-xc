@@ -28,7 +28,7 @@
  *	    Massimiliano Ghilardi, max@Linuz.sns.it, some fixes to the
  *				   clockchip programming code.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.119 2000/12/08 09:05:16 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.125 2001/02/15 17:59:07 eich Exp $ */
 
 #include "xf1bpp.h"
 #include "xf4bpp.h"
@@ -57,16 +57,12 @@
 #include "trident.h"
 #include "trident_regs.h"
 
-#ifdef XFreeXDGA
 #define _XF86DGA_SERVER_
 #include "extensions/xf86dgastr.h"
-#endif
 
-#ifdef DPMSExtension
 #include "globals.h"
 #define DPMS_SERVER
 #include "extensions/dpms.h"
-#endif
 
 #ifdef XvExtension
 #include "xf86xv.h"
@@ -208,7 +204,8 @@ typedef enum {
     OPTION_VIDEO_KEY,
     OPTION_NOMMIO,
     OPTION_NOPCIBURST,
-    OPTION_CYBER_SHADOW
+    OPTION_CYBER_SHADOW,
+    OPTION_CYBER_STRETCH
 } TRIDENTOpts;
 
 static OptionInfoRec TRIDENTOptions[] = {
@@ -224,6 +221,7 @@ static OptionInfoRec TRIDENTOptions[] = {
     { OPTION_NOPCIBURST,	"NoPciBurst",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_MMIO_ONLY,		"MMIOonly",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_CYBER_SHADOW,	"CyberShadow",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_CYBER_STRETCH,	"CyberStretch",	OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -404,11 +402,20 @@ tridentLCD LCD[] = {   /* 0    3    4    5   6    7    10   11  16 */
     { 0xff,"", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
 #else
+#if 0
 tridentLCD LCD[] = { 
     { 1,"640x480",25200,0x5f,0x82,0x54,0x80,0xb,0x3e,0xea,0x8c,0xb,0x08},
     { 3,"800x600",40000,0x7f,0x82,0x6b,0x1b,0x72,0xf8,0x58,0x8c,0x72,0x08},
     { 2,"1024x768",65000,0xa3,/*0x6*/0x98,0x8f,0xa0,0x24,0xf5,0x0f,0x24,0x0a,0x08},
     { 0,"1280x1024",108000,0xce,0x81,0xa6,0x9a,0x27,0x50,0x00,0x03,0x26,0xa8},
+    { 0xff,"", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+};
+#endif
+tridentLCD LCD[] = { 
+    { 1,"640x480",25200,0x5f,0x80,0x52,0x1e,0xb,0x3e,0xea,0x0c,0xb,0x08},
+    { 3,"800x600",40000,0x7f,0x00,0x69,0x7f,0x72,0xf0,0x59,0x0d,0x00,0x08},
+    { 2,"1024x768",65000,0xa3,0x86,0x83,0x94,0x24,0xf5,0x03,0x09,0x24,0x08},
+    { 0,"1280x1024",108000,0xce,0x91,0xa6,0x14,0x28,0x5a,0x01,0x04,0x28,0xa8},
     { 0xff,"", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
 #endif
@@ -418,6 +425,7 @@ static const char *xaaSymbols[] = {
     "XAACreateInfoRec",
     "XAAHelpPatternROP",
     "XAAHelpSolidROP",
+    "XAAFillSolidRects",
     "XAACopyROP",
     "XAAPatternROP",
     "XAAInit",
@@ -438,14 +446,15 @@ static const char *vgahwSymbols[] = {
     "vgaHWLock",
     "vgaHWFreeHWRec",
     "vgaHWSaveScreen",
+    "vgaHWSave",
+    "vgaHWRestore",
+    "vgaHWSetMmioFuncs",
     NULL
 };
 
 static const char *fbSymbols[] = {
     "fbScreenInit",
-#ifdef RENDER
     "fbPictureInit",
-#endif
     "xf1bppScreenInit",
     "xf4bppScreenInit",
     NULL
@@ -539,7 +548,6 @@ TRIDENTFreeRec(ScrnInfoPtr pScrn)
     pScrn->driverPrivate = NULL;
 }
 
-#ifdef DPMSExtension
 static void 
 TRIDENTDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode, int flags)
 {
@@ -584,7 +592,6 @@ TRIDENTDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode, int
     OUTB(0x83C6, PMCont);
     OUTW(0x3C4, (temp<<8) | 0x0E);
 }
-#endif
 
 static void
 TRIDENTBlockHandler (
@@ -1215,6 +1222,10 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	pTrident->CyberShadow = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Cyber Shadow enabled\n");
     }
+    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_CYBER_STRETCH, FALSE)) {
+	pTrident->CyberStretch = TRUE;
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Cyber Stretch enabled\n");
+    }
 
     pTrident->MUXThreshold = 160000; /* 160MHz */
     if (xf86GetOptValInteger(TRIDENTOptions, OPTION_MUX_THRESHOLD, 
@@ -1635,9 +1646,9 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	case CYBERBLADEI7:
     	    pTrident->ddc1Read = Tridentddc1Read;
 	    ramtype = "SDRAM";
-	    pTrident->IsCyber = TRUE;
+	    /* pTrident->IsCyber = TRUE; VIA MVP4 integrated Desktop version */
 	    Support24bpp = TRUE;
-	    chipset = "CyberBlade/i7";
+	    chipset = "CyberBlade/i7/VIA MVP4";
 	    pTrident->NewClockCode = TRUE;
 	    pTrident->frequency = NTSC;
 	    break;
@@ -1984,10 +1995,8 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     xf86LoaderReqSymbols(Sym, NULL);
-#ifdef RENDER
     if (pScrn->depth > 8)
     	xf86LoaderReqSymbols("fbPictureInit", NULL);
-#endif
 
     if (!xf86LoadSubModule(pScrn, "i2c")) {
 	if (IsPciCard && UseMMIO) {
@@ -2428,10 +2437,8 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	ret = fbScreenInit(pScreen, FBStart, width,
 			height, pScrn->xDpi, pScrn->yDpi, 
 			displayWidth, pScrn->bitsPerPixel);
-#ifdef RENDER
 	if (ret)
     	    fbPictureInit (pScreen, 0, 0);
-#endif
     
 	break;
     default:
@@ -2526,7 +2533,7 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	pTrident->HWCursor = FALSE;
 
     if (pTrident->HWCursor) {
-    	xf86SetSilkenMouse(pScreen);
+        xf86SetSilkenMouse(pScreen);
 	TridentHWCursorInit(pScreen);
     }
 
@@ -2571,20 +2578,15 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #endif
     }
 
-#ifdef DPMSExtension
     xf86DPMSInit(pScreen, (DPMSSetProcPtr)TRIDENTDisplayPowerManagementSet, 0);
-#endif
 
     pScrn->memPhysBase = pTrident->FbAddress;
     pScrn->fbOffset = 0;
 
 #ifdef XvExtension
-    if (pTrident->Chipset >= CYBER9397)
+    if ((pTrident->Chipset >= CYBER9397) && (!pTrident->NoAccel))
 	TRIDENTInitVideo(pScreen);
 #endif
-
-    if(pTrident->BlockHandler)
-	pScreen->BlockHandler = pTrident->BlockHandler;
 
     pTrident->CloseScreen = pScreen->CloseScreen;
     pScreen->CloseScreen = TRIDENTCloseScreen;
@@ -2744,6 +2746,9 @@ TRIDENTCloseScreen(int scrnIndex, ScreenPtr pScreen)
     if (pTrident->DGAModes)
 	xfree(pTrident->DGAModes);
     pScrn->vtSema = FALSE;
+
+    if(pTrident->BlockHandler)
+	pScreen->BlockHandler = pTrident->BlockHandler;
     
     pScreen->CloseScreen = pTrident->CloseScreen;
     return (*pScreen->CloseScreen)(scrnIndex, pScreen);

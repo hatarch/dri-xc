@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiload.c,v 1.1 2000/10/13 13:27:00 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiload.c,v 1.5 2001/01/21 21:19:18 tsi Exp $ */
 /*
- * Copyright 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
+ * Copyright 2000 through 2001 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -73,10 +73,8 @@ ATILoadModules
 
 #endif /* AVOID_CPIO */
 
-        "cfbScreenInit",
-        "cfb16ScreenInit",
-        "cfb24ScreenInit",
-        "cfb32ScreenInit",
+        "fbScreenInit",
+        "fbPictureInit",
         "ShadowFBInit",
         "XAACreateInfoRec",
         "XAADestroyInfoRec",
@@ -113,16 +111,15 @@ ATILoadModules
 #endif /* AVOID_CPIO */
 
         case 8:
-            return ATILoadModule(pScreenInfo, "cfb", "cfbScreenInit");
-
         case 16:
-            return ATILoadModule(pScreenInfo, "cfb16", "cfb16ScreenInit");
-
         case 24:
-            return ATILoadModule(pScreenInfo, "cfb24", "cfb24ScreenInit");
-
         case 32:
-            return ATILoadModule(pScreenInfo, "cfb32", "cfb32ScreenInit");
+            if (!ATILoadModule(pScreenInfo, "fb", "fbScreenInit"))
+                return FALSE;
+
+            /* Require more fb symbols */
+            xf86LoaderReqSymbols("fbPictureInit", FALSE);
+            return TRUE;
 
         default:
             return FALSE;

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.49 2000/12/13 16:52:01 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.52 2001/02/16 02:14:21 dawes Exp $ */
 
 /*
  *
@@ -49,7 +49,6 @@
 #include "xf86.h"
 #include "xf86Priv.h"
 
-#define NO_COMPILER_H_EXTRAS
 #include "compiler.h"
 
 extern LOOKUP miLookupTab[];
@@ -1098,6 +1097,7 @@ LoaderOpen(const char *module, const char *cname, int handle,
      * Check to see if the module is already loaded.
      * Only if we are loading it into an existing namespace.
      * If it is to be loaded into a new namespace, don't check.
+     * Note: We only have one namespace.
      */
     if (handle >= 0) {
 	tmp = listHead;
@@ -1196,20 +1196,20 @@ LoaderHandleOpen(int handle)
 void *
 LoaderSymbol(const char *sym)
 {
-  int i;
-  itemPtr item = NULL;
-  for (i = 0; i < numloaders; i++)
+    int i;
+    itemPtr item = NULL;
+    for (i = 0; i < numloaders; i++)
 	funcs[i].ResolveSymbols(&funcs[i]);
 
-      item = (itemPtr) LoaderHashFind(sym);
+    item = (itemPtr) LoaderHashFind(sym);
 
-  if ( item )
-    return item->address ;
-  else
+    if ( item )
+	return item->address ;
+    else
 #ifdef DLOPEN_SUPPORT
-    return(DLFindSymbol(sym));
+	return(DLFindSymbol(sym));
 #else
-    return NULL;
+	return NULL;
 #endif
 }
 

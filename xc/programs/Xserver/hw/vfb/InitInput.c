@@ -1,4 +1,4 @@
-/* $TOG: InitInput.c /main/12 1998/02/10 13:23:52 kaleb $ */
+/* $Xorg: InitInput.c,v 1.3 2000/08/17 19:48:38 cpqbld Exp $ */
 /*
 
 Copyright 1993, 1998  The Open Group
@@ -22,7 +22,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
-/* $XFree86: xc/programs/Xserver/hw/vfb/InitInput.c,v 3.5 2000/08/10 17:40:31 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/vfb/InitInput.c,v 3.6 2001/01/17 22:36:54 dawes Exp $ */
 
 #include "X11/X.h"
 #define NEED_EVENTS

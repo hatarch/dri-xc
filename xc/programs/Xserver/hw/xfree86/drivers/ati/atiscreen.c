@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiscreen.c,v 1.12 2000/10/11 22:52:57 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiscreen.c,v 1.18 2001/02/15 18:04:55 eich Exp $ */
 /*
- * Copyright 1999 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
+ * Copyright 1999 through 2001 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -34,13 +34,8 @@
 
 #include "xf1bpp.h"
 #include "xf4bpp.h"
-#undef PSZ
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
+
+#include "fb.h"
 
 #include "mibank.h"
 #include "micmap.h"
@@ -119,6 +114,9 @@ ATIScreenInit
                           pScreenInfo->defaultVisual))
         return FALSE;
 
+    if (!miSetPixmapDepths())
+        return FALSE;
+
     pFB = pATI->pMemory;
     if (pATI->OptionShadowFB)
     {
@@ -155,27 +153,35 @@ ATIScreenInit
 #endif /* AVOID_CPIO */
 
         case 8:
-            pATI->Closeable = cfbScreenInit(pScreen, pFB,
-                pScreenInfo->virtualX, pScreenInfo->virtualY,
-                pScreenInfo->xDpi, pScreenInfo->yDpi, pATI->displayWidth);
-            break;
-
         case 16:
-            pATI->Closeable = cfb16ScreenInit(pScreen, pFB,
-                pScreenInfo->virtualX, pScreenInfo->virtualY,
-                pScreenInfo->xDpi, pScreenInfo->yDpi, pATI->displayWidth);
-            break;
-
         case 24:
-            pATI->Closeable = cfb24ScreenInit(pScreen, pFB,
-                pScreenInfo->virtualX, pScreenInfo->virtualY,
-                pScreenInfo->xDpi, pScreenInfo->yDpi, pATI->displayWidth);
-            break;
-
         case 32:
-            pATI->Closeable = cfb32ScreenInit(pScreen, pFB,
+            pATI->Closeable = fbScreenInit(pScreen, pFB,
                 pScreenInfo->virtualX, pScreenInfo->virtualY,
-                pScreenInfo->xDpi, pScreenInfo->yDpi, pATI->displayWidth);
+                pScreenInfo->xDpi, pScreenInfo->yDpi, pATI->displayWidth,
+                pATI->bitsPerPixel);
+
+            if (!pATI->Closeable)
+                return FALSE;
+
+            if (pATI->OptionShadowFB)
+                xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                    "RENDER extension not supported with a shadowed"
+                    " framebuffer.\n");
+
+#ifndef AVOID_CPIO
+
+            else if (pATI->BankInfo.BankSize)
+                xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                    "RENDER extension not supported with a banked"
+                    " framebuffer.\n");
+
+#endif /* AVOID_CPIO */
+
+            else if (!fbPictureInit(pScreen, NULL, 0))
+                xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                    "RENDER extension initialisation failed.\n");
+
             break;
 
         default:
@@ -311,6 +317,7 @@ ATICloseScreen
 
     xfree(pATI->pShadow);
     pATI->pShadow = NULL;
+    pScreenInfo->pScreen = NULL;
 
     return Closed;
 }

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.c,v 1.56 2000/12/06 15:35:07 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.c,v 1.60 2001/02/15 20:31:44 eich Exp $ */
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
  */
@@ -46,7 +46,8 @@ static resPtr AccReducers = NULL;
 #endif
 
 /* resource lists */
-resPtr Acc =  NULL;
+resPtr Acc = NULL;
+resPtr osRes = NULL;
 
 /* allocatable ranges */
 resPtr ResRange = NULL;
@@ -225,12 +226,13 @@ xf86IsEntityPrimary(int entityIndex)
 
     switch (pEnt->busType) {
     case BUS_PCI:
-	return (primaryBus.type == BUS_PCI &&
-		pEnt->pciBusId.bus == primaryBus.id.pci.bus &&
+	return (pEnt->pciBusId.bus == primaryBus.id.pci.bus &&
 		pEnt->pciBusId.device == primaryBus.id.pci.device &&
 		pEnt->pciBusId.func == primaryBus.id.pci.func);
     case BUS_ISA:
-	return ( primaryBus.type == BUS_ISA );
+	return TRUE;
+    case BUS_SBUS:
+	return (pEnt->sbusBusId.fbNum == primaryBus.id.sbus.fbNum);
     default:
 	return FALSE;
     }
@@ -443,7 +445,8 @@ xf86GetEntityInfo(int entityIndex)
     pEnt->chipset = xf86Entities[entityIndex]->chipset;
     pEnt->resources = xf86Entities[entityIndex]->resources;
     pEnt->driver = xf86Entities[entityIndex]->driver;
-    if (xf86Entities[entityIndex]->devices[0]) {
+    if ( (xf86Entities[entityIndex]->devices) &&
+         (xf86Entities[entityIndex]->devices[0]) ) {
 	for (i = 0; i < xf86Entities[entityIndex]->numInstances; i++)
 	    if (xf86Entities[entityIndex]->devices[i]->screen == 0)
 	        break;
@@ -469,7 +472,8 @@ xf86GetDevFromEntity(int entityIndex, int instance)
     int i;
   
     /* We might not use AddDevtoEntity */
-    if (!xf86Entities[entityIndex]->devices[0])
+    if ( (!xf86Entities[entityIndex]->devices) ||
+         (!xf86Entities[entityIndex]->devices[0]) ) 
 	return NULL;
 
     if (entityIndex >= xf86NumEntities ||
@@ -1363,7 +1367,8 @@ void
 xf86ResourceBrokerInit(void)
 {
     resPtr resPci;
-    resPtr osRes = NULL;
+
+    osRes = NULL;
 
     /* Get the addressable ranges */
     ResRange = xf86BusAccWindowsFromOS();
@@ -1371,14 +1376,13 @@ xf86ResourceBrokerInit(void)
     xf86PrintResList(3, ResRange);
 
     /* Get the ranges used exclusively by the system */
-    osRes = xf86AccResFromOS(osRes); /*these need to be in host address space*/
+    osRes = xf86AccResFromOS(osRes);
     xf86MsgVerb(X_INFO, 3, "OS-reported resource ranges:\n");
     xf86PrintResList(3, osRes);
 
     /* Bus dep initialization */
     resPci = ResourceBrokerInitPci(&osRes);
-    Acc = xf86JoinResLists(osRes, resPci);
-
+    Acc = xf86JoinResLists(xf86DupResList(osRes), resPci);
     
     xf86MsgVerb(X_INFO, 3, "All system resource ranges:\n");
     xf86PrintResList(3, Acc);
@@ -1395,7 +1399,7 @@ xf86ResourceBrokerInit(void)
  * only deals with exclusive resources.
  */
 void
-RemoveOverlaps(resPtr target, resPtr list, Bool pow2Alignment)
+RemoveOverlaps(resPtr target, resPtr list, Bool pow2Alignment, Bool useEstimated)
 {
     resPtr pRes;
     memType size, newsize, adjust;
@@ -1406,6 +1410,8 @@ RemoveOverlaps(resPtr target, resPtr list, Bool pow2Alignment)
 		(target->res_type & ResPhysMask))
 	    && pRes->block_begin <= target->block_end
 	    && pRes->block_end >= target->block_begin) {
+	    /* Possibly ignore estimated resources */
+	    if (!useEstimated && (pRes->res_type & ResEstimated)) continue;
 	    /*
 	     * target should be a larger region than pRes.  If pRes fully
 	     * contains target, don't do anything.
@@ -1708,11 +1714,13 @@ xf86RegisterResources(int entityIndex, resList list, int access)
 {
     resPtr res = NULL;
     resRange range;
-    
+    resList list_f = NULL;
+
     if (!list) {
 	list = xf86GetResourcesImplicitly(entityIndex);
 	/* these resources have to be in host address space already */
 	if (!list) return NULL;
+	list_f = list;
     }
     
     while(list->type != ResEnd) {
@@ -1732,6 +1740,9 @@ xf86RegisterResources(int entityIndex, resList list, int access)
 	}
 	list++;
     }
+    if (list_f)
+      xfree(list_f);
+
 #ifdef DEBUG
     xf86MsgVerb(X_INFO, 3,"Resources after driver initialization\n");
     xf86PrintResList(3, Acc);
@@ -2071,6 +2082,8 @@ setAccess(EntityPtr pEnt, xf86State state)
  * xf86EnterServerState() -- set state the server is in.
  */
 
+typedef enum { TRI_UNSET, TRI_TRUE, TRI_FALSE } TriState;
+
 void
 xf86EnterServerState(xf86State state)
 {
@@ -2078,13 +2091,29 @@ xf86EnterServerState(xf86State state)
     ScrnInfoPtr pScrn;
     int i,j;
     resType rt;
+    static int sigio_state;
+    static TriState sigio_blocked = TRI_UNSET;
 
+    /* 
+     * This is a good place to block SIGIO during SETUP state.
+     * SIGIO should be blocked in SETUP state otherwise (u)sleep()
+     * might get interrupted early. 
+     * We take care not to call xf86BlockSIGIO() twice. 
+     */
+    if ((state == SETUP) && (sigio_blocked != TRI_TRUE)) {
+        sigio_state = xf86BlockSIGIO();
+	sigio_blocked = TRI_TRUE;
+    } else if ((state == OPERATING) && (sigio_blocked != TRI_UNSET)) {
+        xf86UnblockSIGIO(sigio_state);
+        sigio_blocked = TRI_FALSE;
+    }
 #ifdef DEBUG
     if (state == SETUP)
 	ErrorF("Entering SETUP state\n");
     else
 	ErrorF("Entering OPERATING state\n");
 #endif
+
     /* When servicing a dump framebuffer we don't need to do anything */
     if (doFramebufferMode) return;
 
@@ -2973,13 +3002,13 @@ xf86FindPrimaryDevice()
         CheckGenericGA();
     if (primaryBus.type != BUS_NONE) {
 	char *bus;
-	char *loc = xnfcalloc(1,8);
+	char *loc = xnfcalloc(1,9);
 	if (loc == NULL) return;
 
 	switch (primaryBus.type) {
 	case BUS_PCI:
 	    bus = "PCI";
-	    sprintf(loc,"%2.2x:%2.2x:%1.1x",primaryBus.id.pci.bus,
+	    sprintf(loc," %2.2x:%2.2x:%1.1x",primaryBus.id.pci.bus,
 	    primaryBus.id.pci.device,primaryBus.id.pci.func);
 	    break;
 	case BUS_ISA:
@@ -2988,14 +3017,14 @@ xf86FindPrimaryDevice()
 	    break;
 	case BUS_SBUS:
 	    bus = "SBUS";
-	    sprintf(loc,"%2.2x",primaryBus.id.sbus.fbNum);
+	    sprintf(loc," %2.2x",primaryBus.id.sbus.fbNum);
 	    break;
 	default:
 	    bus = "";
 	    loc[0] = '\0';
 	}
 	
-	xf86MsgVerb(X_INFO, 2, "Primary Device is: %s %s\n",bus,loc);
+	xf86MsgVerb(X_INFO, 2, "Primary Device is: %s%s\n",bus,loc);
 	xfree(loc);
     }
     
