@@ -514,8 +514,8 @@ struct tdfx_depth {
 };
 
 #ifndef GR_STIPPLE_PATTERN
-#error "You MUST upgrade your Glide3 libraries and headers."
-#error "Get the latest from http://dri.sourceforge.net/resources.html"
+#error You MUST upgrade your Glide3 libraries and headers.
+#error Get the latest from http://dri.sourceforge.net/resources.html
 #endif
 
 struct tdfx_stipple {
