@@ -178,35 +178,10 @@ DRI_CONF_OPT_BEGIN_V(fthrottle_mode,enum,def,"0:2") \
                 DRI_CONF_ENUM(2,"Sortware Interrutps") \
         DRI_CONF_DESC_END \
 DRI_CONF_OPT_END
-#define DRI_CONF_USE_TCL(def) \
-DRI_CONF_OPT_BEGIN(use_tcl,bool,def) \
-        DRI_CONF_DESC(en,"Use hardware T&amp;L if available") \
-        DRI_CONF_DESC(de,"Benutze Hardware T&amp;L falls verfügbar") \
-DRI_CONF_OPT_END
 #define DRI_CONF_FORCE_TCL(def) \
 DRI_CONF_OPT_BEGIN(force_tcl,bool,def) \
         DRI_CONF_DESC(en,"Force hardware T&amp;L (dangerous!)") \
         DRI_CONF_DESC(de,"Erzwinge Hardware T&amp;L (gefährlich!)") \
-DRI_CONF_OPT_END
-#define DRI_CONF_USE_VTXFMT(def) \
-DRI_CONF_OPT_BEGIN(use_vtxfmt,bool,def) \
-        DRI_CONF_DESC(en,"Use the vtxfmt code path (requires T&amp;L)") \
-        DRI_CONF_DESC(de,"Benutze den vtxfmt Codepfad (benötigt T&amp;L)") \
-DRI_CONF_OPT_END
-#define DRI_CONF_USE_CODEGEN(def) \
-DRI_CONF_OPT_BEGIN(use_codegen,bool,def) \
-        DRI_CONF_DESC(en,"Use dynamic code generation (requires vtxfmt)") \
-        DRI_CONF_DESC(de,"Benutze dynamische Codegenerierung (benötigt vtxfmt)") \
-DRI_CONF_OPT_END
-#define DRI_CONF_USE_IRQS(def) \
-DRI_CONF_OPT_BEGIN(use_irqs,bool,def) \
-        DRI_CONF_DESC(en,"Use IRQs for clear and frame-throttling (reduces CPU usage)") \
-        DRI_CONF_DESC(de,"Benutze IRQs für Clear- und Framethrottling (reduziert die Prozessorlast)") \
-DRI_CONF_OPT_END
-#define DRI_CONF_USE_USLEEPS(def) \
-DRI_CONF_OPT_BEGIN(use_usleeps,bool,def) \
-        DRI_CONF_DESC(en,"Use usleeps for clear and frame-throttling (reduces CPU usage but limits the frame rate)") \
-        DRI_CONF_DESC(de,"Benutze usleeps für Clear- und Framethrottling (reduziert die Prozessorlast aber begrenzt die Framerate)") \
 DRI_CONF_OPT_END
 #define DRI_CONF_SYNC_REFRESH(def) \
 DRI_CONF_OPT_BEGIN(sync_refresh,bool,def) \
@@ -218,19 +193,23 @@ DRI_CONF_OPT_BEGIN(throttle_refresh,bool,def) \
         DRI_CONF_DESC(en,"Throttle frame rate to CRT refresh rate") \
         DRI_CONF_DESC(de,"Begrenze Framerate auf Bildwiederholfrequenz") \
 DRI_CONF_OPT_END
-#define DRI_CONF_VSYNC(def) \
+#define DRI_CONF_VSYNC_NEVER 0
+#define DRI_CONF_VSYNC_DEF_INTERVAL_0 1
+#define DRI_CONF_VSYNC_DEF_INTERVAL_1 2
+#define DRI_CONF_VSYNC_ALWAYS_SYNC 3
+#define DRI_CONF_VSYNC_MODE(def) \
 DRI_CONF_OPT_BEGIN_V(vsync,enum,def,"0:3") \
-        DRI_CONF_DESC_BEGIN(en,"Synchronization with vertical refresh") \
+        DRI_CONF_DESC_BEGIN(en,"Synchronization with vertical refresh (swap intervals)") \
                 DRI_CONF_ENUM(0,"Never, FPS rulez!") \
-                DRI_CONF_ENUM(1,"Application preference, default to off") \
-                DRI_CONF_ENUM(2,"Application preference, default to on") \
-                DRI_CONF_ENUM(3,"Application preference, always at least 1 refresh per frame") \
+                DRI_CONF_ENUM(1,"Application preference, default interval 0") \
+                DRI_CONF_ENUM(2,"Application preference, default interval 1") \
+                DRI_CONF_ENUM(3,"Application preference, always synchronize with refresh") \
         DRI_CONF_DESC_END \
-        DRI_CONF_DESC_BEGIN(de,"Synchronisation mit dem vertikalen Kathodenstrahlrücklauf") \
+        DRI_CONF_DESC_BEGIN(de,"Synchronisation mit dem vertikalen Bildaufbau (swap intervals)") \
                 DRI_CONF_ENUM(0,"Niemals, immer die maximale Framerate") \
-                DRI_CONF_ENUM(1,"Anwendung entscheidet, standardmäßig aus") \
-                DRI_CONF_ENUM(2,"Anwendung entscheidet, standardmäßig ein") \
-                DRI_CONF_ENUM(3,"Anwendung entscheidet, immer mindestens 1 Rücklauf pro Frame") \
+                DRI_CONF_ENUM(1,"Anwendung entscheidet, Standardinterval 0") \
+                DRI_CONF_ENUM(2,"Anwendung entscheidet, Standardinterval 1") \
+                DRI_CONF_ENUM(3,"Anwendung entscheidet, immer mit Bildaufbau synchronisieren") \
         DRI_CONF_DESC_END \
 DRI_CONF_OPT_END
 
