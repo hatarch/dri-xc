@@ -29,8 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
- *   Gareth Hughes <gareth@valinux.com>
+ *   Keith Whitwell <keithw@valinux.com>
  *
  */
 
@@ -38,63 +37,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEONVB_INC
 
 #include "mtypes.h"
-
-#include "tnl/tnl.h"
-#include "tnl/t_context.h"
-#include "math/m_xform.h"
-
-
-/* Format of vertices in radeon_vertex struct:
- */
-#define RADEON_TINY_VERTEX_FORMAT	(RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_PKCOLOR)
-
-#define RADEON_NOTEX_VERTEX_FORMAT	(RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_W0 |		\
-					 RADEON_CP_VC_FRMT_PKCOLOR |	\
-					 RADEON_CP_VC_FRMT_PKSPEC)
-
-#define RADEON_TEX0_VERTEX_FORMAT	(RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_W0 |		\
-					 RADEON_CP_VC_FRMT_PKCOLOR |	\
-					 RADEON_CP_VC_FRMT_PKSPEC |	\
-					 RADEON_CP_VC_FRMT_ST0)
-
-#define RADEON_TEX1_VERTEX_FORMAT	(RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_W0 |		\
-					 RADEON_CP_VC_FRMT_PKCOLOR |	\
-					 RADEON_CP_VC_FRMT_PKSPEC |	\
-					 RADEON_CP_VC_FRMT_ST0 |	\
-					 RADEON_CP_VC_FRMT_ST1)
-
-#define RADEON_TINY_TEX1_VERTEX_FORMAT	(RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_W0 |		\
-					 RADEON_CP_VC_FRMT_ST0 |	\
-					 RADEON_CP_VC_FRMT_ST1)
-
-#define RADEON_PROJ_TEX_VERTEX_FORMAT	(RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_W0 |		\
-					 RADEON_CP_VC_FRMT_PKCOLOR |	\
-					 RADEON_CP_VC_FRMT_PKSPEC |	\
-					 RADEON_CP_VC_FRMT_ST0 |	\
-					 RADEON_CP_VC_FRMT_Q0 |         \
-					 RADEON_CP_VC_FRMT_ST1 |	\
-					 RADEON_CP_VC_FRMT_Q1)
-
-#define RADEON_XYZW_BIT		0x01
-#define RADEON_RGBA_BIT		0x02
-#define RADEON_FOG_BIT		0x04
-#define RADEON_SPEC_BIT		0x08
-#define RADEON_TEX0_BIT		0x10
-#define RADEON_TEX1_BIT		0x20
-#define RADEON_PTEX_BIT		0x40
-#define RADEON_MAX_SETUP	0x80
+#include "swrast/swrast.h"
+#include "radeon_context.h"
 
 #define _RADEON_NEW_VERTEX_STATE (_DD_NEW_SEPERATE_SPECULAR |	\
                                   _DD_NEW_TRI_LIGHT_TWOSIDE |	\
@@ -102,10 +46,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 			          _NEW_TEXTURE |		\
 			          _NEW_FOG)
 
+extern void radeonChooseVertexState( GLcontext *ctx );
 
-extern void radeonValidateBuildProjVerts(GLcontext *ctx,
-				       GLuint start, GLuint count,
-				       GLuint newinputs );
+extern void radeonBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
+				 GLuint newinputs );
 
 extern void radeonPrintSetupFlags(char *msg, GLuint flags );
 
@@ -119,5 +63,11 @@ extern void radeon_emit_contiguous_verts( GLcontext *ctx,
 extern void radeon_emit_indexed_verts( GLcontext *ctx,
 				       GLuint start,
 				       GLuint count );
+
+extern void radeon_translate_vertex( GLcontext *ctx, 
+				     const radeonVertex *src, 
+				     SWvertex *dst );
+
+extern void radeon_print_vertex( GLcontext *ctx, const radeonVertex *v );
 
 #endif

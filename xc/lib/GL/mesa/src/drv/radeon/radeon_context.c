@@ -235,12 +235,6 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    radeonScreenPtr radeonScreen = (radeonScreenPtr)(sPriv->private);
    radeonContextPtr rmesa;
    int i;
-   static int firsttime = 1;
-
-   if (firsttime) {
-      radeonTriangleFuncsInit();
-      firsttime = 0;
-   }
 
    rmesa = (radeonContextPtr) CALLOC( sizeof(*rmesa) );
    if ( !rmesa ) return GL_FALSE;
@@ -322,6 +316,10 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    _tnl_destroy_pipeline( ctx );
    _tnl_install_pipeline( ctx, radeon_pipeline );
 
+   /* Configure swrast to match hardware characteristics:
+    */
+   _swrast_allow_pixel_fog( ctx, GL_FALSE );
+   _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
    radeonInitVB( ctx );
    radeonInitExtensions( ctx );
@@ -330,6 +328,7 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    radeonInitStateFuncs( ctx );
    radeonInitSpanFuncs( ctx );
    radeonInitTextureFuncs( ctx );
+   radeonInitTriFuncs( ctx );
    radeonInitState( rmesa );
 
    driContextPriv->driverPrivate = (void *)rmesa;

@@ -42,63 +42,31 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
+#include "tnl/tnl.h"
 #include "tnl/t_context.h"
 #include "tnl/t_pipeline.h"
 
 #include "radeon_tris.h"
 #include "radeon_state.h"
+#include "radeon_tex.h"
 #include "radeon_vb.h"
+#include "radeon_ioctl.h"
 
+static const GLuint hw_prim[GL_POLYGON+1] = {
+   RADEON_CP_VC_CNTL_PRIM_TYPE_POINT,
+   RADEON_CP_VC_CNTL_PRIM_TYPE_LINE,
+   RADEON_CP_VC_CNTL_PRIM_TYPE_LINE,
+   RADEON_CP_VC_CNTL_PRIM_TYPE_LINE,
+   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST
+};
 
-static struct {
-   points_func	        points;
-   line_func		line;
-   triangle_func	triangle;
-   quad_func		quad;
-} rast_tab[RADEON_MAX_TRIFUNC];
-
-
-/* Used in radeontritmp.h
- */
-#define RADEON_SPEC(to, from) {			\
-   GLubyte *tmp = (GLubyte *)&(to);		\
-   tmp[0] = from[0];				\
-   tmp[1] = from[1];				\
-   tmp[2] = from[2];				\
-}
-
-#define RADEON_COLOR( to, from )		\
-do {						\
-   *(GLuint *)&(to) = *(GLuint *)&(from);	\
-} while (0)
-
-
-void 
-radeon_print_vertex( GLcontext *ctx, const radeonVertex *v )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
-
-   if (rmesa->vertsize == 4) {
-      fprintf(stderr, "x %f y %f z %f\n", v->v.x, v->v.y, v->v.z);
-      fprintf(stderr, "r %d g %d b %d a %d\n", 
-	      v->tv.color.red,
-	      v->tv.color.green,
-	      v->tv.color.blue,
-	      v->tv.color.alpha);
-   } 
-   else {
-      fprintf(stderr, "x %f y %f z %f oow %f\n", 
-	      v->v.x, v->v.y, v->v.z, v->v.rhw);
-      fprintf(stderr, "r %d g %d b %d a %d\n", 
-	      v->v.color.red,
-	      v->v.color.green,
-	      v->v.color.blue,
-	      v->v.color.alpha);
-   }
-   
-   fprintf(stderr, "\n");
-}
-
+static void radeonRasterPrimitive( GLcontext *ctx, GLuint hwprim );
+static void radeonRenderPrimitive( GLcontext *ctx, GLenum prim );
 
 
 /***********************************************************************
@@ -129,8 +97,9 @@ static __inline void radeon_draw_quad( radeonContextPtr rmesa,
 				       radeonVertexPtr v2,
 				       radeonVertexPtr v3 )
 {
-   GLuint vertsize = rmesa->vertsize;
-   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 6 * vertsize * 4, __FUNCTION__);
+   GLuint vertsize = rmesa->vertex_size;
+   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 6 * vertsize * 4,
+					     __FUNCTION__);
    GLuint j;
 
    rmesa->num_verts += 6;
@@ -148,13 +117,10 @@ static __inline void radeon_draw_triangle( radeonContextPtr rmesa,
 					   radeonVertexPtr v1,
 					   radeonVertexPtr v2 )
 {
-   GLuint vertsize = rmesa->vertsize;
-   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 3 * vertsize * 4, __FUNCTION__);
+   GLuint vertsize = rmesa->vertex_size;
+   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 3 * vertsize * 4,
+					     __FUNCTION__);
    GLuint j;
-
-/*     radeon_print_vertex( rmesa->glCtx, v0 ); */
-/*     radeon_print_vertex( rmesa->glCtx, v1 ); */
-/*     radeon_print_vertex( rmesa->glCtx, v2 ); */
 
    rmesa->num_verts += 3;
    COPY_DWORDS( j, vb, vertsize, v0 );
@@ -166,8 +132,9 @@ static __inline void radeon_draw_line( radeonContextPtr rmesa,
 				       radeonVertexPtr v0,
 				       radeonVertexPtr v1 )
 {
-   GLuint vertsize = rmesa->vertsize;
-   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 2 * vertsize * 4, __FUNCTION__);
+   GLuint vertsize = rmesa->vertex_size;
+   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, 2 * vertsize * 4,
+					     __FUNCTION__);
    GLuint j;
 
    rmesa->num_verts += 2;
@@ -178,8 +145,9 @@ static __inline void radeon_draw_line( radeonContextPtr rmesa,
 static __inline void radeon_draw_point( radeonContextPtr rmesa,
 					radeonVertexPtr v0 )
 {
-   int vertsize = rmesa->vertsize;
-   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, vertsize * 4, __FUNCTION__);
+   int vertsize = rmesa->vertex_size;
+   GLuint *vb = (GLuint *)radeonAllocDmaLow( rmesa, vertsize * 4, 
+					     __FUNCTION__);
    int j;
 
    rmesa->num_verts += 1;
@@ -187,269 +155,186 @@ static __inline void radeon_draw_point( radeonContextPtr rmesa,
 }
 
 /***********************************************************************
- *                    Emit primitives with indexed vertices            *
+ *          Macros for t_dd_tritmp.h to draw basic primitives          *
  ***********************************************************************/
 
-/* Todo bench shorts vs. ints & shifts -- alignment issues?
- */
-static __inline void radeon_elt_quad( radeonContextPtr rmesa,
-				      GLuint v0,
-				      GLuint v1,
-				      GLuint v2,
-				      GLuint v3 )
-{
-   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 6 * 2, __FUNCTION__);
-   elts[0] = v0;
-   elts[1] = v1;
-   elts[2] = v3;
-   elts[3] = v1;
-   elts[4] = v2;
-   elts[5] = v3;
-}
+#define TRI( a, b, c )				\
+do {						\
+   if (DO_FALLBACK)				\
+      rmesa->draw_tri( rmesa, a, b, c );	\
+   else						\
+      radeon_draw_triangle( rmesa, a, b, c );	\
+} while (0)
 
-static __inline void radeon_elt_triangle( radeonContextPtr rmesa,
-					  GLuint v0,
-					  GLuint v1,
-					  GLuint v2 )
-{
-   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 3 * 2, __FUNCTION__);
-   elts[0] = v0;
-   elts[1] = v1;
-   elts[2] = v2;
-}
+#define QUAD( a, b, c, d )			\
+do {						\
+   if (DO_FALLBACK) {				\
+      rmesa->draw_tri( rmesa, a, b, d );	\
+      rmesa->draw_tri( rmesa, b, c, d );	\
+   } else 					\
+      radeon_draw_quad( rmesa, a, b, c, d );	\
+} while (0)
 
-static __inline void radeon_elt_line( radeonContextPtr rmesa,
-				      GLuint v0,
-				      GLuint v1 )
-{
-   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 2 * 2, __FUNCTION__);
-   elts[0] = v0;
-   elts[1] = v1;
-}
+#define LINE( v0, v1 )				\
+do {						\
+   if (DO_FALLBACK)				\
+      rmesa->draw_line( rmesa, v0, v1 );	\
+   else 					\
+      radeon_draw_line( rmesa, v0, v1 );	\
+} while (0)
 
-static __inline void radeon_elt_point( radeonContextPtr rmesa,
-					GLuint v0 )
-{
-   GLushort *elts = (GLushort *)radeonAllocDmaLow( rmesa, 1 * 2, __FUNCTION__);
-   elts[0] = (GLushort)v0;
-}
+#define POINT( v0 )				\
+do {						\
+   if (DO_FALLBACK)				\
+      rmesa->draw_point( rmesa, v0 );		\
+   else 					\
+      radeon_draw_point( rmesa, v0 );		\
+} while (0)
+
+
+/***********************************************************************
+ *              Build render functions from dd templates               *
+ ***********************************************************************/
+
+#define RADEON_OFFSET_BIT	0x01
+#define RADEON_TWOSIDE_BIT	0x02
+#define RADEON_UNFILLED_BIT	0x04
+#define RADEON_FALLBACK_BIT	0x08
+#define RADEON_MAX_TRIFUNC	0x10
+
+
+static struct {
+   points_func	        points;
+   line_func		line;
+   triangle_func	triangle;
+   quad_func		quad;
+} rast_tab[RADEON_MAX_TRIFUNC];
+
+
+#define DO_FALLBACK (IND & RADEON_FALLBACK_BIT)
+#define DO_OFFSET   (IND & RADEON_OFFSET_BIT)
+#define DO_UNFILLED (IND & RADEON_UNFILLED_BIT)
+#define DO_TWOSIDE  (IND & RADEON_TWOSIDE_BIT)
+#define DO_FLAT      0
+#define DO_FULL_QUAD 1
+
+#define HAVE_RGBA   1
+#define HAVE_SPEC   1
+#define HAVE_HW_FLATSHADE 1
+#define VERTEX radeonVertex
+#define TAB rast_tab
+
+#define DEPTH_SCALE 1.0
+#define UNFILLED_TRI unfilled_tri
+#define UNFILLED_QUAD unfilled_quad
+#define VERT_X(_v) _v->v.x
+#define VERT_Y(_v) _v->v.y
+#define VERT_Z(_v) _v->v.z
+#define AREA_IS_CCW( a ) (a < 0)
+#define GET_VERTEX(e) (rmesa->verts + (e<<rmesa->vertex_stride_shift))
+
+#define VERT_SET_RGBA( v, c )    v->ui[coloroffset] = *(GLuint *)c
+#define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
+#define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[coloroffset]
+#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]   
+
+#define VERT_SET_SPEC( v, c )    COPY_3V( v->ub4[5], c )
+#define VERT_COPY_SPEC( v0, v1 ) COPY_3V(v0->ub4[5], v1->ub4[5])
+#define VERT_SAVE_SPEC( idx )    spec[idx] = v[idx]->ui[5]
+#define VERT_RESTORE_SPEC( idx ) v[idx]->ui[5] = spec[idx]   
+
+#define LOCAL_VARS(n)					\
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);	\
+   GLuint color[n], spec[n];				\
+   GLuint coloroffset = (rmesa->vertex_size == 4 ? 3 : 4); \
+   (void) color; (void) spec; (void) coloroffset;
+
 
 /***********************************************************************
  *                Helpers for rendering unfilled primitives            *
  ***********************************************************************/
 
-
-static void radeon_unfilled_tri( GLcontext *ctx, 
-			       GLenum mode,
-			       GLuint e0, GLuint e1, GLuint e2 )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   GLubyte *ef = VB->EdgeFlag;
-   GLubyte *radeonverts = (GLubyte *)rmesa->verts;
-   GLuint shift = rmesa->vertex_stride_shift;
-   radeonVertex *v0 = (radeonVertex *)(radeonverts + (e0 << shift));
-   radeonVertex *v1 = (radeonVertex *)(radeonverts + (e1 << shift));
-   radeonVertex *v2 = (radeonVertex *)(radeonverts + (e2 << shift));
-   GLuint c[2];
-   GLuint s[2];
-   GLuint coloroffset = 0;
-
-/*     fprintf(stderr, "%s %s %d %d %d (vertsize %d)\n", __FUNCTION__,  */
-/*  	   gl_lookup_enum_by_nr(mode), e0, e1, e2, rmesa->vertsize); */
-
-   if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      coloroffset = (rmesa->vertsize == 4) ? 3 : 4;
-      RADEON_COLOR(c[0], v0->ui[coloroffset]);
-      RADEON_COLOR(c[1], v1->ui[coloroffset]);
-      RADEON_COLOR(v0->ui[coloroffset], v2->ui[coloroffset]);
-      RADEON_COLOR(v1->ui[coloroffset], v2->ui[coloroffset]);
-      
-      if (coloroffset == 4) {
-	 RADEON_COLOR(s[0], v0->v.specular);
-	 RADEON_COLOR(s[1], v1->v.specular);
-	 RADEON_COLOR(v0->v.specular, v2->v.specular);
-	 RADEON_COLOR(v1->v.specular, v2->v.specular);
-      }
-   }
-
-   if (mode == GL_POINT) {
-      if (rmesa->hw_primitive != RADEON_CP_VC_CNTL_PRIM_TYPE_POINT)
-	 radeonRasterPrimitive( ctx, RADEON_CP_VC_CNTL_PRIM_TYPE_POINT );
-
-      if (ef[e0]) rmesa->draw_point( rmesa, v0 ); 
-      if (ef[e1]) rmesa->draw_point( rmesa, v1 ); 
-      if (ef[e2]) rmesa->draw_point( rmesa, v2 ); 
-   }
-   else {
-      if (rmesa->hw_primitive != RADEON_CP_VC_CNTL_PRIM_TYPE_LINE)
-	 radeonRasterPrimitive( ctx, RADEON_CP_VC_CNTL_PRIM_TYPE_LINE );
-
-      if (rmesa->render_primitive == GL_POLYGON) {
-	 if (ef[e2]) rmesa->draw_line( rmesa, v2, v0 ); 
-	 if (ef[e0]) rmesa->draw_line( rmesa, v0, v1 ); 
-	 if (ef[e1]) rmesa->draw_line( rmesa, v1, v2 ); 
-      } 
-      else {
-	 if (ef[e0]) rmesa->draw_line( rmesa, v0, v1 ); 
-	 if (ef[e1]) rmesa->draw_line( rmesa, v1, v2 ); 
-	 if (ef[e2]) rmesa->draw_line( rmesa, v2, v0 ); 
-      }
-   }
-
-   if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      RADEON_COLOR(v0->ui[coloroffset], c[0]);
-      RADEON_COLOR(v1->ui[coloroffset], c[1]);
-      if (coloroffset == 4) {
-	 RADEON_COLOR(v0->v.specular, s[0]);
-	 RADEON_COLOR(v1->v.specular, s[1]);
-      }
-   }
-}
-
-
-static void radeon_unfilled_quad( GLcontext *ctx, 
-				    GLenum mode,
-				    GLuint e0, GLuint e1, 
-				    GLuint e2, GLuint e3 )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   GLubyte *ef = VB->EdgeFlag;
-   GLubyte *radeonverts = (GLubyte *)rmesa->verts;
-   GLuint shift = rmesa->vertex_stride_shift;
-   radeonVertex *v0 = (radeonVertex *)(radeonverts + (e0 << shift));
-   radeonVertex *v1 = (radeonVertex *)(radeonverts + (e1 << shift));
-   radeonVertex *v2 = (radeonVertex *)(radeonverts + (e2 << shift));
-   radeonVertex *v3 = (radeonVertex *)(radeonverts + (e3 << shift));
-   GLuint c[3];
-   GLuint s[3];
-   GLuint coloroffset = 0;
-
-   if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      coloroffset = (rmesa->vertsize == 4) ? 3 : 4;
-
-      RADEON_COLOR(c[0], v0->ui[coloroffset]);
-      RADEON_COLOR(c[1], v1->ui[coloroffset]);
-      RADEON_COLOR(c[2], v2->ui[coloroffset]);
-      RADEON_COLOR(v0->ui[coloroffset], v3->ui[coloroffset]);
-      RADEON_COLOR(v1->ui[coloroffset], v3->ui[coloroffset]);
-      RADEON_COLOR(v2->ui[coloroffset], v3->ui[coloroffset]);
-
-      if (coloroffset == 4) {
-	 RADEON_COLOR(s[0], v0->v.specular);
-	 RADEON_COLOR(s[1], v1->v.specular);
-	 RADEON_COLOR(s[2], v2->v.specular);
-	 RADEON_COLOR(v0->v.specular, v3->v.specular);
-	 RADEON_COLOR(v1->v.specular, v3->v.specular);
-	 RADEON_COLOR(v2->v.specular, v3->v.specular);
-      }
-   }
-
-   if (mode == GL_POINT) {
-      if (rmesa->hw_primitive != RADEON_CP_VC_CNTL_PRIM_TYPE_POINT)
-	 radeonRasterPrimitive( ctx, RADEON_CP_VC_CNTL_PRIM_TYPE_POINT );
-
-      if (ef[e0]) rmesa->draw_point( rmesa, v0 ); 
-      if (ef[e1]) rmesa->draw_point( rmesa, v1 ); 
-      if (ef[e2]) rmesa->draw_point( rmesa, v2 ); 
-      if (ef[e3]) rmesa->draw_point( rmesa, v3 ); 
-   }
-   else {
-      if (rmesa->hw_primitive != RADEON_CP_VC_CNTL_PRIM_TYPE_LINE)
-	 radeonRasterPrimitive( ctx, RADEON_CP_VC_CNTL_PRIM_TYPE_LINE );
-
-      if (ef[e0]) rmesa->draw_line( rmesa, v0, v1 ); 
-      if (ef[e1]) rmesa->draw_line( rmesa, v1, v2 ); 
-      if (ef[e2]) rmesa->draw_line( rmesa, v2, v3 ); 
-      if (ef[e3]) rmesa->draw_line( rmesa, v3, v0 ); 
-   }
-
-   if (ctx->_TriangleCaps & DD_FLATSHADE) {
-      RADEON_COLOR(v0->ui[coloroffset], c[0]);
-      RADEON_COLOR(v1->ui[coloroffset], c[1]);
-      RADEON_COLOR(v2->ui[coloroffset], c[2]);
-      if (coloroffset == 4) {
-	 RADEON_COLOR(v0->v.specular, s[0]);
-	 RADEON_COLOR(v1->v.specular, s[1]);
-	 RADEON_COLOR(v2->v.specular, s[2]);
-      }
-   }
-}
+#define RASTERIZE(x) if (rmesa->hw_primitive != hw_prim[x]) \
+                        radeonRasterPrimitive( ctx, hw_prim[x] )
+#define RENDER_PRIMITIVE rmesa->render_primitive
+#define IND RADEON_FALLBACK_BIT
+#define TAG(x) x
+#include "tnl_dd/t_dd_unfilled.h"
+#undef IND
 
 
 /***********************************************************************
- *                    Generate standard render functions               *
+ *                      Generate GL render functions                   *
  ***********************************************************************/
 
 
 #define IND (0)
 #define TAG(x) x
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_OFFSET_BIT)
 #define TAG(x) x##_offset
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_TWOSIDE_BIT)
 #define TAG(x) x##_twoside
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_TWOSIDE_BIT|RADEON_OFFSET_BIT)
 #define TAG(x) x##_twoside_offset
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_UNFILLED_BIT)
 #define TAG(x) x##_unfilled
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_OFFSET_BIT|RADEON_UNFILLED_BIT)
 #define TAG(x) x##_offset_unfilled
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_TWOSIDE_BIT|RADEON_UNFILLED_BIT)
 #define TAG(x) x##_twoside_unfilled
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_TWOSIDE_BIT|RADEON_OFFSET_BIT|RADEON_UNFILLED_BIT)
 #define TAG(x) x##_twoside_offset_unfilled
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_FALLBACK_BIT)
 #define TAG(x) x##_fallback
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_OFFSET_BIT|RADEON_FALLBACK_BIT)
 #define TAG(x) x##_offset_fallback
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_TWOSIDE_BIT|RADEON_FALLBACK_BIT)
 #define TAG(x) x##_twoside_fallback
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_TWOSIDE_BIT|RADEON_OFFSET_BIT|RADEON_FALLBACK_BIT)
 #define TAG(x) x##_twoside_offset_fallback
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_UNFILLED_BIT|RADEON_FALLBACK_BIT)
 #define TAG(x) x##_unfilled_fallback
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_OFFSET_BIT|RADEON_UNFILLED_BIT|RADEON_FALLBACK_BIT)
 #define TAG(x) x##_offset_unfilled_fallback
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_TWOSIDE_BIT|RADEON_UNFILLED_BIT|RADEON_FALLBACK_BIT)
 #define TAG(x) x##_twoside_unfilled_fallback
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (RADEON_TWOSIDE_BIT|RADEON_OFFSET_BIT|RADEON_UNFILLED_BIT| \
 	     RADEON_FALLBACK_BIT)
 #define TAG(x) x##_twoside_offset_unfilled_fallback
-#include "radeon_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 
-void radeonTriangleFuncsInit( void )
+static void init_rast_tab( void )
 {
    init();
    init_offset();
@@ -476,76 +361,15 @@ void radeonTriangleFuncsInit( void )
  ***********************************************************************/
 
 
-/* Build an SWvertex from a radeonVertex. 
- *
- * This code is hit only when a mix of accelerated and unaccelerated
+/* This code is hit only when a mix of accelerated and unaccelerated
  * primitives are being drawn, and only for the unaccelerated
  * primitives.  
  */
 static void 
-radeon_translate_vertex(GLcontext *ctx, const radeonVertex *src, SWvertex *dst)
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
-   GLfloat *s = ctx->Viewport._WindowMap.m;
-
-   if (rmesa->vc_format == RADEON_TINY_VERTEX_FORMAT) {
-      dst->win[0] =   s[0]  * src->v.x + s[12];
-      dst->win[1] =   s[5]  * src->v.y + s[13];
-      dst->win[2] =   s[10] * src->v.z + s[14];
-      dst->win[3] =   1.0;
-      
-      dst->color[0] = src->tv.color.red;
-      dst->color[1] = src->tv.color.green;
-      dst->color[2] = src->tv.color.blue;
-      dst->color[3] = src->tv.color.alpha;
-   } 
-   else {
-      GLuint oow = 1.0 / src->v.rhw;
-
-      dst->win[0] =   s[0]  * src->v.x * oow + s[12];
-      dst->win[1] =   s[5]  * src->v.y * oow + s[13];
-      dst->win[2] =   s[10] * src->v.z * oow + s[14];
-      dst->win[3] =   oow;
-
-      dst->color[0] = src->v.color.red;
-      dst->color[1] = src->v.color.green;
-      dst->color[2] = src->v.color.blue;
-      dst->color[3] = src->v.color.alpha;
-
-      dst->specular[0] = src->v.specular.red;
-      dst->specular[1] = src->v.specular.green;
-      dst->specular[2] = src->v.specular.blue;
-      
-      dst->fog = src->v.color.alpha/255.0;
-
-      if (rmesa->vc_format == RADEON_PROJ_TEX_VERTEX_FORMAT) {
-	 dst->texcoord[0][0] = src->pv.tu0;
-	 dst->texcoord[0][1] = src->pv.tv0;
-	 dst->texcoord[0][3] = src->pv.tq0;
-
-	 dst->texcoord[1][0] = src->pv.tu1;
-	 dst->texcoord[1][1] = src->pv.tv1;
-	 dst->texcoord[1][3] = src->pv.tq1;
-      } else {
-	 dst->texcoord[0][0] = src->v.tu0;
-	 dst->texcoord[0][1] = src->v.tv0;
-	 dst->texcoord[0][3] = 1.0;
-
-	 dst->texcoord[1][0] = src->v.tu1;
-	 dst->texcoord[1][1] = src->v.tv1;
-	 dst->texcoord[1][3] = 1.0;
-      }
-   }
-
-   dst->pointSize = ctx->Point._Size;
-}
-
-
-static void 
 radeon_fallback_tri( radeonContextPtr rmesa, 
-		   radeonVertex *v0, 
-		   radeonVertex *v1, 
-		   radeonVertex *v2 )
+		     radeonVertex *v0, 
+		     radeonVertex *v1, 
+		     radeonVertex *v2 )
 {
    GLcontext *ctx = rmesa->glCtx;
    SWvertex v[3];
@@ -582,48 +406,13 @@ radeon_fallback_point( radeonContextPtr rmesa,
 
 
 /**********************************************************************/
-/*      Render unclipped begin/end objects with indexed vertices      */
-/**********************************************************************/
-
-#if defined(RADEON_USE_INDEXED_VERTS)
-#define VERT(x) (x)
-#define RENDER_POINTS( start, count )		\
-   for ( ; start < count ; start++)		\
-      radeon_elt_point( rmesa, VERT(ELT(start)) );
-#define RENDER_LINE( v0, v1 ) \
-   radeon_elt_line( rmesa, VERT(v0), VERT(v1) )
-#define RENDER_TRI( v0, v1, v2 )  \
-   radeon_elt_triangle( rmesa, VERT(v0), VERT(v1), VERT(v2) )
-#define RENDER_QUAD( v0, v1, v2, v3 ) \
-   radeon_elt_quad( rmesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
-#define INIT(x) radeonRenderPrimitive( ctx, x )
-#define LOCAL_VARS						\
-    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);		\
-    const GLushort firstvert = rmesa->first_vertex_index;	\
-    const GLuint * const elt = TNL_CONTEXT(ctx)->vb.Elts;	\
-    (void) elt;
-#define RESET_STIPPLE 
-#define RESET_OCCLUSION 
-#define PRESERVE_VB_DEFS
-#define ELT(x) x
-#define TAG(x) radeon_##x##_verts
-#include "tnl/t_vb_rendertmp.h"
-#undef ELT
-#undef TAG
-#define TAG(x) radeon_##x##_elts
-#define ELT(x) elt[x]
-#include "tnl/t_vb_rendertmp.h"
-#endif
-
-/**********************************************************************/
 /*               Render unclipped begin/end objects                   */
 /**********************************************************************/
 
-#if !defined(RADEON_USE_INDEXED_VERTS)
-#define VERT(x) (radeonVertex *)(radeonverts + ((x) << shift))
+#define VERT(x) (radeonVertex *)(radeonverts + (x << shift))
 #define RENDER_POINTS( start, count )		\
    for ( ; start < count ; start++)		\
-      radeon_draw_point( rmesa, VERT(ELT(start)) )
+      radeon_draw_point( rmesa, VERT(start) )
 #define RENDER_LINE( v0, v1 ) \
    radeon_draw_line( rmesa, VERT(v0), VERT(v1) )
 #define RENDER_TRI( v0, v1, v2 )  \
@@ -634,6 +423,7 @@ radeon_fallback_point( radeonContextPtr rmesa,
    if (0) fprintf(stderr, "%s\n", __FUNCTION__);	\
    radeonRenderPrimitive( ctx, x );			\
 } while (0)
+#undef LOCAL_VARS
 #define LOCAL_VARS						\
     radeonContextPtr rmesa = RADEON_CONTEXT(ctx);		\
     const GLuint shift = rmesa->vertex_stride_shift;		\
@@ -643,7 +433,7 @@ radeon_fallback_point( radeonContextPtr rmesa,
 #define RESET_STIPPLE 
 #define RESET_OCCLUSION 
 #define PRESERVE_VB_DEFS
-#define ELT(x) x
+#define ELT(x) (x)
 #define TAG(x) radeon_##x##_verts
 #include "tnl/t_vb_rendertmp.h"
 #undef ELT
@@ -651,14 +441,12 @@ radeon_fallback_point( radeonContextPtr rmesa,
 #define TAG(x) radeon_##x##_elts
 #define ELT(x) elt[x]
 #include "tnl/t_vb_rendertmp.h"
-#endif
 
 
 /**********************************************************************/
 /*                    Render clipped primitives                       */
 /**********************************************************************/
 
-#if !defined(RADEON_USE_INDEXED_VERTS)
 static void radeonRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
 				     GLuint n )
 {
@@ -688,7 +476,7 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 					 GLuint n )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
-   GLuint vertsize = rmesa->vertsize;
+   GLuint vertsize = rmesa->vertex_size;
    GLuint *vb = radeonAllocDmaLow( rmesa, (n-2) * 3 * 4 * vertsize, __FUNCTION__);
    GLubyte *radeonverts = (GLubyte *)rmesa->verts;			
    const GLuint shift = rmesa->vertex_stride_shift;       	
@@ -704,76 +492,20 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    }
 }
 
-#endif
-
-/**********************************************************************/
-/*        Render clipped primitives with indexed vertices             */
-/**********************************************************************/
-
-#if defined(RADEON_USE_INDEXED_VERTS)
-static void radeonRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
-				     GLuint n )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLushort *out = (GLushort *)radeonAllocIndices( rmesa, (n - 2) * 3 * 2 );
-
-   if ( rmesa->buf_low + eltbytes > rmesa->buf_high - vertbytes ||
-        rmesa->buf_low + eltbytes > rmesa->buf_flush_elt ) {
-      LOCK_HARDWARE( rmesa );
-      radeonFlushPrimsLocked( rmesa );
-      rmesa->prim_buf = radeonGetBufferLocked( rmesa );
-      radeonReemitVertices( rmesa );
-      UNLOCK_HARDWARE( rmesa );
-   }
-
-   {
-      const GLuint first_vertex_index = rmesa->first_vertex_index;
-      GLuint i;
-      
-      emit_vertices();
-      
-      for (i = 2; i < n; i++, out += 3) {
-	 out[0] = first_vertex_index - elts[0];
-	 out[1] = first_vertex_index - elts[i-1];
-	 out[2] = first_vertex_index - elts[i];
-      }
-
-      rmesa->buf_low += eltbytes;
-      rmesa->buf_high -= vertbytes;
-   }
-}
-
-static void radeonRenderClippedLine( GLcontext *ctx, GLuint v0, GLuint v1 )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-
-   if ( rmesa->buf_low + eltbytes > rmesa->buf_high - vertbytes ||
-        rmesa->buf_low + eltbytes > rmesa->buf_flush_elt ) {
-      LOCK_HARDWARE( rmesa );
-      radeonFlushPrimsLocked( rmesa );
-      rmesa->prim_buf = radeonGetBufferLocked( rmesa );
-      radeonReemitVertices( rmesa );
-      UNLOCK_HARDWARE( rmesa );
-   }
-
-   {
-      const GLuint first_vertex_index = rmesa->first_vertex_index;
-      GLushort *out = (GLushort *)radeonAllocIndices( rmesa, 2 * 2 );
-
-      out[0] = first_vertex_index - v0;
-      out[1] = first_vertex_index - v1;
-      
-      rmesa->buf_low += eltbytes;
-      rmesa->buf_high -= vertbytes;
-   }
-}
-#endif
 
 
 
 /**********************************************************************/
 /*                    Choose render functions                         */
 /**********************************************************************/
+
+#define _RADEON_NEW_RENDER_STATE (_DD_NEW_LINE_STIPPLE |	\
+			          _DD_NEW_LINE_SMOOTH |		\
+			          _DD_NEW_POINT_SMOOTH |	\
+			          _DD_NEW_TRI_SMOOTH |		\
+			          _DD_NEW_TRI_UNFILLED |	\
+			          _DD_NEW_TRI_LIGHT_TWOSIDE |	\
+			          _DD_NEW_TRI_OFFSET)		\
 
 
 #define POINT_FALLBACK (DD_POINT_SMOOTH)
@@ -783,7 +515,7 @@ static void radeonRenderClippedLine( GLcontext *ctx, GLuint v0, GLuint v1 )
 #define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_TRI_UNFILLED)
 
 
-void radeonChooseRenderState(GLcontext *ctx)
+static void radeonChooseRenderState(GLcontext *ctx)
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
@@ -819,7 +551,7 @@ void radeonChooseRenderState(GLcontext *ctx)
       if (index == 0) {
 	 ctx->Driver.RenderTabVerts = radeon_render_tab_verts;
 	 ctx->Driver.RenderTabElts = radeon_render_tab_elts;
-	 ctx->Driver.RenderClippedLine = line; /* from tritmp.h */
+	 ctx->Driver.RenderClippedLine = ctx->Driver.LineFunc;
 	 ctx->Driver.RenderClippedPolygon = radeonFastRenderClippedPoly;
       } else {
 	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
@@ -832,5 +564,137 @@ void radeonChooseRenderState(GLcontext *ctx)
    }
 }
 
+/**********************************************************************/
+/*                 Validate state at pipeline start                   */
+/**********************************************************************/
+
+static void radeonPipelineStart( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint new_gl_state = rmesa->NewGLState;
+
+   if (new_gl_state) {
+      if (new_gl_state & _NEW_TEXTURE) 
+	 radeonUpdateTextureState( ctx );
+
+      if (new_gl_state & _RADEON_NEW_VERTEX_STATE)
+	 radeonChooseVertexState( ctx );
+
+      if (new_gl_state & _RADEON_NEW_RENDER_STATE)
+	 radeonChooseRenderState( ctx );
+
+      rmesa->NewGLState = 0;
+   }
+}
+
+/**********************************************************************/
+/*                 High level hooks for t_vb_render.c                 */
+/**********************************************************************/
 
 
+static void radeonRasterPrimitive( GLcontext *ctx, GLuint hwprim )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   if (rmesa->hw_primitive != hwprim) {
+      RADEON_STATECHANGE( rmesa, 0 );
+      rmesa->hw_primitive = hwprim;
+   }
+}
+
+static void radeonRenderPrimitive( GLcontext *ctx, GLenum prim )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint hw = hw_prim[prim];
+   rmesa->render_primitive = prim;
+   if (prim >= GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
+      return;   
+   radeonRasterPrimitive( ctx, hw );
+}
+
+
+static void radeonRenderStart( GLcontext *ctx )
+{
+}
+
+static void radeonRenderFinish( GLcontext *ctx )
+{
+   _swrast_flush( ctx );
+}
+
+static void radeonResetLineStipple( GLcontext *ctx )
+{
+   _swrast_ResetLineStipple( ctx );
+}
+
+
+/**********************************************************************/
+/*           Transition to/from hardware rasterization.               */
+/**********************************************************************/
+
+void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint oldfallback = rmesa->Fallback;
+
+/*     fprintf(stderr, "radeonFallback %x %s oldmask %x\n", */
+/*  	   bit, mode ? "on" : "off", oldfallback); */
+
+   if (mode) {
+      rmesa->Fallback |= bit;
+      if (oldfallback == 0) {
+	 RADEON_FIREVERTICES( rmesa );
+	 ctx->Driver.PointsFunc = _swsetup_Points;
+	 ctx->Driver.LineFunc = _swsetup_Line;
+	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
+	 ctx->Driver.QuadFunc = _swsetup_Quad;
+	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 ctx->Driver.RenderStart = _swsetup_RenderStart;
+	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
+	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	 _tnl_need_projected_coords( ctx, GL_TRUE );
+	 rmesa->RenderIndex = ~0;
+      }
+   }
+   else {
+      rmesa->Fallback &= ~bit;
+      if (oldfallback == bit) {
+	 _swrast_flush( ctx );
+	 ctx->Driver.RenderStart = radeonRenderStart;
+	 ctx->Driver.RenderPrimitive = radeonRenderPrimitive;
+	 ctx->Driver.RenderFinish = radeonRenderFinish;
+	 ctx->Driver.BuildProjectedVertices = radeonBuildVertices; 
+	 radeonChooseVertexState( ctx );
+	 radeonChooseRenderState( ctx );
+      }
+   }
+}
+
+
+/**********************************************************************/
+/*                            Initialization.                         */
+/**********************************************************************/
+
+void radeonInitTriFuncs( GLcontext *ctx )
+{
+   static int firsttime = 1;
+
+   if (firsttime) {
+      init_rast_tab();
+      firsttime = 0;
+   }
+
+   ctx->Driver.PipelineStart = radeonPipelineStart;
+   ctx->Driver.RenderStart = radeonRenderStart;
+   ctx->Driver.RenderFinish = radeonRenderFinish; 
+   ctx->Driver.RenderPrimitive = radeonRenderPrimitive;
+   ctx->Driver.ResetLineStipple = radeonResetLineStipple;
+   ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+   ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+   ctx->Driver.BuildProjectedVertices = radeonBuildVertices;
+}

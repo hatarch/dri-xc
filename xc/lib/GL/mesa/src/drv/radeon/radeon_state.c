@@ -371,11 +371,6 @@ static void radeonLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
 {
 }
 
-static void radeonResetLineStipple( GLcontext *ctx )
-{
-   _swrast_ResetLineStipple( ctx );
-}
-
 
 /* =============================================================
  * Masks
@@ -796,11 +791,6 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
        */
       break;
 
-   case GL_INDEX_LOGIC_OP:
-      /* Need another bit if this is a fallback as well.
-       */
-      break;
-
    case GL_COLOR_LOGIC_OP:
       FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP,
 		(state && ctx->Color.LogicOp != GL_COPY));
@@ -858,42 +848,6 @@ void radeonPrintDirty( const char *msg, GLuint state )
 
 
 
-static GLuint hw_prim[GL_POLYGON+1] = {
-   RADEON_CP_VC_CNTL_PRIM_TYPE_POINT,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_LINE,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_LINE,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_LINE,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST
-};
-
-void radeonRasterPrimitive( GLcontext *ctx, GLuint hwprim )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   if (rmesa->hw_primitive != hwprim || 1) {
-      RADEON_STATECHANGE( rmesa, 0 );
-      rmesa->hw_primitive = hwprim;
-   }
-}
-
-void radeonRenderPrimitive( GLcontext *ctx, GLenum prim )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint hw = hw_prim[prim];
-   rmesa->render_primitive = prim;
-   if (prim >= GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
-      return;   
-#if defined(RADEON_USE_INDEXED_VERTS)
-   if (rmesa->RenderIndex == 0)
-      hw |= RADEON_PRIM_WALK_IND;
-#endif
-   radeonRasterPrimitive( ctx, hw );
-}
-
 
 static void radeonInvalidateState( GLcontext *ctx, GLuint new_state )
 {
@@ -902,79 +856,6 @@ static void radeonInvalidateState( GLcontext *ctx, GLuint new_state )
    _ac_InvalidateState( ctx, new_state );
    _tnl_InvalidateState( ctx, new_state );
    RADEON_CONTEXT(ctx)->NewGLState |= new_state;
-}
-
-static void radeonRenderStart( GLcontext *ctx )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint new_gl_state = rmesa->NewGLState;
-
-   if (new_gl_state) {
-      if (new_gl_state & _NEW_TEXTURE) {
-	 radeonUpdateTextureState( ctx );
-	 if (rmesa->Fallback) {
-	    _swsetup_RenderStart( ctx );
-	    return;
-	 }
-      }
-
-      if (new_gl_state & _RADEON_NEW_VERTEX_STATE)
-	 ctx->Driver.BuildProjectedVertices = radeonValidateBuildProjVerts;
-      
-      if (new_gl_state & _RADEON_NEW_RENDER_STATE)
-	 radeonChooseRenderState( ctx );
-
-      rmesa->NewGLState = 0;
-   }
-}
-
-static void radeonRenderFinish( GLcontext *ctx )
-{
-   _swrast_flush( ctx );
-}
-
-/* Perform actions on transition to/from rasterization fallback modes.
- */
-void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint oldfallback = rmesa->Fallback;
-
-/*     fprintf(stderr, "radeonFallback %x %s oldmask %x\n", */
-/*  	   bit, mode ? "on" : "off", oldfallback); */
-
-   if (mode) {
-      rmesa->Fallback |= bit;
-      if (oldfallback == 0) {
-	 RADEON_FIREVERTICES( rmesa );
-	 ctx->Driver.PointsFunc = _swsetup_Points;
-	 ctx->Driver.LineFunc = _swsetup_Line;
-	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
-	 ctx->Driver.QuadFunc = _swsetup_Quad;
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-	 ctx->Driver.RenderStart = _swsetup_RenderStart;
-	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
-	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
-	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
-	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
-	 rmesa->RenderIndex = ~0;
-      }
-   }
-   else {
-      rmesa->Fallback &= ~bit;
-      if (oldfallback == bit) {
-	 _swrast_flush( ctx );
-	 ctx->Driver.RenderStart = radeonRenderStart;
-	 ctx->Driver.RenderPrimitive = radeonRenderPrimitive;
-	 ctx->Driver.RenderFinish = radeonRenderFinish;
-	 ctx->Driver.BuildProjectedVertices = radeonValidateBuildProjVerts; 
-	 radeonChooseRenderState( ctx );
-      }
-   }
 }
 
 
@@ -1229,15 +1110,4 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.DrawPixels               = _swrast_DrawPixels;
    ctx->Driver.ReadPixels               = _swrast_ReadPixels;
    ctx->Driver.ResizeBuffersMESA        = _swrast_alloc_buffers;
-
-   /* Driver functions for t_vb_render.c
-    */
-   ctx->Driver.RenderStart		= radeonRenderStart;
-   ctx->Driver.RenderPrimitive	        = radeonRenderPrimitive;
-   ctx->Driver.RenderFinish		= radeonRenderFinish;
-   ctx->Driver.BuildProjectedVertices	= radeonValidateBuildProjVerts;
-   ctx->Driver.MultipassFunc		= NULL;
-   ctx->Driver.RenderInterp             = _swsetup_RenderInterp;
-   ctx->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
-   ctx->Driver.ResetLineStipple         = radeonResetLineStipple;
 }

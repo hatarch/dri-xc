@@ -70,57 +70,12 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_LOGICOP		0x0040
 
 
-/* FIXME: This is endian-specific */
-typedef struct {
-   GLubyte	red;
-   GLubyte	green;
-   GLubyte	blue;
-   GLubyte	alpha;
-} radeon_color_t;
-
-/* The vertex structure.  The final tu1/tv1 values are only used in
- * multitexture modes, and the rhw2 value is currently never used.
+/* Use the templated vertex format:
  */
-typedef struct {
-   GLfloat x, y, z;			/* Coordinates in screen space */
-   GLfloat rhw;				/* Reciprocal homogeneous w */
-   radeon_color_t color;		/* Diffuse color */
-   radeon_color_t specular;		/* Specular color (alpha is fog) */
-   GLfloat tu0, tv0;			/* Texture 0 coordinates */
-   GLfloat tu1, tv1;			/* Texture 1 coordinates */
-} radeon_vertex;
-
-
-typedef struct {
-   GLfloat x, y, z;			/* Coordinates in screen space */
-   GLfloat rhw;				/* Reciprocal homogeneous w */
-   radeon_color_t color;		/* Diffuse color */
-   radeon_color_t specular;		/* Specular color (alpha is fog) */
-   GLfloat tu0, tv0, tq0;		/* Texture 0 coordinates */
-   GLfloat tu1, tv1, tq1;		/* Texture 1 coordinates */
-} radeon_ptex_vertex;
-
-
-typedef struct {
-   GLfloat x, y, z;			/* Coordinates in screen space */
-   radeon_color_t color;		/* Diffuse color */
-} radeon_tiny_vertex;
-
-/* The size of this union is no longer of relevence:
- */
-union radeon_vertex_t {
-   radeon_vertex v;
-   radeon_tiny_vertex tv;
-   radeon_ptex_vertex pv;
-   GLfloat f[16];
-   GLuint ui[16];
-   GLubyte ub4[16][4];
-};
-
-
-typedef union radeon_vertex_t radeonVertex;
-typedef union radeon_vertex_t *radeonVertexPtr;
-
+#define VERT_COLOR_IS_RGBA
+#define TAG(x) radeon##x
+#include "tnl_dd/t_dd_vertex.h"
+#undef TAG
 
 typedef void (*radeon_tri_func)( radeonContextPtr, 
 				 radeonVertex *,
@@ -192,11 +147,11 @@ struct radeon_context {
    GLuint SetupIndex;
    GLuint SetupNewInputs;
    GLuint RenderIndex;
-   GLuint vertsize;
+   GLuint vertex_size;
    GLuint vertex_stride_shift;
-   GLuint vc_format;
+   GLuint vertex_format;
    GLuint num_verts;
-   radeonVertex *verts;		
+   char *verts;		
 
    /* Vertex buffers
     */
@@ -274,8 +229,6 @@ extern void radeonDestroyContext( radeonContextPtr rmesa );
 extern radeonContextPtr radeonMakeCurrent( radeonContextPtr oldCtx,
 					   radeonContextPtr newCtx,
 					   __DRIdrawablePrivate *dPriv );
-
-extern void radeon_print_vertex( GLcontext *ctx, const radeonVertex *v );
 
 
 /* ================================================================

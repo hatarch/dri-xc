@@ -174,7 +174,7 @@ static void emit_prim( radeonContextPtr rmesa )
    rmesa->prim[prim].start = rmesa->vertex_last_prim;
    rmesa->prim[prim].finish = rmesa->vertex_low;   
    rmesa->prim[prim].stateidx = 0xff;
-   rmesa->prim[prim].vc_format = rmesa->vc_format;
+   rmesa->prim[prim].vc_format = rmesa->vertex_format;
 
    if (rmesa->hw_primitive & RADEON_CP_VC_CNTL_PRIM_WALK_IND) 
       rmesa->prim[prim].numverts = rmesa->vb_offset / 64;

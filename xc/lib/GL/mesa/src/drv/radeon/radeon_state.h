@@ -44,9 +44,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 extern void radeonInitState( radeonContextPtr rmesa );
 extern void radeonInitStateFuncs( GLcontext *ctx );
 
-extern void radeonRasterPrimitive( GLcontext *ctx, GLuint hw_prim );
-extern void radeonRenderPrimitive( GLcontext *ctx, GLenum prim );
-
 extern void radeonUpdateWindow( GLcontext *ctx );
 extern void radeonSetCliprects( radeonContextPtr rmesa, GLenum mode );
 extern void radeonUpdateViewportOffset( GLcontext *ctx );
