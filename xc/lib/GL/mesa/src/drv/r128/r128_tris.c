@@ -622,9 +622,10 @@ static void r128RasterPrimitive( GLcontext *ctx, GLuint hwprim )
 
    rmesa->setup.dp_gui_master_cntl_c &= ~R128_GMC_BRUSH_NONE;
 
-   if ( ctx->Polygon.StippleFlag && rmesa->raster_primitive == GL_TRIANGLES ) {
+   if ( ctx->Polygon.StippleFlag && hwprim == GL_TRIANGLES ) {
       rmesa->setup.dp_gui_master_cntl_c |= R128_GMC_BRUSH_32x32_MONO_FG_LA;
-   } else {
+   }
+   else {
       rmesa->setup.dp_gui_master_cntl_c |= R128_GMC_BRUSH_SOLID_COLOR;
    }
 

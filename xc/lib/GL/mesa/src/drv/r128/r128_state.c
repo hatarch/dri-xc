@@ -683,14 +683,18 @@ static GLboolean r128DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 static void r128DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   GLuint *stipple = (GLuint *)mask;
+   GLuint stipple[32], i;
+
+   for (i = 0; i < 32; i++) {
+      stipple[31 - i] = ((mask[i*4+0] << 24) |
+                         (mask[i*4+1] << 16) |
+                         (mask[i*4+2] << 8)  |
+                         (mask[i*4+3]));
+   }
 
    FLUSH_BATCH( rmesa );
-
    LOCK_HARDWARE( rmesa );
-
    drmR128PolygonStipple( rmesa->driFd, stipple );
-
    UNLOCK_HARDWARE( rmesa );
 
    rmesa->new_state |= R128_NEW_CONTEXT;
@@ -799,8 +803,7 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_POLYGON_STIPPLE:
-      if ( rmesa->raster_primitive == GL_TRIANGLES )
-      {
+      if ( rmesa->render_primitive == GL_TRIANGLES ) {
 	 FLUSH_BATCH( rmesa );
 	 rmesa->setup.dp_gui_master_cntl_c &= ~R128_GMC_BRUSH_NONE;
 	 if ( state ) {

@@ -167,7 +167,6 @@ struct r128_context {
    drmBufPtr vert_buf;
 
    GLuint hw_primitive;
-   GLenum raster_primitive;
    GLenum render_primitive;
 
    /* Page flipping
