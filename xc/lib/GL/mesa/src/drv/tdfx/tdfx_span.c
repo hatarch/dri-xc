@@ -1212,16 +1212,17 @@ read_stencil_pixels(GLcontext * ctx, GLuint n, const GLint x[],
    READ_FB_SPAN_UNLOCK(fxMesa, GR_BUFFER_AUXBUFFER);
 }
 
-
+#define VISUAL_EQUALS_RGBA(vis, r, g, b, a)        \
+   ((vis->RedBits == r) &&                         \
+    (vis->GreenBits == g) &&                       \
+    (vis->BlueBits == b) &&                        \
+    (vis->AlphaBits == a))
 
 void tdfxDDInitSpanFuncs( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
-   if ( ctx->Visual->RedBits == 5 &&
-	ctx->Visual->GreenBits == 6 &&
-	ctx->Visual->BlueBits == 5 &&
-	ctx->Visual->AlphaBits == 0 )
+   if ( VISUAL_EQUALS_RGBA(ctx->Visual, 5, 6, 5, 0) )
    {
       /* 16bpp mode */
       ctx->Driver.WriteRGBASpan		= tdfxWriteRGBASpan_RGB565;
@@ -1232,10 +1233,7 @@ void tdfxDDInitSpanFuncs( GLcontext *ctx )
       ctx->Driver.ReadRGBASpan		= tdfxReadRGBASpan_RGB565;
       ctx->Driver.ReadRGBAPixels	= tdfxReadRGBAPixels_RGB565;
    }
-   else if ( ctx->Visual->RedBits == 8 &&
-	     ctx->Visual->GreenBits == 8 &&
-	     ctx->Visual->BlueBits == 8 &&
-	     ctx->Visual->AlphaBits == 0 )
+   else if ( VISUAL_EQUALS_RGBA(ctx->Visual, 8, 8, 8, 0) )
    {
       /* 24bpp mode */
       ctx->Driver.WriteRGBASpan		= tdfxWriteRGBASpan_RGB888;
@@ -1246,10 +1244,7 @@ void tdfxDDInitSpanFuncs( GLcontext *ctx )
       ctx->Driver.ReadRGBASpan		= tdfxReadRGBASpan_RGB888;
       ctx->Driver.ReadRGBAPixels	= tdfxReadRGBAPixels_RGB888;
    }
-   else if ( ctx->Visual->RedBits == 8 &&
-	     ctx->Visual->GreenBits == 8 &&
-	     ctx->Visual->BlueBits == 8 &&
-	     ctx->Visual->AlphaBits == 8 )
+   else if ( VISUAL_EQUALS_RGBA(ctx->Visual, 8, 8, 8, 8) )
    {
       /* 32bpp mode */
       ctx->Driver.WriteRGBASpan		= tdfxWriteRGBASpan_ARGB8888;
