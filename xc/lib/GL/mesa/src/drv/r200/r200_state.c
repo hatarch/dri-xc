@@ -1066,8 +1066,14 @@ static void r200Lightfv( GLcontext *ctx, GLenum light,
 
    case GL_POSITION: {
       /* positions picked up in update_light, but can do flag here */	
-      GLuint flag = (p&1)? R200_LIGHT_1_IS_LOCAL : R200_LIGHT_0_IS_LOCAL;
+      GLuint flag;
       GLuint idx = TCL_PER_LIGHT_CTL_0 + p/2;
+
+      /* FIXME: Set RANGE_ATTEN only when needed */
+      if (p&1) 
+	 flag = R200_LIGHT_1_IS_LOCAL | R200_LIGHT_1_ENABLE_RANGE_ATTEN;
+      else
+	 flag = R200_LIGHT_0_IS_LOCAL | R200_LIGHT_0_ENABLE_RANGE_ATTEN;
 
       R200_STATECHANGE(rmesa, tcl);
       if (l->EyePosition[3] != 0.0F)
