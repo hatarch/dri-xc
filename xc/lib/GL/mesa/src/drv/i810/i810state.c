@@ -49,10 +49,6 @@ static void i810DDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
    imesa->Setup[I810_CTXREG_ZA] |= a;
 }
 
-/* This shouldn't get called, as the extension is disabled.  However,
- * there are internal Mesa calls, and rogue use of the api which must be
- * caught.
- */
 static void i810DDBlendEquation(GLcontext *ctx, GLenum mode) 
 {
    if (mode != GL_FUNC_ADD_EXT) {
@@ -212,9 +208,6 @@ static GLboolean i810DDSetBuffer(GLcontext *ctx, GLenum mode )
 
    FLUSH_BATCH(imesa);
 
-
-   fprintf(stderr, "i810DDSetBuffer %s\n", gl_lookup_enum_by_nr( mode ));
-
    imesa->Fallback &= ~I810_FALLBACK_BUFFER;
 
    if (mode == GL_FRONT_LEFT) 
@@ -347,6 +340,7 @@ static GLboolean i810DDColorMask(GLcontext *ctx,
    if (tmp != imesa->Setup[I810_CTXREG_B2])
       FLUSH_BATCH(imesa);
 
+   imesa->Setup[I810_CTXREG_B2] = tmp;
    return 1;
 }
 
@@ -360,13 +354,13 @@ static void i810DDLightModelfv(GLcontext *ctx, GLenum pname,
    if (pname == GL_LIGHT_MODEL_COLOR_CONTROL) 
    {            
       i810ContextPtr imesa = I810_CONTEXT( ctx );
+      FLUSH_BATCH(imesa);
 
       imesa->Fallback &= ~I810_FALLBACK_SPECULAR;
       
       if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
 	 imesa->Fallback |= I810_FALLBACK_SPECULAR;
 
-      FLUSH_BATCH(imesa);
       I810_CONTEXT(ctx)->new_state |= I810_NEW_TEXTURE;
    }
 }
@@ -453,6 +447,11 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	 else
 	    imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
       }
+      break;
+   case GL_TEXTURE_1D:      
+   case GL_TEXTURE_3D:      
+      FLUSH_BATCH(imesa);
+      imesa->new_state |= I810_NEW_TEXTURE;
       break;
    case GL_TEXTURE_2D:      
       FLUSH_BATCH(imesa);
@@ -946,6 +945,5 @@ void i810DDInitStateFuncs(GLcontext *ctx)
    ctx->Driver.Index = 0;
    ctx->Driver.ClearIndex = 0;
    ctx->Driver.IndexMask = 0;
-
 }
 

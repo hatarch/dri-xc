@@ -280,7 +280,6 @@ static i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
 
 void i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 {
-   int i;
    if (!t) return;
 
    /* This is sad - need to sync *in case* we upload a texture
@@ -297,9 +296,8 @@ void i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
    if (t->globj)
       t->globj->DriverData = 0;
 
-   for ( i = 0 ; i < 2 ; i++ ) 
-      if ( imesa->CurrentTexObj[i] == t ) 
-	 imesa->CurrentTexObj[i] = 0;
+   if (t->bound)
+      imesa->CurrentTexObj[t->bound - 1] = 0; 
 
    remove_from_list(t);
    free(t);
@@ -455,6 +453,12 @@ void i810PrintLocalLRU( i810ContextPtr imesa )
 		 t->MemBlock->ofs / sz,
 		 t->MemBlock->ofs,
 		 t->MemBlock->size);      
+      else
+	 fprintf(stderr, "Texture (bound %d) at %x sz %x\n", 
+		 t->bound,
+		 t->MemBlock->ofs,
+		 t->MemBlock->size);      
+
    }
 }
 
@@ -562,7 +566,7 @@ void i810TexturesGone( i810ContextPtr imesa,
       /* It overlaps - kick it off.  Need to hold onto the currently bound
        * objects, however.
        */
-      if (t->bound) 
+      if (t->bound)
 	 i810SwapOutTexObj( imesa, t );
       else
 	 i810DestroyTexObj( imesa, t );
@@ -600,12 +604,18 @@ int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
 	 if (t->MemBlock)
 	    break;
 
-	 if (imesa->TexObjList.prev == &(imesa->TexObjList)) {
-	    fprintf(stderr, "Failed to upload texture, sz %d\n", t->totalSize);
-	    mmDumpMemInfo( imesa->texHeap );
+	 if (imesa->TexObjList.prev->bound) {
+  	    fprintf(stderr, "Hit bound texture in upload\n"); 
+	    i810PrintLocalLRU( imesa );
 	    return -1;
 	 }
 
+	 if (imesa->TexObjList.prev == &(imesa->TexObjList)) {
+ 	    fprintf(stderr, "Failed to upload texture, sz %d\n", t->totalSize);
+	    mmDumpMemInfo( imesa->texHeap );
+	    return -1;
+	 }
+	 
 	 i810DestroyTexObj( imesa, imesa->TexObjList.prev );
       }
  
@@ -709,9 +719,12 @@ static void i810UpdateTex0State( GLcontext *ctx )
    if (t->dirty_images) 
       imesa->dirty |= I810_UPLOAD_TEX0IMAGE;
    
-
+   if (imesa->CurrentTexObj[0]) imesa->CurrentTexObj[0]->bound = 0;
    imesa->CurrentTexObj[0] = t;
    t->bound = 1;
+
+   if (t->MemBlock)
+      i810UpdateTexLRU( imesa, t );
   
    switch (ctx->Texture.Unit[0].EnvMode) {
       case GL_REPLACE:
@@ -926,8 +939,12 @@ static void i810UpdateTex1State( GLcontext *ctx )
    if (t->dirty_images) 
       imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
 
+   if (imesa->CurrentTexObj[1]) imesa->CurrentTexObj[1]->bound = 0;
    imesa->CurrentTexObj[1] = t;
    t->bound = 2;
+
+   if (t->MemBlock)
+      i810UpdateTexLRU( imesa, t );
 
    switch (ctx->Texture.Unit[1].EnvMode) {
    case GL_REPLACE:
@@ -1095,7 +1112,7 @@ void i810UpdateTextureState( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    imesa->CurrentTexObj[0] = 0;
-   imesa->CurrentTexObj[1] = 0;
+   imesa->CurrentTexObj[1] = 0;   
    i810UpdateTex0State( ctx );
    i810UpdateTex1State( ctx );
    I810_CONTEXT( ctx )->dirty |= I810_UPLOAD_CTX;

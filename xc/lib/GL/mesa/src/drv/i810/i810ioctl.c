@@ -155,31 +155,22 @@ void i810RegetLockQuiescent( i810ContextPtr imesa  )
 
 void i810WaitAgeLocked( i810ContextPtr imesa, int age  ) 
 {
-   int i = 0;
-   while (GET_DISPATCH_AGE(imesa) < age && i < 1000000) 
-      i++;
-
    if (GET_DISPATCH_AGE(imesa) < age) {
-      if (0) fprintf(stderr, "ioctl\n");
       ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
    }
-   else if (0) fprintf(stderr, "locked i: %d\n", i);
 }
 
 
 void i810WaitAge( i810ContextPtr imesa, int age  ) 
 {
-   int i = 0;
-   while (GET_DISPATCH_AGE(imesa) < age && i < 1000000) 
-      i++;
-
    if (GET_DISPATCH_AGE(imesa) < age) {
       LOCK_HARDWARE(imesa);
+
       if (GET_DISPATCH_AGE(imesa) < age) 
 	 ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
+
       UNLOCK_HARDWARE(imesa);
    }
-   else if (0) fprintf(stderr, "i: %d\n", i);
 }
 
 
@@ -321,10 +312,10 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
 	    vertex.idx = tmp->idx;
 	 } else {
 	    vertex.idx = vertex.real_idx;
-	    vertex.discard = discard;
 	 }
 
 
+	 vertex.discard = discard;
 	 vertex.age = ++imesa->sarea->last_enqueue;
 	 age_imesa(imesa, vertex.age);
      
