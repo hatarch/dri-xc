@@ -126,15 +126,24 @@ static void mach64DDFinish( GLcontext *ctx )
  */
 void mach64DDInitExtensions( GLcontext *ctx )
 {
-   if ( !getenv( "LIBGL_NO_MULTITEXTURE" ) )
-      _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
-   _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
-   _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
    _mesa_enable_imaging_extensions( ctx );
-#if 1
-   _mesa_enable_extension( ctx, "GL_SGIS_pixel_texture" );
-   _mesa_enable_extension( ctx, "GL_SGIS_texture_edge_clamp" );
-#endif
+
+   /* Required for OpenGL 1.3 */
+   _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
+
+   if ( getenv("DRI_MACH64_OGL13") ) {
+      /* Extensions required for OpenGL 1.3, but implemented in software, if at all */
+      _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );      /* Fallback */
+      _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );      /* Fallback */
+      _mesa_enable_extension( ctx, "GL_ARB_multisample" );          /* No-op    */
+      _mesa_enable_extension( ctx, "GL_ARB_texture_border_clamp" ); /* Fallback */
+      _mesa_enable_extension( ctx, "GL_ARB_texture_compression" );  /* No-op    */
+      _mesa_enable_extension( ctx, "GL_ARB_texture_cube_map" );     /* Fallback */
+      _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );  /* Fallback */
+      _mesa_enable_extension( ctx, "GL_ARB_texture_env_combine" );  /* Fallback */
+      _mesa_enable_extension( ctx, "GL_EXT_texture_env_dot3" );     /* Fallback */
+      _mesa_enable_extension( ctx, "GL_ARB_texture_env_dot3" );     /* Fallback */
+   }
 }
 
 /* Initialize the driver's misc functions.
