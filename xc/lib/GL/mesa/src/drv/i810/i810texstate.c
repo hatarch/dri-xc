@@ -694,7 +694,7 @@ static void i810UpdateTexUnit( GLcontext *ctx, GLuint unit )
    else if (texUnit->_ReallyEnabled) {
       FALLBACK( imesa, I810_FALLBACK_TEXTURE, GL_TRUE );
    }
-   else if (imesa->CurrentTexObj[unit]) {
+   else /*if (imesa->CurrentTexObj[unit])*/ {
       imesa->CurrentTexObj[unit] = 0;
       imesa->TexEnvImageFmt[unit] = 0;	
       imesa->dirty &= ~(I810_UPLOAD_TEX0<<unit); 
