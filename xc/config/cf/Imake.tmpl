@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.139 2003/01/28 22:06:08 alanh Exp $
+XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.145 2003/06/12 14:12:24 eich Exp $
 XCOMM ----------------------------------------------------------------------
 
 /*
@@ -120,6 +120,10 @@ XCOMM the platform-specific parameters - edit site.def to change
 #define NothingOutsideProjectRoot NO
 #endif
 
+#ifndef RemoveObsoleteFiles
+#define RemoveObsoleteFiles YES
+#endif
+
 #ifndef HasVarDirectory
 #define HasVarDirectory		YES
 #endif
@@ -221,6 +225,10 @@ XCOMM the platform-specific parameters - edit site.def to change
 
 #ifndef PerlOptions
 #define PerlOptions		/**/
+#endif
+
+#ifndef PerlEnvSetup
+#define PerlEnvSetup		env LC_ALL=C
 #endif
 
 #ifndef BuildRman
@@ -450,6 +458,9 @@ XCOMM the platform-specific parameters - edit site.def to change
 #ifndef NoStrstr
 #define NoStrstr		NO
 #endif
+#ifndef HasShadowPasswd
+#define HasShadowPasswd		NO
+#endif
 /* byte-order defaults */
 #ifndef ByteOrder
 #if defined(VaxArchitecture)
@@ -462,7 +473,7 @@ XCOMM the platform-specific parameters - edit site.def to change
 #define ByteOrder		X_LITTLE_ENDIAN
 #elif defined(ia64Architecture)
 #define ByteOrder		X_LITTLE_ENDIAN
-#elif defined(x86_64Architecture)
+#elif defined(AMD64Architecture)
 #define ByteOrder		X_LITTLE_ENDIAN
 #elif defined(SparcArchitecture) || defined(Sparc64Architecture)
 #define ByteOrder		X_BIG_ENDIAN
@@ -490,6 +501,8 @@ XCOMM the platform-specific parameters - edit site.def to change
 #define ByteOrder		X_BIG_ENDIAN
 #endif
 #endif /* ByteOrder */
+X_BYTE_ORDER = ByteOrder
+
 #ifndef HasFortran
 #define HasFortran		NO
 #endif
@@ -1424,6 +1437,16 @@ TCLIBDIR = TclLibDir
 #ifndef NroffCmd
 #define NroffCmd nroff
 #endif
+#ifndef HTMLroffCmd
+#if HasGroff
+#define HTMLroffCmd groff -Thtml
+#endif
+#endif
+#ifdef HTMLroffCmd
+#ifndef DocFilesToClean
+#define DocFilesToClean grohtml*.png *-auto-*.png
+#endif
+#endif
 #ifndef MsMacros
 #define MsMacros -ms
 #endif
@@ -1450,6 +1473,15 @@ TCLIBDIR = TclLibDir
 #endif
 #ifndef LatexCmd
 #define LatexCmd latex
+#endif
+#ifndef GhostScriptCmd
+#define GhostScriptCmd gs
+#endif
+#ifndef HasGhostScript
+#define HasGhostScript NO
+#endif
+#if HasGhostScript
+#define PsToPdfCmd GhostScriptCmd -q -sOutputFile=- -sDEVICE=pdfwrite -dSAFER -dNOPAUSE -
 #endif
 #if HasSentinel
 #ifndef SentinelCmd
@@ -1541,6 +1573,9 @@ TCLIBDIR = TclLibDir
 #endif
 #ifndef ExtraFilesToClean
 #define ExtraFilesToClean /**/
+#endif
+#ifndef DocFilesToClean
+#define DocFilesToClean /**/
 #endif
 #ifndef FilesToClean
 #define FilesToClean *.CKP *.ln *.BAK *.bak *.Osuf core errs ,* *~ *.a .emacs_* tags TAGS make.log MakeOut 
@@ -1730,6 +1765,7 @@ CXXEXTRA_INCLUDES = CplusplusExtraIncludes
                RM = RmCmd
              PERL = PerlCmd
          PERLOPTS = PerlOptions
+     PERLENVSETUP = PerlEnvSetup
         MANSUFFIX = ManSuffix		/* suffix for command man pages */
      LIBMANSUFFIX = LibManSuffix	/* suffix for library man pages */
     FILEMANSUFFIX = FileManSuffix	/* suffix for file format man pages */
@@ -1743,6 +1779,12 @@ CXXEXTRA_INCLUDES = CplusplusExtraIncludes
 
             TROFF = TroffCmd
             NROFF = NroffCmd
+#ifdef HTMLroffCmd
+         HTMLROFF = HTMLroffCmd
+#endif
+#ifdef PsToPdfCmd
+       PSTOPDFCMD = PsToPdfCmd
+#endif
          MSMACROS = MsMacros
         MANMACROS = ManMacros
               TBL = TblCmd
