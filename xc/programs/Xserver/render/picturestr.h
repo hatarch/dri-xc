@@ -194,6 +194,9 @@ extern RESTYPE		GlyphSetType;
     } \
 } \
 
+void
+ResetPicturePrivateIndex (void);
+
 int
 AllocatePicturePrivateIndex (void);
 

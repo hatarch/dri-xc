@@ -49,8 +49,8 @@ RESTYPE		GlyphSetType;
 
 static int picturePrivateCount;
 
-static void
-ResetPicturePrivates (void)
+void
+ResetPicturePrivateIndex (void)
 {
     picturePrivateCount = 0;
 }
@@ -453,8 +453,6 @@ Bool
 PictureFinishInit (void)
 {
     int	    s;
-
-    ResetPicturePrivates();
 
     for (s = 0; s < screenInfo.numScreens; s++)
 	if (!PictureInitIndexedFormats (screenInfo.screens[s]))
