@@ -93,14 +93,21 @@ static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   FALLBACK( rmesa, RADEON_FALLBACK_BLEND_EQ, mode != GL_FUNC_ADD_EXT);
+   switch ( mode ) {
+   case GL_FUNC_ADD_EXT:
+   case GL_LOGIC_OP:
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+      if ( ctx->Color.ColorLogicOpEnabled ) {
+	 rmesa->state.context.rb3d_cntl |=  RADEON_ROP_ENABLE;
+      } else {
+	 rmesa->state.context.rb3d_cntl &= ~RADEON_ROP_ENABLE;
+      }
+      break;
 
-   /* BlendEquation sets ColorLogicOpEnabled in an unexpected
-    * manner.
-    */
-   FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP,
-	     (ctx->Color.ColorLogicOpEnabled &&
-	      ctx->Color.LogicOp != GL_COPY));
+   default:
+      FALLBACK( rmesa, RADEON_FALLBACK_BLEND_EQ, GL_TRUE );
+      return;
+   }
 }
 
 static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
@@ -604,21 +611,34 @@ static void radeonRenderMode( GLcontext *ctx, GLenum mode )
 }
 
 
+static GLuint radeon_rop_tab[] = {
+   RADEON_ROP_CLEAR,
+   RADEON_ROP_AND,
+   RADEON_ROP_AND_REVERSE,
+   RADEON_ROP_COPY,
+   RADEON_ROP_AND_INVERTED,
+   RADEON_ROP_NOOP,
+   RADEON_ROP_XOR,
+   RADEON_ROP_OR,
+   RADEON_ROP_NOR,
+   RADEON_ROP_EQUIV,
+   RADEON_ROP_INVERT,
+   RADEON_ROP_OR_REVERSE,
+   RADEON_ROP_COPY_INVERTED,
+   RADEON_ROP_OR_INVERTED,
+   RADEON_ROP_NAND,
+   RADEON_ROP_SET,
+};
+
 static void radeonLogicOpCode( GLcontext *ctx, GLenum opcode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint rop = (GLuint)opcode - GL_CLEAR;
 
-/*     fprintf(stderr, "%s opcode %s enabled %d\n", */
-/*  	   __FUNCTION__, _mesa_lookup_enum_by_nr( opcode ),  */
-/*  	   ctx->Color.ColorLogicOpEnabled ); */
+   ASSERT( rop < 16 );
 
-   if ( ctx->Color.ColorLogicOpEnabled ) {
-      /* FIXME: We can do color logic ops.
-       */
-      FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP, (opcode != GL_COPY) );
-   }
-   else
-      FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP, GL_FALSE );
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_MASKS );
+   rmesa->state.mask.rb3d_ropcntl = radeon_rop_tab[rop];
 }
 
 
@@ -626,13 +646,13 @@ void radeonSetCliprects( radeonContextPtr rmesa, GLenum mode )
 {
    __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;
 
-   switch (mode) {
+   switch ( mode ) {
    case GL_FRONT_LEFT:
       rmesa->numClipRects = dPriv->numClipRects;
       rmesa->pClipRects = dPriv->pClipRects;
       break;
    case GL_BACK_LEFT:
-      if (dPriv->numBackClipRects == 0) {
+      if ( dPriv->numBackClipRects == 0 ) {
 	 rmesa->numClipRects = dPriv->numClipRects;
 	 rmesa->pClipRects = dPriv->pClipRects;
       }
@@ -742,12 +762,6 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       } else {
 	 rmesa->state.context.rb3d_cntl &= ~RADEON_ALPHA_BLEND_ENABLE;
       }
-
-      /* For some reason enable(GL_BLEND) affects ColorLogicOpEnabled.
-       */
-      FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP,
-		(ctx->Color.ColorLogicOpEnabled &&
-		 ctx->Color.LogicOp != GL_COPY));
       break;
 
    case GL_CULL_FACE:
@@ -791,8 +805,12 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_COLOR_LOGIC_OP:
-      FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP,
-		(state && ctx->Color.LogicOp != GL_COPY));
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+      if ( state ) {
+	 rmesa->state.context.rb3d_cntl |=  RADEON_ROP_ENABLE;
+      } else {
+	 rmesa->state.context.rb3d_cntl &= ~RADEON_ROP_ENABLE;
+      }
       break;
 
    case GL_SCISSOR_TEST:
@@ -939,10 +957,12 @@ void radeonInitState( radeonContextPtr rmesa )
 
    rmesa->state.context.rb3d_zstencilcntl = (depth_fmt |
 					     RADEON_Z_TEST_LESS |
+					     RADEON_HIERARCHICAL_Z_ENABLE |
 					     RADEON_STENCIL_TEST_ALWAYS |
 					     RADEON_STENCIL_S_FAIL_KEEP |
 					     RADEON_STENCIL_ZPASS_KEEP |
 					     RADEON_STENCIL_ZFAIL_KEEP |
+					     RADEON_Z_COMPRESSION_ENABLE |
 					     RADEON_Z_WRITE_ENABLE);
 
    rmesa->state.context.pp_cntl = (RADEON_SCISSOR_ENABLE |
@@ -1007,7 +1027,7 @@ void radeonInitState( radeonContextPtr rmesa )
 					    (0xff << RADEON_STENCIL_MASK_SHIFT) |
 					    (0xff << RADEON_STENCIL_WRITEMASK_SHIFT));
 
-   rmesa->state.mask.rb3d_ropcntl   = 0x00000000;
+   rmesa->state.mask.rb3d_ropcntl = RADEON_ROP_COPY;
    rmesa->state.mask.rb3d_planemask = 0xffffffff;
 
    rmesa->state.viewport.se_vport_xscale  = 0x00000000;

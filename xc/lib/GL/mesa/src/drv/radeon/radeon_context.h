@@ -67,9 +67,8 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_STENCIL		0x0008
 #define RADEON_FALLBACK_RENDER_MODE	0x0010
 #define RADEON_FALLBACK_MULTIDRAW	0x0020
-#define RADEON_FALLBACK_LOGICOP		0x0040
-#define RADEON_FALLBACK_BLEND_EQ	0x0080
-#define RADEON_FALLBACK_BLEND_FUNC	0x0100
+#define RADEON_FALLBACK_BLEND_EQ	0x0040
+#define RADEON_FALLBACK_BLEND_FUNC	0x0080
 
 
 /* Use the templated vertex format:
@@ -111,6 +110,11 @@ struct radeon_depthbuffer_state {
    GLfloat scale;
 };
 
+struct radeon_light_state {
+   GLfloat base_color[3];
+   GLubyte base_alpha;
+};
+
 struct radeon_pixel_state {
    GLint readOffset, readPitch;
 };
@@ -148,6 +152,7 @@ struct radeon_state {
    struct radeon_current_state current;
    struct radeon_context_state context;
    struct radeon_depthbuffer_state depth;
+   struct radeon_light_state light;
    struct radeon_line_state line;
    struct radeon_mask_state mask;
    struct radeon_misc_state misc;
@@ -200,6 +205,22 @@ struct radeon_store {
 };
 
 
+struct radeon_imm_vertex {
+   /* The immediate mode vertex cache.
+    */
+   radeonTnlVertex vertices[8];
+
+   /* Current vertices out of the cache.  This makes the state machine
+    * a lot simpler, and avoids the need to swap lots of function
+    * pointers around.
+    */
+   radeonTnlVertexPtr v0;
+   radeonTnlVertexPtr v1;
+   radeonTnlVertexPtr v2;
+   radeonTnlVertexPtr v3;
+};
+
+
 struct radeon_context {
    GLcontext *glCtx;			/* Mesa context */
 
@@ -234,6 +255,10 @@ struct radeon_context {
    /* Vertex buffers
     */
    struct radeon_dma dma;
+
+   /* Our tnl module
+    */
+   struct radeon_imm_vertex imm;
 
    /* This will become a per-client shared mapping.  For now it just
     * lives here.

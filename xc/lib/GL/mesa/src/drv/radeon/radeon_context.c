@@ -127,6 +127,11 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
 	 strncat( buffer, " x86", 4 );
       }
 #endif
+#ifdef USE_MMX_ASM
+      if ( cpu_has_mmx ) {
+	 strncat( buffer, "/MMX", 4 );
+      }
+#endif
 #ifdef USE_3DNOW_ASM
       if ( cpu_has_3dnow ) {
 	 strncat( buffer, "/3DNow!", 7 );
@@ -185,12 +190,15 @@ static void radeonFinish( GLcontext *ctx )
  */
 static void radeonInitExtensions( GLcontext *ctx )
 {
-   _mesa_enable_imaging_extensions(ctx);
-   _mesa_enable_extension(ctx, "GL_ARB_multitexture");
-   _mesa_enable_extension(ctx, "GL_ARB_texture_env_add");
-   _mesa_enable_extension(ctx, "GL_EXT_texture_env_add");
-   _mesa_enable_extension(ctx, "GL_EXT_texture_env_combine");
-   _mesa_enable_extension(ctx, "GL_EXT_texture_env_dot3");
+   _mesa_enable_imaging_extensions( ctx );
+
+   _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
+
+   _mesa_enable_extension( ctx, "GL_EXT_blend_logic_op" );
+   _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
+   _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
+   _mesa_enable_extension( ctx, "GL_EXT_texture_env_dot3" );
 }
 
 extern const struct gl_pipeline_stage _radeon_render_stage;
