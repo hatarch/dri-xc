@@ -1,5 +1,5 @@
 /*
- * Copyright 2001 by Alan Hourihane.
+ * Copyright 2002 by Alan Hourihane, Sychdyn, North Wales, UK.
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -21,8 +21,9 @@
  *
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  *
+ * Trident CyberBladeXP driver.
+ *
  */
-
 #include "trident_context.h"
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"

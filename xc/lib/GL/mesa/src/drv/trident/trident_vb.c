@@ -1,6 +1,5 @@
-/* $XFree86$ */
 /*
- * Copyright 2001 by Alan Hourihane.
+ * Copyright 2002 by Alan Hourihane, Sychdyn, North Wales, UK.
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -21,11 +20,10 @@
  * PERFORMANCE OF THIS SOFTWARE.
  *
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
- *           Keith Whitwell, <keithw@valinux.com>
  *
- * 3DLabs Gamma driver.
+ * Trident CyberBladeXP driver.
+ *
  */
- 
 #include "glheader.h"
 #include "mtypes.h"
 #include "mem.h"
