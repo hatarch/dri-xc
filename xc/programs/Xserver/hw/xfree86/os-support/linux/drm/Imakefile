@@ -22,6 +22,7 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmR128.c \
 	xf86drmRadeon.c \
 	xf86drmSiS.c \
+	xf86drmMach64.c \
 	$(MSRC)
 
  OBJS = xf86drm.o \
@@ -33,6 +34,7 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmR128.o \
 	xf86drmRadeon.o \
 	xf86drmSiS.o \
+	xf86drmMach64.o \
 	$(MOBJ)
 
 INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I. -I$(SERVERSRC)/include \

@@ -670,12 +670,14 @@ ATIMach64Set
         ATIMach64WaitForIdle(pATI);
 
         /* Load FIFO size */
+#if 0
         if (pATI->Chip >= ATI_CHIP_264VT4)
         {
             outm(GUI_CNTL, pATIHW->gui_cntl);
             pATI->nAvailableFIFOEntries = 0;
             ATIMach64PollEngineStatus(pATI);
         }
+#endif
 
         /* Set FIFO depth */
         pATI->nFIFOEntries = pATI->nAvailableFIFOEntries;
@@ -753,6 +755,7 @@ ATIMach64Set
 
         ATIMach64WaitForIdle(pATI);
 
+#if 0
         if (pATI->OptionMMIOCache)
         {
             /*
@@ -781,6 +784,7 @@ ATIMach64Set
             CacheRegister(CLR_CMP_MSK);
             CacheRegister(CLR_CMP_CNTL);
         }
+#endif
     }
 
     /* Aperture setup */
@@ -1675,6 +1679,12 @@ ATIMach64AccelInit
     /* Sync */
     pXAAInfo->Sync = ATIMach64Sync;
 
+#ifndef XF86DRI
+
+    /* FIXME: This is a big dirty hack.  Turn off all MMIO acceleration
+     * until we get the 2D and 3D command streams playing nicely together.
+     */
+
     /* Screen-to-screen copy */
     pXAAInfo->SetupForScreenToScreenCopy = ATIMach64SetupForScreenToScreenCopy;
     pXAAInfo->SubsequentScreenToScreenCopy =
@@ -1735,7 +1745,7 @@ ATIMach64AccelInit
     pXAAInfo->SubsequentSolidHorVertLine = ATIMach64SubsequentSolidHorVertLine;
     pXAAInfo->SubsequentSolidBresenhamLine =
         ATIMach64SubsequentSolidBresenhamLine;
-
+#endif
     return ATIMach64MaxY;
 }
 
