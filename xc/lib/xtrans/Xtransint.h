@@ -193,9 +193,10 @@ extern int  errno;		/* Internal system error number. */
 
 #ifdef XF86SMT
 struct _XtransSmtBuf {
-    volatile int  rp;		/* read pointer */
-    volatile int  wp;		/* write pointer */
-    volatile char data[1];	/* start of data */
+    volatile CARD32 rp;		/* read pointer */
+    volatile CARD32 wp;		/* write pointer */
+    volatile CARD32 sendEvent;	/* request for server to send event */
+    volatile char   data[1];	/* start of data */
 };
 #endif
 
@@ -214,6 +215,7 @@ struct _XtransConnInfo {
 #ifdef XF86SMT
     struct _Xtransport   *smt_orig; /* original function pointers */
     struct _XtransSmtBuf *smt_buf;
+    XtransSmtSrv         *smt_server;
     int                  smt_size;
     int                  smt_last;
 #ifdef TRANS_CLIENT		/* Until SMT is symmetric */
@@ -226,6 +228,7 @@ struct _XtransConnInfo {
     int                  smt_sendEvent;
     int                  smt_counter; /* FIXME: just for debugging */
     int                  smt_rp; /* server-side notion of read pointer */
+    int                  smt_slot;
 #endif    
 #endif
 };

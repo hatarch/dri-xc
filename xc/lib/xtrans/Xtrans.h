@@ -50,6 +50,7 @@ from The Open Group.
 #ifndef _XTRANS_H_
 #define _XTRANS_H_
 
+#include <X11/Xproto.h>
 #include <X11/Xfuncproto.h>
 #include <X11/Xos.h>
 
@@ -174,6 +175,12 @@ static char* __xtransname = "_XTrans";
 typedef	struct {
     unsigned char	addr[XTRANS_MAX_ADDR_LEN];
 } Xtransaddr;
+
+#ifdef XF86SMT
+typedef struct _XtransSmtSrv {
+    volatile CARD32 sleeping;
+} XtransSmtSrv;
+#endif
 
 
 #ifdef LONG64
@@ -479,6 +486,7 @@ TRANS(SmtStart)(
     XtransConnInfo	/* ciptr */,
     char *		/* buf */,
     int			/* size */,
+    XtransSmtSrv *      /* server */,
     int                 /* eventBase */,
     int                 /* errorBase */
 );
@@ -497,6 +505,12 @@ TRANS(SmtCheckEvent)(
 int
 TRANS(SmtAvailable)(
     XtransConnInfo      /* ciptr */
+);
+
+int
+TRANS(SmtKickServer)(
+    XtransConnInfo      /* ciptr */,
+    int                 /* always */
 );
 #endif /* TRANS_CLIENT */
 
