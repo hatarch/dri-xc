@@ -38,6 +38,7 @@ typedef struct {
     EntityAccessPtr             access;
     AccessFuncPtr               rac;
     pointer                     busAcc;
+    int 			lastScrnFlag;
 } EntityRec, *EntityPtr;
 
 /* asynchronous event handling */
@@ -57,6 +58,8 @@ typedef struct _AsyncQRec {
 #define NEED_IO  0x0020
 #define NEED_MEM_SHARED 0x0040
 #define NEED_IO_SHARED 0x0080
+#define IS_SHARED_ACCEL 0x0100
+#define SA_PRIM_INIT_DONE 0x0200
 
 #define NEED_SHARED (NEED_MEM_SHARED | NEED_IO_SHARED)
 

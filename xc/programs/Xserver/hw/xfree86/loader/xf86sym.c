@@ -287,6 +287,15 @@ LOOKUP xfree86LookupTab[] = {
 #ifdef async
    SYMFUNC(xf86QueueAsyncEvent)
 #endif
+   /* Shared Accel Accessor Functions */
+   SYMFUNC(xf86GetLastScrnFlag)
+   SYMFUNC(xf86SetLastScrnFlag)
+   SYMFUNC(xf86IsEntityShared)
+   SYMFUNC(xf86SetEntityShared)
+   SYMFUNC(xf86IsPrimInitDone)
+   SYMFUNC(xf86SetPrimInitDone)
+   SYMFUNC(xf86ClearPrimInitDone)
+	   
 
    /* xf86Configure.c */
    SYMFUNC(xf86AddDeviceToConfigure)

@@ -120,7 +120,14 @@ Bool xf86DeregisterStateChangeNotificationCallback(xf86StateChangeNotificationCa
 #ifdef async
 Bool xf86QueueAsyncEvent(void (*func)(pointer),pointer arg);
 #endif
- 
+int xf86GetLastScrnFlag(int entityIndex);
+void xf86SetLastScrnFlag(int entityIndex, int scrnIndex);
+Bool xf86IsEntityShared(int entityIndex);
+void xf86SetEntityShared(int entityIndex);
+Bool xf86IsPrimInitDone(int entityIndex);
+void xf86SetPrimInitDone(int entityIndex);
+void xf86ClearPrimInitDone(int entityIndex);
+
 /* xf86Configure.c */
 GDevPtr xf86AddDeviceToConfigure(const char *driver, pciVideoPtr pVideo,
 				 int chipset);

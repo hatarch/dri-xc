@@ -239,6 +239,17 @@ typedef struct _XAAInfoRec {
    void (*Sync)(
 	ScrnInfoPtr pScrn
    );
+   
+   /* Restore Accel State is a driver callback that is used
+    * when another screen on the same device has been active.
+    * This allows multihead on a single device to work.
+    * If The entityProp has IS_SHARED_ACCEL defined then this
+    * function is required.
+    */
+   
+   void (*RestoreAccelState)(
+	ScrnInfoPtr pScrn
+   );
 
    /***************** Low Level *****************/
 

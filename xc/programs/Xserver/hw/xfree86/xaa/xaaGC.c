@@ -124,6 +124,8 @@ XAAValidateGC(
 
     if(!(pGCPriv->flags & OPS_ARE_ACCEL)) return;
 
+    STATE_CHECK(pGC);
+
     if((changes & GCTile) && !pGC->tileIsPixel && pGC->tile.pixmap){
 	XAAPixmapPtr pixPriv = XAA_GET_PIXMAP_PRIVATE(pGC->tile.pixmap);
 		
