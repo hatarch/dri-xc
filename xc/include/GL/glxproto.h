@@ -942,6 +942,21 @@ typedef struct {
 #define sz_xGLXQueryContextInfoEXTReply 32
 
 /*
+** glXMakeCurrentReadSGI request
+*/
+typedef struct GLXMakeCurrentReadSGI {
+    CARD8	reqType;
+    CARD8	glxCode;
+    CARD16	length B16;
+    CARD32	vendorCode B32;		/* vendor-specific opcode */
+    GLXContextTag oldContextTag B32;
+    GLXDrawable drawable B32;
+    GLXDrawable readable B32;
+    GLXContextID context B32;
+} xGLXMakeCurrentReadSGIReq;
+#define sz_xGLXMakeCurrentReadSGIReq 24
+
+/*
 ** glXGetFBConfigsSGIX request
 */
 typedef struct GLXGetFBConfigsSGIX {
