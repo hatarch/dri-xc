@@ -95,8 +95,10 @@ typedef struct {
 		unsigned int rb3d_coloroffset;
 		unsigned int re_width_height;
 		unsigned int rb3d_colorpitch;
-		unsigned int se_cntl;
 	} context;
+	struct {
+		unsigned int se_cntl;
+	} setup1;
 	struct {
 		unsigned int se_coord_fmt;			/* 0x1c50 */
 	} vertex;
@@ -125,9 +127,9 @@ typedef struct {
 	} viewport;
 	struct {
 		unsigned int se_cntl_status;			/* 0x2140 */
-	} setup;
+	} setup2;
 	struct {
-		unsigned int re_top_left;			/* 0x26c0 */
+		unsigned int re_top_left;	/*ignored*/	/* 0x26c0 */
 		unsigned int re_misc;
 	} misc;
 	struct {
