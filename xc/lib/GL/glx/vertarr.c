@@ -690,3 +690,13 @@ void glDrawElements(GLenum mode, GLsizei count, GLenum type,
     }
     glEnd();
 }
+
+
+void glDrawRangeElements(GLenum mode, GLuint start, GLuint end,
+                         GLsizei count, GLenum type, const GLvoid *indices)
+{
+   /* We can ignore start and end and call glDrawEelements() */
+   (void) start;
+   (void) end;
+   glDrawElements(mode, count, type, indices);
+}

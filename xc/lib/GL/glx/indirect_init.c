@@ -140,6 +140,7 @@ __GLapi *__glXNewIndirectAPI(void)
     glAPI->DrawBuffer = __indirect_glDrawBuffer;
     glAPI->DrawElements = __indirect_glDrawElements;
     glAPI->DrawPixels = __indirect_glDrawPixels;
+    glAPI->DrawRangeElements = __indirect_glDrawRangeElements;
     glAPI->EdgeFlag = __indirect_glEdgeFlag;
     glAPI->EdgeFlagPointer = __indirect_glEdgeFlagPointer;
     glAPI->EdgeFlagv = __indirect_glEdgeFlagv;

@@ -108,6 +108,7 @@ void __indirect_glDrawArrays(GLenum mode, GLint first, GLsizei count);
 void __indirect_glDrawBuffer(GLenum mode);
 void __indirect_glDrawElements(GLenum mode, GLsizei count, GLenum type, const GLvoid *indices);
 void __indirect_glDrawPixels(GLsizei width, GLsizei height, GLenum format, GLenum type, const GLvoid *image);
+void __indirect_glDrawRangeElements(GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices);
 void __indirect_glEdgeFlag(GLboolean flag);
 void __indirect_glEdgeFlagPointer(GLsizei stride, const GLvoid *pointer);
 void __indirect_glEdgeFlagv(const GLboolean *flag);
