@@ -699,6 +699,18 @@ static void r128DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 
 
 /* =============================================================
+ * Render mode
+ */
+
+static void r128DDRenderMode( GLcontext *ctx, GLenum mode )
+{
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
+   FALLBACK( rmesa, R128_FALLBACK_RENDER_MODE, (mode != GL_RENDER) );
+}
+
+
+
+/* =============================================================
  * State enable/disable
  */
 
@@ -1150,6 +1162,7 @@ void r128DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.LogicOpcode		= r128DDLogicOpCode;
    ctx->Driver.PolygonMode		= NULL;
    ctx->Driver.PolygonStipple		= r128DDPolygonStipple;
+   ctx->Driver.RenderMode		= r128DDRenderMode;
    ctx->Driver.Scissor			= r128DDScissor;
    ctx->Driver.ShadeModel		= r128DDShadeModel;
    ctx->Driver.ClearStencil		= NULL;
