@@ -179,6 +179,10 @@ struct r128_context {
    GLuint doPageFlip;
    GLuint currentPage;
 
+   /* Busy waiting
+    */
+   GLuint do_irqs;
+
    /* Drawable, cliprect and scissor information
     */
    GLint drawOffset, drawPitch;
@@ -218,6 +222,7 @@ struct r128_context {
    /* VBI
     */
    GLuint vbl_seq;
+   GLuint vblank_flags;
 };
 
 #define R128_CONTEXT(ctx)		((r128ContextPtr)(ctx->DriverCtx))
