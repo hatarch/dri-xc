@@ -223,7 +223,7 @@ static void i830TexParameter( GLcontext *ctx, GLenum target,
       break;
   
    case GL_TEXTURE_BORDER_COLOR:
-      i830SetTexBorderColor( t, tObj->BorderColor );
+      i830SetTexBorderColor( t, tObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:
@@ -385,7 +385,7 @@ static void i830BindTexture( GLcontext *ctx, GLenum target,
 
 	 i830SetTexWrapping( t, tObj->WrapS, tObj->WrapT );
 	 i830SetTexFilter( imesa, t, tObj->MinFilter, tObj->MagFilter, bias );
-	 i830SetTexBorderColor( t, tObj->BorderColor );
+	 i830SetTexBorderColor( t, tObj->_BorderChan );
       }
    }
 }

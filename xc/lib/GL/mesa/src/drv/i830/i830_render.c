@@ -109,7 +109,7 @@ static void VERT_FALLBACK( GLcontext *ctx,
    tnl->Driver.Render.BuildVertices( ctx, start, count, ~0 );
    tnl->Driver.Render.PrimTabVerts[flags&PRIM_MODE_MASK]( ctx, start, 
 							  count, flags );
-   I830_CONTEXT(ctx)->SetupNewInputs = VERT_CLIP;
+   I830_CONTEXT(ctx)->SetupNewInputs = VERT_BIT_CLIP;
 }
 
 
@@ -151,7 +151,7 @@ static GLboolean i830_run_render( GLcontext *ctx,
       return GL_TRUE;
    }
 
-   imesa->SetupNewInputs = VERT_CLIP;
+   imesa->SetupNewInputs = VERT_BIT_CLIP;
 
    tnl->Driver.Render.Start( ctx );
    
@@ -178,10 +178,10 @@ static void i830_check_render( GLcontext *ctx,
 	 inputs |= VERT_BIT_COLOR1;
 
       if (ctx->Texture.Unit[0]._ReallyEnabled)
-	 inputs |= VERT_BIT_TEX(0);
+	 inputs |= VERT_BIT_TEX0;
 
       if (ctx->Texture.Unit[1]._ReallyEnabled)
-	 inputs |= VERT_BIT_TEX(1);
+	 inputs |= VERT_BIT_TEX1;
 
       if (ctx->Fog.Enabled)
 	 inputs |= VERT_BIT_FOG;

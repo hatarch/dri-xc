@@ -195,7 +195,7 @@ static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *texObj )
    radeonSetTexWrap( t, texObj->WrapS, texObj->WrapT );
    radeonSetTexMaxAnisotropy( t, texObj->MaxAnisotropy );
    radeonSetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
-   radeonSetTexBorderColor( t, texObj->BorderColor );
+   radeonSetTexBorderColor( t, texObj->_BorderChan );
    return t;
 }
 
@@ -525,7 +525,7 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
       break;
 
    case GL_TEXTURE_BORDER_COLOR:
-      radeonSetTexBorderColor( t, texObj->BorderColor );
+      radeonSetTexBorderColor( t, texObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:

@@ -63,14 +63,14 @@ static void TAG(emit)( GLcontext *ctx,
     */
    if (VB->ObjPtr->size < 3) {
       if (VB->ObjPtr->flags & VEC_NOT_WRITEABLE) {
-	 VB->import_data( ctx, VERT_OBJ, VEC_NOT_WRITEABLE );
+	 VB->import_data( ctx, VERT_BIT_POS, VEC_NOT_WRITEABLE );
       }
       _mesa_vector4f_clean_elem( VB->ObjPtr, VB->Count, 2 );
    }
 
    if (DO_W && VB->ObjPtr->size < 4) {
       if (VB->ObjPtr->flags & VEC_NOT_WRITEABLE) {
-	 VB->import_data( ctx, VERT_OBJ, VEC_NOT_WRITEABLE );
+	 VB->import_data( ctx, VERT_BIT_POS, VEC_NOT_WRITEABLE );
       }
       _mesa_vector4f_clean_elem( VB->ObjPtr, VB->Count, 3 );
    }
@@ -84,7 +84,7 @@ static void TAG(emit)( GLcontext *ctx,
       tc2_stride = VB->TexCoordPtr[t2]->stride;
       if (DO_PTEX && VB->TexCoordPtr[t2]->size < 4) {
 	 if (VB->TexCoordPtr[t2]->flags & VEC_NOT_WRITEABLE) {
-	    VB->import_data( ctx, VERT_TEX2, VEC_NOT_WRITEABLE );
+	    VB->import_data( ctx, VERT_BIT_TEX2, VEC_NOT_WRITEABLE );
 	 }
 	 _mesa_vector4f_clean_elem( VB->TexCoordPtr[t2], VB->Count, 3 );
       }
@@ -97,7 +97,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 tc1_stride = VB->TexCoordPtr[t1]->stride;
 	 if (DO_PTEX && VB->TexCoordPtr[t1]->size < 4) {
 	    if (VB->TexCoordPtr[t1]->flags & VEC_NOT_WRITEABLE) {
-	       VB->import_data( ctx, VERT_TEX1, VEC_NOT_WRITEABLE );
+	       VB->import_data( ctx, VERT_BIT_TEX1, VEC_NOT_WRITEABLE );
 	    }
 	    _mesa_vector4f_clean_elem( VB->TexCoordPtr[t1], VB->Count, 3 );
 	 }
@@ -114,7 +114,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 tc0 = (GLuint (*)[4])VB->TexCoordPtr[t0]->data;
 	 if (DO_PTEX && VB->TexCoordPtr[t0]->size < 4) {
 	    if (VB->TexCoordPtr[t0]->flags & VEC_NOT_WRITEABLE) {
-	       VB->import_data( ctx, VERT_TEX0, VEC_NOT_WRITEABLE );
+	       VB->import_data( ctx, VERT_BIT_TEX0, VEC_NOT_WRITEABLE );
 	    }
 	    _mesa_vector4f_clean_elem( VB->TexCoordPtr[t0], VB->Count, 3 );
 	 }
