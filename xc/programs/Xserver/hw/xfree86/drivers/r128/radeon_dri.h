@@ -39,8 +39,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <xf86drm.h>
 
 /* DRI Driver defaults */
-#define RADEON_DEFAULT_CCE_PIO_MODE RADEON_PM4_64PIO_64VCBM_64INDBM
-#define RADEON_DEFAULT_CCE_BM_MODE  RADEON_PM4_64BM_64VCBM_64INDBM
+#define RADEON_DEFAULT_CP_PIO_MODE  RADEON_CSQ_PRIDIS_INDDIS
+#define RADEON_DEFAULT_CP_BM_MODE   RADEON_CSQ_PRIBM_INDBM
 #define RADEON_DEFAULT_AGP_MODE     2
 #define RADEON_DEFAULT_AGP_SIZE     8 /* MB (must be a power of 2 and > 4MB) */
 #define RADEON_DEFAULT_RING_SIZE    1 /* MB (must be page aligned) */
@@ -49,41 +49,39 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_DEFAULT_AGP_TEX_SIZE 1 /* MB (must be page aligned) */
 
 #define RADEON_DEFAULT_VB_BUF_SIZE  16384  /* bytes */
-#define RADEON_DEFAULT_CCE_TIMEOUT  10000  /* usecs */
+#define RADEON_DEFAULT_CP_TIMEOUT   10000  /* usecs */
 
 #define RADEON_AGP_MAX_MODE         2
 
-#define RADEONCCE_USE_RING_BUFFER(m)                                        \
-(((m) == RADEON_PM4_192BM) ||                                               \
- ((m) == RADEON_PM4_128BM_64INDBM) ||                                       \
- ((m) == RADEON_PM4_64BM_128INDBM) ||                                       \
- ((m) == RADEON_PM4_64BM_64VCBM_64INDBM))
+#define RADEONCP_USE_RING_BUFFER(m)                                         \
+(((m) == RADEON_CSQ_PRIBM_INDDIS) ||                                        \
+ ((m) == RADEON_CSQ_PRIBM_INDBM))
 
 typedef struct {
     /* MMIO register data */
     drmHandle     registerHandle;
     drmSize       registerSize;
 
-    /* CCE ring buffer data */
+    /* CP ring buffer data */
     drmHandle     ringHandle;
     drmSize       ringMapSize;
     int           ringSize;
 
-    /* CCE ring read pointer data */
+    /* CP ring read pointer data */
     drmHandle     ringReadPtrHandle;
     drmSize       ringReadMapSize;
 
-    /* CCE vertex buffer data */
+    /* CP vertex buffer data */
     drmHandle     vbHandle;
     drmSize       vbMapSize;
     int           vbOffset;
     int           vbBufSize;
 
-    /* CCE indirect buffer data */
+    /* CP indirect buffer data */
     drmHandle     indHandle;
     drmSize       indMapSize;
 
-    /* CCE AGP Texture data */
+    /* CP AGP Texture data */
     drmHandle     agpTexHandle;
     drmSize       agpTexMapSize;
     int           log2AGPTexGran;
@@ -109,8 +107,8 @@ typedef struct {
 
     int           IsPCI;	/* Current card is a PCI card */
 
-    int           CCEMode;	/* CCE mode that server/clients use */
-    int           CCEFifoSize;	/* Size of the CCE command FIFO */
+    int           CPMode;	/* CP mode that server/clients use */
+    int           CPFifoSize;	/* Size of the CP command FIFO */
 } RADEONDRIRec, *RADEONDRIPtr;
 
 #endif

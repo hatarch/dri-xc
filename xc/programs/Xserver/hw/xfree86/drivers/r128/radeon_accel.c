@@ -181,7 +181,7 @@ void RADEONEngineReset(ScrnInfoPtr pScrn)
     OUTREG(RADEON_GEN_RESET_CNTL,   gen_reset_cntl);
 
 #ifdef XF86DRI
-    if (RADEONCCE_USE_RING_BUFFER(info->CCEMode)) RADEONCCEResetRing(pScrn);
+    if (RADEONCP_USE_RING_BUFFER(info->CPMode)) RADEONCPResetRing(pScrn);
 #endif
 }
 
@@ -207,7 +207,7 @@ void RADEONWaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
 		   "FIFO timed out, resetting engine...\n");
 	RADEONEngineReset(pScrn);
 #ifdef XF86DRI
-	if (info->CCE2D) RADEONCCEStart(pScrn);
+	if (info->CP2D) RADEONCPStart(pScrn);
 #endif
     }
 }
@@ -240,7 +240,7 @@ void RADEONWaitForIdle(ScrnInfoPtr pScrn)
 		   "Idle timed out, resetting engine...\n");
 	RADEONEngineReset(pScrn);
 #ifdef XF86DRI
-	if (info->CCE2D) RADEONCCEStart(pScrn);
+	if (info->CP2D) RADEONCPStart(pScrn);
 #endif
     }
 }
@@ -1008,14 +1008,18 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 }
 
 #ifdef XF86DRI
-/* FIXME: When direct rendering is enabled, we should use the CCE to
+/* FIXME: When direct rendering is enabled, we should use the CP to
    draw 2D commands */
-static void RADEONCCEAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
+static void RADEONCPAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 {
     a->Flags                            = 0;
 
 				/* Sync */
+#if 1
+    a->Sync                             = RADEONWaitForIdle;
+#else
     a->Sync                             = RADEONCCEWaitForIdle;
+#endif
 
 }
 #endif
@@ -1138,9 +1142,9 @@ Bool RADEONAccelInit(ScreenPtr pScreen)
     if (!(a = info->accel = XAACreateInfoRec())) return FALSE;
 
 #ifdef XF86DRI
-    /* FIXME: When direct rendering is enabled, we should use the CCE to
+    /* FIXME: When direct rendering is enabled, we should use the CP to
        draw 2D commands */
-    if (info->CCE2D) RADEONCCEAccelInit(pScrn, a);
+    if (info->CP2D) RADEONCPAccelInit(pScrn, a);
     else
 #endif
 	RADEONMMIOAccelInit(pScrn, a);

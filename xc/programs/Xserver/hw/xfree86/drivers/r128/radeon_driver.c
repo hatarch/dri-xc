@@ -178,7 +178,7 @@ typedef enum {
     OPTION_DAC_8BIT,
 #ifdef XF86DRI
     OPTION_IS_PCI,
-    OPTION_CCE_PIO,
+    OPTION_CP_PIO,
     OPTION_NO_SECURITY,
     OPTION_USEC_TIMEOUT,
     OPTION_AGP_MODE,
@@ -186,7 +186,7 @@ typedef enum {
     OPTION_RING_SIZE,
     OPTION_VERT_SIZE,
     OPTION_VBUF_SIZE,
-    OPTION_USE_CCE_2D,
+    OPTION_USE_CP_2D,
 #endif
 #ifdef ENABLE_FLAT_PANEL
     /* Note: Radeon flat panel support has been disabled for now */
@@ -208,15 +208,15 @@ static OptionInfoRec RADEONOptions[] = {
     { OPTION_DAC_8BIT,     "Dac8Bit",          OPTV_BOOLEAN, {0}, TRUE  },
 #ifdef XF86DRI
     { OPTION_IS_PCI,       "ForcePCIMode",     OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_CCE_PIO,      "CCEPIOMode",       OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_NO_SECURITY,  "CCENoSecurity",    OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_USEC_TIMEOUT, "CCEusecTimeout",   OPTV_INTEGER, {0}, FALSE },
+    { OPTION_CP_PIO,       "CPPIOMode",        OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_NO_SECURITY,  "CPNoSecurity",     OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_USEC_TIMEOUT, "CPusecTimeout",    OPTV_INTEGER, {0}, FALSE },
     { OPTION_AGP_MODE,     "AGPMode",          OPTV_INTEGER, {0}, FALSE },
     { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
     { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
     { OPTION_VERT_SIZE,    "VBListSize",       OPTV_INTEGER, {0}, FALSE },
     { OPTION_VBUF_SIZE,    "VBSize",           OPTV_INTEGER, {0}, FALSE },
-    { OPTION_USE_CCE_2D,   "UseCCEfor2D",      OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_USE_CP_2D,    "UseCPfor2D",       OPTV_BOOLEAN, {0}, FALSE },
 #endif
 #ifdef ENABLE_FLAT_PANEL
     /* Note: Radeon flat panel support has been disabled for now */
@@ -1140,39 +1140,39 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
     RADEONInfoPtr   info = RADEONPTR(pScrn);    
 
     if (info->IsPCI) {
-	info->CCEMode = RADEON_DEFAULT_CCE_PIO_MODE;
-    } else if (xf86ReturnOptValBool(RADEONOptions, OPTION_CCE_PIO, FALSE)) {
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Forcing CCE into PIO mode\n");
-	info->CCEMode = RADEON_DEFAULT_CCE_PIO_MODE;
+	info->CPMode = RADEON_DEFAULT_CP_PIO_MODE;
+    } else if (xf86ReturnOptValBool(RADEONOptions, OPTION_CP_PIO, FALSE)) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Forcing CP into PIO mode\n");
+	info->CPMode = RADEON_DEFAULT_CP_PIO_MODE;
     } else {
-	info->CCEMode = RADEON_DEFAULT_CCE_BM_MODE;
+	info->CPMode = RADEON_DEFAULT_CP_BM_MODE;
     }
 
-    if (xf86ReturnOptValBool(RADEONOptions, OPTION_USE_CCE_2D, FALSE)) {
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Using CCE for 2D\n");
-	info->CCE2D = TRUE;
+    if (xf86ReturnOptValBool(RADEONOptions, OPTION_USE_CP_2D, FALSE)) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Using CP for 2D\n");
+	info->CP2D = TRUE;
     } else {
-	info->CCE2D = FALSE;
+	info->CP2D = FALSE;
     }
 
     if (xf86ReturnOptValBool(RADEONOptions, OPTION_NO_SECURITY, FALSE)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-		   "WARNING!!!  CCE Security checks disabled!!! **********\n");
-	info->CCESecure = FALSE;
+		   "WARNING!!!  CP Security checks disabled!!! **********\n");
+	info->CPSecure = FALSE;
     } else {
-	info->CCESecure = TRUE;
+	info->CPSecure = TRUE;
     }
 
-    info->agpMode        = RADEON_DEFAULT_AGP_MODE;
-    info->agpSize        = RADEON_DEFAULT_AGP_SIZE;
-    info->ringSize       = RADEON_DEFAULT_RING_SIZE;
-    info->vbSize         = RADEON_DEFAULT_VB_SIZE;
-    info->indSize        = RADEON_DEFAULT_IND_SIZE;
-    info->agpTexSize     = RADEON_DEFAULT_AGP_TEX_SIZE;
+    info->agpMode       = RADEON_DEFAULT_AGP_MODE;
+    info->agpSize       = RADEON_DEFAULT_AGP_SIZE;
+    info->ringSize      = RADEON_DEFAULT_RING_SIZE;
+    info->vbSize        = RADEON_DEFAULT_VB_SIZE;
+    info->indSize       = RADEON_DEFAULT_IND_SIZE;
+    info->agpTexSize    = RADEON_DEFAULT_AGP_TEX_SIZE;
 
-    info->vbBufSize      = RADEON_DEFAULT_VB_BUF_SIZE;
+    info->vbBufSize     = RADEON_DEFAULT_VB_BUF_SIZE;
 
-    info->CCEusecTimeout = RADEON_DEFAULT_CCE_TIMEOUT;
+    info->CPusecTimeout = RADEON_DEFAULT_CP_TIMEOUT;
 
     if (!info->IsPCI) {
 	if (xf86GetOptValInteger(RADEONOptions,
@@ -1248,7 +1248,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
     }
 
     if (xf86GetOptValInteger(RADEONOptions, OPTION_USEC_TIMEOUT,
-			     &(info->CCEusecTimeout))) {
+			     &(info->CPusecTimeout))) {
 	/* This option checked by the RADEON DRM kernel module */
     }
 
@@ -1461,8 +1461,8 @@ static Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen,
 		 pScrn->memPhysBase, pScrn->fbOffset));
     
 #ifdef XF86DRI
-				/* Turn off the CCE for now. */
-    info->CCEInUse     = FALSE;
+				/* Turn off the CP for now. */
+    info->CPInUse      = FALSE;
 #endif
 
     if (!RADEONMapMem(pScrn)) return FALSE;
@@ -1645,15 +1645,15 @@ static Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen,
 	int       maxy        = info->FbMapSize / width_bytes;
 	int       l;
 
-	switch (info->CCEMode) {
-	case RADEON_DEFAULT_CCE_PIO_MODE:
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CCE in PIO mode\n");
+	switch (info->CPMode) {
+	case RADEON_DEFAULT_CP_PIO_MODE:
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CP in PIO mode\n");
 	    break;
-	case RADEON_DEFAULT_CCE_BM_MODE:
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CCE in BM mode\n");
+	case RADEON_DEFAULT_CP_BM_MODE:
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CP in BM mode\n");
 	    break;
 	default:
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CCE in UNKNOWN mode\n");
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "CP in UNKNOWN mode\n");
 	    break;
 	}
 
@@ -2810,7 +2810,7 @@ static Bool RADEONEnterVT(int scrnIndex, int flags)
     RADEONTRACE(("RADEONEnterVT\n"));
 #ifdef XF86DRI
     if (RADEONPTR(pScrn)->directRenderingEnabled) {
-	RADEONCCEStart(pScrn);
+	RADEONCPStart(pScrn);
 	DRIUnlock(pScrn->pScreen);
     }
 #endif
@@ -2836,7 +2836,7 @@ static void RADEONLeaveVT(int scrnIndex, int flags)
 #ifdef XF86DRI
     if (RADEONPTR(pScrn)->directRenderingEnabled) {
 	DRILock(pScrn->pScreen, 0);
-	RADEONCCEStop(pScrn);
+	RADEONCPStop(pScrn);
     }
 #endif
     RADEONSavePalette(pScrn, save);

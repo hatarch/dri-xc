@@ -128,7 +128,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
     } while (0)
 
 #define RADEON_ADAPTER_ID                   0x0f2c /* PCI */
-#define RADEON_AGP_APER_OFFSET              0x0178
 #define RADEON_AGP_BASE                     0x0170
 #define RADEON_AGP_CNTL                     0x0174
 #       define RADEON_AGP_APER_SIZE_256MB   (0x00 << 0)
@@ -139,10 +138,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define RADEON_AGP_APER_SIZE_8MB     (0x3e << 0)
 #       define RADEON_AGP_APER_SIZE_4MB     (0x3f << 0)
 #       define RADEON_AGP_APER_SIZE_MASK    (0x3f << 0)
-#define RADEON_AGP_CNTL_B                   0x0b44
-#define RADEON_AGP_COMMAND                  0x0f58 /* PCI */
-#define RADEON_AGP_PLL_CNTL                 0x0010 /* PLL */
-#define RADEON_AGP_STATUS                   0x0f54 /* PCI */
+#define RADEON_AGP_COMMAND                  0x0f60 /* PCI */
+#define RADEON_AGP_PLL_CNTL                 0x000b /* PLL */
+#define RADEON_AGP_STATUS                   0x0f5c /* PCI */
 #       define RADEON_AGP_1X_MODE           0x01
 #       define RADEON_AGP_2X_MODE           0x02
 #       define RADEON_AGP_4X_MODE           0x04
@@ -803,7 +801,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_VGA_DDA_ON_OFF               0x02ec
 #define RADEON_VID_BUFFER_CONTROL           0x0900
 #define RADEON_VIDEOMUX_CNTL                0x0190
-#define RADEON_VIPH_CONTROL                 0x01D0 /* ? */
+#define RADEON_VIPH_CONTROL                 0x0c40 /* ? */
 
 #define RADEON_WAIT_UNTIL                   0x1720
 
@@ -813,35 +811,31 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_XPLL_CNTL                    0x000b /* PLL */
 
 				/* Registers for CCE and Microcode Engine */
-#define RADEON_PM4_MICROCODE_ADDR           0x07d4
-#define RADEON_PM4_MICROCODE_RADDR          0x07d8
-#define RADEON_PM4_MICROCODE_DATAH          0x07dc
-#define RADEON_PM4_MICROCODE_DATAL          0x07e0
+#define RADEON_CP_ME_RAM_ADDR               0x07d4
+#define RADEON_CP_ME_RAM_RADDR              0x07d8
+#define RADEON_CP_ME_RAM_DATAH              0x07dc
+#define RADEON_CP_ME_RAM_DATAL              0x07e0
 
-#define RADEON_PM4_BUFFER_OFFSET            0x0700
-#define RADEON_PM4_BUFFER_CNTL              0x0704
-#       define RADEON_PM4_NONPM4                 (0  << 28)
-#       define RADEON_PM4_192PIO                 (1  << 28)
-#       define RADEON_PM4_192BM                  (2  << 28)
-#       define RADEON_PM4_128PIO_64INDBM         (3  << 28)
-#       define RADEON_PM4_128BM_64INDBM          (4  << 28)
-#       define RADEON_PM4_64PIO_128INDBM         (5  << 28)
-#       define RADEON_PM4_64BM_128INDBM          (6  << 28)
-#       define RADEON_PM4_64PIO_64VCBM_64INDBM   (7  << 28)
-#       define RADEON_PM4_64BM_64VCBM_64INDBM    (8  << 28)
-#       define RADEON_PM4_64PIO_64VCPIO_64INDPIO (15 << 28)
-#define RADEON_PM4_BUFFER_WM_CNTL           0x0708
-#       define RADEON_WMA_SHIFT                  0
-#       define RADEON_WMB_SHIFT                  8
-#       define RADEON_WMC_SHIFT                 16
-#       define RADEON_WB_WM_SHIFT               24
-#define RADEON_PM4_BUFFER_DL_RPTR_ADDR      0x070c
-#define RADEON_PM4_BUFFER_DL_RPTR           0x0710
-#define RADEON_PM4_BUFFER_DL_WPTR           0x0714
+#define RADEON_CP_RB_BASE                   0x0700
+#define RADEON_CP_RB_CNTL                   0x0704
+#define RADEON_CP_RB_RPTR_ADDR              0x070c
+#define RADEON_CP_RB_RPTR                   0x0710
+#define RADEON_CP_RB_WPTR                   0x0714
 #       define RADEON_PM4_BUFFER_DL_DONE    (1 << 31)
-#define RADEON_PM4_BUFFER_DL_WPTR_DELAY     0x0718
+#define RADEON_CP_CSQ_CNTL                  0x0740
+#       define RADEON_CSQ_PRIDIS_INDDIS     (0  << 28)
+#       define RADEON_CSQ_PRIPIO_INDDIS     (1  << 28)
+#       define RADEON_CSQ_PRIBM_INDDIS      (2  << 28)
+#       define RADEON_CSQ_PRIPIO_INDBM      (3  << 28)
+#       define RADEON_CSQ_PRIBM_INDBM       (4  << 28)
+#       define RADEON_CSQ_PRIPIO_INDPIO     (15 << 28)
+#define RADEON_CP_RB_WPTR_DELAY             0x0718
 #	define RADEON_PRE_WRITE_TIMER_SHIFT      0
 #	define RADEON_PRE_WRITE_LIMIT_SHIFT     23
+
+#define RADEON_AIC_CNTL                     0x01d0
+#       define RADEON_PCIGART_TRANSLATE_EN  (1 << 0)
+
 #define RADEON_PM4_VC_FPU_SETUP             0x071c
 #       define RADEON_FRONT_DIR_CW          (0 <<  0)
 #       define RADEON_FRONT_DIR_CCW         (1 <<  0)
@@ -888,8 +882,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define RADEON_PM4_BUSY              (1 << 16)
 #       define RADEON_PM4_GUI_ACTIVE        (1 << 31)
 #define RADEON_PM4_BUFFER_ADDR              0x07f0
-#define RADEON_PM4_MICRO_CNTL               0x07fc
-#       define RADEON_PM4_MICRO_FREERUN     (1 << 30)
+#define RADEON_CP_ME_CNTL                   0x07d0
+#       define RADEON_CP_ME_FREERUN         (1 << 30)
 #define RADEON_PM4_FIFO_DATA_EVEN           0x1000
 #define RADEON_PM4_FIFO_DATA_ODD            0x1004
 

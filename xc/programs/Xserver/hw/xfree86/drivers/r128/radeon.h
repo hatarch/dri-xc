@@ -269,14 +269,14 @@ typedef struct {
     unsigned char     *AGP;	        /* Map */
     int               agpMode;
 
-    Bool              CCEInUse;		/* CCE is currently active */
-    int               CCEMode;		/* CCE mode that server/clients use */
-    int               CCEFifoSize;	/* Size of the CCE command FIFO */
-    Bool              CCESecure;	/* CCE security enabled */
-    int               CCEusecTimeout;	/* CCE timeout in usecs */
-    Bool              CCE2D;            /* CCE is used for X server 2D prims */
+    Bool              CPInUse;		/* CP is currently active */
+    int               CPMode;		/* CP mode that server/clients use */
+    int               CPFifoSize;	/* Size of the CP command FIFO */
+    Bool              CPSecure;		/* CP security enabled */
+    int               CPusecTimeout;	/* CP timeout in usecs */
+    Bool              CP2D;		/* CP is used for X server 2D prims */
 
-				/* CCE ring buffer data */
+				/* CP ring buffer data */
     unsigned long     ringStart;	/* Offset into AGP space */
     drmHandle         ringHandle;	/* Handle from drmAddMap */
     drmSize           ringMapSize;	/* Size of map */
@@ -289,7 +289,7 @@ typedef struct {
     drmSize           ringReadMapSize;	/* Size of map */
     unsigned char     *ringReadPtr;	/* Map */
 
-				/* CCE vertex buffer data */
+				/* CP vertex buffer data */
     unsigned long     vbStart;		/* Offset into AGP space */
     drmHandle         vbHandle;		/* Handle from drmAddMap */
     drmSize           vbMapSize;	/* Size of map */
@@ -299,14 +299,14 @@ typedef struct {
     int               vbNumBufs;	/* Number of vert bufs */
     drmBufMapPtr      vbBufs;		/* Buffer map */
 
-				/* CCE indirect buffer data */
+				/* CP indirect buffer data */
     unsigned long     indStart;		/* Offset into AGP space */
     drmHandle         indHandle;	/* Handle from drmAddMap */
     drmSize           indMapSize;	/* Size of map */
     int               indSize;		/* Size of indirect bufs (in MB) */
     unsigned char     *ind;		/* Map */
 
-				/* CCE AGP Texture data */
+				/* CP AGP Texture data */
     unsigned long     agpTexStart;	/* Offset into AGP space */
     drmHandle         agpTexHandle;	/* Handle from drmAddMap */
     drmSize           agpTexMapSize;	/* Size of map */
@@ -356,10 +356,10 @@ extern int         RADEONMinBits(int val);
 extern Bool        RADEONDRIScreenInit(ScreenPtr pScreen);
 extern void        RADEONDRICloseScreen(ScreenPtr pScreen);
 extern Bool        RADEONDRIFinishScreenInit(ScreenPtr pScreen);
-extern void        RADEONCCEStart(ScrnInfoPtr pScrn);
-extern void        RADEONCCEStop(ScrnInfoPtr pScrn);
-extern void        RADEONCCEResetRing(ScrnInfoPtr pScrn);
-extern void        RADEONCCEWaitForIdle(ScrnInfoPtr pScrn);
+extern void        RADEONCPStart(ScrnInfoPtr pScrn);
+extern void        RADEONCPStop(ScrnInfoPtr pScrn);
+extern void        RADEONCPResetRing(ScrnInfoPtr pScrn);
+extern void        RADEONCPWaitForIdle(ScrnInfoPtr pScrn);
 #endif
 
 #endif

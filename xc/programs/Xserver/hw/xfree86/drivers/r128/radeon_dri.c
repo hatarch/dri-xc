@@ -73,7 +73,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "GL/glxint.h"
 #include "GL/glxtokens.h"
 #include "xf86drm.h"
-#include "xf86drmRADEON.h"
+#include "xf86drmRadeon.h"
 #include "sarea.h"
 #define _XF86DRI_SERVER_
 #include "xf86dri.h"
@@ -87,12 +87,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon.h"
 #include "radeon_reg.h"
 
+#if 0
 #define RADEON_WATERMARK_L      16
 #define RADEON_WATERMARK_M       8
 #define RADEON_WATERMARK_N       8
 #define RADEON_WATERMARK_K     128
+#endif
 
-static int CCEFifoSlots = 0;
+#if 0
+static int CPFifoSlots = 0;
 
 #define RADEONCCEWaitForFifo(pScrn, entries)                                 \
 do {                                                                         \
@@ -170,60 +173,64 @@ void RADEONCCEWaitForIdle(ScrnInfoPtr pScrn)
 	}
     }
 }
+#endif
 
 /* Reset the ring buffer status, if the engine was reset */
-void RADEONCCEResetRing(ScrnInfoPtr pScrn)
+void RADEONCPResetRing(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr      info        = RADEONPTR(pScrn);
     unsigned char      *RADEONMMIO = info->MMIO;
     RADEONSAREAPrivPtr pSAREAPriv;
     volatile CARD32    *radeonRingReadPtr;
 
-    if (!info->CCEInUse || info->CCEMode == RADEON_PM4_NONPM4) return;
+    if (!info->CPInUse || info->CPMode == RADEON_CSQ_PRIDIS_INDDIS) return;
 
     radeonRingReadPtr = (volatile CARD32 *)(info->ringReadPtr);
     pSAREAPriv        = (RADEONSAREAPrivPtr)DRIGetSAREAPrivate(pScrn->pScreen);
 
-    OUTREG(RADEON_PM4_BUFFER_DL_WPTR, 0);
-    OUTREG(RADEON_PM4_BUFFER_DL_RPTR, 0);
+    OUTREG(RADEON_CP_RB_WPTR, 0);
+    OUTREG(RADEON_CP_RB_RPTR, 0);
     pSAREAPriv->ringWrite = 0;
     *radeonRingReadPtr = 0;
 
-    /* Resetting the ring turns off the CCE */
-    info->CCEInUse = FALSE;
+    /* Resetting the ring turns off the CP */
+    info->CPInUse = FALSE;
 }
 
-/* Start the CCE, but only if it is not already in use and the requested
-   mode is a CCE mode.  The mode is stored in info->CCEMode. */
-void RADEONCCEStart(ScrnInfoPtr pScrn)
+/* Start the CP, but only if it is not already in use and the requested
+   mode is a CP mode.  The mode is stored in info->CPMode. */
+void RADEONCPStart(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-    if (info->CCEInUse || info->CCEMode == RADEON_PM4_NONPM4) return;
+    if (info->CPInUse || info->CPMode == RADEON_CSQ_PRIDIS_INDDIS) return;
 
     RADEONWaitForIdle(pScrn);
-    OUTREG(RADEON_PM4_BUFFER_CNTL, info->CCEMode | info->ringSizeLog2QW);
+    OUTREG(RADEON_CP_CSQ_CNTL, info->CPMode);
+#if 0
     (void)INREG(RADEON_PM4_BUFFER_ADDR); /* as per the sample code */
-    OUTREG(RADEON_PM4_MICRO_CNTL, RADEON_PM4_MICRO_FREERUN);
-    info->CCEInUse = TRUE;
+#endif
+    OUTREG(RADEON_CP_ME_CNTL, RADEON_CP_ME_FREERUN);
+    info->CPInUse = TRUE;
 }
 
-/* Stop the CCE, but only if it is in use and the requested mode is not
-   the non-CCE mode.  This function also flushes any outstanding
+/* Stop the CP, but only if it is in use and the requested mode is not
+   the non-CP mode.  This function also flushes any outstanding
    requests before switching modes.*/
-void RADEONCCEStop(ScrnInfoPtr pScrn)
+void RADEONCPStop(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-    if (!info->CCEInUse || info->CCEMode == RADEON_PM4_NONPM4) return;
+    if (!info->CPInUse || info->CPMode == RADEON_CSQ_PRIDIS_INDDIS) return;
 
-    RADEONCCEWaitForIdle(pScrn);
-    OUTREG(RADEON_PM4_MICRO_CNTL, 0);
-    OUTREG(RADEON_PM4_BUFFER_CNTL, RADEON_PM4_NONPM4);
+    RADEONWaitForIdle(pScrn);
+    /* FIXME: Wait for CSQPrimary and CSQIndirect to Idle?? */
+    OUTREG(RADEON_CP_ME_CNTL, 0);
+    OUTREG(RADEON_CP_CSQ_CNTL, RADEON_CSQ_PRIDIS_INDDIS);
     RADEONEngineReset(pScrn);
-    info->CCEInUse = FALSE;
+    info->CPInUse = FALSE;
 }
 
 /* Initialize the visual configs that are supported by the hardware.
@@ -434,10 +441,10 @@ static void RADEONEnterServer(ScreenPtr pScreen)
     if (info->accel) info->accel->NeedToSync = TRUE;
 
 #if 1
-    if (!info->CCE2D) RADEONCCEStop(pScrn);
+    if (!info->CP2D) RADEONCPStop(pScrn);
 #else
-    if (info->CCE2D) RADEONCCEWaitForIdle(pScrn);
-    else             RADEONCCEStop(pScrn);
+    if (info->CP2D) RADEONCPWaitForIdle(pScrn);
+    else            RADEONCPStop(pScrn);
 #endif
 }
 
@@ -453,10 +460,10 @@ static void RADEONLeaveServer(ScreenPtr pScreen)
     RADEONInfoPtr info  = RADEONPTR(pScrn);
 
 #if 1
-    if (!info->CCE2D) RADEONCCEStart(pScrn);
+    if (!info->CP2D) RADEONCPStart(pScrn);
 #else
-    if (info->CCE2D) RADEONCCEWaitForIdle(pScrn);
-    else             RADEONCCEStart(pScrn);
+    if (info->CP2D) RADEONCPWaitForIdle(pScrn);
+    else            RADEONCPStart(pScrn);
 #endif
 }
 
@@ -483,6 +490,7 @@ static void RADEONDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 /* Initialize the state of the back and depth buffers. */
 static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 {
+#if 0
     /* FIXME: This routine needs to have acceleration turned on */
     ScreenPtr     pScreen = pWin->drawable.pScreen;
     ScrnInfoPtr   pScrn   = xf86Screens[pScreen->myNum];
@@ -491,8 +499,8 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     int           nbox;
     int           depth;
 
-    /* FIXME: Use accel when CCE 2D code is written */
-    if (info->CCE2D) return;
+    /* FIXME: Use accel when CP 2D code is written */
+    if (info->CP2D) return;
 
     /* FIXME: This should be based on the __GLXvisualConfig info */
     switch (pScrn->bitsPerPixel) {
@@ -533,12 +541,14 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 						pbox->y2 - pbox->y1);
 
     info->accel->NeedToSync = TRUE;
+#endif
 }
 
 /* Copy the back and depth buffers when the X server moves a window. */
 static void RADEONDRIMoveBuffers(WindowPtr pWin, DDXPointRec ptOldOrg,
 				 RegionPtr prgnSrc, CARD32 index)
 {
+#if 0
     ScreenPtr     pScreen = pWin->drawable.pScreen;
     ScrnInfoPtr   pScrn   = xf86Screens[pScreen->myNum];
     RADEONInfoPtr info    = RADEONPTR(pScrn);
@@ -548,8 +558,9 @@ static void RADEONDRIMoveBuffers(WindowPtr pWin, DDXPointRec ptOldOrg,
     /* FIXME: Only initialize the back and depth buffers for contexts
        that request them */
 
-    /* FIXME: Use accel when CCE 2D code is written */
-    if (info->CCE2D) return;
+    /* FIXME: Use accel when CP 2D code is written */
+    if (info->CP2D) return;
+#endif
 }
 
 /* Initialize the AGP state.  Request memory for use in AGP space, and
@@ -616,7 +627,7 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	return FALSE;
     }
 
-				/* Initialize the CCE ring buffer data */
+				/* Initialize the CP ring buffer data */
     info->ringStart       = info->agpOffset;
     info->ringMapSize     = info->ringSize*1024*1024 + 4096;
     info->ringSizeLog2QW  = RADEONMinBits(info->ringSize*1024*1024/8)-1;
@@ -641,8 +652,8 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     info->agpTexMapSize   = (s >> l) << l;
     info->log2AGPTexGran  = l;
 
-    if (info->CCESecure) flags = DRM_READ_ONLY;
-    else                 flags = 0;
+    if (info->CPSecure) flags = DRM_READ_ONLY;
+    else                flags = 0;
 
     if (drmAddMap(info->drmFD, info->ringStart, info->ringMapSize,
 		  DRM_AGP, flags, &info->ringHandle) < 0) {
@@ -781,8 +792,8 @@ static Bool RADEONDRIMapInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
     int flags;
 
-    if (info->CCESecure) flags = DRM_READ_ONLY;
-    else                 flags = 0;
+    if (info->CPSecure) flags = DRM_READ_ONLY;
+    else                flags = 0;
 
 				/* Map registers */
     info->registerSize = RADEON_MMIOSIZE;
@@ -798,41 +809,67 @@ static Bool RADEONDRIMapInit(RADEONInfoPtr info, ScreenPtr pScreen)
 
 /* Initialize the ring buffer state for use in the X server and any
    DRI-based clients. */
-static void RADEONDRICCEInitRingBuffer(ScrnInfoPtr pScrn)
+static void RADEONDRICPInitRingBuffer(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
+#if 0
     unsigned long addr;
+#endif
 
-    /* FIXME: When we use the CCE for the X server, we should move this
+    /* FIXME: When we use the CP for the X server, we should move this
        function (and the support functions above) to radeon_accel.c */
 
+    /* FIXME: "VM Space" means from the start of the frame buffer???? */
 				/* The manual (p. 2) says this address is
                                    in "VM space".  This means it's an
                                    offset from the start of AGP space. */
-    OUTREG(RADEON_PM4_BUFFER_OFFSET, info->ringStart | 0x02000000);
+#if 1
+    OUTREG(RADEON_CP_RB_BASE, info->ringStart | 0x04000000);
+#else
+    OUTREG(RADEON_CP_RB_BASE, info->ringStart | 0x02000000);
+#endif
 
-    OUTREG(RADEON_PM4_BUFFER_DL_WPTR, 0);
-    OUTREG(RADEON_PM4_BUFFER_DL_RPTR, 0);
+    /* FIXME: Initialize the indirect buffer base */
+    /* OUTREG(RADEON_CP_IB_BASE, info->indStart | 0x04000000); */
 
-				/* DL_RPTR_ADDR is a physical address.
-                                   This should be in the SAREA. */
+				/* Set the write pointer delay */
+    OUTREG(RADEON_CP_RB_WPTR_DELAY, 0);
+
+				/* RB_RPTR_ADDR is a physical address.
+                                   FIXME: This should be in the SAREA. */
     *(volatile long unsigned *)(info->ringReadPtr) = 0;
-    OUTREG(RADEON_PM4_BUFFER_DL_RPTR_ADDR, (info->ringReadPtrHandle));
+    OUTREG(RADEON_CP_RB_RPTR_ADDR, (info->ringReadPtrHandle));
 
+				/* Initialize the ring buffer's read and
+                                   write pointers */
+    OUTREG(RADEON_CP_RB_WPTR, 0);
+    OUTREG(RADEON_CP_RB_RPTR, 0);
+
+				/* Set ring buffer size */
+    /* FIXME: What should RB_BLKSZ, BUF_SWAP, MAX_FETCH be set to? */
+    OUTREG(RADEON_CP_RB_CNTL, info->ringSizeLog2QW);
+
+#if 0
 				/* Set watermark control */
     OUTREG(RADEON_PM4_BUFFER_WM_CNTL,
 	   ((RADEON_WATERMARK_L/4) << RADEON_WMA_SHIFT)
 	   | ((RADEON_WATERMARK_M/4) << RADEON_WMB_SHIFT)
 	   | ((RADEON_WATERMARK_N/4) << RADEON_WMC_SHIFT)
 	   | ((RADEON_WATERMARK_K/64) << RADEON_WB_WM_SHIFT));
-
-    addr = INREG(RADEON_PM4_BUFFER_ADDR);/* Force read.  Why?  Because it's
-                                           in the examples... */
+#endif
 
 #if 0
-    RADEONCCEWaitForIdle(pScrn);
+    addr = INREG(RADEON_PM4_BUFFER_ADDR);/* Force read.  Why?  Because it's
+                                           in the examples... */
 #endif
+
+#if 0
+    RADEONCPWaitForIdle(pScrn);
+#endif
+
+				/* Turn off PCI GART */
+    OUTREGP(RADEON_AIC_CNTL, 0, ~RADEON_PCIGART_TRANSLATE_EN);
 
 				/* Turn on bus mastering */
     info->BusCntl &= ~RADEON_BUS_MASTER_DIS;
@@ -842,15 +879,16 @@ static void RADEONDRICCEInitRingBuffer(ScrnInfoPtr pScrn)
 /* Initialize the kernel data structures. */
 static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
-    drmRADEONInit drmInfo;
+#if 0
+    drmRadeonInit drmInfo;
 
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
     drmInfo.is_pci              = info->IsPCI;
-    drmInfo.cce_mode            = info->CCEMode;
-    drmInfo.cce_fifo_size       = info->CCEFifoSize;
-    drmInfo.cce_secure          = info->CCESecure;
+    drmInfo.cp_mode             = info->CPMode;
+    drmInfo.cp_fifo_size        = info->CPFifoSize;
+    drmInfo.cp_secure           = info->CPSecure;
     drmInfo.ring_size           = info->ringSize*1024*1024;
-    drmInfo.usec_timeout        = info->CCEusecTimeout;
+    drmInfo.usec_timeout        = info->CPusecTimeout;
 
     drmInfo.fb_offset           = info->LinearAddr;
     drmInfo.agp_ring_offset     = info->ringHandle;
@@ -860,7 +898,8 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     drmInfo.agp_textures_offset = info->agpTexHandle;
     drmInfo.mmio_offset         = info->registerHandle;
 
-    if (drmRADEONInitCCE(info->drmFD, &drmInfo) < 0) return FALSE;
+    if (drmRadeonInitCP(info->drmFD, &drmInfo) < 0) return FALSE;
+#endif
 
     return TRUE;
 }
@@ -901,67 +940,289 @@ static Bool RADEONDRIBufInit(RADEONInfoPtr info, ScreenPtr pScreen)
     return TRUE;
 }
 
-/* Load the microcode for the CCE */
+/* Load the microcode for the CP */
 static void RADEONDRILoadMicrocode(ScrnInfoPtr pScrn)
 {
     unsigned char *RADEONMMIO       = RADEONPTR(pScrn)->MMIO;
     int           i;
-    unsigned long RADEONMicrocode[] = {
-	/* CCE microcode (from ATI) */
-    0, 276838400, 0, 268449792, 2, 142, 2, 145, 0, 1076765731, 0, 1617039951,
-    0, 774592877, 0, 1987540286, 0, 2307490946U, 0, 599558925, 0, 589505315, 0,
-    596487092, 0, 589505315, 1, 11544576, 1, 206848, 1, 311296, 1, 198656, 2,
-    912273422, 11, 262144, 0, 0, 1, 33559837, 1, 7438, 1, 14809, 1, 6615, 12,
-    28, 1, 6614, 12, 28, 2, 23, 11, 18874368, 0, 16790922, 1, 409600, 9, 30, 1,
-    147854772, 16, 420483072, 3, 8192, 0, 10240, 1, 198656, 1, 15630, 1, 51200,
-    10, 34858, 9, 42, 1, 33559823, 2, 10276, 1, 15717, 1, 15718, 2, 43, 1,
-    15936948, 1, 570480831, 1, 14715071, 12, 322123831, 1, 33953125, 12, 55, 1,
-    33559908, 1, 15718, 2, 46, 4, 2099258, 1, 526336, 1, 442623, 4, 4194365, 1,
-    509952, 1, 459007, 3, 0, 12, 92, 2, 46, 12, 176, 1, 15734, 1, 206848, 1,
-    18432, 1, 133120, 1, 100670734, 1, 149504, 1, 165888, 1, 15975928, 1,
-    1048576, 6, 3145806, 1, 15715, 16, 2150645232U, 2, 268449859, 2, 10307, 12,
-    176, 1, 15734, 1, 15735, 1, 15630, 1, 15631, 1, 5253120, 6, 3145810, 16,
-    2150645232U, 1, 15864, 2, 82, 1, 343310, 1, 1064207, 2, 3145813, 1, 15728,
-    1, 7817, 1, 15729, 3, 15730, 12, 92, 2, 98, 1, 16168, 1, 16167, 1, 16002,
-    1, 16008, 1, 15974, 1, 15975, 1, 15990, 1, 15976, 1, 15977, 1, 15980, 0,
-    15981, 1, 10240, 1, 5253120, 1, 15720, 1, 198656, 6, 110, 1, 180224, 1,
-    103824738, 2, 112, 2, 3145839, 0, 536885440, 1, 114880, 14, 125, 12,
-    206975, 1, 33559995, 12, 198784, 0, 33570236, 1, 15803, 0, 15804, 3,
-    294912, 1, 294912, 3, 442370, 1, 11544576, 0, 811612160, 1, 12593152, 1,
-    11536384, 1, 14024704, 7, 310382726, 0, 10240, 1, 14796, 1, 14797, 1,
-    14793, 1, 14794, 0, 14795, 1, 268679168, 1, 9437184, 1, 268449792, 1,
-    198656, 1, 9452827, 1, 1075854602, 1, 1075854603, 1, 557056, 1, 114880, 14,
-    159, 12, 198784, 1, 1109409213, 12, 198783, 1, 1107312059, 12, 198784, 1,
-    1109409212, 2, 162, 1, 1075854781, 1, 1073757627, 1, 1075854780, 1, 540672,
-    1, 10485760, 6, 3145894, 16, 274741248, 9, 168, 3, 4194304, 3, 4209949, 0,
-    0, 0, 256, 14, 174, 1, 114857, 1, 33560007, 12, 176, 0, 10240, 1, 114858,
-    1, 33560018, 1, 114857, 3, 33560007, 1, 16008, 1, 114874, 1, 33560360, 1,
-    114875, 1, 33560154, 0, 15963, 0, 256, 0, 4096, 1, 409611, 9, 188, 0,
-    10240, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0
+    unsigned long RADEONMicrocode[][2] = {
+	/* CP microcode (from ATI) */
+	{ 0x21007000, 0000000000 },          
+	{ 0x20007000, 0000000000 },          
+	{ 0x000000b4, 0x00000004 },          
+	{ 0x000000b8, 0x00000004 },          
+	{ 0x6f5b4d4c, 0000000000 },         
+	{ 0x4c4c427f, 0000000000 },          
+	{ 0x5b568a92, 0000000000 },          
+	{ 0x4ca09c6d, 0000000000 },          
+	{ 0xad4c4c4c, 0000000000 },          
+	{ 0x4ce1af3d, 0000000000 },          
+	{ 0xd8afafaf, 0000000000 },          
+	{ 0xd64c4cdc, 0000000000 },          
+	{ 0x4cd10d10, 0000000000 },          
+	{ 0x000f0000, 0x00000016 },          
+	{ 0x362f242d, 0000000000 },          
+	{ 0x00000012, 0x00000004 },          
+	{ 0x000f0000, 0x00000016 },          
+	{ 0x362f282d, 0000000000 },          
+	{ 0x000380e7, 0x00000002 },          
+	{ 0x04002c97, 0x00000002 },          
+	{ 0x000f0001, 0x00000016 },          
+	{ 0x333a3730, 0000000000 },          
+	{ 0x000077ef, 0x00000002 },          
+	{ 0x00061000, 0x00000002 },          
+	{ 0x00000021, 0x0000001a },          
+	{ 0x00004000, 0x0000001e },          
+	{ 0x00061000, 0x00000002 },          
+	{ 0x00000021, 0x0000001a },          
+	{ 0x00004000, 0x0000001e },          
+	{ 0x00061000, 0x00000002 },          
+	{ 0x00000021, 0x0000001a },          
+	{ 0x00004000, 0x0000001e },          
+	{ 0x00000017, 0x00000004 },          
+	{ 0x0003802b, 0x00000002 },          
+	{ 0x040067e0, 0x00000002 },          
+	{ 0x00000017, 0x00000004 },          
+	{ 0x000077e0, 0x00000002 },          
+	{ 0x00065000, 0x00000002 },          
+	{ 0x000037e1, 0x00000002 },          
+	{ 0x040067e1, 0x00000006 },          
+	{ 0x000077e0, 0x00000002 },          
+	{ 0x000077e1, 0x00000002 },          
+	{ 0x000077e1, 0x00000006 },          
+	{ 0xffffffff, 0000000000 },          
+	{ 0x10000000, 0000000000 },          
+	{ 0x0003802b, 0x00000002 },          
+	{ 0x040067e0, 0x00000006 },          
+	{ 0x00007675, 0x00000002 },          
+	{ 0x00007676, 0x00000002 },          
+	{ 0x00007677, 0x00000002 },          
+	{ 0x00007678, 0x00000006 },          
+	{ 0x0003802c, 0x00000002 },          
+	{ 0x04002676, 0x00000002 },          
+	{ 0x00007677, 0x00000002 },          
+	{ 0x00007678, 0x00000006 },          
+	{ 0x0000002f, 0x00000018 },          
+	{ 0x0000002f, 0x00000018 },          
+	{ 0000000000, 0x00000006 },          
+	{ 0x00000030, 0x00000018 },          
+	{ 0x00000030, 0x00000018 },          
+	{ 0000000000, 0x00000006 },          
+	{ 0x01605000, 0x00000002 },          
+	{ 0x00065000, 0x00000002 },          
+	{ 0x00098000, 0x00000002 },          
+	{ 0x00061000, 0x00000002 },          
+	{ 0x64c0603e, 0x00000004 },          
+	{ 0x000380e6, 0x00000002 },          
+	{ 0x040025c5, 0x00000002 },          
+	{ 0x00080000, 0x00000016 },          
+	{ 0000000000, 0000000000 },          
+	{ 0x0400251d, 0x00000002 },          
+	{ 0x00007580, 0x00000002 },          
+	{ 0x00067581, 0x00000002 },          
+	{ 0x04002580, 0x00000002 },          
+	{ 0x00067581, 0x00000002 },          
+	{ 0x00000049, 0x00000004 },          
+	{ 0x00005000, 0000000000 },          
+	{ 0x000380e6, 0x00000002 },          
+	{ 0x040025c5, 0x00000002 },          
+	{ 0x00061000, 0x00000002 },          
+	{ 0x0000750e, 0x00000002 },          
+	{ 0x00019000, 0x00000002 },          
+	{ 0x00011055, 0x00000014 },          
+	{ 0x00000055, 0x00000012 },          
+	{ 0x0400250f, 0x00000002 },          
+	{ 0x0000504f, 0x00000004 },          
+	{ 0x000380e6, 0x00000002 },          
+	{ 0x040025c5, 0x00000002 },          
+	{ 0x00007565, 0x00000002 },          
+	{ 0x00007566, 0x00000002 },          
+	{ 0x00000058, 0x00000004 },          
+	{ 0x000380e6, 0x00000002 },          
+	{ 0x040025c5, 0x00000002 },          
+	{ 0x01e655b4, 0x00000002 },          
+	{ 0x4401b0e4, 0x00000002 },          
+	{ 0x01c110e4, 0x00000002 },          
+	{ 0x26667066, 0x00000018 },          
+	{ 0x040c2565, 0x00000002 },          
+	{ 0x00000066, 0x00000018 },          
+	{ 0x04002564, 0x00000002 },          
+	{ 0x00007566, 0x00000002 },          
+	{ 0x0000005d, 0x00000004 },          
+	{ 0x00401069, 0x00000008 },          
+	{ 0x00101000, 0x00000002 },          
+	{ 0x000d80ff, 0x00000002 },          
+	{ 0x0080006c, 0x00000008 },          
+	{ 0x000f9000, 0x00000002 },          
+	{ 0x000e00ff, 0x00000002 },          
+	{ 0000000000, 0x00000006 },          
+	{ 0x0000008f, 0x00000018 },          
+	{ 0x0000005b, 0x00000004 },          
+	{ 0x000380e6, 0x00000002 },          
+	{ 0x040025c5, 0x00000002 },          
+	{ 0x00007576, 0x00000002 },          
+	{ 0x00065000, 0x00000002 },          
+	{ 0x00009000, 0x00000002 },          
+	{ 0x00041000, 0x00000002 },          
+	{ 0x0c00350e, 0x00000002 },          
+	{ 0x00049000, 0x00000002 },          
+	{ 0x00051000, 0x00000002 },          
+	{ 0x01e785f8, 0x00000002 },          
+	{ 0x00200000, 0x00000002 },          
+	{ 0x0060007e, 0x0000000c },          
+	{ 0x00007563, 0x00000002 },          
+	{ 0x006075f0, 0x00000021 },          
+	{ 0x20007073, 0x00000004 },          
+	{ 0x00005073, 0x00000004 },          
+	{ 0x000380e6, 0x00000002 },          
+	{ 0x040025c5, 0x00000002 },          
+	{ 0x00007576, 0x00000002 },          
+	{ 0x00007577, 0x00000002 },          
+	{ 0x0000750e, 0x00000002 },          
+	{ 0x0000750f, 0x00000002 },          
+	{ 0x00a05000, 0x00000002 },          
+	{ 0x00600083, 0x0000000c },          
+	{ 0x006075f0, 0x00000021 },          
+	{ 0x000075f8, 0x00000002 },          
+	{ 0x00000083, 0x00000004 },          
+	{ 0x000a750e, 0x00000002 },          
+	{ 0x000380e6, 0x00000002 },          
+	{ 0x040025c5, 0x00000002 },          
+	{ 0x0020750f, 0x00000002 },          
+	{ 0x00600086, 0x00000004 },          
+	{ 0x00007570, 0x00000002 },          
+	{ 0x00007571, 0x00000002 },          
+	{ 0x00007572, 0x00000006 },          
+	{ 0x000380e6, 0x00000002 },          
+	{ 0x040025c5, 0x00000002 },          
+	{ 0x00005000, 0x00000002 },          
+	{ 0x00a05000, 0x00000002 },          
+	{ 0x00007568, 0x00000002 },          
+	{ 0x00061000, 0x00000002 },          
+	{ 0x00000095, 0x0000000c },          
+	{ 0x00058000, 0x00000002 },          
+	{ 0x0c607562, 0x00000002 },          
+	{ 0x00000097, 0x00000004 },          
+	{ 0x000380e6, 0x00000002 },          
+	{ 0x040025c5, 0x00000002 },          
+	{ 0x00600096, 0x00000004 },          
+	{ 0x400070e5, 0000000000 },          
+	{ 0x000380e6, 0x00000002 },          
+	{ 0x040025c5, 0x00000002 },          
+	{ 0x000380e5, 0x00000002 },          
+	{ 0x000000a8, 0x0000001c },          
+	{ 0x000650aa, 0x00000018 },          
+	{ 0x040025bb, 0x00000002 },          
+	{ 0x000610ab, 0x00000018 },          
+	{ 0x040075bc, 0000000000 },          
+	{ 0x000075bb, 0x00000002 },          
+	{ 0x000075bc, 0000000000 },          
+	{ 0x00090000, 0x00000006 },          
+	{ 0x00090000, 0x00000002 },          
+	{ 0x000d8002, 0x00000006 },          
+	{ 0x00007832, 0x00000002 },          
+	{ 0x00005000, 0x00000002 },          
+	{ 0x000380e7, 0x00000002 },          
+	{ 0x04002c97, 0x00000002 },          
+	{ 0x00007820, 0x00000002 },          
+	{ 0x00007821, 0x00000002 },          
+	{ 0x00007800, 0000000000 },          
+	{ 0x01200000, 0x00000002 },          
+	{ 0x20077000, 0x00000002 },          
+	{ 0x01200000, 0x00000002 },          
+	{ 0x20007000, 0x00000002 },          
+	{ 0x00061000, 0x00000002 },          
+	{ 0x0120751b, 0x00000002 },          
+	{ 0x8040750a, 0x00000002 },          
+	{ 0x8040750b, 0x00000002 },          
+	{ 0x00110000, 0x00000002 },          
+	{ 0x000380e5, 0x00000002 },          
+	{ 0x000000c6, 0x0000001c },          
+	{ 0x000610ab, 0x00000018 },          
+	{ 0x844075bd, 0x00000002 },          
+	{ 0x000610aa, 0x00000018 },          
+	{ 0x840075bb, 0x00000002 },          
+	{ 0x000610ab, 0x00000018 },          
+	{ 0x844075bc, 0x00000002 },          
+	{ 0x000000c9, 0x00000004 },          
+	{ 0x804075bd, 0x00000002 },          
+	{ 0x800075bb, 0x00000002 },          
+	{ 0x804075bc, 0x00000002 },          
+	{ 0x00108000, 0x00000002 },          
+	{ 0x01400000, 0x00000002 },          
+	{ 0x006000cd, 0x0000000c },          
+	{ 0x20c07000, 0x00000020 },          
+	{ 0x000000cf, 0x00000012 },          
+	{ 0x00800000, 0x00000006 },          
+	{ 0x0080751d, 0x00000006 },          
+	{ 0000000000, 0000000000 },          
+	{ 0x0000775c, 0x00000002 },          
+	{ 0x00a05000, 0x00000002 },          
+	{ 0x00661000, 0x00000002 },          
+	{ 0x0460275d, 0x00000020 },          
+	{ 0x00004000, 0000000000 },          
+	{ 0x01e00830, 0x00000002 },          
+	{ 0x21007000, 0000000000 },          
+	{ 0x6464614d, 0000000000 },          
+	{ 0x69687420, 0000000000 },          
+	{ 0x00000073, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0x00005000, 0x00000002 },          
+	{ 0x000380d0, 0x00000002 },          
+	{ 0x040025e0, 0x00000002 },          
+	{ 0x000075e1, 0000000000 },          
+	{ 0x00000001, 0000000000 },          
+	{ 0x000380e0, 0x00000002 },          
+	{ 0x04002394, 0x00000002 },          
+	{ 0x00005000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0x00000008, 0000000000 },          
+	{ 0x00000004, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },         
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },         
+	{ 0000000000, 0000000000 },         
+	{ 0000000000, 0000000000 },         
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },         
+	{ 0000000000, 0000000000 },          
+	{ 0000000000, 0000000000 },          
     };
 
     RADEONWaitForIdle(pScrn);
 
-    OUTREG(RADEON_PM4_MICROCODE_ADDR, 0);
+    OUTREG(RADEON_CP_ME_RAM_ADDR, 0);
     for (i = 0; i < 256; i += 1) {
-        OUTREG(RADEON_PM4_MICROCODE_DATAH, RADEONMicrocode[i*2]);
-        OUTREG(RADEON_PM4_MICROCODE_DATAL, RADEONMicrocode[i*2 + 1]);
+        OUTREG(RADEON_CP_ME_RAM_DATAH, RADEONMicrocode[i][1]);
+        OUTREG(RADEON_CP_ME_RAM_DATAL, RADEONMicrocode[i][0]);
     }
 }
 
-/* Initialize the CCE state, and start the CCE (if used by the X server) */
-static void RADEONDRICCEInit(ScrnInfoPtr pScrn)
+/* Initialize the CP state, and start the CP (if used by the X server) */
+static void RADEONDRICPInit(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-				/* CCEMode is initialized in radeon_driver.c */
-    switch (info->CCEMode) {
+#if 0
+				/* CPMode is initialized in radeon_driver.c */
+    switch (info->CPMode) {
     case RADEON_PM4_NONPM4:                 info->CCEFifoSize = 0;   break;
     case RADEON_PM4_192PIO:                 info->CCEFifoSize = 192; break;
     case RADEON_PM4_192BM:                  info->CCEFifoSize = 192; break;
@@ -973,14 +1234,15 @@ static void RADEONDRICCEInit(ScrnInfoPtr pScrn)
     case RADEON_PM4_64BM_64VCBM_64INDBM:    info->CCEFifoSize = 64;  break;
     case RADEON_PM4_64PIO_64VCPIO_64INDPIO: info->CCEFifoSize = 64;  break;
     }
+#endif
 
-    if (info->CCE2D) {
-				/* Make sure the CCE is on for the X server */
-	RADEONCCEStart(pScrn);
+    if (info->CP2D) {
+				/* Make sure the CP is on for the X server */
+	RADEONCPStart(pScrn);
     } else {
-				/* Make sure the CCE is off for the X server */
-	OUTREG(RADEON_PM4_MICRO_CNTL, 0);
-	OUTREG(RADEON_PM4_BUFFER_CNTL, RADEON_PM4_NONPM4);
+				/* Make sure the CP is off for the X server */
+	OUTREG(RADEON_CP_ME_CNTL, 0);
+	OUTREG(RADEON_CP_CSQ_CNTL, RADEON_CSQ_PRIDIS_INDDIS);
     }
 }
 
@@ -1141,7 +1403,7 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     }
 
 				/* Initialize the ring buffer */
-    if (!info->IsPCI) RADEONDRICCEInitRingBuffer(pScrn);
+    if (!info->IsPCI) RADEONDRICPInitRingBuffer(pScrn);
 
 				/* Initialize the kernel data structures */
     if (!RADEONDRIKernelInit(info, pScreen)) {
@@ -1163,7 +1425,7 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     }
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Visual configs initialized\n");
 
-				/* Load the CCE Microcode */
+				/* Load the CP Microcode */
     RADEONDRILoadMicrocode(pScrn);
 
 				/* Reset the Graphics Engine */
@@ -1182,8 +1444,8 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
     RADEONSAREAPrivPtr pSAREAPriv;
     RADEONDRIPtr       pRADEONDRI;
 
-    /* Init and start the CCE */
-    RADEONDRICCEInit(pScrn);
+    /* Init and start the CP */
+    RADEONDRICPInit(pScrn);
 
     pSAREAPriv = (RADEONSAREAPrivPtr)DRIGetSAREAPrivate(pScreen);
     memset(pSAREAPriv, 0, sizeof(*pSAREAPriv));
@@ -1234,8 +1496,8 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
 
     pRADEONDRI->IsPCI          = info->IsPCI;
 
-    pRADEONDRI->CCEMode        = info->CCEMode;
-    pRADEONDRI->CCEFifoSize    = info->CCEFifoSize;
+    pRADEONDRI->CPMode         = info->CPMode;
+    pRADEONDRI->CPFifoSize     = info->CPFifoSize;
 
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "0x%08lx %d\n",
 	       pRADEONDRI->registerHandle, pRADEONDRI->registerSize);
@@ -1249,8 +1511,8 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
     ScrnInfoPtr   pScrn = xf86Screens[pScreen->myNum];
     RADEONInfoPtr info  = RADEONPTR(pScrn);
 
-				/* Stop the CCE if it is still in use */
-    if (info->CCE2D) RADEONCCEStop(pScrn);
+				/* Stop the CP if it is still in use */
+    if (info->CP2D) RADEONCPStop(pScrn);
 
 				/* De-allocate vertex buffers */
     if (info->vbBufs) {
@@ -1258,8 +1520,10 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
 	info->vbBufs = NULL;
     }
 
+#if 0
 				/* De-allocate all kernel resources */
-    drmRADEONCleanupCCE(info->drmFD);
+    drmRadeonCleanupCP(info->drmFD);
+#endif
 
 				/* De-allocate all AGP resources */
     if (info->agpTex) {
