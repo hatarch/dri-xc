@@ -116,29 +116,31 @@ static void radeonSetTexBorderColor( radeonTexObjPtr t, GLubyte c[4] )
    t->pp_border_color = radeonPackColor( 4, c[0], c[1], c[2], c[3] );
 }
 
-static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *tObj )
+static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *texObj )
 {
    radeonTexObjPtr t;
 
    t = CALLOC_STRUCT( radeon_tex_obj );
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, t );
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, texObj, t );
    }
 
    /* Initialize non-image-dependent parts of the state:
     */
-   t->tObj = tObj;
+   t->tObj = texObj;
+#if 0
    t->dirty_images = ~0;
+#endif
    t->pp_txfilter = RADEON_BORDER_MODE_OGL;
    t->pp_txformat = (RADEON_TXFORMAT_ENDIAN_NO_SWAP |
 		     RADEON_TXFORMAT_PERSPECTIVE_ENABLE);
 
    make_empty_list( t );
 
-   radeonSetTexWrap( t, tObj->WrapS, tObj->WrapT );
-   radeonSetTexFilter( t, tObj->MinFilter, tObj->MagFilter );
-   radeonSetTexBorderColor( t, tObj->BorderColor );
+   radeonSetTexWrap( t, texObj->WrapS, texObj->WrapT );
+   radeonSetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
+   radeonSetTexBorderColor( t, texObj->BorderColor );
 
    return t;
 }
@@ -314,7 +316,6 @@ radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    const struct gl_texture_format *texFormat;
-   GLuint unit = ctx->Texture.CurrentUnit;
    GLuint texSize;
    GLint txformat;
    GLubyte *data;
@@ -378,12 +379,7 @@ radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
       t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
    }
 
-   /* If we don't have a texture bound, bind this one.
-    */
-   if ( !rmesa->CurrentTexObj[unit] ) {
-      rmesa->CurrentTexObj[unit] = t;
-      t->bound |= unit + 1;
-   }
+   ASSERT( t->image[level].data );
 
    rmesa->new_state |= RADEON_NEW_TEXTURE;
 
@@ -402,7 +398,6 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    const struct gl_texture_format *texFormat;
-   GLuint unit = ctx->Texture.CurrentUnit;
    GLuint texSize;
    GLint txformat;
    GLubyte *data;
@@ -416,7 +411,7 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 
    if ( t ) {
       if ( t->bound ) FLUSH_BATCH( rmesa );
-      radeonSwapOutTexObj( rmesa, t );
+      if ( t->image[level].data ) radeonSwapOutTexObj( rmesa, t );
    } else {
       t = radeonAllocTexObj( texObj );
       texObj->DriverData = t;
@@ -445,7 +440,7 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 				      0, 0, texImage->Width, texImage->Height,
 				      texImage->Width, format, type, packing,
 				      pixels, data ) ) {
-      if ( 0 )
+      if ( 1 )
 	 fprintf( stderr, "   *** convert failed!  %s/%s-> %s\n",
 		  gl_lookup_enum_by_nr( format ),
 		  gl_lookup_enum_by_nr( type ),
@@ -470,12 +465,7 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
       t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
    }
 
-   /* If we don't have a texture bound, bind this one.
-    */
-   if ( !rmesa->CurrentTexObj[unit] ) {
-      rmesa->CurrentTexObj[unit] = t;
-      t->bound |= unit + 1;
-   }
+   ASSERT( t->image[level].data );
 
    rmesa->new_state |= RADEON_NEW_TEXTURE;
 
@@ -496,7 +486,6 @@ radeonDDTexImage3D( GLcontext *ctx, GLenum target, GLint level,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
    const struct gl_texture_format *texFormat;
-   GLuint unit = ctx->Texture.CurrentUnit;
    GLuint texSize;
    GLint txformat;
    GLubyte *data;
@@ -545,12 +534,7 @@ radeonDDTexImage3D( GLcontext *ctx, GLenum target, GLint level,
    t->image[level].data = data;
    t->dirty_images |= (1 << level);
 
-   /* If we don't have a texture bound, bind this one.
-    */
-   if ( !rmesa->CurrentTexObj[unit] ) {
-      rmesa->CurrentTexObj[unit] = t;
-      t->bound |= unit + 1;
-   }
+   ASSERT( t->image[level].data );
 
    rmesa->new_state |= RADEON_NEW_TEXTURE;
 
@@ -582,6 +566,7 @@ radeonDDTexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
    /* FIXME: Can this ever be NULL???
     */
    ASSERT( t );
+   ASSERT( t->image[level].data );
 
    if ( t->bound )
       FLUSH_BATCH( rmesa );
@@ -618,9 +603,14 @@ radeonDDTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
    if ( target != GL_TEXTURE_2D )
       return GL_FALSE;
 
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s( %p, %d )\n", __FUNCTION__, texObj, level );
+   }
+
    /* FIXME: Can this ever be NULL???
     */
    ASSERT( t );
+   ASSERT( t->image[level].data );
 
    if ( t->bound )
       FLUSH_BATCH( rmesa );
@@ -663,6 +653,7 @@ radeonDDTexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
    /* FIXME: Can this ever be NULL???
     */
    ASSERT( t );
+   ASSERT( t->image[level].data );
 
    if ( t->bound )
       FLUSH_BATCH( rmesa );
@@ -922,6 +913,16 @@ static GLboolean radeonDDIsTextureResident( GLcontext *ctx,
 
 void radeonDDInitTextureFuncs( GLcontext *ctx )
 {
+   GLuint tmp = ctx->Texture.CurrentUnit;
+
+   ctx->Texture.CurrentUnit = 0;
+   radeonDDBindTexture( ctx, GL_TEXTURE_2D, ctx->Texture.Unit[0].CurrentD[2] );
+   radeonDDBindTexture( ctx, GL_TEXTURE_1D, ctx->Texture.Unit[0].CurrentD[1] );
+   ctx->Texture.CurrentUnit = 1;
+   radeonDDBindTexture( ctx, GL_TEXTURE_2D, ctx->Texture.Unit[1].CurrentD[2] );
+   radeonDDBindTexture( ctx, GL_TEXTURE_1D, ctx->Texture.Unit[1].CurrentD[1] );
+   ctx->Texture.CurrentUnit = tmp;
+
    ctx->Driver.TexImage1D		= radeonDDTexImage1D;
    ctx->Driver.TexImage2D		= radeonDDTexImage2D;
    ctx->Driver.TexImage3D		= NULL /*radeonDDTexImage3D*/;

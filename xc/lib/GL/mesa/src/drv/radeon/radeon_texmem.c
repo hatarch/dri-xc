@@ -50,11 +50,20 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 void radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
 {
+   GLint i;
 #if ENABLE_PERF_BOXES
    /* Bump the performace counter */
    rmesa->c_textureSwaps++;
 #endif
    if ( !t ) return;
+
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_TEXTURE ) {
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->tObj );
+   }
+
+   for ( i = 0 ; i < RADEON_MAX_TEXTURE_LEVELS ; i++ ) {
+      if ( t->image[i].data ) FREE( t->image[i].data );
+   }
 
    if ( t->memBlock ) {
       mmFreeMem( t->memBlock );
@@ -75,6 +84,9 @@ void radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
  */
 void radeonSwapOutTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
 {
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_TEXTURE ) {
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->tObj );
+   }
 #if ENABLE_PERF_BOXES
    /* Bump the performace counter */
    rmesa->c_textureSwaps++;
@@ -170,7 +182,7 @@ static void radeonResetGlobalLRU( radeonContextPtr rmesa, int heap )
 
 /* Update the local and glock texture LRUs.
  */
-void radeonUpdateTexLRU(radeonContextPtr rmesa, radeonTexObjPtr t )
+void radeonUpdateTexLRU( radeonContextPtr rmesa, radeonTexObjPtr t )
 {
    int heap = t->heap;
    radeon_tex_region_t *list = rmesa->sarea->texList[heap];
@@ -230,11 +242,7 @@ static void radeonTexturesGone( radeonContextPtr rmesa, int heap,
       /* It overlaps - kick it out.  Need to hold onto the currently
        * bound objects, however.
        */
-      if ( t->bound ) {
-	 radeonSwapOutTexObj( rmesa, t );
-      } else {
-	 radeonDestroyTexObj( rmesa, t );
-      }
+      radeonSwapOutTexObj( rmesa, t );
    }
 
    if ( in_use ) {
@@ -323,10 +331,22 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    CARD32 *dst;
    GLint ret;
 
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_TEXTURE ) {
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->tObj );
+   }
+
    /* Ensure we have a valid texture to upload */
    texImage = t->tObj->Image[level];
-   if ( !texImage )
+   if ( !texImage ) {
+      if ( RADEON_DEBUG & DEBUG_VERBOSE_TEXTURE )
+	 fprintf( stderr, __FUNCTION__ ": texImage %d is NULL!\n", level );
       return;
+   }
+   if ( !t->image[level].data ) {
+      if ( RADEON_DEBUG & DEBUG_VERBOSE_TEXTURE )
+	 fprintf( stderr, __FUNCTION__ ": image data is NULL!\n" );
+      return;
+   }
 
    texFormat = texImage->TexFormat;
 
@@ -354,7 +374,6 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    blitWidth = t->image[level].width;
    blitHeight = t->image[level].height;
 
-   /* dwords = t->image[level].dwords; */
    offset = t->bufAddr;
    pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
 
@@ -374,6 +393,13 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    if ( ret ) {
       UNLOCK_HARDWARE( rmesa );
       fprintf( stderr, "drmRadeonTextureBlit: return = %d\n", ret );
+      fprintf( stderr, "   offset=0x%08x pitch=0x%x format=%d\n",
+	       offset, pitch, format );
+      fprintf( stderr, "   image width=%d height=%d\n",
+	       imageWidth, imageHeight );
+      fprintf( stderr, "    blit width=%d height=%d data=%p\n",
+	       t->image[level].width, t->image[level].height,
+	       t->image[level].data );
       exit( 1 );
    }
 
@@ -390,12 +416,12 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
    int i;
    int heap;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p, %p )\n",
-	       __FUNCTION__, rmesa->glCtx, t->tObj );
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_TEXTURE ) {
+      fprintf( stderr, "%s( %p, %p ) sz=%d\n",
+	       __FUNCTION__, rmesa->glCtx, t->tObj, t->totalSize );
    }
 
-   if ( !t )
+   if ( !t || t->totalSize == 0 )
       return 0;
 
    /* Choose the heap appropriately */
@@ -431,8 +457,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 		     "radeonUploadTexImages: ran into bound texture\n" );
 	    return -1;
 	 }
-	 if ( rmesa->TexObjList[heap].prev ==
-	      &rmesa->TexObjList[heap] ) {
+	 if ( rmesa->TexObjList[heap].prev == &rmesa->TexObjList[heap] ) {
 	    if ( rmesa->radeonScreen->IsPCI ) {
 	       fprintf( stderr, "radeonUploadTexImages: upload texture "
 			"failure on local texture heaps, sz=%d\n",
@@ -452,7 +477,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 	    }
 	 }
 
-	 radeonDestroyTexObj( rmesa, rmesa->TexObjList[heap].prev );
+	 radeonSwapOutTexObj( rmesa, rmesa->TexObjList[heap].prev );
 
 	 t->memBlock = mmAllocMem( rmesa->texHeap[heap],
 				   t->totalSize, 12, 0 );
@@ -494,7 +519,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 		    RADEON_MAX_MIP_LEVEL_SHIFT);
 
       for ( i = 0 ; i <= levels ; i++ ) {
-	 if ( t->dirty_images & (1 << i) ) {
+	 if ( (t->dirty_images & (1 << i)) && t->image[i].data ) {
 	    radeonUploadSubImage( rmesa, t, i, 0, 0,
 				  t->image[i].width, t->image[i].height );
 	 }

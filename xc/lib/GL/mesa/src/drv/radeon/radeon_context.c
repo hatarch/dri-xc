@@ -58,6 +58,7 @@ int RADEON_DEBUG = (0
 /*		    | DEBUG_VERBOSE_DRI */
 /*		    | DEBUG_VERBOSE_IOCTL */
 /*		    | DEBUG_VERBOSE_2D */
+/*		    | DEBUG_VERBOSE_TEXTURE */
    );
 #endif
 
@@ -68,7 +69,7 @@ char *radeonGetPerContextSAREA(int fd,
 {
    drmHandle handle;
    drmAddress address;
-   
+
    if(drmGetContextPrivateMapping(fd, hHWContext, &handle) < 0) {
       return NULL;
    }
@@ -212,7 +213,7 @@ void radeonDestroyContext( radeonContextPtr rmesa )
 
 #ifdef PER_CONTEXT_SAREA
       if ( rmesa->private_sarea ) {
-	 drmUnmap( (drmAddress)rmesa->private_sarea, 
+	 drmUnmap( (drmAddress)rmesa->private_sarea,
 		   radeonScreen->private_sarea_size );
 	 rmesa->private_sarea = NULL;
       }

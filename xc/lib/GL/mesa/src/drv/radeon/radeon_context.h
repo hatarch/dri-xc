@@ -266,6 +266,7 @@ extern int RADEON_DEBUG;
 #define DEBUG_VERBOSE_DRI	0x10
 #define DEBUG_VERBOSE_IOCTL	0x20
 #define DEBUG_VERBOSE_2D	0x40
+#define DEBUG_VERBOSE_TEXTURE	0x80
 
 #endif
 #endif /* __RADEON_CONTEXT_H__ */
