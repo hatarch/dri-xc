@@ -27,7 +27,7 @@
 #include "gamma_vb.h"
 #include "glint_dri.h"
 
-#include "mem.h"
+#include "imports.h"
 
 gammaScreenPtr gammaCreateScreen( __DRIscreenPrivate *sPriv )
 {

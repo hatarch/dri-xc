@@ -48,7 +48,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "enums.h"
 #include "texstore.h"
 #include "texformat.h"
-#include "mem.h"
+#include "imports.h"
 
 #define TEX_0	1
 #define TEX_1	2

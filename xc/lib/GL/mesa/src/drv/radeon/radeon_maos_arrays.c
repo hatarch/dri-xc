@@ -34,9 +34,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include "glheader.h"
+#include "imports.h"
 #include "mtypes.h"
-#include "colormac.h"
-#include "mem.h"
 #include "mmath.h"
 #include "macros.h"
 

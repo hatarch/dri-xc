@@ -34,19 +34,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "context.h"
+#include "mmath.h"
+#include "macros.h"
+#include "simple_list.h"
+
 #include "radeon_context.h"
 #include "radeon_state.h"
 #include "radeon_ioctl.h"
 #include "radeon_swtcl.h"
 #include "radeon_tex.h"
-
-#include "context.h"
-#include "colormac.h"
-#include "mmath.h"
-#include "macros.h"
-#include "simple_list.h"
-#include "enums.h"
-#include "mem.h"
 
 
 

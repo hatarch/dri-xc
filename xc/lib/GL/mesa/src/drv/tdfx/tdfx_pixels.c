@@ -511,7 +511,7 @@ tdfx_readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
 	     GL_FRONT) ? (fxMesa->screen_width) : (info.strideInBytes / 2);
 	 const GLushort *src = (const GLushort *) info.lfbPtr
 	    + scrY * srcStride + scrX;
-	 const GLubyte *dst = (GLubyte *) _mesa_image_address(packing,
+	 GLubyte *dst = (GLubyte *) _mesa_image_address(packing,
             dstImage, width, height, format, type, 0, 0, 0);
 	 const GLint dstStride = _mesa_image_row_stride(packing,
             width, format, type);
@@ -572,7 +572,7 @@ tdfx_readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
             + scrY * srcStride + scrX;
          const GLint dstStride =
             _mesa_image_row_stride(packing, width, format, type);
-         const GLubyte *dst = (GLubyte *) _mesa_image_address(packing,
+         GLubyte *dst = (GLubyte *) _mesa_image_address(packing,
             dstImage, width, height, format, type, 0, 0, 0);
          const GLint widthInBytes = width * 4;
 
@@ -662,7 +662,7 @@ tdfx_drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
       {
          const GLint dstStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
             ? (fxMesa->screen_width * 4) : (info.strideInBytes);
-         const GLubyte *dst = (const GLubyte *) info.lfbPtr
+         GLubyte *dst = (const GLubyte *) info.lfbPtr
             + scrY * dstStride + scrX * 4;
          const GLint srcStride =
             _mesa_image_row_stride(unpack, width, format, type);

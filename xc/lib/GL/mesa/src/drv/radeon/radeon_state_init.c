@@ -28,19 +28,9 @@
  *    Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
-#include "radeon_state.h"
-#include "radeon_tcl.h"
-#include "radeon_tex.h"
-#include "radeon_swtcl.h"
-#include "radeon_vtxfmt.h"
-
-#include "mem.h"
+#include "glheader.h"
+#include "imports.h"
 #include "mmath.h"
-#include "enums.h"
-#include "colormac.h"
-#include "light.h"
 #include "api_arrayelt.h"
 
 #include "swrast/swrast.h"
@@ -48,6 +38,14 @@
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
 #include "swrast_setup/swrast_setup.h"
+
+#include "radeon_context.h"
+#include "radeon_ioctl.h"
+#include "radeon_state.h"
+#include "radeon_tcl.h"
+#include "radeon_tex.h"
+#include "radeon_swtcl.h"
+#include "radeon_vtxfmt.h"
 
 /* =============================================================
  * State initialization

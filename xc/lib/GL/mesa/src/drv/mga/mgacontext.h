@@ -34,7 +34,6 @@
 #include "mtypes.h"
 #include "xf86drm.h"
 #include "mm.h"
-#include "mem.h"
 #include "mga_sarea.h"
 
 

@@ -113,8 +113,6 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    tdfxScreenPrivate *fxScreen = (tdfxScreenPrivate *) sPriv->private;
    TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) ((char *) sPriv->pSAREA +
 					      sizeof(XF86DRISAREARec));
-   __GLimports imports;
-
 
    /* Allocate tdfx context */
    fxMesa = (tdfxContextPtr) CALLOC( sizeof(tdfxContextRec) );
@@ -127,8 +125,7 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    else 
       shareCtx = NULL;
 
-   _mesa_init_default_imports( &imports, (void *) fxMesa );
-   fxMesa->glCtx = _mesa_create_context(mesaVis, shareCtx, &imports);
+   fxMesa->glCtx = _mesa_create_context(mesaVis, shareCtx, (void *) fxMesa, GL_TRUE);
    if (!fxMesa->glCtx) {
       FREE(fxMesa);
       return GL_FALSE;

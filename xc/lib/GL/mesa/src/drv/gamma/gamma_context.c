@@ -35,14 +35,13 @@
 
 #include "context.h"
 #include "simple_list.h"
-#include "mem.h"
+#include "imports.h"
 #include "matrix.h"
 #include "extensions.h"
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
 #include "simple_list.h"
-#include "mem.h"
 #include "mm.h"
 
 
@@ -76,7 +75,6 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    gammaScreenPtr gammascrn;
    GLINTSAREADRIPtr saPriv=(GLINTSAREADRIPtr)(((char*)sPriv->pSAREA)+
 						 sizeof(XF86DRISAREARec));
-   __GLimports imports;
 
    gmesa = (gammaContextPtr) CALLOC( sizeof(*gmesa) );
    if ( !gmesa ) return GL_FALSE;
@@ -87,8 +85,7 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    else
       shareCtx = NULL;
 
-   _mesa_init_default_imports( &imports, (void *) gmesa );
-   gmesa->glCtx = _mesa_create_context(glVisual, shareCtx, &imports);
+   gmesa->glCtx = _mesa_create_context(glVisual, shareCtx, (void *) gmesa, GL_TRUE);
    if (!gmesa->glCtx) {
       FREE(gmesa);
       return GL_FALSE;

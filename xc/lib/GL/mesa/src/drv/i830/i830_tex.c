@@ -35,13 +35,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keithw@tungstengraphics.com>
  */
 
-#include <stdlib.h>
-#include <stdio.h>
-
-#include <GL/gl.h>
 #include "glheader.h"
 #include "mtypes.h"
-#include "mem.h"
+#include "imports.h"
 #include "simple_list.h"
 #include "enums.h"
 #include "texstore.h"

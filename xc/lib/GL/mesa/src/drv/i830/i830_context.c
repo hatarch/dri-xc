@@ -41,7 +41,7 @@
 #include "matrix.h"
 #include "simple_list.h"
 #include "extensions.h"
-#include "mem.h"
+#include "imports.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -219,7 +219,6 @@ GLboolean i830CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    i830ScreenPrivate *i830Screen = (i830ScreenPrivate *)sPriv->private;
    I830SAREAPtr saPriv=(I830SAREAPtr)
        (((GLubyte *)sPriv->pSAREA)+i830Screen->sarea_priv_offset);
-   __GLimports imports;
 
    /* Allocate i830 context */
    imesa = (i830ContextPtr) CALLOC_STRUCT(i830_context_t);
@@ -230,8 +229,7 @@ GLboolean i830CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
      shareCtx = ((i830ContextPtr) sharedContextPrivate)->glCtx;
    else
      shareCtx = NULL;
-   _mesa_init_default_imports( &imports, (void *) imesa );
-   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, &imports);
+   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, (void*) imesa, GL_TRUE);
    if (!imesa->glCtx) {
       FREE(imesa);
       return GL_FALSE;

@@ -41,7 +41,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_vb.h"
 
 #include "context.h"
-#include "mem.h"
+#include "imports.h"
 
 #if 1
 /* Including xf86PciInfo.h introduces a bunch of errors...

@@ -34,11 +34,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#include "glheader.h"
+#include "imports.h"
+
 #include "radeon_screen.h"
 #include "radeon_context.h"
 #include "radeon_ioctl.h"
-
-#include "mem.h"
 
 #if 1
 /* Including xf86PciInfo.h introduces a bunch of errors...

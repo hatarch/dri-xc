@@ -33,17 +33,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Brian Paul <brianp@valinux.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "context.h"
+#include "macros.h"
+#include "texformat.h"
+
 #include "r128_context.h"
 #include "r128_state.h"
 #include "r128_ioctl.h"
 #include "r128_vb.h"
 #include "r128_tris.h"
 #include "r128_tex.h"
-
-#include "context.h"
-#include "macros.h"
-#include "mem.h"
-#include "texformat.h"
 
 
 static void r128SetTexImages( r128ContextPtr rmesa,

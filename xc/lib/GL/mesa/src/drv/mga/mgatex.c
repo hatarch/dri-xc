@@ -26,10 +26,7 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatex.c,v 1.10 2001/04/10 16:07:51 dawes Exp $ */
 
-#include <stdlib.h>
-#include <stdio.h>
-#include <GL/gl.h>
-
+#include "glheader.h"
 #include "mm.h"
 #include "mgacontext.h"
 #include "mgatex.h"
@@ -39,7 +36,7 @@
 
 #include "enums.h"
 #include "simple_list.h"
-#include "mem.h"
+#include "imports.h"
 #include "macros.h"
 #include "texformat.h"
 #include "texstore.h"

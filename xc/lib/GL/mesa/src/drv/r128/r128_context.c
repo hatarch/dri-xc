@@ -33,7 +33,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include <stdlib.h>
+#include "glheader.h"
+#include "context.h"
+#include "simple_list.h"
+#include "imports.h"
+#include "matrix.h"
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
 
 #include "r128_context.h"
 #include "r128_ioctl.h"
@@ -43,19 +54,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_tex.h"
 #include "r128_tris.h"
 #include "r128_vb.h"
-
-
-#include "swrast/swrast.h"
-#include "swrast_setup/swrast_setup.h"
-#include "array_cache/acache.h"
-
-#include "tnl/tnl.h"
-#include "tnl/t_pipeline.h"
-
-#include "context.h"
-#include "simple_list.h"
-#include "mem.h"
-#include "matrix.h"
 
 #ifndef R128_DEBUG
 int R128_DEBUG = (0
@@ -80,7 +78,6 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r128ContextPtr rmesa;
    r128ScreenPtr r128scrn;
    int i;
-   __GLimports imports;
 
    /* Allocate the r128 context */
    rmesa = (r128ContextPtr) CALLOC( sizeof(*rmesa) );
@@ -92,8 +89,7 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       shareCtx = ((r128ContextPtr) sharedContextPrivate)->glCtx;
    else 
       shareCtx = NULL;
-   _mesa_init_default_imports( &imports, (void *) rmesa );
-   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, &imports);
+   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, (void *) rmesa, GL_TRUE);
    if (!rmesa->glCtx) {
       FREE(rmesa);
       return GL_FALSE;
