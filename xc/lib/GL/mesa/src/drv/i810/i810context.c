@@ -91,6 +91,8 @@ i810ContextPtr i810CreateContext(GLcontext *ctx)
    i810DDTrifuncInit();
    i810DDSetupInit();
    i810DDExtensionsInit( ctx );
+
+   i810_setup_DD_pointers( ctx );
    i810DDInitState( c );
 
    if (MESA_VERBOSE&VERBOSE_DRIVER)

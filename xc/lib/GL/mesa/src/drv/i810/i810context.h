@@ -79,7 +79,6 @@ struct i810_context_t {
    GLuint setupindex;
    GLuint renderindex;
    GLuint using_fast_path;
-   GLuint using_immediate_fast_path;
 /*     gl_vertex_interp_func interp; */
 
    /* Shortcircuit some state changes.
@@ -102,14 +101,19 @@ struct i810_context_t {
     */
    GLushort CurrentColor;
 
-   /* DRI crap:
+   /* DRI stuff
     */
+   GLuint needClip;
+   GLuint clipMinX;
+   GLuint clipMaxX;
+   GLuint clipMinY;
+   GLuint clipMaxY;
+   
+
    drmContext hHWContext;
    int numClipRects;
    XF86DRIClipRectPtr pClipRects;
-
-   i810ScreenPrivate *i810ScrnPriv; /* private this private that - its
-                                       all fucking private */
+   i810ScreenPrivate *i810ScrnPriv; 
 };
 
 typedef struct i810_context_t i810Context;

@@ -69,22 +69,26 @@ const GLubyte *i810DDGetString( GLcontext *ctx, GLenum name )
 
 void i810DDExtensionsInit( GLcontext *ctx )
 {
-   /* No support for multitexture
+   /* paletted_textures currently doesn't work.
     */
-   if (getenv("I810_NO_MULTITEX")) {
-      gl_extensions_disable( ctx, "GL_EXT_multitexture" );
-      gl_extensions_disable( ctx, "GL_SGIS_multitexture" );
-      gl_extensions_disable( ctx, "GL_ARB_multitexture" );
-   }
-    
+   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
+   gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
+
    /* we don't support point parameters in hardware yet */
    gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
 
+   /* The imaging subset of 1.2 isn't supported by any mesa driver.
+    */
    gl_extensions_disable( ctx, "ARB_imaging" );
    gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
    gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
    gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
    gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
+
+
+   /* We do support tex_env_add, however
+    */
+   gl_extensions_enable( ctx, "GL_EXT_texture_env_add" );
 }
 
 
