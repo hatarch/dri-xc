@@ -42,7 +42,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri_mesa.h"
 #include "types.h"
 #include "xmesaP.h"
-#include "mga_drm_public.h"
 #include "mgaregs.h"
 
 typedef struct {

@@ -28,7 +28,6 @@
 #ifndef MGATEX_INC
 #define MGATEX_INC
 
-#include "mga_drm_public.h"
 #include "types.h"
 #include "mgacommon.h"
 #include "mm.h"

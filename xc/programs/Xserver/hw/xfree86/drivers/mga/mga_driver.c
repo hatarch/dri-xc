@@ -298,31 +298,23 @@ static const char *ramdacSymbols[] = {
 
 #ifdef XF86DRI 
 static const char *drmSymbols[] = {
+    "drmAvailable",
     "drmAddBufs",
     "drmAddMap",
-    "drmAvailable",
-    "drmCtlAddCommand",
     "drmCtlInstHandler",
     "drmGetInterruptFromBusID",
-    "drmMapBufs",
-    "drmMarkBufs",
-    "drmUnmapBufs",
     "drmAgpAcquire",
     "drmAgpRelease",
     "drmAgpEnable",
     "drmAgpAlloc",
     "drmAgpFree",
     "drmAgpBind",
-    "drmAgpUnbind",
-    "drmAgpVersionMajor",
-    "drmAgpVersionMinor",
     "drmAgpGetMode",
     "drmAgpBase",
     "drmAgpSize",
-    "drmAgpMemoryUsed",
-    "drmAgpMemoryAvail",
-    "drmAgpVendorId",
-    "drmAgpDeviceId",
+    "drmMgaCleanupDma",
+    "drmMgaLockUpdate",
+    "drmMgaInitDma",
     NULL
 };
 

@@ -113,7 +113,7 @@ static void mgaPrintLocalLRU( mgaContextPtr mmesa, int heap )
 static void mgaPrintGlobalLRU( mgaContextPtr mmesa, int heap )
 {
    int i, j;
-   mgaTexRegion *list = mmesa->sarea->texList[heap];
+   drm_mga_tex_region_t *list = mmesa->sarea->texList[heap];
 
    fprintf(stderr, "\nGlobal LRU, heap %d list %p:\n", heap, list);
 
@@ -138,7 +138,7 @@ static void mgaPrintGlobalLRU( mgaContextPtr mmesa, int heap )
 
 static void mgaResetGlobalLRU( mgaContextPtr mmesa, GLuint heap )
 {
-   mgaTexRegion *list = mmesa->sarea->texList[heap];
+   drm_mga_tex_region_t *list = mmesa->sarea->texList[heap];
    int sz = 1 << mmesa->mgaScreen->logTextureGranularity[heap];
    int i;
 
@@ -175,7 +175,7 @@ static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t )
    int logsz = mmesa->mgaScreen->logTextureGranularity[heap];
    int start = t->MemBlock->ofs >> logsz;
    int end = (t->MemBlock->ofs + t->MemBlock->size - 1) >> logsz;
-   mgaTexRegion *list = mmesa->sarea->texList[heap];
+   drm_mga_tex_region_t *list = mmesa->sarea->texList[heap];
    
    mmesa->texAge[heap] = ++mmesa->sarea->texAge[heap];
 

@@ -22,7 +22,6 @@
 #include "mga.h"
 #include "mga_macros.h"
 #include "mga_dri.h"
-#include "mga_dripriv.h"
 #include "mga_wrap.h"
 
 static char MGAKernelDriverName[] = "mga";
@@ -51,6 +50,79 @@ extern void Mga24DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 extern void Mga32DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index);
 extern void Mga32DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 			       RegionPtr prgnSrc, CARD32 index);
+
+Bool MgaCleanupDma(ScrnInfoPtr pScrn)
+{
+   MGAPtr pMGA = MGAPTR(pScrn);
+   Bool ret_val;
+   
+   ret_val = drmMgaCleanupDma(pMGA->drmSubFD);
+   if(ret_val == FALSE) ErrorF("Mga Dma Cleanup Failed\n");
+   
+   return ret_val;
+}
+
+Bool MgaLockUpdate(ScrnInfoPtr pScrn, drmLockFlags flags)
+{
+   MGAPtr pMGA = MGAPTR(pScrn);
+   Bool ret_val;
+   
+   ret_val = drmMgaLockUpdate(pMGA->drmSubFD, flags);
+   if(ret_val == FALSE) ErrorF("LockUpdate failed\n");
+   
+   return ret_val;
+}
+
+Bool MgaInitDma(ScrnInfoPtr pScrn, int prim_size)
+{
+   MGAPtr pMGA = MGAPTR(pScrn);
+   MGADRIPtr pMGADRI = (MGADRIPtr)pMGA->pDRIInfo->devPrivate;
+   MGADRIServerPrivatePtr pMGADRIServer = pMGA->DRIServerInfo;
+   drmMgaInit init;
+   Bool ret_val;
+   
+   memset(&init, 0, sizeof(drmMgaInit));
+   init.reserved_map_agpstart = 0;
+   init.reserved_map_idx = 3;
+   init.buffer_map_idx = 4;
+   init.sarea_priv_offset = sizeof(XF86DRISAREARec);
+   init.primary_size = prim_size;
+   init.warp_ucode_size = pMGADRIServer->warp_ucode_size;
+
+   switch(pMGA->Chipset) {
+   case PCI_CHIP_MGAG400:
+      init.chipset = MGA_CARD_TYPE_G400;
+      break;
+   case PCI_CHIP_MGAG200:
+      init.chipset = MGA_CARD_TYPE_G200;
+      break;
+   case PCI_CHIP_MGAG200_PCI:
+   default:
+      ErrorF("Direct rendering not supported on this card/chipset\n");
+      return FALSE;
+   }
+
+   init.frontOffset = pMGADRI->frontOffset;
+   init.backOffset = pMGADRI->backOffset;
+   init.depthOffset = pMGADRI->depthOffset;
+   init.textureOffset = pMGADRI->textureOffset;
+   init.textureSize = pMGADRI->textureSize;
+   init.agpTextureSize = pMGADRI->agpTextureSize;
+   init.cpp = pMGADRI->cpp;
+   init.stride = pMGADRI->frontPitch;
+   init.mAccess = pMGA->MAccess;
+   init.sgram = !pMGA->HasSDRAM;
+   
+   memcpy(&init.WarpIndex, &pMGADRIServer->WarpIndex, 
+	  sizeof(drmMgaWarpIndex) * MGA_MAX_WARP_PIPES);
+
+   ErrorF("Mga Dma Initialization start\n");
+
+   ret_val = drmMgaInitDma(pMGA->drmSubFD, &init);
+   if(ret_val == FALSE) ErrorF("Mga Dma Initialization Failed\n");
+   else ErrorF("Mga Dma Initialization done\n");
+   return ret_val;
+}
 
 static Bool
 MGAInitVisualConfigs(ScreenPtr pScreen)
@@ -236,7 +308,15 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   int prim_size;
   int init_offset;
   int i;
-   
+
+#if XFree86LOADER
+  /* Check that the GLX, DRI, and DRM modules have been loaded by testing
+   * for canonical symbols in each module. */
+  if (!LoaderSymbol("GlxSetVisualConfigs")) return FALSE;
+  if (!LoaderSymbol("DRIScreenInit"))       return FALSE;
+  if (!LoaderSymbol("drmAvailable"))        return FALSE;
+#endif   
+     
   if((pScrn->bitsPerPixel / 8) != 2) {
      ErrorF("Direct Rendering only supported in 16 bpp mode\n");
      return FALSE;
@@ -271,13 +351,13 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   /* For now the mapping works by using a fixed size defined
    * in the SAREA header
    */
-  if (sizeof(XF86DRISAREARec)+sizeof(drm_mga_sarea_t)>SAREA_MAX) {
+  if (sizeof(XF86DRISAREARec)+sizeof(MGASAREARec)>SAREA_MAX) {
     ErrorF("Data does not fit in SAREA\n");
     return FALSE;
   }
   
-  ErrorF("\n\n\nSarea %d+%d: %d\n", sizeof(XF86DRISAREARec), sizeof(drm_mga_sarea_t),
-	 sizeof(XF86DRISAREARec) + sizeof(drm_mga_sarea_t));
+  ErrorF("\n\n\nSarea %d+%d: %d\n", sizeof(XF86DRISAREARec), 
+	 sizeof(MGASAREARec), sizeof(XF86DRISAREARec) + sizeof(MGASAREARec));
 
   pDRIInfo->SAREASize = SAREA_MAX;
 
@@ -288,7 +368,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     return FALSE;
   }
    if (!(pMGADRIServer = (MGADRIServerPrivatePtr)
-	 xnfcalloc(sizeof(MGADRIServerPrivate),1))) {
+	 xnfcalloc(sizeof(MGADRIServerPrivateRec),1))) {
     xfree(pMGADRI);
     DRIDestroyInfoRec(pMGA->pDRIInfo);
     pMGA->pDRIInfo=0;
@@ -518,12 +598,12 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 	     bufs, MGA_DMA_BUF_SZ);
 
 
-  if((mgadrmInitDma(pScrn, prim_size)) != TRUE) {
+  if((MgaInitDma(pScrn, prim_size)) != TRUE) {
     ErrorF("Failed to initialize dma engine\n");
     DRICloseScreen(pScreen);
     return FALSE;
   }
-   
+
   ErrorF("Initialized Dma Engine\n");
    
   if (!pMGADRIServer->irq) {
@@ -558,7 +638,7 @@ MGADRICloseScreen(ScreenPtr pScreen)
   MGAPtr pMGA = MGAPTR(pScrn);
   MGADRIServerPrivatePtr pMGADRIServer = pMGA->DRIServerInfo;
 
-  mgadrmCleanupDma(pScrn);
+  MgaCleanupDma(pScrn);
 
   if(pMGADRIServer->agp_map) {  
      ErrorF("Unmapped agp region\n");
@@ -617,15 +697,15 @@ Bool
 MGADRIFinishScreenInit(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  drm_mga_sarea_t *sPriv;
+  MGASAREAPtr sPriv;
   MGAPtr pMGA = MGAPTR(pScrn);
 
   if (!pMGA->pDRIInfo) return FALSE;
 
-  sPriv = (drm_mga_sarea_t *)DRIGetSAREAPrivate(pScreen);
+  sPriv = (MGASAREAPtr)DRIGetSAREAPrivate(pScreen);
   pMGA->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
 
-  xf86memset( sPriv, 0, sizeof(sPriv) );
+  xf86memset( sPriv, 0, sizeof(MGASAREARec) );
 
   return DRIFinishScreenInit(pScreen);
 }
@@ -640,7 +720,7 @@ void mgaGetQuiescence( ScrnInfoPtr pScrn )
    if (pMga->directRenderingEnabled) {
       MGAFBLayout *pLayout = &pMga->CurrentLayout;
 
-      mgadrmLockUpdate(pScrn, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH));	
+      MgaLockUpdate(pScrn, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH));	
 
       WAITFIFO(12);
       OUTREG(MGAREG_MACCESS, pMga->MAccess);

@@ -36,6 +36,7 @@
 
 #include "types.h"
 
+#include "drm.h"
 #include "mgacommon.h"
 #include "mm.h"
 #include "mgalog.h"
@@ -43,7 +44,6 @@
 #include "mgatex.h"
 #include "mgavb.h"
 
-#include "mga_drm_public.h"
 #include "mga_xmesa.h"
 
 
@@ -186,7 +186,7 @@ struct mga_context_t {
    GLuint numClipRects;		/* cliprects for the draw buffer */
    XF86DRIClipRectPtr pClipRects;
    XF86DRIClipRectRec draw_rect;
-   xf86drmClipRectRec scissor_rect;
+   drm_clip_rect_t scissor_rect;
    int scissor;
 
 

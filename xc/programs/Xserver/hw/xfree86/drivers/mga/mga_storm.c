@@ -35,7 +35,6 @@
 
 #ifdef XF86DRI
 #include "mga_dri.h"
-#include "mga_dripriv.h"
 #endif
 
 static void MGANAME(SubsequentScreenToScreenCopy)(ScrnInfoPtr pScrn,

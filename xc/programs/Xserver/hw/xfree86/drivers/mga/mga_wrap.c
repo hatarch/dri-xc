@@ -55,7 +55,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mga.h"
 #include "mga_macros.h"
 #include "mga_dri.h"
-#include "mga_dripriv.h"
 #include "mga_wrap.h"
 
 
@@ -86,7 +85,7 @@ static void MGABlockHandler(int screenNum,
 {
    ScreenPtr pScreen = screenInfo.screens[screenNum];
    DRIWrappedFuncsRec *pDRIWrap = DRIGetWrappedFuncs(pScreen);
-   drm_mga_sarea_t *sa = (drm_mga_sarea_t *)DRIGetSAREAPrivate( pScreen );
+   MGASAREAPtr sa = (MGASAREAPtr)DRIGetSAREAPrivate( pScreen );
 
    if (0) ErrorF("MGABlockHandler (out)\n");
 

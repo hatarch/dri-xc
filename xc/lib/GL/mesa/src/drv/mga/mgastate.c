@@ -17,7 +17,6 @@
 #include "mgatris.h"
 #include "mgaregs.h"
 #include "mgabuffers.h"
-#include "mga_drm_public.h"
 
 static void mgaUpdateZMode(const GLcontext *ctx)
 {

@@ -200,7 +200,7 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    { 	 
       int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, mmesa->numClipRects);
       XF86DRIClipRectRec *box = mmesa->pClipRects;	 
-      xf86drmClipRectRec *b = mmesa->sarea->boxes;
+      drm_clip_rect_t *b = mmesa->sarea->boxes;
       int n = 0;
 
       if (!all) {
@@ -226,7 +226,7 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 }
       } else {
 	 for ( ; i < nr ; i++) {
-	    *b++ = *(xf86drmClipRectRec *)&box[i];
+	    *b++ = *(drm_clip_rect_t *)&box[i];
 	    n++;
 	 }
       }
@@ -364,9 +364,9 @@ void mgaWaitAge( mgaContextPtr mmesa, int age  )
 }
 
 
-static int intersect_rect( xf86drmClipRectRec *out,
-			   xf86drmClipRectRec *a,
-			   xf86drmClipRectRec *b )
+static int intersect_rect( drm_clip_rect_t *out,
+			   drm_clip_rect_t *a,
+			   drm_clip_rect_t *b )
 {
    *out = *a;
    if (b->x1 > out->x1) out->x1 = b->x1;
@@ -389,7 +389,7 @@ static void age_mmesa( mgaContextPtr mmesa, int age )
 
 void mgaFlushVerticesLocked( mgaContextPtr mmesa )
 {
-   xf86drmClipRectRec *pbox = (xf86drmClipRectRec *)mmesa->pClipRects;
+   drm_clip_rect_t *pbox = (drm_clip_rect_t *)mmesa->pClipRects;
    int nbox = mmesa->numClipRects;
    drmBufPtr buffer = mmesa->vertex_dma_buffer;
    drm_mga_vertex_t vertex;
@@ -447,7 +447,7 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       for (i = 0 ; i < nbox ; )
       {
 	 int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, nbox);
-	 xf86drmClipRectRec *b = mmesa->sarea->boxes;
+	 drm_clip_rect_t *b = mmesa->sarea->boxes;
 
 	 if (mmesa->scissor) {
 	    mmesa->sarea->nbox = 0;	 

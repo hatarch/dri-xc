@@ -37,7 +37,7 @@ typedef struct i810_context_t *i810ContextPtr;
 
 #include "types.h"
 #include "i810_init.h"
-#include "i810_sarea.h"
+#include "drm.h"
 
 #include "i810tex.h"
 #include "i810vb.h"
@@ -166,8 +166,8 @@ struct i810_context_t {
 
    int poly_stipple;
 
-   xf86drmClipRectRec draw_rect;
-   xf86drmClipRectRec scissor_rect;
+   drm_clip_rect_t draw_rect;
+   drm_clip_rect_t scissor_rect;
 
    drmContext hHWContext;
    drmLock *driHwLock;

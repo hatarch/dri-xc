@@ -11,7 +11,6 @@
 #include "i810ioctl.h"
 
 #include "drm.h"
-#include "i810_drm_public.h"
 #include <sys/ioctl.h>
 
 static int _tot_used, _tot_size;
@@ -236,9 +235,9 @@ void i810FlushVertices( i810ContextPtr imesa )
 }
 
 
-static int intersect_rect( xf86drmClipRectRec *out,
-			    xf86drmClipRectRec *a,
-			    xf86drmClipRectRec *b )
+static int intersect_rect( drm_clip_rect_t *out,
+			    drm_clip_rect_t *a,
+			    drm_clip_rect_t *b )
 {
    *out = *a;
    if (b->x1 > out->x1) out->x1 = b->x1;
@@ -259,7 +258,7 @@ static void age_imesa( i810ContextPtr imesa, int age )
 
 void i810FlushVerticesLocked( i810ContextPtr imesa )
 {
-   xf86drmClipRectRec *pbox = (xf86drmClipRectRec *)imesa->pClipRects;
+   drm_clip_rect_t *pbox = (drm_clip_rect_t *)imesa->pClipRects;
    int nbox = imesa->numClipRects;
    drmBufPtr buffer = imesa->vertex_dma_buffer;
    drm_i810_vertex_t vertex;
@@ -314,7 +313,7 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
       for (i = 0 ; i < nbox ; )
       {
 	 int nr = MIN2(i + I810_NR_SAREA_CLIPRECTS, nbox);
-	 xf86drmClipRectRec *b = imesa->sarea->boxes;
+	 drm_clip_rect_t *b = imesa->sarea->boxes;
 
 	 if (imesa->scissor) {
 	    imesa->sarea->nbox = 0;
