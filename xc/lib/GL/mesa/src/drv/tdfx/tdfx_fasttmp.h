@@ -17,15 +17,19 @@
  * performance factor, and that multiple loops mean multiple cache
  * misses....
  */
+
 static void TAG(tdfx_setup_full)( struct vertex_buffer *VB,
 				  GLuint do_cliptest )
 {
    GLcontext *ctx = VB->ctx;
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(VB->ctx); 
    tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
    const GLfloat * const m = ctx->ModelProjectMatrix.m;
    GLuint start = VB->CopyStart;
    GLuint count = VB->Count;
 
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
+   
    gl_xform_points3_v16_general( TDFX_DRIVER_DATA(VB)->verts[start].f,
 				 m,
 				 VB->ObjPtr->start,
@@ -50,9 +54,14 @@ static void TAG(tdfx_setup_full)( struct vertex_buffer *VB,
       GLfloat *tex0_data = VB->TexCoordPtr[0]->start;
       GLfloat *tex1_data = VB->TexCoordPtr[1]->start;
 
-      GLuint color_stride = VB->ColorPtr->stride;
-      GLuint tex0_stride = VB->TexCoordPtr[0]->stride;
-      GLuint tex1_stride = VB->TexCoordPtr[1]->stride;
+      const GLuint color_stride = VB->ColorPtr->stride;
+      const GLuint tex0_stride = VB->TexCoordPtr[0]->stride;
+      const GLuint tex1_stride = VB->TexCoordPtr[1]->stride;
+
+      const GLfloat sScale0 = fxMesa->sScale0;
+      const GLfloat tScale0 = fxMesa->tScale0;
+      const GLfloat sScale1 = fxMesa->sScale1;
+      const GLfloat tScale1 = fxMesa->tScale1;
 
       GLfloat *f = fxVB->verts[start].f;
       GLfloat *end = f + (16 * (count - start));
@@ -78,36 +87,14 @@ static void TAG(tdfx_setup_full)( struct vertex_buffer *VB,
 #endif
 	 }
 	 if ( TYPE & TDFX_TEX0_BIT ) {
-#if defined (USE_X86_ASM)
-	    __asm__ (
-	    "movl (%%ecx), %%eax    \n"
-	    "movl %%eax, 24(%%edi)  \n"
-	    "movl 4(%%ecx), %%eax   \n"
-	    "movl %%eax, 28(%%edi)"
-	    :
-	    : "c" (tex0_data), "D" (f)
-	    : "%eax");
-#else
-	    *(unsigned int *)(f + CLIP_S0) = *(unsigned int *)tex0_data;
-	    *(unsigned int *)(f + CLIP_T0) = *(unsigned int *)(tex0_data+1);
-#endif
+	    f[CLIP_S0] = tex0_data[0] * sScale0 * f[3];
+	    f[CLIP_T0] = tex0_data[1] * tScale0 * f[3];
 	 }
 	 if ( TYPE & TDFX_TEX1_BIT ) {
 	    /* Hits a second cache line.
 	     */
-#if defined (USE_X86_ASM)
-	    __asm__ (
-	    "movl (%%esi), %%eax    \n"
-	    "movl %%eax, 32(%%edi)  \n"
-	    "movl 4(%%esi), %%eax   \n"
-	    "movl %%eax, 36(%%edi)"
-	    :
-	    : "S" (tex1_data), "D" (f)
-	    : "%eax");
-#else
-	    *(unsigned int *)(f + CLIP_S1) = *(unsigned int *)tex1_data;
-	    *(unsigned int *)(f + CLIP_T1) = *(unsigned int *)(tex1_data + 1);
-#endif
+	    f[CLIP_S1] = tex1_data[0] * sScale1 * f[3];
+	    f[CLIP_T1] = tex1_data[1] * tScale1 * f[3];
 	 }
 	 if ( TYPE & TDFX_RGBA_BIT ) color += color_stride;
 	 if ( TYPE & TDFX_TEX0_BIT ) STRIDE_F( tex0_data, tex0_stride );

@@ -81,7 +81,7 @@ do {									\
    tdfxContextPtr	fxMesa = TDFX_CONTEXT(ctx);			\
    const GLfloat	lwidth = ctx->Line.Width;			\
    const GLfloat	psize = ctx->Point.Size;			\
-   (void) lwidth; (void) psize; (void) vert;
+   (void) lwidth; (void) psize; (void) vert; (void) fxMesa;
 
 #define TAG(x) tdfx_##x##_smooth_direct
 #include "render_tmp.h"
@@ -130,7 +130,7 @@ do {									\
    tdfxContextPtr	fxMesa = TDFX_CONTEXT(ctx);			\
    const GLfloat	lwidth = ctx->Line.Width;			\
    const GLfloat	psize = ctx->Point.Size;			\
-   (void) lwidth; (void) psize; (void) vert;
+   (void) lwidth; (void) psize; (void) vert; (void) out; (void) fxMesa;
 
 #define POSTFIX								\
    fxVB->last_elt = next_elt;
@@ -564,6 +564,9 @@ void tdfxDDFastPath( struct vertex_buffer *VB )
    tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
    struct tdfx_fast_tab *tab = &fxFastTab[fxMesa->SetupIndex & VALID_SETUP];
    GLuint do_cliptest = 1;
+
+
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
    gl_prepare_arrays_cva( VB );   /* still need this */
 
