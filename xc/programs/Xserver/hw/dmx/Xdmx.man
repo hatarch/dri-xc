@@ -147,7 +147,7 @@ dw-list
 
 dw-list ::= [ dw-list ] | dw
 
-dw ::= display | wall
+dw ::= display | wall | value
 
 display ::=
 .B display
@@ -157,6 +157,11 @@ name [ dim ] [ offset ]
 wall ::=
 .B wall
 [ dim ] [ dim ] name-list
+.B ;
+
+value ::=
+.RB ( inputfrom | shadowfb )
+string
 .B ;
 
 name-list ::= [ name-list ] | name

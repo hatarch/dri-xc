@@ -58,6 +58,8 @@ WS              [[:blank:]]+
 virtual         return gettoken(T_VIRTUAL, yytext, yyleng);
 display         return gettoken(T_DISPLAY, yytext, yyleng);
 wall            return gettoken(T_WALL, yytext, yyleng);
+inputfrom       return gettoken(T_INPUTFROM, yytext, yyleng);
+shadowfb        return gettoken(T_SHADOWFB, yytext, yyleng);
 {dimension}     return getdimension(T_DIMENSION, yytext, yyleng);
 {offset}        return getdimension(T_OFFSET, yytext+1, yyleng-1);
 {origin}        return getdimension(T_ORIGIN, yytext+1, yyleng-1);
@@ -88,9 +90,11 @@ void yyerror(const char *message)
         { "`T_VIRTUAL'",      "\"virtual\"" },
         { "`T_DISPLAY'",      "\"display\"" },
         { "`T_WALL'",         "\"wall\"" },
+        { "`T_INPUTFROM'",    "\"inputfrom\"" },
+        { "`T_SHADOWFB'",     "\"shadowfb\"" },
         { "`T_DIMENSION'",    "dimension (e.g., 2x2 or 1024x768)" },
-        { "`T_OFFSET'",       "offset (e.g., +10-10)" },
-        { "`T_ORIGIN'",       "origin (e.g., @1280x1024)" },
+        { "`T_OFFSET'",       "display offset (e.g., +10-10)" },
+        { "`T_ORIGIN'",       "tile origin (e.g., @1280x1024)" },
         { "`T_STRING'",       "string" },
         { "`T_COMMENT'",      "comment (e.g., #...)" },
         { "`T_LINE_COMMENT'", "comment (e.g., #...)" },

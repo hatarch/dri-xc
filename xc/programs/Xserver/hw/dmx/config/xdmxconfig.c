@@ -1038,6 +1038,8 @@ int main(int argc, char **argv)
     if (dmxConfigFilename) dmxConfigReadFile();
     
     XtRealizeWidget(toplevel);
+    dmxConfigCopystrings();
+    dmxConfigSetupCnamemenu();
     XtAppMainLoop(appContext);
     return 0;
 }

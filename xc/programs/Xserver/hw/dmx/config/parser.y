@@ -54,6 +54,7 @@ DMXConfigEntryPtr dmxConfigEntry = NULL;
     DMXConfigPairPtr       pair;
     DMXConfigDisplayPtr    display;
     DMXConfigWallPtr       wall;
+    DMXConfigValuePtr      value;
     DMXConfigCommentPtr    comment;
     DMXConfigSubPtr        subentry;
     DMXConfigVirtualPtr    virtual;
@@ -61,16 +62,17 @@ DMXConfigEntryPtr dmxConfigEntry = NULL;
 }
 
 				/* Terminals */
-%token <token>   '{' '}' ';' T_VIRTUAL T_DISPLAY T_WALL
+%token <token>   '{' '}' ';' T_VIRTUAL T_DISPLAY T_WALL T_INPUTFROM T_SHADOWFB
 %token <string>  T_STRING
 %token <pair>    T_DIMENSION T_OFFSET T_ORIGIN
 %token <comment> T_COMMENT T_LINE_COMMENT
 
                                 /* Non-termials */
-%type  <token>    Display Wall Terminal Open Close
+%type  <token>    Display Wall InputFrom ShadowFb Terminal Open Close
 %type  <string>   NameList Name
 %type  <pair>     Dimension Offset Origin
 %type  <display>  DisplayEntry
+%type  <value>    ValueEntry
 %type  <subentry> SubList Sub
 %type  <wall>     WallEntry
 %type  <virtual>  Virtual
@@ -106,7 +108,12 @@ SubList : Sub
 Sub : T_LINE_COMMENT { $$ = dmxConfigSubComment($1); }
     | DisplayEntry   { $$ = dmxConfigSubDisplay($1); }
     | WallEntry      { $$ = dmxConfigSubWall($1); }
+    | ValueEntry     { $$ = dmxConfigSubValue($1); }
     ;
+
+ValueEntry : InputFrom Name Terminal { $$ = dmxConfigCreateValue($1, $2, $3); }
+           | ShadowFb Name Terminal  { $$ = dmxConfigCreateValue($1, $2, $3); }
+           ;
 
 DisplayEntry : Display Name Dimension Offset Origin Terminal
                { $$ = dmxConfigCreateDisplay($1, $2, $3, $4, $5, $6); }
@@ -159,6 +166,14 @@ WallEntry : Wall Dimension Dimension NameList Terminal
 Display : T_DISPLAY
         | T_DISPLAY T_COMMENT { $$ = $1; $$->comment = $2->comment; }
         ;
+
+InputFrom : T_INPUTFROM
+          | T_INPUTFROM T_COMMENT { $$ = $1; $$->comment = $2->comment; }
+          ;
+
+ShadowFb : T_SHADOWFB
+         | T_SHADOWFB T_COMMENT { $$ = $1; $$->comment = $2->comment; }
+         ;
 
 Name : T_STRING
      | T_STRING T_COMMENT { $$ = $1; $$->comment = $2->comment; }

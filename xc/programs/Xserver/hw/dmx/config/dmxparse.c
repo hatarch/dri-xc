@@ -265,10 +265,36 @@ void dmxConfigFreeWall(DMXConfigWallPtr p)
     dmxConfigFree(p);
 }
 
+DMXConfigValuePtr dmxConfigCreateValue(DMXConfigTokenPtr pStart,
+                                       DMXConfigStringPtr pValue,
+                                       DMXConfigTokenPtr pEnd)
+{
+    DMXConfigValuePtr value = dmxConfigAlloc(sizeof(*value));
+
+    value->start   = pStart;
+    value->value   = pValue;
+    value->end     = pEnd;
+
+    value->token   = pStart ? pStart->token : 0;
+    value->string  = pValue ? pValue->string : NULL;
+
+    return value;
+}
+
+void dmxConfigFreeValue(DMXConfigValuePtr p)
+{
+    if (!p) return;
+    dmxConfigFreeToken(p->start);
+    dmxConfigFreeString(p->value);
+    dmxConfigFreeToken(p->end);
+    dmxConfigFree(p);
+}
+
 DMXConfigSubPtr dmxConfigCreateSub(DMXConfigType type,
                                    DMXConfigCommentPtr comment,
                                    DMXConfigDisplayPtr display,
-                                   DMXConfigWallPtr wall)
+                                   DMXConfigWallPtr wall,
+                                   DMXConfigValuePtr value)
 {
     DMXConfigSubPtr pSub = dmxConfigAlloc(sizeof(*pSub));
     pSub->type = type;
@@ -276,6 +302,7 @@ DMXConfigSubPtr dmxConfigCreateSub(DMXConfigType type,
     case dmxConfigComment: pSub->comment = comment;                     break;
     case dmxConfigDisplay: pSub->display = display;                     break;
     case dmxConfigWall:    pSub->wall    = wall;                        break;
+    case dmxConfigValue:   pSub->value   = value;                       break;
     default: dmxConfigLog("Type %d not supported in subentry\n", type); break;
     }
     return pSub;
@@ -290,6 +317,7 @@ void dmxConfigFreeSub(DMXConfigSubPtr sub)
         case dmxConfigComment: dmxConfigFreeComment(pt->comment); break;
         case dmxConfigDisplay: dmxConfigFreeDisplay(pt->display); break;
         case dmxConfigWall:    dmxConfigFreeWall(pt->wall);       break;
+        case dmxConfigValue:   dmxConfigFreeValue(pt->value);     break;
         default:
             dmxConfigLog("Type %d not supported in subentry\n", pt->type);
             break;
@@ -300,17 +328,22 @@ void dmxConfigFreeSub(DMXConfigSubPtr sub)
 
 DMXConfigSubPtr dmxConfigSubComment(DMXConfigCommentPtr comment)
 {
-    return dmxConfigCreateSub(dmxConfigComment, comment, NULL, NULL);
+    return dmxConfigCreateSub(dmxConfigComment, comment, NULL, NULL, NULL);
 }
 
 DMXConfigSubPtr dmxConfigSubDisplay(DMXConfigDisplayPtr display)
 {
-    return dmxConfigCreateSub(dmxConfigDisplay, NULL, display, NULL);
+    return dmxConfigCreateSub(dmxConfigDisplay, NULL, display, NULL, NULL);
 }
 
 DMXConfigSubPtr dmxConfigSubWall(DMXConfigWallPtr wall)
 {
-    return dmxConfigCreateSub(dmxConfigWall, NULL, NULL, wall);
+    return dmxConfigCreateSub(dmxConfigWall, NULL, NULL, wall, NULL);
+}
+
+DMXConfigSubPtr dmxConfigSubValue(DMXConfigValuePtr value)
+{
+    return dmxConfigCreateSub(dmxConfigValue, NULL, NULL, NULL, value);
 }
 
 extern DMXConfigSubPtr dmxConfigAddSub(DMXConfigSubPtr head,

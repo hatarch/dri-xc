@@ -141,6 +141,18 @@ static void dmxConfigPrintToken(DMXConfigTokenPtr p)
         dmxConfigPushState(4, 12, 16);
         dmxConfigOutput(0, 0, p->comment, "display");
         break;
+    case T_WALL:
+        dmxConfigPushState(4, 12, 16);
+        dmxConfigOutput(0, 0, p->comment, "wall");
+        break;
+    case T_INPUTFROM:
+        dmxConfigPushState(4, 12, 16);
+        dmxConfigOutput(0, 0, p->comment, "inputfrom");
+        break;
+    case T_SHADOWFB:
+        dmxConfigPushState(4, 12, 16);
+        dmxConfigOutput(0, 0, p->comment, "shadowfb");
+        break;
     case ';':
         dmxConfigOutput(0, 1, p->comment, ";");
         dmxConfigPopState();
@@ -249,6 +261,22 @@ static void dmxConfigPrintWall(DMXConfigWallPtr p)
     dmxConfigPrintToken(p->end);
 }
 
+static void dmxConfigPrintValue(DMXConfigValuePtr p)
+{
+    DMXConfigToken  dummyStart  = { T_INPUTFROM, 0, NULL };
+    DMXConfigString dummyValue  = { T_STRING, 0, NULL, NULL, NULL };
+    DMXConfigToken  dummyEnd    = { ';', 0, NULL };
+
+    if (p->start )  p->start->token   = p->token;
+    else            dummyStart.token  = p->token;
+    if (p->value)   p->value->string  = p->string;
+    else            dummyValue.string = p->string;
+
+    dmxConfigPrintToken(p->start ? p->start : &dummyStart);
+    dmxConfigPrintString(p->value ? p->value : &dummyValue);
+    dmxConfigPrintToken(p->end ? p->end : &dummyEnd);
+}
+
 static void dmxConfigPrintSub(DMXConfigSubPtr p)
 {
     DMXConfigSubPtr pt;
@@ -259,6 +287,7 @@ static void dmxConfigPrintSub(DMXConfigSubPtr p)
         case dmxConfigComment: dmxConfigPrintComment(pt->comment); break;
         case dmxConfigDisplay: dmxConfigPrintDisplay(pt->display); break;
         case dmxConfigWall:    dmxConfigPrintWall(pt->wall);       break;
+        case dmxConfigValue:   dmxConfigPrintValue(pt->value);     break;
         default:
             dmxConfigLog("dmxConfigPrintSub:"
                          " cannot handle type %d in subentry\n", pt->type);

@@ -38,6 +38,7 @@
 #include "dmxparse.h"
 #include "dmxlog.h"
 #include "dmxcb.h"
+#include "parser.h"
 
 typedef struct DMXConfigListStruct {
     const char                 *name;
@@ -225,6 +226,23 @@ static void dmxConfigCopyFromWall(DMXConfigWallPtr w)
     }
 }
 
+static void dmxConfigCopyFromValue(DMXConfigValuePtr v)
+{
+    switch (v->token) {
+    case T_INPUTFROM: dmxConfigAddInput(v->string);            break;
+    case T_SHADOWFB:
+        if (!strcasecmp(v->string, "t")
+            || strcasecmp(v->string, "true")
+            || strcasecmp(v->string, "on")
+            || strtol(v->string, NULL, 0)) dmxShadowFB = TRUE;
+        else
+            dmxShadowFB = FALSE;
+        break;
+    default:
+        dmxLog(dmxFatal, "dmxConfigCopyFromValue: unknown value\n");
+    }
+}
+
 static void dmxConfigCopyData(DMXConfigVirtualPtr v)
 {
     DMXConfigSubPtr sub;
@@ -234,9 +252,10 @@ static void dmxConfigCopyData(DMXConfigVirtualPtr v)
         switch (sub->type) {
         case dmxConfigDisplay: dmxConfigCopyFromDisplay(sub->display); break;
         case dmxConfigWall:    dmxConfigCopyFromWall(sub->wall);       break;
+        case dmxConfigValue:   dmxConfigCopyFromValue(sub->value);     break;
         default:
             dmxLog(dmxFatal,
-                   "dmxConfigCopyData: neither a display nor a wall\n");
+                   "dmxConfigCopyData: not a display, wall, or value\n");
         }
     }
 }
