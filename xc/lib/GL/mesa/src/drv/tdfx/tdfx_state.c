@@ -17,6 +17,7 @@
 #include "tdfx_state.h"
 #include "tdfx_vb.h"
 #include "tdfx_tex.h"
+#include "tdfx_texman.h"
 #include "tdfx_tris.h"
 #include "tdfx_render.h"
 
@@ -188,6 +189,7 @@ static void tdfxUpdateAlphaMode( GLcontext *ctx )
 	 break;
       }
    } else {
+      /* blend disabled */
       srcRGB = GR_BLEND_ONE;
       dstRGB = GR_BLEND_ZERO;
       srcA = GR_BLEND_ONE;
@@ -494,7 +496,8 @@ static void tdfxUpdateCull( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GrCullMode_t mode;
 
-   if ( ctx->Polygon.CullFlag && ctx->PB->primitive == GL_POLYGON ) {
+   /* XXX Gareth, had to remove PB->primitive check (texcyl demo) */
+   if ( ctx->Polygon.CullFlag /*&& ctx->PB->primitive == GL_POLYGON */ ) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
 	 if ( ctx->Polygon.FrontFace == GL_CCW ) {
@@ -664,6 +667,98 @@ static void tdfxDDNearFar( GLcontext *ctx, GLfloat nearVal, GLfloat farVal )
 static void tdfxUpdateTextureState( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+
+   /* have to: make bound texture resident, setup Glide tex source,
+    * set glide texture color combiners
+    */
+
+   if (ctx->Texture.ReallyEnabled == TEXTURE0_2D ||
+       ctx->Texture.ReallyEnabled == TEXTURE1_2D ||
+       ctx->Texture.ReallyEnabled == (TEXTURE0_2D | TEXTURE1_2D)) {
+      GLint u;
+      GrCombineLocal_t localc, locala;
+
+      if (1 /*iteratedRGBA*/)
+         localc = locala = GR_COMBINE_LOCAL_ITERATED;
+      else
+         localc = locala = GR_COMBINE_LOCAL_CONSTANT;
+
+
+      for (u = 0; u < ctx->Const.MaxTextureUnits; u++) {
+         if (ctx->Texture.Unit[u].ReallyEnabled) {
+            struct gl_texture_object *tObj = ctx->Texture.Unit[u].CurrentD[2];
+            tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
+            GLenum baseFormat;
+
+            if (!ti->isInTM) {
+               if (!ti->validated)
+                  tdfxTexValidate(ctx, tObj);
+               tdfxTMMoveInTM(fxMesa, tObj, TDFX_TMU0);
+            }
+
+            baseFormat = tObj->Image[tObj->BaseLevel]->Format;
+
+            switch (ctx->Texture.Unit[u].EnvMode) {
+            case GL_DECAL:
+               fxMesa->AlphaCombine.Function = GR_COMBINE_FUNCTION_LOCAL;
+               fxMesa->AlphaCombine.Factor = GR_COMBINE_FACTOR_NONE;
+               fxMesa->AlphaCombine.Local = locala;
+               fxMesa->AlphaCombine.Other = GR_COMBINE_OTHER_NONE;
+               fxMesa->AlphaCombine.Invert = FXFALSE;
+               fxMesa->ColorCombine.Function = GR_COMBINE_FUNCTION_BLEND;
+               fxMesa->ColorCombine.Factor = GR_COMBINE_FACTOR_TEXTURE_ALPHA;
+               fxMesa->ColorCombine.Local = localc;
+               fxMesa->ColorCombine.Other = GR_COMBINE_OTHER_TEXTURE;
+               fxMesa->ColorCombine.Invert = FXFALSE;
+               break;
+            case GL_MODULATE:
+               fxMesa->AlphaCombine.Function = GR_COMBINE_FUNCTION_SCALE_OTHER;
+               fxMesa->AlphaCombine.Factor = GR_COMBINE_FACTOR_LOCAL;
+               fxMesa->AlphaCombine.Local = locala;
+               fxMesa->AlphaCombine.Other = GR_COMBINE_OTHER_TEXTURE;
+               fxMesa->AlphaCombine.Invert =FXFALSE;
+               if (baseFormat == GL_ALPHA) {
+                  fxMesa->ColorCombine.Function = GR_COMBINE_FUNCTION_LOCAL,
+                  fxMesa->ColorCombine.Factor = GR_COMBINE_FACTOR_NONE,
+                  fxMesa->ColorCombine.Local = localc;
+                  fxMesa->ColorCombine.Other = GR_COMBINE_OTHER_NONE;
+                  fxMesa->ColorCombine.Invert = FXFALSE;
+               }
+               else {
+                  fxMesa->ColorCombine.Function = GR_COMBINE_FUNCTION_SCALE_OTHER,
+                  fxMesa->ColorCombine.Factor = GR_COMBINE_FACTOR_LOCAL,
+                  fxMesa->ColorCombine.Local = localc;
+                  fxMesa->ColorCombine.Other = GR_COMBINE_OTHER_TEXTURE;
+                  fxMesa->ColorCombine.Invert = FXFALSE;
+               }
+               break;
+            default:
+               printf("unexpected env\n");
+            }
+         }
+      }
+
+      fxMesa->dirty |= TDFX_UPLOAD_COLOR_COMBINE;
+      fxMesa->dirty |= TDFX_UPLOAD_ALPHA_COMBINE;
+
+      /* setup color/alpha combine params */
+      fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
+   }
+   else {
+      /* disable hw texture */
+      fxMesa->ColorCombine.Function = GR_COMBINE_FUNCTION_LOCAL;
+      fxMesa->ColorCombine.Factor = GR_COMBINE_FACTOR_NONE;
+      fxMesa->ColorCombine.Local = GR_COMBINE_LOCAL_ITERATED;
+      fxMesa->ColorCombine.Other = GR_COMBINE_OTHER_NONE;
+      fxMesa->ColorCombine.Invert = FXFALSE;
+      fxMesa->AlphaCombine.Function = GR_COMBINE_FUNCTION_LOCAL;
+      fxMesa->AlphaCombine.Factor = GR_COMBINE_FACTOR_NONE;
+      fxMesa->AlphaCombine.Local = GR_COMBINE_LOCAL_ITERATED;
+      fxMesa->AlphaCombine.Other = GR_COMBINE_OTHER_NONE;
+      fxMesa->AlphaCombine.Invert = FXFALSE;
+      fxMesa->dirty |= TDFX_UPLOAD_COLOR_COMBINE;
+      fxMesa->dirty |= TDFX_UPLOAD_ALPHA_COMBINE;
+   }
 
 #if 0
    /* from MGA driver */

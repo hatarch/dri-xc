@@ -249,7 +249,8 @@ typedef struct {
    volatile int fifoOwner;
    volatile int ctxOwner;
    volatile int texOwner;
-} TDFXSAREAPriv;
+}
+TDFXSAREAPriv;
 
 
 typedef struct {
@@ -268,7 +269,8 @@ typedef struct {
 typedef struct mem_range {
    struct mem_range *next;
    FxU32 startAddr, endAddr;
-} tdfxMemRange;
+}
+tdfxMemRange;
 
 
 typedef struct {

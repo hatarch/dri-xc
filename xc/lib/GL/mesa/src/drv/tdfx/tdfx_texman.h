@@ -11,8 +11,6 @@
 #ifndef __TDFX_TEXMAN_H__
 #define __TDFX_TEXMAN_H__
 
-#ifdef GLX_DIRECT_RENDERING
-
 extern void tdfxTMInit( tdfxContextPtr fxMesa );
 
 extern void tdfxTMClose( tdfxContextPtr fxMesa );
@@ -52,5 +50,5 @@ extern void tdfxTMRestoreTextures_NoLock( tdfxContextPtr fxMesa );
       UNLOCK_HARDWARE( fxMesa );				\
    } while (0)
 
-#endif
+
 #endif

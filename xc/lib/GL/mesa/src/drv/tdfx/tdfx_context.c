@@ -371,10 +371,10 @@ GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
     */
    FX_grColorMaskv( fxMesa->glCtx, true4 );
 
+   tdfxTMInit( fxMesa );
+
    LOCK_HARDWARE( fxMesa );
-#if 0
-   tdfxTMInitLocked( fxMesa );
-#endif
+
 
    grGet( GR_ZDEPTH_MIN_MAX, 2 * sizeof(FxI32), result );
    fxMesa->Depth.Clear = result[0];
@@ -425,6 +425,7 @@ GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
    return GL_TRUE;
 }
 
+
 void tdfxDestroyContext( tdfxContextPtr fxMesa )
 {
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
@@ -432,6 +433,8 @@ void tdfxDestroyContext( tdfxContextPtr fxMesa )
    }
 
    if ( fxMesa ) {
+      tdfxTMClose(fxMesa);  /* free texture memory */
+
       XFree( fxMesa );
    }
 }
