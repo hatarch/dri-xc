@@ -18,9 +18,12 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 COMPATSRC = xf86drmCompat.c
 COMPATOBJ = xf86drmCompat.o
 OS_SUBDIR = freebsd
-#endif
-#if defined(NetBSDArchitecture)
+#elif defined(NetBSDArchitecture)
 OS_SUBDIR = netbsd
+#elif defined(OpenBSDArchitecture)
+OS_SUBDIR = openbsd
+#else
+OS_SUBDIR = extensions
 #endif
 
  SRCS = xf86drm.c \
