@@ -113,6 +113,7 @@ static void r128PrintRenderState( const char *msg, GLuint state )
 #define TAG(x) x##_twoside_offset_flat
 #include "r128_tritmp.h"
 
+
 /* Initialize the table of points, line and triangle drawing functions */
 void r128DDTriangleFuncsInit( void )
 {

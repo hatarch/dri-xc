@@ -40,8 +40,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_dd.h"
 
 #include "extensions.h"
+#if defined(USE_X86_ASM) || defined(USE_3DNOW_ASM) || defined(USE_KATMAI_ASM)
+#include "X86/common_x86asm.h"
+#endif
 
-#define R128_DATE	"20001016"
+#define R128_DATE	"20001019"
 
 /* Return the current color buffer size */
 static void r128DDGetBufferSize( GLcontext *ctx,
@@ -57,23 +60,56 @@ static void r128DDGetBufferSize( GLcontext *ctx,
 static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+   static GLubyte buffer[128];
 
    switch ( name ) {
    case GL_VENDOR:
       return "VA Linux Systems, Inc.";
 
    case GL_RENDERER:
-      if ( R128_IS_PLAIN( r128ctx ) ) {
-	 return "Mesa DRI Rage128 " R128_DATE;
-      }
+      sprintf( buffer, "Mesa DRI Rage128 " R128_DATE );
+
+      /* Append any chipset-specific information.
+       */
       if ( R128_IS_PRO( r128ctx ) ) {
-	 return "Mesa DRI Rage128 " R128_DATE " (Rage 128 Pro)";
+	 strncat( buffer, " Pro", 4 );
       }
       if ( R128_IS_MOBILITY( r128ctx ) ) {
-	 return "Mesa DRI Rage128 " R128_DATE " (Rage Mobility M3)";
+	 strncat( buffer, " M3", 3 );
       }
-      /* Default to standard Rage 128 */
-      return "Mesa DRI Rage128 " R128_DATE " (Unknown)";
+
+      /* Append any AGP-specific information.
+       */
+      switch ( r128ctx->r128Screen->AGPMode ) {
+      case 1:
+	 strncat( buffer, " AGP 1X", 7 );
+	 break;
+      case 2:
+	 strncat( buffer, " AGP 2X", 7 );
+	 break;
+      case 4:
+	 strncat( buffer, " AGP 4X", 7 );
+	 break;
+      }
+
+      /* Append any CPU-specific information.
+       */
+#ifdef USE_X86_ASM
+      if ( gl_x86_cpu_features & GL_CPU_AnyX86 ) {
+	 strncat( buffer, " x86", 4 );
+      }
+#endif
+#ifdef USE_3DNOW_ASM
+      if ( gl_x86_cpu_features & GL_CPU_3Dnow ) {
+	 strncat( buffer, "/3DNow!", 7 );
+      }
+#endif
+#ifdef USE_KATMAI_ASM
+      if ( gl_x86_cpu_features & GL_CPU_Katmai ) {
+	 strncat( buffer, "/SSE", 4 );
+      }
+#endif
+      return buffer;
 
    default:
       return NULL;

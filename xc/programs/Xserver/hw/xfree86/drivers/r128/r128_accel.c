@@ -253,8 +253,24 @@ void R128WaitForIdle(ScrnInfoPtr pScrn)
 static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
 {
     R128InfoPtr info = R128PTR(pScrn);
+    int ret;
+    int i = 0;
 
-    drmR128WaitForIdleCCE(info->drmFD);
+    for (;;) {
+	do {
+	    ret = drmR128WaitForIdleCCE(info->drmFD);
+	} while ((ret == -EBUSY) && (i++ < R128_TIMEOUT));
+
+	if (ret == 0) return;
+
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		   "Idle timed out, resetting engine...\n");
+	R128EngineReset(pScrn);
+
+	/* Always restart the engine when doing CCE 2D acceleration.
+	 */
+	drmR128StartCCE(info->drmFD);
+    }
 }
 #endif
 

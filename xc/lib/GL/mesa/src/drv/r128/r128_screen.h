@@ -83,6 +83,7 @@ typedef struct {
 
     int			chipset;
     int                 IsPCI;		/* Current card is a PCI card */
+    int                 AGPMode;
 
     int                 CCEMode;	/* CCE mode that server/clients use */
     int                 CCEFifoSize;	/* Size of the CCE command FIFO */

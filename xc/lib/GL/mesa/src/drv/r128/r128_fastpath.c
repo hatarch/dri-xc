@@ -59,6 +59,7 @@ struct r128_fast_tab {
 #define LINE(x,y)  r128_draw_line( r128ctx, &vert[x], &vert[y], lwidth )
 #define TRI(x,y,z) r128_draw_triangle( r128ctx, &vert[x], &vert[y], &vert[z] )
 
+
 /* Direct, and no clipping required.  The clip funcs have not been
   written yet, so this is only useful for the fast path. */
 #define RENDER_POINTS(start, count)					\
@@ -221,12 +222,12 @@ static __inline void r128_tri_clip( GLuint **p_elts,
    inlist[0] = elts;
    inlist[1] = vlist2;
 
-   CLIP(-,0,CLIP_RIGHT_BIT);
-   CLIP(+,0,CLIP_LEFT_BIT);
-   CLIP(-,1,CLIP_TOP_BIT);
-   CLIP(+,1,CLIP_BOTTOM_BIT);
-   CLIP(-,2,CLIP_FAR_BIT);
-   CLIP(+,2,CLIP_NEAR_BIT);
+   CLIP( -, 0, CLIP_RIGHT_BIT );
+   CLIP( +, 0, CLIP_LEFT_BIT );
+   CLIP( -, 1, CLIP_TOP_BIT );
+   CLIP( +, 1, CLIP_BOTTOM_BIT );
+   CLIP( -, 2, CLIP_FAR_BIT );
+   CLIP( +, 2, CLIP_NEAR_BIT );
 
    /* Convert the planar polygon to a list of triangles */
    out = inlist[in];
@@ -255,12 +256,12 @@ static __inline void r128_line_clip( GLuint **p_elts,
    GLfloat *J = verts[elts[1]].f;
    GLuint next_vert = *p_next_vert;
 
-   LINE_CLIP(1,0,0,-1,CLIP_LEFT_BIT);
-   LINE_CLIP(-1,0,0,1,CLIP_RIGHT_BIT);
-   LINE_CLIP(0,1,0,-1,CLIP_TOP_BIT);
-   LINE_CLIP(0,-1,0,1,CLIP_BOTTOM_BIT);
-   LINE_CLIP(0,0,1,-1,CLIP_FAR_BIT);
-   LINE_CLIP(0,0,-1,1,CLIP_NEAR_BIT);
+   LINE_CLIP( 1, 0, 0, -1, CLIP_LEFT_BIT );
+   LINE_CLIP( -1, 0, 0, 1, CLIP_RIGHT_BIT );
+   LINE_CLIP( 0, 1, 0, -1, CLIP_TOP_BIT );
+   LINE_CLIP( 0, -1, 0, 1, CLIP_BOTTOM_BIT );
+   LINE_CLIP( 0, 0, 1, -1, CLIP_FAR_BIT );
+   LINE_CLIP( 0, 0, -1, 1, CLIP_NEAR_BIT );
 
    *p_next_vert = next_vert;
    *p_elts += 2;
@@ -400,7 +401,7 @@ do {									 \
 
 
 /* Render elements directly from original list of vertices. */
-static void r128_render_elements_direct(struct vertex_buffer *VB)
+static void r128_render_elements_direct( struct vertex_buffer *VB )
 {
    GLcontext		*ctx = VB->ctx;
    r128ContextPtr	r128ctx = R128_CONTEXT(ctx);

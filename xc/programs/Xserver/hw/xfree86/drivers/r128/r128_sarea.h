@@ -60,6 +60,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_BACK	0x2
 #define R128_DEPTH	0x4
 
+/* Vertex/indirect buffer size
+ */
+#define R128_BUFFER_SIZE		16384
+
 /* Keep these small for testing.
  */
 #define R128_NR_SAREA_CLIPRECTS		12
@@ -75,10 +79,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define R128_NR_CONTEXT_REGS		12
 #define R128_TEX_MAXLEVELS		11
-
-/* Vertex/indirect buffer size
- */
-#define R128_BUFFER_SIZE		16384
 
 #endif /* __R128_SAREA_DEFINES__ */
 

@@ -44,7 +44,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "enums.h"
 #include "mem.h"
 
-#define R128_BLIT_BUFFER_SHIFT		13
+#define R128_BLIT_BUFFER_SHIFT		11
 
 
 static void r128SetTexWrap(r128TexObjPtr t, GLenum srwap, GLenum twrap);
@@ -413,13 +413,12 @@ void r128AgeTextures(r128ContextPtr r128ctx, int heap)
 }
 
 /* Convert a block of Mesa-formatted texture to an 8bpp hardware format */
-static void r128ConvertTexture8bpp( r128ContextPtr r128ctx,
+static void r128ConvertTexture8bpp( CARD32 *dst,
 				    struct gl_texture_image *image,
 				    int x, int y, int width, int height,
 				    int pitch )
 {
    CARD8 *src;
-   CARD32 pix;
    int i, j;
 
    switch ( image->Format ) {
@@ -427,11 +426,10 @@ static void r128ConvertTexture8bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
 	 for ( j = width >> 2 ; j ; j-- ) {
-	    pix = ((R128PACKCOLOR332( src[0], src[1], src[2] )) |
-		   (R128PACKCOLOR332( src[3], src[4], src[5] ) << 8) |
-		   (R128PACKCOLOR332( src[6], src[7], src[8] ) << 16) |
-		   (R128PACKCOLOR332( src[9], src[10], src[11] ) << 24));
-	    R128CCE( pix );
+	    *dst++= ((R128PACKCOLOR332( src[0], src[1], src[2] )) |
+		     (R128PACKCOLOR332( src[3], src[4], src[5] ) << 8) |
+		     (R128PACKCOLOR332( src[6], src[7], src[8] ) << 16) |
+		     (R128PACKCOLOR332( src[9], src[10], src[11] ) << 24));
 	    src += 12;
 	 }
       }
@@ -444,8 +442,7 @@ static void r128ConvertTexture8bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width >> 2 ; j ; j-- ) {
-	    pix = src[0] | (src[1] << 8) | (src[2] << 16) | (src[3] << 24);
-	    R128CCE( pix );
+	    *dst++ = src[0] | (src[1] << 8) | (src[2] << 16) | (src[3] << 24);
 	    src += 4;
 	 }
       }
@@ -459,13 +456,12 @@ static void r128ConvertTexture8bpp( r128ContextPtr r128ctx,
 }
 
 /* Convert a block of Mesa-formatted texture to a 16bpp hardware format */
-static void r128ConvertTexture16bpp( r128ContextPtr r128ctx,
+static void r128ConvertTexture16bpp( CARD32 *dst,
 				     struct gl_texture_image *image,
 				     int x, int y, int width, int height,
 				     int pitch )
 {
    CARD8 *src;
-   CARD32 pix;
    int i, j;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
@@ -479,9 +475,8 @@ static void r128ConvertTexture16bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
 	 for ( j = width >> 1 ; j ; j-- ) {
-	    pix = ((R128PACKCOLOR565( src[0], src[1], src[2] )) |
-		   (R128PACKCOLOR565( src[3], src[4], src[5] ) << 16));
-	    R128CCE( pix );
+	    *dst++ = ((R128PACKCOLOR565( src[0], src[1], src[2] )) |
+		      (R128PACKCOLOR565( src[3], src[4], src[5] ) << 16));
 	    src += 6;
 	 }
       }
@@ -491,9 +486,8 @@ static void r128ConvertTexture16bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
 	 for ( j = width >> 1 ; j ; j-- ) {
-	    pix = ((R128PACKCOLOR4444( src[0], src[1], src[2], src[3] )) |
-		   (R128PACKCOLOR4444( src[4], src[5], src[6], src[7] )<<16));
-	    R128CCE( pix );
+	    *dst++ = ((R128PACKCOLOR4444( src[0], src[1], src[2], src[3] )) |
+		      (R128PACKCOLOR4444( src[4], src[5], src[6], src[7] ) << 16));
 	    src += 8;
 	 }
       }
@@ -503,9 +497,8 @@ static void r128ConvertTexture16bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width >> 1 ; j ; j-- ) {
-	    pix = ((R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[0] )) |
-		   (R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[1] ) << 16));
-	    R128CCE( pix );
+	    *dst++ = ((R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[0] )) |
+		      (R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[1] ) << 16));
 	    src += 2;
 	 }
       }
@@ -515,9 +508,8 @@ static void r128ConvertTexture16bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width >> 1 ; j ; j-- ) {
-	    pix = ((R128PACKCOLOR1555( src[0], src[0], src[0], 0xff )) |
-		   (R128PACKCOLOR1555( src[1], src[1], src[1], 0xff ) << 16));
-	    R128CCE( pix );
+	    *dst++ = ((R128PACKCOLOR1555( src[0], src[0], src[0], 0xff )) |
+		      (R128PACKCOLOR1555( src[1], src[1], src[1], 0xff ) << 16));
 	    src += 2;
 	 }
       }
@@ -527,9 +519,8 @@ static void r128ConvertTexture16bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
 	 for ( j = width >> 1 ; j ; j-- ) {
-	    pix = ((R128PACKCOLOR4444( src[0], src[0], src[0], src[1] )) |
-		   (R128PACKCOLOR4444( src[2], src[2], src[2], src[3] )<<16));
-	    R128CCE( pix );
+	    *dst++ = ((R128PACKCOLOR4444( src[0], src[0], src[0], src[1] )) |
+		      (R128PACKCOLOR4444( src[2], src[2], src[2], src[3] ) << 16));
 	    src += 4;
 	 }
       }
@@ -539,9 +530,8 @@ static void r128ConvertTexture16bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width >> 1 ; j ; j-- ) {
-	    pix = ((R128PACKCOLOR4444( src[0], src[0], src[0], src[0] )) |
-		   (R128PACKCOLOR4444( src[1], src[1], src[1], src[1] )<<16));
-	    R128CCE( pix );
+	    *dst++ = ((R128PACKCOLOR4444( src[0], src[0], src[0], src[0] )) |
+		      (R128PACKCOLOR4444( src[1], src[1], src[1], src[1] ) << 16));
 	    src += 2;
 	 }
       }
@@ -555,13 +545,12 @@ static void r128ConvertTexture16bpp( r128ContextPtr r128ctx,
 }
 
 /* Convert a block of Mesa-formatted texture to a 32bpp hardware format */
-static void r128ConvertTexture32bpp( r128ContextPtr r128ctx,
+static void r128ConvertTexture32bpp( CARD32 *dst,
 				     struct gl_texture_image *image,
 				     int x, int y, int width, int height,
 				     int pitch )
 {
    CARD8 *src;
-   CARD32 pix;
    int i, j;
 
    switch ( image->Format ) {
@@ -569,8 +558,7 @@ static void r128ConvertTexture32bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
 	 for ( j = width ; j ; j-- ) {
-	    pix = R128PACKCOLOR8888( src[0], src[1], src[2], 0xff );
-	    R128CCE( pix );
+	    *dst++ = R128PACKCOLOR8888( src[0], src[1], src[2], 0xff );
 	    src += 3;
 	 }
       }
@@ -580,8 +568,7 @@ static void r128ConvertTexture32bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
 	 for ( j = width ; j ; j-- ) {
-	    pix = R128PACKCOLOR8888( src[0], src[1], src[2], src[3] );
-	    R128CCE( pix );
+	    *dst++ = R128PACKCOLOR8888( src[0], src[1], src[2], src[3] );
 	    src += 4;
 	 }
       }
@@ -591,8 +578,7 @@ static void r128ConvertTexture32bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width ; j ; j-- ) {
-	    pix = R128PACKCOLOR8888( 0xff, 0xff, 0xff, src[0] );
-	    R128CCE( pix );
+	    *dst++ = R128PACKCOLOR8888( 0xff, 0xff, 0xff, src[0] );
 	    src += 1;
 	 }
       }
@@ -602,8 +588,7 @@ static void r128ConvertTexture32bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width ; j ; j-- ) {
-	    pix = R128PACKCOLOR8888( src[0], src[0], src[0], 0xff );
-	    R128CCE( pix );
+	    *dst++ = R128PACKCOLOR8888( src[0], src[0], src[0], 0xff );
 	    src += 1;
 	 }
       }
@@ -613,8 +598,7 @@ static void r128ConvertTexture32bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
 	 for ( j = width ; j ; j-- ) {
-	    pix = R128PACKCOLOR8888( src[0], src[0], src[0], src[1] );
-	    R128CCE( pix );
+	    *dst++ = R128PACKCOLOR8888( src[0], src[0], src[0], src[1] );
 	    src += 2;
 	 }
       }
@@ -624,8 +608,7 @@ static void r128ConvertTexture32bpp( r128ContextPtr r128ctx,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width ; j ; j-- ) {
-	    pix = R128PACKCOLOR8888( src[0], src[0], src[0], src[0] );
-	    R128CCE( pix );
+	    *dst++ = R128PACKCOLOR8888( src[0], src[0], src[0], src[0] );
 	    src += 1;
 	 }
       }
@@ -651,6 +634,10 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    int remaining, rows;
    int format, dwords, buffers;
    CARD32 pitch, offset;
+   drmBufPtr buffer;
+   drmR128BlitRectPtr blit;
+   CARD32 *dst;
+   int i;
 
    /* Ensure we have a valid texture to upload */
    if ( ( level < 0 ) || ( level > R128_TEX_MAXLEVELS ) )
@@ -666,7 +653,7 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    case 4: texelsPerDword = 1; break;
    }
 
-#if 0
+#if 1
    /* FIXME: The subimage index calcs are wrong - who changed them? */
    x = 0;
    y = 0;
@@ -754,8 +741,9 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    /* Grab the indirect buffers for the texture blit */
    buffers = ((dwords + (1 << R128_BLIT_BUFFER_SHIFT) - 1) >>
 	      R128_BLIT_BUFFER_SHIFT);
+   r128GetBlitBuffersLocked( r128ctx, buffers );
 
-   if ( 1 /*R128_DEBUG & DEBUG_VERBOSE_API*/ ) {
+   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "r128UploadSubImage: %d,%d of %d,%d at %d,%d\n",
 	       width, height, image->Width, image->Height, x, y );
       fprintf( stderr, "          blit ofs: 0x%07x pitch: 0x%x dwords: %d "
@@ -770,12 +758,7 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
       rows = (R128_CCE_PACKET_MAX_DWORDS * texelsPerDword) / (2 * width);
    }
 
-   /* Flush the pixel cache, and mark the contents as Read Invalid */
-   R128CCE0( R128_CCE_PACKET0, R128_PC_GUI_CTLSTAT, 0 );
-   R128CCE( R128_PC_RI_GUI | R128_PC_FLUSH_GUI );
-
-   R128CCE_SUBMIT_PACKET();
-
+#if 0
    /* Build the CCE host data blit header */
    R128CCE3( R128_CCE_PACKET3_CNTL_HOSTDATA_BLT, 0 );
 
@@ -798,7 +781,7 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
       height = (remaining >= rows) ? rows : remaining;
       dwords = width * height / texelsPerDword;
 
-      if ( 1 /*R128_DEBUG & DEBUG_VERBOSE_API*/ ) {
+      if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
 	 fprintf( stderr, "          blitting: %d,%d at %d,%d - %d dwords\n",
 		 width, height, x, y, dwords );
       }
@@ -831,15 +814,48 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
       R128CCE_SUBMIT_PACKET();
       r128ctx->CCEcount = 5;
    }
+#else
+   for ( i = 0, remaining = height ;
+	 remaining > 0 ;
+	 remaining -= rows, y += rows, i++ )
+   {
+      height = (remaining >= rows) ? rows : remaining;
+      dwords = width * height / texelsPerDword;
 
-   /* Clean up CCE ring buffer */
-   r128ctx->CCEcount = 0;
+      buffer = r128ctx->BlitBuffers[i];
+      blit = (drmR128BlitRectPtr) &r128ctx->BlitRects[i];
 
-   /* Flush the pixel cache */
-   R128CCE0( R128_CCE_PACKET0, R128_PC_GUI_CTLSTAT, 0 );
-   R128CCE( R128_PC_FLUSH_GUI );
+      if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
+	 fprintf( stderr, "          blitting: %d,%d at %d,%d - %d dwords\n",
+		 width, height, x, y, dwords );
+      }
 
-   R128CCE_SUBMIT_PACKET();
+      blit->x = x;
+      blit->y = y;
+      blit->width = width;
+      blit->height = height;
+
+      dst = (CARD32 *)((char *)buffer->address + 32);
+
+      /* Actually do the texture conversion */
+      switch ( t->texelBytes ) {
+      case 1:
+	 r128ConvertTexture8bpp( dst, image,
+				 x, y, width, height, width );
+	 break;
+      case 2:
+	 r128ConvertTexture16bpp( dst, image,
+				  x, y, width, height, width );
+	 break;
+      case 4:
+	 r128ConvertTexture32bpp( dst, image,
+				  x, y, width, height, width );
+	 break;
+      }
+   }
+
+   r128FireBlitLocked( r128ctx, offset, pitch, format );
+#endif
 
    r128ctx->new_state |= R128_NEW_CONTEXT;
    r128ctx->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_MASKS;
@@ -1031,7 +1047,7 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
 	       __FUNCTION__, ctx, unit );
    }
 
-   enabled = (ctx->Texture.Enabled >> (source * 4)) & TEXTURE0_ANY;
+   enabled = (ctx->Texture.ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
    if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D )
       return;
 
@@ -1230,7 +1246,7 @@ static void r128UpdateTextureObject( GLcontext *ctx, int unit )
    r128ctx->setup.tex_cntl_c &= ~(R128_TEXMAP_ENABLE |
 				  R128_SEC_TEXMAP_ENABLE);
 
-   enabled = (ctx->Texture.Enabled >> (source * 4)) & TEXTURE0_ANY;
+   enabled = (ctx->Texture.ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
    if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D ) {
       if ( enabled )
 	 r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
@@ -1303,7 +1319,7 @@ void r128UpdateTextureState( GLcontext *ctx )
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p ) en=0x%x\n",
-	       __FUNCTION__, ctx, ctx->Texture.Enabled );
+	       __FUNCTION__, ctx, ctx->Texture.ReallyEnabled );
    }
 
    /* Clear any texturing fallbacks */

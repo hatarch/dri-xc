@@ -212,6 +212,8 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 	r128Screen->NRTexHeaps                     = R128_NR_TEX_HEAPS;
     }
 
+    r128Screen->AGPMode          = r128DRIPriv->AGPMode;
+
     r128Screen->CCEMode          = r128DRIPriv->CCEMode;
     r128Screen->CCEFifoSize      = r128DRIPriv->CCEFifoSize;
 

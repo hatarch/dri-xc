@@ -65,6 +65,13 @@ typedef struct {
    unsigned int agp_textures_offset;
 } drmR128Init;
 
+typedef struct {
+   int index;
+   unsigned short x, y;
+   unsigned short width, height;
+   int padding;
+} drmR128BlitRectRec, *drmR128BlitRectPtr;
+
 extern int drmR128InitCCE( int fd, drmR128Init *info );
 extern int drmR128CleanupCCE( int fd );
 
@@ -82,6 +89,8 @@ extern int drmR128Clear( int fd, unsigned int flags,
 			 unsigned int color_mask, unsigned int depth_mask );
 extern int drmR128FlushVertexBuffer( int fd, int index,
 				     int used, int discard );
+extern int drmR128TextureBlit( int fd, int offset, int pitch, int format,
+			       drmR128BlitRectPtr rects, int count );
 
 extern int drmR128SubmitPacket( int fd, void *buffer,
 				int *count, int flags );

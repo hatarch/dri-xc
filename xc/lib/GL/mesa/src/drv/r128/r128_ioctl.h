@@ -124,8 +124,8 @@ static __inline CARD32 *r128AllocVertexDwordsInline( r128ContextPtr r128ctx,
 
 
 extern void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count );
-extern void r128FireBlitLocked( r128ContextPtr r128ctx );
-
+extern void r128FireBlitLocked( r128ContextPtr r128ctx,
+				GLint offset, GLint pitch, GLint format );
 
 extern void r128SwapBuffers( r128ContextPtr r128ctx );
 

@@ -96,8 +96,10 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128ctx->lod_bias = 0x3f;
     r128ctx->vert_buf = NULL;
 
-    r128ctx->BlitBuffers = (drmBufPtr *) MALLOC( R128_MAX_BLIT_BUFFERS *
-						 sizeof(drmBufPtr) );
+    r128ctx->BlitRects = (drmR128BlitRectPtr)
+       MALLOC( R128_MAX_BLIT_BUFFERS * sizeof(drmR128BlitRectRec) );
+    r128ctx->BlitBuffers = (drmBufPtr *)
+       MALLOC( R128_MAX_BLIT_BUFFERS * sizeof(drmBufPtr) );
     r128ctx->numBlitBuffers = 0;
 
     r128ctx->CCEbuf= (CARD32 *)MALLOC(sizeof(*r128ctx->CCEbuf) *
@@ -184,6 +186,7 @@ void r128DestroyContext(r128ContextPtr r128ctx)
 	r128TexObjPtr t, next_t;
 	int           i;
 
+	FREE( r128ctx->BlitRects );
 	FREE( r128ctx->BlitBuffers );
 	FREE( r128ctx->CCEbuf );
 
@@ -197,6 +200,10 @@ void r128DestroyContext(r128ContextPtr r128ctx)
 
 	Xfree(r128ctx);
     }
+
+#if 0
+    glx_fini_prof();
+#endif
 }
 
 /* Load the device specific context into the hardware.  The actual

@@ -299,12 +299,12 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
    r128ctx->tex_dest[1] = R128_TEX1_BIT;
    r128ctx->multitex = 0;
 
-   if ( ctx->Texture.Enabled & ENABLE_TEX0 ) {
+   if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
       index |= R128_TEX0_BIT;
    }
 
-   if ( ctx->Texture.Enabled & ENABLE_TEX1 ) {
-      if ( ctx->Texture.Enabled & ENABLE_TEX0 ) {
+   if ( ctx->Texture.ReallyEnabled & ENABLE_TEX1 ) {
+      if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
 	 r128ctx->multitex = 1;
 	 r128ctx->vertsize = 10;
 	 r128ctx->vc_format = R128_TEX1_VERTEX_FORMAT;

@@ -80,6 +80,7 @@ drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx )
 #endif
 	 return buf;
       }
+      fprintf( stderr, "hmmmm... trying again\n" );
    }
 
    if ( !buf ) {
@@ -338,8 +339,16 @@ void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count )
 	 for ( i = 0 ; i < dma.granted_count ; i++ ) {
 	    buf = &r128ctx->r128Screen->buffers->list[index[i]];
 	    buf->used = 0;
+
+	    r128ctx->BlitRects[i].index = index[i];
+	    r128ctx->BlitRects[i].x = 0;
+	    r128ctx->BlitRects[i].y = 0;
+	    r128ctx->BlitRects[i].width = 0;
+	    r128ctx->BlitRects[i].height = 0;
+
 	    r128ctx->BlitBuffers[i] = buf;
 	 }
+	 r128ctx->numBlitBuffers = dma.granted_count;
 	 return;
       }
    }
@@ -349,9 +358,18 @@ void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count )
    exit( -1 );
 }
 
-void r128FireBlitLocked( r128ContextPtr r128ctx )
+void r128FireBlitLocked( r128ContextPtr r128ctx,
+			 GLint offset, GLint pitch, GLint format )
 {
+   GLint ret;
 
+   ret = drmR128TextureBlit( r128ctx->driFd, offset, pitch, format,
+			     r128ctx->BlitRects, r128ctx->numBlitBuffers );
+
+   if ( ret ) {
+      fprintf( stderr, "drmR128TextureBlit: return = %d\n", ret );
+      exit( 1 );
+   }
 }
 
 
@@ -363,7 +381,7 @@ static void delay( void ) {
 /* Prevent an optimizing compiler from removing a spin loop */
 }
 
-#define R128_MAX_OUTSTANDING	1
+#define R128_MAX_OUTSTANDING	4
 
 /* Throttle the frame rate -- only allow one pending swap buffers
  * request at a time.

@@ -171,6 +171,7 @@ struct r128_context {
 
    /* Texture blit buffers
     */
+   drmR128BlitRectPtr	BlitRects;
    drmBufPtr		*BlitBuffers;
    GLint		numBlitBuffers;
 

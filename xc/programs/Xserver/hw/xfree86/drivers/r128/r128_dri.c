@@ -1021,6 +1021,7 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->log2TexGran    = pR128->log2TexGran;
 
     pR128DRI->IsPCI          = pR128->IsPCI;
+    pR128DRI->AGPMode        = pR128->agpMode;
 
     pR128DRI->CCEMode        = pR128->CCEMode;
     pR128DRI->CCEFifoSize    = pR128->CCEFifoSize;

@@ -284,7 +284,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 #endif
 #endif
 
-#ifdef GlxSoProf
+#if GlxSoProf
        LOSRCS = ../../../../lowpc.c
        HISRCS = ../../../../highpc.c
        LOOBJS = ../../../../lowpc.o
@@ -328,7 +328,7 @@ ALL_DEPS = DONE
 SharedDepModuleTarget($(LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
 InstallDynamicModule($(LIBNAME),$(MODULEDIR),dri)
 
-#ifdef GlxSoProf
+#if GlxSoProf
 SOPROF_LIBNAME = _r128_dri_p
 NormalDepLibraryTarget($(SOPROF_LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
 InstallLibrary($(SOPROF_LIBNAME),$(MODULEDIR)/dri)

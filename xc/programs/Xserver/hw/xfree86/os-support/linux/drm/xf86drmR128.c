@@ -178,10 +178,16 @@ int drmR128ResetCCE( int fd )
 
 int drmR128WaitForIdleCCE( int fd )
 {
-   if ( ioctl( fd, DRM_IOCTL_R128_CCE_IDLE, NULL ) ) {
-      return -errno;
-   } else {
+   int ret, i = 0;
+
+   do {
+      ret = ioctl( fd, DRM_IOCTL_R128_CCE_IDLE, NULL );
+   } while ( ( ret == -EBUSY ) && ( i++ < R128_RETRY_COUNT ) );
+
+   if ( ret == 0 ) {
       return 0;
+   } else {
+      return -errno;
    }
 }
 
@@ -231,11 +237,29 @@ int drmR128FlushVertexBuffer( int fd, int index, int used, int discard )
 {
    drm_r128_vertex_t v;
 
-   v.index = index;
+   v.idx = index;
    v.used = used;
    v.discard = discard;
 
    if ( ioctl( fd, DRM_IOCTL_R128_VERTEX, &v ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128TextureBlit( int fd, int offset, int pitch, int format,
+			drmR128BlitRectPtr rects, int count )
+{
+   drm_r128_blit_t blit;
+
+   blit.offset = offset;
+   blit.pitch = pitch;
+   blit.format = format;
+   blit.rects = (drm_r128_blit_rect_t *) rects;
+   blit.count = count;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_BLIT, &blit ) < 0 ) {
       return -errno;
    } else {
       return 0;
