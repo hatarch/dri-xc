@@ -1062,8 +1062,15 @@ drmBufPtr RADEONCPGetBuffer( ScrnInfoPtr pScrn )
     int size = 0;
     int ret, i = 0;
 
-    /* We obviously don't need this... */
-    dma.context = 0xcafebabe /* driContextPriv->hHWContext */;
+#if 0
+    /* FIXME: pScrn->pScreen has not been initialized when this is first
+       called from RADEONSelectBuffer via RADEONDRICPInit.  We could use
+       the screen index from pScrn, which is initialized, and then get
+       the screen from screenInfo.screens[index], but that is a hack. */
+    dma.context = DRIGetContext(pScrn->pScreen);
+#else
+    dma.context = 0x00000001; /* This is the X server's context */
+#endif
     dma.send_count = 0;
     dma.send_list = NULL;
     dma.send_sizes = NULL;
@@ -1150,9 +1157,6 @@ void RADEONCPReleaseIndirect( ScrnInfoPtr pScrn )
 				  start, buffer->used, 1 );
 }
 
-
-/* FIXME: When direct rendering is enabled, we should use the CP to
-   draw 2D commands */
 static void RADEONCPAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);

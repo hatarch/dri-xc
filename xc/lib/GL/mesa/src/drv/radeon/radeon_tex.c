@@ -945,6 +945,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
       t->memBlock = mmAllocMem( rmesa->texHeap[heap],
 				t->totalSize, 12, 0 );
 
+#if 0
       /* Try AGP before kicking anything out of local mem */
       if ( !t->memBlock && heap == RADEON_CARD_HEAP ) {
 	 t->memBlock = mmAllocMem( rmesa->texHeap[RADEON_AGP_HEAP],
@@ -953,6 +954,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 	 if ( t->memBlock )
 	    heap = t->heap = RADEON_AGP_HEAP;
       }
+#endif
 
       /* Kick out textures until the requested texture fits */
       while ( !t->memBlock ) {
@@ -968,9 +970,11 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 			"failure on local texture heaps, sz=%d\n",
 			t->totalSize );
 	       return -1;
+#if 0
 	    } else if ( heap == RADEON_CARD_HEAP ) {
 	       heap = t->heap = RADEON_AGP_HEAP;
 	       continue;
+#endif
 	    } else {
 	       fprintf( stderr, "radeonUploadTexImages: upload texture "
 			"failure on both local and AGP texture heaps, "
