@@ -136,6 +136,7 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
     XtransSmtSrv *server;
     int          eventBase;
     int          errorBase;
+    char         *clientBuf;
 				/* Determine if SMT is requested */
     if (!(size = getenv("XF86SMT")))                           return False;
 
@@ -157,8 +158,18 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
 			  eventBase, errorBase))               return False;
     fprintf(stderr, "Finished calling SmtStart   =========================\n");
 
+#if 0
+				/* Get a bigger buffer, if possible */
+    if ((clientBuf = Xcalloc(1, BUFSIZE * 4))) {
+	dpy->buffer = dpy->bufptr = clientBuf;
+	dpy->bufmax = clientBuf + BUFSIZE * 4;
+    }
+#endif
+
+    dpy->trans_smt = 1;
     if (majorVersion) *majorVersion = majorV;
     if (minorVersion) *minorVersion = minorV;
+
     return True;
 }
 
@@ -203,94 +214,4 @@ Bool XF86SmtOpen(Display *dpy, int request_size, int *grant_size, char **buf,
     return True;
 }
 
-#if 0
-Bool XF86SmtLockPixmap(Display *dpy, int screen, Pixmap pixmap, void **addr)
-{
-  XExtDisplayInfo *info = find_display (dpy);
-  xXF86SmtLockPixmapReply rep;
-  xXF86SmtLockPixmapReq *req;
 
-  XF86SmtCheckExtension (dpy, info, False);
-  LockDisplay(dpy);
-  GetReq(XF86SmtLockPixmap, req);
-  req->reqType = info->codes->major_opcode;
-  req->smtReqType = X_XF86SmtLockPixmap;
-  req->screen=screen;
-  req->pixmap=pixmap;
-  if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) {
-    UnlockDisplay(dpy);
-    SyncHandle();
-    return False;
-  }
-  *addr=(void*)rep.addr;
-  UnlockDisplay(dpy);
-  SyncHandle();
-  return True;
-}
-
-Bool XF86SmtUnlockPixmap(Display *dpy, int screen, Pixmap pixmap)
-{
-  XExtDisplayInfo *info = find_display(dpy);
-  xXF86SmtUnlockPixmapReq *req;
-
-  XF86SmtCheckExtension (dpy, info, False);
-  LockDisplay(dpy);
-  GetReq(XF86SmtUnlockPixmap, req);
-  req->reqType = info->codes->major_opcode;
-  req->smtReqType = X_XF86SmtUnlockPixmap;
-  req->screen=screen;
-  req->pixmap=pixmap;
-  UnlockDisplay(dpy);
-  SyncHandle();
-  return True;
-}
-
-Bool XF86SmtUnlockAllPixmaps(Display *dpy)
-{
-  XExtDisplayInfo *info = find_display(dpy);
-  xXF86SmtUnlockAllPixmapsReq *req;
-
-  XF86SmtCheckExtension (dpy, info, False);
-  LockDisplay(dpy);
-  GetReq(XF86SmtUnlockAllPixmaps, req);
-  req->reqType = info->codes->major_opcode;
-  req->smtReqType = X_XF86SmtUnlockAllPixmaps;
-  UnlockDisplay(dpy);
-  SyncHandle();
-  return True;
-}
-
-Bool XF86SmtSetCopyMode(Display *dpy, int screen, int mode)
-{
-  XExtDisplayInfo *info = find_display(dpy);
-  xXF86SmtSetCopyModeReq *req;
-
-  XF86SmtCheckExtension (dpy, info, False);
-  LockDisplay(dpy);
-  GetReq(XF86SmtSetCopyMode, req);
-  req->reqType = info->codes->major_opcode;
-  req->smtReqType = X_XF86SmtSetCopyMode;
-  req->screen = screen;
-  req->CopyMode = mode;
-  UnlockDisplay(dpy);
-  SyncHandle();
-  return True;
-}
-
-Bool XF86SmtSetPixelStride(Display *dpy, int screen, int stride)
-{
-  XExtDisplayInfo *info = find_display(dpy);
-  xXF86SmtSetPixelStrideReq *req;
-
-  XF86SmtCheckExtension (dpy, info, False);
-  LockDisplay(dpy);
-  GetReq(XF86SmtSetPixelStride, req);
-  req->reqType = info->codes->major_opcode;
-  req->smtReqType = X_XF86SmtSetPixelStride;
-  req->screen = screen;
-  req->PixelStride = stride;
-  UnlockDisplay(dpy);
-  SyncHandle();
-  return True;
-}
-#endif

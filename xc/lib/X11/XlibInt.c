@@ -375,7 +375,6 @@ _XWaitForWritable(dpy
 #endif
     int nfound;
 #ifdef XF86SMT
-    int  uses_smt  = _X11TransSmtClient(dpy->trans_conn);
     Bool smt_ready = False;
 #endif
 
@@ -388,7 +387,7 @@ _XWaitForWritable(dpy
 #endif
 
 #ifdef XF86SMT
-    if (uses_smt) {
+    if (dpy->trans_smt) {
 	int i;
 #if 0
 				/* The SMT buffer is full, and we may have
@@ -457,13 +456,13 @@ _XWaitForWritable(dpy
 #ifdef USE_POLL
 	    filedes.events = POLLIN;
 #ifdef XF86SMT
-	if (!uses_smt)
+	if (!dpy->trans_smt)
 #endif
 	filedes.events |= POLLOUT;
 #else
 	FD_SET(dpy->fd, &r_mask);
 #ifdef XF86SMT
-	if (!uses_smt)
+	if (!dpy->trans_smt)
 #endif
         FD_SET(dpy->fd, &w_mask);
 #endif
@@ -527,7 +526,7 @@ _XWaitForWritable(dpy
 			_XError (dpy, (xError *)rep);
 		    else {	/* must be an event packet */
 #ifdef XF86SMT
-			if (uses_smt
+			if (dpy->trans_smt
 			    && _X11TransSmtCheckEvent(dpy->trans_conn,
 						      rep->generic.type)) {
 #if 0
@@ -717,7 +716,7 @@ _XWaitForReadable(dpy)
 #endif
 	UnlockDisplay(dpy);
 #ifdef XF86SMT
-	_X11TransSmtKickServer(dpy->trans_conn, 1);
+	if (dpy->trans_smt) _X11TransSmtKickServer(dpy->trans_conn, 1);
 #endif
 #ifdef USE_POLL
 	result = poll(filedes,

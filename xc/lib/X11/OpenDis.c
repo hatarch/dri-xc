@@ -87,6 +87,11 @@ extern int _XDisconnectDisplay();
 /* FreeEData.c */
 extern int _XFreeExtData();
 
+#ifdef XF86SMT
+/* XF86SMT.c */
+Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion);
+#endif
+    
 /* 
  * Connects to a server, creates a Display object and returns a pointer to
  * the newly created Display back to the caller.
