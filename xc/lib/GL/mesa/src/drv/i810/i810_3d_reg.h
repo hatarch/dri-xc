@@ -536,18 +536,6 @@ typedef struct {
 } i810_full_vertex;
       
 
-/* GFX_PRIMITIVE, p106
- */
-#define GFX_OP_PRIMITIVE     ((0x3<<29)|(0x1f<<24))
-#define PR_TRIANGLES         (0x0<<18)
-#define PR_TRISTRIP_0        (0x1<<18)
-#define PR_TRISTRIP_1        (0x2<<18)
-#define PR_TRIFAN            (0x3<<18)
-#define PR_POLYGON           (0x4<<18)
-#define PR_LINES             (0x5<<18)
-#define PR_LINESTRIP         (0x6<<18)
-#define PR_RECTS             (0x7<<18)
-#define PR_DWORD_COUNT_SHIFT 0
 
 /* GFXCMDPARSER_BATCH_BUFFER, p105
  *
@@ -673,11 +661,19 @@ typedef struct {
 		      VF_RGBA_ENABLE |		\
 		      VF_XYZW)
 
+#define I810_VFMT_TINY_T0 (GFX_OP_VERTEX_FMT |	\
+		           VF_TEXCOORD_COUNT_1 |	\
+		           VF_XYZW)
+
 #define I810_VFMT_T0T1 (GFX_OP_VERTEX_FMT |	\
 		        VF_TEXCOORD_COUNT_2 |	\
 		        VF_SPEC_FOG_ENABLE |	\
 		        VF_RGBA_ENABLE |	\
 		        VF_XYZW)
+
+#define I810_VFMT_TINY_T0T1 (GFX_OP_VERTEX_FMT |	\
+		             VF_TEXCOORD_COUNT_2 |	\
+		             VF_XYZW)
 
 
 #endif

@@ -63,6 +63,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		i810span.c \
 		i810state.c \
 		i810tex.c \
+		i810texmem.c \
+		i810texstate.c \
 		i810tris.c \
 		i810vb.c \
 		i810ioctl.c
@@ -73,6 +75,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		i810span.o \
 		i810state.o \
 		i810tex.o \
+		i810texmem.o \
+		i810texstate.o \
 		i810tris.o \
 		i810vb.o \
 		i810ioctl.o

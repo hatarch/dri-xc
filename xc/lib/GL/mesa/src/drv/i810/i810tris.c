@@ -129,7 +129,7 @@ static void __inline__ i810_draw_quad( i810ContextPtr imesa,
    GLuint *vb = i810AllocDwordsInline( imesa, 6 * vertsize );
    int j;
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+/*     fprintf(stderr, "%s %d %d %d %d\n", __FUNCTION__, v0, v1, v2, v3);  */
    EMIT_VERT( j, vb, vertsize, v0 );
    EMIT_VERT( j, vb, vertsize, v1 );
    EMIT_VERT( j, vb, vertsize, v3 );
@@ -247,9 +247,9 @@ static void i810_unfilled_tri( GLcontext *ctx,
 
 
 static void i810_unfilled_quad( GLcontext *ctx, 
-				    GLenum mode,
-				    GLuint e0, GLuint e1, 
-				    GLuint e2, GLuint e3 )
+				GLenum mode,
+				GLuint e0, GLuint e1, 
+				GLuint e2, GLuint e3 )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
@@ -446,24 +446,36 @@ i810_translate_vertex(GLcontext *ctx, const i810Vertex *src, SWvertex *dst)
       dst->win[2] =   src->v.z * (GLfloat)0x10000;
       dst->win[3] =   src->v.oow;
 
-      dst->color[0] = src->v.color.red;
-      dst->color[1] = src->v.color.green;
-      dst->color[2] = src->v.color.blue;
-      dst->color[3] = src->v.color.alpha;
-
-      dst->specular[0] = src->v.specular.red;
-      dst->specular[1] = src->v.specular.green;
-      dst->specular[2] = src->v.specular.blue;
+      if (imesa->Setup[I810_CTXREG_VF] & VF_RGBA_ENABLE) {
+	 dst->color[0] = src->v.color.red;
+	 dst->color[1] = src->v.color.green;
+	 dst->color[2] = src->v.color.blue;
+	 dst->color[3] = src->v.color.alpha;
+	 
+	 dst->specular[0] = src->v.specular.red;
+	 dst->specular[1] = src->v.specular.green;
+	 dst->specular[2] = src->v.specular.blue;
       
-      dst->fog = src->v.color.alpha/255.0;
+	 dst->fog = src->v.color.alpha/255.0;
 
-      dst->texcoord[0][0] = src->v.tu0;
-      dst->texcoord[0][1] = src->v.tv0;
-      dst->texcoord[0][3] = 1.0;
+	 dst->texcoord[0][0] = src->v.tu0;
+	 dst->texcoord[0][1] = src->v.tv0;
+	 dst->texcoord[0][3] = 1.0;
+	 
+	 dst->texcoord[1][0] = src->v.tu1;
+	 dst->texcoord[1][1] = src->v.tv1;
+	 dst->texcoord[1][3] = 1.0;
+      } else {
+	 dst->fog = 0.0;
 
-      dst->texcoord[1][0] = src->v.tu1;
-      dst->texcoord[1][1] = src->v.tv1;
-      dst->texcoord[1][3] = 1.0;
+	 dst->texcoord[0][0] = src->cv.tu0;
+	 dst->texcoord[0][1] = src->cv.tv0;
+	 dst->texcoord[0][3] = 1.0;
+	 
+	 dst->texcoord[1][0] = src->cv.tu1;
+	 dst->texcoord[1][1] = src->cv.tv1;
+	 dst->texcoord[1][3] = 1.0;
+      }
    }
 
    dst->pointSize = ctx->Point._Size;
@@ -519,7 +531,8 @@ i810_fallback_point( i810ContextPtr imesa,
  * there is no clipping.
  *
  * Could take this a *lot* further by emiting strips directly as
- * strips, doing rastersetup directly into dma buffers, etc.  
+ * strips, doing rastersetup directly into dma buffers, etc.  See
+ * i810render.c for an implementation.
  */
 
 
@@ -537,9 +550,9 @@ i810_fallback_point( i810ContextPtr imesa,
 #define RENDER_TRI( v0, v1, v2 )  \
    i810_draw_triangle( imesa, VERT(v0), VERT(v1), VERT(v2) )
 
-#define RENDER_QUAD( v0, v1, v2, v3 )			\
-   i810_draw_triangle( imesa, VERT(v0), VERT(v1), VERT(v3) );	\
-   i810_draw_triangle( imesa, VERT(v1), VERT(v2), VERT(v3) )
+#define RENDER_QUAD( v0, v1, v2, v3 ) \
+   i810_draw_quad( imesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
+
 
 #define INIT(x) i810RenderPrimitive( ctx, x )
 
@@ -572,6 +585,61 @@ i810_fallback_point( i810ContextPtr imesa,
 
 
 /**********************************************************************/
+/*                   Render clipped primitives                        */
+/**********************************************************************/
+
+
+
+void i810RenderClippedPoly( GLcontext *ctx, const GLuint *elts, GLuint n )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLuint prim = imesa->render_primitive;
+
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderProjectInterpVerts( ctx );
+
+   /* Render the new vertices as an unclipped polygon. 
+    */
+   {
+      GLuint *tmp = VB->Elts;
+      VB->Elts = (GLuint *)elts;
+      ctx->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
+      VB->Elts = tmp;
+   }
+
+   /* Restore the render primitive
+    */
+   if (prim != GL_POLYGON)
+      ctx->Driver.RenderPrimitive( ctx, prim );
+}
+
+void i810RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
+{
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderProjectInterpVerts( ctx );
+   ctx->Driver.LineFunc( ctx, ii, jj );
+}
+
+static void i810FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
+				       GLuint n )
+{
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   GLuint vertsize = imesa->vertsize;
+   GLuint *vb = i810AllocDwordsInline( imesa, (n-2) * 3 * vertsize );
+   GLubyte *vertptr = (GLubyte *)imesa->verts;			
+   const GLuint vertshift = imesa->vertex_stride_shift;       	
+   const GLuint *start = (const GLuint *)VERT(elts[0]);
+   int i,j;
+
+   for (i = 2 ; i < n ; i++) {
+      EMIT_VERT( j, vb, vertsize, start );
+      EMIT_VERT( j, vb, vertsize, VERT(elts[i-1]) );
+      EMIT_VERT( j, vb, vertsize, VERT(elts[i]) );
+   }
+}
+
+/**********************************************************************/
 /*                    Choose render functions                         */
 /**********************************************************************/
 
@@ -579,6 +647,7 @@ i810_fallback_point( i810ContextPtr imesa,
 #define POINT_FALLBACK (0)
 #define LINE_FALLBACK (DD_LINE_STIPPLE)
 #define TRI_FALLBACK (0)
+#define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)
 #define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_TRI_UNFILLED)
 
 
@@ -589,53 +658,148 @@ void i810ChooseRenderState(GLcontext *ctx)
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
 
-   if (flags & ANY_RASTER_FLAGS) {
-      if (flags & DD_TRI_LIGHT_TWOSIDE)       index |= I810_TWOSIDE_BIT;
-      if (flags & DD_TRI_OFFSET)	      index |= I810_OFFSET_BIT;
-      if (flags & DD_TRI_UNFILLED)	      index |= I810_UNFILLED_BIT;
-   }
+   if (flags & (ANY_FALLBACK_FLAGS|ANY_RASTER_FLAGS)) {
+      if (flags & ANY_RASTER_FLAGS) {
+	 if (flags & DD_TRI_LIGHT_TWOSIDE)    index |= I810_TWOSIDE_BIT;
+	 if (flags & DD_TRI_OFFSET)	      index |= I810_OFFSET_BIT;
+	 if (flags & DD_TRI_UNFILLED)	      index |= I810_UNFILLED_BIT;
+      }
 
-   imesa->draw_point = i810_draw_point;
-   imesa->draw_line = i810_draw_line;
-   imesa->draw_tri = i810_draw_triangle;
+      imesa->draw_point = i810_draw_point;
+      imesa->draw_line = i810_draw_line;
+      imesa->draw_tri = i810_draw_triangle;
 
-   /* Hook in fallbacks for specific primitives.
-    */
-   if (flags & (POINT_FALLBACK|
-		LINE_FALLBACK|
-		TRI_FALLBACK|
-		DD_TRI_STIPPLE))
-   {
-      if (flags & POINT_FALLBACK) 
-	 imesa->draw_point = i810_fallback_point;
-	    
-      if (flags & LINE_FALLBACK) 
-	 imesa->draw_line = i810_fallback_line;
-
-      if (flags & TRI_FALLBACK) 
-	 imesa->draw_tri = i810_fallback_tri;
-
-      if ((flags & DD_TRI_STIPPLE) && !imesa->stipple_in_hw)
-	 imesa->draw_tri = i810_fallback_tri;
+      /* Hook in fallbacks for specific primitives.
+       */
+      if (flags & (POINT_FALLBACK|
+		   LINE_FALLBACK|
+		   TRI_FALLBACK|
+		   DD_TRI_STIPPLE))
+      {
+	 if (flags & POINT_FALLBACK) 
+	    imesa->draw_point = i810_fallback_point;
+	 
+	 if (flags & LINE_FALLBACK) 
+	    imesa->draw_line = i810_fallback_line;
+	 
+	 if (flags & TRI_FALLBACK) 
+	    imesa->draw_tri = i810_fallback_tri;
+	 
+	 if ((flags & DD_TRI_STIPPLE) && !imesa->stipple_in_hw)
+	    imesa->draw_tri = i810_fallback_tri;
       
-      index |= I810_FALLBACK_BIT;
+	 index |= I810_FALLBACK_BIT;
+      }
    }
-       
-   ctx->Driver.PointsFunc = rast_tab[index].points;
-   ctx->Driver.LineFunc = rast_tab[index].line;
-   ctx->Driver.TriangleFunc = rast_tab[index].triangle;
-   ctx->Driver.QuadFunc = rast_tab[index].quad;
-   
-   imesa->renderindex = index;
- 
-   if (imesa->renderindex == 0) {
-      ctx->Driver.RenderTabVerts = i810_render_tab_verts;
-      ctx->Driver.RenderTabElts = i810_render_tab_elts;
-   } else {
-      ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-      ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+
+   if (imesa->renderindex != index) {
+      imesa->renderindex = index;
+
+      ctx->Driver.PointsFunc = rast_tab[index].points;
+      ctx->Driver.LineFunc = rast_tab[index].line;
+      ctx->Driver.TriangleFunc = rast_tab[index].triangle;
+      ctx->Driver.QuadFunc = rast_tab[index].quad;
+         
+      if (index == 0) {
+	 ctx->Driver.RenderTabVerts = i810_render_tab_verts;
+	 ctx->Driver.RenderTabElts = i810_render_tab_elts;
+	 ctx->Driver.RenderClippedLine = line; /* from tritmp.h */
+	 ctx->Driver.RenderClippedPolygon = i810FastRenderClippedPoly;
+      } else {
+	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 ctx->Driver.RenderClippedLine = i810RenderClippedLine;
+	 ctx->Driver.RenderClippedPolygon = i810RenderClippedPoly;
+      }
    }
 }
 
+static GLenum reduced_prim[GL_POLYGON+1] = {
+   GL_POINTS,
+   GL_LINES,
+   GL_LINES,
+   GL_LINES,
+   GL_TRIANGLES,
+   GL_TRIANGLES,
+   GL_TRIANGLES,
+   GL_TRIANGLES,
+   GL_TRIANGLES,
+   GL_TRIANGLES
+};
 
+static GLuint hw_prim[GL_POLYGON+1] = {
+   PR_LINES,
+   PR_LINES,
+   PR_LINES,
+   PR_LINES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES
+};
+
+
+
+
+/* Determine the rasterized primitive when not drawing unfilled 
+ * polygons.
+ *
+ * Used only for the default render stage which always decomposes
+ * primitives to trianges/lines/points.  For the accelerated stage,
+ * which renders strips as strips, the equivalent calculations are
+ * performed in i810render.c.
+ */
+void i810RenderPrimitive( GLcontext *ctx, GLenum prim )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   GLuint rprim = reduced_prim[prim];
+
+   imesa->render_primitive = prim;
+
+   if (rprim == GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
+      return;
+       
+   if (imesa->reduced_primitive != rprim ||
+       hw_prim[prim] != imesa->hw_primitive) {
+      i810RasterPrimitive( ctx, rprim, hw_prim[prim] );
+   }
+}
+
+void i810RenderStart( GLcontext *ctx )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   GLuint new_state = imesa->new_state;
+
+   if (new_state) {
+      if (imesa->new_state & _NEW_TEXTURE) {
+	 i810UpdateTextureState( ctx );
+	 if (imesa->Fallback) {
+	    _swsetup_RenderStart( ctx );
+	    return;
+	 }
+      }
+    
+      if (imesa->new_state & _I810_NEW_RASTERSETUP)
+	 ctx->Driver.BuildProjectedVertices = i810ValidateBuildProjVerts;
+      
+      if (imesa->new_state & _I810_NEW_RENDERSTATE)
+	 i810ChooseRenderState( ctx );
+      
+      imesa->new_state = 0;
+   }
+
+   /* If using old interp, may need to import data, etc.
+    */
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderStart( ctx );
+
+   ASSERT(!imesa->Fallback);
+}
+
+void i810RenderFinish( GLcontext *ctx )
+{
+   _swrast_flush( ctx );
+}
 

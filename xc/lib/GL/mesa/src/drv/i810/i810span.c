@@ -50,6 +50,7 @@
 
 #define HW_LOCK()				\
    i810ContextPtr imesa = I810_CONTEXT(ctx);	\
+   I810_FIREVERTICES(imesa);			\
    LOCK_HARDWARE_QUIESCENT(imesa);
 
 #define HW_CLIPLOOP()						\

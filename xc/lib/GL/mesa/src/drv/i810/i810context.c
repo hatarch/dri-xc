@@ -126,7 +126,7 @@ static void i810InitExtensions( GLcontext *ctx )
 extern const struct gl_pipeline_stage _i810_render_stage;
 
 static const struct gl_pipeline_stage *i810_pipeline[] = {
-   &_tnl_update_material_stage, /* TODO: Add the fastpath here? */
+   &_tnl_update_material_stage, 
    &_tnl_vertex_transform_stage, 
    &_tnl_normal_transform_stage, 
    &_tnl_lighting_stage,	
@@ -134,9 +134,7 @@ static const struct gl_pipeline_stage *i810_pipeline[] = {
    &_tnl_texgen_stage, 
    &_tnl_texture_transform_stage, 
 				/* REMOVE: point attenuation stage */
-#if 0
-   &_i810_render_stage,		/* ADD: unclipped render to dma (buggy) */
-#endif
+   &_i810_render_stage,		/* ADD: unclipped rastersetup-to-dma */
    &_tnl_render_stage,		
    0,
 };
@@ -154,7 +152,6 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    static int firsttime = 1;
 
    if (firsttime) {
-/*     i810FastPathInit(); */
       i810TrifuncInit();
       firsttime = 0;
    }
@@ -228,8 +225,9 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
 
    imesa->texHeap = mmInit( 0, i810Screen->textureSize );
    imesa->stipple_in_hw = 1;
-   imesa->renderindex = 0;	
-   imesa->dirty = ~0;
+   imesa->renderindex = ~0;	
+   imesa->dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
+   imesa->upload_cliprects = 1;
 
    make_empty_list(&imesa->TexObjList);
    make_empty_list(&imesa->SwappedOut);
@@ -240,7 +238,6 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
 
    _math_matrix_ctr( &imesa->ViewportMatrix );
 
-   
    i810InitExtensions( ctx );
    i810InitStateFuncs( ctx );
    i810InitTextureFuncs( ctx );
@@ -259,14 +256,9 @@ void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
    i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
 
    if (imesa) {
-      i810TextureObjectPtr next_t, t;
-
-      foreach_s (t, next_t, &(imesa->TexObjList))
-	 i810DestroyTexObj(imesa, t);
-
-      foreach_s (t, next_t, &(imesa->SwappedOut))
-	 i810DestroyTexObj(imesa, t);
-
+      i810FreeVB( imesa->glCtx );
+      /* when does glCtx get freed?
+       */      
       Xfree(imesa);
    }
 }
@@ -280,11 +272,11 @@ void i810XMesaSetFrontClipRects( i810ContextPtr imesa )
 
    imesa->numClipRects = dPriv->numClipRects;
    imesa->pClipRects = dPriv->pClipRects;
-   imesa->dirty |= I810_UPLOAD_CLIPRECTS;
    imesa->drawX = dPriv->x;
    imesa->drawY = dPriv->y;
 
    i810EmitDrawingRectangle( imesa );
+   imesa->upload_cliprects = 1;
 }
 
 
@@ -306,7 +298,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
    }
 
    i810EmitDrawingRectangle( imesa );
-   imesa->dirty |= I810_UPLOAD_CLIPRECTS;
+   imesa->upload_cliprects = 1;
 }
 
 
@@ -327,9 +319,20 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
 
 GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
 {
-   i810ContextPtr i810 = (i810ContextPtr) driContextPriv->driverPrivate;
-   if (i810)
-      i810->dirty = ~0;
+   i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
+   if (imesa) {
+      if (imesa->primnr) {
+	 imesa->prim[0].dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
+	 if (imesa->state_tex[0][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX0;
+	 if (imesa->state_tex[1][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX1;
+      }
+      else {
+	 imesa->dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
+	 if (imesa->CurrentTexObj[0]) imesa->dirty |= I810_UPLOAD_TEX0;
+	 if (imesa->CurrentTexObj[1]) imesa->dirty |= I810_UPLOAD_TEX1;
+      }
+   }
+      
 
    return GL_TRUE;
 }
@@ -372,15 +375,7 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
    drm_i810_sarea_t *sarea = imesa->sarea;
    int me = imesa->hHWContext;
 
-   if (0) fprintf(stderr, ".\n");
-
-   /* We know there has been contention.
-    */
    drmGetLock(imesa->driFd, imesa->hHWContext, flags);	
-
-   /* Note contention for throttling hint
-    */
-   imesa->any_contend = 1;
 
    /* If the window moved, may need to set a new cliprect now.
     *
@@ -394,13 +389,21 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
     * Note that we don't care about 2d contexts, even if they perform
     * accelerated commands, so the DRI locking in the X server is even
     * more broken than usual.
+    *
+    * KW: now emit full state at start of each buffer anyway
     */
    if (sarea->ctxOwner != me) {
-      imesa->dirty |= (I810_UPLOAD_CTX |
-		       I810_UPLOAD_CLIPRECTS |
-		       I810_UPLOAD_BUFFERS |
-		       I810_UPLOAD_TEX0 |
-		       I810_UPLOAD_TEX1);
+      imesa->upload_cliprects = 1;
+      if (imesa->primnr) {
+	 imesa->prim[0].dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
+	 if (imesa->state_tex[0][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX0;
+	 if (imesa->state_tex[1][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX1;
+      }
+      else {
+	 imesa->dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
+	 if (imesa->CurrentTexObj[0]) imesa->dirty |= I810_UPLOAD_TEX0;
+	 if (imesa->CurrentTexObj[1]) imesa->dirty |= I810_UPLOAD_TEX1;
+      }
       sarea->ctxOwner = me;
    }
 
@@ -428,8 +431,6 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
 	 i810ResetGlobalLRU( imesa );
       }
 
-      imesa->dirty |= I810_UPLOAD_TEX0IMAGE;
-      imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
       imesa->texAge = sarea->texAge;
    }
 
@@ -446,8 +447,52 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
    /* XXX should do swap according to the buffer, not the context! */
    i810ContextPtr imesa = i810Ctx; 
 
-   _mesa_swapbuffers( imesa->glCtx );
-   i810SwapBuffers(imesa);
+   if ( imesa == NULL ) return;
+
+   /* Only swap buffers when a back buffer exists.
+    */
+   if ( imesa->glCtx->Visual.DBflag ) {
+      _mesa_swapbuffers( imesa->glCtx );
+      i810SwapBuffers( imesa );
+#if 0
+      if ( !imesa->doPageFlip ) {
+	 i810SwapBuffers( imesa );
+      } else {
+	 i810PageFlip( imesa );
+      }
+#endif
+   }
 }
 
 
+#if 0
+/* Initialize the fullscreen mode.
+ */
+GLboolean
+XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
+{
+   i810ContextPtr imesa = (i810ContextPtr)driContextPriv->driverPrivate;
+   imesa->doPageFlip = 1;
+   imesa->currentPage = 0;
+   return GL_TRUE;
+}
+
+/* Shut down the fullscreen mode.
+ */
+GLboolean
+XMesaCloseFullScreen( __DRIcontextPrivate *driContextPriv )
+{
+   i810ContextPtr imesa = (i810ContextPtr)driContextPriv->driverPrivate;
+
+   if (imesa->currentPage == 1) {
+      /* Move the frontbuffer image to page zero? */
+/*        i810SwapBuffers( imesa ); */
+      i810PageFlip( imesa );
+      imesa->currentPage = 0;
+   }
+
+   imesa->doPageFlip = GL_FALSE;
+   imesa->Setup[I810_DESTREG_DI0] = imesa->driScreen->front_offset;
+   return GL_TRUE;
+}
+#endif

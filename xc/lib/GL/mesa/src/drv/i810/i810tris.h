@@ -31,9 +31,15 @@
 #include "i810ioctl.h"
 #include "i810vb.h"
 
+extern void i810TrifuncInit( void );
 extern void i810PrintRenderState( const char *msg, GLuint state );
 extern void i810ChooseRenderState( GLcontext *ctx );
-extern void i810TrifuncInit( void );
+extern void i810RenderStart( GLcontext *ctx );
+extern void i810RenderFinish( GLcontext *ctx );
+extern void i810RenderPrimitive( GLcontext *ctx, GLenum prim );
+extern void i810RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj );
+extern void i810RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
+				   GLuint n );
 
 
 #define I810_UNFILLED_BIT    0x1

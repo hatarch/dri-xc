@@ -6,59 +6,57 @@
 #include "i810context.h"
 
 
-GLuint *i810AllocDwords( i810ContextPtr imesa, int dwords );
+void i810EmitPrim( i810ContextPtr imesa );
+void i810FlushPrims( i810ContextPtr mmesa ); 
+void i810FlushPrimsLocked( i810ContextPtr mmesa );
+void i810FlushPrimsGetBuffer( i810ContextPtr imesa );
 
-void i810GetGeneralDmaBufferLocked( i810ContextPtr mmesa ); 
-
-void i810FlushVertices( i810ContextPtr mmesa ); 
-void i810FlushVerticesLocked( i810ContextPtr mmesa );
-
-void i810FlushGeneralLocked( i810ContextPtr imesa );
 void i810WaitAgeLocked( i810ContextPtr imesa, int age );
 void i810WaitAge( i810ContextPtr imesa, int age );
-
 void i810DmaFinish( i810ContextPtr imesa );
-
 void i810RegetLockQuiescent( i810ContextPtr imesa );
-
 void i810InitIoctlFuncs( GLcontext *ctx );
-
 void i810SwapBuffers( i810ContextPtr imesa );
-
 int i810_check_copy(int fd);
 
-#define FLUSH_BATCH(imesa) do {						\
-	if (imesa->vertex_dma_buffer) i810FlushVertices(imesa);		\
+/* Can accomodate several state changes and primitive changes without
+ * actually firing the buffer.
+ */ 
+#define I810_STATECHANGE(imesa, flag)				\
+do {								\
+   if (0) { fprintf(stderr, "I810_STATECHANGE in %s", __FUNCTION__);	\
+            i810PrintDirty("", flag);	}				\
+   if (imesa->vertex_low != imesa->vertex_last_prim)		\
+      i810EmitPrim(imesa);					\
+   imesa->dirty |= flag;					\
+} while (0)							\
+
+
+/* Fire the buffer no matter what.
+ */
+#define I810_FIREVERTICES(imesa)				\
+do {								\
+   if (imesa->vertex_buffer) {					\
+      if (0) fprintf(stderr, "I810_FIREVERTICES in %s\n", __FUNCTION__); \
+      i810FlushPrims(imesa);					\
+   }								\
 } while (0)
 
-extern drmBufPtr i810_get_buffer_ioctl( i810ContextPtr imesa );
 
 static __inline
 GLuint *i810AllocDwordsInline( i810ContextPtr imesa, int dwords )
 {
    int bytes = dwords * 4;
-   GLuint *start;
 
-   if (!imesa->vertex_dma_buffer) 
-   {
-      LOCK_HARDWARE(imesa);
-      imesa->vertex_dma_buffer = i810_get_buffer_ioctl( imesa );
-      UNLOCK_HARDWARE(imesa);
-   } 
-   else if (imesa->vertex_dma_buffer->used + bytes > 
-	    imesa->vertex_dma_buffer->total) 
-   {
-      LOCK_HARDWARE(imesa);
-      i810FlushVerticesLocked( imesa );
-      imesa->vertex_dma_buffer = i810_get_buffer_ioctl( imesa );
-      UNLOCK_HARDWARE(imesa);
+   if (imesa->vertex_low + bytes > imesa->vertex_high) {
+      i810FlushPrimsGetBuffer( imesa );
    }
 
-   start = (GLuint *)((char *)imesa->vertex_dma_buffer->address + 
-		      imesa->vertex_dma_buffer->used);
-
-   imesa->vertex_dma_buffer->used += bytes;
-   return start;
+   {
+      GLuint *start = (GLuint *)(imesa->vertex_addr + imesa->vertex_low);
+      imesa->vertex_low += bytes;
+      return start;
+   }
 }
 
 #endif

@@ -11,20 +11,19 @@ static void TAG(emit)( GLcontext *ctx,
    GLfloat (*tc0)[4], (*tc1)[4], *fog;
    GLubyte (*col)[4], (*spec)[4];
    GLuint tc0_stride, tc1_stride, col_stride, spec_stride, fog_stride;
+   GLuint tc0_size;
    GLfloat (*proj)[4] = VB->ProjectedClipPtr->data; 
    GLuint proj_stride = VB->ProjectedClipPtr->stride;
    GLfloat *s = imesa->ViewportMatrix.m;
    i810Vertex *v = (i810Vertex *)dest;
+   const GLubyte *mask = VB->ClipMask;
    int i;
-
-   if (IND & I810_TEX1_BIT) {
-      if (VB->TexCoordPtr[0] == 0)
-	 VB->TexCoordPtr[0] = VB->TexCoordPtr[1];
-   }
 
    if (IND & I810_TEX0_BIT) {
       tc0_stride = VB->TexCoordPtr[0]->stride;
       tc0 = VB->TexCoordPtr[0]->data;
+      if (IND & I810_PTEX_BIT)
+	 tc0_size = VB->TexCoordPtr[0]->size;
    }
 
    if (IND & I810_TEX1_BIT) {
@@ -64,7 +63,7 @@ static void TAG(emit)( GLcontext *ctx,
 
       for (i=start; i < end; i++, v = (i810Vertex *)((GLubyte *)v + stride)) {
 	 if (IND & I810_WIN_BIT) {
-	    if (VB->ClipMask[i] == 0) {
+	    if (mask[i] == 0) {
 	       v->v.x   = s[0]  * proj[0][0] + s[12];	
 	       v->v.y   = s[5]  * proj[0][1] + s[13];	
 	       v->v.z   = s[10] * proj[0][2] + s[14];	
@@ -90,13 +89,21 @@ static void TAG(emit)( GLcontext *ctx,
 	    STRIDE_F(fog, fog_stride);
 	 }
 	 if (IND & I810_TEX0_BIT) {
-	    v->v.tu0 = tc0[0][0];
-	    v->v.tv0 = tc0[0][1];
+	    if ((IND & I810_PTEX_BIT) && tc0_size == 4) {
+	       float rhw = 1.0 / tc0[0][3];
+	       v->v.oow *= tc0[0][3];
+	       v->v.tu0 = tc0[0][0] * rhw;
+	       v->v.tv0 = tc0[0][1] * rhw;
+	    } 
+	    else {
+	       *(GLuint *)&v->v.tu0 = *(GLuint *)&tc0[0][0];
+	       *(GLuint *)&v->v.tv0 = *(GLuint *)&tc0[0][1];
+	    } 
 	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 +  tc0_stride);
 	 }
 	 if (IND & I810_TEX1_BIT) {
-	    v->v.tu1 = tc1[0][0];
-	    v->v.tv1 = tc1[0][1];
+	    *(GLuint *)&v->v.tu1 = *(GLuint *)&tc1[0][0];
+	    *(GLuint *)&v->v.tv1 = *(GLuint *)&tc1[0][1];
 	    tc1 =  (GLfloat (*)[4])((GLubyte *)tc1 +  tc1_stride);
 	 }
       }
@@ -127,31 +134,28 @@ static void TAG(emit)( GLcontext *ctx,
 	    v->v.specular.alpha = fog[i] * 255.0;
 	 }
 	 if (IND & I810_TEX0_BIT) {
-	    v->v.tu0 = tc0[i][0];
-	    v->v.tv0 = tc0[i][1];
+	    if ((IND & I810_PTEX_BIT) && tc0_size == 4) {
+	       float rhw = 1.0 / tc0[i][3];
+	       v->v.oow *= tc0[i][3];
+	       v->v.tu0 = tc0[i][0] * rhw;
+	       v->v.tv0 = tc0[i][1] * rhw;
+	    } 
+	    else {
+	       *(GLuint *)&v->v.tu0 = *(GLuint *)&tc0[i][0];
+	       *(GLuint *)&v->v.tv0 = *(GLuint *)&tc0[i][1];
+	    } 
 	 }
 	 if (IND & I810_TEX1_BIT) {
-	    v->v.tu1 = tc1[i][0];
-	    v->v.tv1 = tc1[i][1];
+	    *(GLuint *)&v->v.tu1 = *(GLuint *)&tc1[i][0];
+	    *(GLuint *)&v->v.tv1 = *(GLuint *)&tc1[i][1];
 	 }
       }
    }
 
-   if ((IND & I810_TEX0_BIT) && VB->TexCoordPtr[0]->size == 4)
-   {
-      GLfloat *tc = (GLfloat *)((GLubyte *)VB->TexCoordPtr[0]->data + 
-				start * tc0_stride);
-      v = imesa->verts + start;
-      imesa->setupdone &= ~I810_WIN_BIT;
-
-      for (i=start; i < end; i++, v++)	
-      {
-	 float oow = 1.0 / tc[3];
-	 v->v.oow *= tc[3];
-	 v->v.tu0 *= oow;
-	 v->v.tv0 *= oow;
-	 STRIDE_F(tc, tc0_stride);
-      }
+   /* Disable use of repair functions
+    */
+   if (IND & I810_PTEX_BIT) {
+      imesa->SetupNewInputs |= VERT_CLIP;
    }
 }
 
@@ -233,7 +237,7 @@ static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
    else
       v += 4;			/* color in v[4] */
 
-   for (i=start; i < end; i++, v+=4) {
+   for (i=start; i < end; i++, STRIDE_F(v, stride)) {
       *(GLuint *)v = *(GLuint *)col;
       STRIDE_4UB( col, col_stride );
    }
@@ -243,6 +247,38 @@ static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
 #endif
 
 #if (IND & I810_WIN_BIT) && (IND & I810_RGBA_BIT)
+
+/* Can only do ptex for unit 0, and only in single-texture modes.  If
+ * unit 1 is enabled and either unit has size 4, fallback until next
+ * _NEW_TEXTURE statechange.  
+ */
+static GLboolean TAG(check_tex_sizes)( GLcontext *ctx )
+{
+   if (IND & I810_PTEX_BIT) {
+      return GL_TRUE;
+   }
+   
+   if (IND & I810_TEX0_BIT) {
+      struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+      if (IND & I810_TEX1_BIT) {
+	 if (VB->TexCoordPtr[1]->size == 4) {
+	    FALLBACK( I810_CONTEXT(ctx), I810_FALLBACK_TEXTURE, GL_TRUE );
+	    return GL_FALSE;
+	 }
+	 if (VB->TexCoordPtr[0] == 0)
+	    VB->TexCoordPtr[0] = VB->TexCoordPtr[1];
+      }
+      if (VB->TexCoordPtr[0]->size == 4) {
+	 if (IND & I810_TEX1_BIT) 
+	    FALLBACK( I810_CONTEXT(ctx), I810_FALLBACK_TEXTURE, GL_TRUE );
+	 return GL_FALSE;
+      }
+   }
+
+   return GL_TRUE;
+}
+
+#if !(IND & I810_PTEX_BIT)
 static void TAG(interp)( GLcontext *ctx,
 			 GLfloat t, 
 			 GLuint edst, GLuint eout, GLuint ein,
@@ -266,20 +302,24 @@ static void TAG(interp)( GLcontext *ctx,
 
    if (IND & (I810_TEX1_BIT|I810_TEX0_BIT|I810_SPEC_BIT|I810_FOG_BIT)) {
       dst->f[3] = oow;	
-   
-      INTERP_UB( t, dst->ub4[4][0], out->ub4[4][0], in->ub4[4][0] );
-      INTERP_UB( t, dst->ub4[4][1], out->ub4[4][1], in->ub4[4][1] );
-      INTERP_UB( t, dst->ub4[4][2], out->ub4[4][2], in->ub4[4][2] );
-      INTERP_UB( t, dst->ub4[4][3], out->ub4[4][3], in->ub4[4][3] );
+
+      if (IND & I810_RGBA_BIT) {
+	 INTERP_UB( t, dst->ub4[4][0], out->ub4[4][0], in->ub4[4][0] );
+	 INTERP_UB( t, dst->ub4[4][1], out->ub4[4][1], in->ub4[4][1] );
+	 INTERP_UB( t, dst->ub4[4][2], out->ub4[4][2], in->ub4[4][2] );
+	 INTERP_UB( t, dst->ub4[4][3], out->ub4[4][3], in->ub4[4][3] );
+      }
 
       if (IND & I810_SPEC_BIT) {
 	 INTERP_UB( t, dst->ub4[5][0], out->ub4[5][0], in->ub4[5][0] );
 	 INTERP_UB( t, dst->ub4[5][1], out->ub4[5][1], in->ub4[5][1] );
 	 INTERP_UB( t, dst->ub4[5][2], out->ub4[5][2], in->ub4[5][2] );
       }
+
       if (IND & I810_FOG_BIT) {
 	 INTERP_UB( t, dst->ub4[5][3], out->ub4[5][3], in->ub4[5][3] );
       }
+
       if (IND & I810_TEX0_BIT) {
 	 INTERP_F( t, dst->v.tu0, out->v.tu0, in->v.tu0 );
 	 INTERP_F( t, dst->v.tv0, out->v.tv0, in->v.tv0 );
@@ -298,6 +338,7 @@ static void TAG(interp)( GLcontext *ctx,
    }
 }
 #endif
+#endif
 
 
 static void TAG(init)( void )
@@ -305,14 +346,20 @@ static void TAG(init)( void )
    setup_tab[IND].emit = TAG(emit);
    
 #if ((IND & I810_WIN_BIT) && (IND & I810_RGBA_BIT))
+   setup_tab[IND].check_tex_sizes = TAG(check_tex_sizes);
+
+#if (IND & I810_PTEX_BIT) 
+   setup_tab[IND].interp = _swsetup_RenderInterp;
+   setup_tab[IND].copy_pv = _swsetup_RenderCopyPV;
+#else
    setup_tab[IND].interp = TAG(interp);
-   
    if (IND & I810_SPEC_BIT)
       setup_tab[IND].copy_pv = copy_pv_rgba4_spec5;
    else if (IND & (I810_TEX1_BIT|I810_TEX0_BIT|I810_FOG_BIT))
       setup_tab[IND].copy_pv = copy_pv_rgba4;
    else
       setup_tab[IND].copy_pv = copy_pv_rgba3;
+#endif
 
    setup_tab[IND].vc_format = I810_VFMT_TINY;
    setup_tab[IND].vertsize = 4;

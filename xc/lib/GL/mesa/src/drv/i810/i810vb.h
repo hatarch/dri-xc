@@ -39,7 +39,8 @@
 #define I810_SPEC_BIT       0x8
 #define I810_FOG_BIT	    0x10
 #define I810_WIN_BIT        0x20
-#define I810_MAX_SETUP      0x40
+#define I810_PTEX_BIT       0x40
+#define I810_MAX_SETUP      0x80
 
 #define _I810_NEW_RASTERSETUP (_NEW_TEXTURE |			\
 			       _DD_NEW_SEPERATE_SPECULAR |	\

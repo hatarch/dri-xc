@@ -70,6 +70,8 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 #define IS_I815(imesa) (imesa->i810Screen->deviceID == PCI_CHIP_I815)
 
 
+#define I810_UPLOAD_TEX(i) (I810_UPLOAD_TEX0<<(i))
+
 typedef struct {
   GLubyte	blue;
   GLubyte       green;
@@ -92,6 +94,12 @@ typedef struct {
    i810_color color;		/* vertex color */
 } i810_tiny_vertex;
 
+typedef struct {
+   GLfloat x,y,z,w;	        /* coordinates in screen space*/
+   GLfloat tu0,tv0;		/* texture 0 */
+   GLfloat tu1,tv1;		/* texture 1 */
+} i810_tiny_tex_vertex;
+
 
 /* The size of this union is no longer relevant:
  */
@@ -99,6 +107,7 @@ typedef union
 {
    i810_vertex v;
    i810_tiny_vertex tv;
+   i810_tiny_tex_vertex cv;
    float f[16];
    GLuint ui[16];
    GLubyte ub4[16][4];
@@ -130,7 +139,7 @@ struct i810_context_t {
    /* State for i810vb.c and i810tris.c.
     */
    GLuint new_state;		/* _NEW_* flags */
-   GLuint setupdone;
+   GLuint SetupNewInputs;
    GLuint setupindex;
    GLuint renderindex;
    GLmatrix ViewportMatrix;
@@ -138,7 +147,23 @@ struct i810_context_t {
    GLenum reduced_primitive;
    GLuint hw_primitive;
    i810Vertex *verts;
-   drmBufPtr  vertex_dma_buffer;
+
+   drmBufPtr  vertex_buffer;
+   char *vertex_addr;
+   GLuint vertex_low;
+   GLuint vertex_high;
+   GLuint vertex_last_prim;
+   
+   /* This will become a per-client shared mapping.  For now it just
+    * lives here.
+    */
+   i810TextureObjectPtr state_tex[2][I810_MAX_STATES];
+   drm_i810_state_t state[I810_MAX_STATES];
+   drm_i810_prim_t prim[I810_MAX_PRIMS];
+   GLuint primnr;
+   GLuint statenr;
+   GLboolean upload_cliprects;
+
 
    /* Fallback rasterization functions 
     */
@@ -156,12 +181,11 @@ struct i810_context_t {
    GLint lastStamp;
    GLboolean stipple_in_hw;
 
+   GLenum TexEnvImageFmt[2];
+
    /* State which can't be computed completely on the fly:
     */
    GLuint LcsCullMode;
-
-   /* State shared between point and line rasterization:
-    */
    GLuint LcsLineWidth;
    GLuint LcsPointSize;
 
@@ -172,7 +196,6 @@ struct i810_context_t {
    /* DRI stuff
     */
    GLuint needClip;
-
    GLframebuffer *glBuffer;
    
 
@@ -186,11 +209,9 @@ struct i810_context_t {
    XF86DRIClipRectPtr pClipRects;
 
    int lastSwap;
-   int secondLastSwap;
    int texAge;
    int ctxAge;
    int dirtyAge;
-   int any_contend;		/* throttle me harder */
 
    int scissor;
    drm_clip_rect_t draw_rect;
