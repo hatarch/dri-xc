@@ -517,7 +517,6 @@ tdfxUnbindContext( __DRIcontextPrivate *driContextPriv )
    }
 
    if ( driContextPriv && (tdfxContextPtr) driContextPriv == fxMesa ) {
-      printf("Unbind GetState\n");
       LOCK_HARDWARE(fxMesa);
       fxMesa->Glide.grGlideGetState(fxMesa->Glide.State);
       UNLOCK_HARDWARE(fxMesa);
@@ -546,6 +545,12 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
       }
       else if (curCtx == newCtx) {
          /* same drawable, same context -> no-op */
+         /* Need to call _mesa_make_current2() in order to make sure API
+          * dispatch is set correctly.
+          */
+         _mesa_make_current2( newCtx,
+                              (GLframebuffer *) driDrawPriv->driverPrivate,
+                              (GLframebuffer *) driReadPriv->driverPrivate );
          return GL_TRUE;
       }
 
