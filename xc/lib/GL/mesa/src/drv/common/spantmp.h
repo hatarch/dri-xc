@@ -15,12 +15,15 @@ static void TAG(WriteRGBASpan)( const GLcontext *ctx,
 	 
 	 y = Y_FLIP(y);
 
-	 if (DBG) fprintf(stderr, "WriteRGBASpan\n");
 
 	 HW_CLIPLOOP() 
 	    {
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
+
+	       if (DBG) fprintf(stderr, "WriteRGBASpan %d..%d (x1 %d)\n",
+				(int)i, (int)n1, (int)x1);
+
 	       if (mask)
 	       {
 		  for (;i<n1;i++,x1++)
@@ -55,13 +58,13 @@ static void TAG(WriteRGBSpan)( const GLcontext *ctx,
 
 	 y = Y_FLIP(y);
 
-
-	 if (DBG) fprintf(stderr, "WriteRGBSpan\n");
-
 	 HW_CLIPLOOP() 
 	    {
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
+
+	       if (DBG) fprintf(stderr, "WriteRGBSpan %d..%d (x1 %d)\n",
+				(int)i, (int)n1, (int)x1);
 
 	       if (mask)
 	       {
