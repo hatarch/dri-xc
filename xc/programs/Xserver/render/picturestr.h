@@ -194,6 +194,12 @@ extern RESTYPE		GlyphSetType;
     } \
 } \
 
+int
+AllocatePicturePrivateIndex (void);
+
+Bool
+AllocatePicturePrivate (ScreenPtr pScreen, int index2, unsigned int amount);
+
 Bool
 PictureDestroyWindow (WindowPtr pWindow);
 
