@@ -263,8 +263,8 @@ ffb_do_clear(ffbContextPtr fmesa, __DRIdrawablePrivate *dPriv,
 	}
 }
 
-GLbitfield ffbDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
-		      GLint cx, GLint cy, GLint cwidth, GLint cheight)
+void ffbDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
+		GLint cx, GLint cy, GLint cwidth, GLint cheight)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	__DRIdrawablePrivate *dPriv = fmesa->driDrawable;
@@ -344,5 +344,6 @@ GLbitfield ffbDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
 			  DD_DEPTH_BIT | stcmask);
 	}
 
-	return mask;
+	if (mask) 
+	   _swrast_Clear( ctx, mask, all, cx, cy, cwidth, cheight );
 }

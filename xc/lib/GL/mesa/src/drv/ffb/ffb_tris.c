@@ -81,7 +81,6 @@
 #define FFB_TRI_OFFSET_BIT	0x04
 #define FFB_TRI_CULL_BIT	0x08
 #define FFB_TRI_ALPHA_BIT	0x10
-#define FFB_TRI_FALLBACK_BIT	0x20
 
 static triangle_func ffb_tri_tab[0x40];
 static quad_func ffb_quad_tab[0x40];
@@ -250,21 +249,38 @@ void ffbDDTrifuncInit()
 	init_alpha_cull_twoside_offset_flat();
 }
 
+static void 
+ffb_fallback_triangle( GLcontext *ctx, GLuint v0, GLuint v1, GLuint v2 )
+{
+   SWvertex v[3];
+   ffb_translate_vertex( ctx, v0, &v[0] );
+   ffb_translate_vertex( ctx, v1, &v[1] );
+   ffb_translate_vertex( ctx, v2, &v[2] );
+   _swrast_Triangle( ctx, &v[0], &v[1], &v[2] );
+}
+
+static void 
+ffb_fallback_quad( GLcontext *ctx, GLuint v0, GLuint v1, GLuint v2, GLuint v3 )
+{
+   SWvertex v[4];
+   ffb_translate_vertex( ctx, v0, &v[0] );
+   ffb_translate_vertex( ctx, v1, &v[1] );
+   ffb_translate_vertex( ctx, v2, &v[2] );
+   ffb_translate_vertex( ctx, v3, &v[3] );
+   _swrast_Quad( ctx, &v[0], &v[1], &v[2], &v[3] );
+}
+
+
+
 void ffbDDChooseTriRenderState(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-	GLuint flags = ctx->TriangleCaps;
+	GLuint flags = ctx->_TriangleCaps;
 	GLuint ind = 0;
 
-	if (!flags) {
-		fmesa->TriangleFunc = ffb_tri_tab[0];
-		fmesa->QuadFunc = ffb_quad_tab[0];
-		return;
-	}
-
-	if (ctx->Texture.ReallyEnabled) {
-		fmesa->TriangleFunc = NULL;
-		fmesa->QuadFunc = NULL;
+	if (flags & DD_TRI_SMOOTH) {
+		ctx->Driver.TriangleFunc = ffb_fallback_triangle;
+		ctx->Driver.QuadFunc = ffb_fallback_quad;
 		return;
 	}
 
@@ -272,8 +288,6 @@ void ffbDDChooseTriRenderState(GLcontext *ctx)
 		ind |= FFB_TRI_FLAT_BIT;
 	if (flags & DD_TRI_CULL)
 		ind |= FFB_TRI_CULL_BIT;
-	if (ctx->Polygon.SmoothFlag)
-		ind |= FFB_TRI_FALLBACK_BIT;
 	if (flags & DD_TRI_OFFSET)
 		ind |= FFB_TRI_OFFSET_BIT;
 	if (flags & DD_TRI_LIGHT_TWOSIDE)
@@ -287,6 +301,7 @@ void ffbDDChooseTriRenderState(GLcontext *ctx)
 	if (ctx->Color.BlendEnabled || ctx->Color.AlphaEnabled)
 		ind |= FFB_TRI_ALPHA_BIT;
 
-	fmesa->TriangleFunc = ffb_tri_tab[ind];
-	fmesa->QuadFunc = ffb_quad_tab[ind];
+	ctx->Driver.TriangleFunc = ffb_tri_tab[ind];
+	ctx->Driver.QuadFunc = ffb_quad_tab[ind];
 }
+

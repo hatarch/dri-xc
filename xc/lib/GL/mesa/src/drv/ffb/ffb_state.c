@@ -533,7 +533,11 @@ static void ffbDDClearStencil(GLcontext *ctx, GLint stencil)
 	fmesa->clear_stencil = stencil & 0xf;
 }
 
-static void ffbDDReducedPrimitiveChange(GLcontext *ctx, GLenum prim)
+static void ffbDDRenderPrimitive(GLcontext *ctx, GLenum prim)
+{
+}
+
+static void ffbDDRasterPrimitive(GLcontext *ctx, GLenum rprim)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	GLuint drawop, fbc, ppc;
@@ -552,12 +556,12 @@ static void ffbDDReducedPrimitiveChange(GLcontext *ctx, GLenum prim)
 #ifdef STATE_TRACE
 		fprintf(stderr, "GL_POINTS ");
 #endif
-		if (ctx->IndirectTriangles & DD_POINT_SW_RASTERIZE) {
+		if (ctx->Driver.PointsFunc == ffb_fallback_points) {
 			do_sw = 1;
 			break;
 		}
 
-		if (ctx->TriangleCaps & DD_POINT_SIZE) {
+		if (ctx->_TriangleCaps & DD_POINT_SIZE) {
 			ppc |= FFB_PPC_ZS_CONST | FFB_PPC_CS_CONST;
 			drawop = FFB_DRAWOP_TRIANGLE;
 		} else {
@@ -575,17 +579,17 @@ static void ffbDDReducedPrimitiveChange(GLcontext *ctx, GLenum prim)
 #ifdef STATE_TRACE
 		fprintf(stderr, "GL_LINES ");
 #endif
-		if (ctx->IndirectTriangles & DD_LINE_SW_RASTERIZE) {
+		if (ctx->Driver.LineFunc == ffb_fallback_line) {
 			do_sw = 1;
 			break;
 		}
 
-		if (ctx->TriangleCaps & DD_FLATSHADE) {
+		if (ctx->_TriangleCaps & DD_FLATSHADE) {
 			ppc |= FFB_PPC_ZS_VAR | FFB_PPC_CS_CONST;
 		} else {
 			ppc |= FFB_PPC_ZS_VAR | FFB_PPC_CS_VAR;
 		}
-		if (ctx->TriangleCaps & DD_LINE_WIDTH) {
+		if (ctx->_TriangleCaps & DD_LINE_WIDTH) {
 			drawop = FFB_DRAWOP_TRIANGLE;
 		} else {
 			if (ctx->Line.SmoothFlag)
@@ -595,11 +599,11 @@ static void ffbDDReducedPrimitiveChange(GLcontext *ctx, GLenum prim)
 		}
 		break;
 
-	case GL_POLYGON:
+	case GL_TRIANGLES:
 #ifdef STATE_TRACE
 		fprintf(stderr, "GL_POLYGON ");
 #endif
-		if (ctx->IndirectTriangles & DD_TRI_SW_RASTERIZE) {
+		if (ctx->Driver.TriangleFunc == ffb_fallback_triangle) {
 			do_sw = 1;
 			break;
 		}
@@ -610,7 +614,7 @@ static void ffbDDReducedPrimitiveChange(GLcontext *ctx, GLenum prim)
 		else
 			ppc |= FFB_PPC_APE_DISABLE;
 
-		if (ctx->TriangleCaps & DD_FLATSHADE) {
+		if (ctx->_TriangleCaps & DD_FLATSHADE) {
 			ppc |= FFB_PPC_ZS_VAR | FFB_PPC_CS_CONST;
 		} else {
 			ppc |= FFB_PPC_ZS_VAR | FFB_PPC_CS_VAR;
@@ -1154,40 +1158,31 @@ static void ffbDDRenderFinish(GLcontext *ctx)
 	fmesa->hw_locked = 0;
 }
 
-#define INTERESTED (~(NEW_MODELVIEW|NEW_PROJECTION|\
-                      NEW_TEXTURE_MATRIX|\
-                      NEW_USER_CLIP|NEW_CLIENT_STATE|\
-                      NEW_TEXTURE_ENABLE))
-
-static void ffbDDUpdateState(GLcontext *ctx)
+static void ffbDDUpdateState(GLcontext *ctx, GLuint newstate)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	unsigned int flags;
 
-	if (ctx->NewState & INTERESTED) {
-		if (fmesa->SWrender ||
-		    fmesa->bad_fragment_attrs != 0) {
-			/* Force SW rendering. */
-			fmesa->PointsFunc = NULL;
-			fmesa->LineFunc = NULL;
-			fmesa->TriangleFunc = NULL;
-			fmesa->QuadFunc = NULL;
-		} else {
-			ffbDDChooseTriRenderState(ctx);
-			ffbDDChooseLineRenderState(ctx);
-			ffbDDChoosePointRenderState(ctx);
-		}
+	if (newstate & _NEW_TEXTURE)
+	   FALLBACK( fmesa, FFB_BADATTR_TEXTURE, 
+		     (ctx->Texture._ReallyEnabled != 0));
 
-		if (0)
-			gl_print_tri_caps("tricaps", ctx->TriangleCaps);
+	if (newstate & _FFB_NEW_TRIANGLE) 
+	   ffbDDChooseTriRenderState(ctx);
+	
+	if (newstate & _FFB_NEW_LINE) 
+	   ffbDDChooseLineRenderState(ctx);
 
-		ffbChooseRasterSetupFunc(ctx);
+	if (newstate & _FFB_NEW_POINT) 
+	   ffbDDChoosePointRenderState(ctx);
 
-		/* Force a reduced primitive change next rendering
-		 * pass.
-		 */
-		ctx->PB->primitive = GL_POLYGON + 1;
-	}
+	if (newstate & _FFB_NEW_VERTEX) 
+	   ffbChooseVertexState(ctx);
+
+	/* Force a reduced primitive change next rendering
+	 * pass.
+	 */
+	ctx->PB->primitive = GL_POLYGON + 1;
 
 #if 0
 	/* When the modelview matrix changes, this changes what
@@ -1196,45 +1191,80 @@ static void ffbDDUpdateState(GLcontext *ctx)
 	 *
 	 * XXX DD_HAVE_HARDWARE_FOG.
 	 */
-	if (ctx->Fog.Enabled && (ctx->NewState & NEW_MODELVIEW))
+	if (ctx->Fog.Enabled && (newstate & _NEW_MODELVIEW))
 		ffb_update_fog();
 #endif
-
-	/* XXX It may be possible to eliminate all of Mesa's sw clip
-	 * XXX processing using the hw clip registers we have.  If
-	 * XXX this is correct, it is just a matter of verifying the
-	 * XXX FFB coordinate overflow rules in ffb_vb.c and if they
-	 * XXX are not violated we clear CLIP_MASK_ACTIVE in
-	 * XXX VB->CullMode.
-	 * XXX
-	 * XXX We would specify the xyz min/max values in the primary
-	 * XXX viewport clip registers, and the user specified
-	 * XXX scissor clip can go into one of the auxilliary viewport
-	 * XXX clips.
-	 */
-	flags = ctx->IndirectTriangles;
-	if (fmesa->PointsFunc != NULL) {
-		ctx->Driver.PointsFunc = fmesa->PointsFunc;
-		flags &= ~DD_POINT_SW_RASTERIZE;
-	}
-	if (fmesa->LineFunc != NULL) {
-		ctx->Driver.LineFunc = fmesa->LineFunc;
-		flags &= ~DD_LINE_SW_RASTERIZE;
-	}
-	if (fmesa->TriangleFunc != NULL) {
-		ctx->Driver.TriangleFunc = fmesa->TriangleFunc;
-		ctx->Driver.QuadFunc = fmesa->QuadFunc;
-		flags &= ~(DD_TRI_SW_RASTERIZE |
-			   DD_QUAD_SW_RASTERIZE);
-	}
-	ctx->IndirectTriangles = flags;
 }
+
+
+
+/**********************************************************************/
+/*           Transition to/from hardware rasterization.               */
+/**********************************************************************/
+
+
+void ffbFallback( ffbContextPtr imesa, GLuint bit, GLboolean mode )
+{
+	GLcontext *ctx = imesa->glCtx;
+	GLuint oldfallback = imesa->Fallback;
+
+	if (mode) {
+		imesa->Fallback |= bit;
+
+		if (oldfallback != 0) 
+			return;
+
+		FFB_FIREVERTICES(imesa);
+
+		ctx->Driver.PointsFunc = _swsetup_Points;
+		ctx->Driver.LineFunc = _swsetup_Line;
+		ctx->Driver.TriangleFunc = _swsetup_Triangle;
+		ctx->Driver.QuadFunc = _swsetup_Quad;
+		ctx->Driver.BuildProjectedVertices = 
+			_swsetup_BuildProjectedVertices;
+		ctx->Driver.RenderStart = _swsetup_RenderStart;
+		ctx->Driver.RenderFinish = _swsetup_RenderFinish;
+		ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	}
+	else {
+		imesa->Fallback &= ~bit;
+		if (oldfallback != bit) 
+			return;
+
+		_swrast_flush( ctx );
+
+		ctx->Driver.RenderStart = ffbRenderStart;
+		ctx->Driver.RenderPrimitive = ffbRenderPrimitive;
+		ctx->Driver.RenderFinish = ffbRenderFinish;
+		ctx->Driver.BuildProjectedVertices = ffbBuildVertices;
+
+		ffbDDUpdateState( ctx, ~0 );
+	}
+}
+
+
+
 
 void ffbDDInitStateFuncs(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
 	ctx->Driver.UpdateState = ffbDDUpdateState;
+
+	ctx->Driver.BuildProjectedVertices = ffbValidateBuildProjVerts;
+	ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+	ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	ctx->Driver.RenderFinish = ffbRenderFinish; 
+	ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+	ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+	ctx->Driver.RenderPrimitive = ffbRenderPrimitive;
+	ctx->Driver.RenderStart = ffbRenderStart;
+	ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+	ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	ctx->Driver.ResetLineStipple = _swrast_ResetLineStipple;
+
 	ctx->Driver.Enable = ffbDDEnable;
 	ctx->Driver.LightModelfv = NULL;
 	ctx->Driver.AlphaFunc = ffbDDAlphaFunc;
@@ -1251,9 +1281,6 @@ void ffbDDInitStateFuncs(GLcontext *ctx)
 	ctx->Driver.FrontFace = NULL;
 	ctx->Driver.ColorMask = ffbDDColorMask;
 	ctx->Driver.LogicOp = ffbDDLogicOp;
-	ctx->Driver.ReducedPrimitiveChange = ffbDDReducedPrimitiveChange;
-	ctx->Driver.RenderStart = ffbDDRenderStart; 
-	ctx->Driver.RenderFinish = ffbDDRenderFinish; 
 
 	if (fmesa->ffb_sarea->flags & FFB_DRI_FFB2PLUS) {
 		ctx->Driver.StencilFunc = ffbDDStencilFunc;

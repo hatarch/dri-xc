@@ -31,45 +31,40 @@
 #include "mem.h"
 #include "stages.h"
 
-#define COL {							\
-	GLubyte *col = &(VB->Color[0]->data[i][0]);		\
-	v->color[0].alpha = FFB_COLOR_FROM_UBYTE(col[3]);	\
-	v->color[0].red   = FFB_COLOR_FROM_UBYTE(col[0]);	\
-	v->color[0].green = FFB_COLOR_FROM_UBYTE(col[1]);	\
-	v->color[0].blue  = FFB_COLOR_FROM_UBYTE(col[2]);	\
+#define COL {						\
+	GLubyte *col = &(VB->Color[0]->data[i][0]);	\
+        FFB_PACK_VERTEX_UBYTE_ARGB_COLOR( v, 0, col );	\
 }
 
-#define COL2 {							\
-	GLubyte *col = &(VB->Color[0]->data[i][0]);		\
-	v->color[0].alpha = FFB_COLOR_FROM_UBYTE(col[3]);	\
-	v->color[0].red   = FFB_COLOR_FROM_UBYTE(col[0]);	\
-	v->color[0].green = FFB_COLOR_FROM_UBYTE(col[1]);	\
-	v->color[0].blue  = FFB_COLOR_FROM_UBYTE(col[2]);	\
-								\
-	col = &(VB->Color[1]->data[i][0]);			\
-	v->color[1].alpha = FFB_COLOR_FROM_UBYTE(col[3]);	\
-	v->color[1].red   = FFB_COLOR_FROM_UBYTE(col[0]);	\
-	v->color[1].green = FFB_COLOR_FROM_UBYTE(col[1]);	\
-	v->color[1].blue  = FFB_COLOR_FROM_UBYTE(col[2]);	\
+
+#define COL2 {						\
+	GLubyte *col0 = &(VB->ColorPtr[0]->data[i][0]);	\
+	GLubyte *col1 = &(VB->ColorPtr[1]->data[i][0]);	\
+        FFB_PACK_VERTEX_UBYTE_ARGB_COLOR( v, 0, col0 );	\
+        FFB_PACK_VERTEX_UBYTE_ARGB_COLOR( v, 1, col1 );	\
 }
 
-#define COORD {					\
-	GLfloat *win = VB->Win.data[i];		\
-	GLfloat tmp;				\
-	tmp = win[0] + ffbxoff;			\
-	v->x = FFB_COORD_FROM_FLOAT(tmp);	\
-	tmp  = - win[1] + ffbyoff;		\
-	v->y = FFB_COORD_FROM_FLOAT(tmp);	\
-	tmp = win[2] * (1.0f / 65536.0f);	\
-	v->z = FFB_Z_FROM_FLOAT(tmp);		\
+
+/* TODO: push all math into a hardware-specific viewport matrix.
+ */
+#define COORD {						\
+	GLfloat *win = VB->ProjectedClipPtr->data[i];	\
+	GLfloat tmp;					\
+	tmp =     s[0]  * proj[0] + s[12] + ffbxoff;	\
+	v->x = FFB_COORD_FROM_FLOAT(tmp);		\
+	tmp  = - (s[5]  * proj[1] + s[13]) + ffbyoff;	\
+	v->y = FFB_COORD_FROM_FLOAT(tmp);		\
+	tmp  =    s[10] * proj[2] + s[14];		\
+	v->z = FFB_Z_FROM_FLOAT(proj[2]);		\
 }	
 
 #define NOP
 
 #define SETUPFUNC(name,win,col)						\
-static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
+static void name(GLcontext *ctx, GLuint start, GLuint end)		\
 {									\
-	ffbContextPtr fmesa = FFB_CONTEXT(VB->ctx);			\
+	struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;		\
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);				\
 	__DRIdrawablePrivate *dPriv = fmesa->driDrawable;		\
 	ffb_vertex *v;							\
 	GLfloat ffbxoff = dPriv->x - 0.5;				\
@@ -83,10 +78,6 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 	/* Flush the vertex cache. */					\
 	fmesa->vtx_cache[0] = fmesa->vtx_cache[1] =			\
 		fmesa->vtx_cache[2] = fmesa->vtx_cache[3] = NULL;	\
-	gl_import_client_data(VB, VB->ctx->RenderFlags,			\
-			      (VB->ClipOrMask				\
-			       ? VEC_WRITABLE | VEC_GOOD_STRIDE		\
-			       : VEC_GOOD_STRIDE));			\
 									\
 	v = &(FFB_DRIVER_DATA(VB)->verts[start]);			\
 									\
@@ -107,20 +98,20 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 
 SETUPFUNC(rs_w,		COORD,NOP)
 SETUPFUNC(rs_g,		NOP,COL)
-SETUPFUNC(rs_g2,	NOP,COL2)
 SETUPFUNC(rs_wg,	COORD,COL)
-SETUPFUNC(rs_wg2,	COORD,COL2)
+
+
 
 static void rs_invalid(struct vertex_buffer *VB, GLuint start, GLuint end)
 {
 	fprintf(stderr, "ffbRasterSetup(): invalid setup function\n");
 }
 
-typedef void (*setupFunc)(struct vertex_buffer *, GLuint, GLuint);
+typedef void (*setupFunc)(GLcontext *, GLuint, GLuint);
 
 static setupFunc setup_func[8];
 
-void ffbDDSetupInit(void)
+static void init_setup_tab(void)
 {
 	int i;
 
@@ -143,7 +134,40 @@ static void ffbPrintSetupFlags(char *msg, GLuint flags)
 		(flags & FFB_VB_RGBA_BIT)	? " rgba," : "");
 }
 
-void ffbChooseRasterSetupFunc(GLcontext *ctx)
+static void ffbDDBuildVertices( GLcontext *ctx, GLuint start, GLuint count, 
+				GLuint newinputs )
+{
+	ffbContextPtr fmesa = FFB_CONTEXT(VB->ctx);
+	struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+	GLuint ind = 0;
+
+	if (!newinputs) 
+		return;
+
+	if (1) {
+		setup_func[fmesa->setupindex](ctx, start, count);
+	}
+	else {
+		if (newinputs & VERT_WIN) 
+			ind = ~0;
+	
+		if (newinputs & VERT_RGBA)
+			ind |= (FFB_VB_RGBA_BIT|FFB_VB_TWOSIDE_BIT);
+		
+		ind |= fmesa->setupnewinputs;
+		fmesa->setupnewinputs = 0;
+		
+		ind &= fmesa->setupindex;
+		
+		if (MESA_VERBOSE)
+			ffbPrintSetupFlags("ffb: partial setup function", ind);
+
+		if (ind)
+			setup_func[ind](VB, start, count);
+	}
+}
+
+void ffbChooseVertexState( GLcontext *ctx )
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	int funcindex;
@@ -154,165 +178,41 @@ void ffbChooseRasterSetupFunc(GLcontext *ctx)
 	if (ctx->TriangleCaps & DD_TRI_LIGHT_TWOSIDE)
 		funcindex |= FFB_VB_TWOSIDE_BIT;
 
+/*  	FALLBACK( fmesa, FFB_FALLBACK_TEXTURE, ctx->Texture.ReallyEnabled); */
+
 	if (MESA_VERBOSE)
 		ffbPrintSetupFlags("ffb: full setup function", funcindex);
 
 	fmesa->setupindex = funcindex;
-	ctx->Driver.RasterSetup = setup_func[funcindex];
+
+	ctx->Driver.BuildProjectedVertices = ffbDDBuildVertices;
+	ctx->Driver.RenderInterp = _swsetup_RenderInterp;
+	ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
 }
 
-void ffbDDCheckPartialRasterSetup(GLcontext *ctx, struct gl_pipeline_stage *d)
+
+void ffbInitVB( GLcontext *ctx )
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-	GLuint tmp = fmesa->setupdone;
+	GLuint size = TNL_CONTEXT(ctx)->vb.Size;
 
-	d->type = 0;
-	fmesa->setupdone = 0;
+	fmesa->verts = (char *)ALIGN_MALLOC(size * sizeof(ffbVert), 32);
 
-	if ((ctx->Array.Summary & VERT_OBJ_ANY) == 0)
-		return;
-
-	if (ctx->IndirectTriangles)
-		return;
-
-	fmesa->setupdone = tmp;
-}
-
-void ffbDDPartialRasterSetup(struct vertex_buffer *VB)
-{
-	ffbContextPtr fmesa = FFB_CONTEXT(VB->ctx);
-	GLuint new = VB->pipeline->new_outputs;
-	GLuint available = VB->pipeline->outputs;
-	GLuint ind = 0;
-
-#if 1
-	ind = FFB_VB_WIN_BIT | FFB_VB_RGBA_BIT;
-	if (VB->ctx->TriangleCaps & DD_TRI_LIGHT_TWOSIDE)
-		ind |= FFB_VB_TWOSIDE_BIT;
-#else
-	if (new & VERT_WIN) {
-		new = available;
-		ind |= FFB_VB_WIN_BIT;
-	}
-	if (new & VERT_RGBA)
-		ind |= FFB_VB_RGBA_BIT;
-#endif
-
-#if 0
-	fmesa->setupdone &= ~ind;
-	ind &= fmesa->setupindex;
-	fmesa->setupdone |= ind;
-#endif
-
-	if (MESA_VERBOSE)
-		ffbPrintSetupFlags("ffb: partial setup function", ind);
-
-	if (ind)
-		setup_func[ind](VB, VB->Start, VB->Count);
-}
-
-void ffbDDDoRasterSetup(struct vertex_buffer *VB)
-{
-	GLcontext *ctx = VB->ctx;
-
-	if (VB->Type == VB_CVA_PRECALC)
-		ffbDDPartialRasterSetup(VB);
-	else if (ctx->Driver.RasterSetup)
-		ctx->Driver.RasterSetup(VB, VB->CopyStart, VB->Count);
-}
-
-void ffbDDResizeVB(struct vertex_buffer *VB, GLuint size)
-{
-	FFBVertexBufferPtr mvb = FFB_DRIVER_DATA(VB);
-
-	while (mvb->size < size)
-		mvb->size *= 2;
-
-	free(mvb->verts);
-	mvb->verts = (ffb_vertex *)malloc(sizeof(ffb_vertex) * mvb->size);
-	if (!mvb->verts) {
-		fprintf(stderr, "ffb-glx: out of memory !\n");
-		exit(1);
-	}
-
-	gl_vector1ui_free(&mvb->clipped_elements);
-	gl_vector1ui_alloc(&mvb->clipped_elements, VEC_WRITABLE, mvb->size, 32);
-	if (!mvb->clipped_elements.start) {
-		fprintf(stderr, "ffb-glx: out of memory !\n");
-		exit(1);
-	}
-
-	ALIGN_FREE(VB->ClipMask);
-	VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 4);
-	if (!VB->ClipMask) {
-		fprintf(stderr, "ffb-glx: out of memory !\n");
-		exit(1);
-	}
-
-	if (VB->Type == VB_IMMEDIATE) {
-		free(mvb->primitive);
-		free(mvb->next_primitive);
-		mvb->primitive = (GLuint *)malloc(sizeof(GLuint) * mvb->size);
-		mvb->next_primitive = (GLuint *)malloc(sizeof(GLuint) * mvb->size);
-		if (!mvb->primitive || !mvb->next_primitive) {
-			fprintf(stderr, "ffb-glx: out of memory !\n");
-			exit(1);
+	{
+		static int firsttime = 1;
+		if (firsttime) {
+			init_setup_tab();
+			firsttime = 0;
 		}
 	}
 }
 
-void ffbDDRegisterVB(struct vertex_buffer *VB)
+
+void ffbFreeVB( GLcontext *ctx )
 {
-	FFBVertexBufferPtr mvb;
-
-	mvb = (FFBVertexBufferPtr) calloc(1, sizeof(*mvb));
-	if (!mvb) {
-		fprintf(stderr, "ffb-glx: out of memory !\n");
-		exit(1);
-	}
-	mvb->size = VB->Size * 2;
-	mvb->verts = (ffb_vertex *) malloc(sizeof(ffb_vertex) * mvb->size);
-	if (!mvb->verts) {
-		fprintf(stderr, "ffb-glx: out of memory !\n");
-		exit(1);
-	}
-
-	gl_vector1ui_alloc(&mvb->clipped_elements, VEC_WRITABLE, mvb->size, 32);
-	if (!mvb->clipped_elements.start) {
-		fprintf(stderr, "ffb-glx: out of memory !\n");
-		exit(1);
-	}
-
-	ALIGN_FREE(VB->ClipMask);
-	VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 4);
-	if (!VB->ClipMask) {
-		fprintf(stderr, "ffb-glx: out of memory !\n");
-		exit(1);
-	}
-
-	mvb->primitive = (GLuint *)malloc(sizeof(GLuint) * mvb->size);
-	mvb->next_primitive = (GLuint *)malloc(sizeof(GLuint) * mvb->size);
-	if (!mvb->primitive || !mvb->next_primitive) {
-		fprintf(stderr, "ffb-glx: out of memory !\n");
-		exit(1);
-	}
-
-	VB->driver_data = mvb;
-}
-
-void ffbDDUnregisterVB(struct vertex_buffer *VB)
-{
-	FFBVertexBufferPtr mvb = FFB_DRIVER_DATA(VB);
-
-	if (mvb) {
-		if (mvb->verts)
-			free(mvb->verts);
-		if (mvb->primitive)
-			free(mvb->primitive);
-		if (mvb->next_primitive)
-			free(mvb->next_primitive);
-		gl_vector1ui_free(&mvb->clipped_elements);
-		free(mvb);
-		VB->driver_data = 0;
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+	if (fmesa->verts) {
+		ALIGN_FREE(fmesa->verts);
+		fmesa->verts = 0;
 	}
 }

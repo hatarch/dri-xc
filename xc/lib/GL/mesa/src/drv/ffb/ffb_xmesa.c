@@ -241,9 +241,8 @@ GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
 	fmesa->regs = ffbScreen->regs;
 	fmesa->sfb32 = ffbScreen->sfb32;
 
-	fmesa->SWrender = 0;
 	if (getenv("LIBGL_SOFTWARE_RENDERING"))
-		fmesa->SWrender = 1;
+		fmesa->bad_fragment_attrs |= FFB_BADATTR_SWONLY;
 
 	ffbDDInitContextHwState(glCtx);
 

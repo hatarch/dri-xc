@@ -124,7 +124,7 @@ void ffbDDPointfuncInit(void)
 void ffbDDChoosePointRenderState(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-	GLuint flags = ctx->TriangleCaps;
+	GLuint flags = ctx->_TriangleCaps;
 	GLuint ind = 0;
 
 	if (!flags) {
@@ -132,11 +132,11 @@ void ffbDDChoosePointRenderState(GLcontext *ctx)
 		return;
 	}
 
-	if (flags & DD_TRI_OFFSET)
-		ind |= FFB_POINT_OFFSET_BIT;
 	if (flags & DD_POINT_SIZE) {
-		if (ctx->Point.SmoothFlag)
-			ind |= FFB_POINT_FALLBACK_BIT;
+		if (ctx->Point.SmoothFlag) {
+			ctx->Driver.PointsFunc = ffb_points_fallback;
+			return;
+		}
 		else
 			ind |= FFB_POINT_BIG_BIT;
 	} else if (ctx->Point.SmoothFlag) {
@@ -151,5 +151,5 @@ void ffbDDChoosePointRenderState(GLcontext *ctx)
 	if (ctx->Color.BlendEnabled || ctx->Color.AlphaEnabled)
 		ind |= FFB_POINT_ALPHA_BIT;
 
-	fmesa->PointsFunc = ffb_points_tab[ind];
+	ctx->Driver.PointsFunc = ffb_points_tab[ind];
 }

@@ -1,26 +1,11 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_linetmp.h,v 1.1 2000/06/20 05:08:38 dawes Exp $ */
 
-static void TAG(ffb_line)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint pv)
+static void TAG(ffb_line)(GLcontext *ctx, ffb_vertex *v0, ffb_vertex *v1)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	ffb_fbcPtr ffb = fmesa->regs;
-	struct vertex_buffer *VB = ctx->VB;
-	ffb_vertex *ffbVB = FFB_DRIVER_DATA(VB)->verts;
-	const ffb_vertex *v0 = &ffbVB[e0];
-	const ffb_vertex *v1 = &ffbVB[e1];
-#if (IND & FFB_LINE_OFFSET_BIT)
-	GLuint ffb_zoffset = FFB_Z_FROM_FLOAT(ctx->LineZoffset);
-#endif
-#if (IND & FFB_LINE_TWOSIDE_BIT)
-	const int which_color = (VB->ColorPtr == VB->Color[0]) ? 0 : 1;
-#else
-	const int which_color = 0;
-#endif
 #if (IND & FFB_LINE_FLAT_BIT)
-	const GLuint const_fg = (((GLuint)VB->Color[which_color]->data[pv][0] << 0) |
-				 ((GLuint)VB->Color[which_color]->data[pv][1] << 8) |
-				 ((GLuint)VB->Color[which_color]->data[pv][2] << 16) |
-				 ((GLuint)VB->Color[which_color]->data[pv][3] << 24));
+	const GLuint const_fg = FFB_PACK_UBYTE_ARGB_COLOR( v1->color[0] );
 #endif
 
 #if (IND & FFB_LINE_FLAT_BIT)
@@ -46,17 +31,13 @@ static void TAG(ffb_line)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint pv)
 #endif
 #if !(IND & FFB_LINE_FLAT_BIT)
 #if (IND & FFB_LINE_ALPHA_BIT)
-		ffb->alpha	= v1->color[which_color].alpha;
+		ffb->alpha	= FFB_COLOR_FROM_UBYTE(v1->color[0].alpha);
 #endif
-		ffb->red	= v1->color[which_color].red;
-		ffb->green	= v1->color[which_color].green;
-		ffb->blue	= v1->color[which_color].blue;
+		ffb->red	= FFB_COLOR_FROM_UBYTE(v1->color[0].red);
+		ffb->green	= FFB_COLOR_FROM_UBYTE(v1->color[0].green);
+		ffb->blue	= FFB_COLOR_FROM_UBYTE(v1->color[0].blue);
 #endif
-#if (IND & FFB_LINE_OFFSET_BIT)
-		ffb->z		= v1->z + ffb_zoffset;
-#else
 		ffb->z		= v1->z;
-#endif
 		ffb->y		= v1->y;
 		ffb->x		= v1->x;
 
@@ -104,33 +85,25 @@ static void TAG(ffb_line)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint pv)
 
 #if !(IND & FFB_LINE_FLAT_BIT)
 #if (IND & FFB_LINE_ALPHA_BIT)
-	ffb->alpha	= v0->color[which_color].alpha;
+	ffb->alpha	= v0->color[0].alpha;
 #endif
-	ffb->red	= v0->color[which_color].red;
-	ffb->green	= v0->color[which_color].green;
-	ffb->blue	= v0->color[which_color].blue;
+	ffb->red	= v0->color[0].red;
+	ffb->green	= v0->color[0].green;
+	ffb->blue	= v0->color[0].blue;
 #endif
-#if (IND & FFB_LINE_OFFSET_BIT)
-	ffb->z		= v0->z + ffb_zoffset;
-#else
 	ffb->z		= v0->z;
-#endif
 	ffb->ryf	= v0->y;
 	ffb->rxf	= v0->x;
 
 #if !(IND & FFB_LINE_FLAT_BIT)
 #if (IND & FFB_LINE_ALPHA_BIT)
-	ffb->alpha	= v1->color[which_color].alpha;
+	ffb->alpha	= v1->color[0].alpha;
 #endif
-	ffb->red	= v1->color[which_color].red;
-	ffb->green	= v1->color[which_color].green;
-	ffb->blue	= v1->color[which_color].blue;
+	ffb->red	= v1->color[0].red;
+	ffb->green	= v1->color[0].green;
+	ffb->blue	= v1->color[0].blue;
 #endif
-#if (IND & FFB_LINE_OFFSET_BIT)
-	ffb->z		= v1->z + ffb_zoffset;
-#else
 	ffb->z		= v1->z;
-#endif
 	ffb->y		= v1->y;
 	ffb->x		= v1->x;
 
@@ -148,8 +121,8 @@ static void TAG(ffb_line)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint pv)
 		 * as lines, it would be very difficult to really
 		 * determine if the calculations were necessary or not.
 		 */
-		dx = VB->Win.data[e0][0] - VB->Win.data[e1][0];
-		dy = VB->Win.data[e0][1] - VB->Win.data[e1][1];
+		dx = (float)v0->x - (float)v1->x;
+		dy = (float)v0->y - (float)v1->y;
 		ix = FFB_COORD_FROM_FLOAT(width * 0.5f);
 		iy = 0;
 		if ((dx * dx) > (dy * dy)) {
@@ -182,68 +155,52 @@ static void TAG(ffb_line)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint pv)
 		/* Vertex0: line vertex0 - I, RXF/RYF */
 #if !(IND & FFB_LINE_FLAT_BIT)
 #if (IND & FFB_LINE_ALPHA_BIT)
-		ffb->alpha	= v0->color[which_color].alpha;
+		ffb->alpha	= v0->color[0].alpha;
 #endif
-		ffb->red	= v0->color[which_color].red;
-		ffb->green	= v0->color[which_color].green;
-		ffb->blue	= v0->color[which_color].blue;
+		ffb->red	= v0->color[0].red;
+		ffb->green	= v0->color[0].green;
+		ffb->blue	= v0->color[0].blue;
 #endif
-#if (IND & FFB_LINE_OFFSET_BIT)
-		ffb->z		= v0->z + ffb_zoffset;
-#else
 		ffb->z		= v0->z;
-#endif
 		ffb->ryf	= v0->y - iy;
 		ffb->rxf	= v0->x - ix;
 
 		/* Vertex1: line vertex0 + I, DOXF/DOYF */
 #if !(IND & FFB_LINE_FLAT_BIT)
 #if (IND & FFB_LINE_ALPHA_BIT)
-		ffb->alpha	= v0->color[which_color].alpha;
+		ffb->alpha	= v0->color[0].alpha;
 #endif
-		ffb->red	= v0->color[which_color].red;
-		ffb->green	= v0->color[which_color].green;
-		ffb->blue	= v0->color[which_color].blue;
+		ffb->red	= v0->color[0].red;
+		ffb->green	= v0->color[0].green;
+		ffb->blue	= v0->color[0].blue;
 #endif
-#if (IND & FFB_LINE_OFFSET_BIT)
-		ffb->z		= v0->z + ffb_zoffset;
-#else
 		ffb->z		= v0->z;
-#endif
 		ffb->y		= v0->y + iy;
 		ffb->x		= v0->x + ix;
 
 		/* Vertex2: line vertex1 + I, DOXF/DOYF */
 #if !(IND & FFB_LINE_FLAT_BIT)
 #if (IND & FFB_LINE_ALPHA_BIT)
-		ffb->alpha	= v1->color[which_color].alpha;
+		ffb->alpha	= v1->color[0].alpha;
 #endif
-		ffb->red	= v1->color[which_color].red;
-		ffb->green	= v1->color[which_color].green;
-		ffb->blue	= v1->color[which_color].blue;
+		ffb->red	= v1->color[0].red;
+		ffb->green	= v1->color[0].green;
+		ffb->blue	= v1->color[0].blue;
 #endif
-#if (IND & FFB_LINE_OFFSET_BIT)
-		ffb->z		= v1->z + ffb_zoffset;
-#else
 		ffb->z		= v1->z;
-#endif
 		ffb->y		= v1->y + iy;
 		ffb->x		= v1->x + ix;
 
 		/* Vertex3: line vertex1 - I, DMXF/DMYF */
 #if !(IND & FFB_LINE_FLAT_BIT)
 #if (IND & FFB_LINE_ALPHA_BIT)
-		ffb->alpha	= v1->color[which_color].alpha;
+		ffb->alpha	= v1->color[0].alpha;
 #endif
-		ffb->red	= v1->color[which_color].red;
-		ffb->green	= v1->color[which_color].green;
-		ffb->blue	= v1->color[which_color].blue;
+		ffb->red	= v1->color[0].red;
+		ffb->green	= v1->color[0].green;
+		ffb->blue	= v1->color[0].blue;
 #endif
-#if (IND & FFB_LINE_OFFSET_BIT)
-		ffb->z		= v1->z + ffb_zoffset;
-#else
 		ffb->z		= v1->z;
-#endif
 		ffb->dmyf	= v1->y - iy;
 		ffb->dmxf	= v1->x - ix;
 	}

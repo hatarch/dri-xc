@@ -42,8 +42,6 @@
 #include "ffb_pipeline.h"
 #include "ffb_lock.h"
 #include "extensions.h"
-#include "vb.h"
-#include "dd.h"
 
 /* Mesa's Driver Functions */
 
@@ -59,21 +57,6 @@ static const GLubyte *ffbDDGetString(GLcontext *ctx, GLenum name)
 	};
 }
 
-static GLint ffbGetParameteri(const GLcontext *ctx, GLint param)
-{
-	switch (param) {
-	case DD_HAVE_HARDWARE_FOG:
-		/* XXX We have per-fragment fog, once fog code is done,
-		 * XXX set this.
-		 */
-		return 0;
-	default:
-#if 0
-		ffbError("ffbGetParameteri(): unknown parameter!\n");
-#endif
-		return 0;
-	};
-}
 
 static void ffbBufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
 {
@@ -114,10 +97,4 @@ void ffbDDInitDriverFuncs(GLcontext *ctx)
 	ctx->Driver.Clear		 = ffbDDClear;
 
 	ctx->Driver.Finish		 = ffbDDFinish;
-
-	/* VB hooks */
-	ctx->Driver.RegisterVB		 = ffbDDRegisterVB;
-	ctx->Driver.UnregisterVB	 = ffbDDUnregisterVB;
-
-	ctx->Driver.BuildPrecalcPipeline = ffbDDBuildPrecalcPipeline;
 }

@@ -11,14 +11,12 @@
 
 typedef struct ffb_context_t {
 	GLcontext		*glCtx;
-	GLuint			MonoColor;
 	GLframebuffer		*glBuffer;
 
 	ffb_fbcPtr		regs;
 	volatile char		*sfb32;
 
 	int			hw_locked;
-	int			SWrender;
 
 	int			back_buffer;	/* 0 = bufferA, 1 = bufferB */
 
@@ -56,6 +54,8 @@ typedef struct ffb_context_t {
 #define FFB_BADATTR_BLENDROP	0x00000004	/* Blend enabled and LogicOP != GL_COPY */
 #define FFB_BADATTR_BLENDEQN	0x00000008	/* Blend equation other than ADD */
 #define FFB_BADATTR_STENCIL	0x00000010	/* Stencil enabled when < FFB2+ */
+#define FFB_BADATTR_TEXTURE	0x00000020	/* Texture enabled */
+#define FFB_BADATTR_SWONLY	0x00000040	/* Environment var set */
 
 	unsigned int		state_dirty;
 	unsigned int		state_fifo_ents;
@@ -92,7 +92,7 @@ typedef struct ffb_context_t {
 
 	unsigned int		lpat;
 #define FFB_LPAT_BAD		0xffffffff
-
+ 
 	unsigned int		wid;
 	unsigned int		pmask;
 	unsigned int		xpmask;
@@ -157,13 +157,7 @@ typedef struct ffb_context_t {
 	unsigned int		clear_stencil;
 
 	unsigned int		setupindex;
-	unsigned int		setupdone;
-
-	/* Rendering functions. */
-	points_func   PointsFunc;
-	line_func     LineFunc;
-	triangle_func TriangleFunc;
-	quad_func     QuadFunc;
+	unsigned int		setupnewinputs;
 
 	__DRIdrawablePrivate	*driDrawable;
 	__DRIscreenPrivate	*driScreen;

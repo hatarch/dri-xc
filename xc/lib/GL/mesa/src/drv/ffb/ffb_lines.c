@@ -61,6 +61,9 @@ static line_func ffb_line_tab[0x40];
  * XXX Actually, with the triangle method we can probably do
  * XXX the shading/antialiasing too if we are careful.  It might
  * XXX not work, need to investigate this. -DaveM
+ *
+ * NOTE: it is possible to disable wide lines and retain conformance
+ * -KW.
  */
 
 #define IND (0)
@@ -227,40 +230,50 @@ void ffbDDLinefuncInit(void)
 	init_alpha_wide_twoside_offset_flat();
 }
 
-/* Our caller makes sure TriangleCaps is non-zero and that
- * we are not doing feedback/selection (Mesa handles those
- * cases).
+
+
+static void 
+ffb_fallback_line( GLcontext *ctx, GLuint v0, GLuint v1 )
+{
+   SWvertex v[2];
+   ffb_translate_vertex( ctx, v0, &v[0] );
+   ffb_translate_vertex( ctx, v1, &v[1] );
+   _swrast_Line( ctx, &v[0], &v[1] );
+}
+
+
+/* Our caller makes sure this is not a total fallback (eg feedback, select, textured rendering, and so on
  */
 void ffbDDChooseLineRenderState(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-	GLuint flags = ctx->TriangleCaps;
+	GLuint flags = ctx->_TriangleCaps;
 	GLuint ind = 0;
 
 	if (!flags) {
-		fmesa->LineFunc = ffb_line_tab[0];
+		ctx->Driver.LineFunc = ffb_line_tab[0];
 		return;
 	}
 
 	if (flags & DD_FLATSHADE)
 		ind |= FFB_LINE_FLAT_BIT;
-	if (flags & DD_TRI_OFFSET)
-		ind |= FFB_LINE_OFFSET_BIT;
-	if (flags & DD_TRI_LIGHT_TWOSIDE)
-		ind |= FFB_LINE_TWOSIDE_BIT;
 	if (flags & DD_LINE_WIDTH) {
 		/* We cannot currently do wide lines with stipples
 		 * or antialiased in HW.
 		 */
 		if ((flags & DD_LINE_STIPPLE) != 0 ||
-		    ctx->Line.SmoothFlag)
-			ind |= FFB_LINE_FALLBACK_BIT;
+		    ctx->Line.SmoothFlag) {
+			ctx->Driver.LineFunc = ffb_fallback_line;
+			return;
+		}
 		else
 			ind |= FFB_LINE_WIDE_BIT;
 	} else {
 		if ((flags & DD_LINE_STIPPLE) != 0 &&
-		    fmesa->lpat == FFB_LPAT_BAD)
-			ind |= FFB_LINE_FALLBACK_BIT;
+		    fmesa->lpat == FFB_LPAT_BAD) {
+			ctx->Driver.LineFunc = ffb_fallback_line;
+			return;
+		}
 	}
 
 	/* If blending or the alpha test is enabled we need to
@@ -271,5 +284,5 @@ void ffbDDChooseLineRenderState(GLcontext *ctx)
 	if (ctx->Color.BlendEnabled || ctx->Color.AlphaEnabled)
 		ind |= FFB_LINE_ALPHA_BIT;
 
-	fmesa->LineFunc = ffb_line_tab[ind];
+	ctx->Driver.LineFunc = ffb_line_tab[ind];
 }
