@@ -186,13 +186,13 @@ void RADEONWaitForIdle(ScrnInfoPtr pScrn)
 static void RADEONCPWaitForIdle(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
-    int         ret;
-    int         i    = 0;
+    int ret, i;
 
     FLUSH_RING();
 
     for (;;) {
 	do {
+            i = 0;
             do {
                 ret = drmCommandNone(info->drmFD, DRM_RADEON_CP_IDLE);
             } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
@@ -218,7 +218,7 @@ static void RADEONCPWaitForIdle(ScrnInfoPtr pScrn)
 int RADEONCPStop(ScrnInfoPtr pScrn,  RADEONInfoPtr info)
 {
     drmRadeonCPStop stop;
-    int ret, i = 0;
+    int ret, i;
 
     stop.flush = 1;
     stop.idle = 1;
@@ -234,6 +234,7 @@ int RADEONCPStop(ScrnInfoPtr pScrn,  RADEONInfoPtr info)
 
     stop.flush = 0;
  
+    i = 0;
     do {
         ret = drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP, &stop, 
                               sizeof(drmRadeonCPStop));
