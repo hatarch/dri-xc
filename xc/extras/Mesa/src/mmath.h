@@ -588,7 +588,7 @@ do {								\
 #define IEEE_INF 0x7fc00000 
 #define IEEE_NAN 0x7f800000
 /* BIG_ENDIAN - add other architectures here */
-#elif defined(__m68k__) || defined(__ppc__) || defined(__sparc__)
+#elif defined(__mc68000__) || defined(__ppc__) || defined(__sparc__)
 #define IEEE_INF 0x7fffffff
 #define IEEE_NAN 0x7f800000
 #else
