@@ -45,8 +45,25 @@ extern void r128DestroyTexObj(r128ContextPtr r128ctx, r128TexObjPtr t);
 
 extern void r128DDInitTextureFuncs(GLcontext *ctx);
 
-#define R128PACKCOLOR332(r, g, b)                                             \
-    (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
+
+#include "r128_arch.h"
+
+#if R128_BYTE_ORDER == R128_BIG_ENDIAN
+
+#define R128PACKCOLOR1555(r, g, b, a)                                         \
+    ((((r) & 0xf8) >> 1) | (((g) & 0xc0) >> 6) | (((g) & 0x1c) << 11) | (((b) & 0xf8) << 5) |        \
+     ((a) ? 0x0080 : 0))
+
+#define R128PACKCOLOR565(r, g, b)                                             \
+    ((((r) & 0xf8)) | (((g) & 0xe0) >> 5) | (((g) & 0x1c) << 11 | (((b) & 0xf8) << 5)))
+
+#define R128PACKCOLOR4444(r, g, b, a)                                         \
+    ((((g) & 0xf0) << 8) | (((b) & 0xf0) << 4) | ((a) & 0xf0) | ((r) >> 4))
+
+#define R128PACKCOLOR8888(r, g, b, a)                                         \
+    (((b) << 24) | ((g) << 16) | ((r) << 8) | (a))
+
+#else	/* little endian */
 
 #define R128PACKCOLOR1555(r, g, b, a)                                         \
     ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) |        \
@@ -55,14 +72,21 @@ extern void r128DDInitTextureFuncs(GLcontext *ctx);
 #define R128PACKCOLOR565(r, g, b)                                             \
     ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
 
-#define R128PACKCOLOR888(r, g, b)                                             \
-    (((r) << 16) | ((g) << 8) | (b))
+#define R128PACKCOLOR4444(r, g, b, a)                                         \
+    ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
 
 #define R128PACKCOLOR8888(r, g, b, a)                                         \
     (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
 
-#define R128PACKCOLOR4444(r, g, b, a)                                         \
-    ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
+#endif	/* R128_BYTE_ORDER */
+
+
+#define R128PACKCOLOR332(r, g, b)                                             \
+    (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
+
+#define R128PACKCOLOR888(r, g, b)                                             \
+    (((r) << 16) | ((g) << 8) | (b))
+
 
 static __inline__ CARD32 r128PackColor(GLuint depth,
 				       GLubyte r, GLubyte g,
