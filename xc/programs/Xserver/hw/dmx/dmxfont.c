@@ -45,7 +45,7 @@ Bool dmxRealizeFont(ScreenPtr pScreen, FontPtr pFont)
     Atom            name_atom, value_atom;
     int             i;
 
-    if (!FontGetPrivate(pFont, dmxFontPrivateIndex)) {
+    if (!(pFontPriv = FontGetPrivate(pFont, dmxFontPrivateIndex))) {
 	FontSetPrivate(pFont, dmxFontPrivateIndex, NULL);
 	pFontPriv = xalloc(sizeof(dmxFontPrivRec));
 	if (!pFontPriv) return FALSE;
