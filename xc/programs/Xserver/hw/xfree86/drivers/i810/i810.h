@@ -134,8 +134,6 @@ typedef struct {
 
 } I810RegRec, *I810RegPtr;
 
-
-
 typedef struct _I810Rec {
    unsigned char *MMIOBase;
    unsigned char *FbBase;
@@ -206,9 +204,15 @@ typedef struct _I810Rec {
    int numVisualConfigs;
    __GLXvisualConfig* pVisualConfigs;
    I810ConfigPrivPtr pVisualConfigsPriv;
+   unsigned long dcacheHandle;
+   unsigned long backHandle;
+   unsigned long zHandle;
+   unsigned long cursorHandle;
+   unsigned long sysmemHandle;
+   Bool agpAcquired;
 #endif
 
-
+   
 } I810Rec;
 
 #define I810PTR(p) ((I810Ptr)((p)->driverPrivate))

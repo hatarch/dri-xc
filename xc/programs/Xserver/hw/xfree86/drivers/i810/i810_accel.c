@@ -265,6 +265,12 @@ I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis )
       } else if ( now - start > timeout_millis ) { 
 	 I810PrintErrorState( pScrn ); 
 	 ErrorF( "space: %d wanted %d\n", ring->space, n );
+#ifdef XF86DRI
+	 if(pI810->directRenderingEnabled) {
+	    DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+	    DRICloseScreen(screenInfo.screens[pScrn->scrnIndex]);
+	 }
+#endif
 	 FatalError("lockup\n"); 
       }
 
@@ -305,7 +311,6 @@ I810Sync( ScrnInfoPtr pScrn )
    pI810->LpRing.space = pI810->LpRing.mem.Size - 8;			
    pI810->nextColorExpandBuf = 0;
 }
-
 
 void 
 I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,

@@ -332,8 +332,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       pI810->pDRIInfo=0;
       return FALSE;
    }
-
-   ErrorF("AAA");
    
    pI810DRI->regsSize=I810_REG_SIZE;
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->MMIOAddr, 
@@ -342,11 +340,16 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       DRICloseScreen(pScreen);
       return FALSE;
    }
-   ErrorF("AAA");
    xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
 	      pI810DRI->regs);
    
-   ErrorF("AAC");
+   pI810->backHandle = 0;
+   pI810->zHandle = 0;
+   pI810->cursorHandle = 0;
+   pI810->sysmemHandle = 0;
+   pI810->agpAcquired = FALSE;
+   pI810->dcacheHandle = 0;
+   
    /* Agp Support - Need this just to get the framebuffer.
     */
    if(drmAgpAcquire(pI810->drmSubFD) < 0) {
@@ -354,14 +357,13 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       DRICloseScreen(pScreen);
       return FALSE;
    }
-   ErrorF("AACD");
+   pI810->agpAcquired = TRUE;
    
    if (drmAgpEnable(pI810->drmSubFD, 0) < 0) {
       ErrorF("drmAgpEnable failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
-   ErrorF("AAEC");
 
    xf86memset (&pI810->DcacheMem, 0, sizeof(I810MemRange));
    xf86memset (&pI810->BackBuffer, 0, sizeof(I810MemRange));
@@ -373,6 +375,8 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
     */
 
    dcacheHandle = drmAgpAlloc(pI810->drmSubFD, 4096 * 1024, 1, NULL);
+   pI810->dcacheHandle = dcacheHandle;
+
    ErrorF("dcacheHandle : %p\n", dcacheHandle);
    
 #define Elements(x) sizeof(x)/sizeof(*x)
@@ -393,29 +397,46 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       back_size = ((back_size + 4096 - 1) / 4096) * 4096;
       ErrorF("back_size 2 : %d\n", back_size);
    }
+   
    sysmem_size = pScrn->videoRam * 1024;
-   if(dcacheHandle != 0) sysmem_size = sysmem_size - back_size;
-   else sysmem_size = sysmem_size - 2*back_size;
+   if(dcacheHandle != 0) {
+      if(back_size > 4*1024*1024) {
+	 ErrorF("Backsize is larger then 4 meg\n");
+	 sysmem_size = sysmem_size - 2*back_size;
+	 drmAgpFree(pI810->drmSubFD, dcacheHandle);
+	 pI810->dcacheHandle = dcacheHandle = 0;
+      } else {
+	 sysmem_size = sysmem_size - back_size;
+      }
+   } else {
+      sysmem_size = sysmem_size - 2*back_size;
+   }
    ErrorF("sysmem_size : %d\n", sysmem_size);
    
-   tom = sysmem_size + 4096;
+   sysmem_size -= 4096;
+   if(sysmem_size > ((48*1024*1024) - 1) ) {
+      sysmem_size = (48*1024*1024) - (2*4096);
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "User requested more memory then fits in the agp aperture\n"
+		 "Truncating to %d bytes of memory\n",
+		 sysmem_size);
+   }
    pI810->SysMem.Start = 0;
    pI810->SysMem.Size = sysmem_size;
    pI810->SysMem.End = sysmem_size;
+   tom = sysmem_size;
+
    pI810->SavedSysMem = pI810->SysMem;
 
    if (dcacheHandle != 0) {
-      tom = ((tom + 524288 - 1) / 524288) * 524288;
-      
-      ErrorF("dcacheHandle : %p, tom : %lx\n", dcacheHandle, tom);
-      if(drmAgpBind(pI810->drmSubFD, dcacheHandle, tom) == 0) {
+      /* The Z buffer is always aligned to the 48 mb mark in the aperture */
+      ErrorF("dcacheHandle : %p, aligned to : %lx\n", dcacheHandle, 48*1024*1024);
+      if(drmAgpBind(pI810->drmSubFD, dcacheHandle, 48*1024*1024) == 0) {
 	 xf86memset (&pI810->DcacheMem, 0, sizeof(I810MemRange));
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		    "GART: Found 4096K Z buffer memory\n");
-	 pI810->DcacheMem.Start = tom;
+	 pI810->DcacheMem.Start = 48*1024*1024;
 	 pI810->DcacheMem.Size = 1024 * 4096;
 	 pI810->DcacheMem.End = pI810->DcacheMem.Start + pI810->DcacheMem.Size;
-	 tom = pI810->DcacheMem.End;
 	 if(I810AllocLow(&(pI810->DepthBuffer), &(pI810->DcacheMem), back_size) == FALSE) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Depth buffer allocation failed\n");
 	    DRICloseScreen(pScreen);
@@ -423,6 +444,8 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 	 }
       } else {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: dcache bind failed\n");
+	 drmAgpFree(pI810->drmSubFD, dcacheHandle);
+	 pI810->dcacheHandle = dcacheHandle = 0;
       }   
    } else {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: no dcache memory found\n");
@@ -430,18 +453,18 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 
    agpHandle = drmAgpAlloc(pI810->drmSubFD, back_size, 0,
 			   NULL);
+   pI810->backHandle = agpHandle;
    
    if(agpHandle != 0) {
-      tom = ((tom + 524288 - 1) / 524288) * 524288;
-      
-      if(drmAgpBind(pI810->drmSubFD, agpHandle, tom) == 0) {
+      /* The backbuffer is always aligned to the 56 mb mark in the aperture */
+      ErrorF("agpHandle : %p, aligned to : %lx\n", agpHandle, 56*1024*1024);
+      if(drmAgpBind(pI810->drmSubFD, agpHandle, 56*1024*1024) == 0) {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		    "Bound backbuffer memory\n");
 	 
-	 pI810->BackBuffer.Start = tom;
+	 pI810->BackBuffer.Start = 56*1024*1024;
 	 pI810->BackBuffer.Size = back_size;
 	 pI810->BackBuffer.End = pI810->BackBuffer.Start + pI810->BackBuffer.Size;
-	 tom = pI810->BackBuffer.End;
       } else {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Unable to bind backbuffer\n");
 	 DRICloseScreen(pScreen);
@@ -455,18 +478,20 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    }
       
    if(dcacheHandle == 0) {
-      tom += 0x7ffff;
-      tom &= 0x7ffff;
+      /* The Z buffer is always aligned to the 48 mb mark in the aperture */
       agpHandle = drmAgpAlloc(pI810->drmSubFD, back_size, 0,
 			      NULL);
+      pI810->zHandle = agpHandle;
+
       if(agpHandle != 0) {
-	 if(drmAgpBind(pI810->drmSubFD, agpHandle, tom) == 0) {
+	 ErrorF("agpHandle : %p, aligned to : %lx\n", dcacheHandle, 48*1024*1024);
+
+	 if(drmAgpBind(pI810->drmSubFD, agpHandle, 48*1024*1024) == 0) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		       "Bound depthbuffer memory\n");
-	    pI810->DepthBuffer.Start = tom;
+	    pI810->DepthBuffer.Start = 48*1024*1024;
 	    pI810->DepthBuffer.Size = back_size;
 	    pI810->DepthBuffer.End = pI810->DepthBuffer.Start + pI810->DepthBuffer.Size;
-	    tom = pI810->DepthBuffer.End;
 	 } else {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Unable to bind depthbuffer\n");
 	    DRICloseScreen(pScreen);
@@ -490,6 +515,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       DRICloseScreen(pScreen);
       return FALSE;
    }
+   pI810->sysmemHandle = agpHandle;
 
    if(drmAgpBind(pI810->drmSubFD, agpHandle, 0) != 0) {
       ErrorF("drmAgpBind failed\n");
@@ -499,19 +525,19 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    
    agpHandle = drmAgpAlloc(pI810->drmSubFD, 4096, 2, 
 			   (unsigned long *)&pI810->CursorPhysical); 
+   pI810->cursorHandle = agpHandle;
+
    if (agpHandle != 0) {
-      int old_tom = tom;
       tom = sysmem_size;
 
       if(drmAgpBind(pI810->drmSubFD, agpHandle, tom) == 0) { 
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
 		    "GART: Allocated 4K for mouse cursor image\n");
 	 pI810->CursorStart = tom;	 
-	 tom = old_tom;
+	 tom += 4096;
 	 ErrorF("tom : %lx\n", tom);
       } else {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: cursor bind failed\n");
-	 tom = old_tom;
 	 pI810->CursorPhysical = 0;    
       } 
    } else {
@@ -524,13 +550,13 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    I810SetTiledMemory(pScrn, 1,
 		      pI810->DepthBuffer.Start,
 		      i810_pitches[pitch_idx],
-		      back_size);
+		      8*1024*1024);
    ErrorF("i : %d\n", pitch_idx);
    
    I810SetTiledMemory(pScrn, 2,
 		      pI810->BackBuffer.Start,
 		      i810_pitches[pitch_idx],
-		      back_size);
+		      8*1024*1024);
    ErrorF("i : %d\n", pitch_idx);
    
    pI810->auxPitch = i810_pitches[pitch_idx];
@@ -654,7 +680,14 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 						->thisCard)->devnum,
 					       ((pciConfigPtr)pI810->PciInfo
 						->thisCard)->funcnum);
-      drmCtlInstHandler(pI810->drmSubFD, pI810DRI->irq);
+      if((drmCtlInstHandler(pI810->drmSubFD, pI810DRI->irq)) != 0) {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		    "[drm] failure adding irq handler, there is a device "
+		    "already using that irq\n Consider rearranging your "
+		    "PCI cards\n");
+	 DRICloseScreen(pScreen);
+	 return FALSE;
+      }
    }
 
    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
@@ -705,7 +738,23 @@ I810DRICloseScreen(ScreenPtr pScreen)
    I810Ptr pI810 = I810PTR(pScrn);
 
    I810drmCleanupDma(pScrn);
+#if 0
+   if(pI810->dcacheHandle) drmAgpFree(pI810->drmSubFD, pI810->dcacheHandle);
+   if(pI810->backHandle) drmAgpFree(pI810->drmSubFD, pI810->backHandle);
+   if(pI810->zHandle) drmAgpFree(pI810->drmSubFD, pI810->zHandle);
+   if(pI810->cursorHandle) drmAgpFree(pI810->drmSubFD, pI810->cursorHandle);
+   if(pI810->sysmemHandle) drmAgpFree(pI810->drmSubFD, pI810->sysmemHandle);
 
+   if(pI810->agpAcquired == TRUE) drmAgpRelease(pI810->drmSubFD);
+   
+   pI810->backHandle = 0;
+   pI810->zHandle = 0;
+   pI810->cursorHandle = 0;
+   pI810->sysmemHandle = 0;
+   pI810->agpAcquired = FALSE;
+   pI810->dcacheHandle = 0;
+#endif
+   
    DRICloseScreen(pScreen);
 
    if (pI810->pDRIInfo) {

@@ -237,8 +237,8 @@ void I810SetTiledMemory(ScrnInfoPtr pScrn,
    I810RegPtr i810Reg = &pI810->ModeReg;
    CARD32 val;
 
+   ErrorF("I810SetTiledMemory - %d\n", nr);
 
-   ErrorF("A\n");
    if (nr < 0 || nr > 7) {
       ErrorF("I810SetTiledMemory - fence %d out of range\n", nr);
       return;
@@ -250,15 +250,12 @@ void I810SetTiledMemory(ScrnInfoPtr pScrn,
 /*     OUTREG( (FENCE+nr*4), 0 );    */
 
    i810Reg->Fence[nr] = 0;
-   ErrorF("b\n");
 
    if (start & ~FENCE_START_MASK) {
       ErrorF("I810SetTiledMemory %d: start (%x) is not 512k aligned\n", 
 	     nr, start);
       return;
    }
-   ErrorF("Ac\n");
-
    if (start % size) {
       ErrorF("I810SetTiledMemory %d: start (%x) is not size (%x) aligned\n",
 	     nr, start, size);
@@ -271,7 +268,6 @@ void I810SetTiledMemory(ScrnInfoPtr pScrn,
       return;
    }
 
-   ErrorF("Ad\n");
    val = (start | FENCE_X_MAJOR | FENCE_VALID);
    
    switch (size) {
@@ -287,7 +283,6 @@ void I810SetTiledMemory(ScrnInfoPtr pScrn,
       return;
    }
 
-   ErrorF("Ae\n");
    switch (pitch/128) {
    case 1: val |= FENCE_PITCH_1; break;
    case 2: val |= FENCE_PITCH_2; break;
@@ -301,4 +296,5 @@ void I810SetTiledMemory(ScrnInfoPtr pScrn,
    }
 
    i810Reg->Fence[nr] = val;
+   ErrorF("i810Reg->Fence[%d] = %x\n", nr, i810Reg->Fence[nr]);
 }

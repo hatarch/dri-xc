@@ -650,7 +650,9 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    xf86DrvMsg(pScrn->scrnIndex, from, "Will alloc AGP framebuffer: %d kByte\n",
 	      pScrn->videoRam);
 
-   pI810->FbMapSize = pScrn->videoRam*1024 + (4096*1024) + (4096);
+   /* Since we always want write combining on first 32 mb of framebuffer
+    * we pass a mapsize of 32 mb */
+   pI810->FbMapSize = 32*1024*1024;
 
    /*
     * If the driver can do gamma correction, it should call xf86SetGamma()
@@ -1169,31 +1171,8 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
    temp &= ~DISPLAY_COLOR_MODE;
    temp |= i810Reg->PixelPipeCfg1;
    OUTREG8( PIXPIPE_CONFIG_1, temp );
-
-#if 0
-   stemp = INREG16(HWSTAM);
-   stemp &= INTR_RESERVED;
-   stemp |= i810Reg->IntrHwStatMask;
-   OUTREG16(HWSTAM, stemp);
-
-   stemp = INREG16(IER);
-   stemp &= INTR_RESERVED;
-   stemp |= i810Reg->IntrEnabled;
-   OUTREG16(IER, stemp);
-
-   stemp = INREG16(IMR);
-   stemp &= INTR_RESERVED;
-   stemp |= i810Reg->IntrMask;
-   OUTREG16(IMR, stemp);
-#endif
    
    OUTREG16(EIR, 0);
-#if 0
-   stemp = INREG16(EMR);
-   stemp &= ERROR_RESERVED;
-   stemp |= i810Reg->ErrorMask;
-   OUTREG16(EMR, stemp);
-#endif
 
    itemp = INREG(FWATER_BLC);
    itemp &= ~(LM_BURST_LENGTH | LM_FIFO_WATERMARK | 
@@ -1203,10 +1182,11 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
 
 
    ErrorF("Emitting FENCE regs\n");
-   for (i = 0 ; i < 8 ; i++)
-      OUTREG( FENCE+i*4, i810Reg->Fence[i] );   
-
-
+   for (i = 0 ; i < 8 ; i++) {
+      OUTREG( FENCE+i*4, i810Reg->Fence[i] );
+      ErrorF("Fence Register : %x\n",  i810Reg->Fence[i]);
+   }
+   
    /* First disable the ring buffer (Need to wait for empty first?, if so
     * should probably do it before entering this section)
     */
@@ -1345,7 +1325,6 @@ I810CalcVCLK( ScrnInfoPtr pScrn, double freq )
 	  m_best, n_best, p_best);
 }
 
-
 static Bool
 I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode) 
 {
@@ -1353,7 +1332,6 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    I810RegPtr i810Reg = &pI810->ModeReg;
    vgaRegPtr pVga = &VGAHWPTR(pScrn)->ModeReg;
    double dclk = mode->Clock/1000.0;
-   int i;   
 
    ErrorF("I810SetMode, depth %d displayWidth %d\n", 
 	  pScrn->depth, pScrn->displayWidth);
@@ -1455,11 +1433,11 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
 #endif
    i810Reg->ErrorMask = 0;
 
-
+#if 0
    ErrorF("Setting FENCE regs to zero\n");
    for (i = 0 ; i < 8 ; i++)
       i810Reg->Fence[i] = 0;
-    
+#endif
    /* Setup the ring buffer */
    i810Reg->LprbTail = 0;
    i810Reg->LprbHead = 0;
@@ -1661,6 +1639,15 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    if (!miSetVisualTypes(pScrn->depth, miGetDefaultVisualMask(pScrn->depth),
 			 pScrn->rgbBits, pScrn->defaultVisual))
       return FALSE;
+   
+   {
+      I810RegPtr i810Reg = &pI810->ModeReg;
+      int i;
+	
+      ErrorF("Setting FENCE regs to zero\n");
+      for (i = 0 ; i < 8 ; i++)
+	i810Reg->Fence[i] = 0;
+   }
 
 
 
@@ -1674,6 +1661,8 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     * is called.   cfbScreenInit will eventually call into the drivers
     * InitGLXVisuals call back.
     */
+   
+
    pI810->directRenderingEnabled = I810DRIScreenInit(pScreen); 
 #endif
 
