@@ -23,10 +23,24 @@
  * DEALINGS IN THE SOFTWARE.
  *
  * Author: Rickard E. (Rik) Faith <faith@precisioninsight.com>
+ *
+ * NOTE: This file provides support for client-side access of the SMT
+ * protocol.  This support has to be available to libX11 so that the SMT
+ * connection can be brought up transparently for all connections (i.e.,
+ * even though this is a protocol "extension", it should not have to be
+ * linked into each application specially).
  */
 
 /* THIS IS NOT AN X CONSORTIUM STANDARD */
 
+#include <sys/types.h>
+#ifndef Lynx
+#include <sys/ipc.h>
+#include <sys/shm.h>
+#else
+#include <ipc.h>
+#include <shm.h>
+#endif
 #define NEED_EVENTS
 #define NEED_REPLIES
 #include "Xlibint.h"
@@ -87,13 +101,13 @@ Bool XF86SmtQueryExtension(Display *dpy, int *event_basep, int *error_basep)
 
 Bool XF86SmtQueryVersion(Display *dpy, int *majorVersion, int *minorVersion)
 {
-    XExtDisplayInfo           *info = find_display (dpy);
+    XExtDisplayInfo           *info = find_display(dpy);
     xXF86SmtQueryVersionReply rep;
     xXF86SmtQueryVersionReq   *req;
 
     XF86SmtCheckExtension(dpy, info, False);
-
     LockDisplay(dpy);
+    
     GetReq(XF86SmtQueryVersion, req);
     req->reqType = info->codes->major_opcode;
     req->smtReqType = X_XF86SmtQueryVersion;
@@ -104,6 +118,7 @@ Bool XF86SmtQueryVersion(Display *dpy, int *majorVersion, int *minorVersion)
     }
     if (majorVersion) *majorVersion = rep.majorVersion;
     if (minorVersion) *minorVersion = rep.minorVersion;
+    
     UnlockDisplay(dpy);
     SyncHandle();
     return True;
@@ -111,12 +126,61 @@ Bool XF86SmtQueryVersion(Display *dpy, int *majorVersion, int *minorVersion)
 
 Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
 {
+    char *size;
+    int  majorV;
+    int  minorV;
+    int  grant_size;
+    char *buf;
+				/* Determine if SMT is requested */
+    if (!(size = getenv("XFREE86SMT")))                        return False;
+
+				/* Determine if SMT if available */
     if (!XF86SmtQueryExtension(dpy, NULL, NULL))               return False;
-    if (!XF86SmtQueryVersion(dpy, majorVersion, minorVersion)) return False;
+    if (!XF86SmtQueryVersion(dpy, &majorV, &minorV))           return False;
+
+				/* Determine is versions match   */
+    if (majorV != 1)                                           return False;
+
+    
+
+				/* Switch from local transport to SMT */
+    if (!XF86SmtOpen(dpy, 0, &grant_size, &buf))               return False;
     if (_X11TransSmtOpen(dpy->trans_conn))                     return False;
+
+    if (majorVersion) *majorVersion = majorV;
+    if (minorVersion) *minorVersion = minorV;
     return True;
 }
 
+Bool XF86SmtOpen(Display *dpy, int request_size, int *grant_size, char **buf)
+{
+    XExtDisplayInfo   *info = find_display(dpy);
+    xXF86SmtOpenReply rep;
+    xXF86SmtOpenReq   *req;
+
+    XF86SmtCheckExtension(dpy, info, False);
+    LockDisplay(dpy);
+
+    GetReq(XF86SmtOpen, req);
+    req->reqType    = info->codes->major_opcode;
+    req->smtReqType = X_XF86SmtOpen;
+    req->size       = request_size ? request_size : XF86SMT_DEFAULT_SIZE;
+    req->uid        = getuid();
+    if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) {
+	UnlockDisplay(dpy);
+	SyncHandle();
+	return False;
+    }
+    
+    *buf        = shmat(rep.shmid, NULL, 0);
+    *grant_size = rep.size;
+
+    UnlockDisplay(dpy);
+    SyncHandle();
+
+    if (!*buf || *buf == (void *)(-1)) return False;
+    return True;
+}
 
 #if 0
 Bool XF86SmtLockPixmap(Display *dpy, int screen, Pixmap pixmap, void **addr)
