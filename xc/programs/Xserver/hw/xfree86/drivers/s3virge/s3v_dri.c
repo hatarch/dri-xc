@@ -44,7 +44,8 @@ int S3VCleanupDma(ScrnInfoPtr pScrn)
    S3VPtr ps3v = S3VPTR(pScrn);
    int ret_val;
 
-   ret_val = drmS3VCleanupDma(ps3v->drmFD);
+   ret_val = drmCommandNone( ps3v->drmFD, DRM_S3V_CLEANUP_DMA );
+
    if (ret_val == FALSE)
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "[dri] S3V Dma Cleanup Failed\n");
    return ret_val;
@@ -78,6 +79,7 @@ int S3VInitDma(ScrnInfoPtr pScrn)
 
    info.sarea_offset = sizeof(XF86DRISAREARec);
 
+   init.func = S3V_INIT_DMA;
    info.front_offset = 0;
    info.back_offset = ps3v->backOffset;
    info.depth_offset = ps3v->depthOffset;
@@ -85,7 +87,8 @@ int S3VInitDma(ScrnInfoPtr pScrn)
    info.h = pScrn->virtualY;
    info.pitch = ps3v->frontPitch;
 
-   ret_val = drmS3VInitDma(ps3v->drmFD, &info);
+   ret_val = drmCommandWrite( ps3v->drmFD, DRM_S3V_INIT_DMA, 
+                          &info, sizeof(drmS3VInit) );
 
    if(ret_val == FALSE) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,

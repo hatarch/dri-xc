@@ -39,7 +39,22 @@
 
 #endif  /* _S3V_DEFINES */
 
+/*
+ * WARNING: If you change any of these defines, make sure to change
+ * the kernel include file as well (gamma_drm.h)
+ */
+
+/* Driver specific DRM command indices
+ * NOTE: these are not OS specific, but they are driver specific
+ */
+#define DRM_S3V_INIT_DMA              0x00
+#define DRM_S3V_CLEANUP_DMA           0x01
+
 typedef struct _drmS3VInit {
+   enum {
+	S3V_INIT_DMA = 0x01,
+	S3V_CLEANUP_DMA = 0x02
+   } func;
    unsigned int Chipset;
    unsigned int pcimode;
 
