@@ -40,6 +40,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "r128_dri.h"
 #include "r128_reg.h"
+#include "r128_lock.h"
+#include "r128_xmesa.h"
 
 #include "xf86drmR128.h"
 
@@ -118,6 +120,59 @@ static __inline void r128WaitForIdleLocked( r128ContextPtr r128ctx )
     }
 }
 
+
+typedef drmBufPtr (*r128_get_buffer_func)( r128ContextPtr r128ctx );
+typedef void (*r128_fire_vertices_func)( r128ContextPtr r128ctx );
+
+extern r128_get_buffer_func		r128GetBufferLocked;
+extern r128_fire_vertices_func		r128FireVerticesLocked;
+
+extern void r128GetEltBufLocked( r128ContextPtr r128ctx );
+extern void r128FlushEltsLocked( r128ContextPtr r128ctx );
+extern void r128FireEltsLocked( r128ContextPtr r128ctx,
+				GLuint num_elts, GLuint discard );
+extern void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer );
+
+
+static __inline void r128FlushVerticesLocked( r128ContextPtr r128ctx )
+{
+    if ( r128ctx->vert_buf && r128ctx->vert_buf->used ) {
+       r128FireVerticesLocked( r128ctx );
+    }
+}
+
+static __inline CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx,
+					       int dwords )
+{
+    int bytes = dwords * 4;
+    CARD32 *head;
+
+    if ( !r128ctx->vert_buf ) {
+	LOCK_HARDWARE( r128ctx );
+
+	if ( r128ctx->first_elt != r128ctx->next_elt ) {
+	    r128FlushEltsLocked( r128ctx );
+	}
+	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
+
+	UNLOCK_HARDWARE( r128ctx );
+    } else if ( r128ctx->vert_buf->used + bytes > r128ctx->vert_buf->total ) {
+	LOCK_HARDWARE( r128ctx );
+
+	r128FlushVerticesLocked( r128ctx );
+	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
+
+	UNLOCK_HARDWARE( r128ctx );
+    }
+
+    head = (CARD32 *)((char *)r128ctx->vert_buf->address +
+		      r128ctx->vert_buf->used);
+
+    r128ctx->vert_buf->used += bytes;
+    return head;
+}
+
+
 #define r128WaitForIdle( r128ctx )		\
 do {						\
    LOCK_HARDWARE( r128ctx );			\
@@ -125,26 +180,12 @@ do {						\
    UNLOCK_HARDWARE( r128ctx );			\
 } while (0)
 
-
-extern CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords );
-extern void r128FlushVerticesLocked( r128ContextPtr r128ctx );
-
-typedef void (*r128_fire_vertices_func)( r128ContextPtr r128ctx );
-extern r128_fire_vertices_func r128FireVerticesLocked;
-
 #define r128FlushVertices( r128ctx )		\
 do {						\
    LOCK_HARDWARE( r128ctx );			\
    r128FlushVerticesLocked( r128ctx );		\
    UNLOCK_HARDWARE( r128ctx );			\
 } while (0)
-
-
-extern void r128GetEltBufLocked( r128ContextPtr r128ctx );
-extern void r128FlushEltsLocked( r128ContextPtr r128ctx );
-extern void r128FireEltsLocked( r128ContextPtr r128ctx,
-				GLuint num_elts, GLuint discard );
-extern void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer );
 
 #define r128FlushElts( r128ctx )		\
 do {						\

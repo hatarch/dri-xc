@@ -43,9 +43,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define R128_TIMEOUT        2000000
 
-typedef drmBufPtr (*r128_get_buffer_func)( r128ContextPtr r128ctx );
-
-static r128_get_buffer_func	r128GetBufferLocked;
+r128_get_buffer_func		r128GetBufferLocked;
 r128_fire_vertices_func		r128FireVerticesLocked;
 
 
@@ -186,44 +184,6 @@ static void r128_fire_ring_locked( r128ContextPtr r128ctx )
    free( buf );
 
    r128ctx->vert_buf = NULL;
-}
-
-
-void r128FlushVerticesLocked( r128ContextPtr r128ctx )
-{
-    if ( r128ctx->vert_buf && r128ctx->vert_buf->used ) {
-       r128FireVerticesLocked( r128ctx );
-    }
-}
-
-CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords )
-{
-    int bytes = dwords * 4;
-    CARD32 *head;
-
-    if ( !r128ctx->vert_buf ) {
-	LOCK_HARDWARE( r128ctx );
-
-	if ( r128ctx->first_elt != r128ctx->next_elt ) {
-	    r128FlushEltsLocked( r128ctx );
-	}
-	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
-
-	UNLOCK_HARDWARE( r128ctx );
-    } else if ( r128ctx->vert_buf->used + bytes > r128ctx->vert_buf->total ) {
-	LOCK_HARDWARE( r128ctx );
-
-	r128FlushVerticesLocked( r128ctx );
-	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
-
-	UNLOCK_HARDWARE( r128ctx );
-    }
-
-    head = (CARD32 *)((char *)r128ctx->vert_buf->address +
-		      r128ctx->vert_buf->used);
-
-    r128ctx->vert_buf->used += bytes;
-    return head;
 }
 
 
