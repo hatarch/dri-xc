@@ -35,7 +35,7 @@
 #include "mach64_span.h"
 #include "mach64_tex.h"
 
-#include "swrast/s_pb.h"	/* for PB_SIZE */
+#include "swrast/swrast.h"
 
 #define DBG 0
 
@@ -134,9 +134,9 @@
 #define READ_RGBA( rgba, _x, _y )					\
     do {								\
 	GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);		\
-	rgba[0] = (p >> 8) & 0xf8;					\
-	rgba[1] = (p >> 3) & 0xfc;					\
-	rgba[2] = (p << 3) & 0xf8;					\
+	rgba[0] = ((p >> 8) & 0xf8) * 255 / 0xf8;			\
+	rgba[1] = ((p >> 3) & 0xfc) * 255 / 0xfc;			\
+	rgba[2] = ((p << 3) & 0xf8) * 255 / 0xf8;			\
 	rgba[3] = 0xff;							\
     } while (0)
 
