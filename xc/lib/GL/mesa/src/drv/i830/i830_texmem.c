@@ -72,6 +72,27 @@ void i830DestroyTexObj(i830ContextPtr imesa, i830TextureObjectPtr t)
    }
 }
 
+/* From linux kernel i386 header files, copes with odd sizes better
+ * than COPY_DWORDS would:
+ */
+static __inline__ void * __memcpy(void * to, const void * from, size_t n)
+{
+int d0, d1, d2;
+__asm__ __volatile__(
+	"rep ; movsl\n\t"
+	"testb $2,%b4\n\t"
+	"je 1f\n\t"
+	"movsw\n"
+	"1:\ttestb $1,%b4\n\t"
+	"je 2f\n\t"
+	"movsb\n"
+	"2:"
+	: "=&c" (d0), "=&D" (d1), "=&S" (d2)
+	:"0" (n/4), "q" (n),"1" ((long) to),"2" ((long) from)
+	: "memory");
+return (to);
+}
+
 
 /* Upload an image from mesa's internal copy.
  */
@@ -79,7 +100,7 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
 {
    int level = hwlevel + t->firstLevel;
    const struct gl_texture_image *image = t->image[0][hwlevel].image;
-   int i,j;
+   int j;
 
    if (!image || !image->Data)
       return;
@@ -99,10 +120,8 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
 	 GLubyte *src = (GLubyte *)image->Data;
 
 	 for (j = 0 ; j < image->Height ; j++, dst += t->Pitch) {
-	    for (i = 0 ; i < image->Width ; i++) {
-	       dst[i] = src[0];
-	       src++;
-	    }
+	    __memcpy(dst, src, image->Width );
+	    src += image->Width;
 	 }
       }
       break;
@@ -113,10 +132,8 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
 	 GLushort *src = (GLushort *)image->Data;
 
 	 for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	    for (i = 0 ; i < image->Width ; i++) {
-	       dst[i] = src[0];
-	       src++;
-	    }
+	    __memcpy(dst, src, image->Width * 2 );
+	    src += image->Width;
 	 }
       }
       break;
@@ -127,10 +144,8 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
 	 GLuint *src = (GLuint *)image->Data;
 
 	 for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/4)) {
-	    for (i = 0 ; i < image->Width ; i++) {
-	       dst[i] = src[0];
-	       src++;
-	    }
+	    __memcpy(dst, src, image->Width * 4 );
+	    src += image->Width;
 	 }
       }
       break;
