@@ -10,7 +10,7 @@
       <title>DRI User Guide
       <author><htmlurl url="http://www.precisioninsight.com/"
                        name="Precision Insight, Inc.">
-      <date>18 May 2000
+      <date>8 August 2000
 
     <ident>
     $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.5 2000/06/17 00:03:17 martin Exp $
@@ -888,7 +888,8 @@
           overlays, stereo, hardware-accelerated indirect rendering.
         <p>
           OpenGL-like functionality is provided with the Mesa library.
-          XFree86 4.0 uses a beta version Mesa 3.3.
+          XFree86 4.0.1 uses Mesa 3.3.
+          Subsequent releases of XFree86 will use newer versions of Mesa.
           When newer versions of Mesa are available, the 3D drivers can
           be updated without reinstalling XFree86 or libGL.so.
 
@@ -898,6 +899,12 @@
           are operational.
         <p>
           The new <tt/glXGetProcAddressARB/ function is fully supported.
+        <p>
+          GLXPixmap rendering is only supported for indirect rendering
+          contexts.  This is a common OpenGL limitation.  Attempting
+          to use a direct rendering context with a GLXPixmap will result
+          in an X protocol error.
+        <p>
 
       <sect1>Signal Handling
 <p>

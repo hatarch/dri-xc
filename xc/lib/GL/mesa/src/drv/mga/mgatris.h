@@ -33,12 +33,6 @@ extern void mgaDDChooseRenderState(GLcontext *ctx);
 extern void mgaDDTrifuncInit( void );
 
 
-/* Todo: 
- *    - Antialiasing (?)
- *    - line and polygon stipple
- *    - stencil 
- */
-#define MGA_ANTIALIAS_BIT   0       /* ignored for now, no fallback */
 #define MGA_FLAT_BIT	    0x1
 #define MGA_OFFSET_BIT	    0x2	
 #define MGA_TWOSIDE_BIT	    0x4	
