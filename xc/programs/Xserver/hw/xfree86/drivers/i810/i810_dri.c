@@ -987,8 +987,8 @@ I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
       int w = pbox->x2 - x1 + 1;
       int h = pbox->y2 - y1 + 1;
       
-      if ( destx < 0 ) w += destx, destx = 0; 
-      if ( desty < 0 ) h += desty, desty = 0;
+      if ( destx < 0 ) x1 -= destx, w += destx, destx = 0; 
+      if ( desty < 0 ) y1 -= desty, h += desty, desty = 0;
       if ( destx + w > screenwidth ) w = screenwidth - destx;
       if ( desty + h > screenheight ) h = screenheight - desty;
       if ( w <= 0 ) continue;
