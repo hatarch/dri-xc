@@ -185,30 +185,38 @@ OsCommPtr AvailableInput = (OsCommPtr)NULL;
         { timesThisConnection = 0; }
 
 #ifdef XF86SMT
-static void StopMe(void)
-{
-    ErrorF("StopMe\n");
-}
 static int RevertSmtBuffer(ConnectionInputPtr oci, int gotnow, int needed)
 {
     char *tmp;
+    int  size = BUFSIZE;
     
     if (!oci || !oci->smt) return 0;
-    if (gotnow < 0 || gotnow > needed || needed > 200000) StopMe();
+    if (gotnow < 0 || needed < 0) {
+	FatalError("RevertSmtBuffer: gotnow = %d, needed = %d\n",
+		   gotnow, needed);
+    }
 
 				/* Request is too big, so we must revert to
                                    non-shared buffer :( */
-    if (needed <= 0) needed = BUFSIZ;
-    tmp = (char *)xalloc(needed);
-    if (!tmp) return -1;
+    if (needed > size)   size = needed;
+    if (gotnow > size)   size = gotnow;
+    tmp = (char *)xalloc(size);
+    if (!tmp) {
+	ErrorF("RevertSmtBuffer: Out of memory\n");
+	return -1;
+    }
     if (gotnow > 0) memmove(tmp, oci->bufptr, gotnow);
     oci->buffer       = oci->bufptr = tmp;
     oci->bufcnt       = gotnow;
     oci->lenLastReq   = 0;
-    oci->size         = needed;
+    oci->size         = size;
     oci->smt          = 0;
 #if 0
     ErrorF("Reverted, gotnow = %d, needed = %d\n", gotnow, needed);
+#endif
+
+#if XF86SMT_STATS
+    
 #endif
     
     return 0;
