@@ -1,6 +1,5 @@
 /* xf86drm.h -- OS-independent header for DRM user-level library interface
  * Created: Tue Jan  5 08:17:23 1999 by faith@precisioninsight.com
- * Revised: Fri Jul 30 16:03:10 1999 by faith@precisioninsight.com
  *
  * Copyright 1999 Precision Insight, Inc., Cedar Park, Texas.
  * All Rights Reserved.
@@ -24,7 +23,8 @@
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
  * 
- * $PI: xc/programs/Xserver/hw/xfree86/os-support/xf86drm.h,v 1.44 1999/08/04 18:14:42 faith Exp $
+ * Author: Rickard E. (Rik) Faith <faith@precisioninsight.com>
+ *
  * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drm.h,v 1.4 1999/09/25 14:37:43 dawes Exp $
  * 
  */
@@ -66,7 +66,8 @@ typedef struct _drmVersion {
 typedef enum {
     DRM_FRAME_BUFFER    = 0,      /* WC, no caching, no core dump           */
     DRM_REGISTERS       = 1,      /* no caching, no core dump               */
-    DRM_SHM             = 2       /* shared, cached                         */
+    DRM_SHM             = 2,      /* shared, cached                         */
+    DRM_AGP             = 3	  /* AGP/GART                               */
 } drmMapType;
 
 typedef enum {
@@ -168,14 +169,7 @@ typedef struct _drmDMAReq {
     int           granted_count;  /* Number of buffers granted at this size */
 } drmDMAReq, *drmDMAReqPtr;
 
-#if 0
-				/* The kernel does this, but it doesn't
-                                   seem necessary with recent gcc's.  */
-typedef struct { unsigned int a[100]; } __drm_dummy_lock_t;
-#define __drm_dummy_lock(lock) (*(__volatile__ __drm_dummy_lock_t *)lock)
-#else
 #define __drm_dummy_lock(lock) (*(__volatile__ unsigned int *)lock)
-#endif
 
 #define DRM_LOCK_HELD  0x80000000 /* Hardware lock is held                 */
 #define DRM_LOCK_CONT  0x40000000 /* Hardware lock is contended            */
@@ -197,7 +191,7 @@ typedef struct { unsigned int a[100]; } __drm_dummy_lock_t;
 #endif
 
 #ifndef DRM_CAS
-#define DRM_CAS(lock,old,new,ret) /* FAST LOCK FAILS */
+#define DRM_CAS(lock,old,new,ret) do { ret=1; } while (0) /* FAST LOCK FAILS */
 #endif
 
 #define DRM_LIGHT_LOCK(fd,lock,context)                                \
@@ -332,6 +326,26 @@ extern int           drmGetLock(int fd,
 			        drmLockFlags flags);
 extern int           drmUnlock(int fd, drmContext context);
 extern int           drmFinish(int fd, int context, drmLockFlags flags);
+
+/* AGP/GART support: X server (root) only */
+extern int           drmAgpAcquire(void);
+extern int           drmAgpRelease(void);
+extern int           drmAgpEnable(unsigned long mode);
+extern unsigned long drmAgpAlloc(unsigned long size);
+extern int           drmAgpFree(unsigned long handle);
+extern unsigned long drmAgpBind(unsigned long handle, unsigned long offset);
+extern int           drmAgpUnbind(unsigned long handle);
+
+/* AGP/GART info: authenticated client and/or X */
+extern int           drmAgpVersionMajor(void);
+extern int           drmAgpVersionMinor(void);
+extern unsigned long drmAgpGetMode(void);
+extern unsigned long drmAgpBase(void); /* Physical location */
+extern unsigned long drmAgpSize(void); /* Bytes */
+extern unsigned long drmAgpMemoryUsed(void);
+extern unsigned long drmAgpMemoryAvail(void);
+extern unsigned int  drmAgpVendorId(void);
+extern unsigned int  drmAgpDeviceId(void);
 
 /* Support routines */
 extern int           drmError(int err, const char *label);
