@@ -481,60 +481,21 @@ fxSelectSingleTMUSrc_NoLock(fxMesaContext fxMesa, GLint tmu, FxBool LODblend)
     }
 }
 
+
+/*
+ * Setup the texture env mode for a texture unit on Banshee/Voodoo3
+ */
 static void
-fxSetupTextureSingleTMU_NoLock(GLcontext * ctx, GLuint textureset)
+SetupTexEnvVoodoo3(GLcontext *ctx, FxU32 unit, GLboolean iteratedRGBA,
+                   GLenum envMode, GLenum baseFormat)
 {
-    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     GrCombineLocal_t localc, locala;
-    GLuint unitsmode;
-    GLint ifmt;
-    tfxTexInfo *ti;
-    struct gl_texture_object *tObj =
-        ctx->Texture.Unit[textureset].CurrentD[2];
-    int tmu;
-
-    if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxSetupTextureSingleTMU(...) Start\n");
-    }
-
-    ti = fxTMGetTexInfo(tObj);
-
-    fxTexValidate(ctx, tObj);
-
-    fxSetupSingleTMU_NoLock(fxMesa, tObj);
-
-    if (ti->whichTMU == FX_TMU_BOTH)
-        tmu = FX_TMU0;
+    if (iteratedRGBA)
+       localc = locala = GR_COMBINE_LOCAL_ITERATED;
     else
-        tmu = ti->whichTMU;
-    if (fxMesa->tmuSrc != tmu)
-        fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend);
+       localc = locala = GR_COMBINE_LOCAL_CONSTANT;
 
-    if (textureset == 0 || !fxMesa->haveTwoTMUs)
-        unitsmode = fxGetTexSetConfiguration(ctx, tObj, NULL);
-    else
-        unitsmode = fxGetTexSetConfiguration(ctx, NULL, tObj);
-
-    fxMesa->stw_hint_state = 0;
-    FX_grHints_NoLock(GR_HINT_STWHINT, 0);
-
-    ifmt = ti->baseLevelInternalFormat;
-
-    if (unitsmode & FX_UM_ALPHA_ITERATED)
-        locala = GR_COMBINE_LOCAL_ITERATED;
-    else
-        locala = GR_COMBINE_LOCAL_CONSTANT;
-
-    if (unitsmode & FX_UM_COLOR_ITERATED)
-        localc = GR_COMBINE_LOCAL_ITERATED;
-    else
-        localc = GR_COMBINE_LOCAL_CONSTANT;
-
-    if (MESA_VERBOSE & (VERBOSE_DRIVER | VERBOSE_TEXTURE))
-        fprintf(stderr, "fxMesa: fxSetupTextureSingleTMU, envmode is %s\n",
-                gl_lookup_enum_by_nr(ctx->Texture.Unit[textureset].EnvMode));
-
-    switch (ctx->Texture.Unit[textureset].EnvMode) {
+    switch (envMode) {
     case GL_DECAL:
         FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
                                  GR_COMBINE_FACTOR_NONE,
@@ -549,7 +510,7 @@ fxSetupTextureSingleTMU_NoLock(GLcontext * ctx, GLuint textureset)
                                  GR_COMBINE_FACTOR_LOCAL,
                                  locala, GR_COMBINE_OTHER_TEXTURE, FXFALSE);
 
-        if (ifmt == GL_ALPHA)
+        if (baseFormat == GL_ALPHA)
             FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
                                      GR_COMBINE_FACTOR_NONE,
                                      localc, GR_COMBINE_OTHER_NONE, FXFALSE);
@@ -564,7 +525,7 @@ fxSetupTextureSingleTMU_NoLock(GLcontext * ctx, GLuint textureset)
         FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
                                  GR_COMBINE_FACTOR_LOCAL,
                                  locala, GR_COMBINE_OTHER_TEXTURE, FXFALSE);
-        if (ifmt == GL_ALPHA)
+        if (baseFormat == GL_ALPHA)
             FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
                                      GR_COMBINE_FACTOR_NONE,
                                      localc, GR_COMBINE_OTHER_NONE, FXFALSE);
@@ -580,7 +541,7 @@ fxSetupTextureSingleTMU_NoLock(GLcontext * ctx, GLuint textureset)
 #endif
         break;
     case GL_REPLACE:
-        if ((ifmt == GL_RGB) || (ifmt == GL_LUMINANCE))
+        if ((baseFormat == GL_RGB) || (baseFormat == GL_LUMINANCE))
             FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
                                      GR_COMBINE_FACTOR_NONE,
                                      locala, GR_COMBINE_OTHER_NONE, FXFALSE);
@@ -590,7 +551,7 @@ fxSetupTextureSingleTMU_NoLock(GLcontext * ctx, GLuint textureset)
                                      locala, GR_COMBINE_OTHER_TEXTURE,
                                      FXFALSE);
 
-        if (ifmt == GL_ALPHA)
+        if (baseFormat == GL_ALPHA)
             FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
                                      GR_COMBINE_FACTOR_NONE,
                                      localc, GR_COMBINE_OTHER_NONE, FXFALSE);
@@ -601,29 +562,29 @@ fxSetupTextureSingleTMU_NoLock(GLcontext * ctx, GLuint textureset)
                                      FXFALSE);
         break;
     case GL_ADD:
-        if (ifmt == GL_ALPHA ||
-            ifmt == GL_LUMINANCE_ALPHA ||
-            ifmt == GL_RGBA) {
+        if (baseFormat == GL_ALPHA ||
+            baseFormat == GL_LUMINANCE_ALPHA ||
+            baseFormat == GL_RGBA) {
             /* product of texel and fragment alpha */
             FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
                                      GR_COMBINE_FACTOR_LOCAL,
                                      locala, GR_COMBINE_OTHER_TEXTURE, FXFALSE);
         }
-        else if (ifmt == GL_LUMINANCE || ifmt == GL_RGB) {
+        else if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
             /* fragment alpha is unchanged */
             FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
                                      GR_COMBINE_FACTOR_NONE,
                                      locala, GR_COMBINE_OTHER_NONE, FXFALSE);
         }
         else {
-            ASSERT(ifmt == GL_INTENSITY);
+            ASSERT(baseFormat == GL_INTENSITY);
             /* sum of texel and fragment alpha */
             FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
                                      GR_COMBINE_FACTOR_ONE,
                                      locala, GR_COMBINE_OTHER_TEXTURE,
                                      FXFALSE);
         }
-        if (ifmt == GL_ALPHA) {
+        if (baseFormat == GL_ALPHA) {
             /* rgb unchanged */
             FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
                                      GR_COMBINE_FACTOR_NONE,
@@ -638,17 +599,328 @@ fxSetupTextureSingleTMU_NoLock(GLcontext * ctx, GLuint textureset)
         }
         break;
     default:
-        if (MESA_VERBOSE & VERBOSE_DRIVER)
-            fprintf(stderr,
-                    "fx Driver: %x Texture.EnvMode not yet supported\n",
-                    ctx->Texture.Unit[textureset].EnvMode);
+        gl_problem(ctx, "Bad baseFormat in SetupTexEnvVoodoo3");
+    }
+}
+
+
+/*
+ * Setup the texture env mode for a texture unit on Napalm.
+ * If useIteratedRGBA is true, we'll feed the interpolated fragment
+ * color into the combiner, else we'll feed in the upstream texture
+ * unit's resultant color.
+ */
+static void
+SetupTexEnvNapalm(GLcontext *ctx, FxU32 unit, GLboolean useIteratedRGBA,
+                  GLenum envMode, GLenum baseFormat)
+{
+    GrTCCUColor_t incomingRGB, incomingAlpha;
+
+    if (useIteratedRGBA) {
+        incomingRGB = GR_CMBX_ITRGB;
+        incomingAlpha = GR_CMBX_ITALPHA;
+    }
+    else {
+        incomingRGB = GR_CMBX_OTHER_TEXTURE_RGB;
+        incomingAlpha = GR_CMBX_OTHER_TEXTURE_ALPHA;
+    }
+
+    switch (envMode) {
+    case GL_REPLACE:
+        /* Setup RGB combiner */
+        if (baseFormat == GL_ALPHA) {
+            /* Rv = Rf */
+             (*grTexColorCombineExtPtr)(unit,
+                                        incomingRGB, GR_FUNC_MODE_X,
+                                        GR_CMBX_ZERO, GR_FUNC_MODE_ZERO,
+                                        GR_CMBX_ZERO, FXTRUE,
+                                        GR_CMBX_ZERO, FXFALSE,
+                                        0, FXFALSE);
+        }
+        else {
+            /* Rv = Rt */
+            (*grTexColorCombineExtPtr)(unit,
+                                     GR_CMBX_LOCAL_TEXTURE_RGB, GR_FUNC_MODE_X,
+                                     GR_CMBX_ZERO, GR_FUNC_MODE_X,
+                                     GR_CMBX_ZERO, FXTRUE,
+                                     GR_CMBX_ZERO, FXFALSE,
+                                     0, FXFALSE);
+        }
+        /* Setup Alpha combiner */
+        if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
+            /* Av = Af */
+            (*grTexAlphaCombineExtPtr)(unit,
+                                       GR_CMBX_ITALPHA, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_ITALPHA, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_ZERO, FXFALSE,
+                                       incomingAlpha, FXFALSE,
+                                       0, FXFALSE);
+        }
+        else {
+            /* Av = At */
+            (*grTexAlphaCombineExtPtr)(unit,
+                                       GR_CMBX_ITALPHA, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_ITALPHA, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_ZERO, FXFALSE,
+                                       GR_CMBX_LOCAL_TEXTURE_ALPHA, FXFALSE,
+                                       0, FXFALSE);
+        }
         break;
+    case GL_MODULATE:
+        /* Setup RGB combiner */
+        if (baseFormat == GL_ALPHA) {
+            /* Rv = Rf */
+            (*grTexColorCombineExtPtr)(unit,
+                                       incomingRGB, GR_FUNC_MODE_X,
+                                       GR_CMBX_ZERO, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_ZERO, FXTRUE,
+                                       GR_CMBX_ZERO, FXFALSE,
+                                       0, FXFALSE);
+        }
+        else {
+            /* Result = Frag * Tex */
+            (*grTexColorCombineExtPtr)(unit,
+                                       incomingRGB, GR_FUNC_MODE_X,
+                                       GR_CMBX_ZERO, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_LOCAL_TEXTURE_RGB, FXFALSE,
+                                       GR_CMBX_ZERO, FXFALSE,
+                                       0, FXFALSE);
+        }
+        /* Setup Alpha combiner */
+        if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
+            /* Av = Af */
+            (*grTexAlphaCombineExtPtr)(unit,
+                                       incomingAlpha, GR_FUNC_MODE_X,
+                                       GR_CMBX_ITALPHA, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_ZERO, FXTRUE,
+                                       GR_CMBX_ZERO, FXFALSE,
+                                       0, FXFALSE);
+        }
+        else {
+            /* Av = Af * At */
+            (*grTexAlphaCombineExtPtr)(unit,
+                                   GR_CMBX_LOCAL_TEXTURE_ALPHA, GR_FUNC_MODE_X,
+                                   GR_CMBX_ITALPHA, GR_FUNC_MODE_ZERO,
+                                   incomingAlpha, FXFALSE,
+                                   GR_CMBX_ZERO, FXFALSE,
+                                   0, FXFALSE);
+        }
+        break;
+    case GL_DECAL:
+        /* Setup RGB combiner */
+        if (baseFormat == GL_RGB) {
+            /* Rv = Rt */
+            (*grTexColorCombineExtPtr)(unit,
+                                     GR_CMBX_LOCAL_TEXTURE_RGB, GR_FUNC_MODE_X,
+                                     GR_CMBX_ZERO, GR_FUNC_MODE_X,
+                                     GR_CMBX_ZERO, FXTRUE,
+                                     GR_CMBX_ZERO, FXFALSE,
+                                     0, FXFALSE);
+        }
+        else {
+            /* Rv = Rf * (1 - At) + Rt * At */
+            (*grTexColorCombineExtPtr)(unit,
+                                    GR_CMBX_LOCAL_TEXTURE_RGB, GR_FUNC_MODE_X,
+                                    incomingRGB, GR_FUNC_MODE_NEGATIVE_X,
+                                    GR_CMBX_LOCAL_TEXTURE_ALPHA, FXFALSE,
+                                    GR_CMBX_B, FXFALSE,
+                                    0, FXFALSE);
+        }
+        /* Setup Alpha combiner */
+        /* Av = Af */
+        (*grTexAlphaCombineExtPtr)(unit,
+                                   incomingAlpha, GR_FUNC_MODE_X,
+                                   GR_CMBX_ITALPHA, GR_FUNC_MODE_ZERO,
+                                   GR_CMBX_ZERO, FXTRUE,
+                                   GR_CMBX_ZERO, FXFALSE,
+                                   0, FXFALSE);
+        break;
+    case GL_BLEND:
+        /* Setup RGB combiner */
+        if (baseFormat == GL_ALPHA) {
+            /* Rv = Rf */
+            (*grTexColorCombineExtPtr)(unit,
+                                       incomingRGB, GR_FUNC_MODE_X,
+                                       GR_CMBX_ZERO, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_ZERO, FXTRUE,
+                                       GR_CMBX_ZERO, FXFALSE,
+                                       0, FXFALSE);
+        }
+        else {
+            /* Rv = Rf * (1 - Rt) + Rc * Rt */
+            (*grTexColorCombineExtPtr)(unit,
+                                       GR_CMBX_TMU_CCOLOR, GR_FUNC_MODE_X,
+                                       incomingRGB, GR_FUNC_MODE_NEGATIVE_X,
+                                       GR_CMBX_LOCAL_TEXTURE_RGB, FXFALSE,
+                                       GR_CMBX_B, FXFALSE,
+                                       0, FXFALSE);
+        }
+        /* Setup Alpha combiner */
+        if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
+            /* Av = Af */
+            (*grTexAlphaCombineExtPtr)(unit,
+                                       incomingAlpha, GR_FUNC_MODE_X,
+                                       GR_CMBX_ZERO, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_ZERO, FXTRUE,
+                                       GR_CMBX_ZERO, FXFALSE,
+                                       0, FXFALSE);
+        }
+        else if (baseFormat == GL_INTENSITY) {
+            /* Av = Af * (1 - It) + Ac * It */
+            (*grTexAlphaCombineExtPtr)(unit,
+                                      GR_CMBX_TMU_CALPHA, GR_FUNC_MODE_X,
+                                      incomingAlpha, GR_FUNC_MODE_NEGATIVE_X,
+                                      GR_CMBX_LOCAL_TEXTURE_ALPHA, FXFALSE,
+                                      GR_CMBX_B, FXFALSE,
+                                      0, FXFALSE);
+        }
+        else {
+            /* Av = Af * At */
+            (*grTexAlphaCombineExtPtr)(unit,
+                                   GR_CMBX_LOCAL_TEXTURE_ALPHA, GR_FUNC_MODE_X,
+                                   GR_CMBX_ITALPHA, GR_FUNC_MODE_ZERO,
+                                   incomingAlpha, FXFALSE,
+                                   GR_CMBX_ZERO, FXFALSE,
+                                   0, FXFALSE);
+        }
+        /* Also have to set up the tex env constant color */
+        {
+            GrColor_t constColor;
+            GLubyte *abgr = (GLubyte *) &constColor;
+            abgr[0] = ctx->Texture.Unit[0].EnvColor[0] * 255.0F;
+            abgr[1] = ctx->Texture.Unit[0].EnvColor[1] * 255.0F;
+            abgr[2] = ctx->Texture.Unit[0].EnvColor[2] * 255.0F;
+            abgr[3] = ctx->Texture.Unit[0].EnvColor[3] * 255.0F;
+            (*grConstantColorValueExtPtr)(unit, constColor);
+        }
+        break;
+    case GL_ADD:
+        /* Setup RGB combiner */
+        if (baseFormat == GL_ALPHA) {
+            /* Rv = Rf */
+            (*grTexColorCombineExtPtr)(unit,
+                                       incomingRGB, GR_FUNC_MODE_X,
+                                       GR_CMBX_ZERO, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_ZERO, FXTRUE,
+                                       GR_CMBX_ZERO, FXFALSE,
+                                       0, FXFALSE);
+        }
+        else {
+            /* Rv = Rf + Tt */
+            (*grTexColorCombineExtPtr)(unit,
+                                     incomingRGB, GR_FUNC_MODE_X,
+                                     GR_CMBX_LOCAL_TEXTURE_RGB, GR_FUNC_MODE_X,
+                                     GR_CMBX_ZERO, FXTRUE,
+                                     GR_CMBX_ZERO, FXFALSE,
+                                     0, FXFALSE);
+        }
+        /* Setup Alpha combiner */
+        if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
+            /* Av = Af */
+            (*grTexAlphaCombineExtPtr)(unit,
+                                       incomingAlpha, GR_FUNC_MODE_X,
+                                       GR_CMBX_ITALPHA, GR_FUNC_MODE_ZERO,
+                                       GR_CMBX_ZERO, FXTRUE,
+                                       GR_CMBX_ZERO, FXFALSE,
+                                       0, FXFALSE);
+        }
+        else if (baseFormat == GL_INTENSITY) {
+            /* Av = Af + It */
+            (*grTexAlphaCombineExtPtr)(unit,
+                                   incomingAlpha, GR_FUNC_MODE_X,
+                                   GR_CMBX_LOCAL_TEXTURE_ALPHA, GR_FUNC_MODE_X,
+                                   GR_CMBX_ZERO, FXTRUE,
+                                   GR_CMBX_ZERO, FXFALSE,
+                                   0, FXFALSE);
+        }
+        else {
+            /* Av = Af * At */
+            (*grTexAlphaCombineExtPtr)(unit,
+                                   GR_CMBX_LOCAL_TEXTURE_ALPHA, GR_FUNC_MODE_X,
+                                   GR_CMBX_ITALPHA, GR_FUNC_MODE_ZERO,
+                                   incomingAlpha, FXFALSE,
+                                   GR_CMBX_ZERO, FXFALSE,
+                                   0, FXFALSE);
+        }
+        break;
+    case GL_COMBINE_EXT:
+        /* XXX to do someday */
+    default:
+        gl_problem(ctx, "Bad baseFormat in SetupTexEnvNapalm");
+    }
+
+    /* setup Color and Alpha combine always the same */
+    (*grColorCombineExtPtr)(GR_CMBX_TEXTURE_RGB, GR_FUNC_MODE_X, 
+                            GR_CMBX_ZERO, GR_FUNC_MODE_X, 
+                            GR_CMBX_ZERO, FXTRUE,
+                            GR_CMBX_ZERO, FXFALSE,
+                            0, FXFALSE);
+    (*grAlphaCombineExtPtr)(GR_CMBX_TEXTURE_ALPHA, GR_FUNC_MODE_X, 
+                            GR_CMBX_ZERO, GR_FUNC_MODE_X, 
+                            GR_CMBX_ZERO, FXTRUE,
+                            GR_CMBX_ZERO, FXFALSE,
+                            0, FXFALSE);
+}
+
+
+static void
+fxSetupTextureSingleTMU_NoLock(GLcontext * ctx, GLuint textureset)
+{
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+    GLuint unitsmode;
+    GLint ifmt;
+    tfxTexInfo *ti;
+    struct gl_texture_object *tObj =
+        ctx->Texture.Unit[textureset].CurrentD[2];
+    int tmu;
+
+    if (MESA_VERBOSE & VERBOSE_DRIVER) {
+        fprintf(stderr, "fxmesa: fxSetupTextureSingleTMU(...) Start\n");
+    }
+
+    ti = fxTMGetTexInfo(tObj);
+    fxTexValidate(ctx, tObj);
+
+    fxSetupSingleTMU_NoLock(fxMesa, tObj);
+
+    if (ti->whichTMU == FX_TMU_BOTH)
+        tmu = FX_TMU0;
+    else
+        tmu = ti->whichTMU;
+
+    if (fxMesa->tmuSrc != tmu)
+        fxSelectSingleTMUSrc_NoLock(fxMesa, tmu, ti->LODblend);
+
+    fxMesa->stw_hint_state = 0;
+    FX_grHints_NoLock(GR_HINT_STWHINT, 0);
+
+    ifmt = ti->baseLevelInternalFormat;
+
+    if (/*0*/fxMesa->isNapalm) {
+        SetupTexEnvNapalm(ctx, tmu, GL_TRUE,
+                          ctx->Texture.Unit[textureset].EnvMode,
+                          ti->baseLevelInternalFormat);
+    }
+    else {
+        GLboolean iteratedRGBA = GL_FALSE;
+        if (textureset == 0 || !fxMesa->haveTwoTMUs)
+            unitsmode = fxGetTexSetConfiguration(ctx, tObj, NULL);
+        else
+            unitsmode = fxGetTexSetConfiguration(ctx, NULL, tObj);
+        if ((unitsmode & FX_UM_ALPHA_ITERATED) ||
+            (unitsmode & FX_UM_COLOR_ITERATED)) {
+            iteratedRGBA = GL_TRUE;
+        }
+        SetupTexEnvVoodoo3(ctx, tmu, iteratedRGBA,
+                           ctx->Texture.Unit[textureset].EnvMode,
+                           ti->baseLevelInternalFormat);
     }
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxSetupTextureSingleTMU(...) End\n");
     }
 }
+
 
 static void
 fxSetupTextureSingleTMU(GLcontext * ctx, GLuint textureset)
@@ -880,200 +1152,212 @@ fxSetupTextureDoubleTMU_NoLock(GLcontext * ctx)
         tmu1 = 0;
     }
     fxMesa->tmuSrc = FX_TMU_BOTH;
-    switch (envmode) {
-    case (FX_UM_E0_MODULATE | FX_UM_E1_MODULATE):
-        {
-            GLboolean isalpha[FX_NUM_TMU];
 
-            if (ti0->baseLevelInternalFormat == GL_ALPHA)
-                isalpha[tmu0] = GL_TRUE;
-            else
-                isalpha[tmu0] = GL_FALSE;
+    if (fxMesa->isNapalm) {
+        /* Remember, Glide has its texture units numbered in backward
+         * order compared to OpenGL.
+         */
+        SetupTexEnvNapalm(ctx, FX_TMU1, GL_TRUE, ctx->Texture.Unit[0].EnvMode,
+                          ti0->baseLevelInternalFormat);
+        SetupTexEnvNapalm(ctx, FX_TMU0, GL_FALSE, ctx->Texture.Unit[1].EnvMode,
+                          ti1->baseLevelInternalFormat);
+    }
+    else {
+        switch (envmode) {
+        case (FX_UM_E0_MODULATE | FX_UM_E1_MODULATE):
+            {
+                GLboolean isalpha[FX_NUM_TMU];
 
-            if (ti1->baseLevelInternalFormat == GL_ALPHA)
-                isalpha[tmu1] = GL_TRUE;
-            else
-                isalpha[tmu1] = GL_FALSE;
+                if (ti0->baseLevelInternalFormat == GL_ALPHA)
+                    isalpha[tmu0] = GL_TRUE;
+                else
+                    isalpha[tmu0] = GL_FALSE;
 
-            if (isalpha[FX_TMU1])
+                if (ti1->baseLevelInternalFormat == GL_ALPHA)
+                    isalpha[tmu1] = GL_TRUE;
+                else
+                    isalpha[tmu1] = GL_FALSE;
+
+                if (isalpha[FX_TMU1])
+                    FX_grTexCombine_NoLock(GR_TMU1,
+                                           GR_COMBINE_FUNCTION_ZERO,
+                                           GR_COMBINE_FACTOR_NONE,
+                                           GR_COMBINE_FUNCTION_LOCAL,
+                                           GR_COMBINE_FACTOR_NONE, FXTRUE,
+                                           FXFALSE);
+                else
+                    FX_grTexCombine_NoLock(GR_TMU1, GR_COMBINE_FUNCTION_LOCAL,
+                                           GR_COMBINE_FACTOR_NONE,
+                                           GR_COMBINE_FUNCTION_LOCAL,
+                                           GR_COMBINE_FACTOR_NONE, FXFALSE,
+                                           FXFALSE);
+
+                if (isalpha[FX_TMU0])
+                    FX_grTexCombine_NoLock(GR_TMU0,
+                                           GR_COMBINE_FUNCTION_BLEND_OTHER,
+                                           GR_COMBINE_FACTOR_ONE,
+                                           GR_COMBINE_FUNCTION_BLEND_OTHER,
+                                           GR_COMBINE_FACTOR_LOCAL, FXFALSE,
+                                           FXFALSE);
+                else
+                    FX_grTexCombine_NoLock(GR_TMU0,
+                                           GR_COMBINE_FUNCTION_BLEND_OTHER,
+                                           GR_COMBINE_FACTOR_LOCAL,
+                                           GR_COMBINE_FUNCTION_BLEND_OTHER,
+                                           GR_COMBINE_FACTOR_LOCAL, FXFALSE,
+                                           FXFALSE);
+
+                FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
+                                         GR_COMBINE_FACTOR_LOCAL,
+                                         localc, GR_COMBINE_OTHER_TEXTURE,
+                                         FXFALSE);
+
+                FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
+                                         GR_COMBINE_FACTOR_LOCAL,
+                                         locala, GR_COMBINE_OTHER_TEXTURE,
+                                         FXFALSE);
+                break;
+            }
+        case (FX_UM_E0_REPLACE | FX_UM_E1_BLEND): /* Only for GLQuake */
+            if (tmu1 == FX_TMU1) {
                 FX_grTexCombine_NoLock(GR_TMU1,
-                                       GR_COMBINE_FUNCTION_ZERO,
+                                       GR_COMBINE_FUNCTION_LOCAL,
                                        GR_COMBINE_FACTOR_NONE,
                                        GR_COMBINE_FUNCTION_LOCAL,
-                                       GR_COMBINE_FACTOR_NONE, FXTRUE,
-                                       FXFALSE);
-            else
-                FX_grTexCombine_NoLock(GR_TMU1, GR_COMBINE_FUNCTION_LOCAL,
-                                       GR_COMBINE_FACTOR_NONE,
-                                       GR_COMBINE_FUNCTION_LOCAL,
-                                       GR_COMBINE_FACTOR_NONE, FXFALSE,
-                                       FXFALSE);
+                                       GR_COMBINE_FACTOR_NONE, FXTRUE, FXFALSE);
 
-            if (isalpha[FX_TMU0])
-                FX_grTexCombine_NoLock(GR_TMU0,
-                                       GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                       GR_COMBINE_FACTOR_ONE,
-                                       GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                       GR_COMBINE_FACTOR_LOCAL, FXFALSE,
-                                       FXFALSE);
-            else
                 FX_grTexCombine_NoLock(GR_TMU0,
                                        GR_COMBINE_FUNCTION_BLEND_OTHER,
                                        GR_COMBINE_FACTOR_LOCAL,
                                        GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                       GR_COMBINE_FACTOR_LOCAL, FXFALSE,
-                                       FXFALSE);
+                                       GR_COMBINE_FACTOR_LOCAL, FXFALSE, FXFALSE);
+            }
+            else {
+                FX_grTexCombine_NoLock(GR_TMU1,
+                                       GR_COMBINE_FUNCTION_LOCAL,
+                                       GR_COMBINE_FACTOR_NONE,
+                                       GR_COMBINE_FUNCTION_LOCAL,
+                                       GR_COMBINE_FACTOR_NONE, FXFALSE, FXFALSE);
 
-            FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
-                                     GR_COMBINE_FACTOR_LOCAL,
-                                     localc, GR_COMBINE_OTHER_TEXTURE,
-                                     FXFALSE);
+                FX_grTexCombine_NoLock(GR_TMU0,
+                                       GR_COMBINE_FUNCTION_BLEND_OTHER,
+                                       GR_COMBINE_FACTOR_ONE_MINUS_LOCAL,
+                                       GR_COMBINE_FUNCTION_BLEND_OTHER,
+                                       GR_COMBINE_FACTOR_ONE_MINUS_LOCAL,
+                                       FXFALSE, FXFALSE);
+            }
 
-            FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
-                                     GR_COMBINE_FACTOR_LOCAL,
-                                     locala, GR_COMBINE_OTHER_TEXTURE,
-                                     FXFALSE);
-            break;
-        }
-    case (FX_UM_E0_REPLACE | FX_UM_E1_BLEND): /* Only for GLQuake */
-        if (tmu1 == FX_TMU1) {
-            FX_grTexCombine_NoLock(GR_TMU1,
-                                   GR_COMBINE_FUNCTION_LOCAL,
-                                   GR_COMBINE_FACTOR_NONE,
-                                   GR_COMBINE_FUNCTION_LOCAL,
-                                   GR_COMBINE_FACTOR_NONE, FXTRUE, FXFALSE);
-
-            FX_grTexCombine_NoLock(GR_TMU0,
-                                   GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                   GR_COMBINE_FACTOR_LOCAL,
-                                   GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                   GR_COMBINE_FACTOR_LOCAL, FXFALSE, FXFALSE);
-        }
-        else {
-            FX_grTexCombine_NoLock(GR_TMU1,
-                                   GR_COMBINE_FUNCTION_LOCAL,
-                                   GR_COMBINE_FACTOR_NONE,
-                                   GR_COMBINE_FUNCTION_LOCAL,
-                                   GR_COMBINE_FACTOR_NONE, FXFALSE, FXFALSE);
-
-            FX_grTexCombine_NoLock(GR_TMU0,
-                                   GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                   GR_COMBINE_FACTOR_ONE_MINUS_LOCAL,
-                                   GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                   GR_COMBINE_FACTOR_ONE_MINUS_LOCAL,
-                                   FXFALSE, FXFALSE);
-        }
-
-        FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
-                                 GR_COMBINE_FACTOR_NONE,
-                                 locala, GR_COMBINE_OTHER_NONE, FXFALSE);
-
-        FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
-                                 GR_COMBINE_FACTOR_ONE,
-                                 localc, GR_COMBINE_OTHER_TEXTURE, FXFALSE);
-        break;
-    case (FX_UM_E0_REPLACE | FX_UM_E1_MODULATE): /* Quake 2 and 3 */
-        if (tmu1 == FX_TMU1) {
-            FX_grTexCombine_NoLock(GR_TMU1,
-                                   GR_COMBINE_FUNCTION_LOCAL,
-                                   GR_COMBINE_FACTOR_NONE,
-                                   GR_COMBINE_FUNCTION_ZERO,
-                                   GR_COMBINE_FACTOR_NONE, FXFALSE, FXTRUE);
-
-            FX_grTexCombine_NoLock(GR_TMU0,
-                                   GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                   GR_COMBINE_FACTOR_LOCAL,
-                                   GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                   GR_COMBINE_FACTOR_LOCAL, FXFALSE, FXFALSE);
-
-        }
-        else {
-            FX_grTexCombine_NoLock(GR_TMU1,
-                                   GR_COMBINE_FUNCTION_LOCAL,
-                                   GR_COMBINE_FACTOR_NONE,
-                                   GR_COMBINE_FUNCTION_LOCAL,
-                                   GR_COMBINE_FACTOR_NONE, FXFALSE, FXFALSE);
-
-            FX_grTexCombine_NoLock(GR_TMU0,
-                                   GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                   GR_COMBINE_FACTOR_LOCAL,
-                                   GR_COMBINE_FUNCTION_BLEND_OTHER,
-                                   GR_COMBINE_FACTOR_ONE, FXFALSE, FXFALSE);
-        }
-
-        if (ti0->baseLevelInternalFormat == GL_RGB)
             FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
                                      GR_COMBINE_FACTOR_NONE,
                                      locala, GR_COMBINE_OTHER_NONE, FXFALSE);
-        else
-            FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
-                                     GR_COMBINE_FACTOR_ONE,
-                                     locala, GR_COMBINE_OTHER_NONE, FXFALSE);
-
-
-        FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
-                                 GR_COMBINE_FACTOR_ONE,
-                                 localc, GR_COMBINE_OTHER_TEXTURE, FXFALSE);
-        break;
-
-
-    case (FX_UM_E0_MODULATE | FX_UM_E1_ADD): /* Quake 3 Sky */
-        {
-            GLboolean isalpha[FX_NUM_TMU];
-
-            if (ti0->baseLevelInternalFormat == GL_ALPHA)
-                isalpha[tmu0] = GL_TRUE;
-            else
-                isalpha[tmu0] = GL_FALSE;
-
-            if (ti1->baseLevelInternalFormat == GL_ALPHA)
-                isalpha[tmu1] = GL_TRUE;
-            else
-                isalpha[tmu1] = GL_FALSE;
-
-            if (isalpha[FX_TMU1])
-                FX_grTexCombine_NoLock(GR_TMU1,
-                                       GR_COMBINE_FUNCTION_ZERO,
-                                       GR_COMBINE_FACTOR_NONE,
-                                       GR_COMBINE_FUNCTION_LOCAL,
-                                       GR_COMBINE_FACTOR_NONE, FXTRUE,
-                                       FXFALSE);
-            else
-                FX_grTexCombine_NoLock(GR_TMU1, GR_COMBINE_FUNCTION_LOCAL,
-                                       GR_COMBINE_FACTOR_NONE,
-                                       GR_COMBINE_FUNCTION_LOCAL,
-                                       GR_COMBINE_FACTOR_NONE, FXFALSE,
-                                       FXFALSE);
-
-            if (isalpha[FX_TMU0])
-                FX_grTexCombine_NoLock(GR_TMU0,
-                                       GR_COMBINE_FUNCTION_SCALE_OTHER,
-                                       GR_COMBINE_FACTOR_ONE,
-                                       GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
-                                       GR_COMBINE_FACTOR_ONE, FXFALSE,
-                                       FXFALSE);
-            else
-                FX_grTexCombine_NoLock(GR_TMU0,
-                                       GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
-                                       GR_COMBINE_FACTOR_ONE,
-                                       GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
-                                       GR_COMBINE_FACTOR_ONE, FXFALSE,
-                                       FXFALSE);
 
             FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
-                                     GR_COMBINE_FACTOR_LOCAL,
-                                     localc, GR_COMBINE_OTHER_TEXTURE,
-                                     FXFALSE);
+                                     GR_COMBINE_FACTOR_ONE,
+                                     localc, GR_COMBINE_OTHER_TEXTURE, FXFALSE);
+            break;
+        case (FX_UM_E0_REPLACE | FX_UM_E1_MODULATE): /* Quake 2 and 3 */
+            if (tmu1 == FX_TMU1) {
+                FX_grTexCombine_NoLock(GR_TMU1,
+                                       GR_COMBINE_FUNCTION_LOCAL,
+                                       GR_COMBINE_FACTOR_NONE,
+                                       GR_COMBINE_FUNCTION_ZERO,
+                                       GR_COMBINE_FACTOR_NONE, FXFALSE, FXTRUE);
 
-            FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
-                                     GR_COMBINE_FACTOR_LOCAL,
-                                     locala, GR_COMBINE_OTHER_TEXTURE,
-                                     FXFALSE);
+                FX_grTexCombine_NoLock(GR_TMU0,
+                                       GR_COMBINE_FUNCTION_BLEND_OTHER,
+                                       GR_COMBINE_FACTOR_LOCAL,
+                                       GR_COMBINE_FUNCTION_BLEND_OTHER,
+                                       GR_COMBINE_FACTOR_LOCAL, FXFALSE, FXFALSE);
+
+            }
+            else {
+                FX_grTexCombine_NoLock(GR_TMU1,
+                                       GR_COMBINE_FUNCTION_LOCAL,
+                                       GR_COMBINE_FACTOR_NONE,
+                                       GR_COMBINE_FUNCTION_LOCAL,
+                                       GR_COMBINE_FACTOR_NONE, FXFALSE, FXFALSE);
+
+                FX_grTexCombine_NoLock(GR_TMU0,
+                                       GR_COMBINE_FUNCTION_BLEND_OTHER,
+                                       GR_COMBINE_FACTOR_LOCAL,
+                                       GR_COMBINE_FUNCTION_BLEND_OTHER,
+                                       GR_COMBINE_FACTOR_ONE, FXFALSE, FXFALSE);
+            }
+
+            if (ti0->baseLevelInternalFormat == GL_RGB)
+                FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
+                                         GR_COMBINE_FACTOR_NONE,
+                                         locala, GR_COMBINE_OTHER_NONE, FXFALSE);
+            else
+                FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
+                                         GR_COMBINE_FACTOR_ONE,
+                                         locala, GR_COMBINE_OTHER_NONE, FXFALSE);
+
+
+            FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
+                                     GR_COMBINE_FACTOR_ONE,
+                                     localc, GR_COMBINE_OTHER_TEXTURE, FXFALSE);
+            break;
+
+
+        case (FX_UM_E0_MODULATE | FX_UM_E1_ADD): /* Quake 3 Sky */
+            {
+                GLboolean isalpha[FX_NUM_TMU];
+
+                if (ti0->baseLevelInternalFormat == GL_ALPHA)
+                    isalpha[tmu0] = GL_TRUE;
+                else
+                    isalpha[tmu0] = GL_FALSE;
+
+                if (ti1->baseLevelInternalFormat == GL_ALPHA)
+                    isalpha[tmu1] = GL_TRUE;
+                else
+                    isalpha[tmu1] = GL_FALSE;
+
+                if (isalpha[FX_TMU1])
+                    FX_grTexCombine_NoLock(GR_TMU1,
+                                           GR_COMBINE_FUNCTION_ZERO,
+                                           GR_COMBINE_FACTOR_NONE,
+                                           GR_COMBINE_FUNCTION_LOCAL,
+                                           GR_COMBINE_FACTOR_NONE, FXTRUE,
+                                           FXFALSE);
+                else
+                    FX_grTexCombine_NoLock(GR_TMU1, GR_COMBINE_FUNCTION_LOCAL,
+                                           GR_COMBINE_FACTOR_NONE,
+                                           GR_COMBINE_FUNCTION_LOCAL,
+                                           GR_COMBINE_FACTOR_NONE, FXFALSE,
+                                           FXFALSE);
+
+                if (isalpha[FX_TMU0])
+                    FX_grTexCombine_NoLock(GR_TMU0,
+                                           GR_COMBINE_FUNCTION_SCALE_OTHER,
+                                           GR_COMBINE_FACTOR_ONE,
+                                           GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
+                                           GR_COMBINE_FACTOR_ONE, FXFALSE,
+                                           FXFALSE);
+                else
+                    FX_grTexCombine_NoLock(GR_TMU0,
+                                           GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
+                                           GR_COMBINE_FACTOR_ONE,
+                                           GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
+                                           GR_COMBINE_FACTOR_ONE, FXFALSE,
+                                           FXFALSE);
+
+                FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
+                                         GR_COMBINE_FACTOR_LOCAL,
+                                         localc, GR_COMBINE_OTHER_TEXTURE,
+                                         FXFALSE);
+
+                FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
+                                         GR_COMBINE_FACTOR_LOCAL,
+                                         locala, GR_COMBINE_OTHER_TEXTURE,
+                                         FXFALSE);
+                break;
+            }
+        default:
+            fprintf(stderr, "Unexpected dual texture mode encountered\n");
             break;
         }
-    default:
-        fprintf(stderr, "Unexpected dual texture mode encountered\n");
-        break;
     }
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
