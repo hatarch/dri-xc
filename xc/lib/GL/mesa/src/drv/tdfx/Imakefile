@@ -405,7 +405,7 @@ MESA_INCLUDES = -I. -I.. -I../../include -I../../../../include \
 
          SRCS = $(LOSRCS) $(DRISRCS) $(DRMSRCS) $(MESASRCS) \
 		$(ASMSRCS) $(TDFXSRCS) $(HISRCS)
-         OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
+         OBJS = $(LOOBJS) $(MESAOBJS) $(DRIOBJS) $(DRMOBJS)  \
 		$(ASMOBJS) $(TDFXOBJS) $(HIOBJS)
 
 REQUIREDLIBS = -l$(GLIDE3LIBNAME) MathLibrary
