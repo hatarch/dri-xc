@@ -86,6 +86,7 @@ drmBufPtr radeonGetBufferLocked( radeonContextPtr rmesa )
 
    if ( !buf ) {
       drmRadeonEngineReset( fd );
+      UNLOCK_HARDWARE( rmesa );
       fprintf( stderr, "Error: Could not get new VB... exiting\n" );
       exit( -1 );
    }
@@ -235,7 +236,7 @@ void radeonFlushEltsLocked( radeonContextPtr rmesa )
 			    0 );
 
       ALIGN_NEXT_ELT( rmesa );
-       rmesa->first_elt = rmesa->next_elt;
+      rmesa->first_elt = rmesa->next_elt;
    }
 }
 
@@ -274,6 +275,7 @@ void radeonFireBlitLocked( radeonContextPtr rmesa, drmBufPtr buffer,
 			       x, y, width, height );
 
    if ( ret ) {
+      UNLOCK_HARDWARE( rmesa );
       fprintf( stderr, "drmRadeonTextureBlit: return = %d\n", ret );
       exit( 1 );
    }
@@ -319,7 +321,8 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
    return wait;
 }
 
-/* Copy the back color buffer to the front color buffer */
+/* Copy the back color buffer to the front color buffer.
+ */
 void radeonSwapBuffers( radeonContextPtr rmesa )
 {
    GLint nbox = rmesa->numClipRects;
@@ -330,7 +333,6 @@ void radeonSwapBuffers( radeonContextPtr rmesa )
       fprintf( stderr, "\n%s( %p )\n\n", __FUNCTION__, rmesa->glCtx );
    }
 
-   /* Flush any outstanding vertex buffers */
    FLUSH_BATCH( rmesa );
 
    LOCK_HARDWARE( rmesa );
@@ -387,15 +389,21 @@ void radeonSwapBuffers( radeonContextPtr rmesa )
 
       radeonWaitForIdleLocked( rmesa );
 
-#define WIDTH	832
-#define HEIGHT	600
+#define WIDTH	640
+#define HEIGHT	480
 
-      for ( i = HEIGHT-1 ; i >= HEIGHT-16 ; i-- ) {
+      for ( i = HEIGHT-1 ; i >= HEIGHT-64 ; i-- ) {
 	 for ( j = 0 ; j < WIDTH ; j++ ) {
 	    if ( buf[i*WIDTH+j] != 0xffff ) {
 	       fprintf( stderr, "0x%04hx  buf[%03d][%03d]\n",
-			buf[i*WIDTH+j], HEIGHT-i-1, j );
+			buf[i*WIDTH+j], j, i );
 	    }
+	 }
+      }
+
+      for ( i = HEIGHT-1 ; i >= HEIGHT-64 ; i-- ) {
+	 for ( j = 0 ; j < WIDTH ; j++ ) {
+	    buf[i*WIDTH+j] = 0xffff;
 	 }
       }
 
@@ -412,7 +420,6 @@ void radeonPageFlip( radeonContextPtr rmesa )
 	       __FUNCTION__, rmesa->glCtx, rmesa->currentPage );
    }
 
-   /* Flush any outstanding vertex buffers */
    FLUSH_BATCH( rmesa );
 
    LOCK_HARDWARE( rmesa );
@@ -448,10 +455,8 @@ void radeonPageFlip( radeonContextPtr rmesa )
 	 rmesa->currentPage = 0;
    }
 
-   rmesa->setup.rb3d_coloroffset =
-      (rmesa->drawOffset & RADEON_COLOROFFSET_MASK);
-   rmesa->setup.rb3d_colorpitch |=
-      (rmesa->drawPitch & RADEON_COLORPITCH_MASK);
+   rmesa->setup.rb3d_coloroffset = rmesa->drawOffset;
+   rmesa->setup.rb3d_colorpitch = rmesa->drawPitch;
 
    rmesa->new_state |= RADEON_NEW_WINDOW;
 
@@ -517,9 +522,8 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
    }
 #endif
 
-   if ( !flags ) {
+   if ( !flags )
       return mask;
-   }
 
    /* Flip top to bottom */
    cx += dPriv->x;
@@ -581,8 +585,8 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
 			    rmesa->ClearColor, rmesa->ClearDepth );
 
       if ( ret ) {
-	 fprintf( stderr, "drmRadeonClear: return = %d\n", ret );
 	 UNLOCK_HARDWARE( rmesa );
+	 fprintf( stderr, "drmRadeonClear: return = %d\n", ret );
 	 exit( 1 );
       }
    }
@@ -607,6 +611,7 @@ void radeonWaitForIdleLocked( radeonContextPtr rmesa )
 
     if ( ret < 0 ) {
 	drmRadeonEngineReset( fd );
+	UNLOCK_HARDWARE( rmesa );
 	fprintf( stderr, "Error: Radeon timed out... exiting\n" );
 	exit( -1 );
     }

@@ -138,7 +138,6 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr rmesa,
    case GL_RGBA:
    case GL_ALPHA:
    case GL_LUMINANCE_ALPHA:
-   case GL_INTENSITY:
       if ( rmesa->r128Screen->cpp == 4 ) {
 	 t->texelBytes = 4;
 	 t->textureFormat = R128_DATATYPE_ARGB8888;
@@ -159,14 +158,9 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr rmesa,
       break;
 
    case GL_LUMINANCE:
-      if ( rmesa->r128Screen->cpp == 4 ) {
-	 t->texelBytes = 4;
-	 t->textureFormat = R128_DATATYPE_ARGB8888;
-      } else {
-	 t->texelBytes = 2;
-	 /* Use this to get true greys */
-	 t->textureFormat = R128_DATATYPE_ARGB1555;
-      }
+   case GL_INTENSITY:
+      t->texelBytes = 1;
+      t->textureFormat = R128_DATATYPE_RGB8;
       break;
 
    case GL_COLOR_INDEX:
@@ -522,7 +516,13 @@ void r128AgeTextures( r128ContextPtr rmesa, int heap )
    }
 }
 
-/* Convert a block of Mesa-formatted texture to an 8bpp hardware format */
+
+/* ================================================================
+ * Texture image conversions
+ */
+
+/* Convert a block of Mesa-formatted texture to an 8bpp hardware format.
+ */
 static void r128ConvertTexture8bpp( CARD32 *dst,
 				    struct gl_texture_image *image,
 				    int x, int y, int width, int height,
@@ -532,20 +532,6 @@ static void r128ConvertTexture8bpp( CARD32 *dst,
    int i, j;
 
    switch ( image->Format ) {
-   case GL_RGB:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width >> 2 ; j ; j-- ) {
-	    *dst++= ((R128PACKCOLOR332( src[0], src[1], src[2] )) |
-		     (R128PACKCOLOR332( src[3], src[4], src[5] ) << 8) |
-		     (R128PACKCOLOR332( src[6], src[7], src[8] ) << 16) |
-		     (R128PACKCOLOR332( src[9], src[10], src[11] ) << 24));
-	    src += 12;
-	 }
-      }
-      break;
-
-   case GL_ALPHA:
    case GL_LUMINANCE:
    case GL_INTENSITY:
    case GL_COLOR_INDEX:
@@ -565,7 +551,8 @@ static void r128ConvertTexture8bpp( CARD32 *dst,
    }
 }
 
-/* Convert a block of Mesa-formatted texture to a 16bpp hardware format */
+/* Convert a block of Mesa-formatted texture to a 16bpp hardware format.
+ */
 static void r128ConvertTexture16bpp( CARD32 *dst,
 				     struct gl_texture_image *image,
 				     int x, int y, int width, int height,
@@ -581,17 +568,6 @@ static void r128ConvertTexture16bpp( CARD32 *dst,
 
 
    switch ( image->Format ) {
-   case GL_RGB:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((R128PACKCOLOR565( src[0], src[1], src[2] )) |
-		      (R128PACKCOLOR565( src[3], src[4], src[5] ) << 16));
-	    src += 6;
-	 }
-      }
-      break;
-
    case GL_RGBA:
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
@@ -603,23 +579,23 @@ static void r128ConvertTexture16bpp( CARD32 *dst,
       }
       break;
 
+   case GL_RGB:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
+	 for ( j = width >> 1 ; j ; j-- ) {
+	    *dst++ = ((R128PACKCOLOR565( src[0], src[1], src[2] )) |
+		      (R128PACKCOLOR565( src[3], src[4], src[5] ) << 16));
+	    src += 6;
+	 }
+      }
+      break;
+
    case GL_ALPHA:
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width >> 1 ; j ; j-- ) {
 	    *dst++ = ((R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[0] )) |
 		      (R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[1] ) << 16));
-	    src += 2;
-	 }
-      }
-      break;
-
-   case GL_LUMINANCE:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((R128PACKCOLOR1555( src[0], src[0], src[0], 0xff )) |
-		      (R128PACKCOLOR1555( src[1], src[1], src[1], 0xff ) << 16));
 	    src += 2;
 	 }
       }
@@ -636,17 +612,6 @@ static void r128ConvertTexture16bpp( CARD32 *dst,
       }
       break;
 
-   case GL_INTENSITY:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((R128PACKCOLOR4444( src[0], src[0], src[0], src[0] )) |
-		      (R128PACKCOLOR4444( src[1], src[1], src[1], src[1] ) << 16));
-	    src += 2;
-	 }
-      }
-      break;
-
    default:
       fprintf( stderr, "%s: unsupported format 0x%x\n",
 	       __FUNCTION__, image->Format );
@@ -654,7 +619,8 @@ static void r128ConvertTexture16bpp( CARD32 *dst,
    }
 }
 
-/* Convert a block of Mesa-formatted texture to a 32bpp hardware format */
+/* Convert a block of Mesa-formatted texture to a 32bpp hardware format.
+ */
 static void r128ConvertTexture32bpp( CARD32 *dst,
 				     struct gl_texture_image *image,
 				     int x, int y, int width, int height,
@@ -664,22 +630,22 @@ static void r128ConvertTexture32bpp( CARD32 *dst,
    int i, j;
 
    switch ( image->Format ) {
-   case GL_RGB:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = R128PACKCOLOR8888( src[0], src[1], src[2], 0xff );
-	    src += 3;
-	 }
-      }
-      break;
-
    case GL_RGBA:
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
 	 for ( j = width ; j ; j-- ) {
 	    *dst++ = R128PACKCOLOR8888( src[0], src[1], src[2], src[3] );
 	    src += 4;
+	 }
+      }
+      break;
+
+   case GL_RGB:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
+	 for ( j = width ; j ; j-- ) {
+	    *dst++ = R128PACKCOLOR8888( src[0], src[1], src[2], 0xff );
+	    src += 3;
 	 }
       }
       break;
@@ -694,32 +660,12 @@ static void r128ConvertTexture32bpp( CARD32 *dst,
       }
       break;
 
-   case GL_LUMINANCE:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = R128PACKCOLOR8888( src[0], src[0], src[0], 0xff );
-	    src += 1;
-	 }
-      }
-      break;
-
    case GL_LUMINANCE_ALPHA:
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
 	 for ( j = width ; j ; j-- ) {
 	    *dst++ = R128PACKCOLOR8888( src[0], src[0], src[0], src[1] );
 	    src += 2;
-	 }
-      }
-      break;
-
-   case GL_INTENSITY:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = R128PACKCOLOR8888( src[0], src[0], src[0], src[0] );
-	    src += 1;
 	 }
       }
       break;
@@ -763,7 +709,7 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
    }
 
 #if 1
-   /* FIXME: The subimage index calcs are wrong - who changed them? */
+   /* FIXME: The subimage index calcs are wrong... */
    x = 0;
    y = 0;
    width = image->Width;
@@ -1032,47 +978,50 @@ int r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 }
 
 
-/*
- * Texture combiners:
+/* ================================================================
+ * Texture combine functions
  */
 
-#define COLOR_COMB_DISABLE	(R128_COMB_DIS |			\
-				 R128_COLOR_FACTOR_TEX)
-#define COLOR_COMB_COPY_INPUT	(R128_COMB_COPY_INP |			\
-				 R128_COLOR_FACTOR_TEX)
-#define COLOR_COMB_MODULATE	(R128_COMB_MODULATE |			\
-				 R128_COLOR_FACTOR_TEX)
-#define COLOR_COMB_MODULATE_NTEX (R128_COMB_MODULATE |			\
-				  R128_COLOR_FACTOR_NTEX)
-#define COLOR_COMB_ADD		(R128_COMB_ADD |			\
-				 R128_COLOR_FACTOR_TEX)
-#define COLOR_COMB_BLEND_TEX	(R128_COMB_BLEND_TEXTURE |		\
-				 R128_COLOR_FACTOR_TEX)
+#define COLOR_COMB_DISABLE		(R128_COMB_DIS |		\
+					 R128_COLOR_FACTOR_TEX)
+#define COLOR_COMB_COPY_INPUT		(R128_COMB_COPY_INP |		\
+					 R128_COLOR_FACTOR_TEX)
+#define COLOR_COMB_MODULATE		(R128_COMB_MODULATE |		\
+					 R128_COLOR_FACTOR_TEX)
+#define COLOR_COMB_MODULATE_NTEX	(R128_COMB_MODULATE |		\
+					 R128_COLOR_FACTOR_NTEX)
+#define COLOR_COMB_ADD			(R128_COMB_ADD |		\
+					 R128_COLOR_FACTOR_TEX)
+#define COLOR_COMB_BLEND_TEX		(R128_COMB_BLEND_TEXTURE |	\
+					 R128_COLOR_FACTOR_TEX)
+/* Rage 128 Pro/M3 only! */
+#define COLOR_COMB_BLEND_COLOR		(R128_COMB_MODULATE2X |		\
+					 R128_COMB_FCN_MSB |		\
+					 R128_COLOR_FACTOR_CONST_COLOR)
 
-#define ALPHA_COMB_DISABLE	(R128_COMB_ALPHA_DIS |			\
-				 R128_ALPHA_FACTOR_TEX_ALPHA)
-#define ALPHA_COMB_COPY_INPUT	(R128_COMB_ALPHA_COPY_INP |		\
-				 R128_ALPHA_FACTOR_TEX_ALPHA)
-#define ALPHA_COMB_MODULATE	(R128_COMB_ALPHA_MODULATE |		\
-				 R128_ALPHA_FACTOR_TEX_ALPHA)
-#define ALPHA_COMB_MODULATE_NTEX (R128_COMB_ALPHA_MODULATE |		\
-				  R128_ALPHA_FACTOR_NTEX_ALPHA)
-#define ALPHA_COMB_ADD		(R128_COMB_ADD |			\
-				 R128_ALPHA_FACTOR_TEX_ALPHA)
+#define ALPHA_COMB_DISABLE		(R128_COMB_ALPHA_DIS |		\
+					 R128_ALPHA_FACTOR_TEX_ALPHA)
+#define ALPHA_COMB_COPY_INPUT		(R128_COMB_ALPHA_COPY_INP |	\
+					 R128_ALPHA_FACTOR_TEX_ALPHA)
+#define ALPHA_COMB_MODULATE		(R128_COMB_ALPHA_MODULATE |	\
+					 R128_ALPHA_FACTOR_TEX_ALPHA)
+#define ALPHA_COMB_MODULATE_NTEX	(R128_COMB_ALPHA_MODULATE |	\
+					 R128_ALPHA_FACTOR_NTEX_ALPHA)
+#define ALPHA_COMB_ADD			(R128_COMB_ALPHA_ADD |		\
+					 R128_ALPHA_FACTOR_TEX_ALPHA)
 
-#define INPUT_INTERP		(R128_INPUT_FACTOR_INT_COLOR |		\
-				 R128_INP_FACTOR_A_INT_ALPHA)
-#define INPUT_PREVIOUS		(R128_INPUT_FACTOR_PREV_COLOR |		\
-				 R128_INP_FACTOR_A_PREV_ALPHA)
+#define INPUT_INTERP			(R128_INPUT_FACTOR_INT_COLOR |	\
+					 R128_INP_FACTOR_A_INT_ALPHA)
+#define INPUT_PREVIOUS			(R128_INPUT_FACTOR_PREV_COLOR |	\
+					 R128_INP_FACTOR_A_PREV_ALPHA)
 
-static void r128UpdateTextureStage( GLcontext *ctx, int unit )
+static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   int source = rmesa->tmu_source[unit];
+   GLint source = rmesa->tmu_source[unit];
    struct gl_texture_object *tObj;
-   r128TexObjPtr t;
    GLuint enabled;
-   CARD32 combine;
+   GLuint combine;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %d )\n",
@@ -1093,9 +1042,6 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
    if ( ( tObj != ctx->Texture.Unit[source].CurrentD[2] ) &&
 	( tObj != ctx->Texture.Unit[source].CurrentD[1] ) )
       return;
-
-   /* We definately have a valid texture now */
-   t = tObj->DriverData;
 
    if ( unit == 0 ) {
       combine = INPUT_INTERP;
@@ -1176,7 +1122,50 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
       break;
 
    case GL_BLEND:
-      /* Catch the cases of GL_BLEND we can't handle (yet, in some cases).
+      /* Rage 128 Pro and M3 can handle GL_BLEND texturing.
+       */
+      if ( !R128_IS_PLAIN( rmesa ) ) {
+	 switch ( tObj->Image[0]->Format ) {
+	 case GL_RGBA:
+	 case GL_LUMINANCE_ALPHA:
+	    combine |= (COLOR_COMB_BLEND_COLOR |	/* C = Cf(1-Ct)+CcCt */
+			ALPHA_COMB_MODULATE);		/* A = AfAt          */
+	    break;
+
+	 case GL_RGB:
+	 case GL_LUMINANCE:
+	    combine |= (COLOR_COMB_BLEND_COLOR |	/* C = Cf(1-Ct)+CcCt */
+			ALPHA_COMB_COPY_INPUT);		/* A = Af            */
+	    break;
+
+	 case GL_ALPHA:
+	    combine |= (COLOR_COMB_COPY_INPUT |		/* C = Cf            */
+			ALPHA_COMB_MODULATE);		/* A = AfAt          */
+	    break;
+
+	 case GL_INTENSITY:
+	    /* GH: We could be smarter about this... */
+	    switch ( rmesa->env_color & 0xff000000 ) {
+	    case 0x00000000:
+	       combine |= (COLOR_COMB_BLEND_COLOR |	/* C = Cf(1-It)+CcIt */
+			   ALPHA_COMB_MODULATE_NTEX);	/* A = Af(1-It)      */
+	    default:
+	       combine |= (COLOR_COMB_MODULATE |	/* C = fallback      */
+			   ALPHA_COMB_MODULATE);	/* A = fallback      */
+	       rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+	       break;
+	    }
+	    break;
+
+	 case GL_COLOR_INDEX:
+	 default:
+	    return;
+	 }
+	 break;
+      }
+
+      /* Rage 128 has to fake some cases of GL_BLEND, otherwise fallback
+       * to software rendering.
        */
       if ( rmesa->blend_flags ) {
 	 rmesa->Fallback |= R128_FALLBACK_TEXTURE;
@@ -1184,12 +1173,12 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
       switch ( tObj->Image[0]->Format ) {
       case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
-	 switch ( rmesa->env_color ) {
+	 switch ( rmesa->env_color & 0x00ffffff ) {
 	 case 0x00000000:
 	    combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
 			ALPHA_COMB_MODULATE);		/* A = AfAt          */
 	    break;
-	 case 0xffffffff:
+	 case 0x00ffffff:
 	    if ( unit == 0 ) {
 	       combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
 			   ALPHA_COMB_MODULATE);	/* A = AfAt          */
@@ -1207,12 +1196,12 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
 	 break;
       case GL_RGB:
       case GL_LUMINANCE:
-	 switch ( rmesa->env_color ) {
+	 switch ( rmesa->env_color & 0x00ffffff ) {
 	 case 0x00000000:
 	    combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
 			ALPHA_COMB_COPY_INPUT);		/* A = Af            */
 	    break;
-	 case 0xffffffff:
+	 case 0x00ffffff:
 	    if ( unit == 0 ) {
 	       combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
 			   ALPHA_COMB_COPY_INPUT);	/* A = Af            */
@@ -1229,31 +1218,41 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
 	 }
 	 break;
       case GL_ALPHA:
-	 combine |= (COLOR_COMB_COPY_INPUT |		/* C = Cf            */
-		     ALPHA_COMB_MODULATE);		/* A = AfAt          */
+	 if ( unit == 0 ) {
+	    combine |= (COLOR_COMB_COPY_INPUT |		/* C = Cf            */
+			ALPHA_COMB_MODULATE);		/* A = AfAt          */
+	 } else {
+	    combine |= (COLOR_COMB_COPY_INPUT |		/* C = Cf            */
+			ALPHA_COMB_COPY_INPUT);		/* A = Af            */
+	 }
 	 break;
       case GL_INTENSITY:
-	 switch ( rmesa->env_color ) {
+	 switch ( rmesa->env_color & 0x00ffffff ) {
 	 case 0x00000000:
-	    combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
-			ALPHA_COMB_MODULATE_NTEX);	/* A = Af(1-Ct)      */
+	    combine |= COLOR_COMB_MODULATE_NTEX;	/* C = Cf(1-It)      */
 	    break;
 	 case 0x00ffffff:
 	    if ( unit == 0 ) {
-	       combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
-			   ALPHA_COMB_MODULATE_NTEX);	/* A = Af(1-Ct)      */
+	       combine |= COLOR_COMB_MODULATE_NTEX;	/* C = Cf(1-It)      */
 	    } else {
-	       combine |= (COLOR_COMB_ADD |		/* C = Cf+Ct         */
-			   ALPHA_COMB_COPY_INPUT);	/* A = Af            */
+	       combine |= COLOR_COMB_ADD;		/* C = Cf+It         */
 	    }
 	    break;
-	 case 0xffffffff:
+	 default:
+	    combine |= (COLOR_COMB_MODULATE |		/* C = fallback      */
+			ALPHA_COMB_MODULATE);		/* A = fallback      */
+	    rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+	    break;
+	 }
+	 switch ( rmesa->env_color & 0xff000000 ) {
+	 case 0x00000000:
+	    combine |= ALPHA_COMB_MODULATE_NTEX;	/* A = Af(1-It)      */
+	    break;
+	 case 0xff000000:
 	    if ( unit == 0 ) {
-	       combine |= (COLOR_COMB_MODULATE_NTEX |	/* C = Cf(1-Ct)      */
-			   ALPHA_COMB_MODULATE_NTEX);	/* A = Af(1-Ct)      */
+	       combine |= ALPHA_COMB_MODULATE_NTEX;	/* A = Af(1-It)      */
 	    } else {
-	       combine |= (COLOR_COMB_ADD |		/* C = Cf+Ct         */
-			   ALPHA_COMB_ADD);		/* A = Af+At         */
+	       combine |= ALPHA_COMB_ADD;		/* A = Af+It         */
 	    }
 	    break;
 	 default:
@@ -1273,7 +1272,6 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
       switch ( tObj->Image[0]->Format ) {
       case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
-      case GL_INTENSITY:
 	 combine |= (COLOR_COMB_ADD |			/* C = Cf+Ct         */
 		     ALPHA_COMB_MODULATE);		/* A = AfAt          */
 	 break;
@@ -1286,6 +1284,10 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
 	 combine |= (COLOR_COMB_COPY_INPUT |		/* C = Cf            */
 		     ALPHA_COMB_MODULATE);		/* A = AfAt          */
 	 break;
+      case GL_INTENSITY:
+	 combine |= (COLOR_COMB_ADD |			/* C = Cf+Ct         */
+		     ALPHA_COMB_ADD);			/* A = Af+At         */
+	 break;
       case GL_COLOR_INDEX:
       default:
 	 return;
@@ -1296,7 +1298,7 @@ static void r128UpdateTextureStage( GLcontext *ctx, int unit )
       return;
    }
 
-   t->setup.tex_combine_cntl = combine;
+   rmesa->tex_combine[unit] = combine;
 }
 
 static void r128UpdateTextureObject( GLcontext *ctx, int unit )
@@ -1311,10 +1313,6 @@ static void r128UpdateTextureObject( GLcontext *ctx, int unit )
       fprintf( stderr, "%s( %p, %d ) really=0x%x\n",
 	       __FUNCTION__, ctx, unit, ctx->Texture.ReallyEnabled );
    }
-
-   /* Disable all texturing until it is known to be good */
-   rmesa->setup.tex_cntl_c &= ~(R128_TEXMAP_ENABLE |
-				R128_SEC_TEXMAP_ENABLE);
 
    enabled = (ctx->Texture.ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
    if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D ) {
@@ -1379,14 +1377,12 @@ static void r128UpdateTextureObject( GLcontext *ctx, int unit )
    } else {
       t->setup.tex_cntl |=  R128_SEC_SELECT_SEC_ST;
 
-      rmesa->setup.tex_cntl_c       |= (R128_TEXMAP_ENABLE |
-					R128_SEC_TEXMAP_ENABLE) ;
+      rmesa->setup.tex_cntl_c       |= R128_SEC_TEXMAP_ENABLE;
       rmesa->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 16;
       rmesa->setup.scale_3d_cntl    |= R128_TEX_CACHE_SPLIT;
    }
 }
 
-/* Update the hardware texture state */
 void r128UpdateTextureState( GLcontext *ctx )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
@@ -1405,14 +1401,20 @@ void r128UpdateTextureState( GLcontext *ctx )
    rmesa->CurrentTexObj[0] = NULL;
    rmesa->CurrentTexObj[1] = NULL;
 
+   if ( ctx->Enabled & (TEXTURE0_3D|TEXTURE1_3D) )
+      rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+
+   /* Disable all texturing until it is known to be good */
+   rmesa->setup.tex_cntl_c &= ~(R128_TEXMAP_ENABLE |
+				R128_SEC_TEXMAP_ENABLE);
    rmesa->setup.tex_size_pitch_c = 0x00000000;
 
    r128UpdateTextureObject( ctx, 0 );
-   r128UpdateTextureStage( ctx, 0 );
+   r128UpdateTextureEnv( ctx, 0 );
 
    if ( rmesa->multitex ) {
       r128UpdateTextureObject( ctx, 1 );
-      r128UpdateTextureStage( ctx, 1 );
+      r128UpdateTextureEnv( ctx, 1 );
    }
 
    rmesa->dirty |= R128_UPLOAD_CONTEXT;
@@ -1432,7 +1434,6 @@ static void r128DDTexEnv( GLcontext *ctx, GLenum target,
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    struct gl_texture_unit *texUnit;
    GLubyte c[4];
-   int bias;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s )\n",
@@ -1457,43 +1458,55 @@ static void r128DDTexEnv( GLcontext *ctx, GLenum target,
 
 	 /* More complex multitexture/multipass fallbacks for GL_BLEND
 	  * can be done later, but this allows a single pass GL_BLEND
-	  * in some cases (ie. Performer town demo).
-	  * FIXME: This needs looking at...
+	  * in some cases (ie. Performer town demo).  This is only
+	  * applicable to the regular Rage 128, as the Pro and M3 can
+	  * handle true single-pass GL_BLEND texturing.
 	  */
 	 rmesa->blend_flags &= ~R128_BLEND_ENV_COLOR;
-	 if ( rmesa->env_color != 0x00000000 &&
-	      rmesa->env_color != 0xff000000 /*&&
+	 if ( R128_IS_PLAIN( rmesa ) &&
+	      rmesa->env_color != 0x00000000 &&
+	      rmesa->env_color != 0xff000000 &&
 	      rmesa->env_color != 0x00ffffff &&
-	      rmesa->env_color != 0xffffffff */ ) {
+	      rmesa->env_color != 0xffffffff ) {
 	    rmesa->blend_flags |= R128_BLEND_ENV_COLOR;
 	 }
       }
       break;
 
    case GL_TEXTURE_LOD_BIAS_EXT:
-      /* GTH: This isn't exactly correct, but gives good results up to a
-       * certain point.  It is better than completely ignoring the LOD
-       * bias.  Unfortunately there isn't much range in the bias, the
-       * spec mentions strides that vary between 0.5 and 2.0 but these
-       * numbers don't seem to relate the the GL LOD bias value at all.
-       */
-      if ( param[0] >= 1.0 ) {
-	 bias = -128;
-      } else if ( param[0] >= 0.5 ) {
-	 bias = -64;
-      } else if ( param[0] >= 0.25 ) {
-	 bias = 0;
-      } else if ( param[0] >= 0.0 ) {
-	 bias = 63;
-      } else {
-	 bias = 127;
-      }
-      if ( rmesa->lod_bias != bias ) {
-	 FLUSH_BATCH( rmesa );
-	 rmesa->lod_bias = bias;
+      do {
+	 CARD32 t = rmesa->setup.tex_cntl_c;
+	 GLint bias;
+	 CARD32 b;
 
-	 rmesa->new_state |= R128_NEW_RENDER;
-      }
+	 /* GTH: This isn't exactly correct, but gives good results up to a
+	  * certain point.  It is better than completely ignoring the LOD
+	  * bias.  Unfortunately there isn't much range in the bias, the
+	  * spec mentions strides that vary between 0.5 and 2.0 but these
+	  * numbers don't seem to relate the the GL LOD bias value at all.
+	  */
+	 if ( param[0] >= 1.0 ) {
+	    bias = -128;
+	 } else if ( param[0] >= 0.5 ) {
+	    bias = -64;
+	 } else if ( param[0] >= 0.25 ) {
+	    bias = 0;
+	 } else if ( param[0] >= 0.0 ) {
+	    bias = 63;
+	 } else {
+	    bias = 127;
+	 }
+
+	 b = (CARD32)bias & 0xff;
+	 t &= ~R128_LOD_BIAS_MASK;
+	 t |= (b << R128_LOD_BIAS_SHIFT);
+
+	 if ( rmesa->setup.tex_cntl_c != t ) {
+	    FLUSH_BATCH( rmesa );
+	    rmesa->setup.tex_cntl_c = t;
+	    rmesa->dirty |= R128_UPLOAD_CONTEXT;
+	 }
+      } while (0);
       break;
 
    default:

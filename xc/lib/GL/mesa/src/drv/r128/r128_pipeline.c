@@ -123,7 +123,6 @@ static void r128DDCheckRasterSetup( GLcontext *ctx,
 }
 
 
-/* Register the pipeline with our stages included */
 GLuint r128DDRegisterPipelineStages( struct gl_pipeline_stage *out,
 				     const struct gl_pipeline_stage *in,
 				     GLuint nr )

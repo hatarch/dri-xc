@@ -84,6 +84,7 @@ drmBufPtr r128GetBufferLocked( r128ContextPtr rmesa )
 
    if ( !buf ) {
       drmR128EngineReset( fd );
+      UNLOCK_HARDWARE( rmesa );
       fprintf( stderr, "Error: Could not get new VB... exiting\n" );
       exit( -1 );
    }
@@ -276,6 +277,7 @@ void r128FireBlitLocked( r128ContextPtr rmesa, drmBufPtr buffer,
 			     x, y, width, height );
 
    if ( ret ) {
+      UNLOCK_HARDWARE( rmesa );
       fprintf( stderr, "drmR128TextureBlit: return = %d\n", ret );
       exit( 1 );
    }
@@ -321,7 +323,8 @@ static int r128WaitForFrameCompletion( r128ContextPtr rmesa )
    return wait;
 }
 
-/* Copy the back color buffer to the front color buffer */
+/* Copy the back color buffer to the front color buffer.
+ */
 void r128SwapBuffers( r128ContextPtr rmesa )
 {
    GLint nbox = rmesa->numClipRects;
@@ -335,7 +338,6 @@ void r128SwapBuffers( r128ContextPtr rmesa )
       fflush( stderr );
    }
 
-   /* Flush any outstanding vertex buffers */
    FLUSH_BATCH( rmesa );
 
    LOCK_HARDWARE( rmesa );
@@ -364,6 +366,7 @@ void r128SwapBuffers( r128ContextPtr rmesa )
       ret = drmR128SwapBuffers( rmesa->driFd );
 
       if ( ret ) {
+	 UNLOCK_HARDWARE( rmesa );
 	 fprintf( stderr, "drmR128SwapBuffers: return = %d\n", ret );
 	 exit( 1 );
       }
@@ -375,6 +378,66 @@ void r128SwapBuffers( r128ContextPtr rmesa )
 
    UNLOCK_HARDWARE( rmesa );
 
+   rmesa->new_state |= R128_NEW_CONTEXT;
+   rmesa->dirty |= (R128_UPLOAD_CONTEXT |
+		    R128_UPLOAD_MASKS |
+		    R128_UPLOAD_CLIPRECTS);
+
+#if ENABLE_PERF_BOXES
+   /* Log the performance counters if necessary */
+   r128PerformanceCounters( rmesa );
+#endif
+}
+
+void r128PageFlip( r128ContextPtr rmesa )
+{
+   GLint ret;
+
+   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "\n%s( %p ): page=%d\n\n",
+	       __FUNCTION__, rmesa->glCtx, rmesa->currentPage );
+   }
+
+   FLUSH_BATCH( rmesa );
+
+   LOCK_HARDWARE( rmesa );
+
+   /* Throttle the frame rate -- only allow one pending swap buffers
+    * request at a time.
+    */
+   if ( !r128WaitForFrameCompletion( rmesa ) ) {
+      rmesa->hardwareWentIdle = 1;
+   } else {
+      rmesa->hardwareWentIdle = 0;
+   }
+
+   /* The kernel will have been initialized to perform page flipping
+    * on a swapbuffers ioctl.
+    */
+   ret = drmR128SwapBuffers( rmesa->driFd );
+
+   UNLOCK_HARDWARE( rmesa );
+
+   if ( ret ) {
+      fprintf( stderr, "drmR128SwapBuffers: return = %d\n", ret );
+      exit( 1 );
+   }
+
+   if ( rmesa->currentPage == 0 ) {
+	 rmesa->drawOffset = rmesa->r128Screen->frontOffset;
+	 rmesa->drawPitch  = rmesa->r128Screen->frontPitch;
+	 rmesa->currentPage = 1;
+   } else {
+	 rmesa->drawOffset = rmesa->r128Screen->backOffset;
+	 rmesa->drawPitch  = rmesa->r128Screen->backPitch;
+	 rmesa->currentPage = 0;
+   }
+
+   rmesa->setup.dst_pitch_offset_c = (((rmesa->drawPitch/8) << 21) |
+				      (rmesa->drawOffset >> 5));
+   rmesa->new_state |= R128_NEW_WINDOW;
+
+   /* FIXME: Do we need this anymore? */
    rmesa->new_state |= R128_NEW_CONTEXT;
    rmesa->dirty |= (R128_UPLOAD_CONTEXT |
 		    R128_UPLOAD_MASKS |
@@ -435,9 +498,8 @@ static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 #endif
 
-   if ( !flags ) {
+   if ( !flags )
       return mask;
-   }
 
    /* Flip top to bottom */
    cx += dPriv->x;
@@ -499,6 +561,7 @@ static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 			  rmesa->ClearColor, rmesa->ClearDepth );
 
       if ( ret ) {
+	 UNLOCK_HARDWARE( rmesa );
 	 fprintf( stderr, "drmR128Clear: return = %d\n", ret );
 	 exit( 1 );
       }
@@ -709,6 +772,7 @@ void r128WaitForIdleLocked( r128ContextPtr rmesa )
 
     if ( ret < 0 ) {
 	drmR128EngineReset( fd );
+	UNLOCK_HARDWARE( rmesa );
 	fprintf( stderr, "Error: Rage 128 timed out... exiting\n" );
 	exit( -1 );
     }

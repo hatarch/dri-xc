@@ -55,6 +55,7 @@ do {									\
    *(GLuint *)(to) = *(GLuint *)(from);					\
 } while (0)
 
+
 static void radeon_null_quad( GLcontext *ctx, GLuint v0,
 			      GLuint v1, GLuint v2, GLuint v3, GLuint pv )
 {

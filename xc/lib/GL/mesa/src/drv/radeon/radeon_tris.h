@@ -44,7 +44,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 extern void radeonDDChooseRenderState( GLcontext *ctx );
 extern void radeonDDTriangleFuncsInit( void );
 
-#define RADEON_ANTIALIAS_BIT	0x00	/* Ignored for now */
+#define RADEON_ANTIALIAS_BIT	0x00	/* GH: Do we need this? */
 #define RADEON_FLAT_BIT		0x01
 #define RADEON_OFFSET_BIT	0x02
 #define RADEON_TWOSIDE_BIT	0x04

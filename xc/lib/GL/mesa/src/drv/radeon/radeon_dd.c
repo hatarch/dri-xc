@@ -46,9 +46,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20001228"
+#define RADEON_DATE	"20010101"
 
-/* Return the current color buffer size */
+
+/* Return the width and height of the current color buffer.
+ */
 static void radeonDDGetBufferSize( GLcontext *ctx,
 				   GLuint *width, GLuint *height )
 {
@@ -60,7 +62,8 @@ static void radeonDDGetBufferSize( GLcontext *ctx,
    UNLOCK_HARDWARE( rmesa );
 }
 
-/* Return various strings for glGetString() */
+/* Return various strings for glGetString().
+ */
 static const GLubyte *radeonDDGetString( GLcontext *ctx, GLenum name )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -153,7 +156,8 @@ static void radeonDDFinish( GLcontext *ctx )
    radeonWaitForIdle( rmesa );
 }
 
-/* Return various parameters requested by Mesa (this is deprecated) */
+/* Return various parameters requested by Mesa (this is deprecated).
+ */
 static GLint radeonDDGetParameteri( const GLcontext *ctx, GLint param )
 {
    switch ( param ) {
@@ -164,15 +168,13 @@ static GLint radeonDDGetParameteri( const GLcontext *ctx, GLint param )
    }
 }
 
-/* Initialize the extensions supported by this driver */
+/* Initialize the extensions supported by this driver.
+ */
 void radeonDDInitExtensions( GLcontext *ctx )
 {
    gl_extensions_disable( ctx, "GL_ARB_imaging" );
    gl_extensions_disable( ctx, "GL_ARB_texture_compression" );
    gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
-
-   if ( getenv( "LIBGL_NO_MULTITEXTURE" ) )
-      gl_extensions_disable( ctx, "GL_ARB_multitexture" );
 
    gl_extensions_disable( ctx, "GL_EXT_blend_color" );
    gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
@@ -182,7 +184,8 @@ void radeonDDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
    gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
    gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
-   gl_extensions_disable( ctx, "GL_EXT_texture_env_combine" );
+   gl_extensions_enable(  ctx, "GL_EXT_texture_env_combine" );
+   gl_extensions_enable(  ctx, "GL_EXT_texture_env_dot3" );
    gl_extensions_disable( ctx, "GL_EXT_texture_lod_bias" );
 
    gl_extensions_disable( ctx, "GL_HP_occlusion_test" );
@@ -194,7 +197,8 @@ void radeonDDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );
 }
 
-/* Initialize the driver's misc functions */
+/* Initialize the driver's misc functions.
+ */
 void radeonDDInitDriverFuncs( GLcontext *ctx )
 {
     ctx->Driver.GetBufferSize		= radeonDDGetBufferSize;

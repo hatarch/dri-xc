@@ -184,7 +184,7 @@ static void TAG(interp)( GLfloat t,
 static void TAG(project_and_emit_verts)( radeonContextPtr rmesa,
 					 const GLfloat *verts,
 					 GLuint *elt,
-					 GLint nr)
+					 GLuint nr)
 {
    GLfloat *O = rmesa->next_vert;
    GLushort index = rmesa->next_vert_index;

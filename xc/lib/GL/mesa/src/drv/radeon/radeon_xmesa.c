@@ -111,8 +111,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
  */
 void XMesaDestroyContext( __DRIcontextPrivate *driContextPriv )
 {
-   radeonContextPtr rmesa =
-      (radeonContextPtr)driContextPriv->driverPrivate;
+   radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
 
    if ( rmesa == (void *)radeonCtx) radeonCtx = NULL;
    radeonDestroyContext( rmesa );
@@ -186,8 +185,7 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 			    __DRIdrawablePrivate *driReadPriv )
 {
    if ( driContextPriv ) {
-      radeonContextPtr rmesa =
-	 (radeonContextPtr)driContextPriv->driverPrivate;
+      radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
 
       radeonCtx = radeonMakeCurrent( radeonCtx, rmesa, driDrawPriv );
 
@@ -199,6 +197,11 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 	 radeonCtx->driDrawable = driDrawPriv;
 	 radeonCtx->dirty = RADEON_UPLOAD_ALL;
       }
+
+      /* GH: We need this to correctly calculate the window offset
+       * and aux scissor rects.
+       */
+      radeonCtx->new_state = RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
 
       if ( !radeonCtx->glCtx->Viewport.Width ) {
 	 gl_Viewport( radeonCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h );
@@ -230,8 +233,7 @@ void __driRegisterExtensions( void )
 GLboolean
 XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 {
-   radeonContextPtr rmesa =
-      (radeonContextPtr)driContextPriv->driverPrivate;
+   radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
    GLint ret;
 
    /* FIXME: Do we need to check this?
@@ -244,7 +246,7 @@ XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 
    /* Ignore errors.  If this fails, we simply don't do page flipping.
     */
-   ret = drmRadeonPageFlip( rmesa->driFd, 1 );
+   ret = drmRadeonFullScreen( rmesa->driFd, GL_TRUE );
 
    UNLOCK_HARDWARE( rmesa );
 
@@ -258,15 +260,14 @@ XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 GLboolean
 XMesaCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
-   radeonContextPtr rmesa =
-      (radeonContextPtr)driContextPriv->driverPrivate;
+   radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
 
    LOCK_HARDWARE( rmesa );
    radeonWaitForIdleLocked( rmesa );
 
    /* Don't care if this fails, we're not page flipping anymore.
     */
-   drmRadeonPageFlip( rmesa->driFd, 0 );
+   drmRadeonFullScreen( rmesa->driFd, GL_FALSE );
 
    UNLOCK_HARDWARE( rmesa );
 

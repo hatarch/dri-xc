@@ -168,7 +168,11 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
      */
    if ( r128Ctx->glCtx->Visual->DBflag ) {
       FLUSH_VB( r128Ctx->glCtx, "swap buffers" );
-      r128SwapBuffers( r128Ctx );
+      if ( !r128Ctx->doPageFlip ) {
+	 r128SwapBuffers( r128Ctx );
+      } else {
+	 r128PageFlip( r128Ctx );
+      }
    }
 }
 
@@ -229,6 +233,25 @@ void __driRegisterExtensions( void )
 GLboolean
 XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 {
+   r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
+   GLint ret;
+
+   /* FIXME: Do we need to check this?
+    */
+   if ( !r128Ctx->glCtx->Visual->DBflag )
+      return GL_TRUE;
+
+   LOCK_HARDWARE( rmesa );
+   r128WaitForIdleLocked( rmesa );
+
+   /* Ignore errors.  If this fails, we simply don't do page flipping.
+    */
+   ret = drmR128FullScreen( rmesa->driFd, GL_TRUE );
+
+   UNLOCK_HARDWARE( rmesa );
+
+   rmesa->doPageFlip = ( ret == 0 );
+
    return GL_TRUE;
 }
 
@@ -237,6 +260,20 @@ XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 GLboolean
 XMesaCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
+   r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
+
+   LOCK_HARDWARE( rmesa );
+   r128WaitForIdleLocked( rmesa );
+
+   /* Don't care if this fails, we're not page flipping anymore.
+    */
+   drmR128FullScreen( rmesa->driFd, GL_FALSE );
+
+   UNLOCK_HARDWARE( rmesa );
+
+   rmesa->doPageFlip = GL_FALSE;
+   rmesa->currentPage = 0;
+
    return GL_TRUE;
 }
 

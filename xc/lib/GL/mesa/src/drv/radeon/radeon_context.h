@@ -108,7 +108,7 @@ struct radeon_elt_tab {
    void (*project_and_emit_verts)( radeonContextPtr rmesa,
 				   const GLfloat *verts,
 				   GLuint *elts,
-				   GLint nr );
+				   GLuint nr );
 };
 
 struct radeon_context {
@@ -132,11 +132,12 @@ struct radeon_context {
    /* Map GL texture units onto hardware
     */
    GLint multitex;
-   GLint tmu_source[2];
-   GLint tex_dest[2];
-   GLuint blend_flags;
-   GLuint env_color;
+   GLint tmu_source[RADEON_MAX_TEXTURE_UNITS];
+   GLint tex_dest[RADEON_MAX_TEXTURE_UNITS];
    GLint lod_bias;
+   GLuint color_combine[RADEON_MAX_TEXTURE_UNITS];
+   GLuint alpha_combine[RADEON_MAX_TEXTURE_UNITS];
+   GLuint env_color[RADEON_MAX_TEXTURE_UNITS];
 
    /* Texture object bookkeeping
     */
@@ -183,7 +184,13 @@ struct radeon_context {
    struct radeon_elt_tab *elt_tab;
    GLfloat device_matrix[16];
 
-   /* Drawable, cliprect and scissor information */
+   /* Page flipping
+    */
+   GLuint doPageFlip;
+   GLuint currentPage;
+
+   /* Drawable, cliprect and scissor information
+    */
    GLenum DrawBuffer;			/* Optimize draw buffer update */
    GLint drawOffset, drawPitch;
    GLint readOffset, readPitch;
@@ -194,7 +201,8 @@ struct radeon_context {
    GLuint scissor;
    XF86DRIClipRectRec ScissorRect;	/* Current software scissor */
 
-   /* Mirrors of some DRI state */
+   /* Mirrors of some DRI state
+    */
    Display *display;			/* X server display */
 
    __DRIcontextPrivate	*driContext;	/* DRI context */
@@ -208,10 +216,8 @@ struct radeon_context {
    radeonScreenPtr radeonScreen;	/* Screen private DRI data */
    RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
 
-   GLuint doPageFlip;
-   GLuint currentPage;
-
-   /* Performance counters */
+   /* Performance counters
+    */
    GLuint boxes;			/* Draw performance boxes */
    GLuint hardwareWentIdle;
    GLuint c_clears;
@@ -226,7 +232,7 @@ struct radeon_context {
 
 extern GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
 				      __DRIcontextPrivate *driContextPriv );
-extern void radeonDestroyContext( radeonContextPtr radeon_ctx );
+extern void radeonDestroyContext( radeonContextPtr rmesa );
 extern radeonContextPtr radeonMakeCurrent( radeonContextPtr oldCtx,
 					   radeonContextPtr newCtx,
 					   __DRIdrawablePrivate *dPriv );

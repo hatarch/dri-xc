@@ -39,9 +39,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void radeonGetLock( radeonContextPtr radeon_ctx, GLuint flags );
+extern void radeonGetLock( radeonContextPtr rmesa, GLuint flags );
 
-/* Turn DEBUG_LOCKING on to find locking conflicts (see radeon_init.h) */
+/* Turn DEBUG_LOCKING on to find locking conflicts.
+ */
 #define DEBUG_LOCKING	0
 
 #if DEBUG_LOCKING

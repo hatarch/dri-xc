@@ -38,7 +38,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void r128GetLock( r128ContextPtr r128ctx, GLuint flags );
+extern void r128GetLock( r128ContextPtr rmesa, GLuint flags );
 
 /* Turn DEBUG_LOCKING on to find locking conflicts.
  */
@@ -86,24 +86,24 @@ extern int prevLockLine;
 
 /* Lock the hardware and validate our state.
  */
-#define LOCK_HARDWARE( r128ctx )					\
+#define LOCK_HARDWARE( rmesa )						\
    do {									\
       char __ret = 0;							\
       DEBUG_CHECK_LOCK();						\
-      DRM_CAS( r128ctx->driHwLock, r128ctx->hHWContext,			\
-	       (DRM_LOCK_HELD | r128ctx->hHWContext), __ret );		\
+      DRM_CAS( rmesa->driHwLock, rmesa->hHWContext,			\
+	       (DRM_LOCK_HELD | rmesa->hHWContext), __ret );		\
       if ( __ret )							\
-	 r128GetLock( r128ctx, 0 );					\
+	 r128GetLock( rmesa, 0 );					\
       DEBUG_LOCK();							\
    } while (0)
 
 /* Unlock the hardware.
  */
-#define UNLOCK_HARDWARE( r128ctx )					\
+#define UNLOCK_HARDWARE( rmesa )					\
    do {									\
-      DRM_UNLOCK( r128ctx->driFd,					\
-		  r128ctx->driHwLock,					\
-		  r128ctx->hHWContext );				\
+      DRM_UNLOCK( rmesa->driFd,						\
+		  rmesa->driHwLock,					\
+		  rmesa->hHWContext );					\
       DEBUG_RESET();							\
    } while (0)
 

@@ -361,9 +361,9 @@ do {									\
 /* Pack rgba and/or texture into the remaining half of a 32 byte vertex.
  */
 #define CLIP_UBYTE_COLOR	4
-#define CLIP_UBYTE_B		0
+#define CLIP_UBYTE_R		0
 #define CLIP_UBYTE_G		1
-#define CLIP_UBYTE_R		2
+#define CLIP_UBYTE_B		2
 #define CLIP_UBYTE_A		3
 #define CLIP_S0			6
 #define CLIP_T0			7

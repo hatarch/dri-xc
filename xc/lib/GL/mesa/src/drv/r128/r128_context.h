@@ -67,7 +67,7 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_NEW_CLIP		0x0008
 #define R128_NEW_CULL		0x0010
 #define R128_NEW_MASKS		0x0020
-#define R128_NEW_RENDER		0x0040
+#define R128_NEW_RENDER_NOT	0x0040
 #define R128_NEW_WINDOW		0x0080
 #define R128_NEW_TEXTURE	0x0100
 #define R128_NEW_CONTEXT	0x0200
@@ -101,17 +101,17 @@ typedef void (*r128_interp_func)( GLfloat t,
 struct r128_elt_tab {
    void (*emit_unclipped_verts)( struct vertex_buffer *VB );
 
-   void (*build_tri_verts)( r128ContextPtr r128ctx,
+   void (*build_tri_verts)( r128ContextPtr rmesa,
 			    struct vertex_buffer *VB,
 			    GLfloat *O, GLuint *elt );
 
    void (*interp)( GLfloat t, GLfloat *O,
 		   const GLfloat *I, const GLfloat *J );
 
-   void (*project_and_emit_verts)( r128ContextPtr r128ctx,
+   void (*project_and_emit_verts)( r128ContextPtr rmesa,
 				   const GLfloat *verts,
 				   GLuint *elts,
-				   int nr );
+				   GLuint nr );
 };
 
 struct r128_context {
@@ -137,9 +137,9 @@ struct r128_context {
    GLint multitex;
    GLint tmu_source[2];
    GLint tex_dest[2];
+   GLuint tex_combine[2];
    GLuint blend_flags;
-   CARD32 env_color;
-   GLint lod_bias;
+   GLuint env_color;
 
    /* Texture object bookkeeping
     */
@@ -185,6 +185,11 @@ struct r128_context {
    struct r128_elt_tab *elt_tab;
    GLfloat device_matrix[16];
 
+   /* Page flipping
+    */
+   GLuint doPageFlip;
+   GLuint currentPage;
+
    /* Drawable, cliprect and scissor information
     */
    GLenum DrawBuffer;			/* Optimize draw buffer update */
@@ -225,17 +230,17 @@ struct r128_context {
 
 #define R128_CONTEXT(ctx)		((r128ContextPtr)(ctx->DriverCtx))
 
-#define R128_IS_PLAIN( r128ctx ) \
-		(r128ctx->r128Screen->chipset == R128_CARD_TYPE_R128)
-#define R128_IS_PRO( r128ctx ) \
-		(r128ctx->r128Screen->chipset == R128_CARD_TYPE_R128_PRO)
-#define R128_IS_MOBILITY( r128ctx ) \
-		(r128ctx->r128Screen->chipset == R128_CARD_TYPE_R128_MOBILITY)
+#define R128_IS_PLAIN( rmesa ) \
+		(rmesa->r128Screen->chipset == R128_CARD_TYPE_R128)
+#define R128_IS_PRO( rmesa ) \
+		(rmesa->r128Screen->chipset == R128_CARD_TYPE_R128_PRO)
+#define R128_IS_MOBILITY( rmesa ) \
+		(rmesa->r128Screen->chipset == R128_CARD_TYPE_R128_MOBILITY)
 
 
 extern GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
 				    __DRIcontextPrivate *driContextPriv );
-extern void r128DestroyContext( r128ContextPtr r128ctx );
+extern void r128DestroyContext( r128ContextPtr rmesa );
 extern r128ContextPtr r128MakeCurrent( r128ContextPtr oldCtx,
 				       r128ContextPtr newCtx,
 				       __DRIdrawablePrivate *dPriv );

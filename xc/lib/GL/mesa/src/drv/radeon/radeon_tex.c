@@ -172,6 +172,11 @@ static radeonTexObjPtr radeonCreateTexObj( radeonContextPtr rmesa,
       break;
 
    case GL_LUMINANCE:
+      t->texelBytes = 2;
+      txformat = RADEON_TXF_16BPP_AI88;
+      txalpha = 0;
+      break;
+
    case GL_INTENSITY:
       t->texelBytes = 1;
       txformat = RADEON_TXF_8BPP_I;
@@ -319,14 +324,11 @@ static radeonTexObjPtr radeonCreateTexObj( radeonContextPtr rmesa,
 			   RADEON_TXF_ENDIAN_NO_SWAP |
 			   RADEON_TXF_PERSPECTIVE_ENABLE);
 
-   t->setup.pp_txoffset = (RADEON_TXO_ENDIAN_NO_SWAP |
-			   RADEON_TXO_MACRO_LINEAR |
-			   RADEON_TXO_MICRO_LINEAR |
-			   (0x00000000 & RADEON_TXO_OFFSET_MASK));
-
-   t->setup.pp_txcblend	= 0x00000000;
-   t->setup.pp_txablend = 0x00000000;
-   t->setup.pp_border_color = 0x00000000;
+   t->setup.pp_txoffset		= 0x00000000;
+   t->setup.pp_txcblend		= 0x00000000;
+   t->setup.pp_txablend		= 0x00000000;
+   t->setup.pp_tfactor		= 0x00000000;
+   t->setup.pp_border_color	= 0x00000000;
 
    radeonSetTexWrap( t, tObj->WrapS, tObj->WrapT );
    radeonSetTexFilter( t, tObj->MinFilter, tObj->MagFilter );
@@ -617,7 +619,6 @@ static void radeonConvertTexture8bpp( CARD32 *dst,
    } while (0)
 
    switch ( image->Format ) {
-   case GL_LUMINANCE:
    case GL_INTENSITY:
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
@@ -660,6 +661,18 @@ static void radeonConvertTexture16bpp( CARD32 *dst,
    } while (0)
 
    switch ( image->Format ) {
+   case GL_RGBA:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
+	 for ( j = width >> 1 ; j ; j-- ) {
+	    *dst++ = ((RADEONPACKCOLOR4444( src[0], src[1], src[2], src[3] )) |
+		      (RADEONPACKCOLOR4444( src[4], src[5], src[6], src[7] ) << 16));
+	    src += 8;
+	 }
+	 ALIGN_DST;
+      }
+      break;
+
    case GL_RGB:
    {
       for ( i = 0 ; i < height ; i++ ) {
@@ -674,24 +687,24 @@ static void radeonConvertTexture16bpp( CARD32 *dst,
    }
       break;
 
-   case GL_RGBA:
+   case GL_ALPHA:
       for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((RADEONPACKCOLOR4444( src[0], src[1], src[2], src[3] )) |
-		      (RADEONPACKCOLOR4444( src[4], src[5], src[6], src[7] ) << 16));
-	    src += 8;
+	    *dst++ = ((RADEONPACKCOLOR88( 0x00, src[0] )) |
+		      (RADEONPACKCOLOR88( 0x00, src[1] ) << 16));
+	    src += 2;
 	 }
 	 ALIGN_DST;
       }
       break;
 
-   case GL_ALPHA:
+   case GL_LUMINANCE:
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((RADEONPACKCOLOR88( 0xff, src[0] )) |
-		      (RADEONPACKCOLOR88( 0xff, src[1] ) << 16));
+	    *dst++ = ((RADEONPACKCOLOR88( src[0], 0xff )) |
+		      (RADEONPACKCOLOR88( src[1], 0xff ) << 16));
 	    src += 2;
 	 }
 	 ALIGN_DST;
@@ -736,23 +749,23 @@ static void radeonConvertTexture32bpp( CARD32 *dst,
    } while (0)
 
    switch ( image->Format ) {
-   case GL_RGB:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = RADEONPACKCOLOR8888( src[0], src[1], src[2], 0xff );
-	    src += 3;
-	 }
-	 ALIGN_DST;
-      }
-      break;
-
    case GL_RGBA:
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
 	 for ( j = width ; j ; j-- ) {
 	    *dst++ = RADEONPACKCOLOR8888( src[0], src[1], src[2], src[3] );
 	    src += 4;
+	 }
+	 ALIGN_DST;
+      }
+      break;
+
+   case GL_RGB:
+      for ( i = 0 ; i < height ; i++ ) {
+	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
+	 for ( j = width ; j ; j-- ) {
+	    *dst++ = RADEONPACKCOLOR8888( src[0], src[1], src[2], 0xff );
+	    src += 3;
 	 }
 	 ALIGN_DST;
       }
@@ -1396,18 +1409,134 @@ static GLuint radeon_alpha_combine[][RADEON_MAX_COMBFUNC] =
 };
 
 
+/* GL_EXT_texture_env_combine support
+ */
+
+/* The color tables have combine functions for GL_SRC_COLOR,
+ * GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA and GL_ONE_MINUS_SRC_ALPHA.
+ */
+static GLuint radeon_texture_color[][RADEON_MAX_TEXTURE_UNITS] =
+{
+   {
+      RADEON_COLOR_ARG_A_T0_COLOR,
+      RADEON_COLOR_ARG_A_T1_COLOR,
+      RADEON_COLOR_ARG_A_T2_COLOR
+   },
+   {
+      RADEON_COLOR_ARG_A_T0_COLOR | RADEON_COMP_ARG_A,
+      RADEON_COLOR_ARG_A_T1_COLOR | RADEON_COMP_ARG_A,
+      RADEON_COLOR_ARG_A_T2_COLOR | RADEON_COMP_ARG_A
+   },
+   {
+      RADEON_COLOR_ARG_A_T0_ALPHA,
+      RADEON_COLOR_ARG_A_T1_ALPHA,
+      RADEON_COLOR_ARG_A_T2_ALPHA
+   },
+   {
+      RADEON_COLOR_ARG_A_T0_ALPHA | RADEON_COMP_ARG_A,
+      RADEON_COLOR_ARG_A_T1_ALPHA | RADEON_COMP_ARG_A,
+      RADEON_COLOR_ARG_A_T2_ALPHA | RADEON_COMP_ARG_A
+   },
+};
+
+static GLuint radeon_tfactor_color[] =
+{
+   RADEON_COLOR_ARG_A_TFACTOR_COLOR,
+   RADEON_COLOR_ARG_A_TFACTOR_COLOR | RADEON_COMP_ARG_A,
+   RADEON_COLOR_ARG_A_TFACTOR_ALPHA,
+   RADEON_COLOR_ARG_A_TFACTOR_ALPHA | RADEON_COMP_ARG_A
+};
+
+static GLuint radeon_primary_color[] =
+{
+   RADEON_COLOR_ARG_A_DIFFUSE_COLOR,
+   RADEON_COLOR_ARG_A_DIFFUSE_COLOR | RADEON_COMP_ARG_A,
+   RADEON_COLOR_ARG_A_DIFFUSE_ALPHA,
+   RADEON_COLOR_ARG_A_DIFFUSE_ALPHA | RADEON_COMP_ARG_A
+};
+
+static GLuint radeon_previous_color[] =
+{
+   RADEON_COLOR_ARG_A_CURRENT_COLOR,
+   RADEON_COLOR_ARG_A_CURRENT_COLOR | RADEON_COMP_ARG_A,
+   RADEON_COLOR_ARG_A_CURRENT_ALPHA,
+   RADEON_COLOR_ARG_A_CURRENT_ALPHA | RADEON_COMP_ARG_A
+};
+
+/* The alpha tables only have GL_SRC_ALPHA and GL_ONE_MINUS_SRC_ALPHA.
+ */
+static GLuint radeon_texture_alpha[][RADEON_MAX_TEXTURE_UNITS] =
+{
+   {
+      RADEON_ALPHA_ARG_A_T0_ALPHA,
+      RADEON_ALPHA_ARG_A_T1_ALPHA,
+      RADEON_ALPHA_ARG_A_T2_ALPHA
+   },
+   {
+      RADEON_ALPHA_ARG_A_T0_ALPHA | RADEON_COMP_ARG_A,
+      RADEON_ALPHA_ARG_A_T1_ALPHA | RADEON_COMP_ARG_A,
+      RADEON_ALPHA_ARG_A_T2_ALPHA | RADEON_COMP_ARG_A
+   },
+};
+
+static GLuint radeon_tfactor_alpha[] =
+{
+   RADEON_ALPHA_ARG_A_TFACTOR_ALPHA,
+   RADEON_ALPHA_ARG_A_TFACTOR_ALPHA | RADEON_COMP_ARG_A
+};
+
+static GLuint radeon_primary_alpha[] =
+{
+   RADEON_ALPHA_ARG_A_DIFFUSE_ALPHA,
+   RADEON_ALPHA_ARG_A_DIFFUSE_ALPHA | RADEON_COMP_ARG_A
+};
+
+static GLuint radeon_previous_alpha[] =
+{
+   RADEON_ALPHA_ARG_A_CURRENT_ALPHA,
+   RADEON_ALPHA_ARG_A_CURRENT_ALPHA | RADEON_COMP_ARG_A
+};
+
+
+/* Extract the arg from slot A, shift it into the correct argument slot
+ * and set the corresponding complement bit.
+ */
+#define RADEON_COLOR_ARG( n, arg )					\
+do {									\
+   color_combine |=							\
+      ((color_arg[n] & RADEON_COLOR_ARG_MASK)				\
+       << RADEON_COLOR_ARG_##arg##_SHIFT);				\
+   color_combine |=							\
+      ((color_arg[n] >> RADEON_COMP_ARG_SHIFT)				\
+       << RADEON_COMP_ARG_##arg##_SHIFT);				\
+} while (0)
+
+#define RADEON_ALPHA_ARG( n, arg )					\
+do {									\
+   alpha_combine |=							\
+      ((alpha_arg[n] & RADEON_ALPHA_ARG_MASK)				\
+       << RADEON_ALPHA_ARG_##arg##_SHIFT);				\
+   alpha_combine |=							\
+      ((alpha_arg[n] >> RADEON_COMP_ARG_SHIFT)				\
+       << RADEON_COMP_ARG_##arg##_SHIFT);				\
+} while (0)
+
+
 /* ================================================================
  * Texture unit state management
  */
 
-static void radeonUpdateTextureStage( GLcontext *ctx, int unit )
+static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    int source = rmesa->tmu_source[unit];
    struct gl_texture_object *tObj;
-   radeonTexObjPtr t;
+   struct gl_texture_unit *texUnit;
    GLuint enabled;
    GLuint color_combine, alpha_combine;
+   GLuint color_arg[3], alpha_arg[3];
+   GLuint i, numColorArgs = 0, numAlphaArgs = 0;
+   GLuint op;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %d )\n",
@@ -1421,40 +1550,35 @@ static void radeonUpdateTextureStage( GLcontext *ctx, int unit )
    /* Only update the hardware texture state if the texture is current,
     * complete and enabled.
     */
-   tObj = ctx->Texture.Unit[source].Current;
+   texUnit = &ctx->Texture.Unit[source];
+   tObj = texUnit->Current;
    if ( !tObj || !tObj->Complete )
       return;
 
-   if ( ( tObj != ctx->Texture.Unit[source].CurrentD[2] ) &&
-	( tObj != ctx->Texture.Unit[source].CurrentD[1] ) )
+   if ( ( tObj != texUnit->CurrentD[2] ) &&
+	( tObj != texUnit->CurrentD[1] ) )
       return;
-
-   /* We definately have a valid texture now */
-   t = tObj->DriverData;
 
    /* Set the texture environment state.  Isn't this nice and clean?
     * The Radeon will automagically set the texture alpha to 0xff when
     * the texture format does not include an alpha component.  This
-    * reduces the amount of special-casing we have to do, but might make
-    * some of the comments slightly incorrect...
+    * reduces the amount of special-casing we have to do, alpha-only
+    * textures being a notable exception.
     */
-   switch ( ctx->Texture.Unit[source].EnvMode ) {
+   switch ( texUnit->EnvMode ) {
    case GL_REPLACE:
       switch ( tObj->Image[0]->Format ) {
       case GL_RGBA:
       case GL_RGB:
+      case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
-	 color_combine = RADEON_REPLACE;	/* C = Ct                    */
-	 alpha_combine = RADEON_REPLACE;	/* A = At                    */
-	 break;
-      case GL_LUMINANCE:
-	 color_combine = RADEON_REPLACE;	/* C = Ct                    */
-	 alpha_combine = RADEON_DISABLE;	/* A = Af                    */
+	 color_combine = radeon_color_combine[unit][RADEON_REPLACE];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_REPLACE];
 	 break;
       case GL_ALPHA:
-	 color_combine = RADEON_DISABLE;	/* C = Cf                    */
-	 alpha_combine = RADEON_REPLACE;	/* A = At                    */
+	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_REPLACE];
 	 break;
       case GL_COLOR_INDEX:
       default:
@@ -1466,15 +1590,15 @@ static void radeonUpdateTextureStage( GLcontext *ctx, int unit )
       switch ( tObj->Image[0]->Format ) {
       case GL_RGBA:
       case GL_RGB:
-      case GL_ALPHA:
+      case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
-	 color_combine = RADEON_MODULATE;	/* C = Cf Ct                 */
-	 alpha_combine = RADEON_MODULATE;	/* A = Af At                 */
+	 color_combine = radeon_color_combine[unit][RADEON_MODULATE];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
 	 break;
-      case GL_LUMINANCE:
-	 color_combine = RADEON_MODULATE;	/* C = Cf Ct                 */
-	 alpha_combine = RADEON_DISABLE;	/* C = Cf                    */
+      case GL_ALPHA:
+	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
 	 break;
       case GL_COLOR_INDEX:
       default:
@@ -1486,15 +1610,15 @@ static void radeonUpdateTextureStage( GLcontext *ctx, int unit )
       switch ( tObj->Image[0]->Format ) {
       case GL_RGBA:
       case GL_RGB:
-	 color_combine = RADEON_DECAL;		/* C = Cf (1 - At) + Ct At   */
-	 alpha_combine = RADEON_DISABLE;	/* A = Af                    */
+	 color_combine = radeon_color_combine[unit][RADEON_DECAL];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
 	 break;
       case GL_ALPHA:
       case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
-	 color_combine = RADEON_DISABLE;	/* C = undefined             */
-	 alpha_combine = RADEON_DISABLE;	/* A = undefined             */
+	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
 	 break;
       case GL_COLOR_INDEX:
       default:
@@ -1506,21 +1630,18 @@ static void radeonUpdateTextureStage( GLcontext *ctx, int unit )
       switch ( tObj->Image[0]->Format ) {
       case GL_RGBA:
       case GL_RGB:
+      case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
-	 color_combine = RADEON_BLEND;		/* C = Cf (1 - Ct) + Cc Ct   */
-	 alpha_combine = RADEON_MODULATE;	/* A = Af At                 */
+	 color_combine = radeon_color_combine[unit][RADEON_BLEND];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
 	 break;
       case GL_ALPHA:
-	 color_combine = RADEON_DISABLE;	/* C = Cf                    */
-	 alpha_combine = RADEON_MODULATE;	/* A = Af At                 */
-	 break;
-      case GL_LUMINANCE:
-	 color_combine = RADEON_BLEND;		/* C = Cf (1 - Lt) + Cc Lt   */
-	 alpha_combine = RADEON_DISABLE;	/* A = Af                    */
+	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
 	 break;
       case GL_INTENSITY:
-	 color_combine = RADEON_BLEND;		/* C = Cf (1 - It) + Cc It   */
-	 alpha_combine = RADEON_BLEND;		/* A = Af (1 - It) + Ac It   */
+	 color_combine = radeon_color_combine[unit][RADEON_BLEND];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_BLEND];
 	 break;
       case GL_COLOR_INDEX:
       default:
@@ -1532,21 +1653,18 @@ static void radeonUpdateTextureStage( GLcontext *ctx, int unit )
       switch ( tObj->Image[0]->Format ) {
       case GL_RGBA:
       case GL_RGB:
+      case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
-	 color_combine = RADEON_ADD;		/* C = Cf + Ct               */
-	 alpha_combine = RADEON_MODULATE;	/* A = Af At                 */
+	 color_combine = radeon_color_combine[unit][RADEON_ADD];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
 	 break;
       case GL_ALPHA:
-	 color_combine = RADEON_DISABLE;	/* C = Cf + Ct               */
-	 alpha_combine = RADEON_MODULATE;	/* A = Af At                 */
-	 break;
-      case GL_LUMINANCE:
-	 color_combine = RADEON_ADD;		/* C = Cf + Ct               */
-	 alpha_combine = RADEON_DISABLE;	/* A = Af                    */
+	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
 	 break;
       case GL_INTENSITY:
-	 color_combine = RADEON_ADD;		/* C = Cf + Ct               */
-	 alpha_combine = RADEON_ADD;		/* A = Af + At               */
+	 color_combine = radeon_color_combine[unit][RADEON_ADD];
+	 alpha_combine = radeon_alpha_combine[unit][RADEON_ADD];
 	 break;
       case GL_COLOR_INDEX:
       default:
@@ -1554,22 +1672,211 @@ static void radeonUpdateTextureStage( GLcontext *ctx, int unit )
       }
       break;
 
+   case GL_COMBINE_EXT:
+      /* Step 0:
+       * Calculate how many arguments we need to process.
+       */
+      switch ( texUnit->CombineModeRGB ) {
+      case GL_REPLACE:
+	 numColorArgs = 1;
+	 break;
+      case GL_MODULATE:
+      case GL_ADD:
+      case GL_ADD_SIGNED_EXT:
+      case GL_DOT3_RGB_EXT:
+      case GL_DOT3_RGBA_EXT:
+	 numColorArgs = 2;
+	 break;
+      case GL_INTERPOLATE_EXT:
+	 numColorArgs = 3;
+	 break;
+      default:
+	 return;
+      }
+
+      switch ( texUnit->CombineModeA ) {
+      case GL_REPLACE:
+	 numAlphaArgs = 1;
+	 break;
+      case GL_MODULATE:
+      case GL_ADD:
+      case GL_ADD_SIGNED_EXT:
+	 numAlphaArgs = 2;
+	 break;
+      case GL_INTERPOLATE_EXT:
+	 numAlphaArgs = 3;
+	 break;
+      default:
+	 return;
+      }
+
+      /* Step 1:
+       * Extract the color and alpha combine function arguments.
+       */
+      for ( i = 0 ; i < numColorArgs ; i++ ) {
+	 op = texUnit->CombineOperandRGB[i] - GL_SRC_COLOR;
+	 switch ( texUnit->CombineSourceRGB[i] ) {
+	 case GL_TEXTURE:
+	    color_arg[i] = radeon_texture_color[op][unit];
+	    break;
+	 case GL_CONSTANT_EXT:
+	    color_arg[i] = radeon_tfactor_color[op];
+	    break;
+	 case GL_PRIMARY_COLOR_EXT:
+	    color_arg[i] = radeon_primary_color[op];
+	    break;
+	 case GL_PREVIOUS_EXT:
+	    color_arg[i] = radeon_previous_color[op];
+	    break;
+	 default:
+	    return;
+	 }
+      }
+
+      for ( i = 0 ; i < numAlphaArgs ; i++ ) {
+	 op = texUnit->CombineOperandA[i] - GL_SRC_ALPHA;
+	 switch ( texUnit->CombineSourceA[i] ) {
+	 case GL_TEXTURE:
+	    alpha_arg[i] = radeon_texture_alpha[op][unit];
+	    break;
+	 case GL_CONSTANT_EXT:
+	    alpha_arg[i] = radeon_tfactor_alpha[op];
+	    break;
+	 case GL_PRIMARY_COLOR_EXT:
+	    alpha_arg[i] = radeon_primary_alpha[op];
+	    break;
+	 case GL_PREVIOUS_EXT:
+	    alpha_arg[i] = radeon_previous_alpha[op];
+	    break;
+	 default:
+	    return;
+	 }
+      }
+
+      /* Step 2:
+       * Build up the color and alpha combine functions.
+       */
+      switch ( texUnit->CombineModeRGB ) {
+      case GL_REPLACE:
+	 color_combine = (RADEON_COLOR_ARG_A_ZERO |
+			  RADEON_COLOR_ARG_B_ZERO |
+			  RADEON_BLEND_CTL_ADD |
+			  RADEON_CLAMP_TX);
+	 RADEON_COLOR_ARG( 0, C );
+	 break;
+      case GL_MODULATE:
+	 color_combine = (RADEON_COLOR_ARG_C_ZERO |
+			  RADEON_BLEND_CTL_ADD |
+			  RADEON_CLAMP_TX);
+	 RADEON_COLOR_ARG( 0, A );
+	 RADEON_COLOR_ARG( 1, B );
+	 break;
+      case GL_ADD:
+	 color_combine = (RADEON_COLOR_ARG_B_ZERO |
+			  RADEON_COMP_ARG_B |
+			  RADEON_BLEND_CTL_ADD |
+			  RADEON_CLAMP_TX);
+	 RADEON_COLOR_ARG( 0, A );
+	 RADEON_COLOR_ARG( 1, C );
+	 break;
+      case GL_ADD_SIGNED_EXT:
+	 color_combine = (RADEON_COLOR_ARG_B_ZERO |
+			  RADEON_COMP_ARG_B |
+			  RADEON_BLEND_CTL_ADDSIGNED |
+			  RADEON_CLAMP_TX);
+	 RADEON_COLOR_ARG( 0, A );
+	 RADEON_COLOR_ARG( 1, C );
+	 break;
+      case GL_INTERPOLATE_EXT:
+	 color_combine = (RADEON_BLEND_CTL_BLEND |
+			  RADEON_CLAMP_TX);
+	 RADEON_COLOR_ARG( 0, B );
+	 RADEON_COLOR_ARG( 1, A );
+	 RADEON_COLOR_ARG( 2, C );
+	 break;
+      case GL_DOT3_RGB_EXT:
+      case GL_DOT3_RGBA_EXT:
+	 color_combine = (RADEON_COLOR_ARG_C_ZERO |
+			  RADEON_BLEND_CTL_DOT3 |
+			  RADEON_CLAMP_TX);
+	 RADEON_COLOR_ARG( 0, A );
+	 RADEON_COLOR_ARG( 1, B );
+	 break;
+      default:
+	 return;
+      }
+
+      switch ( texUnit->CombineModeA ) {
+      case GL_REPLACE:
+	 alpha_combine = (RADEON_ALPHA_ARG_A_ZERO |
+			  RADEON_ALPHA_ARG_B_ZERO |
+			  RADEON_BLEND_CTL_ADD |
+			  RADEON_CLAMP_TX);
+	 RADEON_ALPHA_ARG( 0, C );
+	 break;
+      case GL_MODULATE:
+	 alpha_combine = (RADEON_ALPHA_ARG_C_ZERO |
+			  RADEON_BLEND_CTL_ADD |
+			  RADEON_CLAMP_TX);
+	 RADEON_ALPHA_ARG( 0, A );
+	 RADEON_ALPHA_ARG( 1, B );
+	 break;
+      case GL_ADD:
+	 alpha_combine = (RADEON_ALPHA_ARG_B_ZERO |
+			  RADEON_COMP_ARG_B |
+			  RADEON_BLEND_CTL_ADD |
+			  RADEON_CLAMP_TX);
+	 RADEON_ALPHA_ARG( 0, A );
+	 RADEON_ALPHA_ARG( 1, C );
+	 break;
+      case GL_ADD_SIGNED_EXT:
+	 alpha_combine = (RADEON_ALPHA_ARG_B_ZERO |
+			  RADEON_COMP_ARG_B |
+			  RADEON_BLEND_CTL_ADDSIGNED |
+			  RADEON_CLAMP_TX);
+	 RADEON_ALPHA_ARG( 0, A );
+	 RADEON_ALPHA_ARG( 1, C );
+	 break;
+      case GL_INTERPOLATE_EXT:
+	 alpha_combine = (RADEON_BLEND_CTL_BLEND |
+			  RADEON_CLAMP_TX);
+	 RADEON_ALPHA_ARG( 0, B );
+	 RADEON_ALPHA_ARG( 1, A );
+	 RADEON_ALPHA_ARG( 2, C );
+	 break;
+      default:
+	 return;
+      }
+
+      if ( texUnit->CombineModeRGB == GL_DOT3_RGB_EXT ) {
+	 alpha_combine |= RADEON_DOT_ALPHA_DONT_REPLICATE;
+      }
+
+      /* Step 3:
+       * Apply the scale factor.  The EXT extension has a somewhat
+       * unnecessary restriction that the scale must be 4x.  The ARB
+       * extension will likely drop this and we can just apply the
+       * scale factors regardless.
+       */
+      if ( texUnit->CombineModeRGB != GL_DOT3_RGB_EXT &&
+	   texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT ) {
+	 color_combine |= (texUnit->CombineScaleShiftRGB << 21);
+	 alpha_combine |= (texUnit->CombineScaleShiftA << 21);
+      } else {
+	 color_combine |= RADEON_SCALE_4X;
+	 alpha_combine |= RADEON_SCALE_4X;
+      }
+
+      /* All done!
+       */
+      break;
+
    default:
       return;
    }
 
-   t->setup.pp_txcblend = radeon_color_combine[unit][color_combine];
-   t->setup.pp_txablend = radeon_alpha_combine[unit][alpha_combine];
-
-   t->setup.pp_txformat &= ~RADEON_TXF_ST_ROUTE_MASK;
-   switch ( unit ) {
-   case 0:
-      t->setup.pp_txformat |= RADEON_TXF_ST_ROUTE_STQ0;
-      break;
-   case 1:
-      t->setup.pp_txformat |= RADEON_TXF_ST_ROUTE_STQ1;
-      break;
-   }
+   rmesa->color_combine[source] = color_combine;
+   rmesa->alpha_combine[source] = alpha_combine;
 }
 
 static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
@@ -1659,7 +1966,7 @@ void radeonUpdateTextureState( GLcontext *ctx )
    /* Clear any texturing fallbacks */
    rmesa->Fallback &= ~RADEON_FALLBACK_TEXTURE;
 
-    /* Unbind any currently bound textures */
+   /* Unbind any currently bound textures */
    if ( rmesa->CurrentTexObj[0] ) rmesa->CurrentTexObj[0]->bound = 0;
    if ( rmesa->CurrentTexObj[1] ) rmesa->CurrentTexObj[1]->bound = 0;
    rmesa->CurrentTexObj[0] = NULL;
@@ -1673,11 +1980,11 @@ void radeonUpdateTextureState( GLcontext *ctx )
 			     RADEON_TEX_BLEND_ENABLE_MASK);
 
    radeonUpdateTextureObject( ctx, 0 );
-   radeonUpdateTextureStage( ctx, 0 );
+   radeonUpdateTextureEnv( ctx, 0 );
 
    if ( rmesa->multitex ) {
       radeonUpdateTextureObject( ctx, 1 );
-      radeonUpdateTextureStage( ctx, 1 );
+      radeonUpdateTextureEnv( ctx, 1 );
    }
 }
 
@@ -1693,8 +2000,8 @@ static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
 			    GLenum pname, const GLfloat *param )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t;
    struct gl_texture_unit *texUnit;
+   GLuint source;
    GLubyte c[4];
    CARD32 col;
 
@@ -1710,12 +2017,13 @@ static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
       break;
 
    case GL_TEXTURE_ENV_COLOR:
+      source = rmesa->tmu_source[ctx->Texture.CurrentUnit];
       texUnit = &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
       FLOAT_RGBA_TO_UBYTE_RGBA( c, texUnit->EnvColor );
       col = radeonPackColor( 4, c[0], c[1], c[2], c[3] );
-      if ( rmesa->setup.pp_tfactor != col ) {
+      if ( rmesa->env_color[source] != col ) {
 	 FLUSH_BATCH( rmesa );
-	 rmesa->setup.pp_tfactor = col;
+	 rmesa->env_color[source] = col;
 
 	 rmesa->new_state |= RADEON_NEW_TEXTURE;
       }

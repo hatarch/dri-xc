@@ -43,7 +43,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 extern void r128DDChooseRenderState( GLcontext *ctx );
 extern void r128DDTriangleFuncsInit( void );
 
-#define R128_ANTIALIAS_BIT	0x00	/* Ignored for now */
 #define R128_FLAT_BIT		0x01
 #define R128_OFFSET_BIT		0x02
 #define R128_TWOSIDE_BIT	0x04

@@ -310,8 +310,8 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
    rmesa->blend_flags &= ~R128_BLEND_MULTITEX;
 
    if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
-      if ( ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
-	   (rmesa->env_color & 0x00ffffff) ) {
+      if ( R128_IS_PLAIN( rmesa ) &&		/* Pro/M3 support GL_BLEND */
+	   ctx->Texture.Unit[0].EnvMode == GL_BLEND && rmesa->env_color ) {
 	 rmesa->multitex = 1;
 	 rmesa->vertsize = 10;
 	 rmesa->vc_format = R128_TEX1_VERTEX_FORMAT;
@@ -327,7 +327,8 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
 	 rmesa->multitex = 1;
 	 rmesa->vertsize = 10;
 	 rmesa->vc_format = R128_TEX1_VERTEX_FORMAT;
-	 rmesa->blend_flags |= R128_BLEND_MULTITEX;
+	 if ( R128_IS_PLAIN( rmesa ) )		/* Pro/M3 support GL_BLEND */
+	    rmesa->blend_flags |= R128_BLEND_MULTITEX;
 	 index |= R128_TEX1_BIT;
       } else {
 	 /* Just a funny way of doing single texturing.
@@ -335,8 +336,8 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
 	 rmesa->tmu_source[0] = 1;
 	 rmesa->tex_dest[1] = R128_TEX0_BIT;
 
-	 if ( ctx->Texture.Unit[1].EnvMode == GL_BLEND &&
-	      (rmesa->env_color & 0x00ffffff) ) {
+	 if ( R128_IS_PLAIN( rmesa ) &&		/* Pro/M3 support GL_BLEND */
+	      ctx->Texture.Unit[1].EnvMode == GL_BLEND && rmesa->env_color ) {
 	    rmesa->multitex = 1;
 	    rmesa->vertsize = 10;
 	    rmesa->vc_format = R128_TEX1_VERTEX_FORMAT;

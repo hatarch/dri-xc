@@ -111,8 +111,6 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
    rmesa->RenderIndex = -1;		/* Impossible value */
    rmesa->OnFastPath = 0;
 
-   rmesa->lod_bias = 0x3f;
-
    rmesa->vert_buf = NULL;
    rmesa->num_verts = 0;
 

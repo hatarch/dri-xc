@@ -67,7 +67,6 @@ static void radeonUpdateAlphaMode( GLcontext *ctx )
       switch ( ctx->Color.AlphaFunc ) {
       case GL_NEVER:
 	 a |= RADEON_ALPHA_TEST_FAIL;
-	 ref = 0;
 	 break;
       case GL_LESS:
 	 a |= RADEON_ALPHA_TEST_LESS;
@@ -353,30 +352,47 @@ static void radeonDDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 
 static void radeonUpdateClipping( GLcontext *ctx )
 {
-#if 0
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   /* FIXME: This is broken... */
+   return;
+
    if ( rmesa->driDrawable ) {
-      int x1 = rmesa->driDrawable->x;
-      int y1 = rmesa->driDrawable->y;
+      __DRIdrawablePrivate *drawable = rmesa->driDrawable;
+      int x = 0;
+      int y = 0;
+      int w = drawable->w - 1;
+      int h = drawable->h - 1;
 
-      int x2 = rmesa->driDrawable->x + rmesa->driDrawable->w - 1;
-      int y2 = rmesa->driDrawable->y + rmesa->driDrawable->h - 1;
+      if ( ctx->Scissor.Enabled ) {
+	 if ( ctx->Scissor.X > x ) {
+	    x = ctx->Scissor.X;
+	 }
+	 if ( drawable->h - ctx->Scissor.Y - ctx->Scissor.Height > y ) {
+	    y = drawable->h - ctx->Scissor.Y - ctx->Scissor.Height;
+	 }
+	 if ( ctx->Scissor.X + ctx->Scissor.Width - 1 < w ) {
+	    w = ctx->Scissor.X + ctx->Scissor.Width - 1;
+	 }
+	 if ( drawable->h - ctx->Scissor.Y - 1 < h ) {
+	    h = drawable->h - ctx->Scissor.Y - 1;
+	 }
+      }
 
-      if ( x1 < 0 ) x1 = 0;
-      if ( y1 < 0 ) y1 = 0;
-      if ( x2 < 0 ) x2 = 0;
-      if ( y2 < 0 ) y2 = 0;
+      x += rmesa->driDrawable->x;
+      y += rmesa->driDrawable->y;
+      w += rmesa->driDrawable->x;
+      h += rmesa->driDrawable->y;
 
-      rmesa->setup.sc_top_left_c = ((x1 << 0) |
-				    (y1 << 16));
-      rmesa->setup.sc_bottom_right_c = ((x2 << 0) |
-					(y2 << 16));
+      rmesa->setup.re_top_left     = ((y << 16) | x);
+      rmesa->setup.re_width_height = ((h << 16) | w);
 
-      rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
+      if ( 0 ) {
+	 fprintf( stderr, "%s: x=%d y=%d  w=%d h=%d\n",
+		  __FUNCTION__, x, y, w, h );
+      }
+
+      rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MISC;
    }
-#endif
 }
 
 static void radeonDDScissor( GLcontext *ctx,
@@ -409,22 +425,18 @@ static void radeonUpdateCull( GLcontext *ctx )
       break;
    }
 
-   s &= ~(RADEON_FFACE_CULL_MASK | RADEON_BFACE_CULL_MASK);
    s |= RADEON_FFACE_SOLID | RADEON_BFACE_SOLID;
 
    if ( ctx->Polygon.CullFlag && ctx->PB->primitive == GL_POLYGON ) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
-	 s &= ~RADEON_FFACE_CULL_MASK;
-	 s |=  RADEON_FFACE_CULL;
+	 s &= ~RADEON_FFACE_SOLID;
 	 break;
       case GL_BACK:
-	 s &= ~RADEON_BFACE_CULL_MASK;
-	 s |=  RADEON_BFACE_CULL;
+	 s &= ~RADEON_BFACE_SOLID;
 	 break;
       case GL_FRONT_AND_BACK:
-	 s &= ~(RADEON_FFACE_CULL_MASK | RADEON_BFACE_CULL_MASK);
-	 s |= RADEON_FFACE_CULL | RADEON_BFACE_CULL;
+	 s &= ~(RADEON_FFACE_SOLID | RADEON_BFACE_SOLID);
 	 break;
       }
    }
@@ -642,8 +654,8 @@ static GLboolean radeonDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 
       rmesa->setup.rb3d_coloroffset =
 	 (rmesa->drawOffset & RADEON_COLOROFFSET_MASK);
-      rmesa->setup.rb3d_colorpitch |=
-	 (rmesa->drawPitch & RADEON_COLORPITCH_MASK);
+      rmesa->setup.rb3d_colorpitch = rmesa->drawPitch;
+
       rmesa->new_state |= RADEON_NEW_WINDOW;
    }
 
@@ -681,31 +693,23 @@ static void radeonDDSetReadBuffer( GLcontext *ctx,
 static void radeonDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-#if 0
-   CARD32 *stipple = (CARD32 *)mask;
-   GLuint i;
-#endif
+   GLuint *stipple = (GLuint *)mask;
 
    FLUSH_BATCH( rmesa );
 
-#if 0
-   /* FIXME: Implement polygon stipple support */
-   rmesa->setup.dp_gui_master_cntl_c &= ~RADEON_GMC_BRUSH_NONE;
-
    if ( ctx->Polygon.StippleFlag && ctx->PB->primitive == GL_POLYGON ) {
-      rmesa->setup.dp_gui_master_cntl_c |=
-	 RADEON_GMC_BRUSH_32x32_MONO_FG_LA;
+      rmesa->setup.pp_cntl |=  RADEON_STIPPLE_ENABLE;
    } else {
-      rmesa->setup.dp_gui_master_cntl_c |=
-	 RADEON_GMC_BRUSH_SOLID_COLOR;
+      rmesa->setup.pp_cntl &= ~RADEON_STIPPLE_ENABLE;
    }
 
    LOCK_HARDWARE( rmesa );
 
+   /* FIXME: Use window x,y offsets into stipple RAM.
+    */
    drmRadeonPolygonStipple( rmesa->driFd, stipple );
 
    UNLOCK_HARDWARE( rmesa );
-#endif
 
    rmesa->new_state |= RADEON_NEW_CONTEXT;
    rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
@@ -788,17 +792,11 @@ static void radeonDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 	   ctx->PB->primitive == GL_POLYGON )
       {
 	 FLUSH_BATCH( rmesa );
-#if 0
-	 /* FIXME: Implement polygon stipple support */
-	 rmesa->setup.dp_gui_master_cntl_c &= ~RADEON_GMC_BRUSH_NONE;
 	 if ( state ) {
-	    rmesa->setup.dp_gui_master_cntl_c |=
-	       RADEON_GMC_BRUSH_32x32_MONO_FG_LA;
+	    rmesa->setup.pp_cntl |=  RADEON_STIPPLE_ENABLE;
 	 } else {
-	    rmesa->setup.dp_gui_master_cntl_c |=
-	       RADEON_GMC_BRUSH_SOLID_COLOR;
+	    rmesa->setup.pp_cntl &= ~RADEON_STIPPLE_ENABLE;
 	 }
-#endif
 	 rmesa->new_state |= RADEON_NEW_CONTEXT;
 	 rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
       }
@@ -870,6 +868,7 @@ void radeonEmitHwStateLocked( radeonContextPtr rmesa )
       rmesa->dirty &= ~RADEON_UPLOAD_TEX1IMAGES;
    }
    if ( rmesa->dirty & RADEON_UPLOAD_TEX2IMAGES ) {
+      /* FIXME: Enable the third texture unit... */
       rmesa->dirty &= ~RADEON_UPLOAD_TEX2IMAGES;
    }
 
@@ -886,24 +885,40 @@ void radeonEmitHwStateLocked( radeonContextPtr rmesa )
    }
 
    if ( (rmesa->dirty & RADEON_UPLOAD_TEX0) && t0 ) {
-      memcpy( &sarea->TexState[0], &t0->setup, sizeof(sarea->TexState[0]) );
+      radeon_texture_regs_t *tex = &sarea->TexState[0];
+
+      tex->pp_txfilter = t0->setup.pp_txfilter;
+      tex->pp_txformat = t0->setup.pp_txformat | RADEON_TXF_ST_ROUTE_STQ0;
+      tex->pp_txoffset = t0->setup.pp_txoffset;
+
+      tex->pp_txcblend = rmesa->color_combine[0];
+      tex->pp_txablend = rmesa->alpha_combine[0];
+      tex->pp_tfactor = rmesa->env_color[0];
+
+      tex->pp_border_color = t0->setup.pp_border_color;
    }
 
    if ( (rmesa->dirty & RADEON_UPLOAD_TEX1) && t1 ) {
-      memcpy( &sarea->TexState[1], &t1->setup, sizeof(sarea->TexState[1]) );
+      radeon_texture_regs_t *tex = &sarea->TexState[1];
+
+      tex->pp_txfilter = t1->setup.pp_txfilter;
+      tex->pp_txformat = t1->setup.pp_txformat | RADEON_TXF_ST_ROUTE_STQ1;
+      tex->pp_txoffset = t1->setup.pp_txoffset;
+
+      tex->pp_txcblend = rmesa->color_combine[1];
+      tex->pp_txablend = rmesa->alpha_combine[1];
+      tex->pp_tfactor = rmesa->env_color[1];
+
+      tex->pp_border_color = t1->setup.pp_border_color;
    }
 
    if ( rmesa->dirty & RADEON_UPLOAD_TEX2 ) {
+      /* FIXME: Enable the third texture unit... */
       memset( &sarea->TexState[2], 0, sizeof(sarea->TexState[2]) );
    }
 
    sarea->vertsize = rmesa->vertsize;
    sarea->vc_format = rmesa->vc_format;
-
-#if 0
-   /* Turn off the texture cache flushing */
-   rmesa->setup.tex_cntl_c &= ~RADEON_TEX_CACHE_FLUSH;
-#endif
 
    sarea->dirty |= rmesa->dirty;
    rmesa->dirty &= RADEON_UPLOAD_CLIPRECTS;
@@ -926,7 +941,6 @@ static void radeonDDPrintState( const char *msg, GLuint flags )
 	    (flags & RADEON_NEW_WINDOW)		? "window, " : "" );
 }
 
-/* Update the hardware state */
 void radeonDDUpdateHWState( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -981,22 +995,18 @@ static void radeonDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    CARD32 s = rmesa->setup.se_cntl;
 
-   s &= ~(RADEON_FFACE_CULL_MASK | RADEON_BFACE_CULL_MASK);
    s |= RADEON_FFACE_SOLID | RADEON_BFACE_SOLID;
 
    if ( ctx->Polygon.CullFlag && ctx->PB->primitive == GL_POLYGON ) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
-	 s &= ~RADEON_FFACE_CULL_MASK;
-	 s |=  RADEON_FFACE_CULL;
+	 s &= ~RADEON_FFACE_SOLID;
 	 break;
       case GL_BACK:
-	 s &= ~RADEON_BFACE_CULL_MASK;
-	 s |=  RADEON_BFACE_CULL;
+	 s &= ~RADEON_BFACE_SOLID;
 	 break;
       case GL_FRONT_AND_BACK:
-	 s &= ~(RADEON_FFACE_CULL_MASK | RADEON_BFACE_CULL_MASK);
-	 s |=   RADEON_FFACE_CULL      | RADEON_BFACE_CULL;
+	 s &= ~(RADEON_FFACE_SOLID | RADEON_BFACE_SOLID);
 	 break;
       }
    }
@@ -1033,6 +1043,8 @@ void radeonDDUpdateState( GLcontext *ctx )
 
    /* Need to do this here to detect texture fallbacks before
     * setting triangle functions.
+    * GH: Do we need this anymore?  The Radeon doesn't really have
+    * texturing fallbacks like the r128...
     */
    if ( rmesa->new_state & RADEON_NEW_TEXTURE ) {
       radeonDDUpdateHWState( ctx );
@@ -1074,17 +1086,12 @@ void radeonDDInitState( radeonContextPtr rmesa )
    case 16:
       rmesa->ClearDepth = 0x0000ffff;
       depth_fmt = RADEON_DEPTH_FORMAT_16BIT_INT_Z;
-      rmesa->depth_scale = 1.0 / 65536.0;
+      rmesa->depth_scale = 1.0 / (GLfloat)0xffff;
       break;
    case 24:
       rmesa->ClearDepth = 0x00ffffff;
       depth_fmt = RADEON_DEPTH_FORMAT_24BIT_INT_Z;
-      rmesa->depth_scale = 1.0 / 16777216.0;
-      break;
-   case 32:
-      rmesa->ClearDepth = 0xffffffff;
-      depth_fmt = RADEON_DEPTH_FORMAT_32BIT_INT_Z;
-      rmesa->depth_scale = 1.0 / 4294967296.0;
+      rmesa->depth_scale = 1.0 / (GLfloat)0xffffff;
       break;
    default:
       fprintf( stderr, "Error: Unsupported depth %d... exiting\n",
@@ -1185,8 +1192,6 @@ void radeonDDInitState( radeonContextPtr rmesa )
 
    rmesa->setup.se_line_width = 0x0000000;
 
-   rmesa->setup.pp_tfactor = 0x00000000;
-
    rmesa->setup.pp_lum_matrix = 0x00000000;
 
    rmesa->setup.pp_rot_matrix_0 = 0x00000000;
@@ -1250,6 +1255,10 @@ void radeonDDInitState( radeonContextPtr rmesa )
    rmesa->setup.re_misc = ((0 << RADEON_STIPPLE_X_OFFSET_SHIFT) |
 			   (0 << RADEON_STIPPLE_Y_OFFSET_SHIFT) |
 			   RADEON_STIPPLE_LITTLE_BIT_ORDER);
+
+   rmesa->env_color[0] = 0x00000000;
+   rmesa->env_color[1] = 0x00000000;
+   rmesa->env_color[2] = 0x00000000;
 
    rmesa->new_state = RADEON_NEW_ALL;
 }

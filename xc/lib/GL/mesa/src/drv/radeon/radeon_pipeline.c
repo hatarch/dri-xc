@@ -124,7 +124,6 @@ static void radeonDDCheckRasterSetup( GLcontext *ctx,
 }
 
 
-/* Register the pipeline with our stages included */
 GLuint radeonDDRegisterPipelineStages( struct gl_pipeline_stage *out,
 				       const struct gl_pipeline_stage *in,
 				       GLuint nr )

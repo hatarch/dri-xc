@@ -63,7 +63,6 @@ static void r128UpdateAlphaMode( GLcontext *ctx )
       switch ( ctx->Color.AlphaFunc ) {
       case GL_NEVER:
 	 a |= R128_ALPHA_TEST_NEVER;
-	 ref = 0;
 	 break;
       case GL_LESS:
 	 a |= R128_ALPHA_TEST_LESS;
@@ -316,8 +315,8 @@ static void r128UpdateFogAttrib( GLcontext *ctx )
       t &= ~R128_FOG_ENABLE;
    }
 
-   FLOAT_RGBA_TO_UBYTE_RGBA( c, ctx->Fog.Color );
-   col = r128PackColor( 4, c[0], c[1], c[2], c[3] );
+   FLOAT_RGB_TO_UBYTE_RGB( c, ctx->Fog.Color );
+   col = r128PackColor( 4, c[0], c[1], c[2], 0 );
 
    if ( rmesa->setup.fog_color_c != col ) {
       rmesa->setup.fog_color_c = col;
@@ -350,8 +349,8 @@ static void r128UpdateClipping( GLcontext *ctx )
       __DRIdrawablePrivate *drawable = rmesa->driDrawable;
       int x1 = 0;
       int y1 = 0;
-      int x2 = rmesa->driDrawable->w - 1;
-      int y2 = rmesa->driDrawable->h - 1;
+      int x2 = drawable->w - 1;
+      int y2 = drawable->h - 1;
 
       if ( ctx->Scissor.Enabled ) {
 	 if ( ctx->Scissor.X > x1 ) {
@@ -368,39 +367,13 @@ static void r128UpdateClipping( GLcontext *ctx )
 	 }
       }
 
-      x1 += rmesa->driDrawable->x;
-      y1 += rmesa->driDrawable->y;
-      x2 += rmesa->driDrawable->x;
-      y2 += rmesa->driDrawable->y;
+      x1 += drawable->x;
+      y1 += drawable->y;
+      x2 += drawable->x;
+      y2 += drawable->y;
 
-      if ( 0 ) {
-	 fprintf( stderr, "%s: drawable %3d %3d %3d %3d\n",
-		  __FUNCTION__,
-		  rmesa->driDrawable->x,
-		  rmesa->driDrawable->y,
-		  rmesa->driDrawable->w,
-		  rmesa->driDrawable->h );
-	 fprintf( stderr, "%s: draw buf %3d %3d %3d %3d\n",
-		  __FUNCTION__,
-		  ctx->DrawBuffer->Xmin,
-		  ctx->DrawBuffer->Ymin,
-		  ctx->DrawBuffer->Xmax,
-		  ctx->DrawBuffer->Ymax );
-	 fprintf( stderr, "%s:  scissor %3d %3d %3d %3d\n",
-		  __FUNCTION__,
-		  ctx->Scissor.X,
-		  ctx->Scissor.Y,
-		  ctx->Scissor.Width,
-		  ctx->Scissor.Height );
-	 fprintf( stderr, "%s:    final %3d %3d %3d %3d\n",
-		  __FUNCTION__, x1, y1, x2, y2 );
-	 fprintf( stderr, "\n" );
-      }
-
-      rmesa->setup.sc_top_left_c = ((x1 << 0) |
-				    (y1 << 16));
-      rmesa->setup.sc_bottom_right_c = ((x2 << 0) |
-					(y2 << 16));
+      rmesa->setup.sc_top_left_c     = ((y1 << 16) | x1);
+      rmesa->setup.sc_bottom_right_c = ((y2 << 16) | x2);
 
       rmesa->dirty |= R128_UPLOAD_CONTEXT;
    }
@@ -517,41 +490,26 @@ static GLboolean r128DDColorMask( GLcontext *ctx,
  * sense to break them out of the core texture state update routines.
  */
 
-static void r128UpdateRenderAttrib( GLcontext *ctx )
-{
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   CARD32 t = rmesa->setup.tex_cntl_c;
-   CARD32 bias = rmesa->lod_bias & 0xff;;
-
-   t &= ~R128_LOD_BIAS_MASK;
-   t |= (bias << R128_LOD_BIAS_SHIFT);
-
-   if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
-      t |=  R128_SPEC_LIGHT_ENABLE;
-   } else {
-      t &= ~R128_SPEC_LIGHT_ENABLE;
-   }
-
-   if ( ctx->Color.DitherFlag ) {
-      t |=  R128_DITHER_ENABLE;
-   } else {
-      t &= ~R128_DITHER_ENABLE;
-   }
-
-   if ( rmesa->setup.tex_cntl_c != t ) {
-      rmesa->setup.tex_cntl_c = t;
-      rmesa->dirty |= R128_UPLOAD_CONTEXT;
-   }
-}
-
 static void r128DDLightModelfv( GLcontext *ctx, GLenum pname,
 				const GLfloat *param )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
    if ( pname == GL_LIGHT_MODEL_COLOR_CONTROL ) {
+      CARD32 t = rmesa->setup.tex_cntl_c;
+
       FLUSH_BATCH( rmesa );
-      rmesa->new_state |= R128_NEW_RENDER;
+
+      if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
+	 t |=  R128_SPEC_LIGHT_ENABLE;
+      } else {
+	 t &= ~R128_SPEC_LIGHT_ENABLE;
+      }
+
+      if ( rmesa->setup.tex_cntl_c != t ) {
+	 rmesa->setup.tex_cntl_c = t;
+	 rmesa->dirty |= R128_UPLOAD_CONTEXT;
+      }
    }
 }
 
@@ -757,8 +715,21 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_DITHER:
-      FLUSH_BATCH( rmesa );
-      rmesa->new_state |= R128_NEW_RENDER;
+      do {
+	 CARD32 t = rmesa->setup.tex_cntl_c;
+	 FLUSH_BATCH( rmesa );
+
+	 if ( ctx->Color.DitherFlag ) {
+	    t |=  R128_DITHER_ENABLE;
+	 } else {
+	    t &= ~R128_DITHER_ENABLE;
+	 }
+
+	 if ( rmesa->setup.tex_cntl_c != t ) {
+	    rmesa->setup.tex_cntl_c = t;
+	    rmesa->dirty |= R128_UPLOAD_CONTEXT;
+	 }
+      } while (0);
       break;
 
    case GL_FOG:
@@ -877,11 +848,25 @@ void r128EmitHwStateLocked( r128ContextPtr rmesa )
    }
 
    if ( (rmesa->dirty & R128_UPLOAD_TEX0) && t0 ) {
-      memcpy( &sarea->TexState[0], &t0->setup, sizeof(sarea->TexState[0]) );
+      r128_texture_regs_t *tex = &sarea->TexState[0];
+
+      tex->tex_cntl		= t0->setup.tex_cntl;
+      tex->tex_combine_cntl	= rmesa->tex_combine[0];
+      tex->tex_size_pitch	= t0->setup.tex_size_pitch;
+      memcpy( &tex->tex_offset[0], &t0->setup.tex_offset[0],
+	      sizeof(tex->tex_offset ) );
+      tex->tex_border_color	= t0->setup.tex_border_color;
    }
 
    if ( (rmesa->dirty & R128_UPLOAD_TEX1) && t1 ) {
-      memcpy( &sarea->TexState[1], &t1->setup, sizeof(sarea->TexState[1]) );
+      r128_texture_regs_t *tex = &sarea->TexState[1];
+
+      tex->tex_cntl		= t1->setup.tex_cntl;
+      tex->tex_combine_cntl	= rmesa->tex_combine[1];
+      tex->tex_size_pitch	= t1->setup.tex_size_pitch;
+      memcpy( &tex->tex_offset[0], &t1->setup.tex_offset[0],
+	      sizeof(tex->tex_offset ) );
+      tex->tex_border_color	= t1->setup.tex_border_color;
    }
 
    sarea->vertsize = rmesa->vertsize;
@@ -911,7 +896,6 @@ static void r128DDPrintState( const char *msg, GLuint flags )
 	    (flags & R128_NEW_WINDOW)	? "window, " : "" );
 }
 
-/* Update the hardware state */
 void r128DDUpdateHWState( GLcontext *ctx )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
@@ -945,9 +929,6 @@ void r128DDUpdateHWState( GLcontext *ctx )
 
       if ( new_state & R128_NEW_MASKS )
 	 r128UpdateMasks( ctx );
-
-      if ( new_state & R128_NEW_RENDER )
-	 r128UpdateRenderAttrib( ctx );
 
       if ( new_state & R128_NEW_WINDOW )
 	 r128UpdateWindow( ctx );
@@ -1038,7 +1019,6 @@ void r128DDUpdateState( GLcontext *ctx )
 void r128DDInitState( r128ContextPtr rmesa )
 {
    int dst_bpp, depth_bpp;
-   CARD32 bias;
 
    switch ( rmesa->r128Screen->cpp ) {
    case 2:
@@ -1064,11 +1044,6 @@ void r128DDInitState( r128ContextPtr rmesa )
       rmesa->ClearDepth = 0x00ffffff;
       depth_bpp = R128_Z_PIX_WIDTH_24;
       rmesa->depth_scale = 1.0 / (GLfloat)0xffffff;
-      break;
-   case 32:
-      rmesa->ClearDepth = 0xffffffff;
-      depth_bpp = R128_Z_PIX_WIDTH_32;
-      rmesa->depth_scale = 1.0 / (GLfloat)0xffffffff;
       break;
    default:
       fprintf( stderr, "Error: Unsupported depth %d... exiting\n",
@@ -1128,7 +1103,6 @@ void r128DDInitState( r128ContextPtr rmesa )
 				 R128_STENCIL_ZPASS_KEEP |
 				 R128_STENCIL_ZFAIL_KEEP);
 
-   bias = rmesa->lod_bias & 0xff;
    rmesa->setup.tex_cntl_c = (R128_Z_WRITE_ENABLE |
 			      R128_SHADE_ENABLE |
 			      R128_DITHER_ENABLE |
@@ -1136,7 +1110,7 @@ void r128DDInitState( r128ContextPtr rmesa )
 			      R128_LIGHT_DIS |
 			      R128_ALPHA_LIGHT_DIS |
 			      R128_TEX_CACHE_FLUSH |
-			      (bias << R128_LOD_BIAS_SHIFT));
+			      (0x3f << R128_LOD_BIAS_SHIFT));
 
    rmesa->setup.misc_3d_state_cntl_reg = (R128_MISC_SCALE_3D_TEXMAP_SHADE |
 					  R128_MISC_SCALE_PIX_REPLICATE |

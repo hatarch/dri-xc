@@ -114,8 +114,8 @@ static void TAG(r128_setup_full)( struct vertex_buffer *VB,
 		      : "c" (tex0_data), "D" (f)
 		      : "%eax" );
 #else
-	    *(unsigned int *)(f+CLIP_S0) = *(unsigned int *)tex0_data;
-	    *(unsigned int *)(f+CLIP_T0) = *(unsigned int *)(tex0_data+1);
+	    *(GLuint *)(f+CLIP_S0) = *(GLuint *)tex0_data;
+	    *(GLuint *)(f+CLIP_T0) = *(GLuint *)(tex0_data+1);
 #endif
 	 }
 	 if ( TYPE & R128_TEX1_BIT ) {
@@ -130,8 +130,8 @@ static void TAG(r128_setup_full)( struct vertex_buffer *VB,
 		      : "S" (tex1_data), "D" (f)
 		      : "%eax" );
 #else
-	    *(unsigned int *)(f+CLIP_S1) = *(unsigned int *)tex1_data;
-	    *(unsigned int *)(f+CLIP_T1) = *(unsigned int *)(tex1_data+1);
+	    *(GLuint *)(f+CLIP_S1) = *(GLuint *)tex1_data;
+	    *(GLuint *)(f+CLIP_T1) = *(GLuint *)(tex1_data+1);
 #endif
 	 }
 	 if ( TYPE & R128_RGBA_BIT ) color += color_stride;

@@ -410,9 +410,9 @@ void r128DDEltPathInit( void )
    r128_init_eltpath_TEX0( &r128EltTab[R128_TEX0_BIT] );
    r128_init_eltpath_RGBA_TEX0( &r128EltTab[R128_RGBA_BIT|R128_TEX0_BIT] );
    r128_init_eltpath_TEX0_TEX1( &r128EltTab[R128_TEX0_BIT|R128_TEX1_BIT] );
-   r128_init_eltpath_RGBA_TEX0_TEX1( &r128EltTab[R128_RGBA_BIT |
-						 R128_TEX0_BIT |
-						 R128_TEX1_BIT] );
+   r128_init_eltpath_RGBA_TEX0_TEX1( &r128EltTab[(R128_RGBA_BIT |
+						  R128_TEX0_BIT |
+						  R128_TEX1_BIT)] );
 }
 
 #define VALID_SETUP (R128_RGBA_BIT|R128_TEX0_BIT|R128_TEX1_BIT)

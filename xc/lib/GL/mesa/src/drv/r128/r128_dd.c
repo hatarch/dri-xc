@@ -45,9 +45,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R128_DATE	"20001224"
+#define R128_DATE	"20010101"
 
-/* Return the current color buffer size */
+
+/* Return the width and height of the current color buffer.
+ */
 static void r128DDGetBufferSize( GLcontext *ctx,
 				 GLuint *width, GLuint *height )
 {
@@ -59,7 +61,8 @@ static void r128DDGetBufferSize( GLcontext *ctx,
    UNLOCK_HARDWARE( rmesa );
 }
 
-/* Return various strings for glGetString() */
+/* Return various strings for glGetString().
+ */
 static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
@@ -67,7 +70,7 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 
    switch ( name ) {
    case GL_VENDOR:
-      return (const GLubyte *)"VA Linux Systems, Inc.";
+      return "VA Linux Systems, Inc.";
 
    case GL_RENDERER:
       sprintf((void *)buffer, "Mesa DRI Rage128 " R128_DATE );
@@ -158,7 +161,8 @@ static void r128DDFinish( GLcontext *ctx )
    r128WaitForIdle( rmesa );
 }
 
-/* Return various parameters requested by Mesa (this is deprecated) */
+/* Return various parameters requested by Mesa (this is deprecated).
+ */
 static GLint r128DDGetParameteri( const GLcontext *ctx, GLint param )
 {
    switch ( param ) {
@@ -169,15 +173,13 @@ static GLint r128DDGetParameteri( const GLcontext *ctx, GLint param )
    }
 }
 
-/* Initialize the extensions supported by this driver */
+/* Initialize the extensions supported by this driver.
+ */
 void r128DDInitExtensions( GLcontext *ctx )
 {
    gl_extensions_disable( ctx, "GL_ARB_imaging" );
    gl_extensions_disable( ctx, "GL_ARB_texture_compression" );
    gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
-
-   if ( getenv( "LIBGL_NO_MULTITEXTURE" ) )
-      gl_extensions_disable( ctx, "GL_ARB_multitexture" );
 
    gl_extensions_disable( ctx, "GL_EXT_blend_color" );
    gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
@@ -187,9 +189,7 @@ void r128DDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
    gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
    gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
-   gl_extensions_disable( ctx, "GL_EXT_texture_env_add" );
    gl_extensions_disable( ctx, "GL_EXT_texture_env_combine" );
-   gl_extensions_disable( ctx, "GL_EXT_texture_lod_bias" );
 
    gl_extensions_disable( ctx, "GL_HP_occlusion_test" );
 
@@ -200,7 +200,8 @@ void r128DDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );
 }
 
-/* Initialize the driver's misc functions */
+/* Initialize the driver's misc functions.
+ */
 void r128DDInitDriverFuncs( GLcontext *ctx )
 {
    ctx->Driver.GetBufferSize		= r128DDGetBufferSize;

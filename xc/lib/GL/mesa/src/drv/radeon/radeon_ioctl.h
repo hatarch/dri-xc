@@ -65,34 +65,34 @@ extern CARD32 *radeonAllocVertices( radeonContextPtr rmesa, GLuint count );
 static __inline CARD32 *radeonAllocVerticesInline( radeonContextPtr rmesa,
 						   GLuint count )
 {
-    int bytes = count * rmesa->vertsize * 4;
-    CARD32 *head;
+   int bytes = count * rmesa->vertsize * 4;
+   CARD32 *head;
 
-    if ( !rmesa->vert_buf ) {
-	LOCK_HARDWARE( rmesa );
+   if ( !rmesa->vert_buf ) {
+      LOCK_HARDWARE( rmesa );
 
-	if ( rmesa->first_elt != rmesa->next_elt ) {
-	    radeonFlushEltsLocked( rmesa );
-	}
+      if ( rmesa->first_elt != rmesa->next_elt ) {
+	 radeonFlushEltsLocked( rmesa );
+      }
 
-	rmesa->vert_buf = radeonGetBufferLocked( rmesa );
+      rmesa->vert_buf = radeonGetBufferLocked( rmesa );
 
-	UNLOCK_HARDWARE( rmesa );
-    } else if ( rmesa->vert_buf->used + bytes > rmesa->vert_buf->total ) {
-	LOCK_HARDWARE( rmesa );
+      UNLOCK_HARDWARE( rmesa );
+   } else if ( rmesa->vert_buf->used + bytes > rmesa->vert_buf->total ) {
+      LOCK_HARDWARE( rmesa );
 
-	radeonFlushVerticesLocked( rmesa );
-	rmesa->vert_buf = radeonGetBufferLocked( rmesa );
+      radeonFlushVerticesLocked( rmesa );
+      rmesa->vert_buf = radeonGetBufferLocked( rmesa );
 
-	UNLOCK_HARDWARE( rmesa );
-    }
+      UNLOCK_HARDWARE( rmesa );
+   }
 
-    head = (CARD32 *)((char *)rmesa->vert_buf->address +
-		      rmesa->vert_buf->used);
+   head = (CARD32 *)((char *)rmesa->vert_buf->address +
+		     rmesa->vert_buf->used);
 
-    rmesa->vert_buf->used += bytes;
-    rmesa->num_verts += count;
-    return head;
+   rmesa->vert_buf->used += bytes;
+   rmesa->num_verts += count;
+   return head;
 }
 
 extern void radeonFireBlitLocked( radeonContextPtr rmesa,
