@@ -678,10 +678,9 @@ static void r128DDLogicOpCode( GLcontext *ctx, GLenum opcode )
    }
 }
 
-static GLboolean r128DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
+static void r128DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   int found = GL_TRUE;
 
    FLUSH_BATCH( rmesa );
 
@@ -701,7 +700,6 @@ static GLboolean r128DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 	 break;
       default:
 	 FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_TRUE );
-	 found = GL_FALSE;
 	 break;
       }
 
@@ -709,8 +707,6 @@ static GLboolean r128DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 					 (rmesa->drawOffset >> 5));
       rmesa->new_state |= R128_NEW_WINDOW;
    }
-
-   return found;
 }
 
 

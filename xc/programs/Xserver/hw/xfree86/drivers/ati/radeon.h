@@ -369,6 +369,10 @@ typedef struct {
     unsigned char     *PCI;             /* Map */
 
     Bool              depthMoves;       /* Enable depth moves -- slow! */
+ 
+    Bool              allowPageFlip;    /* Enable 3d page flipping */
+    Bool              have3DWindows;    /* Are there any 3d clients? */
+    int               drmMinor;
 
     drmSize           agpSize;
     drmHandle         agpMemHandle;     /* Handle from drmAgpAlloc */
@@ -451,10 +455,6 @@ typedef struct {
     CARD32            re_width_height;
 
     CARD32            aux_sc_cntl;
-
-#ifdef PER_CONTEXT_SAREA
-    int 	      perctx_sarea_size;
-#endif
 #endif
 
     XF86VideoAdaptorPtr adaptor;

@@ -683,6 +683,11 @@
 #define TEXCOORDFMT_4D			2
 #define TEXCOORDFMT_1D			3
 
+/*New stuff picked up along the way */
+
+#define MLC_LOD_BIAS_MASK ((1<<7)-1)
+
+
 /* STATE3D_VERTEX_TRANSFORM, p207 */
 #define STATE3D_VERTEX_TRANS_CMD	(CMD_3D|(0x1d<<24)|(0x8b<<16)|0)
 #define STATE3D_VERTEX_TRANS_MTX_CMD	(CMD_3D|(0x1d<<24)|(0x8b<<16)|6)
