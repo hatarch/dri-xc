@@ -200,7 +200,7 @@ fxDDClear(GLcontext * ctx, GLbitfield mask, GLboolean all,
          * in the OGL state.
          */
         if (mask & DD_STENCIL_BIT) {
-            FX_grStencilMask_NoLock(ctx->Stencil.WriteMask);
+            FX_grStencilMask_NoLock(0xff /*ctx->Stencil.WriteMask*/);
             /* set stencil ref value = desired clear value */
             FX_grStencilFunc_NoLock(GR_CMP_ALWAYS, ctx->Stencil.Clear, 0xff);
             FX_grStencilOp_NoLock(GR_STENCILOP_REPLACE,
@@ -481,6 +481,7 @@ fxDDDepthMask(GLcontext * ctx, GLboolean mask)
  * Return the current value of the occlusion test flag and
  * reset the flag (hardware counters) to false.
  */
+#if 0
 static GLboolean
 get_occlusion_result(GLcontext *ctx)
 {
@@ -516,7 +517,54 @@ get_occlusion_result(GLcontext *ctx)
 
     return result;
 }
+#else
 
+static GLboolean get_occlusion_result( GLcontext *ctx )
+{
+   fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+   GLboolean result;
+
+   LOCK_HARDWARE( fxMesa );
+
+   printf("start state: %d %d\n", ctx->Depth.OcclusionTest, ctx->OcclusionResult);
+
+   if (ctx->Depth.OcclusionTest) {
+      if (ctx->OcclusionResult) {
+	 result = GL_TRUE;  /* result of software rendering */
+         printf("res = true 1\n");
+      }
+      else {
+	 FxI32 zfail, in;
+	 zfail = FX_grGetInteger_NoLock(GR_STATS_PIXELS_DEPTHFUNC_FAIL);
+	 in = FX_grGetInteger_NoLock(GR_STATS_PIXELS_IN);
+	 if (in == zfail) {
+	    result = GL_FALSE; /* geom was completely occluded */
+         printf("res = false 2\n");
+         }
+	 else {
+	    result = GL_TRUE;  /* all or part of geom was visible */
+         printf("res = true 2\n");
+
+         }
+      }
+   }
+   else {
+      result = ctx->OcclusionResultSaved;
+         printf("res = saved\n");
+   }
+
+   /* reset results now */
+   grReset(GR_STATS_PIXELS);
+   ctx->OcclusionResult = GL_FALSE;
+   ctx->OcclusionResultSaved = GL_FALSE;
+
+   UNLOCK_HARDWARE( fxMesa );
+
+   printf("result = %d\n", result);
+   return result;
+}
+
+#endif
 
 /*
  * We're only implementing this function to handle the
