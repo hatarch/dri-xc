@@ -149,7 +149,6 @@ OsCommPtr AvailableInput = (OsCommPtr)NULL;
  *  counts CARD32's.
  */
 
-
 /*****************************************************************
  * ReadRequestFromClient
  *    Returns one request in client->requestBuffer.  The request
@@ -184,6 +183,37 @@ OsCommPtr AvailableInput = (OsCommPtr)NULL;
 	  FD_CLR(fd, &ClientsWithInput); }
 #define YieldControlDeath()			\
         { timesThisConnection = 0; }
+
+#ifdef XF86SMT
+static void StopMe(void)
+{
+    ErrorF("StopMe\n");
+}
+static int RevertSmtBuffer(ConnectionInputPtr oci, int gotnow, int needed)
+{
+    char *tmp;
+    
+    if (!oci || !oci->smt) return 0;
+    if (gotnow < 0 || gotnow > needed || needed > 200000) StopMe();
+
+				/* Request is too big, so we must revert to
+                                   non-shared buffer :( */
+    if (needed <= 0) needed = BUFSIZ;
+    tmp = (char *)xalloc(needed);
+    if (!tmp) return -1;
+    if (gotnow > 0) memmove(tmp, oci->bufptr, gotnow);
+    oci->buffer       = oci->bufptr = tmp;
+    oci->bufcnt       = gotnow;
+    oci->lenLastReq   = 0;
+    oci->size         = needed;
+    oci->smt          = 0;
+#if 0
+    ErrorF("Reverted, gotnow = %d, needed = %d\n", gotnow, needed);
+#endif
+    
+    return 0;
+}
+#endif
 
 #ifdef hpux_not_tog
 #define LBX_NEED_OLD_SYMBOL_FOR_LOADABLES
@@ -227,6 +257,12 @@ ReadRequestFromClient(client)
 
     if (AvailableInput)
     {
+#ifdef XF86SMT
+	if (AvailableInput != oc && AvailableInput->input->smt) {
+	    ErrorF("Freeing available input ******************************\n");
+	    xfree(AvailableInput->input);
+	} else
+#endif
 	if (AvailableInput != oc)
 	{
 	    register ConnectionInputPtr aci = AvailableInput->input;
@@ -249,7 +285,7 @@ ReadRequestFromClient(client)
 
     if (!oci)
     {
-	if (oci = FreeInputs)
+	if ((oci = FreeInputs))
 	{
 	    FreeInputs = oci->next;
 	}
@@ -262,7 +298,6 @@ ReadRequestFromClient(client)
     }
 
     /* advance to start of next request */
-
     oci->bufptr += oci->lenLastReq;
 
     need_header = FALSE;
@@ -323,22 +358,44 @@ ReadRequestFromClient(client)
 	{
 	    /* no data, or the request is too big to fit in the buffer */
 
-	    if ((gotnow > 0) && (oci->bufptr != oci->buffer))
+	    if ((gotnow > 0) && (oci->bufptr != oci->buffer)) {
+#ifdef XF86SMT
+	        if (oci->smt) {
+		    if (RevertSmtBuffer(oci, gotnow, needed)) {
+			YieldControlDeath();
+			return -1;
+		    }
+		} else
+#endif
 		/* save the data we've already read */
 		memmove(oci->buffer, oci->bufptr, gotnow);
-	    if (needed > oci->size)
-	    {
-		/* make buffer bigger to accomodate request */
-		char *ibuf;
-
-		ibuf = (char *)xrealloc(oci->buffer, needed);
-		if (!ibuf)
+	    }
+	    
+	    if (needed > oci->size) {
+#ifdef XF86SMT
+		if (oci->smt) {
+#if 0
+		    ErrorF("**********HERE %p %p\n", oci->buffer, oci->bufptr);
+#endif
+		    if (RevertSmtBuffer(oci, gotnow, needed)) {
+			YieldControlDeath();
+			return -1;
+		    }
+		} else
+#endif
 		{
-		    YieldControlDeath();
-		    return -1;
+		    /* make buffer bigger to accomodate request */
+		    char *ibuf;
+		    
+		    ibuf = (char *)xrealloc(oci->buffer, needed);
+		    if (!ibuf)
+			{
+			    YieldControlDeath();
+			    return -1;
+			}
+		    oci->size = needed;
+		    oci->buffer = ibuf;
 		}
-		oci->size = needed;
-		oci->buffer = ibuf;
 	    }
 	    oci->bufptr = oci->buffer;
 	    oci->bufcnt = gotnow;
@@ -363,8 +420,49 @@ ReadRequestFromClient(client)
 			     oci->size - oci->bufcnt);
 	else
 #endif
+	    {
+#ifdef XF86SMT
+		if (!oci->smt && !oci->bufcnt
+		    && _XSERVTransSmtClient(oc->trans_conn)) {
+				/* Switch to smt buffer */
+#if 0
+		    ErrorF("smt = %d, bufcnt = %d, buffer = %p\n",
+			   oci->smt, oci->bufcnt, oci->buffer);
+#endif
+		    if (gotnow) {
+			ErrorF("gotnow = %d while attempting to move to smt\n",
+			       gotnow);
+		    }
+		    xfree(oci->buffer);
+		    oci->buffer       = oci->bufptr = NULL;
+		    oci->smt          = 1;
+		}
+		if (oci->smt) {
+#if 0
+		    ErrorF("buffer = %p, bufptr = %p,"
+			   " bufcnt = %d, size = %d,"
+			   " gotnow = %d, needed = %d\n",
+			   oci->buffer, oci->bufptr,
+			   oci->bufcnt, oci->size, gotnow, needed);
+#endif
+		    result = _XSERVTransSmtReadPointers(oc->trans_conn,
+							gotnow,
+							&oci->buffer,
+							&oci->bufptr,
+							&oci->bufcnt,
+							&oci->size);
+#if 0
+		    ErrorF("got %d, buffer = %p, bufptr = %p,"
+			   " bufcnt = %d, size = %d,"
+			   " gotnow = %d, needed = %d\n",
+			   result, oci->buffer, oci->bufptr,
+			   oci->bufcnt, oci->size, gotnow, needed);
+#endif
+		} else
+#endif
 	    result = _XSERVTransRead(oc->trans_conn, oci->buffer + oci->bufcnt,
-				     oci->size - oci->bufcnt); 
+				     oci->size - oci->bufcnt);
+	    }
 	if (result <= 0)
 	{
 	    if ((result < 0) && ETEST(errno))
@@ -394,6 +492,9 @@ ReadRequestFromClient(client)
 	gotnow += result;
 	/* free up some space after huge requests */
 	if ((oci->size > BUFWATERMARK) &&
+#ifdef XF86SMT
+	    !oci->smt &&
+#endif
 	    (oci->bufcnt < BUFSIZE) && (needed < BUFSIZE))
 	{
 	    char *ibuf;
@@ -492,6 +593,9 @@ ReadRequestFromClient(client)
 #ifdef BIGREQS
     if (move_header)
     {
+#if 0
+	ErrorF("move_header ********************************************\n");
+#endif
 	request = (xReq *)oci->bufptr;
 	oci->bufptr += (sizeof(xBigReq) - sizeof(xReq));
 	*(xReq *)oci->bufptr = *request;
@@ -500,6 +604,10 @@ ReadRequestFromClient(client)
     }
 #endif
     client->requestBuffer = (pointer)oci->bufptr;
+#if 0
+    ErrorF("Returns %d (gotnow = %d, bufcnt = %d, bufptr = %p)\n",
+	   needed, gotnow, oci->bufcnt, oci->bufptr);
+#endif
     return needed;
 }
 
@@ -520,8 +628,16 @@ InsertFakeRequest(client, data, count)
     int fd = oc->fd;
     register int gotnow, moveup;
 
+    ErrorF("InsertFakeRequest() ************************************\n");
+
     if (AvailableInput)
     {
+#ifdef XF86SMT
+	if (AvailableInput != oc && AvailableInput->input->smt) {
+	    ErrorF("Freeing available input ******************************\n");
+	    xfree(AvailableInput->input);
+	} else
+#endif
 	if (AvailableInput != oc)
 	{
 	    register ConnectionInputPtr aci = AvailableInput->input;
@@ -541,7 +657,7 @@ InsertFakeRequest(client, data, count)
     }
     if (!oci)
     {
-	if (oci = FreeInputs)
+	if ((oci = FreeInputs))
 	    FreeInputs = oci->next;
 	else if (!(oci = AllocateInputBuffer()))
 	    return FALSE;
@@ -550,6 +666,13 @@ InsertFakeRequest(client, data, count)
     oci->bufptr += oci->lenLastReq;
     oci->lenLastReq = 0;
     gotnow = oci->bufcnt + oci->buffer - oci->bufptr;
+    
+#ifdef XF86SMT
+				/* Revert to non-shared buffer :( */
+    if (oci->smt) {
+	if (RevertSmtBuffer(oci, gotnow, gotnow + count)) return FALSE;
+    }
+#endif
     if ((gotnow + count) > oci->size)
     {
 	char *ibuf;
@@ -595,9 +718,9 @@ ResetCurrentRequest(client)
     register xReq *request;
     int gotnow, needed;
 #ifdef LBX
-    Bool part;
     LbxClientPtr lbxClient = LbxClient(client);
 
+    ErrorF("ResetCurrentRequest() ************************************\n");
     if (lbxClient) {
 	LbxSetForBlock(lbxClient);
 	if (!oci) {
@@ -619,6 +742,13 @@ ResetCurrentRequest(client)
     {
 	request = (xReq *)oci->bufptr;
 	needed = get_req_len(request, client);
+#ifdef XF86SMT
+	if (oci->smt) {		/* needed in CARD32's here */
+	    if (RevertSmtBuffer(oci, gotnow, needed << 2)) return;
+	    request = (xReq *)oci->bufptr;
+	}
+	
+#endif
 #ifdef BIGREQS
 	if (!needed && client->big_requests)
 	{
@@ -669,7 +799,6 @@ ResetCurrentRequest(client)
  *      readmore parameter.
  *
  **********************/
-
 xReqPtr
 PeekNextRequest(req, client, readmore)
     xReqPtr req;	/* request we're starting from */
@@ -778,7 +907,6 @@ SkipRequests(req, client, numskipped)
 	YieldControlNoInput();
     }
 }
-
 
     /* lookup table for adding padding bytes to data that is read from
     	or written to the X socket.  */
@@ -914,7 +1042,7 @@ WriteToClient (who, count, buf)
 
     if (!oco)
     {
-	if (oco = FreeOutputs)
+	if ((oco = FreeOutputs))
 	{
 	    FreeOutputs = oco->next;
 	}
@@ -1196,6 +1324,9 @@ AllocateInputBuffer()
     oci->bufptr = oci->buffer;
     oci->bufcnt = 0;
     oci->lenLastReq = 0;
+#ifdef XF86SMT
+    oci->smt = 0;
+#endif    
     return oci;
 }
 
@@ -1230,10 +1361,13 @@ FreeOsBuffers(oc)
 
     if (AvailableInput == oc)
 	AvailableInput = (OsCommPtr)NULL;
-    if (oci = oc->input)
+    if ((oci = oc->input))
     {
 	if (FreeInputs)
 	{
+#ifdef XF86SMT
+	    if (!oci->smt)
+#endif	    
 	    xfree(oci->buffer);
 	    xfree(oci);
 	}
@@ -1246,7 +1380,7 @@ FreeOsBuffers(oc)
 	    oci->lenLastReq = 0;
 	}
     }
-    if (oco = oc->output)
+    if ((oco = oc->output))
     {
 	if (FreeOutputs)
 	{
@@ -1261,7 +1395,10 @@ FreeOsBuffers(oc)
 	}
     }
 #ifdef LBX
-    if (oci = oc->largereq) {
+    if ((oci = oc->largereq)) {
+#ifdef XF86SMT
+	if (!oci->smt)
+#endif	    
 	xfree(oci->buffer);
 	xfree(oci);
     }
@@ -1274,13 +1411,16 @@ ResetOsBuffers()
     register ConnectionInputPtr oci;
     register ConnectionOutputPtr oco;
 
-    while (oci = FreeInputs)
+    while ((oci = FreeInputs))
     {
 	FreeInputs = oci->next;
+#ifdef XF86SMT
+	if (!oci->smt)
+#endif
 	xfree(oci->buffer);
 	xfree(oci);
     }
-    while (oco = FreeOutputs)
+    while ((oco = FreeOutputs))
     {
 	FreeOutputs = oco->next;
 	xfree(oco->buf);

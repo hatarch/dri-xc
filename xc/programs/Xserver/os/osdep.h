@@ -158,6 +158,9 @@ typedef struct _connectionInput {
     int  bufcnt;                /* count of bytes in buffer */
     int lenLastReq;
     int size;
+#ifdef XF86SMT
+    int smt;
+#endif
 } ConnectionInput, *ConnectionInputPtr;
 
 typedef struct _connectionOutput {
