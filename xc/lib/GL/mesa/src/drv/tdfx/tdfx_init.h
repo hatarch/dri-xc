@@ -123,8 +123,7 @@ extern void grDRIResetSAREA(void);
 extern XMesaContext gCC;
 extern tdfxContextPrivate *gCCPriv;
 
-/* 
-You can turn this on to find locking conflicts.
+/* You can turn this on to find locking conflicts.
 #define DEBUG_LOCKING 
 */
 

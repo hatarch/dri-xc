@@ -791,6 +791,7 @@ TDFXSubsequentCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int x, int y,
   TDFXTRACEACCEL("SubsequentCPUToScreenColorExpandFill x=%d y=%d w=%d h=%d"
                  " skipleft=%d\n", x, y, w, h, skipleft);
   pTDFX = TDFXPTR(pScrn);
+
   /* We're changing clip1 anyway, so don't bother to reset it */
   pTDFX->DrawState&=~DRAW_STATE_CLIP1CHANGED;
   TDFXMatchState(pTDFX);

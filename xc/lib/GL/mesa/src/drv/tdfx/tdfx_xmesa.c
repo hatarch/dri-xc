@@ -365,9 +365,9 @@ void XMesaUpdateState(int windowMoved) {
        date, and then getting a copy from the mirror. You can then force
        that state onto the hardware when you set the state. */
     void *state;
-    state=malloc(FX_grGetInteger(FX_GLIDE_STATE_SIZE));
-    grGlideGetState(state);
-    grGlideSetState(state);
+    state=malloc(FX_grGetInteger_NoLock(FX_GLIDE_STATE_SIZE));
+    FX_grGlideGetState_NoLock(state);
+    FX_grGlideSetState_NoLock(state);
     free(state);
   }
   if (saPriv->texOwner!=dPriv->driContextPriv->hHWContext) {
