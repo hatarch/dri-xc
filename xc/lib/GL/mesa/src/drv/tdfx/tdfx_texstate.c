@@ -258,7 +258,7 @@ SetupTexEnvNapalm(GLcontext *ctx, FxU32 unit, GLboolean useIteratedRGBA,
         /* XXX to do someday */
 
     default:
-        gl_problem(ctx, "Bad baseFormat in SetupTexEnvNapalm");
+        gl_problem(ctx, "Bad envMode in SetupTexEnvNapalm");
     }
 
     fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
@@ -746,9 +746,6 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
       }
       fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
 
-      fxMesa->sScale0 = ti->sScale;
-      fxMesa->tScale0 = ti->tScale;
-
       fxMesa->TexSource[0].StartAddress = ti->tm[TDFX_TMU0]->startAddr;
       fxMesa->TexSource[0].EvenOdd = GR_MIPMAPLEVELMASK_ODD;
       fxMesa->TexSource[0].Info = &(ti->info);
@@ -799,9 +796,6 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
          fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
       }
 
-      fxMesa->sScale0 = ti->sScale;
-      fxMesa->tScale0 = ti->tScale;
-
       if (ti->tm[tmu]) {
          fxMesa->TexSource[tmu].StartAddress = ti->tm[tmu]->startAddr;
          fxMesa->TexSource[tmu].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
@@ -809,6 +803,9 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
          fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_SOURCE;
       }
    }
+
+   fxMesa->sScale0 = ti->sScale;
+   fxMesa->tScale0 = ti->tScale;
 }
 
 static void
@@ -884,7 +881,6 @@ selectSingleTMUSrc(tdfxContextPtr fxMesa, GLint tmu, FxBool LODblend)
 static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   GLint ifmt;
    tdfxTexInfo *ti;
    struct gl_texture_object *tObj;
    int tmu;
@@ -902,13 +898,6 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
 
    if (fxMesa->tmuSrc != tmu)
       selectSingleTMUSrc(fxMesa, tmu, ti->LODblend);
-
-#if 0
-   fxMesa->stw_hint_state = 0;
-   FX_grHints_NoLock(GR_HINT_STWHINT, 0);
-#endif
-
-   ifmt = ti->baseLevelInternalFormat;
 
    if (TDFX_IS_VOODOO5(fxMesa)) {
       SetupTexEnvNapalm(ctx, unit, GL_TRUE, ctx->Texture.Unit[unit].EnvMode,
@@ -968,7 +957,7 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     GLuint tstate = 0;
     int tmu0 = 0, tmu1 = 1;
 
-    if (1/*MESA_VERBOSE & VERBOSE_DRIVER*/) {
+    if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxSetupDoubleTMU(...)\n");
     }
 
@@ -1079,7 +1068,7 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
         }
         if (ti1->info.format == GR_TEXFMT_P_8) {
             fxMesa->TexPalette[tmu1].Type = GR_TEXTABLE_PALETTE_6666_EXT;
-            fxMesa->TexPalette[tmu1].Data = &(ti0->palette);
+            fxMesa->TexPalette[tmu1].Data = &(ti1->palette);
             fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PALETTE;
         }
     }
@@ -1099,10 +1088,9 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
 
     if (shared->umaTexMemory) {
-        fxMesa->TexSource[tmu1].StartAddress = ti1->tm[tmu0]->startAddr;
+        fxMesa->TexSource[tmu1].StartAddress = ti1->tm[0]->startAddr;
         fxMesa->TexSource[tmu1].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
         fxMesa->TexSource[tmu1].Info = &(ti1->info);
-        fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_SOURCE;
     }
     else {
         fxMesa->TexSource[tmu1].StartAddress = ti1->tm[tmu1]->startAddr;
@@ -1118,6 +1106,11 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     fxMesa->TexEnv[tmu1].mmMode = ti1->mmMode;
     fxMesa->TexEnv[tmu1].LODblend = FXFALSE;
     fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
+
+    fxMesa->sScale0 = ti0->sScale;
+    fxMesa->tScale0 = ti0->tScale;
+    fxMesa->sScale1 = ti1->sScale;
+    fxMesa->tScale1 = ti1->tScale;
 
 #undef T0_NOT_IN_TMU
 #undef T1_NOT_IN_TMU
@@ -1142,11 +1135,6 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
 
    setupDoubleTMU(fxMesa, tObj0, tObj1);
 
-#if 0
-   fxMesa->stw_hint_state |= GR_STWHINT_ST_DIFF_TMU1;
-   FX_grHints_NoLock(GR_HINT_STWHINT, fxMesa->stw_hint_state);
-#endif
-
    fxMesa->tmuSrc = TDFX_TMU_BOTH;
 
 
@@ -1156,11 +1144,9 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
        */
       SetupTexEnvNapalm(ctx, 1, GL_TRUE, ctx->Texture.Unit[0].EnvMode,
                         tObj0->Image[tObj0->BaseLevel]->Format,
-                        /*ti0->baseLevelInternalFormat,*/
                         &fxMesa->TexEnv[1]);
       SetupTexEnvNapalm(ctx, 0, GL_FALSE, ctx->Texture.Unit[1].EnvMode,
                         tObj1->Image[tObj1->BaseLevel]->Format,
-                        /*ti1->baseLevelInternalFormat,*/
                         &fxMesa->TexEnv[0]);
    }
    else {
