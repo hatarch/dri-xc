@@ -662,9 +662,10 @@ void tdfxUpdateCull( GLcontext *ctx )
    tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
    GrCullMode_t mode = GR_CULL_DISABLE;
 
-   /* XXX it seems that raster_primitive is never set/changed */
-   if ( ctx->Polygon.CullFlag
-        /*&& fxMesa->raster_primitive == GL_TRIANGLES*/) {
+   /* KW: don't need to check raster_primitive here as we don't
+    * attempt to draw lines or points with triangles.
+    */
+   if ( ctx->Polygon.CullFlag ) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
 	 if ( ctx->Polygon.FrontFace == GL_CCW ) {
@@ -683,18 +684,17 @@ void tdfxUpdateCull( GLcontext *ctx )
 	 break;
 
       case GL_FRONT_AND_BACK:
-	 /* FIXME: ??? */
+	 /* Handled as a fallback on triangles in tdfx_tris.c */
+	 return;
+
       default:
-	 mode = GR_CULL_DISABLE;
-	 break;
+	 ASSERT(0);
+	 return;
       }
+   }
 
-      if ( tmesa->state.polygon.cullMode != mode ) {
-	 tmesa->state.polygon.cullMode = mode;
-      } else {
-	 mode = GR_CULL_DISABLE;
-      }
-
+   if ( tmesa->state.polygon.cullMode != mode ) {
+      tmesa->state.polygon.cullMode = mode;
       LOCK( grCullMode( tmesa->state.polygon.cullMode ); );
    }
 }
