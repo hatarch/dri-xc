@@ -1,0 +1,72 @@
+XCOMM Imakefile for the National Semiconductor Geode driver
+XCOMM that is based on the durango code.
+XCOMM
+XCOMM (c) 2000 National Semiconductor corporation
+XCOMM (c) 2000 by Juergen Schneider, Infomatec IAS GmbH
+XCOMM
+#define IHaveModules
+#include <Server.tmpl>
+
+SRCS = geode_driver.c \
+		geode_accel.c \
+		geode_cursor.c \
+		galstub.c \
+		geode_dga.c \
+		geode_video.c \
+		geode_shadow.c \
+		durango.c \
+		panel.c
+
+OBJS = geode_driver.o \
+		geode_accel.o \
+		geode_cursor.o \
+		galstub.o \
+		geode_dga.o \
+		geode_video.o \
+		geode_shadow.o \
+		durango.o \
+		panel.o
+
+DEFINES = -DOS_LINUX
+
+#if defined(XF86DriverSDK)
+INCLUDES = -I. -I../../include
+#else
+INCLUDES = -I. -I$(XF86COMSRC) -I$(XF86OSSRC) -I$(SERVERSRC)/Xext \
+		-I$(SERVERSRC)/mfb -I$(SERVERSRC)/mi \
+		-I$(SERVERSRC)/cfb -I$(SERVERSRC)/fb -I$(XF86SRC)/xaa \
+		-I$(XF86SRC)/vgahw -I$(XF86SRC)/ramdac \
+		-I$(XF86SRC)/ddc -I$(XF86SRC)/i2c \
+		-I$(XF86SRC)/rac -I$(XF86SRC)/int10 \
+		-I$(XF86SRC)/xf24_32bpp -I$(FONTINCSRC) \
+		-I$(XF86SRC)/xf8_32bpp -I$(XF86SRC)/xf1bpp \
+		-I$(XF86SRC)/xf4bpp -I$(SERVERSRC)/include -I$(XINCLUDESRC) \
+		-I$(XF86SRC)/ddc -I$(XF86SRC)/i2c -I$(EXTINCSRC) $(DRIINCLUDES) \
+		-I$(XF86SRC)/shadowfb -I$(XF86SRC)/fbdevhw \
+		-I$(XTOP)/include -I$(XF86OSSRC)/vbe -I$(SERVERSRC)/render \
+		-I./gfx -I./panel
+#endif
+
+
+#if MakeHasPosixVariableSubstitutions
+SubdirLibraryRule($(OBJS))
+#endif
+
+ModuleObjectRule()
+
+ObjectModuleTarget(geode,$(OBJS))
+
+InstallObjectModule(geode,$(MODULEDIR),drivers)
+
+#if !defined(XF86DriverSDK)
+CppManTarget(geode,)
+InstallModuleManPage(geode)
+#endif 
+
+DependTarget()
+
+InstallDriverSDKNonExecFile(Imakefile,$(DRIVERSDKDIR)/drivers/geode)
+
+InstallDriverSDKNonExecFile(geode.c,$(DRIVERSDKDIR)/drivers/geode)
+
+InstallDriverSDKObjectModule(geode,$(DRIVERSDKMODULEDIR),drivers)
