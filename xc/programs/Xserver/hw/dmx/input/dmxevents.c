@@ -505,7 +505,10 @@ void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym,
         return;
     default:
 #ifdef XINPUT
-        if (type == ProximityIn || type == ProximityOut) break;
+        if (type == ProximityIn || type == ProximityOut) {
+            if (dmxLocal->sendsCore) return; /* Not a core event */
+            break;
+        }
 #endif
 #if 1 || DMX_EVENTS_DEBUG       /* FIXME: remove 1 || */
         if (type >= LASTEvent) {
