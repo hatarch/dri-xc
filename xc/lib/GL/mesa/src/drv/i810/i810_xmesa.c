@@ -27,8 +27,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Daryll Strauss <daryll@precisioninsight.com> -- tdfx original.
- *   Keith Whitwell <keithw@precisioninsight.com> -- port to i810.
+ *   Keith Whitwell <keithw@precisioninsight.com>
  *
  * $PI: $
  */

@@ -649,7 +649,7 @@ typedef struct {
 #define AA_UPDATE_AA_ENABLE      (1<<1)
 #define AA_ENABLE                (1<<0)
 
-#define GFX_OP_STIPPLE           ((0x3<<29)|(0x1d<<23)|(0x83<<16))
+#define GFX_OP_STIPPLE           ((0x3<<29)|(0x1d<<24)|(0x83<<16))
 #define ST1_ENABLE               (1<<16)
 #define ST1_MASK                 (0xffff)
 
@@ -700,8 +700,9 @@ typedef struct {
 #define I810_CTXREG_LCS   14	/* GFX_OP_LINEWIDTH_CULL_SHADE_MODE */
 #define I810_CTXREG_PV    15	/* GFX_OP_PV_RULE -- Invarient! */
 #define I810_CTXREG_ZA    16	/* GFX_OP_ZBIAS_ALPHAFUNC */
-
-#define I810_CTX_SETUP_SIZE (18) /* pad to qword */
+#define I810_CTXREG_ST0   17    /* GFX_OP_STIPPLE */
+#define I810_CTXREG_ST1   18
+#define I810_CTX_SETUP_SIZE (20) /* pad to qword */
 
 
 /* Cliprect state - keep seperate from context as it is used for

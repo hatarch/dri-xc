@@ -488,8 +488,10 @@ static void i810DmaExecute( GLuint *code, int dwords, const char *where )
       int i;
       BEGIN_BATCH(dwords);
 
-      for ( i = 0 ; i < dwords ; i++ )
+      for ( i = 0 ; i < dwords ; i++ ) {
+	 if (0) fprintf(stderr, "%d: %x\n", i, code[i]);
 	 OUT_BATCH( code[i] );
+      }
 
       ADVANCE_BATCH();
    }
@@ -804,6 +806,11 @@ void i810DDInitState( i810ContextPtr imesa )
 				    PV_TRIFAN_PV0 |
 				    PV_UPDATE_TRISTRIP |
 				    PV_TRISTRIP_PV0 );
+
+
+   imesa->Setup[I810_CTXREG_ST0] = GFX_OP_STIPPLE;
+   imesa->Setup[I810_CTXREG_ST1] = 0;
+
 
    memset(imesa->ClipSetup, 0, sizeof(imesa->ClipSetup));
    imesa->ClipSetup[I810_CLIPREG_SCI0] = GFX_OP_SCISSOR_INFO; 
