@@ -13,14 +13,12 @@ MESABUILDDIR = MesaBuildDir
 #endif
 
 COREMESASRCS =	$(MESABUILDDIR)accum.c \
-		$(MESABUILDDIR)alpha.c \
 		$(MESABUILDDIR)api_arrayelt.c \
 		$(MESABUILDDIR)api_eval.c \
 		$(MESABUILDDIR)api_loopback.c \
 		$(MESABUILDDIR)api_noop.c \
 		$(MESABUILDDIR)api_validate.c \
 		$(MESABUILDDIR)attrib.c \
-		$(MESABUILDDIR)bitmap.c \
 		$(MESABUILDDIR)blend.c \
 		$(MESABUILDDIR)buffers.c \
 		$(MESABUILDDIR)clip.c \
@@ -28,7 +26,6 @@ COREMESASRCS =	$(MESABUILDDIR)accum.c \
 		$(MESABUILDDIR)config.c \
 		$(MESABUILDDIR)context.c \
 		$(MESABUILDDIR)convolve.c \
-		$(MESABUILDDIR)copypix.c \
 		$(MESABUILDDIR)debug.c \
 		$(MESABUILDDIR)depth.c \
 		$(DISPATCHSRCS) \
@@ -50,18 +47,13 @@ COREMESASRCS =	$(MESABUILDDIR)accum.c \
 		$(MESABUILDDIR)imports.c \
 		$(MESABUILDDIR)light.c \
 		$(MESABUILDDIR)lines.c \
-		$(MESABUILDDIR)logic.c \
-		$(MESABUILDDIR)masking.c \
 		$(MESABUILDDIR)matrix.c \
 		$(MESABUILDDIR)mem.c \
 		$(MESABUILDDIR)mmath.c \
 		$(MESABUILDDIR)pixel.c \
-		$(MESABUILDDIR)pixeltex.c \
 		$(MESABUILDDIR)points.c \
 		$(MESABUILDDIR)polygon.c \
 		$(MESABUILDDIR)rastpos.c \
-		$(MESABUILDDIR)readpix.c \
-		$(MESABUILDDIR)scissor.c \
 		$(MESABUILDDIR)state.c \
 		$(MESABUILDDIR)stencil.c \
 		$(MESABUILDDIR)texformat.c \
@@ -72,7 +64,6 @@ COREMESASRCS =	$(MESABUILDDIR)accum.c \
 		$(MESABUILDDIR)texutil.c \
 		$(MESABUILDDIR)varray.c \
 		$(MESABUILDDIR)vtxfmt.c \
-		$(MESABUILDDIR)winpos.c \
 		$(MESABUILDDIR)/array_cache/ac_context.c \
 		$(MESABUILDDIR)/array_cache/ac_import.c \
 		$(MESABUILDDIR)/math/m_debug_clip.c \
@@ -143,12 +134,10 @@ COREMESASRCS =	$(MESABUILDDIR)accum.c \
 
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(accum.c, $(MESASRCDIR)/src)
-LinkSourceFile(alpha.c, $(MESASRCDIR)/src)
 LinkSourceFile(api_loopback.c, $(MESASRCDIR)/src)
 LinkSourceFile(api_noop.c, $(MESASRCDIR)/src)
 LinkSourceFile(api_validate.c, $(MESASRCDIR)/src)
 LinkSourceFile(attrib.c, $(MESASRCDIR)/src)
-LinkSourceFile(bitmap.c, $(MESASRCDIR)/src)
 LinkSourceFile(blend.c, $(MESASRCDIR)/src)
 LinkSourceFile(buffers.c, $(MESASRCDIR)/src)
 LinkSourceFile(clip.c, $(MESASRCDIR)/src)
@@ -156,7 +145,6 @@ LinkSourceFile(colortab.c, $(MESASRCDIR)/src)
 LinkSourceFile(config.c, $(MESASRCDIR)/src)
 LinkSourceFile(context.c, $(MESASRCDIR)/src)
 LinkSourceFile(convolve.c, $(MESASRCDIR)/src)
-LinkSourceFile(copypix.c, $(MESASRCDIR)/src)
 LinkSourceFile(debugc, $(MESASRCDIR)/src)
 LinkSourceFile(depth.c, $(MESASRCDIR)/src)
 #ifdef NeedAllMesaSrc
@@ -182,18 +170,13 @@ LinkSourceFile(image.c, $(MESASRCDIR)/src)
 LinkSourceFile(imports.c, $(MESASRCDIR)/src)
 LinkSourceFile(light.c, $(MESASRCDIR)/src)
 LinkSourceFile(lines.c, $(MESASRCDIR)/src)
-LinkSourceFile(logic.c, $(MESASRCDIR)/src)
-LinkSourceFile(masking.c, $(MESASRCDIR)/src)
 LinkSourceFile(matrix.c, $(MESASRCDIR)/src)
 LinkSourceFile(mem.c, $(MESASRCDIR)/src)
 LinkSourceFile(mmath.c, $(MESASRCDIR)/src)
 LinkSourceFile(pixel.c, $(MESASRCDIR)/src)
-LinkSourceFile(pixeltex.c, $(MESASRCDIR)/src)
 LinkSourceFile(points.c, $(MESASRCDIR)/src)
 LinkSourceFile(polygon.c, $(MESASRCDIR)/src)
 LinkSourceFile(rastpos.c, $(MESASRCDIR)/src)
-LinkSourceFile(readpix.c, $(MESASRCDIR)/src)
-LinkSourceFile(scissor.c, $(MESASRCDIR)/src)
 LinkSourceFile(state.c, $(MESASRCDIR)/src)
 LinkSourceFile(stencil.c, $(MESASRCDIR)/src)
 LinkSourceFile(texformat.c, $(MESASRCDIR)/src)
@@ -204,7 +187,6 @@ LinkSourceFile(texstore.c, $(MESASRCDIR)/src)
 LinkSourceFile(texutil.c, $(MESASRCDIR)/src)
 LinkSourceFile(varray.c, $(MESASRCDIR)/src)
 LinkSourceFile(vtxfmt.c, $(MESASRCDIR)/src)
-LinkSourceFile(winpos.c, $(MESASRCDIR)/src)
 #endif
 
 #ifdef NeedAllMesaSrc
@@ -214,14 +196,12 @@ LinkSourceFile(winpos.c, $(MESASRCDIR)/src)
 #endif
 
 COREMESAOBJS =	$(MESABUILDDIR)accum.o \
-		$(MESABUILDDIR)alpha.o \
 		$(MESABUILDDIR)api_arrayelt.o \
 		$(MESABUILDDIR)api_eval.o \
 		$(MESABUILDDIR)api_loopback.o \
 		$(MESABUILDDIR)api_noop.o \
 		$(MESABUILDDIR)api_validate.o \
 		$(MESABUILDDIR)attrib.o \
-		$(MESABUILDDIR)bitmap.o \
 		$(MESABUILDDIR)blend.o \
 		$(MESABUILDDIR)buffers.o \
 		$(MESABUILDDIR)clip.o \
@@ -229,7 +209,6 @@ COREMESAOBJS =	$(MESABUILDDIR)accum.o \
 		$(MESABUILDDIR)config.o \
 		$(MESABUILDDIR)context.o \
 		$(MESABUILDDIR)convolve.o \
-		$(MESABUILDDIR)copypix.o \
 		$(MESABUILDDIR)debug.o \
 		$(MESABUILDDIR)depth.o \
 		$(DISPATCHOBJS) \
@@ -251,18 +230,13 @@ COREMESAOBJS =	$(MESABUILDDIR)accum.o \
 		$(MESABUILDDIR)imports.o \
 		$(MESABUILDDIR)light.o \
 		$(MESABUILDDIR)lines.o \
-		$(MESABUILDDIR)logic.o \
-		$(MESABUILDDIR)masking.o \
 		$(MESABUILDDIR)matrix.o \
 		$(MESABUILDDIR)mem.o \
 		$(MESABUILDDIR)mmath.o \
 		$(MESABUILDDIR)pixel.o \
-		$(MESABUILDDIR)pixeltex.o \
 		$(MESABUILDDIR)points.o \
 		$(MESABUILDDIR)polygon.o \
 		$(MESABUILDDIR)rastpos.o \
-		$(MESABUILDDIR)readpix.o \
-		$(MESABUILDDIR)scissor.o \
 		$(MESABUILDDIR)state.o \
 		$(MESABUILDDIR)stencil.o \
 		$(MESABUILDDIR)texformat.o \
@@ -273,7 +247,6 @@ COREMESAOBJS =	$(MESABUILDDIR)accum.o \
 		$(MESABUILDDIR)texutil.o \
 		$(MESABUILDDIR)varray.o \
 		$(MESABUILDDIR)vtxfmt.o \
-		$(MESABUILDDIR)winpos.o \
 		$(MESABUILDDIR)/array_cache/ac_context.o \
 		$(MESABUILDDIR)/array_cache/ac_import.o \
 		$(MESABUILDDIR)/math/m_debug_clip.o \
@@ -349,14 +322,12 @@ COREMESAOBJS =	$(MESABUILDDIR)accum.o \
 #endif
 
 COREMESAUOBJS =	$(MESABUILDDIR)unshared/accum.o \
-		$(MESABUILDDIR)unshared/alpha.o \
 		$(MESABUILDDIR)unshared/api_arrayelt.o \
 		$(MESABUILDDIR)unshared/api_eval.o \
 		$(MESABUILDDIR)unshared/api_loopback.o \
 		$(MESABUILDDIR)unshared/api_noop.o \
 		$(MESABUILDDIR)unshared/api_validate.o \
 		$(MESABUILDDIR)unshared/attrib.o \
-		$(MESABUILDDIR)unshared/bitmap.o \
 		$(MESABUILDDIR)unshared/blend.o \
 		$(MESABUILDDIR)unshared/buffers.o \
 		$(MESABUILDDIR)unshared/clip.o \
@@ -364,7 +335,6 @@ COREMESAUOBJS =	$(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/config.o \
 		$(MESABUILDDIR)unshared/context.o \
 		$(MESABUILDDIR)unshared/convolve.o \
-		$(MESABUILDDIR)unshared/copypix.o \
 		$(MESABUILDDIR)unshared/debug.o \
 		$(MESABUILDDIR)unshared/depth.o \
 		$(DISPATCHUOBJS) \
@@ -386,18 +356,13 @@ COREMESAUOBJS =	$(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/imports.o \
 		$(MESABUILDDIR)unshared/light.o \
 		$(MESABUILDDIR)unshared/lines.o \
-		$(MESABUILDDIR)unshared/logic.o \
-		$(MESABUILDDIR)unshared/masking.o \
 		$(MESABUILDDIR)unshared/matrix.o \
 		$(MESABUILDDIR)unshared/mem.o \
 		$(MESABUILDDIR)unshared/mmath.o \
 		$(MESABUILDDIR)unshared/pixel.o \
-		$(MESABUILDDIR)unshared/pixeltex.o \
 		$(MESABUILDDIR)unshared/points.o \
 		$(MESABUILDDIR)unshared/polygon.o \
 		$(MESABUILDDIR)unshared/rastpos.o \
-		$(MESABUILDDIR)unshared/readpix.o \
-		$(MESABUILDDIR)unshared/scissor.o \
 		$(MESABUILDDIR)unshared/state.o \
 		$(MESABUILDDIR)unshared/stencil.o \
 		$(MESABUILDDIR)unshared/texformat.o \
@@ -408,7 +373,6 @@ COREMESAUOBJS =	$(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/texutil.o \
 		$(MESABUILDDIR)unshared/varray.o \
 		$(MESABUILDDIR)unshared/vtxfmt.o \
-		$(MESABUILDDIR)unshared/winpos.o \
 		$(MESABUILDDIR)/array_cache/unshared/ac_context.o \
 		$(MESABUILDDIR)/array_cache/unshared/ac_import.o \
 		$(MESABUILDDIR)/math/unshared/m_debug_clip.o \
@@ -484,14 +448,12 @@ COREMESAUOBJS =	$(MESABUILDDIR)unshared/accum.o \
 #endif
 
 COREMESADOBJS =	$(MESABUILDDIR)debugger/accum.o \
-		$(MESABUILDDIR)debugger/alpha.o \
 		$(MESABUILDDIR)debugger/api_arrayelt.o \
 		$(MESABUILDDIR)debugger/api_eval.o \
 		$(MESABUILDDIR)debugger/api_loopback.o \
 		$(MESABUILDDIR)debugger/api_noop.o \
 		$(MESABUILDDIR)debugger/api_validate.o \
 		$(MESABUILDDIR)debugger/attrib.o \
-		$(MESABUILDDIR)debugger/bitmap.o \
 		$(MESABUILDDIR)debugger/blend.o \
 		$(MESABUILDDIR)debugger/buffers.o \
 		$(MESABUILDDIR)debugger/clip.o \
@@ -499,7 +461,6 @@ COREMESADOBJS =	$(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/config.o \
 		$(MESABUILDDIR)debugger/context.o \
 		$(MESABUILDDIR)debugger/convolve.o \
-		$(MESABUILDDIR)debugger/copypix.o \
 		$(MESABUILDDIR)debugger/debug.o \
 		$(MESABUILDDIR)debugger/depth.o \
 		$(DISPATCHDOBJS) \
@@ -521,18 +482,13 @@ COREMESADOBJS =	$(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/imports.o \
 		$(MESABUILDDIR)debugger/light.o \
 		$(MESABUILDDIR)debugger/lines.o \
-		$(MESABUILDDIR)debugger/logic.o \
-		$(MESABUILDDIR)debugger/masking.o \
 		$(MESABUILDDIR)debugger/matrix.o \
 		$(MESABUILDDIR)debugger/mem.o \
 		$(MESABUILDDIR)debugger/mmath.o \
 		$(MESABUILDDIR)debugger/pixel.o \
-		$(MESABUILDDIR)debugger/pixeltex.o \
 		$(MESABUILDDIR)debugger/points.o \
 		$(MESABUILDDIR)debugger/polygon.o \
 		$(MESABUILDDIR)debugger/rastpos.o \
-		$(MESABUILDDIR)debugger/readpix.o \
-		$(MESABUILDDIR)debugger/scissor.o \
 		$(MESABUILDDIR)debugger/state.o \
 		$(MESABUILDDIR)debugger/stencil.o \
 		$(MESABUILDDIR)debugger/texformat.o \
@@ -543,7 +499,6 @@ COREMESADOBJS =	$(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/texutil.o \
 		$(MESABUILDDIR)debugger/varray.o \
 		$(MESABUILDDIR)debugger/vtxfmt.o \
-		$(MESABUILDDIR)debugger/winpos.o \
 		$(MESABUILDDIR)/array_cache/debugger/ac_context.o \
 		$(MESABUILDDIR)/array_cache/debugger/ac_import.o \
 		$(MESABUILDDIR)/math/debugger/m_debug_clip.o \
@@ -619,14 +574,12 @@ COREMESADOBJS =	$(MESABUILDDIR)debugger/accum.o \
 #endif
 
 COREMESAPOBJS =	$(MESABUILDDIR)profiled/accum.o \
-		$(MESABUILDDIR)profiled/alpha.o \
 		$(MESABUILDDIR)profiled/api_arrayelt.o \
 		$(MESABUILDDIR)profiled/api_eval.o \
 		$(MESABUILDDIR)profiled/api_loopback.o \
 		$(MESABUILDDIR)profiled/api_noop.o \
 		$(MESABUILDDIR)profiled/api_validate.o \
 		$(MESABUILDDIR)profiled/attrib.o \
-		$(MESABUILDDIR)profiled/bitmap.o \
 		$(MESABUILDDIR)profiled/blend.o \
 		$(MESABUILDDIR)profiled/buffers.o \
 		$(MESABUILDDIR)profiled/clip.o \
@@ -634,7 +587,6 @@ COREMESAPOBJS =	$(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/config.o \
 		$(MESABUILDDIR)profiled/context.o \
 		$(MESABUILDDIR)profiled/convolve.o \
-		$(MESABUILDDIR)profiled/copypix.o \
 		$(MESABUILDDIR)profiled/debug.o \
 		$(MESABUILDDIR)profiled/depth.o \
 		$(DISPATCHPOBJS) \
@@ -656,18 +608,13 @@ COREMESAPOBJS =	$(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/imports.o \
 		$(MESABUILDDIR)profiled/light.o \
 		$(MESABUILDDIR)profiled/lines.o \
-		$(MESABUILDDIR)profiled/logic.o \
-		$(MESABUILDDIR)profiled/masking.o \
 		$(MESABUILDDIR)profiled/matrix.o \
 		$(MESABUILDDIR)profiled/mem.o \
 		$(MESABUILDDIR)profiled/mmath.o \
 		$(MESABUILDDIR)profiled/pixel.o \
-		$(MESABUILDDIR)profiled/pixeltex.o \
 		$(MESABUILDDIR)profiled/points.o \
 		$(MESABUILDDIR)profiled/polygon.o \
 		$(MESABUILDDIR)profiled/rastpos.o \
-		$(MESABUILDDIR)profiled/readpix.o \
-		$(MESABUILDDIR)profiled/scissor.o \
 		$(MESABUILDDIR)profiled/state.o \
 		$(MESABUILDDIR)profiled/stencil.o \
 		$(MESABUILDDIR)profiled/texformat.o \
@@ -678,7 +625,6 @@ COREMESAPOBJS =	$(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/texutil.o \
 		$(MESABUILDDIR)profiled/varray.o \
 		$(MESABUILDDIR)profiled/vtxfmt.o \
-		$(MESABUILDDIR)profiled/winpos.o \
 		$(MESABUILDDIR)/array_cache/profiled/ac_context.o \
 		$(MESABUILDDIR)/array_cache/profiled/ac_import.o \
 		$(MESABUILDDIR)/math/profiled/m_debug_clip.o \
