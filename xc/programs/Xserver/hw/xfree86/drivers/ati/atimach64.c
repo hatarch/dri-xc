@@ -892,6 +892,10 @@ ATIMach64SetDPMSMode
             return;
     }
 
+#ifdef XF86DRI
+    ATIDRILock(pScreenInfo);
+#endif
+
     if (pATI->pXAAInfo && pATI->pXAAInfo->NeedToSync)
         (*pATI->pXAAInfo->Sync)(pScreenInfo);
 
@@ -982,6 +986,11 @@ ATIMach64SetDPMSMode
             }
         }
     }
+
+#ifdef XF86DRI
+    ATIDRIUnlock(pScreenInfo);
+#endif
+
 }
 
 /*
@@ -1031,13 +1040,11 @@ ATIMach64Sync
 #if 0
     ATIHWPtr pATIHW = &pATI->NewHW;
 #endif
-
-    ATIDRIWaitForIdle(pATI);
+    ATIDRIWaitForQuiescense(pATI);
 #if 0
     outr( BUS_CNTL, pATIHW->bus_cntl );
     outr( SRC_CNTL, pATIHW->src_cntl );
 
-    ATIMach64WaitForFIFO(pATI, 8);
     outf( DST_OFF_PITCH, pATIHW->dst_off_pitch );
     outf( SRC_OFF_PITCH, pATIHW->src_off_pitch );
     outf( DP_SRC, pATIHW->dp_src );
@@ -1049,7 +1056,6 @@ ATIMach64Sync
     /*  outf( ALPHA_TST_CNTL, ); */
     /*  outf( GUI_TRAJ_CNTL, (DST_X_LEFT_TO_RIGHT | */
     /*  					  DST_Y_TOP_TO_BOTTOM) ); */
-    ATIMach64WaitForFIFO(pATI, 4);
     outf( Z_CNTL, 0 );
     outf( SCALE_3D_CNTL, 0 );
     outf( SC_LEFT_RIGHT,
@@ -1191,7 +1197,7 @@ ATIMach64Sync
      */
     pATI->pXAAInfo->NeedToSync = FALSE;
     pATI = *(volatile ATIPtr *)pATI->pMemory;
-    
+
 }
 
 /*

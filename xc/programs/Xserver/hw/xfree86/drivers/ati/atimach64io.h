@@ -202,24 +202,48 @@ extern void ATIMach64PollEngineStatus FunctionPrototype((ATIPtr));
 
 #ifdef XF86DRI
 
-#define ATIDRIWaitForIdle(_pATI)						\
-do {										\
-    ATIDRIServerInfoPtr pATIDRIServer = _pATI->pDRIServerInfo;			\
-    int ret;									\
-										\
-    if (pATIDRIServer && pATI->directRenderingEnabled) {			\
-	/* Wait for DMA to complete */						\
-	ret = drmMach64WaitForIdle(_pATI->drmFD);				\
-	if (ret) {								\
-            drmMach64EngineReset(_pATI->drmFD);					\
-	}									\
-										\
-	/* Force updating of FIFO entry counters */				\
-	pATI->EngineIsBusy = TRUE;						\
-	ATIMach64PollEngineStatus(_pATI);					\
-    } else {									\
-        ATIMach64WaitForIdle(_pATI);						\
-    }										\
+#define ATIDRIWaitForIdle(_pATI)				\
+do {								\
+    ATIDRIServerInfoPtr pATIDRIServer = _pATI->pDRIServerInfo;	\
+    int ret;							\
+								\
+    if (pATIDRIServer && pATI->directRenderingEnabled) {	\
+	/* Wait for DMA to complete */				\
+	ret = drmMach64WaitForIdle(_pATI->drmFD);		\
+	if (ret) {						\
+            drmMach64EngineReset(_pATI->drmFD);			\
+	}							\
+								\
+	/* Force updating of FIFO entry counters */		\
+	pATI->EngineIsBusy = TRUE;				\
+	ATIMach64PollEngineStatus(_pATI);			\
+    } else {							\
+        ATIMach64WaitForIdle(_pATI);				\
+    }								\
+} while (0)
+
+#define ATIDRIWaitForQuiescense(_pATI)				\
+do {								\
+    ATIDRIServerInfoPtr pATIDRIServer = _pATI->pDRIServerInfo;	\
+    int ret;							\
+								\
+    if (pATIDRIServer && pATI->directRenderingEnabled) {	\
+	/* Wait for DMA to complete */				\
+	ret = drmMach64FlushDMA(_pATI->drmFD);			\
+	if (ret) {						\
+            drmMach64EngineReset(_pATI->drmFD);			\
+	}							\
+	ret = drmMach64WaitForIdle(_pATI->drmFD);		\
+	if (ret) {						\
+            drmMach64EngineReset(_pATI->drmFD);			\
+	}							\
+								\
+	/* Force updating of FIFO entry counters */		\
+	pATI->EngineIsBusy = TRUE;				\
+	ATIMach64PollEngineStatus(_pATI);			\
+    } else {							\
+        ATIMach64WaitForIdle(_pATI);				\
+    }								\
 } while (0)
 
 #define ATIDRILock(_pScrInfo)			\

@@ -369,22 +369,13 @@ static void ATIDRIInitBuffers( WindowPtr pWin, RegionPtr prgn, CARD32 indx )
    /* FIXME: This routine needs to have acceleration turned on */
    ScreenPtr   pScreen = pWin->drawable.pScreen;
    ScrnInfoPtr pScreenInfo   = xf86Screens[pScreen->myNum];
-   R128InfoPtr info   = R128PTR(pScreenInfo);
+   ATIPtr pATI = ATIPTR(pScreenInfo);
+   XAAInfoRecPtr pXAAInfo = pATI->pXAAInfo;
    BoxPtr      pbox;
    int         nbox;
    int         depth;
 
-   /* FIXME: Use accel when CCE 2D code is written */
-   if (info->CCE2D) return;
-
-   /* FIXME: This should be based on the __GLXvisualConfig info */
-   switch (pScreenInfo->bitsPerPixel) {
-   case  8: depth = 0x000000ff; break;
-   case 16: depth = 0x0000ffff; break;
-   case 24: depth = 0x00ffffff; break;
-   case 32: depth = 0xffffffff; break;
-   default: depth = 0x00000000; break;
-   }
+   depth = 0x0000ffff;
 
    /* FIXME: Copy XAAPaintWindow() and use REGION_TRANSLATE() */
    /* FIXME: Only initialize the back and depth buffers for contexts
@@ -393,29 +384,29 @@ static void ATIDRIInitBuffers( WindowPtr pWin, RegionPtr prgn, CARD32 indx )
    pbox = REGION_RECTS(prgn);
    nbox = REGION_NUM_RECTS(prgn);
 
-   (*info->accel->SetupForSolidFill)(pScreenInfo, 0, GXcopy, -1);
+   (*pXAAInfo->SetupForSolidFill)(pScreenInfo, 0, GXcopy, (CARD32)(-1));
    for (; nbox; nbox--, pbox++) {
-      (*info->accel->SubsequentSolidFillRect)(pScreenInfo,
-					      pbox->x1 + info->fbX,
-					      pbox->y1 + info->fbY,
+      (*pXAAInfo->SubsequentSolidFillRect)(pScreenInfo,
+					      pbox->x1 + pATI->fbX,
+					      pbox->y1 + pATI->fbY,
 					      pbox->x2 - pbox->x1,
 					      pbox->y2 - pbox->y1);
-      (*info->accel->SubsequentSolidFillRect)(pScreenInfo,
-					      pbox->x1 + info->backX,
-					      pbox->y1 + info->backY,
+      (*pXAAInfo->SubsequentSolidFillRect)(pScreenInfo,
+					      pbox->x1 + pATI->backX,
+					      pbox->y1 + pATI->backY,
 					      pbox->x2 - pbox->x1,
 					      pbox->y2 - pbox->y1);
    }
 
-   (*info->accel->SetupForSolidFill)(pScreenInfo, depth, GXcopy, -1);
+   (*pXAAInfo->SetupForSolidFill)(pScreenInfo, depth, GXcopy, (CARD32)(-1));
    for (; nbox; nbox--, pbox++)
-      (*info->accel->SubsequentSolidFillRect)(pScreenInfo,
-					      pbox->x1 + info->depthX,
-					      pbox->y1 + info->depthY,
+      (*pXAAInfo->SubsequentSolidFillRect)(pScreenInfo,
+					      pbox->x1 + pATI->depthX,
+					      pbox->y1 + pATI->depthY,
 					      pbox->x2 - pbox->x1,
 					      pbox->y2 - pbox->y1);
 
-   info->accel->NeedToSync = TRUE;
+   pXAAInfo->NeedToSync = TRUE;
 #endif
 }
 
