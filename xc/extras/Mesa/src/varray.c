@@ -682,6 +682,7 @@ _mesa_DrawArrays(GLenum mode, GLint start, GLsizei count)
 	 VB->Primitive[VB->CopyStart] = mode;
 	 ctx->Array.Flag[count] |= VERT_END_VB;
 
+	 ctx->Array.Flag[count] |= VERT_END_VB;
          /* Transform and render.
 	  */
          gl_run_pipeline( VB );

@@ -278,7 +278,7 @@ XCOMM Disabling 3Dnow code for the time being.
 	 SRCS = $(DRISRCS) $(DRMSRCS) $(TDFXSRCS) $(MESASRCS) $(ASMSRCS)
 	 OBJS = $(DRIOBJS) $(DRMOBJS) $(TDFXOBJS) $(MESAOBJS) $(ASMOBJS)
 
-REQUIREDLIBS += -lglide3x
+REQUIREDLIBS += -lglide3x -lm
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

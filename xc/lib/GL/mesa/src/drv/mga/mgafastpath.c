@@ -380,6 +380,8 @@ static void mga_project_vertices( struct vertex_buffer *VB )
    GLmatrix *mat = &ctx->Viewport.WindowMap;
    GLfloat m[16];
 
+   REFRESH_DRAWABLE_INFO(mmesa);
+
    m[MAT_SX] =   mat->m[MAT_SX];
    m[MAT_TX] =   mat->m[MAT_TX] + mmesa->drawX - .5;
    m[MAT_SY] = (- mat->m[MAT_SY]);
@@ -400,6 +402,8 @@ static void mga_project_clipped_vertices( struct vertex_buffer *VB )
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLmatrix *mat = &ctx->Viewport.WindowMap;
    GLfloat m[16];
+
+   REFRESH_DRAWABLE_INFO(mmesa);
 
    m[MAT_SX] =   mat->m[MAT_SX];
    m[MAT_TX] =   mat->m[MAT_TX] + mmesa->drawX - .5;
@@ -507,18 +511,12 @@ void mgaDDFastPath( struct vertex_buffer *VB )
 	 ctx->CVA.elt_mode = gl_reduce_prim[prim];
 	 VB->EltPtr = &(MGA_DRIVER_DATA(VB)->clipped_elements);
 
-	 LOCK_HARDWARE( mmesa );
 	 mga_project_clipped_vertices( VB );    /* clip->device space */
 	 mga_render_elements_direct( VB );        /* render using new list */
-	 mgaFlushVerticesLocked( mmesa );
-	 UNLOCK_HARDWARE( mmesa );
       }
    } else {
-      LOCK_HARDWARE( mmesa );
       mga_project_vertices( VB );               /* clip->device space  */
       mga_render_elements_direct( VB );           /* render using orig list */
-      mgaFlushVerticesLocked( mmesa );
-      UNLOCK_HARDWARE( mmesa );
    }
 
    /* This indicates that there is no cached data to reuse.  

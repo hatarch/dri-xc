@@ -1345,8 +1345,6 @@ struct gl_extensions {
 #define DD_STENCIL                  0x1000000 
 #define DD_CLIP_FOG_COORD           0x2000000
 
-
-
 #define DD_SW_SETUP           (DD_TRI_CULL|		\
                                DD_TRI_CULL_FRONT_BACK|	\
                                DD_TRI_OFFSET|		\
