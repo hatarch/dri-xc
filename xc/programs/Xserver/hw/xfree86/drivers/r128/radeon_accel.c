@@ -721,7 +721,7 @@ static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
     RADEONWaitForFifo(pScrn, 4);
     OUTREG(RADEON_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0x1fff));
     OUTREG(RADEON_SC_BOTTOM_RIGHT,  ((y+h) << 16)   | (x+w));
-    OUTREG(RADEON_DST_Y_X,          (y << 16)       | x);
+    OUTREG(RADEON_DST_Y_X,          (y << 16)       | (x & 0xffff));
     /* Have to pad the width here and use clipping engine */
     OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16)       | ((w + 31) & ~31));
 }
@@ -830,7 +830,7 @@ static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
     RADEONWaitForFifo(pScrn, 4);
     OUTREG(RADEON_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0x1fff));
     OUTREG(RADEON_SC_BOTTOM_RIGHT,  ((y+h) << 16)   | (x+w));
-    OUTREG(RADEON_DST_Y_X,          (y << 16)       | x);
+    OUTREG(RADEON_DST_Y_X,          (y << 16)       | (x & 0xffff));
     /* Have to pad the width here and use clipping engine */
     OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16)       | ((w + shift) & ~shift));
 }
