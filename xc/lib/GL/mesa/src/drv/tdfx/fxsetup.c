@@ -1356,7 +1356,7 @@ fxSetupDepthTest(GLcontext * ctx)
 /*
  * Evaluate all stencil state and make the Glide calls.
  */
-static GrStencil_t
+GrStencil_t
 fxConvertGLStencilOp(GLenum op)
 {
     switch (op) {
