@@ -11,6 +11,11 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes E
 LinkSourceFile(t_array_api.c, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_dd.c, $(MESASRCDIR)/src/tnl_dd)
 LinkSourceFile(t_dd_dmatmp.h, $(MESASRCDIR)/src/tnl_dd)
+LinkSourceFile(t_dd_imm_capi.h, $(MESASRCDIR)/src/tnl_dd)
+LinkSourceFile(t_dd_imm_napi.h, $(MESASRCDIR)/src/tnl_dd)
+LinkSourceFile(t_dd_imm_tapi.h, $(MESASRCDIR)/src/tnl_dd)
+LinkSourceFile(t_dd_imm_vapi.h, $(MESASRCDIR)/src/tnl_dd)
+LinkSourceFile(t_dd_imm_vertex.h, $(MESASRCDIR)/src/tnl_dd)
 LinkSourceFile(t_dd_rendertmp.h, $(MESASRCDIR)/src/tnl_dd)
 LinkSourceFile(t_dd_tritmp.h, $(MESASRCDIR)/src/tnl_dd)
 LinkSourceFile(t_dd_unfilled.h, $(MESASRCDIR)/src/tnl_dd)
@@ -33,13 +38,13 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 MESA_INCLUDES = -I. -I.. -I../../include
 
      INCLUDES = $(MESA_INCLUDES) $(DRI_INCLUDES)
-         SRCS = 
+         SRCS =
 
-	 OBJS = 
+	 OBJS =
 
 #ifdef i386Architecture
-     ASM_SRCS = 
-     ASM_OBJS = 
+     ASM_SRCS =
+     ASM_OBJS =
 #if MesaUseMMX
      MMX_DEFS = -DUSE_MMX_ASM
 #endif
