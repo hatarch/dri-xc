@@ -1608,7 +1608,9 @@ struct __GLcontextRec {
 /* The string names for GL_POINT, GL_LINE_LOOP, etc */
 extern const char *_mesa_prim_name[GL_POLYGON+4];
 
+#ifndef MESA_DEBUG
 #define MESA_DEBUG
+#endif
 
 #ifdef MESA_DEBUG
 extern int MESA_VERBOSE;
@@ -1633,7 +1635,7 @@ enum _verbose {
    VERBOSE_DISPLAY_LIST		= 0x0100,
    VERBOSE_LIGHTING		= 0x0200,
    VERBOSE_PRIMS		= 0x0400,
-   VERBOSE_VERTS		= 0x0800,
+   VERBOSE_VERTS		= 0x0800
 };
 
 
