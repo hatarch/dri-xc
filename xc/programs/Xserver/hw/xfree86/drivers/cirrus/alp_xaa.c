@@ -1,6 +1,6 @@
 /* (c) Itai Nahshon */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp_xaa.c,v 1.4 2000/10/23 12:10:14 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp_xaa.c,v 1.5 2000/12/06 15:35:15 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -13,6 +13,7 @@
 #include "vgaHW.h"
 
 #include "cir.h"
+#define _ALP_PRIVATE_
 #include "alp.h"
 
 #define WAIT   outb(0x3CE,0x31); while(inb(0x3CF) & pCir->chip.alp->waitMsk){};

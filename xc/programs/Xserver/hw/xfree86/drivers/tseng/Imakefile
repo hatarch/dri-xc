@@ -4,18 +4,18 @@ XCOMM $XConsortium: Imakefile /main/10 1996/09/28 17:29:32 rws $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/Imakefile,v 1.19 2000/11/03 18:46:14 eich Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/Imakefile,v 1.20 2000/12/06 15:35:24 eich Exp $
 
 #define IHaveModules
 #include <Server.tmpl>
 
 SRCS = tseng_driver.c tseng_ramdac.c tseng_bank.c tseng_clock.c \
        tseng_accel.c tseng_acl.c tseng_colexp.c tseng_cursor.c \
-       tseng_dpms.c
+       tseng_dpms.c tseng_dga.c
 
 OBJS = tseng_driver.o tseng_ramdac.o tseng_bank.o tseng_clock.o \
        tseng_accel.o tseng_acl.o tseng_colexp.o tseng_cursor.o \
-       tseng_dpms.o
+       tseng_dpms.o tseng_dga.o
 
 #if defined(XF86DriverSDK)
 INCLUDES = -I. -I../../include
@@ -24,7 +24,7 @@ INCLUDES = -I. -I$(XF86COMSRC) -I$(XF86OSSRC) \
            -I$(SERVERSRC)/mfb -I$(SERVERSRC)/mi \
            -I$(SERVERSRC)/fb -I$(XF86SRC)/xaa \
            -I$(XF86SRC)/xf1bpp -I$(XF86SRC)/xf4bpp \
-	   -I$(XF86SRC)/xf24_32bpp \
+	   -I$(XF86SRC)/xf24_32bpp -I$(SERVERSRC)/Xext \
            -I$(XF86SRC)/vgahw -I$(XF86SRC)/ramdac \
 	   -I$(XF86SRC)/ddc -I$(XF86SRC)/i2c \
 	   -I$(XF86SRC)/rac -I$(XF86SRC)/int10 \
@@ -65,5 +65,6 @@ InstallDriverSDKNonExecFile(tseng_dpms.c,$(DRIVERSDKDIR)/drivers/tseng)
 InstallDriverSDKNonExecFile(tseng_driver.c,$(DRIVERSDKDIR)/drivers/tseng)
 InstallDriverSDKNonExecFile(tseng_inline.h,$(DRIVERSDKDIR)/drivers/tseng)
 InstallDriverSDKNonExecFile(tseng_ramdac.c,$(DRIVERSDKDIR)/drivers/tseng)
+InstallDriverSDKNonExecFile(tseng_dga.c,$(DRIVERSDKDIR)/drivers/tseng)
 
 InstallDriverSDKObjectModule(tseng,$(DRIVERSDKMODULEDIR),drivers)

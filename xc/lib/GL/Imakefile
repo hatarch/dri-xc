@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.33 2000/11/13 23:31:22 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.34 2000/12/12 23:24:26 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -55,7 +55,7 @@ NormalLintTarget($(PROFSRC))
 
      MESAOBJS = mesa/src/?*.o
 #ifdef i386Architecture
-     ASM_OBJS = mesa/src/X86/common_x86_asm.o \
+ASM_BASE_OBJS = mesa/src/X86/common_x86_asm.o \
 		mesa/src/X86/x86_cliptest.o \
 		mesa/src/X86/x86_vertex.o \
 		mesa/src/X86/x86_xform_masked2.o \
@@ -63,10 +63,14 @@ NormalLintTarget($(PROFSRC))
 		mesa/src/X86/x86_xform_masked4.o \
 		mesa/src/X86/x86_xform_raw2.o \
 		mesa/src/X86/x86_xform_raw3.o \
-		mesa/src/X86/x86_xform_raw4.o \
-		mesa/src/X86/mmx_blend.o
-#ifdef MesaUse3DNow
-    ASM_OBJS += mesa/src/X86/3dnow_norm_raw.o \
+		mesa/src/X86/x86_xform_raw4.o
+
+#if MesaUseMMX
+    MMX_OBJS =	mesa/src/X86/mmx_blend.o
+#endif
+
+#if MesaUse3DNow
+   3DNOW_OBJS = mesa/src/X86/3dnow_norm_raw.o \
 		mesa/src/X86/3dnow_vertex.o \
 		mesa/src/X86/3dnow_xform_masked1.o \
 		mesa/src/X86/3dnow_xform_masked2.o \
@@ -77,8 +81,8 @@ NormalLintTarget($(PROFSRC))
 		mesa/src/X86/3dnow_xform_raw3.o \
 		mesa/src/X86/3dnow_xform_raw4.o
 #endif
-#ifdef MesaUseKatmai
-    ASM_OBJS += mesa/src/X86/katmai_norm_raw.o \
+#if MesaUseKatmai
+  KATMAI_OBJS = mesa/src/X86/katmai_norm_raw.o \
 		mesa/src/X86/katmai_vertex.o \
 		mesa/src/X86/katmai_xform_masked1.o \
 		mesa/src/X86/katmai_xform_masked2.o \
@@ -89,6 +93,8 @@ NormalLintTarget($(PROFSRC))
 		mesa/src/X86/katmai_xform_raw3.o \
 		mesa/src/X86/katmai_xform_raw4.o
 #endif
+
+    ASM_OBJS = $(ASM_BASE_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(KATMAI_OBJS)
 
     MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
 #endif

@@ -21,14 +21,20 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/kmap.c,v 1.4 2000/11/29 08:42:25 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/kmap.c,v 1.6 2000/12/13 18:06:54 keithp Exp $ */
 
 #include "kdrive.h"
 
 #ifdef linux
+#ifdef __i386__
+#define HAS_MTRR
+#endif
+#endif
+
 #include <errno.h>
 #include <unistd.h>
 #include <sys/mman.h>
+#ifdef HAS_MTRR
 #include <asm/mtrr.h>
 #endif
 
@@ -91,14 +97,14 @@ KdUnmapDevice (void *addr, CARD32 size)
 #endif
 }
 
-#ifdef linux
+#ifdef HAS_MTRR
 static int  mtrr;
 #endif
 
 void
 KdSetMappedMode (CARD32 addr, CARD32 size, int mode)
 {
-#ifdef linux
+#ifdef HAS_MTRR
     struct mtrr_sentry  sentry;
     unsigned long    	base, bound;
     unsigned int	type;
@@ -131,7 +137,7 @@ KdSetMappedMode (CARD32 addr, CARD32 size, int mode)
 void
 KdResetMappedMode (CARD32 addr, CARD32 size, int mode)
 {
-#ifdef linux
+#ifdef HAS_MTRR
     struct mtrr_sentry  sentry;
     unsigned long    	base, bound;
     unsigned int	type;

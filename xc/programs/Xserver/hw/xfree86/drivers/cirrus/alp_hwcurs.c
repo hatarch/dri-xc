@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp_hwcurs.c,v 1.3 2000/02/10 22:33:38 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp_hwcurs.c,v 1.4 2000/12/06 15:35:15 eich Exp $ */
 
 /* (c) Itai Nahshon */
 
@@ -13,6 +13,7 @@
 #include "vgaHW.h"
 
 #include "cir.h"
+#define _ALP_PRIVATE_
 #include "alp.h"
 
 #define CURSORWIDTH	pAlp->CursorWidth

@@ -1764,14 +1764,10 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   /* We initialize in the state that our FIFO is up to date */
   pTDFX->syncDone=TRUE;
-#ifdef PROP_3DFX
   if (!TDFXInitFifo(pScreen)) {
     xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Failed to initialize private\n");
     return FALSE;
   }
-#else
-  pTDFX->sync=TDFXSync;
-#endif
 
   maxy=pScrn->virtualY+PIXMAP_CACHE_LINES;
   MemBox.y1 = pScrn->virtualY;

@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.86 2000/12/04 18:49:11 dawes Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.93 2000/12/15 18:18:04 keithp Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -305,7 +305,7 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.86 2000/12/04 18:49:11 dawes Exp $
 #define BuildRender		NO
 #endif
 #ifndef BuildRenderLibrary
-#define BuildRenderLibrary	BuildRender
+#define BuildRenderLibrary	YES
 #endif
 #ifndef BuildXftLibrary
 #define BuildXftLibrary		BuildRenderLibrary
@@ -319,6 +319,14 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.86 2000/12/04 18:49:11 dawes Exp $
 #endif
 #ifndef BuildAllSpecsDocs
 #define BuildAllSpecsDocs	NO
+#endif
+
+#ifndef InstallHardcopyDocs
+#define InstallHardcopyDocs	NO
+#endif
+
+#ifndef InstallMiscManPages
+#define InstallMiscManPages	NO
 #endif
 
 #ifndef FSUseSyslog
@@ -849,6 +857,31 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #define PexCCOptions DefaultCCOptions
 #endif
 #endif
+
+#ifndef MesaUseMMX
+#ifdef HasMMXSupport
+#define MesaUseMMX HasMMXSupport
+#else
+#define MesaUseMMX NO
+#endif
+#endif
+
+#ifndef MesaUse3DNow
+#ifdef Has3DNowSupport
+#define MesaUse3DNow Has3DNowSupport
+#else
+#define MesaUse3DNow NO
+#endif
+#endif
+
+#ifndef MesaUseKatmai
+#ifdef HasKatmaiSupport
+#define MesaUseKatmai HasKatmaiSupport
+#else
+#define MesaUseKatmai NO
+#endif
+#endif
+
 #ifndef DefaultFSConfigFile
 #define DefaultFSConfigFile $(LIBDIR)/fs/config
 #endif
@@ -2196,14 +2229,14 @@ ProjectUnsharedLibReferences(XFT,Xft,$(XFTLIBSRC),XBuildLibDir)
 #endif
 
 #ifndef Freetype2IncDir
-#define Freetype2IncDir Freetype2Dir/include
+#define Freetype2IncDir Freetype2Dir/include/freetype2
 #endif
 
 FREETYPE2DIR = Freetype2Dir
 FREETYPE2LIBDIR = Freetype2LibDir
 FREETYPE2INCDIR = Freetype2IncDir
 FREETYPE2INCLUDES = -I$(FREETYPE2INCDIR)
-FREETYPE2LIB = -L$(FREETYPE2DIR)/lib -lfreetype
+FREETYPE2LIB = -L$(FREETYPE2LIBDIR) -lfreetype
 FREETYPE2DEFINES = -DFREETYPE2
 
 #endif
@@ -2381,6 +2414,11 @@ InstallFontObjs($(OBJS),dest)
 #define InstallFontAliases(dest)					@@\
 InstallTarget(install,fonts.alias,$(INSTDATFLAGS),dest)
 #endif /* InstallFontAliases */
+
+#ifndef InstallNamedFontAliases
+#define InstallNamedFontAliases(src,dest)				@@\
+InstallNamedTarget(install,src,$(INSTDATFLAGS),dest,fonts.alias)
+#endif /* InstallNamedFontAliases */
 
 #ifndef FontSrc
 #define FontSrc(basename) basename.bdf
@@ -2680,5 +2718,21 @@ install:: deps								@@\
 
 #ifndef InstallRoffDoc
 #define InstallRoffDoc(name) InstallDoc(name,name.PS name.txt)
+#endif
+
+#ifndef InstallHardcopyDoc
+#define InstallHardcopyDoc(name,deps)					@@\
+all:: deps								@@\
+	@if [ -f name.PS.gz ]; then set -x; \				@@\
+	  RemoveFile(name.PS); \					@@\
+	  gzip -d < name.PS.gz > name.PS; \				@@\
+	fi								@@\
+									@@\
+clean::									@@\
+	@if [ -f name.PS.gz ]; then set -x; \				@@\
+	  RemoveFile(name.PS); \					@@\
+	fi								@@\
+									@@\
+InstallDoc(name,deps)
 #endif
 

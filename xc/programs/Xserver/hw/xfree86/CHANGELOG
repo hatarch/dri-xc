@@ -1,3 +1,234 @@
+XFree86 4.0.2 (18 December 2000)
+1211. Fix a problem introduced recently when using the "ps/2" protocol for
+      mice on FreeBSD (David Dawes).
+1210. Disable DRI for tdfx when there's insufficient memory for textures
+      (Alan Hourihane).
+1209. Rename the R6.4 INSTALL and RELNOTES docs at the top level of the source
+      tree, and add a copy of the XFree86 RELNOTES.
+1208. Add Solaris 8/x86 key mappings for some more jp106 keys.
+1207. Fix wacom man page to match the driver (based on #4398, Akio Morita).
+1206. Install the iso8859-13 encoding file (#4397, Nerijus Baliunas).
+1205. Misc doc-related updates.
+
+XFree86 4.0.1Zc (15 December 2000)
+1204. Fix an Xlib memory overrun when the Xutf8TextPropertyToTextList function
+      is used in a unibyte locale (#4394, Bruno Haible).
+1203. Fix the yen/backslash keys for Solaris 8/x86 with Japanese 106 keyboards
+      (based on #4393, Takaaki Nomura).
+1202. Fix type mismatches in the r128 DRI driver on Alpha platforms (#4392,
+      Gareth Hughes).
+1201. Fix build on Japanized version of Solaris 8 for x86 (#4390,
+      Takaaki Nomura).
+1200. Remove some old XtOffset magic for the arm that affects building
+      with gcc (#4388, Keith Packard).
+1199. Release notes updates (David Dawes, Egbert Eich, Mark Vojkovich,
+      Robin Cutshaw, Keith Packard, Alan Hourihane, #4391, Kevin Brosius).
+1198. Revert the tdfx driver to something functionally close to the
+      last known working version (4.0.1g) (David Dawes).
+
+XFree86 4.0.1Zb (14 December 2000)
+1197. New fonts document (#4386, 4387, Juliusz Chroboczek).
+1196. Status doc update for Trident (Alan Hourihane).
+1195. Update the R6.4 INSTALL and RELNOTES docs to include references at
+      the top to the XFree86-specific docs (David Dawes).
+1194. Make it possible to install platform-specific man pages with most
+      ix86 builds (David Dawes).
+1193. Add a short man page for the newport driver, update it's sample config
+      file, and have the driver check user-supplied parameters (#4385,
+      Guido Guenther).
+1192. Missing part of fix for FreeBSD sysmouse support (#4317, from FreeBSD
+      ports collection).
+1191. Trident driver bug fixes (Alan Hourihane).
+1190. Make it possible to install hardcopy specs docs that we can't generate
+      from source (David Dawes).
+1189. Set the HasPerl default correctly for LynxOS (#4384, Thomas Mueller).
+1188. Lots of Status doc updates (#4383, Branden Robinson).
+1187. Update some DebianMaintainer defaults in linux.cf (#4380,
+      Branden Robinson).
+1186. Fix a segfault in the font path verification code in xfs (#4379,
+      Charles C. Fu).
+1185. Rework and document the various MatroxHal imake parameters, and
+      build in support for the mga_hal module by default for loadable server
+      builds (David Dawes).
+1184. Fix sis driver corrupt display with more than 8MB of video memory (#4378,
+      Can-Ru Yeou).
+1183. Fix xf86cfg build problem on systems that don't come with snprintf
+      and/or regex (based on #4361, Thomas Mueller).
+1182. Fix siliconmotion driver screen restoration when a graphics vesafb mode
+      is selected during boot up (#4377, Frido Garritsen).
+1181. Install and RELNOTES updates for Darwin (#4375, 4376, Torrey T. Lyons).
+1180. s3virge patch to get Xft/Xrender working (#4374, Kevin Brosius).
+1179. Improve aperture driver related error messages on OpenBSD 
+      (Matthieu Herrb).
+1178. Workaround for IA-64 loader bug (Marc La France).
+1177. Fix recognition of valid depth/fbbpp combinations in ATI driver
+      (Marc La France).
+1176. Fix 1bpp in ATI driver (Marc La France).
+1175. Fix ATI DPMS support on panels by mimicking BIOS behaviour more closely
+      (Marc La France).
+
+XFree86 4.0.1Za (12 December 2000)
+1174. Set defaults for Mesa's x86 CPU-specific asm options, and make it
+      possible to build with MMX disabled for systems with older assemblers
+      (David Dawes).
+1173. Fix some R128 DRI bugs:
+       - Fix depth span functions (was causing rendering errors for windows
+         not at (0,0)).
+       - Don't use 32-bit depth buffers since they're not supported by Mesa.
+       - Use subpixel offsets to fix coordinate rounding errors.
+      (#4373, Gareth Hughes).
+1172. Reinstate the AllTarget for the rule to make html man pages
+      (David Dawes).
+1171. Build all modules on Linux/mips, fixing Xnest build (#4372,
+      Guido Guenther).
+1170. Update Permedia 3 README, Cards file, and glint section in the Status
+      doc (#4371, Sven Luther).
+1169. Fix depth passed to the BIOS in the savage driver (affects depth 15)
+      (#4369, Ani Joshi).
+1168. Update fbdev man page (#4368, Michel Daenzer).
+1167. Fix a problem with 32-bit depth buffers when using indirect rendering,
+      by not advertising them in the mga driver (#4367, Brian Paul).
+1166. Update man page version strings, and convert some server/XFree86 man
+      pages to cpp-processed files to make the references to pages in
+      system-dependent sections correct (David Dawes).
+1165. Update the release notes for the i18n and Unicode support (#4366,
+      Bruno Haible).
+1164. Document most of the environment variables that can influence libX11
+      and libXt in the 'X' man page (#4365, Bruno Haible).
+1163. Update the ICCCM spec document to relfect the selection targets currently
+      used in XFree86 (#4364, Bruno Haible).
+1162. Update the CTEXT spec document to reflect part of the current
+      practice in XFree86 (#4363, Bruno Haible).
+1161. Augment SpecsDocDirs to reflect additional docs that have XFree86 changes
+      (#4362, Bruno Haible).
+1160. Fix Xv library references in the xvinfo Imakefile (#4361,
+      Thomas Mueller).
+1159. Fix a signed/unsigned error in the calculation of 16-bit displacements
+      in x86emu (#4359, Tim Roberts).
+1158. Fix "noaccel" option in the tdfx driver when building without DRI
+      (David Dawes).
+1157. Add Darwin documentation (Torrey T. Lyons).
+1156. Add Darwin bindist files and update Xinstall.sh (Matthieu Herrb).
+1155. Update bindist files for NetBSD 1.5 ELF (Matthieu Herrb).
+1154. Add DGA support to I128 driver (Robin Cutshaw).
+
+XFree86 4.0.1Z (8 December 2000)
+1153. Flesh out the wacom man page (#4358, Frederic Lepied).
+1152. Fix incorrect documentation for xf86UnMapVidMem() in README.OS-lib
+      (#4357, Guido Guenther).
+1151. Update the newport driver to use the map/unmap functions provided by
+      the os-support layer (#4356, Guido Guenther).
+1150. Bugfix to xf86UDelay() (Egbert Eich).
+1149. Added a sanity check to  pciConvertRange2Host() (Egbert Eich).
+1148. Added more log messages to Linux APM code (Egbert Eich).
+1147. Added a sanity check to xf86ConfigPciEntity() (Egbert Eich).
+1146. Resync with DRI CVS trunk (tdfx driver updates) (Daryll Strauss).
+1145. Add -textmode mode option for xf86cfg, to run a ncurses interface, and
+      add the "expert" interface, to provide more control over the config file.
+      Updates to vesa driver, removed debug messages and fixed problem with
+      console restoration in some S3 cards.
+1144. Merge tdfx 3D driver code (VA Linux).
+1143. Add support PPC support on Rage 128 and disable Int10 for PPC on
+      Rage 128 (until the bug in PPC Int10 support is fixed) (Kevin Martin).
+1142. Install an alternative fonts.alias file that references the UCS-encoded
+      fonts on systems without Perl (David Dawes).
+1141. Add CyberShadow Option back into Trident driver (Alan Hourihane).
+1140. Resync with DRI CVS trunk, including:
+       - SSE support updates
+       - DRI-specific full screen mode
+       - Reduce the minimum space required for 3D on the Rage 128
+      (VA Linux).
+1139. Fix a memory leak in the UTF-8 <--> CompoundText converter (#4354,
+      Bruno Haible).
+1138. Add support for the selection target UTF8_STRING to libXaw (#4353,
+      Bruno Haible).
+1137. Make Xlib's CompoundText converter ISO-2022 compliant (#4352,
+      Bruno Haible).
+1136. Fix 2 wacom driver bugs (core dump on VT switching, and USB support)
+      (#4350, Frederic Lepied).
+1135. Update the ClearlyU fonts to 1.8b.  Changes include:
+       - Cleaned up the Arabic glyphs so they don't look quite so juvenile.
+       - Squared up the Hebrew glyphs so they match the style of the other
+         scripts better.
+       - Added many of the basic Hangul glyphs.
+       - Brought the Cyrillic block in line with Unicode 3.0 and moved the
+         extra glyphs into the PUA font in the 0xE4XX range.
+      (#4349, Mark Leisher).
+1134. Update the savage driver to all I/O via MMIO, and add DPMS support
+      (4347, Ani Joshi).
+1133. Change xfs to drop privs after daemonising so that the pid file can
+      be written (#4346, Frederic Lepied).
+1132. Miscellaneous fixups to the trident driver (Alan Hourihane).
+1131. Add Xv support to the trident driver. Works for Blade and Image series 
+      chips, but zooming currently doesn't work on Image series.
+      (Alan Hourihane).
+1130. Don't perform a software reset on the Graphics Engine for Trident
+      Blade3D's and CyberBlade's (Alan Hourihane).
+1129. Fix typo in int10 for IA-64's (Marc La France).
+1128. Make PCI bridge information in the log more accurate (Marc La France).
+1127. Update ATI docs (Marc La France).
+1126. Another getValidBIOSBase() fix (Marc La France).
+1125. If the loader server dies from a signal during initialisation, print a
+      list of undefined symbols (Marc La France).
+1124. Move Alpha MMIO definitions from xf86_OSproc.h to compiler.h
+      (Marc La France).
+1123. Change update.docs rule for shadow tree friendliness (Marc La France).
+1122. Don't reference libc wrapper names directly in the newport driver
+      (David Dawes).
+1121. Fix the fr_CH xkb Macintosh symbols file (#4345, Olaf Hering).
+1120. Revert the Estonian_Estonia.1257 change in patch #4297 because
+      windows-1257 is a closer match to iso8859-13 than iso8859-15.
+      Also add entries for the et_EE.ISO8859-1 locale (while not perfect for
+      Estonian, it is commonly used) (#4344, Ville Hallik).
+1119. Change name of long Unicode keysyms from 6 to 8 hex digits, which
+      matches conventional usage better (#4343, Ivan Pascal).
+1118. Make XF86VidModeSetViewPort() actually set the viewport to the
+      X and Y coordinates specified as opposed to always setting it to (0,0)
+      (#4342, Joe Moss).
+1117. Work around some build problems on SVR4.0 (#4341, Satoshi Kimura).
+1116. Compose characters for the Macedonian UTF-8 locale (#4338,
+      Damjan Georgievski).
+1115. Fix build problems with the wacom driver on Linux 2.4 when building
+      a static server (Frederic Lepied, David Dawes).
+1114. Changed name of server binary to call by xf86cfg back to "XFree86
+      (Egbert Eich).
+1113. Modified handling of memory alloctaion in TDFX driver (Egbert Eich).
+1112. Attempt to fix the 'UseModes' directive in the Monitor section 
+      (Egbert Eich).
+1111. Added debugging output for BIOS base address search (Egbert Eich).
+1110. Changed neomagic driver to treat disable stretching for each mode
+      individually (Egbert Eich).
+1109. Removed '-traditional' from cpp rule for makedpend. Required for
+      new glibc header files (Ruediger Oertel).
+1107. Fix to make SuperProbe build again on ia64 (Andreas Schwab).
+1107. Attempt to fix int10 (Egbert Eich).
+1106. Modified blitter busy test to use the MMIO mapped registers on chips
+      > CT69000 (Egbert Eich).
+1105. Attempt to improve dga support in C&T driver (Egbert Eich).
+1104. Moved ppc_flush_icache to compiler.h - hope this fixes build problems
+      (Egert Eich).
+1103. changed cirrus driver to us fb instead of cfb (Egbert Eich).
+1102. Modularized HALlib for mga driver (Egbert Eich).
+1101. Added DGA support to tseng driver (Rainer Keller).
+1100. Added "framebuffer" bus type allowing resource control to take place
+      outside of the server (Egbert Eich).
+1099. Added turkish keyboard layout (Togan Muftuoglu).
+1098. Fix Cyber9397/DVD acceleration problem (Alan Hourihane).
+1097. Resync with the DRI CVS trunk.
+1096. Fix alot of Rage 128 Xv bugs (Mark Vojkovich).
+1095. Fix XKB symbols for Swedish Macintosh keyboards (#4337, Olaf Hering).
+1094. Disable DRI on PPC (#4337, Olaf Hering).
+1093. Suppress xf86ReadBIOS debugging messages for BSD (#4336, Takaaki Nomura).
+1092. Silicon Motion driver update, includes bug fixes (#4335,
+      Frido Garritsen, Silicon Motion, Inc.).
+1091. Updates to the dumpkeymap utility and its documentation (#4323,
+      Eric Sunshine).
+1090. Enable 3D support for Rage 128 Mobility chips (Kevin Martin).
+1089. Add clip rectangles support to Render extension, Xrender and Xft.
+      Make Xrender and Xft usable from c++.
+      Fix a bunch of compiler warnings in Render extension code
+      (Keith Packard)
+
 XFree86 4.0.1h (4 December 2000)
 1088. Fix key mapping for the '\' key on GB keyboards in Solaris 8.
 1087. Status doc updates for Neomagic an NVIDIA (#4334, Andrew C. Aitchison,
@@ -176,7 +407,8 @@ XFree86 4.0.1h (4 December 2000)
        - don't let a port option in the config file override the -port
 	 command line option
        - cleanup/fix syslogging
-      (based on #4253, Debian, and Red Hat's XFree86-4.0-xfsredhat patch).
+      (based on #4253, Topi Miettinen, Debian, and Red Hat's
+       XFree86-4.0-xfsredhat patch).
 1026. Support for startx to set up the Xauth when starting an X server
       (based on Red Hat's XFree86-4.0-startx_xauth patch).
 1025. Fix an unaligned access on Alpha with the tdfx driver (Jay Estabrook).
@@ -11882,4 +12114,4 @@ XFree86 3.0a (28 April 1994)
 XFree86 3.0 (26 April 1994)
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/CHANGELOG,v 3.1443 2000/12/05 00:31:58 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/CHANGELOG,v 3.1485 2000/12/18 15:55:33 dawes Exp $

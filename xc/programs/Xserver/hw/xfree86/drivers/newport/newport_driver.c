@@ -30,7 +30,7 @@
  * Project.
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/newport/newport_driver.c,v 1.2 2000/12/02 15:30:46 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/newport/newport_driver.c,v 1.6 2000/12/14 20:59:12 dawes Exp $ */
 
 /* function prototypes, common data structures & generic includes */
 #include "newport.h"
@@ -56,6 +56,14 @@
 #include "xf86xv.h"
 #include "Xv.h"
 
+/* Temporary workaround.  A module really shouldn't need this */
+#ifndef XFree86LOADER
+# include "xf86_OSlib.h"
+# ifndef MAP_FAILED
+#  define MAP_FAILED ((pointer)(-1))
+# endif
+#endif
+
 #define VERSION			4000
 #define NEWPORT_NAME		"Newport"
 #define NEWPORT_DRIVER_NAME	"newport"
@@ -79,8 +87,8 @@ static Bool NewportModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static void NewportRestore(ScrnInfoPtr pScrn, Bool Closing);
 static Bool NewportGetRec(ScrnInfoPtr pScrn);
 static Bool NewportFreeRec(ScrnInfoPtr pScrn);
-static NewportRegsPtr NewportMapRegs(unsigned cardNum);
-static Bool NewportUnmapRegs(unsigned cardNum);
+static Bool NewportMapRegs(ScrnInfoPtr pScrn);
+static void NewportUnmapRegs(ScrnInfoPtr pScrn);
 static Bool NewportProbeCardInfo(ScrnInfoPtr pScrn);
 /* ------------------------------------------------------------------ */
 
@@ -358,10 +366,10 @@ NewportPreInit(ScrnInfoPtr pScrn, int flags)
     	pScrn->videoRam = 1280 * (pScrn->bitsPerPixel >> 3);
 
 	/* get revisions of REX3, etc. */
-	if( !(pNewport->pNewportRegs = NewportMapRegs(busID)))
+	if( ! NewportMapRegs(pScrn))
 		return FALSE;
 	NewportProbeCardInfo(pScrn);
-	NewportUnmapRegs(busID);
+	NewportUnmapRegs(pScrn);
 
 	from=X_PROBED;
 	xf86DrvMsg(pScrn->scrnIndex, from,
@@ -370,13 +378,19 @@ NewportPreInit(ScrnInfoPtr pScrn, int flags)
 		pNewport->cmap_rev, pNewport->xmap9_rev);
 
 	if ( (xf86GetOptValInteger(NewportOptions, OPTION_BITPLANES, &pNewport->bitplanes)))
-		from = X_CONFIG;
+	from = X_CONFIG;
 	xf86DrvMsg(pScrn->scrnIndex, from, "Newport has %d bitplanes\n", pNewport->bitplanes);
 
 	if ( pScrn->depth > pNewport->bitplanes ) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR, \
 			"Display depth(%d) > number of bitplanes on Newport board(%d)\n", \
 			pScrn->depth, pNewport->bitplanes);
+		return FALSE;
+	}
+	if ( ( pNewport->bitplanes != 8 ) && ( pNewport->bitplanes != 24 ) ) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR, \
+			"Number of bitplanes on newport must be either 8 or 24 not %d\n", \
+			pNewport->bitplanes);
 		return FALSE;
 	}
 	
@@ -459,7 +473,7 @@ NewportScreenInit(int index, ScreenPtr pScreen, int argc, char **argv)
 	pNewport = NEWPORTPTR(pScrn);
 
 	/* map the Newportregs until the server dies */
-	if( !(pNewport->pNewportRegs = NewportMapRegs(pNewport->busID))) 
+	if( ! NewportMapRegs(pScrn)) 
 		return FALSE;
 
 	/* Reset visual list. */
@@ -585,8 +599,7 @@ NewportCloseScreen(int scrnIndex, ScreenPtr pScreen)
 		xfree(pNewport->ShadowPtr);
 
 	/* unmap the Newport's registers from memory */
-	if(!NewportUnmapRegs(pNewport->busID))
-		return FALSE;
+	NewportUnmapRegs(pScrn);
 	pScrn->vtSema = FALSE;
  
 	pScreen->CloseScreen = pNewport->CloseScreen;
@@ -684,14 +697,14 @@ NewportHWProbe(unsigned probedIDs[])
 	FILE* cpuinfo;		
 	char line[80];
 	unsigned hasNewport = 0;
-	cpuinfo = xf86fopen("/proc/cpuinfo","r");
-	while(xf86fgets(line,80,cpuinfo) != NULL) {	
-		if(xf86strstr(line, "SGI Indy") != NULL) {
+	cpuinfo = fopen("/proc/cpuinfo","r");
+	while(fgets(line,80,cpuinfo) != NULL) {	
+		if(strstr(line, "SGI Indy") != NULL) {
 			hasNewport = 1;
 			break;
 		}
 	}
-	xf86fclose(cpuinfo);	
+	fclose(cpuinfo);	
 
 	probedIDs[0] = 0;
 	return hasNewport;	
@@ -723,40 +736,27 @@ static Bool NewportProbeCardInfo(ScrnInfoPtr pScrn)
 
 
 /* map NewportRegs */
-static NewportRegsPtr
-NewportMapRegs(unsigned cardNum)
-{
-	int fd;
-	pointer base;
-	
-	if ((fd = xf86open("/dev/mem", XF86_O_RDWR)) < 0) {
-		FatalError("NewportMapRegs: failed to open /dev/mem (%s)\n", \
-			xf86strerror(xf86errno));
-		return (NewportRegsPtr)NULL;
-        }
-
-	base = xf86mmap((pointer)0, sizeof(NewportRegs), \
-			XF86_PROT_READ | XF86_PROT_WRITE, XF86_MAP_SHARED, fd, \
-			NEWPORT_BASE_ADDR0 + cardNum * NEWPORT_BASE_OFFSET);
-	xf86close(fd);
-	if (base == XF86_MAP_FAILED) {
-		FatalError("NewportMapRegs: Could not mmap NewportRegs (0x%08x,0x%x) (%s)\n", \
-				NEWPORT_BASE_ADDR0 + cardNum * NEWPORT_BASE_OFFSET, \
-				sizeof(NewportRegs), xf86strerror(xf86errno));
-		return (NewportRegsPtr)NULL;
-	}
-	return (NewportRegsPtr)base;
-}
-
-/* unmap NewportRegs */
 static Bool
-NewportUnmapRegs(unsigned cardNum)
+NewportMapRegs(ScrnInfoPtr pScrn)
 {
-	if(xf86munmap( (pointer)(NEWPORT_BASE_ADDR0 + cardNum * NEWPORT_BASE_OFFSET), \
-				sizeof(NewportRegs)) == -1) {
-		FatalError("NewportUnmapRegs: Could not munmap NewportRegs\n");
+	NewportPtr pNewport = NEWPORTPTR(pScrn);
+
+	pNewport->pNewportRegs = xf86MapVidMem(pScrn->scrnIndex, 
+			VIDMEM_MMIO,
+			NEWPORT_BASE_ADDR0 + pNewport->busID * NEWPORT_BASE_OFFSET,
+			 sizeof(NewportRegs));
+	if ( ! pNewport->pNewportRegs ) 
 		return FALSE;
-	}
 	return TRUE;
 }
 
+/* unmap NewportRegs */
+static void
+NewportUnmapRegs(ScrnInfoPtr pScrn)
+{
+	NewportPtr pNewport = NEWPORTPTR(pScrn);
+
+	xf86UnMapVidMem( pScrn->scrnIndex, pNewport->pNewportRegs,
+			sizeof(NewportRegs));
+	pNewport->pNewportRegs = NULL;
+}
