@@ -336,32 +336,33 @@ TRANS(SmtSelect) (int n, fd_set *read_fds, fd_set *write_fds,
 
     PRMSG (2,"SmtSelect(%d) %d\n", n, SmtClientsPendingCount, 0);
 
-    if (!SmtClientsPendingCount && XF86SmtServerArea) {
+    if (XF86SmtServerArea && read_fds) {
 	XF86SmtServerArea->sleeping = 1;
+	if (!SmtClientsPendingCount) {
 				/* Scan all SmtClients prior to sleep. */
-	for (i = 0; i < SmtClientCount; i++) {
-	    if (!SmtClient[i] || !SmtClient[i]->smt_buf) continue;
-	    if (SmtClient[i]->smt_rp != SmtClient[i]->smt_buf->wp
-		|| SmtClient[i]->smt_buf->sendEvent) {
-		FD_SET(SmtClient[i]->fd, &SmtClientsPending);
-		++SmtClientsPendingCount;
+	    for (i = 0; i < SmtClientCount; i++) {
+		if (!SmtClient[i] || !SmtClient[i]->smt_buf) continue;
+		if (SmtClient[i]->smt_rp != SmtClient[i]->smt_buf->wp
+		    || SmtClient[i]->smt_buf->sendEvent) {
+		    FD_SET(SmtClient[i]->fd, &SmtClientsPending);
+		    ++SmtClientsPendingCount;
+		}
 	    }
 	}
-	if (SmtClientsPendingCount) XF86SmtServerArea->sleeping = 0;
-    }
-
-    if (SmtClientsPendingCount) {
+	
+	if (SmtClientsPendingCount) {
 				/* We have clients pending, but is the
                                    caller interested in any of them? */
-	XFD_ANDSET(&overlap, read_fds, &SmtClientsPending);
-	if (XFD_ANYSET(&overlap)) {
+	    XFD_ANDSET(&overlap, read_fds, &SmtClientsPending);
+	    if (XFD_ANYSET(&overlap)) {
 				/* Some are interesting, so we have to
                                    count them. */
-	    for (i = 0; i < howmany(XFD_SETSIZE, NFDBITS); i++) {
-		fd_mask tmp;
-
-		for (tmp = overlap.fds_bits[i]; tmp; tmp >>= 1)
-		    if (tmp & 1) ++count;
+		for (i = 0; i < howmany(XFD_SETSIZE, NFDBITS); i++) {
+		    fd_mask tmp;
+		    
+		    for (tmp = overlap.fds_bits[i]; tmp; tmp >>= 1)
+			if (tmp & 1) ++count;
+		}
 	    }
 	}
     }
@@ -370,18 +371,20 @@ TRANS(SmtSelect) (int n, fd_set *read_fds, fd_set *write_fds,
 	zero.tv_sec = zero.tv_usec = 0;
 	XFD_UNSET(read_fds, &overlap);
 	retval = Select(n, read_fds, write_fds, except_fds, &zero);
-	if (retval < 0) retval = 0;
-	XFD_ORSET(read_fds, read_fds, &overlap);
-	PRMSG (2,"   %d 0x%08x\n",
-	       retval + count, read_fds->fds_bits[0], 0);
-	return retval + count;
+	if (retval < 0) {
+	    retval = 0;
+	    XFD_COPYSET(&overlap, read_fds);
+	    if (write_fds)  FD_ZERO(write_fds);
+	    if (except_fds) FD_ZERO(except_fds);
+	} else {
+	    XFD_ORSET(read_fds, read_fds, &overlap);
+	}
+	retval += count;
     } else {
-	if (XF86SmtServerArea) XF86SmtServerArea->sleeping = 1;
 	retval = Select(n, read_fds, write_fds, except_fds, timeout);
-	if (XF86SmtServerArea) XF86SmtServerArea->sleeping = 0;
-	PRMSG (2,"   %d 0x%08x\n", retval, read_fds->fds_bits[0], 0);
-	return retval;
     }
+    if (XF86SmtServerArea) XF86SmtServerArea->sleeping = 0;
+    return retval;
 }
 
 static void
