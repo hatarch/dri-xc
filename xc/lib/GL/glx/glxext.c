@@ -60,6 +60,9 @@
 void __glXDumpDrawBuffer(__GLXcontext *ctx);
 #endif
 
+static Bool MakeContextCurrent(Display *dpy, GLXDrawable draw,
+    GLXDrawable read, GLXContext gc);
+
 /*
 ** We setup some dummy structures here so that the API can be used
 ** even if no context is current.
@@ -1100,17 +1103,82 @@ __DRIscreen *__glXFindDRIScreen(Display *dpy, int scrn)
 
 /************************************************************************/
 
+static Bool SendMakeCurrentRequest( Display *dpy, CARD8 opcode,
+    GLXContextID gc, GLXContextTag old_gc, GLXDrawable draw, GLXDrawable read,
+    xGLXMakeCurrentReply * reply );
+
+static Bool SendMakeCurrentRequest( Display *dpy, CARD8 opcode,
+				    GLXContextID gc_id, GLXContextTag gc_tag,
+				    GLXDrawable draw, GLXDrawable read,
+				    xGLXMakeCurrentReply * reply )
+{
+    opcode = __glXSetupForCommand(dpy);
+    if (!opcode) {
+	return GL_FALSE;
+    }
+
+    LockDisplay(dpy);
+    if ( draw == read ) {
+	xGLXMakeCurrentReq *req;
+
+	GetReq(GLXMakeCurrent,req);
+	req->reqType = opcode;
+	req->glxCode = X_GLXMakeCurrent;
+	req->drawable = draw;
+	req->context = gc_id;
+	req->oldContextTag = gc_tag;
+    }
+    else {
+	__GLXdisplayPrivate *priv = __glXInitialize(dpy);
+
+	/* If the server can support the GLX 1.3 version, we should
+	 * perfer that.  Not only that, some servers support GLX 1.3 but
+	 * not the SGI extension.
+	 */
+
+	if ( (priv->majorVersion > 1) || (priv->minorVersion >= 3) ) {
+	    xGLXMakeContextCurrentReq *req;
+
+	    GetReq(GLXMakeContextCurrent,req);
+	    req->reqType = opcode;
+	    req->glxCode = X_GLXMakeContextCurrent;
+	    req->drawable = draw;
+	    req->readdrawable = read;
+	    req->context = gc_id;
+	    req->oldContextTag = gc_tag;
+	}
+	else {
+	    xGLXVendorPrivateWithReplyReq *vpreq;
+	    xGLXMakeCurrentReadSGIReq *req;
+
+	    GetReqExtra(GLXVendorPrivateWithReply,
+			sz_xGLXMakeCurrentReadSGIReq-sz_xGLXVendorPrivateWithReplyReq,vpreq);
+	    req = (xGLXMakeCurrentReadSGIReq *)vpreq;
+	    req->reqType = opcode;
+	    req->glxCode = X_GLXVendorPrivateWithReply;
+	    req->vendorCode = X_GLXvop_MakeCurrentReadSGI;
+	    req->drawable = draw;
+	    req->readable = read;
+	    req->context = gc_id;
+	    req->oldContextTag = gc_tag;
+	}
+    }
+
+    return _XReply(dpy, (xReply*) reply, 0, False);
+}
+
+
 /*
 ** Make a particular context current.
 ** NOTE: this is in this file so that it can access dummyContext.
 */
-Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
+static Bool MakeContextCurrent(Display *dpy, 
+			       GLXDrawable draw, GLXDrawable read,
+			       GLXContext gc)
 {
-    xGLXMakeCurrentReq *req;
     xGLXMakeCurrentReply reply;
     GLXContext oldGC;
     CARD8 opcode, oldOpcode;
-    Display *dpyTmp;
     Bool sentRequestToOldDpy = False;
     Bool bindReturnValue = True;
 
@@ -1118,6 +1186,7 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
     if (!opcode) {
 	return GL_FALSE;
     }
+
     /*
     ** Make sure that the new context has a nonzero ID.  In the request,
     ** a zero context ID is used only to mean that we bind to no current
@@ -1128,6 +1197,11 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
     }
 
     oldGC = __glXGetCurrentContext();
+    oldOpcode = (gc == oldGC) ? opcode : __glXSetupForCommand(dpy);
+    if (!oldOpcode) {
+	return GL_FALSE;
+    }
+
     if ((dpy != oldGC->currentDpy || (gc && gc->isDirect)) &&
 	!oldGC->isDirect && oldGC != &dummyContext) {
 	/*
@@ -1138,35 +1212,15 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
 	** unbind the previous context.
 	*/
 	sentRequestToOldDpy = True;
-	dpyTmp = dpy;
-
-	if (dpy != oldGC->currentDpy) {
-	    /*
-	    ** The GetReq macro uses "dpy", so we have to save and
-	    ** restore later.
-	    */
-	    dpy = oldGC->currentDpy;
-	    oldOpcode = __glXSetupForCommand(dpy);
-	    if (!oldOpcode) {
-		return GL_FALSE;
-	    }
-	} else {
-	    oldOpcode = opcode;
-	}
-	LockDisplay(dpy);
-	GetReq(GLXMakeCurrent,req);
-	req->reqType = oldOpcode;
-	req->glxCode = X_GLXMakeCurrent;
-	req->drawable = None;
-	req->context = None;
-	req->oldContextTag = oldGC->currentContextTag;
-	if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
+	if ( ! SendMakeCurrentRequest( oldGC->currentDpy, oldOpcode, None,
+				       oldGC->currentContextTag, None, None,
+				       &reply ) ) {
 	    /* The make current failed.  Just return GL_FALSE. */
 	    UnlockDisplay(dpy);
 	    SyncHandle();
 	    return GL_FALSE;
 	}
-	dpy = dpyTmp;
+
 	oldGC->currentContextTag = 0;
     }
     
@@ -1174,13 +1228,11 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
     /* Unbind the old direct rendering context */
     if (oldGC->isDirect) {
 	if (oldGC->driContext.private) {
-	    int will_rebind = (gc && gc->isDirect
-			       && draw == oldGC->currentDrawable);
-	    if (!(*oldGC->driContext.unbindContext)(oldGC->currentDpy,
-						    oldGC->screen,
-						    oldGC->currentDrawable,
-						    oldGC,
-						    will_rebind)) {
+	    if (!(*oldGC->driContext.unbindContext2)(oldGC->currentDpy,
+						     oldGC->screen,
+						     oldGC->currentDrawable,
+						     oldGC->currentReadable,
+						     oldGC)) {
 		/* The make current failed.  Just return GL_FALSE. */
 		return GL_FALSE;
 	    }
@@ -1192,21 +1244,18 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
     if (gc && gc->isDirect) {
 	if (gc->driContext.private) {
 	    bindReturnValue =
-		(*gc->driContext.bindContext)(dpy, gc->screen, draw, gc);
+		(*gc->driContext.bindContext2)(dpy, gc->screen, draw, read, gc);
 	}
     } else {
 #endif
         _glapi_check_multithread();
 	/* Send a glXMakeCurrent request to bind the new context. */
 	LockDisplay(dpy);
-	GetReq(GLXMakeCurrent,req);
-	req->reqType = opcode;
-	req->glxCode = X_GLXMakeCurrent;
-	req->drawable = draw;
-	req->context = gc ? gc->xid : None;
-	req->oldContextTag = oldGC->currentContextTag;
-	bindReturnValue = _XReply(dpy, (xReply*) &reply, 0, False);
-        UnlockDisplay(dpy);
+
+	bindReturnValue = SendMakeCurrentRequest( dpy, opcode, 
+						  gc ? gc->xid : None,
+						  oldGC->currentContextTag,
+						  draw, read, &reply );
 #ifdef GLX_DIRECT_RENDERING
     }
 #endif
@@ -1222,10 +1271,11 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
 	/* If the old context was direct rendering, then re-bind to it. */
 	if (oldGC->isDirect) {
 	    if (oldGC->driContext.private) {
-		if (!(*oldGC->driContext.bindContext)(oldGC->currentDpy,
-						      oldGC->screen,
-						      oldGC->currentDrawable,
-						      oldGC)) {
+		if (!(*oldGC->driContext.bindContext2)(oldGC->currentDpy,
+						       oldGC->screen,
+						       oldGC->currentDrawable,
+						       oldGC->currentReadable,
+						       oldGC)) {
 		    /*
 		    ** The request failed; this cannot happen with the
 		    ** current API.  If in the future the API is
@@ -1246,20 +1296,10 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
 	** drawable.
 	*/
 	if (sentRequestToOldDpy) {
-	    if (dpy != oldGC->currentDpy) {
-		dpy = oldGC->currentDpy;
-		oldOpcode = __glXSetupForCommand(dpy);
-	    } else {
-		oldOpcode = opcode;
-	    }
-	    LockDisplay(dpy);
-	    GetReq(GLXMakeCurrent,req);
-	    req->reqType = oldOpcode;
-	    req->glxCode = X_GLXMakeCurrent;
-	    req->drawable = oldGC->currentDrawable;
-	    req->context = oldGC->xid;
-	    req->oldContextTag = 0;
-	    if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
+	    if ( !SendMakeCurrentRequest( oldGC->currentDpy, oldOpcode,
+					  oldGC->xid, 0, 
+					  oldGC->currentDrawable,
+					  oldGC->currentReadable, &reply ) ) {
 		UnlockDisplay(dpy);
 		SyncHandle();
 		/*
@@ -1289,11 +1329,13 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
 	** NULL and not the dummy.
 	*/
 	gc->currentDrawable = draw;
+	gc->currentReadable = read;
     } else {
 	if (oldGC != &dummyContext) {
 	    /* Old current context is no longer current to anybody */
 	    oldGC->currentDpy = 0;
 	    oldGC->currentDrawable = None;
+	    oldGC->currentReadable = None;
 	    oldGC->currentContextTag = 0;
 
 	    if (oldGC->xid == None) {
@@ -1331,6 +1373,7 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
 #endif
 	    gc->currentDpy = dpy;
 	    gc->currentDrawable = draw;
+	    gc->currentReadable = read;
 #ifdef GLX_DIRECT_RENDERING
 	    if (gc->isDirect) reply.contextTag = -1;
 #endif
@@ -1345,6 +1388,23 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
     __glXUnlock();
     return GL_TRUE;
 }
+
+
+Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
+{
+    return MakeContextCurrent( dpy, draw, draw, gc );
+}
+
+Bool GLX_PREFIX(glXMakeCurrentReadSGI)(Display *dpy, GLXDrawable draw, GLXDrawable read, GLXContext gc)
+{
+    return MakeContextCurrent( dpy, draw, read, gc );
+}
+
+Bool GLX_PREFIX(glXMakeContextCurrent)(Display *dpy, GLXDrawable draw, GLXDrawable read, GLXContext gc)
+{
+    return MakeContextCurrent( dpy, draw, read, gc );
+}
+
 
 #ifdef DEBUG
 void __glXDumpDrawBuffer(__GLXcontext *ctx)

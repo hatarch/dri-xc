@@ -152,6 +152,69 @@ const char __glXGLClientExtensions[] =
 static const char __glXGLXClientVendorName[] = "SGI";
 static const char __glXGLXClientVersion[] = "1.2";
 
+static void * DriverCreateContextWrapper( __GLXscreenConfigs *psc,
+    Display *dpy, XVisualInfo *vis, void *shared, __DRIcontext *ctx,
+    __GLXFBConfig *fbconfig );
+
+static Bool dummyBindContext2( Display *dpy, int scrn,
+    GLXDrawable draw, GLXDrawable read, GLXContext gc );
+
+static Bool dummyUnbindContext2( Display *dpy, int scrn,
+    GLXDrawable draw, GLXDrawable read, GLXContext gc );
+
+/****************************************************************************/
+
+static Bool dummyBindContext2( Display *dpy, int scrn,
+			       GLXDrawable draw, GLXDrawable read,
+			       GLXContext gc )
+{
+    assert( draw == read );
+    return (*gc->driContext.bindContext)( dpy, scrn, draw, gc );
+}
+
+static Bool dummyUnbindContext2( Display *dpy, int scrn,
+				 GLXDrawable draw, GLXDrawable read,
+				 GLXContext gc )
+{
+    assert( draw == read );
+    return (*gc->driContext.unbindContext)( dpy, scrn, draw, gc, GL_FALSE );
+}
+
+
+/****************************************************************************/
+/**
+ * Wrap the call to the driver's \c createContext function.
+ *
+ * The \c createContext function is wrapped because not all drivers support
+ * the "new" \c unbindContext2 and \c bindContext2 interfaces.  libGL should
+ * not have to check to see which functions the driver supports.  Instead,
+ * if either function is not supported it is wrapped.  The wrappers test to
+ * make sure that both drawables are the same and pass control to the old
+ * interface.
+ */
+
+static void * DriverCreateContextWrapper( __GLXscreenConfigs *psc,
+					  Display *dpy, XVisualInfo *vis, void *shared,
+			    __DRIcontext *ctx, __GLXFBConfig *fbconfig )
+{
+    void * ctx_priv;
+
+    ctx_priv = (*psc->driScreen.createContext)(dpy, vis, shared, ctx,
+					       fbconfig);
+    if ( ctx_priv != NULL ) {
+	if ( ctx->unbindContext2 == NULL ) {
+	    ctx->unbindContext2 = dummyUnbindContext2;
+	}
+
+	if ( ctx->bindContext2 == NULL ) {
+	    ctx->bindContext2 = dummyBindContext2;
+	}
+    }
+    
+    return ctx_priv;
+}
+
+
 /****************************************************************************/
 /**
  * Get the __DRIdrawable for the drawable associated with a GLXContext
@@ -319,8 +382,8 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 		void *shared = (shareList ?
 				shareList->driContext.private : NULL);
 		gc->driContext.private =
-		    (*psc->driScreen.createContext)(dpy, vis, shared,
-						    &gc->driContext, NULL);
+		    DriverCreateContextWrapper( psc, dpy, vis, shared,
+						&gc->driContext, NULL );
 		if (gc->driContext.private) {
 		    gc->isDirect = GL_TRUE;
 		    gc->screen = vis->screen;
@@ -727,7 +790,7 @@ void GLX_PREFIX(glXSwapBuffers)(Display *dpy, GLXDrawable drawable)
     */
     gc = __glXGetCurrentContext();
     if ((gc != NULL) && (dpy == gc->currentDpy) && 
-	(drawable == gc->currentDrawable)) {
+ 	((drawable == gc->currentDrawable) || (drawable == gc->currentReadable)) ) {
 	tag = gc->currentContextTag;
     } else {
 	tag = 0;
@@ -1698,9 +1761,8 @@ GLXContext GLX_PREFIX(glXCreateNewContext)(Display *dpy, GLXFBConfig config, int
 	    void *shared = (shareList ?
 			    shareList->driContext.private : NULL);
 	    gc->driContext.private =
-		(*psc->driScreen.createContext)(dpy, NULL, shared,
-						&gc->driContext,
-						fbconfig);
+		DriverCreateContextWrapper( psc, dpy, NULL, shared,
+					    &gc->driContext, fbconfig );
 	    if (gc->driContext.private) {
 		gc->isDirect = GL_TRUE;
 		gc->screen = fbconfig->screen;
@@ -1780,10 +1842,10 @@ void GLX_PREFIX(glXDestroyWindow)(Display *dpy, GLXWindow window)
 }
 
 
-GLXDrawable glXGetCurrentReadDrawable(void)
+GLXDrawable GLX_PREFIX(glXGetCurrentReadDrawable)(void)
 {
     GLXContext gc = __glXGetCurrentContext();
-    return gc->currentDrawable;
+    return gc->currentReadable;
 }
 
 
@@ -1856,16 +1918,6 @@ XVisualInfo *GLX_PREFIX(glXGetVisualFromFBConfig)(Display *dpy, GLXFBConfig conf
 }
 
 
-Bool GLX_PREFIX(glXMakeContextCurrent)(Display *dpy, GLXDrawable draw, GLXDrawable read, GLXContext ctx)
-{
-    (void) dpy;
-    (void) draw;
-    (void) read;
-    (void) ctx;
-    return 0;
-}
-
-
 int GLX_PREFIX(glXQueryContext)(Display *dpy, GLXContext ctx, int attribute, int *value)
 {
     (void) dpy;
@@ -1896,19 +1948,10 @@ void GLX_PREFIX(glXSelectEvent)(Display *dpy, GLXDrawable drawable, unsigned lon
 /*
 ** GLX_SGI_make_current_read
 */
-Bool GLX_PREFIX(glXMakeCurrentReadSGI)(Display *dpy, GLXDrawable draw, GLXDrawable read, GLXContext ctx)
-{
-   (void) dpy;
-   (void) draw;
-   (void) read;
-   (void) ctx;
-   return False;
-}
-
-GLXDrawable glXGetCurrentReadDrawableSGI(void)
+GLXDrawable GLX_PREFIX(glXGetCurrentReadDrawableSGI)(void)
 {
     GLXContext gc = __glXGetCurrentContext();
-    return gc->currentDrawable;
+    return gc->currentReadable;
 }
 
 
@@ -2299,9 +2342,8 @@ GLXContext GLX_PREFIX(glXCreateContextWithConfigSGIX)(Display *dpy, GLXFBConfigS
 		void *shared = (shareList ?
 				shareList->driContext.private : NULL);
 		gc->driContext.private =
-		    (*psc->driScreen.createContext)(dpy, NULL, shared,
-						    &gc->driContext,
-						    fbconfig);
+		    DriverCreateContextWrapper( psc, dpy, NULL, shared,
+						&gc->driContext, fbconfig );
 		if (gc->driContext.private) {
 		    gc->isDirect = GL_TRUE;
 		    gc->screen = fbconfig->screen;
@@ -3218,8 +3260,9 @@ int __glXGetInternalVersion(void)
      *            GLX_MESA_swap_frame_usage, GLX_OML_swap_method,
      *            GLX_{ARB,SGIS}_multisample, and
      *            GLX_SGIX_visual_select_group.
+     * 20030606 - Added support for GLX_SGI_make_current_read.
      */
-    return 20030317;
+    return 20030606;
 }
 
 

@@ -181,8 +181,6 @@ struct __DRIcontextRec {
 
     /*
     ** Method to bind a DRI drawable to a DRI graphics context.
-    ** XXX in the future, also pass a 'read' GLXDrawable for
-    ** glXMakeCurrentReadSGI() and GLX 1.3's glXMakeContextCurrent().
     */
     Bool (*bindContext)(Display *dpy, int scrn, GLXDrawable draw,
 			GLXContext gc);
@@ -199,6 +197,22 @@ struct __DRIcontextRec {
     ** screen used to create this context.  Never dereferenced in libGL.
     */
     void *private;
+
+    /*
+    ** Added with internal API version "20030606".
+    **
+    ** Method to bind a DRI drawable to a DRI graphics context.
+    */
+    Bool (*bindContext2)(Display *dpy, int scrn, GLXDrawable draw,
+			 GLXDrawable read, GLXContext gc);
+
+    /*
+    ** Added with internal API version "20030606".
+    **
+    ** Method to unbind a DRI drawable to a DRI graphics context.
+    */
+    Bool (*unbindContext2)(Display *dpy, int scrn, GLXDrawable draw,
+			   GLXDrawable read, GLXContext gc);
 };
 
 /*
@@ -492,7 +506,7 @@ struct __GLXcontextRec {
 
     /*
     ** The current drawable for this context.  Will be None if this
-    ** context is not current to any drawable.
+    ** context is not current to any drawable.  currentReadable is below.
     */
     GLXDrawable currentDrawable;
 
@@ -532,6 +546,14 @@ struct __GLXcontextRec {
     ** Added with internal API version "20030317".
     */
     GLXFBConfigID  fbconfigID;
+
+    /*
+    ** Added with internal API version "20030606".
+    ** 
+    ** The current read-drawable for this context.  Will be None if this
+    ** context is not current to any drawable.
+    */
+    GLXDrawable currentReadable;
 };
 
 #define __glXSetError(gc,code) \

@@ -98,7 +98,7 @@ static struct {
    { GLX(OML_swap_method),             VER(0,0), Y, N, N, N },
    { GLX(OML_sync_control),            VER(0,0), Y, N, N, Y },
    { GLX(SGI_cushion),                 VER(0,0), N, N, N, N },
-   { GLX(SGI_make_current_read),       VER(1,3), N, N, N, N },
+   { GLX(SGI_make_current_read),       VER(1,3), Y, N, N, N },
    { GLX(SGI_swap_control),            VER(0,0), Y, N, N, N },
    { GLX(SGI_video_sync),              VER(0,0), Y, N, N, Y },
    { GLX(SGIS_blended_overlay),        VER(0,0), N, N, N, N },
@@ -466,6 +466,18 @@ __glXGetUsableExtensions( const char * server_string,
 
    __glXExtensionsCtr();
    __glXProcessServerString( server_string, server_support );
+
+
+   /* This is a hack.  Some servers support GLX 1.3 but don't export
+    * SGI_make_current_read.  This libGL supports SGI_make_current_read but
+    * doesn't have full GLX 1.3 support.  Until GLX 1.3 is fully supported
+    * this hack is done to export the functionality to applications.
+    */
+
+   if ( minor_version >= 3 ) {
+      SET_BIT( server_support, SGI_make_current_read_bit );
+   }
+
 
    /* An extension is supported if the client-side (i.e., libGL) supports
     * it and the "server" supports it.  In this case that means that either

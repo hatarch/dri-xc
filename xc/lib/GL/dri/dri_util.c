@@ -260,8 +260,8 @@ static void __driGarbageCollectDrawables(void *drawHash)
  * \param dpy the display handle.
  * \param scrn the screen number.
  * \param draw drawable.
+ * \param read Current reading drawable.
  * \param gc context.
- * \param will_rebind not used.
  *
  * \return GL_TRUE on success, or GL_FALSE on failure.
  * 
@@ -270,25 +270,27 @@ static void __driGarbageCollectDrawables(void *drawHash)
  * __DRIdrawablePrivateRec::refcount which must be non-zero for a successful
  * return.
  * 
- * While casting the opaque private pointers associated with the parameters into their
- * respective real types it also assures they are not null. 
+ * While casting the opaque private pointers associated with the parameters
+ * into their respective real types it also assures they are not null. 
  */
-static Bool driUnbindContext(Display *dpy, int scrn,
-                             GLXDrawable draw, GLXContext gc,
-                             int will_rebind)
+static Bool driUnbindContext2(Display *dpy, int scrn,
+			      GLXDrawable draw, GLXDrawable read,
+			      GLXContext gc)
 {
     __DRIscreen *pDRIScreen;
     __DRIdrawable *pdraw;
+    __DRIdrawable *pread;
     __DRIcontextPrivate *pcp;
     __DRIscreenPrivate *psp;
     __DRIdrawablePrivate *pdp;
+    __DRIdrawablePrivate *prp;
 
     /*
     ** Assume error checking is done properly in glXMakeCurrent before
-    ** calling driUnbindContext.
+    ** calling driUnbindContext2.
     */
 
-    if (gc == NULL || draw == None) {
+    if (gc == NULL || draw == None || read == None) {
 	/* ERROR!!! */
 	return GL_FALSE;
     }
@@ -310,15 +312,36 @@ static Bool driUnbindContext(Display *dpy, int scrn,
     }
     pdp = (__DRIdrawablePrivate *)pdraw->private;
 
+    pread = __driFindDrawable(psp->drawHash, read);
+    if (!pread) {
+	/* ERROR!!! */
+	return GL_FALSE;
+    }
+    prp = (__DRIdrawablePrivate *)pread->private;
+
 
     /* Let driver unbind drawable from context */
     (*psp->DriverAPI.UnbindContext)(pcp);
 
+
     if (pdp->refcount == 0) {
 	/* ERROR!!! */
 	return GL_FALSE;
-    } else if (--pdp->refcount == 0) {
+    }
+
+    pdp->refcount--;
+
+    if (prp != pdp) {
+        if (prp->refcount == 0) {
+	    /* ERROR!!! */
+	    return GL_FALSE;
+	}
+
+	prp->refcount--;
+    }
+
 #if 0
+    if (pdp->refcount == 0) {
 	/*
 	** NOT_DONE: When a drawable is unbound from one direct
 	** rendering context and then bound to another, we do not want
@@ -342,8 +365,8 @@ static Bool driUnbindContext(Display *dpy, int scrn,
 	__driRemoveDrawable(psp->drawHash, pdraw);
 	(*pdraw->destroyDrawable)(dpy, pdraw->private);
 	Xfree(pdraw);
-#endif
     }
+#endif
 
     /* XXX this is disabled so that if we call SwapBuffers on an unbound
      * window we can determine the last context bound to the window and
@@ -463,6 +486,9 @@ static Bool driBindContext2(Display *dpy, int scrn,
     pcp->driDrawablePriv = pdp;
     pdp->driContextPriv = pcp;
     pdp->refcount++;
+    if ( pdp != prp ) {
+	prp->refcount++;
+    }
 
     /*
     ** Now that we have a context associated with this drawable, we can
@@ -488,6 +514,18 @@ static Bool driBindContext(Display *dpy, int scrn,
                            GLXDrawable draw, GLXContext gc)
 {
     return driBindContext2(dpy, scrn, draw, draw, gc);
+}
+
+
+/*
+ * Simply call bind with the same GLXDrawable for the read and draw buffers.
+ */
+static Bool driUnbindContext(Display *dpy, int scrn,
+                             GLXDrawable draw, GLXContext gc,
+                             int will_rebind)
+{
+   (void) will_rebind;
+   return driUnbindContext2( dpy, scrn, draw, draw, gc );
 }
 
 /*@}*/
@@ -922,6 +960,10 @@ static void *driCreateContext(Display *dpy, XVisualInfo *vis,
     pctx->destroyContext = driDestroyContext;
     pctx->bindContext    = driBindContext;
     pctx->unbindContext  = driUnbindContext;
+    if ( driCompareGLXAPIVersion( 20030606 ) >= 0 ) {
+        pctx->bindContext2   = driBindContext2;
+        pctx->unbindContext2 = driUnbindContext2;
+    }
 
     __driGarbageCollectDrawables(pcp->driScreenPriv->drawHash);
 
