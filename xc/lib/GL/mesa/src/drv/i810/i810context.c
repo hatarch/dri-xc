@@ -126,7 +126,6 @@ static void i810InitExtensions( GLcontext *ctx )
 extern const struct gl_pipeline_stage _i810_render_stage;
 
 static const struct gl_pipeline_stage *i810_pipeline[] = {
-   &_tnl_update_material_stage, 
    &_tnl_vertex_transform_stage, 
    &_tnl_normal_transform_stage, 
    &_tnl_lighting_stage,	
@@ -210,6 +209,10 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    _tnl_destroy_pipeline( ctx );
    _tnl_install_pipeline( ctx, i810_pipeline );
 
+   /* Configure swrast to match hardware characteristics:
+    */
+   _swrast_allow_pixel_fog( ctx, GL_FALSE );
+   _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
    /* Dri stuff
     */

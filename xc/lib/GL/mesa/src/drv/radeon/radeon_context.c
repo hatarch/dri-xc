@@ -211,7 +211,6 @@ static void radeonInitExtensions( GLcontext *ctx )
 extern const struct gl_pipeline_stage _radeon_render_stage;
 
 static const struct gl_pipeline_stage *radeon_pipeline[] = {
-   &_tnl_update_material_stage, 
    &_tnl_vertex_transform_stage, 
    &_tnl_normal_transform_stage, 
    &_tnl_lighting_stage,	
