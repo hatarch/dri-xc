@@ -101,7 +101,7 @@ DRIScreenInit(
     DRIScreenPrivPtr 	pDRIPriv;
     drmContextPtr       reserved;
     int                 reserved_count;
-    int		     i;
+    int	                i, fd, drmWasAvailable;
 
     if (DRIGeneration != serverGeneration) {
 	if ((DRIScreenPrivIndex = AllocateScreenPrivateIndex()) < 0)
@@ -109,26 +109,34 @@ DRIScreenInit(
 	DRIGeneration = serverGeneration;
     }
 
-    if (!drmAvailable()) {
-	return FALSE;
+    drmWasAvailable = drmAvailable();
+
+    /* Note that drmOpen will try to load the kernel module, if needed. */
+    fd = drmOpen(pDRIInfo->drmDriverName, NULL);
+    if (fd < 0) {
+        /* failed to open DRM */
+        pScreen->devPrivates[DRIScreenPrivIndex].ptr = 0;
+        return FALSE;
     }
 
-    if (!(pDRIPriv = (DRIScreenPrivPtr)xalloc(sizeof(DRIScreenPrivRec)))) {
-	return FALSE;
+    if (!drmWasAvailable) {
+       /* drmOpen loaded the kernel module, print a message to say so */
+       DRIDrvMsg(pScreen->myNum, X_INFO,
+                 "[drm] loaded kernel module \"%s\"\n",
+                 pDRIInfo->drmDriverName);
     }
-    pScreen->devPrivates[DRIScreenPrivIndex].ptr = (pointer)pDRIPriv;
 
+    pDRIPriv = (DRIScreenPrivPtr) xalloc(sizeof(DRIScreenPrivRec));
+    if (!pDRIPriv) {
+        pScreen->devPrivates[DRIScreenPrivIndex].ptr = 0;
+        return FALSE;
+    }
+
+    pScreen->devPrivates[DRIScreenPrivIndex].ptr = (pointer) pDRIPriv;
+    pDRIPriv->drmFD = fd;
     pDRIPriv->directRenderingSupport = TRUE;
     pDRIPriv->pDriverInfo = pDRIInfo;
     pDRIPriv->nrWindows = 0;
-
-    /* setup device independent direct rendering memory maps */
-
-    if ((pDRIPriv->drmFD = drmOpen(pDRIPriv->pDriverInfo->drmDriverName,
-				   NULL)) < 0) {
-	pDRIPriv->directRenderingSupport = FALSE;
-	return FALSE;
-    }
 
     if (drmSetBusid(pDRIPriv->drmFD, pDRIPriv->pDriverInfo->busIdString) < 0) {
 	pDRIPriv->directRenderingSupport = FALSE;
