@@ -268,6 +268,11 @@ void _mesa_set_enable( GLcontext *ctx, GLenum cap, GLboolean state )
       FLUSH_VERTICES(ctx, _NEW_LIGHT);
       ctx->Light.Enabled = state;
 
+      if (ctx->Light.Enabled && ctx->Light.Model.TwoSide)
+	 ctx->_TriangleCaps |= DD_TRI_LIGHT_TWOSIDE;
+      else
+	 ctx->_TriangleCaps &= ~DD_TRI_LIGHT_TWOSIDE;
+
       if ((ctx->Light.Enabled &&
 	   ctx->Light.Model.ColorControl==GL_SEPARATE_SPECULAR_COLOR)
 	  || ctx->Fog.ColorSumEnabled)

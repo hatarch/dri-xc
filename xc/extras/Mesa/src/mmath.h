@@ -168,8 +168,8 @@ extern float gl_sqrt(float x);
  */
 #define NORMALIZE_3FV( V )			\
 do {						\
-   GLdouble len = LEN_SQUARED_3FV(V);		\
-   if (len > 1e-50) {				\
+   GLfloat len = LEN_SQUARED_3FV(V);		\
+   if (len) {				\
       len = 1.0 / GL_SQRT(len);			\
       V[0] = (GLfloat) (V[0] * len);		\
       V[1] = (GLfloat) (V[1] * len);		\
