@@ -56,10 +56,14 @@
 
 
 #include "utils.h"
+#include "vblank.h"
+#include "glxextensions.h"
+
 #ifndef MGA_DEBUG
 int MGA_DEBUG = 0;
 #endif
 
+static int get_MSC( __DRIscreenPrivate * priv, int64_t * count );
 
 static GLboolean
 mgaInitDriver(__DRIscreenPrivate *sPriv)
@@ -274,6 +278,15 @@ static const struct dri_debug_control debug_control[] =
     { NULL,    0 }
 };
 
+
+static int
+get_ust_nop( int64_t * ust )
+{
+   *ust = 1;
+   return 0;
+}
+
+
 static GLboolean
 mgaCreateContext( const __GLcontextModes *mesaVis,
                   __DRIcontextPrivate *driContextPriv,
@@ -455,6 +468,14 @@ mgaCreateContext( const __GLcontextModes *mesaVis,
    MGA_DEBUG = driParseDebugString( getenv( "MGA_DEBUG" ),
 				    debug_control );
 #endif
+
+   mmesa->vblank_flags = (mmesa->mgaScreen->irq == 0)
+       ? VBLANK_FLAG_NO_IRQ : driGetDefaultVBlankFlags();
+
+   mmesa->get_ust = (PFNGLXGETUSTPROC) glXGetProcAddress( "__glXGetUST" );
+   if ( mmesa->get_ust == NULL ) {
+      mmesa->get_ust = get_ust_nop;
+   }
 
    return GL_TRUE;
 }
@@ -646,7 +667,12 @@ static const struct __DriverAPIRec mgaAPI = {
    mgaMakeCurrent,
    mgaUnbindContext,
    mgaOpenFullScreen,
-   mgaCloseFullScreen
+   mgaCloseFullScreen,
+
+   .GetMSC = get_MSC,
+   .WaitForMSC = driWaitForMSC32,
+   .WaitForSBC = NULL,
+   .SwapBuffersMSC = NULL
 };
 
 
@@ -665,5 +691,41 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 }
 
 
+/* This function is called by libGL.so as soon as libGL.so is loaded.
+ * This is where we'd register new extension functions with the dispatcher.
+ */
+void
+__driRegisterExtensions( void )
+{
+   PFNGLXENABLEEXTENSIONPROC glx_enable_extension;
 
+
+   if ( driCompareGLXAPIVersion( 20030317 ) >= 0 ) {
+      glx_enable_extension = (PFNGLXENABLEEXTENSIONPROC)
+	  glXGetProcAddress( "__glXEnableExtension" );
+
+      if ( glx_enable_extension != NULL ) {
+	 glx_enable_extension( "GLX_SGI_swap_control", GL_FALSE );
+	 glx_enable_extension( "GLX_MESA_swap_control", GL_FALSE );
+      }
+   }
+}
+
+static int
+get_MSC( __DRIscreenPrivate * priv, int64_t * count )
+{
+   drmVBlank vbl;
+   int ret;
+
+
+   /* Don't wait for anything.  Just get the current frame count. */
+
+   vbl.request.type = DRM_VBLANK_ABSOLUTE;
+   vbl.request.sequence = 0;
+
+   ret = drmWaitVBlank( priv->fd, &vbl );
+   *count = vbl.reply.sequence;
+
+   return ret;
+}
 #endif

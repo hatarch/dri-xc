@@ -48,18 +48,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "radeon_macros.h"  /* for INREG() */
 
-#undef usleep
-#include <unistd.h>  /* for usleep() */
+#include "vblank.h"
 
 #define RADEON_TIMEOUT             512
 #define RADEON_IDLE_RETRY           16
 
-
-static void do_usleep( int nr, const char *caller )
-{
-   if (0) fprintf(stderr, "usleep %d in %s\n", nr, caller );
-   if (1) usleep( nr );
-}
 
 static void radeonWaitForIdle( radeonContextPtr rmesa );
 
@@ -477,7 +470,7 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
    UNLOCK_HARDWARE( rmesa );
 
    if (ret) {
-      fprintf(stderr, "drmRadeonCmdBuffer: %d\n", ret);
+      fprintf(stderr, "drmRadeonCmdBuffer: %d (exiting)\n", ret);
       exit(ret);
    }
 }
@@ -733,7 +726,7 @@ static void radeonWaitForFrameCompletion( radeonContextPtr rmesa )
       while (radeonGetLastFrame (rmesa) < sarea->last_frame) {
 	 UNLOCK_HARDWARE( rmesa ); 
 	 if (rmesa->do_usleeps) 
-	    do_usleep(1, __FUNCTION__); 
+	    DO_USLEEP( 1 );
 	 LOCK_HARDWARE( rmesa ); 
       }
    }
@@ -745,6 +738,8 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
 {
    radeonContextPtr rmesa;
    GLint nbox, i, ret;
+   GLboolean   missed_target;
+   int64_t     ust;
 
    assert(dPriv);
    assert(dPriv->driContextPriv);
@@ -757,15 +752,15 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
    }
 
    RADEON_FIREVERTICES( rmesa );
-
    LOCK_HARDWARE( rmesa );
-
 
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
     */
    radeonWaitForFrameCompletion( rmesa );
-   radeonWaitForVBlank( rmesa );
+   UNLOCK_HARDWARE( rmesa );
+   driWaitForVBlank( & rmesa->vbl_seq, rmesa->vblank_flags, & missed_target );
+   LOCK_HARDWARE( rmesa );
 
    nbox = rmesa->dri.drawable->numClipRects; /* must be in locked region */
 
@@ -791,12 +786,21 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
    }
 
    UNLOCK_HARDWARE( rmesa );
+   rmesa->swap_count++;
+   (*rmesa->get_ust)( & ust );
+   if ( missed_target ) {
+      rmesa->swap_missed_count++;
+      rmesa->swap_missed_ust = ust - rmesa->swap_ust;
+   }
+
+   rmesa->swap_ust = ust;
 }
 
 void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
 {
    radeonContextPtr rmesa;
    GLint ret;
+   GLboolean   missed_target;
 
    assert(dPriv);
    assert(dPriv->driContextPriv);
@@ -826,7 +830,13 @@ void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
     * request at a time.
     */
    radeonWaitForFrameCompletion( rmesa );
-   radeonWaitForVBlank( rmesa );
+   UNLOCK_HARDWARE( rmesa );
+   driWaitForVBlank( & rmesa->vbl_seq, rmesa->vblank_flags, & missed_target );
+   if ( missed_target ) {
+      rmesa->swap_missed_count++;
+      (void) (*rmesa->get_ust)( & rmesa->swap_missed_ust );
+   }
+   LOCK_HARDWARE( rmesa );
 
    ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_FLIP );
 
@@ -836,6 +846,9 @@ void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
       fprintf( stderr, "DRM_RADEON_FLIP: return = %d\n", ret );
       exit( 1 );
    }
+
+   rmesa->swap_count++;
+   (void) (*rmesa->get_ust)( & rmesa->swap_ust );
 
    if ( rmesa->sarea->pfCurrentPage == 1 ) {
 	 rmesa->state.color.drawOffset = rmesa->radeonScreen->frontOffset;
@@ -947,7 +960,7 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       if ( rmesa->do_usleeps ) {
 	 UNLOCK_HARDWARE( rmesa );
-	 do_usleep(1, __FUNCTION__);
+	 DO_USLEEP( 1 );
 	 LOCK_HARDWARE( rmesa );
       }
    }
@@ -1046,46 +1059,11 @@ void radeonWaitForIdleLocked( radeonContextPtr rmesa )
 
 static void radeonWaitForIdle( radeonContextPtr rmesa )
 {
-    LOCK_HARDWARE(rmesa);
-    radeonWaitForIdleLocked( rmesa );
-    UNLOCK_HARDWARE(rmesa);
+   LOCK_HARDWARE(rmesa);
+   radeonWaitForIdleLocked( rmesa );
+   UNLOCK_HARDWARE(rmesa);
 }
 
-
-void radeonWaitForVBlank( radeonContextPtr rmesa )
-{
-    drmVBlank vbl;
-    int ret;
-
-    if ( !rmesa->radeonScreen->irq )
-	return;
-
-    if ( getenv("LIBGL_SYNC_REFRESH") ) {
-	/* Wait for until the next vertical blank */
-	vbl.request.type = DRM_VBLANK_RELATIVE;
-	vbl.request.sequence = 1;
-    } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
-	/* Wait for at least one vertical blank since the last call */
-	vbl.request.type = DRM_VBLANK_ABSOLUTE;
-	vbl.request.sequence = rmesa->vbl_seq + 1;
-    } else {
-	return;
-    }
-
-    UNLOCK_HARDWARE( rmesa );
-
-    if ((ret = drmWaitVBlank( rmesa->dri.fd, &vbl ))) {
-	fprintf(stderr, "%s: drmWaitVBlank returned %d, IRQs don't seem to be"
-		" working correctly.\nTry running with LIBGL_THROTTLE_REFRESH"
-		" and LIBL_SYNC_REFRESH unset.\n", __FUNCTION__, ret);
-	exit(1);
-    } else if (RADEON_DEBUG & DEBUG_IOCTL)
-	fprintf(stderr, "%s: drmWaitVBlank returned %d\n", __FUNCTION__, ret);
-
-    rmesa->vbl_seq = vbl.reply.sequence;
-
-    LOCK_HARDWARE( rmesa );
-}
 
 void radeonFlush( GLcontext *ctx )
 {

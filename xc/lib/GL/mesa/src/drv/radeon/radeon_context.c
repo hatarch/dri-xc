@@ -66,6 +66,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define DRIVER_DATE	"20021125"
 
+#include "vblank.h"
 #include "utils.h"
 #ifndef RADEON_DEBUG
 int RADEON_DEBUG = (0);
@@ -214,6 +215,15 @@ static const struct dri_debug_control debug_control[] =
     { "san",   DEBUG_SANITY },
     { NULL,    0 }
 };
+
+
+static int
+get_ust_nop( int64_t * ust )
+{
+   *ust = 1;
+   return 0;
+}
+
 
 /* Create the device specific context.
  */
@@ -383,7 +393,15 @@ radeonCreateContext( const __GLcontextModes *glVisual,
    rmesa->do_irqs = (rmesa->radeonScreen->irq && !getenv("RADEON_NO_IRQS"));
 
    rmesa->do_usleeps = !getenv("RADEON_NO_USLEEPS");
-   
+
+   rmesa->vblank_flags = (rmesa->do_irqs)
+       ? driGetDefaultVBlankFlags() : VBLANK_FLAG_NO_IRQ;
+
+   rmesa->get_ust = (PFNGLXGETUSTPROC) glXGetProcAddress( "__glXGetUST" );
+   if ( rmesa->get_ust == NULL ) {
+      rmesa->get_ust = get_ust_nop;
+   }
+
 #if DO_DEBUG
    RADEON_DEBUG = driParseDebugString( getenv( "RADEON_DEBUG" ),
 				       debug_control );

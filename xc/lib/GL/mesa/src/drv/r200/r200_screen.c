@@ -45,6 +45,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_ioctl.h"
 
 #include "utils.h"
+#include "vblank.h"
+
+#include "glxextensions.h"
 
 #if 1
 /* Including xf86PciInfo.h introduces a bunch of errors...
@@ -62,6 +65,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #endif
 
 static r200ScreenPtr __r200Screen;
+
+static int get_MSC( __DRIscreenPrivate * priv, int64_t * count );
+static int getSwapInfo( __DRIdrawablePrivate *dPriv, __DRIswapInfo * sInfo );
 
 /* Create the device specific screen private data struct.
  */
@@ -81,10 +87,6 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 		       __FUNCTION__);
       return NULL;
    }
-
-   /* Check if kernel module is new enough to support cube maps */
-   screen->drmSupportsCubeMaps = (sPriv->drmMajor * 100 
-				  + sPriv->drmMinor >= 107);
 
    switch ( dri_priv->deviceID ) {
    case PCI_CHIP_R200_QD:
@@ -141,9 +143,8 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 	    fprintf(stderr, "drmR200GetParam (RADEON_PARAM_AGP_BASE): %d\n", ret);
 	    return NULL;
 	 }
-      }
 
-      if (sPriv->drmMinor >= 6) {
+
 	 gp.param = RADEON_PARAM_IRQ_NR;
 	 gp.value = &screen->irq;
 
@@ -154,8 +155,10 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ_NR): %d\n", ret);
 	    return NULL;
 	 }
-      }
 
+	 /* Check if kernel module is new enough to support cube maps */
+	 screen->drmSupportsCubeMaps = (sPriv->drmMinor >= 7);
+      }
    }
 
    screen->mmio.handle = dri_priv->registerHandle;
@@ -343,7 +346,13 @@ static struct __DriverAPIRec r200API = {
    r200MakeCurrent,
    r200UnbindContext,
    r200OpenCloseFullScreen,
-   r200OpenCloseFullScreen
+   r200OpenCloseFullScreen,
+
+   .GetSwapInfo = getSwapInfo,
+   .GetMSC = get_MSC,
+   .WaitForMSC = driWaitForMSC32,
+   .WaitForSBC = NULL,
+   .SwapBuffersMSC = NULL
 };
 
 
@@ -371,39 +380,119 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 void
 __driRegisterExtensions( void )
 {
-   /* dlopen ourself */
-   void *dll = dlopen(NULL, RTLD_GLOBAL);
-   if (dll) {
-      typedef void *(*registerFunc)(const char *funcName, void *funcAddr);
-      typedef void (*registerString)(const char *extName);
+   PFNGLXENABLEEXTENSIONPROC glx_enable_extension;
+   typedef void *(*registerFunc)(const char *funcName, void *funcAddr);
+   registerFunc regFunc;
 
-      /* Get pointers to libGL's __glXRegisterGLXFunction
-       * and __glXRegisterGLXExtensionString, if they exist.
-       */
-      registerFunc regFunc = (registerFunc) dlsym(dll, "__glXRegisterGLXFunction");
-      registerString regString = (registerString) dlsym(dll, "__glXRegisterGLXExtensionString");
 
-      if (regFunc) {
-         /* register our GLX extensions with libGL */
-         void *p;
-         p = regFunc("glXAllocateMemoryNV", (void *) r200AllocateMemoryNV);
-         if (p)
-            ;  /* XXX already registered - what to do, wrap? */
+   if ( driCompareGLXAPIVersion( 20030317 ) >= 0 ) {
+      glx_enable_extension = (PFNGLXENABLEEXTENSIONPROC)
+	  glXGetProcAddress( "__glXEnableExtension" );
 
-         p = regFunc("glXFreeMemoryNV", (void *) r200FreeMemoryNV);
-         if (p)
-            ;  /* XXX already registered - what to do, wrap? */
+      if ( glx_enable_extension != NULL ) {
+	 glx_enable_extension( "GLX_SGI_swap_control", GL_FALSE );
+	 glx_enable_extension( "GLX_SGI_video_sync", GL_FALSE );
+	 glx_enable_extension( "GLX_MESA_swap_control", GL_FALSE );
 
-         p = regFunc("glXGetAGPOffsetMESA", (void *) r200GetAGPOffset);
-         if (p)
-            ;  /* XXX already registered - what to do, wrap? */
+
+	 /* Get pointers to libGL's __glXRegisterGLXFunction
+	  * and __glXRegisterGLXExtensionString, if they exist.
+	  */
+	 regFunc = (registerFunc) glXGetProcAddress( "__glXRegisterGLXFunction" );
+
+	 if (regFunc) {
+	    /* register our GLX extensions with libGL */
+	    void *p;
+	    p = regFunc("glXAllocateMemoryNV", (void *) r200AllocateMemoryNV);
+	    if (p)
+		;  /* XXX already registered - what to do, wrap? */
+
+	    p = regFunc("glXFreeMemoryNV", (void *) r200FreeMemoryNV);
+	    if (p)
+		;  /* XXX already registered - what to do, wrap? */
+
+	    p = regFunc("glXGetAGPOffsetMESA", (void *) r200GetAGPOffset);
+	    if (p)
+		;  /* XXX already registered - what to do, wrap? */
+
+	    glx_enable_extension( "GLX_NV_vertex_array_range", GL_TRUE );
+	    glx_enable_extension( "GLX_MESA_agp_offset", GL_TRUE );
+	 }
       }
-
-      if (regString) {
-         regString("GLX_NV_vertex_array_range");
-         regString("GLX_MESA_agp_offset");
-      }
-
-      dlclose(dll);
    }
+}
+
+
+
+
+/**
+ * Get the current MSC.
+ * 
+ * Stores the 64-bit count of vertical refreshes since some (arbitrary)
+ * point in time in \c count.  Unless the value wraps around, which it
+ * may, it will never decrease.
+ * 
+ * \param priv   Pointer to the private screen structure.
+ * \param count  Storage to hold the MSC.
+ * \return       Zero is returned on success.  A negative errno value
+ *               is returned on failure.
+ */
+static int
+get_MSC( __DRIscreenPrivate * priv, int64_t * count )
+{
+   drmRadeonGetParam gp;
+   int   frame;
+   int   ret;
+
+   if ( priv->drmMinor >= 4 ) {
+      gp.param = RADEON_PARAM_LAST_FRAME;
+      gp.value = &frame;
+      ret = drmCommandWriteRead( priv->fd, DRM_RADEON_GETPARAM, 
+				 &gp, sizeof(gp) );
+   }
+   else {
+      ret = -EINVAL;
+   }
+
+#if 0
+   if ( ret == -EINVAL ) {
+      unsigned char *RADEONMMIO = rmesa->radeonScreen->mmio.map;
+
+      frame = INREG( RADEON_LAST_FRAME_REG );
+      ret = 0;
+   } 
+#endif
+
+   if ( ret == 0 ) {
+      *count = frame;
+   }
+   
+   return ret;
+}
+
+
+/**
+ * Get information about previous buffer swaps.
+ */
+static int
+getSwapInfo( __DRIdrawablePrivate *dPriv, __DRIswapInfo * sInfo )
+{
+   r200ContextPtr  rmesa;
+
+   if ( (dPriv == NULL) || (dPriv->driContextPriv == NULL)
+	|| (dPriv->driContextPriv->driverPrivate == NULL)
+	|| (sInfo == NULL) ) {
+      return -1;
+   }
+
+   rmesa = (r200ContextPtr) dPriv->driContextPriv->driverPrivate;
+   sInfo->swap_count = rmesa->swap_count;
+   sInfo->swap_ust = rmesa->swap_ust;
+   sInfo->swap_missed_count = rmesa->swap_missed_count;
+
+   sInfo->swap_missed_usage = (sInfo->swap_missed_count != 0)
+       ? driCalculateSwapUsage( dPriv, 0, rmesa->swap_missed_ust )
+       : 0.0;
+
+   return 0;
 }

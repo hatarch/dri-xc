@@ -68,6 +68,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define DRIVER_DATE	"20021125"
 
+#include "vblank.h"
 #include "utils.h"
 #ifndef R200_DEBUG
 int R200_DEBUG = (0);
@@ -223,6 +224,15 @@ static const struct dri_debug_control debug_control[] =
     { "mem",   DEBUG_MEMORY },
     { NULL,    0 }
 };
+
+
+static int
+get_ust_nop( int64_t * ust )
+{
+   *ust = 1;
+   return 0;
+}
+
 
 /* Create the device specific context.
  */
@@ -389,10 +399,18 @@ GLboolean r200CreateContext( const __GLcontextModes *glVisual,
 
 
    rmesa->do_usleeps = !getenv("R200_NO_USLEEPS");
+
+   rmesa->vblank_flags = (rmesa->do_irqs) 
+       ? driGetDefaultVBlankFlags() : VBLANK_FLAG_NO_IRQ;
+
    rmesa->prefer_agp_client_texturing = 
       (getenv("R200_AGP_CLIENT_TEXTURES") != 0);
    
-   
+   rmesa->get_ust = (PFNGLXGETUSTPROC) glXGetProcAddress( "__glXGetUST" );
+   if ( rmesa->get_ust == NULL ) {
+      rmesa->get_ust = get_ust_nop;
+   }
+
 #if DO_DEBUG
    R200_DEBUG  = driParseDebugString( getenv( "R200_DEBUG" ),
 				      debug_control );

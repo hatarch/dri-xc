@@ -47,18 +47,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_sanity.h"
 #include "radeon_reg.h"
 
-#include <unistd.h>  /* for usleep() */
+#include "vblank.h"
 
 
 #define R200_TIMEOUT             512
 #define R200_IDLE_RETRY           16
 
-
-static void do_usleep( int nr, const char *caller )
-{
-   if (1) fprintf(stderr, "usleep %d in %s\n", nr, caller );
-   if (1) usleep( nr );
-}
 
 static void r200WaitForIdle( r200ContextPtr rmesa );
 
@@ -212,7 +206,7 @@ void r200RefillCurrentDmaRegion( r200ContextPtr rmesa )
 
       if (rmesa->do_usleeps) {
 	 UNLOCK_HARDWARE( rmesa );
-	 do_usleep(1, __FUNCTION__);
+	 DO_USLEEP( 1 );
 	 LOCK_HARDWARE( rmesa );
       }
    }
@@ -299,6 +293,8 @@ void r200AllocDmaRegion( r200ContextPtr rmesa,
    rmesa->dma.current.ptr += bytes; /* bug - if alignment > 7 */
    rmesa->dma.current.start = 
       rmesa->dma.current.ptr = (rmesa->dma.current.ptr + 0x7) & ~0x7;  
+
+   assert( rmesa->dma.current.ptr <= rmesa->dma.current.end );
 }
 
 void r200AllocDmaRegionVerts( r200ContextPtr rmesa, 
@@ -390,7 +386,7 @@ static void r200WaitForFrameCompletion( r200ContextPtr rmesa )
       while (r200GetLastFrame (rmesa) < sarea->last_frame) {
 	 UNLOCK_HARDWARE( rmesa ); 
 	 if (rmesa->do_usleeps) 
-	    do_usleep(1, __FUNCTION__); 
+	    DO_USLEEP( 1 );
 	 LOCK_HARDWARE( rmesa ); 
       }
    }
@@ -404,6 +400,8 @@ void r200CopyBuffer( const __DRIdrawablePrivate *dPriv )
 {
    r200ContextPtr rmesa;
    GLint nbox, i, ret;
+   GLboolean   missed_target;
+   int64_t     ust;
 
    assert(dPriv);
    assert(dPriv->driContextPriv);
@@ -424,8 +422,9 @@ void r200CopyBuffer( const __DRIdrawablePrivate *dPriv )
     * request at a time.
     */
    r200WaitForFrameCompletion( rmesa );
-
-   r200WaitForVBlank( rmesa );
+   UNLOCK_HARDWARE( rmesa );
+   driWaitForVBlank( & rmesa->vbl_seq, rmesa->vblank_flags, & missed_target );
+   LOCK_HARDWARE( rmesa );
 
    nbox = rmesa->dri.drawable->numClipRects; /* must be in locked region */
 
@@ -452,12 +451,22 @@ void r200CopyBuffer( const __DRIdrawablePrivate *dPriv )
 
    UNLOCK_HARDWARE( rmesa );
    rmesa->lost_context = 1;
+
+   rmesa->swap_count++;
+   (*rmesa->get_ust)( & ust );
+   if ( missed_target ) {
+      rmesa->swap_missed_count++;
+      rmesa->swap_missed_ust = ust - rmesa->swap_ust;
+   }
+
+   rmesa->swap_ust = ust;
 }
 
 void r200PageFlip( const __DRIdrawablePrivate *dPriv )
 {
    r200ContextPtr rmesa;
    GLint ret;
+   GLboolean   missed_target;
 
    assert(dPriv);
    assert(dPriv->driContextPriv);
@@ -492,7 +501,13 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
     * request at a time.
     */
    r200WaitForFrameCompletion( rmesa );
-   r200WaitForVBlank( rmesa );
+   UNLOCK_HARDWARE( rmesa );
+   driWaitForVBlank( & rmesa->vbl_seq, rmesa->vblank_flags, & missed_target );
+   if ( missed_target ) {
+      rmesa->swap_missed_count++;
+      (void) (*rmesa->get_ust)( & rmesa->swap_missed_ust );
+   }
+   LOCK_HARDWARE( rmesa );
 
    ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_FLIP );
 
@@ -502,6 +517,9 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
       fprintf( stderr, "DRM_RADEON_FLIP: return = %d\n", ret );
       exit( 1 );
    }
+
+   rmesa->swap_count++;
+   (void) (*rmesa->get_ust)( & rmesa->swap_ust );
 
    if ( rmesa->sarea->pfCurrentPage == 1 ) {
 	 rmesa->state.color.drawOffset = rmesa->r200Screen->frontOffset;
@@ -607,7 +625,7 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       
       if (rmesa->do_usleeps) {
 	 UNLOCK_HARDWARE( rmesa );
-	 do_usleep(1, __FUNCTION__);
+	 DO_USLEEP( 1 );
 	 LOCK_HARDWARE( rmesa );
       }
    }
@@ -692,7 +710,7 @@ void r200WaitForIdleLocked( r200ContextPtr rmesa )
     do {
        ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_CP_IDLE);
        if (ret) 
-	  do_usleep( 1, __FUNCTION__ );
+	  DO_USLEEP( 1 );
     } while (ret && ++i < 100);
     
     if ( ret < 0 ) {
@@ -702,6 +720,7 @@ void r200WaitForIdleLocked( r200ContextPtr rmesa )
     }
 }
 
+
 static void r200WaitForIdle( r200ContextPtr rmesa )
 {
    LOCK_HARDWARE(rmesa);
@@ -709,41 +728,6 @@ static void r200WaitForIdle( r200ContextPtr rmesa )
    UNLOCK_HARDWARE(rmesa);
 }
 
-
-void r200WaitForVBlank( r200ContextPtr rmesa )
-{
-    drmVBlank vbl;
-    int ret;
-
-    if ( !rmesa->r200Screen->irq )
-	return;
-
-    if ( getenv("LIBGL_SYNC_REFRESH") ) {
-	/* Wait for until the next vertical blank */
-	vbl.request.type = DRM_VBLANK_RELATIVE;
-	vbl.request.sequence = 1;
-    } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
-	/* Wait for at least one vertical blank since the last call */
-	vbl.request.type = DRM_VBLANK_ABSOLUTE;
-	vbl.request.sequence = rmesa->vbl_seq + 1;
-    } else {
-	return;
-    }
-
-    UNLOCK_HARDWARE( rmesa );
-
-    if ((ret = drmWaitVBlank( rmesa->dri.fd, &vbl ))) {
-	fprintf(stderr, "%s: drmWaitVBlank returned %d, IRQs don't seem to be"
-		" working correctly.\nTry running with LIBGL_THROTTLE_REFRESH"
-		" and LIBL_SYNC_REFRESH unset.\n", __FUNCTION__, ret);
-	exit(1);
-    } else if (R200_DEBUG & DEBUG_IOCTL)
-	fprintf(stderr, "%s: drmWaitVBlank returned %d\n", __FUNCTION__, ret);
-
-    rmesa->vbl_seq = vbl.reply.sequence;
-
-    LOCK_HARDWARE( rmesa );
-}
 
 void r200Flush( GLcontext *ctx )
 {

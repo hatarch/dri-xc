@@ -44,6 +44,7 @@ struct radeon_context;
 typedef struct radeon_context radeonContextRec;
 typedef struct radeon_context *radeonContextPtr;
 
+#include <stdint.h>
 #include "mtypes.h"
 #include "macros.h"
 #include "radeon_lock.h"
@@ -146,7 +147,6 @@ struct radeon_tex_obj {
 
    GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
-   GLuint pp_txformat_x;
    GLuint pp_txoffset;		        /* Image location in texmem.
 					   All cube faces follow. */
    GLuint pp_txsize;		        /* npot only */
@@ -743,6 +743,15 @@ struct radeon_context {
    /* VBI
     */
    GLuint vbl_seq;
+   GLuint vblank_flags;
+
+   uint64_t swap_ust;
+   uint64_t swap_missed_ust;
+
+   GLuint swap_count;
+   GLuint swap_missed_count;
+
+   PFNGLXGETUSTPROC get_ust;
 
    /* radeon_tcl.c
     */
