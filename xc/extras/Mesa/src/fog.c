@@ -426,4 +426,3 @@ _mesa_fog_ci_pixels( const GLcontext *ctx,
          return;
    }
 }
-
