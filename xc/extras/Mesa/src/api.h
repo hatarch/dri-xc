@@ -23,7 +23,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/extras/Mesa/src/api.h,v 1.1 1999/12/14 01:31:19 robin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/api.h,v 1.4 1999/06/27 14:07:26 dawes Exp $ */
 
 
 
@@ -100,10 +100,10 @@ do {									\
 
 
 #if !defined(CTX_ARG)
-  #define CTX_ARG 
-  #define CTX_VOID
-  #define CTX_PRM
-  #define CTX_VPRM
+#define CTX_ARG 
+#define CTX_VOID
+#define CTX_PRM
+#define CTX_VPRM
 #endif
 
 /*

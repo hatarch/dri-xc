@@ -25,7 +25,7 @@
  */
 
 
-/* $XFree86: xc/extras/Mesa/src/dlist.c,v 1.1 1999/12/14 01:31:28 robin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/dlist.c,v 1.3 1999/04/04 00:20:22 dawes Exp $ */
 
 #ifdef PC_HEADER
 #include "all.h"

@@ -668,6 +668,7 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
     CARD8 opcode, oldOpcode;
     Display *dpyTmp;
     Bool sentRequestToOldDpy = False;
+    Bool bindReturnValue = True;
 
     opcode = __glXSetupForCommand(dpy);
     if (!opcode) {
@@ -683,61 +684,68 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
     }
 
     oldGC = __glXGetCurrentContext();
-    if (dpy != oldGC->currentDpy && oldGC != &dummyContext) {
+    if ((dpy != oldGC->currentDpy || (gc && gc->isDirect)) &&
+	!oldGC->isDirect && oldGC != &dummyContext) {
 	/*
-	** We are switching from one dpy to another, and have to send a
-	** request to the previous dpy to unbind the previous context.
+	** We are either switching from one dpy to another and have to
+	** send a request to the previous dpy to unbind the previous
+	** context, or we are switching away from a indirect context to
+	** a direct context and have to send a request to the dpy to
+	** unbind the previous context.
 	*/
 	sentRequestToOldDpy = True;
+	dpyTmp = dpy;
 
-#ifdef GLX_DIRECT_RENDERING
-	/* Unbind the old direct rendering context */
-	if (oldGC->isDirect) {
-	    if (oldGC->driContext.private) {
-		/* NOT_DONE: check the return value */
-		(*oldGC->driContext.unbindContext)(oldGC->currentDpy,
-						   oldGC->screen,
-						   oldGC->currentDrawable,
-						   oldGC);
-	    }
-	} else {
-#endif
+	if (dpy != oldGC->currentDpy) {
 	    /*
 	    ** The GetReq macro uses "dpy", so we have to save and
 	    ** restore later.
 	    */
-	    dpyTmp = dpy;
 	    dpy = oldGC->currentDpy;
 	    oldOpcode = __glXSetupForCommand(dpy);
 	    if (!oldOpcode) {
 		return GL_FALSE;
 	    }
-	    LockDisplay(dpy);
-	    GetReq(GLXMakeCurrent,req);
-	    req->reqType = oldOpcode;
-	    req->glxCode = X_GLXMakeCurrent;
-	    req->drawable = None;
-	    req->context = None;
-	    req->oldContextTag = oldGC->currentContextTag;
-	    if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
-		/* The make current failed.  Just return GL_FALSE. */
-		UnlockDisplay(dpy);
-		SyncHandle();
-		return GL_FALSE;
-	    }
-	    oldGC->currentContextTag = 0;
-	    dpy = dpyTmp;
-#ifdef GLX_DIRECT_RENDERING
+	} else {
+	    oldOpcode = opcode;
 	}
-#endif
+	LockDisplay(dpy);
+	GetReq(GLXMakeCurrent,req);
+	req->reqType = oldOpcode;
+	req->glxCode = X_GLXMakeCurrent;
+	req->drawable = None;
+	req->context = None;
+	req->oldContextTag = oldGC->currentContextTag;
+	if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
+	    /* The make current failed.  Just return GL_FALSE. */
+	    UnlockDisplay(dpy);
+	    SyncHandle();
+	    return GL_FALSE;
+	}
+	dpy = dpyTmp;
+	oldGC->currentContextTag = 0;
     }
     
 #ifdef GLX_DIRECT_RENDERING
+    /* Unbind the old direct rendering context */
+    if (oldGC->isDirect) {
+	if (oldGC->driContext.private) {
+	    if (!(*oldGC->driContext.unbindContext)(oldGC->currentDpy,
+						    oldGC->screen,
+						    oldGC->currentDrawable,
+						    oldGC)) {
+		/* The make current failed.  Just return GL_FALSE. */
+		return GL_FALSE;
+	    }
+	}
+	oldGC->currentContextTag = 0;
+    }
+
     /* Bind the direct rendering context to the drawable */
     if (gc && gc->isDirect) {
 	if (gc->driContext.private) {
-	    /* NOT_DONE: check the return value */
-	    (*gc->driContext.bindContext)(dpy, gc->screen, draw, gc);
+	    bindReturnValue =
+		(*gc->driContext.bindContext)(dpy, gc->screen, draw, gc);
 	}
     } else {
 #endif
@@ -749,63 +757,75 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
 	req->drawable = draw;
 	req->context = gc ? gc->xid : None;
 	req->oldContextTag = oldGC->currentContextTag;
-	if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
-
-	    /* The make current failed. */
-	    UnlockDisplay(dpy);
-	    SyncHandle();
-	    /*
-	    ** If we had just sent a request to a previous dpy, we have
-	    ** to undo that request (because if a command fails, it
-	    ** should act like a no-op) by making current to the
-	    ** previous context and drawable.
-	    */
-	    if (sentRequestToOldDpy) {
-#ifdef GLX_DIRECT_RENDERING
-		/* Re-bind the old direct rendering context */
-		if (oldGC->isDirect) {
-		    if (oldGC->driContext.private) {
-			/* NOT_DONE: check the return value */
-			(*oldGC->driContext.bindContext)
-			    (oldGC->currentDpy,
-			     oldGC->screen,
-			     oldGC->currentDrawable,
-			     oldGC);
-		    }
-		} else {
-#endif
-		    dpy = oldGC->currentDpy;
-		    oldOpcode = __glXSetupForCommand(dpy);
-		    LockDisplay(dpy);
-		    GetReq(GLXMakeCurrent,req);
-		    req->reqType = oldOpcode;
-		    req->glxCode = X_GLXMakeCurrent;
-		    req->drawable = oldGC->currentDrawable;
-		    req->context = oldGC->xid;
-		    req->oldContextTag = 0;
-		    if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
-			UnlockDisplay(dpy);
-			SyncHandle();
-			/*
-			** The request failed; this cannot happen with
-			** the current API.  If in the future the API is
-			** extended to allow context sharing between
-			** clients, then this may fail (because another
-			** client may have grabbed the context); in that
-			** case, we cannot undo the previous request,
-			** and cannot adhere to the "no-op" behavior.
-			*/
-		    }
-		    oldGC->currentContextTag = reply.contextTag;
-#ifdef GLX_DIRECT_RENDERING
-		}
-#endif
-	    }
-	    return GL_FALSE;
-	}
+	bindReturnValue = _XReply(dpy, (xReply*) &reply, 0, False);
 #ifdef GLX_DIRECT_RENDERING
     }
 #endif
+
+    if (!bindReturnValue) {
+	/* The make current failed. */
+	if (!gc->isDirect) {
+	    UnlockDisplay(dpy);
+	    SyncHandle();
+	}
+
+#ifdef GLX_DIRECT_RENDERING
+	/* If the old context was direct rendering, then re-bind to it. */
+	if (oldGC->isDirect) {
+	    if (oldGC->driContext.private) {
+		if (!(*oldGC->driContext.bindContext)(oldGC->currentDpy,
+						      oldGC->screen,
+						      oldGC->currentDrawable,
+						      oldGC)) {
+		    /*
+		    ** The request failed; this cannot happen with the
+		    ** current API.  If in the future the API is
+		    ** extended to allow context sharing between
+		    ** clients, then this may fail (because another
+		    ** client may have grabbed the context); in that
+		    ** case, we cannot undo the previous request, and
+		    ** cannot adhere to the "no-op" behavior.
+		    */
+		}
+	    }
+	} else
+#endif
+	/*
+	** If we had just sent a request to a previous dpy, we have to
+	** undo that request (because if a command fails, it should act
+	** like a no-op) by making current to the previous context and
+	** drawable.
+	*/
+	if (sentRequestToOldDpy) {
+	    if (dpy != oldGC->currentDpy) {
+		dpy = oldGC->currentDpy;
+		oldOpcode = __glXSetupForCommand(dpy);
+	    } else {
+		oldOpcode = opcode;
+	    }
+	    LockDisplay(dpy);
+	    GetReq(GLXMakeCurrent,req);
+	    req->reqType = oldOpcode;
+	    req->glxCode = X_GLXMakeCurrent;
+	    req->drawable = oldGC->currentDrawable;
+	    req->context = oldGC->xid;
+	    req->oldContextTag = 0;
+	    if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
+		UnlockDisplay(dpy);
+		SyncHandle();
+		/*
+		** The request failed; this cannot happen with the
+		** current API.  If in the future the API is extended to
+		** allow context sharing between clients, then this may
+		** fail (because another client may have grabbed the
+		** context); in that case, we cannot undo the previous
+		** request, and cannot adhere to the "no-op" behavior.
+		*/
+	    }
+	    oldGC->currentContextTag = reply.contextTag;
+	}
+	return GL_FALSE;
+    }
 
     /* Update our notion of what is current */
     __glXLock();
@@ -820,24 +840,16 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
     } else {
 	if (oldGC != &dummyContext) {
 	    /* Old current context is no longer current to anybody */
-
-#ifdef GLX_DIRECT_RENDERING
-	    /* Unbind the old direct rendering context */
-	    if (oldGC->isDirect) {
-		if (oldGC->driContext.private) {
-		    /* NOT_DONE: check the return value */
-		    (*oldGC->driContext.unbindContext)(dpy, oldGC->screen,
-						       oldGC->currentDrawable,
-						       oldGC);
-		}
-	    }
-#endif
-
 	    oldGC->currentDpy = 0;
 	    oldGC->currentDrawable = None;
 	    oldGC->currentContextTag = 0;
 
 	    if (oldGC->xid == None) {
+		/* 
+		** We are switching away from a context that was
+		** previously destroyed, so we need to free the memory
+		** for the old handle.
+		*/
 #ifdef GLX_DIRECT_RENDERING
 		/* Destroy the old direct rendering context */
 		if (oldGC->isDirect) {
@@ -848,10 +860,6 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
 		    }
 		}
 #endif
-		/*
-		** Free memory for old handle if we are switching away
-		** from a context that was destroyed.
-		*/
 		__glXFreeContext(oldGC);
 	    }
 	}
@@ -859,6 +867,9 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
 	    __glXSetCurrentContext(gc);
 	    gc->currentDpy = dpy;
 	    gc->currentDrawable = draw;
+#ifdef GLX_DIRECT_RENDERING
+	    if (gc->isDirect) reply.contextTag = -1;
+#endif
 	    gc->currentContextTag = reply.contextTag;
 	} else {
 	    __glXSetCurrentContext(&dummyContext);

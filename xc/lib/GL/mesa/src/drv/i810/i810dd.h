@@ -22,8 +22,6 @@
  *
  */
 
-/* $Id$ */
-
 #ifndef I810DD_INC
 #define I810DD_INC
 

@@ -25,7 +25,7 @@
  */
 
 
-/* $XFree86: xc/extras/Mesa/src/get.c,v 1.1 1999/12/14 01:31:34 robin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/get.c,v 1.3 1999/04/04 00:20:25 dawes Exp $ */
 
 #ifdef PC_HEADER
 #include "all.h"
@@ -3770,7 +3770,7 @@ const GLubyte *gl_GetString( GLcontext *ctx, GLenum name )
 {
    static char result[1000];
    static char *vendor = "Brian Paul";
-   static char *version = "1.2 Mesa 3.1 beta";
+   static char *version = "1.2 Mesa 3.1";
 
    ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH_WITH_RETVAL(ctx, "glGetString", 0);
 

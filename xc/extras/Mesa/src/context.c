@@ -25,7 +25,7 @@
  */
 
 
-/* $XFree86: xc/extras/Mesa/src/context.c,v 1.1 1999/12/14 01:31:24 robin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/context.c,v 1.4 1999/04/04 00:20:21 dawes Exp $ */
 
 /*
  * If multi-threading is enabled (-DTHREADS) then each thread has it's

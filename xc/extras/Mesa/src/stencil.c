@@ -25,7 +25,7 @@
  */
 
 
-/* $XFree86: xc/extras/Mesa/src/stencil.c,v 1.1 1999/12/14 01:31:51 robin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/stencil.c,v 1.3 1999/04/04 00:20:32 dawes Exp $ */
 
 #ifdef PC_HEADER
 #include "all.h"

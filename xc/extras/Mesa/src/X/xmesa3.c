@@ -33,7 +33,7 @@
  * It should be fairly easy to write new special-purpose point, line or
  * triangle functions and hook them into this module.
  */
-/* $XFree86: xc/extras/Mesa/src/X/xmesa3.c,v 1.1 1999/12/14 01:32:12 robin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/X/xmesa3.c,v 1.2 1999/03/14 03:21:02 dawes Exp $ */
 
 struct timespec;  /* this silences a compiler warning on several systems */
 struct itimerspec;

@@ -25,7 +25,7 @@
  */
 
 
-/* $XFree86: xc/extras/Mesa/src/glmisc.h,v 1.1 1999/12/14 01:31:35 robin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/glmisc.h,v 1.1 1999/03/14 03:20:45 dawes Exp $ */
 
 #ifndef GLMISC_H
 #define GLMISC_H

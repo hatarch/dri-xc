@@ -110,6 +110,9 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
    pI810->SysMem.Start = 0;
    pI810->SysMem.Size = pages * 4096;
    pI810->SysMem.End = pages * 4096;
+
+   pI810->SavedSysMem = pI810->SysMem;
+
    pScrn->videoRam = pages * 4;
 
    return TRUE;
@@ -149,48 +152,28 @@ unsigned long I810LocalToPhysical( ScrnInfoPtr pScrn, unsigned long local )
    return gart_pg_inf.physical + (local & 4095);
 }
 
-/* Tortured process to get aligned, contiguous memory ranges out of
- * XF4.0's allocrator.
- */
-int I810AllocAligned( ScreenPtr pScreen, I810MemRange *mem,
-		      int size, int alignment )
+
+int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size )
 {
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  I810Ptr pI810 = I810PTR(pScrn);
-  int width = pScrn->displayWidth * pI810->cpp;
-  int alloc_sz = size + alignment;
-  unsigned int raw;
+   if (size > pool->Size) return 0;
 
-  if (alloc_sz < width)
-     mem->Fbarea = xf86AllocateOffscreenArea(pScreen, 
-					     alloc_sz, 
-					     1,
-					     0,0,0,0);
-  else
-     mem->Fbarea = xf86AllocateOffscreenArea(pScreen, 
-					     pScrn->displayWidth,
-					     alloc_sz/width+1,
-					     0,0,0,0);
-  if (mem->Fbarea == NULL)
-     return 0;
-
-  raw = mem->Start = ((mem->Fbarea->box.x1 + 
-		 pScrn->displayWidth * mem->Fbarea->box.y1) * 
-		pI810->cpp);
-  mem->Start = (mem->Start + (alignment-1)) & ~(alignment-1);
-  mem->Size = size;
-  mem->End = mem->Start + size;
-
-  
-  fprintf(stderr, "alloc aligned( 0x%x 0x%x ) --> 0x%lx (raw 0x%x)\n",
-	  size, alignment, mem->Start, raw );
-
-  return mem->Start;
+   pool->Size -= size;
+   result->Size = size;
+   result->Start = pool->Start;
+   result->End = pool->Start += size;
+   return 1;
 }
 
 
+int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size )
+{
+   if (size > pool->Size) return 0;
 
-
-
+   pool->Size -= size;
+   result->Size = size;
+   result->End = pool->End;
+   result->Start = pool->End -= size;
+   return 1;
+}
 
 

@@ -367,9 +367,7 @@ extern const char *gl_prim_name[];
 
 #define EDGEFLAG_TRI( i2, i1, i, pv, parity)	\
 do {						\
-  GLuint e1=i1, e0=i;				\
-  if (parity) { GLuint t=e1; e1=e0; e0=t; }	\
-  eflag[i2] = eflag[e1] = 1; eflag[e0] = 2;	\
+  eflag[i2] = eflag[i1] = 1; eflag[i] = 2;	\
 } while (0)
 
 #define EDGEFLAG_QUAD( i3, i2, i1, i, pv)		\
@@ -450,7 +448,7 @@ do {							\
     GLuint vlist[VB_SIZE];			\
     GLubyte *eflag = VB->EdgeFlagPtr->data;    	\
     GLuint *stipplecounter = &VB->ctx->StippleCounter; \
-    (void) vlist; (void) eflag;
+    (void) vlist; (void) eflag; (void) stipplecounter;
 
 #define TAG(x) x##_cull
 #define INIT(x)  FLUSH_PRIM(x)
@@ -489,7 +487,7 @@ do {						\
     GLcontext *ctx = VB->ctx;			\
     GLubyte *eflag = VB->EdgeFlagPtr->data;	\
     GLuint *stipplecounter = &VB->ctx->StippleCounter; \
-    (void) eflag;
+    (void) eflag; (void) stipplecounter;
 
 #define INIT(x)  FLUSH_PRIM(x);
 #define RESET_STIPPLE *stipplecounter = 0
@@ -508,9 +506,9 @@ do {						\
 
 #define RENDER_TRI( i2, i1, i, pv, parity)	\
 do {						\
-  GLuint e1=i1, e0=i;				\
-  if (parity) { GLuint t=e1; e1=e0; e0=t; }	\
-  gl_render_clipped_triangle2(ctx,i2,e1,e0,pv);	\
+  GLuint e2=i2, e1=i1;				\
+  if (parity) { GLuint t=e2; e2=e1; e1=t; }	\
+  gl_render_clipped_triangle2(ctx,e2,e1,i,pv);	\
 } while (0)
 
 #define RENDER_QUAD( i3, i2, i1, i, pv)		\
@@ -527,7 +525,7 @@ do {						\
     GLcontext *ctx = VB->ctx;			\
     GLubyte *eflag = VB->EdgeFlagPtr->data;	\
     GLuint *stipplecounter = &VB->ctx->StippleCounter; \
-    (void) eflag;
+    (void) eflag; (void) stipplecounter;
 
 #define INIT(x)  FLUSH_PRIM(x);
 #define TAG(x) x##_clipped

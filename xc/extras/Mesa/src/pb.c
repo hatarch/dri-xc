@@ -38,7 +38,7 @@
  * maximize the number of pixels processed inside loops and to minimize
  * the number of function calls.
  */
-/* $XFree86: xc/extras/Mesa/src/pb.c,v 1.1 1999/12/14 01:31:42 robin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/pb.c,v 1.3 1999/04/04 00:20:28 dawes Exp $ */
 
 
 #ifdef PC_HEADER

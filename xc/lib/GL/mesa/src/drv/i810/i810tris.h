@@ -1,4 +1,3 @@
-/* $Id$ */
 /*
  * GLX Hardware Device Driver for Intel i810
  * Copyright (C) 1999 Keith Whitwell
