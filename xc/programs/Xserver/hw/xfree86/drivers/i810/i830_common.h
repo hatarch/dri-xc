@@ -174,7 +174,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define I830_TEXREG_TM0S2	3
 #define I830_TEXREG_TM0S3	4
 #define I830_TEXREG_TM0S4	5
-#define I830_TEXREG_NOP0	6	/* noop */
+#define I830_TEXREG_CUBE	6
 #define I830_TEXREG_NOP1	7	/* noop */
 #define I830_TEXREG_NOP2	8	/* noop */
 #define __I830_TEXREG_MCS	9	/* GFX_OP_MAP_COORD_SETS -- shared */
@@ -202,6 +202,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define DRM_I830_IRQ_WAIT                 0x0b
 #define DRM_I830_GETPARAM                 0x0c
 #define DRM_I830_SETPARAM                 0x0d
+#define DRM_I830_GETBUF2                  0x0e
+#define DRM_I830_VERTEX2                  0x0f
 
 #endif /* _I830_DEFINES_ */
 
@@ -282,6 +284,7 @@ typedef struct drm_i830_setparam {
 } drmI830SetParam;
 
 #define I830_SETPARAM_USE_MI_BATCHBUFFER_START  1
+#define I830_SETPARAM_PERF_BOXES                2
 
 
 
