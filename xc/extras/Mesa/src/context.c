@@ -43,6 +43,7 @@
 #include "fog.h"
 #include "get.h"
 #include "glapi.h"
+#include "glapinoop.h"
 #include "hash.h"
 #include "light.h"
 #include "lines.h"
@@ -85,7 +86,7 @@
 
 #if !defined(THREADS)
 
-struct immediate *CURRENT_INPUT = NULL;
+struct immediate *_mesa_CurrentInput = NULL;
 
 #endif
 
@@ -450,11 +451,20 @@ static void one_time_init( void )
       gl_init_vbrender();
       gl_init_vbxform();
       gl_init_vertices();
-      alreadyCalled = GL_TRUE;
-   }
+
+      if (getenv("MESA_DEBUG")) {
+         _glapi_noop_enable_warnings(GL_TRUE);
+      }
+      else {
+         _glapi_noop_enable_warnings(GL_FALSE);
+      }
+
 #if defined(DEBUG) && defined(__DATE__) && defined(__TIME__)
    fprintf(stderr, "Mesa DEBUG build %s %s\n", __DATE__, __TIME__);
 #endif
+
+      alreadyCalled = GL_TRUE;
+   }
 }
 
 
@@ -472,9 +482,9 @@ static struct gl_shared_state *alloc_shared_state( void )
    if (!ss)
       return NULL;
 
-   ss->DisplayList = NewHashTable();
+   ss->DisplayList = _mesa_NewHashTable();
 
-   ss->TexObjects = NewHashTable();
+   ss->TexObjects = _mesa_NewHashTable();
 
    /* Default Texture objects */
    outOfMemory = GL_FALSE;
@@ -490,9 +500,9 @@ static struct gl_shared_state *alloc_shared_state( void )
    if (!ss->DisplayList || !ss->TexObjects || outOfMemory) {
       /* Ran out of memory at some point.  Free everything and return NULL */
       if (ss->DisplayList)
-         DeleteHashTable(ss->DisplayList);
+         _mesa_DeleteHashTable(ss->DisplayList);
       if (ss->TexObjects)
-         DeleteHashTable(ss->TexObjects);
+         _mesa_DeleteHashTable(ss->TexObjects);
       if (ss->DefaultD[1])
          gl_free_texture_object(ss, ss->DefaultD[1]);
       if (ss->DefaultD[2])
@@ -515,7 +525,7 @@ static void free_shared_state( GLcontext *ctx, struct gl_shared_state *ss )
 {
    /* Free display lists */
    while (1) {
-      GLuint list = HashFirstEntry(ss->DisplayList);
+      GLuint list = _mesa_HashFirstEntry(ss->DisplayList);
       if (list) {
          gl_destroy_list(ctx, list);
       }
@@ -523,7 +533,7 @@ static void free_shared_state( GLcontext *ctx, struct gl_shared_state *ss )
          break;
       }
    }
-   DeleteHashTable(ss->DisplayList);
+   _mesa_DeleteHashTable(ss->DisplayList);
 
    /* Free texture objects */
    while (ss->TexObjectList)
@@ -533,7 +543,7 @@ static void free_shared_state( GLcontext *ctx, struct gl_shared_state *ss )
       /* this function removes from linked list too! */
       gl_free_texture_object(ss, ss->TexObjectList);
    }
-   DeleteHashTable(ss->TexObjects);
+   _mesa_DeleteHashTable(ss->TexObjects);
 
    FREE(ss);
 }
@@ -1610,7 +1620,7 @@ void gl_make_current2( GLcontext *newCtx, GLframebuffer *drawBuffer,
                        GLframebuffer *readBuffer )
 {
 #if 0
-   GLcontext *oldCtx = gl_get_current_context();
+   GLcontext *oldCtx = gl_get_context();
 
    /* Flush the old context
     */
@@ -1632,7 +1642,7 @@ void gl_make_current2( GLcontext *newCtx, GLframebuffer *drawBuffer,
     */
    _glapi_check_multithread();
 
-   _glapi_set_current_context((void *) newCtx);
+   _glapi_set_context((void *) newCtx);
    ASSERT(gl_get_current_context() == newCtx);
    if (newCtx) {
       SET_IMMEDIATE(newCtx, newCtx->input);
@@ -1687,7 +1697,7 @@ void gl_make_current2( GLcontext *newCtx, GLframebuffer *drawBuffer,
  */
 GLcontext *gl_get_current_context( void )
 {
-   return (GLcontext *) _glapi_get_current_context();
+   return (GLcontext *) _glapi_get_context();
 }
 
 

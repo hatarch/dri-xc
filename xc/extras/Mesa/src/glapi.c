@@ -32,6 +32,12 @@
  * There are functions to set/get the current dispatch table for the
  * current thread and to manage registration/dispatch of dynamically
  * added extension functions.
+ *
+ * It's intended that this file and the other glapi*.[ch] files are
+ * flexible enough to be reused in several places:  XFree86, DRI-
+ * based libGL.so, and perhaps the SGI SI.
+ *
+ * There are no dependencies on Mesa in this code.
  */
 
 
@@ -43,19 +49,19 @@
 #include "glapinoop.h"
 #include "glapioffsets.h"
 #include "glapitable.h"
-
+#if defined(THREADS)
+#include "glthread.h"
+#endif
 
 
 /* This is used when thread safety is disabled */
 struct _glapi_table *_glapi_Dispatch = &__glapi_noop_table;
 
 /* Used when thread safety disabled */
-void *_glapi_CurrentContext = NULL;
+void *_glapi_Context = NULL;
 
 
 #if defined(THREADS)
-
-#include "glthread.h"
 
 /* Flag to indicate whether thread-safe dispatch is enabled */
 static GLboolean ThreadSafe = GL_FALSE;
@@ -121,16 +127,16 @@ _glapi_check_multithread(void)
  * void from the real context pointer type.
  */
 void
-_glapi_set_current_context(void *context)
+_glapi_set_context(void *context)
 {
 #if defined(THREADS)
    _glthread_SetTSD(&ContextTSD, context, context_thread_init);
    if (ThreadSafe)
-      _glapi_CurrentContext = NULL;
+      _glapi_Context = NULL;
    else
-      _glapi_CurrentContext = context;
+      _glapi_Context = context;
 #else
-   _glapi_CurrentContext = context;
+   _glapi_Context = context;
 #endif
 }
 
@@ -142,17 +148,17 @@ _glapi_set_current_context(void *context)
  * void to the real context pointer type.
  */
 void *
-_glapi_get_current_context(void)
+_glapi_get_context(void)
 {
 #if defined(THREADS)
    if (ThreadSafe) {
       return _glthread_GetTSD(&ContextTSD);
    }
    else {
-      return _glapi_CurrentContext;
+      return _glapi_Context;
    }
 #else
-   return _glapi_CurrentContext;
+   return _glapi_Context;
 #endif
 }
 
@@ -224,12 +230,11 @@ _glapi_get_dispatch_table_size(void)
 
 /*
  * Get API dispatcher version string.
- * XXX this isn't well defined yet.
  */
 const char *
 _glapi_get_version(void)
 {
-   return "1.2";
+   return "20000128";  /* YYYYMMDD */
 }
 
 
@@ -490,67 +495,6 @@ _glapi_check_table(const struct _glapi_table *table)
    }
 #endif
 }
-
-
-/**********************************************************************
- * Generate the GL entrypoint functions here.
- */
-
-#define KEYWORD1
-#define KEYWORD2 GLAPIENTRY
-#if defined(USE_X86_ASM) && !defined(__WIN32__) && !defined(XF86DRI)
-#define NAME(func) _glapi_fallback_##func
-#elif defined(USE_MGL_NAMESPACE)
-#define NAME(func)  mgl##func
-#else
-#define NAME(func)  gl##func
-#endif
-
-#ifdef DEBUG
-
-#include <stdio.h>
-
-static int
-trace(void)
-{
-   static int trace = -1;
-   if (trace < 0)
-      trace = getenv("MESA_TRACE") ? 1 : 0;
-   return trace > 0;
-}
-
-#define DISPATCH(FUNC, ARGS, MESSAGE)					\
-   const struct _glapi_table *dispatch;					\
-   dispatch = _glapi_Dispatch ? _glapi_Dispatch : _glapi_get_dispatch();\
-   if (trace()) printf MESSAGE;						\
-   (dispatch->FUNC) ARGS
-
-#define RETURN_DISPATCH(FUNC, ARGS, MESSAGE) 				\
-   const struct _glapi_table *dispatch;					\
-   dispatch = _glapi_Dispatch ? _glapi_Dispatch : _glapi_get_dispatch();\
-   if (trace()) printf MESSAGE;						\
-   return (dispatch->FUNC) ARGS
-
-#else
-
-#define DISPATCH(FUNC, ARGS, MESSAGE)					\
-   const struct _glapi_table *dispatch;					\
-   dispatch = _glapi_Dispatch ? _glapi_Dispatch : _glapi_get_dispatch();\
-   (dispatch->FUNC) ARGS
-
-#define RETURN_DISPATCH(FUNC, ARGS, MESSAGE)				\
-   const struct _glapi_table *dispatch;					\
-   dispatch = _glapi_Dispatch ? _glapi_Dispatch : _glapi_get_dispatch();\
-   return (dispatch->FUNC) ARGS
-
-#endif
-
-
-#ifndef GLAPIENTRY
-#define GLAPIENTRY
-#endif
-
-#include "glapitemp.h"
 
 
 /*

@@ -25,13 +25,18 @@
  */
 
 
+/*
+ * This is part of the reusable GL dispather, see glapi.c for details.
+ */
+
+
 #include <stdio.h>
 #include "glapi.h"
 #include "glapinoop.h"
 #include "glapitable.h"
 
 
-static GLboolean WarnFlag = GL_TRUE;
+static GLboolean WarnFlag = GL_FALSE;
 
 
 void

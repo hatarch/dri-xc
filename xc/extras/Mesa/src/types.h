@@ -5,7 +5,7 @@
  * Mesa 3-D graphics library
  * Version:  3.3
  * 
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -95,7 +95,7 @@
 /*
  * Some forward type declarations
  */
-struct HashTable;
+struct _mesa_HashTable;
 
 typedef struct gl_visual GLvisual;
 
@@ -1162,8 +1162,8 @@ struct gl_evaluators {
  */
 struct gl_shared_state {
    GLint RefCount;			   /* Reference count */
-   struct HashTable *DisplayList;	   /* Display lists hash table */
-   struct HashTable *TexObjects;	   /* Texture objects hash table */
+   struct _mesa_HashTable *DisplayList;	   /* Display lists hash table */
+   struct _mesa_HashTable *TexObjects;	   /* Texture objects hash table */
    struct gl_texture_object *TexObjectList;/* Linked list of texture objects */
    struct gl_texture_object *DirtyTexObjList; /* List of dirty tex objects */
 
