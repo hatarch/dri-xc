@@ -37,7 +37,7 @@
 #include "glapi.h"
 #include <assert.h>
 #ifdef XTHREADS
-#include "glthread.h"
+#include "Xthreads.h"
 #endif
 #endif
 
@@ -81,20 +81,34 @@ static __GLapi *IndirectAPI = NULL;
 
 #if defined(GLX_DIRECT_RENDERING) && defined(XTHREADS)
 
-static _glthread_TSD ContextTSD;
+/* thread safe */
+static GLboolean TSDinitialized = GL_FALSE;
+static xthread_key_t ContextTSD;
 
 __GLXcontext *__glXGetCurrentContext(void)
 {
-   void *p = _glthread_GetTSD(&ContextTSD);
-   if (!p)
+   if (!TSDinitialized) {
+      xthread_key_create(&ContextTSD, NULL);
+      TSDinitialized = GL_TRUE;
       return &dummyContext;
-   else
-      return (__GLXcontext *) p;
+   }
+   else {
+      void *p;
+      xthread_get_specific(ContextTSD, &p);
+      if (!p)
+         return &dummyContext;
+      else
+         return (__GLXcontext *) p;
+   }
 }
 
 void __glXSetCurrentContext(__GLXcontext *c)
 {
-   _glthread_SetTSD(&ContextTSD, (void *) c);
+   if (!TSDinitialized) {
+      xthread_key_create(&ContextTSD, NULL);
+      TSDinitialized = GL_TRUE;
+   }
+   xthread_set_specific(ContextTSD, c);
 }
 
 #else
