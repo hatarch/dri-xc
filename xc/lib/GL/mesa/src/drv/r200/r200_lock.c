@@ -55,7 +55,7 @@ r200UpdatePageFlipping( r200ContextPtr rmesa )
 	   rmesa->doPageFlip,
 	   rmesa->sarea->pfCurrentPage );
 
-   if ( rmesa->glCtx->Visual.doubleBufferMode && 
+   if ( rmesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT && 
 	rmesa->sarea->pfCurrentPage == 0 ) {
 	 rmesa->state.color.drawOffset = rmesa->r200Screen->backOffset;
 	 rmesa->state.color.drawPitch  = rmesa->r200Screen->backPitch;
@@ -68,6 +68,8 @@ r200UpdatePageFlipping( r200ContextPtr rmesa )
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = rmesa->state.color.drawOffset;
    rmesa->hw.ctx.cmd[CTX_RB3D_COLORPITCH]  = rmesa->state.color.drawPitch;
 
+   fprintf(stderr, "%s: coloroffset: %x\n", __FUNCTION__,
+	   rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET]);
 }
 
 
