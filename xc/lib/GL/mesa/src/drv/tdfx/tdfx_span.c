@@ -1229,6 +1229,60 @@ read_stencil_pixels(GLcontext * ctx, GLuint n, const GLint x[],
     (vis->BlueBits == b) &&                        \
     (vis->AlphaBits == a))
 
+
+/*
+ * XXX we shouldn't need this but the other 32-bit span read function
+ * is broken (glut/progs/advanced/comp).
+ */
+static void
+read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
+                   GLubyte rgba[][4])
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+    GrLfbInfo_t info;
+
+    info.size = sizeof(info);
+    if (grLfbLock(GR_LFB_READ_ONLY, fxMesa->ReadBuffer, GR_LFBWRITEMODE_ANY,
+                  GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
+        const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+        const GLint winX = fxMesa->x_offset;
+
+        if (fxMesa->glCtx->Pixel.ReadBuffer == GL_FRONT) {
+            GLint srcStride = fxMesa->screen_width;
+            const GLuint *src32 = (const GLuint *) info.lfbPtr
+                + (winY - y) * srcStride + (winX + x);
+            GLuint i;
+	    MEMCPY(rgba, src32, n * 4);
+            for (i = 0; i < n; i++) {
+		rgba[i][0] ^= rgba[i][2];
+		rgba[i][2] ^= rgba[i][0];
+		rgba[i][0] ^= rgba[i][2];
+            }
+        }
+        else {
+            /* back buffer */
+            GLint srcStride = info.strideInBytes / sizeof(GLuint);
+            const GLuint *src32 = (const GLuint *) info.lfbPtr
+                + (winY - y) * srcStride + (winX + x);
+            GLuint i;
+	    MEMCPY(rgba, src32, n * 4);
+            for (i = 0; i < n; i++) {
+		rgba[i][0] ^= rgba[i][2];
+		rgba[i][2] ^= rgba[i][0];
+		rgba[i][0] ^= rgba[i][2];
+            }
+        }
+        grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->ReadBuffer);
+    }
+    else
+        info.strideInBytes = -1;
+}
+
+
+
+
+
+
 void tdfxDDInitSpanFuncs( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
@@ -1264,7 +1318,7 @@ void tdfxDDInitSpanFuncs( GLcontext *ctx )
       ctx->Driver.WriteRGBAPixels	= tdfxWriteRGBAPixels_ARGB8888;
       ctx->Driver.WriteMonoRGBAPixels	= tdfxWriteMonoRGBAPixels_ARGB8888;
       ctx->Driver.ReadRGBASpan		= tdfxReadRGBASpan_ARGB8888;
-      ctx->Driver.ReadRGBAPixels	= tdfxReadRGBAPixels_ARGB8888;
+      ctx->Driver.ReadRGBASpan		= read_R8G8B8A8_span;
    }
    else
    {
