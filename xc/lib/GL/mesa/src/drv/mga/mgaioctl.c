@@ -43,50 +43,6 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 
 }
 
-int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags )
-{
-#if 0
-   drm_lock_t lock;
-   int retcode;
-
-   lock.flags = 0;
-
-   if (mmesa->sarea->last_quiescent != mmesa->sarea->last_enqueue &&
-       flags & DRM_LOCK_QUIESCENT) {
-      if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-	fprintf(stderr, "mgaLockQuiescent\n");
-      lock.flags |= _DRM_LOCK_QUIESCENT;
-   }
-
-   if (flags & DRM_LOCK_FLUSH)      lock.flags |= _DRM_LOCK_FLUSH;
-   if (flags & DRM_LOCK_FLUSH_ALL)  lock.flags |= _DRM_LOCK_FLUSH_ALL;
-
-   if (!lock.flags)
-      return 0;
-
-   retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH, &lock);
-   if(retcode != 0) {
-      fprintf(stderr, "Lockupdate failed\n");
-      if(retcode == EACCES) exit(1);
-      else return -1;
-   }
-
-   if(flags & DRM_LOCK_QUIESCENT)
-     mmesa->sarea->last_quiescent = mmesa->sarea->last_enqueue;
-#else
-   int ret;
-
-   ret = drmMGAFlushDMA( mmesa->driFd, flags );
-   if ( ret ) {
-      fprintf(stderr, "Lockupdate failed\n");
-      if (ret == EACCES) exit(1);
-      else return -1;
-   }
-#endif
-
-   return 0;
-}
-
 drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 {
    int idx = 0;
@@ -288,9 +244,9 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
 {
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
    XF86DRIClipRectPtr pbox;
-   int nbox;
-   int ret;
-   int i;
+   GLint nbox;
+   GLint ret, wait = 0;
+   GLint i;
    GLuint last_frame, last_wrap;
 
    FLUSH_BATCH( mmesa );
@@ -305,10 +261,25 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
    while ( 1 ) {
       if ( last_wrap < mmesa->sarea->last_wrap ||
 	   ( last_wrap == mmesa->sarea->last_wrap &&
-	     last_frame <= *mmesa->status - mmesa->status_offset ) ) {
+	     last_frame <= (MGA_READ( MGAREG_PRIMADDRESS ) -
+			    mmesa->primary_offset) ) ) {
 	 break;
       }
+      if ( 0 ) {
+	 wait++;
+	 fprintf( stderr, "   last: head=0x%06x wrap=%d\n",
+		  last_frame, last_wrap );
+	 fprintf( stderr, "   head: head=0x%06x wrap=%d\n",
+		  MGA_READ( MGAREG_PRIMADDRESS ) - mmesa->primary_offset,
+		  mmesa->sarea->last_wrap );
+      }
+
+      for ( i = 0 ; i < 1024 ; i++ ) {
+	 /* Don't just hammer the register... */
+      }
    }
+   if ( wait )
+      fprintf( stderr, "\n" );
 
    /* Use the frontbuffer cliprects
     */
@@ -566,9 +537,6 @@ void mgaFireILoadLocked( mgaContextPtr mmesa,
       fprintf(stderr, "mgaFireILoad idx %d ofs 0x%x length %d\n",
 	      mmesa->iload_buffer->idx, (int)offset, (int)length );
 
-   /* HACK
-    */
-   UPDATE_LOCK( mmesa, DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH );
    mga_iload_dma_ioctl( mmesa, offset, length );
 }
 

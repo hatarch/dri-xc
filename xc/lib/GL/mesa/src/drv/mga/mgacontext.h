@@ -223,8 +223,8 @@ struct mga_context_t {
     */
    unsigned int texAge[MGA_NR_TEX_HEAPS];/* texture LRU age  */
    unsigned int dirtyAge;		/* buffer age for synchronization */
-   GLuint *status;
-   GLuint status_offset;
+
+   GLuint primary_offset;
 
    /* Mirrors of some DRI state.
     */

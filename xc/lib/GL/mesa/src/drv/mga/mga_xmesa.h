@@ -76,6 +76,7 @@ typedef struct mga_screen_private_s {
    __DRIscreenPrivate *sPriv;
    drmBufMapPtr  bufs;
 
+   drmRegion mmio;
    drmRegion status;
    drmRegion primary;
    drmRegion buffers;
@@ -109,7 +110,7 @@ extern void mgaEmitScissorValues( mgaContextPtr mmesa, int box_nr, int emit );
  */
 #define LOCK_HARDWARE_QUIESCENT( mmesa ) do {	                        \
 	LOCK_HARDWARE( mmesa );			                        \
-	mgaUpdateLock( mmesa, DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH );	\
+	UPDATE_LOCK( mmesa, DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH );	\
 } while (0)
 
 
@@ -132,6 +133,18 @@ do {						\
 
 #define GET_DRAWABLE_LOCK( mmesa ) while(0)
 #define RELEASE_DRAWABLE_LOCK( mmesa ) while(0)
+
+
+/* The 2D driver macros are busted -- we can't use them here as they
+ * rely on the 2D driver data structures rather than taking an explicit
+ * base address.
+ */
+#define MGA_BASE( reg )		((CARD32)(mmesa->mgaScreen->mmio.map))
+#define MGA_ADDR( reg )		(MGA_BASE(reg) + reg)
+
+#define MGA_DEREF( reg )	*(volatile CARD32 *)MGA_ADDR( reg )
+#define MGA_READ( reg )		MGA_DEREF( reg )
+#define MGA_WRITE( reg, val )	do { MGA_DEREF( reg ) = val; } while (0)
 
 #endif
 #endif

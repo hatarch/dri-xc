@@ -26,7 +26,6 @@ void mgaFireILoadLocked( mgaContextPtr mmesa,
 
 void mgaWaitAgeLocked( mgaContextPtr mmesa, int age );
 void mgaWaitAge( mgaContextPtr mmesa, int age );
-int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags );
 
 void mgaFlushVertices( mgaContextPtr mmesa );
 void mgaFlushVerticesLocked( mgaContextPtr mmesa );
@@ -94,10 +93,11 @@ GLuint *mgaAllocVertexDwordsInline( mgaContextPtr mmesa, int dwords )
 #define UPDATE_LOCK( mmesa, flags )					\
 do {									\
    GLint ret = drmMGAFlushDMA( mmesa->driFd, flags );			\
-   if ( ret ) {								\
+   if ( ret < 0 ) {							\
       drmMGAEngineReset( mmesa->driFd );				\
       UNLOCK_HARDWARE( mmesa );						\
-      fprintf( stderr, "drmMGAFlushDMA: return = %d\n", ret );		\
+      fprintf( stderr, __FUNCTION__ ": flush ret=%d\n", ret );		\
+      /*fprintf( stderr, "drmMGAFlushDMA: return = %d\n", ret );*/	\
       exit( 1 );							\
    }									\
 } while (0)

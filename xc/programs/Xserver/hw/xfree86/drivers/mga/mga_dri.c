@@ -561,7 +561,7 @@ static Bool MGADRIAgpInit(ScreenPtr pScreen)
 
    /* FIXME: Make these configurable...
     */
-   pMGADRIServer->agp.size = 8 * 1024 * 1024;
+   pMGADRIServer->agp.size = 12 * 1024 * 1024;
 
    pMGADRIServer->warp.offset = 0;
    pMGADRIServer->warp.size = MGA_WARP_UCODE_SIZE;
@@ -749,8 +749,10 @@ static Bool MGADRIMapInit( ScreenPtr pScreen )
 
    pMGADRIServer->registers.size = MGAIOMAPSIZE;
 
-   if ( drmAddMap( pMga->drmFD, (drmHandle)pMga->IOAddress,
-		   pMGADRIServer->registers.size, DRM_REGISTERS, 0,
+   if ( drmAddMap( pMga->drmFD,
+		   (drmHandle)pMga->IOAddress,
+		   pMGADRIServer->registers.size,
+		   DRM_REGISTERS, DRM_READ_ONLY,
 		   &pMGADRIServer->registers.handle ) < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR,
 		  "[drm] Could not add MMIO registers mapping\n" );
@@ -1169,6 +1171,8 @@ Bool MGADRIFinishScreenInit( ScreenPtr pScreen )
    pMGADRI->logTextureGranularity = i;
    pMGADRI->textureSize = (pMGADRI->textureSize >> i) << i; /* truncate */
 
+   pMGADRI->registers.handle	= pMGADRIServer->registers.handle;
+   pMGADRI->registers.size	= pMGADRIServer->registers.size;
    pMGADRI->status.handle	= pMGADRIServer->status.handle;
    pMGADRI->status.size		= pMGADRIServer->status.size;
    pMGADRI->primary.handle	= pMGADRIServer->primary.handle;
