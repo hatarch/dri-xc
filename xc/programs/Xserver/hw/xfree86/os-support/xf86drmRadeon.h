@@ -39,6 +39,29 @@
  * the kernel include file as well (radeon_drm.h)
  */
 
+/* Driver specific DRM command indices
+ * NOTE: these are not OS specific, but they are driver specific
+ */
+#define DRM_RADEON_CP_INIT                0x00
+#define DRM_RADEON_CP_START               0x01
+#define DRM_RADEON_CP_STOP                0x02
+#define DRM_RADEON_CP_RESET               0x03
+#define DRM_RADEON_CP_IDLE                0x04
+#define DRM_RADEON_RESET                  0x05
+#define DRM_RADEON_FULLSCREEN             0x06
+#define DRM_RADEON_SWAP                   0x07
+#define DRM_RADEON_CLEAR                  0x08
+#define DRM_RADEON_VERTEX                 0x09
+#define DRM_RADEON_INDICES                0x0a
+#define DRM_RADEON_STIPPLE                0x0c
+#define DRM_RADEON_INDIRECT               0x0d
+#define DRM_RADEON_TEXTURE                0x0e
+#define DRM_RADEON_VERTEX2                0x0f
+#define DRM_RADEON_CMDBUF                 0x10
+#define DRM_RADEON_GETPARAM               0x11
+#define DRM_RADEON_MAX_DRM_COMMAND_INDEX  0x39
+
+
 #define RADEON_FRONT	0x1
 #define RADEON_BACK	0x2
 #define RADEON_DEPTH	0x4
@@ -47,6 +70,10 @@
 
 
 typedef struct {
+   enum {
+      DRM_RADEON_INIT_CP    = 0x01,
+      DRM_RADEON_CLEANUP_CP = 0x02
+   } func;
    unsigned long sarea_priv_offset;
    int is_pci;
    int cp_mode;
@@ -161,7 +188,6 @@ typedef struct {
 #define RADEON_MAX_STATES 16
 #define RADEON_MAX_PRIMS  64
 
-extern int drmRadeonInitCP( int fd, drmRadeonInit *info );
 extern int drmRadeonCleanupCP( int fd );
 
 extern int drmRadeonStartCP( int fd );

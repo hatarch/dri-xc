@@ -1007,6 +1007,9 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     int           cpp         = info->CurrentLayout.pixel_bytes;
     drmRadeonInit drmInfo;
 
+    memset( &drmInfo, 0, sizeof(drmRadeonInit) );
+
+    drmInfo.func                = DRM_RADEON_INIT_CP;
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
     drmInfo.is_pci              = info->IsPCI;
     drmInfo.cp_mode             = info->CPMode;
@@ -1031,7 +1034,9 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     drmInfo.buffers_offset      = info->bufHandle;
     drmInfo.agp_textures_offset = info->agpTexHandle;
 
-    if (drmRadeonInitCP(info->drmFD, &drmInfo) < 0) return FALSE;
+    if (drmCommandWrite(info->drmFD, DRM_RADEON_CP_INIT,
+                        &drmInfo, sizeof(drmRadeonInit)) < 0)
+        return FALSE;
 
     /* drmRadeonInitCP does an engine reset, which resets some engine
        registers back to their default values, so we need to restore

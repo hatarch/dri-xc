@@ -79,44 +79,6 @@ extern int xf86RemoveSIGIOHandler(int fd);
 #define RADEON_IDLE_RETRY	16
 
 
-int drmRadeonInitCP( int fd, drmRadeonInit *info )
-{
-   drm_radeon_init_t init;
-
-   memset( &init, 0, sizeof(drm_radeon_init_t) );
-
-   init.func			= RADEON_INIT_CP;
-   init.sarea_priv_offset	= info->sarea_priv_offset;
-   init.is_pci			= info->is_pci;
-   init.cp_mode			= info->cp_mode;
-   init.agp_size		= info->agp_size;
-   init.ring_size		= info->ring_size;
-   init.usec_timeout		= info->usec_timeout;
-
-   init.fb_bpp			= info->fb_bpp;
-   init.front_offset		= info->front_offset;
-   init.front_pitch		= info->front_pitch;
-   init.back_offset		= info->back_offset;
-   init.back_pitch		= info->back_pitch;
-
-   init.depth_bpp		= info->depth_bpp;
-   init.depth_offset		= info->depth_offset;
-   init.depth_pitch		= info->depth_pitch;
-
-   init.fb_offset		= info->fb_offset;
-   init.mmio_offset		= info->mmio_offset;
-   init.ring_offset		= info->ring_offset;
-   init.ring_rptr_offset	= info->ring_rptr_offset;
-   init.buffers_offset		= info->buffers_offset;
-   init.agp_textures_offset	= info->agp_textures_offset;
-
-   if ( ioctl( fd, DRM_IOCTL_RADEON_CP_INIT, &init ) ) {
-      return -errno;
-   } else {
-      return 0;
-   }
-}
-
 int drmRadeonCleanupCP( int fd )
 {
    drm_radeon_init_t init;

@@ -17,6 +17,7 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmHash.c \
 	xf86drmRandom.c \
 	xf86drmSL.c \
+	xf86drmCompat.c \
 	xf86drmI810.c \
 	xf86drmMga.c \
 	xf86drmR128.c \
@@ -30,6 +31,7 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmHash.o \
 	xf86drmRandom.o \
 	xf86drmSL.o \
+	xf86drmCompat.o \
 	xf86drmI810.o \
 	xf86drmMga.o \
 	xf86drmR128.o \
