@@ -1921,6 +1921,28 @@ at Hash() and the LookupID functions, but optimizations in these
 routines do not lead to a dramatic increase in <tt/x11perf/ performance.
 Since these routines are in the dix layer and are not specific to DMX,
 work based on the OProfile results has been deferred.
+
+<sect2>X Test Suite
+
+<p>The X Test Suite was run on the fully optimized DMX server using the
+configuration described above.  The following failures were noted:
+            <verb>
+XListPixmapFormats: Test 1              [1]
+XChangeWindowAttributes: Test 32        [1]
+XCreateWindow: Test 30                  [1]
+XFreeColors: Test 4                     [3]
+XCopyArea: Test 13, 17, 21, 25, 30      [2]
+XCopyPlane: Test 11, 15, 27, 31         [2]
+XSetFontPath: Test 4                    [1]
+XChangeKeyboardControl: Test 9, 10      [1]
+
+[1] Previously documented errors caused in Xinerama
+    (see Phase I discussion)
+[2] Newly noted errors that have been verified as expected
+    behavior of the Xinerama implementation
+[3] Newly noted error that has been verified as a Xinerama
+    implementation bug
+            </verb>
           
 <!-- ============================================================ -->
 <sect>Current issues

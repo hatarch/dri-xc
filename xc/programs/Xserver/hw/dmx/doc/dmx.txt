@@ -124,6 +124,7 @@
         4.2.6 Subdivprims
         4.2.7 Summary of x11perf Data
         4.2.8 Profiling with OProfile
+        4.2.9 X Test Suite
 
   5. Current issues
 
@@ -260,7 +261,6 @@
   (which does the high level cursor handling).  While this registration
   is not necessary for correct miPointer operation in the current
   XFree86 code, it is still done mostly for compatibility reasons.
-
 
      mmiiRReeggiisstteerrPPooiinntteerrDDeevviiccee(())
         This MI function registers the core pointer's input handle with
@@ -2278,11 +2278,35 @@
   specific to DMX, work based on the OProfile results has been deferred.
 
 
+  44..22..99..  XX TTeesstt SSuuiittee
+
+  The X Test Suite was run on the fully optimized DMX server using the
+  configuration described above.  The following failures were noted:
+
+  XListPixmapFormats: Test 1              [1]
+  XChangeWindowAttributes: Test 32        [1]
+  XCreateWindow: Test 30                  [1]
+  XFreeColors: Test 4                     [3]
+  XCopyArea: Test 13, 17, 21, 25, 30      [2]
+  XCopyPlane: Test 11, 15, 27, 31         [2]
+  XSetFontPath: Test 4                    [1]
+  XChangeKeyboardControl: Test 9, 10      [1]
+
+  [1] Previously documented errors caused in Xinerama
+      (see Phase I discussion)
+  [2] Newly noted errors that have been verified as expected
+      behavior of the Xinerama implementation
+  [3] Newly noted error that has been verified as a Xinerama
+      implementation bug
+
+
+
+
+
   55..  CCuurrrreenntt iissssuueess
 
   In this sections the current issues are outlined that require further
   investigation.
-
 
   55..11..  FFoonnttss
 
@@ -2303,9 +2327,6 @@
   servers that do not exactly match, zero width primitives will be
   automatically converted to one width primitives.  This can be handled
   in the front-end server via the GC state.
-
-
-
 
 
   55..33..  DDMMXX eexxtteennssiioonn
@@ -2356,6 +2377,51 @@
   to advertise to X client of the DMX server a TrueColor visual while
   using DirectColor visuals on the back-end servers to implement this
   type of color correction.  Other options will be investigated.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
