@@ -460,6 +460,89 @@ fxDDDepthMask(GLcontext * ctx, GLboolean mask)
 
 
 
+/*
+ * Return the current value of the occlusion test flag and
+ * reset the flag (hardware counters) to false.
+ */
+static GLboolean
+get_occlusion_result(GLcontext *ctx)
+{
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+    GLboolean result;
+
+    BEGIN_BOARD_LOCK(fxMesa);
+
+    if (ctx->Depth.OcclusionTest) {
+        FxI32 zfail = FX_grGetInteger_NoLock(GR_STATS_PIXELS_DEPTHFUNC_FAIL);
+        FxI32 in = FX_grGetInteger_NoLock(GR_STATS_PIXELS_IN);
+        if (in == zfail)
+            result = GL_FALSE; /* geom was completely occluded */
+        else
+            result = GL_TRUE;  /* all or part of geom was visible */
+    }
+    else {
+        result = ctx->OcclusionResultSaved;
+    }
+
+    /* reset results now */
+    grReset(GR_STATS_PIXELS);
+    ctx->OcclusionResult = GL_FALSE;
+    ctx->OcclusionResultSaved = GL_FALSE;
+
+    END_BOARD_LOCK(fxMesa);
+
+    return result;
+}
+
+
+/*
+ * We're only implementing this function to handle the
+ * GL_OCCLUSTION_TEST_RESULT_HP case.  It's special because it
+ * has a side-effect: resetting the occlustion result flag.
+ */
+static GLboolean
+fxDDGetBooleanv(GLcontext *ctx, GLenum pname, GLboolean *result)
+{
+    if (pname == GL_OCCLUSION_TEST_RESULT_HP) {
+        *result = get_occlusion_result(ctx);
+        return GL_TRUE;
+    }
+    return GL_FALSE;
+}
+
+
+static GLboolean
+fxDDGetIntegerv(GLcontext *ctx, GLenum pname, GLint *result)
+{
+    if (pname == GL_OCCLUSION_TEST_RESULT_HP) {
+        *result = (GLint) get_occlusion_result(ctx);
+        return GL_TRUE;
+    }
+    return GL_FALSE;
+}
+
+
+static GLboolean
+fxDDGetFloatv(GLcontext *ctx, GLenum pname, GLfloat *result)
+{
+    if (pname == GL_OCCLUSION_TEST_RESULT_HP) {
+        *result = (GLfloat) get_occlusion_result(ctx);
+        return GL_TRUE;
+    }
+    return GL_FALSE;
+}
+
+
+static GLboolean
+fxDDGetDoublev(GLcontext *ctx, GLenum pname, GLdouble *result)
+{
+    if (pname == GL_OCCLUSION_TEST_RESULT_HP) {
+        *result = (GLdouble) get_occlusion_result(ctx);
+        return GL_TRUE;
+    }
+    return GL_FALSE;
+}
+
 
 #ifdef XF86DRI
 /* test if window coord (px,py) is visible */
@@ -1002,7 +1085,7 @@ fxDDGetString(GLcontext * ctx, GLenum name)
                 }
             }
             /* now make the GL_RENDERER string */
-            sprintf(buffer, "Mesa DRI %s 20000616", hardware);
+            sprintf(buffer, "Mesa DRI %s 20000807", hardware);
             return buffer;
         }
     case GL_VENDOR:
@@ -1036,7 +1119,7 @@ fxDDInitExtensions(GLcontext * ctx)
     gl_extensions_disable(ctx, "GL_EXT_blend_minmax");
     gl_extensions_disable(ctx, "GL_EXT_blend_subtract");
     gl_extensions_disable(ctx, "GL_EXT_blend_color");
-
+    gl_extensions_enable(ctx, "GL_HP_occlusion_test");
     gl_extensions_add(ctx, DEFAULT_ON, "3DFX_set_global_palette", 0);
 
     if (!fxMesa->haveTwoTMUs)
@@ -1412,6 +1495,10 @@ fxSetupDDPointers(GLcontext * ctx)
     ctx->Driver.GetString = fxDDGetString;
     ctx->Driver.NearFar = fxDDSetNearFar;
     ctx->Driver.GetParameteri = fxDDGetParameteri;
+    ctx->Driver.GetBooleanv = fxDDGetBooleanv;
+    ctx->Driver.GetFloatv = fxDDGetFloatv;
+    ctx->Driver.GetDoublev = fxDDGetDoublev;
+    ctx->Driver.GetIntegerv = fxDDGetIntegerv;
 
     if (ctx->Visual->RedBits == 8 &&
         ctx->Visual->GreenBits == 8 &&
