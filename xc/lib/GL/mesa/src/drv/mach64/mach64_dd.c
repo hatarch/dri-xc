@@ -40,7 +40,7 @@
 #include "X86/common_x86_asm.h"
 #endif
 
-#define MACH64_DATE	"20001203"
+#define MACH64_DATE	"20001213"
 
 /* Return the current color buffer size.
  */

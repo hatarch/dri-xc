@@ -1053,6 +1053,10 @@ ATIMach64SetupForScreenToScreenCopy
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
+
     pATI->dst_cntl = 0;
 
     if (ydir > 0)
@@ -1100,6 +1104,10 @@ ATIMach64SubsequentScreenToScreenCopy
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
+
     xSrc *= pATI->XModifier;
     xDst *= pATI->XModifier;
     w    *= pATI->XModifier;
@@ -1145,6 +1153,10 @@ ATIMach64SetupForSolidFill
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
+
     if (pATI->XModifier == 1)
         outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
 
@@ -1174,6 +1186,10 @@ ATIMach64SubsequentSolidFillRect
 )
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
+
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
 
     if (pATI->XModifier != 1)
     {
@@ -1209,6 +1225,10 @@ ATIMach64SetupForSolidLine
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
+
     ATIMach64WaitForFIFO(pATI, 5);
     outf(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX));
     outf(DP_WRITE_MASK, planemask);
@@ -1240,6 +1260,10 @@ ATIMach64SubsequentSolidHorVertLine
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
+
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
@@ -1270,6 +1294,10 @@ ATIMach64SubsequentSolidBresenhamLine
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
     CARD32 dst_cntl = DST_LAST_PEL;
+
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
 
     if (octant & YMAJOR)
         dst_cntl |= DST_Y_MAJOR;
@@ -1308,6 +1336,10 @@ ATIMach64SetupForMono8x8PatternFill
 )
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
+
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
 
     if (pATI->XModifier == 1)
         outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
@@ -1355,6 +1387,10 @@ ATIMach64SubsequentMono8x8PatternFillRect
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
+
     if (pATI->XModifier != 1)
     {
         x *= pATI->XModifier;
@@ -1388,6 +1424,10 @@ ATIMach64SetupForScanlineCPUToScreenColorExpandFill
 )
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
+
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
 
     if (pATI->XModifier == 1)
         outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
@@ -1429,6 +1469,10 @@ ATIMach64SubsequentScanlineCPUToScreenColorExpandFill
 )
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
+
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
 
     if (pATI->XModifier != 1)
     {
@@ -1472,6 +1516,10 @@ ATIMach64SubsequentColorExpandScanline
     int          w            = pATI->ExpansionBitmapWidth;
     int          nDWord;
     unsigned int iDWord;
+
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "%s:\n",
+	       __FUNCTION__);
 
     while (w > 0)
     {
@@ -1563,6 +1611,11 @@ ATIMach64AccelInit
     /* Sync */
     pXAAInfo->Sync = ATIMach64Sync;
 
+#ifndef XF86DRI
+    /* FIXME: This is a big dirty hack.  Turn off all MMIO acceleration
+     * until we get the 2D and 3D command streams playing nicely together.
+     */
+
     /* Screen-to-screen copy */
     pXAAInfo->SetupForScreenToScreenCopy = ATIMach64SetupForScreenToScreenCopy;
     pXAAInfo->SubsequentScreenToScreenCopy =
@@ -1616,6 +1669,7 @@ ATIMach64AccelInit
     pXAAInfo->SubsequentSolidHorVertLine = ATIMach64SubsequentSolidHorVertLine;
     pXAAInfo->SubsequentSolidBresenhamLine =
         ATIMach64SubsequentSolidBresenhamLine;
+#endif
 
     return TRUE;
 }

@@ -658,7 +658,7 @@ static GLboolean mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    int found = GL_TRUE;
 
-   if ( 1 ) {
+   if ( 0 ) {
       fprintf( stderr, "%s: mode=%s\n",
 	       __FUNCTION__, gl_lookup_enum_by_nr( mode ) );
    }
@@ -1033,6 +1033,8 @@ void mach64DDUpdateState( GLcontext *ctx )
       ctx->Driver.QuadFunc       = mmesa->QuadFunc;
    }
 #endif
+
+   ctx->IndirectTriangles |= DD_SW_RASTERIZE;
 }
 
 

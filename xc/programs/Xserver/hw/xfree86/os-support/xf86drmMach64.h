@@ -58,8 +58,8 @@ extern int drmMach64CleanupDMA( int fd );
 
 extern int drmMach64Clear( int fd, unsigned int flags,
 			   int x, int y, int w, int h,
-			   unsigned int clear_color, unsigned int clear_depth,
-			   unsigned int color_mask, unsigned int depth_mask );
+			   unsigned int clear_color,
+			   unsigned int clear_depth );
 extern int drmMach64SwapBuffers( int fd );
 
 extern int drmMach64WaitForIdle( int fd );

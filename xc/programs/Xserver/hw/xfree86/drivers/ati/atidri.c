@@ -617,8 +617,9 @@ static Bool ATIDRIMapInit( ATIPtr pATI, ScreenPtr pScreen )
 }
 
 /* Initialize the kernel data structures. */
-static Bool ATIDRIKernelInit( ATIPtr pATI )
+static Bool ATIDRIKernelInit( ATIPtr pATI, ScreenPtr pScreen )
 {
+   ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
    drmMach64Init info;
 
@@ -626,13 +627,13 @@ static Bool ATIDRIKernelInit( ATIPtr pATI )
 
    info.fb_bpp			= pATI->bitsPerPixel;
    info.front_offset		= pATIDRIServer->frontOffset;
-   info.front_pitch		= pATIDRIServer->frontPitch;
+   info.front_pitch		= pScreenInfo->displayWidth;
    info.back_offset		= pATIDRIServer->backOffset;
-   info.back_pitch		= pATIDRIServer->backPitch;
+   info.back_pitch		= pScreenInfo->displayWidth;
 
    info.depth_bpp		= pATI->bitsPerPixel;
    info.depth_offset		= pATIDRIServer->depthOffset;
-   info.depth_pitch		= pATIDRIServer->depthPitch;
+   info.depth_pitch		= pScreenInfo->displayWidth;
 
    info.fb_offset		= pATI->LinearBase;
    info.mmio_offset		= pATIDRIServer->regsHandle;
@@ -889,7 +890,7 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
    }
 
    /* Initialize the kernel data structures */
-   if ( !ATIDRIKernelInit( pATI ) ) {
+   if ( !ATIDRIKernelInit( pATI, pScreen ) ) {
       ATIDRICloseScreen( pScreen );
       return FALSE;
    }

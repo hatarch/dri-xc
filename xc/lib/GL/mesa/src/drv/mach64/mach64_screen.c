@@ -94,6 +94,7 @@ mach64ScreenPrivate *mach64CreateScreen( __DRIscreenPrivate *sPriv )
    mach64Screen->depthOffset	= serverInfo->depthOffset;
    mach64Screen->depthPitch	= serverInfo->depthPitch;
 
+#if 0
    fprintf( stderr, "\n" );
    fprintf( stderr, "front offset=0x%x pitch=%d\n",
 	    mach64Screen->frontOffset, mach64Screen->frontPitch );
@@ -102,6 +103,7 @@ mach64ScreenPrivate *mach64CreateScreen( __DRIscreenPrivate *sPriv )
    fprintf( stderr, "depth offset=0x%x pitch=%d\n",
 	    mach64Screen->depthOffset, mach64Screen->depthPitch );
    fprintf( stderr, "\n" );
+#endif
 
    mach64Screen->textureOffset[MACH64_CARD_HEAP] = serverInfo->textureOffset;
    mach64Screen->textureSize[MACH64_CARD_HEAP] = serverInfo->textureSize;

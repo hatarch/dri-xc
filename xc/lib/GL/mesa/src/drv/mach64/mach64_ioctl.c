@@ -263,8 +263,7 @@ static GLbitfield mach64DDClear( GLcontext *ctx,
 
       ret = drmMach64Clear( mmesa->driFd, flags,
 			    cx, cy, cw, ch,
-			    mmesa->ClearColor, mmesa->ClearDepth,
-			    0xffffffff, 0xffffffff );
+			    mmesa->ClearColor, mmesa->ClearDepth );
 
       if ( ret ) {
 	 fprintf( stderr, "drmMach64Clear: return = %d\n", ret );

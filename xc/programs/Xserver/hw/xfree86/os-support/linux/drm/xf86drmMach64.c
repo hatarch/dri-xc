@@ -127,8 +127,7 @@ int drmMach64CleanupDMA( int fd )
 
 int drmMach64Clear( int fd, unsigned int flags,
 		    int x, int y, int w, int h,
-		    unsigned int clear_color, unsigned int clear_depth,
-		    unsigned int color_mask, unsigned int depth_mask )
+		    unsigned int clear_color, unsigned int clear_depth )
 {
    drm_mach64_clear_t clear;
 
@@ -139,8 +138,6 @@ int drmMach64Clear( int fd, unsigned int flags,
    clear.h = h;
    clear.clear_color = clear_color;
    clear.clear_depth = clear_depth;
-   clear.color_mask = color_mask;
-   clear.depth_mask = depth_mask;
 
    if ( ioctl( fd, DRM_IOCTL_MACH64_CLEAR, &clear ) < 0 ) {
       return -errno;
