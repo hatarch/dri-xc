@@ -348,10 +348,6 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
 	       __FUNCTION__, ctx, unit, texUnit->_ReallyEnabled );
    }
 
-   /* Disable all texturing until it is known to be good */
-   mmesa->setup.scale_3d_cntl	|=  MACH64_TEXTURE_DISABLE;
-   mmesa->setup.tex_cntl	&= ~MACH64_TEXTURE_COMPOSITE;
-
    /* Need to make sure state is uploaded, but is this necessary here? */
    mmesa->dirty |= (MACH64_UPLOAD_SCALE_3D_CNTL |
 		    MACH64_UPLOAD_TEXTURE);
@@ -501,12 +497,18 @@ void mach64UpdateTextureState( GLcontext *ctx )
    mmesa->CurrentTexObj[0] = NULL;
    mmesa->CurrentTexObj[1] = NULL;
 
+   /* Disable all texturing until it is known to be good */
+   mmesa->setup.scale_3d_cntl	|=  MACH64_TEXTURE_DISABLE;
+   mmesa->setup.tex_cntl	&= ~MACH64_TEXTURE_COMPOSITE;
+
    mmesa->setup.tex_size_pitch = 0x00000000;
 
-   mach64UpdateTextureUnit( ctx, 0 );
-   mach64UpdateTextureEnv( ctx, 0 );
+   if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
+      mach64UpdateTextureUnit( ctx, 0 );
+      mach64UpdateTextureEnv( ctx, 0 );
+   }
 
-   if ( mmesa->multitex ) {
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
       mach64UpdateTextureUnit( ctx, 1 );
       mach64UpdateTextureEnv( ctx, 1 );
    }
