@@ -81,7 +81,7 @@ typedef struct {
 } xXF86SmtOpenReply;
 #define sz_xXF86SmtOpenReply            32
 
-				/* If you change this, visit Xtranssock.c,
+				/* If you change this, visit Xtranssmt.c,
                                    where a stub structure is used to avoid
                                    violating X's data hiding. */
 typedef struct _XF86SmtBufferEmpty {
@@ -97,6 +97,34 @@ typedef struct _XF86SmtBufferEmpty {
     CARD32      pad8 B32;
 } xXF86SmtBufferEmptyEvent;
 #define sz_xXF86SmtBufferEmptyEvent     32
+
+typedef struct _XF86SmtWrapPointer {
+    CARD8	reqType;		/* always SmtReqCode */
+    CARD8	smtReqType;		/* always X_SmtWrapPointer */
+    CARD16	length B16;
+} xXF86SmtWrapPointerReq;
+#define sz_xXF86SmtWrapPointerReq        4
+
+typedef struct _XF86SmtSyncPointer {
+    CARD8	reqType;		/* always SmtReqCode */
+    CARD8	smtReqType;		/* always X_SmtSyncPointer */
+    CARD16	length B16;
+} xXF86SmtSyncPointerReq;
+#define sz_xXF86SmtSyncPointerReq        4
+
+typedef struct {
+    BYTE	type;			/* X_Reply */
+    BOOL	pad1;
+    CARD16	sequenceNumber B16;
+    CARD32	length B32;
+    CARD32	pad2 B32;
+    CARD32      pad3 B32;
+    CARD32	pad4 B32;
+    CARD32	pad5 B32;
+    CARD32	pad6 B32;
+    CARD32	pad7 B32;
+} xXF86SmtSyncPointerReply;
+#define sz_xXF86SmtSyncPointerReply     32
 
 #endif
 

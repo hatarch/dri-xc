@@ -32,6 +32,8 @@
 
 #define X_XF86SmtQueryVersion		0
 #define X_XF86SmtOpen                   1
+#define X_XF86SmtWrapPointer            2
+#define X_XF86SmtSyncPointer            3
 
 #define XF86SmtBufferEmptyEvent         0
 #define XF86SmtNumberEvents		1
@@ -77,8 +79,20 @@ Bool XF86SmtOpen(
 #endif
 );
 
+Bool XF86SmtWrapPointer(
+#if NeedFunctionPrototypes
+    Display*		/* dpy */
+#endif
+);
+
+Bool XF86SmtSyncPointer(
+#if NeedFunctionPrototypes
+    Display*		/* dpy */
+#endif
+);
+
 _XFUNCPROTOEND
 
-#endif
+#endif /* _XF86SMT_SERVER_ */
 
 #endif
