@@ -186,7 +186,7 @@ here.
    o  Various Cygwin support updates, including an experimental rootless X
      server for Cygwin/XFree86.
 
-   o  AMD x86-64 support (primarily for Linux so far) has been added.
+   o  AMD AMD64 support (primarily for Linux so far) has been added.
 
    o  Support added for OpenBSD/sparc64.
 
@@ -930,7 +930,7 @@ location pointing to the new location.  Some run-time generated files are now
 located under the appropriate subdirectories of /var, again with the relevant
 symbolic links in the old location.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.81 2003/02/27 00:45:05 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.82 eich Exp $
 
 
-$XFree86: xc/RELNOTES,v 1.17 2003/02/27 01:44:02 dawes Exp $
+$XFree86: xc/RELNOTES,v 1.19 2003/07/15 02:28:26 dawes Exp $

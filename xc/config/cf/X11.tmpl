@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.196 2003/02/25 21:57:52 dawes Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.219 2003/09/09 03:20:27 dawes Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -312,15 +312,6 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildBigReqsExt
 #define BuildBigReqsExt		YES
 #endif
-#ifndef BuildPhigs
-#define BuildPhigs		NO
-#endif
-#ifndef BuildPexExt
-#define BuildPexExt		NO
-#endif
-#ifndef BuildPexLib
-#define BuildPexLib		(BuildPexExt && !BuildServersOnly)
-#endif
 #ifndef BuildXInputExt
 #define BuildXInputExt		NO
 #endif
@@ -380,20 +371,6 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildLBX
 #define BuildLBX		YES
 #endif
-#ifndef BuildXIE
-	/*
-	 * Turn off building XIE if you are building for low memory
-	 * footprint
-	 */
-#if BuildLowMem
-#define BuildXIE		NO
-#else
-#define BuildXIE		YES
-#endif
-#endif
-#ifndef BuildXIElib
-#define BuildXIElib		(BuildXIE && !BuildServersOnly)
-#endif
 #ifndef BuildXKB
 #define BuildXKB		YES
 #endif
@@ -444,13 +421,6 @@ VENDORMANVERSION = XVendorManVersionString
 #endif
 #ifndef BuildCup
 #define BuildCup		YES
-#endif
-	/*
-	 * Turn off building PEX if you are building for low memory
-	 * footprint
-	 */
-#if BuildLowMem
-#define BuildPexExt		NO
 #endif
 #ifndef HasPlugin
 #define HasPlugin		NO
@@ -532,7 +502,7 @@ VENDORMANVERSION = XVendorManVersionString
 #define BuildGLXLibrary		(BuildGlxExt && !BuildServersOnly)
 #endif
 #ifndef BuildOSMesaLib
-#define BuildOSMesaLib		(BuildGlxExt && defined(XFree86Version))
+#define BuildOSMesaLib		BuildGlxExt
 #endif
 #ifndef BuildGLULibrary
 #define BuildGLULibrary		(BuildGLXLibrary && BuildLibraries && \
@@ -581,7 +551,8 @@ VENDORMANVERSION = XVendorManVersionString
 #define BuildFontconfigLibrary	(UseFontconfig && !HasFontconfig)
 #endif
 #ifndef UseFreetype2
-#define UseFreetype2		(BuildXftLibrary || BuildXft1Library || UseFontconfig)
+#define UseFreetype2		(BuildXftLibrary || BuildXft1Library || \
+				 UseFontconfig || BuildFreeType)
 #endif
 #ifndef HasExpat
 #define HasExpat		NO
@@ -595,9 +566,16 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildFreetype2Library
 #define BuildFreetype2Library	(UseFreetype2 && !HasFreetype2)
 #endif
+#ifndef Freetype2BuildDefines
+#define Freetype2BuildDefines	/**/
+#endif
+/* For FreeType 1.x */
+#ifndef Freetype1BuildDefines
+#define Freetype1BuildDefines	Freetype2BuildDefines
+#endif
 
 #ifndef BuildRandR
-#define BuildRandR		BuildRender
+#define BuildRandR		YES
 #endif
 #ifndef BuildRandRLibrary
 #define BuildRandRLibrary	!BuildServersOnly
@@ -613,6 +591,10 @@ VENDORMANVERSION = XVendorManVersionString
 
 #ifndef DefaultCursorTheme
 #define DefaultCursorTheme	core
+#endif
+
+#ifndef BuildAppleWMLibrary
+#define BuildAppleWMLibrary	NO
 #endif
 
 #ifndef BuildMiscDocs
@@ -761,15 +743,35 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef FontCompilerFlags
 #define FontCompilerFlags -t
 #endif
+/*
+ * NOTE:  IPv6Flags could be tacked on to either ConnectionFlags or
+ *        ExtraConnectionDefs.  Here, we choose the later in order to
+ *        maximise exposure of the IPv6 code (a number of <OS>.def files
+ *        contain ConnectionFlags overrides).  Mind you, this might not
+ *        the right thing to do when HasStreams is asserted.
+ */
+#ifndef BuildIPv6		/* If the OS also #define's AF_INET6 */
+#define BuildIPv6		YES
+#endif
+#ifndef IPv6Flags
+#if BuildIPv6
+#define IPv6Flags -DIPv6
+#else
+#define IPv6Flags /**/
+#endif
+#endif
+#ifndef DECnetFlags
+#if HasDECnet
+#define DECnetFlags -DDNETCONN
+#else
+#define DECnetFlags
+#endif
+#endif
 #ifndef ConnectionFlags
 #if HasStreams
 #define ConnectionFlags -DSTREAMSCONN
 #else
-#if HasDECnet
-#define ConnectionFlags -DTCPCONN -DUNIXCONN -DDNETCONN
-#else
-#define ConnectionFlags -DTCPCONN -DUNIXCONN
-#endif
+#define ConnectionFlags -DTCPCONN -DUNIXCONN DECnetFlags
 #endif
 #endif
 #if HasStickyDirBit
@@ -779,7 +781,7 @@ STICKY_DEFINES = -DHAS_STICKY_DIR_BIT
 FCHOWN_DEFINES = -DHAS_FCHOWN
 #endif
 #ifndef ExtraConnectionDefs
-#define ExtraConnectionDefs $(STICKY_DEFINES) $(FCHOWN_DEFINES)
+#define ExtraConnectionDefs $(STICKY_DEFINES) $(FCHOWN_DEFINES) IPv6Flags
 #endif
 #ifndef ProjectThreadsDefines
 #define ProjectThreadsDefines -DXTHREADS
@@ -852,13 +854,6 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #define ShapeDefines /**/
 #endif
 #endif
-#ifndef PexDefines
-#if BuildPexExt
-#define PexDefines -DPEXEXT
-#else
-#define PexDefines /**/
-#endif
-#endif
 #ifndef GlxDefines
 #if BuildGlxExt
 #ifdef GlxExtraDefines
@@ -895,13 +890,6 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #define XineramaDefines -DPANORAMIX
 #else
 #define XineramaDefines /**/
-#endif
-#endif
-#ifndef XieDefines
-#if BuildXIE
-#define XieDefines -DXIE
-#else
-#define XieDefines /**/
 #endif
 #endif
 #ifndef PrintOnlyServer
@@ -1122,7 +1110,7 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #define BaseExtensionDefines \
 	MultibufferDefines MITMiscDefines XTestDefines XTrapDefines \
 	XSyncDefines XCMiscDefines RECORDDefines \
-	PexDefines ShmDefines XieDefines BigReqDefines VidModeExtensionDefines \
+	ShmDefines BigReqDefines VidModeExtensionDefines \
 	XF86MiscExtensionDefines DBEDefines DPMSDefines EVIDefines \
 	ScreenSaverExtensionDefines XvExtensionDefines XvMCExtensionDefines \
 	GlxDefines FontCacheExtensionDefines SiteExtensionDefines \
@@ -1140,6 +1128,28 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #  define StrcasecmpDefines /**/
 # else
 #  define StrcasecmpDefines -DNEED_STRCASECMP
+# endif
+#endif
+
+#ifndef HasDevRandom
+#define HasDevRandom NO
+#endif
+
+#ifndef RandomDefines
+# if HasDevRandom
+#  ifndef RandomDeviceFile
+#   define RandomDeviceFile /dev/random
+#  endif
+#  ifndef ExtraRandomDefines
+#   ifdef PollDevRandom /* Set if can poll() /dev/random to avoid blocking */
+#    define ExtraRandomDefines -DPOLL_DEV_RANDOM
+#   else
+#    define ExtraRandomDefines /**/
+#   endif
+#  endif
+#  define RandomDefines -DDEV_RANDOM=\"RandomDeviceFile\" ExtraRandomDefines
+# else
+#  define RandomDefines /**/
 # endif
 #endif
 
@@ -1169,44 +1179,15 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #ifndef ServerAssertDefines
 #define ServerAssertDefines -DNDEBUG
 #endif
+#ifndef ServerSnprintfDefines
+#if !HasSnprintf
+#define ServerSnprintfDefines -DNEED_SNPRINTF
+#else
+#define ServerSnprintfDefines /**/
+#endif
+#endif
 #ifndef ServerDefines
-#define ServerDefines StandardDefines PervasiveExtensionDefines ServerExtraDefines ServerAssertDefines
-#endif
-#ifndef PexDipexDefines
-#define PexDipexDefines /**/
-#endif
-#ifndef PexDdpexDefines
-#define PexDdpexDefines /**/
-#endif
-#ifndef PexPhigsDefines
-#ifndef PexShmIPC
-#define PexShmIPC HasShm
-#endif
-#if PexShmIPC
-#define PexPhigsDefines /**/
-#else
-#define PexPhigsDefines -DPEX_API_SOCKET_IPC
-#endif
-#endif
-#ifndef PexClientDefines
-#define PexClientDefines -DPEX_SI_PHIGS
-#endif
-#ifndef PhigsInclude
-#ifdef UseInstalled
-#define PhigsInclude -I$(INCDIR)/X11
-#else
-#define PhigsInclude -I$(BUILDINCDIR)
-#endif
-#endif
-#ifndef PexCDebugFlags
-#define PexCDebugFlags DebuggableCDebugFlags
-#endif
-#ifndef PexCCOptions
-#ifdef LibraryCCOptions
-#define PexCCOptions LibraryCCOptions
-#else
-#define PexCCOptions DefaultCCOptions
-#endif
+#define ServerDefines StandardDefines PervasiveExtensionDefines ServerExtraDefines ServerAssertDefines ServerSnprintfDefines
 #endif
 
 #ifndef MesaUseX86Asm
@@ -1385,6 +1366,9 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #ifndef DocPsDir
 #define DocPsDir $(DOCDIR)/PostScript
 #endif
+#ifndef DocPdfDir
+#define DocPdfDir $(DOCDIR)/PDF
+#endif
 #ifndef FontDir
 #define FontDir $(LIBDIR)/fonts
 #endif
@@ -1417,9 +1401,6 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #endif
 #ifndef XLocaleDir
 #define XLocaleDir $(LIBDIR)/locale
-#endif
-#ifndef PexApiDir
-#define PexApiDir $(LIBDIR)/PEX
 #endif
 #ifndef LbxproxyDir
 #define LbxproxyDir $(LIBDIR)/lbxproxy
@@ -1548,6 +1529,7 @@ XCOMM X Window System make variables; these need to be coordinated with rules
            DOCDIR = DocDir
        DOCHTMLDIR = DocHtmlDir
          DOCPSDIR = DocPsDir
+        DOCPDFDIR = DocPdfDir
           FONTDIR = FontDir		/* font directories */
      ENCODINGSDIR = $(FONTDIR)/encodings /* font encodings directory */
          XINITDIR = XinitDir		/* xinit config files */
@@ -1557,7 +1539,6 @@ XCOMM X Window System make variables; these need to be coordinated with rules
            XSMDIR = XsmDir		/* xsm config files */
            NLSDIR = NlsDir		/* nls files */
        XLOCALEDIR = XLocaleDir		/* locale files */
-        PEXAPIDIR = PexApiDir		/* PEX support files */
       LBXPROXYDIR = LbxproxyDir	        /* lbxproxy files */
   PROXYMANAGERDIR = ProxyManagerDir	/* proxy manager config files */
         XPRINTDIR = XPrintDir		/* print config file root */
@@ -1569,6 +1550,7 @@ XCOMM X Window System make variables; these need to be coordinated with rules
 #if UseInstalledX11
               RGB = $(BINDIR)/rgb
             FONTC = $(BINDIR)/bdftopcf
+      MKFONTSCALE = $(BINDIR)/mkfontscale
         MKFONTDIR = $(BINDIR)/mkfontdir
       MKHTMLINDEX = $(BINDIR)/mkhtmlindex
           UCS2ANY = $(BINDIR)/ucs2any
@@ -1579,7 +1561,8 @@ XCOMM X Window System make variables; these need to be coordinated with rules
               RGB = $(CLIENTENVSETUP) $(XBUILDBINDIR)/rgb
 # if !CrossCompiling
             FONTC = $(CLIENTENVSETUP) $(PRELOADFONTSETUP) $(XBUILDBINDIR)/bdftopcf
-        MKFONTDIR = $(CLIENTENVSETUP) $(PRELOADFONTSETUP) $(XBUILDBINDIR)/mkfontdir
+  MKFONTSCALE_DIR = $(PRELOADFREETYPESETUP) $(XBUILDBINDIR)/mkfontscale -b -s -l
+        MKFONTDIR = $(CLIENTENVSETUP) $(MKFONTSCALE_DIR)  
        XCURSORGEN = $(CLIENTENVSETUP) $(PRELOADSETUP) $(XBUILDBINDIR)/xcursorgen
 # elif UseInstalledOnCrossCompile
         MKFONTDIR = $(BINDIR)/mkfontdir
@@ -1657,6 +1640,9 @@ XCOMM X Window System make variables; these need to be coordinated with rules
 #ifdef PreloadFontSetup
  PRELOADFONTSETUP = PreloadFontSetup
 #endif
+#ifdef PreloadFreetypeSetup
+ PRELOADFREETYPESETUP = PreloadFreetypeSetup
+#endif
 #ifdef PreloadXFTSetup
      PRELOADXFTSETUP = PreloadXFTSetup
 #endif
@@ -1697,6 +1683,8 @@ SharedLibReferences(XONLY,X11,$(XLIBSRC),SOXLIBREV,SharedX11Rev)
 #else
 ProjectUnsharedLibReferences(XONLY,X11,$(XLIBSRC),XBuildLibDir)
 #endif
+      /* Common alternate spellings */
+      DEPXLIBONLY = $(DEPXONLYLIB)
          XLIBONLY = $(XONLYLIB)
 
 #if BuildThreadStubLibrary
@@ -1854,7 +1842,7 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 
 #if BuildXvLibrary
 #ifndef SharedLibXv
-#define SharedLibXv		YES
+#define SharedLibXv		HasSharedLibraries
 #endif
 #ifndef NormalLibXv
 #define NormalLibXv		YES
@@ -2092,6 +2080,30 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #define ProfileLibXcursor	NO
 #endif
 
+#if BuildAppleWMLibrary
+#ifndef SharedLibAppleWM
+#define SharedLibAppleWM	HasSharedLibraries
+#endif
+#ifndef NormalLibAppleWM
+#define NormalLibAppleWM	YES
+#endif
+#ifndef DebugLibAppleWM
+#define DebugLibAppleWM		NO
+#endif
+#ifndef ProfileLibAppleWM
+#define ProfileLibAppleWM	NO
+#endif
+#else
+#undef  SharedLibAppleWM
+#define SharedLibAppleWM	NO
+#undef  NormalLibAppleWM
+#define NormalLibAppleWM	NO
+#undef  DebugLibAppleWM
+#define DebugLibAppleWM		NO
+#undef  ProfileLibAppleWM
+#define ProfileLibAppleWM	NO
+#endif
+
 #if BuildGLULibrary
 #ifndef SharedLibGlu
 #define SharedLibGlu		HasSharedLibraries
@@ -2181,14 +2193,14 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #define GLwUseXmStubs		NO	/* create stub (weak) Motif symbols */
 #endif
 #else
-#undef  SharedLibGlw
-#define SharedLibGlw		NO
-#undef  NormalLibGlw
-#define NormalLibGlw		NO
-#undef  DebugLibGlw
-#define DebugLibGlw		NO
-#undef  ProfileLibGlw
-#define ProfileLibGlw		NO
+#undef  SharedLibGLw
+#define SharedLibGLw		NO
+#undef  NormalLibGLw
+#define NormalLibGLw		NO
+#undef  DebugLibGLw
+#define DebugLibGLw		NO
+#undef  ProfileLibGLw
+#define ProfileLibGLw		NO
 #endif
 
 #ifndef SharedLibXext
@@ -2398,6 +2410,16 @@ ProjectUnsharedLibReferences(XRANDR,Xrandr,$(XRANDRLIBSRC),XBuildLibDir)
 SharedLibReferences(XCURSOR,Xcursor,$(XCURSORLIBSRC),SOXCURSORREV,SharedXcursorRev)
 #else
 ProjectUnsharedLibReferences(XCURSOR,Xcursor,$(XCURSORLIBSRC),XBuildLibDir)
+#endif
+
+   APPLEWMLIBSRC = $(LIBSRC)/apple
+#if SharedLibAppleWM
+#ifndef SharedAppleWMRev
+#define SharedAppleWMRev 1.0
+#endif
+SharedLibReferences(APPLEWM,AppleWM,$(APPLEWMLIBSRC),SOAPPLEWMREV,SharedAppleWMRev)
+#else
+ProjectUnsharedLibReferences(APPLEWM,AppleWM,$(APPLEWMLIBSRC),XBuildLibDir)
 #endif
 
 # ifndef SharedLibXfontcache
@@ -2705,66 +2727,6 @@ SharedLibReferences(XTEST,Xtst,$(XTESTLIBSRC),SOXTESTREV,SharedXtstRev)
 ProjectUnsharedLibReferences(XTEST,Xtst,$(XTESTLIBSRC),XBuildLibDir)
 #endif
 
-#ifndef SharedLibPex
-#define SharedLibPex HasSharedLibraries
-#endif
-#ifndef NormalLibPex
-#define NormalLibPex (!SharedLibPex | ForceNormalLib)
-#endif
-#ifndef DebugLibPex
-#define DebugLibPex		NO	/* debugged PEX5 library */
-#endif
-#ifndef ProfileLibPex
-#define ProfileLibPex		NO	/* profiled PEX5 library */
-#endif
-        PEXLIBSRC = $(LIBSRC)/PEX5
-#if SharedLibPex
-#ifndef SharedPexRev
-#define SharedPexRev 6.0
-#endif
-SharedLibReferences(PEX,PEX5,$(PEXLIBSRC),SOPEXREV,SharedPexRev)
-#else
-ProjectUnsharedLibReferences(PEX,PEX5,$(PEXLIBSRC),XBuildLibDir)
-#endif
-
-#ifndef SharedLibXie
-#define SharedLibXie HasSharedLibraries
-#endif
-#ifndef NormalLibXie
-#define NormalLibXie (!SharedLibXie | ForceNormalLib)
-#endif
-#ifndef DebugLibXie
-#define DebugLibXie		NO	/* debugged XIE library */
-#endif
-#ifndef ProfileLibXie
-#define ProfileLibXie		NO	/* profiled XIE library */
-#endif
-        XIELIBSRC = $(LIBSRC)/XIE
-#if SharedLibXie
-#ifndef SharedXieRev
-#define SharedXieRev 6.0
-#endif
-SharedLibReferences(XIE,XIE,$(XIELIBSRC),SOXIEREV,SharedXieRev)
-#else
-ProjectUnsharedLibReferences(XIE,XIE,$(XIELIBSRC),XBuildLibDir)
-#endif
-
-#ifndef SharedLibPhigs
-#define SharedLibPhigs NO	/* XXX - haven't made it sharable yet */
-#endif
-#ifndef NormalLibPhigs
-#define NormalLibPhigs (!SharedLibPhigs | ForceNormalLib)
-#endif
-      PHIGSLIBSRC = $(LIBSRC)/PHIGS
-#if SharedLibPhigs
-#ifndef SharedPhigsRev
-#define SharedPhigsRev 6.0
-#endif
-SharedLibReferences(PHIGS,phigs,$(PHIGSLIBSRC),SOPHIGSREV,SharedPhigsRev)
-#else
-ProjectUnsharedLibReferences(PHIGS,phigs,$(PHIGSLIBSRC),XBuildLibDir)
-#endif
-
 ProjectUnsharedLibReferences(XBSD,Xbsd,$(LIBSRC)/Xbsd,XBuildLibDir)
 
 #ifndef SharedLibICE
@@ -2870,7 +2832,7 @@ ProjectUnsharedLibReferences(FS,FS,$(FSLIBSRC),XBuildLibDir)
          FONTLIBSRC = $(LIBSRC)/font
 #if SharedLibFont
 #ifndef SharedFontRev
-#define SharedFontRev 1.4
+#define SharedFontRev 1.5
 #endif
 SharedFontLibReferences()
 XCOMM SharedLibReferences(XFONT,Xfont,$(FONTLIBSRC),SOFONTREV,SharedFontRev)
@@ -2879,26 +2841,10 @@ ProjectUnsharedFontLibReferences()
 XCOMM ProjectUnsharedLibReferences(XFONT,Xfont,$(FONTLIBSRC),XBuildLibDir)
 #endif
 
-/*
- * There's no reason to use the statically built FreeType unless
- * you're using a loadable server.
- */
- 
-#ifndef FontLibSharedFreeType
-#if BuildFreeType && UseFreetype2 && !DoLoadableServer 
-#define FontLibSharedFreeType YES
-#else
-#define FontLibSharedFreeType NO
-#endif
-#endif
-
-#if FontLibSharedFreeType
-         FONTFT2LIB = $(FREETYPE2LIB)
-#endif
      FONTSTUBLIBSRC = $(FONTLIBSRC)/stubs
 ProjectUnsharedLibReferences(FONTSTUB,fntstubs,$(FONTSUBLIBSRC),XBuildLibDir)
          DEPFONTLIB = $(DEPXFONTLIB) $(DEPFONTSTUBLIB)
-            FONTLIB = $(XFONTLIB) $(FONTSTUBLIB) $(FONTFT2LIB)
+            FONTLIB = $(XFONTLIB) $(FONTSTUBLIB) $(FREETYPE2LIB)
 
 
 #ifndef SharedLibFontEnc
@@ -2963,12 +2909,26 @@ ProjectUnsharedLibReferences(XPM,Xpm,$(XPMLIBSRC),XBuildLibDir)
 #endif
           FREETYPE2LIBSRC = $(LIBSRC)/freetype2
 
-/* FreeType 2.0.9, version_info 9:0:3 */
+/*
+ * FreeType 2.1.4
+ *
+ * Get the library version information from version_info in
+ * in xc/extras/freetype2/builds/unix/configure.ac.
+ *
+ * current:revision:age = 9:3:3
+ *
+ * The LibtoolMinorVersions revision is "(current - age).age".
+ * The !LibtoolMinorVersions revision is "current.0".
+ * Freetype2Version should be set to "current.revision.age"
+ */
 #ifndef Freetype2Version
-#define Freetype2Version 9.0.3
+#define Freetype2Version 9.3.3
 #endif
 
 #if SharedLibFreetype2
+#ifndef SharedLibtoolFreetype2Rev
+#define SharedLibtoolFreetype2Rev	9:3:3
+#endif
 #ifndef SharedFreetype2Rev
 #if LibtoolMinorVersions
 #define SharedFreetype2Rev 6.3
@@ -2976,7 +2936,11 @@ ProjectUnsharedLibReferences(XPM,Xpm,$(XPMLIBSRC),XBuildLibDir)
 #define SharedFreetype2Rev 9.0
 #endif
 #endif
+#if !defined(OS2Architecture)
 SharedLibReferences(FREETYPE2,freetype,$(FREETYPE2LIBSRC),SOFREETYPE2REV,SharedFreetype2Rev)
+#else
+SharedLibReferences(FREETYPE2,frtype,$(FREETYPE2LIBSRC),SOFREETYPE2REV,SharedFreetype2Rev)
+#endif
 #else
 ProjectUnsharedLibReferences(FREETYPE2,freetype,$(FREETYPE2LIBSRC),XBuildLibDir)
 #endif
@@ -3019,9 +2983,17 @@ FREETYPE2DIR = Freetype2Dir
 FREETYPE2LIBDIR = Freetype2LibDir
 FREETYPE2INCDIR = Freetype2IncDir
 #if Freetype2LibDirStandard
+#if !defined(OS2Architecture)
 FREETYPE2LIB = -lfreetype
 #else
+FREETYPE2LIB = -lfrtype
+#endif  /* OS2Architecture  */
+#else
+#if !defined(OS2Architecture)
 FREETYPE2LIB = -L$(FREETYPE2LIBDIR) -lfreetype
+#else
+FREETYPE2LIB = -L$(FREETYPE2LIBDIR) -lfrtype
+#endif  /* OS2Architecture  */
 #endif
 
 #endif /* HasFreetype2 */
@@ -3049,14 +3021,31 @@ FREETYPE2DEFINES = -DFREETYPE2
 #endif
           EXPATLIBSRC = $(LIBSRC)/expat
 
-/* Expat 1.95.2 */
+/*
+ * Expat 1.95.4.
+ *
+ * Get the library version information from LIBCURRENT, LIBREVISION and LIBAGE
+ * in xc/extras/expat/configure.
+ *
+ * LIBCURRENT:LIBREVISION:LIBAGE = 3:0:3
+ *
+ * The LibtoolMinorVersions revision is "(LIBCURRENT - LIBAGE).LIBAGE".
+ * The !LibtoolMinorVersions revision is "LIBCURRENT.0".
+ */
 #ifndef ExpatVersion
-#define ExpatVersion 1.95.2
+#define ExpatVersion 1.95.4
 #endif
 
 #if SharedLibExpat
+#ifndef SharedLibtoolExpatRev
+#define SharedLibtoolExpatRev	3:0:3
+#endif
 #ifndef SharedExpatRev
-#define SharedExpatRev 1.0
+#if LibtoolMinorVersions
+#define SharedExpatRev 0.3
+#else
+#define SharedExpatRev 3.0
+#endif
 #endif
 SharedLibReferences(EXPAT,expat,$(EXPATLIBSRC),SOEXPATREV,SharedExpatRev)
 #else
@@ -3189,8 +3178,6 @@ ProjectUnsharedLibReferences(XFT,Xft,$(XFTLIBSRC),XBuildLibDir)
 #define XftClientLibs $(XFTLIB) FontconfigClientLibs $(XRENDERLIB)
 #endif
 
-XFTINCLUDES=$(FONTCONFIGINCLUDES) $(FREETYPE2INCLUDES)
-
 #if UseFontconfig
 
 #if BuildFontconfigLibrary
@@ -3212,7 +3199,11 @@ XFTINCLUDES=$(FONTCONFIGINCLUDES) $(FREETYPE2INCLUDES)
 #ifndef SharedFontconfigRev
 #define SharedFontconfigRev 1.0
 #endif
+#if !defined(OS2Architecture)
 SharedLibReferences(FONTCONFIG,fontconfig,$(FONTCONFIGLIBSRC),SOFONTCONFIGREV,SharedFontconfigRev)
+#else
+SharedLibReferences(FONTCONFIG,fontcfg,$(FONTCONFIGLIBSRC),SOFONTCONFIGREV,SharedFontconfigRev)
+#endif
 #else
 ProjectUnsharedLibReferences(FONTCONFIG,fontconfig,$(FONTCONFIGLIBSRC),XBuildLibDir)
 #endif
@@ -3276,9 +3267,17 @@ FONTCONFIGLIBDIR = FontconfigLibDir
 FONTCONFIGINCDIR = FontconfigIncDir
 FONTCONFIGBINDIR = FontconfigBinDir
 #if FontconfigLibDirStandard
+#if !defined(OS2Architecture)
 FONTCONFIGLIB = -lfontconfig
 #else
+FONTCONFIGLIB = -lfontcfg
+#endif  /*  OS2Architecture  */
+#else
+#if !defined(OS2Architecture)
 FONTCONFIGLIB = -L$(FONTCONFIGLIBDIR) -lfontconfig
+#else
+FONTCONFIGLIB = -L$(FONTCONFIGLIBDIR) -lfontcfg
+#endif  /*  OS2Architecture  */
 #endif
 
 #if FontconfigIncDirStandard
@@ -3305,6 +3304,8 @@ FONTCONFIGDEFINES = -DFONTCONFIG
 #endif
 
 #endif /* UseFontconfig */
+
+XFTINCLUDES=$(FONTCONFIGINCLUDES) $(FREETYPE2INCLUDES)
 
 #ifdef HasLibpng
 
@@ -3856,21 +3857,98 @@ clean::									@@\
 #define PostProcessTroffPS(temp,real) $(MV) temp real
 #endif
 
+/*
+ * PostProcessTroffHTML - by default moves the working output into place,
+ * but can be a hook for more complicated post-processing.
+ */
+#ifndef PostProcessTroffHTML
+#define PostProcessTroffHTML(temp,real) $(MV) temp real
+#endif
+
+#ifdef HTMLroffCmd
+#define HtmlTarget(file) file.html
+#define HtmlClean(file) file.nhtml file.html
+#else
+#define HtmlTarget(file) /**/
+#define HtmlClean(file) /**/
+#endif
+
+#ifdef PsToPdfCmd
+#define PdfTarget(file) file.pdf
+#define PdfClean(file) file.pdf
+#else
+#define PdfTarget(file) /**/
+#define PdfClean(file) /**/
+#endif
+
+#ifndef ConvertPsToPdf
+#define ConvertPsToPdf(file)						@@\
+file.pdf: file.ps							@@\
+	RemoveFile(file.pdf)						@@\
+	$(PSTOPDFCMD) < file.ps > file.pdf
+#else
+#define ConvertPsToPdf(file) /**/
+#endif
+
+#ifndef MakeDepSimpleHtmlDoc
+#ifdef HTMLroffCmd
+#define MakeDepSimpleHtmlDoc(file,deps,srcs)				@@\
+HtmlTarget(file): deps							@@\
+	$(HTMLROFF) $(MSMACROS) $(XDOCMACROS) srcs \			@@\
+		2> index.raw > file.nhtml \				@@\
+	  && PostProcessTroffHTML(file.nhtml,$@)
+#else
+#define MakeDepSimpleHtmlDoc(file,deps,srcs) /**/
+#endif
+#endif
+
+#ifndef MakeTblHtmlDoc
+#ifdef HTMLroffCmd
+#define MakeTblHtmlDoc(file,srcs)					@@\
+file.html: srcs								@@\
+	$(TBL) $(XDOCMACROS) srcs | $(HTMLROFF) $(MSMACROS) \		@@\
+		2> index.raw > file.nhtml \				@@\
+	  && PostProcessTroffHTML(file.nhtml,$@)
+#else
+#define MakeTblHtmlDoc(file,srcs) /**/
+#endif
+#endif
+
+#ifndef MakeEqnHtmlDoc
+#ifdef HTMLroffCmd
+#define MakeEqnHtmlDoc(file,srcs)					@@\
+file.html: srcs								@@\
+	$(TBL) $(XDOCMACROS) srcs | $(EQN) | $(HTMLROFF) $(MSMACROS) \	@@\
+		2> index.raw > file.nhtml \				@@\
+	  && PostProcessTroffHTML(file.nhtml,$@)
+#else
+#define MakeEqnHtmlDoc(file,srcs) /**/
+#endif
+#endif
+
+
 #ifndef MakeDepSimpleDoc
 #define MakeDepSimpleDoc(file,deps,srcs)				@@\
-all:: file.PS file.txt							@@\
-.PRECIOUS: file.PS							@@\
+all:: file.ps file.txt HtmlTarget(file) PdfTarget(file)			@@\
+.PRECIOUS: file.ps							@@\
 									@@\
-file.PS: deps								@@\
-	-$(TROFF) $(MSMACROS) $(XDOCMACROS) srcs 2> index.raw > file.nPS \@@\
-	&& PostProcessTroffPS(file.nPS,$@)				@@\
-	@if grep '^[^1-9.]' index.raw; then exit 1; else test $$? -le 1; fi @@\
+file.ps: deps								@@\
+	-$(TROFF) $(MSMACROS) $(XDOCMACROS) srcs \			@@\
+		2> index.raw > file.nps \				@@\
+	&& PostProcessTroffPS(file.nps,$@)				@@\
+	@if grep '^[^1-9.]' index.raw; then exit 1; \			@@\
+		else test $$? -le 1; fi					@@\
 									@@\
 file.txt: deps								@@\
-	$(NROFF) $(MSMACROS) $(XDOCMACROS) srcs 2> index.raw | $(COL) $(COLFLAGS) > $@ @@\
+	$(NROFF) $(MSMACROS) $(XDOCMACROS) srcs 2> index.raw | \	@@\
+		 $(COL) $(COLFLAGS) > $@				@@\
+									@@\
+MakeDepSimpleHtmlDoc(file,deps,srcs)					@@\
+									@@\
+ConvertPsToPdf(file)							@@\
 									@@\
 clean::									@@\
-	$(RM) index.raw file.nPS file.PS file.txt
+	$(RM) index.raw file.nps file.ps file.txt HtmlClean(file) PdfClean(file)
 #endif
 
 #ifndef MakeSimpleDoc
@@ -3879,72 +3957,91 @@ clean::									@@\
 
 #ifndef MakeTblDoc
 #define MakeTblDoc(file,srcs)						@@\
-all:: file.PS file.txt							@@\
-.PRECIOUS: file.PS							@@\
+all:: file.ps file.txt HtmlTarget(file) PdfTarget(file)			@@\
+.PRECIOUS: file.ps							@@\
 									@@\
-file.PS: srcs								@@\
-	-$(TBL) $(XDOCMACROS) srcs | $(TROFF) $(MSMACROS) 2> index.raw > file.nPS \@@\
-	&& PostProcessTroffPS(file.nPS,$@)				@@\
-	@if grep '^[^1-9.]' index.raw; then exit 1; else test $$? -le 1; fi @@\
+file.ps: srcs								@@\
+	-$(TBL) $(XDOCMACROS) srcs | $(TROFF) $(MSMACROS) \		@@\
+		2> index.raw > file.nps \				@@\
+	&& PostProcessTroffPS(file.nps,$@)				@@\
+	@if grep '^[^1-9.]' index.raw; then exit 1; \			@@\
+		else test $$? -le 1; fi					@@\
 									@@\
 file.txt: srcs								@@\
-	$(TBL) $(XDOCMACROS) srcs | $(NROFF) $(MSMACROS) 2> index.raw | $(COL) $(COLFLAGS) > $@	@@\
+	$(TBL) $(XDOCMACROS) srcs | $(NROFF) $(MSMACROS) 2> index.raw \	@@\
+		| $(COL) $(COLFLAGS) > $@				@@\
+									@@\
+MakeTblHtmlDoc(file,srcs)						@@\
+									@@\
+ConvertPsToPdf(file)							@@\
 									@@\
 clean::									@@\
-	$(RM) index.raw file.nPS file.PS file.txt
+	$(RM) index.raw file.nps file.ps file.txt HtmlClean(file) PdfClean(file)
 #endif
 
 #ifndef MakeEqnDoc
 #define MakeEqnDoc(file,srcs)						@@\
-all:: file.PS file.txt							@@\
-.PRECIOUS: file.PS							@@\
+all:: file.ps file.txt HtmlTarget(file) PdfTarget(file)			@@\
+.PRECIOUS: file.ps							@@\
 									@@\
-file.PS: srcs								@@\
-	-$(TBL) $(XDOCMACROS) srcs | $(EQN) | $(TROFF) $(MSMACROS) 2> index.raw > file.nPS \@@\
-	&& PostProcessTroffPS(file.nPS,$@)				@@\
-	@if grep '^[^1-9.]' index.raw; then exit 1; else test $$? -le 1; fi @@\
+file.ps: srcs								@@\
+	-$(TBL) $(XDOCMACROS) srcs | $(EQN) | $(TROFF) $(MSMACROS) \	@@\
+		2> index.raw > file.nps \				@@\
+	&& PostProcessTroffPS(file.nps,$@)				@@\
+	@if grep '^[^1-9.]' index.raw; then exit 1; \			@@\
+		else test $$? -le 1; fi					@@\
 									@@\
 file.txt: srcs								@@\
-	$(TBL) $(XDOCMACROS) srcs | $(NEQN) | $(NROFF) $(MSMACROS) 2> index.raw | $(COL) $(COLFLAGS) > $@ @@\
+	$(TBL) $(XDOCMACROS) srcs | $(NEQN) | $(NROFF) $(MSMACROS) \	@@\
+		2> index.raw | $(COL) $(COLFLAGS) > $@			@@\
+									@@\
+MakeEqnHtmlDoc(file,srcs)						@@\
+									@@\
+ConvertPsToPdf(file)							@@\
 									@@\
 clean::									@@\
-	$(RM) index.raw file.nPS file.PS file.txt
+	$(RM) index.raw file.nps file.ps file.txt HtmlClean(file) PdfClean(file)
 #endif
 
 #ifndef MakeDocIndex
 #define MakeDocIndex(file,srcs)						@@\
-all:: file.idx.PS							@@\
+all:: file.idx.ps							@@\
 									@@\
-file.idx.PS: srcs index.raw						@@\
+file.idx.ps: srcs index.raw						@@\
 	sed -n '$$p' index.raw > index.pageno				@@\
-	grep '^[1-9]' index.raw | (sort -f '-t:' -k1,1n 2>/dev/null || sort -f '-t:' +1 -3 +0n -1n) | awk -f $(DOCUTILSRC)/fixindex.awk | awk -f $(DOCUTILSRC)/block.awk > index.troff @@\
-	cat srcs $(XIDXMACROS) index.troff | $(TROFF) -me > file.idx.nPS \@@\
-	&& $(MV) file.idx.nPS $@					@@\
+	grep '^[1-9]' index.raw | \					@@\
+		(sort -f '-t:' -k1,1n 2>/dev/null || \			@@\
+		 sort -f '-t:' +1 -3 +0n -1n) | \			@@\
+		awk -f $(DOCUTILSRC)/fixindex.awk | \			@@\
+		awk -f $(DOCUTILSRC)/block.awk > index.troff		@@\
+	cat srcs $(XIDXMACROS) index.troff | \				@@\
+		$(TROFF) -me > file.idx.nps && \			@@\
+		$(MV) file.idx.nps $@					@@\
 	$(RM) index.troff index.pageno					@@\
 									@@\
 clean::									@@\
-	$(RM) index.troff index.pageno file.idx.nPS file.idx.PS
+	$(RM) index.troff index.pageno file.idx.nps file.idx.ps
 #endif
 
 #ifndef MakeLatexDoc
 #if HasLatex
 #define MakeLatexDoc(file,src)	 					@@\
-all:: file.PS								@@\
+all:: file.ps								@@\
 									@@\
 file.dvi: src	  							@@\
 	$(LATEX) src							@@\
 									@@\
-file.PS: file.dvi							@@\
-	$(DVIPS) -o file.nPS file && $(MV) file.nPS $@			@@\
+file.ps: file.dvi							@@\
+	$(DVIPS) -o file.nps file && $(MV) file.nps $@			@@\
 									@@\
 clean:: 								@@\
-	RemoveFiles(file.nPS file.PS file.dvi file.log)			@@\
+	RemoveFiles(file.nps file.ps file.dvi file.log)			@@\
 	RemoveFiles(file.aux file.toc file.lof file.lot)
 #else /* HasLatex */
 #define MakeLatexDoc(file,src)	 					@@\
 all::									@@\
-file.PS: src								@@\
-	@echo "cannot make file.PS: no latex on this system"; exit 1
+file.ps: src								@@\
+	@echo "cannot make file.ps: no latex on this system"; exit 1
 #endif /* HasLatex (else) */
 #endif /* MakeLatexDoc */
 
@@ -3952,22 +4049,36 @@ file.PS: src								@@\
 #define InstallDoc(name,deps)						@@\
 install:: deps								@@\
 	MakeDir($(DESTDIR)$(DOCPSDIR))					@@\
-	@if [ -f name.PS ]; then set -x; \				@@\
-	  $(INSTALL) $(INSTALLFLAGS) $(INSTDATFLAGS) name.PS $(DESTDIR)$(DOCPSDIR); \ @@\
+	@if [ -f name.ps -a X$(NOPS) = X ]; then set -x; \		@@\
+	  $(INSTALL) $(INSTALLFLAGS) $(INSTDATFLAGS) name.ps \		@@\
+		$(DESTDIR)$(DOCPSDIR); \				@@\
 	fi								@@\
+	RemoveOldFile(name.ps,name.PS,$(DOCPSDIR))			@@\
 	MakeDir($(DESTDIR)$(DOCDIR))					@@\
-	@if [ -f name.txt ]; then set -x; \				@@\
-	  $(INSTALL) $(INSTALLFLAGS) $(INSTDATFLAGS) name.txt $(DESTDIR)$(DOCDIR)/name.TXT; \ @@\
+	@if [ -f name.txt -a X$(NOTXT) = X ]; then set -x; \		@@\
+	  $(INSTALL) $(INSTALLFLAGS) $(INSTDATFLAGS) name.txt \		@@\
+		$(DESTDIR)$(DOCDIR); \					@@\
+	fi								@@\
+	RemoveOldFile(name.txt,name.TXT,$(DOCDIR))			@@\
+	MakeDir($(DESTDIR)$(DOCHTMLDIR))				@@\
+	@if [ -f name.html -a X$(NOHTML) = X ]; then set -x; \		@@\
+	  $(INSTALL) $(INSTALLFLAGS) $(INSTDATFLAGS) name.html \	@@\
+		$(DESTDIR)$(DOCHTMLDIR); \				@@\
+	fi								@@\
+	MakeDir($(DESTDIR)$(DOCPDFDIR))					@@\
+	@if [ -f name.pdf -a X$(NOPDF) = X ]; then set -x; \		@@\
+	  $(INSTALL) $(INSTALLFLAGS) $(INSTDATFLAGS) name.pdf \		@@\
+		$(DESTDIR)$(DOCPDFDIR); \				@@\
 	fi
 #endif
 
 #ifndef InstallRoffDoc
-#define InstallRoffDoc(name) InstallDoc(name,name.PS name.txt)
+#define InstallRoffDoc(name) InstallDoc(name,name.ps name.txt)
 #endif
 
 #ifndef InstallLatexDoc
 #if HasLatex
-#define InstallLatexDoc(name) InstallDoc(name,name.PS)
+#define InstallLatexDoc(name) InstallDoc(name,name.ps)
 #else
 #define InstallLatexDoc(name)
 #endif
@@ -3975,20 +4086,25 @@ install:: deps								@@\
 
 #ifndef InstallHardcopyDoc
 #define InstallHardcopyDoc(name,deps)					@@\
-all:: deps								@@\
+all:: name.ps PdfTarget(name)						@@\
+									@@\
+name.ps: deps								@@\
 	@if [ -f name.PS.gz ]; then set -x; \				@@\
-	  RemoveFile(name.PS); \					@@\
-	  gzip -d < name.PS.gz > name.PS; \				@@\
+	  RemoveFile(name.ps); \					@@\
+	  gzip -d < name.PS.gz > name.ps; \				@@\
+	fi								@@\
+	@if [ -f name.PS ]; then set -x; \				@@\
+	  RemoveFile(name.ps); \					@@\
+	  $(LN) name.PS name.ps; \					@@\
 	fi								@@\
 									@@\
+ConvertPsToPdf(name)							@@\
+									@@\
 clean::									@@\
-	@if [ -f name.PS.gz ]; then set -x; \				@@\
-	  RemoveFile(name.PS); \					@@\
-	fi								@@\
+	$(RM) name.ps PdfClean(name)					@@\
 									@@\
 InstallDoc(name,deps)
 #endif
-
 
 /*
  * Rule for maintainers to use to updated generated copies of fonts in the

@@ -1,22 +1,57 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Config.c,v 3.269 2003/02/20 04:36:07 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Config.c,v 3.274 2003/09/09 03:20:34 dawes Exp $ */
 
 
 /*
- * Copyright 1991-2002 by The XFree86 Project, Inc.
- * Copyright 1997 by Metro Link, Inc.
- *
  * Loosely based on code bearing the following copyright:
  *
  *   Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
+ */
+
+/*
+ * Copyright 1992-2003 by The XFree86 Project, Inc.
+ * Copyright 1997 by Metro Link, Inc.
  *
- *  <Put copyright message here>
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
  *
- * Author: Dirk Hohndel <hohndel@XFree86.Org> and others.
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * Except as contained in this notice, the name of the copyright holder(s)
+ * and author(s) shall not be used in advertising or otherwise to promote
+ * the sale, use or other dealings in this Software without prior written
+ * authorization from the copyright holder(s) and author(s).
+ */
+
+/*
+ *
+ * Authors:
+ *	Dirk Hohndel <hohndel@XFree86.Org>
+ *	David Dawes <dawes@XFree86.Org>
+ *      Marc La France <tsi@XFree86.Org>
+ *      Egbert Eich <eich@XFree86.Org>
+ *      ... and others
  */
 
 #ifdef XF86DRI
 #include <sys/types.h>
 #include <grp.h>
+#endif
+
+#ifdef __UNIXOS2__
+#define I_NEED_OS2_H
 #endif
 
 #include "xf86.h"
@@ -905,9 +940,11 @@ configServerFlags(XF86ConfFlagsPtr flagsconf, XF86OptionPtr layoutopts)
 	    if (!xf86NameCmp(s,"flush")) {
 		xf86Msg(X_CONFIG, "Flushing logfile enabled\n");
 		xf86Info.log = LogFlush;
+		LogSetParameter(XLOG_FLUSH, TRUE);
 	    } else if (!xf86NameCmp(s,"sync")) {
 		xf86Msg(X_CONFIG, "Syncing logfile enabled\n");
 		xf86Info.log = LogSync;
+		LogSetParameter(XLOG_SYNC, TRUE);
 	    } else {
 		xf86Msg(X_WARNING,"Unknown Log option\n");
 	    }
@@ -1319,9 +1356,11 @@ checkCoreInputDevices(serverLayoutPtr servlayoutp, Bool implicitLayout)
 {
     Bool havePointer = FALSE, haveKeyboard = FALSE;
     Bool foundPointer = FALSE, foundKeyboard = FALSE;
+    Bool defaultPointer = FALSE, defaultKeyboard = FALSE;
     IDevPtr indp;
     IDevRec Pointer, Keyboard;
     XF86ConfInputPtr confInput;
+    XF86ConfInputRec defPtr, defKbd;
     int count = 0;
     MessageType from = X_DEFAULT;
 
@@ -1359,6 +1398,17 @@ checkCoreInputDevices(serverLayoutPtr servlayoutp, Bool implicitLayout)
 		confInput = xf86findInputByDriver("mouse",
 						xf86configptr->conf_input_lst);
 	    }
+	    /*
+	     * If no core pointer config section found, create a
+	     * default one.
+	     */
+	    if (!confInput) {
+		bzero(&defPtr, sizeof(defPtr));
+		defPtr.inp_identifier = "<default pointer>";
+		defPtr.inp_driver = "mouse";
+		confInput = &defPtr;
+		defaultPointer = TRUE;
+	    }
 	}
 	if (confInput)
 	    foundPointer = configInput(&Pointer, confInput, from);
@@ -1381,6 +1431,17 @@ checkCoreInputDevices(serverLayoutPtr servlayoutp, Bool implicitLayout)
 		confInput = xf86findInputByDriver("keyboard",
 						xf86configptr->conf_input_lst);
 	    }
+	    /*
+	     * If no core keyboard config section found, create a
+	     * default one.
+	     */
+	    if (!confInput) {
+		bzero(&defKbd, sizeof(defPtr));
+		defKbd.inp_identifier = "<default keyboard>";
+		defKbd.inp_driver = "keyboard";
+		confInput = &defKbd;
+		defaultKeyboard = TRUE;
+	    }
 	}
 	if (confInput)
 	    foundKeyboard = configInput(&Keyboard, confInput, from);
@@ -1393,12 +1454,20 @@ checkCoreInputDevices(serverLayoutPtr servlayoutp, Bool implicitLayout)
 	indp[count].identifier = NULL;
 	servlayoutp->inputs = indp;
     } else if (!havePointer) {
-	if (implicitLayout)
-	    xf86Msg(X_ERROR, "Unable to find a core pointer device\n");
-	else
-	    xf86Msg(X_ERROR, "No core pointer device specified\n");
+	/* This should never happen. */
+	xf86Msg(X_ERROR, "Cannot locate a core pointer device.\n");
 	return FALSE;
     }
+    if (defaultPointer) {
+	if (implicitLayout)
+	    xf86Msg(X_WARNING, "Unable to find a core pointer device in the"
+		    " config file.\n");
+	else
+	    xf86Msg(X_WARNING, "No core pointer device specified in the"
+		    " config file.\n");
+	xf86ErrorF("\tUsing a default core pointer configuration.\n");
+    }
+
     if (foundKeyboard) {
 	count++;
 	indp = xnfrealloc(servlayoutp->inputs, (count + 1) * sizeof(IDevRec));
@@ -1407,12 +1476,20 @@ checkCoreInputDevices(serverLayoutPtr servlayoutp, Bool implicitLayout)
 	indp[count].identifier = NULL;
 	servlayoutp->inputs = indp;
     } else if (!haveKeyboard) {
-	if (implicitLayout)
-	    xf86Msg(X_ERROR, "Unable to find a core keyboard device\n");
-	else
-	    xf86Msg(X_ERROR, "No core keyboard device specified\n");
+	/* This should never happen. */
+	xf86Msg(X_ERROR, "Cannot locate a core keyboard device\n");
 	return FALSE;
     }
+    if (defaultKeyboard) {
+	if (implicitLayout)
+	    xf86Msg(X_WARNING, "Unable to find a core keyboard device in the"
+		    " config file\n");
+	else
+	    xf86Msg(X_WARNING, "No core keyboard device specified in the"
+		    " config file\n");
+	xf86ErrorF("\tUsing a default core keyboard configuration\n");
+    }
+
     return TRUE;
 }
 
@@ -1767,6 +1844,7 @@ configScreen(confScreenPtr screenp, XF86ConfScreenPtr conf_screen, int scrnum,
     int count = 0;
     XF86ConfDisplayPtr dispptr;
     XF86ConfAdaptorLinkPtr conf_adaptor;
+    Bool defaultMonitor = FALSE;
 
     xf86Msg(from, "|-->Screen \"%s\" (%d)\n", conf_screen->scrn_identifier,
 	    scrnum);
@@ -1779,8 +1857,19 @@ configScreen(confScreenPtr screenp, XF86ConfScreenPtr conf_screen, int scrnum,
     screenp->defaultbpp = conf_screen->scrn_defaultbpp;
     screenp->defaultfbbpp = conf_screen->scrn_defaultfbbpp;
     screenp->monitor    = xnfcalloc(1, sizeof(MonRec));
-    if (!configMonitor(screenp->monitor,conf_screen->scrn_monitor))
-	return FALSE;
+    /* If no monitor is specified, create a default one. */
+    if (!conf_screen->scrn_monitor) {
+	XF86ConfMonitorRec defMon;
+
+	bzero(&defMon, sizeof(defMon));
+	defMon.mon_identifier = "<default monitor>";
+	if (!configMonitor(screenp->monitor, &defMon))
+	    return FALSE;
+	defaultMonitor = TRUE;
+    } else {
+	if (!configMonitor(screenp->monitor,conf_screen->scrn_monitor))
+	    return FALSE;
+    }
     screenp->device     = xnfcalloc(1, sizeof(GDevRec));
     configDevice(screenp->device,conf_screen->scrn_device, TRUE);
     screenp->device->myScreenSection = screenp;
@@ -1822,6 +1911,10 @@ configScreen(confScreenPtr screenp, XF86ConfScreenPtr conf_screen, int scrnum,
         conf_adaptor = (XF86ConfAdaptorLinkPtr)conf_adaptor->list.next;
     }
 
+    if (defaultMonitor) {
+	xf86Msg(X_WARNING, "No monitor specified for screen \"%s\".\n"
+		"\tUsing a default monitor configuration.\n", screenp->id);
+    }
     return TRUE;
 }
 

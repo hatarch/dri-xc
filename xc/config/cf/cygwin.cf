@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.49 2002/12/31 19:48:42 alanh Exp $
+XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.52 2003/09/09 03:20:28 dawes Exp $
 
 #ifndef OSName
 # define OSName                 Cygwin
@@ -17,8 +17,6 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.49 2002/12/31 19:48:42 ala
 #endif
 
 #define ProjectRoot 		/usr/X11R6
-
-#define BuildServer		YES
 
 #ifndef UnixCpp
 #define UnixCpp
@@ -196,10 +194,9 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.49 2002/12/31 19:48:42 ala
 				XFree86LoaderDefines -DXFree86Server \
 				VidModeExtensionDefines \
 				XFree86XvMCDefines \
-				ServerSnprintfDefines \
 				SmartScheduleDefines \
 				DebugDefines XFree86XResDefines \
-				-DX_BYTE_ORDER=ByteOrder
+				-DX_BYTE_ORDER=$(X_BYTE_ORDER)
 #define ServerOSDefines         XWinServerDefines \
 				-DDDXTIME -DFD_SETSIZE=256 -DDDXOSINIT \
 				-DDDXOSVERRORF -DDDXOSFATALERROR
@@ -210,6 +207,11 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.49 2002/12/31 19:48:42 ala
 #define InstUidFlags            -m 4711
 #define UseRgbTxt               YES
 #define ExtraFilesToClean	*.obj *.orig *.rej junk.c *.exe *.dll *.lib *~
+
+/* IPv6 not yet supported */
+#ifndef BuildIPv6
+#define BuildIPv6		NO
+#endif
 
 /*
  * You'll probably want BuildDebug to be YES if you are debugging :)
@@ -325,6 +327,9 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.49 2002/12/31 19:48:42 ala
 #define XF86AFB			NO
 
 #define XF86CardDrivers		/**/
+
+/* We always want to enable server building */
+#define BuildServer			YES
 
 /* Server build rules */
 #ifndef XnestServer

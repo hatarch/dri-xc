@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM rules:  $XFree86: xc/config/cf/Imake.rules,v 3.113 2002/12/09 23:00:42 dawes Exp $
+XCOMM rules:  $XFree86: xc/config/cf/Imake.rules,v 3.121 2003/09/01 21:19:59 tsi Exp $
 
 /*
  *		   MACHINE-INDEPENDENT RULES; DO NOT MODIFY
@@ -327,7 +327,7 @@ XCOMM special target for clearmake					@@\
 #endif
 
 #ifndef RunPerlScript
-#define RunPerlScript(script,options) $(PERL) $(PERLOPTS) script options
+#define RunPerlScript(script,options) $(PERLENVSETUP) $(PERL) $(PERLOPTS) script options
 #endif
 
 #ifndef RemoveFile
@@ -337,6 +337,15 @@ XCOMM special target for clearmake					@@\
 #ifndef RemoveFiles
 #define RemoveFiles(files) $(RM) files
 #endif /* RemoveFiles */
+
+#if RemoveObsoleteFiles
+#define RemoveOldFile(new,old,dir)					@@\
+	@if [ -f new ]; then set -x; \					@@\
+		RemoveFile($(DESTDIR)dir/old); \			@@\
+	fi
+#else
+#define RemoveOldFile(new,old,dir) $(_NULLCMD_)
+#endif
 
 /*
  * CenterLoadTarget - generate rules to load files into CodeCenter
@@ -526,6 +535,17 @@ clean cleantc::								@@\
 		(set -x; $(MKDIRHIER) dir); \				@@\
 	fi
 #endif /* MakeDir */
+
+#ifndef MakeDirInline
+#define MakeDirInline(dir) if [ -d dir ]; then \			@@\
+		:; \							@@\
+	else \								@@\
+		if [ -h dir ]; then \					@@\
+			(set -x; rm -f dir); \				@@\
+		fi; \							@@\
+		(set -x; $(MKDIRHIER) dir); \				@@\
+	fi
+#endif /* MakeDirInline */
 
 #ifndef InstallDirectory
 #define InstallDirectory(dir)						@@\
@@ -1642,7 +1662,7 @@ InstallNamedTargetNoClobber(install,srcname,$(INSTBINFLAGS),dest,dstname)
  */
 #ifndef LinkFileList
 #define LinkFileList(step,list,dir,sub)					@@\
-step:: 								@@\
+step:: 									@@\
 	@MakeFlagsToShellFlags(i,set +e); \				@@\
 	echo "	cd" dir; cd dir && \					@@\
 	for i in list; do (set -x; $(LN) -f sub/$$i .); done
@@ -1947,7 +1967,7 @@ depend::								@@\
 #ifndef CleanTarget
 #define	CleanTarget()							@@\
 clean::									@@\
-	$(RM) FilesToClean ExtraFilesToClean "#"*			@@\
+	$(RM) FilesToClean ExtraFilesToClean DocFilesToClean "#"*	@@\
 									@@\
 ProofCleanTarget()
 #endif /* CleanTarget */
@@ -2340,6 +2360,58 @@ clean::									@@\
 	RemoveFile(dst.c)
 #endif /* ObjectFromSpecialSource */
 
+#ifndef CPPOnlyAsm
+#define CPPOnlyAsm(basename,options) RemoveFile(basename.i)		@@\
+	$(CPP) AsmDefines $(DEFINES) $(INCLUDES) options basename.S | \	@@\
+		grep -v '^\#' > basename.i
+#endif
+
+#ifndef AssembleObject
+#define AssembleObject(flags) CPPOnlyAsm($*,flags)			@@\
+	RemoveFile($*.o)						@@\
+	$(AS) -o $*.o $*.i						@@\
+	RemoveFile($*.i)
+#endif
+
+#ifndef NormalAsmObjectRule
+#define NormalAsmObjectRule()						@@\
+.S.o:									@@\
+	AssembleObject($(_NOOP_))					@@\
+									@@\
+.S.i:									@@\
+	CPPOnlyAsm($*,$(_NOOP_))
+#endif
+
+#ifndef ObjectFromSpecialAsmSource
+#define ObjectFromSpecialAsmSource(dst,src,flags)			@@\
+dst.S:  src.S								@@\
+	RemoveFile($@)							@@\
+	$(LN) $? $@							@@\
+									@@\
+dst.o:  dst.S								@@\
+	AssembleObject(flags)						@@\
+									@@\
+dst.i:  dst.S								@@\
+	CPPOnlyAsm(dst,flags)						@@\
+									@@\
+depend:: dst.S								@@\
+									@@\
+clean::									@@\
+	RemoveFile(dst.S)
+#endif
+
+#ifndef ObjectFromAsmSource
+#define ObjectFromAsmSource(src,flags)					@@\
+									@@\
+src.o:  src.S								@@\
+	AssembleObject(flags)						@@\
+									@@\
+src.i:  src.S								@@\
+	CPPOnlyAsm(src,flags)						@@\
+									@@\
+depend:: src.S
+#endif
+
 #ifndef SwitchYYPrefix
 #define SwitchYYPrefix(in,out,prefix) \
 	sed 's/yy/prefix/g' in | sed 's/__REALLY_YY__/yy/' > out && RemoveFile(in)
@@ -2484,6 +2556,16 @@ clean::									@@\
 	cd $(BUILDLIBDIR) && $(LN) $(BUILDLIBTOP)/$(CURRENT_DIR)/lib .
 #endif
 #endif /* LinkBuildLibrary */
+
+#ifndef LinkBuildLibraryInline
+#ifdef UseInstalled
+#define LinkBuildLibraryInline(lib) true
+#else
+#define LinkBuildLibraryInline(lib) MakeDirInline($(BUILDLIBDIR)); \	@@\
+	RemoveFile($(BUILDLIBDIR)/lib); \				@@\
+	(cd $(BUILDLIBDIR) && $(LN) $(BUILDLIBTOP)/$(CURRENT_DIR)/lib .)
+#endif
+#endif /* LinkBuildLibraryInline */
 
 #ifndef LinkBuildLibraryMaybe
 #ifdef UseInstalled
@@ -3145,10 +3227,16 @@ MakeMakeSubdirs(dirs,Makefiles)
 /*
  * Translate XCOMM into pound sign with sed, rather than passing -DXCOMM=XCOMM
  * to cpp, because that trick does not work on all ANSI C preprocessors.
- * Also delete line numbers from the cpp output (-P is not portable, I guess).
+ * Delete line numbers from the cpp output (-P is not portable, I guess).
+ * Allow XCOMM to be preceded by whitespace and provide a means of generating
+ * output lines with trailing backslashes.
  */
 #ifndef CppSedMagic
-#define CppSedMagic sed -e '/^#  *[0-9][0-9]*  *.*$$/d' -e '/^XCOMM$$/s//#/' -e '/^XCOMM[^a-zA-Z0-9_]/s/^XCOMM/#/'
+#define CppSedMagic sed -e '/^#  *[0-9][0-9]*  *.*$$/d' \
+			-e '/^#line  *[0-9][0-9]*  *.*$$/d' \
+			-e '/^[ 	]*XCOMM$$/s/XCOMM/#/' \
+			-e '/^[ 	]*XCOMM[^a-zA-Z0-9_]/s/XCOMM/#/' \
+			-e '/\@\@$$/s/\@\@$$/\\/'
 #endif /* CppSedMagic */
 
 #ifndef CppFileTarget

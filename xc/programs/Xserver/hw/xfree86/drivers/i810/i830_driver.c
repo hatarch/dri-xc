@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i830_driver.c,v 1.27 2003/02/14 17:12:42 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i830_driver.c,v 1.36 2003/09/03 15:32:26 dawes Exp $ */
 /**************************************************************************
 
 Copyright 2001 VA Linux Systems Inc., Fremont, California.
@@ -43,7 +43,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors: Jeff Hartmann <jhartmann@valinux.com>
  *          Abraham van der Merwe <abraham@2d3d.co.za>
- *          David Dawes <dawes@tungstengraphics.com>
+ *          David Dawes <dawes@xfree86.org>
  */
 
 /*
@@ -154,7 +154,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "micmap.h"
 
 #include "fb.h"
-#include "miscstruct.h"
+#include "regionstr.h"
 #include "xf86xv.h"
 #include "Xv.h"
 #include "vbe.h"
@@ -229,9 +229,6 @@ static Bool I830BIOSSaveScreen(ScreenPtr pScreen, int unblack);
 static Bool I830BIOSEnterVT(int scrnIndex, int flags);
 static Bool I830VESASetVBEMode(ScrnInfoPtr pScrn, int mode,
 			       VbeCRTCInfoBlock *block);
-
-static Bool OffsetFrame = FALSE;
-
 
 
 #ifdef I830DEBUG
@@ -1678,7 +1675,7 @@ I830BIOSPreInit(ScrnInfoPtr pScrn, int flags)
       pI830->CursorNeedsPhysical = FALSE;
 
    /* Force ring buffer to be in low memory for the 845G. */
-   if (IS_845G(pI830))
+   if (IS_845G(pI830) || IS_I85X(pI830) || IS_I865G(pI830))
       pI830->NeedRingBufferLow = TRUE;
 
    /*
@@ -3027,6 +3024,9 @@ I830BIOSScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
    pScrn->memPhysBase = (unsigned long)pI830->FbBase;
    pScrn->fbOffset = pI830->FrontBuffer.Start;
 
+   pI830->xoffset = (pScrn->fbOffset / pI830->cpp) % pScrn->displayWidth;
+   pI830->yoffset = (pScrn->fbOffset / pI830->cpp) / pScrn->displayWidth;
+
    vgaHWSetMmioFuncs(hwp, pI830->MMIOBase, 0);
    vgaHWGetIOBase(hwp);
    DPRINTF(PFX, "assert( if(!vgaHWMapMem(pScrn)) )\n");
@@ -3108,9 +3108,7 @@ I830BIOSScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
       return FALSE;
    }
 
-#ifdef DPMSExtension
    xf86DPMSInit(pScreen, I830DisplayPowerManagementSet, 0);
-#endif
 
 #ifdef I830_XV
    /* Init video */
@@ -3164,34 +3162,15 @@ I830BIOSAdjustFrame(int scrnIndex, int x, int y, int flags)
    ScrnInfoPtr pScrn;
    I830Ptr pI830;
    vbeInfoPtr pVbe;
-   static int xoffset = 0, yoffset = 0;
-   static int adjustGeneration = -1;
 
    pScrn = xf86Screens[scrnIndex];
    pI830 = I830PTR(pScrn);
    pVbe = pI830->pVbe;
 
    DPRINTF(PFX, "I830BIOSAdjustFrame: y = %d (+ %d), x = %d (+ %d)\n",
-	   x, xoffset, y, yoffset);
+	   x, pI830->xoffset, y, pI830->yoffset);
 
-   /* Calculate the offsets once per server generation. */
-   if (adjustGeneration != serverGeneration) {
-      adjustGeneration = serverGeneration;
-      xoffset = (pScrn->fbOffset / pI830->cpp) % pScrn->displayWidth;
-      yoffset = (pScrn->fbOffset / pI830->cpp) / pScrn->displayWidth;
-   }
-
-   if (OffsetFrame) {
-      y = (pI830->FbMemBox.y2 - pScrn->currentMode->VDisplay);
-      ErrorF("AdjustFrame: OffsetFrame is set, setting y to %d\n", y);
-   }
-   x += xoffset;
-   y += yoffset;
-#if 0
-   x >>= 4;
-   x <<= 4;
-#endif
-   VBESetDisplayStart(pVbe, x, y, TRUE);
+   VBESetDisplayStart(pVbe, x + pI830->xoffset, y + pI830->yoffset, TRUE);
 }
 
 static void
@@ -3234,9 +3213,7 @@ static void
 I830BIOSLeaveVT(int scrnIndex, int flags)
 {
    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
-#ifdef XF86DRI
    I830Ptr pI830 = I830PTR(pScrn);
-#endif
 
    DPRINTF(PFX, "Leave VT\n");
 
@@ -3257,6 +3234,8 @@ I830BIOSLeaveVT(int scrnIndex, int flags)
    RestoreHWState(pScrn);
    RestoreBIOSMemSize(pScrn);
    I830UnbindGARTMemory(pScrn);
+   if (pI830->AccelInfoRec)
+      pI830->AccelInfoRec->NeedToSync = FALSE;
 }
 
 /*
@@ -3348,11 +3327,6 @@ I830BIOSSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
       } while (_head != _tail);
    }
 
-#if 0
-   OffsetFrame = !OffsetFrame;
-   pScrn->AdjustFrame(scrnIndex, 0, 0, 0);
-#endif
-
 #ifndef BINDUNBIND
 #define BINDUNBIND 0
 #endif
@@ -3386,35 +3360,36 @@ I830BIOSSaveScreen(ScreenPtr pScreen, int mode)
 
    DPRINTF(PFX, "I830BIOSSaveScreen: %d, on is %s\n", mode, BOOLTOSTRING(on));
 
-   for (i = 0; i < MAX_DISPLAY_PIPES; i++) {
-      if (i == 0) {
-	 ctrl = DSPACNTR;
-	 base = DSPABASE;
-      } else {
-	 ctrl = DSPBCNTR;
-	 base = DSPBADDR;
+   if (pScrn->vtSema) {
+      for (i = 0; i < MAX_DISPLAY_PIPES; i++) {
+	 if (i == 0) {
+	    ctrl = DSPACNTR;
+	    base = DSPABASE;
+	 } else {
+	    ctrl = DSPBCNTR;
+	    base = DSPBADDR;
+	 }
+	 if (pI830->planeEnabled[i]) {
+	    temp = INREG(ctrl);
+	    if (on)
+	       temp |= DISPLAY_PLANE_ENABLE;
+	    else
+	       temp &= ~DISPLAY_PLANE_ENABLE;
+	    OUTREG(ctrl, temp);
+	    /* Flush changes */
+	    temp = INREG(base);
+	    OUTREG(base, temp);
+	 }
       }
-      if (pI830->planeEnabled[i]) {
-	 temp = INREG(ctrl);
+
+      if (pI830->CursorInfoRec && !pI830->SWCursor && pI830->cursorOn) {
 	 if (on)
-	    temp |= DISPLAY_PLANE_ENABLE;
+	    pI830->CursorInfoRec->ShowCursor(pScrn);
 	 else
-	    temp &= ~DISPLAY_PLANE_ENABLE;
-	 OUTREG(ctrl, temp);
-	 /* Flush changes */
-	 temp = INREG(base);
-	 OUTREG(base, temp);
+	    pI830->CursorInfoRec->HideCursor(pScrn);
+	 pI830->cursorOn = TRUE;
       }
    }
-
-   if (pI830->CursorInfoRec && !pI830->SWCursor && pI830->cursorOn) {
-      if (on)
-	 pI830->CursorInfoRec->ShowCursor(pScrn);
-      else
-	 pI830->CursorInfoRec->HideCursor(pScrn);
-      pI830->cursorOn = TRUE;
-   }
-
    return TRUE;
 }
 

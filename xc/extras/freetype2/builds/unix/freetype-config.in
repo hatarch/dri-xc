@@ -88,9 +88,9 @@ if test "$echo_cflags" = "yes" ; then
 fi
 
 if test "$echo_libs" = "yes" ; then
- libs="-lfreetype"
+ libs="-lfreetype @LIBZ@"
  if test "@libdir@" != "/usr/lib" ; then
-  echo -L@libdir@ $libs
+  echo -Wl,-R@libdir@ -L@libdir@ $libs
  else
   echo $libs
  fi

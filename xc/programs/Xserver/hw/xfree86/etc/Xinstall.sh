@@ -1,11 +1,36 @@
 #!/bin/sh
 
 #
-# $XFree86: xc/programs/Xserver/hw/xfree86/etc/Xinstall.sh,v 1.48 2003/02/24 04:24:17 dawes Exp $
+# $XFree86: xc/programs/Xserver/hw/xfree86/etc/Xinstall.sh,v 1.55 2003/09/05 17:05:44 dawes Exp $
 #
 # Copyright © 2000 by Precision Insight, Inc.
 # Copyright © 2000, 2001 by VA Linux Systems, Inc.
 # Copyright © 1996-2003 by The XFree86 Project, Inc.
+#
+# Permission is hereby granted, free of charge, to any person obtaining a
+# copy of this software and associated documentation files (the "Software"),
+# to deal in the Software without restriction, including without limitation
+# the rights to use, copy, modify, merge, publish, distribute, sublicense,
+# and/or sell copies of the Software, and to permit persons to whom the
+# Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+# THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+# OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+# ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+# OTHER DEALINGS IN THE SOFTWARE.
+#
+# Except as contained in this notice, the name of the copyright holder(s)
+# and author(s) shall not be used in advertising or otherwise to promote
+# the sale, use or other dealings in this Software without prior written
+# authorization from the copyright holder(s) and author(s).
+#
+
 #
 # This script should be used to install XFree86 4.3.0.
 #
@@ -175,7 +200,7 @@ XSERVERCMD="$RUNDIR/bin/XFree86"
 
 VERSIONFILE=".XFree86_Version"
 
-WDIR=`pwd`
+WDIR="`pwd`"
 
 DOUPDATE=
 DOBASE=
@@ -272,6 +297,33 @@ Description()
 	esac
 }
 
+CheckUtil()
+{
+	if [ X"$1" = X-t ]; then
+		shift
+		testonly=1
+	else
+		testonly=""
+	fi
+
+	# check if 'which' works
+	if which /bin/sh > /dev/null 2>&1; then
+		if which $1 > /dev/null 2>&1; then
+			return 0
+		else
+			if [ "$testonly" ]; then
+				return 1
+			else
+				echo "Cannot find the \"$1\" command."
+				echo "Aborting"
+				exit 1
+			fi
+		fi
+	else
+		return 0
+	fi
+}
+
 ReadLink()
 {
 	rltmp="`ls -l $1`"
@@ -281,6 +333,8 @@ ReadLink()
 
 GetOsInfo()
 {
+	CheckUtil uname
+
 	echo "Checking which OS you're running..."
 
 	OsName="`uname`"
@@ -304,7 +358,8 @@ GetOsInfo()
 	# Find the object type, where needed
 
 	case "$OsName" in
-	Linux|FreeBSD|NetBSD)
+	FreeBSD|NetBSD)
+		CheckUtil file
 		if file -L /bin/sh | grep ELF > /dev/null 2>&1; then
 			OsObjFormat=ELF
 		else
@@ -346,41 +401,63 @@ GetOsInfo()
 		;;
 	esac
 
-	# Find the libc version, where needed
-	case "$OsName" in
-	Linux)
-		tmp="`ldd /bin/sh | grep libc.so 2> /dev/null`"
-		LibcPath=`expr "$tmp" : '[^/]*\(/[^ ]*\)'`
-		tmp="`strings $LibcPath | grep -i 'c library'`"
-		OsLibcMajor=`expr "$tmp" : '.* \([0-9][0-9]*\)'`
-		OsLibcMinor=`expr "$tmp" : '.* [0-9][0-9]*\.\([0-9][0-9]*\)'`
-		OsLibcTeeny=`expr "$tmp" : '.* [0-9][0-9]*\.[0-9][0-9]*\.\([0-9][0-9]*\)'`
-		case "$OsLibcMajor" in
-		2)
-			# 2 is the glibc version
-			OsLibcMajor=6
-			;;
-		esac
-		;;
-	esac
+	if [ X"$1" = X-l ]; then
+		# Find the libc version, where needed
+		case "$OsName" in
+		Linux)
+			tmp="`ldd /bin/sh | grep libc.so 2> /dev/null`"
+			LibcPath=`expr "$tmp" : '[^/]*\(/[^ ]*\)'`
 
-	if [ X"$OsLibcMajor" != X ]; then
-		Echo "libc version is '$OsLibcMajor"
-		if [ X"$OsLibcMinor" != X ]; then
-			Echo ".$OsLibcMinor"
-			if [ X"$OsLibcTeeny" != X ]; then
-				Echo ".$OsLibcTeeny"
-				if [ $OsLibcTeeny -gt 80 ]; then
-					OsLibcMinor=`expr $OsLibcMinor + 1`
+			# If strings is available, it is the best way to get the
+			# libc version.
+
+			if CheckUtil -t strings; then
+				tmp="`strings $LibcPath | grep -i 'c library'`"
+			else
+				if [ $L $LibcPath ]; then
+					tmp=`ReadLink $LibcPath`
+					# This assumes libc-maj.min.teeny.so
+					tmp="`echo $tmp | sed 's/-/ /'`"
+				else
+					tmp=""
 				fi
 			fi
-			Echo "'"
-			Echo " ($OsLibcMajor.$OsLibcMinor)"
-		else
-			Echo "'"
+
+			OsLibcMajor=`expr "$tmp" : '.* \([0-9][0-9]*\)'`
+			OsLibcMinor=`expr "$tmp" : '.* [0-9][0-9]*\.\([0-9][0-9]*\)'`
+			OsLibcTeeny=`expr "$tmp" : '.* [0-9][0-9]*\.[0-9][0-9]*\.\([0-9][0-9]*\)'`
+			case "$OsLibcMajor" in
+			2)
+				# 2 is the glibc version
+				OsLibcMajor=6
+				;;
+			"")
+				echo "Cannot find the glibc version."
+				echo "Aborting."
+				exit 1
+			esac
+			;;
+		esac
+
+		if [ X"$OsLibcMajor" != X ]; then
+			Echo "libc version is '$OsLibcMajor"
+			if [ X"$OsLibcMinor" != X ]; then
+				Echo ".$OsLibcMinor"
+				if [ X"$OsLibcTeeny" != X ]; then
+					Echo ".$OsLibcTeeny"
+					if [ $OsLibcTeeny -gt 80 ]; then
+						OsLibcMinor=`expr $OsLibcMinor + 1`
+					fi
+				fi
+				Echo "'"
+				Echo " ($OsLibcMajor.$OsLibcMinor)"
+			else
+				Echo "'"
+			fi
+			echo "."
 		fi
-		echo "."
 	fi
+
 #	if [ X"$needNL" = XYES ]; then
 #		echo ""
 #	fi
@@ -393,36 +470,32 @@ DoOsChecks()
 
 	case "$OsName" in
 	Linux)
-		case "$OsObjFormat" in
-		ELF)
-			# Check ldconfig
-			LDSO=`/sbin/ldconfig -v -n | awk '{ print $3 }'`
-			# if LDSO is empty ldconfig may be Version 2
-			if [ X"$LDSO" = X ]; then
-				LDSO=`/sbin/ldconfig -V | awk 'NR == 1 { print $4 }'`
-			fi
-			LDSOMIN=`echo $LDSO | awk -F[.-] '{ print $3 }'`
-			LDSOMID=`echo $LDSO | awk -F[.-] '{ print $2 }'`
-			LDSOMAJ=`echo $LDSO | awk -F[.-] '{ print $1 }'`
-			if [ "$LDSOMAJ" -gt 1 ]; then
+		# Check ldconfig
+		LDSO=`/sbin/ldconfig -v -n | awk '{ print $3 }'`
+		# if LDSO is empty ldconfig may be Version 2
+		if [ X"$LDSO" = X ]; then
+			LDSO=`/sbin/ldconfig -V | awk 'NR == 1 { print $4 }'`
+		fi
+		LDSOMIN=`echo $LDSO | awk -F[.-] '{ print $3 }'`
+		LDSOMID=`echo $LDSO | awk -F[.-] '{ print $2 }'`
+		LDSOMAJ=`echo $LDSO | awk -F[.-] '{ print $1 }'`
+		if [ "$LDSOMAJ" -gt 1 ]; then
+			: OK
+		else
+			if [ "$LDSOMID" -gt 7 ]; then
 				: OK
 			else
-				if [ "$LDSOMID" -gt 7 ]; then
+				if [ "$LDSOMIN" -ge 14 ]; then
 					: OK
 				else
-					if [ "$LDSOMIN" -ge 14 ]; then
-						: OK
-					else
-						echo ""
-						echo "Before continuing, you will need to get a"
-						echo "current version of ld.so.  Version 1.7.14 or"
-						echo "newer will do."
-						NEEDSOMETHING=YES
-					fi
+					echo ""
+					echo "Before continuing, you will need to get a"
+					echo "current version of ld.so.  Version 1.7.14 or"
+					echo "newer will do."
+					NEEDSOMETHING=YES
 				fi
 			fi
-			;;
-		esac
+		fi
 		# The /dev/tty0 check is left out.  Presumably nobody has a system where
 		# this is missing any more.
 		;;
@@ -561,20 +634,16 @@ FindDistName()
 				2)
 					DistName="Linux-ix86-glibc22"
 					;;
+				3)
+					DistName="Linux-ix86-glibc23"
+					;;
 				*)
-					Message="No dist available for glibc 2.$OsLibcMinor.  Try Linux-ix86-glibc22"
+					Message="No dist available for glibc 2.$OsLibcMinor.  Try Linux-ix86-glibc23"
 					;;
 				esac
 				;;
 			*)
-				case "$OsObjFormat" in
-				a.out)
-					Message="Linux a.out is no longer supported"
-					;;
-				*)
-					Message="No Linux/ix86 binaries for this libc version"
-					;;
-				esac
+				Message="No Linux/ix86 binaries for this libc version"
 				;;
 			esac
 			;;
@@ -596,8 +665,11 @@ FindDistName()
 			6.1)
 				DistName="Linux-alpha-glibc21"
 				;;
+			6.2)
+				DistName="Linux-alpha-glibc22"
+				;;
 			6.*)
-				Message="No Linux/alpha binaries for glibc 2.$OsLibcMinor.  Try Linux-alpha-glibc21"
+				Message="No Linux/alpha binaries for glibc 2.$OsLibcMinor.  Try Linux-alpha-glibc22"
 				;;
 			*)
 				Message="No Linux/alpha binaries for this libc version"
@@ -632,7 +704,7 @@ FindDistName()
 					DistName="NetBSD-1.4.x"
 					;;
 				*)
-					DistName="NetBSD-1.5"
+					DistName="NetBSD-1.6"
 					;;
 				esac
 				;;
@@ -650,8 +722,8 @@ FindDistName()
 		case "$OsArch" in
 		i386)
 			case "$OsVersion" in
-			3.0*)	# Check this
-				DistName="OpenBSD-3.0"
+			3.2*)	# Check this
+				DistName="OpenBSD-3.2"
 				;;
 			*)
 				Message="No OpenBSD/i386 binaries available for this version"
@@ -740,7 +812,7 @@ GetBindistVersion()
 	fi
 	rm -f $VERSIONFILE
 	if [ X$VERSTARBALL != X ]; then
-		$TAR xzf $VERSTARBALL $VERSIONFILE
+		"$TAR" xzf $VERSTARBALL $VERSIONFILE
 	fi
 	if [ -f $VERSIONFILE ]; then
 		BINDISTVERSION=`cat $VERSIONFILE`
@@ -855,7 +927,7 @@ InstallUpdate()
 	echo "Installing the update binary distribution"
 	echo ""
 	for i in $UPDATEDIST $EXTRAUPDATE; do
-		(cd $RUNDIR; $EXTRACT $WDIR/$i)
+		(cd $RUNDIR; "$EXTRACT" "$WDIR"/$i)
 	done
 
 	# Make sure that $RUNDIR/lib isn't group/other writable
@@ -895,9 +967,11 @@ InstallUpdate()
 	echo "Update installation complete."
 }
 
+CheckUtil expr
+CheckUtil grep
 
 if [ X"$1" = "X-check" ]; then
-	GetOsInfo
+	GetOsInfo -l
 	FindDistName
 	exit 0
 fi
@@ -932,6 +1006,9 @@ fi
 
 GetOsInfo
 
+CheckUtil sed
+CheckUtil fgrep 
+
 # Make OS-specific adjustments
 
 case "$OsName" in
@@ -947,7 +1024,7 @@ Darwin)
             SERVDIST="Xxserv.tgz"
         fi
 	;;
-FreeBSD|NetBSD|OpenBSD)
+FreeBSD|OpenBSD)
 	VARDIST="Xvar.tgz"
 	XKBDBDIR="$VARDIR/db/xkb"
 	;;
@@ -969,7 +1046,7 @@ esac
 if [ -f extract ]; then
 	ExtractExists=YES
 	chmod +x extract
-	if ./extract --version | head -1 | \
+	if ./extract --version | sed 1q | \
 	  fgrep "extract (XFree86 version" > /dev/null 2>&1; then
 		ExtractOK=YES
 	else
@@ -984,7 +1061,7 @@ if [ X"$ExtractOK" != XYES ]; then
 		rm -f extract
 		ln extract.exe extract
 		chmod +x extract
-		if ./extract --version | head -1 | \
+		if ./extract --version | sed 1q | \
 		  fgrep "extract (XFree86 version" > /dev/null 2>&1; then
 			ExtractOK=YES
 		else
@@ -1038,8 +1115,8 @@ CYGWIN*)
 	;;
 esac
 
-EXTRACT=$WDIR/extract
-TAR=$WDIR/gnu-tar
+EXTRACT="$WDIR"/extract
+TAR="$WDIR"/gnu-tar
 
 CheckInstallType "$@"
 
@@ -1219,8 +1296,8 @@ if [ X"$EtcDirToMove" != X -o X"$EtcFileToMove" != X ]; then
 			if [ ! -d $ETCDIR/X11/$i ]; then
 				mkdir $ETCDIR/X11/$i
 			fi
-			$TAR -C $RUNDIR/lib/X11/$i -c -f - . | \
-				$TAR -C $ETCDIR/X11/$i -v -x -p -U -f - && \
+			"$TAR" -C $RUNDIR/lib/X11/$i -c -f - . | \
+				"$TAR" -C $ETCDIR/X11/$i -v -x -p -U -f - && \
 				rm -fr $RUNDIR/lib/X11/$i && \
 				ln -s $ETCDIR/X11/$i $RUNDIR/lib/X11/$i
 		done
@@ -1241,7 +1318,7 @@ fi
 echo "Extracting $ETCDIST into a temporary location ..."
 rm -fr .etctmp
 mkdir .etctmp
-(cd .etctmp; $EXTRACT $WDIR/$ETCDIST)
+(cd .etctmp; "$EXTRACT" "$WDIR"/$ETCDIST)
 for i in $ETCDLINKS; do
 	DoCopy=YES
 	if [ -d $RUNDIR/lib/X11/$i ]; then
@@ -1270,8 +1347,8 @@ for i in $ETCDLINKS; do
 				mkdir $RUNDIR/lib/X11/$i
 			fi
 		fi
-		$TAR -C .etctmp/X11/$i -c -f - . | \
-			$TAR -C $RUNDIR/lib/X11/$i -v -x -p -U -f -
+		"$TAR" -C .etctmp/X11/$i -c -f - . | \
+			"$TAR" -C $RUNDIR/lib/X11/$i -v -x -p -U -f -
 	fi
 done
 for i in $ETCFLINKS; do
@@ -1306,8 +1383,8 @@ if [ X"$XKBDIR" != X ]; then
 		if [ ! -d $XKBDIR ]; then
 			mkdir $XKBDIR
 		fi
-		$TAR -C .etctmp/X11/xkb -c -f - . | \
-			$TAR -C $XKBDIR -v -x -p -U -f -
+		"$TAR" -C .etctmp/X11/xkb -c -f - . | \
+			"$TAR" -C $XKBDIR -v -x -p -U -f -
 	fi
 fi
 for i in $ETCFONTFILES; do
@@ -1335,10 +1412,10 @@ echo ""
 echo "Installing the mandatory parts of the binary distribution"
 echo ""
 for i in $BASEDIST $SERVDIST; do
-	(cd $RUNDIR; $EXTRACT $WDIR/$i)
+	(cd $RUNDIR; "$EXTRACT" "$WDIR"/$i)
 done
 if [ X"$VARDIST" != X ]; then
-	(cd $VARDIR; $EXTRACT $WDIR/$VARDIST)
+	(cd $VARDIR; "$EXTRACT" "$WDIR"/$VARDIST)
 fi
 
 if [ X"$XKBDIR" != X -a X"$XKBDIR" != X"$RUNDIR/lib/X11/xkb/compiled" -a \
@@ -1357,7 +1434,7 @@ for i in $UPDDIST; do
 			: skip this one
 			;;
 		*)
-			(cd $RUNDIR; $EXTRACT $WDIR/$i)
+			(cd $RUNDIR; "$EXTRACT" "$WDIR"/$i)
 			;;
 		esac
 	fi
@@ -1373,7 +1450,7 @@ for i in $OPTDIST $EXTRAOPTDIST; do
 			: skip this one
 			;;
 		*)
-			(cd $RUNDIR; $EXTRACT $WDIR/$i)
+			(cd $RUNDIR; "$EXTRACT" "$WDIR"/$i)
 			;;
 		esac
 	fi

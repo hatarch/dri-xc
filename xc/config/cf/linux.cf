@@ -4,7 +4,7 @@ XCOMM platform:  $Xorg: linux.cf,v 1.3 2000/08/17 19:41:47 cpqbld Exp $
 
 
 
-XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.201 2003/02/17 17:07:32 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.208 2003/09/09 03:20:29 dawes Exp $
 
 #ifndef LinuxElfDefault
 # define LinuxElfDefault	YES
@@ -89,16 +89,6 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #if LinuxDistribution == LinuxDebian
 # define SystemManDirectory	/usr/share/man
 # define HasPam			YES
-# define HasTk			YES
-# define TkLibDir		/usr/lib
-# define TkIncDir		/usr/include
-# define TkLibName		tk8.3
-# define XF86SetupUsesStaticTk	NO
-# define HasTcl			YES
-# define TclLibDir		/usr/lib
-# define TclIncDir		/usr/include
-# define TclLibName		tcl8.3
-# define XF86SetupUsesStaticTcl	NO
 /* un-comment this when it is un-broken */
 /* # define JoystickSupport YES */
 # define XAppLoadDir		EtcX11Directory/app-defaults
@@ -115,7 +105,6 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 # define LinkGLToUsrInclude	NO
 # define LinkGLToUsrLib		NO
 # define SharedLibFont		NO
-# define HasZlib		YES
 # define SharedLibGlu		YES
 # define NormalLibGlu		YES
 # define FSUseSyslog		YES
@@ -255,7 +244,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 
 /* On x86, determine whether to build with MTRR support */
 #ifndef HasMTRRSupport
-# if defined (i386Architecture) || defined (x86_64Architecture)
+# if defined (i386Architecture) || defined (AMD64Architecture)
 /* There is no certain way to know if <asm/mtrr.h> is available,
    but it made it into kernel 2.2, so... */
 #  if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion >= 2)
@@ -271,7 +260,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #ifndef XF86INT10_BUILD
 # if defined (i386Architecture)
 #  define XF86INT10_BUILD	X86VM
-# elif defined (x86_64Architecture)
+# elif defined (AMD64Architecture)
 #  define XF86INT10_BUILD	X86EMU_OS
 # else
 #  define XF86INT10_BUILD	X86EMU_GENERIC
@@ -307,7 +296,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #    define BuildXF86DRI	YES
 #  elif defined(SuperHArchitecture)
 #    define BuildXF86DRI	NO
-#  elif defined(x86_64Architecture)
+#  elif defined(AMD64Architecture)
 #    define BuildXF86DRI	YES
 #  else
 #    define BuildXF86DRI	NO
@@ -336,7 +325,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
    kernel revisions.  So, we'll only build the module for kernels that are
    known to be supported by the module. */
 #ifndef BuildXF86DRM
-#  if defined(i386Architecture) || defined(ia64Architecture) || defined(SparcArchitecture) || defined(AlphaArchitecture) || defined(x86_64Architecture)
+#  if defined(i386Architecture) || defined(ia64Architecture) || defined(SparcArchitecture) || defined(AlphaArchitecture) || defined(AMD64Architecture)
 #    if OSMajorVersion == 2
        /* Only tested for Linux 2.2.0 through 2.2.12 */
 #      if OSMinorVersion == 2 && OSTeenyVersion <= 12
@@ -361,7 +350,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #endif
 
 #ifndef HasAgpGart
-#  if defined(i386Architecture) || defined(ia64Architecture) || defined(x86_64Architecture)
+#  if defined(i386Architecture) || defined(ia64Architecture) || defined(AMD64Architecture)
      /* The AGPGART header file is included in os-support/linux, which
         allows all drivers that depend on AGP to build properly. */
 #    define HasAgpGart	YES
@@ -421,13 +410,6 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #endif
 
 /*
- * libGLU doesn't build correctly on a libc5 system.
- */
-#if !defined(BuildGLULibrary) && (LinuxCLibMajorVersion < 6)
-# define BuildGLULibrary		NO
-#endif
-
-/*
  * The Rush extension support.
  */
 #ifndef BuildXF86RushExt
@@ -461,7 +443,9 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #define HasShm			YES
 #define HasSockets		YES
 #if UseElfFormat || defined(AlphaArchitecture)
+#ifndef HasSnprintf
 #define HasSnprintf		YES
+#endif
 #define HasMkstemp		YES
 #endif
 /* getresuid() appeared in 2.1.4, and getresgid in 2.1.44 */
@@ -478,6 +462,10 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 
 #ifndef HasGroff
 #define HasGroff		YES
+#endif
+
+#ifndef HasZlib
+#define HasZlib			YES
 #endif
 
 #ifndef HasLibpng
@@ -519,7 +507,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #define MkdirHierCmd		mkdir -p
 
 #ifndef HaveLib64
-# if defined (x86_64Architecture) || defined (s390xArchitecture)
+# if defined (AMD64Architecture) || defined (s390xArchitecture)
 #  define HaveLib64	YES
 # else
 #  define HaveLib64	NO
@@ -638,13 +626,13 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #   define LdCmd		CcCmd -nostdlib -Wl,"-m m68klinux"
 #   define AsmDefines		-DUSE_GAS -U__ELF__
 #  endif /* Mc68020Architecture */
-#  ifdef x86_64Architecture
+#  ifdef AMD64Architecture
 #   define CcCmd		gcc
 #   define CplusplusCmd		g++
 #   define AsCmd		CcCmd -c -x assembler
 #   define LdCmd		CcCmd -nostdlib
 #   define AsmDefines		-DUSE_GAS -U__ELF__
-#  endif /* x86_64Architecture */
+#  endif /* AMD64Architecture */
 # endif /* UseElfFormat */
 #else
 # if UseElfFormat
@@ -684,13 +672,13 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #   define AsmDefines		-D__ELF__
 #   define CplusplusCmd		c++ -b m68k-linux
 #  endif /* Mc68020Architecture */
-#  ifdef x86_64Architecture
+#  ifdef AMD64Architecture
 #   define CcCmd                 gcc
 #   define CplusplusCmd          g++
 #   define AsCmd                 CcCmd -c -x assembler
 #   define LdCmd                 CcCmd -nostdlib
 #   define AsmDefines            -D__ELF__
-#  endif /* x86_64Architecture */
+#  endif /* AMD64Architecture */
 # else
 #  define CcCmd			gcc
 #  define AsCmd			CcCmd -c -x assembler
@@ -709,7 +697,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 # endif
 #endif
 #ifndef CppCmd
-# define CppCmd			/usr/bin/cpp
+# define CppCmd			cpp
 #endif
 /* Some Linux distributions have yacc, some don't. All have bison. */
 #define YaccCmd			bison -y
@@ -736,7 +724,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #endif
 
 #ifndef OSXinputDrivers
-# define OSXinputDrivers	ur98
+# define OSXinputDrivers	ur98 aiptek
 #endif
 
 #if UseElfFormat
@@ -879,14 +867,14 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 # endif
 #endif
 
-#ifdef x86_64Architecture
+#ifdef AMD64Architecture
 # ifndef OptimizedCDebugFlags
-#  define OptimizedCDebugFlags	DefaultGcc2x86_64Opt
+#  define OptimizedCDebugFlags	DefaultGcc2AMD64Opt
 # endif
-# define LinuxMachineDefines   -D__x86_64__
+# define LinuxMachineDefines   -D__AMD64__
 # define ServerOSDefines	XFree86ServerOSDefines -DDDXTIME -DPART_NET
 # define ServerExtraDefines	-DGCCUSESGAS XFree86ServerDefines -D_XSERVER64
-#endif /* x86_64Architecture */
+#endif /* AMD64Architecture */
 
 #ifndef StandardDefines
 # define StandardDefines	-Dlinux LinuxMachineDefines LinuxSourceDefines
