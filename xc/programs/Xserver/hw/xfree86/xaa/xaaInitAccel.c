@@ -128,6 +128,9 @@ XAAInitAccel(ScreenPtr pScreen, XAAInfoRecPtr infoRec)
      */
     if(!infoRec->RestoreAccelState && is_shared) return FALSE;
 
+    if(infoRec->RestoreAccelState) {
+        if(!XAAInitStateWrap(pScreen, infoRec)) return FALSE;
+    }
     if(!infoRec->FullPlanemask)
 	infoRec->FullPlanemask =  (1 << pScrn->depth) - 1;
 

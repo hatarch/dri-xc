@@ -70,27 +70,3 @@
 	infoRec->NeedToSync = FALSE;\
     }}
 
-/* This is nasty but since each screen can have multiple pci entities it
- * has to look like this
- */
-
-#define STATE_CHECK(pGC) {\
-     XAAInfoRecPtr infoRec =\
-((XAAScreenPtr)((pGC)->pScreen->devPrivates[XAAScreenIndex].ptr))->AccelInfoRec;\
-    if(infoRec->RestoreAccelState) {\
-	ScrnInfoPtr pScrn = infoRec->pScrn;\
-	int i = 0;\
-	int need_change = 0;\
-	while(i < pScrn->entityList) {\
-		if(xf86IsEntityShared(pScrn->entityList[i]) &&\
-		   xf86GetLastScrnFlag(pScrn->entityList[i]) != pScrn->scrnIndex) {\
-			need_change = 1;\
-			xf86SetLastScrnFlag(pScrn->entityList[i],\
-					    pScrn->scrnIndex);\
-		}\
-		i++;\
-	}\
-	if(need_change == 1) (*infoRec->RestoreAccelState)(infoRec->pScrn);\
-}}
-
-

@@ -203,6 +203,7 @@ typedef struct
 	int dev_chipid;
 	int dev_chiprev;
 	int dev_irq;
+	int dev_screen;
 	XF86OptionPtr dev_option_lst;
 	char *dev_comment;
 }

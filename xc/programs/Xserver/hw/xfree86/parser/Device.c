@@ -60,6 +60,7 @@ xf86ConfigSymTabRec DeviceTab[] =
 	{BUSID, "busid"},
 	{TEXTCLOCKFRQ, "textclockfreq"},
 	{IRQ, "irq"},
+	{SCREEN, "screen"},
 	{-1, ""},
 };
 
@@ -223,6 +224,11 @@ parseDeviceSection (void)
 			if (xf86GetToken (NULL) != NUMBER)
 				Error (QUOTE_MSG, "IRQ");
 			ptr->dev_irq = val.num;
+			break;
+		case SCREEN:
+			if (xf86GetToken (NULL) != NUMBER)
+				Error (NUMBER_MSG, "Screen");
+			ptr->dev_screen = val.num;
 			break;
 		case EOF_TOKEN:
 			Error (UNEXPECTED_EOF_MSG, NULL);

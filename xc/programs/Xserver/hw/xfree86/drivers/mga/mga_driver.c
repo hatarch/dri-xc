@@ -581,14 +581,21 @@ MGAProbe(DriverPtr drv, int flags)
     if (numUsed <= 0)
 	return FALSE;
 
+ErrorF("numUsed is %d\n", numUsed);
+for (i = 0; i < numUsed; i++)
+ErrorF("usedChips[%d] is %d\n", i, usedChips[i]);
+
     if (flags & PROBE_DETECT)
 	foundScreen = TRUE;
     else for (i = 0; i < numUsed; i++) {
 	ScrnInfoPtr pScrn;
+	EntityInfoPtr pEnt;
 #ifdef DISABLE_VGA_IO
 	MgaSavePtr smga;
 #endif
 	
+ErrorF("Handling #%d\n", i);
+
 	/* Allocate a ScrnInfoRec and claim the slot */
 	pScrn = xf86AllocateScreen(drv, 0);
 	
@@ -616,6 +623,13 @@ MGAProbe(DriverPtr drv, int flags)
 				  VgaIOSave, VgaIOSave, VgaIORestore,
 				  smga);
 #endif
+	/*
+	 * For cards that can do dual head per entity, mark the entity
+	 * as shared.
+	 */
+	pEnt = xf86GetEntityInfo(usedChips[i]);
+	if (pEnt->chipset == PCI_CHIP_MGAG400)
+	    xf86SetEntityShared(usedChips[i]);
     }
     xfree(usedChips);
     return foundScreen;

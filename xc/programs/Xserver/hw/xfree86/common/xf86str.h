@@ -283,6 +283,7 @@ typedef struct {
    int				chipRev;
    pointer			options;
    int                          irq;
+   int				screen;		/* For multi-CRTC cards */
 } GDevRec, *GDevPtr;
 
 typedef int (*FindIsaDevProc)(GDevPtr dev);

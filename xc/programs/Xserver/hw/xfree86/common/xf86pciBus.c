@@ -2330,6 +2330,8 @@ xf86ParsePciBusString(const char *busID, int *bus, int *device, int *func)
      * The format is assumed to be "bus:device:func", where bus, device
      * and func are decimal integers.  func may be omitted and assumed to
      * be zero, although it doing this isn't encouraged.
+     * 
+     * Driver specific information may be appended following a "-".
      */
 
     char *p, *s;
@@ -2366,16 +2368,17 @@ xf86ParsePciBusString(const char *busID, int *bus, int *device, int *func)
     *device = atoi(p);
     *func = 0;
     p = strtok(NULL, ":");
-    if (p == NULL || *p == 0) {
+    if (p == NULL || *p == 0 || *p == '-') {
 	xfree(s);
 	return TRUE;
     }
-    for (i = 0; p[i] != 0; i++) {
+    for (i = 0; p[i] != 0 && p[i] != '-'; i++) {
 	if (!isdigit(p[i])) {
 	    xfree(s);
 	    return FALSE;
 	}
     }
+    p[i] = 0;
     *func = atoi(p);
     xfree(s);
     return TRUE;

@@ -1383,7 +1383,7 @@ void XAAMoveInOffscreenPixmaps(ScreenPtr pScreen);
 void XAAMoveOutOffscreenPixmaps(ScreenPtr pScreen);
 void XAARemoveAreaCallback(FBAreaPtr area);
 void XAAMoveOutOffscreenPixmap(PixmapPtr pPix); 
-
+Bool XAAInitStateWrap(ScreenPtr pScreen, XAAInfoRecPtr infoRec);
 extern GCOps XAAFallbackOps;
 extern GCFuncs XAAGCFuncs;
 extern int XAAScreenIndex;
