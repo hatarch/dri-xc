@@ -50,6 +50,7 @@ typedef struct {
    GLuint width;			/* Blit dimensions */
    GLuint height;
    GLuint dwords;			/* Size of image level */
+   GLubyte *data;
 } radeonTexImage;
 
 typedef struct radeon_tex_obj radeonTexObj, *radeonTexObjPtr;
@@ -77,11 +78,14 @@ struct radeon_tex_obj {
 
    GLint totalSize;			/* Total size of the texture
 					   including all mipmap levels */
-   GLint texelBytes;			/* Number of bytes per texel */
 
-   GLboolean hasAlpha;
-
+#if 0
    radeon_texture_regs_t setup;		/* Setup regs for texture */
+#endif
+   GLuint pp_txfilter;		        /* Hardware register values */
+   GLuint pp_txformat;
+   GLuint pp_txoffset;
+   GLuint pp_border_color;
 };
 
 #endif /* __RADEON_TEXOBJ_H__ */
