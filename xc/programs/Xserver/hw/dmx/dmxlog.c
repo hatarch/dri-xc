@@ -125,6 +125,16 @@ void dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...)
     va_end(args);
 }
 
+void dmxLogOutputWarning(DMXScreenInfo *dmxScreen, const char *format, ...)
+{
+    va_list args;
+
+    dmxHeader(dmxWarning, NULL, dmxScreen);
+    va_start(args, format);
+    dmxMessage(dmxWarning, format, args);
+    va_end(args);
+}
+
 void dmxLogInput(DMXInputInfo *dmxInput, const char *format, ...)
 {
     va_list args;
