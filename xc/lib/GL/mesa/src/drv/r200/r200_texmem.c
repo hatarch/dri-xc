@@ -1,7 +1,8 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
+                     VA Linux Systems Inc., Fremont, California.
 
 All Rights Reserved.
 
@@ -19,7 +20,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -28,7 +29,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keith@tungstengraphics.com>
+ *   Kevin E. Martin <martin@valinux.com>
+ *   Gareth Hughes <gareth@valinux.com>
+ *
  */
 
 #include "r200_context.h"
@@ -135,21 +138,21 @@ void r200PrintLocalLRU( r200ContextPtr rmesa, int heap )
 
 void r200PrintGlobalLRU( r200ContextPtr rmesa, int heap )
 {
-   r200_tex_region_t *list = rmesa->sarea->texList[heap];
+   radeon_tex_region_t *list = rmesa->sarea->texList[heap];
    int i, j;
 
    fprintf( stderr, "\nGlobal LRU, heap %d list %p:\n", heap, list );
 
-   for ( i = 0, j = R200_NR_TEX_REGIONS ; i < R200_NR_TEX_REGIONS ; i++ ) {
+   for ( i = 0, j = RADEON_NR_TEX_REGIONS ; i < RADEON_NR_TEX_REGIONS ; i++ ) {
       fprintf( stderr, "list[%d] age %d next %d prev %d\n",
 	       j, list[j].age, list[j].next, list[j].prev );
       j = list[j].next;
-      if ( j == R200_NR_TEX_REGIONS ) break;
+      if ( j == RADEON_NR_TEX_REGIONS ) break;
    }
 
-   if ( j != R200_NR_TEX_REGIONS ) {
+   if ( j != RADEON_NR_TEX_REGIONS ) {
       fprintf( stderr, "Loop detected in global LRU\n" );
-      for ( i = 0 ; i < R200_NR_TEX_REGIONS ; i++ ) {
+      for ( i = 0 ; i < RADEON_NR_TEX_REGIONS ; i++ ) {
 	 fprintf( stderr, "list[%d] age %d next %d prev %d\n",
 		  i, list[i].age, list[i].next, list[i].prev );
       }
@@ -162,13 +165,13 @@ void r200PrintGlobalLRU( r200ContextPtr rmesa, int heap )
  */
 static void r200ResetGlobalLRU( r200ContextPtr rmesa, int heap )
 {
-   r200_tex_region_t *list = rmesa->sarea->texList[heap];
+   radeon_tex_region_t *list = rmesa->sarea->texList[heap];
    int sz = 1 << rmesa->r200Screen->logTexGranularity[heap];
    int i;
 
    /*
     * (Re)initialize the global circular LRU list.  The last element in
-    * the array (R200_NR_TEX_REGIONS) is the sentinal.  Keeping it at
+    * the array (RADEON_NR_TEX_REGIONS) is the sentinal.  Keeping it at
     * the end of the array allows it to be addressed rationally when
     * looking up objects at a particular location in texture memory.
     */
@@ -179,11 +182,11 @@ static void r200ResetGlobalLRU( r200ContextPtr rmesa, int heap )
    }
 
    i--;
-   list[0].prev = R200_NR_TEX_REGIONS;
+   list[0].prev = RADEON_NR_TEX_REGIONS;
    list[i].prev = i-1;
-   list[i].next = R200_NR_TEX_REGIONS;
-   list[R200_NR_TEX_REGIONS].prev = i;
-   list[R200_NR_TEX_REGIONS].next = 0;
+   list[i].next = RADEON_NR_TEX_REGIONS;
+   list[RADEON_NR_TEX_REGIONS].prev = i;
+   list[RADEON_NR_TEX_REGIONS].next = 0;
    rmesa->sarea->texAge[heap] = 0;
 }
 
@@ -192,7 +195,7 @@ static void r200ResetGlobalLRU( r200ContextPtr rmesa, int heap )
 void r200UpdateTexLRU(r200ContextPtr rmesa, r200TexObjPtr t )
 {
    int heap = t->heap;
-   r200_tex_region_t *list = rmesa->sarea->texList[heap];
+   radeon_tex_region_t *list = rmesa->sarea->texList[heap];
    int sz = rmesa->r200Screen->logTexGranularity[heap];
    int start = t->memBlock->ofs >> sz;
    int end = (t->memBlock->ofs + t->memBlock->size-1) >> sz;
@@ -218,10 +221,10 @@ void r200UpdateTexLRU(r200ContextPtr rmesa, r200TexObjPtr t )
       list[(CARD32)list[i].prev].next = list[i].next;
 
       /* insert_at_head(list, i) */
-      list[i].prev = R200_NR_TEX_REGIONS;
-      list[i].next = list[R200_NR_TEX_REGIONS].next;
-      list[(CARD32)list[R200_NR_TEX_REGIONS].next].prev = i;
-      list[R200_NR_TEX_REGIONS].next = i;
+      list[i].prev = RADEON_NR_TEX_REGIONS;
+      list[i].next = list[RADEON_NR_TEX_REGIONS].next;
+      list[(CARD32)list[RADEON_NR_TEX_REGIONS].next].prev = i;
+      list[RADEON_NR_TEX_REGIONS].next = i;
    }
 
    if ( 0 ) {
@@ -274,15 +277,15 @@ static void r200TexturesGone( r200ContextPtr rmesa, int heap,
  */
 void r200AgeTextures( r200ContextPtr rmesa, int heap )
 {
-   R200SAREAPrivPtr sarea = rmesa->sarea;
+   RADEONSAREAPrivPtr sarea = rmesa->sarea;
 
    if ( sarea->texAge[heap] != rmesa->texture.age[heap] ) {
       int sz = 1 << rmesa->r200Screen->logTexGranularity[heap];
       int nr = 0;
       int idx;
 
-      for ( idx = sarea->texList[heap][R200_NR_TEX_REGIONS].prev ;
-	    idx != R200_NR_TEX_REGIONS && nr < R200_NR_TEX_REGIONS ;
+      for ( idx = sarea->texList[heap][RADEON_NR_TEX_REGIONS].prev ;
+	    idx != RADEON_NR_TEX_REGIONS && nr < RADEON_NR_TEX_REGIONS ;
 	    idx = sarea->texList[heap][idx].prev, nr++ )
       {
 	 /* If switching texturing schemes, then the SAREA might not
@@ -290,7 +293,7 @@ void r200AgeTextures( r200ContextPtr rmesa, int heap )
 	  * global texture LRU.
 	  */
 	 if ( idx * sz > rmesa->r200Screen->texSize[heap] ) {
-	    nr = R200_NR_TEX_REGIONS;
+	    nr = RADEON_NR_TEX_REGIONS;
 	    break;
 	 }
 
@@ -300,7 +303,7 @@ void r200AgeTextures( r200ContextPtr rmesa, int heap )
 	 }
       }
 
-      if ( nr == R200_NR_TEX_REGIONS ) {
+      if ( nr == RADEON_NR_TEX_REGIONS ) {
 	 r200TexturesGone( rmesa, heap, 0,
 			     rmesa->r200Screen->texSize[heap], 0 );
 	 r200ResetGlobalLRU( rmesa, heap );
@@ -328,8 +331,8 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    GLuint format, pitch, offset;
    GLint imageWidth, imageHeight;
    GLint ret;
-   drmR200Texture tex;
-   drmR200TexImage tmp;
+   drmRadeonTexture tex;
+   drmRadeonTexImage tmp;
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
       fprintf( stderr, __FUNCTION__"( %p, %p )\n", t, t->tObj );
@@ -337,7 +340,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
 
    /* Ensure we have a valid texture to upload */
    level += t->firstLevel;
-   if ( ( level < 0 ) || ( level >= R200_MAX_TEXTURE_LEVELS ) ) {
+   if ( ( level < 0 ) || ( level >= RADEON_MAX_TEXTURE_LEVELS ) ) {
       _mesa_problem(NULL, "bad texture level in r200UploadSubimage");
       return;
    }
@@ -406,11 +409,11 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    tex.height = imageHeight;
    tex.image = &tmp;
 
-   memcpy( &tmp, &t->image[level], sizeof(drmR200TexImage) );
+   memcpy( &tmp, &t->image[level], sizeof(drmRadeonTexImage) );
 
    do {
-      ret = drmCommandWriteRead( rmesa->dri.fd, DRM_R200_TEXTURE,
-                                 &tex, sizeof(drmR200Texture) );
+      ret = drmCommandWriteRead( rmesa->dri.fd, DRM_RADEON_TEXTURE,
+                                 &tex, sizeof(drmRadeonTexture) );
    } while ( ret && errno == EAGAIN );
 
    if ( ret ) {
@@ -451,11 +454,11 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
    LOCK_HARDWARE( rmesa );
 
    /* Choose the heap appropriately */
-   heap = t->heap = R200_CARD_HEAP;
+   heap = t->heap = RADEON_CARD_HEAP;
 #if 0
    if ( !rmesa->r200Screen->IsPCI &&
 	t->totalSize > rmesa->r200Screen->texSize[heap] ) {
-      heap = t->heap = R200_AGP_HEAP;
+      heap = t->heap = RADEON_AGP_HEAP;
    }
 #endif
 

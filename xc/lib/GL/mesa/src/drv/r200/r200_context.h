@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -39,7 +40,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <X11/Xlibint.h>
 #include "dri_util.h"
 #include "xf86drm.h"
-#include "r200_common.h"
+#include "radeon_common.h"
 
 #include "macros.h"
 #include "mtypes.h"
@@ -148,7 +149,7 @@ struct r200_tex_obj {
 
    GLint heap;				/* Texture heap currently stored in */
 
-   drmR200TexImage image[R200_MAX_TEXTURE_LEVELS];
+   drmRadeonTexImage image[RADEON_MAX_TEXTURE_LEVELS];
 
    GLint totalSize;			/* Total size of the texture
 					   including all mipmap levels */
@@ -171,6 +172,8 @@ struct r200_texture_env_state {
    GLenum format;
    GLenum envMode;
 };
+
+#define R200_MAX_TEXTURE_UNITS 3
 
 struct r200_texture_state {
    struct r200_texture_env_state unit[R200_MAX_TEXTURE_UNITS];
@@ -207,16 +210,14 @@ struct r200_state_atom {
 #define CTX_PP_CNTL           9
 #define CTX_RB3D_CNTL         10
 #define CTX_RB3D_COLOROFFSET  11
-#define CTX_CMD_2             12
-#define CTX_RB3D_COLORPITCH   13
+#define CTX_CMD_2             12 /* why */
+#define CTX_RB3D_COLORPITCH   13 /* why */
 #define CTX_STATE_SIZE        14
 
 #define SET_CMD_0               0
 #define SET_SE_CNTL             1
-#define SET_SE_COORDFMT         2
-#define SET_CMD_1               3
-#define SET_SE_CNTL_STATUS      4
-#define SET_STATE_SIZE          5
+#define SET_RE_CNTL             2 /* replace se_coord_fmt */
+#define SET_STATE_SIZE          3
 
 #define LIN_CMD_0               0
 #define LIN_RE_LINE_PATTERN     1
@@ -240,6 +241,11 @@ struct r200_state_atom {
 #define VPT_SE_VPORT_ZOFFSET         6
 #define VPT_STATE_SIZE      7
 
+#define ZBS_CMD_0              0
+#define ZBS_SE_ZBIAS_FACTOR             1
+#define ZBS_SE_ZBIAS_CONSTANT           2
+#define ZBS_STATE_SIZE         3
+
 #define MSC_CMD_0               0
 #define MSC_RE_MISC             1
 #define MSC_STATE_SIZE          2
@@ -247,32 +253,55 @@ struct r200_state_atom {
 #define TEX_CMD_0                   0
 #define TEX_PP_TXFILTER             1
 #define TEX_PP_TXFORMAT             2
-#define TEX_PP_TXOFFSET             3
-#define TEX_PP_TXCBLEND             4
-#define TEX_PP_TXABLEND             5
-#define TEX_PP_TFACTOR              6
+#define TEX_PP_TXSIZE               3
+#define TEX_PP_TXFORMAT_X           4
+#define TEX_PP_TXPITCH              5
+#define TEX_PP_BORDER_COLOR         6
 #define TEX_CMD_1                   7
-#define TEX_PP_BORDER_COLOR         8
-#define TEX_STATE_SIZE              9
+#define TEX_PP_TXOFFSET             8
+#define TEX_CMD_2                   9
+#define TEX_PP_TXCBLEND             10
+#define TEX_PP_TXCBLEND2            11
+#define TEX_PP_TXABLEND             12
+#define TEX_PP_TXABLEND2            13
+#define TEX_STATE_SIZE              14
 
-#define ZBS_CMD_0              0
-#define ZBS_SE_ZBIAS_FACTOR             1
-#define ZBS_SE_ZBIAS_CONSTANT           2
-#define ZBS_STATE_SIZE         3
+#define TF_CMD_0                    0
+#define TF_TFACTOR_0                1
+#define TF_TFACTOR_1                2
+#define TF_TFACTOR_2                3
+#define TF_TFACTOR_3                4
+#define TF_TFACTOR_4                5
+#define TF_TFACTOR_5                6
+#define TF_STATE_SIZE               7
 
-#define TCL_CMD_0                        0
-#define TCL_OUTPUT_VTXFMT         1
-#define TCL_OUTPUT_VTXSEL         2
-#define TCL_MATRIX_SELECT_0       3
-#define TCL_MATRIX_SELECT_1       4
-#define TCL_UCP_VERT_BLEND_CTL    5
-#define TCL_TEXTURE_PROC_CTL      6
-#define TCL_LIGHT_MODEL_CTL       7
-#define TCL_PER_LIGHT_CTL_0       8
-#define TCL_PER_LIGHT_CTL_1       9
-#define TCL_PER_LIGHT_CTL_2       10
-#define TCL_PER_LIGHT_CTL_3       11
-#define TCL_STATE_SIZE                   12
+#define MSEL_CMD_0                 0
+#define MSEL_MATRIX_SELECT_0       1
+#define MSEL_MATRIX_SELECT_1       2
+#define MSEL_MATRIX_SELECT_2       3
+#define MSEL_MATRIX_SELECT_3       4
+#define MSEL_MATRIX_SELECT_4       5
+#define MSEL_MATRIX_SELECT_5       6
+#define MSEL_STATE_SIZE            7
+
+#define TCL_CMD_0                 0
+#define TCL_LIGHT_MODEL_CTL_0     1
+#define TCL_LIGHT_MODEL_CTL_1     2
+#define TCL_PER_LIGHT_CTL_0       3
+#define TCL_PER_LIGHT_CTL_1       4
+#define TCL_PER_LIGHT_CTL_2       5
+#define TCL_PER_LIGHT_CTL_3       6
+#define TCL_CMD_1                 7
+#define TCL_UCP_VERT_BLEND_CTL    8
+#define TCL_STATE_SIZE            9
+
+#define TCG_CMD_0                 0
+#define TCG_TEX_PROC_CTL_2            1
+#define TCG_TEX_PROC_CTL_3            2
+#define TCG_TEX_PROC_CTL_0            3
+#define TCG_TEX_PROC_CTL_1            4
+#define TCG_TEX_CYL_WRAP_CTL      5
+#define TCG_STATE_SIZE            6
 
 #define MTL_CMD_0            0	
 #define MTL_EMMISSIVE_RED    1	
@@ -294,9 +323,21 @@ struct r200_state_atom {
 #define MTL_SHININESS        17
 #define MTL_STATE_SIZE       18
 
-#define VTX_CMD_0              0
-#define VTX_SE_COORD_FMT       1
-#define VTX_STATE_SIZE         2
+#define VAP_CMD_0                   0
+#define VAP_SE_VAP_CNTL             1
+#define VAP_STATE_SIZE              2
+
+/* Replaces a lot of packet info from radeon
+ */
+#define VTX_CMD_0                   0
+#define VTX_VTXFMT_0            1
+#define VTX_VTXFMT_1            2
+#define VTX_TCL_OUTPUT_VTXFMT_0 3
+#define VTX_TCL_OUTPUT_VTXFMT_1 4
+#define VTX_STATE_SIZE              5
+
+#define VTX_COLOR(v,n)   (((v)>>(R200_VTX_COLOR_0_SHIFT+(n)*2))&\
+                         R200_VTX_COLOR_MASK)
 
 #define MAT_CMD_0              0
 #define MAT_ELT_0              1
@@ -382,10 +423,6 @@ struct r200_state_atom {
 #define EYE_RESCALE_FACTOR 4
 #define EYE_STATE_SIZE     5
 
-#define SHN_CMD_0          0
-#define SHN_SHININESS      1
-#define SHN_STATE_SIZE     2
-
 
 
 
@@ -406,11 +443,16 @@ struct r200_hw_state {
    struct r200_state_atom lin;
    struct r200_state_atom msk;
    struct r200_state_atom vpt;
+   struct r200_state_atom vap;
+   struct r200_state_atom vtx;
    struct r200_state_atom tcl;
+   struct r200_state_atom tcg;
+   struct r200_state_atom msel;
    struct r200_state_atom msc;
+   struct r200_state_atom tf;
    struct r200_state_atom tex[2];
    struct r200_state_atom zbs;
-   struct r200_state_atom mtl; 
+   struct r200_state_atom mtl[2]; 
    struct r200_state_atom mat[5]; 
    struct r200_state_atom lit[8]; /* includes vec, scl commands */
    struct r200_state_atom ucp[6];
@@ -665,7 +707,7 @@ struct r200_vbinfo {
    GLboolean recheck;
    GLint initial_counter;
    GLint nrverts;
-   GLuint vertex_format;
+   GLuint vtx_vtxfmt_0, vtx_vtxfmt_1;
 
    GLuint installed_vertex_format;
    GLuint installed_color_3f_sz;
@@ -723,7 +765,7 @@ struct r200_context {
    GLuint lastStamp;
    GLboolean lost_context;
    r200ScreenPtr r200Screen;	/* Screen private DRI data */
-   R200SAREAPrivPtr sarea;		/* Private SAREA data */
+   RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
 
    /* TCL stuff
     */

@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -91,14 +92,14 @@ static struct {
 	     R200_CP_VC_FRMT_Z|		\
 	     R200_CP_VC_FRMT_PKCOLOR)
 #define TAG(x) x##_rgba
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 1
 #define IND (R200_CP_VC_FRMT_XY|		\
 	     R200_CP_VC_FRMT_Z|		\
 	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_n
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 2
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -106,7 +107,7 @@ static struct {
 	     R200_CP_VC_FRMT_PKCOLOR|		\
 	     R200_CP_VC_FRMT_ST0)
 #define TAG(x) x##_rgba_st
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 3
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -114,7 +115,7 @@ static struct {
 	     R200_CP_VC_FRMT_PKCOLOR|		\
 	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_rgba_n
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 4
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -122,7 +123,7 @@ static struct {
 	     R200_CP_VC_FRMT_ST0|		\
 	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_st_n
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 5
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -131,7 +132,7 @@ static struct {
 	     R200_CP_VC_FRMT_ST0|		\
 	     R200_CP_VC_FRMT_ST1)
 #define TAG(x) x##_rgba_st_st
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 6
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -140,7 +141,7 @@ static struct {
 	     R200_CP_VC_FRMT_ST0|		\
 	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_rgba_st_n
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 7
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -150,7 +151,7 @@ static struct {
 	     R200_CP_VC_FRMT_ST0|		\
 	     R200_CP_VC_FRMT_ST1)
 #define TAG(x) x##_rgba_spec_st_st
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 8
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -159,7 +160,7 @@ static struct {
 	     R200_CP_VC_FRMT_ST1|		\
 	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_st_st_n
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 9
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -170,7 +171,7 @@ static struct {
 	     R200_CP_VC_FRMT_ST1|		\
 	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_rgpa_spec_st_st_n
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 10
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -179,7 +180,7 @@ static struct {
 	     R200_CP_VC_FRMT_ST0|		\
 	     R200_CP_VC_FRMT_Q0)
 #define TAG(x) x##_rgba_stq
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 11
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -190,7 +191,7 @@ static struct {
 	     R200_CP_VC_FRMT_ST0|		\
 	     R200_CP_VC_FRMT_Q0)
 #define TAG(x) x##_rgba_stq_stq
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 #define IDX 12
 #define IND (R200_CP_VC_FRMT_XY|		\
@@ -204,7 +205,7 @@ static struct {
 	     R200_CP_VC_FRMT_Q1|		\
 	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_w_rgpa_spec_stq_stq_n
-#include "r200_tcl_vbtmp.h"
+#include "r200_maos_vbtmp.h"
 
 
 

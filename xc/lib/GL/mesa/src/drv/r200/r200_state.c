@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -109,7 +110,6 @@ static void r200BlendEquation( GLcontext *ctx, GLenum mode )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint b = rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] & ~R200_COMB_FCN_MASK;
-   GLboolean fallback = GL_FALSE;
 
    switch ( mode ) {
    case GL_FUNC_ADD_EXT:
@@ -121,20 +121,28 @@ static void r200BlendEquation( GLcontext *ctx, GLenum mode )
       b |= R200_COMB_FCN_SUB_CLAMP;
       break;
 
+   case GL_FUNC_REVERSE_SUBTRACT_EXT:
+      b |= R200_COMB_FCN_RSUB_CLAMP;
+      break;
+
+   case GL_MIN_EXT:
+      b |= R200_COMB_FCN_MIN;
+      break;
+
+   case GL_MAX_EXT:
+      b |= R200_COMB_FCN_MAX;
+      break;
+
    default:
-      fallback = GL_TRUE;
       break;
    }
 
-   FALLBACK( rmesa, R200_FALLBACK_BLEND_EQ, fallback );
-   if ( !fallback ) {
-      R200_STATECHANGE( rmesa, ctx );
-      rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] = b;
-      if ( ctx->Color.ColorLogicOpEnabled ) {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  R200_ROP_ENABLE;
-      } else {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~R200_ROP_ENABLE;
-      }
+   R200_STATECHANGE( rmesa, ctx );
+   rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] = b;
+   if ( ctx->Color.ColorLogicOpEnabled ) {
+      rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  R200_ROP_ENABLE;
+   } else {
+      rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~R200_ROP_ENABLE;
    }
 }
 
@@ -143,7 +151,6 @@ static void r200BlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint b = rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] & 
       ~(R200_SRC_BLEND_MASK | R200_DST_BLEND_MASK);
-   GLboolean fallback = GL_FALSE;
 
    switch ( ctx->Color.BlendSrcRGB ) {
    case GL_ZERO:
@@ -174,10 +181,18 @@ static void r200BlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
       b |= R200_SRC_BLEND_GL_SRC_ALPHA_SATURATE;
       break;
    case GL_CONSTANT_COLOR:
+      b |= R200_SRC_BLEND_GL_CONST_COLOR;
+      break;
    case GL_ONE_MINUS_CONSTANT_COLOR:
+      b |= R200_SRC_BLEND_GL_ONE_MINUS_CONST_COLOR;
+      break;
    case GL_CONSTANT_ALPHA:
+      b |= R200_SRC_BLEND_GL_CONST_ALPHA;
+      break;
    case GL_ONE_MINUS_CONSTANT_ALPHA:
-      fallback = GL_TRUE;
+      b |= R200_SRC_BLEND_GL_ONE_MINUS_CONST_ALPHA;
+      break;
+   default:
       break;
    }
 
@@ -207,18 +222,23 @@ static void r200BlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
       b |= R200_DST_BLEND_GL_ONE_MINUS_DST_ALPHA;
       break;
    case GL_CONSTANT_COLOR:
+      b |= R200_DST_BLEND_GL_CONST_COLOR;
+      break;
    case GL_ONE_MINUS_CONSTANT_COLOR:
+      b |= R200_DST_BLEND_GL_ONE_MINUS_CONST_COLOR;
+      break;
    case GL_CONSTANT_ALPHA:
+      b |= R200_DST_BLEND_GL_CONST_ALPHA;
+      break;
    case GL_ONE_MINUS_CONSTANT_ALPHA:
-      fallback = GL_TRUE;
+      b |= R200_DST_BLEND_GL_ONE_MINUS_CONST_ALPHA;
+      break;
+   default:
       break;
    }
 
-   FALLBACK( rmesa, R200_FALLBACK_BLEND_FUNC, fallback );
-   if ( !fallback ) {
-      R200_STATECHANGE( rmesa, ctx );
-      rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] = b;
-   }
+   R200_STATECHANGE( rmesa, ctx );
+   rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] = b;
 }
 
 static void r200BlendFuncSeparate( GLcontext *ctx,
@@ -433,7 +453,6 @@ void r200RecalcScissorRects( r200ContextPtr rmesa )
 		 sizeof(XF86DRIClipRectRec) );
 
       if (!rmesa->state.scissor.numAllocedClipRects) {
-/*  	 FALLBACK( rmesa, R200_FALLBACK_MEMORY, GL_TRUE ); */
 	 rmesa->state.scissor.numAllocedClipRects = 0;
 	 return;
       }
@@ -621,7 +640,7 @@ static void r200PolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint i;
-   drmR200Stipple stipple;
+   drmRadeonStipple stipple;
 
    /* Must flip pattern upside down.
     */
@@ -637,8 +656,8 @@ static void r200PolygonStipple( GLcontext *ctx, const GLubyte *mask )
    /* FIXME: Use window x,y offsets into stipple RAM.
     */
    stipple.mask = rmesa->state.stipple.mask;
-   drmCommandWrite( rmesa->dri.fd, DRM_R200_STIPPLE, 
-                    &stipple, sizeof(drmR200Stipple) );
+   drmCommandWrite( rmesa->dri.fd, DRM_RADEON_STIPPLE, 
+                    &stipple, sizeof(drmRadeonStipple) );
    UNLOCK_HARDWARE( rmesa );
 }
 
@@ -688,6 +707,7 @@ static void r200UpdateSpecular( GLcontext *ctx )
    /* Bizzare: have to leave lighting enabled to get fog.
     */
    R200_STATECHANGE( rmesa, tcl );
+#if 0
    if ((ctx->Light.Enabled &&
 	ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)) {
       rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= R200_TCL_COMPUTE_SPECULAR;
@@ -730,6 +750,7 @@ static void r200UpdateSpecular( GLcontext *ctx )
       rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_DIFFUSE;
       rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_LIGHTING_ENABLE;
    }
+#endif
 
    /* Update vertex/render formats
     */
@@ -755,9 +776,9 @@ static void update_global_ambient( GLcontext *ctx )
 
    /* Need to do more if both emmissive & ambient are PREMULT:
     */
-   if ((rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &
-       ((3 << R200_EMISSIVE_SOURCE_SHIFT) |
-	(3 << R200_AMBIENT_SOURCE_SHIFT))) == 0) 
+   if ((rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_1] &
+       ((3 << R200_FRONT_EMISSIVE_SOURCE_SHIFT) |
+	(3 << R200_FRONT_AMBIENT_SOURCE_SHIFT))) == 0) 
    {
       COPY_3V( &fcmd[GLT_RED], 
 	       ctx->Light.Material[0].Emission);
@@ -836,41 +857,41 @@ static void r200ColorMaterial( GLcontext *ctx, GLenum face, GLenum mode )
 {
    if (ctx->Light.ColorMaterialEnabled) {
       r200ContextPtr rmesa = R200_CONTEXT(ctx);
-      GLuint light_model_ctl = rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL];
+      GLuint light_model_ctl1 = rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_1];
       GLuint mask = ctx->Light.ColorMaterialBitmask;
 
       /* Default to PREMULT:
        */
-      light_model_ctl &= ~((3 << R200_EMISSIVE_SOURCE_SHIFT) |
-			   (3 << R200_AMBIENT_SOURCE_SHIFT) |
-			   (3 << R200_DIFFUSE_SOURCE_SHIFT) |
-			   (3 << R200_SPECULAR_SOURCE_SHIFT)); 
+      light_model_ctl1 &= ~((0xf << R200_FRONT_EMISSIVE_SOURCE_SHIFT) |
+			   (0xf << R200_FRONT_AMBIENT_SOURCE_SHIFT) |
+			   (0xf << R200_FRONT_DIFFUSE_SOURCE_SHIFT) |
+			   (0xf << R200_FRONT_SPECULAR_SOURCE_SHIFT)); 
    
       if (mask & FRONT_EMISSION_BIT) {
-	 light_model_ctl |= (R200_LM_SOURCE_VERTEX_DIFFUSE <<
-			     R200_EMISSIVE_SOURCE_SHIFT);
+	 light_model_ctl1 |= (R200_LM1_SOURCE_VERTEX_COLOR_0 <<
+			     R200_FRONT_EMISSIVE_SOURCE_SHIFT);
       }
 
       if (mask & FRONT_AMBIENT_BIT) {
-	 light_model_ctl |= (R200_LM_SOURCE_VERTEX_DIFFUSE <<
-			     R200_AMBIENT_SOURCE_SHIFT);
+	 light_model_ctl1 |= (R200_LM1_SOURCE_VERTEX_COLOR_0 <<
+			     R200_FRONT_AMBIENT_SOURCE_SHIFT);
       }
 	 
       if (mask & FRONT_DIFFUSE_BIT) {
-	 light_model_ctl |= (R200_LM_SOURCE_VERTEX_DIFFUSE <<
-			     R200_DIFFUSE_SOURCE_SHIFT);
+	 light_model_ctl1 |= (R200_LM1_SOURCE_VERTEX_COLOR_0 <<
+			     R200_FRONT_DIFFUSE_SOURCE_SHIFT);
       }
    
       if (mask & FRONT_SPECULAR_BIT) {
-	 light_model_ctl |= (R200_LM_SOURCE_VERTEX_DIFFUSE <<
-			     R200_SPECULAR_SOURCE_SHIFT);
+	 light_model_ctl1 |= (R200_LM1_SOURCE_VERTEX_COLOR_0 <<
+			     R200_FRONT_SPECULAR_SOURCE_SHIFT);
       }
    
-      if (light_model_ctl != rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL]) {
+      if (light_model_ctl1 != rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_1]) {
 	 GLuint p;
 
 	 R200_STATECHANGE( rmesa, tcl );
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] = light_model_ctl;      
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_1] = light_model_ctl1;      
 
 	 for (p = 0 ; p < MAX_LIGHTS; p++) 
 	    update_light_colors( ctx, p );
@@ -883,7 +904,7 @@ static void r200ColorMaterial( GLcontext *ctx, GLenum face, GLenum mode )
 void r200UpdateMaterial( GLcontext *ctx )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   GLfloat *fcmd = (GLfloat *)R200_DB_STATE( mtl );
+   GLfloat *fcmd = (GLfloat *)R200_DB_STATE( mtl[0] );
    GLuint p;
    GLuint mask = ~0;
    
@@ -922,7 +943,7 @@ void r200UpdateMaterial( GLcontext *ctx )
       fcmd[MTL_SHININESS]       = ctx->Light.Material[0].Shininess;
    }
 
-   if (R200_DB_STATECHANGE( rmesa, &rmesa->hw.mtl )) {
+   if (R200_DB_STATECHANGE( rmesa, &rmesa->hw.mtl[0] )) {
       for (p = 0 ; p < MAX_LIGHTS; p++) 
 	 update_light_colors( ctx, p );
 
@@ -959,7 +980,7 @@ static void update_light( GLcontext *ctx )
     * front end).
     */
    {
-      GLuint tmp = rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL];
+      GLuint tmp = rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0];
 
       if (ctx->_NeedEyeCoords)
 	 tmp &= ~R200_LIGHT_IN_MODELSPACE;
@@ -970,10 +991,10 @@ static void update_light( GLcontext *ctx )
       /* Leave this test disabled: (unexplained q3 lockup) (even with
          new packets)
       */
-      if (tmp != rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL]) 
+      if (tmp != rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0]) 
       {
 	 R200_STATECHANGE( rmesa, tcl );
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] = tmp;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] = tmp;
       }
    }
 
@@ -1102,17 +1123,17 @@ static void r200LightModelfv( GLcontext *ctx, GLenum pname,
       case GL_LIGHT_MODEL_LOCAL_VIEWER:
 	 R200_STATECHANGE( rmesa, tcl );
 	 if (ctx->Light.Model.LocalViewer)
-	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= R200_LOCAL_VIEWER;
+	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LOCAL_VIEWER;
 	 else
-	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_LOCAL_VIEWER;
+	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_LOCAL_VIEWER;
          break;
 
       case GL_LIGHT_MODEL_TWO_SIDE:
 	 R200_STATECHANGE( rmesa, tcl );
 	 if (ctx->Light.Model.TwoSide)
-	    rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= R200_LIGHT_TWOSIDE;
+	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHT_TWOSIDE;
 	 else
-	    rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~R200_LIGHT_TWOSIDE;
+	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_LIGHT_TWOSIDE;
 
 	 check_twoside_fallback( ctx );
 
@@ -1127,10 +1148,10 @@ static void r200LightModelfv( GLcontext *ctx, GLenum pname,
 
 	 R200_STATECHANGE( rmesa, tcl );
 	 if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR) 
-	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= 
+	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= 
 	       ~R200_DIFFUSE_SPECULAR_COMBINE;
 	 else
-	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= 
+	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= 
 	       R200_DIFFUSE_SPECULAR_COMBINE;
          break;
 
@@ -1738,11 +1759,11 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_LINE_STIPPLE:
-      R200_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, set );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |=  R200_PATTERN_ENABLE;
+	 rmesa->hw.ctx.cmd[SET_RE_CNTL] |=  R200_PATTERN_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~R200_PATTERN_ENABLE;
+	 rmesa->hw.ctx.cmd[SET_RE_CNTL] &= ~R200_PATTERN_ENABLE;
       }
       break;
 
@@ -1758,51 +1779,36 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
    case GL_NORMALIZE:
       R200_STATECHANGE( rmesa, tcl );
       if ( state ) {
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |=  R200_NORMALIZE_NORMALS;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |=  R200_NORMALIZE_NORMALS;
       } else {
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_NORMALIZE_NORMALS;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_NORMALIZE_NORMALS;
       }
       break;
 
    case GL_POLYGON_OFFSET_POINT:
-      if (rmesa->dri.drmMinor == 1) {
-	 r200ChooseRenderState( ctx );
-      } 
-      else {
-	 R200_STATECHANGE( rmesa, set );
-	 if ( state ) {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] |=  R200_ZBIAS_ENABLE_POINT;
-	 } else {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_ZBIAS_ENABLE_POINT;
-	 }
+      R200_STATECHANGE( rmesa, set );
+      if ( state ) {
+	 rmesa->hw.set.cmd[SET_SE_CNTL] |=  R200_ZBIAS_ENABLE_POINT;
+      } else {
+	 rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_ZBIAS_ENABLE_POINT;
       }
       break;
 
    case GL_POLYGON_OFFSET_LINE:
-      if (rmesa->dri.drmMinor == 1) {
-	 r200ChooseRenderState( ctx );
-      } 
-      else {
-	 R200_STATECHANGE( rmesa, set );
-	 if ( state ) {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] |=  R200_ZBIAS_ENABLE_LINE;
-	 } else {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_ZBIAS_ENABLE_LINE;
-	 }
+      R200_STATECHANGE( rmesa, set );
+      if ( state ) {
+	 rmesa->hw.set.cmd[SET_SE_CNTL] |=  R200_ZBIAS_ENABLE_LINE;
+      } else {
+	 rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_ZBIAS_ENABLE_LINE;
       }
       break;
 
    case GL_POLYGON_OFFSET_FILL:
-      if (rmesa->dri.drmMinor == 1) {
-	 r200ChooseRenderState( ctx );
-      } 
-      else {
-	 R200_STATECHANGE( rmesa, set );
-	 if ( state ) {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] |=  R200_ZBIAS_ENABLE_TRI;
-	 } else {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_ZBIAS_ENABLE_TRI;
-	 }
+      R200_STATECHANGE( rmesa, set );
+      if ( state ) {
+	 rmesa->hw.set.cmd[SET_SE_CNTL] |=  R200_ZBIAS_ENABLE_TRI;
+      } else {
+	 rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_ZBIAS_ENABLE_TRI;
       }
       break;
 
@@ -1828,9 +1834,9 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
       GLboolean tmp = ctx->_NeedEyeCoords ? state : !state;
       R200_STATECHANGE( rmesa, tcl );
       if ( tmp ) {
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |=  R200_RESCALE_NORMALS;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |=  R200_RESCALE_NORMALS;
       } else {
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_RESCALE_NORMALS;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_RESCALE_NORMALS;
       }
       break;
    }
@@ -1888,9 +1894,9 @@ static void r200LightingSpaceChange( GLcontext *ctx )
       tmp = !ctx->Transform.RescaleNormals;
 
    if ( tmp ) {
-      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |=  R200_RESCALE_NORMALS;
+      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |=  R200_RESCALE_NORMALS;
    } else {
-      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_RESCALE_NORMALS;
+      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] &= ~R200_RESCALE_NORMALS;
    }
 }
 
@@ -1928,8 +1934,8 @@ static void upload_matrix_t( r200ContextPtr rmesa, GLfloat *src, int idx )
 static void update_texturematrix( GLcontext *ctx )
 {
    r200ContextPtr rmesa = R200_CONTEXT( ctx );
-   GLuint tpc = rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL];
-   GLuint vs = rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL];
+   GLuint tpc = rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_0];
+   GLuint out_vfmt1 = rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1];
    int unit;
 
    rmesa->TexMatEnabled = 0;
@@ -1967,26 +1973,23 @@ static void update_texturematrix( GLcontext *ctx )
 
 
    tpc = (rmesa->TexMatEnabled | rmesa->TexGenEnabled);
+   if (tpc != rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_0]) {
+      R200_STATECHANGE(rmesa, tcg);
+      rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_0] = tpc;
+   }
 
-   vs &= ~((0xf << R200_TCL_TEX_0_OUTPUT_SHIFT) |
-	   (0xf << R200_TCL_TEX_1_OUTPUT_SHIFT));
+
+   out_vfmt1 = 0;
 
    if (tpc & R200_TEXGEN_TEXMAT_0_ENABLE)
-      vs |= R200_TCL_TEX_COMPUTED_TEX_0 << R200_TCL_TEX_0_OUTPUT_SHIFT;
-   else
-      vs |= R200_TCL_TEX_INPUT_TEX_0 << R200_TCL_TEX_0_OUTPUT_SHIFT;
+      out_vfmt1 |= 0x2 << R200_VTX_TEX0_COMP_CNT_SHIFT;
 
    if (tpc & R200_TEXGEN_TEXMAT_1_ENABLE)
-      vs |= R200_TCL_TEX_COMPUTED_TEX_1 << R200_TCL_TEX_1_OUTPUT_SHIFT;
-   else
-      vs |= R200_TCL_TEX_INPUT_TEX_1 << R200_TCL_TEX_1_OUTPUT_SHIFT;
+      out_vfmt1 |= 0x2 << R200_VTX_TEX1_COMP_CNT_SHIFT;
 
-   if (tpc != rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] ||
-       vs != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL]) {
-      
-      R200_STATECHANGE(rmesa, tcl);
-      rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] = tpc;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] = vs;
+   if (out_vfmt1 != rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1]) {
+      R200_STATECHANGE(rmesa, vtx);
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] = out_vfmt1;
    }
 }
 
@@ -2112,10 +2115,7 @@ void r200InitStateFuncs( GLcontext *ctx )
    ctx->Driver.LineWidth                = r200LineWidth;
    ctx->Driver.LogicOpcode		= r200LogicOpCode;
    ctx->Driver.PolygonMode		= r200PolygonMode;
-
-   if (R200_CONTEXT(ctx)->dri.drmMinor > 1)
-      ctx->Driver.PolygonOffset		= r200PolygonOffset;
-
+   ctx->Driver.PolygonOffset		= r200PolygonOffset;
    ctx->Driver.PolygonStipple		= r200PolygonStipple;
    ctx->Driver.RenderMode		= r200RenderMode;
    ctx->Driver.Scissor			= r200Scissor;

@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -51,11 +52,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 
-/*
- * Render unclipped vertex buffers by emitting vertices directly to
- * dma buffers.  Use strip/fan hardware primitives where possible.
- * Try to simulate missing primitives with indexed vertices.
- */
 #define HAVE_POINTS      1
 #define HAVE_LINES       1
 #define HAVE_LINE_LOOP   0
@@ -64,23 +60,23 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HAVE_TRI_STRIPS  1
 #define HAVE_TRI_STRIP_1 0
 #define HAVE_TRI_FANS    1
-#define HAVE_QUADS       0
-#define HAVE_QUAD_STRIPS 0
+#define HAVE_QUADS       1
+#define HAVE_QUAD_STRIPS 1
 #define HAVE_POLYGONS    1
 #define HAVE_ELTS        1
 
 
-#define HW_POINTS           R200_CP_VC_CNTL_PRIM_TYPE_POINT
-#define HW_LINES            R200_CP_VC_CNTL_PRIM_TYPE_LINE
+#define HW_POINTS           R200_VF_PRIM_POINTS
+#define HW_LINES            R200_VF_PRIM_LINES
 #define HW_LINE_LOOP        0
-#define HW_LINE_STRIP       R200_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP
-#define HW_TRIANGLES        R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST
-#define HW_TRIANGLE_STRIP_0 R200_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP
+#define HW_LINE_STRIP       R200_VF_PRIM_LINE_STRIP
+#define HW_TRIANGLES        R200_VF_PRIM_TRIANGLES
+#define HW_TRIANGLE_STRIP_0 R200_VF_PRIM_TRIANGLE_STRIP
 #define HW_TRIANGLE_STRIP_1 0
-#define HW_TRIANGLE_FAN     R200_CP_VC_CNTL_PRIM_TYPE_TRI_FAN
-#define HW_QUADS            0
-#define HW_QUAD_STRIP       0
-#define HW_POLYGON          R200_CP_VC_CNTL_PRIM_TYPE_TRI_FAN
+#define HW_TRIANGLE_FAN     R200_VF_PRIM_TRIANGLE_FAN
+#define HW_QUADS            R200_VF_PRIM_QUADS
+#define HW_QUAD_STRIP       R200_VF_PRIM_QUAD_STRIP
+#define HW_POLYGON          R200_VF_PRIM_POLYGON
 
 
 static GLboolean discreet_prim[0x10] = {
@@ -94,11 +90,11 @@ static GLboolean discreet_prim[0x10] = {
    1,				/* rect list (unused) */
    1,				/* 3 vert point */
    1,				/* 3 vert line */
-   0,
-   0,
-   0,
-   0,
-   0,
+   0,				/* point sprite */
+   0,				/* line loop */
+   1,				/* quads */
+   0,				/* quad strip */
+   0,				/* polygon */
 };
    
 
@@ -106,7 +102,7 @@ static GLboolean discreet_prim[0x10] = {
 #define ELTS_VARS  GLushort *dest
 
 #define ELT_INIT(prim, hw_prim) \
-   r200TclPrimitive( ctx, prim, hw_prim | R200_CP_VC_CNTL_PRIM_WALK_IND )
+   r200TclPrimitive( ctx, prim, hw_prim | R200_VF_PRIM_WALK_IND )
 
 #define GET_ELTS() rmesa->tcl.Elts
 
@@ -213,8 +209,7 @@ static void EMIT_PRIM( GLcontext *ctx,
   ((NR) < 20 ||							\
    ((NR) < 40 &&						\
     rmesa->tcl.hw_primitive == (PRIM|				\
-			    R200_CP_VC_CNTL_PRIM_WALK_IND|	\
-			    R200_CP_VC_CNTL_TCL_ENABLE)))
+			        R200_VF_PRIM_WALK_IND)))
 #endif
 
 #define EMIT_ELT(offset, x) (dest)[offset] = (GLushort) (x)
@@ -255,26 +250,12 @@ void r200TclPrimitive( GLcontext *ctx,
 			 int hw_prim )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   GLuint se_cntl;
-   GLuint newprim = hw_prim | R200_CP_VC_CNTL_TCL_ENABLE;
+   GLuint newprim = hw_prim /* | R200_CP_VC_CNTL_TCL_ENABLE */;
 
    if (newprim != rmesa->tcl.hw_primitive ||
        !discreet_prim[hw_prim&0xf]) {
       R200_NEWPRIM( rmesa );
       rmesa->tcl.hw_primitive = newprim;
-   }
-
-   se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
-   se_cntl &= ~R200_FLAT_SHADE_VTX_LAST;
-
-   if (prim == GL_POLYGON && (ctx->_TriangleCaps & DD_FLATSHADE)) 
-      se_cntl |= R200_FLAT_SHADE_VTX_0;
-   else
-      se_cntl |= R200_FLAT_SHADE_VTX_LAST;
-
-   if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) {
-      R200_STATECHANGE( rmesa, set );
-      rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
    }
 }
 
@@ -431,7 +412,6 @@ static void transition_to_swtnl( GLcontext *ctx )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   GLuint se_cntl;
 
    R200_NEWPRIM( rmesa );
    rmesa->swtcl.vertex_format = 0;
@@ -445,14 +425,6 @@ static void transition_to_swtnl( GLcontext *ctx )
       _mesa_validate_all_lighting_tables;
 
    r200ReleaseArrays( ctx, ~0 );
-
-   se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
-   se_cntl |= R200_FLAT_SHADE_VTX_LAST;
-	 
-   if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) {
-      R200_STATECHANGE( rmesa, set );
-      rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
-   }
 }
 
 
@@ -460,14 +432,8 @@ static void transition_to_hwtnl( GLcontext *ctx )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   GLuint se_coord_fmt = (R200_VTX_W0_IS_NOT_1_OVER_W0 |
-			  R200_TEX1_W_ROUTING_USE_Q1);
 
-   if ( se_coord_fmt != rmesa->hw.set.cmd[SET_SE_COORDFMT] ) {
-      R200_STATECHANGE( rmesa, set );
-      rmesa->hw.set.cmd[SET_SE_COORDFMT] = se_coord_fmt;
-      _tnl_need_projected_coords( ctx, GL_FALSE );
-   }
+   _tnl_need_projected_coords( ctx, GL_FALSE );
 
    r200UpdateMaterial( ctx );
 

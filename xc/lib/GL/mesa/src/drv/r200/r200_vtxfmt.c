@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -105,42 +106,51 @@ void r200_copy_to_current( GLcontext *ctx )
    assert(ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT);
    assert(vb.context == ctx);
 
-   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_N0) {
+   if (rmesa->vb.vtx_vtxfmt_0 & R200_VTX_N0) {
       ctx->Current.Normal[0] = vb.normalptr[0];
       ctx->Current.Normal[1] = vb.normalptr[1];
       ctx->Current.Normal[2] = vb.normalptr[2];
    }
 
-   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_PKCOLOR) {
+   switch( R200_VTX_GETCOLOR(rmesa->vb.vtx_vtxfmt_0, 0) ) {
+   case R200_VTX_PK_RGBA:
       ctx->Current.Color[0] = UBYTE_TO_FLOAT( vb.ubytecolorptr[0] );
       ctx->Current.Color[1] = UBYTE_TO_FLOAT( vb.ubytecolorptr[1] );
       ctx->Current.Color[2] = UBYTE_TO_FLOAT( vb.ubytecolorptr[2] );
       ctx->Current.Color[3] = UBYTE_TO_FLOAT( vb.ubytecolorptr[3] );
-   } 
-   
-   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_FPCOLOR) {
+      break;
+
+   case R200_VTX_FP_RGB:
       ctx->Current.Color[0] = vb.floatcolorptr[0];
       ctx->Current.Color[1] = vb.floatcolorptr[1];
       ctx->Current.Color[2] = vb.floatcolorptr[2];
-   }
+      break;
 
-   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_FPALPHA)
+   case R200_VTX_FP_RGBA:
+      ctx->Current.Color[0] = vb.floatcolorptr[0];
+      ctx->Current.Color[1] = vb.floatcolorptr[1];
+      ctx->Current.Color[2] = vb.floatcolorptr[2];
       ctx->Current.Color[3] = vb.floatcolorptr[3];
+      break;
       
-   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_PKSPEC) {
+   default:
+      break;
+   }
+      
+   if (R200_VTX_GETCOLOR(rmesa->vb.vtx_vtxfmt_0, 1) == R200_VTX_PK_RGBA) {
       ctx->Current.SecondaryColor[0] = UBYTE_TO_FLOAT( vb.ubytespecptr[0] );
       ctx->Current.SecondaryColor[1] = UBYTE_TO_FLOAT( vb.ubytespecptr[1] );
       ctx->Current.SecondaryColor[2] = UBYTE_TO_FLOAT( vb.ubytespecptr[2] );
    } 
 
-   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_ST0) {
+   if (rmesa->vb.vtx_vtxfmt_1 & (7 << R200_VTX_TEX0_COMP_CNT_SHIFT)) {
       ctx->Current.Texcoord[0][0] = vb.texcoordptr[0][0];
       ctx->Current.Texcoord[0][1] = vb.texcoordptr[0][1];
       ctx->Current.Texcoord[0][2] = 0.0F;
       ctx->Current.Texcoord[0][3] = 1.0F;
    }
 
-   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_ST1) {
+   if (rmesa->vb.vtx_vtxfmt_1 & (7 << R200_VTX_TEX1_COMP_CNT_SHIFT)) {
       ctx->Current.Texcoord[1][0] = vb.texcoordptr[1][0];
       ctx->Current.Texcoord[1][1] = vb.texcoordptr[1][1];
       ctx->Current.Texcoord[1][2] = 0.0F;
@@ -176,7 +186,7 @@ static void flush_prims( r200ContextPtr rmesa )
    rmesa->dma.current.ptr = rmesa->dma.current.start += 
       (vb.initial_counter - vb.counter) * vb.vertex_size * 4; 
 
-   rmesa->tcl.vertex_format = rmesa->vb.vertex_format;
+   rmesa->tcl.vertex_format = rmesa->vb.vtx_vtxfmt_0;
    rmesa->tcl.aos_components[0] = &tmp;
    rmesa->tcl.nr_aos_components = 1;
    rmesa->dma.flush = 0;
@@ -354,7 +364,8 @@ static void VFMT_FALLBACK( const char *caller )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLfloat tmp[3][15];
    GLuint i, prim;
-   GLuint ind = rmesa->vb.vertex_format;
+   GLuint ind0 = rmesa->vb.vtx_vtxfmt_0;
+   GLuint ind1 = rmesa->vb.vtx_vtxfmt_1;
    GLuint nrverts;
    GLfloat alpha = 1.0;
 
@@ -394,51 +405,52 @@ static void VFMT_FALLBACK( const char *caller )
     */
    for (i = 0 ; i < nrverts; i++) {
       GLuint offset = 3;
-      if (ind & R200_CP_VC_FRMT_N0) {
+      if (ind0 & R200_VTX_N0) {
 	 glNormal3fv( &tmp[i][offset] ); 
 	 offset += 3;
       }
 
-      if (ind & R200_CP_VC_FRMT_PKCOLOR) {
+      if (R200_VTX_GETCOLOR(ind0, 0) == R200_VTX_PK_RGBA) {
 	 glColor4ubv( (GLubyte *)&tmp[i][offset] ); 
 	 offset++;
       }
-      else if (ind & R200_CP_VC_FRMT_FPALPHA) {
+      else if (R200_VTX_GETCOLOR(ind0, 0) == R200_VTX_FP_RGBA) {
 	 glColor4fv( &tmp[i][offset] ); 
 	 offset+=4;
       } 
-      else if (ind & R200_CP_VC_FRMT_FPCOLOR) {
+      else if (R200_VTX_GETCOLOR(ind0, 0) == R200_VTX_FP_RGB) {
 	 glColor3fv( &tmp[i][offset] ); 
 	 offset+=3;
       }
 
-      if (ind & R200_CP_VC_FRMT_PKSPEC) {
+      if (R200_VTX_GETCOLOR(ind0, 1) == R200_VTX_PK_RGBA) {
 	 _glapi_Dispatch->SecondaryColor3ubvEXT( (GLubyte *)&tmp[i][offset] ); 
 	 offset++;
       }
 
-      if (ind & R200_CP_VC_FRMT_ST0) {
+      if (ind1 & (7 << R200_VTX_TEX0_COMP_CNT_SHIFT)) {
 	 glTexCoord2fv( &tmp[i][offset] ); 
 	 offset += 2;
       }
 
-      if (ind & R200_CP_VC_FRMT_ST1) {
+      if (ind1 & (7 << R200_VTX_TEX1_COMP_CNT_SHIFT)) {
 	 glMultiTexCoord2fvARB( GL_TEXTURE1_ARB, &tmp[i][offset] );
 	 offset += 2;
       }
+
       glVertex3fv( &tmp[i][0] );
    }
 
    /* Replay current vertex
     */
-   if (ind & R200_CP_VC_FRMT_N0) 
+   if (ind0 & R200_VTX_N0) 
       glNormal3fv( vb.normalptr );
 
-   if (ind & R200_CP_VC_FRMT_PKCOLOR) 
-      glColor4ubv( vb.ubytecolorptr );
-   else if (ind & R200_CP_VC_FRMT_FPALPHA)
+   if (R200_VTX_GETCOLOR(ind0, 0) == R200_VTX_PK_RGBA) 
+         glColor4ubv( vb.ubytecolorptr );
+   else if (R200_VTX_GETCOLOR(ind0, 0) == R200_VTX_FP_RGBA) 
       glColor4fv( vb.floatcolorptr );
-   else if (ind & R200_CP_VC_FRMT_FPCOLOR) {
+   else if (R200_VTX_GETCOLOR(ind0, 0) == R200_VTX_FP_RGB) {
       if (rmesa->vb.installed_color_3f_sz == 4 && alpha != 1.0)
 	 glColor4f( vb.floatcolorptr[0],
 		    vb.floatcolorptr[1],
@@ -448,13 +460,13 @@ static void VFMT_FALLBACK( const char *caller )
 	 glColor3fv( vb.floatcolorptr );
    }
 
-   if (ind & R200_CP_VC_FRMT_PKSPEC) 
+   if (R200_VTX_GETCOLOR(ind0, 1) == R200_VTX_PK_RGBA) 
       _glapi_Dispatch->SecondaryColor3ubvEXT( vb.ubytespecptr ); 
 
-   if (ind & R200_CP_VC_FRMT_ST0) 
+   if (ind1 & (7 << R200_VTX_TEX0_COMP_CNT_SHIFT)) 
       glTexCoord2fv( vb.texcoordptr[0] );
 
-   if (ind & R200_CP_VC_FRMT_ST1) 
+   if (ind1 & (7 << R200_VTX_TEX1_COMP_CNT_SHIFT)) 
       glMultiTexCoord2fvARB( GL_TEXTURE1_ARB, vb.texcoordptr[1] );
 }
 
@@ -531,7 +543,8 @@ static void wrap_buffer( void )
 static GLboolean check_vtx_fmt( GLcontext *ctx )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   GLuint ind = R200_CP_VC_FRMT_Z;
+   GLuint ind0 = R200_VTX_Z0;
+   GLuint ind1 = 0;
 
    if (rmesa->TclFallback || rmesa->vb.fell_back || ctx->CompileFlag)
       return GL_FALSE;
@@ -542,7 +555,7 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    /* Make all this event-driven:
     */
    if (ctx->Light.Enabled) {
-      ind |= R200_CP_VC_FRMT_N0;
+      ind0 |= R200_VTX_N0;
 
       /* TODO: make this data driven: If we receive only ubytes, send
        * color as ubytes.  Also check if converting (with free
@@ -550,26 +563,26 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
        * directly.
        */
       if (ctx->Light.ColorMaterialEnabled) {
-	 ind |= R200_CP_VC_FRMT_FPCOLOR;
-         if (ctx->Color.AlphaEnabled) {
-	    ind |= R200_CP_VC_FRMT_FPALPHA;
-         }
+         if (ctx->Color.AlphaEnabled) 
+	    ind0 |= R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT;
+	 else
+	    ind0 |= R200_VTX_FP_RGB << R200_VTX_COLOR_0_SHIFT;
       }
    }
    else {
       /* TODO: make this data driven?
        */
-      ind |= R200_CP_VC_FRMT_PKCOLOR;
+      ind0 |= R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT;
 	 
       if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) {
-	 ind |= R200_CP_VC_FRMT_PKSPEC;
+	 ind0 |= R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT;
       }
    }
 
    if (ctx->Texture.Unit[0]._ReallyEnabled) {
       if (ctx->Texture.Unit[0].TexGenEnabled) {
 	 if (rmesa->TexGenNeedNormals[0]) {
-	    ind |= R200_CP_VC_FRMT_N0;
+	    ind0 |= R200_VTX_N0;
 	 }
       } else {
 	 if (ctx->Current.Texcoord[0][2] != 0.0F ||
@@ -578,14 +591,14 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
 	       fprintf(stderr, "%s: rq0\n", __FUNCTION__);
 	    return GL_FALSE;
 	 }
-	 ind |= R200_CP_VC_FRMT_ST0;
+	 ind1 |= 2 << R200_VTX_TEX0_COMP_CNT_SHIFT;
       }
    }
 
    if (ctx->Texture.Unit[1]._ReallyEnabled) {
       if (ctx->Texture.Unit[1].TexGenEnabled) {
 	 if (rmesa->TexGenNeedNormals[1]) {
-	    ind |= R200_CP_VC_FRMT_N0;
+	    ind0 |= R200_VTX_N0;
 	 }
       } else {
 	 if (ctx->Current.Texcoord[1][2] != 0.0F ||
@@ -594,15 +607,16 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
 	       fprintf(stderr, "%s: rq1\n", __FUNCTION__);
 	    return GL_FALSE;
 	 }
-	 ind |= R200_CP_VC_FRMT_ST1;
+	 ind1 |= 2 << R200_VTX_TEX1_COMP_CNT_SHIFT;
       }
    }
 
    if (R200_DEBUG & (DEBUG_VFMT|DEBUG_STATE))
-      fprintf(stderr, "%s: format: 0x%x\n", __FUNCTION__, ind );
+      fprintf(stderr, "%s: format: 0x%x\n", __FUNCTION__, ind0 );
 
    R200_NEWPRIM(rmesa);
-   rmesa->vb.vertex_format = ind;
+   rmesa->vb.vtx_vtxfmt_0 = ind0;
+   rmesa->vb.vtx_vtxfmt_1 = ind1;
    vb.vertex_size = 3;
    rmesa->vb.prim = &ctx->Driver.CurrentExecPrimitive;
 
@@ -615,7 +629,7 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    /* Run through and initialize the vertex components in the order
     * the hardware understands:
     */
-   if (ind & R200_CP_VC_FRMT_N0) {
+   if (ind0 & R200_VTX_N0) {
       vb.normalptr = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 3;
       vb.normalptr[0] = ctx->Current.Normal[0];
@@ -623,27 +637,28 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
       vb.normalptr[2] = ctx->Current.Normal[2];
    }
 
-   if (ind & R200_CP_VC_FRMT_PKCOLOR) {
+   if (R200_VTX_GETCOLOR(ind0, 0) == R200_VTX_PK_RGBA) {
       vb.ubytecolorptr = &vb.vertex[vb.vertex_size].ub4[0];
       vb.vertex_size += 1;
       UNCLAMPED_FLOAT_TO_RGBA_CHAN( vb.ubytecolorptr, ctx->Current.Color );
    }
-
-   if (ind & R200_CP_VC_FRMT_FPCOLOR) {
-      assert(!(ind & R200_CP_VC_FRMT_PKCOLOR));
+   else if (R200_VTX_GETCOLOR(ind0, 0) == R200_VTX_FP_RGBA) {
+      vb.floatcolorptr = &vb.vertex[vb.vertex_size].f;
+      vb.vertex_size += 4;
+      vb.floatcolorptr[0] = ctx->Current.Color[0];
+      vb.floatcolorptr[1] = ctx->Current.Color[1];
+      vb.floatcolorptr[2] = ctx->Current.Color[2];
+      vb.floatcolorptr[3] = ctx->Current.Color[3];
+   }
+   else if (R200_VTX_GETCOLOR(ind0, 0) == R200_VTX_FP_RGB) {
       vb.floatcolorptr = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 3;
       vb.floatcolorptr[0] = ctx->Current.Color[0];
       vb.floatcolorptr[1] = ctx->Current.Color[1];
       vb.floatcolorptr[2] = ctx->Current.Color[2];
-
-      if (ind & R200_CP_VC_FRMT_FPALPHA) {
-	 vb.vertex_size += 1;
-	 vb.floatcolorptr[3] = ctx->Current.Color[3];
-      }
-   }
+   }   
    
-   if (ind & R200_CP_VC_FRMT_PKSPEC) {
+   if (R200_VTX_GETCOLOR(ind0, 1) == R200_VTX_PK_RGBA) {
       vb.ubytespecptr = &vb.vertex[vb.vertex_size].ub4[0];
       vb.vertex_size += 1;
       UNCLAMPED_FLOAT_TO_RGB_CHAN( vb.ubytespecptr, 
@@ -651,25 +666,25 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    }
 
 
-   if (ind & R200_CP_VC_FRMT_ST0) {
+   if (ind1 & (7 << R200_VTX_TEX0_COMP_CNT_SHIFT)) {
       vb.texcoordptr[0] = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 2;
       vb.texcoordptr[0][0] = ctx->Current.Texcoord[0][0];
       vb.texcoordptr[0][1] = ctx->Current.Texcoord[0][1];   
    } 
 
-   if (ind & R200_CP_VC_FRMT_ST1) {
+   if (ind1 & (7 << R200_VTX_TEX1_COMP_CNT_SHIFT)) {
       vb.texcoordptr[1] = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 2;
       vb.texcoordptr[1][0] = ctx->Current.Texcoord[1][0];
       vb.texcoordptr[1][1] = ctx->Current.Texcoord[1][1];
    } 
 
-   if (rmesa->vb.installed_vertex_format != rmesa->vb.vertex_format) {
+   if (rmesa->vb.installed_vertex_format != rmesa->vb.vtx_vtxfmt_0) {
       if (R200_DEBUG & DEBUG_VFMT)
 	 fprintf(stderr, "reinstall on vertex_format change\n");
       _mesa_install_exec_vtxfmt( ctx, &rmesa->vb.vtxfmt );
-      rmesa->vb.installed_vertex_format = rmesa->vb.vertex_format;
+      rmesa->vb.installed_vertex_format = rmesa->vb.vtx_vtxfmt_0;
    }
 
    if (R200_DEBUG & DEBUG_VFMT)

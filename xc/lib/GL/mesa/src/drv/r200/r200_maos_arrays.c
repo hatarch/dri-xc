@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -208,7 +209,7 @@ static void emit_vec12( GLcontext *ctx,
    int *out = (int *)(rvb->address + rvb->start);
 
    if (R200_DEBUG & DEBUG_VERTS)
-      fprintf(stderr, "%s count %d stride %d out %x data %x\n",
+      fprintf(stderr, "%s count %d stride %d out %p data %p\n",
 	      __FUNCTION__, count, stride, out, data);
 
    if (stride == 12)
@@ -416,9 +417,8 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
    struct vertex_buffer *VB = &TNL_CONTEXT( ctx )->vb;
    struct r200_dma_region **component = rmesa->tcl.aos_components;
    GLuint nr = 0;
-   GLuint vfmt = 0;
+   GLuint vfmt0 = 0, vfmt1 = 0;
    GLuint count = VB->Count;
-   GLuint vtx;
    
    if (R200_DEBUG & DEBUG_VERTS) 
       _tnl_print_vert_flags( __FUNCTION__, inputs );
@@ -433,9 +433,9 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
 		      count);
 
       switch( VB->ObjPtr->size ) {
-      case 4: vfmt |= R200_CP_VC_FRMT_W0;
-      case 3: vfmt |= R200_CP_VC_FRMT_Z;
-      case 2: vfmt |= R200_CP_VC_FRMT_XY;
+      case 4: vfmt0 |= R200_VTX_W0;
+      case 3: vfmt0 |= R200_VTX_Z0;
+      case 2: 
       default:
       }
       component[nr++] = &rmesa->tcl.obj;
@@ -451,7 +451,7 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
 		      VB->NormalPtr->stride,
 		      count);
 
-      vfmt |= R200_CP_VC_FRMT_N0;
+      vfmt0 |= R200_VTX_N0;
       component[nr++] = &rmesa->tcl.norm;
    }
 
@@ -465,7 +465,7 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
 			     VB->ColorPtr[0]->StrideB,
 			     count);
 
-	 vfmt |= R200_CP_VC_FRMT_PKCOLOR; 
+	 vfmt0 |= R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT; 
       }
       else {
 	 int emitsize;
@@ -473,11 +473,11 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
 	 if (VB->ColorPtr[0]->Size == 4 &&
 	     (VB->ColorPtr[0]->StrideB != 0 ||
 	      ((GLfloat *)VB->ColorPtr[0]->Ptr)[3] != 1.0)) { 
-	    vfmt |= R200_CP_VC_FRMT_FPCOLOR | R200_CP_VC_FRMT_FPALPHA;
+	    vfmt0 |= R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT; 
 	    emitsize = 4;
 	 }
 	 else { 
-	    vfmt |= R200_CP_VC_FRMT_FPCOLOR;
+	    vfmt0 |= R200_VTX_FP_RGB << R200_VTX_COLOR_0_SHIFT; 
 	    emitsize = 3;
 	 }
 
@@ -508,12 +508,14 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
 			  count);
       }
 
-      vfmt |= R200_CP_VC_FRMT_PKSPEC; 
+      /* How does this work?
+       */
+      vfmt0 |= R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT; 
       component[nr++] = &rmesa->tcl.spec;
    }
 
-   vtx = (rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &
-	  ~(R200_TCL_VTX_Q0|R200_TCL_VTX_Q1));
+/*    vtx = (rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] & */
+/* 	  ~(R200_TCL_VTX_Q0|R200_TCL_VTX_Q1)); */
       
    if (inputs & VERT_TEX0) {
       if (!rmesa->tcl.tex[0].buf)
@@ -524,13 +526,7 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
 			  VB->TexCoordPtr[0]->stride,
 			  count );
 
-      switch( VB->TexCoordPtr[0]->size ) {
-      case 4:
-	 vtx |= R200_TCL_VTX_Q0; 
-	 vfmt |= R200_CP_VC_FRMT_Q0;
-      default: 
-	 vfmt |= R200_CP_VC_FRMT_ST0;
-      }
+      vfmt1 |= VB->TexCoordPtr[0]->size << R200_VTX_TEX0_COMP_CNT_SHIFT;
       component[nr++] = &rmesa->tcl.tex[0];
    }
 
@@ -543,23 +539,17 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
 			  VB->TexCoordPtr[1]->stride,
 			  count );
 	 
-      switch( VB->TexCoordPtr[1]->size ) {
-      case 4: 
-	 vtx |= R200_TCL_VTX_Q1;
-	 vfmt |= R200_CP_VC_FRMT_Q1;
-      default: 
-	 vfmt |= R200_CP_VC_FRMT_ST1;
-      }
+      vfmt1 |= VB->TexCoordPtr[1]->size << R200_VTX_TEX1_COMP_CNT_SHIFT;
       component[nr++] = &rmesa->tcl.tex[1];
    }
 
-   if (vtx != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT]) {
-      R200_STATECHANGE( rmesa, tcl );
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] = vtx;
-   }
+/*    if (vtx != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT]) { */
+/*       R200_STATECHANGE( rmesa, tcl ); */
+/*       rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] = vtx; */
+/*    } */
 
    rmesa->tcl.nr_aos_components = nr;
-   rmesa->tcl.vertex_format = vfmt;
+   rmesa->tcl.vertex_format = vfmt0;
 }
 
 

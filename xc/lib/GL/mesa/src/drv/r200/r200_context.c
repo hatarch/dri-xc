@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -164,6 +165,8 @@ static void r200InitExtensions( GLcontext *ctx )
 
    _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_env_combine" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_env_dot3" );
 
    _mesa_enable_extension( ctx, "GL_EXT_blend_logic_op" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
@@ -171,10 +174,11 @@ static void r200InitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_dot3" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_filter_anisotropic" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_lod_bias" );
-
-/*     _mesa_enable_extension( ctx, "GL_EXT_fog_coord" ); */
    _mesa_enable_extension( ctx, "GL_EXT_secondary_color" );
    _mesa_enable_extension( ctx, "GL_EXT_blend_subtract" );
+   _mesa_enable_extension( ctx, "GL_EXT_blend_minmax" );
+
+/*     _mesa_enable_extension( ctx, "GL_EXT_fog_coord" ); */
 }
 
 extern const struct gl_pipeline_stage _r200_render_stage;
@@ -276,12 +280,12 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    /* If we don't have 1.3, fallback to the 1.1 interfaces.
     */
    if (getenv("R200_COMPAT") || sPriv->drmMinor < R200_DRM_CURRENT) 
-      rmesa->dri.drmMinor = 1;
+      rmesa->dri.drmMinor = 4;
    else
       rmesa->dri.drmMinor = sPriv->drmMinor;
 
    rmesa->r200Screen = r200Screen;
-   rmesa->sarea = (R200SAREAPrivPtr)((GLubyte *)sPriv->pSAREA +
+   rmesa->sarea = (RADEONSAREAPrivPtr)((GLubyte *)sPriv->pSAREA +
 				       r200Screen->sarea_priv_offset);
 
 
@@ -304,13 +308,13 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
     * Test for 2 textures * 4 bytes/texel * size * size.
     */
    ctx = rmesa->glCtx;
-   if (r200Screen->texSize[R200_CARD_HEAP] >= 2 * 4 * 2048 * 2048) {
+   if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 2048 * 2048) {
       ctx->Const.MaxTextureLevels = 12; /* 2048x2048 */
    }
-   else if (r200Screen->texSize[R200_CARD_HEAP] >= 2 * 4 * 1024 * 1024) {
+   else if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 1024 * 1024) {
       ctx->Const.MaxTextureLevels = 11; /* 1024x1024 */
    }
-   else if (r200Screen->texSize[R200_CARD_HEAP] >= 2 * 4 * 512 * 512) {
+   else if (r200Screen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 512 * 512) {
       ctx->Const.MaxTextureLevels = 10; /* 512x512 */
    }
    else {
@@ -366,8 +370,6 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    _tnl_isolate_materials( ctx, GL_TRUE );
 
 
-/*     _mesa_allow_light_in_model( ctx, GL_FALSE ); */
-
    /* Configure swrast to match hardware characteristics:
     */
    _swrast_allow_pixel_fog( ctx, GL_FALSE );
@@ -390,45 +392,8 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r200InitState( rmesa );
    r200InitSwtcl( ctx );
 
-   
-
+  
 #if DO_DEBUG
-   if (getenv("R200_DEBUG_FALLBACKS"))
-      R200_DEBUG |= DEBUG_FALLBACKS;
-
-   if (getenv("R200_DEBUG_TEXTURE"))
-      R200_DEBUG |= DEBUG_TEXTURE;
-
-   if (getenv("R200_DEBUG_IOCTL"))
-      R200_DEBUG |= DEBUG_IOCTL;
-
-   if (getenv("R200_DEBUG_PRIMS"))
-      R200_DEBUG |= DEBUG_PRIMS;
-
-   if (getenv("R200_DEBUG_VERTS"))
-      R200_DEBUG |= DEBUG_VERTS;
-
-   if (getenv("R200_DEBUG_STATE"))
-      R200_DEBUG |= DEBUG_STATE;
-
-   if (getenv("R200_DEBUG_CODEGEN"))
-      R200_DEBUG |= DEBUG_CODEGEN;
-
-   if (getenv("R200_DEBUG_VTXFMT"))
-      R200_DEBUG |= DEBUG_VFMT;
-
-   if (getenv("R200_DEBUG_VERBOSE"))
-      R200_DEBUG |= DEBUG_VERBOSE;
-
-   if (getenv("R200_DEBUG_DRI"))
-      R200_DEBUG |= DEBUG_DRI;
-
-   if (getenv("R200_DEBUG_DMA"))
-      R200_DEBUG |= DEBUG_DMA;
-
-   if (getenv("R200_DEBUG_SANITY"))
-      R200_DEBUG |= DEBUG_SANITY;
-
    if (getenv("R200_DEBUG"))
    {
       const char *debug = getenv("R200_DEBUG");
@@ -468,17 +433,13 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       if (strstr(debug, "san")) 
          R200_DEBUG |= DEBUG_SANITY;
    }
-
-
 #endif
 
    if (getenv("R200_NO_RAST")) {
       fprintf(stderr, "disabling 3D acceleration\n");
       FALLBACK(rmesa, R200_FALLBACK_DISABLE, 1); 
    }
-   else if (getenv("R200_NO_TCL") || 
-       rmesa->r200Screen->chipset == R200_CHIPSET_MOBILITY ||
-       rmesa->dri.drmMinor < R200_DRM_CURRENT) {
+   else if (getenv("R200_NO_TCL")) {
       fprintf(stderr, "disabling TCL support\n");
       TCL_FALLBACK(rmesa->glCtx, R200_TCL_FALLBACK_TCL_DISABLE, 1); 
    }

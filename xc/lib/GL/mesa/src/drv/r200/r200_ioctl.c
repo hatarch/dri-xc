@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -121,11 +122,9 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
 				GLuint primitive,
 				GLuint vertex_nr )
 {
-   drmR200CmdHeader *cmd;
+   drmRadeonCmdHeader *cmd;
 
-
-   assert(rmesa->dri.drmMinor >= 3); 
-   assert(!(primitive & R200_CP_VC_CNTL_PRIM_WALK_IND));
+   assert(!(primitive & R200_VF_PRIM_WALK_IND));
    
    r200EmitState( rmesa );
 
@@ -133,44 +132,21 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
       fprintf(stderr, "%s cmd_used/4: %d\n", __FUNCTION__,
 	      rmesa->store.cmd_used/4);
    
-#if R200_OLD_PACKETS
-   cmd = (drmR200CmdHeader *)r200AllocCmdBuf( rmesa, 6 * sizeof(*cmd),
-						  __FUNCTION__ );
-   cmd[0].header.cmd_type = R200_CMD_PACKET3_CLIP;
-   cmd[1].i = R200_CP_PACKET3_3D_RNDR_GEN_INDX_PRIM | (3 << 16);
-   cmd[2].i = rmesa->ioctl.vertex_offset;
-   cmd[3].i = vertex_nr;
-   cmd[4].i = vertex_format;
-   cmd[5].i = (primitive | 
-	       R200_CP_VC_CNTL_PRIM_WALK_LIST |
-	       R200_CP_VC_CNTL_COLOR_ORDER_RGBA |
-	       R200_CP_VC_CNTL_VTX_FMT_R200_MODE |
-	       (vertex_nr << R200_CP_VC_CNTL_NUM_SHIFT));
-
-   if (R200_DEBUG & DEBUG_PRIMS)
-      fprintf(stderr, "%s: header 0x%x offt 0x%x vfmt 0x%x vfcntl %x \n",
-	      __FUNCTION__,
-	      cmd[1].i, cmd[2].i, cmd[4].i, cmd[5].i);
-#else
-   cmd = (drmR200CmdHeader *)r200AllocCmdBuf( rmesa, 4 * sizeof(*cmd),
+   cmd = (drmRadeonCmdHeader *)r200AllocCmdBuf( rmesa, 4 * sizeof(*cmd),
 						  __FUNCTION__ );
    cmd[0].i = 0;
-   cmd[0].header.cmd_type = R200_CMD_PACKET3_CLIP;
-   cmd[1].i = R200_CP_PACKET3_3D_DRAW_VBUF | (1 << 16);
-   cmd[2].i = vertex_format;
-   cmd[3].i = (primitive | 
-	       R200_CP_VC_CNTL_PRIM_WALK_LIST |
-	       R200_CP_VC_CNTL_COLOR_ORDER_RGBA |
-	       R200_CP_VC_CNTL_MAOS_ENABLE |
-	       R200_CP_VC_CNTL_VTX_FMT_R200_MODE |
-	       (vertex_nr << R200_CP_VC_CNTL_NUM_SHIFT));
-
+   cmd[0].header.cmd_type = RADEON_CMD_PACKET3_CLIP;
+   cmd[1].i = R200_CP_CMD_3D_DRAW_VBUF_2 | (0 << 16);
+   cmd[2].i = (primitive | 
+	       R200_VF_PRIM_WALK_LIST |
+	       R200_VF_COLOR_ORDER_RGBA |
+	       R200_VF_TCL_OUTPUT_VTX_ENABLE |
+	       (vertex_nr << R200_VF_VERTEX_NUMBER_SHIFT));
 
    if (R200_DEBUG & DEBUG_PRIMS)
       fprintf(stderr, "%s: header 0x%x vfmt 0x%x vfcntl %x \n",
 	      __FUNCTION__,
 	      cmd[1].i, cmd[2].i, cmd[3].i);
-#endif
 }
 
 
@@ -178,11 +154,7 @@ void r200FlushElts( r200ContextPtr rmesa )
 {
    int *cmd = (int *)(rmesa->store.cmd_buf + rmesa->store.elts_start);
    int dwords;
-#if R200_OLD_PACKETS
-   int nr = (rmesa->store.cmd_used - (rmesa->store.elts_start + 24)) / 2;
-#else
    int nr = (rmesa->store.cmd_used - (rmesa->store.elts_start + 16)) / 2;
-#endif
 
    if (R200_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s\n", __FUNCTION__);
@@ -195,13 +167,8 @@ void r200FlushElts( r200ContextPtr rmesa )
    rmesa->store.cmd_used = (rmesa->store.cmd_used + 2) & ~2;
    dwords = (rmesa->store.cmd_used - rmesa->store.elts_start) / 4;
 
-#if R200_OLD_PACKETS
    cmd[1] |= (dwords - 3) << 16;
-   cmd[5] |= nr << R200_CP_VC_CNTL_NUM_SHIFT;
-#else
-   cmd[1] |= (dwords - 3) << 16;
-   cmd[3] |= nr << R200_CP_VC_CNTL_NUM_SHIFT;
-#endif
+   cmd[3] |= nr << R200_VF_VERTEX_NUMBER_SHIFT;
 }
 
 
@@ -210,49 +177,28 @@ GLushort *r200AllocEltsOpenEnded( r200ContextPtr rmesa,
 				    GLuint primitive,
 				    GLuint min_nr )
 {
-   drmR200CmdHeader *cmd;
+   drmRadeonCmdHeader *cmd;
    GLushort *retval;
 
    if (R200_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s %d\n", __FUNCTION__, min_nr);
 
-   assert(rmesa->dri.drmMinor >= 3); 
-   assert((primitive & R200_CP_VC_CNTL_PRIM_WALK_IND));
+   assert((primitive & R200_VF_PRIM_WALK_IND));
    
    r200EmitState( rmesa );
    
-#if R200_OLD_PACKETS
-   cmd = (drmR200CmdHeader *)r200AllocCmdBuf( rmesa, 
-						  24 + min_nr*2,
-						  __FUNCTION__ );
+   cmd = (drmRadeonCmdHeader *)r200AllocCmdBuf( rmesa, 
+						12 + min_nr*2,
+						__FUNCTION__ );
    cmd[0].i = 0;
-   cmd[0].header.cmd_type = R200_CMD_PACKET3_CLIP;
-   cmd[1].i = R200_CP_PACKET3_3D_RNDR_GEN_INDX_PRIM;
-   cmd[2].i = rmesa->ioctl.vertex_offset;
-   cmd[3].i = 0xffff;
-   cmd[4].i = vertex_format;
-   cmd[5].i = (primitive | 
-	       R200_CP_VC_CNTL_PRIM_WALK_IND |
-	       R200_CP_VC_CNTL_COLOR_ORDER_RGBA |
-	       R200_CP_VC_CNTL_VTX_FMT_R200_MODE);
+   cmd[0].header.cmd_type = RADEON_CMD_PACKET3_CLIP;
+   cmd[1].i = R200_CP_CMD_3D_DRAW_INDX_2;
+   cmd[2].i = (primitive | 
+	       R200_VF_PRIM_WALK_IND |
+	       R200_VF_COLOR_ORDER_RGBA |
+	       R200_VF_TCL_OUTPUT_VTX_ENABLE);
 
-   retval = (GLushort *)(cmd+6);
-#else   
-   cmd = (drmR200CmdHeader *)r200AllocCmdBuf( rmesa, 
-						  16 + min_nr*2,
-						  __FUNCTION__ );
-   cmd[0].i = 0;
-   cmd[0].header.cmd_type = R200_CMD_PACKET3_CLIP;
-   cmd[1].i = R200_CP_PACKET3_3D_DRAW_INDX;
-   cmd[2].i = vertex_format;
-   cmd[3].i = (primitive | 
-	       R200_CP_VC_CNTL_PRIM_WALK_IND |
-	       R200_CP_VC_CNTL_COLOR_ORDER_RGBA |
-	       R200_CP_VC_CNTL_MAOS_ENABLE |
-	       R200_CP_VC_CNTL_VTX_FMT_R200_MODE);
-
-   retval = (GLushort *)(cmd+4);
-#endif
+   retval = (GLushort *)(cmd+2);
 
    if (R200_DEBUG & DEBUG_PRIMS)
       fprintf(stderr, "%s: header 0x%x vfmt 0x%x prim %x \n",
@@ -273,26 +219,20 @@ void r200EmitVertexAOS( r200ContextPtr rmesa,
 			  GLuint vertex_size,
 			  GLuint offset )
 {
-#if R200_OLD_PACKETS
-   rmesa->ioctl.vertex_size = vertex_size;
-   rmesa->ioctl.vertex_offset = offset;
-#else
-   drmR200CmdHeader *cmd;
-   assert(rmesa->dri.drmMinor >= 3); 
+   drmRadeonCmdHeader *cmd;
 
    if (R200_DEBUG & (DEBUG_PRIMS|DEBUG_IOCTL))
       fprintf(stderr, "%s:  vertex_size 0x%x offset 0x%x \n",
 	      __FUNCTION__, vertex_size, offset);
 
-   cmd = (drmR200CmdHeader *)r200AllocCmdBuf( rmesa, 5 * sizeof(int),
+   cmd = (drmRadeonCmdHeader *)r200AllocCmdBuf( rmesa, 5 * sizeof(int),
 						  __FUNCTION__ );
 
-   cmd[0].header.cmd_type = R200_CMD_PACKET3;
-   cmd[1].i = R200_CP_PACKET3_3D_LOAD_VBPNTR | (2 << 16);
+   cmd[0].header.cmd_type = RADEON_CMD_PACKET3;
+   cmd[1].i = R200_CP_CMD_3D_LOAD_VBPNTR | (2 << 16);
    cmd[2].i = 1;
    cmd[3].i = vertex_size | (vertex_size << 8);
    cmd[4].i = offset;
-#endif
 }
 		       
 
@@ -301,14 +241,7 @@ void r200EmitAOS( r200ContextPtr rmesa,
 		    GLuint nr,
 		    GLuint offset )
 {
-#if R200_OLD_PACKETS
-   assert( nr == 1 );
-   assert( component[0]->aos_size == component[0]->aos_stride );
-   rmesa->ioctl.vertex_size = component[0]->aos_size;
-   rmesa->ioctl.vertex_offset = 
-      (component[0]->aos_start + offset * component[0]->aos_stride * 4);
-#else
-   drmR200CmdHeader *cmd;
+   drmRadeonCmdHeader *cmd;
    int sz = 3 + (nr/2 * 3) + (nr & 1) * 2;
    int i;
    int *tmp;
@@ -316,13 +249,11 @@ void r200EmitAOS( r200ContextPtr rmesa,
    if (R200_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
-   assert(rmesa->dri.drmMinor >= 3); 
-
-   cmd = (drmR200CmdHeader *)r200AllocCmdBuf( rmesa, sz * sizeof(int),
+   cmd = (drmRadeonCmdHeader *)r200AllocCmdBuf( rmesa, sz * sizeof(int),
 						  __FUNCTION__ );
    cmd[0].i = 0;
-   cmd[0].header.cmd_type = R200_CMD_PACKET3;
-   cmd[1].i = R200_CP_PACKET3_3D_LOAD_VBPNTR | ((sz-3) << 16);
+   cmd[0].header.cmd_type = RADEON_CMD_PACKET3;
+   cmd[1].i = R200_CP_CMD_3D_LOAD_VBPNTR | ((sz-3) << 16);
    cmd[2].i = nr;
    tmp = &cmd[0].i;
    cmd += 3;
@@ -348,7 +279,6 @@ void r200EmitAOS( r200ContextPtr rmesa,
       for (i = 0 ; i < sz ; i++)
 	 fprintf(stderr, "   %d: %x\n", i, tmp[i]);
    }
-#endif
 }
 
 
@@ -356,7 +286,7 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
 				    const char * caller )
 {
    int ret, i;
-   drmR200CmdBuffer cmd;
+   drmRadeonCmdBuffer cmd;
 
    if (R200_DEBUG & DEBUG_IOCTL) {
       fprintf(stderr, "%s from %s\n", __FUNCTION__, caller); 
@@ -395,7 +325,7 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
    }
 
    ret = drmCommandWrite( rmesa->dri.fd,
-			  DRM_R200_CMDBUF,
+			  DRM_RADEON_CMDBUF,
 			  &cmd, sizeof(cmd) );
 
    rmesa->store.primnr = 0;
@@ -413,9 +343,6 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
 void r200FlushCmdBuf( r200ContextPtr rmesa, const char *caller )
 {
    int ret;
-
-	      
-   assert (rmesa->dri.drmMinor >= 3);
 
    LOCK_HARDWARE( rmesa );
 
@@ -463,7 +390,7 @@ void r200RefillCurrentDmaRegion( r200ContextPtr rmesa )
    dma.send_sizes = NULL;
    dma.flags = 0;
    dma.request_count = 1;
-   dma.request_size = R200_BUFFER_SIZE;
+   dma.request_size = RADEON_BUFFER_SIZE;
    dma.request_list = &index;
    dma.request_sizes = &size;
    dma.granted_count = 0;
@@ -524,15 +451,15 @@ void r200ReleaseDmaRegion( r200ContextPtr rmesa,
       rmesa->dma.flush( rmesa );
 
    if (--region->buf->refcount == 0) {
-      drmR200CmdHeader *cmd;
+      drmRadeonCmdHeader *cmd;
 
       if (R200_DEBUG & (DEBUG_IOCTL|DEBUG_DMA))
 	 fprintf(stderr, "%s -- DISCARD BUF %d\n", __FUNCTION__,
 		 region->buf->buf->idx);  
       
-      cmd = (drmR200CmdHeader *)r200AllocCmdBuf( rmesa, sizeof(*cmd), 
+      cmd = (drmRadeonCmdHeader *)r200AllocCmdBuf( rmesa, sizeof(*cmd), 
 						     __FUNCTION__ );
-      cmd->dma.cmd_type = R200_CMD_DMA_DISCARD;
+      cmd->dma.cmd_type = RADEON_CMD_DMA_DISCARD;
       cmd->dma.buf_idx = region->buf->buf->idx;
       FREE(region->buf);
       rmesa->dma.nr_released_bufs++;
@@ -576,9 +503,6 @@ void r200AllocDmaRegion( r200ContextPtr rmesa,
    rmesa->dma.current.ptr += bytes; /* bug - if alignment > 7 */
    rmesa->dma.current.start = 
       rmesa->dma.current.ptr = (rmesa->dma.current.ptr + 0x7) & ~0x7;  
-
-   if ( rmesa->dri.drmMinor < 3 ) 
-      r200RefillCurrentDmaRegion( rmesa );
 }
 
 void r200AllocDmaRegionVerts( r200ContextPtr rmesa, 
@@ -602,14 +526,15 @@ static void delay( void ) {
 
 static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 {
-   unsigned char *R200MMIO = rmesa->r200Screen->mmio.map;
-   R200SAREAPrivPtr sarea = rmesa->sarea;
-   CARD32 frame;
    int wait = 0;
+#if 0
+   unsigned char *R200MMIO = rmesa->r200Screen->mmio.map;
+   RadeonSAREAPrivPtr sarea = rmesa->sarea;
+   CARD32 frame;
    int i;
 
    while ( 1 ) {
-      frame = INREG( R200_LAST_FRAME_REG );
+      frame = INREG( RADEON_LAST_FRAME_REG );
       if ( sarea->last_frame - frame <= R200_MAX_OUTSTANDING ) {
 	 break;
       }
@@ -619,6 +544,7 @@ static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 	 delay();
       }
    }
+#endif
 
 /*     fprintf(stderr, "%d\n", wait); */
    return wait;
@@ -658,7 +584,7 @@ void r200CopyBuffer( const __DRIdrawablePrivate *dPriv )
    nbox = rmesa->dri.drawable->numClipRects; /* must be in locked region */
 
    for ( i = 0 ; i < nbox ; ) {
-      GLint nr = MIN2( i + R200_NR_SAREA_CLIPRECTS , nbox );
+      GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS , nbox );
       XF86DRIClipRectPtr box = rmesa->dri.drawable->pClipRects;
       XF86DRIClipRectPtr b = rmesa->sarea->boxes;
       GLint n = 0;
@@ -669,7 +595,7 @@ void r200CopyBuffer( const __DRIdrawablePrivate *dPriv )
       }
       rmesa->sarea->nbox = n;
 
-      ret = drmCommandNone( rmesa->dri.fd, DRM_R200_SWAP );
+      ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_SWAP );
 
       if ( ret ) {
 	 fprintf( stderr, "DRM_R200_SWAP_BUFFERS: return = %d\n", ret );
@@ -710,7 +636,7 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
       rmesa->hardwareWentIdle = 0;
    }
 
-   ret = drmCommandNone( rmesa->dri.fd, DRM_R200_FLIP );
+   ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_FLIP );
 
    UNLOCK_HARDWARE( rmesa );
 
@@ -743,9 +669,6 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;
-   R200SAREAPrivPtr sarea = rmesa->sarea;
-   unsigned char *R200MMIO = rmesa->r200Screen->mmio.map;
-   CARD32 clear;
    GLuint flags = 0;
    GLuint color_mask = 0;
    GLint ret, i;
@@ -761,24 +684,24 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    R200_FIREVERTICES( rmesa ); 
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
-      flags |= R200_FRONT;
+      flags |= RADEON_FRONT;
       color_mask = rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK];
       mask &= ~DD_FRONT_LEFT_BIT;
    }
 
    if ( mask & DD_BACK_LEFT_BIT ) {
-      flags |= R200_BACK;
+      flags |= RADEON_BACK;
       color_mask = rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK];
       mask &= ~DD_BACK_LEFT_BIT;
    }
 
    if ( mask & DD_DEPTH_BIT ) {
-      if ( ctx->Depth.Mask ) flags |= R200_DEPTH; /* FIXME: ??? */
+      if ( ctx->Depth.Mask ) flags |= RADEON_DEPTH; /* FIXME: ??? */
       mask &= ~DD_DEPTH_BIT;
    }
 
    if ( (mask & DD_STENCIL_BIT) && rmesa->state.stencil.hwBuffer ) {
-      flags |= R200_STENCIL;
+      flags |= RADEON_STENCIL;
       mask &= ~DD_STENCIL_BIT;
    }
 
@@ -797,22 +720,30 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    /* Throttle the number of clear ioctls we do.
     */
-   while ( 1 ) {
-      clear = INREG( R200_LAST_CLEAR_REG );
-      if ( sarea->last_clear - clear <= R200_MAX_CLEARS ) {
-	 break;
-      }
-      /* Spin in place a bit so we aren't hammering the bus */
-      for ( i = 0 ; i < 1024 ; i++ ) {
+#if 0
+   {
+      RADEONSAREAPrivPtr sarea = rmesa->sarea;
+      unsigned char *RADEONMMIO = rmesa->r200Screen->mmio.map;
+      CARD32 clear;
+
+      while ( 1 ) {
+	 clear = INREG( RADEON_LAST_CLEAR_REG );
+	 if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
+	    break;
+	 }
+	 /* Spin in place a bit so we aren't hammering the bus */
+	 for ( i = 0 ; i < 1024 ; i++ ) {
+	 }
       }
    }
+#endif
 
    for ( i = 0 ; i < dPriv->numClipRects ; ) {
-      GLint nr = MIN2( i + R200_NR_SAREA_CLIPRECTS, dPriv->numClipRects );
+      GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, dPriv->numClipRects );
       XF86DRIClipRectPtr box = dPriv->pClipRects;
       XF86DRIClipRectPtr b = rmesa->sarea->boxes;
-      drmR200ClearType clear;
-      drmR200ClearRect depth_boxes[R200_NR_SAREA_CLIPRECTS];
+      drmRadeonClearType clear;
+      drmRadeonClearRect depth_boxes[RADEON_NR_SAREA_CLIPRECTS];
       GLint n = 0;
 
       if ( !all ) {
@@ -855,20 +786,20 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       nr = rmesa->sarea->nbox;
       b = rmesa->sarea->boxes;
       for ( i = 0 ; i < nr ; i++ ) {
-	 depth_boxes[i].f[R200_CLEAR_X1] = (float)b[i].x1;
-	 depth_boxes[i].f[R200_CLEAR_Y1] = (float)b[i].y1;
-	 depth_boxes[i].f[R200_CLEAR_X2] = (float)b[i].x2;
-	 depth_boxes[i].f[R200_CLEAR_Y2] = (float)b[i].y2;
-	 depth_boxes[i].f[R200_CLEAR_DEPTH] = 
+	 depth_boxes[i].f[RADEON_CLEAR_X1] = (float)b[i].x1;
+	 depth_boxes[i].f[RADEON_CLEAR_Y1] = (float)b[i].y1;
+	 depth_boxes[i].f[RADEON_CLEAR_X2] = (float)b[i].x2;
+	 depth_boxes[i].f[RADEON_CLEAR_Y2] = (float)b[i].y2;
+	 depth_boxes[i].f[RADEON_CLEAR_DEPTH] = 
 	    (float)rmesa->state.depth.clear;
       }
 
-      ret = drmCommandWrite( rmesa->dri.fd, DRM_R200_CLEAR,
-			     &clear, sizeof(drmR200ClearType));
+      ret = drmCommandWrite( rmesa->dri.fd, DRM_RADEON_CLEAR,
+			     &clear, sizeof(drmRadeonClearType));
 
       if ( ret ) {
 	 UNLOCK_HARDWARE( rmesa );
-	 fprintf( stderr, "DRM_R200_CLEAR: return = %d\n", ret );
+	 fprintf( stderr, "DRM_RADEON_CLEAR: return = %d\n", ret );
 	 exit( 1 );
       }
    }
@@ -887,7 +818,7 @@ void r200WaitForIdleLocked( r200ContextPtr rmesa )
 
     do {
         do {
-            ret = drmCommandNone( fd, DRM_R200_CP_IDLE);
+            ret = drmCommandNone( fd, DRM_RADEON_CP_IDLE);
         } while ( ret && errno == EBUSY && i++ < R200_IDLE_RETRY );
         if (ret && ret != -EBUSY) {
             /*
@@ -917,13 +848,13 @@ static void r200WaitForIdle( r200ContextPtr rmesa )
 void r200GetAllParams( r200ContextPtr rmesa )
 {
    int ret;
-   drmR200GetParam gp;
+   drmRadeonGetParam gp;
 
-   gp.param = R200_PARAM_AGP_BUFFER_OFFSET;
+   gp.param = RADEON_PARAM_AGP_BUFFER_OFFSET;
    gp.value = &rmesa->dri.agp_buffer_offset;
 
    ret = drmCommandWriteRead( rmesa->dri.fd,
-			      DRM_R200_GETPARAM,
+			      DRM_RADEON_GETPARAM,
 			      &gp, sizeof(gp));
    if (ret) {
       fprintf(stderr, "drmR200GetParam: %d\n", ret);
@@ -941,13 +872,11 @@ void r200Flush( GLcontext *ctx )
    if (rmesa->dma.flush)
       rmesa->dma.flush( rmesa );
 
-   if (rmesa->dri.drmMinor >= 3) {
-      if (!is_empty_list(&rmesa->hw.dirty)) 
-	 r200EmitState( rmesa );
+   if (!is_empty_list(&rmesa->hw.dirty)) 
+      r200EmitState( rmesa );
    
-      if (rmesa->store.cmd_used)
-	 r200FlushCmdBuf( rmesa, __FUNCTION__ );
-   }
+   if (rmesa->store.cmd_used)
+      r200FlushCmdBuf( rmesa, __FUNCTION__ );
 }
 
 /* Make sure all commands have been sent to the hardware and have
@@ -967,8 +896,6 @@ void r200InitIoctlFuncs( GLcontext *ctx )
     ctx->Driver.Finish = r200Finish;
     ctx->Driver.Flush = r200Flush;
     
-    if (R200_CONTEXT(ctx)->dri.drmMinor >= 3) {
-       r200GetAllParams( R200_CONTEXT( ctx ) );
-    }
+    r200GetAllParams( R200_CONTEXT( ctx ) );
 }
 

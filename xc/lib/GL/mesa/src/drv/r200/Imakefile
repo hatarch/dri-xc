@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/radeon/Imakefile,v 1.9 2002/02/23 00:45:50 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/r200/Imakefile,v 1.9 2002/02/23 00:45:50 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -50,9 +50,9 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/drv/radeon/Imakefile,v 1.9 2002/02/23 00:45:5
        HIOBJS = ../../../../highpc.o
 #endif
 
-         SRCS = $(RADEONSRCS)
+         SRCS = $(R200SRCS)
          OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(COREMESAOBJS) \
-		$(MESA_ASM_OBJS) $(COMMONOBJS) $(RADEONOBJS) $(HIOBJS)
+		$(MESA_ASM_OBJS) $(COMMONOBJS) $(R200OBJS) $(HIOBJS)
 
 REQUIREDLIBS = MathLibrary $(LDPRELIB) $(GLXLIB)
 
@@ -60,16 +60,16 @@ REQUIREDLIBS = MathLibrary $(LDPRELIB) $(GLXLIB)
 
 LibraryObjectRule()
 
-SubdirLibraryRule($(RADEONOBJS))
+SubdirLibraryRule($(R200OBJS))
 NormalLintTarget($(SRCS))
 
 #if !GlxUseBuiltInDRIDriver
-LIBNAME = radeon_dri.so
+LIBNAME = r200_dri.so
 SharedDriModuleTarget($(LIBNAME),DONE $(OBJS),$(OBJS))
 InstallDynamicModule($(LIBNAME),$(MODULEDIR),dri)
 
 #ifdef GlxSoProf
-SOPROF_LIBNAME = _radeon_dri_p
+SOPROF_LIBNAME = _r200_dri_p
 NormalDepLibraryTarget($(SOPROF_LIBNAME),DONE $(OBJS),$(OBJS))
 InstallLibrary($(SOPROF_LIBNAME),$(MODULEDIR)/dri)
 #endif

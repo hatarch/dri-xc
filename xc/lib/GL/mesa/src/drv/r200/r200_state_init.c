@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -72,18 +73,18 @@ void r200PrintDirty( r200ContextPtr rmesa, const char *msg )
 
 static int cmdpkt( int id ) 
 {
-   drmR200CmdHeader h;
+   drmRadeonCmdHeader h;
    h.i = 0;
-   h.packet.cmd_type = R200_CMD_PACKET;
+   h.packet.cmd_type = RADEON_CMD_PACKET;
    h.packet.packet_id = id;
    return h.i;
 }
 
 static int cmdvec( int offset, int stride, int count ) 
 {
-   drmR200CmdHeader h;
+   drmRadeonCmdHeader h;
    h.i = 0;
-   h.vectors.cmd_type = R200_CMD_VECTORS;
+   h.vectors.cmd_type = RADEON_CMD_VECTORS;
    h.vectors.offset = offset;
    h.vectors.stride = stride;
    h.vectors.count = count;
@@ -92,9 +93,9 @@ static int cmdvec( int offset, int stride, int count )
 
 static int cmdscl( int offset, int stride, int count ) 
 {
-   drmR200CmdHeader h;
+   drmRadeonCmdHeader h;
    h.i = 0;
-   h.scalars.cmd_type = R200_CMD_SCALARS;
+   h.scalars.cmd_type = RADEON_CMD_SCALARS;
    h.scalars.offset = offset;
    h.scalars.stride = stride;
    h.scalars.count = count;
@@ -116,10 +117,12 @@ static GLboolean check_##NM( GLcontext *ctx )		\
 
 
 CHECK( always, GL_TRUE )
+CHECK( tex_any, ctx->Texture._ReallyEnabled )
 CHECK( tex0, ctx->Texture.Unit[0]._ReallyEnabled )
 CHECK( tex1, ctx->Texture.Unit[1]._ReallyEnabled )
 CHECK( fog, ctx->Fog.Enabled )
 TCL_CHECK( tcl, GL_TRUE )
+TCL_CHECK( tcl_tex_any, ctx->Texture._ReallyEnabled )
 TCL_CHECK( tcl_tex0, ctx->Texture.Unit[0]._ReallyEnabled )
 TCL_CHECK( tcl_tex1, ctx->Texture.Unit[1]._ReallyEnabled )
 TCL_CHECK( tcl_lighting, ctx->Light.Enabled )
@@ -219,18 +222,22 @@ void r200InitState( r200ContextPtr rmesa )
    /* Allocate state buffers:
     */
    ALLOC_STATE( ctx, always, CTX_STATE_SIZE, "CTX/context", 0 );
+   ALLOC_STATE( set, always, SET_STATE_SIZE, "SET/setup", 0 );
    ALLOC_STATE( lin, always, LIN_STATE_SIZE, "LIN/line", 0 );
    ALLOC_STATE( msk, always, MSK_STATE_SIZE, "MSK/mask", 0 );
    ALLOC_STATE( vpt, always, VPT_STATE_SIZE, "VPT/viewport", 0 );
-   ALLOC_STATE( set, always, SET_STATE_SIZE, "SET/setup", 0 );
+   ALLOC_STATE( vtx, always, VTX_STATE_SIZE, "VTX/vertex", 1 );
+   ALLOC_STATE( tcl, always, TCL_STATE_SIZE, "TCL/tcl", 1 );
+   ALLOC_STATE( tcg, tcl_tex_any, TCG_STATE_SIZE, "TCG/texcoordgen", 1 );
+   ALLOC_STATE( tcl, always, TCL_STATE_SIZE, "TCL/tcl", 1 );
    ALLOC_STATE( msc, always, MSC_STATE_SIZE, "MSC/misc", 0 );
    ALLOC_STATE( zbs, always, ZBS_STATE_SIZE, "ZBS/zbias", 0 );
-   ALLOC_STATE( tcl, always, TCL_STATE_SIZE, "TCL/tcl", 1 );
-   ALLOC_STATE( mtl, tcl_lighting, MTL_STATE_SIZE, "MTL/material", 1 );
+   ALLOC_STATE( mtl[0], tcl_lighting, MTL_STATE_SIZE, "MTL0/material0", 1 );
    ALLOC_STATE( grd, always, GRD_STATE_SIZE, "GRD/guard-band", 1 );
    ALLOC_STATE( fog, fog, FOG_STATE_SIZE, "FOG/fog", 1 );
    ALLOC_STATE( glt, tcl_lighting, GLT_STATE_SIZE, "GLT/light-global", 1 );
    ALLOC_STATE( eye, tcl_lighting, EYE_STATE_SIZE, "EYE/eye-vector", 1 );
+   ALLOC_STATE( tf, tex_any, TF_STATE_SIZE, "TF/tfactor", 0 );
    ALLOC_STATE( tex[0], tex0, TEX_STATE_SIZE, "TEX/tex-0", 0 );
    ALLOC_STATE( tex[1], tex1, TEX_STATE_SIZE, "TEX/tex-1", 0 );
    ALLOC_STATE( mat[0], tcl, MAT_STATE_SIZE, "MAT/modelproject", 1 );
@@ -256,24 +263,26 @@ void r200InitState( r200ContextPtr rmesa )
 
    /* Fill in the packet headers:
     */
-   rmesa->hw.ctx.cmd[CTX_CMD_0] = cmdpkt(R200_EMIT_PP_MISC);
-   rmesa->hw.ctx.cmd[CTX_CMD_1] = cmdpkt(R200_EMIT_PP_CNTL);
-   rmesa->hw.ctx.cmd[CTX_CMD_2] = cmdpkt(R200_EMIT_RB3D_COLORPITCH);
-   rmesa->hw.lin.cmd[LIN_CMD_0] = cmdpkt(R200_EMIT_RE_LINE_PATTERN);
-   rmesa->hw.lin.cmd[LIN_CMD_1] = cmdpkt(R200_EMIT_SE_LINE_WIDTH);
-   rmesa->hw.msk.cmd[MSK_CMD_0] = cmdpkt(R200_EMIT_RB3D_STENCILREFMASK);
-   rmesa->hw.vpt.cmd[VPT_CMD_0] = cmdpkt(R200_EMIT_SE_VPORT_XSCALE);
-   rmesa->hw.set.cmd[SET_CMD_0] = cmdpkt(R200_EMIT_SE_CNTL);
-   rmesa->hw.set.cmd[SET_CMD_1] = cmdpkt(R200_EMIT_SE_CNTL_STATUS);
-   rmesa->hw.msc.cmd[MSC_CMD_0] = cmdpkt(R200_EMIT_RE_MISC);
-   rmesa->hw.tex[0].cmd[TEX_CMD_0] = cmdpkt(R200_EMIT_PP_TXFILTER_0);
-   rmesa->hw.tex[0].cmd[TEX_CMD_1] = cmdpkt(R200_EMIT_PP_BORDER_COLOR_0);
-   rmesa->hw.tex[1].cmd[TEX_CMD_0] = cmdpkt(R200_EMIT_PP_TXFILTER_1);
-   rmesa->hw.tex[1].cmd[TEX_CMD_1] = cmdpkt(R200_EMIT_PP_BORDER_COLOR_1);
-   rmesa->hw.zbs.cmd[ZBS_CMD_0] = cmdpkt(R200_EMIT_SE_ZBIAS_FACTOR);
-   rmesa->hw.tcl.cmd[TCL_CMD_0] = cmdpkt(R200_EMIT_SE_TCL_OUTPUT_VTX_FMT);
-   rmesa->hw.mtl.cmd[MTL_CMD_0] = 
-      cmdpkt(R200_EMIT_SE_TCL_MATERIAL_EMMISSIVE_RED);
+   rmesa->hw.ctx.cmd[CTX_CMD_0] = cmdpkt(RADEON_EMIT_PP_MISC);
+   rmesa->hw.ctx.cmd[CTX_CMD_1] = cmdpkt(RADEON_EMIT_PP_CNTL);
+   rmesa->hw.ctx.cmd[CTX_CMD_2] = cmdpkt(RADEON_EMIT_RB3D_COLORPITCH);
+   rmesa->hw.lin.cmd[LIN_CMD_0] = cmdpkt(RADEON_EMIT_RE_LINE_PATTERN);
+   rmesa->hw.lin.cmd[LIN_CMD_1] = cmdpkt(RADEON_EMIT_SE_LINE_WIDTH);
+   rmesa->hw.msk.cmd[MSK_CMD_0] = cmdpkt(RADEON_EMIT_RB3D_STENCILREFMASK);
+   rmesa->hw.vpt.cmd[VPT_CMD_0] = cmdpkt(RADEON_EMIT_SE_VPORT_XSCALE);
+   rmesa->hw.set.cmd[SET_CMD_0] = cmdpkt(RADEON_EMIT_SE_CNTL);
+   rmesa->hw.msc.cmd[MSC_CMD_0] = cmdpkt(RADEON_EMIT_RE_MISC);
+   rmesa->hw.tf.cmd[TF_CMD_0]   = cmdpkt(R200_EMIT_TFACTOR_0);
+   rmesa->hw.tex[0].cmd[TEX_CMD_0] = cmdpkt(RADEON_EMIT_PP_TXFILTER_0);
+   rmesa->hw.tex[0].cmd[TEX_CMD_1] = cmdpkt(RADEON_EMIT_PP_BORDER_COLOR_0);
+   rmesa->hw.tex[0].cmd[TEX_CMD_2] = cmdpkt(R200_EMIT_PP_TXCBLEND_0);
+   rmesa->hw.tex[1].cmd[TEX_CMD_0] = cmdpkt(RADEON_EMIT_PP_TXFILTER_1);
+   rmesa->hw.tex[1].cmd[TEX_CMD_1] = cmdpkt(RADEON_EMIT_PP_BORDER_COLOR_1);
+   rmesa->hw.tex[1].cmd[TEX_CMD_2] = cmdpkt(R200_EMIT_PP_TXCBLEND_1);
+   rmesa->hw.zbs.cmd[ZBS_CMD_0] = cmdpkt(RADEON_EMIT_SE_ZBIAS_FACTOR);
+   rmesa->hw.tcl.cmd[TCL_CMD_0] = cmdpkt(R200_EMIT_TCL_LIGHT_MODEL_CTL_0);
+   rmesa->hw.mtl[0].cmd[MTL_CMD_0] = 
+      cmdvec( R200_VS_MAT_0_EMISS, 1, 16 );
    rmesa->hw.grd.cmd[GRD_CMD_0] = 
       cmdscl( R200_SS_VERT_GUARD_CLIP_ADJ_ADDR, 1, 4 );
    rmesa->hw.fog.cmd[FOG_CMD_0] = 
@@ -307,8 +316,6 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.ctx.cmd[CTX_PP_MISC] = (R200_ALPHA_TEST_PASS |
 				     R200_CHROMA_FUNC_FAIL |
 				     R200_CHROMA_KEY_NEAREST |
-				     R200_SHADOW_FUNC_EQUAL |
-				     R200_SHADOW_PASS_1 |
 				     R200_RIGHT_HAND_CUBE_OGL);
 
    rmesa->hw.ctx.cmd[CTX_PP_FOG_COLOR] = (R200_FOG_VERTEX |
@@ -353,25 +360,16 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.set.cmd[SET_SE_CNTL] = (R200_FFACE_CULL_CCW |
 				     R200_BFACE_SOLID |
 				     R200_FFACE_SOLID |
-/*  			     R200_BADVTX_CULL_DISABLE | */
 				     R200_FLAT_SHADE_VTX_LAST |
 				     R200_DIFFUSE_SHADE_GOURAUD |
 				     R200_ALPHA_SHADE_GOURAUD |
 				     R200_SPECULAR_SHADE_GOURAUD |
 				     R200_FOG_SHADE_GOURAUD |
-				     R200_VPORT_XY_XFORM_ENABLE |
-				     R200_VPORT_Z_XFORM_ENABLE |
 				     R200_VTX_PIX_CENTER_OGL |
 				     R200_ROUND_MODE_TRUNC |
 				     R200_ROUND_PREC_8TH_PIX);
 
-   rmesa->hw.set.cmd[SET_SE_CNTL_STATUS] = (R200_VC_NO_SWAP 
-					    /*  | R200_TCL_BYPASS */);
-
-   rmesa->hw.set.cmd[SET_SE_COORDFMT] = (
-      R200_VTX_W0_IS_NOT_1_OVER_W0 |
-      R200_TEX1_W_ROUTING_USE_Q1);
-
+   rmesa->hw.set.cmd[SET_RE_CNTL] = 0;
 
    rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] =
       ((0x0000 & R200_LINE_PATTERN_MASK) |
@@ -407,94 +405,153 @@ void r200InitState( r200ContextPtr rmesa )
 
    rmesa->hw.tex[0].cmd[TEX_PP_TXFILTER] = R200_BORDER_MODE_OGL;
    rmesa->hw.tex[0].cmd[TEX_PP_TXFORMAT] = 
-      (R200_TXFORMAT_ENDIAN_NO_SWAP |
-       R200_TXFORMAT_PERSPECTIVE_ENABLE |
+      (R200_TXFORMAT_PERSPECTIVE_ENABLE |
        R200_TXFORMAT_ST_ROUTE_STQ0 |
        (2 << R200_TXFORMAT_WIDTH_SHIFT) |
        (2 << R200_TXFORMAT_HEIGHT_SHIFT));
-   rmesa->hw.tex[0].cmd[TEX_PP_TXOFFSET] = 0x2000;
+   rmesa->hw.tex[0].cmd[TEX_PP_TXOFFSET] = 0;
    rmesa->hw.tex[0].cmd[TEX_PP_BORDER_COLOR] = 0;
+
    rmesa->hw.tex[0].cmd[TEX_PP_TXCBLEND] =  
-      (R200_COLOR_ARG_A_ZERO |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_CURRENT_COLOR |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX);
-   rmesa->hw.tex[0].cmd[TEX_PP_TXABLEND] = 
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_CURRENT_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX);
-   rmesa->hw.tex[0].cmd[TEX_PP_TFACTOR] = 0;
+      (R200_TXC_ARG_A_ZERO |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_DIFFUSE_COLOR |
+       R200_TXC_OP_MADD);
+
+   rmesa->hw.tex[0].cmd[TEX_PP_TXCBLEND2] =  
+      ((0 << R200_TXC_TFACTOR_SEL_SHIFT) | 
+       R200_TXC_SCALE_1X |
+       R200_TXC_CLAMP_0_1 |
+       R200_TXC_OUTPUT_REG_R0);
+
+   rmesa->hw.tex[0].cmd[TEX_PP_TXABLEND] =  
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_DIFFUSE_ALPHA |
+       R200_TXA_OP_MADD);
+
+   rmesa->hw.tex[0].cmd[TEX_PP_TXABLEND2] =  
+      ((0 << R200_TXA_TFACTOR_SEL_SHIFT) | 
+       R200_TXA_SCALE_1X |
+       R200_TXA_CLAMP_0_1 |
+       R200_TXA_OUTPUT_REG_R0);
 
    rmesa->hw.tex[1].cmd[TEX_PP_TXFILTER] = R200_BORDER_MODE_OGL;
+
    rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT] = 
-      (R200_TXFORMAT_ENDIAN_NO_SWAP |
-       R200_TXFORMAT_PERSPECTIVE_ENABLE |
+      (R200_TXFORMAT_PERSPECTIVE_ENABLE |
        R200_TXFORMAT_ST_ROUTE_STQ1 |
        (2 << R200_TXFORMAT_WIDTH_SHIFT) |
        (2 << R200_TXFORMAT_HEIGHT_SHIFT));
-   rmesa->hw.tex[1].cmd[TEX_PP_TXOFFSET] = 0x8000;
+
+   rmesa->hw.tex[1].cmd[TEX_PP_TXOFFSET] = 0;
+
    rmesa->hw.tex[1].cmd[TEX_PP_BORDER_COLOR] = 0;
-   rmesa->hw.tex[1].cmd[TEX_PP_TXCBLEND] =     
-      (R200_COLOR_ARG_A_ZERO |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_CURRENT_COLOR |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX);
-   rmesa->hw.tex[1].cmd[TEX_PP_TXABLEND] = 
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_CURRENT_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX);
-   rmesa->hw.tex[1].cmd[TEX_PP_TFACTOR] = 0;
 
-   /* Can oly add ST1 at the time of doing some multitex but can keep
-    * it after that.  Errors if DIFFUSE is missing.
-    */
-   rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] = 
-      (R200_TCL_VTX_Z0 |
-       R200_TCL_VTX_W0 |
-       R200_TCL_VTX_PK_DIFFUSE
-	 );	/* need to keep this uptodate */
+   rmesa->hw.tex[1].cmd[TEX_PP_TXCBLEND] =  
+      (R200_TXC_ARG_A_ZERO |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_DIFFUSE_COLOR |
+       R200_TXC_OP_MADD);
+
+   rmesa->hw.tex[1].cmd[TEX_PP_TXCBLEND2] =  
+      ((0 << R200_TXC_TFACTOR_SEL_SHIFT) | 
+       R200_TXC_SCALE_1X |
+       R200_TXC_CLAMP_0_1 |
+       R200_TXC_OUTPUT_REG_R0);
+
+   rmesa->hw.tex[1].cmd[TEX_PP_TXABLEND] =  
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_DIFFUSE_ALPHA |
+       R200_TXA_OP_MADD);
+
+   rmesa->hw.tex[1].cmd[TEX_PP_TXABLEND2] =  
+      ((0 << R200_TXA_TFACTOR_SEL_SHIFT) | 
+       R200_TXA_SCALE_1X |
+       R200_TXA_CLAMP_0_1 |
+       R200_TXA_OUTPUT_REG_R0);
+
+   rmesa->hw.tf.cmd[TF_TFACTOR_0] = 0;
+   rmesa->hw.tf.cmd[TF_TFACTOR_1] = 0;
+   rmesa->hw.tf.cmd[TF_TFACTOR_2] = 0;
+   rmesa->hw.tf.cmd[TF_TFACTOR_3] = 0;
+   rmesa->hw.tf.cmd[TF_TFACTOR_4] = 0;
+   rmesa->hw.tf.cmd[TF_TFACTOR_5] = 0;
+
+   rmesa->hw.vap.cmd[VAP_SE_VAP_CNTL] = 
+      (R200_VAP_TCL_ENABLE | 
+       0x9 << R200_VF_VERTEX_NUMBER_SHIFT);
+
+   rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = 
+      (R200_VTX_Z0 |
+       R200_VTX_W0 |
+       (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT));	
+   rmesa->hw.vtx.cmd[VTX_VTXFMT_1] = 0;
+   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] = 
+      (R200_VTX_Z0 |
+       R200_VTX_W0 |
+       (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT));	
+   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] = 0;
 						   
-   rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] =
-      ( R200_TCL_COMPUTE_XYZW 	|
-	(R200_TCL_TEX_INPUT_TEX_0 << R200_TCL_TEX_0_OUTPUT_SHIFT) |
-	(R200_TCL_TEX_INPUT_TEX_1 << R200_TCL_TEX_1_OUTPUT_SHIFT) |
-	(R200_TCL_TEX_INPUT_TEX_2 << R200_TCL_TEX_2_OUTPUT_SHIFT));
 
 
-   /* XXX */
-   rmesa->hw.tcl.cmd[TCL_MATRIX_SELECT_0] = 
-      ((MODEL << R200_MODELVIEW_0_SHIFT) |
-       (MODEL_IT << R200_IT_MODELVIEW_0_SHIFT));
+   /* Matrix selection */
+   rmesa->hw.msel.cmd[MSEL_MATRIX_SELECT_0] = 
+      (MODEL << R200_MODELVIEW_0_SHIFT);
+   
+   rmesa->hw.msel.cmd[MSEL_MATRIX_SELECT_1] = 
+       (MODEL_IT << R200_IT_MODELVIEW_0_SHIFT);
 
-   rmesa->hw.tcl.cmd[TCL_MATRIX_SELECT_1] = 
-      ((MODEL_PROJ << R200_MODELPROJECT_0_SHIFT) |
-       (TEXMAT_0 << R200_TEXMAT_0_SHIFT) |
+   rmesa->hw.msel.cmd[MSEL_MATRIX_SELECT_2] = 
+      (MODEL_PROJ << R200_MODELPROJECT_0_SHIFT);
+
+   rmesa->hw.msel.cmd[MSEL_MATRIX_SELECT_3] = 
+      ((TEXMAT_0 << R200_TEXMAT_0_SHIFT) |
        (TEXMAT_1 << R200_TEXMAT_1_SHIFT));
 
+   rmesa->hw.msel.cmd[MSEL_MATRIX_SELECT_4] = 0;
+
+
+   /* General TCL state */
+
+   rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] = 
+      (R200_SPECULAR_LIGHTS |
+       R200_DIFFUSE_SPECULAR_COMBINE |
+       R200_LOCAL_LIGHT_VEC_GL);
+
+   rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_1] = 
+      ((R200_LM1_SOURCE_LIGHT_PREMULT << R200_FRONT_EMISSIVE_SOURCE_SHIFT) |
+       (R200_LM1_SOURCE_LIGHT_PREMULT << R200_FRONT_AMBIENT_SOURCE_SHIFT) |
+       (R200_LM1_SOURCE_LIGHT_PREMULT << R200_FRONT_DIFFUSE_SOURCE_SHIFT) |
+       (R200_LM1_SOURCE_LIGHT_PREMULT << R200_FRONT_SPECULAR_SOURCE_SHIFT) |
+       (R200_LM1_SOURCE_LIGHT_PREMULT << R200_BACK_EMISSIVE_SOURCE_SHIFT) |
+       (R200_LM1_SOURCE_LIGHT_PREMULT << R200_BACK_AMBIENT_SOURCE_SHIFT) |
+       (R200_LM1_SOURCE_LIGHT_PREMULT << R200_BACK_DIFFUSE_SOURCE_SHIFT) |
+       (R200_LM1_SOURCE_LIGHT_PREMULT << R200_BACK_SPECULAR_SOURCE_SHIFT)); 
+
+   rmesa->hw.tcl.cmd[TCL_PER_LIGHT_CTL_0] = 0; /* filled in via callbacks */
+   rmesa->hw.tcl.cmd[TCL_PER_LIGHT_CTL_1] = 0;
+   rmesa->hw.tcl.cmd[TCL_PER_LIGHT_CTL_2] = 0;
+   rmesa->hw.tcl.cmd[TCL_PER_LIGHT_CTL_3] = 0;
+   
    rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] = 
       (R200_UCP_IN_CLIP_SPACE |
        R200_CULL_FRONT_IS_CCW);
 
-   rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] = 0; 
+   /* Texgen/Texmat state */
+   rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_2] = 0; /* masks??? */
+   rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_3] = 
+      ((0 << R200_TEXGEN_0_INPUT_TEX_SHIFT) |
+       (1 << R200_TEXGEN_1_INPUT_TEX_SHIFT) |
+       (2 << R200_TEXGEN_2_INPUT_TEX_SHIFT) |
+       (3 << R200_TEXGEN_3_INPUT_TEX_SHIFT) |
+       (4 << R200_TEXGEN_4_INPUT_TEX_SHIFT) |
+       (5 << R200_TEXGEN_5_INPUT_TEX_SHIFT)); 
+   rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_0] = 0; 
+   rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_1] = 0; 
+   rmesa->hw.tcg.cmd[TCG_TEX_CYL_WRAP_CTL] = 0; 
 
-   rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] = 
-      (R200_SPECULAR_LIGHTS |
-       R200_DIFFUSE_SPECULAR_COMBINE |
-       R200_LOCAL_LIGHT_VEC_GL |
-       (R200_LM_SOURCE_STATE_PREMULT << R200_EMISSIVE_SOURCE_SHIFT) |
-       (R200_LM_SOURCE_STATE_PREMULT << R200_AMBIENT_SOURCE_SHIFT) |
-       (R200_LM_SOURCE_STATE_PREMULT << R200_DIFFUSE_SOURCE_SHIFT) |
-       (R200_LM_SOURCE_STATE_PREMULT << R200_SPECULAR_SOURCE_SHIFT)); 
 
    for (i = 0 ; i < 8; i++) {
       struct gl_light *l = &ctx->Light.Light[i];

@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -44,16 +45,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define PCI_CHIP_R200_QE	0x5145
 #define PCI_CHIP_R200_QF	0x5146
 #define PCI_CHIP_R200_QG	0x5147
-
 #define PCI_CHIP_R200_QY	0x5159
 #define PCI_CHIP_R200_QZ	0x515A
-
-#define PCI_CHIP_R200_LW	0x4C57 /* mobility 7 - has tcl */
-
+#define PCI_CHIP_R200_LW	0x4C57 
 #define PCI_CHIP_R200_LY	0x4C59
 #define PCI_CHIP_R200_LZ	0x4C5A
-
-#define PCI_CHIP_RV200_QW	0x5157 /* a confusing name for a r200 */
+#define PCI_CHIP_RV200_QW	0x5157 
 #endif
 
 
@@ -62,7 +59,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
 {
    r200ScreenPtr r200Screen;
-   R200DRIPtr r200DRIPriv = (R200DRIPtr)sPriv->pDevPriv;
+   RADEONDRIPtr r200DRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
 
    /* Check the DRI version */
    {
@@ -86,9 +83,12 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
 
-   /* Check that the DRM driver version is compatible */
-   if ( sPriv->drmMajor != 1 ) {
-      __driUtilMessage( "R200 DRI driver expected DRM driver version 1.x.x "
+   /* Check that the DRM driver version is compatible 
+    *    -- R200 support added at 1.4.0.
+    */
+   if ( sPriv->drmMajor != 1 ||
+	sPriv->drmMinor < 4) {
+      __driUtilMessage( "R200 DRI driver expected DRM driver version 1.4.x "
 			"but got version %d.%d.%d", 
 			sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
       return NULL;
@@ -141,7 +141,7 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
    r200Screen->scratch = (__volatile__ CARD32 *)
-      ((GLubyte *)r200Screen->status.map + R200_SCRATCH_REG_OFFSET);
+      ((GLubyte *)r200Screen->status.map + RADEON_SCRATCH_REG_OFFSET);
 
    r200Screen->buffers = drmMapBufs( sPriv->fd );
    if ( !r200Screen->buffers ) {
@@ -178,11 +178,10 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
    case PCI_CHIP_R200_QZ:
    case PCI_CHIP_RV200_QW:
    case PCI_CHIP_R200_LW:
-      r200Screen->chipset = R200_CHIPSET_R200;
-      break;
    case PCI_CHIP_R200_LY:
    case PCI_CHIP_R200_LZ:
-      r200Screen->chipset = R200_CHIPSET_MOBILITY;
+      __driUtilMessage("r200CreateScreen(): Device isn't an r200!\n");
+      return NULL;      
       break;
    default:
       fprintf(stderr, "unknown chip id, assuming full r200 support\n");
@@ -200,22 +199,22 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
    r200Screen->depthOffset	= r200DRIPriv->depthOffset;
    r200Screen->depthPitch	= r200DRIPriv->depthPitch;
 
-   r200Screen->texOffset[R200_CARD_HEAP] = r200DRIPriv->textureOffset;
-   r200Screen->texSize[R200_CARD_HEAP] = r200DRIPriv->textureSize;
-   r200Screen->logTexGranularity[R200_CARD_HEAP] =
+   r200Screen->texOffset[RADEON_CARD_HEAP] = r200DRIPriv->textureOffset;
+   r200Screen->texSize[RADEON_CARD_HEAP] = r200DRIPriv->textureSize;
+   r200Screen->logTexGranularity[RADEON_CARD_HEAP] =
       r200DRIPriv->log2TexGran;
 
    if ( r200Screen->IsPCI ) {
-      r200Screen->numTexHeaps = R200_NR_TEX_HEAPS - 1;
-      r200Screen->texOffset[R200_AGP_HEAP] = 0;
-      r200Screen->texSize[R200_AGP_HEAP] = 0;
-      r200Screen->logTexGranularity[R200_AGP_HEAP] = 0;
+      r200Screen->numTexHeaps = RADEON_NR_TEX_HEAPS - 1;
+      r200Screen->texOffset[RADEON_AGP_HEAP] = 0;
+      r200Screen->texSize[RADEON_AGP_HEAP] = 0;
+      r200Screen->logTexGranularity[RADEON_AGP_HEAP] = 0;
    } else {
-      r200Screen->numTexHeaps = R200_NR_TEX_HEAPS;
-      r200Screen->texOffset[R200_AGP_HEAP] =
+      r200Screen->numTexHeaps = RADEON_NR_TEX_HEAPS;
+      r200Screen->texOffset[RADEON_AGP_HEAP] =
 	 r200DRIPriv->agpTexOffset + R200_AGP_TEX_OFFSET;
-      r200Screen->texSize[R200_AGP_HEAP] = r200DRIPriv->agpTexMapSize;
-      r200Screen->logTexGranularity[R200_AGP_HEAP] =
+      r200Screen->texSize[RADEON_AGP_HEAP] = r200DRIPriv->agpTexMapSize;
+      r200Screen->logTexGranularity[RADEON_AGP_HEAP] =
 	 r200DRIPriv->log2AGPTexGran;
    }
 

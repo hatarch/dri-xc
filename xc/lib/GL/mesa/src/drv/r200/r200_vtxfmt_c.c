@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -464,15 +465,14 @@ static struct dynfn *lookup( struct dynfn *l, int key )
 /* Can't use the loopback template for this:
  */
 
-#define CHOOSE(FN, FNTYPE, MASK, ACTIVE, ARGS1, ARGS2 )			\
+#define CHOOSE(FN, FNTYPE, PTR, ARGS1, ARGS2 )			\
 static void choose_##FN ARGS1						\
 {									\
    r200ContextPtr rmesa = R200_CONTEXT(vb.context);			\
-   int key = rmesa->vb.vertex_format & (MASK|ACTIVE);			\
-   struct dynfn *dfn = lookup( &rmesa->vb.dfn_cache.FN, key );		\
+   struct dynfn *dfn = lookup( &rmesa->vb.dfn_cache.FN, ptr );		\
 									\
    if (dfn == 0)							\
-      dfn = rmesa->vb.codegen.FN( vb.context, key );			\
+      dfn = rmesa->vb.codegen.FN( vb.context, ptr );			\
    else if (R200_DEBUG & DEBUG_CODEGEN)				\
       fprintf(stderr, "%s -- cached codegen\n", __FUNCTION__ );		\
 									\
@@ -505,11 +505,10 @@ static void choose_##FN ARGS1						\
    int key = rmesa->vb.vertex_format & (MASK|ACTIVE);			\
    struct dynfn *dfn;							\
 									\
-   if (rmesa->vb.vertex_format & ACTIVE_PKCOLOR) {			\
+   if (VTX_COLOR(rmesa->vb.vertex_format,0) == R200_VTX_PK_RGBA) { \
       ctx->Exec->FN = r200_##FN##_ub;					\
    }									\
-   else if ((rmesa->vb.vertex_format &					\
-            (ACTIVE_FPCOLOR|ACTIVE_FPALPHA)) == ACTIVE_FPCOLOR) {	\
+   else if (VTX_COLOR(rmesa->vb.vertex_format,0) == R200_VTX_FP_RGB) { \
 									\
       if (rmesa->vb.installed_color_3f_sz != NR) {			\
          rmesa->vb.installed_color_3f_sz = NR;				\
@@ -586,37 +585,37 @@ typedef void (*pefv)( GLenum, const GLfloat * );
 typedef void (*pubv)( const GLubyte * );
 
 
-CHOOSE(Normal3f, p3f, MASK_NORM, ACTIVE_NORM, 
+CHOOSE(Normal3f, p3f, MKKEY(3, FLOAT, normalptr), 
        (GLfloat a,GLfloat b,GLfloat c), (a,b,c))
-CHOOSE(Normal3fv, pfv, MASK_NORM, ACTIVE_NORM, 
+CHOOSE(Normal3fv, pfv, MKKEY(3, FLOAT, normalptr),
        (const GLfloat *v), (v))
 
-CHOOSE_COLOR(Color4ub, p4ub, 4, MASK_COLOR, ACTIVE_COLOR,
+CHOOSE_COLOR(Color4ub, p4ub, 4, UBYTE, ubytecolorptr,
 	(GLubyte a,GLubyte b, GLubyte c, GLubyte d), (a,b,c,d))
-CHOOSE_COLOR(Color4ubv, pubv, 4, MASK_COLOR, ACTIVE_COLOR, 
+CHOOSE_COLOR(Color4ubv, pubv, 4, UBYTE, ubytecolorptr, 
 	(const GLubyte *v), (v))
-CHOOSE_COLOR(Color3ub, p3ub, 3, MASK_COLOR, ACTIVE_COLOR, 
+CHOOSE_COLOR(Color3ub, p3ub, 3, UBYTE, ubytecolorptr, 
 	(GLubyte a,GLubyte b, GLubyte c), (a,b,c))
-CHOOSE_COLOR(Color3ubv, pubv, 3, MASK_COLOR, ACTIVE_COLOR, 
+CHOOSE_COLOR(Color3ubv, pubv, 3, UBYTE, ubytecolorptr, 
 	(const GLubyte *v), (v))
 
-CHOOSE_COLOR(Color4f, p4f, 4, MASK_COLOR, ACTIVE_COLOR, 
+CHOOSE_COLOR(Color4f, p4f, 4, FLOAT, floatcolorptr, 
 	(GLfloat a,GLfloat b, GLfloat c, GLfloat d), (a,b,c,d))
-CHOOSE_COLOR(Color4fv, pfv, 4, MASK_COLOR, ACTIVE_COLOR, 
+CHOOSE_COLOR(Color4fv, pfv, 4, FLOAT, floatcolorptr, 
 	(const GLfloat *v), (v))
-CHOOSE_COLOR(Color3f, p3f, 3, MASK_COLOR, ACTIVE_COLOR,
+CHOOSE_COLOR(Color3f, p3f, 3, FLOAT, floatcolorptr,
 	(GLfloat a,GLfloat b, GLfloat c), (a,b,c))
-CHOOSE_COLOR(Color3fv, pfv, 3, MASK_COLOR, ACTIVE_COLOR,
+CHOOSE_COLOR(Color3fv, pfv, 3, FLOAT, floatcolorptr,
 	(const GLfloat *v), (v))
 
 
-CHOOSE(SecondaryColor3ubEXT, p3ub, MASK_SPEC, ACTIVE_SPEC, 
+CHOOSE(SecondaryColor3ubEXT, p3ub, MKKEY(3, UBYTE, ubytespecptr), 
 	(GLubyte a,GLubyte b, GLubyte c), (a,b,c))
-CHOOSE(SecondaryColor3ubvEXT, pubv, MASK_SPEC, ACTIVE_SPEC, 
+CHOOSE(SecondaryColor3ubvEXT, pubv, MKKEY(3, UBYTE, ubytespecptr), 
 	(const GLubyte *v), (v))
-CHOOSE(SecondaryColor3fEXT, p3f, MASK_SPEC, ACTIVE_SPEC,
+CHOOSE(SecondaryColor3fEXT, p3f, MKKEY(3, FLOAT, ubytespecptr),
 	(GLfloat a,GLfloat b, GLfloat c), (a,b,c))
-CHOOSE(SecondaryColor3fvEXT, pfv, MASK_SPEC, ACTIVE_SPEC,
+CHOOSE(SecondaryColor3fvEXT, pfv, MKKEY(3, FLOAT, ubytespecptr),
 	(const GLfloat *v), (v))
 
 CHOOSE(TexCoord2f, p2f, MASK_ST0, ACTIVE_ST0, 

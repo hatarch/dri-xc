@@ -36,16 +36,14 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
    X_INCLUDES = -I$(XINCLUDESRC) -I$(EXTINCSRC)
 
    R200SRCS = $(MESADRVR200BUILDDIR)r200_context.c \
-		$(MESADRVR200BUILDDIR)r200_compat.c \
-		$(MESADRVR200BUILDDIR)r200_ioctl.c \
-		$(MESADRVR200BUILDDIR)r200_lock.c \
-		$(MESADRVR200BUILDDIR)r200_maos.c \
-	        $(MESADRVR200BUILDDIR)r200_sanity.c \
-	        $(MESADRVR200BUILDDIR)r200_screen.c \
-		$(MESADRVR200BUILDDIR)r200_span.c \
 		$(MESADRVR200BUILDDIR)r200_state.c \
 		$(MESADRVR200BUILDDIR)r200_state_init.c \
 		$(MESADRVR200BUILDDIR)r200_swtcl.c \
+		$(MESADRVR200BUILDDIR)r200_ioctl.c \
+		$(MESADRVR200BUILDDIR)r200_lock.c \
+		$(MESADRVR200BUILDDIR)r200_maos.c \
+	        $(MESADRVR200BUILDDIR)r200_screen.c \
+		$(MESADRVR200BUILDDIR)r200_span.c \
 		$(MESADRVR200BUILDDIR)r200_tcl.c \
 		$(MESADRVR200BUILDDIR)r200_tex.c \
 		$(MESADRVR200BUILDDIR)r200_texmem.c \
@@ -57,16 +55,14 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)r200_vtxfmt_c.c
 
    R200OBJS = $(MESADRVR200BUILDDIR)r200_context.o \
-		$(MESADRVR200BUILDDIR)r200_compat.o \
-		$(MESADRVR200BUILDDIR)r200_ioctl.o \
-		$(MESADRVR200BUILDDIR)r200_lock.o \
-		$(MESADRVR200BUILDDIR)r200_maos.o \
-	        $(MESADRVR200BUILDDIR)r200_sanity.o \
-	        $(MESADRVR200BUILDDIR)r200_screen.o \
-		$(MESADRVR200BUILDDIR)r200_span.o \
 		$(MESADRVR200BUILDDIR)r200_state.o \
 		$(MESADRVR200BUILDDIR)r200_state_init.o \
 		$(MESADRVR200BUILDDIR)r200_swtcl.o \
+		$(MESADRVR200BUILDDIR)r200_ioctl.o \
+		$(MESADRVR200BUILDDIR)r200_lock.o \
+		$(MESADRVR200BUILDDIR)r200_maos.o \
+	        $(MESADRVR200BUILDDIR)r200_screen.o \
+		$(MESADRVR200BUILDDIR)r200_span.o \
 		$(MESADRVR200BUILDDIR)r200_tcl.o \
 		$(MESADRVR200BUILDDIR)r200_tex.o \
 		$(MESADRVR200BUILDDIR)r200_texmem.o \
@@ -78,11 +74,9 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)r200_vtxfmt_sse.o 
 
    R200UOBJS = $(MESADRVR200BUILDDIR)unshared/r200_context.o \
-		$(MESADRVR200BUILDDIR)unshared/r200_compat.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_ioctl.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_lock.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_maos.o \
-	        $(MESADRVR200BUILDDIR)unshared/r200_sanity.o \
 	        $(MESADRVR200BUILDDIR)unshared/r200_screen.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_span.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_state.o \
@@ -99,11 +93,9 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)unshared/r200_vtxfmt_sse.o 
 
    R200DOBJS = $(MESADRVR200BUILDDIR)debugger/r200_context.o \
-		$(MESADRVR200BUILDDIR)debugger/r200_compat.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_ioctl.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_lock.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_maos.o \
-	        $(MESADRVR200BUILDDIR)debugger/r200_sanity.o \
 	        $(MESADRVR200BUILDDIR)debugger/r200_screen.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_span.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_state.o \
@@ -120,11 +112,9 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)debugger/r200_vtxfmt_sse.o 
 
    R200POBJS = $(MESADRVR200BUILDDIR)profiled/r200_context.o \
-		$(MESADRVR200BUILDDIR)profiled/r200_compat.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_ioctl.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_lock.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_maos.o \
-	        $(MESADRVR200BUILDDIR)profiled/r200_sanity.o \
 	        $(MESADRVR200BUILDDIR)profiled/r200_screen.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_span.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_state.o \
@@ -142,11 +132,9 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(r200_context.c, $(MESADRVSRCDIR)/r200)
-LinkSourceFile(r200_compat.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_ioctl.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_lock.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_maos.c, $(MESADRVSRCDIR)/r200)
-LinkSourceFile(r200_sanity.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_screen.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_span.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_state.c, $(MESADRVSRCDIR)/r200)

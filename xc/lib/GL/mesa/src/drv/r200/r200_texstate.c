@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -177,14 +178,14 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 
       size = width * height * baseImage->TexFormat->TexelBytes;
       totalSize += size;
-      ASSERT( (totalSize & 31) == 0 );
+      assert( (totalSize & 31) == 0 );
 
       while ( width < blitWidth && height > 1 ) {
 	 width *= 2;
 	 height /= 2;
       }
 
-      assert(i < R200_MAX_TEXTURE_LEVELS);
+      assert(i < RADEON_MAX_TEXTURE_LEVELS);
       t->image[i].x = x;
       t->image[i].y = y;
 
@@ -214,7 +215,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 
    /* Align the total size of texture memory block.
     */
-   t->totalSize = (totalSize + R200_OFFSET_MASK) & ~R200_OFFSET_MASK;
+   t->totalSize = (totalSize + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
 
    /* Hardware state:
     */
@@ -252,58 +253,46 @@ static GLuint r200_color_combine[][R200_MAX_COMBFUNC] =
    {
       /* Disable combiner stage
        */
-      (R200_COLOR_ARG_A_ZERO |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_CURRENT_COLOR |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_ZERO  |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_DIFFUSE_COLOR |
+       R200_TXC_OP_MADD),
 
       /* GL_REPLACE = 0x00802800
        */
-      (R200_COLOR_ARG_A_ZERO |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_T0_COLOR |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_ZERO |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_R0_COLOR |
+       R200_TXC_OP_MADD),
 
       /* GL_MODULATE = 0x00800142
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_T0_COLOR |
-       R200_COLOR_ARG_C_ZERO |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_DIFFUSE_COLOR | /* current starts in DIFFUSE */
+       R200_TXC_ARG_B_R0_COLOR |
+       R200_TXC_ARG_C_ZERO |
+       R200_TXC_OP_MADD),
 
       /* GL_DECAL = 0x008c2d42
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_T0_COLOR |
-       R200_COLOR_ARG_C_T0_ALPHA |
-       R200_BLEND_CTL_BLEND |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_DIFFUSE_COLOR |
+       R200_TXC_ARG_B_R0_COLOR |
+       R200_TXC_ARG_C_R0_ALPHA |
+       R200_TXC_OP_LERP),
 
       /* GL_BLEND = 0x008c2902
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_TFACTOR_COLOR |
-       R200_COLOR_ARG_C_T0_COLOR |
-       R200_BLEND_CTL_BLEND |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_DIFFUSE_COLOR |
+       R200_TXC_ARG_B_TFACTOR_COLOR |
+       R200_TXC_ARG_C_R0_COLOR |
+       R200_TXC_OP_LERP),
 
       /* GL_ADD = 0x00812802
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_T0_COLOR |
-       R200_COMP_ARG_B |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_DIFFUSE_COLOR |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_R0_COLOR |
+       R200_TXC_COMP_ARG_B |
+       R200_TXC_OP_MADD),
    },
 
    /* Unit 1:
@@ -311,58 +300,46 @@ static GLuint r200_color_combine[][R200_MAX_COMBFUNC] =
    {
       /* Disable combiner stage
        */
-      (R200_COLOR_ARG_A_ZERO |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_CURRENT_COLOR |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_ZERO |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_R0_COLOR |
+       R200_TXC_OP_MADD),
 
       /* GL_REPLACE = 0x00803000
        */
-      (R200_COLOR_ARG_A_ZERO |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_T1_COLOR |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_ZERO |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_R1_COLOR |
+       R200_TXC_OP_MADD),
 
       /* GL_MODULATE = 0x00800182
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_T1_COLOR |
-       R200_COLOR_ARG_C_ZERO |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_R0_COLOR | /* current in R0 thereafter */
+       R200_TXC_ARG_B_R1_COLOR |
+       R200_TXC_ARG_C_ZERO |
+       R200_TXC_OP_MADD),
 
       /* GL_DECAL = 0x008c3582
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_T1_COLOR |
-       R200_COLOR_ARG_C_T1_ALPHA |
-       R200_BLEND_CTL_BLEND |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_R0_COLOR |
+       R200_TXC_ARG_B_R1_COLOR |
+       R200_TXC_ARG_C_R1_ALPHA |
+       R200_TXC_OP_LERP),
 
       /* GL_BLEND = 0x008c3102
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_TFACTOR_COLOR |
-       R200_COLOR_ARG_C_T1_COLOR |
-       R200_BLEND_CTL_BLEND |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_R0_COLOR |
+       R200_TXC_ARG_B_TFACTOR_COLOR |
+       R200_TXC_ARG_C_R1_COLOR |
+       R200_TXC_OP_LERP),
 
       /* GL_ADD = 0x00813002
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_T1_COLOR |
-       R200_COMP_ARG_B |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_R0_COLOR |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_R1_COLOR |
+       R200_TXC_COMP_ARG_B |
+       R200_TXC_OP_MADD),
    },
 
    /* Unit 2:
@@ -370,58 +347,46 @@ static GLuint r200_color_combine[][R200_MAX_COMBFUNC] =
    {
       /* Disable combiner stage
        */
-      (R200_COLOR_ARG_A_ZERO |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_CURRENT_COLOR |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_ZERO |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_R0_COLOR |
+       R200_TXC_OP_MADD),
 
       /* GL_REPLACE = 0x00803800
        */
-      (R200_COLOR_ARG_A_ZERO |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_T2_COLOR |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_ZERO |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_R2_COLOR |
+       R200_TXC_OP_MADD),
 
       /* GL_MODULATE = 0x008001c2
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_T2_COLOR |
-       R200_COLOR_ARG_C_ZERO |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_R0_COLOR |
+       R200_TXC_ARG_B_R2_COLOR |
+       R200_TXC_ARG_C_ZERO |
+       R200_TXC_OP_MADD),
 
       /* GL_DECAL = 0x008c3dc2
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_T2_COLOR |
-       R200_COLOR_ARG_C_T2_ALPHA |
-       R200_BLEND_CTL_BLEND |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_R0_COLOR |
+       R200_TXC_ARG_B_R2_COLOR |
+       R200_TXC_ARG_C_R2_ALPHA |
+       R200_TXC_OP_LERP),
 
       /* GL_BLEND = 0x008c3902
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_TFACTOR_COLOR |
-       R200_COLOR_ARG_C_T2_COLOR |
-       R200_BLEND_CTL_BLEND |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_R0_COLOR |
+       R200_TXC_ARG_B_TFACTOR_COLOR |
+       R200_TXC_ARG_C_R2_COLOR |
+       R200_TXC_OP_LERP),
 
       /* GL_ADD = 0x00813802
        */
-      (R200_COLOR_ARG_A_CURRENT_COLOR |
-       R200_COLOR_ARG_B_ZERO |
-       R200_COLOR_ARG_C_T2_COLOR |
-       R200_COMP_ARG_B |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXC_ARG_A_R0_COLOR |
+       R200_TXC_ARG_B_ZERO |
+       R200_TXC_ARG_C_R2_COLOR |
+       R200_TXC_COMP_ARG_B |
+       R200_TXC_OP_MADD),
    }
 };
 
@@ -432,58 +397,46 @@ static GLuint r200_alpha_combine[][R200_MAX_COMBFUNC] =
    {
       /* Disable combiner stage
        */
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_CURRENT_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_DIFFUSE_ALPHA |
+       R200_TXA_OP_MADD),
 
       /* GL_REPLACE = 0x00800500
        */
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_T0_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_R0_ALPHA |
+       R200_TXA_OP_MADD),
 
       /* GL_MODULATE = 0x00800051
        */
-      (R200_ALPHA_ARG_A_CURRENT_ALPHA |
-       R200_ALPHA_ARG_B_T0_ALPHA |
-       R200_ALPHA_ARG_C_ZERO |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_DIFFUSE_ALPHA |
+       R200_TXA_ARG_B_R0_ALPHA |
+       R200_TXA_ARG_C_ZERO |
+       R200_TXA_OP_MADD),
 
       /* GL_DECAL = 0x00800100
        */
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_CURRENT_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_DIFFUSE_ALPHA |
+       R200_TXA_OP_MADD),
 
       /* GL_BLEND = 0x00800051
        */
-      (R200_ALPHA_ARG_A_CURRENT_ALPHA |
-       R200_ALPHA_ARG_B_TFACTOR_ALPHA |
-       R200_ALPHA_ARG_C_T0_ALPHA |
-       R200_BLEND_CTL_BLEND |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_DIFFUSE_ALPHA |
+       R200_TXA_ARG_B_TFACTOR_ALPHA |
+       R200_TXA_ARG_C_R0_ALPHA |
+       R200_TXA_OP_LERP),
 
       /* GL_ADD = 0x00800051
        */
-      (R200_ALPHA_ARG_A_CURRENT_ALPHA |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_T0_ALPHA |
-       R200_COMP_ARG_B |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_DIFFUSE_ALPHA |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_R0_ALPHA |
+       R200_TXC_COMP_ARG_B |
+       R200_TXA_OP_MADD),
    },
 
    /* Unit 1:
@@ -491,58 +444,46 @@ static GLuint r200_alpha_combine[][R200_MAX_COMBFUNC] =
    {
       /* Disable combiner stage
        */
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_CURRENT_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_R0_ALPHA |
+       R200_TXA_OP_MADD),
 
       /* GL_REPLACE = 0x00800600
        */
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_T1_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_R1_ALPHA |
+       R200_TXA_OP_MADD),
 
       /* GL_MODULATE = 0x00800061
        */
-      (R200_ALPHA_ARG_A_CURRENT_ALPHA |
-       R200_ALPHA_ARG_B_T1_ALPHA |
-       R200_ALPHA_ARG_C_ZERO |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_R0_ALPHA |
+       R200_TXA_ARG_B_R1_ALPHA |
+       R200_TXA_ARG_C_ZERO |
+       R200_TXA_OP_MADD),
 
       /* GL_DECAL = 0x00800100
        */
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_CURRENT_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_R0_ALPHA |
+       R200_TXA_OP_MADD),
 
       /* GL_BLEND = 0x00800061
        */
-      (R200_ALPHA_ARG_A_CURRENT_ALPHA |
-       R200_ALPHA_ARG_B_TFACTOR_ALPHA |
-       R200_ALPHA_ARG_C_T1_ALPHA |
-       R200_BLEND_CTL_BLEND |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_R0_ALPHA |
+       R200_TXA_ARG_B_TFACTOR_ALPHA |
+       R200_TXA_ARG_C_R1_ALPHA |
+       R200_TXA_OP_LERP),
 
       /* GL_ADD = 0x00800061
        */
-      (R200_ALPHA_ARG_A_CURRENT_ALPHA |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_T1_ALPHA |
-       R200_COMP_ARG_B |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_R0_ALPHA |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_R1_ALPHA |
+       R200_TXC_COMP_ARG_B |
+       R200_TXA_OP_MADD),
    },
 
    /* Unit 2:
@@ -550,149 +491,125 @@ static GLuint r200_alpha_combine[][R200_MAX_COMBFUNC] =
    {
       /* Disable combiner stage
        */
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_CURRENT_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_R0_ALPHA |
+       R200_TXA_OP_MADD),
 
       /* GL_REPLACE = 0x00800700
        */
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_T2_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_R2_ALPHA |
+       R200_TXA_OP_MADD),
 
       /* GL_MODULATE = 0x00800071
        */
-      (R200_ALPHA_ARG_A_CURRENT_ALPHA |
-       R200_ALPHA_ARG_B_T2_ALPHA |
-       R200_ALPHA_ARG_C_ZERO |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_R0_ALPHA |
+       R200_TXA_ARG_B_R2_ALPHA |
+       R200_TXA_ARG_C_ZERO |
+       R200_TXA_OP_MADD),
 
       /* GL_DECAL = 0x00800100
        */
-      (R200_ALPHA_ARG_A_ZERO |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_CURRENT_ALPHA |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_ZERO |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_R0_ALPHA |
+       R200_TXA_OP_MADD),
 
       /* GL_BLEND = 0x00800071
        */
-      (R200_ALPHA_ARG_A_CURRENT_ALPHA |
-       R200_ALPHA_ARG_B_TFACTOR_ALPHA |
-       R200_ALPHA_ARG_C_T2_ALPHA |
-       R200_BLEND_CTL_BLEND |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_R0_ALPHA |
+       R200_TXA_ARG_B_TFACTOR_ALPHA |
+       R200_TXA_ARG_C_R2_ALPHA |
+       R200_TXA_OP_LERP),
 
       /* GL_ADD = 0x00800021
        */
-      (R200_ALPHA_ARG_A_CURRENT_ALPHA |
-       R200_ALPHA_ARG_B_ZERO |
-       R200_ALPHA_ARG_C_T2_ALPHA |
-       R200_COMP_ARG_B |
-       R200_BLEND_CTL_ADD |
-       R200_SCALE_1X |
-       R200_CLAMP_TX),
+      (R200_TXA_ARG_A_R0_ALPHA |
+       R200_TXA_ARG_B_ZERO |
+       R200_TXA_ARG_C_R2_ALPHA |
+       R200_TXC_COMP_ARG_B |
+       R200_TXA_OP_MADD),
    }
 };
 
 
-/* GL_EXT_texture_env_combine support
+/* GL_ARB_texture_env_combine support
  */
 
 /* The color tables have combine functions for GL_SRC_COLOR,
  * GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA and GL_ONE_MINUS_SRC_ALPHA.
  */
-static GLuint r200_texture_color[][R200_MAX_TEXTURE_UNITS] =
+static GLuint r200_register_color[][R200_MAX_TEXTURE_UNITS] =
 {
    {
-      R200_COLOR_ARG_A_T0_COLOR,
-      R200_COLOR_ARG_A_T1_COLOR,
-      R200_COLOR_ARG_A_T2_COLOR
+      R200_TXC_ARG_A_R0_COLOR,
+      R200_TXC_ARG_A_R1_COLOR,
+      R200_TXC_ARG_A_R2_COLOR
    },
    {
-      R200_COLOR_ARG_A_T0_COLOR | R200_COMP_ARG_A,
-      R200_COLOR_ARG_A_T1_COLOR | R200_COMP_ARG_A,
-      R200_COLOR_ARG_A_T2_COLOR | R200_COMP_ARG_A
+      R200_TXC_ARG_A_R0_COLOR | R200_TXC_COMP_ARG_A,
+      R200_TXC_ARG_A_R1_COLOR | R200_TXC_COMP_ARG_A,
+      R200_TXC_ARG_A_R2_COLOR | R200_TXC_COMP_ARG_A
    },
    {
-      R200_COLOR_ARG_A_T0_ALPHA,
-      R200_COLOR_ARG_A_T1_ALPHA,
-      R200_COLOR_ARG_A_T2_ALPHA
+      R200_TXC_ARG_A_R0_ALPHA,
+      R200_TXC_ARG_A_R1_ALPHA,
+      R200_TXC_ARG_A_R2_ALPHA
    },
    {
-      R200_COLOR_ARG_A_T0_ALPHA | R200_COMP_ARG_A,
-      R200_COLOR_ARG_A_T1_ALPHA | R200_COMP_ARG_A,
-      R200_COLOR_ARG_A_T2_ALPHA | R200_COMP_ARG_A
+      R200_TXC_ARG_A_R0_ALPHA | R200_TXC_COMP_ARG_A,
+      R200_TXC_ARG_A_R1_ALPHA | R200_TXC_COMP_ARG_A,
+      R200_TXC_ARG_A_R2_ALPHA | R200_TXC_COMP_ARG_A
    },
 };
 
 static GLuint r200_tfactor_color[] =
 {
-   R200_COLOR_ARG_A_TFACTOR_COLOR,
-   R200_COLOR_ARG_A_TFACTOR_COLOR | R200_COMP_ARG_A,
-   R200_COLOR_ARG_A_TFACTOR_ALPHA,
-   R200_COLOR_ARG_A_TFACTOR_ALPHA | R200_COMP_ARG_A
+   R200_TXC_ARG_A_TFACTOR_COLOR,
+   R200_TXC_ARG_A_TFACTOR_COLOR | R200_TXC_COMP_ARG_A,
+   R200_TXC_ARG_A_TFACTOR_ALPHA,
+   R200_TXC_ARG_A_TFACTOR_ALPHA | R200_TXC_COMP_ARG_A
 };
 
 static GLuint r200_primary_color[] =
 {
-   R200_COLOR_ARG_A_DIFFUSE_COLOR,
-   R200_COLOR_ARG_A_DIFFUSE_COLOR | R200_COMP_ARG_A,
-   R200_COLOR_ARG_A_DIFFUSE_ALPHA,
-   R200_COLOR_ARG_A_DIFFUSE_ALPHA | R200_COMP_ARG_A
+   R200_TXC_ARG_A_DIFFUSE_COLOR,
+   R200_TXC_ARG_A_DIFFUSE_COLOR | R200_TXC_COMP_ARG_A,
+   R200_TXC_ARG_A_DIFFUSE_ALPHA,
+   R200_TXC_ARG_A_DIFFUSE_ALPHA | R200_TXC_COMP_ARG_A
 };
 
-static GLuint r200_previous_color[] =
-{
-   R200_COLOR_ARG_A_CURRENT_COLOR,
-   R200_COLOR_ARG_A_CURRENT_COLOR | R200_COMP_ARG_A,
-   R200_COLOR_ARG_A_CURRENT_ALPHA,
-   R200_COLOR_ARG_A_CURRENT_ALPHA | R200_COMP_ARG_A
-};
 
 /* The alpha tables only have GL_SRC_ALPHA and GL_ONE_MINUS_SRC_ALPHA.
  */
-static GLuint r200_texture_alpha[][R200_MAX_TEXTURE_UNITS] =
+static GLuint r200_register_alpha[][R200_MAX_TEXTURE_UNITS] =
 {
    {
-      R200_ALPHA_ARG_A_T0_ALPHA,
-      R200_ALPHA_ARG_A_T1_ALPHA,
-      R200_ALPHA_ARG_A_T2_ALPHA
+      R200_TXA_ARG_A_R0_ALPHA,
+      R200_TXA_ARG_A_R1_ALPHA,
+      R200_TXA_ARG_A_R2_ALPHA
    },
    {
-      R200_ALPHA_ARG_A_T0_ALPHA | R200_COMP_ARG_A,
-      R200_ALPHA_ARG_A_T1_ALPHA | R200_COMP_ARG_A,
-      R200_ALPHA_ARG_A_T2_ALPHA | R200_COMP_ARG_A
+      R200_TXA_ARG_A_R0_ALPHA | R200_TXC_COMP_ARG_A,
+      R200_TXA_ARG_A_R1_ALPHA | R200_TXC_COMP_ARG_A,
+      R200_TXA_ARG_A_R2_ALPHA | R200_TXC_COMP_ARG_A
    },
 };
 
 static GLuint r200_tfactor_alpha[] =
 {
-   R200_ALPHA_ARG_A_TFACTOR_ALPHA,
-   R200_ALPHA_ARG_A_TFACTOR_ALPHA | R200_COMP_ARG_A
+   R200_TXA_ARG_A_TFACTOR_ALPHA,
+   R200_TXA_ARG_A_TFACTOR_ALPHA | R200_TXC_COMP_ARG_A
 };
 
 static GLuint r200_primary_alpha[] =
 {
-   R200_ALPHA_ARG_A_DIFFUSE_ALPHA,
-   R200_ALPHA_ARG_A_DIFFUSE_ALPHA | R200_COMP_ARG_A
+   R200_TXA_ARG_A_DIFFUSE_ALPHA,
+   R200_TXA_ARG_A_DIFFUSE_ALPHA | R200_TXC_COMP_ARG_A
 };
 
-static GLuint r200_previous_alpha[] =
-{
-   R200_ALPHA_ARG_A_CURRENT_ALPHA,
-   R200_ALPHA_ARG_A_CURRENT_ALPHA | R200_COMP_ARG_A
-};
 
 
 /* Extract the arg from slot A, shift it into the correct argument slot
@@ -701,21 +618,21 @@ static GLuint r200_previous_alpha[] =
 #define R200_COLOR_ARG( n, arg )					\
 do {									\
    color_combine |=							\
-      ((color_arg[n] & R200_COLOR_ARG_MASK)				\
-       << R200_COLOR_ARG_##arg##_SHIFT);				\
+      ((color_arg[n] & R200_TXC_ARG_A_MASK)				\
+       << R200_TXC_ARG_##arg##_SHIFT);				\
    color_combine |=							\
-      ((color_arg[n] >> R200_COMP_ARG_SHIFT)				\
-       << R200_COMP_ARG_##arg##_SHIFT);				\
+      ((color_arg[n] >> R200_TXC_COMP_ARG_A_SHIFT)				\
+       << R200_TXC_COMP_ARG_##arg##_SHIFT);				\
 } while (0)
 
 #define R200_ALPHA_ARG( n, arg )					\
 do {									\
    alpha_combine |=							\
-      ((alpha_arg[n] & R200_ALPHA_ARG_MASK)				\
-       << R200_ALPHA_ARG_##arg##_SHIFT);				\
+      ((alpha_arg[n] & R200_TXA_ARG_A_MASK)				\
+       << R200_TXA_ARG_##arg##_SHIFT);				\
    alpha_combine |=							\
-      ((alpha_arg[n] >> R200_COMP_ARG_SHIFT)				\
-       << R200_COMP_ARG_##arg##_SHIFT);				\
+      ((alpha_arg[n] >> R200_TXA_COMP_ARG_A_SHIFT)				\
+       << R200_TXA_COMP_ARG_##arg##_SHIFT);				\
 } while (0)
 
 
@@ -857,7 +774,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
       }
       break;
 
-   case GL_COMBINE_EXT:
+   case GL_COMBINE:
       /* Don't cache these results.
        */
       rmesa->state.texture.unit[unit].format = 0;
@@ -872,12 +789,13 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	 break;
       case GL_MODULATE:
       case GL_ADD:
-      case GL_ADD_SIGNED_EXT:
-      case GL_DOT3_RGB_EXT:
-      case GL_DOT3_RGBA_EXT:
+      case GL_ADD_SIGNED:
+      case GL_SUBTRACT:
+      case GL_DOT3_RGB:
+      case GL_DOT3_RGBA:
 	 numColorArgs = 2;
 	 break;
-      case GL_INTERPOLATE_EXT:
+      case GL_INTERPOLATE:
 	 numColorArgs = 3;
 	 break;
       default:
@@ -888,12 +806,13 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
       case GL_REPLACE:
 	 numAlphaArgs = 1;
 	 break;
+      case GL_SUBTRACT:
       case GL_MODULATE:
       case GL_ADD:
-      case GL_ADD_SIGNED_EXT:
+      case GL_ADD_SIGNED:
 	 numAlphaArgs = 2;
 	 break;
-      case GL_INTERPOLATE_EXT:
+      case GL_INTERPOLATE:
 	 numAlphaArgs = 3;
 	 break;
       default:
@@ -905,20 +824,23 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
        */
       for ( i = 0 ; i < numColorArgs ; i++ ) {
 	 const GLuint op = texUnit->CombineOperandRGB[i] - GL_SRC_COLOR;
-         ASSERT(op >= 0);
-         ASSERT(op <= 3);
+         assert(op >= 0);
+         assert(op <= 3);
 	 switch ( texUnit->CombineSourceRGB[i] ) {
 	 case GL_TEXTURE:
-	    color_arg[i] = r200_texture_color[op][unit];
+	    color_arg[i] = r200_register_color[op][unit];
 	    break;
-	 case GL_CONSTANT_EXT:
+	 case GL_CONSTANT:
 	    color_arg[i] = r200_tfactor_color[op];
 	    break;
-	 case GL_PRIMARY_COLOR_EXT:
+	 case GL_PRIMARY_COLOR:
 	    color_arg[i] = r200_primary_color[op];
 	    break;
-	 case GL_PREVIOUS_EXT:
-	    color_arg[i] = r200_previous_color[op];
+	 case GL_PREVIOUS:
+	    if (unit == 0)
+	       color_arg[i] = r200_primary_color[op];
+	    else
+	       color_arg[i] = r200_register_color[op][0];
 	    break;
 	 default:
 	    return;
@@ -927,20 +849,23 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 
       for ( i = 0 ; i < numAlphaArgs ; i++ ) {
 	 const GLuint op = texUnit->CombineOperandA[i] - GL_SRC_ALPHA;
-         ASSERT(op >= 0);
-         ASSERT(op <= 1);
+         assert(op >= 0);
+         assert(op <= 1);
 	 switch ( texUnit->CombineSourceA[i] ) {
 	 case GL_TEXTURE:
-	    alpha_arg[i] = r200_texture_alpha[op][unit];
+	    alpha_arg[i] = r200_register_alpha[op][unit];
 	    break;
-	 case GL_CONSTANT_EXT:
+	 case GL_CONSTANT:
 	    alpha_arg[i] = r200_tfactor_alpha[op];
 	    break;
-	 case GL_PRIMARY_COLOR_EXT:
+	 case GL_PRIMARY_COLOR:
 	    alpha_arg[i] = r200_primary_alpha[op];
 	    break;
-	 case GL_PREVIOUS_EXT:
-	    alpha_arg[i] = r200_previous_alpha[op];
+	 case GL_PREVIOUS:
+	    if (unit == 0)
+	       alpha_arg[i] = r200_primary_alpha[op];
+	    else
+	       alpha_arg[i] = r200_register_alpha[op][0];
 	    break;
 	 default:
 	    return;
@@ -952,47 +877,50 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
        */
       switch ( texUnit->CombineModeRGB ) {
       case GL_REPLACE:
-	 color_combine = (R200_COLOR_ARG_A_ZERO |
-			  R200_COLOR_ARG_B_ZERO |
-			  R200_BLEND_CTL_ADD |
-			  R200_CLAMP_TX);
+	 color_combine = (R200_TXC_ARG_A_ZERO |
+			  R200_TXC_ARG_B_ZERO |
+			  R200_TXC_OP_MADD);
 	 R200_COLOR_ARG( 0, C );
 	 break;
       case GL_MODULATE:
-	 color_combine = (R200_COLOR_ARG_C_ZERO |
-			  R200_BLEND_CTL_ADD |
-			  R200_CLAMP_TX);
+	 color_combine = (R200_TXC_ARG_C_ZERO |
+			  R200_TXC_OP_MADD);
 	 R200_COLOR_ARG( 0, A );
 	 R200_COLOR_ARG( 1, B );
 	 break;
       case GL_ADD:
-	 color_combine = (R200_COLOR_ARG_B_ZERO |
-			  R200_COMP_ARG_B |
-			  R200_BLEND_CTL_ADD |
-			  R200_CLAMP_TX);
+	 color_combine = (R200_TXC_ARG_B_ZERO |
+			  R200_TXC_COMP_ARG_B | 
+			  R200_TXC_OP_MADD);
 	 R200_COLOR_ARG( 0, A );
 	 R200_COLOR_ARG( 1, C );
 	 break;
-      case GL_ADD_SIGNED_EXT:
-	 color_combine = (R200_COLOR_ARG_B_ZERO |
-			  R200_COMP_ARG_B |
-			  R200_BLEND_CTL_ADDSIGNED |
-			  R200_CLAMP_TX);
+      case GL_SUBTRACT:
+	 color_combine = (R200_TXC_ARG_B_ZERO |
+			  R200_TXC_COMP_ARG_B | 
+			  R200_TXC_NEG_ARG_C |
+			  R200_TXC_OP_MADD);
 	 R200_COLOR_ARG( 0, A );
 	 R200_COLOR_ARG( 1, C );
 	 break;
-      case GL_INTERPOLATE_EXT:
-	 color_combine = (R200_BLEND_CTL_BLEND |
-			  R200_CLAMP_TX);
+      case GL_ADD_SIGNED:
+	 color_combine = (R200_TXC_ARG_B_ZERO |
+			  R200_TXC_COMP_ARG_B |
+			  R200_TXC_BIAS_ARG_C |	/* new */
+			  R200_TXC_OP_MADD); /* was ADDSIGNED */
+	 R200_COLOR_ARG( 0, A );
+	 R200_COLOR_ARG( 1, C );
+	 break;
+      case GL_INTERPOLATE:
+	 color_combine = (R200_TXC_OP_LERP);
 	 R200_COLOR_ARG( 0, B );
 	 R200_COLOR_ARG( 1, A );
 	 R200_COLOR_ARG( 2, C );
 	 break;
-      case GL_DOT3_RGB_EXT:
-      case GL_DOT3_RGBA_EXT:
-	 color_combine = (R200_COLOR_ARG_C_ZERO |
-			  R200_BLEND_CTL_DOT3 |
-			  R200_CLAMP_TX);
+      case GL_DOT3_RGB:
+      case GL_DOT3_RGBA:
+	 color_combine = (R200_TXC_ARG_C_ZERO |
+			  R200_TXC_OP_DOT3);
 	 R200_COLOR_ARG( 0, A );
 	 R200_COLOR_ARG( 1, B );
 	 break;
@@ -1002,38 +930,42 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 
       switch ( texUnit->CombineModeA ) {
       case GL_REPLACE:
-	 alpha_combine = (R200_ALPHA_ARG_A_ZERO |
-			  R200_ALPHA_ARG_B_ZERO |
-			  R200_BLEND_CTL_ADD |
-			  R200_CLAMP_TX);
+	 alpha_combine = (R200_TXA_ARG_A_ZERO |
+			  R200_TXA_ARG_B_ZERO |
+			  R200_TXA_OP_MADD);
 	 R200_ALPHA_ARG( 0, C );
 	 break;
       case GL_MODULATE:
-	 alpha_combine = (R200_ALPHA_ARG_C_ZERO |
-			  R200_BLEND_CTL_ADD |
-			  R200_CLAMP_TX);
+	 alpha_combine = (R200_TXA_ARG_C_ZERO |
+			  R200_TXA_OP_MADD);
 	 R200_ALPHA_ARG( 0, A );
 	 R200_ALPHA_ARG( 1, B );
 	 break;
       case GL_ADD:
-	 alpha_combine = (R200_ALPHA_ARG_B_ZERO |
-			  R200_COMP_ARG_B |
-			  R200_BLEND_CTL_ADD |
-			  R200_CLAMP_TX);
+	 alpha_combine = (R200_TXA_ARG_B_ZERO |
+			  R200_TXC_COMP_ARG_B |
+			  R200_TXA_OP_MADD);
 	 R200_ALPHA_ARG( 0, A );
 	 R200_ALPHA_ARG( 1, C );
 	 break;
-      case GL_ADD_SIGNED_EXT:
-	 alpha_combine = (R200_ALPHA_ARG_B_ZERO |
-			  R200_COMP_ARG_B |
-			  R200_BLEND_CTL_ADDSIGNED |
-			  R200_CLAMP_TX);
+      case GL_SUBTRACT:
+	 alpha_combine = (R200_TXA_ARG_B_ZERO |
+			  R200_TXC_COMP_ARG_B |
+			  R200_TXC_NEG_ARG_C |
+			  R200_TXA_OP_MADD);
 	 R200_ALPHA_ARG( 0, A );
 	 R200_ALPHA_ARG( 1, C );
 	 break;
-      case GL_INTERPOLATE_EXT:
-	 alpha_combine = (R200_BLEND_CTL_BLEND |
-			  R200_CLAMP_TX);
+      case GL_ADD_SIGNED:
+	 alpha_combine = (R200_TXA_ARG_B_ZERO |
+			  R200_TXC_COMP_ARG_B |
+			  R200_TXC_BIAS_ARG_C |	/* new */
+			  R200_TXA_OP_MADD); /* was ADDSIGNED */
+	 R200_ALPHA_ARG( 0, A );
+	 R200_ALPHA_ARG( 1, C );
+	 break;
+      case GL_INTERPOLATE:
+	 alpha_combine = (R200_TXA_OP_LERP);
 	 R200_ALPHA_ARG( 0, B );
 	 R200_ALPHA_ARG( 1, A );
 	 R200_ALPHA_ARG( 2, C );
@@ -1042,8 +974,8 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	 return;
       }
 
-      if ( texUnit->CombineModeRGB == GL_DOT3_RGB_EXT ) {
-	 alpha_combine |= R200_DOT_ALPHA_DONT_REPLICATE;
+      if ( texUnit->CombineModeRGB == GL_DOT3_RGB ) {
+	 alpha_combine |= R200_TXA_DOT_ALPHA;
       }
 
       /* Step 3:
@@ -1052,15 +984,15 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
        * extension will likely drop this and we can just apply the
        * scale factors regardless.
        */
-      if ( texUnit->CombineModeRGB != GL_DOT3_RGB_EXT &&
-	   texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT ) {
+      if ( texUnit->CombineModeRGB != GL_DOT3_RGB &&
+	   texUnit->CombineModeRGB != GL_DOT3_RGBA ) {
 	 color_combine |= (texUnit->CombineScaleShiftRGB << 21);
 	 alpha_combine |= (texUnit->CombineScaleShiftA << 21);
       }
       else
       {
-	 color_combine |= R200_SCALE_4X;
-	 alpha_combine |= R200_SCALE_4X;
+	 color_combine |= R200_TXC_SCALE_4X;
+	 alpha_combine |= R200_TXA_SCALE_4X;
       }
 
       /* All done!
@@ -1268,12 +1200,8 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= 
 	    (R200_TEX_0_ENABLE | R200_TEX_BLEND_0_ENABLE) << unit;
 
-	 R200_STATECHANGE( rmesa, tcl );
-
-	 if (unit == 0) 
-	    rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_ST0;
-	 else 
-	    rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_ST1;
+	 R200_STATECHANGE( rmesa, vtx );
+	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] |= 2 << (unit * 3);
 
 	 rmesa->recheck_texgen[unit] = GL_TRUE;
       }
@@ -1310,18 +1238,7 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 	 ~((R200_TEX_0_ENABLE | R200_TEX_BLEND_0_ENABLE) << unit);
 
       R200_STATECHANGE( rmesa, tcl );
-      switch (unit) {
-      case 0:
-	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &= ~(R200_TCL_VTX_ST0 |
-						   R200_TCL_VTX_Q0);
-	    break;
-      case 1:
-	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &= ~(R200_TCL_VTX_ST1 |
-						   R200_TCL_VTX_Q1);
-	 break;
-      default:
-      }
-
+      rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] &= ~(7 << (unit * 3));
 
       if (rmesa->TclFallback & (R200_TCL_FALLBACK_TEXGEN_0<<unit)) {
 	 TCL_FALLBACK( ctx, (R200_TCL_FALLBACK_TEXGEN_0<<unit), GL_FALSE);

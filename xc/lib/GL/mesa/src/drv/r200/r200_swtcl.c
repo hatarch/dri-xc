@@ -1,30 +1,31 @@
 /* $XFree86$ */
-/**************************************************************************
+/*
+Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
-Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+The Weather Channel (TM) funded Tungsten Graphics to develop the
+initial release of the Radeon 8500 driver under the XFree86 license.
+This notice must be preserved.
 
-All Rights Reserved.
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
 
 /*
  * Authors:
@@ -78,41 +79,51 @@ static struct {
 } setup_tab[R200_MAX_SETUP];
 
 
-#define TINY_VERTEX_FORMAT	        (R200_CP_VC_FRMT_XY |		\
-					 R200_CP_VC_FRMT_Z |		\
-					 R200_CP_VC_FRMT_PKCOLOR)
+static int se_vtx_fmt_0[5] = {
+   (R200_VTX_XY |
+    R200_VTX_Z0 |
+    (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT)),
 
-#define NOTEX_VERTEX_FORMAT	        (R200_CP_VC_FRMT_XY |		\
-					 R200_CP_VC_FRMT_Z |		\
-					 R200_CP_VC_FRMT_W0 |		\
-					 R200_CP_VC_FRMT_PKCOLOR |	\
-					 R200_CP_VC_FRMT_PKSPEC)
+   (R200_VTX_XY |
+    R200_VTX_Z0 |
+    R200_VTX_W0 |
+    (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT) |
+    (R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT)),
 
-#define TEX0_VERTEX_FORMAT	        (R200_CP_VC_FRMT_XY |		\
-					 R200_CP_VC_FRMT_Z |		\
-					 R200_CP_VC_FRMT_W0 |		\
-					 R200_CP_VC_FRMT_PKCOLOR |	\
-					 R200_CP_VC_FRMT_PKSPEC |	\
-					 R200_CP_VC_FRMT_ST0)
+   (R200_VTX_XY |
+    R200_VTX_Z0 |
+    R200_VTX_W0 |
+    (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT) |
+    (R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT)),
 
-#define TEX1_VERTEX_FORMAT	        (R200_CP_VC_FRMT_XY |		\
-					 R200_CP_VC_FRMT_Z |		\
-					 R200_CP_VC_FRMT_W0 |		\
-					 R200_CP_VC_FRMT_PKCOLOR |	\
-					 R200_CP_VC_FRMT_PKSPEC |	\
-					 R200_CP_VC_FRMT_ST0 |	\
-					 R200_CP_VC_FRMT_ST1)
+   (R200_VTX_XY |
+    R200_VTX_Z0 |
+    R200_VTX_W0 |
+    (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT) |
+    (R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT)),
 
-#define PROJ_TEX1_VERTEX_FORMAT	        (R200_CP_VC_FRMT_XY |		\
-					 R200_CP_VC_FRMT_Z |		\
-					 R200_CP_VC_FRMT_W0 |		\
-					 R200_CP_VC_FRMT_PKCOLOR |	\
-					 R200_CP_VC_FRMT_PKSPEC |	\
-					 R200_CP_VC_FRMT_ST0 |	\
-					 R200_CP_VC_FRMT_Q0 |         \
-					 R200_CP_VC_FRMT_ST1 |	\
-					 R200_CP_VC_FRMT_Q1)
+   (R200_VTX_XY |
+    R200_VTX_Z0 |
+    R200_VTX_W0 |
+    (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT) |
+    (R200_VTX_PK_RGBA << R200_VTX_COLOR_1_SHIFT))
+};
 
+static int se_vtx_fmt_1[5] = {
+   0,
+   0,
+   ((2 <<  R200_VTX_TEX0_COMP_CNT_SHIFT)),
+   ((2 << R200_VTX_TEX0_COMP_CNT_SHIFT) |
+    (2 << R200_VTX_TEX1_COMP_CNT_SHIFT)),
+   ((3 << R200_VTX_TEX0_COMP_CNT_SHIFT) |
+    (3 << R200_VTX_TEX1_COMP_CNT_SHIFT)),
+};
+
+#define TINY_VERTEX_FORMAT	0
+#define NOTEX_VERTEX_FORMAT	1
+#define TEX0_VERTEX_FORMAT	2
+#define TEX1_VERTEX_FORMAT	3
+#define PROJ_TEX1_VERTEX_FORMAT	4
 #define TEX2_VERTEX_FORMAT 0
 #define TEX3_VERTEX_FORMAT 0
 #define PROJ_TEX3_VERTEX_FORMAT 0
@@ -137,8 +148,6 @@ static struct {
 #define GET_UBYTE_SPEC_COLOR_STORE() &R200_CONTEXT(ctx)->UbyteSecondaryColor
 
 #define HAVE_HW_VIEWPORT    1
-/* Tiny vertices don't seem to work atm - haven't looked into why.
- */
 #define HAVE_HW_DIVIDE      (IND & ~(R200_XYZW_BIT|R200_RGBA_BIT))
 #define HAVE_TINY_VERTICES  1
 #define HAVE_RGBA_COLOR     1
@@ -346,20 +355,11 @@ void r200ChooseVertexState( GLcontext *ctx )
       if (setup_tab[ind].vertex_format == TINY_VERTEX_FORMAT ||
 	  (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
 	 needproj = GL_TRUE;
-	 se_coord_fmt = (R200_VTX_XY_PRE_MULT_1_OVER_W0 |
-			 R200_VTX_Z_PRE_MULT_1_OVER_W0 |
-			 R200_TEX1_W_ROUTING_USE_Q1);
       }
       else {
 	 needproj = GL_FALSE;
-	 se_coord_fmt = (R200_VTX_W0_IS_NOT_1_OVER_W0 |
-			 R200_TEX1_W_ROUTING_USE_Q1);
       }
 
-      if ( se_coord_fmt != rmesa->hw.set.cmd[SET_SE_COORDFMT] ) {
-	 R200_STATECHANGE( rmesa, set );
-	 rmesa->hw.set.cmd[SET_SE_COORDFMT] = se_coord_fmt;
-      }
       _tnl_need_projected_coords( ctx, needproj );
    }
 }
@@ -375,10 +375,10 @@ static void flush_last_swtcl_prim( r200ContextPtr rmesa  )
    if (rmesa->dma.current.buf) {
       struct r200_dma_region *current = &rmesa->dma.current;
       GLuint current_offset = (rmesa->dri.agp_buffer_offset +
-			       current->buf->buf->idx * R200_BUFFER_SIZE + 
+			       current->buf->buf->idx * RADEON_BUFFER_SIZE + 
 			       current->start);
 
-      assert (!(rmesa->swtcl.hw_primitive & R200_CP_VC_CNTL_PRIM_WALK_IND));
+      assert (!(rmesa->swtcl.hw_primitive & R200_VF_PRIM_WALK_IND));
 
       assert (current->start + 
 	      rmesa->swtcl.numverts * rmesa->swtcl.vertex_size * 4 ==
@@ -414,7 +414,7 @@ static void flush_last_swtcl_prim_compat( r200ContextPtr rmesa )
 	      current->start,
 	      current->ptr);
 
-   assert (!(rmesa->swtcl.hw_primitive & R200_CP_VC_CNTL_PRIM_WALK_IND));
+   assert (!(rmesa->swtcl.hw_primitive & R200_VF_PRIM_WALK_IND));
    assert (current->start + 
 	   rmesa->swtcl.numverts * rmesa->swtcl.vertex_size * 4 ==
 	   current->ptr);
@@ -453,10 +453,7 @@ static __inline void *r200AllocDmaLowVerts( r200ContextPtr rmesa,
       r200RefillCurrentDmaRegion( rmesa );
 
    if (!rmesa->dma.flush) {
-      if (rmesa->dri.drmMinor == 1)
-	 rmesa->dma.flush = flush_last_swtcl_prim_compat;
-      else
-	 rmesa->dma.flush = flush_last_swtcl_prim;
+      rmesa->dma.flush = flush_last_swtcl_prim;
    }
 
    assert( vsize == rmesa->swtcl.vertex_size * 4 );
@@ -519,22 +516,22 @@ void r200_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 #define HAVE_TRI_STRIPS  1
 #define HAVE_TRI_STRIP_1 0
 #define HAVE_TRI_FANS    1
-#define HAVE_QUADS       0
-#define HAVE_QUAD_STRIPS 0
-#define HAVE_POLYGONS    0
+#define HAVE_QUADS       1
+#define HAVE_QUAD_STRIPS 1
+#define HAVE_POLYGONS    1
 #define HAVE_ELTS        1
 
 static const GLuint hw_prim[GL_POLYGON+1] = {
-   R200_CP_VC_CNTL_PRIM_TYPE_POINT,
-   R200_CP_VC_CNTL_PRIM_TYPE_LINE,
+   R200_VF_PRIM_POINTS,
+   R200_VF_PRIM_LINES,
    0,
-   R200_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP,
-   R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   R200_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP,
-   R200_CP_VC_CNTL_PRIM_TYPE_TRI_FAN,
-   0,
-   0,
-   0
+   R200_VF_PRIM_LINE_STRIP,
+   R200_VF_PRIM_TRIANGLES,
+   R200_VF_PRIM_TRIANGLE_STRIP,
+   R200_VF_PRIM_TRIANGLE_FAN,
+   R200_VF_PRIM_QUADS,
+   R200_VF_PRIM_QUAD_STRIP,
+   R200_VF_PRIM_POLYGON
 };
 
 static __inline void r200DmaPrimitive( r200ContextPtr rmesa, GLenum prim )
@@ -547,7 +544,7 @@ static __inline void r200DmaPrimitive( r200ContextPtr rmesa, GLenum prim )
 static __inline void r200EltPrimitive( r200ContextPtr rmesa, GLenum prim )
 {
    R200_NEWPRIM( rmesa );
-   rmesa->swtcl.hw_primitive = hw_prim[prim] | R200_CP_VC_CNTL_PRIM_WALK_IND;
+   rmesa->swtcl.hw_primitive = hw_prim[prim] | R200_VF_PRIM_WALK_IND;
 }
 
 
@@ -585,7 +582,7 @@ static void ELT_FALLBACK( GLcontext *ctx,
 #define GET_CURRENT_VB_MAX_VERTS() \
   (((int)rmesa->dma.current.end - (int)rmesa->dma.current.ptr) / (rmesa->swtcl.vertex_size*4))
 #define GET_SUBSEQUENT_VB_MAX_VERTS() \
-  ((R200_BUFFER_SIZE) / (rmesa->swtcl.vertex_size*4))
+  ((RADEON_BUFFER_SIZE) / (rmesa->swtcl.vertex_size*4))
 
 #define GET_CURRENT_VB_MAX_ELTS() \
   ((R200_CMD_BUF_SZ - (rmesa->store.cmd_used + 16)) / 2)
@@ -614,7 +611,7 @@ do {									\
 			   rmesa->swtcl.vertex_size,			\
 			   (rmesa->dri.agp_buffer_offset +		\
 			    rmesa->swtcl.indexed_verts.buf->buf->idx * 	\
-			    R200_BUFFER_SIZE +			\
+			    RADEON_BUFFER_SIZE +			\
 			    rmesa->swtcl.indexed_verts.start));		\
 									\
       dest = r200AllocEltsOpenEnded( rmesa,				\
@@ -665,15 +662,6 @@ static GLboolean r200_run_render( GLcontext *ctx,
        ctx->Line.StippleFlag)        /* GH: THIS IS A HACK!!! */
       return GL_TRUE;		
 
-   if (rmesa->dri.drmMinor < 3) {
-      /* drm 1.1 doesn't support vertex primitives starting in the
-       * middle of a buffer.  It doesn't support sane indexed vertices
-       * either.  drm 1.2 fixes both of these problems, but we don't have a
-       * compatibility layer to that version yet.  
-       */
-      return GL_TRUE;
-   }
-		
    if (VB->Elts) {
       tab = TAG(render_tab_elts);
       if (!rmesa->swtcl.indexed_verts.buf)
@@ -755,16 +743,16 @@ const struct gl_pipeline_stage _r200_render_stage =
 
 
 static const GLuint reduced_hw_prim[GL_POLYGON+1] = {
-   R200_CP_VC_CNTL_PRIM_TYPE_POINT,
-   R200_CP_VC_CNTL_PRIM_TYPE_LINE,
-   R200_CP_VC_CNTL_PRIM_TYPE_LINE,
-   R200_CP_VC_CNTL_PRIM_TYPE_LINE,
-   R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST
+   R200_VF_PRIM_POINTS,
+   R200_VF_PRIM_LINES,
+   R200_VF_PRIM_LINES,
+   R200_VF_PRIM_LINES,
+   R200_VF_PRIM_TRIANGLES,
+   R200_VF_PRIM_TRIANGLES,
+   R200_VF_PRIM_TRIANGLES,
+   R200_VF_PRIM_QUADS,
+   R200_VF_PRIM_QUADS,
+   R200_VF_PRIM_TRIANGLES
 };
 
 static void r200RasterPrimitive( GLcontext *ctx, GLuint hwprim );
@@ -806,8 +794,7 @@ static void r200ResetLineStipple( GLcontext *ctx );
 
 #define R200_TWOSIDE_BIT	0x01
 #define R200_UNFILLED_BIT	0x02
-#define R200_OFFSET_BIT	0x04 /* drmMinor == 1 */
-#define R200_MAX_TRIFUNC	0x08
+#define R200_MAX_TRIFUNC	0x04
 
 
 static struct {
@@ -819,10 +806,10 @@ static struct {
 
 
 #define DO_FALLBACK  0
-#define DO_OFFSET   (IND & R200_OFFSET_BIT)
 #define DO_UNFILLED (IND & R200_UNFILLED_BIT)
 #define DO_TWOSIDE  (IND & R200_TWOSIDE_BIT)
 #define DO_FLAT      0
+#define DO_OFFSET     0
 #define DO_TRI       1
 #define DO_QUAD      1
 #define DO_LINE      1
@@ -894,22 +881,6 @@ static struct {
 #define TAG(x) x##_twoside_unfilled
 #include "tnl_dd/t_dd_tritmp.h"
 
-#define IND (R200_OFFSET_BIT)
-#define TAG(x) x##_offset
-#include "tnl_dd/t_dd_tritmp.h"
-
-#define IND (R200_TWOSIDE_BIT|R200_OFFSET_BIT)
-#define TAG(x) x##_twoside_offset
-#include "tnl_dd/t_dd_tritmp.h"
-
-#define IND (R200_UNFILLED_BIT|R200_OFFSET_BIT)
-#define TAG(x) x##_unfilled_offset
-#include "tnl_dd/t_dd_tritmp.h"
-
-#define IND (R200_TWOSIDE_BIT|R200_UNFILLED_BIT|R200_OFFSET_BIT)
-#define TAG(x) x##_twoside_unfilled_offset
-#include "tnl_dd/t_dd_tritmp.h"
-
 
 static void init_rast_tab( void )
 {
@@ -917,10 +888,6 @@ static void init_rast_tab( void )
    init_twoside();
    init_unfilled();
    init_twoside_unfilled();
-   init_offset();
-   init_twoside_offset();
-   init_unfilled_offset();
-   init_twoside_unfilled_offset();
 }
 
 /**********************************************************************/
@@ -978,8 +945,6 @@ void r200ChooseRenderState( GLcontext *ctx )
 
    if (flags & DD_TRI_LIGHT_TWOSIDE) index |= R200_TWOSIDE_BIT;
    if (flags & DD_TRI_UNFILLED)      index |= R200_UNFILLED_BIT;
-   if ((flags & DD_TRI_OFFSET) &&
-       rmesa->dri.drmMinor == 1)  index |= R200_OFFSET_BIT;
 
    if (index != rmesa->swtcl.RenderIndex) {
       tnl->Driver.Render.Points = rast_tab[index].points;
