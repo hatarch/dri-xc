@@ -68,7 +68,6 @@ static void radeon_emit_state_list( radeonContextPtr rmesa,
 				    struct radeon_state_atom *list )
 {
    struct radeon_state_atom *state, *tmp;
-   GLuint sz = 0;
    char *dest;
 
    if (rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE) 
@@ -78,16 +77,11 @@ static void radeon_emit_state_list( radeonContextPtr rmesa,
 	    make_empty_list( state );
 	 }
 
-   foreach( state, list ) 
-      if (state->check( rmesa->glCtx ))
-	  sz += state->cmd_size;
-
-   dest = radeonAllocCmdBuf( rmesa, sz * 4, __FUNCTION__);
 
    foreach_s( state, tmp, list ) {
       if (state->check( rmesa->glCtx )) {
+	 dest = radeonAllocCmdBuf( rmesa, state->cmd_size * 4, __FUNCTION__);
 	 memcpy( dest, state->cmd, state->cmd_size * 4);
-	 dest += state->cmd_size * 4;
 	 move_to_head( &(rmesa->hw.clean), state );
 	 if (RADEON_DEBUG & DEBUG_STATE) 
 	    print_state_atom( state );
@@ -169,6 +163,7 @@ extern void radeonEmitVbufPrim( radeonContextPtr rmesa,
 #else
    cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 4 * sizeof(*cmd),
 						  __FUNCTION__ );
+   cmd[0].i = 0;
    cmd[0].header.cmd_type = RADEON_CMD_PACKET3_CLIP;
    cmd[1].i = RADEON_CP_PACKET3_3D_DRAW_VBUF | (1 << 16);
    cmd[2].i = vertex_format;
@@ -239,6 +234,7 @@ GLushort *radeonAllocEltsOpenEnded( radeonContextPtr rmesa,
    cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 
 						  24 + min_nr*2,
 						  __FUNCTION__ );
+   cmd[0].i = 0;
    cmd[0].header.cmd_type = RADEON_CMD_PACKET3_CLIP;
    cmd[1].i = RADEON_CP_PACKET3_3D_RNDR_GEN_INDX_PRIM;
    cmd[2].i = rmesa->ioctl.vertex_offset;
@@ -254,6 +250,7 @@ GLushort *radeonAllocEltsOpenEnded( radeonContextPtr rmesa,
    cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 
 						  16 + min_nr*2,
 						  __FUNCTION__ );
+   cmd[0].i = 0;
    cmd[0].header.cmd_type = RADEON_CMD_PACKET3_CLIP;
    cmd[1].i = RADEON_CP_PACKET3_3D_DRAW_INDX;
    cmd[2].i = vertex_format;
