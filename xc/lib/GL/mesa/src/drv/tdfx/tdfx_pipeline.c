@@ -46,7 +46,11 @@ GLboolean tdfxDDBuildPrecalcPipeline( GLcontext *ctx )
 
    if ( (fxMesa->RenderIndex & ~TDFX_CLIPRECT_BIT) == 0 &&
 	(ctx->Enabled & ILLEGAL_ENABLES) == 0 &&
+#ifdef VAO
+	(ctx->Array.Current->Flags & (VERT_OBJ_234 |
+#else
 	(ctx->Array.Flags & (VERT_OBJ_234 |
+#endif
 			     VERT_TEX0_4  |
 			     VERT_TEX1_4  |
 			     VERT_ELT)) == (VERT_OBJ_23 | VERT_ELT) )
@@ -65,7 +69,11 @@ GLboolean tdfxDDBuildPrecalcPipeline( GLcontext *ctx )
 
       ctx->CVA.VB->ClipOrMask = 0;
       ctx->CVA.VB->ClipAndMask = CLIP_ALL_BITS;
+#ifdef VAO
+      ctx->Array.NewArrayState |= ctx->Array.Current->Summary;
+#else
       ctx->Array.NewArrayState |= ctx->Array.Summary;
+#endif
    }
 
    return GL_FALSE;
