@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.4
+ * Version:  3.5
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -22,7 +23,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/extras/Mesa/src/mmath.h,v 1.7 2000/09/24 13:50:14 alanh Exp $ */
+
 
 /*
  * Faster arithmetic functions.  If the FAST_MATH preprocessor symbol is
@@ -36,7 +37,8 @@
 
 
 #include "glheader.h"
-
+/* Do not reference mtypes.h from this file.
+ */
 
 /*
  * Set the x86 FPU control word to guarentee only 32 bits of presision
@@ -158,7 +160,7 @@ static __inline__ int FloatToInt(float f)
    __asm__ ("fistpl %0" : "=m" (r) : "t" (f) : "st");
    return r;
 }
-#elif  defined(__MSC__) && defined(__WIN32__) && !defined(__CYGWIN__)
+#elif  defined(__MSC__) && defined(__WIN32__)
 static __inline int FloatToInt(float f)
 {
    int r;
@@ -198,7 +200,7 @@ float asm_sqrt (float x);
 extern float gl_sqrt(float x);
     
 #ifdef FAST_MATH
-#if defined (__WATCOMC__) && defined(USE_X86_ASM)
+#if defined(__WATCOMC__) && defined(USE_X86_ASM)
 #  define GL_SQRT(X)  asm_sqrt(X)
 #else
 #  define GL_SQRT(X)  gl_sqrt(X)
@@ -223,8 +225,25 @@ do {						\
 } while(0)
 
 #define LEN_3FV( V ) (GL_SQRT(V[0]*V[0]+V[1]*V[1]+V[2]*V[2]))
+#define LEN_2FV( V ) (GL_SQRT(V[0]*V[0]+V[1]*V[1]))
 
 #define LEN_SQUARED_3FV( V ) (V[0]*V[0]+V[1]*V[1]+V[2]*V[2])
+#define LEN_SQUARED_2FV( V ) (V[0]*V[0]+V[1]*V[1])
+
+
+/*
+ * Single precision ceiling, floor, and absolute value functions
+ */
+#if defined(__sparc__) /* XXX this probably isn't the ideal test */
+#define CEILF(x)   ceil(x)
+#define FLOORF(x)  floor(x)
+#define FABSF(x)   fabs(x)
+#else
+#define CEILF(x)   ceilf(x)
+#define FLOORF(x)  floorf(x)
+#define FABSF(x)   fabsf(x)
+#endif
+
 
 /*
  * Optimization for:
@@ -235,21 +254,14 @@ do {						\
 #if defined(__i386__) || defined(__sparc__) || ( defined(__alpha__) && \
 	      ( defined( __IEEE_FLOAT ) || !defined( VMS ) ) )
 #define USE_IEEE
-#define IEEE_ONE 0x3f7f0000
 #endif
+
+#define IEEE_ONE 0x3f800000
+#define IEEE_0996 0x3f7f0000	/* 0.996 or something??? used in macro
+                                   below only */
 
 #if defined(USE_IEEE) && !defined(DEBUG)
 
-#define CLAMP_FLOAT_COLOR(f)			\
-	do {					\
-	   if (*(GLuint *)&f >= IEEE_ONE)	\
-	      f = (*(GLint *)&f < 0) ? 0 : 1;	\
-	} while(0)
-
-#define CLAMP_FLOAT_COLOR_VALUE(f)		\
-    ( (*(GLuint *)&f >= IEEE_ONE)		\
-      ? ((*(GLint *)&f < 0) ? 0 : 1)		\
-      : f )
 
 /* 
  * This function/macro is sensitive to precision.  Test carefully
@@ -259,7 +271,7 @@ do {						\
         do {                                                    \
            union { GLfloat r; GLuint i; } tmp;                  \
            tmp.r = f;                                           \
-           b = ((tmp.i >= IEEE_ONE)                             \
+           b = ((tmp.i >= IEEE_0996)                             \
                ? ((GLint)tmp.i < 0) ? (GLubyte)0 : (GLubyte)255 \
                : (tmp.r = tmp.r*(255.0F/256.0F) + 32768.0F,     \
                   (GLubyte)tmp.i));                             \
@@ -269,21 +281,16 @@ do {						\
 #define CLAMPED_FLOAT_COLOR_TO_UBYTE_COLOR(b,f) \
          FLOAT_COLOR_TO_UBYTE_COLOR(b, f)
 
-#else
+#else /* USE_IEEE */
 
-#define CLAMP_FLOAT_COLOR(f) \
-        (void) CLAMP_SELF(f,0,1)
-
-#define CLAMP_FLOAT_COLOR_VALUE(f) \
-        CLAMP(f,0,1)
-       
 #define FLOAT_COLOR_TO_UBYTE_COLOR(b, f)			\
 	b = ((GLubyte) FloatToInt(CLAMP(f, 0.0F, 1.0F) * 255.0F))
 
 #define CLAMPED_FLOAT_COLOR_TO_UBYTE_COLOR(b,f) \
 	b = ((GLubyte) FloatToInt(f * 255.0F))
 
-#endif
+#endif /* USE_IEEE */
+
 
 
 extern float gl_ubyte_to_float_color_tab[256];
@@ -295,39 +302,10 @@ extern float gl_ubyte_to_float_255_color_tab[256];
 #define UBYTE_COLOR_TO_FLOAT_255_COLOR2(f,c) \
     (*(int *)&(f)) = ((int *)gl_ubyte_to_float_255_color_tab)[c]
 
-
-#define UBYTE_RGBA_TO_FLOAT_RGBA(f,b) 		\
-do {						\
-   f[0] = UBYTE_COLOR_TO_FLOAT_COLOR(b[0]);	\
-   f[1] = UBYTE_COLOR_TO_FLOAT_COLOR(b[1]);	\
-   f[2] = UBYTE_COLOR_TO_FLOAT_COLOR(b[2]);	\
-   f[3] = UBYTE_COLOR_TO_FLOAT_COLOR(b[3]);	\
-} while(0)
+#define UBYTE_TO_FLOAT(u) gl_ubyte_to_float_color_tab[u]
 
 
-#define UBYTE_RGBA_TO_FLOAT_255_RGBA(f,b) 		\
-do {						\
-   f[0] = UBYTE_COLOR_TO_FLOAT_255_COLOR(b[0]);	\
-   f[1] = UBYTE_COLOR_TO_FLOAT_255_COLOR(b[1]);	\
-   f[2] = UBYTE_COLOR_TO_FLOAT_255_COLOR(b[2]);	\
-   f[3] = UBYTE_COLOR_TO_FLOAT_255_COLOR(b[3]);	\
-} while(0)
-
-#define FLOAT_RGBA_TO_UBYTE_RGBA(b,f) 		\
-do {						\
-   FLOAT_COLOR_TO_UBYTE_COLOR((b[0]),(f[0]));	\
-   FLOAT_COLOR_TO_UBYTE_COLOR((b[1]),(f[1]));	\
-   FLOAT_COLOR_TO_UBYTE_COLOR((b[2]),(f[2]));	\
-   FLOAT_COLOR_TO_UBYTE_COLOR((b[3]),(f[3]));	\
-} while(0)
-
-#define FLOAT_RGB_TO_UBYTE_RGB(b,f) 		\
-do {						\
-   FLOAT_COLOR_TO_UBYTE_COLOR(b[0],f[0]);	\
-   FLOAT_COLOR_TO_UBYTE_COLOR(b[1],f[1]);	\
-   FLOAT_COLOR_TO_UBYTE_COLOR(b[2],f[2]);	\
-} while(0)
-
+#define LINTERP(T, A, B)	((A) + (T) * ((B) - (A)))
 
 
 extern void
