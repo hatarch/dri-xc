@@ -596,12 +596,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_GEN_INT_STATUS               0x0044
 #       define RADEON_VSYNC_INT_AK          (1 <<  2)
 #       define RADEON_VSYNC_INT             (1 <<  2)
-#define RADEON_GEN_RESET_CNTL               0x00f0
-#       define RADEON_SOFT_RESET_GUI          (1 <<  0)
-#       define RADEON_SOFT_RESET_VCLK         (1 <<  8)
-#       define RADEON_SOFT_RESET_PCLK         (1 <<  9)
-#       define RADEON_SOFT_RESET_DISPENG_XCLK (1 << 11)
-#       define RADEON_SOFT_RESET_MEMCTLR_XCLK (1 << 12)
+#define RADEON_RBBM_SOFT_RESET              0x00f0
+#       define RADEON_SOFT_RESET_CP           (1 <<  0)
+#       define RADEON_SOFT_RESET_HI           (1 <<  1)
+#       define RADEON_SOFT_RESET_SE           (1 <<  2)
+#       define RADEON_SOFT_RESET_RE           (1 <<  3)
+#       define RADEON_SOFT_RESET_PP           (1 <<  4)
+#       define RADEON_SOFT_RESET_E2           (1 <<  5)
+#       define RADEON_SOFT_RESET_RB           (1 <<  6)
+#       define RADEON_SOFT_RESET_HDP          (1 <<  7)
 #define RADEON_GENENB                       0x03c3 /* VGA */
 #define RADEON_GENFC_RD                     0x03ca /* VGA */
 #define RADEON_GENFC_WT                     0x03da /* VGA, 0x03ba */

@@ -103,7 +103,7 @@ typedef struct {
 
 				/* Other registers to save for VT switches */
     CARD32     dp_datatype;
-    CARD32     gen_reset_cntl;
+    CARD32     rbbm_soft_reset;
     CARD32     clock_cntl_index;
     CARD32     amcgpio_en_reg;
     CARD32     amcgpio_mask;

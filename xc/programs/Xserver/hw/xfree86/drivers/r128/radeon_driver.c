@@ -2247,7 +2247,7 @@ static void RADEONSave(ScrnInfoPtr pScrn)
     RADEONSaveMode(pScrn, save);
 
     save->dp_datatype      = INREG(RADEON_DP_DATATYPE);
-    save->gen_reset_cntl   = INREG(RADEON_GEN_RESET_CNTL);
+    save->rbbm_soft_reset  = INREG(RADEON_RBBM_SOFT_RESET);
     save->clock_cntl_index = INREG(RADEON_CLOCK_CNTL_INDEX);
     save->amcgpio_en_reg   = INREG(RADEON_AMCGPIO_EN_REG);
     save->amcgpio_mask     = INREG(RADEON_AMCGPIO_MASK);
@@ -2272,7 +2272,7 @@ static void RADEONRestore(ScrnInfoPtr pScrn)
     OUTREG(RADEON_AMCGPIO_MASK,     restore->amcgpio_mask);
     OUTREG(RADEON_AMCGPIO_EN_REG,   restore->amcgpio_en_reg);
     OUTREG(RADEON_CLOCK_CNTL_INDEX, restore->clock_cntl_index);
-    OUTREG(RADEON_GEN_RESET_CNTL,   restore->gen_reset_cntl);
+    OUTREG(RADEON_RBBM_SOFT_RESET,  restore->rbbm_soft_reset);
     OUTREG(RADEON_DP_DATATYPE,      restore->dp_datatype);
 
     RADEONRestoreMode(pScrn, restore);
@@ -2299,7 +2299,7 @@ static void RADEONInitCommonRegisters(RADEONSavePtr save, DisplayModePtr mode,
     save->subpic_cntl        = 0;
     save->viph_control       = 0;
     save->i2c_cntl_1         = 0;
-    save->gen_int_cntl       = 0;
+    save->rbbm_soft_reset    = 0;
     save->cap0_trig_cntl     = 0;
     save->cap1_trig_cntl     = 0;
     save->bus_cntl	     = info->BusCntl;
