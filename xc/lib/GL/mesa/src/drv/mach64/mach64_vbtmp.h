@@ -224,13 +224,19 @@ static void TAG(emit)( GLcontext *ctx,
       for (i=start; i < end; i++, v = (VERTEX *)((GLubyte *)v + stride)) {
 	 if (DO_XYZW) {
 	    if (HAVE_HW_VIEWPORT || mask[i] == 0) {
+	       /* unclipped */
 	       VIEWPORT_X(v->v.x, coord[0][0]);
 	       VIEWPORT_Y(v->v.y, coord[0][1]);
 	       VIEWPORT_Z(v->v.z, coord[0][2]);
 	       v->v.w = coord[0][3];
+	    } else {
+	       /* clipped */
+	       v->v.w = 1.0;
 	    }
-/*  	    fprintf(stderr, "vert %d: %.2f %.2f %.2f %.2f\n",  */
-/*  		    i, v->v.x, v->v.y, v->v.z, v->v.w); */
+	    if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
+	       fprintf(stderr, "%s: vert (importable) %d: %.2f %.2f %.2f %f\n", 
+		       __FUNCTION__, i, v->v.x, v->v.y, v->v.z, v->v.w);
+	    }
 	    coord =  (GLfloat (*)[4])((GLubyte *)coord +  coord_stride);
 	 }
 	 if (DO_RGBA) {
@@ -258,6 +264,10 @@ static void TAG(emit)( GLcontext *ctx,
 	 if (DO_TEX0) {
 	    v->v.u0 = tc0[0][0];
 	    v->v.v0 = tc0[0][1];
+	    if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
+	       fprintf(stderr, "%s: vert (importable) %d: u0: %.2f, v0: %.2f, w: %f\n", 
+		       __FUNCTION__, i, v->v.u0, v->v.v0, v->v.w);
+	    }
 #ifdef MACH64_PREMULT_TEXCOORDS
 	    v->v.u0 *= v->v.w;
 	    v->v.v0 *= v->v.w;
@@ -340,10 +350,18 @@ static void TAG(emit)( GLcontext *ctx,
       for (i=start; i < end; i++, v = (VERTEX *)((GLubyte *)v + stride)) {
 	 if (DO_XYZW) {
 	    if (HAVE_HW_VIEWPORT || mask[i] == 0) {
+	       /* unclipped */
 	       VIEWPORT_X(v->v.x, coord[i][0]);
 	       VIEWPORT_Y(v->v.y, coord[i][1]);
 	       VIEWPORT_Z(v->v.z, coord[i][2]);
 	       v->v.w = coord[i][3];
+	    } else {
+	       /* clipped */
+	       v->v.w = 1.0;
+	    }
+	    if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
+	       fprintf(stderr, "%s: vert %d: %.2f %.2f %.2f %f\n", 
+		       __FUNCTION__, i, v->v.x, v->v.y, v->v.z, v->v.w);
 	    }
 	 }
 	 if (DO_RGBA) {
@@ -368,6 +386,10 @@ static void TAG(emit)( GLcontext *ctx,
 	 if (DO_TEX0) {
 	    v->v.u0 = tc0[i][0];
 	    v->v.v0 = tc0[i][1];
+	    if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
+	       fprintf(stderr, "%s: vert %d: u0: %.2f, v0: %.2f, w: %f\n", 
+		       __FUNCTION__, i, v->v.u0, v->v.v0, v->v.w);
+	    }
 #ifdef MACH64_PREMULT_TEXCOORDS
 	    v->v.u0 *= v->v.w;
 	    v->v.v0 *= v->v.w;
@@ -650,10 +672,19 @@ static void TAG(interp)( GLcontext *ctx,
       w = dstclip[3];
    }
    else {
-      w = 1.0 / dstclip[3];
+      w = (dstclip[3] == 0.0F) ? 1.0 : (1.0 / dstclip[3]);
       VIEWPORT_X( dst->v.x, dstclip[0] * w );
       VIEWPORT_Y( dst->v.y, dstclip[1] * w );
       VIEWPORT_Z( dst->v.z, dstclip[2] * w );
+   }
+
+   if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
+      fprintf( stderr, "%s: dst vert: %.2f %.2f %.2f %f\n",
+	       __FUNCTION__,
+	       dst->v.x,
+	       dst->v.y,
+	       dst->v.z,
+	       w );
    }
 
    if ((HAVE_HW_DIVIDE && CHECK_HW_DIVIDE) || 
