@@ -65,7 +65,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20010624"
+#define RADEON_DATE	"20020309"
 
 #ifndef RADEON_DEBUG
 int RADEON_DEBUG = (0);
@@ -98,7 +98,7 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
       return (GLubyte *)"Tungsten Graphics, Inc.";
 
    case GL_RENDERER:
-      sprintf( buffer, "Mesa DRI Radeon " RADEON_DATE );
+      sprintf( buffer, "Mesa DRI Radeon " RADEON_DATE);
 
       /* Append any chipset-specific information.  None yet.
        */
@@ -139,6 +139,18 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
       }
 #endif
 #endif
+
+      if ( rmesa->dri.drmMinor < 3 ) {
+	 strncat( buffer, " DRM-COMPAT", 11 );
+      }
+	 
+      if ( !(rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE) ) {
+	 strncat( buffer, " TCL", 4 );
+      }
+      else {
+	 strncat( buffer, " NO-TCL", 7 );
+      }
+
       return (GLubyte *)buffer;
 
    default:
@@ -454,6 +466,8 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
    }
 
+/*     FALLBACK( rmesa, 0x100000, 1 ); */
+
    return GL_TRUE;
 }
 
@@ -502,6 +516,7 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       _swrast_DestroyContext( rmesa->glCtx );
 
       radeonFreeVB( rmesa->glCtx );
+
       if (!rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)
          radeonDestroyVtxfmt( rmesa->glCtx );
 
