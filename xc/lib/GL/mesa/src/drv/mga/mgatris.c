@@ -809,7 +809,8 @@ void mgaRasterPrimitive( GLcontext *ctx, GLenum prim, GLuint hwprim )
 
    FLUSH_BATCH( mmesa );
    mmesa->raster_primitive = prim;
-   mmesa->hw_primitive = hwprim;
+/*     mmesa->hw_primitive = hwprim; */
+   mmesa->hw_primitive = MGA_WA_TRIANGLES; /* disable mgarender.c for now */
    mgaUpdateCull(ctx);   
 
    if (ctx->Polygon.StippleFlag && mmesa->haveHwStipple)

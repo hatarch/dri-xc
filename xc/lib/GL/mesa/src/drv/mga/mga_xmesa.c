@@ -282,6 +282,7 @@ static const struct gl_pipeline_stage *mga_pipeline[] = {
 				/* REMOVE: point attenuation stage */
 #if 0
    &_mga_render_stage,		/* ADD: unclipped rastersetup-to-dma */
+                                /* Need new ioctl for wacceptseq */
 #endif
    &_tnl_render_stage,		
    0,
