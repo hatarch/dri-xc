@@ -99,7 +99,7 @@ struct __DRIdisplayRec {
     /*
     ** Method to destroy the private DRI display data.
     */
-    void (*destroyDisplay)(Display *dpy, void *private);
+    void (*destroyDisplay)(Display *dpy, void *displayPrivate);
 
     /*
     ** Methods to create the private DRI screen data and initialize the
@@ -125,13 +125,13 @@ struct __DRIscreenRec {
     /*
     ** Method to destroy the private DRI screen data.
     */
-    void (*destroyScreen)(Display *dpy, int scrn, void *private);
+    void (*destroyScreen)(Display *dpy, int scrn, void *screenPrivate);
 
     /*
     ** Method to create the private DRI context data and initialize the
     ** context dependent methods.
     */
-    void *(*createContext)(Display *dpy, XVisualInfo *vis, void *shared,
+    void *(*createContext)(Display *dpy, XVisualInfo *vis, void *sharedPrivate,
 			   __DRIcontext *pctx);
 
     /*
@@ -145,7 +145,7 @@ struct __DRIscreenRec {
     ** Method to return a pointer to the DRI drawable data.
     */
     __DRIdrawable *(*getDrawable)(Display *dpy, GLXDrawable draw,
-				  void *private);
+				  void *drawablePrivate);
 
     /*
     ** Opaque pointer to private per screen direct rendering data.  NULL
@@ -163,7 +163,7 @@ struct __DRIcontextRec {
     /*
     ** Method to destroy the private DRI context data.
     */
-    void (*destroyContext)(Display *dpy, int scrn, void *private);
+    void (*destroyContext)(Display *dpy, int scrn, void *contextPrivate);
 
     /*
     ** Method to bind a DRI drawable to a DRI graphics context.
@@ -195,12 +195,12 @@ struct __DRIdrawableRec {
     /*
     ** Method to destroy the private DRI drawable data.
     */
-    void (*destroyDrawable)(Display *dpy, void *private);
+    void (*destroyDrawable)(Display *dpy, void *drawablePrivate);
 
     /*
     ** Method to swap the front and back buffers.
     */
-    void (*swapBuffers)(Display *dpy, void *private);
+    void (*swapBuffers)(Display *dpy, void *drawablePrivate);
 
     /*
     ** Opaque pointer to private per drawable direct rendering data.
