@@ -4,11 +4,25 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes E
 
 #include "Imakefile.inc"
 
-#define DoNormalLib NormalLibGlx
-#define DoSharedLib SharedLibGlx
+/*
+ * Only need SharedLib build unless OSMesa lib is built, or driver is built
+ * in to libGL
+ */
+#if BuildXF86DRI && !GlxUseSGISI && \
+        (GlxUseBuiltInDRIDriver || \
+         !GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
+#define DoNormalLib (NormalLibGlx || SharedLibGlxWithoutPIC)
+#define DoSharedLib (SharedLibGlx && !SharedLibGlxWithoutPIC)
 #define DoExtraLib SharedLibGlx
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
+#else
+#define DoNormalLib SharedLibGlxWithoutPIC
+#define DoSharedLib !SharedLibGlxWithoutPIC
+#define DoExtraLib NO
+#define DoDebugLib NO
+#define DoProfileLib NO
+#endif
 
 LinkSourceFile(fakeglx.c, $(MESASRCDIR)/src/X)
 LinkSourceFile(glxapi.c, $(MESASRCDIR)/src/X)
@@ -50,13 +64,6 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
          SRCS = $(XMESA_SRCS)
          OBJS = $(XMESA_OBJS)
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(MATHDEF) $(XMESA_DEFINES)
-
-#if !GlxUseBuiltInDRIDriver
-#undef DoNormalLib NormalLibGlx
-#undef DoExtraLib SharedLibGlx
-#undef DoDebugLib DebugLibGlx
-#undef DoProfileLib ProfileLibGlx
-#endif
 
 #include <Library.tmpl>
 
