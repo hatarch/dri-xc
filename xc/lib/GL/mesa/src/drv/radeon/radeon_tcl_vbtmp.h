@@ -60,6 +60,8 @@ static void TAG(emit)( GLcontext *ctx,
    coord = (GLuint (*)[4])VB->ObjPtr->data;
    coord_stride = VB->ObjPtr->stride;
 
+   if (RADEON_DEBUG & DEBUG_VERTS)
+      fprintf(stderr, "%s\n", __FUNCTION__); 
 
    if (DO_TEX2) {
       const GLuint t2 = GET_TEXSOURCE(2);
@@ -168,8 +170,6 @@ static void TAG(emit)( GLcontext *ctx,
 	 if (DO_FOG)
 	    STRIDE_F(fog, start * fog_stride);
       }
-
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
       for (i=start; i < end; i++) {
 	 v[0].ui = coord[0][0];

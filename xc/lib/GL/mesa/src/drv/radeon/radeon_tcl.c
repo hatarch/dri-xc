@@ -51,7 +51,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
 
-#define RADEON_TCL_MAX_SETUP 11
+#define RADEON_TCL_MAX_SETUP 12
 
 union emit_union { float f; GLuint ui; GLubyte ub[4]; };
 
@@ -174,6 +174,15 @@ static struct {
 #include "radeon_tcl_vbtmp.h"
 
 #define IDX 10
+#define IND (RADEON_CP_VC_FRMT_XY|		\
+	     RADEON_CP_VC_FRMT_Z|		\
+	     RADEON_CP_VC_FRMT_PKCOLOR|		\
+	     RADEON_CP_VC_FRMT_ST0|		\
+	     RADEON_CP_VC_FRMT_Q0)
+#define TAG(x) x##_rgba_stq
+#include "radeon_tcl_vbtmp.h"
+
+#define IDX 11
 #define IND (RADEON_CP_VC_FRMT_XY|		\
 	     RADEON_CP_VC_FRMT_Z|		\
 	     RADEON_CP_VC_FRMT_W0|		\
@@ -385,6 +394,10 @@ static void check_vector_sizes( GLcontext *ctx )
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
    GLuint req = rmesa->tcl_vertex_format;
+   GLuint vtx = rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT];
+   
+   vtx &= ~(RADEON_TCL_VTX_Q0|RADEON_TCL_VTX_Q1);
+
 
    /* The vertex code expects Obj to be clean to element 3.  To fix
     * this, add more vertex code (for obj-2, obj-3) or preferably move
@@ -400,24 +413,38 @@ static void check_vector_sizes( GLcontext *ctx )
       req |= RADEON_CP_VC_FRMT_W0;
    }
 
-   if (VB->TexCoordPtr[1]) {
-      if (VB->TexCoordPtr[1]->size == 4)
-	 req |= RADEON_CP_VC_FRMT_Q1;
+   if (VB->TexCoordPtr[1] && VB->TexCoordPtr[1]->size == 4) {
+      req |= RADEON_CP_VC_FRMT_Q1;
+      vtx |= RADEON_TCL_VTX_Q1;
    }
 
-   if (VB->TexCoordPtr[0]) {
-      if (VB->TexCoordPtr[0]->size == 4)
-	 req |= RADEON_CP_VC_FRMT_Q0;
+   if (VB->TexCoordPtr[0] && VB->TexCoordPtr[0]->size == 4) {
+      req |= RADEON_CP_VC_FRMT_Q0;
+      vtx |= RADEON_TCL_VTX_Q0;
+   }
+
+
+   if (vtx != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT]) {
+      RADEON_STATECHANGE( rmesa, tcl );
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] = vtx;
    }
 
    if (req != rmesa->vertex_format) {
       int i;
-      RADEON_NEWPRIM(rmesa);
 
       for (i = 0 ; i < RADEON_TCL_MAX_SETUP ; i++) 
 	 if ((setup_tab[i].vertex_format & req) == req) 
 	    break;
+
+      if (setup_tab[i].vertex_format == rmesa->vertex_format)
+	 return;
    
+      if (RADEON_DEBUG & DEBUG_VERTS)
+	 fprintf(stderr, "%s: vfmt upgraded from %x to %x\n",
+		 __FUNCTION__, req,
+		 setup_tab[i].vertex_format);
+
+      RADEON_NEWPRIM(rmesa);
       rmesa->tcl_vertex_format = setup_tab[i].vertex_format;
       rmesa->vertex_format = setup_tab[i].vertex_format;
       rmesa->vertex_size = setup_tab[i].vertex_size;
@@ -444,7 +471,6 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
     */
    if (rmesa->TclFallback)
       return GL_TRUE;	/* fallback to software t&l */
-
 
    if (rmesa->dma.indexed_verts.buf && stage->changed_inputs) 
       RELEASE_ELT_VERTS();
@@ -553,6 +579,7 @@ static void radeon_init_tcl_render( GLcontext *ctx,
    init_rgba_spec_st_st();
    init_st_st_n();
    init_rgpa_spec_st_st_n();
+   init_rgba_stq();
    init_w_rgpa_spec_stq_stq_n();
    
    stage->check = radeon_check_tcl_render;
