@@ -112,7 +112,8 @@ void r200EmitState( r200ContextPtr rmesa )
       rmesa->lost_context = 0;
    }
    else {
-      move_to_tail( &rmesa->hw.dirty, &rmesa->hw.mtl[0] ); /* odd bug? */
+      move_to_tail( &rmesa->hw.dirty, &rmesa->hw.mtl[0] ); 
+      /* odd bug? -- isosurf, cycle between reflect & lit */
    }
 
    r200_emit_state_list( rmesa, &rmesa->hw.dirty );
