@@ -44,7 +44,7 @@
     int                     initPointerX; \
     int                     initPointerY; \
     long                    eventMask;    \
-    Bool                    isBackend
+    DMXScreenInfo           *backendScreen
 
 #define GETONLYPRIVFROMPRIVATE myPrivate    *priv = private
 
@@ -73,7 +73,7 @@ extern void    dmxCommonMouGetMap(DevicePtr pDev,
                                   unsigned char *map, int *nButtons);
 extern int     dmxCommonMouOn(DevicePtr pDev);
 extern void    dmxCommonMouOff(DevicePtr pDev);
-extern int     dmxCommonEnabledDevice(pointer private);
+extern void    dmxCommonEnableDevice(pointer private);
 extern int     dmxFindPointerScreen(int x, int y);
 
 #endif

@@ -56,7 +56,8 @@ static void dmxSigioHandler(int sig)
                                      dmxInput);
             if (dmxInput->mou->mRead)
                 dmxInput->mou->mRead(dmxInput->mou->private,
-                                     dmxEnqueueRawEvent);
+                                     dmxEnqueueRawEvent,
+                                     dmxMotion);
         }
     }
 }

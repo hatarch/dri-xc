@@ -34,15 +34,15 @@
 
 #include "dmxinputinit.h"
 #include "dmxevents.h"
+#include "dmxcb.h"
 #include "keysym.h"
 #include "opaque.h"
 #include "inputstr.h"
-
-/* For debugging -- FIXME */
 #include "mi.h"
 #include "mipointer.h"
 
 extern char dispatchException;
+static int  dmxGlobalX, dmxGlobalY; /* Global cursor position */
 
 #define DMX_EVENTS_DEBUG 0
 
@@ -145,33 +145,120 @@ void dmxEnqueueRawEvent(xEvent *xE)
     int x, y;
     
     miPointerPosition(&x, &y);
-    dmxLog(dmxDebug, "Enqueuing 0x%0x @ %dx%d\n", xE->u.u.detail, x, y);
+    dmxLog(dmxDebug, "dmxEnqueueRawEvent: Enqueuing 0x%0x @ %dx%d\n",
+           xE->u.u.detail, x, y);
 #endif
 #if XTESTEXT1
     if (dmxXTestEvent(xE)) return;
 #endif
 
-    switch (xE->u.u.type) {
-    case MotionNotify:
-        if (xE->u.keyButtonPointer.pad1) {
-            xE->u.keyButtonPointer.pad1 = 0;
-            miPointerDeltaCursor(xE->u.keyButtonPointer.rootX,
-                                 xE->u.keyButtonPointer.rootY,
-                                 xE->u.keyButtonPointer.time);
-        } else {
-#if DMX_EVENTS_DEBUG
-            dmxLog(dmxDebug, "Enqueueing move to %d %d\n",
-                   xE->u.keyButtonPointer.rootX,
-                   xE->u.keyButtonPointer.rootY);
-#endif
-            miPointerAbsoluteCursor(xE->u.keyButtonPointer.rootX,
-                                    xE->u.keyButtonPointer.rootY,
-                                    xE->u.keyButtonPointer.time);
-        }
-        break;
-    default:
-        mieqEnqueue(xE);
+    if (xE->u.u.type != MotionNotify) mieqEnqueue(xE);
+    else {
+        /* All MotionNotify events should be sent via dmxAbsoluteMotion
+         * and dmxRelativeMotion -- no input driver should build motion
+         * events by hand. */
+        dmxLog(dmxError,
+               "dmxEnqueueRawEvent: MotionNotify events not allowed here\n");
     }
+}
+
+void dmxGetGlobalPosition(int *x, int *y)
+{
+    *x = dmxGlobalX;
+    *y = dmxGlobalY;
+}
+
+static DMXScreenInfo *dmxFindFirstScreen(int x, int y)
+{
+    int i;
+
+    for (i = 0; i < dmxNumScreens; i++) {
+        DMXScreenInfo *dmxScreen = &dmxScreens[i];
+        if (x >= dmxScreen->originX
+            && x < dmxScreen->originX + dmxScreen->width
+            && y >= dmxScreen->originY
+            && y < dmxScreen->originY + dmxScreen->height) {
+            return dmxScreen;
+        }
+    }
+    return NULL;
+}
+
+static void _dmxAbsoluteMotion(int x, int y, int delta)
+{
+    DMXScreenInfo *dmxScreen;
+    ScreenPtr     pScreen;
+    int           localX;
+    int           localY;
+
+#if DMX_EVENTS_DEBUG
+            dmxLog(dmxDebug,
+                   "dmxAbsoluteMotion(%d,%d,%d) %d %d\n",
+                   x, y, delta, dmxGlobalX, dmxGlobalY);
+#endif
+
+    dmxGlobalX = x;
+    dmxGlobalY = y;
+
+    if (dmxGlobalX < 0)                dmxGlobalX = 0;
+    if (dmxGlobalY < 0)                dmxGlobalY = 0;
+    if (dmxGlobalX >= dmxGlobalWidth)  dmxGlobalX = dmxGlobalWidth + delta;
+    if (dmxGlobalY >= dmxGlobalHeight) dmxGlobalY = dmxGlobalHeight + delta;
+    
+    if ((dmxScreen = dmxFindFirstScreen(dmxGlobalX, dmxGlobalY))) {
+        localX = dmxGlobalX - dmxScreen->originX;
+        localY = dmxGlobalY - dmxScreen->originY;
+        if ((pScreen = miPointerCurrentScreen())
+            && pScreen->myNum == dmxScreen->index) {
+                                /* Screen is old screen */
+            miPointerAbsoluteCursor(localX, localY, GetTimeInMillis());
+        } else {
+                                /* Screen is new */
+#if DMX_EVENTS_DEBUG
+            dmxLog(dmxDebug, "dmxAbsoluteMotion: %d %d %d\n",
+                   dmxScreen->index, localX, localY);
+#endif
+            miPointerSetNewScreen(dmxScreen->index, localX, localY);
+            miPointerAbsoluteCursor(localX, localY, GetTimeInMillis());
+        }
+        miPointerPosition(&localX, &localY);
+
+        if ((pScreen = miPointerCurrentScreen())) {
+            dmxGlobalX = localX + dmxScreens[pScreen->myNum].originX;
+            dmxGlobalY = localY + dmxScreens[pScreen->myNum].originY;
+#if DMX_EVENTS_DEBUG
+            dmxLog(dmxDebug,
+                   "dmxAbsoluteMotion: moved to %d %d on screen %d (%d %d)\n",
+                   dmxGlobalX, dmxGlobalY,
+                   dmxScreen ? dmxScreen->index : -1,
+                   localX, localY);
+#endif
+        }
+    }
+}
+
+void dmxAbsoluteMotion(int x, int y)
+{
+    _dmxAbsoluteMotion(x, y, 0);
+}
+
+void dmxAbsoluteMotionConfined(int x, int y)
+{
+    _dmxAbsoluteMotion(x, y, -1);
+}
+
+void dmxRelativeMotion(int x, int y)
+{
+#if DMX_EVENTS_DEBUG
+    dmxLog(dmxDebug, "dmxRelativeMotion: %d %d\n", x, y);
+#endif
+    dmxAbsoluteMotion(dmxGlobalX - x, dmxGlobalY - y);
+}
+
+void dmxMotion(int x, int y, int relative)
+{
+    if (relative) dmxRelativeMotion(x, y);
+    else          dmxAbsoluteMotion(x, y);
 }
 
 static int dmxGetButtonMapping(DMXInputInfo *dmxInput, int button)
@@ -224,6 +311,10 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
         dmxEnqueueRawEvent(&x);
         break;
     case MotionNotify:
+        /* All MotionNotify events should be sent via dmxAbsoluteMotion
+         * and dmxRelativeMotion -- no input driver should build motion
+         * events by hand. */
+        dmxLog(dmxError, "dmxEnqueueXEvent: MotionNotify not allowed here\n");
         dmxEnqueueRawEvent(&x);
         break;
 
@@ -232,11 +323,20 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
     case LeaveNotify:
     case KeymapNotify:
         break;
-        
+
     default:
 #if 1 || DMX_EVENTS_DEBUG       /* FIXME: remove 1 || */
-        dmxLogInput(dmxInput, "Unhandled event (%d): %s\n",
-                    X->type, dmxEventName(X->type));
+        if (X->type == Expose) {
+            dmxLogInput(dmxInput,
+                        "Unhandled event (%d) on window %lu:"
+                        " %s [%dx%d w=%d h=%d c=%d]\n",
+                        X->type, X->xexpose.window, dmxEventName(X->type),
+                        X->xexpose.x, X->xexpose.y,
+                        X->xexpose.width, X->xexpose.height, X->xexpose.count);
+        } else {
+            dmxLogInput(dmxInput, "Unhandled event (%d): %s\n",
+                        X->type, dmxEventName(X->type));
+        }
 #endif
         break;
     }

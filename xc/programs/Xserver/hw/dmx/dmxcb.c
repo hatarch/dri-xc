@@ -44,7 +44,7 @@ extern int     PanoramiXPixWidth;
 extern int     PanoramiXPixHeight;
 extern int     PanoramiXNumScreens;
 
-static int     dmxGlobalWidth, dmxGlobalHeight;
+       int     dmxGlobalWidth, dmxGlobalHeight;
 
 /* We may want the wall dimensions to be different from the bounding box
  * dimensions that Xinerama computes, so save those and update them
@@ -56,6 +56,32 @@ void dmxSetWidthHeight(int width, int height)
     dmxGlobalHeight = height;
 }
 
+void dmxComputeWidthHeight(void)
+{
+    int           i;
+    DMXScreenInfo *dmxScreen;
+    int           w = 0;
+    int           h = 0;
+    
+    for (i = 0; i < dmxNumScreens; i++) {
+        dmxScreen = &dmxScreens[i];
+        if (w < dmxScreen->width + dmxScreen->originX)
+            w = dmxScreen->width + dmxScreen->originX;
+        if (h < dmxScreen->height + dmxScreen->originY)
+            h = dmxScreen->height + dmxScreen->originY;
+    }
+    if (!dmxGlobalWidth && !dmxGlobalHeight) {
+        dmxLog(dmxInfo, "Using %dx%d as global bounding box\n", w, h);
+    } else {
+        dmxLog(dmxInfo,
+               "Using %dx%d as global bounding box, instead of %dx%d\n",
+               w, h, dmxGlobalWidth, dmxGlobalHeight);
+    }
+        
+    if (!dmxGlobalWidth)  dmxGlobalWidth  = w;
+    if (!dmxGlobalHeight) dmxGlobalHeight = h;
+}
+
 void dmxConnectionBlockCallback(void)
 {
     xWindowRoot *root   = (xWindowRoot *)(ConnectionInfo+connBlockScreenStart);
@@ -63,13 +89,18 @@ void dmxConnectionBlockCallback(void)
     int         i;
 
     if(!noPanoramiXExtension) {
-        if (dmxGlobalWidth && dmxGlobalHeight) {
+        if (dmxGlobalWidth && dmxGlobalHeight
+            && dmxGlobalWidth != PanoramiXPixWidth
+            && dmxGlobalHeight != PanoramiXPixHeight) {
             dmxLog(dmxInfo,
                    "Changing Xinerama screen dimensions from %d %d to %d %d\n",
                    PanoramiXPixWidth, PanoramiXPixHeight,
                    dmxGlobalWidth, dmxGlobalHeight);
             PanoramiXPixWidth  = root->pixWidth  = dmxGlobalWidth;
             PanoramiXPixHeight = root->pixHeight = dmxGlobalHeight;
+        } else {
+            dmxGlobalWidth  = PanoramiXPixWidth;
+            dmxGlobalHeight = PanoramiXPixHeight;
         }
         dmxLog(dmxInfo, "%d screens configured with Xinerama (%d %d)\n",
                PanoramiXNumScreens, PanoramiXPixWidth, PanoramiXPixHeight);

@@ -202,27 +202,34 @@ static void dmxConfigCopyFromWall(DMXConfigWallPtr w)
             dmxScreen->whereX = 0;
             dmxScreen->whereY = 0;
         } else if (w->xwall) {  /* Tile left to right, then top to bottom */
-            if (!(dmxNumScreens % w->xwall)) {
+            if (!((dmxNumScreens-1) % w->xwall)) {
                 dmxScreen->where          = PosBelow;
                 dmxScreen->whereRefScreen = edge;
-                edge                      = dmxNumScreens;
+                edge                      = dmxNumScreens-1;
             } else {
                 dmxScreen->where          = PosRightOf;
                 dmxScreen->whereRefScreen = last;
             }
         } else {                /* Tile top to bottom, then left to right */
-            if (!(dmxNumScreens % w->ywall)) {
+            if (!((dmxNumScreens-1) % w->ywall)) {
                 dmxScreen->where          = PosRightOf;
                 dmxScreen->whereRefScreen = edge;
-                edge                      = dmxNumScreens;
+                edge                      = dmxNumScreens-1;
             } else {
-                dmxScreen->where          = Below;
+                dmxScreen->where          = PosBelow;
                 dmxScreen->whereRefScreen = last;
             }
 
         }
-        last = dmxNumScreens++;
-        dmxLog(dmxDebug, "Added %s\n", pt->string);
+        last = dmxNumScreens-1;
+        if (dmxScreen->where == PosAbsolute)
+            dmxLog(dmxInfo, "Added %s at %d %d\n",
+                   pt->string, dmxScreen->whereX, dmxScreen->whereY);
+        else
+            dmxLog(dmxInfo, "Added %s %s %s\n",
+                   pt->string,
+                   dmxScreen->where == PosBelow ? "below" : "right of",
+                   dmxScreens[dmxScreen->whereRefScreen].name);
     }
 }
 
@@ -250,6 +257,7 @@ static void dmxConfigCopyData(DMXConfigVirtualPtr v)
     DMXConfigSubPtr sub;
     
     if (v->dim) dmxSetWidthHeight(v->dim->x, v->dim->y);
+    else        dmxSetWidthHeight(0, 0);
     for (sub = v->subentry; sub; sub = sub->next) {
         switch (sub->type) {
         case dmxConfigDisplay: dmxConfigCopyFromDisplay(sub->display); break;

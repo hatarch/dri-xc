@@ -34,6 +34,9 @@
 
 #ifndef _DMXCB_H_
 #define _DMXCB_H_
+extern int  dmxGlobalWidth, dmxGlobalHeight;
+
 extern void dmxSetWidthHeight(int width, int height);
+extern void dmxComputeWidthHeight(void);
 extern void dmxConnectionBlockCallback(void);
 #endif

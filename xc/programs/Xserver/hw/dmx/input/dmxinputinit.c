@@ -108,7 +108,7 @@ static DMXLocalInputInfoRec DMXBackendGen = {
     dmxBackendCreatePrivate,
     dmxBackendDestroyPrivate,
     dmxBackendInitialize,
-    dmxCommonEnabledDevice,
+    dmxCommonEnableDevice,
     dmxBackendCollectEvents,
     dmxBackendProcessInput,
     dmxBackendFunctions
@@ -125,7 +125,7 @@ static DMXLocalInputInfoRec DMXConsoleGen = {
     dmxConsoleCreatePrivate,
     dmxConsoleDestroyPrivate,
     dmxConsoleInitialize,
-    dmxCommonEnabledDevice,
+    dmxCommonEnableDevice,
     dmxConsoleCollectEvents,
     NULL,
     dmxConsoleFunctions
@@ -447,6 +447,10 @@ void dmxInputInit(DMXInputInfo *dmxInput)
 
         for (found = 0, i = 0; i < dmxNumScreens; i++) {
             if (!strcmp(dmxScreens[i].name, dmxInput->name)) {
+                if (dmxScreens[i].shared)
+                    dmxLog(dmxFatal,
+                           "Cannot take input from shared backend (%s)\n",
+                           dmxInput->name);
                 dmxInput->mou = &DMXCommonMou;
                 dmxInput->kbd = &DMXCommonKbd;
                 dmxInput->gen = &DMXBackendGen;
@@ -485,9 +489,20 @@ void dmxInputInit(DMXInputInfo *dmxInput)
                                    dmxWakeupHandler,
                                    dmxInput);
 
-    if (dmxInput->gen && dmxInput->gen->enabled_device)
-        AddEnabledDevice(dmxInput->gen->enabled_device(dmxInput
-                                                       ->gen->private));
+
+    if (dmxInput->gen && dmxInput->gen->enable_device)
+        dmxInput->gen->enable_device(dmxInput ->gen->private);
+#if 0
+    dmxLog(dmxDebug, "%p %p\n", dmxInput->gen, dmxInput->gen->enabled_device);
+    if (dmxInput->gen && dmxInput->gen->enabled_device) {
+        int i;
+        for (i = 0; i < dmxNumScreens; i++) {
+            dmxLog(dmxDebug, "Adding commextion %d\n",
+                   XConnectionNumber(dmxScreens[i].display));
+            AddEnabledDevice(XConnectionNumber(dmxScreens[i].display));
+        }
+    }
+#endif
 
     dmxLogInput(dmxInput, "Keyboard: %s; Pointer: %s\n",
                 pKeyboard->name, pPointer->name);

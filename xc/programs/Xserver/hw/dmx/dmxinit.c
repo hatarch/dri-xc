@@ -45,6 +45,7 @@
 #include "dmxcursor.h"
 #include "config/dmxconfig.h"
 #include "dmxcb.h"
+#include "dmxprop.h"
 
 #include "dixstruct.h"
 #include "panoramiXsrv.h"
@@ -83,6 +84,7 @@ static void dmxOpenDisplay(DMXScreenInfo *dmxScreen)
 	dmxLog(dmxFatal,
                "dmxOpenDisplay: Unable to open display %s\n",
                dmxScreen->name);
+    dmxPropertyDisplay(dmxScreen);
 }
 
 static void dmxSetErrorHandler(DMXScreenInfo *dmxScreen)
@@ -392,6 +394,9 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 
     /* Compute origin and edge information. */
     dmxInitOrigins();
+
+    /* Make sure there is a global width/height available */
+    dmxComputeWidthHeight();
 
     dmxLog(dmxInfo, "Shadow framebuffer support %s\n",
 	   dmxShadowFB ? "enabled" : "disabled");

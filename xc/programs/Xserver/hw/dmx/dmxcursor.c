@@ -44,133 +44,47 @@
 
 /*
  * This code is based very closely on the XFree86 equivalent
- * (xfree86/common/xf86Cursor.c)
+ * (xfree86/common/xf86Cursor.c).  --DD
+ * Not any more... --RF
  */
-
-typedef struct _EdgeRec *EdgePtr;
-typedef struct _EdgeRec {
-    int screen;
-    int start;
-    int end;
-    DDXPointRec offset;
-    EdgePtr next;
-} EdgeRec;
-
-typedef struct {
-    EdgePtr left;
-    EdgePtr right;
-    EdgePtr up;
-    EdgePtr down;
-} ScreenLayoutRec, *ScreenLayoutPtr;
-
-static ScreenLayoutRec dmxScreenLayout[MAXSCREENS];
-
-static EdgePtr FindEdge(EdgePtr edge, int val)
-{
-    while (edge && (edge->end <= val))
-	edge = edge->next;
-
-    if (edge && (edge->start <= val))
-	return edge;
-
-    return NULL;
-}
 
 static Bool dmxCursorOffScreen(ScreenPtr *ppScreen, int *x, int *y)
 {
-    EdgePtr edge;
-    int tmp;
+    DMXScreenInfo *dmxScreen;
+    int           i;
+    int           localX = *x;
+    int           localY = *y;
+    int           globalX;
+    int           globalY;
+    
+    if (screenInfo.numScreens == 1) return FALSE;
 
-    /* Never off screen when there's only one screen. */
-    if (screenInfo.numScreens == 1)
-	return FALSE;
+                                /* On current screen? */
+    dmxScreen = &dmxScreens[(*ppScreen)->myNum];
+    if (localX >= 0
+        && localX < dmxScreen->width
+        && localY >= 0
+        && localY < dmxScreen->height) return FALSE;
 
-    if (*x < 0) {
-	tmp = *y;
-	if (tmp < 0)
-	    tmp = 0;
-	if (tmp >= (*ppScreen)->height)
-	    tmp = (*ppScreen)->height - 1;
+                                /* Convert to global coordinate space */
+    globalX = dmxScreen->originX + localX;
+    globalY = dmxScreen->originY + localY;
 
-	if ((edge = dmxScreenLayout[(*ppScreen)->myNum].left))
-	    edge = FindEdge(edge, tmp);
-
-	if (!edge)
-	    *x = 0;
-	else {
-	    *x += edge->offset.x;
-	    *y += edge->offset.y;
-	    *ppScreen = screenInfo.screens[edge->screen];
-	}
+                                /* Find first screen cursor is on */
+    for (i = 0; i < dmxNumScreens; i++) {
+        dmxScreen = &dmxScreens[i];
+        if (globalX >= dmxScreen->originX
+            && globalX < dmxScreen->originX + dmxScreen->width
+            && globalY >= dmxScreen->originY
+            && globalY < dmxScreen->originY + dmxScreen->height) {
+            if (dmxScreen->index == (*ppScreen)->myNum) return FALSE;
+            *ppScreen = screenInfo.screens[dmxScreen->index];
+            *x        = globalX - dmxScreen->originX;
+            *y        = globalY = dmxScreen->originY;
+            return TRUE;
+        }
     }
-
-    if (*x >= (*ppScreen)->width) {
-	tmp = *y;
-	if (tmp < 0)
-	    tmp = 0;
-	if (tmp >= (*ppScreen)->height)
-	    tmp = (*ppScreen)->height - 1;
-
-	if ((edge = dmxScreenLayout[(*ppScreen)->myNum].right))
-	    edge = FindEdge(edge, tmp);
-
-	if (!edge)
-	    *x = (*ppScreen)->width - 1;
-	else {
-	    *x += edge->offset.x;
-	    *y += edge->offset.y;
-	    *ppScreen = screenInfo.screens[edge->screen];
-	}
-    }
-
-    if (*y < 0) {
-	tmp = *x;
-	if (tmp < 0)
-	    tmp = 0;
-	if (tmp >= (*ppScreen)->width)
-	    tmp = (*ppScreen)->width - 1;
-
-	if ((edge = dmxScreenLayout[(*ppScreen)->myNum].up))
-	    edge = FindEdge(edge, tmp);
-
-	if (!edge)
-	    *y = 0;
-	else {
-	    *x += edge->offset.x;
-	    *y += edge->offset.y;
-	    *ppScreen = screenInfo.screens[edge->screen];
-	}
-    }
-
-    if (*y >= (*ppScreen)->height) {
-	tmp = *x;
-	if (tmp < 0)
-	    tmp = 0;
-	if (tmp >= (*ppScreen)->width)
-	    tmp = (*ppScreen)->width - 1;
-
-	if ((edge = dmxScreenLayout[(*ppScreen)->myNum].down))
-	    edge = FindEdge(edge, tmp);
-
-	if (!edge)
-	    *y = (*ppScreen)->height - 1;
-	else {
-	    *x += edge->offset.x;
-	    *y += edge->offset.y;
-	    *ppScreen = screenInfo.screens[edge->screen];
-	}
-    }
-
-#if 0
-    /* A problem for overlapping screens when HardEdges is used. */
-    if ((*x < 0) || (*x >= (*ppScreen->width) ||
-	(*y < 0) || (*y >= (*ppScreen->height)) {
-	/* May have crossed more than one screen. */
-	dmxCursorOffScreen(ppScreen, x, y);
-    }
-#endif
-
-    return TRUE;
+    return FALSE;               /* FIXME? What if it's not on any screen? */
 }
 
 Bool dmxCursorCanMoveOffScreen(int screen, int x, int y)
@@ -200,87 +114,6 @@ miPointerScreenFuncRec dmxPointerCursorFuncs =
     dmxWarpCursor,
 };
 
-
-static EdgePtr AddEdge(EdgePtr edge, int min, int max,
-                       int dx, int dy, int screen)
-{
-    EdgePtr pEdge = edge, pPrev = NULL, pNew;
-
-    while (1) {
-	while (pEdge && (min >= pEdge->end)) {
-	    pPrev = pEdge;
-	    pEdge = pEdge->next;
-	}
-
-	if (!pEdge) {
-	    pNew = xnfalloc(sizeof(EdgeRec));
-	    pNew->screen = screen;
-	    pNew->start = min;
-	    pNew->end = max;
-	    pNew->offset.x = dx;
-	    pNew->offset.y = dy;
-	    pNew->next = NULL;
-
-	    if (pPrev)
-		pPrev->next = pNew;
-	    else
-		edge= pNew;
-
-	    break;
-	} else if (min < pEdge->start) {
-	    pNew = xnfalloc(sizeof(EdgeRec));
-	    pNew->screen = screen;
-	    pNew->start = min;
-	    pNew->offset.x = dx;
-	    pNew->offset.y = dy;
-	    pNew->next = pEdge;
-
-	    if (pPrev)
-		pPrev->next = pNew;
-	    else
-		edge= pNew;
-
-	    if (max <= pEdge->start) {
-		pNew->end = max;
-		break;
-	    } else {
-		pNew->end = pEdge->start;
-		min = pEdge->end;
-	    }
-	} else {
-	    min = pEdge->end;
-	}
-
-	pPrev = pEdge;
-	pEdge = pEdge->next;
-
-	if (max <= min)
-	    break;
-
-    }
-    return edge;
-}
-
-static void FillOutEdge(EdgePtr pEdge, int limit)
-{
-    EdgePtr pNext;
-    int diff;
-
-    if (pEdge->start > 0)
-	pEdge->start = 0;
-
-    while ((pNext = pEdge->next)) {
-	diff = pNext->start = pEdge->end;
-	if (diff > 0) {
-	    pEdge->end += diff / 2;
-	    pNext->start -= diff - (diff / 2);
-	}
-	pEdge = pNext;
-    }
-
-    if (pEdge->end < limit)
-	pEdge->end = limit;
-}
 
 /* Create a list of screens that we'll manipulate. */
 static int *dmxSLCreate(void)
@@ -407,93 +240,6 @@ static void dmxComputeScreenOrigins(void)
     }
 }
 
-
-static void dmxCreateEdgeList(void)
-{
-    ScreenPtr       pScreen;
-    DMXScreenInfo   *screen;
-    int             x1, x2, y1, y2, left, right, top, bottom;
-    int             i, j, min, max;
-    ScreenLayoutPtr pLayout;
-
-    for (i = 0; i < dmxNumScreens; i++) {
-	pLayout = &dmxScreenLayout[i];
-	screen  = &dmxScreens[i];
-	pScreen = screenInfo.screens[i];
-
-	left    = dixScreenOrigins[i].x;
-	right   = left + pScreen->width;
-	top     = dixScreenOrigins[i].y;
-	bottom  = top + pScreen->height;
-
-	for (j = 0; j < dmxNumScreens; j++) {
-	    if (i == j) continue;
-
-	    x1 = dixScreenOrigins[j].x;
-	    x2 = x1 + screenInfo.screens[j]->width;
-	    y1 = dixScreenOrigins[j].y;
-	    y2 = y1 + screenInfo.screens[j]->height;
-
-	    if ((bottom > y1) && (top < y2)) {
-		min = y1 - top;
-		if (min < 0) min = 0;
-                
-		max = pScreen->height - (bottom - y2);
-		if (max > pScreen->height) max = pScreen->height;
-
-		if (((left - 1) >= x1) && ((left - 1) < x2)) {
-		    pLayout->left = AddEdge(pLayout->left, min, max,
-                                            dixScreenOrigins[i].x
-                                            - dixScreenOrigins[j].x,
-                                            dixScreenOrigins[i].y
-                                            - dixScreenOrigins[j].y, j);
-		}
-		if ((right >= x1) && (right < x2)) {
-		    pLayout->right = AddEdge(pLayout->right, min, max,
-                                             dixScreenOrigins[i].x
-                                             - dixScreenOrigins[j].x,
-                                             dixScreenOrigins[i].y
-                                             - dixScreenOrigins[j].y, j);
-		}
-	    }
-
-	    if ((left < x2) && (right > x1)) {
-		min = x1 - left;
-		if (min < 0) min = 0;
-                
-		max = pScreen->width - (right - x2);
-		if (max > pScreen->width) max = pScreen->width;
-
-		if (((top - 1) >= y1) && ((top - 1) < y2)) {
-		    pLayout->up = AddEdge(pLayout->up, min, max,
-                                          dixScreenOrigins[i].x
-                                          - dixScreenOrigins[j].x,
-                                          dixScreenOrigins[i].y
-                                          - dixScreenOrigins[j].y, j);
-		}
-
-		if ((bottom >= y1) && (bottom < y2)) {
-		    pLayout->down = AddEdge(pLayout->down, min, max,
-                                            dixScreenOrigins[i].x
-                                            - dixScreenOrigins[j].x,
-                                            dixScreenOrigins[i].y
-                                            - dixScreenOrigins[j].y, j);
-		}
-	    }
-	}
-    }
-
-    for (i = 0; i < dmxNumScreens; i++) {
-	pLayout = &dmxScreenLayout[i];
-	pScreen = screenInfo.screens[i];
-
-	if (pLayout->left)  FillOutEdge(pLayout->left,  pScreen->height);
-	if (pLayout->right) FillOutEdge(pLayout->right, pScreen->height);
-	if (pLayout->up)    FillOutEdge(pLayout->up,    pScreen->width);
-	if (pLayout->down)  FillOutEdge(pLayout->down,  pScreen->width);
-    }
-}
-
 void dmxInitOrigins(void)
 {
     int        i;
@@ -504,15 +250,20 @@ void dmxInitOrigins(void)
         dmxLog(dmxFatal, "dmxNumScreens = %d > MAXSCREENS = %d\n",
                dmxNumScreens, MAXSCREENS);
 
-    bzero(dmxScreenLayout, MAXSCREENS * sizeof(ScreenLayoutRec));
     dmxComputeScreenOrigins();
-    dmxCreateEdgeList();
     
     for (i = 0, max = 0; i < dmxNumScreens; i++) {
         int len = strlen(dmxScreens[i].name);
         if (len > max) max = len;
     }
     if (max >= strlen(spaces)) max = strlen(spaces) - 1;
+    
+                                /* Copy information to local structure */
+    for (i = 0; i < dmxNumScreens; i++) {
+        DMXScreenInfo  *dmxScreen = &dmxScreens[i];
+        dmxScreen->originX        = dixScreenOrigins[i].x;
+        dmxScreen->originY        = dixScreenOrigins[i].y;
+    }
 
     for (i = 0; i < dmxNumScreens; i++) {
         DMXScreenInfo    *dmxScreen  = &dmxScreens[i];
@@ -520,24 +271,9 @@ void dmxInitOrigins(void)
                      "%dx%d+%d+%d @%dx%d (physical=%dx%d, depth=%d, bpp=%d)\n",
                      dmxScreen->width, dmxScreen->height,
                      dmxScreen->xoff, dmxScreen->yoff,
-                     dixScreenOrigins[i].x, dixScreenOrigins[i].y,
+                     dmxScreen->originX, dmxScreen->originY,
                      dmxScreen->displayWidth, dmxScreen->displayHeight,
                      dmxScreen->depth, dmxScreen->bpp);
-    }
-    for (i = 0; i < dmxNumScreens; i++) {
-        DMXScreenInfo    *screen  = &dmxScreens[i];
-        ScreenLayoutPtr  lo       = &dmxScreenLayout[i];
-        int              n        = max - strlen(screen->name);
-        dmxLogOutput(screen, "%*.*sEdges for screen %02d: ", n, n, spaces, i);
-        if (lo->left)  dmxLogAdditional(screen, "L%02d ", lo->left->screen);
-        else           dmxLogAdditional(screen, "L   ");
-        if (lo->right) dmxLogAdditional(screen, "R%02d ", lo->right->screen);
-        else           dmxLogAdditional(screen, "R   ");
-        if (lo->up)    dmxLogAdditional(screen, "U%02d ", lo->up->screen);
-        else           dmxLogAdditional(screen, "U   ");
-        if (lo->down)  dmxLogAdditional(screen, "D%02d", lo->down->screen);
-        else           dmxLogAdditional(screen, "D");
-        dmxLogAdditional(screen, "\n");
     }
 }
 	
@@ -641,7 +377,7 @@ static void dmxMoveCursor(ScreenPtr pScreen, int x, int y)
 {
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
 
-    XWarpPointer(dmxScreen->display, dmxScreen->window, dmxScreen->window,
+    XWarpPointer(dmxScreen->display, None, dmxScreen->window,
 		 0, 0, 0, 0, x, y);
     XSync(dmxScreen->display, False);
 }

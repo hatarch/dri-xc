@@ -63,6 +63,9 @@ typedef struct _DMXScreenInfo {
     Display      *display;
 
     Window        window;
+    int           shared;         /* Non-zero if another Xdmx is running */
+    struct _DMXScreenInfo *next; /* List of windows on same display */
+    
                                   /* Geometry and information about window */
     int           width, height, xoff, yoff, xsign, ysign;
     int           depth;
@@ -98,11 +101,15 @@ typedef struct _DMXScreenInfo {
     Cursor        noCursor;
     Cursor        curCursor;
 
-    /* relative layout information */
+    /* Relative layout information */
     PositionType  where;
     int           whereX;
     int           whereY;
     int           whereRefScreen;
+
+    /* Absolute layout information -- from dixScreenOrigins */
+    int           originX;
+    int           originY;
 
     /* Original screen saver timeout */
     int           savedTimeout;

@@ -52,7 +52,7 @@ typedef enum {
 typedef pointer (*dmxCreateGenPrivateProcPtr)(DMXInputInfo *);
 typedef void    (*dmxDestroyGenPrivateProcPtr)(pointer);
 typedef void    (*dmxInitializeProcPtr)(pointer);
-typedef int     (*dmxEnabledDeviceProcPtr)(pointer);
+typedef void    (*dmxEnableDeviceProcPtr)(pointer);
 typedef void    (*dmxCollectEventsProcPtr)(pointer);
 typedef void    (*dmxProcessInputProcPtr)(pointer);
 typedef int     (*dmxFunctionsProcPtr)(pointer, DMXFunctionType);
@@ -72,13 +72,15 @@ typedef int     (*dmxVTSwitchProcPtr)(pointer, int vt,
                                       dmxVTSwitchReturnProcPtr, pointer);
                 
 typedef void    (*dmxEnqueueProcPtr)(xEvent *);
+typedef void    (*dmxMotionProcPtr)(int x, int y, int relative);
 typedef int     (*dmxCheckSpecialProcPtr)(pointer,
                                           xEvent *, KeySym, unsigned short);
 typedef void    (*dmxKBReadProcPtr)(pointer,
                                     dmxEnqueueProcPtr,
                                     dmxCheckSpecialProcPtr,
                                     pointer);
-typedef void    (*dmxMReadProcPtr)(pointer, dmxEnqueueProcPtr);
+typedef void    (*dmxMReadProcPtr)(pointer, dmxEnqueueProcPtr,
+                                   dmxMotionProcPtr);
                 
 typedef pointer (*dmxGetkbmapProcPtr)(DevicePtr, KeySymsPtr, CARD8 *);
 typedef void    (*dmxGetmmapProcPtr)(DevicePtr, unsigned char *, int *);
@@ -119,7 +121,7 @@ typedef struct _DMXLocalInputInfo {
     dmxCreateGenPrivateProcPtr  create_gen_private;
     dmxDestroyGenPrivateProcPtr destroy_gen_private;
     dmxInitializeProcPtr     initialize;
-    dmxEnabledDeviceProcPtr  enabled_device;
+    dmxEnableDeviceProcPtr   enable_device;
     dmxCollectEventsProcPtr  collect_events;
     dmxProcessInputProcPtr   process_input;
     dmxFunctionsProcPtr      functions;

@@ -86,6 +86,7 @@
 #define FATAL1(f,a)   dmxLog(dmxFatal,f,a)
 #define FATAL2(f,a,b) dmxLog(dmxFatal,f,a,b)
 #define ENQUEUEPROC   dmxEnqueueProcPtr
+#define MOTIONPROC    dmxMotionProcPtr
 
 /* End of interface definitions. */
 /*****************************************************************************/
@@ -163,7 +164,7 @@ static void ps2LinuxButton(myPrivate *priv, ENQUEUEPROC enqueue, xEvent *xE,
     priv->buttons = buttons;
 }
 
-void ps2LinuxRead(pointer p, ENQUEUEPROC enqueue)
+void ps2LinuxRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
 {
     myPrivate       *priv = p;
     unsigned char   buf[3 * 200];
@@ -177,20 +178,12 @@ void ps2LinuxRead(pointer p, ENQUEUEPROC enqueue)
 	while (n >= 3) {
             dx =  b[1] - ((b[0] & 0x10) ? 256 : 0);
             dy = -b[2] + ((b[0] & 0x20) ? 256 : 0);
-            
-            xE.u.keyButtonPointer.time  = GetTimeInMillis();
-            xE.u.keyButtonPointer.rootX = dx;
-            xE.u.keyButtonPointer.rootY = dy;
-            xE.u.keyButtonPointer.pad1  = 1; /* relative motion */
-            xE.u.u.type                 = MotionNotify;
-            xE.u.u.detail               = 0;
-            enqueue(&xE);
 
+            motion(-dx, -dy, 1);
             ps2LinuxButton(priv, enqueue, &xE,
                            (((b[0] & 4) ? button2 : 0)
                             | ((b[0] & 2) ? button3 : 0)
                             | ((b[0] & 1) ? button1 : 0)));
-            
             n -= 3;
             b += 3;
 	}

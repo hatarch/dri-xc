@@ -43,6 +43,7 @@
 #include "dmxpixmap.h"
 #include "dmxfont.h"
 #include "dmxcmap.h"
+#include "dmxprop.h"
 
 #include "fb.h"
 #include "mipointer.h"
@@ -68,7 +69,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     unsigned long         mask;
     int                   i, j;
     DMXScreenInfo        *dmxScreen = &dmxScreens[index];
-    int                   interval, preferBlanking, allowExposures; 
+    int			  interval, preferBlanking, allowExposures;
 
     if (dmxGeneration != serverGeneration) {
 	/* Allocate GC private index */
@@ -225,6 +226,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 		      dmxScreen->visuals[dmxScreen->defVisualIndex].visual,
 		      mask,
 		      &attribs);
+    dmxPropertyWindow(dmxScreen);
 
     /*
      * This turns off the cursor by defining a cursor with no visible

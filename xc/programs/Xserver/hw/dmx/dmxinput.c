@@ -54,17 +54,8 @@ void InitInput(int argc, char **argv)
     if (!dmxNumInputs)
         dmxLog(dmxFatal, "InitInput: no inputs specified\n");
     
-    for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++) {
-#if 0
-        if (!strcmp(dmxInput->name, "console")) dmxConsoleInitInput(dmxInput);
-        else if (!strcmp(dmxInput->name, "dummy")) dmxDummyInitInput(dmxInput);
-        else if (!strncmp(dmxInput->name, "local", 5))
-            dmxLocalInitInput(dmxInput);
-        else dmxBackEndInitInput(dmxInput);
-#else
+    for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++)
         dmxInputInit(dmxInput);
-#endif
-    }
 }
 
 void ProcessInputEvents()
