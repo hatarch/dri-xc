@@ -196,25 +196,15 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       if (texImage->IsCompressed) {
          size = texImage->CompressedSize;
       }
+      else if (tObj->Target == GL_TEXTURE_RECTANGLE_NV) {
+         size = ((texImage->Width * texImage->TexFormat->TexelBytes + 63)
+                 & ~63) * texImage->Height;
+      }
       else {
          int w = texImage->Width * texImage->TexFormat->TexelBytes;
          if (w < 32)
             w = 32;
          size = w * texImage->Height * texImage->Depth;
-#if 0 /* trunk code */      
-      if (target == GL_TEXTURE_RECTANGLE_NV) 
-	 size = ((width*baseImage->TexFormat->TexelBytes+63)&~63) * height;
-      else
-	 size = width * height * baseImage->TexFormat->TexelBytes;
-
-      totalSize += size;
-
-      if (target != GL_TEXTURE_RECTANGLE_NV) {
-	 while ( width < blitWidth && height > 1 ) {
-	    width *= 2;
-	    height /= 2;
-	 }
-#endif
       }
       assert(size > 0);
 
@@ -228,10 +218,12 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       t->image[0][i].width  = MIN2(size, BLIT_WIDTH_BYTES);
       t->image[0][i].height = size / t->image[0][i].width;
 
+#if 0
+      /* for debugging only and only  applicable to non-rectangle targets */
       assert(size % t->image[0][i].width == 0);
       assert(t->image[0][i].x == 0
              || (size < BLIT_WIDTH_BYTES && t->image[0][i].height == 1));
-
+#endif
       curOffset += size;
 
       if (0)
