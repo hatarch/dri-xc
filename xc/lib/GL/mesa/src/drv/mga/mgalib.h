@@ -62,6 +62,7 @@
  */
 #define MGA_FALLBACK_TEXTURE   0x1
 #define MGA_FALLBACK_BUFFER    0x2
+#define MGA_FALLBACK_STIPPLE   0x3
 
 
 /* For mgaCtx->new_state.
@@ -120,7 +121,8 @@ struct mga_context_t {
 
    /* shared texture palette */
    mgaUI16	GlobalPalette[256];
-  
+
+   mgaUI32 IndirectTriangles;
    int Fallback;  /* or'ed values of FALLBACK_* */
 
    /* Support for CVA and the fast paths */
@@ -145,6 +147,11 @@ struct mga_context_t {
    GLushort MonoColor;
    GLushort ClearColor;
 
+
+   int scissor;
+   XF86DRIClipRectRec draw_rect;
+   XF86DRIClipRectRec scissor_rect;
+
    
    /* DRI stuff
     */
@@ -166,7 +173,6 @@ struct mga_context_t {
 
    int texAge;
 
-   XF86DRIClipRectRec draw_rect;
 
    drmContext hHWContext;
    drmLock *driHwLock;
@@ -235,11 +241,12 @@ extern mgaGlx_t	mgaglx;
 extern int MGA_DEBUG;
 #endif
 
-#define MGA_DEBUG_ALWAYS_SYNC    0x1
-#define MGA_DEBUG_VERBOSE_MSG    0x2
-#define MGA_DEBUG_VERBOSE_LRU    0x4
-#define MGA_DEBUG_VERBOSE_DRI    0x8
-#define MGA_DEBUG_VERBOSE_IOCTL  0x10
+#define DEBUG_ALWAYS_SYNC    0x1
+#define DEBUG_VERBOSE_MSG    0x2
+#define DEBUG_VERBOSE_LRU    0x4
+#define DEBUG_VERBOSE_DRI    0x8
+#define DEBUG_VERBOSE_IOCTL  0x10
+#define DEBUG_VERBOSE_2D     0x20
 
 static __inline__ mgaUI32 mgaPackColor(mgaUI32 format,
 				       mgaUI8 r, mgaUI8 g, 

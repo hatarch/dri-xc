@@ -21,6 +21,9 @@ void mgaFireILoadLocked( mgaContextPtr mmesa,
 			 GLuint x, GLuint y, GLuint width, GLuint height, 
 			 GLuint offset, GLuint maccess );
 
+void mgaWaitAgeLocked( mgaContextPtr mmesa, int age );
+void mgaWaitAge( mgaContextPtr mmesa, int age );
+void mgaRegetLockQuiescent( mgaContextPtr mmesa );
 
 void mgaFlushVertices( mgaContextPtr mmesa ); 
 void mgaFlushVerticesLocked( mgaContextPtr mmesa );

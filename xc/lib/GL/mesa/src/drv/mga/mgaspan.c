@@ -6,11 +6,15 @@
 #include "mgaspan.h"
 
 
+
+#define HW_LOCK()				\
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);	\
+   LOCK_HARDWARE_QUIESCENT(mmesa);
+
 #define LOCAL_VARS					\
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );		\
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;	\
-   __DRIscreenPrivate *sPriv = mmesa->driScreen;	\
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;	\
+   __DRIscreenPrivate *sPriv = mmesa->driScreen;	\
    GLuint pitch = mgaScreen->backPitch;			\
    GLuint height = dPriv->h;				\
    char *buf = (char *)(sPriv->pFB +			\
@@ -39,7 +43,6 @@
 #define HW_CLIPLOOP()						\
   do {								\
     int _nc = mmesa->numClipRects;				\
-    LOCK_HARDWARE_QUIESCENT(mmesa);				\
     while (_nc--) {						\
        int minx = mmesa->pClipRects[_nc].x1 - mmesa->drawX;		\
        int miny = mmesa->pClipRects[_nc].y1 - mmesa->drawY; 	\
@@ -49,8 +52,10 @@
 
 #define HW_ENDCLIPLOOP()			\
     }						\
-    UNLOCK_HARDWARE(mmesa);			\
   } while (0)
+
+#define HW_UNLOCK()				\
+    UNLOCK_HARDWARE(mmesa);
 
 
 #define Y_FLIP(_y) (height - _y)

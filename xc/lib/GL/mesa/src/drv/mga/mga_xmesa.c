@@ -63,11 +63,11 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifndef MGA_DEBUG
 int MGA_DEBUG = (0
-/*  		  | MGA_DEBUG_ALWAYS_SYNC */
-/*  		  | MGA_DEBUG_VERBOSE_MSG */
-/*   		  | MGA_DEBUG_VERBOSE_LRU */
-/*  		  | MGA_DEBUG_VERBOSE_DRI */
-/*  		  | MGA_DEBUG_VERBOSE_IOCTL */
+/*  		  | DEBUG_ALWAYS_SYNC */
+/*  		  | DEBUG_VERBOSE_MSG */
+/*   		  | DEBUG_VERBOSE_LRU */
+/*  		  | DEBUG_VERBOSE_DRI */
+/*  		  | DEBUG_VERBOSE_IOCTL */
 		  );
 #endif
 
@@ -490,7 +490,7 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 }
 
 
-void mgaXMesaUpdateState( mgaContextPtr mmesa ) 
+void mgaGetLock( mgaContextPtr mmesa, GLuint flags ) 
 {
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
    __DRIscreenPrivate *sPriv = mmesa->driScreen;
@@ -499,6 +499,9 @@ void mgaXMesaUpdateState( mgaContextPtr mmesa )
    int me = mmesa->hHWContext;
    int stamp = dPriv->lastStamp; 
 
+   drmGetLock(mmesa->driFd, mmesa->hHWContext, flags);	
+
+
    /* If the window moved, may need to set a new cliprect now.
     *
     * NOTE: This releases and regains the hw lock, so all state
@@ -506,10 +509,16 @@ void mgaXMesaUpdateState( mgaContextPtr mmesa )
     */
    XMESA_VALIDATE_DRAWABLE_INFO(mmesa->display, sPriv, dPriv);		
 
-/*     if (sarea->ctxOwner != me) { */
+   fprintf(stderr, "mgaGetLock, last enque: %d last dispatch: %d\n",
+	   sarea->last_enqueue, 
+	   sarea->last_dispatch);
+
+   mmesa->dirty |= MGA_UPLOAD_CTX;
+
+   if (sarea->ctxOwner != me) {
       mmesa->dirty |= (MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0 | 
 		       MGA_UPLOAD_TEX1 | MGA_UPLOAD_PIPE);
-/*     } */
+   }
 
    if (sarea->texAge != mmesa->texAge) {
       int sz = 1 << (mmesa->mgaScreen->logTextureGranularity);
@@ -538,6 +547,7 @@ void mgaXMesaUpdateState( mgaContextPtr mmesa )
    if (dPriv->lastStamp != stamp) 
       mgaXMesaWindowMoved( mmesa );
 
+   sarea->last_quiescent = -1;	/* just kill it for now */
    sarea->ctxOwner=me;
 }
 

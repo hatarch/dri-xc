@@ -78,11 +78,14 @@ typedef struct {
 
 #include "mgalib.h"
 
-extern void mgaXMesaUpdateState( mgaContextPtr mmesa );
+extern void mgaGetLock( mgaContextPtr mmesa, GLuint flags );
 extern void mgaEmitHwStateLocked( mgaContextPtr mmesa );
 extern void mgaEmitScissorValues( mgaContextPtr mmesa, int box_nr, int emit );
 extern void mgaXMesaSetBackClipRects( mgaContextPtr mmesa );
 extern void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa );
+
+#define GET_DISPATCH_AGE( mmesa ) mmesa->sarea->last_dispatch
+#define GET_ENQUEUE_AGE( mmesa ) mmesa->sarea->last_enqueue
 
 
 
@@ -93,17 +96,18 @@ extern void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa );
     char __ret=0;					\
     DRM_CAS(mmesa->driHwLock, mmesa->hHWContext,	\
 	    (DRM_LOCK_HELD|mmesa->hHWContext), __ret);	\
-    if (__ret) {					\
-        drmGetLock(mmesa->driFd, mmesa->hHWContext, 0);	\
-        mgaXMesaUpdateState( mmesa );			\
-    }							\
+    if (__ret) 					\
+        mgaGetLock( mmesa, 0 );			\
   } while (0)
 
 
 /* Fix me
  */
-#define LOCK_HARDWARE_QUIESCENT( mmesa ) \
-      LOCK_HARDWARE( mmesa )
+#define LOCK_HARDWARE_QUIESCENT( mmesa ) do {	\
+	LOCK_HARDWARE( mmesa );			\
+	mgaRegetLockQuiescent( mmesa );		\
+} while (0)
+	     
 
 
 
