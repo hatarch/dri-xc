@@ -153,6 +153,8 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 	    g = *((GLubyte *)p)++;
 	    r = *((GLubyte *)p)++;
 	    a = *((GLubyte *)p)++;
+
+	    fprintf(stderr, "spec: r %d g %d b %d a %d\n", r, g, b, a);
 	 }
 
       case TINY_VERTEX_FORMAT:

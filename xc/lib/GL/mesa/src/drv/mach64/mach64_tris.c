@@ -1264,7 +1264,7 @@ static struct {
 #define INSANE_VERTICES
 #define VERT_SET_Z(_v,val) LE32_OUT( &(_v)->ui[zoffset], (GLuint)(val) )
 #define VERT_Z_ADD(_v,val) LE32_OUT( &(_v)->ui[zoffset], LE32_IN( &(_v)->ui[zoffset] ) + (GLuint)(val) )
-#define AREA_IS_CCW( a ) ((a) > 0)
+#define AREA_IS_CCW( a ) ((a) < 0)
 #define GET_VERTEX(e) (mmesa->verts + ((e)<<mmesa->vertex_stride_shift))
 
 #define MACH64_COLOR( dst, src )                \
