@@ -971,7 +971,7 @@ static const GLubyte *fxDDGetString(GLcontext *ctx, GLenum name)
           }
         }
         /* now make the GL_RENDERER string */
-        sprintf(buffer, "Mesa DRI %s 20000608", hardware);
+        sprintf(buffer, "Mesa DRI %s 20000616", hardware);
         return buffer;
       }
     case GL_VENDOR:
