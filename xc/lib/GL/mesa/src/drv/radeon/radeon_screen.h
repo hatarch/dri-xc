@@ -39,7 +39,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include "radeon_sarea.h"
+#include <X11/Xlibint.h>
+#include "dri_util.h"
+#include "xf86drm.h"
+#include "xf86drmRadeon.h"
 
 typedef struct {
    drmHandle handle;			/* Handle to the DRM region */
@@ -49,28 +52,24 @@ typedef struct {
 
 typedef struct {
 
-   GLint chipset;
-   GLint cpp;
-   GLint IsPCI;				/* Current card is a PCI card */
-   GLint AGPMode;
+   int chipset;
+   int cpp;
+   int IsPCI;				/* Current card is a PCI card */
+   int AGPMode;
 
-   GLuint frontOffset;
-   GLuint frontPitch;
-   GLuint backOffset;
-   GLuint backPitch;
+   unsigned int frontOffset;
+   unsigned int frontPitch;
+   unsigned int backOffset;
+   unsigned int backPitch;
 
-   GLuint depthOffset;
-   GLuint depthPitch;
+   unsigned int depthOffset;
+   unsigned int depthPitch;
 
     /* Shared texture data */
    int numTexHeaps;
    int texOffset[RADEON_NR_TEX_HEAPS];
    int texSize[RADEON_NR_TEX_HEAPS];
    int logTexGranularity[RADEON_NR_TEX_HEAPS];
-
-#ifdef PER_CONTEXT_SAREA
-   drmSize private_sarea_size;
-#endif
 
    radeonRegionRec mmio;
    radeonRegionRec status;

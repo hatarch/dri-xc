@@ -34,8 +34,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include "radeon_dri.h"
-
+#include "radeon_screen.h"
 #include "radeon_context.h"
 #include "radeon_ioctl.h"
 
@@ -78,8 +77,8 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 
    /* Check that the DRM driver version is compatible */
    if ( sPriv->drmMajor != 1 ||
-	sPriv->drmMinor < 0 ) {
-      __driUtilMessage( "Radeon DRI driver expected DRM driver version 2.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
+	sPriv->drmMinor < 2 ) {
+      __driUtilMessage( "Radeon DRI driver expected DRM driver version 1.2.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
       return NULL;
    }
 
@@ -189,11 +188,6 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 
    radeonScreen->driScreen = sPriv;
    radeonScreen->sarea_priv_offset = radeonDRIPriv->sarea_priv_offset;
-
-#ifdef PER_CONTEXT_SAREA
-   radeonScreen->perctx_sarea_size = radeonDRIPriv->perctx_sarea_size;
-#endif
-
    return radeonScreen;
 }
 

@@ -96,9 +96,9 @@ drmBufPtr radeonGetBufferLocked( radeonContextPtr rmesa )
 }
 
 
-static GLboolean intersect_rect( XF86DRIClipRectPtr out,
-				 XF86DRIClipRectPtr a,
-				 XF86DRIClipRectPtr b )
+static GLboolean intersect_rect( radeon_clip_rect_t * out,
+				 radeon_clip_rect_t * a,
+				 radeon_clip_rect_t * b )
 {
    *out = *a;
    if ( b->x1 > out->x1 ) out->x1 = b->x1;
@@ -222,7 +222,7 @@ static void emit_prim( radeonContextPtr rmesa )
 
 void radeonFlushPrimsLocked( radeonContextPtr rmesa )
 {
-   XF86DRIClipRectPtr pbox = rmesa->pClipRects;
+   radeon_clip_rect_t *pbox = (radeon_clip_rect_t *)rmesa->pClipRects;
    int nbox = rmesa->numClipRects;
    drmBufPtr buffer = rmesa->dma.buffer;
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
@@ -268,7 +268,7 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
    {
       for ( i = 0 ; i < nbox ; ) {
 	 int nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, nbox );
-	 XF86DRIClipRectPtr b = sarea->boxes;
+	 radeon_clip_rect_t *b = sarea->boxes;
 	 int discard_now = 0;
 
 	 /* TODO: Precalculate this intersection:
@@ -509,12 +509,13 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
 
    for ( i = 0 ; i < nbox ; ) {
       GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS , nbox );
-      XF86DRIClipRectPtr box = rmesa->dri.drawable->pClipRects;
-      XF86DRIClipRectPtr b = rmesa->sarea->boxes;
+      radeon_clip_rect_t *box = (radeon_clip_rect_t *)
+	 rmesa->dri.drawable->pClipRects;
+      radeon_clip_rect_t *b = rmesa->sarea->boxes;
       GLint n = 0;
 
       for ( ; i < nr ; i++ ) {
-	 *b++ = *(XF86DRIClipRectPtr)&box[i];
+	 *b++ = box[i];
 	 n++;
       }
       rmesa->sarea->nbox = n;
@@ -634,24 +635,24 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    RADEON_FIREVERTICES( rmesa );
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
-      flags |= DRM_RADEON_FRONT;
+      flags |= RADEON_FRONT;
       color_mask = rmesa->state.hw.mask.rb3d_planemask;
       mask &= ~DD_FRONT_LEFT_BIT;
    }
 
    if ( mask & DD_BACK_LEFT_BIT ) {
-      flags |= DRM_RADEON_BACK;
+      flags |= RADEON_BACK;
       color_mask = rmesa->state.hw.mask.rb3d_planemask;
       mask &= ~DD_BACK_LEFT_BIT;
    }
 
    if ( mask & DD_DEPTH_BIT ) {
-      if ( ctx->Depth.Mask ) flags |= DRM_RADEON_DEPTH; /* FIXME: ??? */
+      if ( ctx->Depth.Mask ) flags |= RADEON_DEPTH; /* FIXME: ??? */
       mask &= ~DD_DEPTH_BIT;
    }
 
    if ( (mask & DD_STENCIL_BIT) && rmesa->state.stencil.hwBuffer ) {
-      flags |= DRM_RADEON_STENCIL;
+      flags |= RADEON_STENCIL;
       mask &= ~DD_STENCIL_BIT;
    }
 
@@ -695,8 +696,8 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       for ( i = 0 ; i < dPriv->numClipRects ; ) {
 	 GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, dPriv->numClipRects );
-	 XF86DRIClipRectPtr box = dPriv->pClipRects;
-	 XF86DRIClipRectPtr b = rmesa->sarea->boxes;
+	 radeon_clip_rect_t *box = (radeon_clip_rect_t *)dPriv->pClipRects;
+	 radeon_clip_rect_t *b = rmesa->sarea->boxes;
 	 GLint n = 0;
 
 	 if ( !all ) {
@@ -722,7 +723,7 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    }
 	 } else {
 	    for ( ; i < nr ; i++ ) {
-	       *b++ = *(XF86DRIClipRectPtr)&box[i];
+	       *b++ = *(radeon_clip_rect_t *)&box[i];
 	       n++;
 	    }
 	 }

@@ -49,7 +49,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "macros.h"
 #include "mtypes.h"
 
-#include "radeon_sarea.h"
 #include "radeon_reg.h"
 
 struct radeon_context;
@@ -114,7 +113,7 @@ struct radeon_pixel_state {
 };
 
 struct radeon_scissor_state {
-   XF86DRIClipRectRec rect;
+   radeon_clip_rect_t rect;
    GLboolean enabled;
 };
 
@@ -292,7 +291,7 @@ struct radeon_context {
    /* Drawable, cliprect and scissor information
     */
    GLuint numClipRects;			/* Cliprects for the draw buffer */
-   XF86DRIClipRectPtr pClipRects;
+   radeon_clip_rect_t * pClipRects;
    GLuint lastStamp;
 
    /* Mirrors of some DRI state
