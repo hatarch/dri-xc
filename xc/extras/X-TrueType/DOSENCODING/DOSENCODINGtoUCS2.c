@@ -46,6 +46,7 @@ Notice===
     whith -misc-fontspecific instead of -viscii1.1-1 *sigh*)
 
  */
+/* $XFree86: xc/extras/X-TrueType/DOSENCODING/DOSENCODINGtoUCS2.c,v 1.2 2000/06/27 21:26:32 tsi Exp $ */
 
 #include "xttversion.h"
 
@@ -165,22 +166,13 @@ static ucs2_t tblCp1252ToUcs2[] = {
 };
 
 
-CODE_CONV_ONE_OCTET_TO_UCS2(cc_cp437_to_ucs2, /* function name */
-                          tblCp437ToUcs2, /* table name */
-			  0x00,0xff, /* begin and end of table */
-                          ALTCHR /* alt char code (on UCS2) */
-                          )
+CODE_CONV_ONE_OCTET_TO_UCS2_ALL(cc_cp437_to_ucs2, /* function name */
+                                tblCp437ToUcs2) /* table name */
 
-CODE_CONV_ONE_OCTET_TO_UCS2(cc_cp850_to_ucs2, /* function name */
-                          tblCp850ToUcs2, /* table name */
-                          0x00,0xff, /* begin and end of table */
-                          ALTCHR /* alt char code (on UCS2) */
-                          )
+CODE_CONV_ONE_OCTET_TO_UCS2_ALL(cc_cp850_to_ucs2, /* function name */
+                                tblCp850ToUcs2) /* table name */
 
-CODE_CONV_ONE_OCTET_TO_UCS2(cc_cp1252_to_ucs2, /* function name */
-                          tblCp1252ToUcs2, /* table name */
-                          0x00,0xff, /* begin and end of table */
-                          ALTCHR /* alt char code (on UCS2) */
-                          )
+CODE_CONV_ONE_OCTET_TO_UCS2_ALL(cc_cp1252_to_ucs2, /* function name */
+                                tblCp1252ToUcs2) /* table name */
 
 /* end of file */

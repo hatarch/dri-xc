@@ -21,6 +21,8 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
+/* $XFree86: xc/lib/Xv/Xvlibint.h,v 1.4 2000/06/07 22:02:57 tsi Exp $ */
+
 #ifndef XVLIBINT_H
 #define XVLIBINT_H
 /*
@@ -51,7 +53,7 @@ SOFTWARE.
 	if ((dpy->bufptr + SIZEOF(xv##name##Req)) > dpy->bufmax)\
 		_XFlush(dpy);\
 	req = (xv##name##Req *)(dpy->last_req = dpy->bufptr);\
-	req->reqType = _XvCodes->major_opcode;\
+	req->reqType = info->codes->major_opcode;\
         req->xvReqType = xv_##name; \
         req->length = (SIZEOF(xv##name##Req))>>2;\
 	dpy->bufptr += SIZEOF(xv##name##Req);\
@@ -63,35 +65,10 @@ SOFTWARE.
 	if ((dpy->bufptr + SIZEOF(xv/**/name/**/Req)) > dpy->bufmax)\
 		_XFlush(dpy);\
 	req = (xv/**/name/**/Req *)(dpy->last_req = dpy->bufptr);\
-	req->reqType = _XvCodes->major_opcode;\
+	req->reqType = info->codes->major_opcode;\
 	req->xvReqType = xv_/**/name;\
 	req->length = (SIZEOF(xv/**/name/**/Req))>>2;\
 	dpy->bufptr += SIZEOF(xv/**/name/**/Req);\
-	dpy->request++
-#endif
-
-
-#if defined(__STDC__) && !defined(UNIXCPP)
-#define XvGetReqExtra(name, n, req) \
-        WORD64ALIGN\
-	if ((dpy->bufptr + SIZEOF(xv##name##Req) + n) > dpy->bufmax)\
-		_XFlush(dpy);\
-	req = (xv##name##Req *)(dpy->last_req = dpy->bufptr);\
-	req->reqType = _XvCodes->major_opcode;\
-	req->xvReqType = xv_##name;\
-	req->length = (SIZEOF(xv##name##Req) + n)>>2;\
-	dpy->bufptr += SIZEOF(xv##name##Req) + n;\
-	dpy->request++
-#else
-#define XvGetReqExtra(name, n, req) \
-        WORD64ALIGN\
-	if ((dpy->bufptr + SIZEOF(xv/**/name/**/Req) + n) > dpy->bufmax)\
-		_XFlush(dpy);\
-	req = (xv/**/name/**/Req *)(dpy->last_req = dpy->bufptr);\
-	req->reqType = _XvCodes->major_opcode;\
-	req->xvReqType = xv_/**/name;\
-	req->length = (SIZEOF(xv/**/name/**/Req) + n)>>2;\
-	dpy->bufptr += SIZEOF(xv/**/name/**/Req) + n;\
 	dpy->request++
 #endif
 

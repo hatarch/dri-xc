@@ -35,6 +35,7 @@
  * 
  * Author:  Adobe Systems Incorporated
  */
+/* $XFree86: xc/include/DPS/dpsclient.h,v 1.3 2000/06/07 22:02:56 tsi Exp $ */
 
 #ifndef DPSCLIENT_H
 #define DPSCLIENT_H
@@ -92,19 +93,19 @@ typedef int DPSErrorCode;
        values on a text context.
   */
 
-typedef void (*DPSTextProc)(/*
-			    struct _t_DPSContext *ctxt, char *buf,
+typedef void (*DPSTextProc)(
+			    struct _t_DPSContextRec *ctxt, char *buf,
 			    long unsigned int count
-*/);
+);
 
   /* Call-back procedure to handle text from the PostScript interpreter.
      'buf' contains 'count' bytes of ASCII text. */
 
-typedef void (*DPSErrorProc)(/*
-			     struct _t_DPSContext *ctxt,
+typedef void (*DPSErrorProc)(
+			     struct _t_DPSContextRec *ctxt,
 			     DPSErrorCode errorCode,
 			     long unsigned int arg1, long unsigned int arg2
-*/);
+);
   
   /* Call-back procedure to report errors from the PostScript interpreter.
      The meaning of arg1 and arg2 depend on 'errorCode', as described above.
@@ -127,40 +128,11 @@ typedef enum {dps_context_execution, dps_context_text} DPSContextType;
 
 /*=== PROCEDURES ===*/
 
-#ifdef _NO_PROTO
-
-extern void DPSDefaultErrorProc();
-extern void DPSSetTextBackstop();
-extern DPSTextProc DPSGetCurrentTextBackstop();
-extern void DPSSetErrorBackstop();
-extern DPSErrorProc DPSGetCurrentErrorBackstop();
-extern DPSContext DPSGetCurrentContext();
-extern void DPSSetContext();
-extern void DPSWritePostScript();
-extern void DPSPrintf();
-extern void DPSWriteData();
-extern void DPSFlushContext();
-extern int DPSChainContext();
-extern void DPSUnchainContext();
-extern void DPSResetContext();
-extern void DPSWaitContext();
-extern void DPSInterruptContext();
-extern void DPSDestroyContext();
-extern void DPSDestroySpace();
-extern void DPSSetNumStringConversion();
-extern void DPSSetWrapSynchronization();
-extern void DPSSuppressBinaryConversion();
-extern void DPSSetAbbrevMode();
-extern void DPSFetchAbbrevList();
-extern char *DPSGetSysnameAbbrev();
-extern char *DPSGetOperatorAbbrev();
-extern DPSContextType DPSGetContextType();
-
-#else /* _NO_PROTO */
-
 #if defined(__cplusplus) || defined(c_plusplus)
 extern "C" {
 #endif
+
+extern void DPSversion(DPSContext ctxt, int bufsize, char buf[]);
 
 extern void DPSDefaultErrorProc(DPSContext ctxt, DPSErrorCode errorCode,
 				long unsigned int arg1,
@@ -198,7 +170,7 @@ extern void DPSSetTextBackstop(DPSTextProc textProc);
      not made known to the dps client library. NULL will be passed as the ctxt
      argument to textProc in the latter case. */
 
-extern DPSTextProc DPSGetCurrentTextBackstop();
+extern DPSTextProc DPSGetCurrentTextBackstop(void);
 
   /* Returns the textProc passed most recently to DPSSetTextBackstop, or NULL
      if none */
@@ -210,12 +182,12 @@ extern void DPSSetErrorBackstop(DPSErrorProc errorProc);
      known to the dps client library. NULL will be passed as the ctxt
      argument to errorProc. */
 
-extern DPSErrorProc DPSGetCurrentErrorBackstop();
+extern DPSErrorProc DPSGetCurrentErrorBackstop(void);
 
   /* Returns the errorProc passed most recently to DPSSetErrorBackstop, or NULL
      if none */
 
-extern DPSContext DPSGetCurrentContext();
+extern DPSContext DPSGetCurrentContext(void);
 
   /* Get the default context. Used in conjunction with psops.h and with
      wraps that are defined without an explicit DPSContext argument. 
@@ -399,11 +371,21 @@ extern DPSContextType DPSGetContextType(DPSContext ctxt);
 
   /* Returns whether a context is a text context or an execution context */
 
+  /* generated functions used in dpstk */
+extern void DPSrectfill(DPSContext ctxt, double x, double y, double w, double h);
+extern void DPSsetcmykcolor(DPSContext ctxt, double c, double m, double y, double k);
+extern void DPSsetgray(DPSContext ctxt, double gray);
+extern void DPSsethsbcolor(DPSContext ctxt, double h, double s, double b);
+extern void DPSsetrgbcolor(DPSContext ctxt, double r, double g, double b);
+extern void DPSsetXoffset(DPSContext ctxt, int x, int y);
+extern void DPSinitviewclip(DPSContext ctxt);
+extern void DPSinitgraphics(DPSContext ctxt);
+extern void DPSscale(DPSContext ctxt, double x, double y);
+extern void DPSinitclip(DPSContext ctxt);
+
 #if defined(__cplusplus) || defined(c_plusplus)
 }
 #endif
-
-#endif /* _NO_PROTO */
 
 #define DPSSetTextProc(ctxt, tp) ((ctxt)->textProc = (tp))
 

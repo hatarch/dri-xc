@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.16 2000/03/02 16:07:30 martin Exp $
+XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.28 2000/06/30 19:30:16 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -11,26 +11,29 @@ XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.16 2000/03/02 16:07:30 martin Exp $
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
 
-#if BuildXF86DRI
-DRIDIRS = dri
-MESADIRS = mesa/dri mesa/include/GL mesa/src
-#endif
-SUBDIRS = glx $(DRIDIRS) $(MESADIRS)
+     LIBNAME = GL
+     SOREV   = $(SOGLREV)
 
 #ifdef SharedGLReqs
 REQUIREDLIBS = SharedGLReqs
 #endif
 
-MakeSubdirs($(SUBDIRS))
-DependSubdirs($(SUBDIRS))
+#if 0
+      LOWSRC = lowpc.c
+      LOWOBJ = lowpc.o
 
-     LIBNAME = GL
-     SOREV   = $(SOGLREV)
+       HISRC = highpc.c
+       HIOBJ = highpc.o
+#endif
+
+#if BuildXF86DRI && defined(i386Architecture)
+   GLAPI_OBJ = glx/glapi_x86.o
+#endif
 
      GLXOBJS = glx/?*.o
-    GLXUOBJS = glx/unshared/?*.o
-    GLXDOBJS = glx/debugger/?*.o
-    GLXPOBJS = glx/profiled/?*.o
+    GLXUOBJS = glx/unshared/?*.o $(GLAPI_OBJ)
+    GLXDOBJS = glx/debugger/?*.o $(GLAPI_OBJ)
+    GLXPOBJS = glx/profiled/?*.o $(GLAPI_OBJ)
     GLXDONES = glx/DONE
 
 #if BuildXF86DRI
@@ -40,49 +43,36 @@ DependSubdirs($(SUBDIRS))
     DRIPOBJS = dri/profiled/XF86dri.o dri/profiled/dri_glx.o
     DRIDONES = dri/DONE
 
-#if !GlxUseSGISI
-#if GlxBuiltInGamma
      DRMOBJS = dri/drm/?*.o
     DRMUOBJS = dri/drm/unshared/?*.o
     DRMDOBJS = dri/drm/debugger/?*.o
     DRMPOBJS = dri/drm/profiled/?*.o
     DRMDONES = dri/drm/DONE
 
-   GAMMAOBJS = mesa/src/drv/gamma/?*.o
-  GAMMAUOBJS = mesa/src/drv/gamma/unshared/?*.o
-  GAMMADOBJS = mesa/src/drv/gamma/debugger/?*.o
-  GAMMAPOBJS = mesa/src/drv/gamma/profiled/?*.o
-  GAMMADONES = mesa/src/drv/gamma/DONE
-
- DRIMESAOBJS = mesa/dri/?*.o
-DRIMESAUOBJS = mesa/dri/unshared/?*.o
-DRIMESADOBJS = mesa/dri/debugger/?*.o
-DRIMESAPOBJS = mesa/dri/profiled/?*.o
-DRIMESADONES = mesa/dri/DONE
-
-     DRVOBJS = $(GAMMAOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
-    DRVUOBJS = $(GAMMAUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
-    DRVDOBJS = $(GAMMADOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
-    DRVPOBJS = $(GAMMAPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
-    DRVDONES = $(GAMMADONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
-
-#elif GlxBuiltInTdfx
-     DRMOBJS = dri/drm/?*.o
-    DRMUOBJS = dri/drm/unshared/?*.o
-    DRMDOBJS = dri/drm/debugger/?*.o
-    DRMPOBJS = dri/drm/profiled/?*.o
-    DRMDONES = dri/drm/DONE
-
-    TDFXOBJS = mesa/src/drv/tdfx/?*.o
-   TDFXUOBJS = mesa/src/drv/tdfx/unshared/?*.o
-   TDFXDOBJS = mesa/src/drv/tdfx/debugger/?*.o
-   TDFXPOBJS = mesa/src/drv/tdfx/profiled/?*.o
-   TDFXDONES = mesa/src/drv/tdfx/DONE
+#ifdef i386Architecture
+    ASM_OBJS =  mesa/src/X86/common_x86asm.o \
+		mesa/src/X86/mmx_blend.o \
+		mesa/src/X86/vertex.o \
+		mesa/src/X86/x86a.o
+#ifdef MesaUse3DNow
+    ASM_OBJS += mesa/src/X86/3dnow_norm.o \
+		mesa/src/X86/3dnow_norm_raw.o \
+		mesa/src/X86/3dnow_xform_masked1.o \
+		mesa/src/X86/3dnow_xform_masked2.o \
+		mesa/src/X86/3dnow_xform_masked3.o \
+		mesa/src/X86/3dnow_xform_masked4.o \
+		mesa/src/X86/3dnow_xform_raw1.o \
+		mesa/src/X86/3dnow_xform_raw2.o \
+		mesa/src/X86/3dnow_xform_raw3.o \
+		mesa/src/X86/3dnow_xform_raw4.o \
+		mesa/src/X86/vertex_3dnow.o
+#endif
+#endif
 
     MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
-   MESAUOBJS = mesa/src/unshared/?*.o mesa/src/X86/unshared/?*.o
-   MESADOBJS = mesa/src/debugger/?*.o mesa/src/X86/debugger/?*.o
-   MESAPOBJS = mesa/src/profiled/?*.o mesa/src/X86/profiled/?*.o
+   MESAUOBJS = mesa/src/unshared/?*.o mesa/src/X86/unshared/?*.o $(ASM_OBJS)
+   MESADOBJS = mesa/src/debugger/?*.o mesa/src/X86/debugger/?*.o $(ASM_OBJS)
+   MESAPOBJS = mesa/src/profiled/?*.o mesa/src/X86/profiled/?*.o $(ASM_OBJS)
    MESADONES = mesa/src/DONE mesa/src/X86/DONE
 
  DRIMESAOBJS = mesa/dri/?*.o
@@ -91,41 +81,198 @@ DRIMESADOBJS = mesa/dri/debugger/?*.o
 DRIMESAPOBJS = mesa/dri/profiled/?*.o
 DRIMESADONES = mesa/dri/DONE
 
+  COMMONOBJS = mesa/src/drv/common/?*.o
+ COMMONUOBJS = mesa/src/drv/common/unshared/?*.o
+ COMMONDOBJS = mesa/src/drv/common/debugger/?*.o
+ COMMONPOBJS = mesa/src/drv/common/profiled/?*.o
+ COMMONDONES = mesa/src/drv/common/DONE
+
+
+#if GlxUseSGISI
+
+XCOMM nothing
+
+#elif GlxBuiltInGamma
+
+   GAMMAOBJS = mesa/src/drv/gamma/?*.o
+  GAMMAUOBJS = mesa/src/drv/gamma/unshared/?*.o
+  GAMMADOBJS = mesa/src/drv/gamma/debugger/?*.o
+  GAMMAPOBJS = mesa/src/drv/gamma/profiled/?*.o
+  GAMMADONES = mesa/src/drv/gamma/DONE
+
+     DRVOBJS = $(GAMMAOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+    DRVUOBJS = $(GAMMAUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(GAMMADOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(GAMMAPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(GAMMADONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/gamma
+
+#elif GlxBuiltInTdfx
+
+    TDFXOBJS = mesa/src/drv/tdfx/?*.o
+   TDFXUOBJS = mesa/src/drv/tdfx/unshared/?*.o
+   TDFXDOBJS = mesa/src/drv/tdfx/debugger/?*.o
+   TDFXPOBJS = mesa/src/drv/tdfx/profiled/?*.o
+   TDFXDONES = mesa/src/drv/tdfx/DONE
+
      DRVOBJS = $(TDFXOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
     DRVUOBJS = $(TDFXUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
     DRVDOBJS = $(TDFXDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
     DRVPOBJS = $(TDFXPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(TDFXDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
- REQUIREDLIBS += -lglide3x
+REQUIREDLIBS += -lglide3x -ldl
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/tdfx
+
+#elif GlxBuiltInI810
+
+    I810OBJS = mesa/src/drv/i810/?*.o
+   I810UOBJS = mesa/src/drv/i810/unshared/?*.o
+   I810DOBJS = mesa/src/drv/i810/debugger/?*.o
+   I810POBJS = mesa/src/drv/i810/profiled/?*.o
+   I810DONES = mesa/src/drv/i810/DONE
+
+     DRVOBJS = $(I810OBJS) $(COMMONOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+    DRVUOBJS = $(I810UOBJS) $(COMMONUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(I810DOBJS) $(COMMONDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(I810POBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(I810DONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/i810
+
+#elif GlxBuiltInMga
+
+     MGAOBJS = mesa/src/drv/mga/?*.o
+    MGAUOBJS = mesa/src/drv/mga/unshared/?*.o
+    MGADOBJS = mesa/src/drv/mga/debugger/?*.o
+    MGAPOBJS = mesa/src/drv/mga/profiled/?*.o
+    MGADONES = mesa/src/drv/mga/DONE
+
+     DRVOBJS = $(MGAOBJS) $(COMMONOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+    DRVUOBJS = $(MGAUOBJS) $(COMMONUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(MGADOBJS) $(COMMONDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(MGAPOBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(MGADONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/mga
+
+#elif GlxBuiltInR128
+
+    R128OBJS = mesa/src/drv/r128/?*.o
+   R128UOBJS = mesa/src/drv/r128/unshared/?*.o
+   R128DOBJS = mesa/src/drv/r128/debugger/?*.o
+   R128POBJS = mesa/src/drv/r128/profiled/?*.o
+   R128DONES = mesa/src/drv/r128/DONE
+
+     DRVOBJS = $(R128OBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
+    DRVUOBJS = $(R128UOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(R128DOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(R128POBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(R128DONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/r128
+
+#elif GlxBuiltInFfb
+
+     FFBOBJS = mesa/src/drv/ffb/?*.o
+    FFBUOBJS = mesa/src/drv/ffb/unshared/?*.o
+    FFBDOBJS = mesa/src/drv/ffb/debugger/?*.o
+    FFBPOBJS = mesa/src/drv/ffb/profiled/?*.o
+    FFBDONES = mesa/src/drv/ffb/DONE
+
+     DRVOBJS = $(FFBOBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
+    DRVUOBJS = $(FFBUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(FFBDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(FFBPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(FFBDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/ffb
+
+#elif GlxBuiltInSIS
+
+     SISOBJS = mesa/src/drv/sis/?*.o
+    SISUOBJS = mesa/src/drv/sis/unshared/?*.o
+    SISDOBJS = mesa/src/drv/sis/debugger/?*.o
+    SISPOBJS = mesa/src/drv/sis/profiled/?*.o
+    SISDONES = mesa/src/drv/sis/DONE
+
+     DRVOBJS = $(SISOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+    DRVUOBJS = $(SISUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(SISDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(SISPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(SISDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/sis
+
 #elif GlxBuiltInMesa
+
 #ifndef GlxDriverUsesMesa
-     DRVOBJS = mesa/src/?*.o mesa/src/X/?*.o
-    DRVUOBJS = mesa/src/unshared/?*.o mesa/src/X/unshared/?*.o
-    DRVDOBJS = mesa/src/debugger/?*.o mesa/src/X/debugger/?*.o
-    DRVPOBJS = mesa/src/profiled/?*.o mesa/src/X/profiled/?*.o
-    DRVDONES = mesa/src/DONE mesa/src/X/DONE
+     DRVOBJS = mesa/src/?*.o
+    DRVUOBJS = mesa/src/unshared/?*.o
+    DRVDOBJS = mesa/src/debugger/?*.o
+    DRVPOBJS = mesa/src/profiled/?*.o
+    DRVDONES = mesa/src/DONE
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src
 #endif
+
+#else
+
+XCOMM No built-in drivers. This is the usual case.
+GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src
+
 #endif
+
+#else
+
+XCOMM BuildXF86DRI was not defined.  Just build an indirect-only libGL.
+GLXSUBDIRS = glx
+
 #endif
+
+
+#if !GlxUseSGISI && (!GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
+MakeSubdirs($(GLXSUBDIRS))
 #endif
+
 
 #ifdef OS2Architecture
         OBJS = $(LIBNAME).a
 #else
-       OBJS = $(GLXOBJS)  $(DRIOBJS)   $(DRVOBJS)
+        OBJS = $(LOWOBJ) $(GLXOBJS) $(DRIOBJS) $(DRVOBJS) $(HIOBJ)
 #endif
+
 #if HasSharedLibraries
+#if 1
        UOBJS = $(GLXUOBJS) $(DRIUOBJS) $(DRVUOBJS)
 #else
        UOBJS = $(OBJS)
 #endif
+#else
+       UOBJS = $(OBJS)
+#endif
+
        DOBJS = $(GLXDOBJS) $(DRIDOBJS) $(DRVDOBJS)
        POBJS = $(GLXPOBJS) $(DRIPOBJS) $(DRVPOBJS)
        DONES = $(GLXDONES) $(DRIDONES) $(DRVDONES)
 
+#if 0
+SubdirLibraryRule(highpc.o lowpc.o)
+NormalLintTarget(highpc.c lowpc.c)
+#endif
+
 #if LocalThreads
   THREADOBJS = $(THREADS_LIBS)
+#endif
+
+#if HasParallelMake
+MakeMutex($(GLXSUBDIRS) $(DONES))
+#endif
+
+#if HasGnuMake || HasBsdMake
+$(DONES): $(GLXSUBDIRS)
 #endif
 
 #include <Library.tmpl>
@@ -133,20 +280,58 @@ DRIMESADONES = mesa/dri/DONE
 #undef _LinkBuildLibrary
 #define _LinkBuildLibrary(lib) LinkBuildLibrary(lib)
 
+
 #if NormalLibGlx
-NormalDepLibraryTarget($(LIBNAME),$(SUBDIRS) $(DONES),$(UOBJS))
+NormalDepLibraryTarget($(LIBNAME),$(GLXSUBDIRS) $(DONES),$(UOBJS))
 InstallLibrary($(LIBNAME),$(USRLIBDIR))
 #endif
 #if SharedLibGlx
-SharedDepLibraryTarget($(LIBNAME),$(SOREV),$(SUBDIRS) $(DONES),$(OBJS) $(THREADOBJS),.,.)
+SharedDepLibraryTarget($(LIBNAME),$(SOREV),$(GLXSUBDIRS) $(DONES),$(OBJS) $(THREADOBJS),.,.)
 InstallSharedLibrary($(LIBNAME),$(SOREV),$(SHLIBDIR))
+#if LinkGLToUsrLib && AlternateUsrLibDir
+install::
+	$(RM) $(DESTDIR)$(SYSTEMUSRLIBDIR)/lib$(LIBNAME).so
+	$(LN) $(SHLIBDIR)/lib$(LIBNAME).so $(DESTDIR)$(SYSTEMUSRLIBDIR)/lib$(LIBNAME).so
+	$(RM) $(DESTDIR)$(SYSTEMUSRLIBDIR)/lib$(LIBNAME).so.1
+	$(LN) $(SHLIBDIR)/lib$(LIBNAME).so.1 $(DESTDIR)$(SYSTEMUSRLIBDIR)/lib$(LIBNAME).so.1
+#endif
 #endif
 #if DebugLibGlx
-DebuggedDepLibraryTarget($(LIBNAME),$(SUBDIRS) $(DONES),$(DOBJS))
+DebuggedDepLibraryTarget($(LIBNAME),$(GLXSUBDIRS) $(DONES),$(DOBJS))
 InstallLibrary($(LIBNAME)_d,$(USRLIBDIR))
 #endif
 #if ProfileLibGlx
-ProfiledDepLibraryTarget($(LIBNAME),$(SUBDIRS) $(DONES),$(POBJS))
+ProfiledDepLibraryTarget($(LIBNAME),$(GLXSUBDIRS) $(DONES),$(POBJS))
 InstallLibrary($(LIBNAME)_p,$(USRLIBDIR))
 #endif
 
+XCOMM libOSmesa needs libGL, so build it now
+
+#if BuildXF86DRI && !GlxUseSGISI && (!GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
+OSMESASUBDIRS = mesa/src/OSmesa
+MakeSubdirs($(OSMESASUBDIRS))
+#endif
+
+
+XCOMM libGL has now been made, continue with building the drivers.
+
+#if BuildXF86DRI && \
+    !GlxUseSGISI && \
+    !GlxBuiltInGamma && \
+    !GlxBuiltInTdfx && \
+    !GlxBuiltInI810 && \
+    !GlxBuiltInMga && \
+    !GlxBuiltInR128 && \
+    !GlxBuiltInFfb && \
+    !GlxBuiltInSIS && \
+    !GlxBuiltInMesa
+
+DRIVERSUBDIRS = mesa/src/drv
+
+MakeSubdirs($(DRIVERSUBDIRS))
+
+#endif
+
+SUBDIRS = $(GLXSUBDIRS) $(OSMESASUBDIRS) $(DRIVERSUBDIRS)
+
+DependSubdirs($(SUBDIRS))
