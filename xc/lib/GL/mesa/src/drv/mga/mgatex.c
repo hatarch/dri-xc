@@ -47,7 +47,7 @@
 
 /**
  * Set the texture wrap modes.
- * Currently, only \c GL_REPEAT and \c GL_CLAMP are supported.
+ * Currently \c GL_REPEAT, \c GL_CLAMP and \c GL_CLAMP_TO_EDGE are supported.
  * 
  * \param t Texture object whose wrap modes are to be set
  * \param swrap Wrap mode for the \a s texture coordinate
@@ -73,9 +73,6 @@ mgaSetTexWrapping( mgaTextureObjectPtr t, GLenum swrap, GLenum twrap )
    case GL_CLAMP_TO_EDGE:
       t->setup.texctl |= TMC_clampu_enable;
       is_clamp_to_edge = GL_TRUE;
-      break;
-   case GL_CLAMP_TO_BORDER:
-      t->setup.texctl |= TMC_clampu_enable;
       break;
    default:
       _mesa_problem(NULL, "bad S wrap mode in %s", __FUNCTION__);
