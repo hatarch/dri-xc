@@ -221,6 +221,7 @@ typedef struct _TDFXRec {
   void (*VideoTimerCallback)(ScrnInfoPtr, Time);
   XF86VideoAdaptorPtr adaptor;
   ScreenBlockHandlerProcPtr BlockHandler;
+  OptionInfoPtr options;
 } TDFXRec;
 
 typedef struct {

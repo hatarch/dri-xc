@@ -1,4 +1,4 @@
-#define USE_INT10 0
+#define USE_INT10 1
 #define USE_PCIVGAIO 1
 
 /**************************************************************************
@@ -175,7 +175,7 @@ typedef enum {
   OPTION_DRI
 } TDFXOpts;
 
-static OptionInfoRec TDFXOptions[] = {
+static const OptionInfoRec TDFXOptions[] = {
   { OPTION_NOACCEL, "NoAccel", OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_SW_CURSOR, "SWcursor", OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_USE_PIO, "UsePIO", OPTV_BOOLEAN, {0}, FALSE},
@@ -378,11 +378,10 @@ TDFXIdentify(int flags) {
   xf86PrintChipsets(TDFX_NAME, "Driver for 3dfx Banshee/Voodoo3 chipsets", TDFXChipsets);
 }
 
-static
-OptionInfoPtr
+static OptionInfoPtr
 TDFXAvailableOptions(int chipid, int busid)
 {
-    return TDFXOptions;
+    return (OptionInfoPtr)TDFXOptions;
 }
 
 static void
@@ -589,7 +588,8 @@ TDFXFindChips(ScrnInfoPtr pScrn, pciVideoPtr match)
       pTDFX->numChips++;
     }
   }
-ErrorF("TDFXFindChips: found %d chips\n", pTDFX->numChips);
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+	"TDFXFindChips: found %d chip(s)\n", pTDFX->numChips);
   /* Disable the secondary chips for now */
   pTDFX->numChips=1;
 }
@@ -606,17 +606,27 @@ TDFXInitChips(ScrnInfoPtr pScrn)
   mem0base=pciReadLong(pTDFX->PciTag[0], CFG_MEM0BASE);
   mem1base=pciReadLong(pTDFX->PciTag[0], CFG_MEM1BASE);
   initbits=pciReadLong(pTDFX->PciTag[0], CFG_INIT_ENABLE);
-ErrorF("TDFXInitChips: numchips = %d\n", pTDFX->numChips);
-ErrorF("TDFXInitChips: cfgbits = 0x%08lx, initbits = 0x%08lx\n", cfgbits, initbits);
-ErrorF("TDFXInitChips: mem0base = 0x%08lx, mem1base = 0x%08lx\n", mem0base, mem1base);
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+		"TDFXInitChips: numchips = %d\n", pTDFX->numChips);
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+		"TDFXInitChips: cfgbits = 0x%08lx, initbits = 0x%08lx\n",
+		cfgbits, initbits);
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+		"TDFXInitChips: mem0base = 0x%08lx, mem1base = 0x%08lx\n",
+		mem0base, mem1base);
   mem0size=32*1024*1024; /* Registers are always 32MB */
   mem1size=pScrn->videoRam*1024*2; /* Linear mapping is 2x memory */
-ErrorF("TDFXInitChips: mem0size = 0x%08lx, mem1size = 0x%08lx\n", mem0size, mem1size);
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+		"TDFXInitChips: mem0size = 0x%08lx, mem1size = 0x%08lx\n",
+		mem0size, mem1size);
   mem0bits=TDFXSizeToCfg(mem0size);
   mem1bits=TDFXSizeToCfg(mem1size)<<4;
-ErrorF("TDFXInitChips: mem0bits = 0x%08lx, mem1bits = 0x%08lx\n", mem0bits, mem1bits);
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+		"TDFXInitChips: mem0bits = 0x%08lx, mem1bits = 0x%08lx\n",
+		mem0bits, mem1bits);
   cfgbits=(cfgbits&~(0xFF))|mem0bits|mem1bits;
-ErrorF("TDFXInitChips: cfgbits = 0x%08lx\n", cfgbits);
+  xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+		"TDFXInitChips: cfgbits = 0x%08lx\n", cfgbits);
   for (i=0; i<pTDFX->numChips; i++) {
     initbits|=BIT(10);
     pciWriteLong(pTDFX->PciTag[i], CFG_INIT_ENABLE, initbits);
@@ -628,12 +638,16 @@ ErrorF("TDFXInitChips: cfgbits = 0x%08lx\n", cfgbits);
       pciWriteWord(pTDFX->PciTag[i], CFG_PCI_COMMAND, v|0x2);
 #endif
     pTDFX->MMIOAddr[i]=mem0base+i*mem0size;
-ErrorF("TDFXInitChips: MMIOAddr[%d] = 0x%08lx\n", i, pTDFX->MMIOAddr[i]);
+    xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+		"TDFXInitChips: MMIOAddr[%d] = 0x%08lx\n",
+		i, pTDFX->MMIOAddr[i]);
     pciWriteLong(pTDFX->PciTag[i], CFG_MEM0BASE, pTDFX->MMIOAddr[i]);
     pTDFX->MMIOAddr[i]&=0xFFFFFF00;
     pTDFX->LinearAddr[i]=mem1base+i*mem1size;
     pciWriteLong(pTDFX->PciTag[i], CFG_MEM1BASE, pTDFX->LinearAddr[i]);
-ErrorF("TDFXInitChips: LinearAddr[%d] = 0x%08lx\n", i, pTDFX->LinearAddr[i]);
+    xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+		"TDFXInitChips: LinearAddr[%d] = 0x%08lx\n",
+		i, pTDFX->LinearAddr[i]);
     pTDFX->LinearAddr[i]&=0xFFFFFF00;
     pciWriteLong(pTDFX->PciTag[i], CFG_PCI_DECODE, cfgbits);
     initbits&=~BIT(10);
@@ -796,7 +810,9 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 
   /* Process the options */
   xf86CollectOptions(pScrn, NULL);
-  xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, TDFXOptions);
+  pTDFX->options = xnfalloc(sizeof(TDFXOptions));
+  memcpy(pTDFX->options, TDFXOptions, sizeof(TDFXOptions));
+  xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, pTDFX->options);
 
   /*
    * Set the Chipset and ChipRev, allowing config file entries to
@@ -977,33 +993,33 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
   }
   xf86LoaderReqSymbols("fbScreenInit", "fbPictureInit", NULL);
 
-  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_NOACCEL, FALSE)) {
+  if (!xf86ReturnOptValBool(pTDFX->options, OPTION_NOACCEL, FALSE)) {
     if (!xf86LoadSubModule(pScrn, "xaa")) {
       TDFXFreeRec(pScrn);
       return FALSE;
     }
   }
 
-  if (!xf86GetOptValBool(TDFXOptions, OPTION_SHOWCACHE, &(pTDFX->ShowCache))) {
+  if (!xf86GetOptValBool(pTDFX->options, OPTION_SHOWCACHE, &(pTDFX->ShowCache))) {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShowCache %s\n", pTDFX->ShowCache ? "Enabled" : "Disabled");
   } else {
     pTDFX->ShowCache = FALSE;
   }
 
-  if (xf86GetOptValInteger(TDFXOptions, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
+  if (xf86GetOptValInteger(pTDFX->options, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n", pTDFX->videoKey);
   } else {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key default 0x%x\n", pTDFX->videoKey = 0x1E);
   }
 
-  if (xf86GetOptValInteger(TDFXOptions, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
+  if (xf86GetOptValInteger(pTDFX->options, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
                                 		pTDFX->videoKey);
   } else 
 	pTDFX->videoKey = 0x1E;
 
 
-  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_SW_CURSOR, FALSE)) {
+  if (!xf86ReturnOptValBool(pTDFX->options, OPTION_SW_CURSOR, FALSE)) {
     if (!xf86LoadSubModule(pScrn, "ramdac")) {
       TDFXFreeRec(pScrn);
       return FALSE;
@@ -1030,7 +1046,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 #endif
 #endif
 
-  if (xf86ReturnOptValBool(TDFXOptions, OPTION_USE_PIO, FALSE)) {
+  if (xf86ReturnOptValBool(pTDFX->options, OPTION_USE_PIO, FALSE)) {
     pTDFX->usePIO=TRUE;
   }
 
@@ -1988,7 +2004,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
 #if 0
   if (pTDFX->numChips>1) {
-    if (xf86ReturnOptValBool(TDFXOptions, OPTION_NO_SLI, FALSE)) {
+    if (xf86ReturnOptValBool(pTDFX->options, OPTION_NO_SLI, FALSE)) {
       TDFXSetupSLI(pScrn, FALSE, 0);
     } else {
       TDFXSetupSLI(pScrn, TRUE, 0);
@@ -2045,14 +2061,15 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   miSetPixmapDepths ();
     
-  pTDFX->NoAccel=xf86ReturnOptValBool(TDFXOptions, OPTION_NOACCEL, FALSE);
+  pTDFX->NoAccel=xf86ReturnOptValBool(pTDFX->options, OPTION_NOACCEL, FALSE);
 #ifdef XF86DRI
   /*
    * Setup DRI after visuals have been established, but before fbScreenInit
    * is called.   fbScreenInit will eventually call into the drivers
    * InitGLXVisuals call back.
    */
-  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_DRI, TRUE) || pTDFX->NoAccel) {
+  if (!xf86ReturnOptValBool(pTDFX->options, OPTION_DRI, TRUE) || pTDFX->NoAccel) {
+ErrorF("disabling DRI here -- opt is %d, noAccel is %d\n", xf86ReturnOptValBool(pTDFX->options, OPTION_DRI, TRUE), pTDFX->NoAccel);
       pTDFX->directRenderingEnabled = FALSE;
       driFrom = X_CONFIG;
   } else if ((pTDFX->backOffset == -1) || (pTDFX->depthOffset == -1)) {
@@ -2115,7 +2132,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
-  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_SW_CURSOR, FALSE)) {
+  if (!xf86ReturnOptValBool(pTDFX->options, OPTION_SW_CURSOR, FALSE)) {
     if (!TDFXCursorInit(pScreen)) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		 "Hardware cursor initialization failed\n");
