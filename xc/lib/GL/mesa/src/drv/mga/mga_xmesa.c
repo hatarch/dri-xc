@@ -376,7 +376,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
       break;
    };
 
-
+   mmesa->canDoStipple = GL_FALSE;
    mmesa->renderindex = -1;		/* impossible value */
    mmesa->new_state = ~0;
    mmesa->dirty = ~0;

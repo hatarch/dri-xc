@@ -677,7 +677,12 @@ static void mgaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    GLuint stipple;
 
    FLUSH_BATCH(mmesa);
-   ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
+
+   /* Turn off flags.  We'll turn them on below if this stipple pattern
+    * works in h/w.
+    */
+   ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
+   mmesa->canDoStipple = GL_FALSE;
 
    if (active) {
       mmesa->dirty |= MGA_UPLOAD_CONTEXT;
@@ -693,7 +698,6 @@ static void mgaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
       for (j = 0 ; j < 4; j++)
 	 for (i = 0 ; i < 4 ; i++)
 	    if (*m++ != p[j]) {
-	       ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
 	       return;
 	    }
 
@@ -709,13 +713,15 @@ static void mgaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
       }
 
    if (i == 16) {
-      ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
       return;
    }
+
+   mmesa->canDoStipple = GL_TRUE;
 
    if (active) {
       mmesa->setup.dwgctl &= ~(0xf<<20);
       mmesa->setup.dwgctl |= mmesa->poly_stipple;
+      ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
    }
 }
 
@@ -781,6 +787,16 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
    mmesa->sarea->dirty |= mmesa->dirty;
 
    mmesa->dirty &= (MGA_UPLOAD_CLIPRECTS|MGA_WAIT_AGE);
+
+   /* This is a bit of a hack but seems to be the best place to ensure
+    * that separate specular is disabled when not needed.
+    */
+   if (mmesa->glCtx->Texture.ReallyEnabled == 0 ||
+       !mmesa->glCtx->Light.Enabled ||
+       mmesa->glCtx->Light.Model.ColorControl == GL_SINGLE_COLOR) {
+      sarea->TexState[0].texctl2 &= ~TMC_specen_enable;
+      sarea->TexState[1].texctl2 &= ~TMC_specen_enable;
+   }
 }
 
 
@@ -832,14 +848,20 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       mmesa->new_state |= (MGA_NEW_TEXTURE|MGA_NEW_ALPHA);
       break;
    case GL_POLYGON_STIPPLE:
-      if ((ctx->Driver.TriangleCaps & DD_TRI_STIPPLE) &&
-	  ctx->PB->primitive == GL_POLYGON)
-      {
-	 FLUSH_BATCH(mmesa);
-	 mmesa->dirty |= MGA_UPLOAD_CONTEXT;
-	 mmesa->setup.dwgctl &= ~(0xf<<20);
-	 if (state)
+      FLUSH_BATCH(mmesa);
+      mmesa->dirty |= MGA_UPLOAD_CONTEXT;
+      mmesa->setup.dwgctl &= ~(0xf<<20);
+      if (state) {
+         if (mmesa->canDoStipple && ctx->PB->primitive == GL_POLYGON) {
 	    mmesa->setup.dwgctl |= mmesa->poly_stipple;
+            ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
+         }
+         else {
+            ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
+         }
+      }
+      else {
+         ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
       }
       break;
    case GL_COLOR_LOGIC_OP:
@@ -963,12 +985,17 @@ void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
    FLUSH_BATCH( mmesa );
    mgaUpdateCull(ctx);
 
-   if (ctx->Polygon.StippleFlag && (ctx->Driver.TriangleCaps & DD_TRI_STIPPLE))
-   {
+   if (ctx->Polygon.StippleFlag) {
       mmesa->dirty |= MGA_UPLOAD_CONTEXT;
       mmesa->setup.dwgctl &= ~(0xf<<20);
-      if (ctx->PB->primitive == GL_POLYGON)
+      ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
+      if (ctx->PB->primitive == GL_POLYGON && mmesa->canDoStipple) {
 	 mmesa->setup.dwgctl |= mmesa->poly_stipple;
+         ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
+      }
+   }
+   else {
+      ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
    }
 }
 

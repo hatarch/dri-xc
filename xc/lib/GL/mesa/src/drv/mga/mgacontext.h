@@ -191,6 +191,7 @@ struct mga_context_t {
    GLuint        depth_clear_mask;
    GLuint        stencil_clear_mask;
    GLuint        hw_stencil;
+   GLboolean     canDoStipple;
 
    /* Dma buffers
     */
