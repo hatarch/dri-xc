@@ -868,7 +868,7 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
 
     if (!bindReturnValue) {
 	/* The make current failed. */
-	if (!gc->isDirect) {
+	if (gc && !gc->isDirect) {
 	    SyncHandle();
 	}
 
