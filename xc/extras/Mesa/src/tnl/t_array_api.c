@@ -79,6 +79,8 @@ static void _tnl_draw_range_elements( GLcontext *ctx, GLenum mode,
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    FLUSH_CURRENT( ctx, 0 );
+   
+   /*  fprintf(stderr, "%s\n", __FUNCTION__); */
 
    _tnl_vb_bind_arrays( ctx, start, end );
 
@@ -107,6 +109,7 @@ _tnl_DrawArrays(GLenum mode, GLint start, GLsizei count)
    GET_CURRENT_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    struct vertex_buffer *VB = &tnl->vb;
+   GLuint thresh = (ctx->Driver.NeedFlush & FLUSH_STORED_VERTICES) ? 30 : 10;
 
 /*     fprintf(stderr, "%s %d %d\n", __FUNCTION__, start, count); */
    
@@ -121,6 +124,12 @@ _tnl_DrawArrays(GLenum mode, GLint start, GLsizei count)
    if (ctx->CompileFlag) {
       fallback_drawarrays( ctx, mode, start, start + count );
    }    
+   else if (!ctx->Array.LockCount && count < thresh) {
+      /* Heuristic to try and accumulate multiple small arrays into
+       * a single immediate vb.
+       */
+      fallback_drawarrays( ctx, mode, start, start + count );
+   } 
    else if (count < (GLint) ctx->Const.MaxArrayLockSize) {
 
       /* Small primitives which can fit in a single vertex buffer:
@@ -247,7 +256,7 @@ _tnl_DrawRangeElements(GLenum mode,
    GET_CURRENT_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint *ui_indices;
-   
+
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    /* Check arguments, etc.
