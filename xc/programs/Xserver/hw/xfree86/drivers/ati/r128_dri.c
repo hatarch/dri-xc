@@ -402,6 +402,7 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
     unsigned long cntl;
     int           s, l;
     int           flags;
+    CARD32 chunk;
 
     if (drmAgpAcquire(info->drmFD) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] AGP not available\n");
@@ -575,6 +576,13 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
     }
     OUTREG(R128_AGP_BASE, info->ringHandle); /* Ring buf is at AGP offset 0 */
     OUTREG(R128_AGP_CNTL, cntl);
+
+    chunk = INREG(R128_BM_CHUNK_0_VAL);
+    chunk &= ~(R128_BM_PTR_FORCE_TO_PCI |
+	      R128_BM_PM4_RD_FORCE_TO_PCI |
+	      R128_BM_GLOBAL_FORCE_TO_PCI);
+    OUTREG(R128_BM_CHUNK_0_VAL, chunk);
+
     OUTREG(R128_PCI_GART_PAGE, 1); /* Ensure AGP GART is used */
 
     return TRUE;
