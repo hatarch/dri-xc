@@ -45,7 +45,6 @@ typedef struct {
    } func;
    unsigned long sarea_priv_offset;
    int is_pci;
-   int bci_mode;
    int agp_size;
    int usec_timeout;
 
@@ -57,6 +56,7 @@ typedef struct {
 
    unsigned long fb_offset;
    unsigned long mmio_offset;
+   unsigned long bci_offset;
    unsigned long buffers_offset;
    unsigned long agp_textures_offset;
 } drmSavageInit;

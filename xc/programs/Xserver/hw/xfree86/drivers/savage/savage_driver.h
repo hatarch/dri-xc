@@ -221,11 +221,11 @@ typedef struct _Savage {
     drmSize		registerSize;
     drmHandle		registerHandle;
 
-    Bool		IsPCI;            /* Current card is a PCI card */
-    drmSize		pciSize;
-    drmHandle		pciMemHandle;
-    unsigned char	*PCI;             /* Map */
+    drmSize		bciHandle;
 
+    Bool		IsPCI;            /* Current card is a PCI card */
+
+    /* AGP data */
     drmSize		agpSize;
     drmHandle		agpMemHandle;     /* Handle from drmAgpAlloc */
     unsigned long	agpOffset;
@@ -258,10 +258,6 @@ typedef struct _Savage {
     int			textureOffset;
     int			textureSize;
     int			log2TexGran;
-  
-  /* added by Andreas Karrenbauer to make it compilable */
-  Bool noBackBuffer;
-  unsigned long MMIOAddr;
 #endif
     
     /* Support for XVideo */

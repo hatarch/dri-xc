@@ -41,6 +41,10 @@ typedef struct {
     drmHandle     registerHandle;
     drmSize       registerSize;
 
+    /* BCI data */
+    drmHandle     bciHandle;
+    drmSize       bciSize;
+    
     /* AGP Texture data */
     drmHandle     agpTexHandle;
     drmSize       agpTexMapSize;
