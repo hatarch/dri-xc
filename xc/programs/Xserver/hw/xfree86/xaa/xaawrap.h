@@ -85,7 +85,7 @@
 		if(xf86IsEntityShared(pScrn->entityList[i]) &&\
 		   xf86GetLastScrnFlag(pScrn->entityList[i]) != pScrn->scrnIndex) {\
 			need_change = 1;\
-			xf86SetLastScrnFlag(pScrn->entityList[i],\ 
+			xf86SetLastScrnFlag(pScrn->entityList[i],\
 					    pScrn->scrnIndex);\
 		}\
 		i++;\
