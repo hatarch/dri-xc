@@ -2,7 +2,7 @@
  * Set this for each DRI branch.  It will be appended to the XFree86 version
  * information.
  */
-#define XFree86CustomVersion "DRI trunk"
+#define XFree86CustomVersion "DRI bsd-3-0-0-branch"
 
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2PpcOpt -O2 -mcpu=750
@@ -18,14 +18,12 @@
 #define BuildXFree86ConfigTools YES
 
 #if defined(PpcArchitecture)
-
 #define XF86CardDrivers ati
 #define DriDrivers r128 radeon
-
 #else
-
 #define XF86CardDrivers tdfx i810 mga ati glint vga
 #define DriDrivers tdfx mga i810 r128 radeon gamma i830 /* sis ffb */
+#endif
 
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
