@@ -1174,7 +1174,7 @@ Bool MGADRIFinishScreenInit( ScreenPtr pScreen )
    pMGADRI->primary.size	= pMGADRIServer->primary.size;
    pMGADRI->buffers.handle	= pMGADRIServer->buffers.handle;
    pMGADRI->buffers.size	= pMGADRIServer->buffers.size;
-
+   pMGADRI->sarea_ofs = sizeof(XF86DRISAREARec);
    return TRUE;
 }
 

@@ -193,6 +193,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 
    radeonScreen->driScreen = sPriv;
    radeonScreen->private_sarea_size = radeonDRIPriv->private_sarea_size;
+   radeonScreen->sarea_ofs = radeonDRIPriv->sarea_ofs;
 
    radeonDDSetupInit();
    radeonDDTriangleFuncsInit();

@@ -130,7 +130,7 @@ typedef struct {
    drmRegion status;
    drmRegion primary;
    drmRegion buffers;
-
+   unsigned int sarea_ofs;
 } MGADRIRec, *MGADRIPtr;
 
 #endif

@@ -74,6 +74,7 @@ typedef struct {
    drmBufMapPtr buffers;
 
    __DRIscreenPrivate *driScreen;
+   unsigned int sarea_ofs;
 
 } r128ScreenRec, *r128ScreenPtr;
 

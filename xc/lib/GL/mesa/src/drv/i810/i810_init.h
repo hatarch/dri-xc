@@ -79,6 +79,7 @@ typedef struct {
    __DRIscreenPrivate *driScrnPriv;
    drmBufMapPtr  bufs;
    int use_copy_buf;
+   unsigned int sarea_ofs;
 } i810ScreenPrivate;
 
 

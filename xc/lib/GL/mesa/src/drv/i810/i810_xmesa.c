@@ -244,6 +244,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 
    i810Screen->tex.handle = gDRIPriv->textures;
    i810Screen->tex.size = gDRIPriv->textureSize;
+   i810Screen->sarea_ofs = gDRIPriv->sarea_ofs;
 
    if (drmMap(sPriv->fd, 
 	      i810Screen->tex.handle, 
@@ -316,7 +317,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
    drm_i810_sarea_t *saPriv=(drm_i810_sarea_t *)(((char*)sPriv->pSAREA)+
-						 sizeof(XF86DRISAREARec));
+						 i810Screen->sarea_ofs);
 
    imesa = (i810ContextPtr)Xcalloc(sizeof(i810Context), 1);
    if (!imesa) {

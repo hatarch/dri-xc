@@ -106,7 +106,7 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    radeonScreen = rmesa->radeonScreen = (radeonScreenPtr)(sPriv->private);
 
    rmesa->sarea = (RADEONSAREAPrivPtr)((char *)sPriv->pSAREA +
-				       sizeof(XF86DRISAREARec));
+				       radeonScreen->sarea_ofs);
 
    rmesa->private_sarea = radeonGetPerContextSAREA(rmesa->driFd,
 					   rmesa->hHWContext,

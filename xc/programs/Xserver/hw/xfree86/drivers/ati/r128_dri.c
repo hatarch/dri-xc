@@ -956,6 +956,7 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->agpTexMapSize  = info->agpTexMapSize;
     pR128DRI->log2AGPTexGran = info->log2AGPTexGran;
     pR128DRI->agpTexOffset   = info->agpTexStart;
+    pR128DRI->sarea_ofs      = sizeof(XF86DRISAREARec);
 
     return TRUE;
 }
