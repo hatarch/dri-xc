@@ -54,7 +54,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define RADEON_TCL_MAX_SETUP 13
 
-union emit_union { float f; GLuint ui; GLubyte ub[4]; };
+union emit_union { float f; GLuint ui; radeon_color_t specular; };
 
 static struct {
    void   (*emit)( GLcontext *, GLuint, GLuint, void * );
