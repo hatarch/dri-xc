@@ -83,7 +83,8 @@ while(INREG(MGAREG_DWGSYNC) != MGA_SYNC_XTAG) ; \
 
 #ifdef XF86DRI
 #define CHECK_DMA_QUIESCENT(pMGA, pScrn) {	\
-   if (!pMGA->have_quiescense) {		\
+   if (!pMGA->haveQuiescense) {			\
+      DRILock( screenInfo.screens[pScrn->scrnIndex], 0 ); \
       pMGA->GetQuiescence( pScrn );		\
    }						\
 }

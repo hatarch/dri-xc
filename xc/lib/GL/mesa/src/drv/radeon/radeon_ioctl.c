@@ -271,7 +271,7 @@ void radeonFireEltsLocked( radeonContextPtr rmesa,
 	 }
 
 	 rmesa->sarea->dirty |= RADEON_UPLOAD_CLIPRECTS;
-	 drmRadeonFlushIndices( fd, prim, buffer->idx, start, end, discard );
+	 drmRadeonFlushIndices( fd, prim, buffer->idx, start, end, d );
       }
    }
 

@@ -30,6 +30,7 @@
  */
 
 #define __NO_VERSION__
+#include "gamma.h"
 #include "drmP.h"
 
 static int drm_init_queue(drm_device_t *dev, drm_queue_t *q, drm_ctx_t *ctx)
@@ -59,7 +60,7 @@ static int drm_init_queue(drm_device_t *dev, drm_queue_t *q, drm_ctx_t *ctx)
 
 	q->flags = ctx->flags;
 
-	drm_waitlist_create(&q->waitlist, dev->dma->buf_count);
+	gamma_waitlist_create(&q->waitlist, dev->dma->buf_count);
 
 	return 0;
 }
@@ -93,7 +94,7 @@ static int drm_alloc_queue(drm_device_t *dev)
 				/* Allocate a new queue */
 	down(&dev->struct_sem);
 	
-	queue = drm_alloc(sizeof(*queue), DRM_MEM_QUEUES);
+	queue = gamma_alloc(sizeof(*queue), DRM_MEM_QUEUES);
 	memset(queue, 0, sizeof(*queue));
 	atomic_set(&queue->use_count, 1);
 	
@@ -104,7 +105,7 @@ static int drm_alloc_queue(drm_device_t *dev)
 		dev->queue_slots *= 2;
 		newslots = dev->queue_slots * sizeof(*dev->queuelist);
 
-		dev->queuelist = drm_realloc(dev->queuelist,
+		dev->queuelist = gamma_realloc(dev->queuelist,
 					     oldslots,
 					     newslots,
 					     DRM_MEM_QUEUES);
@@ -121,7 +122,7 @@ static int drm_alloc_queue(drm_device_t *dev)
 	return dev->queue_count - 1;
 }
 
-int drm_resctx(struct inode *inode, struct file *filp, unsigned int cmd,
+int gamma_resctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	       unsigned long arg)
 {
 	drm_ctx_res_t	res;
@@ -148,7 +149,7 @@ int drm_resctx(struct inode *inode, struct file *filp, unsigned int cmd,
 }
 
 
-int drm_addctx(struct inode *inode, struct file *filp, unsigned int cmd,
+int gamma_addctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	       unsigned long arg)
 {
 	drm_file_t	*priv	= filp->private_data;
@@ -169,7 +170,7 @@ int drm_addctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	return 0;
 }
 
-int drm_modctx(struct inode *inode, struct file *filp, unsigned int cmd,
+int gamma_modctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	       unsigned long arg)
 {
 	drm_file_t	*priv	= filp->private_data;
@@ -203,7 +204,7 @@ int drm_modctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	return 0;
 }
 
-int drm_getctx(struct inode *inode, struct file *filp, unsigned int cmd,
+int gamma_getctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	       unsigned long arg)
 {
 	drm_file_t	*priv	= filp->private_data;
@@ -235,7 +236,7 @@ int drm_getctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	return 0;
 }
 
-int drm_switchctx(struct inode *inode, struct file *filp, unsigned int cmd,
+int gamma_switchctx(struct inode *inode, struct file *filp, unsigned int cmd,
 		  unsigned long arg)
 {
 	drm_file_t	*priv	= filp->private_data;
@@ -248,7 +249,7 @@ int drm_switchctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	return drm_context_switch(dev, dev->last_context, ctx.handle);
 }
 
-int drm_newctx(struct inode *inode, struct file *filp, unsigned int cmd,
+int gamma_newctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	       unsigned long arg)
 {
 	drm_file_t	*priv	= filp->private_data;
@@ -263,7 +264,7 @@ int drm_newctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	return 0;
 }
 
-int drm_rmctx(struct inode *inode, struct file *filp, unsigned int cmd,
+int gamma_rmctx(struct inode *inode, struct file *filp, unsigned int cmd,
 	      unsigned long arg)
 {
 	drm_file_t	*priv	= filp->private_data;
@@ -298,8 +299,8 @@ int drm_rmctx(struct inode *inode, struct file *filp, unsigned int cmd,
 		}
 	}
 				/* Remove queued buffers */
-	while ((buf = drm_waitlist_get(&q->waitlist))) {
-		drm_free_buffer(dev, buf);
+	while ((buf = gamma_waitlist_get(&q->waitlist))) {
+		gamma_free_buffer(dev, buf);
 	}
 	clear_bit(0, &dev->interrupt_flag);
 	
