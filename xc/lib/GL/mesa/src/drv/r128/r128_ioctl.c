@@ -97,6 +97,7 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
    XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
    int nbox = r128ctx->numClipRects;
    drmBufPtr buffer = r128ctx->vert_buf;
+   int prim = R128_TRIANGLES;
    int fd = r128ctx->driScreen->fd;
    int i;
 
@@ -125,7 +126,7 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
 	 r128ctx->sarea->nbox = nbox;
       }
 
-      drmR128FlushVertexBuffer( fd, buffer->idx, buffer->used, 1 );
+      drmR128FlushVertexBuffer( fd, prim, buffer->idx, buffer->used, 1 );
    }
    else
    {
@@ -146,7 +147,8 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
 	 }
 
 	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
-	 drmR128FlushVertexBuffer( fd, buffer->idx, buffer->used, discard );
+	 drmR128FlushVertexBuffer( fd, prim, buffer->idx,
+				   buffer->used, discard );
       }
    }
 

@@ -96,6 +96,7 @@ GLboolean r128DDBuildPrecalcPipeline( GLcontext *ctx )
    return GL_FALSE;
 }
 
+
 /* Still do the normal fixup and copy-to-current, so this isn't so
  * bad.
  */
@@ -120,6 +121,7 @@ static void r128DDCheckRasterSetup( GLcontext *ctx,
    if ( ctx->IndirectTriangles & DD_SW_SETUP )
       d->type = PIPE_IMMEDIATE;
 }
+
 
 /* Register the pipeline with our stages included */
 GLuint r128DDRegisterPipelineStages( struct gl_pipeline_stage *out,

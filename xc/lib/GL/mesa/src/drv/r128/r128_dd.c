@@ -42,10 +42,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "extensions.h"
 #if defined(USE_X86_ASM) || defined(USE_3DNOW_ASM) || defined(USE_KATMAI_ASM)
-#include "X86/common_x86asm.h"
+#include "X86/common_x86_asm.h"
 #endif
 
-#define R128_DATE	"20001019"
+#define R128_DATE	"20001027"
 
 /* Return the current color buffer size */
 static void r128DDGetBufferSize( GLcontext *ctx,
@@ -83,30 +83,30 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
        */
       switch ( r128ctx->r128Screen->AGPMode ) {
       case 1:
-	 strncat( buffer, " AGP 1X", 7 );
+	 strncat( buffer, " AGP 1x", 7 );
 	 break;
       case 2:
-	 strncat( buffer, " AGP 2X", 7 );
+	 strncat( buffer, " AGP 2x", 7 );
 	 break;
       case 4:
-	 strncat( buffer, " AGP 4X", 7 );
+	 strncat( buffer, " AGP 4x", 7 );
 	 break;
       }
 
       /* Append any CPU-specific information.
        */
 #ifdef USE_X86_ASM
-      if ( gl_x86_cpu_features & GL_CPU_AnyX86 ) {
+      if ( gl_x86_cpu_features ) {
 	 strncat( buffer, " x86", 4 );
       }
 #endif
 #ifdef USE_3DNOW_ASM
-      if ( gl_x86_cpu_features & GL_CPU_3Dnow ) {
+      if ( cpu_has_3dnow ) {
 	 strncat( buffer, "/3DNow!", 7 );
       }
 #endif
 #ifdef USE_KATMAI_ASM
-      if ( gl_x86_cpu_features & GL_CPU_Katmai ) {
+      if ( cpu_has_xmm ) {
 	 strncat( buffer, "/SSE", 4 );
       }
 #endif

@@ -44,6 +44,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "cva.h"
 #include "vertices.h"
 
+/* HACK: Declare this global for now */
+static GLfloat m[16] __attribute__ ((aligned (16)));
+
 /* FIXME: These routines were copied from the i810 driver, and were only
    slightly modified for the Rage 128.  They still need to be optmizied
    and cleaned up.  Also, support for USE_RHW2 needs to be added.
@@ -106,6 +109,18 @@ do {									\
 
 #define TAG(x) r128_##x##_smooth_indirect
 #include "render_tmp.h"
+
+
+#define R128_CCE_VC_CNTL_PRIM_TYPE_NONE          0x00000000
+#define R128_CCE_VC_CNTL_PRIM_TYPE_POINT         0x00000001
+#define R128_CCE_VC_CNTL_PRIM_TYPE_LINE          0x00000002
+#define R128_CCE_VC_CNTL_PRIM_TYPE_POLY_LINE     0x00000003
+
+#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST      0x00000004
+#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_FAN       0x00000005
+#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_STRIP     0x00000006
+#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_TYPE2     0x00000007
+
 
 
 
@@ -428,7 +443,6 @@ static void r128_project_vertices( struct vertex_buffer *VB )
    GLmatrix            *mat     = &ctx->Viewport.WindowMap;
    r128ContextPtr       r128ctx = R128_CONTEXT(ctx);
    r128VertexBufferPtr  r128VB  = R128_DRIVER_DATA(VB);
-   GLfloat              m[16];
 
    m[MAT_SX] =  mat->m[MAT_SX];
    m[MAT_TX] =  mat->m[MAT_TX];
@@ -450,7 +464,6 @@ static void r128_project_clipped_vertices( struct vertex_buffer *VB )
    GLmatrix            *mat     = &ctx->Viewport.WindowMap;
    r128ContextPtr       r128ctx = R128_CONTEXT(ctx);
    r128VertexBufferPtr  r128VB  = R128_DRIVER_DATA(VB);
-   GLfloat              m[16];
 
    m[MAT_SX] =  mat->m[MAT_SX];
    m[MAT_TX] =  mat->m[MAT_TX];

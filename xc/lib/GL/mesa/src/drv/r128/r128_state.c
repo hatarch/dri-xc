@@ -639,9 +639,11 @@ static void r128DDColor( GLcontext *ctx,
 				   r, g, b, a );
 }
 
+#if 0
 static void r128DDDither( GLcontext *ctx, GLboolean enable )
 {
 }
+#endif
 
 static void r128DDLogicOpCode( GLcontext *ctx, GLenum opcode )
 {
@@ -1048,7 +1050,7 @@ void r128DDUpdateState( GLcontext *ctx )
       r128DDUpdateHWState( ctx );
    }
 
-   if ( ctx->NewState & INTERESTED ) {
+   if ( 1 /*ctx->NewState & INTERESTED*/ ) {
       r128DDChooseRenderState( ctx );
       r128DDChooseRasterSetupFunc( ctx );
    }
@@ -1057,11 +1059,10 @@ void r128DDUpdateState( GLcontext *ctx )
       ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
       ctx->IndirectTriangles |= r128ctx->IndirectTriangles;
 
-      ctx->Driver.PointsFunc   = r128ctx->PointsFunc;
-      ctx->Driver.LineFunc     = r128ctx->LineFunc;
-      ctx->Driver.TriangleFunc = r128ctx->TriangleFunc;
-      ctx->Driver.QuadFunc     = r128ctx->QuadFunc;
-      ctx->Driver.RectFunc     = NULL;
+      ctx->Driver.PointsFunc     = r128ctx->PointsFunc;
+      ctx->Driver.LineFunc       = r128ctx->LineFunc;
+      ctx->Driver.TriangleFunc   = r128ctx->TriangleFunc;
+      ctx->Driver.QuadFunc       = r128ctx->QuadFunc;
    }
 }
 
@@ -1248,7 +1249,11 @@ void r128DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= r128DDColorMask;
    ctx->Driver.LogicOp			= NULL;
+#if 0
    ctx->Driver.Dither			= r128DDDither;
+#else
+   ctx->Driver.Dither			= NULL;
+#endif
 
    ctx->Driver.NearFar			= NULL;
 

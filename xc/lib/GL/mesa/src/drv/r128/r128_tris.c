@@ -40,13 +40,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_state.h"
 
 #include "pipeline.h"
+#include "vbindirect.h"
 
 static struct {
    points_func		points;
    line_func		line;
-   triangle_func	tri;
+   triangle_func	triangle;
    quad_func		quad;
-} rast_tab[0x10];
+} rast_tab[R128_MAX_TRIFUNC];
 
 #define R128_COLOR(to, from)                                                \
 do {                                                                        \
@@ -56,8 +57,6 @@ do {                                                                        \
    (to)[3] = (from)[3];                                                    \
 } while (0)
 
-/* Color is the fifth element in the D3D-style vertices */
-#define VERT_COLOR	4
 
 static void r128_null_quad( GLcontext *ctx, GLuint v0,
 			    GLuint v1, GLuint v2, GLuint v3, GLuint pv ) {
@@ -131,10 +130,10 @@ void r128DDTriangleFuncsInit( void )
 
    for ( i = 0 ; i < 0x20 ; i++ ) {
       if ( (i & (R128_NODRAW_BIT | R128_FALLBACK_BIT)) == R128_NODRAW_BIT ) {
-	 rast_tab[i].points = r128_null_points;
-	 rast_tab[i].line   = r128_null_line;
-	 rast_tab[i].tri    = r128_null_triangle;
-	 rast_tab[i].quad   = r128_null_quad;
+	 rast_tab[i].points   = r128_null_points;
+	 rast_tab[i].line     = r128_null_line;
+	 rast_tab[i].triangle = r128_null_triangle;
+	 rast_tab[i].quad     = r128_null_quad;
       }
    }
 }
@@ -148,7 +147,7 @@ void r128DDTriangleFuncsInit( void )
 #define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
 #define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
 #define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK)
-#define ANY_RASTER_FLAGS (DD_FLATSHADE | DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET | DD_Z_NEVER)
+#define ANY_RASTER_FLAGS (/*DD_FLATSHADE |*/ DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET | DD_Z_NEVER)
 
 /* Setup the Point, Line, Triangle and Quad functions based on the
  * current rendering state.  Wherever possible, use the hardware to
@@ -174,7 +173,7 @@ void r128DDChooseRenderState( GLcontext *ctx )
 
    r128ctx->PointsFunc = rast_tab[index].points;
    r128ctx->LineFunc = rast_tab[index].line;
-   r128ctx->TriangleFunc = rast_tab[index].tri;
+   r128ctx->TriangleFunc = rast_tab[index].triangle;
    r128ctx->QuadFunc = rast_tab[index].quad;
 
    r128ctx->RenderIndex = index;

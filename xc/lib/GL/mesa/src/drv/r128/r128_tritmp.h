@@ -374,10 +374,10 @@ static void TAG(points)(GLcontext *ctx,
 /* Initialize the table of primitives to render. */
 static void TAG(init)(void)
 {
-   rast_tab[IND].tri    = TAG(triangle);
-   rast_tab[IND].quad   = TAG(quad);
-   rast_tab[IND].line   = TAG(line);
-   rast_tab[IND].points = TAG(points);
+   rast_tab[IND].triangle   = TAG(triangle);
+   rast_tab[IND].quad       = TAG(quad);
+   rast_tab[IND].line       = TAG(line);
+   rast_tab[IND].points     = TAG(points);
 }
 
 #undef IND

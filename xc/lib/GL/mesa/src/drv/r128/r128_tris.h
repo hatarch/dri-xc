@@ -49,6 +49,7 @@ extern void r128DDTriangleFuncsInit(void);
 #define R128_TWOSIDE_BIT	0x04
 #define R128_NODRAW_BIT		0x08
 #define R128_FALLBACK_BIT	0x10
+#define R128_MAX_TRIFUNC	0x20
 
 /* Draw a triangle from the vertices in the vertex buffer */
 static __inline void r128_draw_triangle( r128ContextPtr r128ctx,
@@ -165,6 +166,7 @@ static __inline void r128_draw_line( r128ContextPtr r128ctx,
 				     r128Vertex *tmp1,
 				     float width )
 {
+#if 1
    int vertsize = r128ctx->vertsize;
    CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
    float dx, dy, ix, iy;
@@ -216,12 +218,43 @@ static __inline void r128_draw_line( r128ContextPtr r128ctx,
    *(float *)&vb[1] = tmp1->v.y + iy;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp1->ui[j];
+
+#else
+
+   int vertsize = r128ctx->vertsize;
+   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 2 * vertsize );
+   int j;
+
+#if defined (USE_X86_ASM)
+   /* GTH: We can safely assume the vertex stride is some number of
+    * dwords, and thus a "rep movsd" is okay.  The vb pointer is
+    * automagically updated with this instruction, so we don't have
+    * to manually take care of incrementing it.
+    */
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)tmp0)
+			 : "memory" );
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "S" ((long)tmp1)
+			 : "memory" );
+#else
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = tmp0->ui[j];
+
+   vb += vertsize;
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = tmp1->ui[j];
+#endif
+#endif
 }
 
 /* Draw a point from the vertices in the vertex buffer */
 static __inline void r128_draw_point( r128ContextPtr r128ctx,
 				      r128Vertex *tmp, float sz )
 {
+#if 1
    int vertsize = r128ctx->vertsize;
    CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
    int j;
@@ -260,6 +293,27 @@ static __inline void r128_draw_point( r128ContextPtr r128ctx,
    *(float *)&vb[1] = tmp->v.y - sz;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp->ui[j];
+#else
+
+   int vertsize = r128ctx->vertsize;
+   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, vertsize );
+   int j;
+
+#if defined (USE_X86_ASM)
+   /* GTH: We can safely assume the vertex stride is some number of
+    * dwords, and thus a "rep movsd" is okay.  The vb pointer is
+    * automagically updated with this instruction, so we don't have
+    * to manually take care of incrementing it.
+    */
+   __asm__ __volatile__( "rep ; movsl"
+			 : "=%c" (j)
+			 : "0" (vertsize), "D" ((long)vb), "S" ((long)tmp)
+			 : "memory" );
+#else
+   for ( j = 0 ; j < vertsize ; j++ )
+      vb[j] = tmp->ui[j];
+#endif
+#endif
 }
 
 #endif
