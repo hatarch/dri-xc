@@ -200,6 +200,9 @@ void mgaDDChooseRenderState(GLcontext *ctx)
 	    mmesa->QuadFunc = 0;
 	    mmesa->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
 					 DD_QUAD_SW_RASTERIZE);
+            if (flags & DD_TRI_LIGHT_TWOSIDE) {
+               mmesa->IndirectTriangles |= DD_TRI_LIGHT_TWOSIDE;
+            }
 	}
     }
 }
