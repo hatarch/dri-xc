@@ -1090,7 +1090,29 @@ void radeonFinish( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonFlush( ctx );
-   radeonWaitForIdle( rmesa );
+   if (rmesa->do_irqs) {
+      int fd = rmesa->dri.fd;
+      int ret;
+
+      drmRadeonIrqEmit ie;
+      drmRadeonIrqWait iw;
+
+      ie.irq_seq = &iw.irq_seq;
+
+      LOCK_HARDWARE( rmesa );
+      ret = drmCommandWriteRead( fd, DRM_RADEON_IRQ_EMIT, &ie, sizeof(ie) );
+      if ( ret ) {
+	 fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
+	 exit(1);
+      }
+      UNLOCK_HARDWARE( rmesa );
+
+      ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, &iw, sizeof(iw) );
+      if ( ret ) {
+	 fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
+	 exit(1);
+      }
+   }
 }
 
 
