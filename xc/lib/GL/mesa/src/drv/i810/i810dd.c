@@ -39,6 +39,7 @@
 #include "i810tex.h"
 #include "i810tris.h"
 #include "i810vb.h"
+#include "i810pipeline.h"
 #include "extensions.h"
 #include "vb.h"
 #include "dd.h"
@@ -137,4 +138,6 @@ void i810DDInitDriverFuncs( GLcontext *ctx )
 
    ctx->Driver.Flush          = i810DDFlush;
    ctx->Driver.Finish         = i810DDFinish;
+
+   ctx->Driver.BuildPrecalcPipeline = i810DDBuildPrecalcPipeline;
 }

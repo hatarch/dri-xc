@@ -51,6 +51,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810depth.h"
 #include "i810tris.h"
 #include "i810swap.h"
+#include "i810pipeline.h"
 
 #include "i810_dri.h"
 
@@ -91,32 +92,78 @@ static int count_bits(unsigned int n)
  */
 
 
-GLboolean XMesaInitDriver(__DRIscreenPrivate *driScrnPriv)
+GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
-   i810ScreenPrivate *gsp;
+   i810ScreenPrivate *i810Screen;
+   I810DRIPtr         gDRIPriv = (I810DRIPtr)sPriv->pDevPriv;
 
    /* Allocate the private area */
-   gsp = (i810ScreenPrivate *)Xmalloc(sizeof(i810ScreenPrivate));
-   if (!gsp) return GL_FALSE;
+   i810Screen = (i810ScreenPrivate *)Xmalloc(sizeof(i810ScreenPrivate));
+   if (!i810Screen) return GL_FALSE;
 
-   gsp->driScrnPriv = driScrnPriv;
+   i810Screen->driScrnPriv = sPriv;
+   sPriv->private = (void *)i810Screen;
 
-   driScrnPriv->private = (void *)gsp;
+   i810Screen->regs.handle=gDRIPriv->regs;
+   i810Screen->regs.size=gDRIPriv->regsSize;
+   i810Screen->deviceID=gDRIPriv->deviceID;
+   i810Screen->width=gDRIPriv->width;
+   i810Screen->height=gDRIPriv->height;
+   i810Screen->mem=gDRIPriv->mem;
+   i810Screen->cpp=gDRIPriv->cpp;
+   i810Screen->fbStride=gDRIPriv->fbStride;
+   i810Screen->fbOffset=gDRIPriv->fbOffset;
 
-   if (!i810MapAllRegions(driScrnPriv)) {
-      Xfree(driScrnPriv->private);
+   if (gDRIPriv->bitsPerPixel == 15) 
+      i810Screen->fbFormat = DV_PF_555;
+   else
+      i810Screen->fbFormat = DV_PF_565;
+
+   i810Screen->backOffset=gDRIPriv->backOffset; 
+   i810Screen->depthOffset=gDRIPriv->depthOffset;
+   i810Screen->auxPitch = gDRIPriv->auxPitch;
+   i810Screen->auxPitchBits = gDRIPriv->auxPitchBits;
+   i810Screen->textureOffset=gDRIPriv->textureOffset;
+   i810Screen->textureSize=gDRIPriv->textureSize;
+    
+   if (drmMap(sPriv->fd, 
+	      i810Screen->regs.handle, 
+	      i810Screen->regs.size, 
+	      &i810Screen->regs.map) != 0) 
+   {
+      Xfree(i810Screen);
       return GL_FALSE;
    }
+
+   /* Ditch i810glx in favor of i810Screen?
+    */
+   memset(&i810glx, 0, sizeof(i810glx));
+
+   i810glx.LpRing.mem.Start = gDRIPriv->ringOffset;
+   i810glx.LpRing.mem.Size = gDRIPriv->ringSize;
+   i810glx.LpRing.mem.End = gDRIPriv->ringOffset + gDRIPriv->ringSize;
+   i810glx.LpRing.virtual_start = sPriv->pFB + i810glx.LpRing.mem.Start;
+   i810glx.LpRing.tail_mask = i810glx.LpRing.mem.Size - 1;
+   i810glx.MMIOBase = i810Screen->regs.map;
+   i810glx.texHeap = mmInit( 0, i810Screen->textureSize );
+   i810glx.texVirtual = sPriv->pFB + i810Screen->textureOffset;
+
+   
+   i810DDFastPathInit();
+   i810DDTrifuncInit();
+   i810DDSetupInit();
 
    return GL_TRUE;
 }
 
 /* Accessed by dlsym from dri_mesa_init.c
  */
-void XMesaResetDriver(__DRIscreenPrivate *driScrnPriv)
+void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 {
-   i810UnmapAllRegions(driScrnPriv); /* in i810_init.c */
-   Xfree(driScrnPriv->private);
+   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
+
+   drmUnmap(i810Screen->regs.map, i810Screen->regs.size);
+   Xfree(i810Screen);
 }
 
 /* Accessed by dlsym from dri_mesa_init.c
@@ -187,10 +234,9 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    GLcontext *ctx;
    XMesaContext c;
    i810ContextPtr imesa;
-   __DRIscreenPrivate *driScrnPriv = driContextPriv->driScreenPriv;
-   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)driScrnPriv->private;
+   __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
+   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
    GLcontext *shareCtx = 0;
-   static int onetimeinit = 1;
 
    c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
    if (!c) {
@@ -219,11 +265,11 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
     */
    imesa->display = v->display;
    imesa->hHWContext = driContextPriv->hHWContext;
-   imesa->driFd = driScrnPriv->fd;
-   imesa->driHwLock = &driScrnPriv->pSAREA->lock;
+   imesa->driFd = sPriv->fd;
+   imesa->driHwLock = &sPriv->pSAREA->lock;
 
    imesa->i810Screen = i810Screen;
-   imesa->driScreen = driScrnPriv;
+   imesa->driScreen = sPriv;
    imesa->glBuffer = gl_create_framebuffer(v->gl_visual);
 
    imesa->needClip=1;
@@ -249,7 +295,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    i810DDInitDepthFuncs( ctx );
    i810DDInitDriverFuncs( ctx );
 
-
    ctx->Driver.TriangleCaps = (DD_TRI_CULL|
 			       DD_TRI_LIGHT_TWOSIDE|
 			       DD_TRI_OFFSET);
@@ -271,12 +316,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 				      ctx->NrPipelineStages);
 
    i810DDInitState( imesa );
-
-   if (onetimeinit) {
-      i810DDTrifuncInit();
-      i810DDSetupInit();
-      onetimeinit = 0;
-   }
 
    return c;
 }

@@ -27,9 +27,6 @@
 #include "i810lib.h"
 #include "mm.h"
 
-/* the main initialization of the entire i810 hardware driver */
-GLboolean i810InitGLX( void );
-
 /* a flush command will guarantee that all data added to the dma buffer
 is on its way to the card, and will eventually complete with no more
 intervention.

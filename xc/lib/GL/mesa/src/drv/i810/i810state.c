@@ -532,13 +532,12 @@ static void i810DDPrintDirty( const char *msg, GLuint state )
 }
 
 
-/* Spew the state onto the ringbuffer
+/* Spew the state onto the ringbuffer and/or texture memory.
  */
 void i810EmitHwStateLocked( i810ContextPtr imesa )
 {
-   if ((I810_DEBUG&DEBUG_VERBOSE_API) && imesa->dirty)
+   if (I810_DEBUG & DEBUG_VERBOSE_API)
       i810DDPrintDirty( "i810EmitHwStateLocked", imesa->dirty );
-
 
    if (imesa->dirty & I810_REQUIRE_QUIESCENT) 
       i810glx.c_drawWaits += _I810Sync();

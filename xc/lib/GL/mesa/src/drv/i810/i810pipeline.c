@@ -5,10 +5,9 @@
 #include "i810dd.h"
 #include "i810lib.h"
 #include "i810tris.h"
+#include "i810pipeline.h"
 
 #include "fog.h"
-
-#if 0
 
 static struct gl_pipeline_stage i810_fast_stage = {
    "I810 fast path",
@@ -67,11 +66,6 @@ GLboolean i810DDBuildPrecalcPipeline( GLcontext *ctx )
 }
 
 
-#endif
-
-
-
-
 
 GLuint i810DDRegisterPipelineStages( struct gl_pipeline_stage *out,
 				    const struct gl_pipeline_stage *in,
@@ -82,7 +76,6 @@ GLuint i810DDRegisterPipelineStages( struct gl_pipeline_stage *out,
    for (i = o = 0 ; i < nr ; i++) {
       switch (in[i].ops) {
 
-#if 0
       case PIPE_OP_RAST_SETUP_0:
 	 out[o] = in[i];
 	 out[o].cva_state_change = NEW_LIGHTING|NEW_TEXTURING|NEW_RASTER_OPS;
@@ -97,7 +90,6 @@ GLuint i810DDRegisterPipelineStages( struct gl_pipeline_stage *out,
 	 out[o].run = i810DDDoRasterSetup;
 	 o++;
 	 break;
-#endif
 
 	 /* Completely replace Mesa's fog processing to generate fog
 	  * coordinates instead of messing with colors.

@@ -57,15 +57,13 @@ typedef struct {
 
 /* Unfortunately only have assembly for 16-stride vertices.
  */
-struct i810_vertex_t {
-   union {
-      i810_vertex v;
-      float f[16];
-   } v;
+union i810_vertex_t {
+   i810_vertex v;
+   float f[16];
 };
 
-typedef struct i810_vertex_t i810Vertex;
-typedef struct i810_vertex_t *i810VertexPtr;
+typedef union i810_vertex_t i810Vertex;
+typedef union i810_vertex_t *i810VertexPtr;
 
 struct i810_vertex_buffer_t {
    GLvector1ui clipped_elements;

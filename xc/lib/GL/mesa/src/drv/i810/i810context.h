@@ -64,6 +64,12 @@ typedef struct i810_context_t *i810ContextPtr;
 #define I810_EMIT_CLIPRECT     0x40
 
 
+typedef void (*i810_interp_func)( GLfloat t, 
+				  GLfloat *result,
+				  const GLfloat *in,
+				  const GLfloat *out );
+				 
+
 
 struct i810_context_t {
    GLint refcount;
@@ -89,7 +95,7 @@ struct i810_context_t {
    GLuint setupindex;
    GLuint renderindex;
    GLuint using_fast_path;
-/*     gl_vertex_interp_func interp; */
+   i810_interp_func interp;
 
    /* Shortcircuit some state changes.
     */

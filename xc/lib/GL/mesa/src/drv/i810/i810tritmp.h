@@ -5,16 +5,16 @@ static __inline__ void TAG(triangle)( GLcontext *ctx, GLuint e0,
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    struct vertex_buffer *VB = ctx->VB;
    i810VertexPtr i810VB = I810_DRIVER_DATA(VB)->verts;
-   const i810_vertex *v0 = &i810VB[e0].v.v;  
-   const i810_vertex *v1 = &i810VB[e1].v.v;  
-   const i810_vertex *v2 = &i810VB[e2].v.v;  
+   const i810_vertex *v0 = &i810VB[e0].v;  
+   const i810_vertex *v1 = &i810VB[e1].v;  
+   const i810_vertex *v2 = &i810VB[e2].v;  
 
 #if (IND & I810_OFFSET_BIT)
    GLfloat offset = ctx->Polygon.OffsetUnits * 1.0/0x10000;
 #endif
 
 #if (IND & (I810_FLAT_BIT|I810_TWOSIDE_BIT))
-   int c0 = *(int *)&i810VB[pv].v.v.color; 
+   int c0 = *(int *)&i810VB[pv].v.color; 
    int c1 = c0;
    int c2 = c0;
 #endif
@@ -116,13 +116,13 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    i810VertexPtr i810VB = I810_DRIVER_DATA(ctx->VB)->verts;
-   i810_vertex tmp0 = i810VB[v0].v.v;
-   i810_vertex tmp1 = i810VB[v1].v.v;
+   i810_vertex tmp0 = i810VB[v0].v;
+   i810_vertex tmp1 = i810VB[v1].v;
    float width = ctx->Line.Width;
 
    if (IND & I810_FLAT_BIT) {
       *(int *)&tmp1.color = *(int *)&tmp0.color = 
-	 *(int *)&i810VB[pv].v.v.color;
+	 *(int *)&i810VB[pv].v.color;
    }
 
    BEGIN_CLIP_LOOP(imesa)
@@ -146,7 +146,7 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    BEGIN_CLIP_LOOP(imesa)
       for(i=first;i<=last;i++) {
 	 if(VB->ClipMask[i]==0) {
-	    i810_vertex *tmp = &i810VB[i].v.v;
+	    i810_vertex *tmp = &i810VB[i].v;
 	    i810_draw_point( tmp, sz );
 	 }
       }

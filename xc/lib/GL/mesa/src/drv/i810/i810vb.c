@@ -36,35 +36,35 @@
 
 
 #define TEX0 {					\
-  v->v.v.tu0 = tc0[i][0];			\
-  v->v.v.tv0 = tc0[i][1];			\
+  v->v.tu0 = tc0[i][0];			\
+  v->v.tv0 = tc0[i][1];			\
 }
 
 #define TEX1 {					\
-  v->v.v.tu1 = tc1[i][0];			\
-  v->v.v.tv1 = tc1[i][1];			\
+  v->v.tu1 = tc1[i][0];			\
+  v->v.tv1 = tc1[i][1];			\
 }
 
 /* Doesn't seem to work very well (golly).
  */
 #define SPC {					\
   GLubyte *spec = &(VB->Spec[0][i][0]);		\
-  v->v.v.specular.red = spec[0];		\
-  v->v.v.specular.green = spec[1];		\
-  v->v.v.specular.blue = spec[2];		\
+  v->v.specular.red = spec[0];		\
+  v->v.specular.green = spec[1];		\
+  v->v.specular.blue = spec[2];		\
 }
 
 #define FOG {					\
   GLubyte *spec = &(VB->Spec[0][i][0]);		\
-  v->v.v.specular.alpha = spec[3];		\
+  v->v.specular.alpha = spec[3];		\
 }
 
 #define COL {					\
   GLubyte *col = &(VB->Color[0]->data[i][0]);	\
-  v->v.v.color.blue  = col[2];		\
-  v->v.v.color.green = col[1];		\
-  v->v.v.color.red   = col[0];		\
-  v->v.v.color.alpha = col[3];		\
+  v->v.color.blue  = col[2];		\
+  v->v.color.green = col[1];		\
+  v->v.color.red   = col[0];		\
+  v->v.color.alpha = col[3];		\
 }
 
 /* The vertex formats we have don't seem to support projective texturing
@@ -79,19 +79,19 @@
      imesa->setupdone &= ~I810_WIN_BIT;		\
      for (i=start; i < end; i++, v++)	{		\
         float oow = 1.0 / tc[i][3];			\
-	v->v.v.oow *= tc[i][3];				\
-	v->v.v.tu0 *= oow;				\
-	v->v.v.tv0 *= oow;				\
+	v->v.oow *= tc[i][3];				\
+	v->v.tu0 *= oow;				\
+	v->v.tv0 *= oow;				\
      }							\
   }
 
 
 #define COORD					\
       GLfloat *win = VB->Win.data[i];		\
-      v->v.v.x =                 win[0];	\
-      v->v.v.y =    i810height - win[1];	\
-      v->v.v.z = (1.0/0x10000) * win[2];	\
-      v->v.v.oow =               win[3]; 
+      v->v.x =                 win[0];	\
+      v->v.y =    i810height - win[1];	\
+      v->v.z = (1.0/0x10000) * win[2];	\
+      v->v.oow =               win[3]; 
 
 
 
@@ -335,7 +335,7 @@ void i810DDPartialRasterSetup( struct vertex_buffer *VB )
    ind &= imesa->setupindex;
    imesa->setupdone |= ind;
 
-   i810PrintSetupFlags("xsmesa: partial setup function", ind);
+   if (0) i810PrintSetupFlags("xsmesa: partial setup function", ind);
 
    if (ind) 
       setup_func[ind&~I810_ALPHA_BIT]( VB, VB->Start, VB->Count );   
@@ -405,7 +405,7 @@ void i810DDRegisterVB( struct vertex_buffer *VB )
 
    mvb = (i810VertexBufferPtr)calloc( 1, sizeof(*mvb) );
 
-   mvb->size = VB->Size * 1;
+   mvb->size = VB->Size * 2;
    mvb->vert_store = malloc( sizeof(i810Vertex) * mvb->size + 31);
    if (!mvb->vert_store) {
       fprintf(stderr, "i810-glx: out of memory !\n");

@@ -127,7 +127,6 @@ void i810DmaFinish( void ) {
 	if ( i810Ctx && i810Ctx->CurrentTexObj[1] ) 
 		i810Ctx->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
 #else
-	fprintf(stderr, "i810DmaFinish\n");
 	_I810Sync();
 #endif
 }
