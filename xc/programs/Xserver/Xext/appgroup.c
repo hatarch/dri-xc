@@ -1,3 +1,4 @@
+/* $XFree86: xc/programs/Xserver/Xext/appgroup.c,v 1.3 2000/08/11 23:59:47 dawes Exp $ */
 /*
 Copyright 1996, 1998  The Open Group
 
@@ -559,7 +560,7 @@ int ProcXagCreateAssoc (client)
     if (stuff->window_type != XagWindowTypeX11)
 #endif
 	return BadMatch;
-#ifdef WIN32 /* and Mac, etc */
+#if defined(WIN32) || defined(__CYGWIN__) /* and Mac, etc */
     if (!LocalClient (client))
 	return BadAccess;
 #endif

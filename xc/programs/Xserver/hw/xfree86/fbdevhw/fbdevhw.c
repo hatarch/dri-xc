@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/fbdevhw/fbdevhw.c,v 1.15 2000/07/01 01:40:46 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/fbdevhw/fbdevhw.c,v 1.18 2000/08/11 23:33:50 dawes Exp $ */
 
 /* all driver need this */
 #include "xf86.h"
@@ -15,6 +15,12 @@
 #include "fbpriv.h"
 
 #include "asm/page.h"	/* #define for PAGE_* */
+
+#ifdef DPMSExtension
+#include "globals.h"
+#define DPMS_SERVER
+#include "extensions/dpms.h"
+#endif
 
 #define DEBUG 0
 
@@ -751,3 +757,32 @@ fbdevHWLeaveVT(int scrnIndex, int flags)
 	fbdevHWRestore(pScrn);
 }
 
+void
+fbdevHWDPMSSet(ScrnInfoPtr pScrn, int mode, int flags)
+{
+#ifdef DPMSExtension
+	fbdevHWPtr fPtr = FBDEVHWPTR(pScrn);
+	int fbmode;
+
+	if (!pScrn->vtSema)
+		return;
+
+	switch (mode) {
+		case DPMSModeOn:
+			fbmode = 0;
+			break;
+		case DPMSModeStandby:
+			fbmode = 2;
+			break;
+		case DPMSModeSuspend:
+			fbmode = 3;
+			break;
+		case DPMSModeOff:
+			fbmode = 4;
+			break;
+	}
+
+	if (-1 == ioctl(fPtr->fd, FBIOBLANK, fbmode))
+		perror("ioctl FBIOBLANK");
+#endif    /* DPMSExtension */
+}

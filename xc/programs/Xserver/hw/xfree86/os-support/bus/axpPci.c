@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/axpPci.c,v 1.7 1999/12/03 19:17:40 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/axpPci.c,v 1.8 2000/08/04 16:13:40 eich Exp $ */
 /*
  * Copyright 1998 by Concurrent Computer Corporation
  *
@@ -101,8 +101,14 @@ axpPciCfgRead(PCITAG tag, int off)
 	CARD32 val = 0xffffffff;
 
 	bus = PCI_BUS_FROM_TAG(tag);
+	/*
+	 * Workaround for kernel bug
+	 * triggered when probing for PCI devices
+	 */
+	if (bus >= pciNumBuses)
+	    return (val);
 	dfn = PCI_DFN_FROM_TAG(tag);
-	
+
 	syscall(__NR_pciconfig_read, bus, dfn, off, 4, &val);
 	return(val);
 }

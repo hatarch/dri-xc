@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/config.h,v 1.4 2000/05/18 16:29:59 dawes Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/config.h,v 1.5 2000/08/04 16:13:44 eich Exp $
  */
 
 #include <X11/IntrinsicP.h>
@@ -187,6 +187,9 @@ extern Widget ident_widget;
 extern char *ident_string;
 extern XF86ConfigPtr XF86Config;
 extern char *XF86Config_path;
+extern char *XF86Module_path;
+extern char *XF86Font_path;
+extern char *XF86RGB_path;
 extern char *XFree86Dir;
 extern xf86cfgComputer computer;
 extern Atom wm_delete_window;

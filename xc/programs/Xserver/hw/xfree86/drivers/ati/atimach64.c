@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimach64.c,v 1.21 2000/06/19 15:00:56 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimach64.c,v 1.23 2000/08/04 21:07:14 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -47,114 +47,15 @@
 #include "ati.h"
 #include "atibus.h"
 #include "atichip.h"
-#include "atiio.h"
 #include "atimach64.h"
+#include "atimach64io.h"
+
 #include "miline.h"
 
-#define DPMS_SERVER
+#ifndef DPMS_SERVER
+# define DPMS_SERVER
+#endif
 #include "extensions/dpms.h"
-
-/*
- * Note:  Only 32-bit MMIO is needed here.
- */
-
-#define inm(_Register)                                        \
-    MMIO_IN32(pATI->pBlock[GetBits(_Register, BLOCK_SELECT)], \
-              (_Register) & MM_IO_SELECT)
-
-/*
- * ATIMach64PollEngineStatus --
- *
- * This function refreshes the driver's view of the draw engine's status.
- */
-static void
-ATIMach64PollEngineStatus
-(
-    ATIPtr pATI
-)
-{
-    CARD32 IOValue;
-    int    Count;
-
-    if (pATI->Chip < ATI_CHIP_264VTB)
-    {
-        /*
-         * TODO:  Deal with locked engines.
-         */
-        IOValue = inm(FIFO_STAT);
-        pATI->EngineIsLocked = GetBits(IOValue, FIFO_ERR);
-
-        /*
-         * The following counts the number of bits in FIFO_STAT_BITS, and is
-         * derived from miSetVisualTypes() (formerly cfbSetVisualTypes()).
-         */
-        IOValue = GetBits(IOValue, FIFO_STAT_BITS);
-        Count = (IOValue >> 1) & 0x36DBU;
-        Count = IOValue - Count - ((Count >> 1) & 0x36DBU);
-        Count = ((Count + (Count >> 3)) & 0x71C7U) % 0x3FU;
-        Count = pATI->nFIFOEntries - Count;
-        if (Count > pATI->nAvailableFIFOEntries)
-            pATI->nAvailableFIFOEntries = Count;
-
-        /*
-         * If the command FIFO is non-empty, then the engine isn't idle.
-         */
-        if (pATI->nAvailableFIFOEntries < pATI->nFIFOEntries)
-        {
-            pATI->EngineIsBusy = TRUE;
-            return;
-        }
-    }
-
-    IOValue = inm(GUI_STAT);
-    pATI->EngineIsBusy = GetBits(IOValue, GUI_ACTIVE);
-    Count = GetBits(IOValue, GUI_FIFO);
-    if (Count > pATI->nAvailableFIFOEntries)
-        pATI->nAvailableFIFOEntries = Count;
-}
-
-/*
- * MMIO cache definitions.
- */
-#define CacheByte(___Register) pATI->MMIOCached[CacheSlotOf(___Register) >> 3]
-#define CacheBit(___Register)  (0x80U >> (CacheSlotOf(___Register) & 0x07U))
-
-#define RegisterIsCached(__Register) \
-    (CacheByte(__Register) & CacheBit(__Register))
-#define CacheRegister(__Register) \
-    CacheByte(__Register) |= CacheBit(__Register)
-#define UncacheRegister(__Register) \
-    CacheByte(__Register) &= ~CacheBit(__Register)
-
-#define CacheSlot(__Register)  pATI->MMIOCache[CacheSlotOf(__Register)]
-
-/* This would be quite a bit slower as a function */
-#define outm(_Register, _Value)                                        \
-    do                                                                 \
-    {                                                                  \
-        CARD32 _IOValue = (_Value);                                    \
-                                                                       \
-        if (!RegisterIsCached(_Register) ||                            \
-            (_IOValue != CacheSlot(_Register)))                        \
-        {                                                              \
-            while (!pATI->nAvailableFIFOEntries--)                     \
-                ATIMach64PollEngineStatus(pATI);                       \
-            MMIO_OUT32(pATI->pBlock[GetBits(_Register, BLOCK_SELECT)], \
-                (_Register) & MM_IO_SELECT, _IOValue);                 \
-            CacheSlot(_Register) = _IOValue;                           \
-            pATI->EngineIsBusy = TRUE;                                 \
-        }                                                              \
-    } while (0)
-
-/* This is no longer as critical, especially for _n == 1 */
-#define ATIMach64WaitForFIFO(_n)                               \
-    while ((pATI->nAvailableFIFOEntries < (_n)) &&             \
-           (pATI->nAvailableFIFOEntries < pATI->nFIFOEntries)) \
-        ATIMach64PollEngineStatus(pATI)
-
-#define ATIMach64WaitForIdle()          \
-    while (pATI->EngineIsBusy)          \
-        ATIMach64PollEngineStatus(pATI)
 
 /*
  * X-to-Mach64 mix translation table.
@@ -196,12 +97,19 @@ ATIMach64PreInit
     CARD32 bus_cntl, config_cntl;
     int    tmp;
 
+#ifndef AVOID_CPIO
+
     if (pATI->depth <= 4)
         pATIHW->crtc_off_pitch = SetBits(pATI->displayWidth >> 4, CRTC_PITCH);
     else
-        pATIHW->crtc_off_pitch = SetBits(pATI->displayWidth >> 3, CRTC_PITCH);
 
-    bus_cntl = inl(pATI->CPIO_BUS_CNTL);
+#endif /* AVOID_CPIO */
+
+    {
+        pATIHW->crtc_off_pitch = SetBits(pATI->displayWidth >> 3, CRTC_PITCH);
+    }
+
+    bus_cntl = inr(BUS_CNTL);
     pATIHW->bus_cntl = (bus_cntl & ~BUS_HOST_ERR_INT_EN) | BUS_HOST_ERR_INT;
     if (pATI->Chip < ATI_CHIP_264VTB)
     {
@@ -213,26 +121,42 @@ ATIMach64PreInit
     if (pATI->Chip >= ATI_CHIP_264VT)
         pATIHW->bus_cntl |= BUS_EXT_REG_EN;     /* Enable Block 1 */
 
-    pATIHW->mem_vga_wp_sel =
-        /* SetBits(0, MEM_VGA_WPS0) | */
+#ifdef AVOID_CPIO
+
+    pATIHW->mem_vga_wp_sel = SetBits(0, MEM_VGA_WPS0) |
+        SetBits(1, MEM_VGA_WPS1);
+    pATIHW->mem_vga_rp_sel = SetBits(0, MEM_VGA_RPS0) |
+        SetBits(1, MEM_VGA_RPS1);
+
+#else /* AVOID_CPIO */
+
+    pATIHW->mem_vga_wp_sel = SetBits(0, MEM_VGA_WPS0) | 
         SetBits(pATIHW->nPlane, MEM_VGA_WPS1);
-    pATIHW->mem_vga_rp_sel =
-        /* SetBits(0, MEM_VGA_RPS0) | */
+    pATIHW->mem_vga_rp_sel = SetBits(0, MEM_VGA_RPS0) |
         SetBits(pATIHW->nPlane, MEM_VGA_RPS1);
 
-    pATIHW->dac_cntl = inl(pATI->CPIO_DAC_CNTL) &
+#endif /* AVOID_CPIO */
+
+    pATIHW->dac_cntl = inr(DAC_CNTL) &
         ~(DAC1_CLK_SEL | DAC_PALETTE_ACCESS_CNTL | DAC_8BIT_EN);
     if ((pATI->depth > 8) || (pScreenInfo->rgbBits == 8))
         pATIHW->dac_cntl |= DAC_8BIT_EN;
 
-    pATIHW->config_cntl = config_cntl = inl(pATI->CPIO_CONFIG_CNTL);
+    pATIHW->config_cntl = config_cntl = inr(CONFIG_CNTL);
+
+#ifndef AVOID_CPIO
+
     if (pATI->UseSmallApertures)
         pATIHW->config_cntl |= CFG_MEM_VGA_AP_EN;
     else
+
+#endif /* AVOID_CPIO */
+
+    {
         pATIHW->config_cntl &= ~CFG_MEM_VGA_AP_EN;
-    if (pATI->LinearBase &&
-        ((pATI->Chip < ATI_CHIP_264CT) ||
-         ((pATI->BusType != ATI_BUS_PCI) && (pATI->BusType != ATI_BUS_AGP))))
+    }
+
+    if (pATI->LinearBase && (pATI->Chip < ATI_CHIP_264CT))
     {
         /* Replace linear aperture size and address */
         pATIHW->config_cntl &= ~(CFG_MEM_AP_LOC | CFG_MEM_AP_SIZE);
@@ -247,8 +171,8 @@ ATIMach64PreInit
     if (pATI->OptionAccel)
     {
         /* Ensure apertures are enabled */
-        outl(pATI->CPIO_BUS_CNTL, pATIHW->bus_cntl);
-        outl(pATI->CPIO_CONFIG_CNTL, pATIHW->config_cntl);
+        outr(BUS_CNTL, pATIHW->bus_cntl);
+        outr(CONFIG_CNTL, pATIHW->config_cntl);
 
         /*
          * When possible, max out command FIFO size.
@@ -283,7 +207,7 @@ ATIMach64PreInit
         {
             case 8:
                 pATIHW->dp_chain_mask = DP_CHAIN_8BPP;
-                pATIHW->dp_pix_width = /* DP_BYTE_PIX_ORDER | */
+                pATIHW->dp_pix_width = DP_BYTE_PIX_ORDER |
                     SetBits(PIX_WIDTH_8BPP, DP_DST_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_8BPP, DP_SRC_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_1BPP, DP_HOST_PIX_WIDTH);
@@ -291,7 +215,7 @@ ATIMach64PreInit
 
             case 15:
                 pATIHW->dp_chain_mask = DP_CHAIN_15BPP_1555;
-                pATIHW->dp_pix_width = /* DP_BYTE_PIX_ORDER | */
+                pATIHW->dp_pix_width = DP_BYTE_PIX_ORDER |
                     SetBits(PIX_WIDTH_15BPP, DP_DST_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_15BPP, DP_SRC_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_1BPP, DP_HOST_PIX_WIDTH);
@@ -299,7 +223,7 @@ ATIMach64PreInit
 
             case 16:
                 pATIHW->dp_chain_mask = DP_CHAIN_16BPP_565;
-                pATIHW->dp_pix_width = /* DP_BYTE_PIX_ORDER | */
+                pATIHW->dp_pix_width = DP_BYTE_PIX_ORDER |
                     SetBits(PIX_WIDTH_16BPP, DP_DST_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_16BPP, DP_SRC_PIX_WIDTH) |
                     SetBits(PIX_WIDTH_1BPP, DP_HOST_PIX_WIDTH);
@@ -309,7 +233,7 @@ ATIMach64PreInit
                 if (pATI->bitsPerPixel == 24)
                 {
                     pATIHW->dp_chain_mask = DP_CHAIN_24BPP_888;
-                    pATIHW->dp_pix_width = /* DP_BYTE_PIX_ORDER | */
+                    pATIHW->dp_pix_width = DP_BYTE_PIX_ORDER |
                         SetBits(PIX_WIDTH_8BPP, DP_DST_PIX_WIDTH) |
                         SetBits(PIX_WIDTH_8BPP, DP_SRC_PIX_WIDTH) |
                         SetBits(PIX_WIDTH_1BPP, DP_HOST_PIX_WIDTH);
@@ -317,7 +241,7 @@ ATIMach64PreInit
                 else
                 {
                     pATIHW->dp_chain_mask = DP_CHAIN_32BPP_8888;
-                    pATIHW->dp_pix_width = /* DP_BYTE_PIX_ORDER | */
+                    pATIHW->dp_pix_width = DP_BYTE_PIX_ORDER |
                         SetBits(PIX_WIDTH_32BPP, DP_DST_PIX_WIDTH) |
                         SetBits(PIX_WIDTH_32BPP, DP_SRC_PIX_WIDTH) |
                         SetBits(PIX_WIDTH_1BPP, DP_HOST_PIX_WIDTH);
@@ -337,8 +261,8 @@ ATIMach64PreInit
         pATIHW->clr_cmp_msk = (CARD32)(-1);
 
         /* Restore aperture enablement */
-        outl(pATI->CPIO_BUS_CNTL, bus_cntl);
-        outl(pATI->CPIO_CONFIG_CNTL, config_cntl);
+        outr(BUS_CNTL, bus_cntl);
+        outr(CONFIG_CNTL, config_cntl);
     }
 }
 
@@ -355,38 +279,38 @@ ATIMach64Save
     ATIHWPtr    pATIHW
 )
 {
-    pATIHW->crtc_h_total_disp = inl(pATI->CPIO_CRTC_H_TOTAL_DISP);
-    pATIHW->crtc_h_sync_strt_wid = inl(pATI->CPIO_CRTC_H_SYNC_STRT_WID);
-    pATIHW->crtc_v_total_disp = inl(pATI->CPIO_CRTC_V_TOTAL_DISP);
-    pATIHW->crtc_v_sync_strt_wid = inl(pATI->CPIO_CRTC_V_SYNC_STRT_WID);
+    pATIHW->crtc_h_total_disp = inr(CRTC_H_TOTAL_DISP);
+    pATIHW->crtc_h_sync_strt_wid = inr(CRTC_H_SYNC_STRT_WID);
+    pATIHW->crtc_v_total_disp = inr(CRTC_V_TOTAL_DISP);
+    pATIHW->crtc_v_sync_strt_wid = inr(CRTC_V_SYNC_STRT_WID);
 
-    pATIHW->crtc_off_pitch = inl(pATI->CPIO_CRTC_OFF_PITCH);
+    pATIHW->crtc_off_pitch = inr(CRTC_OFF_PITCH);
 
-    pATIHW->crtc_gen_cntl = inl(pATI->CPIO_CRTC_GEN_CNTL);
+    pATIHW->crtc_gen_cntl = inr(CRTC_GEN_CNTL);
 
-    pATIHW->ovr_clr = inl(pATI->CPIO_OVR_CLR);
-    pATIHW->ovr_wid_left_right = inl(pATI->CPIO_OVR_WID_LEFT_RIGHT);
-    pATIHW->ovr_wid_top_bottom = inl(pATI->CPIO_OVR_WID_TOP_BOTTOM);
+    pATIHW->ovr_clr = inr(OVR_CLR);
+    pATIHW->ovr_wid_left_right = inr(OVR_WID_LEFT_RIGHT);
+    pATIHW->ovr_wid_top_bottom = inr(OVR_WID_TOP_BOTTOM);
 
-    pATIHW->clock_cntl = inl(pATI->CPIO_CLOCK_CNTL);
+    pATIHW->clock_cntl = inr(CLOCK_CNTL);
 
-    pATIHW->bus_cntl = inl(pATI->CPIO_BUS_CNTL);
+    pATIHW->bus_cntl = inr(BUS_CNTL);
 
-    pATIHW->mem_vga_wp_sel = inl(pATI->CPIO_MEM_VGA_WP_SEL);
-    pATIHW->mem_vga_rp_sel = inl(pATI->CPIO_MEM_VGA_RP_SEL);
+    pATIHW->mem_vga_wp_sel = inr(MEM_VGA_WP_SEL);
+    pATIHW->mem_vga_rp_sel = inr(MEM_VGA_RP_SEL);
 
-    pATIHW->dac_cntl = inl(pATI->CPIO_DAC_CNTL);
+    pATIHW->dac_cntl = inr(DAC_CNTL);
 
-    pATIHW->config_cntl = inl(pATI->CPIO_CONFIG_CNTL);
+    pATIHW->config_cntl = inr(CONFIG_CNTL);
 
     /* Save draw engine state */
     if (pATI->OptionAccel && (pATIHW == &pATI->OldHW))
     {
         /* Ensure apertures are enabled */
-        outl(pATI->CPIO_BUS_CNTL, pATI->NewHW.bus_cntl);
-        outl(pATI->CPIO_CONFIG_CNTL, pATI->NewHW.config_cntl);
+        outr(BUS_CNTL, pATI->NewHW.bus_cntl);
+        outr(CONFIG_CNTL, pATI->NewHW.config_cntl);
 
-        ATIMach64WaitForIdle();
+        ATIMach64WaitForIdle(pATI);
 
         /* Save FIFO size */
         if (pATI->Chip >= ATI_CHIP_264VT4)
@@ -423,10 +347,10 @@ ATIMach64Save
         pATIHW->pat_cntl = inm(PAT_CNTL);
 
         /* Save scissor registers */
-        pATIHW->sc_left = inm(SC_LEFT);
-        pATIHW->sc_right = inm(SC_RIGHT);
-        pATIHW->sc_top = inm(SC_TOP);
-        pATIHW->sc_bottom = inm(SC_BOTTOM);
+        pATIHW->sc_left = pATI->sc_left = inm(SC_LEFT);
+        pATIHW->sc_right = pATI->sc_right = inm(SC_RIGHT);
+        pATIHW->sc_top = pATI->sc_top = inm(SC_TOP);
+        pATIHW->sc_bottom = pATI->sc_bottom = inm(SC_BOTTOM);
 
         /* Save data path registers */
         pATIHW->dp_bkgd_clr = inm(DP_BKGD_CLR);
@@ -446,8 +370,8 @@ ATIMach64Save
         pATIHW->context_mask = inm(CONTEXT_MASK);
 
         /* Restore aperture enablement */
-        outl(pATI->CPIO_BUS_CNTL, pATIHW->bus_cntl);
-        outl(pATI->CPIO_CONFIG_CNTL, pATIHW->config_cntl);
+        outr(BUS_CNTL, pATIHW->bus_cntl);
+        outr(CONFIG_CNTL, pATIHW->config_cntl);
     }
 }
 
@@ -565,7 +489,7 @@ ATIMach64Calculate
     if (pMode->Flags & V_NVSYNC)
         pATIHW->crtc_v_sync_strt_wid |= CRTC_V_SYNC_POL;
 
-    pATIHW->crtc_gen_cntl = inl(pATI->CPIO_CRTC_GEN_CNTL) &
+    pATIHW->crtc_gen_cntl = inr(CRTC_GEN_CNTL) &
         ~(CRTC_DBL_SCAN_EN | CRTC_INTERLACE_EN |
           CRTC_HSYNC_DIS | CRTC_VSYNC_DIS | CRTC_CSYNC_EN |
           CRTC_PIX_BY_2_EN | CRTC_DISPLAY_DIS | CRTC_VGA_XOVERSCAN |
@@ -578,21 +502,31 @@ ATIMach64Calculate
         CRTC_EXT_DISP_EN | CRTC_EN | CRTC_VGA_LINEAR | CRTC_CNT_EN;
     switch (pATI->depth)
     {
+
+#ifndef AVOID_CPIO
+
         case 1:
             pATIHW->crtc_gen_cntl |= SetBits(PIX_WIDTH_1BPP, CRTC_PIX_WIDTH);
             break;
+
         case 4:
             pATIHW->crtc_gen_cntl |= SetBits(PIX_WIDTH_4BPP, CRTC_PIX_WIDTH);
             break;
+
+#endif /* AVOID_CPIO */
+
         case 8:
             pATIHW->crtc_gen_cntl |= SetBits(PIX_WIDTH_8BPP, CRTC_PIX_WIDTH);
             break;
+
         case 15:
             pATIHW->crtc_gen_cntl |= SetBits(PIX_WIDTH_15BPP, CRTC_PIX_WIDTH);
             break;
+
         case 16:
             pATIHW->crtc_gen_cntl |= SetBits(PIX_WIDTH_16BPP, CRTC_PIX_WIDTH);
             break;
+
         case 24:
             if (pATI->bitsPerPixel == 24)
             {
@@ -603,9 +537,11 @@ ATIMach64Calculate
             if (pATI->bitsPerPixel != 32)
                 break;
             /* Fall through */
+
         case 32:
             pATIHW->crtc_gen_cntl |= SetBits(PIX_WIDTH_32BPP, CRTC_PIX_WIDTH);
             break;
+
         default:
             break;
     }
@@ -633,30 +569,30 @@ ATIMach64Set
 )
 {
     /* First, turn off the display */
-    outl(pATI->CPIO_CRTC_GEN_CNTL, pATIHW->crtc_gen_cntl & ~CRTC_EN);
+    outr(CRTC_GEN_CNTL, pATIHW->crtc_gen_cntl & ~CRTC_EN);
 
     if ((pATIHW->FeedbackDivider > 0) &&
         (pATI->ProgrammableClock != ATI_CLOCK_NONE))
         ATIClockSet(pATI, pATIHW);              /* Programme clock */
 
     /* Load Mach64 CRTC registers */
-    outl(pATI->CPIO_CRTC_H_TOTAL_DISP, pATIHW->crtc_h_total_disp);
-    outl(pATI->CPIO_CRTC_H_SYNC_STRT_WID, pATIHW->crtc_h_sync_strt_wid);
-    outl(pATI->CPIO_CRTC_V_TOTAL_DISP, pATIHW->crtc_v_total_disp);
-    outl(pATI->CPIO_CRTC_V_SYNC_STRT_WID, pATIHW->crtc_v_sync_strt_wid);
+    outr(CRTC_H_TOTAL_DISP, pATIHW->crtc_h_total_disp);
+    outr(CRTC_H_SYNC_STRT_WID, pATIHW->crtc_h_sync_strt_wid);
+    outr(CRTC_V_TOTAL_DISP, pATIHW->crtc_v_total_disp);
+    outr(CRTC_V_SYNC_STRT_WID, pATIHW->crtc_v_sync_strt_wid);
 
-    outl(pATI->CPIO_CRTC_OFF_PITCH, pATIHW->crtc_off_pitch);
+    outr(CRTC_OFF_PITCH, pATIHW->crtc_off_pitch);
 
     /* Set pixel clock */
-    outl(pATI->CPIO_CLOCK_CNTL, pATIHW->clock_cntl | CLOCK_STROBE);
+    outr(CLOCK_CNTL, pATIHW->clock_cntl | CLOCK_STROBE);
 
     /* Load overscan registers */
-    outl(pATI->CPIO_OVR_CLR, pATIHW->ovr_clr);
-    outl(pATI->CPIO_OVR_WID_LEFT_RIGHT, pATIHW->ovr_wid_left_right);
-    outl(pATI->CPIO_OVR_WID_TOP_BOTTOM, pATIHW->ovr_wid_top_bottom);
+    outr(OVR_CLR, pATIHW->ovr_clr);
+    outr(OVR_WID_LEFT_RIGHT, pATIHW->ovr_wid_left_right);
+    outr(OVR_WID_TOP_BOTTOM, pATIHW->ovr_wid_top_bottom);
 
     /* Finalise CRTC setup and turn on the screen */
-    outl(pATI->CPIO_CRTC_GEN_CNTL, pATIHW->crtc_gen_cntl);
+    outr(CRTC_GEN_CNTL, pATIHW->crtc_gen_cntl);
 
     /* Load draw engine */
     if (pATI->OptionAccel)
@@ -665,11 +601,11 @@ ATIMach64Set
         (void)memset(pATI->MMIOCached, 0, SizeOf(pATI->MMIOCached));
 
         /* Ensure apertures are enabled */
-        outl(pATI->CPIO_BUS_CNTL, pATI->NewHW.bus_cntl);
-        outl(pATI->CPIO_CONFIG_CNTL, pATI->NewHW.config_cntl);
+        outr(BUS_CNTL, pATI->NewHW.bus_cntl);
+        outr(CONFIG_CNTL, pATI->NewHW.config_cntl);
 
         pATI->EngineIsBusy = TRUE;      /* Force engine poll */
-        ATIMach64WaitForIdle();
+        ATIMach64WaitForIdle(pATI);
 
         /* Load FIFO size */
         if (pATI->Chip >= ATI_CHIP_264VT4)
@@ -683,65 +619,77 @@ ATIMach64Set
         pATI->nFIFOEntries = pATI->nAvailableFIFOEntries;
 
         /* Load destination registers */
-        ATIMach64WaitForFIFO(7);
-        outm(DST_OFF_PITCH, pATIHW->dst_off_pitch);
-        outm(DST_Y_X, SetWord(pATIHW->dst_x, 1) | SetWord(pATIHW->dst_y, 0));
-        outm(DST_HEIGHT, pATIHW->dst_height);
-        outm(DST_BRES_ERR, pATIHW->dst_bres_err);
-        outm(DST_BRES_INC, pATIHW->dst_bres_inc);
-        outm(DST_BRES_DEC, pATIHW->dst_bres_dec);
-        outm(DST_CNTL, pATIHW->dst_cntl);
+        ATIMach64WaitForFIFO(pATI, 7);
+        outf(DST_OFF_PITCH, pATIHW->dst_off_pitch);
+        outf(DST_Y_X, SetWord(pATIHW->dst_x, 1) | SetWord(pATIHW->dst_y, 0));
+        outf(DST_HEIGHT, pATIHW->dst_height);
+        outf(DST_BRES_ERR, pATIHW->dst_bres_err);
+        outf(DST_BRES_INC, pATIHW->dst_bres_inc);
+        outf(DST_BRES_DEC, pATIHW->dst_bres_dec);
+        outf(DST_CNTL, pATIHW->dst_cntl);
 
         /* Load source registers */
-        ATIMach64WaitForFIFO(6);
-        outm(SRC_OFF_PITCH, pATIHW->src_off_pitch);
-        outm(SRC_Y_X, SetWord(pATIHW->src_x, 1) | SetWord(pATIHW->src_y, 0));
-        outm(SRC_HEIGHT1_WIDTH1,
+        ATIMach64WaitForFIFO(pATI, 6);
+        outf(SRC_OFF_PITCH, pATIHW->src_off_pitch);
+        outf(SRC_Y_X, SetWord(pATIHW->src_x, 1) | SetWord(pATIHW->src_y, 0));
+        outf(SRC_HEIGHT1_WIDTH1,
             SetWord(pATIHW->src_width1, 1) | SetWord(pATIHW->src_height1, 0));
-        outm(SRC_Y_X_START,
+        outf(SRC_Y_X_START,
             SetWord(pATIHW->src_x_start, 1) | SetWord(pATIHW->src_y_start, 0));
-        outm(SRC_HEIGHT2_WIDTH2,
+        outf(SRC_HEIGHT2_WIDTH2,
             SetWord(pATIHW->src_width2, 1) | SetWord(pATIHW->src_height2, 0));
-        outm(SRC_CNTL, pATIHW->src_cntl);
+        outf(SRC_CNTL, pATIHW->src_cntl);
 
         /* Load host data register */
-        ATIMach64WaitForFIFO(1);
-        outm(HOST_CNTL, pATIHW->host_cntl);
+        ATIMach64WaitForFIFO(pATI, 1);
+        outf(HOST_CNTL, pATIHW->host_cntl);
+
+        /* Set host transfer window address and size clamp */
+        pATI->pHOST_DATA =
+            (CARD8 *)pATI->pBlock[GetBits(HOST_DATA_0, BLOCK_SELECT)] +
+            (HOST_DATA_0 & MM_IO_SELECT);
+        pATI->nHostFIFOEntries = pATI->nFIFOEntries >> 1;
+        if (pATI->nHostFIFOEntries > 16)
+            pATI->nHostFIFOEntries = 16;
 
         /* Load pattern registers */
-        ATIMach64WaitForFIFO(3);
-        outm(PAT_REG0, pATIHW->pat_reg0);
-        outm(PAT_REG1, pATIHW->pat_reg1);
-        outm(PAT_CNTL, pATIHW->pat_cntl);
+        ATIMach64WaitForFIFO(pATI, 3);
+        outf(PAT_REG0, pATIHW->pat_reg0);
+        outf(PAT_REG1, pATIHW->pat_reg1);
+        outf(PAT_CNTL, pATIHW->pat_cntl);
 
         /* Load scissor registers */
-        ATIMach64WaitForFIFO(2);
-        outm(SC_LEFT_RIGHT,
+        ATIMach64WaitForFIFO(pATI, 2);
+        outf(SC_LEFT_RIGHT,
             SetWord(pATIHW->sc_right, 1) | SetWord(pATIHW->sc_left, 0));
-        outm(SC_TOP_BOTTOM,
+        outf(SC_TOP_BOTTOM,
             SetWord(pATIHW->sc_bottom, 1) | SetWord(pATIHW->sc_top, 0));
+        pATI->sc_left = pATIHW->sc_left;
+        pATI->sc_right = pATIHW->sc_right;
+        pATI->sc_top = pATIHW->sc_top;
+        pATI->sc_bottom = pATIHW->sc_bottom;
 
         /* Load data path registers */
-        ATIMach64WaitForFIFO(7);
-        outm(DP_BKGD_CLR, pATIHW->dp_bkgd_clr);
-        outm(DP_FRGD_CLR, pATIHW->dp_frgd_clr);
-        outm(DP_WRITE_MASK, pATIHW->dp_write_mask);
-        outm(DP_CHAIN_MASK, pATIHW->dp_chain_mask);
-        outm(DP_PIX_WIDTH, pATIHW->dp_pix_width);
-        outm(DP_MIX, pATIHW->dp_mix);
-        outm(DP_SRC, pATIHW->dp_src);
+        ATIMach64WaitForFIFO(pATI, 7);
+        outf(DP_BKGD_CLR, pATIHW->dp_bkgd_clr);
+        outf(DP_FRGD_CLR, pATIHW->dp_frgd_clr);
+        outf(DP_WRITE_MASK, pATIHW->dp_write_mask);
+        outf(DP_CHAIN_MASK, pATIHW->dp_chain_mask);
+        outf(DP_PIX_WIDTH, pATIHW->dp_pix_width);
+        outf(DP_MIX, pATIHW->dp_mix);
+        outf(DP_SRC, pATIHW->dp_src);
 
         /* Load colour compare registers */
-        ATIMach64WaitForFIFO(3);
-        outm(CLR_CMP_CLR, pATIHW->clr_cmp_clr);
-        outm(CLR_CMP_MSK, pATIHW->clr_cmp_msk);
-        outm(CLR_CMP_CNTL, pATIHW->clr_cmp_cntl);
+        ATIMach64WaitForFIFO(pATI, 3);
+        outf(CLR_CMP_CLR, pATIHW->clr_cmp_clr);
+        outf(CLR_CMP_MSK, pATIHW->clr_cmp_msk);
+        outf(CLR_CMP_CNTL, pATIHW->clr_cmp_cntl);
 
         /* Load context mask */
-        ATIMach64WaitForFIFO(1);
-        outm(CONTEXT_MASK, pATIHW->context_mask);
+        ATIMach64WaitForFIFO(pATI, 1);
+        outf(CONTEXT_MASK, pATIHW->context_mask);
 
-        ATIMach64WaitForIdle();
+        ATIMach64WaitForIdle(pATI);
 
         if (pATI->OptionMMIOCache)
         {
@@ -774,14 +722,13 @@ ATIMach64Set
     }
 
     /* Aperture setup */
-    outl(pATI->CPIO_BUS_CNTL, pATIHW->bus_cntl);
+    outr(MEM_VGA_WP_SEL, pATIHW->mem_vga_wp_sel);
+    outr(MEM_VGA_RP_SEL, pATIHW->mem_vga_rp_sel);
 
-    outl(pATI->CPIO_MEM_VGA_WP_SEL, pATIHW->mem_vga_wp_sel);
-    outl(pATI->CPIO_MEM_VGA_RP_SEL, pATIHW->mem_vga_rp_sel);
+    outr(DAC_CNTL, pATIHW->dac_cntl);
 
-    outl(pATI->CPIO_DAC_CNTL, pATIHW->dac_cntl);
-
-    outl(pATI->CPIO_CONFIG_CNTL, pATIHW->config_cntl);
+    outr(CONFIG_CNTL, pATIHW->config_cntl);
+    outr(BUS_CNTL, pATIHW->bus_cntl);
 }
 
 /*
@@ -796,18 +743,18 @@ ATIMach64SaveScreen
     int    Mode
 )
 {
-    CARD32 crtc_gen_cntl = inl(pATI->CPIO_CRTC_GEN_CNTL);
+    CARD32 crtc_gen_cntl = inr(CRTC_GEN_CNTL);
 
     switch (Mode)
     {
         case SCREEN_SAVER_OFF:
         case SCREEN_SAVER_FORCER:
-            outl(pATI->CPIO_CRTC_GEN_CNTL, crtc_gen_cntl & ~CRTC_DISPLAY_DIS);
+            outr(CRTC_GEN_CNTL, crtc_gen_cntl & ~CRTC_DISPLAY_DIS);
             break;
 
         case SCREEN_SAVER_ON:
         case SCREEN_SAVER_CYCLE:
-            outl(pATI->CPIO_CRTC_GEN_CNTL, crtc_gen_cntl | CRTC_DISPLAY_DIS);
+            outr(CRTC_GEN_CNTL, crtc_gen_cntl | CRTC_DISPLAY_DIS);
             break;
 
         default:
@@ -828,7 +775,7 @@ ATIMach64SetDPMSMode
 )
 {
     CARD32 crtc_gen_cntl =
-        inl(pATI->CPIO_CRTC_GEN_CNTL) & ~(CRTC_HSYNC_DIS | CRTC_VSYNC_DIS);
+        inr(CRTC_GEN_CNTL) & ~(CRTC_HSYNC_DIS | CRTC_VSYNC_DIS);
 
     switch (DPMSMode)
     {
@@ -851,20 +798,20 @@ ATIMach64SetDPMSMode
             return;
     }
 
-    outl(pATI->CPIO_CRTC_GEN_CNTL, crtc_gen_cntl);
+    outr(CRTC_GEN_CNTL, crtc_gen_cntl);
 
     if ((pATI->LCDPanelID >= 0) && !pATI->OptionCRT)
     {
         CARD32 lcd_index = 0, power_management;
 
         if (pATI->Chip == ATI_CHIP_264LT)
-            power_management = inl(pATI->CPIO_POWER_MANAGEMENT);
+            power_management = inr(POWER_MANAGEMENT);
         else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
                     (pATI->Chip == ATI_CHIP_264XL) ||
                     (pATI->Chip == ATI_CHIP_MOBILITY)) */
         {
-            lcd_index = inl(pATI->CPIO_LCD_INDEX);
-            power_management = ATIGetLTProLCDReg(LCD_POWER_MANAGEMENT);
+            lcd_index = inr(LCD_INDEX);
+            power_management = ATIGetMach64LCDReg(LCD_POWER_MANAGEMENT);
         }
 
         power_management &= ~(STANDBY_NOW | SUSPEND_NOW);
@@ -891,14 +838,47 @@ ATIMach64SetDPMSMode
         }
 
         if (pATI->Chip == ATI_CHIP_264LT)
-            outl(POWER_MANAGEMENT, power_management);
+            outr(POWER_MANAGEMENT, power_management);
         else /* if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
                     (pATI->Chip == ATI_CHIP_264XL) ||
                     (pATI->Chip == ATI_CHIP_MOBILITY)) */
         {
-            ATIPutLTProLCDReg(LCD_POWER_MANAGEMENT, power_management);
-            outl(pATI->CPIO_LCD_INDEX, lcd_index);
+            ATIPutMach64LCDReg(LCD_POWER_MANAGEMENT, power_management);
+            outr(LCD_INDEX, lcd_index);
         }
+    }
+}
+
+/*
+ * ATIMach64ValidateClip --
+ *
+ * This function ensures the current scissor settings do not interfere with
+ * the current draw request.
+ */
+static void
+ATIMach64ValidateClip
+(
+    ATIPtr pATI,
+    CARD16 sc_left,
+    CARD16 sc_right,
+    CARD16 sc_top,
+    CARD16 sc_bottom
+)
+{
+    if ((sc_left < pATI->sc_left) || (sc_right > pATI->sc_right))
+    {
+        outf(SC_LEFT_RIGHT, SetWord(pATI->NewHW.sc_right, 1) |
+            SetWord(pATI->NewHW.sc_left, 0));
+        pATI->sc_left = pATI->NewHW.sc_left;
+        pATI->sc_right = pATI->NewHW.sc_right;
+    }
+
+    if ((sc_top < pATI->sc_top) || (sc_bottom > pATI->sc_bottom))
+    {
+        outf(SC_TOP_BOTTOM, SetWord(pATI->NewHW.sc_bottom, 1) |
+            SetWord(pATI->NewHW.sc_top, 0));
+        pATI->sc_top = pATI->NewHW.sc_top;
+        pATI->sc_bottom = pATI->NewHW.sc_bottom;
     }
 }
 
@@ -915,7 +895,7 @@ ATIMach64Sync
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATIMach64WaitForIdle();
+    ATIMach64WaitForIdle(pATI);
 
     if (pATI->OptionMMIOCache)
     {
@@ -1075,14 +1055,14 @@ ATIMach64SetupForScreenToScreenCopy
         pATI->dst_cntl |= DST_X_DIR;
 
     if (pATI->XModifier == 1)
-        outm(DST_CNTL, pATI->dst_cntl);
+        outf(DST_CNTL, pATI->dst_cntl);
     else
         pATI->dst_cntl |= DST_24_ROT_EN;
 
-    ATIMach64WaitForFIFO(3);
-    outm(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX));
-    outm(DP_WRITE_MASK, planemask);
-    outm(DP_SRC, DP_MONO_SRC_ALLONES |
+    ATIMach64WaitForFIFO(pATI, 3);
+    outf(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX));
+    outf(DP_WRITE_MASK, planemask);
+    outf(DP_SRC, DP_MONO_SRC_ALLONES |
         SetBits(SRC_BLIT, DP_FRGD_SRC) | SetBits(SRC_BKGD, DP_BKGD_SRC));
 }
 
@@ -1110,14 +1090,7 @@ ATIMach64SubsequentScreenToScreenCopy
     w    *= pATI->XModifier;
 
     /* Disable clipping if it gets in the way */
-    if ((xDst < (int)GetWord(CacheSlot(SC_LEFT_RIGHT), 0)) ||
-        ((xDst + w - 1) > (int)GetWord(CacheSlot(SC_LEFT_RIGHT), 1)))
-        outm(SC_LEFT_RIGHT, SetWord(pATI->NewHW.sc_right, 1) |
-            SetWord(pATI->NewHW.sc_left, 0));
-    if ((yDst < (int)GetWord(CacheSlot(SC_TOP_BOTTOM), 0)) ||
-        ((yDst + h - 1) > (int)GetWord(CacheSlot(SC_TOP_BOTTOM), 1)))
-        outm(SC_TOP_BOTTOM, SetWord(pATI->NewHW.sc_bottom, 1) |
-            SetWord(pATI->NewHW.sc_top, 0));
+    ATIMach64ValidateClip(pATI, xDst, xDst + w - 1, yDst, yDst + h - 1);
 
     if (!(pATI->dst_cntl & DST_X_DIR))
     {
@@ -1132,13 +1105,13 @@ ATIMach64SubsequentScreenToScreenCopy
     }
 
     if (pATI->XModifier != 1)
-        outm(DST_CNTL, pATI->dst_cntl | SetBits((xDst / 4) % 6, DST_24_ROT));
+        outf(DST_CNTL, pATI->dst_cntl | SetBits((xDst / 4) % 6, DST_24_ROT));
 
-    ATIMach64WaitForFIFO(4);
-    outm(SRC_Y_X, SetWord(xSrc, 1) | SetWord(ySrc, 0));
-    outm(SRC_WIDTH1, w);
-    outm(DST_Y_X, SetWord(xDst, 1) | SetWord(yDst, 0));
-    outm(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
+    ATIMach64WaitForFIFO(pATI, 4);
+    outf(SRC_Y_X, SetWord(xSrc, 1) | SetWord(ySrc, 0));
+    outf(SRC_WIDTH1, w);
+    outf(DST_Y_X, SetWord(xDst, 1) | SetWord(yDst, 0));
+    outf(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
 }
 
 /*
@@ -1158,14 +1131,14 @@ ATIMach64SetupForSolidFill
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
     if (pATI->XModifier == 1)
-        outm(DST_CNTL, DST_X_DIR | DST_Y_DIR);
+        outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
 
-    ATIMach64WaitForFIFO(4);
-    outm(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX));
-    outm(DP_WRITE_MASK, planemask);
-    outm(DP_SRC, DP_MONO_SRC_ALLONES |
+    ATIMach64WaitForFIFO(pATI, 4);
+    outf(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX));
+    outf(DP_WRITE_MASK, planemask);
+    outf(DP_SRC, DP_MONO_SRC_ALLONES |
         SetBits(SRC_FRGD, DP_FRGD_SRC) | SetBits(SRC_BKGD, DP_BKGD_SRC));
-    outm(DP_FRGD_CLR, colour);
+    outf(DP_FRGD_CLR, colour);
 }
 
 /*
@@ -1190,23 +1163,16 @@ ATIMach64SubsequentSolidFillRect
         x *= pATI->XModifier;
         w *= pATI->XModifier;
 
-        outm(DST_CNTL, SetBits((x / 4) % 6, DST_24_ROT) |
+        outf(DST_CNTL, SetBits((x / 4) % 6, DST_24_ROT) |
             (DST_X_DIR | DST_Y_DIR | DST_24_ROT_EN));
     }
 
     /* Disable clipping if it gets in the way */
-    if ((x < (int)GetWord(CacheSlot(SC_LEFT_RIGHT), 0)) ||
-        ((x + w - 1) > (int)GetWord(CacheSlot(SC_LEFT_RIGHT), 1)))
-        outm(SC_LEFT_RIGHT, SetWord(pATI->NewHW.sc_right, 1) |
-            SetWord(pATI->NewHW.sc_left, 0));
-    if ((y < (int)GetWord(CacheSlot(SC_TOP_BOTTOM), 0)) ||
-        ((y + h - 1) > (int)GetWord(CacheSlot(SC_TOP_BOTTOM), 1)))
-        outm(SC_TOP_BOTTOM, SetWord(pATI->NewHW.sc_bottom, 1) |
-            SetWord(pATI->NewHW.sc_top, 0));
+    ATIMach64ValidateClip(pATI, x, x + w - 1, y, y + h - 1);
 
-    ATIMach64WaitForFIFO(2);
-    outm(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
-    outm(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
+    ATIMach64WaitForFIFO(pATI, 2);
+    outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
+    outf(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
 }
 
 /*
@@ -1226,17 +1192,15 @@ ATIMach64SetupForSolidLine
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATIMach64WaitForFIFO(6);
-    outm(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX));
-    outm(DP_WRITE_MASK, planemask);
-    outm(DP_SRC, DP_MONO_SRC_ALLONES |
+    ATIMach64WaitForFIFO(pATI, 4);
+    outf(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX));
+    outf(DP_WRITE_MASK, planemask);
+    outf(DP_SRC, DP_MONO_SRC_ALLONES |
         SetBits(SRC_FRGD, DP_FRGD_SRC) | SetBits(SRC_BKGD, DP_BKGD_SRC));
-    outm(DP_FRGD_CLR, colour);
+    outf(DP_FRGD_CLR, colour);
 
-    outm(SC_LEFT_RIGHT,
-        SetWord(pATI->NewHW.sc_right, 1) | SetWord(pATI->NewHW.sc_left, 0));
-    outm(SC_TOP_BOTTOM,
-        SetWord(pATI->NewHW.sc_bottom, 1) | SetWord(pATI->NewHW.sc_top, 0));
+    ATIMach64ValidateClip(pATI, pATI->NewHW.sc_left, pATI->NewHW.sc_right,
+        pATI->NewHW.sc_top, pATI->NewHW.sc_bottom);
 }
 
 /*
@@ -1257,14 +1221,14 @@ ATIMach64SubsequentSolidHorVertLine
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATIMach64WaitForFIFO(3);
-    outm(DST_CNTL, DST_X_DIR | DST_Y_DIR);
-    outm(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
+    ATIMach64WaitForFIFO(pATI, 3);
+    outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
+    outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
 
     if (dir == DEGREES_0)
-        outm(DST_HEIGHT_WIDTH, SetWord(len, 1) | SetWord(1, 0));
+        outf(DST_HEIGHT_WIDTH, SetWord(len, 1) | SetWord(1, 0));
     else /* if (dir == DEGREES_270) */
-        outm(DST_HEIGHT_WIDTH, SetWord(1, 1) | SetWord(len, 0));
+        outf(DST_HEIGHT_WIDTH, SetWord(1, 1) | SetWord(len, 0));
 }
 
 /*
@@ -1297,13 +1261,13 @@ ATIMach64SubsequentSolidBresenhamLine
     if (!(octant & YDECREASING))
         dst_cntl |= DST_Y_DIR;
 
-    ATIMach64WaitForFIFO(6);
-    outm(DST_CNTL, dst_cntl);
-    outm(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
-    outm(DST_BRES_ERR, minor + err);
-    outm(DST_BRES_INC, minor);
-    outm(DST_BRES_DEC, minor - major);
-    outm(DST_BRES_LNTH, len);
+    ATIMach64WaitForFIFO(pATI, 6);
+    outf(DST_CNTL, dst_cntl);
+    outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
+    outf(DST_BRES_ERR, minor + err);
+    outf(DST_BRES_INC, minor);
+    outf(DST_BRES_DEC, minor - major);
+    outf(DST_BRES_LNTH, len);
 }
 
 /*
@@ -1327,28 +1291,28 @@ ATIMach64SetupForMono8x8PatternFill
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
     if (pATI->XModifier == 1)
-        outm(DST_CNTL, DST_X_DIR | DST_Y_DIR);
+        outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
 
     if (bg == -1)
-        outm(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX) |
+        outf(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX) |
             SetBits(MIX_DST, DP_BKGD_MIX));
     else
     {
-        ATIMach64WaitForFIFO(2);
-        outm(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX) |
+        ATIMach64WaitForFIFO(pATI, 2);
+        outf(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX) |
             SetBits(ATIMach64ALU[rop], DP_BKGD_MIX));
-        outm(DP_BKGD_CLR, bg);
+        outf(DP_BKGD_CLR, bg);
     }
 
-    ATIMach64WaitForFIFO(6);
-    outm(DP_WRITE_MASK, planemask);
-    outm(DP_SRC, DP_MONO_SRC_PATTERN |
+    ATIMach64WaitForFIFO(pATI, 6);
+    outf(DP_WRITE_MASK, planemask);
+    outf(DP_SRC, DP_MONO_SRC_PATTERN |
         SetBits(SRC_FRGD, DP_FRGD_SRC) | SetBits(SRC_BKGD, DP_BKGD_SRC));
-    outm(DP_FRGD_CLR, fg);
+    outf(DP_FRGD_CLR, fg);
 
-    outm(PAT_REG0, patx);
-    outm(PAT_REG1, paty);
-    outm(PAT_CNTL, PAT_MONO_EN);
+    outf(PAT_REG0, patx);
+    outf(PAT_REG1, paty);
+    outf(PAT_CNTL, PAT_MONO_EN);
 }
 
 /*
@@ -1375,23 +1339,16 @@ ATIMach64SubsequentMono8x8PatternFillRect
         x *= pATI->XModifier;
         w *= pATI->XModifier;
 
-        outm(DST_CNTL, SetBits((x / 4) % 6, DST_24_ROT) |
+        outf(DST_CNTL, SetBits((x / 4) % 6, DST_24_ROT) |
             (DST_X_DIR | DST_Y_DIR | DST_24_ROT_EN));
     }
 
     /* Disable clipping if it gets in the way */
-    if ((x < (int)GetWord(CacheSlot(SC_LEFT_RIGHT), 0)) ||
-        ((x + w - 1) > (int)GetWord(CacheSlot(SC_LEFT_RIGHT), 1)))
-        outm(SC_LEFT_RIGHT, SetWord(pATI->NewHW.sc_right, 1) |
-            SetWord(pATI->NewHW.sc_left, 0));
-    if ((y < (int)GetWord(CacheSlot(SC_TOP_BOTTOM), 0)) ||
-        ((y + h - 1) > (int)GetWord(CacheSlot(SC_TOP_BOTTOM), 1)))
-        outm(SC_TOP_BOTTOM, SetWord(pATI->NewHW.sc_bottom, 1) |
-            SetWord(pATI->NewHW.sc_top, 0));
+    ATIMach64ValidateClip(pATI, x, x + w - 1, y, y + h - 1);
 
-    ATIMach64WaitForFIFO(2);
-    outm(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
-    outm(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
+    ATIMach64WaitForFIFO(pATI, 2);
+    outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
+    outf(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
 }
 
 /*
@@ -1412,24 +1369,24 @@ ATIMach64SetupForScanlineCPUToScreenColorExpandFill
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
     if (pATI->XModifier == 1)
-        outm(DST_CNTL, DST_X_DIR | DST_Y_DIR);
+        outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
 
     if (bg == -1)
-        outm(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX) |
+        outf(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX) |
             SetBits(MIX_DST, DP_BKGD_MIX));
     else
     {
-        ATIMach64WaitForFIFO(2);
-        outm(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX) |
+        ATIMach64WaitForFIFO(pATI, 2);
+        outf(DP_MIX, SetBits(ATIMach64ALU[rop], DP_FRGD_MIX) |
             SetBits(ATIMach64ALU[rop], DP_BKGD_MIX));
-        outm(DP_BKGD_CLR, bg);
+        outf(DP_BKGD_CLR, bg);
     }
 
-    ATIMach64WaitForFIFO(3);
-    outm(DP_WRITE_MASK, planemask);
-    outm(DP_SRC, DP_MONO_SRC_HOST |
+    ATIMach64WaitForFIFO(pATI, 3);
+    outf(DP_WRITE_MASK, planemask);
+    outf(DP_SRC, DP_MONO_SRC_HOST |
         SetBits(SRC_FRGD, DP_FRGD_SRC) | SetBits(SRC_BKGD, DP_BKGD_SRC));
-    outm(DP_FRGD_CLR, fg);
+    outf(DP_FRGD_CLR, fg);
 }
 
 /*
@@ -1456,16 +1413,19 @@ ATIMach64SubsequentScanlineCPUToScreenColorExpandFill
         w *= pATI->XModifier;
         skipleft *= pATI->XModifier;
 
-        outm(DST_CNTL, SetBits((x / 4) % 6, DST_24_ROT) |
+        outf(DST_CNTL, SetBits((x / 4) % 6, DST_24_ROT) |
             (DST_X_DIR | DST_Y_DIR | DST_24_ROT_EN));
     }
 
     pATI->ExpansionBitmapWidth = (w + 31) / 32;
 
-    ATIMach64WaitForFIFO(3);
-    outm(SC_LEFT_RIGHT, SetWord(x + w - 1, 1) | SetWord(x + skipleft, 0));
-    outm(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
-    outm(DST_HEIGHT_WIDTH,
+    ATIMach64WaitForFIFO(pATI, 3);
+    pATI->sc_left = x + skipleft;
+    pATI->sc_right = x + w - 1;
+    outf(SC_LEFT_RIGHT,
+        SetWord(pATI->sc_right, 1) | SetWord(pATI->sc_left, 0));
+    outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
+    outf(DST_HEIGHT_WIDTH,
         SetWord(pATI->ExpansionBitmapWidth * 32, 1) | SetWord(h, 0));
 }
 
@@ -1473,7 +1433,8 @@ ATIMach64SubsequentScanlineCPUToScreenColorExpandFill
  * ATIMach64SubsequentColorExpandScanline --
  *
  * This function feeds a bitmap scanline to the engine for a colour expansion
- * fill.
+ * fill.  This is written to do burst transfers for those platforms that can do
+ * them, and to improve CPU/engine concurrency.
  */
 static void
 ATIMach64SubsequentColorExpandScanline
@@ -1482,22 +1443,69 @@ ATIMach64SubsequentColorExpandScanline
     int         iBuffer
 )
 {
-    ATIPtr pATI         = ATIPTR(pScreenInfo);
-    CARD32 *pBitmapData = pATI->ExpansionBitmapScanline;
-    int    w            = pATI->ExpansionBitmapWidth;
-    int    nFIFOEntries = pATI->nFIFOEntries;
+    ATIPtr       pATI         = ATIPTR(pScreenInfo);
+    CARD32       *pBitmapData = pATI->ExpansionBitmapScanlinePtr[iBuffer];
+    CARD32       *pDst, *pSrc;
+    int          w            = pATI->ExpansionBitmapWidth;
+    int          nDWord;
+    unsigned int iDWord;
 
-    pATI->nFIFOEntries >>= 1;
-
-    for (;  w > 0;  w--, pBitmapData++)
+    while (w > 0)
     {
-        if (!pATI->nAvailableFIFOEntries && (w > 1))
-            ATIMach64WaitForFIFO(w);
+        /*
+         * Transfers are done in chunks of up to 64 bytes in length (32 on
+         * earlier controllers).
+         */
+        nDWord = w;
+        if (nDWord > pATI->nHostFIFOEntries)
+            nDWord = pATI->nHostFIFOEntries;
 
-        outm(HOST_DATA_0, *pBitmapData);
+        /* Make enough FIFO slots available */
+        ATIMach64WaitForFIFO(pATI, nDWord);
+
+        /*
+         * Always start transfers on a chuck-sized boundary.  Note that
+         * HOST_DATA_0 is actually on a 512-byte boundary, but *pBitmapData can
+         * only be guaranteed to be on a chunk-sized boundary.
+         */
+        iDWord = 16 - nDWord;
+        pDst = (CARD32 *)pATI->pHOST_DATA - iDWord;
+        pSrc = pBitmapData - iDWord;
+
+        /*
+         * Transfer current chunk.  With any luck, the compiler won't mangle
+         * this too badly...
+         */
+        switch (iDWord)
+        {
+            case  0:  MMIO_OUT32(pDst +  0, 0, *(pSrc +  0));
+            case  1:  MMIO_OUT32(pDst +  1, 0, *(pSrc +  1));
+            case  2:  MMIO_OUT32(pDst +  2, 0, *(pSrc +  2));
+            case  3:  MMIO_OUT32(pDst +  3, 0, *(pSrc +  3));
+            case  4:  MMIO_OUT32(pDst +  4, 0, *(pSrc +  4));
+            case  5:  MMIO_OUT32(pDst +  5, 0, *(pSrc +  5));
+            case  6:  MMIO_OUT32(pDst +  6, 0, *(pSrc +  6));
+            case  7:  MMIO_OUT32(pDst +  7, 0, *(pSrc +  7));
+            case  8:  MMIO_OUT32(pDst +  8, 0, *(pSrc +  8));
+            case  9:  MMIO_OUT32(pDst +  9, 0, *(pSrc +  9));
+            case 10:  MMIO_OUT32(pDst + 10, 0, *(pSrc + 10));
+            case 11:  MMIO_OUT32(pDst + 11, 0, *(pSrc + 11));
+            case 12:  MMIO_OUT32(pDst + 12, 0, *(pSrc + 12));
+            case 13:  MMIO_OUT32(pDst + 13, 0, *(pSrc + 13));
+            case 14:  MMIO_OUT32(pDst + 14, 0, *(pSrc + 14));
+            case 15:  MMIO_OUT32(pDst + 15, 0, *(pSrc + 15));
+
+            default:    /* Muffle compiler */
+                break;
+        }
+
+        /* Step to next chunk */
+        pBitmapData += nDWord;
+        w -= nDWord;
+        pATI->nAvailableFIFOEntries -= nDWord;
     }
 
-    pATI->nFIFOEntries = nFIFOEntries;
+    pATI->EngineIsBusy = TRUE;
 }
 
 /*
@@ -1517,8 +1525,16 @@ ATIMach64AccelInit
     if (pATI->XModifier == 1)
     {
         pXAAInfo->Flags = PIXMAP_CACHE | OFFSCREEN_PIXMAPS;
+
+#ifndef AVOID_CPIO
+
         if (!pATI->BankInfo.BankSize)
+
+#endif /* AVOID_CPIO */
+
+        {
             pXAAInfo->Flags |= LINEAR_FRAMEBUFFER;
+        }
     }
 
     /* Sync */
@@ -1535,8 +1551,8 @@ ATIMach64AccelInit
     pXAAInfo->SubsequentSolidFillRect = ATIMach64SubsequentSolidFillRect;
 
     /* 8x8 mono pattern fills */
-    pXAAInfo->Mono8x8PatternFillFlags = HARDWARE_PATTERN_PROGRAMMED_BITS |
-        HARDWARE_PATTERN_SCREEN_ORIGIN | BIT_ORDER_IN_BYTE_MSBFIRST;
+    pXAAInfo->Mono8x8PatternFillFlags =
+        HARDWARE_PATTERN_PROGRAMMED_BITS | HARDWARE_PATTERN_SCREEN_ORIGIN;
     pXAAInfo->SetupForMono8x8PatternFill = ATIMach64SetupForMono8x8PatternFill;
     pXAAInfo->SubsequentMono8x8PatternFillRect =
         ATIMach64SubsequentMono8x8PatternFillRect;
@@ -1547,14 +1563,21 @@ ATIMach64AccelInit
      */
     pXAAInfo->ScanlineCPUToScreenColorExpandFillFlags =
         LEFT_EDGE_CLIPPING | LEFT_EDGE_CLIPPING_NEGATIVE_X |
-        BIT_ORDER_IN_BYTE_MSBFIRST | CPU_TRANSFER_PAD_DWORD |
-        SCANLINE_PAD_DWORD;
+        CPU_TRANSFER_PAD_DWORD | SCANLINE_PAD_DWORD;
     if (pATI->XModifier != 1)
         pXAAInfo->ScanlineCPUToScreenColorExpandFillFlags |= TRIPLE_BITS_24BPP;
     pXAAInfo->NumScanlineColorExpandBuffers = 1;
-    pATI->ExpansionBitmapScanlinePtr = pATI->ExpansionBitmapScanline;
+
+    /* Align bitmap data on a 64-byte boundary */
+    pATI->ExpansionBitmapWidth =        /* DWord size in bits */
+        ((pATI->displayWidth * pATI->XModifier) + 31) & ~31U;
+    pATI->ExpansionBitmapScanlinePtr[1] =
+        (CARD32 *)xnfalloc((pATI->ExpansionBitmapWidth >> 3) + 63);
+    pATI->ExpansionBitmapScanlinePtr[0] =
+        (pointer)(((unsigned long)pATI->ExpansionBitmapScanlinePtr[1] + 63) &
+                  ~63UL);
     pXAAInfo->ScanlineColorExpandBuffers =
-        (CARD8 **)&pATI->ExpansionBitmapScanlinePtr;
+        (CARD8 **)pATI->ExpansionBitmapScanlinePtr;
     pXAAInfo->SetupForScanlineCPUToScreenColorExpandFill =
         ATIMach64SetupForScanlineCPUToScreenColorExpandFill;
     pXAAInfo->SubsequentScanlineCPUToScreenColorExpandFill =

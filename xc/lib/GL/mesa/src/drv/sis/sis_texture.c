@@ -1,3 +1,5 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/sis/sis_texture.c,v 1.3 2000/08/04 03:51:42 tsi Exp $ */
+
 #include "sis_ctx.h"
 #include "sis_mesa.h"
 
@@ -151,7 +153,7 @@ sis_TexImage (GLcontext * ctx, GLenum target,
   if (area->Format == GL_RGB8)
     {
       int i;
-      GLbyte *src = image->Data;
+      GLbyte *src = (GLbyte *)image->Data;
       GLbyte *dst = area->Data;
 
       for (i = 0; i < area->Size / 4; i++)
@@ -201,7 +203,7 @@ sis_TexSubImage (GLcontext * ctx, GLenum target,
 
   if (area->Format == GL_RGB8)
     {
-      src = image->Data + (xoffset + yoffset * image->Width) * 3;
+      src = (GLbyte *)image->Data + (xoffset + yoffset * image->Width) * 3;
       dst = area->Data + (xoffset + yoffset * image->Width) * 4;
       soffset = (image->Width - width) * 3;
       doffset = (image->Width - width) * 4;
@@ -222,7 +224,7 @@ sis_TexSubImage (GLcontext * ctx, GLenum target,
       GLuint texelSize = area->texelSize;
       GLuint copySize = texelSize * width;
 
-      src = image->Data + (xoffset + yoffset * image->Width) * texelSize;
+      src = (GLbyte *)image->Data + (xoffset + yoffset * image->Width) * texelSize;
       dst = area->Data + (xoffset + yoffset * image->Width) * texelSize;
       soffset = image->Width * texelSize;
 
@@ -737,10 +739,22 @@ sis_set_texobj_parm (GLcontext * ctx, GLtextureObject * object, int hw_unit)
 
     for (i = 0; i < TxLevel + 1; i++)
       {
-	SIStextureArea *area =
-	  (SIStextureArea *) object->Image[i]->DriverData;
-	GLuint texOffset = ((GLuint) area->Data - (GLuint) GET_FbBase (hwcx));
+	SIStextureArea *area = (SIStextureArea *) object->Image[i]->DriverData;
+        GLuint texOffset;
 	GLuint texPitch = TransferTexturePitch (area->Pitch);
+
+	switch(area->memType){
+	case VIDEO_TYPE:
+	  texOffset = ((GLuint) area->Data - (GLuint) GET_FbBase (hwcx));
+	  break;
+	case AGP_TYPE:
+	  texOffset = ((GLuint) area->Data - (GLuint) GET_AGPBase (hwcx) +
+	               (GLuint) hwcx->AGPAddr);
+          current->texture[hw_unit].hwTextureMip |= (0x40000 << i);
+          break;
+        default:
+          assert(0);
+        }
 
 	switch (i)
 	  {

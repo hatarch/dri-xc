@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbgc.c,v 1.9 2000/05/06 21:09:32 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbgc.c,v 1.10 2000/08/09 17:50:51 keithp Exp $ */
 
 #include "fb.h"
 #ifdef IN_MODULE
@@ -214,6 +214,12 @@ fbValidateGC(GCPtr pGC, unsigned long changes, DrawablePtr pDrawable)
 	changes |= GCStipple|GCForeground|GCBackground|GCPlaneMask;
 	pPriv->bpp = pDrawable->bitsPerPixel;
     }
+    if ((changes & GCTile) && fbGetRotatedPixmap(pGC))
+    {
+	(*pGC->pScreen->DestroyPixmap) (fbGetRotatedPixmap(pGC));
+	fbGetRotatedPixmap(pGC) = 0;
+    }
+	
     if (pGC->fillStyle == FillTiled)
     {
 	PixmapPtr	pOldTile, pNewTile;
@@ -221,9 +227,16 @@ fbValidateGC(GCPtr pGC, unsigned long changes, DrawablePtr pDrawable)
 	pOldTile = pGC->tile.pixmap;
 	if (pOldTile->drawable.bitsPerPixel != pDrawable->bitsPerPixel)
 	{
-	    pNewTile = fb24_32ReformatTile (pOldTile, pDrawable->bitsPerPixel);
+	    pNewTile = fbGetRotatedPixmap(pGC);
+	    if (!pNewTile || pNewTile ->drawable.bitsPerPixel != pDrawable->bitsPerPixel)
+	    {
+		if (pNewTile)
+		    (*pGC->pScreen->DestroyPixmap) (pNewTile);
+		pNewTile = fb24_32ReformatTile (pOldTile, pDrawable->bitsPerPixel);
+	    }
 	    if (pNewTile)
 	    {
+		fbGetRotatedPixmap(pGC) = pOldTile;
 		pGC->tile.pixmap = pNewTile;
 		changes |= GCTile;
 	    }
