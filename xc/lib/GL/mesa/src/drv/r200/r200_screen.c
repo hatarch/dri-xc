@@ -66,7 +66,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 static r200ScreenPtr __r200Screen;
 
-static int get_MSC( __DRIscreenPrivate * priv, int64_t * count );
 static int getSwapInfo( __DRIdrawablePrivate *dPriv, __DRIswapInfo * sInfo );
 
 /* Create the device specific screen private data struct.
@@ -336,25 +335,23 @@ r200OpenCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 }
 
 static struct __DriverAPIRec r200API = {
-   r200InitDriver,
-   r200DestroyScreen,
-   r200CreateContext,
-   r200DestroyContext,
-   r200CreateBuffer,
-   r200DestroyBuffer,
-   r200SwapBuffers,
-   r200MakeCurrent,
-   r200UnbindContext,
-   r200OpenCloseFullScreen,
-   r200OpenCloseFullScreen,
-
-   .GetSwapInfo = getSwapInfo,
-   .GetMSC = get_MSC,
-   .WaitForMSC = driWaitForMSC32,
-   .WaitForSBC = NULL,
-   .SwapBuffersMSC = NULL
+   .InitDriver      = r200InitDriver,
+   .DestroyScreen   = r200DestroyScreen,
+   .CreateContext   = r200CreateContext,
+   .DestroyContext  = r200DestroyContext,
+   .CreateBuffer    = r200CreateBuffer,
+   .DestroyBuffer   = r200DestroyBuffer,
+   .SwapBuffers     = r200SwapBuffers,
+   .MakeCurrent     = r200MakeCurrent,
+   .UnbindContext   = r200UnbindContext,
+   .OpenFullScreen  = r200OpenCloseFullScreen,
+   .CloseFullScreen = r200OpenCloseFullScreen,
+   .GetSwapInfo     = getSwapInfo,
+   .GetMSC          = driGetMSC32,
+   .WaitForMSC      = driWaitForMSC32,
+   .WaitForSBC      = NULL,
+   .SwapBuffersMSC  = NULL
 };
-
 
 
 /*
@@ -420,54 +417,6 @@ __driRegisterExtensions( void )
 	 }
       }
    }
-}
-
-
-
-
-/**
- * Get the current MSC.
- * 
- * Stores the 64-bit count of vertical refreshes since some (arbitrary)
- * point in time in \c count.  Unless the value wraps around, which it
- * may, it will never decrease.
- * 
- * \param priv   Pointer to the private screen structure.
- * \param count  Storage to hold the MSC.
- * \return       Zero is returned on success.  A negative errno value
- *               is returned on failure.
- */
-static int
-get_MSC( __DRIscreenPrivate * priv, int64_t * count )
-{
-   drmRadeonGetParam gp;
-   int   frame;
-   int   ret;
-
-   if ( priv->drmMinor >= 4 ) {
-      gp.param = RADEON_PARAM_LAST_FRAME;
-      gp.value = &frame;
-      ret = drmCommandWriteRead( priv->fd, DRM_RADEON_GETPARAM, 
-				 &gp, sizeof(gp) );
-   }
-   else {
-      ret = -EINVAL;
-   }
-
-#if 0
-   if ( ret == -EINVAL ) {
-      unsigned char *RADEONMMIO = rmesa->radeonScreen->mmio.map;
-
-      frame = INREG( RADEON_LAST_FRAME_REG );
-      ret = 0;
-   } 
-#endif
-
-   if ( ret == 0 ) {
-      *count = frame;
-   }
-   
-   return ret;
 }
 
 

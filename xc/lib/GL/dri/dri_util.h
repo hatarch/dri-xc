@@ -429,7 +429,8 @@ __driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 
 
 /* This is optionally implemented in each driver */
-extern void __driRegisterExtensions( void );
+extern void
+__driRegisterExtensions( void );
 
 /* Test the version of the internal GLX API.  Returns a value like strcmp. */
 extern int

@@ -67,8 +67,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define PCI_CHIP_RV200_QW	0x5157 /* Radeon 7500 - not an R200 at all */
 #endif
 
-static int get_MSC( __DRIscreenPrivate * priv, int64_t * count );
-
 /* Create the device specific screen private data struct.
  */
 radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
@@ -323,22 +321,22 @@ radeonOpenCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 }
 
 static struct __DriverAPIRec radeonAPI = {
-   radeonInitDriver,
-   radeonDestroyScreen,
-   radeonCreateContext,
-   radeonDestroyContext,
-   radeonCreateBuffer,
-   radeonDestroyBuffer,
-   radeonSwapBuffers,
-   radeonMakeCurrent,
-   radeonUnbindContext,
-   radeonOpenCloseFullScreen,
-   radeonOpenCloseFullScreen,
-
-   .GetMSC = get_MSC,
-   .WaitForMSC = driWaitForMSC32,
-   .WaitForSBC = NULL,
-   .SwapBuffersMSC = NULL
+   .InitDriver      = radeonInitDriver,
+   .DestroyScreen   = radeonDestroyScreen,
+   .CreateContext   = radeonCreateContext,
+   .DestroyContext  = radeonDestroyContext,
+   .CreateBuffer    = radeonCreateBuffer,
+   .DestroyBuffer   = radeonDestroyBuffer,
+   .SwapBuffers     = radeonSwapBuffers,
+   .MakeCurrent     = radeonMakeCurrent,
+   .UnbindContext   = radeonUnbindContext,
+   .OpenFullScreen  = radeonOpenCloseFullScreen,
+   .CloseFullScreen = radeonOpenCloseFullScreen,
+   .GetSwapInfo     = NULL,
+   .GetMSC          = driGetMSC32,
+   .WaitForMSC      = driWaitForMSC32,
+   .WaitForSBC      = NULL,
+   .SwapBuffersMSC  = NULL
 };
 
 
@@ -376,52 +374,4 @@ __driRegisterExtensions( void )
 	 glx_enable_extension( "GLX_MESA_swap_control", GL_FALSE );
       }
    }
-}
-
-
-
-
-/**
- * Get the current MSC.
- * 
- * Stores the 64-bit count of vertical refreshes since some (arbitrary)
- * point in time in \c count.  Unless the value wraps around, which it
- * may, it will never decrease.
- * 
- * \param priv   Pointer to the private screen structure.
- * \param count  Storage to hold the MSC.
- * \return       Zero is returned on success.  A negative errno value
- *               is returned on failure.
- */
-static int
-get_MSC( __DRIscreenPrivate * priv, int64_t * count )
-{
-   drmRadeonGetParam gp;
-   int   frame;
-   int   ret;
-
-   if ( priv->drmMinor >= 4 ) {
-      gp.param = RADEON_PARAM_LAST_FRAME;
-      gp.value = &frame;
-      ret = drmCommandWriteRead( priv->fd, DRM_RADEON_GETPARAM, 
-				 &gp, sizeof(gp) );
-   }
-   else {
-      ret = -EINVAL;
-   }
-
-#if 0
-   if ( ret == -EINVAL ) {
-      unsigned char *RADEONMMIO = rmesa->radeonScreen->mmio.map;
-
-      frame = INREG( RADEON_LAST_FRAME_REG );
-      ret = 0;
-   } 
-#endif
-
-   if ( ret == 0 ) {
-      *count = frame;
-   }
-   
-   return ret;
 }

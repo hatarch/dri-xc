@@ -103,9 +103,9 @@ static GLboolean discrete_prim[0x10] = {
    0,
    0,
 };
-   
 
-#define LOCAL_VARS radeonContextPtr rmesa = RADEON_CONTEXT(ctx)
+
+#define LOCAL_VARS radeonContextPtr rmesa = RADEON_CONTEXT(ctx); (void) rmesa
 #define ELTS_VARS  GLushort *dest
 
 #define ELT_INIT(prim, hw_prim) \

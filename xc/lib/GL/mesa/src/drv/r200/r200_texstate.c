@@ -1241,7 +1241,8 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 			      R200_YUV_TO_RGB |			\
 			      R200_YUV_TEMPERATURE_MASK |	\
 			      R200_CLAMP_S_MASK | 		\
-			      R200_CLAMP_T_MASK)
+			      R200_CLAMP_T_MASK | 		\
+			      R200_BORDER_MODE_D3D )
 
 #define TEXOBJ_TXFORMAT_MASK (R200_TXFORMAT_WIDTH_MASK |	\
 			      R200_TXFORMAT_HEIGHT_MASK |	\
@@ -1706,7 +1707,8 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
       }
    }
 
-   return GL_TRUE;
+   FALLBACK( rmesa, R200_FALLBACK_BORDER_MODE, t->border_fallback );
+   return !t->border_fallback;
 }
 
 

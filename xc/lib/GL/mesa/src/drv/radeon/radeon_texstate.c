@@ -1233,7 +1233,8 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 			      RADEON_YUV_TO_RGB |		\
 			      RADEON_YUV_TEMPERATURE_MASK |	\
 			      RADEON_CLAMP_S_MASK | 		\
-			      RADEON_CLAMP_T_MASK)
+			      RADEON_CLAMP_T_MASK | 		\
+			      RADEON_BORDER_MODE_D3D )
 
 #define TEXOBJ_TXFORMAT_MASK (RADEON_TXFORMAT_WIDTH_MASK |	\
 			      RADEON_TXFORMAT_HEIGHT_MASK |	\
@@ -1527,7 +1528,8 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
       }
    }
 
-   return GL_TRUE;
+   FALLBACK( rmesa, RADEON_FALLBACK_BORDER_MODE, t->border_fallback );
+   return !t->border_fallback;
 }
 
 

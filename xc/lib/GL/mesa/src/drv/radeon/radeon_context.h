@@ -56,7 +56,6 @@ typedef struct radeon_context *radeonContextPtr;
 #include "radeon_lock.h"
 #include "radeon_screen.h"
 #include "mm.h"
-#include "colormac.h"
 
 /* Flags for software fallback cases */
 /* See correponding strings in radeon_swtcl.c */
@@ -67,6 +66,7 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_BLEND_EQ	0x0010
 #define RADEON_FALLBACK_BLEND_FUNC	0x0020
 #define RADEON_FALLBACK_DISABLE 	0x0040
+#define RADEON_FALLBACK_BORDER_MODE	0x0080
 
 /* The blit width for texture uploads
  */
@@ -159,6 +159,8 @@ struct radeon_tex_obj {
    GLuint pp_txpitch;		        /* npot only */
    GLuint pp_border_color;
    GLuint pp_cubic_faces;	        /* cube face 1,2,3,4 log2 sizes */
+
+   GLboolean  border_fallback;
 
    /* texObj->Image[firstLevel] through texObj->Image[lastLevel] are the
     * images to upload.
