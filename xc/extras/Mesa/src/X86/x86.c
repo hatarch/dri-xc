@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.4
+ * Version:  3.5
  *
  * Copyright (C) 1999  Brian Paul   All Rights Reserved.
  *
@@ -29,13 +30,16 @@
 
 #include "glheader.h"
 #include "context.h"
-#include "types.h"
-#include "vertices.h"
-#include "xform.h"
+#include "mtypes.h"
 #include "x86.h"
 
+#include "math/m_vertices.h"
+#include "math/m_xform.h"
+
+#include "tnl/t_context.h"
+
 #ifdef DEBUG
-#include "debug_xform.h"
+#include "math/m_debug_xform.h"
 #endif
 
 
@@ -111,9 +115,9 @@ void gl_init_x86_transform_asm( void )
    ASSIGN_XFORM_GROUP( x86, 0, 3, raw );
    ASSIGN_XFORM_GROUP( x86, 0, 4, raw );
 
-   ASSIGN_XFORM_GROUP( x86, CULL_MASK_ACTIVE, 2, masked );
-   ASSIGN_XFORM_GROUP( x86, CULL_MASK_ACTIVE, 3, masked );
-   ASSIGN_XFORM_GROUP( x86, CULL_MASK_ACTIVE, 4, masked );
+/*     ASSIGN_XFORM_GROUP( x86, CULL_MASK_ACTIVE, 2, masked ); */
+/*     ASSIGN_XFORM_GROUP( x86, CULL_MASK_ACTIVE, 3, masked ); */
+/*     ASSIGN_XFORM_GROUP( x86, CULL_MASK_ACTIVE, 4, masked ); */
 
    /* XXX this function has been found to cause FP overflow exceptions */
    gl_clip_tab[4] = gl_x86_cliptest_points4;
@@ -130,7 +134,7 @@ void gl_init_x86_vertex_asm( void )
    gl_xform_points3_v16_general	= gl_v16_x86_general_xform;
    gl_cliptest_points4_v16	= gl_v16_x86_cliptest_points4;
 
-#if 0
+#ifdef DEBUG_NOT
    gl_test_all_vertex_functions( "x86" );
 #endif
 #endif
