@@ -1,3 +1,5 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgaspan.c,v 1.4 2000/08/28 02:43:12 tsi Exp $ */
+
 #include "types.h"
 #include "mgadd.h"
 #include "mgacontext.h"

@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/kdrive.h,v 1.5 2000/05/06 22:17:40 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/kdrive.h,v 1.8 2000/09/22 06:25:29 keithp Exp $ */
 
 #include <stdio.h>
 #include "X.h"
@@ -41,6 +41,7 @@
 #include "dix.h"
 #include "fb.h"
 #include "fboverlay.h"
+#include "shadow.h"
 
 extern WindowPtr    *WindowTable;
 
@@ -51,7 +52,7 @@ extern WindowPtr    *WindowTable;
 #define KD_DPMS_MAX	    KD_DPMS_POWERDOWN
 
 #ifndef KD_MAX_FB
-#define KD_MAX_FB   2
+#define KD_MAX_FB   FB_OVERLAY_MAX
 #endif
 
 #ifndef KD_MAX_CARD_ADDRESS
@@ -115,7 +116,7 @@ typedef struct _KdCardFuncs {
     Bool	(*scrinit) (KdScreenInfo *);/* initialize screen information */
     Bool	(*initScreen) (ScreenPtr);  /* initialize ScreenRec */
     void	(*preserve) (KdCardInfo *); /* save graphics card state */
-    void        (*enable) (ScreenPtr);      /* set up for rendering */
+    Bool        (*enable) (ScreenPtr);      /* set up for rendering */
     Bool	(*dpms) (ScreenPtr, int);   /* set DPMS screen saver */
     void        (*disable) (ScreenPtr);     /* turn off rendering */
     void	(*restore) (KdCardInfo *);  /* restore graphics card state */
@@ -210,6 +211,10 @@ typedef struct _KdMonitorTiming {
 extern const KdMonitorTiming	kdMonitorTimings[];
 extern const int		kdNumMonitorTimings;
 
+typedef struct _KdMouseMatrix {
+    int	    matrix[2][3];
+} KdMouseMatrix;
+
 /*
  * This is the only completely portable way to
  * compute this info.
@@ -297,7 +302,9 @@ void
 KdCheckPolyFillRect (DrawablePtr pDrawable, GCPtr pGC,
 		     int nrect, xRectangle *prect);
 
-#define KdCheckPolyFillArc	miPolyFillArc
+void
+KdCheckPolyFillArc (DrawablePtr pDrawable, GCPtr pGC, 
+		    int narcs, xArc *pArcs);
 
 void
 KdCheckImageGlyphBlt (DrawablePtr pDrawable, GCPtr pGC,
@@ -341,6 +348,21 @@ KdCheckRestoreAreas (PixmapPtr	pPixmap,
 		     int	xorg,
 		     int    	yorg,
 		     WindowPtr	pWin);
+
+void
+KdCheckPaintWindow (WindowPtr pWin, RegionPtr pRegion, int what);
+
+void
+KdCheckCopyWindow (WindowPtr pWin, DDXPointRec ptOldOrg, RegionPtr prgnSrc);
+
+void
+KdCheckPaintKey(DrawablePtr  pDrawable,
+		RegionPtr    pRegion,
+		CARD32       pixel,
+		int          layer);
+
+void
+KdCheckOverlayCopyWindow  (WindowPtr pWin, DDXPointRec ptOldOrg, RegionPtr prgnSrc);
 
 void
 KdScreenInitAsync (ScreenPtr pScreen);
@@ -395,7 +417,7 @@ KdDisableScreen (ScreenPtr pScreen);
 void
 KdDisableScreens (void);
 
-void
+Bool
 KdEnableScreen (ScreenPtr pScreen);
 
 void
@@ -491,6 +513,9 @@ void
 KdSetLed (int led, Bool on);
 
 void
+KdSetMouseMatrix (KdMouseMatrix *matrix);
+
+void
 KdBlockHandler (int		screen,
 		pointer		blockData,
 		pointer		timeout,
@@ -512,6 +537,7 @@ void
 ProcessInputEvents ();
 
 extern KdMouseFuncs	Ps2MouseFuncs;
+extern KdMouseFuncs	BusMouseFuncs;
 extern KdKeyboardFuncs	LinuxKeyboardFuncs;
 extern KdOsFuncs	LinuxFuncs;
 
@@ -537,6 +563,17 @@ KdTuneMode (KdScreenInfo    *screen,
 	    Bool	    (*usable) (KdScreenInfo *),
 	    Bool	    (*supported) (KdScreenInfo *,
 					  const KdMonitorTiming *));
+
+/* kpict.c */
+void
+KdPictureInitAsync (ScreenPtr pScreen);
+
+/* kshadow.c */
+Bool
+KdShadowScreenInit (KdScreenInfo *screen);
+
+Bool
+KdShadowInitScreen (ScreenPtr pScreen, ShadowUpdateProc update, ShadowWindowProc window);
 
 /* ktest.c */
 Bool

@@ -1,3 +1,4 @@
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/i810/Imakefile,v 1.9 2000/08/25 13:42:19 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -11,13 +12,6 @@
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
-#if defined(LinuxArchitecture)
-OS_SUBDIR = linux
-#endif
-#if defined(FreeBSDArchitecture) || defined(BSDOSArchitecture)
-OS_SUBDIR = bsd
-#endif
-
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DDRIVERTS
  DRI_INCLUDES = -I../../../../dri -I../../../../glx \
@@ -25,13 +19,11 @@ OS_SUBDIR = bsd
 		-I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
 		-I$(XF86DRIVERSRC)/i810  \
-		-I../../../include -I../.. -I../common -I../../X \
-	        -I$(XF86OSSRC)/$(OS_SUBDIR)/drm/kernel
+		-I../../../include -I../.. -I../common -I../../X
 #endif
 
-MESA_INCLUDES = -I. -I.. -I../../include
-
-
+MESA_INCLUDES = -I. -I.. -I../../include \
+		-I../../../../dri/drm
 
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES) 
@@ -236,7 +228,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
      MMX_OBJS = ../../X86/mmx_blend.o
 
 XCOMM Disabling 3Dnow code for the time being.
-#if 0
+#ifdef MesaUse3DNow
    3DNOW_SRCS = ../../X86/3dnow.c \
 		../../X86/3dnow_norm_raw.S \
 		../../X86/3dnow_xform_masked1.S \

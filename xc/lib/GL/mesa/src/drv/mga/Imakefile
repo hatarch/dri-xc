@@ -1,3 +1,4 @@
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/mga/Imakefile,v 1.9 2000/08/25 13:42:22 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -9,13 +10,6 @@
 
 #if Malloc0ReturnsNull
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
-#endif
-
-#if defined(LinuxArchitecture)
-OS_SUBDIR = linux
-#endif
-#if defined(FreeBSDArchitecture) || defined(BSDOSArchitecture)
-OS_SUBDIR = bsd
 #endif
 
 #ifdef i386Architecture
@@ -34,13 +28,11 @@ OS_SUBDIR = bsd
 		-I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
 		-I$(XF86DRIVERSRC)/mga \
-		-I../../../include -I../.. -I../../X -I../common \
-	        -I$(XF86OSSRC)/$(OS_SUBDIR)/drm/kernel
+		-I../../../include -I../.. -I../../X -I../common
 #endif
 
-MESA_INCLUDES = -I. -I.. -I../../include
-
-
+MESA_INCLUDES = -I. -I.. -I../../include \
+		-I../../../../dri/drm
 
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFS)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES) 

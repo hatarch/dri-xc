@@ -1,3 +1,5 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgaioctl.h,v 1.4 2000/08/28 02:43:12 tsi Exp $ */
+
 #ifndef MGA_IOCTL_H
 #define MGA_IOCTL_H
 

@@ -70,7 +70,7 @@ SOFTWARE.
  * XFree86 Project.
  */
 
-/* $XFree86: xc/lib/Xaw/Text.c,v 3.35 2000/06/13 23:15:48 dawes Exp $ */
+/* $XFree86: xc/lib/Xaw/Text.c,v 3.38 2000/09/19 12:46:05 eich Exp $ */
 
 #include <stdio.h>
 #include <X11/IntrinsicP.h>
@@ -2723,8 +2723,6 @@ DisplayText(Widget w, XawTextPosition left, XawTextPosition right)
     TextWidget ctx = (TextWidget)w;
     int y, line;
     XawTextPosition from, to, lastPos;
-    XmuScanline *scan;
-    XmuSegment *seg;
     Bool cleol = ctx->text.clear_to_eol;
     Bool has_selection = ctx->text.s.right > ctx->text.s.left;
     XawTextPaintList *paint_list;
@@ -3026,7 +3024,8 @@ _XawTextClearAndCenterDisplay(TextWidget ctx)
 
     _XawTextShowPosition(ctx);
 
-    if (visible && left_margin == ctx->text.left_margin) {
+    if (XtIsRealized((Widget)ctx) && visible &&
+	left_margin == ctx->text.left_margin) {
 	int insert_line = LineForPosition(ctx, ctx->text.insertPos);
 	int scroll_by = insert_line - (ctx->text.lt.lines >> 1);
 	Boolean clear_to_eol = ctx->text.clear_to_eol;

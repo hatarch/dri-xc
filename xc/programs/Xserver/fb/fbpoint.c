@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbpoint.c,v 1.6 2000/03/01 00:25:15 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbpoint.c,v 1.7 2000/09/22 05:58:01 keithp Exp $ */
 
 #include "fb.h"
 
@@ -77,7 +77,7 @@ fbDots (FbBits	    *dstOrig,
 		int	n, rot;
 		FbStip	andT, xorT;
 		
-		rot = x % 24;
+		rot = FbFirst24Rot (x);
 		andT = FbRot24Stip(and,rot);
 		xorT = FbRot24Stip(xor,rot);
 		FbMaskStip (x, 24, leftMask, n, rightMask);

@@ -28,7 +28,7 @@
  *	    Massimiliano Ghilardi, max@Linuz.sns.it, some fixes to the
  *				   clockchip programming code.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.104 2000/08/04 21:07:19 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.107 2000/09/20 00:09:32 keithp Exp $ */
 
 #include "xf1bpp.h"
 #include "xf4bpp.h"
@@ -53,7 +53,7 @@
 #include "mipointer.h"
 
 #include "mibstore.h"
-#include "shadowfb.h"
+#include "shadow.h"
 #include "trident.h"
 #include "trident_regs.h"
 
@@ -419,9 +419,9 @@ static int ClockLimit32bpp[] = {
  *  chipsets supports on FPs. Most of them are not tested yet.
  */
 #if 0
-tridentLCD LCD[] = { 
+tridentLCD LCD[] = {   /* 0    3    4    5   6    7    10   11  16 */
     { 0,"640x480",25200,0x5f,0x82,0x54,0x80,0xb,0x3e,0xea,0x8c,0xb,0x08},
-    { 1,"800x600",40000,0x7f,0x82,0x6b,0x1b,0x72,0xf8,0x58,0x8c,0x72,0x08},
+    { 1,"800x600",40000,0x7f,0x99,0x69,0x99,0x72,0xf0,0x59,0x2d,0x5e,0x08},
     { 2,"1024x768",65000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08},
     { 3,"1024x768",65000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08},
     { 4,"1280x1024",108000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08},
@@ -468,6 +468,9 @@ static const char *vgahwSymbols[] = {
 
 static const char *fbSymbols[] = {
     "fbScreenInit",
+#ifdef RENDER
+    "fbPictureInit",
+#endif
     "xf1bppScreenInit",
     "xf4bppScreenInit",
     NULL
@@ -486,7 +489,7 @@ static const char *i2cSymbols[] = {
 };
 
 static const char *shadowSymbols[] = {
-    "ShadowFBInit",
+    "shadowInit",
     NULL
 };
 
@@ -961,7 +964,7 @@ GetAccelPitchValues(ScrnInfoPtr pScrn)
     return linePitches;
 }
 
-void
+static void
 TRIDENTRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox)
 {
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
@@ -988,7 +991,16 @@ TRIDENTRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox)
     }
 } 
 
-void
+static void
+TRIDENTShadowUpdate (ScreenPtr pScreen, PixmapPtr pShadow, RegionPtr damage)
+{
+    ScrnInfoPtr pScrn;
+    pScrn = xf86Screens[pScreen->myNum];
+
+    TRIDENTRefreshArea (pScrn, REGION_NUM_RECTS(damage), REGION_RECTS(damage));
+}
+
+static void
 TRIDENTProbeDDC(ScrnInfoPtr pScrn, int index)
 {
     vbeInfoPtr pVbe;
@@ -1752,26 +1764,22 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
                pScrn->videoRam);
 
     if (pTrident->IsCyber) {
-	unsigned char tmp;
+	unsigned char mod, dsp, dsp1;
 	
 	pTrident->lcdMode = 0xff;
-#if 0
-	OUTB(0x3CE,0x41);
-#else
+
+	OUTB(0x3CE,0x42);
+	dsp = INB(0x3CF);
+	OUTB(0x3CE,0x43);
+	dsp1 = INB(0x3CF);
 	OUTB(0x3CE,0x52);
-#endif
-	tmp = INB(0x3CF);
+	mod = INB(0x3CF);
 	for (i = 0; LCD[i].mode != 0xff; i++) {
-	    if (LCD[i].mode == (
-#if 0
-		tmp & 0x7
-#else
-		(tmp >> 4) & 3
-#endif
-		)) {
+	    if (LCD[i].mode == ((mod >> 4) & 3)) {
 		pTrident->lcdMode = i;
 		xf86DrvMsg(pScrn->scrnIndex, X_PROBED,"%s Panel %s found\n",
-			   (tmp & 0x8) ? "DSTN" : "TFT", LCD[i].display);
+			   (dsp & 0x80) ? "TFT" :
+			   ((dsp1 & 0x20) ? "DSTN" : "STN"), LCD[i].display);
 	    }
 	}
     }
@@ -1971,6 +1979,9 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     xf86LoaderReqSymbols(Sym, NULL);
+#ifdef RENDER
+    xf86LoaderReqSymbols("fbPictureInit", NULL);
+#endif
 
     if (!xf86LoadSubModule(pScrn, "i2c")) {
 	if (IsPciCard && UseMMIO) {
@@ -1983,9 +1994,9 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 
     xf86LoaderReqSymLists(i2cSymbols, NULL);
 
-    /* Load shadowfb if needed */
+    /* Load shadow if needed */
     if (pTrident->ShadowFB) {
-	if (!xf86LoadSubModule(pScrn, "shadowfb")) {
+	if (!xf86LoadSubModule(pScrn, "shadow")) {
 	    TRIDENTFreeRec(pScrn);
 	    return FALSE;
 	}
@@ -2368,9 +2379,10 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			      pScrn->rgbBits, pScrn->defaultVisual))
 	    return FALSE;
     }
+    miSetPixmapDepths ();
 
     /* FIXME - we don't do shadowfb for < 4 */
-    if(pTrident->ShadowFB && (pScrn->bitsPerPixel >= 8)) {
+    if(pTrident->ShadowFB) {
  	pTrident->ShadowPitch = BitmapBytePad(pScrn->bitsPerPixel * pScrn->virtualX);
         pTrident->ShadowPtr = xalloc(pTrident->ShadowPitch * pScrn->virtualY);
 	pScrn->displayWidth = pTrident->ShadowPitch / (pScrn->bitsPerPixel >> 3);
@@ -2415,6 +2427,10 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (!ret)
 	return FALSE;
 
+#ifdef RENDER
+    fbPictureInit (pScreen, 0, 0);
+#endif
+    
     if (pScrn->bitsPerPixel > 8) {
         /* Fixup RGB ordering */
         visual = pScreen->visuals + pScreen->numVisuals;
@@ -2504,8 +2520,12 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	return FALSE;
 
     if(pTrident->ShadowFB) {
+#if 0
 	RefreshAreaFuncPtr refreshArea = TRIDENTRefreshArea;
 	ShadowFBInit(pScreen, refreshArea);
+#else
+	shadowInit (pScreen, TRIDENTShadowUpdate, 0);
+#endif
     }
 
 #ifdef DPMSExtension

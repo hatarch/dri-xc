@@ -43,7 +43,7 @@ SOFTWARE.
 
 ******************************************************************/
 
-/* $XFree86: xc/lib/Xaw/Form.c,v 1.16 1999/11/19 13:53:26 hohndel Exp $ */
+/* $XFree86: xc/lib/Xaw/Form.c,v 1.17 2000/08/25 21:51:00 dawes Exp $ */
 
 #include <X11/IntrinsicP.h>
 #include <X11/StringDefs.h>
@@ -1099,7 +1099,7 @@ XawFormDoLayout(Widget w,
 	Widget nw = *childP;
 
 	if (XtIsManaged(nw)) {
-	    FormConstraints form = (FormConstraints)w->core.constraints;
+	    FormConstraints form = (FormConstraints)nw->core.constraints;
 
 	    /*
 	     * Xt Configure widget is too smart, and optimizes out
