@@ -69,6 +69,12 @@ static void i810SetTexImages( i810ContextPtr imesa,
       textureFormat = MI1_FMT_8CI | MI1_PF_8CI_ARGB4444;
       t->texelBytes = 1;
       break;
+   case GL_YCBCR_MESA:
+      t->texelBytes = 2;
+      textureFormat = MI1_FMT_422 | MI1_PF_422_YCRCB_SWAP_Y
+	  | MI1_COLOR_CONV_ENABLE;
+      break;
+       
    default:
       fprintf(stderr, "i810SetTexImages: bad image->Format\n" );
       return;
