@@ -31,7 +31,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
- *   Keith Whitwell <keith_whitwell@yahoo.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
 #ifndef __RADEON_CONTEXT_H__

@@ -32,7 +32,7 @@
  * Authors:
  *	Gareth Hughes <gareth@valinux.com>
  *	Brian Paul <brianp@valinux.com>
- *      Keith Whitwell <keithw@valinux.com> (port to 3.5)
+ *      Keith Whitwell <keith@tungstengraphics.com> (port to 3.5)
  *
  */
 
