@@ -1755,7 +1755,7 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
    *    cursor, fifo, fb, tex, bb, db
    */
 
-  fbSize = (pScrn->virtualY + pTDFX->pixmapCacheLines) * pTDFX->stride;
+  fbSize = (pScrn->virtualY + pTDFX->pixmapCacheLinesMin) * pTDFX->stride;
 
   memRemaining=((pScrn->videoRam<<10) - 1) &~ 0xFFF;
   /* Note that a page is 4096 bytes, and a  */
@@ -1837,7 +1837,7 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
              "Front Buffer Offset: [0x%08X, 0x%08X)\n",
              pTDFX->fbOffset,
              pTDFX->fbOffset +
-		(pScrn->virtualY+pTDFX->pixmapCacheLines)*pTDFX->stride);
+		(pScrn->virtualY+pTDFX->pixmapCacheLinesMin)*pTDFX->stride);
   if (pTDFX->texSize > 0) {
     verb = OFFSET_VERB;
     str = "";
@@ -1911,16 +1911,16 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   }
 
   /* enough to do DVD */
-  pTDFX->pixmapCacheLines = ((720*480*pTDFX->cpp) + pTDFX->stride - 1)
+  pTDFX->pixmapCacheLinesMin = ((720*480*pTDFX->cpp) + pTDFX->stride - 1)
 								/pTDFX->stride;
 
   /* then chop it, if we've got a large resolution */
   if (pTDFX->ChipType > PCI_CHIP_VOODOO3) {
-  	if ((pTDFX->pixmapCacheLines + pScrn->virtualY) > 4095)
-		pTDFX->pixmapCacheLines = 4095 - pScrn->virtualY;
+  	if ((pTDFX->pixmapCacheLinesMin + pScrn->virtualY) > 4095)
+		pTDFX->pixmapCacheLinesMin = 4095 - pScrn->virtualY;
   } else {
-  	if ((pTDFX->pixmapCacheLines + pScrn->virtualY) > 2047)
-		pTDFX->pixmapCacheLines = 2047 - pScrn->virtualY;
+  	if ((pTDFX->pixmapCacheLinesMin + pScrn->virtualY) > 2047)
+		pTDFX->pixmapCacheLinesMin = 2047 - pScrn->virtualY;
   }
 
   allocateMemory(pScrn);
@@ -1944,30 +1944,25 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     return FALSE;
   }
 
-  if (pTDFX->texSize <= 0 || !bppOk) {
-  	/* O.k, now we're not using DRI, so we can give all the rest of video 
-   	 * memory to 2D and video, but chop it, if we've got a large resolution
-	 */
-  	pTDFX->pixmapCacheLines = ((pScrn->videoRam<<10) - 
+  pTDFX->pixmapCacheLinesMax = ((pScrn->videoRam<<10) - 
 				   (pScrn->virtualY  * pTDFX->stride)) / 1024;
 
-  	if (pTDFX->ChipType > PCI_CHIP_VOODOO3) {
-  		if ((pTDFX->pixmapCacheLines + pScrn->virtualY) > 4095)
-			pTDFX->pixmapCacheLines = 4095 - pScrn->virtualY;
-  	} else {
-  		if ((pTDFX->pixmapCacheLines + pScrn->virtualY) > 2047)
-			pTDFX->pixmapCacheLines = 2047 - pScrn->virtualY;
-	}
+  if (pTDFX->ChipType > PCI_CHIP_VOODOO3) {
+  	if ((pTDFX->pixmapCacheLinesMax + pScrn->virtualY) > 4095)
+		pTDFX->pixmapCacheLinesMax = 4095 - pScrn->virtualY;
+  } else {
+  	if ((pTDFX->pixmapCacheLinesMax + pScrn->virtualY) > 2047)
+		pTDFX->pixmapCacheLinesMax = 2047 - pScrn->virtualY;
   }
 
   xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
-    "%i lines of offscreen memory available for 2D and video\n", 
-	pTDFX->pixmapCacheLines);
+    "Minimum %d, Maximum %d lines of offscreen memory available\n",
+	pTDFX->pixmapCacheLinesMin, pTDFX->pixmapCacheLinesMax);
      
   MemBox.y1 = 0;
   MemBox.x1 = 0;
   MemBox.x2 = pScrn->displayWidth;
-  MemBox.y2 = pScrn->virtualY + pTDFX->pixmapCacheLines;
+  MemBox.y2 = pScrn->virtualY + pTDFX->pixmapCacheLinesMax;
 
   pTDFX->maxClip = MemBox.x2 | (MemBox.y2 << 16);
 
