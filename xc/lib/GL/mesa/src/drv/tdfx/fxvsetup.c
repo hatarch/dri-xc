@@ -395,7 +395,7 @@ fxDDCheckPartialRasterSetup(GLcontext * ctx, struct gl_pipeline_stage *d)
         !(ctx->Array.Flags & VERT_TEX0_ANY)) {
         if (ctx->TextureMatrix[0].type == MATRIX_GENERAL ||
             ctx->TextureMatrix[0].type == MATRIX_PERSPECTIVE ||
-            (ctx->Texture.Unit[1].TexGenEnabled & Q_BIT))
+            (ctx->Texture.Unit[0].TexGenEnabled & Q_BIT))
             return;
 
         d->pre_forbidden_inputs |= VERT_TEX0_4;
