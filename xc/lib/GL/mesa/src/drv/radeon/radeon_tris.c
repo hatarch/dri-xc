@@ -244,16 +244,16 @@ static struct {
 #define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]   
 
 #define VERT_SET_SPEC( v, c )    COPY_3V( v->ub4[5], c )
-#define VERT_COPY_SPEC( v0, v1 ) COPY_3V(v0->ub4[5], v1->ub4[5])
+#define VERT_COPY_SPEC( v0, v1 ) if (specoffset) v0->ui[specoffset] = v1->ui[specoffset];
 #define VERT_SAVE_SPEC( idx )    spec[idx] = v[idx]->ui[5]
 #define VERT_RESTORE_SPEC( idx ) v[idx]->ui[5] = spec[idx]   
 
-#define LOCAL_VARS(n)					\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);	\
-   GLuint color[n], spec[n];				\
-   GLuint coloroffset = (rmesa->vertex_size == 4 ? 3 : 4); \
-   (void) color; (void) spec; (void) coloroffset;
-
+#define LOCAL_VARS(n)						\
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);		\
+   GLuint color[n], spec[n];					\
+   GLuint coloroffset = (rmesa->vertex_size == 4 ? 3 : 4);	\
+   GLuint specoffset = (rmesa->vertex_size == 4 ? 0 : 5);	\
+   (void) color; (void) spec; (void) coloroffset; (void) specoffset;
 
 /***********************************************************************
  *                Helpers for rendering unfilled primitives            *
@@ -546,12 +546,14 @@ static void radeonChooseRenderState(GLcontext *ctx)
 	 index |= RADEON_FALLBACK_BIT;
       }
    }
-   
+
    if (index != rmesa->RenderIndex) {
-      ctx->Driver.PointsFunc = rast_tab[index].points;
-      ctx->Driver.LineFunc = rast_tab[index].line;
-      ctx->Driver.TriangleFunc = rast_tab[index].triangle;
-      ctx->Driver.QuadFunc = rast_tab[index].quad;
+      if ((index & RADEON_FALLBACK_BIT) == 0) {
+         ctx->Driver.PointsFunc = rast_tab[index].points;
+         ctx->Driver.LineFunc = rast_tab[index].line;
+         ctx->Driver.TriangleFunc = rast_tab[index].triangle;
+         ctx->Driver.QuadFunc = rast_tab[index].quad;
+      }
    
       if (index == 0) {
 	 ctx->Driver.RenderTabVerts = radeon_render_tab_verts;
