@@ -1060,6 +1060,7 @@ static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 	    }
          }
 
+   fxMesa->haveHwStipple = GL_TRUE;
    fxMesa->Stipple.Pattern = ( (q[0] << 0) |
                                (q[1] << 8) |
                                (q[2] << 16) |
