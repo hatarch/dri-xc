@@ -128,17 +128,24 @@ static void i810SetBuffer(GLcontext *ctx, GLframebuffer *buffer,
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    (void) buffer;
 
-   if (bufferBit == FRONT_LEFT_BIT) {
-      imesa->drawMap = (char *)imesa->driScreen->pFB;
-      imesa->readMap = (char *)imesa->driScreen->pFB;
+   switch(bufferBit) {
+    case FRONT_LEFT_BIT:
+      if ( imesa->sarea->pf_current_page == 1)
+        imesa->readMap = imesa->i810Screen->back.map;
+      else
+        imesa->readMap = (char*)imesa->driScreen->pFB;
+      break;
+    case BACK_LEFT_BIT:
+      if ( imesa->sarea->pf_current_page == 1)
+        imesa->readMap =  (char*)imesa->driScreen->pFB;
+      else
+        imesa->readMap = imesa->i810Screen->back.map;
+      break;
+    default:
+      	ASSERT(0);
+	break;
    }
-   else if (bufferBit == BACK_LEFT_BIT) {
-      imesa->drawMap = imesa->i810Screen->back.map;
-      imesa->readMap = imesa->i810Screen->back.map;
-   }
-   else {
-      ASSERT(0);
-   }
+   imesa->drawMap = imesa->readMap;
 }
 
 

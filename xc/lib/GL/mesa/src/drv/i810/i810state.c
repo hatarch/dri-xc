@@ -280,34 +280,45 @@ static void i810RenderMode( GLcontext *ctx, GLenum mode )
 }
 
 
-static void i810DrawBuffer(GLcontext *ctx, GLenum mode )
+void i810DrawBuffer(GLcontext *ctx, GLenum mode )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-
+   int front = 0;
+  
    /*
     * _DrawDestMask is easier to cope with than <mode>.
     */
    switch ( ctx->Color._DrawDestMask ) {
    case FRONT_LEFT_BIT:
-      I810_FIREVERTICES(imesa);
-      I810_STATECHANGE(imesa, I810_UPLOAD_BUFFERS);
-      imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->fbOffset |
-					      imesa->i810Screen->backPitchBits);
-      i810XMesaSetFrontClipRects( imesa );
-      FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_FALSE );
-      break;
+     front=1;
+     break;
    case BACK_LEFT_BIT:
-      I810_FIREVERTICES(imesa);
-      I810_STATECHANGE(imesa, I810_UPLOAD_BUFFERS);
-      imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->backOffset |
-					      imesa->i810Screen->backPitchBits);
-      i810XMesaSetBackClipRects( imesa );
-      FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_FALSE );
-      break;
+     front = 0;
+     break;
    default:
       /* GL_NONE or GL_FRONT_AND_BACK or stereo left&right, etc */
       FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_TRUE );
       return;
+   }
+
+   if ( imesa->sarea->pf_current_page == 1 ) 
+     front ^= 1;
+ 
+   FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_FALSE );
+   I810_FIREVERTICES(imesa);
+   I810_STATECHANGE(imesa, I810_UPLOAD_BUFFERS);
+
+   if (front)
+   {
+     imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->fbOffset |
+					     imesa->i810Screen->backPitchBits);
+     i810XMesaSetFrontClipRects( imesa );
+   }
+   else
+   {
+     imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->backOffset |
+					     imesa->i810Screen->backPitchBits);
+     i810XMesaSetBackClipRects( imesa );
    }
 
    /* We want to update the s/w rast state too so that r200SetBuffer()
@@ -915,7 +926,7 @@ void i810InitState( GLcontext *ctx )
    memset(imesa->BufferSetup, 0, sizeof(imesa->BufferSetup));
    imesa->BufferSetup[I810_DESTREG_DI0] = CMD_OP_DESTBUFFER_INFO;
 
-   if (imesa->glCtx->Visual.doubleBufferMode) {
+   if (imesa->glCtx->Visual.doubleBufferMode && imesa->sarea->pf_current_page == 0) {
       /* use back buffer by default */
       imesa->drawMap = i810Screen->back.map;
       imesa->readMap = i810Screen->back.map;

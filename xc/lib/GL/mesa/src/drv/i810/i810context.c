@@ -284,7 +284,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
 
-   if (dPriv->numBackClipRects == 0)
+   if (imesa->sarea->pf_enabled == 0 && dPriv->numBackClipRects == 0)
    {
       imesa->numClipRects = dPriv->numClipRects;
       imesa->pClipRects = dPriv->pClipRects;
@@ -363,6 +363,38 @@ i810MakeCurrent(__DRIcontextPrivate *driContextPriv,
    return GL_TRUE;
 }
 
+static void
+i810UpdatePageFlipping( i810ContextPtr imesa )
+{
+   GLcontext *ctx = imesa->glCtx;
+   int front = 0;
+
+   switch (ctx->Color._DrawDestMask) {
+   case FRONT_LEFT_BIT:
+      front = 1;
+      break;
+   case BACK_LEFT_BIT:
+      front = 0;
+      break;
+   default:
+      return;
+   }
+
+   if ( imesa->sarea->pf_current_page == 1 ) 
+     front ^= 1;
+   
+   if (front) {
+      imesa->BufferSetup[I810_DESTREG_DI1] = imesa->i810Screen->fbOffset | imesa->i810Screen->backPitchBits;
+      imesa->drawMap = (char *)imesa->driScreen->pFB;
+      imesa->readMap = (char *)imesa->driScreen->pFB;
+   } else {
+      imesa->BufferSetup[I810_DESTREG_DI1] = imesa->i810Screen->backOffset | imesa->i810Screen->backPitchBits;
+      imesa->drawMap = imesa->i810Screen->back.map;
+      imesa->readMap = imesa->i810Screen->back.map;
+   }
+
+   imesa->dirty |= I810_UPLOAD_BUFFERS;
+}
 
 void i810GetLock( i810ContextPtr imesa, GLuint flags )
 {
@@ -422,6 +454,7 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
    }
 
    if (imesa->lastStamp != dPriv->lastStamp) {
+      i810UpdatePageFlipping( imesa );
       i810XMesaWindowMoved( imesa );
       imesa->lastStamp = dPriv->lastStamp;
    }
@@ -438,10 +471,9 @@ i810SwapBuffers( __DRIdrawablePrivate *dPriv )
       ctx = imesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
          _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
-         if ( imesa->doPageFlip ) {
+         if ( imesa->sarea->pf_active ) {
             i810PageFlip( dPriv );
-         }
-         else {
+         } else {
             i810CopyBuffer( dPriv );
          }
       }
@@ -451,3 +483,4 @@ i810SwapBuffers( __DRIdrawablePrivate *dPriv )
       _mesa_problem(NULL, "i810SwapBuffers: drawable has no context!\n");
    }
 }
+
