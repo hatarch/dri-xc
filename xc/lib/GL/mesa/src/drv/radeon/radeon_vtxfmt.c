@@ -718,7 +718,7 @@ static void radeonVtxfmtValidate( GLcontext *ctx )
 	 rmesa->vb.installed = GL_TRUE;
 	 vb.context = ctx;
       }
-      else
+      else if (RADEON_DEBUG & DEBUG_VFMT)
 	 fprintf(stderr, "%s: already installed", __FUNCTION__);
    } 
    else {
