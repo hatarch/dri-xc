@@ -4639,6 +4639,7 @@ static void RADEONInitCommonRegisters(RADEONSavePtr save, RADEONInfoPtr info)
     save->cap0_trig_cntl     = 0;
     save->cap1_trig_cntl     = 0;
     save->bus_cntl           = info->BusCntl;
+    save->gen_int_cntl       = info->gen_int_cntl;
     /*
      * If bursts are enabled, turn on discards
      * Radeon doesn't have write bursts
@@ -4651,6 +4652,8 @@ static void RADEONInitCommonRegisters(RADEONSavePtr save, RADEONInfoPtr info)
 static Bool RADEONInitCrtcRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
 				  DisplayModePtr mode, RADEONInfoPtr info)
 {
+    unsigned char *RADEONMMIO = info->MMIO;
+
     int  format;
     int  hsync_start;
     int  hsync_wid;
@@ -4765,7 +4768,7 @@ static Bool RADEONInitCrtcRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
 				     : 0));
 
     save->crtc_offset      = 0;
-    save->crtc_offset_cntl = 0;
+    save->crtc_offset_cntl = INREG(RADEON_CRTC_OFFSET_CNTL);
 
     save->crtc_pitch  = (((pScrn->displayWidth * pScrn->bitsPerPixel) +
 			  ((pScrn->bitsPerPixel * 8) -1)) /
@@ -4795,6 +4798,8 @@ static Bool RADEONInitCrtcRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
 static Bool RADEONInitCrtc2Registers(ScrnInfoPtr pScrn, RADEONSavePtr save,
 				     DisplayModePtr mode, RADEONInfoPtr info)
 {
+    unsigned char *RADEONMMIO = info->MMIO;
+
     int  format;
     int  hsync_start;
     int  hsync_wid;
@@ -4899,7 +4904,7 @@ static Bool RADEONInitCrtc2Registers(ScrnInfoPtr pScrn, RADEONSavePtr save,
 				      : RADEON_CRTC2_V_SYNC_POL));
 
     save->crtc2_offset      = 0;
-    save->crtc2_offset_cntl = 0;
+    save->crtc2_offset_cntl = INREG(RADEON_CRTC2_OFFSET_CNTL);
 
     save->crtc2_pitch  = (((pScrn->displayWidth * pScrn->bitsPerPixel) +
 			   ((pScrn->bitsPerPixel * 8) -1)) /
@@ -5433,6 +5438,9 @@ void RADEONDoAdjustFrame(ScrnInfoPtr pScrn, int x, int y, int clone)
     RADEONInfoPtr  info       = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
     int            reg, Base = y * info->CurrentLayout.displayWidth + x;
+#ifdef XF86DRI
+    RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScrn->pScreen);
+#endif
 
     switch (info->CurrentLayout.pixel_code) {
     case 15:
@@ -5451,18 +5459,18 @@ void RADEONDoAdjustFrame(ScrnInfoPtr pScrn, int x, int y, int clone)
     }
 
 #ifdef XF86DRI
-    if (info->CPStarted) {
-	RING_LOCALS;
-	RADEONCP_REFRESH(pScrn, info);
-	BEGIN_RING(2);
-	OUT_RING_REG(reg, Base);
-	ADVANCE_RING();
-    } else
-#endif
-    {
-	RADEONWaitForFifo(pScrn, 1);
-	OUTREG(reg, Base);
+    if (info->directRenderingEnabled) {
+	if (pSAREAPriv->pfCurrentPage == 1) {
+	    Base += info->backOffset;
+	}
+
+	if (clone || info->IsSecondary) {
+	    pSAREAPriv->crtc2_base = Base;
+	}
     }
+#endif
+
+    OUTREG(reg, Base);
 }
 
 void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
@@ -5470,18 +5478,21 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
     ScrnInfoPtr    pScrn      = xf86Screens[scrnIndex];
     RADEONInfoPtr  info       = RADEONPTR(pScrn);
 
+#ifdef XF86DRI
+    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
+#endif
+
+    if (info->accelOn) info->accel->Sync(pScrn);
+
     if (info->FBDev) {
-#ifdef XF86DRI
-	if (info->CPStarted) DRILock(pScrn->pScreen, 0);
-#endif
-	if (info->accelOn) info->accel->Sync(pScrn);
 	fbdevHWAdjustFrame(scrnIndex, x, y, flags);
-#ifdef XF86DRI
-	if (info->CPStarted) DRIUnlock(pScrn->pScreen);
-#endif
     } else {
 	RADEONDoAdjustFrame(pScrn, x, y, FALSE);
     }
+
+#ifdef XF86DRI
+	if (info->CPStarted) DRIUnlock(pScrn->pScreen);
+#endif
 }
 
 /* Called when VT switching back to the X server.  Reinitialize the
