@@ -1364,9 +1364,6 @@ void radeonUpdateTextureState( GLcontext *ctx )
 
    FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, !ok );
 
-   if (rmesa->TclFallback &&
-       ctx->Texture._ReallyEnabled != rmesa->last_ReallyEnabled) {
-      rmesa->last_ReallyEnabled = ctx->Texture._ReallyEnabled;
+   if (rmesa->TclFallback)
       radeonChooseVertexState( ctx );
-   }
 }
