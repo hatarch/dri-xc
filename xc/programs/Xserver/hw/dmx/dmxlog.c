@@ -34,6 +34,7 @@
 
 #include "dmx.h"
 #include "dmxlog.h"
+#include "dmxinput.h"
 
 /* This isn't declared in any header files.  It should probably be in
  * Xserver/include/os.h  */
@@ -86,8 +87,11 @@ static void dmxHeader(dmxLogLevel logLevel, DMXInputInfo *dmxInput,
         ErrorF("(%s) dmx[o%d/%s]: ", type,
                dmxScreen->index, dmxScreen->name);
     } else if (dmxInput) {
-        ErrorF("(%s) dmx[i%d/%s]: ", type,
-               dmxInput->index, dmxInput->name);
+        const char *pt = strchr(dmxInput->name, ',');
+        int len = pt ? pt-dmxInput->name : strlen(dmxInput->name);
+
+        ErrorF("(%s) dmx[i%d/%*.*s]: ", type,
+               dmxInput->index, len, len, dmxInput->name);
     } else {
         ErrorF("(%s) dmx: ", type);
     }

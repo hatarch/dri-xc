@@ -1,6 +1,6 @@
 /* $XFree86$ */
 /*
- * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ * Copyright 2002 Red Hat Inc., Durham, North Carolina.
  *
  * All Rights Reserved.
  *
@@ -28,17 +28,20 @@
 
 /*
  * Authors:
- *   David H. Dawes <dawes@xfree86.org>
- *   Kevin E. Martin <kem@redhat.com>
  *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
-#ifndef _DMXCONSOLE_H_
-#define _DMXCONSOLE_H_
+#ifndef _DMXARG_H_
+#define _DMXARG_H_
 
-extern Bool dmxOpenConsole(DMXConsoleInfo *dmxConsole);
-extern void dmxConsoleInitInput(DMXInputInfo *dmxInput);
-extern void dmxCloseConsole(DMXConsoleInfo *dmxConsole);
+typedef struct _dmxArg *dmxArg;
+
+extern dmxArg     dmxArgCreate(void);
+extern void       dmxArgFree(dmxArg a);
+extern void       dmxArgAdd(dmxArg a, const char *string);
+extern const char *dmxArgV(dmxArg a, int item);
+extern int        dmxArgC(dmxArg a);
+extern dmxArg     dmxArgParse(const char *string);
 
 #endif

@@ -37,4 +37,43 @@
 #ifndef _DMXINPUT_H_
 #define _DMXINPUT_H_
 
+struct _DMXInputInfo;
+
+typedef void (*ProcessInputEventsProc)(struct _DMXInputInfo *);
+
+typedef struct _DMXLocalInputInfo *DMXLocalInputInfoPtr;
+
+typedef enum {
+    DMX_NOSIGIO = 0,
+    DMX_USESIGIO,
+    DMX_ACTIVESIGIO
+} dmxSigioState;
+
+/* Typedef DMXInputInfo in dmx.h */
+struct _DMXInputInfo {
+    const char              *name; /* Name from command line or config file */
+    int                     index; /* Index into dmxScreens global          */
+
+
+    ProcessInputEventsProc  processInputEvents;
+    DeviceIntPtr            pKeyboard, pPointer;
+
+                                /* Local input information */
+    dmxSigioState           sigioState;
+    int                     sigioFdCount;
+    int                     sigioFd[DMX_MAX_SIGIO_FDS];
+    Bool                    sigioAdded[DMX_MAX_SIGIO_FDS];
+    int                     vt_switch_pending;
+    int                     vt_switched;
+    DMXLocalInputInfoPtr    kbd, mou, gen;
+};
+
+/* Global variables available to all Xserver/hw/dmx routines. */
+extern int              dmxNumInputs;
+extern DMXInputInfo    *dmxInputs;
+
+/* This function is defined in input/dmxinputinit.c, but is defined here so
+ * that hw/dmx does not have to include any files from hw/dmx/input. */
+extern void dmxInitInput(DMXInputInfo *dmxInput);
+
 #endif

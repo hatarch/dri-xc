@@ -117,77 +117,12 @@ typedef struct _DMXScreenInfo {
     RestackWindowProcPtr           RestackWindow;
 } DMXScreenInfo;
 
-struct _DMXInputInfo;
-
-typedef struct _DMXConsoleInfo {
-    const char           *name; /* Name from command line or config file */
-    int                  index; /* Index into dmxConsoles global         */
-
-    Display              *display;
-    Window               window;
-    XlibGC               gc;
-    long                 eventMask;
-
-    int                  width;
-    int                  height;
-    double               xScale;
-    double               yScale;
-    int                  lastScreen;
-    
-    struct _DMXInputInfo *dmxInput;
-    
-    CloseScreenProcPtr   CloseScreen;
-} DMXConsoleInfo;
-
-typedef void (*ProcessInputEventsProc)(struct _DMXInputInfo *);
-
-typedef struct _DMXLocalInputInfo *DMXLocalInputInfoPtr;
-
-typedef enum {
-    DMX_NOSIGIO = 0,
-    DMX_USESIGIO,
-    DMX_ACTIVESIGIO
-} dmxSigioState;
-
-typedef struct _DMXInputInfo {
-    const char             *name;  /* Name from command line or config file */
-    int                     index; /* Index into dmxScreens global          */
-
-
-                                /* Backend input information */
-    Display                *display;
-    Window                  window;
-    int                     width;
-    int                     height;
-    long                   *pEventMask;
-    long                    eventMask;
-    ProcessInputEventsProc  processInputEvents;
-    DMXScreenInfo          *dmxScreen;
-    DMXConsoleInfo         *dmxConsole;
-    DeviceIntPtr            pKeyboard, pPointer;
-
-    int                     initPointerX;
-    int                     initPointerY;
-    int                     lastX;
-    int                     lastY;
-
-                                /* Local input information */
-    dmxSigioState           sigioState;
-    int                     sigioFdCount;
-    int                     sigioFd[DMX_MAX_SIGIO_FDS];
-    Bool                    sigioAdded[DMX_MAX_SIGIO_FDS];
-    int                     vt_switch_pending;
-    int                     vt_switched;
-    DMXLocalInputInfoPtr    kbd, mou;
-} DMXInputInfo;
+/* Typedef DMXInputInfo here because log routines use it. */
+typedef struct _DMXInputInfo DMXInputInfo;
 
 /* Global variables available to all Xserver/hw/dmx routines. */
 extern int              dmxNumScreens;
 extern DMXScreenInfo   *dmxScreens;
-extern int              dmxNumInputs;
-extern DMXInputInfo    *dmxInputs;
-extern int              dmxNumConsoles;
-extern DMXConsoleInfo  *dmxConsoles;
 extern int              dmxShadowFB;
 
 #define DMX_WRAP(_entry, _newfunc, _saved, _actual)			\

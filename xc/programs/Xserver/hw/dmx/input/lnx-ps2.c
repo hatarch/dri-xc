@@ -70,9 +70,7 @@
 /* Define some macros to make it easier to move this file to another
  * part of the Xserver tree.  All calls to the dmx* layer are #defined
  * here for the .c file.  The .h file will also have to be edited. */
-#include "dmx.h"
-#include "dmxlocal.h"
-#include "dmxlog.h"
+#include "dmxinputinit.h"
 #include "lnx-ps2.h"
 
 #define GETPRIV       myPrivate *priv                            \
@@ -183,6 +181,7 @@ void ps2LinuxRead(pointer p, ENQUEUEPROC enqueue)
             xE.u.keyButtonPointer.time  = GetTimeInMillis();
             xE.u.keyButtonPointer.rootX = dx;
             xE.u.keyButtonPointer.rootY = dy;
+            xE.u.keyButtonPointer.pad1  = 1; /* relative motion */
             xE.u.u.type                 = MotionNotify;
             xE.u.u.detail               = 0;
             enqueue(&xE);

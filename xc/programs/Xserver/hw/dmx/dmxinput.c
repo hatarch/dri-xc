@@ -40,10 +40,6 @@
 #include "dmx.h"
 #include "dmxlog.h"
 #include "dmxinput.h"
-#include "dmxdummy.h"
-#include "dmxbeinput.h"
-#include "dmxconsole.h"
-#include "dmxlocal.h"
 
 Bool LegalModifier(unsigned int key, DevicePtr pDev)
 {
@@ -59,12 +55,15 @@ void InitInput(int argc, char **argv)
         dmxLog(dmxFatal, "InitInput: no inputs specified\n");
     
     for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++) {
-        dmxLogInput(dmxInput, "\n");
+#if 0
         if (!strcmp(dmxInput->name, "console")) dmxConsoleInitInput(dmxInput);
         else if (!strcmp(dmxInput->name, "dummy")) dmxDummyInitInput(dmxInput);
         else if (!strncmp(dmxInput->name, "local", 5))
             dmxLocalInitInput(dmxInput);
         else dmxBackEndInitInput(dmxInput);
+#else
+        dmxInitInput(dmxInput);
+#endif
     }
 }
 

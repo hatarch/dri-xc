@@ -1,6 +1,6 @@
 /* $XFree86$ */
 /*
- * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ * Copyright 2002 Red Hat Inc., Durham, North Carolina.
  *
  * All Rights Reserved.
  *
@@ -28,14 +28,27 @@
 
 /*
  * Authors:
- *   David H. Dawes <dawes@xfree86.org>
- *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
-#ifndef _DMXDUMMY_H_
-#define _DMXDUMMY_H_
+#include "mi.h"
+#include "dmxdummy.h"
 
-extern void dmxDummyInitInput(DMXInputInfo *dmxInput);
+void dmxDummyKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
+{
+    KeySym keyboard_mapping[] = { NoSymbol };
+    
+    pKeySyms->minKeyCode = 8;
+    pKeySyms->maxKeyCode = 8;
+    pKeySyms->mapWidth   = 1;
+    pKeySyms->map        = keyboard_mapping;
+}
 
-#endif
+void dmxDummyMouGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
+{
+    *nButtons = 3;
+    map[0]    = 1;
+    map[1]    = 2;
+    map[2]    = 3;
+}

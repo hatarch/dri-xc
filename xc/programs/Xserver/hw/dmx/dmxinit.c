@@ -43,8 +43,6 @@
 #include "dmxinput.h"
 #include "dmxscrinit.h"
 #include "dmxcursor.h"
-#include "dmxconsole.h"
-#include "dmxpriv.h"
 
 #include "dixstruct.h"
 #include "panoramiXsrv.h"
@@ -55,9 +53,6 @@ DMXScreenInfo  *dmxScreens;
 
 int             dmxNumInputs;
 DMXInputInfo   *dmxInputs;
-
-int             dmxNumConsoles;
-DMXConsoleInfo *dmxConsoles;
 
 int             dmxShadowFB = TRUE;
 
@@ -107,33 +102,6 @@ static void dmxAddInputName(const char *name)
     dmxInput->name  = name;
     dmxInput->index = dmxNumInputs;
     ++dmxNumInputs;
-}
-
-/* dmxAddConsoleName adds a display name to the dmxConsoles
- * structure. Note: can't use xalloc/xfree here because OsInit() hasn't
- * been called yet.  Use malloc/free instead. Note also that only one
- * console is supported at this time, and some code will assume that
- * dmxConsoles[0] is the only console. */
-
-static void dmxAddConsoleName(const char *name)
-{
-    DMXConsoleInfo *dmxConsole;
-
-    if (dmxNumConsoles)
-        dmxLog(dmxFatal,
-               "dmxAddConsoleName: only one console supported at this time\n");
-
-    if (!(dmxConsoles = realloc(dmxConsoles,
-                                (dmxNumConsoles+1) * sizeof(*dmxConsoles))))
-        dmxLog(dmxFatal,
-               "dmxAddConsoleName: realloc failed for input %d (%s)\n",
-               dmxNumConsoles, name);
-
-    dmxConsole = &dmxConsoles[dmxNumConsoles];
-    memset(dmxConsole, 0, sizeof(*dmxConsole));
-    dmxConsole->name  = name;
-    dmxConsole->index = dmxNumConsoles;
-    ++dmxNumConsoles;
 }
 
 static void dmxOpenDisplay(DMXScreenInfo *dmxScreen)
@@ -378,7 +346,6 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
     int                  i;
     static unsigned long dmxGeneration = 0;
 
-    /* Allocate private indices. */
     if (dmxGeneration != serverGeneration) {
         dmxGeneration = serverGeneration;
         dmxLog(dmxInfo, "Generation %lu\n", dmxGeneration);
@@ -429,54 +396,6 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
     }
     dmxInitOrigins();
 
-
-    /* Create reasonable defaults when some command-line parameters are
-     * not specified. */
-
-    for (i = 0; i < dmxNumInputs; i++) {
-        int j, found;
-        if (!strcmp(dmxInputs[i].name, "console")) continue;
-        for (found = 0, j = 0; j < dmxNumScreens; j++) {
-            if (!strcmp(dmxInputs[i].name, dmxScreens[j].name)) {
-                ++found;
-                break;
-            }
-        }
-        if (!found) {           /* Couldn't find input as a back-end screen */
-            for (found = 0, j = 0; j < dmxNumConsoles; j++) {
-                if (!strcmp(dmxInputs[i].name, dmxConsoles[j].name)) {
-                    ++found;
-                    break;
-                }
-            }
-            if (!found) {       /* Input wasn't a back-end screen or a
-                                 * console, so make it a console. */
-                dmxLog(dmxInfo,
-                       "%s is not a back-end server; assuming console\n",
-                       dmxInputs[i].name);
-                dmxAddConsoleName(dmxInputs[i].name);
-                dmxInputs[i].name = "console";
-            }
-        }
-    }
-
-    if (dmxNumConsoles) {       /* If console, use that as default input. */
-        if (dmxOpenConsole(&dmxConsoles[0])) {
-            if (!dmxNumInputs) dmxAddInputName("console");
-        } else {                /* If error, don't use console. */
-            free(dmxConsoles);
-            dmxConsoles = NULL;
-            dmxNumConsoles = 0;
-        }
-    }
-
-    for (i = 0; i < dmxNumInputs; i++) {
-                                /* If no console, can't take input from it. */
-        if (!strcmp(dmxInputs[i].name, "console") && !dmxNumConsoles)
-            dmxLog(dmxFatal,
-                   "Cannot take input from console without using -console\n");
-    }
-
                                 /* If no input, use first backend
                                  * display or dummy. */
     if (!dmxNumInputs) {
@@ -498,22 +417,6 @@ void AbortDDX(void)
         
         if (dmxScreen->display) XCloseDisplay(dmxScreen->display);
         dmxScreen->display = NULL;
-    }
-    
-    for (i = 0; i < dmxNumInputs; i++) {
-        DMXInputInfo *dmxInput = &dmxInputs[i];
-        
-        if (!dmxInput->dmxScreen
-            && !dmxInput->dmxConsole
-            && dmxInput->display) XCloseDisplay(dmxInput->display);
-        dmxInput->display = NULL;
-    }
-
-    for (i = 0; i < dmxNumConsoles; i++) {
-        DMXConsoleInfo *dmxConsole = &dmxConsoles[i];
-
-        if (dmxConsole->display) XCloseDisplay(dmxConsole->display);
-        dmxConsole->display = NULL;
     }
 }
 
@@ -541,9 +444,13 @@ int ddxProcessArgument(int argc, char *argv[], int i)
     } else if (!strcmp(argv[i], "-inputfrom")) {
 	if (++i < argc) dmxAddInputName(argv[i]);
         return 2;
+#if 0
     } else if (!strcmp(argv[i], "-console")) {
-	if (++i < argc) dmxAddConsoleName(argv[i]);
+        dmxLog(dmxFatal,
+               "-console has been deprecated, use -inputfrom instead\n");
+        ++i;
         return 2;
+#endif
     } else if (!strcmp(argv[i], "-noshadowfb")) {
 	dmxShadowFB = FALSE;
 	return 1;
@@ -555,10 +462,17 @@ void ddxUseMsg(void)
 {
     ErrorF("\n\nDevice Dependent Usage:\n");
     ErrorF("-display string      specify the back end display(s)\n");
-    ErrorF("-console string      specify the console display\n");
     ErrorF("-inputfrom string    specify input source\n");
     ErrorF("-noshadowfb          Disable shadow frame buffer\n");
     ErrorF("\n");
+    ErrorF("If the -inputfrom string matches a -display string, then input\n"
+           "is taken from that backend display.\n\n");
+    ErrorF("Otherwise, if the -inputfrom string specifies another X display,\n"
+           "then a console window will be created on that display.\n\n");
+    ErrorF("-inputfrom dummy specifies no input.\n");
+    ErrorF("-inputfrom local specifies the use of a raw keyboard and mouse:\n"
+           "  -inputfrom local,kbd,ps2 will use a ps2 mouse\n"
+           "  -inputfrom local,kbd,ms  will use a serial mouse\n");
 }
 
 CARD32 GetTimeInMillis(void)

@@ -33,6 +33,13 @@
  *
  */
 
+#ifndef _DMXSCRINIT_H_
+#define _DMXSCRINIT_H_
+
 #include "scrnintstr.h"
 
+extern int dmxScreenPrivateIndex;
+
 Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[]);
+
+#endif

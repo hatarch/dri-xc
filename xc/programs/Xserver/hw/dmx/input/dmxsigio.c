@@ -32,11 +32,9 @@
  *
  */
 
-#include "dmx.h"
+#include "dmxinputinit.h"
 #include "dmxsigio.h"
 #include "dmxevents.h"
-#include "dmxlocal.h"
-#include "dmxlog.h"
 #include <signal.h>
 #include <unistd.h>
 #include <sys/fcntl.h>

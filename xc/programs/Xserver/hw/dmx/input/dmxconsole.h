@@ -1,19 +1,6 @@
-/* $Xorg: Pointer.h,v 1.3 2000/08/17 19:53:28 cpqbld Exp $ */
+/* $XFree86$ */
 /*
-
-Copyright 1993 by Davor Matic
-
-Permission to use, copy, modify, distribute, and sell this software
-and its documentation for any purpose is hereby granted without fee,
-provided that the above copyright notice appear in all copies and that
-both that copyright notice and this permission notice appear in
-supporting documentation.  Davor Matic makes no representations about
-the suitability of this software for any purpose.  It is provided "as
-is" without express or implied warranty.
-
-*/
-/*
- * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ * Copyright 2002 Red Hat Inc., Durham, North Carolina.
  *
  * All Rights Reserved.
  *
@@ -41,20 +28,16 @@ is" without express or implied warranty.
 
 /*
  * Authors:
- *   David H. Dawes <dawes@xfree86.org>
- *   Kevin E. Martin <kem@redhat.com>
  *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
-#ifndef _DMXBEPOINTER_H
-#define _DMXBEPOINTER_H
+#ifndef _DMXCONSOLE_H_
+#define _DMXCONSOLE_H_
 
-#define MAXBUTTONS 256
+extern pointer dmxConsoleCreatePrivate(DMXInputInfo *dmxInput);
+extern void    dmxConsoleDestroyPrivate(pointer private);
+extern void    dmxConsoleInitialize(pointer private);
+extern void    dmxConsoleCollectEvents(pointer private);
 
-#define DMX_POINTER_EVENT_MASK \
-        (ButtonPressMask | ButtonReleaseMask | PointerMotionMask)
-
-int dmxPointerProc(DeviceIntPtr pDevice, int onoff);
-
-#endif /* _DMXBEPOINTER_H */
+#endif

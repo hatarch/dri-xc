@@ -138,9 +138,7 @@
 /* Define some macros to make it easier to move this file to another
  * part of the Xserver tree.  All calls to the dmx* layer are #defined
  * here for the .c file.  The .h file will also have to be edited. */
-#include "dmx.h"
-#include "dmxlocal.h"
-#include "dmxlog.h"
+#include "dmxinputinit.h"
 #include "lnx-keyboard.h"
 
 #define GETPRIV       myPrivate *priv                            \

@@ -1,0 +1,78 @@
+/* $XFree86$ */
+/*
+ * Copyright 2002 Red Hat Inc., Durham, North Carolina.
+ *
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation on the rights to use, copy, modify, merge,
+ * publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial
+ * portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL RED HAT AND/OR THEIR SUPPLIERS
+ * BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ * ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/*
+ * Authors:
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
+ *
+ */
+
+#ifndef _DMXCOMMON_H_
+#define _DMXCOMMON_H_
+
+#define DMX_COMMON_PRIVATE                \
+    Display                 *display;     \
+    Window                  window;       \
+    int                     width;        \
+    int                     height;       \
+    DMXInputInfo            *dmxInput;    \
+    int                     initPointerX; \
+    int                     initPointerY; \
+    long                    eventMask;    \
+    Bool                    isBackend
+
+#define GETONLYPRIVFROMPRIVATE myPrivate    *priv = private
+
+#define GETPRIVFROMPRIVATE     GETONLYPRIVFROMPRIVATE;                       \
+                               DMXInputInfo *dmxInput = priv->dmxInput
+
+#define GETPRIVFROMPDEV        DMXInputInfo *dmxInput = pDev->devicePrivate; \
+                               myPrivate    *priv     = dmxInput->gen->private
+
+#define DMX_MAX_BUTTONS 256
+
+#define DMX_KEYBOARD_EVENT_MASK \
+        (KeyPressMask | KeyReleaseMask | KeymapStateMask)
+
+#define DMX_POINTER_EVENT_MASK \
+        (ButtonPressMask | ButtonReleaseMask | PointerMotionMask)
+
+extern void dmxCommonKbdBell(DevicePtr pDev,
+                             int volume, int pitch, int duration);
+extern void dmxCommonKbdGetMap(DevicePtr pDev,
+                               KeySymsPtr pKeySyms, CARD8 *pModMap);
+extern int  dmxCommonKbdOn(DevicePtr pDev);
+extern void dmxCommonKbdOff(DevicePtr pDev);
+extern Bool dmxCommonKbdLegalModifier(unsigned int key, DevicePtr pDev); /* FIXME */
+extern void dmxCommonMouGetMap(DevicePtr pDev,
+                               unsigned char *map, int *nButtons);
+extern int  dmxCommonMouOn(DevicePtr pDev);
+extern void dmxCommonMouOff(DevicePtr pDev);
+extern int  dmxCommonEnabledDevice(pointer private);
+
+#endif

@@ -1,6 +1,6 @@
 /* $XFree86$ */
 /*
- * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ * Copyright 2002 Red Hat Inc., Durham, North Carolina.
  *
  * All Rights Reserved.
  *
@@ -28,15 +28,17 @@
 
 /*
  * Authors:
- *   David H. Dawes <dawes@xfree86.org>
- *   Kevin E. Martin <kem@redhat.com>
  *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
-#ifndef _DMXBEINPUT_H_
-#define _DMXBEINPUT_H_
+#ifndef _DMXBACKEND_H_
+#define _DMXBACKEND_H_
 
-extern void dmxBackEndInitInput(DMXInputInfo *dmxInput);
+extern pointer dmxBackendCreatePrivate(DMXInputInfo *dmxInput);
+extern void    dmxBackendDestroyPrivate(pointer private);
+extern void    dmxBackendInitialize(pointer private);
+extern void    dmxBackendCollectEvents(pointer private);
+extern void    dmxBackendProcessInput(pointer private);
 
 #endif

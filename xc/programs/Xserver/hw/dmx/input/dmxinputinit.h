@@ -1,6 +1,6 @@
 /* $XFree86$ */
 /*
- * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ * Copyright 2002 Red Hat Inc., Durham, North Carolina.
  *
  * All Rights Reserved.
  *
@@ -28,16 +28,29 @@
 
 /*
  * Authors:
- *   Rickard E. (Rik) Faith <faith@alephnull.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
-#ifndef _DMXLOCAL_H_
-#define _DMXLOCAL_H_
+#ifndef _DMXINPUTINIT_H_
+#define _DMXINPUTINIT_H_
+
+#include "dmx.h"
+#include "dmxinput.h"
+#include "dmxlog.h"
 
 #define DMX_LOCAL_DEFAULT_KEYBOARD "kbd"
 #define DMX_LOCAL_DEFAULT_POINTER  "ps2"
 
+                                /* Generic -- high-level */
+typedef pointer (*dmxCreateGenPrivateProcPtr)(DMXInputInfo *);
+typedef void    (*dmxDestroyGenPrivateProcPtr)(pointer);
+typedef void    (*dmxInitializeProcPtr)(pointer);
+typedef int     (*dmxEnabledDeviceProcPtr)(pointer);
+typedef void    (*dmxCollectEventsProcPtr)(pointer);
+typedef void    (*dmxProcessInputProcPtr)(pointer);
+
+                                /*  Low-level */
 typedef pointer (*dmxCreatePrivateProcPtr)(DeviceIntPtr);
 typedef void    (*dmxDestroyPrivateProcPtr)(pointer);
 
@@ -67,6 +80,7 @@ typedef void    (*dmxBellProcPtr)(DevicePtr,
                                   int volume, int pitch, int duration);
 
 typedef enum {
+    DMX_LOCAL_HIGHLEVEL,
     DMX_LOCAL_KEYBOARD,
     DMX_LOCAL_MOUSE,
     DMX_LOCAL_OTHER
@@ -75,6 +89,8 @@ typedef enum {
 typedef struct _DMXLocalInputInfo {
     const char               *name;
     DMXLocalInputType        type;
+    
+                                /* Low-level (e.g., keyboard/mouse drivers) */
     dmxCreatePrivateProcPtr  create_private;
     dmxDestroyPrivateProcPtr destroy_private;
     dmxInitProcPtr           init;
@@ -92,6 +108,14 @@ typedef struct _DMXLocalInputInfo {
     dmxLedsProcPtr           leds;
     dmxBellProcPtr           bell;
     
+                                /* High-level (e.g., X server proxy) */
+    dmxCreateGenPrivateProcPtr  create_gen_private;
+    dmxDestroyGenPrivateProcPtr destroy_gen_private;
+    dmxInitializeProcPtr     initialize;
+    dmxEnabledDeviceProcPtr  enabled_device;
+    dmxCollectEventsProcPtr  collect_events;
+    dmxProcessInputProcPtr   process_input;
+
     pointer                  private;
     int                      ledState;
     int                      pitch;

@@ -51,6 +51,7 @@ static int dmxGeneration;
 
 int dmxGCPrivateIndex;
 int dmxWinPrivateIndex;
+int dmxScreenPrivateIndex;
 
 Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 {
@@ -71,6 +72,11 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 	dmxWinPrivateIndex = AllocateWindowPrivateIndex();
 	if (dmxWinPrivateIndex == -1)
 	    return FALSE;
+
+        /* Allocate screen private index */
+        dmxScreenPrivateIndex = AllocateScreenPrivateIndex();
+        if (dmxScreenPrivateIndex == -1)
+            return False;
 
 	dmxGeneration = serverGeneration;
     }

@@ -35,6 +35,7 @@
 #include "dmx.h"
 #include "dmxlog.h"
 #include "dmxevents.h"
+#include "dmxinput.h"
 #include "keysym.h"
 #include "opaque.h"
 #include "inputstr.h"
@@ -103,19 +104,25 @@ int dmxCheckSpecialKeys(pointer p,
 
 void dmxEnqueueRawEvent(xEvent *xE)
 {
+#if DMX_EVENT_DEBUG
     int x, y;
     
     miPointerPosition(&x, &y);
-
-#if DMX_EVENT_DEBUG
     dmxLog(dmxDebug, "Enqueuing 0x%0x @ %dx%d\n", xE->u.u.detail, x, y);
 #endif
 
     switch (xE->u.u.type) {
     case MotionNotify:
-        miPointerDeltaCursor(xE->u.keyButtonPointer.rootX,
-                             xE->u.keyButtonPointer.rootY,
-                             xE->u.keyButtonPointer.time);
+        if (xE->u.keyButtonPointer.pad1) {
+            xE->u.keyButtonPointer.pad1 = 0;
+            miPointerDeltaCursor(xE->u.keyButtonPointer.rootX,
+                                 xE->u.keyButtonPointer.rootY,
+                                 xE->u.keyButtonPointer.time);
+        } else {
+            miPointerAbsoluteCursor(xE->u.keyButtonPointer.rootX,
+                                    xE->u.keyButtonPointer.rootY,
+                                    xE->u.keyButtonPointer.time);
+        }
         break;
     default:
         mieqEnqueue(xE);
@@ -164,6 +171,9 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
                                                         X->xbutton.button);
         x.u.keyButtonPointer.time = GetTimeInMillis();
         mieqEnqueue(&x);
+        break;
+    case MotionNotify:
+        dmxEnqueueRawEvent(&x);
         break;
 
                                 /* Always ignore these events */
