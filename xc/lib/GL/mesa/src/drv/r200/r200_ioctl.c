@@ -632,8 +632,17 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
    }
 
    R200_FIREVERTICES( rmesa );
-
    LOCK_HARDWARE( rmesa );
+
+   /* Need to do this for the perf box placement:
+    */
+   if (rmesa->dri.drawable->numClipRects)
+   {
+      XF86DRIClipRectPtr box = rmesa->dri.drawable->pClipRects;
+      XF86DRIClipRectPtr b = rmesa->sarea->boxes;
+      b[0] = box[0];
+      rmesa->sarea->nbox = 1;
+   }
 
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
@@ -825,7 +834,7 @@ void r200WaitForIdleLocked( r200ContextPtr rmesa )
     int to = 0;
     int ret, i = 0;
 
-    fprintf(stderr, "%s\n", __FUNCTION__);
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
     do {
         do {
             ret = drmCommandNone( fd, DRM_RADEON_CP_IDLE);
