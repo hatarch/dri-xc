@@ -1456,22 +1456,16 @@ RADEONDRITransitionTo2d(ScreenPtr pScreen)
    RADEONInfoPtr info = RADEONPTR(pScrn);
    RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
 
-   /* Go back to the front buffer if things were left in a flipped state.
-    */
-   if (pSAREAPriv->pfCurrentPage != 0) {
-      /* Won't work as we're not holding the lock at this point:
-       */
-/*       drmRadeonFlipBuffers( info->drmFD ); */
-   }
-
    /* Shut down shadowing if we've made it back to the front page: 
     */
    if (pSAREAPriv->pfCurrentPage == 0) {
       pSAREAPriv->pfAllowPageFlip = 0;
    }
-/*    else  */
-/*       xf86DrvMsg(pScreen->myNum, X_WARNING, */
-/* 		 "[dri] RADEONDRITransitionTo2d failed to unflip buffers.\n"); */
+   else {
+      xf86DrvMsg(pScreen->myNum, X_WARNING,
+		 "[dri] RADEONDRITransitionTo2d: "
+		 "kernel failed to unflip buffers.\n"); 
+   }
 
    info->have3DWindows = 0;
 }
