@@ -38,7 +38,8 @@
 #include <X11/Xlibint.h>
 #include "Xext.h"
 #include "extutil.h"
-#include "dmxstr.h"
+#include "dmxproto.h"
+#include "dmxext.h"
 
 static XExtensionInfo dmx_extension_info_data;
 static XExtensionInfo *dmx_extension_info = &dmx_extension_info_data;
@@ -117,6 +118,114 @@ Bool DMXQueryVersion(Display *dpy,
     *majorVersion = rep.majorVersion;
     *minorVersion = rep.minorVersion;
     *patchVersion = rep.patchVersion;
+    UnlockDisplay(dpy);
+    SyncHandle();
+    return True;
+}
+
+Bool DMXGetScreenCount(Display *dpy, int *screen_count)
+{
+    XExtDisplayInfo         *info = find_display(dpy);
+    xDMXGetScreenCountReply rep;
+    xDMXGetScreenCountReq   *req;
+
+    DMXCheckExtension(dpy, info, False);
+
+    LockDisplay(dpy);
+    GetReq(DMXGetScreenCount, req);
+    req->reqType    = info->codes->major_opcode;
+    req->dmxReqType = X_DMXGetScreenCount;
+    if (!_XReply(dpy, (xReply *)&rep, 0, xTrue)) {
+        UnlockDisplay(dpy);
+        SyncHandle();
+        return False;
+    }
+    *screen_count = rep.screenCount;
+    UnlockDisplay(dpy);
+    SyncHandle();
+    return True;
+}
+
+Bool DMXGetScreenInformation(Display *dpy, int physical_screen,
+                             DMXScreenInformation *inf)
+{
+    XExtDisplayInfo               *info = find_display(dpy);
+    xDMXGetScreenInformationReply rep;
+    xDMXGetScreenInformationReq   *req;
+
+    DMXCheckExtension(dpy, info, False);
+
+    LockDisplay(dpy);
+    GetReq(DMXGetScreenInformation, req);
+    req->reqType        = info->codes->major_opcode;
+    req->dmxReqType     = X_DMXGetScreenInformation;
+    req->physicalScreen = physical_screen;
+    if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) { /* FIXME? xTrue? */
+        UnlockDisplay(dpy);
+        SyncHandle();
+        return False;
+    }
+    inf->displayName  = Xmalloc(rep.displayNameLength + 1 + 4 /* for pad */);
+    _XReadPad(dpy, inf->displayName, rep.displayNameLength);
+    inf->displayName[rep.displayNameLength] = '\0';
+    inf->width         = rep.width;
+    inf->height        = rep.height;
+    inf->xoffset       = rep.xoffset;
+    inf->yoffset       = rep.yoffset;
+    inf->logicalScreen = rep.logicalScreen;
+    inf->xorigin       = rep.xorigin;
+    inf->yorigin       = rep.yorigin;
+    UnlockDisplay(dpy);
+    SyncHandle();
+    return True;
+}
+
+Bool DMXGetWindowInformation(Display *dpy, Window window,
+                             int *screen_count, int available_count,
+                             DMXWindowInformation *inf)
+{
+    XExtDisplayInfo               *info = find_display(dpy);
+    xDMXGetWindowInformationReply rep;
+    xDMXGetWindowInformationReq   *req;
+    unsigned long                 current;
+    CARD32                        *screens; /* Must match protocol size */
+    CARD32                        *windows; /* Must match protocol size */
+    XRectangle                    *rectangles; /* Must match protocol size */
+
+    DMXCheckExtension(dpy, info, False);
+
+    LockDisplay(dpy);
+    GetReq(DMXGetWindowInformation, req);
+    req->reqType    = info->codes->major_opcode;
+    req->dmxReqType = X_DMXGetWindowInformation;
+    req->window     = window;
+    if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) {
+        UnlockDisplay(dpy);
+        SyncHandle();
+        return False;
+    }
+
+    screens    = Xmalloc(rep.screenCount * sizeof(*screens));
+    windows    = Xmalloc(rep.screenCount * sizeof(*windows));
+    rectangles = Xmalloc(rep.screenCount * sizeof(*rectangles));
+
+    _XRead(dpy, (char *)screens,    rep.screenCount * sizeof(*screens));
+    _XRead(dpy, (char *)windows,    rep.screenCount * sizeof(*windows));
+    _XRead(dpy, (char *)rectangles, rep.screenCount * sizeof(*rectangles));
+    
+    *screen_count = rep.screenCount;
+    for (current = 0;
+         current < rep.screenCount && current < available_count;
+         current++, inf++) {
+        inf->screen    = screens[current];
+        inf->window    = windows[current];
+        inf->rectangle = rectangles[current];
+    }
+
+    Xfree(rectangles);
+    Xfree(windows);
+    Xfree(screens);
+
     UnlockDisplay(dpy);
     SyncHandle();
     return True;
