@@ -452,6 +452,9 @@ static void choose_##FN ARGS1						\
 /* For the _3f case, only allow one color function to be hooked in at
  * a time.  Eventually, use a similar mechanism to allow selecting the
  * color component of the vertex format based on client behaviour.  
+ *
+ * Note:  Perform these actions even if there is a codegen or cached 
+ * codegen version of the chosen function.
  */
 #define CHOOSE_COLOR(FN, FNTYPE, NR, MASK, ACTIVE, ARGS1, ARGS2 )	\
 static void choose_##FN ARGS1						\
@@ -462,25 +465,12 @@ static void choose_##FN ARGS1						\
 									\
    if (dfn == 0)							\
       dfn = vb.codegen.FN( &vb, key );					\
-   else if (RADEON_DEBUG & DEBUG_CODEGEN)				\
-      fprintf(stderr, "%s -- cached codegen\n", __FUNCTION__ );		\
 									\
-   if (dfn)								\
-      ctx->Exec->FN = (FNTYPE)dfn->code;				\
-   else if (vb.rmesa->vertex_format & ACTIVE_PKCOLOR) {			\
-      if (RADEON_DEBUG & DEBUG_CODEGEN)					\
-	 fprintf(stderr, "%s -- generic 4ub version\n", __FUNCTION__ );	\
+   if (vb.rmesa->vertex_format & ACTIVE_PKCOLOR) {			\
       ctx->Exec->FN = radeon_##FN##_ub;					\
    }									\
-   else if (vb.rmesa->vertex_format & ACTIVE_FPALPHA) {			\
-      if (RADEON_DEBUG & DEBUG_CODEGEN)					\
-	 fprintf(stderr, "%s -- generic 4f version\n", __FUNCTION__ );	\
-      ctx->Exec->FN = radeon_##FN##_4f;					\
-   }									\
-   else if (vb.rmesa->vertex_format & ACTIVE_FPCOLOR) {			\
-      if (RADEON_DEBUG & DEBUG_CODEGEN)					\
-	 fprintf(stderr, "%s -- generic 3f version\n", __FUNCTION__ );	\
-									\
+   else if ((vb.rmesa->vertex_format & 					\
+            (ACTIVE_FPCOLOR|ACTIVE_FPALPHA)) == ACTIVE_FPCOLOR) {	\
       if (vb.installed_color_3f_sz != NR) {				\
          radeon_copy_to_current( ctx );					\
          _mesa_install_exec_vtxfmt( ctx, &vb.vtxfmt );			\
@@ -491,11 +481,14 @@ static void choose_##FN ARGS1						\
       vb.installed_color_3f_sz = NR;					\
    }									\
    else {								\
-      if (RADEON_DEBUG & DEBUG_CODEGEN)					\
-         fprintf(stderr, "%s -- generic 4f/noop version\n",		\
-		 __FUNCTION__ );					\
-      ctx->Exec->FN = radeon_##FN##_4f;				\
+      ctx->Exec->FN = radeon_##FN##_4f;					\
    }									\
+									\
+   if (dfn)								\
+      ctx->Exec->FN = (FNTYPE)dfn->code;				\
+   else									\
+      if (RADEON_DEBUG & DEBUG_CODEGEN)					\
+         fprintf(stderr, "%s -- 'c' version\n", __FUNCTION__ );		\
 									\
    ctx->Driver.NeedFlush |= FLUSH_UPDATE_CURRENT;			\
    ctx->Exec->FN ARGS2;							\
