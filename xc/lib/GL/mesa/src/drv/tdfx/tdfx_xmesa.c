@@ -190,12 +190,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
   cPriv->glCtx=gl_create_context(v->gl_visual, shareCtx, (void*)cPriv, GL_TRUE);
   cPriv->initDone=GL_FALSE;
 
-  gl_extensions_disable(cPriv->glCtx, "GL_EXT_blend_logic_op");
-  gl_extensions_disable(cPriv->glCtx, "GL_EXT_blend_minmax");
-  gl_extensions_disable(cPriv->glCtx, "GL_EXT_blend_subtract");
-  gl_extensions_disable(cPriv->glCtx, "GL_EXT_blend_color");
-  gl_extensions_disable(cPriv->glCtx, "GL_EXT_paletted_texture");
-
   saPriv=(TDFXSAREAPriv*)((void*)driScrnPriv->pSAREA+sizeof(XF86DRISAREARec));
   grDRIOpen(driScrnPriv->pFB, sPriv->regs.map, sPriv->deviceID, 
 	    sPriv->width, sPriv->height, sPriv->mem, sPriv->cpp, sPriv->stride,
@@ -395,9 +389,9 @@ void XMesaSetSAREA() {
 }
 
 
-extern void _register_gl_extensions(void); /* silence compiler warning */
+extern void __driRegisterExtensions(void); /* silence compiler warning */
 
-void _register_gl_extensions(void)
+void __driRegisterExtensions(void)
 {
    /* Here is where the 3Dfx driver would register new extensions
     * with libGL.so.
