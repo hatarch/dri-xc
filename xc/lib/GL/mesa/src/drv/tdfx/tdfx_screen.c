@@ -117,8 +117,6 @@ tdfxDestroyScreen( __DRIscreenPrivate *sPriv )
 static GLboolean
 tdfxInitDriver( __DRIscreenPrivate *sPriv )
 {
-   int major, minor, patch;
-
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, sPriv );
    }
@@ -128,7 +126,7 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
        __driUtilMessage( "tdfx DRI driver expected DRI version 4.0.x "
                          "but got version %d.%d.%d",
                          sPriv->driMajor, sPriv->driMinor, sPriv->driPatch );
-       return NULL;
+       return GL_FALSE;
    }
 
    /* Check that the DDX driver version is compatible */
