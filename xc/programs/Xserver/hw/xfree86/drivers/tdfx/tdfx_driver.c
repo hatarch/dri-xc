@@ -458,7 +458,6 @@ TDFXProbe(DriverPtr drv, int flags) {
     }
   }
   xfree(usedChips);
-  if (devSections) xfree(devSections);
 
   return foundScreen;
 }
