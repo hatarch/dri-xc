@@ -1,6 +1,6 @@
 
 
-#define DST_ROW_STRIDE		(convert->dstWidth * DST_TEXEL_BYTES)
+#define DST_ROW_STRIDE		(convert->width * DST_TEXEL_BYTES)
 #define TEXELS_PER_DWORD	(1 << DST_DWORD_SHIFT)
 
 
@@ -9,49 +9,52 @@ TAG(convert_teximage)( struct gl_texture_convert *convert )
 {
    const GLubyte *src = (const GLubyte *)convert->srcImage;
    GLuint *dst = (GLuint *)convert->dstImage;
-   GLint row, col;
-   (void) row; (void) col;
+   GLint dwords, i;
+   (void) dwords; (void) i;
 
    if ( DBG )
       fprintf( stderr, __FUNCTION__ "\n" );
 
 #ifdef CONVERT_DIRECT
-   MEMCPY( dst, src, convert->dstHeight * DST_ROW_STRIDE );
+   MEMCPY( dst, src, convert->height * DST_ROW_STRIDE );
 #else
-   for ( row = 0 ; row < convert->dstHeight ; row++ ) {
-      for ( col = convert->dstWidth >> DST_DWORD_SHIFT ; col ; col-- ) {
-	 *dst++ = CONVERT_TEXEL_DWORD( src );
-	 src += SRC_TEXEL_BYTES * TEXELS_PER_DWORD;
-      }
+   dwords = (convert->width * convert->height +
+	     TEXELS_PER_DWORD - 1) / TEXELS_PER_DWORD;
+
+   for ( i = 0 ; i < dwords ; i++ ) {
+      *dst++ = CONVERT_TEXEL_DWORD( src );
+      src += SRC_TEXEL_BYTES * TEXELS_PER_DWORD;
    }
 #endif
 
    return GL_TRUE;
 }
 
+
 static GLboolean
 TAG(convert_texsubimage)( struct gl_texture_convert *convert )
 {
    const GLubyte *src = (const GLubyte *)convert->srcImage;
-   GLuint *dst = (GLuint *)((GLubyte *)convert->dstImage
-			    + convert->y * DST_ROW_STRIDE
-			    + convert->x * DST_TEXEL_BYTES);
-   GLint width, adjust;
+   DST_TYPE *dst = (DST_TYPE *)((GLubyte *)convert->dstImage +
+				(convert->yoffset * convert->pitch +
+				 convert->xoffset) * DST_TEXEL_BYTES);
+   GLint adjust;
    GLint row, col;
-   (void) row; (void) col;
 
-   if ( DBG )
-      fprintf( stderr, __FUNCTION__ "\n" );
+   adjust = convert->pitch - convert->width;
 
-   /* Round the width up to a whole number of dwords.
-    */
-   width = (convert->width + TEXELS_PER_DWORD - 1) & ~(TEXELS_PER_DWORD - 1);
-   adjust = (DST_ROW_STRIDE - width * DST_TEXEL_BYTES) >> DST_DWORD_SHIFT;
+   if ( DBG ) {
+      fprintf( stderr, __FUNCTION__ ":\n" );
+      fprintf( stderr, "   x=%d y=%d w=%d h=%d p=%d\n",
+	       convert->xoffset, convert->yoffset, convert->width,
+	       convert->height, convert->pitch );
+      fprintf( stderr, "   adjust=%d\n", adjust );
+   }
 
    for ( row = 0 ; row < convert->height ; row++ ) {
-      for ( col = width >> DST_DWORD_SHIFT ; col ; col-- ) {
-	 *dst++ = CONVERT_TEXEL_DWORD( src );
-	 src += SRC_TEXEL_BYTES * TEXELS_PER_DWORD;
+      for ( col = 0 ; col < convert->width ; col++ ) {
+	 *dst++ = CONVERT_TEXEL( src );
+	 src += SRC_TEXEL_BYTES;
       }
       dst += adjust;
    }
@@ -60,34 +63,36 @@ TAG(convert_texsubimage)( struct gl_texture_convert *convert )
 }
 
 
-
-
 static GLboolean
 TAG(convert_teximage_pack)( struct gl_texture_convert *convert )
 {
    const GLubyte *src = (const GLubyte *)
       _mesa_image_address( convert->packing, convert->srcImage,
-			   convert->srcWidth, convert->srcHeight,
-			   convert->srcFormat, convert->srcType,
-			   0, 0, 0 );
+			   convert->width, convert->height,
+			   convert->format, convert->type, 0, 0, 0 );
    const GLint srcRowStride =
-      _mesa_image_row_stride( convert->packing, convert->srcWidth,
-			      convert->srcFormat, convert->srcType );
+      _mesa_image_row_stride( convert->packing, convert->width,
+			      convert->format, convert->type );
    GLuint *dst = (GLuint *)convert->dstImage;
+   GLint width;
    GLint row, col;
-   (void) col;
+   (void) width; (void) col;
 
    if ( DBG )
       fprintf( stderr, __FUNCTION__ "\n" );
 
-   for ( row = 0 ; row < convert->dstHeight ; row++ ) {
+#ifndef CONVERT_DIRECT
+   width = (convert->width + TEXELS_PER_DWORD - 1) & ~(TEXELS_PER_DWORD - 1);
+#endif
+
+   for ( row = 0 ; row < convert->height ; row++ ) {
 #ifdef CONVERT_DIRECT
       MEMCPY( dst, src, DST_ROW_STRIDE );
       src += srcRowStride;
       dst = (GLuint *)((GLubyte *)dst + DST_ROW_STRIDE);
 #else
       const GLubyte *srcRow = src;
-      for ( col = convert->dstWidth >> DST_DWORD_SHIFT ; col ; col-- ) {
+      for ( col = width >> DST_DWORD_SHIFT ; col ; col-- ) {
 	 *dst++ = CONVERT_TEXEL_DWORD( src );
 	 src += SRC_TEXEL_BYTES * TEXELS_PER_DWORD;
       }
@@ -99,58 +104,9 @@ TAG(convert_teximage_pack)( struct gl_texture_convert *convert )
 }
 
 
-
 static GLboolean
-TAG(convert_teximage_rescale)( struct gl_texture_convert *convert )
+TAG(convert_texsubimage_pack)( struct gl_texture_convert *convert )
 {
-   const GLubyte *src = (const GLubyte *)convert->srcImage;
-   DST_TYPE *dst = (DST_TYPE *)convert->dstImage;
-   GLint row, col, w, h;
-
-   if ( DBG )
-      fprintf( stderr, __FUNCTION__ "\n" );
-
-   for ( row = 0 ; row < convert->dstHeight ; row++ ) {
-      const GLubyte *saved = src;
-      for ( h = 0 ; h < convert->hScale ; h++ ) {
-	 src = saved;
-	 for ( col = 0 ; col < convert->srcWidth ; col++ ) {
-	    for ( w = 0 ; w < convert->wScale ; w++ ) {
-	       *dst++ = CONVERT_TEXEL( src );
-	    }
-	    src += SRC_TEXEL_BYTES;
-	 }
-      }
-   }
-
-   return GL_TRUE;
-}
-
-
-
-static GLboolean
-TAG(convert_teximage_pack_rescale)( struct gl_texture_convert *convert )
-{
-   DST_TYPE *dst = (DST_TYPE *)convert->dstImage;
-   GLint row, col, w;
-
-   if ( DBG )
-      fprintf( stderr, __FUNCTION__ "\n" );
-
-   for ( row = 0 ; row < convert->dstHeight ; row++ ) {
-      const GLubyte *src = (const GLubyte *)
-	 _mesa_image_address( convert->packing, convert->srcImage,
-			      convert->srcWidth, convert->srcHeight,
-			      convert->srcFormat, convert->srcType,
-			      0, row / convert->hScale, 0 );
-      for ( col = 0 ; col < convert->srcWidth ; col++ ) {
-	 for ( w = 0 ; w < convert->wScale ; w++ ) {
-	    *dst++ = CONVERT_TEXEL( src );
-	 }
-	 src += SRC_TEXEL_BYTES;
-      }
-   }
-
    return GL_TRUE;
 }
 
@@ -158,8 +114,11 @@ TAG(convert_teximage_pack_rescale)( struct gl_texture_convert *convert )
 static convert_func TAG(convert_teximage_tab)[] = {
    TAG(convert_teximage),
    TAG(convert_teximage_pack),
-   TAG(convert_teximage_rescale),
-   TAG(convert_teximage_pack_rescale),
+};
+
+static convert_func TAG(convert_texsubimage_tab)[] = {
+   TAG(convert_texsubimage),
+   TAG(convert_texsubimage_pack),
 };
 
 

@@ -31,24 +31,21 @@
 #include "texformat.h"
 
 extern GLboolean
-_mesa_convert_teximage( GLint dstFormat,
-			GLint dstWidth, GLint dstHeight, GLvoid *dstImage,
-			GLint srcWidth, GLint srcHeight,
-			GLenum srcFormat, GLenum srcType,
-			const GLvoid *srcImage,
-			const struct gl_pixelstore_attrib *packing );
+_mesa_convert_teximage( GLint mesaFormat,
+			GLint width, GLint height,
+			GLenum format, GLenum type,
+			const struct gl_pixelstore_attrib *packing,
+			const GLvoid *srcImage, GLvoid *dstImage );
+
+extern GLboolean
+_mesa_convert_texsubimage( GLint mesaFormat,
+			   GLint xoffset, GLint yoffset,
+			   GLint width, GLint height, GLint pitch,
+			   GLenum format, GLenum type,
+			   const struct gl_pixelstore_attrib *packing,
+			   const GLvoid *srcImage, GLvoid *dstImage );
 
 #if 0
-extern GLboolean
-_mesa_convert_texsubimage( const struct gl_texture_format *texFormat,
-			   GLint dstXoffset, GLint dstYoffset,
-			   GLint dstWidth, GLint dstHeight, GLvoid *dstImage,
-			   GLint width, GLint height,
-			   GLint srcWidth, GLint srcHeight,
-			   GLenum srcFormat, GLenum srcType,
-			   const GLvoid *srcImage,
-			   const struct gl_pixelstore_attrib *packing );
-
 extern void
 _mesa_unconvert_teximage( const struct gl_texture_format *texFormat,
 			  GLint srcWidth, GLint srcHeight,
