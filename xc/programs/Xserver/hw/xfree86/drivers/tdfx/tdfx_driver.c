@@ -689,9 +689,12 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
     from = X_CONFIG;
   }
 
-  xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
+  xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte Mapping %d kByte\n",
 	     pScrn->videoRam);
-  pTDFX->FbMapSize = pScrn->videoRam*1024;
+  /* Multiple by two because tiled access requires more address space */
+  pTDFX->FbMapSize = pScrn->videoRam*1024*2;
+  xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte Mapping %d kByte\n",
+	     pScrn->videoRam, pTDFX->FbMapSize/1024);
 
   /*
    * If the driver can do gamma correction, it should call xf86SetGamma()
