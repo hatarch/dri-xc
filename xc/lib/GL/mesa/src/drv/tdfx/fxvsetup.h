@@ -1,5 +1,3 @@
-/* -*- mode: C; tab-width:8; c-basic-offset:2 -*- */
-
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
@@ -47,7 +45,7 @@
 #define _FXVSETUP_H_
 
 
-#define VARS_W  
+#define VARS_W
 
 #define VARS_Z
 
@@ -73,9 +71,9 @@
 
 #define VARS_RGBA 						\
   GLubyte *color = VEC_ELT(VB->ColorPtr, GLubyte, start); 	\
-  GLuint col_stride = VB->ColorPtr->stride; 
+  GLuint col_stride = VB->ColorPtr->stride;
 
-#define VARS_XY GLfloat *win = VB->Win.data[start]; 
+#define VARS_XY GLfloat *win = VB->Win.data[start];
 
 #define INCR_XY win += 4
 
@@ -83,12 +81,12 @@
 #ifdef FX_V2
 #  define DO_SETUP_XY 				\
   v[XCOORD]=win[0];				\
-  v[YCOORD]=win[1]; 
+  v[YCOORD]=win[1];
 #else
 #ifdef DRIVERTS
 #  define DO_SETUP_XY 				\
   v[XCOORD]=win[0]+fxMesa->x_offset;		\
-  v[YCOORD]=win[1]+fxMesa->y_delta;		
+  v[YCOORD]=win[1]+fxMesa->y_delta;
 #else
 #  if (defined(__linux__) && defined(__i386__)) || defined(macintosh)
 #    define DO_SETUP_XY {			\
@@ -118,7 +116,7 @@
 {							\
   v[S0COORD]=sscale0*tmu0_data[0]*v[OOWCOORD];		\
   v[T0COORD]=tscale0*tmu0_data[1]*v[OOWCOORD];		\
-} 
+}
 
 #define INCR_TMU0 STRIDE_F(tmu0_data, tmu0_stride)
 
@@ -133,7 +131,7 @@
 #if FX_USE_PARGB
 #define DO_SETUP_RGBA	\
  { GET_PARGB(v) = color[ACOMP] << 24 | color[RCOMP] << 16 | color[GCOMP] << 8 | color[BCOMP];}
-  
+
 #else
 #define DO_SETUP_RGBA					\
 {							\
@@ -155,14 +153,14 @@
    if (tmu0_sz == 4) {							\
       project_texcoords( VB, 0, tmu0_source, start, end );		\
       hs |= GR_STWHINT_W_DIFF_TMU0;			\
-   } 
+   }
 
 
 #define _FIXUP_TMU1							\
    if (tmu1_sz == 4) {							\
       project_texcoords( VB, 1, tmu1_source, start, end );		\
       hs |= GR_STWHINT_W_DIFF_TMU1;			\
-   } 
+   }
 
 
 #define _FIXUP_TMU01						\
@@ -181,7 +179,7 @@
 #define _FIXUP_POST					\
    if (hs != fxMesa->stw_hint_state) {			\
       fxMesa->stw_hint_state = hs;			\
-      FX_grHints(GR_HINT_STWHINT, hs);			\
+      FX_grHints(fxMesa, GR_HINT_STWHINT, hs);			\
    }
 
 

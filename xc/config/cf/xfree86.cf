@@ -611,10 +611,15 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define GlxCoreLibDefines /**/
 #  endif
 
-#  if defined(SparcArchitecture) 
+#  if defined(SparcArchitecture)
 #    define GlxArchDefines -D__GLX_ALIGN64
 #  else
-#    define GlxArchDefines /**/
+#    if defined(AlphaArchitecture)
+/* On the Alpha we need to ensure floating point accuracy for 3D */
+#      define GlxArchDefines -mieee
+#    else
+#      define GlxArchDefines /**/
+#    endif
 #  endif
 
 #  ifndef GlxExtraDefines

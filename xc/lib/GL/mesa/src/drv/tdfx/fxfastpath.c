@@ -1,5 +1,3 @@
-/* -*- mode: C; tab-width:8; c-basic-offset:2 -*- */
-
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
@@ -43,19 +41,15 @@
  */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-
-#if defined(FX)
-
 #include "types.h"
 #include "cva.h"
 #include "mmath.h"
 #include "fxdrv.h"
+#include "fxtexman.h"
 #include "vertices.h"
+#ifdef __i386__
 #include "X86/common_x86asm.h"
+#endif
 
 
 #if 0 && defined(__i386__)
@@ -143,7 +137,7 @@ if (mask & PLANE) {						\
 
 #define CLIP_POINT( e )				\
    if (mask[e])					\
-      *out++ = e 
+      *out++ = e
 
 #define CLIP_LINE( e1, e0 )						\
 do {									\
@@ -230,25 +224,21 @@ do {									\
 
 
 
-struct fx_fast_tab 
+struct fx_fast_tab
 {
-   void (*build_vertices)( struct vertex_buffer *VB, GLuint do_clip );
+    void (*build_vertices) (struct vertex_buffer * VB, GLuint do_clip);
 
-   void (*clip[GL_POLYGON+1])( struct vertex_buffer *VB, 
-			       GLuint start,
-			       GLuint count,
-			       GLuint parity );
+    void (*clip[GL_POLYGON + 1]) (struct vertex_buffer * VB,
+                                  GLuint start, GLuint count, GLuint parity);
 
-   void (*project_clipped_vertices)( GLfloat *first,
-				     GLfloat *last,
-				     const GLfloat *mat,
-				     GLuint stride,
-				     const GLubyte *mask );
+    void (*project_clipped_vertices) (GLfloat * first,
+                                      GLfloat * last,
+                                      const GLfloat * mat,
+                                      GLuint stride, const GLubyte * mask);
 
-   void (*project_vertices)( GLfloat *first,
-			     GLfloat *last,
-			     const GLfloat *mat,
-			     GLuint stride );
+    void (*project_vertices) (GLfloat * first,
+                              GLfloat * last,
+                              const GLfloat * mat, GLuint stride);
 };
 
 /* Pack either rgba or texture into the remaining half of a 32 byte vertex.
@@ -257,7 +247,7 @@ struct fx_fast_tab
 #define CLIP_G  CLIP_GCOORD
 #define CLIP_B  CLIP_BCOORD
 #define CLIP_A  CLIP_ACOORD
-#define CLIP_S0 4		
+#define CLIP_S0 4
 #define CLIP_T0 5
 #define CLIP_S1 6
 #define CLIP_T1 7
@@ -326,100 +316,89 @@ struct fx_fast_tab
 
 static struct fx_fast_tab fxFastTab[0x8];
 
-void fxDDFastPathInit()
+void
+fxDDFastPathInit()
 {
-   fx_init_fastpath( &fxFastTab[0] );
-   fx_init_fastpath_RGBA( &fxFastTab[SETUP_RGBA] );
-   fx_init_fastpath_TMU0( &fxFastTab[SETUP_TMU0] );
-   fx_init_fastpath_TMU1( &fxFastTab[SETUP_TMU1] );
-   fx_init_fastpath_RGBA_TMU0( &fxFastTab[SETUP_RGBA|SETUP_TMU0] );
-   fx_init_fastpath_RGBA_TMU1( &fxFastTab[SETUP_RGBA|SETUP_TMU1] );
-   fx_init_fastpath_TMU0_TMU1( &fxFastTab[SETUP_TMU0|SETUP_TMU1] );
-   fx_init_fastpath_RGBA_TMU0_TMU1( &fxFastTab[SETUP_RGBA|SETUP_TMU0|
-					       SETUP_TMU1] );
+    fx_init_fastpath(&fxFastTab[0]);
+    fx_init_fastpath_RGBA(&fxFastTab[SETUP_RGBA]);
+    fx_init_fastpath_TMU0(&fxFastTab[SETUP_TMU0]);
+    fx_init_fastpath_TMU1(&fxFastTab[SETUP_TMU1]);
+    fx_init_fastpath_RGBA_TMU0(&fxFastTab[SETUP_RGBA | SETUP_TMU0]);
+    fx_init_fastpath_RGBA_TMU1(&fxFastTab[SETUP_RGBA | SETUP_TMU1]);
+    fx_init_fastpath_TMU0_TMU1(&fxFastTab[SETUP_TMU0 | SETUP_TMU1]);
+    fx_init_fastpath_RGBA_TMU0_TMU1(&fxFastTab[SETUP_RGBA | SETUP_TMU0 |
+                                               SETUP_TMU1]);
 }
 
 
 
-void fxDDFastPath( struct vertex_buffer *VB )
+void
+fxDDFastPath(struct vertex_buffer *VB)
 {
-   GLcontext *ctx = VB->ctx;
-   GLenum prim = ctx->CVA.elt_mode;
-   struct tfxMesaContext *fxMesa = FX_CONTEXT(ctx);
-   struct fx_fast_tab *tab = &fxFastTab[fxMesa->setupindex & 0x7];
-   GLuint do_clip = 1;
-   struct tfxMesaVertexBuffer *fxVB = FX_DRIVER_DATA(VB);
+    GLcontext *ctx = VB->ctx;
+    GLenum prim = ctx->CVA.elt_mode;
+    struct tfxMesaContext *fxMesa = FX_CONTEXT(ctx);
+    struct fx_fast_tab *tab = &fxFastTab[fxMesa->setupindex & 0x7];
+    GLuint do_clip = 1;
+    struct tfxMesaVertexBuffer *fxVB = FX_DRIVER_DATA(VB);
 #ifdef DRIVERTS
-   GLfloat tx, ty;
+    GLfloat tx, ty;
 #endif
 
-   fxVertex *first;
-   GLfloat *mat = ctx->Viewport.WindowMap.m;
+    fxVertex *first;
+    GLfloat *mat = ctx->Viewport.WindowMap.m;
 
-   gl_prepare_arrays_cva( VB );	                /* still need this */
+    gl_prepare_arrays_cva(VB);  /* still need this */
 
-   if (VB->EltPtr->count * 12 > fxVB->size) {
-      fxDDResizeVB( VB, VB->EltPtr->count * 12 );
-      do_clip = 1;
-   }
+    if (VB->EltPtr->count * 12 > fxVB->size) {
+        fxDDResizeVB(VB, VB->EltPtr->count * 12);
+        do_clip = 1;
+    }
 
-   tab->build_vertices( VB, do_clip );          /* object->clip space */
+    tab->build_vertices(VB, do_clip); /* object->clip space */
 
-   first = FX_DRIVER_DATA(VB)->verts;
-
-#ifdef DRIVERTS
-   tx=mat[MAT_TX];
-   ty=mat[MAT_TY];
-   mat[MAT_TX]=tx+fxMesa->x_offset;
-   mat[MAT_TY]=ty+fxMesa->y_delta;
-#endif
-
-   if (VB->ClipOrMask) {
-      if (!VB->ClipAndMask) {
-	 GLubyte tmp = VB->ClipOrMask;
-
-	 tab->clip[prim]( VB, 0, VB->EltPtr->count, 0 );   /* clip */
-
-	 tab->project_clipped_vertices( fxVB->verts->f, 
-					fxVB->last_vert->f, 
-					mat, 16 * 4, 
-					VB->ClipMask );
-	 
-	 ctx->CVA.elt_mode = gl_reduce_prim[prim];
-	 VB->EltPtr = &(FX_DRIVER_DATA(VB)->clipped_elements);
-
-	 VB->ClipOrMask = 0;
-	 fxDDRenderElementsDirect( VB );        /* render using new list */
-	 VB->ClipOrMask = tmp;
-      }
-   } else {
-      tab->project_vertices(  fxVB->verts->f, 
-			      fxVB->last_vert->f, 
-			      mat, 16 * 4 );  
-
-      fxDDRenderElementsDirect( VB );           /* render using orig list */
-   }
+    first = FX_DRIVER_DATA(VB)->verts;
 
 #ifdef DRIVERTS
-   mat[MAT_TX]=tx;
-   mat[MAT_TY]=ty;
+    tx = mat[MAT_TX];
+    ty = mat[MAT_TY];
+    mat[MAT_TX] = tx + fxMesa->x_offset;
+    mat[MAT_TY] = ty + fxMesa->y_delta;
 #endif
 
-   /* This indicates that there is no cached data to reuse.  
-    */
-   VB->pipeline->data_valid = 0;
-   VB->pipeline->pipeline_valid = 0;
+    if (VB->ClipOrMask) {
+        if (!VB->ClipAndMask) {
+            GLubyte tmp = VB->ClipOrMask;
+
+            tab->clip[prim] (VB, 0, VB->EltPtr->count, 0); /* clip */
+
+            tab->project_clipped_vertices(fxVB->verts->f,
+                                          fxVB->last_vert->f,
+                                          mat, 16 * 4, VB->ClipMask);
+
+            ctx->CVA.elt_mode = gl_reduce_prim[prim];
+            VB->EltPtr = &(FX_DRIVER_DATA(VB)->clipped_elements);
+
+            VB->ClipOrMask = 0;
+            fxDDRenderElementsDirect(VB); /* render using new list */
+            VB->ClipOrMask = tmp;
+        }
+    }
+    else {
+        tab->project_vertices(fxVB->verts->f, fxVB->last_vert->f, mat,
+                              16 * 4);
+
+        fxDDRenderElementsDirect(VB); /* render using orig list */
+    }
+
+#ifdef DRIVERTS
+    mat[MAT_TX] = tx;
+    mat[MAT_TY] = ty;
+#endif
+
+    /* This indicates that there is no cached data to reuse.  
+     */
+    VB->pipeline->data_valid = 0;
+    VB->pipeline->pipeline_valid = 0;
 }
 
-
-#else
-
-/*
- * Need this to provide at least one external definition.
- */
-int gl_fxfastpath_dummy(void)
-{
-  return 0;
-}
-
-#endif

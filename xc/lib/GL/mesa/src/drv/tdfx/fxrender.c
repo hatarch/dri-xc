@@ -1,5 +1,3 @@
-/* -*- mode: C; tab-width:8; c-basic-offset:2 -*- */
-
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
@@ -45,31 +43,29 @@
 
 /* fxrender.c - 3Dfx VooDoo RenderVB driver function support */
 
-
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-#if defined(FX)
-
 #include "fxdrv.h"
 #include "vbcull.h"
+#include "fxsetup.h"
+
+
 
 /*
  * Render a line segment from VB[v1] to VB[v2] when either one or both
  * endpoints must be clipped.
  */
-#if !defined(__MWERKS__) 
+#if !defined(__MWERKS__)
 INLINE
 #endif
-void fxRenderClippedLine( struct vertex_buffer *VB, 
-				 GLuint v1, GLuint v2 )
+    void
+fxRenderClippedLine(struct vertex_buffer *VB, GLuint v1, GLuint v2)
 {
-  fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
-  GLubyte mask = VB->ClipMask[v1] | VB->ClipMask[v2];
+    fxMesaContext fxMesa = FX_CONTEXT(VB->ctx);
+    fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
+    GLubyte mask = VB->ClipMask[v1] | VB->ClipMask[v2];
 
-  if (!mask || (VB->ctx->line_clip_tab[VB->ClipPtr->size])(VB, &v1, &v2, mask))
-    FX_grDrawLine((GrVertex *)gWin[v1].f,(GrVertex *)gWin[v2].f);
+    if (!mask || (VB->ctx->line_clip_tab[VB->ClipPtr->size]) (VB, &v1, &v2,
+                                                              mask))
+       FX_grDrawLine(fxMesa, (GrVertex *) gWin[v1].f, (GrVertex *) gWin[v2].f);
 }
 
 
@@ -77,127 +73,135 @@ void fxRenderClippedLine( struct vertex_buffer *VB,
 
 /* This is legal for Quads as well as triangles, hence the 'n' parameter.
  */
-INLINE void fxRenderClippedTriangle( struct vertex_buffer *VB,
-					 GLuint n, GLuint vlist[] )
+INLINE void
+fxRenderClippedTriangle(struct vertex_buffer *VB, GLuint n, GLuint vlist[])
 {
-  GLubyte mask = 0;
-  GLuint i;
-
-  for (i = 0 ; i < n ; i++)
-    mask |= VB->ClipMask[vlist[i]];
-
-  if (mask & CLIP_USER_BIT) {
-    GLubyte *userclipmask = VB->UserClipMask;
-    if (userclipmask[vlist[0]] & userclipmask[vlist[1]] & userclipmask[vlist[2]])
-      return;
-  }
-   
-  n = (VB->ctx->poly_clip_tab[VB->ClipPtr->size])( VB, n, vlist, mask );
-  if (n >= 3) {
-    fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
-    GrVertex *i0 = (GrVertex *)gWin[vlist[0]].f;
-    GrVertex *i1 = (GrVertex *)gWin[vlist[1]].f;
-    GrVertex *i2 = (GrVertex *)gWin[vlist[2]].f;
+    fxMesaContext fxMesa = FX_CONTEXT(VB->ctx);
+    GLubyte mask = 0;
     GLuint i;
-      
-    for (i=2;i<n;i++, i1 = i2, i2 = (GrVertex *)gWin[vlist[i]].f) {
-      FX_grDrawTriangle(i0,i1,i2);
+
+    for (i = 0; i < n; i++)
+        mask |= VB->ClipMask[vlist[i]];
+
+    if (mask & CLIP_USER_BIT) {
+        GLubyte *userclipmask = VB->UserClipMask;
+        if (userclipmask[vlist[0]] & userclipmask[vlist[1]] &
+            userclipmask[vlist[2]])
+            return;
     }
-  }
+
+    n = (VB->ctx->poly_clip_tab[VB->ClipPtr->size]) (VB, n, vlist, mask);
+    if (n >= 3) {
+        fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
+        GrVertex *i0 = (GrVertex *) gWin[vlist[0]].f;
+        GrVertex *i1 = (GrVertex *) gWin[vlist[1]].f;
+        GrVertex *i2 = (GrVertex *) gWin[vlist[2]].f;
+        GLuint i;
+
+        for (i = 2; i < n; i++, i1 = i2, i2 = (GrVertex *) gWin[vlist[i]].f) {
+            FX_grDrawTriangle(fxMesa, i0, i1, i2);
+        }
+    }
 }
 
 
 
 
 
-static INLINE void fxSafeClippedLine( struct vertex_buffer *VB, 
-				      GLuint v1, GLuint v2 )
+static INLINE void
+fxSafeClippedLine(struct vertex_buffer *VB, GLuint v1, GLuint v2)
 {
-  GLubyte mask = VB->ClipMask[v1] | VB->ClipMask[v2];
+    GLubyte mask = VB->ClipMask[v1] | VB->ClipMask[v2];
+    fxMesaContext fxMesa = FX_CONTEXT(VB->ctx);
 
-  if (!mask) {
-    fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
-    FX_grDrawLine((GrVertex *)gWin[v1].f,(GrVertex *)gWin[v2].f);
-  } else {
-    fxMesaContext fxMesa = (fxMesaContext)VB->ctx->DriverCtx;
-    fxLineClipTab[fxMesa->setupindex & 0x7]( VB, v1, v2, mask );
-  }
+    if (!mask) {
+        fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
+        FX_grDrawLine(fxMesa, (GrVertex *) gWin[v1].f, (GrVertex *) gWin[v2].f);
+    }
+    else {
+        fxMesaContext fxMesa = (fxMesaContext) VB->ctx->DriverCtx;
+        fxLineClipTab[fxMesa->setupindex & 0x7] (VB, v1, v2, mask);
+    }
 }
 
 
-static INLINE void fxSafeClippedTriangle( struct vertex_buffer *VB,
-					  fxVertex *gWin,
-					  tfxTriClipFunc cliptri,
-					  GLuint v2, GLuint v1, GLuint v )
+static INLINE void
+fxSafeClippedTriangle(struct vertex_buffer *VB,
+                      fxVertex * gWin,
+                      tfxTriClipFunc cliptri, GLuint v2, GLuint v1, GLuint v)
 {
-  GLubyte *clipmask = VB->ClipMask;
-  GLubyte mask = clipmask[v2] | clipmask[v1] | clipmask[v];
+    GLubyte *clipmask = VB->ClipMask;
+    GLubyte mask = clipmask[v2] | clipmask[v1] | clipmask[v];
+    fxMesaContext fxMesa = FX_CONTEXT(VB->ctx);
 
-  if (!mask) {
-    FX_grDrawTriangle((GrVertex *)gWin[v2].f,
-		      (GrVertex *)gWin[v1].f,
-		      (GrVertex *)gWin[v].f);
-    return;
-  }
+    if (!mask) {
+        FX_grDrawTriangle(fxMesa, (GrVertex *) gWin[v2].f,
+                          (GrVertex *) gWin[v1].f, (GrVertex *) gWin[v].f);
+        return;
+    }
 
-  if (!(clipmask[v2] & clipmask[v1] & clipmask[v] & CLIP_ALL_BITS))
-  {
-    GLuint vl[3];
+    if (!(clipmask[v2] & clipmask[v1] & clipmask[v] & CLIP_ALL_BITS)) {
+        GLuint vl[3];
+        GLuint imask = mask;
+
+        if (imask & CLIP_USER_BIT) {
+            GLubyte *userclipmask = VB->UserClipMask;
+            if (userclipmask[v2] & userclipmask[v1] & userclipmask[v])
+                return;
+            imask |=
+                (userclipmask[v2] | userclipmask[v1] | userclipmask[v]) << 8;
+        }
+
+        ASSIGN_3V(vl, v2, v1, v);
+        cliptri(VB, vl, imask);
+    }
+}
+
+
+static INLINE void
+fxSafeClippedTriangle2(struct vertex_buffer *VB,
+                       fxVertex * gWin,
+                       tfxTriViewClipFunc cliptri,
+                       GLuint v2, GLuint v1, GLuint v)
+{
+    fxMesaContext fxMesa = FX_CONTEXT(VB->ctx);
+    GLubyte *clipmask = VB->ClipMask;
+    GLubyte mask = clipmask[v2] | clipmask[v1] | clipmask[v];
+
+    if (!mask) {
+        FX_grDrawTriangle(fxMesa,
+                          (GrVertex *) gWin[v2].f, (GrVertex *) gWin[v1].f,
+                          (GrVertex *) gWin[v].f);
+    }
+    else if (!(clipmask[v2] & clipmask[v1] & clipmask[v])) {
+        GLuint vl[3];
+        ASSIGN_3V(vl, v2, v1, v);
+        cliptri(VB, vl, mask);
+    }
+}
+
+
+static INLINE void
+fxSafeClippedTriangle3(struct vertex_buffer *VB,
+                       fxVertex * gWin,
+                       tfxTriClipFunc cliptri, GLuint v2, GLuint v1, GLuint v)
+{
+    GLubyte *clipmask = VB->ClipMask;
+    GLubyte mask = clipmask[v2] | clipmask[v1] | clipmask[v];
     GLuint imask = mask;
 
     if (imask & CLIP_USER_BIT) {
-      GLubyte *userclipmask = VB->UserClipMask;
-      if (userclipmask[v2] & userclipmask[v1] & userclipmask[v])
-	return;
-      imask |= (userclipmask[v2] | userclipmask[v1] | userclipmask[v]) << 8;
+        GLubyte *userclipmask = VB->UserClipMask;
+        if (userclipmask[v2] & userclipmask[v1] & userclipmask[v])
+            return;
+        imask |= (userclipmask[v2] | userclipmask[v1] | userclipmask[v]) << 8;
     }
 
-    ASSIGN_3V(vl, v2, v1, v );
-    cliptri( VB, vl, imask );
-  }
-}
-
-
-static INLINE void fxSafeClippedTriangle2( struct vertex_buffer *VB,
-					   fxVertex *gWin,
-					   tfxTriViewClipFunc cliptri,
-					   GLuint v2, GLuint v1, GLuint v )
-{
-  GLubyte *clipmask = VB->ClipMask;
-  GLubyte mask = clipmask[v2] | clipmask[v1] | clipmask[v];
-
-  if (!mask) {
-    FX_grDrawTriangle((GrVertex *)gWin[v2].f,(GrVertex *)gWin[v1].f,
-		      (GrVertex *)gWin[v].f);
-  } else if (!(clipmask[v2] & clipmask[v1] & clipmask[v])) {
-    GLuint vl[3];
-    ASSIGN_3V(vl, v2, v1, v );
-    cliptri( VB, vl, mask );
-  }
-}
-
-
-static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
-					   fxVertex *gWin,
-					   tfxTriClipFunc cliptri,
-					   GLuint v2, GLuint v1, GLuint v )
-{
-  GLubyte *clipmask = VB->ClipMask;
-  GLubyte mask = clipmask[v2] | clipmask[v1] | clipmask[v];
-  GLuint imask = mask;
-
-  if (imask & CLIP_USER_BIT) {
-    GLubyte *userclipmask = VB->UserClipMask;
-    if (userclipmask[v2] & userclipmask[v1] & userclipmask[v])
-      return;
-    imask |= (userclipmask[v2] | userclipmask[v1] | userclipmask[v]) << 8;
-  }
-
-  {
-    GLuint vl[3];
-    ASSIGN_3V(vl, v2, v1, v );
-    cliptri( VB, vl, imask );
-  }
+    {
+        GLuint vl[3];
+        ASSIGN_3V(vl, v2, v1, v);
+        cliptri(VB, vl, imask);
+    }
 }
 
 
@@ -220,7 +224,7 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
 #define RENDER_LINE( i1, i )			\
   do {						\
      RVB_COLOR(i);				\
-     FX_grDrawLine((GrVertex *)gWin[i1].f,	\
+     FX_grDrawLine(fxMesa, (GrVertex *)gWin[i1].f,	\
 		(GrVertex *)gWin[i].f);		\
   } while (0)
 
@@ -228,11 +232,11 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
   do {						\
     RVB_COLOR(pv);				\
     if (parity) {				\
-      FX_grDrawTriangle((GrVertex *)gWin[i1].f,	\
+      FX_grDrawTriangle(fxMesa, (GrVertex *)gWin[i1].f,	\
 		      (GrVertex *)gWin[i2].f,	\
 		      (GrVertex *)gWin[i].f);	\
     } else {					\
-      FX_grDrawTriangle((GrVertex *)gWin[i2].f,	\
+      FX_grDrawTriangle(fxMesa, (GrVertex *)gWin[i2].f,	\
 		      (GrVertex *)gWin[i1].f,	\
 		      (GrVertex *)gWin[i].f);	\
     }						\
@@ -241,10 +245,10 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
 #define RENDER_QUAD( i3, i2, i1, i, pv )	\
   do {						\
     RVB_COLOR(pv);				\
-    FX_grDrawTriangle((GrVertex *)gWin[i3].f,	\
+    FX_grDrawTriangle(fxMesa, (GrVertex *)gWin[i3].f,	\
 		    (GrVertex *)gWin[i2].f,	\
 		    (GrVertex *)gWin[i].f);	\
-    FX_grDrawTriangle((GrVertex *)gWin[i2].f,	\
+    FX_grDrawTriangle(fxMesa, (GrVertex *)gWin[i2].f,	\
 		    (GrVertex *)gWin[i1].f,	\
 		    (GrVertex *)gWin[i].f);	\
   } while (0)
@@ -256,7 +260,7 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
    fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;			\
    (void) fxMesa;
 
-#define INIT(x)  
+#define INIT(x)
 
 #define TAG(x) x##_fx_flat_raw
 #undef  RVB_COLOR
@@ -292,7 +296,7 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
     if (flags & PRIM_ANY_CLIP)						\
       fxRenderClippedLine( VB, i1, i );					\
     else								\
-      FX_grDrawLine( (GrVertex *)gWin[i1].f, (GrVertex *)gWin[i].f );	\
+      FX_grDrawLine( fxMesa, (GrVertex *)gWin[i1].f, (GrVertex *)gWin[i].f );	\
  } while (0)
 
 
@@ -311,7 +315,7 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
      if (flags & PRIM_ANY_CLIP) {			\
        fxSafeClippedTriangle3(VB,gWin,cliptri,e2,e1,i);	\
      } else {						\
-       FX_grDrawTriangle((GrVertex *)gWin[e2].f,	\
+       FX_grDrawTriangle(fxMesa, (GrVertex *)gWin[e2].f,	\
 		    (GrVertex *)gWin[e1].f,		\
 		    (GrVertex *)gWin[i].f);		\
      }							\
@@ -330,10 +334,10 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
       fxSafeClippedTriangle3(VB,gWin,cliptri,i3,i2,i);	\
       fxSafeClippedTriangle3(VB,gWin,cliptri,i2,i1,i);	\
     } else {						\
-      FX_grDrawTriangle((GrVertex *)gWin[i3].f,		\
+      FX_grDrawTriangle(fxMesa, (GrVertex *)gWin[i3].f,		\
 		     (GrVertex *)gWin[i2].f,		\
 		     (GrVertex *)gWin[i].f);		\
-      FX_grDrawTriangle((GrVertex *)gWin[i2].f,		\
+      FX_grDrawTriangle(fxMesa, (GrVertex *)gWin[i2].f,		\
 		     (GrVertex *)gWin[i1].f,		\
 		     (GrVertex *)gWin[i].f);		\
     }							\
@@ -370,7 +374,7 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
 
 
 /* Direct, with the possibility of clipping.
- */ 
+ */
 #define RENDER_POINTS( start, count )		\
   do {						\
     fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;	\
@@ -379,7 +383,7 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
     for (i = start ; i <= count ; i++)		\
       if (clipmask[i] == 0) {			\
         RVB_COLOR(i);				\
-        FX_grDrawPoint( (GrVertex *)gWin[i].f );\
+        FX_grDrawPoint( fxMesa, (GrVertex *)gWin[i].f );\
       }						\
   } while (0)
 
@@ -429,7 +433,7 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
 
 
 /* Indirect, with the possibility of clipping.
- */ 
+ */
 #define RENDER_POINTS( start, count )			\
   do {							\
     fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;		\
@@ -437,7 +441,7 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
     GLubyte *clipmask = VB->ClipMask;			\
     for(e=start;e<=count;e++)				\
       if(clipmask[elt[e]]==0) {				\
-        FX_grDrawPoint((GrVertex *)gWin[elt[e]].f);	\
+        FX_grDrawPoint(fxMesa, (GrVertex *)gWin[elt[e]].f);	\
       }							\
   } while (0)
 
@@ -484,7 +488,7 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
     GLubyte *clipmask = VB->ClipMask;			\
     for(e=start;e<=count;e++)				\
       if(clipmask[elt[e]]==0) {				\
-        FX_grDrawPoint((GrVertex *)gWin[elt[e]].f);	\
+        FX_grDrawPoint(fxMesa, (GrVertex *)gWin[elt[e]].f);	\
       }							\
   } while (0)
 
@@ -533,43 +537,45 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
   do {							\
     GLuint e;						\
     for(e=start;e<=count;e++) {				\
-      FX_grDrawPoint((GrVertex *)gWin[elt[e]].f);	\
+      FX_grDrawPoint_NoLock((GrVertex *)gWin[elt[e]].f);\
     }							\
   } while (0)
 
 #define RENDER_LINE( i1, i )						\
   do {									\
     GLuint e1 = elt[i1], e = elt[i];					\
-    FX_grDrawLine((GrVertex *)gWin[e1].f, (GrVertex *)gWin[e].f);	\
+    FX_grDrawLine_NoLock((GrVertex *)gWin[e1].f, (GrVertex *)gWin[e].f);\
   } while (0)
 
 
 #define RENDER_TRI( i2, i1, i, pv, parity)		\
   do {							\
     GLuint e2 = elt[i2], e1 = elt[i1], e = elt[i];	\
-    if (parity) {GLuint tmp = e2; e2 = e1; e1 = tmp;}	\
-    FX_grDrawTriangle((GrVertex *)gWin[e2].f,		\
-		 (GrVertex *)gWin[e1].f,		\
-		 (GrVertex *)gWin[e].f);		\
+    if (parity) {GLuint tmp = e2; e2 = e1; e1 = tmp;} 	\
+    FX_grDrawTriangle_NoLock((GrVertex *)gWin[e2].f,	\
+		             (GrVertex *)gWin[e1].f,	\
+		             (GrVertex *)gWin[e].f);	\
   } while (0)
 
 
 #define RENDER_QUAD( i3, i2, i1, i, pv)				\
   do {								\
     GLuint e3 = elt[i3], e2 = elt[i2], e1 = elt[i1], e = elt[i];\
-    FX_grDrawTriangle((GrVertex *)gWin[e3].f,			\
-		 (GrVertex *)gWin[e2].f,			\
-		 (GrVertex *)gWin[e].f);			\
-    FX_grDrawTriangle((GrVertex *)gWin[e2].f,			\
-		 (GrVertex *)gWin[e1].f,			\
-		 (GrVertex *)gWin[e].f);			\
+    FX_grDrawTriangle_NoLock((GrVertex *)gWin[e3].f,		\
+		             (GrVertex *)gWin[e2].f,		\
+		             (GrVertex *)gWin[e].f);		\
+    FX_grDrawTriangle_NoLock((GrVertex *)gWin[e2].f,		\
+		             (GrVertex *)gWin[e1].f,		\
+		             (GrVertex *)gWin[e].f);		\
   } while (0)
 
 #define LOCAL_VARS				\
    fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;	\
-   const GLuint *elt = VB->EltPtr->data;
+   const GLuint *elt = VB->EltPtr->data;        \
+   fxMesaContext fxMesa = FX_CONTEXT(VB->ctx);
 
-#define INIT(x)  
+#define INIT(x)  BEGIN_CLIP_LOOP(fxMesa);
+#define POSTFIX  END_CLIP_LOOP(fxMesa);
 
 #define TAG(x) x##_fx_smooth_indirect
 #undef  RVB_COLOR
@@ -595,118 +601,120 @@ static INLINE void fxSafeClippedTriangle3( struct vertex_buffer *VB,
  * We don't handle texcoord-4 in the safe clip routines - maybe we should.
  *
  */
-void fxDDRenderElementsDirect( struct vertex_buffer *VB )
+void
+fxDDRenderElementsDirect(struct vertex_buffer *VB)
 {
-  GLcontext *ctx = VB->ctx;
-  struct vertex_buffer *saved_vb = ctx->VB;
-  GLenum prim = ctx->CVA.elt_mode;
-  GLuint nr = VB->EltPtr->count;
-  render_func func = render_tab_fx_smooth_indirect[prim];
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  GLuint p = 0;
+    GLcontext *ctx = VB->ctx;
+    struct vertex_buffer *saved_vb = ctx->VB;
+    GLenum prim = ctx->CVA.elt_mode;
+    GLuint nr = VB->EltPtr->count;
+    render_func func = render_tab_fx_smooth_indirect[prim];
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+    GLuint p = 0;
 
-  if (!nr) 
-    return;
+    if (!nr)
+        return;
 
-  if (fxMesa->new_state) 
-    fxSetupFXUnits(ctx);
+    if (fxMesa->new_state)
+        fxSetupFXUnits(ctx);
 
-  if (!nr) return;
+    if (!nr)
+        return;
 
-  if (VB->ClipOrMask) {
-    func = render_tab_fx_smooth_indirect_view_clipped[prim];
-    if (VB->ClipOrMask & CLIP_USER_BIT)
-      func = render_tab_fx_smooth_indirect_clipped[prim];
-  }
-    
-  ctx->VB = VB;			/* kludge */
+    if (VB->ClipOrMask) {
+        func = render_tab_fx_smooth_indirect_view_clipped[prim];
+        if (VB->ClipOrMask & CLIP_USER_BIT)
+            func = render_tab_fx_smooth_indirect_clipped[prim];
+    }
 
-  do {
-    func( VB, 0, nr, 0 );
-  } while (ctx->Driver.MultipassFunc &&
-	   ctx->Driver.MultipassFunc( VB, ++p ));
+    ctx->VB = VB;               /* kludge */
+
+    do {
+        func(VB, 0, nr, 0);
+    } while (ctx->Driver.MultipassFunc && ctx->Driver.MultipassFunc(VB, ++p));
 
 
-  ctx->VB = saved_vb;
+    ctx->VB = saved_vb;
 }
 
 
-void fxDDRenderVBIndirectDirect( struct vertex_buffer *VB )
+void
+fxDDRenderVBIndirectDirect(struct vertex_buffer *VB)
 {
-  GLcontext *ctx = VB->ctx;
-  struct vertex_buffer *cvaVB = ctx->CVA.VB;
-  struct vertex_buffer *saved_vb = ctx->VB;
-  GLuint i, next, count = VB->Count;
-  render_func *tab = render_tab_fx_smooth_indirect;
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  GLuint p = 0;
+    GLcontext *ctx = VB->ctx;
+    struct vertex_buffer *cvaVB = ctx->CVA.VB;
+    struct vertex_buffer *saved_vb = ctx->VB;
+    GLuint i, next, count = VB->Count;
+    render_func *tab = render_tab_fx_smooth_indirect;
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+    GLuint p = 0;
 
-  if (cvaVB->ClipOrMask)
-    tab = render_tab_fx_smooth_indirect_clipped;
-    
-  if (!VB->CullDone)
-    gl_fast_copy_vb( VB );
+    if (cvaVB->ClipOrMask)
+        tab = render_tab_fx_smooth_indirect_clipped;
 
-  if (fxMesa->new_state) 
-    fxSetupFXUnits( ctx );
+    if (!VB->CullDone)
+        gl_fast_copy_vb(VB);
 
-  ctx->VB = cvaVB;
-  cvaVB->EltPtr = VB->EltPtr;
+    if (fxMesa->new_state)
+        fxSetupFXUnits(ctx);
 
-  do {
-    GLuint parity = VB->Parity;
+    ctx->VB = cvaVB;
+    cvaVB->EltPtr = VB->EltPtr;
 
-    for (i = VB->CopyStart ; i < count ; parity = 0, i = next) 
-    {
-      GLuint prim = VB->Primitive[i];
-      next = VB->NextPrimitive[i];
-      tab[prim]( cvaVB, i, next, parity );
-    }
-    /* loop never taken */
-  } while (ctx->Driver.MultipassFunc &&
-	   ctx->Driver.MultipassFunc( cvaVB, ++p ));
+    do {
+        GLuint parity = VB->Parity;
 
-  cvaVB->EltPtr = 0;
-  ctx->VB = saved_vb;
+        for (i = VB->CopyStart; i < count; parity = 0, i = next) {
+            GLuint prim = VB->Primitive[i];
+            next = VB->NextPrimitive[i];
+            tab[prim] (cvaVB, i, next, parity);
+        }
+        /* loop never taken */
+    } while (ctx->Driver.MultipassFunc &&
+             ctx->Driver.MultipassFunc(cvaVB, ++p));
+
+    cvaVB->EltPtr = 0;
+    ctx->VB = saved_vb;
 }
 
 
 static render_func *fxDDRenderVBSmooth_tables[3] = {
-  render_tab_fx_smooth_clipped,
-  render_tab_fx_smooth_culled,
-  render_tab_fx_smooth_raw
+    render_tab_fx_smooth_clipped,
+    render_tab_fx_smooth_culled,
+    render_tab_fx_smooth_raw
 };
 
 static render_func *fxDDRenderVBFlat_tables[3] = {
-  render_tab_fx_flat_clipped,
-  render_tab_fx_flat_culled,
-  render_tab_fx_flat_raw
+    render_tab_fx_flat_clipped,
+    render_tab_fx_flat_culled,
+    render_tab_fx_flat_raw
 };
 
 
 static render_func *null_tables[3] = {
-  0,
-  0,
-  0
+    0,
+    0,
+    0
 };
 
 #if defined(FX_GLIDE3)
 #include "fxstripdet.c"
 #endif
 
-void fxDDRenderInit( GLcontext *ctx )
+void
+fxDDRenderInit(GLcontext * ctx)
 {
-   render_init_fx_smooth_indirect_view_clipped();
-   render_init_fx_smooth_indirect_clipped();
-   render_init_fx_smooth_indirect();
-   render_init_fx_smooth_raw();
-   render_init_fx_smooth_culled();
-   render_init_fx_smooth_clipped();
-   render_init_fx_flat_raw();
-   render_init_fx_flat_culled();
-   render_init_fx_flat_clipped();
+    render_init_fx_smooth_indirect_view_clipped();
+    render_init_fx_smooth_indirect_clipped();
+    render_init_fx_smooth_indirect();
+    render_init_fx_smooth_raw();
+    render_init_fx_smooth_culled();
+    render_init_fx_smooth_clipped();
+    render_init_fx_flat_raw();
+    render_init_fx_flat_culled();
+    render_init_fx_flat_clipped();
 #if defined(FX_GLIDE3)
-   fxDDRenderInitGlide3(ctx);
+    fxDDRenderInitGlide3(ctx);
 #endif
 }
 
@@ -714,72 +722,58 @@ void fxDDRenderInit( GLcontext *ctx )
 /* Now used to set an internal var in fxMesa - we hook out at the
  * level of gl_render_vb() instead.
  */
-render_func **fxDDChooseRenderVBTables(GLcontext *ctx)
+render_func **
+fxDDChooseRenderVBTables(GLcontext * ctx)
 {
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
 
-  if (ctx->IndirectTriangles & DD_SW_SETUP) 
-    return null_tables;  
+    if (ctx->IndirectTriangles & DD_SW_SETUP)
+        return null_tables;
 
-  switch (fxMesa->render_index) {
+    switch (fxMesa->render_index) {
 /*    case FX_FLAT: */
 /*      return fxDDRenderVBFlat_tables; */
-  case 0:
-    return fxDDRenderVBSmooth_tables; 
-  default:
-    return null_tables;    
-  }
+    case 0:
+        return fxDDRenderVBSmooth_tables;
+    default:
+        return null_tables;
+    }
 }
 
 
-void fxDDDoRenderVB( struct vertex_buffer *VB )
+void
+fxDDDoRenderVB(struct vertex_buffer *VB)
 {
-   GLcontext *ctx = VB->ctx;
-   fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-   GLuint i, next, prim;
-   GLuint parity = VB->Parity;
-   render_func *tab;
-   GLuint count = VB->Count;
-   GLint p = 0;
+    GLcontext *ctx = VB->ctx;
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+    GLuint i, next, prim;
+    GLuint parity = VB->Parity;
+    render_func *tab;
+    GLuint count = VB->Count;
+    GLint p = 0;
 
-   if (fxMesa->new_state) 
-     fxSetupFXUnits(ctx);
+    if (fxMesa->new_state)
+        fxSetupFXUnits(ctx);
 
-   if (VB->Indirect) { 
-      return; 
-   } else if (VB->CullMode & CLIP_MASK_ACTIVE) {
-      tab = fxMesa->RenderVBClippedTab;
-   } else {
-      tab = fxMesa->RenderVBRawTab;
-   }
+    if (VB->Indirect) {
+        return;
+    }
+    else if (VB->CullMode & CLIP_MASK_ACTIVE) {
+        tab = fxMesa->RenderVBClippedTab;
+    }
+    else {
+        tab = fxMesa->RenderVBRawTab;
+    }
 
-   if (!VB->CullDone)
-      gl_fast_copy_vb( VB );
+    if (!VB->CullDone)
+        gl_fast_copy_vb(VB);
 
-   do
-   {      
-      for ( i= VB->CopyStart ; i < count ; parity = 0, i = next ) 
-      {
-	 prim = VB->Primitive[i];
-	 next = VB->NextPrimitive[i];
-	 tab[prim]( VB, i, next, parity );
-      }
+    do {
+        for (i = VB->CopyStart; i < count; parity = 0, i = next) {
+            prim = VB->Primitive[i];
+            next = VB->NextPrimitive[i];
+            tab[prim] (VB, i, next, parity);
+        }
 
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( VB, ++p ));
+    } while (ctx->Driver.MultipassFunc && ctx->Driver.MultipassFunc(VB, ++p));
 }
-
-
-#else
-
-
-/*
- * Need this to provide at least one external definition.
- */
-
-int gl_fx_dummy_function_render(void)
-{
-  return 0;
-}
-
-#endif  /* FX */

@@ -1,5 +1,3 @@
-/* -*- mode: C; tab-width:8; c-basic-offset:2 -*- */
-
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
@@ -43,13 +41,8 @@
  */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-#if defined(FX)
-
 #include "fxdrv.h"
+#include "fxtexman.h"
 #include "mmath.h"
 #include "macros.h"
 #include "vector.h"
@@ -170,119 +163,116 @@ do {							\
  * storage.
  *
  */
-static INLINE GLuint fx_clip_triangle( GLcontext *ctx,
-				       GLfloat *inoutlist[],
-				       GrVertex **verts,
-				       GLuint sz,
-				       GLuint mask )
+static INLINE GLuint
+fx_clip_triangle(GLcontext * ctx,
+                 GLfloat * inoutlist[],
+                 GrVertex ** verts, GLuint sz, GLuint mask)
 {
-   GLuint n = 3;
-   GLfloat *store = inoutlist[n-1] + sz;
-   GLfloat *vlist[VB_MAX_CLIPPED_VERTS];
-   GrVertex *verts2[VB_MAX_CLIPPED_VERTS];
-   GLfloat **inlist[2];
-   GrVertex **vertlist[2];
-   GLuint in = 0;
-   GLuint i;
+    GLuint n = 3;
+    GLfloat *store = inoutlist[n - 1] + sz;
+    GLfloat *vlist[VB_MAX_CLIPPED_VERTS];
+    GrVertex *verts2[VB_MAX_CLIPPED_VERTS];
+    GLfloat **inlist[2];
+    GrVertex **vertlist[2];
+    GLuint in = 0;
+    GLuint i;
 
-   inlist[0] = inoutlist;
-   inlist[1] = vlist;
+    inlist[0] = inoutlist;
+    inlist[1] = vlist;
 
-   vertlist[0] = verts;
-   vertlist[1] = verts2;
+    vertlist[0] = verts;
+    vertlist[1] = verts2;
 
-   if (mask & CLIP_ALL_BITS)
-   {
-      if (mask & CLIP_RIGHT_BIT)
-	 CLIP(-,0);
+    if (mask & CLIP_ALL_BITS) {
+        if (mask & CLIP_RIGHT_BIT)
+            CLIP(-, 0);
 
-      if (mask & CLIP_LEFT_BIT)
-	 CLIP(+,0);
+        if (mask & CLIP_LEFT_BIT)
+            CLIP(+, 0);
 
-      if (mask & CLIP_TOP_BIT)
-	 CLIP(-,1);
+        if (mask & CLIP_TOP_BIT)
+            CLIP(-, 1);
 
-      if (mask & CLIP_BOTTOM_BIT)
-	 CLIP(+,1);
+        if (mask & CLIP_BOTTOM_BIT)
+            CLIP(+, 1);
 
-      if (mask & CLIP_FAR_BIT)
-	 CLIP(-,2);
+        if (mask & CLIP_FAR_BIT)
+            CLIP(-, 2);
 
-      if (mask & CLIP_NEAR_BIT)
-	 CLIP(+,2);
-   }
+        if (mask & CLIP_NEAR_BIT)
+            CLIP(+, 2);
+    }
 
-   if (mask & CLIP_USER_BIT) {
-      GLuint bit;
-      GLfloat (*plane)[4] = &ctx->Transform.ClipUserPlane[0];
-      for (bit = 0x100 ; bit < mask ; plane++, bit *= 2) {
-	 if (mask & bit) {
-	    GLfloat a = plane[0][0];
-	    GLfloat b = plane[0][1];
-	    GLfloat c = plane[0][2];
-	    GLfloat d = plane[0][3];
-	    UCLIP(a,b,c,d);
-	 }
-      }
-   }
+    if (mask & CLIP_USER_BIT) {
+        GLuint bit;
+        GLfloat(*plane)[4] = &ctx->Transform.ClipUserPlane[0];
+        for (bit = 0x100; bit < mask; plane++, bit *= 2) {
+            if (mask & bit) {
+                GLfloat a = plane[0][0];
+                GLfloat b = plane[0][1];
+                GLfloat c = plane[0][2];
+                GLfloat d = plane[0][3];
+                UCLIP(a, b, c, d);
+            }
+        }
+    }
 
-   if (inlist[in] != inoutlist)
-      for (i = 0 ; i < n ; i++) {
-	 inoutlist[i] = inlist[in][i];
-	 verts[i] = verts2[i];
-      }
+    if (inlist[in] != inoutlist)
+        for (i = 0; i < n; i++) {
+            inoutlist[i] = inlist[in][i];
+            verts[i] = verts2[i];
+        }
 
-   return n;
+    return n;
 }
 
 
 
-static INLINE GLuint fx_view_clip_triangle( GLcontext *ctx,
-					    GLfloat *inoutlist[],
-					    GrVertex **verts,
-					    GLuint sz,
-					    GLubyte mask )
+static INLINE GLuint
+fx_view_clip_triangle(GLcontext * ctx,
+                      GLfloat * inoutlist[],
+                      GrVertex ** verts, GLuint sz, GLubyte mask)
 {
-   GLuint n = 3;
-   GLfloat *store = inoutlist[n-1] + sz;
-   GLfloat *vlist[VB_MAX_CLIPPED_VERTS];
-   GrVertex *verts2[VB_MAX_CLIPPED_VERTS];
-   GLfloat **inlist[2];
-   GrVertex **vertlist[2];
-   GLuint in = 0;
-   GLuint i;
+    GLuint n = 3;
+    GLfloat *store = inoutlist[n - 1] + sz;
+    GLfloat *vlist[VB_MAX_CLIPPED_VERTS];
+    GrVertex *verts2[VB_MAX_CLIPPED_VERTS];
+    GLfloat **inlist[2];
+    GrVertex **vertlist[2];
+    GLuint in = 0;
+    GLuint i;
 
-   inlist[0] = inoutlist;
-   inlist[1] = vlist;
+    inlist[0] = inoutlist;
+    inlist[1] = vlist;
 
-   vertlist[0] = verts;
-   vertlist[1] = verts2;
+    vertlist[0] = verts;
+    vertlist[1] = verts2;
 
-   if (mask & CLIP_RIGHT_BIT)
-      CLIP(-,0);
+    if (mask & CLIP_RIGHT_BIT)
+        CLIP(-, 0);
 
-   if (mask & CLIP_LEFT_BIT)
-      CLIP(+,0);
+    if (mask & CLIP_LEFT_BIT)
+        CLIP(+, 0);
 
-   if (mask & CLIP_TOP_BIT)
-      CLIP(-,1);
+    if (mask & CLIP_TOP_BIT)
+        CLIP(-, 1);
 
-   if (mask & CLIP_BOTTOM_BIT)
-      CLIP(+,1);
+    if (mask & CLIP_BOTTOM_BIT)
+        CLIP(+, 1);
 
-   if (mask & CLIP_FAR_BIT)
-      CLIP(-,2);
+    if (mask & CLIP_FAR_BIT)
+        CLIP(-, 2);
 
-   if (mask & CLIP_NEAR_BIT)
-      CLIP(+,2);
+    if (mask & CLIP_NEAR_BIT)
+        CLIP(+, 2);
 
-   if (inlist[in] != inoutlist)
-      for (i = 0 ; i < n ; i++) {
-	 inoutlist[i] = inlist[in][i];
-	 verts[i] = verts2[i];
-      }
+    if (inlist[in] != inoutlist)
+        for (i = 0; i < n; i++) {
+            inoutlist[i] = inlist[in][i];
+            verts[i] = verts2[i];
+        }
 
-   return n;
+    return n;
 }
 
 
@@ -316,53 +306,51 @@ do {							\
 } while (0)
 
 
-static GLuint fx_clip_line( GLcontext *ctx,
-			    GLfloat *inoutlist[],
-			    GLuint sz,
-			    GLubyte clipor )
+static GLuint
+fx_clip_line(GLcontext * ctx,
+             GLfloat * inoutlist[], GLuint sz, GLubyte clipor)
 {
-   GLfloat *I = inoutlist[0];
-   GLfloat *J = inoutlist[1];
-   GLfloat *store = J + sz;
+    GLfloat *I = inoutlist[0];
+    GLfloat *J = inoutlist[1];
+    GLfloat *store = J + sz;
 
-   if (clipor & CLIP_ALL_BITS)
-   {
-      if (clipor & CLIP_LEFT_BIT)
-	 CLIP(1,0,0,1);
- 
-      if (clipor & CLIP_RIGHT_BIT)
-	 CLIP(-1,0,0,1);
- 
-      if (clipor & CLIP_TOP_BIT)
-	 CLIP(0,-1,0,1);
- 
-      if (clipor & CLIP_BOTTOM_BIT)
-	 CLIP(0,1,0,1);
- 
-      if (clipor & CLIP_FAR_BIT)
-	 CLIP(0,0,-1,1);
- 
-      if (clipor & CLIP_NEAR_BIT)
-	 CLIP(0,0,1,1);
-   }
+    if (clipor & CLIP_ALL_BITS) {
+        if (clipor & CLIP_LEFT_BIT)
+            CLIP(1, 0, 0, 1);
 
-   if (clipor & CLIP_USER_BIT) {
-      GLuint i;
-      for (i = 0 ; i < MAX_CLIP_PLANES ; i++) {
-	 if (ctx->Transform.ClipEnabled[i]) {
-	    GLfloat a = ctx->Transform.ClipUserPlane[i][0];
-	    GLfloat b = ctx->Transform.ClipUserPlane[i][1];
-	    GLfloat c = ctx->Transform.ClipUserPlane[i][2];
-	    GLfloat d = ctx->Transform.ClipUserPlane[i][3];
-	    CLIP(a,b,c,d);
-	 }
-      }
-   }
+        if (clipor & CLIP_RIGHT_BIT)
+            CLIP(-1, 0, 0, 1);
 
-   inoutlist[0] = I;
-   inoutlist[1] = J;
+        if (clipor & CLIP_TOP_BIT)
+            CLIP(0, -1, 0, 1);
 
-   return 2;
+        if (clipor & CLIP_BOTTOM_BIT)
+            CLIP(0, 1, 0, 1);
+
+        if (clipor & CLIP_FAR_BIT)
+            CLIP(0, 0, -1, 1);
+
+        if (clipor & CLIP_NEAR_BIT)
+            CLIP(0, 0, 1, 1);
+    }
+
+    if (clipor & CLIP_USER_BIT) {
+        GLuint i;
+        for (i = 0; i < MAX_CLIP_PLANES; i++) {
+            if (ctx->Transform.ClipEnabled[i]) {
+                GLfloat a = ctx->Transform.ClipUserPlane[i][0];
+                GLfloat b = ctx->Transform.ClipUserPlane[i][1];
+                GLfloat c = ctx->Transform.ClipUserPlane[i][2];
+                GLfloat d = ctx->Transform.ClipUserPlane[i][3];
+                CLIP(a, b, c, d);
+            }
+        }
+    }
+
+    inoutlist[0] = I;
+    inoutlist[1] = J;
+
+    return 2;
 }
 
 
@@ -378,7 +366,7 @@ static GLuint fx_clip_line( GLcontext *ctx,
   GLfloat vsz = mat[MAT_SZ];			\
   GLfloat vtx = mat[MAT_TX];			\
   GLfloat vty = mat[MAT_TY];			\
-  GLfloat vtz = mat[MAT_TZ];			
+  GLfloat vtz = mat[MAT_TZ];
 
 #define DO_SETUP_XYZW				\
 {						\
@@ -448,7 +436,7 @@ static GLuint fx_clip_line( GLcontext *ctx,
   GET_PARGB(v) = (((int)data[4+3]) << 24) | 	\
   		 (((int)data[4+0]) << 16) | 	\
   		 (((int)data[4+1]) << 8)  |	\
-  		 (((int)data[4+2]) << 0);	
+  		 (((int)data[4+2]) << 0);
 #else
 #define DO_SETUP_RGBA				\
   v->r = data[4+0];				\
@@ -517,38 +505,32 @@ tfxTriClipFunc fxTriClipStrideTab[0x8];
 tfxLineClipFunc fxLineClipTab[0x8];
 
 
-void fxDDClipInit()
+void
+fxDDClipInit()
 {
-   fxTriViewClipTab[0] = fx_tri_view_clip_nil;
-   fxTriViewClipTab[SETUP_RGBA] = fx_tri_view_clip_RGBA;
-   fxTriViewClipTab[SETUP_TMU0] = fx_tri_view_clip_TMU0;
-   fxTriViewClipTab[SETUP_TMU0|SETUP_TMU1] = fx_tri_view_clip_TMU0_TMU1;
-   fxTriViewClipTab[SETUP_RGBA|SETUP_TMU0] = fx_tri_view_clip_RGBA_TMU0;
-   fxTriViewClipTab[SETUP_RGBA|SETUP_TMU0|SETUP_TMU1] = fx_tri_view_clip_RGBA_TMU0_TMU1;
+    fxTriViewClipTab[0] = fx_tri_view_clip_nil;
+    fxTriViewClipTab[SETUP_RGBA] = fx_tri_view_clip_RGBA;
+    fxTriViewClipTab[SETUP_TMU0] = fx_tri_view_clip_TMU0;
+    fxTriViewClipTab[SETUP_TMU0 | SETUP_TMU1] = fx_tri_view_clip_TMU0_TMU1;
+    fxTriViewClipTab[SETUP_RGBA | SETUP_TMU0] = fx_tri_view_clip_RGBA_TMU0;
+    fxTriViewClipTab[SETUP_RGBA | SETUP_TMU0 | SETUP_TMU1] =
+        fx_tri_view_clip_RGBA_TMU0_TMU1;
 
-   fxTriClipStrideTab[0] = fx_tri_clip_stride_nil;
-   fxTriClipStrideTab[SETUP_RGBA] = fx_tri_clip_stride_RGBA;
-   fxTriClipStrideTab[SETUP_TMU0] = fx_tri_clip_stride_TMU0;
-   fxTriClipStrideTab[SETUP_TMU0|SETUP_TMU1] = fx_tri_clip_stride_TMU0_TMU1;
-   fxTriClipStrideTab[SETUP_RGBA|SETUP_TMU0] = fx_tri_clip_stride_RGBA_TMU0;
-   fxTriClipStrideTab[SETUP_RGBA|SETUP_TMU0|SETUP_TMU1] = fx_tri_clip_stride_RGBA_TMU0_TMU1;
+    fxTriClipStrideTab[0] = fx_tri_clip_stride_nil;
+    fxTriClipStrideTab[SETUP_RGBA] = fx_tri_clip_stride_RGBA;
+    fxTriClipStrideTab[SETUP_TMU0] = fx_tri_clip_stride_TMU0;
+    fxTriClipStrideTab[SETUP_TMU0 | SETUP_TMU1] =
+        fx_tri_clip_stride_TMU0_TMU1;
+    fxTriClipStrideTab[SETUP_RGBA | SETUP_TMU0] =
+        fx_tri_clip_stride_RGBA_TMU0;
+    fxTriClipStrideTab[SETUP_RGBA | SETUP_TMU0 | SETUP_TMU1] =
+        fx_tri_clip_stride_RGBA_TMU0_TMU1;
 
-   fxLineClipTab[0] = fx_line_clip_nil;
-   fxLineClipTab[SETUP_RGBA] = fx_line_clip_RGBA;
-   fxLineClipTab[SETUP_TMU0] = fx_line_clip_TMU0;
-   fxLineClipTab[SETUP_TMU0|SETUP_TMU1] = fx_line_clip_TMU0_TMU1;
-   fxLineClipTab[SETUP_RGBA|SETUP_TMU0] = fx_line_clip_RGBA_TMU0;
-   fxLineClipTab[SETUP_RGBA|SETUP_TMU0|SETUP_TMU1] = fx_line_clip_RGBA_TMU0_TMU1;
+    fxLineClipTab[0] = fx_line_clip_nil;
+    fxLineClipTab[SETUP_RGBA] = fx_line_clip_RGBA;
+    fxLineClipTab[SETUP_TMU0] = fx_line_clip_TMU0;
+    fxLineClipTab[SETUP_TMU0 | SETUP_TMU1] = fx_line_clip_TMU0_TMU1;
+    fxLineClipTab[SETUP_RGBA | SETUP_TMU0] = fx_line_clip_RGBA_TMU0;
+    fxLineClipTab[SETUP_RGBA | SETUP_TMU0 | SETUP_TMU1] =
+        fx_line_clip_RGBA_TMU0_TMU1;
 }
-
-#else
-
-/*
- * Need this to provide at least one external definition.
- */
-int gl_fxclip_dummy(void)
-{
-  return 0;
-}
-
-#endif

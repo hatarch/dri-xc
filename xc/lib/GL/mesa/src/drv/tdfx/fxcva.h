@@ -1,5 +1,3 @@
-/* -*- mode: C; tab-width:8; c-basic-offset:2 -*- */
-
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
@@ -48,23 +46,18 @@
 
 
 
-extern GLboolean fxMergeAndRenderCVA( struct vertex_buffer *VB,
-				      struct vertex_buffer *cvaVB );
+extern GLboolean fxMergeAndRenderCVA(struct vertex_buffer *VB,
+                                     struct vertex_buffer *cvaVB);
 
+extern void fxRenderCVAElements(struct vertex_buffer *VB,
+                                GLenum mode, GLuint * elts, GLuint n);
 
+extern GLboolean fxCheckCVA(GLcontext * ctx);
 
-extern void fxRenderCVAElements( struct vertex_buffer *VB,
-				 GLenum mode,
-				 GLuint *elts,
-				 GLuint n );
+extern void fxPrecalcCVA(struct vertex_buffer *VB);
 
-
-extern GLboolean fxCheckCVA( GLcontext *ctx );
-
-
-extern void fxPrecalcCVA( struct vertex_buffer *VB );
-
+extern void fxDDCheckMergeAndRender(GLcontext * ctx,
+                                    struct gl_pipeline_stage *d);
 
 
 #endif
-

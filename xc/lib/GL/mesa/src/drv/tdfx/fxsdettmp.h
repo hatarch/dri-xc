@@ -1,5 +1,3 @@
-/* -*- mode: C; tab-width:8; c-basic-offset:2 -*- */
-
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
@@ -41,8 +39,8 @@
  *
  * See fxapi.h for more revision/author details.
  */
- 
- 
+
+
 /* 
  * Notes: the folowing code works only if count is > start.
  * Corrently we are looking for the pattern:
@@ -56,86 +54,80 @@
 
 
 static void TAG(render_vb_triangles_smooth_indirect_sd)
-	( struct vertex_buffer 	*VB,
-	  GLuint 		start,
-	  GLuint 		count,
-	  GLuint 		parity)
+  (struct vertex_buffer * VB, GLuint start, GLuint count, GLuint parity)
 {
-   GLint u0,u1,u2;
-   GLint v0,v1,v2;
-   GLuint *elt = VB->EltPtr->data;
-   
-   int 	 i;
-   LOCAL_VARS
-   
-   INIT(GL_TRIANGLES);
-   
-   elt = &elt[start-1];
-   u0 = *(++elt);
-   u1 = *(++elt);
-   u2 = *(++elt);
-   i = start+3;
-   while (i < count)
-   {
-      v0 = *(++elt);
-      v1 = *(++elt);
-      v2 = *(++elt);
-   
-      if (CLIPPED(u0,u1,u2)) 
-      {
-      	 if (!CULLED(u0,u1,u2))  SENDCLIPTRI(u0,u1,u2);
-      }
-      else
-      {
-	 if (STRIP0(u,v))
-         {
-            int   is_strips = 1;
-            int   parity = 0;
-            STRIPSLOCAL_VAR
-            
-      	    FLUSHTRI();
-      	    STARTSTRIPS(u0,u1,u2);
-      	    while (is_strips && i < count) 
-      	    {
-      	       SENDSTRIPS(v2);
-      	       
-      	       u0 = v0; u1 = v1; u2 = v2; i+= 3;
-      	       v0 = *(++elt);	
-      	       v1 = *(++elt);
-      	       v2 = *(++elt);
-      	    
-      	       if (parity) {
-      	          is_strips = STRIP0(u,v);
-      	          parity = 0;
-      	       } else {
-      	          is_strips  = STRIP1(u,v);
-      	          parity = 1;
-      	       }
-      	     }
-      	     FLUSHSTRIPS();
-      	     
-      	     if (i >= count)
-      	     	return;
-      	 } 
-      	 else 
-      	 {
-             SENDTRI(u0,u1,u2);
-      	 }
-      }
-      u0 = v0; u1 = v1; u2 = v2; i+= 3;
-   }
-   if (CLIPPED(u0,u1,u2))
-   {
-      if (!CULLED(u0,u1,u2))	SENDCLIPTRI(u0,u1,u2);
-   }
-   else
-   {
-      SENDTRI(u0,u1,u2);
-   }
-   FLUSHTRI();
-   
+    GLint u0, u1, u2;
+    GLint v0, v1, v2;
+    GLuint *elt = VB->EltPtr->data;
+
+    int i;
+    LOCAL_VARS INIT(GL_TRIANGLES);
+
+    elt = &elt[start - 1];
+    u0 = *(++elt);
+    u1 = *(++elt);
+    u2 = *(++elt);
+    i = start + 3;
+    while (i < count) {
+        v0 = *(++elt);
+        v1 = *(++elt);
+        v2 = *(++elt);
+
+        if (CLIPPED(u0, u1, u2)) {
+            if (!CULLED(u0, u1, u2))
+                SENDCLIPTRI(u0, u1, u2);
+        }
+        else {
+            if (STRIP0(u, v)) {
+                int is_strips = 1;
+                int parity = 0;
+                STRIPSLOCAL_VAR FLUSHTRI();
+                STARTSTRIPS(u0, u1, u2);
+                while (is_strips && i < count) {
+                    SENDSTRIPS(v2);
+
+                    u0 = v0;
+                    u1 = v1;
+                    u2 = v2;
+                    i += 3;
+                    v0 = *(++elt);
+                    v1 = *(++elt);
+                    v2 = *(++elt);
+
+                    if (parity) {
+                        is_strips = STRIP0(u, v);
+                        parity = 0;
+                    }
+                    else {
+                        is_strips = STRIP1(u, v);
+                        parity = 1;
+                    }
+                }
+                FLUSHSTRIPS();
+
+                if (i >= count)
+                    return;
+            }
+            else {
+                SENDTRI(u0, u1, u2);
+            }
+        }
+        u0 = v0;
+        u1 = v1;
+        u2 = v2;
+        i += 3;
+    }
+    if (CLIPPED(u0, u1, u2)) {
+        if (!CULLED(u0, u1, u2))
+            SENDCLIPTRI(u0, u1, u2);
+    }
+    else {
+        SENDTRI(u0, u1, u2);
+    }
+    FLUSHTRI();
+
 }
- 
+
 #ifndef PRESERVE_VB_DEFS
 #undef SENDTRI
 #undef STRIP0
