@@ -14,6 +14,8 @@ MESABUILDDIR = MesaBuildDir
 
 COREMESASRCS =	$(MESABUILDDIR)accum.c \
 		$(MESABUILDDIR)alpha.c \
+		$(MESABUILDDIR)api_arrayelt.c \
+		$(MESABUILDDIR)api_eval.c \
 		$(MESABUILDDIR)api_loopback.c \
 		$(MESABUILDDIR)api_noop.c \
 		$(MESABUILDDIR)api_validate.c \
@@ -213,6 +215,8 @@ LinkSourceFile(winpos.c, $(MESASRCDIR)/src)
 
 COREMESAOBJS =	$(MESABUILDDIR)accum.o \
 		$(MESABUILDDIR)alpha.o \
+		$(MESABUILDDIR)api_arrayelt.o \
+		$(MESABUILDDIR)api_eval.o \
 		$(MESABUILDDIR)api_loopback.o \
 		$(MESABUILDDIR)api_noop.o \
 		$(MESABUILDDIR)api_validate.o \
@@ -346,6 +350,8 @@ COREMESAOBJS =	$(MESABUILDDIR)accum.o \
 
 COREMESAUOBJS =	$(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/alpha.o \
+		$(MESABUILDDIR)unshared/api_arrayelt.o \
+		$(MESABUILDDIR)unshared/api_eval.o \
 		$(MESABUILDDIR)unshared/api_loopback.o \
 		$(MESABUILDDIR)unshared/api_noop.o \
 		$(MESABUILDDIR)unshared/api_validate.o \
@@ -479,6 +485,8 @@ COREMESAUOBJS =	$(MESABUILDDIR)unshared/accum.o \
 
 COREMESADOBJS =	$(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/alpha.o \
+		$(MESABUILDDIR)debugger/api_arrayelt.o \
+		$(MESABUILDDIR)debugger/api_eval.o \
 		$(MESABUILDDIR)debugger/api_loopback.o \
 		$(MESABUILDDIR)debugger/api_noop.o \
 		$(MESABUILDDIR)debugger/api_validate.o \
@@ -612,6 +620,8 @@ COREMESADOBJS =	$(MESABUILDDIR)debugger/accum.o \
 
 COREMESAPOBJS =	$(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/alpha.o \
+		$(MESABUILDDIR)profiled/api_arrayelt.o \
+		$(MESABUILDDIR)profiled/api_eval.o \
 		$(MESABUILDDIR)profiled/api_loopback.o \
 		$(MESABUILDDIR)profiled/api_noop.o \
 		$(MESABUILDDIR)profiled/api_validate.o \
