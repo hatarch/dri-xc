@@ -95,7 +95,7 @@ GLuint *mgaAllocVertexDwordsInline( mgaContextPtr mmesa, int dwords )
 do {									\
    GLint ret = drmMGAFlushDMA( mmesa->driFd, flags );			\
    if ( ret ) {								\
-      drmMGAEngineReset( mmesa );					\
+      drmMGAEngineReset( mmesa->driFd );				\
       UNLOCK_HARDWARE( mmesa );						\
       fprintf( stderr, "drmMGAFlushDMA: return = %d\n", ret );		\
       exit( 1 );							\
