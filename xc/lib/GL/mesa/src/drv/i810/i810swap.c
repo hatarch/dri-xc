@@ -14,6 +14,7 @@
 #include "i810state.h"
 #include "i810swap.h"
 #include "i810dma.h"
+#include "i810ioctl.h"
 
 /*
  * i810BackToFront
@@ -36,12 +37,12 @@ static int i810BackToFront( i810ContextPtr imesa )
    if( nbox ) 
    {
       int i;
-      int pitch = i810Screen->auxPitch;
+      int pitch = i810Screen->backPitch;
 
-      int dx = dPriv->auxX - dPriv->x;
-      int dy = dPriv->auxY - dPriv->y;
+      int dx = dPriv->backX - dPriv->x;
+      int dy = dPriv->backY - dPriv->y;
       int ofs = ( i810Screen->backOffset + 
-		  dy * i810Screen->auxPitch +
+		  dy * i810Screen->backPitch +
 		  dx * i810Screen->cpp);
 
       unsigned int BR13 = ((i810Screen->fbStride) |
@@ -101,7 +102,7 @@ static void ClearBox( i810ContextPtr imesa,
       int x2 = x1 + cw;
       int y2 = y1 + ch;
 
-      if (imesa->needClip) {
+      {
 	 int rx1 = imesa->pClipRects[_nc].x1;
 	 int ry1 = imesa->pClipRects[_nc].y1;
 	 int rx2 = imesa->pClipRects[_nc].x2;
@@ -120,8 +121,8 @@ static void ClearBox( i810ContextPtr imesa,
 
 
       {
-	 int start = (imesa->drawOffset + 
-		      y1 * i810Screen->auxPitch + 
+	 int start = (0 + 
+		      y1 * i810Screen->backPitch + 
 		      x1 * i810Screen->cpp);
 
 	 BEGIN_BATCH( imesa, 6 );
@@ -129,7 +130,7 @@ static void ClearBox( i810ContextPtr imesa,
 	 OUT_BATCH( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
 	 OUT_BATCH( BR13_SOLID_PATTERN | 
 		    (0xF0 << 16) |
-		    i810Screen->auxPitch );
+		    i810Screen->backPitch );
 	 OUT_BATCH( ((y2-y1) << 16) | ((x2-x1) * i810Screen->cpp));
 	 OUT_BATCH( start );
 	 OUT_BATCH( i810PackColor( i810Screen->fbFormat, r, g, b, 0 ) );
@@ -215,7 +216,7 @@ static void i810PerformanceBoxes( i810ContextPtr imesa ) {
 }
 
 
-static void i810SendDmaFlush( i810ContextPtr imesa )
+static void i810EmitFlush( i810ContextPtr imesa )
 {
    BEGIN_BATCH( imesa, 2 );
    OUT_BATCH( INST_PARSER_CLIENT | INST_OP_FLUSH );
@@ -225,35 +226,37 @@ static void i810SendDmaFlush( i810ContextPtr imesa )
 
 void i810SwapBuffers( i810ContextPtr imesa )
 {
+   int tmp;
+
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       fprintf(stderr, "i810SwapBuffers()\n");
 
+   FLUSH_BATCH( imesa );
    LOCK_HARDWARE( imesa );
-   i810SendDmaFlush( imesa );
-   if ( i810glx.boxes )  
-      i810PerformanceBoxes( imesa );
-   i810BackToFront( imesa );
-
-   /* Check if we are emitting thousands of tiny frames, and if so
-    * throttle them.  Would be better to simply go to sleep until
-    * our stuff had cleared, rather than polling.  A dma solution
-    * should provide for this.
-    */   
-   if (imesa->lastSwap >= imesa->sarea->lastWrap &&
-       imesa->lastSwap >= imesa->sarea->lastSync) {
-
-      if (I810_DEBUG & DEBUG_VERBOSE_API)
-	 fprintf(stderr, ".");
-
-      _I810Sync( imesa );
-   }
-
-   imesa->lastSwap = imesa->sarea->lastSync;
-   if (imesa->sarea->lastWrap > imesa->lastSwap) 
-      imesa->lastSwap = imesa->sarea->lastWrap;
-      
    
+   i810GetGeneralDmaBufferLocked( imesa );
+   i810EmitFlush( imesa );
+
+   if ( i810glx.boxes )   
+      i810PerformanceBoxes( imesa );
+
+   i810BackToFront( imesa );
+   i810EmitFlush( imesa );
+   i810FlushGeneralLocked( imesa );
+
+   /* Throttle app if the last swap hasn't dispatched yet
+    */
+   if (0) 
+      fprintf(stderr, "dispatch age: %d last swap: %d\n", 
+	      GET_DISPATCH_AGE(imesa), imesa->lastSwap);
+   
+   tmp = GET_ENQUEUE_AGE(imesa);
+
    UNLOCK_HARDWARE( imesa );
 
-/*     XSync(imesa->display, 0); */
+   if (GET_DISPATCH_AGE(imesa) < imesa->lastSwap)
+      i810WaitAge(imesa, imesa->lastSwap);
+
+   imesa->secondLastSwap = imesa->lastSwap;
+   imesa->lastSwap = tmp;
 }
