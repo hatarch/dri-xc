@@ -26,6 +26,7 @@
  * Author: Kevin E. Martin <martin@valinux.com>
  * 
  */
+/* $XFree86$ */
 
 #ifdef XFree86Server
 # include "xf86.h"
@@ -69,7 +70,9 @@ extern int xf86RemoveSIGIOHandler(int fd);
 #define MAP_FAILED ((void *)-1)
 #endif
 
+#ifdef __linux__
 #include <sys/sysmacros.h>	/* for makedev() */
+#endif
 #include "xf86drm.h"
 #include "xf86drmR128.h"
 #include "drm.h"

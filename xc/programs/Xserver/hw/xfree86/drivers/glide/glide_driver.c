@@ -45,7 +45,7 @@
    * Support static loading.  
 */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide_driver.c,v 1.15 2000/06/21 17:28:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide_driver.c,v 1.14 2000/06/20 20:34:37 dawes Exp $ */
 
 #include "xaa.h"
 #include "xf86Cursor.h"
@@ -835,7 +835,8 @@ GLIDECloseScreen(int scrnIndex, ScreenPtr pScreen)
   ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
   GLIDEPtr pGlide = GLIDEPTR(pScrn);
 
-  GLIDERestore(pScrn, TRUE);
+  if (pScrn->vtSema)
+      GLIDERestore(pScrn, TRUE);
   xfree(pGlide->ShadowPtr);
 
   pScrn->vtSema = FALSE;

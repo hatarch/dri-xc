@@ -97,6 +97,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri.h"
 #endif
 
+#ifdef RENDER
+#include "picturestr.h"
+#endif
+
 /* Required Functions: */
 
 static OptionInfoPtr	TDFXAvailableOptions(int chipid, int busid);
@@ -205,6 +209,9 @@ static const char *vgahwSymbols[] = {
 
 static const char *fbSymbols[] = {
     "fbScreenInit",
+#ifdef RENDER
+    "fbPictureInit",
+#endif
     NULL
 };
 
@@ -661,11 +668,6 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
 
   if (pTDFX->pEnt->location.type != BUS_PCI) return FALSE;
 
-  if (flags & PROBE_DETECT) {
-    TDFXProbeDDC(pScrn, pTDFX->pEnt->index);
-    return FALSE;
-  }
-  
   /* The vgahw module should be loaded here when needed */
   if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
 
@@ -805,7 +807,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     }
   }
   xf86DrvMsg(pScrn->scrnIndex, from, "MMIO registers at addr 0x%lX\n",
-	     (unsigned long)pTDFX->MMIOAddr);
+	     (unsigned long)pTDFX->MMIOAddr[0]);
 
   if (match->ioBase[2]) {
     pTDFX->PIOBase[0] = match->ioBase[2]&0xFFFFFFFC;
@@ -928,6 +930,9 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     return FALSE;
   }
   xf86LoaderReqSymbols("fbScreenInit", NULL);
+#ifdef RENDER
+  xf86LoaderReqSymbols("fbPictureInit", NULL);
+#endif
 
   if (!xf86ReturnOptValBool(TDFXOptions, OPTION_NOACCEL, FALSE)) {
     if (!xf86LoadSubModule(pScrn, "xaa")) {
@@ -1723,6 +1728,8 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 			pScrn->rgbBits, pScrn->defaultVisual))
     return FALSE;
 
+  miSetPixmapDepths ();
+    
 #ifdef XF86DRI
   /*
    * Setup DRI after visuals have been established, but before fbScreenInit
@@ -1745,6 +1752,9 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 		       pScrn->xDpi, pScrn->yDpi,
 		       pScrn->displayWidth, pScrn->bitsPerPixel))
       return FALSE;
+#ifdef RENDER
+    fbPictureInit (pScreen, 0, 0);
+#endif
     break;
   default:
     xf86DrvMsg(scrnIndex, X_ERROR,
@@ -1948,10 +1958,13 @@ TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen)
   TDFXShutdownPrivate(pScreen);
 #endif
 
-  TDFXRestore(pScrn);
-  vgaHWLock(hwp);
-  TDFXUnmapMem(pScrn);
-  vgaHWUnmapMem(pScrn);
+  if (pScrn->vtSema) {
+      TDFXRestore(pScrn);
+      vgaHWLock(hwp);
+      TDFXUnmapMem(pScrn);
+      vgaHWUnmapMem(pScrn);
+  }
+  
   if (pTDFX->AccelInfoRec) XAADestroyInfoRec(pTDFX->AccelInfoRec);
   pTDFX->AccelInfoRec=0;
   if (pTDFX->DGAModes) xfree(pTDFX->DGAModes);

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86str.h,v 1.71 2000/06/20 05:08:45 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86str.h,v 1.70 2000/05/18 23:21:34 dawes Exp $ */
 
 /*
  * Copyright (c) 1997-2000 by The XFree86 Project, Inc.
@@ -920,6 +920,14 @@ typedef void (*InputHandlerProc)(int fd, pointer data);
 /* These are used by xf86GetClocks */
 #define CLK_REG_SAVE		-1
 #define CLK_REG_RESTORE		-2
+
+/* xf86Debug.c */ 
+#ifdef BUILDDEBUG
+typedef struct {
+    long sec;
+    long usec;
+} xf86TsRec, *xf86TsPtr;
+#endif
 
 /*
  * misc constants

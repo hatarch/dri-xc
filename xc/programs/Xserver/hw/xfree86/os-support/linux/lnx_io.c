@@ -176,7 +176,8 @@ char rad;
   if (xf86IsPc98())
     return;
 
-#if defined(__alpha__) || defined (__i386__) /* only these arches have an ISA bus */
+#if defined(__alpha__) || defined (__i386__) || defined(__ia64__)
+
   /* The ioport way */
 
   for (i = 0; i < RATE_COUNT; i++)
@@ -199,7 +200,6 @@ char rad;
   usleep(10000);
   outb(0x60, value);
 
-  return;
 #endif /* __alpha__ || __i386__ */
 }
 

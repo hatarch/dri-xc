@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.71 2000/08/09 02:19:45 tsi Exp $ 
+ * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.70 2000/08/08 08:58:07 eich Exp $ 
  *
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -1220,6 +1220,7 @@ TsengProcessOptions(ScrnInfoPtr pScrn)
 		"Hardware Cursor not supported on this chipset\n");
 	pTseng->HWCursor = FALSE;
     }
+
     xf86DrvMsg(pScrn->scrnIndex, from, "Using %s cursor\n",
 	pTseng->HWCursor ? "HW" : "SW");
 

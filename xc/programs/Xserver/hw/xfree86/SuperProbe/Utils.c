@@ -510,12 +510,12 @@ char *s2;
 	return(c1 - c2);
 }
 
-unsigned int StrToUL(str)
+unsigned long StrToUL(str)
 CONST char *str;
 {
 	int base = 10;
 	CONST char *p = str;
-	unsigned int tot = 0;
+	unsigned long tot = 0;
 
 	if (*p == '0')
 	{
@@ -552,3 +552,4 @@ CONST char *str;
 	}
 	return(tot);
 }
+

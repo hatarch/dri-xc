@@ -168,7 +168,7 @@ ATIMapApertures
 
 #ifndef AVOID_CPIO
 
-    if (pATI->VGAAdapter == ATI_ADAPTER_NONE) 
+    if (pATI->VGAAdapter == ATI_ADAPTER_NONE)
 
 #endif /* AVOID_CPIO */
 

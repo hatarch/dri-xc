@@ -81,6 +81,7 @@
 
 #include "cfb8_32.h"
 #include "fb.h"
+#include "dixstruct.h"
 
 #include "mga_bios.h"
 #include "mga_reg.h"
@@ -96,6 +97,10 @@
 #include "dri.h"
 #endif
 
+
+#ifdef RENDER
+#include "picturestr.h"
+#endif
 
 /*
  * Forward definitions for the functions that make up the driver.
@@ -136,6 +141,7 @@ static Bool	MGAUnmapMem(ScrnInfoPtr pScrn);
 static void	MGASave(ScrnInfoPtr pScrn);
 static void	MGARestore(ScrnInfoPtr pScrn);
 static Bool	MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
+static void 	MGABlockHandler(int, pointer, pointer, pointer);
 
 
 /* 
@@ -1045,7 +1051,7 @@ VgaIOEnable(void *arg)
 }
 #endif /* DISABLE_VGA_IO */
 
-void
+static void
 MGAProbeDDC(ScrnInfoPtr pScrn, int index)
 {
     vbeInfoPtr pVbe;
@@ -1896,6 +1902,9 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	    return FALSE;
 	}
 	xf86LoaderReqSymbols("fbScreenInit", NULL);
+#ifdef RENDER
+	xf86LoaderReqSymbols("fbPictureInit", NULL);
+#endif
     }
 
     /* Load XAA if needed */
@@ -2266,6 +2275,8 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			      miGetDefaultVisualMask(pScrn->depth),
 			      pScrn->rgbBits, pScrn->defaultVisual))
 	    return FALSE;
+	if (!miSetPixmapDepths ())
+	    return FALSE;
     }
 
 
@@ -2318,6 +2329,10 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	ret = fbScreenInit(pScreen, FBStart, width, height,
 			pScrn->xDpi, pScrn->yDpi,
 			displayWidth, pScrn->bitsPerPixel);
+#ifdef RENDER
+	if (ret)
+	    fbPictureInit (pScreen, 0, 0);
+#endif
     }
     if (!ret)
 	return FALSE;
@@ -2339,6 +2354,9 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 
     xf86SetBlackWhitePixels(pScreen);
+
+    pMga->BlockHandler = pScreen->BlockHandler;
+    pScreen->BlockHandler = MGABlockHandler;
 
     if(!pMga->ShadowFB) /* hardware cursor needs to wrap this layer */
 	MGADGAInit(pScreen);
@@ -2737,6 +2755,31 @@ ErrorF("MGADisplayPowerManagementSet: %d\n", PowerManagementMode);
 	OUTREG8(0x1FDF, crtcext1);
 }
 #endif
+
+
+static void
+MGABlockHandler (
+    int i,
+    pointer     blockData,
+    pointer     pTimeout,
+    pointer     pReadmask
+){
+    ScreenPtr      pScreen = screenInfo.screens[i];
+    ScrnInfoPtr    pScrn = xf86Screens[i];
+    MGAPtr         pMga = MGAPTR(pScrn);
+
+    if(pMga->PaletteLoadCallback) 
+	(*pMga->PaletteLoadCallback)(pScrn);
+
+    pScreen->BlockHandler = pMga->BlockHandler;
+    (*pScreen->BlockHandler) (i, blockData, pTimeout, pReadmask);
+    pScreen->BlockHandler = MGABlockHandler;
+
+    if(pMga->VideoTimerCallback) {
+	UpdateCurrentTime();
+	(*pMga->VideoTimerCallback)(pScrn, currentTime.milliseconds);
+    }
+}
 
 #if defined (DEBUG)
 /*

@@ -20,12 +20,12 @@ MOUSEOBJ = sysv_mouse.o
 SRCS = sysv_init.c sysv_video.c sysv_io.c $(BIOS_MOD).c VTsw_usl.c \
        sysv_kbd.c std_kbdEv.c posix_tty.c $(MOUSESRC) xqueue.c \
        libc_wrapper.c stdResource.c stdPci.c vidmem.c sigiostubs.c pm_noop.c \
-       kmod_noop.c
+       kmod_noop.c agp_noop.c
 
 OBJS = sysv_init.o sysv_video.o sysv_io.o $(BIOS_MOD).o VTsw_usl.o \
        sysv_kbd.o std_kbdEv.o posix_tty.o $(MOUSEOBJ) xqueue.o \
        libc_wrapper.o stdResource.o stdPci.o vidmem.o sigiostubs.o pm_noop.o \
-       kmod_noop.o
+       kmod_noop.o agp_noop.o
 
 INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I. -I$(SERVERSRC)/include \
            -I$(XINCLUDESRC) -I$(EXTINCSRC) -I$(SERVERSRC)/mi
@@ -53,5 +53,6 @@ LinkSourceFile(vidmem.c,../shared)
 LinkSourceFile(sigiostubs.c,../shared)
 LinkSourceFile(pm_noop.c,../shared)
 LinkSourceFile(kmod_noop.c,../shared)
+LinkSourceFile(agp_noop.c,../shared)
 
 DependTarget()

@@ -559,8 +559,8 @@ ATIChipID
 
         default:
             /*
-             * I'd say it's a Rage128 here, except that I don't support them
-             * yet.
+             * I'd say it's a Rage128 or a Radeon here, except that I don't
+             * support them.
              */
             return ATI_CHIP_Mach64;
     }

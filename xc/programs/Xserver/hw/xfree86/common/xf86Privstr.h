@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Privstr.h,v 1.19 2000/05/31 07:15:00 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Privstr.h,v 1.16 1999/07/11 10:27:05 dawes Exp $ */
 
 /*
  * Copyright (c) 1997,1998 by The XFree86 Project, Inc.
@@ -145,17 +145,6 @@ typedef struct {
     CloseScreenProcPtr	CloseScreen;
 } VidModeRec, *VidModePtr;
 #endif
-
-typedef struct pciBusRec {
-    int brbus, brdev, brfunc;	/* ID of the bridge to this bus */
-    int primary, secondary, subordinate;
-    int subclass;	/* bridge type */
-    resPtr io;		/* I/O range */
-    resPtr mem;		/* non-prefetchable memory range */
-    resPtr pmem;	/* prefetchable memory range */
-    int brcontrol;	/* bridge_control byte */
-    struct pciBusRec *next;
-} PciBusRec, *PciBusPtr;
 
 /* private resource types */
 #define ResNoAvoid  ResBios

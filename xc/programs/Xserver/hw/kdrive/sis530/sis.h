@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/sis530/sis.h,v 1.5 2000/08/09 17:52:43 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/sis530/sis.h,v 1.4 2000/05/06 22:17:49 keithp Exp $ */
 
 #ifndef _SIS_H_
 #define _SIS_H_
@@ -1149,7 +1149,7 @@ typedef struct _sisScreenInfo {
 
 Bool	sisCardInit (KdCardInfo *);
 Bool	sisScreenInit (KdScreenInfo *);
-void	sisEnable (ScreenPtr pScreen);
+Bool	sisEnable (ScreenPtr pScreen);
 void	sisDisable (ScreenPtr pScreen);
 void	sisFini (ScreenPtr pScreen);
 

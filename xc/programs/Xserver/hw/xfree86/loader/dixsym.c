@@ -52,6 +52,10 @@
 #ifdef XFreeXDGA
 #include "dgaproc.h"
 #endif
+#ifdef RENDER
+#include "picturestr.h"
+#include "mipict.h"
+#endif
 
 /* XXX This should be in a header somewhere */
 extern void ClientSleepUntil(ClientPtr, TimeStamp, void(*)(ClientPtr, pointer),
@@ -308,6 +312,14 @@ LOOKUP dixLookupTab[] = {
   /* libXext.a */
   SYMFUNC(ClientSleepUntil)
 
+  /* librender.a */
+#ifdef RENDER
+  SYMFUNC(PictureInit)
+  SYMFUNC(miPictureInit)
+  SYMFUNC(miComputeCompositeRegion)
+  SYMFUNC(miGlyphs)
+  SYMVAR(PictureScreenPrivateIndex)
+#endif
 
   { 0, 0 },
 

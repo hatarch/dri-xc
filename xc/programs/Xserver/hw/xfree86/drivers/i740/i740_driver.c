@@ -291,8 +291,8 @@ i740Setup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 */
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols, 
 			  xf8_32bppSymbols, ramdacSymbols, vbeSymbols,
-			  0 /* ddcsymbols */, 0 /* i2csymbols */, 0 /* shadowSymbols */,
-			  0 /* fbdevsymbols */, NULL);
+			  NULL /* ddcsymbols */, NULL /* i2csymbols */, NULL /* shadowSymbols */,
+			  NULL /* fbdevsymbols */, NULL);
 
 	/*
 	 * The return value must be non-NULL on success even though there
@@ -1664,8 +1664,11 @@ I740CloseScreen(int scrnIndex, ScreenPtr pScreen)
   hwp = VGAHWPTR(pScrn);
   pI740 = I740PTR(pScrn);
 
-  I740Restore(pScrn);
-  vgaHWLock(hwp);
+  if (pScrn->vtSema) {
+      I740Restore(pScrn);
+      vgaHWLock(hwp);
+  }
+  
   I740UnmapMem(pScrn);
   vgaHWUnmapMem(pScrn);
   if (pI740->AccelInfoRec)

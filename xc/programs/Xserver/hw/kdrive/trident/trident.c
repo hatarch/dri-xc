@@ -1,5 +1,5 @@
 /*
- * Id: trident.c,v 1.2 1999/11/02 08:17:24 keithp Exp $
+ * $Id$
  *
  * Copyright © 1999 Keith Packard
  *
@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/trident/trident.c,v 1.5 2000/05/06 22:17:51 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/trident/trident.c,v 1.8 2000/09/03 05:11:20 keithp Exp $ */
 
 #include "trident.h"
 #define extern
@@ -41,7 +41,11 @@ tridentCardInit (KdCardInfo *card)
     if (!tridentc)
 	return FALSE;
     
+#ifdef VESA
+    if (!vesaInitialize (card, &tridentc->vesa))
+#else
     if (!fbdevInitialize (card, &tridentc->fb))
+#endif
     {
 	xfree (tridentc);
 	return FALSE;
@@ -67,19 +71,28 @@ tridentScreenInit (KdScreenInfo *screen)
     if (!tridents)
 	return FALSE;
     memset (tridents, '\0', sizeof (TridentScreenInfo));
-    if (!fbdevScreenInit (screen))
+#ifdef VESA
+    if (!vesaScreenInitialize (screen, &tridents->vesa))
+#else
+    if (!fbdevScreenInitialize (screen, &tridents->fbdev))
+#endif
     {
 	xfree (tridents);
 	return FALSE;
     }
     if (!tridentc->cop)
 	screen->dumb = TRUE;
+#ifdef VESA
+    if (tridents->vesa.mapping != VESA_LINEAR)
+	screen->dumb = TRUE;
+    tridents->screen = tridents->vesa.fb;
+#else
+    tridents->screen = tridentc->fb.fb;
+#endif
     screen_size = screen->fb[0].byteStride * screen->height;
     memory = (2048 + 512) * 1024;
-    if (memory >= screen_size + 2048)
-    {
-	tridents->cursor_base = tridentc->fb.fb + memory - 2048;
-    }
+    if (tridents->screen && memory >= screen_size + 2048)
+	tridents->cursor_base = tridents->screen + memory - 2048;
     else
 	tridents->cursor_base = 0;
     screen->driver = tridents;
@@ -89,7 +102,11 @@ tridentScreenInit (KdScreenInfo *screen)
 Bool
 tridentInitScreen (ScreenPtr pScreen)
 {
+#ifdef VESA
+    return vesaInitScreen (pScreen);
+#else
     return fbdevInitScreen (pScreen);
+#endif
 }
 
 CARD8
@@ -115,7 +132,7 @@ tridentPause ()
     struct timeval  tv;
 
     tv.tv_sec = 0;
-    tv.tv_usec = 200 * 1000;
+    tv.tv_usec = 50 * 1000;
     select (1, 0, 0, 0, &tv);
 }
 
@@ -124,7 +141,12 @@ tridentPreserve (KdCardInfo *card)
 {
     TridentCardInfo	*tridentc = card->driver;
 
+#ifdef VESA
+    vesaPreserve(card);
+#else
     fbdevPreserve (card);
+#endif
+    tridentPause ();
     tridentc->save.reg_3c4_0e = tridentReadIndex (tridentc, 0x3c4, 0x0e);
     tridentc->save.reg_3d4_36 = tridentReadIndex (tridentc, 0x3d4, 0x36);
     tridentc->save.reg_3d4_39 = tridentReadIndex (tridentc, 0x3d4, 0x39);
@@ -189,7 +211,9 @@ tridentResetMMIO (TridentCardInfo *tridentc)
 #ifdef TRI_DEBUG
     fprintf (stderr, "Reset MMIO\n");
 #endif
+    tridentPause ();
     tridentWriteIndex (tridentc, 0x3ce, 0x21, tridentc->save.reg_3ce_21);
+    tridentPause ();
     tridentWriteIndex (tridentc, 0x3d4, 0x62, tridentc->save.reg_3d4_62);
     tridentWriteIndex (tridentc, 0x3d4, 0x39, tridentc->save.reg_3d4_39);
     tridentWriteIndex (tridentc, 0x3d4, 0x36, tridentc->save.reg_3d4_36);
@@ -197,20 +221,31 @@ tridentResetMMIO (TridentCardInfo *tridentc)
     tridentPause ();
 }
 
-void
+Bool
 tridentEnable (ScreenPtr pScreen)
 {
     KdScreenPriv(pScreen);
     TridentCardInfo	*tridentc = pScreenPriv->card->driver;
 
-    fbdevEnable (pScreen);
+#ifdef VESA
+    if (!vesaEnable (pScreen))
+	return FALSE;
+#else
+    if (!fbdevEnable (pScreen))
+	return FALSE;
+#endif
     tridentSetMMIO (tridentc);
+    return TRUE;
 }
 
 void
 tridentDisable (ScreenPtr pScreen)
 {
+#ifdef VESA
+    vesaDisable (pScreen);
+#else
     fbdevDisable (pScreen);
+#endif
 }
 
 const CARD8	tridentDPMSModes[4] = {
@@ -229,6 +264,7 @@ tridentDPMS (ScreenPtr pScreen, int mode)
     TridentCardInfo	*tridentc = pScreenPriv->card->driver;
 
     tridentWriteIndex (tridentc, 0x3ce, 0x21, tridentDPMSModes[mode]);
+    tridentPause ();
     return TRUE;
 }
 
@@ -238,7 +274,11 @@ tridentRestore (KdCardInfo *card)
     TridentCardInfo	*tridentc = card->driver;
 
     tridentResetMMIO (tridentc);
+#ifdef VESA
+    vesaRestore (card);
+#else
     fbdevRestore (card);
+#endif
 }
 
 void
@@ -257,7 +297,11 @@ tridentCardFini (KdCardInfo *card)
 
     if (tridentc->cop_base)
 	KdUnmapDevice ((void *) tridentc->cop_base, TRIDENT_COP_SIZE);
+#ifdef VESA
+    vesaCardFini (card);
+#else
     fbdevCardFini (card);
+#endif
 }
 
 KdCardFuncs	tridentFuncs = {
@@ -284,6 +328,11 @@ KdCardFuncs	tridentFuncs = {
     tridentDrawDisable,     /* disableAccel */
     tridentDrawFini,        /* finiAccel */
     
+#ifdef VESA
+    vesaGetColors,    	    /* getColors */
+    vesaPutColors,	    /* putColors */
+#else
     fbdevGetColors,    	    /* getColors */
     fbdevPutColors,	    /* putColors */
+#endif
 };

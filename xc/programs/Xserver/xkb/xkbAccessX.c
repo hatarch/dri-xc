@@ -611,6 +611,11 @@ KeySym *	sym = XkbKeySymsPtr(xkbi->desc,key);
 	ignoreKeyEvent = TRUE;
     }
 
+    if ((ctrls->enabled_ctrls & XkbMouseKeysAccelMask) && 
+					(key == xkbi->mouseKey)) {
+        ignoreKeyEvent = TRUE;
+    }
+
     /* Start repeating if necessary.  Stop autorepeating if the user
      * presses a non-modifier key that doesn't autorepeat.
      */

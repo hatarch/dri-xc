@@ -145,6 +145,7 @@ typedef struct {
     Bool                TurboQueue;
     Bool                ValidWidth;
     Bool                FastVram;
+    int                 LVDSFlags;
     int                 VBFlags;
     int                 LCDFlags;
     int                 TVFlags;
@@ -173,8 +174,10 @@ typedef struct {
     Bool                (*ModeInit)(ScrnInfoPtr pScrn, DisplayModePtr mode);
     void                (*SiSSave)(ScrnInfoPtr pScrn, SISRegPtr sisreg);
     void                (*SiSSave2)(ScrnInfoPtr pScrn, SISRegPtr sisreg);
+    void                (*SiSSaveLVDS)(ScrnInfoPtr pScrn, SISRegPtr sisreg);
     void                (*SiSRestore)(ScrnInfoPtr pScrn, SISRegPtr sisreg);
     void                (*SiSRestore2)(ScrnInfoPtr pScrn, SISRegPtr sisreg);
+    void                (*SiSRestoreLVDS)(ScrnInfoPtr pScrn, SISRegPtr sisreg);
     void                (*SetThreshold)(ScrnInfoPtr pScrn, DisplayModePtr mode,
                                 unsigned short *Low, unsigned short *High);
     void                (*LoadCRT2Palette)(ScrnInfoPtr pScrn, int numColors,

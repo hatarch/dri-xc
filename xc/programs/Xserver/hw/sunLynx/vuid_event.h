@@ -3,7 +3,7 @@
 
 
 /*	$NetBSD: vuid_event.h,v 1.2 1994/11/20 20:53:39 deraadt Exp $ */
-/*	$XFree86: xc/programs/Xserver/hw/sunLynx/vuid_event.h,v 3.1 1996/12/27 06:51:43 dawes Exp $ */
+/*	$XFree86: xc/programs/Xserver/hw/sunLynx/vuid_event.h,v 3.0 1996/09/29 12:47:30 dawes Exp $ */
 
 /*
  * Copyright (c) 1992, 1993

@@ -21,11 +21,15 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/trident/trident.h,v 1.3 2000/02/23 20:30:10 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/trident/trident.h,v 1.5 2000/09/03 05:11:20 keithp Exp $ */
 
 #ifndef _TRIDENT_H_
 #define _TRIDENT_H_
+#ifdef VESA
+#include <vesa.h>
+#else
 #include <fbdev.h>
+#endif
 
 /*
  * offset from ioport beginning 
@@ -146,7 +150,11 @@ typedef struct _tridentSave {
 } TridentSave;
 
 typedef struct _tridentCardInfo {
+#ifdef VESA
+    VesaCardPrivRec	vesa;
+#else
     FbdevPriv		fb;
+#endif
     CARD8		*cop_base;
     Cop			*cop;
     CARD32		cop_depth;
@@ -169,7 +177,13 @@ typedef struct _tridentCursor {
 #define TRIDENT_CURSOR_HEIGHT	64
 
 typedef struct _tridentScreenInfo {
+#ifdef VESA
+    VesaScreenPrivRec	vesa;
+#else
+    FbdevScrPriv    fbdev;
+#endif
     CARD8	    *cursor_base;
+    CARD8	    *screen;
     TridentCursor   cursor;
 } TridentScreenInfo;
 

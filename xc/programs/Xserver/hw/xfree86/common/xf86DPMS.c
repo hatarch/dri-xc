@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86DPMS.c,v 1.4 1999/06/20 05:23:29 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86DPMS.c,v 1.3 1999/01/13 08:31:03 dawes Exp $ */
 
 /*
  * Copyright (c) 1997-1998 by The XFree86 Project, Inc.
@@ -39,6 +39,8 @@ xf86DPMSInit(ScreenPtr pScreen, DPMSSetProcPtr set, int flags)
 	DPMSGeneration = serverGeneration;
     }
 
+    if (DPMSDisabledSwitch)
+	DPMSEnabled = FALSE;
     if (!(pScreen->devPrivates[DPMSIndex].ptr = xcalloc(sizeof(DPMSRec), 1)))
 	return FALSE;
 
@@ -47,11 +49,19 @@ xf86DPMSInit(ScreenPtr pScreen, DPMSSetProcPtr set, int flags)
     pDPMS->Flags = flags;
     DPMSOpt = xf86FindOption(xf86Screens[pScreen->myNum]->options, "dpms");
     if (DPMSOpt) {
-	pDPMS->Enabled = TRUE;
-	DPMSEnabled = TRUE;
+	if (pDPMS->Enabled
+	    = xf86SetBoolOption(xf86Screens[pScreen->myNum]->options,
+				"dpms",FALSE)
+	    && !DPMSDisabledSwitch)
+	    DPMSEnabled = TRUE;
 	xf86MarkOptionUsed(DPMSOpt);
 	xf86DrvMsg(pScreen->myNum, X_CONFIG, "DPMS enabled\n");
-    } else {
+    } else if (DPMSEnabledSwitch) {
+	if (!DPMSDisabledSwitch)
+	    DPMSEnabled = TRUE;
+	pDPMS->Enabled = TRUE;
+    }  
+    else {
 	pDPMS->Enabled = FALSE;
     }
     pDPMS->CloseScreen = pScreen->CloseScreen;

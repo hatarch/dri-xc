@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_video.c,v 1.15 2000/06/17 00:03:20 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_video.c,v 1.16 2000/08/21 00:36:37 mvojkovi Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -30,7 +30,7 @@
 
 #define TIMER_MASK      (OFF_TIMER | FREE_TIMER)
 
-#define MGA_MAX_PORTS	16
+#define MGA_MAX_PORTS	32
 
 #ifndef XvExtension
 void MGAInitVideo(ScreenPtr pScreen) {}
@@ -55,9 +55,10 @@ static int  MGAPutImage(ScrnInfoPtr, short, short, short, short, short,
 static int  MGAQueryImageAttributes(ScrnInfoPtr, int, unsigned short *, 
 			unsigned short *,  int *, int *);
 
-static void MGABlockHandler(int, pointer, pointer, pointer);
 
 static void MGAResetVideoOverlay(ScrnInfoPtr);
+
+static void MGAVideoTimerCallback(ScrnInfoPtr pScrn, Time time);
 
 
 #define MAKE_ATOM(a) MakeAtom(a, sizeof(a) - 1, TRUE)
@@ -93,8 +94,6 @@ void MGAInitVideo(ScreenPtr pScreen)
 	if(!pMga->Overlay8Plus24 /* && !dualhead */)
 	    MGAInitOffscreenImages(pScreen);
 
-	pMga->BlockHandler = pScreen->BlockHandler;
-	pScreen->BlockHandler = MGABlockHandler;
     }
     
 
@@ -141,10 +140,9 @@ static XF86VideoEncodingRec DummyEncoding[2] =
  }
 };
 
-#define NUM_FORMATS_OVERLAY 3
-#define NUM_FORMATS_TEXTURE 6
+#define NUM_FORMATS 6
 
-static XF86VideoFormatRec Formats[NUM_FORMATS_TEXTURE] = 
+static XF86VideoFormatRec Formats[NUM_FORMATS] = 
 {
    {15, TrueColor}, {16, TrueColor}, {24, TrueColor},
    {15, DirectColor}, {16, DirectColor}, {24, DirectColor}
@@ -251,7 +249,7 @@ MGASetupImageVideoOverlay(ScreenPtr pScreen)
     adapt->name = "Matrox G-Series Backend Scaler";
     adapt->nEncodings = 1;
     adapt->pEncodings = &DummyEncoding[0];
-    adapt->nFormats = NUM_FORMATS_OVERLAY;
+    adapt->nFormats = NUM_FORMATS;
     adapt->pFormats = Formats;
     adapt->nPorts = 1;
     adapt->pAttributes = Attributes;
@@ -297,7 +295,7 @@ MGASetupImageVideoTexture(ScreenPtr pScreen)
     adapt->name = "Matrox G-Series Texture Engine";
     adapt->nEncodings = 1;
     adapt->pEncodings = &DummyEncoding[1];
-    adapt->nFormats = NUM_FORMATS_TEXTURE;
+    adapt->nFormats = NUM_FORMATS;
     adapt->pFormats = Formats;
     adapt->nPorts = MGA_MAX_PORTS;
     adapt->pAttributes = NULL;
@@ -940,7 +938,8 @@ MGAPutImage(
 	     x1, y1, x2, y2, &dstBox, src_w, src_h, drw_w, drw_h);
 
 	pPriv->videoStatus = CLIENT_VIDEO_ON;
-    } 
+    }
+    pMga->VideoTimerCallback = MGAVideoTimerCallback;
 
     return Success;
 }
@@ -995,41 +994,30 @@ MGAQueryImageAttributes(
 }
 
 static void
-MGABlockHandler (
-    int i,
-    pointer     blockData,
-    pointer     pTimeout,
-    pointer     pReadmask
-){
-    ScreenPtr      pScreen = screenInfo.screens[i];
-    ScrnInfoPtr    pScrn = xf86Screens[i];
-    MGAPtr         pMga = MGAPTR(pScrn);
+MGAVideoTimerCallback(ScrnInfoPtr pScrn, Time time)
+{
+    MGAPtr pMga = MGAPTR(pScrn);
     MGAPortPrivPtr pPriv = pMga->portPrivate;
 
-    pScreen->BlockHandler = pMga->BlockHandler;
-    
-    (*pScreen->BlockHandler) (i, blockData, pTimeout, pReadmask);
-
-    pScreen->BlockHandler = MGABlockHandler;
-
     if(pPriv->videoStatus & TIMER_MASK) {
-	UpdateCurrentTime();
 	if(pPriv->videoStatus & OFF_TIMER) {
-	    if(pPriv->offTime < currentTime.milliseconds) {
+	    if(pPriv->offTime < time) {
 		OUTREG(MGAREG_BESCTL, 0);
 		pPriv->videoStatus = FREE_TIMER;
-		pPriv->freeTime = currentTime.milliseconds + FREE_DELAY;
+		pPriv->freeTime = time + FREE_DELAY;
 	    }
 	} else {  /* FREE_TIMER */
-	    if(pPriv->freeTime < currentTime.milliseconds) {
+	    if(pPriv->freeTime < time) {
 		if(pPriv->area) {
 		   xf86FreeOffscreenArea(pPriv->area);
 		   pPriv->area = NULL;
 		}
 		pPriv->videoStatus = 0;
+	        pMga->VideoTimerCallback = NULL;
 	    }
         }
-    }
+    } else  /* shouldn't get here */
+	pMga->VideoTimerCallback = NULL;
 }
 
 
@@ -1199,6 +1187,7 @@ MGADisplaySurface(
 	UpdateCurrentTime();
 	portPriv->videoStatus = FREE_TIMER;
 	portPriv->freeTime = currentTime.milliseconds + FREE_DELAY;
+	pMga->VideoTimerCallback = MGAVideoTimerCallback;
     }
 
     return Success;

@@ -53,6 +53,7 @@
 #ifndef __KERNEL__
 #include <linux/types.h>
 #include <asm/types.h>
+#include <sys/types.h>
 
 typedef struct _agp_version {
 	__u16 major;

@@ -102,7 +102,8 @@ typedef struct _head {
 
 typedef struct _tail {
     magic    	    tailMagic;
-#if defined(__alpha) || defined(__alpha__)
+#if defined(__alpha) || defined(__alpha__) || \
+    defined(ia64) || deined(__ia64__)
     magic    	    tailPad;
 #endif
 } TailRec, *TailPtr;

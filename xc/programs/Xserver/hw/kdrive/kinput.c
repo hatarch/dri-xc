@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/kinput.c,v 1.4 2000/05/06 22:17:40 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/kinput.c,v 1.5 2000/08/26 00:24:38 keithp Exp $ */
 
 #include "kdrive.h"
 #include "inputstr.h"
@@ -42,6 +42,11 @@ static Bool		kdTimeoutPending;
 static int		kdBellPitch;
 static int		kdBellDuration;
 static int		kdLeds;
+static Bool		kdInputEnabled;
+static KdMouseMatrix	kdMouseMatrix = {
+    1, 0, 0,
+    0, 1, 0
+};
 
 int		kdMinScanCode;
 int		kdMaxScanCode;
@@ -172,15 +177,22 @@ KdDisableInput (void)
 	KdRemoveFd (kdMouseFd);
     if (kdKeyboardFd >= 0)
 	KdRemoveFd (kdKeyboardFd);
+    kdInputEnabled = FALSE;
 }
 
 void
 KdEnableInput (void)
 {
+    xEvent	xE;
+    
+    kdInputEnabled = TRUE;
     if (kdMouseFd >= 0)
 	KdAddFd (kdMouseFd);
     if (kdKeyboardFd >= 0)
 	KdAddFd (kdKeyboardFd);
+    /* reset screen saver */
+    xE.u.keyButtonPointer.time = GetTimeInMillis ();
+    NoticeEventTime (&xE);
 }
 
 static int
@@ -210,7 +222,7 @@ KdMouseProc(DeviceIntPtr pDevice, int onoff)
 	if (kdMouseFuncs)
 	{
 	    kdMouseFd = (*kdMouseFuncs->Init) ();
-	    if (kdMouseFd >= 0)
+	    if (kdMouseFd >= 0 && kdInputEnabled)
 		KdAddFd (kdMouseFd);
 	}
 	break;
@@ -222,7 +234,8 @@ KdMouseProc(DeviceIntPtr pDevice, int onoff)
 	    pKdPointer = 0;
 	    if (kdMouseFd >= 0)
 	    {
-		KdRemoveFd (kdMouseFd);
+		if (kdInputEnabled)
+		    KdRemoveFd (kdMouseFd);
 		(*kdMouseFuncs->Fini) (kdMouseFd);
 		kdMouseFd = -1;
 	    }
@@ -241,14 +254,16 @@ LegalModifier(unsigned int key, DevicePtr pDev)
 static void
 KdBell (int volume, DeviceIntPtr pDev, pointer ctrl, int something)
 {
-    (*kdKeyboardFuncs->Bell) (volume, kdBellPitch, kdBellDuration);
+    if (kdInputEnabled)
+	(*kdKeyboardFuncs->Bell) (volume, kdBellPitch, kdBellDuration);
 }
 
 
 static void
 KdSetLeds (void)
 {
-    (*kdKeyboardFuncs->Leds) (kdLeds);
+    if (kdInputEnabled)
+	(*kdKeyboardFuncs->Leds) (kdLeds);
 }
 
 void
@@ -257,6 +272,12 @@ KdSetLed (int led, Bool on)
     NoteLedState (pKdKeyboard, led, on);
     kdLeds = pKdKeyboard->kbdfeed->ctrl.leds;
     KdSetLeds ();
+}
+
+void
+KdSetMouseMatrix (KdMouseMatrix *matrix)
+{
+    kdMouseMatrix = *matrix;
 }
 
 static void
@@ -297,7 +318,7 @@ KdKeybdProc(DeviceIntPtr pDevice, int onoff)
 	if (kdKeyboardFuncs)
 	{
 	    kdKeyboardFd = (*kdKeyboardFuncs->Init) ();
-	    if (kdKeyboardFd >= 0)
+	    if (kdKeyboardFd >= 0 && kdInputEnabled)
 		KdAddFd (kdKeyboardFd);
 	}
 	break;
@@ -309,7 +330,8 @@ KdKeybdProc(DeviceIntPtr pDevice, int onoff)
 	    pDev->on = FALSE;
 	    if (kdKeyboardFd >= 0)
 	    {
-		KdRemoveFd (kdKeyboardFd);
+		if (kdInputEnabled)
+		    KdRemoveFd (kdKeyboardFd);
 		(*kdKeyboardFuncs->Fini) (kdKeyboardFd);
 		kdKeyboardFd = -1;
 	    }
@@ -413,6 +435,7 @@ KdInitInput(KdMouseFuncs    *pMouseFuncs,
     kdLeds = 0;
     kdBellPitch = 1000;
     kdBellDuration = 200;
+    kdInputEnabled = TRUE;
     KdInitModMap ();
     KdInitAutoRepeats ();
     KdResetInputMachine ();
@@ -710,7 +733,7 @@ xEvent		kdHeldEvent;
 int		kdEmulationDx, kdEmulationDy;
 
 #define EMULATION_WINDOW    10
-#define EMULATION_TIMEOUT   30
+#define EMULATION_TIMEOUT   100
 
 #define EventX(e)   ((e)->u.keyButtonPointer.rootX)
 #define EventY(e)   ((e)->u.keyButtonPointer.rootY)
@@ -1003,7 +1026,9 @@ KdReleaseAllKeys (void)
 	    xE.u.keyButtonPointer.time = GetTimeInMillis();
 	    xE.u.u.type = KeyRelease;
 	    xE.u.u.detail = key;
+	    KdBlockSigio ();
 	    KdHandleKeyboardEvent (&xE);
+	    KdUnblockSigio ();
 	}
 }
 
@@ -1082,12 +1107,14 @@ KdEnqueueKeyboardEvent(unsigned char	scan_code,
 		return;
 	    }
 	}
+#if 0
 	if (xE.u.u.type == KeyRelease && !IsKeyDown (key_code))
 	{
 	    xE.u.u.type = KeyPress;
 	    KdHandleKeyboardEvent (&xE);
 	    xE.u.u.type = KeyRelease;
 	}
+#endif
 	KdCheckSpecialKeys (&xE);
 	KdHandleKeyboardEvent (&xE);
     }
@@ -1125,11 +1152,13 @@ KdMouseAccelerate (DeviceIntPtr	device, int delta)
 }
 
 void
-KdEnqueueMouseEvent(unsigned long flags, int x, int y)
+KdEnqueueMouseEvent(unsigned long flags, int rx, int ry)
 {
     CARD32  ms;
     xEvent  xE;
     unsigned char	buttons;
+    int	    x, y;
+    int	    (*matrix)[3] = kdMouseMatrix.matrix;
 
     if (!pKdPointer)
 	return;
@@ -1138,12 +1167,18 @@ KdEnqueueMouseEvent(unsigned long flags, int x, int y)
     
     if (flags & KD_MOUSE_DELTA)
     {
+	x = matrix[0][0] * rx + matrix[0][1] * ry;
+	y = matrix[1][0] * rx + matrix[1][1] * ry;
 	x = KdMouseAccelerate (pKdPointer, x);
 	y = KdMouseAccelerate (pKdPointer, y);
 	xE.u.keyButtonPointer.pad1 = 1;
     }
     else
+    {
+	x = matrix[0][0] * rx + matrix[0][1] * ry + matrix[0][2];
+	y = matrix[1][0] * rx + matrix[1][1] * ry + matrix[1][2];
 	xE.u.keyButtonPointer.pad1 = 0;
+    }
     xE.u.keyButtonPointer.time = ms;
     xE.u.keyButtonPointer.rootX = x;
     xE.u.keyButtonPointer.rootY = y;

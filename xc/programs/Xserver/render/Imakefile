@@ -1,0 +1,25 @@
+XCOMM $XFree86: xc/programs/Xserver/render/Imakefile,v 1.1 2000/08/25 23:40:56 keithp Exp $
+#include <Server.tmpl>
+
+       SRCS =   glyph.c \
+		miglyph.c \
+		mipict.c \
+		picture.c \
+		render.c
+
+       OBJS =   glyph.o \
+		miglyph.o \
+		mipict.o \
+		picture.o \
+		render.o
+		
+   INCLUDES = -I../include -I../mi -I../../../include/fonts \
+   		-I../fb -I../hw/kdrive -I$(EXTINCSRC) -I$(XINCLUDESRC) -I$(FONTINCSRC) 
+   LINTLIBS = ../dix/llib-ldix.ln ../os/llib-los.ln
+
+NormalLibraryTarget(render,$(OBJS))
+NormalLibraryObjectRule()
+LintLibraryTarget(render,$(SRCS))
+NormalLintTarget($(SRCS))
+
+DependTarget()

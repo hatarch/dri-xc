@@ -37,5 +37,14 @@ DependSubdirs($(SUBDIRS))
 #endif
 
 
+#if DoLoadableServer
+LinkSourceFile(drmmodule.c,$(XF86OSSRC)/linux/drm)
+#endif
+LinkSourceFile(xf86drmHash.c,$(XF86OSSRC)/linux/drm)
+LinkSourceFile(xf86drmI810.c,$(XF86OSSRC)/linux/drm)
+LinkSourceFile(xf86drmMga.c,$(XF86OSSRC)/linux/drm)
+LinkSourceFile(xf86drmR128.c,$(XF86OSSRC)/linux/drm)
+LinkSourceFile(xf86drmRandom.c,$(XF86OSSRC)/linux/drm)
+LinkSourceFile(xf86drmSL.c,$(XF86OSSRC)/linux/drm)
 
 InstallDriverSDKLibraryModule(drm,$(DRIVERSDKMODULEDIR),freebsd)

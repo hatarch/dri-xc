@@ -25,7 +25,7 @@
 #include "kdrive.h"
 #include "cursorstr.h"
 
-static int
+int
 KdComputeCmapShift (unsigned long mask)
 {
     int	shift;

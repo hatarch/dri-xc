@@ -561,7 +561,7 @@ WaitForSomething(pClientsReady)
 {
     register int	i, wt, nt;
     struct timeval	*wtp;
-    long        	alwaysCheckForInput[2];
+    HWEventQueueType   	alwaysCheckForInput[2];
     int 		nready;
     int 		timeout;
     unsigned long	now;

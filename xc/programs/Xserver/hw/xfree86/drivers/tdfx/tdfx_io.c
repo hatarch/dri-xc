@@ -71,8 +71,8 @@ static int TDFXReadLongPIO(TDFXPtr pTDFX, int addr) {
 }
 
 void TDFXSetPIOAccess(TDFXPtr pTDFX) {
-  if (!pTDFX->PIOBase)
-    ErrorF("Can not set PIO Access before PIOBase\n");
+  if (!pTDFX->PIOBase[0])
+    ErrorF("Can not set PIO Access before PIOBase[0]\n");
   pTDFX->writeControl=TDFXWriteControlPIO;
   pTDFX->readControl=TDFXReadControlPIO;
   pTDFX->writeLong=TDFXWriteLongPIO;
@@ -108,8 +108,8 @@ int TDFXReadLongMMIO(TDFXPtr pTDFX, int addr) {
 }
 
 void TDFXSetMMIOAccess(TDFXPtr pTDFX) {
-  if (!pTDFX->MMIOBase)
-    ErrorF("Can not set MMIO access before MMIOBase\n");
+  if (!pTDFX->MMIOBase[0])
+    ErrorF("Can not set MMIO access before MMIOBase[0]\n");
   pTDFX->writeControl=TDFXWriteControlMMIO;
   pTDFX->readControl=TDFXReadControlMMIO;
   pTDFX->writeLong=TDFXWriteLongMMIO;

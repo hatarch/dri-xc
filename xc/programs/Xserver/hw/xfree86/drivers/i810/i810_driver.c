@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.18 2000/08/11 17:27:14 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.30 2000/09/17 01:36:27 mvojkovi Exp $ */
 
 /*
  * Authors:
@@ -57,17 +57,11 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "micmap.h"
 
 
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
-#include "cfb24_32.h"
+#include "fb.h"
 #include "miscstruct.h"
 #include "xf86xv.h"
 #include "Xv.h"
+#include "vbe.h"
 
 #include "i810.h"
 
@@ -78,6 +72,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* Required Functions: */
 
 static void I810Identify(int flags);
+static OptionInfoPtr	I810AvailableOptions(int chipid, int busid);
 static Bool I810Probe(DriverPtr drv, int flags);
 static Bool I810PreInit(ScrnInfoPtr pScrn, int flags);
 static Bool I810ScreenInit(int Index, ScreenPtr pScreen, int argc, char **argv);
@@ -100,6 +95,7 @@ DriverRec I810 = {
    "Accelerated driver for Intel i810 cards",
    I810Identify,
    I810Probe,
+   I810AvailableOptions,
    NULL,
    0
 };
@@ -124,12 +120,16 @@ static PciChipsets I810PciChipsets[] = {
 typedef enum {
    OPTION_NOACCEL,
    OPTION_SW_CURSOR,
+   OPTION_COLOR_KEY,
+   OPTION_CACHE_LINES,
    OPTION_DAC_6BIT
 } I810Opts;
 
 static OptionInfoRec I810Options[] = {
    { OPTION_NOACCEL, "NoAccel", OPTV_BOOLEAN, {0}, FALSE },
    { OPTION_SW_CURSOR, "SWcursor", OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_COLOR_KEY, "ColorKey", OPTV_INTEGER, {0}, FALSE },
+   { OPTION_CACHE_LINES, "CacheLines", OPTV_INTEGER, {0}, FALSE},
    { OPTION_DAC_6BIT, "Dac6Bit", OPTV_BOOLEAN, {0}, FALSE},
    { -1, NULL, OPTV_NONE, {0}, FALSE}
 };
@@ -151,20 +151,11 @@ static const char *vgahwSymbols[] = {
    0
 };
 
-static const char *cfbSymbols[] = {
-   "cfbScreenInit",
-   "cfb16ScreenInit",
-   "cfb24ScreenInit",
-   "cfb32ScreenInit",
-   "cfb8_32ScreenInit",
-   "cfb24_32ScreenInit",
+static const char *fbSymbols[] = {
+   "fbScreenInit",
    NULL
 };
 
-static const char *xf8_32bppSymbols[] = {
-   "xf86Overlay8Plus32Init",
-   NULL
-};
 
 static const char *miscSymbols[] = {
    "GetTimeInMillis",
@@ -189,12 +180,6 @@ static const char *ramdacSymbols[] = {
    "xf86DestroyCursorInfoRec",
    NULL
 };
-
-/*
- * This is intentionally screen-independent.  It indicates the binding
- * choice made in the first PreInit.
- */
-static int pix24bpp = 0;
 
 #ifdef XF86DRI
 static const char *drmSymbols[] = {
@@ -295,19 +280,18 @@ i810Setup(pointer module, pointer opts, int *errmaj, int *errmin)
        * might refer to.
        */
       LoaderRefSymLists(vgahwSymbols, 
-			cfbSymbols, 
+			fbSymbols, 
 			xaaSymbols, 
-			xf8_32bppSymbols, 
 			ramdacSymbols,
 			miscSymbols, 
 #ifdef XF86DRI
 			drmSymbols, 
 			driSymbols,
 #endif
-			0 /* ddcsymbols */, 
-			0 /* i2csymbols */, 
-			0 /* shadowSymbols */,
-			0 /* fbdevsymbols */, 
+			NULL /* ddcsymbols */, 
+			NULL /* i2csymbols */, 
+			NULL /* shadowSymbols */,
+			NULL /* fbdevsymbols */, 
 			NULL);
 
       /*
@@ -358,6 +342,12 @@ I810Identify(int flags) {
    xf86PrintChipsets(I810_NAME, "Driver for Intel i810 chipset", I810Chipsets);
 }
 
+static
+OptionInfoPtr
+I810AvailableOptions(int chipid, int busid)
+{
+    return I810Options;
+}
 /*
  * I810Probe --
  *
@@ -391,6 +381,9 @@ I810Probe(DriverPtr drv, int flags) {
 				   devSections, numDevSections,
 				   drv, &usedChips);
 
+   if (flags & PROBE_DETECT)
+	foundScreen = TRUE;
+   else
    for (i=0; i<numUsed; i++) {
        ScrnInfoPtr pScrn = NULL;
        /* Allocate new ScrnInfoRec and claim the slot */
@@ -418,6 +411,16 @@ I810Probe(DriverPtr drv, int flags) {
    return foundScreen;
 }
 
+static void
+I810ProbeDDC(ScrnInfoPtr pScrn, int index)
+{
+    vbeInfoPtr pVbe;
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+	pVbe = VBEInit(NULL,index);
+	ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
+    }
+}
+
 /*
  * I810PreInit --
  *
@@ -432,7 +435,6 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    ClockRangePtr clockRanges;
    int i;
    MessageType from;
-   char *mod=0, *reqSym=0;
    int flags24;
    rgb defaultWeight = {0, 0, 0};
 
@@ -454,6 +456,11 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    pI810->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
    if (pI810->pEnt->location.type != BUS_PCI) return FALSE;
 
+   if (flags & PROBE_DETECT) {
+	I810ProbeDDC(pScrn, pI810->pEnt->index);
+	return TRUE;
+   }
+
    pI810->PciInfo = xf86GetPciInfoForEntity(pI810->pEnt->index);
    pI810->PciTag = pciTag(pI810->PciInfo->bus, pI810->PciInfo->device,
 			  pI810->PciInfo->func);
@@ -465,14 +472,13 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    /* Set pScrn->monitor */
    pScrn->monitor = pScrn->confScreen->monitor;
 
-   /* No support for 32bpp.
-    */
    flags24=Support24bppFb | PreferConvert32to24 | SupportConvert32to24;
    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, flags24)) {
       return FALSE;
    } else {
       switch (pScrn->depth) {
       case 8:
+      case 15:
       case 16:
       case 24:
 	 break;
@@ -485,9 +491,17 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    }
    xf86PrintDepthBpp(pScrn);
 
-   /* Get the depth24 pixmap format */
-   if (pScrn->depth == 24 && pix24bpp == 0)
-        pix24bpp = xf86GetBppFromDepth(pScrn, 24);
+   switch (pScrn->bitsPerPixel) {
+      case 8:
+      case 16:
+      case 24:
+         break;
+      default:
+        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                    "Given bpp (%d) is not supported by i810 driver\n",
+                    pScrn->bitsPerPixel);
+        return FALSE;
+   }
 
    pScrn->rgbBits=8;
    if (xf86ReturnOptValBool(I810Options, OPTION_DAC_6BIT, FALSE))
@@ -500,7 +514,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       return FALSE;
 
    /* We don't currently support DirectColor at > 8bpp */
-   if (pScrn->depth > 8 && pScrn->defaultVisual != TrueColor) {
+   if ((pScrn->depth > 8) && (pScrn->defaultVisual != TrueColor)) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Given default visual"
 		 " (%s) is not supported at depth %d\n",
 		 xf86GetVisualName(pScrn->defaultVisual), pScrn->depth);
@@ -608,8 +622,10 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    /* Default to 4MB framebuffer, which is sufficient for all
     * supported 2d resolutions.  If the user has specified a different
     * size in the XF86Config, use that amount instead.
+    * 
+    *  Changed to 8 Meg so we can have acceleration by default (Mark).
     */
-   pScrn->videoRam = 4096;	
+   pScrn->videoRam = 8192;	
    from = X_PROBED;
    if (pI810->pEnt->device->videoRam) {
       pScrn->videoRam = pI810->pEnt->device->videoRam;
@@ -647,7 +663,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       case 24:
 	 pI810->MaxClock = pI810->pEnt->device->dacSpeeds[DAC_BPP24];
 	 break;
-      case 32:
+      case 32:  /* not supported */
 	 pI810->MaxClock = pI810->pEnt->device->dacSpeeds[DAC_BPP32];
 	 break;
       }
@@ -665,7 +681,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       case 24:
 	 pI810->MaxClock = 136000;
 	 break;
-      case 32:
+      case 32:  /* not supported */
 	 pI810->MaxClock = 86000;
       }
    }
@@ -709,34 +725,11 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 
    xf86SetDpi(pScrn, 0, 0);
 
-   switch (pScrn->bitsPerPixel) {
-   case 8:
-      mod = "cfb";
-      reqSym = "cfbScreenInit";
-      break;
-   case 16:
-      mod = "cfb16";
-      reqSym = "cfb16ScreenInit";
-      break;
-   case 24:
-      if (pix24bpp == 24) {
-	mod = "cfb24";
-	reqSym = "cfb24ScreenInit";
-      } else {
-	mod = "xf24_32bpp";
-	reqSym = "cfb24_32ScreenInit";
-      }
-      break;
-   case 32:
-      mod = "cfb32";
-      reqSym = "cfb32ScreenInit";
-      break;
-   }
-   if (mod && !xf86LoadSubModule(pScrn, mod)) {
+   if (!xf86LoadSubModule(pScrn, "fb")) {
       I810FreeRec(pScrn);
       return FALSE;
    }
-   xf86LoaderReqSymbols(reqSym, NULL);
+   xf86LoaderReqSymbols("fbScreenInit", NULL);
 
    if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {
       if (!xf86LoadSubModule(pScrn, "xaa")) {
@@ -751,6 +744,16 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 	 return FALSE;
       }
       xf86LoaderReqSymLists(ramdacSymbols, NULL);
+   }
+
+   if (xf86GetOptValInteger(I810Options, OPTION_COLOR_KEY, &(pI810->colorKey)))
+   {
+      xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video overlay key set to 0x%x\n",
+                                                pI810->colorKey);
+   } else {
+	pI810->colorKey = (1 << pScrn->offset.red) | 
+                          (1 << pScrn->offset.green) |
+        (((pScrn->mask.blue >> pScrn->offset.blue) - 1) << pScrn->offset.blue);
    }
 
    /*  We wont be using the VGA access after the probe */
@@ -1283,7 +1286,7 @@ I810CalcVCLK( ScrnInfoPtr pScrn, double freq )
    i810Reg->VideoClk2_N          = (n_best-2) & 0x3FF;
    i810Reg->VideoClk2_DivisorSel = (p_best << 4);
 
-   ErrorF("Setting dot clock to %.1lf MHz "
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Setting dot clock to %.1lf MHz "
 	  "[ 0x%x 0x%x 0x%x ] "
 	  "[ %d %d %d ]\n",
 	  CALC_VCLK(m_best,n_best,p_best),
@@ -1301,7 +1304,7 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    vgaRegPtr pVga = &VGAHWPTR(pScrn)->ModeReg;
    double dclk = mode->Clock/1000.0;
 
-   switch (pScrn->depth) {
+   switch (pScrn->bitsPerPixel) {
    case 8:
       pVga->CRTC[0x13]        = pScrn->displayWidth >> 3;
       i810Reg->ExtOffset      = pScrn->displayWidth >> 11;
@@ -1319,23 +1322,11 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
       i810Reg->BitBLTControl = COLEXP_16BPP;
       break;
    case 24:
-      if (pScrn->bitsPerPixel == 24) {
-	 pVga->CRTC[0x13]       = (pScrn->displayWidth * 3) >> 3;
-	 i810Reg->ExtOffset     = (pScrn->displayWidth * 3) >> 11;
-      } else {
-	 /* never happens */
-	 pVga->CRTC[0x13]       = pScrn->displayWidth >> 1;
-	 i810Reg->ExtOffset     = pScrn->displayWidth >> 9;
-      }
+      pVga->CRTC[0x13]       = (pScrn->displayWidth * 3) >> 3;
+      i810Reg->ExtOffset     = (pScrn->displayWidth * 3) >> 11;
+
       i810Reg->PixelPipeCfg1 = DISPLAY_24BPP_MODE;
       i810Reg->BitBLTControl = COLEXP_24BPP;
-      break;
-   case 32:
-      /* never happens */
-      pVga->CRTC[0x13]       = pScrn->displayWidth >> 1;
-      i810Reg->ExtOffset     = pScrn->displayWidth >> 9;
-      i810Reg->PixelPipeCfg1 = DISPLAY_32BPP_MODE;
-      i810Reg->BitBLTControl = COLEXP_RESERVED; /* Not implemented on i810 */
       break;
    default:
       break;
@@ -1370,12 +1361,16 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    i810Reg->ExtHorizBlank = (((mode->CrtcHBlankEnd >> 3) - 1) & 0x40) >> 6;
 
    /*
-    * The following workaround is needed to get video overlay working
-    * at 1024x768 display resolution.
+    * The following workarounds are needed to get video overlay working
+    * at 1024x768 and 1280x1024 display resolutions.
     */
    if ((mode->CrtcVDisplay == 768) && (i810Reg->ExtVertBlankStart == 3))
    {
        i810Reg->ExtVertBlankStart = 2;
+   }
+   if ((mode->CrtcVDisplay == 1024) && (i810Reg->ExtVertBlankStart == 4))
+   {
+       i810Reg->ExtVertBlankStart = 3;
    }
 
    /* OVRACT Register */
@@ -1526,6 +1521,7 @@ I810LoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 Bool
 I810AllocateFront(ScrnInfoPtr pScrn) {
    I810Ptr pI810 = I810PTR(pScrn);
+   int cache_lines = -1;
 
    if(pI810->DoneFrontAlloc) 
       return TRUE;
@@ -1536,12 +1532,21 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
    pI810->FbMemBox.x2=pScrn->displayWidth;
    pI810->FbMemBox.y1=0;
    pI810->FbMemBox.y2=pScrn->virtualY;
-   
-   /* Make sure there is room for pixcache either beside or below
-    * the screen.
-    */
-   if (pScrn->displayWidth < pScrn->virtualX + 64) 
-      pI810->FbMemBox.y2 += 64;
+
+   xf86GetOptValInteger(I810Options, OPTION_CACHE_LINES, &cache_lines);
+
+   if(cache_lines >= 0)	
+	pI810->FbMemBox.y2 += cache_lines;
+   else {
+       /* make sure there is enough for two DVD sized YUV buffers */
+	pI810->FbMemBox.y2 += (pScrn->depth == 24) ? 256 : 384;
+	if (pScrn->displayWidth <= 1024)
+	    pI810->FbMemBox.y2 += (pScrn->depth == 24) ? 256 : 384;
+	cache_lines = pI810->FbMemBox.y2 - pScrn->virtualY;
+   }
+
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+         "Adding %i scanlines for pixmap caching\n", cache_lines);
 
    /* Reserve room for the framebuffer and pixcache.  Put at the top
     * of memory so we can have nice alignment for the tiled regions at
@@ -1591,9 +1596,18 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
    miClearVisualTypes();
 
-   if (!miSetVisualTypes(pScrn->depth, miGetDefaultVisualMask(pScrn->depth),
+#if 1   /* disable DirectColor */
+   if(pScrn->depth > 8) {
+      if (!miSetVisualTypes(pScrn->depth, TrueColorMask,
+                         pScrn->rgbBits, pScrn->defaultVisual))
+           return FALSE;
+   } else 
+#endif
+   {
+       if (!miSetVisualTypes(pScrn->depth, miGetDefaultVisualMask(pScrn->depth),
 			 pScrn->rgbBits, pScrn->defaultVisual))
-      return FALSE;
+           return FALSE;
+   }
    
    {
       I810RegPtr i810Reg = &pI810->ModeReg;
@@ -1623,6 +1637,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    }
    
 #else
+   pI810->directRenderingEnabled = FALSE;
    if (!I810AllocateGARTMemory( pScrn )) 
      return FALSE;
    I810AllocateFront(pScrn);
@@ -1643,75 +1658,74 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    I810SaveScreen(pScreen, FALSE);
    I810AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
-   switch (pScrn->bitsPerPixel) {
-   case 8:
-      if (!cfbScreenInit(pScreen, pI810->FbBase + pScrn->fbOffset, 
-			 pScrn->virtualX, pScrn->virtualY,
-			 pScrn->xDpi, pScrn->yDpi,
-			 pScrn->displayWidth))
-	 return FALSE;
-      break;
-   case 16:
-      if (!cfb16ScreenInit(pScreen, pI810->FbBase + pScrn->fbOffset, 
-			   pScrn->virtualX, pScrn->virtualY,
-			   pScrn->xDpi, pScrn->yDpi,
-			   pScrn->displayWidth))
-	 return FALSE;
-      break;
-   case 24:
-      if (pix24bpp == 24) {
-            if (!cfb24ScreenInit(pScreen, pI810->FbBase + pScrn->fbOffset,
-                        pScrn->virtualX, pScrn->virtualY,
+   if(!fbScreenInit(pScreen, pI810->FbBase + pScrn->fbOffset,
+		        pScrn->virtualX, pScrn->virtualY,
                         pScrn->xDpi, pScrn->yDpi,
-                        pScrn->displayWidth))
-		return FALSE;
-      } else {
-            if (!cfb24_32ScreenInit(pScreen, pI810->FbBase + pScrn->fbOffset,
-                        pScrn->virtualX, pScrn->virtualY,
-                        pScrn->xDpi, pScrn->yDpi,
-                        pScrn->displayWidth))
-		return FALSE;
-      }
-      break;
-   case 32:
-      if (!cfb32ScreenInit(pScreen, pI810->FbBase + pScrn->fbOffset, 
-			   pScrn->virtualX, pScrn->virtualY,
-			   pScrn->xDpi, pScrn->yDpi,
-			   pScrn->displayWidth))
-	 return FALSE;
-      break;
-   default:
-      xf86DrvMsg(scrnIndex, X_ERROR,
-		 "Internal error: invalid bpp (%d) in I810ScrnInit\n",
-		 pScrn->bitsPerPixel);
-      return FALSE;
+                        pScrn->displayWidth, pScrn->bitsPerPixel))
+       return FALSE;
+
+
+   if (pScrn->bitsPerPixel > 8) {
+        /* Fixup RGB ordering */
+        visual = pScreen->visuals + pScreen->numVisuals;
+        while (--visual >= pScreen->visuals) {
+            if ((visual->class | DynamicClass) == DirectColor) {
+                visual->offsetRed = pScrn->offset.red;
+                visual->offsetGreen = pScrn->offset.green;
+                visual->offsetBlue = pScrn->offset.blue;
+                visual->redMask = pScrn->mask.red;
+                visual->greenMask = pScrn->mask.green;
+                visual->blueMask = pScrn->mask.blue;
+            }
+        }
    }
 
    xf86SetBlackWhitePixels(pScreen);
 
+#ifdef XF86DRI
+   if (!pI810->directRenderingEnabled) {
+      pI810->DoneFrontAlloc = FALSE;
+      if (!I810AllocateGARTMemory( pScrn ))
+         return FALSE;
+      I810AllocateFront(pScrn);
+   }
+#endif
+
    I810DGAInit(pScreen);
 
-   if (pScrn->bitsPerPixel>8) {
-      visual = pScreen->visuals + pScreen->numVisuals;
-      while (--visual >= pScreen->visuals) {
-	 if ((visual->class | DynamicClass) == DirectColor) {
-	    visual->offsetRed = pScrn->offset.red;
-	    visual->offsetGreen = pScrn->offset.green;
-	    visual->offsetBlue = pScrn->offset.blue;
-	    visual->redMask = pScrn->mask.red;
-	    visual->greenMask = pScrn->mask.green;
-	    visual->blueMask = pScrn->mask.blue;
-	 }
+   if (!xf86InitFBManager(pScreen, &(pI810->FbMemBox))) {
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                 "Failed to init memory manager\n");
+      return FALSE;
+   }
+
+   if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {
+      if (pI810->LpRing.mem.Size != 0) {
+         I810SetRingRegs( pScrn );
+
+         if (!I810AccelInit(pScreen)) {
+            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                       "Hardware acceleration initialization failed\n");
+         }
       }
    }
 
    miInitializeBackingStore(pScreen);
    xf86SetBackingStore(pScreen);
+   xf86SetSilkenMouse(pScreen);
 
    miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
+   if (!xf86ReturnOptValBool(I810Options, OPTION_SW_CURSOR, FALSE)) {
+      if (!I810CursorInit(pScreen)) {
+         xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                    "Hardware cursor initialization failed\n");
+      }
+   }
+
    if (!miCreateDefColormap(pScreen)) return FALSE;
 
+#if 0   /* palettes do not work */
    if (pScrn->bitsPerPixel==16) {
       if (!xf86HandleColormaps(pScreen, 256, 8, I810LoadPalette16, 0,
 			       CMAP_PALETTED_TRUECOLOR|
@@ -1723,58 +1737,14 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 			       CMAP_RELOAD_ON_MODE_SWITCH))
 	 return FALSE;
    }
+#else
+  if (!vgaHWHandleColormaps(pScreen))
+	return FALSE;
+#endif
 
 #ifdef DPMSExtension
    xf86DPMSInit(pScreen, I810DisplayPowerManagementSet, 0);
 #endif
-
-
-
-#ifdef XvExtension
-   {
-      XF86VideoAdaptorPtr *ptr;
-      int n;
-    
-      n = xf86XVListGenericAdaptors(pScrn, &ptr);
-      if (n) {
-	 xf86XVScreenInit(pScreen, ptr, n);
-      }
-   }
-#endif
-
-#ifdef XF86DRI
-   if (!pI810->directRenderingEnabled) {
-      pI810->DoneFrontAlloc = FALSE;
-      if (!I810AllocateGARTMemory( pScrn )) 
-	 return FALSE;
-      I810AllocateFront(pScrn);
-   }
-#endif
-
-   
-   if (!xf86InitFBManager(pScreen, &(pI810->FbMemBox))) {
-      xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
-		 "Failed to init memory manager\n");
-      return FALSE;
-   }
-
-   if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {     
-      if (pI810->LpRing.mem.Size != 0) {
-	 I810SetRingRegs( pScrn );
-	 
-	 if (!I810AccelInit(pScreen)) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "Hardware acceleration initialization failed\n");  
-	 }
-      }
-   }
-
-   if (!xf86ReturnOptValBool(I810Options, OPTION_SW_CURSOR, FALSE)) {
-      if (!I810CursorInit(pScreen)) {
-	 xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		    "Hardware cursor initialization failed\n");
-      }
-   }
 
    I810InitVideo(pScreen);
 
@@ -1938,11 +1908,15 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
     }
 #endif
 
-   I810Restore(pScrn);
-   vgaHWLock(hwp);
+   if(pScrn->vtSema == TRUE) {
+       I810UnbindGARTMemory(pScrn);
+       I810Restore(pScrn);
+       vgaHWLock(hwp);
+   }
+   
    I810UnmapMem(pScrn);
    vgaHWUnmapMem(pScrn);
-  
+   
    if (pI810->ScanlineColorExpandBuffers) {
       xfree(pI810->ScanlineColorExpandBuffers);
       pI810->ScanlineColorExpandBuffers = 0;

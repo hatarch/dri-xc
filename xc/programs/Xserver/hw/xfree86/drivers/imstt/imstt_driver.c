@@ -225,7 +225,7 @@ pointer IMSTTSetup(pointer module, pointer opts, int *errmaj,
 	if (!setupDone) {
 		setupDone = TRUE;
 		xf86AddDriver(&IMSTT, module, 0);
-		LoaderRefSymLists(0, cfbSymbols, xaaSymbols, 0, 9, fbdevHWSymbols, 0, 0, 0, NULL);
+		LoaderRefSymLists(cfbSymbols, xaaSymbols, fbdevHWSymbols, NULL);
 		return (pointer) 1;
 	} else {
 		if (errmaj)

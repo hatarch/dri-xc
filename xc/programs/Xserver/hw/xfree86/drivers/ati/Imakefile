@@ -55,7 +55,9 @@ ATIMODOBJ = atimodule.o
  * platforms that do, in fact, provide or emulate a PIO address space as
  * described above, but this should not be the default driver configuration.
  */
-#if defined(i386Architecture) || defined(ia64Architecture)
+#if defined(i386Architecture) || \
+    defined(ia64Architecture) || \
+    defined(AlphaArchitecture)
 # ifndef ATIAvoidCPIO
 #  define ATIAvoidCPIO NO
 # endif
@@ -97,7 +99,8 @@ INCLUDES = -I. -I$(XF86COMSRC) -I$(XF86OSSRC) -I$(XF86SRC) \
            -I$(XF86SRC)/xf4bpp -I$(XF86SRC)/xf1bpp \
            -I$(SERVERSRC)/cfb -I$(SERVERSRC)/mfb \
            -I$(SERVERSRC)/mi -I$(SERVERSRC)/include \
-           -I$(SERVERSRC)/Xext -I$(XINCLUDESRC) -I$(FONTINCSRC)
+           -I$(SERVERSRC)/Xext -I$(XINCLUDESRC) -I$(FONTINCSRC) \
+	   -I$(EXTINCSRC) -I$(SERVERSRC)/render
 #endif
 
 #if MakeHasPosixVariableSubstitutions

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.159 2000/08/08 08:58:08 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.161 2000/09/07 19:06:52 anderson Exp $ */
 
 /*
  *
@@ -107,6 +107,12 @@ extern void* __divq(long, long);
 extern void* __divqu(long, long);
 extern void* __remq(long, long);
 extern void* __remqu(long, long);
+#endif
+
+#if defined(__ia64__)
+extern long __divdi3(long, long);
+extern long __moddi3(long, long);
+extern long __divdf3(long, long);
 #endif
 
 #if defined(__sparc__) && defined(__GNUC__)
@@ -250,6 +256,14 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86SerialModemClearBits)
    SYMFUNC(xf86LoadKernelModule)
    SYMFUNC(xf86OSMouseInit)
+   SYMFUNC(xf86AgpGARTSupported)
+   SYMFUNC(xf86GetAGPInfo)
+   SYMFUNC(xf86AcquireGART)
+   SYMFUNC(xf86ReleaseGART)
+   SYMFUNC(xf86AllocateGARTMemory)
+   SYMFUNC(xf86BindGARTMemory)
+   SYMFUNC(xf86UnbindGARTMemory)
+   SYMFUNC(xf86EnableAGP)
    
 #ifdef XINPUT
 /* XISB routines  (Merged from Metrolink tree) */
@@ -430,9 +444,6 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86LoaderCheckSymbol)
    SYMFUNC(xf86LoaderReqSymLists)
    SYMFUNC(xf86LoaderReqSymbols)
-   SYMFUNC(xf86Break1)
-   SYMFUNC(xf86Break2)
-   SYMFUNC(xf86Break3)
    SYMFUNC(xf86SetBackingStore)
    SYMFUNC(xf86SetSilkenMouse)
    /* SYMFUNC(xf86NewSerialNumber) */
@@ -537,6 +548,11 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86QueryLargestOffscreenArea)
    SYMFUNC(xf86PurgeUnlockedOffscreenAreas)
    SYMFUNC(xf86RegisterOffscreenManager)
+   SYMFUNC(xf86AllocateOffscreenLinear)
+   SYMFUNC(xf86ResizeOffscreenLinear)
+   SYMFUNC(xf86QueryLargestOffscreenLinear)
+   SYMFUNC(xf86FreeOffscreenLinear)
+
 
    /* xf86cmap.c */
    SYMFUNC(xf86HandleColormaps)
@@ -616,7 +632,15 @@ LOOKUP xfree86LookupTab[] = {
 #ifdef DPMSExtension
    SYMFUNC(DPMSSet)
 #endif
-
+/* xf86Debug.c */
+#ifdef BUILDDEBUG
+   SYMFUNC(xf86Break1)
+   SYMFUNC(xf86Break2)
+   SYMFUNC(xf86Break3)
+   SYMFUNC(xf86SPTimestamp)
+   SYMFUNC(xf86STimestamp)
+#endif
+   
 #if 0 /* we want to move the hw stuff in a module */
    SYMFUNC(xf86dactopel)
    SYMFUNC(xf86dactocomm)
@@ -764,16 +788,16 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86memchr)
    SYMFUNC(xf86memcmp)
    SYMFUNC(xf86memcpy)
-#if (defined(__powerpc__) && (defined(Lynx) || defined(linux))) || defined(__sparc__)
+#if (defined(__powerpc__) && (defined(Lynx) || defined(linux))) || defined(__sparc__) || defined(__ia64__)
    /*
-    * Some PPC and SPARC compilers generate calls to memcpy to handle
+    * Some PPC, SPARC, and IA64 compilers generate calls to memcpy to handle
     * structure copies.  This causes a problem both here and in shared
     * libraries as there is no way to map the name of the call to the
     * correct function.
     */
    SYMFUNC(memcpy)
    /*
-    * Some PPC and SPARC compilers generate calls to memset to handle 
+    * Some PPC, SPARC, and IA64 compilers generate calls to memset to handle 
     * aggregate initializations.
     */
    SYMFUNC(memset)
@@ -859,6 +883,8 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86shmat)
    SYMFUNC(xf86shmdt)
    SYMFUNC(xf86shmctl)
+   SYMFUNC(xf86setjmp)
+   SYMFUNC(xf86longjmp)
 #ifdef XF86DRI
 				/* These may have more general uses, but
                                    for now, they are only used by the DRI.
@@ -974,6 +1000,11 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(debug_outw)
    SYMFUNC(debug_outl)
 #endif
+#endif
+#if defined(__ia64__)
+   SYMFUNC(__divdi3)
+   SYMFUNC(__moddi3)
+   SYMFUNC(__divdf3)
 #endif
 
 #ifdef __FreeBSD__
