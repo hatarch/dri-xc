@@ -11,6 +11,7 @@ LinkSourceFile(assyntax.h, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(common_x86.c, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(common_x86asm.S, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(common_x86asm.h, ../../../../../extras/Mesa/src/X86)
+LinkSourceFile(glapi_x86.S, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(x86.c, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(x86.h, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(x86a.S, ../../../../../extras/Mesa/src/X86)
@@ -34,15 +35,17 @@ LinkSourceFile(3dnow_xform_raw3.S, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(3dnow_xform_raw4.S, ../../../../../extras/Mesa/src/X86)
 LinkSourceFile(vertex_3dnow.S, ../../../../../extras/Mesa/src/X86)
 
+LinkSourceFile(glapioffsets.h, ../../../../../extras/Mesa/src)
+
 #if Malloc0ReturnsNull
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
 #ifdef i386Architecture
 XCOMM We'll learn at runtime whether 3dNow, MMX, etc are really present.
-      X86_SRCS = x86a.S common_x86.c common_x86asm.S x86.c vertex.S
+      X86_SRCS = x86a.S common_x86.c common_x86asm.S glapi_x86.S x86.c vertex.S
 
-      X86_OBJS = x86a.o common_x86.o common_x86asm.o x86.o vertex.o
+      X86_OBJS = x86a.o common_x86.o common_x86asm.o glapi_x86.o x86.o vertex.o
 
       X86_DEFS = -DUSE_X86_ASM
 
