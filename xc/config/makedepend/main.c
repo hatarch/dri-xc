@@ -24,7 +24,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
-/* $XFree86: xc/config/makedepend/main.c,v 3.28 2002/05/31 16:31:20 dawes Exp $ */
+/* $XFree86: xc/config/makedepend/main.c,v 3.29 2002/12/14 02:39:45 dawes Exp $ */
 
 #include "def.h"
 #ifdef hpux
@@ -54,6 +54,16 @@ in this Software without prior written authorization from The Open Group.
 #ifdef DEBUG
 int	_debugmask;
 #endif
+
+/* #define DEBUG_DUMP */
+#ifdef DEBUG_DUMP
+#define DBG_PRINT(args...)   fprintf(args)
+#else
+#define DBG_PRINT(args...)   /* empty */
+#endif
+
+#define DASH_INC_PRE    "#include \""
+#define DASH_INC_POST   "\""
 
 char *ProgramName;
 
@@ -91,6 +101,8 @@ char	*filelist[ MAXFILES ];
 char	*includedirs[ MAXDIRS + 1 ],
 	**includedirsnext = includedirs;
 char	*notdotdot[ MAXDIRS ];
+int	cmdinc_count = 0;
+char	*cmdinc_list[ 2 * MAXINCFILES ];
 char	*objprefix = "";
 char	*objsuffix = OBJSUFFIX;
 char	*startat = "# DO NOT DELETE";
@@ -101,6 +113,7 @@ boolean	verbose = FALSE;
 boolean	show_where_not = FALSE;
 boolean warn_multiple = FALSE;	/* Warn on multiple includes of same file */
 
+static void setfile_cmdinc(struct filepointer *filep, long count, char **list);
 static void redirect(char *line, char *makefile);
 
 static
@@ -324,6 +337,28 @@ main(int argc, char *argv[])
 		case 'O':
 		case 'g':
 			break;
+		case 'i':
+			if (strcmp(&argv[0][1],"include") == 0) {
+				char *buf;
+				if (argc<2)
+					fatalerr("option -include is a "
+						 "missing its parameter\n");
+				if (cmdinc_count >= MAXINCFILES)
+					fatalerr("Too many -include flags.\n");
+				argc--;
+				argv++;
+				buf = malloc(strlen(DASH_INC_PRE) +
+					     strlen(argv[0]) +
+					     strlen(DASH_INC_POST) + 1);
+                		if(!buf)
+					fatalerr("out of memory at "
+						 "-include string\n");
+				cmdinc_list[2 * cmdinc_count + 0] = argv[0];
+				cmdinc_list[2 * cmdinc_count + 1] = buf;
+				cmdinc_count++;
+				break;
+			}
+			/* intentional fall through */
 		default:
 			if (endmarker) break;
 	/*		fatalerr("unknown opt = %s\n", argv[0]); */
@@ -454,7 +489,9 @@ main(int argc, char *argv[])
 	 * now peruse through the list of files.
 	 */
 	for(fp=filelist; *fp; fp++) {
+		DBG_PRINT(stderr,"file: %s\n",*fp);
 		filecontent = getfile(*fp);
+		setfile_cmdinc(filecontent, cmdinc_count, cmdinc_list);
 		ip = newinclude(*fp, (char *)NULL);
 
 		find_includes(filecontent, ip, ip, 0, FALSE);
@@ -512,7 +549,18 @@ getfile(char *file)
 	content->f_end = content->f_base + st.st_size;
 	*content->f_end = '\0';
 	content->f_line = 0;
+	content->cmdinc_count = 0;
+	content->cmdinc_list = NULL;
+	content->cmdinc_line = 0;
 	return(content);
+}
+
+void
+setfile_cmdinc(struct filepointer* filep, long count, char** list)
+{
+	filep->cmdinc_count = count;
+	filep->cmdinc_list = list;
+	filep->cmdinc_line = 0;
 }
 
 void
@@ -551,6 +599,19 @@ char *getnextline(struct filepointer *filep)
 		*eof,	/* end of file pointer */
 		*bol;	/* beginning of line pointer */
 	int	lineno;	/* line number */
+
+	/*
+	 * Fake the "-include" line files in form of #include to the
+	 * start of each file.
+	 */
+	if (filep->cmdinc_line < filep->cmdinc_count) {
+		char *inc = filep->cmdinc_list[2 * filep->cmdinc_line + 0];
+		char *buf = filep->cmdinc_list[2 * filep->cmdinc_line + 1];
+		filep->cmdinc_line++;
+		sprintf(buf,"%s%s%s",DASH_INC_PRE,inc,DASH_INC_POST);
+		DBG_PRINT(stderr,"%s\n",buf);
+		return(buf);
+	}
 
 	p = filep->f_p;
 	eof = filep->f_end;
@@ -635,6 +696,7 @@ char *getnextline(struct filepointer *filep)
 done:
 	filep->f_p = p;
 	filep->f_line = lineno;
+	DBG_PRINT(stderr,"%s\n",bol);
 	return(bol);
 }
 

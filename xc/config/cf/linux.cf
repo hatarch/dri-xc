@@ -4,7 +4,7 @@ XCOMM platform:  $Xorg: linux.cf,v 1.3 2000/08/17 19:41:47 cpqbld Exp $
 
 
 
-XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.187 2002/10/18 20:11:27 tsi Exp $
+XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.196 2002/12/11 02:41:46 dawes Exp $
 
 #ifndef LinuxElfDefault
 # define LinuxElfDefault	YES
@@ -168,10 +168,11 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #   endif /* i386Architecture || AlphaArchitecture */
 /* extended instruction set support */
 #   ifdef i386Architecture
+#   define HasX86Support		YES
 #    define HasMMXSupport		YES
 #    define Has3DNowSupport		YES
 /* 2.4 is not yet the official (or predominant) kernel in unstable */
-#    define HasKatmaiSupport		NO
+#    define HasSSESupport		NO
 #   endif /* i386Architecture */
 # endif /* DebianMaintainer */
 #endif /* LinuxDebian */
@@ -300,8 +301,8 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #    define BuildXF86DRI	NO
 #  elif defined(PpcArchitecture)
 #    define BuildXF86DRI	YES
-#  elif defined(s390xArchitecture)
-#    define BuildXF86DRI	YES
+#  elif defined(s390Architecture) || defined(s390xArchitecture)
+#    define BuildXF86DRI	NO
 #  elif defined(SparcArchitecture)
 #    define BuildXF86DRI	YES
 #  elif defined(SuperHArchitecture)
@@ -363,18 +364,18 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #endif
 
 /*
- * Support for Intel's Katmai Native Instructions, also known as the
+ * Support for Intel's SSE Native Instructions, also known as the
  * Streaming SIMD Extensions, was introduced in the 2.4.x kernels.
  */
-#ifndef HasKatmaiSupport
-#  if defined (i386Architecture)
+#ifndef HasSSESupport
+#  if defined(i386Architecture) || defined(x86_64Architecture)
 #    if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion >= 4)
-#      define HasKatmaiSupport		YES
+#      define HasSSESupport		YES
 #    else
-#      define HasKatmaiSupport		NO
+#      define HasSSESupport		NO
 #    endif
 #  else
-#    define HasKatmaiSupport		NO
+#    define HasSSESupport		NO
 #  endif
 #endif
 
@@ -383,7 +384,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
  * don't enable it for libc5 as a reasonable default.
  */
 #ifndef HasMMXSupport
-#  ifdef i386Architecture
+#  if defined(i386Architecture) || defined(x86_64Architecture)
 #    if (LinuxCLibMajorVersion > 5)
 #      define HasMMXSupport		YES
 #    else
@@ -401,7 +402,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
  * XXX This is preliminary.
  */
 #ifndef Has3DNowSupport
-#  ifdef i386Architecture
+#  if defined(i386Architecture) || defined(x86_64Architecture)
 #    if (LinuxCLibMajorVersion > 5)
 #      define Has3DNowSupport		YES
 #    else
@@ -538,7 +539,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 # if UseElfFormat
 #  ifdef MipsArchitecture
 #   ifndef AsCmd
-#     define AsCmd		gcc -c -x assembler
+#     define AsCmd		gcc -c -x assembler-with-cpp
 #   endif
 #   ifndef MakeDllModules
 #     define MakeDllModules	YES
@@ -546,12 +547,17 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #  endif /* MipsArchitecure */
 #  if defined (i386Architecture) && ((GccMajorVersion >3) \
    || ((GccMajorVersion == 3) &&  (GccMinorVersion >= 1)))
-#   define CcCmd		gcc -m32
+#   ifndef CcCmd
+#    define CcCmd		gcc -m32
+#   endif
+#   ifndef CplusplusCmd
+#    define CplusplusCmd		c++ -m32
+#   endif
 #  endif
 #  ifndef CcCmd
 #   define CcCmd		gcc
+#   define CplusplusCmd		c++
 #  endif
-#  define CplusplusCmd		c++
 #  ifndef AsCmd
 #   define AsCmd		CcCmd -c -x assembler
 #  endif
@@ -696,7 +702,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 # endif
 #endif
 #ifndef CppCmd
-# define CppCmd			/lib/cpp
+# define CppCmd			/usr/bin/cpp
 #endif
 /* Some Linux distributions have yacc, some don't. All have bison. */
 #define YaccCmd			bison -y
@@ -714,10 +720,16 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #define StandardCppDefines	StandardDefines
 
 #define HasVarRun		YES
-#define VarDbDirectory		$(VARDIR)/lib
+#ifndef VarDbDirectory
+# define VarDbDirectory		$(VARDIR)/lib
+#endif
 
 #ifndef XF86OSCardDrivers
 # define XF86OSCardDrivers	v4l
+#endif
+
+#ifndef OSXinputDrivers
+# define OSXinputDrivers	ur98
 #endif
 
 #if UseElfFormat
@@ -889,6 +901,9 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #define PamMiscLibraries	-lpam_misc
 #endif
 
+#ifndef HasDECnet
+#define HasDECnet		NO
+#endif
 #if HasDECnet
 # define ConnectionFlags	-DUNIXCONN -DTCPCONN -DDNETCONN
 # define ExtraLibraries		-ldnet

@@ -7,7 +7,7 @@ XCOMM $OpenBSD: OpenBSDLib.rules,v 1.1 2000/10/09 20:43:58 matthieu Exp $
  * OpenBSD shared library rules
  */
 
-XCOMM $XFree86: xc/config/cf/OpenBSDLib.rules,v 1.3 2002/01/17 23:29:05 dawes Exp $
+XCOMM $XFree86: xc/config/cf/OpenBSDLib.rules,v 1.4 2002/10/29 23:21:15 herrb Exp $
 
 #ifndef UseElfFormat
 #define UseElfFormat NO
@@ -54,6 +54,9 @@ XCOMM $XFree86: xc/config/cf/OpenBSDLib.rules,v 1.3 2002/01/17 23:29:05 dawes Ex
 #endif
 #endif
 #endif
+
+#define SharedXcursorReqs   $(LDPRELIB) $(XRENDERLIB) $(XLIB)
+
 /*
  * InstallSharedLibrary - generate rules to install the shared library.
  * NOTE: file must be executable, hence "INSTBINFLAGS"
