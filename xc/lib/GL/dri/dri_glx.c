@@ -440,9 +440,7 @@ __glXRegisterExtensions(void)
    if (alreadyCalled)
       return;
 
-#ifdef BUILT_IN_DRI_DRIVER
-   __driRegisterExtensions();
-#else
+#ifndef BUILT_IN_DRI_DRIVER
    {
       int displayNum, maxDisplays;
       if (getenv("LIBGL_MULTIHEAD"))
