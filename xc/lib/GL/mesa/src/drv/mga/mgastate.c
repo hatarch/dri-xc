@@ -174,7 +174,7 @@ static void mgaDDClearDepth(GLcontext *ctx, GLclampd d)
 {
     mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-    switch (mmesa->Setup[MGA_CTXREG_MACCESS] & MA_zwidth_MASK) {
+    switch (mmesa->Setup[MGA_CTXREG_MACCESS] & ~MA_zwidth_MASK) {
     case MA_zwidth_16: mmesa->ClearDepth = d * 0x0000ffff; break;
     case MA_zwidth_24: mmesa->ClearDepth = d * 0xffffff00; break;
     case MA_zwidth_32: mmesa->ClearDepth = d * 0xffffffff; break;
@@ -208,13 +208,14 @@ static void mgaUpdateZMode(const GLcontext *ctx)
       default:
 	 break;
       }
-      if (ctx->Depth.Mask)
-	 zmode |= DC_atype_zi;
-      else
-	 zmode |= DC_atype_i;
    } else {
-      zmode |= DC_zmode_nozcmp | DC_atype_i;
+      zmode |= DC_zmode_nozcmp;
    }
+
+   if (ctx->Depth.Mask)
+      zmode |= DC_atype_zi;
+   else
+      zmode |= DC_atype_i;
 
 #if defined(ACCEL_ROP)
    mmesa->Setup[MGA_CTXREG_DWGCTL] &= DC_bop_MASK;
@@ -241,6 +242,12 @@ static void mgaDDBlendEquation(GLcontext *ctx, GLenum mode)
 {
    FLUSH_BATCH( MGA_CONTEXT(ctx) );
    MGA_CONTEXT(ctx)->new_state |= MGA_NEW_ALPHA;
+
+   if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+      MGA_CONTEXT(ctx)->Fallback |= MGA_FALLBACK_LOGICOP;
+   else
+      MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_LOGICOP;
+
 }
 
 static void mgaDDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
@@ -305,6 +312,8 @@ static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
       else
 	 MGA_CONTEXT(ctx)->Fallback |= MGA_FALLBACK_LOGICOP;
    }
+   else 
+	 MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_LOGICOP;
 }
 #endif
 
@@ -346,7 +355,7 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;
    int a = 0;
-
+   
    /* determine source of alpha for blending and testing */
    if ( !ctx->Texture.ReallyEnabled ) 
       a |= AC_alphasel_diffused;
@@ -725,74 +734,6 @@ static void mgaDDPrintDirty( const char *msg, GLuint state )
 	   );
 }
 
-/*  static int tex0[11] = { */
-/*     0x2050003, */
-/*     0x90,	 */
-/*     0x82100000, */
-/*     0x0, */
-/*     0xc6d000, */
-/*     0xc7d000, */
-/*     0xc81000, */
-/*     0xc82000, */
-/*     0xc82400, */
-/*     0x3fc7413, */
-/*     0x1fc7612 */
-/*  }; */
-
-/*  static int tex1[11] = { */
-/*     0x2040003, */
-/*     0x90, */
-/*     0x82100000, */
-/*     0x0, */
-/*     0xc82500, */
-/*     0xc8a500, */
-/*     0xc8c500, */
-/*     0xc8cd00, */
-/*     0xc8cf00, */
-/*     0x1fc7612, */
-/*     0x1fc7612 */
-/*  }; */
-
-/*  static int tex0_single[11] = { */
-/*     0x2040003, */
-/*     0x10, */
-/*     0x82100000, */
-/*     0x0, */
-/*     0x196d000, */
-/*     0x1975000, */
-/*     0x1977000, */
-/*     0x1977800, */
-/*     0x1977a00, */
-/*     0x1fc7612, */
-/*     0x1fc7612, */
-/*  }; */
-
-/*  static int ctx_single[] = { */
-/*     0x727000, */
-/*     0x1, */
-/*     0xffffffff, */
-/*     0xc4436, */
-/*     0x101, */
-/*     0x7fff7f, */
-/*     0x0, */
-/*     0x0, */
-/*     0x0, */
-/*     0x0 */
-/*  }; */
-
-/*  static int ctx_multi[] = { */
-/*     0x727000, */
-/*     0x1, */
-/*     0xffffffff, */
-/*     0xc4076, */
-/*     0x2000101, */
-/*     0x0, */
-/*     0x0, */
-/*     0xc0600000, */
-/*     0xc3600013, */
-/*     0x0 */
-/*  }; */
-
 /* Push the state into the sarea and/or texture memory.
  */
 void mgaEmitHwStateLocked( mgaContextPtr mmesa )
@@ -834,15 +775,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 
    mmesa->sarea->WarpPipe = mmesa->warp_pipe;
    mmesa->sarea->vertexsize = mmesa->vertsize;
-/*     mmesa->sarea->vertexsize = 10; */
    mmesa->sarea->dirty |= mmesa->dirty;
-
-#if 0
-   if (mmesa->dirty & MGA_UPLOAD_PIPE) 
-      mgaPrintSetupFlags("warp pipe", mmesa->sarea->WarpPipe);
-/*     fprintf(stderr, "in mgaEmitHwStateLocked: dirty now %x\n", */
-/*  	   mmesa->sarea->dirty); */
-#endif
 
    mmesa->dirty &= (MGA_UPLOAD_CLIPRECTS|MGA_WAIT_AGE);
 }
@@ -864,6 +797,13 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
    case GL_BLEND:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MGA_NEW_ALPHA;
+
+      /* For some reason enable(GL_BLEND) affects ColorLogicOpEnabled.
+       */
+      if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+	 mmesa->Fallback |= MGA_FALLBACK_LOGICOP;
+      else
+	 mmesa->Fallback &= ~MGA_FALLBACK_LOGICOP;
       break;
    case GL_DEPTH_TEST:
       FLUSH_BATCH( mmesa );
@@ -900,7 +840,6 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       }
       break;
    case GL_COLOR_LOGIC_OP:
-   case GL_INDEX_LOGIC_OP:
       FLUSH_BATCH( mmesa );
 #if !defined(ACCEL_ROP)
       mmesa->Fallback &= ~MGA_FALLBACK_LOGICOP;
@@ -1051,9 +990,6 @@ void mgaDDUpdateState( GLcontext *ctx )
    if (mmesa->new_state & MGA_NEW_TEXTURE)
       mgaDDUpdateHwState( ctx );
 
-   if (0) fprintf(stderr, "fallback %x indirect %x\n", mmesa->Fallback, 
-		  mmesa->IndirectTriangles);
-   
    if (!mmesa->Fallback) {
       ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
       ctx->IndirectTriangles |= mmesa->IndirectTriangles;

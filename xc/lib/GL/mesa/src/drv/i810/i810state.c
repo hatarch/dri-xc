@@ -63,11 +63,18 @@ static void i810DDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
 
 static void i810DDBlendEquation(GLcontext *ctx, GLenum mode) 
 {
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+
    if (mode != GL_FUNC_ADD_EXT) {
       ctx->Color.BlendEquation = GL_FUNC_ADD_EXT;
       if (0) fprintf(stderr, "Unsupported blend equation: %s\n", 
 		     gl_lookup_enum_by_nr(mode));
    }
+
+   if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+      imesa->Fallback |= I810_FALLBACK_LOGICOP;
+   else
+      imesa->Fallback &= ~I810_FALLBACK_LOGICOP;
 }
 
 static void i810DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
@@ -244,10 +251,10 @@ static void i810DDDither(GLcontext *ctx, GLboolean enable)
 
 static void i810DDLogicOp( GLcontext *ctx, GLenum opcode )
 {
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+
    if (ctx->Color.ColorLogicOpEnabled) 
    {
-      i810ContextPtr imesa = I810_CONTEXT(ctx);
-
       FLUSH_BATCH( imesa );
    
       if (opcode == GL_COPY)
@@ -255,6 +262,8 @@ static void i810DDLogicOp( GLcontext *ctx, GLenum opcode )
       else
 	 imesa->Fallback |= I810_FALLBACK_LOGICOP;
    }
+   else 
+      imesa->Fallback &= ~I810_FALLBACK_LOGICOP;
 }
 
 static GLboolean i810DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
@@ -529,6 +538,13 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       imesa->Setup[I810_CTXREG_B1] &= ~B1_BLEND_ENABLE;
       if (state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_BLEND_ENABLE;
+
+      /* For some reason enable(GL_BLEND) affects ColorLogicOpEnabled.
+       */
+      if (ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY)
+	 imesa->Fallback |= I810_FALLBACK_LOGICOP;
+      else
+	 imesa->Fallback &= ~I810_FALLBACK_LOGICOP;
       break;
    case GL_DEPTH_TEST:
       FLUSH_BATCH(imesa);
@@ -621,7 +637,6 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       }
       break;
    case GL_COLOR_LOGIC_OP:
-   case GL_INDEX_LOGIC_OP:
       FLUSH_BATCH( imesa );
       imesa->Fallback &= ~I810_FALLBACK_LOGICOP;
       if (state && ctx->Color.LogicOp != GL_COPY)
