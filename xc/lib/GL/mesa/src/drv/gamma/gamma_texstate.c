@@ -28,7 +28,7 @@ static void gammaSetTexImages( gammaContextPtr gmesa,
     * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
     * Yes, this looks overly complicated, but it's all needed.
     */
-   if (tObj->MinFilter == GL_LINEAR || tObj->MagFilter == GL_NEAREST) {
+   if (tObj->MinFilter == GL_LINEAR || tObj->MinFilter == GL_NEAREST) {
       firstLevel = lastLevel = tObj->BaseLevel;
    }
    else {

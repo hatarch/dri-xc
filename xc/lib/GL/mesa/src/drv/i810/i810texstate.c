@@ -78,7 +78,7 @@ static void i810SetTexImages( i810ContextPtr imesa,
     * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
     * Yes, this looks overly complicated, but it's all needed.
     */
-   if (tObj->MinFilter == GL_LINEAR || tObj->MagFilter == GL_NEAREST) {
+   if (tObj->MinFilter == GL_LINEAR || tObj->MinFilter == GL_NEAREST) {
       firstLevel = lastLevel = tObj->BaseLevel;
    }
    else {
@@ -99,8 +99,6 @@ static void i810SetTexImages( i810ContextPtr imesa,
 
    log2Width = tObj->Image[firstLevel]->WidthLog2;
    log2Height = tObj->Image[firstLevel]->HeightLog2;
-
-
 
    /* Figure out the amount of memory required to hold all the mipmap
     * levels.  Choose the smallest pitch to accomodate the largest
@@ -619,11 +617,11 @@ static void i810UpdateTexEnv( GLcontext *ctx, GLuint unit )
    case GL_BLEND:
       switch (format) {
       case GL_RGB:
+      case GL_LUMINANCE:
 	 color_combine = i810_color_combine[unit][I810_BLEND];
 	 alpha_combine = i810_alpha_combine[unit][I810_PASSTHRU];
 	 break;
       case GL_RGBA:
-      case GL_LUMINANCE:
       case GL_LUMINANCE_ALPHA:
 	 color_combine = i810_color_combine[unit][I810_BLEND];
 	 alpha_combine = i810_alpha_combine[unit][I810_MODULATE];
