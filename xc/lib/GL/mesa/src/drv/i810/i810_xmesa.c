@@ -108,6 +108,22 @@ static int count_bits(unsigned int n)
  * driver contexts.  Nothing in the X context really gets used.
  */
 
+static drmBufMapPtr *i810_create_empty_buffers(void)
+{
+   drmBufMapPtr retval;
+   
+   retval = (drmBufMapPtr)Xmalloc(sizeof(drmBufMap));
+   if(retval == NULL) return NULL;
+   memset(retval, 0, sizeof(drmBufMap));
+   retval->list = (drmBufPtr)Xmalloc(sizeof(drmBuf) * I810_DMA_BUF_NR);
+   if(retval->list == NULL) {
+      Xfree(retval);
+      return NULL;
+   }
+   memset(retval->list, 0, sizeof(drmBuf) * I810_DMA_BUF_NR);
+   fprintf(stderr, "retval : %p, retval->list : %p\n", retval, retval->list);
+   return retval;
+}
 
 GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
@@ -146,9 +162,13 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
       fprintf(stderr, "Tex heap size %x, granularity %x bytes\n",
 	      i810Screen->textureSize, 1<<(i810Screen->logTextureGranularity));
 
-   i810Screen->bufs = drmMapBufs(sPriv->fd);
+   i810Screen->bufs = i810_create_empty_buffers();
+   if(i810Screen->bufs == NULL)
+   {
+      Xfree(i810Screen);
+      return GL_FALSE;
+   }
     
-
    i810Screen->back.handle = gDRIPriv->backbuffer;
    i810Screen->back.size = gDRIPriv->backbufferSize;
 

@@ -49,82 +49,33 @@ void i810FlushGeneralLocked( i810ContextPtr imesa )
 
 static drmBufPtr i810_get_buffer_ioctl( i810ContextPtr imesa )
 {
-   int idx = 0;
-   int size = 0;
-   drmDMAReq dma;
-   int retcode;
+   drm_i810_dma_t dma;
    drmBufPtr buf;
-   int cnt = 0;
+   int retcode;
    
-
    if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
       fprintf(stderr,  "Getting dma buffer\n");
-   
-   dma.context = imesa->hHWContext;
-   dma.send_count = 0;
-   dma.send_list = NULL;
-   dma.send_sizes = NULL;
-   dma.flags = 0;
-   dma.request_count = 1;
-   dma.request_size = I810_DMA_BUF_SZ;
-   dma.request_list = &idx;
-   dma.request_sizes = &size;
-   dma.granted_count = 0;
 
-   if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-      fprintf(stderr, "drmDMA (get) ctx %d count %d size 0x%x\n",
-	      dma.context, dma.request_count, 
-	      dma.request_size);
-
-   while (1) {
-      retcode = drmDMA(imesa->driFd, &dma);
-
+   while(1) {
+      retcode = ioctl(imesa->driFd, DRM_IOCTL_I810_GETBUF, &dma);
+      if(dma.granted == 1 && retcode == 0) break;
       if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-	 fprintf(stderr, "retcode %d sz %d idx %d count %d\n", 
-		 retcode,
-		 dma.request_sizes[0],
-		 dma.request_list[0],
-		 dma.granted_count);
-
-      if (retcode == 0 && 
-	  dma.request_list[0] && 
-	  dma.request_sizes[0] &&
-	  dma.granted_count) 
-	 break;
-
-      if (++cnt > 1000) {
-
-	 if (I810_DEBUG&DEBUG_VERBOSE_IOCTL) {
-	    fprintf(stderr, "\n\nflush retcode %d idx %d sz %d count %d\n", 
-		    retcode, dma.request_list[0], 
-		    dma.request_sizes[0], dma.granted_count);
-	 
-	    fprintf(stderr, "used %d size %d (ratio %.3f)\n", 
-		    _tot_used,  _tot_size, (float)_tot_size / (float)_tot_used);
-	 }
-
-	 ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
-      }
+	fprintf(stderr, "Retcode : %d, granted : %d\n", retcode, dma.granted);
+      ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
    }
-
-
-
-   buf = &(imesa->i810Screen->bufs->list[idx]);
-   buf->used = 0;
-   
-
    if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
-      fprintf(stderr, 
-	      "drmDMA (get) returns size[0] 0x%x idx[0] %d\n"
-	      "dma_buffer now: buf idx: %d size: %d used: %d\n",
-	      dma.request_sizes[0], dma.request_list[0],
-	      buf->idx, buf->total,
-	      buf->used);
-
+     fprintf(stderr, "imesa->i810Screen->bufs->list : %p,"
+	     " dma.request_idx : %d\n", 
+	     imesa->i810Screen->bufs->list, dma.request_idx);
+   buf = &(imesa->i810Screen->bufs->list[dma.request_idx]);
+   if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
+     fprintf(stderr, "buf = %p\n", buf);
+   buf->idx = dma.request_idx;
+   buf->used = 0;
+   buf->total = dma.request_size;
+   buf->address = (drmAddress)dma.virtual;
    return buf;
 }
-
-
 
 void i810GetGeneralDmaBufferLocked( i810ContextPtr imesa )
 {
