@@ -93,6 +93,12 @@ typedef struct r128_context *r128ContextPtr;
 #define SUBPIXEL_X		(-0.125F)
 #define SUBPIXEL_Y		( 0.375F)
 
+/* Offset for points:
+ */
+#define PNT_X_OFFSET 0.25
+#define PNT_Y_OFFSET -0.375
+
+
 typedef void (*r128_interp_func)( GLfloat t,
 				  GLfloat *result,
 				  const GLfloat *in,
