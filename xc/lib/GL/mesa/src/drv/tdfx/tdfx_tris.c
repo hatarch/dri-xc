@@ -131,7 +131,7 @@ void tdfxDDTriangleFuncsInit( void )
 #define POINT_FALLBACK	(ALL_FALLBACK | DD_POINT_SMOOTH | DD_POINT_ATTEN)
 #define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_STIPPLE)
 #define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
-#define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK)
+#define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK | DD_LINE_SMOOTH)
 
 /* Setup the Point, Line, Triangle and Quad functions based on the
  * current rendering state.  Wherever possible, use the hardware to
@@ -183,6 +183,15 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
 	 fxMesa->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
 				       DD_QUAD_SW_RASTERIZE);
 	 fxMesa->RenderIndex |= TDFX_FALLBACK_BIT;
+      }
+
+      /* Special case:  wide, AA lines must be done in software */
+      if (flags & DD_LINE_SMOOTH) {
+         if (ctx->Line.Width != 1.0) {
+            fxMesa->LineFunc = 0;
+            fxMesa->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
+            fxMesa->RenderIndex |= TDFX_FALLBACK_BIT;
+         }
       }
    }
 

@@ -585,10 +585,6 @@ static void tdfxUpdateLine( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    FLUSH_BATCH( fxMesa );
-   if (fxMesa->glCtx->Line.SmoothFlag && fxMesa->glCtx->Line.Width != 1.0)
-      fxMesa->Fallback |= TDFX_FALLBACK_WIDE_AA_LINE;
-   else
-      fxMesa->Fallback &= ~TDFX_FALLBACK_WIDE_AA_LINE;
    fxMesa->dirty |= TDFX_UPLOAD_LINE;
 }
 
