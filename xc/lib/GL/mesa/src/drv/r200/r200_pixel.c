@@ -55,19 +55,28 @@ check_color( const GLcontext *ctx, GLenum type, GLenum format,
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint cpp = rmesa->r200Screen->cpp;
 
-   /* Can't do conversions on agp reads/draws. 
-    */
-   if ( !r200IsAgpMemory( rmesa, pixels, sz ) ||
-	(pitch & 63) ||
+   if (R200_DEBUG & DEBUG_PIXEL)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
+   if (	(pitch & 63) ||
 	ctx->_ImageTransferState ||
 	packing->SwapBytes ||
-	packing->LsbFirst)
+	packing->LsbFirst) {
+      if (R200_DEBUG & DEBUG_PIXEL)
+	 fprintf(stderr, "%s: failed 1\n", __FUNCTION__);
       return GL_FALSE;
+   }
 
    if ( type == GL_UNSIGNED_INT_8_8_8_8_REV && 
 	cpp == 4 && 
-	format == GL_BGRA ) 
+	format == GL_BGRA ) {
+      if (R200_DEBUG & DEBUG_PIXEL)
+	 fprintf(stderr, "%s: passed 2\n", __FUNCTION__);
       return GL_TRUE;
+   }
+
+   if (R200_DEBUG & DEBUG_PIXEL)
+      fprintf(stderr, "%s: failed\n", __FUNCTION__);
 
    return GL_FALSE;
 }
@@ -149,23 +158,31 @@ r200TryReadPixels( GLcontext *ctx,
    GLint pitch = pack->RowLength ? pack->RowLength : width;
    GLint blit_format;
 
+   if (R200_DEBUG & DEBUG_PIXEL)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
    /* Only accelerate reading to agp buffers.
     */
    if ( !r200IsAgpMemory(rmesa, pixels, 
-			 pitch * height * rmesa->r200Screen->cpp ) )
+			 pitch * height * rmesa->r200Screen->cpp ) ) {
+      if (R200_DEBUG & DEBUG_PIXEL)
+	 fprintf(stderr, "%s: dest not agp\n", __FUNCTION__);
       return GL_FALSE;
-
+   }
 
    /* Need GL_PACK_INVERT_MESA to cope with upsidedown results from
     * blitter:
     */
-   if (!pack->Invert)
+   if (!pack->Invert) {
+      if (R200_DEBUG & DEBUG_PIXEL)
+	 fprintf(stderr, "%s: MESA_PACK_INVERT not set\n", __FUNCTION__);
+      return GL_FALSE;
+   }
+
+   if (!check_color(ctx, type, format, pack, pixels, size, pitch))
       return GL_FALSE;
 
    switch ( rmesa->r200Screen->cpp ) {
-   case 2:
-      blit_format = R200_CP_COLOR_FORMAT_RGB565;
-      break;
    case 4:
       blit_format = R200_CP_COLOR_FORMAT_ARGB8888;
       break;
@@ -173,16 +190,6 @@ r200TryReadPixels( GLcontext *ctx,
       return GL_FALSE;
    }
 
-   switch (format) {
-   case GL_RGB:
-   case GL_BGRA:
-   case GL_RGBA:
-      if (!check_color(ctx, type, format, pack, pixels, size, pitch))
-	 return GL_FALSE;
-      break;
-   default:
-      return GL_FALSE;
-   }
 
    /* Although the blits go on the command buffer, need to do this and
     * fire with lock held to guarentee cliprects and drawOffset are
@@ -190,10 +197,12 @@ r200TryReadPixels( GLcontext *ctx,
     */
    LOCK_HARDWARE( rmesa );
 
-   if (!clip_pixelrect(ctx, ctx->ReadBuffer,
-		       &x, &y, &width, &height,
+   if (!clip_pixelrect(ctx, ctx->ReadBuffer, &x, &y, &width, &height,
 		       &size)) {
       UNLOCK_HARDWARE( rmesa );
+      if (R200_DEBUG & DEBUG_PIXEL)
+	 fprintf(stderr, "%s totally clipped -- nothing to do\n",
+		 __FUNCTION__);
       return GL_TRUE;
    }
 
@@ -214,8 +223,8 @@ r200TryReadPixels( GLcontext *ctx,
       y += dPriv->y;
 
 
-      if (R200_DEBUG & DEBUG_IOCTL)
-	 fprintf(stderr, "XX doing readpixel blit src_pitch %d dst_pitch %d\n",
+      if (R200_DEBUG & DEBUG_PIXEL)
+	 fprintf(stderr, "readpixel blit src_pitch %d dst_pitch %d\n",
 		 src_pitch, dst_pitch);
 
       for (i = 0 ; i < nbox ; i++)
@@ -256,9 +265,13 @@ r200ReadPixels( GLcontext *ctx,
 		 const struct gl_pixelstore_attrib *pack,
 		 GLvoid *pixels )
 {
+   if (R200_DEBUG & DEBUG_PIXEL)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
    if (!r200TryReadPixels( ctx, x, y, width, height, format, type, pack, 
 			   pixels))
-      _swrast_ReadPixels( ctx, x, y, width, height, format, type, pack, pixels);
+      _swrast_ReadPixels( ctx, x, y, width, height, format, type, pack, 
+			  pixels);
 }
 
 
@@ -279,6 +292,9 @@ static void do_draw_pix( GLcontext *ctx,
    int size;
    int src_offset = r200AgpOffsetFromVirtual( rmesa, pixels);
    int src_pitch = pitch * rmesa->r200Screen->cpp;
+
+   if (R200_DEBUG & DEBUG_PIXEL)
+      fprintf(stderr, "%s\n", __FUNCTION__);
 
    switch ( rmesa->r200Screen->cpp ) {
    case 2:
@@ -355,6 +371,9 @@ r200TryDrawPixels( GLcontext *ctx,
    GLuint cpp = rmesa->r200Screen->cpp;
    GLint size = width * pitch * cpp;
 
+   if (R200_DEBUG & DEBUG_PIXEL)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
    switch (format) {
    case GL_RGB:
    case GL_RGBA:
@@ -372,6 +391,14 @@ r200TryDrawPixels( GLcontext *ctx,
 
       if (planemask != ~0)
 	 return GL_FALSE;	/* fix me -- should be possible */
+
+      /* Can't do conversions on agp reads/draws. 
+       */
+      if ( !r200IsAgpMemory( rmesa, pixels, size ) ) {
+	 if (R200_DEBUG & DEBUG_PIXEL)
+	    fprintf(stderr, "%s: not agp memory\n", __FUNCTION__);
+	 return GL_FALSE;
+      }
 
       if (!check_color(ctx, type, format, unpack, pixels, size, pitch)) {
 	 return GL_FALSE;
@@ -412,6 +439,9 @@ r200DrawPixels( GLcontext *ctx,
 		 const struct gl_pixelstore_attrib *unpack,
 		 const GLvoid *pixels )
 {
+   if (R200_DEBUG & DEBUG_PIXEL)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
    if (!r200TryDrawPixels( ctx, x, y, width, height, format, type,
 			  unpack, pixels ))
       _swrast_DrawPixels( ctx, x, y, width, height, format, type,
