@@ -689,7 +689,6 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
    if ( t->dirty ) {
       if (t->heap == MACH64_AGP_HEAP) {
 	 /* Need to make sure any vertex buffers in the queue complete */
-	 mach64FlushDMALocked( mmesa );
 	 mach64WaitForIdleLocked( mmesa );
 	 mach64UploadAGPSubImage( mmesa, t, t->tObj->BaseLevel, 0, 0,
 				  t->tObj->Image[t->tObj->BaseLevel]->Width,
@@ -835,7 +834,6 @@ void mach64UploadMultiTexImages( mach64ContextPtr mmesa,
    if ( t0->dirty ) {
       if (t0->heap == MACH64_AGP_HEAP) {
 	 /* Need to make sure any vertex buffers in the queue complete */
-	 mach64FlushDMALocked( mmesa );
 	 mach64WaitForIdleLocked( mmesa );
 	 mach64UploadAGPSubImage( mmesa, t0, t0->tObj->BaseLevel, 0, 0,
 				    t0->tObj->Image[t0->tObj->BaseLevel]->Width,
@@ -850,7 +848,6 @@ void mach64UploadMultiTexImages( mach64ContextPtr mmesa,
    if ( t1->dirty ) {
       if (t1->heap == MACH64_AGP_HEAP) {
 	 /* Need to make sure any vertex buffers in the queue complete */
-	 mach64FlushDMALocked( mmesa );
 	 mach64WaitForIdleLocked( mmesa );
 	 mach64UploadAGPSubImage( mmesa, t1, t1->tObj->BaseLevel, 0, 0,
 			       t1->tObj->Image[t1->tObj->BaseLevel]->Width,

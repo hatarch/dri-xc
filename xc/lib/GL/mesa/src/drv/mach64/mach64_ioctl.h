@@ -122,7 +122,6 @@ do {									\
    if ( mmesa->vert_buf ) {						\
       mach64FlushVerticesLocked( mmesa );				\
    }									\
-   mach64FlushDMALocked( mmesa );					\
    mach64WaitForIdleLocked( mmesa );					\
 } while (0)
 
