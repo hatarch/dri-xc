@@ -2423,7 +2423,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
     unsigned char r, g, b;
 
 #ifdef XF86DRI
-    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
+    if (info->directRenderingEnabled) DRILock(pScrn->pScreen, 0);
 #endif
 
     if (info->accelOn) info->accel->Sync(pScrn);
@@ -2490,7 +2490,7 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
     }
 
 #ifdef XF86DRI
-    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
+    if (info->directRenderingEnabled) DRIUnlock(pScrn->pScreen);
 #endif
 }
 
@@ -2530,7 +2530,9 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 				/* Turn off the CP for now. */
     info->CPInUse      = FALSE;
     info->CPStarted    = FALSE;
+    info->directRenderingEnabled = FALSE;
 #endif
+    info->accelOn      = FALSE;
     pScrn->fbOffset    = 0;
     if(info->IsSecondary) pScrn->fbOffset = pScrn->videoRam * 1024;
     if (!RADEONMapMem(pScrn)) return FALSE;
@@ -2920,6 +2922,9 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	if (RADEONAccelInit(pScreen)) {
 	    xf86DrvMsg(scrnIndex, X_INFO, "Acceleration enabled\n");
 	    info->accelOn = TRUE;
+
+	    /* This is needed by the DRI and the XAA code for shared entities */
+	    pScrn->pScreen = pScreen;
 	} else {
 	    xf86DrvMsg(scrnIndex, X_ERROR,
 		       "Acceleration initialization failed\n");
@@ -4516,7 +4521,7 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
     RADEONInfoPtr info        = RADEONPTR(pScrn);
 
 #ifdef XF86DRI
-    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
+    if (info->directRenderingEnabled) DRILock(pScrn->pScreen, 0);
 #endif
 
     if (info->accelOn) info->accel->Sync(pScrn);
@@ -4546,7 +4551,7 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
     }
 
 #ifdef XF86DRI
-    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
+    if (info->directRenderingEnabled) DRIUnlock(pScrn->pScreen);
 #endif
 }
 
