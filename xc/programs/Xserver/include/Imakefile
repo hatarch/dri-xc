@@ -6,9 +6,9 @@ XCOMM $XFree86: xc/programs/Xserver/include/Imakefile,v 3.14 1999/08/14 10:50:18
 LinkSourceFile(xf86_libc.h,$(XF86OSSRC))
 LinkSourceFile(xf86_ansic.h,$(XF86OSSRC))
 LinkSourceFile(xf86Module.h,$(XF86COMSRC))
-LinkSourceFile(xf86Version.h,$(XF86SRC))
 LinkSourceFile(xf86Opt.h,$(XF86COMSRC))
 #endif
+LinkSourceFile(xf86Version.h,$(XF86SRC))
 LinkSourceFile(compiler.h,$(XF86COMSRC))
 #endif
 
