@@ -51,47 +51,28 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86Resources.h"
 #include "xf86RAC.h"
 #include "xf86cmap.h"
-
-/* If the driver uses port I/O directly, it needs: */
-
 #include "compiler.h"
-
-/* Drivers using the mi implementation of backing store need: */
-
 #include "mibstore.h"
-
-/* All drivers using the vgahw module need this */
-/* This driver needs to be modified to not use vgaHW for multihead operation */
 #include "vgaHW.h"
-
-/* Drivers using the mi SW cursor need: */
-
 #include "mipointer.h"
-
-/* Drivers using the mi colourmap code need: */
-
 #include "micmap.h"
 
-/* Drivers using cfb need: */
 
 #define PSZ 8
 #include "cfb.h"
 #undef PSZ
 
-/* Drivers supporting bpp 16, 24 or 32 with cfb need one or more of: */
-
 #include "cfb16.h"
 #include "cfb24.h"
 #include "cfb32.h"
-
-/* The driver's own header file: */
-
 #include "i810.h"
-
 #include "miscstruct.h"
-
 #include "xf86xv.h"
 #include "Xv.h"
+
+#ifdef XF86DRI
+#include "dri.h"
+#endif
 
 /* Required Functions: */
 
@@ -110,9 +91,9 @@ static int I810ValidMode(int scrnIndex, DisplayModePtr mode, Bool
 			 verbose, int flags);
 
 #ifdef DPMSExtension
-/* Switch to various Display Power Management System levels */
 static void I810DisplayPowerManagementSet(ScrnInfoPtr pScrn, 
-					  int PowerManagermentMode, int flags);
+					  int PowerManagermentMode, 
+					  int flags);
 #endif
 
 #define VERSION 4000
@@ -170,8 +151,8 @@ static OptionInfoRec I810Options[] = {
 
 static const char *vgahwSymbols[] = {
    "vgaHWGetHWRec",
-   "vgaHWSave", /* Added */
-   "vgaHWRestore", /* Added */
+   "vgaHWSave", 
+   "vgaHWRestore",
    "vgaHWProtect",
    "vgaHWInit",
    "vgaHWMapMem",
@@ -185,7 +166,6 @@ static const char *vgahwSymbols[] = {
    0
 };
 
-#if 0
 static const char *cfbSymbols[] = {
    "cfbScreenInit",
    "cfb16ScreenInit",
@@ -211,7 +191,6 @@ static const char *xaaSymbols[] = {
    "XAAScreenIndex",
    NULL
 };
-#endif
 
 static const char *ramdacSymbols[] = {
    "xf86InitCursor",
@@ -221,10 +200,43 @@ static const char *ramdacSymbols[] = {
 };
 
 
+#ifdef XF86DRI
+static const char *drmSymbols[] = {
+    "drmAddBufs",
+    "drmAddMap",
+    "drmAvailable",
+    "drmCtlAddCommand",
+    "drmCtlInstHandler",
+    "drmGetInterruptFromBusID",
+    "drmMapBufs",
+    "drmMarkBufs",
+    "drmUnmapBufs",
+    NULL
+};
+
+static const char *driSymbols[] = {
+    "DRIGetDrawableIndex",
+    "DRIFinishScreenInit",
+    "DRIDestroyInfoRec",
+    "DRICloseScreen",
+    "DRIDestroyInfoRec",
+    "DRIScreenInit",
+    "DRIDestroyInfoRec",
+    "DRICreateInfoRec",
+    "DRILock",
+    "DRIUnlock",
+    "DRIGetSAREAPrivate",
+    "DRIGetContext",
+    "GlxSetVisualConfigs",
+    NULL
+};
+#endif
+
+
 #ifndef I810_DEBUG
 int I810_DEBUG = (0
 /*     		  | DEBUG_ALWAYS_SYNC  */
-  		  | DEBUG_VERBOSE_ACCEL 
+/*    		  | DEBUG_VERBOSE_ACCEL  */
 /*  		  | DEBUG_VERBOSE_SYNC */
 /*  		  | DEBUG_VERBOSE_VGA */
 /*  		  | DEBUG_VERBOSE_RING    */
@@ -261,25 +273,30 @@ i810Setup(pointer module, pointer opts, int *errmaj, int *errmin)
 {
    static Bool setupDone = FALSE;
 
-   /* This module should be loaded only once, but check to be sure. */
-
+   /* This module should be loaded only once, but check to be sure. 
+    */
    if (!setupDone) {
       setupDone = TRUE;
       xf86AddDriver(&I810, module, 0);
 
       /*
-       * Modules that this driver always requires may be loaded here
-       * by calling LoadSubModule().
-       */
-
-      /*
        * Tell the loader about symbols from other modules that this module
        * might refer to.
        */
-      LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols, 
-			xf8_32bppSymbols, ramdacSymbols,
-			0 /* ddcsymbols */, 0 /* i2csymbols */, 0 /* shadowSymbols */,
-			0 /* fbdevsymbols */, NULL);
+      LoaderRefSymLists(vgahwSymbols, 
+			cfbSymbols, 
+			xaaSymbols, 
+			xf8_32bppSymbols, 
+			ramdacSymbols,
+#ifdef XF86DRI
+			drmSymbols, 
+			driSymbols,
+#endif
+			0 /* ddcsymbols */, 
+			0 /* i2csymbols */, 
+			0 /* shadowSymbols */,
+			0 /* fbdevsymbols */, 
+			NULL);
 
       /*
        * The return value must be non-NULL on success even though there
@@ -357,7 +374,7 @@ I810Probe(DriverPtr drv, int flags) {
    */
    if (!xf86GetPciVideoInfo()) return FALSE;
  
-   /* Look for Intel based chips */
+   /* Look for i810 devices */
    numUsed = xf86MatchPciInstances(I810_NAME, PCI_VENDOR_INTEL,
 				   I810Chipsets, I810PciChipsets,
 				   devSections, numDevSections,
@@ -386,7 +403,8 @@ I810Probe(DriverPtr drv, int flags) {
 	 pScrn->ValidMode = I810ValidMode;
 	 foundScreen = TRUE;
 
-	 xf86ConfigActivePciEntity(pScrn, usedChips[i], I810PciChipsets, 0, 0, 0, 0, 0);
+	 xf86ConfigActivePciEntity(pScrn, usedChips[i], I810PciChipsets, 
+				   0, 0, 0, 0, 0);
       }
       xfree(pEnt);
    }
@@ -518,20 +536,23 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       pScrn->chipset = pI810->pEnt->device->chipset;
       from = X_CONFIG;
    } else if (pI810->pEnt->device->chipID >= 0) {
-      pScrn->chipset = (char *)xf86TokenToString(I810Chipsets, pI810->pEnt->device->chipID);
+      pScrn->chipset = (char *)xf86TokenToString(I810Chipsets, 
+						 pI810->pEnt->device->chipID);
       from = X_CONFIG;
       xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ChipID override: 0x%04X\n",
 		 pI810->pEnt->device->chipID);
    } else {
       from = X_PROBED;
-      pScrn->chipset = (char *)xf86TokenToString(I810Chipsets, pI810->PciInfo->chipType);
+      pScrn->chipset = (char *)xf86TokenToString(I810Chipsets, 
+						 pI810->PciInfo->chipType);
    }
    if (pI810->pEnt->device->chipRev >= 0) {
       xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ChipRev override: %d\n",
 		 pI810->pEnt->device->chipRev);
    }
 
-   xf86DrvMsg(pScrn->scrnIndex, from, "Chipset: \"%s\"\n", (pScrn->chipset!=NULL)?pScrn->chipset:"Unknown i810");
+   xf86DrvMsg(pScrn->scrnIndex, from, "Chipset: \"%s\"\n", 
+	      (pScrn->chipset!=NULL)?pScrn->chipset:"Unknown i810");
 
    if (pI810->pEnt->device->MemBase != 0) {
       pI810->LinearAddr = pI810->pEnt->device->MemBase;
@@ -599,7 +620,6 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
     * If the driver can do gamma correction, it should call xf86SetGamma()
     * here.
     */
-  
    {
       Gamma zeros = {0.0, 0.0, 0.0};
     
@@ -1345,7 +1365,17 @@ I810ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
    if (!I810SetMode(pScrn, mode)) return FALSE;
 
+#ifdef XF86DRI
+  if (pI810->directRenderingEnabled) {
+    DRILock(screenInfo.screens[pScrn->scrnIndex]);
+/*      I810SwapContextPrivate(screenInfo.screens[pScrn->scrnIndex]); */
+  }
+#endif
    DoRestore(pScrn, &hwp->ModeReg, &pI810->ModeReg, FALSE);
+#ifdef XF86DRI
+  if (pI810->directRenderingEnabled)
+    DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+#endif
 
    return TRUE;
 }
@@ -1435,6 +1465,17 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 			 pScrn->rgbBits, pScrn->defaultVisual))
       return FALSE;
 
+#ifdef XF86DRI
+   /*
+    * Setup DRI after visuals have been established, but before cfbScreenInit
+    * is called.   cfbScreenInit will eventually call into the drivers
+    * InitGLXVisuals call back.
+    */
+   pI810->directRenderingEnabled = I810DRIScreenInit(pScreen);
+   /* Force the initialization of the context */
+/*     I180LostContext(pScreen); */
+#endif
+
    switch (pScrn->bitsPerPixel) {
    case 8:
       if (!cfbScreenInit(pScreen, pI810->FbBase, 
@@ -1496,17 +1537,21 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
    if (pScrn->bitsPerPixel==16) {
       if (!xf86HandleColormaps(pScreen, 256, 8, I810LoadPalette16, 0,
-			       CMAP_PALETTED_TRUECOLOR|CMAP_RELOAD_ON_MODE_SWITCH))
+			       CMAP_PALETTED_TRUECOLOR|
+			       CMAP_RELOAD_ON_MODE_SWITCH))
 	 return FALSE;
    } else {
       if (!xf86HandleColormaps(pScreen, 256, 8, I810LoadPalette24, 0,
-			       CMAP_PALETTED_TRUECOLOR|CMAP_RELOAD_ON_MODE_SWITCH))
+			       CMAP_PALETTED_TRUECOLOR|
+			       CMAP_RELOAD_ON_MODE_SWITCH))
 	 return FALSE;
    }
 
 #ifdef DPMSExtension
    xf86DPMSInit(pScreen, I810DisplayPowerManagementSet, 0);
 #endif
+
+
 
 #ifdef XvExtension
    {
@@ -1523,8 +1568,21 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    MemBox.x1=0;
    MemBox.x2=pScrn->displayWidth;
    MemBox.y1=0;
-   MemBox.y2=pI810->FbMapSize/(pScrn->displayWidth*pI810->cpp);
+   MemBox.y2=pScrn->virtualY+128;
 
+   /* Reserve room for the framebuffer and pixcache, starting at zero
+    * - don't want to fuck around with moving it somewhere else in the
+    * mapping.
+    */
+   I810AllocLow( &(pI810->FrontBuffer), 
+		 &(pI810->SysMem), 
+		 ((MemBox.x2 * MemBox.y2 * pI810->cpp) + 4095) & ~4095);
+
+   
+   if (pI810->FrontBuffer.Start != 0) {
+      FatalError("Didn't get first block for framebuffer: WTF???");
+   }
+   
    if (!xf86InitFBManager(pScreen, &MemBox)) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Failed to init memory manager\n");
       return FALSE;
@@ -1533,7 +1591,8 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
 
    if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {     
-      if (I810AllocAligned( pScreen, &(pI810->LpRing.mem), 4096, 4096 )) {
+      if (I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 4096 )) {
+
 	 if (I810_DEBUG & DEBUG_VERBOSE_MEMORY)
 	    fprintf(stderr, "ring buffer at local %lx\n", 
 		    pI810->LpRing.mem.Start);
@@ -1560,6 +1619,44 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 		    "Hardware cursor initialization failed\n");
       }
    }
+
+#ifdef XF86DRI
+
+   /* Preallocate a shared backbuffer and depth buffer.  Use a fixed
+    * size pool of texture memory for now.  
+    *
+    * TODO: place private back and depth buffers in these spaces until
+    * unable to do so, then switch to shared operation.  
+    */
+   if (pI810->directRenderingEnabled) {
+      int size = ((MemBox.x2 * MemBox.y2 * pI810->cpp) + 4095) & ~4095; 
+   
+      if (I810AllocLow( &(pI810->BackBuffer), &(pI810->SysMem), size) &&
+	  I810AllocLow( &(pI810->DepthBuffer), &(pI810->DcacheMem), size) ) 
+      {
+	 I810AllocLow( &(pI810->TexMem), &(pI810->SysMem), pI810->SysMem.Size);
+      }
+      else 
+      {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		    "Insufficient memory for back and/or depth buffers");
+	 pI810->directRenderingEnabled = 0;
+      }
+   } 
+
+   if (pI810->directRenderingEnabled) {
+      /* Now that mi, cfb, drm and others have done their thing, 
+       * complete the DRI setup.
+       */
+      pI810->directRenderingEnabled = I810DRIFinishScreenInit(pScreen);
+   }
+
+   if (pI810->directRenderingEnabled) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Enabled\n");
+   } else {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Disabled\n");
+   }
+#endif
 
    pScreen->SaveScreen = I810SaveScreen;
    pI810->CloseScreen = pScreen->CloseScreen;
@@ -1622,6 +1719,13 @@ I810AdjustFrame(int scrnIndex, int x, int y, int flags) {
 static Bool
 I810EnterVT(int scrnIndex, int flags) {
    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+#ifdef XF86DRI
+   I810Ptr pI810 = I810PTR(pScrn);
+
+   if (pI810->directRenderingEnabled) {
+      DRIUnlock( screenInfo.screens[scrnIndex] );
+   }
+#endif
 
    if (!I810ModeInit(pScrn, pScrn->currentMode)) return FALSE;
    I810AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
@@ -1632,9 +1736,16 @@ static void
 I810LeaveVT(int scrnIndex, int flags) {
    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
    vgaHWPtr hwp = VGAHWPTR(pScrn);
+#ifdef XF86DRI
+   I810Ptr pI810 = I810PTR(pScrn);
+#endif
 
    I810Restore(pScrn);
    vgaHWLock(hwp);
+#ifdef XF86DRI
+   if (pI810->directRenderingEnabled) 
+      DRILock( screenInfo.screens[scrnIndex] );
+#endif
 }
 
 static Bool
@@ -1644,6 +1755,13 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
    vgaHWPtr hwp = VGAHWPTR(pScrn);
    I810Ptr pI810 = I810PTR(pScrn);
    XAAInfoRecPtr infoPtr = pI810->AccelInfoRec;
+
+#ifdef XF86DRI
+    if (pI810->directRenderingEnabled) {
+	I810DRICloseScreen(pScreen);
+	pI810->directRenderingEnabled=FALSE;
+    }
+#endif
 
    I810Restore(pScrn);
    vgaHWLock(hwp);
@@ -1666,6 +1784,11 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
       xf86DestroyCursorInfoRec(pI810->CursorInfoRec);
       pI810->CursorInfoRec=0;
    }
+
+   /* Free all allocated video ram.
+    */
+   pI810->SysMem = pI810->SavedSysMem;
+   pI810->DcacheMem = pI810->SavedDcacheMem;
 
    pScrn->vtSema=FALSE;
    pScreen->CloseScreen = pI810->CloseScreen;

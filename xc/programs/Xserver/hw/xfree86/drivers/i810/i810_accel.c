@@ -83,21 +83,6 @@ static unsigned int i810PatternRop[16] = {
     0xFF  /* GXset        */
 };
 
-static void I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
-				      unsigned int planemask);
-static void I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, 
-					 int w, int h);
-
-static void I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, 
-					   int xdir, int ydir, int rop,
-					   unsigned int planemask, 
-					   int transparency_color);
-
-static void I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, 
-					     int x1, int y1, 
-					     int x2, int y2, 
-					     int w, int h);
-
 static void I810SetupForMono8x8PatternFill(ScrnInfoPtr pScrn, 
 					   int pattx, int patty,
 					   int fg, int bg, int rop,
@@ -192,9 +177,10 @@ I810AccelInit( ScreenPtr pScreen )
     */
 
    /* Scanline color expansion - Use the same scheme as the 3.3 driver.  
+    *
     */
-   if ( I810AllocAligned( pScreen, &scratch, 64*1024, 8 ) || 
-	I810AllocAligned( pScreen, &scratch, 16*1024, 8 ) )
+   if ( I810AllocLow( &scratch, &(pI810->SysMem), 64*1024 ) || 
+	I810AllocLow( &scratch, &(pI810->SysMem), 16*1024 ) )
    {
       int i;
       int width = ((pScrn->displayWidth + 31) & ~31) / 8; 
@@ -319,7 +305,7 @@ I810Sync( ScrnInfoPtr pScrn )
 }
 
 
-static void 
+void 
 I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 		      unsigned int planemask)
 {
@@ -337,7 +323,7 @@ I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 }
 
 
-static void 
+void 
 I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, int w, int h)
 {
    I810Ptr pI810 = I810PTR(pScrn);
@@ -361,7 +347,7 @@ I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, int w, int h)
    }
 }
 
-static void
+void
 I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir, int rop,
 			       unsigned int planemask, int transparency_color)
 {
@@ -383,7 +369,7 @@ I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir, int rop,
    pI810->BR[18] = 0;
 }
 
-static void
+void
 I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1, 
 				 int x2, int y2, int w, int h) 
 {
@@ -574,5 +560,15 @@ I810SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     */
    pI810->BR[9] += pScrn->displayWidth * pI810->cpp;
    I810GetNextScanlineColorExpandBuffer( pScrn );
+}
+
+
+/* Not really needed for anything:
+ */
+void
+I810SelectBuffer(I810Ptr pI810, int which) 
+{
+   if (1)
+      fprintf(stderr, "I810SelectBuffer %d\n", which);
 }
 
