@@ -1,5 +1,6 @@
 /* $XFree86$ */
-/*
+/**************************************************************************
+
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
 The Weather Channel (TM) funded Tungsten Graphics to develop the
@@ -25,7 +26,8 @@ IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*/
+
+**************************************************************************/
 
 /*
  * Authors:
@@ -122,7 +124,6 @@ int r200FlushCmdBufLocked( r200ContextPtr rmesa, const char * caller )
    rmesa->store.statenr = 0;
    rmesa->store.cmd_used = 0;
    rmesa->dma.nr_released_bufs = 0;
-/*    rmesa->lost_context = 0; */
    rmesa->lost_context = 1;	
    return ret;
 }
@@ -196,7 +197,7 @@ void r200RefillCurrentDmaRegion( r200ContextPtr rmesa )
       if (rmesa->dma.nr_released_bufs) {
 	 r200FlushCmdBufLocked( rmesa, __FUNCTION__ );
       }
-      
+
       if (rmesa->do_usleeps) {
 	 UNLOCK_HARDWARE( rmesa );
 	 do_usleep(1, __FUNCTION__);
@@ -479,7 +480,6 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
     * request at a time.
     */
    r200WaitForFrameCompletion( rmesa );
-
    r200WaitForVBlank( rmesa );
 
    ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_FLIP );
@@ -487,7 +487,7 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
    UNLOCK_HARDWARE( rmesa );
 
    if ( ret ) {
-      fprintf( stderr, "DRM_R200_FLIP: return = %d\n", ret );
+      fprintf( stderr, "DRM_RADEON_FLIP: return = %d\n", ret );
       exit( 1 );
    }
 

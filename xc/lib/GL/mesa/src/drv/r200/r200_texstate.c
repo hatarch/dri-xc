@@ -1,5 +1,6 @@
 /* $XFree86$ */
-/*
+/**************************************************************************
+
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
 The Weather Channel (TM) funded Tungsten Graphics to develop the
@@ -25,7 +26,8 @@ IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*/
+
+**************************************************************************/
 
 /*
  * Authors:
@@ -114,9 +116,9 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       t->pp_txformat |= R200_TXFORMAT_ALPHA_IN_MAP;
    }
 
-   /* The R200 has a 64-byte minimum pitch for all blits.  We
-    * calculate the equivalent number of texels to simplify the
-    * calculation of the texture image area.
+   /* There is a 64-byte minimum pitch for all blits.  We calculate the
+    * equivalent number of texels to simplify the calculation of the texture
+    * image area.
     */
    switch ( baseImage->TexFormat->TexelBytes ) {
    case 1:
@@ -136,7 +138,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    }
 
    /* Select the larger of the two widths for our global texture image
-    * coordinate space.  As the R200 has very strict offset rules, we
+    * coordinate space.  As the chip has very strict offset rules, we
     * can't upload mipmaps directly and have to reference their location
     * from the aligned start of the whole image.
     */
@@ -197,7 +199,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 	      tObj->Image[firstLevel]->WidthLog2,
 	      tObj->Image[firstLevel]->HeightLog2);
 
-   
+
    assert(numLevels <= RADEON_MAX_TEXTURE_LEVELS);
 
    for ( i = 0 ; i < numLevels ; i++ ) {
@@ -262,7 +264,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 
    /* Align the total size of texture memory block.
     */
-   t->totalSize = (totalSize + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
+   t->base.totalSize = (totalSize + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
 
    /* Hardware state:
     */
@@ -702,16 +704,19 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   const struct gl_texture_object *tObj = texUnit->_Current;
+   const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
    GLuint color_combine, alpha_combine;
    GLuint color_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND2];
    GLuint alpha_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND2];
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, "%s( %p, %d )\n", __FUNCTION__, ctx, unit );
+      fprintf( stderr, "%s( %p, %d ) format=%s\n", __FUNCTION__,
+	       ctx, unit, _mesa_lookup_enum_by_nr( format ) );
    }
 
    /* Set the texture environment state.  Isn't this nice and clean?
-    * The R200 will automagically set the texture alpha to 0xff when
+    * The chip will automagically set the texture alpha to 0xff when
     * the texture format does not include an alpha component.  This
     * reduces the amount of special-casing we have to do, alpha-only
     * textures being a notable exception.
@@ -725,8 +730,6 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
       alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
    }
    else {
-      const struct gl_texture_object *tObj = texUnit->_Current;
-      const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
       GLuint color_arg[3], alpha_arg[3];
       GLuint i, numColorArgs = 0, numAlphaArgs = 0;
 
@@ -867,6 +870,8 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	 case GL_SUBTRACT:
 	 case GL_DOT3_RGB:
 	 case GL_DOT3_RGBA:
+	 case GL_DOT3_RGB_EXT:
+	 case GL_DOT3_RGBA_EXT:
 	    numColorArgs = 2;
 	    break;
 	 case GL_INTERPOLATE:
@@ -880,10 +885,10 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	 case GL_REPLACE:
 	    numAlphaArgs = 1;
 	    break;
-	 case GL_SUBTRACT:
 	 case GL_MODULATE:
 	 case GL_ADD:
 	 case GL_ADD_SIGNED:
+	 case GL_SUBTRACT:
 	    numAlphaArgs = 2;
 	    break;
 	 case GL_INTERPOLATE:
@@ -969,19 +974,19 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    R200_COLOR_ARG( 0, A );
 	    R200_COLOR_ARG( 1, C );
 	    break;
-	 case GL_SUBTRACT:
-	    color_combine = (R200_TXC_ARG_B_ZERO |
-			     R200_TXC_COMP_ARG_B | 
-			     R200_TXC_NEG_ARG_C |
-			     R200_TXC_OP_MADD);
-	    R200_COLOR_ARG( 0, A );
-	    R200_COLOR_ARG( 1, C );
-	    break;
 	 case GL_ADD_SIGNED:
 	    color_combine = (R200_TXC_ARG_B_ZERO |
 			     R200_TXC_COMP_ARG_B |
 			     R200_TXC_BIAS_ARG_C |	/* new */
 			     R200_TXC_OP_MADD); /* was ADDSIGNED */
+	    R200_COLOR_ARG( 0, A );
+	    R200_COLOR_ARG( 1, C );
+	    break;
+	 case GL_SUBTRACT:
+	    color_combine = (R200_TXC_ARG_B_ZERO |
+			     R200_TXC_COMP_ARG_B | 
+			     R200_TXC_NEG_ARG_C |
+			     R200_TXC_OP_MADD);
 	    R200_COLOR_ARG( 0, A );
 	    R200_COLOR_ARG( 1, C );
 	    break;
@@ -993,6 +998,8 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_DOT3_RGB:
 	 case GL_DOT3_RGBA:
+	 case GL_DOT3_RGB_EXT:
+	 case GL_DOT3_RGBA_EXT:
 	    color_combine = (R200_TXC_ARG_C_ZERO |
 			     R200_TXC_OP_DOT3);
 	    R200_COLOR_ARG( 0, A );
@@ -1022,19 +1029,19 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    R200_ALPHA_ARG( 0, A );
 	    R200_ALPHA_ARG( 1, C );
 	    break;
-	 case GL_SUBTRACT:
-	    alpha_combine = (R200_TXA_ARG_B_ZERO |
-			     R200_TXC_COMP_ARG_B |
-			     R200_TXC_NEG_ARG_C |
-			     R200_TXA_OP_MADD);
-	    R200_ALPHA_ARG( 0, A );
-	    R200_ALPHA_ARG( 1, C );
-	    break;
 	 case GL_ADD_SIGNED:
 	    alpha_combine = (R200_TXA_ARG_B_ZERO |
 			     R200_TXC_COMP_ARG_B |
 			     R200_TXC_BIAS_ARG_C |	/* new */
 			     R200_TXA_OP_MADD); /* was ADDSIGNED */
+	    R200_ALPHA_ARG( 0, A );
+	    R200_ALPHA_ARG( 1, C );
+	    break;
+	 case GL_SUBTRACT:
+	    alpha_combine = (R200_TXA_ARG_B_ZERO |
+			     R200_TXC_COMP_ARG_B |
+			     R200_TXC_NEG_ARG_C |
+			     R200_TXA_OP_MADD);
 	    R200_ALPHA_ARG( 0, A );
 	    R200_ALPHA_ARG( 1, C );
 	    break;
@@ -1048,22 +1055,28 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    return;
 	 }
 
-	 if ( texUnit->CombineModeRGB == GL_DOT3_RGB ) {
+	 if ( (texUnit->CombineModeRGB == GL_DOT3_RGB_EXT)
+	      || (texUnit->CombineModeRGB == GL_DOT3_RGB) ) {
 	    alpha_combine |= R200_TXA_DOT_ALPHA;
 	 }
 
 	 /* Step 3:
-	  * Apply the scale factor.  The EXT extension has a somewhat
-	  * unnecessary restriction that the scale must be 4x.  The ARB
-	  * extension will likely drop this and we can just apply the
-	  * scale factors regardless.
+	  * Apply the scale factor.  The EXT version of the DOT3 extension does
+	  * not support the scale factor, but the ARB version (and the version in
+	  * OpenGL 1.3) does.
 	  */
 	 color_scale &= ~R200_TXC_SCALE_MASK;
 	 alpha_scale &= ~R200_TXA_SCALE_MASK;
-	 if ( texUnit->CombineModeRGB != GL_DOT3_RGB &&
-	      texUnit->CombineModeRGB != GL_DOT3_RGBA ) {
-	    color_scale |= texUnit->CombineScaleShiftRGB<< R200_TXC_SCALE_SHIFT;
-	    alpha_scale |= texUnit->CombineScaleShiftA << R200_TXA_SCALE_SHIFT;
+
+	 if ( texUnit->CombineModeRGB == GL_DOT3_RGB ||
+	      texUnit->CombineModeRGB == GL_DOT3_RGBA ) {
+	    color_scale |= (texUnit->CombineScaleShiftRGB + 4) << R200_TXC_SCALE_SHIFT;
+	    alpha_scale |= (texUnit->CombineScaleShiftA   + 4) << R200_TXA_SCALE_SHIFT;
+	 }
+	 else if ( texUnit->CombineModeRGB != GL_DOT3_RGB_EXT &&
+		   texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT ) {
+	    color_scale |= texUnit->CombineScaleShiftRGB << R200_TXC_SCALE_SHIFT;
+	    alpha_scale |= texUnit->CombineScaleShiftA   << R200_TXA_SCALE_SHIFT;
 	 }
 	 else
 	 {
@@ -1106,7 +1119,6 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 			      R200_TXFORMAT_FORMAT_MASK |	\
 			      R200_TXFORMAT_ALPHA_IN_MAP |      \
                               R200_TXFORMAT_NON_POWER2)
-
 
 
 static void import_tex_obj_state( r200ContextPtr rmesa,
@@ -1170,9 +1182,6 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
    rmesa->TexGenEnabled &= ~(R200_TEXMAT_0_ENABLE<<unit);
    rmesa->TexGenInputs &= ~(R200_TEXGEN_INPUT_MASK<<inputshift);
    rmesa->TexGenNeedNormals[unit] = 0;
-
-   if (0) 
-      fprintf(stderr, "%s unit %d\n", __FUNCTION__, unit);
 
    if ((texUnit->TexGenEnabled & (S_BIT|T_BIT)) == 0) {
       /* Disabled, no fallback:
@@ -1241,10 +1250,6 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
       rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;
    }
 
-   if (0) 
-   fprintf(stderr, "%s unit %d neednormals %d\n", __FUNCTION__, unit,
-	   rmesa->TexGenNeedNormals[unit]);
-
    return GL_TRUE;
 }
 
@@ -1255,7 +1260,15 @@ static void disable_tex( GLcontext *ctx, int unit )
 
    if (rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (R200_TEX_0_ENABLE<<unit)) {
       /* Texture unit disabled */
-      rmesa->state.texture.unit[unit].texobj = 0;
+      if ( rmesa->state.texture.unit[unit].texobj != NULL ) {
+	 /* The old texture is no longer bound to this texture unit.
+	  * Mark it as such.
+	  */
+
+	 rmesa->state.texture.unit[unit].texobj->base.bound &= ~(1UL << unit);
+	 rmesa->state.texture.unit[unit].texobj = NULL;
+      }
+
       R200_STATECHANGE( rmesa, ctx );
       rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~((R200_TEX_0_ENABLE |
 					   R200_TEX_BLEND_0_ENABLE) << unit);
@@ -1274,11 +1287,11 @@ static void disable_tex( GLcontext *ctx, int unit )
       if (unit == 0) 
 	 r200UpdateTextureEnv( ctx, unit ); 
 
-	 
+
       {
 	 GLuint inputshift = R200_TEXGEN_0_INPUT_SHIFT + unit*4;
 	 GLuint tmp = rmesa->TexGenEnabled;
-	    
+
 	 rmesa->TexGenEnabled &= ~(R200_TEXGEN_TEXMAT_0_ENABLE<<unit);
 	 rmesa->TexGenEnabled &= ~(R200_TEXMAT_0_ENABLE<<unit);
 	 rmesa->TexGenEnabled &= ~(R200_TEXGEN_INPUT_MASK<<inputshift);
@@ -1305,16 +1318,16 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
     */
    if (t->pp_txformat & R200_TXFORMAT_NON_POWER2) {
       t->pp_txformat &= ~R200_TXFORMAT_NON_POWER2;
-      t->dirty_images = ~0;
+      t->base.dirty_images = ~0;
    }
 
-   if ( t->dirty_images ) {
+   if ( t->base.dirty_images ) {
       R200_FIREVERTICES( rmesa );
       r200SetTexImages( rmesa, tObj, GL_TEXTURE_2D );
-      if ( !t->memBlock ) 
-	 return GL_FALSE;
+      if ( !t->base.memBlock ) 
+	  return GL_FALSE;
    }
-      
+
    return GL_TRUE;
 }
 
@@ -1327,13 +1340,13 @@ static GLboolean enable_tex_rect( GLcontext *ctx, int unit )
 
    if (!(t->pp_txformat & R200_TXFORMAT_NON_POWER2)) {
       t->pp_txformat |= R200_TXFORMAT_NON_POWER2;
-      t->dirty_images = ~0;
+      t->base.dirty_images = ~0;
    }
 
-   if ( t->dirty_images ) {
+   if ( t->base.dirty_images ) {
       R200_FIREVERTICES( rmesa );
       r200SetTexImages( rmesa, tObj, GL_TEXTURE_RECTANGLE_NV );
-      if ( !t->memBlock && !rmesa->prefer_agp_client_texturing ) 
+      if ( !t->base.memBlock && !rmesa->prefer_agp_client_texturing ) 
 	 return GL_FALSE;
    }
 
@@ -1351,15 +1364,25 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
 
    /* Fallback if there's a texture border */
    if ( tObj->Image[tObj->BaseLevel]->Border > 0 )
-      return GL_FALSE;
+       return GL_FALSE;
 
    /* Update state if this is a different texture object to last
     * time.
     */
    if ( rmesa->state.texture.unit[unit].texobj != t ) {
+      if ( rmesa->state.texture.unit[unit].texobj != NULL ) {
+	 /* The old texture is no longer bound to this texture unit.
+	  * Mark it as such.
+	  */
+
+	 rmesa->state.texture.unit[unit].texobj->base.bound &= 
+	     ~(1UL << unit);
+      }
+
       rmesa->state.texture.unit[unit].texobj = t;
+      t->base.bound |= (1UL << unit);
       t->dirty_state |= 1<<unit;
-      r200UpdateTexLRU( rmesa, t ); /* XXX: should be locked! */
+      driUpdateTextureLRU( (driTextureObject *) t ); /* XXX: should be locked! */
    }
 
 
@@ -1379,7 +1402,7 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
    if (t->dirty_state & (1<<unit)) {
       import_tex_obj_state( rmesa, unit, t );
    }
-      
+
    if (rmesa->recheck_texgen[unit]) {
       GLboolean fallback = !r200_validate_texgen( ctx, unit );
       TCL_FALLBACK( ctx, (R200_TCL_FALLBACK_TEXGEN_0<<unit), fallback);
@@ -1394,7 +1417,7 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
       rmesa->state.texture.unit[unit].envMode = texUnit->EnvMode;
       r200UpdateTextureEnv( ctx, unit );
    }
-   
+
    return GL_TRUE;
 }
 

@@ -6,24 +6,25 @@ Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
 
 All Rights Reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
 
@@ -31,7 +32,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
- *
  */
 
 #include "radeon_context.h"
@@ -52,7 +52,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 static void radeonSetTexImages( radeonContextPtr rmesa,
-				struct gl_texture_object *tObj )
+				struct gl_texture_object *tObj,
+				GLenum target )
 {
    radeonTexObjPtr t = (radeonTexObjPtr)tObj->DriverData;
    const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
@@ -122,10 +123,12 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       texelsPerDword = 1;
       blitPitch = 16;
       break;
+   default:
+      assert(0);
    }
 
    /* Select the larger of the two widths for our global texture image
-    * coordinate space.  As the Radeon has very strict offset rules, we
+    * coordinate space.  As the chip has very strict offset rules, we
     * can't upload mipmaps directly and have to reference their location
     * from the aligned start of the whole image.
     */
@@ -142,13 +145,22 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
     * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
     * Yes, this looks overly complicated, but it's all needed.
     */
-   firstLevel = tObj->BaseLevel + (GLint) (tObj->MinLod + 0.5);
-   firstLevel = MAX2(firstLevel, tObj->BaseLevel);
-   lastLevel = tObj->BaseLevel + (GLint) (tObj->MaxLod + 0.5);
-   lastLevel = MAX2(lastLevel, tObj->BaseLevel);
-   lastLevel = MIN2(lastLevel, tObj->BaseLevel + baseImage->MaxLog2);
-   lastLevel = MIN2(lastLevel, tObj->MaxLevel);
-   lastLevel = MAX2(firstLevel, lastLevel); /* need at least one level */
+   switch (target) {
+   case GL_TEXTURE_1D:
+   case GL_TEXTURE_2D:
+      firstLevel = tObj->BaseLevel + (GLint)(tObj->MinLod + 0.5);
+      firstLevel = MAX2(firstLevel, tObj->BaseLevel);
+      lastLevel = tObj->BaseLevel + (GLint)(tObj->MaxLod + 0.5);
+      lastLevel = MAX2(lastLevel, tObj->BaseLevel);
+      lastLevel = MIN2(lastLevel, tObj->BaseLevel + baseImage->MaxLog2);
+      lastLevel = MIN2(lastLevel, tObj->MaxLevel);
+      lastLevel = MAX2(firstLevel, lastLevel); /* need at least one level */
+      log2Width = tObj->Image[firstLevel]->WidthLog2;
+      log2Height = tObj->Image[firstLevel]->HeightLog2;
+      break;
+   default:
+      return;
+   }
 
    /* save these values */
    t->firstLevel = firstLevel;
@@ -156,8 +168,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 
    numLevels = lastLevel - firstLevel + 1;
 
-   log2Width = tObj->Image[firstLevel]->WidthLog2;
-   log2Height = tObj->Image[firstLevel]->HeightLog2;
+   assert(numLevels <= RADEON_MAX_TEXTURE_LEVELS);
 
    for ( i = 0 ; i < numLevels ; i++ ) {
       const struct gl_texture_image *texImage;
@@ -181,17 +192,14 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 
       size = width * height * baseImage->TexFormat->TexelBytes;
       totalSize += size;
-      ASSERT( (totalSize & 31) == 0 );
 
       while ( width < blitWidth && height > 1 ) {
 	 width *= 2;
 	 height /= 2;
       }
 
-      assert(i < RADEON_MAX_TEXTURE_LEVELS);
       t->image[i].x = x;
       t->image[i].y = y;
-
       t->image[i].width  = width;
       t->image[i].height = height;
 
@@ -610,7 +618,7 @@ static GLuint radeon_alpha_combine[][RADEON_MAX_COMBFUNC] =
 };
 
 
-/* GL_EXT_texture_env_combine support
+/* GL_ARB_texture_env_combine support
  */
 
 /* The color tables have combine functions for GL_SRC_COLOR,
@@ -702,24 +710,24 @@ static GLuint radeon_previous_alpha[] =
 /* Extract the arg from slot A, shift it into the correct argument slot
  * and set the corresponding complement bit.
  */
-#define RADEON_COLOR_ARG( n, arg )					\
-do {									\
-   color_combine |=							\
-      ((color_arg[n] & RADEON_COLOR_ARG_MASK)				\
-       << RADEON_COLOR_ARG_##arg##_SHIFT);				\
-   color_combine |=							\
-      ((color_arg[n] >> RADEON_COMP_ARG_SHIFT)				\
-       << RADEON_COMP_ARG_##arg##_SHIFT);				\
+#define RADEON_COLOR_ARG( n, arg )			\
+do {							\
+   color_combine |=					\
+      ((color_arg[n] & RADEON_COLOR_ARG_MASK)		\
+       << RADEON_COLOR_ARG_##arg##_SHIFT);		\
+   color_combine |=					\
+      ((color_arg[n] >> RADEON_COMP_ARG_SHIFT)		\
+       << RADEON_COMP_ARG_##arg##_SHIFT);		\
 } while (0)
 
-#define RADEON_ALPHA_ARG( n, arg )					\
-do {									\
-   alpha_combine |=							\
-      ((alpha_arg[n] & RADEON_ALPHA_ARG_MASK)				\
-       << RADEON_ALPHA_ARG_##arg##_SHIFT);				\
-   alpha_combine |=							\
-      ((alpha_arg[n] >> RADEON_COMP_ARG_SHIFT)				\
-       << RADEON_COMP_ARG_##arg##_SHIFT);				\
+#define RADEON_ALPHA_ARG( n, arg )			\
+do {							\
+   alpha_combine |=					\
+      ((alpha_arg[n] & RADEON_ALPHA_ARG_MASK)		\
+       << RADEON_ALPHA_ARG_##arg##_SHIFT);		\
+   alpha_combine |=					\
+      ((alpha_arg[n] >> RADEON_COMP_ARG_SHIFT)		\
+       << RADEON_COMP_ARG_##arg##_SHIFT);		\
 } while (0)
 
 
@@ -743,369 +751,379 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
    }
 
    /* Set the texture environment state.  Isn't this nice and clean?
-    * The Radeon will automagically set the texture alpha to 0xff when
+    * The chip will automagically set the texture alpha to 0xff when
     * the texture format does not include an alpha component.  This
     * reduces the amount of special-casing we have to do, alpha-only
     * textures being a notable exception.
     */
-   switch ( texUnit->EnvMode ) {
-   case GL_REPLACE:
-      switch ( format ) {
-      case GL_RGBA:
-      case GL_LUMINANCE_ALPHA:
-      case GL_INTENSITY:
-	 color_combine = radeon_color_combine[unit][RADEON_REPLACE];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_REPLACE];
-	 break;
-      case GL_ALPHA:
-	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_REPLACE];
-	 break;
-      case GL_LUMINANCE:
-      case GL_RGB:
-	 color_combine = radeon_color_combine[unit][RADEON_REPLACE];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
-         break;
-      case GL_COLOR_INDEX:
-      default:
-	 return GL_FALSE;
-      }
-      break;
-
-   case GL_MODULATE:
-      switch ( format ) {
-      case GL_RGBA:
-      case GL_LUMINANCE_ALPHA:
-      case GL_INTENSITY:
-	 color_combine = radeon_color_combine[unit][RADEON_MODULATE];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
-	 break;
-      case GL_ALPHA:
-	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
-	 break;
-      case GL_RGB:
-      case GL_LUMINANCE:
-	 color_combine = radeon_color_combine[unit][RADEON_MODULATE];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
-	 break;
-      case GL_COLOR_INDEX:
-      default:
-	 return GL_FALSE;
-      }
-      break;
-
-   case GL_DECAL:
-      switch ( format ) {
-      case GL_RGBA:
-      case GL_RGB:
-	 color_combine = radeon_color_combine[unit][RADEON_DECAL];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
-	 break;
-      case GL_ALPHA:
-      case GL_LUMINANCE:
-      case GL_LUMINANCE_ALPHA:
-      case GL_INTENSITY:
-	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
-	 break;
-      case GL_COLOR_INDEX:
-      default:
-	 return GL_FALSE;
-      }
-      break;
-
-   case GL_BLEND:
-      switch ( format ) {
-      case GL_RGBA:
-      case GL_RGB:
-      case GL_LUMINANCE:
-      case GL_LUMINANCE_ALPHA:
-	 color_combine = radeon_color_combine[unit][RADEON_BLEND];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
-	 break;
-      case GL_ALPHA:
-	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
-	 break;
-      case GL_INTENSITY:
-	 color_combine = radeon_color_combine[unit][RADEON_BLEND];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_BLEND];
-	 break;
-      case GL_COLOR_INDEX:
-      default:
-	 return GL_FALSE;
-      }
-      break;
-
-   case GL_ADD:
-      switch ( format ) {
-      case GL_RGBA:
-      case GL_RGB:
-      case GL_LUMINANCE:
-      case GL_LUMINANCE_ALPHA:
-	 color_combine = radeon_color_combine[unit][RADEON_ADD];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
-	 break;
-      case GL_ALPHA:
-	 color_combine = radeon_color_combine[unit][RADEON_DISABLE];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
-	 break;
-      case GL_INTENSITY:
-	 color_combine = radeon_color_combine[unit][RADEON_ADD];
-	 alpha_combine = radeon_alpha_combine[unit][RADEON_ADD];
-	 break;
-      case GL_COLOR_INDEX:
-      default:
-	 return GL_FALSE;
-      }
-      break;
-
-   case GL_COMBINE_EXT:
+   if ( !texUnit->_ReallyEnabled ) {
       /* Don't cache these results.
        */
       rmesa->state.texture.unit[unit].format = 0;
       rmesa->state.texture.unit[unit].envMode = 0;
-
-      /* Step 0:
-       * Calculate how many arguments we need to process.
-       */
-      switch ( texUnit->CombineModeRGB ) {
+      color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+      alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
+   }
+   else {
+      switch ( texUnit->EnvMode ) {
       case GL_REPLACE:
-	 numColorArgs = 1;
+         switch ( format ) {
+	 case GL_RGBA:
+         case GL_LUMINANCE_ALPHA:
+         case GL_INTENSITY:
+	    color_combine = radeon_color_combine[unit][RADEON_REPLACE];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_REPLACE];
+	    break;
+	 case GL_ALPHA:
+	    color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_REPLACE];
+	    break;
+	 case GL_LUMINANCE:
+	 case GL_RGB:
+	    color_combine = radeon_color_combine[unit][RADEON_REPLACE];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
+	    break;
+	 case GL_COLOR_INDEX:
+	 default:
+	    return GL_FALSE;
+	 }
 	 break;
-      case GL_MODULATE:
-      case GL_ADD:
-      case GL_ADD_SIGNED:
-      case GL_SUBTRACT:
-      case GL_DOT3_RGB:
-      case GL_DOT3_RGBA:
-      case GL_DOT3_RGB_EXT:
-      case GL_DOT3_RGBA_EXT:
-	 numColorArgs = 2;
-	 break;
-      case GL_INTERPOLATE:
-	 numColorArgs = 3;
-	 break;
-      default:
-	 return GL_FALSE;
-      }
 
-      switch ( texUnit->CombineModeA ) {
-      case GL_REPLACE:
-	 numAlphaArgs = 1;
-	 break;
       case GL_MODULATE:
-      case GL_ADD:
-      case GL_ADD_SIGNED:
-      case GL_SUBTRACT:
-	 numAlphaArgs = 2;
+	 switch ( format ) {
+	 case GL_RGBA:
+	 case GL_LUMINANCE_ALPHA:
+	 case GL_INTENSITY:
+	    color_combine = radeon_color_combine[unit][RADEON_MODULATE];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
+	    break;
+	 case GL_ALPHA:
+	    color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
+	    break;
+	 case GL_RGB:
+	 case GL_LUMINANCE:
+	    color_combine = radeon_color_combine[unit][RADEON_MODULATE];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
+	    break;
+	 case GL_COLOR_INDEX:
+	 default:
+	    return GL_FALSE;
+	 }
 	 break;
-      case GL_INTERPOLATE:
-	 numAlphaArgs = 3;
-	 break;
-      default:
-	 return GL_FALSE;
-      }
 
-      /* Step 1:
-       * Extract the color and alpha combine function arguments.
-       */
-      for ( i = 0 ; i < numColorArgs ; i++ ) {
-	 const GLuint op = texUnit->CombineOperandRGB[i] - GL_SRC_COLOR;
-         ASSERT(op >= 0);
-         ASSERT(op <= 3);
-	 switch ( texUnit->CombineSourceRGB[i] ) {
-	 case GL_TEXTURE:
-	    color_arg[i] = radeon_texture_color[op][unit];
+      case GL_DECAL:
+	 switch ( format ) {
+	 case GL_RGBA:
+	 case GL_RGB:
+	    color_combine = radeon_color_combine[unit][RADEON_DECAL];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
 	    break;
-	 case GL_CONSTANT:
-	    color_arg[i] = radeon_tfactor_color[op];
+	 case GL_ALPHA:
+	 case GL_LUMINANCE:
+	 case GL_LUMINANCE_ALPHA:
+	 case GL_INTENSITY:
+	    color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
 	    break;
-	 case GL_PRIMARY_COLOR:
-	    color_arg[i] = radeon_primary_color[op];
+	 case GL_COLOR_INDEX:
+	 default:
+	    return GL_FALSE;
+	 }
+	 break;
+
+      case GL_BLEND:
+	 switch ( format ) {
+	 case GL_RGBA:
+	 case GL_RGB:
+	 case GL_LUMINANCE:
+	 case GL_LUMINANCE_ALPHA:
+	    color_combine = radeon_color_combine[unit][RADEON_BLEND];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
 	    break;
-	 case GL_PREVIOUS:
-	    color_arg[i] = radeon_previous_color[op];
+	 case GL_ALPHA:
+	    color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
+	    break;
+	 case GL_INTENSITY:
+	    color_combine = radeon_color_combine[unit][RADEON_BLEND];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_BLEND];
+	    break;
+	 case GL_COLOR_INDEX:
+	 default:
+	    return GL_FALSE;
+	 }
+	 break;
+
+      case GL_ADD:
+	 switch ( format ) {
+	 case GL_RGBA:
+	 case GL_RGB:
+	 case GL_LUMINANCE:
+	 case GL_LUMINANCE_ALPHA:
+	    color_combine = radeon_color_combine[unit][RADEON_ADD];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
+	    break;
+	 case GL_ALPHA:
+	    color_combine = radeon_color_combine[unit][RADEON_DISABLE];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
+	    break;
+	 case GL_INTENSITY:
+	    color_combine = radeon_color_combine[unit][RADEON_ADD];
+	    alpha_combine = radeon_alpha_combine[unit][RADEON_ADD];
+	    break;
+	 case GL_COLOR_INDEX:
+	 default:
+	    return GL_FALSE;
+	 }
+	 break;
+
+      case GL_COMBINE:
+	 /* Don't cache these results.
+	  */
+	 rmesa->state.texture.unit[unit].format = 0;
+	 rmesa->state.texture.unit[unit].envMode = 0;
+
+	 /* Step 0:
+	  * Calculate how many arguments we need to process.
+	  */
+	 switch ( texUnit->CombineModeRGB ) {
+	 case GL_REPLACE:
+	    numColorArgs = 1;
+	    break;
+	 case GL_MODULATE:
+	 case GL_ADD:
+	 case GL_ADD_SIGNED:
+	 case GL_SUBTRACT:
+	 case GL_DOT3_RGB:
+	 case GL_DOT3_RGBA:
+	 case GL_DOT3_RGB_EXT:
+	 case GL_DOT3_RGBA_EXT:
+	    numColorArgs = 2;
+	    break;
+	 case GL_INTERPOLATE:
+	    numColorArgs = 3;
 	    break;
 	 default:
 	    return GL_FALSE;
 	 }
-      }
 
-      for ( i = 0 ; i < numAlphaArgs ; i++ ) {
-	 const GLuint op = texUnit->CombineOperandA[i] - GL_SRC_ALPHA;
-         ASSERT(op >= 0);
-         ASSERT(op <= 1);
-	 switch ( texUnit->CombineSourceA[i] ) {
-	 case GL_TEXTURE:
-	    alpha_arg[i] = radeon_texture_alpha[op][unit];
+	 switch ( texUnit->CombineModeA ) {
+	 case GL_REPLACE:
+	    numAlphaArgs = 1;
 	    break;
-	 case GL_CONSTANT:
-	    alpha_arg[i] = radeon_tfactor_alpha[op];
+	 case GL_MODULATE:
+	 case GL_ADD:
+	 case GL_ADD_SIGNED:
+	 case GL_SUBTRACT:
+	    numAlphaArgs = 2;
 	    break;
-	 case GL_PRIMARY_COLOR:
-	    alpha_arg[i] = radeon_primary_alpha[op];
-	    break;
-	 case GL_PREVIOUS:
-	    alpha_arg[i] = radeon_previous_alpha[op];
+	 case GL_INTERPOLATE:
+	    numAlphaArgs = 3;
 	    break;
 	 default:
 	    return GL_FALSE;
 	 }
-      }
 
-      /* Step 2:
-       * Build up the color and alpha combine functions.
-       */
-      switch ( texUnit->CombineModeRGB ) {
-      case GL_REPLACE:
-	 color_combine = (RADEON_COLOR_ARG_A_ZERO |
-			  RADEON_COLOR_ARG_B_ZERO |
-			  RADEON_BLEND_CTL_ADD |
-			  RADEON_CLAMP_TX);
-	 RADEON_COLOR_ARG( 0, C );
-	 break;
-      case GL_MODULATE:
-	 color_combine = (RADEON_COLOR_ARG_C_ZERO |
-			  RADEON_BLEND_CTL_ADD |
-			  RADEON_CLAMP_TX);
-	 RADEON_COLOR_ARG( 0, A );
-	 RADEON_COLOR_ARG( 1, B );
-	 break;
-      case GL_ADD:
-	 color_combine = (RADEON_COLOR_ARG_B_ZERO |
-			  RADEON_COMP_ARG_B |
-			  RADEON_BLEND_CTL_ADD |
-			  RADEON_CLAMP_TX);
-	 RADEON_COLOR_ARG( 0, A );
-	 RADEON_COLOR_ARG( 1, C );
-	 break;
-      case GL_ADD_SIGNED:
-	 color_combine = (RADEON_COLOR_ARG_B_ZERO |
-			  RADEON_COMP_ARG_B |
-			  RADEON_BLEND_CTL_ADDSIGNED |
-			  RADEON_CLAMP_TX);
-	 RADEON_COLOR_ARG( 0, A );
-	 RADEON_COLOR_ARG( 1, C );
-	 break;
-      case GL_SUBTRACT:
-	 color_combine = (RADEON_COLOR_ARG_B_ZERO |
-			  RADEON_COMP_ARG_B |
-			  RADEON_BLEND_CTL_SUBTRACT |
-			  RADEON_CLAMP_TX);
-	 RADEON_COLOR_ARG( 0, A );
-	 RADEON_COLOR_ARG( 1, C );
-	 break;
-      case GL_INTERPOLATE:
-	 color_combine = (RADEON_BLEND_CTL_BLEND |
-			  RADEON_CLAMP_TX);
-	 RADEON_COLOR_ARG( 0, B );
-	 RADEON_COLOR_ARG( 1, A );
-	 RADEON_COLOR_ARG( 2, C );
-	 break;
+	 /* Step 1:
+	  * Extract the color and alpha combine function arguments.
+	  */
+	 for ( i = 0 ; i < numColorArgs ; i++ ) {
+	    const GLuint op = texUnit->CombineOperandRGB[i] - GL_SRC_COLOR;
+	    assert(op >= 0);
+	    assert(op <= 3);
+	    switch ( texUnit->CombineSourceRGB[i] ) {
+	    case GL_TEXTURE:
+	       color_arg[i] = radeon_texture_color[op][unit];
+	       break;
+	    case GL_CONSTANT:
+	       color_arg[i] = radeon_tfactor_color[op];
+	       break;
+	    case GL_PRIMARY_COLOR:
+	       color_arg[i] = radeon_primary_color[op];
+	       break;
+	    case GL_PREVIOUS:
+	       color_arg[i] = radeon_previous_color[op];
+	       break;
+	    default:
+	       return GL_FALSE;
+	    }
+	 }
 
-      case GL_DOT3_RGB:
-      case GL_DOT3_RGBA:
-	 if ( texUnit->CombineScaleShiftRGB 
-	      != (RADEON_SCALE_1X >> RADEON_SCALE_SHIFT) )
+	 for ( i = 0 ; i < numAlphaArgs ; i++ ) {
+	    const GLuint op = texUnit->CombineOperandA[i] - GL_SRC_ALPHA;
+	    assert(op >= 0);
+	    assert(op <= 1);
+	    switch ( texUnit->CombineSourceA[i] ) {
+	    case GL_TEXTURE:
+	       alpha_arg[i] = radeon_texture_alpha[op][unit];
+	       break;
+	    case GL_CONSTANT:
+	       alpha_arg[i] = radeon_tfactor_alpha[op];
+	       break;
+	    case GL_PRIMARY_COLOR:
+	       alpha_arg[i] = radeon_primary_alpha[op];
+	       break;
+	    case GL_PREVIOUS:
+	       alpha_arg[i] = radeon_previous_alpha[op];
+	       break;
+	    default:
+	       return GL_FALSE;
+	    }
+	 }
+
+	 /* Step 2:
+	  * Build up the color and alpha combine functions.
+	  */
+	 switch ( texUnit->CombineModeRGB ) {
+	 case GL_REPLACE:
+	    color_combine = (RADEON_COLOR_ARG_A_ZERO |
+			     RADEON_COLOR_ARG_B_ZERO |
+			     RADEON_BLEND_CTL_ADD |
+			     RADEON_CLAMP_TX);
+	    RADEON_COLOR_ARG( 0, C );
+	    break;
+	 case GL_MODULATE:
+	    color_combine = (RADEON_COLOR_ARG_C_ZERO |
+			     RADEON_BLEND_CTL_ADD |
+			     RADEON_CLAMP_TX);
+	    RADEON_COLOR_ARG( 0, A );
+	    RADEON_COLOR_ARG( 1, B );
+	    break;
+	 case GL_ADD:
+	    color_combine = (RADEON_COLOR_ARG_B_ZERO |
+			     RADEON_COMP_ARG_B |
+			     RADEON_BLEND_CTL_ADD |
+			     RADEON_CLAMP_TX);
+	    RADEON_COLOR_ARG( 0, A );
+	    RADEON_COLOR_ARG( 1, C );
+	    break;
+	 case GL_ADD_SIGNED:
+	    color_combine = (RADEON_COLOR_ARG_B_ZERO |
+			     RADEON_COMP_ARG_B |
+			     RADEON_BLEND_CTL_ADDSIGNED |
+			     RADEON_CLAMP_TX);
+	    RADEON_COLOR_ARG( 0, A );
+	    RADEON_COLOR_ARG( 1, C );
+	    break;
+	 case GL_SUBTRACT:
+	    color_combine = (RADEON_COLOR_ARG_B_ZERO |
+			     RADEON_COMP_ARG_B |
+			     RADEON_BLEND_CTL_SUBTRACT |
+			     RADEON_CLAMP_TX);
+	    RADEON_COLOR_ARG( 0, A );
+	    RADEON_COLOR_ARG( 1, C );
+	    break;
+	 case GL_INTERPOLATE:
+	    color_combine = (RADEON_BLEND_CTL_BLEND |
+			     RADEON_CLAMP_TX);
+	    RADEON_COLOR_ARG( 0, B );
+	    RADEON_COLOR_ARG( 1, A );
+	    RADEON_COLOR_ARG( 2, C );
+	    break;
+
+	 case GL_DOT3_RGB:
+	 case GL_DOT3_RGBA:
+	    if ( texUnit->CombineScaleShiftRGB 
+		 != (RADEON_SCALE_1X >> RADEON_SCALE_SHIFT) )
+	    {
+	       return GL_FALSE;
+	    }
+	    /* FALLTHROUGH */
+
+	 case GL_DOT3_RGB_EXT:
+	 case GL_DOT3_RGBA_EXT:
+	    color_combine = (RADEON_COLOR_ARG_C_ZERO |
+			     RADEON_BLEND_CTL_DOT3 |
+			     RADEON_CLAMP_TX);
+	    RADEON_COLOR_ARG( 0, A );
+	    RADEON_COLOR_ARG( 1, B );
+	    break;
+	 default:
+	    return GL_FALSE;
+	 }
+
+	 switch ( texUnit->CombineModeA ) {
+	 case GL_REPLACE:
+	    alpha_combine = (RADEON_ALPHA_ARG_A_ZERO |
+			     RADEON_ALPHA_ARG_B_ZERO |
+			     RADEON_BLEND_CTL_ADD |
+			     RADEON_CLAMP_TX);
+	    RADEON_ALPHA_ARG( 0, C );
+	    break;
+	 case GL_MODULATE:
+	    alpha_combine = (RADEON_ALPHA_ARG_C_ZERO |
+			     RADEON_BLEND_CTL_ADD |
+			     RADEON_CLAMP_TX);
+	    RADEON_ALPHA_ARG( 0, A );
+	    RADEON_ALPHA_ARG( 1, B );
+	    break;
+	 case GL_ADD:
+	    alpha_combine = (RADEON_ALPHA_ARG_B_ZERO |
+			     RADEON_COMP_ARG_B |
+			     RADEON_BLEND_CTL_ADD |
+			     RADEON_CLAMP_TX);
+	    RADEON_ALPHA_ARG( 0, A );
+	    RADEON_ALPHA_ARG( 1, C );
+	    break;
+	 case GL_ADD_SIGNED:
+	    alpha_combine = (RADEON_ALPHA_ARG_B_ZERO |
+			     RADEON_COMP_ARG_B |
+			     RADEON_BLEND_CTL_ADDSIGNED |
+			     RADEON_CLAMP_TX);
+	    RADEON_ALPHA_ARG( 0, A );
+	    RADEON_ALPHA_ARG( 1, C );
+	    break;
+	 case GL_SUBTRACT:
+	    alpha_combine = (RADEON_COLOR_ARG_B_ZERO |
+			     RADEON_COMP_ARG_B |
+			     RADEON_BLEND_CTL_SUBTRACT |
+			     RADEON_CLAMP_TX);
+	    RADEON_ALPHA_ARG( 0, A );
+	    RADEON_ALPHA_ARG( 1, C );
+	    break;
+	 case GL_INTERPOLATE:
+	    alpha_combine = (RADEON_BLEND_CTL_BLEND |
+			     RADEON_CLAMP_TX);
+	    RADEON_ALPHA_ARG( 0, B );
+	    RADEON_ALPHA_ARG( 1, A );
+	    RADEON_ALPHA_ARG( 2, C );
+	    break;
+	 default:
+	    return GL_FALSE;
+	 }
+
+	 if ( (texUnit->CombineModeRGB == GL_DOT3_RGB_EXT)
+	      || (texUnit->CombineModeRGB == GL_DOT3_RGB_ARB) ) {
+	    alpha_combine |= RADEON_DOT_ALPHA_DONT_REPLICATE;
+	 }
+
+	 /* Step 3:
+	  * Apply the scale factor.  The EXT version of the DOT3 extension does
+	  * not support the scale factor, but the ARB version (and the version in
+	  * OpenGL 1.3) does.  The catch is that the Radeon only supports a 1X
+	  * multiplier in hardware w/the ARB version.
+	  */
+	 if ( texUnit->CombineModeRGB != GL_DOT3_RGB_EXT &&
+	      texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT &&
+	      texUnit->CombineModeRGB != GL_DOT3_RGB &&
+	      texUnit->CombineModeRGB != GL_DOT3_RGBA ) {
+	    color_combine |= (texUnit->CombineScaleShiftRGB << RADEON_SCALE_SHIFT);
+	    alpha_combine |= (texUnit->CombineScaleShiftA << RADEON_SCALE_SHIFT);
+	 }
+	 else
 	 {
-	     return GL_FALSE;
+	    color_combine |= RADEON_SCALE_4X;
+	    alpha_combine |= RADEON_SCALE_4X;
 	 }
-	 /* FALLTHROUGH */
 
-      case GL_DOT3_RGB_EXT:
-      case GL_DOT3_RGBA_EXT:
-	 color_combine = (RADEON_COLOR_ARG_C_ZERO |
-			  RADEON_BLEND_CTL_DOT3 |
-			  RADEON_CLAMP_TX);
-	 RADEON_COLOR_ARG( 0, A );
-	 RADEON_COLOR_ARG( 1, B );
+	 /* All done!
+	  */
 	 break;
+
       default:
 	 return GL_FALSE;
       }
-
-      switch ( texUnit->CombineModeA ) {
-      case GL_REPLACE:
-	 alpha_combine = (RADEON_ALPHA_ARG_A_ZERO |
-			  RADEON_ALPHA_ARG_B_ZERO |
-			  RADEON_BLEND_CTL_ADD |
-			  RADEON_CLAMP_TX);
-	 RADEON_ALPHA_ARG( 0, C );
-	 break;
-      case GL_MODULATE:
-	 alpha_combine = (RADEON_ALPHA_ARG_C_ZERO |
-			  RADEON_BLEND_CTL_ADD |
-			  RADEON_CLAMP_TX);
-	 RADEON_ALPHA_ARG( 0, A );
-	 RADEON_ALPHA_ARG( 1, B );
-	 break;
-      case GL_ADD:
-	 alpha_combine = (RADEON_ALPHA_ARG_B_ZERO |
-			  RADEON_COMP_ARG_B |
-			  RADEON_BLEND_CTL_ADD |
-			  RADEON_CLAMP_TX);
-	 RADEON_ALPHA_ARG( 0, A );
-	 RADEON_ALPHA_ARG( 1, C );
-	 break;
-      case GL_ADD_SIGNED:
-	 alpha_combine = (RADEON_ALPHA_ARG_B_ZERO |
-			  RADEON_COMP_ARG_B |
-			  RADEON_BLEND_CTL_ADDSIGNED |
-			  RADEON_CLAMP_TX);
-	 RADEON_ALPHA_ARG( 0, A );
-	 RADEON_ALPHA_ARG( 1, C );
-	 break;
-      case GL_SUBTRACT:
-	 alpha_combine = (RADEON_COLOR_ARG_B_ZERO |
-			  RADEON_COMP_ARG_B |
-			  RADEON_BLEND_CTL_SUBTRACT |
-			  RADEON_CLAMP_TX);
-	 RADEON_ALPHA_ARG( 0, A );
-	 RADEON_ALPHA_ARG( 1, C );
-	 break;
-      case GL_INTERPOLATE:
-	 alpha_combine = (RADEON_BLEND_CTL_BLEND |
-			  RADEON_CLAMP_TX);
-	 RADEON_ALPHA_ARG( 0, B );
-	 RADEON_ALPHA_ARG( 1, A );
-	 RADEON_ALPHA_ARG( 2, C );
-	 break;
-      default:
-	 return GL_FALSE;
-      }
-
-      if ( (texUnit->CombineModeRGB == GL_DOT3_RGB_EXT)
-	   || (texUnit->CombineModeRGB == GL_DOT3_RGB_ARB) ) {
-	 alpha_combine |= RADEON_DOT_ALPHA_DONT_REPLICATE;
-      }
-
-      /* Step 3:
-       * Apply the scale factor.  The EXT version of the DOT3 extension does
-       * not support the scale factor, but the ARB version (and the version in
-       * OpenGL 1.3) does.  The catch is that the Radeon only supports a 1X
-       * multiplier in hardware w/the ARB version.
-       */
-      if ( texUnit->CombineModeRGB != GL_DOT3_RGB_EXT &&
-	   texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT &&
-	   texUnit->CombineModeRGB != GL_DOT3_RGB &&
-	   texUnit->CombineModeRGB != GL_DOT3_RGBA ) {
-	 color_combine |= (texUnit->CombineScaleShiftRGB << RADEON_SCALE_SHIFT);
-	 alpha_combine |= (texUnit->CombineScaleShiftA << RADEON_SCALE_SHIFT);
-      }
-      else
-      {
-	 color_combine |= RADEON_SCALE_4X;
-	 alpha_combine |= RADEON_SCALE_4X;
-      }
-
-      /* All done!
-       */
-      break;
-
-   default:
-      return GL_FALSE;
    }
 
    if ( rmesa->hw.tex[unit].cmd[TEX_PP_TXCBLEND] != color_combine ||
@@ -1138,8 +1156,8 @@ static void import_tex_obj_state( radeonContextPtr rmesa,
    GLuint *cmd = RADEON_DB_STATE( tex[unit] );
 
    cmd[TEX_PP_TXFILTER] &= ~TEXOBJ_TXFILTER_MASK;
-   cmd[TEX_PP_TXFORMAT] &= ~TEXOBJ_TXFORMAT_MASK;
    cmd[TEX_PP_TXFILTER] |= texobj->pp_txfilter & TEXOBJ_TXFILTER_MASK;
+   cmd[TEX_PP_TXFORMAT] &= ~TEXOBJ_TXFORMAT_MASK;
    cmd[TEX_PP_TXFORMAT] |= texobj->pp_txformat & TEXOBJ_TXFORMAT_MASK;
    cmd[TEX_PP_TXOFFSET] = texobj->pp_txoffset;
    cmd[TEX_PP_BORDER_COLOR] = texobj->pp_border_color;
@@ -1189,10 +1207,6 @@ static GLboolean radeon_validate_texgen( GLcontext *ctx, GLuint unit )
    rmesa->TexGenEnabled &= ~(RADEON_TEXMAT_0_ENABLE<<unit);
    rmesa->TexGenEnabled &= ~(RADEON_TEXGEN_INPUT_MASK<<inputshift);
    rmesa->TexGenNeedNormals[unit] = 0;
-
-   if (0)
-   fprintf(stderr, "%s unit %d cleared texgenEnabled %x\n", __FUNCTION__,
-	   unit, rmesa->TexGenEnabled);
 
    if ((texUnit->TexGenEnabled & (S_BIT|T_BIT)) == 0) {
       /* Disabled, no fallback:
@@ -1255,119 +1269,28 @@ static GLboolean radeon_validate_texgen( GLcontext *ctx, GLuint unit )
       rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;
    }
 
-/*     fprintf(stderr, "%s unit %d texgenEnabled %x\n", __FUNCTION__, */
-/*  	   unit, rmesa->TexGenEnabled); */
    return GL_TRUE;
 }
 
 
-
-
-static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
+static void disable_tex( GLcontext *ctx, int unit )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
-   if ( texUnit->_ReallyEnabled & (TEXTURE0_1D|TEXTURE0_2D) ) {
-      struct gl_texture_object *tObj = texUnit->_Current;
-      radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
-      GLenum format;
-
-
-      /* Fallback if there's a texture border */
-      if ( tObj->Image[tObj->BaseLevel]->Border > 0 )
-         return GL_FALSE;
-
-      /* Upload teximages (not pipelined)
-       */
-      if ( t->base.dirty_images ) {
-	 RADEON_FIREVERTICES( rmesa );
-	 radeonSetTexImages( rmesa, tObj );
-	 /* Fallback if we can't upload:
-	  */
-	 if ( !t->base.memBlock ) 
-	    return GL_FALSE;
-      }
-
-      /* Update state if this is a different texture object to last
-       * time.
-       */
-      if ( rmesa->state.texture.unit[unit].texobj != t ) {
-	 if ( rmesa->state.texture.unit[unit].texobj != NULL ) {
-	    /* The old texture is no longer bound to this texture unit.
-	     * Mark it as such.
-	     */
-
-	    rmesa->state.texture.unit[unit].texobj->base.bound &= 
-		 ~(1UL << unit);
-	 }
-
-	 rmesa->state.texture.unit[unit].texobj = t;
-	 t->base.bound |= (1UL << unit);
-	 t->dirty_state |= 1<<unit;
-	 driUpdateTextureLRU( (driTextureObject *) t ); /* XXX: should be locked! */
-      }
-
-
-      /* Newly enabled?
-       */
-      if ( !(rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (RADEON_TEX_0_ENABLE<<unit))) {
-	 RADEON_STATECHANGE( rmesa, ctx );
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= 
-	    (RADEON_TEX_0_ENABLE | RADEON_TEX_BLEND_0_ENABLE) << unit;
-
-	 RADEON_STATECHANGE( rmesa, tcl );
-
-	 if (unit == 0) 
-	    rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_ST0;
-	 else 
-	    rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_ST1;
-
-	 rmesa->recheck_texgen[unit] = GL_TRUE;
-      }
-
-      if (t->dirty_state & (1<<unit)) {
-	 import_tex_obj_state( rmesa, unit, t );
-      }
-      
-      if (rmesa->recheck_texgen[unit]) {
-	 GLboolean fallback = !radeon_validate_texgen( ctx, unit );
-	 TCL_FALLBACK( ctx, (RADEON_TCL_FALLBACK_TEXGEN_0<<unit), fallback);
-	 rmesa->recheck_texgen[unit] = 0;
-	 rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;
-      }
-
-      format = tObj->Image[tObj->BaseLevel]->Format;
-      if ( rmesa->state.texture.unit[unit].format != format ||
-	   rmesa->state.texture.unit[unit].envMode != texUnit->EnvMode ) {
-	 rmesa->state.texture.unit[unit].format = format;
-	 rmesa->state.texture.unit[unit].envMode = texUnit->EnvMode;
-	 if ( ! radeonUpdateTextureEnv( ctx, unit ) ) {
-	    return GL_FALSE;
-	 }
-      }
-   }
-   else if ( texUnit->_ReallyEnabled ) {
-      /* 3d textures, etc:
-       */
-      return GL_FALSE;
-   }
-   else if (rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (RADEON_TEX_0_ENABLE<<unit)) {
+   if (rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (RADEON_TEX_0_ENABLE<<unit)) {
       /* Texture unit disabled */
       if ( rmesa->state.texture.unit[unit].texobj != NULL ) {
-	  /* The old texture is no longer bound to this texture unit.
-	   * Mark it as such.
-	   */
+	 /* The old texture is no longer bound to this texture unit.
+	  * Mark it as such.
+	  */
 
-	  rmesa->state.texture.unit[unit].texobj->base.bound &= ~(1UL << unit);
-	  rmesa->state.texture.unit[unit].texobj = NULL;
+	 rmesa->state.texture.unit[unit].texobj->base.bound &= ~(1UL << unit);
+	 rmesa->state.texture.unit[unit].texobj = NULL;
       }
 
       RADEON_STATECHANGE( rmesa, ctx );
       rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= 
-	 ~((RADEON_TEX_0_ENABLE | RADEON_TEX_BLEND_0_ENABLE) << unit);
+	  ~((RADEON_TEX_0_ENABLE | RADEON_TEX_BLEND_0_ENABLE) << unit);
 
       RADEON_STATECHANGE( rmesa, tcl );
       switch (unit) {
@@ -1400,7 +1323,7 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
 	 rmesa->TexGenEnabled &= ~(RADEON_TEXGEN_INPUT_MASK<<inputshift);
 	 rmesa->TexGenNeedNormals[unit] = 0;
 	 rmesa->TexGenEnabled |= 
-	    (RADEON_TEXGEN_INPUT_TEXCOORD_0+unit) << inputshift;
+	     (RADEON_TEXGEN_INPUT_TEXCOORD_0+unit) << inputshift;
 
 	 if (tmp != rmesa->TexGenEnabled) {
 	    rmesa->recheck_texgen[unit] = GL_TRUE;
@@ -1408,8 +1331,119 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
 	 }
       }
    }
+}
+
+static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   struct gl_texture_object *tObj = texUnit->_Current;
+   radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
+
+   /* Need to load the 2d images associated with this unit.
+    */
+   if ( t->base.dirty_images ) {
+      RADEON_FIREVERTICES( rmesa );
+      radeonSetTexImages( rmesa, tObj, GL_TEXTURE_2D );
+      if ( !t->base.memBlock ) 
+	  return GL_FALSE;
+   }
 
    return GL_TRUE;
+}
+
+
+static GLboolean update_tex_common( GLcontext *ctx, int unit )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   struct gl_texture_object *tObj = texUnit->_Current;
+   radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
+   GLenum format;
+
+
+   /* Fallback if there's a texture border */
+   if ( tObj->Image[tObj->BaseLevel]->Border > 0 )
+       return GL_FALSE;
+
+   /* Update state if this is a different texture object to last
+    * time.
+    */
+   if ( rmesa->state.texture.unit[unit].texobj != t ) {
+      if ( rmesa->state.texture.unit[unit].texobj != NULL ) {
+	 /* The old texture is no longer bound to this texture unit.
+	  * Mark it as such.
+	  */
+
+	 rmesa->state.texture.unit[unit].texobj->base.bound &= 
+	     ~(1UL << unit);
+      }
+
+      rmesa->state.texture.unit[unit].texobj = t;
+      t->base.bound |= (1UL << unit);
+      t->dirty_state |= 1<<unit;
+      driUpdateTextureLRU( (driTextureObject *) t ); /* XXX: should be locked! */
+   }
+
+
+   /* Newly enabled?
+    */
+   if ( !(rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (RADEON_TEX_0_ENABLE<<unit))) {
+      RADEON_STATECHANGE( rmesa, ctx );
+      rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= 
+	  (RADEON_TEX_0_ENABLE | RADEON_TEX_BLEND_0_ENABLE) << unit;
+
+      RADEON_STATECHANGE( rmesa, tcl );
+
+      if (unit == 0)
+	  rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_ST0;
+      else 
+	  rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_ST1;
+
+      rmesa->recheck_texgen[unit] = GL_TRUE;
+   }
+
+   if (t->dirty_state & (1<<unit)) {
+      import_tex_obj_state( rmesa, unit, t );
+   }
+
+   if (rmesa->recheck_texgen[unit]) {
+      GLboolean fallback = !radeon_validate_texgen( ctx, unit );
+      TCL_FALLBACK( ctx, (RADEON_TCL_FALLBACK_TEXGEN_0<<unit), fallback);
+      rmesa->recheck_texgen[unit] = 0;
+      rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;
+   }
+
+   format = tObj->Image[tObj->BaseLevel]->Format;
+   if ( rmesa->state.texture.unit[unit].format != format ||
+	rmesa->state.texture.unit[unit].envMode != texUnit->EnvMode ) {
+      rmesa->state.texture.unit[unit].format = format;
+      rmesa->state.texture.unit[unit].envMode = texUnit->EnvMode;
+      if ( ! radeonUpdateTextureEnv( ctx, unit ) ) {
+	 return GL_FALSE;
+      }
+   }
+
+   return GL_TRUE;
+}
+
+
+
+static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
+{
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+
+   if ( texUnit->_ReallyEnabled & (TEXTURE0_1D|TEXTURE0_2D) ) {
+      return (enable_tex_2d( ctx, unit ) &&
+	      update_tex_common( ctx, unit ));
+   }
+   else if ( texUnit->_ReallyEnabled ) {
+      return GL_FALSE;
+   }
+   else {
+      disable_tex( ctx, unit );
+      return GL_TRUE;
+   }
 }
 
 void radeonUpdateTextureState( GLcontext *ctx )

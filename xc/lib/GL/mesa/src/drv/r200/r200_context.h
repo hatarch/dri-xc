@@ -1,5 +1,6 @@
 /* $XFree86$ */
-/*
+/**************************************************************************
+
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
 The Weather Channel (TM) funded Tungsten Graphics to develop the
@@ -25,7 +26,8 @@ IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*/
+
+**************************************************************************/
 
 /*
  * Authors:
@@ -41,6 +43,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri_util.h"
 #include "xf86drm.h"
 #include "radeon_common.h"
+#include "texmem.h"
 
 #include "macros.h"
 #include "mtypes.h"
@@ -127,17 +130,10 @@ typedef struct r200_tex_obj r200TexObj, *r200TexObjPtr;
 /* Texture object in locally shared texture space.
  */
 struct r200_tex_obj {
-   r200TexObjPtr next, prev;
+   driTextureObject   base;
 
-   struct gl_texture_object *tObj;	/* Mesa texture object */
-
-   PMemBlock memBlock;			/* Memory block containing texture */
    GLuint bufAddr;			/* Offset to start of locally
 					   shared texture block */
-
-   GLuint dirty_images;			/* Flags for whether or not
-					   images need to be uploaded to
-					   local or AGP texture space */
 
    GLuint dirty_state;		        /* Flags (1 per texunit) for
 					   whether or not this texobj
@@ -146,12 +142,7 @@ struct r200_tex_obj {
 					   brought into the
 					   texunit. */
 
-   GLint heap;				/* Texture heap currently stored in */
-
    drmRadeonTexImage image[RADEON_MAX_TEXTURE_LEVELS];
-
-   GLint totalSize;			/* Total size of the texture
-					   including all mipmap levels */
 
    GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
@@ -194,8 +185,8 @@ struct r200_state_atom {
 
 
 /* Trying to keep these relatively short as the variables are becoming
- * extravagently long.  Drop the R200_ off the front of everything -
- * I think we know we're in the r200 driver by now, and keep the
+ * extravagently long.  Drop the driver name prefix off the front of
+ * everything - I think we know which driver we're in by now, and keep the
  * prefix to 3 letters unless absolutely impossible.  
  */
 
@@ -516,16 +507,6 @@ struct r200_state {
    struct r200_texture_state texture;
 };
 
-struct r200_texture {
-   r200TexObj objects[R200_NR_TEX_HEAPS];
-   r200TexObj swapped;
-
-   memHeap_t *heap[R200_NR_TEX_HEAPS];
-   GLint age[R200_NR_TEX_HEAPS];
-
-   GLint numHeaps;
-};
-
 /* Need refcounting on dma buffers:
  */
 struct r200_dma_buffer {
@@ -742,7 +723,7 @@ struct r200_prim {
 struct r200_vbinfo {
    GLenum *prim;		/* &ctx->Driver.CurrentExecPrimitive */
    GLuint primflags;
-   GLboolean enabled;		/* R200_NO_VTXFMT//R200_NO_TCL env vars */
+   GLboolean enabled;		/* *_NO_VTXFMT / *_NO_TCL env vars */
    GLboolean installed;
    GLboolean fell_back;
    GLboolean recheck;
@@ -774,7 +755,9 @@ struct r200_context {
 
    /* Texture object bookkeeping
     */
-   struct r200_texture texture;
+   unsigned              nr_heaps;
+   driTexHeap          * texture_heaps[ R200_NR_TEX_HEAPS ];
+   driTextureObject      swapped;
 
 
    /* Rasterization and vertex state:

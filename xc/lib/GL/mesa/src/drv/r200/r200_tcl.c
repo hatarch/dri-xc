@@ -1,5 +1,6 @@
 /* $XFree86$ */
-/*
+/**************************************************************************
+
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
 The Weather Channel (TM) funded Tungsten Graphics to develop the
@@ -25,7 +26,8 @@ IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*/
+
+**************************************************************************/
 
 /*
  * Authors:
@@ -280,9 +282,6 @@ static GLboolean r200_run_tcl_render( GLcontext *ctx,
    if (rmesa->TclFallback)
       return GL_TRUE;	/* fallback to software t&l */
 
-   if (R200_DEBUG & DEBUG_PRIMS)
-      fprintf(stderr, "%s\n", __FUNCTION__);
-
    if (VB->Count == 0)
       return GL_FALSE;
 
@@ -326,13 +325,6 @@ static void r200_check_tcl_render( GLcontext *ctx,
     */
    if (rmesa->NewGLState)
       r200ValidateState( ctx );
-
-   if (0)
-      fprintf(stderr, "%s: RE %d TGE %d NN %d\n",
-	   __FUNCTION__,
-	   ctx->Texture.Unit[0]._ReallyEnabled,
-	   ctx->Texture.Unit[0].TexGenEnabled,
-	   rmesa->TexGenNeedNormals[0]);
 
    if (ctx->RenderMode == GL_RENDER) {
       /* Make all this event-driven:

@@ -1,5 +1,6 @@
 /* $XFree86$ */
-/*
+/**************************************************************************
+
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
 The Weather Channel (TM) funded Tungsten Graphics to develop the
@@ -25,7 +26,8 @@ IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*/
+
+**************************************************************************/
 
 /*
  * Authors:
@@ -41,6 +43,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "mem.h"
 #include "context.h"
+#include "utils.h"
 
 #if 1
 /* Including xf86PciInfo.h introduces a bunch of errors...
@@ -54,7 +57,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define PCI_CHIP_R200_LW	0x4C57 
 #define PCI_CHIP_R200_LY	0x4C59
 #define PCI_CHIP_R200_LZ	0x4C5A
-#define PCI_CHIP_RV200_QW	0x5157 
+#define PCI_CHIP_RV200_QW	0x5157 /* Radeon 7500 - not an R200 at all */
 #endif
 
 static r200ScreenPtr __r200Screen;
@@ -64,56 +67,22 @@ static r200ScreenPtr __r200Screen;
 static r200ScreenPtr 
 r200CreateScreen( __DRIscreenPrivate *sPriv )
 {
-   r200ScreenPtr r200Screen;
-   RADEONDRIPtr r200DRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
+   r200ScreenPtr screen;
+   RADEONDRIPtr dri_priv = (RADEONDRIPtr)sPriv->pDevPriv;
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
-
-   /* Check the DRI version */
-   {
-      int major, minor, patch;
-      if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
-         if ( major != 4 || minor < 0 ) {
-            __driUtilMessage( "R200 DRI driver expected DRI version 4.0.x "
-			      "but got version %d.%d.%d",
-			      major, minor, patch );
-            return NULL;
-         }
-      }
-   }
-
-   /* Check that the DDX driver version is compatible */
-   if ( sPriv->ddxMajor != 4 ||
-	sPriv->ddxMinor < 0 ) {
-      __driUtilMessage( "R200 DRI driver expected DDX driver version 4.0.x "
-			"but got version %d.%d.%d", 
-			sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
+   if ( ! driCheckDriDdxDrmVersions( sPriv, "R200", 4, 0, 4, 0, 1, 5 ) )
       return NULL;
-   }
-
-   /* Check that the DRM driver version is compatible 
-    *    -- R200 support added at 1.5.0.
-    */
-   if ( sPriv->drmMajor != 1 ||
-	sPriv->drmMinor < 5) {
-      __driUtilMessage( "R200 DRI driver expected DRM driver version 1.5.x "
-			"but got version %d.%d.%d", 
-			sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
-      return NULL;
-   }
-
-
 
    /* Allocate the private area */
-   r200Screen = (r200ScreenPtr) CALLOC( sizeof(*r200Screen) );
-   if ( !r200Screen ) {
-      __driUtilMessage("%s: CALLOC r200Screen struct failed",
+   screen = (r200ScreenPtr) CALLOC( sizeof(*screen) );
+   if ( !screen ) {
+      __driUtilMessage("%s: Could not allocate memory for screen structure",
 		       __FUNCTION__);
       return NULL;
    }
 
 
-   switch ( r200DRIPriv->deviceID ) {
+   switch ( dri_priv->deviceID ) {
    case PCI_CHIP_R200_QD:
    case PCI_CHIP_R200_QE:
    case PCI_CHIP_R200_QF:
@@ -125,10 +94,10 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
    case PCI_CHIP_R200_LY:
    case PCI_CHIP_R200_LZ:
       __driUtilMessage("r200CreateScreen(): Device isn't an r200!\n");
-      FREE( r200Screen );
+      FREE( screen );
       return NULL;      
    default:
-      r200Screen->chipset = R200_CHIPSET_R200;
+      screen->chipset = R200_CHIPSET_R200;
       break;
    }
 
@@ -136,137 +105,136 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
    /* This is first since which regions we map depends on whether or
     * not we are using a PCI card.
     */
-   r200Screen->IsPCI = r200DRIPriv->IsPCI;
+   screen->IsPCI = dri_priv->IsPCI;
 
    {
       int ret;
       drmRadeonGetParam gp;
 
       gp.param = RADEON_PARAM_AGP_BUFFER_OFFSET;
-      gp.value = &r200Screen->agp_buffer_offset;
+      gp.value = &screen->agp_buffer_offset;
 
       ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				 &gp, sizeof(gp));
       if (ret) {
-	 fprintf(stderr, "drmR200GetParam: %d\n", ret);
+	 fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
 	 return NULL;
       }
 
-      r200Screen->agp_texture_offset = 
-	 r200Screen->agp_buffer_offset + 2*1024*1024;
+      screen->agp_texture_offset = 
+	 screen->agp_buffer_offset + 2*1024*1024;
 
 
       if (sPriv->drmMinor >= 6) {
 	 gp.param = RADEON_PARAM_AGP_BASE;
-	 gp.value = &r200Screen->agp_base;
+	 gp.value = &screen->agp_base;
 
 	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				    &gp, sizeof(gp));
 	 if (ret) {
-	    fprintf(stderr, "drmR200GetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
+	    fprintf(stderr, "drmR200GetParam (RADEON_PARAM_AGP_BASE): %d\n", ret);
 	    return NULL;
 	 }
       }
 
       if (sPriv->drmMinor >= 6) {
 	 gp.param = RADEON_PARAM_IRQ_NR;
-	 gp.value = &r200Screen->irq;
+	 gp.value = &screen->irq;
 
 	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				    &gp, sizeof(gp));
 	 if (ret) {
-	    fprintf(stderr, "drmR200GetParam (RADEON_PARAM_IRQ_NR): %d\n", ret);
+	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ_NR): %d\n", ret);
 	    return NULL;
 	 }
       }
 
    }
 
-   r200Screen->mmio.handle = r200DRIPriv->registerHandle;
-   r200Screen->mmio.size   = r200DRIPriv->registerSize;
+   screen->mmio.handle = dri_priv->registerHandle;
+   screen->mmio.size   = dri_priv->registerSize;
    if ( drmMap( sPriv->fd,
-		r200Screen->mmio.handle,
-		r200Screen->mmio.size,
-		&r200Screen->mmio.map ) ) {
-      FREE( r200Screen );
-      __driUtilMessage("r200CreateScreen(): drmMap failed\n");
+		screen->mmio.handle,
+		screen->mmio.size,
+		&screen->mmio.map ) ) {
+      FREE( screen );
+      __driUtilMessage("%s: drmMap failed\n", __FUNCTION__ );
       return NULL;
    }
 
-   r200Screen->status.handle = r200DRIPriv->statusHandle;
-   r200Screen->status.size   = r200DRIPriv->statusSize;
+   screen->status.handle = dri_priv->statusHandle;
+   screen->status.size   = dri_priv->statusSize;
    if ( drmMap( sPriv->fd,
-		r200Screen->status.handle,
-		r200Screen->status.size,
-		&r200Screen->status.map ) ) {
-      drmUnmap( r200Screen->mmio.map, r200Screen->mmio.size );
-      FREE( r200Screen );
-      __driUtilMessage("r200CreateScreen(): drmMap (2) failed\n");
+		screen->status.handle,
+		screen->status.size,
+		&screen->status.map ) ) {
+      drmUnmap( screen->mmio.map, screen->mmio.size );
+      FREE( screen );
+      __driUtilMessage("%s: drmMap (2) failed\n", __FUNCTION__ );
       return NULL;
    }
-   r200Screen->scratch = (__volatile__ CARD32 *)
-      ((GLubyte *)r200Screen->status.map + RADEON_SCRATCH_REG_OFFSET);
+   screen->scratch = (__volatile__ CARD32 *)
+      ((GLubyte *)screen->status.map + RADEON_SCRATCH_REG_OFFSET);
 
-   r200Screen->buffers = drmMapBufs( sPriv->fd );
-   if ( !r200Screen->buffers ) {
-      drmUnmap( r200Screen->status.map, r200Screen->status.size );
-      drmUnmap( r200Screen->mmio.map, r200Screen->mmio.size );
-      FREE( r200Screen );
-      __driUtilMessage("r200CreateScreen(): drmMapBufs failed\n");
+   screen->buffers = drmMapBufs( sPriv->fd );
+   if ( !screen->buffers ) {
+      drmUnmap( screen->status.map, screen->status.size );
+      drmUnmap( screen->mmio.map, screen->mmio.size );
+      FREE( screen );
+      __driUtilMessage("%s: drmMapBufs failed\n", __FUNCTION__ );
       return NULL;
    }
 
-   if ( !r200Screen->IsPCI ) {
-      r200Screen->agpTextures.handle = r200DRIPriv->agpTexHandle;
-      r200Screen->agpTextures.size   = r200DRIPriv->agpTexMapSize;
+   if ( !screen->IsPCI ) {
+      screen->agpTextures.handle = dri_priv->agpTexHandle;
+      screen->agpTextures.size   = dri_priv->agpTexMapSize;
       if ( drmMap( sPriv->fd,
-		   r200Screen->agpTextures.handle,
-		   r200Screen->agpTextures.size,
-		   (drmAddressPtr)&r200Screen->agpTextures.map ) ) {
-	 drmUnmapBufs( r200Screen->buffers );
-	 drmUnmap( r200Screen->status.map, r200Screen->status.size );
-	 drmUnmap( r200Screen->mmio.map, r200Screen->mmio.size );
-	 FREE( r200Screen );
-         __driUtilMessage("r200CreateScreen(): IsPCI failed\n");
+		   screen->agpTextures.handle,
+		   screen->agpTextures.size,
+		   (drmAddressPtr)&screen->agpTextures.map ) ) {
+	 drmUnmapBufs( screen->buffers );
+	 drmUnmap( screen->status.map, screen->status.size );
+	 drmUnmap( screen->mmio.map, screen->mmio.size );
+	 FREE( screen );
+         __driUtilMessage("%s: IsPCI failed\n", __FUNCTION__);
 	 return NULL;
       }
    }
 
 
 
-   r200Screen->cpp = r200DRIPriv->bpp / 8;
-   r200Screen->AGPMode = r200DRIPriv->AGPMode;
+   screen->cpp = dri_priv->bpp / 8;
+   screen->AGPMode = dri_priv->AGPMode;
 
-   r200Screen->frontOffset	= r200DRIPriv->frontOffset;
-   r200Screen->frontPitch	= r200DRIPriv->frontPitch;
-   r200Screen->backOffset	= r200DRIPriv->backOffset;
-   r200Screen->backPitch	= r200DRIPriv->backPitch;
-   r200Screen->depthOffset	= r200DRIPriv->depthOffset;
-   r200Screen->depthPitch	= r200DRIPriv->depthPitch;
+   screen->frontOffset	= dri_priv->frontOffset;
+   screen->frontPitch	= dri_priv->frontPitch;
+   screen->backOffset	= dri_priv->backOffset;
+   screen->backPitch	= dri_priv->backPitch;
+   screen->depthOffset	= dri_priv->depthOffset;
+   screen->depthPitch	= dri_priv->depthPitch;
 
-   r200Screen->texOffset[RADEON_CARD_HEAP] = r200DRIPriv->textureOffset;
-   r200Screen->texSize[RADEON_CARD_HEAP] = r200DRIPriv->textureSize;
-   r200Screen->logTexGranularity[RADEON_CARD_HEAP] =
-      r200DRIPriv->log2TexGran;
+   screen->texOffset[RADEON_CARD_HEAP] = dri_priv->textureOffset;
+   screen->texSize[RADEON_CARD_HEAP] = dri_priv->textureSize;
+   screen->logTexGranularity[RADEON_CARD_HEAP] =
+      dri_priv->log2TexGran;
 
-   if ( r200Screen->IsPCI ) {
-      r200Screen->numTexHeaps = RADEON_NR_TEX_HEAPS - 1;
-      r200Screen->texOffset[RADEON_AGP_HEAP] = 0;
-      r200Screen->texSize[RADEON_AGP_HEAP] = 0;
-      r200Screen->logTexGranularity[RADEON_AGP_HEAP] = 0;
+   if ( screen->IsPCI ) {
+      screen->numTexHeaps = RADEON_NR_TEX_HEAPS - 1;
+      screen->texOffset[RADEON_AGP_HEAP] = 0;
+      screen->texSize[RADEON_AGP_HEAP] = 0;
+      screen->logTexGranularity[RADEON_AGP_HEAP] = 0;
    } else {
-      r200Screen->numTexHeaps = RADEON_NR_TEX_HEAPS;
-      r200Screen->texOffset[RADEON_AGP_HEAP] =
-	 r200DRIPriv->agpTexOffset + R200_AGP_TEX_OFFSET;
-      r200Screen->texSize[RADEON_AGP_HEAP] = r200DRIPriv->agpTexMapSize;
-      r200Screen->logTexGranularity[RADEON_AGP_HEAP] =
-	 r200DRIPriv->log2AGPTexGran;
+      screen->numTexHeaps = RADEON_NR_TEX_HEAPS;
+      screen->texOffset[RADEON_AGP_HEAP] =
+	 dri_priv->agpTexOffset + R200_AGP_TEX_OFFSET;
+      screen->texSize[RADEON_AGP_HEAP] = dri_priv->agpTexMapSize;
+      screen->logTexGranularity[RADEON_AGP_HEAP] =
+	 dri_priv->log2AGPTexGran;
    }
 
-
-   r200Screen->driScreen = sPriv;
-   r200Screen->sarea_priv_offset = r200DRIPriv->sarea_priv_offset;
-   return r200Screen;
+   screen->driScreen = sPriv;
+   screen->sarea_priv_offset = dri_priv->sarea_priv_offset;
+   return screen;
 }
 
 /* Destroy the device specific screen private data struct.
@@ -274,20 +242,20 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 static void 
 r200DestroyScreen( __DRIscreenPrivate *sPriv )
 {
-   r200ScreenPtr r200Screen = (r200ScreenPtr)sPriv->private;
+   r200ScreenPtr screen = (r200ScreenPtr)sPriv->private;
 
-   if (!r200Screen)
+   if (!screen)
       return;
 
-   if ( !r200Screen->IsPCI ) {
-      drmUnmap( r200Screen->agpTextures.map,
-		r200Screen->agpTextures.size );
+   if ( !screen->IsPCI ) {
+      drmUnmap( screen->agpTextures.map,
+		screen->agpTextures.size );
    }
-   drmUnmapBufs( r200Screen->buffers );
-   drmUnmap( r200Screen->status.map, r200Screen->status.size );
-   drmUnmap( r200Screen->mmio.map, r200Screen->mmio.size );
+   drmUnmapBufs( screen->buffers );
+   drmUnmap( screen->status.map, screen->status.size );
+   drmUnmap( screen->mmio.map, screen->mmio.size );
 
-   FREE( r200Screen );
+   FREE( screen );
    sPriv->private = NULL;
 }
 

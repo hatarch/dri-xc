@@ -53,262 +53,28 @@ SOFTWARE.
 
 #undef usleep
 
-/* Destroy hardware state associated with texture `t'.
+/**
+ * Destroy any device-dependent state associated with the texture.  This may
+ * include NULLing out hardware state that points to the texture.
  */
-void r200DestroyTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
-{
-   if ( !t )
-      return;
-
-   if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->tObj );
-   }
-
-   if ( t->memBlock ) {
-      mmFreeMem( t->memBlock );
-      t->memBlock = NULL;
-   }
-
-   if ( t->tObj )
-      t->tObj->DriverData = NULL;
-
-   if ( rmesa ) {
-      if ( t == rmesa->state.texture.unit[0].texobj ) {
-         rmesa->state.texture.unit[0].texobj = NULL;
-	 remove_from_list( &rmesa->hw.tex[0] );
-	 make_empty_list( &rmesa->hw.tex[0] );
-      }
-
-      if ( t == rmesa->state.texture.unit[1].texobj ) {
-         rmesa->state.texture.unit[1].texobj = NULL;
-	 remove_from_list( &rmesa->hw.tex[1] );
-	 make_empty_list( &rmesa->hw.tex[1] );
-      }
-   }
-
-   remove_from_list( t );
-   FREE( t );
-}
-
-
-/* Keep track of swapped out texture objects.
- */
-void r200SwapOutTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
+void
+r200DestroyTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
 {
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->tObj );
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->base.tObj );
    }
 
-   if ( t->memBlock ) {
-      mmFreeMem( t->memBlock );
-      t->memBlock = NULL;
-   }
+   if ( rmesa != NULL ) {
+      unsigned   i;
 
-   t->dirty_images = ~0;
-   move_to_tail( &rmesa->texture.swapped, t );
-}
 
-/* Print out debugging information about texture LRU.
- */
-void r200PrintLocalLRU( r200ContextPtr rmesa, int heap )
-{
-   r200TexObjPtr t;
-   int sz = 1 << (rmesa->r200Screen->logTexGranularity[heap]);
-
-   fprintf( stderr, "\nLocal LRU, heap %d:\n", heap );
-
-   foreach ( t, &rmesa->texture.objects[heap] ) {
-      if (!t->memBlock)
-	 continue;
-      if (!t->tObj) {
-	 fprintf( stderr, "Placeholder %d at 0x%x sz 0x%x\n",
-		  t->memBlock->ofs / sz,
-		  t->memBlock->ofs,
-		  t->memBlock->size );
-      } else {
-	 fprintf( stderr, "Texture at 0x%x sz 0x%x\n",
-		  t->memBlock->ofs,
-		  t->memBlock->size );
-      }
-   }
-
-   fprintf( stderr, "\n" );
-}
-
-void r200PrintGlobalLRU( r200ContextPtr rmesa, int heap )
-{
-   radeon_tex_region_t *list = rmesa->sarea->texList[heap];
-   int i, j;
-
-   fprintf( stderr, "\nGlobal LRU, heap %d list %p:\n", heap, list );
-
-   for ( i = 0, j = RADEON_NR_TEX_REGIONS ; i < RADEON_NR_TEX_REGIONS ; i++ ) {
-      fprintf( stderr, "list[%d] age %d next %d prev %d\n",
-	       j, list[j].age, list[j].next, list[j].prev );
-      j = list[j].next;
-      if ( j == RADEON_NR_TEX_REGIONS ) break;
-   }
-
-   if ( j != RADEON_NR_TEX_REGIONS ) {
-      fprintf( stderr, "Loop detected in global LRU\n" );
-      for ( i = 0 ; i < RADEON_NR_TEX_REGIONS ; i++ ) {
-	 fprintf( stderr, "list[%d] age %d next %d prev %d\n",
-		  i, list[i].age, list[i].next, list[i].prev );
-      }
-   }
-
-   fprintf( stderr, "\n" );
-}
-
-/* Reset the global texture LRU.
- */
-static void r200ResetGlobalLRU( r200ContextPtr rmesa, int heap )
-{
-   radeon_tex_region_t *list = rmesa->sarea->texList[heap];
-   int sz = 1 << rmesa->r200Screen->logTexGranularity[heap];
-   int i;
-
-   /*
-    * (Re)initialize the global circular LRU list.  The last element in
-    * the array (RADEON_NR_TEX_REGIONS) is the sentinal.  Keeping it at
-    * the end of the array allows it to be addressed rationally when
-    * looking up objects at a particular location in texture memory.
-    */
-   for ( i = 0 ; (i+1) * sz <= rmesa->r200Screen->texSize[heap] ; i++ ) {
-      list[i].prev = i-1;
-      list[i].next = i+1;
-      list[i].age = 0;
-   }
-
-   i--;
-   list[0].prev = RADEON_NR_TEX_REGIONS;
-   list[i].prev = i-1;
-   list[i].next = RADEON_NR_TEX_REGIONS;
-   list[RADEON_NR_TEX_REGIONS].prev = i;
-   list[RADEON_NR_TEX_REGIONS].next = 0;
-   rmesa->sarea->texAge[heap] = 0;
-}
-
-/* Update the local and glock texture LRUs.
- */
-void r200UpdateTexLRU(r200ContextPtr rmesa, r200TexObjPtr t )
-{
-   int heap = t->heap;
-   radeon_tex_region_t *list = rmesa->sarea->texList[heap];
-   int sz = rmesa->r200Screen->logTexGranularity[heap];
-   int i, start, end;
-
-   rmesa->texture.age[heap] = ++rmesa->sarea->texAge[heap];
-
-   if ( !t->memBlock ) 
-      return;
-
-   start = t->memBlock->ofs >> sz;
-   end = (t->memBlock->ofs + t->memBlock->size-1) >> sz;
-
-   /* Update our local LRU */
-   move_to_head( &rmesa->texture.objects[heap], t );
-
-   /* Update the global LRU */
-   for ( i = start ; i <= end ; i++ ) {
-      list[i].in_use = 1;
-      list[i].age = rmesa->texture.age[heap];
-
-      /* remove_from_list(i) */
-      list[(CARD32)list[i].next].prev = list[i].prev;
-      list[(CARD32)list[i].prev].next = list[i].next;
-
-      /* insert_at_head(list, i) */
-      list[i].prev = RADEON_NR_TEX_REGIONS;
-      list[i].next = list[RADEON_NR_TEX_REGIONS].next;
-      list[(CARD32)list[RADEON_NR_TEX_REGIONS].next].prev = i;
-      list[RADEON_NR_TEX_REGIONS].next = i;
-   }
-
-   if ( 0 ) {
-      r200PrintGlobalLRU( rmesa, t->heap );
-      r200PrintLocalLRU( rmesa, t->heap );
-   }
-}
-
-/* Update our notion of what textures have been changed since we last
- * held the lock.  This pertains to both our local textures and the
- * textures belonging to other clients.  Keep track of other client's
- * textures by pushing a placeholder texture onto the LRU list -- these
- * are denoted by (tObj == NULL).
- */
-static void r200TexturesGone( r200ContextPtr rmesa, int heap,
-				int offset, int size, int in_use )
-{
-   r200TexObjPtr t, tmp;
-
-   foreach_s ( t, tmp, &rmesa->texture.objects[heap] ) {
-      if ( !t->memBlock ||
-	   t->memBlock->ofs >= offset + size ||
-	   t->memBlock->ofs + t->memBlock->size <= offset )
-	 continue;
-
-      /* It overlaps - kick it out.  Need to hold onto the currently
-       * bound objects, however.
-       */
-      r200SwapOutTexObj( rmesa, t );
-   }
-
-   if ( in_use ) {
-      t = (r200TexObjPtr) CALLOC( sizeof(*t) );
-      if ( !t ) return;
-
-      t->memBlock = mmAllocMem( rmesa->texture.heap[heap], size, 0, offset );
-      if ( !t->memBlock ) {
-	 fprintf( stderr, "Couldn't alloc placeholder sz %x ofs %x\n",
-		  (int)size, (int)offset );
-	 mmDumpMemInfo( rmesa->texture.heap[heap] );
-	 return;
-      }
-      insert_at_head( &rmesa->texture.objects[heap], t );
-   }
-}
-
-/* Update our client's shared texture state.  If another client has
- * modified a region in which we have textures, then we need to figure
- * out which of our textures has been removed, and update our global
- * LRU.
- */
-void r200AgeTextures( r200ContextPtr rmesa, int heap )
-{
-   RADEONSAREAPrivPtr sarea = rmesa->sarea;
-
-   if ( sarea->texAge[heap] != rmesa->texture.age[heap] ) {
-      int sz = 1 << rmesa->r200Screen->logTexGranularity[heap];
-      int nr = 0;
-      int idx;
-
-      for ( idx = sarea->texList[heap][RADEON_NR_TEX_REGIONS].prev ;
-	    idx != RADEON_NR_TEX_REGIONS && nr < RADEON_NR_TEX_REGIONS ;
-	    idx = sarea->texList[heap][idx].prev, nr++ )
-      {
-	 /* If switching texturing schemes, then the SAREA might not
-	  * have been properly cleared, so we need to reset the
-	  * global texture LRU.
-	  */
-	 if ( idx * sz > rmesa->r200Screen->texSize[heap] ) {
-	    nr = RADEON_NR_TEX_REGIONS;
-	    break;
-	 }
-
-	 if ( sarea->texList[heap][idx].age > rmesa->texture.age[heap] ) {
-	    r200TexturesGone( rmesa, heap, idx * sz, sz,
-				sarea->texList[heap][idx].in_use );
+      for ( i = 0 ; i < rmesa->glCtx->Const.MaxTextureUnits ; i++ ) {
+	 if ( t == rmesa->state.texture.unit[i].texobj ) {
+	    rmesa->state.texture.unit[i].texobj = NULL;
+	    remove_from_list( &rmesa->hw.tex[i] );
+	    make_empty_list( &rmesa->hw.tex[i] );
 	 }
       }
-
-      if ( nr == RADEON_NR_TEX_REGIONS ) {
-	 r200TexturesGone( rmesa, heap, 0,
-			     rmesa->r200Screen->texSize[heap], 0 );
-	 r200ResetGlobalLRU( rmesa, heap );
-      }
-
-      rmesa->texture.age[heap] = sarea->texAge[heap];
    }
 }
 
@@ -416,11 +182,12 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
 
       /* Release FB memory allocated for this image:
        */
-      if ( t->memBlock ) {
-	 mmFreeMem( t->memBlock );
-	 t->memBlock = NULL;
+      /* FIXME This may not be correct as driSwapOutTextureObject sets
+       * FIXME dirty_images.  It may be fine, though.
+       */
+      if ( t->base.memBlock ) {
+	 driSwapOutTextureObject( (driTextureObject *) t );
       }
-
    }
    else if (texImage->IsClientData) {
       /* Data already in agp memory, with usable pitch.
@@ -486,8 +253,9 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
 }
 
 
-/* Upload the texture image associated with texture `t' at level `level'
- * at the address relative to `start'.
+/**
+ * Upload the texture image associated with texture \a t at the specified
+ * level at the address relative to \a start.
  */
 static void r200UploadSubImage( r200ContextPtr rmesa,
 				r200TexObjPtr t, 
@@ -505,8 +273,8 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    int level = hwlevel + t->firstLevel;
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, "%s level %d %dx%d\n", __FUNCTION__,
-	       level, width, height);
+      fprintf( stderr, "%s( %p, %p ) level/width/height = %d/%d/%d\n", 
+	       __FUNCTION__, t, t->base.tObj, level, width, height );
    }
 
    /* Ensure we have a valid texture to upload */
@@ -515,7 +283,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
       return;
    }
 
-   texImage = t->tObj->Image[level];
+   texImage = t->base.tObj->Image[level];
    if ( !texImage ) {
       if ( R200_DEBUG & DEBUG_TEXTURE )
 	 fprintf( stderr, "%s: texImage %d is NULL!\n", __FUNCTION__, level );
@@ -528,7 +296,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    }
 
 
-   if (t->tObj->Target == GL_TEXTURE_RECTANGLE_NV) {
+   if (t->base.tObj->Target == GL_TEXTURE_RECTANGLE_NV) {
       assert(level == 0);
       assert(hwlevel == 0);
       if ( R200_DEBUG & DEBUG_TEXTURE )
@@ -572,8 +340,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
 
 
-   if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) )
-   {
+   if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
       GLint imageX = 0;
       GLint imageY = 0;
       GLint blitX = t->image[hwlevel].x;
@@ -614,7 +381,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    UNLOCK_HARDWARE( rmesa );
 
    if ( ret ) {
-      fprintf( stderr, "DRM_R200_TEXTURE: return = %d\n", ret );
+      fprintf( stderr, "DRM_RADEON_TEXTURE: return = %d\n", ret );
       fprintf( stderr, "   offset=0x%08x pitch=0x%x format=%d\n",
 	       offset, pitch, format );
       fprintf( stderr, "   image width=%d height=%d\n",
@@ -627,25 +394,25 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
 }
 
 
-
-/* Upload the texture images associated with texture `t'.  This might
- * require removing our own and/or other client's texture objects to
- * make room for these images.
+/**
+ * Upload the texture images associated with texture \a t.  This might
+ * require the allocation of texture memory.
+ * 
+ * \param mmesa Context pointer
+ * \param t Texture to be uploaded
  */
+
 int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
 {
    const int numLevels = t->lastLevel - t->firstLevel + 1;
-   int heap;
-   r200TexObjPtr t0 = rmesa->state.texture.unit[0].texobj;
-   r200TexObjPtr t1 = rmesa->state.texture.unit[1].texobj;
 
    if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
       fprintf( stderr, "%s( %p, %p ) sz=%d lvls=%d-%d\n", __FUNCTION__,
-	       rmesa->glCtx, t->tObj, t->totalSize,
+	       rmesa->glCtx, t->base.tObj, t->base.totalSize,
 	       t->firstLevel, t->lastLevel );
    }
 
-   if ( !t || t->totalSize == 0 )
+   if ( !t || t->base.totalSize == 0 )
       return 0;
 
    if (R200_DEBUG & DEBUG_SYNC) {
@@ -656,74 +423,42 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
 
    LOCK_HARDWARE( rmesa );
 
-   /* Choose the heap appropriately */
-   heap = t->heap = RADEON_CARD_HEAP;
+   if ( t->base.memBlock == NULL ) {
+      int heap;
 
-   /* Do we need to eject LRU texture objects? */
-   if ( !t->memBlock ) {
-      /* Allocate a memory block on a 1k boundary (1<<10 == 1024) */
-      t->memBlock = mmAllocMem( rmesa->texture.heap[heap],
-				t->totalSize, 10, 0 );
-
-
-      /* Kick out textures until the requested texture fits */
-      while ( !t->memBlock ) {
-	 if ( rmesa->texture.objects[heap].prev == t0 ||
-	      rmesa->texture.objects[heap].prev == t1 ) {
-	    fprintf( stderr,
-		     "r200UploadTexImages: ran into bound texture\n" );
-	    UNLOCK_HARDWARE( rmesa );
-	    return -1;
-	 }
-	 if ( rmesa->texture.objects[heap].prev ==
-	      &rmesa->texture.objects[heap] ) {
-	    if ( rmesa->r200Screen->IsPCI ) {
-	       fprintf( stderr, "r200UploadTexImages: upload texture "
-			"failure on local texture heaps, sz=%d\n",
-			t->totalSize );
-	       UNLOCK_HARDWARE( rmesa );
-	       return -1;
-	    } else {
-	       fprintf( stderr, "r200UploadTexImages: upload texture "
-			"failure on both local and AGP texture heaps, "
-			"sz=%d\n",
-			t->totalSize );
-	       UNLOCK_HARDWARE( rmesa );
-	       return -1;
-	    }
-	 }
-
-	 r200SwapOutTexObj( rmesa, rmesa->texture.objects[heap].prev );
-
-	 t->memBlock = mmAllocMem( rmesa->texture.heap[heap],
-				   t->totalSize, 12, 0 );
+      heap = driAllocateTexture( rmesa->texture_heaps, rmesa->nr_heaps,
+				 (driTextureObject *) t );
+      if ( heap == -1 ) {
+	 UNLOCK_HARDWARE( rmesa );
+	 return -1;
       }
 
       /* Set the base offset of the texture image */
-      t->bufAddr = rmesa->r200Screen->texOffset[heap] + t->memBlock->ofs;
+      t->bufAddr = rmesa->r200Screen->texOffset[heap] 
+	   + t->base.memBlock->ofs;
       t->pp_txoffset = t->bufAddr;
+
 
       /* Mark this texobj as dirty on all units:
        */
       t->dirty_state = TEX_ALL;
    }
 
-   /* Let the world know we've used this memory recently */
-   r200UpdateTexLRU( rmesa, t );
+   /* Let the world know we've used this memory recently.
+    */
+   driUpdateTextureLRU( (driTextureObject *) t );
    UNLOCK_HARDWARE( rmesa );
 
    /* Upload any images that are new */
-   if (t->dirty_images) {
-      int hwlevel;
-      for ( hwlevel = 0 ; hwlevel < numLevels ; hwlevel++ ) {
-         if ( t->dirty_images & (1 << (hwlevel+t->firstLevel)) ) {
-            r200UploadSubImage( rmesa, t, hwlevel, 
-				0, 0,
-				t->image[hwlevel].width, 
-				t->image[hwlevel].height );
+   if (t->base.dirty_images) {
+      int i;
+      for ( i = 0 ; i < numLevels ; i++ ) {
+         if ( (t->base.dirty_images & (1 << (i+t->firstLevel))) != 0 ) {
+            r200UploadSubImage( rmesa, t, i, 0, 0,
+				t->image[i].width, t->image[i].height );
          }
       }
-      t->dirty_images = 0;
+      t->base.dirty_images = 0;
    }
 
 

@@ -1,5 +1,6 @@
 /* $XFree86$ */
-/*
+/**************************************************************************
+
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
 The Weather Channel (TM) funded Tungsten Graphics to develop the
@@ -25,7 +26,8 @@ IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*/
+
+**************************************************************************/
 
 /*
  * Authors:
@@ -274,7 +276,7 @@ static void r200RenderStart( GLcontext *ctx )
    if (!setup_tab[rmesa->swtcl.SetupIndex].check_tex_sizes(ctx)) {
       GLuint ind = rmesa->swtcl.SetupIndex |= (R200_PTEX_BIT|R200_RGBA_BIT);
 
-      /* R200 handles projective textures nicely; just have to change
+      /* Projective textures are handled nicely; just have to change
        * up to the new vertex format.
        */
       if (setup_tab[ind].vertex_format != rmesa->swtcl.vertex_format) {
@@ -284,10 +286,6 @@ static void r200RenderStart( GLcontext *ctx )
 	 rmesa->swtcl.vertex_size = setup_tab[ind].vertex_size;
 	 rmesa->swtcl.vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
 	 
-/* 	 fprintf(stderr, "%s: set vertex_format %d\n", __FUNCTION__, */
-/* 		 rmesa->swtcl.vertex_format); */
-/* 	 r200PrintSetupFlags( "setup flags", rmesa->swtcl.SetupIndex); */
-
 	 R200_STATECHANGE( rmesa, vtx );
 	 rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = se_vtx_fmt_0[i];
 	 rmesa->hw.vtx.cmd[VTX_VTXFMT_1] = se_vtx_fmt_1[i];
@@ -316,9 +314,6 @@ void r200BuildVertices( GLcontext *ctx, GLuint start, GLuint count,
    newinputs |= rmesa->swtcl.SetupNewInputs;
    rmesa->swtcl.SetupNewInputs = 0;
 
-/*    fprintf(stderr, "%s: vertex_format %d\n", __FUNCTION__, */
-/* 	   rmesa->swtcl.vertex_format); */
-
    if (!newinputs)
       return;
 
@@ -343,7 +338,7 @@ void r200ChooseVertexState( GLcontext *ctx )
       ind |= R200_TEX0_BIT;
 
    rmesa->swtcl.SetupIndex = ind;
-      
+
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
       tnl->Driver.Render.Interp = r200_interp_extras;
       tnl->Driver.Render.CopyPV = r200_copy_pv_extras;
@@ -359,10 +354,6 @@ void r200ChooseVertexState( GLcontext *ctx )
       i = rmesa->swtcl.vertex_format = setup_tab[ind].vertex_format;
       rmesa->swtcl.vertex_size = setup_tab[ind].vertex_size;
       rmesa->swtcl.vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
-
-/*       fprintf(stderr, "%s: set vertex_format %d\n", __FUNCTION__,  */
-/* 	      rmesa->swtcl.vertex_format); */
-/*       r200PrintSetupFlags( "setup flags", rmesa->swtcl.SetupIndex); */
 
       R200_STATECHANGE( rmesa, vtx );
       rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = se_vtx_fmt_0[i];
@@ -867,6 +858,7 @@ static struct {
 
 #define RASTERIZE(x) r200RasterPrimitive( ctx, reduced_hw_prim[x] )
 #define RENDER_PRIMITIVE rmesa->swtcl.render_primitive
+#undef TAG
 #define TAG(x) x
 #include "tnl_dd/t_dd_unfilled.h"
 #undef IND

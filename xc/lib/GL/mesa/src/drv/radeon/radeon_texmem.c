@@ -6,24 +6,26 @@ Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
 
 All Rights Reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-on the rights to use, copy, modify, merge, publish, distribute, sub
-license, and/or sell copies of the Software, and to permit persons to whom
-the Software is furnished to do so, subject to the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation on the rights to use, copy, modify, merge, publish,
+distribute, sub license, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
 
-The above copyright notice and this permission notice (including the next
-paragraph) shall be included in all copies or substantial portions of the
-Software.
+The above copyright notice and this permission notice (including the
+next paragraph) shall be included in all copies or substantial
+portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
-DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-USE OR OTHER DEALINGS IN THE SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NON-INFRINGEMENT. IN NO EVENT SHALL ATI, VA LINUX SYSTEMS AND/OR THEIR
+SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 **************************************************************************/
 
@@ -61,24 +63,22 @@ radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
       fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->base.tObj );
    }
 
-    if ( rmesa != NULL )
-    {
-	unsigned   i;
+   if ( rmesa != NULL ) {
+      unsigned   i;
 
 
-	for ( i = 0 ; i < rmesa->glCtx->Const.MaxTextureUnits ; i++ )
-	{
-	    if ( t == rmesa->state.texture.unit[i].texobj ) {
-		rmesa->state.texture.unit[i].texobj = NULL;
-		remove_from_list( &rmesa->hw.tex[i] );
-		make_empty_list( &rmesa->hw.tex[i] );
-	    }
-	}
-    }
+      for ( i = 0 ; i < rmesa->glCtx->Const.MaxTextureUnits ; i++ ) {
+	 if ( t == rmesa->state.texture.unit[i].texobj ) {
+	    rmesa->state.texture.unit[i].texobj = NULL;
+	    remove_from_list( &rmesa->hw.tex[i] );
+	    make_empty_list( &rmesa->hw.tex[i] );
+	 }
+      }
+   }
 }
 
 
-/* =============================================================
+/* ------------------------------------------------------------
  * Texture image conversions
  */
 
@@ -87,7 +87,8 @@ radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
  * level at the address relative to \a start.
  */
 static void radeonUploadSubImage( radeonContextPtr rmesa,
-				  radeonTexObjPtr t, GLint level,
+				  radeonTexObjPtr t, 
+				  GLint hwlevel,
 				  GLint x, GLint y, GLint width, GLint height )
 {
    struct gl_texture_image *texImage;
@@ -98,14 +99,15 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    GLint ret;
    drmRadeonTexture tex;
    drmRadeonTexImage tmp;
+   int level = hwlevel + t->firstLevel;
 
    if ( RADEON_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->base.tObj );
+      fprintf( stderr, "%s( %p, %p ) level/width/height = %d/%d/%d\n", 
+	       __FUNCTION__, t, t->base.tObj, level, width, height );
    }
 
    /* Ensure we have a valid texture to upload */
-   level += t->firstLevel;
-   if ( ( level < 0 ) || ( level >= RADEON_MAX_TEXTURE_LEVELS ) ) {
+   if ( ( hwlevel < 0 ) || ( hwlevel >= RADEON_MAX_TEXTURE_LEVELS ) ) {
       _mesa_problem(NULL, "bad texture level in radeonUploadSubimage");
       return;
    }
@@ -144,28 +146,24 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    offset = t->bufAddr;
    pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
 
-#if 0
-   /* Bump the performace counter */
-   rmesa->c_textureBytes += (dwords << 2);
-#endif
 
    if ( RADEON_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
       GLint imageX = 0;
       GLint imageY = 0;
-      GLint blitX = t->image[level].x;
-      GLint blitY = t->image[level].y;
-      GLint blitWidth = t->image[level].width;
-      GLint blitHeight = t->image[level].height;
+      GLint blitX = t->image[hwlevel].x;
+      GLint blitY = t->image[hwlevel].y;
+      GLint blitWidth = t->image[hwlevel].width;
+      GLint blitHeight = t->image[hwlevel].height;
       fprintf( stderr, "   upload image: %d,%d at %d,%d\n",
 	       imageWidth, imageHeight, imageX, imageY );
       fprintf( stderr, "   upload  blit: %d,%d at %d,%d\n",
 	       blitWidth, blitHeight, blitX, blitY );
       fprintf( stderr, "       blit ofs: 0x%07x pitch: 0x%x "
-	       "level: %d format: %x\n",
-	       (GLuint)offset, (GLuint)pitch, level, format );
+	       "level: %d/%d format: %x\n",
+	       (GLuint)offset, (GLuint)pitch, hwlevel, level, format );
    }
 
-   t->image[level].data = texImage->Data;
+   t->image[hwlevel].data = texImage->Data;
 
    tex.offset = offset;
    tex.pitch = pitch;
@@ -174,7 +172,7 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    tex.height = imageHeight;
    tex.image = &tmp;
 
-   memcpy( &tmp, &t->image[level], sizeof(drmRadeonTexImage) );
+   memcpy( &tmp, &t->image[hwlevel], sizeof(drmRadeonTexImage) );
 
    do {
       ret = drmCommandWriteRead( rmesa->dri.fd, DRM_RADEON_TEXTURE,
@@ -189,8 +187,8 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
       fprintf( stderr, "   image width=%d height=%d\n",
 	       imageWidth, imageHeight );
       fprintf( stderr, "    blit width=%d height=%d data=%p\n",
-	       t->image[level].width, t->image[level].height,
-	       t->image[level].data );
+	       t->image[hwlevel].width, t->image[hwlevel].height,
+	       t->image[hwlevel].data );
       exit( 1 );
    }
 }
@@ -207,7 +205,6 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 {
    const int numLevels = t->lastLevel - t->firstLevel + 1;
-   int i;
 
    if ( RADEON_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
       fprintf( stderr, "%s( %p, %p ) sz=%d lvls=%d-%d\n", __FUNCTION__,
@@ -222,7 +219,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 
    if ( t->base.memBlock == NULL ) {
       int heap;
-       
+
       heap = driAllocateTexture( rmesa->texture_heaps, rmesa->nr_heaps,
 				 (driTextureObject *) t );
       if ( heap == -1 ) {
@@ -247,6 +244,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 
    /* Upload any images that are new */
    if (t->base.dirty_images) {
+      int i;
       for ( i = 0 ; i < numLevels ; i++ ) {
          if ( (t->base.dirty_images & (1 << i)) != 0 ) {
             radeonUploadSubImage( rmesa, t, i, 0, 0,

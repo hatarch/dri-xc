@@ -599,16 +599,16 @@ static int print_vertex_format( int vfmt )
 
 static char *primname[0xf] = {
    "NONE",
-   "POINT",
-   "LINE",
+   "POINTS",
+   "LINES",
    "LINE_STRIP",
-   "TRI_LIST",
-   "TRI_FAN",
-   "TRI_STRIP",
+   "TRIANGLES",
+   "TRIANGLE_FAN",
+   "TRIANGLE_STRIP",
    "TRI_TYPE_2",
    "RECT_LIST",
-   "3VRT_POINT_LIST",
-   "3VRT_LINE_LIST",
+   "3VRT_POINTS",
+   "3VRT_LINES",
 };
 
 static int print_prim_and_flags( int prim )
