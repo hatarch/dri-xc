@@ -1317,7 +1317,8 @@ void tdfxDDInitSpanFuncs( GLcontext *ctx )
       ctx->Driver.WriteMonoRGBASpan	= tdfxWriteMonoRGBASpan_ARGB8888;
       ctx->Driver.WriteRGBAPixels	= tdfxWriteRGBAPixels_ARGB8888;
       ctx->Driver.WriteMonoRGBAPixels	= tdfxWriteMonoRGBAPixels_ARGB8888;
-      ctx->Driver.ReadRGBASpan		= tdfxReadRGBASpan_ARGB8888;
+      ctx->Driver.ReadRGBAPixels        = tdfxReadRGBAPixels_ARGB8888;
+      /*ctx->Driver.ReadRGBASpan		= tdfxReadRGBASpan_ARGB8888;*/
       ctx->Driver.ReadRGBASpan		= read_R8G8B8A8_span;
    }
    else
