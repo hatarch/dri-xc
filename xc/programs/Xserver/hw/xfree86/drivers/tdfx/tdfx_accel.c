@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_accel.c,v 1.4 1999/12/14 01:33:49 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_accel.c,v 1.8 2000/02/20 04:12:40 tsi Exp $ */
 
 /* All drivers should typically include these */
 #include "xf86.h"
@@ -821,13 +821,13 @@ static void TDFXSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 {
   TDFXPtr pTDFX;
   int i, size, cnt;
-  int *pos;
+  CARD32 *pos;
 
   TDFXTRACEACCEL("SubsequentColorExpandScanline bufno=%d\n", bufno);
   pTDFX = TDFXPTR(pScrn);
 
   cnt=(pTDFX->scanlineWidth+31)/32;
-  pos=pTDFX->scanlineColorExpandBuffers[bufno];
+  pos=(CARD32 *)pTDFX->scanlineColorExpandBuffers[bufno];
   while (cnt>0) {
     if (cnt>64) size=64;
     else size=cnt;

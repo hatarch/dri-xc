@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.9 1999/12/30 03:25:24 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.21 2000/02/21 19:23:09 dawes Exp $ */
 
 /*
  * Authors:
@@ -133,7 +133,7 @@ static void TDFXLeaveVT(int scrnIndex, int flags);
 static Bool TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen);
 
 /* Change screensaver state */
-static Bool TDFXSaveScreen(ScreenPtr pScreen, Bool unblank);
+static Bool TDFXSaveScreen(ScreenPtr pScreen, int mode);
 
 /* Cleanup server private data */
 static void TDFXFreeScreen(int scrnIndex, int flags);
@@ -154,6 +154,8 @@ static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 #define TDFX_MAJOR_VERSION 1
 #define TDFX_MINOR_VERSION 0
 #define TDFX_PATCHLEVEL 0
+#define PCI_SUBDEVICE_ID_VOODOO3_2000 0x0036
+#define PCI_SUBDEVICE_ID_VOODOO3_3000 0x003a
 
 DriverRec TDFX = {
   VERSION,
@@ -186,7 +188,7 @@ static PciChipsets TDFXPciChipsets[] = {
 typedef enum {
   OPTION_NOACCEL,
   OPTION_SW_CURSOR,
-  OPTION_USE_PIO,
+  OPTION_USE_PIO
 } TDFXOpts;
 
 static OptionInfoRec TDFXOptions[] = {
@@ -753,7 +755,17 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
       pTDFX->MaxClock = 270000;
       break;
     case PCI_CHIP_VOODOO3:
-      pTDFX->MaxClock = 300000;
+      switch(pTDFX->PciInfo->subsysCard) {
+      case PCI_SUBDEVICE_ID_VOODOO3_2000:
+	pTDFX->MaxClock = 300000;
+	break;
+      case PCI_SUBDEVICE_ID_VOODOO3_3000:
+	pTDFX->MaxClock = 350000;
+	break;
+      default:
+	pTDFX->MaxClock = 300000;
+	break;
+      }
       break;
     }
   }
@@ -1527,7 +1539,8 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   if (!pTDFX->usePIO) {
     TDFXSetMMIOAccess(pTDFX);
     hwp->IOBase = ((hwp->readMiscOut(hwp) & 0x01) ? 
-      VGA_IOBASE_COLOR : VGA_IOBASE_MONO) + pTDFX->MMIOBase - 0x300;
+      VGA_IOBASE_COLOR : VGA_IOBASE_MONO) + (unsigned long)pTDFX->MMIOBase -
+      0x300;
   } else {
     vgaHWGetIOBase(hwp);
   }
@@ -1827,7 +1840,8 @@ static void
 TDFXFreeScreen(int scrnIndex, int flags) {
   TDFXTRACE("TDFXFreeScreen start\n");
   TDFXFreeRec(xf86Screens[scrnIndex]);
-  vgaHWFreeHWRec(xf86Screens[scrnIndex]);
+  if (xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
+    vgaHWFreeHWRec(xf86Screens[scrnIndex]);
 }
 
 static int
@@ -1869,11 +1883,14 @@ TDFXBlankScreen(ScrnInfoPtr pScrn, Bool unblank)
 }
 
 static Bool
-TDFXSaveScreen(ScreenPtr pScreen, Bool unblank)
+TDFXSaveScreen(ScreenPtr pScreen, int mode)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  Bool unblank;
 
   TDFXTRACE("TDFXSaveScreen start\n");
+
+  unblank = xf86IsUnblank(mode);
 
   if (unblank)
     SetTimeSinceLastInputEvent();

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Config.c,v 3.197 1999/12/13 23:52:56 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Config.c,v 3.209 2000/02/18 00:47:35 dawes Exp $ */
 
 
 /*
@@ -38,7 +38,7 @@ extern Bool noPanoramiXExtension;
 
 #if (defined(i386) || defined(__i386__)) && \
     (defined(__FreeBSD__) || defined(__NetBSD__) || defined(linux) || \
-     defined(SVR4))
+     (defined(SVR4) && !defined(sun)))
 #define SUPPORT_PC98
 #endif
 
@@ -272,9 +272,11 @@ xf86DriverlistFromConfig()
      * XXX The set of inactive "Device" sections needs to be handled too,
      * when the rest of the supporting code is done.
      */
-    slp = xf86ConfigLayout.screens;
-    while ((slp++)->screen) {
-	count++;
+    if (xf86ConfigLayout.screens) {
+        slp = xf86ConfigLayout.screens;
+        while ((slp++)->screen) {
+	    count++;
+        }
     }
 
     if (count == 0)
@@ -310,7 +312,7 @@ xf86DriverlistFromConfig()
 Bool
 xf86BuiltinInputDriver(const char *name)
 {
-    if (xf86NameCmp(name, "keyboard") == 0 || xf86NameCmp(name, "mouse") == 0)
+    if (xf86NameCmp(name, "keyboard") == 0)
 	return TRUE;
     else
 	return FALSE;
@@ -338,11 +340,13 @@ xf86InputDriverlistFromConfig()
      * Walk the list of driver lines in active "InputDevice" sections to
      * determine now many implicitly loaded modules there are.
      */
-    idp = xf86ConfigLayout.inputs;
-    while (idp->identifier) {
-	if (!xf86BuiltinInputDriver(idp->driver))
-	    count++;
-	idp++;
+    if (xf86ConfigLayout.inputs) {
+        idp = xf86ConfigLayout.inputs;
+        while (idp->identifier) {
+	    if (!xf86BuiltinInputDriver(idp->driver))
+	        count++;
+	    idp++;
+        }
     }
 
     if (count == 0)
@@ -404,6 +408,7 @@ configFiles(XF86ConfFilesPtr fileconf)
 
   /* Try XF86Config FontPath first */
   if (!xf86fpFlag) {
+   if (fileconf) {
     if (fileconf->file_fontpath) {
       char *f = xf86ValidateFontPath(fileconf->file_fontpath);
       pathFrom = X_CONFIG;
@@ -415,11 +420,12 @@ configFiles(XF86ConfFilesPtr fileconf)
         fontPath = NULL;
         pathFrom = X_DEFAULT;
       }
-    } else {
+    } 
+   } else {
       xf86Msg(X_WARNING,
 	    "No FontPath specified.  Using compiled-in default.\n");
       pathFrom = X_DEFAULT;
-    }
+   }
   } else {
     /* Use fontpath specified with '-fp' */
     if (fontPath)
@@ -428,14 +434,26 @@ configFiles(XF86ConfFilesPtr fileconf)
     }
     pathFrom = X_CMDLINE;
   }
-  if (!fileconf->file_fontpath) {
-    /* xf86ValidateFontPath will write into it's arg, but defaultFontPath
+  if (!fileconf) {
+      /* xf86ValidateFontPath will write into it's arg, but defaultFontPath
        could be static, so we make a copy. */
     char *f = xnfalloc(strlen(defaultFontPath) + 1);
     f[0] = '\0';
     strcpy (f, defaultFontPath);
     defaultFontPath = xf86ValidateFontPath(f);
     xfree(f);
+  } else {
+   if (fileconf) {
+    if (!fileconf->file_fontpath) {
+      /* xf86ValidateFontPath will write into it's arg, but defaultFontPath
+       could be static, so we make a copy. */
+     char *f = xnfalloc(strlen(defaultFontPath) + 1);
+     f[0] = '\0';
+     strcpy (f, defaultFontPath);
+     defaultFontPath = xf86ValidateFontPath(f);
+     xfree(f);
+    }
+   }
   }
 
   /* If defaultFontPath is still empty, exit here */
@@ -451,9 +469,11 @@ configFiles(XF86ConfFilesPtr fileconf)
 
   if (xf86coFlag)
     pathFrom = X_CMDLINE;
-  else if (fileconf->file_rgbpath) {
-    rgbPath = fileconf->file_rgbpath;
-    pathFrom = X_CONFIG;
+  else if (fileconf) {
+    if (fileconf->file_rgbpath) {
+      rgbPath = fileconf->file_rgbpath;
+      pathFrom = X_CONFIG;
+    }
   }
 
   xf86Msg(pathFrom, "RgbPath set to \"%s\"\n", rgbPath);
@@ -461,9 +481,11 @@ configFiles(XF86ConfFilesPtr fileconf)
 #ifdef XFree86LOADER
   /* ModulePath */
 
-  if (xf86ModPathFrom != X_CMDLINE && fileconf->file_modulepath) {
-    xf86ModulePath = fileconf->file_modulepath;
-    xf86ModPathFrom = X_CONFIG;
+  if (fileconf) {
+    if (xf86ModPathFrom != X_CMDLINE && fileconf->file_modulepath) {
+      xf86ModulePath = fileconf->file_modulepath;
+      xf86ModPathFrom = X_CONFIG;
+    }
   }
 
   xf86Msg(xf86ModPathFrom, "ModulePath set to \"%s\"\n", xf86ModulePath);
@@ -510,7 +532,8 @@ typedef enum {
     FLAG_DPMS_OFFTIME,
     FLAG_PIXMAP,
     FLAG_PC98,
-    FLAG_ESTIMATE_SIZES_AGGRESSIVELY
+    FLAG_ESTIMATE_SIZES_AGGRESSIVELY,
+    FLAG_NOPM
 } FlagValues;
    
 static OptionInfoRec FlagOptions[] = {
@@ -554,7 +577,7 @@ static OptionInfoRec FlagOptions[] = {
 	{0}, FALSE },
   { FLAG_ESTIMATE_SIZES_AGGRESSIVELY,"EstimateSizesAggressively",OPTV_INTEGER,
 	{0}, FALSE },
-  { FLAG_PC98,			"PC98",				OPTV_BOOLEAN,
+  { FLAG_NOPM,			"NoPM",				OPTV_BOOLEAN,
 	{0}, FALSE },
   { -1,				NULL,				OPTV_NONE,
 	{0}, FALSE }
@@ -597,7 +620,7 @@ configServerFlags(XF86ConfFlagsPtr flagsconf, XF86OptionPtr layoutopts)
     if (layoutopts) {
 	tmp = OptionListDup(layoutopts);
 	if (optp)
-	    OptionListMerge(optp, tmp);
+	    optp = OptionListMerge(optp, tmp);
 	else
 	    optp = tmp;
     }
@@ -650,12 +673,18 @@ configServerFlags(XF86ConfFlagsPtr flagsconf, XF86OptionPtr layoutopts)
 	xf86Info.pciFlags = PCIForceConfig1;
     if (xf86IsOptionSet(FlagOptions, FLAG_PCIFORCECONFIG2))
 	xf86Info.pciFlags = PCIForceConfig2;
-
+    if (xf86IsOptionSet(FlagOptions, FLAG_NOPM))
+	xf86Info.pmFlag = FALSE;
+    else
+	xf86Info.pmFlag = TRUE;
+	
     i = -1;
     xf86GetOptValInteger(FlagOptions, FLAG_ESTIMATE_SIZES_AGGRESSIVELY, &i);
     if (i >= 0)
-	xf86EstimateSizesAggressively = i;
-    
+	xf86Info.estimateSizesAggressively = i;
+    else
+	xf86Info.estimateSizesAggressively = 0;
+	
     i = -1;
     xf86GetOptValInteger(FlagOptions, FLAG_SAVER_BLANKTIME, &i);
     if (i >= 0)
@@ -733,6 +762,7 @@ configInputKbd(IDevPtr inputp)
   xf86Info.xleds         = 0L;
   xf86Info.kbdDelay      = 500;
   xf86Info.kbdRate       = 30;
+  
   xf86Info.kbdProc       = NULL;
   xf86Info.vtinit        = NULL;
   xf86Info.vtSysreq      = VT_SYSREQ_DEFAULT;
@@ -793,7 +823,6 @@ configInputKbd(IDevPtr inputp)
       return FALSE;
     }
   }
-
   s = xf86SetStrOption(inputp->commonOptions, "XLeds", NULL);
   if (s) {
     char *l, *end;
@@ -918,15 +947,15 @@ checkCoreInputDevices(serverLayoutPtr servlayoutp, Bool implicitLayout)
     /* Check if a core pointer or core keyboard is needed. */
     for (indp = servlayoutp->inputs; indp->identifier; indp++) {
 	if ((indp->commonOptions &&
-	     xf86FindOption(indp->extraOptions, "CorePointer")) ||
+	     xf86FindOption(indp->commonOptions, "CorePointer")) ||
 	    (indp->extraOptions &&
-	     xf86FindOption(indp->commonOptions, "CorePointer"))) {
+	     xf86FindOption(indp->extraOptions, "CorePointer"))) {
 	    havePointer = TRUE;
 	}
 	if ((indp->commonOptions &&
-	     xf86FindOption(indp->extraOptions, "CoreKeyboard")) ||
+	     xf86FindOption(indp->commonOptions, "CoreKeyboard")) ||
 	    (indp->extraOptions &&
-	     xf86FindOption(indp->commonOptions, "CoreKeyboard"))) {
+	     xf86FindOption(indp->extraOptions, "CoreKeyboard"))) {
 	    haveKeyboard = TRUE;
 	}
 	count++;
@@ -1067,7 +1096,7 @@ configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout,
     ErrorF("Found %d screens in the layout section %s",
            count, conf_layout->lay_identifier);
 #endif
-    slp = xnfalloc((count + 1) * sizeof(screenLayoutRec));
+    slp = xnfcalloc(1, (count + 1) * sizeof(screenLayoutRec));
     slp[count].screen = NULL;
     /*
      * now that we have storage, loop over the list again and fill in our
@@ -1077,7 +1106,7 @@ configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout,
     adjp = conf_layout->lay_adjacency_lst;
     count = 0;
     while (adjp) {
-        slp[count].screen = xnfalloc(sizeof(confScreenRec));
+        slp[count].screen = xnfcalloc(1, sizeof(confScreenRec));
 	if (adjp->adj_scrnum < 0)
 	    scrnum = count;
 	else
@@ -1240,6 +1269,7 @@ configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout,
     servlayoutp->inputs = indp;
     servlayoutp->options = conf_layout->lay_option_lst;
     from = X_DEFAULT;
+#ifdef PANORAMIX
     if (!noPanoramiXExtension)
       from = X_CMDLINE;
     else if (xf86FindOption(conf_layout->lay_option_lst, "Xinerama")) {
@@ -1249,6 +1279,7 @@ configLayout(serverLayoutPtr servlayoutp, XF86ConfLayoutPtr conf_layout,
     }
     if (!noPanoramiXExtension)
       xf86Msg(from, "Xinerama: enabled\n");
+#endif
 
     if (!checkCoreInputDevices(servlayoutp, FALSE))
 	return FALSE;
@@ -1295,8 +1326,8 @@ configImpliedLayout(serverLayoutPtr servlayoutp, XF86ConfScreenPtr conf_screen)
 
     /* We have exactly one screen */
 
-    slp = xnfalloc(2 * sizeof(screenLayoutRec));
-    slp[0].screen = xnfalloc(sizeof(confScreenRec));
+    slp = xnfcalloc(1, 2 * sizeof(screenLayoutRec));
+    slp[0].screen = xnfcalloc(1, sizeof(confScreenRec));
     slp[1].screen = NULL;
     if (!configScreen(slp[0].screen, conf_screen, 0, from))
 	return FALSE;
@@ -1369,10 +1400,10 @@ configScreen(confScreenPtr screenp, XF86ConfScreenPtr conf_screen, int scrnum,
     screenp->defaultdepth = conf_screen->scrn_defaultdepth;
     screenp->defaultbpp = conf_screen->scrn_defaultbpp;
     screenp->defaultfbbpp = conf_screen->scrn_defaultfbbpp;
-    screenp->monitor    = xnfalloc(sizeof(MonRec));
+    screenp->monitor    = xnfcalloc(1, sizeof(MonRec));
     if (!configMonitor(screenp->monitor,conf_screen->scrn_monitor))
 	return FALSE;
-    screenp->device     = xnfalloc(sizeof(GDevRec));
+    screenp->device     = xnfcalloc(1, sizeof(GDevRec));
     configDevice(screenp->device,conf_screen->scrn_device, TRUE);
     screenp->device->myScreenSection = screenp;
     screenp->options = conf_screen->scrn_option_lst;
@@ -1848,15 +1879,23 @@ xf86HandleConfigFile(void)
 	    return FALSE;
 	}
     } else {
-	char *dfltlayout = NULL;
-	pointer optlist = xf86configptr->conf_flags->flg_option_lst;
-
-	if (optlist && xf86FindOption(optlist, "defaultserverlayout"))
+	if (xf86configptr->conf_flags != NULL) {
+	  char *dfltlayout = NULL;
+ 	  pointer optlist = xf86configptr->conf_flags->flg_option_lst;
+	
+	  if (optlist && xf86FindOption(optlist, "defaultserverlayout"))
 	    dfltlayout = xf86SetStrOption(optlist, "defaultserverlayout", NULL);
-	if (!configLayout(&xf86ConfigLayout, xf86configptr->conf_layout_lst,
+	  if (!configLayout(&xf86ConfigLayout, xf86configptr->conf_layout_lst,
 			  dfltlayout)) {
 	    xf86Msg(X_ERROR, "Unable to determine the screen layout\n");
 	    return FALSE;
+	  }
+	} else {
+	  if (!configLayout(&xf86ConfigLayout, xf86configptr->conf_layout_lst,
+			  NULL)) {
+	    xf86Msg(X_ERROR, "Unable to determine the screen layout\n");
+	    return FALSE;
+	  }
 	}
     }
 

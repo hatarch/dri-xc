@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.120 1999/12/28 13:47:44 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.131 2000/02/21 19:23:14 dawes Exp $ */
 
 /*
  *
@@ -71,12 +71,25 @@ extern unsigned long  inl(unsigned int a);
 #endif
 
 #if defined(__alpha__)
+#ifdef linux
 extern void _outb(char val, unsigned short port);
 extern void _outw(short val, unsigned short port);
 extern void _outl(int val, unsigned short port);
 extern unsigned int _inb(unsigned short port);
 extern unsigned int _inw(unsigned short port);
 extern unsigned int _inl(unsigned short port);
+#endif
+
+#ifdef __FreeBSD__ 
+#include <sys/types.h>
+extern void outb(u_int32_t port, u_int8_t val);
+extern void outw(u_int32_t port, u_int16_t val);
+extern void outl(u_int32_t port, u_int32_t val);
+extern u_int8_t inb(u_int32_t port);
+extern u_int16_t inw(u_int32_t port);
+extern u_int32_t inl(u_int32_t port);
+#endif
+
 extern void* __divl(long, long);
 extern void* __reml(long, long);
 extern void* __divlu(long, long);
@@ -231,6 +244,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86CheckPciSlot)
    SYMFUNC(xf86ClaimPciSlot)
    SYMFUNC(xf86GetPciVideoInfo)
+   SYMFUNC(xf86GetEntityForPciInfo)
    SYMFUNC(xf86GetPciConfigInfo)
    SYMFUNC(xf86SetPciVideo)
    SYMFUNC(xf86ClaimIsaSlot)
@@ -263,6 +277,13 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86ChkConflict)
    SYMFUNC(xf86IsPciDevPresent)
    SYMFUNC(xf86FindScreenForEntity)
+   SYMFUNC(xf86FindPciDeviceVendor)
+   SYMFUNC(xf86FindPciClass)
+   SYMFUNC(xf86RegisterStateChangeNotificationCallback)
+   SYMFUNC(xf86DeregisterStateChangeNotificationCallback)
+#ifdef async
+   SYMFUNC(xf86QueueAsyncEvent)
+#endif
 	   
    /* xf86Cursor.c  XXX not all of these should be exported */
    SYMFUNC(xf86LockZoom)
@@ -323,7 +344,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86SetGamma)
    SYMFUNC(xf86SetDpi)
    SYMFUNC(xf86SetBlackWhitePixels)
-   SYMFUNC(xf86SaveRestoreImage)
+   SYMFUNC(xf86EnableDisableFBAccess)
    SYMFUNC(xf86VDrvMsgVerb)
    SYMFUNC(xf86DrvMsgVerb)
    SYMFUNC(xf86DrvMsg)
@@ -358,6 +379,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86IsPc98)
    SYMFUNC(xf86GetClocks)
    SYMFUNC(xf86LoadSubModule)
+   SYMFUNC(xf86LoaderCheckSymbol)
    SYMFUNC(xf86LoaderReqSymLists)
    SYMFUNC(xf86LoaderReqSymbols)
    SYMFUNC(xf86Break1)
@@ -365,7 +387,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86Break3)
    SYMFUNC(xf86SetBackingStore)
    SYMFUNC(xf86SetSilkenMouse)
-   SYMFUNC(xf86NewSerialNumber)
+   /* SYMFUNC(xf86NewSerialNumber) */
    SYMFUNC(xf86FindXvOptions)
    SYMFUNC(xf86GetOS)
    SYMFUNC(xf86ConfigActivePciEntity)
@@ -374,6 +396,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86ConfigIsaEntityInactive)
    SYMFUNC(xf86IsScreenPrimary)
    SYMFUNC(xf86RegisterRootWindowProperty)
+   SYMFUNC(xf86IsUnblank)
 
    /* xf86Init.c */
    SYMFUNC(xf86GetPixFormat)
@@ -428,6 +451,9 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86GetOptValBool)
    SYMFUNC(xf86ReturnOptValBool)
    SYMFUNC(xf86NameCmp)
+   SYMFUNC(xf86InitValuatorAxisStruct)
+   SYMFUNC(xf86InitValuatorDefaults)
+   
 
    /* xf86fbman.c */
    SYMFUNC(xf86InitFBManager)
@@ -631,6 +657,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86fread)
    SYMFUNC(xf86free)
    SYMFUNC(xf86freopen)
+   SYMFUNC(xf86frexp)
    SYMFUNC(xf86fscanf)
    SYMFUNC(xf86fseek)
    SYMFUNC(xf86fsetpos)
@@ -640,7 +667,6 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86getenv)
    SYMFUNC(xf86getpagesize)
    SYMFUNC(xf86hypot)
-   SYMFUNC(xf86qsort)
    SYMFUNC(xf86ioctl)
    SYMFUNC(xf86isalnum)
    SYMFUNC(xf86isalpha)
@@ -654,6 +680,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86isupper)
    SYMFUNC(xf86isxdigit)
    SYMFUNC(xf86labs)
+   SYMFUNC(xf86ldexp)
    SYMFUNC(xf86log)
    SYMFUNC(xf86log10)
    SYMFUNC(xf86lseek)
@@ -684,6 +711,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86perror)
    SYMFUNC(xf86pow)
    SYMFUNC(xf86printf)
+   SYMFUNC(xf86qsort)
    SYMFUNC(xf86read)
    SYMFUNC(xf86realloc)
    SYMFUNC(xf86remove)
@@ -748,6 +776,10 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86chown)
    SYMFUNC(xf86sleep)
    SYMFUNC(xf86mkdir)
+   SYMFUNC(xf86shmget)
+   SYMFUNC(xf86shmat)
+   SYMFUNC(xf86shmdt)
+   SYMFUNC(xf86shmctl)
 #ifdef XF86DRI
 				/* These may have more general uses, but
                                    for now, they are only used by the DRI.
@@ -757,6 +789,8 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86InstallSIGIOHandler)
    SYMFUNC(xf86RemoveSIGIOHandler)
 #endif
+   SYMFUNC(xf86BlockSIGIO)
+   SYMFUNC(xf86UnblockSIGIO)
   
 #if defined(__alpha__)
    SYMFUNC(__divl)
@@ -768,18 +802,30 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(__remq)
    SYMFUNC(__remqu)
 
+#ifdef linux
    SYMFUNC(_outw)
    SYMFUNC(_outb)
    SYMFUNC(_outl)
    SYMFUNC(_inb)
    SYMFUNC(_inw)
    SYMFUNC(_inl)
-   SYMFUNC(xf86ReadSparse32)
-   SYMFUNC(xf86ReadSparse16)
-   SYMFUNC(xf86ReadSparse8)
-   SYMFUNC(xf86WriteSparse32)
-   SYMFUNC(xf86WriteSparse16)
-   SYMFUNC(xf86WriteSparse8)
+#else
+   SYMFUNC(outw)
+   SYMFUNC(outb)
+   SYMFUNC(outl)
+   SYMFUNC(inb)
+   SYMFUNC(inw)
+   SYMFUNC(inl)
+#endif
+   SYMFUNC(xf86ReadMmio32)
+   SYMFUNC(xf86ReadMmio16)
+   SYMFUNC(xf86ReadMmio8)
+   SYMFUNC(xf86WriteMmio32)
+   SYMFUNC(xf86WriteMmio16)
+   SYMFUNC(xf86WriteMmio8)
+   SYMFUNC(xf86WriteMmioNB32)
+   SYMFUNC(xf86WriteMmioNB16)
+   SYMFUNC(xf86WriteMmioNB8)
    SYMFUNC(memcpy)
 #endif
 #if defined(__powerpc__)
@@ -862,7 +908,9 @@ LOOKUP xfree86LookupTab[] = {
    SYMVAR(xf86PCICardInfo)
    SYMVAR(xf86PCIVendorInfo)
    SYMVAR(xf86PCIVendorNameInfo)
-
+#ifdef async
+   SYMVAR(xf86CurrentScreen)
+#endif
    /* predefined resource lists from xf86Bus.h */
    SYMVAR(resVgaExclusive)
    SYMVAR(resVgaShared)

@@ -2,7 +2,7 @@ XCOMM $TOG: Imakefile /main/249 1997/12/11 11:18:14 kaleb $
 /*
  * Server Master Makefile
  */
-XCOMM $XFree86: xc/programs/Xserver/Imakefile,v 3.172 1999/12/30 03:56:17 robin Exp $
+XCOMM $XFree86: xc/programs/Xserver/Imakefile,v 3.180 2000/02/11 18:06:39 dawes Exp $
 
 #ifndef InstallXserverSetUID
 #define InstallXserverSetUID NO
@@ -45,6 +45,8 @@ INSTPGMFLAGS =
 #define NoMFBCFB8Libs PreFbLibs $(CFB8) NoMfbPostFbLibs
 #define FbPostFbLibs  $(FB) NoMfbPostFbLibs
 #define FBLibs PreFbLibs FbPostFbLibs
+
+#define AllFBLibs PreFbLibs $(FB) $(CFB) PostFbLibs
 
 #if BuildPexExt
          PEXLIBS = PEX5/dipex/dispatch/ModuleLibraryTargetName(didipex) \
@@ -239,13 +241,21 @@ XPFBLIBS = dix/LibraryTargetName(xpstubs)
 		  $(FONTLIBSRC)/LibraryTargetName(fontbase)
            FONT = $(XFONTLIB) $(XPFBLIBS)
        FONTLIBS = $(LDPRELIB) $(FONT)
+#if UsbMouseSupport 
+#if !HasLibUsb
+            USB = $(XF86OSSRC)/bsd/libusb/LibraryTargetName(usb)
+#else
+	    USB = -lusb
+#endif
+#endif
 #ifdef ServerExtraSysLibs
    EXTRASYSLIBS = ServerExtraSysLibs
 #endif
 #if SystemV4 || defined(SGIArchitecture) || UseRgbTxt
-        SYSLIBS = $(ZLIB) MathLibrary Krb5Libraries $(EXTRASYSLIBS)
+        SYSLIBS = $(ZLIB) MathLibrary Krb5Libraries $(USB) $(EXTRASYSLIBS)
 #else
-        SYSLIBS = $(ZLIB) MathLibrary Krb5Libraries DBMLibrary $(EXTRASYSLIBS)
+        SYSLIBS = $(ZLIB) MathLibrary Krb5Libraries DBMLibrary $(USB) \
+	$(EXTRASYSLIBS)
 #endif
            CBRT = mi/LibraryTargetName(cbrt)
         STDDIRS = include dix os mi $(XPDDXDIR) $(EXTDIRS)
@@ -526,7 +536,7 @@ XVFB = Xvfb
 #if defined(XF86Server) || (!MakeDllModules && (defined(XnestServer) || defined(XVirtualFramebufferServer)))
 MakeMutex($(XF86SERVER) $(XNEST) $(XVFB))
 #endif
-MakeMutex($(STDDIRS) mfb cfb cfb16 cfb32)
+MakeMutex($(STDDIRS) mfb fb cfb cfb16 cfb24 cfb32)
 #endif
 
 
@@ -534,6 +544,7 @@ MakeMutex($(STDDIRS) mfb cfb cfb16 cfb32)
 XCOMM
 XCOMM XFree86 Server
 XCOMM
+FBDIR = fb
 MFBDIR  = mfb
 CFB8DIR = cfb
 CFB16DIR = cfb16
@@ -543,7 +554,7 @@ CFB32DIR = cfb32
 AFBDIR = afb
 #endif
 DDXDIR1  = hw/xfree86
-XF86SERVERSUBDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(CFB16DIR) $(CFB24DIR) $(CFB32DIR) $(AFBDIR) $(DDXDIR1) $(DEPDIRS)
+XF86SERVERSUBDIRS = $(STDDIRS) $(MFBDIR) $(FBDIR) $(CFB8DIR) $(CFB16DIR) $(CFB24DIR) $(CFB32DIR) $(AFBDIR) $(DDXDIR1) $(DEPDIRS)
 XF86INIT   = $(XF86COMSRC)/xf86Init.o $(XF86COMSRC)/xf86IniExt.o
 XF86COMLIB = $(XF86COMSRC)/LibraryTargetName(xf86)
 XF86PARSLIB= $(XF86PARSERSRC)/LibraryTargetName(xf86config)
@@ -592,10 +603,10 @@ XF86DDCLIB = $(XF86SRC)/ddc/LibraryTargetName(ddc)
 #if XF86RAC
 XF86RACLIB = $(XF86SRC)/rac/LibraryTargetName(rac)
 #endif
-#if XF86INT10
+#if XF86INT10_BUILD > X86EMU_GENERIC
 XF86INT10LIB = $(XF86OSSRC)/LibraryTargetName(int10)
 #else
-XF86INT10LIB = $(XF86OSSRC)/int10/stub.o
+XF86INT10LIB = $(XF86SRC)/int10/LibraryTargetName(int10)
 #endif
 XF86IDRIVERLIB = $(XF86SRC)/input/LibraryTargetName(idriver)
 #if !DoLoadableServer
@@ -616,10 +627,8 @@ XF86LOADERLIB = $(XF86SRC)/loader/LibraryTargetName(loader)
 XF86MAINLIBS = PreFbLibsNoFont $(FONTBASE) $(OTHEREXTS) $(XF86COMLIB) \
 	       NoMfbPostFbLibs
 XF86SERVERSYSLIBS = $(SYSLIBS) $(LIBDL) $(LIBREGEX)
-/* Mouse driver */
-XF86IDRVOBJS = $(XF86SRC)/input/mouse/mouse_drv.o
 #else
-XF86MAINLIBS = CFBLibs $(XF86COMLIB) $(MI)
+XF86MAINLIBS = AllFBLibs $(XF86COMLIB) $(MI)
 XF86SERVERSYSLIBS = $(FONTLIBS) $(SYSLIBS) $(LIBDL) $(LIBREGEX)
 #endif
 XF86SERVEROBJS = $(XF86DRVOBJS) $(XF86IDRVOBJS)
@@ -862,13 +871,10 @@ CFB8DIR = cfb
 CFB32DIR = cfb32
 XPSUBDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(CFB32DIR) $(DEPDIRS)
 #if PrintOnlyServer
-#if BuildXinerama
-XPPANSTUBOBJS = Xprint/panoramiXstubs.o
-#endif
 #if BuildDPMS
 XPDPMSSTUBOBJS = Xprint/dpmsstubs.o
 #endif
-XPOBJS = Xprint/ddxInit.o Xprint/miinitext.o $(XPPANSTUBOBJS) $(XPDPMSSTUBOBJS)
+XPOBJS = Xprint/ddxInit.o Xprint/miinitext.o $(XPDPMSSTUBOBJS)
 XPLIBS = PreFbLibs $(XPDDXLIBS) $(XPDDXFBLIBS) PostFbLibs
 #else
 XPOBJS = Xprint/ddxInit.o
@@ -954,13 +960,10 @@ XVFBDDXDIR = hw
 #endif
 XVFBDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(CFB16DIR) $(CFB24DIR) $(CFB32DIR) $(XVFBDDXDIR) $(DEPDIRS)
 #ifndef Win32Architecture
-#if BuildXinerama
-XVFBPANSTUBOBJS = hw/vfb/panoramiXstubs.o
-#endif
 #if BuildDPMS
 XVFBDPMSSTUBOBJS = hw/vfb/dpmsstubs.o
 #endif
-XVFBOBJS = hw/vfb/stubs.o hw/vfb/miinitext.o $(XVFBPANSTUBOBJS) $(XVFBDPMSSTUBOBJS)
+XVFBOBJS = hw/vfb/stubs.o hw/vfb/miinitext.o $(XVFBDPMSSTUBOBJS)
 #else
 XVFBOBJS = dix/main.o hw/vfb/stubs.o hw/vfb/miinitext.o
 #endif

@@ -1,7 +1,9 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_priv.c,v 1.2 1999/12/16 02:26:29 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_priv.c,v 1.7 2000/02/18 12:20:05 tsi Exp $ */
 
 
+#if 0
 #include <sys/time.h>
+#endif
 #include "xf86.h"
 #include "xf86_OSproc.h"
 #include "xf86_ansic.h"
@@ -69,7 +71,7 @@ void InstallFifo(TDFXPtr pTDFX)
 void TDFXResetFifo(TDFXPtr pTDFX)
 {
   int oldValue;
-  INT32 start_sec, end_sec, dummy;
+  CARD32 start_sec, end_sec, dummy;
 
   ErrorF("Resetting FIFO\n");
   /* Shut down the fifo */
@@ -105,7 +107,7 @@ void TDFXSyncFifo(ScrnInfoPtr pScrn)
   TDFXPtr pTDFX;
   int i, cnt;
   int stat;
-  INT32 start_sec, end_sec, dummy;
+  CARD32 start_sec, end_sec, dummy;
 
   TDFXTRACEACCEL("TDFXSyncFifo start\n");
   pTDFX=TDFXPTR(pScrn);
@@ -182,6 +184,7 @@ GetReadPtr(TDFXPtr pTDFX)
   return read_ptr;
 }
 
+#ifdef XF86DRI
 void TDFXSwapContextPrivate(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn;
@@ -240,6 +243,7 @@ void TDFXLostContext(ScreenPtr pScreen) {
     /* ErrorF("Out FifoPtr=%d FifoRead=%d\n", sPriv->fifoPtr, sPriv->fifoRead); */
   }
 }
+#endif
 
 static void 
 TDFXMakeSpace(TDFXPtr pTDFX, uint32 slots)
