@@ -1,199 +1,208 @@
-#define	P1_INDEX	0x04
-#define	P2_INDEX	0x10
-#define	P3_INDEX	0x12
-#define	P4_INDEX	0x14
-#define	P5_INDEX	0x16
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_bios.h,v 1.4 2001/04/19 14:11:37 alanh Exp $ */
 
-/* CR30 VBInfo = CR31:CR30 */
-#define	SET_SIMU_SCAN_MODE	0x0001
-#define	SWITCH_TO_CRT2		0x0002
-#define	SET_CRT2_TO_AVIDEO	0x0004		/* Composite */
-#define	SET_CRT2_TO_SVIDEO	0x0008
-#define	SET_CRT2_TO_SCART	0x0010
-#define	SET_CRT2_TO_LCD		0x0020
-#define	SET_CRT2_TO_RAMDAC	0x0040
-#define	SET_CRT2_TO_HIVISION_TV	0x0080
-#define	SET_CRT2_TO_TV		(SET_CRT2_TO_AVIDEO | SET_CRT2_TO_SVIDEO | \
-				SET_CRT2_TO_SCART | SET_CRT2_TO_HIVISION_TV)
-/* CR31 */
-#define	SET_PAL_TV		0x0100
-#define	SET_IN_SLAVE_MODE	0x0200
-#define	SET_NO_SIMU_ON_LOCK	0x0400
-#define	SET_NO_SIMU_TV_ON_LOCK			SET_NO_SIMU_ON_LOCK
-#define	DISABLE_LOAD_CRT2DAC	0x1000
-#define	DISABLE_CRT2_DISPLAY	0x2000
-#define	DRIVER_MODE		0x4000
+typedef unsigned long ULong;
+typedef unsigned short UShort;
+typedef unsigned char UChar;
 
-/* CR36 */
-#define	PANEL_1024x768		0x00
-#define	PANEL_1280x1024		0x01
+#define Bool                 Bool
 
-/* Set Flag */
-#define	PROGRAMMING_CRT2	0x0001
-#define	TV_SIMU_MODE		0x0002
-#define	RPLLDIV2XO		0x0004
+#define CRT1Len                 17
+#define LVDSCRT1Len             15
+#define CHTVRegDataLen          5
 
-/* Mode Flag */
-#define	MODE_INFO_FLAG		0x0007
-#define	MODE_CGA		0x0001
-#define	MODE_EGA		0x0002
-#define	MODE_VGA		0x0003
-#define	MODE_15BPP		0x0004
-#define	MODE_16BPP		0x0005
-#define	MODE_24BPP		0x0006
-#define	MODE_32BPP		0x0007
+#define ModeInfoFlag            0x07
+#define IsTextMode              0x07
+#define ModeText                0x00
+#define ModeCGA                 0x01
+#define ModeEGA                 0x02
+#define ModeVGA                 0x03
+#define Mode15Bpp               0x04
+#define Mode16Bpp               0x05
+#define Mode24Bpp               0x06
+#define Mode32Bpp               0x07
 
-#define	DAC_INFO_FLAG		0x0018
-#define	MONO_DAC		0x0000
-#define	CGA_DAC			0x0008
-#define	EGA_DAC			0x0010
-#define	VGA_DAC			0x0018
+#define DACInfoFlag             0x18
+#define MemoryInfoFlag          0x1E0
+#define MemorySizeShift         0x05
 
-#define	CHAR_8DOT		0x0200
-#define	LINE_COMPARE_OFF	0x0400
-#define	CRT2_MODE		0x0800
-#define	HALF_DCLK		0x1000
-#define	NO_SUPPORT_SIMU_TV	0x2000
-#define	AFTER_LOCK_CRT2		0x4000
-#define	DOUBLE_SCAN		0x8000
+#define Charx8Dot               0x0200
+#define LineCompareOff          0x0400
+#define CRT2Mode                0x0800
+#define HalfDCLK                0x1000
+#define NoSupportSimuTV         0x2000
+#define DoubleScanMode          0x8000
 
-/* LCD Res Info */
-#define	LCDVESA_TIMING		0x08
+#define SupportAllCRT2          0x0078
+#define SupportTV               0x0008
+#define SupportHiVisionTV       0x0010
+#define SupportLCD              0x0020
+#define SupportRAMDAC2          0x0040  
+#define NoSupportTV             0x0070
+#define NoSupportHiVisionTV     0x0060
+#define NoSupportLCD            0x0058
+#define SupportCHTV             0x0800
+#define InterlaceMode           0x0080
+#define SyncPP                  0x0000
+#define SyncPN                  0x4000
+#define SyncNP                  0x8000
+#define SyncNN                  0xc000
+#define ECLKindex0              0x0000
+#define ECLKindex1              0x0100
+#define ECLKindex2              0x0200
+#define ECLKindex3              0x0300
+#define ECLKindex4              0x0400
 
-/* LCD Type Info */
-/* LCD Info */
-#define	LCDRGB18BIT		0x01
+#define SetSimuScanMode         0x0001
+#define SwitchToCRT2            0x0002
+#define SetCRT2ToTV             0x009C
+#define SetCRT2ToAVIDEO         0x0004
+#define SetCRT2ToSVIDEO         0x0008
+#define SetCRT2ToSCART          0x0010
+#define SetCRT2ToLCD            0x0020
+#define SetCRT2ToRAMDAC         0x0040
+#define SetCRT2ToHiVisionTV     0x0080
+#define SetNTSCTV               0x0000
+#define SetPALTV                0x0100
+#define SetInSlaveMode          0x0200
+#define SetNotSimuMode          0x0400
+#define SetDispDevSwitch        0x0800
+#define LoadDACFlag             0x1000
+#define DisableCRT2Display      0x2000
+#define DriverMode              0x4000
+#define HotKeySwitch            0x8000
+#define SetCHTVOverScan         0x8000
 
-/* Misc definition */
-#define	SELECT_CRT1		0x01
-#define	SELECT_CRT2		0x02
+#define TVOverScan              0x10
+#define TVOverScanShift         4
+#define ClearBufferFlag         0x20
 
-#define	MODE_INFO_MASK		0x0007
-#define	AFTER_LOCK_CRT2		0x4000
+#define SetSCARTOutput          0x01
+#define BoardTVType             0x02
 
-#define	SUPPORT_TV		0x0008
-#define	SUPPORT_LCD		0x0020
-#define	SUPPORT_RAMDAC2		0x0040
+#define ProgrammingCRT2         0x01
+#define TVSimuMode              0x02
+#define RPLLDIV2XO              0x04
+#define LCDVESATiming           0x08
+#define EnableLVDSDDA           0x10
+#define SetDispDevSwitchFlag    0x20
+#define CheckWinDos             0x40
+#define SetJDOSMode             0x80
 
-/* GetRatePtr */
-#define	STANDARD_MODE		0x0000
-#define	ENHANCED_MODE		0x0001
-#define	CRT2_SUPPORT		0x0002
-#define	CRT2_NO_SUPPORT		0x0000
+#define Panel800x600            0x01
+#define Panel1024x768           0x02
+#define Panel1280x1024          0x03
+#define Panel1280x960           0x04
+#define Panel640x480            0x05
+#define LCDRGB18Bit             0x01
+#define ExtChipType             0x0e
+#define ExtChip301              0x02
+#define ExtChipLVDS             0x04
+#define ExtChipTrumpion         0x06
+#define ExtChipCH7005           0x08
+#define ExtChipMitacTV          0x0a
+#define LCDNonExpanding         0x10
+#define LCDNonExpandingShift    4
+#define LCDSync                 0x20
+#define LCDSyncBit              0xe0
+#define LCDSyncshift            6 
 
-#define	INTERLACE_MODE		0x0080
+#define DDC2DelayTime           10      
 
-/* VCLK index */
-#define	VCLK65			0x09
-#define	VCLK108_2		0x14
+#define CRT2DisplayFlag         0x2000
+#define LCDDataLen              8
+#define HiTVDataLen             12
+#define TVDataLen               16
+#define SetPALTV                0x0100
+#define HalfDCLK                0x1000
+#define NTSCHT                  1716
+#define NTSCVT                  525
+#define PALHT                   1728
+#define PALVT                   625
+#define StHiTVHT                892
+#define StHiTVVT                1126
+#define StHiTextTVHT            1000
+#define StHiTextTVVT            1126
+#define ExtHiTVHT               2100
+#define ExtHiTVVT               1125
 
-/* TV resolution info */
-#define	ST_HIVISION_TV_HT	892
-#define	ST_HIVISION_TV_VT	1126
-#define	EXT_HIVISION_TV_HT	2100
-#define	EXT_HIVISION_TV_VT	1125
-#define	PAL_HT		1728
-#define	PAL_VT		625
-#define	NTSC_HT		1716
-#define	NTSC_VT		525
+#define SelectCRT2Rate          0x4
+#define VCLKStartFreq           25
+#define SoftDramType            0x80
+#define VCLK40                  0x04
+#define VCLK65                  0x09
+#define VCLK108_2               0x14
+#define LCDRGB18Bit             0x01
+#define LoadDACFlag             0x1000
+#define AfterLockCRT2           0x4000
+#define SetCRT2ToAVIDEO         0x0004
+#define SetCRT2ToSCART          0x0010
+#define Ext2StructSize          5
+#define TVVCLKDIV2              0x021
+#define TVVCLK                  0x022
+#define HiTVVCLKDIV2            0x023
+#define HiTVVCLK                0x024
+#define HiTVSimuVCLK            0x025
+#define HiTVTextVCLK            0x026
+#define SwitchToCRT2            0x0002
+#define LCDVESATiming           0x08
+#define SetSCARTOutput          0x01
+#define SCARTSense              0x04
+#define Monitor1Sense           0x20
+#define Monitor2Sense           0x10
+#define SVIDEOSense             0x02
+#define AVIDEOSense             0x01
+#define LCDSense                0x08
+#define BoardTVType             0x02
+#define HotPlugFunction         0x08
+#define StStructSize            0x06
 
-#define	TVVCLKDIV2	0x21
-#define	TVVCLK		0x22
-#define HITVVCLKDIV2	0x23
-#define HITVVCLK	0x24
-#define	HITVSIMUVCLK	0x25
+#define IND_SIS_CRT2_PORT_04        0x04 - 0x030
+#define IND_SIS_CRT2_PORT_10        0x10 - 0x30
+#define IND_SIS_CRT2_PORT_12        0x12 - 0x30
+#define IND_SIS_CRT2_PORT_14        0x14 - 0x30
 
-#define	LCDDATA(p0,p1,p2,p3,p4,p5)	{p0&0xFF, p1&0xFF, p2&0xFF,\
-		(p2>>8)|((p3&0xF)<<4), (p3>>4)|((p0&0x100)>>1), p4&0xFF,\
-		(p4>>8)|((p5&0xF)<<4), p5>>4}
-#define	TVDATA(p0,p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12)	{p0&0xFF,\
-		p1&0xFF, p2&0xFF, (p2>>8)|((p3&0xF)<<4),\
-		(p3>>4)|((p0&0x100)>>1), p4&0xFF, (p4>>8)|((p5&0xF)<<4),\
-		p5>>4, p6&0xFF, (p6>>8)|(p7<<7), p8&0xFF, p8>>8, p9&0xFF,\
-		p10&0xFF, p11&0xFF, p12&0xFF}
-#define	HITVDATA(p0,p1,p2,p3,p4,p5,p6,p7,p8)	{p0&0xFF, p1&0xFF, p2&0xFF,\
-		(p2>>8)|((p3&0xF)<<4), (p3>>4)|((p0&0x100)>>1), p4&0xFF,\
-		(p4>>8)|((p5&0xF)<<4), p5>>4, p6&0xFF, (p6>>8)|(p7<<7),\
-		p8&0xFF, p8>>8}
+#define IF_DEF_TRUMPION         0
+#define LCDNonExpanding         0x10
+#define ADR_CRT2PtrData         0x20E
+#define offset_Zurac            0x210
+#define ADR_LVDSDesPtrData      0x212
+#define ADR_LVDSCRT1DataPtr     0x214
+#define ADR_CHTVVCLKPtr         0x216
+#define ADR_CHTVRegDataPtr      0x218
 
-#define	STMODE_SIZE	6
-#define	EMODE_SIZE	10
-#define	EMODE2_SIZE	5
+#define LVDSDataLen             6
+#define EnableLVDSDDA           0x10
+#define LVDSDesDataLen          3
+#define ActiveNonExpanding      0x40
+#define ActiveNonExpandingShift 6
+#define ModeSwitchStatus        0x0F
+#define SoftTVType              0x40
 
-typedef	struct	_STMode  {
-	unsigned char	ModeID;
-	unsigned short	ModeFlag;
-	unsigned char	StModeTableIndex;
-	unsigned char	CRTC2Index;
-	unsigned char	ResInfo;
-} STModeRec, *STModePtr;
+#define SelectCRT1Rate          0x4
+#define SelectCRT2Rate          0x4
+        
+#define PanelType00             0x00    
+#define PanelType01             0x08
+#define PanelType02             0x10
+#define PanelType03             0x18
+#define PanelType04             0x20
+#define PanelType05             0x28
+#define PanelType06             0x30
+#define PanelType07             0x38
+#define PanelType08             0x40
+#define PanelType09             0x48
+#define PanelType0A             0x50
+#define PanelType0B             0x58
+#define PanelType0C             0x60
+#define PanelType0D             0x68
+#define PanelType0E             0x70
+#define PanelType0F             0x78
 
-typedef	struct _EMode  {
-	unsigned char	ModeID;
-	unsigned short	ModeFlag;
-	unsigned char	ModeInfo;
-	unsigned short	EMode2Offset;
-	unsigned short	VESAModeID;
-	unsigned char	MemSize;
-	unsigned char	ResInfo;
-} EModeRec, *EModePtr;
-
-typedef	struct _EMode2  {
-	unsigned short	InfoFlag;
-	unsigned char	CRTC1Index;
-	unsigned char	VCLKIndex;
-	unsigned char	CRTC2Index;
-} EMode2Rec, *EMode2Ptr;
-
-typedef	struct	_CRTCInfoBlock  {
-	unsigned short	HTotal;
-	unsigned short	HSyncStart;
-	unsigned short	HSyncEnd;
-	unsigned short	VTotal;
-	unsigned short	VSyncStart;
-	unsigned short	VSyncEnd;
-	unsigned char	Flag;
-	unsigned long	PixelClock;
-	unsigned short	RefreshRate;
-} CRTCInfo, *CRTCInfoPtr;
-
-Bool	SiSSetMode(ScrnInfoPtr pScrn, CARD16 ModeNo);
-Bool	SearchModeID(CARD8 *ROMAddr, CARD16 ModeNo);
-void	GetVBInfo(CARD16 BaseAddr, CARD8 *ROMAddr);
-Bool	BridgeIsOn(CARD16 BaseAddr);
-Bool	BridgeIsEnable(CARD16 BaseAddr);
-Bool	BridgeInSlave(CARD16 BaseAddr);
-void	GetLCDResInfo(CARD16 p3d4);
-Bool	CheckVBInfo(CARD16 BaseAddr);
-CARD16	GetRatePtr(ScrnInfoPtr pScrn, CARD16 ModeNo, CARD8 CRTx);
-CARD16	AdjustCRT2Rate(CARD8 *ROMAddr);
-void	SaveCRT2Info(CARD16 p3d4, CARD16 ModeNo);
-void	SetCRT2Group(ScrnInfoPtr pScrn, CARD16 ModeNo);
-void	LongWait(CARD16 p3da);
-void	VBLongWait(CARD16 p3da);
-Bool	WaitVBRetrace(CARD16 BaseAddr);
-void	EnableBridge(CARD16 BaseAddr);
-void	DisableBridge(CARD16 BaseAddr);
-void	LockCRT2(CARD16 BaseAddr);
-void	UnLockCRT2(CARD16 BaseAddr);
-void	EnableCRT2(CARD16 BaseAddr);
-void	SetCRT2ModeRegs(CARD16 BaseAddr, CARD16 ModeNo);
-void	GetResInfo(CARD8 *ROMAddr, CARD16 ModeNo);
-Bool	GetLockInfo(CARD16 p3d4, CARD8 info);
-void	SetLockRegs(CARD16 BaseAddr, CARD8 info);
-void	GetCRT1Ptr(CARD8 *ROMAddr);
-void	GetCRT2Ptr(CARD8 *ROMAddr, CARD16 ModeNo);
-void	GetRAMDAC2Data(CARD8 *ROMAddr, CARD16 ModeNo);
-void	GetCRT2Data(CARD8 *ROMAddr, CARD16 ModeNo);
-void	SetCRT2Offset(ScrnInfoPtr pScrn);
-void	SetCRT2FIFO(ScrnInfoPtr pScrn);
-void	SetCRT2Sync(CARD8 *ROMAddr, CARD16 part1_base);
-void	SetGroup1(ScrnInfoPtr pScrn, CARD16 ModeNo);
-void	SetGroup2(CARD16 BaseAddr, CARD8 *ROMAddr);
-void	SetGroup3(CARD16 BaseAddr);
-void	SetGroup4(CARD16 BaseAddr, CARD8 *ROMAddr, CARD16 ModeNo);
-void	SetGroup5(CARD16 BaseAddr, CARD8 *ROMAddr);
-void	SetBlock(CARD16 port, CARD8 from, CARD8 to, CARD8 *DataPtr);
-CARD16	GetVGAHT2(void);
-void	SetCRT2VCLK(CARD16 BaseAddr, CARD8 *ROMAddr, CARD16 ModeNo);
-CARD8 * GetVCLK2Ptr(CARD16 BaseAddr, CARD8 *ROMAddr, CARD16 ModeNo);
+Bool SiSSetMode(ScrnInfoPtr pScrn, DisplayModePtr mode);
+void SetReg1(UShort port, UShort index, UShort  data);
+void DisableBridge(UShort  BaseAddr);
+void UnLockCRT2(UShort BaseAddr);
+void LockCRT2(UShort BaseAddr);
+void EnableBridge(UShort BaseAddr);
+void SetCH7005(UShort tempbx);
+UShort GetCH7005(UShort tempbx);

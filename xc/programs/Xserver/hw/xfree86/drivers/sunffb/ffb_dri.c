@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sunffb/ffb_dri.c,v 1.6 2001/03/21 17:02:25 dawes Exp $
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sunffb/ffb_dri.c,v 1.8 2001/04/18 14:52:42 dawes Exp $
  * Acceleration for the Creator and Creator3D framebuffer - DRI/DRM support.
  *
  * Copyright (C) 2000 David S. Miller (davem@redhat.com)
@@ -80,19 +80,19 @@ FFBDRIInitVisualConfigs(ScreenPtr pScreen)
 	FFBConfigPrivPtr *pFfbConfigPtrs;
 
 	pConfigs = (__GLXvisualConfig *)
-		xnfcalloc(sizeof(__GLXvisualConfig), 1);
+		xcalloc(sizeof(__GLXvisualConfig), 1);
 	if (!pConfigs)
 		return FALSE;
 
 	pFfbConfigs = (FFBConfigPrivPtr)
-		xnfcalloc(sizeof(FFBConfigPrivRec), 1);
+		xcalloc(sizeof(FFBConfigPrivRec), 1);
 	if (!pFfbConfigs) {
 		xfree(pConfigs);
 		return FALSE;
 	}
 
 	pFfbConfigPtrs = (FFBConfigPrivPtr *)
-		xnfcalloc(sizeof(FFBConfigPrivPtr), 1);
+		xcalloc(sizeof(FFBConfigPrivPtr), 1);
 	if (!pFfbConfigPtrs) {
 		xfree(pConfigs);
 		xfree(pFfbConfigs);
@@ -214,19 +214,19 @@ FFBDRIScreenInit(ScreenPtr pScreen)
                  	"FFBDRIScreenInit failed (libdri.a too old)\n");
 		return FALSE;
         }
-     
+
         /* Check the DRI version */
         {
       		int major, minor, patch;
 		DRIQueryVersion(&major, &minor, &patch);
-		if (major != 3 || minor != 1 || patch < 0) {
+		if (major != 4 || minor < 0) {
 		xf86DrvMsg(pScreen->myNum, X_ERROR,
-                    "[drm] SISDRIScreenInit failed (DRI version = %d.%d.%d, "
-		    "expected 3.1.x).  Disabling DRI.\n",
+                    "[drm] FFBDRIScreenInit failed (DRI version = %d.%d.%d, "
+		    "expected 4.0.x).  Disabling DRI.\n",
                     major, minor, patch);
 		return FALSE;
+		}
 	}
-   }
 
 	pDRIInfo = DRICreateInfoRec();
 	if (pDRIInfo == NULL)
@@ -254,7 +254,7 @@ FFBDRIScreenInit(ScreenPtr pScreen)
 	pDRIInfo->maxDrawableTableEntry = 15;
 	pDRIInfo->SAREASize = (SAREA_MAX + (0x2000 - 1)) & ~(0x2000 - 1);
 
-	pFfbDRI = (FFBDRIPtr) xnfcalloc(sizeof(FFBDRIRec), 1);
+	pFfbDRI = (FFBDRIPtr) xcalloc(sizeof(FFBDRIRec), 1);
 	if (pFfbDRI == NULL) {
 		DRIDestroyInfoRec(pFfb->pDRIInfo);
 		return FALSE;

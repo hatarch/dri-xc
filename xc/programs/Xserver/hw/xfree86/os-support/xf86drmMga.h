@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmMga.h,v 3.4 2001/03/21 18:08:53 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmMga.h,v 3.6 2001/04/16 15:02:13 tsi Exp $ */
 
 #ifndef __XF86DRI_MGA_H__
 #define __XF86DRI_MGA_H__
@@ -15,7 +15,7 @@ typedef struct {
 } drmMGAWarpIndex;
 
 typedef struct {
-   int sarea_priv_offset;
+   unsigned long sarea_priv_offset;
 
    int chipset;
    int sgram;
@@ -32,12 +32,12 @@ typedef struct {
    unsigned int texture_offset[2];
    unsigned int texture_size[2];
 
-   unsigned int fb_offset;
-   unsigned int mmio_offset;
-   unsigned int status_offset;
-   unsigned int warp_offset;
-   unsigned int primary_offset;
-   unsigned int buffers_offset;
+   unsigned long fb_offset;
+   unsigned long mmio_offset;
+   unsigned long status_offset;
+   unsigned long warp_offset;
+   unsigned long primary_offset;
+   unsigned long buffers_offset;
 } drmMGAInit;
 
 extern int drmMGAInitDMA( int fd, drmMGAInit *info );
@@ -54,11 +54,11 @@ extern int drmMGAClear( int fd, unsigned int flags,
 			unsigned int clear_color, unsigned int clear_depth,
 			unsigned int color_mask, unsigned int depth_mask );
 
-extern int drmMGAFlushVertexBuffer( int fd, int index, int used, int discard );
-extern int drmMGAFlushIndices( int fd, int index,
+extern int drmMGAFlushVertexBuffer( int fd, int indx, int used, int discard );
+extern int drmMGAFlushIndices( int fd, int indx,
 			       int start, int end, int discard );
 
-extern int drmMGATextureLoad( int fd, int index,
+extern int drmMGATextureLoad( int fd, int indx,
 			      unsigned int dstorg, unsigned int length );
 
 extern int drmMGAAgpBlit( int fd, unsigned int planemask,

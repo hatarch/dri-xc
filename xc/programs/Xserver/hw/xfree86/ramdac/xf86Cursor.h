@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/ramdac/xf86Cursor.h,v 1.5 2001/03/25 05:32:14 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/ramdac/xf86Cursor.h,v 1.6 2001/04/19 14:14:06 tsi Exp $ */
 
 #ifndef _XF86CURSOR_H
 #define _XF86CURSOR_H
@@ -24,6 +24,7 @@ typedef struct _xf86CursorInfoRec {
 typedef struct {
     Bool			SWCursor;
     Bool			isUp;
+    Bool			showTransparent;
     short			HotX;
     short			HotY;
     short			x;
@@ -71,5 +72,7 @@ extern int xf86CursorScreenIndex;
 #define HARDWARE_CURSOR_TRUECOLOR_AT_8BPP		0x00000200
 #define HARDWARE_CURSOR_BIT_ORDER_MSBFIRST		0x00000400
 #define HARDWARE_CURSOR_NIBBLE_SWAPPED			0x00000800
+#define HARDWARE_CURSOR_SHOW_TRANSPARENT		0x00001000
+#define HARDWARE_CURSOR_UPDATE_UNHIDDEN			0x00002000
 
 #endif /* _XF86CURSOR_H */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vmware/vm_basic_types.h,v 1.1 2001/04/05 19:29:44 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vmware/vm_basic_types.h,v 1.4 2001/04/25 16:44:58 tsi Exp $ */
 /* **********************************************************
  * Copyright (C) 1998-2001 VMware, Inc.
  * All Rights Reserved
@@ -23,7 +23,7 @@
 #include "includeCheck.h"
 
 /* STRICT ANSI means the Xserver build and X defines Bool differently. */
-#ifndef __STRICT_ANSI__
+#if 0
 typedef char           Bool;
 #endif
 
@@ -49,7 +49,7 @@ typedef signed __int64 int64;
 #pragma warning (disable :4146) // unary minus operator applied to unsigned type, result still unsigned
 #pragma warning (disable :4142) // benign redefinition of type
 
-#elif __GNUC__
+#elif defined(__GNUC__)
 /* The Xserver source compiles with -ansi -pendantic */
 #ifndef __STRICT_ANSI__
 typedef unsigned long long uint64;
@@ -75,7 +75,7 @@ typedef char      int8;
 
 #ifdef _MSC_VER
 #define FMT64   "I64"
-#elif __GNUC__
+#elif defined(__GNUC__)
 #define FMT64   "L"
 #else
 #error - Need compiler define for FMT64
@@ -136,7 +136,7 @@ typedef uint32 MPN;
  */
 #ifdef _MSC_VER
 #define NORETURN_DECL(_fndecl)    __declspec(noreturn) _fndecl
-#elif __GNUC__ >= 2 && __GNUC_MINOR__ >= 5
+#elif defined(__GNUC__) && __GNUC__ >= 2 && __GNUC_MINOR__ >= 5
 #define NORETURN_DECL(_fndecl)    _fndecl __attribute__((__noreturn__))
 #else
 #define NORETURN_DECL(_fndecl)    _fndecl

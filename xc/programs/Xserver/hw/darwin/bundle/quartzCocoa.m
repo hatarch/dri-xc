@@ -7,26 +7,36 @@
  * that use X include files to avoid symbol collisions.
  *
  **************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/quartzCocoa.m,v 1.2 2001/04/05 06:08:46 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/quartzCocoa.m,v 1.4 2001/04/25 02:23:47 torrey Exp $ */
 
 #include <Cocoa/Cocoa.h>
 
 #import "Preferences.h"
 #include "quartzShared.h"
 
-static NSArray *pasteboardTypes = nil;
+extern void FatalError(const char *, ...);
 
 // Read the user preferences from the Cocoa front end
 void QuartzReadPreferences(void)
 {
+    char *fileString;
+
     darwinFakeButtons = [Preferences fakeButtons];
     quartzUseSysBeep = [Preferences systemBeep];
+    if ([Preferences useKeymapFile]) {
+        fileString = [[Preferences keymapFile] lossyCString];
+        darwinKeymapFile = (char *) malloc(strlen(fileString)+1);
+        if (! darwinKeymapFile)
+            FatalError("malloc failed in QuartzReadPreferences()!\n");
+        strcpy(darwinKeymapFile, fileString);
+    }
 }
 
 // Write text to the Mac OS X pasteboard.
 void QuartzWriteCocoaPasteboard(char *text)
 {
     NSPasteboard *pasteboard;
+    NSArray *pasteboardTypes;
     NSString *string;
 
     if (! text) return;
@@ -34,15 +44,11 @@ void QuartzWriteCocoaPasteboard(char *text)
     if (! pasteboard) return;
     string = [NSString stringWithCString:text];
     if (! string) return;
-    if (! pasteboardTypes) {
-        pasteboardTypes = [NSArray arrayWithObject:NSStringPboardType];
-        [pasteboardTypes retain];
-    }
+    pasteboardTypes = [NSArray arrayWithObject:NSStringPboardType];
 
     // nil owner because we don't provide type translations
     [pasteboard declareTypes:pasteboardTypes owner:nil];
     [pasteboard setString:string forType:NSStringPboardType];
-    [string release];
 }
 
 // Read text from the Mac OS X pasteboard and return it as a heap string.
@@ -50,14 +56,11 @@ void QuartzWriteCocoaPasteboard(char *text)
 char *QuartzReadCocoaPasteboard(void)
 {
     NSPasteboard *pasteboard;
+    NSArray *pasteboardTypes;
     NSString *existingType;
     char *text = NULL;
     
-    if (! pasteboardTypes) {
-        pasteboardTypes = [NSArray arrayWithObject:NSStringPboardType];
-        [[pasteboardTypes retain] autorelease];
-    }
-    
+    pasteboardTypes = [NSArray arrayWithObject:NSStringPboardType];    
     pasteboard = [NSPasteboard generalPasteboard];
     if (! pasteboard) return NULL;
 
@@ -68,10 +71,9 @@ char *QuartzReadCocoaPasteboard(void)
 
         if (! string) return NULL;
         buffer = [string lossyCString];
-        text = (char *) malloc(strlen(buffer));
+        text = (char *) malloc(strlen(buffer)+1);
         if (text)
             strcpy(text, buffer);
-        [string release];
     }
 
     return text;

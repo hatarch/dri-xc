@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/Xft/Imakefile,v 1.12 2001/03/30 18:50:18 keithp Exp $
+XCOMM $XFree86: xc/lib/Xft/Imakefile,v 1.14 2001/04/27 14:55:22 tsi Exp $
 
 #define DoNormalLib NormalLibXft
 #define DoSharedLib SharedLibXft
@@ -63,6 +63,8 @@ YaccFilePrefix(xftgram,$(YFLAGS),XftConfig)
 SpecialCObjectRule(sharedlib,NullParameter,$(SHLIBDEF))
 #endif
 
+all:: XftConfig
+
 CppFileTarget(XftConfig,XftConfig.cpp,$(CONFIG_DEFS),$(ICONFIGFILES))
 
 #if InstallFSConfig
@@ -70,6 +72,8 @@ InstallNonExecFile(XftConfig,$(XFTLIBDIR))
 #else
 InstallNonExecFileNoClobber(XftConfig,$(XFTLIBDIR))
 #endif
+
+LinkConfFileLong(XftConfig,XftConfig,$(XFTLIBDIR),$(CONFDIR))
 
 MANSUFFIX = $(LIBMANSUFFIX)
 InstallManPage(Xft,$(LIBMANDIR))

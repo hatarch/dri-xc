@@ -177,6 +177,7 @@
 			children = (
 				018F40F3003E1916CE6F79C2,
 				021D6BA9003E1BACCE6F79C2,
+				3E74E03600863F047F000001,
 				018F40F6003E1974CE6F79C2,
 			);
 			isa = PBXGroup;
@@ -248,6 +249,11 @@
 			isa = PBXFileReference;
 			name = English;
 			path = English.lproj/XDarwinHelp.html;
+			refType = 4;
+		};
+		0338412F0083BFE57F000001 = {
+			isa = PBXFileReference;
+			path = quartzCursor.h;
 			refType = 4;
 		};
 		04329610000763920A000002 = {
@@ -645,6 +651,11 @@
 			path = quartzCursor.c;
 			refType = 4;
 		};
+		3E74E03600863F047F000001 = {
+			isa = PBXFileReference;
+			path = darwinClut8.h;
+			refType = 4;
+		};
 		43B962CE00617089416877C2 = {
 			children = (
 				018F40F8003E1979CE6F79C2,
@@ -652,6 +663,7 @@
 				237A34C10076E37E7F000001,
 				237A34C40076F4F07F000001,
 				3576829A0077B8F17F000001,
+				0338412F0083BFE57F000001,
 				43B962D000617089416877C2,
 				43B962CF00617089416877C2,
 				43B962D100617089416877C2,

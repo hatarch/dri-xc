@@ -28,7 +28,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen, 
  * Siemens Nixdorf Informationssysteme and Appian Graphics.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.120 2001/03/19 22:50:28 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.122 2001/04/19 09:28:32 alanh Exp $ */
 
 #include "fb.h"
 #include "cfb8_32.h"
@@ -574,14 +574,13 @@ GLINTIdentify(int flags)
     xf86PrintChipsets(GLINT_NAME, "driver for 3Dlabs chipsets", GLINTChipsets);
 }
 
-static
-OptionInfoPtr
+static OptionInfoPtr
 GLINTAvailableOptions(int chipid, int busid)
 {
     return GLINTOptions;
 }
 
-void
+static void
 GLINTProbeDDC(ScrnInfoPtr pScrn, int index)
 {
     vbeInfoPtr pVbe;
@@ -1030,8 +1029,14 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     if (flags & PROBE_DETECT) {
-	GLINTProbeDDC(pScrn, pGlint->pEnt->index);
-	return TRUE;
+	EntityInfoPtr pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
+	pciVideoPtr pPci = xf86GetPciInfoForEntity(pEnt->index);
+
+        if (!(pPci->chipType == PCI_CHIP_GAMMA)) {
+	    GLINTProbeDDC(pScrn, pGlint->pEnt->index);
+	    return TRUE;
+	} else 
+	    return FALSE;
     }
 
     xf86SetOperatingState(resVgaMemShared, pGlint->pEnt->index, ResDisableOpr);
@@ -3223,7 +3228,9 @@ GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen)
 static void
 GLINTFreeScreen(int scrnIndex, int flags)
 {
+#if DEBUG
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+#endif
     TRACE_ENTER("GLINTFreeScreen");
     if (xf86LoaderCheckSymbol("fbdevHWFreeRec"))
 	fbdevHWFreeRec(xf86Screens[scrnIndex]);

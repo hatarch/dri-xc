@@ -1,32 +1,33 @@
 /*
- * GLX Hardware Device Driver for Matrox Millenium G200
- * Copyright (C) 1999 Wittawat Yamwong
+ * Copyright 2000-2001 VA Linux Systems, Inc.
+ * All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
  * to deal in the Software without restriction, including without limitation
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
+ * on the rights to use, copy, modify, merge, publish, distribute, sub
+ * license, and/or sell copies of the Software, and to permit persons to whom
+ * the Software is furnished to do so, subject to the following conditions:
  *
- * The above copyright notice and this permission notice shall be included
- * in all copies or substantial portions of the Software.
+ * The above copyright notice and this permission notice (including the next
+ * paragraph) shall be included in all copies or substantial portions of the
+ * Software.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
- * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
- * WITTAWAT YAMWONG, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM, 
- * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR 
- * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE 
- * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.  IN NO EVENT SHALL
+ * VA LINUX SYSTEMS AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
  *
- *
- *    Wittawat Yamwong <Wittawat.Yamwong@stud.uni-hannover.de>
+ * Authors:
+ *    Keith Whitwell <keithw@valinux.com>
  */
-/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatris.h,v 1.7 2001/03/21 16:14:22 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatris.h,v 1.8 2001/04/10 16:07:51 dawes Exp $ */
 
-#ifndef MGATIS_INC
-#define MGATIS_INC
+#ifndef MGATRIS_INC
+#define MGATRIS_INC
 
 #include "types.h"
 #include "mgaioctl.h"
@@ -36,13 +37,13 @@ extern void mgaDDTrifuncInit( void );
 
 
 #define MGA_FLAT_BIT	    0x1
-#define MGA_OFFSET_BIT	    0x2	
-#define MGA_TWOSIDE_BIT	    0x4	
+#define MGA_OFFSET_BIT	    0x2
+#define MGA_TWOSIDE_BIT	    0x4
 #define MGA_FALLBACK_BIT    0x8
 
 static __inline void mga_draw_triangle( mgaContextPtr mmesa,
-				      mgaVertex *v0, 
-				      mgaVertex *v1, 
+				      mgaVertex *v0,
+				      mgaVertex *v1,
 				      mgaVertex *v2 )
 {
    GLuint vertsize = mmesa->vertsize;
@@ -69,15 +70,15 @@ static __inline void mga_draw_triangle( mgaContextPtr mmesa,
 			    : "memory" );
 #else
    {
-      for (j = 0 ; j < vertsize ; j++) 
+      for (j = 0 ; j < vertsize ; j++)
 	 wv[j] = v0->ui[j];
 
       wv += vertsize;
-      for (j = 0 ; j < vertsize ; j++) 
+      for (j = 0 ; j < vertsize ; j++)
 	 wv[j] = v1->ui[j];
 
       wv += vertsize;
-      for (j = 0 ; j < vertsize ; j++) 
+      for (j = 0 ; j < vertsize ; j++)
 	 wv[j] = v2->ui[j];
    }
 #endif
@@ -95,43 +96,43 @@ static __inline void mga_draw_point( mgaContextPtr mmesa,
 
    *(float *)&wv[0] = x - sz;
    *(float *)&wv[1] = y - sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp->ui[j];
    wv += vertsize;
 
    *(float *)&wv[0] = x + sz;
    *(float *)&wv[1] = y - sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp->ui[j];
    wv += vertsize;
 
    *(float *)&wv[0] = x + sz;
    *(float *)&wv[1] = y + sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp->ui[j];
    wv += vertsize;
 
    *(float *)&wv[0] = x + sz;
    *(float *)&wv[1] = y + sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp->ui[j];
    wv += vertsize;
 
    *(float *)&wv[0] = x - sz;
    *(float *)&wv[1] = y + sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp->ui[j];
    wv += vertsize;
 
    *(float *)&wv[0] = x - sz;
    *(float *)&wv[1] = y - sz;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp->ui[j];
 }
 
 
 static __inline void mga_draw_line( mgaContextPtr mmesa,
-				  const mgaVertex *tmp0, 
+				  const mgaVertex *tmp0,
 				  const mgaVertex *tmp1,
 				  float width )
 {
@@ -178,37 +179,37 @@ static __inline void mga_draw_line( mgaContextPtr mmesa,
 
    *(float *)&wv[0] = x0 - ix;
    *(float *)&wv[1] = y0 - iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp0->ui[j];
    wv += vertsize;
 
    *(float *)&wv[0] = x1 + ix;
    *(float *)&wv[1] = y1 + iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp1->ui[j];
    wv += vertsize;
 
    *(float *)&wv[0] = x0 + ix;
    *(float *)&wv[1] = y0 + iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp0->ui[j];
    wv += vertsize;
-	 
+
    *(float *)&wv[0] = x0 - ix;
    *(float *)&wv[1] = y0 - iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp0->ui[j];
    wv += vertsize;
 
    *(float *)&wv[0] = x1 - ix;
    *(float *)&wv[1] = y1 - iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp1->ui[j];
    wv += vertsize;
 
    *(float *)&wv[0] = x1 + ix;
    *(float *)&wv[1] = y1 + iy;
-   for (j = 2 ; j < vertsize ; j++) 
+   for (j = 2 ; j < vertsize ; j++)
       wv[j] = tmp1->ui[j];
    wv += vertsize;
 }

@@ -27,7 +27,7 @@
  *
  * Authors:	Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winmisc.c,v 1.1 2001/04/05 20:13:50 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winmisc.c,v 1.2 2001/04/18 17:14:06 dawes Exp $ */
 
 #include "win.h"
 
@@ -56,4 +56,33 @@ winCountBits (DWORD dw)
     }
 
   return dwBits;
+}
+
+/*
+ * Modify the screen pixmap to point to the new framebuffer address
+ */
+Bool
+winUpdateFBPointer (ScreenPtr pScreen, void *pbits)
+{
+  winScreenPriv(pScreen);
+  winScreenInfo		*pScreenInfo = pScreenPriv->pScreenInfo;
+
+  /* Location of shadow framebuffer has changed */
+  pScreenInfo->pfb = pbits;
+	      
+  /* Update the screen pixmap */
+  if (!(*pScreen->ModifyPixmapHeader)(pScreen->devPrivate,
+				      pScreen->width,
+				      pScreen->height,
+				      pScreen->rootDepth,
+				      BitsPerPixel (pScreen->rootDepth),
+				      PixmapBytePad (pScreenInfo->dwStride,
+						     pScreenInfo->dwDepth),
+				      pScreenInfo->pfb))
+    {
+      FatalError ("winUpdateFramebufferPointer () - Failed modifying "\
+		  "screen pixmap\n");
+    }
+
+  return TRUE;
 }
