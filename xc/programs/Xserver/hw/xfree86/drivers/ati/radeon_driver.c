@@ -132,7 +132,8 @@ typedef enum {
     OPTION_BUFFER_SIZE,
     OPTION_DEPTH_MOVE,
     OPTION_PAGE_FLIP,
-    OPTION_NO_BACKBUFFER,
+    OPTION_NO_BACKBUFFER
+    OPTION_NO_PIXCACHE,
 #endif
     OPTION_PANEL_OFF,
     OPTION_DDC_MODE,
@@ -161,6 +162,7 @@ const OptionInfoRec RADEONOptions[] = {
     { OPTION_DEPTH_MOVE,     "EnableDepthMoves", OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_PAGE_FLIP,      "EnablePageFlip",   OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_NO_BACKBUFFER,  "NoBackBuffer",     OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_NO_PIXCACHE,    "NoPixmapCache",    OPTV_BOOLEAN, {0}, FALSE },
 #endif
     { OPTION_PANEL_OFF,      "PanelOff",         OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_DDC_MODE,       "DDCMode",          OPTV_BOOLEAN, {0}, FALSE },
@@ -3169,6 +3171,10 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 					      OPTION_NO_BACKBUFFER, 
 					      FALSE);
 
+    info->noPixCache = xf86ReturnOptValBool(info->Options,
+					    OPTION_NO_PIXCACHE, 
+					    FALSE);
+
     if (info->noBackBuffer) {
 	info->allowPageFlip = 0;
     } else if (!xf86LoadSubModule(pScrn, "shadowfb")) {
@@ -3818,6 +3824,13 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	}
 	if (info->textureSize < (int)info->FbMapSize / 2) {
  	    info->textureSize = info->FbMapSize - 3 * bufferSize - depthSize;
+	}
+
+	/* If pixmap cache is disabled, don't allocate memory for it:
+	 */
+	if (info->noPixCache) {
+ 	    info->textureSize = info->FbMapSize - 3 * bufferSize;
+	    info->textureSize -= RADEON_BUFFER_ALIGN;
 	}
 	/* If there's still no space for textures, try without pixmap cache */
 	if (info->textureSize < 0) {
