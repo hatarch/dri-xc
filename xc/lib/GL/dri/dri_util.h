@@ -52,7 +52,7 @@
 
 #define CAPI  /* XXX this should be globally defined somewhere */
 
-#include <stdint.h>
+#include <inttypes.h>
 #include "glxclient.h"           /* for GLXDrawable */
 #include "xf86dri.h"             /* for XF86DRIClipRectPtr */
 #include "sarea.h"               /* for XF86DRISAREAPtr */

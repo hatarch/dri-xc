@@ -69,6 +69,7 @@ static drmBufPtr i830_get_buffer_ioctl( i830ContextPtr imesa )
    int retcode,i = 0;
    int command;
 
+
    if (imesa->i830Screen->drmMinor < 4)
       command = DRM_I830_GETBUF;
    else
@@ -79,9 +80,16 @@ static drmBufPtr i830_get_buffer_ioctl( i830ContextPtr imesa )
 				    command, 
 				    &dma, 
 				    sizeof(drmI830DMA));
+      
       if (dma.granted == 1 && retcode == 0)
 	break;
 
+      if (retcode != -ENOMEM && retcode != -EINTR && retcode != -EAGAIN) {
+	 UNLOCK_HARDWARE(imesa);
+	 fprintf(stderr, "DRM_I830_GETBUF: %d\n", retcode);
+	 exit(1);
+      }
+		 
       if (++i > 1000) {
 	 imesa->sarea->perf_boxes |= I830_BOX_WAIT;
 	 i830WaitAgeLocked( imesa, imesa->sarea->last_enqueue, GL_TRUE );
@@ -592,7 +600,7 @@ void i830WaitAgeLocked( i830ContextPtr imesa, int age, GLboolean unlock )
 	 i830WaitIrq(imesa, imesa->lastIrqSeq );
 	 if (unlock) LOCK_HARDWARE( imesa );  
       }
-      else if (++i > 1000) {
+      else if (++i > 10000) {
 	 if (unlock) UNLOCK_HARDWARE( imesa ); 
 	 DO_USLEEP(1);
 	 if (unlock) LOCK_HARDWARE( imesa ); 

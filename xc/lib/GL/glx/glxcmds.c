@@ -34,7 +34,7 @@
 **
 */
 
-#include <stdint.h>
+#include <inttypes.h>
 #include "packsingle.h"
 #include "glxclient.h"
 #include <extutil.h>
