@@ -6,7 +6,7 @@
 #define LinuxDistribution LinuxRedHat
 #define DefaultCCOptions -ansi GccWarningOptions -pipe
 #define BuildXF86DRI YES
-#define HasGlide YES
+#define HasGlide3 YES
 /* Optionally turn these on for debugging */
 /* #define GlxBuiltInTdfx YES */
 /* #define DoLoadableServer NO */
