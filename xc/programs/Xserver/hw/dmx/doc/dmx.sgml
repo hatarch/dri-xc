@@ -4,7 +4,7 @@
     <!-- Title information -->
       <title>Distributed Multihead X design
       <author>Kevin E. Martin, David H. Dawes, and Rickard E. Faith
-      <date>16 September 2002 (created 25 July 2001)
+      <date>29 November 2002 (created 25 July 2001)
       <abstract>
         This document covers the motivation, background, design and
         implementation of the distributed multihead X (DMX) system.  It
@@ -2076,33 +2076,51 @@ XChangeKeyboardControl: Test 9, 10      [1]
 <p>During the third phase of development, support was provided for the
 following extensions: SHAPE, RENDER, XKEYBAORD, XInput.
 
+<sect2>SHAPE
+
+<p>The SHAPE extension is supported.  Test applications (e.g., xeyes and
+oclock) and window managers that make use of the SHAPE extension will
+work as expected.
+
+<sect2>RENDER
+
+<p>The RENDER extension is supported.  The version included in the DMX
+CVS tree is version 0.2, and this version is fully supported by Xdmx.
+Applications using only version 0.2 functions will work correctly;
+however, some apps that make use of functions from later versions do not
+properly check the extension's major/minor version numbers.  These apps
+will fail with a Bad Implementation error when using post-version 0.2
+functions.  This is expected behavior.  When the DMX CVS tree is updated
+to include newer versions of RENDER, support for these newer functions
+will be added to the DMX X server.
+
 <sect2>XKEYBOARD
 
-<p>The XKEYBOARD extension is supported.  If present on the backend X
+<p>The XKEYBOARD extension is supported.  If present on the back-end X
 servers, the XKEYBOARD extension will be used to obtain information
 about the type of the keyboard for initialization.  Otherwise, the
 keyboard will be initialized using defaults.  Note that this departs
 from older behavior: when Xdmx is compiled without XKEYBOARD support,
-the map from the backend X server will be preserved.  With XKEYBOARD
+the map from the back-end X server will be preserved.  With XKEYBOARD
 support, the map is not preserved because better information and control
 of the keyboard is available.
 
 <sect2>XInput
 
-<p>The XInput extension is supported.  Any device that can be used as a
-core device and be used as an XInput extension device, with the
-exception of core devices on the backend servers.  This limitation is
-present because cursor handling on the backend requires that the backend
+<p>The XInput extension is supported.  Any device can be used as a core
+device and be used as an XInput extension device, with the exception of
+core devices on the back-end servers.  This limitation is present
+because cursor handling on the back-end requires that the back-end
 cursor sometimes track the Xdmx core cursor -- behavior that is
-incompatible with using the backend pointer as a non-core device.
+incompatible with using the back-end pointer as a non-core device.
 
-<p>Currently, backend extension devices are not available as Xdmx
+<p>Currently, back-end extension devices are not available as Xdmx
 extension devices, but this limitation should be removed in the future.
 
 <p>To demonstrate the XInput extension, and to provide more examples for
 low-level input device driver writers, USB device drivers have been
 written for mice (usb-mou), keyboards (usb-kbd), and
-non-mouse/non-keyboard USB devices (usb-oth).  Pleae see the man page
+non-mouse/non-keyboard USB devices (usb-oth).  Please see the man page
 for information on Linux kernel drivers that are required for using
 these Xdmx drivers.
 
@@ -2118,7 +2136,7 @@ these Xdmx drivers.
        XFree86-Bigfont
 extensions do not require any special Xdmx support and have been exported.
 
-<p>The following common extensions are <it/not/ supported at this time:
+<p>The
     BIG-REQUESTS,
     DEC-XTRAP,
     DOUBLE-BUFFER,
@@ -2139,7 +2157,9 @@ extensions do not require any special Xdmx support and have been exported.
     XFree86-DRI,
     XFree86-Misc,
     XFree86-VidModeExtension, and
-    XVideo.
+    XVideo
+extensions are <it/not/ supported at this time, but will be evaluated
+for inclusion in future DMX releases.
 
 <!-- ============================================================ -->
 <sect>Current issues

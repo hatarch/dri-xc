@@ -1,6 +1,16 @@
 # This is a temporary convenience Makefile that will be removed before
 # merging in to XFree86 tree.
 
+# For RedHat 7.2:
+SGML2TXT   = sgml2txt
+SGML2LATEX = sgml2latex
+SGML2HTML  = sgml2html
+
+# For RedHat 8.0:
+#SGML2TXT   = GROFF_NO_SGR= linuxdoc -B txt
+#SGML2LATEX = linuxdoc -B latex
+#SGML2HTML  = linuxdoc -B html
+
 FILES = dmx.sgml
 
 TXT_FILES  = $(FILES:.sgml=.txt)
@@ -16,16 +26,16 @@ ps:     $(PS_FILES)
 html:   $(HTML_FILES)
 
 %.txt: %.sgml
-	GROFF_NO_SGR= linuxdoc -B txt $*
+	$(SGML2TXT) $*
 
 %.dvi: %.sgml
-	linuxdoc -B latex --papersize=letter $*
+	$(SGML2LATEX) --papersize=letter $*
 
 %.ps: %.sgml
-	linuxdoc -B latex --papersize=letter --output=ps $*
+	$(SGML2LATEX) --papersize=letter --output=ps $*
 
 %.html: %.sgml
-	linuxdoc -B html --split=0 $*
+	$(SGML2HTML) --split=0 $*
 
 clean:
 	rm -f $(TXT_FILES) $(DVI_FILES) $(PS_FILES) $(HTML_FILES)

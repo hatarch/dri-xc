@@ -1,7 +1,7 @@
   Distributed Multihead X design
   Kevin E. Martin, David H. Dawes, and Rickard E. Faith
 
-  16 September 2002 (created 25 July 2001)
+  29 November 2002 (created 25 July 2001)
 
   This document covers the motivation, background, design and implemen-
   tation of the distributed multihead X (DMX) system.  It is a living
@@ -17,8 +17,57 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   1. Introduction
+
   2. Background
+
      2.1 Core input device handling
         2.1.1 InitInput()
         2.1.2 InitAndStartDevices()
@@ -41,6 +90,7 @@
         2.3.3 Intercepted DIX core requests
 
   3. Development plan
+
      3.1 Bootstrap code
      3.2 Input device handling
      3.3 Output device handling
@@ -52,6 +102,7 @@
      3.7 OpenGL support
 
   4. Development Results
+
      4.1 Phase I
         4.1.1 Scope
         4.1.2 Results
@@ -77,12 +128,15 @@
            4.2.8.2 Clock Cycles %
         4.2.9 X Test Suite
      4.3 Phase III
-        4.3.1 XKEYBOARD
-        4.3.2 XInput
-        4.3.3 DPMS
-        4.3.4 Other Extensions
+        4.3.1 SHAPE
+        4.3.2 RENDER
+        4.3.3 XKEYBOARD
+        4.3.4 XInput
+        4.3.5 DPMS
+        4.3.6 Other Extensions
 
   5. Current issues
+
      5.1 Fonts
      5.2 Zero width rendering primitives
      5.3 DMX extension
@@ -141,7 +195,6 @@
   appropriate back-end server(s) will be enabled and positioned
   accordingly, while the cursors on the other back-end server(s) will be
   disabled.
-
 
   Rendering requests will be accepted by the front-end server; however,
   rendering to visible windows will be broken down as needed and sent to
@@ -338,6 +391,9 @@
         current position.
 
 
+
+
+
   22..11..44..  PPrroocceessssIInnppuuttEEvveennttss(())
 
   ProcessInputEvents() is a DDX function that is called from the X
@@ -403,6 +459,7 @@
   CloseDevice() calls the device's callback function with DEVICE_CLOSE:
 
 
+
      ((**ddeevv-->>ddeevviicceePPrroocc))((ddeevv,, DDEEVVIICCEE__CCLLOOSSEE))
         This typically closes the relevant physical device, and when
         appropriate, unregisters the device's file descriptor (or
@@ -413,6 +470,9 @@
 
   CloseDevice() then frees the data structures that were allocated for
   the device when it was registered/initialized.
+
+
+
   22..11..77..  LLeeggaallMMooddiiffiieerr(())
 
   LegalModifier() is a required DDX function that can be used to
@@ -466,7 +526,6 @@
      image byte order, bitmap bit order and bitmap scanline unit/pad.
      The screenInfo's pixmap format's depth, bits per pixel and scanline
      padding is also initialized at this stage.
-
   4. UUnniiffyy ssccrreeeenn iinnffoo:: An optional task that might be done at this
      stage is to compare all of the information from the various screens
      and determines if they are compatible (i.e., if the set of screens
@@ -542,7 +601,6 @@
   then initializes the video mode of the graphics device.
 
 
-
   22..22..44..  CClloosseeSSccrreeeenn(())
 
   This function restores any wrapped screen functions (and in particular
@@ -609,6 +667,8 @@
         the data from the real X server's pixmaps to initialize its own
         pixmap formats.  Finally, it calls AddScreen(xnestOpenScreen,
         argc, argv) to initialize each of its screens.
+
+
      SSccrreeeennIInniitt(())
         Xnest's ScreenInit() function is called xnestOpenScreen().  This
         function initializes its screen's depth and visual information,
@@ -872,7 +932,6 @@
   for expose events.
 
 
-
   22..33..33..  IInntteerrcceepptteedd DDIIXX ccoorree rreeqquueessttss
 
   Xinerama breaks up drawing requests for dispatch to each physical
@@ -929,8 +988,6 @@
   handled and required by the core X11 protocol.  Additional types of
   input devices may be attached and utilized via the XInput extension.
   These are usually referred to as ``extended input devices''.
-
-
   There are some options as to how the front-end X server gets its core
   input devices:
 
@@ -1039,12 +1096,12 @@
      devices directly to the front-end:
 
 
-     +o  Implement back-end input in the bootstrap code.
+  +o  Implement back-end input in the bootstrap code.
 
-     +o  Implement front-end input in the bootstrap code.
+  +o  Implement front-end input in the bootstrap code.
 
-     +o  Evaluate both options with the bootstrap code extended to drive
-        more than one back-end.
+  +o  Evaluate both options with the bootstrap code extended to drive
+     more than one back-end.
 
 
   Status: The input code is complete.
@@ -1261,7 +1318,6 @@
   Support for the XTest extension was added during the first development
   phase.
 
-
   Status: The following extensions are supported: DMX, DPMS (not
   currently functional), LBX, RENDER, SECURITY, SHAPE, XC-APPGROUP,
   XFree86-Bigfont, XINERAMA, XInputExtension, XKEYBOARD, XTEST, and
@@ -1325,11 +1381,13 @@
 
 
 
+
+
+
   44..  DDeevveellooppmmeenntt RReessuullttss
 
   In this section the results of each phase of development are
   discussed.
-
 
 
   44..11..  PPhhaassee II
@@ -1347,31 +1405,30 @@
 
   1. Develop the proxy X server
 
-     +o  The proxy X server will operate on the X11 protocol and relay
-        requests as necessary to correctly perform the request.
+  +o  The proxy X server will operate on the X11 protocol and relay
+     requests as necessary to correctly perform the request.
 
-     +o  Work will be based on the existing work for Xinerama and Xnest.
+  +o  Work will be based on the existing work for Xinerama and Xnest.
 
-     +o  Input events and windowing operations are handled in the proxy
-        server and rendering requests are repackaged and sent to each of
-        the back-end servers for display.
+  +o  Input events and windowing operations are handled in the proxy
+     server and rendering requests are repackaged and sent to each of
+     the back-end servers for display.
 
-     +o  The multiple screen layout (including support for overlapping
-        screens) will be user configurable via a configuration file or
-        through the configuration tool.
+  +o  The multiple screen layout (including support for overlapping
+     screens) will be user configurable via a configuration file or
+     through the configuration tool.
 
   2. Develop graphical configuration tool
 
-     +o  There will be potentially a large number of X servers to
-        configure into a single display.  The tool will allow the user
-        to specify which servers are involved in the configuration and
-        how they should be laid out.
+  +o  There will be potentially a large number of X servers to configure
+     into a single display.  The tool will allow the user to specify
+     which servers are involved in the configuration and how they should
+     be laid out.
 
   3. Pass the X Test Suite
 
-     +o  The X Test Suite covers the basic X11 operations.  All tests
-        known to succeed must correctly operate in the distributed X
-        environment.
+  +o  The X Test Suite covers the basic X11 operations.  All tests known
+     to succeed must correctly operate in the distributed X environment.
 
 
   For this phase, the back-end X servers are assumed to be unmodified X
@@ -1392,11 +1449,13 @@
   on Xnest and uses the existing Xinerama extension.
 
 
+
   Input events can be taken from (1) devices attached to the back-end
   server, (2) core devices attached directly to the Xdmx server, or (3)
   from a ``console'' window on another X server.  Events for these
   devices are gathered, processed and delivered to clients attached to
   the Xdmx server.
+
 
   An intuitive configuration format was developed to help the user
   easily configure the multiple back-end X servers.  It was defined (see
@@ -1423,9 +1482,13 @@
   Suite are described in detail below.
 
 
-  44..11..33..  XX TTeesstt SSuuiittee
+  44..11..33..
 
-  44..11..33..11..  IInnttrroodduuccttiioonn
+  XX TTeesstt SSuuiittee
+
+  44..11..33..11..
+
+  IInnttrroodduuccttiioonn
 
   The X Test Suite contains tests that verify Xlib functions operate
   correctly.  The test suite is designed to run on a single X server;
@@ -1439,7 +1502,9 @@
   in underlying systems can impact Xdmx test results.
 
 
-  44..11..33..22..  EExxppeecctteedd FFaaiilluurreess ffoorr aa SSiinnggllee HHeeaadd
+  44..11..33..22..
+
+  EExxppeecctteedd FFaaiilluurreess ffoorr aa SSiinnggllee HHeeaadd
 
   A correctly implemented X server with a single screen is expected to
   fail certain X Test tests.  The following well-known errors occur
@@ -1447,6 +1512,7 @@
 
   XDrawArc: Tests 42, 63, 66, 73
   XDrawArcs: Tests 45, 66, 69, 76
+
 
 
 
@@ -1459,10 +1525,12 @@
 
 
 
+
   The following test fails when running the X server as root under Linux
   because of the way directory modes are interpreted:
 
   XWriteBitmapFile: Test 3
+
 
 
 
@@ -1472,7 +1540,9 @@
   will show up in Xdmx testing until then.
 
 
-  44..11..33..33..  EExxppeecctteedd FFaaiilluurreess ffoorr XXiinneerraammaa
+  44..11..33..33..
+
+  EExxppeecctteedd FFaaiilluurreess ffoorr XXiinneerraammaa
 
   Xinerama fails several X Test Suite tests because of design decisions
   made for the current implementation of Xinerama.  Over time, many of
@@ -1502,11 +1572,13 @@
 
 
 
+
   These failures were noted only when using one dual-head video card
   with a 4.2.99.x XFree86 server:
 
   XListPixmapFormats: Test 1
   XDrawRectangles: Test 45
+
 
 
 
@@ -1522,7 +1594,11 @@
 
 
 
-  44..11..33..44..  AAddddiittiioonnaall FFaaiilluurreess ffrroomm XXddmmxx
+
+
+  44..11..33..44..
+
+  AAddddiittiioonnaall FFaaiilluurreess ffrroomm XXddmmxx
 
   When running Xdmx, no unexpected failures were noted.  Since the Xdmx
   server is based on Xinerama, we expect to have most of the Xinerama
@@ -1542,13 +1618,16 @@
 
 
 
+
   Note that this list is shorter than the combined list for Xinerama
   because Xdmx uses different code paths to perform some Xinerama
   operations.  Further, some Xinerama failures have been fixed in the
   XFree86 4.2.99.x CVS repository.
 
 
-  44..11..33..55..  SSuummmmaarryy aanndd FFuuttuurree WWoorrkk
+  44..11..33..55..
+
+  SSuummmmaarryy aanndd FFuuttuurree WWoorrkk
 
   Running the X Test Suite on Xdmx does not produce any failures that
   cannot be accounted for by the underlying Xinerama subsystem used by
@@ -1584,7 +1663,6 @@
   One additional concern is that a client program can set its own font
   path, and if it does so, then that font path must be available on each
   back-end machine.
-
 
 
   The -fontpath command line option was added to allow users to
@@ -1650,8 +1728,6 @@
   After this update, the following tests were noted to be more than 10%
   faster:
 
-
-
   1.13   Fill 300x300 opaque stippled trapezoid (161x145 stipple)
   1.16   Fill 1x1 tiled trapezoid (161x145 tile)
   1.13   Fill 10x10 tiled trapezoid (161x145 tile)
@@ -1671,6 +1747,7 @@
   0.80   Circulate Unmapped window (25 kids)
   0.82   Circulate Unmapped window (50 kids)
   0.85   Circulate Unmapped window (75 kids)
+
 
 
 
@@ -1696,7 +1773,12 @@
 
 
 
+
+
   The following tests were noted to be more than 10% slower:
+
+
+
 
   0.69   Scroll 10x10 pixels
   0.68   Scroll 100x100 pixels
@@ -1704,6 +1786,8 @@
   0.68   Copy 100x100 from window to window
   0.76   Circulate Unmapped window (75 kids)
   0.83   Circulate Unmapped window (100 kids)
+
+
 
 
 
@@ -1740,6 +1824,8 @@
 
 
 
+
+
   44..22..44..  OOffffssccrreeeenn OOppttiimmiizzaattiioonn
 
   Windows span one or more of the back-end servers' screens; however,
@@ -1759,8 +1845,11 @@
   fast, and 146 tests were at least 10% faster.  Two tests were more
   than 10% slower with the offscreen optimization:
 
+
   0.88   Hide/expose window via popup (4 kids)
   0.89   Resize unmapped window (75 kids)
+
+
 
 
 
@@ -1869,10 +1958,14 @@
 
 
 
+
+
   The following test was noted to be more than 10% slower with this
   optimization:
 
   0.88   10-pixel fill chord partial circle
+
+
 
 
 
@@ -1891,6 +1984,63 @@
   The following table summarizes relative x11perf test changes for all
   optimizations individually and collectively.  Note that some of the
   optimizations have a synergistic effect when used together.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2231,6 +2381,8 @@
 
 
 
+
+
   44..22..88..  PPrrooffiilliinngg wwiitthh OOPPrrooffiillee
 
   OProfile (available from http://oprofile.sourceforge.net/) is a
@@ -2254,7 +2406,7 @@
 
   %
 
-  44..22..88..11..  RReettiirreedd IInnssttrruuccttiioonnss %%
+  44..22..88..11..  %% RReettiirreedd IInnssttrruuccttiioonnss
 
   The initial tests using OProfile were done using the RETIRED_INSNS
   %counter with DMX running on the dual-processor AMD Athlon machine --
@@ -2277,7 +2429,7 @@
 
   %
 
-  44..22..88..22..  CClloocckk CCyycclleess %%
+  44..22..88..22..  %% CClloocckk CCyycclleess
 
   Retired instructions can be misleading because Intel/AMD instructions
   %execute in variable amounts of time.  The OProfile tests were
@@ -2329,35 +2481,57 @@
 
 
 
+
+
   44..33..  PPhhaassee IIIIII
 
   During the third phase of development, support was provided for the
   following extensions: SHAPE, RENDER, XKEYBAORD, XInput.
 
 
-  44..33..11..  XXKKEEYYBBOOAARRDD
+  44..33..11..  SSHHAAPPEE
 
-  The XKEYBOARD extension is supported.  If present on the backend X
+  The SHAPE extension is supported.  Test applications (e.g., xeyes and
+  oclock) and window managers that make use of the SHAPE extension will
+  work as expected.
+
+
+  44..33..22..  RREENNDDEERR
+
+  The RENDER extension is supported.  The version included in the DMX
+  CVS tree is version 0.2, and this version is fully supported by Xdmx.
+  Applications using only version 0.2 functions will work correctly;
+  however, some apps that make use of functions from later versions do
+  not properly check the extension's major/minor version numbers.  These
+  apps will fail with a Bad Implementation error when using post-version
+  0.2 functions.  This is expected behavior.  When the DMX CVS tree is
+  updated to include newer versions of RENDER, support for these newer
+  functions will be added to the DMX X server.
+
+
+  44..33..33..  XXKKEEYYBBOOAARRDD
+
+  The XKEYBOARD extension is supported.  If present on the back-end X
   servers, the XKEYBOARD extension will be used to obtain information
   about the type of the keyboard for initialization.  Otherwise, the
   keyboard will be initialized using defaults.  Note that this departs
   from older behavior: when Xdmx is compiled without XKEYBOARD support,
-  the map from the backend X server will be preserved.  With XKEYBOARD
+  the map from the back-end X server will be preserved.  With XKEYBOARD
   support, the map is not preserved because better information and
   control of the keyboard is available.
 
 
-  44..33..22..  XXIInnppuutt
+  44..33..44..  XXIInnppuutt
 
-  The XInput extension is supported.  Any device that can be used as a
-  core device and be used as an XInput extension device, with the
-  exception of core devices on the backend servers.  This limitation is
-  present because cursor handling on the backend requires that the
-  backend cursor sometimes track the Xdmx core cursor -- behavior that
-  is incompatible with using the backend pointer as a non-core device.
+  The XInput extension is supported.  Any device can be used as a core
+  device and be used as an XInput extension device, with the exception
+  of core devices on the back-end servers.  This limitation is present
+  because cursor handling on the back-end requires that the back-end
+  cursor sometimes track the Xdmx core cursor -- behavior that is
+  incompatible with using the back-end pointer as a non-core device.
 
 
-  Currently, backend extension devices are not available as Xdmx
+  Currently, back-end extension devices are not available as Xdmx
   extension devices, but this limitation should be removed in the
   future.
 
@@ -2365,34 +2539,37 @@
   To demonstrate the XInput extension, and to provide more examples for
   low-level input device driver writers, USB device drivers have been
   written for mice (usb-mou), keyboards (usb-kbd), and non-mouse/non-
-  keyboard USB devices (usb-oth).  Pleae see the man page for
+  keyboard USB devices (usb-oth).  Please see the man page for
   information on Linux kernel drivers that are required for using these
   Xdmx drivers.
 
 
-  44..33..33..  DDPPMMSS
+  44..33..55..  DDPPMMSS
 
   The DPMS extension is exported but does not do anything at this time.
 
 
-  44..33..44..  OOtthheerr EExxtteennssiioonnss
+  44..33..66..  OOtthheerr EExxtteennssiioonnss
 
   The LBX, SECURITY, XC-APPGROUP, and XFree86-Bigfont extensions do not
   require any special Xdmx support and have been exported.
 
 
-  The following common extensions are _n_o_t supported at this time: BIG-
-  REQUESTS, DEC-XTRAP, DOUBLE-BUFFER, Extended-Visual-Information,
-  FontCache, GLX, MIT-SCREEN-SAVER, MIT-SHM, MIT-SUNDRY-NONSTANDARD,
-  RECORD, SECURITY, SGI-GLX, SYNC, TOG-CUP, X-Resource, XC-MISC,
-  XFree86-DGA, XFree86-DRI, XFree86-Misc, XFree86-VidModeExtension, and
-  XVideo.
+  The BIG-REQUESTS, DEC-XTRAP, DOUBLE-BUFFER, Extended-Visual-
+  Information, FontCache, GLX, MIT-SCREEN-SAVER, MIT-SHM, MIT-SUNDRY-
+  NONSTANDARD, RECORD, SECURITY, SGI-GLX, SYNC, TOG-CUP, X-Resource, XC-
+  MISC, XFree86-DGA, XFree86-DRI, XFree86-Misc,
+  XFree86-VidModeExtension, and XVideo extensions are _n_o_t supported at
+  this time, but will be evaluated for inclusion in future DMX releases.
 
 
   55..  CCuurrrreenntt iissssuueess
 
   In this sections the current issues are outlined that require further
   investigation.
+
+
+
 
 
   55..11..  FFoonnttss
@@ -2414,7 +2591,6 @@
   servers that do not exactly match, zero width primitives will be
   automatically converted to one width primitives.  This can be handled
   in the front-end server via the GC state.
-
 
 
   55..33..  DDMMXX eexxtteennssiioonn
@@ -2465,6 +2641,66 @@
   to advertise to X client of the DMX server a TrueColor visual while
   using DirectColor visuals on the back-end servers to implement this
   type of color correction.  Other options will be investigated.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
