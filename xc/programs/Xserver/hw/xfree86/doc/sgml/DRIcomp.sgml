@@ -10,7 +10,7 @@
     <author>
         <htmlurl url="http://www.valinux.com/"
           name="VA Linux Systems, Inc."> Professional Services - Graphics.
-    <date>11 January 2001
+    <date>15 March 2001
 
 <p>
 
@@ -118,7 +118,8 @@
 
         The DRI project closely tracks Linux kernel development.  Since
         the internal Linux data structures might change in the 2.4 Linux
-        kernel, it's important to have use the most recent Linux kernel.
+        kernel, it's important to use the most recent Linux kernel and
+        not an old, intermediate development release.
         As of this writing (Jan 2001), 2.4.0 is the most recent version
         of Linux which the DRI is synchronized to.
       <p>

@@ -10,7 +10,7 @@
     <author>
         <htmlurl url="http://www.valinux.com/"
           name="VA Linux Systems, Inc."> Professional Services - Graphics.
-    <date>9 February 2001
+    <date>15 March 2001
 
 <p>
     <ident>
@@ -919,6 +919,7 @@
             Identifier  "i810"
             VendorName  "Intel"
             Driver      "i810"
+	    Option	"AGPMode" "1"
 	    VideoRam    10000
         EndSection
             </verb>
@@ -984,6 +985,7 @@
             Identifier  "MGA"
             VendorName  "Matrox"
             Driver      "mga"
+	    Option	"AGPMode" "1"
 	    VideoRam    32768
         EndSection
             </verb>
@@ -1037,9 +1039,14 @@
           <item>Using glLogicOp.
           <item>Using glPolygonStipple or glLineStipple.
           <item>Using 1D or 3D textures.
+	  <item>Using texture borders.
+	  <item>Using glDepthFunc(GL_NEVER).
           <item>Using the accumulation buffer.
           </itemize>
-
+<p>
+          The AGP mode may be set to 1, 2, or 4.  One is used by default.
+          Higher AGP speeds may result in unreliable performance depending
+          on your motherboard.
 
         <sect2>IRQ Assignment
 <p>
@@ -1109,6 +1116,8 @@
             Identifier  "Rage128"
             VendorName  "ATI"
             Driver      "ati"
+	    Option	"AGPMode" "1"
+	    Option	"UseCCEFor2D" "false"
         EndSection
             </verb>
             The Screen section should then reference the Rage 128 device:
@@ -1147,10 +1156,19 @@
           While PCI Rage 128 based cards are supported, they do not yet
           support PCI GART, so they will not perform as well as their
           AGP counterparts.
+<p>
+          For AGP cards, the AGP mode may be set to 1, 2, or 4.  One is
+          used by default.
+          Higher AGP speeds may result in unreliable performance depending
+          on your motherboard.
 
         <sect2>Known Problems
 <p>
-          None.
+          If you experience stability problems you may try setting the
+	  <tt>UseCCEFor2D</tt> option to <tt>true</tt>.  This will
+	  effectively disable 2D hardware acceleration.  Performance will
+	  be degraded, of course.
+<p>
 
 
       <sect1>ATI Radeon
@@ -1169,6 +1187,7 @@
             Identifier  "Radeon"
             VendorName  "ATI"
             Driver      "ati"
+	    Option	"AGPMode" "1"
         EndSection
             </verb>
             The Screen section should then reference the Radeon device:
@@ -1207,6 +1226,10 @@
           While this driver supports many of the features of ATI Radeon
           cards, we do not <em/yet/ fully support the card's TCL
           features.  This work is progressing, but is not yet ready.
+<p>
+          The AGP mode may be set to 1, 2, or 4.  One is used by default.
+          Higher AGP speeds may result in unreliable performance depending
+          on your motherboard.
 
         <sect2>Known Problems
 <p>
