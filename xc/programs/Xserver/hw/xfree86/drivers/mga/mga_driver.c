@@ -3070,15 +3070,17 @@ MGAEnterVT(int scrnIndex, int flags)
     MGAPtr pMga;
 #ifdef XF86DRI 
     ScreenPtr pScreen;
+#endif
 
+    pMga = MGAPTR(pScrn);
+
+#ifdef XF86DRI
     if (pMga->directRenderingEnabled) {
         pScreen = screenInfo.screens[scrnIndex];
         DRIUnlock(pScreen);
     }
 #endif
      
-    pMga = MGAPTR(pScrn);
-
     if (!MGAModeInit(pScrn, pScrn->currentMode))
 	return FALSE;
     MGAAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
