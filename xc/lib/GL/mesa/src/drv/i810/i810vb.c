@@ -23,14 +23,14 @@
  *
  */
  
+#include <stdio.h>
+#include <stdlib.h>
 #include "i810context.h"
 #include "i810vb.h"
 #include "i810log.h"
-
+#include "mem.h"
 #include "stages.h"
 
-#include <stdio.h>
-#include <stdlib.h>
 
 
 #define TEX0 {					\
@@ -261,16 +261,17 @@ void i810ChooseRasterSetupFunc(GLcontext *ctx)
   i810ContextPtr imesa = I810_CONTEXT( ctx );
   int funcindex = (I810_WIN_BIT | I810_RGBA_BIT);
 
-  if (ctx->Texture.Enabled & 0xf) {
-      /* This doesn't work for non-RGBA textures
-      if (ctx->Texture.Unit[0].EnvMode == GL_REPLACE)
-	 funcindex &= ~I810_RGBA_BIT;
-      */
-     funcindex |= I810_TEX0_BIT;
-  }
+  imesa->vertsize = 8;
+  imesa->Setup[I810_CTXREG_VF] = I810_VFMT_T0;
 
-  if (ctx->Texture.Enabled & 0xf0)
+  if (ctx->Texture.Enabled & 0xf) 
+     funcindex |= I810_TEX0_BIT;
+  
+  if (ctx->Texture.Enabled & 0xf0) {
      funcindex |= I810_TEX1_BIT;
+     imesa->vertsize = 10;
+     imesa->Setup[I810_CTXREG_VF] = I810_VFMT_T0T1;
+  }
 
   if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
      funcindex |= I810_SPEC_BIT;
@@ -385,8 +386,8 @@ void i810DDResizeVB( struct vertex_buffer *VB, GLuint size )
       exit(1);
    }
 
-   free( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 4);
    if (!VB->ClipMask) {
       fprintf(stderr, "i810-glx: out of memory !\n");
       exit(1);
@@ -427,8 +428,8 @@ void i810DDRegisterVB( struct vertex_buffer *VB )
       exit(1);
    }
       
-   free( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 4);
    if (!VB->ClipMask) {
       fprintf(stderr, "i810-glx: out of memory !\n");
       exit(1);

@@ -843,6 +843,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_FPU_COLOR_FLAT        (1 <<  5)
 #       define R128_FPU_COLOR_GOURAUD     (2 <<  5)
 #       define R128_FPU_COLOR_GOURAUD2    (3 <<  5)
+#       define R128_FPU_COLOR_MASK        (3 <<  5)
 #       define R128_FPU_SUB_PIX_2BITS     (0 <<  7)
 #       define R128_FPU_SUB_PIX_4BITS     (1 <<  7)
 #       define R128_FPU_MODE_2D           (0 <<  8)

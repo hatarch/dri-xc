@@ -35,7 +35,7 @@ The hardware drivers are expected to be in the /usr/X11R6/lib/modules/dri/
 directory.  Drivers are named with the convention <name>_dri.so where
 <name> is a driver such as "tdfx", "i810", "gamma", etc.
 
-The LIBGL_DRIVERS_DIR environment variable may be used to specify a
+The LIBGL_DRIVERS_PATH environment variable may be used to specify a
 different DRI modules directory, overriding /usr/X11R6/lib/modules/dri/.
 This environment variable is ignored in setuid programs for security
 reasons.
@@ -70,7 +70,7 @@ drivers may install new OpenGL extension functions into libGL.so
 without requiring libGL.so to be replaced.  Clients of libGL.so should
 use the glXGetProcAddressEXT() function to obtain the address of
 functions by name.  For more details of GLX_ARB_get_proc_address see
-http://oss.sgi.com/projects/ogl-sample/registry/ARB/get_proc_address.spec
+http://oss.sgi.com/projects/ogl-sample/registry/ARB/get_proc_address.txt
 
 libGL.so is also designed with flexibility such that it may be used
 with many generations of hardware drivers to come.
