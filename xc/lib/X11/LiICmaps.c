@@ -20,6 +20,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
+/* $XFree86: xc/lib/X11/LiICmaps.c,v 1.2 2000/09/26 15:56:51 tsi Exp $ */
 
 #define NEED_REPLIES
 #include "Xlibint.h"
@@ -54,7 +55,7 @@ int *n;  /* RETURN */
 	    SyncHandle();
 	    return((Colormap *) NULL);
 	}
-	_XRead32 (dpy, (char *) cmaps, nbytes);
+	_XRead32 (dpy, (long *) cmaps, nbytes);
     }
     else cmaps = (Colormap *) NULL;
     
