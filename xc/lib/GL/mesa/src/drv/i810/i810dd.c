@@ -32,7 +32,6 @@
 #include "i810lib.h"
 #include "i810clear.h"
 #include "i810dd.h"
-#include "i810depth.h"
 #include "i810log.h"
 #include "i810state.h"
 #include "i810span.h"
@@ -115,18 +114,6 @@ void i810DDExtensionsInit( GLcontext *ctx )
 }
 
 
-static void i810DDFlush( GLcontext *ctx )
-{
-   i810DmaFlush( I810_CONTEXT(ctx) );
-}
-
-static void i810DDFinish( GLcontext *ctx )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   LOCK_HARDWARE( imesa );
-   i810DmaFinish( imesa );
-   UNLOCK_HARDWARE( imesa );
-}
 
 
 void i810DDInitDriverFuncs( GLcontext *ctx )
@@ -138,9 +125,6 @@ void i810DDInitDriverFuncs( GLcontext *ctx )
    ctx->Driver.UnregisterVB = i810DDUnregisterVB;
    ctx->Driver.Clear = i810Clear;
 
-
-   ctx->Driver.Flush          = i810DDFlush;
-   ctx->Driver.Finish         = i810DDFinish;
 
    ctx->Driver.BuildPrecalcPipeline = i810DDBuildPrecalcPipeline;
 }
