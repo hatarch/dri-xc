@@ -49,7 +49,7 @@ SUBDIRS += r128
 SUBDIRS += radeon
 XCOMM SUBDIRS += sis
 #if HasGlide3
-SUBDIRS += tdfx
+XCOMM SUBDIRS += tdfx
 #endif
 XCOMM BP SUBDIRS += ffb
 
