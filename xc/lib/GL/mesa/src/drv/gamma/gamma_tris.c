@@ -35,7 +35,7 @@
 #include "glheader.h"
 #include "mtypes.h"
 #include "macros.h"
-
+#include "colormac.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
