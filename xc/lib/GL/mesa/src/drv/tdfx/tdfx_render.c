@@ -110,6 +110,7 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 
    if (colorMask != 0xffffffff) {
       /* do masked color buffer clears in software */
+      /* XXX do it in hardware if using Napalm at 32bpp */
       softwareMask |= (mask & (DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT));
       mask &= ~(DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT);
    }
@@ -270,8 +271,18 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 	    FX_grDepthMask_NoLock(FXFALSE);
 	 break;
       default:
-	 /* error */
-	 ;
+         /* clear no color buffers or depth buffer but might clear stencil */
+	 if (stencil_size > 0) {
+            FX_grDepthMask_NoLock(FXFALSE);
+            FX_grColorMaskv_NoLock(ctx, false4);
+            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
+                                       fxMesa->Color.ClearAlpha,
+				       clearD, clearS);
+            if (ctx->Depth.Mask && ctx->Depth.Test) {
+               FX_grDepthMask_NoLock(FXTRUE);
+            }
+            FX_grColorMaskv_NoLock(ctx, true4);
+         }
       }
    }
    END_CLIP_LOOP(fxMesa);
@@ -583,10 +594,20 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       fxMesa->dirty &= ~TDFX_UPLOAD_ALPHA_REF;
    }
    if ( fxMesa->dirty & TDFX_UPLOAD_BLEND_FUNC ) {
-      grAlphaBlendFunction( fxMesa->Color.BlendSrcRGB,
-			    fxMesa->Color.BlendDstRGB,
-			    fxMesa->Color.BlendSrcA,
-			    fxMesa->Color.BlendDstA );
+      if (grAlphaBlendFunctionExtProc) {
+         (*grAlphaBlendFunctionExtProc)( fxMesa->Color.BlendSrcRGB,
+                                         fxMesa->Color.BlendDstRGB,
+                                         GR_BLEND_OP_ADD,
+                                         fxMesa->Color.BlendSrcA,
+                                         fxMesa->Color.BlendDstA,
+                                         GR_BLEND_OP_ADD );
+      }
+      else {
+         grAlphaBlendFunction( fxMesa->Color.BlendSrcRGB,
+                               fxMesa->Color.BlendDstRGB,
+                               fxMesa->Color.BlendSrcA,
+                               fxMesa->Color.BlendDstA );
+      }
       fxMesa->dirty &= ~TDFX_UPLOAD_BLEND_FUNC;
    }
 
