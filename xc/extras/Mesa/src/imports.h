@@ -171,8 +171,8 @@ _mesa_strdup( const char *s );
 extern int
 _mesa_atoi( const char *s );
 
-extern float
-_mesa_strtof( const char *s, char **end );
+extern double
+_mesa_strtod( const char *s, char **end );
 
 extern int
 _mesa_sprintf( char *str, const char *fmt, ... );
