@@ -70,7 +70,7 @@ static void r200AlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 
    switch ( func ) {
    case GL_NEVER:
-      pp_misc |= R200_ALPHA_TEST_FAIL;
+      pp_misc |= R200_ALPHA_TEST_FAIL; 
       break;
    case GL_LESS:
       pp_misc |= R200_ALPHA_TEST_LESS;
@@ -94,7 +94,7 @@ static void r200AlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
       pp_misc |= R200_ALPHA_TEST_PASS;
       break;
    }
-
+   
    rmesa->hw.ctx.cmd[CTX_PP_MISC] = pp_misc;
 }
 
@@ -547,6 +547,13 @@ static void r200FrontFace( GLcontext *ctx, GLenum mode )
    }
 }
 
+/* =============================================================
+ * Point state
+ */
+static void r200PointSize( GLcontext *ctx, GLfloat size )
+{
+   fprintf(stderr, "%s: %f\n", __FUNCTION__, size );
+}
 
 /* =============================================================
  * Line state
@@ -1750,15 +1757,17 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
       }
       break;
 
+      /* Pointsize registers on r200 don't seem to do anything.  Maybe
+       * have to pass pointsizes as vertex parameters?  In any case,
+       * setting pointmin == pointsizemax == 1.0, and doing nothing
+       * for aa is enough to satisfy conform.
+       */
    case GL_POINT_SMOOTH:
-      R200_STATECHANGE( rmesa, set );
-      if ( state ) {
-	 rmesa->hw.set.cmd[SET_RE_CNTL] |=  R200_POINT_SMOOTH;
-      } else {
-	 rmesa->hw.set.cmd[SET_RE_CNTL] &= ~R200_POINT_SMOOTH;
-      }
       break;
 
+      /* These don't really do anything, as we don't use the 3vtx
+       * primitives yet.
+       */
 #if 0
    case GL_POLYGON_OFFSET_POINT:
       R200_STATECHANGE( rmesa, set );
@@ -2094,6 +2103,7 @@ void r200InitStateFuncs( GLcontext *ctx )
    ctx->Driver.PolygonMode		= r200PolygonMode;
    ctx->Driver.PolygonOffset		= r200PolygonOffset;
    ctx->Driver.PolygonStipple		= r200PolygonStipple;
+   ctx->Driver.PointSize                = r200PointSize;
    ctx->Driver.RenderMode		= r200RenderMode;
    ctx->Driver.Scissor			= r200Scissor;
    ctx->Driver.ShadeModel		= r200ShadeModel;
