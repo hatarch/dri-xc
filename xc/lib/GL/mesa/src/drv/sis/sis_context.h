@@ -205,6 +205,12 @@ __GLSiSHardware;
 typedef struct sis_context sisContextRec;
 typedef struct sis_context *sisContextPtr;
 
+typedef void (*sis_quad_func)( sisContextPtr, 
+			       sisVertex *,
+			       sisVertex *,
+			       sisVertex *,
+			       sisVertex * );
+
 typedef void (*sis_tri_func)( sisContextPtr, 
 			      sisVertex *,
 			      sisVertex *,
@@ -266,6 +272,7 @@ struct sis_context
   sis_point_func draw_point;
   sis_line_func draw_line;
   sis_tri_func draw_tri;
+  sis_quad_func draw_quad;
 
   GLuint hw_primitive;
   GLenum raster_primitive;
@@ -287,7 +294,6 @@ struct sis_context
   unsigned int AGPCmdBufSize;
   GLint *pAGPCmdBufNext;
   GLboolean AGPCmdModeEnabled;
-  GLboolean UseAGPCmdMode;
 
   /* register 0x89F4 */
   GLint AGPParseSet;
@@ -386,6 +392,9 @@ struct sis_context
   *(GLint *)(GET_IOBase(smesa) + (reg)) = value; \
 }
 
+#define MMIO_READ(reg) *(volatile GLint *)(smesa->IOBase + (reg))
+#define MMIO_READf(reg) *(volatile GLfloat *)(smesa->IOBase + (reg))
+
 #define mEndPrimitive()  \
 {       \
   *(GET_IOBase(smesa) + REG_3D_EndPrimitiveList) = 0xFF;   \
@@ -428,10 +437,6 @@ void WaitingFor3dIdle(sisContextPtr smesa, int wLen);
 extern void sis_update_texture_state( sisContextPtr smesa );
 extern void sis_update_render_state( sisContextPtr smesa );
 extern void sis_validate_all_state( sisContextPtr smesa );
-
-/* AGP */
-void sisStartAGP(GLcontext *ctx);
-void sisFlushAGP(GLcontext *ctx);
 
 void sis_fatal_error (void);
 

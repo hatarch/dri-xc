@@ -159,15 +159,8 @@ static void sisCopyBuffer( __DRIdrawablePrivate *dPriv )
    int i;
    ENGPACKET stEngPacket;
   
-#if 0
-  {
-    int repeat = 0;
-    
-    while(((*smesa->FrameCountPtr) - *(GLint volatile *)(smesa->IOBase+0x8a2c) 
-          > SIS_MAX_FRAME_LENGTH) && 
-          (repeat++ < 10));
-  }
-#endif
+   while ((*smesa->FrameCountPtr) - MMIO_READ(0x8a2c) > SIS_MAX_FRAME_LENGTH)
+      usleep(1);
 
    LOCK_HARDWARE();
 

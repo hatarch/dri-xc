@@ -61,7 +61,7 @@ sisDDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *params )
          _swrast_allow_vertex_fog( ctx, GL_FALSE );
          break;
       case GL_EXP:
-         if (ctx->Hint.Fog == GL_NICEST) {
+         if (ctx->Hint.Fog == GL_NICEST || smesa->AGPCmdModeEnabled) {
             current->hwFog |= FOGMODE_EXP;
             _swrast_allow_pixel_fog( ctx, GL_TRUE );
             _swrast_allow_vertex_fog( ctx, GL_FALSE );

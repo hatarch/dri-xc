@@ -62,31 +62,49 @@ static const GLuint hw_prim[GL_POLYGON+1] = {
    OP_3D_TRIANGLE_DRAW		/* GL_POLYGON */
 };
 
-static const GLuint hw_prim_fire[OP_3D_TRIANGLE_DRAW+1] = {
+static const GLuint hw_prim_mmio_fire[OP_3D_TRIANGLE_DRAW+1] = {
    OP_3D_FIRE_TSARGBa,
    OP_3D_FIRE_TSARGBb,
    OP_3D_FIRE_TSARGBc
 };
 
-static const GLuint hw_prim_shade[OP_3D_TRIANGLE_DRAW+1] = {
+static const GLuint hw_prim_mmio_shade[OP_3D_TRIANGLE_DRAW+1] = {
    SHADE_FLAT_VertexA,
    SHADE_FLAT_VertexB,
    SHADE_FLAT_VertexC
 };
 
-static const GLuint hw_prim_ps_type[OP_3D_TRIANGLE_DRAW+1] = {
+static const GLuint hw_prim_agp_type[OP_3D_TRIANGLE_DRAW+1] = {
    MASK_PsPointList,
    MASK_PsLineList,
    MASK_PsTriangleList
 };
 
-static void sisRasterPrimitive( GLcontext *ctx, GLenum prim, GLuint hwprim );
-static void sisRenderPrimitive( GLcontext *ctx, GLenum prim );
+static const GLuint hw_prim_agp_shade[OP_3D_TRIANGLE_DRAW+1] = {
+   MASK_PsShadingFlatA,
+   MASK_PsShadingFlatB,
+   MASK_PsShadingFlatC
+};
 
+static void sisRasterPrimitive( GLcontext *ctx, GLuint hwprim );
+static void sisRenderPrimitive( GLcontext *ctx, GLenum prim );
+static void sisMakeRoomAGP( sisContextPtr smesa, GLint num );
+static void sisUpdateAGP( sisContextPtr smesa );
+static void sisFireVertsAGP( sisContextPtr smesa );
+
+static float *AGP_StartPtr;
+static float *AGP_WritePtr;		/* Current write position */
+static float *AGP_ReadPtr;		/* Last known engine readposition */
+static long AGP_SpaceLeft;		/* Last known engine readposition */
 
 /***********************************************************************
  *                    Emit primitives as inline vertices               *
  ***********************************************************************/
+
+/* Future optimizations:
+ *
+ * The previous code only emitted W when fog or textures were enabled.
+ */
 
 #define SIS_MMIO_WRITE_VERTEX(_v, i, lastvert)			\
 do {								\
@@ -94,112 +112,115 @@ do {								\
    MMIOBase[(REG_3D_TSYa+(i)*0x30)/4] = _v->v.y;	        \
    MMIOBase[(REG_3D_TSZa+(i)*0x30)/4] = _v->v.z;		\
    MMIOBase[(REG_3D_TSWGa+(i)*0x30)/4] = _v->v.w;		\
-   ((GLint *) MMIOBase)[(REG_3D_TSFSa+(i)*0x30)/4] = _v->ui[5]; \
-   MMIOBase[(REG_3D_TSUAa+(i)*0x30)/4] = _v->v.u0;		\
-   MMIOBase[(REG_3D_TSVAa+(i)*0x30)/4] = _v->v.v0;		\
-   MMIOBase[(REG_3D_TSUBa+(i)*0x30)/4] = _v->v.u1;		\
-   MMIOBase[(REG_3D_TSVBa+(i)*0x30)/4] = _v->v.v1;		\
+   /*((GLint *) MMIOBase)[(REG_3D_TSFSa+(i)*0x30)/4] = _v->ui[5];*/ \
+   if (SIS_STATES & SIS_VERT_TEX0) {				\
+      MMIOBase[(REG_3D_TSUAa+(i)*0x30)/4] = _v->v.u0;		\
+      MMIOBase[(REG_3D_TSVAa+(i)*0x30)/4] = _v->v.v0;		\
+   }								\
+   if (SIS_STATES & SIS_VERT_TEX1) {				\
+      MMIOBase[(REG_3D_TSUBa+(i)*0x30)/4] = _v->v.u1;		\
+      MMIOBase[(REG_3D_TSVBa+(i)*0x30)/4] = _v->v.v1;		\
+   }								\
    /*MMIOBase[(REG_3D_TSUCa+(i)*0x30)/4] = _v->v.u2;		\
    MMIOBase[(REG_3D_TSVCa+(i)*0x30)/4] = _v->v.v2;*/		\
-/*printf("%f/%f/%f/%f\n", _v->v.u0, _v->v.v0, _v->v.u1, _v->v.v1);*/ \
    /* the ARGB write of the last vertex of the primitive fires the 3d engine*/ \
-   /*if (lastvert || shaded) */						\
+   if (lastvert || (SIS_STATES & SIS_VERT_SMOOTH))		\
       ((GLint *) MMIOBase)[(REG_3D_TSARGBa+(i)*0x30)/4] = _v->ui[4]; \
 } while (0);
 
+#define SIS_AGP_WRITE_VERTEX(_v)				\
+do {								\
+   AGP_WritePtr[0] = _v->v.x;					\
+   AGP_WritePtr[1] = _v->v.y;					\
+   AGP_WritePtr[2] = _v->v.z;					\
+   AGP_WritePtr[3] = _v->v.w;					\
+   ((GLint *)AGP_WritePtr)[4] = _v->ui[4];			\
+   AGP_WritePtr += 5;						\
+   if (SIS_STATES & SIS_VERT_TEX0) {				\
+      AGP_WritePtr[0] = _v->v.u0;				\
+      AGP_WritePtr[1] = _v->v.v0;				\
+      AGP_WritePtr += 2;					\
+   }								\
+   if (SIS_STATES & SIS_VERT_TEX1) {				\
+      AGP_WritePtr[0] = _v->v.u1;				\
+      AGP_WritePtr[1] = _v->v.v1;				\
+      AGP_WritePtr += 2;					\
+   }								\
+} while(0)
+
 #define MMIO_VERT_REG_COUNT 10
 
-static __inline void sis_draw_quad_mmio( sisContextPtr smesa,
-					 sisVertexPtr v0,
-					 sisVertexPtr v1,
-					 sisVertexPtr v2,
-					 sisVertexPtr v3 )
-{
-   float *MMIOBase = (float *)GET_IOBase (smesa);
+#define SIS_VERT_SMOOTH	0x01
+#define SIS_VERT_TEX0	0x02
+#define SIS_VERT_TEX1	0x04
 
-   mWait3DCmdQueue (MMIO_VERT_REG_COUNT * 6 + 1);
-   ((GLint *) MMIOBase)[REG_3D_PrimitiveSet / 4] = smesa->dwPrimitiveSet;
-   SIS_MMIO_WRITE_VERTEX(v0, 0, 0);
-   SIS_MMIO_WRITE_VERTEX(v1, 1, 0);
-   SIS_MMIO_WRITE_VERTEX(v3, 2, 1);
-   SIS_MMIO_WRITE_VERTEX(v1, 0, 0);
-   SIS_MMIO_WRITE_VERTEX(v2, 1, 0);
-   SIS_MMIO_WRITE_VERTEX(v3, 2, 1);
-}
+static sis_quad_func sis_quad_func_agp[8];
+static sis_tri_func sis_tri_func_agp[8];
+static sis_line_func sis_line_func_agp[8];
+static sis_point_func sis_point_func_agp[8];
+static sis_quad_func sis_quad_func_mmio[8];
+static sis_tri_func sis_tri_func_mmio[8];
+static sis_line_func sis_line_func_mmio[8];
+static sis_point_func sis_point_func_mmio[8];
 
-static __inline void sis_draw_triangle_mmio( sisContextPtr smesa,
-                                             sisVertexPtr v0,
-					     sisVertexPtr v1,
-                                             sisVertexPtr v2 )
-{
-   float *MMIOBase = (float *)GET_IOBase (smesa);
+/* XXX: These definitions look questionable */
+#define USE_XYZ		MASK_PsVertex_HAS_RHW
+#define USE_W		MASK_PsVertex_HAS_NORMALXYZ
+#define USE_RGB		MASK_PsVertex_HAS_SPECULAR
+#define USE_UV1		MASK_PsVertex_HAS_UVSet2
+#define USE_UV2		MASK_PsVertex_HAS_UVSet3
 
-   mWait3DCmdQueue (MMIO_VERT_REG_COUNT * 3 + 1);
-   ((GLint *) MMIOBase)[REG_3D_PrimitiveSet / 4] = smesa->dwPrimitiveSet;
-   SIS_MMIO_WRITE_VERTEX(v0, 0, 0);
-   SIS_MMIO_WRITE_VERTEX(v1, 1, 0);
-   SIS_MMIO_WRITE_VERTEX(v2, 2, 1);
-}
+static GLint AGPParsingValues[8] = {
+  (5 << 28) | USE_XYZ | USE_W | USE_RGB,
+  (5 << 28) | USE_XYZ | USE_W | USE_RGB,
+  (7 << 28) | USE_XYZ | USE_W | USE_RGB | USE_UV1,
+  (7 << 28) | USE_XYZ | USE_W | USE_RGB | USE_UV1,
+  (7 << 28) | USE_XYZ | USE_W | USE_RGB | USE_UV2,
+  (7 << 28) | USE_XYZ | USE_W | USE_RGB | USE_UV2,
+  (9 << 28) | USE_XYZ | USE_W | USE_RGB | USE_UV1 | USE_UV2,
+  (9 << 28) | USE_XYZ | USE_W | USE_RGB | USE_UV1 | USE_UV2,
+};
 
-static __inline void sis_draw_line_mmio( sisContextPtr smesa,
-					 sisVertexPtr v0,
-					 sisVertexPtr v1 )
-{
-   float *MMIOBase = (float *)GET_IOBase (smesa);
+#define SIS_STATES (0)
+#define TAG(x) x##_none
+#include "sis_tritmp.h"
 
-   mWait3DCmdQueue (MMIO_VERT_REG_COUNT * 2 + 1);
-   ((GLint *) MMIOBase)[REG_3D_PrimitiveSet / 4] = smesa->dwPrimitiveSet;
-   SIS_MMIO_WRITE_VERTEX(v0, 0, 0);
-   SIS_MMIO_WRITE_VERTEX(v1, 1, 1);
-}
+#define SIS_STATES (SIS_VERT_SMOOTH)
+#define TAG(x) x##_s
+#include "sis_tritmp.h"
 
-static __inline void sis_draw_point_mmio( sisContextPtr smesa,
-					  sisVertexPtr v0 )
-{
-   float *MMIOBase = (float *)GET_IOBase (smesa);
+#define SIS_STATES (SIS_VERT_TEX0)
+#define TAG(x) x##_t0
+#include "sis_tritmp.h"
 
-   mWait3DCmdQueue (MMIO_VERT_REG_COUNT * 1 + 1);
-   ((GLint *) MMIOBase)[REG_3D_PrimitiveSet / 4] = smesa->dwPrimitiveSet;
-   SIS_MMIO_WRITE_VERTEX(v0, 1, 1);
-}
+#define SIS_STATES (SIS_VERT_SMOOTH | SIS_VERT_TEX0)
+#define TAG(x) x##_st0
+#include "sis_tritmp.h"
+
+#define SIS_STATES (SIS_VERT_TEX1)
+#define TAG(x) x##_t1
+#include "sis_tritmp.h"
+
+#define SIS_STATES (SIS_VERT_SMOOTH | SIS_VERT_TEX1)
+#define TAG(x) x##_st1
+#include "sis_tritmp.h"
+
+#define SIS_STATES (SIS_VERT_TEX0 | SIS_VERT_TEX1)
+#define TAG(x) x##_t0t1
+#include "sis_tritmp.h"
+
+#define SIS_STATES (SIS_VERT_SMOOTH | SIS_VERT_TEX0 | SIS_VERT_TEX1)
+#define TAG(x) x##_st0t1
+#include "sis_tritmp.h"
 
 /***********************************************************************
  *          Macros for t_dd_tritmp.h to draw basic primitives          *
  ***********************************************************************/
 
-#define TRI( a, b, c )				\
-do {						\
-   if (DO_FALLBACK)				\
-      smesa->draw_tri( smesa, a, b, c );	\
-   else						\
-      sis_draw_triangle_mmio( smesa, a, b, c );	\
-} while (0)
-
-#define QUAD( a, b, c, d )			\
-do {						\
-   if (DO_FALLBACK) {				\
-      smesa->draw_tri( smesa, a, b, d );	\
-      smesa->draw_tri( smesa, b, c, d );	\
-   } else 					\
-      sis_draw_quad_mmio( smesa, a, b, c, d );	\
-} while (0)
-
-#define LINE( v0, v1 )				\
-do {						\
-   if (DO_FALLBACK)				\
-      smesa->draw_line( smesa, v0, v1 );	\
-   else 					\
-      sis_draw_line_mmio( smesa, v0, v1 );	        \
-} while (0)
-
-#define POINT( v0 )				\
-do {						\
-   if (DO_FALLBACK)				\
-      smesa->draw_point( smesa, v0 );		\
-   else 					\
-      sis_draw_point_mmio( smesa, v0 );		\
-} while (0)
-
+#define POINT( v0 ) smesa->draw_point( smesa, v0 )
+#define LINE( v0, v1 ) smesa->draw_line( smesa, v0, v1 )
+#define TRI( a, b, c ) smesa->draw_tri( smesa, a, b, c )
+#define QUAD( a, b, c, d ) smesa->draw_quad( smesa, a, b, c, d )
 
 /***********************************************************************
  *              Build render functions from dd templates               *
@@ -286,8 +307,8 @@ static struct {
  *                Helpers for rendering unfilled primitives            *
  ***********************************************************************/
 
-#define RASTERIZE(x) if (smesa->raster_primitive != x) \
-                        sisRasterPrimitive( ctx, x, hw_prim[x] )
+#define RASTERIZE(x) if (smesa->hw_primitive != hw_prim[x]) \
+                        sisRasterPrimitive( ctx, hw_prim[x] )
 #define RENDER_PRIMITIVE smesa->render_primitive
 #define IND SIS_FALLBACK_BIT
 #define TAG(x) x
@@ -398,6 +419,23 @@ static void init_rast_tab( void )
  * primitives.
  */
 static void
+sis_fallback_quad( sisContextPtr smesa,
+		   sisVertex *v0,
+		   sisVertex *v1,
+		   sisVertex *v2,
+		   sisVertex *v3 )
+{
+   GLcontext *ctx = smesa->glCtx;
+   SWvertex v[4];
+   sis_translate_vertex( ctx, v0, &v[0] );
+   sis_translate_vertex( ctx, v1, &v[1] );
+   sis_translate_vertex( ctx, v2, &v[2] );
+   sis_translate_vertex( ctx, v3, &v[3] );
+   _swrast_Triangle( ctx, &v[0], &v[1], &v[3] );
+   _swrast_Triangle( ctx, &v[1], &v[2], &v[3] );
+}
+
+static void
 sis_fallback_tri( sisContextPtr smesa,
 		  sisVertex *v0,
 		  sisVertex *v1,
@@ -444,18 +482,13 @@ sis_fallback_point( sisContextPtr smesa,
 #define VERT(x) (sisVertex *)(sisverts + (x << shift))
 #define RENDER_POINTS( start, count )		\
    for ( ; start < count ; start++)		\
-      sis_draw_point_mmio( smesa, VERT(start) )
-#define RENDER_LINE( v0, v1 )			\
-   sis_draw_line_mmio( smesa, VERT(v0), VERT(v1) )
-#define RENDER_TRI( v0, v1, v2 )		\
-   sis_draw_triangle_mmio( smesa, VERT(v0), VERT(v1), VERT(v2) )
-#define RENDER_QUAD( v0, v1, v2, v3 )		\
-   sis_draw_quad_mmio( smesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
-#define INIT(x) do {				\
-   if (0)					\
-      fprintf(stderr, "%s\n", __FUNCTION__);	\
-   sisRenderPrimitive( ctx, x );		\
-} while (0)
+      smesa->draw_point( smesa, VERT(start) )
+#define RENDER_LINE( v0, v1 ) smesa->draw_line( smesa, VERT(v0), VERT(v1) )
+#define RENDER_TRI( v0, v1, v2 ) smesa->draw_tri( smesa, VERT(v0), VERT(v1), \
+   VERT(v2) )
+#define RENDER_QUAD( v0, v1, v2, v3 ) smesa->draw_quad( smesa, VERT(v0), \
+   VERT(v1), VERT(v2), VERT(v3))
+#define INIT(x) sisRenderPrimitive( ctx, x )
 #undef LOCAL_VARS
 #define LOCAL_VARS				\
     sisContextPtr smesa = SIS_CONTEXT(ctx);	\
@@ -551,11 +584,30 @@ static void sisChooseRenderState(GLcontext *ctx)
    sisContextPtr smesa = SIS_CONTEXT( ctx );
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
+   GLuint vertindex = 0;
+   
+   if (ctx->Texture.Unit[0]._ReallyEnabled)
+      vertindex |= SIS_VERT_TEX0;
+   if (ctx->Texture.Unit[1]._ReallyEnabled)
+      vertindex |= SIS_VERT_TEX1;
+   if (ctx->Light.ShadeModel == GL_SMOOTH)
+      vertindex |= SIS_VERT_SMOOTH;
+
+   if (smesa->AGPCmdModeEnabled) {
+      smesa->draw_quad = sis_quad_func_agp[vertindex];
+      smesa->draw_tri = sis_tri_func_agp[vertindex];
+      smesa->draw_line = sis_line_func_agp[vertindex];
+      smesa->draw_point = sis_point_func_agp[vertindex];
+   } else {
+      smesa->draw_quad = sis_quad_func_mmio[vertindex];
+      smesa->draw_tri = sis_tri_func_mmio[vertindex];
+      smesa->draw_line = sis_line_func_mmio[vertindex];
+      smesa->draw_point = sis_point_func_mmio[vertindex];
+   }
+   smesa->AGPParseSet &= ~(MASK_VertexDWSize | MASK_VertexDataFormat);
+   smesa->AGPParseSet |= AGPParsingValues[vertindex];
 
    if (flags & (ANY_RASTER_FLAGS|ANY_FALLBACK_FLAGS)) {
-      smesa->draw_point = sis_draw_point_mmio;
-      smesa->draw_line = sis_draw_line_mmio;
-      smesa->draw_tri = sis_draw_triangle_mmio;
 
       if (flags & ANY_RASTER_FLAGS) {
 	 if (flags & DD_TRI_LIGHT_TWOSIDE) index |= SIS_TWOSIDE_BIT;
@@ -570,8 +622,10 @@ static void sisChooseRenderState(GLcontext *ctx)
             smesa->draw_point = sis_fallback_point;
 	 if (flags & LINE_FALLBACK)
             smesa->draw_line = sis_fallback_line;
-	 if (flags & TRI_FALLBACK)
+	 if (flags & TRI_FALLBACK) {
+            smesa->draw_quad = sis_fallback_quad;
             smesa->draw_tri = sis_fallback_tri;
+         }
 	 index |= SIS_FALLBACK_BIT;
       }
    }
@@ -652,6 +706,14 @@ static void sisRunPipeline( GLcontext *ctx )
       sisUpdateTextureState( ctx );
 
    LOCK_HARDWARE();
+   if (smesa->AGPCmdModeEnabled) {
+      AGP_WritePtr = (GLfloat *)smesa->AGPCmdBufBase + *smesa->pAGPCmdBufNext;
+      AGP_StartPtr = AGP_WritePtr;
+      AGP_ReadPtr = (GLfloat *)((long)MMIO_READ(REG_3D_AGPCmBase) -
+         (long)smesa->AGPCmdBufAddr + (long)smesa->AGPCmdBufBase);
+      sisUpdateAGP( smesa );
+   }
+
    if (smesa->GlobalFlag & GFLAG_RENDER_STATES)
       sis_update_render_state( smesa );
 
@@ -665,13 +727,18 @@ static void sisRunPipeline( GLcontext *ctx )
       if (smesa->NewGLState & _SIS_NEW_VERTEX_STATE)
 	 sisChooseVertexState( ctx );
 
-      if (smesa->NewGLState & _SIS_NEW_RENDER_STATE)
+      if (smesa->NewGLState & (_SIS_NEW_RENDER_STATE | _NEW_TEXTURE))
 	 sisChooseRenderState( ctx );
 
       smesa->NewGLState = 0;
    }
 
    _tnl_run_pipeline( ctx );
+
+   if (smesa->AGPCmdModeEnabled)
+      sisFireVertsAGP( smesa );
+   else
+      mEndPrimitive();
    UNLOCK_HARDWARE();
 }
 
@@ -684,28 +751,29 @@ static void sisRunPipeline( GLcontext *ctx )
  * and lines, points and bitmaps.
  */
 
-static void sisRasterPrimitive( GLcontext *ctx, GLenum prim, GLuint hwprim )
+static void sisRasterPrimitive( GLcontext *ctx, GLuint hwprim )
 {
    sisContextPtr smesa = SIS_CONTEXT(ctx);
-
    if (smesa->hw_primitive != hwprim) {
-      if (smesa->UseAGPCmdMode) {
-         sisFlushAGP (ctx);
-         sisStartAGP (ctx);
-         smesa->AGPParseSet &= ~(MASK_PsDataType);
-         smesa->AGPParseSet |= hw_prim_ps_type[hwprim];
+      if (smesa->AGPCmdModeEnabled) {
+         sisFireVertsAGP( smesa );
+         smesa->AGPParseSet &= ~(MASK_PsDataType | MASK_PsShadingMode);
+         smesa->AGPParseSet |= hw_prim_agp_type[hwprim];
+         if (ctx->Light.ShadeModel == GL_FLAT)
+            smesa->AGPParseSet |= hw_prim_agp_shade[hwprim];
+         else
+            smesa->AGPParseSet |= MASK_PsShadingSmooth;
       } else {
          mEndPrimitive();
          smesa->dwPrimitiveSet &= ~(MASK_DrawPrimitiveCommand | 
             MASK_SetFirePosition | MASK_ShadingMode);
-         smesa->dwPrimitiveSet |= hwprim | hw_prim_fire[hwprim];
+         smesa->dwPrimitiveSet |= hwprim | hw_prim_mmio_fire[hwprim];
          if (ctx->Light.ShadeModel == GL_FLAT)
-            smesa->dwPrimitiveSet |= hw_prim_shade[hwprim];
+            smesa->dwPrimitiveSet |= hw_prim_mmio_shade[hwprim];
          else
             smesa->dwPrimitiveSet |= SHADE_GOURAUD;
       }
    }
-   smesa->raster_primitive = prim;
    smesa->hw_primitive = hwprim;
 }
 
@@ -716,7 +784,7 @@ static void sisRenderPrimitive( GLcontext *ctx, GLenum prim )
    smesa->render_primitive = prim;
    if (prim >= GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
       return;
-   sisRasterPrimitive( ctx, prim, hw_prim[prim] );
+   sisRasterPrimitive( ctx, hw_prim[prim] );
 }
 
 
@@ -729,8 +797,6 @@ static void sisRenderStart( GLcontext *ctx )
     * pointers point to something.  (fix in mesa?)
     */
    sisCheckTexSizes( ctx );
-   if (smesa->UseAGPCmdMode)
-      sisStartAGP( ctx );
 
    if (ctx->Color._DrawDestMask == FRONT_LEFT_BIT && 
       smesa->driDrawable->numClipRects != 0)
@@ -747,82 +813,83 @@ static void sisRenderStart( GLcontext *ctx )
 
 static void sisRenderFinish( GLcontext *ctx )
 {
-   sisContextPtr smesa = SIS_CONTEXT(ctx);
-
    if (SIS_CONTEXT(ctx)->RenderIndex & SIS_FALLBACK_BIT)
       _swrast_flush( ctx );
+}
 
-   if (smesa->UseAGPCmdMode)
-      sisFlushAGP( ctx );
+/* Update SpaceLeft after an engine or current write pointer update */
+static void sisUpdateAGP( sisContextPtr smesa )
+{
+   /* ReadPtr == WritePtr is the empty case */
+   if (AGP_ReadPtr <= AGP_WritePtr)
+      AGP_SpaceLeft = (long)smesa->AGPCmdBufBase + (long)smesa->AGPCmdBufSize - 
+         (long)AGP_WritePtr;
    else
-      mEndPrimitive();
+      AGP_SpaceLeft = AGP_ReadPtr - AGP_WritePtr - 4;
 }
 
-/* 
- * TODO: assert(smesa->AGPCmdBufSize % AGP_ALLOC_SIZE == 0) 
- *       depends on VB_SIZE is better
+/* Fires a set of vertices that have been written from AGP_StartPtr to
+ * AGP_WritePtr, using the smesa->AGPParseSet format.
  */
-#define AGP_ALLOC_SIZE 0x10000
-/* #define AGP_ALLOC_SIZE (VB_SIZE/3*4 * 9) */
-static GLint AGP_EngineOffset;
-static GLint *AGP_StartPtr;
-float *AGP_CurrentPtr;
-
 void
-sisStartAGP( GLcontext *ctx )
+sisFireVertsAGP( sisContextPtr smesa )
 {
-   sisContextPtr smesa = SIS_CONTEXT(ctx);
-   GLint start, end;
-
-   start = *(smesa->pAGPCmdBufNext);
-   end = start + AGP_ALLOC_SIZE;
-   if (end >= smesa->AGPCmdBufSize) {
-      start = 0;
-      end = AGP_ALLOC_SIZE;
-   }
-
-   /*
-    * TODO: use AGP_EngineOffset to get a safe value and not query current
-    * postion processed every time
-    * ?? use < instead of <=
-    */
-   do {
-      AGP_EngineOffset =
-         *(GLint volatile *)(GET_IOBase (smesa) + REG_3D_AGPCmBase) -
-         (GLint) smesa->AGPCmdBufAddr;
-   } while ((AGP_EngineOffset <= end) && (AGP_EngineOffset >= start) &&
-            ((*(GET_IOBase (smesa) + 0x8243) & 0xe0) != 0xe0));
-
-   AGP_StartPtr = (GLint *) (start + smesa->AGPCmdBufBase);
-   AGP_CurrentPtr = (float *) AGP_StartPtr;
-}
-
-void
-sisFlushAGP( GLcontext *ctx )
-{
-   sisContextPtr smesa = SIS_CONTEXT(ctx);
-
-   /* TODO: wait queue length */
-
-   if((GLint *)AGP_CurrentPtr == AGP_StartPtr)
+   if (AGP_WritePtr == AGP_StartPtr)
       return;
 
-   mWait3DCmdQueue (5);
-   mEndPrimitive ();
-   MMIO(REG_3D_AGPCmBase, ((GLint) AGP_StartPtr -
-      (GLint) smesa->AGPCmdBufBase) + (GLint) smesa->AGPCmdBufAddr);
-   MMIO(REG_3D_AGPTtDwNum,
-      (((GLint) AGP_CurrentPtr - (GLint) AGP_StartPtr) >> 2) | 0x50000000);
+   mWait3DCmdQueue(5);
+   mEndPrimitive();
+   MMIO(REG_3D_AGPCmBase, (long)AGP_StartPtr - (long)smesa->AGPCmdBufBase +
+      (long)smesa->AGPCmdBufAddr);
+   MMIO(REG_3D_AGPTtDwNum, (((long)AGP_WritePtr - (long)AGP_StartPtr) >> 2) |
+      0x50000000);
    MMIO(REG_3D_ParsingSet, smesa->AGPParseSet);
    
-   MMIO(REG_3D_AGPCmFire, (GLint) (-1));
-   mEndPrimitive ();
+   MMIO(REG_3D_AGPCmFire, (GLint)(-1));
+   mEndPrimitive();
 
-   *(smesa->pAGPCmdBufNext) = (GLint) AGP_CurrentPtr -
-      (GLint) smesa->AGPCmdBufBase;
-   *(smesa->pAGPCmdBufNext) = (*(smesa->pAGPCmdBufNext) + 0xf) & ~0xf;
+   *(smesa->pAGPCmdBufNext) = (((long)AGP_WritePtr -
+      (long)smesa->AGPCmdBufBase) + 0xf) & ~0xf;
+   AGP_StartPtr = AGP_WritePtr;
+   sisUpdateAGP( smesa );
 }
 
+/* Make sure there are more than num dwords left in the AGP queue. */
+static void
+sisMakeRoomAGP( sisContextPtr smesa, GLint num )
+{
+   int size = num * 4;
+   
+   if (size <= AGP_SpaceLeft) {
+      AGP_SpaceLeft -= size;
+      return;
+   }
+   /* Wrapping */
+   if (AGP_WritePtr + num > (GLfloat *)(smesa->AGPCmdBufBase +
+      smesa->AGPCmdBufSize))
+   {
+      sisFireVertsAGP( smesa );
+      AGP_WritePtr = (GLfloat *)smesa->AGPCmdBufBase;
+      AGP_StartPtr = AGP_WritePtr;
+      sisUpdateAGP( smesa );
+      WaitEngIdle( smesa ); /* XXX Why is this necessary? */
+   }
+
+   if (size > AGP_SpaceLeft) {
+      /* Update the cached engine read pointer */
+      AGP_ReadPtr = (GLfloat *)((long)MMIO_READ(REG_3D_AGPCmBase) -
+         (long)smesa->AGPCmdBufAddr + (long)smesa->AGPCmdBufBase);
+      sisUpdateAGP( smesa );
+      while (size > AGP_SpaceLeft) {
+         /* Spin until space is available. */
+         usleep(1);
+         AGP_ReadPtr = (GLfloat *)((long)MMIO_READ(REG_3D_AGPCmBase) -
+            (long)smesa->AGPCmdBufAddr + (long)smesa->AGPCmdBufBase);
+         sisUpdateAGP( smesa );
+      }
+   }
+   AGP_SpaceLeft -= size;
+}
 
 /**********************************************************************/
 /*           Transition to/from hardware rasterization.               */
@@ -869,6 +936,15 @@ void sisInitTriFuncs( GLcontext *ctx )
    if (firsttime) {
       init_rast_tab();
       firsttime = 0;
+
+      sis_vert_init_none();
+      sis_vert_init_s();
+      sis_vert_init_t0();
+      sis_vert_init_st0();
+      sis_vert_init_t1();
+      sis_vert_init_st1();
+      sis_vert_init_t0t1();
+      sis_vert_init_st0t1();
    }
 
    tnl->Driver.RunPipeline = sisRunPipeline;
