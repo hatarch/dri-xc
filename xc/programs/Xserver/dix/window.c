@@ -70,7 +70,7 @@ SOFTWARE.
 *                                                               *
 *****************************************************************/
 
-/* $XFree86: xc/programs/Xserver/dix/window.c,v 3.26 2002/10/08 23:55:18 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/dix/window.c,v 3.31 2002/11/30 06:21:49 keithp Exp $ */
 
 #include "misc.h"
 #include "scrnintstr.h"
@@ -99,9 +99,6 @@ SOFTWARE.
 #define _SECURITY_SERVER
 #include "security.h"
 #endif
-
-extern Bool permitOldBugs;
-extern Bool blackRoot;
 
 #if defined(NEED_SCREEN_REGIONS)
 #define REGION_PTR(pScreen,pWin) \
@@ -323,7 +320,7 @@ MakeRootTile(pWin)
     pWin->backgroundState = BackgroundPixmap;
     pGC = GetScratchGC(pScreen->rootDepth, pScreen);
     if (!pWin->background.pixmap || !pGC)
-	FatalError("cound not create root tile");
+	FatalError("could not create root tile");
 
     {
 	CARD32 attributes[2];
@@ -3230,10 +3227,17 @@ HandleSaveSet(client)
 
     for (j=0; j<client->numSaved; j++)
     {
-	pWin = (WindowPtr)client->saveSet[j];
-	pParent = pWin->parent;
-	while (pParent && (wClient (pParent) == client))
-	    pParent = pParent->parent;
+	pWin = SaveSetWindow(client->saveSet[j]);
+#ifdef XFIXES
+	if (SaveSetToRoot(client->saveSet[j]))
+	    pParent = WindowTable[pWin->drawable.pScreen->myNum];
+	else
+#endif
+	{
+	    pParent = pWin->parent;
+	    while (pParent && (wClient (pParent) == client))
+		pParent = pParent->parent;
+	}
 	if (pParent)
 	{
 	    if (pParent != pWin->parent)
@@ -3245,12 +3249,15 @@ HandleSaveSet(client)
 		if(!pWin->realized && pWin->mapped)
 		    pWin->mapped = FALSE;
 	    }
-	    MapWindow(pWin, client);
+#ifdef XFIXES
+	    if (SaveSetRemap (client->saveSet[j]))
+#endif
+		MapWindow(pWin, client);
 	}
     }
     xfree(client->saveSet);
     client->numSaved = 0;
-    client->saveSet = (pointer *)NULL;
+    client->saveSet = (SaveSetElt *)NULL;
 }
 
 Bool
@@ -3328,15 +3335,19 @@ SendVisibilityNotify(pWin)
 
 		pWin2 = (WindowPtr)LookupIDByType(win->info[i].id, RT_WINDOW);
 
-		if(pWin2->visibility == VisibilityPartiallyObscured)
-		    return;
+		if (pWin2) {
+		    if(pWin2->visibility == VisibilityPartiallyObscured)
+		   	return;
 
-		if(!i) pWin = pWin2;
+		    if(!i) pWin = pWin2;
+		}
 	    }
 	    break;
 	case VisibilityPartiallyObscured:
-	    if(Scrnum)
-	       pWin = (WindowPtr)LookupIDByType(win->info[0].id, RT_WINDOW);
+	    if(Scrnum) {
+	        pWin2 = (WindowPtr)LookupIDByType(win->info[0].id, RT_WINDOW);
+		if (pWin2) pWin = pWin2;
+	    }
 	    break;
 	case VisibilityFullyObscured:
 	    for(i = 0; i < PanoramiXNumScreens; i++) {
@@ -3344,10 +3355,12 @@ SendVisibilityNotify(pWin)
 
 		pWin2 = (WindowPtr)LookupIDByType(win->info[i].id, RT_WINDOW);
 		
-		if(pWin2->visibility != VisibilityFullyObscured)
-		    return;
+		if (pWin2) {
+		    if(pWin2->visibility != VisibilityFullyObscured)
+		    	return;
 
-		if(!i) pWin = pWin2;
+		    if(!i) pWin = pWin2;
+		}
 	    }
 	    break;
 	}

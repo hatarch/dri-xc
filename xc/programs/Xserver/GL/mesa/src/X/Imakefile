@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/X/Imakefile,v 1.15 2002/06/02 01:21:14 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/X/Imakefile,v 1.16 2002/11/22 22:56:01 tsi Exp $
 
 #if DoLoadableServer
 #if !BuildModuleInSubdir
@@ -15,7 +15,7 @@ SUBDIRS = module
 #define NeedToLinkMesaSrc
 #define MesaXBuildDir /**/
 #define MesaInXServer
-#if !BuildModuleInSubdir || !defined(IHaveModules)
+#if !defined(IHaveModules) || !BuildModuleInSubdir
 #include "../../../../../../lib/GL/mesa/src/X/Imakefile.inc"
 #else
 #include "../../../../../../../lib/GL/mesa/src/X/Imakefile.inc"
@@ -68,7 +68,7 @@ MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
 #endif
 
-#if BuildModuleInSubdir && defined(IHaveModules)
+#if defined(IHaveModules) && BuildModuleInSubdir
 LinkSourceFile(xf86glx.c,..)
 LinkSourceFile(xf86glx_util.c,..)
 #endif

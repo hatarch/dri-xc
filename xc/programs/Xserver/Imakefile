@@ -2,7 +2,7 @@ XCOMM $Xorg: Imakefile,v 1.4 2001/03/14 18:42:02 pookie Exp $
 /*
  * Server Master Makefile
  */
-XCOMM $XFree86: xc/programs/Xserver/Imakefile,v 3.267 2002/10/18 19:38:03 keithp Exp $
+XCOMM $XFree86: xc/programs/Xserver/Imakefile,v 3.274 2002/12/09 17:19:01 dawes Exp $
 
 #ifndef InstallXserverSetUID
 #define InstallXserverSetUID NO
@@ -110,6 +110,9 @@ INSTPGMFLAGS =
 #if BuildXKB
          XKBEXT = xkb/LibraryTargetName(xkb)
          XKBDIR = xkb
+#ifdef XFree86Version
+    XF86XKBOBJS = xkb/xf86KillSrv.o xkb/xf86VT.o xkb/xf86Private.o
+#endif
 #endif
 #if BuildLBX
          LBXEXT = lbx/LibraryTargetName(lbx) \
@@ -204,7 +207,8 @@ XPFBLIBS = dix/LibraryTargetName(xpstubs)
       OTHEREXTS = Xext/LibraryTargetName(exts) $(XKBEXT) $(XINPUTEXT) \
                   $(LBXEXT) $(SITEEXTS)
 #else
-     EXTENSIONS = $(OTHEREXTS) $(PEXLIBS) $(GLXEXT) $(RANDRLIB) $(RENDERLIB)
+     EXTENSIONS = $(OTHEREXTS) $(PEXLIBS) $(GLXEXT) $(RANDRLIB) \
+                  $(RENDERLIB)
       OTHEREXTS = Xext/LibraryTargetName(ext) $(XKBEXT) $(XINPUTEXT) \
                   $(XIEEXT) $(LBXEXT) $(DBEEXT) $(RECORDEXT) \
                   $(SITEEXTS) $(XTRAPEXT)
@@ -263,7 +267,7 @@ XPFBLIBS = dix/LibraryTargetName(xpstubs)
        FONTBASE = $(FONTLIBSRC)/fontbase.o \
 		  $(FONTLIBSRC)/LibraryTargetName(fontbase)
 #if XserverStaticFontLib
-           FONT = $(FONTLIBSRC)/LibraryTargetName(Xfont)
+           FONT = $(FONTLIBSRC)/LibraryTargetName(Xfont) $(FREETYPE2LIB)
 #else
            FONT = $(LDPRELIB) $(XFONTLIB)
 #endif
@@ -326,7 +330,7 @@ XCOMM
 LMFCFBDIR = lmfcfb
 #endif
 
-#if XdecServer
+#if defined(XdecServer) && XdecServer
 XCOMM
 XCOMM Digital MIPS based WS server (ultrix 4.2 and beyond)
 XCOMM
@@ -352,7 +356,7 @@ ServerTarget(Xdec,$(DECDIRS),$(DECOBJS), \
 #endif /* XdecServer */
 
 
-#if XdecMultiDepthServer
+#if defined(XdecMultiDepthServer) && XdecMultiDepthServer
 XCOMM
 XCOMM Digital MIPS based WS server (ultrix 4.2 and beyond)
 XCOMM Supports 8, 12, and 24 bit pixmaps
@@ -376,7 +380,7 @@ ServerTarget(Xdec_md,$(DECDIRS1),$(DECOBJS1), \
 #endif /* XdecMultiDepthServer */
 
 
-#if XsunServer
+#if defined(XsunServer) && XsunServer
 XCOMM
 XCOMM Sun server
 XCOMM
@@ -385,7 +389,7 @@ CFB8DIR = cfb
 SUNDDXDIR = hw/sun
 #if DoLoadableServer
 SUNOBJS = hw/sun/sunInit.o hw/sun/sunInitExt.o hw/sun/stubs.o
-#elif XF86Server
+#elif defined(XF86Server) && XF86Server
 SUNOBJS = hw/sun/sunInit.o hw/sun/stubs.o
 #else
 SUNOBJS = hw/sun/sunInit.o
@@ -406,7 +410,7 @@ SetUIDServerTarget(Xsun,$(SUNDIRS),$(SUNOBJS), \
 #endif /* XsunServer */
 
 
-#if Xsun24Server
+#if defined(Xsun24Server) && Xsun24Server
 XCOMM
 XCOMM Sun multiple pixmap depth (8, 12, 24) server
 XCOMM
@@ -421,7 +425,7 @@ SUN24DIRS = $(STDDIRS) $(MFBDIR) \
 	    $(SUNDDXDIR) $(DEPDIRS)
 #if DoLoadableServer
 SUN24OBJS = hw/sun/sunInitMulti.o hw/sun/sunInitExt.o hw/sun/stubs.o
-#elif XF86Server
+#elif defined(XF86Server) && XF86Server
 SUN24OBJS = hw/sun/sunInitMulti.o hw/sun/stubs.o
 #else
 SUN24OBJS = hw/sun/sunInitMulti.o
@@ -435,14 +439,14 @@ SetUIDServerTarget(Xsun24,$(SUN24DIRS),$(SUN24OBJS), \
 #endif /* Xsun24Server */
 
 
-#if XsunMonoServer
+#if defined(XsunMonoServer) && XsunMonoServer
 XCOMM
 XCOMM Sun monochrome server
 XCOMM
 MFBDIR = mfb
 SUNDDXDIR = hw/sun
 SUNMDIRS = $(STDDIRS) $(MFBDIR) $(SUNDDXDIR) $(DEPDIRS)
-#if XF86Server
+#if defined(XF86Server) && XF86Server
 SUNMOBJS = hw/sun/sunInitMono.o hw/sun/sunInExMono.o hw/sun/stubs.o
 #else
 SUNMOBJS = hw/sun/sunInitMono.o hw/sun/sunInExMono.o
@@ -456,7 +460,7 @@ SetUIDServerTarget(XsunMono,$(SUNMDIRS),$(SUNMOBJS), \
 #endif /* XsunMonoServer */
 
 
-#if XsunLynxServer
+#if defined(XsunLynxServer) && XsunLynxServer
 XCOMM
 XCOMM Sun server for LynxOS microSPARC 2.4.0
 XCOMM
@@ -474,7 +478,7 @@ ServerTarget(Xsun,$(SUNDIRS),$(SUNOBJS), \
 #endif /* XsunLynxServer */
 
 
-#if XsunLynxMonoServer
+#if defined(XsunLynxMonoServer) && XsunLynxMonoServer
 XCOMM
 XCOMM Sun monochrome server for LynxOS microSPARC 2.4.0
 XCOMM
@@ -491,7 +495,7 @@ ServerTarget(XsunMono,$(SUNMDIRS),$(SUNMOBJS), \
 #endif /* XsunLynxMonoServer */
 
 
-#if XhpServer
+#if defined(XhpServer) && XhpServer
 XCOMM
 XCOMM Hewlett Packard CFB Server
 XCOMM
@@ -520,29 +524,29 @@ ServerTarget(Xhp,$(HPSUBDIRS),$(HPOBJS), \
 XCOMM
 XCOMM force non-parallel build of XF86 servers to prevent MUTEX overrides
 XCOMM
-#if XF86Server
+#if defined(XF86Server) && XF86Server
 XF86SERVER = XFree86
 #endif
-#if XnestServer
+#if defined(XnestServer) && XnestServer
 XNEST = Xnest
 #endif
-#if XVirtualFramebufferServer
+#if defined(XVirtualFramebufferServer) && XVirtualFramebufferServer
 XVFB = Xvfb
 #endif
-#if XWinServer && !MakeDllModules
+#if defined(XWinServer) && XWinServer && !MakeDllModules
 XWIN = XWin
 #endif
-#if defined(XF86Server) || \
-    defined(XnestServer) || \
-    defined(XVirtualFramebufferServer) || \
-    (!MakeDllModules && defined(XWinServer))
+#if (defined(XF86Server) && XF86Server) || \
+    (defined(XnestServer) && XnestServer) || \
+    (defined(XVirtualFramebufferServer) && XVirtualFramebufferServer) || \
+    (!MakeDllModules && defined(XWinServer) && XWinServer)
 MakeMutex($(XF86SERVER) $(XNEST) $(XVFB) $(XWIN))
 #endif
 MakeMutex($(STDDIRS) mfb fb cfb cfb16 cfb24 cfb32)
 #endif
 
 
-#if XF86Server
+#if defined(XF86Server) && XF86Server
 XCOMM
 XCOMM XFree86 Server
 XCOMM
@@ -608,9 +612,7 @@ XF86I2CLIB = $(XF86SRC)/i2c/LibraryTargetName(i2c)
 #if XF86DDC
 XF86DDCLIB = $(XF86SRC)/ddc/LibraryTargetName(ddc)
 #endif
-#if XF86VBE
 XF86VBELIB = $(XF86OSSRC)/vbe/vbe.o
-#endif
 #if XF86RAC
 XF86RACLIB = $(XF86SRC)/rac/LibraryTargetName(rac)
 #endif
@@ -654,7 +656,7 @@ XF86SERVERLIBS = $(XF86DRVLIBS) $(XF86IDRVLIBS) $(XF86LIBS) $(XF86LOADERLIB) \
 		 $(XF86COMLIB) $(XF86MAINLIBS) $(XF86SCANLIB) $(XF86OSLIB) \
 		 $(XF86DDCLIB)
 #endif
-XF86SERVEROBJS = $(XF86DRVOBJS) $(XF86IDRVOBJS)
+XF86SERVEROBJS = $(XF86XKBOBJS) $(XF86DRVOBJS) $(XF86IDRVOBJS)
 #if HasParallelMake
 MakeMutex($(XF86SERVERSUBDIRS) $(XF86SERVERLIBS) $(XF86SERVERSYSLIBS))
 #endif
@@ -672,15 +674,18 @@ ServerDriverSDKTarget(XFree86)
 #endif
 #endif        /* XF86Server */
 
-#ifdef KDriveXServer
+#if defined(KDriveXServer) && KDriveXServer
 XCOMM
 XCOMM Tiny X server section
 XCOMM
 
         KDRIVE = hw/kdrive
+#if HasTsLib
+       KDTSLIB = -lts
+#endif
 #ifdef LinuxArchitecture
        KDOSDIR = $(KDRIVE)/linux
-          KDOS = $(KDOSDIR)/LibraryTargetName(linux)
+          KDOS = $(KDOSDIR)/LibraryTargetName(linux) $(KDTSLIB)
 #endif
 
 #ifdef VXWORKS
@@ -702,7 +707,7 @@ XCOMM
 #define StdKdSysLibs $(FONTLIBS) $(SYSLIBS)
 #define KdLibs $(KD) $(KDOS) $(PSEUDO8) MiExtLibs $(RANDRLIB) $(RENDERLIB)
 
-#if XfbdevServer
+#if defined(XfbdevServer) && XfbdevServer
 XCOMM
 XCOMM server with Keith's fbdev driver only
 XCOMM
@@ -728,7 +733,7 @@ ServerTarget(Xfbdev,$(FBDEVDIRS),$(FBDEVOBJS), \
 	$(FBDEVLIBS),$(FBDEVSYSLIBS))
 #endif /* XfbdevServer */
 
-#if XSavageServer
+#if defined(XSavageServer) && XSavageServer
 XCOMM
 XCOMM server with Keith's S3 Savage driver
 XCOMM
@@ -754,7 +759,7 @@ ServerTarget(Xsavage,$(SAVAGEDIRS),$(SAVAGEOBJS), \
 	$(SAVAGELIBS),$(SAVAGESYSLIBS))
 #endif /* XSavageServer */
 
-#if XIgsServer
+#if defined(XIgsServer) && XIgsServer
 XCOMM
 XCOMM server with Keith's S3 Igs driver
 XCOMM
@@ -780,7 +785,7 @@ ServerTarget(Xigs,$(IGSDIRS),$(IGSOBJS), \
 	$(IGSLIBS),$(IGSSYSLIBS))
 #endif /* XIgsServer */
 
-#if XTridentServer
+#if defined(XTridentServer) && XTridentServer
 XCOMM
 XCOMM server with Keith's TRIDENT Cyber9525 driver
 XCOMM
@@ -811,7 +816,7 @@ ServerTarget(Xtrident,$(TRIDENTDIRS),$(TRIDENTOBJS), \
 	$(TRIDENTLIBS),$(TRIDENTSYSLIBS))
 #endif /* XTridentServer */
 
-#if XchipsServer
+#if defined(XchipsServer) && XchipsServer
 XCOMM
 XCOMM server with Keith's C&T driver
 XCOMM
@@ -840,7 +845,7 @@ ServerTarget(Xchips,$(CHIPSDIRS),$(CHIPSOBJS), \
 	$(CHIPSLIBS),$(CHIPSSYSLIBS))
 #endif /* XchipsServer */
 
-#if Xmach64Server
+#if defined(Xmach64Server) && Xmach64Server
 XCOMM
 XCOMM server with Keith's Mach64 driver (for Mobility 1 machines)
 XCOMM
@@ -869,7 +874,7 @@ ServerTarget(Xmach64,$(MACH64DIRS),$(MACH64OBJS), \
 	$(MACH64LIBS),$(MACH64SYSLIBS))
 #endif /* Xmach64Server */
 
-#if Xi810Server
+#if defined(Xi810Server) && Xi810Server
 XCOMM
 XCOMM server with Intel i810 driver
 XCOMM
@@ -900,7 +905,7 @@ ServerTarget(Xi810,$(I810DIRS),$(I810OBJS), \
 #endif /* Xi810Server */
 
 
-#if XSis530Server
+#if defined(XSis530Server) && XSis530Server
 XCOMM
 XCOMM server with Keith's SiS 530 driver
 XCOMM
@@ -926,7 +931,7 @@ ServerTarget(Xsis530,$(SIS530DIRS),$(SIS530OBJS), \
 	$(SIS530LIBS),$(SIS530SYSLIBS))
 #endif /* XSis530Server */
 
-#if XTrioServer
+#if defined(XTrioServer) && XTrioServer
 XCOMM
 XCOMM server with Keith's S3 Trio driver
 XCOMM
@@ -952,7 +957,7 @@ ServerTarget(Xtrio,$(TRIODIRS),$(TRIOOBJS), \
 	$(TRIOLIBS),$(TRIOSYSLIBS))
 #endif /* XTrioServer */
 
-#if XipaqServer
+#if defined(XipaqServer) && XipaqServer
 XCOMM
 XCOMM server with Alan's HP VGA Out PCMCIA driver & fbdev
 XCOMM
@@ -986,7 +991,7 @@ ServerTarget(Xipaq,$(IPAQDIRS),$(IPAQOBJS), \
 	$(IPAQLIBS),$(IPAQSYSLIBS))
 #endif /* XIPAQServer */
 
-#if XTS300Server
+#if defined(XTS300Server) && XTS300Server
 XCOMM
 XCOMM server with Keith's S3 Trio and SiS530 driver for the TS300/TS400
 XCOMM
@@ -1018,7 +1023,7 @@ ServerTarget(Xts300,$(TS300DIRS),$(TS300OBJS), \
 	$(TS300LIBS),$(TS300SYSLIBS))
 #endif /* XTS300Server */
 
-#if XItsyServer
+#if defined(XItsyServer) && XItsyServer
 XCOMM
 XCOMM server with Keith's FB driver only
 XCOMM
@@ -1043,7 +1048,7 @@ ServerTarget(Xitsy,$(ITSYDIRS),$(ITSYOBJS), \
 	$(ITSYLIBS),$(ITSYSYSLIBS))
 #endif /* XItsyServer */
 
-#if XvesaServer
+#if defined(XvesaServer) && XvesaServer
 XCOMM
 XCOMM server with vesa driver only based on Keith's server
 XCOMM
@@ -1074,7 +1079,7 @@ KDRIVEDIRS=$(KDDIRS) $(FBDEVDIR) $(SAVAGEDIR) $(TRIDENTDIR) $(I810DIR) \
 	   $(VESADIR) $(PCMCIADIR) $(IPAQDIR) $(MACH64DIR) $(CHIPSDIR)
 #endif	/* KDriveXServer */
 
-#if XprtServer
+#if defined(XprtServer) && XprtServer
 XCOMM
 XCOMM Print Server
 XCOMM
@@ -1109,7 +1114,7 @@ ServerTarget(Xprt,$(XPSUBDIRS),$(XPOBJS), \
 	$(XPLIBS) $(LOADABLEEXTS) $(LIBCWRAPPER),$(XPSYSLIBS))
 #endif	/* XprtServer */
 
-#if XnestServer
+#if defined(XnestServer) && XnestServer
 XCOMM
 XCOMM Server with Xlib-based ddx
 XCOMM
@@ -1141,7 +1146,7 @@ ServerTarget(Xnest,$(XNESTDIRS),$(XNESTOBJS), \
 #endif /* XnestServer */
 
 
-#if XnonServer
+#if defined(XnonServer) && XnonServer
 XCOMM
 XCOMM non server, just compile sources for build test
 XCOMM
@@ -1156,7 +1161,7 @@ Xnon: $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(CFB16DIR) $(CFB32DIR) $(DEPDIRS)
 #endif /* XnonServer */
 
 
-#if XVirtualFramebufferServer
+#if defined(XVirtualFramebufferServer) && XVirtualFramebufferServer
 XCOMM
 XCOMM server with Virtual (malloced) framebuffer
 XCOMM
@@ -1191,7 +1196,7 @@ ServerTarget(Xvfb,$(XVFBDIRS),$(XVFBOBJS), \
 #endif /* XVirtualFramebufferServer */
 
 
-#if XWinServer
+#if defined(XWinServer) && XWinServer
 XCOMM
 XCOMM X Server for MS Windows
 XCOMM
@@ -1256,16 +1261,17 @@ ServerTarget(XWin,$(XWINDIRS),$(XWINOBJS), \
 VPATH = $(BUILDLIBDIR):$(USRLIBDIR)
 #endif
 
-#if XDarwinServer
+#if defined(XDarwinServer) && XDarwinServer
 XCOMM
 XCOMM X Darwin server for Mac OS X / Darwin
 XCOMM
 FBDIR = fb
+SHADOWDIR = miext/shadow
 DARWINDDXDIR = hw/darwin
-DARWINDIRS = $(STDDIRS) $(FBDIR) $(DARWINDDXDIR) $(DEPDIRS)
+DARWINDIRS = $(STDDIRS) $(FBDIR) $(SHADOWDIR) $(DARWINDDXDIR) $(DEPDIRS)
 DARWINOBJS = $(DARWINDDXDIR)/xfIOKitStartup.o
 DARWINLIBS = PreFbLibs $(DARWINDDXDIR)/LibraryTargetName(darwin)
-DARWINEXTLIBS = FbPostFbLibs
+DARWINEXTLIBS = MiExtLibs FbPostFbLibs
 DARWINSYSLIBS = $(FONTLIBS) $(SYSLIBS) -framework IOKit
 
 /*
@@ -1291,7 +1297,7 @@ AQUAGLXLIB = GL/glx/LibraryTargetName(glx) \
 AQUALOADABLEEXTS = $(PEXLIBS) $(XIEEXT) $(MISCEXT) $(DBEEXT) $(RECORDEXT) \
                    $(AQUAGLXLIB)
 #else
-AQUAEXTENSIONS = $(OTHEREXTS) $(PEXLIBS) $(AQUAGLXLIB) $(RANDRLIB) $(RENDERLIB)
+AQUAEXTENSIONS = $(OTHEREXTS) $(PEXLIBS) $(AQUAGLXLIB) $(RANDRLIB)
 #endif
 
 #if !BuildXinerama
@@ -1299,7 +1305,7 @@ AQUAEXTENSIONS = $(OTHEREXTS) $(PEXLIBS) $(AQUAGLXLIB) $(RANDRLIB) $(RENDERLIB)
 #else
 #define AquaPostFbLibs $(AQUAEXTENSIONS) NoMfbBarePostFbLibs $(AQUAEXTENSIONS)
 #endif
-QUARTZEXTLIBS = $(FB) AquaPostFbLibs
+QUARTZEXTLIBS = MiExtLibs $(FB) AquaPostFbLibs
 QUARTZGLSYSLIBS = -framework OpenGL -framework AGL
 #else
 QUARTZEXTLIBS = $(DARWINEXTLIBS)
@@ -1319,9 +1325,8 @@ XDARWINAPPDIR = /Applications/XDarwin.app/Contents/MacOS
  * Quartz X server (installed in its application bundle)
  */
 SetUIDServerTarget(XDarwinApp,$(DARWINDIRS),$(QUARTZOBJS), \
-	$(DARWINLIBS) $(QUARTZEXTLIBS) \
-	$(DARWINDDXDIR)/quartz/LibraryTargetName(XQuartz), \
-	$(DARWINSYSLIBS) $(QUARTZSYSLIBS))
+	$(DARWINLIBS) $(DARWINDDXDIR)/quartz/LibraryTargetName(XQuartz) \
+	$(QUARTZEXTLIBS),$(DARWINSYSLIBS) $(QUARTZSYSLIBS))
 
 install::
 	$(MKDIRHIER) $(DESTDIR)$(XDARWINAPPDIR)
@@ -1348,8 +1353,7 @@ SUBDIRS = $(STDDIRS) $(MFBDIR) $(CFBDIRS) $(IPLANDIRS) $(ILBMDIR) $(AFBDIR) \
           $(LMFCFBDIR) $(DDXDIRS) $(FBDIR) $(KDRIVEDIRS) $(MIEXTDIRS) \
 	  $(XWINPARSERDIR)
 
-#if  defined(ServerToInstall) && \
-    !defined(OS2Architecture)
+#if  defined(ServerToInstall) && !defined(OS2Architecture)
 install::
 	-(cd $(DESTDIR)$(BINDIR); $(RM) X; $(LN) ServerToInstall X)
 #endif

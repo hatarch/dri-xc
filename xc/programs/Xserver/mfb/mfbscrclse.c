@@ -45,12 +45,14 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
+/* $XFree86: xc/programs/Xserver/mfb/mfbscrclse.c,v 1.3 2002/12/09 04:10:57 tsi Exp $ */
 
 #include "scrnintstr.h"
 
 /*ARGSUSED*/
 Bool
 mfbCloseScreen(index, pScreen)
+    int	index;
     register ScreenPtr pScreen;
 {
     xfree(pScreen->devPrivate);
