@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -221,6 +221,7 @@ static void smooth_rgba_triangle( GLcontext *ctx,
 }
 
 
+
 /*
  * Render an RGB, GL_DECAL, textured triangle.
  * Interpolate S,T only w/out mipmapping or perspective correction.
@@ -239,8 +240,14 @@ static void simple_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
    GLint twidth_log2 = obj->Image[b]->WidthLog2;			\
    GLubyte *texture = obj->Image[b]->Data;				\
    GLint smask = obj->Image[b]->Width - 1;				\
-   GLint tmask = obj->Image[b]->Height - 1;
-   (void) pv;
+   GLint tmask = obj->Image[b]->Height - 1;				\
+   (void) pv;								\
+   if (!texture) {							\
+      if (!_mesa_get_teximages_from_driver(ctx, obj))			\
+         return;							\
+      texture = obj->Image[b]->Data;					\
+      ASSERT(texture);							\
+   }
 
 #define INNER_LOOP( LEFT, RIGHT, Y )				\
 	{							\
@@ -290,8 +297,14 @@ static void simple_z_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
    GLint twidth_log2 = obj->Image[b]->WidthLog2;			\
    GLubyte *texture = obj->Image[b]->Data;				\
    GLint smask = obj->Image[b]->Width - 1;				\
-   GLint tmask = obj->Image[b]->Height - 1;
-   (void) pv;
+   GLint tmask = obj->Image[b]->Height - 1;				\
+   (void) pv;								\
+   if (!texture) {							\
+      if (!_mesa_get_teximages_from_driver(ctx, obj))			\
+         return;							\
+      texture = obj->Image[b]->Data;					\
+      ASSERT(texture);							\
+   }
 
 #define INNER_LOOP( LEFT, RIGHT, Y )				\
 	{							\
@@ -360,6 +373,12 @@ static void affine_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
    GLint comp, tbytesline, tsize;                                       \
    GLfixed er, eg, eb, ea;                                              \
    GLint tr, tg, tb, ta;                                                \
+   if (!texture) {							\
+      if (!_mesa_get_teximages_from_driver(ctx, obj))			\
+         return;							\
+      texture = obj->Image[b]->Data;					\
+      ASSERT(texture);							\
+   }									\
    if (envmode == GL_BLEND) {                                           \
       /* potential off-by-one error here? (1.0f -> 2048 -> 0) */        \
       er = FloatToFixed(unit->EnvColor[0]);                             \
@@ -648,6 +667,12 @@ static void persp_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
    GLint comp, tbytesline, tsize;                                       \
    GLfixed er, eg, eb, ea;                                              \
    GLint tr, tg, tb, ta;                                                \
+   if (!texture) {							\
+      if (!_mesa_get_teximages_from_driver(ctx, obj))			\
+         return;							\
+      texture = obj->Image[b]->Data;					\
+      ASSERT(texture);							\
+   }									\
    if (envmode == GL_BLEND) {                                           \
       er = FloatToFixed(unit->EnvColor[0]);                             \
       eg = FloatToFixed(unit->EnvColor[1]);                             \

@@ -2692,40 +2692,8 @@ void gl_texture_pixels( GLcontext *ctx, GLuint texUnit, GLuint n,
 
          /* fetch texture images from device driver, if needed */
          if (ctx->Driver.GetTexImage) {
-            static const GLenum targets[] = {
-               GL_TEXTURE_1D,
-               GL_TEXTURE_2D,
-               GL_TEXTURE_3D,
-               GL_TEXTURE_CUBE_MAP_ARB,
-               GL_TEXTURE_CUBE_MAP_ARB,
-               GL_TEXTURE_CUBE_MAP_ARB
-            };
-            struct gl_texture_object *texObj = textureUnit->Current;
-            GLboolean needLambda = (texObj->MinFilter != texObj->MagFilter);
-            GLenum target = targets[texObj->Dimensions - 1];
-            if (needLambda) {
-               GLint level;
-               /* Get images for all mipmap levels.  We might not need them
-                * all but this is easier.  We're on a (slow) software path
-                * anyway.
-                */
-               for (level = 0; level <= texObj->P; level++) {
-                  struct gl_texture_image *texImg = texObj->Image[level];
-                  if (texImg && !texImg->Data) {
-                     _mesa_get_teximage_from_driver(ctx, target, level, texObj);
-                     if (!texImg->Data)
-                        return;  /* out of memory */
-                  }
-               }
-            }
-            else {
-               GLint level = texObj->BaseLevel;
-               struct gl_texture_image *texImg = texObj->Image[level];
-               if (texImg && !texImg->Data) {
-                  _mesa_get_teximage_from_driver(ctx, target, level, texObj);
-                  if (!texImg->Data)
-                     return;  /* out of memory */
-               }
+            if (!_mesa_get_teximages_from_driver(ctx, textureUnit->Current)) {
+               return;
             }
          }
 
