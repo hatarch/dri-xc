@@ -62,7 +62,7 @@ static const GLubyte *i830DDGetString( GLcontext *ctx, GLenum name )
    case GL_VENDOR:
       return (GLubyte *)"VA Linux Systems";
    case GL_RENDERER:
-      return (GLubyte *)"Mesa DRI I830 20001127";
+      return (GLubyte *)"Mesa DRI I830 20020221";
    default:
       return 0;
    }
@@ -80,8 +80,9 @@ static GLint i830GetParameteri(const GLcontext *ctx, GLint param)
 
 
 
-static void i830BufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
+static void i830BufferSize(GLframebuffer *buffer, GLuint *width, GLuint *height)
 {
+   GET_CURRENT_CONTEXT(ctx);
    i830ContextPtr imesa = I830_CONTEXT(ctx);  
 
    /* Need to lock to make sure the driDrawable is uptodate.  This
