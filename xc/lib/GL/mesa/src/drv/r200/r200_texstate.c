@@ -761,6 +761,7 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
    GLuint color_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND2];
    GLuint alpha_scale = rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND2];
 
+
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
       fprintf( stderr, "%s( %p, %d ) format=%s\n", __FUNCTION__,
 	       ctx, unit, _mesa_lookup_enum_by_nr( format ) );
@@ -783,6 +784,8 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
    else {
       GLuint color_arg[3], alpha_arg[3];
       GLuint i, numColorArgs = 0, numAlphaArgs = 0;
+      GLuint RGBshift = texUnit->CombineScaleShiftRGB;
+      GLuint Ashift = texUnit->CombineScaleShiftA;
 
       switch ( texUnit->EnvMode ) {
       case GL_REPLACE:
@@ -1065,18 +1068,32 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    R200_COLOR_ARG( 1, A );
 	    R200_COLOR_ARG( 2, C );
 	    break;
-	 case GL_DOT3_RGB:
-	 case GL_DOT3_RGBA:
-	    if ( texUnit->CombineScaleShiftRGB
-		 > (R200_TXC_SCALE_4X >> R200_TXC_SCALE_SHIFT) ) {
-	       return GL_FALSE;
-	    }
-	    /* FALLTHROUGH */
 
 	 case GL_DOT3_RGB_EXT:
 	 case GL_DOT3_RGBA_EXT:
+	    RGBshift = 0;
+	    Ashift = 0;
+	    /* FALLTHROUGH */
+
+	 case GL_DOT3_RGB:
+	 case GL_DOT3_RGBA:
+	    /* DOT3 works differently on R200 than on R100.  On R100, just
+	     * setting the DOT3 mode did everything for you.  On R200, the
+	     * driver has to enable the biasing (the -0.5 in the combine
+	     * equation), and it has add the 4x scale factor.  The hardware
+	     * only supports up to 8x in the post filter, so 2x part of it
+	     * happens on the inputs going into the combiner.
+	     */
+
+	    RGBshift++;
+	    Ashift = RGBshift;
+
 	    color_combine = (R200_TXC_ARG_C_ZERO |
-			     R200_TXC_OP_DOT3);
+			     R200_TXC_OP_DOT3 |
+			     R200_TXC_BIAS_ARG_A |
+			     R200_TXC_BIAS_ARG_B |
+			     R200_TXC_SCALE_ARG_A |
+			     R200_TXC_SCALE_ARG_B);
 	    R200_COLOR_ARG( 0, A );
 	    R200_COLOR_ARG( 1, B );
 	    break;
@@ -1172,9 +1189,10 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    return GL_FALSE;
 	 }
 
+
 	 if ( (texUnit->CombineModeRGB == GL_DOT3_RGB_EXT)
 	      || (texUnit->CombineModeRGB == GL_DOT3_RGB) ) {
-	    alpha_combine |= R200_TXA_DOT_ALPHA;
+	    alpha_scale |= R200_TXA_DOT_ALPHA;
 	 }
 
 	 /* Step 3:
@@ -1184,16 +1202,8 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	  */
 	 color_scale &= ~R200_TXC_SCALE_MASK;
 	 alpha_scale &= ~R200_TXA_SCALE_MASK;
-
-	 if ( texUnit->CombineModeRGB != GL_DOT3_RGB_EXT &&
-	      texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT ) {
-	    color_scale |= (texUnit->CombineScaleShiftRGB << R200_TXC_SCALE_SHIFT);
-	    alpha_scale |= (texUnit->CombineScaleShiftA   << R200_TXA_SCALE_SHIFT);
-	 }
-	 else {
-	    color_scale |= R200_TXC_SCALE_1X;
-	    alpha_scale |= R200_TXA_SCALE_1X;
-	 }
+	 color_scale |= (RGBshift << R200_TXC_SCALE_SHIFT);
+	 alpha_scale |= (Ashift   << R200_TXA_SCALE_SHIFT);
 
 	 /* All done!
 	  */
