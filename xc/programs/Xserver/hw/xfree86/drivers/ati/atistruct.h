@@ -440,6 +440,7 @@ typedef struct _ATIRec
    ATIConfigPrivPtr pVisualConfigsPriv;
    ATIDRIServerInfoPtr pDRIServerInfo;
    Bool NeedDRISync;
+   Bool have3DWindows;
 
    /* offscreen memory management */
    int               backLines;

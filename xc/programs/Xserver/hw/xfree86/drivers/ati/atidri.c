@@ -332,6 +332,7 @@ static void ATIDRITransitionTo2d(ScreenPtr pScreen)
       xf86FreeOffscreenArea(pATI->depthTexArea);
       pATI->depthTexArea = NULL;
    }
+   pATI->have3DWindows = FALSE;
 }
 
 static void ATIDRITransitionTo3d(ScreenPtr pScreen)
@@ -382,6 +383,8 @@ static void ATIDRITransitionTo3d(ScreenPtr pScreen)
 
    if (fbArea)
       xf86FreeOffscreenArea(fbArea);
+
+   pATI->have3DWindows = TRUE;
 }
 
 /* Initialize the state of the back and depth buffers. */
@@ -1107,6 +1110,8 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
    pDRIInfo->createDummyCtx     = TRUE;
    pDRIInfo->createDummyCtxPriv = FALSE;
 
+   pATI->have3DWindows = FALSE;
+
    if ( !DRIScreenInit( pScreen, pDRIInfo, &pATI->drmFD ) ) {
       xfree( pATIDRIServer );
       pATI->pDRIServerInfo = NULL;
@@ -1319,7 +1324,7 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
       int ret;
       if ( pATI->irq <= 0 ) {
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		    "[drm] couldn't find IRQ for bus id %d:%d:%d\n",
+		    "[drm] Couldn't find IRQ for bus id %d:%d:%d\n",
 		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->busnum,
 		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->devnum,
 		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->funcnum);
@@ -1329,14 +1334,14 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
       ret = drmCtlInstHandler(pATI->drmFD, pATI->irq);
       if ( ret < 0 ) {
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		    "[drm] cannot initialize dma with IRQ %d\n",
+		    "[drm] Cannot initialize interrupt handler with IRQ %d\n",
 		    pATI->irq);
 	 ATIDRICloseScreen(pScreen);
 	 return FALSE;
       }
 
       xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-		 "[drm] dma control initialized, using IRQ %d\n",
+		 "[drm] Installed interrupt handler, using IRQ %d\n",
 		 pATI->irq);
    }
 #endif
@@ -1395,10 +1400,10 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
    if ( !pATI->OptionPseudoDMA && pATI->irq > 0 ) {
       ret = drmCtlUninstHandler(pATI->drmFD);
       xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-		    "[drm] uninstalled handler for IRQ %d\n", pATI->irq);
+		    "[drm] Uninstalled interrupt handler for IRQ %d\n", pATI->irq);
       if ( ret < 0 ) {
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		    "[drm] error uninstalling handler for IRQ %d\n", pATI->irq);
+		    "[drm] Error uninstalling interrupt handler for IRQ %d\n", pATI->irq);
       }
    }
 #endif
