@@ -338,6 +338,8 @@ void radeonInitState( radeonContextPtr rmesa )
 				       color_fmt |
 				       (1<<15));
 
+   rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  RADEON_DITHER_ENABLE;
+
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = (rmesa->state.color.drawOffset &
 					      RADEON_COLOROFFSET_MASK);
 
