@@ -42,7 +42,7 @@ extern void r128GetLock( r128ContextPtr rmesa, GLuint flags );
 
 /* Turn DEBUG_LOCKING on to find locking conflicts.
  */
-#define DEBUG_LOCKING	0
+#define DEBUG_LOCKING	1
 
 #if DEBUG_LOCKING
 extern char *prevLockFile;
@@ -66,7 +66,7 @@ extern int prevLockLine;
 	 fprintf( stderr,						\
 		  "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n",	\
 		  prevLockFile, prevLockLine, __FILE__, __LINE__ );	\
-	 exit( 1 );							\
+	 abort( );							\
       }									\
    } while (0)
 

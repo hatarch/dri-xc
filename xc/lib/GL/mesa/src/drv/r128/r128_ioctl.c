@@ -45,6 +45,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_IDLE_RETRY       32
 
 
+#ifdef usleep
+#undef usleep
+#endif
+
 /* =============================================================
  * Hardware vertex buffer handling
  */
@@ -84,6 +88,7 @@ drmBufPtr r128GetBufferLocked( r128ContextPtr rmesa )
 #endif
 	 return buf;
       }
+      usleep(1);
    }
 
    if ( !buf ) {

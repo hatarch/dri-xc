@@ -249,6 +249,8 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 
    assert(t);
 
+   LOCK_HARDWARE( rmesa );
+
    if ( !t->base.memBlock ) {
       int heap;
 
@@ -256,6 +258,7 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
       heap = driAllocateTexture( rmesa->texture_heaps, rmesa->nr_heaps,
 				 (driTextureObject *) t );
       if ( heap == -1 ) {
+	 UNLOCK_HARDWARE( rmesa );
 	 return;
       }
 
@@ -286,6 +289,8 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 	 break;
 
       default:
+	 fprintf(stderr, "squawk!!\n");
+	 UNLOCK_HARDWARE( rmesa );
 	 return;
       }
    }
@@ -308,4 +313,6 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
       rmesa->dirty |= R128_UPLOAD_CONTEXT;
       t->base.dirty_images[0] = 0;
    }
+
+   UNLOCK_HARDWARE( rmesa );
 }
