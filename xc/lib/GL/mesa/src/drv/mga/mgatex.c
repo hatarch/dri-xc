@@ -86,11 +86,65 @@ static void mgaSwapOutTexObj(mgaContextPtr mmesa, mgaTextureObjectPtr t)
 }
 
 
+static void mgaPrintLocalLRU( mgaContextPtr mmesa, int heap ) 
+{
+   mgaTextureObjectPtr t;
+   int sz = 1 << (mmesa->mgaScreen->logTextureGranularity[heap]);
+
+   fprintf(stderr, "\nLocal LRU, heap %d:\n", heap);
+
+   foreach( t, &(mmesa->TexObjList[heap]) ) {
+      if (!t->tObj)
+	 fprintf(stderr, "Placeholder %d at %x sz %x\n", 
+		 t->MemBlock->ofs / sz,
+		 t->MemBlock->ofs,
+		 t->MemBlock->size);      
+      else
+	 fprintf(stderr, "Texture (bound %d) at %x sz %x\n", 
+		 t->bound,
+		 t->MemBlock->ofs,
+		 t->MemBlock->size);      
+
+   }
+
+   fprintf(stderr, "\n\n");
+}
+
+static void mgaPrintGlobalLRU( mgaContextPtr mmesa, int heap )
+{
+   int i, j;
+   mgaTexRegion *list = mmesa->sarea->texList[heap];
+
+   fprintf(stderr, "\nGlobal LRU, heap %d list %p:\n", heap, list);
+
+   for (i = 0, j = MGA_NR_TEX_REGIONS ; i < MGA_NR_TEX_REGIONS ; i++) {
+      fprintf(stderr, "list[%d] age %d next %d prev %d\n",
+	      j, list[j].age, list[j].next, list[j].prev);
+      j = list[j].next;
+      if (j == MGA_NR_TEX_REGIONS) break;
+   }
+   
+   if (j != MGA_NR_TEX_REGIONS) {
+      fprintf(stderr, "Loop detected in global LRU\n\n\n");
+      for (i = 0 ; i < MGA_NR_TEX_REGIONS ; i++) {
+	      fprintf(stderr, "list[%d] age %d next %d prev %d\n",
+		      i, list[i].age, list[i].next, list[i].prev);
+      }
+   }
+   
+   fprintf(stderr, "\n\n");
+}
+
+
 static void mgaResetGlobalLRU( mgaContextPtr mmesa, GLuint heap )
 {
    mgaTexRegion *list = mmesa->sarea->texList[heap];
    int sz = 1 << mmesa->mgaScreen->logTextureGranularity[heap];
    int i;
+
+   mmesa->texAge[heap] = ++mmesa->sarea->texAge[heap];
+
+   if (0) fprintf(stderr, "mgaResetGlobalLRU %d\n", (int)heap);
 
    /* (Re)initialize the global circular LRU list.  The last element
     * in the array (MGA_NR_TEX_REGIONS) is the sentinal.  Keeping it
@@ -98,10 +152,10 @@ static void mgaResetGlobalLRU( mgaContextPtr mmesa, GLuint heap )
     * when looking up objects at a particular location in texture
     * memory.  
     */
-   for (i = 0 ; (i+1) * sz < mmesa->mgaScreen->textureSize[heap] ; i++) {
+   for (i = 0 ; (i+1) * sz <= mmesa->mgaScreen->textureSize[heap] ; i++) {
       list[i].prev = i-1;
       list[i].next = i+1;
-      list[i].age = 0;
+      list[i].age = mmesa->sarea->texAge[heap];   
    }
 
    i--;
@@ -110,7 +164,7 @@ static void mgaResetGlobalLRU( mgaContextPtr mmesa, GLuint heap )
    list[i].next = MGA_NR_TEX_REGIONS;
    list[MGA_NR_TEX_REGIONS].prev = i;
    list[MGA_NR_TEX_REGIONS].next = 0;
-   mmesa->sarea->texAge[heap] = 0;
+
 }
 
 
@@ -134,6 +188,11 @@ static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t )
     */
    move_to_head( &(mmesa->TexObjList[heap]), t );
 
+
+   if (0)
+	   fprintf(stderr, "mgaUpdateTexLRU heap %d list %p\n", heap, list);
+
+
    /* Update the global LRU
     */
    for (i = start ; i <= end ; i++) {
@@ -153,8 +212,12 @@ static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t )
       list[(unsigned)list[MGA_NR_TEX_REGIONS].next].prev = i;
       list[MGA_NR_TEX_REGIONS].next = i;
    }
-}
 
+   if (0) {
+	   mgaPrintGlobalLRU(mmesa, t->heap);
+	   mgaPrintLocalLRU(mmesa, t->heap);
+   }
+}
 
 /* Called for every shared texture region which has increased in age
  * since we last held the lock.
@@ -171,11 +234,16 @@ static void mgaTexturesGone( mgaContextPtr mmesa,
 {
    mgaTextureObjectPtr t, tmp;
 
+
+
    foreach_s ( t, tmp, &(mmesa->TexObjList[heap]) ) {
 
       if (t->MemBlock->ofs >= offset + size ||
 	  t->MemBlock->ofs + t->MemBlock->size <= offset)
 	 continue;
+
+
+
 
       /* It overlaps - kick it off.  Need to hold onto the currently bound
        * objects, however.
@@ -191,10 +259,11 @@ static void mgaTexturesGone( mgaContextPtr mmesa,
       t = (mgaTextureObjectPtr) calloc(1,sizeof(*t));
       if (!t) return;
 
+      t->heap = heap;
       t->MemBlock = mmAllocMem( mmesa->texHeap[heap], size, 0, offset);      
       if (!t->MemBlock) {
 	      fprintf(stderr, "Couldn't alloc placeholder sz %x ofs %x\n",
-		      size, offset);
+		      (int)size, (int)offset);
 	      mmDumpMemInfo( mmesa->texHeap[heap]);
 	      return;
       }
@@ -216,14 +285,21 @@ void mgaAgeTextures( mgaContextPtr mmesa, int heap )
 	     idx != MGA_NR_TEX_REGIONS && nr < MGA_NR_TEX_REGIONS ; 
 	     idx = sarea->texList[heap][idx].prev, nr++)
 	{
-		if (sarea->texList[heap][idx].age > mmesa->texAge[heap])
+		if (sarea->texList[heap][idx].age > mmesa->texAge[heap]) {
 			mgaTexturesGone(mmesa, heap, idx * sz, sz, 1);
+		}
 	}
 
 	if (nr == MGA_NR_TEX_REGIONS) {
 		mgaTexturesGone(mmesa, heap, 0,
 				mmesa->mgaScreen->textureSize[heap], 0);
 		mgaResetGlobalLRU( mmesa, heap );
+	}
+
+	
+	if (0) {
+		mgaPrintGlobalLRU( mmesa, heap );
+		mgaPrintLocalLRU( mmesa, heap );
 	}
 
 	mmesa->texAge[heap] = sarea->texAge[heap];
@@ -910,6 +986,9 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit ) {
 
 	mmesa->CurrentTexObj[unit] = t;
 	t->bound = unit+1;
+
+	if (t->MemBlock)
+		mgaUpdateTexLRU( mmesa, t );
 
 
 	t->Setup[MGA_TEXREG_CTL2] &= ~TMC_dualtex_enable;

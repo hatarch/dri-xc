@@ -345,8 +345,8 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    mmesa->CurrentTexObj[0] = 0;
    mmesa->CurrentTexObj[1] = 0;
    
-   mmesa->texAge[0] = -1;
-   mmesa->texAge[1] = -1;
+   mmesa->texAge[0] = 0;
+   mmesa->texAge[1] = 0;
    
 
    mgaDDExtensionsInit( ctx );

@@ -177,7 +177,7 @@ struct mga_context_t {
 
    /* Texture aging and DMA based aging.
     */
-   int texAge[MGA_NR_TEX_HEAPS];/* texture LRU age  */
+   unsigned int texAge[MGA_NR_TEX_HEAPS];/* texture LRU age  */
    int dirtyAge;		/* buffer age for synchronization */
    int lastSwap;		/* throttling runaway apps */
 
