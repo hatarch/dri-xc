@@ -57,6 +57,9 @@ XCOMM	 OBJS = $(DRIOBJS) $(DRMOBJS) $(GAMMAOBJS)
 	 SRCS = $(GAMMASRCS)
 	 OBJS = $(DRIOBJS) $(DRMOBJS) $(GAMMAOBJS)
 
+#if !GlxBuiltInGamma
+REQUIREDLIBS += -lGL
+#endif
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

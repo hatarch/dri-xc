@@ -271,6 +271,10 @@ XCOMM Disabling 3Dnow code for the time being.
 	 OBJS = $(LOWOBJ) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) $(COMMONOBJS) $(MGAOBJS) $(HIOBJ)
 
 REQUIREDLIBS += -lm
+#if !GlxBuiltInMga
+REQUIREDLIBS += -lGL
+#endif
+
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx
