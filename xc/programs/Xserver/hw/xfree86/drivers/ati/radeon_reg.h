@@ -1914,7 +1914,7 @@
 #       define RADEON_PCIGART_TRANSLATE_EN  (1 << 0)
 
 				/* Constants */
-#define RADEON_AGP_TEX_OFFSET               0x02000000
+#define RADEON_AGP_TEX_OFFSET               0x04000000
 
 #define RADEON_LAST_FRAME_REG               RADEON_GUI_SCRATCH_REG0
 #define RADEON_LAST_CLEAR_REG               RADEON_GUI_SCRATCH_REG2

@@ -304,7 +304,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    (void) memset( rmesa->texture_heaps, 0, sizeof( rmesa->texture_heaps ) );
    make_empty_list( & rmesa->swapped );
 
-   rmesa->nr_heaps = 1; /* radeonScreen->numTexHeaps */
+   rmesa->nr_heaps = radeonScreen->numTexHeaps;
    for ( i = 0 ; i < rmesa->nr_heaps ; i++ ) {
       rmesa->texture_heaps[i] = driCreateTextureHeap( i, rmesa,
 	    radeonScreen->texSize[i],

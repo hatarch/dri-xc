@@ -204,7 +204,8 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    radeonScreen->logTexGranularity[RADEON_CARD_HEAP] =
       radeonDRIPriv->log2TexGran;
 
-   if ( radeonScreen->IsPCI ) {
+   if ( radeonScreen->IsPCI 
+	|| getenv( "RADEON_AGPTEXTURING_FORCE_DISABLE" ) ) {
       radeonScreen->numTexHeaps = RADEON_NR_TEX_HEAPS - 1;
       radeonScreen->texOffset[RADEON_AGP_HEAP] = 0;
       radeonScreen->texSize[RADEON_AGP_HEAP] = 0;
